@@ -1,5 +1,7 @@
 # Rà soát các tính năng chưa mở
 
+**Cập nhật trên nhánh chờ duyệt.** `codex/world-handoff-repairs` có bản sửa cho cả tám tình huống. [Kết quả và giới hạn](handoff-checks.md) tách phần đã kiểm trước Hub II với phần còn chờ. Các bước và số dòng bên dưới mô tả mã gốc tại `e4ded6d`.
+
 Mốc kiểm tra là [`e4ded6d`](https://github.com/nguyenbinhanltv/soul-stealer-rpg/commit/e4ded6d9c77a12f5b54ec6acfa3a0cc3aef21c29) ngày 28/12/2026. Cấu hình triển khai tại mốc này chỉ có `realm,classes`. Các tình huống dưới đây dùng nhân vật giả lập. Không có kết luận nào về tài sản của người chơi trên máy chủ công khai.
 
 **Kết quả** gồm 7 lỗi tái hiện được với PostgreSQL tạm và 1 lỗi chỉ tái hiện ở cấp mô phỏng. Ưu tiên kiểm tra lại quyền bang và đối soát kho trước khi mở tính năng liên quan. Chưa thấy nhân bản vật phẩm hoặc trả thưởng hai lần trong các ca đã thử.

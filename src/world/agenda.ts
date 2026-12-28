@@ -807,6 +807,15 @@ export function agenda(h: Hero, now: number): Step[] {
   return out;
 }
 
+/** The tu vi shown in the hunting part of a ten-minute plan. A threshold
+ * closer than the estimated pace ends the step as soon as it is reached. */
+export function huntTarget(h: Hero, steps: Step[]) {
+  const rank = profile(h), hunt = steps.find((s) => s.kind === 'hunt');
+  if (!rank || !hunt) return 0;
+  const target = Math.round(hunt.minutes * pace.xp);
+  return rank.waiting ? target : Math.min(rank.remaining, target);
+}
+
 /** Fill one sitting: what is ready, then one piece from each layer. A long hunt closes the list, marked as part of the way. */
 export function sitting(h: Hero, minutes: number, now: number) {
   const all = agenda(h, now),

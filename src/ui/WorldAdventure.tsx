@@ -47,6 +47,7 @@ const needs: Partial<Record<Page, Feature>> = {
 };
 export type AdventureProps = {
   hero: Hero;
+  first?: import('./visit').Visit | null;
   hall?: import('../world/community').HallView;
   frame: Frame;
   self: Pose;

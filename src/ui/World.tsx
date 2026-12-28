@@ -21,7 +21,7 @@ import { Meter } from './parts/Meter';
 import { glance, Still } from './parts/Still';
 import { looming, LOOT, Notes, PARTY, REFUSED, SAVED } from './notes';
 import { isSaved, Pending } from './pending';
-import { carry, pinOf, settle } from './road';
+import { carry, heldLength, pinOf, settle } from './road';
 import { begin, watchVisit, type Visit } from './visit';
 import { LoadingBar } from './screens/Loading';
 import { useHud } from './store';
@@ -484,6 +484,7 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
           hero={hero}
           frame={frame}
           first={first.current}
+          shortPlan={!!martial && heldLength(self.id) === '10'}
           paths={
             <>
               <div className="world-row">
@@ -626,8 +627,17 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
           </p>
         </>
       );
-    return <WorldAdventure {...fields} hall={hall} page={page} tab={tab} open={openPage} track={track} />;
+    return <WorldAdventure {...fields} first={first.current} hall={hall} page={page} tab={tab} open={openPage} track={track} />;
   };
+  // Keep the warning attached to the stationary boss bar, out of the lower combat area.
+  const byWarden = guardian?.kind === 'warden' && !trying && !gate && !run && !duel;
+  const announcement = notice && !modal && (
+    <div className="notes" key={notice.text} role={notice.refused ? 'alert' : 'status'}>
+      <div className="note" style={{ animationDuration: notice.refused ? '6s' : '3.5s' }}>
+        <span className={'note__sub' + (notice.refused ? ' world-alert' : '')}>{notice.text}</span>
+      </div>
+    </div>
+  );
   const ready = !!fields;
   // Input must be active on the first visible HUD frame, including after a reconnect.
   useLayoutEffect(() => {
@@ -868,6 +878,7 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
                           ? null
                           : fieldHint(challenge)}
                   </p>
+                  {byWarden && announcement}
                 </section>
               )}
               {frame.areaPreview && frame.area === 'shore' && (!guardian || gate) && !run && !duel && !practice && !trying && (
@@ -910,13 +921,7 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
                   {alert}
                 </div>
               )}
-              {notice && !modal && (
-                <div className="notes" key={notice.text} role={notice.refused ? 'alert' : 'status'}>
-                  <div className="note" style={{ animationDuration: notice.refused ? '6s' : '3.5s' }}>
-                    <span className={'note__sub' + (notice.refused ? ' world-alert' : '')}>{notice.text}</span>
-                  </div>
-                </div>
-              )}
+              {!byWarden && announcement}
               {trying && (
                 <div className="world-actions">
                   <button className="button display" onClick={stage}>

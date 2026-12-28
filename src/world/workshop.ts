@@ -83,7 +83,7 @@ export const isModel = (k: string): k is Model => Object.hasOwn(gearNames, k);
 export const engravings = {
   plain: 'Để trống',
   wide: 'Lưỡi rộng · Tầm quét +8%, sát thương quét −5%',
-  light: 'Nhẹ chân · Hồi lướt sau né chuẩn nhanh hơn 0,15 giây, −5 HP',
+  light: 'Nhẹ chân · Chuyên né, không tăng khả năng đỡ đòn. Né chuẩn hồi lướt nhanh hơn 0,15 giây. −5 HP tối đa.',
 } as const;
 export type Line = keyof typeof engravings;
 export type Item = {

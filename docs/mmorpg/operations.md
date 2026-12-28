@@ -237,7 +237,7 @@ KUBE_CONTEXT=alandev bash scripts/k3s.sh google <tệp JSON>
 - Địa chỉ trả về mang mã dùng một lần. Ingress `soul-stealer-rpg-return` tắt nhật ký truy cập cho riêng địa chỉ này. Lớp ngoài cùng (Cloudflare) có nhật ký riêng, cần tự kiểm tra nếu bật Logpush.
 
 <a id="mat-tai-khoan"></a>
-**Người chơi mất tài khoản Google.** Hiện chưa có cách chuyển nhân vật sang tài khoản khác. Người vận hành chỉ làm các bước này:
+**Người chơi mất tài khoản Google.** Theo [phạm vi E09](gameplay-mac.md), thử nội bộ giữ nguyên đăng nhập và dữ liệu, không chuyển nhân vật sang tài khoản khác. Người vận hành chỉ thực hiện các bước sau.
 
 1. Hướng dẫn người chơi lấy lại tài khoản qua trang khôi phục của Google. Game nhận ra người chơi bằng mã người dùng của Google, không bằng email, nên lấy lại được thì mọi thứ còn nguyên.
 2. Hỏi còn thiết bị nào vẫn vào được nhân vật không. Nếu còn, dặn đừng đăng xuất và chọn **Tiếp tục** ít nhất một lần trong 30 ngày. Mỗi lần như vậy phiên được gia hạn 30 ngày. Thiết bị này không tạo được mã khôi phục và không liên kết được tài khoản thứ hai.

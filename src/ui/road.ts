@@ -15,8 +15,15 @@ export function pinOf(side: Area, owner: string): string {
   const id = own('pin-' + side, owner);
   return id && Object.hasOwn(marks(side), id) ? id : '';
 }
-/** A length from before the road was saved has no name with it. */
-export const heldLength = (owner: string) => lengths.find((n) => n === own('sitting', owner) || n === recall('sitting'));
+/** Claim an older, unnamed sitting only for the first identified character on this browser. */
+export function heldLength(owner: string) {
+  if (!owner || /\s/.test(owner)) return;
+  const legacy = recall('sitting');
+  const length = lengths.find((n) => n === legacy);
+  if (length) write('sitting', owner, length);
+  const saved = own('sitting', owner);
+  return lengths.find((n) => n === saved);
+}
 /** The quick copy in this browser. Pins from before the road was saved have no time, so any saved road wins. */
 function here(owner: string): Road {
   return {

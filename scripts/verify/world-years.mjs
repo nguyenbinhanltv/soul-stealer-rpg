@@ -570,6 +570,10 @@ function live(name, seed) {
     longest = 0,
     lastGain = 0;
   const snapshots = {};
+  // Keep the original first-time milestones intact. A completed sitting
+  // target is visible in the journal but does not count as a new unlock.
+  const hunts = { offered: 0, met: 0, withoutUnlock: 0 };
+  let blank = 0, longestBlank = 0;
   for (today = 1; today <= days; today++) {
     now = Date.UTC(2027, 0, today, 13);
     if (plan.rest && random() < plan.rest) continue;
@@ -579,6 +583,8 @@ function live(name, seed) {
       rank = progress.profile(h).title;
     let left = plan.minutes;
     const steps = agendaModule.sitting(h, plan.minutes, now);
+    const target = plan.minutes === 10 ? agendaModule.huntTarget(h, steps) : 0;
+    const startXp = h.xp;
     if (!steps.length) idle++;
     for (const step of steps) if (left > 0) left -= Math.max(1, act(step, left));
     if (left > 0) hunt(left);
@@ -588,6 +594,14 @@ function live(name, seed) {
     if (title !== rank) once(title);
     for (const k of j.stable.owned)
       for (let g = 1; g <= animals.grade(j.stable, k); g++) once(animals.stable[k] + ' bậc ' + g);
+    const met = target > 0 && h.xp - startXp >= target;
+    if (target) hunts.offered++;
+    if (met) {
+      hunts.met++;
+      if (gains.length === count) hunts.withoutUnlock++;
+    }
+    blank = met || gains.length > count ? 0 : blank + 1;
+    longestBlank = Math.max(longestBlank, blank);
     if (gains.length === count) empty++;
     else {
       longest = Math.max(longest, sessions - lastGain);
@@ -615,6 +629,7 @@ function live(name, seed) {
     seen,
     snapshots,
     sessions,
+    ...(plan.minutes === 10 && { hunts: { ...hunts, blank: empty - hunts.withoutUnlock, longestBlank } }),
     empty,
     longest: Math.max(longest, sessions - lastGain),
     flow,
@@ -673,6 +688,19 @@ const table = names.map((name) => {
   };
 });
 console.table(table);
+const short = lives.filter((l) => l.hunts);
+if (short.length) {
+  const total = (k) => short.reduce((n, l) => n + l.hunts[k], 0);
+  assert(short.every(({ hunts: h }) => h.offered >= h.met && h.met >= h.withoutUnlock && h.blank >= 0));
+  console.log('Ten-minute plans, XP targets separate from new milestones', {
+    sessions: short.reduce((n, l) => n + l.sessions, 0),
+    targets: total('offered'),
+    met: total('met'),
+    metWithoutUnlock: total('withoutUnlock'),
+    neither: total('blank'),
+    longestWithoutEither: Math.max(...short.map((l) => l.hunts.longestBlank)),
+  });
+}
 for (const name of names) {
   const one = lives.find((l) => l.name === name);
   console.log('\n' + name);

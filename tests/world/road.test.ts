@@ -9,9 +9,9 @@ import { initial, type WorldStore } from '../../server/world/store';
 import { isSaved } from '../../src/ui/pending';
 import { recall, remember } from '../../src/ui/remember';
 import { carry, heldLength, heldTask, pinOf, settle } from '../../src/ui/road';
-import { begin } from '../../src/ui/visit';
+import { begin, visitHunt } from '../../src/ui/visit';
 import { WorldPlan } from '../../src/ui/WorldPlan';
-import { agenda, sitting } from '../../src/world/agenda';
+import { agenda, huntTarget, sitting } from '../../src/world/agenda';
 import { freshHero, type Hero } from '../../src/world/build';
 import { finished } from '../../src/world/deeds';
 import { features, unlock } from '../../src/world/journey';
@@ -175,7 +175,10 @@ it('keeps the task in hand on top of the plan, also on a day that would leave it
 });
 it('still knows the length of a sitting that was chosen before it was kept with a name', () => {
   remember('sitting', '40');
+  expect(heldLength('')).toBeUndefined();
+  expect(recall('sitting')).toBe('40');
   expect(heldLength('a')).toBe('40');
+  expect([recall('sitting'), heldLength('b')]).toEqual(['a 40', undefined]);
   const line = vi.fn();
   carry('a', hero(), { shore: 'forge' }, line);
   expect(parseRoad(line.mock.calls[0][0], Date.now())).toMatchObject({ length: '40' });
@@ -183,6 +186,7 @@ it('still knows the length of a sitting that was chosen before it was kept with 
   expect([recall('sitting'), heldLength('a'), heldLength('b')]).toEqual(['a 60', '60', undefined]);
   remember('sitting', '45');
   expect(heldLength('a')).toBeUndefined();
+  expect(recall('sitting')).toBe('45');
 });
 it('tells no time for a task in hand that is longer than the whole sitting', () => {
   const h = freshHero('An');
@@ -210,6 +214,44 @@ it('tells no time for a task in hand that is longer than the whole sitting', () 
   }
   // The part of the way that fits says how long it takes.
   expect(page('60').split('Đang làm</p>')[1]).toMatch(/^[^]*?<p>Tích khoảng [^<]* · khoảng \d+ phút<\/p>/);
+});
+
+it('keeps the ten-minute hunt fixed to the first plan using only committed tu vi', () => {
+  const initial = hero(['realm']);
+  initial.xp = 1500;
+  const first = { hero: initial, at: NOW };
+  const after = structuredClone(initial);
+  const plan = sitting(initial, 10, NOW);
+  const target = huntTarget(initial, plan);
+  expect(target).toBeGreaterThan(0);
+  expect(target).toBeLessThanOrEqual(150);
+  expect(huntTarget(initial, plan.filter(s => s.kind !== 'hunt'))).toBe(0);
+  after.xp += target - 1;
+  expect(visitHunt(first, after)).toMatchObject({ earned: target - 1, target, done: false });
+  after.xp++;
+  expect(visitHunt(first, after)).toMatchObject({ earned: target, target, done: true });
+  const snapshot = structuredClone(after);
+  const page = (length: string) => {
+    carry('a', undefined, { length }, () => {});
+    return html(createElement(WorldPlan, {
+      first, hero: after, send: vi.fn(), track: vi.fn(), open: vi.fn(),
+      frame: { area: 'shore', camps: [0, 1], gate: { phase: 'rest' } } as unknown as Frame,
+      self: { ...places.dock, id: 'a' } as unknown as Pose,
+    }));
+  };
+  expect(page('10')).toContain('Đã xong · Tích ' + target + ' tu vi theo kế hoạch 10 phút');
+  expect(page('20')).not.toContain('kế hoạch 10 phút');
+  expect(after).toEqual(snapshot);
+  expect(visitHunt(undefined, after)).toBeUndefined();
+  expect(visitHunt(first, hero([]))).toBeUndefined();
+  expect(visitHunt(first, { ...after, xp: initial.xp - 1 })).toBeUndefined();
+  vi.stubGlobal('sessionStorage', shelf());
+  begin('a', initial, NOW);
+  const resumed = begin('a', after, NOW + 60000);
+  expect(visitHunt(resumed, after)).toMatchObject({ earned: target, target, done: true });
+  expect(visitHunt(begin('b', after, NOW + 60001), after)?.earned ?? 0).toBe(0);
+  sessionStorage.setItem('hk-world-visit', JSON.stringify({ owner: 'a', at: String(NOW), hero: initial }));
+  expect(begin('a', after, NOW + 70000)).toEqual({ hero: after, at: NOW + 70000 });
 });
 
 it('goes on with a trip after a reload, not for somebody else, after a break or with the flags off', () => {

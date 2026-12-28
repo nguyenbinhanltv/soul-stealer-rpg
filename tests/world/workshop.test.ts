@@ -145,7 +145,8 @@ it('uses independent node cooldowns and rejects foreign positions, locked recipe
   const gather = (h: Hero, t: number) => work(h, { ...places.shrine, area: 'shore' }, 'gather:5', t);
   gather(h, 1000);
   gather(other.h, 1000);
-  expect(() => gather(h, 2000)).toThrow();
+  for (const elapsed of [1000, 90000, 299999]) expect(() => gather(h, 1000 + elapsed)).toThrow();
+  expect(b.skill[1]).toBe(1);
   expect(() => run('gather:5')).toThrow();
   gather(h, 301000);
   expect(b.skill[1]).toBe(2);

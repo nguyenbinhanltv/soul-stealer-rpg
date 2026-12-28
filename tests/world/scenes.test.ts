@@ -100,6 +100,28 @@ const ways: Record<Art, ((s: Scene) => Keys | undefined | void)[]> = {
 const lessons = paths.flatMap((art) => drills[art].map((_, step) => [art, step] as const));
 const blows = lessons.filter(([art, step]) => art !== 'ward' || step !== 1);
 
+// At 0.92 m one blade lands on launch. At 0.4 m both do. The task depends only on who was targeted.
+it.each([7, 0.92, 0.4])('scores the complete volley at %s metres, including same-tick hits', (range) => {
+  for (const split of [false, true]) {
+    for (const lesson of [2, 3]) {
+      const s = open('art:breath:' + lesson);
+      const m = foes(s)[0];
+      Object.assign(s.p, offset(m, toward(m, s.p), range));
+      if (offers(s) === (split ? 'Chia kiếm' : 'Gom kiếm')) s.act('spread');
+      let fired = false;
+      const { solved, told } = play(s, () => {
+        if (fired) return;
+        fired = true;
+        return { keys: key.cast };
+      }, 3);
+      const correct = split === (lesson === 3);
+      expect(solved === true, 'split=' + split + ', lesson=' + lesson).toBe(correct);
+      if (correct) expect(told).toEqual([]);
+      else expect(told.join(' ')).toContain(split ? 'Gom kiếm' : 'Chia kiếm');
+    }
+  }
+});
+
 it.each(blows)('is done with real blows · %s %i', (art, step) => {
   const s = open('art:' + art + ':' + step);
   expect(equippedArt(s.p.hero)?.art).toBe(art === 'breath' && step === 4 ? undefined : art);

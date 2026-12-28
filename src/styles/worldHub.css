@@ -1497,3 +1497,19 @@
 .world[data-preview='true'] .hub-team button[data-danger='true'] {
   color: rgb(var(--danger-text));
 }
+
+/* A party warning follows the bottom edge of the actual heading. A second
+   line of boss advice or a smaller safe area must not push the note over it. */
+.world[data-touch] .hud:has(.boss) .boss > .notes {
+  position: absolute;
+  inset: calc(100% + 2px) auto auto 50%;
+  transform: translateX(-50%);
+  max-width: 100%;
+  margin: 0;
+  pointer-events: none;
+}
+.world[data-touch] .hud .boss > .notes .note {
+  line-height: 1.2;
+  padding: 2px 0;
+  text-wrap: balance;
+}

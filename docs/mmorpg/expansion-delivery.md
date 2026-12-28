@@ -52,11 +52,11 @@ Mỗi hàng ghi người phụ trách chính **web**, **server**, **nội dung**
 
 | PR | Phụ thuộc | Thay đổi và phạm vi | Bằng chứng trước khi nhận |
 | --- | --- | --- | --- |
-| E09 · server · L | E02, E03 | Nhà cung cấp OIDC, định danh, xác nhận gắn khách, phiên và thu hồi thiết bị. Giữ đường khách khi nhà cung cấp tắt | Hai callback, tài khoản đã có nhân vật và mã cũ không ghi đè chủ. Đối chiếu toàn bộ số dư và lịch sử |
+| E09 · server · L | E02, E03 | Nhà cung cấp OIDC, định danh, xác nhận gắn khách, phiên và thu hồi thiết bị. Giữ đường khách khi nhà cung cấp tắt | Hai callback, tài khoản đã có nhân vật và mã cũ không ghi đè chủ. Đối chiếu toàn bộ số dư và lịch sử. Thử nội bộ giữ đăng nhập và dữ liệu, [không chuyển chủ khi mất Google](operations.md#mat-tai-khoan) |
 | E10 · server · L | E04, E09 | Lệnh có phiên bản, sổ bút toán và chuyển chủ, ngăn chờ, xác nhận sau commit. Tài khoản khách có chủ nội bộ | Phát lại yêu cầu cũ không trừ lần hai. Lỗi giữa chừng, kho đầy và hai người nhận cùng lúc vẫn cân sổ |
 | E11 · server · L | E10 | Tách ID vũ khí, bùa, vật liệu khỏi quyền công thức. Đổi tham chiếu ba bộ, giữ kho vân | Mỗi công thức đã sở hữu ánh xạ một món ban đầu khi phù hợp. Ba bộ dùng một món vẫn có một chủ. Đọc được bản cũ |
-| E12 · web · M | E11 | Rèn +1…+9, khắc và thử ở hình nhân, giá theo phiên bản, tính chỉ số phía server. Có vật liệu khóa từ thợ | Dừng ngay sau thanh toán rồi gửi lại. Đối chiếu hai bảng chi phí, chuyển bộ không hồi HP, ảnh xem trước đúng chỉ số thực |
-| E13 · server · M | E05, E10 | Nút nghề, hồi theo tài khoản, công khai thác và hai tuyến ngoài vùng tranh chấp | Hai người thu cùng lúc, cùng người đổi phiên hoặc chết giữa thao tác. Không cướp phần hay nhân tài nguyên |
+| E12 · web · M | E11 | Rèn +1…+9, khắc và thử ở hình nhân, giá theo phiên bản, tính chỉ số phía server. Có vật liệu khóa từ thợ | Dừng ngay sau thanh toán rồi gửi lại. Đối chiếu hai bảng chi phí, chuyển bộ không hồi HP, ảnh xem trước đúng chỉ số thực. Nêu rõ Nhẹ chân chuyên né, không tăng khả năng đỡ đòn |
+| E13 · server · M | E05, E10 | Nút nghề, mỗi điểm hồi sau 5 phút theo tài khoản, công khai thác và hai tuyến ngoài vùng tranh chấp | Hai người thu cùng lúc, cùng người đổi phiên hoặc chết giữa thao tác. Không cướp phần hay nhân tài nguyên |
 | E14 · nội dung · M | E12–13 | Ba nghề, 12 kỹ thuật hoặc công thức, sản xuất theo lô, nguồn khóa, đơn luyện nghề | Tự làm một phôi, nâng món đầu tiên, thử lô đầy kho. Kiểm tra đồ thị chế tạo không có vòng lãi, kể cả vật liệu khóa |
 
 ### R3 · Di chuyển, thú và tự săn

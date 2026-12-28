@@ -48,6 +48,7 @@ type Step = {
   spent: number;
   pieces: number;
   before: Bench | null;
+  taming: boolean;
 };
 type Entry = { order: string; owner: string | null; good: Good | null; n: number; moved: Moved[] | null };
 type Sums = Record<Kind, number>;
@@ -70,7 +71,11 @@ const walk = `DECLARE walk NO SCROLL CURSOR FOR
    FROM jsonb_array_elements((r.inventory->'items')||coalesce(r.inventory->'waiting','[]')) i
    WHERE i->>'id' ~ '^r[0-9]+$') END AS pieces,
   CASE WHEN r.command LIKE 'path:shop:line:%'
-   THEN ${newest('inventory', "AND revision<r.revision AND inventory?'items'")} END AS before
+   THEN ${newest('inventory', "AND revision<r.revision AND inventory?'items'")} END AS before,
+  CASE WHEN r.command='path:pet:deer' AND r.source LIKE 'cmd/%' THEN NOT EXISTS (
+    SELECT 1 FROM world_receipt older WHERE older.character_id=c.id AND older.revision<r.revision
+      AND older.command='path:pet:deer' AND older.source LIKE 'cmd/%'
+  ) ELSE false END AS taming
  FROM c JOIN world_receipt r ON r.character_id=c.id AND r.revision>=coalesce(least(c.ash,c.stock),0)
   AND (r.at>$1::timestamptz OR r.revision IN (c.ash,c.stock)) ORDER BY c.id,r.revision`;
 /** Holds each receipt after `since` against the order behind it, so that one which wrote a wrong amount about itself is
@@ -106,7 +111,7 @@ async function follow(db: Client, since: string, refs?: string[]) {
       };
       if (r.inside) {
         t.receipts++;
-        const want = flow(r.source, r.command, r.message, id, r.before ?? undefined),
+        const want = flow(r.source, r.command, r.message, id, r.before ?? undefined, r.taming),
           e = orders.get(r.source);
         const add = (k: Kind, n: number) => (want.goods[k] = (want.goods[k] ?? 0) + n);
         if (e?.good && e.owner === id) add(e.good, e.n);

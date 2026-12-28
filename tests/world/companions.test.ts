@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+import { isolated } from './isolated';
 import { it, expect, vi } from 'vitest';
 import { animals, keep, levels, onRoad, grade, companionTip, type Mount, type Pet } from '../../src/world/animals';
 import { features, unlock, applyField } from '../../src/world/journey';
@@ -297,6 +299,70 @@ it('counts five active minutes for one trip, and the same enemy pays the same wi
   const { pet: _, ...due } = fox.due;
   expect({ ...fox, due, left: 0 }).toEqual({ ...none, left: 0 });
 });
+it.skipIf(!process.env.WORLD_TEST_DB)('carries active time across a committed ferry only for the same companion', () =>
+  isolated(async (current) => {
+    const db = current();
+    const shore = new Region({ area: 'shore', limit: 4, saved: null }, () => {});
+    const lake = new Region({ area: 'lake', limit: 4, saved: null }, () => {});
+    const ids: string[] = [];
+    const ticks = [300 * HZ, 77 * HZ, 300 * HZ];
+    for (const name of ['Trúc', 'Thu', 'Lâm']) {
+      const token = await db.create(name);
+      const { id, hero } = await db.lookup(token);
+      await db.command(id, 'seed', 'test', hero.version, (h) => {
+        h.quests.push('ferry');
+        const stable = animals(h)!;
+        stable.owned.push('bird', 'fox');
+        stable.pet = 'fox';
+        return 'Cáo trúc';
+      });
+      shore.handle({ op: 'join', seats: [{ ...(await db.lookup(token)), connected: true, epoch: id }] });
+      Object.assign(shore.zone.people.get(id)!, places.ferry, { petTicks: ticks[ids.length] });
+      ids.push(id);
+    }
+    const cancelled = randomUUID();
+    shore.ask({ op: 'freeze', ticket: cancelled, ids });
+    shore.handle({ op: 'release', ticket: cancelled, committed: false });
+    expect(ids.map((id) => shore.zone.people.get(id)!.petTicks)).toEqual(ticks);
+
+    const ticket = randomUUID();
+    const seats = shore.ask({ op: 'freeze', ticket, ids });
+    const trip = { ticket, seats, from: 'shore' as const, to: 'lake' as const, expires: Date.now() + 15000 };
+    const accounts = await db.reserve(trip);
+    lake.ask({ op: 'stage', trip, accounts });
+    expect(lake.zone.people.size).toBe(0);
+    const changed = accounts.find((a) => a.id === ids[2])!;
+    await db.command(changed.id, 'switch', 'test', changed.hero.version, (h) => {
+      animals(h)!.pet = 'bird';
+      return 'Đổi bạn đường';
+    });
+    await db.transfer(ticket);
+    const landed = (await db.resolveCrossing(ticket))!.map((a) => ({ ...a, connected: true, epoch: a.id }));
+    shore.handle({ op: 'release', ticket, committed: true });
+    lake.handle({ op: 'join', ticket, seats: landed });
+    const z = lake.zone;
+    expect(ids.map((id) => z.people.get(id)!.petTicks)).toEqual([300 * HZ, 77 * HZ, 0]);
+    expect(animals(z.people.get(ids[0])!.hero)!.trips.fox).toBe(0);
+    const p = z.people.get(ids[0])!;
+    z.mobs.clear();
+    p.auto = false;
+    for (let i = 0; i < 2; ++i) {
+      const m = z.spawn('husk', offset(p, 0, 1.5));
+      Object.assign(m, { hp: 1, max: 1, next: Infinity });
+      for (let t = 0; t < 3 * HZ && m.hp; ++t) {
+        p.lastInput = p.lastActive = z.t;
+        p.input = { ...neutral(), keys: key.slash };
+        z.step();
+      }
+      expect(m.hp).toBe(0);
+    }
+    const earned = z.settlements.flatMap((e) => e.grants[p.id]?.pet ?? []);
+    expect(earned).toEqual(['fox']);
+    lake.handle({ op: 'remove', id: p.id });
+    lake.handle({ op: 'join', seats: landed.filter((a) => a.id === p.id) });
+    expect(z.people.get(p.id)!.petTicks).toBe(0);
+  }),
+);
 /** A region with riders on the road beside the dock. */
 function stables() {
   const region = new Region({ area: 'shore', limit: 4, saved: null }, () => {});

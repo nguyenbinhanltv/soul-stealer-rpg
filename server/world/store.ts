@@ -1,3 +1,4 @@
+import type { Pet } from '../../src/world/animals';
 import { solveLesson, validLesson } from '../../src/world/teaching';
 import { closeMatch } from './lanternWars';
 import { canLead, lead } from './guilds';
@@ -52,7 +53,8 @@ export type LocationState = Point & {
   until?: Partial<Record<'dash' | 'cast' | 'cool' | 'combat', number>>;
   auto?: boolean;
 };
-export type Positions = [string, LocationState][];
+/** The optional third value travels on a ferry ticket only. It is never part of a saved location. */
+export type Positions = [string, LocationState, { pet: Pet; ticks: number }?][];
 export type Checkpoint = { t: number; state: ZoneState };
 export type Crossing = { ticket: string; from: Area; to: Area; expires: number; seats: Positions };
 export const initial = (): LocationState => ({ ...origin, hp: 120, area: 'shore', owner: 1, readyAt: 0 });

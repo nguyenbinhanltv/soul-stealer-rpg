@@ -160,11 +160,15 @@ export class Region {
       this.zone.restoreGate(legacy.state);
     }
   }
-  private join(seat: Seat) {
+  private join(seat: Seat, trip?: Crossing) {
     const { id, hero, place, connected, epoch } = seat,
       z = this.zone;
     if (place.area !== z.area) throw Error('Wrong area');
     const p = z.join(id, hero, place);
+    // Only a staged, newly owned seat can carry unfinished time. A change of
+    // companion in transit, an ordinary login or a replay cannot grant it.
+    const ride = trip?.seats.find(([who, from]) => who === id && from.owner + 1 === place.owner)?.[2];
+    if (ride && animals(hero)?.pet === ride.pet) p.petTicks = ride.ticks;
     const a = new Actor(p, place.owner, epoch);
     this.actors.set(id, a);
     p.hp = Math.min(p.max, place.hp);
@@ -246,14 +250,18 @@ export class Region {
       c.frozen = q.ticket;
       c.p.input = neutral();
       z.remove(c.p.id);
-      return [c.p.id, c.location(z)];
+      const pet = animals(c.p.hero)?.pet;
+      const position: Positions[number] = [c.p.id, c.location(z)];
+      if (pet && c.p.petTicks > 0) position[2] = { pet, ticks: c.p.petTicks };
+      return position;
     });
   }
   handle(m: Instruction) {
     const z = this.zone;
     if (m.op === 'join') {
+      const trip = m.ticket ? this.staged.get(m.ticket) : undefined;
       if (m.ticket) this.staged.delete(m.ticket);
-      for (const seat of m.seats) this.join(seat);
+      for (const seat of m.seats) this.join(seat, trip);
       return;
     }
     if (m.op === 'pause') {

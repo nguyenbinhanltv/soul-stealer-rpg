@@ -55,7 +55,8 @@ export const forkRegion: OpenRegion = (boot, emit, lost) =>
       ready = false,
       end = false,
       heartbeat = Date.now(),
-      looked = heartbeat;
+      looked = heartbeat,
+      wokeAt = -Infinity;
     const pending = new Map<
       number,
       { resolve: (result: Positions) => void; reject: (err: unknown) => void; timer: NodeJS.Timeout }
@@ -63,7 +64,7 @@ export const forkRegion: OpenRegion = (boot, emit, lost) =>
     const watchdog = setInterval(() => {
       const now = Date.now();
       // This process stood still itself, and what the region sent meanwhile is read only after this.
-      if (now - looked > 3000) heartbeat = now;
+      if (now - looked > 3000) heartbeat = wokeAt = now;
       looked = now;
       if (now - heartbeat > 5000) close(true);
     }, 1000);
@@ -93,7 +94,16 @@ export const forkRegion: OpenRegion = (boot, emit, lost) =>
         if (end) return Promise.reject(unavailable());
         return new Promise((resolve, reject) => {
           const id = ++serial;
-          const timer = setTimeout(() => close(true), 5000);
+          const timer = setTimeout(() => {
+            const request = pending.get(id);
+            if (!request) return;
+            const now = Date.now();
+            // Either this timer or the watchdog can run first after a pause.
+            // Give queued IPC a single poll, never reset the five-second deadline.
+            if (now - looked > 3000 || now - wokeAt < 100)
+              request.timer = setTimeout(() => close(true), 100);
+            else close(true);
+          }, 5000);
           pending.set(id, { resolve, reject, timer });
           send({ op: 'ask', id, q });
         });

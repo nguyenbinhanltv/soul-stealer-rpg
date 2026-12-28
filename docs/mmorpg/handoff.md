@@ -1,10 +1,20 @@
 # Hồn Kiếm · Bàn giao phần mở rộng
 
-**Chuyển phiên gameplay về Mac · 28/12/2026.** Đọc [bàn giao trên nhánh gộp](gameplay-mac.md) trước. Tiếp tục trên `codex/areas-merge`, đã gộp tới `9d079a5` của 12 mảng. Mốc 19:20 dưới đây là lịch sử.
+## Sau bàn giao trên Mac
+
+`codex/world-handoff-repairs` chứa phần tiếp theo của [#242](https://github.com/nguyenbinhanltv/soul-stealer-rpg/pull/242) và [#243](https://github.com/nguyenbinhanltv/soul-stealer-rpg/pull/243). Đối chiếu [trạng thái mới](implementation-status.md), [tám lỗi đã rà](flag-review.md) và [các ca thử, vận hành](handoff-checks.md) trước khi xem các mốc cũ bên dưới.
+
+- Giữ `WORLD_FEATURES=realm,classes` và để trống `WORLD_AREA_PREVIEW`. Không tự mở bang, thú, trang bị, chợ hoặc đấu. Tạm dừng T14/E33. E34 chờ cả E21, E27 và E33.
+- Thử nội bộ giữ tài khoản, dữ liệu và đường khách. Chưa trao lại nhân vật khi mất Google. Điểm nghề hồi sau 5 phút. Nhẹ chân chuyên né chuẩn, Lưỡi rộng giữ +8% ở mọi cấu hình. Dọn Bãi đông khi bật vùng thử vẫn chưa đạt.
+- Giữ riêng thử người chơi, điện thoại và tay cầm thật, trực và kiểm duyệt, nơi nhận cảnh báo, sao lưu ngoài nút. Không dùng dữ liệu thật trong các bài thử.
+
+## Lịch sử bàn giao trên Mac · 28/12/2026
+
+Đọc [bàn giao trên nhánh gộp](gameplay-mac.md) để xem mốc `9d079a5` của 12 mảng. Nội dung từ đây trở đi ghi lại tình hình vào từng thời điểm.
 
 Đã vào `main`: `codex/mmorpg-realms` (`7f2c70e`), `codex/mmorpg-depth` (`aad19ba`), `codex/world-accounts` (`0af573a`), ba lớp nhân vật (`e46cefa` tới `f5483cd`) và `codex/world-open-criteria` (`e4ded6d`). Làm tiếp từ `codex/world-next`. Mở [kế hoạch tổng](expansion-plan.md), [lộ trình E01–34, V01–06](expansion-delivery.md), [võ cảnh](realm-progression.md) và [cân bằng](expansion-balance.md). Ưu tiên R0–R1, cày lâu dài và giao diện đồng nhất. Giữ nguyên sân hồ, UE5, các worktree khác và game đang phục vụ. Không chạy thử tải, không dùng dữ liệu thật cho bài thử. Trang thật đang bật `WORLD_FEATURES=realm,classes`, các cờ khác vẫn tắt.
 
-## Điểm dừng mới nhất · 28/12/2026, 19:20
+## Điểm dừng · 28/12/2026, 19:20
 
 [PR 239](https://github.com/nguyenbinhanltv/soul-stealer-rpg/pull/239) đã merge vào `main` thành `e4ded6d`. Nhánh `codex/world-next` tách từ đó và chỉ thêm bàn giao này. Không còn mã nào của phần thế giới mở nằm ngoài GitHub.
 
@@ -73,13 +83,16 @@ Trang thật chạy `f5483cd` với `WORLD_FEATURES=realm,classes`. Người ch�
 
 **Chưa chạy.** Thử tải. Điện thoại thật, tay cầm thật, Safari thật.
 
-**Chủ dự án cần quyết định.** Bản hiện tại giữ nguyên cách chạy ở mọi mục.
+**Đã chốt cho thử nội bộ** theo [bàn giao trên Mac](gameplay-mac.md).
+
+- E13 giữ thời gian hồi 5 phút cho mỗi điểm nguyên liệu của từng người.
+- E12 giữ Nhẹ chân chuyên né. Khi chọn, lò rèn ghi rõ hiệu ứng chỉ có sau né chuẩn và cái giá là giảm 5 HP tối đa.
+- E09 giữ đăng nhập, liên kết và dữ liệu hiện có. Khi mất tài khoản Google, làm theo [hướng dẫn hỗ trợ](operations.md#mat-tai-khoan). Thử nội bộ không bao gồm trao lại nhân vật sang tài khoản khác.
+
+**Còn cần chủ dự án xem.**
 
 | Việc | Hiện nay |
 | --- | --- |
-| Nhẹ chân với người chủ yếu đỡ đòn | Không có lợi gì |
-| Chu kỳ thu nguyên liệu | Mã và kế hoạch là 5 phút, tiêu chí ghi khoảng 90 giây |
-| Người mất tài khoản Google | Chưa có cách trao lại nhân vật, xem [các bước hiện có](operations.md#mat-tai-khoan) |
 | Trận sư ở Đường trúc, Lối hẹp | Lùi lại giữ khoảng cách thì mô phỏng luôn xong. Xem trước khi bật `arts` |
 | Khuôn vân, dấu +9, vẻ mực và trúc | Chỉ hiện trên Kiếm tu |
 | Tiến độ săn của lời kết duyên, phép so chuyến săn | Dùng chung cho ba lớp |

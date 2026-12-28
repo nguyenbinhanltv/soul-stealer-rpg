@@ -3,10 +3,9 @@ import { requireRule } from '../../src/world/rules';
 import { readyToFight, signed, warTimes, type Banner, type Match } from '../../src/world/versus';
 import type { Hall, HallData } from './hall';
 import type { Client } from 'pg';
-import { blocked, standing } from '../../src/world/community';
+import { blocked, canHoldLamp } from '../../src/world/community';
 import { entry, record } from './guilds';
-const hour = 3600000,
-  minute = 60000;
+const minute = 60000;
 /** How long after the appointed time a war can still begin. */
 export const gathering = 90000;
 /** Whose places on the shore are kept from five minutes before a war: of the four who begin it until they had time to
@@ -87,7 +86,7 @@ export function warAction(tx: Hall, cmd: string) {
   const squad = w.squads[side];
   requireRule(w.confirmed, 'Bang bạn chưa nhận lời');
   if (op === 'sign' || op === 'sub') {
-    requireRule(standing(me, now) && now - me.since >= 72 * hour, 'Cần là thành viên và ở bang đủ 72 giờ');
+    requireRule(canHoldLamp(me, now), 'Cần là thành viên và ở bang đủ 72 giờ');
     requireRule(!signed(w).includes(id), 'Đã có tên trong danh sách');
     requireRule(
       signed(w).every((i) => !blocked(tx.get(i), i, tx.get(id), id)),
