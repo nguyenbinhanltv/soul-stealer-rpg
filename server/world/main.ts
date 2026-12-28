@@ -159,6 +159,7 @@ async function gateway() {
         return reply({
           name: a ? a.hero.name : null,
           invite: !!WORLD_INVITE,
+          callings: store.callings,
           v: VERSION,
           provider: signIn.label,
           pending,
@@ -179,7 +180,7 @@ async function gateway() {
         raw += chunk;
         if (raw.length > 512) return reply({}, 413);
       }
-      const { name, invite, action, code, device, attempt } = JSON.parse(raw) ?? {};
+      const { name, invite, action, code, device, attempt, calling } = JSON.parse(raw) ?? {};
       const same = typeof attempt === 'string' && /^[a-f0-9-]{36}$/.test(attempt) ? attempt : undefined;
       const current = cookie(req);
       if (action === 'signin' || action === 'link') {
@@ -211,10 +212,12 @@ async function gateway() {
         if (creating && WORLD_INVITE && invite !== WORLD_INVITE) return wrong('Mã mời không đúng');
         if (creating && (typeof name !== 'string' || !/^([\p{L}\p{M}0-9 _-]){2,18}$/u.test(name.trim())))
           return reply({ error: 'Tên cần 2–18 chữ hoặc số' }, 400);
+        if (creating && calling !== undefined && !store.callings.includes(calling)) return reply({ error: 'Lớp này chưa mở' }, 400);
         signIn.discard(loginKey);
         const data = await store.login(
           { who: proof.who, current, expected: proof.expected, label: accountName(req.headers['user-agent']) },
           creating ? name.trim() : undefined,
+          calling,
         );
         if (data.prior) game.revoke(data.prior);
         setCookie(data.token);
@@ -290,7 +293,8 @@ async function gateway() {
       if (WORLD_INVITE && invite !== WORLD_INVITE) return wrong('Mã mời không đúng');
       if (typeof name !== 'string' || !/^([\p{L}\p{M}0-9 _-]){2,18}$/u.test(name.trim()))
         return reply({ error: 'Tên cần 2–18 chữ hoặc số' }, 400);
-      const token = await store.create(name.trim(), same);
+      if (calling !== undefined && !store.callings.includes(calling)) return reply({ error: 'Lớp này chưa mở' }, 400);
+      const token = await store.create(name.trim(), same, calling);
       setCookie(token);
       reply({ name: name.trim() });
     } catch (e) {

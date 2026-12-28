@@ -1,3 +1,4 @@
+import { voiceOf } from '../world/voice';
 import { useState } from 'react';
 import { serverNow } from '../net/world';
 import { budget, canHunt, nodeFor, type Gather } from '../world/expedition';
@@ -12,6 +13,7 @@ const campName = (i: number) => marks('shore')['camp' + i].label;
 export function WorldHunt({ hero: h, frame, track, send, open }: AdventureProps) {
   const log = h.journey!.hunt!,
     now = serverNow(),
+    v = voiceOf(h),
     b = budget(log, now);
   const [route, choose] = useState(() => log.known.slice(0, 1));
   const [options, set] = useState(['20', '40', '12', '1', '0', 'none', '0']);
@@ -23,7 +25,7 @@ export function WorldHunt({ hero: h, frame, track, send, open }: AdventureProps)
     options[0] + ' phút',
     'về khi còn ' + options[1] + '%',
     options[2] + ' m',
-    options[3] === '1' ? 'cả phi kiếm' : 'chỉ chém',
+    v(options[3] === '1' ? 'cả phi kiếm' : 'chỉ chém'),
     options[4] === '1' ? 'hồi xong đi tiếp' : 'hồi xong thì dừng',
     material !== 'none' && 'nhặt ' + stock[material].toLowerCase() + (options[6] === '0' ? '' : ' đến ' + options[6]),
   ].filter(Boolean);
@@ -79,8 +81,8 @@ export function WorldHunt({ hero: h, frame, track, send, open }: AdventureProps)
             {row('Về bến khi sinh lực còn', 1, counts([25, 40, 60], '%'))}
             {row('Bán kính quanh bãi', 2, counts([8, 12, 16], ' m'))}
             {row('Chiêu thức', 3, [
-              ['0', 'Chỉ chém'],
-              ['1', 'Cả phi kiếm'],
+              ['0', v('Chỉ chém')],
+              ['1', v('Cả phi kiếm')],
             ])}
             {row('Sau khi hồi phục', 4, [
               ['0', 'Dừng'],

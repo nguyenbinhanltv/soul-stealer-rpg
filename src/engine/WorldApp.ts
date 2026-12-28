@@ -7,6 +7,8 @@ import { Soundscape } from '../audio/Soundscape';
 import type { Cue } from '../audio/cues';
 import { profile } from '../world/progression';
 import { level } from '../world/build';
+import type { Calling } from '../world/callings';
+import type { Rehearsal } from '../world/rehearsal';
 
 import { InputController } from './input';
 import { hud } from '../ui/store';
@@ -30,6 +32,7 @@ export class WorldApp {
   private lastLevel = 1;
   private lastRumble = 0;
   readonly link: WorldLink;
+  private rehearsal?: Rehearsal;
   set menu(open: boolean) {
     this.modal = open;
     this.updateControls();
@@ -105,7 +108,7 @@ export class WorldApp {
           // Reserve the sound and particle budgets for this player's actions first.
           msg.events.sort((a, b) => Number(!!a.remote) - Number(!!b.remote) || distance(a, self) - distance(b, self));
           this.view?.receive(msg, self);
-          this.feedback(self, msg.events, msg.area === 'lake' && msg.winter);
+          if (!this.link.staged) this.feedback(self, msg.events, msg.area === 'lake' && msg.winter);
         }
       }
       if (msg.op === 'welcome') this.view?.motion.reset();
@@ -159,8 +162,22 @@ export class WorldApp {
     this.now = performance.now();
     this.frame = requestAnimationFrame(this.loop);
   }
+  /** Those named strike dummies in the page alone. One of them is played, several are only watched. */
+  async rehearse(...callings: Calling[]) {
+    const { Rehearsal } = await import('../world/rehearsal');
+    if (this.stop.signal.aborted) return;
+    this.rehearsal = undefined;
+    const staged = callings.length > 1;
+    this.link.rehearse((command, seq) => this.rehearsal?.handle(command, seq), staged);
+    this.view?.restart();
+    this.rehearsal = new Rehearsal(callings, (msg) => this.link.take(msg));
+  }
   join(take = false) {
     this.sound.wake();
+    if (this.rehearsal) {
+      this.rehearsal = undefined;
+      this.view?.restart();
+    }
     this.link.connect(take);
   }
   private feedback(self: Point, events: Effect[], winter: boolean) {
@@ -215,6 +232,7 @@ export class WorldApp {
     this.now = now;
     this.frame = requestAnimationFrame(this.loop);
     if (this.hidden || this.lost) return;
+    this.rehearsal?.advance(dt);
     if (this.link.me) {
       this.input.poll(dt);
       if (this.input.enabled) {

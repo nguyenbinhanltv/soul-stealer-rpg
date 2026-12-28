@@ -60,7 +60,7 @@ const SPRINT = [
   [0.4, 0.25, 0.335, 86], [0.5, -0.06, 0.345, 60], [0.6, -0.37, 0.325, 26], [0.71, -0.62, 0.27, -2], [0.82, -0.685, 0.17, -12], [0.91, -0.61, 0.065, -10],
 ];
 /** A sprint: long flat strides under a steady upper body, the sword dragged behind on the right. */
-const RUN = {
+export const RUN = {
   hips: twice([0, -0.03, -0.112], [0, -0.03, -0.052]),
   hips_turn: swap([17, 0, 0], [0, -4, -11]),
   spine: swap([13, 0, -4], [0, 1, 7], 0.02),

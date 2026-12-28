@@ -306,7 +306,7 @@ try {
   const page = p.page;
   page.setDefaultTimeout(7000);
   await page.getByRole('button', { name: 'Đăng nhập · Làng Trúc' }).tap();
-  await page.getByRole('button', { name: 'Chọn kiếm sĩ này' }).waitFor();
+  await page.getByRole('button', { name: 'Chọn nhân vật này' }).waitFor();
   for (const [width, height] of [
     [320, 568],
     [568, 320],
@@ -330,7 +330,7 @@ try {
       );
     assert(!bad, 'cannot fit login at ' + width);
   }
-  await page.getByRole('button', { name: 'Chọn kiếm sĩ này' }).tap();
+  await page.getByRole('button', { name: 'Chọn nhân vật này' }).tap();
   await page.locator('.rank__name').waitFor();
   await page.locator('.rank__name').tap();
   await page.getByRole('button', { name: 'Khôi phục', exact: true }).tap();
@@ -377,7 +377,7 @@ try {
       await wait(250);
     }
   };
-  await page.getByRole('button', { name: 'Xóa kiếm sĩ', exact: true }).tap();
+  await page.getByRole('button', { name: 'Xóa nhân vật', exact: true }).tap();
   await page.getByRole('button', { name: 'Đăng nhập để xóa' }).waitFor();
   await fits('erase-ask', '.world-confirm');
   await page.getByRole('button', { name: 'Đăng nhập để xóa' }).tap();
@@ -411,11 +411,11 @@ try {
     { name: 'hk_world', value: lone.split('=')[1], domain: '127.0.0.1', path: '/world', httpOnly: true, sameSite: 'Strict' },
   ]);
   await page.reload();
-  await page.getByRole('button', { name: 'Dùng kiếm sĩ khác' }).tap();
+  await page.getByRole('button', { name: 'Dùng nhân vật khác' }).tap();
   await page.getByText(/chỉ còn mã khôi phục/).waitFor();
   await fits('erase-parting', '.world-entry form');
   await page.getByRole('button', { name: 'Vẫn đổi' }).tap();
-  await page.getByLabel('Tên kiếm sĩ').waitFor();
+  await page.getByRole('button', { name: 'Chọn lớp' }).waitFor();
   assert.equal((await get(lone)).name, null);
   console.log(
     'Signed OIDC, code + PKCE, link race, replay, wrong nonce, provider down, whole guest kept, guest conflict, ' +

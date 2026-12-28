@@ -9,12 +9,13 @@ import { allClips } from '../ronin/clips.mjs';
 import { animate } from '../ronin/build.mjs';
 import { BONE, boneOf } from '../ronin/names.mjs';
 import { JOINTS, NAMES } from '../ronin/skeleton.mjs';
+import { fistClips } from './clips.mjs';
+import { FISTS, fistsOf } from './fists.mjs';
 
 const here = (file) => new URL(file, import.meta.url);
 
-/** What the open world plays. A rush borrows the ronin's thrust until it has a clip of its own. */
-const CLIPS = ['title', 'idle', 'run', 'prowl', 'dash', 'cast', 'guard', 'parry_1', 'parry_2', 'hurt', 'death', 'slash_1', 'slash_2', 'slash_3', 'thrust', 'whirl', 'rise'];
-const BORROWED = { rush: 'thrust' };
+/** Of what the open world plays, the clips he shares with the ronin. Those of his fists are in clips.mjs. */
+const SHARED = ['title', 'prowl', 'dash', 'cast', 'guard', 'parry_1', 'parry_2', 'hurt', 'death'];
 
 /** Places the game looks for, seen from the bone that carries them. Those of the hat and the sword stay empty. */
 const SOCKETS = [
@@ -68,6 +69,25 @@ const FEEL = {
   sash: { stiffness: 0.7, gravity: 0.3, drag: 0.4, radius: 0.03, clear: [0, 1, 2] },
   tail: { stiffness: 0.8, gravity: 0.15, drag: 0.4, radius: 0.006, clear: [3, 4, 5] },
 };
+
+/** The skin of both arms from the elbow to the knuckles, the right one mirrored, and how far it follows the hand. */
+function armsOf(mesh, names) {
+  const out = [];
+  for (const primitive of mesh.listPrimitives()) {
+    const [position, index, weight] = ['POSITION', 'JOINTS_0', 'WEIGHTS_0'].map((name) => primitive.getAttribute(name));
+    for (const i of new Set(primitive.getIndices().getArray())) {
+      const at = new Vector3().fromArray(position.getElement(i, []));
+      at.x = Math.abs(at.x);
+      const by = weight.getElement(i, []).map((w, k) => [w, names[index.getElement(i, [])[k]]]);
+      const sum = (pattern) => by.reduce((total, [w, name]) => total + (pattern.test(name) ? w : 0), 0);
+      const fingers = sum(/^(thumb|index|middle|ring|little)_/);
+      const hand = sum(/^hand_/) + fingers;
+      const fore = sum(/^lower_arm_/);
+      if (hand + fore > 0.9 && fingers < 0.5 && at.x > 0.45) out.push({ at, hand: hand / (hand + fore) });
+    }
+  }
+  return out;
+}
 
 export async function buildVophu(io) {
   const doc = await io.read(here('figure.glb').pathname);
@@ -156,6 +176,29 @@ export async function buildVophu(io) {
   const kept = new Set([...Object.values(bones), body]);
   for (const node of root.listNodes()) if (!kept.has(node)) node.dispose();
 
+  // What he wears on his fists: one pair of three, the game shows the one he fights with.
+  const arms = armsOf(mesh, all);
+  const leather = doc.createMaterial('M_Fists').setRoughnessFactor(0.8).setMetallicFactor(0);
+  for (const set of FISTS) {
+    const { position, normal, uv, follow, index } = fistsOf(set, arms);
+    const data = (type, array) => doc.createAccessor().setType(type).setArray(array).setBuffer(buffer);
+    // The stronger of both bones comes first, or a later step takes the empty place for the bone.
+    const held = follow.map((w, i) => {
+      const side = position[i * 3] > 0 ? 'L' : 'R';
+      return [[`hand_${side}`, w], [`lower_arm_${side}`, 1 - w]].sort((a, b) => b[1] - a[1]);
+    });
+    const pair = doc.createMesh(`vophu_${set}`).addPrimitive(
+      doc.createPrimitive().setMaterial(leather)
+        .setAttribute('POSITION', data('VEC3', Float32Array.from(position)))
+        .setAttribute('NORMAL', data('VEC3', Float32Array.from(normal)))
+        .setAttribute('TEXCOORD_0', data('VEC2', Float32Array.from(uv)))
+        .setAttribute('JOINTS_0', data('VEC4', Uint16Array.from(held.flatMap(([a, b]) => [all.indexOf(a[0]), b[1] ? all.indexOf(b[0]) : 0, 0, 0]))))
+        .setAttribute('WEIGHTS_0', data('VEC4', Float32Array.from(held.flatMap(([a, b]) => [a[1], b[1], 0, 0]))))
+        .setIndices(data('SCALAR', Uint16Array.from(index))),
+    );
+    scene.addChild(doc.createNode(`vophu_${set}`).setMesh(pair).setSkin(own).setExtras({ loose: true }));
+  }
+
   const round = (v) => v.toArray().map((x) => Math.round(x * 1e4) / 1e4);
   const near = (point, bone) => round(new Vector3(...point).sub(at[bone]));
   const chain = (list, feel) => {
@@ -175,10 +218,10 @@ export async function buildVophu(io) {
 
   doc.createExtension(EXTTextureWebP).setRequired(true);
   const picture = doc.createTexture('vophu').setImage(new Uint8Array(readFileSync(here('figure.webp')))).setMimeType('image/webp');
-  for (const material of root.listMaterials()) material.setBaseColorTexture(picture);
+  const sheet = doc.createTexture('fists').setImage(new Uint8Array(readFileSync(here('fists.webp')))).setMimeType('image/webp');
+  for (const material of root.listMaterials()) material.setBaseColorTexture(material === leather ? sheet : picture);
 
-  const clips = allClips();
-  for (const name of CLIPS) animate(doc, buffer, bones, name, clips[name]);
-  for (const [name, from] of Object.entries(BORROWED)) animate(doc, buffer, bones, name, clips[from]);
+  const clips = { ...allClips(SHARED), ...fistClips() };
+  for (const [name, clip] of Object.entries(clips)) animate(doc, buffer, bones, name, clip);
   return doc;
 }

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import '../styles/world.css';
 import { enterLandscape, leaveLandscape } from '../engine/landscape';
+import type { Calling } from '../world/callings';
+import { greeting } from '../world/voice';
 import { VERSION } from '../world/protocol';
 import { eraseDays } from '../world/rules';
 import { Button, KeyHint } from './parts/Button';
@@ -22,16 +24,21 @@ export const worldControls: readonly Control[] = [
   { action: 'Tự chém', does: ['toggleAuto'], pad: ['r3'] },
   { action: 'Trình đơn', keys: [['Esc']], pad: ['start'] },
 ];
+/** The same buttons in the words of whoever presses them. */
+export const controlsIn = (say: (text: string) => string): readonly Control[] =>
+  worldControls.map((c) => ({ ...c, action: say(c.action), touch: c.touch && say(c.touch) }));
 export const exit = () => {
   leaveLandscape();
   location.assign(location.pathname);
 };
 
+/** Somebody without a fighter, on the way to choose a calling. */
+export type Newcomer = { callings: Calling[]; invite: boolean; confirm: boolean };
 const tryKey = 'hk-world-try';
 let lastTry = '';
 /** Making or restoring a fighter keeps one name until it has worked, also across a reload. When only the reply was
  * lost, the server knows the same try again and answers with the same fighter, even if the code is spent. */
-function tryId() {
+export function tryId() {
   try {
     lastTry ||= sessionStorage.getItem(tryKey) ?? '';
     lastTry ||= crypto.randomUUID();
@@ -42,7 +49,7 @@ function tryId() {
   }
   return lastTry;
 }
-function endTry() {
+export function endTry() {
   lastTry = '';
   try {
     sessionStorage.removeItem(tryKey);
@@ -55,6 +62,7 @@ type Traveler = { name: string; rank?: string; xp: number; area: string };
 type Account = {
   name: string | null;
   invite: boolean;
+  callings?: Calling[];
   provider?: string;
   linked?: boolean;
   /** `erase`: the owner has signed in again to delete the current fighter. */
@@ -77,7 +85,7 @@ export default function WorldEntry({
   back?: () => void;
   toggleSound: () => void;
   touch: boolean;
-  join: () => void;
+  join: (who?: Newcomer) => void;
 }) {
   useKeyboardInset();
   const [account, setAccount] = useState<Account>();
@@ -125,6 +133,12 @@ export default function WorldEntry({
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
   }, [back]);
+  // A calling comes before the name, and both are asked for where the fighters can be seen.
+  const newcomer: Newcomer | undefined =
+    account?.callings?.length && !account.name && !restore && (!account.pending || (!account.pending.target && !account.pending.erase))
+      ? { callings: account.callings, invite: account.invite, confirm: !!account.pending }
+      : undefined;
+  const v = greeting(!!account?.callings?.length);
   function read() {
     setAccount(undefined);
     part(false);
@@ -154,6 +168,10 @@ export default function WorldEntry({
   async function enter(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!account || busy || posting.current) return;
+    if (newcomer) {
+      void enterLandscape();
+      return join(newcomer);
+    }
     // Only somebody who goes on into the world turns the phone.
     const stay = account.pending?.erase ? 'erase' : account.leaving ? 'keep' : '';
     if (!stay) void enterLandscape();
@@ -226,6 +244,7 @@ export default function WorldEntry({
         {account &&
           !account.name &&
           !account.pending?.target &&
+          !newcomer &&
           (restore ? (
             <div className="world-entry__fields">
               <input
@@ -242,12 +261,12 @@ export default function WorldEntry({
           ) : (
             <div className="world-entry__fields">
               <input
-                aria-label="Tên kiếm sĩ"
+                aria-label={v('Tên kiếm sĩ')}
                 required
                 name="name"
                 minLength={2}
                 maxLength={18}
-                placeholder="Tên kiếm sĩ"
+                placeholder={v('Tên kiếm sĩ')}
                 autoComplete="off"
               />
               {account.invite && <input aria-label="Mã mời" placeholder="Mã mời" name="invite" type="password" required />}
@@ -267,7 +286,7 @@ export default function WorldEntry({
               </p>
             )}
             {account.pending.current && account.pending.target && (
-              <p>Giữ riêng hai kiếm sĩ. Cần mã khôi phục khách để chuyển.</p>
+              <p>{v('Giữ riêng hai kiếm sĩ.')} Cần mã khôi phục khách để chuyển.</p>
             )}
           </div>
         )}
@@ -275,13 +294,15 @@ export default function WorldEntry({
           <button type="submit" className="button button--primary display" disabled={busy}>
             {busy
               ? 'Đang vào…'
-              : account.pending?.erase
+              : newcomer
+                ? 'Chọn lớp'
+                : account.pending?.erase
                 ? 'Xóa ' + account.name
                 : account.leaving
                   ? 'Giữ lại ' + account.name
                   : account.pending
                     ? account.pending.target
-                      ? 'Chọn kiếm sĩ này'
+                      ? v('Chọn kiếm sĩ này')
                       : account.name
                         ? 'Xác nhận liên kết'
                         : 'Tạo và liên kết'
@@ -302,13 +323,13 @@ export default function WorldEntry({
               say('Đổi rồi thì chỉ còn mã khôi phục mới giữ lại được ' + account.name + '.');
             }}
           >
-            {parting ? 'Vẫn đổi' : 'Dùng kiếm sĩ khác'}
+            {parting ? 'Vẫn đổi' : v('Dùng kiếm sĩ khác')}
           </Button>
         )}
         {(account?.pending || (account?.provider && !account.linked && !account.leaving)) && (
           <Button onClick={() => void accountAction(account.pending ? 'discard' : account.name ? 'link' : 'signin')}>
             {account.pending?.erase
-              ? 'Giữ kiếm sĩ'
+              ? v('Giữ kiếm sĩ')
               : account.pending
                 ? 'Hủy đăng nhập'
                 : account.name
@@ -332,11 +353,11 @@ export default function WorldEntry({
             : account?.pending
               ? 'Xác nhận với ' + account.provider
               : account?.name
-                ? 'Kiếm sĩ · ' + account.name
+                ? v('Kiếm sĩ') + ' · ' + account.name
                 : account
                   ? restore
                     ? 'Dùng mã sẽ kết thúc phiên cũ.'
-                    : 'Đã có kiếm sĩ?'
+                    : v('Đã có kiếm sĩ?')
                   : 'Đang kết nối…')}
         {!account && message && (
           <button
@@ -360,7 +381,7 @@ export default function WorldEntry({
               setRestore(!restore);
             }}
           >
-            {restore ? 'Tạo kiếm sĩ' : 'Dùng mã khôi phục'}
+            {restore ? v('Tạo kiếm sĩ') : 'Dùng mã khôi phục'}
           </button>
         )}
       </p>

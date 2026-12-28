@@ -1,3 +1,4 @@
+import { voiceOf } from '../world/voice';
 import { useState } from 'react';
 import {
   ownPaths,
@@ -25,7 +26,8 @@ export function WorldArts({ hero: h, frame, self, send, track, open }: Adventure
     kit = b.kits[h.active],
     n = tier(h),
     using = equippedArt(h),
-    own = ownPaths(h);
+    own = ownPaths(h),
+    v = voiceOf(h);
   const [a, pick] = useState<Art>(kit.art !== 'none' && own.includes(kit.art) ? kit.art : own[0]);
   const [repeat, again] = useState<number>();
   const [feedback, say] = useState('');
@@ -64,10 +66,10 @@ export function WorldArts({ hero: h, frame, self, send, track, open }: Adventure
       <h3 className="display">
         {schools[a]} · {progress}/{drills[a].length}
       </h3>
-      <p>{forms[a][0]}</p>
+      <p>{v(forms[a][0])}</p>
       {n < 4 ? (
         <>
-          <p>Phá cảnh Mượn lực tại bia đá để bước vào Nội Kình.</p>
+          <p>{v('Phá cảnh Mượn lực tại bia đá để bước vào Nội Kình.')}</p>
           <Button onClick={() => open('realm')}>Võ cảnh</Button>
         </>
       ) : (
@@ -78,10 +80,10 @@ export function WorldArts({ hero: h, frame, self, send, track, open }: Adventure
                 {repeat !== undefined
                   ? 'Bài đã lưu'
                   : advance
-                    ? 'Thông Huyền · Biến thể'
+                    ? v('Thông Huyền') + ' · Biến thể'
                     : 'Bài ' + (progress + 1) + ' · Hình nhân'}
               </p>
-              <p>{exercise[0]}</p>
+              <p>{v(exercise[0])}</p>
               {atDummy ? (
                 <div className="world-row">
                   {[0, 1].map((i) => (
@@ -89,15 +91,15 @@ export function WorldArts({ hero: h, frame, self, send, track, open }: Adventure
                       key={i}
                       onClick={() => {
                         if (repeat !== undefined) {
-                          say(i === exercise[3] ? 'Đã nhớ đúng thế.' : exercise[4]);
+                          say(i === exercise[3] ? 'Đã nhớ đúng thế.' : v(exercise[4]));
                           if (i === exercise[3]) again(undefined);
                           return;
                         }
-                        say(i === exercise[3] ? '' : exercise[4]);
+                        say(i === exercise[3] ? '' : v(exercise[4]));
                         act((advance ? 'reverse' : 'study') + ':' + a + ':' + progress + ':' + i);
                       }}
                     >
-                      {exercise[i + 1]}
+                      {v(exercise[i + 1] as string)}
                     </Button>
                   ))}
                 </div>
@@ -109,7 +111,7 @@ export function WorldArts({ hero: h, frame, self, send, track, open }: Adventure
           )}
           {a === 'breath' && (
             <>
-              <p className="settings__label">Bản mệnh · {kit.bond ? familyName[kit.bond] : 'Chưa chọn'}</p>
+              <p className="settings__label">Bản mệnh · {kit.bond ? v(familyName[kit.bond]) : 'Chưa chọn'}</p>
               {families.map((f) => {
                 const has = h.presets[h.active].pair.includes(f);
                 const ready = trained(b, a) && validBond(h, f) && has && atForge;
@@ -117,15 +119,15 @@ export function WorldArts({ hero: h, frame, self, send, track, open }: Adventure
                 return (
                   <div className="world-recipe" key={f}>
                     <p>
-                      {familyName[f]} · {h.mastery[f]} ·{' '}
+                      {v(familyName[f])} · {h.mastery[f]} ·{' '}
                       {bonded
                         ? 'Đã kết duyên'
                         : !validBond(h, f)
                           ? 'Cần 240 và bài cơ bản'
                           : !has
-                            ? 'Cần đưa vào cặp kiếm'
+                            ? v('Cần đưa vào cặp kiếm')
                             : b.vow === f && !b.met
-                              ? 'Hạ quái bằng họ này'
+                              ? v('Hạ quái bằng họ này')
                               : 'Có thể học'}
                       {h.mastery[f] >= 960 && h.quests.includes('master-' + f)
                         ? ' · ' + { slash: 'Trăng in bóng nước', pierce: 'Sấm động đầu non', crush: 'Núi vỡ đường thông' }[f]
@@ -134,9 +136,9 @@ export function WorldArts({ hero: h, frame, self, send, track, open }: Adventure
                     {ready &&
                       kit.bond !== f &&
                       (bonded ? (
-                        <Button onClick={() => act('bond:' + f)}>Chọn {familyName[f]}</Button>
+                        <Button onClick={() => act('bond:' + f)}>Chọn {v(familyName[f])}</Button>
                       ) : b.vow !== f ? (
-                        <Button onClick={() => act('vow:' + f)}>Hẹn với {familyName[f]}</Button>
+                        <Button onClick={() => act('vow:' + f)}>Hẹn với {v(familyName[f])}</Button>
                       ) : b.met ? (
                         <Button onClick={() => act('bind:' + f)}>Kết duyên</Button>
                       ) : null)}
@@ -146,9 +148,9 @@ export function WorldArts({ hero: h, frame, self, send, track, open }: Adventure
             </>
           )}
           {a === 'ward' && <p>Đến gần cọc hoặc tâm bãi ngoài giao tranh. Chọn Trấn Lộ trong Tương tác.</p>}
-          {b.alternate.includes(a) && <p>Biến thể · {forms[a][1]}</p>}
-          {a === 'body' && !h.owned.includes('form') && <p>Chưa có Đột phá II, nhát ba giữ tầm gốc.</p>}
-          {unmet && <p>{unmet}</p>}
+          {b.alternate.includes(a) && <p>Biến thể · {v(forms[a][1])}</p>}
+          {a === 'body' && !h.owned.includes('form') && <p>Chưa có Đột phá II, đòn ba giữ tầm gốc.</p>}
+          {unmet && <p>{v(unmet)}</p>}
           {atForge ? (
             <div className="world-row">
               {!unmet && (
@@ -168,11 +170,11 @@ export function WorldArts({ hero: h, frame, self, send, track, open }: Adventure
           )}
           {trained(b, a) && n >= 6 && (
             <details className="world-camps">
-              <summary>Ngự Khí · Lưu và dựng lại một thế</summary>
+              <summary>{v('Ngự Khí')} · Lưu và dựng lại một thế</summary>
               {atDummy
                 ? drills[a].map(([t], i) => (
                     <button key={t} aria-pressed={b.situations[a] === i} onClick={() => act('save:' + a + ':' + i)}>
-                      {t}
+                      {v(t)}
                     </button>
                   ))
                 : go('dummy', 'hình nhân')}

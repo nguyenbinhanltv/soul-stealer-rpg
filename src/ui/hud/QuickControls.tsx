@@ -5,8 +5,9 @@ import { Icon } from '../parts/icons';
 import { tap } from '../parts/tap';
 import { useHud, type GameCommands } from '../store';
 
-export function AutoSlashToggle({ onToggle, on, vi = false }: { onToggle(): void; on: boolean; vi?: boolean }) {
-  const label = vi ? 'Tự chém' : 'Auto-slash';
+/** `vi` is what the open world calls it. */
+export function AutoSlashToggle({ onToggle, on, vi }: { onToggle(): void; on: boolean; vi?: string }) {
+  const label = vi ?? 'Auto-slash';
   return (
     <button type="button" className="tool tool--auto" aria-label={label} aria-pressed={on} title={label} {...tap(onToggle)}>
       <ActionHint action="toggleAuto" pad="r3" />

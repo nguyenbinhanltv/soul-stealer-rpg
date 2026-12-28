@@ -1522,11 +1522,11 @@
     },
     "vophu": {
       "file": "vophu.glb",
-      "bytes": 1730652,
-      "sha256": "07b8f08da7b5cc17b3b77fa1109583f65432982ff6c994e169a31c9c4fa875b9",
-      "triangles": 28297,
-      "vertices": 27232,
-      "drawCalls": 4,
+      "bytes": 1990296,
+      "sha256": "a167d09eb10781910f679c59ee8bb4103eaedd886fd32525f8b82570d2f7ec05",
+      "triangles": 34537,
+      "vertices": 31312,
+      "drawCalls": 7,
       "bounds": {
         "min": [
           -0.808,
@@ -1542,11 +1542,15 @@
       "materials": [
         "M_Bronze",
         "M_Cloth",
+        "M_Fists",
         "M_Hair",
         "M_Skin"
       ],
       "nodes": [
-        "vophu_body"
+        "vophu_body",
+        "vophu_cloth",
+        "vophu_mist",
+        "vophu_sun"
       ],
       "bones": [
         "chest",
@@ -1663,23 +1667,22 @@
       ],
       "clips": {
         "title": 4,
-        "idle": 2.4,
-        "run": 0.633,
         "prowl": 0.567,
         "dash": 0.233,
         "cast": 0.45,
+        "hurt": 0.3,
+        "death": 1.4,
         "guard": 0.317,
         "parry_1": 0.4,
         "parry_2": 0.4,
-        "hurt": 0.3,
-        "death": 1.4,
-        "slash_1": 0.4,
-        "slash_2": 0.4,
-        "slash_3": 0.517,
-        "thrust": 0.517,
-        "whirl": 0.517,
-        "rise": 0.517,
-        "rush": 0.517
+        "idle": 2.2,
+        "run": 0.633,
+        "rush": 0.5,
+        "slash_1": 0.367,
+        "slash_2": 0.367,
+        "slash_3": 0.5,
+        "thrust": 0.5,
+        "whirl": 0.5
       }
     },
     "warden": {

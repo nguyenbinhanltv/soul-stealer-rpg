@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, lazy, Suspense } from 'react';
 import type { GameApp } from '../engine/GameApp';
 import type { LoadedAssets } from '../render/assets';
+import type { Newcomer } from './WorldEntry';
 import { initSaves } from '../storage/database';
 import { Interface } from './Interface';
 import { Stale } from './screens/Stale';
@@ -43,6 +44,7 @@ export function App() {
   const host = useRef<HTMLDivElement>(null);
   const [game, setGame] = useState<GameApp | null>(null);
   const [worldAssets, playWorld] = useState<LoadedAssets | null>(null);
+  const [newcomer, welcome] = useState<Newcomer>();
   const [direct] = useState(() => worldEnabled && new URLSearchParams(location.search).has('world'));
 
   useEffect(() => {
@@ -50,12 +52,13 @@ export function App() {
   }, [worldAssets, direct]);
 
   if (World && worldAssets) {
-    return <Suspense fallback={<div className="loading"><h1 className="loading__title display">Hồn Kiếm</h1></div>}><World assets={worldAssets} /></Suspense>;
+    return <Suspense fallback={<div className="loading"><h1 className="loading__title display">Hồn Kiếm</h1></div>}><World assets={worldAssets} newcomer={newcomer} /></Suspense>;
   }
-  const joinWorld = () => {
+  const joinWorld = (who?: Newcomer) => {
     const assets = game?.takeAssets();
     if (!assets) return;
     history.replaceState(null, '', '?world');
+    welcome(who);
     playWorld(assets);
   };
   return (
