@@ -35,7 +35,7 @@ try {
     app.openSettings();
     return pos;
   });
-  await page.locator('summary').filter({ hasText: 'Wave ' }).first().click();
+  await page.locator('summary').filter({ hasText: 'Floor ' }).first().click();
   await page.getByText('Watch replay', { exact: true }).first().click();
   const after = await page.evaluate(() => {
     const { app, sim } = window.__HON_KIEM__;
