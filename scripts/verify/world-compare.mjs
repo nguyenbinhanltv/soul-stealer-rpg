@@ -573,36 +573,38 @@ async function battles(label, options, samples) {
   const quiet = (p) =>
     until(async () => !(await p.page.locator('.world :is(.note, .rotate-tip)').count()), 'The notes never end', 12000);
   try {
+    // Keep at most two WebGL pages open. Both input modes still complete
+    // the gate visit and a real loss, recovery and return to the dock.
     await Promise.all(
-      [true, false].flatMap((touch) => [
-        (async () => {
-          const camp = offset(marks('shore').camp0, touch ? 0 : Math.PI, 3);
-          const { p, look } = await enter(touch ? 'Lam Khê' : 'Lam Sơn', camp, touch);
-          await until(() => p.frame.combat && !p.frame.dead && p.self.hp < p.self.max, 'Nobody fights him', 25000);
-          const frame = combatTick(p);
-          if (!samples.has(touch)) samples.set(touch, { frame, self: { ...p.self }, max: p.self.max });
-          await p.page.waitForFunction(() => {
-            const hp = Number(document.querySelector('.world .health__now')?.textContent);
-            return hp > 0 && hp < Number(document.querySelector('.world .health__max')?.textContent);
-          });
-          await until(() => p.frame.dead > 1, 'Nobody defeats him', 60000);
-          await look('fallen', () => p.frame.dead > 1);
-          await until(() => p.frame.dead === 1, 'He may never rise again', 12000);
-          await look('rise', () => p.frame.dead === 1);
-          await p.page.getByRole('button', { name: 'Hồi sinh ở bến', exact: true }).click();
-          await until(() => !p.frame.dead, 'He does not rise again');
-          await quiet(p);
-          await look('back', () => !p.frame.dead);
-          await compareHealth(p, look, samples.get(touch));
-        })(),
-        (async () => {
-          const place = offset(places.gate, touch ? 0.6 : -0.6, 9);
-          const { p, look } = await enter(touch ? 'Mai Khê' : 'Mai Sơn', place, touch);
-          await quiet(p);
-          await look('gate', () => !p.frame.combat);
-          await p.context.close();
-        })(),
-      ]),
+      [true, false].map(async (touch) => {
+        const place = offset(places.gate, touch ? 0.6 : -0.6, 9);
+        const { p, look } = await enter(touch ? 'Mai Khê' : 'Mai Sơn', place, touch);
+        await quiet(p);
+        await look('gate', () => !p.frame.combat);
+        await p.context.close();
+      }),
+    );
+    await Promise.all(
+      [true, false].map(async (touch) => {
+        const camp = offset(marks('shore').camp0, touch ? 0 : Math.PI, 3);
+        const { p, look } = await enter(touch ? 'Lam Khê' : 'Lam Sơn', camp, touch);
+        await until(() => p.frame.combat && !p.frame.dead && p.self.hp < p.self.max, 'Nobody fights him', 25000);
+        const frame = combatTick(p);
+        if (!samples.has(touch)) samples.set(touch, { frame, self: { ...p.self }, max: p.self.max });
+        await p.page.waitForFunction(() => {
+          const hp = Number(document.querySelector('.world .health__now')?.textContent);
+          return hp > 0 && hp < Number(document.querySelector('.world .health__max')?.textContent);
+        });
+        await until(() => p.frame.dead > 1, 'Nobody defeats him', 60000);
+        await look('fallen', () => p.frame.dead > 1);
+        await until(() => p.frame.dead === 1, 'He may never rise again', 12000);
+        await look('rise', () => p.frame.dead === 1);
+        await p.page.getByRole('button', { name: 'Hồi sinh ở bến', exact: true }).click();
+        await until(() => !p.frame.dead, 'He does not rise again');
+        await quiet(p);
+        await look('back', () => !p.frame.dead);
+        await compareHealth(p, look, samples.get(touch));
+      }),
     );
     // Both stand before the same boss, so they have to be there when he is called.
     const both = await Promise.all(
@@ -624,7 +626,10 @@ async function battles(label, options, samples) {
 async function fight() {
   const { commit, ...build } = released();
   const samples = new Map();
-  const [before, after] = await twice((label, options) => battles(label, options, samples), build);
+  // Capture the reference first. This fixes which build supplies the replay
+  // and avoids keeping both sets of WebGL contexts alive on a single Mac.
+  const before = await battles('released', build, samples);
+  const after = await battles('current', {}, samples);
   // A number may have two digits fewer than the other, which are as wide as it is high. Up and down nothing may move.
   const far = ({ text, at }, k) => (k % 2 || !text.includes('#') ? 0 : at[3]);
   report('fight', commit, after, differences(before, after, far), 42);
