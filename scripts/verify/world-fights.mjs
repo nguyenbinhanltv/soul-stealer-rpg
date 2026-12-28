@@ -36,9 +36,7 @@ function footing(ground, p, goal, beside, tick) {
   if (!hot(p) && (distance(p, goal) <= beside || !hot(offset(goal, way, beside)))) return goal;
   return turns.map((turn) => offset(goal, way + turn, beside)).find((q) => !hot(q)) ?? offset(p, way, 3);
 }
-async function lane(kind, from, to) {
-  const label = kind === 'kiln' ? 'Lò chìm' : 'Điện Vọng Chuông',
-    count = kind === 'kiln' ? 2 : 3;
+async function prepare(kind, from, to) {
   const guest = await f.server.create((kind === 'kiln' ? 'Lửa Trầm ' : 'Chuông Sương ') + from, {}, [
     'warden',
     'lake',
@@ -56,6 +54,11 @@ async function lane(kind, from, to) {
       [kind, { ...door, expires: Date.now() + 3600000 }, guest.id],
     );
   }
+  return { guest, kind, from, to };
+}
+async function lane({ guest, kind, from, to }) {
+  const label = kind === 'kiln' ? 'Lò chìm' : 'Điện Vọng Chuông',
+    count = kind === 'kiln' ? 2 : 3;
   const p = await f.play(guest, { width: 1280, height: 720 }),
     keys = p.page.keyboard,
     held = new Set();
@@ -188,8 +191,12 @@ async function lane(kind, from, to) {
 }
 try {
   const some = process.env.HK_FIGHT?.split(',').map((s) => s.split(':'));
-  if (some) await Promise.all(some.map(([kind, step]) => lane(kind, +step, +step)));
-  else await Promise.all([lane('kiln', 0, 1), lane('palace', 0, 1), lane('palace', 2, 2)]);
+  // All fixtures share a single pg.Client. Seed them in order, then fight concurrently as before.
+  const entries = some?.map(([kind, step]) => [kind, +step, +step]) ??
+    [['kiln', 0, 1], ['palace', 0, 1], ['palace', 2, 2]];
+  const ready = [];
+  for (const entry of entries) ready.push(await prepare(...entry));
+  await Promise.all(ready.map(lane));
   writeFileSync('artifacts/world-play/fights.json', JSON.stringify(report, null, 1));
   if (!some) console.log('Five guardians beaten with the keyboard, each reward and saved door settled once');
 } catch (e) {

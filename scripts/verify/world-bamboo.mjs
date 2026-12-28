@@ -5,6 +5,8 @@ import { launch } from './world-browser.mjs';
 import { until } from './world-fixture.mjs';
 import { bruteCamp, camps, distance, offset, toward, trees, underBamboo } from '../../src/world/shore.ts';
 
+const rejoin = process.argv.includes('--rejoin');
+
 async function thumbControls(page) {
   const client = await page.context().newCDPSession(page);
   const at = async (selector, id) => {
@@ -43,13 +45,22 @@ async function dodge(touch) {
       width: touch ? 844 : 1280,
       height: touch ? 390 : 720,
       prepare: (page) =>
-        page.addInitScript(() => {
+        page.addInitScript((rejoin) => {
+          if (rejoin) {
+            const Native = window.WebSocket;
+            window.WebSocket = class extends Native {
+              constructor(...args) {
+                super(...args);
+                if (this.url.includes('/world/live')) window.cutBamboo = () => this.close(3999, 'rejoin under bamboo');
+              }
+            };
+          }
           const fill = CanvasRenderingContext2D.prototype.fillText;
           CanvasRenderingContext2D.prototype.fillText = function (...args) {
             if (args[0] === 'Tre đổ · Lướt ngang') window.sawBamboo = true;
             return fill.apply(this, args);
           };
-        }),
+        }, rejoin),
     });
     const { page } = p;
     const dash = touch
@@ -70,7 +81,21 @@ async function dodge(touch) {
     const start = { x: p.self.x, z: p.self.z };
     assert(underBamboo(tree, hazard.angle, p.self));
     await page.waitForFunction(() => window.sawBamboo, undefined, { timeout: 2000 });
-    await p.shot(touch ? 'bamboo-touch' : 'bamboo');
+    if (rejoin) {
+      const me = p.me;
+      const landing = p.frame.tick + falling().time;
+      await page.evaluate(() => window.cutBamboo());
+      await until(() => p.epochs === 2 && p.self, 'No return under the stalk', 2000, 10);
+      assert.equal(p.me, me);
+      assert(falling() && underBamboo(tree, hazard.angle, p.self), 'Lost the danger on rejoin');
+      assert.equal(p.frame.tick + falling().time, landing, 'A reconnect moved the impact');
+      // Only a fresh canvas draw after the server gave us our actor again counts.
+      await page.evaluate(() => { window.sawBamboo = false; });
+      await page.waitForFunction(() => window.sawBamboo, undefined, { timeout: 2000 });
+      assert(falling(), 'No warning rendered before impact');
+      console.log('Rejoined under the same stalk with', falling().time, 'ticks to impact');
+    }
+    await p.shot((touch ? 'bamboo-touch' : 'bamboo') + (rejoin ? '-rejoin' : ''));
     await dash('a', () => wait(touch ? 125 : 0));
     // A well-timed dodge can immediately reset the cooldown. The short
     // directional input alone cannot cover three metres before impact.
@@ -80,7 +105,7 @@ async function dodge(touch) {
     assert(!underBamboo(tree, hazard.angle, p.self));
     assert(distance(p.self, start) > 3);
     assert.equal(p.hero.xp, 0);
-    assert.equal(p.epochs, 1);
+    assert.equal(p.epochs, rejoin ? 2 : 1);
     console.log(touch ? 'Two thumbs' : 'Keyboard', 'escaped the striped lane', hazard.time, 'ticks of warning');
   } finally {
     await f.stop();
