@@ -4,12 +4,15 @@
 
 **Đích** · Bốn người xa lạ ở Quỷ Môn, trong đó có một người dùng điện thoại với RTT 100 ms. Mỗi người chỉ được đồng đội yếu nhất, phân biệt trúng, bị đánh, né, đỡ, trúng khiên, và nói được lần sau sẽ làm gì khác. Kiểm lần nữa khi tắt tiếng, chuyển ảnh xám và giảm chuyển động. Nếu làm mất mực, ánh hồn, bóng dáng hoặc viền báo nguy, bỏ thay đổi dù chỉ số tốt lên. Luật hình ở [mục 2](tarae-master-prompt.md#2-bản-sắc-gốc-đã-khóa) luôn thắng.
 
-## Cập nhật sau khi lấy main lần hai
+## Cập nhật từ main sau mốc khảo sát
 
-**Mốc triển khai `fc4ebff`** · Đã gộp `origin/main` ở `580dd1c` trước khi chốt T00. [PR 235](https://github.com/nguyenbinhanltv/soul-stealer-rpg/pull/235) đã làm Trận sư, [PR 236](https://github.com/nguyenbinhanltv/soul-stealer-rpg/pull/236) đã mở các cặp giao đấu trong mã. Các nhận định cũ về hai lớp và giới hạn giao đấu ở mốc đầu được thay thế dưới đây. Ảnh trước T00 được chụp lại trên mốc này. Cờ công khai giữ nguyên.
+**Mốc triển khai `fc4ebff`** · Đã gộp `origin/main` ở `580dd1c` trước khi chốt T00. [PR 235](https://github.com/nguyenbinhanltv/soul-stealer-rpg/pull/235) đã làm Trận sư, [PR 236](https://github.com/nguyenbinhanltv/soul-stealer-rpg/pull/236) đã mở các cặp giao đấu trong mã. Các nhận định cũ về hai lớp và giới hạn giao đấu ở mốc đầu được thay thế dưới đây. Ảnh trước T00 được chụp lại trên mốc này.
+
+**Mốc kiểm lại `71258cc`** · Gộp tiếp `origin/main` ở `eb3c980`. [PR 237](https://github.com/nguyenbinhanltv/soul-stealer-rpg/pull/237) đã đặt `WORLD_FEATURES=realm,classes` trong `deploy/k3s/app.yaml`. Cấu hình đó mở mười cảnh và ba lớp. Giao đấu, tự đi, sở trường và phụ bản vẫn cần cờ riêng. Đây là thông tin đọc từ Git. Không thay đổi triển khai hay xác nhận trạng thái máy chủ thật. `WORLD_AREA_PREVIEW` tiếp tục mặc định tắt.
 
 | Thay đổi đã có trên main | Tác động tới kế hoạch |
 | --- | --- |
+| `WorldChange`, `WorldAdventure` và `World.tsx` đã có trang Lớp với xác nhận tại bia đá và lệnh `path:class:`. `tests/world/public.test.ts` kiểm lối vào theo bộ cờ triển khai. | T07 giữ lối vào Lớp và lời chờ đổi. T13 thử đổi qua lại, giữ trang bị và kho chiêu, dưới và từ 480 tu vi. Phân biệt ba ca `HK_FEATURES=realm,classes`, không có cờ và đầy đủ tính năng trong máy thử. |
 | `opened = callings`, `figures` chọn `transu`, `WorldCalling` có ba lựa chọn, `BLOWS` có bút và trận. `WorldSeals` đã vẽ nét, vòng và nhịp đốt. | T05 kiểm cảnh báo nằm trên **cả** vòng bạn và nét mực đang có. T07 không thiết kế lại màn chọn lớp. T08 tính cả vũ khí bút. |
 | `Zone.written`, `inscribe`, `burn` và `LocalMotion` đã xử lý lớp thứ ba. `WorldApp.feedback` đã tách tiếng bút và chỉ phát tiếng trận ở nhịp đầu. | T01 giữ `pulse`, `fade` và `chained`, thử hai hệ cùng trúng khiên. T03 giữ dự đoán động tác. T06 chỉ báo thiếu đích cho Kiếm tu và Võ phu. Trận sư có thể vẽ trước. |
 | `Versus.action`, `Spar`, `bouts.ts` và `telegraph` đã tách PvP ba lớp với 300 HP và hình báo quạt/dải/vòng. | T00 phòng giao đấu theo vùng mẹ. T01 giữ nguyên đỡ, miễn trúng và tính điểm. T05 vẫn cần phân vai ánh địch. T13 thử ba cặp và chiến bang. [Kết quả bot](classes.md) có cặp giỏi chênh 60/40 dù trung bình nằm trong dải. Cần thử người thật. |
@@ -119,7 +122,7 @@ Mọi thay đổi chạy thử theo vùng, mặc định tắt. Tên PR dưới 
 | T10 | M | T04, T07 | Gọi cổng cả vùng, lời khi lỡ, phần thua có điều kiện và dấu theo kết quả. Kiểm biên nhận lặp. |
 | T11 | M | T02, T08, T10 | Một trưởng bãi, ổ phục kích, bia phước mỗi tuyến. So đường rỗng, XP và tro cả khi bỏ cổng. |
 | T12 | M | T04, T09, T10 | Nhạc hiện có, khoảng nghỉ và âm lượng riêng. Thử chuyển trận, mất tiêu điểm, tắt tiếng. |
-| T13 | M | T06, T08, T09, T11 | **Đã có PR 235 và 236.** Kiểm tương tác ba lớp sau các thay đổi, ghép đội, giao đấu, trạng thái tắt `classes` và dữ liệu cũ. |
+| T13 | M | T06, T08, T09, T11 | **Đã có PR 235–237.** Kiểm tương tác ba lớp, đổi lớp tại bia đá, ghép đội, giao đấu, cả khi tắt `classes` và đọc dữ liệu cũ. |
 
 | Lớp | Giỏi nhất theo thiết kế | Kém nhất | Không làm được bằng chiêu hai |
 | --- | --- | --- | --- |
@@ -141,7 +144,7 @@ Mọi thay đổi chạy thử theo vùng, mặc định tắt. Tên PR dưới 
 ### T01 · Năm phản hồi, cùng luật cũ
 
 - Tách quyết định màu và chữ khỏi vòng vẽ để thử bảng chân trị. `WorldView.receive` lấy ánh trúng từ bảng màu lạnh. `hit.hurt` vẫn dùng `HOSTILE_COLOR` hiện thời. Bỏ qua ánh cục bộ cho `remote`. Phân biệt né của người với vỡ băng tại nguồn. Giữ dấu `parry` mà bài luyện đọc. Đỡ thường, phản theo lớp và né có chữ khác nhau.
-- `Encounter.damage` chỉ báo chặn với đích sống có khiên đóng hoặc sai lượt song vệ. Lọc người thật sự đánh hợp lệ như luật ghi công. Gộp nhiều nhát cùng người/đích/tick. Không báo nhầm cho người đứng xem, vắng mặt, đích đã chết, sát thương bị chặn bởi sàn HP hoặc giảm sát thương cổng. Nối mã mới ở cuối, thử khứ hồi `wire.ts`. Không phát chữ và tiếng hai lần vì cùng nhịp. Thử kiếm tới 17 m và tắt âm.
+- `Encounter.damage` chỉ báo chặn với đích sống có khiên đóng hoặc sai lượt song vệ. Lọc người thật sự đánh hợp lệ như luật ghi công. Gộp nhiều nhát của cùng người trên cùng đích. Lần thử trình duyệt ghi hai kiếm tới cách nhau 4 tick do khác tốc độ, chữ chồng nhau. Chọn khoảng cách tối thiểu 10 tick giữa hai thông báo trên cặp đó để hai lần chạm của Song Kình vẫn tách riêng. Đây là lựa chọn nội bộ. Không báo nhầm cho người đứng xem, vắng mặt, đích đã chết, sát thương bị chặn bởi sàn HP hoặc giảm sát thương cổng. Nối mã mới ở cuối, thử khứ hồi `wire.ts`. Không phát chữ và tiếng hai lần vì cùng nhịp. Thử kiếm tới 17 m và tắt âm.
 - `World.tsx` giữ khung `.boss`, nhãn theo tên `Pose`, khóa bằng `id`, thanh mỗi vệ độc lập. Còn một con thì giữ đúng tên/máu của nó. So với một trùm thường, Thạch Vệ, cổng và giao đấu. `WorldView.draw` dùng `feedback.drain` và làm dịu có sẵn. Mục tiêu khi sống `1,4 × max(0, 0,3 − hp/max)`, 30% → 0, 15% → 0,21, chết vẫn 0,85. So hai chiều khi hồi. Đây là lựa chọn theo sân hồ và yêu cầu 30%.
 - Chạy `pnpm verify:world:dungeons`, `node scripts/verify/world-fights.mjs` ở `palace:1`, `pnpm verify:world:pages`, `pnpm verify:world:profile`, `pnpm verify:world:response` và `pnpm verify:world:weak`. Bổ sung ca thật chụp song vệ, khiên, hình nhân, đỡ/né và HP thấp. So mã lỗi, gói, chữ, tiếng và bố cục. Bài đo độ trễ hiện chỉ đánh hình nhân.
 

@@ -48,7 +48,7 @@ Bạn là trưởng nhóm thiết kế chiến đấu kiêm kỹ sư của **H�
 
 ## 3. Mười hai mảng
 
-**Mốc hiện trạng `74ad9a4`, cập nhật lớp và giao đấu tới `fc4ebff` trước T00/T01.** Xem [bàn giao](tarae-handoff.md) để biết phần đã làm sau đó. **Đích** là điều người chơi nói được. **Chuẩn** là phép thử đề xuất của dự án, số chưa đo là giả định trừ khi có căn cứ ghi trong [kế hoạch](tarae-plan.md). **Học** là quan sát từ video, chưa phải luật của Hồn Kiếm.
+**Mốc hiện trạng `74ad9a4`, cập nhật lớp và giao đấu tới `fc4ebff`, trang đổi lớp và cấu hình tới `71258cc`.** Xem [bàn giao](tarae-handoff.md) để biết phần đã làm sau đó. **Đích** là điều người chơi nói được. **Chuẩn** là phép thử đề xuất của dự án, số chưa đo là giả định trừ khi có căn cứ ghi trong [kế hoạch](tarae-plan.md). **Học** là quan sát từ video, chưa phải luật của Hồn Kiếm.
 
 ### 3.1 · UI Hub
 
@@ -90,7 +90,7 @@ Bạn là trưởng nhóm thiết kế chiến đấu kiêm kỹ sư của **H�
 
 *Đích: mỗi lớp nói được bằng một câu mà lớp khác không nói được.*
 
-- **Hiện trạng:** sau PR 234–236, `opened` gồm Kiếm tu, Võ phu, Trận sư. Đã có hoạt ảnh, lời, màn chọn có đánh thử và giao đấu khác lớp trong mã. Kiểm cả cờ `classes` bật/tắt, không suy ra đã công khai.
+- **Hiện trạng:** sau PR 234–237, `opened` gồm Kiếm tu, Võ phu, Trận sư. Đã có hoạt ảnh, lời, màn chọn có đánh thử, đổi lớp ở bia đá và giao đấu khác lớp trong mã. `deploy/k3s/app.yaml` có `realm,classes`, chưa có `pvp`. Kiểm đúng bộ cờ đó, cả khi tắt `classes` và khi thử đầy đủ trên máy phát triển.
 - **Chuẩn:** mỗi lớp có ba dòng: giỏi nhất, kém nhất, không làm được. Chơi 5 phút, 4 trên 5 người tả đúng lớp mình. Mọi lớp qua được mọi nội dung một mình. XP mỗi giờ lệch không quá 10%.
 - **Học:** các lớp dùng chung khung nút nhưng có cách nạp và dùng riêng. Trận sư đã có Nét phù và Bày Trận. `Zone.inscribe` đặt dưới mục tiêu, đón trước kẻ đang đến hoặc vẽ trước mặt khi chưa có đích. Không mặc định rằng Nét phù xuyên vòng làm đổi kết quả.
 - **Kiểm bằng:** `tests/world/fist.test.ts` và `tests/world/seal.test.ts` so thời gian đánh, `tests/world/bouts.test.ts` so giao đấu bằng bot. Cần đo XP/giờ riêng. `verify:world:builds` không so lớp.
@@ -179,7 +179,7 @@ Bạn là trưởng nhóm thiết kế chiến đấu kiêm kỹ sư của **H�
 ## 5. Ràng buộc
 
 - **Merge vào `main` là tự triển khai.** Thay đổi không có cờ sẽ tới người chơi ngay. Không merge khi chủ dự án chưa đồng ý.
-- **`WORLD_FEATURES` gắn theo nhân vật.** Quái, bãi, cổng và trùm là của chung. T00 truyền `WORLD_AREA_PREVIEW` theo vùng qua `Boot` trong `server/world/region.ts`, mặc định tắt. Mọi việc sau T00 phải thử cả hai nhánh. Không bật cờ công khai.
+- **`WORLD_FEATURES` gắn theo nhân vật.** Quái, bãi, cổng và trùm là của chung. T00 truyền `WORLD_AREA_PREVIEW` theo vùng qua `Boot` trong `server/world/region.ts`, mặc định tắt. Mọi việc sau T00 phải thử cả hai nhánh. Giữ cấu hình từ `main`, không thay cờ trên bản công khai.
 - **Không sửa `src/game`.** Sân hồ và bản Unreal bị khóa bằng bài thử luật. Chép ý tưởng và con số sang `src/world`.
 - **Không có thanh mana hay thanh kinh nghiệm thứ hai.** Cảm ứng có bốn nút. Mọi nội dung chơi một mình được.
 - **Không chạy** `world-drain`, `world-load`, `world-limits`, `verify:world:recovery`.
