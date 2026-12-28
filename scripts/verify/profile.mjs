@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { chromium } from 'playwright';
 import { preview } from 'vite';
+import { graphics } from './memory.mjs';
 
 const [build = 'dist', folder = 'artifacts/profile', mode = 'timing'] = process.argv.slice(2);
 if (!['timing', 'visual'].includes(mode)) throw new Error('Expected timing or visual');
@@ -147,13 +148,14 @@ try {
       output('soak.json', JSON.stringify(await soak(page, Number(process.env.HK_SOAK))));
     }
   }
+  const held = await page.evaluate(() => window.__HON_KIEM__.app.memory?.report());
   const memory = await page.evaluate(async () => {
     const { app } = window.__HON_KIEM__;
     app.dispose();
     await new Promise((resolve) => setTimeout(resolve, 300));
     return app.renderer.info.memory;
   });
-  output(`${mode}.json`, JSON.stringify({ load, frames, gc, memory, errors }, null, 2));
+  output(`${mode}.json`, JSON.stringify({ load, frames, gc, memory, graphics: held && graphics(visual ? 'high' : 'low', held), errors }, null, 2));
   if (errors.length || memory.geometries || memory.textures > 2) throw new Error(JSON.stringify({ errors, memory }));
   console.log({ mode, titleMs: load.title, bytes: load.resources.reduce((sum, [, bytes]) => sum + bytes, load.html), memory });
 } finally {

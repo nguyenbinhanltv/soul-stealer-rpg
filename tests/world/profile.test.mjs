@@ -1,4 +1,5 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
+import { graphics } from '../../scripts/verify/memory.mjs';
 import { battleBudget } from '../../scripts/verify/world-budget.mjs';
 
 it.each([
@@ -18,4 +19,14 @@ it.each([
   expect(check(limit + 1, ms - 1)).toMatchObject({ withinDrawBudget: false, withinBudget: false, failed: true });
   expect(check(limit, ms + 0.1, 299)).toMatchObject({ withinDrawBudget: true, withinBudget: false, failed: false });
   expect(check(limit, ms + 0.1, 300)).toMatchObject({ withinDrawBudget: true, withinBudget: false, failed: true });
+});
+
+it('warns of too much graphics memory, and lets the profile pass', () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {}),
+    held = (mb) => ({ textures: mb * 2 ** 20, targets: 0, geometry: 0, total: mb * 2 ** 20 });
+  expect(graphics('medium', held(280))).toMatchObject({ total: 280, budget: 280, over: false });
+  expect(warn).not.toHaveBeenCalled();
+  expect(graphics('medium', held(300))).toMatchObject({ textures: 300, total: 300, over: true });
+  expect(warn).toHaveBeenCalledWith('GPU memory at medium quality: 300 MB, 20 over budget');
+  warn.mockRestore();
 });

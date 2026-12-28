@@ -10,6 +10,7 @@ import { FieldShadows, labelScale, plainAnimal, shadowsAt } from './worldQuality
 import { Marks } from './worldFinery';
 import { pureWorn } from '../world/looks';
 import { PostPipeline } from './post';
+import { GpuMemory } from './gpuMemory';
 import { PassMeter } from './meter';
 import type { PondContext } from './world/water';
 import { createWeatherLayer } from './world/weather';
@@ -93,6 +94,7 @@ export class WorldView {
   private readonly cast: WorldCast;
   private readonly governor: Governor;
   private readonly pipeline: PostPipeline;
+  readonly memory = new GpuMemory(this.canvas.getContext() as WebGL2RenderingContext);
   private readonly meter = new PassMeter(this.canvas);
   private readonly context: PondContext;
   private readonly skyLight = new T.HemisphereLight();
@@ -247,6 +249,7 @@ export class WorldView {
       'webglcontextlost',
       (event) => {
         event.preventDefault();
+        this.memory.onContextLost();
         change(true);
       },
       { signal },

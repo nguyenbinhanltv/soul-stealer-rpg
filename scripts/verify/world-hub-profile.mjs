@@ -1,6 +1,7 @@
 /** A fixed view and quality for comparing two World web builds. Run each in isolation. */
 import assert from 'node:assert/strict';
-import { launch } from './world-browser.mjs';
+import { graphics } from './memory.mjs';
+import { launch, watched } from './world-browser.mjs';
 import { read, radius } from './world-bots.mjs';
 import { places } from '../../src/world/shore.ts';
 
@@ -56,7 +57,10 @@ for (const quality of ['high', 'low']) {
     const p = await f.play(guest, {
       width: 1280,
       height: 720,
-      prepare: (page) => page.addInitScript(monitor, quality),
+      prepare: async (page) => {
+        await watched(page);
+        await page.addInitScript(monitor, quality);
+      },
     });
     for (let i = 1; i <= 11; i++) {
       const other = await f.server.create('Đồng đội ' + i, radius(places.dock, i * 2.4, 2 + (i % 4)), []);
@@ -67,7 +71,8 @@ for (const quality of ['high', 'low']) {
     const reading = await p.page.evaluate(() => window.sample());
     assert.equal(p.frame.online, 12);
     assert.equal(p.epochs, 1);
-    console.log(JSON.stringify({ quality, online: p.frame.online, ...reading }));
+    const held = await p.page.evaluate(() => window.__HON_KIEM__.world.memory.report());
+    console.log(JSON.stringify({ quality, online: p.frame.online, ...reading, graphics: graphics(quality, held) }));
   } finally {
     for (const b of bots) b.ws.terminate();
     await f.stop();

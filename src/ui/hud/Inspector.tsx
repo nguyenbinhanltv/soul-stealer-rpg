@@ -1,5 +1,6 @@
 /** What a frame costs, pass by pass, and what goes on in the fight. For whoever works on the game. */
 import type { DamageSource } from '../../game/types';
+import { memoryNote } from '../../render/gpuMemory';
 import type { PassCost, PassName } from '../../render/meter';
 import { count, percent } from '../format';
 import { QualityChoice } from '../parts/Choice';
@@ -129,6 +130,7 @@ function Fight() {
 export function Inspector({ game }: { game: GameCommands }) {
   const perf = useHud((s) => s.perf);
   const fight = useHud(s=>s.screen==='playing' ? s.fight : null);
+  const { quality } = useHud((s) => s.settings);
   return (
     <>
       {fight && <details className="perf__windows">
@@ -146,6 +148,7 @@ export function Inspector({ game }: { game: GameCommands }) {
         {perf.profile.systems.slice(0,3).map(s=><div key={s.name}>{s.name} · {s.ms.toFixed(2)} ms</div>)}
       </div>}
       <div>Frame budget · {perf.bottleneck}</div>
+      <div>GPU memory · {memoryNote(quality, perf.gpuMemory)}</div>
       <Passes />
       <QualityChoice onChange={(level) => game.set({ quality: level })} />
       <Fight />
