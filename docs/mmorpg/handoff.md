@@ -2,11 +2,11 @@
 
 Đã vào `main`: `codex/mmorpg-realms` (`7f2c70e`), `codex/mmorpg-depth` (`aad19ba`), `codex/world-accounts` (`0af573a`), ba lớp nhân vật (`e46cefa` tới `f5483cd`) và `codex/world-open-criteria` (`e4ded6d`). Làm tiếp từ `codex/world-next`. Mở [kế hoạch tổng](expansion-plan.md), [lộ trình E01–34, V01–06](expansion-delivery.md), [võ cảnh](realm-progression.md) và [cân bằng](expansion-balance.md). Ưu tiên R0–R1, cày lâu dài và giao diện đồng nhất. Giữ nguyên sân hồ, UE5, các worktree khác và game đang phục vụ. Không chạy thử tải, không dùng dữ liệu thật cho bài thử. Trang thật đang bật `WORLD_FEATURES=realm,classes`, các cờ khác vẫn tắt.
 
-## Điểm dừng mới nhất · 28/12/2026, 19:10
+## Điểm dừng mới nhất · 28/12/2026, 19:20
 
 [PR 239](https://github.com/nguyenbinhanltv/soul-stealer-rpg/pull/239) đã merge vào `main` thành `e4ded6d`. Nhánh `codex/world-next` tách từ đó và chỉ thêm bàn giao này. Không còn mã nào của phần thế giới mở nằm ngoài GitHub.
 
-**Phát hành.** Lượt CI đầu trên `main` dừng ở bài phục hồi. Bài đó mở bản cũ `f5483cd` rồi tắt ngay, trúng lỗi thoát mã 1 khi đang dọn sổ mà `e4ded6d` đã sửa. Dựng lại được với CSDL trả lời chậm: bản cũ trượt 2 trong 12 lần, bản mới 0 trong 12. Đang chạy lại riêng bài đó, trang thật vẫn ở `f5483cd`. Xem `gh run view 52288345914`.
+**Phát hành.** Trang thật chạy `e4ded6d` từ 19:14 với `WORLD_FEATURES=realm,classes`. CSDL đã lên phiên bản 5, nhân vật có sẵn còn đủ, lượt đối soát đầu tiên cân, trang đăng nhập Google mở được. Lượt CI đầu trên `main` dừng ở bài phục hồi, chạy lại thì qua. Bài đó mở bản cũ `f5483cd` rồi tắt ngay, trúng lỗi thoát mã 1 khi đang dọn sổ mà `e4ded6d` đã sửa. Dựng lại với CSDL trả lời chậm: bản cũ trượt 2 trong 12 lần, bản mới 0 trong 12. Từ nay bản cũ để so là `e4ded6d` nên lỗi này không lặp lại.
 
 **Việc tiếp theo, theo thứ tự**
 
@@ -19,28 +19,35 @@
 
 **Quy tắc vẫn giữ.** Không chạy thử tải. Không bật thêm cờ nào khi chủ dự án chưa gọi tên cờ đó. Merge vào `main` là tự lên trang thật, nên sao lưu CSDL và đợi CI xanh trước. Không đẩy thẳng lên `main`. Kho này công khai, nên không ghi mã mời, khóa, email hay dữ liệu người chơi vào Git.
 
+**Chia việc khi chạy hai phiên cùng lúc.** Một tệp chỉ có một phiên sửa.
+
+| Phiên | Làm | Không đụng |
+| --- | --- | --- |
+| Gameplay | Mục 2, rồi 3, 5 và 6 | Mẫu nhân vật, trang phục |
+| Nhân vật | Lỗi ba lớp khi chơi thử, đọc và ghi lại lỗi cho mục 4. Hiệu ứng Kiếm tu còn thiếu chỉ làm sau khi mục 2 xong | `codex/mmorpg-areas` và 23 tệp đang gộp |
+
 ### Làm tiếp trên Windows
 
-Chưa ai chạy phần thế giới mở trên Windows. CI chạy trên Ubuntu, nên dùng WSL2 là gần nhất với môi trường đã qua bài thử. Các lệnh có dạng `HK_LOAD_SECONDS=0 pnpm ...` không chạy trong PowerShell.
+Nhánh `codex/mmorpg-areas` đã chạy thế giới mở ngay trên Windows, xem phần Môi trường và phần những lần không đạt trong `docs/mmorpg/tarae-handoff.md` của nhánh đó. Phần của `e4ded6d` chưa chạy trên Windows.
 
-1. Cài WSL2 với Ubuntu, Docker Desktop có bật WSL integration, Node 24, Git và GitHub CLI trong Ubuntu.
-2. Trong Ubuntu, clone vào thư mục nhà, không đặt dưới `/mnt/c`.
+- **Máy đã có repo:** `git fetch`, rồi `git -c core.autocrlf=false worktree add --track -b codex/world-next ../soul-stealer-rpg-next origin/codex/world-next`. Không sửa worktree đang có.
+- **Công cụ:** Node 24, pnpm theo `package.json`, Git Bash. Các lệnh dạng `HK_LOAD_SECONDS=0 pnpm ...` không chạy trong PowerShell.
+- **Xuống dòng:** lấy mã với `core.autocrlf=false` như hai lệnh ở đây. Bản lấy ra với CRLF làm trượt một số bài.
+- **CSDL:** `pnpm world` và fixture tự tạo PostgreSQL bằng Docker. Không có Docker thì dùng PostgreSQL 18 riêng, đặt `WORLD_DB` cho `pnpm world` kèm `WORLD_FEATURES=all`, và `WORLD_TEST_DB` cho bài thử.
+- **Bài thử:** chạy ở bản lấy ra không chứa worktree khác bên trong, với `VITEST_MAX_WORKERS=1`.
 
 ```sh
-gh auth login
-git clone https://github.com/nguyenbinhanltv/soul-stealer-rpg.git
+git clone -c core.autocrlf=false https://github.com/nguyenbinhanltv/soul-stealer-rpg.git
 cd soul-stealer-rpg
 git switch codex/world-next
 corepack enable
 pnpm install --frozen-lockfile
-pnpm exec playwright install --with-deps chromium
+pnpm exec playwright install chromium
 pnpm typecheck
 pnpm world
 ```
 
-Mở `http://127.0.0.1:5188/?world` trong trình duyệt của Windows. `pnpm world` tự tạo PostgreSQL riêng và bật mọi cờ, nhân vật bắt đầu mới. Bài thử trình duyệt trên máy không có GPU trong WSL cần `HK_SOFTWARE=1`, giống CI.
-
-Phần Unreal dùng Windows trực tiếp, theo [hướng dẫn riêng](../ue5/11-windows.md).
+Mở `http://127.0.0.1:5188/?world`. Nhân vật bắt đầu mới. Phần Unreal theo [hướng dẫn riêng](../ue5/11-windows.md).
 
 ### Chỉ có trên máy Mac
 
@@ -49,8 +56,8 @@ Phần Unreal dùng Windows trực tiếp, theo [hướng dẫn riêng](../ue5/1
 | Quyền vào cụm máy chủ | Chủ dự án tự chép cấu hình `kubectl`. Không có thì vẫn code, mở PR và merge được, chỉ không sao lưu và không xem được máy chủ |
 | Bản sao CSDL thật | Để lại trên Mac, có dữ liệu người chơi |
 | Nhân vật ở cổng 5188 và 5189 | Nằm trong container của Mac, không theo sang |
-| Ghi chú riêng của Claude, tranh và mẫu nhân vật trong `artifacts/` | Không nằm trong Git. Chép tay nếu làm tiếp trang phục hoặc mẫu nhân vật |
-| 58 nhánh `ue5/*` cũ | Chưa đẩy lên. Không thuộc phần thế giới mở |
+| Ghi chú riêng của Claude, tranh và mẫu nhân vật trong `artifacts/` | Phiên nhân vật đã lưu ở kho riêng tư của chủ dự án |
+| 58 nhánh `ue5/*` cũ | Đã gói chung vào kho riêng tư đó. Không thuộc phần thế giới mở |
 
 ## Mốc 28/12/2026, tối
 
