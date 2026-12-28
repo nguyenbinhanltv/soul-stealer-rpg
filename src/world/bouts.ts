@@ -1,5 +1,6 @@
 import type { Family } from './build';
 import type { Calling } from './callings';
+import { frameData } from './moves';
 
 /** In a match only the calling counts, not what somebody has earned. What a blow takes and how far it reaches, how near the
  * enemy has to be to begin one by hand and by itself, from where on the second button can be used, what is left of the
@@ -13,7 +14,7 @@ export const bouts = {
 /** What the second button of a swordsman takes. */
 export const grave: Record<Family, number> = { slash: 22, crush: 27, pierce: 24 };
 /** Ticks before the blow at which it stops following its target: a rush sets off, a circle stays where it lies. */
-export const settles = { fist: 12, seal: 26 } as const;
+export const settles = { fist: frameData.fist.rush.startup, seal: 26 } as const;
 /** Metres to either side of a rush and ahead of where it ends, a little more than anybody walks after it has settled. */
 export const lane = 1.6,
   palm = 2.7;

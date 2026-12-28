@@ -3,9 +3,13 @@ import { HZ, type Pose } from './protocol';
 import { attacks, quake } from './warden';
 import { lane } from './bouts';
 import { array } from './callings';
+import { moveOf, notice, second, warning } from './moves';
 import { distance, offset, toward, type Point } from './shore';
 
+/** Ticks for which an enemy shows a blow before it lands. */
 export const windup = (kind: Pose['kind']) => (kind === 'gate' ? HZ : kind === 'wisp' ? 50 : 40);
+/** The same for a fighter in a match. Before a rush sets off or a circle lies there, he is only seen to begin. */
+const shown = (a: Pose) => warning(moveOf(a) ?? second[a.calling ?? 'sword']) || notice;
 const arc = (kind: Pose['kind']) => (kind === 'warden' ? 1.85 : 1.3);
 const gateLength = 8,
   gateWidth = 3;
@@ -44,7 +48,7 @@ export function telegraph(a: Pose, p: Point, ticks: number, targeted: boolean): 
         ? [...a.id].reduce((n, c) => (Math.imul(n, 31) + c.charCodeAt(0)) & 0x7fffffff, 0)
         : Number(a.id.slice(1)),
     duration = quake(a) ? attacks.ring.ticks :
-      a.kind === 'warden' && a.anim === attacks.fan.anim ? attacks.fan.ticks : windup(a.kind);
+      a.kind === 'warden' && a.anim === attacks.fan.anim ? attacks.fan.ticks : a.kind === 'ronin' ? shown(a) : windup(a.kind);
   return {
     id,
     ownerId: id,

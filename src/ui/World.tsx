@@ -3,7 +3,6 @@ import { nextAtDock } from '../world/hub';
 import { nameOfKey } from '../engine/keys';
 import { WorldApp } from '../engine/WorldApp';
 import type { LoadedAssets } from '../render/assets';
-import { PLAYER } from '../game/config';
 import { serverNow } from '../net/world';
 import { expeditions, readyPrompt } from '../world/runs';
 import { current, type Area, type Hero } from '../world/build';
@@ -30,6 +29,7 @@ import { Stick, TouchButton } from './touch/TouchControls';
 import { controlsIn, exit, type Newcomer } from './WorldEntry';
 import { Choosing } from './WorldCalling';
 import { craftsmen, moves, type Calling } from '../world/callings';
+import { frameData } from '../world/moves';
 import { direction, quest, wardenStatus } from '../world/route';
 import { attacks } from '../world/warden';
 import { gateContribution } from '../world/gate';
@@ -84,7 +84,7 @@ function Arriving({ progress }: { progress: number }) {
   );
 }
 
-const dashReady = (f: Frame) => Math.max(0, 1 - f.dash / Math.round((f.duel ? 3 : PLAYER.dashCooldown) * HZ));
+const dashReady = (f: Frame, calling: Calling) => Math.max(0, 1 - f.dash / (f.duel ? 3 * HZ : frameData[calling].dash.cooldown));
 function fieldHint(state?: Extract<Frame['warden'], { count: number }>) {
   if (state && !state.joined) return wardenStatus(state);
   if (state?.move) return state.move === 'fan' ? 'Quét rộng · Lướt ra sau' : attacks.ring.tip;
@@ -974,7 +974,7 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
                     icon="dash"
                     glyph={<HubGlyph name="dash" />}
                     className="thumb--dash"
-                    ready={dashReady(frame)}
+                    ready={dashReady(frame, calling)}
                     crest={<Countdown ticks={frame.dash} />}
                     onPress={() => game.input.press('dash')}
                   >

@@ -2,6 +2,7 @@ import { bouts, grave, palm, settles } from '../../src/world/bouts';
 import { freshHero, type Family } from '../../src/world/build';
 import { rush, type Calling } from '../../src/world/callings';
 import type { Fighter } from '../../src/world/hits';
+import { combos, second, warning } from '../../src/world/moves';
 import { neutral, HZ, key } from '../../src/world/protocol';
 import { court } from '../../src/world/runs';
 import { distance, offset, toward, type Point } from '../../src/world/shore';
@@ -384,7 +385,7 @@ export class Spar {
     a.target = target.id;
     a.cast = cast;
     p.radius = cast ? own.far : own.reach;
-    p.warn = t + 40;
+    p.warn = t + warning(cast ? second[p.calling] : combos[p.calling][0]);
     p.until = p.warn + 19;
     p.face = toward(p, target);
     p.anim = cast ? 'cast' : 'slash_1';
