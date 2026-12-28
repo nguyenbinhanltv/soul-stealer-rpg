@@ -46,7 +46,7 @@ export function bearing(x: number, y: number, w: number, h: number) {
   if (x >= 0 && x <= w && y >= 0 && y <= h) return;
   const dx = x - w / 2, dy = y - h / 2;
   const ratio = Math.min((w * 0.5 - 70) / Math.abs(dx), (h * 0.5 - 40) / Math.abs(dy));
-  return { x: w / 2 + dx * ratio, y: h / 2 + dy * ratio, label: aimedFrom(dx, dy) };
+  return { x: w / 2 + dx * ratio, y: h / 2 + dy * ratio, direction: aimedFrom(dx, dy) };
 }
 
 export function gateCue(from: Frame['gate']['phase'] | undefined, to: Frame['gate']) {

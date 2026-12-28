@@ -90,9 +90,9 @@ it('reserves effects voices for local answers and incoming danger', () => {
 });
 it('points to the right side without depending on color, and omits on-screen sources', () => {
   expect(bearing(284,160,568,320)).toBeUndefined();
-  expect(bearing(690,160,568,320)?.label).toBe('→');
-  expect(bearing(-300,-300,568,320)?.label).toBe('↖');
-  expect(bearing(284,510,568,320)?.label).toBe('↓');
+  expect(bearing(690,160,568,320)?.direction).toEqual({name:'Phải',turn:0});
+  expect(bearing(-300,-300,568,320)?.direction).toEqual({name:'Trên trái',turn:5});
+  expect(bearing(284,510,568,320)?.direction).toEqual({name:'Dưới',turn:2});
 });
 it('clears a public warning when the monster turns away', () => {
   const z=new Zone('shore','b',true);

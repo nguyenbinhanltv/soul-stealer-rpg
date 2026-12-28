@@ -17,6 +17,9 @@ import { places } from '../../src/world/shore';
 import { syncBench, work } from '../../src/world/workshop';
 import { Zone } from '../../src/world/zone';
 
+const readable = (html: string) =>
+  html.replace(/<svg[^>]+data-of="next"[^>]+aria-label="thành"[^>]*>.*?<\/svg>/g, '→');
+
 const ready = () => ({ ...freshHero('Minh'), ash: 600, xp: 6000 });
 it('previews actual forge prices and resonance without changing either set or paying twice', () => {
   const h = ready();
@@ -34,7 +37,8 @@ it('previews actual forge prices and resonance without changing either set or pa
   expect(diff.effects).toContain('Ghép bộ Sương Mai');
   expect(diff.effects.join(' ')).toContain('Tốc đã giảm phần vượt ngưỡng');
   const card = renderToStaticMarkup(createElement(WorldCompare, { before, after }));
-  expect(card).toContain('30 → 33 (+3)');
+  expect(card).toContain('data-of="next"');
+  expect(readable(card)).toContain('30 → 33 (+3)');
   craft(h, 'pearl');
   expect(after).toEqual(h);
   expect(compareGear(h, previewCraft(h, 'pearl').after).cost).toEqual([]);
@@ -50,9 +54,9 @@ it('keeps all losses, broken set and gains visible together and labels an appear
     ['Lực', 100, 106], ['Tốc', 113.32, 108], ['HP tối đa', 134, 120], ['Tư thế', 33, 30],
   ]);
   const card = renderToStaticMarkup(createElement(WorldCompare, { before:h, after }));
-  expect(card).toContain('134 → 120 (−14)');
-  expect(card).toContain('113,32 → 108 (−5,32)');
-  expect(card).toContain('100 → 106 (+6)');
+  expect(readable(card)).toContain('134 → 120 (−14)');
+  expect(readable(card)).toContain('113,32 → 108 (−5,32)');
+  expect(readable(card)).toContain('100 → 106 (+6)');
   const dyed = previewCraft(h, 'dye').after;
   expect(resolveHero(dyed)).toEqual(resolveHero(h));
   expect(compareGear(h, dyed).effects).toContain('Chỉ đổi hình');
