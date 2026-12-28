@@ -100,7 +100,38 @@ try {
   assert.equal(a.hero.journey.bench.items.find(i => i.model === 'mist').level,1);
   await page.getByText(/Thiếu 1 phôi/).first().waitFor({timeout:3000});
   assert.equal(await button('Cường hóa +2').count(),0);
-  console.log('Forge cancel, gain, break, receipts, neighbour, workshop and grey landscape checks OK');
+  // The charm's trade-off must be legible before spending anything, including at the smallest landscape size.
+  const smith = await f.server.create('Linh', {...places.forge, auto:false}, ['shrine']);
+  const {hero} = (await f.db.connection.query('select hero from world_character where id=$1', [smith.id])).rows[0];
+  Object.assign(hero, { xp:12000, ash:600, rootKnown:true, owned:['link','coal'] });
+  hero.presets[0].charm = 'coal';
+  hero.journey.bench.items = [
+    {id:'coal', model:'coal', level:3, revision:0, guarded:false, bound:true, lines:['plain']},
+  ];
+  await f.db.connection.query('update world_character set hero=$2 where id=$1', [smith.id, hero]);
+  const smithView = await f.play(smith, phone);
+  const screen = smithView.page;
+  screen.setDefaultTimeout(6000);
+  await screen.keyboard.press('q');
+  await screen.locator('.world-panel .choice').first().getByText('Trang bị', {exact:true}).tap();
+  await screen.getByRole('button',{name:'Cường hóa',exact:true}).tap();
+  const note = screen.getByText(/Nhẹ chân · Chuyên né/);
+  await note.waitFor();
+  assert.match(await note.innerText(), /không tăng khả năng đỡ đòn.*0,15 giây.*−5 HP tối đa/s);
+  for (const [width, height] of [[844,390],[568,320]]) {
+    await screen.setViewportSize({width,height});
+    await note.evaluate(el => el.scrollIntoView({block:'center'}));
+    await wait(340);
+    assert(await note.evaluate(el => {
+      const r = el.getBoundingClientRect();
+      const visible = y => el.contains(document.elementFromPoint(r.x + r.width / 2, y));
+      return el.scrollWidth <= el.clientWidth + 1 && visible(r.top+1) && visible(r.bottom-1);
+    }), 'Clipped engraving advice at ' + width);
+    await smithView.shot('gear-light-'+width);
+  }
+  assert.equal(smithView.hero.ash,600);
+  assert.deepEqual(smithView.hero.journey.bench.items[0].lines,['plain']);
+  console.log('Forge cancel, gain, break, receipts, neighbour, workshop, light engraving and grey landscape checks OK');
 } finally {
   await f.stop();
 }

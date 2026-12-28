@@ -110,7 +110,9 @@ Lấy giá tro mỗi bước bằng 12 lần số tinh thạch. Mỗi mức vũ 
 | Nhẹ chân, người hay lướt, Lướt Kiếm | đỡ mất 0,5–0,6 điểm máu | mất thêm 1,5–1,7 điểm |
 | Nhẹ chân, người chủ yếu đỡ đòn | mất thêm khoảng 0,7 điểm | mất thêm khoảng 1,3 điểm |
 
-Nhẹ chân không có lợi cho người chủ yếu đỡ đòn, dù theo nhánh nào. Chủ dự án cần quyết định để vậy hay đổi nét này. Chưa đo với Võ phu và Trận sư.
+Nhẹ chân không có lợi cho người chủ yếu đỡ đòn, dù theo nhánh nào. Theo [bàn giao](gameplay-mac.md), giữ nét này chuyên né và ghi rõ khi chọn tại lò. Chưa đo với Võ phu và Trận sư.
+
+**Khi bật vùng thử.** Sau khi quái tách nhau và bị đẩy lùi, `pnpm verify:world:builds --preview` chưa xác nhận lợi thế Lưỡi rộng ở Bãi đông. Trên 2.424 cặp mỗi lối đánh, thời gian dọn bãi tăng khoảng 0,35% với Phản Kiếm và 0,30% với Lướt Kiếm. Bảng trên mô tả bộ mặc định. Giữ +8% tầm quét và −5% sát thương ở mọi cấu hình theo quyết định ngày 28/12, giữ nguyên bài kiểm.
 
 **Tận dụng đồ cũ.** Bộ cơ bản cũ vẫn giữ đủ chỉ số ở +0. Món phụ cùng loại cần ba phôi và 90 tro sau khi sở hữu công thức. Tháo đồ dự phòng trả một phôi khóa nếu đã dùng ít nhất ba phôi, không trả nguyên liệu cao cấp. Đổi 10 tinh thạch dư lấy một phôi khóa sau khi đã có một món +9. Hiển thị cảnh báo chi phí cơ hội, không tự đổi. Không có vòng tháo rồi rèn tạo lãi hoặc cho điểm nghề vượt nguyên liệu đã thực tiêu.
 

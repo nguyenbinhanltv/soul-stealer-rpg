@@ -258,14 +258,24 @@ it('offers at the dummy what was chosen at the forge, first and only while it ca
   // None of them waits for a save, so none of them locks the pages.
   expect([wide, light, 'train:pure', 'train'].some(isSaved)).toBe(false);
 
-  const page = (level: number, pure?: string[]) => {
+  const page = (level: number, pure?: string[], charmFirst = false) => {
     const hero = armed(level);
+    if (charmFirst) {
+      hero.journey!.bench!.items.reverse();
+      hero.presets[hero.active].weapon = 'reed';
+      syncBench(hero);
+    }
     hero.journey!.bench!.pure = pure;
     const at = { hero, self: { ...places.forge }, frame, track() {}, send() {} };
     return renderToStaticMarkup(h(WorldWorkshop, at as never));
   };
   expect(page(3)).toContain('Thử Lưỡi rộng ở hình nhân');
   expect(page(3)).toContain('Chưa khắc, không tốn gì');
+  const charm = page(3, [], true);
+  expect(charm).toContain('Thử Nhẹ chân ở hình nhân');
+  expect(charm).toContain('Chuyên né, không tăng khả năng đỡ đòn');
+  expect(charm).toContain('0,15 giây');
+  expect(charm).toContain('−5 HP tối đa');
   expect(page(2)).not.toContain('ở hình nhân');
   expect(page(9)).toContain('chọn Thử không trúng đòn tại hình nhân');
   expect(page(9, ['sun'])).toContain('Huy hiệu · Kiếm vô trần');
