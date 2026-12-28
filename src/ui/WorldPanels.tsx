@@ -171,6 +171,9 @@ export function MapPanel({
         </span>
       </p>
       {enabled(hero, 'auto') && <Button onClick={() => open('hunt')}>Tự săn</Button>}
+      {frame.areaPreview && goal && !enabled(hero, 'routes') && (
+        <p>Chọn điểm đến rồi tự đi theo mũi tên. Dẫn đường tự động chưa mở.</p>
+      )}
       {walking && (
         <div className="world-row">
           {frame.combat ? (

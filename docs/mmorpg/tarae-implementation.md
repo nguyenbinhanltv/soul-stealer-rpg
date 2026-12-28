@@ -42,3 +42,9 @@ Kiếm tu đọc hai ô từ chính `WorldBlades`. Kiếm có thể đang quay v
 Thử rút 6 tick mỗi cú đấm tay thật sự gây sát thương, tối đa 18 tick trong một lần hồi 210 tick. Một cú đánh nhiều mục tiêu được tính một lần. Không thưởng vung hụt, khiên, tự đánh, hình nhân hay chính Song Kình. Tái sử dụng hoặc hồi sinh xóa bộ đếm. Đổi bộ không làm mới trần. Không thay nhịp PvP. Kiếm và quyền báo thiếu đích trong 1,2 giây, Trận sư giữ luật đặt vòng tự do. Mẫu 3.000 HP đứng yên, tự bấm, cả hai lượt dùng 17 lần, thời gian 57 giây tắt và 54,33 giây bật. Mức này còn cần thử người thật.
 
 Ca trình duyệt thất bại trước sửa đã phát hiện `pack` lược `calling` mặc định nhưng `WorldView` lại yêu cầu giá trị `sword` tường minh. Nhánh thử khôi phục cả hai kiếm trên mô hình và đọc trạng thái từng ô, giữ nguyên cách đóng gói.
+
+## T07 · Bến và bảng đang mở
+
+Giữ nút tên đích và phím tương tác cũ khi đứng ngay giữa Bến. Ghim tay, việc đang làm và giao tranh được ưu tiên. Nếu chưa có `routes`, mở bản đồ với chỉ dẫn đi tay. Lối vào Lớp vẫn ở nhật ký và bia đá. Không thêm phím chiến đấu.
+
+Khi có nhóm, giữ thứ tự ba đồng đội dưới hàng công cụ. Tên, máu, dấu ! và vị trí dựa vào `Member`, không suy từ danh sách quái. Khi mở bảng thay HUD bằng dòng máu, mũi tên và lời cảnh báo trong đầu bảng. Dòng không nhận chạm. Khi mất kết nối không để máu cũ trông như số trực tiếp. Thử phóng chữ ở 568×320, 844×390 và 20 cỡ của bài bảng, kể cả xoay máy và đọc tên dài.

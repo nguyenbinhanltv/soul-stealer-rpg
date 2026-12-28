@@ -44,6 +44,7 @@ export const parts: [string, [Field, string, string?][]][] = [
 
 const worldParts: typeof parts = [
   ['Thế giới mở', [
+    ['largeText', 'Chữ lớn'],
     ['others', 'Tiếng người khác'],
     ['allyFx', 'Hiệu ứng bạn', 'Luôn giữ vùng trận và đòn địch'],
     ['shake', 'Rung góc nhìn'],

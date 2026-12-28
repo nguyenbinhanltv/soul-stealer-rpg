@@ -1,4 +1,6 @@
 import { Activity, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Crew, Watch } from './WorldHub';
+import { nextAtDock } from '../world/hub';
 import { WorldApp } from '../engine/WorldApp';
 import type { LoadedAssets } from '../render/assets';
 import { PLAYER } from '../game/config';
@@ -98,6 +100,7 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
   const touchDevice = useMediaQuery('(pointer: coarse)');
   const pad = useHud((s) => s.pad);
   const touch = touchDevice && !pad;
+  const large = useHud((s) => s.settings.largeText);
   const warning = useHud((s) => s.settings.warning);
   const root = useRef<HTMLDivElement>(null);
   const host = useRef<HTMLDivElement>(null),
@@ -219,6 +222,8 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
   }, [run?.boss, duel?.id, practice?.id]);
   const [target, task] = fields ? quest(fields.hero, fields.frame, fields.self, serverNow()) : ['', ''];
   const manual = frame && Object.hasOwn(marks(frame.area), goal);
+  const errand = !choice && hero && frame && self && nextAtDock(hero, frame, self, target, !!manual);
+  const hasCrew = frame?.areaPreview && !duel && team && team.members.length > 1 && !stale;
   const nearby =
     practice || duel || run || frame?.lobby
       ? []
@@ -273,7 +278,10 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
       return;
     }
     if (k === 'Escape') return menu ? back() : panel('help');
-    if (k === 'interact' && actions[0] && !menu && offered && self?.hp) interact(actions[0][0]);
+    if (k === 'interact' && !menu && offered && self?.hp) {
+      if (errand) return errand === 'map' ? panel('map') : send(errand);
+      if (actions[0]) interact(actions[0][0]);
+    }
     if (k === 'map' || k === 'forge' || k === 'party') panel(k);
   };
   const trip = frame?.trip;
@@ -496,7 +504,7 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
   return (
     <main lang="vi">
       <div className="stage world-stage" ref={host} />
-      <div className="ui world" data-touch={touch} data-pad={pad ?? undefined} data-warning={warning}>
+      <div className="ui world" data-preview={frame?.areaPreview} data-large={frame?.areaPreview && large} data-touch={touch} data-pad={pad ?? undefined} data-warning={warning}>
         {lost ? (
           <div className="failure" role="alert">
             <h1 className="failure__title display">Đang khôi phục hình ảnh</h1>
@@ -618,7 +626,7 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
                       dest && (
                         <button
                           className="wave__detail world-track"
-                          onClick={() => (frame.walking || trip ? send('halt') : panel('map'))}
+                          onClick={() => (frame.walking || trip ? send('halt') : errand ? hot.current('interact') : panel('map'))}
                         >
                           <span className="wave__season display-italic">
                             {trip
@@ -634,6 +642,8 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
                           <span>
                             {frame.walking || trip ? (
                               'Dừng'
+                            ) : errand ? (
+                              <>{errand === 'map' ? 'Xem đường' : 'Đi tới'} {!touch && <ActionHint action="formation" pad="east" />}</>
                             ) : atDestination ? (
                               'Đã đến'
                             ) : (
@@ -764,7 +774,7 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
                     </p>
                   </section>
                 )}
-                <nav className="quick" aria-label="Điều khiển">
+                <nav className="quick" aria-label="Điều khiển" data-crew={!!hasCrew}>
                   <div className="quick__row">
                     {!practice && (
                       <AutoSlashToggle vi={v('Tự chém')} on={frame.auto} onToggle={() => game.input.press('toggleAuto')} />
@@ -809,6 +819,7 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
                     {hero.journey?.wallet?.deal ? 'Trao tay' : team?.invite ? 'Có lời mời' : frame.online + ' người'}
                     {team && team.members.length > 1 ? ' · Đội ' + team.members.length + '/4' : ''}
                   </button>
+                  {hasCrew && <Crew members={team.members} self={self} frame={frame} />}
                 </nav>
                 {notice && !modal && (
                   <div className="notes" key={notice.text} role={notice.refused ? 'alert' : 'status'}>
@@ -921,7 +932,7 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
                   {actions.map(([id, name], i) => (
                     <button className="button display" key={id} onClick={() => interact(id)}>
                       {id === 'travel' && gathering ? 'Tập hợp nhóm' : name}
-                      {i === 0 && !touch && <ActionHint action="formation" pad="east" />}
+                      {i === 0 && !touch && !errand && <ActionHint action="formation" pad="east" />}
                     </button>
                   ))}
                 </div>
@@ -964,6 +975,9 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
                 <Sheet
                   touch={touch}
                   open={!leaving}
+                  watch={frame.areaPreview && !status && !stale && !frame.dead && (
+                    <Watch self={self} threat={game.incoming(self)} combat={frame.combat} />
+                  )}
                   waiting={!!status || stale}
                   busy={busy}
                   notice={

@@ -144,6 +144,115 @@
 .world-panel .world-row:empty {
   display: none;
 }
+
+/* Live field information uses the same paper, ink and rules as the journal. */
+.world-crew,
+.world-watch {
+  pointer-events: none;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+}
+.world-crew {
+  width: min(168px, 26vw);
+  margin: 0 9px 0 0;
+  padding: 0;
+  list-style: none;
+  text-shadow: 0 1px 2px rgb(var(--ink));
+  background: linear-gradient(90deg, rgb(var(--ink) / 0.68), rgb(var(--ink) / 0.86));
+}
+.world-crew li,
+.world-watch {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 2px 5px 4px;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--rule);
+}
+.world-crew span {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.world-crew i {
+  font-style: normal;
+}
+.world-watch {
+  min-width: 166px;
+  justify-content: space-between;
+}
+:is(.world-watch, .world-crew li) em {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+  background: #98d7bc;
+}
+:is(.world-watch, .world-crew li)[data-danger='true'] {
+  color: rgb(var(--danger-text));
+}
+:is(.world-watch, .world-crew li)[data-danger='true'] em {
+  background: currentColor;
+}
+.world[data-large='true'] :is(.world-watch, .world-crew, .world-count, .souls, .rank__goal, .boss__line) {
+  font-size: 15px;
+}
+.world[data-large='true'] .world-panel :is(.settings__label, .settings__part p, .choice__option, summary, .settings__part button) {
+  font-size: 18px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.world[data-large='true'] .world-panel :is(.settings__hint, small, .world-hint) {
+  font-size: 16px;
+}
+@media (max-height: 480px) {
+  .world .quick[data-crew='true'] {
+    gap: 0;
+  }
+  .world .quick[data-crew='true'] .world-count {
+    display: none;
+  }
+  .world-crew li {
+    padding: 0 3px 2px;
+    gap: 3px;
+    line-height: 1.12;
+  }
+  .world-crew {
+    font-size: 12px;
+  }
+  .world[data-preview='true'] .souls {
+    column-gap: 3px;
+  }
+}
+@media (max-width: 610px) and (orientation: landscape) {
+  .world[data-preview='true'][data-touch='true'] .vitals {
+    max-width: 104px;
+  }
+}
+@media (max-height: 360px) {
+  .world[data-large='true'] .world-crew {
+    font-size: 13px;
+  }
+  .world[data-preview='true'][data-touch='true'] .souls {
+    grid-template-columns: 1fr;
+    margin-top: 2px;
+    line-height: 1.1;
+  }
+  .world[data-preview='true'][data-touch='true'] .health__numbers,
+  .world[data-preview='true'][data-touch='true'] .meter--souls {
+    margin-bottom: 2px;
+  }
+  .world[data-preview='true'][data-touch='true'] .souls > span:empty {
+    display: none;
+  }
+  .world-watch {
+    min-width: 150px;
+    font-size: 12px;
+  }
+}
 .world-row .button {
   font-size: 23px;
 }

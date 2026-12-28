@@ -49,3 +49,41 @@ export class FieldShadows {
     this.mesh = undefined;
   }
 }
+
+/** A row of static rocks in a tile. Faded rocks keep the individual material chosen by WorldCover. */
+export class StoneRow {
+  readonly mesh: InstancedMesh;
+  private enabled = false;
+  private readonly transforms: Matrix4[];
+  constructor(private readonly pieces: Mesh[], root = pieces[0].parent!) {
+    const first = pieces[0];
+    const mesh = this.mesh = new InstancedMesh(first.geometry, first.material, pieces.length);
+    mesh.castShadow = first.castShadow;
+    mesh.receiveShadow = first.receiveShadow;
+    mesh.layers.mask = first.layers.mask;
+    mesh.visible = false;
+    root.updateWorldMatrix(true, true);
+    const inverse = root.matrixWorld.clone().invert();
+    this.transforms = pieces.map(p => new Matrix4().multiplyMatrices(inverse, p.matrixWorld));
+    root.add(mesh);
+  }
+  update(enabled: boolean) {
+    const mesh = this.mesh;
+    if (this.enabled === enabled && (!enabled || !this.pieces.some(p => p.visible === (p.material === mesh.material)))) return;
+    this.enabled = enabled;
+    mesh.count = 0;
+    this.pieces.forEach((p,i) => {
+      p.visible = !enabled || p.material !== mesh.material;
+      if (!p.visible) mesh.setMatrixAt(mesh.count++, this.transforms[i]);
+    });
+    mesh.visible = mesh.count > 0;
+    if (mesh.visible) {
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.computeBoundingSphere();
+    }
+  }
+  dispose() {
+    this.mesh.removeFromParent();
+    this.mesh.dispose();
+  }
+}

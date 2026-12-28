@@ -16,6 +16,7 @@ import { moves } from '../world/callings';
 import { HZ } from '../world/protocol';
 import { arenaShots } from './camera';
 import type { Settings } from '../engine/settings';
+import { aimedFrom } from '../world/hub';
 import { Warnings, bearing } from '../world/warnings';
 import { setWarning, SOUL_COLOR, HOSTILE_COLOR } from './palette';
 import { fallen } from '../world/reactions';
@@ -271,6 +272,12 @@ export class WorldView {
     this.hud.width = this.w * scale;
     this.hud.height = this.h * scale;
     this.g.setTransform(scale, 0, 0, scale, 0, 0);
+  }
+  incoming(p: Point) {
+    const e = this.warnings.live[0];
+    if (!e) return '';
+    const [x,y] = this.project(e), [px,py] = this.project(p);
+    return aimedFrom(x - px, y - py) + (e.kind === 'gate' ? ' Lướt ngang' : e.kind === 'wisp' ? ' Đèn ma' : ' Né ngay');
   }
   private project(p: Point, y = 0) {
     this.marker.set(p.x, y, p.z).project(this.camera);
@@ -560,9 +567,9 @@ export class WorldView {
     const fps = this.settings.targetFps,
       busy = pressure(this.cpuMs, null, fps) === 'CPU';
     if (this.settings.adaptive && this.governor.update(dt, !frame.combat, fps, busy)) this.resolution();
-    if (!this.map || this.map.area !== area || this.map.winter !== winter) {
+    if (!this.map || this.map.area !== area || this.map.winter !== winter || this.map.preview !== !!frame.areaPreview) {
       this.map?.dispose();
-      this.map = new Shore(this.context, area, winter, this.glow);
+      this.map = new Shore(this.context, area, winter, this.glow, frame.areaPreview);
       this.scene.add(this.map.root);
       this.scene.fog = new T.FogExp2(area === 'lake' ? 0xb0dbe9 : 0x958696, 0.024);
     }
@@ -707,7 +714,7 @@ export class WorldView {
     if (!this.measured || time - this.measured > 0.35) {
       this.measured = time;
       const controls = this.host.parentElement?.querySelectorAll<HTMLElement>(
-        '.hud__status,.quick,.vitals,.arsenal,.world-actions,.boss,.touch__buttons,.stick__base',
+        '.hud__status,.quick,.world-crew,.world-watch,.vitals,.arsenal,.world-actions,.boss,.touch__buttons,.stick__base',
       );
       this.guards = Array.from(controls ?? [], (node) => node.getBoundingClientRect());
     }
