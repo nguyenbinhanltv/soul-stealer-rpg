@@ -39,6 +39,8 @@ export type Compact = [
   ...[string, Kind, number, number, number, number, number, string, number, string, string, number, number],
   Calling?,
   Weapon?,
+  // Slot 15 is numeric appearance data. Read early preview charms here too.
+  (number | Pose['charm'])?,
   Pose['charm']?,
 ];
 /** The third blow with its shape, sent only where callings are open. All of them begin like the plain one. */
@@ -67,7 +69,9 @@ export function pack(a: Pose): Compact {
   }
   return row;
 }
-export function unpack([id, kind, x, z, face, hp, max, anim, until, name, style, warn, radius, calling, weapon, charm]: Compact): Pose {
+export function unpack(row: Compact): Pose {
+  const [id, kind, x, z, face, hp, max, anim, until, name, style, warn, radius, calling, weapon, look, item] = row;
+  const charm = item ?? (typeof look === 'string' ? look : undefined);
   return { id, kind, x: x / 100, z: z / 100, face: face / 100, hp, max, anim, until, name, style, warn, radius, calling, weapon, ...(charm && { charm }) };
 }
 export type Effect = Point & {

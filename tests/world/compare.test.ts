@@ -89,7 +89,16 @@ it('shows equipment to neighbours on a preview shore only and immediately clears
     const stream = new Interest();
     const read = () => stream.frame(z, self, 0).actors.find(a => a[0] === other.id);
     const row = read()!;
-    expect(row.length).toBe(on ? 16 : 13);
+    expect(row.length).toBe(on ? 17 : 13);
+    if (on) {
+      // A numeric appearance at slot 15 is not a charm. An old preview row
+      // could instead have the charm itself there, before the extension.
+      expect(row.slice(15)).toEqual([0, 'coal']);
+      const appearance = [...row.slice(0, 15), 3];
+      const legacy = [...row.slice(0, 15), 'pearl'];
+      expect(unpack(appearance as typeof row).charm).toBeUndefined();
+      expect(unpack(legacy as typeof row).charm).toBe('pearl');
+    }
     expect(unpack(row).weapon).toBe(on ? 'sun' : undefined);
     expect(unpack(row).charm).toBe(on ? 'coal' : undefined);
     expect(read()).toBeUndefined();

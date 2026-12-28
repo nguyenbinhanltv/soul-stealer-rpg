@@ -67,7 +67,10 @@ export class Interest {
         if (weapon !== 'reed' || charm === 'coal' || charm === 'pearl') {
           packed[13] = unit.calling ?? 'sword';
           packed[14] = weapon;
-          if (charm === 'coal' || charm === 'pearl') packed[15] = charm;
+          if (charm === 'coal' || charm === 'pearl') {
+            packed[15] ??= 0;
+            packed[16] = charm;
+          }
         }
       }
       if (zone.areaPreview && 'respawn' in unit) {
@@ -83,7 +86,7 @@ export class Interest {
       if (full || !old || (zone.areaPreview && packed.length !== old.length) || packed.some((v, i) => v !== old[i])) {
         const slot = this.slots.get(unit.id) ?? this.cursor++;
         if (!old || old[6] !== packed[6] || old[10] !== packed[10] || old[9] !== packed[9] || old[13] !== packed[13] ||
-          old[14] !== packed[14] || old[15] !== packed[15]) {
+          old[14] !== packed[14] || old[15] !== packed[15] || old[16] !== packed[16]) {
           this.slots.set(unit.id, slot);
           slots.push(slot);
           actors.push(packed);
