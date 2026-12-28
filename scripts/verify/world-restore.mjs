@@ -23,9 +23,9 @@ function released() {
     main = dir + '/artifacts/world/main.mjs';
   if (!existsSync(main)) {
     mkdirSync(dir, { recursive: true });
-    const files = execFileSync('git', ['archive', commit, 'server', 'src', 'scripts', 'package.json', 'tsconfig.json'], {
-      maxBuffer: 256 * 1024 * 1024,
-    });
+    // Keep the reference build out of subsequent test discovery, including colocated tests in src/.
+    const paths = ['server', 'src', 'scripts', 'package.json', 'tsconfig.json', ':!*.test.*'];
+    const files = execFileSync('git', ['archive', commit, '--', ...paths], { maxBuffer: 256 * 1024 * 1024 });
     execFileSync('tar', ['-x', '-C', dir], { input: files });
     if (!existsSync(dir + '/node_modules')) symlinkSync(resolve('node_modules'), dir + '/node_modules');
     execFileSync(process.execPath, ['scripts/world-build.mjs'], { cwd: dir, stdio: ['ignore', 'ignore', 'inherit'] });

@@ -155,7 +155,8 @@ function released() {
     webDir = dir + '/artifacts/world-web';
   if (!existsSync(webDir + '/index.html') || !existsSync(serverBundle)) {
     mkdirSync(dir, { recursive: true });
-    const files = ['archive', commit, '--', '.', ':!docs', ':!unreal', ':!tests'];
+    // A later pnpm test must collect only this checkout's tests, not another copy under artifacts/.
+    const files = ['archive', commit, '--', '.', ':!docs', ':!unreal', ':!tests', ':!*.test.*'];
     execFileSync('tar', ['-x', '-C', dir], { input: execFileSync('git', files, { maxBuffer: 1 << 30 }) });
     if (!existsSync(dir + '/node_modules')) symlinkSync(resolve('node_modules'), dir + '/node_modules');
     const run = (script, ...args) =>
