@@ -10,7 +10,7 @@ on:
       - 'src/net/world.ts'
       - 'src/styles/world.css'
       - 'src/render/world*.ts'
-      - 'src/render/shore.ts'
+      - 'src/render/shore/**'
       - 'server/world/**'
       - 'scripts/world*.mjs'
       - 'scripts/verify/world*.mjs'
