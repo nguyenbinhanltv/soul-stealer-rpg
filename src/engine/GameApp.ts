@@ -30,6 +30,7 @@ import { createSim } from '../game/sim';
 import { recorded,openTape } from '../game/tape';
 import { answerTo } from '../game/wounds';
 import type { ArmsId, BiomeId, EliteTrait, EnemyKind, Exhibit, GameEvent, OfferState, PlayerInput } from '../game/types';
+import { speak } from '../i18n';
 import { Ladder } from '../net/ladder';
 import { createActorSystems } from '../render/actors';
 import { Flinch } from '../render/actors/flinch';
@@ -1002,6 +1003,8 @@ export class GameApp implements GameCommands {
     this.rig.looks = settings.looks;
     this.env.glareScale = SHARE[settings.flashes];
     setWarning(settings.warning);
+    // Without its dictionary the game stays in the language it has.
+    speak(settings.language).catch(() => undefined);
     this.post.feedback.yellow = settings.warning === 'yellow';
     if (settings.sound !== 'off') this.audible = settings.sound;
     if (settings.sound !== this.sound.level) this.sound.setLevel(settings.sound);

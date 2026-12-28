@@ -20,6 +20,15 @@ afterEach(() => {
 });
 
 describe('what is kept', () => {
+  it('takes the language from the browser until he chooses one, also for a save from before', () => {
+    vi.stubGlobal('navigator', { languages: ['vi-VN', 'en'] });
+    drawer.set(KEY, '{"version":1,"chosen":{"sound":"soft"}}');
+    expect(settingsOf(readChosen(), DEVICE)).toMatchObject({ language: 'vi', sound: 'soft' });
+    writeChosen({ ...readChosen(), language: 'en' });
+    expect(settingsOf(readChosen(), DEVICE)).toMatchObject({ language: 'en', sound: 'soft' });
+    drawer.set(KEY, '{"version":1,"chosen":{"language":"fr","sound":"soft"}}');
+    expect(readChosen()).toEqual({ sound: 'soft' });
+  });
   it('keeps an independent open-world level and respects an older opt-out', () => {
     expect(settingsOf({}, DEVICE).fieldMusic).toBe(50);
     expect(settingsOf({ music: 0 }, DEVICE).fieldMusic).toBe(0);

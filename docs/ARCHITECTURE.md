@@ -8,6 +8,7 @@ Hồn Kiếm is split into layers that only depend downwards. Each can be worked
 | Rendering | `src/render` | `src/game` types and config | Draws the simulation with Three.js. Never changes it. |
 | Sound | `src/audio` | `src/game` types and config | Synthesises every sound and plays the simulation's events and the music. Never changes the simulation. |
 | Interface | `src/ui` | the HUD store | React. Reads `HudState`, sends `GameCommands`. Never touches Three.js. |
+| Words | `src/i18n`, `src/modes.ts`, `src/flags.ts` | nothing | Every text of the page in Vietnamese and in English, the ids of the three modes, and what is not open to everybody yet. |
 | App | `src/engine` | all of the above | `GameApp` owns the renderer, the loop, input, and cleanup. |
 | Net | `src/net` | the HUD store, `server/protocol.ts` | `Ladder` keeps a ticket ready, hands runs in, loads the boards and looks after the player's own line. Every failure ends as a line of text in the HUD, never as an error. |
 | Board server | `server` | Node alone, and the rules of the game as one file | Plays every run again and keeps the best one of every player. |
@@ -29,6 +30,26 @@ Hồn Kiếm is split into layers that only depend downwards. Each can be worked
 - In Blender: Z up, characters face -Y, and their left hand is on +X. The exporter converts, so in the game they face +Z.
 - The walkable surface is y = 0. The pond surface is `WATER_LEVEL` (-0.06), so stepping off a slab reads as walking on water.
 - The arena is a circle of radius 15 around the origin. The camera looks from +Z towards -Z.
+
+## Words
+
+Whatever the player reads belongs in `src/i18n/en/<area>.ts` and `src/i18n/vi/<area>.ts`. English is the measure: a line that is missing in the other language, or that wants other things filled in, is an error of types. `glossary` holds the one name each thing has. Sentences take their names from there.
+
+- **In a component:** `const t = useT('tower')`, then `t('title.best', { floor, points })`. It draws again when the language changes.
+- **In plain code:** `t(key, …)` from `src/i18n`, which goes by the mode being played.
+- **How many:** a line of the form `{ one: '{n} mark', other: '{n} marks' }` picks its form by `n`. Numbers and dates are written as the language writes them.
+- **Loading:** each language is a file of its own, fetched when it is first needed. `main.tsx` asks for the first one, and for the other if it cannot be had. What is on the page is drawn again when a dictionary arrives. `worldPage` waits for the one of the open world.
+- **Without a dictionary:** the lines of `carried.ts` are in the page itself, in both languages. What is said while the game loads belongs there, and what is said about a failure, because the dictionary may be what could not be fetched.
+
+While the switch `languages` is off nobody can choose: the tower speaks English and the open world Vietnamese, which is why every call names its mode. With it on, `Settings.language` holds everywhere, for texts that are in the dictionaries.
+
+On screen a wave of the tower is a floor (`Tầng`, `Floor`), and every fifth one a lord's floor (`Tầng trùm`). In the code, and in the texts that have not been moved yet, it is still a wave.
+
+`tests/words.test.ts` counts the texts each file still says by itself and fails when a file gains any. `WORDS=write pnpm exec vitest run tests/words.test.ts` writes the numbers down again. Text in `src/game/config.ts` is part of the rules a run is held against, and the server says what is in `src/world`, so neither is counted yet.
+
+## Switches
+
+`src/flags.ts` lists what is built but not open yet, with its default. `?try=languages` in the address turns one on for this tab, `?try=languages,pseudo` two, and an empty `?try=` none. `pseudo` only works under `pnpm dev`: it makes every line of the dictionaries a third longer, with more accents and in brackets, so that what does not fit or is still in the code shows.
 
 ## Frame
 
@@ -425,6 +446,8 @@ Where the interface lies is asked of the page itself (`ui/panels.ts`), about twi
 - Lit materials go through `stylize()` in `src/render/stylized.ts`: rim light, stone grain, wet edges, snow cover, hit flash, dissolve.
 - Bloom is selective by construction. `stylize()` caps lit surfaces at 0.96, and the bloom pass keeps only what is above 1. Only emissive materials and effect shaders can glow.
 - Colour means something: cold cyan is the player and souls, hot vermilion is danger, and the season owns everything else.
+- The interface of every mode reads one set of tokens. `src/styles/base.css` holds the colours, eight type sizes, spacing, speeds and layers, `src/styles/hub.css` the measures of the hub, and `src/styles/screens.css` the five kinds of screen, which `scripts/styles.ts` writes out when the page is built. `tests/styles.test.ts` counts what each other file still writes by hand, and those numbers may only fall.
+- Every icon is a drawing on one grid of 24 in `src/ui/parts/icons.tsx`. The small signs that stand among words, and that the scene draws as well, are in `src/world/signs.ts`.
 
 ## Quality
 

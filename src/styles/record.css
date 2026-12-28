@@ -268,7 +268,7 @@
   .record__contents {
     align-self: stretch;
     padding-bottom: 28px;
-    mask-image: linear-gradient(0deg, transparent, #000 36px);
+    mask-image: linear-gradient(0deg, transparent, rgb(var(--ink)) 36px);
   }
   .record__meaning {
     display: none;

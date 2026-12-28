@@ -1,23 +1,111 @@
 :root {
-  /* Channels, so any opacity can be mixed from them. */
+  /* --- Colours: channels, so any opacity can be mixed from them --- */
+
   --ink: 8 9 11;
   --paper: 233 230 223;
+  /* Paper in full light: under a pointer, and for figures that have to show on anything. */
+  --bright: 255 253 248;
   /* Muted vermilion: low health and the boss's second phase, nothing else. */
   --danger: 206 84 58;
   --danger-text: 244 158 137;
   /* The gold of the last tier: blades that have awakened, nothing else. */
   --divine: 255 206 128;
+  /* The cold blue of what is his: souls, cultivation, and the way he has pinned. */
+  --soul: 188 232 244;
+  /* Whoever is in the same party, on the map and in its key, and a number that rises. */
+  --companion: 141 215 203;
+  /* The signs in the sky: an omen, lightning, the eclipse, and the flame that he may stand in under it. */
+  --omen: 214 204 255;
+  --levin: 127 168 255;
+  --eclipse: 168 190 214;
+  --flame: 120 226 255;
+  /* Lacquer and worn metal, from the darkest to the lightest: the coin, the dial, the orb and their tracks. */
+  --iron-1: 23 24 27;
+  --iron-2: 27 28 32;
+  --iron-3: 39 38 43;
+  --iron-4: 50 51 56;
+  --iron-5: 62 63 66;
+  --iron-6: 87 85 84;
+  --iron-7: 105 102 97;
+  --iron-8: 163 157 150;
+  --iron-9: 181 178 171;
 
   --text: rgb(var(--paper));
   --text-soft: rgb(var(--paper) / 0.82);
   --text-faint: rgb(var(--paper) / 0.64);
   --rule: rgb(var(--paper) / 0.26);
+  /* The ground behind words that lie on the scene. */
+  --shade: rgb(var(--ink) / 0.88);
+
+  /* --- Type: eight sizes, each a little smaller where the screen is --- */
 
   --display: 'Hon Kiem Display', Georgia, serif;
   --body: 'Hon Kiem Text', system-ui, sans-serif;
+  /* Key caps and what stands under a thumb. */
+  --type-1: 12px;
+  /* Notes beside a heading. */
+  --type-2: 13px;
+  /* Text. */
+  --type-3: 14px;
+  /* Labels, and names in the fight. */
+  --type-4: 17px;
+  /* What can be done here, and the buttons in a row. */
+  --type-5: 21px;
+  /* Buttons and fields. */
+  --type-6: 24px;
+  /* Headings. */
+  --type-7: 26px;
+  /* The one button that goes on. */
+  --type-8: 28px;
+
+  /* --- Room between things --- */
+
+  --space-1: 2px;
+  --space-2: 4px;
+  --space-3: 6px;
+  --space-4: 8px;
+  --space-5: 10px;
+  --space-6: 12px;
+  --space-7: 16px;
+  --space-8: 20px;
+  --space-9: 24px;
+
+  /* --- Motion --- */
+
+  /* Between two updates of the store. */
+  --pace-tick: 100ms;
+  --pace-leave: 140ms;
+  /* A colour under a pointer. */
+  --pace-quick: 160ms;
+  --pace-appear: 200ms;
+  /* A line that is drawn, or a page that comes. */
+  --pace-move: 260ms;
+  /* A wait is shown only once it can be felt: first the button locks, then the word appears. */
+  --wait-lock: 240ms;
+  --wait-word: 300ms;
   --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
 
+  /* --- Layers inside one part of the screen --- */
+
+  --layer-under: -2;
+  --layer-shade: -1;
+  --layer-base: 0;
+  /* Controls above the ground that the stick listens on. */
+  --layer-hold: 1;
+  /* What warns him lies over everything else. */
+  --layer-warn: 2;
+
   color-scheme: dark;
+}
+
+@media (--small) {
+  :root {
+    --type-4: 16px;
+    --type-5: 19px;
+    --type-6: 21px;
+    --type-7: 24px;
+    --type-8: 26px;
+  }
 }
 
 *,
@@ -37,7 +125,7 @@ body {
 
 body {
   color: var(--text);
-  font: 400 14px/1.45 var(--body);
+  font: 400 var(--type-3)/1.45 var(--body);
   font-variant-numeric: lining-nums tabular-nums;
   -webkit-font-smoothing: antialiased;
   -webkit-text-size-adjust: 100%;

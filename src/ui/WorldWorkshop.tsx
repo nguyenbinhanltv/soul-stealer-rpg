@@ -82,7 +82,7 @@ export function WorldWorkshop({
     v(gearNames[it.model]) + ' +' + it.level + (it.id === it.model ? '' : ' · ' + it.id.slice(1));
   // The marks are drawn on the blade, so nobody sees them on a hand wrap or a brush.
   const sword = callingOf(h) === 'sword';
-  const shown = (k: Decor) => (k === 'mold' && !sword ? 'Chỉ hiện trên kiếm +9 của Kiếm tu.' : decorations[k]);
+  const shown = (k: Decor) => (k === 'mold' && !sword ? 'Chỉ hiện trên kiếm +9 của ' + craftsmen.sword.name + '.' : decorations[k]);
   const on = enabled(h, 'jobs');
   const [tab, setTab] = useState(first === 'Vật liệu' ? first : jobsFirst && on ? 'Nghề' : 'Rèn');
   const [chosen, choose] = useState(b.refs[h.active].weapon?.id ?? '');
@@ -372,7 +372,7 @@ export function WorldWorkshop({
               <p>
                 {sword
                   ? 'Khuôn vân · Chỉ đổi vẻ ngoài của vũ khí. Ai ở gần cũng thấy.'
-                  : 'Khuôn vân · Chỉ hiện trên kiếm của Kiếm tu.'}
+                  : 'Khuôn vân · Chỉ hiện trên kiếm của ' + craftsmen.sword.name + '.'}
               </p>
               {!moulds.length ? (
                 <p className="world-unmet">Hoàn tất chương V để mở khuôn đầu tiên</p>

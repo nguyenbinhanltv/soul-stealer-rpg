@@ -1,6 +1,9 @@
 /** All that the player can set, over the title or the pause. Every change is seen and kept at once. */
 import { useRef, type ReactNode } from 'react';
-import { ALLOWED, type Field } from '../../engine/settings';
+import { ALLOWED, type Field, type Settings as Values } from '../../engine/settings';
+import { flags } from '../../flags';
+import type words from '../../i18n/en/settings';
+import { useT } from '../../i18n/useT';
 import { Journal } from '../parts/Journal';
 import { Profile } from '../parts/Profile';
 import { KeyList } from '../parts/KeyList';
@@ -10,71 +13,63 @@ import { Choice } from '../parts/Choice';
 import { useHud, type GameCommands } from '../store';
 import { Menu, type MenuScreenProps } from './Menu';
 
-const NAMES: Record<string, string> = { 30:'30',45:'45',60:'60', flat: 'Original', phone: 'Phone', headphones: 'Headphones', true: 'On', false: 'Off', off: 'Off', soft: 'Soft', full: 'Full', low: 'Low', medium: 'Medium', high: 'High', vermilion: 'Red', yellow: 'Yellow', 0: 'Off', 25: '25', 50: '50', 75: '75', 100: 'Full' };
+type Word = keyof typeof words;
+/** A field, which is also the name of its label in the dictionary, and the hint beneath it. */
+type Line = readonly [field: Field & Word, hint?: Word & `${string}Hint`];
 
-interface Line {
-  field: Field;
-  label: string;
-  hint?: string;
-}
-
-const PARTS: readonly { title: string; lines: readonly Line[] }[] = [
+const PARTS: readonly { title: Word; lines: readonly Line[] }[] = [
   {
-    title: 'Fight',
+    title: 'fight',
     lines: [
-      { field: 'autoSlash', label: 'Auto-slash', hint: 'He strikes by himself whoever is close enough' },
-      { field: 'stops', label: 'Heavy hits stop time', hint: 'For a blink, and longer for the last of a wave' },
-      { field: 'impact', label: 'Impact freeze', hint: 'While heavy hits stop time' },
-      { field: 'slowdown', label: 'Slow finish', hint: 'Slow the last blow independently of impact freeze' },
-      { field: 'radar', label: 'Threat radar', hint: 'Show up to three off-screen strikes in order of release.' },
-      { field: 'precise', label: 'Precision inputs', hint: 'Queue taps for 200 ms and capture dash direction at press time' },
-      { field: 'focusTarget', label: 'Frame the target', hint: 'Follow threats and keep the target clear of HUD panels' },
-      { field: 'patterns', label: 'Patterned warnings', hint: 'Rings for parry threats, dots for areas, stripes to evade' },
-      { field: 'rumble', label: 'Vibration', hint: 'Heavy blows are felt in the gamepad or the phone' },
-      { field: 'warning', label: 'Colour of warnings', hint: 'Yellow is easier to see for whoever cannot tell red from green' },
+      ['autoSlash', 'autoSlashHint'],
+      ['stops', 'stopsHint'],
+      ['impact', 'impactHint'],
+      ['slowdown', 'slowdownHint'],
+      ['radar', 'radarHint'],
+      ['precise', 'preciseHint'],
+      ['focusTarget', 'focusTargetHint'],
+      ['patterns', 'patternsHint'],
+      ['rumble', 'rumbleHint'],
+      ['warning', 'warningHint'],
     ],
   },
   {
-    title: 'Picture',
+    title: 'picture',
     lines: [
-      { field: 'quality', label: 'Quality' },
-      { field: 'temporal', label: 'Reuse water reflection', hint: 'Medium only. Reproject reflections for one frame during slow camera motion.' },
-      { field: 'distantLod', label: 'Distant geometry', hint: 'Simplify distant trees and outer stone detail on Medium and Low.' },
-      { field: 'inkFlow', label: 'Ink currents', hint: 'Let slashes, dashes and fallen bosses stain the water.' },
-      { field: 'weather', label: 'Boss weather', hint: 'Paint the edge of the sky as each boss changes phase.' },
-      { field: 'iceLut', label: 'Ice detail lookup', hint: 'Try cached crack patterns on Medium or Low. The pattern may shift slightly.' },
-      { field: 'staticShadows', label: 'Cache static shadows', hint: 'Reuse stage depth under a stationary light on Medium or Low. Uses extra video memory.' },
-      { field: 'targetFps', label: 'Target FPS', hint: 'Adaptive quality aims for this rate. It does not cap frames.' },
-      { field: 'adaptive', label: 'Adaptive quality', hint: 'Adjust sharpness and reflections when frames run long' },
-      { field: 'masterySilks', label: 'Mastery silks', hint: 'Jade, ivory and amber ribbons for earned blade seals' },
-      { field: 'finisher', label: 'Ink finish', hint: 'Brush stroke on the final cut. Respects reduced motion.' },
-      { field: 'accents', label: 'Ink accents', hint: 'Extra sword trail and crests on elite foes' },
-      { field: 'shake', label: 'Camera shake' },
-      { field: 'looks', label: 'Camera leaves him', hint: 'For the entrance of a lord, a last stroke, a new season' },
-      { field: 'flashes', label: 'Flashes' },
+      ['quality'],
+      ['temporal', 'temporalHint'],
+      ['distantLod', 'distantLodHint'],
+      ['inkFlow', 'inkFlowHint'],
+      ['weather', 'weatherHint'],
+      ['iceLut', 'iceLutHint'],
+      ['staticShadows', 'staticShadowsHint'],
+      ['targetFps', 'targetFpsHint'],
+      ['adaptive', 'adaptiveHint'],
+      ['masterySilks', 'masterySilksHint'],
+      ['finisher', 'finisherHint'],
+      ['accents', 'accentsHint'],
+      ['shake'],
+      ['looks', 'looksHint'],
+      ['flashes'],
     ],
   },
   {
-    title: 'Sound',
-    lines: [
-      { field: 'sound', label: 'All of it' },
-      { field: 'output', label: 'Listening on' },
-      { field: 'music', label: 'Music, wind and rain' },
-      { field: 'effects', label: 'Blades, foes and signals' },
-    ],
+    title: 'audio',
+    lines: [['sound'], ['output'], ['music'], ['effects']],
   },
 ];
 
-function Setting({ field, label, hint, game }: Line & { game: GameCommands }) {
+function Setting({ field, label, hint, game }: { field: Field; label: string; hint?: string; game: GameCommands }) {
+  const t = useT('tower');
   const value = useHud((s) => s.settings[field]);
-  const allowed: readonly (string | number | boolean)[] = ALLOWED[field];
+  const allowed: readonly Values[Field][] = ALLOWED[field];
   const options = allowed.map((each) => ({
     value: String(each),
-    name: NAMES[String(each)],
+    name: t(`choices.${each}`),
     content: (
       <>
         {field === 'warning' && <span className="settings__sample" data-color={each} aria-hidden="true" />}
-        {NAMES[String(each)]}
+        {t(`choices.${each}`)}
       </>
     ) as ReactNode,
   }));
@@ -90,6 +85,7 @@ function Setting({ field, label, hint, game }: Line & { game: GameCommands }) {
 }
 
 export function Settings({ game, open, touch }: MenuScreenProps<GameCommands>) {
+  const t = useT('tower');
   const title = useHud(s => s.screen === 'title');
   const back = useRef<HTMLButtonElement>(null);
   useFocusWhen(open, back);
@@ -97,14 +93,19 @@ export function Settings({ game, open, touch }: MenuScreenProps<GameCommands>) {
     <Menu className="settings" labelledBy="settings-title" open={open} modal>
       <div className="settings__sheet">
         <h2 id="settings-title" className="menu__title display">
-          Settings
+          {t('common.settings')}
         </h2>
         <div className="settings__list" tabIndex={0} role="region" aria-labelledby="settings-title">
+          {flags.languages && (
+            <section className="settings__part">
+              <Setting field="language" label={t('common.language')} game={game} />
+            </section>
+          )}
           {PARTS.map(({ title, lines }) => (
             <section key={title} className="settings__part">
-              <h3 className="menu__label">{title}</h3>
-              {lines.map((line) => (
-                <Setting key={line.field} {...line} game={game} />
+              <h3 className="menu__label">{t(`settings.${title}`)}</h3>
+              {lines.map(([field, hint]) => (
+                <Setting key={field} field={field} label={t(`settings.${field}`)} hint={hint && t(`settings.${hint}`)} game={game} />
               ))}
             </section>
           ))}
@@ -114,9 +115,9 @@ export function Settings({ game, open, touch }: MenuScreenProps<GameCommands>) {
         </div>
         <div className="settings__foot">
           <Button ref={back} primary hint={touch ? undefined : 'Esc'} onClick={() => game.closeSettings()}>
-            Back
+            {t('common.back')}
           </Button>
-          <Button onClick={() => game.resetSettings()}>Reset all</Button>
+          <Button onClick={() => game.resetSettings()}>{t('settings.resetAll')}</Button>
         </div>
       </div>
     </Menu>

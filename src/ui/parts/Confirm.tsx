@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { Frame } from '../../world/protocol';
+import { useT } from '../../i18n/useT';
 import { Button } from './Button';
 
 interface ConfirmProps {
@@ -25,12 +26,13 @@ export const Foot = createContext<HTMLElement | null>(null);
  */
 export function Confirm({
   label,
-  cancel = 'Quay lại',
+  cancel,
   children,
   busy = false,
   onConfirm,
   onCancel,
 }: ConfirmProps) {
+  const t = useT('world');
   const foot = useContext(Foot);
   const gap = useRef<HTMLSpanElement>(null);
   const safe = useRef<HTMLButtonElement>(null);
@@ -55,7 +57,7 @@ export function Confirm({
           {busy ? 'Đang gửi…' : label}
         </Button>
         <Button ref={safe} onClick={onCancel}>
-          {cancel}
+          {cancel ?? t('common.back')}
         </Button>
       </div>
     </div>

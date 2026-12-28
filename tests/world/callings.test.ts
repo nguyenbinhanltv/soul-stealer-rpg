@@ -48,6 +48,9 @@ it('opens the callings only at the stele, and none that it does not know', () =>
   expect(h).toEqual(before);
   expect(journeyCommand(h, stele, 'class:fist', 0)).toBe('Đã đổi lớp · Võ phu');
   expect(journeyCommand(veteran(), stele, 'class:seal', 0)).toBe('Đã đổi lớp · Trận sư');
+  // Every receipt says it as the first ones did. The page puts today's name in its place.
+  h.turned = undefined;
+  expect(journeyCommand(h, stele, 'class:sword', 0)).toBe('Đã đổi lớp · Kiếm tu');
 });
 
 it('keeps the sets and the skill of each calling apart and gives them back whole', () => {

@@ -264,9 +264,9 @@ async function lookForWorld() {
   await page.addInitScript(() => localStorage.setItem('hon-kiem.settings', '{"version":1,"chosen":{"quality":"low"}}'));
   for (const address of ['', '?world']) {
     await page.goto(new URL(address, base).href);
-    const [title, entry] = [page.getByRole('button', { name: /^Begin/ }), page.locator('.world-entry')];
+    const [title, entry] = [page.getByRole('button', { name: /^Infinite Tower/ }), page.locator('.world-entry')];
     await title.or(entry).first().waitFor();
-    const doors = await page.getByRole('button', { name: /^(Open world|Thế giới mở)$/ }).count();
+    const doors = await page.getByRole('button', { name: /^(Open World|Thế Giới Mở)$/ }).count();
     const seen = { title: await title.isVisible(), doors, entry: await entry.count() };
     const right = built ? { title: !address, doors: +!address, entry: +!!address } : { title: true, doors: 0, entry: 0 };
     check(`a build ${built ? 'with' : 'without'} the open world opens ${address || 'the title'} as it should`, JSON.stringify(seen) === JSON.stringify(right), JSON.stringify(seen));
@@ -284,9 +284,9 @@ async function playFight(game) {
 
   // --- Start through the real button and play the first wave without any help ----
   const untouched = await page.evaluate(() => window.__HON_KIEM__.app.sound.mixer);
-  await page.getByRole('button', { name: /begin/i }).click();
+  await page.getByRole('button', { name: /infinite tower/i }).click();
   await until((state) => state.phase === 'playing');
-  check('Begin starts a run', true);
+  check('Infinite Tower starts a run', true);
   await page.evaluate(() => {
     const { mixer } = window.__HON_KIEM__.app.sound;
     const ear = (window.__EAR__ = mixer.context.createAnalyser());
@@ -5214,7 +5214,7 @@ async function playArms(game) {
   await page.reload();
   await until((_, api) => api.hud.get().screen === 'title');
   check('the choice is there again after a reload', (await page.getByRole('button', { name: /Tam Tài/ }).getAttribute('aria-pressed')) === 'true');
-  await page.getByRole('button', { name: /^Begin/ }).click();
+  await page.getByRole('button', { name: /^Infinite Tower/ }).click();
   await until((state) => state.phase === 'playing');
   // Every wave that is survived makes him stronger, so he is asked at once.
   const begun = await page.evaluate(() => {
@@ -5344,7 +5344,7 @@ async function playSettings(game) {
 
   await openPage(game);
   await shoot('settings');
-  for (const [line, value] of [['Auto-slash', 'Off'], ['Colour of warnings', 'Yellow'], ['Quality', 'Medium'], ['Camera shake', 'Off'], ['Flashes', 'Soft'], ['Music, wind and rain', '25'], ['Blades, foes and signals', '50']]) await choose(line, value);
+  for (const [line, value] of [['Auto attack', 'Off'], ['Colour of warnings', 'Yellow'], ['Quality', 'Medium'], ['Camera shake', 'Off'], ['Flashes', 'Soft'], ['Music, wind and rain', '25'], ['Blades, foes and signals', '50']]) await choose(line, value);
   const set = await comesTo();
   check('every setting holds at once', set.quality === 'medium' && set.shaken === 0 && set.glare === 0.4 && set.volumes.music === 0.25 && set.volumes.effects === 0.5 && set.yellow && !set.autoSlash, JSON.stringify(set));
   await page.keyboard.press('Escape');
@@ -5388,7 +5388,7 @@ async function playSettings(game) {
   await page.keyboard.press('Escape');
   await until((_, api) => api.hud.get().screen === 'paused');
   await openPage(game);
-  await choose('Auto-slash', 'On');
+  await choose('Auto attack', 'On');
   await page.keyboard.press('Escape');
   await page.locator('.settings').waitFor({ state: 'detached' });
   check('Escape goes back to the pause, and the fight waits', await page.evaluate(() => window.__HON_KIEM__.hud.get().screen === 'paused' && !window.__HON_KIEM__.sim.state.player.autoSlash));

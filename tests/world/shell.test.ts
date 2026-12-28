@@ -393,7 +393,7 @@ it('gives the question at the foot no ground, frame or shadow of its own', () =>
 });
 
 it('keeps the name on one line on the smallest phone on its side, or the status lies on the ring of the stick', () => {
-  const [, small] = css.match(/@media \(max-width: 620px\) and \(max-height: 350px\) \{([^]*?)\n\}/)!;
+  const [, small] = css.match(/@media \(--side-tight\) \{(\s*\.world \.rank__title[^]*?)\n\}/)!;
   expect(small).toMatch(/\.world \.rank__title \{\s*flex-wrap: nowrap/);
   expect(small).toMatch(/\.world \.rank__name \{[^}]*text-overflow: ellipsis/);
   // It has to come after the rule that lets the name wrap.
@@ -550,6 +550,25 @@ it('leaves no page blank while its book is on its way or closed', () => {
   const closed = html(h(WorldAdventure, { ...at, page: 'market' }));
   expect(closed).toContain('Chợ bến đang tạm nghỉ');
   expect(closed).toContain('Mở bản đồ');
+});
+
+it('holds every accent of the language in each cut of a typeface that is used', () => {
+  const css = readFileSync(new URL('../../src/styles/fonts.css', import.meta.url), 'utf8');
+  const held = new Map<string, number[][]>();
+  for (const [, face] of css.matchAll(/@font-face \{([^}]*)\}/g)) {
+    const of = (what: string, usual: string) => face.match(new RegExp('font-' + what + ": '?([\\w ]+)"))?.[1] ?? usual;
+    const cut = [of('family', ''), of('weight', '400'), of('style', 'normal')].join(' · ');
+    const ranges = [...face.matchAll(/U\+([0-9A-F]+)(?:-([0-9A-F]+))?/g)].map(([, a, b]) => [parseInt(a, 16), parseInt(b ?? a, 16)]);
+    held.set(cut, [...(held.get(cut) ?? []), ...ranges]);
+  }
+  expect([...held.keys()]).toEqual(expect.arrayContaining(['Hon Kiem Display · 500 · normal', 'Hon Kiem Display · 500 · italic']));
+  const tones = ['', '\u0300', '\u0301', '\u0303', '\u0309', '\u0323'];
+  const letters = [...'aăâeêioôơuưy'].flatMap((letter) => tones.map((tone) => (letter + tone).normalize('NFC'))).concat('đ');
+  for (const [cut, ranges] of held)
+    expect(
+      letters.flatMap((c) => [c, c.toUpperCase()]).filter((c) => !ranges.some(([a, b]) => c.codePointAt(0)! >= a && c.codePointAt(0)! <= b)),
+      cut,
+    ).toEqual([]);
 });
 
 it('writes only what the typefaces of the game hold', () => {

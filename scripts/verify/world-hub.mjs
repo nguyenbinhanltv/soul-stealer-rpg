@@ -52,6 +52,14 @@ const screens = [
   [390, 844],
   [430, 932],
 ];
+// Windows that a computer is also played in: half of a wide screen, a narrow strip and a short one.
+const windows = [
+  [960, 1070],
+  [720, 770],
+  [520, 800],
+  [800, 600],
+  [760, 500],
+];
 const role = (where, name) => where.getByRole('button', { name, exact: true });
 const close = async (page) => {
   await role(page, 'Về trận').click();
@@ -61,6 +69,24 @@ const check = async (page, hud) => {
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
   assert.deepEqual(await page.evaluate(inspect, hud), [], JSON.stringify(page.viewportSize()));
 };
+/** A blow lands in every window: the warning has to stand clear of his portrait, the tools and the hexagons. */
+async function lesson() {
+  const guest = await game.server.create('Lam', { x: places.dummy.x, z: places.dummy.z + 2.52, auto: false }, []);
+  const p = await game.play(guest, { touch: false, width: 1280, height: 720 });
+  const { page } = p;
+  page.setDefaultTimeout(12000);
+  await page.locator('.world-actions button').filter({ hasText: 'Hình nhân' }).click();
+  await page.getByRole('button', { name: /^Luyện/ }).first().click();
+  const alert = page.locator('.hub-alert').filter({ hasText: 'Trúng đòn' });
+  for (const [width, height] of windows) {
+    await page.setViewportSize({ width, height });
+    await alert.waitFor({ state: 'detached' });
+    await alert.waitFor();
+    await check(page, true);
+    await p.shot('hub-blow-' + width);
+  }
+  await p.context.close();
+}
 async function companions(p) {
   const bots = [];
   const { page } = p;
@@ -163,6 +189,7 @@ try {
       await sheet.waitFor({ state: 'detached' });
     }
     if (touch) await companions(p);
+    else await lesson();
     assert.equal(p.epochs, 1);
     await p.context.close();
   }

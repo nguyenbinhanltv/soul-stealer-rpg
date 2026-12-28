@@ -2,15 +2,16 @@ import { Activity, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { nextAtDock } from '../world/hub';
 import { nameOfKey } from '../engine/keys';
 import { WorldApp } from '../engine/WorldApp';
+import { useT } from '../i18n/useT';
 import type { LoadedAssets } from '../render/assets';
-import { PLAYER } from '../game/config';
 import { serverNow } from '../net/world';
 import { expeditions, readyPrompt } from '../world/runs';
 import { current, type Area, type Hero } from '../world/build';
 import { HZ, type Frame, type Pose, type Signal } from '../world/protocol';
 import { distance, marks, places, toward } from '../world/shore';
 import { useFocusWhen, useKeyboardInset, useLinger, useMediaQuery } from './hooks';
-import { BLOWS, Commands, HubGlyph, Companions, Compass, Countdown, Readout, Watch } from './WorldHub';
+import { Icon } from './parts/icons';
+import { BLOWS, Commands, Companions, Compass, Countdown, Readout, Watch } from './WorldHub';
 import { injury, incoming, targets, type Injury } from './worldHud';
 import { Training, type Study } from './WorldTraining';
 import { LOW_HEALTH } from './hud/Vitals';
@@ -29,7 +30,9 @@ import { RotateTip } from './touch/RotateTip';
 import { Stick, TouchButton } from './touch/TouchControls';
 import { controlsIn, exit, type Newcomer } from './WorldEntry';
 import { Choosing } from './WorldCalling';
+import { terms } from '../world/bouts';
 import { craftsmen, moves, type Calling } from '../world/callings';
+import { frameData } from '../world/moves';
 import { direction, quest, wardenStatus } from '../world/route';
 import { attacks } from '../world/warden';
 import { gateContribution } from '../world/gate';
@@ -56,9 +59,7 @@ const titles = {
   near: 'Tương tác',
   forge: 'Kiếm phổ',
   party: 'Đồng hành',
-  help: 'Thế giới mở',
   journal: 'Nhân vật',
-  settings: 'Cài đặt',
 };
 /** So many pages stay mounted on the way back, with their tabs and what was typed in them. */
 const KEPT = 6;
@@ -67,6 +68,7 @@ const LEAVING = 160;
 
 /** Loading may never come to an end, so there is a way back after a while. */
 function Arriving({ progress }: { progress: number }) {
+  const t = useT('world');
   const [late, wait] = useState(false);
   useEffect(() => {
     const timer = setTimeout(() => wait(true), 4000);
@@ -74,17 +76,17 @@ function Arriving({ progress }: { progress: number }) {
   }, []);
   return (
     <>
-      <LoadingBar progress={progress} vi />
+      <LoadingBar progress={progress} mode="world" />
       {late && (
         <div className="world-retreat">
-          <Button onClick={exit}>Về sân hồ</Button>
+          <Button onClick={exit}>{t('world.leave')}</Button>
         </div>
       )}
     </>
   );
 }
 
-const dashReady = (f: Frame) => Math.max(0, 1 - f.dash / Math.round((f.duel ? 3 : PLAYER.dashCooldown) * HZ));
+const dashReady = (f: Frame, calling: Calling) => Math.max(0, 1 - f.dash / (f.duel ? terms : frameData[calling]).dash.cooldown);
 function fieldHint(state?: Extract<Frame['warden'], { count: number }>) {
   if (state && !state.joined) return wardenStatus(state);
   if (state?.move) return state.move === 'fan' ? 'Quét rộng · Lướt ra sau' : attacks.ring.tip;
@@ -95,6 +97,7 @@ function fieldHint(state?: Extract<Frame['warden'], { count: number }>) {
 
 
 export default function World({ assets, newcomer }: { assets: LoadedAssets; newcomer?: Newcomer }) {
+  const t = useT('world');
   /** Before there is a fighter: the cards, or one calling tried at a dummy. */
   const [choice, choose] = useState<{ calling?: Calling; trying?: boolean } | undefined>(newcomer && {});
   const forgeTab = useRef('');
@@ -378,7 +381,7 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
   const v = voiceOf(hero),
     calling = self?.calling ?? 'sword';
   const [blow, cast] = BLOWS[calling];
-  const volleyReady = (f: Frame) => Math.max(0, 1 - f.cast / ((f.duel ? 4 : moves[calling].rest) * HZ));
+  const volleyReady = (f: Frame) => Math.max(0, 1 - f.cast / (f.duel ? terms.rest : moves[calling].rest * HZ));
   const martial = hero && profile(hero);
   const atStone = frame?.area === 'shore' && self && distance(self, places.shrine) < 8;
   const gate = frame?.area === 'shore' && self && distance(self, places.gate) < 25;
@@ -597,7 +600,7 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
           <p>Thế giới vẫn tiếp diễn khi mở trình đơn. {frame.online} người đang chơi.</p>
           <div className="world-row">
             <Button aria-pressed={!game.mute} onClick={() => hot.current('mute')}>
-              Âm thanh · {game.mute ? 'Tắt' : 'Bật'}
+              {t('common.sound')} · {t(game.mute ? 'choices.false' : 'choices.true')}
             </Button>
             <Button onClick={() => openPage('skills')}>Võ kỹ</Button>
             <Button onClick={() => openPage('stats')}>Chỉ số</Button>
@@ -609,11 +612,11 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
             <Button onClick={() => panel('journal')}>Nhân vật</Button>
           </div>
           <div className="world-row">
-            <Button onClick={() => openPage('settings')}>Cài đặt</Button>
+            <Button onClick={() => openPage('settings')}>{t('common.settings')}</Button>
             {!duel && !run && hero.journey?.active && hero.journey.friends && (
               <Button onClick={() => openPage('community', 'Riêng tư')}>Riêng tư</Button>
             )}
-            <Button onClick={exit}>Về sân hồ</Button>
+            <Button onClick={exit}>{t('world.leave')}</Button>
           </div>
           <ControlList touch={touch} controls={controlsIn(v)} />
           <h3 className="display">Chuyến đầu</h3>
@@ -667,7 +670,7 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
             <h1 className="failure__title display">Đang khôi phục hình ảnh</h1>
             <p className="failure__message">Thế giới vẫn tiếp diễn. Bạn sẽ trở lại ngay khi hình ảnh sẵn sàng.</p>
             <Button primary onClick={() => location.reload()}>
-              Tải lại
+              {t('carried.reload')}
             </Button>
           </div>
         ) : blocked ? (
@@ -711,7 +714,7 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
               ref={root}
               className="hud"
               role="region"
-              aria-label="Thế giới mở"
+              aria-label={t('glossary.world')}
               inert={modal}
               aria-hidden={modal || undefined}
               tabIndex={-1}
@@ -959,7 +962,7 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
                   )}
                   <TouchButton
                     icon={blow}
-                    glyph={<HubGlyph name={blow} />}
+                    glyph={<Icon name={blow} brushed />}
                     className="thumb--slash"
                     onPress={() => game.input.press('slash')}
                   >
@@ -967,7 +970,7 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
                   </TouchButton>
                   <TouchButton
                     icon={cast}
-                    glyph={<HubGlyph name={cast} />}
+                    glyph={<Icon name={cast} brushed />}
                     className="thumb--volley"
                     ready={volleyReady(frame)}
                     crest={<Countdown ticks={frame.cast} />}
@@ -977,9 +980,9 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
                   </TouchButton>
                   <TouchButton
                     icon="dash"
-                    glyph={<HubGlyph name="dash" />}
+                    glyph={<Icon name="dash" brushed />}
                     className="thumb--dash"
-                    ready={dashReady(frame)}
+                    ready={dashReady(frame, calling)}
                     crest={<Countdown ticks={frame.dash} />}
                     onPress={() => game.input.press('dash')}
                   >
@@ -1005,7 +1008,7 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
                         ? undefined
                         : notice
                   }
-                  title={v({ ...titles, map: frame.area === 'shore' ? 'Bến Đèn' : 'Băng Hồ' }[pages.at(-1)!.page])}
+                  title={v({ ...titles, help: t('glossary.world'), settings: t('common.settings'), map: frame.area === 'shore' ? 'Bến Đèn' : 'Băng Hồ' }[pages.at(-1)!.page])}
                   at={pages.at(-1)}
                   close={back}
                   shift={game.shiftForSheet}

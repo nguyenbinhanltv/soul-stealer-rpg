@@ -2,7 +2,7 @@
 
 ## Bản mời trên K3s
 
-Mở [Bến Đèn trên máy chủ thử](https://soul-stealer.alandev.io.vn/?world) hoặc chọn **Open world** từ màn hình đầu. Nhân vật mới cần tên và mã mời do người vận hành cung cấp riêng. Nhân vật đã có trên trình duyệt này dùng **Tiếp tục**. Sau khi vào, nhấn tên kiếm sĩ → **Khôi phục** để tạo mã dùng một lần cho thiết bị khác. Mã mời dùng khi tạo nhân vật mới. Mã khôi phục cho phép chuyển quyền truy cập nhân vật nên cần giữ riêng.
+Mở [Bến Đèn trên máy chủ thử](https://soul-stealer.alandev.io.vn/?world) hoặc chọn **Open World** từ màn hình đầu. Nhân vật mới cần tên và mã mời do người vận hành cung cấp riêng. Nhân vật đã có trên trình duyệt này dùng **Tiếp tục**. Sau khi vào, nhấn tên kiếm sĩ → **Khôi phục** để tạo mã dùng một lần cho thiết bị khác. Mã mời dùng khi tạo nhân vật mới. Mã khôi phục cho phép chuyển quyền truy cập nhân vật nên cần giữ riêng.
 
 Bản mời dùng PostgreSQL trên cluster, tách khỏi kho cục bộ bên dưới. Cấu hình khi mở thử là bốn chỗ mỗi vùng. Xem [triển khai qua Argo CD](../DEPLOYMENT.md), [giới hạn còn phải kiểm chứng](playtest.md#checklist) và [kế hoạch mở rộng](expansion-plan.md#scope).
 
@@ -15,7 +15,7 @@ pnpm install --frozen-lockfile
 pnpm world
 ```
 
-Mở [trang chính](http://127.0.0.1:5188/) rồi chọn **Open world**, hoặc [vào thẳng Bến Đèn](http://127.0.0.1:5188/?world). Khi nhập tên lần đầu, trình duyệt nhận cookie `hk_world` có hạn 180 ngày cho đường dẫn `/world`. Tên có thể trùng. Máy chủ nhận diện nhân vật theo phiên. Dùng hai hồ sơ trình duyệt riêng cho hai người. Tab thứ hai trong cùng hồ sơ cần tiếp quản phiên một cách tường minh.
+Mở [trang chính](http://127.0.0.1:5188/) rồi chọn **Open World**, hoặc [vào thẳng Bến Đèn](http://127.0.0.1:5188/?world). Khi nhập tên lần đầu, trình duyệt nhận cookie `hk_world` có hạn 180 ngày cho đường dẫn `/world`. Tên có thể trùng. Máy chủ nhận diện nhân vật theo phiên. Dùng hai hồ sơ trình duyệt riêng cho hai người. Tab thứ hai trong cùng hồ sơ cần tiếp quản phiên một cách tường minh.
 
 Khi thiết bị báo mất mạng, dòng **Đang nối lại…** hiện ngay. Nếu kết nối vẫn mở nhưng không nhận được dữ liệu trong 3 giây khi chơi, game tự kết nối lại. Lúc máy chủ tạm dừng để ghi dữ liệu, ngưỡng này là 10 giây. Đừng tạo kiếm sĩ mới. Máy chủ giữ chỗ trong 30 giây sau khi mất liên lạc. Quá hạn, kiếm sĩ còn sống trở lại điểm xuất phát của vùng và mất hồn tạm. XP, tro và chiêu đã lưu vẫn còn.
 

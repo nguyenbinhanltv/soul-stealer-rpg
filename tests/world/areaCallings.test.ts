@@ -35,7 +35,7 @@ it('does not melt a spare still worn in a different calling, even after reloadin
   expect(bench.refs[0].weapon?.id).toBe('sun');
   expect(h.shelves?.sword?.refs?.[0].weapon?.id).toBe('r1');
   const before = structuredClone(h);
-  expect(() => journeyCommand(h, forge, 'shop:melt:r1:2@1', 1)).toThrow('Kiếm tu');
+  expect(() => journeyCommand(h, forge, 'shop:melt:r1:2@1', 1)).toThrow('Kiếm Sĩ');
   expect(h).toEqual(before);
   unlock(h, ['realm', 'gear'], 0);
   expect(callingOf(h)).toBe('sword');

@@ -14,7 +14,8 @@ import {
 import type { Settings } from '../engine/settings';
 import type { Weapon } from '../world/build';
 import type { Calling } from '../world/callings';
-import { greetingClip, greetingTicks, HZ, thirds, type Pose } from '../world/protocol';
+import { moveOf } from '../world/moves';
+import { greetingClip, greetingTicks, HZ, type Pose } from '../world/protocol';
 import { Afterimages, SOUL_GHOSTS } from './actors/afterimages';
 import { Body, Shape } from './actors/body';
 import { withoutRestTracks } from './actors/clips';
@@ -113,10 +114,11 @@ export class WorldCast {
 
 /** The ronin stands in for anybody whose model is still on its way, and has neither a rush nor a circle to draw. */
 const instead: Partial<Record<string, Clip>> = { rush: 'thrust', inscribe: 'cast' };
-function clipOf(anim: string, has: (clip: string) => boolean) {
+export function clipOf(a: Pick<Pose, 'calling' | 'anim'>, has: (clip: string) => boolean) {
+  const { anim } = a;
   if (anim === 'field_sweep') return 'cleave_windup';
   if (anim === 'field_quake') return 'art_windup';
-  const clip = anim in thirds ? thirds[anim as keyof typeof thirds] : anim;
+  const clip = moveOf(a)?.clip ?? anim;
   return has(clip) ? clip : (instead[anim] ?? 'idle');
 }
 
@@ -262,7 +264,7 @@ export class WorldActor {
         this.sway?.hang();
         ghosts.clear();
       }
-      const clip: Clip = riding ? 'idle' : clipOf(a.anim, (name) => motion.has(name)) as Clip;
+      const clip: Clip = riding ? 'idle' : clipOf(a, (name) => motion.has(name)) as Clip;
       const duration = clip === 'death' ? motion.secondsOf('death') : this.duration;
       const speed = jump || dt <= 0 ? 0 : Math.min(1 / dt, 10 / Math.max(0.0001, moved));
       const facing = model.rotation.y;
@@ -305,7 +307,7 @@ export class WorldActor {
       this.deferred += dt;
       if (distance > 16 && this.deferred < 1 / 15 && !changed && !alarm) return;
       this.restoreBow();
-      const clip = clipOf(a.anim, (name) => motion.has(name));
+      const clip = clipOf(a, (name) => motion.has(name));
       const loop = clip === 'move' || clip === 'idle' || clip === 'run';
       const seconds = motion.duration(clip);
       if (changed) motion.play(clip, 0.09, 0, loop ? 0 : seconds / this.duration);
