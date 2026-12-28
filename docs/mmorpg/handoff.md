@@ -1,8 +1,58 @@
 # Hồn Kiếm · Bàn giao phần mở rộng
 
-Đã vào `main`: `codex/mmorpg-realms` (`7f2c70e`), `codex/mmorpg-depth` (`aad19ba`), `codex/world-accounts` (`0af573a`) và ba lớp nhân vật (`e46cefa` tới `f5483cd`). Phần tiếp theo nằm trên `codex/world-open-criteria`. Mở [kế hoạch tổng](expansion-plan.md), [lộ trình E01–34, V01–06](expansion-delivery.md), [võ cảnh](realm-progression.md) và [cân bằng](expansion-balance.md). Ưu tiên R0–R1, cày lâu dài và giao diện đồng nhất. Giữ nguyên sân hồ, UE5, các worktree khác và game đang phục vụ. Không chạy thử tải, không dùng dữ liệu thật cho bài thử. Trang thật đang bật `WORLD_FEATURES=realm,classes`, các cờ khác vẫn tắt.
+Đã vào `main`: `codex/mmorpg-realms` (`7f2c70e`), `codex/mmorpg-depth` (`aad19ba`), `codex/world-accounts` (`0af573a`), ba lớp nhân vật (`e46cefa` tới `f5483cd`) và `codex/world-open-criteria` (`e4ded6d`). Làm tiếp từ `codex/world-next`. Mở [kế hoạch tổng](expansion-plan.md), [lộ trình E01–34, V01–06](expansion-delivery.md), [võ cảnh](realm-progression.md) và [cân bằng](expansion-balance.md). Ưu tiên R0–R1, cày lâu dài và giao diện đồng nhất. Giữ nguyên sân hồ, UE5, các worktree khác và game đang phục vụ. Không chạy thử tải, không dùng dữ liệu thật cho bài thử. Trang thật đang bật `WORLD_FEATURES=realm,classes`, các cờ khác vẫn tắt.
 
-## Điểm dừng mới nhất · 28/12/2026, tối
+## Điểm dừng mới nhất · 28/12/2026, 19:10
+
+[PR 239](https://github.com/nguyenbinhanltv/soul-stealer-rpg/pull/239) đã merge vào `main` thành `e4ded6d`. Nhánh `codex/world-next` tách từ đó và chỉ thêm bàn giao này. Không còn mã nào của phần thế giới mở nằm ngoài GitHub.
+
+**Phát hành.** Lượt CI đầu trên `main` dừng ở bài phục hồi. Bài đó mở bản cũ `f5483cd` rồi tắt ngay, trúng lỗi thoát mã 1 khi đang dọn sổ mà `e4ded6d` đã sửa. Dựng lại được với CSDL trả lời chậm: bản cũ trượt 2 trong 12 lần, bản mới 0 trong 12. Đang chạy lại riêng bài đó, trang thật vẫn ở `f5483cd`. Xem `gh run view 52288345914`.
+
+**Việc tiếp theo, theo thứ tự**
+
+1. Chủ dự án chơi thử bản mới. Lỗi báo về thì sửa trước mọi việc khác.
+2. Ghép với `codex/mmorpg-areas`, nhánh 12 mảng đang làm trên máy khác. Nhánh đó chưa có `e4ded6d`. Gộp thử `main` vào thì 23 tệp xung đột, trong đó có `region.ts`, `worldView.ts`, `World.tsx`, `protocol.ts`, `journey.ts`, `workshop.ts` và `zone.ts`. Gộp xong phần này rồi mới sửa tiếp các tệp đó. CSDL của `main` nay ở phiên bản 5.
+3. Bảy tiêu chí chơi được nhưng còn thiếu một phần, xem [bảng trạng thái](implementation-status.md). Vài mục chờ quyết định ở mốc bên dưới.
+4. Rà lại võ học, tranh đèn, công trình bang, thú và chợ trước khi bật cờ của từng phần. Đợt rà PR 239 không đọc kỹ các phần đang tắt.
+5. `scripts/verify/world-restore.mjs` mở bản cũ với bộ cờ rỗng và `all`. Thêm `realm,classes`, là bộ cờ trang thật đang dùng.
+6. Ba điểm hiếm [đã ghi sau đợt rà](implementation-status.md#rà-độc-lập-trước-khi-lên-bản-thật-2812).
+
+**Quy tắc vẫn giữ.** Không chạy thử tải. Không bật thêm cờ nào khi chủ dự án chưa gọi tên cờ đó. Merge vào `main` là tự lên trang thật, nên sao lưu CSDL và đợi CI xanh trước. Không đẩy thẳng lên `main`. Kho này công khai, nên không ghi mã mời, khóa, email hay dữ liệu người chơi vào Git.
+
+### Làm tiếp trên Windows
+
+Chưa ai chạy phần thế giới mở trên Windows. CI chạy trên Ubuntu, nên dùng WSL2 là gần nhất với môi trường đã qua bài thử. Các lệnh có dạng `HK_LOAD_SECONDS=0 pnpm ...` không chạy trong PowerShell.
+
+1. Cài WSL2 với Ubuntu, Docker Desktop có bật WSL integration, Node 24, Git và GitHub CLI trong Ubuntu.
+2. Trong Ubuntu, clone vào thư mục nhà, không đặt dưới `/mnt/c`.
+
+```sh
+gh auth login
+git clone https://github.com/nguyenbinhanltv/soul-stealer-rpg.git
+cd soul-stealer-rpg
+git switch codex/world-next
+corepack enable
+pnpm install --frozen-lockfile
+pnpm exec playwright install --with-deps chromium
+pnpm typecheck
+pnpm world
+```
+
+Mở `http://127.0.0.1:5188/?world` trong trình duyệt của Windows. `pnpm world` tự tạo PostgreSQL riêng và bật mọi cờ, nhân vật bắt đầu mới. Bài thử trình duyệt trên máy không có GPU trong WSL cần `HK_SOFTWARE=1`, giống CI.
+
+Phần Unreal dùng Windows trực tiếp, theo [hướng dẫn riêng](../ue5/11-windows.md).
+
+### Chỉ có trên máy Mac
+
+| Thứ | Cần làm gì |
+| --- | --- |
+| Quyền vào cụm máy chủ | Chủ dự án tự chép cấu hình `kubectl`. Không có thì vẫn code, mở PR và merge được, chỉ không sao lưu và không xem được máy chủ |
+| Bản sao CSDL thật | Để lại trên Mac, có dữ liệu người chơi |
+| Nhân vật ở cổng 5188 và 5189 | Nằm trong container của Mac, không theo sang |
+| Ghi chú riêng của Claude, tranh và mẫu nhân vật trong `artifacts/` | Không nằm trong Git. Chép tay nếu làm tiếp trang phục hoặc mẫu nhân vật |
+| 58 nhánh `ue5/*` cũ | Chưa đẩy lên. Không thuộc phần thế giới mở |
+
+## Mốc 28/12/2026, tối
 
 Trang thật chạy `f5483cd` với `WORLD_FEATURES=realm,classes`. Người chơi có võ cảnh, việc kế và ba lớp Kiếm tu, Võ phu, Trận sư. Chủ dự án đã đăng nhập bằng Google thật và chơi được. Nhánh `codex/world-open-criteria` làm các tiêu chí còn mở mà không cần người ngoài, đã gộp ba lớp từ `main`. Chủ dự án cho phép mở PR và merge khi CI xanh, không bật thêm cờ nào.
 
@@ -12,7 +62,7 @@ Trang thật chạy `f5483cd` với `WORLD_FEATURES=realm,classes`. Người ch�
 
 **Đã chạy trên mã cuối.** 936 bài thế giới mở với PostgreSQL tạm và 1.246 bài còn lại, `typecheck`, `assets:check`, các bản build. `HK_LOAD_SECONDS=0 pnpm verify:world`. 36 bài trên trình duyệt, chạy lần lượt, trong đó sáu bài chạy thêm một lượt với đúng cờ `realm,classes`. So màn hình với `f5483cd`: 852 màn hình và 36 màn hình giao tranh chỉ khác năm loại thay đổi đã duyệt. Mở dữ liệu của bản mới bằng `f5483cd` không lệch dòng nào. Máy chủ trễ, dừng đột ngột, mất trả lời. Mô phỏng một năm, phụ bản, ba bộ rèn. Bài sân hồ chạy trọn một lượt thì phần bảng điểm trượt vì tự vượt giới hạn gửi từ một địa chỉ, chạy riêng `--part ladder` thì qua. CI vốn chạy theo từng phần.
 
-**Chưa chạy.** Thử tải. Điện thoại thật, tay cầm thật, Safari thật. Lên CSDL phiên bản 5 với dữ liệu thật trước khi merge.
+**Chưa chạy.** Thử tải. Điện thoại thật, tay cầm thật, Safari thật.
 
 **Chủ dự án cần quyết định.** Bản hiện tại giữ nguyên cách chạy ở mọi mục.
 
