@@ -813,7 +813,7 @@ export class WorldView {
       v.target = a;
       this.play(v, a === self ? local : a, dt, a === self, link, time);
     }
-    this.shadows.draw(this.actors.values(), !!frame.areaPreview, this.actors.size);
+    this.shadows.draw(this.actors.values(), !this.map.apart, this.actors.size);
     this.threats.draw(link.actors.values(), frame, p, time - this.stamp / 1000, dt, time, this.settings.patterns);
     this.waiting(link, frame, self, input);
     if (frame.ward && self.calling === 'seal') this.effects.held(frame.ward);
@@ -834,6 +834,7 @@ export class WorldView {
         frame.souls,
         link.actors.values(),
       );
+    this.map.arrange(this.camera, this.light);
     this.cpuMs += (performance.now() - begun - this.cpuMs) * 0.08;
     this.meter.startFrame();
     this.map.reflect(p, dt);
