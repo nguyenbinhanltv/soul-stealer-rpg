@@ -8,8 +8,24 @@ import { docker, serve, temporaryDatabase, until } from './world-fixture.mjs';
 import { decodeFrame } from '../../src/world/wire.ts';
 import { unpack } from '../../src/world/protocol.ts';
 
+/** The six sizes that the look of the open world was approved at. */
+export const approved = [
+  [320, 568],
+  [390, 844],
+  [568, 320],
+  [844, 390],
+  [1100, 680],
+  [1440, 900],
+];
+/** Gives a page the look into the picture that the checks of the lake game have, as `__HON_KIEM__.world`. */
+export const watched = (page) =>
+  page.addInitScript(() => {
+    const replace = history.replaceState.bind(history);
+    history.replaceState = (data, title, url) => replace(data, title, url === '?world' ? '?world&automation' : url);
+  });
+
 export async function launch({
-  serverBundle,
+  serverBundle = process.env.HK_WORLD_BUNDLE,
   webDir = process.env.HK_WORLD_WEB_DIR || 'artifacts/world-web',
   invite,
   features,

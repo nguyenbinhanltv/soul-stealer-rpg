@@ -52,25 +52,38 @@ try {
     const { width, height } = page.viewportSize();
     await page.setViewportSize({ width: 568, height: 320 });
     await wait(250);
-    const list = await panel.locator('.settings__list').boundingBox(),
-      ask = await panel.locator('.world-confirm').boundingBox();
-    assert(ask.y >= list.y - 1 && ask.y + ask.height <= list.y + list.height + 1, 'price and answer apart');
+    // They stand under the list, so scrolling it to either end leaves them where they are.
+    for (const top of [0, 1e4]) {
+      await panel.locator('.settings__list').evaluate((e, top) => e.scrollTo(0, top), top);
+      const list = await panel.locator('.settings__list').boundingBox(),
+        ask = await panel.locator('.world-confirm').boundingBox();
+      assert(ask.y >= list.y + list.height - 1 && ask.y + ask.height <= 320, 'price and answer apart');
+    }
     await page.setViewportSize({ width, height });
-    const lines = await panel.locator('p').allTextContents();
+    // As a screen reader says it, with the words of the drawn signs.
+    const lines = await panel.locator('p').evaluateAll((all) =>
+      all.map((e) => {
+        const line = e.cloneNode(true);
+        for (const sign of line.querySelectorAll('[aria-label]')) sign.replaceWith(sign.ariaLabel);
+        return line.textContent;
+      }),
+    );
     await btn('Xác nhận').tap();
     await until(() => p.hero.version > old.version, 'confirmation', 3000);
     const bench = p.hero.journey.bench,
       was = old.journey.bench;
     const stones = (b) => figure(b.issued - b.spent);
     assert(
-      lines.includes(`Tro ${figure(old.ash)} → ${figure(p.hero.ash)} · Tinh thạch ${stones(was)} → ${stones(bench)}`),
+      lines.includes(
+        `Tro ${figure(old.ash)} thành ${figure(p.hero.ash)} · Tinh thạch ${stones(was)} thành ${stones(bench)}`,
+      ),
       'price in ' + lines.join(' | '),
     );
     const changes = [];
     for (const k of new Set([...Object.keys(was.supply), ...Object.keys(bench.supply)])) {
       const [a, b] = [was.supply[k] ?? none, bench.supply[k] ?? none];
       if (a.free + a.bound !== b.free + b.bound)
-        changes.push(`${stock[k]} ${a.free + a.bound} → ${b.free + b.bound} (${b.bound} khóa)`);
+        changes.push(`${stock[k]} ${a.free + a.bound} thành ${b.free + b.bound} (${b.bound} khóa)`);
     }
     const named = lines.flatMap((l) => l.split(' · ')).filter((l) => l.endsWith(' khóa)'));
     assert.deepEqual(named.sort(), changes.sort());

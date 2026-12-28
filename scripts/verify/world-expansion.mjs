@@ -20,6 +20,7 @@ const checks = [
   'heritage',
   'looks',
   'pages',
+  'access',
   'compare',
 ];
 const failed = [];

@@ -3,8 +3,9 @@
  * Every part has its own swordsman and window, side by side in one browser. HK_PARTS picks some of them, HK_PAGES
  * some of the pages. Emulated screens only, no substitute for a phone in the hand. */
 import assert from 'node:assert/strict';
-import { launch } from './world-browser.mjs';
+import { approved, launch } from './world-browser.mjs';
 import { until } from './world-fixture.mjs';
+import { inspect } from './world-inspect.mjs';
 import { places } from '../../src/world/shore.ts';
 
 const phones = [
@@ -25,7 +26,7 @@ const few = [
   [390, 844],
   [1100, 680],
 ];
-const pictures = new Set((process.env.HK_PICTURES ?? '568x320,844x390,390x844,1100x680,1440x900').split(','));
+const pictures = new Set(process.env.HK_PICTURES?.split(',') ?? approved.map((size) => size.join('x')));
 const only = process.env.HK_PAGES?.split(',');
 const now = Date.now();
 const f = await launch({ features: 'all' });
@@ -138,6 +139,38 @@ async function veteran(name, place) {
   );
   return guest;
 }
+/** Somebody halfway: he may do most things, has nothing to pay them with, and the rest is still ahead of him. */
+const halfway = (name, place) =>
+  inTurn(async () => {
+    const guest = await f.server.create(name, place, [
+      ...['shrine', 'bridge', 'bamboo', 'gate', 'ferry', 'lake', 'warden', 'test-slash'],
+    ]);
+    const { hero: h } = (await db.query('SELECT hero FROM world_character WHERE id=$1', [guest.id])).rows[0];
+    const j = h.journey;
+    const change = { xp: 12800, ash: 3, seals: 0, linked: true, rootKnown: true, owned: ['link', 'sun', 'coal'] };
+    Object.assign(h, change, { mastery: { slash: 200, pierce: 30, crush: 0 } });
+    Object.assign(h.presets[h.active], { root: 'focus', weapon: 'sun', charm: 'coal' });
+    j.book.passed = 1;
+    Object.assign(j.bench, {
+      ...{ learned: true, proof: true, skill: [30, 5, 0], grades: [1, 0, 0] },
+      items: ['sun', 'coal'].map((k) => ({
+        ...{ id: k, model: k, level: 2, revision: 2, bound: true },
+        lines: ['plain', 'plain'],
+      })),
+    });
+    j.arts.lessons = { body: 1, breath: 0, ward: 0 };
+    j.wallet.coins = 5;
+    await db.query('UPDATE world_character SET hero=$1 WHERE id=$2', [h, guest.id]);
+    await db.query(
+      `UPDATE world_hall SET state=jsonb_set(state,'{exchange,issued}',
+        to_jsonb((state#>>'{exchange,issued}')::bigint + 5)) WHERE state ? 'exchange'`,
+    );
+    await db.query(
+      "INSERT INTO world_identity(issuer,subject,owner,created) VALUES('fixture',$1,$2,now()-interval '9 days')",
+      [guest.id, guest.id],
+    );
+    return guest;
+  });
 async function stalls() {
   const { id, name } = await seasoned('Hoài Sơn Bạch Vân'),
     other = { id, name };
@@ -182,121 +215,6 @@ async function stalls() {
     },
   ]);
 }
-/** Runs in the page. */
-const inspect = (hud) => {
-  const bad = [],
-    box = (e) => e.getBoundingClientRect(),
-    name = (e) => (e.getAttribute('aria-label') || e.textContent || e.className).trim().slice(0, 40);
-  const seen = (e) => {
-    const b = box(e),
-      s = getComputedStyle(e);
-    return b.width > 1 && b.height > 1 && s.visibility !== 'hidden' && s.opacity !== '0';
-  };
-  if (document.documentElement.scrollWidth > innerWidth + 1) bad.push('page scrolls sideways');
-  const small = (e) => {
-    const b = box(e);
-    if (b.width < 43.5 || b.height < 43.5)
-      bad.push(name(e) + ' is only ' + Math.round(b.width) + '×' + Math.round(b.height) + ' px to touch');
-  };
-  if (hud) {
-    const parts = ['.hud__status', '.quick', '.vitals', '.fan ol', '.stick__base', '.touch__buttons', '.world-actions'];
-    const all = parts.flatMap((q) =>
-      [...document.querySelectorAll('.world ' + q)].filter(seen).map((e) => [q, box(e)]),
-    );
-    for (const [q, b] of all)
-      if (b.left < -1 || b.top < -1 || b.right > innerWidth + 1 || b.bottom > innerHeight + 1)
-        bad.push(q + ' leaves the screen');
-    for (let i = 0; i < all.length; i++)
-      for (let k = i + 1; k < all.length; k++) {
-        const [a, x] = all[i],
-          [b, y] = all[k];
-        const w = Math.min(x.right, y.right) - Math.max(x.left, y.left),
-          v = Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top);
-        if (w > 3 && v > 3) bad.push(a + ' covers ' + b + ' by ' + Math.round(w) + '×' + Math.round(v));
-      }
-    // Where the swordsman stands on the screen, measured in pictures of both views. He is as tall as the view is.
-    const upright = innerHeight > innerWidth;
-    const half = innerHeight * (upright ? 0.04 : 0.085),
-      [head, feet] = (upright ? [0.44, 0.62] : [0.4, 0.68]).map((k) => k * innerHeight);
-    const around = '.world :is(.world-actions button, .note, .vitals, .touch__buttons)';
-    for (const e of document.querySelectorAll(around)) {
-      const b = box(e);
-      const w = Math.min(b.right, innerWidth / 2 + half) - Math.max(b.left, innerWidth / 2 - half),
-        v = Math.min(b.bottom, feet) - Math.max(b.top, head);
-      if (seen(e) && w > 3 && v > 3)
-        bad.push(name(e) + ' covers the swordsman by ' + Math.round(w) + '×' + Math.round(v));
-    }
-    // The joystick answers on the whole left half, so a control must win at its edges as well as in its middle.
-    const taps = '.touch__buttons button, .quick button, .world-actions button, .rank__name, .world-track';
-    for (const e of document.querySelectorAll(taps))
-      if (seen(e)) {
-        small(e);
-        const b = box(e);
-        const spots = [0.1, 0.3, 0.5, 0.7, 0.9].map((k) => [k, 0.5]);
-        // A target that is larger than its words has to answer above and below them as well.
-        if (!e.closest('.touch__buttons')) spots.push([0.5, 0.08], [0.5, 0.92]);
-        const lost = spots.filter(
-          ([x, y]) => !e.contains(document.elementFromPoint(b.x + b.width * x, b.y + b.height * y)),
-        );
-        if (lost.length)
-          bad.push(name(e) + ' loses the tap at ' + lost.map((at) => at.map((k) => k * 100 + '%')).join(' '));
-      }
-    return bad;
-  }
-  const sheet = document.querySelector('.world-panel'),
-    list = sheet.querySelector('.settings__list'),
-    frame = box(list);
-  if (list.scrollWidth > list.clientWidth + 2)
-    bad.push('list scrolls sideways by ' + (list.scrollWidth - list.clientWidth));
-  for (const e of list.querySelectorAll('button, p, h3, input, span')) {
-    if (!seen(e)) continue;
-    const b = box(e);
-    // The tap area may reach past the column. What is written may not.
-    const text = document.createRange();
-    text.selectNodeContents(e);
-    const t = text.getBoundingClientRect();
-    if (t.width && (t.left < frame.left - 3 || t.right > frame.right + 3))
-      bad.push(e.tagName + ' ' + name(e) + ' is cut off');
-    if (e.scrollWidth > e.clientWidth + 2 && getComputedStyle(e).overflowX === 'hidden')
-      bad.push(name(e) + ' is clipped');
-    if (e.tagName === 'BUTTON') small(e);
-    if (e.tagName === 'INPUT' && b.height < 43.5)
-      bad.push(name(e) + ' is only ' + Math.round(b.height) + ' px high');
-  }
-  for (const e of list.querySelectorAll('summary')) if (seen(e)) small(e);
-  // Buttons in one line are told apart by the room between their words, which has to be wider than any inside them.
-  const rows = '.world-row, .world-pair, .choice';
-  for (const row of list.querySelectorAll(rows)) {
-  const words = [...row.querySelectorAll('button')]
-    .filter((e) => seen(e) && e.closest(rows) === row)
-    .map((e) => {
-      const text = document.createRange();
-      text.selectNodeContents(e);
-      return [e, text.getBoundingClientRect()];
-    });
-  for (let i = 1; i < words.length; i++) {
-    const [[a, x], [b, y]] = [words[i - 1], words[i]];
-    const gap = Math.round(y.left - x.right);
-    if (Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top) > 4 && gap < 18)
-      bad.push(name(a) + ' and ' + name(b) + ' are only ' + gap + ' px apart');
-  }
-  }
-  for (const e of sheet.querySelectorAll('.button--primary')) {
-    if (!seen(e)) continue;
-    const style = getComputedStyle(e);
-    const ink = 'rgb(' + style.getPropertyValue('--ink').trim().split(/[ ,]+/).join(', ') + ')';
-    if (style.color !== ink) bad.push(name(e) + ' is written in ' + style.color + ' instead of ink');
-  }
-  const close = sheet.querySelector('.settings__foot button'),
-    c = box(close);
-  small(close);
-  if (c.left < 0 || c.top < 0 || c.right > innerWidth || c.bottom > innerHeight)
-    bad.push('the close button leaves the screen');
-  if (!close.contains(document.elementFromPoint(c.x + c.width / 2, c.y + c.height / 2)))
-    bad.push('the close button is covered');
-  if (frame.height < 120) bad.push('only ' + Math.round(frame.height) + ' px left to read');
-  return bad;
-};
 const names = (e) => ({ name: e, exact: true });
 /** A window of its own for one swordsman, with the words and moves that the parts share. */
 async function visit(guest, options = {}) {
@@ -600,6 +518,74 @@ const parts = {
     await t.look('settings');
     await t.leave();
   },
+  /** Someone who lacks something on every page: ash, coins, materials, rank or years. */
+  async lacking(enter) {
+    const t = await enter(await halfway('Nguyễn Trúc Uyển', { x: places.forge.x + 1, z: places.forge.z + 2 }));
+    const { panel } = t,
+      told = {};
+    t.screens = approved;
+    t.pass = 'low-';
+    /** Looks at the page, and keeps what it says is missing. */
+    const look = async (name) => {
+      told[name] = await panel.locator('.world-unmet:visible').allInnerTexts();
+      await t.look(name);
+    };
+    const tabs = async (label, list) => {
+      for (const [i, name] of list.entries()) {
+        await t.choose(name);
+        await look(label + '-' + (i + 1));
+      }
+    };
+    await t.button('Kiếm phổ').click();
+    await tabs('forge', ['Kiếm kỹ', 'Trang bị', 'Phi kiếm', 'Kho bến']);
+    await t.press('Cường hóa');
+    await tabs('workshop', ['Rèn', 'Nghề', 'Vật liệu']);
+    await t.press('Mua 1 Đốt trúc · 5 tro');
+    await look('workshop-price');
+    await t.press('Quay lại');
+    await t.shut();
+    await t.button('Kiếm phổ').click();
+    await t.choose('Kiếm kỹ');
+    await t.press('Sở trường');
+    await tabs('arts', ['Tá Lực', 'Truy Ảnh', 'Trấn Lộ']);
+    await t.shut();
+    for (const [label, name] of [
+      ['plan', 'Việc kế'],
+      ['realm', 'Võ cảnh'],
+      ['story', 'Theo đuổi'],
+      ['memories', 'Hồi tưởng'],
+      ['hunt', 'Tự săn'],
+      ['stable', 'Thú'],
+    ]) {
+      await t.journal(name);
+      await look(label);
+      if (label === 'realm') {
+        await t.press('Dấu ghi công');
+        await look('merits');
+      }
+      await t.shut();
+    }
+    for (const [label, name, list] of [
+      ['market', 'Chợ bến', ['Đơn thợ', 'Mua', 'Bán', 'Trao tay', 'Sổ ví']],
+      ['community', 'Nhà đèn', ['Bang hội', 'Quanh đây']],
+      ['runs', 'Tìm nhóm'],
+      ['teaching', 'Truyền dạy', ['Tập một mình', 'Nhận bài', 'Truyền bài']],
+      ['versus', 'Tranh đèn'],
+    ]) {
+      await t.party(name);
+      await panel.locator('.choice').first().waitFor();
+      if (list) await tabs(label, list);
+      else await look(label);
+      await t.shut();
+    }
+    if (!only)
+      for (const label of [
+        ...['workshop-1', 'workshop-2', 'workshop-3', 'workshop-price', 'arts-1', 'arts-2', 'arts-3'],
+        ...['merits', 'hunt', 'stable', 'market-2', 'market-5', 'community-1', 'teaching-3'],
+      ])
+        assert(told[label].length, label + ' does not say what is missing');
+    await t.leave();
+  },
   /** What a page does between the tap and the answer, when there is none, and when the answer is no. */
   async answers(enter) {
     const guest = await seasoned('Nguyệt Trúc Sinh');
@@ -670,6 +656,141 @@ const parts = {
     await panel.getByText('Đang đối chiếu…', { exact: true }).waitFor({ state: 'detached', timeout: 6000 });
     const back = await t.held();
     assert.deepEqual([back.title, back.tab, await price.inputValue()], ['Chợ bến', 'Bán', '777']);
+    await t.leave();
+  },
+  /** The price and both answers of a question stay on the screen, whatever is scrolled, pressed or turned. */
+  async foot(enter) {
+    const t = await enter(await seasoned('Nguyệt Trúc Quân'), { prepare: wire });
+    const { p, page, panel } = t;
+    const question = panel.locator('.world-confirm'),
+      list = panel.locator('.settings__list');
+    const wheel = await p.context.newCDPSession(page);
+    /** What is wrong with where it stands. Runs in the page. */
+    const wrong = () => {
+      const box = (e) => e.getBoundingClientRect();
+      const asked = document.querySelector('.world-foot .world-confirm'),
+        sheet = document.querySelector('.settings__list');
+      if (!asked) return ['no question at the foot'];
+      const close = box(document.querySelector('.settings__foot'));
+      return [...asked.querySelectorAll('p, button')].flatMap((e) => {
+        const b = box(e),
+          name = e.textContent.slice(0, 30);
+        const at = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2);
+        return [
+          (b.top < box(sheet).bottom || b.bottom > innerHeight || b.left < 0 || b.right > innerWidth) &&
+            name + ' is off',
+          !e.contains(at) && name + ' is covered',
+          b.bottom > close.top + 1 && close.top > box(sheet).top && name + ' lies on the way out',
+        ].filter(Boolean);
+      });
+    };
+    const drag = async (locator, by) => {
+      const b = await locator.boundingBox();
+      await wheel.send('Input.synthesizeScrollGesture', {
+        ...{ x: b.x + b.width / 2, y: b.y + b.height / 2, yDistance: by, speed: 6000, gestureSourceType: 'touch' },
+      });
+    };
+    const stands = async (after) => assert.deepEqual(await page.evaluate(wrong), [], 'After ' + after);
+    const ask = async (name, open, safe) => {
+      for (const [width, height] of [[568, 320], [320, 568], [844, 390]]) {
+        const where = name + ' at ' + width + 'x' + height + ' ';
+        await t.size(width, height);
+        await t.settle();
+        await open();
+        await question.waitFor();
+        await t.settle();
+        await stands(where + 'opened');
+        await p.shot('foot-' + name + '-' + width);
+        // What it is about can still be read, and the keyboard goes on from the answer that costs nothing.
+        const about = await page.evaluate(() => {
+          const gap = [...document.querySelectorAll('.world-asked')].find((e) => e.getClientRects().length),
+            [l, g] = [document.querySelector('.settings__list'), gap].map((e) => e.getBoundingClientRect());
+          return [g.top >= l.top - 1 && g.bottom <= l.bottom + 1, document.activeElement.textContent];
+        });
+        assert.deepEqual(about, [true, safe], where);
+        const top = () => list.evaluate((e) => Math.round(e.scrollTop));
+        const reach = await list.evaluate((e) => e.scrollHeight - e.clientHeight);
+        for (const [by, end] of [[4000, 0], [-4000, reach]]) {
+          await drag(list, by);
+          assert(Math.abs((await top()) - end) < 3, where + 'the list does not scroll by touch');
+          await stands(where + 'a drag of ' + by);
+        }
+        await drag(question, 300);
+        await stands(where + 'a drag on the question itself');
+        await list.focus();
+        for (const [key, end] of [['Home', 0], ['End', reach]]) {
+          await page.keyboard.press(key);
+          await until(async () => Math.abs((await top()) - end) < 3, where + 'the list does not scroll by ' + key);
+          await stands(where + key);
+        }
+        await t.size(height, width);
+        await t.settle();
+        await stands(where + 'turned');
+        await t.size(width, height);
+        await t.settle();
+        await stands(where + 'turned back');
+        await question.getByRole('button', names(safe)).focus();
+        await page.keyboard.press('ArrowUp');
+        assert(await question.locator('.button--primary').evaluate((e) => e === document.activeElement));
+        await page.keyboard.press('ArrowUp');
+        assert(await list.evaluate((e) => e.contains(document.activeElement)), where + 'no way back to the list');
+        await question.getByRole('button', names(safe)).click();
+        await question.waitFor({ state: 'detached' });
+        // Nothing is left of its place.
+        assert.equal(await panel.locator('.world-foot').isVisible(), false);
+      }
+    };
+    await t.journal();
+    await t.choose('Khôi phục');
+    await ask('erase', () => t.press('Xóa kiếm sĩ'), 'Giữ kiếm sĩ');
+    await t.shut();
+    await t.party('Chợ bến');
+    await t.choose('Mua');
+    await ask('lot', () => panel.getByRole('button', { name: /^Mua cả lô/ }).first().click(), 'Quay lại');
+    await t.shut();
+    await t.journal('Hồi tưởng');
+    await t.choose('Bến nhà');
+    const lamp = panel.getByRole('button', { name: /^Thả đèn · / });
+    await ask('lamp', () => lamp.click(), 'Quay lại');
+    // A page that opens above it covers its question as well, and the way back finds none.
+    await lamp.click();
+    await question.waitFor();
+    await t.press('Tập Tam thức');
+    await t.titled('Truyền dạy');
+    assert.equal(await question.isVisible(), false, 'The question stays under another page');
+    await panel.locator('.settings__foot button').click();
+    await t.titled('Hồi tưởng');
+    await question.waitFor({ state: 'detached', timeout: 1000 });
+    // On its way: the question is locked, and what was pressed is sent once.
+    const { ash } = p.hero;
+    await lamp.click();
+    await page.evaluate(() => (window.late = true));
+    await question.locator('.button--primary').click();
+    await question.getByRole('button', names('Đang gửi…')).waitFor({ timeout: 1000 });
+    assert.equal(await question.locator('.button--primary').isEnabled(), false);
+    await panel.locator('.world-sending').waitFor();
+    await page.evaluate(() => window.arrive());
+    await until(() => p.hero.ash < ash, 'No lamp was set out');
+    await question.waitFor({ state: 'detached', timeout: 2000 });
+    assert.equal(p.hero.ash, ash - 240);
+    // A button with a command of its own waits alone and keeps the focus.
+    const { version } = p.hero;
+    const put = panel.getByRole('button', names('Cất kỷ vật'));
+    await page.evaluate(() => (window.late = true));
+    await put.focus();
+    await page.keyboard.press('Enter');
+    await panel.locator('[aria-disabled=true]').waitFor({ timeout: 1000 });
+    await page.keyboard.press('Enter');
+    const locked = await panel.locator('button:visible').evaluateAll((all) =>
+      all.filter((e) => e.disabled || e.ariaDisabled === 'true').map((e) => e.textContent),
+    );
+    assert.deepEqual(locked, ['Cất kỷ vật', 'Thả đèn · 480 tro']);
+    assert(await put.evaluate((e) => e === document.activeElement), 'The pressed button lost the focus');
+    await panel.locator('.world-sending').waitFor();
+    await p.shot('foot-pressed-844');
+    await page.evaluate(() => window.arrive());
+    await put.waitFor({ state: 'detached', timeout: 3000 });
+    assert.equal(p.hero.version, version + 1);
     await t.leave();
   },
   /** A question waits for its answer only as long as nothing happens. */
