@@ -49,9 +49,9 @@ const OBSTACLES = [
   { bone: 'neck', at: [0, 1.43, -0.03], radius: 0.06 },
   { bone: 'chest', at: [0, 1.3, -0.045], radius: 0.11 },
 ];
+/** The front of her robe lies on her legs and goes with them. Only its back, half of the seals and her hair sway. */
 const FEEL = {
   hem: { stiffness: 1, gravity: 0.3, drag: 0.5, radius: 0.016, clear: [0, 1, 2] },
-  sash: { stiffness: 0.6, gravity: 0.35, drag: 0.4, radius: 0.02, clear: [0, 1, 2] },
   tail: { stiffness: 0.9, gravity: 0.3, drag: 0.4, radius: 0.02, clear: [3, 4, 5] },
 };
 
