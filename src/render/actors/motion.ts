@@ -7,6 +7,8 @@
  * - Into an action every joint goes straight to where the clip will have it when
  *   the blend is over. Playing its first moments from the wrong pose would send a
  *   sword that is already drawn back all the way round him to be drawn back again.
+ *
+ * A clip need not be played whole: `Part` names the stretch of it that is wanted.
  */
 import { AnimationMixer, Vector3, type AnimationAction, type AnimationClip, type Object3D, type Quaternion } from 'three';
 import { boneOf } from './clips';
@@ -25,6 +27,12 @@ function copyPose(to: Pose, from: Pose): void {
   to.position.copy(from.position);
   to.quaternion.copy(from.quaternion);
   to.scale.copy(from.scale);
+}
+
+/** A stretch of a clip, in seconds. What comes before it and after it is never seen, not even as the goal of a blend. */
+export interface Part {
+  from: number;
+  to: number;
 }
 
 /** The most that speed may add to a blend: radians and metres it would cover in that time. */
@@ -153,11 +161,16 @@ interface Layer {
   joints: Joint[];
   /** What the bones of this layer hold and swing, if anything. */
   lead: Lead | null;
+  clips: Map<string, AnimationClip>;
+  /** Of those that have been played. A figure knows many clips and shows few of them. */
   actions: Map<string, AnimationAction>;
   playing: AnimationAction | null;
   /** Clip to cut to in the next update. */
   next: AnimationAction | null;
   time: number;
+  /** The first and the last moment of it that may be shown. */
+  from: number;
+  to: number;
   /** Seconds since the last cut, and how many the blend takes. */
   age: number;
   fade: number;
@@ -181,10 +194,13 @@ export class Motion {
       return {
         joints: [...names].map((name) => new Joint(model.getObjectByName(name)!)),
         lead: i === layers.length - 1 ? lead : null,
-        actions: new Map(clips.map((clip) => [clip.name, this.mixer.clipAction(clip)])),
+        clips: new Map(clips.map((clip) => [clip.name, clip])),
+        actions: new Map(),
         playing: null,
         next: null,
         time: 0,
+        from: 0,
+        to: 0,
         age: 0,
         fade: 0,
         pace: 0,
@@ -193,20 +209,22 @@ export class Motion {
   }
 
   has(clip: string): boolean {
-    return this.layers[0].actions.has(clip);
+    return this.layers[0].clips.has(clip);
   }
 
   duration(clip: string): number {
-    return this.action(0, clip).getClip().duration;
+    return this.clip(0, clip).duration;
   }
 
   /**
    * Cuts to a clip, even if it is the one playing. The old pose gives way within `fade` seconds; 0 drops it at once,
    * and so does the first clip. For a clip that shows an action, `pace` says how many of its seconds pass in one.
    */
-  play(clip: string, fade: number, layer = 0, pace = 0): void {
+  play(clip: string, fade: number, layer = 0, pace = 0, part?: Readonly<Part>): void {
     const target = this.layers[layer];
     target.next = this.action(layer, clip);
+    target.from = part?.from ?? 0;
+    target.to = Math.min(this.clip(layer, clip).duration, part?.to ?? Infinity);
     target.fade = target.playing ? fade : 0;
     target.pace = pace;
   }
@@ -275,18 +293,25 @@ export class Motion {
   private pose(shift: number, some?: readonly Layer[], blends = 0): void {
     for (const { joints } of this.layers) for (const joint of joints) joint.release();
     for (const layer of this.layers) {
-      const { fade, pace, playing, time } = layer;
+      const { fade, from, pace, playing, time, to } = layer;
       if (!playing) continue;
       const ahead = some?.includes(layer) ? (shift + blends * fade) * (pace || 1) : 0;
-      playing.time = Math.min(playing.getClip().duration, Math.max(0, time + ahead));
+      playing.time = Math.min(to, Math.max(from, time + ahead));
     }
     this.mixer.update(0);
     for (const { joints } of this.layers) for (const joint of joints) joint.read();
   }
 
+  private clip(layer: number, name: string): AnimationClip {
+    const found = this.layers[layer].clips.get(name);
+    if (!found) throw new Error(`No clip named "${name}"`);
+    return found;
+  }
+
   private action(layer: number, clip: string): AnimationAction {
-    const found = this.layers[layer].actions.get(clip);
-    if (!found) throw new Error(`No clip named "${clip}"`);
+    const { actions } = this.layers[layer];
+    let found = actions.get(clip);
+    if (!found) actions.set(clip, (found = this.mixer.clipAction(this.clip(layer, clip))));
     return found;
   }
 }
