@@ -4,13 +4,18 @@ import type { Calling } from './callings';
 import { HZ, type Pose } from './protocol';
 
 /**
- * When everything in a move happens, for all who have to agree on it: the region, the page that runs ahead of it, the clips,
- * the light in the air and the sounds. How far a move reaches and what it takes stay in callings.ts and bouts.ts.
+ * When everything in a move happens, for all who have to agree on it: the region, the page that runs ahead of it, the clips
+ * and the sounds. How far a move reaches and what it takes stay in callings.ts and bouts.ts, and so does the dash of a match.
  *
  * A frame is a tick of the region, 1/60 of a second, counted from the one that answers the press. docs/mmorpg/classes.md
  * tells how to add a move.
  */
 export type Heard = { at: number; name: SoundName; rate?: number };
+/**
+ * Of these the game reads `hits`, and what a sound is and how fast it is played. The rest is a record: the view and the light
+ * follow the events of the region with numbers of their own (worldEffects.ts, worldFists.ts, worldSeals.ts, worldView.ts), and
+ * moves.test.ts compares the two wherever an effect has frames of its own. A new number here has to be written there as well.
+ */
 export type Marks = {
   /** A blow lands, a blade leaves the hand, a circle opens. A move without any of these does nobody harm. */
   hits: readonly number[];
@@ -38,14 +43,21 @@ export type Move = {
   /** From one press to the next, 0 when only `needs` counts. */
   cooldown: number;
   /** What it takes besides the clock. */
-  needs?: 'heat' | 'intent' | 'opening' | 'blows' | 'hit' | 'circle';
+  needs?: 'heat' | 'intent' | 'opening' | 'ward' | 'blows' | 'hit' | 'circle';
   clip: string;
   marks: Marks;
   /** Frames until what it left on the ground strikes again. A circle goes on like that for as long as it lies. */
   echo?: number;
-  /** The least and the most frames he can keep it up. */
+  /** What is heard after the move, up to the echo. Counted from the press like the marks, so past its end. */
+  after?: readonly Heard[];
+  /** The least and the most frames he can keep it up once it is there. */
   holds?: readonly [least: number, most: number];
-  /** Settled on paper (docs/plan-tong.md, 5.2) and not in the game yet. `combos`, `second` and `moveOf` never hand one out. */
+  /** After how many of them it ends by itself, if that can be before the most. */
+  lasts?: number;
+  /**
+   * Settled on paper and not in the game yet. `combos`, `second` and `moveOf` never hand one out. Its frames are those of
+   * docs/plan-tong.md, 5.2 to 5.6. Its buffer, and the rate of a sound the plan only calls low or light, are proposals.
+   */
   planned?: true;
 };
 /** A move that can be used today. */
@@ -78,7 +90,7 @@ export function paced({ seconds, lands }: Pick<Cut, 'seconds' | 'lands'>, tempo 
 
 /** Today a dash ends whatever he is doing at once. The first move with a later frame here also needs a rule that asks for it. */
 const always = 0;
-/** How long the second button waits for its turn. */
+/** How long the second button waits for its turn. For the moves that are only planned it is a proposal. */
 const patient = 30;
 
 /** How the last blow of the chain pushes the view, for now only in the preview of the first area. */
@@ -137,7 +149,8 @@ const sword = {
     clip: 'cast',
     marks: { hits: [0], sound: [{ at: 0, name: 'volley' }] },
   },
-  /** Xuyên Vân: through everybody on 4.6 metres, from the first of its hits to the last. */
+  /** Xuyên Vân: through everybody on 4.6 metres, from the first of its hits to the last. Sound still to be made: a small
+   * breath drawn in from 0. */
   thrust: {
     button: 'q',
     ...phases(10, 5, 16),
@@ -225,19 +238,36 @@ const fist = {
       sound: [{ at: 0, name: 'dash' }, { at: 12, name: 'cleave' }, { at: 22, name: 'cleave' }],
     },
   },
-  /** Hộ Thể. He may walk behind it. Letting go is a blow with a clip of its own, `ward_out`, that lands on its frame 8. */
+  /** Hộ Thể. He may walk behind it, let go at any time with a second press, and lets go by himself after three blows. Each of
+   * them adds 42 frames to the 120 it lasts alone. In a match it always lasts 90. Sounds still to be made: a breath at 0, a dry
+   * stamp at 8. */
   ward: {
     button: 'e',
     ...phases(8, 0, 16),
     cancelFrom: 12,
     buffer: patient,
     cooldown: 600,
-    holds: [120, 240],
+    holds: [0, 240],
+    lasts: 120,
     clip: 'ward',
     marks: { hits: [], trail: [0, 4], sparks: [8] },
     planned: true,
   },
-  /** Địa Chấn. The ground answers once more when he is long gone. */
+  /** Letting go of it, which is the blow. The plan gives its first frame only, the others are those of `ward` for now. The push
+   * is for one blow taken, up to 0.2 for three. Sound still to be made: a low stamp at 8. */
+  ward_out: {
+    button: 'e',
+    ...phases(8, 0, 16),
+    cancelFrom: 12,
+    buffer: patient,
+    cooldown: 0,
+    needs: 'ward',
+    clip: 'ward_out',
+    marks: { hits: [8], sparks: [8], shake: { ...jolt, at: 8, push: 0.1 } },
+    planned: true,
+  },
+  /** Địa Chấn. The ground answers once more when he is long gone, after four beats of a far drum that come closer and
+   * closer. Sound still to be made: a low pull inwards from 0 to 8. */
   quake: {
     button: 'r',
     ...phases(24, 4, 26),
@@ -246,11 +276,16 @@ const fist = {
     cooldown: 0,
     needs: 'blows',
     echo: 90,
+    after: [
+      ...[56, 82, 100, 109].map((at): Heard => ({ at, name: 'taiko', rate: 0.8 })),
+      { at: 114, name: 'boom', rate: 0.75 },
+    ],
     clip: 'quake',
     marks: { hits: [24], trail: [21, 24], sparks: [24], sound: [{ at: 24, name: 'boom' }], shake: { at: 24, seconds: secondsOf(8) } },
     planned: true,
   },
-  /** Liên Hoàn. What he has just hit with decides on the last beat, so there are two more clips like this one. */
+  /** Liên Hoàn. What he has just hit with decides on the last beat, so there are two more clips like this one. Sound still to
+   * be made: a fist that meets a body, on each of its hits. */
   chain: {
     button: 'f',
     ...phases(10, 16, 14),
@@ -294,10 +329,16 @@ const seal = {
     cooldown: 360,
     needs: 'circle',
     clip: 'shift',
-    marks: { hits: [], trail: [8, 16], sparks: [16], sound: [{ at: 8, name: 'dash' }, { at: 16, name: 'volley' }] },
+    marks: {
+      hits: [],
+      trail: [8, 16],
+      sparks: [16],
+      sound: [{ at: 0, name: 'slash', rate: 1.45 }, { at: 8, name: 'dash' }, { at: 16, name: 'volley' }],
+    },
     planned: true,
   },
-  /** Đại Trận: a second ring around the first, which the beats of the first one charge. */
+  /** Đại Trận: a second ring around the first, which the beats of the first one charge. The drum goes on until 24, faster and
+   * faster, and on 32 the view steps back by 8 percent. */
   grand: {
     button: 'r',
     ...phases(32, 6, 22),
@@ -306,10 +347,16 @@ const seal = {
     cooldown: 0,
     needs: 'circle',
     clip: 'grand',
-    marks: { hits: [32], trail: [0, 24], sparks: [32], sound: [{ at: 32, name: 'gong' }] },
+    marks: {
+      hits: [32],
+      trail: [0, 24],
+      sparks: [32],
+      sound: [{ at: 0, name: 'slash', rate: 0.72 }, { at: 12, name: 'taiko', rate: 1.6 }, { at: 32, name: 'gong' }],
+    },
     planned: true,
   },
-  /** Khai Trận: whatever beats are left, all at once. */
+  /** Khai Trận: whatever beats are left, all at once, each system with its own sound as in `inscribe`. Sound still to be
+   * made: a pull inwards from 6 to 10. */
   unseal: {
     button: 'f',
     ...phases(14, 4, 16),
@@ -318,7 +365,7 @@ const seal = {
     cooldown: 0,
     needs: 'circle',
     clip: 'unseal',
-    marks: { hits: [14], sparks: [14, 18] },
+    marks: { hits: [14], sparks: [14, 18], sound: [{ at: 14, name: 'cleave', rate: 0.8 }] },
     planned: true,
   },
 } satisfies Record<string, Move>;
