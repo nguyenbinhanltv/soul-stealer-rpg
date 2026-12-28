@@ -144,11 +144,23 @@ export class WorldActor {
   private bow?: { bone: Object3D; base: Quaternion; angle: number }[];
   private posed = false;
   private inlay?: BambooInlay;
+  private bands?: Weapon;
+  private trinket?: Pose['charm'];
   private weapon?: SkinnedMesh;
   private worn?: Weapon;
 
-  bamboo(show: boolean) {
-    if (show && !this.inlay && this.local?.outfit) this.inlay = new BambooInlay(this.body.part('socket_sheath'));
+  bamboo(keepsake: boolean, gear?: Pose) {
+    const belt = isFigure(this.model);
+    const weapon = belt || !gear?.weapon || gear.weapon === 'reed' ? undefined : gear.weapon;
+    const charm = gear?.charm;
+    const show = !!weapon || !!charm || (keepsake && !!this.local?.outfit);
+    const bands = weapon ?? (keepsake && !belt ? undefined : 'reed');
+    if (show && (!this.inlay || this.bands !== bands || this.trinket !== charm)) {
+      this.inlay?.dispose();
+      this.inlay = new BambooInlay(this.body.part(belt ? 'spine' : 'socket_sheath'), bands, charm, belt);
+      this.bands = bands;
+      this.trinket = charm;
+    }
     if (this.inlay) this.inlay.mesh.visible = show;
   }
 

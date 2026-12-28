@@ -354,7 +354,10 @@ export class WorldView {
     const tick = (link.frame?.tick ?? 0) + Math.min(4, Math.max(0, (time - this.stamp / 1000) * HZ));
     v.companions?.reset(v.actor.body);
     const animals = link.frame?.animals?.find((row) => row[0] === a.id);
-    if (own) v.actor.bamboo(!!link.hero && !link.frame?.duel && !!heritage(link.hero)?.keeps.includes(0));
+    if (a.kind === 'ronin') {
+      const keep = own && !!link.hero && !link.frame?.duel && !!heritage(link.hero)?.keeps.includes(0);
+      v.actor.bamboo(keep, link.frame?.areaPreview && !link.frame.duel ? a : undefined);
+    }
     v.actor.pose(
       a,
       dt,
@@ -783,6 +786,19 @@ export class WorldView {
         const crest = crestDots[a.style] ?? 0;
         const color = rival ? red : frame.duel && id !== link.me ? jade : (patterns[pattern]?.color ?? style[a.style]);
         if (color || id === link.me) this.ring(at, 0.76, color ?? '#e9e6df77', color ? 2 : 1);
+        if (frame.areaPreview && !frame.duel && !frame.combat && !crowded && range <= 5 && !this.warnings.live.length) {
+          // Two small fixed marks at rest. A single loop or two for the blade, a bead or a pair for the charm.
+          if (a.weapon === 'sun' || a.weapon === 'mist') {
+            const point = offset(at, -Math.PI / 2, 0.76);
+            this.ring(point, 0.15, a.weapon === 'sun' ? '#ffd48a' : patterns[1].color, 2);
+            if (a.weapon === 'mist') this.ring(offset(point, 0, 0.21), 0.12, patterns[1].color, 1.5);
+          }
+          if (a.charm) {
+            const point = offset(at, Math.PI / 2, 0.76);
+            this.ring(point, 0.1, patterns[a.charm === 'coal' ? 2 : 0].color, 2.5);
+            if (a.charm === 'coal') this.ring(offset(point, Math.PI, 0.2), 0.08, patterns[2].color, 2);
+          }
+        }
         if (pattern >= 0 || crest)
           for (let i = 0, n = crest || 3 + Math.floor(pattern / 5); i < n; i++)
             this.ring(offset(at, time * 0.35 + (i * tau) / n, 0.76), 0.06, color, 1);

@@ -1,3 +1,4 @@
+import { current } from '../../src/world/build';
 import { wornFinery } from '../../src/world/market';
 import { heritage } from '../../src/world/heritage';
 import { huntView } from './autoHunt';
@@ -55,6 +56,15 @@ export class Interest {
       const old = this.previous.get(unit.id);
       if (!full && old && d > 32 && this.frameCount % (limited ? 6 : 3) !== 0 && !unit.warn) continue;
       const packed = pack(unit);
+      if (zone.areaPreview && 'hero' in unit && !zone.opposed) {
+        const { charm } = current(unit.hero);
+        const weapon = unit.weapon ?? 'reed';
+        if (weapon !== 'reed' || charm === 'coal' || charm === 'pearl') {
+          packed[13] = unit.calling ?? 'sword';
+          packed[14] = weapon;
+          if (charm === 'coal' || charm === 'pearl') packed[15] = charm;
+        }
+      }
       if (zone.areaPreview && 'respawn' in unit) {
         const reaction = zone.reactions.at(unit, t);
         if (reaction) {
@@ -63,9 +73,10 @@ export class Interest {
         }
       }
       if (zone.spectators.has(unit.id)) packed[11] = 0;
-      if (full || !old || packed.some((v, i) => v !== old[i])) {
+      if (full || !old || (zone.areaPreview && packed.length !== old.length) || packed.some((v, i) => v !== old[i])) {
         const slot = this.slots.get(unit.id) ?? this.cursor++;
-        if (!old || old[6] !== packed[6] || old[10] !== packed[10] || old[9] !== packed[9] || old[13] !== packed[13] || old[14] !== packed[14]) {
+        if (!old || old[6] !== packed[6] || old[10] !== packed[10] || old[9] !== packed[9] || old[13] !== packed[13] ||
+          old[14] !== packed[14] || old[15] !== packed[15]) {
           this.slots.set(unit.id, slot);
           slots.push(slot);
           actors.push(packed);

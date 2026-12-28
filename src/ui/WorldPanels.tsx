@@ -5,7 +5,9 @@ import { serverNow } from '../net/world';
 import type { Page } from './WorldAdventure';
 import { Button } from './parts/Button';
 import { Choice } from './parts/Choice';
-import { useMemo, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { previewCraft } from '../world/compare';
+import { WorldCompare } from './WorldCompare';
 import {
   canGreet,
   canSpread,
@@ -316,7 +318,8 @@ export function Forge({
   open,
   tab,
   setTab,
-}: Props & { open: (p: Page) => void; tab: string; setTab: (s: string) => void }) {
+  busy,
+}: Props & { busy?: boolean; open: (p: Page) => void; tab: string; setTab: (s: string) => void }) {
   const bag = h.bag ?? emptyBag();
   const p = current(h),
     st = resolveHero(h),
@@ -327,13 +330,54 @@ export function Forge({
   const split = spreadReady && p.spread;
   const ready = frame.area === 'shore' && distance(self, places.forge) <= 12 && !frame.combat;
   const atStone = frame.area === 'shore' && distance(self, places.shrine) <= 8 && !h.rootKnown && !frame.combat;
+  const [offer, ask] = useState<{
+    id: string; label: string; version: number; preview?: ReturnType<typeof previewCraft>; error?: string;
+  }>();
+  const available = frame.areaPreview && ready && !frame.dead;
+  useEffect(() => {
+    if (offer && (!available || h.version !== offer.version)) ask(undefined);
+  }, [offer, available, h.version]);
+  const select = (id: string, text: string) => {
+    const recipe = id === 'lantern' ? 'shrine' : id;
+    const item = Object.hasOwn(recipes, recipe) ? recipes[recipe as Recipe] : undefined;
+    if (!available || (!item && !/^(preset-|style-|wear-|print-|seal$|third$)/.test(id))) return send(id);
+    const choice = { id, label: item ? v(item[2]) : text, version: h.version };
+    try {
+      ask({ ...choice, preview: previewCraft(h, id) });
+    } catch (e) {
+      ask({ ...choice, error: (e as Error).message });
+    }
+  };
+  if (available && offer && h.version === offer.version) {
+    return (
+      <>
+        <p className="settings__label">Lò rèn · Xem trước</p>
+        <h3 className="display">{offer.label}</h3>
+        {offer.preview ? (
+          <>
+            {Object.hasOwn(recipes, offer.id) && <p>{v(recipes[offer.id as Recipe][3])}</p>}
+            <WorldCompare before={offer.preview.before} after={offer.preview.after} />
+          </>
+        ) : <p className="world-alert">{offer.error}</p>}
+        <div className="world-row">
+          {offer.preview && (
+            <Button primary disabled={busy} onClick={() => {
+              ask(undefined);
+              send(offer.id);
+            }}>Xác nhận</Button>
+          )}
+          <Button onClick={() => ask(undefined)}>Giữ đồ</Button>
+        </div>
+      </>
+    );
+  }
   const button = (id: string, text: string, pressed = false, disabled = false, key = id) => (
     <button
       className="choice__option"
       key={key}
       disabled={(!ready && !(atStone && (id === 'focus' || id === 'pursuit'))) || disabled}
       aria-pressed={pressed}
-      onClick={() => send(id)}
+      onClick={() => select(id, text)}
     >
       {text}
     </button>
@@ -442,7 +486,7 @@ export function Forge({
           </p>
           {(['sun', 'coal', 'mist', 'pearl'] as const).map(recipe)}
           <p>
-            Đeo đủ hai món cùng bộ. Bình Minh +10% lực, Sương Mai +8% tốc và 10 tư thế. Còn tư thế sau khi trúng đòn sẽ giữ
+            Đeo đủ hai món cùng bộ. Bình Minh +10% lực, Sương Mai +8% tốc và {frame.areaPreview ? '10%' : '10'} tư thế. Còn tư thế sau khi trúng đòn sẽ giữ
             được {v('nhát chém')} thứ ba. Đồ đã mở có thể trang bị lại miễn phí.
           </p>
         </>

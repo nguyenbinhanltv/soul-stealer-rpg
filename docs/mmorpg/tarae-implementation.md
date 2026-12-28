@@ -48,3 +48,11 @@ Ca trình duyệt thất bại trước sửa đã phát hiện `pack` lược `
 Giữ nút tên đích và phím tương tác cũ khi đứng ngay giữa Bến. Ghim tay, việc đang làm và giao tranh được ưu tiên. Nếu chưa có `routes`, mở bản đồ với chỉ dẫn đi tay. Lối vào Lớp vẫn ở nhật ký và bia đá. Không thêm phím chiến đấu.
 
 Khi có nhóm, giữ thứ tự ba đồng đội dưới hàng công cụ. Tên, máu, dấu ! và vị trí dựa vào `Member`, không suy từ danh sách quái. Khi mở bảng thay HUD bằng dòng máu, mũi tên và lời cảnh báo trong đầu bảng. Dòng không nhận chạm. Khi mất kết nối không để máu cũ trông như số trực tiếp. Thử phóng chữ ở 568×320, 844×390 và 20 cỡ của bài bảng, kể cả xoay máy và đọc tên dài.
+
+## T08 · Xem trước ở lò và xưởng
+
+Lò sao chép hai bản của cùng phiên bản nhân vật, áp `craft` lên bản sau. Xưởng áp `work` với nguyên giá, số phôi, nét khắc và phiên bản món. Cả hai dùng `WorldCompare`, đọc số thực từ `resolveHero`, kể cả chỉ số giảm và phần vượt ngưỡng. Đổi phiên bản, gục hoặc rời lò làm mất xác nhận cũ. Máy chủ vẫn tính lại điều kiện và trừ đúng trong giao dịch cũ.
+
+Với 480 tu vi và 60 tro có thể lấy Nhật kiếm để tăng lực, hoặc Vũ kiếm để đánh nhanh hơn. Từ 1.200 tu vi, 120 tro mở Bùa lửa hoặc Ngọc trai. Ví dụ đổi Ngọc trai lấy Bùa lửa khi đang cầm Vũ kiếm sẽ được lực nhưng mất tốc, 14 HP và 3 tư thế ở bộ cơ bản. Có thể giữ đồ hoặc đổi lại món đã mở miễn phí. Hình tách khỏi chỉ số. Nét ở bao kiếm, dây và vòng chân dùng bảng màu cũ. Ở gần khi yên, một hoặc hai nét bên trái chỉ Nhật/Vũ, hạt bên phải chỉ Ngọc/Bùa. Không thêm vật liệu, lượt rơi hoặc cách cộng sức mạnh.
+
+Đo Kiếm tu đánh thường trên cùng đích đứng yên, +0 → +9 cả hai món. Ba loại quái giữ số nhịp, Thạch Vệ 89,217 → 85,267 giây (−4,43%), `Spar` 27,233 giây cả hai lần. Đây là thử riêng phần đồ. Bài `world-gear.mjs` so thẻ, hủy, biên nhận, máy đồng đội, ảnh xám 568×320 và thiếu một phôi.

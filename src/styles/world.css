@@ -145,6 +145,41 @@
   display: none;
 }
 
+/* Keep both loadouts readable when the scroll area narrows, even with large captions. */
+.world-compare {
+  container-type: inline-size;
+  padding-block: 10px;
+  border-block: 1px solid rgb(var(--paper) / 0.35);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.world-compare > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 24px;
+  margin-bottom: 8px;
+}
+.world-compare > div b {
+  display: block;
+  font-weight: 600;
+  color: var(--text-soft);
+}
+.world-compare p {
+  margin-block: 3px;
+}
+.world-compare p[data-loss='true'] {
+  color: rgb(var(--danger-text));
+}
+@container (max-width: 440px) {
+  .world-compare > div {
+    grid-template-columns: 1fr;
+  }
+  .world-compare > div b {
+    display: inline;
+    margin-right: 8px;
+  }
+}
+
 /* Live field information uses the same paper, ink and rules as the journal. */
 .world-crew,
 .world-watch {

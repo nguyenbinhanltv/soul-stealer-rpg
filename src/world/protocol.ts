@@ -31,13 +31,15 @@ export type Pose = Point & {
   radius: number;
   /** Missing on a swordsman and on enemies. */
   calling?: Calling;
-  /** What somebody of another calling fights with, as everybody sees it. */
+  /** Non-default equipment is also visible between swordsmen in a preview area. */
   weapon?: Weapon;
+  charm?: 'coal' | 'pearl';
 };
 export type Compact = [
   ...[string, Kind, number, number, number, number, number, string, number, string, string, number, number],
   Calling?,
   Weapon?,
+  Pose['charm']?,
 ];
 /** The third blow with its shape, sent only where callings are open. All of them begin like the plain one. */
 export const thirds = { slash_3n: 'thrust', slash_3w: 'whirl' } as const;
@@ -65,8 +67,8 @@ export function pack(a: Pose): Compact {
   }
   return row;
 }
-export function unpack([id, kind, x, z, face, hp, max, anim, until, name, style, warn, radius, calling, weapon]: Compact): Pose {
-  return { id, kind, x: x / 100, z: z / 100, face: face / 100, hp, max, anim, until, name, style, warn, radius, calling, weapon };
+export function unpack([id, kind, x, z, face, hp, max, anim, until, name, style, warn, radius, calling, weapon, charm]: Compact): Pose {
+  return { id, kind, x: x / 100, z: z / 100, face: face / 100, hp, max, anim, until, name, style, warn, radius, calling, weapon, ...(charm && { charm }) };
 }
 export type Effect = Point & {
   type: 'hit' | 'heal' | 'cast' | 'parry' | 'dash' | 'soul' | 'swing' | 'fall' | 'death' | 'bolt' | 'rush' | 'palm' | 'ascend' | 'pulse' | 'fade' | 'shield';

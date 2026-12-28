@@ -32,6 +32,7 @@ import { orderPoints } from '../world/market';
 import { distance, marks, places } from '../world/shore';
 import { serverNow } from '../net/world';
 import { Button } from './parts/Button';
+import { WorldCompare } from './WorldCompare';
 import { Choice } from './parts/Choice';
 import type { AdventureProps } from './WorldAdventure';
 
@@ -46,6 +47,7 @@ const names = Object.keys(stock) as Material[];
 type Offer = { cmd: string; name: string; rev: number };
 export function WorldWorkshop({
   hero: h,
+  busy,
   frame,
   self,
   track,
@@ -120,7 +122,9 @@ export function WorldWorkshop({
             {changes.map((c) => (
               <p key={c}>{c}</p>
             ))}
-            {describe(h) !== describe(copy) && (
+            {frame.areaPreview ? (
+              <WorldCompare before={h} after={copy} workshop />
+            ) : describe(h) !== describe(copy) && (
               <>
                 <p>Trước · {describe(h)}</p>
                 <p>Sau · {describe(copy)}</p>
@@ -134,6 +138,7 @@ export function WorldWorkshop({
           {!error && (
             <Button
               primary
+              disabled={frame.areaPreview && busy}
               onClick={() => {
                 ask(undefined);
                 act(offer.cmd);

@@ -1,11 +1,13 @@
 import * as T from 'three';
 import { LAYER_REFLECT } from './contracts';
+import { patterns, type Weapon } from '../world/build';
+import type { Pose } from '../world/protocol';
 
 /** Fit the jade nodes to the same local scabbard curve as scripts/ronin/skeleton.mjs.
  * One instanced draw follows the existing hip socket, including while bowing and riding. */
 export class BambooInlay {
-  readonly mesh = new T.InstancedMesh(new T.CylinderGeometry(1, 1, 1, 10), new T.MeshBasicMaterial(), 9);
-  constructor(socket: T.Object3D) {
+  readonly mesh = new T.InstancedMesh(new T.CylinderGeometry(1, 1, 1, 10), new T.MeshBasicMaterial(), 12);
+  constructor(socket: T.Object3D, weapon?: Weapon, charm?: Pose['charm'], belt = false) {
     const curve = new T.QuadraticBezierCurve3(
       new T.Vector3(),
       new T.Vector3(0.119, -0.31, -0.173),
@@ -13,15 +15,30 @@ export class BambooInlay {
     );
     const up = new T.Vector3(0, 1, 0);
     let i = 0;
-    for (const t of [0.22, 0.48, 0.75]) {
+    // Single bands for the sun and pairs for mist. A charm hangs from the scabbard or the belt.
+    const nodes = weapon === 'sun' ? [0.24, 0.77] : weapon === 'mist' ? [0.2, 0.34, 0.77] :
+      weapon === 'reed' ? [] : [0.22, 0.48, 0.75];
+    for (const t of nodes) {
       for (const edge of [-1, 0, 1]) {
         const k = t + edge * 0.027,
-          r = edge ? 0.036 : 0.034;
+          r = weapon ? 0.05 : edge ? 0.036 : 0.034;
         const q = new T.Quaternion().setFromUnitVectors(up, curve.getTangent(k));
         this.mesh.setMatrixAt(i, new T.Matrix4().compose(curve.getPoint(k), q, new T.Vector3(r, edge ? 0.011 : 0.032, r)));
-        this.mesh.setColorAt(i++, new T.Color(edge ? 0xffd48a : 0x5cb697));
+        const fill = weapon === 'sun' ? 0xffd48a : weapon === 'mist' ? patterns[1].color : 0x5cb697;
+        this.mesh.setColorAt(i++, new T.Color(edge ? 0xffd48a : fill));
       }
     }
+    if (charm) {
+      const base = belt ? new T.Vector3(0.19, -0.08, -0.12) : curve.getPoint(0.35);
+      const orient = new T.Quaternion().setFromAxisAngle(up, Math.PI / 4);
+      for (let j = 0; j < 3; j++) {
+        const point = base.clone().add(new T.Vector3(0.03, -0.06 * j, -0.05));
+        const radius = j === 0 ? 0.016 : charm === 'coal' ? 0.042 : j === 1 ? 0.055 : 0.028;
+        this.mesh.setMatrixAt(i, new T.Matrix4().compose(point, orient, new T.Vector3(radius, 0.059, radius)));
+        this.mesh.setColorAt(i++, new T.Color(!j ? 0xffd48a : patterns[charm === 'coal' ? 2 : 0].color));
+      }
+    }
+    this.mesh.count = i;
     this.mesh.name = 'Nét trúc';
     this.mesh.layers.enable(LAYER_REFLECT);
     socket.add(this.mesh);
