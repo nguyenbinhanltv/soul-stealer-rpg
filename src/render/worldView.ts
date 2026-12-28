@@ -693,15 +693,14 @@ export class WorldView {
     this.waiting(link, frame, self, input);
     if (frame.ward && self.calling === 'seal') this.effects.held(frame.ward);
     this.effects.draw(dt, p, this.threats.fields, !!this.threats.active.size);
-    // pack omits the default calling. Only the preview restores the missing sword pair on such poses.
-    const sword = self.calling === 'sword' || (frame.areaPreview && !self.calling);
     if (link.hero)
       this.blades.draw(
         dt,
         time,
         this.actors.get(link.me)?.root.position ?? p,
         local,
-        !sword ? [] : frame.duel ? [frame.duel.blade] : frame.practice ? ['slash', 'crush'] : current(link.hero).pair,
+        // A swordsman's row leaves his calling out.
+        (self.calling ?? 'sword') !== 'sword' ? [] : frame.duel ? [frame.duel.blade] : frame.practice ? ['slash', 'crush'] : current(link.hero).pair,
         frame.souls,
         link.actors.values(),
       );
