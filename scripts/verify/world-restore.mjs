@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, symlinkSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { temporaryDatabase, serve, until } from './world-fixture.mjs';
+import { running, temporaryDatabase, serve, until } from './world-fixture.mjs';
 import { checkWallets } from './world-audit.mjs';
 
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
@@ -11,9 +11,10 @@ const git = (...args) => execFileSync('git', args, { encoding: 'utf8', stdio: ['
 function released() {
   let commit;
   try {
-    // Branch `deploy` names the commit in its message. After a rollback it does not, then main is the nearest answer.
-    commit = /^Deploy ([0-9a-f]{40})$/.exec(git('log', '-1', '--format=%s', 'origin/deploy'))?.[1];
-    commit ??= git('rev-parse', '--verify', 'origin/main');
+    commit = running(git);
+    // The clone of CI holds only what it was asked for, and after a rollback nobody could name this commit before.
+    if (git('rev-parse', '--is-shallow-repository') === 'true')
+      git('fetch', '--no-tags', '--depth', '1', 'origin', commit);
     git('cat-file', '-e', commit + '^{commit}');
   } catch {
     return;

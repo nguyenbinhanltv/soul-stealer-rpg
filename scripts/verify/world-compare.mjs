@@ -3,18 +3,22 @@
  * a typeface, corner, shadow or gradient the lake game has not.
  * `released` opens the same pages in this build and in the one that players run now, both without any of the new
  * features, and fails when anything but what is agreed below has changed. `fight` does the same for what is on the
- * screen in a fight, before a boss and after death. Writes picture pairs, and artifacts/world-compare/result.json. */
+ * screen in a fight, before a boss and after death. Writes picture pairs, and artifacts/world-compare/result.json.
+ * With HK_FEATURES=realm,classes both builds get the switches of the live site, more heroes and pages are visited, and
+ * what is `meant` to be new is listed instead of failing. That goes to result-live.json next to the other. */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import { approved, launch } from './world-browser.mjs';
-import { until } from './world-fixture.mjs';
+import { running, until } from './world-fixture.mjs';
 import { marks, offset, places } from '../../src/world/shore.ts';
 
 /** The smallest phone is left to the comparison of the two builds. */
 const sizes = approved.filter(([width]) => width !== 320);
+/** The switches that both builds are given, when it is not the comparison without any. */
+const switches = process.env.HK_FEATURES?.split(',').filter(Boolean) ?? [];
 const folder = 'artifacts/world-play/compare';
 mkdirSync(folder, { recursive: true });
 /** Every value in use on visible elements, with one example each. */
@@ -144,8 +148,7 @@ async function styles() {
 /** The build that players run now, or the one that HK_RELEASED names. */
 function released() {
   const git = (...args) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 1 << 30 }).trim();
-  const named = /^Deploy ([0-9a-f]{40})$/.exec(git('log', '-1', '--format=%s', 'origin/deploy'))?.[1];
-  const commit = git('rev-parse', '--verify', (process.env.HK_RELEASED ?? named ?? 'origin/main') + '^{commit}');
+  const commit = git('rev-parse', '--verify', (process.env.HK_RELEASED ?? running(git)) + '^{commit}');
   const dir = resolve('artifacts/released', commit),
     serverBundle = dir + '/artifacts/world/main.mjs',
     webDir = dir + '/artifacts/world-web';
@@ -171,11 +174,37 @@ const agreed = {
   turn: 'The hint to turn the phone (.rotate-tip), not compared, no longer stands in front of a boss',
   still: 'With less motion, not compared, the line under a switch (.tool[aria-pressed]::after) no longer grows',
 };
+/** What players see for the first time when only the switches of the live site are on. Looked at, and meant. With
+ * `beside` it holds only for a page that has such a line now. */
+const meant = [
+  {
+    what: 'What is still missing has a line of its own, in red, and says "Cần" everywhere',
+    text: /^(Cần )?[\d.]+ (tu vi|mục tiêu|dấu)$|· Cần [\d.]+ tu vi$|^(Mục tiêu .* m|M)ở ở [\d.]+ tu vi/,
+  },
+  {
+    what: 'The marks to be worn name the page where they are taken off, and what they need takes more room',
+    page: /-merits-Nét-dấu/,
+    text: /^Đổi màu và nét vòng dưới chân\. |^Qua bài tại hình nhân$/,
+  },
+  {
+    what: 'A trial that was passed can be gone through again at the dummy',
+    page: /-Võ-cảnh/,
+    text: /^Ôn lại |^Ôn được khi |^Ôn thế \d|^Ghim hình nhân$|^· Thế cuối ở /,
+  },
+  {
+    what: 'Whoever passed a trial only at the dummy is sent to the road for it, which leaves less time for the rest',
+    page: /-Việc-kế|-map|-hud/,
+    beside: /^Thực chiến · /,
+    text: /./,
+  },
+  { what: 'The help on the map speaks of the blows of his own calling', page: /-map/, text: /^Ở Trúc Lâm, / },
+];
 /** Every text, field, picture and line on the page with its place and its looks, and what CSS draws before and after
- * it. The moving picture is left out, and what `agreed` says. */
-const inventory = (page) =>
-  page.evaluate(() => {
+ * it. The moving picture is left out, and what `agreed` says. With `whole` only the open page, down to its end. */
+const inventory = (page, whole = false) =>
+  page.evaluate((whole) => {
     const seen = [];
+    const root = (whole && document.querySelector('.world-panel')) || document.body;
     // The two builds stand at different addresses and give their files different names.
     const drawn = (value) => value.replace(/url\("?[^")]*?([\w.]+)(-[\w-]{8})?(\.\w+)"?\)/g, 'url($1$3)');
     const lines = (s) =>
@@ -201,12 +230,12 @@ const inventory = (page) =>
       if (!shape.length && s.content === '""') return [];
       return [side, s.content, s.width, s.height, s.inset, s.color, s.opacity, ...turned(s), ...shape].join(' ');
     };
-    for (const e of document.body.querySelectorAll('*')) {
+    for (const e of root.querySelectorAll('*')) {
       if (e.closest('canvas, script, style, .rotate-tip') || (e.closest('svg') && e.tagName !== 'svg')) continue;
       const b = e.getBoundingClientRect(),
         s = getComputedStyle(e);
       if (b.width < 1 || b.height < 1 || s.visibility === 'hidden') continue;
-      if (b.bottom < 0 || b.right < 0 || b.top > innerHeight || b.left > innerWidth) continue;
+      if (!whole && (b.bottom < 0 || b.right < 0 || b.top > innerHeight || b.left > innerWidth)) continue;
       const text = [...e.childNodes]
         .filter((n) => n.nodeType === 3)
         .map((n) => n.textContent)
@@ -224,14 +253,55 @@ const inventory = (page) =>
       });
     }
     return seen;
-  });
+  }, whole);
 /** No picture behind it, and nothing on its way from one place to another. */
 const plain = (page) =>
   page.addStyleTag({
     content: `canvas { visibility: hidden !important } *, ::before, ::after { animation: none !important;
       transition: none !important; caret-color: transparent !important }`,
   });
-/** Opens every page a player reaches without the new features, and keeps what is on it at each size. */
+/** One who has just begun, and one who has seen the whole lake. */
+const heroes = [
+  ['new', 'Lam Khê', { x: -3, z: 75 }, [], {}],
+  [
+    'old',
+    'Nguyệt Trúc',
+    places.forge,
+    ['shrine', 'bridge', 'bamboo', 'gate', 'ferry', 'lake', 'warden'],
+    { xp: 60000, ash: 4000, seals: 5, rootKnown: true, owned: ['link', 'sun', 'coal', 'form', 'ink'] },
+  ],
+];
+/** Those of the live site: one of each calling, before, at and behind the gates of the realms. */
+if (switches.includes('realm')) {
+  const [, , , quests, kit] = heroes[1];
+  const once = ['lesson'],
+    twice = ['lesson', 'field'];
+  const book = (passed, ...trials) => ({
+    schema: 1,
+    features: [],
+    active: false,
+    book: {
+      revision: 1,
+      inherited: 0,
+      passed,
+      trials: Object.fromEntries(
+        ['bamboo', 'rhythm', 'return'].map((id, i) => [id, { steps: trials[i] ?? [], stage: 0 }]),
+      ),
+    },
+  });
+  const calling = (id) => (switches.includes('classes') ? { calling: id } : {});
+  heroes.push(
+    ['fist', 'Tùng Khê', places.dummy, ['shrine'], { ...calling('fist'), xp: 300 }],
+    ['seal', 'Mai Khê', { x: -3, z: 75 }, quests.slice(0, 4), { ...calling('seal'), xp: 7000, ash: 900 }],
+    ['gate', 'Trúc Khê', places.shrine, quests, { ...kit, ...calling('fist'), xp: 12700, journey: book(0, once) }],
+    ['past', 'Hà Khê', places.forge, quests, { ...kit, ...calling('seal'), xp: 34000, journey: book(1, once, twice) }],
+    [
+      ...['top', 'Thu Khê', places.forge, quests],
+      { ...kit, ...calling('sword'), xp: 130000, journey: book(3, ['field'], twice, ['lesson', ...twice]) },
+    ],
+  );
+}
+/** Opens every page a player reaches with the switches that are on, and keeps what is on it at each size. */
 async function visit(label, options) {
   const pages = new Map();
   const f = await launch(options);
@@ -249,7 +319,7 @@ async function visit(label, options) {
           for (const list of document.querySelectorAll('.settings__list')) list.scrollTop = 0;
           return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
         });
-        pages.set(name + '-' + width, await inventory(p.page));
+        pages.set(name + '-' + width, await inventory(p.page, !!switches.length));
         if ([568, 844].includes(width))
           await p.page.screenshot({ path: folder + '/' + label + '-' + name + '-' + width + '.jpg', quality: 88 });
       }
@@ -262,17 +332,7 @@ async function visit(label, options) {
     await door.page.locator('.world-restore').click();
     await look(door, 'restore');
     await door.context.close();
-    // One who has just begun, and one who has seen the whole lake.
-    for (const [who, name, place, quests, hero] of [
-      ['new', 'Lam Khê', { x: -3, z: 75 }, [], {}],
-      [
-        'old',
-        'Nguyệt Trúc',
-        places.forge,
-        ['shrine', 'bridge', 'bamboo', 'gate', 'ferry', 'lake', 'warden'],
-        { xp: 60000, ash: 4000, seals: 5, rootKnown: true, owned: ['link', 'sun', 'coal', 'form', 'ink'] },
-      ],
-    ]) {
+    for (const [who, name, place, quests, hero] of heroes) {
       const guest = await f.server.create(name, place, quests);
       await sql('UPDATE world_character SET hero=hero || $1::jsonb WHERE id=$2', [hero, guest.id]);
       const p = await f.play(guest, { width: 844, height: 390 });
@@ -300,7 +360,7 @@ async function visit(label, options) {
         await enter();
         await panel.waitFor();
         const title = await panel.locator('.menu__title').innerText();
-        for (const word of ['Việc kế', 'Võ cảnh', 'Theo đuổi', 'Hồi tưởng', 'Tự săn', 'Cài đặt', 'Riêng tư']) {
+        for (const word of ['Việc kế', 'Võ cảnh', 'Lớp', 'Theo đuổi', 'Hồi tưởng', 'Tự săn', 'Cài đặt', 'Riêng tư']) {
           if (!(await panel.isVisible())) await enter();
           const next = panel.getByRole('button', { name: word, exact: true });
           if (!(await next.count()) || words.includes(word)) continue;
@@ -313,7 +373,14 @@ async function visit(label, options) {
       };
       await look(p, who + '-hud');
       await open(who + '-journal', () => p.page.locator('.rank__name').click());
-      await open(who + '-forge', () => press('Kiếm phổ'));
+      if (switches.includes('realm'))
+        await open(who + '-merits', async () => {
+          await p.page.locator('.rank__name').click();
+          await press('Võ cảnh', panel);
+          await press('Dấu ghi công', panel);
+        });
+      // Each calling has its own word for this book.
+      await open(who + '-forge', () => p.page.getByRole('button', { name: /^(Kiếm|Quyền|Trận) phổ$/ }).first().click());
       await open(who + '-party', () => press('Đồng hành'));
       await open(who + '-help', () => press('Trình đơn'));
       // The last, because choosing a place there sets where he is going, and his group hears of it a moment later.
@@ -336,6 +403,26 @@ async function twice(visit, build) {
   const both = await Promise.allSettled([visit('released', build), visit('current', {})]);
   for (const { reason } of both) if (reason) throw reason;
   return both.map(({ value }) => value);
+}
+/** Puts what is `meant` to be new aside, and gives back the pages on which there is more than that. */
+function unexplained(found) {
+  const seen = new Map();
+  const rest = found.filter(({ page, was, is }) => {
+    if (!Array.isArray(was)) return true;
+    // A line that lost what it needs is the same line, now without it.
+    const split = (e) => was.some((a) => a.text.startsWith(e.text + ' · Cần '));
+    const here = meant.filter(
+      (m) => (!m.page || m.page.test(page)) && (!m.beside || is.some((e) => m.beside.test(e.text))),
+    );
+    const why = (e) => (split(e) ? meant[0] : here.find((m) => m.text.test(e.text)));
+    const all = new Set([...was, ...is].map(why));
+    if (all.has(undefined)) return true;
+    for (const { what } of all) seen.set(what, [...(seen.get(what) ?? []), page]);
+    return false;
+  });
+  result.meant = Object.fromEntries(seen);
+  for (const [what, pages] of seen) console.log(pages.length + ' screens · ' + what);
+  return rest;
 }
 /** What the two builds do not have in common, page by page. */
 function differences(before, after, far = () => 0) {
@@ -366,10 +453,12 @@ function report(part, commit, after, found, least) {
   // Not every change that was looked at has been committed yet.
   result.changed = git('status', '--porcelain', '--', 'src', 'server', 'scripts').split('\n').filter(Boolean).length;
   result.release = commit;
+  if (switches.length) result.switches = switches;
   result.agreed = agreed;
   result.parts[part] = { screens: after.size, different: found.map((d) => d.page) };
   mkdirSync('artifacts/world-compare', { recursive: true });
-  writeFileSync('artifacts/world-compare/result.json', JSON.stringify(result, null, 1) + '\n');
+  const file = switches.length ? 'result-live.json' : 'result.json';
+  writeFileSync('artifacts/world-compare/' + file, JSON.stringify(result, null, 1) + '\n');
   writeFileSync(folder + '/' + part + '.json', JSON.stringify({ commit, pages: [...after.keys()], found }, null, 1));
   assert(after.size >= least, 'Only ' + after.size + ' screens were opened');
   for (const { page, was, is } of found.slice(0, 20)) console.log(page, JSON.stringify({ was, is }).slice(0, 600));
@@ -378,8 +467,14 @@ function report(part, commit, after, found, least) {
 async function screens() {
   const { commit, ...build } = released();
   const [before, after] = await twice(visit, build);
-  report('released', commit, after, differences(before, after), 150);
-  console.log('Without the new features ' + after.size + ' screens are those of ' + commit.slice(0, 7));
+  if (switches.length) {
+    // A line more pushes the others down and makes the box around it higher, which is no change of theirs.
+    const far = ({ text }, k) => (k === 1 || (k === 3 && text.startsWith('<')) ? Infinity : 0);
+    const found = unexplained(differences(before, after, far));
+    report('released', commit, after, found, 300);
+  } else report('released', commit, after, differences(before, after), 150);
+  const which = switches.length ? 'But for that, with ' + switches.join(' and ') + ',' : 'Without the new features';
+  console.log(which + ' ' + after.size + ' screens are those of ' + commit.slice(0, 7));
 }
 /** In a fight, before Thạch Vệ, at the gate, after death and back at the dock: what stands on the screen by then. */
 async function battles(label, options) {
@@ -474,5 +569,6 @@ async function fight() {
   report('fight', commit, after, differences(before, after, far), 36);
   console.log('In a fight and after it ' + after.size + ' screens are those of ' + commit.slice(0, 7));
 }
-const parts = { styles, released: screens, fight };
+// The first of them has to open every page there is.
+const parts = switches.length ? { released: screens, fight } : { styles, released: screens, fight };
 for (const name of process.env.HK_PARTS?.split(',') ?? Object.keys(parts)) await parts[name]();

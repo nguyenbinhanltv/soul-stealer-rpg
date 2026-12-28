@@ -18,6 +18,7 @@ try {
   const seconds = () => Math.round((performance.now() - start) / 1000);
   const log = [],
     held = new Set();
+  let session = p.epochs;
   const record = (what) => {
     const { xp, ash, version } = p.hero,
       { x, z, hp } = p.self;
@@ -26,6 +27,14 @@ try {
     console.log(JSON.stringify(data));
   };
   async function steer(dest, r = 1.3) {
+    if (session !== p.epochs) {
+      // A page that was cut off forgets which keys are down, and takes no new ones before it shows the world again.
+      session = p.epochs;
+      for (const c of held) await keys.up(c);
+      held.clear();
+      await page.locator('.hud:not([inert])').waitFor();
+      record('reconnected');
+    }
     let directions = '';
     if (dest && distance(p.self, dest) > r) {
       const x = dest.x - p.self.x,
@@ -64,11 +73,23 @@ try {
     stat = 30,
     lastHit = -1,
     lastShot = -1,
-    defeats = 0;
+    defeats = 0,
+    seen = 0,
+    quiet = 0,
+    spot = '',
+    still = 0;
   while (seconds() < 1800) {
     await wait(60);
     assert.equal(f.server.child.exitCode, null, 'World process stopped during the journey');
     const { self, frame, hero } = p;
+    // Counted in turns of this loop: a computer that stops for a while stops the page and the server as well.
+    quiet = p.frames === seen ? quiet + 1 : 0;
+    seen = p.frames;
+    assert(quiet < 500, 'The page has received nothing for half a minute');
+    const at = self && self.x + ' ' + self.z;
+    still = held.size && at === spot ? still + 1 : 0;
+    spot = at;
+    assert(still < 500, 'Stands still for half a minute with ' + [...held] + ' held down');
     if (!self || !frame) continue;
     if (seconds() >= stat) {
       record('hunt');
@@ -136,6 +157,7 @@ try {
   await q.shot('journey-restored');
   const result = {
     seconds: seconds(),
+    sessions: p.epochs,
     defeats,
     frames: p.frames,
     xp: q.hero.xp,
