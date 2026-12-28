@@ -1,6 +1,8 @@
 # Hồn Kiếm · Phần chờ duyệt sau #242 và #243
 
-Nền của nhánh `codex/world-handoff-repairs` là [`3e783ef`](https://github.com/nguyenbinhanltv/soul-stealer-rpg/commit/3e783effbca6a8ce5e5a93083bc3db6ecd32c015). Các số đo dưới đây lấy trên Mac **trước khi ghép Hub II** với PostgreSQL tạm và nhân vật giả. Đã dừng kiểm thủ công khi chốt gộp hai PR. Không coi kết quả cũ là xác nhận giao diện mới. Xem [thống kê theo mã](implementation-status.md) và [bằng chứng tích hợp](tarae-handoff.md).
+[Bản nháp #245](https://github.com/nguyenbinhanltv/soul-stealer-rpg/pull/245) đã nhận `main` đến [`1c3b972`](https://github.com/nguyenbinhanltv/soul-stealer-rpg/commit/1c3b972dbc1b0bb40c055b9d07ff2326137f0dc0). [#246](https://github.com/nguyenbinhanltv/soul-stealer-rpg/pull/246) đã sửa riêng biểu tượng mốc hồn của Hub II trên `main`.
+
+Các số đo dưới đây lấy trên Mac **trước khi ghép Hub II** với PostgreSQL tạm và nhân vật giả. Đã dừng kiểm thủ công khi chốt gộp hai PR. Không coi kết quả cũ là xác nhận giao diện mới. Xem [thống kê theo mã](implementation-status.md) và [bằng chứng tích hợp](tarae-handoff.md).
 
 ## Phạm vi và kết quả
 

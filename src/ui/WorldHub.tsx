@@ -139,7 +139,11 @@ export function Readout({
         <Meter className="hub-poise" label="Tư thế" value={(f.poise ?? 100) / 100} text={(f.poise ?? 100) + '%'} />
         <div className="hub-level">
           <span className="rank__meaning">{rank}</span>
-          <span aria-label={f.duel ? info : souls + ' hồn'}>{f.duel ? info : nextBlade ? f.souls + ' → ' + nextBlade : souls}</span>
+          <span aria-label={f.duel ? info : souls + ' hồn'}>
+            {f.duel ? info : nextBlade ? (
+              <>{f.souls} <Mark of="next" says="tới" /> {nextBlade}</>
+            ) : souls}
+          </span>
         </div>
         <Meter
           className="hub-growth"
