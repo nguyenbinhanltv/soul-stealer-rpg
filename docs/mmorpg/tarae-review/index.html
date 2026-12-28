@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="vi"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Hồn Kiếm · Ảnh thử T00–T13</title>
+<style>
+a{color:var(--blue);text-underline-offset:3px}
+*{box-sizing:border-box}
+:root{--paper:#f7eddc;--dim:#bdc6cc;--blue:#b3edff;--hair:#44515d;color:var(--paper);background:#10151d;font:16px/1.55 "Segoe UI",sans-serif}
+body{margin:0 auto;max-width:1760px;padding:clamp(14px,2.7vw,50px)}
+header{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--hair);gap:20px;padding-bottom:14px}
+header p{font-family:"Times New Roman",serif;font-size:clamp(1.25rem,4.8vw,1.8rem);white-space:nowrap;margin:0}header span{font-size:.83rem;text-align:right;color:var(--dim)}
+nav{display:flex;gap:0 16px;flex-wrap:wrap;margin:14px 0 22px}
+button{font:inherit;color:inherit;cursor:pointer;border:none;background:transparent;min-height:44px;line-height:1.4}
+nav button{padding:7px 2px;border-bottom:2px solid transparent;color:var(--dim)}
+nav button[aria-pressed=true]{border-color:var(--blue);color:var(--blue)}
+button:hover{color:white}button:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+main{position:relative}
+#count{color:var(--blue);font-size:.85rem;letter-spacing:.14em}
+h1{font-family:"Times New Roman",serif;font-size:clamp(1.7rem,3vw,2.7rem);line-height:1.22;font-weight:400;margin:6px 0}
+#story{color:var(--dim);max-width:980px;margin:0 0 18px}
+#pair{display:grid;grid-template-columns:1fr 1fr;gap:clamp(10px,1.5vw,30px);align-items:start}
+figure{margin:0;min-width:0}
+figcaption{border-top:1px solid var(--hair);font:500 1.04rem/1.4 "Segoe UI",sans-serif;padding:12px 0}
+figure+figure figcaption{color:var(--blue)}
+figure button{display:block;width:100%;background:#0b1017;padding:0;cursor:zoom-in}
+img{display:block;width:100%;object-fit:contain;max-height:65vh;min-height:100px}
+footer{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-top:24px;color:var(--dim);font-size:.9rem}
+footer button,dialog button{border:1px solid var(--hair);padding:6px 16px}
+footer p{margin:0;max-width:760px}
+dialog{background:#10151d;color:var(--paper);max-height:98dvh;max-width:98vw;border:1px solid var(--hair);padding:10px}
+dialog::backdrop{background:#05080ced}
+dialog img{width:auto;max-width:94vw;max-height:82dvh;height:auto;margin:auto}
+dialog div{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:20px}
+@media(max-width:780px){#pair{grid-template-columns:1fr}nav{gap:0 12px;margin-bottom:14px}footer{justify-content:center}footer p{order:3;text-align:center}button{font-size:.94rem}}
+</style></head>
+<body>
+<header><p>Hồn Kiếm</p><span>ẢNH THỬ T00–T13 · 28.12.2026<br><a href="t01.html">Xem riêng T01 · 11 cặp</a></span></header>
+<nav aria-label="Chọn cảnh"></nav>
+<main aria-live="polite"><div id="count"></div><h1></h1><p id="story"></p>
+<section id="pair" aria-label="Hai ảnh đối chiếu">
+<figure><figcaption></figcaption><button type="button"><img alt=""></button></figure>
+<figure><figcaption></figcaption><button type="button"><img alt=""></button></figure>
+</section></main>
+<footer><button type="button" id="prev">← Trước</button><p>Chọn ảnh để xem lớn. Dùng phím ← → để đổi cảnh. Ảnh gốc từ Chromium trên máy thử, gồm cả màn hình giả lập.</p><button type="button" id="next">Tiếp →</button></footer>
+<dialog aria-labelledby="label"><div><span id="label"></span><button type="button">Đóng · Esc</button></div><img alt=""></dialog>
+<script>
+const stories=[
+  [
+    "Quỷ Môn",
+    "Dải quét ở Ấn I",
+    "Bốn nhân vật gặp nhau tại cổng. Viền sáng báo hướng quét. Bên trái ghi công của người chơi trong nhịp hiện tại. Đây là hai góc nhìn cùng một trận với độ trễ giả lập 50 ms mỗi chiều.",
+    "images/t13-01-a.jpg",
+    "images/t13-01-b.jpg",
+    "Kiếm tu · 844×390",
+    "Trận sư · 568×320 · tắt tiếng, ảnh xám"
+  ],
+  [
+    "Đồng đội",
+    "Ai vừa gục và vì sao?",
+    "Kiếm tu đứng trong dải quét khi còn 12 HP. Trên màn hình của đồng đội, dấu × và chữ Gục xuất hiện cạnh tên Trúc. Người ngã thấy cách tránh đòn trong lần tới.",
+    "images/t13-02-a.jpg",
+    "images/t13-02-b.jpg",
+    "Trận sư nhìn tổ đội",
+    "Kiếm tu đọc cách thoát"
+  ],
+  [
+    "Phần thưởng",
+    "Bốn người cùng phá cổng",
+    "Mỗi người có công riêng. Khi kết thúc, máy chủ trả trạng thái full cho cả bốn. Phần tu vi và tro hiện ngay dưới kết quả cổng.",
+    "images/t13-03-a.jpg",
+    "images/t13-03-b.jpg",
+    "Ấn III · cùng một tổ đội",
+    "Đã phá cổng · 60 tu vi và 12 tro"
+  ],
+  [
+    "Ba ấn",
+    "Nhìn rõ số ấn trên nền xám",
+    "Cùng Ấn II trên màn ngang 568×320. Ba dấu từng chìm trên nền thanh máu đầy. Tách chúng sang cạnh thanh để thấy hai dấu đặc, một dấu rỗng và đọc trọn lời nhắc đúng nhịp. Hai lượt khác thời điểm mở khóa.",
+    "images/t13-04-a.jpg",
+    "images/t13-04-b.jpg",
+    "Trước khi tách dấu",
+    "Sau khi tách dấu"
+  ],
+  [
+    "Xoay máy",
+    "Quay lại chơi ngang",
+    "Màn hình dọc chỉ dùng để nhắc xoay. Hai thanh máu, lời trùm và thông báo lưu cửa vẫn đọc được khi xoay. Về ngang, lời nhắc biến mất và cả bốn nút trở lại trong tầm tay.",
+    "images/t13-05-a.jpg",
+    "images/t13-05-b.jpg",
+    "Lúc chuyển hướng · 320×568",
+    "Tiếp tục chơi · 568×320"
+  ],
+  [
+    "Hai lối đánh",
+    "Võ phu lao tới, Trận sư giữ vùng",
+    "Ảnh cận từ hai trận ở Bến Đèn. Dấu chân mờ đi theo cú lao của Võ phu. Trận sư giữ khoảng cách và viết Nét phù khi vòng đã ở trên đất. Mẫu nhân vật đã có trên main.",
+    "images/t13-06-a.jpg",
+    "images/t13-06-b.jpg",
+    "Võ phu · Song Kình",
+    "Trận sư · vòng Bày Trận"
+  ],
+  [
+    "Máu thấp",
+    "Khi còn 18 trên 120 HP",
+    "Hai lượt cùng chỗ trước Hình nhân. Vùng thử làm màu môi trường nhạt dần dưới 30% máu và dùng sương riêng theo mùa. Các chữ và thanh HP giữ tương phản. Ảnh chụp ở hai thời điểm khác nhau.",
+    "images/t13-07-a.jpg",
+    "images/t13-07-b.jpg",
+    "Tắt cờ vùng · Bến Đèn",
+    "Bật cờ vùng · Bến Đèn"
+  ],
+  [
+    "Hai hộ đăng",
+    "Tách máu từng trùm",
+    "Trước đây màn hình chỉ hiện máu của hộ đăng đầu tiên. Bản thử đặt tên và thanh máu của từng vệ cạnh nhau. Khiên chặn đòn thì hiện chữ và tiếng kim loại.",
+    "images/t13-08-a.jpg",
+    "images/t13-08-b.jpg",
+    "Trước T01",
+    "Bật phản hồi của T01"
+  ],
+  [
+    "Tay trái",
+    "Giữ chỗ cho cần di chuyển",
+    "Sau khi vào Điện Vọng Chuông, lời mời xác nhận hết hiệu lực. Biên nhận lưu cửa vào nằm trên cần di chuyển, nút rời ải và tên nhân vật vẫn bấm được.",
+    "images/t13-09-a.jpg",
+    "images/t13-09-b.jpg",
+    "Trước khi sửa · 568×320",
+    "Sau khi sửa · 568×320"
+  ],
+  [
+    "Bến và bảng",
+    "Biết chuyện gì đang xảy ra khi mở bảng",
+    "Thanh tổ đội giữ chỗ cho người mất mạng. Trong bảng, phần theo dõi trận cho thấy máu và hướng nguy, vì thế giới mở vẫn chạy.",
+    "images/t13-10-a.jpg",
+    "images/t13-10-b.jpg",
+    "Một đồng đội mất mạng",
+    "Máu và hướng nguy trong bảng"
+  ],
+  [
+    "Nét mực",
+    "Chọn bao nhiêu hiệu ứng đồng đội",
+    "Tắt bớt vệt chiêu của người khác để đọc vùng nguy. Hình cảnh báo được vẽ trên nét mực của chiêu.",
+    "images/t13-11-a.jpg",
+    "images/t13-11-b.jpg",
+    "Đủ hiệu ứng",
+    "Ẩn hiệu ứng phụ của đồng đội"
+  ],
+  [
+    "Trang bị",
+    "Thấy cả phần tăng và giảm trước khi đổi",
+    "Bảng so sánh giữ nguyên đơn vị của từng chỉ số. Có thể vuốt để xem phần bị giảm và bộ bị vỡ. Nút xác nhận cùng chi phí nằm ở chân bảng.",
+    "images/t13-12-a.jpg",
+    "images/t13-12-b.jpg",
+    "Xem phần bị giảm",
+    "Xem trước tại xưởng"
+  ],
+  [
+    "Thạch Vệ",
+    "Đọc quạt rồi đọc vòng",
+    "Thạch Vệ lặp quạt ở pha đầu. Khi máu xuống một nửa và đã ra ít nhất hai quạt, pha sau có thêm vòng. Viền nguy giữ đúng hình ngay trên màn hẹp.",
+    "images/t13-13-a.jpg",
+    "images/t13-13-b.jpg",
+    "Quạt 5 m",
+    "Vòng 4 m"
+  ],
+  [
+    "Trưởng bãi",
+    "Chọn người bảo hộ hay kéo từng con ra xa",
+    "Hộ Hồn che ba con cùng bãi trong 4,8 m. Mục tiêu được che chỉ nhận 35% sát thương trước khi làm tròn.",
+    "images/t13-14-a.jpg",
+    "images/t13-14-b.jpg",
+    "Bãi cũ",
+    "Bãi có Hộ Hồn"
+  ],
+  [
+    "Phục kích",
+    "Có thể vòng qua ổ phục kích",
+    "Hai quái chờ người đi vào bán kính 7 m. Bước qua ranh giới thì chúng ra mặt và có thời gian báo trước khi tấn công.",
+    "images/t13-15-a.jpg",
+    "images/t13-15-b.jpg",
+    "Nhìn thấy dấu ổ",
+    "Bước qua ranh giới"
+  ],
+  [
+    "Bia phước",
+    "Một ngã rẽ trước khi đi săn",
+    "Đứng yên ngoài giao tranh cạnh bia trong một giây. Phước kéo dài 50 giây. Né hoặc đỡ chuẩn có thể thêm hồn tạm khi đánh quái đồng.",
+    "images/t13-16-a.jpg",
+    "images/t13-16-b.jpg",
+    "Tới gần bia",
+    "Nhận Phước"
+  ],
+  [
+    "Âm thanh",
+    "Đặt nhạc riêng cho thế giới mở",
+    "Chỉ bản thử có Nhạc thế giới. Hạ mức này về 0 vẫn nghe được hiệu ứng nếu bật tiếng. Các ảnh cho thấy lựa chọn trên bảng, kết quả âm thanh được đo riêng bằng Web Audio.",
+    "images/t13-17-a.jpg",
+    "images/t13-17-b.jpg",
+    "Trước T12",
+    "Mức riêng của bản thử"
+  ],
+  [
+    "Đổi lớp",
+    "Không rã nhầm đồ đã lưu của lớp cũ",
+    "Sau khi nhân vật đổi sang Trận sư, món đã lưu ở bộ Kiếm tu được bảo vệ ở xưởng và máy chủ. PR 239 đã đưa luật này lên main. Trong vùng thử, lời từ chối của máy chủ cũng nêu tên lớp.",
+    "images/t13-18-a.jpg",
+    "images/t13-18-b.jpg",
+    "Trước khi có luật bảo vệ",
+    "Giữ món đang dùng cho Kiếm tu"
+  ]
+];
+const el=s=>document.querySelector(s);
+const gallery=Array.from(document.querySelectorAll('figure'));
+const dialog=el('dialog');
+let index=0;
+const buttons=stories.map(([name],i)=>{
+ const b=document.createElement("button");b.type='button';b.textContent=name;
+ b.onclick=()=>show(i);el("nav").append(b);return b;
+});
+function show(i){
+ index=(i+stories.length)%stories.length;
+ const s=stories[index];
+ buttons.forEach((b,j)=>b.setAttribute("aria-pressed",String(j===index)));
+ el('#count').textContent=String(index+1).padStart(2,'0')+' / '+stories.length;
+ el('h1').textContent=s[1];el('#story').textContent=s[2];
+ gallery.forEach((f,j)=>{
+ const img=f.querySelector('img');img.src=s[3+j];img.alt=s[1]+" · "+s[5+j];f.querySelector('figcaption').textContent=s[5+j];
+ const b=f.querySelector('button');b.setAttribute('aria-label','Xem lớn '+img.alt);b.onclick=()=>{el('#label').textContent=img.alt;el('dialog img').src=img.src;el('dialog img').alt=img.alt;dialog.showModal()};
+ });
+}
+el('dialog button').onclick=()=>dialog.close();el('#prev').onclick=()=>show(index-1);el('#next').onclick=()=>show(index+1);
+document.addEventListener('keydown',e=>{if(dialog.open||e.ctrlKey||e.metaKey||e.altKey)return;
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();show(index+(e.key==='ArrowRight'?1:-1));if(document.activeElement.closest('nav'))buttons[index].focus()}});
+show(0);
+</script></body></html>
