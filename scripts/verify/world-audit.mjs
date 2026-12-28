@@ -30,7 +30,7 @@ export async function checkWallets(db) {
       rows: [clock],
     } = await db.query('SELECT now() AS at');
     const { rows: events } = await db.query(`SELECT at,actor,op,changes-'users' AS changes FROM world_hall_log
-     WHERE at>=now()-interval '28 days' AND (op LIKE 'market:%' OR changes?'sales' OR changes?'adjustment') ORDER BY at,id`);
+     WHERE at>=now()-interval '28 days' AND (op LIKE 'market:%' OR op='erase' OR changes?'sales' OR changes?'adjustment') ORDER BY at,id`);
     const index = inflation(events, clock.at.getTime());
     const {
       rows: [inventory],
@@ -50,7 +50,8 @@ export async function checkWallets(db) {
       (now->'items',now->'waiting',now->'supply',now->'spent') IS DISTINCT FROM
       (last->'items',last->'waiting',last->'supply',last->'spent')) AS changed
       FROM world_character c CROSS JOIN LATERAL (SELECT c.hero#>'{journey,bench}' AS now,r.inventory AS last
-        FROM world_receipt r WHERE r.character_id=c.id AND r.inventory?'items' ORDER BY revision DESC LIMIT 1) b`);
+        FROM world_receipt r WHERE r.character_id=c.id AND r.inventory?'items' ORDER BY revision DESC LIMIT 1) b
+      WHERE NOT EXISTS (SELECT 1 FROM world_access a WHERE a.owner=c.id AND a.kind='erased')`);
     const held =
       x.sales.reduce((sum, l) => sum + (l.leader ? l.price : 0), 0) +
       x.deals.flatMap((d) => d.gifts).reduce((sum, o) => sum + o.coins + o.fee, 0);

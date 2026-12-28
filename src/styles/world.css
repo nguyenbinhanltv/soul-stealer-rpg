@@ -548,7 +548,11 @@
   font: 400 14px/1.55 var(--body);
   color: var(--text-soft);
   white-space: normal;
-  max-width: min(480px, 100%);
+  /* A line of its own. Beside the buttons it grows into the title on a phone on its side. */
+  flex: 0 0 min(480px, 100%);
+}
+.world-entry .title__start .world-entry__identity p {
+  max-width: none;
 }
 .world-entry .title__start:has(.world-entry__identity) {
   overflow-y: auto;

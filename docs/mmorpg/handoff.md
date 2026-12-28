@@ -1,8 +1,25 @@
 # Hồn Kiếm · Bàn giao phần mở rộng
 
-Nhánh `codex/mmorpg-realms` đã vào `main` ở `7f2c70e`. Phần tiếp theo nằm trên `codex/mmorpg-depth`. Mở [kế hoạch tổng](expansion-plan.md), [lộ trình E01–34, V01–06](expansion-delivery.md), [võ cảnh](realm-progression.md) và [cân bằng](expansion-balance.md). Ưu tiên R0–R1, cày lâu dài và giao diện đồng nhất. Giữ nguyên sân hồ, UE5, các worktree khác và game đang phục vụ. Không chạy thử tải, không dùng dữ liệu thật cho bài thử. Bản mở rộng đã lên K3s từ 27/12 nhưng mọi cờ vẫn tắt.
+Nhánh `codex/mmorpg-realms` vào `main` ở `7f2c70e`, `codex/mmorpg-depth` vào `main` ở `aad19ba`. Phần tiếp theo nằm trên `codex/world-accounts`. Mở [kế hoạch tổng](expansion-plan.md), [lộ trình E01–34, V01–06](expansion-delivery.md), [võ cảnh](realm-progression.md) và [cân bằng](expansion-balance.md). Ưu tiên R0–R1, cày lâu dài và giao diện đồng nhất. Giữ nguyên sân hồ, UE5, các worktree khác và game đang phục vụ. Không chạy thử tải, không dùng dữ liệu thật cho bài thử. Bản mở rộng đã lên K3s từ 27/12 nhưng mọi cờ vẫn tắt.
 
-## Điểm dừng mới nhất · 28/12/2026
+## Điểm dừng mới nhất · 28/12/2026, tối
+
+[PR 230](https://github.com/nguyenbinhanltv/soul-stealer-rpg/pull/230) đã merge thành `aad19ba` và đang chạy trên bản thật, mọi cờ vẫn tắt. Trước khi merge đã sao lưu CSDL thật, lúc đó chưa có nhân vật nào. Nhánh `codex/world-accounts` làm phần xóa kiếm sĩ và đăng nhập Google.
+
+**Chủ dự án đã chốt**
+
+| Việc | Quyết định |
+| --- | --- |
+| Giữ dữ liệu khi xóa tài khoản | 30 ngày. [Xóa gì, còn gì](operations.md#erase) |
+| Nhà cung cấp đăng nhập | Google. Chủ dự án tự tạo client, [các bước](operations.md#google) |
+| Điện thoại thật và người chơi thử | Chủ dự án tự thử |
+| Sao lưu ngoài máy chủ | Chủ dự án tự cài sau |
+
+**Đã chạy tối 28/12.** 1.684 bài không cần CSDL và 478 bài thế giới mở. Các bài `identity`, `title`, `layout`, `resume`, `boarding`, `pages`, `mobile`, `restore` trong trình duyệt. Máy cấp danh tính là giả lập, chưa thử với Google thật. Đợt rà độc lập tìm ra 11 chỗ trong phần xóa và đăng nhập, đã sửa hết.
+
+**Còn chờ.** Client Google trong cụm. Cho phép thử tải lại (E33, rồi mới tới E34). CSDL lên phiên bản 4, chỉ thêm một cột và hai chỉ mục, nên bản `aad19ba` vẫn mở được.
+
+## Mốc 28/12/2026, sáng
 
 [PR 229](https://github.com/nguyenbinhanltv/soul-stealer-rpg/pull/229) đã merge thành `7f2c70e` và đang chạy trên bản thật. `WORLD_FEATURES` chưa đặt nên người chơi chưa thấy phần mở rộng. Việc sau đó nằm trên nhánh `codex/mmorpg-depth`, worktree `../soul-stealer-rpg-realms`. Cổng 5188 và 5189 vẫn chạy từ thư mục gốc ở `dd5f9ff`, chưa đụng tới.
 
@@ -35,7 +52,7 @@ Nhánh `codex/mmorpg-realms` đã vào `main` ở `7f2c70e`. Phần tiếp theo 
 
 **Không chạy `world-drain.mjs`, `world-load.mjs`, `world-limits.mjs`.** Đó là các bài có bước thử đông người. Đêm 27/12 `world-drain.mjs` đã chạy một lần, 20 kết nối trong khoảng 6 giây trên CSDL tạm, trái với lời dặn không chạy trọn bộ `verify:world:recovery`. Từ đó không chạy lại.
 
-**Cần người khác.** Nhà cung cấp OIDC thật, điện thoại và người chơi thật, nơi sao lưu ngoài máy chủ, cho phép thử tải lại (E33, rồi mới tới E34), thời hạn giữ dữ liệu khi xóa tài khoản.
+**Cần người khác.** Xem các quyết định ở mốc trên.
 
 ## Mốc 27/12/2026, 23:00
 

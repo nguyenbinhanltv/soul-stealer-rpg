@@ -120,13 +120,14 @@ describe('the start button in a menu', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   /** What reaches an open menu that offers one primary button. */
-  function start(className: string) {
+  function start(className: string, inside = '') {
     const pad = new FakePad();
     const seen: string[] = [];
     const menu = Object.assign(new EventTarget(), {
       contains: () => false,
       matches: (selector: string) => className.split(' ').includes(selector.slice(1)),
-      querySelector: (selector: string) => (selector === '.button--primary' ? { click: () => seen.push('commit') } : null),
+      querySelector: (selector: string) =>
+        ['.button--primary', inside].includes(selector) ? { click: () => seen.push('commit') } : null,
       click: () => seen.push('click'),
     });
     menu.addEventListener('keydown', (event) => seen.push((event as KeyboardEvent).key));
@@ -167,5 +168,9 @@ describe('the start button in a menu', () => {
 
   it('still answers the one question of a sheet that cannot be closed', () => {
     expect(start('menu settings world-panel')).toEqual(['commit']);
+  });
+
+  it('never deletes a fighter', () => {
+    expect(start('menu title world-entry', '[data-erase]')).toEqual([]);
   });
 });

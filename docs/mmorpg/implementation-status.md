@@ -1,6 +1,6 @@
 # Hồn Kiếm · Trạng thái triển khai thực tế
 
-Cập nhật 28/12/2026, nhánh `codex/mmorpg-depth`. Đọc cùng [bàn giao](handoff.md) và [tiêu chí](expansion-delivery.md).
+Cập nhật 28/12/2026, nhánh `codex/world-accounts`. Đọc cùng [bàn giao](handoff.md) và [tiêu chí](expansion-delivery.md).
 
 **Đã đối chiếu từng dòng tiêu chí.** 399 tiêu chí của E01–34, V01–06, T01–16 và phần giao diện được đối chiếu với mã và bài thử. Trước nhánh này 165 tiêu chí đạt, nay 293. Phần còn lại hoặc thiếu một mảnh, hoặc chưa có bài thử, hoặc cần người và thiết bị thật.
 
@@ -29,7 +29,7 @@ Bảng này chặt hơn bảng 27/12. E04, E05, E12–14 và E18 từng ghi DONE
 | E06 | PARTIAL | Ôn lại bài chỉ hiện lời nhắc, chưa cho tập lại |
 | E07 | PARTIAL | Chỉ tự đi tới điểm cố định, chưa đi tới người đang di chuyển |
 | E08 | PARTIAL | Nhịp 10 phút vẫn có 62% số buổi không có mốc mới. Chưa có người chơi thật |
-| E09 | BLOCKED | Nhà cung cấp OIDC thật. Yêu cầu xóa tài khoản chờ thời hạn giữ dữ liệu |
+| E09 | BLOCKED | Client Google do chủ dự án tạo, rồi thử liên kết và thu hồi trên thiết bị thật. Xóa kiếm sĩ sau 30 ngày đã làm, qua với máy cấp danh tính giả lập |
 | E10, E11 | DONE | |
 | E12 | PARTIAL | Thử khắc miễn phí ở hình nhân, nét mực riêng của +9. Giới hạn 12% và 10% mới được đo, chưa có bài báo lỗi khi vượt |
 | E13 | PARTIAL | Thời gian hồi chưa hiện ngay tại điểm thu hái |
@@ -98,6 +98,15 @@ Bảng này chặt hơn bảng 27/12. E04, E05, E12–14 và E18 từng ghi DONE
 | Hướng đi trên hồ | Trên bờ bảo qua hồ, qua hồ lại bảo về bến | `src/world/route.ts` |
 | Tắt cờ khi trang đang mở | Bốn trang từng làm trắng cả màn hình. Nay hiện "đang tạm nghỉ" | `src/ui/WorldAdventure.tsx` |
 | Trang trong thế giới mở | Chữ trên nút xác nhận trùng màu nền, giá gõ cho một lô hiện sang lô khác, bảng chỉ số che kiếm sĩ trên màn nhỏ | `src/ui/WorldSheet.tsx`, `parts/Confirm.tsx`, `src/styles/world.css` |
+
+## Xóa kiếm sĩ và đăng nhập Google, 28/12
+
+| Phần | Nay | Tệp |
+| --- | --- | --- |
+| Xóa kiếm sĩ | Đăng nhập lại đúng tài khoản, rời bến ngay, chờ 30 ngày, vào lại là giữ được. Hết hạn thì xóa dữ liệu riêng, các sổ chung giữ bút toán nhưng không còn tên | `server/world/erase.ts`, `store.ts`, `main.ts` |
+| Google | Google không nhận `prompt=login` mà cổng đang gửi, nên đăng nhập thật sẽ hỏng. Nay gửi `select_account`. Có lệnh lưu client vào cụm, nút ẩn khi chưa có client | `server/world/identity.ts`, `scripts/k3s.sh`, `deploy/k3s/app.yaml` |
+| Nút Start của tay cầm | Ở màn xác nhận xóa, Start bấm thẳng nút xóa. Nay phải chọn đúng nút | `src/engine/input.ts` |
+| Màn xác nhận trên máy ngang | Chữ xác nhận tài khoản đè lên dòng phụ đề ở khổ 568×320 | `src/styles/world.css` |
 
 ## Mô phỏng một năm
 

@@ -236,7 +236,9 @@ export class InputController {
     // A page of the open world may be asking about a price, so there this button only closes, as its hint says.
     if (pad.pressed('east') || (pad.pressed('start') && menu.matches('.world-page'))) send('Escape');
     else if (pad.pressed('south')) target.click();
-    else if (pad.pressed('start')) menu.querySelector<HTMLElement>('.button--primary')?.click();
+    // Deleting a fighter takes the button itself.
+    else if (pad.pressed('start') && !menu.querySelector('[data-erase]'))
+      menu.querySelector<HTMLElement>('.button--primary')?.click();
   }
 
   /** Lets a blow be felt in the hand, by a gamepad or by the glass. Not every browser can. */

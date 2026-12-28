@@ -257,6 +257,51 @@ try {
   assert.equal((await get(twice[1].cookie)).name, 'Sen');
   const made = await db.connection.query(`SELECT count(*)::int AS n FROM world_character WHERE hero->>'name'='Sen'`);
   assert.equal(made.rows[0].n, 1);
+  // A guest deletes the fighter with the session alone, is out of the world at once and can still come back.
+  const guestHere = await s.connect({ cookie: found.cookie });
+  const asked = await s.session({ action: 'erase' }, found.cookie);
+  assert.equal(asked.status, 200);
+  assert(Math.abs(asked.body.leaving - Date.now() - 30 * 86400000) < 60000);
+  await until(() => guestHere.ws.readyState === 3, 'still in the world after asking to be erased');
+  assert.equal((await get(found.cookie)).leaving, asked.body.leaving);
+  assert.equal((await s.session({ action: 'continue' }, found.cookie)).status, 409);
+  assert.equal((await s.session({ action: 'link' }, found.cookie)).status, 409);
+  assert.equal((await s.session({ action: 'keep' }, found.cookie)).body.name, 'Vân');
+  assert.equal((await get(found.cookie)).leaving, undefined);
+  assert.equal((await s.connect({ cookie: found.cookie })).hero.name, 'Vân');
+  assert.equal((await s.session({ action: 'erase' })).status, 401);
+  // A linked fighter needs its owner to sign in again. Another account, or a sign-in made for playing, proves nothing.
+  const erase = async (who, cookie = two.cookie) => {
+    const start = await s.session({ action: 'erase' }, cookie);
+    assert.equal(start.status, 200);
+    assert.equal(start.body.leaving, undefined);
+    sub = who;
+    const { headers } = await fetch(start.body.url, { redirect: 'manual' });
+    const next = new URL(headers.get('location'));
+    await fetch(s.api + next.pathname + next.search, { redirect: 'manual', headers: { cookie: start.cookie } });
+    return cookie + '; ' + start.cookie;
+  };
+  const stranger = await erase('brook');
+  const refusal = await get(stranger);
+  assert.equal(refusal.pending, undefined);
+  assert.match(refusal.note, /tài khoản khác/);
+  assert((await s.session({ action: 'erase' }, stranger)).body.url);
+  sub = 'river';
+  const playing = await login();
+  assert((await s.session({ action: 'erase' }, two.cookie + '; ' + playing.key)).body.url);
+  assert.equal((await get(two.cookie)).leaving, undefined);
+  const owner = await erase('river');
+  assert.deepEqual([(await get(owner)).pending.erase, (await get(owner)).pending.current.name], [true, 'Thiều']);
+  assert.equal((await s.session({ action: 'confirm' }, owner)).status, 409);
+  const parting = await s.session({ action: 'erase' }, owner);
+  assert.equal(parting.body.leaving, (await get(two.cookie)).leaving);
+  // From another device the account leads to the same waiting fighter, and keeping it needs nothing more.
+  const third = await (await login()).confirm();
+  assert.equal(third.body.leaving, parting.body.leaving);
+  assert.equal((await s.session({ action: 'keep' }, third.cookie)).status, 200);
+  assert.equal((await get(two.cookie)).leaving, undefined);
+  sub = 'brook';
+
   p = await f.play(null, { touch: true, width: 844, height: 390 });
   const page = p.page;
   page.setDefaultTimeout(7000);
@@ -293,9 +338,89 @@ try {
   await wait(650);
   await p.shot('identity-devices');
   assert.equal(p.hero.name, 'Diệp');
+  const fits = async (name, target) => {
+    // A phone that plays is in full screen, and that window cannot be given another size.
+    await page.evaluate(() => document.fullscreenElement && document.exitFullscreen());
+    await wait(300);
+    for (const [width, height] of [
+      [320, 568],
+      [568, 320],
+      [844, 390],
+    ]) {
+      await page.setViewportSize({ width, height });
+      await wait(450);
+      // Somebody who turns the phone scrolls back to the question. The question and both answers fit at once.
+      await page.locator(target).evaluate((e) => e.scrollIntoView({ block: 'end' }));
+      await p.shot(name + '-' + width);
+      const out = await page.locator(target).evaluate((e) => {
+        const r = e.getBoundingClientRect();
+        return e.scrollWidth > e.clientWidth + 3 || r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1;
+      });
+      assert(!out, name + ' does not fit at ' + width);
+    }
+  };
+  const pad = () => {
+    window.pad = {
+      connected: true,
+      id: 'fixture',
+      mapping: 'standard',
+      axes: [0, 0, 0, 0],
+      buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })),
+    };
+    Object.defineProperty(navigator, 'getGamepads', { value: () => [window.pad], configurable: true });
+  };
+  await page.addInitScript(pad);
+  const start = async () => {
+    await wait(700);
+    for (const pressed of [true, false]) {
+      await page.evaluate((pressed) => (window.pad.buttons[9] = { pressed, value: +pressed }), pressed);
+      await wait(250);
+    }
+  };
+  await page.getByRole('button', { name: 'Xóa kiếm sĩ', exact: true }).tap();
+  await page.getByRole('button', { name: 'Đăng nhập để xóa' }).waitFor();
+  await fits('erase-ask', '.world-confirm');
+  await page.getByRole('button', { name: 'Đăng nhập để xóa' }).tap();
+  await page.getByRole('button', { name: 'Xóa Diệp' }).waitFor();
+  await fits('erase-confirm', '.world-entry form');
+  // A key pressed on the page deletes nobody, nor does the button of a gamepad that means going on everywhere else.
+  await page.keyboard.press('Enter');
+  await start();
+  await wait(400);
+  // The proof has run out by the time they decide. The owner signs in again and is asked again, nothing is lost silently.
+  await page.context().clearCookies({ name: 'hk_login' });
+  await Promise.all([page.waitForEvent('load'), page.getByRole('button', { name: 'Xóa Diệp' }).tap()]);
+  await page.getByRole('button', { name: 'Xóa Diệp' }).waitFor();
+  const { rows: waiting } = await db.connection.query('SELECT count(*)::int AS n FROM world_character WHERE erase_at IS NOT NULL');
+  assert.equal(waiting[0].n, 0);
+  await page.getByRole('button', { name: 'Xóa Diệp' }).tap();
+  await page.getByRole('button', { name: 'Giữ lại Diệp' }).waitFor();
+  await page.getByText(/^Diệp sẽ bị xóa ngày \d+\/\d+\/\d{4}\.$/).waitFor();
+  await fits('erase-waiting', '.world-entry form');
+  await page.reload();
+  await page.getByRole('button', { name: 'Giữ lại Diệp' }).waitFor();
+  await start();
+  await page.getByRole('button', { name: 'Tiếp tục' }).waitFor();
+  await page.getByText('Đã giữ lại Diệp.').waitFor();
+  await page.getByRole('button', { name: 'Tiếp tục' }).tap();
+  await page.locator('.rank__name').waitFor();
+  // A guest without a code is told that changing over is for good.
+  const { cookie: lone } = await s.session({ name: 'Mận', invite });
+  assert.equal((await s.session({ action: 'erase' }, lone)).status, 200);
+  await page.context().addCookies([
+    { name: 'hk_world', value: lone.split('=')[1], domain: '127.0.0.1', path: '/world', httpOnly: true, sameSite: 'Strict' },
+  ]);
+  await page.reload();
+  await page.getByRole('button', { name: 'Dùng kiếm sĩ khác' }).tap();
+  await page.getByText(/chỉ còn mã khôi phục/).waitFor();
+  await fits('erase-parting', '.world-entry form');
+  await page.getByRole('button', { name: 'Vẫn đổi' }).tap();
+  await page.getByLabel('Tên kiếm sĩ').waitFor();
+  assert.equal((await get(lone)).name, null);
   console.log(
     'Signed OIDC, code + PKCE, link race, replay, wrong nonce, provider down, whole guest kept, guest conflict, ' +
-      'cancelled and changed browser, restore invalidation, lost replies, invite, devices and browser OK',
+      'cancelled and changed browser, restore invalidation, lost replies, invite, devices, ' +
+      'asking to be erased, keeping, wrong account and browser OK',
   );
 } catch (e) {
   await p?.shot('identity-stopped').catch(() => {});

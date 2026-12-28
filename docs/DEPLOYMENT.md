@@ -29,6 +29,17 @@ The manifest provisions a dedicated single-instance PostgreSQL 18 cluster on 5 G
 
 The cluster and leaderboard claim are protected from Argo CD pruning. Rolling back to the previous two-image release removes world access but keeps the database. This single-node setup still needs an off-host backup and a tested restore before a wider launch. Keep the database when rotating invitations. Replace only the invitation Secret through the cluster's secret management process, then restart the world from Argo CD. Existing characters retain their sessions.
 
+### Sign-in with Google
+
+The manifest names Google as the provider and reads the client from the Secret `soul-stealer-rpg-world-google`, which is optional. Without it the sign-in stays hidden and guests play as before. The owner makes the client in the Google console and stores it with one command. [Steps, limits and what deletion keeps](mmorpg/operations.md#google).
+
+```sh
+bash scripts/k3s.sh google <client file>   # checks the file, stores the Secret, restarts the world
+bash scripts/k3s.sh google --off           # hides the sign-in again
+```
+
+The client file holds a secret. Never put it in this repository.
+
 ### From this computer
 
 ```sh
@@ -84,7 +95,8 @@ To move the game to another domain, point a DNS record for it at the cluster and
 
 | File | What it is for |
 |---|---|
-| `deploy/k3s/app.yaml` | The Ingress, once under `tls` and once under `rules` |
+| `deploy/k3s/app.yaml` | Both Ingresses, each once under `tls` and once under `rules`, and `WORLD_ORIGIN` |
+| Google console | The authorized redirect URI of the client |
 | `scripts/k3s.sh` | `DOMAIN`, the address that is checked after a deployment |
 | `package.json`, `README.md`, `docs/` | Links |
 

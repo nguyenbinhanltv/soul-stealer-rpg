@@ -2,9 +2,15 @@ import * as oidc from 'openid-client';
 import { digest, secret, type Identity } from './accounts';
 import { requireRule } from '../../src/world/rules';
 
-type Start = { until: number; from: string; session: string; nonce: string; state: string; verifier: string };
-type Proof = { until: number; session: string; who: Identity; expected?: string | null };
+/** `erase` proves that whoever asks to delete a fighter has just come back from the provider. It opens nothing. */
+type Start = { until: number; from: string; session: string; nonce: string; state: string; verifier: string; erase: boolean };
+type Proof = { until: number; session: string; who: Identity; expected?: string | null; erase: boolean };
 const lifetime = 10 * 60 * 1000;
+const here = (u: URL) => ['localhost', '127.0.0.1'].includes(u.hostname);
+/** Google refuses a `prompt` outside its own list, where 'login' is missing, and asks for a second scope beside openid.
+ * https://developers.google.com/identity/openid-connect/reference
+ * `profile` is the one without an address. Nothing but the subject is read from the answer. */
+const google = 'accounts.google.com';
 const local = (u: URL) => u.protocol === 'http:' && u.hostname === '127.0.0.1';
 /** Only an opaque Lax cookie crosses the authorization redirect. Playing cookies stay Strict.
  * Both maps are short-lived, single-use, local to the gateway owning the world. */
@@ -25,10 +31,15 @@ export class SignIn {
     if (!issuer || !id || !secret) return;
     const url = new URL(issuer);
     this.test = local(url) && local(new URL(origin)) && env.WORLD_OIDC_LOOPBACK_TEST === '1';
-    if (!this.test && (url.protocol !== 'https:' || new URL(origin).protocol !== 'https:')) return;
+    // A provider allows http only for this computer, and there it lets the owner try the real one before a release.
+    const at = new URL(origin);
+    if (!this.test && (url.protocol !== 'https:' || (at.protocol !== 'https:' && !here(at)))) return;
     if (url.username || url.password || url.hash || url.search) return;
     this.issuer = url;
     this.label = env.WORLD_OIDC_LABEL?.slice(0, 32) || url.hostname;
+  }
+  private get google() {
+    return this.issuer?.hostname === google;
   }
   private client() {
     requireRule(this.issuer, 'Chưa mở đăng nhập');
@@ -46,7 +57,7 @@ export class SignIn {
     for (const table of [this.pending, this.approved])
       for (const [k, v] of table) if (v.until <= Date.now()) table.delete(k);
   }
-  async begin(cookie: string, from = '') {
+  async begin(cookie: string, from = '', erase = false) {
     this.prune();
     const mine = [...this.pending.values()].filter((s) => s.from === from).length;
     requireRule(mine < 40, 'Quá nhiều yêu cầu đăng nhập');
@@ -58,16 +69,17 @@ export class SignIn {
     const url = oidc.buildAuthorizationUrl(cfg, {
       redirect_uri: this.callback,
       response_type: 'code',
-      scope: 'openid',
+      scope: this.google ? 'openid profile' : 'openid',
       state,
       nonce,
       code_challenge_method: 'S256',
       code_challenge: await oidc.calculatePKCECodeChallenge(verifier),
-      prompt: 'login',
+      prompt: this.google ? 'select_account' : 'login',
     });
     requireRule(url.protocol === 'https:' || (this.test && local(url)), 'Địa chỉ đăng nhập chưa sẵn sàng');
     const key = secret();
-    this.pending.set(digest(key), { until: Date.now() + lifetime, from, session: digest(cookie), state, nonce, verifier });
+    const session = digest(cookie);
+    this.pending.set(digest(key), { until: Date.now() + lifetime, from, session, state, nonce, verifier, erase });
     return { key, url: url.href };
   }
   async complete(cookie: string, url: URL) {
@@ -90,7 +102,8 @@ export class SignIn {
       claims?.sub && claims.iss && claims.sub.length <= 255 && start.until > Date.now(),
       'Không tìm thấy danh tính',
     );
-    this.approved.set(key, { until: start.until, session: start.session, who: { issuer: claims.iss, subject: claims.sub } });
+    const { until, session, erase } = start;
+    this.approved.set(key, { until, session, erase, who: { issuer: claims.iss, subject: claims.sub } });
   }
   proof(key: string, session: string) {
     this.prune();

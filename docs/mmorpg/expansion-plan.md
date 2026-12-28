@@ -339,7 +339,7 @@ Thứ tự làm ở E09, trước kho đồ có giá trị và giao dịch. Đ�
 | Chỉ còn mã cũ | Dùng quy trình khôi phục khách một lần trước rồi mới liên kết. Nếu đã liên kết, mã khách cũ vô hiệu, sử dụng khôi phục từ nhà cung cấp |
 | Máy khác đang chơi | Xem thiết bị và lần dùng gần nhất. **Tiếp quản phiên** thay đổi chủ có xác nhận. **Đăng xuất thiết bị** thu hồi phiên đó. Phiên bị thu hồi không thể đặt giá hoặc đổi bộ |
 | Mất thiết bị hoặc nhà cung cấp lỗi | Tự quản lý thiết bị đã liên kết, khôi phục qua nhà cung cấp hoặc quy trình hỗ trợ có kiểm toán. Không xác lập chủ sở hữu chỉ từ tên, ảnh chụp hay email trùng. Lỗi đăng nhập không ghi đè nhân vật khách |
-| Yêu cầu xóa | Xác thực lại, thông báo phần dữ liệu bị ảnh hưởng, chờ thanh toán và bàn giao quyền bang, cho hủy trong thời gian chờ. Ẩn định danh ở các sổ cần giữ. Chốt thời hạn lưu và quy trình hỗ trợ trước mở rộng |
+| Yêu cầu xóa | Xác thực lại, thông báo phần dữ liệu bị ảnh hưởng, chờ thanh toán và bàn giao quyền bang, cho hủy trong thời gian chờ. Ẩn định danh ở các sổ cần giữ. Chờ 30 ngày, chốt ngày 28/12/2026. [Cách làm và phần còn lại](operations.md#erase) |
 
 **Ràng buộc kỹ thuật.** Dùng thư viện OIDC duy trì tích cực với Authorization Code và PKCE S256. Cặp `issuer + subject` là định danh ngoài, tách khỏi tên hiển thị. Kiểm tra issuer, audience, chữ ký, hạn, state, nonce và URL trả về cố định. Vé liên kết một lần gắn phiên khách và đích ban đầu. Lưu trạng thái chuyển hướng riêng ở máy chủ để xử lý trình duyệt quay về từ nhà cung cấp khi cookie chơi có `SameSite=Strict`. Kết thúc liên kết bằng xác nhận cùng nguồn, kiểm tra lại cookie khách ban đầu và khóa định danh. Xem [OpenID Connect Core, mục 5.7](https://openid.net/specs/openid-connect-core-1_0.html#ClaimStability) và [RFC 9700](https://www.rfc-editor.org/rfc/rfc9700.html#section-2.1).
 
@@ -353,7 +353,7 @@ Sau khi giao dịch thành công, giữ UUID nhân vật, xoay phiên, đóng so
 
 | Quyết định còn mở | Mặc định lập kế hoạch | Khi nào cần đổi |
 | --- | --- | --- |
-| Nhà cung cấp tài khoản và hỗ trợ | Một nhà cung cấp OIDC, giữ đường khách và công cụ lấy lại quyền | Trước E09 kiểm tra trả về trên thiết bị thật, thu hồi phiên và khôi phục tài khoản. Chưa đạt thì chưa cho liên kết thật |
+| Nhà cung cấp tài khoản và hỗ trợ | Google, chốt ngày 28/12/2026. Giữ đường khách | Trước E09 kiểm tra trả về trên thiết bị thật, thu hồi phiên và khôi phục tài khoản. Chưa đạt thì chưa cho liên kết thật |
 | Thời gian tự săn | Chuyến mặc định 20 phút, 360 XP tối đa trong 24 giờ trượt | E18 so lợi ích, tỷ lệ giành quái và thời gian chờ bãi. Giảm hạn mức nếu chơi tay bị thiệt |
 | Tiến bộ dài hạn | Giữ một võ cảnh và nhiều lối học. Ải ở 12.000, 33.000 và 108.000 tu vi | E08, E32 và [C01–C10](realm-progression.md#tests) phân biệt đủ tu vi với đã qua bài, chủ động hoãn với mắc kẹt |
 | Tốc độ rèn | Đủ vật liệu thì thành công, trần +9, tự làm đủ hai món | E12–14 so số chuyến và mức thiếu với mô hình. Chỉnh giá về sau theo phiên bản, giữ quyền đã chốt |

@@ -11,6 +11,8 @@
 #   scripts/k3s.sh status      what is running
 #   scripts/k3s.sh check       check the running version, inside the cluster and on the domain
 #   scripts/k3s.sh release <commit>  only point the branch at a commit's image; CI uses this
+#   scripts/k3s.sh google <file>  open the sign-in with the client file from the Google console;
+#                              with --off it is hidden again, and whoever is linked cannot sign in anew
 #   scripts/k3s.sh kubeconfig <file | -> [--server https://<address>:6443]
 #                              add the cluster to this computer's kubeconfig as context "k3s";
 #                              --server replaces the loopback address in k3s's own file
@@ -30,7 +32,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 say() { printf '%s\n' "$*"; }
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
-usage() { sed -n '2,19p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
+usage() { sed -n '2,21p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
 
 TEMP=''
 FORWARD=''
@@ -334,6 +336,45 @@ rollback() {
   status
 }
 
+# --- Sign-in ------------------------------------------------------------------------
+
+# The secret goes from the file to the cluster through a pipe: not into the arguments of a program, not onto the screen.
+google() {
+  local file="${1:-}" name="$APP-world-google"
+  if [ "$file" != --off ]; then
+    [ -f "$file" ] || die 'give the JSON file that the Google console offers after making the client'
+    TEMP="$(mktemp -d)"
+    (umask 077; node -e '
+      const { readFileSync } = require("node:fs");
+      const [file, name, back] = process.argv.slice(1);
+      const stop = (why) => { console.error("error: " + why); process.exit(1); };
+      let web;
+      try { ({ web } = JSON.parse(readFileSync(file, "utf8"))); } catch { stop("this is not a JSON file"); }
+      if (!web) stop("this client is not of the type Web application");
+      if (!/\.apps\.googleusercontent\.com$/.test(web.client_id ?? "") || !web.client_secret) stop("the client id or its secret is missing");
+      // Google shows the secret only once, so this file stays the right one when the address is added later.
+      if (!web.redirect_uris?.includes(back)) console.error("     This file was made without the address below. Add it to the authorized redirect URIs of the client. The file stays valid.\n     " + back);
+      const data = { WORLD_OIDC_CLIENT_ID: web.client_id, WORLD_OIDC_SECRET: web.client_secret };
+      console.log(JSON.stringify({ apiVersion: "v1", kind: "Secret", metadata: { name }, stringData: data }));
+    ' "$file" "$name" "https://$DOMAIN/world/identity/return" >"$TEMP/secret") || exit 1
+  fi
+  need_access
+  has_world || die 'this release has no open world'
+  if [ "$file" = --off ]; then
+    kube -n "$NAMESPACE" delete secret "$name" --ignore-not-found
+  else
+    # Server-side, so that the secret is not copied into an annotation.
+    kube -n "$NAMESPACE" apply --server-side --force-conflicts -f - <"$TEMP/secret" >/dev/null
+    say "ok   stored the client in the secret $name. Delete the file you downloaded"
+  fi
+  kube -n "$NAMESPACE" rollout restart deployment/"$APP-world"
+  kube --request-timeout=0 -n "$NAMESPACE" rollout status deployment/"$APP-world" --timeout=180s
+  curl -fsS --retry 5 --retry-all-errors --max-time 20 "https://$DOMAIN/world/session" | node -e '
+    const s = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+    console.log(s.provider ? "ok   players can sign in with " + s.provider : "     sign-in is hidden");
+  '
+}
+
 status() {
   need_access
   kube -n argocd get applications.argoproj.io "$APP"
@@ -346,6 +387,7 @@ case "${1:-}" in
   deploy) shift; deploy "$@" ;;
   rollback) shift; rollback "$@" ;;
   release) [ $# -eq 2 ] || usage 2; release "$2" ;;
+  google) [ $# -eq 2 ] || usage 2; google "$2" ;;
   status) status ;;
   check) need_access; check_service; check_domain ;;
   -h|--help|help) usage ;;
