@@ -114,6 +114,8 @@ export class WorldCast {
 /** The ronin stands in for anybody whose model is still on its way, and has neither a rush nor a circle to draw. */
 const instead: Partial<Record<string, Clip>> = { rush: 'thrust', inscribe: 'cast' };
 function clipOf(anim: string, has: (clip: string) => boolean) {
+  if (anim === 'field_sweep') return 'cleave_windup';
+  if (anim === 'field_quake') return 'art_windup';
   const clip = anim in thirds ? thirds[anim as keyof typeof thirds] : anim;
   return has(clip) ? clip : (instead[anim] ?? 'idle');
 }
@@ -122,6 +124,8 @@ const tilt = new Quaternion();
 const across = new Vector3(1, 0, 0);
 
 export class WorldActor {
+  /** The fraction actually applied to the skeleton this frame. */
+  progress = 0;
   readonly body: Body;
   readonly model: Model;
   private readonly local?: { motion: RoninMotion; shade: Shade; outfit?: Outfit; ghosts: Afterimages };
@@ -248,6 +252,7 @@ export class WorldActor {
       this.until = a.until;
     } else this.elapsed += dt;
     const progress = Math.min(1, Math.max(this.elapsed, this.duration - (a.until - tick) / HZ) / this.duration);
+    this.progress = progress;
     if (local) {
       this.restoreBow();
       const { motion, shade, outfit, ghosts } = local;

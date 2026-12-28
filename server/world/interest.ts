@@ -1,11 +1,11 @@
+import { current, type Hero } from '../../src/world/build';
 import { wornFinery } from '../../src/world/market';
 import { heritage } from '../../src/world/heritage';
 import { huntView } from './autoHunt';
 import { animals, companionTip, grade, type AnimalRow } from '../../src/world/animals';
-import { pack, type Compact, type Frame, type Effect, type Signal } from '../../src/world/protocol';
+import { HZ, pack, type Compact, type Frame, type Effect, type Signal } from '../../src/world/protocol';
 import { lookOf } from '../../src/world/looks';
-import type { Hero } from '../../src/world/build';
-import { distance } from '../../src/world/shore';
+import { camps, distance } from '../../src/world/shore';
 import type { Fighter } from '../../src/world/hits';
 import type { Zone } from '../../src/world/zone';
 
@@ -48,8 +48,13 @@ export class Interest {
     const herd: AnimalRow[] = [],
       stable = animals(p.hero);
     const aimed: string[] = [];
+    let ambushes: number[] | undefined;
     for (const unit of [...zone.people.values(), ...zone.mobs.values(), ...zone.spectators.values()]) {
-      if ('respawn' in unit && !zone.visible(unit)) continue;
+      if ('respawn' in unit && !zone.visible(unit)) {
+        const i = unit.hp && !unit.awake ? zone.grounds?.nests.get(unit.id) : undefined;
+        if (i !== undefined && !ambushes?.includes(i) && distance(p, camps[i]) <= 24) (ambushes ??= []).push(i);
+        continue;
+      }
       const d = distance(p, unit);
       if (d > 64) continue;
       if ('target' in unit && unit.kind === 'wisp' && unit.warn > t && unit.target === p.id) aimed.push(unit.id);
@@ -73,11 +78,32 @@ export class Interest {
       const old = this.previous.get(unit.id);
       if (!full && old && d > 32 && this.frameCount % (limited ? 6 : 3) !== 0 && !unit.warn) continue;
       const packed = pack(unit, 'hero' in unit ? lookFor(unit.hero) : 0);
+      if (zone.areaPreview && 'hero' in unit && !zone.opposed) {
+        const { charm } = current(unit.hero);
+        const weapon = unit.weapon ?? 'reed';
+        if (weapon !== 'reed' || charm === 'coal' || charm === 'pearl') {
+          packed[13] = unit.calling ?? 'sword';
+          packed[14] = weapon;
+          if (charm === 'coal' || charm === 'pearl') {
+            packed[15] ??= 0;
+            packed[16] = charm;
+          }
+        }
+      }
+      if (zone.areaPreview && 'respawn' in unit) {
+        if (zone.grounds?.captains.has(unit.id)) packed[10] = 'leader';
+        else if (zone.guarded(unit)) packed[10] = 'covered';
+        const reaction = zone.reactions.at(unit, t);
+        if (reaction) {
+          packed[7] = reaction.anim;
+          packed[8] = reaction.until;
+        }
+      }
       if (zone.spectators.has(unit.id)) packed[11] = 0;
       // What is worn stands at the end of a row, which gets shorter when it is put away.
       if (full || !old || old.length !== packed.length || packed.some((v, i) => v !== old[i])) {
         const slot = this.slots.get(unit.id) ?? this.cursor++;
-        if (!old || [6, 9, 10, 13, 14, 15].some((i) => old[i] !== packed[i])) {
+        if (!old || [6, 9, 10, 13, 14, 15, 16].some((i) => old[i] !== packed[i])) {
           this.slots.set(unit.id, slot);
           slots.push(slot);
           actors.push(packed);
@@ -102,6 +128,10 @@ export class Interest {
       full,
       ack,
       area: zone.area,
+      ...(zone.areaPreview && { areaPreview: true }),
+      ...(zone.areaPreview && ack && !zone.challenge && !zone.opposed && !p.walk && !p.trip &&
+        !p.mounted && (p.input.x || p.input.z) && p.anim === 'run' && t - p.lastInput <= 15 &&
+        { walkAge: t - p.lastInput }),
       winter: zone.winter,
       iceOpen: zone.iceOpen || p.hero.quests.includes('lake'),
       camps: zone.activeCamps,
@@ -131,13 +161,20 @@ export class Interest {
           ? { x: p.artState.ward.x, z: p.artState.ward.z, left: p.artState.ward.until - t }
           : undefined,
       dead: p.dead ? Math.max(1, p.dead - t) : 0,
+      ...(zone.areaPreview && p.dead && p.fallen && { fallen: p.fallen }),
       combat: p.combat > t,
       guard: p.focus,
       still: Math.max(0, p.still - t),
       turn: p.artState.turn >= t ? p.artState.turn - t + 1 : undefined,
-      chase: p.artState.chase >= t ? p.artState.chase - t + 1 : undefined,
+      chase: p.artState.chase >= t && (!zone.areaPreview || zone.canChase(p)) ? p.artState.chase - t + 1 : undefined,
+      ...(zone.areaPreview && p.noTargetUntil > t && { noTarget: true as const }),
+      ...(zone.areaPreview && p.rebated && p.cast > t && t - p.lastRebate < 45 && { refund: p.rebated }),
       dash: Math.max(0, p.dash - t),
       cast: Math.max(0, p.cast - t),
+      ...(zone.grounds && !zone.challenge && !zone.opposed && {
+        ...(p.blessing > t && { blessing: Math.ceil((p.blessing - t) / HZ) }),
+        ...(ambushes && { ambushes }),
+      }),
       souls: p.souls,
       shards: zone.gate.shards,
       held: p.train > t,

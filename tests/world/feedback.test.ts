@@ -1,0 +1,44 @@
+import { expect, it } from 'vitest';
+import { HOSTILE_COLOR, SLASH_COLOR, SOUL_COLOR, setWarning } from '../../src/render/palette';
+import { flashColor, answerText, healthDrain } from '../../src/render/worldFeedback';
+import type { Effect } from '../../src/world/protocol';
+
+const hit: Effect = { type: 'hit', amount: 3, x: 0, z: 0 };
+const parry: Effect = { type: 'parry', x: 0, z: 0 };
+
+it('keeps the dynamic warning light for hurt and uses slash light for a confirmed hit', () => {
+  try {
+    for (const color of ['vermilion', 'yellow'] as const) {
+      setWarning(color);
+      expect(flashColor(hit, true)).toBe(SLASH_COLOR);
+      expect(flashColor({ ...hit, hurt: true }, true)).toBe(HOSTILE_COLOR);
+      expect(flashColor(hit, false)).toBe(HOSTILE_COLOR);
+      expect(flashColor(parry, true)).toBe(SOUL_COLOR);
+    }
+  } finally {
+    setWarning('vermilion');
+  }
+});
+
+it('keeps guard, counter, ice and dodge distinct and localizes the answer to each calling', () => {
+  expect(answerText(parry, false)).toBe('ĐỠ');
+  expect(answerText(parry, true)).toBe('');
+  expect(answerText({ ...parry, evaded: true }, true)).toBe('NÉ');
+  expect(answerText({ ...parry, amount: 0 }, true)).toBe('ĐỠ');
+  for (const [by, label] of [['sword', 'PHẢN KIẾM'], ['fist', 'PHẢN QUYỀN'], ['seal', 'PHẢN PHÙ']] as const)
+    expect(answerText({ ...parry, amount: 1, by }, true)).toBe(label);
+  expect(answerText({ ...parry, type: 'shield' }, true)).toBe('KHIÊN');
+});
+
+it('drains color continuously below 30% of current max HP and retains the existing death treatment', () => {
+  for (const max of [105, 120, 140, 300]) {
+    const drain = (fraction: number) => healthDrain(max * fraction, max, false, true);
+    expect(drain(1)).toBe(0);
+    expect(drain(.30)).toBeCloseTo(0);
+    expect(drain(.299)).toBeGreaterThan(0);
+    expect(drain(.15)).toBeCloseTo(.21);
+    expect(drain(0)).toBeCloseTo(.42);
+    expect(healthDrain(1, max, false, false)).toBe(0);
+    for (const preview of [false, true]) expect(healthDrain(0, max, true, preview)).toBe(.85);
+  }
+});

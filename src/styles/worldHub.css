@@ -1471,3 +1471,29 @@
   width: 58%;
   height: 58%;
 }
+
+/* The two returning blades use the space of the sword badge on the preview shore. */
+.world .hub-seals .hub-blades,
+.world .hub-seals .hub-blade {
+  display: flex;
+  padding: 0;
+  background: none;
+}
+.world .hub-blades .hub-blade .icon {
+  width: 11px;
+  height: 17px;
+}
+.world .hub-blades .slot--away {
+  opacity: 0.4;
+}
+.world .hub-blades .slot--returning {
+  color: var(--soul);
+  transform: rotate(180deg);
+}
+.world[data-preview='true'] .hub-team button {
+  background: linear-gradient(90deg, rgb(var(--ink) / 0.78), rgb(var(--ink) / 0.86));
+  color: var(--text);
+}
+.world[data-preview='true'] .hub-team button[data-danger='true'] {
+  color: rgb(var(--danger-text));
+}

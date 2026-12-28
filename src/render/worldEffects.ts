@@ -1,4 +1,7 @@
 import { Color, Vector3, type Object3D } from 'three';
+import type { Strength } from '../engine/settings';
+import type { TelegraphState } from '../game/types';
+import { WorldInk, inkFor, shareFor } from './worldInk';
 import { BLADES, SLASH } from '../game/config';
 import type { Effect } from '../world/protocol';
 import { array, moves } from '../world/callings';
@@ -7,7 +10,7 @@ import { Arcs } from './vfx/arcs';
 import { Glints } from './vfx/glints';
 import { Marks } from './vfx/marks';
 import { RIBBON, Ribbons, RUNG } from './vfx/ribbons';
-import { COLORS, SOUL_DEEP } from './vfx/shading';
+import { COLORS, INK, SOUL_DEEP } from './vfx/shading';
 import { Sparks, type SparkRecipe } from './vfx/sparks';
 import { shapeSwing, SWINGS } from './vfx/swings';
 import type { PondContext } from './world/water';
@@ -30,6 +33,11 @@ const sparks: SparkRecipe = {
   glow: 1.55,
   cover: 0.42,
 };
+const residue: SparkRecipe = {
+  ...sparks, kind: 'blot', life: [0.28, 0.54], speed: [0.2, 1.6], size: [0.035, 0.09],
+  scatter: 0.4, lift: [0.35, 0.9], gravity: 2.5, glow: 0, cover: 0.78,
+};
+const ash: SparkRecipe = { ...residue, kind: 'mote', gravity: -0.8, size: [0.01, 0.03], glow: 0.32 };
 const up = new Vector3(0, 1, 0);
 /** How far a cut is drawn. The line to `to` is as long as the blow of the one who strikes. */
 const reachOf = (e: Point, to: Point) => (SLASH.range * distance(e, to)) / (moves.sword.reach - 0.2);
@@ -68,6 +76,18 @@ export class WorldEffects {
   /** Whether his own finishing cut leaves a stroke of ink. */
   pure = false;
   private readonly stroke: InkStroke;
+  private ink?: WorldInk;
+  private mode?: Strength;
+  setField(mode?: Strength) {
+    if (mode === this.mode) return;
+    this.mode = mode;
+    this.fists.field = this.seals.field = !!mode;
+    if (mode) this.ink ??= new WorldInk(this.ctx, { ...this.ctx.env.uniforms, ...this.uniforms });
+    else {
+      this.ink?.dispose();
+      this.ink = undefined;
+    }
+  }
   constructor(
     private readonly ctx: PondContext,
     private readonly light: { readonly flash: number },
@@ -88,6 +108,7 @@ export class WorldEffects {
     for (const f of this.flights) this.release(f);
     this.flights.length = 0;
     this.seals.clear();
+    this.ink?.reset();
     this.now += 2;
     this.sparks.setTime(this.now);
     this.tracks.clear();
@@ -119,7 +140,9 @@ export class WorldEffects {
       const d = distance(e, self);
       if (d > 19 || (e.remote && e.type === 'soul')) continue;
       const close = d < 4,
-        visibility = e.remote ? 0.32 : 1;
+        visibility = shareFor(e, this.mode);
+      if (!visibility) continue;
+      this.ink?.hit(e, this.now);
       const fist = e.by === 'fist',
         seal = e.by === 'seal';
       if (e.type === 'ascend') ascend(e, this.now, visibility, { lights: this.lights, marks: this.marks, sparks: this.sparks, flash: this.light.flash });
@@ -128,8 +151,8 @@ export class WorldEffects {
       if (e.type === 'pulse') this.seals.pulse(e, this.now, visibility);
       if (e.type === 'fade') this.seals.fade(e, this.now, visibility);
       if (e.type === 'cast' && seal) this.seals.place(e, this.now, visibility);
-      if (e.type === 'swing' && e.by && cuts++ < 6) this[fist ? 'fists' : 'seals'].strike(e, this.now, visibility);
-      else if (e.type === 'swing' && e.to && !e.by && cuts++ < 6) {
+      if (e.type === 'swing' && e.by && !e.hostile && cuts++ < 6) this[fist ? 'fists' : 'seals'].strike(e, this.now, visibility);
+      else if (e.type === 'swing' && e.to && (!e.by || e.hostile) && cuts++ < 6) {
         const combo = e.amount === 3 ? 2 : e.amount === 2 ? 1 : 0;
         const swing = SWINGS[combo],
           duration = SLASH.duration[combo];
@@ -142,7 +165,7 @@ export class WorldEffects {
         if (e.form === 'wide') Object.assign(arc, { roll: -0.03, from: -1.62, to: 3.95 });
         arc.at.set(e.x, 1.08, e.z);
         arc.facing = toward(e, e.to);
-        arc.tint.copy(COLORS.soul);
+        arc.tint.copy(this.mode ? inkFor(e) : COLORS.soul);
         arc.power *= visibility * (d < 0.85 ? 1 : close ? 0.62 : 0.35) * (0.55 + 0.45 * this.light.flash);
       }
       // It is the trace of a blade. Fists and brushes have a finish of their own.
@@ -166,7 +189,7 @@ export class WorldEffects {
         const parry = e.type === 'parry',
           gone = e.type === 'death',
           hit = e.type === 'hit';
-        const tint = hit ? (e.hurt ? COLORS.hostile : COLORS.slash) : COLORS.soul;
+        const tint = this.mode ? inkFor(e) : hit ? (e.hurt ? COLORS.hostile : COLORS.slash) : COLORS.soul;
         if (this.light.flash) {
           const light = this.lights.add(
             parry && !e.by ? 'star' : 'halo',
@@ -193,6 +216,10 @@ export class WorldEffects {
             this.light.flash * visibility,
           );
         }
+        if (gone && e.amount) {
+          this.sparks.burst(residue, 7, e.x, 0.54, e.z, 0, 1, 0, INK, 1, 0, 0.15);
+          this.sparks.burst(ash, 12, e.x, 0.47, e.z, 0, 1, 0, COLORS.soul, 1, 0.12, 0.26);
+        }
         if (fist && parry) this.fists.block(e, this.now, visibility);
         if (fist && e.type === 'heal' && !e.remote) this.fists.mend(e, this.now);
         if (seal && parry) this.seals.block(e, this.now, visibility);
@@ -216,7 +243,7 @@ export class WorldEffects {
       dz = end.z - e.z,
       span = Math.max(0.1, Math.hypot(dx, dz));
     const soul = e.type === 'soul',
-      tint = e.type === 'bolt' ? COLORS.hostile : COLORS.soul;
+      tint = this.mode ? inkFor(e) : e.type === 'bolt' ? COLORS.hostile : COLORS.soul;
     const at = this.rung,
       curve = soul ? 1.1 : 0.4;
     const side = f.sway * Math.min(1, span * 0.42);
@@ -225,10 +252,12 @@ export class WorldEffects {
       seed: f.seed,
       tint,
       fades: soul ? SOUL_DEEP : tint,
-      strength: e.remote ? 0.4 : steel ? 1.4 : 1,
+      strength: e.hostile ? 1 : e.remote ? (this.mode ? shareFor(e, this.mode) : 0.4) : steel ? 1.4 : 1,
     };
     const segments = 10;
-    if (!this.ribbons.fits(segments + 3)) return;
+    const brush = steel && this.ink && (!e.remote || e.hostile);
+    const ribbons = brush && this.ink ? this.ink.trail(look) : this.ribbons;
+    if (!ribbons.fits(segments + 3)) return;
     for (let i = 0; i <= segments; i++) {
       const age = i / segments,
         s = Math.max(0, t - age * Math.min(1, 0.18 / f.life));
@@ -256,10 +285,14 @@ export class WorldEffects {
       at[6] = z - (dx / span) * width;
       at[RUNG.age] = age;
       at[RUNG.along] = s * span;
-      if (!i) this.ribbons.pinch(at);
-      this.ribbons.rung(at, look);
+      if (brush) {
+        at[RUNG.ink] = 1 - age;
+        this.ink?.clear.veil(at, 0.55);
+      }
+      if (!i) ribbons.pinch(at);
+      ribbons.rung(at, look);
     }
-    this.ribbons.pinch(at);
+    ribbons.pinch(at);
     if (!steel) this.lights.draw('halo', this.body, 0.33, 0, tint, 1.2, 0.3, 0.4);
   }
   /** Metres around him in which a warning ends the stroke of ink. */
@@ -274,8 +307,8 @@ export class WorldEffects {
   held(ward: Point) {
     this.seals.held(ward, this.now);
   }
-  /** `warned`: a warning lies where his own cut goes. */
-  draw(dt: number, warned = false) {
+  /** Keep the finishing stroke out of warnings, even when the trial ink is off. */
+  draw(dt: number, player: Point, fields: readonly TelegraphState[], danger: boolean, warned = false) {
     const { camera, renderer, env } = this.ctx;
     const u = this.uniforms;
     this.now += dt;
@@ -284,6 +317,7 @@ export class WorldEffects {
     u.uKey.value.copy(env.palette.key).multiplyScalar(env.palette.keyIntensity / Math.PI);
     u.uHemi.value.copy(env.palette.hemiSky).multiplyScalar(env.palette.hemiIntensity);
     this.sparks.setTime(this.now);
+    this.ink?.begin(dt, this.now, player, fields, danger);
     let halos = 0;
     for (let i = this.flights.length - 1; i >= 0; i--) {
       const f = this.flights[i],
@@ -298,6 +332,7 @@ export class WorldEffects {
     this.lights.flush(this.now);
     this.marks.flush(this.now);
     this.ribbons.flush();
+    this.ink?.flush();
     this.sparks.flush();
     this.tracks.draw(this.now);
     this.stroke.draw(this.now, camera.position, warned);
@@ -310,6 +345,7 @@ export class WorldEffects {
     this.lights.dispose();
     this.marks.dispose();
     this.ribbons.dispose();
+    this.ink?.dispose();
     this.tracks.dispose();
     this.stroke.dispose();
   }

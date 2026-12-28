@@ -3,7 +3,7 @@ import { blocked } from '../../src/world/community';
 import {
   allowed,
   court,
-  expeditions,
+  readyPrompt,
   isNext,
   again,
   ticketFor,
@@ -155,7 +155,7 @@ export class Rooms {
   private vote(q: Queue) {
     q.search = false;
     q.end = this.z.t + 30 * HZ;
-    for (const id of q.members) this.notify(id, expeditions[q.kind].name + ' · Mở Đồng hành để xác nhận');
+    for (const id of q.members) this.notify(id, readyPrompt(q.kind));
   }
   private launch(q: Queue) {
     const members = [...q.members],
@@ -184,7 +184,7 @@ export class Rooms {
       expires: Math.max(...owners.map((id) => held(id)?.expires ?? now + ticketHours * 3600000)),
     };
     const guests = members.filter((id) => !owners.includes(id));
-    const room = new Encounter(ticket, this.z.t, guests);
+    const room = new Encounter(ticket, this.z.t, guests, this.z.areaPreview);
     this.rooms.add(room);
     for (const [i, id] of members.entries()) {
       const c = this.actors.get(id)!,
@@ -290,7 +290,7 @@ export class Rooms {
     for (const who of members) {
       this.queues.set(who, group);
       group.since.set(who, this.z.t);
-      if (who !== id) this.notify(who, expeditions[kind].name + ' · Mở Đồng hành để xác nhận');
+      if (who !== id) this.notify(who, readyPrompt(kind));
     }
     if (search && group.members.length === 4) this.vote(group);
     if (mode === 'solo') this.launch(group);

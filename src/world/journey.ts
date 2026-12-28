@@ -98,8 +98,8 @@ export function unlock(h: Hero, flags: Feature[], inherited: number) {
   if (enabled(h, 'pets')) h.journey!.stable ??= newStable();
   if (enabled(h, 'arts')) h.journey!.arts ??= newArts();
 }
-/** `winter` and `iceOpen` come from the region. A page may leave them out. */
-export type Site = Point & { area: Area; winter?: boolean; iceOpen?: boolean };
+/** The owning region supplies terrain and the trial switch at command time. */
+export type Site = Point & { area: Area; winter?: boolean; iceOpen?: boolean; areaPreview?: true };
 export type FieldEvent = {
   id: string;
   source: string;

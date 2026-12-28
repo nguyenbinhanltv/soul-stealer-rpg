@@ -9,7 +9,10 @@ import { parseArgs } from 'node:util';
 import { isMainThread, parentPort, Worker } from 'node:worker_threads';
 import { createServer } from 'vite';
 
-const { values } = parseArgs({ options: { seeds: { type: 'string', default: '101' } } });
+const { values } = parseArgs({ options: {
+  seeds: { type: 'string', default: '101' },
+  preview: { type: 'boolean', default: false },
+} });
 const seeds = Number(values.seeds);
 // Below forty the median still jumps by more than the arts change it.
 assert(Number.isInteger(seeds) && seeds > 40 && seeds <= 400);
@@ -59,16 +62,18 @@ function dice(seed) {
   let state = seed;
   return () => (state = (Math.imul(1664525, state) + 1013904223) >>> 0) / 2 ** 32;
 }
-function hero({ art, alternate }, habit, { level, tones = {} }, outfit = outfits[0]) {
+function hero({ art, alternate }, habit, { level, tones = {} }, outfit = outfits[0], calling) {
   const h = freshHero('An');
-  unlock(h, shared, 0);
+  if (calling) h.calling = calling;
+  const enabled = calling ? [...features] : shared;
+  unlock(h, enabled, 0);
   h.quests.push('warden', 'lake', 'kiln', 'test-slash');
   h.xp = 108000;
   h.rootKnown = true;
   h.owned = Object.keys(recipes);
   h.mastery = { slash: 960, pierce: 960, crush: 960 };
   Object.assign(h.presets[0], { pair: ['slash', 'pierce'], ...outfit, ...habit });
-  unlock(h, shared, 0);
+  unlock(h, enabled, 0);
   const { bench, book, arts: b } = h.journey;
   book.passed = 3;
   for (const item of bench.items) item.level = level;
@@ -78,7 +83,7 @@ function hero({ art, alternate }, habit, { level, tones = {} }, outfit = outfits
   }
   Object.assign(b, { lessons: { body: 3, breath: 5, ward: 3 }, alternate: [...arts.paths], bonds: ['slash'] });
   b.kits[0] = { art, alternate, bond: 'slash' };
-  assert.equal(arts.equippedArt(h)?.art ?? 'none', art);
+  if (!calling) assert.equal(arts.equippedArt(h)?.art ?? 'none', art);
   return h;
 }
 
@@ -151,7 +156,7 @@ function steer(z, p, set, random) {
 /** Lays the scene out and says what is still to be done there: enemies to fell, or a lantern to bring home. */
 function stage({ area = 'shore', at, post, alone, lay, escort }, set, own, random) {
   if (escort) {
-    const pupil = { id: 'u', name: 'An', latency: 0, auto: true },
+    const pupil = { id: 'u', name: 'An', latency: 0, auto: true, areaPreview: values.preview },
       s = new Lantern(pupil, 1000, set.art, own);
     // Nobody stands on the same spot at the start.
     Object.assign(s.p, offset(s.p, random() * 6.28, random() * 1.5));
@@ -168,7 +173,7 @@ function stage({ area = 'shore', at, post, alone, lay, escort }, set, own, rando
       },
     };
   }
-  const z = new Zone(area, 'builds');
+  const z = new Zone(area, 'builds', values.preview);
   z.mobs.clear();
   z.t = 1000;
   const p = z.join('u', own, at(random));
@@ -275,6 +280,18 @@ if (!isMainThread) {
   // The rest of this file is for the main thread.
   await new Promise(() => {});
 }
+// Check both variants and the empty slot with the real class restrictions
+// before measuring the isolated effect of each art on a shared baseline.
+for (const [calling, own] of [['sword', 'breath'], ['fist', 'body'], ['seal', 'ward']]) {
+  for (const set of sets) {
+    const h = hero(set, habits[0], gears[0], outfits[0], calling);
+    const kit = arts.equippedArt(h);
+    assert.equal(kit?.art ?? 'none', set.art === own ? own : 'none', calling + ' / ' + set.name);
+    if (kit) assert.equal(kit.alternate, set.alternate);
+  }
+}
+console.log('Class ownership checked. Comparing independent arts on one sword fighter with classes disabled.');
+
 const crew = Array.from({ length: Math.max(1, Math.min(8, availableParallelism() - 1)) }, () => {
   const worker = new Worker(new URL(import.meta.url), { argv: process.argv.slice(2) });
   worker.on('error', (e) => {
@@ -452,7 +469,8 @@ console.table(
 for (const worker of crew) worker.terminate();
 console.log(Math.round((performance.now() - begun) / 1000) + ' s');
 mkdirSync('artifacts/world-play', { recursive: true });
-writeFileSync('artifacts/world-play/builds.json', JSON.stringify({ seeds, rows, raised, lines }, null, 1));
+const report = values.preview ? 'builds-preview' : 'builds';
+writeFileSync('artifacts/world-play/' + report + '.json', JSON.stringify({ seeds, preview: values.preview, rows, raised, lines }, null, 1));
 
 for (const { scene, outfit, faster, all } of raised)
   for (const [gain, how] of [

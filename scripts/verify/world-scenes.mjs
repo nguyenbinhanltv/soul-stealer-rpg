@@ -62,7 +62,7 @@ try {
       await wait(800);
       await b.shot(mode + '-journal');
     } else if (mode === 'gate') {
-      await until(() => b.frame.gate.phase === 'fight', 'Gate did not wake up', 25000);
+      await until(() => b.frame.gate.phase === 'fight', 'Gate did not wake up', b.frame.areaPreview ? 40000 : 25000);
       await wait(360);
       await b.shot('gate-fight');
     } else if (mode === 'return') {

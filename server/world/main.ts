@@ -35,7 +35,7 @@ async function gateway() {
   };
   const store = new WorldStore(WORLD_DB, fail, process.env.WORLD_FEATURES, process.env.WORLD_PREVIEW_IDS);
   await store.open();
-  const game = new WorldGame(store, fail, Number(WORLD_LIMIT), forkRegion);
+  const game = new WorldGame(store, fail, Number(WORLD_LIMIT), forkRegion, process.env.WORLD_AREA_PREVIEW);
   await game.open();
   const signIn = new SignIn(origin);
   store.signIn = !!signIn.label;

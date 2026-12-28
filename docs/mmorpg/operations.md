@@ -97,6 +97,10 @@ HK_BROWSER=webkit node scripts/verify/world-layout.mjs
 HK_INVITED=1 HK_BROWSER=webkit node scripts/verify/world-layout.mjs
 ```
 
+**Thử riêng một vùng trên máy phát triển.** Để trống `WORLD_AREA_PREVIEW` thì các vùng chạy như cũ. Dùng `WORLD_AREA_PREVIEW=shore`, `WORLD_AREA_PREVIEW=lake` hoặc `WORLD_AREA_PREVIEW=shore,lake` khi khởi động máy chủ thử. Một tên lạ, `all` hoặc một mục rỗng sẽ tắt cả danh sách. Cờ độc lập với `WORLD_FEATURES`. Mọi người trong vùng và phòng riêng của vùng dùng cùng thiết lập. Khi qua thuyền sẽ theo vùng đích. Muốn tắt, bỏ biến rồi khởi động lại máy chủ thử. Cờ không lưu trong checkpoint hoặc nhân vật.
+
+Bộ thử trình duyệt chạy máy chủ cục bộ nhận biến này. Ví dụ `WORLD_AREA_PREVIEW=shore pnpm verify:world:profile --participants=4 --seconds=30 --log=areas-shore` ghi `areaPreview` đọc từ khung thật. Ở Quỷ Môn, với n người, p95 lệnh vẽ mỗi khung phải ≤ `110 + 4n` ở `medium` và ≤ `70 + ceil(2,5n)` ở `low`. Lượt ngắn cũng trả mã lỗi nếu vượt `drawBudget`. Từ 300 giây còn kiểm p95 thời gian khung 20/33,3 ms. [Căn cứ và giới hạn phép đo](tarae-plan.md#trước-và-sau).
+
 Các lần đo trình duyệt lưu ở `artifacts/world-play/`. Dùng tên báo cáo riêng cho mỗi lần thử. Tránh chạy thêm bài nặng khi đo thời gian. Trình duyệt mô phỏng cảm ứng trên máy tính chỉ kiểm tra bố cục và điều khiển. Vẫn cần đo trên điện thoại thật. Nếu Playwright chưa có WebKit, chạy `pnpm exec playwright install webkit` hoặc đặt `HK_WEBKIT` bằng đường dẫn đến tệp thực thi WebKit của Playwright đã cài.
 
 **Đo độ trễ đỡ đòn.** Chạy trình duyệt và hai tiến trình vùng trên cùng máy. Công cụ dùng kênh điều khiển trình duyệt để ghép `performance.now()` với đồng hồ đơn điệu của máy chủ. Trước lúc thử và sau mỗi 20 đòn, lấy mẫu có thời gian khứ hồi thấp nhất trong chín mẫu. Lượt đo trượt nếu biên sai số ước tính `clockError` hoặc độ trôi lớn nhất `clockDrift` vượt 1 ms, hoặc có phản hồi trước khi va chạm. Độ trễ mô phỏng chỉ áp dụng cho WebSocket của trò chơi. Các mốc bổ sung chỉ có trong bản dựng đo.

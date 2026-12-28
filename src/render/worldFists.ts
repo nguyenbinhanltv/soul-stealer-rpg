@@ -1,3 +1,4 @@
+import { FAMILY_COLORS } from './palette';
 import { Color, Vector3 } from 'three';
 import type { Family } from '../world/build';
 import { crestHue } from '../world/merits';
@@ -61,6 +62,7 @@ export type Stance = {
 
 /** What a fist fighter does. Every blow has a shape of its own, so that colour only has to tell the three systems apart. */
 export class WorldFists {
+  field = false;
   constructor(
     private readonly arcs: Arcs,
     private readonly lights: Glints,
@@ -183,13 +185,13 @@ export class WorldFists {
       far = distance(e, e.to),
       power = share * (0.5 + 0.5 * this.light.flash);
     for (const side of [-0.24, 0.24])
-      this.streak('comet', now, 0.36, beside(e, face, -0.2, side), beside(e, face, far + 0.3, side), 0.15, AIR, 1.2 * power, 1.05, 1.2);
+      this.streak('comet', now, 0.36, beside(e, face, -0.2, side), beside(e, face, far + 0.3, side), 0.15, e.hostile ? COLORS.hostile : AIR, 1.2 * power, 1.05, 1.2);
     const middle = offset(e, face, far / 2),
       wake = this.marks.add('wake', now, 0.7, middle.x, middle.z, 0.42);
     wake.yaw = face;
     wake.length = far / 2 + 0.4;
     wake.stroke = 0.3;
-    wake.tint.copy(AIR);
+    wake.tint.copy(e.hostile ? COLORS.hostile : AIR);
     wake.power = 0.5 * power;
     wake.cover = 0.25;
     const count = Math.ceil(far);
@@ -203,7 +205,7 @@ export class WorldFists {
   palm(e: Effect, now: number, share: number) {
     const at = e.to ?? e,
       family = e.family ?? 'slash',
-      tint = PALMS[family],
+      tint = e.hostile ? COLORS.hostile : this.field ? FAMILY_COLORS[family] : PALMS[family],
       tier = Math.min(3, Math.max(1, e.amount ?? 1)),
       size = 0.88 + 0.12 * tier,
       face = e.to ? toward(e, e.to) : 0,

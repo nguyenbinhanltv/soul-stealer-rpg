@@ -273,6 +273,10 @@ const parts = {
     });
     const { page, panel } = p;
     assert(await page.evaluate(() => window.__HON_KIEM__.world.calm.matches), 'The picture did not hear of it');
+    // Also check the idle gauge. In a fight an unchanging value can hide a transition.
+    const blade = page.locator('.world .hub-poise .meter__fill');
+    await blade.waitFor({ state: 'attached' });
+    assert.equal(await blade.evaluate((e) => getComputedStyle(e).transitionDuration), '0s');
     for (const code of ['KeyR', 'KeyQ', 'KeyX', 'Escape']) {
       await page.keyboard.press(code);
       await panel.waitFor();
@@ -289,6 +293,7 @@ const parts = {
     assert.deepEqual(moved, [], 'These still move');
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     assert.equal(await page.evaluate(() => window.__HON_KIEM__.world.calm.matches), false);
+    assert.equal(await blade.evaluate((e) => getComputedStyle(e).transitionProperty), 'transform');
     console.log('With less motion ' + seen.length + ' kinds of fading and nothing that moves: ' + seen.join(', '));
   },
 

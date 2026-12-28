@@ -7,6 +7,7 @@ import { WorldChange } from '../../src/ui/WorldChange';
 import { WorldCommunity } from '../../src/ui/WorldCommunity';
 import { WorldHeritage } from '../../src/ui/WorldHeritage';
 import { WorldJournal } from '../../src/ui/WorldJournal';
+import { Forge } from '../../src/ui/WorldPanels';
 import { Sheet } from '../../src/ui/WorldSheet';
 import { WorldStable } from '../../src/ui/WorldStable';
 import { WorldStory } from '../../src/ui/WorldStory';
@@ -229,6 +230,43 @@ it('shows what the forge takes with a drawn arrow that a screen reader can say',
     Array(3).fill(['next', 'img', 'thành']),
   );
   expect(p.text(foot)).toBe('Tro 800  776 · Tinh thạch 191  189Phôi 5  4 (4 khóa)Xác nhậnQuay lại');
+});
+
+it('keeps a trial forge quote at the foot and drops it on combat, departure, or a changed hero', async () => {
+  const p = await open((props) => h(Forge, { ...props, open: nothing, tab: 'Trang bị', setTab: nothing }), ({ hero, self, frame }) => {
+    Object.assign(hero, { xp: 480, ash: 60, rootKnown: true, owned: ['link'] });
+    Object.assign(self, places.forge);
+    frame.areaPreview = true;
+  });
+  const foot = p.find('world-foot')!;
+  const price = () => p.press('60 tro');
+  await price();
+  expect(p.text(foot)).toContain('Nhật kiếm · 60 tro');
+  expect(p.text(foot)).toContain('Xác nhậnGiữ đồ');
+  expect(document.activeElement).toBe(p.button('Giữ đồ'));
+  await p.press('Giữ đồ');
+  for (const change of [
+    () => p.hero.version++,
+    () => Object.assign(p.props.frame, { combat: true }),
+    () => Object.assign(p.props.self, places.shrine),
+  ]) {
+    await price();
+    expect(p.find('world-compare')).toBeDefined();
+    await p.settle(change);
+    expect(p.text(foot)).toBe('');
+    expect(p.find('world-compare')).toBeUndefined();
+    await p.settle(() => {
+      p.props.frame.combat = false;
+      Object.assign(p.props.self, places.forge);
+    });
+  }
+  expect(p.props.send).not.toHaveBeenCalled();
+  await price();
+  await p.press('Xác nhận');
+  await price();
+  expect(p.props.send).toHaveBeenCalledExactlyOnceWith('sun');
+  expect(p.find('world-compare')).toBeUndefined();
+  expect(p.hero.ash).toBe(60);
 });
 
 it('says which other calling still wears a piece, and does not offer to melt it', async () => {

@@ -1,3 +1,4 @@
+import { PLAYER } from '../game/config';
 import { current, recipes, type Hero, type Recipe } from './build';
 import { enabled } from './journey';
 import { agenda } from './agenda';
@@ -41,7 +42,7 @@ export function progressHint(h: Hero) {
 }
 
 /** A confirmed monster camp is a better destination than the nearest empty one. */
-export function hunt(f: Pick<Frame, 'camps'>, self: Point) {
+export function hunt(f: Pick<Frame, 'camps' | 'campWait' | 'areaPreview'>, self: Point) {
   let near = Infinity;
   let id = '';
   for (const i of f.camps) {
@@ -50,6 +51,22 @@ export function hunt(f: Pick<Frame, 'camps'>, self: Point) {
     if (d < near) {
       near = d;
       id = 'camp' + i;
+    }
+  }
+  // Only consider expected returns on long walks. A live target wins within
+  // one second of the estimate. Do not point a player back onto a spawn.
+  if (f.areaPreview && f.campWait && near > PLAYER.speed * 15) {
+    for (const [i, wait] of f.campWait.entries()) {
+      if (!wait || !camps[i]) continue;
+      const d = distance(self, camps[i]);
+      // On a completely empty trail, a longer return is useful only if the
+      // walk itself covers the wait. Never divert from a live camp for it.
+      if (wait > 8 && (f.camps.length || wait * PLAYER.speed > d)) continue;
+      const cost = Math.max(d, wait * PLAYER.speed) + PLAYER.speed;
+      if (d > 4.5 && cost < near) {
+        near = cost;
+        id = 'camp' + i;
+      }
     }
   }
   return id;
@@ -119,10 +136,11 @@ export function quest(h: Hero, f: Frame, self: Point, now = Date.now()): Destina
       : ['dummy', 'Tập ' + gate.name + ' ở bến'];
   }
   const nearby = hunt(f, self);
+  const returning = f.areaPreview && nearby && f.campWait?.[Number(nearby.slice(4))];
   const farm: Destination = nearby
     ? [
         nearby,
-        h.xp < 40
+        returning ? 'Bãi sắp hồi · khoảng ' + returning + ' giây' : h.xp < 40
           ? 'Hạ quái · ' + h.xp + '/40' + unit(h)
           : 'Tích ' + Math.min(h.ash, 36) + '/36 tro · ' + Math.min(h.xp, 180) + '/180' + unit(h),
       ]

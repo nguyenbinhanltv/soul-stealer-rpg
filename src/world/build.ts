@@ -126,6 +126,9 @@ export type Reward = {
   camp?: number;
   family?: Family;
   untouched?: boolean;
+  cleanVersion?: 2;
+  /** Gate loss. Same fixed amount as a late win, without any other credit. */
+  consolation?: true;
 };
 
 export const guideWeek = (at: number) => Math.floor(at / 604800000);
@@ -176,9 +179,10 @@ export function grant(h: Hero, r: Reward, random = Math.random) {
   }
   if (r.family && r.kind !== 'late') h.mastery[r.family] += full ? 12 : 1;
   if (r.kind === 'gate' && h.quests.includes('bamboo')) flag(h, 'gate');
-  const flawless = r.kind === 'boss' && r.untouched && !h.quests.includes('warden-clean');
+  const distinction = r.cleanVersion === 2 ? 'warden-clean-v2' : 'warden-clean';
+  const flawless = r.kind === 'boss' && r.untouched && !h.quests.includes(distinction);
   if (r.kind === 'boss') flag(h, 'warden');
-  if (flawless) flag(h, 'warden-clean');
+  if (flawless) flag(h, distinction);
   if (r.pet && h.journey?.active && h.journey.features.includes('pets') && h.journey.stable?.owned.includes(r.pet))
     h.journey.stable.trips[r.pet]++;
   h.xp += xp;
@@ -198,7 +202,7 @@ export function grant(h: Hero, r: Reward, random = Math.random) {
       : r.kind === 'gate'
         ? 'Quỷ Môn · Đủ công · '
         : r.kind === 'late'
-          ? 'Quỷ Môn · Chưa đủ 3 nhịp · '
+          ? r.consolation ? 'Quỷ Môn · Giữ cổng · ' : 'Quỷ Môn · Chưa đủ 3 nhịp · '
           : '';
   return (
     reason +

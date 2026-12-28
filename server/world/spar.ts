@@ -68,9 +68,14 @@ export class Spar {
     members: Entrant[],
     tick: number,
     readonly banner?: Banner,
+    areaPreview = false,
   ) {
-    const z = (this.z = new Zone(banner ? 'shore' : 'lake', id));
+    const z = (this.z = new Zone(banner ? 'shore' : 'lake', id, areaPreview));
     z.mobs.clear();
+    if (areaPreview) z.opposed = (viewer, actor) => {
+      const a = this.fighters.get(viewer), b = this.fighters.get(actor);
+      return !!a && !!b && a.side !== b.side;
+    };
     z.t = tick;
     this.begins = tick + 5 * HZ;
     this.end = this.begins + (banner ? 2 * warTimes.half + warTimes.rest : 120) * HZ;

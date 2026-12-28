@@ -8,7 +8,8 @@ import type { BiomeId, GameEvent, SimState } from '../game/types';
 import { cueFor, pitchOf, type Cue } from './cues';
 import { noiseSource, RATE } from './dsp';
 import type { Flute } from './flute';
-import { Composer, sceneOf } from './music';
+import { Composer, sceneOf, type Scene } from './music';
+import { voiceLimit, type VoicePriority } from './voices';
 import type { SoundName } from './sounds';
 
 export type OutputProfile = 'flat' | 'phone' | 'headphones';
@@ -88,7 +89,7 @@ interface Mixer {
 export class Soundscape {
   private readonly samples = new Map<SoundName, Float32Array<ArrayBuffer>>();
   private readonly buffers = new Map<SoundName, AudioBuffer>();
-  private readonly lastPlayed = new Map<SoundName, number>();
+  private readonly lastPlayed = new Map<string, number>();
   private readonly composer = new Composer();
   private readonly abort = new AbortController();
   /** Null until the first touch. The automated check listens in here. */
@@ -124,6 +125,9 @@ export class Soundscape {
 
   /** Makes every sound, in small steps so the loading screen keeps moving. */
   async prepare(): Promise<void> {
+    // Some WebKit builds have WebGL but no Web Audio. Without a bank,
+    // wake() stays inert on every gesture and the game can run silently.
+    if (typeof AudioContext !== 'function') return;
     const bank = await import('./bank');
     const { SOUND_NAMES, soundOf } = bank;
     let pause = performance.now() + STINT;
@@ -178,15 +182,18 @@ export class Soundscape {
   }
 
   /** Spatial combat feedback is independent of which simulation produced the hit. */
-  effect(cue: Cue, listenerX: number, biome: BiomeId, delay = 0): void {
+  effect(cue: Cue, listenerX: number, biome: BiomeId, delay = 0, priority?: VoicePriority): void {
     const { mixer } = this;
     if (!mixer || mixer.context.state !== 'running') return;
     const now = mixer.context.currentTime + delay;
     const { sound } = cue;
     const { soundOf } = this.bank!;
-    if (now - (this.lastPlayed.get(sound) ?? -1) < soundOf(sound).rest) return;
-    if (this.playing >= CROWD && !soundOf(sound).vital) return;
-    this.lastPlayed.set(sound, now);
+    const key = priority ? priority + '/' + sound : sound;
+    // Warnings are already deduplicated by attacker and impact tick. A shared
+    // sample cooldown would silence a second attack coming from the other side.
+    if (priority !== 'danger' && now - (this.lastPlayed.get(key) ?? -1) < soundOf(sound).rest) return;
+    if (priority ? this.playing >= voiceLimit(priority) : this.playing >= CROWD && !soundOf(sound).vital) return;
+    this.lastPlayed.set(key, now);
     this.asideUntil = Math.max(this.asideUntil, now + (MATTERS[sound] ?? 0));
     if (sound === 'soul') {
       this.soulStep = now - this.lastSoul < SOUL_CHAIN ? Math.min(SOUL_TOP, this.soulStep + 1) : 0;
@@ -200,12 +207,34 @@ export class Soundscape {
   update(sim: Readonly<SimState>): void {
     const { mixer } = this;
     if (!mixer || mixer.context.state !== 'running') return;
-    const now = mixer.context.currentTime;
     const scene = sceneOf(sim);
     if (this.paused) Object.assign(scene, { mood: 'calm', ending: null });
-    this.follow(mixer, sim.biome, scene.mood === 'boss' || scene.mood === 'hush', now);
-    this.pour(mixer, sim.omen?.id === 'storm', now);
-    this.hear(mixer, sim.still.left > 0 ? BELOW : scene.faint && !this.paused ? DIM : ABOVE, now);
+    this.playScene(mixer, scene, sim.omen?.id === 'storm', sim.still.left > 0);
+  }
+
+  /** The open world shares the existing composer, context and effects bus.
+   * A rest stops scheduling and fades both music sends, including wind. */
+  updateField(scene?: Scene, volume = 0, still = false): void {
+    this.volumes.music = scene ? volume : 0;
+    const { mixer } = this;
+    if (!mixer) return;
+    if (!scene || !volume) {
+      if (this.loudness) {
+        for (const { gain } of [mixer.music.dry, mixer.music.wet])
+          gain.setTargetAtTime(0, mixer.context.currentTime, 0.025);
+        this.loudness = 0;
+      }
+      return;
+    }
+    if (mixer.context.state === 'running' && !this.asleep && this.volume !== 'off')
+      this.playScene(mixer, scene, false, still);
+  }
+
+  private playScene(mixer: Mixer, scene: Scene, storm: boolean, still: boolean): void {
+    const now = mixer.context.currentTime;
+    this.follow(mixer, scene.biome, scene.mood === 'boss' || scene.mood === 'hush', now);
+    this.pour(mixer, storm, now);
+    this.hear(mixer, still ? BELOW : scene.faint && !this.paused ? DIM : ABOVE, now);
     this.stepAside(mixer, now);
     // After a long stop, carry on from here instead of catching up.
     if (this.nextStep < now) this.nextStep = now + 0.06;

@@ -96,9 +96,17 @@ async function lane(kind, from, to) {
       cast = -99,
       low = p.self.hp,
       shield = true;
+    const twins = p.frame.areaPreview && kind === 'palace' && step === 1;
+    const meters = p.page.locator('.world .boss [role="meter"]');
+    let survivor = '';
     // One picture of each thing the floor does, before it works and while it does.
     const seen = new Set();
     await wait(700);
+    if (twins) {
+      assert.equal(await meters.count(), 2);
+      for (const name of ['Hộ đăng tây', 'Hộ đăng đông'])
+        assert(await p.page.getByRole('meter', { name, exact: true }).isVisible());
+    }
     await p.shot('fight-' + kind + '-' + step + '-shield');
     while (p.frame.run) {
       assert(performance.now() - start < 360000, boss + ' took too long');
@@ -122,6 +130,11 @@ async function lane(kind, from, to) {
         continue;
       }
       const foes = [...p.slots.values()].filter((a) => a.hp > 0 && a.kind !== 'ronin' && a.id !== p.me);
+      if (twins && !survivor && foes.length === 1 && (await meters.count()) === 1) {
+        survivor = foes[0].name;
+        assert.equal(await meters.getAttribute('aria-label'), survivor);
+        await p.shot('fight-palace-1-survivor');
+      }
       const foe = foes.find((a) => run.hint.includes(a.name)) ?? foes.sort((a, b) => distance(a, self) - distance(b, self))[0];
       const next = run.shield && run.marks.find((m) => !m.done);
       const to = next || foe;
@@ -157,6 +170,7 @@ async function lane(kind, from, to) {
       }
     }
     await steer();
+    if (twins) assert(survivor, 'Missing the surviving guardian’s health bar');
     const seconds = Math.round((performance.now() - start) / 1000);
     await until(() => p.hero.version > before.version && p.hero.xp > before.xp, boss + ' gave nothing');
     const last = step === count - 1,

@@ -42,13 +42,25 @@ export const parts: [string, [Field, string, string?][]][] = [
   ],
 ];
 
+const worldParts: typeof parts = [
+  ['Thế giới mở', [
+    ['largeText', 'Chữ lớn'],
+    ['fieldMusic', 'Nhạc thế giới', 'Không đổi nhạc ở sân hồ'],
+    ['others', 'Tiếng người khác'],
+    ['allyFx', 'Hiệu ứng bạn', 'Luôn giữ vùng trận và đòn địch'],
+    ['shake', 'Rung góc nhìn'],
+  ]],
+];
+
 /** The settings of the lake game, kept in the same place, in the words of the open world. */
 export function WorldSettings({
   sound,
+  preview,
   set,
   say,
 }: {
   sound: string;
+  preview?: boolean;
   set: (change: Chosen) => void;
   say: (text: string) => string;
 }) {
@@ -56,10 +68,11 @@ export function WorldSettings({
   return (
     <>
       <p>Dùng chung với sân hồ. Thay đổi có hiệu lực ngay.</p>
-      {parts.map(([title, lines]) => (
+      {(preview ? [...parts, ...worldParts] : parts).map(([title, lines]) => (
         <section key={title}>
           <h3 className="display">{title}</h3>
           {lines.map(([field, label, hint]) => {
+            const labels: Record<string, string> = field === 'allyFx' ? { full: 'Đủ', soft: 'Gọn', off: 'Tối thiểu' } : names;
             const allowed: readonly (string | number | boolean)[] = ALLOWED[field];
             return (
               <div key={field} className="settings__line">
@@ -73,13 +86,13 @@ export function WorldSettings({
                   value={field === 'sound' ? sound : String(settings[field])}
                   options={allowed.map((each) => ({
                     value: String(each),
-                    name: names[String(each)],
+                    name: labels[String(each)],
                     content: (
                       <>
                         {field === 'warning' && (
                           <span className="settings__sample" data-color={each} aria-hidden="true" />
                         )}
-                        {names[String(each)]}
+                        {labels[String(each)]}
                       </>
                     ),
                   }))}

@@ -22,7 +22,13 @@ import type { Account, Checkpoint, Crossing, LocationState, Positions } from './
 
 export type Action = Extract<Request, { op: 'action' }>;
 export type Seat = Account & { epoch: string; connected: boolean };
-export type Boot = { area: Area; saved: Checkpoint | null; legacy?: { t: number; state: GateState } | null; limit: number };
+export type Boot = {
+  area: Area;
+  saved: Checkpoint | null;
+  legacy?: { t: number; state: GateState } | null;
+  limit: number;
+  areaPreview?: true;
+};
 export type Instruction =
   | { op: 'join'; seats: Seat[]; ticket?: string }
   | { op: 'presence'; id: string; epoch: string; connected: boolean }
@@ -137,9 +143,9 @@ export class Region {
     boot: Boot,
     private emit: (event: RegionEvent) => void,
   ) {
-    const { saved, area, legacy } = boot;
+    const { saved, area, legacy, areaPreview } = boot;
     this.limit = boot.limit;
-    this.zone = saved ? Zone.resume(saved.state, saved.t) : new Zone(area, randomUUID());
+    this.zone = saved ? Zone.resume(saved.state, saved.t, areaPreview) : new Zone(area, randomUUID(), areaPreview);
     this.dojo = new Dojo(this.zone, this.actors, (id, message) => this.emit({ op: 'notice', id, message }));
     this.drills = new Drills(this.zone, (id, message) => this.emit({ op: 'notice', id, message }));
     this.versus = new Versus(
@@ -459,7 +465,9 @@ export class Region {
     }
     if (arg.startsWith('path:')) {
       requireRule(h.journey?.active, 'Chưa mở tu luyện');
-      this.emit({ op: 'command', id: p.id, owner: c.owner, request: d, site: { ...this.terrain(p), x: p.x, z: p.z } });
+      const site: Site = { ...this.terrain(p), x: p.x, z: p.z };
+      if (z.areaPreview) site.areaPreview = true;
+      this.emit({ op: 'command', id: p.id, owner: c.owner, request: d, site });
       return;
     }
     if (arg === 'salute') {

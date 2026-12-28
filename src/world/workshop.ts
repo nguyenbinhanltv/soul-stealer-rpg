@@ -1,6 +1,6 @@
 import { reserveHarvest } from './market';
 import type { Hero, Preset } from './build';
-import type { Calling, Shelf } from './callings';
+import { craftsmen, type Calling, type Shelf } from './callings';
 import type { Site } from './journey';
 import { routeTo } from './navigation';
 import { constrain, distance, marks, places } from './shore';
@@ -463,7 +463,13 @@ export function work(h: Hero, p: Site, arg: string, now: number): string {
     return model + (dest === b.items ? ' · Đã rèn bản mới' : ' · Đã gửi ngăn chờ');
   } else if (op === 'melt') {
     requireRule(!it.guarded && !usedBy(b, id).length && id !== it.model, 'Không tháo được món gốc, đang đeo hoặc đã bảo vệ');
-    requireRule(!shelvedBy(h, id).length, 'Lớp khác còn đeo món này');
+    const saved = shelvedBy(h, id);
+    requireRule(
+      !saved.length,
+      p.areaPreview
+        ? 'Món đang dùng trong bộ đã lưu của ' + saved.map((c) => craftsmen[c].name).join(', ')
+        : 'Lớp khác còn đeo món này',
+    );
     b.items.splice(b.items.indexOf(it), 1);
     if (b.past) b.past = b.past.map((set) => set.filter((r) => r.id !== id));
     add(b, 'blank', 1, true);

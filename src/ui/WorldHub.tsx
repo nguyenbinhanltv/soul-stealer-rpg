@@ -1,3 +1,7 @@
+import type { BladePhase } from '../game/types';
+import { memberState, type Threat } from '../world/hub';
+import { actionTip, nextSoul } from '../world/resources';
+import { equippedArt } from '../world/arts';
 import { memo, useId, type ReactNode } from 'react';
 import { current, familyName, level, thresholds, type Hero } from '../world/build';
 import { craftsmen, type Calling } from '../world/callings';
@@ -61,7 +65,8 @@ export function Readout({
   offline,
   open,
   sheet,
-}: Live & { loss?: number; offline: boolean; sheet?: boolean; open?: () => void }) {
+  bladePhase,
+}: Live & { bladePhase?: (slot: number) => BladePhase; loss?: number; offline: boolean; sheet?: boolean; open?: () => void }) {
   const c = self.calling ?? 'sword',
     v = voiceOf(hero),
     martial = profile(hero),
@@ -71,7 +76,8 @@ export function Readout({
   const rank = v(martial?.name ?? 'Cấp ' + n),
     title = hero.name + ' · ' + craftsmen[c].name + ' · ' + v(martial?.title ?? rank);
   const souls = f.souls + (f.souls < 48 ? ' / ' + (Math.floor(f.souls / 12) + 1) * 12 : '');
-  const cue = response(hero, f, self);
+  const cue = (f.areaPreview && actionTip(f, equippedArt(hero)?.art)) || response(hero, f, self);
+  const nextBlade = f.areaPreview && nextSoul(f.souls);
   const worn = f.duel
     ? [f.duel.blade]
     : f.practice
@@ -103,7 +109,17 @@ export function Readout({
       <div className="hub-read">
         <div className="hub-seals" title={info}>
           <i role="img" aria-label={info}>
-            <Icon name={BLOWS[c][0]} />
+            {f.areaPreview && bladePhase && c === 'sword' && !f.duel ? (
+              <span className="hub-blades">
+                {worn.map((family, i) => {
+                  const phase = bladePhase(i);
+                  const state = phase === 'orbit' ? 'home' : phase === 'recall' ? 'returning' : 'away';
+                  return <span key={family} className={'hub-blade slot--' + state} title={v(familyName[family])}>
+                    <Icon name="volley" />
+                  </span>;
+                })}
+              </span>
+            ) : <Icon name={BLOWS[c][0]} />}
           </i>
           {!offline &&
             (loss ? (
@@ -123,7 +139,7 @@ export function Readout({
         <Meter className="hub-poise" label="Tư thế" value={(f.poise ?? 100) / 100} text={(f.poise ?? 100) + '%'} />
         <div className="hub-level">
           <span className="rank__meaning">{rank}</span>
-          <span aria-label={f.duel ? info : souls + ' hồn'}>{f.duel ? info : souls}</span>
+          <span aria-label={f.duel ? info : souls + ' hồn'}>{f.duel ? info : nextBlade ? f.souls + ' → ' + nextBlade : souls}</span>
         </div>
         <Meter
           className="hub-growth"
@@ -242,7 +258,8 @@ export function Companions({ frame: f, self, actors, team, ping, open }: Group &
       {members.map((m) => {
         const nearby = actors.find((a) => a.id === m.id);
         const distant = m.area !== f.area;
-        const status =
+        const state = f.areaPreview ? memberState(m, f.area, self) : undefined;
+        const status = state ? state.detail :
           m.online === false
             ? 'Nối lại…'
             : distant
@@ -257,7 +274,8 @@ export function Companions({ frame: f, self, actors, team, ping, open }: Group &
           <button
             key={m.id}
             {...tap(() => open(m.id))}
-            data-low={!!nearby && nearby.hp < nearby.max * LOW_HEALTH}
+            data-low={state?.danger ?? (!!nearby && nearby.hp < nearby.max * LOW_HEALTH)}
+            data-danger={state?.danger}
             title={m.name + (status ? ' · ' + status : '')}
           >
             <span>
@@ -265,9 +283,9 @@ export function Companions({ frame: f, self, actors, team, ping, open }: Group &
             </span>
             <span>
               {here && <Mark of="hollow" says={ping.text + ' · ' + Math.ceil(distance(self, ping)) + ' m'} />}{' '}
-              {status || (nearby && nearby.hp + '/' + nearby.max)}
+              {state?.danger && state.sign + ' '}{status || (nearby && nearby.hp + '/' + nearby.max)}
             </span>
-            {!status && nearby && (
+            {state ? <Meter label={m.name} value={state.ratio} text={state.detail} /> : !status && nearby && (
               <Meter label={m.name} value={nearby.hp / nearby.max} text={nearby.hp + ' / ' + nearby.max} />
             )}
           </button>
@@ -406,5 +424,24 @@ export function Commands({ hero, frame: f, self, touch, trying, invite, mute, ac
         </nav>
       )}
     </>
+  );
+}
+
+/** Lives inside the modal, outside the inert controls. Its size stays fixed when a warning lands. */
+export function Watch({self, threat, combat}: {self: Pose; threat?: Threat; combat: boolean}) {
+  return (
+    <aside className="world-watch" aria-label="Trận đang tiếp diễn" data-danger={!!threat || self.hp < self.max * 0.3}>
+      <b>{self.hp} / {self.max}</b>
+      <span role="status">
+        {threat ? (
+          <>
+            <i style={{display:'inline-block', transform:'rotate(' + (threat.direction.turn ?? 0) * 45 + 'deg)'}}>
+              <Mark of={threat.direction.turn === null ? 'full' : 'next'} says={threat.direction.name} />
+            </i> {threat.text}
+          </>
+        ) : combat ? 'Giao tranh' : 'Đang chơi'}
+      </span>
+      <em style={{width: Math.max(0, self.hp / self.max) * 100 + '%'}} />
+    </aside>
   );
 }

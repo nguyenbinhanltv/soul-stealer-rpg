@@ -101,6 +101,7 @@ async function runLocal(db, options, origin) {
       WORLD_PORT: String(options.port ?? 0),
       WORLD_LIMIT: '30',
       WORLD_FEATURES: chosen(options),
+      WORLD_AREA_PREVIEW: process.env.WORLD_AREA_PREVIEW ?? '',
       ...options.provider,
       WORLD_INVITE: options.invite ?? '',
     },

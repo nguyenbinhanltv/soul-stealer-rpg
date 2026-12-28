@@ -40,7 +40,9 @@ export function WorldJournal({
   frame,
   first,
   paths,
+  preview,
 }: {
+  preview?: boolean;
   paths?: ReactNode;
   hero: Hero;
   frame: Pick<Frame, 'combat' | 'dead'>;
@@ -234,6 +236,9 @@ export function WorldJournal({
             {!rank?.waiting && <p>{v(progressHint(hero))}</p>}
             {canGreet(hero.xp) && <p>Đã mở Thi lễ trong bảng Đồng hành.</p>}
             {hero.quests.includes('warden-clean') && <p>Thành tích · Hạ Thạch Vệ không trúng đòn.</p>}
+            {preview && hero.quests.includes('warden-clean-v2') && (
+              <p>Thành tích · Hạ Thạch Vệ hai pha không trúng đòn.</p>
+            )}
             <p>
               Hạ thêm {monstersPerCredit - (hero.fragments ?? 0)} quái để nhận tro. Còn{' '}
               {(12 - hero.remainder) * monstersPerCredit - (hero.fragments ?? 0)} quái đến lượt thử ấn tiếp theo từ bãi săn.

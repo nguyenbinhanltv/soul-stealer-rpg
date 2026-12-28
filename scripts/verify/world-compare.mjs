@@ -11,8 +11,9 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
-import { approved, launch } from './world-browser.mjs';
+import { approved, launch, watched } from './world-browser.mjs';
 import { running, until } from './world-fixture.mjs';
+import { pack } from '../../src/world/protocol.ts';
 import { marks, offset, places } from '../../src/world/shore.ts';
 
 /** The smallest phone is left to the comparison of the two builds. */
@@ -476,8 +477,56 @@ async function screens() {
   const which = switches.length ? 'But for that, with ' + switches.join(' and ') + ',' : 'Without the new features';
   console.log(which + ' ' + after.size + ' screens are those of ' + commit.slice(0, 7));
 }
+// A live fight can cross the red-health threshold between two viewport changes.
+// Keep one real combat tick per input device. Expand its delta so both clients
+// can replay it after finishing their own live fight, death and return.
+function combatTick(p) {
+  assert(p.frame.combat && !p.frame.dead && p.self.hp > 0 && p.self.hp < p.self.max);
+  return structuredClone({
+    ...p.frame, full: true, removed: [], motion: [],
+    slots: [...p.slots.keys()],
+    actors: [...p.slots.values()].map((a) => pack(a, a.look)),
+  });
+}
+
+async function compareHealth(p, look, sample) {
+  const { tick, actors } = sample.frame;
+  assert.equal(p.self.max, sample.max);
+  // Only this client's final two pictures are replays. No more input or
+  // gameplay on this page. Hold following server deltas until the tab closes.
+  await p.page.evaluate(() => new Promise((resolve) => {
+    const view = window.__HON_KIEM__.world;
+    const draw = view.draw;
+    view.draw = function (link, ...args) {
+      view.draw = draw;
+      const take = link.take.bind(link);
+      link.take = (msg) => { if (msg.op !== 'frame') take(msg); };
+      window.showCombat = (frame) => take(frame);
+      window.atCombat = (tick) => link.frame.tick === tick && link.frame.combat && !link.frame.dead;
+      resolve();
+      return draw.call(this, link, ...args);
+    };
+  }));
+  const index = actors.findIndex(([id]) => id === sample.self.id);
+  assert(index >= 0);
+  for (const [name, hp] of [['fight', Math.floor(sample.max * 2 / 3)], ['fight-low', Math.floor(sample.max / 6)]]) {
+    const frame = structuredClone(sample.frame);
+    frame.actors[index] = pack({ ...sample.self, id: p.me, hp }, sample.self.look);
+    await p.page.evaluate((m) => window.showCombat(m), frame);
+    const state = { tick, hp, max: sample.max };
+    await p.page.waitForFunction(({ hp, max }) => {
+      const bar = document.querySelector('.world .health');
+      return Number(bar?.querySelector('.health__now')?.textContent) === hp &&
+        Number(bar.querySelector('.health__max').textContent) === max &&
+        bar.classList.contains('health--low') === (hp < max * 0.3);
+    }, state);
+    await look(name, () => p.page.evaluate((t) => window.atCombat(t), tick), state);
+  }
+  await p.context.close();
+}
+
 /** In a fight, before Thạch Vệ, at the gate, after death and back at the dock: what stands on the screen by then. */
-async function battles(label, options) {
+async function battles(label, options, samples) {
   const pages = new Map();
   const f = await launch(options);
   let queue = Promise.resolve();
@@ -490,13 +539,13 @@ async function battles(label, options) {
       await f.db.connection.query('UPDATE world_character SET hero=hero || $1::jsonb WHERE id=$2', [hero, guest.id]);
       return guest;
     });
-    const p = await f.play(guest, touch ? { touch, width: 844, height: 390 } : { width: 1100, height: 680 });
+    const p = await f.play(guest, { prepare: watched, touch, width: touch ? 844 : 1100, height: touch ? 390 : 680 });
     await p.page.evaluate(() => document.fullscreenElement && document.exitFullscreen());
     await plain(p.page);
     // He stands and takes it, or the fight would be over before it was looked at.
     if (p.frame.auto) await p.page.keyboard.press('KeyF');
     await until(() => !p.frame.auto, 'The automatic cut goes on');
-    const look = async (name, still) => {
+    const look = async (name, still, sample) => {
       for (const [width, height] of approved.filter(([w]) => w > 1000 !== touch)) {
         await p.page.setViewportSize({ width, height });
         await p.page.evaluate(() => {
@@ -504,7 +553,12 @@ async function battles(label, options) {
           return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
         });
         const seen = await inventory(p.page);
-        assert(still(), label + ' · ' + name + ' was over before ' + width + 'x' + height);
+        assert(await still(), label + ' · ' + name + ' was over before ' + width + 'x' + height);
+        if (sample) {
+          assert.equal(await p.page.locator('.world .health__now').textContent(), String(sample.hp));
+          result.combat ??= {};
+          result.combat[name + '-' + width] = sample;
+        }
         pages.set(name + '-' + width, seen.map(steady).filter(Boolean));
         await p.page.screenshot({ path: folder + '/' + label + '-' + name + '-' + width + '.jpg', quality: 88 });
       }
@@ -519,30 +573,38 @@ async function battles(label, options) {
   const quiet = (p) =>
     until(async () => !(await p.page.locator('.world :is(.note, .rotate-tip)').count()), 'The notes never end', 12000);
   try {
+    // Keep at most two WebGL pages open. Both input modes still complete
+    // the gate visit and a real loss, recovery and return to the dock.
     await Promise.all(
-      [true, false].flatMap((touch) => [
-        (async () => {
-          const camp = offset(marks('shore').camp0, touch ? 0 : Math.PI, 3);
-          const { p, look } = await enter(touch ? 'Lam Khê' : 'Lam Sơn', camp, touch);
-          await until(() => p.frame.combat && p.self.hp < p.self.max, 'Nobody fights him', 25000);
-          await look('fight', () => p.frame.combat && !p.frame.dead);
-          await until(() => p.frame.dead > 1, 'Nobody defeats him', 60000);
-          await look('fallen', () => p.frame.dead > 1);
-          await until(() => p.frame.dead === 1, 'He may never rise again', 12000);
-          await look('rise', () => p.frame.dead === 1);
-          await p.page.getByRole('button', { name: 'Hồi sinh ở bến', exact: true }).click();
-          await until(() => !p.frame.dead, 'He does not rise again');
-          await quiet(p);
-          await look('back', () => !p.frame.dead);
-        })(),
-        (async () => {
-          const place = offset(places.gate, touch ? 0.6 : -0.6, 9);
-          const { p, look } = await enter(touch ? 'Mai Khê' : 'Mai Sơn', place, touch);
-          await quiet(p);
-          await look('gate', () => !p.frame.combat);
-          await p.context.close();
-        })(),
-      ]),
+      [true, false].map(async (touch) => {
+        const place = offset(places.gate, touch ? 0.6 : -0.6, 9);
+        const { p, look } = await enter(touch ? 'Mai Khê' : 'Mai Sơn', place, touch);
+        await quiet(p);
+        await look('gate', () => !p.frame.combat);
+        await p.context.close();
+      }),
+    );
+    await Promise.all(
+      [true, false].map(async (touch) => {
+        const camp = offset(marks('shore').camp0, touch ? 0 : Math.PI, 3);
+        const { p, look } = await enter(touch ? 'Lam Khê' : 'Lam Sơn', camp, touch);
+        await until(() => p.frame.combat && !p.frame.dead && p.self.hp < p.self.max, 'Nobody fights him', 25000);
+        const frame = combatTick(p);
+        if (!samples.has(touch)) samples.set(touch, { frame, self: { ...p.self }, max: p.self.max });
+        await p.page.waitForFunction(() => {
+          const hp = Number(document.querySelector('.world .health__now')?.textContent);
+          return hp > 0 && hp < Number(document.querySelector('.world .health__max')?.textContent);
+        });
+        await until(() => p.frame.dead > 1, 'Nobody defeats him', 60000);
+        await look('fallen', () => p.frame.dead > 1);
+        await until(() => p.frame.dead === 1, 'He may never rise again', 12000);
+        await look('rise', () => p.frame.dead === 1);
+        await p.page.getByRole('button', { name: 'Hồi sinh ở bến', exact: true }).click();
+        await until(() => !p.frame.dead, 'He does not rise again');
+        await quiet(p);
+        await look('back', () => !p.frame.dead);
+        await compareHealth(p, look, samples.get(touch));
+      }),
     );
     // Both stand before the same boss, so they have to be there when he is called.
     const both = await Promise.all(
@@ -563,10 +625,14 @@ async function battles(label, options) {
 }
 async function fight() {
   const { commit, ...build } = released();
-  const [before, after] = await twice(battles, build);
+  const samples = new Map();
+  // Capture the reference first. This fixes which build supplies the replay
+  // and avoids keeping both sets of WebGL contexts alive on a single Mac.
+  const before = await battles('released', build, samples);
+  const after = await battles('current', {}, samples);
   // A number may have two digits fewer than the other, which are as wide as it is high. Up and down nothing may move.
   const far = ({ text, at }, k) => (k % 2 || !text.includes('#') ? 0 : at[3]);
-  report('fight', commit, after, differences(before, after, far), 36);
+  report('fight', commit, after, differences(before, after, far), 42);
   console.log('In a fight and after it ' + after.size + ' screens are those of ' + commit.slice(0, 7));
 }
 // The first of them has to open every page there is.

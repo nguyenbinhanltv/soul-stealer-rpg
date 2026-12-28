@@ -253,9 +253,9 @@ function pupilHero(change: (h: Hero) => void = () => {}, flags = [...plain]) {
   change(h);
   return h;
 }
-function region(hero: Hero, at: Point = places.dummy) {
+function region(hero: Hero, at: Point = places.dummy, areaPreview?: true) {
   const events: RegionEvent[] = [];
-  const r = new Region({ area: 'shore', limit: 4, saved: null }, (e) => events.push(e));
+  const r = new Region({ area: 'shore', limit: 4, saved: null, areaPreview }, (e) => events.push(e));
   r.handle({
     op: 'join',
     seats: [{ id: 'a', hero, receipt: '', place: { ...initial(), x: at.x, z: at.z }, epoch: 'a', connected: true }],
@@ -280,6 +280,13 @@ function region(hero: Hero, at: Point = places.dummy) {
   };
   return { r, act, take, scene, until };
 }
+it.each([true, undefined] as const)('keeps the owning region trial in a borrowed scene (%s)', (areaPreview) => {
+  const w = region(pupilHero(), places.dummy, areaPreview);
+  w.act('study:art:body:0');
+  expect(w.scene().z.areaPreview).toBe(!!areaPreview);
+  expect(w.scene().p.hero).not.toHaveProperty('areaPreview');
+});
+
 it('parks the swordsman, lends a set and saves the lesson once, without touching anything he owns', () => {
   const hero = pupilHero((h) => {
       h.mastery = { slash: 960, pierce: 960, crush: 960 };

@@ -147,6 +147,240 @@
 .world-panel .world-row:empty {
   display: none;
 }
+
+/* Keep the three seals distinct from a full ivory meter, even in grayscale. */
+.world-gate .boss__health {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 7px;
+  margin-block: 5px;
+}
+.world-gate .boss__health > span {
+  display: flex;
+  gap: 4px;
+  padding: 2px 3px;
+  line-height: 0;
+  color: rgb(var(--paper));
+  background: rgb(var(--ink) / 0.82);
+  font-size: 14px;
+}
+/* A confirmation mark belongs to the count. The advice always starts on the next line. */
+.world-gate .boss__line {
+  display: block;
+}
+.world-gate i {
+  display: inline-block;
+  font-style: normal;
+}
+.world-gate__walk {
+  display: block;
+}
+.world-gate__walk i {
+  margin-right: 6px;
+  font-size: 1.15em;
+}
+@media (max-height: 420px) {
+  .world .world-gate .boss__name {
+    font-size: 19px;
+  }
+  .world .world-gate .boss__line {
+    font-size: 12px;
+    line-height: 1.22;
+  }
+}
+
+.world .boss__name[data-phase] {
+  position: relative;
+  isolation: isolate;
+  overflow: visible;
+}
+.world .boss__name[data-phase] .brush {
+  width: min(100%, 9.2em);
+  height: 2.6em;
+  margin: 0;
+  font-size: inherit;
+  pointer-events: none;
+}
+@media (max-width: 620px) {
+  .world .boss__name[data-phase] {
+    font-size: 19px;
+  }
+}
+
+/* Keep both loadouts readable when the scroll area narrows, even with large captions. */
+.world-compare {
+  container-type: inline-size;
+  padding-block: 10px;
+  border-block: 1px solid rgb(var(--paper) / 0.35);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.world-compare > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 24px;
+  margin-bottom: 8px;
+}
+.world-compare > div b {
+  display: block;
+  font-weight: 600;
+  color: var(--text-soft);
+}
+.world-compare p {
+  margin-block: 3px;
+}
+.world-compare p[data-loss='true'] {
+  color: rgb(var(--danger-text));
+}
+@container (max-width: 440px) {
+  .world-compare > div {
+    grid-template-columns: 1fr;
+  }
+  .world-compare > div b {
+    display: inline;
+    margin-right: 8px;
+  }
+}
+
+/* Live field information uses the same paper, ink and rules as the journal. */
+.world-crew,
+.world-watch {
+  pointer-events: none;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+}
+.world-crew {
+  width: min(168px, 26vw);
+  margin: 0 9px 0 0;
+  padding: 0;
+  list-style: none;
+  text-shadow: 0 1px 2px rgb(var(--ink));
+  /* Keep low-health vermilion legible even over the lightest snow. */
+  background: linear-gradient(90deg, rgb(var(--ink) / 0.78), rgb(var(--ink) / 0.86));
+}
+.world-crew li,
+.world-watch {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 2px 5px 4px;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--rule);
+}
+.world-crew span {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.world-crew i {
+  font-style: normal;
+}
+.world-watch {
+  min-width: 166px;
+  justify-content: space-between;
+}
+:is(.world-watch, .world-crew li) em {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+  background: #98d7bc;
+}
+:is(.world-watch, .world-crew li)[data-danger='true'] {
+  color: rgb(var(--danger-text));
+}
+:is(.world-watch, .world-crew li)[data-danger='true'] em {
+  background: currentColor;
+}
+.world[data-large='true'] :is(.world-watch, .world-crew, .world-count, .souls, .rank__goal, .boss__line) {
+  font-size: 15px;
+}
+.world[data-large='true'] .world-panel :is(.settings__label, .settings__part p, .choice__option, summary, .settings__part button) {
+  font-size: 18px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.world[data-large='true'] .world-panel :is(.settings__hint, small, .world-hint) {
+  font-size: 16px;
+}
+@media (max-height: 480px) {
+  .world .quick[data-crew='true'] {
+    gap: 0;
+  }
+  .world .quick[data-crew='true'] .world-count {
+    display: none;
+  }
+  .world-crew li {
+    padding: 0 3px 2px;
+    gap: 3px;
+    line-height: 1.12;
+  }
+  .world-crew {
+    font-size: 12px;
+  }
+  .world[data-preview='true'] .souls {
+    column-gap: 3px;
+  }
+}
+/* On a short phone, keep gate and entrance receipts above the walking thumb.
+   Keep the clock, exit, journal, party status and both wardens within reach. */
+@media (orientation: landscape) and (max-height: 430px) {
+  /* The taller party column must not push a two-line receipt down on the left. */
+  .world[data-touch='true'] .hud__top[data-encounter='true'] {
+    grid-template-areas:
+      'status boss quick'
+      'notes . quick';
+  }
+  .world[data-touch='true'] .hud__top[data-encounter='true'] .wave__title {
+    font-size: 18px;
+    line-height: 1.15;
+  }
+  .world[data-touch='true'] .hud__top[data-encounter='true'] :is(.wave__marks, .rank .meter, .rank__power) {
+    display: none;
+  }
+  .world[data-touch='true'] .hud__top[data-encounter='true'] .wave__detail {
+    margin-top: -21px;
+  }
+  .world[data-touch='true'] .hud__top[data-encounter='true'] .notes {
+    margin-top: 5px;
+  }
+  .world[data-touch='true'] .hud__top[data-encounter='true'] .note {
+    padding-right: 8px;
+    font-size: 12px;
+    line-height: 1.35;
+    background: rgb(var(--ink) / 0.62);
+  }
+}
+@media (max-width: 610px) and (orientation: landscape) {
+  .world[data-preview='true'][data-touch='true'] .vitals {
+    max-width: 104px;
+  }
+}
+@media (max-height: 360px) {
+  .world[data-large='true'] .world-crew {
+    font-size: 13px;
+  }
+  .world[data-preview='true'][data-touch='true'] .souls {
+    grid-template-columns: 1fr;
+    margin-top: 2px;
+    line-height: 1.1;
+  }
+  .world[data-preview='true'][data-touch='true'] .health__numbers,
+  .world[data-preview='true'][data-touch='true'] .meter--souls {
+    margin-bottom: 2px;
+  }
+  .world[data-preview='true'][data-touch='true'] .souls > span:empty {
+    display: none;
+  }
+  .world-watch {
+    min-width: 150px;
+    font-size: 12px;
+  }
+}
 .world-row .button {
   font-size: 23px;
 }
@@ -379,6 +613,28 @@
 }
 .world .boss__line {
   line-height: 1.45;
+}
+/* In portrait only. Stay below both names while the player turns the phone back. */
+.world .hud__top > .rotate-tip {
+  position: static;
+  grid-column: 1 / -1;
+  grid-row: 3;
+  justify-self: center;
+  transform: none;
+  margin-top: 6px;
+  padding: 4px 20px;
+}
+.world-guardians {
+  display: flex;
+  gap: 10px;
+  container-type: inline-size;
+}
+.world-guardians > div {
+  flex: 1;
+  min-width: 0;
+}
+.world .world-guardians .boss__name {
+  font-size: clamp(13px, 7.5cqi, 26px);
 }
 .world .wave__detail {
   text-align: left;

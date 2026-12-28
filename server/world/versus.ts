@@ -261,6 +261,7 @@ export class Versus {
       ids.map((id, i) => this.entrant(id, arms[i])),
       this.world.t,
       w,
+      this.world.areaPreview,
     );
     this.fights.add(match);
     for (const id of ids) this.sit(match, id);

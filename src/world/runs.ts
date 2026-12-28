@@ -15,6 +15,7 @@ export const expeditions = {
   },
 };
 export type Dungeon = keyof typeof expeditions;
+export const readyPrompt = (kind: Dungeon) => expeditions[kind].name + ' · Mở Đồng hành để xác nhận';
 export type Ticket = {
   id: string;
   v: 1;

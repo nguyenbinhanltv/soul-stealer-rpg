@@ -16,6 +16,8 @@ export type Pupil = {
   name: string;
   latency: number;
   auto: boolean;
+  /** Inherited from the owning dojo. Never copied to the borrowed hero. */
+  areaPreview?: boolean;
   /** Missing while there is no choice of a calling. */
   calling?: Calling;
 };
@@ -63,7 +65,7 @@ const thanks: Record<Art, string> = {
 /** A private stretch of shore with a borrowed swordsman and one task. The rules of the open world run in it unchanged.
  * A subclass lays it out and reads from what happened, never from the keys, whether the task is done. */
 export abstract class Scene {
-  readonly z = new Zone('shore', randomUUID());
+  readonly z: Zone;
   readonly p: Fighter;
   readonly end: number;
   /** Lines that have not been sent yet. */
@@ -95,7 +97,7 @@ export abstract class Scene {
     hero: Hero,
     seconds = 90,
   ) {
-    const { z } = this;
+    const z = (this.z = new Zone('shore', randomUUID(), pupil.areaPreview));
     z.t = start;
     z.mobs.clear();
     this.end = start + seconds * HZ;

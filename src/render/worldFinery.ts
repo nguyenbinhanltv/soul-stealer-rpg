@@ -1,5 +1,7 @@
 import * as T from 'three';
 import { etchOf, looks } from '../world/looks';
+import { patterns } from '../world/build';
+import type { Pose } from '../world/protocol';
 import { RONIN_ORDER } from './actors/shade';
 import { LAYER_REFLECT } from './contracts';
 import { ball, cube, Model, type Spot } from './worldModel';
@@ -13,7 +15,7 @@ const scabbard = new T.QuadraticBezierCurve3(
   new T.Vector3(0.219, -0.681, -0.273),
 );
 /** A ring round the scabbard, `k` of the way to its tip. */
-const band = (k: number, r: number, height: number, tint: number): Mark => ({
+const band = (k: number, r: number, height: number, tint: T.ColorRepresentation): Mark => ({
   at: new T.Matrix4().compose(
     scabbard.getPoint(k),
     new T.Quaternion().setFromUnitVectors(up, scabbard.getTangent(k)),
@@ -47,6 +49,29 @@ const ember = 0x9c3317,
 const bamboo = [0.22, 0.48, 0.75].flatMap((k) =>
   [-1, 0, 1].map((edge) => band(k + edge * 0.027, edge ? 0.036 : 0.034, edge ? 0.011 : 0.032, edge ? gilt : jade)),
 );
+type Trinket = NonNullable<Pose['charm']>;
+type Gear = Pick<Pose, 'weapon' | 'charm'>;
+// Keep the dungeon rings at .335 and .605 clear. Use one shared group of marks for the weapon
+// and the bamboo keepsake, so equipping both never draws two rings on top of each other.
+const bands = (steps: number[], tint: T.ColorRepresentation) => steps.flatMap((k) =>
+  [-1, 0, 1].map((edge) => band(k + edge * 0.027, 0.05, edge ? 0.011 : 0.032, edge ? gilt : tint)),
+);
+const weapons = { sun: bands([0.22, 0.77], gilt), mist: bands([0.14, 0.22, 0.77], patterns[1].color) };
+const pendants = (base: T.Vector3) => {
+  const q = new T.Quaternion().setFromAxisAngle(up, Math.PI / 4);
+  const hanging = (charm: Trinket) => row(3, (j) => {
+    const point = base.clone().add(new T.Vector3(0.03, -0.06 * j, -0.05));
+    const radius = j === 0 ? 0.016 : charm === 'coal' ? 0.042 : j === 1 ? 0.055 : 0.028;
+    return {
+      at: new T.Matrix4().compose(point, q, new T.Vector3(radius, 0.059, radius)),
+      tint: new T.Color(!j ? gilt : patterns[charm === 'coal' ? 2 : 0].color),
+    };
+  });
+  return { coal: hanging('coal'), pearl: hanging('pearl') };
+};
+const atSheath = pendants(scabbard.getPoint(0.41));
+const atBelt = pendants(new T.Vector3(0.19, -0.08, -0.12));
+
 /** One narrow ring for a dungeon, and a pale one on either side of it for its hard form. */
 const medal = (k: number, tint: number) => [band(k, 0.0355, 0.017, tint), band(k + 0.026, 0.0342, 0.006, tint)];
 const hard = (k: number) => [band(k - 0.026, 0.0358, 0.008, dull), band(k + 0.052, 0.0348, 0.008, dull)];
@@ -69,7 +94,7 @@ const etched = [
   row(11, (i) => inlay(0.4 + i * 0.034, i % 2 ? 0.0062 : -0.0062, 0.0056, 0.0085, copper)),
 ];
 /** The most that one fighter can show. */
-const most = [bamboo, ...onScabbard.map(([, marks]) => marks), cloud, etched[1]].flat().length;
+const most = [bamboo, atSheath.coal, ...onScabbard.map(([, marks]) => marks), cloud, etched[1]].flat().length;
 const placed = new T.Matrix4();
 
 /** The marks on the swords and scabbards of everybody near, in one draw. They follow the sockets of the weapon, also
@@ -101,12 +126,18 @@ export class Marks {
       this.mesh.setColorAt(this.mesh.count++, tint);
     }
   }
+  belt(spine: T.Object3D, charm: Trinket) {
+    spine.updateWorldMatrix(true, false);
+    this.put(spine, atBelt[charm]);
+  }
   /** `twig` is the keepsake of bamboo, which only its owner sees. */
-  add(hand: T.Object3D, sheath: T.Object3D, look: number, twig = false) {
+  add(hand: T.Object3D, sheath: T.Object3D, look: number, twig = false, gear?: Gear) {
     const worn = onScabbard.filter(([bit]) => look & bit);
-    if (twig || worn.length) {
+    const rings = twig ? bamboo : gear?.weapon && gear.weapon !== 'reed' ? weapons[gear.weapon] : undefined;
+    if (rings || worn.length || gear?.charm) {
       sheath.updateWorldMatrix(true, false);
-      if (twig) this.put(sheath, bamboo);
+      if (rings) this.put(sheath, rings);
+      if (gear?.charm) this.put(sheath, atSheath[gear.charm]);
       for (const [, marks] of worn) this.put(sheath, marks);
     }
     const etch = etched[etchOf(look) - 1];

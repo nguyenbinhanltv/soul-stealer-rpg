@@ -23,6 +23,7 @@ export function leaveField(event: Pressed) {
 /** The one sheet of the open world. Its pages change inside it. */
 export function Sheet({
   title,
+  watch,
   children,
   close,
   touch,
@@ -38,6 +39,7 @@ export function Sheet({
   shift,
 }: {
   title: string;
+  watch?: ReactNode;
   children: ReactNode;
   close?: () => void;
   touch: boolean;
@@ -123,6 +125,7 @@ export function Sheet({
           <h2 className="menu__title display" id="world-title">
             {title}
           </h2>
+          {watch}
           {shown?.refused ? (
             <span key="refused" role="alert" className="world-alert">
               {shown.text}

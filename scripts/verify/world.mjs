@@ -34,9 +34,9 @@ const run = async (cmd, args) => {
   assert.equal(code, 0);
 };
 async function boot() {
-  child = spawn(process.execPath, ['scripts/world.mjs'], { env, stdio: 'inherit' });
+  child = spawn(process.execPath, ['scripts/world.mjs'], { env, stdio: ['inherit', 'inherit', 'inherit', 'ipc'] });
   for (let i = 0; i < 300; i++) {
-    if (child.exitCode !== null) throw Error('world unavailable');
+    if (child.exitCode !== null || child.signalCode !== null) throw Error('world unavailable');
     try {
       if ((await fetch(api + '/healthz')).ok && (await fetch(origin + '/world/session')).ok) return;
     } catch {}
@@ -45,10 +45,18 @@ async function boot() {
   throw Error('world start timeout');
 }
 async function stop() {
-  if (!child || child.exitCode !== null) return;
-  const end = once(child, 'exit');
-  child.kill('SIGTERM');
-  await end;
+  const current = child;
+  child = undefined;
+  if (!current) return;
+  if (current.exitCode === null && current.signalCode === null) {
+    const end = once(current, 'exit');
+    if (current.connected) current.disconnect();
+    await end;
+  }
+  assert.equal(current.exitCode, 0, 'World did not shut down cleanly');
+  // The sole writer holds this lock through both final region checkpoints. Never race pg_dump against it.
+  const { rows } = await control.query('SELECT pg_try_advisory_xact_lock(812091, 1) AS free');
+  assert(rows[0].free, 'World writer is still connected');
 }
 const metrics = async () => await (await fetch(api + '/metrics')).json();
 async function load(count, duration, site) {
@@ -294,13 +302,19 @@ try {
   for (const table of tables) {
     const sql = 'SELECT md5(string_agg(row_to_json(t)::text, chr(10) ORDER BY row_to_json(t)::text)) FROM ' + table + ' t';
     const checksum = (name) => docker('exec', tmp, 'psql', '-U', 'postgres', '-Atc', sql, name);
-    assert.equal(checksum('postgres'), checksum('restore_test'));
+    assert.equal(checksum('postgres'), checksum('restore_test'), 'Restore changed ' + table);
   }
   console.log('Backup and restore verified for ' + tables.length + ' tables');
   console.log('World browser and storage checks passed');
 } finally {
-  await browser?.close();
-  await stop();
-  await control.end().catch(() => {});
-  docker('stop', '-t', '1', tmp);
+  try {
+    await browser?.close();
+  } finally {
+    try {
+      await stop();
+    } finally {
+      await control.end().catch(() => {});
+      docker('stop', '-t', '1', tmp);
+    }
+  }
 }

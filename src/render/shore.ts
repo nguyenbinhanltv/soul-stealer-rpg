@@ -1,4 +1,6 @@
 import * as T from 'three';
+import { StoneRow } from './worldQuality';
+import { boons } from '../world/huntingGrounds';
 import { boatMark, court } from '../world/runs';
 import {
   camps,
@@ -127,6 +129,7 @@ export function radial() {
 }
 export class Shore {
   root = new T.Group();
+  private readonly rows: StoneRow[] = [];
   private tiles = new Map<string, T.Group>();
   private stalks = new Map<number, T.Object3D>();
   private texture: T.CanvasTexture;
@@ -184,6 +187,7 @@ export class Shore {
     readonly area: Area,
     readonly winter: boolean,
     glow: T.Texture,
+    readonly preview = false,
   ) {
     const { assets } = context;
     this.pond = createPond(context);
@@ -382,13 +386,23 @@ export class Shore {
       for (const p of [places.gate, places.boss, places.shrine, places.bridge, places.grove]) {
         const large = p === places.gate || p === places.boss;
         const scale = large ? 0.85 : 0.49;
+        const rows = new Map<T.Object3D, T.Mesh[]>();
         add(mesh('diorama', 'ground'), p, 0, scale);
         for (const side of [-1, 1]) {
           lamp(pt(p.x + side * (large ? 5 : 3), p.z - (large ? 4 : 2.5)));
           tree(pt(p.x + side * (large ? 8.3 : 5.4), p.z - 6.7), 1.3);
-          for (let i = 0; i < 6; i++)
-            rock(pt(p.x + side * (4.5 + rand() * 5), p.z - 5 - rand() * 4), 1 + rand() * 2, 0.6 + rand(), this.basalt);
+          for (let i = 0; i < 6; i++) {
+            const outcrop = rock(pt(p.x + side * (4.5 + rand() * 5), p.z - 5 - rand() * 4), 1 + rand() * 2, 0.6 + rand(), this.basalt);
+            // Quality can change without rebuilding the map. Keep the same rocks available both ways.
+            const tile = outcrop.parent!;
+            const row = rows.get(tile) ?? [];
+            outcrop.traverse(part => { if (part instanceof T.Mesh) row.push(part); });
+            rows.set(tile, row);
+          }
         }
+        for (const [tile, pieces] of rows)
+          if (pieces.length > 1 && pieces.every(m => m.geometry === pieces[0].geometry && m.layers.mask === pieces[0].layers.mask))
+            this.rows.push(new StoneRow(pieces, tile));
       }
       // Each viewer reconstructs the dock from their own story. None of these props is a collision body.
       add(this.epilogue, pt(2.8, 75.65));
@@ -439,6 +453,15 @@ export class Shore {
       this.cover.add(add(works.stele, worksAt.stele, 0.15, 1, -0.1), 0.9, 1.75);
       add(works.shelf, worksAt.lanterns);
       this.lamps.push({ point: worksAt.lanterns, light: works.lanterns, glow: works.lanterns });
+      if (preview) {
+        // Share the dock's carved stone and flame, independently of guild project visibility.
+        for (const p of boons) {
+          const marker = works.stele.clone();
+          marker.visible = true;
+          shade(p, 2.1);
+          this.cover.add(add(marker, p, 0, 1.12, -0.14), 0.9, 1.9);
+        }
+      }
       const guides = new T.Group(),
         hung = new T.Group(),
         { stakes, flames } = lightsOf(),
@@ -697,6 +720,8 @@ export class Shore {
     this.company = this.hall.visible ? [] : met(hero, this.area, frame?.warden);
     for (const { who, body } of this.people) body.visible = this.company.includes(who);
     this.cover.update(p, camera);
+    const batch = !!frame?.areaPreview || this.context.quality.level === 'low';
+    for (const row of this.rows) row.update(batch);
     this.elapsed += dt;
     this.craft.position.y = 0.04 * Math.sin(this.elapsed * 1.1);
     this.craft.rotation.z = 0.026 * Math.sin(this.elapsed * 0.81);
@@ -783,6 +808,7 @@ export class Shore {
   }
   dispose() {
     this.banner?.dispose();
+    for (const row of this.rows) row.dispose();
     this.works?.dispose();
     for (const { figure } of this.people) figure.geometry.dispose();
     this.painted.dispose();

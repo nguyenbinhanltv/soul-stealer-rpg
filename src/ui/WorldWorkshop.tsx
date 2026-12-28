@@ -21,13 +21,13 @@ import {
   patterns,
   quality,
   restLeft,
+  shelvedBy,
   slotOf,
   stock,
   tariff,
   techniques,
   total,
   upgrade,
-  shelvedBy,
   usedBy,
   wideHelps,
   work,
@@ -42,6 +42,7 @@ import { xpText as figure } from '../world/progression';
 import { distance, marks, places } from '../world/shore';
 import { serverNow } from '../net/world';
 import { Button } from './parts/Button';
+import { WorldCompare } from './WorldCompare';
 import { Choice } from './parts/Choice';
 import { Confirm } from './parts/Confirm';
 import { Mark } from './parts/Mark';
@@ -89,7 +90,7 @@ export function WorldWorkshop({
   const can = canWork(h),
     ready = frame.area === 'shore' && distance(self, places.forge) <= 12 && !frame.combat;
   const now = serverNow(),
-    here = { area: frame.area, winter: frame.winter, iceOpen: frame.iceOpen, x: self.x, z: self.z },
+    here = { area: frame.area, areaPreview: frame.areaPreview, winter: frame.winter, iceOpen: frame.iceOpen, x: self.x, z: self.z },
     node = nodesAt(here);
   const usable = ready && can;
   const n = Number(count);
@@ -144,7 +145,9 @@ export function WorldWorkshop({
         ) : (
           <>
             <p>{v(result)}</p>
-            {describe(h) !== describe(copy) && (
+            {frame.areaPreview ? (
+              <WorldCompare before={h} after={copy} workshop />
+            ) : describe(h) !== describe(copy) && (
               <>
                 <p>Trước · {describe(h)}</p>
                 <p>Sau · {describe(copy)}</p>

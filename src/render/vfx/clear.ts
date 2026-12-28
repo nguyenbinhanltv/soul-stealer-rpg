@@ -76,7 +76,6 @@ export class Clear {
   update(dt: number, alpha: number, { enemies, player, telegraphs }: Readonly<SimState>, camera: PerspectiveCamera, root: Vector3): void {
     this.right.setFromMatrixColumn(camera.matrixWorld, 0);
     this.up.setFromMatrixColumn(camera.matrixWorld, 1);
-    this.root.copy(root);
     for (const foe of this.foes) foe.seen = false;
     for (const enemy of enemies) {
       // Those who leap or run at him are on their way for as long as their field is there.
@@ -96,6 +95,12 @@ export class Clear {
       foe.need = MathUtils.damp(foe.need, foe.seen ? 1 : 0, foe.seen ? YIELDS : RETURNS, dt);
       if (!foe.seen && foe.need < 0.01) foe.need = foe.id = 0;
     }
+    this.ground(dt, root, player, telegraphs);
+  }
+
+  /** The open world has the same attack geometry but no local enemy simulation. */
+  ground(dt: number, root: Vector3, player: { x: number; z: number; threatId: number }, telegraphs: readonly TelegraphState[]): void {
+    this.root.copy(root);
     const danger = player.threatId !== 0 || telegraphs.some((field) => field.duration - field.time < LAST && threatens(field, player));
     this.calm = MathUtils.damp(this.calm, danger ? 0 : 1, danger ? MINDS : FORGETS, dt);
     this.light = lerp(LIGHT.danger, LIGHT.free, this.calm);

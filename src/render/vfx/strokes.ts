@@ -81,7 +81,7 @@ void main() {
 `;
 
 export class Strokes extends Ribbons {
-  constructor(ctx: RenderContext, uniforms: Record<string, IUniform>, brush: Brush) {
+  constructor(ctx: Pick<RenderContext, 'scene'>, uniforms: Record<string, IUniform>, brush: Brush) {
     super(ctx, uniforms, { name: 'strokes', order: ORDER.stroke, most: MOST, uniforms: { uBrush: brush.uniform, uSnow: uniforms.uSnow, uNow: uniforms.uNow }, fragment: fragment(brush) });
   }
 

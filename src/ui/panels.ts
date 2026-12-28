@@ -5,6 +5,7 @@ import type { Panel } from '../render/beyond';
 export const SOLID = [
   '.hub-tools',
   '.hub-team',
+  '.world-watch',
   '.hub-alert',
   '.hub-safety .hub-vital',
   '.world-page .settings__sheet',

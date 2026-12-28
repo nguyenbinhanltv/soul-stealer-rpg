@@ -20,6 +20,13 @@ afterEach(() => {
 });
 
 describe('what is kept', () => {
+  it('keeps an independent open-world level and respects an older opt-out', () => {
+    expect(settingsOf({}, DEVICE).fieldMusic).toBe(50);
+    expect(settingsOf({ music: 0 }, DEVICE).fieldMusic).toBe(0);
+    writeChosen({ music: 0, fieldMusic: 75, effects: 25 });
+    expect(settingsOf(readChosen(), DEVICE)).toMatchObject({ music: 0, fieldMusic: 75, effects: 25 });
+  });
+
   it('allows a fixed graphics tier without changing the adaptive default', () => {
     expect(settingsOf({}, DEVICE).adaptive).toBe(true);
     writeChosen({ adaptive: false });

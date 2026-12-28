@@ -8,6 +8,7 @@ import shutil
 import subprocess
 
 import ink
+import render_source
 import ribbons
 import stage
 
@@ -36,7 +37,7 @@ def edges():
 
 def shader(name, digest):
     text = (stage.ROOT / 'src/render/vfx' / (name + '.ts')).read_text(encoding='utf-8')
-    if hashlib.sha256(text.encode()).hexdigest() != digest:
+    if not render_source.matches('vfx/' + name, text, digest):
         raise ValueError(name + ' differs from 09d97f4')
     return text
 

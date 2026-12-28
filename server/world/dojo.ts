@@ -52,8 +52,9 @@ export class Practice {
     readonly demo = false,
     /** The one whose timing a demonstration shows, if it is not thầy Giang's. */
     readonly by?: string,
+    areaPreview = false,
   ) {
-    const z = (this.z = new Zone('shore', randomUUID()));
+    const z = (this.z = new Zone('shore', randomUUID(), areaPreview));
     z.t = start;
     for (const [k, m] of z.mobs) if (m.kind !== 'dummy') z.mobs.delete(k);
     this.dummy = [...z.mobs.values()][0];
@@ -258,7 +259,10 @@ export class Dojo {
     // Thợ Lâm teaches the ward at his forge.
     this.free(id, art === 'ward' && distance(p, places.forge) <= 12);
     const calling = enabled(p.hero, 'classes') ? p.calling : undefined,
-      scene = open({ id, name: p.name, latency: p.latency, auto: p.auto, calling }, this.zone.t);
+      scene = open(
+        { id, name: p.name, latency: p.latency, auto: p.auto, calling, areaPreview: this.zone.areaPreview },
+        this.zone.t,
+      );
     this.borrow(id, Object.assign(scene, { why }));
   }
   private free(id: string, here = false) {
@@ -286,7 +290,7 @@ export class Dojo {
       this.notify(id, 'Nhịp của ' + by + ' không còn hợp · Thầy Giang diễn thay');
       by = undefined;
     }
-    this.borrow(id, new Practice(lesson, p, this.zone.t, demo, by));
+    this.borrow(id, new Practice(lesson, p, this.zone.t, demo, by, this.zone.areaPreview));
   }
   private borrow(id: string, r: Practice | Scene) {
     const a = this.seats.get(id)!,

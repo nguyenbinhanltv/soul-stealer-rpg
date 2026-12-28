@@ -50,6 +50,9 @@ export const player = (id: string, h: Hero, pos: Point = origin) => {
     dash: 0,
     endDash: -100,
     cast: 0,
+    noTargetUntil: -1,
+    rebated: 0,
+    lastRebate: -1,
     combo: 0,
     comboUntil: 0,
     guard: -1000,
@@ -65,7 +68,11 @@ export const player = (id: string, h: Hero, pos: Point = origin) => {
     palms: [] as Palm[],
     auto: true,
     souls: 0,
+    prayer: 0,
+    blessing: 0,
+    nextBlessing: 0,
     dead: 0,
+    fallen: undefined as string | undefined,
     lessonUntil: 0,
     combat: 0,
     hitAt: 0,
@@ -106,6 +113,8 @@ export function lend(p: Fighter, calling: Calling) {
   p.poise = p.stats.poise;
 }
 export type Hit = {
+  hand?: true;
+  heavy?: boolean;
   automatic?: import('./expedition').Stamp;
   from: Fighter;
   power: number;

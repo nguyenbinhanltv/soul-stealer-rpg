@@ -1,3 +1,8 @@
+import { quake } from '../world/warden';
+import { FieldScore } from '../world/fieldScore';
+import { onFoot } from '../world/walkReplay';
+import { gateCue } from '../world/warnings';
+import type { GateInfo } from '../world/protocol';
 import { WorldLink } from '../net/world';
 import { WorldView } from '../render/worldView';
 import type { LoadedAssets } from '../render/assets';
@@ -22,12 +27,16 @@ export class WorldApp {
   private slashing = false;
   private now = 0;
   private since = 0;
+  private moving = false;
 
   private axes = pt(0, 0);
   private hidden = document.hidden;
   private lost = false;
   private modal = true;
   private sound: Soundscape;
+  private readonly score = new FieldScore();
+  private blurred = false;
+  private lastGate?: GateInfo['phase'];
   private audible: 'full' | 'soft' = 'full';
   private lastLevel = 1;
   private lastRumble = 0;
@@ -48,6 +57,8 @@ export class WorldApp {
     this.input.release();
     this.slashing = false;
     this.axes = pt(0, 0);
+    this.moving = false;
+    this.view?.motion.stopWalking();
     // An automatic trip holds no keys, so a lost focus does not end it. A hidden page sends nothing, and the server
     // lets the trip stand still and ends it after a few seconds. Opening a page of the book ends it at once.
     if (this.link.frame?.walking || (this.link.frame?.trip && this.modal)) this.link.action('halt');
@@ -73,8 +84,14 @@ export class WorldApp {
       this.sound.setLevel(change.sound);
     }
     this.sound.setOutput(settings.output);
-    this.sound.setVolumes(0, settings.effects / 100);
+    this.sound.setVolumes(this.link.frame?.areaPreview ? settings.fieldMusic / 100 : 0, settings.effects / 100);
     this.view?.set(settings);
+  }
+  incoming(p: Point) {
+    return this.view?.incoming(p);
+  }
+  bladePhase(slot: number) {
+    return this.view?.blades.phase(slot) ?? 'orbit';
   }
   goal = 'grove';
 
@@ -95,6 +112,13 @@ export class WorldApp {
       onPadLost: () => this.input.release(),
       onDevice: (pad) => hud.set({ pad }),
       onPadPress: this.sound.wake,
+      onSlash: (x, z) => {
+        // A guard that reaches the region after contact cannot be backdated.
+        // Send the first press now. The next sample still owns the release.
+        const f = this.link.frame;
+        if (!f?.areaPreview || f.duel || f.dead || this.rehearsal || this.slashing || !this.link.connected) return;
+        if (this.sendControls(x, z, key.slash, performance.now())) this.slashing = true;
+      },
       onDebug: () => {},
       // No picture is taken here, and nobody can give this key to anything else.
       onPicture: () => shortcut('second'),
@@ -110,11 +134,33 @@ export class WorldApp {
         if (self) {
           // Reserve the sound and particle budgets for this player's actions first.
           msg.events.sort((a, b) => Number(!!a.remote) - Number(!!b.remote) || distance(a, self) - distance(b, self));
-          this.view?.receive(msg, self);
-          if (!this.link.staged) this.feedback(self, msg.events, msg.area === 'lake' && msg.winter);
+          const audible = this.view?.receive(msg, self) ?? msg.events;
+          if (!this.link.staged) {
+            const winter = msg.area === 'lake' && msg.winter;
+            const dangers = this.view?.warnings.read(msg, self, this.link.actors.values());
+            if (dangers?.length) {
+              const gain = 1 / Math.sqrt(dangers.length);
+              for (const danger of dangers) {
+                const cue: Cue = { sound: quake(danger) ? 'roar' : 'warn', x: danger.x, gain };
+                this.sound.effect(cue, self.x, winter ? 'winter' : 'spring', 0, 'danger');
+              }
+            }
+            const gate = msg.areaPreview && msg.area === 'shore' && !msg.duel && !msg.run ? msg.gate : undefined;
+            const signal = gate && gateCue(this.lastGate, gate);
+            this.lastGate = gate?.phase;
+            if (signal) this.sound.effect({ sound: signal }, self.x, 'spring', 0, 'local');
+            this.feedback(self, audible, winter);
+          }
         }
       }
-      if (msg.op === 'welcome') this.view?.motion.reset();
+      if (msg.op === 'welcome') {
+        this.score.reset();
+        this.sound.updateField();
+        this.view?.motion.reset();
+        this.view?.hand.reset();
+        this.view?.warnings.reset();
+        this.lastGate = undefined;
+      }
       if (msg.op === 'welcome' || msg.op === 'hero') {
         const n = profile(msg.hero)?.index ?? level(msg.hero.xp);
         if (msg.op === 'hero' && n > this.lastLevel) this.sound.effect({ sound: 'rank' }, 0, 'spring');
@@ -133,6 +179,7 @@ export class WorldApp {
       .then(this.sound.wake)
       .catch(() => {});
     this.view = await WorldView.start(this.host, assets, signal, progress, hud.get().settings);
+    this.view.onSwing = (e, self, winter) => this.feedback(self, [e], winter);
     if (signal.aborted) {
       this.view.dispose();
       return;
@@ -141,7 +188,7 @@ export class WorldApp {
     this.hidden = document.hidden;
     const visibility = () => {
       const paused = this.hidden || this.lost;
-      this.sound.sleep(paused);
+      this.sound.sleep(paused || (this.blurred && !!this.link.frame?.areaPreview));
       this.updateControls();
       if (!paused) {
         this.view?.resume(this.link);
@@ -153,7 +200,15 @@ export class WorldApp {
       visibility();
       graphics(lost);
     });
-    window.addEventListener('blur', this.release, { signal });
+    window.addEventListener('blur', () => {
+      this.release();
+      this.blurred = true;
+      if (this.link.frame?.areaPreview) this.sound.sleep(true);
+    }, { signal });
+    window.addEventListener('focus', () => {
+      this.blurred = false;
+      this.sound.sleep(this.hidden || this.lost);
+    }, { signal });
     document.addEventListener(
       'visibilitychange',
       () => {
@@ -185,8 +240,19 @@ export class WorldApp {
   }
   private feedback(self: Point, events: Effect[], winter: boolean) {
     if (this.hidden || !events.length) return;
+    const preview = this.link.frame?.areaPreview;
+    const others = preview ? hud.get().settings.others / 100 : 1;
     const seen = new Set<string>();
     for (const e of events) {
+      if (e.remote && !others) continue;
+      // Private confirmation of a blocked attack, even from beyond the usual 12 m sound radius.
+      if (e.type === 'shield') {
+        if (!e.remote && !seen.has('shield')) {
+          seen.add('shield');
+          this.sound.effect({ sound: 'pierce', x: e.x, rate: 0.72 }, self.x, winter ? 'winter' : 'spring', 0, 'local');
+        }
+        continue;
+      }
       const d = distance(e, self),
         local = !e.remote && d < 0.8;
       if (d > 12 || (e.remote && e.type === 'soul')) continue;
@@ -195,7 +261,7 @@ export class WorldApp {
       const seal = e.by === 'seal';
       const sound: Cue['sound'] =
         e.type === 'parry'
-          ? 'catch'
+          ? preview && e.evaded ? 'dodge' : 'catch'
           : e.type === 'swing'
             ? 'slash'
             : e.type === 'hit'
@@ -223,12 +289,14 @@ export class WorldApp {
         {
           sound,
           x: e.x,
-          gain: local ? 1 : Math.max(0.12, 0.64 - d * 0.05) * (e.remote ? 0.34 : 1),
+          gain: local ? 1 : Math.max(0.12, 0.64 - d * 0.05) * (e.remote ? 0.34 * others : 1),
           // A brush is lighter than a blade, and slower where it draws a whole circle.
-          rate: e.type === 'parry' ? (e.amount ? 2.55 : 2.05) : seal && e.type === 'swing' ? 1.45 : seal && e.type === 'cast' ? 0.72 : 1,
+          rate: e.type === 'parry' && sound === 'catch' ? (e.amount ? 2.55 : 2.05) : seal && e.type === 'swing' ? 1.45 : seal && e.type === 'cast' ? 0.72 : 1,
         },
         self.x,
         winter ? 'winter' : 'spring',
+        0,
+        preview ? (e.remote ? 'remote' : 'local') : undefined,
       );
       if (local && (e.type === 'parry' || e.hurt) && this.now - this.lastRumble > 120 && hud.get().settings.rumble) {
         this.lastRumble = this.now;
@@ -236,12 +304,28 @@ export class WorldApp {
       }
     }
   }
+  private sendControls(x: number, z: number, keys: number, now: number) {
+    const data = { x, z, keys };
+    const seq = this.link.input(data);
+    const self = this.link.actors.get(this.link.me);
+    if (seq) this.moving = !!(x || z);
+    if (self && this.link.frame && (keys || (onFoot(this.link.frame) && !this.rehearsal)))
+      this.view?.motion.press(seq, data, performance.now(), this.link.frame, self, this.link.actors.values());
+    this.since = now;
+    return seq;
+  }
   private loop = (now: number) => {
     const dt = Math.max(0, Math.min(0.08, (now - this.now) / 1000));
     this.now = now;
     this.frame = requestAnimationFrame(this.loop);
     if (this.hidden || this.lost) return;
     this.rehearsal?.advance(dt);
+    const frame = this.link.frame;
+    if (frame?.areaPreview && !this.rehearsal) {
+      const self = this.link.actors.get(this.link.me);
+      const scene = self && this.link.connected && !this.blurred ? this.score.read(frame, self, now / 1000) : undefined;
+      this.sound.updateField(scene, hud.get().settings.fieldMusic / 100, frame.still > 0);
+    } else this.sound.updateField();
     if (this.link.me) {
       this.input.poll(dt);
       if (this.input.enabled) {
@@ -258,14 +342,8 @@ export class WorldApp {
             (sample.toggleAuto ? key.auto : 0) |
             (sample.slash && !this.slashing ? key.slash : 0);
           this.slashing = sample.slash;
-          if (keys || now - this.since >= 48) {
-            const data = { ...this.axes, keys };
-            const seq = this.link.input(data);
-            const self = this.link.actors.get(this.link.me);
-            if (keys && self && this.link.frame)
-              this.view?.motion.press(seq, data, performance.now(), this.link.frame, self, this.link.actors.values());
-            this.since = now;
-          }
+          const edge = frame && !this.rehearsal && onFoot(frame) && this.moving !== !!(this.axes.x || this.axes.z);
+          if (keys || edge || now - this.since >= 48) this.sendControls(this.axes.x, this.axes.z, keys, now);
         }
       }
     }

@@ -7,6 +7,7 @@ import { distance, offset, toward, type Point } from '../world/shore';
 import type { Arcs } from './vfx/arcs';
 import type { Glints } from './vfx/glints';
 import type { Marks } from './vfx/marks';
+import { FAMILY_COLORS } from './palette';
 import { COLORS } from './vfx/shading';
 import type { SparkRecipe, Sparks } from './vfx/sparks';
 import { PALMS } from './worldFists';
@@ -61,10 +62,12 @@ type Circle = Point & {
   beats: number;
   left: number;
   share: number;
+  hostile?: true;
 };
 
 /** What an array master does: strokes that write a sign on somebody, and circles that keep burning where they were drawn. */
 export class WorldSeals {
+  field = false;
   readonly circles: Circle[] = [];
   constructor(
     private readonly arcs: Arcs,
@@ -183,24 +186,24 @@ export class WorldSeals {
     if (!few) this.sparks.burst(drops, 2 + n, front.x, CHEST, front.z, Math.sin(face), 0.3, Math.cos(face), INK, 1);
   }
 
-  private known(at: Point, family?: Family) {
-    return this.circles.filter((c) => distance(c, at) < 0.3 && (!family || c.family === family));
+  private known(at: Point, family?: Family, hostile?: true) {
+    return this.circles.filter((c) => c.hostile === hostile && distance(c, at) < 0.3 && (!family || c.family === family));
   }
-  private add(at: Point, family: Family, tier: number, now: number, share: number) {
-    const inner = this.known(at).length > 0,
-      circle: Circle = { x: at.x, z: at.z, family, tier, inner, born: now, beat: now, beats: array.beats, left: array.beats, share };
+  private add(at: Point, family: Family, tier: number, now: number, share: number, hostile?: true) {
+    const inner = this.known(at, undefined, hostile).length > 0,
+      circle: Circle = { x: at.x, z: at.z, family, tier, inner, hostile, born: now, beat: now, beats: array.beats, left: array.beats, share };
     this.circles.push(circle);
     return circle;
   }
   /** The brush goes down: a line runs out to the place and closes there. */
   place(e: Effect, now: number, share: number) {
     if (!e.to || !e.family) return;
-    const circle = this.add(e.to, e.family, e.amount ?? 1, now, share),
+    const circle = this.add(e.to, e.family, e.amount ?? 1, now, share, e.hostile),
       power = share * (0.5 + 0.5 * this.light.flash),
       face = toward(e, e.to),
       far = distance(e, e.to);
     if (circle.inner) return;
-    this.line('comet', now, DRAWN * 0.7, aside(e, face, 0.5), 0.9, e.to, 0.06, 0.16, JADE, 1.2 * power);
+    this.line('comet', now, DRAWN * 0.7, aside(e, face, 0.5), 0.9, e.to, 0.06, 0.16, e.hostile ? COLORS.hostile : JADE, 1.2 * power);
     if (far > 1) {
       const middle = offset(e, face, far / 2),
         line = this.marks.add('wake', now, 0.6, middle.x, middle.z, 0.24);
@@ -217,10 +220,10 @@ export class WorldSeals {
   pulse(e: Effect, now: number, share: number) {
     const family = e.family ?? 'slash',
       // Somebody who has just come near has not seen it drawn.
-      circle = this.known(e, family)[0] ?? this.add(e, family, 1, now - 1, share),
+      circle = this.known(e, family, e.hostile)[0] ?? this.add(e, family, 1, now - 1, share, e.hostile),
       left = e.amount ?? 0,
       opening = !!e.chained,
-      tint = PALMS[family],
+      tint = e.hostile ? COLORS.hostile : this.field ? FAMILY_COLORS[family] : PALMS[family],
       power = share * (0.4 + 0.6 * this.light.flash) * (opening ? 1 : 0.42),
       size = 0.9 + 0.05 * circle.tier,
       few = share < 1;
@@ -309,7 +312,7 @@ export class WorldSeals {
   }
   /** The ink runs dry and what is left of the paper rises. */
   fade(e: Effect, now: number, share: number) {
-    const gone = this.known(e);
+    const gone = this.known(e, undefined, e.hostile);
     for (const c of gone) this.circles.splice(this.circles.indexOf(c), 1);
     if (!gone.length) return;
     const power = share * (0.4 + 0.6 * this.light.flash);
@@ -368,7 +371,7 @@ export class WorldSeals {
         this.circles.splice(i, 1);
         continue;
       }
-      const tint = PALMS[c.family],
+      const tint = c.hostile ? COLORS.hostile : this.field ? FAMILY_COLORS[c.family] : PALMS[c.family],
         age = now - c.born,
         written = Math.min(1, age / DRAWN),
         total = Math.max(1, c.beats),

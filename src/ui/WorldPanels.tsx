@@ -1,3 +1,4 @@
+import { trailHint } from '../world/huntingGrounds';
 import { animals, onRoad } from '../world/animals';
 import { artOn, equippedArt, ownPaths, reason, tier, titles as artNames, trained, wardActions } from '../world/arts';
 import { canWork, deposits, nodesAt, pinnedPoints, restLeft, stock } from '../world/workshop';
@@ -6,8 +7,11 @@ import { serverNow } from '../net/world';
 import type { Page } from './WorldAdventure';
 import { Button } from './parts/Button';
 import { Choice } from './parts/Choice';
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { previewCraft, gearCost } from '../world/compare';
+import { Confirm } from './parts/Confirm';
+import { WorldCompare } from './WorldCompare';
 import { Mark } from './parts/Mark';
-import { Fragment, useMemo, type ReactNode } from 'react';
 import {
   canGreet,
   craft,
@@ -135,9 +139,12 @@ export function localActions({ hero: h, frame: f, self: p }: Omit<Props, 'send'>
   if (resting) list.push(resting);
   return list;
 }
-export const gateText = (f: Frame) =>
-  ({ ready: 'Sẵn sàng', calling: 'Tập hợp', fight: 'Giao tranh', rest: 'Hồi cổng' })[f.gate.phase] +
-  (f.gate.left ? ' · ' + f.gate.left + 's' : '');
+export const gateText = (f: Frame) => {
+  const result = f.areaPreview && f.gate.phase === 'rest' && f.gate.result;
+  const state = result ? (result === 'won' ? 'Đã phá cổng' : 'Cổng còn trụ') :
+    ({ ready: 'Sẵn sàng', calling: 'Tập hợp', fight: 'Giao tranh', rest: 'Hồi cổng' })[f.gate.phase];
+  return state + (f.gate.left ? ' · ' + f.gate.left + 's' : '');
+};
 export function MapPanel({
   hero,
   frame,
@@ -199,6 +206,9 @@ export function MapPanel({
         </span>
       </p>
       {enabled(hero, 'auto') && <Button onClick={() => open('hunt')}>Tự săn</Button>}
+      {frame.areaPreview && goal && !enabled(hero, 'routes') && (
+        <p>Chọn điểm đến rồi tự đi theo mũi tên. Dẫn đường tự động chưa mở.</p>
+      )}
       {walking && (
         <div className="world-row">
           {frame.combat ? (
@@ -300,18 +310,27 @@ export function MapPanel({
                 <span>
                   {marks('shore')[id].label} · {Math.round(distance(p, self))} m
                 </span>
-                <span>{campStatus(frame, index)}</span>
+                <span>{frame.areaPreview && trailHint(index) && <>{trailHint(index)} · </>}{campStatus(frame, index)}</span>
               </button>
             );
           })}
         </details>
       )}
       <h3 className="display">Đường săn</h3>
+      {frame.areaPreview && frame.area === 'shore' && (
+        <p>
+          Hạ Hộ Hồn hoặc kéo quái ra hơn 4,8 m để phá che chở. Vòng ngoài nét đứt để tránh phục kích.
+          Ở Bãi trúc 2 và Bờ chuông 3, rẽ tới bia phước, đứng yên một giây ngoài giao tranh. Trong 50 giây,
+          đỡ hoặc né chuẩn đòn quái bãi cho thêm 1 hồn mỗi 4 giây.
+        </p>
+      )}
       {frame.area === 'shore' && hero.quests.includes('lake') && (
         <p>
-          {hero.quests.includes('warden-clean')
-            ? 'Đã lập thành tích hạ Thạch Vệ không trúng đòn.'
-            : 'Thử thách Thạch Vệ · Góp công từ lúc gọi, ở trong sân và hạ Thạch Vệ mà không mất máu.'}
+          {frame.areaPreview && hero.quests.includes('warden-clean-v2')
+            ? 'Đã hạ Thạch Vệ hai pha không trúng đòn.'
+            : hero.quests.includes('warden-clean')
+              ? 'Đã lập thành tích hạ Thạch Vệ không trúng đòn.'
+              : 'Thử thách Thạch Vệ · Góp công từ lúc gọi, ở trong sân và hạ Thạch Vệ mà không mất máu.'}
         </p>
       )}
       {frame.area === 'shore' && hero.quests.includes('bamboo') && !hero.quests.includes('gate') && (
@@ -437,6 +456,53 @@ export function Forge({
   const split = spreadReady && p.spread;
   const ready = frame.area === 'shore' && distance(self, places.forge) <= 12 && !frame.combat;
   const atStone = frame.area === 'shore' && distance(self, places.shrine) <= 8 && !h.rootKnown && !frame.combat;
+  const [offer, ask] = useState<{
+    id: string; label: string; version: number; preview?: ReturnType<typeof previewCraft>; error?: string;
+  }>();
+  const available = frame.areaPreview && ready && !frame.dead;
+  useEffect(() => {
+    if (offer && (!available || h.version !== offer.version)) ask(undefined);
+  }, [offer, available, h.version]);
+  const select = (id: string, text: string) => {
+    if (frame.areaPreview && sending) return;
+    const recipe = id === 'lantern' ? 'shrine' : id;
+    const item = Object.hasOwn(recipes, recipe) ? recipes[recipe as Recipe] : undefined;
+    if (!available || (!item && !/^(preset-|style-|wear-|print-|seal$|third$)/.test(id))) return send(id);
+    const choice = { id, label: item ? v(item[2]) : text, version: h.version };
+    try {
+      ask({ ...choice, preview: previewCraft(h, id) });
+    } catch (e) {
+      ask({ ...choice, error: (e as Error).message });
+    }
+  };
+  if (available && offer && h.version === offer.version) {
+    return (
+      <>
+        <p className="settings__label">Lò rèn · Xem trước</p>
+        <h3 className="display">{offer.label}</h3>
+        {offer.preview ? (
+          <>
+            {Object.hasOwn(recipes, offer.id) && <p>{v(recipes[offer.id as Recipe][3])}</p>}
+            <WorldCompare before={offer.preview.before} after={offer.preview.after} />
+          </>
+        ) : <p className="world-alert">{offer.error}</p>}
+        {offer.preview ? (
+          <Confirm
+            label="Xác nhận"
+            cancel="Giữ đồ"
+            busy={!!sending}
+            onConfirm={() => {
+              ask(undefined);
+              send(offer.id);
+            }}
+            onCancel={() => ask(undefined)}
+          >
+            <p>{offer.label} · {gearCost(offer.preview.before, offer.preview.after).join(' · ') || 'Miễn phí'}</p>
+          </Confirm>
+        ) : <Button onClick={() => ask(undefined)}>Giữ đồ</Button>}
+      </>
+    );
+  }
   const button = (id: string, text: string, pressed = false, disabled = false, key = id) => (
     <button
       className="choice__option"
@@ -445,7 +511,7 @@ export function Forge({
       // Kept in the focus, so that the keys go on from here once it is saved. World.tsx drops the second tap.
       aria-disabled={sending === id || undefined}
       aria-pressed={pressed}
-      onClick={() => send(id)}
+      onClick={() => select(id, text)}
     >
       {text}
     </button>
@@ -574,8 +640,8 @@ export function Forge({
           </p>
           {equipment.map(recipe)}
           <p>
-            Đeo đủ hai món cùng bộ. Bình Minh +10% lực, Sương Mai +8% tốc và 10 tư thế. Còn tư thế sau khi trúng đòn sẽ
-            giữ được {v('nhát chém')} thứ ba. Đồ đã mở có thể trang bị lại miễn phí.
+            Đeo đủ hai món cùng bộ. Bình Minh +10% lực, Sương Mai +8% tốc và {frame.areaPreview ? '10%' : '10'} tư thế. Còn tư thế sau khi trúng đòn sẽ giữ
+            được {v('nhát chém')} thứ ba. Đồ đã mở có thể trang bị lại miễn phí.
           </p>
         </>
       )}

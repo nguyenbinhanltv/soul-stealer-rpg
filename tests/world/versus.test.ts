@@ -51,8 +51,8 @@ const spar = (w?: Banner) =>
 const advance = (r: Spar, t: number) => {
   while (r.z.t < t && !r.aborted && !r.result) r.step();
 };
-const fight = () => {
-  const z = new Zone('lake', 'duel');
+const fight = (areaPreview = false) => {
+  const z = new Zone('lake', 'duel', areaPreview);
   const seats = new Map(
     ids.map((id) => {
       const p = z.join(id, hero(id), ringCenter);
@@ -70,6 +70,12 @@ const fight = () => {
   };
   return { z, seats, vs, act, tick };
 };
+it.each([true, false])('carries the region switch into a duel (%s)', (preview) => {
+  const { act, vs } = fight(preview);
+  act('a', 'invite:slash:b');
+  act('b', 'accept:crush:a');
+  expect(vs.zone('a')!.areaPreview).toBe(preview);
+});
 it('requires mutual intent, isolates spectators and restores the actual player on cancellation or disable', () => {
   const { z, seats, vs, act, tick } = fight();
   const a = seats.get('a')!.p;

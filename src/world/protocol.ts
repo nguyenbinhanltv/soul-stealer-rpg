@@ -35,11 +35,14 @@ export type Pose = Point & {
   weapon?: Weapon;
   /** The bits of `looks`. Missing is none, and an older page does not read it. */
   look?: number;
+  /** Optional visible charm in the area trial, after the public appearance field. */
+  charm?: 'coal' | 'pearl';
 };
 /** An older page reads what stands at 13 and 14, so anything new goes behind them. */
 export type Compact = [
   ...[id: string, kind: Kind, x: number, z: number, face: number, hp: number, max: number, anim: string, until: number],
-  ...[name: string, style: string, warn: number, radius: number, calling?: Calling, weapon?: Weapon, look?: number],
+  ...[name: string, style: string, warn: number, radius: number, calling?: Calling, weapon?: Weapon, look?: number | Pose['charm']],
+  charm?: Pose['charm'],
 ];
 /** The third blow with its shape, sent only where callings are open. All of them begin like the plain one. */
 export const thirds = { slash_3n: 'thrust', slash_3w: 'whirl' } as const;
@@ -74,16 +77,19 @@ export function pack(a: Pose, look = 0): Compact {
   return row;
 }
 export function unpack(row: Compact): Pose {
-  const [id, kind, x, z, face, hp, max, anim, until, name, style, warn, radius, by, held, look] = row;
+  const [id, kind, x, z, face, hp, max, anim, until, name, style, warn, radius, by, held, raw, item] = row;
+  const look = typeof raw === 'number' ? raw : undefined;
+  const charm = item ?? (typeof raw === 'string' ? raw : undefined);
   const calling = by === 'sword' ? undefined : by,
     weapon = held === 'reed' ? undefined : held;
   return {
     ...{ id, kind, x: x / 100, z: z / 100, face: face / 100, hp, max, anim, until, name, style, warn, radius },
     ...{ calling, weapon, look },
+    ...(charm && { charm }),
   };
 }
 export type Effect = Point & {
-  type: 'hit' | 'heal' | 'cast' | 'parry' | 'dash' | 'soul' | 'swing' | 'fall' | 'death' | 'bolt' | 'rush' | 'palm' | 'ascend' | 'pulse' | 'fade';
+  type: 'hit' | 'heal' | 'cast' | 'parry' | 'dash' | 'soul' | 'swing' | 'fall' | 'death' | 'bolt' | 'rush' | 'palm' | 'ascend' | 'pulse' | 'fade' | 'shield';
   to?: Point;
   amount?: number;
   family?: Family;
@@ -93,8 +99,11 @@ export type Effect = Point & {
    * first one is chained. */
   form?: 'narrow' | 'wide';
   chained?: true;
+  /** A perfect dodge. Ice breaking also uses an amount-less parry. */
+  evaded?: true;
   /** Per-viewer hints. Ownership IDs and the other attackers' shares stay on the server. */
   remote?: boolean;
+  hostile?: true;
   hurt?: boolean;
 };
 export type Member = Point & {
@@ -112,6 +121,8 @@ export type Member = Point & {
 /** `from` lets the region forget a call once its sender has left the party. */
 export type Signal = Point & { text: string; area: Area; from?: string };
 export type GateInfo = {
+  result?: 'won' | 'lost';
+  share?: 'full' | 'late' | 'effort' | 'missed';
   phase: 'ready' | 'calling' | 'fight' | 'rest';
   left: number;
   layer: number;
@@ -137,7 +148,11 @@ export type Frame = {
   /** Percentage remaining. Omitted at full poise. */
   poise?: number;
   ack: number;
+  /** Walking ticks already applied for ack. Sent only while a player is steering in a preview area. */
+  walkAge?: number;
   area: Area;
+  /** Omitted on ordinary regions, including the first frame after crossing back. */
+  areaPreview?: true;
   ward?: { x: number; z: number; left: number };
   riding?: boolean;
   animals?: import('./animals').AnimalRow[];
@@ -162,10 +177,20 @@ export type Frame = {
   aimed?: string[];
   gate: GateInfo;
   /** Missing at rest with the bell ready. No identities are sent outside interest range. */
-  warden?: { wait: number } | { count: number; joined: boolean; untouched: boolean };
+  warden?: { wait: number } | {
+    count: number;
+    joined: boolean;
+    untouched: boolean;
+    entrants?: number;
+    phase?: 1 | 2;
+    move?: 'fan' | 'ring';
+    opening?: number;
+  };
   trees: TreeState[];
   dash: number;
   cast: number;
+  noTarget?: true;
+  refund?: number;
   guard: boolean;
   still: number;
   /** Ticks left to steer the third blow after a parry, and to answer whoever was dodged. */
@@ -173,6 +198,9 @@ export type Frame = {
   chase?: number;
   auto: boolean;
   dead: number;
+  fallen?: string;
+  blessing?: number;
+  ambushes?: number[];
   combat: boolean;
   souls: number;
   online: number;

@@ -88,6 +88,12 @@ backend.on('exit', (code) => {
 });
 process.on('SIGINT', stop);
 process.on('SIGTERM', stop);
+// Vite exits on SIGTERM even while the gateway is still saving. A verifier can close its
+// IPC channel instead and wait for this process to finish naturally with the gateway's status.
+if (process.connected) {
+  process.once('disconnect', stop);
+  process.channel.unref();
+}
 try {
   await vite.listen();
   console.log(origin + '/?world');

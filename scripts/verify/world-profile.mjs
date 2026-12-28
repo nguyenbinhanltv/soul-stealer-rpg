@@ -10,6 +10,7 @@ import { cpus, loadavg, platform, release, totalmem } from 'node:os';
 import { parseArgs } from 'node:util';
 import { setTimeout as wait } from 'node:timers/promises';
 import { launch } from './world-browser.mjs';
+import { battleBudget } from './world-budget.mjs';
 import { until } from './world-fixture.mjs';
 import { drive, read, radius } from './world-bots.mjs';
 import { marks, offset, places } from '../../src/world/shore.ts';
@@ -51,6 +52,7 @@ function monitor(level) {
     active: false,
     calls: 0,
     triangles: 0,
+    alerts: [],
     missed: 0,
     cadence: [],
     steps: [],
@@ -62,6 +64,22 @@ function monitor(level) {
     taskTiming: PerformanceObserver.supportedEntryTypes.includes('longtask'),
     tasks: [],
   });
+  // A warning is issued synchronously while taking a frame. Measure dispatch to Web Audio,
+  // not speaker latency. The 620 ms recipe is unique in the current bank.
+  let arrival;
+  const Socket = window.WebSocket;
+  window.WebSocket = class extends Socket {
+    constructor(...args) {
+      super(...args);
+      this.addEventListener('message', () => { arrival = performance.now(); });
+    }
+  };
+  const source = AudioBufferSourceNode.prototype, play = source.start;
+  source.start = function (...args) {
+    if (probe.active && arrival && Math.abs(this.buffer?.duration - 0.62) < 0.001)
+      probe.alerts.push(performance.now() - arrival);
+    return play.apply(this, args);
+  };
   if (probe.taskTiming) {
     new PerformanceObserver((list) => {
       if (!probe.active) return;
@@ -192,12 +210,12 @@ async function battle(run, level) {
       const touch = level === 'low';
       const p = await f.play(account, {
         touch,
-        width: touch ? 390 : 1280,
-        height: touch ? 844 : 720,
+        width: touch ? 844 : 1280,
+        height: touch ? 390 : 720,
         prepare: (page) => page.addInitScript(monitor, level),
       });
       const { page } = p;
-      start = await stats(page);
+      start = { ...(await stats(page)), areaPreview: !!p.frame.areaPreview };
       if (rounds === 0)
         log({
           browser: f.browser.version(),
@@ -272,6 +290,8 @@ async function battle(run, level) {
                 )
               : null,
           })),
+        warnings: data.alerts.length,
+        warningMaxMs: data.alerts.length ? round(Math.max(...data.alerts)) : null,
         deaths: revived,
         wins,
       });
@@ -282,7 +302,7 @@ async function battle(run, level) {
       await f.stop();
     }
   }
-  const budget = level === 'low' ? 33.3 : 20;
+  const draws95 = percentile(draws);
   const frame95 = percentile(cadence);
   const result = {
     run,
@@ -299,11 +319,10 @@ async function battle(run, level) {
     over50ms: cadence.filter((ms) => ms >= 50).length,
     over100ms: cadence.filter((ms) => ms >= 100).length,
     raf95: round(percentile(steps)),
-    draws95: percentile(draws),
+    draws95,
     missed,
     measured: round(measured / 1000),
-    budget,
-    withinBudget: frame95 <= budget,
+    ...battleBudget(level, participants, draws95, frame95, seconds),
     rounds,
     deaths: revived,
     casts,
@@ -311,7 +330,7 @@ async function battle(run, level) {
   };
   log(result);
   assert(result.frames > 0 && result.casts > 0);
-  if (seconds >= 300 && !result.withinBudget) process.exitCode = 1;
+  if (result.failed) process.exitCode = 1;
 }
 /** The three guests that the plan names, each at the dock and in a fight, on one kind of screen. */
 async function guests(kind) {

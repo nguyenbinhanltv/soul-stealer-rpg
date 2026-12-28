@@ -1,15 +1,16 @@
 import { Activity, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { nextAtDock } from '../world/hub';
 import { nameOfKey } from '../engine/keys';
 import { WorldApp } from '../engine/WorldApp';
 import type { LoadedAssets } from '../render/assets';
 import { PLAYER } from '../game/config';
 import { serverNow } from '../net/world';
-import { expeditions } from '../world/runs';
-import type { Area, Hero } from '../world/build';
+import { expeditions, readyPrompt } from '../world/runs';
+import { current, type Area, type Hero } from '../world/build';
 import { HZ, type Frame, type Pose, type Signal } from '../world/protocol';
 import { distance, marks, places, toward } from '../world/shore';
 import { useFocusWhen, useKeyboardInset, useLinger, useMediaQuery } from './hooks';
-import { BLOWS, Commands, HubGlyph, Companions, Compass, Countdown, Readout } from './WorldHub';
+import { BLOWS, Commands, HubGlyph, Companions, Compass, Countdown, Readout, Watch } from './WorldHub';
 import { injury, incoming, targets, type Injury } from './worldHud';
 import { Training, type Study } from './WorldTraining';
 import { LOW_HEALTH } from './hud/Vitals';
@@ -30,6 +31,10 @@ import { controlsIn, exit, type Newcomer } from './WorldEntry';
 import { Choosing } from './WorldCalling';
 import { craftsmen, moves, type Calling } from '../world/callings';
 import { direction, quest, wardenStatus } from '../world/route';
+import { attacks } from '../world/warden';
+import { gateContribution } from '../world/gate';
+import { WorldGate } from './WorldGate';
+import { Brush } from './parts/Brush';
 import { forPin, Forge, gateText, localActions, MapPanel, Party, type Team } from './WorldPanels';
 import { forms as lessons } from '../world/teaching';
 import { enabled } from '../world/journey';
@@ -80,6 +85,15 @@ function Arriving({ progress }: { progress: number }) {
 }
 
 const dashReady = (f: Frame) => Math.max(0, 1 - f.dash / Math.round((f.duel ? 3 : PLAYER.dashCooldown) * HZ));
+function fieldHint(state?: Extract<Frame['warden'], { count: number }>) {
+  if (state && !state.joined) return wardenStatus(state);
+  if (state?.move) return state.move === 'fan' ? 'Quét rộng · Lướt ra sau' : attacks.ring.tip;
+  if (state?.opening) return 'Sơ hở · Đánh trả';
+  if (state?.phase) return state.untouched ? 'Chưa trúng · Đỡ hoặc lướt' : 'Đỡ hoặc lướt ra sau';
+  return state?.untouched ? 'Chưa trúng đòn · Đỡ hoặc lướt' : 'Đỡ nhát quét hoặc lướt ra sau lưng';
+}
+
+
 export default function World({ assets, newcomer }: { assets: LoadedAssets; newcomer?: Newcomer }) {
   /** Before there is a fighter: the cards, or one calling tried at a dummy. */
   const [choice, choose] = useState<{ calling?: Calling; trying?: boolean } | undefined>(newcomer && {});
@@ -88,6 +102,7 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
   const touchDevice = useMediaQuery('(pointer: coarse)');
   const pad = useHud((s) => s.pad);
   const touch = touchDevice && !pad;
+  const large = useHud((s) => s.settings.largeText);
   const warning = useHud((s) => s.settings.warning);
   const root = useRef<HTMLDivElement>(null);
   const host = useRef<HTMLDivElement>(null),
@@ -237,10 +252,12 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
     duel = frame?.duel,
     practice = frame?.practice;
   useLayoutEffect(() => {
+    if (frame?.areaPreview && run) notes.current!.dismiss(voiceOf(hero)(readyPrompt(run.kind)));
     if (run || duel || practice) go([]);
   }, [run?.boss, duel?.id, practice?.id]);
   const [target, task] = fields ? quest(fields.hero, fields.frame, fields.self, serverNow()) : ['', ''];
   const manual = frame && Object.hasOwn(marks(frame.area), goal);
+  const errand = !choice && hero && frame && self && nextAtDock(hero, frame, self, target, !!manual);
   const nearby =
     practice || duel || run || frame?.lobby
       ? []
@@ -300,6 +317,8 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
     }
     if (k === 'Escape') return menu ? back() : panel('help');
     const taken = k === 'interact' ? actions[0] : k === 'second' ? second : undefined;
+    if (k === 'interact' && !menu && offered && self?.hp && errand)
+      return errand === 'map' ? panel('map') : send(errand);
     if (taken && !menu && offered && self?.hp) interact(taken[0]);
     if (k === 'map' || k === 'forge' || k === 'party') panel(k);
   };
@@ -363,6 +382,7 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
   const martial = hero && profile(hero);
   const atStone = frame?.area === 'shore' && self && distance(self, places.shrine) < 8;
   const gate = frame?.area === 'shore' && self && distance(self, places.gate) < 25;
+  const contributing = frame?.areaPreview && gate && frame.gate.phase === 'fight' && distance(self, places.gate) <= 22;
   const foes = frame && self ? targets(actors, frame, self, focusId.current) : [];
   const guardian = foes[0];
   useLayoutEffect(() => {
@@ -456,10 +476,11 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
           }}
         />
       );
-    if (page === 'settings') return <WorldSettings sound={game.level} set={(change) => game.set(change)} say={v} />;
+    if (page === 'settings') return <WorldSettings preview={!!frame?.areaPreview} sound={game.level} set={(change) => game.set(change)} say={v} />;
     if (page === 'journal')
       return (
         <WorldJournal
+          preview={frame.areaPreview}
           hero={hero}
           frame={frame}
           first={first.current}
@@ -617,6 +638,8 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
       <div className="stage world-stage" ref={host} />
       <div
         className="ui world"
+        data-preview={frame?.areaPreview}
+        data-large={frame?.areaPreview && large}
         data-touch={touch}
         data-pad={pad ?? undefined}
         data-warning={warning}
@@ -679,7 +702,7 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
               tabIndex={-1}
               onMouseDown={(e) => e.preventDefault()}
             >
-              <Readout {...fields} offline={offline} loss={loss} open={trying ? undefined : () => panel('journal')} />
+              <Readout {...fields} offline={offline} loss={loss} bladePhase={(i) => game.bladePhase(i)} open={trying ? undefined : () => panel('journal')} />
               <Commands
                 {...fields}
                 touch={touch}
@@ -692,7 +715,7 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
                   else game.input.press(k);
                 }}
               />
-              {!trying && (
+              {!trying && !(frame.areaPreview && (duel || stale)) && (
                 <Companions {...fields} actors={actors} team={team} ping={ping} open={(id) => openPage('party', id)} />
               )}
               {trying ? (
@@ -742,7 +765,7 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
                       dest && (
                         <button
                           className="wave__detail world-track"
-                          onClick={() => (frame.walking || trip ? send('halt') : panel('map'))}
+                          onClick={() => (frame.walking || trip ? send('halt') : errand ? hot.current('interact') : panel('map'))}
                         >
                           <span className="wave__season display-italic">
                             {trip
@@ -758,6 +781,8 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
                           <span>
                             {frame.walking || trip ? (
                               'Dừng'
+                            ) : errand ? (
+                              <>{errand === 'map' ? 'Xem đường' : 'Đi tới'} {!touch && <ActionHint action="formation" pad="east" />}</>
                             ) : atDestination ? (
                               'Đã đến'
                             ) : (
@@ -809,7 +834,9 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
                                         ' giây · ' +
                                         Math.ceil(distance(self, frame.ward)) +
                                         ' m'
-                                      : manual && !trip
+                                      : contributing
+                                        ? gateContribution(frame.gate)
+                                        : manual && !trip
                                         ? 'Đã ghim'
                                         : (frame.petHint ?? v(task))}
                     </p>
@@ -820,7 +847,11 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
                 <section className="boss" data-short={!run && !duel && guardian.kind !== 'warden'}>
                   {foes.map((a) => (
                     <div key={a.id} className="hub-foe" data-id={a.id}>
-                      <h2 className="boss__name">{a.name}</h2>
+                      <h2 className="boss__name" data-phase={a.kind === 'warden' ? challenge?.phase : undefined}>
+                        {a.kind === 'warden' && challenge?.phase ? (
+                          <><Brush />{a.name} · {challenge.phase === 1 ? 'I' : 'II'}</>
+                        ) : a.name}
+                      </h2>
                       <Meter label={a.name} className="meter--boss" value={a.hp / a.max} text={String(a.hp)} trail />
                     </div>
                   ))}
@@ -835,15 +866,14 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
                         ? v(run.hint)
                         : guardian.kind !== 'warden'
                           ? null
-                          : challenge && !challenge.joined
-                            ? wardenStatus(challenge)
-                            : challenge?.untouched
-                              ? 'Chưa trúng đòn · Đỡ hoặc lướt'
-                              : 'Đỡ nhát quét hoặc lướt ra sau lưng'}
+                          : fieldHint(challenge)}
                   </p>
                 </section>
               )}
-              {gate && (
+              {frame.areaPreview && frame.area === 'shore' && (!guardian || gate) && !run && !duel && !practice && !trying && (
+                <WorldGate gate={frame.gate} self={self} v={v} unit={martial ? 'tu vi' : 'XP'} breaker={current(hero).pair.includes('crush')} />
+              )}
+              {gate && !frame.areaPreview && (
                 <section className="boss hub-gate">
                   <h2 className="boss__name display">Quỷ Môn</h2>
                   {frame.gate.phase === 'fight' && (
@@ -900,14 +930,14 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
                   {actions.map(([id, name], i) => (
                     <button className="button display" key={id} onClick={() => interact(id)}>
                       {id === 'travel' && gathering ? 'Tập hợp nhóm' : v(name)}
-                      {i === 0 && !touch && <ActionHint action="formation" pad="east" />}
+                      {i === 0 && !touch && !errand && <ActionHint action="formation" pad="east" />}
                       {i === 1 && second && !touch && <KeyHint pad="select">{nameOfKey('KeyV')}</KeyHint>}
                     </button>
                   ))}
                 </div>
               )}
             </div>
-            {touch && <RotateTip vi hidden={modal || strong} />}
+            {touch && <RotateTip vi hidden={modal || (strong && !frame.areaPreview)} />}
             {!modal && touch && (
               <div className="touch" key={String(portrait)}>
                 <Stick input={game.input} />
@@ -953,11 +983,14 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
                 <Sheet
                   touch={touch}
                   open={!leaving}
+                  watch={frame.areaPreview && !status && !stale && !frame.dead && (
+                    <Watch self={self} threat={game.incoming(self)} combat={frame.combat} />
+                  )}
                   waiting={!!status || stale}
                   busy={busy}
                   notice={
                     frame.dead
-                      ? { text: 'Đã gục · Đóng để hồi sinh' }
+                      ? { text: frame.fallen ?? 'Đã gục · Đóng để hồi sinh' }
                       : menu === 'map' && notice?.text === ping?.text
                         ? undefined
                         : notice
@@ -995,6 +1028,7 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
             ) : (
               frame.dead > 0 && (
                 <Sheet title="Hồn về bến" touch={touch} notice={notice} waiting={!!status || stale}>
+                  {frame.fallen && <p className="world-alert" role="status">{frame.fallen}</p>}
                   <p>Vẫn giữ {martial ? 'tu vi' : 'XP'} và vật phẩm.</p>
                   {frame.dead > 1 ? (
                     <p>Hồi sinh sau {Math.ceil(frame.dead / HZ)} giây</p>
