@@ -62,13 +62,24 @@ export interface FrameProps {
 
 function Groups({ t, all, at, enter, row }: NonNullable<FrameProps['groups']> & { t: Say; row: RefObject<HTMLDivElement | null> }) {
   const here = useRef<HTMLButtonElement>(null);
+  const [beyond, tell] = useState('');
+  /** On which sides there are more of them than fit. */
+  const measure = () => {
+    const line = row.current;
+    if (!line) return;
+    const rest = line.scrollWidth - line.clientWidth - line.scrollLeft;
+    tell([line.scrollLeft > 1 && 'left', rest > 1 && 'right'].filter(Boolean).join(' '));
+  };
   // Where they do not all fit, the row moves along. Nothing else may move with it.
   useLayoutEffect(() => {
     const [line, button] = [row.current, here.current];
     if (line && button) line.scrollLeft = button.offsetLeft - (line.clientWidth - button.offsetWidth) / 2;
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
   }, [at, row]);
   return (
-    <div ref={row} className="hub-groups" role="group" aria-label={t('hub.groups')}>
+    <div ref={row} className="hub-groups" role="group" aria-label={t('hub.groups')} data-beyond={beyond || undefined} onScroll={measure}>
       {all.map((group) => (
         <button key={group} ref={group === at ? here : undefined} type="button" aria-current={group === at ? 'page' : undefined} onClick={() => enter(group)}>
           {t(`hub.${group}`)}

@@ -313,6 +313,13 @@ const parts = {
       assert.deepEqual([await row.first().boundingBox(), await row.last().boundingBox()], [first, last], 'The groups move');
       assert.equal(await page.evaluate(() => document.activeElement.textContent), name);
     }
+    assert.equal(await panel.locator('.hub-groups[data-beyond]').count(), 0, 'Not all six fit on a desk');
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const [name, sides] of [['Nhân vật', 'right'], ['Trình đơn', 'left']]) {
+      await row.getByText(name, { exact: true }).click();
+      await panel.locator(`.hub-groups[data-beyond="${sides}"]`).waitFor();
+    }
+    await page.setViewportSize({ width: 1280, height: 720 });
     // They stood side by side, so one step back is the fight.
     const { frames } = p;
     await wait(300);

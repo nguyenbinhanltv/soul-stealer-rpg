@@ -185,6 +185,19 @@
   scrollbar-width: none;
   box-shadow: inset 0 -1px var(--rule);
 }
+/* It fades out on the side where more of them follow. */
+.ui .hub-groups[data-beyond] {
+  --fade-left: 0px;
+  --fade-right: 0px;
+  scroll-padding-inline: 48px;
+  mask-image: linear-gradient(to right, transparent, rgb(var(--ink)) var(--fade-left), rgb(var(--ink)) calc(100% - var(--fade-right)), transparent);
+}
+.ui .hub-groups[data-beyond~='left'] {
+  --fade-left: 40px;
+}
+.ui .hub-groups[data-beyond~='right'] {
+  --fade-right: 40px;
+}
 .ui .hub-groups button {
   flex: none;
   min-height: 44px;
