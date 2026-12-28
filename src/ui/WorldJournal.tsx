@@ -8,6 +8,9 @@ import { finished } from '../world/deeds';
 import { eraseDays } from '../world/rules';
 import type { Frame } from '../world/protocol';
 import { progressHint } from '../world/route';
+import { AccountCodes } from './AccountCodes';
+import { accountText as text } from './accountText';
+import type { Held } from '../net/account';
 import { Button } from './parts/Button';
 import { Choice } from './parts/Choice';
 import { Confirm, useAsk } from './parts/Confirm';
@@ -23,6 +26,8 @@ type Journal = {
   more?: boolean;
   provider?: string;
   devices?: { id: string; label: string; seen: string; current: boolean }[];
+  /** Missing while accounts of their own are closed, null for a guest. */
+  account?: Held | null;
 };
 const clock = new Intl.DateTimeFormat('vi-VN', {
   hour: '2-digit',
@@ -64,8 +69,10 @@ export function WorldJournal({
     journal?.expires,
     journal?.provider,
     journal?.devices?.some((d) => d.id === id),
+    journal?.account?.made,
   ]);
   const [code, show] = useState('');
+  const [codes, showCodes] = useState<string[]>();
   const [copied, copiedToClipboard] = useState(false);
   const [reload, refresh] = useState(0);
   useEffect(() => {
@@ -124,6 +131,11 @@ export function WorldJournal({
         location.assign(data.url);
         return;
       }
+      if (data.codes) {
+        showCodes(data.codes);
+        refresh((i) => i + 1);
+        return;
+      }
       if (value === 'logout' || data.out || data.leaving) {
         location.replace(location.pathname + '?world');
         return;
@@ -147,6 +159,41 @@ export function WorldJournal({
       warn('Chạm vào mã, chọn toàn bộ rồi sao chép.');
     }
   }
+  const held = journal?.account,
+    place = journal?.provider ?? '';
+  const keepsake = held && (
+    <>
+      <h3 className="display">{text.listTitle}</h3>
+      {codes ? (
+        <>
+          <p className="settings__label">{text.listOnce}</p>
+          <AccountCodes codes={codes} />
+          <p>{text.listWhy(place)}</p>
+        </>
+      ) : (
+        <>
+          <p>
+            {held.codes ? text.left(held.codes, new Date(held.made ?? 0).toLocaleDateString('vi-VN')) : text.none}{' '}
+            {text.why(place)}
+          </p>
+          {confirm === 'codes' ? (
+            <Confirm label={text.again} busy={busy} onConfirm={() => void action('codes')} onCancel={() => ask('')}>
+              <p>
+                {held.codes ? text.renewWarning(held.codes) + ' ' : ''}
+                {text.leave}
+              </p>
+            </Confirm>
+          ) : (
+            journal?.provider && (
+              <Button disabled={busy} onClick={() => ask('codes')}>
+                {held.codes ? text.renew : text.make}
+              </Button>
+            )
+          )}
+        </>
+      )}
+    </>
+  );
   const farewell = (
     <>
       <h3 className="display">{v('Xóa kiếm sĩ')}</h3>
@@ -303,6 +350,7 @@ export function WorldJournal({
                 )}
               </div>
             ))}
+            {keepsake}
             {farewell}
           </>
         ) : (
