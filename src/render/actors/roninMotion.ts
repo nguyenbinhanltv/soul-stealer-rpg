@@ -23,7 +23,7 @@ export const PARRIES = ['parry_1', 'parry_2'] as const;
 /** The third of them by its form. */
 export const THIRDS = { fall: 'slash_3', thrust: 'thrust', whirl: 'whirl', rise: 'rise' } as const satisfies Record<CutForm, string>;
 export type Gait = 'run' | 'prowl';
-export type Clip = (typeof SLASHES)[number] | (typeof THIRDS)[CutForm] | Gait | 'title' | 'idle' | 'dash' | 'ride' | 'cast' | 'point' | 'point_home' | 'recall' | 'hurt' | 'death' | 'iai_windup' | 'iai' | 'issen' | 'myriad' | 'awaken' | 'sheathe' | 'poised' | 'draw' | 'guard' | 'bear' | (typeof PARRIES)[number];
+export type Clip = (typeof SLASHES)[number] | (typeof THIRDS)[CutForm] | Gait | 'title' | 'idle' | 'dash' | 'ride' | 'cast' | 'point' | 'point_home' | 'recall' | 'hurt' | 'death' | 'iai_windup' | 'iai' | 'issen' | 'myriad' | 'awaken' | 'sheathe' | 'poised' | 'draw' | 'guard' | 'bear' | 'rush' | (typeof PARRIES)[number];
 
 /** What the skeleton is to show. */
 export interface Act {
@@ -78,10 +78,11 @@ const FADE: Record<Clip, number> = {
   parry_1: 0.02,
   parry_2: 0.02,
   bear: 0.03,
+  rush: 0.05,
 };
 const LOOPS: ReadonlySet<Clip> = new Set<Clip>(['title', 'idle', 'run', 'prowl', 'ride', 'poised', 'point', 'point_home']);
 /** Clips that last exactly as long as the action they show. */
-const TIMED: ReadonlySet<Clip> = new Set<Clip>([...SLASHES, ...Object.values(THIRDS), 'dash', 'cast', 'recall', 'hurt', 'iai', 'issen', 'myriad', 'draw', 'guard', 'bear', ...PARRIES]);
+const TIMED: ReadonlySet<Clip> = new Set<Clip>([...SLASHES, ...Object.values(THIRDS), 'dash', 'cast', 'recall', 'hurt', 'iai', 'issen', 'myriad', 'draw', 'guard', 'bear', 'rush', ...PARRIES]);
 /** Clips the torso can play while the legs keep running. */
 const LAYERED: ReadonlySet<Clip> = new Set<Clip>([...SLASHES, ...Object.values(THIRDS), 'cast', 'point', 'point_home', 'recall', 'hurt', 'poised', 'draw', 'guard', 'bear', ...PARRIES]);
 
@@ -173,6 +174,10 @@ export class RoninMotion {
     this.look(dt, act.gaze);
   }
 
+  has(clip: string): clip is Clip {
+    return this.motion.has(clip);
+  }
+
   /** Seconds a clip takes at its own pace. */
   secondsOf(clip: Clip): number {
     return this.motion.duration(clip);
@@ -236,7 +241,7 @@ export class RoninMotion {
     const x = vx - this.usedX;
     const z = vz - this.usedZ;
     // Speed can change within a tick, a body cannot. A dash and a fall bring their own weight, and a blade leans with him.
-    const wanted = this.torso === 'dash' || this.torso === 'ride' || this.torso === 'iai' || this.torso === 'issen' || this.torso === 'myriad' || this.torso === 'death' ? 0 : Math.min(LEAN, MAX_LEAN / Math.max(1e-3, Math.hypot(x, z)));
+    const wanted = this.torso === 'dash' || this.torso === 'rush' || this.torso === 'ride' || this.torso === 'iai' || this.torso === 'issen' || this.torso === 'myriad' || this.torso === 'death' ? 0 : Math.min(LEAN, MAX_LEAN / Math.max(1e-3, Math.hypot(x, z)));
     const ease = 1 - Math.exp(-15 * dt);
     this.leanX += (x * wanted - this.leanX) * ease;
     this.leanZ += (z * wanted - this.leanZ) * ease;

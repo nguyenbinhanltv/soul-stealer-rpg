@@ -135,7 +135,7 @@ export async function buildRonin(io) {
   return doc;
 }
 
-function animate(doc, buffer, bones, name, clip) {
+export function animate(doc, buffer, bones, name, clip) {
   const { poses, seconds } = clip;
   const animation = doc.createAnimation(name);
   const input = doc.createAccessor().setType('SCALAR').setArray(Float32Array.from(poses, (_, i) => Math.min(seconds, i / FPS))).setBuffer(buffer);

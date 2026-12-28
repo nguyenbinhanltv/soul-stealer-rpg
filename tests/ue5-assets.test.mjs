@@ -5,10 +5,15 @@ import validator from 'gltf-validator';
 import { it } from 'vitest';
 import { ASSET_DIR, describe, io } from '../scripts/assets/lib.mjs';
 
+// Models made for the open world after the snapshot. The UE5 build does not have them.
+const later = ['vophu.glb'];
+
 // This snapshot has no quoted fields. Fail on a format change instead of guessing.
 it('matches all 09d97f4 GLBs, including the exact skin warnings and their parents', async () => {
   const rows = readFileSync('docs/ue5/assets-09d97f4.csv', 'utf8').trim().split(/\r?\n/).slice(1);
-  const files = readdirSync(ASSET_DIR).filter(f => f.endsWith('.glb')).sort();
+  const present = readdirSync(ASSET_DIR).filter(f => f.endsWith('.glb')).sort();
+  for (const file of later) assert(present.includes(file), file);
+  const files = present.filter(f => !later.includes(f));
   assert.equal(files.length, 25);
   assert.deepEqual(rows.map(row => row.split(',')[1]).sort(), files);
   let bytes = 0, clips = 0, warnings = 0;

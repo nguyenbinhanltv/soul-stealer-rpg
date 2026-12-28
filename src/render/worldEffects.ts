@@ -2,6 +2,7 @@ import { Color, Vector3, type Object3D } from 'three';
 import { BLADES, SLASH } from '../game/config';
 import type { Effect } from '../world/protocol';
 import { moves } from '../world/callings';
+import { crestHue } from '../world/merits';
 import { distance, toward, type Point } from '../world/shore';
 import { Arcs } from './vfx/arcs';
 import { Glints } from './vfx/glints';
@@ -27,6 +28,7 @@ const sparks: SparkRecipe = {
   cover: 0.42,
 };
 const up = new Vector3(0, 1, 0);
+const PALMS = { slash: new Color(crestHue.slash), pierce: new Color(crestHue.pierce), crush: new Color(crestHue.crush) };
 type Flight = {
   e: Effect;
   end: Point;
@@ -116,6 +118,17 @@ export class WorldEffects {
         arc.facing = toward(e, e.to);
         arc.tint.copy(COLORS.soul);
         arc.power *= visibility * (d < 0.85 ? 1 : close ? 0.62 : 0.35) * (0.55 + 0.45 * this.light.flash);
+      }
+      // Where a palm lands: a ring that opens and what flies off, in the colour of its family.
+      if (e.type === 'palm' && this.light.flash) {
+        const at = e.to ?? e,
+          tint = PALMS[e.family ?? 'slash'],
+          ring = this.lights.add('ring', this.now, 0.26, at.x, 1.08, at.z, 0.9);
+        ring.tint.copy(tint);
+        ring.line = 0.09;
+        ring.stroke = 1;
+        ring.power = this.light.flash * visibility;
+        this.sparks.burst(sparks, e.remote ? 2 : 8, at.x, 1.02, at.z, 0, 1, 0, tint, this.light.flash * visibility);
       }
       if (e.to && (e.type === 'soul' || e.type === 'cast' || e.type === 'bolt') && this.flights.length < (e.remote ? 9 : 18)) {
         const launch = e.type === 'cast' && e.family;

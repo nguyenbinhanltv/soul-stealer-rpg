@@ -89,6 +89,8 @@ export class WorldView {
   readonly motion = new LocalMotion();
   private readonly predicted = this.motion.position;
   private lastArea = '';
+  private readonly closed = new AbortController();
+  private calledAt = -Infinity;
   private guards: DOMRect[] = [];
   private occupied: DOMRect[] = [];
   private measured = 0;
@@ -239,6 +241,12 @@ export class WorldView {
   private project(p: Point, y = 0) {
     this.marker.set(p.x, y, p.z).project(this.camera);
     return [((this.marker.x + 1) * this.w) / 2, ((1 - this.marker.y) * this.h) / 2];
+  }
+  /** Fetches the models of the callings that are about. One that failed is asked for again later. */
+  private call(a: Pose) {
+    if (a.calling !== 'fist' || this.assets.has('vophu') || performance.now() - this.calledAt < 15000) return;
+    this.calledAt = performance.now();
+    this.assets.loadLate(this.closed.signal, undefined, ['vophu']).catch(() => {});
   }
   private make(a: Pose, own: boolean): Avatar {
     const root = new T.Group();
@@ -526,7 +534,13 @@ export class WorldView {
       }
     for (const a of link.actors.values()) {
       if (distance(p, a) > 40) continue;
-      const v = this.actors.get(a.id) ?? this.make(a, a.id === link.me);
+      this.call(a);
+      let v = this.actors.get(a.id);
+      if (v && v.actor.model !== this.cast.modelOf(a)) {
+        this.remove(v);
+        v = undefined;
+      }
+      v ??= this.make(a, a.id === link.me);
       v.target = a;
       this.play(v, a === self ? local : a, dt, a === self, link, time);
     }
@@ -667,6 +681,7 @@ export class WorldView {
     this.drawFx(dt);
   }
   dispose() {
+    this.closed.abort();
     const target = window as Window & { __HON_KIEM__?: { world?: WorldView } };
     if (target.__HON_KIEM__?.world === this) Reflect.deleteProperty(target, '__HON_KIEM__');
     this.weather.dispose();
