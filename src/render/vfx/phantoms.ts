@@ -81,7 +81,7 @@ export class Phantoms {
   private readonly batch: LiveBatch;
   private readonly pool: Pool<Phantom>;
 
-  constructor(ctx: RenderContext, uniforms: Record<string, IUniform>, { left, model, name, shown }: Host = USUAL) {
+  constructor(ctx: Pick<RenderContext, 'scene' | 'assets'>, uniforms: Record<string, IUniform>, { left, model, name, shown }: Host = USUAL) {
     this.pool = new Pool<Phantom>(left, () => ({ born: 0, life: 1, archetype: 'pierce', size: 1, x: 0, y: 0, z: 0, ax: 0, ay: 1, az: 0, sx: 1, sy: 0, sz: 0, power: 1, cover: 0.3, tint: new Color() }));
     this.batch = new LiveBatch(ctx.scene, {
       name,

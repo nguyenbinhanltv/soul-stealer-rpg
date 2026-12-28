@@ -1,14 +1,14 @@
 /** Nhất Thiểm: a slit of light over whoever stands open, a thread that shows the way through them, and the cut that opens once he is past. */
-import { PlaneGeometry, Vector3 } from 'three';
+import { Vector3 } from 'three';
 import { ISSEN, LAST } from '../../game/config';
 import { isBare, isWithinFlash } from '../../game/issen';
 import type { EnemyState, GameEvent, SimState } from '../../game/types';
 import type { FrameInfo, SceneSystem } from '../contracts';
-import { LiveBatch } from './batch';
 import { longCut } from './cuts';
 import type { Kit } from './kit';
 import { clamp01, hash, lerp, rand } from './math';
-import { COLORS, effectMaterial, INK, ORDER } from './shading';
+import { COLORS, INK } from './shading';
+import { Slits } from './slits';
 import type { SparkRecipe } from './sparks';
 
 type Event<T extends GameEvent['type']> = Extract<GameEvent, { type: T }>;
@@ -21,77 +21,9 @@ const MOTES: SparkRecipe = { kind: 'mote', life: [0.5, 1.1], size: [0.04, 0.08],
 
 const MAX_SIGNS = 16;
 /** Half size of the sign, against the radius of a body, and how fast it comes and goes. */
-const SIGN = { size: 0.62, least: 0.5, comes: 0.07, goes: 0.12, tilt: -0.62 };
+const SIGN = { size: 0.62, least: 0.5, comes: 0.07, goes: 0.12 };
 /** How bright it is for one he cannot reach yet, or while he has to catch his breath. */
 const DIM = 0.42;
-/** Half width of the thread on the ground. */
-const THREAD = 0.11;
-
-const VERTEX = /* glsl */ `
-attribute vec4 aFrom;  // centre of the sign and its size, or start of the thread and its half width
-attribute vec4 aTo;    // end of the thread; 0 for a sign, 1 for a thread
-attribute vec4 aState; // power, share of the time left, seconds, seed
-varying vec3 vAt;
-varying vec4 vState;
-void main() {
-  vState = aState;
-  if (aTo.w > 0.5) {
-    vec3 along = aTo.xyz - aFrom.xyz;
-    float l = max(length(along), 1e-3);
-    vec3 side = vec3(along.z, 0.0, -along.x) / l;
-    float t = position.x + 0.5;
-    vAt = vec3(t * l, position.y * 2.0, l);
-    gl_Position = projectionMatrix * viewMatrix * vec4(aFrom.xyz + along * t + side * position.y * 2.0 * aFrom.w, 1.0);
-  } else {
-    vAt = vec3(position.xy * 2.0, -1.0);
-    vec4 c = viewMatrix * vec4(aFrom.xyz, 1.0);
-    c.xy += vAt.xy * aFrom.w;
-    // Towards the eye, so that no body buries it.
-    c.xyz *= 1.0 - 1.3 / max(length(c.xyz), 2.0);
-    gl_Position = projectionMatrix * c;
-  }
-}
-`;
-
-const FRAGMENT = /* glsl */ `
-varying vec3 vAt;
-varying vec4 vState;
-uniform vec3 uTint;
-void main() {
-  float power = vState.x;
-  float left = vState.y;
-  vec3 hot = kindle(uTint);
-  if (vAt.z > 0.0) {
-    // Dashes that run ahead of him, and fade at both ends.
-    float run = fract(vAt.x * 1.15 - vState.z * 2.6);
-    float dash = smoothstep(0.0, 0.08, run) * (1.0 - smoothstep(0.42, 0.62, run));
-    float ends = smoothstep(0.3, 1.1, vAt.x) * smoothstep(0.0, 0.9, vAt.z - vAt.x);
-    float line = exp(-vAt.y * vAt.y * 9.0) * dash * ends;
-    paint((uTint * 0.9 + hot * line * 0.8) * line * power, line * 0.4 * power);
-    return;
-  }
-  float s = sin(${SIGN.tilt.toFixed(3)});
-  float k = cos(${SIGN.tilt.toFixed(3)});
-  vec2 p = vec2(vAt.x * k - vAt.y * s, vAt.x * s + vAt.y * k);
-  float l = length(vAt.xy);
-  float px = fwidth(l);
-  // The slit: an eye that narrows as the chance runs out.
-  float reach = 0.98;
-  float x = max(0.0, 1.0 - abs(p.x) / reach);
-  float w = (0.03 + 0.075 * left) * x + 0.002;
-  float slit = x * exp(-p.y * p.y / (w * w));
-  float sheath = x * exp(-p.y * p.y / (w * w * 7.0));
-  // The ring round it burns down like a fuse, from both ends of the slit at once.
-  float a = abs(atan(p.y, p.x)) / 3.14159;
-  float quarter = 1.0 - abs(a * 2.0 - 1.0);
-  float lit = smoothstep(1.0 - left - 0.04, 1.0 - left + 0.02, quarter);
-  float ring = (1.0 - smoothstep(0.018, 0.018 + px * 1.5, abs(l - 0.66))) * lit;
-  float beat = 0.88 + 0.12 * sin(vState.z * 21.0 + vState.w * 6.0);
-  vec3 light = hot * (slit * 2.6 * beat + ring * 0.8) + uTint * (sheath * 0.8 + ring * 0.9);
-  paint(light * power, saturate(slit * 0.8 + sheath * 0.35 + ring * 0.6) * saturate(power));
-}
-`;
-
 interface Sign {
   id: number;
   presence: number;
@@ -106,14 +38,7 @@ interface Sign {
 export function createIssen(kit: Kit): SceneSystem {
   const { ctx, clock, uniforms, glints, marks, sparks, walls, debris } = kit;
   const { anchors, env } = ctx;
-  const batch = new LiveBatch(ctx.scene, {
-    name: 'issen',
-    shape: new PlaneGeometry(1, 1),
-    material: effectMaterial('issen', { uNoise: uniforms.uNoise, uTint: { value: COLORS.soul } }, VERTEX, FRAGMENT),
-    layout: { aFrom: 4, aTo: 4, aState: 4 },
-    capacity: MAX_SIGNS + 1,
-    order: ORDER.glint,
-  });
+  const slits = new Slits(ctx, uniforms, MAX_SIGNS + 1);
   const signs = new Map<number, Sign>();
   const thread = { power: 0, x: 0, z: 0 };
   /** Where he set off. */
@@ -188,23 +113,6 @@ export function createIssen(kit: Kit): SceneSystem {
     env.flash(x, y, z, COLORS.soul, 1.8, 0.45, 7);
   };
 
-  const write = (ax: number, ay: number, az: number, size: number, bx: number, by: number, bz: number, kind: number, power: number, left: number, seed: number) => {
-    const { data } = batch;
-    let i = batch.next();
-    data[i++] = ax;
-    data[i++] = ay;
-    data[i++] = az;
-    data[i++] = size;
-    data[i++] = bx;
-    data[i++] = by;
-    data[i++] = bz;
-    data[i++] = kind;
-    data[i++] = power;
-    data[i++] = left;
-    data[i++] = clock.now % 100;
-    data[i++] = seed;
-  };
-
   const signFor = (enemy: EnemyState): Sign | null => {
     let sign = signs.get(enemy.id);
     if (!sign && signs.size < MAX_SIGNS) signs.set(enemy.id, (sign = { id: enemy.id, presence: 0, bright: DIM, x: 0, y: 0, z: 0, size: 1, left: 1 }));
@@ -255,7 +163,7 @@ export function createIssen(kit: Kit): SceneSystem {
       for (const { id, presence, bright, x, y, z, size, left } of signs.values()) {
         const shown = clamp01(presence);
         // It snaps shut on the body from further out.
-        write(x, y, z, size * (1 + 0.9 * (1 - shown) ** 2), 0, 0, 0, 0, shown * bright * 1.15, left, hash(id));
+        slits.sign(x, y, z, size * (1 + 0.9 * (1 - shown) ** 2), shown * bright * 1.15, left, clock.now, hash(id));
       }
       if (aim) {
         thread.x = aim.x;
@@ -263,17 +171,12 @@ export function createIssen(kit: Kit): SceneSystem {
       }
       thread.power = clamp01(thread.power + (aim ? dt / 0.08 : -dt / 0.12));
       if (thread.power > 0) {
-        const { root } = anchors;
-        const dx = thread.x - root.x;
-        const dz = thread.z - root.z;
-        const size = Math.max(0.01, Math.hypot(dx, dz));
-        const reach = size + 1.9;
-        write(root.x, 0.06, root.z, THREAD, root.x + (dx / size) * reach, 0.06, root.z + (dz / size) * reach, 1, thread.power * 1.1, 1, rand(0, 1));
+        slits.thread(anchors.root, thread, 1.9, thread.power * 1.1, clock.now, rand(0, 1));
       }
-      batch.flush();
+      slits.flush();
     },
     dispose() {
-      batch.dispose();
+      slits.dispose();
     },
   };
 }
