@@ -1,0 +1,43 @@
+# Hồn Kiếm · Tiếp tục gameplay trên Mac
+
+Ngày 28/12/2026, chủ dự án chuyển phiên từ Windows về Mac khi đang kiểm tra nhánh gộp. Trả lời bằng tiếng Việt. Chưa mở PR cho nhánh gộp và chưa có phép merge vào main. Nếu chủ dự án báo lỗi lúc chơi, sửa lỗi đó trước.
+
+## Mốc đã chốt
+
+- Tiếp tục `codex/areas-merge`. Mốc mã là `581198e`, gộp `origin/codex/world-next` ở `5a1a7a0` và 12 mảng tới đúng `9d079a5`. Chủ dự án yêu cầu dành mọi commit 12 mảng sau mốc này cho PR riêng, kể cả `e2453e0`. Không lấy lại đầu nhánh 12 mảng.
+- Nhánh 12 mảng đã tự gộp PR 239 ở `bd39795` trước khi bắt đầu phiên này. Vì vậy không còn 23 xung đột dự kiến. PR 240 chỉ thêm tài liệu và đã nằm trong mốc chốt. Lúc kiểm tra, main là `12bd892`. Đối chiếu lại main, deploy, PR và CI khi bắt đầu.
+- Giữ Kiếm tu, Võ phu, Trận sư và CSDL phiên bản 5. Ký hiệu dùng chung đường vẽ SVG của game. Tắt `WORLD_AREA_PREVIEW` phải giữ hình và cách chơi của main. Chỉ kiểm trên dữ liệu giả. Không đổi cờ trang thật. Chủ dự án cho phép các bộ cờ có sẵn của bài thử, kể cả `all`, chỉ trong CSDL tạm và CI.
+- Không chạy thử tải, kể cả `world-drain`, `world-load`, `world-limits` và nguyên bộ `verify:world:recovery`. Không bỏ hay nới bài thử. Không sửa mẫu nhân vật, trang phục hoặc worktree của phiên khác. Mọi thay đổi nhìn thấy được phải kiểm bằng ảnh chụp. Không đưa thông tin đăng nhập, mã mời, email, dữ liệu thật hay cấu hình cụm vào Git.
+
+## Khởi động
+
+Từ repo đã có trên Mac, chọn đường dẫn worktree chưa tồn tại. Nếu nhánh đã có trên máy thì xem `git worktree list` trước để tránh đụng công việc cũ.
+
+```sh
+git fetch origin
+git worktree list
+git -c core.autocrlf=false worktree add --track -b codex/areas-merge ../soul-stealer-rpg-areas-merge origin/codex/areas-merge
+cd ../soul-stealer-rpg-areas-merge
+node -v
+pnpm install --frozen-lockfile
+pnpm exec playwright install chromium
+docker info
+```
+
+Dùng Node 24, pnpm 9.15.9 và Docker. Tránh dùng biến môi trường của máy chủ thật. Mở [bàn giao](handoff.md), [trạng thái](implementation-status.md), [kế hoạch](tarae-plan.md) và [kết quả T02–T13](tarae-implementation.md). Tài liệu T01 đã cũ so với mã.
+
+## Bằng chứng trên Windows
+
+- Qua typecheck, assets:check, build thường, build:world, build:world:web và VITE_WORLD=1 pnpm build. Đã dựng lại sau khi chốt. Bản chốt thêm CSS phân tách ba dấu Quỷ Môn, bài chụp kiểm tra và tài liệu so với bce684c. Không đổi luật hoặc CSDL.
+- Chạy Vitest đầy đủ với PostgreSQL 18 tạm, một worker. Lượt hai trước mốc SVG đạt 2.319/2.320. Ca `pays a helper once for each win, and starts a dropped dungeon afresh` trong `tests/world/runs.test.ts` vẫn vượt 5 giây khi chạy riêng trên Windows. Một lượt ổ D bận còn quá hạn khi nhập mô-đun ở quality.test.ts. Khi chuyển sang ổ C các ca quality đã qua. Không tăng timeout.
+- `HK_LOAD_SECONDS=0 pnpm verify:world` qua 1.073/1.073 bài thế giới mở trên mã bce684c kèm bàn giao, cả trình duyệt và phục hồi 15 bảng. Script này vốn dùng 30 giây cho Vitest. Bài restore mở dữ liệu mới bằng cả e4ded6d và sau đó 12bd892, không lệch hay thiếu dòng. Stall, payment, recovery đều qua riêng. Windows dùng bộ nạp ngoài Git thay Docker bằng PostgreSQL 18 cục bộ, Chromium có sẵn và cách quản lý tiến trình Windows. Trên Mac chạy lại bằng fixture gốc.
+- Khi tắt thử nghiệm, 10.800 khung nhị phân trùng từng byte với e4ded6d, ba lớp × sáu cảnh × 600 khung. Đây là so máy chủ. Vẫn phải kiểm ảnh. Log, ảnh và bộ nạp Windows không đưa vào Git.
+- Qua 26 bài trình duyệt riêng lẻ, theo tên sau tiền tố `scripts/verify/world-` và trước đuôi `.mjs`. Gồm title, layout, bamboo, journey, gate, guide, boarding, path, salute, loadout, mobile, realms, craft, pets, identity, hunt, runs, guild, versus, war, market, teaching, arts, depth, heritage và looks. Hành trình phục hồi sau 183 lần lưu.
+
+## Tiếp tục kiểm tra trước PR
+
+1. Chạy lại trên bản chốt. Dùng CSDL PostgreSQL tạm riêng cho `WORLD_TEST_DB` khi chạy `VITEST_MAX_WORKERS=1 pnpm test`. Chỉ đặt biến này cho lượt Vitest. Chạy typecheck, assets và các bản build như trên, `HK_LOAD_SECONDS=0 pnpm verify:world`, `pnpm verify:world:restore`, rồi lần lượt ba script stall, payment và recovery. Không gọi trọn bộ recovery.
+2. Chạy lại `world-resume.mjs` vì tay cầm giả lập không mở bản đồ trong 5 giây. `world-pages.mjs` trượt phần rounds vòng 14 bước 0 khi mất tiêu điểm. `world-access.mjs` trượt phần warning vì clip-path của intent__blade còn chuyển động khi giảm chuyển động. Đối chiếu với main. Không bỏ điều kiện kiểm. Có thể dùng HK_PARTS để chẩn đoán rồi chạy đủ từng tệp.
+3. Chạy từng bài trình duyệt lần lượt. Chạy lại compare với bản phát hành và xem ảnh. Tiếp theo là calling, fist, seal, bouts, scenes, fights. Chạy thêm title, layout, calling, fist, seal, compare với `HK_FEATURES=realm,classes`. Không bật thử nghiệm vùng trong lượt so main. Trên máy thử, kiểm thêm switch, shelves, feedback, music, walk cả mặc định và --off, feedback --muted, switch --none và --realm, field, gate-field, gear, hub, trails, warden, vfx và weak. Xem ảnh Quỷ Môn trên hai cỡ ngang.
+4. Sau khi xử lý lỗi, đẩy nhánh, mở PR vào main, chờ CI xanh rồi báo rõ phần chưa kiểm. Không đẩy thẳng hay đẩy đè lên main. Merge là tự phát hành, cần chủ dự án đồng ý riêng. Chủ dự án đã bỏ yêu cầu sao lưu CSDL thật trong phiên này. Không lấy dữ liệu thật để thử.
+5. Sau PR mới làm các mục 3, 5, 6 trong [bàn giao](handoff.md), rồi các phần còn mở T02–T13. E13 giữ 5 phút và đồng bộ tài liệu. E12 giữ Nhẹ chân chuyên né, ghi rõ khi chọn. E09 bỏ yêu cầu trao lại nhân vật khi mất Google trong giai đoạn thử nội bộ, giữ đăng nhập và dữ liệu hiện có. Thêm bộ `realm,classes` vào vòng mở bản cũ của world-restore bên cạnh bộ rỗng và all. Ba lỗi hiếm nằm ở [cuối đợt rà](implementation-status.md#rà-độc-lập-trước-khi-lên-bản-thật-2812).

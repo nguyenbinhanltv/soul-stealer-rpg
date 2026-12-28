@@ -1,5 +1,7 @@
 # Hồn Kiếm · Bàn giao phần mở rộng
 
+**Chuyển phiên gameplay về Mac · 28/12/2026.** Đọc [bàn giao trên nhánh gộp](gameplay-mac.md) trước. Tiếp tục trên `codex/areas-merge`, đã gộp tới `9d079a5` của 12 mảng. Mốc 19:20 dưới đây là lịch sử.
+
 Đã vào `main`: `codex/mmorpg-realms` (`7f2c70e`), `codex/mmorpg-depth` (`aad19ba`), `codex/world-accounts` (`0af573a`), ba lớp nhân vật (`e46cefa` tới `f5483cd`) và `codex/world-open-criteria` (`e4ded6d`). Làm tiếp từ `codex/world-next`. Mở [kế hoạch tổng](expansion-plan.md), [lộ trình E01–34, V01–06](expansion-delivery.md), [võ cảnh](realm-progression.md) và [cân bằng](expansion-balance.md). Ưu tiên R0–R1, cày lâu dài và giao diện đồng nhất. Giữ nguyên sân hồ, UE5, các worktree khác và game đang phục vụ. Không chạy thử tải, không dùng dữ liệu thật cho bài thử. Trang thật đang bật `WORLD_FEATURES=realm,classes`, các cờ khác vẫn tắt.
 
 ## Điểm dừng mới nhất · 28/12/2026, 19:20
