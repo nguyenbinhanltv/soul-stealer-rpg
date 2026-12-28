@@ -161,6 +161,23 @@ it('comes to rest where he was seen last when no more words come', () => {
   expect(at).toBe(1);
 });
 
+it('takes his feet with him when he rides off, and when he is put somewhere else', () => {
+  for (const [how, riding, step] of [['on an animal', true, 0.2], ['at once', false, 24]] as const) {
+    const { actor, root } = placed(now, 'fist');
+    const go = (pictures: number, way: number, mounted: boolean) => {
+      for (let i = 0; i < pictures; i++) {
+        root.position.x += way;
+        actor.pose(poseOf('fist'), 1 / 60, 1, way, 0, 0, 4, { riding: mounted });
+      }
+      root.updateMatrixWorld(true);
+    };
+    go(30, 0, false);
+    go(24 / step, step, riding);
+    go(1, 0, false);
+    for (const foot of ['foot_L', 'foot_R']) expect(actor.body.part(foot).getWorldPosition(new Vector3()).distanceTo(root.position), `${foot}, ${how}`).toBeLessThan(0.6);
+  }
+});
+
 describe('the marks of a move', () => {
   const hand = (cast: WorldCast, a: Pose, ticks: number) => {
     const { actor, root } = placed(cast, a.calling!);

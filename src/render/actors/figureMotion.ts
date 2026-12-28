@@ -151,7 +151,7 @@ export class FigureMotion<S extends State = State> {
 
   /**
    * `facing` is the heading of the body as drawn, `moved` the metres it covered since the last frame, and `ground` the
-   * spot where it is drawn, for feet that are to stay on it.
+   * spot where it is drawn, for feet that are to stay on it. Nobody who rides has one.
    */
   update(dt: number, act: Readonly<Act<S>>, facing: number, moved: number, ground?: Readonly<Vector3>): void {
     const { vx, vz } = act;
@@ -177,6 +177,7 @@ export class FigureMotion<S extends State = State> {
     this.waist.quaternion.premultiply(this.turn.copy(this.hips.quaternion).invert());
     this.stand();
     if (ground) this.footing?.update(dt, ground, facing, this.way(legs).by === 'ground' ? 'goes' : this.running ? 'flies' : 'stands');
+    else this.footing?.lift();
     this.lean(dt, vx, vz, facing);
     this.look(dt, act.gaze);
   }
