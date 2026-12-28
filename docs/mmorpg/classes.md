@@ -17,7 +17,7 @@ Mọi thứ nằm sau cờ `classes` trong `WORLD_FEATURES`, và cờ này cần
 
 - **Bảng chung:** [`src/world/callings.ts`](../../src/world/callings.ts). Máy chủ và trình duyệt cùng đọc bảng này.
 - **Người chơi cũ:** nhân vật không có trường `calling` là Kiếm tu. Không cần chuyển đổi CSDL.
-- **Đổi lớp:** tại bia đá ở bến, lệnh `path:class:<mã>`. Dưới 480 tu vi thì đổi tự do. Từ 480 trở đi, mỗi 30 ngày một lần. Người chưa từng chọn lớp có một lần đổi không tính.
+- **Đổi lớp:** tại bia đá ở bến, trong trang Lớp ([`WorldChange.tsx`](../../src/ui/WorldChange.tsx)), lệnh `path:class:<mã>`. Dưới 480 tu vi thì đổi tự do. Từ 480 trở đi, mỗi 30 ngày một lần. Người chưa từng chọn lớp có một lần đổi không tính.
 - **Riêng từng lớp:** ba bộ chiêu, thông thạo, món đang gắn vào từng bộ và sở trường của từng bộ. Lớp không dùng nằm trong `hero.shelves`.
 - **Dùng chung:** tu vi, tro, vật liệu, món đã rèn, công thức, truyện, bạn bè, bài sở trường đã học.
 - **Không đổi được** khi giao tranh, trong phụ bản, giao đấu, tập với bộ mượn hoặc đang trao đổi. Các chặn này có sẵn trong `Region.action`.
@@ -32,14 +32,21 @@ Mọi thứ nằm sau cờ `classes` trong `WORLD_FEATURES`, và cờ này cần
 | 4 | Trận sư: nét phù, Bày Trận, model riêng, ba cây bút, bảy hoạt ảnh, 17 hiệu ứng | Xong sau cờ, [PR 235](https://github.com/nguyenbinhanltv/soul-stealer-rpg/pull/235) |
 | 5 | PvP khác lớp: đấu tay đôi, cờ PvP, chiến bang | Xong sau cờ, [PR 236](https://github.com/nguyenbinhanltv/soul-stealer-rpg/pull/236). Tỉ lệ thắng mới đo bằng người chơi giả lập |
 
-Bật cờ trên bản công khai là một quyết định riêng, không đi kèm việc merge.
+## Trên bản công khai
+
+`WORLD_FEATURES` trong `deploy/k3s/app.yaml` là `realm,classes`, theo quyết định của chủ dự án ngày 28/12/2026. Lúc đó chưa có người thật nào thử cả ba lớp.
+
+- **Đang mở:** chọn lớp, đổi lớp, mười cảnh và ba lần phá cảnh.
+- **Vẫn đóng:** mọi phần mở rộng khác. Giao đấu cần cờ `pvp`, nên giao đấu khác lớp chưa chơi được ở đó. Tự đi trên bản đồ cần `routes`, sở trường cần `arts`.
+- **Đóng lại:** bỏ `classes` khỏi dòng đó rồi merge. Lớp đã chọn được giữ, ai cũng đánh như Kiếm tu cho tới khi mở lại.
+- **Thử đúng bộ cờ này:** `HK_FEATURES=realm,classes node scripts/verify/world-calling.mjs`. `tests/world/public.test.ts` đọc thẳng tệp triển khai.
 
 ## Chọn lớp
 
 - **Màn hình:** [`WorldCalling.tsx`](../../src/ui/WorldCalling.tsx). Ba lớp đứng cạnh nhau và tự đánh hình nhân. Chưa lớp nào được chọn sẵn.
 - **Đánh thử:** [`rehearsal.ts`](../../src/world/rehearsal.ts) chạy đúng luật chiến đấu ngay trong trang. Không có gì gửi lên máy chủ và không ai được thưởng.
 - **Tạo nhân vật:** `GET /world/session` trả danh sách `callings` đang mở. Khi cờ tắt, danh sách rỗng và người chơi thấy màn đặt tên như cũ. `POST` nhận thêm `calling`, mã lạ hoặc chưa mở bị từ chối.
-- **Thử trọn đường:** `node scripts/verify/world-calling.mjs` đi từ chọn lớp tới phá cảnh đầu, cùng lúc trên máy tính và điện thoại.
+- **Thử trọn đường:** `node scripts/verify/world-calling.mjs` đi từ chọn lớp tới phá cảnh đầu rồi đổi lớp, cùng lúc trên máy tính và điện thoại.
 
 ## Lời theo lớp
 

@@ -76,6 +76,7 @@ export function localActions({ hero: h, frame: f, self: p }: Omit<Props, 'send'>
       if (rank?.waiting) list.push(['realm', 'Phá cảnh']);
       if (!h.quests.includes('shrine')) list.push(['shrine', 'Thắp bia hồi sinh']);
       if (h.xp >= 40 && !h.rootKnown) list.push(['open', v('Chọn nhánh kiếm')]);
+      if (enabled(h, 'classes')) list.push(['calling', 'Đổi lớp']);
     }
     if (near('bridge'))
       list.push(h.quests.includes('bridge') ? ['bridge-home', 'Qua cầu về bến'] : ['bridge', 'Hạ cầu trúc']);

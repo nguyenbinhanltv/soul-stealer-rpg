@@ -17,7 +17,9 @@ const shot = (name) => page.screenshot({ path: 'artifacts/world-play/title-' + n
 const original = () => page.getByRole('button', { name: 'Open world', exact: true });
 const save = () =>
   page.evaluate(() =>
-    Object.fromEntries(['record', 'school', 'arms', 'souls', 'duels'].map((s) => [s, localStorage.getItem('hon-kiem.' + s)])),
+    Object.fromEntries(
+      ['record', 'school', 'arms', 'souls', 'duels'].map((s) => [s, localStorage.getItem('hon-kiem.' + s)]),
+    ),
   );
 const trace = () =>
   page.evaluate(() => {
@@ -56,6 +58,15 @@ try {
   await page.getByText(/Thế giới đang bảo trì/).waitFor();
   incompatible = false;
   await page.locator('.world-restore').click();
+  await page
+    .locator('input[name=name]')
+    .or(page.getByRole('button', { name: 'Chọn lớp' }))
+    .waitFor();
+  if (await page.getByRole('button', { name: 'Chọn lớp' }).count()) {
+    await page.getByRole('button', { name: 'Chọn lớp' }).click();
+    await page.getByRole('button', { name: /^Kiếm tu/ }).click();
+    await page.getByRole('button', { name: 'Làm Kiếm tu' }).click();
+  }
   await page.locator('input[name=name]').fill('Huyền Sương');
   await wait(300);
   await shot('entry');

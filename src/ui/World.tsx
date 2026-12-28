@@ -385,6 +385,7 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
               <div className="world-row">
                 <Button onClick={() => openPage('plan')}>Việc kế</Button>
                 <Button onClick={() => openPage('realm')}>Võ cảnh</Button>
+                {enabled(hero, 'classes') && <Button onClick={() => openPage('calling')}>Lớp</Button>}
                 {enabled(hero, 'story') && <Button onClick={() => openPage('story')}>Theo đuổi</Button>}
                 {enabled(hero, 'story') && hero.journey?.heritage && (
                   <Button onClick={() => openPage('memories')}>Hồi tưởng</Button>

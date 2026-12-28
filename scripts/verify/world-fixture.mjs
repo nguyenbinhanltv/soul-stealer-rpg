@@ -8,6 +8,8 @@ import pg from 'pg';
 import { WebSocket } from 'ws';
 import { decodeFrame } from '../../src/world/wire.ts';
 
+/** HK_FEATURES runs any check with the switches of the public server instead of its own. */
+const chosen = (options) => process.env.HK_FEATURES ?? options.features ?? '';
 export const docker = (...args) => execFileSync('docker', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 export async function until(check, message = 'fixture timeout', ms = 12000, interval = 50) {
   const end = Date.now() + ms;
@@ -90,7 +92,7 @@ async function runLocal(db, options, origin) {
       WORLD_ORIGIN: origin,
       WORLD_PORT: String(options.port ?? 0),
       WORLD_LIMIT: '30',
-      WORLD_FEATURES: options.features ?? '',
+      WORLD_FEATURES: chosen(options),
       WORLD_AREA_PREVIEW: process.env.WORLD_AREA_PREVIEW ?? '',
       ...options.provider,
       WORLD_INVITE: options.invite ?? '',
