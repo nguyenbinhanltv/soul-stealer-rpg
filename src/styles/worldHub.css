@@ -1474,7 +1474,3 @@
   padding: var(--space-1) 0;
   text-wrap: balance;
 }
-.world .icon.hub-glyph {
-  fill: currentColor;
-  stroke: none;
-}

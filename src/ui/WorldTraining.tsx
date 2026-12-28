@@ -8,7 +8,7 @@ import { voiceOf } from '../world/voice';
 import { ActionHint, Button } from './parts/Button';
 import { Icon } from './parts/icons';
 import { Mark } from './parts/Mark';
-import { BLOWS, HubGlyph } from './WorldHub';
+import { BLOWS } from './WorldHub';
 
 export type Study = 'skills' | 'traits' | 'stats';
 type Props = {
@@ -48,7 +48,7 @@ export function Training({ hero, frame, self, page, tab, open, track }: Props) {
     {
       id: 'slash',
       name: v('Chém'),
-      icon: <HubGlyph name={blow} />,
+      icon: <Icon name={blow} brushed />,
       hint: <ActionHint action="slash" pad="west" />,
       time: 'Đánh thường',
       text: craftsmen[calling].line + ' Tầm đánh ' + number(move.reach) + ' m.',
@@ -56,12 +56,7 @@ export function Training({ hero, frame, self, page, tab, open, track }: Props) {
     {
       id: 'guard',
       name: 'Đỡ đòn',
-      icon: (
-        <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
-          <circle cx="12" cy="8" r="5" />
-          <path d="M4 16H20M7 20H17" />
-        </svg>
-      ),
+      icon: <Icon name="guard" />,
       hint: <ActionHint action="slash" pad="west" />,
       time: 'Đúng thời điểm',
       text: v('Chém khi vòng đỏ khép lại để đỡ đòn.'),
@@ -69,7 +64,7 @@ export function Training({ hero, frame, self, page, tab, open, track }: Props) {
     {
       id: 'cast',
       name: v('Phi kiếm'),
-      icon: <HubGlyph name={cast} />,
+      icon: <Icon name={cast} brushed />,
       hint: <ActionHint action="volley" pad="r1" />,
       time: rest + ' giây',
       text:
@@ -84,7 +79,7 @@ export function Training({ hero, frame, self, page, tab, open, track }: Props) {
     {
       id: 'dash',
       name: 'Lướt',
-      icon: <HubGlyph name="dash" />,
+      icon: <Icon name="dash" brushed />,
       hint: <ActionHint action="dash" pad="south" />,
       time: dash + ' giây',
       text: 'Chọn hướng và lướt khỏi vùng đánh. Né đúng nhịp để vào Tĩnh Thủy.',

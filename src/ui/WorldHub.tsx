@@ -299,30 +299,6 @@ export function Companions({ frame: f, self, actors, team, ping, open }: Group &
   );
 }
 
-const strokes: Partial<Record<IconName, string>> = {
-  slash: 'M4 28Q31 23 36 3Q35 24 17 31L15 29L18 26L10 31ZM10 33L15 31L7 37L3 37ZM22 23L31 15L26 22Z',
-  dash: 'M18 5L31 4L22 14L30 14L10 36L17 21L8 21ZM4 19L10 12L7 18ZM26 25L37 19L30 25Z',
-  volley: 'M8 31L18 4L20 21L18 17ZM16 36L31 3L29 19L26 14ZM25 34L36 16L34 27L32 24Z',
-  brush: 'M5 32Q8 21 15 22L19 25Q18 32 5 32ZM14 20L28 4L34 5L33 9L20 24ZM3 36Q27 30 33 18Q33 29 3 36Z',
-};
-export function HubGlyph({ name }: { name: IconName }) {
-  const d = strokes[name];
-  return d ? (
-    <svg className="icon hub-glyph" viewBox="0 0 40 40" aria-hidden="true">
-      <path d={d} />
-    </svg>
-  ) : (
-    <Icon name={name} />
-  );
-}
-function Book() {
-  return (
-    <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M2 4Q7 3 12 6Q17 3 22 4V20Q17 19 12 22Q7 19 2 20Z M12 6V22 M5 9L9 10M15 10L19 9" />
-    </svg>
-  );
-}
-
 export function Countdown({ ticks }: { ticks: number }) {
   if (!ticks) return null;
   const seconds = ticks >= HZ ? Math.ceil(ticks / HZ) : Math.ceil((10 * ticks) / HZ) / 10;
@@ -395,7 +371,7 @@ export function Commands({ hero, frame: f, self, touch, trying, invite, mute, ac
         </nav>
       ) : (
         <nav className="hub-tools" aria-label="Tiện ích">
-          {touch && utility('forge', forge, <Book />)}
+          {touch && utility('forge', forge, <Icon name="book" />)}
           {utility('party', 'Đồng hành', <Icon name="party" />, !touch && <ActionHint action="myriad" pad="l2" />)}
           {utility('help', 'Trình đơn', <Icon name="settings" />, !touch && <KeyHint pad="start">Esc</KeyHint>)}
           {touch &&
@@ -417,14 +393,14 @@ export function Commands({ hero, frame: f, self, touch, trying, invite, mute, ac
       )}
       {!touch && (
         <nav className="arsenal hub-keys" aria-label="Điều khiển">
-          {!trying && hex('forge', forge, <Book />, <ActionHint action="cycleTarget" pad="l1" />)}
+          {!trying && hex('forge', forge, <Icon name="book" />, <ActionHint action="cycleTarget" pad="l1" />)}
           {!trying && hex('map', 'Bản đồ', <Icon name="map" />, <ActionHint action="wheel" pad="north" />)}
           {!trying &&
             !f.practice &&
             hex('toggleAuto', auto, <Icon name="wheel" />, <ActionHint action="toggleAuto" pad="r3" />)}
-          {hex('slash', v('Chém') + ' / Đỡ', <HubGlyph name={slash} />, <ActionHint action="slash" pad="west" />)}
-          {hex('volley', v('Phi kiếm'), <HubGlyph name={cast} />, <ActionHint action="volley" pad="r1" />, f.cast)}
-          {hex('dash', 'Lướt', <HubGlyph name="dash" />, <ActionHint action="dash" pad="south" />, f.dash)}
+          {hex('slash', v('Chém') + ' / Đỡ', <Icon name={slash} brushed />, <ActionHint action="slash" pad="west" />)}
+          {hex('volley', v('Phi kiếm'), <Icon name={cast} brushed />, <ActionHint action="volley" pad="r1" />, f.cast)}
+          {hex('dash', 'Lướt', <Icon name="dash" brushed />, <ActionHint action="dash" pad="south" />, f.dash)}
         </nav>
       )}
     </>

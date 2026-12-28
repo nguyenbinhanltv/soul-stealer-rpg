@@ -10,7 +10,8 @@ import { current, type Area, type Hero } from '../world/build';
 import { HZ, type Frame, type Pose, type Signal } from '../world/protocol';
 import { distance, marks, places, toward } from '../world/shore';
 import { useFocusWhen, useKeyboardInset, useLinger, useMediaQuery } from './hooks';
-import { BLOWS, Commands, HubGlyph, Companions, Compass, Countdown, Readout, Watch } from './WorldHub';
+import { Icon } from './parts/icons';
+import { BLOWS, Commands, Companions, Compass, Countdown, Readout, Watch } from './WorldHub';
 import { injury, incoming, targets, type Injury } from './worldHud';
 import { Training, type Study } from './WorldTraining';
 import { LOW_HEALTH } from './hud/Vitals';
@@ -954,7 +955,7 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
                   )}
                   <TouchButton
                     icon={blow}
-                    glyph={<HubGlyph name={blow} />}
+                    glyph={<Icon name={blow} brushed />}
                     className="thumb--slash"
                     onPress={() => game.input.press('slash')}
                   >
@@ -962,7 +963,7 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
                   </TouchButton>
                   <TouchButton
                     icon={cast}
-                    glyph={<HubGlyph name={cast} />}
+                    glyph={<Icon name={cast} brushed />}
                     className="thumb--volley"
                     ready={volleyReady(frame)}
                     crest={<Countdown ticks={frame.cast} />}
@@ -972,7 +973,7 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
                   </TouchButton>
                   <TouchButton
                     icon="dash"
-                    glyph={<HubGlyph name="dash" />}
+                    glyph={<Icon name="dash" brushed />}
                     className="thumb--dash"
                     ready={dashReady(frame)}
                     crest={<Countdown ticks={frame.dash} />}

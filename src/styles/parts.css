@@ -10,6 +10,10 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+.icon--brushed {
+  fill: currentColor;
+  stroke: none;
+}
 
 .lozenge {
   display: inline-block;
