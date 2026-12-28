@@ -404,9 +404,9 @@ const parts = {
       const where = ' at ' + size + ', he stands ' + side;
       assert.equal(c.hero, 0, 'The note covers the swordsman' + where);
       assert.equal(c.clash, '', 'One thing lies over another' + where);
-      // The ground that is hit takes most of a small screen, so words may stand on it, but nothing that hides it.
+      // Count the entire note rectangle, including transparent margins.
       assert.equal(c.box, false, 'The note hides what is under it' + where);
-      assert(c.share <= mostWords, 'The note stands on ' + c.share + '% of the marked ground' + where);
+      assert.equal(c.ground, 0, 'The note stands on ' + c.share + '% of the marked ground' + where);
     }
     const { moved } = await large.page.evaluate(() => window.motions);
     assert.deepEqual(moved, [], 'These still move in a fight');
@@ -418,8 +418,6 @@ const parts = {
   },
 };
 
-/** So much of the marked ground, in hundredths, may have letters on it. On the smallest phones it was up to 25. */
-const mostWords = 30;
 /** Holds the keys that lead there, and none once he is as near as this. */
 function walker(p) {
   let held = [];
