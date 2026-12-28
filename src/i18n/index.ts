@@ -8,10 +8,12 @@
 import { flags } from '../flags';
 import type { ModeId } from '../modes';
 import type english from './en';
-import type { Language } from './language';
+import englishCarried from './en/carried';
+import { type Language, LANGUAGES } from './language';
 import { type Area, type Filling, type Names, tell, type Value } from './phrase';
+import vietnameseCarried from './vi/carried';
 
-type English = typeof english;
+type English = typeof english & { carried: typeof englishCarried };
 /** `area.line` */
 export type Key = { [A in keyof English]: `${A}.${keyof English[A] & (string | number)}` }[keyof English];
 /** Lines may be numbers, such as the choices of a volume, but a key is always text. */
@@ -23,12 +25,19 @@ export type Say = <K extends Key>(key: K, ...filling: Needs<K>) => string;
 
 type Book = Readonly<Record<string, Area>>;
 const FILES: Record<Language, () => Promise<{ default: Book }>> = { vi: () => import('./vi'), en: () => import('./en') };
-const books: Partial<Record<Language, Book>> = {};
+/** What there is to say so far, which at first is only what the page carries with it. */
+const books: Record<Language, Book> = { vi: { carried: vietnameseCarried }, en: { carried: englishCarried } };
+const arrived = new Set<Language>();
 const fetching: Partial<Record<Language, Promise<void>>> = {};
 
 async function fetchBook(language: Language): Promise<void> {
-  const { default: book } = await FILES[language]();
+  const { default: file } = await FILES[language]();
+  const book = { ...books[language], ...file };
   books[language] = import.meta.env.DEV && flags.pseudo ? (await import('./pseudo')).stretched(book) : book;
+  arrived.add(language);
+  // What was drawn without these words is drawn again, and so is what has to make do with them.
+  for (const each of LANGUAGES) if (each === language || !arrived.has(each)) speakers[each] = speaker(each);
+  tellAll();
 }
 
 /** Fetches a dictionary, once. After a failure the next one who needs it tries again. */
@@ -41,22 +50,28 @@ export const load = (language: Language): Promise<void> =>
 let spoken: Language = 'en';
 let wanted: Language = spoken;
 const listeners = new Set<() => void>();
+const tellAll = () => listeners.forEach((listener) => listener());
 
 export const languageOf = (mode: ModeId): Language => (flags.languages ? spoken : mode === 'tower' ? 'en' : 'vi');
 
 /** Has the words of a mode at hand, for whoever is about to open it. */
 export const ready = (mode: ModeId): Promise<void> => load(languageOf(mode));
 
+function turnTo(language: Language): void {
+  document.documentElement.lang = language;
+  if (spoken === language) return;
+  spoken = language;
+  tellAll();
+}
+
 /** The player wants this language. It holds once its dictionary is here, unless he has changed his mind by then. */
 export async function speak(language: Language): Promise<void> {
   if (!flags.languages) return ready('tower');
   wanted = language;
+  // As long as there is no other to go on in, it holds at once.
+  if (arrived.size === 0) turnTo(language);
   await load(language);
-  if (wanted !== language) return;
-  document.documentElement.lang = language;
-  if (spoken === language) return;
-  spoken = language;
-  for (const listener of listeners) listener();
+  if (wanted === language) turnTo(language);
 }
 
 export const subscribe = (listener: () => void): (() => void) => {
@@ -65,16 +80,20 @@ export const subscribe = (listener: () => void): (() => void) => {
 };
 
 function speaker(language: Language): Say {
+  // Should its dictionary not be there, words in the wrong language still beat none.
+  const languages = [language, ...LANGUAGES.filter((other) => other !== language)];
   return (key: string, ...[filling]: readonly Readonly<Record<string, Value>>[]) => {
-    // After a release the other file may be gone. Words in the wrong language still beat none.
-    const book = books[language] ?? Object.values(books)[0];
     const dot = key.indexOf('.');
-    const phrase = book?.[key.slice(0, dot)][key.slice(dot + 1)];
-    return phrase === undefined ? '' : tell(language, phrase, filling);
+    const [area, line] = [key.slice(0, dot), key.slice(dot + 1)];
+    for (const said of languages) {
+      const phrase = books[said][area]?.[line];
+      if (phrase !== undefined) return tell(said, phrase, filling);
+    }
+    return '';
   };
 }
-/** One for each language, and always the same one, so that React sees a change only when there is one. */
-export const speakers: Readonly<Record<Language, Say>> = { vi: speaker('vi'), en: speaker('en') };
+/** One for each language, which stays the same as long as its words do, so that React sees a change only when there is one. */
+export const speakers: Record<Language, Say> = { vi: speaker('vi'), en: speaker('en') };
 
 let here: ModeId = 'tower';
 /** Plain code cannot say which mode its text belongs to, so it goes by the one that is being played. */

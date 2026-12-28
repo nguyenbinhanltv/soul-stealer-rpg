@@ -663,7 +663,7 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
             <h1 className="failure__title display">Đang khôi phục hình ảnh</h1>
             <p className="failure__message">Thế giới vẫn tiếp diễn. Bạn sẽ trở lại ngay khi hình ảnh sẵn sàng.</p>
             <Button primary onClick={() => location.reload()}>
-              {t('common.reload')}
+              {t('carried.reload')}
             </Button>
           </div>
         ) : blocked ? (

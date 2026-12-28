@@ -11,10 +11,10 @@ export function Failure() {
   useFocusWhen(true, reload);
   return (
     <div className="failure" role="alert">
-      <h1 className="failure__title display">{t('common.failed')}</h1>
-      <p className="failure__message">{message ?? t('common.failedHint')}</p>
+      <h1 className="failure__title display">{t('carried.failed')}</h1>
+      <p className="failure__message">{message ?? t('carried.failedHint')}</p>
       <Button ref={reload} primary onClick={() => location.reload()}>
-        {t('common.reload')}
+        {t('carried.reload')}
       </Button>
     </div>
   );

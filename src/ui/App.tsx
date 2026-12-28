@@ -10,7 +10,7 @@ import { hud } from './store';
 import { worldPage } from './worldPage';
 
 function reasonFor(error: unknown): string {
-  if (!document.createElement('canvas').getContext('webgl2')) return t('common.noWebgl');
+  if (!document.createElement('canvas').getContext('webgl2')) return t('carried.noWebgl');
   return error instanceof Error ? error.message : String(error);
 }
 

@@ -114,17 +114,20 @@ try {
   }, reference);
   for (const result of replays) assert.deepEqual(result, reference.outcome);
   console.log('Chromium replayed the original arena tape three times', reference.commit, reference.ticks, reference.rules);
-  // A tab from before a release asks for files that are gone. It has to say so, not go blank.
-  for (const [file, direct] of [
-    ['WorldEntry', false],
+  // A tab from before a release asks for files that are gone. It has to say so, not go blank. The words of the open world are
+  // in such a file as well, so they are gone together with the page, or alone.
+  for (const [file, direct, files = file] of [
+    ['WorldEntry', false, 'WorldEntry|vi'],
+    ['words', false, 'vi'],
     ['World', true],
   ]) {
     const old = await context.newPage();
-    await old.route(new RegExp('/' + file + '-[^/]*\\.js'), (route) => route.fulfill({ status: 404, body: '' }));
+    await old.route(new RegExp('/(' + files + ')-[^/]*\\.js'), (route) => route.fulfill({ status: 404, body: '' }));
     await old.goto(f.origin + (direct ? '/?world' : ''));
     if (direct) await old.locator('form .button--primary').click();
     else await old.getByRole('button', { name: 'Open World', exact: true }).click();
     await old.getByRole('heading', { name: 'Chưa vào được Thế Giới Mở' }).waitFor();
+    assert.equal(await old.locator('.failure').getAttribute('lang'), 'vi');
     await old.screenshot({ path: 'artifacts/world-play/title-stale-' + file + '.jpg', quality: 90 });
     await old.unrouteAll();
     await old.getByRole('button', { name: 'Tải lại' }).click();
@@ -132,6 +135,16 @@ try {
     else await old.getByRole('button', { name: 'Open World', exact: true }).waitFor();
     await old.close();
   }
+  // The connection drops once the script is there. Neither the engine nor the words arrive, and it still says so.
+  const cut = await context.newPage();
+  await cut.route(/\/(GameApp|en|vi)-[^/]*\.js/, (route) => route.abort());
+  await cut.goto(f.origin);
+  await cut.getByRole('heading', { name: 'Something went wrong' }).waitFor();
+  await cut.screenshot({ path: 'artifacts/world-play/title-cut.jpg', quality: 90 });
+  await cut.unrouteAll();
+  await cut.getByRole('button', { name: 'Reload' }).click();
+  await cut.getByRole('button', { name: 'Open World', exact: true }).waitFor();
+  await cut.close();
   assert.deepEqual(errors, []);
   console.log('Fallback, version check, retry, entry, exit, unchanged saves, original run OK', heap);
 } catch (e) {

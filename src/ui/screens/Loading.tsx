@@ -18,7 +18,7 @@ export function LoadingBar({ progress, mode }: { progress: number; mode: ModeId 
       <div
         className="loading__line"
         role="progressbar"
-        aria-label={t('common.loading')}
+        aria-label={t('carried.loading')}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={Math.round(progress * 100)}
@@ -26,7 +26,7 @@ export function LoadingBar({ progress, mode }: { progress: number; mode: ModeId 
       >
         <span className="loading__fill" style={{ transform: `scaleX(${progress})` }} />
       </div>
-      <p className="loading__note">{t(progress < 1 ? 'common.loading' : 'common.almostReady')}</p>
+      <p className="loading__note">{t(progress < 1 ? 'carried.loading' : 'carried.almostReady')}</p>
     </div>
   );
 }

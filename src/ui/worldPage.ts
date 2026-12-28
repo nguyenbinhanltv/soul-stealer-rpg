@@ -4,9 +4,8 @@ import { ready } from '../i18n';
 import { Stale } from './screens/Stale';
 
 export const worldPage = <P,>(page: () => Promise<{ default: ComponentType<P> }>) =>
-  lazy(async () => {
-    const words = ready('world').catch(() => undefined);
-    const module = await page().catch(() => ({ default: Stale }));
-    await words;
-    return module;
-  });
+  lazy(() =>
+    Promise.all([page(), ready('world')])
+      .then(([module]) => module)
+      .catch(() => ({ default: Stale })),
+  );

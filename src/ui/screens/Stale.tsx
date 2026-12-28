@@ -11,10 +11,10 @@ export function Stale() {
   useFocusWhen(true, reload);
   return (
     <div className="failure" role="alert" lang={languageOf('world')}>
-      <h1 className="failure__title display">{t('world.stale')}</h1>
-      <p className="failure__message">{t('world.staleHint')}</p>
+      <h1 className="failure__title display">{t('carried.stale')}</h1>
+      <p className="failure__message">{t('carried.staleHint')}</p>
       <Button ref={reload} primary onClick={() => location.reload()}>
-        {t('common.reload')}
+        {t('carried.reload')}
       </Button>
     </div>
   );

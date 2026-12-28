@@ -6,11 +6,5 @@ export default area({
   language: 'Language',
   sound: 'Sound',
   soundKey: 'Sound (M)',
-  loading: 'Loading',
-  almostReady: 'Almost ready',
   back: 'Back',
-  reload: 'Reload',
-  failed: 'Something went wrong',
-  failedHint: 'The game stopped for an unknown reason.',
-  noWebgl: 'This browser could not start WebGL 2. Turn on hardware acceleration or try another browser, then reload.',
 });

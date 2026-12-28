@@ -1,4 +1,4 @@
-/** English. Every other dictionary is measured by this one. */
+/** English. Every other dictionary is measured by this one. `carried` is not in it, because the page carries that itself. */
 import arms from './arms';
 import choices from './choices';
 import common from './common';

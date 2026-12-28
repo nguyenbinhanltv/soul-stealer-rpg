@@ -2,7 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './styles/index.css';
 import { readChosen } from './engine/settings';
-import { speak } from './i18n';
+import { load, speak } from './i18n';
 import { browserLanguage } from './i18n/language';
 import { App } from './ui/App';
 
@@ -11,14 +11,15 @@ document.fonts.forEach((face) => face.load().catch(() => undefined));
 
 const root = document.getElementById('root');
 if (!root) throw new Error('index.html has no #root element');
-const page = createRoot(root);
-// The first screen already has words on it. Should they not arrive, the page still comes up and says what it can.
-void speak(readChosen().language ?? browserLanguage())
-  .catch(() => undefined)
-  .then(() =>
-    page.render(
-      <StrictMode>
-        <App />
-      </StrictMode>,
-    ),
-  );
+// The loading screen needs no dictionary, so nothing waits for this one. Should it not arrive, the other will do.
+const language = readChosen().language ?? browserLanguage();
+speak(language)
+  .catch(() => speak(language === 'en' ? 'vi' : 'en'))
+  // While nobody may choose, both of these asked for the English one.
+  .catch(() => load('vi'))
+  .catch(() => undefined);
+createRoot(root).render(
+  <StrictMode>
+    <App />
+  </StrictMode>,
+);
