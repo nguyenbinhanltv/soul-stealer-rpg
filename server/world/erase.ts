@@ -285,6 +285,10 @@ export async function erase(db: Client, id: string, guilds: boolean): Promise<'e
     "UPDATE world_receipt SET message='',inventory=NULL,xp=0,ash=0 WHERE character_id=$1 AND source LIKE 'hall/%'",
     [id],
   );
+  await db.query(
+    'DELETE FROM world_account WHERE fighter=$1 OR (issuer,subject) IN (SELECT issuer,subject FROM world_identity WHERE owner=$1)',
+    [id],
+  );
   await db.query('DELETE FROM world_device WHERE owner=$1', [id]);
   await db.query('DELETE FROM world_identity WHERE owner=$1', [id]);
   await db.query('DELETE FROM world_access WHERE owner=$1', [id]);

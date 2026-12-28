@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { WorldStore } from '../../server/world/store';
+/** `reopen` may switch features, which players only see after a restart as well. */
 export async function isolated(
-  test: (current: () => WorldStore, reopen: () => Promise<void>, admin: pg.Client) => Promise<void>,
+  test: (current: () => WorldStore, reopen: (features?: string) => Promise<void>, admin: pg.Client) => Promise<void>,
+  features = 'all',
 ) {
   const url = process.env.WORLD_TEST_DB!;
   const schema = 'world_' + randomUUID().replaceAll('-', '');
@@ -18,14 +20,15 @@ export async function isolated(
       (e) => {
         throw e;
       },
-      'all',
+      features,
     );
   let db = make();
   try {
     await db.open();
     await test(
       () => db,
-      async () => {
+      async (next = features) => {
+        features = next;
         await db.close();
         db = make();
         await db.open();

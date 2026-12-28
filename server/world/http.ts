@@ -1,8 +1,8 @@
 import { createServer, type IncomingMessage } from 'node:http';
 import { WebSocketServer } from 'ws';
 import { VERSION } from '../../src/world/protocol';
-import { accountName, summary } from './accounts';
-import type { SignIn } from './identity';
+import { accountName, readCode, same, summary, taken, type Holder } from './accounts';
+import type { Purpose, SignIn } from './identity';
 import { RuleError } from '../../src/world/rules';
 import type { WorldGame } from './game';
 import { guestDays, type WorldStore } from './store';
@@ -36,6 +36,10 @@ export function answer({
     guesses = new Budget(100);
   const reads = new Slots(16);
   const leaving = async (token: string) => (await reads.run(() => store.lookup(token)))?.leaving ?? undefined;
+  /** Whose account it is, once accounts of their own are open. */
+  const holding = async (token: string) => (store.accounts && token ? await reads.run(() => store.account(token)) : undefined);
+  /** What the page may know of it. Missing while the feature is off, null for somebody who is not signed in. */
+  const own = (me?: Holder) => (store.accounts ? (me ? { codes: me.codes, made: me.made ?? undefined } : null) : undefined);
   let lastCpu = process.cpuUsage(),
     lastTime = performance.now();
   const http = createServer(async (req, res) => {
@@ -76,7 +80,9 @@ export function answer({
         rss: process.memoryUsage.rss() + ready.reduce((sum, r) => sum + (r.stats?.rss ?? 0), 0),
       });
     }
-    if (!ready) return reply({ error: 'Đang lưu thế giới, xin chờ.' }, 503);
+    // Who is there can be told while a region comes back. The title of the game asks, and it needs no region.
+    const asking = store.accounts && !ending() && req.method === 'GET' && req.url === '/world/session';
+    if (!ready && !asking) return reply({ error: 'Đang lưu thế giới, xin chờ.' }, 503);
     const setCookie = (token: string) =>
       res.setHeader(
         'Set-Cookie',
@@ -102,6 +108,18 @@ export function answer({
           '; Path=/world; HttpOnly; SameSite=Lax' +
           (origin.startsWith('https:') ? '; Secure' : ''),
       );
+    /** Sends them to the provider. They come back with a proof that belongs to this session and this purpose. */
+    const send = async (session: string, purpose: Purpose, error: string) => {
+      if (!signIn.label) return reply({ error }, 503);
+      signIn.discard(loginKey);
+      try {
+        const start = await signIn.begin(session, addressOf(req, header), purpose);
+        setLogin(start.key);
+        return reply({ url: start.url });
+      } catch {
+        return reply({ error }, 503);
+      }
+    };
     try {
       if (req.method === 'GET' && req.url?.startsWith('/world/identity/return?')) {
         res.setHeader('Referrer-Policy', 'no-referrer');
@@ -121,25 +139,47 @@ export function answer({
       const book = req.method === 'GET' && /^\/world\/journal(?:\?before=(\d{1,15}))?$/.exec(req.url ?? '');
       if (book) {
         const journal = cookie(req) && (await reads.run(() => store.journal(cookie(req), book[1] ? Number(book[1]) : undefined)));
-        return journal ? reply({ ...journal, provider: signIn.label }) : reply({}, 401);
+        if (!journal) return reply({}, 401);
+        return reply({ ...journal, provider: signIn.label, account: own(await holding(cookie(req))) });
       }
       if (req.url !== '/world/session') return reply({}, 404);
       if (req.method === 'GET') {
         const a = cookie(req) && (await reads.run(() => store.lookup(cookie(req))));
+        const me = await holding(cookie(req));
         const proof = signIn.proof(loginKey, cookie(req));
         let pending, note;
-        if (proof?.erase) {
+        if (proof?.purpose === 'erase') {
           const target = await store.owner(proof.who);
           if (a && !a.leaving && target?.id === a.id) pending = { erase: true, current: summary(a.hero, a.place) };
+          else if (!a && me && same(me, proof.who)) pending = { erase: true };
           else {
             signIn.discard(loginKey);
-            if (a && !a.leaving) note = 'Bạn vừa chọn tài khoản khác. Chưa xóa gì.';
+            if (a ? !a.leaving : me) note = 'Bạn vừa chọn tài khoản khác. Chưa xóa gì.';
+          }
+        } else if (proof?.purpose === 'codes') {
+          if (me && same(me, proof.who)) pending = { codes: true };
+          else {
+            signIn.discard(loginKey);
+            if (me) note = 'Bạn vừa chọn tài khoản khác. Mã cũ vẫn giữ nguyên.';
+          }
+        } else if (proof?.purpose === 'recover') {
+          const target = await store.owner(proof.who);
+          if (!a && !target) pending = { recover: true };
+          else {
+            signIn.discard(loginKey);
+            if (!a) note = taken;
           }
         } else if (proof) {
           const target = await store.owner(proof.who);
           if (proof.expected !== undefined && proof.expected !== (target?.id ?? null)) {
             signIn.discard(loginKey);
-            return reply({ name: a ? a.hero.name : null, invite: !!invited, v: VERSION, provider: signIn.label });
+            return reply({
+              name: a ? a.hero.name : null,
+              invite: !!invited,
+              v: VERSION,
+              provider: signIn.label,
+              account: own(me),
+            });
           }
           proof.expected = target?.id ?? null;
           pending = { target: target?.hero, current: a ? summary(a.hero, a.place) : undefined };
@@ -154,6 +194,9 @@ export function answer({
           note,
           leaving: (a && a.leaving) || undefined,
           linked: a ? a.hero.linked : undefined,
+          account: own(me),
+          fighter: store.accounts && a ? summary(a.hero, a.place) : undefined,
+          closed: !ready || undefined,
         });
       }
       if (
@@ -169,12 +212,12 @@ export function answer({
         if (raw.length > 512) return reply({}, 413);
       }
       const { name, invite, action, code, device, attempt, calling } = JSON.parse(raw) ?? {};
-      const same = typeof attempt === 'string' && /^[a-f0-9-]{36}$/.test(attempt) ? attempt : undefined;
+      const again = typeof attempt === 'string' && /^[a-f0-9-]{36}$/.test(attempt) ? attempt : undefined;
       const current = cookie(req);
       if (action === 'signin' || action === 'link') {
         if (!signIn.label) return reply({ error: 'Chưa cấu hình đăng nhập.' }, 503);
         const active = current && (await reads.run(() => store.lookup(current)));
-        if (action === 'link' ? !active || active.device || active.leaving : !!active)
+        if (action === 'link' ? !active || active.device || active.leaving : !!active || (await holding(current)))
           return reply({ error: 'Phiên vừa thay đổi. Hãy tải lại.' }, 409);
         signIn.discard(loginKey);
         try {
@@ -193,9 +236,18 @@ export function answer({
       }
       if (action === 'confirm') {
         const proof = signIn.proof(loginKey, current);
-        if (!proof || proof.erase || proof.expected === undefined)
+        if (!proof || proof.purpose !== 'play' || proof.expected === undefined)
           return reply({ error: 'Xác nhận đã hết hạn. Đăng nhập lại.' }, 409);
+        const label = accountName(req.headers['user-agent']);
         const creating = !proof.expected && !current;
+        // Only a fighter takes an invitation, and whoever gives no name wants none yet.
+        if (creating && store.accounts && name === undefined) {
+          signIn.discard(loginKey);
+          const { token } = await store.signUp(proof.who, label);
+          setCookie(token);
+          setLogin('');
+          return reply({ ok: true, account: own(await holding(token)) });
+        }
         if (creating && guesses.spent('')) return reply({}, 429);
         if (creating && invited && invite !== invited) return wrong('Mã mời không đúng');
         if (creating && (typeof name !== 'string' || !/^([\p{L}\p{M}0-9 _-]){2,18}$/u.test(name.trim())))
@@ -203,17 +255,61 @@ export function answer({
         if (creating && calling !== undefined && !store.callings.includes(calling)) return reply({ error: 'Lớp này chưa mở' }, 400);
         signIn.discard(loginKey);
         const data = await store.login(
-          { who: proof.who, current, expected: proof.expected, label: accountName(req.headers['user-agent']) },
+          { who: proof.who, current, expected: proof.expected, label },
           creating ? name.trim() : undefined,
           calling,
         );
         if (data.prior) game.revoke(data.prior);
         setCookie(data.token);
         setLogin('');
-        return reply({ ok: true, leaving: await leaving(data.token) });
+        return reply({ ok: true, leaving: await leaving(data.token), account: own(await holding(data.token)) });
+      }
+      if (action === 'codes' && store.accounts) {
+        const me = await holding(current);
+        if (!me) return reply({ error: 'Phiên đã hết hạn. Hãy tải lại trang.' }, 401);
+        const proof = signIn.proof(loginKey, current),
+          proven = proof?.purpose === 'codes' && same(me, proof.who);
+        // Whoever reads these can take the account over, so an open game alone does not show them.
+        if (!me.recent && !proven) return await send(current, 'codes', 'Tạm thời không đăng nhập được nên chưa tạo được mã.');
+        if (proven) {
+          signIn.discard(loginKey);
+          setLogin('');
+        }
+        const codes = await store.codes(current);
+        return codes ? reply({ codes }) : reply({ error: 'Phiên đã hết hạn. Hãy tải lại trang.' }, 401);
+      }
+      if (action === 'recover' && store.accounts) {
+        if (current && (await reads.run(() => store.lookup(current))))
+          return reply({ error: 'Đã có nhân vật trên thiết bị này.' }, 409);
+        if (code === undefined) return await send(current, 'recover', 'Tạm thời không đăng nhập được. Mã vẫn dùng được sau.');
+        const proof = signIn.proof(loginKey, current);
+        if (proof?.purpose !== 'recover') return reply({ error: 'Xác nhận đã hết hạn. Đăng nhập lại.' }, 409);
+        if (guesses.spent('')) return reply({}, 429);
+        const value = readCode(code),
+          label = accountName(req.headers['user-agent']);
+        const data = value && (await store.recover({ who: proof.who, code: value, label, current }));
+        // The same words for a used code, an old one and one that never was.
+        if (!data) return wrong('Mã đã dùng, đã thay hoặc không đúng.');
+        signIn.discard(loginKey);
+        if (data.fighter) game.revoke(data.fighter);
+        setCookie(data.token);
+        setLogin('');
+        return reply({ ok: true, leaving: await leaving(data.token), account: own(await holding(data.token)) });
       }
       if (action === 'erase' || action === 'keep') {
         const a = current && (await reads.run(() => store.lookup(current)));
+        const me = a || action === 'keep' ? undefined : await holding(current);
+        if (me) {
+          // There is no fighter to wait for. Nothing is lost that signing in again does not bring back.
+          const proof = signIn.proof(loginKey, current);
+          if (proof?.purpose !== 'erase' || !same(me, proof.who))
+            return await send(current, 'erase', 'Tạm thời không đăng nhập được nên chưa xóa được.');
+          await store.closeAccount(current);
+          signIn.discard(loginKey);
+          setCookie('');
+          setLogin('');
+          return reply({ out: true });
+        }
         if (!a) return reply({ error: 'Phiên đã hết hạn. Hãy tải lại trang.' }, 401);
         if (action === 'keep') {
           await store.keep(a.id);
@@ -223,18 +319,10 @@ export function answer({
           // An open game is not enough to delete a fighter with an account. Its owner goes through the provider once more.
           // Google may only ask which account it is, not for the password, and the thirty days are there for that too.
           const proof = signIn.proof(loginKey, current),
-            owner = proof?.erase ? await store.owner(proof.who) : undefined;
+            owner = proof?.purpose === 'erase' ? await store.owner(proof.who) : undefined;
           if (owner?.id !== a.id) {
             await store.erase(a.id, true);
-            if (!signIn.label) return reply({ error: 'Tạm thời không đăng nhập được nên chưa xóa được.' }, 503);
-            signIn.discard(loginKey);
-            try {
-              const start = await signIn.begin(current, from, true);
-              setLogin(start.key);
-              return reply({ url: start.url });
-            } catch {
-              return reply({ error: 'Tạm thời không đăng nhập được nên chưa xóa được.' }, 503);
-            }
+            return await send(current, 'erase', 'Tạm thời không đăng nhập được nên chưa xóa được.');
           }
         }
         const at = await store.erase(a.id);
@@ -267,11 +355,17 @@ export function answer({
         setCookie(logout ? '' : current);
         return reply({ name: logout ? null : data.name });
       }
-      if (current && (await reads.run(() => store.lookup(current)))) return reply({ error: 'Đã có nhân vật trên thiết bị này.' }, 409);
+      const here = current && (await reads.run(() => store.lookup(current))),
+        me = await holding(current);
+      // The answer to the first try can be lost. An account keeps its session, so the second one finds the fighter made.
+      if (here && me && action === undefined && typeof name === 'string' && here.hero.name === name.trim())
+        return reply({ name: here.hero.name, leaving: here.leaving ?? undefined });
+      if (here) return reply({ error: 'Đã có nhân vật trên thiết bị này.' }, 409);
       if (guesses.spent('')) return reply({}, 429);
       if (action === 'restore') {
+        if (me) return reply({ error: 'Đăng xuất trước khi dùng mã của khách.' }, 409);
         const value = typeof code === 'string' ? code.replace(/[\s-]/g, '').toLowerCase() : '';
-        const data = /^[a-f0-9]{32}$/.test(value) && (await store.redeem(value, same));
+        const data = /^[a-f0-9]{32}$/.test(value) && (await store.redeem(value, again));
         if (!data) return wrong('Mã đã dùng, hết hạn hoặc không đúng.');
         game.revoke(data.id);
         setCookie(data.token);
@@ -282,7 +376,11 @@ export function answer({
       if (typeof name !== 'string' || !/^([\p{L}\p{M}0-9 _-]){2,18}$/u.test(name.trim()))
         return reply({ error: 'Tên cần 2–18 chữ hoặc số' }, 400);
       if (calling !== undefined && !store.callings.includes(calling)) return reply({ error: 'Lớp này chưa mở' }, 400);
-      const token = await store.create(name.trim(), same, calling);
+      if (me) {
+        await store.enlist(current, name.trim(), calling);
+        return reply({ name: name.trim() });
+      }
+      const token = await store.create(name.trim(), again, calling);
       setCookie(token);
       reply({ name: name.trim() });
     } catch (e) {

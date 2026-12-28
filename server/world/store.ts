@@ -12,6 +12,14 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import pg from 'pg';
 import {
   accountSchema,
+  align,
+  closeAccount,
+  enlist,
+  holder,
+  ownSchema,
+  recoverAccount,
+  renewCodes,
+  signUp,
   session,
   sessionColumns,
   digest,
@@ -78,9 +86,9 @@ export { digest } from './accounts';
 /** How long a guest may stay away. The game is planned for a year, and a guest has nothing but this session. */
 export const guestDays = 180;
 /** Every change to the tables adds to what is there: 1 the first tables, 2 the repeated try, 3 the first opening of a
- * feature to everybody, 4 the wait before a fighter is erased, 5 the daily look at the books. A database shows the
- * highest number it has seen, also after a return to an earlier release. */
-export const schemaVersion = 5;
+ * feature to everybody, 4 the wait before a fighter is erased, 5 the daily look at the books, 6 accounts of their own. A
+ * database shows the highest number it has seen, also after a return to an earlier release. */
+export const schemaVersion = 6;
 const schema = `
 CREATE TABLE IF NOT EXISTS world_character(
  id uuid PRIMARY KEY, session_key text UNIQUE NOT NULL, hero jsonb NOT NULL, place jsonb NOT NULL,
@@ -117,6 +125,9 @@ UPDATE world_crossing SET status='cancelled' WHERE status='held';
 /** Only the connection holding this lock may advance these regions. Losing it stops all writes. */
 export class WorldStore {
   readonly flags: Feature[];
+  /** `account` in WORLD_FEATURES: signing in without a fighter, and codes for a lost account. A switch of the server, no
+   * fighter knows of it. So 'all' leaves it out, and `all,account` is everything. */
+  readonly accounts: boolean;
   private readonly preview: Set<string>;
   private prepare(id: string, hero: Hero, inherited: number = 0) {
     unlock(hero, !this.preview.size || this.preview.has(id) ? this.flags : [], inherited);
@@ -140,7 +151,9 @@ export class WorldStore {
   committed = 0;
   private readonly queued: number[] = [];
   constructor(url: string, stop: (err: Error) => void, modes = '', preview = '') {
-    this.flags = requested(modes);
+    const names = modes.split(',').map((s) => s.trim());
+    this.accounts = names.includes('account');
+    this.flags = requested(this.accounts ? names.filter((s) => s !== 'account').join(',') : modes);
     this.preview = new Set(
       preview
         .split(',')
@@ -167,6 +180,9 @@ export class WorldStore {
     await this.db.query(eraseSchema);
     await this.db.query(hallSchema);
     await this.db.query(booksSchema);
+    // Also with the feature off: whoever is erased has to be gone from here as well.
+    await this.db.query(ownSchema);
+    await align(this.db);
     // Snapshot the whole cohort before opening the listener, including dormant heroes. Whoever came after the realm had
     // opened to everybody starts at its beginning, also when an older release made them.
     // ON CONFLICT makes toggling the feature or restarting harmless.
@@ -285,11 +301,54 @@ export class WorldStore {
          JOIN world_character c ON c.id=k.id LEFT JOIN world_realm_start s ON s.id=c.id`,
         [digest(token)],
       );
+      // Whoever only plays the Tower never presses Continue, which is what made a session last longer.
       if (a?.device)
-        await this.db.query("UPDATE world_device SET seen=now() WHERE id=$1 AND seen<now()-interval '1 hour'", [a.device]);
+        await this.db.query(
+          `UPDATE world_device SET seen=now(),expires=CASE WHEN $2 THEN greatest(expires,now()+interval '30 days') ELSE expires END
+           WHERE id=$1 AND seen<now()-interval '1 hour'`,
+          [a.device, this.accounts],
+        );
       if (a) this.prepare(a.id, a.hero, a.inherited ?? 0);
       return a;
     });
+  }
+  /** Whose session this is, also without a fighter. */
+  account(token: string) {
+    return this.run(async () => {
+      const me = await holder(this.db, token);
+      if (me && !me.fighter)
+        await this.db.query(
+          `UPDATE world_account_device SET seen=now(),expires=now()+interval '30 days'
+           WHERE id=$1 AND seen<now()-interval '1 hour'`,
+          [me.device],
+        );
+      return me;
+    });
+  }
+  /** Signs in without a fighter, and without a place in the world. */
+  signUp(who: Identity, label: string) {
+    return this.run(() => signUp(this.db, who, label));
+  }
+  /** A new set of codes, to be shown once. */
+  codes(token: string) {
+    return this.run(async () => {
+      const me = await holder(this.db, token);
+      return me && renewCodes(this.db, me);
+    });
+  }
+  recover(req: Parameters<typeof recoverAccount>[1]) {
+    return this.run(() => recoverAccount(this.db, req));
+  }
+  /** Makes the fighter of an account that is signed in without one. */
+  enlist(token: string, name: string, calling?: Calling) {
+    return this.run(async () => {
+      const id = await enlist(this.db, token, { hero: freshHero(name, calling), place: initial() });
+      await this.begin(id);
+      return id;
+    });
+  }
+  closeAccount(token: string) {
+    return this.run(() => closeAccount(this.db, token));
   }
   owner(who: Identity) {
     return this.run(async () => {
