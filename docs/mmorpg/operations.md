@@ -204,6 +204,50 @@ Cổng dùng [openid-client](https://github.com/panva/openid-client/blob/main/ex
 
 Chạy `pnpm build:world && pnpm build:world:web && node scripts/verify/world-identity.mjs` trên máy có Docker. Bài thử dùng DB riêng, máy cấp danh tính giả lập, khóa tạm và cả hai địa chỉ 127.0.0.1. Không cấu hình `WORLD_OIDC_LOOPBACK_TEST` cho môi trường phục vụ. Kiểm chứng lại với nhà cung cấp thật trước khi mở cho người chơi.
 
+<a id="google"></a>
+### Mở đăng nhập bằng Google
+
+Bản K3s đã chọn Google (`https://accounts.google.com`). Khi cụm chưa có Secret `soul-stealer-rpg-world-google`, nút đăng nhập ẩn và khách chơi như cũ. Chủ dự án tự làm các bước sau, vì cần tài khoản Google của mình.
+
+1. Mở [Google Auth Platform](https://console.cloud.google.com/auth/overview), tạo một dự án rồi điền tên ứng dụng và email hỗ trợ. Chọn đối tượng **External**. Phạm vi chỉ cần `openid` và `profile`.
+2. Ở mục Clients, tạo client loại **Web application**. Thêm địa chỉ trả về `https://soul-stealer.alandev.io.vn/world/identity/return`. Muốn thử trên máy thì tạo một client riêng với `http://localhost:5189/world/identity/return`. Địa chỉ phải trùng từng ký tự. Quên địa chỉ thì thêm sau vẫn được, tệp ở bước 3 vẫn dùng được.
+3. Tải tệp JSON của client về máy ngay lúc tạo, vì Google chỉ cho xem mã bí mật một lần. Lỡ mất tệp thì thêm mã bí mật mới trong client đó. Không đưa tệp này vào Git, chat hay ảnh chụp.
+4. Lưu client vào cụm. Lệnh kiểm tra tệp, tạo Secret, khởi động lại thế giới rồi báo trang thật đã có nút đăng nhập chưa. Người đang chơi thấy báo nối lại trong lúc đó.
+
+```sh
+KUBE_CONTEXT=alandev bash scripts/k3s.sh google <tệp JSON>
+```
+
+5. Xóa tệp JSON đã tải. Vào trang thật, tạo kiếm sĩ mới, liên kết, đăng xuất rồi đăng nhập lại. Làm lại trên điện thoại thật.
+6. Ở mục Audience, chuyển ứng dụng sang **In production** trước khi mời người chơi.
+
+`google --off` xóa Secret và ẩn nút. Người đã liên kết còn chơi được bằng phiên đang có, nhưng không đăng nhập mới được cho tới khi lưu lại client. Đổi mã bí mật thì chạy lại lệnh với tệp mới. **Không đổi sang client của dự án khác hoặc nhà cung cấp khác** khi đã có người liên kết mà chưa có cách chuyển định danh.
+
+- Google không có cách bắt nhập lại mật khẩu. Game yêu cầu chọn tài khoản mỗi lần đăng nhập. Ai cầm máy đang mở sẵn tài khoản Google vẫn xác nhận được, kể cả khi xóa kiếm sĩ. Vì vậy có 30 ngày để giữ lại.
+- Google có thể từ chối đăng nhập trong trình duyệt nhúng của ứng dụng nhắn tin. Người chơi cần mở bằng Safari hoặc Chrome.
+- Game chỉ lưu cặp nhà cung cấp và mã người dùng. Không lưu email, tên thật, ảnh hay token.
+- Mất tài khoản Google thì lấy lại qua Google. Không trao kiếm sĩ dựa vào tên, ảnh chụp hay email.
+- Địa chỉ trả về mang mã dùng một lần. Ingress `soul-stealer-rpg-return` tắt nhật ký truy cập cho riêng địa chỉ này. Lớp ngoài cùng (Cloudflare) có nhật ký riêng, cần tự kiểm tra nếu bật Logpush.
+
+<a id="erase"></a>
+### Người chơi xóa kiếm sĩ
+
+Mục **Xóa kiếm sĩ** nằm trong Nhân vật → Khôi phục. Người đã liên kết phải đăng nhập lại đúng tài khoản, khách xác nhận bằng phiên đang có. Phải rời bang, khép lượt trao đổi và chờ lô chợ đóng trước. Khi tính năng bang đang tắt thì không cần rời bang, máy chủ tự đưa ra khỏi bang lúc xóa và giao chức bang chủ cho người kế tiếp. Kiếm sĩ rời bến ngay và chờ **30 ngày** (`eraseDays` trong `src/world/rules.ts`). Trong thời gian đó, vào lại là giữ được.
+
+Hết hạn, máy chủ tự xóa mỗi phút tối đa một kiếm sĩ. Nhật ký riêng của người chơi lâu năm được dọn dần trong vài phút sau đó. Đo trên máy với 950.000 biên nhận, bước lâu nhất mất 0,2 giây.
+
+**Không ai bị xóa khi không có đường quay lại.** Đăng nhập đang ẩn thì người đã liên kết được lùi hạn, luôn còn ít nhất sáu ngày sau khi mở lại. Máy chủ nghỉ hoặc chạy bản cũ quá một ngày sau hạn thì cũng lùi bảy ngày.
+
+| Xóa hẳn | Còn lại |
+| --- | --- |
+| Liên kết Google, phiên, thiết bị, mã khôi phục, nhật ký truy cập | UUID và ngày xóa |
+| Tu vi, kho, trang bị, truyện, thú, biên nhận riêng | Sổ chợ, sổ bang và kết quả trận, với tên thay bằng *Kiếm sĩ đã rời* |
+| Phiếu báo cáo nhắm vào người đó | Đồng còn trong ví ghi vào sổ như phí, để tổng ví vẫn khớp |
+
+- Nhật ký máy chủ ghi `World erasure` khi xóa xong hoặc lỗi. Lỗi ở một người không chặn người khác và được thử lại sau một ngày.
+- **Bản sao lưu vẫn còn dữ liệu của người đã xóa.** Giới hạn tuổi bản sao, đề nghị không quá 30 ngày. Phục hồi bản sao cũ thì ai đã xin xóa trước lúc sao lưu sẽ tự bị xóa lại khi hết hạn. Người xin xóa sau lúc sao lưu cần được đánh dấu lại bằng tay, nên giữ riêng danh sách UUID có `kind` là `erase` hoặc `erased` trong `world_access`.
+- Bản `aad19ba` chưa biết việc này. Quay lại bản đó thì kiếm sĩ đang chờ vẫn chơi được. Lên lại bản mới, ai đã chơi trong lúc ấy được giữ, người khác tiếp tục chờ.
+
 ### Chợ và Nhà đèn trong nhánh thử
 
 - Cờ `realm,gear,jobs,market` mở Chợ bến. Cần liên kết đã đủ 72 giờ và qua hồ. `guild` mở bang, `runs` mở phụ bản. Mặc định không mở trên máy chủ có `WORLD_DB`. Không cấp đồng bằng tay khi khai trương. Chỉ giao đơn mới sinh đồng. Máy chủ ghi các lần giữ, thay đề nghị, chấp thuận và nhận vào `world_hall_log`, ví và `world_receipt` trong cùng giao dịch.
