@@ -34,6 +34,8 @@ Dùng Node 24, pnpm 9.15.9 và Docker. Tránh dùng biến môi trường của 
 - Khi tắt thử nghiệm, 10.800 khung nhị phân trùng từng byte với e4ded6d, ba lớp × sáu cảnh × 600 khung. Đây là so máy chủ. Vẫn phải kiểm ảnh. Log, ảnh và bộ nạp Windows không đưa vào Git.
 - Qua 26 bài trình duyệt riêng lẻ, theo tên sau tiền tố `scripts/verify/world-` và trước đuôi `.mjs`. Gồm title, layout, bamboo, journey, gate, guide, boarding, path, salute, loadout, mobile, realms, craft, pets, identity, hunt, runs, guild, versus, war, market, teaching, arts, depth, heritage và looks. Hành trình phục hồi sau 183 lần lưu.
 
+**Kết quả cuối trước khi dừng Windows.** Bài compare mặc định với `12bd892` khớp 168/168 màn hình thường, khác 3/36 màn hình giao tranh ở `fight-390`, `fight-568`, `fight-844`. Ảnh ngang 568 có 80/120 HP ở bản phát hành và 20/120 ở bản gộp nên màu chữ và thanh máu khác. Chưa biết vì sao hai lần chụp khác HP. Kiểm lại cùng trạng thái và nhịp, không nới phép so. Chưa chạy lượt `HK_FEATURES=realm,classes`. Đã dừng hàng đợi và cả hai PostgreSQL tạm.
+
 ## Tiếp tục kiểm tra trước PR
 
 1. Chạy lại trên bản chốt. Dùng CSDL PostgreSQL tạm riêng cho `WORLD_TEST_DB` khi chạy `VITEST_MAX_WORKERS=1 pnpm test`. Chỉ đặt biến này cho lượt Vitest. Chạy typecheck, assets và các bản build như trên, `HK_LOAD_SECONDS=0 pnpm verify:world`, `pnpm verify:world:restore`, rồi lần lượt ba script stall, payment và recovery. Không gọi trọn bộ recovery.
