@@ -8,6 +8,8 @@
 - Khi người chơi chọn giảm chuyển động, thanh Tư thế cập nhật ngay. `world-access.mjs` kiểm cả lúc giá trị không đổi và 24 cảnh báo Thạch Vệ.
 - `world-compare.mjs` vẫn theo dõi từng nhân vật thực sự bị thương, gục và hồi sinh. Sau đó cả hai bản nhận cùng một khung giao tranh đã ghi cho từng cách điều khiển. Kiểm riêng hai mức 80 và 20 trên 120 HP thay vì so màu ở hai mức máu khác nhau. Lượt mặc định với `12bd892` khớp 42/42 màn hình. Thuộc tính `combat` trong báo cáo lưu tick và máu của từng cảnh.
 
+- Khi dừng máy chủ thử, Vite có thể thoát trước lúc hai vùng ghi xong. Đã tái hiện bằng cách giữ khóa ghi `world_region` trong PostgreSQL tạm. `verify:world` đóng kênh IPC, chờ tiến trình kết thúc thành công và kiểm khóa ghi đã nhả trước khi sao lưu. Phép so sau phục hồi vẫn kiểm toàn bộ bảng, nay báo tên bảng nếu lệch.
+
 ## Mốc đã chốt
 
 - Tiếp tục `codex/areas-merge`. Mốc mã là `581198e`, gộp `origin/codex/world-next` ở `5a1a7a0` và 12 mảng tới đúng `9d079a5`. Chủ dự án yêu cầu dành mọi commit 12 mảng sau mốc này cho PR riêng, kể cả `e2453e0`. Không lấy lại đầu nhánh 12 mảng.
