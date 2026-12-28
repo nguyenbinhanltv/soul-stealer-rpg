@@ -93,8 +93,8 @@ export type Effect = Point & {
   family?: Family;
   /** Who did it, if not a swordsman. */
   by?: Calling;
-  /** A third blow thrust far or swept all around, and one that came straight out of a dash. Of the beats of a circle, the
-   * first one is chained. */
+  /** A third blow thrust far or swept all around, and one that came straight out of a dash. Of the beats of a circle the
+   * first one is chained, and of the two blows of a rush the second. */
   form?: 'narrow' | 'wide';
   chained?: true;
   /** A perfect dodge. Ice breaking also uses an amount-less parry. */

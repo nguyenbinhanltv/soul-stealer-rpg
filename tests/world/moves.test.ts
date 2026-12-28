@@ -2,6 +2,7 @@ import { Color, Vector3 } from 'three';
 import { expect, it } from 'vitest';
 import { Spar } from '../../server/world/spar';
 import { cueFor } from '../../src/audio/cues';
+import { SOUNDS } from '../../src/audio/sounds';
 import { worldCue } from '../../src/audio/worldCues';
 import { ISSEN, MYRIAD, PLAYER, SLASH, WHEEL } from '../../src/game/config';
 import type { GameEvent } from '../../src/game/types';
@@ -122,8 +123,29 @@ it('shows every blow for 40 ticks or more in a match, and nothing that does no h
   expect(warning(frameData.fist.ward_out)).toBe(40);
 });
 
-it('knows which planned moves have no sound at all yet', () => {
-  expect(planned.filter(({ move }) => !move.marks.sound).map((x) => x.name)).toEqual(['fist ward', 'fist ward_out', 'fist chain']);
+it('has a sound for every planned move', () => {
+  expect(planned.filter(({ move }) => !move.marks.sound).map((x) => x.name)).toEqual([]);
+});
+
+it('hears both blows of a rush, and a fist where his own hands land', () => {
+  const blow: Effect = { type: 'palm', x: 0, z: 0, by: 'fist' },
+    [, first, second] = frameData.fist.rush.marks.sound;
+  expect([worldCue(blow).sound, worldCue({ ...blow, chained: true }).sound]).toEqual([first.name, second.name]);
+  // Two of the same kind, or two that close together, would be one: that is how the second was lost.
+  expect(first.name).not.toBe(second.name);
+  for (const { name } of [first, second]) expect(SOUNDS[name].rest).toBeLessThan((second.at - first.at) / HZ);
+  const hit: Effect = { type: 'hit', x: 0, z: 0, amount: 3 };
+  expect(callings.map((c) => worldCue(hit, false, c).sound)).toEqual(['cut', 'fist', 'cut']);
+  expect([worldCue({ ...hit, hurt: true }, false, 'fist').sound, worldCue({ ...hit, remote: true }, false, 'fist').sound]).toEqual(['hurt', 'cut']);
+  // And the region says which one it is.
+  const { p, z, mobs, tick } = field(fighter('fist'), ['brute', 0, 2]),
+    said: (boolean | undefined)[] = [];
+  Object.assign(mobs[0], { hp: 9999, max: 9999 });
+  for (let i = 0; i < frameData.fist.rush.total; i++) {
+    tick(i ? 0 : key.cast);
+    said.push(...z.events.splice(0).filter((e) => e.type === 'palm').map((e) => e.chained));
+  }
+  expect([said, p.palms]).toEqual([[undefined, true], []]);
 });
 
 it('never hands out a move that is only planned', () => {

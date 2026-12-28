@@ -329,7 +329,8 @@ it('answers every event with the same sound', () => {
     return played.mock.calls.map(([{ sound, rate }]) => sound + ' ' + rate).join();
   };
   const by = (c: Calling) => (c === 'sword' ? undefined : c);
-  const others = ['palm cleave 1', 'pulse cleave 1', 'pulse bolt 1', 'pulse cleave 1', 'fade ash 1'];
+  // Here the palm is the second one of its rush. The first is held by moves.test.ts.
+  const others = ['palm stomp 1', 'pulse cleave 1', 'pulse bolt 1', 'pulse cleave 1', 'fade ash 1'];
   const types = ['swing', 'dash', 'cast', 'rush', 'palm', 'pulse', 'fade'] as const;
   expect(
     each((c) =>

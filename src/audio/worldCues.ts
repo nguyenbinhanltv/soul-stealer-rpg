@@ -1,9 +1,11 @@
 import { combos, frameData, type Heard } from '../world/moves';
+import type { Calling } from '../world/callings';
 import type { Effect } from '../world/protocol';
 import type { Cue } from './cues';
 
-/** What a move is heard by at this event. A rush and a circle have one sound for the beginning and one for the blow. */
-function struck({ type, by = 'sword', amount = 1 }: Effect): Heard | undefined {
+/** What a move is heard by at this event. A circle has one sound for the beginning and one for the blow, a rush one for each of
+ * its two blows: they come so close together that the same one would not be played twice. */
+function struck({ type, by = 'sword', amount = 1, chained }: Effect): Heard | undefined {
   const { sword, fist, seal } = frameData;
   switch (type) {
     case 'swing':
@@ -15,14 +17,15 @@ function struck({ type, by = 'sword', amount = 1 }: Effect): Heard | undefined {
     case 'rush':
       return fist.rush.marks.sound[0];
     case 'palm':
-      return fist.rush.marks.sound[1];
+      return fist.rush.marks.sound[chained ? 2 : 1];
     case 'pulse':
       return seal.inscribe.marks.sound[1];
   }
 }
 
-/** What is heard of an event of the open world. The moves bring their own sounds, the rest are here. */
-export function worldCue(e: Effect, preview = false): Required<Pick<Cue, 'sound' | 'rate'>> {
+/** What is heard of an event of the open world. The moves bring their own sounds, the rest are here. `own` is the calling of
+ * whoever listens: his own fists land like fists. */
+export function worldCue(e: Effect, preview = false, own?: Calling): Required<Pick<Cue, 'sound' | 'rate'>> {
   const move = struck(e);
   // Lightning cracks where wind and stone come down.
   if (move) return { sound: e.type === 'pulse' && e.family === 'pierce' ? 'bolt' : move.name, rate: move.rate ?? 1 };
@@ -30,7 +33,8 @@ export function worldCue(e: Effect, preview = false): Required<Pick<Cue, 'sound'
     case 'parry':
       return preview && e.evaded ? { sound: 'dodge', rate: 1 } : { sound: 'catch', rate: e.amount ? 2.55 : 2.05 };
     case 'hit':
-      return { sound: e.hurt && !e.remote ? 'hurt' : 'cut', rate: 1 };
+      if (e.remote) return { sound: 'cut', rate: 1 };
+      return { sound: e.hurt ? 'hurt' : own === 'fist' ? 'fist' : 'cut', rate: 1 };
     case 'heal':
       return { sound: 'gain', rate: 1 };
     case 'soul':
