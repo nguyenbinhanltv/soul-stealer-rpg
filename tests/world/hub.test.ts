@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { BoxGeometry, Group, Mesh, MeshStandardMaterial } from 'three';
+import { BoxGeometry, Group, Matrix4, Mesh, MeshStandardMaterial } from 'three';
 import { StoneRow } from '../../src/render/worldQuality';
 import { memberState, nextAtDock, aimedFrom } from '../../src/world/hub';
 import { origin } from '../../src/world/shore';
@@ -46,18 +46,38 @@ it('batches distant rocks but still lets individual cover fade when a player pas
     tile.add(piece);
     return piece;
   });
-  const batch = new StoneRow(pieces);
+  const parent = new Group();
+  parent.position.set(10, 0, -5);
+  tile.scale.setScalar(1.5);
+  parent.add(tile);
+  const batch = new StoneRow(pieces, parent);
+  const position = new Matrix4();
+  const expectTransform = (index: number, piece: Mesh) => {
+    batch.mesh.getMatrixAt(index, position);
+    expect(position.premultiply(parent.matrixWorld).elements).toEqual(piece.matrixWorld.elements);
+  };
   batch.update(true);
   expect(batch.mesh.count).toBe(3);
   expect(pieces.every(s => !s.visible)).toBe(true);
+  expectTransform(0, pieces[0]);
+  expectTransform(2, pieces[2]);
   const faded = stone.clone();
   pieces[1].material = faded;
   batch.update(true);
   expect(batch.mesh.count).toBe(2);
   expect(pieces.map(s => s.visible)).toEqual([false,true,false]);
+  expectTransform(1, pieces[2]);
   batch.update(false);
   expect(batch.mesh.visible).toBe(false);
   expect(pieces.every(s => s.visible)).toBe(true);
+  // Switch back to low quality as the player leaves cover, without rebuilding the tile.
+  batch.update(true);
+  expect(batch.mesh.count).toBe(2);
+  pieces[1].material = stone;
+  batch.update(true);
+  expect(batch.mesh.count).toBe(3);
+  expect(pieces.every(s => !s.visible)).toBe(true);
+  expectTransform(1, pieces[1]);
   batch.dispose();
   expect(batch.mesh.parent).toBeNull();
   geometry.dispose();
