@@ -23,7 +23,7 @@ Không chạy bài thử tải, kể cả bước thử thoát đông người t
 
 ### Phục hồi tại máy ngày 27/12/2026
 
-Dùng dữ liệu tự tạo gồm nhân vật đã qua hai cửa, nghề, vật liệu thường và khóa, kho chờ, trường kiếm, kỷ vật và một đơn đấu giá có ký gửi. Dừng máy chủ và đối soát trước khi sao lưu. Xóa nguồn tạm sau khi lấy `pg_dump` thành công. Phục hồi sang container PostgreSQL mới, so từng dòng của cả 13 bảng, đối chiếu biên nhận và ví. Có thể đặt bản biên dịch máy chủ cũ tin cậy tại `artifacts/realms/baseline/main.mjs` để thử mở lại phiên rồi quay sang phiên bản mới. Khi thiếu tệp này báo cáo trả `rollback=false`, cần ghi rõ bỏ qua bước đó.
+Dùng dữ liệu tự tạo gồm nhân vật đã qua hai cửa, nghề, vật liệu thường và khóa, kho chờ, trường kiếm, kỷ vật và một đơn đấu giá có ký gửi. Dừng máy chủ và đối soát trước khi sao lưu. Xóa nguồn tạm sau khi lấy `pg_dump` thành công. Phục hồi sang container PostgreSQL mới, so từng dòng của mọi bảng (từ CSDL phiên bản 5 có thêm `world_audit`), đối chiếu biên nhận và ví. Có thể đặt bản biên dịch máy chủ cũ tin cậy tại `artifacts/realms/baseline/main.mjs` để thử mở lại phiên rồi quay sang phiên bản mới. Khi thiếu tệp này báo cáo trả `rollback=false`, cần ghi rõ bỏ qua bước đó.
 
 Lần đã đo dùng bản cũ `997ce6e`. Sao lưu 23.466 byte trong 200 ms. Khởi tạo đích, phục hồi và so khớp trong 4.367 ms. Tổng 6.538 ms, không thiếu biên nhận, chênh lệch bằng 0, hủy đơn trả đủ ba đơn vị tự do và giữ một đơn vị khóa. Kết quả chỉ dành cho dữ liệu thử trên cùng máy. Để đạt T16 phải khôi phục từ bản sao độc lập ngoài nút, đo mất dữ liệu và thời gian phục hồi ở môi trường cô lập với dung lượng sát thực tế. Không thử xóa nguồn thật.
 
