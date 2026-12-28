@@ -100,6 +100,7 @@ type Blow = Pick<Missile, 'automatic' | 'reply' | 'replyAt' | 'power'> & { famil
 export type Grants = Record<string, Reward>;
 export type GateState = {
   result?: GateInfo['result'];
+  shares?: Record<string, NonNullable<GateInfo['share']>>;
   phase: GateInfo['phase'];
   end: number;
   layer: number;
@@ -1173,7 +1174,10 @@ export class Zone {
     const mark = g.marks[id];
     return {
       phase: g.phase,
-      ...(this.areaPreview && g.phase === 'rest' && g.result && { result: g.result }),
+      ...(this.areaPreview && g.phase === 'rest' && g.result && {
+        result: g.result,
+        ...(g.shares && { share: g.shares[id] ?? 'missed' }),
+      }),
       left: Math.max(0, Math.ceil((g.end - this.t) / HZ)),
       layer: g.layer,
       cracks: g.cracks,
@@ -1196,10 +1200,19 @@ export class Zone {
   private endGate(won: boolean) {
     const g = this.gate;
     const grants: Grants = {};
-    if (won)
+    const shares: NonNullable<GateState['shares']> = {};
+    if (won || this.areaPreview)
       for (const [id, mark] of Object.entries(g.marks)) {
         const kind = gateRank(mark, this.t);
         if (!kind) continue;
+        if (!won) {
+          if (kind === 'gate') {
+            grants[id] = { kind: 'late', source: g.id, consolation: true };
+            shares[id] = 'effort';
+          }
+          continue;
+        }
+        if (this.areaPreview) shares[id] = kind === 'gate' ? 'full' : 'late';
         const family = (Object.keys(mark.families) as Family[]).sort((a, b) => mark.families[b]! - mark.families[a]!)[0];
         grants[id] = { kind, source: g.id, family };
         const p = this.people.get(id);
@@ -1207,21 +1220,28 @@ export class Zone {
       }
     for (const [id, m] of this.mobs) if (m.child || m.kind === 'gate') this.mobs.delete(id);
     this.gate = { ...emptyGate(), phase: 'rest', end: this.t + sec(240) };
-    if (this.areaPreview) this.gate.result = won ? 'won' : 'lost';
+    if (this.areaPreview) {
+      this.gate.result = won ? 'won' : 'lost';
+      this.gate.shares = shares;
+    }
     this.settlements.push({ grants, gate: structuredClone(this.gate) });
     this.emit('death', places.gate);
   }
   private gateStep() {
     const g = this.gate,
       t = this.t;
-    if (g.phase === 'rest' && t >= g.end) g.phase = 'ready';
+    if (g.phase === 'rest' && t >= g.end) {
+      g.phase = 'ready';
+      delete g.shares;
+      delete g.result;
+    }
     if (
       g.phase === 'ready' &&
       [...this.people.values()].some((p) => !p.trip && alive(p) && distance(p, places.gate) <= 22)
     ) {
       g.phase = 'calling';
       g.id = this.epoch + '/gate/' + t;
-      g.end = t + sec(15);
+      g.end = t + sec(this.areaPreview ? 30 : 15);
     }
     if (g.phase === 'calling' && t >= g.end) {
       g.phase = 'fight';

@@ -58,7 +58,7 @@ try {
     SELECT pg_advisory_lock(8217031)`);
   holding = true;
   await join();
-  await until(() => bots[0].frame.gate.phase === 'fight', 'Missing gate event', 30000);
+  await until(() => bots[0].frame.gate.phase === 'fight', 'Missing gate event', bots[0].frame?.areaPreview ? 45000 : 30000);
   checkpoint('Gate opened [layer, HP, seconds left, marks, XP]');
   // The three layers share a single clock. Use the remaining encounter time,
   // including for the third layer, then allow the final write to reach Postgres.

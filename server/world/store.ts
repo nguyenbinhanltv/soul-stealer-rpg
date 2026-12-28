@@ -606,6 +606,8 @@ export class WorldStore {
               .update(id + '/' + source)
               .digest();
             let offset = 0;
+            // A failed gate never advances or resets win or trial progress.
+            if (r.kind === 'late' && r.consolation) return grant(h, r);
             if (r.automatic) return huntCredit(h, r, Date.now(), () => rolls.readUInt32LE((offset++ % 8) * 4) / 4294967296);
             const book = journal(h);
             if (book && r.kind === 'mob' && r.camp !== undefined && ordinary(r.camp) && !book.known.includes(r.camp))

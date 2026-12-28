@@ -145,6 +145,38 @@
   display: none;
 }
 
+.world-gate .boss__health > span {
+  position: absolute;
+  inset: 50% 0 auto;
+  display: flex;
+  justify-content: center;
+  gap: 7px;
+  transform: translateY(-50%);
+  color: rgb(var(--paper));
+  font-size: 12px;
+  text-shadow: 0 1px 3px rgb(var(--ink));
+}
+.world-gate i {
+  display: inline-block;
+  font-style: normal;
+}
+.world-gate__walk {
+  display: block;
+}
+.world-gate__walk i {
+  margin-right: 6px;
+  font-size: 1.15em;
+}
+@media (max-height: 420px) {
+  .world .world-gate .boss__name {
+    font-size: 19px;
+  }
+  .world .world-gate .boss__line {
+    font-size: 12px;
+    line-height: 1.22;
+  }
+}
+
 .world .boss__name[data-phase] {
   position: relative;
   isolation: isolate;

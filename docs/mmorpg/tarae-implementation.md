@@ -73,3 +73,11 @@ Ngoài trời, thay người giữ nguyên máu trùm. Ghế trống dành cho n
 Trong phụ bản, `Encounter` vẫn lấy 1–4 người theo vé, nhân HP cơ sở với `1 + 0,9 × (n − 1)` rồi áp hệ số Hiểm nếu chọn, làm tròn một lần. Khi hạ hết vệ, `earned()` giữ luật hai nhịp 10 giây nếu đã giải, hoặc ít nhất hai nhịp và 30% số nhịp. Chỉ tính tới khi gục, còn sống cần góp trong 45 giây gần đây. Nối lại cùng vé. Không mở thêm suất cho người vào muộn. `spoils` và `windup` cũ không đổi.
 
 Mẫu bot 1/4/8/20 người ra 81,83/78,33/79,17/80,02 giây, số quạt 25/24/25/25, số vòng 7/7/6/7. Lượt trình duyệt 568×320 thêm 50 ms mỗi chiều, 35/35 đòn được đỡ sau 88,75 giây. Lượt gục có lời chỉ cách né khi chụp ở 0,52 giây.
+
+## T10 · Quỷ Môn nhìn từ Bến
+
+Ở `ready` người sống đi tay vào 22 m mở `calling`. Từ 24 điểm quanh mỗi nơi xuất phát, `startWalk`, `steer` và `move` trên địa hình ở 60 Hz cho p95 tới mép gọi lần lượt 21,15 giây từ Bến và 18,73 / 22,62 / 26,45 / 23,47 / 18,33 / 14,28 / 10,52 / 4,10 / 2,82 giây từ chín bãi. Mô phỏng bỏ thời gian đánh giữa đường. Thử gọi 30 giây để còn ít nhất 3 giây đọc. Hướng và cự ly trên HUD dùng vị trí thực, không đổi ghim tay, không tự đi.
+
+`fight` dài tối đa 240 giây. HP mỗi lớp chốt lúc tạo lớp theo `layerHP`. Ba ấn hiện số La Mã, số dấu và lần lượt nhắc đánh sau quét, đỡ lính, dùng Phá Sơn. Ba cách cũ vẫn hợp lệ ở cả ba lớp. `gateDamage` tính trong từng nhịp 10 giây và từng lớp. Đủ ba nhịp và lần cuối không quá 45 giây thì thắng nhận 60 XP, 12 tro. Thắng muộn 20/4. Mặc định đề xuất chỉ trong vùng thử, thua đủ công nhận 20/4 cùng nguồn biên nhận nhưng không tăng thành tích, hoàn thành nhiệm vụ, phát mảnh, thử ấn hoặc đổi chuỗi bảo đảm. Đứng gần, quá hạn hoặc thua thiếu nhịp không được phần.
+
+`rest` giữ kết quả và phần cá nhân trong bản lưu 240 giây. Mỗi người chỉ nhận thông tin phần của mình. Cả vùng thấy lời ngắn khi kết thúc, bản đồ và sân cổng giữ dấu tới lượt tiếp theo. Cổng đã phá còn mảnh ngọc tách rời, cổng đứng vững còn vòng ấn khép. Không thay cờ triển khai.

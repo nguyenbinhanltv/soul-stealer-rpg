@@ -728,6 +728,22 @@ export class WorldView {
       frame.combat && [...link.actors.values()].filter((a) => a.kind === 'ronin' && distance(p, a) < 8).length >= 6;
     const gateRisk = [...this.threats.active].some(([id]) => link.actors.get(id)?.kind === 'gate');
     const falling = this.fallingBamboo(frame.trees, p);
+    if (frame.areaPreview && area === 'shore' && !frame.run && !frame.duel && distance(p, places.gate) < 25) {
+      const gate = frame.gate;
+      if (gate.phase === 'rest' && gate.result) {
+        // Closed concentric seals after a loss, scattered bright pieces after a win.
+        if (gate.result === 'lost') {
+          for (const r of [0.8, 1.1, 1.4]) this.ring(places.gate, r, '#b5a0d2', 1.5);
+        } else {
+          for (let i = 0; i < 8; i++) this.ring(offset(places.gate, i * tau / 8, 1.6), 0.14, jade, 2, true);
+        }
+      } else if (gate.phase === 'fight' && !gateRisk) {
+        for (let i = 0; i < gate.layer; i++) {
+          const mark = offset(places.gate, -Math.PI / 2, 0.5 * (i - (gate.layer - 1) / 2));
+          this.ring(mark, 0.2, gate.open ? jade : ink, 2, gate.open);
+        }
+      }
+    }
     if (frame.duel || (frame.challenge && area === 'lake')) {
       this.ring(frame.duel?.war ? court : ringCenter, ringRadius, ink + 'bb', 2);
       for (const [i, l] of (frame.duel?.lights ?? []).entries()) {

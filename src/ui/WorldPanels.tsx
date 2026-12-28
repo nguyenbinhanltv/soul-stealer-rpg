@@ -117,9 +117,12 @@ export function localActions({ hero: h, frame: f, self: p }: Omit<Props, 'send'>
     list.push(['travel', f.area === 'lake' ? 'Về bến' : 'Sang Băng Hồ']);
   return list;
 }
-export const gateText = (f: Frame) =>
-  ({ ready: 'Sẵn sàng', calling: 'Tập hợp', fight: 'Giao tranh', rest: 'Hồi cổng' })[f.gate.phase] +
-  (f.gate.left ? ' · ' + f.gate.left + 's' : '');
+export const gateText = (f: Frame) => {
+  const result = f.areaPreview && f.gate.phase === 'rest' && f.gate.result;
+  const state = result ? (result === 'won' ? 'Đã phá cổng' : 'Cổng còn trụ') :
+    ({ ready: 'Sẵn sàng', calling: 'Tập hợp', fight: 'Giao tranh', rest: 'Hồi cổng' })[f.gate.phase];
+  return state + (f.gate.left ? ' · ' + f.gate.left + 's' : '');
+};
 export function MapPanel({
   hero,
   frame,

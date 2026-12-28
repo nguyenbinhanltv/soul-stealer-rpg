@@ -127,6 +127,8 @@ export type Reward = {
   family?: Family;
   untouched?: boolean;
   cleanVersion?: 2;
+  /** Gate loss. Same fixed amount as a late win, without any other credit. */
+  consolation?: true;
 };
 
 export const guideWeek = (at: number) => Math.floor(at / 604800000);
@@ -200,7 +202,7 @@ export function grant(h: Hero, r: Reward, random = Math.random) {
       : r.kind === 'gate'
         ? 'Quỷ Môn · Đủ công · '
         : r.kind === 'late'
-          ? 'Quỷ Môn · Chưa đủ 3 nhịp · '
+          ? r.consolation ? 'Quỷ Môn · Giữ cổng · ' : 'Quỷ Môn · Chưa đủ 3 nhịp · '
           : '';
   return (
     reason +

@@ -33,6 +33,7 @@ import { Choosing } from './WorldCalling';
 import { craftsmen, moves, type Calling } from '../world/callings';
 import { direction, quest, wardenStatus } from '../world/route';
 import { attacks } from '../world/warden';
+import { WorldGate } from './WorldGate';
 import { Brush } from './parts/Brush';
 import { forPin, Forge, gateText, localActions, MapPanel, Party, type Team } from './WorldPanels';
 import { forms as lessons } from '../world/teaching';
@@ -760,7 +761,10 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
                     </p>
                   </section>
                 )}
-                {gate && (
+                {frame.areaPreview && frame.area === 'shore' && !guardian && !run && !duel && !practice && !trying && (
+                  <WorldGate gate={frame.gate} self={self} v={v} unit={martial ? 'tu vi' : 'XP'} />
+                )}
+                {gate && !frame.areaPreview && (
                   <section className="boss">
                     <h2 className="boss__name display">Quỷ Môn</h2>
                     {frame.gate.phase === 'fight' && (
