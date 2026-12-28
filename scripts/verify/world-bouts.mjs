@@ -77,6 +77,7 @@ try {
   assert.deepEqual([a.self.hp, b.self.hp], hp);
   await b.page.locator('.world-track').tap();
   await b.tap('Bỏ cuộc');
+  await b.tap('Xác nhận bỏ cuộc');
   await until(() => players.every((p) => p.hero.journey.record.last.length && !p.frame.duel), 'record');
   assert.deepEqual([a.self.calling, b.self.calling], ['fist', 'seal']);
   const { rows } = await f.db.connection.query('SELECT detail FROM world_match');

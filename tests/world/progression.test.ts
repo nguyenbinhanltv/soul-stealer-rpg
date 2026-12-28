@@ -54,7 +54,7 @@ it('records the chosen path, slot order and actual forge cost in the player jour
   const hero = freshHero('Lam');
   Object.assign(hero, { xp: 480, ash: 156 });
   expect(craft(hero, 'focus')).toContain('Phản Kiếm');
-  expect(craft(hero, 'pair-pierce-crush')).toBe('I · Kinh Lôi　II · Phá Sơn');
+  expect(craft(hero, 'pair-pierce-crush')).toBe('I · Kinh Lôi\u2003II · Phá Sơn');
   expect(craft(hero, 'link')).toContain('−36 tro');
   expect(craft(hero, 'mist')).toContain('−60 tro');
   expect(craft(hero, 'sun')).toContain('−60 tro');

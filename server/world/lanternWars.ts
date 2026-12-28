@@ -1,11 +1,25 @@
 import { randomUUID } from 'node:crypto';
 import { requireRule } from '../../src/world/rules';
-import { readyToFight, type Banner, type Match } from '../../src/world/versus';
+import { readyToFight, signed, warTimes, type Banner, type Match } from '../../src/world/versus';
 import type { Hall, HallData } from './hall';
 import type { Client } from 'pg';
-import { blocked } from '../../src/world/community';
+import { blocked, standing } from '../../src/world/community';
 import { entry, record } from './guilds';
-const hour = 3600000;
+const hour = 3600000,
+  minute = 60000;
+/** How long after the appointed time a war can still begin. */
+export const gathering = 90000;
+/** Whose places on the shore are kept from five minutes before a war: of the four who begin it until they had time to
+ * come, of the substitutes until the break is over. */
+export function seatsFor(wars: Banner[], now: number) {
+  const soon = wars.filter((w) => w.confirmed && w.at - 5 * minute <= now);
+  const last = (warTimes.half + warTimes.rest + 5) * 1000;
+  const whole = soon.filter((w) => now < w.at + gathering && w.squads.flat().length === 4);
+  return {
+    starters: whole.flatMap((w) => w.squads.flat()),
+    subs: soon.filter((w) => now < w.at + gathering + last).flatMap((w) => signed(w).slice(w.squads.flat().length)),
+  };
+}
 export function scheduled(data: HallData, guild: string) {
   return data.wars?.find((w) => w.guilds.includes(guild));
 }
@@ -17,13 +31,17 @@ function remove(tx: Hall, w: Banner) {
   }
 }
 export function expireWars(tx: Hall) {
+  const { fighting } = tx.req;
   for (const w of tx.data.wars ?? []) {
-    if (w.at + 14 * 60000 > tx.now && (w.confirmed || w.at >= tx.now)) continue;
+    // The time to gather is over, with some seconds to spare for a match that began at its very end, and nobody of them
+    // plays. Either they never began or the region of the match has stopped.
+    const idle = !!fighting && w.at + gathering + 20000 <= tx.now && !signed(w).some((id) => fighting.includes(id));
+    if (!idle && w.at + 14 * minute > tx.now && (w.confirmed || w.at >= tx.now)) continue;
     const full = w.squads.every((s) => s.length === 2),
       reason = !w.confirmed ? 'Chưa nhận lời' : full ? 'Không có kết quả' : 'Không đủ người';
     for (const g of tx.data.guilds)
       if (w.guilds.includes(g.id)) entry(g, ['Giữ đèn', w.names.join(' – '), reason, 'Đã hủy'].join(' · '), tx.now);
-    for (const id of w.squads.flat()) tx.words.set(id, 'Lịch giữ đèn đã hủy · ' + reason);
+    for (const id of signed(w)) tx.words.set(id, 'Lịch giữ đèn đã hủy · ' + reason);
     remove(tx, w);
   }
 }
@@ -49,6 +67,7 @@ export function warAction(tx: Hall, cmd: string) {
       at: now + Number(n) * 60000,
       squads: [[], []],
       confirmed: false,
+      subs: [null, null],
     });
     return 'Đã hẹn giờ giữ đèn';
   }
@@ -67,20 +86,34 @@ export function warAction(tx: Hall, cmd: string) {
   }
   const squad = w.squads[side];
   requireRule(w.confirmed, 'Bang bạn chưa nhận lời');
-  if (op === 'sign') {
-    requireRule(now - me.since >= 72 * hour && !squad.includes(id) && squad.length < 2, 'Cần ở bang 72 giờ và còn chỗ');
+  if (op === 'sign' || op === 'sub') {
+    requireRule(standing(me, now) && now - me.since >= 72 * hour, 'Cần là thành viên và ở bang đủ 72 giờ');
+    requireRule(!signed(w).includes(id), 'Đã có tên trong danh sách');
     requireRule(
-      w.squads.flat().every((i) => !blocked(tx.get(i), i, tx.get(id), id)),
+      signed(w).every((i) => !blocked(tx.get(i), i, tx.get(id), id)),
       'Không thể xếp cùng trận',
     );
-    squad.push(id);
+    if (op === 'sub') {
+      requireRule(!w.subs?.[side], 'Bang đã có người thay');
+      w.subs ??= [null, null];
+      w.subs[side] = id;
+    } else {
+      requireRule(squad.length < 2, 'Đã đủ hai người');
+      squad.push(id);
+    }
   } else if (op === 'withdraw') {
-    requireRule(squad.includes(id), 'Chưa đăng ký');
-    squad.splice(squad.indexOf(id), 1);
+    requireRule(signed(w).includes(id), 'Chưa đăng ký');
+    if (w.subs?.[side] === id) w.subs[side] = null;
+    else squad.splice(squad.indexOf(id), 1);
     delete tx.get(id).journey!.record!.banner;
   } else requireRule(false, 'Không rõ lịch hẹn');
+  // Not for the substitute. An older release would leave it with them for ever.
   for (const who of w.squads.flat()) tx.get(who).journey!.record!.banner = structuredClone(w);
-  return op === 'sign' ? 'Đã vào danh sách giữ đèn' : 'Đã rút khỏi danh sách';
+  return op === 'sign'
+    ? 'Đã vào danh sách giữ đèn'
+    : op === 'sub'
+      ? 'Đã ghi tên người thay · Vào sân khi nghỉ giữa hiệp'
+      : 'Đã rút khỏi danh sách';
 }
 export async function closeMatch(db: Client, m: Match) {
   const { rowCount } = await db.query('INSERT INTO world_match(id,detail) VALUES ($1,$2) ON CONFLICT DO NOTHING', [m.id, m]);

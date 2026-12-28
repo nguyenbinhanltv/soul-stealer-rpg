@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { createElement as h } from 'react';
 import { renderToStaticMarkup as html } from 'react-dom/server';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -6,23 +6,33 @@ import { Region, type RegionEvent } from '../../server/world/region';
 import { initial } from '../../server/world/store';
 import { ALLOWED } from '../../src/engine/settings';
 import { keyboardInset } from '../../src/ui/hooks';
-import { Confirm } from '../../src/ui/parts/Confirm';
+import { Confirm, under } from '../../src/ui/parts/Confirm';
+import { Opening } from '../../src/ui/parts/Opening';
 import { glance, rests } from '../../src/ui/parts/Still';
 import { isSaved, Pending } from '../../src/ui/pending';
 import { nearest } from '../../src/ui/WorldAtlas';
 import { LOOT, Notes, PARTY, REFUSED, SAVED } from '../../src/ui/notes';
 import { recall, remember } from '../../src/ui/remember';
+import { WorldAdventure } from '../../src/ui/WorldAdventure';
+import { WorldChange } from '../../src/ui/WorldChange';
+import { WorldHunt } from '../../src/ui/WorldHunt';
+import { bidFor, digits, lastShelf, WorldMarket } from '../../src/ui/WorldMarket';
+import { WorldMerits } from '../../src/ui/WorldMerits';
 import { Forge, forPin, localActions, Party } from '../../src/ui/WorldPanels';
 import { WorldStable } from '../../src/ui/WorldStable';
 import { WorldRealm } from '../../src/ui/WorldRealm';
-import { parts } from '../../src/ui/WorldSettings';
+import { parts, WorldSettings } from '../../src/ui/WorldSettings';
 import { leaveField, Sheet } from '../../src/ui/WorldSheet';
 import { freshHero } from '../../src/world/build';
+import type { HallView } from '../../src/world/community';
 import { features, unlock } from '../../src/world/journey';
+import type { SaleView } from '../../src/world/market';
 import { doors } from '../../src/world/progression';
 import { HZ, type Frame, type Pose } from '../../src/world/protocol';
 import { places } from '../../src/world/shore';
+import { voice } from '../../src/world/voice';
 import { Zone } from '../../src/world/zone';
+import { stage } from './stage';
 
 afterEach(() => vi.unstubAllGlobals());
 const nothing = () => {};
@@ -42,16 +52,18 @@ it('sends a purchase once until it is answered, and does not hold up what is pla
   expect(p.take('hall:market:buy:1:1', 0)).toBe(true);
   expect(p.take('hall:market:buy:1:1', 300)).toBe(false);
   expect(p.busy(300)).toBe(true);
+  expect(p.sending(300)).toBe('hall:market:buy:1:1');
   expect(p.take('halt', 300)).toBe(true);
   expect(p.take('hall:read', 300)).toBe(true);
   p.settle();
   expect(p.busy(301)).toBe(false);
+  expect(p.sending(301)).toBe('');
   expect(p.take('hall:market:buy:1:1', 302)).toBe(true);
   // An answer that never comes does not lock the page for good.
   expect(p.busy(302 + 4000)).toBe(false);
-  for (const live of ['walk:forge', 'team:accept', 'vs:open:slash', 'hall:read:guilds:1', 'revive', 'trip:20:40'])
+  for (const live of ['walk:forge', 'team:accept', 'vs:open:slash', 'hall:read:guilds:1', 'revive', 'run:leave', 'trip:20:40'])
     expect(isSaved(live), live).toBe(false);
-  for (const saved of ['path:door:bamboo', 'hall:guild:leave', 'preset-1', 'link', 'shrine'])
+  for (const saved of ['path:door:bamboo', 'hall:guild:leave', 'run:drop:kiln', 'preset-1', 'link', 'shrine'])
     expect(isSaved(saved), saved).toBe(true);
 });
 
@@ -133,7 +145,18 @@ it('locks only the answer that commits while a command is on its way', () => {
     html(h(Confirm, { label: 'Xác nhận', busy, onConfirm: nothing, onCancel: nothing, children: h('p', null, 'Giá') }));
   expect(ask(false)).toMatch(/<button type="button" class="button button--primary[^>]*>Xác nhận<\/button>/);
   expect(ask(true)).toMatch(/<button disabled="" type="button" class="button button--primary[^>]*>Đang gửi…<\/button>/);
-  expect(ask(true)).toMatch(/<button type="button" class="button display">Để sau<\/button>/);
+  expect(ask(true)).toMatch(/<button type="button" class="button display">Quay lại<\/button>/);
+});
+
+it('takes a question back when a fight, a death or what it is about has changed, and not before', () => {
+  const { frame } = scene();
+  const at = under(frame(), ['lot', 3]);
+  expect(under(frame({ tick: 900, combat: false }), ['lot', 3])).toBe(at);
+  expect(under(frame({ combat: true }), ['lot', 3])).not.toBe(at);
+  expect(under(frame({ dead: 240 }), ['lot', 3])).not.toBe(at);
+  expect(under(frame(), ['lot', 4])).not.toBe(at);
+  // The wait after a death counts down under a question. That is still the same death.
+  expect(under(frame({ dead: 240 }))).toBe(under(frame({ dead: 100 })));
 });
 
 it('says a refusal as an alert and an answer as a status', () => {
@@ -191,7 +214,7 @@ it('locks the breakthrough while it is being saved', () => {
   expect(page(false)).toMatch(/<button type="button" class="button button--primary[^>]*>Phá cảnh/);
   expect(page(true)).toMatch(/<button disabled="" type="button" class="button button--primary[^>]*>Phá cảnh/);
   // Gold is not the only sign of where the swordsman stands.
-  expect(page(false).match(/display-italic">◆ /g)).toHaveLength(1);
+  expect(page(false).match(/display-italic"><svg class="world-mark" data-of="full"/g)).toHaveLength(1);
 });
 
 it('shows where a form can be done in the open, also after the dummy has passed it', () => {
@@ -326,6 +349,16 @@ it('offers only what the lake game can set as well', () => {
   for (const field of fields) expect(ALLOWED[field].length).toBeGreaterThan(1);
 });
 
+it('calls each setting the same for the eye and for a screen reader', async () => {
+  for (const calling of ['sword', 'fist', 'seal'] as const) {
+    const page = await stage(() => h(WorldSettings, { sound: 'full', set: nothing, say: voice(calling) }));
+    const lines = page.each('P').filter((e) => e.attributes.class === 'settings__label');
+    const told = page.each('DIV').flatMap((e) => (e.attributes.role === 'group' ? e.attributes['aria-label'] : []));
+    expect(told).toEqual(lines.map((e) => e.firstChild!.textContent));
+    expect(told).toContain(calling === 'sword' ? 'Kiếm và quái' : 'Đòn đánh và quái');
+  }
+});
+
 it('marks a refusal of the world, and only that', () => {
   const events: RegionEvent[] = [];
   const region = new Region({ area: 'shore', limit: 3, saved: null }, (m) => events.push(m));
@@ -352,9 +385,189 @@ it('leaves the ink on the primary button wherever it stands', () => {
   expect(css).toMatch(/\.world-alert[^{]*\{\s*color: rgb\(var\(--danger-text\)\)/);
 });
 
+it('gives the question at the foot no ground, frame or shadow of its own', () => {
+  const all = [...css.matchAll(/([^{}]*)\{([^{}]*)\}/g)];
+  const rules = all.filter(([, who]) => /\.world-(foot|confirm|asked)/.test(who));
+  expect(rules.length).toBeGreaterThan(5);
+  for (const [, who, what] of rules) expect(what, who).not.toMatch(/background|border|shadow|position|padding/);
+});
+
+it('keeps the name on one line on the smallest phone on its side, or the status lies on the ring of the stick', () => {
+  const [, small] = css.match(/@media \(max-width: 620px\) and \(max-height: 350px\) \{([^]*?)\n\}/)!;
+  expect(small).toMatch(/\.world \.rank__title \{\s*flex-wrap: nowrap/);
+  expect(small).toMatch(/\.world \.rank__name \{[^}]*text-overflow: ellipsis/);
+  // It has to come after the rule that lets the name wrap.
+  expect(css.indexOf(small)).toBeGreaterThan(css.lastIndexOf('flex-wrap: wrap', css.indexOf(small)));
+});
+
 it('gives every control of the world the size of a fingertip', () => {
   const small = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(
     ([, who, what]) => who.includes("data-touch='true'") && /min-height: (\d+)px/.test(what) && Number(RegExp.$1) < 44,
   );
   expect(small.map(([, who]) => who.trim())).toEqual([]);
+});
+
+it('marks a condition that is not met without colour and without an alarm', () => {
+  const mark = (name: string) => css.match(new RegExp('^\\.' + name + '::before \\{([^}]*)\\}', 'm'))![1];
+  expect(css).toMatch(/\.world-unmet[^{]*\{\s*color: rgb\(var\(--danger-text\)\)/);
+  // An alert is a full lozenge, a condition an open one.
+  expect(mark('world-alert')).toMatch(/background: currentColor/);
+  expect(mark('world-unmet')).toMatch(/border: 1\.5px solid currentColor/);
+  expect(mark('world-unmet')).not.toContain('background');
+  const { hero, frame, self } = scene();
+  const at = { hero, self, send: nothing, track: nothing, open: nothing };
+  const hunt = html(h(WorldHunt, { ...at, frame: frame({ area: 'lake' }) }));
+  expect(hunt).toContain('<p class="world-unmet">Về Bến Đèn để tự săn</p>');
+  expect(html(h(WorldMerits, { ...at, frame: frame() }))).toMatch(/<p class="world-unmet">Mục tiêu 1\/6 mở ở 58\.000/);
+  // Whoever has the realms reads it on a line of its own. The forge without them stays as it is.
+  const forge = () => html(h(Forge, { ...at, frame: frame(), tab: 'Trang bị', setTab: nothing }));
+  expect(forge()).toContain('<p class="world-unmet">Cần 1.200 tu vi</p>');
+  hero.journey!.active = false;
+  expect(forge()).toMatch(/ · Cần 1\.200 XP<\/p>/);
+  expect(forge()).not.toContain('world-unmet');
+  // An animal says what is missing until that is done, and its button waits for it.
+  hero.journey!.active = true;
+  Object.assign(self, places.bridge);
+  const fox = () => html(h(WorldStable, { ...at, frame: frame() })).replace(/^[^]*Bạn đường/, '');
+  expect(fox()).toContain('<p class="world-unmet">Xong chương III');
+  expect(fox()).toMatch(/<button disabled="" [^>]*>Xem dấu vó/);
+  hero.journey!.story.choices = [0, 0, 0];
+  expect(fox()).toContain('<p>Xong chương III');
+  expect(fox()).toMatch(/<button type="button" [^>]*>Xem dấu vó/);
+  // Another calling can be taken only once in a while.
+  const change = () => html(h(WorldChange, { ...at, frame: frame() }));
+  expect(change()).not.toContain('world-unmet');
+  Object.assign(hero, { xp: 6000, calling: 'fist', turned: Date.now() });
+  expect(change()).toMatch(/<p class="world-unmet">Đổi lớp được sau 30 ngày\.<\/p>/);
+});
+
+it('writes no missing condition as if it were ordinary text', () => {
+  const plain = /<(p|span)>\s*(?:\{?['"`])?(?:Cần|Thiếu|Mở ở|Hãy|Chưa đủ|Đã đủ người|Đèn kế cần)[ .][^\n]*/g;
+  for (const file of readdirSync(new URL('../../src/ui', import.meta.url)).filter((n) => /^World.*\.tsx$/.test(n)))
+    expect(readFileSync(new URL('../../src/ui/' + file, import.meta.url), 'utf8').match(plain) ?? [], file).toEqual([]);
+});
+
+it('numbers the three sets the same way on every page', () => {
+  for (const folder of ['../../src/ui', '../../src/world', '../../server/world'])
+    for (const file of readdirSync(new URL(folder, import.meta.url)).filter((n) => /\.tsx?$/.test(n))) {
+      const source = readFileSync(new URL(folder + '/' + file, import.meta.url), 'utf8');
+      expect(source, file).not.toMatch(/bộ I{1,3}(?!\p{L})/iu);
+    }
+});
+
+function market(tab: string, over: { coins?: number; busy?: boolean; combat?: boolean } = {}) {
+  const { hero, frame, self } = scene();
+  const now = 1.8e12;
+  hero.linked = true;
+  hero.quests.push('lake');
+  hero.journey!.wallet!.coins = over.coins ?? 1500;
+  const seller = { id: 'b', name: 'Bạch' };
+  const lot = (id: string, change: Partial<SaleView> = {}) =>
+    ({
+      ...{ id, seller, format: 'buy', good: 'ore', n: 2, price: 1200, opens: now, expires: now + 7200000, revision: 1 },
+      ...{ leading: false, bid: false, ...change },
+    }) as SaleView;
+  const cut = { page: 0, pages: 1, total: 1200 };
+  const sales = [lot('x'), lot('y', { format: 'bid', price: 40 }), lot('z', { format: 'bid', price: 70 })];
+  const hall = {
+    ...{ at: now, linkedAt: 1, look: { good: 'all', order: 'unit', find: '' }, directory: [] },
+    market: { sales, salePage: cut, own: [], led: [], members: [], paused: [] },
+  } as unknown as HallView;
+  Object.assign(self, { x: 0, z: 75 });
+  const at = { hero, self, hall, tab, busy: over.busy, frame: frame({ combat: !!over.combat }) };
+  return html(h(WorldMarket, { ...at, send: nothing, track: nothing, open: nothing }));
+}
+
+it('opens the market on its lots, with all kinds of goods behind one line', () => {
+  const page = market('Mua');
+  expect(page).toMatch(/<details class="world-options"><summary>Tất cả · Giá đơn vị · 1\.200 lô đang bán<\/summary>/);
+  expect(page.indexOf('</details>')).toBeLessThan(page.indexOf('2 Quặng'));
+  expect(page).toContain('Mua cả lô · 1.200 đồng');
+  // What cannot be paid says how much is missing in the place of its button.
+  const poor = market('Mua', { coins: 50 });
+  expect(poor).toContain('<p class="world-unmet">Thiếu 1.150 đồng</p>');
+  expect(poor).not.toContain('Mua cả lô');
+  expect(poor).toContain('Đặt 40 đồng');
+  expect(market('Mua', { combat: true })).toContain('<p class="world-unmet">Hãy thoát giao tranh trước</p>');
+});
+
+it('locks the button that commits on every page while its command is on its way', () => {
+  const order = (busy: boolean) => market('Đơn thợ', { busy });
+  expect(order(false)).toMatch(/<button type="button" class="button button--primary[^>]*>Nhận đơn thợ/);
+  expect(order(true)).toMatch(/<button disabled="" type="button" class="button button--primary[^>]*>Nhận đơn thợ/);
+  const { hero, frame, self } = scene();
+  Object.assign(hero, { xp: 60000, linked: true });
+  hero.journey!.book.passed = 3;
+  hero.journey!.merits!.goals = [{ path: 'dock', from: -10 }];
+  hero.journey!.story.choices = [0];
+  hero.journey!.hunt!.known = [0];
+  const at = { hero, self, frame: frame(), send: nothing, track: nothing, open: nothing };
+  for (const [page, label] of [
+    [WorldMerits, 'Nhận lời đề'],
+    [WorldHunt, 'Bắt đầu tự săn'],
+  ] as const) {
+    const locked = new RegExp('<button disabled="" type="button" class="button button--primary[^>]*>' + label);
+    expect(html(h(page, { ...at, busy: true })), label).toMatch(locked);
+    expect(html(h(page, at)), label).not.toMatch(locked);
+    expect(html(h(page, at)), label).toContain(label);
+  }
+  // In the forge every button commits. Only the one that was pressed waits, and it keeps the focus.
+  Object.assign(self, places.forge);
+  hero.rootKnown = true;
+  const forge = html(h(Forge, { ...at, tab: 'Kiếm kỹ', setTab: nothing, sending: 'pursuit' }));
+  expect(forge.match(/aria-disabled="true"/g)).toHaveLength(1);
+  expect(forge).toMatch(/aria-disabled="true"[^>]*>Lướt Kiếm · Pursuit/);
+});
+
+it('keeps a typed price with its own lot, and the shelf somebody looked at', () => {
+  const typed = (text: string) => ({ y: { text, revision: 3 } });
+  expect(bidFor(typed('55'), { id: 'y', revision: 3 }, 40)).toBe('55');
+  expect(bidFor(typed('55'), { id: 'z', revision: 3 }, 70)).toBe('70');
+  // Half typed it stays, also below the limit. Once others have gone past it, the next possible price is offered.
+  expect(bidFor(typed(''), { id: 'y', revision: 3 }, 40)).toBe('');
+  expect(bidFor(typed('55'), { id: 'y', revision: 4 }, 50)).toBe('55');
+  expect(bidFor(typed('55'), { id: 'y', revision: 4 }, 60)).toBe('60');
+  const kept = new Map<string, string>();
+  vi.stubGlobal('localStorage', { getItem: (k: string) => kept.get(k) ?? null });
+  expect(lastShelf()).toBe('read');
+  kept.set('hk-world-shelf', 'mold:time');
+  expect(lastShelf()).toBe('read:sales:mold:time:0');
+  for (const broken of ['mold', 'gone:unit', 'ore:unit:0:x', '']) {
+    kept.set('hk-world-shelf', broken);
+    expect(lastShelf(), broken).toBe('read');
+  }
+});
+it('writes a typed number the only way the market reads it', () => {
+  expect(['007', '0', '00', '10', '1.200đ', ''].map(digits)).toEqual(['7', '0', '0', '10', '1200', '']);
+});
+
+it('leaves no page blank while its book is on its way or closed', () => {
+  expect(html(h(Opening, { what: 'sổ chợ', ask: nothing }))).toBe('<p role="status">Đang mở sổ chợ…</p>');
+  const { hero, frame, self } = scene();
+  const at = { hero, self, frame: frame(), send: nothing, track: nothing, open: nothing };
+  expect(html(h(WorldAdventure, { ...at, page: 'market' }))).toContain('Đang mở sổ chợ…');
+  delete hero.journey!.wallet;
+  const closed = html(h(WorldAdventure, { ...at, page: 'market' }));
+  expect(closed).toContain('Chợ bến đang tạm nghỉ');
+  expect(closed).toContain('Mở bản đồ');
+});
+
+it('writes only what the typefaces of the game hold', () => {
+  const read = (path: string) => readFileSync(new URL('../../src/' + path, import.meta.url), 'utf8');
+  const ranges = [...read('styles/fonts.css').matchAll(/U\+([0-9A-F]+)(?:-([0-9A-F]+))?/g)].map(([, a, b]) => [
+    parseInt(a, 16),
+    parseInt(b ?? a, 16),
+  ]);
+  const strange = (path: string) =>
+    [...new Set(read(path).replace(/\/\*[^]*?\*\/|^\s*\/\/.*$/gm, ''))].filter(
+      (c) => c !== '\n' && !ranges.some(([a, b]) => c.codePointAt(0)! >= a && c.codePointAt(0)! <= b),
+    );
+  const files = (folder: string) => readdirSync(new URL('../../src/' + folder, import.meta.url));
+  for (const file of files('ui').filter((n) => /^World.*\.tsx$/.test(n)))
+    expect(strange('ui/' + file), file).toEqual([]);
+  for (const file of files('world').filter((n) => n.endsWith('.ts')))
+    expect(strange('world/' + file), file).toEqual([]);
+  // What the server answers is read in the same typefaces.
+  for (const file of files('../server/world').filter((n) => n.endsWith('.ts')))
+    expect(strange('../server/world/' + file), file).toEqual([]);
 });

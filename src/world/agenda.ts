@@ -1,13 +1,20 @@
 import { canSpread, current, families, familyName, recipes, type Hero } from './build';
 import {
+  awaited,
   drills as artDrills,
   equippedArt,
+  errands,
+  ferryman,
+  master,
+  openPaths,
+  proven,
+  reason,
   schools,
   tier,
   titles,
   trained,
+  tried,
   validBond,
-  ownPaths,
   type Arts,
 } from './arts';
 import { animals, grade, levels, stable, ticksFor, hint, type Mount, type Pet } from './animals';
@@ -15,7 +22,7 @@ import { heritage, bells, lampFrom, lampLimit, lampPrice, scene } from './herita
 import { enabled } from './journey';
 import { dares, focusTask, goalState, marksOf, merits, milestones, paths, trial, trialState } from './merits';
 import { marketLock } from './market';
-import { doors, profile, xpText } from './progression';
+import { doors, fought, grounds, profile, xpText } from './progression';
 import { nextRecipe } from './route';
 import { allowed, expeditions, hardMedal, ticketFor, type Dungeon } from './runs';
 import type { Area } from './build';
@@ -35,17 +42,22 @@ import {
 } from './story';
 import { forms, school } from './teaching';
 import {
+  applied,
   canWork,
+  decorations,
   deposits,
   gearNames,
   jobGrades,
   jobs,
+  knownPatterns,
   slotOf,
   stock,
   techniques,
   total,
+  untested,
   upgrade,
   type Bench,
+  type Decor,
   type Material,
 } from './workshop';
 
@@ -70,8 +82,12 @@ export type Step = {
   /** Minutes of the same work until it brings something new, when one visit is not enough. */
   far?: number;
   page?: Chapter | 'forge';
+  /** The part of the page it is done in, where that is not the first one. */
+  tab?: string;
   pin?: string;
   area?: Area;
+  /** When what has been reached so far is lost. */
+  until?: number;
 };
 // The two measured solo routes in playtest.md, rounded down. Only used to turn a distance into minutes.
 export const pace = { xp: 15, ash: 3.5 };
@@ -89,7 +105,7 @@ const leg = 300;
 const stretch = (earned: number, span: number) =>
   span < 2 * leg ? '' : 'Đoạn ' + (Math.floor(earned / leg) + 1) + '/' + Math.ceil(span / leg) + ' · ';
 /** Steps that are done wherever enemies stand, so the page leads to the nearest camp that has some. */
-export const afield = ['hunt', 'mastery', 'family'];
+export const afield = ['hunt', 'mastery', 'family', 'mark'];
 
 /** Reed and ore still to gather before one piece can be made from what is in the chest. */
 function missing(b: Bench, id: Material) {
@@ -104,6 +120,36 @@ function missing(b: Bench, id: Material) {
   };
   for (const [part, n] of cost(id)) need(part, n);
   return raw;
+}
+
+/** Whether these hands can make it, down to its last part. */
+const makes = (b: Bench, id: Material): boolean => {
+  const i = techniques.findIndex((t) => t.id === id);
+  const parts = Object.keys(techniques[i].cost) as Material[];
+  return b.grades[Math.floor(i / 4)] >= i % 4 && parts.every((m) => makes(b, m));
+};
+/** The next piece to be looked at that this swordsman can make and would see. */
+function ornament(h: Hero, b: Bench): Step | undefined {
+  const mount = animals(h)?.owned.some((k) => k === 'horse' || k === 'deer');
+  const seen = (d: Decor) => (d === 'seat' ? !!mount : d !== 'mold' || applied(h).weapon === 9);
+  const d = (Object.keys(decorations) as Decor[]).find(
+    (d) => b.decor?.[d] === undefined && seen(d) && (total(b, d) > 0 || makes(b, d)),
+  );
+  if (!d) return;
+  const { reed, ore } = total(b, d) ? { reed: 0, ore: 0 } : missing(b, d),
+    lack = [reed && reed + ' đốt trúc', ore && ore + ' quặng'].filter(Boolean),
+    place = deposits.find((x) => x.area === 'shore' && x.job === (reed ? 0 : 1))!,
+    have = total(b, d) ? 'Đã có một món · Bày tại lò' : 'Đủ nguyên liệu tại lò';
+  return {
+    kind: 'decor',
+    title: 'Bày ' + stock[d],
+    detail: lack.length ? 'Còn thiếu ' + lack.join(' và ') : have,
+    minutes: lack.length ? 5 : 2,
+    far: 2 + 1.5 * (reed + ore),
+    page: 'professions',
+    tab: total(b, d) ? 'Vật liệu' : jobs[Math.floor(techniques.findIndex((t) => t.id === d) / 4)],
+    pin: lack.length ? place.id : 'forge',
+  };
 }
 
 /** Every landmark a road passes, so a mount can carry its rider there. Eighteen of them are its last grade. */
@@ -360,8 +406,9 @@ export function agenda(h: Hero, now: number): Step[] {
             ? 'Còn ' + left + ' công nghề'
             : 'Cần một ' + stock[proof],
         minutes: ready ? 2 : 10,
-        far: left * (k < 2 ? 1.5 : 3),
+        far: left ? left * (k < 2 ? 1.5 : 3) : ready ? 2 : 2 + 1.5 * (lacks!.reed + lacks!.ore),
         page: 'professions',
+        tab: jobs[k],
         pin: ready || stocked ? 'forge' : node >= 0 ? deposits[node].id : undefined,
       });
     }
@@ -369,12 +416,15 @@ export function agenda(h: Hero, now: number): Step[] {
 
   const arts = j.arts;
   if (arts && enabled(h, 'arts') && tier(h) >= 4) {
-    const own = ownPaths(h),
-      opened = own.filter((p) => arts.alternate.includes(p)).length,
-      a = own.find((p) => !trained(arts, p)),
+    const open = openPaths(h),
+      turned = open.filter((p) => arts.alternate.includes(p)).length,
+      a = open.find((p) => !trained(arts, p)),
       // A family can be pledged only while it is worn, so this follows the pair in use.
-      vow = current(h).pair.find((f) => !arts.bonds.includes(f) && validBond(h, f)),
-      unsaved = own.find((p) => arts.situations[p] === undefined);
+      vow = open.includes('breath') && current(h).pair.find((f) => !arts.bonds.includes(f) && validBond(h, f)),
+      bond = current(h).pair.find((f) => arts.bonds.includes(f) && validBond(h, f)),
+      // Nothing to compare with yet for a swordsman without a bond, so his vow comes first.
+      wearable = open.some((p) => !reason(h, p, bond)),
+      unsaved = open.find((p) => arts.situations[p] === undefined);
     if (a)
       add({
         kind: 'art',
@@ -383,9 +433,26 @@ export function agenda(h: Hero, now: number): Step[] {
         minutes: 4,
         far: 4 * (artDrills[a].length - arts.lessons[a]),
         page: 'arts',
-        pin: 'dummy',
+        pin: master(a).pin,
       });
-    else if (tier(h) >= 5 && !compared(arts)) {
+    else if (arts.trial && open.includes(arts.trial.art)) {
+      const { art, set } = arts.trial,
+        used = proven(arts, art),
+        // It works only in the set it was taken along with, and only while the pair of that set can bear it.
+        idle = used
+          ? undefined
+          : tried(h) === art
+            ? reason(h, art)
+            : 'Đang thử ở bộ ' + (set + 1) + ' · Đổi về bộ đó hoặc mang đi thử lại ở bộ này';
+      add({
+        kind: 'art',
+        title: (used ? 'Lưu ' : 'Thử ') + titles[art],
+        detail: used ? 'Đã dùng ngoài đường · Về lò để lưu vào bộ' : (idle ?? errands[art]!),
+        minutes: used || idle ? 2 : 5,
+        page: 'arts',
+        pin: used || idle ? 'forge' : 'camp0',
+      });
+    } else if (wearable && tier(h) >= 5 && !compared(arts)) {
       const using = !!equippedArt(h),
         tries = Object.values(arts.studies),
         bare = tries.find((s) => s.art === 'none'),
@@ -435,11 +502,20 @@ export function agenda(h: Hero, now: number): Step[] {
         page: 'arts',
         pin: 'dummy',
       });
-    else if (tier(h) >= 8 && opened < own.length)
+    else if (tier(h) >= 7 && awaited(arts))
+      add({
+        kind: 'art',
+        title: 'Người lái đò trở lại',
+        detail: ferryman(arts),
+        minutes: 2,
+        page: 'arts',
+        pin: 'dummy',
+      });
+    else if (tier(h) >= 8 && turned < open.length)
       add({
         kind: 'art',
         title: 'Biến thể sở trường',
-        detail: opened + '/' + own.length + ' đã mở',
+        detail: turned + '/' + open.length + ' đã mở',
         minutes: 4,
         page: 'arts',
         pin: 'dummy',
@@ -480,6 +556,7 @@ export function agenda(h: Hero, now: number): Step[] {
         far: 5 * (expeditions[pick].bosses.length - step),
         page: 'runs',
         pin: 'dock',
+        until: ticket?.expires,
       });
     }
   }
@@ -608,6 +685,8 @@ export function agenda(h: Hero, now: number): Step[] {
       title: dares[book.dare.kind][0],
       detail: book.dare.count + '/' + dares[book.dare.kind][1] + ' · Thử thách đang nhận',
       minutes: 10,
+      // Nobody can say when a guardian falls without a scratch, so that one is never called nearly done.
+      far: [0.25, 60, 20][book.dare.kind] * (dares[book.dare.kind][1] - book.dare.count),
       page: 'merits',
     });
   else if (book && h.xp >= milestones.dare && book.won.includes(0))
@@ -658,6 +737,63 @@ export function agenda(h: Hero, now: number): Step[] {
       page: 'realm',
       pin: 'dummy',
     });
+  if (arts && enabled(h, 'arts') && tier(h) >= 4) {
+    const open = openPaths(h),
+      kit = [...open.filter((p) => trained(arts, p)), ...(open.length ? (['none'] as const) : [])].find(
+        (p) => !arts.lanterns?.[p]?.home,
+      );
+    if (kit)
+      add({
+        kind: 'lantern',
+        title: 'Đưa đèn qua trúc',
+        detail: (kit === 'none' ? 'Không sở trường' : 'Cùng ' + titles[kit]) + ' · Đưa đèn tới nơi một lần',
+        minutes: 4,
+        // Nobody can say on which try the lantern arrives, so it is never called nearly done.
+        far: 60,
+        page: 'arts',
+        pin: kit === 'none' ? 'dummy' : master(kit).pin,
+      });
+  }
+  if (b && enabled(h, 'gear')) {
+    const [piece] = untested(h);
+    if (piece)
+      add({
+        kind: 'pure',
+        title: 'Thử ' + gearNames[piece.model] + ' +9',
+        detail: 'Đáp liền các đòn của hình nhân, không trúng đòn nào',
+        minutes: 4,
+        page: 'workshop',
+        pin: 'dummy',
+      });
+    if (b.pattern === undefined && knownPatterns(h).length)
+      add({
+        kind: 'pattern',
+        title: 'Khắc khuôn lên vũ khí',
+        detail: 'Khuôn chọn ở chương V · Không tốn gì, gỡ lúc nào cũng được',
+        minutes: 1,
+        // Free, and open for as long as it is left alone.
+        far: 60,
+        page: 'workshop',
+      });
+  }
+  const next = b && enabled(h, 'jobs') && canWork(h) && ornament(h, b);
+  if (next) add(next);
+  // What the dummy has passed still wants an enemy that hits back.
+  const open = doors.slice(0, j.book.passed + 1).flatMap((d) => d.hints.map((hint, form) => ({ d, hint, form })));
+  const bare = open.find(({ d, form }) => j.book.trials[d.id].steps[form] === 'lesson' && !fought(j.book, d.id, form));
+  if (bare) {
+    const ground = grounds[bare.d.id][bare.form];
+    if (ground !== 'light' || h.quests.includes('ferry'))
+      add({
+        kind: 'mark',
+        title: 'Thực chiến · ' + bare.d.name,
+        detail: bare.hint,
+        minutes: 5,
+        page: 'realm',
+        pin: ground === 'lure' ? 'camp5' : ground === 'light' ? 'shrine' : undefined,
+        area: ground === 'light' ? 'lake' : undefined,
+      });
+  }
   if (!rank.waiting)
     add({
       kind: 'hunt',
@@ -684,8 +820,9 @@ export function sitting(h: Hero, minutes: number, now: number) {
     left -= s.minutes;
     return true;
   };
-  // An optional dare is only an offer. It waits its turn, or ignoring it would shut out a layer every evening.
-  for (const s of all) if (!['hunt', 'dare'].includes(s.kind) && s.minutes <= 2) take(s);
+  // An optional dare or a pattern is only an offer. It waits its turn, or ignoring it would shut out a layer every
+  // evening.
+  for (const s of all) if (!['hunt', 'dare', 'pattern'].includes(s.kind) && s.minutes <= 2) take(s);
   // The road first. Everything beside it takes turns by the day, or a short sitting would always end before the last layers.
   // They also leave half of the sitting for the hunt itself.
   const main = ['realm', 'recipe', 'story'];
@@ -697,13 +834,22 @@ export function sitting(h: Hero, minutes: number, now: number) {
     day = Math.floor(now / 86400000),
     turn = beside.length ? Math.floor(day / 2) % beside.length : 0;
   // Work that adds up can be cut to size. A lesson cannot.
-  const divisible = ['goal', 'job', 'pet', 'memory', 'mastery', 'family', 'dare', 'order', 'work', 'forge'];
+  const divisible = ['goal', 'job', 'pet', 'memory', 'mastery', 'family', 'dare', 'order', 'work', 'forge', 'decor'];
   let spare = Math.max(5, minutes / 2);
   // Taking turns keeps every layer alive but leaves all of them half done together. Every other day the work closest to
   // its next mark goes first, so a short sitting finishes something more often.
   const order = [...beside.slice(turn), ...beside.slice(0, turn)];
   if (day % 2) order.sort((x, y) => (x.far ?? x.minutes) - (y.far ?? y.minutes));
+  // What is lost in the next two days goes before what can wait.
+  const hurry = (s: Step) => Number(!!s.until && s.until - now <= 2 * 86400000);
+  order.sort((x, y) => hurry(y) - hurry(x));
   for (const s of order) {
+    // Ten minutes have room for one thing beside the hunt. If it can be finished today it is, and the hunt waits.
+    const end = minutes <= 10 && divisible.includes(s.kind) && s.far ? Math.ceil(s.far) : 0;
+    if (spare >= 5 && end > spare && end <= left && take({ ...s, minutes: end })) {
+      spare = 0;
+      continue;
+    }
     const part =
       divisible.includes(s.kind) && spare >= 5 ? { ...s, minutes: Math.min(s.minutes, spare, Math.max(5, left)) } : s;
     if (part.minutes <= spare && take(part)) spare -= part.minutes;

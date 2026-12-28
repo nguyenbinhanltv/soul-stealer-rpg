@@ -6,11 +6,14 @@ import { requireRule, resolveHero, RuleError, type Area } from '../../src/world/
 import { boarding, marks, origin, distance } from '../../src/world/shore';
 import { type Reply, type Request } from '../../src/world/protocol';
 import { firstLook, parseLook } from '../../src/world/pages';
+import { later, parseRoad, type Road } from '../../src/world/road';
 import { standing } from '../../src/world/voice';
 import { localRegion, unavailable, type OpenRegion, type RegionPort } from './host';
 import { mutation, type Action, type RegionEvent, type Seat } from './region';
+import { heard } from './calls';
 import { Parties } from './party';
 import { RegionalLoad } from './load';
+import { seatsFor } from './lanternWars';
 import { Timing, clockMs } from './timing';
 import type { Account, Crossing, Receipt, WorldStore } from './store';
 
@@ -19,8 +22,12 @@ function send(ws: WebSocket, msg: Reply) {
 }
 class Client {
   epoch: string = randomUUID();
+  /** The session its page still holds until it answers in this one. A welcome can be lost on the way. */
+  before?: string;
   ws?: WebSocket;
   goal = 'shrine';
+  /** The party member this swordsman was last sent after. */
+  ally = '';
   look = firstLook;
   gone = 0;
   last = Date.now();
@@ -34,6 +41,9 @@ class Client {
   duel = false;
   skipping = false;
   max: number;
+  /** What this swordsman takes along and is not saved yet, and when it was saved last. */
+  private road?: Road;
+  private kept = 0;
   constructor(public account: Account) {
     this.max = resolveHero(account.hero).max;
   }
@@ -52,10 +62,32 @@ class Client {
   send(msg: Reply) {
     if (this.ws) send(this.ws, msg);
   }
+  /** The next device reads it at once. The database follows at most once in five seconds. */
+  carry(line: string, now: number) {
+    const { journey } = this.account.hero,
+      road = journey?.active ? parseRoad(line, now) : undefined;
+    if (road && later(road, journey!.road)) journey!.road = this.road = road;
+  }
+  unsaved(now: number, last = false) {
+    const { road } = this;
+    if (!road || (!last && now - this.kept < 5000)) return;
+    this.road = undefined;
+    this.kept = now;
+    return road;
+  }
+  /** A receipt was read from the database, which may not know the last change yet. */
+  renew({ hero, message }: Receipt) {
+    if (hero.journey && later(this.account.hero.journey?.road, hero.journey.road))
+      hero.journey.road = this.account.hero.journey!.road;
+    this.account.hero = hero;
+    this.account.receipt = message;
+    this.max = resolveHero(hero).max;
+  }
   note(message: string, refused?: true) {
     this.send({ op: 'notice', message, ...(refused && { refused }) });
   }
   welcome() {
+    if (this.seq) this.before = this.epoch;
     this.epoch = randomUUID();
     this.seq = 0;
     this.skipping = false;
@@ -135,7 +167,12 @@ export class WorldGame {
     delete this.regions[area];
     if (this.quitting) return;
     this.restarts[area]++;
-    for (const c of this.players.values()) if (c.area === area) c.note('Vùng đang khôi phục…');
+    for (const c of this.players.values())
+      if (c.area === area) {
+        // Whatever match it held is gone, and the guild war of it has to end now.
+        c.duel = false;
+        c.note('Vùng đang khôi phục…');
+      }
     // Settle any uncertain ownership before constructing the replacement's roster.
     await Promise.allSettled([...this.trips]);
     await this.launch(area);
@@ -144,6 +181,18 @@ export class WorldGame {
     let n = this.reserved[area];
     for (const c of this.players.values()) if (c.area === area) n++;
     return n;
+  }
+  /** Whether these may come in without taking the place of somebody who is signed for a guild war that is near. */
+  private spare(area: Area, ids: string[]) {
+    if (area !== 'shore') return true;
+    const { starters, subs } = seatsFor(this.db.wars ?? [], Date.now());
+    const missing = (list: string[]) =>
+      list.filter((id) => !ids.includes(id) && this.players.get(id)?.area !== area).length;
+    // Whoever begins it comes first, then the substitutes, then everybody else.
+    const kept = ids.every((id) => starters.includes(id))
+      ? 0
+      : missing(starters) + (ids.every((id) => starters.includes(id) || subs.includes(id)) ? 0 : missing(subs));
+    return !kept || this.population(area) + ids.length + kept <= this.limit;
   }
   private atDock() {
     const live: import('./exchange').Presence = {};
@@ -157,9 +206,7 @@ export class WorldGame {
   private apply(r: Receipt) {
     const c = this.players.get(r.id);
     if (!c || c.account.hero.version > r.hero.version) return;
-    c.account.hero = r.hero;
-    c.account.receipt = r.message;
-    c.max = resolveHero(r.hero).max;
+    c.renew(r);
     this.regions[c.area]?.send({ op: 'update', id: c.id, hero: r.hero });
     c.send({ op: 'hero', hero: r.hero, message: r.message });
   }
@@ -250,6 +297,13 @@ export class WorldGame {
           .catch((e) => this.error(c, e));
         return;
       }
+      if (d.arg === 'shrine' && m.quest && m.guide) {
+        this.db
+          .guided(c.id, d.id, d.version, m.quest, m.guide)
+          .then((rows) => rows.forEach((r) => this.apply(r)))
+          .catch((e) => this.error(c, e));
+        return;
+      }
       if (d.arg === 'lake' && area === 'lake' && m.quest) {
         const guides = this.parties.ids(c.id).filter((id) => {
           const member = this.players.get(id);
@@ -278,7 +332,7 @@ export class WorldGame {
     const c = this.players.get(id);
     if (!c?.ws || c.moving || c.account.hero.journey?.friends?.muted.includes(from.id)) return;
     if (blocked(from.account.hero, from.id, c.account.hero, id)) return;
-    c.note(from.account.hero.name + ' mời trao đổi · Đồng hành → Chợ bến');
+    c.note(from.account.hero.name + ' mời trao đổi · Mở Đồng hành, Chợ bến');
     const { epoch } = c,
       live = this.atDock(),
       within = (radius: number) =>
@@ -321,15 +375,19 @@ export class WorldGame {
     const { id, place } = account;
     let c = this.players.get(id);
     if (this.quitting || this.paused || !this.regions[c?.area ?? place.area]) return ws.close(1012);
-    if (c?.ws && !take && resume !== c.epoch) {
+    const back = c && (resume === c.epoch || (!c.seq && resume === c.before));
+    if (c?.ws && !take && !back) {
       send(ws, { op: 'blocked', message: 'Kiếm sĩ đang chơi ở tab khác.' });
       ws.close(4001);
       return;
     }
     const fresh = !c;
     if (!c) {
-      if (this.load[place.area].limited || this.population(place.area) >= this.limit) {
-        send(ws, { op: 'blocked', message: 'Vùng đã đầy. Thử lại sau.' });
+      const room = this.population(place.area) < this.limit;
+      if (this.load[place.area].limited || !room || !this.spare(place.area, [id])) {
+        const kept = room && !this.load[place.area].limited;
+        const message = kept ? 'Bến đang giữ chỗ cho trận giữ đèn. Thử lại sau ít phút.' : 'Vùng đã đầy. Thử lại sau.';
+        send(ws, { op: 'blocked', message });
         ws.close(4002);
         return;
       }
@@ -348,11 +406,20 @@ export class WorldGame {
     c.last = Date.now();
     c.gone = 0;
     c.welcome();
+    c.before = resume || undefined;
     const port = this.regions[c.area]!;
     if (fresh) port.send({ op: 'join', seats: [c.seat()] });
     else port.send({ op: 'presence', id, epoch: c.epoch, connected: true });
     this.parties.add(id, {
-      send: (msg) => client.send(msg),
+      send: (msg) => {
+        client.send(msg);
+        const call = heard(client, msg);
+        if (call) this.regions[client.area]?.send(call);
+        if (client.ally && msg.op === 'team' && !msg.members.some((m) => m.id === client.ally)) {
+          client.ally = '';
+          this.regions[client.area]?.send({ op: 'part', id });
+        }
+      },
       safety: () => client.account.hero.journey?.friends,
       info: () => ({
         id,
@@ -435,7 +502,8 @@ export class WorldGame {
           // It is subject to the input cap but never dispatched as a game command.
           if (data.arg.startsWith('goal:')) {
             const goal = data.arg.slice(5);
-            if (Object.hasOwn(marks(client.area), goal)) client.goal = goal;
+            if (goal.startsWith('road:')) client.carry(data.arg, now);
+            else if (Object.hasOwn(marks(client.area), goal)) client.goal = goal;
             return;
           }
           const reading = /^hall:read(:|$)/.test(data.arg);
@@ -464,6 +532,7 @@ export class WorldGame {
   }
   private action(c: Client, d: Action, port: RegionPort) {
     const { arg } = d;
+    c.ally = arg.startsWith('walk:ally:') ? arg.slice(10) : '';
     if (arg.startsWith('team:') || arg === 'travel') port.send({ op: 'action', id: c.id, request: { ...d, arg: 'halt' } });
     if (arg.startsWith('team:')) this.parties.action(c.id, arg.slice(5));
     else if (arg === 'travel') {
@@ -475,7 +544,7 @@ export class WorldGame {
         op: 'action',
         id: c.id,
         request: d,
-        ...(arg.startsWith('run:') || arg.startsWith('vs:') ? { party: this.parties.ids(c.id) } : {}),
+        ...(/^(run|vs|walk:ally):/.test(arg) ? { party: this.parties.ids(c.id) } : {}),
       });
   }
   private async travel(leader: Client, source: RegionPort) {
@@ -491,6 +560,7 @@ export class WorldGame {
       'Mọi thành viên cần đủ ba đèn và ở cạnh thuyền',
     );
     requireRule(!this.load[to].limited && this.population(to) + party.length <= this.limit, 'Không đủ chỗ cho nhóm');
+    requireRule(this.spare(to, ids), 'Bến đang giữ chỗ cho trận giữ đèn. Thử lại sau ít phút.');
     const ticket = randomUUID(),
       expires = Date.now() + 15000;
     this.reserved[to] += party.length;
@@ -552,7 +622,10 @@ export class WorldGame {
     if (!this.quitting && !this.paused && now - this.maintained >= 5000 && this.db.maintain) {
       this.maintained = now;
       this.db
-        .maintain(this.atDock())
+        .maintain(
+          this.atDock(),
+          [...this.players.values()].filter((c) => c.duel).map((c) => c.id),
+        )
         .then((rows) => {
           for (const row of rows) this.apply(row);
         })
@@ -560,8 +633,11 @@ export class WorldGame {
     }
     for (const [id, c] of this.players) {
       if (c.ws && c.account.expires && now >= c.account.expires) this.revoke(id);
+      const leaving = !c.ws && c.gone && now - c.gone >= 30000 && !c.moving,
+        road = c.unsaved(now, !!leaving);
+      if (road) this.db.keepRoad(id, road).catch(this.fail);
       if (!c.ws) {
-        if (c.gone && now - c.gone >= 30000 && !c.moving) {
+        if (leaving) {
           const place = c.account.place;
           this.regions[c.area]?.send({ op: 'remove', id });
           this.db.save([[id, place.hp > 0 ? { ...place, ...origin } : place]]).catch(this.fail);
@@ -599,6 +675,10 @@ export class WorldGame {
     // One region that cannot answer must not cost the other one its last checkpoint.
     const flushed = await Promise.allSettled(ports.map((port) => port.ask({ op: 'flush' })));
     for (const port of ports) port.dispose();
+    for (const [id, c] of this.players) {
+      const road = c.unsaved(0, true);
+      if (road) this.db.keepRoad(id, road).catch(this.fail);
+    }
     await this.db.close();
     const lost = flushed.find((r) => r.status === 'rejected');
     if (lost) throw lost.reason;

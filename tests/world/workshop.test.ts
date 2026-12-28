@@ -1,16 +1,24 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it } from 'vitest';
+import { Atlas } from '../../src/ui/WorldAtlas';
+import { localActions, MapPanel } from '../../src/ui/WorldPanels';
 import { WorldWorkshop } from '../../src/ui/WorldWorkshop';
+import { agenda } from '../../src/world/agenda';
 import { freshHero, craft, resolveHero, grant, type Hero } from '../../src/world/build';
 import { features, unlock, journeyCommand, applyField } from '../../src/world/journey';
 import {
   applied,
   credit,
+  decorations,
   deposits,
+  knownPatterns,
   linePrice,
   nodesAt,
+  patternPrice,
+  pinnedPoints,
   restLeft,
+  stock,
   tariff,
   syncBench,
   upgrade,
@@ -22,6 +30,7 @@ import {
   techniques,
   wideHelps,
   work,
+  type Decor,
   type Material,
 } from '../../src/world/workshop';
 import { HZ, key } from '../../src/world/protocol';
@@ -291,6 +300,7 @@ function rich() {
   b.skill = [200, 200, 200];
   for (const { id } of techniques) b.supply[id] = { free: 40, bound: 40 };
   Object.assign(b.items.find((i) => i.id === 'coal')!, { level: 9, lines: ['plain', 'plain'], carved: [0] });
+  h.journey!.story.choices = [0, 0, 0, 0, 0];
   b.waiting.push({ id: 'w', model: 'sun', level: 0, revision: 0, guarded: false, bound: true, lines: ['plain'] });
   run('copy:sun:0');
   b.issued = 100000;
@@ -321,6 +331,11 @@ const commands: Prepared[] = [
   ['line:coal:0:1:light'],
   ['line:coal:0:0:light'],
   ['line:coal:0:0:light', (b) => (b.supply.inscription = { free: 0, bound: 0 })],
+];
+/** Came after the first list. No page with that list shows another price for them, so its number stays. */
+const later: Prepared[] = [
+  ...(Object.keys(decorations) as Decor[]).map((k): Prepared => ['decor:' + k + ':1']),
+  ['mould'],
 ];
 const purse = ({ h, b }: ReturnType<typeof rich>) => ({
   ash: h.ash,
@@ -353,6 +368,7 @@ it('refuses an order from a page with other prices, and no price changes without
   };
   const single = commands.filter(([command]) => !/^(buy|make).*:(5|10)$/.test(command));
   expect(single.map(bill)).toEqual(lists[tariff].split(/\||\n +/));
+  expect(later.map(bill).join('|')).toBe('-1 seat|-1 chime|-1 frame|-1 mold|-120 ash');
   const { h, b, run } = setup();
   const before = structuredClone(h);
   for (const order of ['buy:ore:1', 'copy:sun:0', 'raise:sun:0', 'line:sun:0:0:wide', 'exchange', 'make:8:1'])
@@ -381,7 +397,7 @@ it('has no chain of purchases, crafting, orders and melting that ends with more 
       all: h.ash + ((b.issued - b.spent + 10 * copies) * value.blank) / 10 + sum('free') + sum('bound'),
     };
   };
-  for (const [command, prepare] of commands) {
+  for (const [command, prepare] of [...commands, ...later]) {
     const hero = rich();
     prepare?.(hero.b);
     const before = worth(hero);
@@ -474,6 +490,214 @@ it('gathers nothing while fallen, in a fight or out of reach', () => {
   const near = events[0] as Extract<RegionEvent, { op: 'command' }>;
   journeyCommand(h, near.site!, 'shop:gather:5', 1000);
   expect(total(b, 'ore')).toBe(1);
+});
+it('cuts nothing where the guide finds no way, and nothing more is refused than that', () => {
+  const at = (x: number, z: number, winter: boolean, iceOpen: boolean) => {
+    return { x, z, area: 'lake' as const, winter, iceOpen };
+  };
+  const gather = (i: number, p: ReturnType<typeof at>) => work(setup().h, p, 'gather:' + i, 1000);
+  const none = 'Đường chưa thông · Hãy xem lại bản đồ',
+    { ice, shrine, ferry } = lakePlaces;
+  // From the south bank the ice is behind the closed pass. Once it is open it is only far away.
+  expect(() => gather(8, at(ice.x, -22, true, false))).toThrow(none);
+  expect(() => gather(8, at(ice.x, -22, true, true))).toThrow('Đến gần điểm thu hoạch');
+  expect(() => gather(6, at(ferry.x, ferry.z, true, false))).toThrow(none);
+  expect(() => gather(6, at(ferry.x, ferry.z, false, true))).toThrow('Đến gần điểm thu hoạch');
+  // It has closed under his feet, and the next step puts him on one bank or the other.
+  expect(() => gather(8, at(ice.x, -16, true, false))).toThrow(none);
+  expect(gather(8, at(ice.x, -16, true, true))).toContain('+1 Đốt trúc');
+  // Both banks of a pass, its open edge, and every point at its own mark in either season.
+  for (const z of [-9, -21]) expect(gather(9, at(lakePlaces.crossing.x, z, true, false))).toContain('+1');
+  expect(gather(9, at(lakePlaces.crossing.x + 4.9, -13, false, true))).toContain('+1');
+  expect(gather(6, at(shrine.x, shrine.z, true, false))).toContain('+1');
+  expect(gather(8, at(ice.x, ice.z, true, false))).toContain('+1');
+  // The region tells the state of the pass with every command.
+  const events: RegionEvent[] = [];
+  const region = new Region({ area: 'lake', saved: null, limit: 2 }, (e) => events.push(e));
+  const place = { ...initial(), area: 'lake' as const, ...shrine };
+  region.handle({
+    op: 'join',
+    seats: [{ id: 'u', hero: setup().h, place, receipt: '', epoch: 'e', connected: true }],
+  });
+  Object.assign(region.zone, { winter: true, iceUntil: 0 });
+  const p = region.zone.people.get('u')!;
+  p.hero.quests = p.hero.quests.filter((q) => q !== 'lake');
+  events.length = 0;
+  const request = { op: 'action' as const, arg: 'path:shop:gather:7', id: 'k', epoch: 'e', seq: 1, version: 0 };
+  region.handle({ op: 'action', id: 'u', request });
+  const [sent] = events as Extract<RegionEvent, { op: 'command' }>[];
+  expect(sent.site).toMatchObject({ area: 'lake', winter: true, iceOpen: false });
+  expect(() => journeyCommand(p.hero, sent.site!, 'shop:gather:7', 1000)).toThrow(none);
+});
+/** The shore as a page sees it, at this place. */
+const seen = (at: { x: number; z: number }, area = 'shore') => {
+  const self = { ...at, id: 'u', face: 0 },
+    frame = { area, combat: false, dead: 0, winter: false, iceOpen: true, camps: [], gate: { phase: 'ready' } };
+  return { self, frame } as never as Pick<Parameters<typeof localActions>[0], 'self' | 'frame'>;
+};
+it('says at the point itself how long it rests, behind what can be done there now', () => {
+  const { h, b } = setup();
+  const last = (at = seen(places.shrine)) => localActions({ hero: h, ...at }).at(-1);
+  const gather = 'path:shop:gather:5';
+  expect(localActions({ hero: h, ...seen(places.shrine) })).toContainEqual([gather, 'Thu Quặng']);
+  b.due[5] = Date.now() + 125000;
+  expect(last()![0]).toBe(gather);
+  expect(last()![1]).toMatch(/^Quặng · Còn 2:0\d$/);
+  expect(() => work(h, { ...places.shrine, area: 'shore' }, 'gather:5', b.due[5] - 65000)).toThrow(
+    'Chưa đến lượt thu tiếp · Còn 1:05',
+  );
+  unlock(h, features.filter((f) => f !== 'jobs'), 0);
+  expect(localActions({ hero: h, ...seen(places.shrine) }).some(([id]) => id.includes('gather'))).toBe(false);
+});
+it('keeps the pin of a job and marks its points on the map with the time left', () => {
+  const { h, b, run } = setup();
+  const flags = (area: 'shore' | 'lake' = 'shore') => {
+    const job = pinnedPoints(b, area, Date.now()),
+      props = { ...seen(places.dock, area), goal: '', actors: [], select() {}, job };
+    const map = renderToStaticMarkup(createElement(Atlas, props as never)),
+      flag = /data-job="(\w+)".*?<title>(.*?)<\/title>.*?<text[^>]*>(.*?)<\/text>/g;
+    return [...map.matchAll(flag)].map((m) => m.slice(1));
+  };
+  expect(flags()).toEqual([]);
+  expect(run('pin:0')).toBe('Đã ghim Tiều phu');
+  expect(JSON.parse(JSON.stringify(h)).journey.bench.pin).toBe(0);
+  b.due[1] = Date.now() + 90500;
+  expect(flags()).toEqual([
+    ['grove', 'Trúc Lâm · Thu được', ''],
+    ['bridge', expect.stringMatching(/^Cầu trúc · Còn 1:(30|31)$/), expect.stringMatching(/^1:3[01]$/)],
+    ['camp0', 'Bãi trúc 1 · Thu được', ''],
+  ]);
+  // Bamboo grows at a pass that is shut this season as well, so it is drawn there.
+  expect(flags('lake').map(([id]) => id)).toEqual(['ice', 'crossing']);
+  run('pin:1');
+  expect(flags().map(([id]) => id)).toEqual(['camp6', 'camp7', 'shrine']);
+  // The smith has no points. He is sent to his forge, which has no other sign on the map.
+  run('pin:2');
+  expect([flags(), flags('lake')]).toEqual([[['forge', 'Lò rèn', 'Lò rèn']], []]);
+  const page = () =>
+    renderToStaticMarkup(
+      createElement(MapPanel, {
+        ...{ hero: h, ...seen(places.dock), goal: '', actors: [], pinned: false },
+        ...{ select() {}, open() {}, go() {} },
+      } as never),
+    );
+  expect(page()).toContain('data-job="forge"');
+  expect(page()).toContain('Nghề đã ghim');
+  for (const bad of ['pin:3', 'pin:', 'pin:-1', 'pin:0:1']) expect(() => run(bad), bad).toThrow();
+  expect(b.pin).toBe(2);
+  expect(run('pin:off')).toBe('Đã bỏ ghim nghề');
+  expect(flags()).toEqual([]);
+  expect(page()).not.toContain('data-job');
+});
+it('uses one piece to set it up, a bound one first, and puts it away and out again for nothing', () => {
+  for (const kind of Object.keys(decorations) as Decor[]) {
+    const { h, b, run } = setup();
+    expect(() => run('decor:' + kind + ':1')).toThrow('Thiếu');
+    add(b, kind, 2, false);
+    add(b, kind, 1, true);
+    expect(() => run('decor:' + kind + ':0')).toThrow('Chưa bày món này');
+    const strength = resolveHero(h);
+    expect(run('decor:' + kind + ':1')).toContain('−1 món khóa');
+    expect([lot(b, kind), b.decor]).toEqual([{ free: 2, bound: 0 }, { [kind]: 1 }]);
+    expect(() => run('decor:' + kind + ':1')).toThrow('Món này đang bày');
+    // Anywhere, not at the forge alone, and with no piece left.
+    b.supply[kind] = { free: 0, bound: 0 };
+    const away = { ...places.grove, area: 'shore' as const };
+    expect(journeyCommand(h, away, 'shop:decor:' + kind + ':0', 1)).toContain('Đã cất đi');
+    expect(b.decor).toEqual({ [kind]: 0 });
+    expect(() => journeyCommand(h, away, 'shop:decor:' + kind + ':0', 1)).toThrow('Món này đã cất');
+    expect(journeyCommand(h, away, 'shop:decor:' + kind + ':1', 1)).toContain('Đã bày lại');
+    expect([lot(b, kind), b.decor]).toEqual([{ free: 0, bound: 0 }, { [kind]: 1 }]);
+    expect(resolveHero(h)).toEqual(strength);
+  }
+  const { h, b, run } = setup();
+  add(b, 'seat', 1, false);
+  const away = { ...places.grove, area: 'shore' as const };
+  expect(() => journeyCommand(h, away, 'shop:decor:seat:1', 1)).toThrow('Trở lại lò rèn');
+  for (const bad of ['decor:reed:1', 'decor:seat:2', 'decor:seat', 'decor:seat:1:1', 'decor:constructor:1'])
+    expect(() => run(bad), bad).toThrow();
+  expect([lot(b, 'seat'), b.decor]).toEqual([{ free: 1, bound: 0 }, undefined]);
+});
+it('gives the mould the answer of chapter V stands for, sells the other, and changes no number', () => {
+  for (const answer of [0, 1]) {
+    const { h, b, run } = setup();
+    h.journey!.story.choices = [0, 0, 0, 0];
+    expect(knownPatterns(h)).toEqual([]);
+    expect(() => run('pattern:1')).toThrow('Chưa có khuôn này');
+    expect(() => run('mould')).toThrow('Hoàn tất chương V trước');
+    // Long over for some, who find it the next time they look.
+    h.journey!.story.choices.push(answer, 1);
+    const first = answer + 1,
+      other = 3 - first,
+      strength = resolveHero(h);
+    expect(knownPatterns(h)).toEqual([first]);
+    run('pattern:' + first);
+    expect(b.pattern).toBe(first);
+    expect(() => run('pattern:' + first)).toThrow('Đang dùng khuôn này');
+    expect(() => run('pattern:' + other)).toThrow('Chưa có khuôn này');
+    h.ash = patternPrice - 1;
+    expect(() => run('mould')).toThrow('Thiếu 1 tro');
+    h.ash = patternPrice;
+    expect(run('mould')).toContain('−120 tro');
+    expect(() => run('mould')).toThrow('Đã học cả hai khuôn');
+    expect([h.ash, knownPatterns(h), b.pattern]).toEqual([0, [1, 2], first]);
+    run('pattern:' + other);
+    expect(b.pattern).toBe(other);
+    run('pattern:0');
+    expect(b.pattern).toBe(0);
+    expect(() => run('pattern:3')).toThrow();
+    expect(resolveHero(h)).toEqual(strength);
+  }
+});
+it('writes thousands with a point and what is missing as unmet, and offers the looks with who sees them', () => {
+  const { h, b } = setup(6000);
+  const page = (jobsFirst = false, more = {}) =>
+    renderToStaticMarkup(createElement(WorldWorkshop, { hero: h, ...seen(places.forge), jobsFirst, ...more } as never));
+  Object.assign(b.items.find((i) => i.id === 'sun')!, { level: 8 });
+  h.ash = 1234;
+  expect(page()).toContain('1.234 tro');
+  expect(page()).toContain('144 tinh thạch, 1.728 tro, 4 phôi');
+  expect(page()).toMatch(/<p class="world-unmet">Cần 33\.000 tu vi · [^<]*Thiếu 494 tro/);
+  expect(page()).toContain('<p class="world-unmet">Hoàn tất chương V để mở khuôn đầu tiên</p>');
+  h.journey!.story.choices = [0, 0, 0, 0, 1];
+  expect(page()).toContain('Khắc Vân búa');
+  expect(page()).toContain('Học Vân chữ · 120 tro');
+  b.pattern = 2;
+  expect(page()).toContain('Gỡ Vân búa');
+  // What a grade opens is told apart from what it needs.
+  expect(page(true)).toMatch(/<p>[^<]*<\/p><p class="world-unmet">Cần bậc 2<\/p>/);
+  // While an answer is on its way, nothing that commits can be pressed.
+  const buttons = (html: string) =>
+    [...html.matchAll(/<button([^>]*)>([^<]*)/g)].map((m) => [m[2], m[1].includes('disabled')]);
+  expect(buttons(page(false, { busy: true }))).toContainEqual(['Gỡ Vân búa', true]);
+  expect(buttons(page(true, { busy: true }))).toContainEqual(['Ghim nghề', true]);
+  expect(buttons(page(true))).toContainEqual(['Ghim nghề', false]);
+});
+it('opens from the plan where the piece it names can be set up, or made', () => {
+  const { h, b } = setup(20315);
+  unlock(h, [...features], 0);
+  b.grades = [3, 3, 3];
+  const page = (tab?: string) =>
+    renderToStaticMarkup(
+      createElement(WorldWorkshop, { hero: h, ...seen(places.forge), jobsFirst: true, tab } as never),
+    );
+  const step = () => agenda(h, 1).find((s) => s.kind === 'decor')!;
+  add(b, 'chime', 1, true);
+  expect(step()).toMatchObject({ title: 'Bày ' + stock.chime, page: 'professions' });
+  expect(page(step().tab)).toContain('Bày · Dùng 1 ' + stock.chime);
+  // Not made yet: the trade that makes it, whichever is pinned.
+  b.supply = { ore: { free: 0, bound: 99 }, reed: { free: 0, bound: 99 } };
+  b.decor = { frame: 1, seat: 1 };
+  b.pin = 1;
+  expect(step().title).toBe('Bày ' + stock.chime);
+  expect(page(step().tab)).toContain('Làm 1 ' + stock.chime);
+  // The step of a trade opens that trade, and a page opened from elsewhere starts as before.
+  delete b.pin;
+  b.grades = [3, 1, 3];
+  const job = agenda(h, 1).find((s) => s.kind === 'job')!;
+  expect(job.title).toBe('Thợ mỏ · Bậc 3');
+  expect(page(job.tab)).toContain('Thợ mỏ · Bậc 2</h3>');
+  expect(page()).toContain('Tiều phu · Bậc 4</h3>');
 });
 it('retains overflow and allows a single claim', () => {
   const { b, next, run } = setup();
@@ -597,5 +821,41 @@ it.skipIf(!url)('claims a waiting piece and melts one only once when each reques
       await expect(act(request + '2', version + 1, arg)).rejects.toThrow();
       expect(await read()).toEqual(after);
     }
+  }),
+);
+it.skipIf(!url)('sets a piece up and learns a mould once, with receipts that the audit agrees with', () =>
+  isolated(async (store, reopen, admin) => {
+    const token = await store().create('Khung'),
+      { id } = await store().lookup(token);
+    await store().command(id, 's', 'seed', 0, (h) => {
+      seed(h);
+      h.journey!.story.choices = [0, 0, 0, 0, 0];
+      add(h.journey!.bench!, 'frame', 1, false);
+      add(h.journey!.bench!, 'frame', 1, true);
+      return 'fixture';
+    });
+    const act = (request: string, version: number, arg: string) =>
+      store().command(id, request, 'path:shop:' + arg, version, (h) => journeyCommand(h, forge, 'shop:' + arg, 0));
+    const read = async () => (await store().lookup(token)).hero;
+    const frames = (h: Hero) => [lot(h.journey!.bench!, 'frame'), h.journey!.bench!.decor];
+    const steps: [string, (h: Hero) => unknown, unknown][] = [
+      ['decor:frame:1', frames, [{ free: 1, bound: 0 }, { frame: 1 }]],
+      ['decor:frame:0', frames, [{ free: 1, bound: 0 }, { frame: 0 }]],
+      ['mould', (h) => [h.ash, h.journey!.bench!.both], [10000 - patternPrice, true]],
+      ['pattern:2', (h) => h.journey!.bench!.pattern, 2],
+    ];
+    for (const [i, [arg, view, after]] of steps.entries()) {
+      const first = await act('k' + i, i + 1, arg);
+      await reopen();
+      // The same request again, as after a lost answer.
+      expect((await act('k' + i, i + 1, arg)).message).toBe(first.message);
+      expect(view(await read()), arg).toEqual(after);
+      expect((await read()).version).toBe(i + 2);
+    }
+    const { rows } = await admin.query('SELECT command, inventory FROM world_receipt WHERE revision=2');
+    expect(rows[0]).toMatchObject({ command: 'path:shop:decor:frame:1', inventory: { decor: { frame: 1 } } });
+    const script = new URL('../../scripts/verify/world-audit.mjs', import.meta.url).href;
+    const { checkWallets } = await import(/* @vite-ignore */ script);
+    expect(await checkWallets(admin)).toMatchObject({ benches: 1, unexplainedStock: 0, unbalanced: false });
   }),
 );

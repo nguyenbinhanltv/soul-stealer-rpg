@@ -1,6 +1,9 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it } from 'vitest';
+import { Object3D, Scene } from 'three';
+import { Marks } from '../../src/render/worldFinery';
+import { looks } from '../../src/world/looks';
 import { Interest } from '../../server/world/interest';
 import { WorldCompare } from '../../src/ui/WorldCompare';
 import { craft, freshHero, resolveHero } from '../../src/world/build';
@@ -106,6 +109,46 @@ it('shows equipment to neighbours on a preview shore only and immediately clears
     h.active = 1;
     expect(read()?.length).toBe(on ? 13 : undefined);
   }
+});
+
+it('sends earned markings and a trial charm in different fields, including to a neighbour', () => {
+  for (const trial of [false, true]) {
+    const z = new Zone('shore', 'test', trial);
+    const h = ready();
+    unlock(h, [...features], 0);
+    craft(h, 'mist');
+    craft(h, 'pearl');
+    h.journey!.bench!.pattern = 2;
+    const self = z.join('a', freshHero('Lan'));
+    z.join('b', h);
+    const row = new Interest().frame(z, self, 0).actors.find(a => a[0] === 'b')!;
+    const pose = unpack(row);
+    expect(pose.look).toBe(2 * looks.etch);
+    expect(pose.charm).toBe(trial ? 'pearl' : undefined);
+    expect(row.length).toBe(trial ? 17 : 16);
+  }
+});
+
+it('batches charms with scabbard medals, bamboo and engravings, including belts on the two other models', () => {
+  const scene = new Scene(), marks = new Marks(scene);
+  const hand = new Object3D(), sheath = new Object3D(), belt = new Object3D();
+  const all = 255 - looks.etch;
+  marks.add(hand, sheath, all, true);
+  const base = marks.mesh.count;
+  marks.begin();
+  for (let i = 0; i < Marks.people; i++) marks.add(hand, sheath, all, true, { weapon: 'mist', charm: 'coal' });
+  marks.flush();
+  expect(marks.mesh.count).toBe((base + 3) * Marks.people);
+  expect(marks.mesh.count).toBeLessThanOrEqual(marks.mesh.instanceMatrix.count);
+  marks.begin();
+  marks.add(hand, sheath, 0, false, { weapon: 'sun' });
+  expect(marks.mesh.count).toBe(6);
+  marks.belt(belt, 'pearl');
+  expect(marks.mesh.count).toBe(9);
+  marks.flush();
+  expect(scene.children).toEqual([marks.mesh]);
+  marks.dispose();
+  expect(scene.children).toHaveLength(0);
 });
 
 it('measures the time saved by +9 on equal stationary opponents and no advantage in Spar', () => {

@@ -302,6 +302,51 @@ try {
   assert.equal((await get(two.cookie)).leaving, undefined);
   sub = 'brook';
 
+  // On the way in: the button is pressed twice at once, the reply is lost, and it is pressed twice again.
+  const again = async (fields, code = false) => {
+    p = await f.play(null, { touch: true, width: 844, height: 390 });
+    const { page } = p,
+      tries = [];
+    await page.route('**/world/session', async (route) => {
+      if (route.request().method() !== 'POST') return route.continue();
+      const sent = route.request().postDataJSON();
+      tries.push(sent.attempt);
+      if (tries.length > 1) return route.continue();
+      // The server has done it, but nothing of its answer reaches the browser, not even the cookie.
+      assert.equal((await s.session(sent)).status, 200);
+      await route.abort();
+    });
+    if (code) await page.locator('.world-restore').tap();
+    else {
+      // A calling comes first, and the name is asked for on its page.
+      await page.getByRole('button', { name: 'Chọn lớp' }).tap();
+      await page.getByRole('button', { name: /^Kiếm tu/ }).tap();
+      await page.getByRole('button', { name: 'Làm Kiếm tu' }).tap();
+    }
+    for (const [name, value] of Object.entries(fields)) await page.locator('input[name=' + name + ']').fill(value);
+    const twice = () =>
+      page.locator('form .button--primary').evaluate((e) => {
+        e.click();
+        e.click();
+      });
+    await twice();
+    await page.getByText(/Không thể kết nối đến bến|Chưa nhận được trả lời/).waitFor();
+    assert.equal(tries.length, 1, 'One press more sent it again');
+    await twice();
+    await page.locator('.rank__name').waitFor();
+    await until(() => p.hero, 'not in the world');
+    assert.equal(tries.length, 2);
+    assert.match(tries[0], /^[0-9a-f-]{36}$/);
+    assert.equal(tries[1], tries[0], 'The page asks for another fighter instead of the same one');
+    const [cookie] = await p.context.cookies(f.origin + '/world');
+    await p.context.close();
+    return cookie.name + '=' + cookie.value;
+  };
+  const once = await again({ name: 'Lựu', invite });
+  const { body: spare } = await s.session({ action: 'issue' }, once);
+  assert.equal((await get(await again({ code: spare.code }, true))).name, 'Lựu');
+  const pears = await db.connection.query(`SELECT count(*)::int AS n FROM world_character WHERE hero->>'name'='Lựu'`);
+  assert.equal(pears.rows[0].n, 1);
   p = await f.play(null, { touch: true, width: 844, height: 390 });
   const page = p.page;
   page.setDefaultTimeout(7000);

@@ -6,12 +6,13 @@ import { newFriends, type Friendship } from './community';
 import { newRuns, type RunBook } from './runs';
 import { newLog, type HuntLog } from './expedition';
 import { animals, newStable, stable, keep, type Mount, type Stable } from './animals';
-import { newArts, walkArt, type Arts } from './arts';
-import { checkPrices, syncBench, work, type Bench } from './workshop';
+import { newArts, switches, walkArt, type Arts } from './arts';
+import { checkPrices, gearNames, syncBench, untested, work, type Bench } from './workshop';
 import { newStory, relevant, storyField, tale, type Story } from './story';
 import type { Hero } from './build';
 import { combatMarks, confirmDoor, doors, fought, newBook, proof, type Door, type RealmBook } from './progression';
 import { answerTrial } from './realmTrials';
+import type { Road } from './road';
 import { changeCalling, wear } from './callings';
 import { requireRule } from './rules';
 import { meritCommand, newMerits, type Merits } from './merits';
@@ -34,9 +35,26 @@ export const features = [
   'teaching',
   'home',
   'echoes',
+  'body_art',
+  'sword_bond',
+  'formations',
   'classes',
 ] as const;
 export type Feature = (typeof features)[number];
+/** 'arts' alone is all three of its parts, and one of the parts brings 'arts' with it. */
+function withArts(on: Feature[]): Feature[] {
+  const parts = Object.values(switches),
+    some = parts.some((f) => on.includes(f));
+  if (some === on.includes('arts')) return on;
+  return [...on, ...(some ? (['arts'] as const) : parts)];
+}
+/** The features a list of names turns on. Whoever writes 'arts' wants all three, also beside one of them. */
+export function requested(modes: string): Feature[] {
+  const names = modes.split(',').map((s) => s.trim());
+  const on = features.filter((f) => modes === 'all' || names.includes(f));
+  const parts: Feature[] = names.includes('arts') ? Object.values(switches) : [];
+  return withArts([...new Set([...on, ...parts])]);
+}
 export const enabled = (hero: Hero, flag: Feature) => !!hero.journey?.active && hero.journey.features.includes(flag);
 export type Journey = {
   schema: 1;
@@ -55,6 +73,7 @@ export type Journey = {
   school?: School;
   heritage?: Heritage;
   merits?: Merits;
+  road?: Road;
 };
 export function unlock(h: Hero, flags: Feature[], inherited: number) {
   if (!flags.length && !h.journey) return;
@@ -63,7 +82,7 @@ export function unlock(h: Hero, flags: Feature[], inherited: number) {
   // Another feature may have been opened first. The untouched book then still holds no inheritance.
   if (j.active && inherited && !j.book.inherited && !j.book.passed && doors.every((d) => !j.book.trials[d.id].steps.length))
     j.book = newBook(inherited);
-  j.features = flags;
+  j.features = withArts(flags);
   // The sets have to be those of the calling before anything is matched to them.
   wear(h);
   j.story ??= newStory();
@@ -79,15 +98,17 @@ export function unlock(h: Hero, flags: Feature[], inherited: number) {
   if (enabled(h, 'pets')) h.journey!.stable ??= newStable();
   if (enabled(h, 'arts')) h.journey!.arts ??= newArts();
 }
-/** Set by the owning region at command time. Clients never supply the switch. */
-export type Site = Point & { area: Area; areaPreview?: true };
+/** The owning region supplies terrain and the trial switch at command time. */
+export type Site = Point & { area: Area; winter?: boolean; iceOpen?: boolean; areaPreview?: true };
 export type FieldEvent = {
   id: string;
   source: string;
   place?: string;
+  /** The landmark nearest to the deed, as `area/id`. */
+  spot?: string;
   mount?: Mount;
   winter?: boolean;
-  kind: 'guard' | 'dodge' | 'cut' | 'lure' | 'reply' | 'light' | 'temper' | 'visit';
+  kind: 'guard' | 'dodge' | 'cut' | 'lure' | 'reply' | 'light' | 'temper' | 'pure' | 'visit';
 };
 /** The deeds that answer each form of a door, in the order of its hints. */
 const answers: Record<Door, FieldEvent['kind'][][]> = {
@@ -131,6 +152,7 @@ export function wantsField(h: Hero, e: FieldEvent) {
     const b = animals(h);
     return !!(e.mount && e.place && b?.mount === e.mount && !b.visits[e.mount].includes(e.place));
   }
+  if (e.kind === 'pure') return untested(h).length > 0;
   return (
     (e.kind === 'temper' && wantsTemper(h)) ||
     wantsEcho(h, e) ||
@@ -143,6 +165,11 @@ export function applyField(h: Hero, e: FieldEvent) {
   if (e.kind === 'visit') {
     const count = h.journey.stable!.visits[e.mount!].push(e.place!);
     return stable[e.mount!] + ' · Cột mốc thứ ' + count;
+  }
+  if (e.kind === 'pure') {
+    const won = untested(h);
+    (h.journey.bench!.pure ??= []).push(...won.map((x) => x.id));
+    return 'Không trúng đòn · ' + won.map((x) => gearNames[x.model]).join(', ') + ' nhận huy hiệu Kiếm vô trần';
   }
   const said: string[] = [];
   if (e.kind === 'temper' && wantsTemper(h)) {
@@ -160,7 +187,7 @@ export function applyField(h: Hero, e: FieldEvent) {
   const { book, story } = h.journey;
   const gate = fieldStep(h, e),
     mark = gate ? undefined : fieldMark(h, e);
-  if (gate) proof(book, gate.id, book.trials[gate.id].steps.length, 'field');
+  if (gate) proof(book, gate.id, book.trials[gate.id].steps.length, 'field', e.spot);
   if (mark) ((book.field ??= {})[mark.door.id] ??= []).push(mark.form);
   const door = gate ?? mark?.door;
   if (door) {

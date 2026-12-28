@@ -31,23 +31,24 @@ export type Pose = Point & {
   radius: number;
   /** Missing on a swordsman and on enemies. */
   calling?: Calling;
-  /** Non-default equipment is also visible between swordsmen in a preview area. */
+  /** What somebody of another calling fights with, as everybody sees it. Missing for the first one. */
   weapon?: Weapon;
+  /** The bits of `looks`. Missing is none, and an older page does not read it. */
+  look?: number;
+  /** Optional visible charm in the area trial, after the public appearance field. */
   charm?: 'coal' | 'pearl';
 };
+/** An older page reads what stands at 13 and 14, so anything new goes behind them. */
 export type Compact = [
-  ...[string, Kind, number, number, number, number, number, string, number, string, string, number, number],
-  Calling?,
-  Weapon?,
-  // Slot 15 is numeric appearance data. Read early preview charms here too.
-  (number | Pose['charm'])?,
-  Pose['charm']?,
+  ...[id: string, kind: Kind, x: number, z: number, face: number, hp: number, max: number, anim: string, until: number],
+  ...[name: string, style: string, warn: number, radius: number, calling?: Calling, weapon?: Weapon, look?: number | Pose['charm']],
+  charm?: Pose['charm'],
 ];
 /** The third blow with its shape, sent only where callings are open. All of them begin like the plain one. */
 export const thirds = { slash_3n: 'thrust', slash_3w: 'whirl' } as const;
 /** 1 to 3 for a blow of the chain, whatever its shape. */
 export const blowOf = (anim: string) => (anim.startsWith('slash_') ? Number(anim[6]) : 0);
-export function pack(a: Pose): Compact {
+export function pack(a: Pose, look = 0): Compact {
   const row: Compact = [
     a.id,
     a.kind,
@@ -67,12 +68,25 @@ export function pack(a: Pose): Compact {
     row[13] = a.calling;
     if (a.weapon && a.weapon !== 'reed') row[14] = a.weapon;
   }
+  if (look) {
+    // A hole would reach the page as null.
+    row[13] ??= 'sword';
+    row[14] ??= 'reed';
+    row[15] = look;
+  }
   return row;
 }
 export function unpack(row: Compact): Pose {
-  const [id, kind, x, z, face, hp, max, anim, until, name, style, warn, radius, calling, weapon, look, item] = row;
-  const charm = item ?? (typeof look === 'string' ? look : undefined);
-  return { id, kind, x: x / 100, z: z / 100, face: face / 100, hp, max, anim, until, name, style, warn, radius, calling, weapon, ...(charm && { charm }) };
+  const [id, kind, x, z, face, hp, max, anim, until, name, style, warn, radius, by, held, raw, item] = row;
+  const look = typeof raw === 'number' ? raw : undefined;
+  const charm = item ?? (typeof raw === 'string' ? raw : undefined);
+  const calling = by === 'sword' ? undefined : by,
+    weapon = held === 'reed' ? undefined : held;
+  return {
+    ...{ id, kind, x: x / 100, z: z / 100, face: face / 100, hp, max, anim, until, name, style, warn, radius },
+    ...{ calling, weapon, look },
+    ...(charm && { charm }),
+  };
 }
 export type Effect = Point & {
   type: 'hit' | 'heal' | 'cast' | 'parry' | 'dash' | 'soul' | 'swing' | 'fall' | 'death' | 'bolt' | 'rush' | 'palm' | 'ascend' | 'pulse' | 'fade' | 'shield';
@@ -104,7 +118,8 @@ export type Member = Point & {
   /** Calling and step, in words that compare between two ways of climbing. */
   craft?: string;
 };
-export type Signal = Point & { text: string; area: Area };
+/** `from` lets the region forget a call once its sender has left the party. */
+export type Signal = Point & { text: string; area: Area; from?: string };
 export type GateInfo = {
   result?: 'won' | 'lost';
   share?: 'full' | 'late' | 'effort' | 'missed';

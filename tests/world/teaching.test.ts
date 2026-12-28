@@ -5,7 +5,18 @@ import { unlock, features } from '../../src/world/journey';
 import { player, type Fighter } from '../../src/world/hits';
 import { key, neutral, HZ } from '../../src/world/protocol';
 import { Practice, Dojo, solves } from '../../server/world/dojo';
-import { canTeach, lessonFor, school, solveLesson, validBeat, validLesson, type Beat } from '../../src/world/teaching';
+import {
+  canTeach,
+  lessonFor,
+  named,
+  orderOf,
+  school,
+  solveLesson,
+  unjoined,
+  validBeat,
+  validLesson,
+  type Beat,
+} from '../../src/world/teaching';
 import { offset, places, toward } from '../../src/world/shore';
 import { Zone } from '../../src/world/zone';
 import { Interest } from '../../server/world/interest';
@@ -18,6 +29,8 @@ function person(name: string, xp = 0) {
   unlock(h, [...features], xp);
   return h;
 }
+/** What thầy Giang teaches. The scenes of the three arts have tests of their own. */
+const given = (dojo: Dojo, id: string) => dojo.active(id) as Practice | undefined;
 const plain: Required<Beat> = { guard: 3, dash: 2, far: 18, side: 0, cast: 0, cuts: [0, 0, 0] };
 function solve(r: Practice, { guard, dash, side, cast, cuts } = plain) {
   const { z, actor: p, dummy: m } = r;
@@ -67,7 +80,7 @@ function yard(...names: [string, number][]) {
   /** Solve a lesson with this timing and take the receipt as the database would. */
   const learn = (id: string, choice: string, beat = plain) => {
     dojo.start(id, choice);
-    const r = dojo.active(id)!;
+    const r = given(dojo, id)!;
     if (choice === '1') Object.assign(r.p, offset(places.dummy, 1, beat.far / 10));
     expect(solve(r, beat)).toBe(true);
     // The solver has stepped the drill to its end. The dojo only has to see it once more to write the receipt.
@@ -102,12 +115,12 @@ it.each([0, 1, 2, 3].flatMap((form) => [0, 1].map((tip) => [form, tip])))(
     const before = structuredClone(h);
     const dojo = new Dojo(z, new Map([['a', seat]]), (_, note) => notes.push(note));
     dojo.start('a', 'show:' + form + ':' + tip);
-    const r = dojo.active('a')!;
+    const r = given(dojo, 'a')!;
     const seen: string[] = [],
       steps = new Set<number>();
     let shown = 0,
       paused = false;
-    while (dojo.active('a')) {
+    while (given(dojo, 'a')) {
       const now = r['again'] > 0;
       if (now && !paused) shown++;
       paused = now;
@@ -145,10 +158,10 @@ it('hands the sword over in the middle of a demonstration, for the same lesson',
     accepted: true,
   };
   dojo.start('a', 'show:letter');
-  expect(dojo.active('a')!.view()).toMatchObject({ demo: true, form: 2 });
+  expect(given(dojo, 'a')!.view()).toMatchObject({ demo: true, form: 2 });
   for (let i = 0; i < 100; i++) dojo.step();
   dojo.take('a');
-  const r = dojo.active('a')!;
+  const r = given(dojo, 'a')!;
   expect(r.view()).toMatchObject({ form: 2, left: 60 });
   expect(r.view().demo).toBeUndefined();
   expect(r.lesson).toMatchObject({ key: 'k', tip: 1 });
@@ -158,7 +171,7 @@ it('hands the sword over in the middle of a demonstration, for the same lesson',
   dojo.start('a', 'show:letter');
   delete h.journey!.school!.received;
   dojo.step();
-  expect(dojo.active('a')).toBeUndefined();
+  expect(given(dojo, 'a')).toBeUndefined();
   expect(seat.p).toBe(p);
 });
 it('lets a pupil opt in and share a time once. Blocking revokes both copies and stops the active drill', () => {
@@ -226,13 +239,13 @@ it.each([0, 1, 2, 3].flatMap((form) => Object.keys(styles).map((name) => [form, 
     act('a', 'invite:b:' + form + ':0');
     act('b', 'accept:a');
     dojo.start('b', 'show:letter');
-    const r = dojo.active('b')!;
+    const r = given(dojo, 'b')!;
     expect(r.actor.name).toBe('a');
     expect(r.view()).toMatchObject({ demo: true, by: 'a' });
     const blows: number[] = [];
     let shown = 0,
       rest = false;
-    while (dojo.active('b')) {
+    while (given(dojo, 'b')) {
       dojo.step();
       for (const e of r.z.events) if (e.type === 'parry') blows.push(e.amount ?? 2);
       if (r.shown && !rest) shown++;
@@ -258,7 +271,7 @@ it('shows thầy Giang when a timing is out of range or no longer solves, and ke
   const actor = (beat?: Beat) => {
     letter.lesson.beat = beat;
     dojo.start('b', 'show:letter');
-    const { actor, by } = dojo.active('b')!;
+    const { actor, by } = given(dojo, 'b')!;
     expect(by ?? 'Thầy Giang').toBe(actor.name);
     dojo.stop('b');
     return actor.name;
@@ -306,15 +319,15 @@ it('sends the timing of the pupil back only with the reply, and the teacher can 
   act('b', 'reply:a');
   expect(sent()).toMatchObject({ shared: true, beat: { guard: 2, side: 5, cuts: [20, 14, 11] } });
   dojo.start('a', 'show:reply');
-  expect(dojo.active('a')!.actor.name).toBe('b');
+  expect(given(dojo, 'a')!.actor.name).toBe('b');
   dojo.take('a');
-  expect(solve(dojo.active('a')!)).toBe(true);
+  expect(solve(given(dojo, 'a')!)).toBe(true);
   dojo.stop('a');
   dojo.start('a', 'show:reply');
   // The pupil takes the answer back while the teacher is watching.
   act('b', 'remove:a');
   dojo.step();
-  expect(dojo.active('a')).toBeUndefined();
+  expect(given(dojo, 'a')).toBeUndefined();
   expect(hero('b').journey!.school!.best[3]).toBeGreaterThan(0);
 });
 it('lets a pupil answer after the teacher closed invitations, but not across a block or a restriction', () => {
@@ -404,10 +417,10 @@ it.each(['a', 'b'])('lets %s withdraw a lesson, which ends the drill and keeps w
   const p = seats.get('b')!.p;
   dojo.start('b', 'letter');
   dojo.step();
-  expect(dojo.active('b')).toBeDefined();
+  expect(given(dojo, 'b')).toBeDefined();
   act(who, 'remove:' + (who === 'a' ? 'b' : 'a'));
   dojo.step();
-  expect(dojo.active('b')).toBeUndefined();
+  expect(given(dojo, 'b')).toBeUndefined();
   expect(seats.get('b')!.p).toBe(p);
   expect(hero('a').journey!.school!.sent).toBeUndefined();
   expect(hero('b').journey!.school).toMatchObject({ best: [best, null, null, null], inscriptions: [0] });
@@ -438,13 +451,13 @@ it('keeps the record, the drawings and the letter while teaching is switched off
   const before = ['a', 'b'].map((id) => structuredClone(hero(id).journey!.school));
   for (const id of ['a', 'b']) unlock(hero(id), ['realm'], 0);
   dojo.step();
-  expect(dojo.active('b')).toBeUndefined();
+  expect(given(dojo, 'b')).toBeUndefined();
   expect(() => dojo.start('b', '0')).toThrow('Tạm dừng truyền dạy');
   expect(() => act('a', 'invite:c:0:0')).toThrow('Không thể truyền bài');
   for (const id of ['a', 'b']) unlock(hero(id), [...features], 0);
   expect(['a', 'b'].map((id) => hero(id).journey!.school)).toEqual(before);
   dojo.start('b', 'letter');
-  expect(solve(dojo.active('b')!)).toBe(true);
+  expect(solve(given(dojo, 'b')!)).toBe(true);
 });
 it('starts a lesson without the ward and the open window of the walk before it', () => {
   const { dojo, seats } = yard(['a', 20000]),
@@ -454,6 +467,129 @@ it('starts a lesson without the ward and the open window of the walk before it',
   dojo.stop('a');
   expect(seats.get('a')!.p).toBe(p);
   expect(p.artState).toMatchObject({ ward: undefined, turn: -1, chase: -1, target: '' });
+});
+const orders = ['012', '021', '102', '120', '201', '210'];
+/** The old road in its three circumstances, which comes before an own order. */
+const walk = (h: ReturnType<typeof person>) =>
+  Object.assign(h.journey!.arts!, { ways: [0, 2], lanterns: { none: { ticks: 1, hits: 0, home: true } } });
+it.each(orders)('joins the three forms in the order %s, by hand and shown by thầy Giang with either hint', (key) => {
+  const h = person('Tầm', 120000);
+  walk(h);
+  const lesson = lessonFor(h, 'own:' + key),
+    order = [...key].map(Number);
+  expect(lesson).toEqual({ v: 1, form: 3, tip: 0, loan: 'base', key: 'own', order });
+  expect(validLesson(h, lesson)).toBe(true);
+  const r = new Practice(lesson, player('a', h), 14000),
+    steps: number[] = [],
+    step = r.step.bind(r);
+  r.step = () => {
+    if (steps.at(-1) !== r.view().step) steps.push(r.view().step);
+    return step();
+  };
+  expect(solve(r)).toBe(true);
+  expect(steps).toEqual(order);
+  for (const beat of [plain, styles.slow, styles.fast]) expect(solves(lesson, beat)).toBe(true);
+  // Without a timing of his own in it, the teacher shows this very order.
+  const show = new Practice(lesson, player('a', h), 14000, true),
+    seen: number[] = [];
+  while (!show.shown) {
+    if (seen.at(-1) !== show.view().step) seen.push(show.view().step);
+    show.step();
+  }
+  expect(seen).toEqual(order);
+});
+it('asks for Quy Chân and the old road in three circumstances first, and for no road without the arts', () => {
+  const h = person('Tầm', 120000),
+    b = h.journey!.arts!;
+  expect(unjoined(person('Tầm', 107999))).toBe('Cần Quy Chân');
+  expect(() => lessonFor(h, 'own:201')).toThrow('ba hoàn cảnh');
+  walk(h);
+  expect(unjoined(h)).toBeUndefined();
+  b.ways = [0];
+  expect(unjoined(h)).toContain('ba hoàn cảnh');
+  unlock(h, ['realm', 'teaching'], 0);
+  expect(unjoined(h)).toBeUndefined();
+  for (const odd of ['own:', 'own:01', 'own:011', 'own:013', 'own:0120', 'own:012:0', 'answer:201', 'own'])
+    expect(() => lessonFor(h, odd), odd).toThrow();
+  const lesson = lessonFor(h, 'own:201');
+  for (const order of [undefined, [0, 1], [0, 0, 1], [2, 0, 3], '201' as never])
+    expect(validLesson(h, { ...lesson, order }), String(order)).toBe(false);
+  expect(validLesson(h, { ...lesson, key: 'npc', form: 0 })).toBe(false);
+  expect(orderOf('201')).toEqual([2, 0, 1]);
+});
+it('keeps an own version of each order beside the records of thầy Giang, and shows it under the own name', () => {
+  const { dojo, hero, learn } = yard(['a', 120000]),
+    s = hero('a').journey!.school!;
+  walk(hero('a'));
+  learn('a', '3');
+  const before = structuredClone({ best: s.best, beats: s.beats, inscriptions: s.inscriptions });
+  const { ticks } = learn('a', 'own:201', styles.slow);
+  expect(s.own).toEqual({ '201': { ticks, beat: expect.objectContaining({ guard: 0, side: 5 }) } });
+  expect(s).toMatchObject(before);
+  // A slower way changes nothing, a faster one takes both the time and the timing.
+  const lesson = lessonFor(hero('a'), 'own:201');
+  solveLesson(hero('a'), { id: 'a', attempt: 'x', lesson, ticks: ticks + 1, beat: plain });
+  expect(s.own!['201']!.ticks).toBe(ticks);
+  expect(s.own!['201']!.beat).not.toEqual(plain);
+  learn('a', 'own:201', styles.fast);
+  expect(s.own!['201']!.beat).toMatchObject({ guard: 7, dash: 3 });
+  learn('a', 'own:120');
+  expect(Object.keys(s.own!).sort()).toEqual(['120', '201']);
+  dojo.start('a', 'show:own:201');
+  expect(given(dojo, 'a')!.view()).toMatchObject({ demo: true, by: 'a', step: 2 });
+  dojo.stop('a');
+  dojo.start('a', 'show:own:210');
+  expect(given(dojo, 'a')!.actor.name).toBe('Thầy Giang');
+  dojo.stop('a');
+  expect(() => dojo.start('a', 'show:answer:201')).toThrow('Chưa có lời đáp');
+});
+it('sends an own order to a pupil and keeps the answer until the pupil takes it back', () => {
+  const { dojo, hero, learn, act } = yard(['a', 120000], ['b', 0], ['c', 0]),
+    own = () => hero('a').journey!.school!.own!['201']!;
+  walk(hero('a'));
+  expect(() => act('a', 'invite:b:201:0')).toThrow('Cần tự giải bài');
+  learn('a', 'own:201');
+  for (const odd of ['01', '011', '2010', '4', '-1', '']) expect(() => act('a', 'invite:b:' + odd + ':0')).toThrow();
+  expect(act('a', 'invite:b:201:1')).toBe('Đã gửi bài tự ghép');
+  act('b', 'accept:a');
+  const letter = hero('b').journey!.school!.received!;
+  expect(letter.lesson).toMatchObject({ form: 3, tip: 1, order: [2, 0, 1], beat: { guard: 3 } });
+  dojo.start('b', 'show:letter');
+  expect(given(dojo, 'b')!.view()).toMatchObject({ by: 'a', step: 2 });
+  dojo.stop('b');
+  // The pupil needs neither the realm nor the road, and his record of Tam thức is another matter.
+  learn('b', 'letter', { ...styles.slow, guard: 2 });
+  expect(hero('b').journey!.school).toMatchObject({ best: [null, null, null, null], inscriptions: [] });
+  expect(own().answer).toBeUndefined();
+  act('b', 'reply:a');
+  const answer = own().answer!;
+  expect(answer).toMatchObject({ peer: { id: 'b', name: 'b' }, ticks: letter.solved, beat: { guard: 2, side: 5 } });
+  // The place for the next pupil is free, and what this one answered stays beside the own version.
+  act('a', 'remove:b');
+  expect(own().answer).toEqual(answer);
+  dojo.start('a', 'show:answer:201');
+  expect(given(dojo, 'a')!.view()).toMatchObject({ by: 'b', step: 2 });
+  dojo.stop('a');
+  act('a', 'invite:c:201:0');
+  act('c', 'remove:a');
+  expect(own().answer).toEqual(answer);
+  act('a', 'invite:b:201:0');
+  act('b', 'remove:a');
+  expect(own().answer).toBeUndefined();
+  expect(own().ticks).toBeGreaterThan(0);
+});
+it('keeps the letters of the release before, which know one digit and no order', () => {
+  const { hero, learn, act } = yard(['a', 120000], ['b', 0]);
+  learn('a', '3');
+  act('a', 'invite:b:3:0');
+  const { lesson } = hero('b').journey!.school!.received!;
+  expect(Object.keys(lesson).sort()).toEqual(['beat', 'form', 'key', 'loan', 'tip', 'v']);
+  expect(named(lesson)).toBe('Tam thức');
+  act('b', 'accept:a');
+  learn('b', 'letter');
+  act('b', 'reply:a');
+  expect(hero('b').journey!.school!.best[3]).toBeGreaterThan(0);
+  expect(hero('a').journey!.school!.own).toBeUndefined();
 });
 it.skipIf(!process.env.WORLD_TEST_DB)('persists the same result once even if a practice worker retries', () =>
   isolated(async (current, reopen, admin) => {

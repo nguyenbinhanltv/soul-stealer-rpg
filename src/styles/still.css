@@ -15,7 +15,7 @@
   .slot__blade,
   .button::after,
   .choice__option::after,
-  .tool::after,
+  .tool[aria-pressed]::after,
   .thumb--volley .icon,
   .wheel-prompt {
     transition: none;

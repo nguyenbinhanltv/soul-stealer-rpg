@@ -54,13 +54,18 @@ export const forkRegion: OpenRegion = (boot, emit, lost) =>
     let serial = 0,
       ready = false,
       end = false,
-      heartbeat = Date.now();
+      heartbeat = Date.now(),
+      looked = heartbeat;
     const pending = new Map<
       number,
       { resolve: (result: Positions) => void; reject: (err: unknown) => void; timer: NodeJS.Timeout }
     >();
     const watchdog = setInterval(() => {
-      if (Date.now() - heartbeat > 5000) close(true);
+      const now = Date.now();
+      // This process stood still itself, and what the region sent meanwhile is read only after this.
+      if (now - looked > 3000) heartbeat = now;
+      looked = now;
+      if (now - heartbeat > 5000) close(true);
     }, 1000);
     function close(unexpected: boolean) {
       if (end) return;

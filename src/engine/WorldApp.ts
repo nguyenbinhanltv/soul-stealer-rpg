@@ -119,7 +119,9 @@ export class WorldApp {
         if (this.sendControls(x, z, key.slash, performance.now())) this.slashing = true;
       },
       onDebug: () => {},
-      onPicture: () => {},
+      // No picture is taken here, and nobody can give this key to anything else.
+      onPicture: () => shortcut('second'),
+      onSecond: () => shortcut('second'),
       onLook: () => {},
       onBiome: () => {},
     });

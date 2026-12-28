@@ -20,27 +20,29 @@ import { marks } from '../world/shore';
 import { vowed } from '../world/runs';
 import { Button } from './parts/Button';
 import { Choice } from './parts/Choice';
+import { Confirm, useAsk } from './parts/Confirm';
+import { pressing } from './pending';
 import type { AdventureProps } from './WorldAdventure';
 
 const tabs = ['Chuyện bến', 'Việc lặp', 'Hồi tưởng'].map((t) => ({ name: t, value: t, content: t }));
-export function WorldStory({ hero: h, frame, self, send, track, open }: AdventureProps) {
+export function WorldStory({ hero: h, frame, self, send, track, open, busy, sending }: AdventureProps) {
   const v = voiceOf(h);
   const s = h.journey!.story;
   const [tab, set] = useState(s.pinned.startsWith('work') ? 'Việc lặp' : 'Chuyện bến');
   const [memory, review] = useState(-1);
   const [alternative, other] = useState(false);
-  const [confirm, ask] = useState('');
   const point = { ...self, area: frame.area };
   const at = (target: PointOfInterest) => meet(target, point) && !frame.dead && !frame.combat;
-  const act = (arg: string) => send('path:story:' + arg);
+  const own = pressing(send, sending, 'path:story:');
   const n = chapterOf(s),
     part = journal[n],
     goal = storyGoal(h);
+  const [asked, ask, sent] = useAsk(frame, () => [n, s.oath, !!part && at(part.stop)], busy);
   function pin(key: string, target: PointOfInterest) {
     const id = target.area === frame.area ? target.id : 'ferry';
     return (
       <div className="world-row">
-        <Button aria-pressed={s.pinned === key} onClick={() => act('pin:' + (s.pinned === key ? 'off' : key))}>
+        <Button aria-pressed={s.pinned === key} {...own('pin:' + (s.pinned === key ? 'off' : key))}>
           {s.pinned === key ? 'Bỏ theo dõi' : 'Theo đuổi'}
         </Button>
         {!at(target) && <Button onClick={() => track(id)}>Ghim {marks(frame.area)[id].label}</Button>}
@@ -48,29 +50,25 @@ export function WorldStory({ hero: h, frame, self, send, track, open }: Adventur
     );
   }
   function decision(labels: string[], keys: string[]) {
-    const k = keys.indexOf(confirm);
+    const k = keys.indexOf(asked);
     if (k >= 0)
       return (
-        <>
+        <Confirm
+          label="Xác nhận"
+          busy={busy}
+          onConfirm={() => {
+            sent();
+            send('path:story:' + asked);
+          }}
+          onCancel={() => ask('')}
+        >
           <p>{labels[k]} · Sau khi chọn có thể xem lại nhánh kia trong Hồi tưởng.</p>
-          <div className="world-row">
-            <Button
-              primary
-              onClick={() => {
-                act(confirm);
-                ask('');
-              }}
-            >
-              Xác nhận
-            </Button>
-            <Button onClick={() => ask('')}>Xem lại</Button>
-          </div>
-        </>
+        </Confirm>
       );
     return (
       <div className="world-row">
         {labels.map((t, i) => (
-          <Button key={t} onClick={() => ask(keys[i])}>
+          <Button key={t} disabled={busy} onClick={() => ask(keys[i])}>
             {t}
           </Button>
         ))}
@@ -118,8 +116,8 @@ export function WorldStory({ hero: h, frame, self, send, track, open }: Adventur
                   </p>
                   {n === 0 && (
                     <p>
-                      Ta cần một bấc khô. Ở bãi cuối gần cầu, chặt tre đổ vào quái hoặc dụ Thạch quỷ nện sát cây. Hạ quái tại
-                      bãi để nhặt ba đốt.
+                      Ta cần một bấc khô. Ở bãi cuối gần cầu, {v('chặt tre')} đổ vào quái hoặc dụ Thạch quỷ nện sát cây.
+                      Hạ quái tại bãi để nhặt ba đốt.
                     </p>
                   )}
                   {reading(s) && (
@@ -147,7 +145,7 @@ export function WorldStory({ hero: h, frame, self, send, track, open }: Adventur
                     <div key={i} className="world-recipe">
                       <p>{journal[i].side.text}</p>
                       {at(journal[i].side) ? (
-                        <Button onClick={() => act('side:' + i)}>Hoàn tất</Button>
+                        <Button {...own('side:' + i)}>Hoàn tất</Button>
                       ) : (
                         pin('side' + i, journal[i].side)
                       )}
@@ -179,7 +177,7 @@ export function WorldStory({ hero: h, frame, self, send, track, open }: Adventur
                   {next ? 'Còn ' + next.left + ' lần tới ' + next.name : 'Đã đủ nét'}
                 </p>
                 {ready && at(target) ? (
-                  <Button primary onClick={() => act('work:' + i + ':' + s.records[i])}>
+                  <Button primary {...own('work:' + i + ':' + s.records[i])}>
                     Nhận dấu khắc
                   </Button>
                 ) : (

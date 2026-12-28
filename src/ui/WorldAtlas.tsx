@@ -12,6 +12,8 @@ type Props = {
   actors: Pose[];
   team?: Extract<Reply, { op: 'team' }>;
   ping?: Signal;
+  /** The points of the pinned job in this region, with the time left where one rests. */
+  job?: { id: string; left: string }[];
   select: (id: string) => void;
 };
 const shift = (p: Point) => 'translate(' + p.x + ' ' + p.z + ')';
@@ -116,15 +118,17 @@ export function nearest(points: Record<string, Point>, at: Point, reach: number)
   return found;
 }
 
-export function Atlas({ frame: f, self, actors, goal, team, ping, select }: Props) {
+export function Atlas({ frame: f, self, actors, goal, team, ping, job = [], select }: Props) {
   const lake = f.area === 'lake';
   const points = marks(f.area);
   const active = points[goal];
   const shown = Object.entries(points).filter(
-    ([id]) => labels[id] && (id === goal || !(lake && id === (f.winter ? 'crossing' : 'ice'))),
+    ([id]) =>
+      labels[id] && (id === goal || job.some((j) => j.id === id) || !(lake && id === (f.winter ? 'crossing' : 'ice'))),
   );
   function touch(e: MouseEvent<SVGSVGElement>) {
-    const label = e.target instanceof SVGTextElement && e.target.closest<SVGElement>('[data-mark]');
+    const label =
+      e.target instanceof SVGElement && e.target.closest('text, [data-job]')?.closest<SVGElement>('[data-mark]');
     const grid = e.currentTarget.getScreenCTM();
     if (label) return select(label.dataset.mark!);
     if (!grid) return;
@@ -155,9 +159,7 @@ export function Atlas({ frame: f, self, actors, goal, team, ping, select }: Prop
           const id = 'camp' + i;
           return (
             <g className="world-atlas__point" key={id} data-mark={id} transform={shift(c)}>
-              <title>
-                {points[id].label} · {campStatus(f, i)}{f.areaPreview && trailHint(i) ? ' · ' + trailHint(i) : ''}
-              </title>
+              <title>{points[id].label + ' · ' + campStatus(f, i) + (f.areaPreview && trailHint(i) ? ' · ' + trailHint(i) : '')}</title>
               <circle r="10" fill="transparent" />
               <path
                 d="M0 -4L4 0L0 4L-4 0Z"
@@ -194,6 +196,22 @@ export function Atlas({ frame: f, self, actors, goal, team, ping, select }: Prop
           </g>
         );
       })}
+      {job.map(({ id, left }) => (
+        <g className="world-atlas__point" key={id} data-job={id} data-mark={id} transform={shift(points[id])}>
+          <title>{points[id].label + (id === 'forge' ? '' : left ? ' · Còn ' + left : ' · Thu được')}</title>
+          <path
+            d="M7 -3V-14L16 -11L7 -8"
+            fill={left ? 'rgb(var(--ink))' : 'currentColor'}
+            stroke="currentColor"
+            strokeWidth="1.3"
+            strokeLinejoin="round"
+          />
+          {/* The forge has no sign of its own on the map. */}
+          <text x="18" y="-7">
+            {left || (id === 'forge' && points.forge.label)}
+          </text>
+        </g>
+      ))}
       <g pointerEvents="none">
         {active && (
           <path

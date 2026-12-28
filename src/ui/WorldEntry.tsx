@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import '../styles/world.css';
 import { enterLandscape, leaveLandscape } from '../engine/landscape';
 import type { Calling } from '../world/callings';
+import { xpText } from '../world/progression';
 import { greeting } from '../world/voice';
 import { VERSION } from '../world/protocol';
 import { eraseDays } from '../world/rules';
@@ -72,7 +73,7 @@ type Account = {
   note?: string;
 };
 function summary(player: Traveler) {
-  return [player.name, player.rank, player.xp + ' tu vi', player.area === 'lake' ? 'Băng Hồ' : 'Bến Đèn']
+  return [player.name, player.rank, xpText(player.xp) + ' tu vi', player.area === 'lake' ? 'Băng Hồ' : 'Bến Đèn']
     .filter(Boolean)
     .join(' · ');
 }

@@ -29,7 +29,7 @@ function softened(hero: Hero, stats: ReturnType<typeof resolveHero>) {
 export function compareGear(before: Hero, after: Hero) {
   const a = resolveHero(before), b = resolveHero(after);
   const changes: [string, number, number][] = [];
-  const effects: string[] = [], cost: string[] = [];
+  const effects: string[] = [];
   const soft = softened(after, b);
   for (const key of fields) {
     if (round(a[key]) === round(b[key])) continue;
@@ -46,11 +46,16 @@ export function compareGear(before: Hero, after: Hero) {
   }
   if (a.gear.light !== b.gear.light) effects.push(b.gear.light ? engravings.light : 'Gỡ Nhẹ chân');
   if (before.style !== after.style && !changes.length) effects.push('Chỉ đổi hình');
+  return { changes, effects, cost: gearCost(before, after) };
+}
+
+export function gearCost(before: Hero, after: Hero) {
+  const cost: string[] = [];
   if (before.ash > after.ash) cost.push((before.ash - after.ash) + ' tro');
   if (before.seals > after.seals) cost.push((before.seals - after.seals) + ' ấn');
   const petals = (before.bag?.petals ?? 0) - (after.bag?.petals ?? 0);
   if (petals > 0) cost.push(petals + ' cánh hoa');
-  return { changes, effects, cost };
+  return cost;
 }
 
 export function gearLabel(h: Hero) {

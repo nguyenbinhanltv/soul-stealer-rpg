@@ -5,7 +5,15 @@ import type { Fighter } from '../../src/world/hits';
 import { neutral, HZ, key } from '../../src/world/protocol';
 import { court } from '../../src/world/runs';
 import { distance, offset, toward, type Point } from '../../src/world/shore';
-import { ringCenter, ringRadius, type Banner, type Side, type Match, type DuelView } from '../../src/world/versus';
+import {
+  ringCenter,
+  ringRadius,
+  warTimes,
+  type Banner,
+  type Side,
+  type Match,
+  type DuelView,
+} from '../../src/world/versus';
 import { Zone } from '../../src/world/zone';
 import { threatened } from '../../src/world/telegraph';
 import { PLAYER } from '../../src/game/config';
@@ -37,7 +45,16 @@ export type Entrant = {
 const alive = (p: Fighter) => p.hp > 0 && !p.dead;
 export class Spar {
   readonly z: Zone;
+  /** Who is on the field now. */
   readonly fighters = new Map<string, Contender>();
+  /** Who began, in the order of the list of a war. */
+  private readonly starters: Contender[];
+  private readonly entered: Contender[] = [];
+  /** Starters who were gone before the break, while their place waits for the substitute. */
+  private readonly gone: [string | undefined, string | undefined] = [undefined, undefined];
+  private readonly lost: string[] = [];
+  /** The break of a war, in ticks. A duel has none. */
+  readonly pause?: { from: number; until: number };
   readonly begins: number;
   readonly center: Point;
   readonly score: [number, number] = [0, 0];
@@ -61,33 +78,86 @@ export class Spar {
     };
     z.t = tick;
     this.begins = tick + 5 * HZ;
-    this.end = this.begins + (banner ? 600 : 120) * HZ;
+    this.end = this.begins + (banner ? 2 * warTimes.half + warTimes.rest : 120) * HZ;
+    if (banner) {
+      const from = this.begins + warTimes.half * HZ;
+      this.pause = { from, until: from + warTimes.rest * HZ };
+    }
     this.center = banner ? court : ringCenter;
-    members.forEach((a, i) => {
-      const side: Side = i < (banner ? 2 : 1) ? 0 : 1;
-      const h = freshHero(a.name);
-      h.presets[0].pair = [a.blade, 'slash'];
-      const p = z.join(a.id, h, this.spawn(side, banner ? i % 2 : 0));
-      p.hp = p.max = 300;
-      p.auto = a.auto;
-      p.session = a.session;
-      p.calling = a.calling ?? 'sword';
-      // Seen, but worth nothing here.
-      p.weapon = a.weapon ?? p.weapon;
-      p.face = side ? -Math.PI / 2 : Math.PI / 2;
-      this.fighters.set(a.id, {
-        p,
-        blade: a.blade,
-        touch: a.touch,
-        side,
-        cast: false,
-        target: '',
-        shield: 0,
-        dash: { x: 0, z: 0 },
-        lastHit: 0,
-        joined: false,
-      });
-    });
+    this.starters = members.map((a, i) => this.enter(a, i < (banner ? 2 : 1) ? 0 : 1, banner ? i % 2 : 0));
+  }
+  private enter(a: Entrant, side: Side, k: number) {
+    const h = freshHero(a.name);
+    h.presets[0].pair = [a.blade, 'slash'];
+    const p = this.z.join(a.id, h, this.spawn(side, k));
+    p.hp = p.max = 300;
+    p.auto = a.auto;
+    p.session = a.session;
+    p.calling = a.calling ?? 'sword';
+    // Seen, but worth nothing here.
+    p.weapon = a.weapon ?? p.weapon;
+    p.face = side ? -Math.PI / 2 : Math.PI / 2;
+    const f: Contender = {
+      p,
+      blade: a.blade,
+      touch: a.touch,
+      side,
+      cast: false,
+      target: '',
+      shield: 0,
+      dash: { x: 0, z: 0 },
+      lastHit: 0,
+      joined: false,
+    };
+    this.fighters.set(a.id, f);
+    return f;
+  }
+  get resting() {
+    return !!this.pause && this.z.t > this.pause.from && this.z.t < this.pause.until;
+  }
+  /** Who came in for this side, if anybody has. */
+  relief(side: Side) {
+    return this.entered.find((a) => a.side === side);
+  }
+  vacant(side: Side) {
+    return !!this.gone[side];
+  }
+  /** The last moment to bring somebody in. */
+  get closing() {
+    return this.resting && this.z.t + 1 === this.pause!.until;
+  }
+  private take(id: string) {
+    this.fade(this.fighters.get(id)!);
+    this.fighters.delete(id);
+    this.z.remove(id);
+  }
+  /** Somebody will not come back. Until the break is over their place waits, if a substitute is signed for the side and
+   * nobody else of it is missing. Otherwise it is a concession. */
+  lose(id: string) {
+    const a = this.fighters.get(id);
+    if (
+      !a ||
+      !this.pause ||
+      this.z.t < this.begins ||
+      this.z.t >= this.pause.until ||
+      !this.banner?.subs?.[a.side] ||
+      this.relief(a.side) ||
+      this.gone[a.side]
+    )
+      return this.retire(id);
+    this.gone[a.side] = id;
+    this.lost.push(id);
+    this.take(id);
+  }
+  /** The substitute comes in, for a place that is empty or for `out`. */
+  relieve(a: Entrant, side: Side, out?: string) {
+    const left = this.gone[side] ?? out;
+    if (!this.resting || !left || this.relief(side)) return false;
+    const k = this.starters.findIndex((f) => f.p.id === left) % 2;
+    if (this.gone[side]) this.gone[side] = undefined;
+    else this.take(left);
+    this.entered.push(this.enter(a, side, k));
+    return true;
   }
   private spawn(side: Side, k: number) {
     return {
@@ -108,6 +178,8 @@ export class Spar {
   view(id: string): DuelView {
     const f = this.fighters.get(id)!,
       t = this.z.t;
+    // The time left to play, without the break.
+    const ahead = this.pause ? Math.max(0, this.pause.until - Math.max(t, this.pause.from)) : 0;
     return {
       id: this.id,
       war: !!this.banner,
@@ -115,11 +187,12 @@ export class Spar {
       opponents: [...this.fighters.values()].filter((a) => a.side !== f.side).map((a) => a.p.id),
       score: this.score,
       side: f.side,
-      count: Math.max(0, Math.ceil((this.begins - t) / HZ)),
-      left: Math.max(0, Math.ceil((this.end - t) / HZ)),
+      count: Math.max(0, Math.ceil(((this.resting ? this.pause!.until : this.begins) - t) / HZ)),
+      left: Math.max(0, Math.ceil((this.end - t - ahead) / HZ)),
       protection: Math.max(0, Math.ceil((f.shield - t) / HZ)),
       lights: this.lights(),
       respawn: Math.max(0, Math.ceil((f.p.dead - t) / HZ)),
+      rest: this.resting ? { gone: this.starters.find((a) => a.p.id === this.gone[f.side])?.p.name } : undefined,
     };
   }
   /** Before the count ends nothing is at stake. After that, whoever leaves gives the match to the other side,
@@ -134,7 +207,7 @@ export class Spar {
   }
   private finish(winner: Side | null, forfeited?: string) {
     if (this.aborted || this.result) return;
-    const members = [...this.fighters.values()];
+    const members = this.starters;
     if (!forfeited && !this.banner && !members.every((a) => a.joined)) {
       this.aborted = true;
       return;
@@ -152,9 +225,46 @@ export class Spar {
       score: this.score,
       winner,
       forfeited,
-      duration: Math.floor((this.z.t - this.begins) / HZ),
+      ...(this.entered.length && {
+        subs: this.entered.map(({ p: { id, name, calling }, side }) => ({
+          ...{ id, name, side },
+          ...(calling !== 'sword' && { calling }),
+        })),
+      }),
+      ...(this.lost.length && { lost: this.lost }),
+      duration: Math.floor((this.z.t - this.begins - this.rested()) / HZ),
       objectives: this.objectives,
     };
+  }
+  private rested() {
+    return this.pause ? Math.max(0, Math.min(this.z.t, this.pause.until) - this.pause.from) : 0;
+  }
+  /** Both sides go back to where they began, whole again. The score stays. */
+  private halt() {
+    for (const a of this.fighters.values()) {
+      const { p } = a,
+        k = this.starters.indexOf(a) % 2;
+      Object.assign(p, this.spawn(a.side, k), { hp: p.max, dead: 0, warn: 0, until: 0, endDash: 0, guard: 0 });
+      p.anim = 'idle';
+      p.face = a.side ? -Math.PI / 2 : Math.PI / 2;
+      this.fade(a);
+      a.cast = false;
+      a.target = '';
+      a.shield = 0;
+      this.z.urgent.add(p.id);
+    }
+  }
+  /** Nobody took the empty place. The side that is short concedes, and if both are, nobody has won. */
+  private resume() {
+    const [a, b] = this.gone;
+    if (a && b) this.aborted = true;
+    else if (a || b) this.finish(a ? 1 : 0, a ?? b);
+  }
+  /** Takes his circle off the ground. */
+  private fade(a: Contender) {
+    if (!a.ring) return;
+    this.z.emit('fade', a.ring, undefined, undefined, a.blade, a.p.id).by = 'seal';
+    a.ring = undefined;
   }
   /** Until it settles, a rush or a circle follows whom it is meant for. After that he can get out of its way. */
   private aim(a: Contender) {
@@ -164,11 +274,14 @@ export class Spar {
     if (!cast || calling === 'sword' || left < 0) return;
     const { far } = bouts[calling],
       settle = settles[calling],
-      b = this.fighters.get(a.target)!.p;
+      // Whoever has left the match in the meantime is looked for where he was last.
+      b = this.fighters.get(a.target)?.p;
     if (calling === 'seal') {
       if (left >= settle) {
-        p.face = toward(p, b);
-        p.radius = Math.min(far, distance(p, b));
+        if (b) {
+          p.face = toward(p, b);
+          p.radius = Math.min(far, distance(p, b));
+        }
         if (left > settle) return;
         a.ring = { ...offset(p, p.face, p.radius), gone: p.warn + 30 };
         p.anim = 'inscribe';
@@ -180,8 +293,10 @@ export class Spar {
       return;
     }
     if (left >= settle) {
-      p.face = toward(p, b);
-      p.radius = Math.min(far, Math.max(0, distance(p, b) - rush.gap)) + palm;
+      if (b) {
+        p.face = toward(p, b);
+        p.radius = Math.min(far, Math.max(0, distance(p, b) - rush.gap)) + palm;
+      }
       if (left > settle) return;
       p.anim = 'rush';
       this.z.emit('rush', p, undefined, offset(p, p.face, p.radius - palm));
@@ -208,7 +323,7 @@ export class Spar {
     if (!p.session || t - p.lastInput > 15) p.input = neutral();
     const { keys, x, z: dz } = p.input;
     p.input.keys = 0;
-    if (t < this.begins) return;
+    if (t < this.begins || this.resting) return;
     if (keys & key.auto) p.auto = !p.auto;
     const foes = [...this.fighters.values()]
       .filter((b) => b.side !== a.side && alive(b.p))
@@ -282,16 +397,15 @@ export class Spar {
     const { z } = this,
       t = ++z.t;
     z.urgent.clear();
+    if (t === this.pause?.until) this.resume();
+    if (this.result || this.aborted) return;
     for (const a of this.fighters.values()) this.prepare(a);
-    if (t < this.begins || this.result || this.aborted) return;
+    if (t < this.begins || this.result || this.aborted || this.resting) return;
     const damage = new Map<Contender, number>();
     for (const a of this.fighters.values()) {
       const { p, ring } = a;
       // Whoever turns to a guard or a dash gives up the circle he was drawing.
-      if (ring && (t >= ring.gone || !alive(p) || (p.warn < t && t < ring.gone - 30))) {
-        z.emit('fade', ring, undefined, undefined, a.blade, p.id).by = 'seal';
-        a.ring = undefined;
-      }
+      if (ring && (t >= ring.gone || !alive(p) || (p.warn < t && t < ring.gone - 30))) this.fade(a);
       if (p.warn !== t || !alive(p)) continue;
       const struck = [...this.fighters.values()].filter(
         (b) =>
@@ -343,16 +457,17 @@ export class Spar {
       if (t >= this.end || a.some((f) => !f.p.hp))
         this.finish(this.score[0] === this.score[1] ? null : this.score[0] > this.score[1] ? 0 : 1);
     } else {
-      if (t > this.begins && (t - this.begins) % (10 * HZ) === 0)
+      if (t > this.begins && t !== this.pause!.until && (t - this.begins) % (10 * HZ) === 0)
         for (const l of this.lights())
           if (l.owner !== null) {
             this.score[l.owner]++;
             this.objectives[l.owner]++;
           }
+      if (t === this.pause!.from) this.halt();
       if (t >= this.end) {
         if (!this.extra && this.score[0] === this.score[1]) {
           this.extra = true;
-          this.end = t + 60 * HZ;
+          this.end = t + warTimes.extra * HZ;
         } else this.finish(this.score[0] === this.score[1] ? null : this.score[0] > this.score[1] ? 0 : 1);
       }
     }

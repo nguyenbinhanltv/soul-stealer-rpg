@@ -2,9 +2,10 @@ import pg from 'pg';
 import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { it, expect } from 'vitest';
+import { it, expect, vi } from 'vitest';
 import { WorldStore, initial } from '../../server/world/store';
 import { digest } from '../../server/world/accounts';
+import { Reader } from '../../server/world/books';
 import { craft } from '../../src/world/build';
 import { emptyGate, type Settlement, Zone } from '../../src/world/zone';
 import { Region } from '../../server/world/region';
@@ -19,6 +20,43 @@ async function address(admin: pg.Client) {
   dsn.searchParams.set('options', '-c search_path=' + rows[0].name);
   return dsn.href;
 }
+it.skipIf(!url)('never lets PostgreSQL compile a query, on the connection that saves and on the one that reads', () =>
+  isolated(async (current, _reopen, admin) => {
+    const jit = async (db: pg.Client) => (await db.query('SHOW jit')).rows[0].jit;
+    expect(await jit(current()['db'])).toBe('off');
+    expect(await new Reader(await address(admin)).read(jit)).toBe('off');
+  }),
+);
+it.skipIf(!url)('ends the clearing of the minute before it closes, whichever step the end comes in', () =>
+  isolated(async (current, reopen, admin) => {
+    const blocked = async () => {
+      const { processID: pid } = current()['db'] as unknown as { processID: number };
+      // What a transaction has seen of the others stays the same until it asks for a new look.
+      await admin.query('SELECT pg_stat_clear_snapshot()');
+      const { rows } = await admin.query('SELECT wait_event_type AS on FROM pg_stat_activity WHERE pid=$1', [pid]);
+      expect(rows).toEqual([{ on: 'Lock' }]);
+    };
+    const { id } = await current().lookup(await current().create('Thiều'));
+    // The first step looks for who is due, the second one erases them, the third clears journals, here with nobody due.
+    for (const table of ['world_character', 'world_hall', 'world_access']) {
+      if (table !== 'world_access') {
+        await current().erase(id);
+        await admin.query("UPDATE world_character SET erase_at=now()-interval '1 minute'");
+      }
+      await admin.query('BEGIN; LOCK TABLE ' + table);
+      const clearing = current().maintain();
+      await vi.waitFor(blocked, 3000);
+      const closing = reopen();
+      await new Promise((r) => setTimeout(r, 50));
+      await admin.query('COMMIT');
+      expect(await clearing).toEqual([]);
+      await closing;
+      const { rows } = await admin.query('SELECT erase_at FROM world_character');
+      // Whoever was chosen is erased as well. Otherwise it would have to wait for another day.
+      expect(rows).toEqual([{ erase_at: null }]);
+    }
+  }),
+);
 it.skipIf(!url)('isolated PostgreSQL · reconnect, restart, rollback, replay, two tabs and stale zone leases', async () => {
   const admin = new pg.Client({ connectionString: url });
   const schema = 'fixture_' + randomUUID().replaceAll('-', '');

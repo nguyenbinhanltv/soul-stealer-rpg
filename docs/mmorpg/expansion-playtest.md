@@ -9,7 +9,7 @@
 | 12 người mới, từ lần đầu vào Bến Đèn | chưa có số liệu |
 | Ngày 1, 7, 30, 90, 180 | chưa có số liệu, chưa mốc nào bắt đầu tính |
 | iPhone và Android thật | chưa có số liệu |
-| Đăng nhập với nhà cung cấp thật | chưa có số liệu |
+| Đăng nhập với nhà cung cấp thật | 28/12: chủ dự án đăng nhập bằng Google và chơi được. Chưa thử máy thứ hai, chưa thử xóa kiếm sĩ bằng tài khoản thật |
 | Trận đấu, bang và chợ giữa người thật | chưa có số liệu |
 | Sức chứa trên bốn chỗ mỗi vùng | chưa có số liệu, phép đo tải đang dừng theo yêu cầu |
 
@@ -20,15 +20,15 @@
 
 | Mỗi ngày | Nội Kình | Minh Tâm | Quy Chân | Hai món +9 | Buổi không có mốc mới | Chuỗi buổi như vậy dài nhất, trung vị / phân vị 90 | Tro kiếm / tiêu |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 10 phút | ngày 85 | ngày 222 | chưa tới | chưa đủ | 62% | 10 / 12 | 13.855 / 7.455 |
-| 20 phút | ngày 44 | ngày 112 | ngày 342 | ngày 234 | 53% | 9 / 10 | 27.800 / 16.719 |
-| 40 phút | ngày 23 | ngày 58 | ngày 173 | ngày 119 | 41% | 4 / 5 | 55.997 / 38.451 |
-| 60 phút | ngày 16 | ngày 40 | ngày 119 | ngày 82 | 28% | 3 / 4 | 83.542 / 38.541 |
-| 40 phút, năm ngày một tuần | ngày 31 | ngày 81 | ngày 242 | ngày 165 | 34% | 4 / 5 | 39.826 / 38.451 |
-| 40 phút, bãi đông và luôn hụt cổng | ngày 34 | ngày 87 | ngày 263 | ngày 181 | 50% | 7 / 7 | 37.548 / 35.451 |
-| 40 phút, nghỉ từ ngày 31 đến 60 | ngày 23 | ngày 88 | ngày 204 | ngày 149 | 40% | 5 / 5 | 51.235 / 38.451 |
+| 10 phút | ngày 84 | ngày 221 | chưa tới | chưa đủ | 58% | 8 / 10 | 14.019 / 7.320 |
+| 20 phút | ngày 44 | ngày 112 | ngày 343 | ngày 234 | 52% | 10 / 11 | 27.893 / 16.449 |
+| 40 phút | ngày 23 | ngày 58 | ngày 174 | ngày 119 | 40% | 4 / 5 | 57.068 / 38.196 |
+| 60 phút | ngày 16 | ngày 39 | ngày 119 | ngày 81 | 27% | 3 / 4 | 84.954 / 38.241 |
+| 40 phút, năm ngày một tuần | ngày 32 | ngày 80 | ngày 241 | ngày 164 | 34% | 5 / 5 | 40.546 / 38.196 |
+| 40 phút, bãi đông và luôn hụt cổng | ngày 34 | ngày 86 | ngày 263 | ngày 180 | 49% | 8 / 9 | 38.334 / 38.196 |
+| 40 phút, nghỉ từ ngày 31 đến 60 | ngày 23 | ngày 88 | ngày 204 | ngày 149 | 38% | 4 / 5 | 52.186 / 38.196 |
 
-Chạy ngày 28/12 trên mã cuối của nhánh. Chuỗi dài nhất trong cả 20 lượt là 18, 11, 5 và 4 buổi ở bốn nhịp đầu. Bài mô phỏng báo lỗi khi vượt 20, 13, 7 và 6.
+Chạy lại ngày 28/12 trên bản cuối của nhánh `codex/world-open-criteria`, sau khi gộp ba lớp. Chuỗi dài nhất trong cả 20 lượt là 12, 11, 5 và 4 buổi ở bốn nhịp đầu. Bài mô phỏng báo lỗi khi vượt 14, 13, 7 và 6. Mô phỏng giả định một nửa số lần đưa đèn qua trúc thành công, chưa ai đo. Riêng việc sửa mô phỏng cho khớp luật đã đưa nhịp 10 phút từ 62% xuống 61%.
 
 **Đọc ra được gì**
 
@@ -51,14 +51,14 @@ Chạy ngày 28/12 trên mã cuối của nhánh. Chuỗi dài nhất trong cả
 | Lò chìm | Hiểm | Mới | 4 | 111 · 142 | 964 | 187 |
 | Lò chìm | Hiểm | Đã rèn | 1 | 102 · 129 | 1.049 | 204 |
 | Lò chìm | Hiểm | Đã rèn | 4 | 97 · 121 | 1.108 | 215 |
-| Điện Vọng Chuông | Truyện | Mới | 1 | 77 · 137 · 112 | 741 | 154 |
-| Điện Vọng Chuông | Truyện | Mới | 4 | 72 · 92 · 104 | 888 | 185 |
-| Điện Vọng Chuông | Truyện | Đã rèn | 1 | 67 · 114 · 95 | 864 | 180 |
-| Điện Vọng Chuông | Truyện | Đã rèn | 4 | 61 · 78 · 87 | 1.037 | 216 |
-| Điện Vọng Chuông | Hiểm | Mới | 1 | 117 · 201 · 169 | 761 | 148 |
-| Điện Vọng Chuông | Hiểm | Mới | 4 | 109 · 139 · 158 | 904 | 176 |
-| Điện Vọng Chuông | Hiểm | Đã rèn | 1 | 99 · 170 · 143 | 892 | 173 |
-| Điện Vọng Chuông | Hiểm | Đã rèn | 4 | 91 · 117 · 131 | 1.071 | 208 |
+| Điện Vọng Chuông | Truyện | Mới | 1 | 79 · 137 · 112 | 736 | 153 |
+| Điện Vọng Chuông | Truyện | Mới | 4 | 73 · 92 · 105 | 882 | 184 |
+| Điện Vọng Chuông | Truyện | Đã rèn | 1 | 65 · 114 · 95 | 870 | 181 |
+| Điện Vọng Chuông | Truyện | Đã rèn | 4 | 63 · 78 · 89 | 1.020 | 213 |
+| Điện Vọng Chuông | Hiểm | Mới | 1 | 114 · 201 · 170 | 764 | 149 |
+| Điện Vọng Chuông | Hiểm | Mới | 4 | 106 · 139 · 160 | 906 | 176 |
+| Điện Vọng Chuông | Hiểm | Đã rèn | 1 | 98 · 170 · 143 | 894 | 174 |
+| Điện Vọng Chuông | Hiểm | Đã rèn | 4 | 90 · 117 · 136 | 1.059 | 206 |
 
 Tuyến săn nhanh nhất cho 1.020 tu vi mỗi giờ. Hàng cao nhất là 1.108, trên tuyến săn 8,6%, còn trong mức 10% của [kế hoạch cân bằng](expansion-balance.md). Tính riêng từng người gác, cao nhất là 1.116, nên bỏ điểm lưu để đánh lại một ải không lời hơn. Đi Điện Vọng Chuông một mình với đồ mới được 741, thấp hơn 27%. Người đi một mình đến đây vì truyện, không phải để cày.
 
@@ -94,20 +94,24 @@ Tất cả chạy trên Chromium hoặc WebKit của máy tính, màn hình cả
 | Phần | Bài kiểm tra |
 | --- | --- |
 | Võ cảnh | `world-realms` |
-| Lò rèn, xem trước và nâng món | `world-craft` |
+| Lò rèn, xem trước và nâng món | `world-craft`, giá và nút xác nhận cùng nằm trong màn 568×320 cả sau khi xoay |
+| Sở trường: bài bằng đòn thật, đưa đèn qua trúc, đi thử, cầu hẹp, người lái đò | `world-arts`, `world-depth` |
+| Đồ bày, vân kiếm, huy hiệu, tư thế trên thú | `world-looks` |
 | Tự săn, chạm để dừng, tổng kết chuyến | `world-hunt` |
 | Thú cưỡi và đường qua hồ | `world-pets` |
 | Phụ bản, tổ công khai, năm người gác | `world-runs`, `world-fights` |
 | Bang, chặn, báo cáo | `world-guild` |
 | Đấu tay đôi, cờ PvP | `world-versus`, `world-bouts` cho trận khác lớp |
-| Chiến bang từ ghi danh tới kết quả | `world-war` |
+| Chiến bang từ ghi danh tới kết quả | `world-war`, năm cửa sổ, hẹn, nhận lời, đăng ký, thay người và bỏ cuộc đều qua trang. Giờ hẹn được rút ngắn trong máy chủ thử |
 | Chợ, trao tay, đồ trang trí | `world-market` |
 | Truyền dạy | `world-teaching` |
 | Hồi tưởng, bến nhà | `world-heritage` |
-| Đăng nhập, liên kết, thu hồi thiết bị | `world-identity`, với máy cấp danh tính giả lập |
-| Xoay màn hình, cần di chuyển, chặn thiết bị cũ | `world-mobile`, `world-resume` |
-| Bố cục và so hình ảnh với sân hồ | `world-pages`, `world-compare`, `world-layout` |
+| Đăng nhập, liên kết, thu hồi thiết bị | `world-identity`, với máy cấp danh tính giả lập. Bấm nút tạo hai lần và làm mất câu trả lời, chỉ có một kiếm sĩ được tạo |
+| Xoay màn hình, cần di chuyển, chặn thiết bị cũ | `world-mobile`, `world-resume`. Có khóa ngang được chấp nhận, tai thỏ bốn phía và bàn phím ảo trên sáu ô nhập, tất cả là giả lập |
+| Bố cục và so hình ảnh với sân hồ | `world-pages`, `world-compare`, `world-layout`. `world-compare` còn mở cùng các trang trong bản đang chạy thật khi tắt mọi cờ và báo lỗi nếu có gì khác ngoài phần đã duyệt |
 | Máy yếu | `world-weak`, bằng cách làm chậm bộ xử lý của máy tính |
+| Phím đã đổi, tay cầm, giảm chuyển động, lời nhắn khi thủ lĩnh cảnh báo | `world-access`, tay cầm là giả lập. Khi có thủ lĩnh ở gần, lời nhắn bỏ nền tối để thấy được vùng sắp bị đánh. Trên màn nhỏ chữ vẫn có thể nằm trên một phần vùng ấy, bài thử chặn ở mức 30% |
+| Chọn lớp, Võ phu, Trận sư | `world-calling`, `world-fist`, `world-seal` |
 | Đường chơi cũ | `world-title`, `world-journey`, `world-gate`, `world-path`, `world-boarding`, `world-guide`, `world-salute`, `world-loadout`, `world-bamboo` |
 
 `world-pages` qua hết 20 cỡ màn giả lập trên mã ngày 28/12. `world-weak` giữ 60 khung hình mỗi giây khi làm chậm bộ xử lý 4 và 6 lần, cả khi tắt lẫn bật phần mở rộng. Chậm 20 lần thì còn 24–60. Phép đo này không làm chậm chip đồ họa và không nói gì về máy nóng lên.

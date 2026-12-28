@@ -58,10 +58,12 @@ it('does not melt a spare still worn in a different calling, even after reloadin
   expect(total(bench, 'blank')).toBe(old + 1);
 });
 
-it('leaves the original spare rule alone on an ordinary region', () => {
+it('keeps the shared equipment rule and its standard message on an ordinary region', () => {
   const { h, bench } = withCopy();
-  journeyCommand(h, { ...places.forge, area: 'shore' }, 'shop:melt:r1:2@1', 1);
-  expect(bench.items.some(i => i.id === 'r1')).toBe(false);
+  expect(() => journeyCommand(h, { ...places.forge, area: 'shore' }, 'shop:melt:r1:2@1', 1)).toThrow(
+    'Lớp khác còn đeo món này',
+  );
+  expect(bench.items.some(i => i.id === 'r1')).toBe(true);
 });
 
 it.each([true, false])('opens all three from 479 to 480 without changing costs, preview %s', preview => {

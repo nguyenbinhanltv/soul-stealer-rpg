@@ -3,6 +3,7 @@ import type { Site } from './journey';
 import { distance, marks, trails, places, camps, type Point } from './shore';
 import { requireRule } from './rules';
 import { deposits, total, use } from './workshop';
+import type { Signal } from './protocol';
 export const stable = { horse: 'Ngựa đường trúc', deer: 'Hươu tuyết', bird: 'Chim đèn', fox: 'Cáo trúc' } as const;
 export type Mount = 'horse' | 'deer';
 export type Pet = 'bird' | 'fox';
@@ -58,17 +59,23 @@ export function waypoint(p: Point, area: Area) {
   const list = marks(area);
   return Object.keys(list).find((id) => distance(p, list[id]) <= 5);
 }
+/** Whether the first half of its hint is done. The other half is to be where it waits. */
+export function tame(h: Hero, kind: Mount | Pet) {
+  const { story: s, bench } = h.journey!;
+  if (kind === 'horse') return s.choices.length >= 3;
+  if (kind === 'deer') return s.side.includes(3) && !!bench && total(bench, 'reins') > 0;
+  return kind === 'bird' ? s.choices.length >= 4 : s.side.includes(1);
+}
 export function keep(h: Hero, p: Site, arg: string) {
   const j = h.journey!,
-    b = j.stable!,
-    s = j.story;
+    b = j.stable!;
   const near = (area: Area, id: string) => area === p.area && distance(p, marks(area)[id]) <= 6;
   if (arg === 'hide') {
     b.hideOthers = !b.hideOthers;
     return b.hideOthers ? 'Đã ẩn thú người khác' : 'Đã hiện thú người khác';
   }
   if (arg === 'trail') {
-    requireRule(s.choices.length >= 3 && near('shore', 'bridge') && !b.footsteps, 'Theo dấu chân tại cầu trúc');
+    requireRule(tame(h, 'horse') && near('shore', 'bridge') && !b.footsteps, 'Theo dấu chân tại cầu trúc');
     b.footsteps = true;
     return 'Dấu vó hướng về thuyền cô Vân';
   }
@@ -86,13 +93,13 @@ export function keep(h: Hero, p: Site, arg: string) {
   requireRule(Object.hasOwn(stable, arg), 'Thú không hợp lệ');
   const kind = arg as Mount | Pet;
   if (!b.owned.includes(kind)) {
-    if (kind === 'horse') requireRule(b.footsteps && s.choices.length >= 3 && near('shore', 'ferry'), hint.horse);
+    if (kind === 'horse') requireRule(b.footsteps && tame(h, kind) && near('shore', 'ferry'), hint.horse);
     if (kind === 'deer') {
-      requireRule(s.side.includes(3) && near('lake', 'shrine') && j.bench && total(j.bench, 'reins') > 0, hint.deer);
-      use(j.bench, 'reins', 1);
+      requireRule(tame(h, kind) && near('lake', 'shrine'), hint.deer);
+      use(j.bench!, 'reins', 1);
     }
-    if (kind === 'bird') requireRule(s.choices.length >= 4 && near('lake', 'shrine'), hint.bird);
-    if (kind === 'fox') requireRule(s.side.includes(1) && near('shore', 'bridge'), hint.fox);
+    if (kind === 'bird') requireRule(tame(h, kind) && near('lake', 'shrine'), hint.bird);
+    if (kind === 'fox') requireRule(tame(h, kind) && near('shore', 'bridge'), hint.fox);
     b.owned.push(kind);
   } else requireRule(near('shore', 'dock'), 'Đổi thú tại Bến Đèn');
   if (kind === 'horse' || kind === 'deer') b.mount = kind;
@@ -100,7 +107,10 @@ export function keep(h: Hero, p: Site, arg: string) {
   return 'Đồng hành · ' + stable[kind];
 }
 export type AnimalRow = [id: string, mount: Mount | null, pet: Pet | null, rank: number, color: number];
-export function companionTip(h: Hero, p: Point, area: Area, active: number[], now: number) {
+/** How long the fox remembers a call from the party, in seconds. */
+export const callFor = 30;
+/** `call` is the last signal of the hero's own party, and it alone. Nothing here may name anybody else. */
+export function companionTip(h: Hero, p: Point, area: Area, active: number[], now: number, call?: Signal) {
   const b = animals(h);
   if (!b?.pet) return;
   const far = tipRange(b, b.pet);
@@ -116,6 +126,13 @@ export function companionTip(h: Hero, p: Point, area: Area, active: number[], no
     )[0];
     if (first) return 'Chim đèn · ' + (first.job ? 'Quặng' : 'Trúc') + ' gần ' + marks(area)[first.id].label;
   }
+  if (b.pet === 'fox' && call)
+    return (
+      'Cáo trúc · ' +
+      call.text +
+      ' · ' +
+      (call.area === area ? Math.ceil(distance(p, call)) + ' m' : call.area === 'lake' ? 'bên Băng Hồ' : 'bên Bến Đèn')
+    );
   if (b.pet === 'fox' && area === 'shore') {
     const id = active
       .filter((i) => camps[i] && distance(p, camps[i]) < far)

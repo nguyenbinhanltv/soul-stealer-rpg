@@ -42,7 +42,7 @@ export function forget(value: unknown, id: string): boolean {
   for (const v of Object.values(it)) found = forget(v, id) || found;
   return found;
 }
-const first = /^guild:(create|join|exhibit|leave|invite|role|notice|offer|elect|agree|give)(:|$)/,
+const first = /^guild:(create|join|exhibit|leave|invite|role|notice|offer|elect|agree|give|greet|dye|lamps)(:|$)/,
   named = /^guild:(accept|expel):/,
   last = /^(guild:(invite|role|offer|elect)|teach:reply):/;
 /** The answer to an order without the name of `id`. Names are not unique and may be any word, so the order itself has to
@@ -95,6 +95,7 @@ export function resign(data: HallData, id: string) {
   const g = data.guilds.find((g) => g.members.some((m) => m.id === id));
   if (!g) return;
   g.members = g.members.filter((m) => m.id !== id);
+  g.takers = g.takers?.filter((i) => i !== id);
   if (g.successor?.id === id) delete g.successor;
   if (g.successor?.voters) g.successor.voters = g.successor.voters.filter((v) => v !== id);
   if (!g.members.length) data.guilds = data.guilds.filter((o) => o !== g);
@@ -240,7 +241,11 @@ export async function erase(db: Client, id: string, guilds: boolean): Promise<'e
     [id, like, trades.map((t) => t.other)],
   );
   for (const o of others) {
-    let changed = forget(o.hero, id);
+    // The copy on the shelf of the guild goes with whoever lent it.
+    const guild = o.hero.journey?.friends?.guild,
+      lent = !!guild?.shown?.some((e) => e.id === id);
+    if (lent) guild!.shown = guild!.shown!.filter((e) => e.id !== id);
+    let changed = forget(o.hero, id) || lent;
     for (const h of o.hero.journey?.wallet?.history ?? [])
       if (trades.some((t) => t.other === o.id && t.ref === h.id) && h.note.includes(' · ' + name + ' · ')) {
         h.note = h.note.replace(' · ' + name + ' · ', ' · ' + gone + ' · ');

@@ -3,7 +3,8 @@
  *
  * Be Vietnam Pro has no tabular figures, so the digits of the text family come
  * from Cormorant Garamond, which has them, enlarged to the same height. That
- * keeps every changing number steady without any extra markup.
+ * keeps every changing number steady without any extra markup. The signs for
+ * minutes and seconds stand beside those digits and come from there too.
  */
 @font-face {
   font-family: 'Hon Kiem Display';
@@ -45,5 +46,5 @@
   font-display: swap;
   src: url('@fontsource/cormorant-garamond/files/cormorant-garamond-latin-600-normal.woff2') format('woff2');
   size-adjust: 112%;
-  unicode-range: U+0030-0039;
+  unicode-range: U+0030-0039, U+2032-2033;
 }

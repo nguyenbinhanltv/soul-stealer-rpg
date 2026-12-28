@@ -5,6 +5,7 @@ import { until } from './world-fixture.mjs';
 import { places } from '../../src/world/shore.ts';
 const stock = { reed: 'Đốt trúc', ore: 'Quặng', blank: 'Phôi' };
 const none = { free: 0, bound: 0 };
+const figure = (n) => n.toLocaleString('vi-VN');
 const f = await launch({ features: 'all' });
 let p;
 try {
@@ -47,23 +48,45 @@ try {
   /** Every line of the preview has to be what the server then saves, and nothing may change that it did not name. */
   const accept = async () => {
     const old = p.hero;
-    const lines = await panel.locator('p').allTextContents();
+    // On the smallest phone the price and the answer to it are on the screen together.
+    const { width, height } = page.viewportSize();
+    await page.setViewportSize({ width: 568, height: 320 });
+    await wait(250);
+    // They stand under the list, so scrolling it to either end leaves them where they are.
+    for (const top of [0, 1e4]) {
+      await panel.locator('.settings__list').evaluate((e, top) => e.scrollTo(0, top), top);
+      const list = await panel.locator('.settings__list').boundingBox(),
+        ask = await panel.locator('.world-confirm').boundingBox();
+      assert(ask.y >= list.y + list.height - 1 && ask.y + ask.height <= 320, 'price and answer apart');
+    }
+    await page.setViewportSize({ width, height });
+    // As a screen reader says it, with the words of the drawn signs.
+    const lines = await panel.locator('p').evaluateAll((all) =>
+      all.map((e) => {
+        const line = e.cloneNode(true);
+        for (const sign of line.querySelectorAll('[aria-label]')) sign.replaceWith(sign.ariaLabel);
+        return line.textContent;
+      }),
+    );
     await btn('Xác nhận').tap();
     await until(() => p.hero.version > old.version, 'confirmation', 3000);
     const bench = p.hero.journey.bench,
       was = old.journey.bench;
-    const stones = (b) => b.issued - b.spent;
+    const stones = (b) => figure(b.issued - b.spent);
     assert(
-      lines.includes(`Tro ${old.ash} → ${p.hero.ash} · Tinh thạch ${stones(was)} → ${stones(bench)}`),
+      lines.includes(
+        `Tro ${figure(old.ash)} thành ${figure(p.hero.ash)} · Tinh thạch ${stones(was)} thành ${stones(bench)}`,
+      ),
       'price in ' + lines.join(' | '),
     );
     const changes = [];
     for (const k of new Set([...Object.keys(was.supply), ...Object.keys(bench.supply)])) {
       const [a, b] = [was.supply[k] ?? none, bench.supply[k] ?? none];
       if (a.free + a.bound !== b.free + b.bound)
-        changes.push(`${stock[k]} ${a.free + a.bound} → ${b.free + b.bound} (${b.bound} khóa)`);
+        changes.push(`${stock[k]} ${a.free + a.bound} thành ${b.free + b.bound} (${b.bound} khóa)`);
     }
-    assert.deepEqual(lines.filter((l) => l.endsWith(' khóa)')).sort(), changes.sort());
+    const named = lines.flatMap((l) => l.split(' · ')).filter((l) => l.endsWith(' khóa)'));
+    assert.deepEqual(named.sort(), changes.sort());
     // The forge page then shows the strength of the saved hero.
     const after = lines.find((l) => l.startsWith('Sau · '))?.slice(6);
     if (after) await panel.getByText(after + ' · ').waitFor();
@@ -92,6 +115,9 @@ try {
   await btn('Làm 1 Phôi').tap();
   await accept();
   assert.deepEqual(p.hero.journey.bench.supply.blank, { free: 1, bound: 4 });
+  await btn('Tiều phu').tap();
+  await btn('Ghim nghề').tap();
+  await until(() => p.hero.journey.bench.pin === 0, 'pin of the job', 3000);
   const before = p.hero;
   await page.goto('about:blank');
   await p.context.close();
@@ -100,7 +126,10 @@ try {
   assert.deepEqual(p.hero, before);
   assert.equal(p.hero.ash, 701);
   assert.equal(p.hero.journey.bench.issued, 191);
-  console.log('Crafting, four responsive sizes, preview equal to the saved result, focus and saved upgrade OK');
+  // The pin came back with the hero, and the map shows where it leads.
+  await p.page.getByRole('button', { name: 'Bản đồ', exact: true }).first().click();
+  await p.page.locator('.world-atlas [data-job="grove"]').waitFor();
+  console.log('Crafting, four responsive sizes, preview equal to the saved result, focus, pinned job and saved upgrade OK');
 } catch (e) {
   await p?.shot('craft-stopped').catch(() => {});
   throw e;

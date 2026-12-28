@@ -11,6 +11,14 @@ import { decodeFrame } from '../../src/world/wire.ts';
 /** HK_FEATURES runs any check with the switches of the public server instead of its own. */
 const chosen = (options) => process.env.HK_FEATURES ?? options.features ?? '';
 export const docker = (...args) => execFileSync('docker', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+/** The commit that players run, from the manifest on branch `deploy`. The message of its tip names it only after a
+ * deployment, not after a rollback. */
+export function running(git) {
+  const manifest = git('show', 'origin/deploy:soul-stealer-rpg.yaml'),
+    commit = /\/soul-stealer-rpg:([0-9a-f]{40})$/m.exec(manifest)?.[1];
+  assert(commit, 'Branch deploy names no image');
+  return commit;
+}
 export async function until(check, message = 'fixture timeout', ms = 12000, interval = 50) {
   const end = Date.now() + ms;
   do {

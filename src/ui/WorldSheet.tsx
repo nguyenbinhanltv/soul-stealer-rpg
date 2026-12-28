@@ -1,5 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, type KeyboardEvent as Pressed, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as Pressed, type ReactNode } from 'react';
 import { Button } from './parts/Button';
+import { Foot } from './parts/Confirm';
 import { Menu } from './screens/Menu';
 import { exit } from './WorldEntry';
 
@@ -47,6 +48,7 @@ export function Sheet({
 }) {
   const ref = useRef<HTMLElement>(null),
     list = useRef<HTMLDivElement>(null);
+  const [foot, setFoot] = useState<HTMLElement | null>(null);
   const usable = open && !waiting;
   useLayoutEffect(() => {
     if (!usable) return;
@@ -54,9 +56,14 @@ export function Sheet({
     const kept = at?.focus;
     (kept?.isConnected && kept.getClientRects().length ? kept : ref.current)?.focus({ preventScroll: true });
   }, [usable, at]);
-  // What had the focus may be gone with an answer. The keys go on working from the page itself.
+  // What had the focus may be gone with an answer, or locked until it comes. The keys go on working from the page
+  // itself, and from that button again as soon as it is free.
   useEffect(() => {
-    if (usable && document.activeElement === document.body) ref.current?.focus({ preventScroll: true });
+    const on = document.activeElement;
+    if (!usable || (on !== document.body && on !== ref.current)) return;
+    const kept = at?.focus;
+    const free = kept?.matches('button:enabled') && kept.getClientRects().length ? kept : ref.current;
+    if (free !== on) free?.focus({ preventScroll: true });
   });
   const shown = waiting ? { text: 'Đang đối chiếu…' } : busy ? { text: 'Đang gửi…' } : notice;
   return (
@@ -97,8 +104,11 @@ export function Sheet({
             if (at && usable) at.top = e.currentTarget.scrollTop;
           }}
         >
-          <div className="settings__part">{children}</div>
+          <div className="settings__part">
+            <Foot value={foot}>{children}</Foot>
+          </div>
         </div>
+        <div className="world-foot" ref={setFoot} />
         <div className="settings__foot">
           {close ? (
             <Button hint={touch ? undefined : 'Esc'} onClick={close}>

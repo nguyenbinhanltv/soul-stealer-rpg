@@ -36,10 +36,8 @@ jobs:
       - run: VITE_WORLD=1 pnpm build
       - run: HK_SOFTWARE=1 HK_LOAD_SECONDS=0 pnpm verify:world
       # The version players run now has to open what this one writes, or there is no way back.
-      - run: |
-          git fetch --no-tags --depth 1 origin +main:refs/remotes/origin/main +deploy:refs/remotes/origin/deploy
-          released="$(git log -1 --format=%s origin/deploy | sed -n 's/^Deploy \([0-9a-f]\{40\}\)$/\1/p')"
-          [ -z "$released" ] || git fetch --no-tags --depth 1 origin "$released"
+      # The branch deploy names it, and the check fetches that commit itself.
+      - run: git fetch --no-tags --depth 1 origin +deploy:refs/remotes/origin/deploy
       - run: pnpm verify:world:restore
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

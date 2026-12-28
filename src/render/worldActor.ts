@@ -11,7 +11,6 @@ import {
   type Object3D,
   type Scene,
 } from 'three';
-import { BambooInlay } from './worldFinery';
 import type { Settings } from '../engine/settings';
 import type { Weapon } from '../world/build';
 import type { Calling } from '../world/callings';
@@ -145,26 +144,10 @@ export class WorldActor {
   private deferred = 0;
   private bow?: { bone: Object3D; base: Quaternion; angle: number }[];
   private posed = false;
-  private inlay?: BambooInlay;
-  private bands?: Weapon;
-  private trinket?: Pose['charm'];
   private weapon?: SkinnedMesh;
   private worn?: Weapon;
-
-  bamboo(keepsake: boolean, gear?: Pose) {
-    const belt = isFigure(this.model);
-    const weapon = belt || !gear?.weapon || gear.weapon === 'reed' ? undefined : gear.weapon;
-    const charm = gear?.charm;
-    const show = !!weapon || !!charm || (keepsake && !!this.local?.outfit);
-    const bands = weapon ?? (keepsake && !belt ? undefined : 'reed');
-    if (show && (!this.inlay || this.bands !== bands || this.trinket !== charm)) {
-      this.inlay?.dispose();
-      this.inlay = new BambooInlay(this.body.part(belt ? 'spine' : 'socket_sheath'), bands, charm, belt);
-      this.bands = bands;
-      this.trinket = charm;
-    }
-    if (this.inlay) this.inlay.mesh.visible = show;
-  }
+  /** His own animal stands next to him, which is no reason to show him through it. */
+  beside = false;
 
   /** Takes up what he fights with. */
   private wear(figure: Figure, weapon: Weapon, own: boolean) {
@@ -302,7 +285,7 @@ export class WorldActor {
       );
       if (clip === greetingClip) this.salute(tick);
       model.updateWorldMatrix(true, true);
-      shade.visible = !!a.hp && !riding;
+      shade.visible = !!a.hp && !riding && !this.beside;
       outfit?.update(dt, facing, 0);
       this.sway?.update(dt);
       ghosts.update(dt, clip === 'dash' || a.anim === 'rush', model.parent!.position);
@@ -351,7 +334,6 @@ export class WorldActor {
       outfit?.dispose();
       ghosts.dispose();
     }
-    this.inlay?.dispose();
     this.body.dispose();
   }
 }

@@ -1,5 +1,6 @@
 import { distance } from '../../src/world/shore';
 import { requireRule } from '../../src/world/build';
+import { standing } from '../../src/world/community';
 import type { Member, Reply } from '../../src/world/protocol';
 export type Social = {
   safety?: () => import('../../src/world/community').Friendship | undefined;
@@ -23,6 +24,11 @@ export class Parties {
       (left?.restricted ?? 0) <= Date.now() &&
       (right?.restricted ?? 0) <= Date.now()
     );
+  }
+  /** A member calls guild mates from the list, wherever in the region they are. A recruit has to meet them. */
+  private mates(id: string, who: string, now: number) {
+    const own = this.roster.get(id)?.safety?.()?.guild;
+    return !!own && standing(own, now) > 0 && this.roster.get(who)?.safety?.()?.guild?.id === own.id;
   }
   block(id: string, who: string) {
     for (const [target, inv] of this.invites)
@@ -86,7 +92,7 @@ export class Parties {
       const a = this.roster.get(id)!.info();
       const b = this.roster.get(who)!.info();
       requireRule(b.online !== false, 'Kiếm sĩ đang mất kết nối');
-      requireRule(a.area === b.area && distance(a, b) <= 64, 'Đến gần nhau để mời');
+      requireRule(a.area === b.area && (distance(a, b) <= 64 || this.mates(id, who, now)), 'Đến gần nhau để mời');
       requireRule(
         members.every((i) => this.permits(i, who, true)),
         'Không thể gửi lời mời',
@@ -128,7 +134,7 @@ export class Parties {
           this.roster.get(m)?.send({
             op: 'team',
             members: party,
-            ping: { text: name + ' · ' + arg, x, z, area },
+            ping: { text: name + ' · ' + arg, x, z, area, from: id },
           });
       return;
     }

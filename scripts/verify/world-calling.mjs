@@ -91,53 +91,62 @@ async function walk({ name, width, height, touch, xp, spot }) {
   await steer();
   await p.shot('calling-won-' + tag);
   // Away from the camp, then by the map to the dummy.
+  const interrupted = /^((Coi chừng đòn đánh|Giao tranh) · Đã dừng|Hãy thoát giao tranh trước)$/;
   const go = async (label, id, range) => {
-    await until(
-      async () => {
-        const a = foe();
-        if (p.frame.combat) await steer(a ? { x: 2 * p.self.x - a.x, z: 2 * p.self.z - a.z } : undefined);
-        return !p.frame.combat;
-      },
-      'No way out of the fight',
-      20000,
-    );
-    await steer();
-    for (let i = 0; i < 4 && (await page.locator('.world-panel').count()); i++)
-      (await page.keyboard.press('Escape'), await wait(220));
-    await page.keyboard.press('Tab').catch(() => {});
-    if (!(await page.locator('.world-atlas__goal').count()))
-      await page.locator('.quick').getByRole('button', { name: 'Bản đồ' }).click();
-    const row = page.getByRole('button', { name: new RegExp('^' + label + ' · [0-9]+ m') });
-    await row.click();
-    await wait(250);
-    if (
-      !(await page
-        .locator('.world-atlas__goal')
-        .isVisible()
-        .catch(() => false))
-    )
-      await page.locator('.quick').getByRole('button', { name: 'Bản đồ' }).click();
-    if (p.hero.journey.features.includes('routes')) {
-      await button('Đi tới ' + label).click();
-      await until(() => p.frame.walking === id, 'Did not set out to ' + label);
-      await until(() => !p.frame.walking, 'Did not arrive at ' + label, 30000);
-    } else {
-      // Without the walk that the map offers, he follows the pin himself.
-      for (let i = 0; i < 4 && (await page.locator('.world-panel').count()); i++)
-        (await page.keyboard.press('Escape'), await wait(220));
+    const left = () => Math.hypot(p.self.x - range[0], p.self.z - range[1]);
+    // The walk ends by itself when an enemy near the road is about to strike. Whoever plays steps aside and asks for it
+    // again. It may end for no other reason, and not for ever.
+    for (let stops = 0; ; stops++) {
       await until(
         async () => {
-          const left = Math.hypot(range[0] - p.self.x, range[1] - p.self.z);
-          const [next] = routeTo(p.self, id, p.frame).filter((q) => Math.hypot(q.x - p.self.x, q.z - p.self.z) > 0.8);
-          await steer(left > 2 ? next : undefined);
-          return left <= 2;
+          const a = foe(),
+            close = a && (p.frame.combat || (stops && Math.hypot(a.x - p.self.x, a.z - p.self.z) < 11));
+          await steer(close ? { x: 2 * p.self.x - a.x, z: 2 * p.self.z - a.z } : undefined);
+          return !close && !p.frame.combat;
         },
-        'Did not walk to ' + label,
-        40000,
+        'No way out of the fight',
+        20000,
       );
       await steer();
+      for (let i = 0; i < 4 && (await page.locator('.world-panel').count()); i++)
+        (await page.keyboard.press('Escape'), await wait(220));
+      await page.keyboard.press('Tab').catch(() => {});
+      if (!(await page.locator('.world-atlas__goal').count()))
+        await page.locator('.quick').getByRole('button', { name: 'Bản đồ' }).click();
+      const row = page.getByRole('button', { name: new RegExp('^' + label + ' · [0-9]+ m') });
+      await row.click();
+      await wait(250);
+      if (
+        !(await page
+          .locator('.world-atlas__goal')
+          .isVisible()
+          .catch(() => false))
+      )
+        await page.locator('.quick').getByRole('button', { name: 'Bản đồ' }).click();
+      if (!p.hero.journey.features.includes('routes')) break;
+      const told = p.messages.length,
+        danger = () => p.messages.slice(told).some((m) => interrupted.test(m));
+      await button('Đi tới ' + label).click();
+      await until(() => p.frame.walking === id || danger(), 'Did not set out to ' + label);
+      await until(() => !p.frame.walking, 'Did not arrive at ' + label, 30000);
+      if (left() < 3) return;
+      assert(danger() && stops < 5, 'Stopped short of ' + label + ' · ' + p.messages.slice(told).at(-1));
+      console.log(name, 'was stopped', Math.round(left()), 'm before', label);
     }
-    assert(Math.hypot(p.self.x - range[0], p.self.z - range[1]) < 3, 'Stopped short of ' + label);
+    // Without the walk that the map offers, he follows the pin himself.
+    for (let i = 0; i < 4 && (await page.locator('.world-panel').count()); i++)
+      (await page.keyboard.press('Escape'), await wait(220));
+    await until(
+      async () => {
+        const [next] = routeTo(p.self, id, p.frame).filter((q) => Math.hypot(q.x - p.self.x, q.z - p.self.z) > 0.8);
+        await steer(left() > 2 ? next : undefined);
+        return left() <= 2;
+      },
+      'Did not walk to ' + label,
+      40000,
+    );
+    await steer();
+    assert(left() < 3, 'Stopped short of ' + label);
   };
   await go('Hình nhân', 'dummy', [7, 74]);
   await page.locator('.rank__name').click();

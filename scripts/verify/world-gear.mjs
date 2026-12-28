@@ -27,11 +27,20 @@ try {
   const near = () => [...b.slots.values()].find(p => p.id === a.me);
   await page.keyboard.press('q');
   await page.locator('.world-panel .choice').first().getByText('Trang bị', {exact:true}).tap();
+  const pinned = async () => {
+    const foot = page.locator('.world-foot .world-confirm');
+    assert(await foot.isVisible(), 'Price and answers did not stay under the list');
+    const box = await foot.boundingBox();
+    const { width, height } = page.viewportSize();
+    assert(box.y >= 0 && box.x >= 0 && box.x + box.width <= width + 1 && box.y + box.height <= height + 1,
+      'The answer is outside the landscape viewport');
+  };
   const offer = async name => {
     await page.locator('.world-recipe').filter({hasText:name}).locator('button').tap();
     await card.waitFor({timeout:4000});
     await card.scrollIntoViewIfNeeded();
     await wait(260);
+    await pinned();
     return card.innerText();
   };
   const accept = async bill => {
@@ -76,8 +85,9 @@ try {
   assert.match(text,/106 → 106,53/);
   await card.scrollIntoViewIfNeeded();
   await wait(280);
+  await pinned();
   await a.shot('gear-workshop');
-  await button('Xem lại').tap();
+  await button('Quay lại').tap();
   assert.equal(a.hero.ash,300);
   assert(a.hero.journey.bench.items.every(i => !i.level));
   await button('Cường hóa +1').tap();

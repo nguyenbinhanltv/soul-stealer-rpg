@@ -29,6 +29,7 @@ function match(who: Calling[], war = false) {
           ['p0', 'p1'],
           ['p2', 'p3'],
         ],
+        subs: ['e', 'f'],
       }
     : undefined;
   const r = new Spar(
@@ -239,6 +240,71 @@ it('takes everybody of the other side inside a circle, and one of them with a ru
     expect([first, second].filter((x) => x.hp < 300 || (x === second && x.guard > 0 && c === 'seal')).length, c).toBe(hit);
     expect(friend.hp).toBe(300);
   }
+});
+it('takes a circle off the ground and ends a rush when the break of a war begins', () => {
+  const { r, p, tick, until, seen } = match(['seal', 'fist', 'sword', 'sword'], true);
+  const [seal, fist, first, second] = p,
+    { from } = r.pause!;
+  const stand = (x: Fighter, dx: number, dz: number) => Object.assign(x, pt(r.center.x + dx, r.center.z + dz));
+  until(from - 34);
+  [stand(seal, -4, 2), stand(first, 0, 2), stand(fist, -5, -3), stand(second, 1, -3)];
+  tick([seal, key.cast], [fist, key.cast]);
+  until(from - 1);
+  // Both have settled on where it goes and nobody has been hit yet.
+  expect([seal.anim, fist.anim]).toEqual(['inscribe', 'rush']);
+  expect(seen).toEqual(['cast seal', 'rush fist']);
+  until(from);
+  expect(seen).toEqual(['cast seal', 'rush fist', 'fade seal']);
+  expect(p.map((x) => [x.hp, x.warn, x.anim])).toEqual(p.map(() => [300, 0, 'idle']));
+  const { x } = fist;
+  until(r.pause!.until + 60);
+  expect(seen).toHaveLength(3);
+  expect([fist.x, first.hp, second.hp]).toEqual([x, 300, 300]);
+});
+it('finishes a blow at somebody who has left the war, and takes along the circle of whoever leaves', () => {
+  for (const c of ['seal', 'fist', 'sword'] as const) {
+    const { r, p, tick, until, seen } = match([c, 'sword', 'sword', 'sword'], true);
+    Object.assign(p[0], pt(r.center.x - 4, r.center.z));
+    Object.assign(p[2], pt(r.center.x, r.center.z));
+    tick([p[0], key.cast]);
+    const lands = p[0].warn;
+    until(r.z.t + 4);
+    r.lose('p2');
+    until(lands + 40);
+    expect(seen, c).toEqual({ seal: ['cast seal', 'pulse seal', 'fade seal'], fist: ['rush fist'], sword: [] }[c]);
+    expect(p[0].warn).toBe(0);
+  }
+  const { r, p, tick, until, seen } = match(['seal', 'sword', 'sword', 'sword'], true);
+  Object.assign(p[0], pt(r.center.x - 4, r.center.z));
+  Object.assign(p[2], pt(r.center.x, r.center.z));
+  tick([p[0], key.cast]);
+  until(p[0].warn - 5);
+  r.lose('p0');
+  until(r.z.t + 60);
+  expect(seen).toEqual(['cast seal', 'fade seal']);
+  expect(p[2].hp).toBe(300);
+});
+it('lets a substitute fight in a calling of their own, for an empty place and for a tired friend', () => {
+  const { r, until } = match(['sword', 'sword', 'sword', 'sword'], true);
+  const sub = (id: string, calling: Calling) =>
+    ({ id, name: id, blade: 'pierce', calling, weapon: 'sun', auto: false, session: true }) as const;
+  until(r.begins + HZ);
+  r.lose('p1');
+  until(r.pause!.from + 1);
+  expect(r.relieve(sub('e', 'seal'), 0)).toBe(true);
+  expect(r.relieve(sub('f', 'fist'), 1, 'p2')).toBe(true);
+  expect(['e', 'f'].map((id) => r.z.people.get(id))).toMatchObject([
+    { calling: 'seal', weapon: 'sun', hp: 300, max: 300 },
+    { calling: 'fist', weapon: 'sun', hp: 300, max: 300 },
+  ]);
+  until(r.pause!.until + 1);
+  r.retire('p3');
+  expect(r.result!.subs).toEqual([
+    { id: 'e', name: 'e', side: 0, calling: 'seal' },
+    { id: 'f', name: 'f', side: 1, calling: 'fist' },
+  ]);
+  // The four who began it were all swordsmen, and are written down as before.
+  expect(r.result).not.toHaveProperty('callings');
 });
 
 it('shows an opponent the shape of what is coming', () => {

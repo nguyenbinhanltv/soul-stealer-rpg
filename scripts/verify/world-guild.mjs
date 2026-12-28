@@ -2,7 +2,7 @@ import { setTimeout as wait } from 'node:timers/promises';
 import assert from 'node:assert/strict';
 import { launch } from './world-browser.mjs';
 import { until } from './world-fixture.mjs';
-const f = await launch({ features: 'all' }),
+const f = await launch({ features: 'all', serverBundle: process.env.HK_WORLD_BUNDLE }),
   players = [];
 try {
   const enter = async (name, width, height) => {
