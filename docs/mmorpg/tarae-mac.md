@@ -1,6 +1,6 @@
 # Hồn Kiếm · Tiếp tục trên Mac
 
-**Nhánh `codex/mmorpg-areas`.** T00–T13 đã có mã. Máy Windows đã gộp `origin/main` đến `12bd892`, trong đó mốc mã game là `e4ded6d`. Chưa mở cờ vùng trên bản công khai. Merge vào `main` sẽ triển khai cho người chơi. Không cần chuyển tài khoản, `.data`, `node_modules`, PostgreSQL hoặc cấu hình của máy Windows.
+**Nhánh `codex/mmorpg-areas`.** T00–T13 đã có mã. Máy Windows đã gộp `origin/main` đến `76550f4` (PR 241). Mốc mã game là `e4ded6d`. PR 240 và 241 chỉ thêm hồ sơ và công cụ nghiên cứu. Chưa mở cờ vùng trên bản công khai. Merge vào `main` sẽ triển khai cho người chơi. Không cần chuyển tài khoản, `.data`, `node_modules`, PostgreSQL hoặc cấu hình của máy Windows.
 
 ## Lấy đúng nhánh
 
@@ -59,8 +59,8 @@ Nếu muốn chơi từ đầu, mở terminal mới, dùng `env -u WORLD_DB -u W
 ## Việc kiểm còn lại
 
 1. Đọc [bàn giao](tarae-handoff.md) và [kết quả T02–T13](tarae-implementation.md). Làm lại `pnpm typecheck` và `pnpm test` trên bản sạch. Chỉ dùng `WORLD_TEST_DB` trỏ tới PostgreSQL thử riêng. Thiếu biến thì một số ca lưu trữ sẽ bị bỏ qua. Trên Windows, lần đầy đủ cuối có ba ca vượt 5 giây. Cả ba ca đều qua trong lần chạy riêng cuối (10,53 giây) khi hai mô phỏng đã dừng. Chưa có lần chạy cả bộ qua hết trên mã sau PR 239.
-2. Thử riêng hai cỡ `world-walk.mjs` và chuyển động trên WebKit. Chạy `pnpm verify:world:pages`. Nếu máy quá tải, tách bằng `HK_PARTS` như `HK_PARTS=settings pnpm verify:world:pages`. Ghi lại cả lần trượt. Giữ nguyên thời hạn, giới hạn trượt 15 cm và sai số đồng hồ 1 ms.
-3. Kiểm đối chứng bằng `HK_RELEASED=e4ded6d WORLD_AREA_PREVIEW= node scripts/verify/world-compare.mjs`. Lặp với `HK_FEATURES=realm,classes HK_PARTS=released,fight`. Dùng `world-calling.mjs` với `WORLD_AREA_PREVIEW=shore,lake` và lặp khi tắt. Chạy `pnpm verify:world:dungeons`, `pnpm verify:world:builds` và `pnpm verify:world:builds --preview` khi cần kiểm lại ải và bộ đồ sau PR 239.
+2. Khi dừng mô phỏng, `world-walk.mjs` qua cả hai cỡ, độ trượt hình cao nhất 8,98 và 10,02 cm. Thử lại trên Mac. Với WebKit, cài trình duyệt thử bằng `pnpm exec playwright install webkit` rồi thử riêng `HK_BROWSER=webkit WORLD_AREA_PREVIEW=shore node scripts/verify/world-hub.mjs` và `HK_BROWSER=webkit WORLD_AREA_PREVIEW=shore node scripts/verify/world-mobile.mjs`. Chạy `pnpm verify:world:pages`. Nếu máy quá tải, tách bằng `HK_PARTS` như `HK_PARTS=settings pnpm verify:world:pages`. Ghi lại cả lần trượt. Giữ nguyên thời hạn, giới hạn trượt 15 cm và sai số đồng hồ 1 ms.
+3. Kiểm đối chứng bằng `HK_RELEASED=e4ded6d WORLD_AREA_PREVIEW= node scripts/verify/world-compare.mjs`. Lặp với `HK_FEATURES=realm,classes HK_PARTS=released,fight`. Phiên song song ở `origin/codex/areas-merge` có ba ảnh giao tranh lệch, trong đó một cặp có HP khác nhau. Đó là nhánh riêng. Xem `git show origin/codex/areas-merge:docs/mmorpg/gameplay-mac.md` để đối chiếu khi cần. Giữ phiên này ở `codex/mmorpg-areas`. Dùng `world-calling.mjs` với `WORLD_AREA_PREVIEW=shore,lake` và lặp khi tắt. Chạy `pnpm verify:world:dungeons`, `pnpm verify:world:builds` và `pnpm verify:world:builds --preview` khi cần kiểm lại ải và bộ đồ sau PR 239.
 4. Chạy riêng từng lệnh đo dưới đây lúc máy rảnh. Bài 24 đòn chỉ kiểm sớm đường truyền. Bài đủ có 8 tổ hợp, mỗi tổ hợp 200 đòn. Mẫu nhanh Windows sau PR 239 dừng vì thiếu tín hiệu đầu vào hoặc phản hồi và đã vượt sai số đồng hồ ở mẫu 20. Không có kết quả hợp lệ từ lượt này. Đừng dùng ảnh dọc làm bằng chứng cho chiến đấu trên điện thoại.
 5. Còn phải thử người chơi thật, iOS Safari và loa điện thoại. Xác minh mức lệch giữa các lớp trước khi quyết định đổi chỉ số. Năm lựa chọn của chủ dự án nằm trong [bàn giao](tarae-handoff.md#chủ-dự-án-cần-quyết).
 

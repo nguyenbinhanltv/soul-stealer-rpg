@@ -8,6 +8,23 @@
 
 ## Cập nhật từ main sau mốc khảo sát
 
+**Đọc kết quả tại nhánh thử.** Xem [T00 và T01 cùng biên bản kiểm](tarae-handoff.md) và [triển khai T02–T13](tarae-implementation.md). Các mục “trước”, “đích” và “hàng đợi” bên dưới giữ mốc thiết kế để đối chiếu. Mục tiêu chưa có phép đo hoặc chưa qua thử vẫn để mở.
+
+**Cập nhật [PR 240](https://github.com/nguyenbinhanltv/soul-stealer-rpg/pull/240) ở `12bd892`.** Chỉ bổ sung [rà soát cờ chưa mở](flag-review.md). Xem riêng các mục 04–06 khi thử Hành Khí, lời hẹn và sở trường qua đổi lớp. Các phép đo T13 kiểm tư thế, thu nhập và đường chơi của từng lớp. Chúng chưa xác nhận đã khắc phục các lỗi đó.
+
+**Cập nhật [PR 239](https://github.com/nguyenbinhanltv/soul-stealer-rpg/pull/239) ở `e4ded6d`.** Dùng bản này làm mốc tắt cho các phép đo mới. Giữ nguyên cấu hình triển khai. Các kết quả đã ghi cho `f5483cd` thuộc đợt trước.
+
+| Phần đã thay đổi trên main | Cách ghép vào thử nghiệm |
+| --- | --- |
+| `Pose.look` là số ở ô 15, `Marks` đã gộp nét trên kiếm, bao và huy chương. | T08 giữ số nguyên, bùa ở ô 16 và nhận được dữ liệu cũ. Dùng chung lệnh vẽ của `Marks`. |
+| `shelvedBy` đã chặn tháo món đang mặc ở lớp khác. `Confirm` đưa chi phí xuống chân bảng. | T13 giữ luật đó kể cả khi tắt. Khi bật, lời từ chối nêu lớp còn dùng. T08 so cả chỉ số tăng và giảm, kiểm xoay đi rồi quay lại mà không tốn thêm tro. |
+| `Zone.heroStep`, `LocalMotion.riding` và bài tập mượn bộ đã có hành vi riêng. | T03 chỉ phát lại bước đi bộ tự điều khiển. Thú cưỡi, đánh thử, tự đi, đi săn tự động, đấu và phụ bản giữ quy tắc riêng. Công tắc của vùng truyền sang phòng tập. |
+| Bộ phông không có đủ mũi tên, dấu ghi công và hình thoi. | Dùng chung nét vẽ `Mark` trên bảng và mặt vẽ cảnh, ghi hướng theo 8 góc, tách dấu ấn khỏi thanh máu trên cả màn xám. |
+| `WorldEffects` có nét khắc, `WorldThreats` có dấu sàn, `Notes.hold` giữ tin ít khẩn khi trùm báo đòn. | T04, T05 và T07 giữ các tín hiệu này. Thử trên điện thoại ngang với chữ lớn và khi mở bảng. |
+| `world-builds.mjs` đã tách `classes` khỏi phép đo sở trường, chạy bằng worker. `world-war.mjs` đã thử người dự bị. | T13 kiểm 21 cách ghép lớp trước khi đo. Chiến bang thử ba lớp trong đội hình lẫn ghế dự bị. |
+
+**Mốc ghép `a28bfe0`** · [PR 238](https://github.com/nguyenbinhanltv/soul-stealer-rpg/pull/238) ở `f5483cd` đã sửa Phi Kiếm của Kiếm tu khi gói tin bỏ qua lớp mặc định. Dùng cách đọc đó trong `WorldView` cả khi tắt thử. T06 vẫn điều khiển hai ô kiếm bay và trở về ở HUD.
+
 **Mốc triển khai `fc4ebff`** · Đã gộp `origin/main` ở `580dd1c` trước khi chốt T00. [PR 235](https://github.com/nguyenbinhanltv/soul-stealer-rpg/pull/235) đã làm Trận sư, [PR 236](https://github.com/nguyenbinhanltv/soul-stealer-rpg/pull/236) đã mở các cặp giao đấu trong mã. Các nhận định cũ về hai lớp và giới hạn giao đấu ở mốc đầu được thay thế dưới đây. Ảnh trước T00 được chụp lại trên mốc này.
 
 **Mốc kiểm lại `71258cc`** · Gộp tiếp `origin/main` ở `eb3c980`. [PR 237](https://github.com/nguyenbinhanltv/soul-stealer-rpg/pull/237) đã đặt `WORLD_FEATURES=realm,classes` trong `deploy/k3s/app.yaml`. Cấu hình đó mở mười cảnh và ba lớp. Giao đấu, tự đi, sở trường và phụ bản vẫn cần cờ riêng. Đây là thông tin đọc từ Git. Không thay đổi triển khai hay xác nhận trạng thái máy chủ thật. `WORLD_AREA_PREVIEW` tiếp tục mặc định tắt.
@@ -186,5 +203,5 @@ Mọi thay đổi chạy thử theo vùng, mặc định tắt. Tên PR dưới 
 | Đưa cảm giác đánh mới ra bản đang chạy ngay? | Chỉ thử ở máy phát triển, sau công tắc mặc định tắt. |
 | Tài nguyên lớp có là thanh thứ hai? | Không thêm thanh, chỉ hồi chiêu, ô kiếm và vòng trận. |
 | Thua Quỷ Môn có phần nhỏ? | Có, thử 20 XP và 4 tro cho người đủ đóng góp, bằng mức tới muộn. |
-| Bật nhạc thế giới mở? | Có, kèm điều chỉnh riêng ở T12. Chưa bật trong T00/T01. |
+| Bật nhạc thế giới mở? | Có, T12 thử âm lượng riêng. Máy chủ công khai giữ nguyên cấu hình. |
 | Dấu không trúng đòn cũ khi Thạch Vệ khó hơn? | Giữ nguyên dấu cũ, ghi thêm phiên bản cho dấu mới. |
