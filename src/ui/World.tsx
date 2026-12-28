@@ -45,7 +45,7 @@ import { hasStature, profile, reached } from '../world/progression';
 import { voiceOf } from '../world/voice';
 import { chapters, WorldAdventure, type Page } from './WorldAdventure';
 import { WorldJournal } from './WorldJournal';
-import { WorldSettings } from './WorldSettings';
+import { SettingsPage } from './hub/SettingsPage';
 import { Sheet, type Notice, type Stop } from './WorldSheet';
 import '../styles/world.css';
 import '../styles/worldHub.css';
@@ -479,7 +479,13 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
           }}
         />
       );
-    if (page === 'settings') return <WorldSettings preview={!!frame?.areaPreview} sound={game.level} set={(change) => game.set(change)} say={v} />;
+    if (page === 'settings')
+      return (
+        <>
+          <p>{t('worldSettings.shared')}</p>
+          <SettingsPage mode="world" game={game} touch={touch} preview={!!frame?.areaPreview} sound={game.level} reset={() => game.resetSettings()} say={v} />
+        </>
+      );
     if (page === 'journal')
       return (
         <WorldJournal

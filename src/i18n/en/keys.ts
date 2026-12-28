@@ -1,0 +1,31 @@
+/** The page where he chooses his keys. What ends in `World` is what the same key does in the open world. */
+import { area } from '../phrase';
+import names from './glossary';
+import hub from './hub';
+
+export default area({
+  title: 'Keys',
+  how: 'Choose what to change, then press the key for it',
+  ask: 'Press a key',
+  taken: 'That key is taken. Choose another, or Esc to keep the old one.',
+  moved: '{name} is on {key} now.',
+
+  up: 'Forward',
+  left: 'Left',
+  down: 'Back',
+  right: 'Right',
+  dash: names.dash,
+  volley: 'Volley',
+  wheel: names.wheel,
+  myriad: names.myriad,
+  formation: names.formation,
+  slash: names.slash,
+  cycleTarget: 'Next target',
+  toggleAuto: `${names.auto} on, off`,
+
+  volleyWorld: names.blade,
+  wheelWorld: hub.map,
+  myriadWorld: hub.company,
+  formationWorld: 'Interact',
+  cycleTargetWorld: hub.arts,
+});

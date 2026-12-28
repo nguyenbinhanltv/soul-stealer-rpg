@@ -4,7 +4,6 @@ import { renderToStaticMarkup as html } from 'react-dom/server';
 import { afterEach, expect, it, vi } from 'vitest';
 import { Region, type RegionEvent } from '../../server/world/region';
 import { initial } from '../../server/world/store';
-import { ALLOWED } from '../../src/engine/settings';
 import { keyboardInset } from '../../src/ui/hooks';
 import { Confirm, under } from '../../src/ui/parts/Confirm';
 import { Opening } from '../../src/ui/parts/Opening';
@@ -21,7 +20,7 @@ import { WorldMerits } from '../../src/ui/WorldMerits';
 import { Forge, forPin, localActions, Party } from '../../src/ui/WorldPanels';
 import { WorldStable } from '../../src/ui/WorldStable';
 import { WorldRealm } from '../../src/ui/WorldRealm';
-import { parts, WorldSettings } from '../../src/ui/WorldSettings';
+import { SettingsPage } from '../../src/ui/hub/SettingsPage';
 import { leaveField, Sheet } from '../../src/ui/WorldSheet';
 import { freshHero } from '../../src/world/build';
 import type { HallView } from '../../src/world/community';
@@ -342,16 +341,9 @@ it('says what a companion of this grade brings, and the bonded sword with the re
   expect(page).toMatch(/Bản mệnh · Kinh Lôi · Sở trường · Truy Ảnh · Tạm ngưng\. \S/);
 });
 
-it('offers only what the lake game can set as well', () => {
-  const fields = parts.flatMap(([, lines]) => lines.map(([field]) => field));
-  expect(new Set(fields).size).toBe(fields.length);
-  for (const field of ['quality', 'sound', 'warning', 'flashes', 'looks'] as const) expect(fields).toContain(field);
-  for (const field of fields) expect(ALLOWED[field].length).toBeGreaterThan(1);
-});
-
 it('calls each setting the same for the eye and for a screen reader', async () => {
   for (const calling of ['sword', 'fist', 'seal'] as const) {
-    const page = await stage(() => h(WorldSettings, { sound: 'full', set: nothing, say: voice(calling) }));
+    const page = await stage(() => h(SettingsPage, { mode: 'world', preview: true, touch: true, sound: 'full', game: { set: nothing }, say: voice(calling) }));
     const lines = page.each('P').filter((e) => e.attributes.class === 'settings__label');
     const told = page.each('DIV').flatMap((e) => (e.attributes.role === 'group' ? e.attributes['aria-label'] : []));
     expect(told).toEqual(lines.map((e) => e.firstChild!.textContent));

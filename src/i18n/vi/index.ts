@@ -5,9 +5,11 @@ import choices from './choices';
 import common from './common';
 import controls from './controls';
 import glossary from './glossary';
+import hub from './hub';
+import keys from './keys';
 import settings from './settings';
 import title from './title';
 import world from './world';
 import worldSettings from './worldSettings';
 
-export default { arms, choices, common, controls, glossary, settings, title, world, worldSettings } satisfies Record<keyof typeof english, unknown>;
+export default { arms, choices, common, controls, glossary, hub, keys, settings, title, world, worldSettings } satisfies Record<keyof typeof english, unknown>;
