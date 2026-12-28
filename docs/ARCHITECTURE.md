@@ -425,6 +425,8 @@ Where the interface lies is asked of the page itself (`ui/panels.ts`), about twi
 - Lit materials go through `stylize()` in `src/render/stylized.ts`: rim light, stone grain, wet edges, snow cover, hit flash, dissolve.
 - Bloom is selective by construction. `stylize()` caps lit surfaces at 0.96, and the bloom pass keeps only what is above 1. Only emissive materials and effect shaders can glow.
 - Colour means something: cold cyan is the player and souls, hot vermilion is danger, and the season owns everything else.
+- The interface of every mode reads one set of tokens. `src/styles/base.css` holds the colours, eight type sizes, spacing, speeds and layers, `src/styles/hub.css` the measures of the hub, and `src/styles/screens.css` the five kinds of screen, which `scripts/styles.ts` writes out when the page is built. `tests/styles.test.ts` counts what each other file still writes by hand, and those numbers may only fall.
+- Every icon is a drawing on one grid of 24 in `src/ui/parts/icons.tsx`. The small signs that stand among words, and that the scene draws as well, are in `src/world/signs.ts`.
 
 ## Quality
 

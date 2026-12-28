@@ -166,21 +166,21 @@
 }
 .wave__sign {
   font-size: 19px;
-  color: rgb(214 204 255);
+  color: rgb(var(--omen));
 }
 .wave__omen[data-omen='levin'] .wave__sign {
-  color: rgb(127 168 255);
+  color: rgb(var(--levin));
 }
 .wave__omen[data-omen='blood'] .wave__sign {
   color: rgb(var(--danger-text));
 }
 /* It takes on the colour of the flame while he stands in its light. */
 .wave__omen[data-omen='eclipse'] .wave__sign {
-  color: rgb(168 190 214);
+  color: rgb(var(--eclipse));
 }
 .wave__omen[data-lit='true'],
 .wave__omen[data-omen='eclipse'][data-lit='true'] .wave__sign {
-  color: rgb(120 226 255);
+  color: rgb(var(--flame));
 }
 
 .rank {
@@ -433,7 +433,7 @@
   height: 3px;
   margin-bottom: 7px;
   /* Too thin for an edge, so the whole track is a grey that shows on black and on snow. */
-  background: rgb(62 63 66 / 0.9);
+  background: rgb(var(--iron-5) / 0.9);
   box-shadow: none;
 }
 /* A katana on its side. Its blade is the gauge. */
@@ -507,7 +507,7 @@
   stroke-width: 2;
 }
 .intent__blade {
-  fill: rgb(62 63 66 / 0.9);
+  fill: rgb(var(--iron-5) / 0.9);
   stroke: rgb(var(--paper) / 0.4);
 }
 .intent__light {

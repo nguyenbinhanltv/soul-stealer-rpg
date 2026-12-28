@@ -4,6 +4,7 @@ import { campStatus } from '../world/route';
 import { camps, distance, marks, stones, trails, type Point } from '../world/shore';
 import type { Frame, Pose, Reply, Signal } from '../world/protocol';
 import type { Area } from '../world/build';
+import { Strokes, type IconName } from './parts/icons';
 
 type Props = {
   frame: Frame;
@@ -28,17 +29,6 @@ const labels: Record<string, [number, number, 'middle' | 'start' | 'end']> = {
   gate: [15, 3, 'start'],
   ice: [-16, 0, 'end'],
   crossing: [16, 6, 'start'],
-};
-const icons: Record<string, string> = {
-  dock: 'M-5 -4H5M0 -7V-5M-3 -4V3H3V-4M0 3V6',
-  ferry: 'M-7 1L-4 4H5L8 1H-7ZM-1 0V-6L4 -1H-1',
-  shrine: 'M-5 5H5M-3 5V-4L0 -6L3 -4V5M0 -2V2',
-  gate: 'M-7 -5Q0 -3 7 -5M-6 -1H6M-4 -4L-5 5M4 -4L5 5',
-  boss: 'M-7 4L-2 -5L4 4ZM1 0L4 -3L8 4H4',
-  bridge: 'M-7 3Q0 -5 7 3M-7 0Q0 -8 7 0M-5 -1V2M0 -4V-1M5 -1V2',
-  grove: 'M-2 5L-3 -6M-3 -2Q1 -3 -1 -6M1 5L4 -5M2 1L6 -1M-2 1L-6 -2',
-  crossing: 'M-4 -7V7M4 -7V7M-4 -4H4M-4 0H4M-4 4H4',
-  ice: 'M-6 -6L-1 -2L-4 2L2 4L4 7M-1 -2L5 -4',
 };
 const ridge = 'M-17 7L-9 -1 -6 2 0 -8 5 -2 8 -4 16 7M-8 6L0 -8 2 -2M1 -4L-2 4M7 0L10 5';
 const bamboo = 'M0 7L-2 -6M-1 1Q-5 -4 -7 0M-2 -4Q2 -8 4 -6M2 7L6 -5M4 2L9 0M3 4L1 -1';
@@ -182,14 +172,16 @@ export function Atlas({ frame: f, self, actors, goal, team, ping, job = [], sele
           <g className="world-atlas__point" key={id} data-mark={id} transform={shift(b)}>
             <circle r="11" fill="transparent" />
             <circle r="7" fill="rgb(var(--ink))" opacity=".9" />
-            <path
-              d={icons[id]}
+            <g
+              transform="scale(.8667) translate(-12 -12)"
               fill="none"
               stroke="currentColor"
-              strokeWidth="1.3"
+              strokeWidth="1.5"
               strokeLinecap="round"
               strokeLinejoin="round"
-            />
+            >
+              <Strokes name={id as IconName} />
+            </g>
             <text x={x} y={y} textAnchor={anchor}>
               {b.label}
             </text>

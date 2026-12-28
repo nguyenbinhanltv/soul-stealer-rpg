@@ -1,0 +1,17 @@
+/*
+ * The kinds of screen the interface tells apart. A rule that depends on the size of the window names one of these,
+ * so what counts as a small phone is decided here and nowhere else. A tablet held upright has room for everything:
+ * a rule that only asks how it is held says `(orientation: portrait)`.
+ */
+
+/* Every phone, and a small window on a computer. */
+@custom-media --small (max-width: 900px), (max-height: 560px);
+/*
+ * A phone on its side, and the smallest of them, which have no room to spare between the two thumbs. Some browsers
+ * shrink the page of an upright phone to the strip above its keyboard. That is wider than tall too, but no 520 px.
+ */
+@custom-media --side (orientation: landscape) and (min-width: 520px) and (max-height: 560px);
+@custom-media --side-tight (orientation: landscape) and (max-width: 740px);
+/* A phone held upright, or a window as narrow as one, and the phones whose tools do not fit in one row. */
+@custom-media --upright (orientation: portrait) and (max-width: 620px);
+@custom-media --upright-tight (orientation: portrait) and (max-width: 425px);

@@ -4,6 +4,7 @@ import { aim, equippedArt, wantsShown, wardReach, type Art } from './arts';
 import { nearestMark } from './navigation';
 import { applied } from './workshop';
 import { array, callingOf, lunge, moves, rush, stride, stroke, type Calling } from './callings';
+import { combos, frameData, paced, second } from './moves';
 import { enabled, wantsField, type FieldEvent } from './journey';
 import { Grounds, prayer, trigger } from './huntingGrounds';
 import { AEGIS, BLADES, ENEMIES, PARRY, PLAYER, SLASH } from '../game/config';
@@ -661,8 +662,8 @@ export class Zone {
     return this.targets(p, moves[p.calling].cast).some(m => m.id === p.artState.target);
   }
   private cast(p: Fighter) {
-    const { cast, rest } = moves[p.calling],
-      targets = this.targets(p, cast),
+    const own = second[p.calling],
+      targets = this.targets(p, moves[p.calling].cast),
       lunges = p.calling === 'fist',
       draws = p.calling === 'seal';
     // A circle may be drawn before anybody comes.
@@ -672,9 +673,9 @@ export class Zone {
     }
     p.noTargetUntil = -1;
     p.rebated = 0;
-    p.cast = this.t + sec(rest);
-    if (draws) this.animate(p, 'inscribe', sec(array.lasts));
-    else if (!lunges) this.animate(p, 'cast', 18);
+    p.cast = this.t + own.cooldown;
+    if (draws) this.animate(p, 'inscribe', own.total);
+    else if (!lunges) this.animate(p, 'cast', own.total);
     const preset = current(p.hero);
     const art = equippedArt(p.hero),
       state = p.artState;
@@ -697,10 +698,10 @@ export class Zone {
       p.mounted = false;
       p.face = p.rushFace = face;
       p.rushSpeed = speed;
-      p.rushEnd = this.t + sec(rush.travel);
+      p.rushEnd = this.t + own.startup;
       // Everybody has moved already on this tick, but the page sets off at once.
       this.carry(p);
-      this.animate(p, 'rush', sec(rush.lasts));
+      this.animate(p, 'rush', own.total);
       this.emit('rush', p, undefined, offset(p, face, speed * rush.travel));
     }
     if (draws) {
@@ -713,7 +714,7 @@ export class Zone {
       const m = selected[i];
       const { tier, power } = this.charge(p, family, i);
       if (lunges) {
-        p.palms.push({ at: this.t + sec(rush.lands[i]), family, target: m.id, power, tier, reply, replyAt: p.riposteAt });
+        p.palms.push({ at: this.t + own.marks.hits[i], family, target: m.id, power, tier, reply, replyAt: p.riposteAt });
         return;
       }
       this.flying.push({
@@ -772,7 +773,7 @@ export class Zone {
         systems: s,
         beats: warded ? array.warded : array.beats,
         beat: 0,
-        next: this.t + sec(array.first),
+        next: this.t + frameData.seal.inscribe.startup,
         automatic: this.stamp(p),
         reply,
         replyAt: p.riposteAt,
@@ -803,7 +804,7 @@ export class Zone {
         if (!r.beat) e.chained = true;
       }
       r.beat++;
-      r.next += HZ;
+      r.next += frameData.seal.inscribe.echo;
     }
   }
   private missiles() {
@@ -896,25 +897,26 @@ export class Zone {
       p.lastActive = t;
     }
     if (keys & key.auto) p.auto = !p.auto;
-    if (keys & key.slash) p.slashUntil = t + 12;
-    if (keys & key.cast) p.castUntil = t + 30;
+    if (keys & key.slash) p.slashUntil = t + combos[p.calling][0].buffer;
+    if (keys & key.cast) p.castUntil = t + second[p.calling].buffer;
     if (p.hitAt === t) this.cut(p);
     this.palms(p);
-    const ready = Math.max(p.endDash, p.dash);
-    if (this.areaPreview && (keys & key.dash) && ready > t && ready - t <= 6)
+    const { dash } = frameData[p.calling],
+      ready = Math.max(p.endDash, p.dash);
+    if (this.areaPreview && (keys & key.dash) && ready > t && ready - t <= dash.buffer)
       this.bufferedDash.set(p, { at: ready, face: moving ? Math.atan2(x, z) : p.face });
     const queued = this.areaPreview && this.bufferedDash.get(p);
     if (queued && t >= queued.at) this.bufferedDash.delete(p);
     if (t >= ready && (keys & key.dash || (queued && queued.at === t))) {
       if (moving) p.face = Math.atan2(x, z);
       else if (queued) p.face = queued.face;
-      p.endDash = t + sec(PLAYER.dashDuration);
-      p.dash = t + sec(PLAYER.dashCooldown - (p.lightStep && p.stats.gear.light ? 0.15 : 0));
+      p.endDash = t + dash.total;
+      p.dash = t + dash.cooldown - (p.lightStep && p.stats.gear.light ? sec(0.15) : 0);
       p.lightStep = false;
-      p.immune = t + sec(PLAYER.dashInvuln);
+      p.immune = t + dash.immune;
       this.halt(p);
       p.guard = -1000;
-      this.animate(p, 'dash', sec(PLAYER.dashDuration));
+      this.animate(p, 'dash', dash.total);
       this.emit('dash', p);
       if (this.area === 'shore')
         trees.forEach((b, i) => {
@@ -983,9 +985,10 @@ export class Zone {
             p.artState.cut = art.alternate ? 'fixed' : 'thrust';
             p.artState.turn = -1;
           }
-          const duration = sec((moves[p.calling].pace[p.combo - 1] * 100) / p.stats.tempo);
-          p.comboUntil = t + duration + sec(0.5);
-          p.hitAt = t + Math.round(duration * SLASH.hitAt);
+          const cut = combos[p.calling][p.combo - 1],
+            { total, lands } = paced(cut, p.stats.tempo);
+          p.comboUntil = t + total + cut.chain;
+          p.hitAt = t + lands;
           p.attackFace = p.face;
           const blow = (power: number) =>
             ((SLASH.damage * SLASH.comboMul[p.combo - 1] * power) / 100) * (p.still > t ? 1.25 : 1) * moves[p.calling].force;
@@ -993,7 +996,7 @@ export class Zone {
           p.plain = blow(p.stats.plain);
           const { sweep, narrow } = this.shape(p),
             form = enabled(p.hero, 'classes') ? (sweep ? 'w' : narrow ? 'n' : '') : '';
-          this.animate(p, 'slash_' + p.combo + form, duration);
+          this.animate(p, 'slash_' + p.combo + form, total);
         }
       }
     }
@@ -1069,7 +1072,7 @@ export class Zone {
       if (!training) p.combat = t + sec(5);
       if (t < p.immune) {
         if (training) this.drill?.(p, true);
-        if (t - p.endDash + sec(PLAYER.dashDuration) <= sec(0.18) && p.cool <= t) {
+        if (t - p.endDash + frameData[p.calling].dash.total <= sec(0.18) && p.cool <= t) {
           if (!training) {
             this.bless(p, m);
             this.record(p, 'dodge', 'dodge/' + m.id + '/' + t);

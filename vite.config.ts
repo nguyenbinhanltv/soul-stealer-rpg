@@ -4,6 +4,7 @@ import { dirname, join, resolve } from 'node:path';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Connect, type Plugin } from 'vite';
 import { bundleRules } from './scripts/rules.ts';
+import { styles } from './scripts/styles.ts';
 import { createApi } from './server/api.ts';
 import { Judge } from './server/judge.ts';
 import { Shelf } from './server/shelf.ts';
@@ -63,6 +64,7 @@ function board(): Plugin {
 
 export default defineConfig({
   plugins: [react(), board()],
+  css: styles,
   server: {
     proxy: process.env.WORLD_URL ? { '/world/': { target: process.env.WORLD_URL, ws: true } } : undefined,
     // Setting deny replaces Vite's built-ins. Keep them and exclude the board and world stores.

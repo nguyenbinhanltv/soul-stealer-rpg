@@ -6,13 +6,14 @@ import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { build } from 'vite';
 import react from '@vitejs/plugin-react';
+import { styles } from '../styles.ts';
 
 const ref = JSON.parse(readFileSync('docs/ue5/ordinary-12345.json'));
 const dir = 'artifacts/ue5/u06';
 mkdirSync(dir, { recursive: true });
 const temp = mkdtempSync(join(dir, 'desktop-'));
 const bundle = await build({
-  configFile: false, publicDir: false, logLevel: 'error',
+  configFile: false, publicDir: false, logLevel: 'error', css: styles,
   plugins: [react(), {
     name: 'desktop-rules', enforce: 'pre',
     resolveId(id, importer) {

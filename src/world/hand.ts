@@ -1,5 +1,5 @@
-import { SLASH } from '../game/config';
 import { moves } from './callings';
+import { combos, jolt } from './moves';
 import { blowOf, type Effect, type Pose } from './protocol';
 import { offset, type Point } from './shore';
 
@@ -31,9 +31,9 @@ export class SwingLead {
       return;
     }
     const pose = a.anim + '/' + a.until;
-    if (progress < SLASH.hitAt || pose === this.pose) return;
-    this.pose = pose;
     const by = a.calling ?? 'sword';
+    if (progress < combos[by][0].lands || pose === this.pose) return;
+    this.pose = pose;
     const form = a.anim === 'slash_3n' ? 'narrow' : a.anim === 'slash_3w' ? 'wide' : undefined;
     const style = moves[by];
     const reach = form === 'narrow' ? style.thrust : form === 'wide' ? style.wide : style.reach;
@@ -46,7 +46,7 @@ export class SwingLead {
 }
 
 export function kick(age: number, shake: 'off' | 'soft' | 'full', looks: boolean) {
-  if (!looks || shake === 'off' || age < 0 || age >= 0.14) return 0;
-  const t = age / 0.14;
-  return (shake === 'soft' ? 0.038 : 0.085) * Math.sin(t * Math.PI) * (1 - t * t);
+  if (!looks || shake === 'off' || age < 0 || age >= jolt.seconds) return 0;
+  const t = age / jolt.seconds;
+  return (shake === 'soft' ? 0.038 : jolt.push) * Math.sin(t * Math.PI) * (1 - t * t);
 }

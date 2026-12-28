@@ -1,4 +1,5 @@
 import { PARRY } from '../game/config';
+import { frameData } from './moves';
 import { HZ } from './protocol';
 
 export function guardAt(now: number, arrival: number, latency: number, freeSince: number, lastPress: number) {
@@ -7,4 +8,6 @@ export function guardAt(now: number, arrival: number, latency: number, freeSince
   return start;
 }
 export const perfect = (age: number, focus: boolean) => age >= 0 && age <= (focus ? 9 : 7);
-export const follow = (age: number, pursuit: boolean) => age >= 0 && age <= (pursuit ? 12 : 6);
+/** Everybody dashes alike. */
+const { dash } = frameData.sword;
+export const follow = (age: number, pursuit: boolean) => age >= 0 && age <= (pursuit ? dash.pursued : dash.chain);

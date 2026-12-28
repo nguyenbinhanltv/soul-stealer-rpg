@@ -89,7 +89,7 @@ export function Picture({ game, open, touch }: MenuScreenProps<GameCommands>) {
     const picture = game.takePicture();
     const context = picture?.getContext('2d');
     if (!picture || !context) return;
-    await document.fonts.load('italic 500 20px "Hon Kiem Display"');
+    await document.fonts.load('italic 500 20px "Hon Kiem Display"', inscription.line);
     inscribe(context, picture.width, picture.height, inscription);
     setSaved(await keep(picture, `hon-kiem-${inscription.line.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`, touch));
   };
