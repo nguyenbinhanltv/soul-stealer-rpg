@@ -2,10 +2,12 @@ import { paths, titles, trained } from './arts';
 import { animals, grade, stable } from './animals';
 import { familyMarks } from './agenda';
 import { families, familyName, recipes, type Hero } from './build';
+import { callings } from './callings';
 import { heritage, memories } from './heritage';
 import { dares, merits, paths as roads } from './merits';
 import { doors, fought, profile } from './progression';
 import { carved, chapterOf, journal, repeat } from './story';
+import { voice } from './voice';
 import { decorations, gearNames, jobs, stock, type Decor } from './workshop';
 
 /** Everything lasting this swordsman has done, by a key that grows with it. */
@@ -16,10 +18,16 @@ function deeds(h: Hero) {
   };
   const j = h.journey;
   for (const id of h.owned) note('own ' + id, 1, recipes[id][2]);
-  for (const f of families) {
-    const n = familyMarks.filter((m) => h.mastery[f] >= m).length;
-    note('mastery ' + f, n, familyName[f] + ' ' + familyMarks[n - 1] + ' điểm');
-    note('test ' + f, +h.quests.includes('test-' + f), 'Bài luyện ' + familyName[f]);
+  for (const f of families) note('test ' + f, +h.quests.includes('test-' + f), 'Bài luyện ' + familyName[f]);
+  // Each calling has a mastery of its own. Taking up another one brings out what was learnt long ago.
+  const worn = h.worn ?? 'sword';
+  for (const calling of callings) {
+    const mastery = calling === worn ? h.mastery : h.shelves?.[calling]?.mastery;
+    for (const f of families) {
+      const n = mastery ? familyMarks.filter((m) => mastery[f] >= m).length : 0,
+        name = calling === worn ? familyName[f] : voice(calling)(familyName[f]);
+      note('mastery ' + calling + f, n, name + ' ' + familyMarks[n - 1] + ' điểm');
+    }
   }
   if (!j?.active) return out;
   for (const door of doors) {

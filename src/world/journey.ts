@@ -13,6 +13,7 @@ import type { Hero } from './build';
 import { combatMarks, confirmDoor, doors, fought, newBook, proof, type Door, type RealmBook } from './progression';
 import { answerTrial } from './realmTrials';
 import type { Road } from './road';
+import { changeCalling, wear } from './callings';
 import { requireRule } from './rules';
 import { meritCommand, newMerits, type Merits } from './merits';
 import { distance, places, type Point } from './shore';
@@ -37,6 +38,7 @@ export const features = [
   'body_art',
   'sword_bond',
   'formations',
+  'classes',
 ] as const;
 export type Feature = (typeof features)[number];
 /** 'arts' alone is all three of its parts, and one of the parts brings 'arts' with it. */
@@ -81,6 +83,8 @@ export function unlock(h: Hero, flags: Feature[], inherited: number) {
   if (j.active && inherited && !j.book.inherited && !j.book.passed && doors.every((d) => !j.book.trials[d.id].steps.length))
     j.book = newBook(inherited);
   j.features = withArts(flags);
+  // The sets have to be those of the calling before anything is matched to them.
+  wear(h);
   j.story ??= newStory();
   if (j.active) j.merits ??= newMerits();
   syncBench(h);
@@ -208,6 +212,10 @@ export function journeyCommand(hero: Hero, site: Site, command: string, now: num
   if (enabled(hero, 'arts') && command.startsWith('art:')) return walkArt(hero, site, command.slice(4));
   if (enabled(hero, 'gear') && command.startsWith('shop:')) return work(hero, site, checkPrices(command.slice(5)), now);
   if (enabled(hero, 'story') && command.startsWith('story:')) return tale(hero, site, command.slice(6));
+  if (command.startsWith('class:')) {
+    requireRule(near(places.shrine, 8), 'Đến bia đá để đổi lớp');
+    return changeCalling(hero, command.slice(6), now);
+  }
   if (command.startsWith('door:')) {
     requireRule(near(places.shrine, 8), 'Đến bia đá để phá cảnh');
     return confirmDoor(hero, command.slice(5), now);

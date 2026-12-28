@@ -141,7 +141,7 @@ export class Marks {
     born: 0, life: 1, kind: 0, x: 0, z: 0, yaw: 0, width: 1, length: 1, from: 0, line: 0.1, stroke: 0.4, power: 1, cover: 0.5, tint: new Color(), seed: 0,
   }));
 
-  constructor(ctx: RenderContext, uniforms: Record<string, IUniform>) {
+  constructor(ctx: Pick<RenderContext, 'scene'>, uniforms: Record<string, IUniform>) {
     this.batch = new LiveBatch(ctx.scene, {
       name: 'marks',
       shape: new PlaneGeometry(1, 1),
@@ -173,10 +173,15 @@ export class Marks {
     this.write(KIND.glow, x, z, 0, radius, radius, 0, 0, tint, cover, 0, power, 0);
   }
 
-  /** A painted ring for this frame only. */
-  circle(x: number, z: number, radius: number, line: number, seed: number, tint: Color, power: number, cover: number): void {
+  /** A painted ring for this frame only, or as much of it as `drawn` says. */
+  circle(x: number, z: number, radius: number, line: number, seed: number, tint: Color, power: number, cover: number, drawn = 1): void {
     const bounds = radius * 1.02 + line * 1.8;
-    this.write(KIND.ring, x, z, 0, bounds, bounds, line, seed, tint, cover, 0.2, power, radius);
+    this.write(KIND.ring, x, z, 0, bounds, bounds, line, seed, tint, cover, 0.2 * drawn, power, radius);
+  }
+
+  /** A wake that stays where it is, for this frame only. */
+  streak(x: number, z: number, yaw: number, width: number, length: number, seed: number, tint: Color, power: number, cover: number): void {
+    this.write(KIND.wake, x, z, yaw, width, length, 0, Math.floor(seed * 9) * 0.37, tint, cover, 0.08, power, 1.2);
   }
 
   flush(now: number): void {

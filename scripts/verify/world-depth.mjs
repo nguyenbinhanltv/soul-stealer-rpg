@@ -76,7 +76,11 @@ const due = (p) => Math.min(...p.foes().map((m) => (m.warn > p.frame.tick ? m.wa
 try {
   const forge = { x: places.forge.x + 1, z: places.forge.z + 2 },
     dummy = { x: places.dummy.x, z: places.dummy.z + 1.5 };
-  const a = await enter('Thủy', forge, small, (h, b) => (b.used = []));
+  // Each art belongs to one calling.
+  const a = await enter('Thủy', forge, small, (h, b) => {
+    h.calling = h.worn = 'seal';
+    b.used = [];
+  });
   await a.open('Lò rèn');
   await a.tap('Sở trường');
   await a.tap('Trấn Lộ');
@@ -91,6 +95,7 @@ try {
   await a.page.close();
 
   const b = await enter('Mộc', dummy, small, (h, b) => {
+    h.calling = h.worn = 'fist';
     b.used = [];
     b.situations = { body: 1 };
     b.trial = { art: 'body', set: 0 };
@@ -116,6 +121,8 @@ try {
       const left = due(b);
       // Behind the one who stands still, then a guard and three cuts at once.
       if (b.frame.tick - last < 200) {
+        // Fists have to step in after the guard.
+        await b.walk(b.foes().find((m) => m.kind === 'brute'), 2.2);
         await b.page.keyboard.press('j');
         await wait(80);
       } else if (left > 3 && left <= 8) {
@@ -163,7 +170,8 @@ try {
   await until(() => c.arts().mercy === true, 'no answer');
   console.log(c.messages.slice(-2));
   await c.open();
-  await c.shoot('ferry-gone', 'Minh Tâm · Người lái đò');
+  // The word of a swordsman for this height.
+  await c.shoot('ferry-gone', 'Chiếu Tâm · Người lái đò');
   await c.page.close();
 
   const d = await enter('Kim', dummy, small, (h, b) => {
@@ -196,6 +204,8 @@ try {
     30,
   );
   await d.steer([]);
+  // The last frame of the scene can be here before the answer of the database.
+  await until(() => d.messages.length, 'the road was not answered', 8000);
   console.log(d.messages.slice(-2), d.arts().ways);
   assert.deepEqual(d.arts().ways, [2, 0]);
   await d.page.close();

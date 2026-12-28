@@ -1,3 +1,4 @@
+import { voiceOf } from '../world/voice';
 import { useState } from 'react';
 import { afield, agenda, sitting } from '../world/agenda';
 import { profile, xpText } from '../world/progression';
@@ -12,7 +13,8 @@ import type { AdventureProps } from './WorldAdventure';
 
 export function WorldPlan({ hero, frame, self, send, track, open }: AdventureProps) {
   const [minutes, choose] = useState(() => heldLength(self.id) ?? '20');
-  const rank = profile(hero)!;
+  const rank = profile(hero)!,
+    v = voiceOf(hero);
   const [task, hold] = useState(() => heldTask(self.id));
   const take = (kind: string) => {
     carry(self.id, hero, { task: kind }, send);
@@ -26,7 +28,7 @@ export function WorldPlan({ hero, frame, self, send, track, open }: AdventurePro
   return (
     <>
       <p className="settings__label">
-        {rank.title} · {xpText(hero.xp)} tu vi
+        {v(rank.title)} · {xpText(hero.xp)} tu vi
       </p>
       <Choice
         label="Thời gian chơi"
@@ -47,9 +49,9 @@ export function WorldPlan({ hero, frame, self, send, track, open }: AdventurePro
         return (
           <section key={s.kind} className="world-recipe">
             {s === held && <p className="settings__label">Đang làm</p>}
-            <h3 className="display">{s.title}</h3>
+            <h3 className="display">{v(s.title)}</h3>
             <p>
-              {s.detail} · khoảng {s.minutes} phút
+              {v(s.detail)} · khoảng {s.minutes} phút
             </p>
             <div className="world-row">
               {pin && (

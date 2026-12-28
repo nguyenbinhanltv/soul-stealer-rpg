@@ -7,7 +7,11 @@ const motionBytes = 23,
   effectBytes = 14,
   prefix = 8;
 const kinds: Effect['type'][] = ['hit', 'heal', 'cast', 'parry', 'dash', 'soul', 'swing', 'fall', 'death', 'bolt'];
+kinds.push('rush', 'palm', 'ascend', 'pulse', 'fade');
 const families: Effect['family'][] = [undefined, 'slash', 'pierce', 'crush'];
+/** Who did it and the shape of a blow take the bits that the kind and the flags leave free, so a swordsman's are as before. */
+const doers: Effect['by'][] = [undefined, 'fist', 'seal'];
+const shapes: Effect['form'][] = [undefined, 'narrow', 'wide'];
 type Header = Omit<Frame, 'motion' | 'events'> & { animations: string[] };
 
 export function encodeFrame(frame: Frame): Uint8Array | string {
@@ -36,8 +40,8 @@ export function encodeFrame(frame: Frame): Uint8Array | string {
     i += motionBytes;
   }
   for (const e of events) {
-    v.setUint8(i, kinds.indexOf(e.type));
-    v.setUint8(i + 1, families.indexOf(e.family) | (e.to ? 4 : 0) | (e.remote ? 8 : 0) | (e.hurt ? 16 : 0));
+    v.setUint8(i, kinds.indexOf(e.type) | (doers.indexOf(e.by) << 5) | (e.chained ? 128 : 0));
+    v.setUint8(i + 1, families.indexOf(e.family) | (e.to ? 4 : 0) | (e.remote ? 8 : 0) | (e.hurt ? 16 : 0) | (shapes.indexOf(e.form) << 5));
     v.setInt16(i + 2, Math.round(e.x * 100));
     v.setInt16(i + 4, Math.round(e.z * 100));
     v.setInt32(i + 6, e.amount ?? -1);
@@ -73,13 +77,17 @@ export function decodeFrame(bytes: Uint8Array): Frame {
     ]);
   }
   for (let j = 0; j < k; j++, i += effectBytes) {
-    const flags = v.getUint8(i + 1),
+    const kind = v.getUint8(i),
+      flags = v.getUint8(i + 1),
       amount = v.getInt32(i + 6);
-    const e: Effect = { type: kinds[v.getUint8(i)], x: v.getInt16(i + 2) / 100, z: v.getInt16(i + 4) / 100 };
+    const e: Effect = { type: kinds[kind & 31], x: v.getInt16(i + 2) / 100, z: v.getInt16(i + 4) / 100 };
     if (amount >= 0) e.amount = amount;
     if (flags & 3) e.family = families[flags & 3];
     if (flags & 8) e.remote = true;
     if (flags & 16) e.hurt = true;
+    if (kind & 96) e.by = doers[(kind >> 5) & 3];
+    if (kind & 128) e.chained = true;
+    if (flags & 96) e.form = shapes[(flags >> 5) & 3];
     if (flags & 4) e.to = { x: v.getInt16(i + 10) / 100, z: v.getInt16(i + 12) / 100 };
     events.push(e);
   }

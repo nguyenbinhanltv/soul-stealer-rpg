@@ -1,3 +1,4 @@
+import { voiceOf } from '../world/voice';
 import { useEffect, useState } from 'react';
 import { combatMarks, doors, fought, grounds, profile, realms, xpText, type Door } from '../world/progression';
 import { drills, repeat, type Beat, type Round } from '../world/realmTrials';
@@ -9,18 +10,27 @@ import { Button } from './parts/Button';
 import { Confirm } from './parts/Confirm';
 import { Mark } from './parts/Mark';
 
+type Say = (text: string) => string;
 /** One question at the dummy. The real lesson and its repetition look the same. */
-type Asked = { beat: Beat; stage: number; wrong?: boolean; busy?: boolean; answer: (i: number) => void };
-function Exercise({ beat, stage, wrong, busy, answer }: Asked) {
+type Asked = {
+  beat: Beat;
+  stage: number;
+  wrong?: boolean;
+  busy?: boolean;
+  /** The words of whoever is asked. */
+  say: Say;
+  answer: (i: number) => void;
+};
+function Exercise({ beat, stage, wrong, busy, say, answer }: Asked) {
   return (
     <>
       <p className="settings__label">Tập từng bước · Nhịp {stage + 1}</p>
-      <p>{beat[0]}</p>
-      {wrong && <p className="world-alert">{beat[3]}</p>}
+      <p>{say(beat[0])}</p>
+      {wrong && <p className="world-alert">{say(beat[3])}</p>}
       <div className="world-row" key={beat[0]}>
         {beat[1].map((label, i) => (
           <Button key={label} disabled={busy} onClick={() => answer(i)}>
-            {label}
+            {say(label)}
           </Button>
         ))}
       </div>
@@ -28,7 +38,7 @@ function Exercise({ beat, stage, wrong, busy, answer }: Asked) {
   );
 }
 /** A form that has been passed, once more. It lives on this page alone and asks nothing of the server. */
-export function Review({ door, passed }: { door: Door; passed: number }) {
+export function Review({ door, passed, say }: { door: Door; passed: number; say: Say }) {
   const [at, move] = useState<Round>();
   const beat = at && drills[door][at.form][at.stage];
   return (
@@ -46,6 +56,7 @@ export function Review({ door, passed }: { door: Door; passed: number }) {
           beat={beat}
           stage={at.stage}
           wrong={at.wrong}
+          say={say}
           answer={(i) => move(repeat(door, at, i))}
         />
       ) : (
@@ -62,7 +73,8 @@ export function placeOf(place?: string) {
 }
 
 export function WorldRealm({ hero, self, frame, send, track, open, busy }: AdventureProps) {
-  const now = profile(hero)!;
+  const now = profile(hero)!,
+    v = voiceOf(hero);
   const book = hero.journey!.book;
   const [picked, choose] = useState<number>();
   const [ask, confirm] = useState('');
@@ -94,28 +106,28 @@ export function WorldRealm({ hero, self, frame, send, track, open, busy }: Adven
       <p className="settings__label">
         {hero.name} · {xpText(hero.xp)} tu vi
       </p>
-      <h3 className="display">{now.title}</h3>
+      <h3 className="display">{v(now.title)}</h3>
       <Meter label="Tu vi" value={now.ratio} text={now.meter} className="meter--thin" />
       <p>
         {now.waiting
           ? 'Đã giữ ' + xpText(now.held) + ' tu vi vượt cửa. Vẫn tích tiếp khi đi săn.'
-          : now.meter + ' · Còn ' + xpText(now.remaining) + ' tới ' + now.next}
+          : now.meter + ' · Còn ' + xpText(now.remaining) + ' tới ' + v(now.next)}
       </p>
       <p className="settings__label">
         {selected < book.passed ? 'Ôn lại' : 'Ải ' + (selected + 1) + ' / 3'} · {xpText(door.xp)} tu vi
       </p>
       <h3 className="display">
-        {door.name} · {step}/{door.hints.length}
+        {v(door.name)} · {step}/{door.hints.length}
       </h3>
       {ready ? (
         <p>Đã qua bài · {trial.steps.map((m) => (m === 'lesson' ? 'Hình nhân' : 'Thực chiến')).join(' · ')}</p>
       ) : (
-        <p>{door.hints[step]}</p>
+        <p>{v(door.hints[step])}</p>
       )}
       <p className="settings__label">
         Thực chiến {proven.done}/{proven.need}
       </p>
-      {ready && form >= 0 && <p>{door.hints[form]}</p>}
+      {ready && form >= 0 && <p>{v(door.hints[form])}</p>}
       {field && canAct && <Button onClick={() => track(field)}>Ghim {marks(frame.area)[field].label}</Button>}
       {trial.at && (
         <p>
@@ -138,7 +150,7 @@ export function WorldRealm({ hero, self, frame, send, track, open, busy }: Adven
             onCancel={() => confirm('')}
           >
             <p>
-              Vào {realms[3 * (selected + 1)][0]} · Giữ đủ {xpText(hero.xp)} tu vi, không tốn tro.
+              Vào {v(realms[3 * (selected + 1)][0])} · Giữ đủ {xpText(hero.xp)} tu vi, không tốn tro.
             </p>
           </Confirm>
         ) : (
@@ -154,6 +166,7 @@ export function WorldRealm({ hero, self, frame, send, track, open, busy }: Adven
           stage={trial.stage}
           wrong={trial.wrong}
           busy={busy}
+          say={v}
           answer={(i) => send(['path', 'lesson', door.id, step, trial.stage, i].join(':'))}
         />
       ) : !ready ? (
@@ -173,9 +186,9 @@ export function WorldRealm({ hero, self, frame, send, track, open, busy }: Adven
       )}
       {step > 0 && canAct && shore && (
         <>
-          <h3 className="display">Ôn lại {door.name}</h3>
+          <h3 className="display">Ôn lại {v(door.name)}</h3>
           {atDummy ? (
-            <Review key={door.id} door={door.id} passed={step} />
+            <Review key={door.id} door={door.id} passed={step} say={v} />
           ) : (
             <>
               <p className="world-unmet">Ôn được khi đứng cạnh hình nhân.</p>
@@ -201,7 +214,7 @@ export function WorldRealm({ hero, self, frame, send, track, open, busy }: Adven
                     confirm('');
                   }}
                 >
-                  {d.name}
+                  {v(d.name)}
                 </Button>
               ),
           )}
@@ -216,7 +229,7 @@ export function WorldRealm({ hero, self, frame, send, track, open, busy }: Adven
         <div key={name} className="world-row world-recipe world-milestone">
           <span className={rank === now.rank ? 'display-italic' : ''}>
             <Mark of={rank === now.rank ? 'full' : rank < now.rank ? 'done' : 'hollow'} />{' '}
-            {name}
+            {v(name)}
           </span>
           <span>{xpText(xp)}</span>
         </div>

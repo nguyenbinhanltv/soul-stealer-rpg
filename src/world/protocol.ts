@@ -1,4 +1,5 @@
-import type { Area, Hero, Family } from './build';
+import type { Area, Hero, Family, Weapon } from './build';
+import type { Calling } from './callings';
 import type { boarding, Point } from './shore';
 export const VERSION = 2;
 export const HZ = 60;
@@ -28,13 +29,22 @@ export type Pose = Point & {
   style: string;
   warn: number;
   radius: number;
+  /** Missing on a swordsman and on enemies. */
+  calling?: Calling;
+  /** What somebody of another calling fights with, as everybody sees it. Missing for the first one. */
+  weapon?: Weapon;
   /** The bits of `looks`. Missing is none, and an older page does not read it. */
   look?: number;
 };
+/** An older page reads what stands at 13 and 14, so anything new goes behind them. */
 export type Compact = [
   ...[id: string, kind: Kind, x: number, z: number, face: number, hp: number, max: number, anim: string, until: number],
-  ...[name: string, style: string, warn: number, radius: number, look?: number],
+  ...[name: string, style: string, warn: number, radius: number, calling?: Calling, weapon?: Weapon, look?: number],
 ];
+/** The third blow with its shape, sent only where callings are open. All of them begin like the plain one. */
+export const thirds = { slash_3n: 'thrust', slash_3w: 'whirl' } as const;
+/** 1 to 3 for a blow of the chain, whatever its shape. */
+export const blowOf = (anim: string) => (anim.startsWith('slash_') ? Number(anim[6]) : 0);
 export function pack(a: Pose, look = 0): Compact {
   const row: Compact = [
     a.id,
@@ -51,17 +61,38 @@ export function pack(a: Pose, look = 0): Compact {
     a.warn,
     a.radius,
   ];
-  if (look) row.push(look);
+  if (a.calling && a.calling !== 'sword') {
+    row[13] = a.calling;
+    if (a.weapon && a.weapon !== 'reed') row[14] = a.weapon;
+  }
+  if (look) {
+    // A hole would reach the page as null.
+    row[13] ??= 'sword';
+    row[14] ??= 'reed';
+    row[15] = look;
+  }
   return row;
 }
-export function unpack([id, kind, x, z, face, hp, max, anim, until, name, style, warn, radius, look]: Compact): Pose {
-  return { id, kind, x: x / 100, z: z / 100, face: face / 100, hp, max, anim, until, name, style, warn, radius, look };
+export function unpack(row: Compact): Pose {
+  const [id, kind, x, z, face, hp, max, anim, until, name, style, warn, radius, by, held, look] = row;
+  const calling = by === 'sword' ? undefined : by,
+    weapon = held === 'reed' ? undefined : held;
+  return {
+    ...{ id, kind, x: x / 100, z: z / 100, face: face / 100, hp, max, anim, until, name, style, warn, radius },
+    ...{ calling, weapon, look },
+  };
 }
 export type Effect = Point & {
-  type: 'hit' | 'heal' | 'cast' | 'parry' | 'dash' | 'soul' | 'swing' | 'fall' | 'death' | 'bolt';
+  type: 'hit' | 'heal' | 'cast' | 'parry' | 'dash' | 'soul' | 'swing' | 'fall' | 'death' | 'bolt' | 'rush' | 'palm' | 'ascend' | 'pulse' | 'fade';
   to?: Point;
   amount?: number;
   family?: Family;
+  /** Who did it, if not a swordsman. */
+  by?: Calling;
+  /** A third blow thrust far or swept all around, and one that came straight out of a dash. Of the beats of a circle, the
+   * first one is chained. */
+  form?: 'narrow' | 'wide';
+  chained?: true;
   /** Per-viewer hints. Ownership IDs and the other attackers' shares stay on the server. */
   remote?: boolean;
   hurt?: boolean;
@@ -75,6 +106,8 @@ export type Member = Point & {
   goal: string;
   online?: boolean;
   boat?: ReturnType<typeof boarding>;
+  /** Calling and step, in words that compare between two ways of climbing. */
+  craft?: string;
 };
 /** `from` lets the region forget a call once its sender has left the party. */
 export type Signal = Point & { text: string; area: Area; from?: string };
@@ -135,6 +168,9 @@ export type Frame = {
   cast: number;
   guard: boolean;
   still: number;
+  /** Ticks left to steer the third blow after a parry, and to answer whoever was dodged. */
+  turn?: number;
+  chase?: number;
   auto: boolean;
   dead: number;
   combat: boolean;

@@ -11,6 +11,7 @@ import {
   type Help,
 } from '../../src/world/arts';
 import { freshHero, type Hero } from '../../src/world/build';
+import { moves } from '../../src/world/callings';
 import type { Fighter } from '../../src/world/hits';
 import { HZ, neutral, type Effect } from '../../src/world/protocol';
 import { bruteCamp, camps, offset, places, pt, toward } from '../../src/world/shore';
@@ -39,11 +40,11 @@ import {
 /** The bamboo bridge, a way to walk up and down and no room to go around anybody. */
 const span = pt(places.bridge.x, places.bridge.z),
   half = 1.7,
-  ends = { north: offset(span, north, 20), south: offset(span, 0, 20) };
-const bridge = { from: ends.south, to: ends.north, half };
+  ends = { north, south: 0 };
+const bridge = { from: offset(span, ends.south, 20), to: offset(span, ends.north, 20), half };
 /** The loan with its art turned to the reversed rule. */
-function turned(name: string, art: Art) {
-  const h = lend(name, art),
+function turned(pupil: Pupil, art: Art) {
+  const h = lend(pupil, art),
     b = h.journey!.arts!;
   b.alternate.push(art);
   b.kits[0].alternate = true;
@@ -61,7 +62,7 @@ class Fixed extends Duel {
   private open = 0;
   private readonly other: Mob;
   constructor(pupil: Pupil, start: number) {
-    super(pupil, start, 'body', undefined, span, span, offset(span, north, 6), turned(pupil.name, 'body'));
+    super(pupil, start, 'body', undefined, span, span, offset(span, north, 6), turned(pupil, 'body'));
     this.other = this.root(this.foe('husk', offset(span, 0, 2.2), unbreakable));
     this.hint = 'Nhát ba không xoay được · Chốt hướng để nó trúng cả hai kẻ';
   }
@@ -81,8 +82,14 @@ class Fixed extends Duel {
     const { z, p, brute, other } = this;
     if (events.some((e) => e.type === 'swing') && p.artState.cut === 'fixed') {
       this.open = 0;
-      if ([brute, other].every((m) => z.hits.get(m)?.some((h) => !h.family))) return true;
-      this.tell('Nhát ba chỉ trúng một kẻ · Lùi qua kẻ đứng yên rồi mới đỡ');
+      const [far, close] = [brute, other].map((m) => z.hits.get(m)?.some((h) => !h.family));
+      if (far && close) return true;
+      this.tell(
+        // The one who struck stands off a little farther than a fist reaches.
+        close
+          ? 'Nhát ba chưa tới kẻ ra đòn · Bước sát thêm rồi chém'
+          : 'Nhát ba chỉ trúng một kẻ · Lùi qua kẻ đứng yên rồi mới đỡ',
+      );
     } else if (this.open && z.t > this.open) {
       this.open = 0;
       this.tell(slow + 'Đỡ lại rồi chém liền ba nhát');
@@ -99,7 +106,7 @@ class Either extends Duel {
   private sent = false;
   private readonly other: Mob;
   constructor(pupil: Pupil, start: number) {
-    super(pupil, start, 'breath', undefined, span, span, offset(span, north, 6), turned(pupil.name, 'breath'));
+    super(pupil, start, 'breath', undefined, span, span, offset(span, north, 6), turned(pupil, 'breath'));
     this.other = this.root(this.foe('husk', offset(span, 0, 2.5), unbreakable));
     this.hint = 'Né dọc cầu rồi phóng · Giữ cả kẻ gần lẫn kẻ vừa ra đòn';
   }
@@ -142,10 +149,11 @@ class Ends extends Post {
   override lane = bridge;
   override gain = { reverse: true as const };
   private side: 'north' | 'south';
-  private aimed?: string[];
+  private aimed?: { parted: boolean };
   private anew = 0;
+  private readonly far = moves[this.p.calling].cast;
   constructor(pupil: Pupil, start: number) {
-    super(pupil, start, 'ward', undefined, span, span, turned(pupil.name, 'ward'));
+    super(pupil, start, 'ward', undefined, span, span, turned(pupil, 'ward'));
     this.side = start % 2 ? 'north' : 'south';
     this.arrange();
   }
@@ -153,17 +161,18 @@ class Ends extends Post {
     const { z, p } = this;
     for (const m of this.foes) z.mobs.delete(m.id);
     this.side = this.side === 'north' ? 'south' : 'north';
-    this.foes = [-0.9, 0.9].map((x) =>
-      this.root(this.foe('husk', pt(span.x + x, ends[this.side].z), unbreakable)),
-    );
+    this.foes = [-0.9, 0.9].map((x) => this.root(this.foe('husk', pt(span.x + x, this.goal.z), unbreakable)));
     this.anew = 0;
     this.back();
     Object.assign(p, { combat: 0, cast: z.t });
     p.artState.ward = undefined;
     this.hint = 'Hai kẻ giữ một đầu cầu · Đặt dấu về đầu ấy rồi mới tiến lên';
   }
+  private get goal() {
+    return offset(span, ends[this.side], this.far + 3);
+  }
   override marks() {
-    return [{ ...ends[this.side], label: this.side === 'north' ? 'Đầu bắc' : 'Đầu nam', done: false }];
+    return [{ ...this.goal, label: this.side === 'north' ? 'Đầu bắc' : 'Đầu nam', done: false }];
   }
   override acts(): [string, string][] {
     if (this.ward || !near(this.p, span, 6)) return [];
@@ -186,17 +195,17 @@ class Ends extends Post {
     }
     const inside = !!ward && near(p, ward, 6);
     if (events.some((e) => e.type === 'cast')) {
-      if (inside) this.aimed = z.flying.map((b) => b.target);
+      if (inside) this.aimed = { parted: this.parted };
       else
         this.miss(
           ward ? 'Ra khỏi 6 m quanh dấu, kiếm không chia · Chọn lại đầu cầu' : 'Chưa có dấu · Đặt dấu trước rồi phóng',
         );
-    } else if (ward && !inside && foes.some((m) => near(p, m, 17)))
+    } else if (ward && !inside && foes.some((m) => near(p, m, this.far)))
       this.miss('Dấu ở đầu kia, đứng đây không còn hiệu lực · Chọn lại đầu cầu');
-    if (!this.aimed || z.flying.length) return false;
-    const [a, b] = this.aimed;
+    if (!this.aimed || this.busy) return false;
+    const { parted } = this.aimed;
     this.aimed = undefined;
-    if (a !== b) return true;
+    if (parted) return true;
     this.miss('Chỉ một kẻ trong tầm · Tiến thêm rồi phóng');
     return false;
   }
@@ -218,7 +227,7 @@ export class Aid extends Scene {
     /** The way he asks for when he has come back. */
     private readonly only?: Help,
   ) {
-    super(pupil, start, 'none', undefined, meadow, offset(meadow, Math.PI / 2, 2.5), lend(pupil.name, 'none'));
+    super(pupil, start, 'none', undefined, meadow, offset(meadow, Math.PI / 2, 2.5), lend(pupil, 'none'));
     this.friend = this.man = this.z.join('ferryman', freshHero('Người lái đò'), meadow);
     Object.assign(this.man, { auto: false, cool: Infinity });
     this.arrange();
@@ -291,7 +300,7 @@ class Road extends Scene {
   title: string;
   private readonly foes: Mob[];
   constructor(pupil: Pupil, start: number, way: number) {
-    super(pupil, start, 'none', undefined, camps[bruteCamp], setOut, lend(pupil.name, 'none'));
+    super(pupil, start, 'none', undefined, camps[bruteCamp], setOut, lend(pupil, 'none'));
     this.title = way ? 'Lối hẹp' : 'Đường trúc';
     this.gain = { way };
     if (way) this.lane = { from: setOut, to: yonder, half };

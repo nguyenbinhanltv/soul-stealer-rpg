@@ -21,11 +21,13 @@ import { Versus } from '../../server/world/versus';
 import { Interest } from '../../server/world/interest';
 import { Spar } from '../../server/world/spar';
 import { isolated } from './isolated';
+/** Without callings every specialty is open to every fighter. */
+const shared = features.filter((f) => f !== 'classes');
 const ids = ['a', 'b', 'c', 'd'];
 const hero = (id: string) => {
   const h = freshHero(id);
   h.linked = true;
-  unlock(h, [...features], 0);
+  unlock(h, shared, 0);
   return h;
 };
 const banner = (): Banner => ({
@@ -566,6 +568,7 @@ it('goes on when somebody is gone and lets the substitute take the place in the 
 });
 it('changes a tired fighter for the substitute, or one without a connection at the end of the break', () => {
   const { z, seats, vs, act, see, until, match } = war();
+  Object.assign(seats.get('e')!.p, { calling: 'fist', weapon: 'sun' });
   act('e', 'sub:slash');
   act('f', 'sub:crush');
   until(301);
@@ -575,6 +578,8 @@ it('changes a tired fighter for the substitute, or one without a connection at t
   act('b', 'yield');
   expect(seats.get('b')!.p).toBe(seat);
   expect([vs.playing('b'), vs.playing('e')]).toEqual([false, true]);
+  // In the calling and with the weapon of the world outside.
+  expect(seats.get('e')!.p).toMatchObject({ calling: 'fist', weapon: 'sun', max: 300 });
   // One substitute for each side, and nobody leaves twice.
   expect(see('a').duel!.rest!.bench).toBeUndefined();
   expect(() => act('a', 'yield')).toThrow();
@@ -584,9 +589,47 @@ it('changes a tired fighter for the substitute, or one without a connection at t
   expect([vs.playing('d'), vs.playing('f')]).toEqual([false, true]);
   act('f', 'leave');
   // Not a loss of the ones who made room.
-  expect(match()).toMatchObject({ forfeited: 'f', winner: 0, subs: [{ id: 'e' }, { id: 'f' }] });
+  expect(match()).toMatchObject({ forfeited: 'f', winner: 0, subs: [{ id: 'e', calling: 'fist' }, { id: 'f' }] });
   expect(match()).not.toHaveProperty('lost');
   expect(z.people.size).toBe(6);
+});
+it('brings a substitute of every calling in as they are, and gives them back the same', () => {
+  for (const [calling, weapon, does, lands] of [
+    ['sword', 'mist', 'cast', 'cast'],
+    ['fist', 'sun', 'rush', 'palm'],
+    ['seal', 'pearl', 'inscribe', 'pulse'],
+  ] as const) {
+    const { z, seats, vs, act, see, until, match } = war(),
+      outside = seats.get('e')!.p;
+    Object.assign(outside, { calling, weapon });
+    act('e', 'sub:slash');
+    until(301);
+    act('b', 'yield');
+    const e = seats.get('e')!.p;
+    expect(e, calling).not.toBe(outside);
+    expect(e, calling).toMatchObject({ calling, weapon, hp: 300, max: 300 });
+    until(331);
+    // The second button is their own as well.
+    const c = seats.get('c')!.p,
+      field = vs.zone('e')!;
+    Object.assign(c, { x: e.x + 4, z: e.z });
+    Object.assign(e, { input: { ...neutral(), keys: key.cast }, lastInput: field.t });
+    const done = new Set<string>();
+    for (let i = 0; i < 45; i++) {
+      until(331 + (i + 1) / HZ);
+      done.add(e.anim);
+    }
+    expect([...done], calling).toContain(does);
+    expect(field.events.map((x) => x.type), calling).toContain(lands);
+    expect(c.hp, calling).toBeLessThan(300);
+    act('e', 'leave');
+    expect(match()!.subs, calling).toEqual([
+      { id: 'e', name: 'e', side: 0, ...(calling !== 'sword' && { calling }) },
+    ]);
+    expect(seats.get('e')!.p).toBe(outside);
+    expect(z.people.get('e')).toMatchObject({ calling, weapon });
+    expect(see('e').duel).toBeUndefined();
+  }
 });
 it('ends a war whose empty place nobody took: the short side concedes, and if both are short nobody wins', () => {
   const one = war();

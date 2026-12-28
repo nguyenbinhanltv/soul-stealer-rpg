@@ -101,7 +101,7 @@ Tất cả chạy trên Chromium hoặc WebKit của máy tính, màn hình cả
 | Thú cưỡi và đường qua hồ | `world-pets` |
 | Phụ bản, tổ công khai, năm người gác | `world-runs`, `world-fights` |
 | Bang, chặn, báo cáo | `world-guild` |
-| Đấu tay đôi, cờ PvP | `world-versus` |
+| Đấu tay đôi, cờ PvP | `world-versus`, `world-bouts` cho trận khác lớp |
 | Chiến bang từ ghi danh tới kết quả | `world-war`, năm cửa sổ, hẹn, nhận lời, đăng ký, thay người và bỏ cuộc đều qua trang. Giờ hẹn được rút ngắn trong máy chủ thử |
 | Chợ, trao tay, đồ trang trí | `world-market` |
 | Truyền dạy | `world-teaching` |
@@ -110,6 +110,8 @@ Tất cả chạy trên Chromium hoặc WebKit của máy tính, màn hình cả
 | Xoay màn hình, cần di chuyển, chặn thiết bị cũ | `world-mobile`, `world-resume`. Có khóa ngang được chấp nhận, tai thỏ bốn phía và bàn phím ảo trên sáu ô nhập, tất cả là giả lập |
 | Bố cục và so hình ảnh với sân hồ | `world-pages`, `world-compare`, `world-layout`. `world-compare` còn mở cùng các trang trong bản đang chạy thật khi tắt mọi cờ và báo lỗi nếu có gì khác ngoài phần đã duyệt |
 | Máy yếu | `world-weak`, bằng cách làm chậm bộ xử lý của máy tính |
+| Phím đã đổi, tay cầm, giảm chuyển động, lời nhắn khi thủ lĩnh cảnh báo | `world-access`, tay cầm là giả lập. Khi có thủ lĩnh ở gần, lời nhắn bỏ nền tối để thấy được vùng sắp bị đánh. Trên màn nhỏ chữ vẫn có thể nằm trên một phần vùng ấy, bài thử chặn ở mức 30% |
+| Chọn lớp, Võ phu, Trận sư | `world-calling`, `world-fist`, `world-seal` |
 | Đường chơi cũ | `world-title`, `world-journey`, `world-gate`, `world-path`, `world-boarding`, `world-guide`, `world-salute`, `world-loadout`, `world-bamboo` |
 
 `world-pages` qua hết 20 cỡ màn giả lập trên mã ngày 28/12. `world-weak` giữ 60 khung hình mỗi giây khi làm chậm bộ xử lý 4 và 6 lần, cả khi tắt lẫn bật phần mở rộng. Chậm 20 lần thì còn 24–60. Phép đo này không làm chậm chip đồ họa và không nói gì về máy nóng lên.
@@ -161,11 +163,12 @@ Phiếu 12 người trong [operations.md](operations.md#nguoi-choi) chỉ hỏi 
 <a id="quyet-dinh"></a>
 ## Quyết định tạm thời
 
-**Giữ** là dùng nguyên luật hiện tại cho lượt thử đầu. **Sửa** là có lỗi đã thấy, cần xử lý trước khi mời người. **Chưa bật** là giữ cờ tắt tới khi đủ điều kiện ở cột cuối. Tệp triển khai trong kho hiện không đặt `WORLD_FEATURES`. Xem lại từng dòng khi có phiếu của người thật.
+**Giữ** là dùng nguyên luật hiện tại cho lượt thử đầu. **Sửa** là có lỗi đã thấy, cần xử lý trước khi mời người. **Chưa bật** là giữ cờ tắt tới khi đủ điều kiện ở cột cuối. Tệp triển khai trong kho đặt `WORLD_FEATURES` là `realm,classes` từ 28/12/2026. Xem lại từng dòng khi có phiếu của người thật.
 
 | Tính năng | Quyết định | Lý do | Xem lại khi |
 | --- | --- | --- | --- |
 | Võ cảnh và bài phá cảnh | Giữ | Không buổi nào thiếu việc kế trong mô phỏng. Cửa không xét mức rèn | Trên 20% người đã thử một cửa vẫn chưa qua sau hai buổi, hoặc nhóm 10 phút thấy năm đầu quá dài |
+| Lớp nhân vật | Đã bật | Chủ dự án quyết định mở trước khi có người thật thử. Cân bằng mới đo bằng chương trình | Có người thật đầu tiên của từng lớp, hoặc một lớp bị bỏ hẳn |
 | Truyện | Giữ | Phần thưởng nhận một lần, bỏ qua được, không chặn đường cày | Có ai không nói được chương đang ở đâu |
 | Sở trường và khắc | Sửa | Không lối nào vượt trội, nhưng Trấn Lộ không kích ở Băng hẹp và mức chênh khó thấy. Cần nói rõ Trấn Lộ hợp cảnh nào | Đã sửa lời chỉ dẫn. Hỏi 12 người có tự chọn được không |
 | Lò rèn và nghề | Giữ | +9 đúng giới hạn sức mạnh, không có rủi ro mất món. Tro dư để dành cho đồ trang trí | Có số buổi bị thiếu nguyên liệu của người thật |

@@ -3,15 +3,19 @@ import { renderToStaticMarkup as html } from 'react-dom/server';
 import { expect, it } from 'vitest';
 import { WorldArts } from '../../src/ui/WorldArts';
 import { localActions } from '../../src/ui/WorldPanels';
-import { blows, drills, master, paths, switches, type Art } from '../../src/world/arts';
+import { blows, drills, master, ownPaths, paths, switches, type Art } from '../../src/world/arts';
 import { families, freshHero, type Hero } from '../../src/world/build';
-import { features, unlock } from '../../src/world/journey';
+import { callings, type Calling } from '../../src/world/callings';
+import { features, unlock, type Feature } from '../../src/world/journey';
 import type { Frame, Pose } from '../../src/world/protocol';
 import { places } from '../../src/world/shore';
+import { voice } from '../../src/world/voice';
 
 const nothing = () => {};
-function pupil(change: (h: Hero) => void = nothing, flags = [...features]) {
-  const hero = freshHero('Bạch');
+/** While no calling can be taken, one hero may learn all three arts. */
+const open: Feature[] = features.filter((f) => f !== 'classes');
+function pupil(change: (h: Hero) => void = nothing, flags = open, calling: Calling = 'sword') {
+  const hero = freshHero('Bạch', calling);
   hero.xp = 48000;
   hero.rootKnown = true;
   unlock(hero, flags, hero.xp);
@@ -128,12 +132,44 @@ it('says that an art rests, keeps what was learnt in sight and offers nothing to
     expect(page(hero).text).not.toContain('tạm nghỉ');
   }
 });
+it('teaches each calling its own art only, and in its own words', () => {
+  const sword = /kiếm|chém|phóng|nhát|lưỡi|nguyệt đao|kinh lôi|phá sơn|(?<!\p{L})họ(?!\p{L})/iu;
+  const art = { fist: 'body', sword: 'breath', seal: 'ward' } as const,
+    names = { body: 'Tá Lực', breath: 'Truy Ảnh', ward: 'Trấn Lộ' };
+  for (const c of callings)
+    for (const step of [0, 1, 2])
+      // Another art may still lie in the set, from before the change of calling.
+      for (const kept of ['none', ...paths] as const) {
+        const hero = pupil(
+          (h) => {
+            h.journey!.arts!.kits[0].art = kept;
+            h.journey!.arts!.lessons[art[c]] = step;
+          },
+          [...features],
+          c,
+        );
+        expect(ownPaths(hero)).toEqual([art[c]]);
+        for (const at of [places.dummy, places.forge]) {
+          const { text, names: shown } = page(hero, { at });
+          expect(text).toContain(voice(c)(blows[art[c]][step]));
+          for (const a of paths) expect(shown.includes('Mang ' + names[a] + ' đi thử')).toBe(false);
+          expect(shown.filter((n) => Object.values(names).includes(n))).toEqual([names[art[c]]]);
+          if (c !== 'sword') expect(text).not.toMatch(sword);
+        }
+        const near = localActions({
+          hero,
+          frame: { area: 'shore' } as Frame,
+          self: { ...places.forge, id: 'a' } as unknown as Pose,
+        });
+        expect(near.some(([id]) => id === 'arts')).toBe(c === 'seal');
+      }
+});
 it('marks what is not met yet', () => {
   expect(page(pupil((h) => (h.journey!.book.passed = 0))).unmet).toEqual([
     'Phá cảnh Mượn lực tại bia đá để bước vào Nội Kình.',
   ]);
   expect(page(wearing('body')).unmet).toEqual([
-    'Chưa có Đột phá II, nhát ba giữ tầm gốc.',
+    'Chưa có Đột phá II, đòn ba giữ tầm gốc.',
     'Tập xong tại hình nhân',
   ]);
   const breath = wearing('breath', (h) => {

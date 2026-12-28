@@ -14,6 +14,7 @@ import { WorldArts } from './WorldArts';
 import { WorldWorkshop } from './WorldWorkshop';
 import { WorldStory } from './WorldStory';
 import { WorldRealm } from './WorldRealm';
+import { WorldChange } from './WorldChange';
 import { WorldMerits } from './WorldMerits';
 import { WorldPlan } from './WorldPlan';
 import { Button } from './parts/Button';
@@ -30,13 +31,20 @@ export const chapters = {
   stable: 'Thú',
   arts: 'Sở trường',
   realm: 'Võ cảnh',
+  calling: 'Lớp',
   story: 'Theo đuổi',
   workshop: 'Cường hóa',
   professions: 'Sổ nghề',
 };
 export type Page = keyof typeof chapters;
 /** Pages that read what is only there while a feature is on. It can go off while the page is open. */
-const needs: Partial<Record<Page, Feature>> = { plan: 'realm', merits: 'realm', realm: 'realm', stable: 'pets' };
+const needs: Partial<Record<Page, Feature>> = {
+  plan: 'realm',
+  merits: 'realm',
+  realm: 'realm',
+  calling: 'classes',
+  stable: 'pets',
+};
 export type AdventureProps = {
   hero: Hero;
   hall?: import('../world/community').HallView;
@@ -77,5 +85,6 @@ export function WorldAdventure({ page, ...args }: AdventureProps & { page: Page 
   if (page === 'stable' && args.hero.journey?.stable) return <WorldStable {...args} />;
   if (page === 'story') return <WorldStory {...args} />;
   if (page === 'realm') return <WorldRealm {...args} />;
+  if (page === 'calling') return <WorldChange {...args} />;
   return closed;
 }

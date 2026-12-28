@@ -547,7 +547,8 @@ const parts = {
     await t.button('Kiếm phổ').click();
     await t.choose('Kiếm kỹ');
     await t.press('Sở trường');
-    await tabs('arts', ['Tá Lực', 'Truy Ảnh', 'Trấn Lộ']);
+    // The other two belong to other callings, and world-arts.mjs looks at them.
+    await tabs('arts', ['Truy Ảnh']);
     await t.shut();
     for (const [label, name] of [
       ['plan', 'Việc kế'],
@@ -580,7 +581,7 @@ const parts = {
     }
     if (!only)
       for (const label of [
-        ...['workshop-1', 'workshop-2', 'workshop-3', 'workshop-price', 'arts-1', 'arts-2', 'arts-3'],
+        ...['workshop-1', 'workshop-2', 'workshop-3', 'workshop-price', 'arts-1'],
         ...['merits', 'hunt', 'stable', 'market-2', 'market-5', 'community-1', 'teaching-3'],
       ])
         assert(told[label].length, label + ' does not say what is missing');
@@ -742,7 +743,7 @@ const parts = {
     };
     await t.journal();
     await t.choose('Khôi phục');
-    await ask('erase', () => t.press('Xóa kiếm sĩ'), 'Giữ kiếm sĩ');
+    await ask('erase', () => t.press('Xóa nhân vật'), 'Giữ nhân vật');
     await t.shut();
     await t.party('Chợ bến');
     await t.choose('Mua');

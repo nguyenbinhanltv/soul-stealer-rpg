@@ -1,7 +1,7 @@
 /** Line icons on a 24-unit grid, drawn in the current text colour. */
 import type { BiomeId } from '../../game/types';
 
-export type IconName = BiomeId | 'map' | 'party' | 'pause' | 'performance' | 'slash' | 'dash' | 'volley' | 'wheel' | 'sound' | 'silence' | 'settings';
+export type IconName = BiomeId | 'map' | 'party' | 'pause' | 'performance' | 'slash' | 'dash' | 'volley' | 'fist' | 'rush' | 'brush' | 'array' | 'wheel' | 'sound' | 'silence' | 'settings';
 
 interface Drawing {
   path: string;
@@ -23,6 +23,13 @@ export const DRAWINGS: Record<IconName, Drawing> = {
   silence: { path: 'M4 9.500H7.500L12 5.500V18.500L7.500 14.500H4ZM16 9.500L21 14.500M21 9.500L16 14.500' },
   settings: { path: 'M4 7H13M17.600 7H20M4 12H6.400M11 12H20M4 17H12M16.600 17H20M15.300 4.700A2.300 2.300 0 1 0 15.301 4.700M8.700 9.700A2.300 2.300 0 1 0 8.701 9.700M14.300 14.700A2.300 2.300 0 1 0 14.301 14.700' },
   slash: { path: 'M3.500 18C6.500 9 12.500 4 21 4.500C15 7 9 11 3.500 18Z' },
+  fist: { path: 'M5 12V8.500A2 2 0 0 1 9 8.500V11M9 8.300V7A2 2 0 0 1 13 7V10.800M13 8A2 2 0 0 1 17 8V11.500M17 9.800A1.800 1.800 0 0 1 20.600 9.800V14C20.600 18 17.500 20.500 13 20.500C8 20.500 5 17.500 5 13V12C8 10.700 12.500 10.900 13.500 13C13.500 14.800 11.500 15.300 9 15' },
+  // Two blows, one after the other.
+  rush: { path: 'M3 8H13M9.500 4.500L13 8L9.500 11.500M9 16H20.500M17 12.500L20.500 16L17 19.500' },
+  // A brush and the stroke that it leaves.
+  brush: { path: 'M20.500 3.500L11.500 12.500M13 14L10 11C7.500 11.500 6.500 14 5.500 18.500C10 17.500 12.500 16.500 13 14M3.500 21C9 19.800 14 20 20.500 21' },
+  // A ring drawn on the ground, with a sign in it.
+  array: { path: 'M12 3.500A8.500 8.500 0 1 0 12.010 3.500M12 7.500V16.500M8.500 10H15.500M8.500 14H15.500' },
   dash: { path: 'M3 8H10M5 12H12M3 16H10M14 6L20 12L14 18' },
   wheel: { path: 'M12 8.500L10.500 3.500C13.500 2.300 17 3 19 5M12 8.500C10.800 8.500 9.600 9.100 9 10', turns: 4 },
   volley: { path: 'M12 20V3.500M10 7.500L12 3.500L14 7.500M8.800 20L4.500 7M4 11.300L4.500 7L7.600 9.900M15.200 20L19.500 7M20 11.300L19.500 7L16.400 9.900' },

@@ -1,10 +1,25 @@
-import { Color, MathUtils, Quaternion, Vector3, type AnimationClip, type Object3D, type Scene } from 'three';
+import {
+  Color,
+  MathUtils,
+  Matrix4,
+  Quaternion,
+  SkinnedMesh,
+  Vector3,
+  type AnimationClip,
+  type BufferGeometry,
+  type Material,
+  type Object3D,
+  type Scene,
+} from 'three';
 import type { Settings } from '../engine/settings';
-import { greetingClip, greetingTicks, HZ, type Pose } from '../world/protocol';
+import type { Weapon } from '../world/build';
+import type { Calling } from '../world/callings';
+import { greetingClip, greetingTicks, HZ, thirds, type Pose } from '../world/protocol';
 import { Afterimages, SOUL_GHOSTS } from './actors/afterimages';
 import { Body, Shape } from './actors/body';
 import { withoutRestTracks } from './actors/clips';
 import { shapeOf } from './actors/enemyView';
+import { Sway } from './actors/sway';
 import { GATE_RIMS } from './actors/gate';
 import { Motion } from './actors/motion';
 import { HAT, Outfit } from './actors/outfit';
@@ -12,20 +27,31 @@ import { RONIN_RIMS } from './actors/player';
 import { RoninMotion, type Clip } from './actors/roninMotion';
 import { RONIN_ORDER, Shade } from './actors/shade';
 import { turnBone } from './actors/turns';
-import type { AssetLibrary } from './contracts';
+import { weld, weldedMaterial, type Part } from './actors/weld';
+import { LAYER_REFLECT, type AssetLibrary, type AssetName } from './contracts';
 import { Environment } from './environment';
 import { HOSTILE_COLOR, SOUL_COLOR } from './palette';
 
-type Model = Exclude<Pose['kind'], 'dummy'>;
+/** Who is drawn for each calling. All of them share the ronin's joints. */
+export const figures = { sword: 'ronin', fist: 'vophu', seal: 'transu' } as const satisfies Record<Calling, AssetName>;
+type Figure = Exclude<(typeof figures)[Calling], 'ronin'>;
+type Model = Exclude<Pose['kind'], 'dummy'> | Figure;
+/** What each of them fights with. The ronin's sword is part of him. */
+const weapons: Record<Figure, Record<Weapon, string>> = {
+  vophu: { reed: 'vophu_cloth', sun: 'vophu_sun', mist: 'vophu_mist' },
+  transu: { reed: 'transu_reed', sun: 'transu_sun', mist: 'transu_mist' },
+};
+const isFigure = (model: Model): model is Figure => model in weapons;
 type Pattern = { shape: Shape; clips: AnimationClip[] };
 
 /** One copy of the arena geometry per species. Only the local swordsman needs the full cloth and stride solver. */
 export class WorldCast {
   readonly env = new Environment('spring');
   private readonly patterns = new Map<Model, Pattern>();
+  private readonly held = new Map<string, { geometry: BufferGeometry; material: Material }>();
   flash = 1;
   constructor(
-    readonly assets: AssetLibrary,
+    readonly assets: AssetLibrary & { has(asset: AssetName): boolean },
     readonly scene: Scene,
     settings: Settings,
   ) {
@@ -39,12 +65,18 @@ export class WorldCast {
     this.env.temporal = settings.temporal;
   }
 
-  pattern(kind: Pose['kind']) {
-    const model = kind === 'dummy' ? 'husk' : kind;
+  /** What somebody is drawn with. Until his own model is there, everybody looks like the ronin. */
+  modelOf({ kind, calling }: Pick<Pose, 'kind' | 'calling'>): Model {
+    if (kind === 'dummy') return 'husk';
+    const figure = kind === 'ronin' ? figures[calling ?? 'sword'] : kind;
+    return this.assets.has(figure) ? figure : kind;
+  }
+
+  pattern(model: Model) {
     let pattern = this.patterns.get(model);
     if (!pattern) {
       const shape =
-        model === 'ronin'
+        model === 'ronin' || isFigure(model)
           ? new Shape(this.assets, model, RONIN_RIMS)
           : model === 'gate'
             ? new Shape(this.assets, model, GATE_RIMS)
@@ -56,10 +88,34 @@ export class WorldCast {
     return pattern;
   }
 
+  /** What somebody fights with, drawn on its own: it is the only part of the figure that changes. */
+  weapon(figure: Figure, weapon: Weapon) {
+    const name = weapons[figure][weapon];
+    let held = this.held.get(name);
+    if (!held) {
+      const parts = this.assets.parts(figure, name) as Part[];
+      const { geometry, starts: _, ...look } = weld(parts, RONIN_RIMS, (parts[0] as unknown as SkinnedMesh).skeleton);
+      held = { geometry, material: weldedMaterial(this.env, look) };
+      this.held.set(name, held);
+    }
+    return held;
+  }
+
   dispose() {
+    for (const { geometry, material } of this.held.values()) {
+      geometry.dispose();
+      material.dispose();
+    }
     for (const { shape } of this.patterns.values()) shape.dispose();
     this.env.dispose();
   }
+}
+
+/** The ronin stands in for anybody whose model is still on its way, and has neither a rush nor a circle to draw. */
+const instead: Partial<Record<string, Clip>> = { rush: 'thrust', inscribe: 'cast' };
+function clipOf(anim: string, has: (clip: string) => boolean) {
+  const clip = anim in thirds ? thirds[anim as keyof typeof thirds] : anim;
+  return has(clip) ? clip : (instead[anim] ?? 'idle');
 }
 
 const tilt = new Quaternion();
@@ -67,7 +123,10 @@ const across = new Vector3(1, 0, 0);
 
 export class WorldActor {
   readonly body: Body;
-  private readonly local?: { motion: RoninMotion; shade: Shade; outfit: Outfit; ghosts: Afterimages };
+  readonly model: Model;
+  private readonly local?: { motion: RoninMotion; shade: Shade; outfit?: Outfit; ghosts: Afterimages };
+  /** Hems and sash of somebody without a scarf, whose outfit would move them. */
+  private readonly sway?: Sway;
   private readonly motion?: Motion;
   private last = '';
   private until = -1;
@@ -81,8 +140,28 @@ export class WorldActor {
   private deferred = 0;
   private bow?: { bone: Object3D; base: Quaternion; angle: number }[];
   private posed = false;
+  private weapon?: SkinnedMesh;
+  private worn?: Weapon;
   /** His own animal stands next to him, which is no reason to show him through it. */
   beside = false;
+
+  /** Takes up what he fights with. */
+  private wear(figure: Figure, weapon: Weapon, own: boolean) {
+    if (this.worn === weapon) return;
+    this.worn = weapon;
+    const { geometry, material } = this.cast.weapon(figure, weapon),
+      { skeleton, boundingSphere } = this.body.mesh;
+    if (!this.weapon) {
+      this.weapon = new SkinnedMesh(geometry, material);
+      this.weapon.bind(skeleton, new Matrix4());
+      this.weapon.boundingSphere = boundingSphere;
+      this.weapon.receiveShadow = true;
+      if (own) this.weapon.renderOrder = RONIN_ORDER;
+      this.weapon.layers.enable(LAYER_REFLECT);
+      this.body.model.add(this.weapon);
+    }
+    Object.assign(this.weapon, { geometry, material });
+  }
 
   /** Turn the upper body relative to the feet, with a short hold at the bottom of the bow. */
   private salute(tick: number) {
@@ -104,17 +183,23 @@ export class WorldActor {
     a: Pose,
     own: boolean,
   ) {
-    const { shape, clips } = cast.pattern(a.kind);
+    const model = (this.model = cast.modelOf(a)),
+      figure = isFigure(model) ? model : undefined;
+    const { shape, clips } = cast.pattern(model);
     this.body = new Body(cast, shape);
     this.body.model.rotation.y = a.face;
     this.hp = a.hp;
+    if (figure) this.sway = new Sway(this.body);
     if (own) {
       const shade = new Shade(this.body);
-      const motion = new RoninMotion(this.body, cast.assets.clips('ronin'));
-      const outfit = new Outfit(cast, this.body, new Color(1, 1, 1));
-      const ghosts = new Afterimages(this.body, shape, cast.assets.parts('ronin', HAT), SOUL_GHOSTS);
-      outfit.scarf.mesh.renderOrder = RONIN_ORDER;
-      cast.scene.add(outfit.scarf.mesh, ghosts.group);
+      const motion = new RoninMotion(this.body, cast.assets.clips(figure ?? 'ronin'));
+      const outfit = figure ? undefined : new Outfit(cast, this.body, new Color(1, 1, 1));
+      const ghosts = new Afterimages(this.body, shape, figure ? [] : cast.assets.parts('ronin', HAT), SOUL_GHOSTS);
+      if (outfit) {
+        outfit.scarf.mesh.renderOrder = RONIN_ORDER;
+        cast.scene.add(outfit.scarf.mesh);
+      }
+      cast.scene.add(ghosts.group);
       this.local = { motion, shade, outfit, ghosts };
     } else if (a.kind !== 'gate') {
       this.motion = new Motion(this.body.model, [clips]);
@@ -134,6 +219,7 @@ export class WorldActor {
   ) {
     const { body, local, motion } = this;
     const model = body.model;
+    if (isFigure(this.model)) this.wear(this.model, a.weapon ?? 'reed', !!local);
     // Keep the clip playing when the authoritative action confirms the same local wind-up.
     const confirmed = this.preview && !preview && this.last === a.anim;
     const changed = a.anim !== this.last || (!confirmed && a.until !== this.until);
@@ -167,10 +253,11 @@ export class WorldActor {
       const { motion, shade, outfit, ghosts } = local;
       if (jump) {
         motion.settle();
-        outfit.hang();
+        outfit?.hang();
+        this.sway?.hang();
         ghosts.clear();
       }
-      const clip = (riding ? 'idle' : a.anim) as Clip;
+      const clip: Clip = riding ? 'idle' : clipOf(a.anim, (name) => motion.has(name)) as Clip;
       const duration = clip === 'death' ? motion.secondsOf('death') : this.duration;
       const speed = jump || dt <= 0 ? 0 : Math.min(1 / dt, 10 / Math.max(0.0001, moved));
       const facing = model.rotation.y;
@@ -194,13 +281,16 @@ export class WorldActor {
       if (clip === greetingClip) this.salute(tick);
       model.updateWorldMatrix(true, true);
       shade.visible = !!a.hp && !riding && !this.beside;
-      outfit.update(dt, facing, 0);
-      ghosts.update(dt, clip === 'dash', model.parent!.position);
+      outfit?.update(dt, facing, 0);
+      this.sway?.update(dt);
+      ghosts.update(dt, clip === 'dash' || a.anim === 'rush', model.parent!.position);
       const glow = Math.min(1, souls / 48);
       body.setGlow(SOUL_COLOR, 0.9 + glow * 2.3);
       body.setAura(SOUL_COLOR, glow * (0.85 + 0.1 * Math.sin(this.age * 3.1)));
-      outfit.fx.flash.value = this.flash;
-      outfit.fx.aura.value.copy(SOUL_COLOR).multiplyScalar(0.5 * glow);
+      if (outfit) {
+        outfit.fx.flash.value = this.flash;
+        outfit.fx.aura.value.copy(SOUL_COLOR).multiplyScalar(0.5 * glow);
+      }
     } else if (motion) {
       const hostile = a.kind !== 'ronin';
       const alarm = a.warn > tick ? 0.5 + progress * 1.5 : 0;
@@ -210,13 +300,17 @@ export class WorldActor {
       this.deferred += dt;
       if (distance > 16 && this.deferred < 1 / 15 && !changed && !alarm) return;
       this.restoreBow();
-      const clip = motion.has(a.anim) ? a.anim : 'idle';
+      const clip = clipOf(a.anim, (name) => motion.has(name));
       const loop = clip === 'move' || clip === 'idle' || clip === 'run';
       const seconds = motion.duration(clip);
       if (changed) motion.play(clip, 0.09, 0, loop ? 0 : seconds / this.duration);
       motion.seek(loop ? this.elapsed % seconds : seconds * progress);
       motion.update(this.deferred);
       if (clip === greetingClip && !hostile) this.salute(tick);
+      if (this.sway) {
+        model.updateWorldMatrix(true, true);
+        this.sway.update(this.deferred);
+      }
       this.deferred = 0;
     }
   }
@@ -231,8 +325,8 @@ export class WorldActor {
     if (this.local) {
       const { outfit, shade, ghosts } = this.local;
       shade.dispose();
-      outfit.scarf.mesh.removeFromParent();
-      outfit.dispose();
+      outfit?.scarf.mesh.removeFromParent();
+      outfit?.dispose();
       ghosts.dispose();
     }
     this.body.dispose();

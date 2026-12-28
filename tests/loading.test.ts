@@ -3,7 +3,7 @@ import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { afterEach, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { LoadedAssets } from '../src/render/assets';
-import { LATE_MODELS } from '../src/render/late';
+import { LATE_MODELS, ON_CALL } from '../src/render/late';
 
 const manifest = JSON.parse(readFileSync('public/assets/manifest.json', 'utf8'));
 const names = Object.keys(manifest.assets);
@@ -30,12 +30,17 @@ it('counts decoded bytes once and requests each versioned model in the right sta
   const progress: number[] = [];
   const signal = new AbortController().signal;
   const library = await LoadedAssets.load('/', (n) => progress.push(n), signal);
-  const initial = names.length - LATE_MODELS.length;
+  const initial = names.length - LATE_MODELS.length - ON_CALL.length;
   expect(progress).toEqual(Array.from({ length: initial }, (_, i) => (i + 1) / initial));
   expect(requests).toHaveLength(1 + initial);
-  for (const name of LATE_MODELS) expect(requests).not.toContain(`/assets/${name}.glb?v=123456789abc`);
+  for (const name of [...LATE_MODELS, ...ON_CALL]) expect(requests).not.toContain(`/assets/${name}.glb?v=123456789abc`);
   await library.loadLate(signal);
   await library.loadLate(signal);
+  // Nobody who stays at the pond pays for a fighter of the open world.
+  for (const name of ON_CALL) expect(library.has(name)).toBe(false);
+  expect(requests.length).toBe(names.length + 1 - ON_CALL.length);
+  await library.loadLate(signal, undefined, ON_CALL);
+  for (const name of ON_CALL) expect(library.has(name)).toBe(true);
   expect(new Set(requests).size).toBe(names.length + 1);
   expect(requests.length).toBe(names.length + 1);
   for (const name of names) expect(requests).toContain(`/assets/${name}.glb?v=123456789abc`);

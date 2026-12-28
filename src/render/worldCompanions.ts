@@ -42,9 +42,9 @@ const stitches: [z: number, y: number, long: number, lean: number, tint: number]
  * back of the animal, and at last on either side of it. */
 const legWay: Record<string, [T.Vector3, T.Vector3, T.Vector3]> = {
   thigh_L: [new T.Vector3(0.12, -0.85, 0.5), new T.Vector3(0.2, -1, 0.12), new T.Vector3(0.67, -0.56, 0.68)],
-  shin_L: [new T.Vector3(0.05, -0.85, -0.5), new T.Vector3(0.1, -1, -0.1), new T.Vector3(0.05, -1, -0.39)],
+  shin_L: [new T.Vector3(0.05, -0.85, -0.5), new T.Vector3(0.1, -1, -0.1), new T.Vector3(0.22, -1, -0.36)],
   thigh_R: [new T.Vector3(-0.12, -0.85, 0.5), new T.Vector3(-0.85, -0.12, -0.62), new T.Vector3(-0.67, -0.56, 0.68)],
-  shin_R: [new T.Vector3(-0.05, -0.85, -0.5), new T.Vector3(-0.8, -0.3, -0.62), new T.Vector3(-0.05, -1, -0.39)],
+  shin_R: [new T.Vector3(-0.05, -0.85, -0.5), new T.Vector3(-0.8, -0.3, -0.62), new T.Vector3(-0.22, -1, -0.36)],
 };
 const way = new T.Vector3();
 export type How = {

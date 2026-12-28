@@ -28,6 +28,7 @@ import { syncBench } from '../../src/world/workshop';
 import { echoLoot } from '../../src/world/heritage';
 import { storyLoot } from '../../src/world/story';
 import type { Road } from '../../src/world/road';
+import { opened, type Calling } from '../../src/world/callings';
 import { applyField, enabled, requested, wantsField, unlock, type Feature } from '../../src/world/journey';
 import {
   canGuide,
@@ -245,7 +246,11 @@ export class WorldStore {
     );
     return account;
   }
-  create(name: string, attempt = '') {
+  /** What somebody new may be. Empty while there is no choice for everybody. */
+  get callings(): readonly Calling[] {
+    return this.flags.includes('realm') && this.flags.includes('classes') && !this.preview.size ? opened : [];
+  }
+  create(name: string, attempt = '', calling?: Calling) {
     return this.run(async () => {
       const id = randomUUID(),
         token = randomBytes(32).toString('hex'),
@@ -254,7 +259,7 @@ export class WorldStore {
       await this.db.query(
         `INSERT INTO world_character(id,session_key,hero,place,attempt_key,attempt_until,session_until)
          VALUES ($1,$2,$3,$4,$5,now()+interval '10 minutes',now()+interval '${guestDays} days')`,
-        [id, digest(token), this.prepare(id, freshHero(name)), initial(), key],
+        [id, digest(token), this.prepare(id, freshHero(name, calling)), initial(), key],
       );
       await this.begin(id);
       return token;
@@ -283,11 +288,11 @@ export class WorldStore {
       return { id: a.id, hero: summary(a.hero, a.place) };
     });
   }
-  login(data: Omit<Login, 'create'>, name?: string) {
+  login(data: Omit<Login, 'create'>, name?: string, calling?: Calling) {
     return this.run(async () => {
       const auth = await finishLogin(this.db, {
         ...data,
-        create: name ? { hero: freshHero(name), place: initial() } : undefined,
+        create: name ? { hero: freshHero(name, calling), place: initial() } : undefined,
       });
       if (auth.created) await this.begin(auth.id);
       return auth;

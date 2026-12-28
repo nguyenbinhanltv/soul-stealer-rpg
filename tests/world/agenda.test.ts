@@ -6,18 +6,20 @@ import { finished } from '../../src/world/deeds';
 import { afield, agenda, practiceAt, rideable, sitting } from '../../src/world/agenda';
 import { quest } from '../../src/world/route';
 import { marks, places } from '../../src/world/shore';
-import { drills as artDrills, equippedArt, walkArt } from '../../src/world/arts';
+import { drills as artDrills, equippedArt, reason, titles, walkArt } from '../../src/world/arts';
 import { deposits } from '../../src/world/workshop';
 import { hardMedal } from '../../src/world/runs';
 import { grade, onRoad, waypoint } from '../../src/world/animals';
 import type { Frame } from '../../src/world/protocol';
+/** Without callings every specialty is open to every fighter. */
+const shared = features.filter((f) => f !== 'classes');
 
 function hero(xp: number, passed: number, change: (h: Hero) => void = () => {}) {
   const h = freshHero('An');
   h.xp = xp;
   h.rootKnown = xp >= 40;
   change(h);
-  unlock(h, [...features], 0);
+  unlock(h, shared, 0);
   h.journey!.book.passed = passed;
   return h;
 }
@@ -511,7 +513,7 @@ it('asks for no art that is resting', () => {
   const h = hero(33500, 2, veteran);
   expect(kinds(h)).toContain('art');
   expect(kinds(h)).toContain('lantern');
-  const off = features.filter((f) => !['arts', 'body_art', 'sword_bond', 'formations'].includes(f));
+  const off = shared.filter((f) => !['arts', 'body_art', 'sword_bond', 'formations'].includes(f));
   unlock(h, off, 0);
   expect(kinds(h)).not.toContain('art');
   expect(kinds(h)).not.toContain('lantern');
@@ -524,6 +526,48 @@ it('asks for no art that is resting', () => {
   for (const art of ['none', 'ward'] as const) studies['2/' + art] = { ticks: 9, hits: 0, art, camp: 2 };
   Object.assign(h.journey!.arts!, { mercy: false, both: true });
   expect(kinds(h)).not.toContain('art');
+});
+it('names the specialty of the own calling only, and says when it is all done', () => {
+  for (const [calling, own, title] of [
+    ['sword', 'breath', 'Học Luyện khí'],
+    ['fist', 'body', 'Học Võ học'],
+    ['seal', 'ward', 'Học Trận pháp'],
+  ] as const) {
+    const h = hero(108000, 3, (h) => {
+      veteran(h);
+      h.calling = calling;
+    });
+    unlock(h, [...features], 0);
+    h.mastery = { slash: 240, pierce: 240, crush: 240 };
+    h.quests.push('test-slash');
+    const b = h.journey!.arts!;
+    const step = (kind: string) => agenda(h, 1).find((s) => s.kind === kind);
+    expect(step('art')!.title).toBe(title);
+    expect(step('lantern')!.detail).toMatch(/^Không sở trường/);
+    b.lessons[own] = artDrills[own].length;
+    expect(step('lantern')!.detail).toBe('Cùng ' + titles[own] + ' · Đưa đèn tới nơi một lần');
+    // A vow is for whoever has the swords to keep it. The breath cannot be worn before, so there is nothing to compare.
+    if (own === 'breath') {
+      expect(step('art')!.title).toBe('Kết duyên Nguyệt Đao');
+      b.bonds = ['slash', 'pierce', 'crush'];
+      b.kits[h.active].bond = 'slash';
+    }
+    expect(step('art')!.title).toBe('So hai lần thử');
+    b.studies['2/none'] = { ticks: 9, hits: 0, art: 'none', camp: 2, kills: 4 };
+    // The step sends him to the forge for the specialty, and there he can really take it.
+    expect(step('art')).toMatchObject({ title: 'So hai lần thử', pin: 'forge' });
+    expect(reason(h, own, b.kits[h.active].bond)).toBeUndefined();
+    b.studies['2/' + own] = { ticks: 9, hits: 0, art: own, camp: 2, kills: 4 };
+    expect(step('art')!.title).toMatch(/^Lưu thế luyện /);
+    b.situations[own] = 0;
+    Object.assign(b, { mercy: true, both: true });
+    expect(step('art')!.detail).toBe('0/1 đã mở');
+    b.alternate = [own];
+    expect(step('art')).toBeUndefined();
+    // Something begun in another calling is not asked for here.
+    b.trial = { art: own === 'body' ? 'ward' : 'body', set: h.active };
+    expect(step('art')).toBeUndefined();
+  }
 });
 it('gives ten minutes to work that they can finish, and leaves the longer sittings as they were', () => {
   const h = hero(33500, 2, veteran),

@@ -297,7 +297,8 @@ function live(name, seed) {
       );
       field(open.kind, { winter: false });
     } else if (step.title === 'So hai lần thử') {
-      if (step.pin === 'forge') say('art:set:' + (arts.equippedArt(h) ? 'none' : 'body') + ':0', site('forge'));
+      const next = arts.equippedArt(h) ? 'none' : arts.openPaths(h)[0];
+      if (step.pin === 'forge') say('art:set:' + next + ':0', site('forge'));
       hunt(use);
       const tries = Object.values(j.arts.studies);
       if (tries.some((s) => s.art !== 'none' && tries.some((o) => o.art === 'none' && o.camp === s.camp)))
@@ -329,13 +330,13 @@ function live(name, seed) {
         once('Lưu ' + arts.titles[a]);
       }
     } else if (step.kind === 'art') {
-      const a = arts.paths.find((p) => !arts.trained(j.arts, p));
+      const a = arts.openPaths(h).find((p) => !arts.trained(j.arts, p));
       if (a) {
         const n = j.arts.lessons[a];
         say(['art:study', a, n, arts.drills[a][n][3]].join(':'), site('dummy'));
         if (arts.trained(j.arts, a)) once('Học ' + arts.titles[a]);
       } else {
-        const v = arts.paths.find((p) => !j.arts.alternate.includes(p));
+        const v = arts.openPaths(h).find((p) => !j.arts.alternate.includes(p));
         say(['art:reverse', v, j.arts.lessons[v], arts.reverse[v][3]].join(':'), site('dummy'));
         once('Biến thể ' + arts.titles[v]);
       }

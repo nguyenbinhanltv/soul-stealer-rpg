@@ -140,6 +140,12 @@ async function trader(name, place) {
   );
   return guest;
 }
+/** Somebody new says what to be before he is asked for a name. */
+async function become(page, calling) {
+  await page.getByRole('button', { name: 'Chọn lớp' }).tap();
+  await page.getByRole('button', { name: new RegExp('^' + calling) }).tap();
+  await page.getByRole('button', { name: 'Làm ' + calling }).tap();
+}
 /** Independent of each other, so they run side by side, each in a window of its own. HK_PARTS picks some. */
 const parts = {
   async turned() {
@@ -348,6 +354,10 @@ const parts = {
   },
   async entering() {
     const door = await f.play(null, { touch: true, width: 568, height: 320, prepare: instrument('denied') });
+    await door.page.locator('.world-restore').tap();
+    await typing(door, 'input[name=code]', 'form .button--primary', '7b61-f2d2-baa3-d6a9');
+    await door.page.locator('.world-restore').tap();
+    await become(door.page, 'Võ phu');
     for (const [width, height, px] of [
       [568, 320, 170],
       [390, 844, 336],
@@ -361,10 +371,8 @@ const parts = {
       assert.deepEqual(covered, [], 'The keyboard covers the way in at ' + width);
       await door.page.evaluate(() => window.keyboard(0));
       await delay(300);
-      assert.equal(await door.page.locator('.title__name').isVisible(), true);
+      assert.equal(await door.page.locator('#calling-name').isVisible(), true);
     }
-    await door.page.locator('.world-restore').tap();
-    await typing(door, 'input[name=code]', 'form .button--primary', '7b61-f2d2-baa3-d6a9');
     await door.context.close();
     // Behind an invitation. The server of the fixture asks for none, so its answer is changed on the way.
     const invited = await f.play(null, {
@@ -378,6 +386,7 @@ const parts = {
         });
       },
     });
+    await become(invited.page, 'Trận sư');
     await invited.page.locator('input[name=name]').fill('Vân Trà');
     await typing(invited, 'input[name=invite]', 'form .button--primary', 'dem-ram-thang-gieng');
     await invited.context.close();

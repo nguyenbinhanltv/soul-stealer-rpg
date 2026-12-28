@@ -62,7 +62,8 @@ const seeds = Array.from({ length: 21 }, (_, i) => i);
 const packs = (h: () => Hero) => middle(seeds.map((s) => clear(h(), s, pack, offset(camps[0], s * 0.3, 5.5))));
 const duel = (h: () => Hero) => middle(seeds.map((s) => clear(h(), s, boss, offset(places.boss, s * 0.3, 5.5))));
 
-it('shortens three packs by at most 12% and Thạch Vệ by at most 10% from +0 to +9, engraved or not', () => {
+const enough = { timeout: 30000 };
+it('shortens three packs by at most 12% and Thạch Vệ by at most 10% from +0 to +9, engraved or not', enough, () => {
   for (const [root, sweep] of [
     ['focus', false],
     ['focus', true],

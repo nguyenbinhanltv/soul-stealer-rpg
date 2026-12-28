@@ -113,6 +113,44 @@ it('sends a look with the name and again only when it changes', () => {
   expect(seen(next())).toEqual([[q.id, undefined]]);
   expect(next().actors).toEqual([]);
 });
+it('sends what somebody is and what he wears in one row, without a hole, and tells when any of it is put away', () => {
+  const owner = decked();
+  owner.owned.push('sun', 'mist', 'pearl');
+  const z = crowd(2, () => structuredClone(owner)),
+    [p, q] = [...z.people.values()],
+    interest = new Interest(),
+    next = () => interest.frame(z, p, 1).actors.filter((row) => row[0] === q.id);
+  const wear = (change: (h: Hero) => void) => {
+    const h = structuredClone(q.hero);
+    change(h);
+    unlock(h, h.journey!.features as Feature[], 108000);
+    equip(q, h);
+    return next();
+  };
+  const off = (h: Hero) => {
+    Object.assign(h.journey!.bench!, { decor: {}, pattern: 0 });
+    h.journey!.runs!.medals = [];
+  };
+  const kept = structuredClone(q.hero.journey!);
+  // Only the look has its place at the end. The two in front of it stand for what a missing one means.
+  expect(next()[0].slice(13)).toEqual(['sword', 'reed', all]);
+  expect(wear((h) => (h.calling = 'fist'))[0].slice(13)).toEqual(['fist', 'sun', all]);
+  expect(wear((h) => (h.presets[h.active].weapon = 'reed'))[0].slice(13, 15)).toEqual(['fist', 'reed']);
+  expect(wear(off)[0].slice(13)).toEqual(['fist']);
+  expect(wear((h) => (h.presets[h.active].weapon = 'mist'))[0].slice(13)).toEqual(['fist', 'mist']);
+  expect(wear((h) => (h.presets[h.active].weapon = 'reed'))[0].slice(13)).toEqual(['fist']);
+  // On its own, without the life that goes with it.
+  q.calling = 'seal';
+  expect(next()[0]?.slice(13)).toEqual(['seal']);
+  expect(wear((h) => (h.calling = 'sword'))[0]).toHaveLength(13);
+  const proud = wear((h) => (h.journey!.runs!.medals = kept.runs!.medals))[0];
+  expect(proud.slice(13, 15)).toEqual(['sword', 'reed']);
+  // The page that is open now fills in both by itself.
+  expect(JSON.stringify(proud)).not.toContain('null');
+  const { look, ...pose } = unpack(proud);
+  expect(look).toBeTruthy();
+  expect({ ...pose, look: undefined }).toEqual(unpack(pack(q)));
+});
 it('reads the same without the number, so that an older page and an older region lose nothing', () => {
   const z = crowd(1, () => decked()),
     [p] = z.people.values(),
@@ -124,7 +162,8 @@ it('reads the same without the number, so that an older page and an older region
   expect(unpack(plain).look).toBeUndefined();
   expect(unpack(row.slice(0, 13) as Compact)).toEqual(unpack(plain));
 });
-it('costs four bytes a fighter in a whole frame, none in the others, and none with the journey off', () => {
+/** With the calling and the weapon in front of it, because a hole there would be read as a calling of its own. */
+it('costs nineteen bytes a fighter in a whole frame, none in the others, and none with the journey off', () => {
   const people = 30,
     size = (hero: () => Hero) => {
       const z = crowd(people, hero),
@@ -147,8 +186,8 @@ it('costs four bytes a fighter in a whole frame, none in the others, and none wi
   };
   const before = size(plain),
     [full, ...rest] = size(() => decked()).map((n, i) => n - before[i]);
-  expect(full).toBeLessThanOrEqual(4 * people);
-  expect(full).toBeGreaterThan(2 * people);
+  expect(full).toBeLessThanOrEqual(19 * people);
+  expect(full).toBeGreaterThan(17 * people);
   expect(rest.every((n) => n === 0)).toBe(true);
   // Without the journey nobody has a look at all.
   const z = crowd(3, () => freshHero('An'));

@@ -8,7 +8,7 @@ import { enabled } from '../../src/world/journey';
 import type { Fighter } from '../../src/world/hits';
 import { clearArt, type Zone } from '../../src/world/zone';
 import type { Interest } from './interest';
-import { Spar } from './spar';
+import { Spar, type Entrant } from './spar';
 type Seat = { p: Fighter; parked?: Fighter; interest: Interest; frozen: string };
 type Arms = { blade: Family; touch?: boolean };
 type Offer = Arms & { from: string; until: number };
@@ -234,7 +234,7 @@ export class Versus {
     }
     const who = m[3];
     requireRule(!who || !party.includes(who), 'Cùng tổ không thể tỉ thí · Rời nhóm trước');
-    requireRule(who && who !== id && compatible(who, m[1] === 'accept'), 'Không thể giao đấu với kiếm sĩ này');
+    requireRule(who && who !== id && compatible(who, m[1] === 'accept'), 'Không thể giao đấu với người này');
     if (m[1] === 'accept') {
       const o = this.offers.get(id);
       requireRule(o && o.from === who && o.until > t, 'Lời mời đã hết');
@@ -250,14 +250,15 @@ export class Versus {
       this.tell(who, p.name + ' mời tranh đèn · Mở Đồng hành');
     }
   }
+  /** Somebody of the world on the way into a match. */
+  private entrant(id: string, { blade, touch }: Arms): Entrant {
+    const { name, calling, weapon, auto } = this.seats.get(id)!.p;
+    return { id, name, blade, touch, calling, weapon, auto, session: true };
+  }
   private start(ids: string[], arms: Arms[], w?: Banner) {
     const match = new Spar(
       w?.id ?? randomUUID(),
-      ids.map((id, i) => {
-        const p = this.seats.get(id)!.p;
-        const { blade, touch } = arms[i];
-        return { id, name: p.name, blade, touch, auto: p.auto, session: true };
-      }),
+      ids.map((id, i) => this.entrant(id, arms[i])),
       this.world.t,
       w,
     );
@@ -312,10 +313,8 @@ export class Versus {
   }
   /** Brings the substitute in, for an empty place or for `out`. */
   private relieve(r: Spar, side: Side, id: string, out?: string) {
-    const { p } = this.seats.get(id)!,
-      { blade, touch } = this.bench.get(id)!;
-    if (this.quarrel(r, id) || !r.relieve({ id, name: p.name, blade, touch, auto: p.auto, session: true }, side, out))
-      return false;
+    const { p } = this.seats.get(id)!;
+    if (this.quarrel(r, id) || !r.relieve(this.entrant(id, this.bench.get(id)!), side, out)) return false;
     if (out && !r.fighters.has(out)) {
       this.release(r, out, side);
       this.tell(out, 'Đã nhường chỗ cho ' + p.name);

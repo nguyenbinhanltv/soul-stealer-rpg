@@ -1,3 +1,5 @@
+import { callingOf } from '../world/callings';
+import { voiceOf } from '../world/voice';
 import { Fragment, useEffect, useState } from 'react';
 import {
   canTry,
@@ -50,7 +52,6 @@ const describe = (h: Hero) => {
   const stats = resolveHero(h);
   return 'Lực ' + stats.power.toFixed(1) + ' · Tốc ' + stats.tempo.toFixed(1) + ' · ' + stats.max + ' HP';
 };
-const model = (it: Item) => gearNames[it.model] + ' +' + it.level + (it.id === it.model ? '' : ' · ' + it.id.slice(1));
 const linePrices = { free: 'miễn phí', paper: '1 bản khắc', ash: '30 tro' };
 const names = Object.keys(stock) as Material[];
 type Offer = { cmd: string; name: string; rev: number };
@@ -69,7 +70,13 @@ export function WorldWorkshop({
   jobsFirst = false,
   tab: first = '',
 }: AdventureProps & { jobsFirst?: boolean }) {
-  const b = h.journey!.bench!;
+  const b = h.journey!.bench!,
+    v = voiceOf(h);
+  const model = (it: Item) =>
+    v(gearNames[it.model]) + ' +' + it.level + (it.id === it.model ? '' : ' · ' + it.id.slice(1));
+  // The marks are drawn on the blade, so nobody sees them on a hand wrap or a brush.
+  const sword = callingOf(h) === 'sword';
+  const shown = (k: Decor) => (k === 'mold' && !sword ? 'Chỉ hiện trên kiếm +9 của Kiếm tu.' : decorations[k]);
   const on = enabled(h, 'jobs');
   const [tab, setTab] = useState(first === 'Vật liệu' ? first : jobsFirst && on ? 'Nghề' : 'Rèn');
   const [chosen, choose] = useState(b.refs[h.active].weapon?.id ?? '');
@@ -105,7 +112,7 @@ export function WorldWorkshop({
     <Choice className="choice--words" label="Số lượng" value={count} onChange={size} options={options(['1', '5', '10'])} />
   );
   const wideNote = (
-    <p>Lưỡi rộng chỉ đổi nhát quét của Đột phá II.{wideHelps(h) ? '' : ' Chưa có tác dụng với bộ này.'}</p>
+    <p>{v('Lưỡi rộng chỉ đổi nhát quét của Đột phá II.')}{wideHelps(h) ? '' : ' Chưa có tác dụng với bộ này.'}</p>
   );
   const inventory = (
     <p>
@@ -130,12 +137,12 @@ export function WorldWorkshop({
         <h3 className="display">{offer.name}</h3>
         {error ? (
           <>
-            <p className="world-unmet">{error}</p>
+            <p className="world-unmet">{v(error)}</p>
             <Button onClick={() => ask(undefined)}>Quay lại</Button>
           </>
         ) : (
           <>
-            <p>{result}</p>
+            <p>{v(result)}</p>
             {describe(h) !== describe(copy) && (
               <>
                 <p>Trước · {describe(h)}</p>
@@ -143,7 +150,7 @@ export function WorldWorkshop({
               </>
             )}
             {offer.cmd.endsWith(':wide') && wideNote}
-            {piece && <p>{decorations[piece]}</p>}
+            {piece && <p>{shown(piece)}</p>}
             <Confirm
               label="Xác nhận"
               busy={busy}
@@ -199,7 +206,7 @@ export function WorldWorkshop({
         onChange={setTab}
       />
       {!can ? (
-        <p className="world-unmet">Cần 1.200 tu vi và ô kỹ năng II. Học tại Kiếm phổ.</p>
+        <p className="world-unmet">{v('Cần 1.200 tu vi và ô kỹ năng II. Học tại Kiếm phổ.')}</p>
       ) : (
         !ready && (
           <div className="world-row">
@@ -211,7 +218,7 @@ export function WorldWorkshop({
       {tab === 'Rèn' && (
         <>
           {!it ? (
-            <p className="world-unmet">Mở vũ khí hoặc bùa ở mục Trang bị của Kiếm phổ.</p>
+            <p className="world-unmet">{v('Mở vũ khí hoặc bùa ở mục Trang bị của Kiếm phổ.')}</p>
           ) : (
             <>
               <div className="choice choice--words world-row" role="group" aria-label="Chọn món">
@@ -255,13 +262,16 @@ export function WorldWorkshop({
                 <>
                   <p>
                     {b.badges.includes(it.id)
-                      ? 'Huy hiệu · Kiếm bất động'
+                      ? v('Huy hiệu · Kiếm bất động')
                       : 'Đeo món này rồi đỡ chuẩn tại hình nhân để nhận dấu Huyền.'}
                   </p>
                   <p>
-                    {b.pure?.includes(it.id)
-                      ? 'Huy hiệu · Kiếm vô trần · Nhát kết để lại nét mực riêng'
-                      : 'Đeo món này rồi chọn Thử không trúng đòn tại hình nhân để nhận Kiếm vô trần và nét mực riêng.'}
+                    {v(
+                      b.pure?.includes(it.id)
+                        ? 'Huy hiệu · Kiếm vô trần · Nhát kết để lại nét mực riêng'
+                        : 'Đeo món này rồi chọn Thử không trúng đòn tại hình nhân ' +
+                            'để nhận Kiếm vô trần và nét mực riêng.',
+                    )}
                   </p>
                 </>
               )}
@@ -270,12 +280,14 @@ export function WorldWorkshop({
                   <p>Thợ Lâm · Muốn giữ nguyên thế đánh khi vừa lên Tinh, con khắc gì?</p>
                   {wrong && <p>Mỗi nét đều có đánh đổi. Thử lại.</p>}
                   <div className="world-row">
-                    <Button onClick={() => tryAgain(true)}>Lưỡi rộng</Button>
+                    <Button onClick={() => tryAgain(true)}>{v('Lưỡi rộng')}</Button>
                     {free('lesson:blank', 'Để trống')}
                   </div>
                 </>
               )}
-              {tempering && <p>Mang món đang đeo đến hình nhân, chọn Luyện đỡ đòn rồi chém khi vòng đỏ khép.</p>}
+              {tempering && (
+                <p>{v('Mang món đang đeo đến hình nhân, chọn Luyện đỡ đòn rồi chém khi vòng đỏ khép.')}</p>
+              )}
               {(tempering || (it.level === 9 && !b.pure?.includes(it.id))) &&
                 frame.area === 'shore' &&
                 pointing('dummy', 'hình nhân')}
@@ -288,10 +300,10 @@ export function WorldWorkshop({
                   return (
                     <div key={i} className="world-recipe">
                       <p>
-                        Nét {i + 1} · {engravings[tone]}
+                        Nét {i + 1} · {v(engravings[tone])}
                         {using ? ' · Đang dùng' : ''}
                       </p>
-                      {tone === 'plain' && <p>{engravings[line]}</p>}
+                      {tone === 'plain' && <p>{v(engravings[line])}</p>}
                       {tone === 'plain' && using && canTry(h, slot) && (
                         <>
                           <p>Thử trước 30 giây ở hình nhân. Chưa khắc, không tốn gì.</p>
@@ -302,7 +314,7 @@ export function WorldWorkshop({
                                 track('dummy');
                               }}
                             >
-                              Thử {engravingName(slot)} ở hình nhân
+                              Thử {v(engravingName(slot))} ở hình nhân
                             </Button>
                           )}
                         </>
@@ -339,7 +351,11 @@ export function WorldWorkshop({
           ))}
           {enabled(h, 'story') && (
             <div className="world-recipe">
-              <p>Khuôn vân · Chỉ đổi vẻ ngoài của vũ khí. Ai ở gần cũng thấy.</p>
+              <p>
+                {sword
+                  ? 'Khuôn vân · Chỉ đổi vẻ ngoài của vũ khí. Ai ở gần cũng thấy.'
+                  : 'Khuôn vân · Chỉ hiện trên kiếm của Kiếm tu.'}
+              </p>
               {!moulds.length ? (
                 <p className="world-unmet">Hoàn tất chương V để mở khuôn đầu tiên</p>
               ) : (
@@ -461,7 +477,7 @@ export function WorldWorkshop({
                   <div className="world-recipe" key={k}>
                     <p>
                       {stock[k]}
-                      {set === undefined ? '' : set ? ' · Đang bày' : ' · Đã cất'} · {decorations[k]}
+                      {set === undefined ? '' : set ? ' · Đang bày' : ' · Đã cất'} · {shown(k)}
                     </p>
                     {set !== undefined ? (
                       can && free('decor:' + k + ':' + (1 - set), set ? 'Cất đi' : 'Bày lại')

@@ -1,3 +1,4 @@
+import { voiceOf } from '../world/voice';
 import { useEffect, useState } from 'react';
 import {
   complaints,
@@ -496,7 +497,7 @@ export function WorldCommunity({ hero: h, hall: v, frame, send, self, track, bus
             ))}
           {page === 'Quanh đây' && (
             <>
-              {!v.near.length && <p>Chưa có kiếm sĩ khác trong vòng 32 m.</p>}
+              {!v.near.length && <p>{voiceOf(h)('Chưa có kiếm sĩ khác trong vòng 32 m.')}</p>}
               {v.near.map((p) => (
                 <div className="world-recipe" key={p.id}>
                   <p>

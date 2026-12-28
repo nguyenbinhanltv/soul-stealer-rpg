@@ -1,5 +1,6 @@
 import type { Hero, Family, Reward } from './build';
 import type { Site } from './journey';
+import { foreign } from './callings';
 import { profile } from './progression';
 import { requireRule } from './rules';
 import { marks, distance, places, type Point } from './shore';
@@ -212,11 +213,22 @@ export const master = (a: Art): Master =>
       }
     : { name: 'Thầy Giang', pin: 'dummy', at: 'hình nhân' };
 export const tier = (h: Hero) => (profile(h)?.rank ?? -1) + 1;
+/** The specialties this fighter can use without changing the calling. */
+export const ownPaths = (h: Hero) => paths.filter((a) => !foreign(h, a));
+/** Why it can be neither learnt nor worn for now: its switch is off, or it belongs to another calling. */
+export function denied(h: Hero, a: Art) {
+  if (!artOn(h, a)) return resting;
+  const owner = foreign(h, a);
+  return owner && 'Sở trường của ' + owner;
+}
+/** Those that can be learnt and worn now. */
+export const openPaths = (h: Hero) => paths.filter((a) => !denied(h, a));
 export const trained = (b: Arts, a: Art) => b.lessons[a] === drills[a].length;
 export const validBond = (h: Hero, f: Family) => h.mastery[f] >= 240 && h.quests.includes('test-' + f);
 export function reason(h: Hero, a: Art, bond?: Family) {
-  const b = h.journey!.arts!;
-  if (!artOn(h, a)) return resting;
+  const b = h.journey!.arts!,
+    why = denied(h, a);
+  if (why) return why;
   if (tier(h) < 4) return 'Đạt Nội Kình sau khi phá cảnh';
   if (!trained(b, a)) return 'Tập xong tại ' + master(a).at;
   if (a === 'breath') {
@@ -240,10 +252,10 @@ export const errands: Partial<Record<Art, string>> = {
   body: 'Ra bãi, đỡ chuẩn một đòn rồi lái nhát ba trúng quái. Xong thì về lò để lưu.',
   ward: 'Đặt dấu ở một cọc ngoài bãi, rồi phóng một lượt chia hai quái. Xong thì về lò để lưu.',
 };
-/** The art that is being tried in the set in use. */
+/** The art that is being tried in the set in use. One of another calling waits for that calling to come back. */
 export const tried = (h: Hero) => {
   const t = h.journey?.arts?.trial;
-  return t?.set === h.active ? t.art : undefined;
+  return t?.set === h.active && !foreign(h, t.art) ? t.art : undefined;
 };
 export function equippedArt(h: Hero): Loadout | undefined {
   const b = h.journey?.arts;
@@ -266,8 +278,9 @@ export function artLoot(h: Hero, r: Reward) {
 }
 /** Why a scene cannot be entered. A lesson can be repeated, but not taken before its turn. */
 export function closed(h: Hero, a: Art | 'none', step?: number) {
-  const b = h.journey?.arts;
-  if (!b || (a === 'none' ? !paths.some((p) => artOn(h, p)) : !artOn(h, a))) return resting;
+  const b = h.journey?.arts,
+    why = a === 'none' ? !paths.some((p) => artOn(h, p)) && resting : denied(h, a);
+  if (!b || why) return why || resting;
   if (tier(h) < 4) return 'Cần Nội Kình';
   if (step !== undefined && (a === 'none' || step > b.lessons[a] || !drills[a][step])) return 'Học bài trước đã';
 }
@@ -383,13 +396,17 @@ export function walkArt(h: Hero, p: Site, arg: string): string {
     level = tier(h);
   const at = (id: 'dummy' | 'forge') => p.area === 'shore' && distance(p, places[id]) <= (id === 'forge' ? 12 : 3);
   const taught = (a: Art) => at('dummy') || (a === 'ward' && at('forge'));
+  const allow = (a: Art) => {
+    const why = denied(h, a);
+    requireRule(!why, why ?? '');
+  };
   const exercise = /^(study|reverse):(body|breath|ward):(\d):([01])$/.exec(arg);
   requireRule(level >= 4, 'Cần Nội Kình');
   if (exercise) {
     const [, kind, id, step, choice] = exercise,
       a = id as Art;
     requireRule(taught(a), 'Đến ' + master(a).at + ' để thực hành');
-    requireRule(artOn(h, a), resting);
+    allow(a);
     const advanced = kind === 'reverse';
     requireRule(b.lessons[a] === +step, 'Đã đổi bài luyện');
     if (advanced) requireRule(level >= 8 && trained(b, a) && !b.alternate.includes(a), 'Chưa mở biến thể mới');
@@ -404,7 +421,7 @@ export function walkArt(h: Hero, p: Site, arg: string): string {
   if (personal) {
     const a = personal[1] as Art,
       step = +personal[2];
-    requireRule(artOn(h, a), resting);
+    allow(a);
     requireRule(taught(a) && level >= 6 && trained(b, a) && drills[a][step], 'Cần Ngự Khí và đã học hết môn này');
     b.situations[a] = step;
     return 'Đã lưu thế luyện · ' + schools[a];
@@ -419,7 +436,7 @@ export function walkArt(h: Hero, p: Site, arg: string): string {
   const pledge = /^(vow|bind|bond):(slash|pierce|crush)$/.exec(arg);
   if (pledge) {
     const f = pledge[2] as Family;
-    requireRule(artOn(h, 'breath'), resting);
+    allow('breath');
     requireRule(
       trained(b, 'breath') && validBond(h, f) && h.presets[h.active].pair.includes(f),
       'Cần Dưỡng Kiếm, bài cơ bản và 240 thông thạo của họ đang đeo',
@@ -460,6 +477,8 @@ export function walkArt(h: Hero, p: Site, arg: string): string {
   return titles[a] + ' · Bộ ' + (h.active + 1);
 }
 export type Ward = Point & { until: number; post: string };
+/** Metres around a mark in which it counts. */
+export const wardReach = 6;
 /** The view and the map both look north, so these are the far and the near end of the path on the screen. */
 const wardEnds = { north: { name: 'Đầu bắc', z: -4 }, south: { name: 'Đầu nam', z: 4 } };
 /** The nearby actions at a post. Only the variant leaves the post, and then the player picks the end. */
@@ -472,7 +491,7 @@ export function wardActions(h: Hero, post: string): [string, string][] {
 export function placeWard(h: Hero, p: Site, id: string, t: number, hz: number, end?: string): Ward {
   const kit = equippedArt(h),
     all = marks(p.area);
-  requireRule(kit?.art === 'ward' && Object.hasOwn(all, id) && distance(all[id], p) <= 6, 'Cần Trấn Lộ và một cọc ở gần');
+  requireRule(kit?.art === 'ward' && Object.hasOwn(all, id) && distance(all[id], p) <= wardReach, 'Cần Trấn Lộ và một cọc ở gần');
   const point = all[id];
   requireRule(
     end === undefined || (kit.alternate && Object.hasOwn(wardEnds, end)),
@@ -495,7 +514,7 @@ export function aim<T extends Point & { id: string }>(
     const enemy = targets.find((m) => m.id === foe);
     if (enemy) return [k.alternate && split ? a : enemy, enemy];
   }
-  if (k?.art === 'ward' && ward && split && distance(actor, ward) <= 6) {
+  if (k?.art === 'ward' && ward && split && distance(actor, ward) <= wardReach) {
     const next = targets.slice(1).sort((x, y) => distance(x, ward) - distance(y, ward))[0];
     if (next) return [a, next];
   }

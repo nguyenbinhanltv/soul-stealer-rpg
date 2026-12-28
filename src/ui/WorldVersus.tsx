@@ -1,3 +1,4 @@
+import { voiceOf } from '../world/voice';
 import { useState } from 'react';
 import { families, familyName, type Family } from '../world/build';
 import { standing, trialTime } from '../world/community';
@@ -28,7 +29,8 @@ export function WorldVersus({ hero: h, self, frame: f, send, track, hall: v, bus
   const [asked, ask, sent] = useAsk(f, (id) => [d?.id, d?.rest, v?.war?.id, id === 'cancel' && here], busy);
   // Kept with the result only, to see later whether one way of playing has it harder.
   const device = useMediaQuery('(pointer: coarse)') ? ':touch' : ':desk';
-  const now = serverNow();
+  const now = serverNow(),
+    say = voiceOf(h);
   const at = f.area === 'lake' && distance(self, ringCenter) <= ringRadius;
   const g = v?.guild,
     w = v?.war,
@@ -47,9 +49,9 @@ export function WorldVersus({ hero: h, self, frame: f, send, track, hall: v, bus
   ].filter(Boolean);
   const blade = (
     <Choice<Family>
-      label="Họ kiếm"
+      label={say('Họ kiếm')}
       className="choice--words"
-      options={families.map((value) => ({ value, name: familyName[value], content: familyName[value] }))}
+      options={families.map((value) => ({ value, name: say(familyName[value]), content: say(familyName[value]) }))}
       value={family}
       onChange={choose}
     />
@@ -129,8 +131,8 @@ export function WorldVersus({ hero: h, self, frame: f, send, track, hall: v, bus
             Bờ tây Băng Hồ · Chỉ hai người nhận lời mới bị đánh. Đếm 5 giây trước khi vào trận. Ra ngoài vòng là bỏ cuộc.
           </p>
           <p>
-            Cùng 300 sinh lực. Chém khi đòn sắp tới để đỡ. Họ kiếm quyết định phi kiếm. Trang bị, võ cảnh và sở trường không
-            cộng lực.
+            Cùng 300 sinh lực. {say('Chém khi đòn sắp tới để đỡ. Họ kiếm quyết định phi kiếm.')} Trang bị, võ cảnh và sở
+            trường không cộng lực.
           </p>
           {!h.linked ? (
             <p className="world-unmet">Liên kết tài khoản trong Nhật ký để đăng ký.</p>

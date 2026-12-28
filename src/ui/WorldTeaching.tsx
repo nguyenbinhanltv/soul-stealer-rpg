@@ -1,3 +1,4 @@
+import { voiceOf } from '../world/voice';
 import { useState } from 'react';
 import { roads, tier, walked } from '../world/arts';
 import { canTeach, cues, forms, loan, named, orderOf, school, tasks, unjoined, validLesson } from '../world/teaching';
@@ -12,6 +13,7 @@ import type { AdventureProps } from './WorldAdventure';
 /** The three forms in an order of one's own, once the old road has been walked in its three circumstances. */
 export function Joining({ hero, here, send }: Pick<AdventureProps, 'hero' | 'send'> & { here: boolean }) {
   const [order, arrange] = useState([0, 1, 2]);
+  const v = voiceOf(hero);
   const why = unjoined(hero),
     key = order.join(''),
     own = school(hero)!.own?.[key],
@@ -20,10 +22,10 @@ export function Joining({ hero, here, send }: Pick<AdventureProps, 'hero' | 'sen
     <Choice
       label={label}
       className="choice--words"
-      options={from.map((i) => ({ value: String(i), name: forms[i], content: forms[i] }))}
+      options={from.map((i) => ({ value: String(i), name: v(forms[i]), content: v(forms[i]) }))}
       value={String(order[at])}
-      onChange={(v) => {
-        const next = at ? [order[0], +v] : [+v, order[1] === +v ? order[0] : order[1]];
+      onChange={(form) => {
+        const next = at ? [order[0], +form] : [+form, order[1] === +form ? order[0] : order[1]];
         arrange([...next, 3 - next[0] - next[1]]);
       }}
     />
@@ -33,7 +35,7 @@ export function Joining({ hero, here, send }: Pick<AdventureProps, 'hero' | 'sen
       <h3 className="display">Ghép ba thế theo ý bạn</h3>
       {why ? (
         <>
-          <p className="world-unmet">{why}.</p>
+          <p className="world-unmet">{v(why)}.</p>
           {arts &&
             roads.map(([name, text], i) => (
               <div className="world-recipe" key={name}>
@@ -56,7 +58,7 @@ export function Joining({ hero, here, send }: Pick<AdventureProps, 'hero' | 'sen
             'Thế tiếp theo',
             [0, 1, 2].filter((i) => i !== order[0]),
           )}
-          <p>Khép lại bằng {forms[order[2]]}. Mỗi thứ tự giữ một bản riêng.</p>
+          <p>Khép lại bằng {v(forms[order[2]])}. Mỗi thứ tự giữ một bản riêng.</p>
           <p>{own ? 'Bản của bạn · ' + (own.ticks / 60).toFixed(1) + ' giây' : 'Chưa có bản nào theo thứ tự này.'}</p>
           {own?.answer && (
             <p>
@@ -66,7 +68,7 @@ export function Joining({ hero, here, send }: Pick<AdventureProps, 'hero' | 'sen
           {here && (
             <>
               <Button primary onClick={() => send('study:own:' + key)}>
-                Mượn kiếm và ghép
+                {v('Mượn kiếm và ghép')}
               </Button>
               <Button onClick={() => send('study:show:own:' + key)}>
                 {own?.beat ? 'Xem lại bản của bạn' : 'Xem thầy Giang diễn thứ tự này'}
@@ -92,6 +94,7 @@ export function WorldTeaching({ hero, frame: f, self, send, track, hall, busy }:
     [version, choosing] = useState('');
   const [asked, ask, sent] = useAsk(f, () => [a, b], busy);
   const chat = useHall(send, !!s && !f.practice && !!hero.linked);
+  const v = voiceOf(hero);
   if (!s) return <p className="world-unmet">Truyền dạy đang tạm nghỉ.</p>;
   const here = f.area === 'shore' && distance(self, places.dummy) <= 3;
   const tell = (cmd: string) => {
@@ -116,7 +119,7 @@ export function WorldTeaching({ hero, frame: f, self, send, track, hall, busy }:
     here ? (
       <>
         <Button primary onClick={() => send('study:' + choice)}>
-          Mượn kiếm và tập
+          {v('Mượn kiếm và tập')}
         </Button>
         <Button onClick={() => send('study:show:' + (choice === 'letter' ? choice : choice + ':' + tip))}>
           Xem {by} diễn
@@ -129,8 +132,8 @@ export function WorldTeaching({ hero, frame: f, self, send, track, hall, busy }:
     <>
       {(i === 3 ? order : [i]).map((step) => (
         <div key={step}>
-          <p className="settings__label">{tasks[step]}</p>
-          <p>{cues[step][t]}</p>
+          <p className="settings__label">{v(tasks[step])}</p>
+          <p>{v(cues[step][t])}</p>
         </div>
       ))}
     </>
@@ -139,7 +142,7 @@ export function WorldTeaching({ hero, frame: f, self, send, track, hall, busy }:
     <Choice
       label="Chọn bài"
       className="choice--words"
-      options={forms.map((name, i) => ({ value: String(i), name, content: name }))}
+      options={forms.map(v).map((name, i) => ({ value: String(i), name, content: name }))}
       value={pick}
       onChange={select}
     />
@@ -165,7 +168,7 @@ export function WorldTeaching({ hero, frame: f, self, send, track, hall, busy }:
         onChange={set}
       />
       <p>
-        Bộ mượn · {loan} · {s.inscriptions.length}/4 nét đề
+        Bộ mượn · {v(loan)} · {s.inscriptions.length}/4 nét đề
       </p>
       {tab === 'Tập một mình' && (
         <>
@@ -174,8 +177,8 @@ export function WorldTeaching({ hero, frame: f, self, send, track, hall, busy }:
           {which}
           {tips(k, +tip)}
           <p>
-            Thầy Giang giữ hình nhân. Tự điều khiển, tự trả kiếm sau {k === 3 ? 150 : 60} giây hoặc khi đi xa 8 m. Đồ thật và
-            tu vi được giữ nguyên.
+            Thầy Giang giữ hình nhân. Tự điều khiển, tự {v('trả kiếm')} sau {k === 3 ? 150 : 60} giây hoặc khi đi xa 8 m. Đồ
+            thật và tu vi được giữ nguyên.
           </p>
           {action(pick)}
           {k === 3 && tier(hero) >= 10 && <Joining hero={hero} here={here} send={send} />}
@@ -185,7 +188,7 @@ export function WorldTeaching({ hero, frame: f, self, send, track, hall, busy }:
         (a ? (
           <>
             <p className="settings__label">
-              {a.peer.name} · {named(a.lesson)} · Bản {a.lesson.v}
+              {a.peer.name} · {v(named(a.lesson))} · Bản {a.lesson.v}
             </p>
             {a.accepted && !validLesson(hero, a.lesson) ? (
               <p className="world-unmet">Bài này thuộc bản khác nên chưa tập được. Có thể trả bài.</p>
@@ -236,11 +239,13 @@ export function WorldTeaching({ hero, frame: f, self, send, track, hall, busy }:
         ))}
       {tab === 'Truyền bài' && (
         <>
-          <p>Tông Sư truyền từng thế. Quy Chân truyền Tam thức. Đã nhận {s.replies.length} lời đáp khác nhau.</p>
+          <p>
+            {v('Tông Sư truyền từng thế. Quy Chân truyền Tam thức.')} Đã nhận {s.replies.length} lời đáp khác nhau.
+          </p>
           {b ? (
             <>
               <p>
-                {b.peer.name} · {named(b.lesson)} ·{' '}
+                {b.peer.name} · {v(named(b.lesson))} ·{' '}
                 {b.solved
                   ? 'Đã giải trong ' + (b.solved / 60).toFixed(1) + ' giây'
                   : b.accepted
@@ -264,7 +269,7 @@ export function WorldTeaching({ hero, frame: f, self, send, track, hall, busy }:
                   label="Bản gửi đi"
                   className="choice--words"
                   options={['', ...mine].map((value) => {
-                    const name = value ? named({ form: 3, order: orderOf(value) }) : forms[3] + ' của thầy Giang';
+                    const name = v(value ? named({ form: 3, order: orderOf(value) }) : forms[3] + ' của thầy Giang');
                     return { value, name, content: name };
                   })}
                   value={sending}
@@ -272,7 +277,7 @@ export function WorldTeaching({ hero, frame: f, self, send, track, hall, busy }:
                 />
               )}
               {!canTeach(hero, k, sending) ? (
-                <p className="world-unmet">Cần tự giải bài và đạt {k === 3 ? 'Quy Chân' : 'Tông Sư'}.</p>
+                <p className="world-unmet">Cần tự giải bài và đạt {v(k === 3 ? 'Quy Chân' : 'Tông Sư')}.</p>
               ) : !hero.linked ? (
                 <p className="world-unmet">Liên kết tài khoản trong Nhật ký trước khi gửi bài.</p>
               ) : (
@@ -280,7 +285,7 @@ export function WorldTeaching({ hero, frame: f, self, send, track, hall, busy }:
                   {which}
                   {tips(k, +tip, orderOf(sending))}
                   <p>
-                    Mời một kiếm sĩ ở Bến Đèn.{' '}
+                    {v('Mời một kiếm sĩ ở Bến Đèn.')}{' '}
                     {(sending ? s.own![sending]!.beat : s.beats?.[k])
                       ? 'Gửi tên bài, lời chỉ dẫn và nhịp ra đòn lúc bạn giải.'
                       : 'Gửi tên bài và lời chỉ dẫn. Tự giải lại một lần để gửi kèm nhịp của bạn.'}{' '}

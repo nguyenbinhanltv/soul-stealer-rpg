@@ -12,6 +12,8 @@ import { initial } from '../../server/world/store';
 import type { Mob } from '../../src/world/zone';
 import { isolated } from './isolated';
 
+/** Before there was a choice everybody learnt all three arts. How each calling learns its own is in scene-callings. */
+const plain = features.filter((f) => f !== 'classes');
 type Keys = { x?: number; z?: number; keys?: number };
 const meadow = pt(-30, -10);
 const pupil = { id: 'u', name: 'Bạch', latency: 0, auto: false };
@@ -96,9 +98,9 @@ const ways: Record<Art, ((s: Scene) => Keys | undefined | void)[]> = {
   ],
 };
 const lessons = paths.flatMap((art) => drills[art].map((_, step) => [art, step] as const));
-const plain = lessons.filter(([art, step]) => art !== 'ward' || step !== 1);
+const blows = lessons.filter(([art, step]) => art !== 'ward' || step !== 1);
 
-it.each(plain)('is done with real blows · %s %i', (art, step) => {
+it.each(blows)('is done with real blows · %s %i', (art, step) => {
   const s = open('art:' + art + ':' + step);
   expect(equippedArt(s.p.hero)?.art).toBe(art === 'breath' && step === 4 ? undefined : art);
   const { solved, told } = play(s, ways[art][step]);
@@ -110,7 +112,7 @@ it.each(plain)('is done with real blows · %s %i', (art, step) => {
 });
 
 /** He is the one the blows are meant for, and the task stays the same. */
-it.each(plain)('is done beside the ferryman as well · %s %i', (art, step) => {
+it.each(blows)('is done beside the ferryman as well · %s %i', (art, step) => {
   const hero = pupilHero((h) => (h.journey!.story.choices = [0, 0, 0])),
     entry = depthFor('with:art:' + art + ':' + step, hero)!;
   hero.journey!.arts!.lessons[art] = step;
@@ -243,7 +245,7 @@ it('puts the lantern out when nobody opens the road, and never shows a real deat
   expect(weak.shown(false)).toMatchObject({ step: undefined, walk: { hits: 1, home: false } });
 });
 
-function pupilHero(change: (h: Hero) => void = () => {}, flags = [...features]) {
+function pupilHero(change: (h: Hero) => void = () => {}, flags = [...plain]) {
   const h = freshHero('Bạch');
   h.xp = 20315;
   h.rootKnown = true;
@@ -394,7 +396,7 @@ it('keeps the best walk of each art: home before the time, and the last one as l
 });
 it.skipIf(!process.env.WORLD_TEST_DB)('writes a lesson and the best walk once, also when told again', () =>
   isolated(async (store, reopen, admin) => {
-    const token = await store().create('Bạch'),
+    const token = await store().create('Bạch', '', 'seal'),
       { id } = await store().lookup(token);
     await store().command(id, 's', 'seed', 0, (hero) => {
       const { name, version } = hero;

@@ -1,12 +1,12 @@
 import { canSpread, current, families, familyName, recipes, type Hero } from './build';
 import {
-  artOn,
   awaited,
   drills as artDrills,
   equippedArt,
   errands,
   ferryman,
   master,
+  openPaths,
   proven,
   reason,
   schools,
@@ -15,7 +15,6 @@ import {
   trained,
   tried,
   validBond,
-  paths as artPaths,
   type Arts,
 } from './arts';
 import { animals, grade, levels, stable, ticksFor, hint, type Mount, type Pet } from './animals';
@@ -417,10 +416,14 @@ export function agenda(h: Hero, now: number): Step[] {
 
   const arts = j.arts;
   if (arts && enabled(h, 'arts') && tier(h) >= 4) {
-    const open = artPaths.filter((p) => artOn(h, p)),
+    const open = openPaths(h),
+      turned = open.filter((p) => arts.alternate.includes(p)).length,
       a = open.find((p) => !trained(arts, p)),
       // A family can be pledged only while it is worn, so this follows the pair in use.
       vow = open.includes('breath') && current(h).pair.find((f) => !arts.bonds.includes(f) && validBond(h, f)),
+      bond = current(h).pair.find((f) => arts.bonds.includes(f) && validBond(h, f)),
+      // Nothing to compare with yet for a swordsman without a bond, so his vow comes first.
+      wearable = open.some((p) => !reason(h, p, bond)),
       unsaved = open.find((p) => arts.situations[p] === undefined);
     if (a)
       add({
@@ -449,7 +452,7 @@ export function agenda(h: Hero, now: number): Step[] {
         page: 'arts',
         pin: used || idle ? 'forge' : 'camp0',
       });
-    } else if (tier(h) >= 5 && !compared(arts)) {
+    } else if (wearable && tier(h) >= 5 && !compared(arts)) {
       const using = !!equippedArt(h),
         tries = Object.values(arts.studies),
         bare = tries.find((s) => s.art === 'none'),
@@ -508,11 +511,11 @@ export function agenda(h: Hero, now: number): Step[] {
         page: 'arts',
         pin: 'dummy',
       });
-    else if (tier(h) >= 8 && open.some((p) => !arts.alternate.includes(p)))
+    else if (tier(h) >= 8 && turned < open.length)
       add({
         kind: 'art',
         title: 'Biến thể sở trường',
-        detail: arts.alternate.length + '/3 đã mở',
+        detail: turned + '/' + open.length + ' đã mở',
         minutes: 4,
         page: 'arts',
         pin: 'dummy',
@@ -735,7 +738,7 @@ export function agenda(h: Hero, now: number): Step[] {
       pin: 'dummy',
     });
   if (arts && enabled(h, 'arts') && tier(h) >= 4) {
-    const open = artPaths.filter((p) => artOn(h, p)),
+    const open = openPaths(h),
       kit = [...open.filter((p) => trained(arts, p)), ...(open.length ? (['none'] as const) : [])].find(
         (p) => !arts.lanterns?.[p]?.home,
       );

@@ -1,0 +1,122 @@
+import { expect } from 'vitest';
+import { randomUUID } from 'node:crypto';
+import { features, unlock } from '../../src/world/journey';
+import { moves, type Calling } from '../../src/world/callings';
+import { freshHero, recipes, type Family, type Hero } from '../../src/world/build';
+import type { Fighter } from '../../src/world/hits';
+import { HZ, key, type Kind } from '../../src/world/protocol';
+import { camps, distance, offset, pt, type Point } from '../../src/world/shore';
+import { Zone, type Mob } from '../../src/world/zone';
+import { Encounter } from '../../server/world/encounter';
+
+/** What the tests of the callings share: open ground, a careful player, and how long one of each takes. */
+export function fighter(calling: Calling, pair?: [Family, Family], grown = false) {
+  const h = freshHero('Lam', calling);
+  if (grown) {
+    Object.assign(h, { xp: 108000, rootKnown: true, owned: Object.keys(recipes) });
+    Object.assign(h.presets[0], { root: 'focus', weapon: 'sun', charm: 'coal' });
+  }
+  unlock(h, [...features], 0);
+  // Every calling has a mastery of its own, so it is given once that is told apart.
+  if (grown) h.mastery = { slash: 960, pierce: 960, crush: 960 };
+  if (pair) h.presets[0].pair = pair;
+  return h;
+}
+/** One fighter on open ground with the enemies put where the test wants them. They only stand there. */
+export function field(h: Hero, ...at: [Kind, number, number][]) {
+  const z = new Zone('shore', 'fist');
+  z.mobs.clear();
+  const c = camps[0],
+    p = z.join('me', h, pt(c.x, c.z));
+  p.auto = false;
+  const mobs = at.map(([kind, x, y]) => z.spawn(kind as Mob['kind'], pt(c.x + x, c.z + y)));
+  const still = () => mobs.forEach((m, i) => Object.assign(m, pt(c.x + at[i][1], c.z + at[i][2]), { next: z.t + HZ, warn: 0 }));
+  const tick = (keys = 0, x = 0, y = 0) => {
+    p.input = { x, z: y, keys };
+    p.lastInput = z.t;
+    still();
+    z.step();
+  };
+  z.activeCamps = [0];
+  return { z, p, mobs, tick };
+}
+
+/** Press what a careful player would: walk up, guard the blow that is due, use the second button when it is ready. */
+function fight(z: Zone, p: Fighter, foe: Point | undefined, near = moves[p.calling].hold) {
+  const d = foe ? distance(p, foe) : 0,
+    walk = foe && d > near ? 1 / d : 0;
+  const due = [...z.mobs.values()].some((m) => z.visible(m) && m.warn > z.t && m.warn - z.t <= 6 && distance(m, p) < 13);
+  p.input = {
+    x: walk * ((foe?.x ?? 0) - p.x),
+    z: walk * ((foe?.z ?? 0) - p.z),
+    keys: due ? key.slash : foe && z.t >= p.cast ? key.cast : 0,
+  };
+  p.lastInput = z.t;
+}
+/** Seconds to empty a camp, from ten metres outside it. */
+export function clear(calling: Calling, pair: [Family, Family], camp: number, from: number, grown: boolean) {
+  const z = new Zone('shore', 'clear'),
+    p = z.join('me', fighter(calling, pair, grown), offset(camps[camp], from, 10));
+  for (let i = 0; i < 90 * HZ; i++) {
+    const foes = [...z.mobs.values()].filter((m) => m.kind !== 'dummy' && z.visible(m) && distance(m.home, camps[camp]) < 8);
+    if (i > HZ && !foes.length) return i / HZ;
+    foes.sort((a, b) => distance(a, p) - distance(b, p));
+    fight(z, p, foes[0] ?? camps[camp]);
+    z.step();
+  }
+  return 90;
+}
+export function guardian(calling: Calling, pair: [Family, Family], stage: number, grown: boolean) {
+  const r = new Encounter(
+    {
+      id: randomUUID(),
+      seed: 4,
+      v: 1,
+      kind: stage < 2 ? 'kiln' : 'palace',
+      step: stage < 2 ? stage : stage - 2,
+      hard: false,
+      members: ['me'],
+      expires: Date.now() + 86400000,
+    },
+    0,
+  );
+  const z = r.zone,
+    p = z.join('me', fighter(calling, pair, grown), { x: 0, z: 33 });
+  while (z.t < 240 * HZ && !r.won && !p.dead) {
+    const v = r.view(),
+      boss = r.enemies.find((e) => e.hp > 0 && v.hint.includes(e.name)) ?? r.enemies.find((e) => e.hp > 0)!;
+    const left = v.shield ? v.marks.filter((m) => !m.done) : [];
+    if (v.choice) r.choose(p, 'boat');
+    const next = left[0];
+    fight(z, p, next ?? boss, next ? 0.45 : undefined);
+    // The bell only opens to a blow by hand, struck next to the anchor.
+    if (v.shield && p.input.keys === key.cast) p.input.keys = 0;
+    if (stage === 2 && v.shield && v.marks[0].done && next && distance(p, next) <= 0.45) p.input.keys = key.slash;
+    z.step();
+  }
+  return { won: r.won, seconds: z.t / HZ };
+}
+export const pairs: [Family, Family][] = [
+  ['slash', 'crush'],
+  ['slash', 'pierce'],
+  ['pierce', 'crush'],
+];
+export const mean = (a: number[]) => a.reduce((s, x) => s + x, 0) / a.length;
+
+/** How long somebody of this calling takes for camps and guardians, against a swordsman in the same gear. */
+export function against(calling: Calling, grown: boolean) {
+  const field = (c: Calling) =>
+    mean(pairs.flatMap((pair) => [0, 1, 2, 3, 4, 5, 6, 7].flatMap((camp) => [0, 1, 2, 3, 4, 5].map((from) => clear(c, pair, camp, from, grown)))));
+  const boss = (c: Calling) =>
+    [0, 1, 2, 3, 4].map((stage) =>
+      mean(
+        pairs.map((pair) => {
+          const { won, seconds } = guardian(c, pair, stage, grown);
+          expect(won, c + ' ' + stage + ' ' + pair).toBe(true);
+          return seconds;
+        }),
+      ),
+    );
+  const [mine, theirs] = [boss(calling), boss('sword')];
+  return { camp: field(calling) / field('sword'), ratios: mine.map((x, i) => x / theirs[i]), mine, theirs };
+}

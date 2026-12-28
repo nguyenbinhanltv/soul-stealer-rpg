@@ -1,3 +1,5 @@
+import { callingOf } from '../world/callings';
+import { voiceOf } from '../world/voice';
 import { useState } from 'react';
 import { familyName } from '../world/build';
 import { enabled } from '../world/journey';
@@ -83,10 +85,10 @@ export function WorldHeritage({ hero: h, self, frame: f, send, track, open, busy
             {memories[n][0]}
             {claim ? ' · Đã nhận' : ''}
           </h3>
-          {claim && <p>{memories[n][1]}</p>}
+          {claim && <p>{voiceOf(h)(memories[n][1])}</p>}
           {!n && (
             <>
-              {mark(a.cut, 'Chặt tre trúng quái.')}
+              {mark(a.cut, voiceOf(h)('Chặt tre trúng quái.'))}
               {mark(a.lure, 'Dụ cú nện hạ tre trúng quái, né đường đổ.')}
               {mark(a.guard, 'Đỡ chuẩn một cảnh báo ngoài bến.')}
               {mark(a.again !== undefined, 'Hạ quái ở cùng một bãi trúc với hai bộ khác nhau. Bộ 2 mở từ 1.200 tu vi.')}
@@ -170,8 +172,14 @@ export function WorldHeritage({ hero: h, self, frame: f, send, track, open, busy
                 {memories[i][0]}
                 {shelf === i ? ' · Đang trưng' : ''}
               </p>
-              <p>{memories[i][1]}</p>
-              {i === 0 && <p>Ba đốt trúc khảm ngọc trên vỏ kiếm của bạn.</p>}
+              <p>{voiceOf(h)(memories[i][1])}</p>
+              {i === 0 && (
+                <p>
+                  {callingOf(h) === 'sword'
+                    ? 'Ba đốt trúc khảm ngọc trên vỏ kiếm của bạn.'
+                    : 'Ba đốt trúc khảm ngọc chỉ hiện trên vỏ kiếm.'}
+                </p>
+              )}
               {atDock &&
                 home &&
                 (i === shelf ? (
@@ -227,7 +235,7 @@ export function WorldHeritage({ hero: h, self, frame: f, send, track, open, busy
               <h3 className="display">Lời truyền</h3>
               {mark(b.keeps.length >= 4, 'Gom bốn hồi chuông.')}
               {mark(!!light && shelf !== undefined, 'Kết truyện rồi đặt một kỷ vật tại bến.')}
-              {mark(!!j.school?.best[3], 'Giải Tam thức với bộ kiếm mượn.')}
+              {mark(!!j.school?.best[3], voiceOf(h)('Giải Tam thức với bộ kiếm mượn.'))}
               {!j.school?.best[3] ? (
                 <Button onClick={() => open('teaching')}>Tập Tam thức</Button>
               ) : (
@@ -269,7 +277,7 @@ export function WorldHeritage({ hero: h, self, frame: f, send, track, open, busy
                     {modes[v.mode]} · {(v.ticks / 60).toFixed(1)} giây · Trúng {v.hits} đòn
                   </p>
                   <p>
-                    Bộ {v.set + 1} · {v.pair.map((k) => familyName[k]).join(' và ')} ·{' '}
+                    Bộ {v.set + 1} · {voiceOf(h)(v.pair.map((k) => familyName[k]).join(' và '))} ·{' '}
                     {endings[v.lamp - 1] ?? 'Chưa kết truyện'}
                   </p>
                 </div>

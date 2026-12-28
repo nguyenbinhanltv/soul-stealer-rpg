@@ -49,6 +49,8 @@ export interface QualitySettings {
 
 export type AssetName =
   | 'ronin'
+  | 'vophu'
+  | 'transu'
   | 'blades'
   | 'onesword'
   | 'brush'

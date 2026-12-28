@@ -19,6 +19,7 @@ import {
   wantsShown,
   type Art,
 } from '../../src/world/arts';
+import type { Calling } from '../../src/world/callings';
 import { freshHero, craft, families, resolveHero, type Area, type Hero, type Root } from '../../src/world/build';
 import { camps, distance, marks, offset, places, pt, type Point } from '../../src/world/shore';
 import { Zone, clearArt, equip } from '../../src/world/zone';
@@ -26,13 +27,15 @@ import { HZ, key, neutral, type Frame } from '../../src/world/protocol';
 import { localActions } from '../../src/ui/WorldPanels';
 import { Region, type RegionEvent } from '../../server/world/region';
 import { initial } from '../../server/world/store';
+/** Without callings every specialty is open to every fighter. */
+const shared = features.filter((f) => f !== 'classes');
 const dummy = { ...places.dummy, area: 'shore' as const },
   forge = { ...places.forge, area: 'shore' as const };
 function setup(n = 20315) {
   const h = freshHero('Bạch');
   h.xp = n;
   h.rootKnown = true;
-  unlock(h, [...features], n);
+  unlock(h, shared, n);
   const go = (s: string, at = forge) => journeyCommand(h, at, 'art:' + s, 0);
   const train = (a: Art) => drills[a].forEach((step, i) => go('study:' + a + ':' + i + ':' + step[3], dummy));
   return { h, go, train, b: h.journey!.arts! };
@@ -305,7 +308,7 @@ it('removes a ward that is standing when the arts are switched off, and keeps ev
     expect(p.artState.ward).toBeUndefined();
     expect(equippedArt(off)).toBeUndefined();
     expect(off.journey!.arts).toEqual(before);
-    unlock(off, [...features], 48000);
+    unlock(off, shared, 48000);
     expect(off.journey!.arts).toEqual(before);
     expect(equippedArt(off)).toEqual(kit);
   }
@@ -786,6 +789,107 @@ it('counts a volley that the ward split, and none that it did not', () => {
   expect(volley([['husk', 0, -6]])).toEqual([]);
   expect(volley([['husk', 0, -6], ['husk', 2, -7]], false)).toEqual([]);
   expect(volley([['husk', 0, -6], ['husk', 2, -7]], true, 'body')).toEqual([]);
+});
+it('counts the use of whoever the art belongs to, by the way he fights', () => {
+  const trial = (calling: Calling, art: Art) => {
+    const { h, go } = learnt((h) => {
+      h.calling = calling;
+      unlock(h, [...features], h.xp);
+      h.mastery = { slash: 240, pierce: 240, crush: 240 };
+    });
+    go('set:' + art + ':0', forge);
+    return h;
+  };
+  // Fists: the third blow that the guard has turned.
+  const { p, z } = steer(trial('fist', 'body'));
+  expect([p.calling, p.artState.cut]).toEqual(['fist', 'thrust']);
+  expect(uses(z)).toMatchObject([{ art: 'body', used: true }]);
+  // Out of the reach of a fist, though not of a sword.
+  const far = ({ mobs }: ReturnType<typeof clearing>) => void (mobs[0].z = meadow.z - 3.4);
+  const { h: before, go } = learnt();
+  go('set:body:0');
+  expect([before, trial('fist', 'body')].map((h) => uses(steer(h, far).z).length)).toEqual([1, 0]);
+  const dummy = (w: ReturnType<typeof clearing>) => {
+    w.z.mobs.clear();
+    w.z.spawn('dummy', pt(meadow.x, meadow.z - 2));
+    w.p.train = w.z.t + 999;
+  };
+  expect(uses(steer(trial('fist', 'body'), dummy).z)).toEqual([]);
+  // The brush: two circles at once next to a mark, and no blade in the air.
+  const circles = (kinds: ('husk' | 'dummy')[], ward = true) => {
+    const foes = kinds.map((k, i) => [k, i * 5, -6] as [typeof k, number, number]),
+      { z, p, tick } = clearing(trial('seal', 'ward'), ...foes);
+    p.train = z.t + 999;
+    if (ward) p.artState.ward = { ...meadow, until: z.t + 999, post: 'camp0' };
+    tick(key.cast);
+    expect(z.flying).toEqual([]);
+    return [z.rings.length, uses(z).map((s) => s.art)];
+  };
+  expect(circles(['husk', 'husk'])).toEqual([2, ['ward']]);
+  expect(circles(['husk', 'husk'], false)).toEqual([1, []]);
+  expect(circles(['husk'])).toEqual([1, []]);
+  expect(circles(['husk', 'dummy'])).toEqual([2, []]);
+  // Nobody borrows it for a trial, and a trial begun before waits for its owner.
+  expect(() => trial('sword', 'body')).toThrow('Sở trường của Võ phu');
+  const h = trial('fist', 'body');
+  h.calling = 'seal';
+  unlock(h, [...features], h.xp);
+  expect([tried(h), h.journey!.arts!.trial]).toEqual([undefined, { art: 'body', set: 0 }]);
+  expect(uses(steer(h).z)).toEqual([]);
+  h.calling = 'fist';
+  unlock(h, [...features], h.xp);
+  expect(tried(h)).toBe('body');
+});
+it('takes every calling from the last lesson to a saved art by a road of its own', () => {
+  const own: Record<Calling, [Art, (h: Hero, go: (s: string) => string) => Zone]> = {
+    // The answer after a dodge comes with the bond, so the hunt with that family is what it asks for.
+    sword: [
+      'breath',
+      (h, go) => {
+        h.quests.push('test-slash');
+        expect(() => go('set:breath:0')).toThrow('Kết duyên');
+        go('vow:slash');
+        const { z, p, mobs, tick } = clearing(h, ['husk', 0, -6]);
+        for (let i = 0; i < 900 && mobs[0].hp; i++) tick(p.cast <= z.t ? key.cast : 0);
+        const { u } = z.settlements.find((s) => s.grants.u)!.grants;
+        expect(u).toMatchObject({ kind: 'mob', family: 'slash' });
+        artLoot(h, u);
+        go('bind:slash');
+        const next = clearing(h, ['brute', 0, -6], ['brute', 5, -4]);
+        go('set:breath:0');
+        Object.assign(next.p.artState, { chase: next.z.t + 99, target: next.mobs[1].id });
+        next.tick(key.cast);
+        expect(next.z.flying.map((b) => b.target)).toEqual([next.mobs[1].id, next.mobs[1].id]);
+        return next.z;
+      },
+    ],
+    fist: ['body', (h) => steer(h).z],
+    seal: [
+      'ward',
+      (h) => {
+        const { z, p, tick } = clearing(h, ['husk', 0, -6], ['husk', 5, -6]);
+        p.artState.ward = { ...meadow, until: z.t + 999, post: 'camp0' };
+        tick(key.cast);
+        return z;
+      },
+    ],
+  };
+  for (const [calling, [art, road]] of Object.entries(own) as [Calling, (typeof own)[Calling]][]) {
+    const { h, b, go } = learnt((h) => {
+      h.calling = calling;
+      unlock(h, [...features], h.xp);
+      h.mastery = { slash: 240, pierce: 240, crush: 240 };
+    });
+    expect(proven(b, art), calling).toBe(false);
+    if (art !== 'breath') go('set:' + art + ':0');
+    expect(b.kits[0].art, calling).toBe('none');
+    for (const shown of uses(road(h, go))) expect(applyShown(h, shown)).toContain('ngoài đường');
+    // The breath counts no use of its own.
+    expect(b.used, calling).toEqual(art === 'breath' ? [] : [art]);
+    if (art !== 'breath') go('set:' + art + ':0');
+    expect(proven(b, art), calling).toBe(true);
+    expect([b.kits[0].art, b.trial, equippedArt(h)?.art], calling).toEqual([art, undefined, art]);
+  }
 });
 it('takes a whole camp cleared by hand with the art for its use as well', () => {
   const { h, b, go } = learnt();

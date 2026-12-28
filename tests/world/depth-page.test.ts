@@ -14,7 +14,8 @@ const nothing = () => {};
 function master(change: (h: Hero) => void = nothing, xp = 108000) {
   const hero = freshHero('Bạch');
   Object.assign(hero, { xp, rootKnown: true, mastery: { slash: 240, pierce: 240, crush: 240 } });
-  unlock(hero, [...features], xp);
+  // While no calling can be taken, one hero may learn all three arts.
+  unlock(hero, features.filter((f) => f !== 'classes'), xp);
   hero.journey!.book.passed = 3;
   Object.assign(hero.journey!.arts!, { lessons: { body: 3, breath: 5, ward: 3 } });
   change(hero);

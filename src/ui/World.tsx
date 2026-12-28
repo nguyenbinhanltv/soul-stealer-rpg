@@ -9,11 +9,12 @@ import { HZ, type Frame, type Pose, type Signal } from '../world/protocol';
 import { distance, marks, places, toward } from '../world/shore';
 import { useFocusWhen, useKeyboardInset, useLinger, useMediaQuery } from './hooks';
 import { Ability, FanRail, Slot } from './hud/Arsenal';
+import { SystemGlyph } from './parts/SystemGlyph';
 import { AutoSlashToggle } from './hud/QuickControls';
 import { HealthBar, SwordGauge } from './hud/Vitals';
-import { ActionHint, Button } from './parts/Button';
+import { ActionHint, Button, KeyHint } from './parts/Button';
 import { ControlList } from './parts/ControlList';
-import { Icon } from './parts/icons';
+import { Icon, type IconName } from './parts/icons';
 import { Mark } from './parts/Mark';
 import { Meter } from './parts/Meter';
 import { glance, Still } from './parts/Still';
@@ -25,12 +26,15 @@ import { LoadingBar } from './screens/Loading';
 import { useHud } from './store';
 import { RotateTip } from './touch/RotateTip';
 import { Stick, TouchButton } from './touch/TouchControls';
-import { exit, worldControls } from './WorldEntry';
+import { controlsIn, exit, type Newcomer } from './WorldEntry';
+import { Choosing } from './WorldCalling';
+import { craftsmen, moves, type Calling } from '../world/callings';
 import { direction, quest, wardenStatus } from '../world/route';
 import { forPin, Forge, gateText, localActions, MapPanel, Party, type Team } from './WorldPanels';
 import { forms as lessons } from '../world/teaching';
 import { enabled } from '../world/journey';
 import { profile, reached, xpText } from '../world/progression';
+import { voiceOf } from '../world/voice';
 import { chapters, WorldAdventure, type Page } from './WorldAdventure';
 import { WorldJournal } from './WorldJournal';
 import { WorldSettings } from './WorldSettings';
@@ -72,9 +76,12 @@ function Arriving({ progress }: { progress: number }) {
 }
 
 const dashReady = (f: Frame) => Math.max(0, 1 - f.dash / Math.round((f.duel ? 3 : PLAYER.dashCooldown) * HZ));
-const volleyReady = (f: Frame) => Math.max(0, 1 - f.cast / ((f.duel ? 4 : 3.5) * HZ));
+/** What the two buttons of a calling show. */
+const BLOWS = { sword: ['slash', 'volley'], fist: ['fist', 'rush'], seal: ['brush', 'array'] } as const satisfies Record<Calling, readonly IconName[]>;
 
-export default function World({ assets }: { assets: LoadedAssets }) {
+export default function World({ assets, newcomer }: { assets: LoadedAssets; newcomer?: Newcomer }) {
+  /** Before there is a fighter: the cards, or one calling tried at a dummy. */
+  const [choice, choose] = useState<{ calling?: Calling; trying?: boolean } | undefined>(newcomer && {});
   const [forgeTab, setForgeTab] = useState('Kiếm kỹ');
   const portrait = useMediaQuery('(orientation: portrait)');
   const touchDevice = useMediaQuery('(pointer: coarse)');
@@ -112,7 +119,7 @@ export default function World({ assets }: { assets: LoadedAssets }) {
   useKeyboardInset();
   useEffect(() => {
     let disposed = false;
-    const toast = (text: string, weight: number) => notes.current!.add(text, weight);
+    const toast = (text: string, weight: number) => notes.current!.add(voiceOf(app.current?.link.hero)(text), weight);
     const engine = new WorldApp(
       host.current!,
       (m) => {
@@ -123,11 +130,12 @@ export default function World({ assets }: { assets: LoadedAssets }) {
         if (m.op === 'blocked') block(m.message);
         if (m.op === 'welcome') {
           block('');
-          first.current ??= begin(m.me, m.hero, Date.now());
+          // Whoever still chooses a calling plays without a server, and with somebody who is not kept.
+          if (m.epoch) first.current ??= begin(m.me, m.hero, Date.now());
           if (m.receipt) toast('Lần lưu gần nhất · ' + m.receipt, LOOT);
         }
         if (m.op === 'hero') toast(m.message, asked ? SAVED : LOOT);
-        if (m.op === 'hero' || m.op === 'welcome') {
+        if (m.op === 'hero' || (m.op === 'welcome' && m.epoch)) {
           const mark = reached(known.current, m.hero);
           known.current = m.hero;
           if (mark) toast(mark, SAVED);
@@ -159,7 +167,7 @@ export default function World({ assets }: { assets: LoadedAssets }) {
       .then(() => {
         if (!disposed) {
           load(1);
-          engine.join();
+          return newcomer ? engine.rehearse(...newcomer.callings) : engine.join();
         }
       })
       .catch(() => {
@@ -244,8 +252,17 @@ export default function World({ assets }: { assets: LoadedAssets }) {
     else if (arg === 'travel' && gathering) panel('party');
     else send(arg);
   }
+  const trying = choice?.trying;
+  const rehearse = (...who: Calling[]) =>
+    void game?.rehearse(...who).then(() => choose({ calling: choice?.calling, trying: who.length === 1 }));
+  const stage = () => rehearse(...newcomer!.callings);
   hot.current = (k) => {
     if (!game || !frame || lost || blocked || status || stale) return;
+    if (choice) {
+      if (k === 'Escape' && trying) stage();
+      if (k === 'mute') game.mute = !game.mute;
+      return;
+    }
     if (frame.dead) {
       if (menu && k === 'Escape') panel('');
       return;
@@ -262,11 +279,13 @@ export default function World({ assets }: { assets: LoadedAssets }) {
   const trip = frame?.trip;
   const following = !!frame?.walking?.startsWith('ally:'),
     friend = following ? team?.members.find((m) => 'ally:' + m.id === frame!.walking) : undefined;
-  const pinId = trip
-    ? trip.state === 'về bến'
-      ? 'dock'
-      : 'camp' + trip.camp
-    : (!following && frame?.walking) || (manual ? goal : target);
+  const pinId = choice
+    ? ''
+    : trip
+      ? trip.state === 'về bến'
+        ? 'dock'
+        : 'camp' + trip.camp
+      : (!following && frame?.walking) || (manual ? goal : target);
   const dest = friend
     ? { x: friend.x, z: friend.z, label: friend.name }
     : frame && self
@@ -276,7 +295,7 @@ export default function World({ assets }: { assets: LoadedAssets }) {
   const reachedPin = !!(manual && !practice && frame && self && distance(self, marks(frame.area)[goal]) < 2);
   const campWait = pinId.startsWith('camp') ? frame?.campWait?.[Number(pinId.slice(4))] : 0;
   // Each side of the lake keeps its own pin, also through a reload and for this swordsman alone.
-  const owner = link?.me;
+  const owner = choice ? undefined : link?.me;
   const pin = (id: string) => {
     if (!area) return;
     setPin({ area, id });
@@ -308,6 +327,10 @@ export default function World({ assets }: { assets: LoadedAssets }) {
     if (!stale && menu && hall) game?.link.action('hall:read');
   }, [stale]);
   useFocusWhen(!menu && !!fields, root);
+  const v = voiceOf(hero),
+    calling = self?.calling ?? 'sword';
+  const [blow, cast] = BLOWS[calling];
+  const volleyReady = (f: Frame) => Math.max(0, 1 - f.cast / ((f.duel ? 4 : moves[calling].rest) * HZ));
   const martial = hero && profile(hero);
   const rank = hero ? level(hero.xp) : 1;
   const prev = thresholds[rank - 1],
@@ -330,7 +353,7 @@ export default function World({ assets }: { assets: LoadedAssets }) {
   const challenge = frame?.warden && 'count' in frame.warden ? frame.warden : undefined;
   const waiting =
     frame?.warden && 'wait' in frame.warden && (pinId === 'boss' || (self && distance(self, places.boss) < 12));
-  const modal = !!menu || !!frame?.dead || lost || !!blocked || !!status || stale;
+  const modal = (!!choice && !trying) || !!menu || !!frame?.dead || lost || !!blocked || !!status || stale;
   const ways = hero && frame && (
     <>
       <div className="world-row">
@@ -370,15 +393,14 @@ export default function World({ assets }: { assets: LoadedAssets }) {
       return nearby.length ? (
         nearby.map(([id, name]) => (
           <Button key={id} onClick={() => interact(id)}>
-            {name}
+            {v(name)}
           </Button>
         ))
       ) : (
         <p>Đã rời vị trí tương tác.</p>
       );
-    if (page === 'forge')
-      return <Forge {...fields} open={openPage} tab={forgeTab} setTab={setForgeTab} />;
-    if (page === 'settings') return <WorldSettings sound={game.level} set={(change) => game.set(change)} />;
+    if (page === 'forge') return <Forge {...fields} open={openPage} tab={forgeTab} setTab={setForgeTab} />;
+    if (page === 'settings') return <WorldSettings sound={game.level} set={(change) => game.set(change)} say={v} />;
     if (page === 'journal')
       return (
         <WorldJournal
@@ -390,6 +412,7 @@ export default function World({ assets }: { assets: LoadedAssets }) {
               <div className="world-row">
                 <Button onClick={() => openPage('plan')}>Việc kế</Button>
                 <Button onClick={() => openPage('realm')}>Võ cảnh</Button>
+                {enabled(hero, 'classes') && <Button onClick={() => openPage('calling')}>Lớp</Button>}
                 {enabled(hero, 'story') && <Button onClick={() => openPage('story')}>Theo đuổi</Button>}
                 {enabled(hero, 'story') && hero.journey?.heritage && (
                   <Button onClick={() => openPage('memories')}>Hồi tưởng</Button>
@@ -459,7 +482,7 @@ export default function World({ assets }: { assets: LoadedAssets }) {
           <p>Thế giới vẫn tiếp diễn khi mở trình đơn.</p>
           <div className="world-row">
             <Button onClick={() => panel('map')}>Bản đồ</Button>
-            <Button onClick={() => panel('forge')}>Kiếm phổ</Button>
+            <Button onClick={() => panel('forge')}>{v('Kiếm phổ')}</Button>
             <Button onClick={() => panel('party')}>Đồng hành</Button>
             <Button onClick={() => panel('journal')}>Nhân vật</Button>
           </div>
@@ -470,14 +493,14 @@ export default function World({ assets }: { assets: LoadedAssets }) {
             )}
             <Button onClick={exit}>Về sân hồ</Button>
           </div>
-          <ControlList touch={touch} controls={worldControls} />
+          <ControlList touch={touch} controls={controlsIn(v)} />
           <h3 className="display">Chuyến đầu</h3>
           <p>
             Theo mũi tên đến bia đá phía tây bắc. Hạ 40 quái để chọn nhánh. Mỗi 5 quái cho ít nhất 1 tro. Tích 180{' '}
             {martial ? 'tu vi' : 'XP'} và 36 tro để nối chiêu tại lò rèn.
           </p>
           <p>
-            Chém khi vòng đỏ khép lại để đỡ đòn. Về bến hoặc tử trận làm tan hồn đang mang. Bạn vẫn giữ{' '}
+            {v('Chém khi vòng đỏ khép lại để đỡ đòn.')} Về bến hoặc tử trận làm tan hồn đang mang. Bạn vẫn giữ{' '}
             {martial ? 'tu vi' : 'XP'} và đồ đã cất.
           </p>
         </>
@@ -529,6 +552,19 @@ export default function World({ assets }: { assets: LoadedAssets }) {
           </Sheet>
         ) : !fields || !game || !frame || !self || !hero ? (
           <Arriving progress={progress} />
+        ) : choice && !trying ? (
+          <Choosing
+            newcomer={newcomer!}
+            calling={choice.calling}
+            touch={touch}
+            pick={(calling) => choose({ calling })}
+            rehearse={() => rehearse(choice.calling!)}
+            enter={() => {
+              live.current = undefined;
+              choose(undefined);
+              game.join();
+            }}
+          />
         ) : (
           <>
             <div
@@ -542,11 +578,21 @@ export default function World({ assets }: { assets: LoadedAssets }) {
               onMouseDown={(e) => e.preventDefault()}
             >
               <div className="hud__top">
-                <div className="hud__status">
+                {trying && (
+                  <div className="hud__status">
+                    <section className="wave">
+                      <p className="wave__title display">Đánh thử</p>
+                      <p className="wave__detail">
+                        <span>{craftsmen[choice!.calling!].name} · Đỡ khi vòng đỏ khép lại</span>
+                      </p>
+                    </section>
+                  </div>
+                )}
+                <div className="hud__status" hidden={trying}>
                   <section className="wave">
                     <p className="wave__title display">
                       {practice
-                        ? (practice.scene?.title ?? lessons[practice.step])
+                        ? v(practice.scene?.title ?? lessons[practice.step])
                         : duel
                           ? duel.war
                             ? 'Giữ đèn'
@@ -557,7 +603,7 @@ export default function World({ assets }: { assets: LoadedAssets }) {
                               ? 'Bến Đèn'
                               : 'Băng Hồ'}
                     </p>
-                    <ol className="wave__marks" aria-label={martial?.title ?? 'Cấp ' + rank}>
+                    <ol className="wave__marks" aria-label={v(martial?.title ?? 'Cấp ' + rank)}>
                       {(martial ? (martial.final ? [0] : [0, 1, 2]) : thresholds).map((t, i) => (
                         <li
                           key={t}
@@ -575,7 +621,7 @@ export default function World({ assets }: { assets: LoadedAssets }) {
                     {practice ? (
                       <button className="wave__detail world-track" onClick={() => send('study:stop')}>
                         <span>{practice.left} giây</span>
-                        <span>{practice.demo ? 'Thôi xem' : 'Trả kiếm'}</span>
+                        <span>{practice.demo ? 'Thôi xem' : v('Trả kiếm')}</span>
                       </button>
                     ) : duel ? (
                       <button className="wave__detail world-track" onClick={() => openPage('versus')}>
@@ -633,12 +679,12 @@ export default function World({ assets }: { assets: LoadedAssets }) {
                       <button
                         className="rank__name display"
                         title="Nhân vật"
-                        aria-label={'Nhân vật · ' + hero.name + (martial ? ' · ' + martial.title : '')}
+                        aria-label={'Nhân vật · ' + hero.name + (martial ? ' · ' + v(martial.title) : '')}
                         onClick={() => panel('journal')}
                       >
                         {hero.name}
                       </button>
-                      <span className="rank__meaning display-italic">{martial?.name ?? 'Cấp ' + rank}</span>
+                      <span className="rank__meaning display-italic">{v(martial?.name ?? 'Cấp ' + rank)}</span>
                     </p>
                     <Meter
                       label={martial ? 'Tu vi' : 'Kinh nghiệm'}
@@ -648,12 +694,14 @@ export default function World({ assets }: { assets: LoadedAssets }) {
                     />
                     <p className="rank__goal">
                       {practice?.demo || practice?.scene
-                        ? (practice.scene?.hint ?? (practice.by ?? 'Thầy Giang') + ' đang diễn')
+                        ? practice.scene
+                          ? v(practice.scene.hint)
+                          : (practice.by ?? 'Thầy Giang') + ' đang diễn'
                         : practice
                           ? practice.response
                             ? practice.step === 1
-                              ? 'Phóng kiếm ngay'
-                              : 'Chém · ' + practice.progress + '/3'
+                              ? v('Phóng kiếm ngay')
+                              : v('Chém') + ' · ' + practice.progress + '/3'
                             : practice.step === 1
                               ? 'Lướt sát nhịp cuối'
                               : 'Đỡ sát nhịp cuối'
@@ -681,7 +729,7 @@ export default function World({ assets }: { assets: LoadedAssets }) {
                                       ' giây · ' +
                                       Math.ceil(distance(self, frame.ward)) +
                                       ' m'
-                                    : (frame.petHint ?? task)}
+                                    : (frame.petHint ?? v(task))}
                     </p>
                     <p className="rank__power">
                       {xpText(hero.ash)} tro{'\u2003·\u2003'}
@@ -689,7 +737,7 @@ export default function World({ assets }: { assets: LoadedAssets }) {
                     </p>
                   </section>
                 </div>
-                {guardian && (
+                {!trying && guardian && (
                   <section className="boss">
                     <h2 className="boss__name display">{duel ? guardian.name : (run?.boss ?? 'Thạch Vệ')}</h2>
                     <div className="boss__health">
@@ -707,9 +755,9 @@ export default function World({ assets }: { assets: LoadedAssets }) {
                           ? 'Bắt đầu sau ' + duel.count + ' giây'
                           : duel.war
                             ? 'Giữ đèn · ' + duel.score.join(' – ')
-                            : 'Đỡ khi đường kiếm khép lại'
+                            : v('Đỡ khi đường kiếm khép lại')
                         : run
-                          ? run.hint
+                          ? v(run.hint)
                           : challenge && !challenge.joined
                             ? wardenStatus(challenge)
                             : challenge?.untouched
@@ -752,7 +800,7 @@ export default function World({ assets }: { assets: LoadedAssets }) {
                 <nav className="quick" aria-label="Điều khiển">
                   <div className="quick__row">
                     {!practice && (
-                      <AutoSlashToggle vi on={frame.auto} onToggle={() => game.input.press('toggleAuto')} />
+                      <AutoSlashToggle vi={v('Tự chém')} on={frame.auto} onToggle={() => game.input.press('toggleAuto')} />
                     )}
                     <button
                       className="tool"
@@ -763,13 +811,19 @@ export default function World({ assets }: { assets: LoadedAssets }) {
                     >
                       <Icon name={game.mute ? 'silence' : 'sound'} />
                     </button>
-                    <button className="tool" aria-label="Trình đơn" title="Trình đơn (Esc)" onClick={() => panel('help')}>
+                    <button
+                      className="tool"
+                      aria-label="Trình đơn"
+                      title="Trình đơn (Esc)"
+                      hidden={trying}
+                      onClick={() => panel('help')}
+                    >
                       <Icon name="settings" />
                     </button>
                   </div>
-                  <div className="quick__row">
-                    <button className="tool" title="Kiếm phổ" aria-label="Kiếm phổ" onClick={() => panel('forge')}>
-                      <Icon name="slash" />
+                  <div className="quick__row" hidden={trying}>
+                    <button className="tool" title={v('Kiếm phổ')} aria-label={v('Kiếm phổ')} onClick={() => panel('forge')}>
+                      <Icon name={blow} />
                     </button>
                     <button className="tool" title="Bản đồ" aria-label="Bản đồ" onClick={() => panel('map')}>
                       <Icon name="map" />
@@ -784,7 +838,7 @@ export default function World({ assets }: { assets: LoadedAssets }) {
                       <Icon name="party" />
                     </button>
                   </div>
-                  <button className="world-count" onClick={() => panel('party')}>
+                  <button className="world-count" hidden={trying} onClick={() => panel('party')}>
                     {hero.journey?.wallet?.deal ? 'Trao tay' : team?.invite ? 'Có lời mời' : frame.online + ' người'}
                     {team && team.members.length > 1 ? ' · Đội ' + team.members.length + '/4' : ''}
                   </button>
@@ -803,12 +857,12 @@ export default function World({ assets }: { assets: LoadedAssets }) {
                   {duel ? (
                     <div className="souls">
                       <Meter
-                        label="Phi kiếm"
+                        label={v('Phi kiếm')}
                         className="meter--souls"
                         value={volleyReady(frame)}
-                        text={familyName[duel.blade]}
+                        text={v(familyName[duel.blade])}
                       />
-                      <span>{familyName[duel.blade]}</span>
+                      <span>{v(familyName[duel.blade])}</span>
                       <span />
                       <span>{frame.cast ? Math.ceil(frame.cast / HZ) + ' giây' : 'Sẵn sàng'}</span>
                     </div>
@@ -845,7 +899,7 @@ export default function World({ assets }: { assets: LoadedAssets }) {
                   )}
                   <div className="fan">
                     <FanRail ready={volleyReady(frame)} />
-                    <ol aria-label="Phi kiếm">
+                    <ol aria-label={v('Phi kiếm')}>
                       {(duel ? [duel.blade] : practice ? (practice.scene?.pair ?? (['slash', 'crush'] as const)) : current(hero).pair).map(
                         (family, i) => (
                           <Slot
@@ -858,6 +912,11 @@ export default function World({ assets }: { assets: LoadedAssets }) {
                               id: i,
                               phase: 'orbit',
                             }}
+                            mark={
+                              calling === 'sword'
+                                ? undefined
+                                : { glyph: <SystemGlyph calling={calling} family={family} />, name: v(familyName[family]) }
+                            }
                           />
                         ),
                       )}
@@ -865,13 +924,13 @@ export default function World({ assets }: { assets: LoadedAssets }) {
                     {!touch && (
                       <div className="formation">
                         <ActionHint action="slash" pad="west" />
-                        Chém / Đỡ
+                        {v('Chém')} / Đỡ
                       </div>
                     )}
                   </div>
                   {!touch && (
                     <Ability
-                      label="Phi kiếm"
+                      label={v('Phi kiếm')}
                       action="volley"
                       pad="r1"
                       ready={volleyReady(frame)}
@@ -880,11 +939,19 @@ export default function World({ assets }: { assets: LoadedAssets }) {
                   )}
                 </section>
               </div>
-              {!!actions.length && offered && self.hp > 0 && (
+              {trying && (
+                <div className="world-actions">
+                  <button className="button display" onClick={stage}>
+                    Thôi thử
+                    {!touch && <KeyHint pad="start">Esc</KeyHint>}
+                  </button>
+                </div>
+              )}
+              {!trying && !!actions.length && offered && self.hp > 0 && (
                 <div className="world-actions">
                   {actions.map(([id, name], i) => (
                     <button className="button display" key={id} onClick={() => interact(id)}>
-                      {id === 'travel' && gathering ? 'Tập hợp nhóm' : name}
+                      {id === 'travel' && gathering ? 'Tập hợp nhóm' : v(name)}
                       {i === 0 && !touch && <ActionHint action="formation" pad="east" />}
                     </button>
                   ))}
@@ -896,19 +963,21 @@ export default function World({ assets }: { assets: LoadedAssets }) {
               <div className="touch" key={String(portrait)}>
                 <Stick input={game.input} />
                 <div className="touch__buttons" role="group" aria-label="Tác chiến">
-                  <TouchButton icon="map" className="thumb--formation" onPress={() => panel('map')}>
-                    Bản đồ
-                  </TouchButton>
-                  <TouchButton icon="slash" className="thumb--slash" onPress={() => game.input.press('slash')}>
-                    Chém
+                  {!trying && (
+                    <TouchButton icon="map" className="thumb--formation" onPress={() => panel('map')}>
+                      Bản đồ
+                    </TouchButton>
+                  )}
+                  <TouchButton icon={blow} className="thumb--slash" onPress={() => game.input.press('slash')}>
+                    {v('Chém')}
                   </TouchButton>
                   <TouchButton
-                    icon="volley"
+                    icon={cast}
                     className="thumb--volley"
                     ready={volleyReady(frame)}
                     onPress={() => game.input.press('volley')}
                   >
-                    Phi kiếm
+                    {v('Phi kiếm')}
                   </TouchButton>
                   <TouchButton
                     icon="dash"
@@ -935,7 +1004,7 @@ export default function World({ assets }: { assets: LoadedAssets }) {
                         ? undefined
                         : notice
                   }
-                  title={{ ...titles, map: frame.area === 'shore' ? 'Bến Đèn' : 'Băng Hồ' }[pages.at(-1)!.page]}
+                  title={v({ ...titles, map: frame.area === 'shore' ? 'Bến Đèn' : 'Băng Hồ' }[pages.at(-1)!.page])}
                   at={pages.at(-1)}
                   close={back}
                 >

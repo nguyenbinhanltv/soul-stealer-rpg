@@ -74,9 +74,10 @@ export class Interest {
       if (!full && old && d > 32 && this.frameCount % (limited ? 6 : 3) !== 0 && !unit.warn) continue;
       const packed = pack(unit, 'hero' in unit ? lookFor(unit.hero) : 0);
       if (zone.spectators.has(unit.id)) packed[11] = 0;
-      if (full || !old || old[13] !== packed[13] || packed.some((v, i) => v !== old[i])) {
+      // What is worn stands at the end of a row, which gets shorter when it is put away.
+      if (full || !old || old.length !== packed.length || packed.some((v, i) => v !== old[i])) {
         const slot = this.slots.get(unit.id) ?? this.cursor++;
-        if (!old || [6, 9, 10, 13].some((i) => old[i] !== packed[i])) {
+        if (!old || [6, 9, 10, 13, 14, 15].some((i) => old[i] !== packed[i])) {
           this.slots.set(unit.id, slot);
           slots.push(slot);
           actors.push(packed);
@@ -133,6 +134,8 @@ export class Interest {
       combat: p.combat > t,
       guard: p.focus,
       still: Math.max(0, p.still - t),
+      turn: p.artState.turn >= t ? p.artState.turn - t + 1 : undefined,
+      chase: p.artState.chase >= t ? p.artState.chase - t + 1 : undefined,
       dash: Math.max(0, p.dash - t),
       cast: Math.max(0, p.cast - t),
       souls: p.souls,

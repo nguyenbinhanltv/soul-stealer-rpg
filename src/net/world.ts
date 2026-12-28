@@ -23,6 +23,10 @@ export class WorldLink {
   private reconnecting = false;
   private saving = false;
   private readonly stop = new AbortController();
+  /** Takes the place of the server while somebody chooses a calling, see `Rehearsal`. */
+  private local?: (command: Intent, seq: number) => void;
+  /** On stage the camera looks at all of them from the front. */
+  staged = false;
   constructor(
     private receive: (msg: Reply) => void,
     private state: (s: string) => void,
@@ -36,8 +40,18 @@ export class WorldLink {
       { signal: this.stop.signal },
     );
   }
+  /** Plays against rules in the page. Whatever was shown before is gone, also when it ends. */
+  rehearse(local?: (command: Intent, seq: number) => void, staged = false) {
+    this.local = local;
+    this.staged = staged;
+    this.me = this.epoch = '';
+    this.hero = this.frame = undefined;
+    this.actors.clear();
+    this.slots.clear();
+  }
   connect(take = false) {
     if (this.closed) return;
+    if (this.local) this.rehearse();
     clearTimeout(this.timer);
     this.ready = false;
     this.reconnecting = false;
@@ -61,64 +75,7 @@ export class WorldLink {
     ws.onmessage = (e) => {
       if (this.closed || this.socket !== ws || this.reconnecting) return;
       last = performance.now();
-      const msg: Reply = typeof e.data === 'string' ? JSON.parse(e.data) : decodeFrame(new Uint8Array(e.data));
-      if (msg.op === 'ping') {
-        this.send({ op: 'pong', nonce: msg.nonce });
-        return;
-      }
-      if (msg.op === 'welcome') {
-        this.ready = true;
-        if (msg.at) ahead = msg.at - Date.now();
-        this.hero = msg.hero;
-        this.me = msg.me;
-        this.epoch = msg.epoch;
-        this.seq = 0;
-        this.retry = 0;
-        this.saving = false;
-        this.actors.clear();
-        this.companions.clear();
-        this.frame = undefined;
-        this.state('');
-      }
-      if (msg.op === 'hero') this.hero = msg.hero;
-      if (msg.op === 'saving') {
-        this.saving = msg.active;
-        this.state(this.saving ? 'Đang lưu thế giới…' : '');
-      }
-      if (msg.op === 'blocked') {
-        clearTimeout(this.timer);
-        this.ready = false;
-        this.state('');
-      }
-      if (msg.op === 'team') {
-        this.companions.clear();
-        for (const m of msg.members) if (m.id !== this.me) this.companions.add(m.id);
-      }
-      if (msg.op === 'frame') {
-        if (msg.full) {
-          this.actors.clear();
-          this.slots.clear();
-        }
-        for (const slot of msg.removed) {
-          this.actors.delete(this.slots.get(slot)!);
-          this.slots.delete(slot);
-        }
-        msg.actors.forEach((data, i) => {
-          this.slots.set(msg.slots[i], data[0]);
-          this.actors.set(data[0], unpack(data));
-        });
-        for (const [slot, x, z, face, hp, anim, until, warn, radius] of msg.motion) {
-          const a = this.actors.get(this.slots.get(slot)!);
-          if (!a) {
-            this.send({ op: 'sync' });
-            break;
-          }
-          Object.assign(a, { x: x / 100, z: z / 100, face: face / 100, hp, anim, until, warn, radius });
-        }
-        this.frame = msg;
-        if (!this.actors.has(this.me)) this.send({ op: 'sync' });
-      }
-      this.receive(msg);
+      this.take(typeof e.data === 'string' ? JSON.parse(e.data) : decodeFrame(new Uint8Array(e.data)));
     };
     ws.onclose = (e) => {
       if (this.closed || this.socket !== ws || this.reconnecting) return;
@@ -136,6 +93,65 @@ export class WorldLink {
       }
       this.reconnect(ws);
     };
+  }
+  take(msg: Reply) {
+    if (msg.op === 'ping') {
+      this.send({ op: 'pong', nonce: msg.nonce });
+      return;
+    }
+    if (msg.op === 'welcome') {
+      this.ready = true;
+      if (msg.at) ahead = msg.at - Date.now();
+      this.hero = msg.hero;
+      this.me = msg.me;
+      this.epoch = msg.epoch;
+      this.seq = 0;
+      this.retry = 0;
+      this.saving = false;
+      this.actors.clear();
+      this.companions.clear();
+      this.frame = undefined;
+      this.state('');
+    }
+    if (msg.op === 'hero') this.hero = msg.hero;
+    if (msg.op === 'saving') {
+      this.saving = msg.active;
+      this.state(this.saving ? 'Đang lưu thế giới…' : '');
+    }
+    if (msg.op === 'blocked') {
+      clearTimeout(this.timer);
+      this.ready = false;
+      this.state('');
+    }
+    if (msg.op === 'team') {
+      this.companions.clear();
+      for (const m of msg.members) if (m.id !== this.me) this.companions.add(m.id);
+    }
+    if (msg.op === 'frame') {
+      if (msg.full) {
+        this.actors.clear();
+        this.slots.clear();
+      }
+      for (const slot of msg.removed) {
+        this.actors.delete(this.slots.get(slot)!);
+        this.slots.delete(slot);
+      }
+      msg.actors.forEach((data, i) => {
+        this.slots.set(msg.slots[i], data[0]);
+        this.actors.set(data[0], unpack(data));
+      });
+      for (const [slot, x, z, face, hp, anim, until, warn, radius] of msg.motion) {
+        const a = this.actors.get(this.slots.get(slot)!);
+        if (!a) {
+          this.send({ op: 'sync' });
+          break;
+        }
+        Object.assign(a, { x: x / 100, z: z / 100, face: face / 100, hp, anim, until, warn, radius });
+      }
+      this.frame = msg;
+      if (!this.actors.has(this.me)) this.send({ op: 'sync' });
+    }
+    this.receive(msg);
   }
   private reconnect(ws: WebSocket) {
     if (this.closed || this.socket !== ws || this.reconnecting) return;
@@ -173,6 +189,10 @@ export class WorldLink {
     if (!this.closed && this.socket === previous) this.connect();
   }
   private send(command: Intent) {
+    if (this.local) {
+      this.local(command, ++this.seq);
+      return this.seq;
+    }
     if (this.saving && command.op !== 'pong' && command.op !== 'leave') return 0;
     if (!this.ready || !this.epoch || this.socket?.readyState !== WebSocket.OPEN) return 0;
     this.socket.send(JSON.stringify({ ...command, seq: ++this.seq, epoch: this.epoch }));

@@ -1,3 +1,4 @@
+import { voiceOf } from '../world/voice';
 import { useState } from 'react';
 import {
   artOn,
@@ -9,6 +10,7 @@ import {
   ferryman,
   master,
   narrow,
+  ownPaths,
   paths,
   proven,
   titles,
@@ -40,11 +42,18 @@ export function WorldArts({ hero: h, frame, self, send, track, open, busy }: Adv
   const b = h.journey!.arts!,
     kit = b.kits[h.active],
     n = tier(h),
-    using = equippedArt(h);
+    using = equippedArt(h),
+    own = ownPaths(h),
+    v = voiceOf(h);
   // Whoever comes to the forge without an art is there for what thợ Lâm teaches.
-  const [a, pick] = useState<Art>(
-    kit.art !== 'none' ? kit.art : distance(self, places.forge) <= 12 && frame.area === 'shore' ? 'ward' : 'body',
+  const [picked, pick] = useState<Art>(
+    kit.art !== 'none' && own.includes(kit.art)
+      ? kit.art
+      : own.includes('ward') && distance(self, places.forge) <= 12 && frame.area === 'shore'
+        ? 'ward'
+        : own[0],
   );
+  const a = own.includes(picked) ? picked : own[0];
   const [repeat, again] = useState<number>();
   const [beside, together] = useState(false);
   const [feedback, say] = useState('');
@@ -82,7 +91,7 @@ export function WorldArts({ hero: h, frame, self, send, track, open, busy }: Adv
   );
   const questions = exercise && (
     <>
-      <p>{exercise[0]}</p>
+      <p>{v(exercise[0])}</p>
       {here && (
         <div className="world-row">
           {[0, 1].map((i) => (
@@ -91,15 +100,15 @@ export function WorldArts({ hero: h, frame, self, send, track, open, busy }: Adv
               disabled={busy}
               onClick={() => {
                 if (repeat !== undefined) {
-                  say(i === exercise[3] ? 'Đã nhớ đúng thế.' : exercise[4]);
+                  say(i === exercise[3] ? 'Đã nhớ đúng thế.' : v(exercise[4]));
                   if (i === exercise[3]) again(undefined);
                   return;
                 }
-                say(i === exercise[3] ? '' : exercise[4]);
+                say(i === exercise[3] ? '' : v(exercise[4]));
                 act((advance ? 'reverse' : 'study') + ':' + a + ':' + progress + ':' + i);
               }}
             >
-              {exercise[i + 1]}
+              {v(exercise[i + 1] as string)}
             </Button>
           ))}
         </div>
@@ -128,7 +137,7 @@ export function WorldArts({ hero: h, frame, self, send, track, open, busy }: Adv
         label="Sở trường"
         className="choice--words"
         value={a}
-        options={paths.map((value) => ({ value, name: titles[value], content: titles[value] }))}
+        options={own.map((value) => ({ value, name: titles[value], content: titles[value] }))}
         onChange={(value) => {
           pick(value);
           again(undefined);
@@ -138,7 +147,7 @@ export function WorldArts({ hero: h, frame, self, send, track, open, busy }: Adv
       <h3 className="display">
         {schools[a]} · {progress}/{drills[a].length}
       </h3>
-      <p>{forms[a][0]}</p>
+      <p>{v(forms[a][0])}</p>
       {rests ? (
         <>
           <p className="world-unmet">{resting}. Bài đã học và lựa chọn vẫn được giữ.</p>
@@ -146,14 +155,14 @@ export function WorldArts({ hero: h, frame, self, send, track, open, busy }: Adv
         </>
       ) : n < 4 ? (
         <>
-          <p className="world-unmet">Phá cảnh Mượn lực tại bia đá để bước vào Nội Kình.</p>
+          <p className="world-unmet">{v('Phá cảnh Mượn lực tại bia đá để bước vào Nội Kình.')}</p>
           <Button onClick={() => open('realm')}>Võ cảnh</Button>
         </>
       ) : (
         <>
           {teacher.words && (
             <p>
-              {teacher.name} · {teacher.words[progress]}
+              {teacher.name} · {v(teacher.words[progress])}
             </p>
           )}
           {befriended(h) && here && (
@@ -168,8 +177,8 @@ export function WorldArts({ hero: h, frame, self, send, track, open, busy }: Adv
             </>
           ) : advance ? (
             <>
-              <p className="settings__label">Thông Huyền · Biến thể</p>
-              <p>{narrow[a]}</p>
+              <p className="settings__label">{v('Thông Huyền')} · Biến thể</p>
+              <p>{v(narrow[a])}</p>
               {here && (
                 <Button primary onClick={() => send('study:reverse:' + a)}>
                   Mượn bộ và lên cầu
@@ -187,7 +196,7 @@ export function WorldArts({ hero: h, frame, self, send, track, open, busy }: Adv
                 <p className="settings__label">
                   Bài {progress + 1} · {teacher.name}
                 </p>
-                <p>{blows[a][progress]}</p>
+                <p>{v(blows[a][progress])}</p>
                 {here && (
                   <Button primary onClick={() => play('art:' + a + ':' + progress)}>
                     Mượn bộ và tập
@@ -212,12 +221,12 @@ export function WorldArts({ hero: h, frame, self, send, track, open, busy }: Adv
               <summary>Tập lại bài đã học</summary>
               {known.map((text, i) => (
                 <button key={text} type="button" onClick={() => play('art:' + a + ':' + i)}>
-                  {text}
+                  {v(text)}
                 </button>
               ))}
               {b.alternate.includes(a) && n >= 8 && (
                 <button type="button" onClick={() => send('study:reverse:' + a)}>
-                  {narrow[a]}
+                  {v(narrow[a])}
                 </button>
               )}
             </details>
@@ -240,7 +249,7 @@ export function WorldArts({ hero: h, frame, self, send, track, open, busy }: Adv
           ))}
           {a === 'breath' && (
             <>
-              <p className="settings__label">Bản mệnh · {kit.bond ? familyName[kit.bond] : 'Chưa chọn'}</p>
+              <p className="settings__label">Bản mệnh · {kit.bond ? v(familyName[kit.bond]) : 'Chưa chọn'}</p>
               {families.map((f) => {
                 const has = h.presets[h.active].pair.includes(f);
                 const ready = trained(b, a) && validBond(h, f) && has && atForge;
@@ -248,16 +257,16 @@ export function WorldArts({ hero: h, frame, self, send, track, open, busy }: Adv
                 const lack = bonded
                   ? ''
                   : !validBond(h, f)
-                    ? 'Cần 240 thông thạo và bài cơ bản của họ này'
+                    ? v('Cần 240 thông thạo và bài cơ bản của họ này')
                     : !has
-                      ? 'Cần đưa vào cặp kiếm'
+                      ? v('Cần đưa vào cặp kiếm')
                       : '';
-                const state = bonded ? 'Đã kết duyên' : b.vow === f && !b.met ? 'Hạ quái bằng họ này' : 'Có thể học';
+                const state = bonded ? 'Đã kết duyên' : b.vow === f && !b.met ? v('Hạ quái bằng họ này') : 'Có thể học';
                 return (
                   <div className="world-recipe" key={f}>
                     <div>
                       <p>
-                        {familyName[f]} · {h.mastery[f]}
+                        {v(familyName[f])} · {h.mastery[f]}
                         {!lack && ' · ' + state}
                         {h.mastery[f] >= 960 && h.quests.includes('master-' + f) && ' · ' + verses[f]}
                       </p>
@@ -267,21 +276,21 @@ export function WorldArts({ hero: h, frame, self, send, track, open, busy }: Adv
                       kit.bond !== f &&
                       (bonded ? (
                         <Button disabled={busy} onClick={() => act('bond:' + f)}>
-                          Chọn {familyName[f]}
+                          Chọn {v(familyName[f])}
                         </Button>
                       ) : b.vow !== f ? (
                         asked === f && b.vow ? (
                           <Confirm
-                            label={'Hẹn với ' + familyName[f]}
+                            label={'Hẹn với ' + v(familyName[f])}
                             busy={busy}
                             onConfirm={() => act('vow:' + f)}
                             onCancel={() => ask('')}
                           >
-                            <p>Chuyến săn đã xong cho {familyName[b.vow]} sẽ phải làm lại.</p>
+                            <p>Chuyến săn đã xong cho {v(familyName[b.vow])} sẽ phải làm lại.</p>
                           </Confirm>
                         ) : (
                           <Button disabled={busy} onClick={() => (b.vow && b.met ? ask(f) : act('vow:' + f))}>
-                            Hẹn với {familyName[f]}
+                            Hẹn với {v(familyName[f])}
                           </Button>
                         )
                       ) : b.met ? (
@@ -295,16 +304,16 @@ export function WorldArts({ hero: h, frame, self, send, track, open, busy }: Adv
             </>
           )}
           {a === 'ward' && <p>Đến gần cọc hoặc tâm bãi ngoài giao tranh. Chọn Trấn Lộ trong Tương tác.</p>}
-          {b.alternate.includes(a) && <p>Biến thể · {forms[a][1]}</p>}
+          {b.alternate.includes(a) && <p>Biến thể · {v(forms[a][1])}</p>}
           {a === 'body' && !h.owned.includes('form') && (
-            <p className="world-unmet">Chưa có Đột phá II, nhát ba giữ tầm gốc.</p>
+            <p className="world-unmet">Chưa có Đột phá II, đòn ba giữ tầm gốc.</p>
           )}
           {unmet ? (
-            <p className="world-unmet">{unmet}</p>
+            <p className="world-unmet">{v(unmet)}</p>
           ) : ready ? (
             trying === a && <p>Đã dùng {titles[a]} ngoài đường. Về lò rèn để lưu vào bộ.</p>
           ) : trying === a ? (
-            <p className="world-unmet">{errands[a]}</p>
+            <p className="world-unmet">{v(errands[a]!)}</p>
           ) : (
             <p>Lần đầu, mang {titles[a]} đi thử một chuyến rồi mới lưu vào bộ.</p>
           )}
@@ -335,7 +344,7 @@ export function WorldArts({ hero: h, frame, self, send, track, open, busy }: Adv
           )}
           {trained(b, a) && n >= 6 && (
             <details className="world-camps">
-              <summary>Ngự Khí · Lưu và dựng lại một thế</summary>
+              <summary>{v('Ngự Khí')} · Lưu và dựng lại một thế</summary>
               {here
                 ? drills[a].map(([t], i) => (
                     <button
@@ -345,7 +354,7 @@ export function WorldArts({ hero: h, frame, self, send, track, open, busy }: Adv
                       disabled={busy}
                       onClick={() => act('save:' + a + ':' + i)}
                     >
-                      {t}
+                      {v(t)}
                     </button>
                   ))
                 : goThere}
@@ -366,7 +375,7 @@ export function WorldArts({ hero: h, frame, self, send, track, open, busy }: Adv
           )}
           {n >= 7 && (
             <>
-              <h3 className="display">Minh Tâm · Người lái đò</h3>
+              <h3 className="display">{v('Minh Tâm')} · Người lái đò</h3>
               <p>{ferryman(b)}</p>
               {b.parted && <p>Ông đang trên sông. Săn một chuyến rồi quay lại, ông có chuyện muốn nhờ.</p>}
               {atDummy && (

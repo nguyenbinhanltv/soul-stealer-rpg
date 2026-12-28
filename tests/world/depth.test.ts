@@ -25,6 +25,8 @@ import { initial } from '../../server/world/store';
 import type { Mob } from '../../src/world/zone';
 import { isolated } from './isolated';
 
+/** Before there was a choice everybody learnt all three arts. How each calling learns its own is in scene-callings. */
+const flags = features.filter((f) => f !== 'classes');
 type Keys = { x?: number; z?: number; keys?: number };
 type How = (s: Scene) => Keys | undefined | void;
 const meadow = pt(-30, -10),
@@ -33,7 +35,7 @@ const pupil = { id: 'u', name: 'Bạch', latency: 0, auto: false };
 function master(change: (h: Hero) => void = () => {}, xp = 108000) {
   const h = freshHero('Bạch');
   Object.assign(h, { xp, rootKnown: true, mastery: { slash: 240, pierce: 240, crush: 240 } });
-  unlock(h, [...features], xp);
+  unlock(h, flags, xp);
   h.journey!.book.passed = 3;
   Object.assign(h.journey!.arts!, { lessons: { body: 3, breath: 5, ward: 3 } });
   h.journey!.story.choices = [0, 0, 0];
@@ -426,7 +428,7 @@ it('offers none of it to a hero without the arts', () => {
 });
 it.skipIf(!process.env.WORLD_TEST_DB)('writes a use, a variant, his answer and a road once, also when told again', () =>
   isolated(async (store, reopen, admin) => {
-    const token = await store().create('Bạch'),
+    const token = await store().create('Bạch', '', 'seal'),
       { id } = await store().lookup(token);
     await store().command(id, 's', 'seed', 0, (hero) => {
       const { name, version } = hero;
@@ -443,7 +445,9 @@ it.skipIf(!process.env.WORLD_TEST_DB)('writes a use, a variant, his answer and a
       await store().persist(
         [
           event('use', 'ward', { used: true }),
-          event('turn', 'body', { reverse: true }),
+          event('turn', 'ward', { reverse: true }),
+          // The art of somebody else.
+          event('none', 'body', { reverse: true }),
           event('help', 'none', { ferry: 'lead' }),
           event('road', 'none', { way: 2 }),
           // Told by another attempt, and nothing new to write down.
@@ -457,7 +461,7 @@ it.skipIf(!process.env.WORLD_TEST_DB)('writes a use, a variant, his answer and a
     }
     const { hero } = await store().lookup(token);
     expect(hero.journey!.arts).toMatchObject({
-      ...{ used: ['ward'], alternate: ['body'], mercy: false, parted: true, ways: [2] },
+      ...{ used: ['ward'], alternate: ['ward'], mercy: false, parted: true, ways: [2] },
       trial: { art: 'ward', set: 0 },
     });
     expect(hero.journey!.arts!.both).toBeUndefined();

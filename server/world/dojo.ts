@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { freshHero, requireRule, type Hero } from '../../src/world/build';
-import { player, type Fighter } from '../../src/world/hits';
+import { lend, player, type Fighter } from '../../src/world/hits';
+import type { Calling } from '../../src/world/callings';
+import { enabled } from '../../src/world/journey';
 import { HZ, neutral, key, type Frame } from '../../src/world/protocol';
 import { distance, places, offset, toward } from '../../src/world/shore';
 import { PLAYER } from '../../src/game/config';
@@ -61,6 +63,8 @@ export class Practice {
     const p = (this.p = z.join(pupil.id, freshHero(pupil.name), demo ? offset(places.dummy, 0.7, 4.6) : home));
     p.latency = pupil.latency;
     this.actor = demo ? z.join('giang', freshHero(by ?? 'Thầy Giang'), home) : p;
+    // Teacher and pupil strike in the way the pupil has to learn.
+    for (const a of z.people.values()) lend(a, pupil.calling);
     this.beat = demo ? { ...giang[lesson.tip === 1 ? 1 : 0], ...(by === undefined ? {} : lesson.beat) } : {};
     Object.assign(this.actor, this.spot(this.stepIndex));
     this.actor.train = this.end;
@@ -161,8 +165,8 @@ export class Practice {
     if (this.stepIndex === 0) solved = guard;
     if (this.stepIndex === 1) {
       if (dodge) this.response = z.t + 4 * HZ;
-      // Only a volley launched after the dodge can complete the second form.
-      if (this.response && events.some((e) => e.type === 'cast')) {
+      // Only a volley or a rush begun after the dodge can complete the second form.
+      if (this.response && events.some((e) => e.type === 'cast' || e.type === 'rush')) {
         if (!this.demo) this.beat.cast = z.t - this.response + 4 * HZ;
         this.progress = 1;
       }
@@ -193,9 +197,11 @@ export class Practice {
   }
 }
 /** Play a beat once with nobody watching. One that misses is never shown under somebody's name. */
-export function solves(lesson: Lesson, beat = lesson.beat) {
+export function solves(lesson: Lesson, beat = lesson.beat, calling: Calling = 'sword') {
   if (!validBeat(lesson.form, beat)) return false;
-  const r = new Practice({ ...lesson, beat }, player('watch', freshHero('')), 0, true, '');
+  const pupil = player('watch', freshHero(''));
+  lend(pupil, calling);
+  const r = new Practice({ ...lesson, beat }, pupil, 0, true, '');
   while (!r.shown && r.z.t - r.start < 20 * HZ) {
     const { stepIndex, response, dummy } = r,
       due = dummy.warn;
@@ -251,7 +257,8 @@ export class Dojo {
     requireRule(!refused, refused ?? '');
     // Thợ Lâm teaches the ward at his forge.
     this.free(id, art === 'ward' && distance(p, places.forge) <= 12);
-    const scene = open({ id, name: p.name, latency: p.latency, auto: p.auto }, this.zone.t);
+    const calling = enabled(p.hero, 'classes') ? p.calling : undefined,
+      scene = open({ id, name: p.name, latency: p.latency, auto: p.auto, calling }, this.zone.t);
     this.borrow(id, Object.assign(scene, { why }));
   }
   private free(id: string, here = false) {
@@ -273,12 +280,13 @@ export class Dojo {
   }
   private begin(id: string, lesson: Lesson, demo: boolean, by?: string) {
     this.free(id);
+    const { p } = this.seats.get(id)!;
     // The rules may have changed since the letter was written.
-    if (by !== undefined && !solves(lesson)) {
+    if (by !== undefined && !solves(lesson, lesson.beat, p.calling)) {
       this.notify(id, 'Nhịp của ' + by + ' không còn hợp · Thầy Giang diễn thay');
       by = undefined;
     }
-    this.borrow(id, new Practice(lesson, this.seats.get(id)!.p, this.zone.t, demo, by));
+    this.borrow(id, new Practice(lesson, p, this.zone.t, demo, by));
   }
   private borrow(id: string, r: Practice | Scene) {
     const a = this.seats.get(id)!,
@@ -336,7 +344,7 @@ export class Dojo {
             lesson: r.lesson,
             attempt: r.z.epoch,
             ticks: r.z.t - r.start,
-            beat: solves(r.lesson, r.beat) ? r.beat : undefined,
+            beat: solves(r.lesson, r.beat, r.p.calling) ? r.beat : undefined,
           },
         });
         this.stop(id);

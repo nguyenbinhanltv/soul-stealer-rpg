@@ -14,6 +14,7 @@ import { nearest } from '../../src/ui/WorldAtlas';
 import { LOOT, Notes, PARTY, REFUSED, SAVED } from '../../src/ui/notes';
 import { recall, remember } from '../../src/ui/remember';
 import { WorldAdventure } from '../../src/ui/WorldAdventure';
+import { WorldChange } from '../../src/ui/WorldChange';
 import { WorldHunt } from '../../src/ui/WorldHunt';
 import { bidFor, digits, lastShelf, WorldMarket } from '../../src/ui/WorldMarket';
 import { WorldMerits } from '../../src/ui/WorldMerits';
@@ -388,6 +389,11 @@ it('marks a condition that is not met without colour and without an alarm', () =
   hero.journey!.story.choices = [0, 0, 0];
   expect(fox()).toContain('<p>Xong chương III');
   expect(fox()).toMatch(/<button type="button" [^>]*>Xem dấu vó/);
+  // Another calling can be taken only once in a while.
+  const change = () => html(h(WorldChange, { ...at, frame: frame() }));
+  expect(change()).not.toContain('world-unmet');
+  Object.assign(hero, { xp: 6000, calling: 'fist', turned: Date.now() });
+  expect(change()).toMatch(/<p class="world-unmet">Đổi lớp được sau 30 ngày\.<\/p>/);
 });
 
 it('writes no missing condition as if it were ordinary text', () => {

@@ -12,6 +12,14 @@ import { places } from '../../src/world/shore.ts';
 const f = await launch({ features: 'all', serverBundle: process.env.HK_WORLD_BUNDLE }),
   players = [];
 const query = (...args) => f.db.connection.query(...args);
+/** Each art belongs to one calling, which has its own words for the book and the page in it. */
+const owners = {
+  'Tá Lực': { calling: 'fist', words: ['Quyền phổ', 'Quyền kỹ'] },
+  'Truy Ảnh': { calling: 'sword', words: ['Kiếm phổ', 'Kiếm kỹ'] },
+  'Trấn Lộ': { calling: 'seal', words: ['Trận phổ', 'Phù kỹ'] },
+};
+/** With the sets he has, as if he had always been one of them. */
+const be = (h, art) => (h.calling = h.worn = owners[art].calling);
 /** Both parts share one connection to the database, and that takes one question at a time. */
 let queue = Promise.resolve();
 const inTurn = (job) => (queue = queue.then(job, job));
@@ -75,7 +83,8 @@ async function answer(p, done, ms) {
   );
 }
 async function lessons() {
-  const a = await enter('Thủy', { x: places.dummy.x, z: places.dummy.z + 1.5 }, { width: 568, height: 320 });
+  const at = { x: places.dummy.x, z: places.dummy.z + 1.5 };
+  const a = await enter('Thủy', at, { width: 568, height: 320 }, (h) => be(h, 'Tá Lực'));
   await a.open();
   await wait(400);
   await a.shot('arts-page-568');
@@ -83,6 +92,7 @@ async function lessons() {
   await a.tap('Mượn bộ và tập');
   await until(() => a.frame.practice?.scene, 'no scene');
   assert.equal(a.frame.practice.scene.title, 'Thủ thế');
+  assert.equal(a.self.calling, 'fist');
   await wait(700);
   await a.shot('arts-stand-568');
   await answer(a, () => a.arts().lessons.body === 1, 60000);
@@ -100,8 +110,8 @@ async function lessons() {
   await a.page.close();
 
   const b = await enter('Mộc', { x: places.forge.x + 1, z: places.forge.z + 2 }, { width: 844, height: 390 }, (h) => {
+    be(h, 'Trấn Lộ');
     h.mastery = { slash: 960, pierce: 960, crush: 240 };
-    h.quests.push('test-slash', 'master-slash');
   });
   await b.open('Học Trấn Lộ');
   await wait(300);
@@ -119,12 +129,18 @@ async function lessons() {
   await until(() => !b.frame.practice, 'the set is not given back');
   await wait(1100);
   await b.open('Học Trấn Lộ');
-  await b.tap('Truy Ảnh');
-  await b.page.getByText('Trăng in bóng nước').waitFor();
+  // What belongs to somebody else is not offered.
+  assert.equal(b.self.calling, 'seal');
+  for (const name of ['Tá Lực', 'Truy Ảnh'])
+    assert.equal(await b.page.getByRole('button', { name, exact: true }).count(), 0, name);
   await b.page.close();
 
-  const c = await enter('Hỏa', { x: places.dummy.x, z: places.dummy.z + 1.5 }, { width: 844, height: 390 });
+  const c = await enter('Hỏa', at, { width: 844, height: 390 }, (h) => {
+    h.mastery.slash = 960;
+    h.quests.push('test-slash', 'master-slash');
+  });
   await c.open();
+  await c.page.getByText('Trăng in bóng nước').waitFor();
   await c.tap('Đi không sở trường');
   await until(() => c.frame.practice?.scene?.title === 'Đưa đèn qua trúc', 'no lantern');
   await wait(1200);
@@ -167,24 +183,34 @@ async function lessons() {
   assert.deepEqual([c.hero.xp, c.hero.ash], [48000, 0]);
   console.log('Lessons with real blows, thợ Lâm at his forge and the lantern OK');
 }
-/** Runs in the page. How much of the ring of the ward is really drawn, and what is wrong with it and with its line. */
-function counted(ward) {
+/** Runs in the page. How much of the ring of the ward is really drawn, and what is wrong with it and with its line. An
+ * array master sees hers on the ground, in the gold of the stone. */
+async function counted(ward) {
   const { world } = window.__HON_KIEM__,
-    g = world.hud.getContext('2d'),
-    scale = world.hud.width / innerWidth,
+    ground = world.canvas.domElement,
+    copy = document.createElement('canvas'),
     bad = [];
+  // The picture is only there to be read in the frame that drew it.
+  await new Promise((r) =>
+    requestAnimationFrame(() => {
+      Object.assign(copy, { width: ground.width, height: ground.height });
+      copy.getContext('2d').drawImage(ground, 0, 0);
+      r();
+    }),
+  );
+  const g = copy.getContext('2d'),
+    scale = copy.width / innerWidth;
   const rim = Array.from({ length: 32 }, (_, i) => {
     const turn = (i / 32) * Math.PI * 2;
-    return world.project({ x: ward.x + Math.sin(turn) * 0.67, z: ward.z + Math.cos(turn) * 0.67 }, 0.12);
+    return world.project({ x: ward.x + Math.sin(turn) * 0.55, z: ward.z + Math.cos(turn) * 0.55 }, 0.12);
   });
-  const jade = rim.filter(([x, y]) => {
-    const { data } = g.getImageData(Math.round(x * scale) - 1, Math.round(y * scale) - 1, 3, 3);
-    // Jade is far more green and blue than red, which nothing else on this layer is.
-    for (let i = 0; i < data.length; i += 4)
-      if (data[i + 3] > 90 && data[i + 1] - data[i] > 40 && data[i + 2] - data[i] > 30) return true;
+  const gold = rim.filter(([x, y]) => {
+    const { data } = g.getImageData(Math.round(x * scale) - 3, Math.round(y * scale) - 3, 7, 7);
+    // Bright, and far more red than blue, which the wet stone and the water around it are not.
+    for (let i = 0; i < data.length; i += 4) if (data[i] > 170 && data[i] - data[i + 2] > 40) return true;
     return false;
   }).length;
-  if (jade < 28) bad.push('only ' + jade + ' of 32 points of the ring are drawn');
+  if (gold < 28) bad.push('only ' + gold + ' of 32 points of the ring are drawn');
   const [xs, ys] = [0, 1].map((k) => rim.map((p) => p[k]));
   const ring = { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) };
   if (ring.right - ring.left < 24) bad.push('the ring is only ' + Math.round(ring.right - ring.left) + ' px wide');
@@ -215,7 +241,7 @@ function counted(ward) {
     if (over(ring)) bad.push(name + ' covers the ring');
     if (over(said)) bad.push(name + ' covers the line');
   }
-  return { bad, line: line.textContent, ring: Math.round(ring.right - ring.left), jade };
+  return { bad, line: line.textContent, ring: Math.round(ring.right - ring.left), gold };
 }
 async function sizes() {
   const problems = [],
@@ -235,15 +261,17 @@ async function sizes() {
       const fades = document.getAnimations().filter((a) => a.effect.getComputedTiming().endTime <= 1000);
       await Promise.race([Promise.allSettled(fades.map((a) => a.finished)), new Promise((r) => setTimeout(r, 1200))]);
     });
-  const look = async (name, state, touch, screens) => {
-    const [width, height] = screens[0];
+  const look = async (name, state, touch, screens, i) => {
+    const [width, height] = screens[0],
+      [art, { words }] = Object.entries(owners)[i];
     const p = await enter(
       name,
-      // Just too far from the dock, or the ward would go there.
-      { x: places.forge.x - 0.3, z: places.forge.z + 3.2 },
+      // Just too far from the dock, or the ward would go there. Whoever was there before stands on for a while.
+      { x: places.forge.x - 0.3 - 1.1 * (2 - i), z: places.forge.z + 3.2 },
       { width, height, touch, prepare: watched },
       (h) => {
         const { passed, xp, arts } = states[state];
+        be(h, art);
         Object.assign(h, { xp, ash: 4000, mastery: { slash: 960, pierce: 960, crush: 240 } });
         h.quests.push(...['slash', 'pierce', 'crush'].flatMap((k) => ['test-' + k, 'master-' + k]));
         h.journey.book.passed = passed;
@@ -255,25 +283,22 @@ async function sizes() {
       panel = page.locator('.world-panel');
     const button = (name) => page.getByRole('button', { name, exact: true }).first();
     await page.evaluate(() => document.fullscreenElement && document.exitFullscreen());
-    await button('Kiếm phổ').click();
-    await panel.getByRole('button', { name: 'Kiếm kỹ', exact: true }).click();
+    await button(words[0]).click();
+    await panel.getByRole('button', { name: words[1], exact: true }).click();
     await panel.getByRole('button', { name: 'Sở trường', exact: true }).click();
-    const arts = panel.locator('.choice:visible').first();
-    for (const [i, art] of ['Tá Lực', 'Truy Ảnh', 'Trấn Lộ'].entries()) {
-      await arts.getByRole('button', { name: art, exact: true }).click();
-      for (const [width, height] of screens) {
-        await page.setViewportSize({ width, height });
-        await settle(p);
-        for (const issue of new Set(await page.evaluate(inspect, false)))
-          problems.push([state, art, width + 'x' + height, issue].join(' · '));
-        await p.shot('arts-' + state + '-' + (i + 1) + '-' + width);
-      }
+    await panel.locator('.choice:visible').first().getByRole('button', { name: art, exact: true }).click();
+    for (const [width, height] of screens) {
+      await page.setViewportSize({ width, height });
+      await settle(p);
+      for (const issue of new Set(await page.evaluate(inspect, false)))
+        problems.push([state, art, width + 'x' + height, issue].join(' · '));
+      await p.shot('arts-' + state + '-' + (i + 1) + '-' + width);
     }
     while (await panel.isVisible()) {
       await page.keyboard.press('Escape');
       await wait(500);
     }
-    if (state === 'learning') return page.close();
+    if (state === 'learning' || art !== 'Trấn Lộ') return page.close();
     const set = async () => {
       if (!(await button('Đặt Trấn Lộ').isVisible())) await page.locator('.world-actions button').first().click();
       const { left = 0 } = p.frame.ward ?? {};
@@ -300,7 +325,11 @@ async function sizes() {
   const wide = ([w]) => w > 1000;
   const [phones, desks] = [approved.filter((s) => !wide(s)), approved.filter(wide)];
   for (const state of Object.keys(states))
-    await Promise.all([look('Thổ ' + state, state, true, phones), look('Kim ' + state, state, false, desks)]);
+    for (const i of [0, 1, 2])
+      await Promise.all([
+        look('Thổ ' + state + i, state, true, phones, i),
+        look('Kim ' + state + i, state, false, desks, i),
+      ]);
   console.table(table);
   assert.equal(table.length, approved.length);
   assert.deepEqual(problems, []);

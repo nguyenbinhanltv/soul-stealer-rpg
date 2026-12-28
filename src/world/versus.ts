@@ -1,4 +1,5 @@
 import type { Hero, Family } from './build';
+import type { Calling } from './callings';
 import type { Peer } from './community';
 import type { Point } from './shore';
 export type Side = 0 | 1;
@@ -23,12 +24,14 @@ export type Match = {
   members: Peer[];
   /** In the order of the members, to judge the balance later. Missing in older records, null for an older client. */
   blades?: Family[];
+  /** Only in a match that somebody of another calling took part in. */
+  callings?: Calling[];
   touch?: (boolean | null)[];
   score: [number, number];
   winner: Side | null;
   forfeited?: string;
   /** Who came in during the break of a war. */
-  subs?: (Peer & { side: Side })[];
+  subs?: (Peer & { side: Side; calling?: Calling })[];
   /** Who was gone before the break without coming back. */
   lost?: string[];
   duration: number;

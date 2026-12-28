@@ -11,6 +11,8 @@ import { EXTTextureWebP } from '@gltf-transform/extensions';
 import { dedup, prune, resample } from '@gltf-transform/functions';
 import { findBlender } from './find-blender.mjs';
 import { buildRonin } from '../ronin/build.mjs';
+import { buildTransu } from '../transu/build.mjs';
+import { buildVophu } from '../vophu/build.mjs';
 import { ASSET_DIR, CONTRACT, ROOT, describe, io, kb, writeManifest } from './lib.mjs';
 import { lighten } from './lighten.mjs';
 
@@ -22,8 +24,8 @@ if (unknown.length) {
   process.exit(2);
 }
 
-/** The ronin comes from a finished figure and from clips in code; everything else is described in Blender scripts. */
-const inCode = { ronin: buildRonin };
+/** All three fighters come from a finished figure and from clips in code; everything else is described in Blender scripts. */
+const inCode = { ronin: buildRonin, vophu: buildVophu, transu: buildTransu };
 const blender = names.every((n) => inCode[n]) ? null : findBlender();
 if (blender) console.log(`Blender ${blender.version} at ${blender.bin}`);
 else if (names.some((n) => !inCode[n])) {

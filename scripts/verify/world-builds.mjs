@@ -26,6 +26,8 @@ const parts = await Promise.all(
 const [{ Zone }, { freshHero, recipes }, { unlock, features }, arts, { HZ, key }, shore] = parts;
 const [{ threatened }, { follow }, { Lantern }] = parts.slice(6);
 const { camps, distance, lakePlaces, offset, places, pt, toward, trees, underBamboo } = shore;
+// The three arts are compared in one pair of hands, so nobody has chosen a calling here.
+const shared = features.filter((f) => f !== 'classes');
 
 const limit = 240 * HZ;
 // One pack is gone in six seconds, before any window has opened twice. Three without a break fit into one ward.
@@ -59,14 +61,14 @@ function dice(seed) {
 }
 function hero({ art, alternate }, habit, { level, tones = {} }, outfit = outfits[0]) {
   const h = freshHero('An');
-  unlock(h, [...features], 0);
+  unlock(h, shared, 0);
   h.quests.push('warden', 'lake', 'kiln', 'test-slash');
   h.xp = 108000;
   h.rootKnown = true;
   h.owned = Object.keys(recipes);
   h.mastery = { slash: 960, pierce: 960, crush: 960 };
   Object.assign(h.presets[0], { pair: ['slash', 'pierce'], ...outfit, ...habit });
-  unlock(h, [...features], 0);
+  unlock(h, shared, 0);
   const { bench, book, arts: b } = h.journey;
   book.passed = 3;
   for (const item of bench.items) item.level = level;

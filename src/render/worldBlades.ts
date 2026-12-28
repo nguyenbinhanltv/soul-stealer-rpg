@@ -72,6 +72,14 @@ export class WorldBlades {
     f.direction.copy(direction);
   }
   draw(dt: number, time: number, at: Point, pose: Pose, pair: Family[], souls: number, actors: Iterable<Pose>) {
+    // Bare hands carry no swords. They come back in place, not from where they were last seen.
+    if (!pair.length) {
+      for (const v of this.views) v.mesh.visible = false;
+      this.silks.begin(this.ctx.env, time);
+      this.silks.flush();
+      this.clearMotion();
+      return;
+    }
     const { env, camera } = this.ctx,
       b = this.bearer;
     const fresh = this.fresh || Math.hypot(b.x - at.x, b.z - at.z) > 4;

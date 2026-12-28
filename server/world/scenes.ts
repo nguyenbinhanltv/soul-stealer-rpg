@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { closed, equippedArt, placeWard, type Art, type Shown, type Walk } from '../../src/world/arts';
 import { canSpread, current, familyName, freshHero, requireRule, type Hero } from '../../src/world/build';
+import type { Calling } from '../../src/world/callings';
 import type { Fighter } from '../../src/world/hits';
 import { unlock } from '../../src/world/journey';
 import { HZ, key, neutral, type Effect } from '../../src/world/protocol';
@@ -10,7 +11,14 @@ import type { Staging, Training } from '../../src/world/teaching';
 import { threatened } from '../../src/world/telegraph';
 import { equip, Zone, type Mob } from '../../src/world/zone';
 
-export type Pupil = { id: string; name: string; latency: number; auto: boolean };
+export type Pupil = {
+  id: string;
+  name: string;
+  latency: number;
+  auto: boolean;
+  /** Missing while there is no choice of a calling. */
+  calling?: Calling;
+};
 /** The three sets of the plan, all in +0 gear. An empty slot is tried with the set of the first art. */
 const sets = {
   body: { root: 'focus', weapon: 'sun', charm: 'coal', pair: ['slash', 'crush'] },
@@ -18,8 +26,8 @@ const sets = {
   ward: { root: 'focus', weapon: 'mist', charm: 'pearl', pair: ['crush', 'pierce'] },
 } as const;
 /** The loan of a scene. Nothing in it comes from the pupil, so a wealthy one has no easier lesson. */
-export function lend(name: string, art: Art | 'none'): Hero {
-  const h = freshHero(name),
+export function lend({ name, calling }: Pupil, art: Art | 'none'): Hero {
+  const h = freshHero(name, calling),
     { pair, ...set } = sets[art === 'none' ? 'body' : art];
   h.xp = 20315;
   h.rootKnown = true;
@@ -27,7 +35,9 @@ export function lend(name: string, art: Art | 'none'): Hero {
   h.mastery = { slash: 240, pierce: 240, crush: 240 };
   h.quests.push('test-slash');
   Object.assign(h.presets[0], set, { pair: [...pair] });
-  unlock(h, ['realm', 'arts'], h.xp);
+  // The set is lent for the way the pupil fights in, so there is no other one to change from.
+  if (calling) h.worn = calling;
+  unlock(h, ['realm', 'arts', ...(calling ? (['classes'] as const) : [])], h.xp);
   const b = h.journey!.arts!;
   Object.assign(b, { lessons: { body: 3, breath: 5, ward: 3 }, bonds: ['slash'] });
   b.kits[0] = { art, alternate: false, bond: 'slash' };
@@ -168,6 +178,16 @@ export abstract class Scene {
     this.over = this.z.t + ticks;
     for (const m of this.z.mobs.values()) Object.assign(m, { warn: 0, next: Infinity });
   }
+  /** Until the second button has done what it was used for: the blades have landed, or the circles gone off. */
+  protected get busy() {
+    const { flying, rings } = this.z;
+    return !!flying.length || rings.some((r) => !r.beat);
+  }
+  /** Whether it was used on two at once. */
+  protected get parted() {
+    const { flying, rings } = this.z;
+    return this.p.calling === 'seal' ? rings.length > 1 : flying[0]?.target !== flying[1]?.target;
+  }
   /** Back to the start with nothing open, as after a walk there. */
   protected back() {
     const { z, p, at } = this;
@@ -229,7 +249,7 @@ export abstract class Duel extends Scene {
     stands: Point,
     hero?: Hero,
   ) {
-    super(pupil, start, art, step, center, at, hero ?? lend(pupil.name, art));
+    super(pupil, start, art, step, center, at, hero ?? lend(pupil, art));
     this.brute = this.foe('brute', stands, unbreakable);
   }
   protected abstract struck(answer: Answer): boolean;
@@ -278,12 +298,14 @@ class Stand extends Duel {
 /** The stalk east of the clearing's middle, and a place from which it stands on the left, where no cut at the brute
  * in the north reaches it. */
 const trunk = bruteCamp * 3 + 1,
-  beside = pt(trees[trunk].x + 2.8, trees[trunk].z - 0.5);
+  // Fists do not reach as far as a sword.
+  beside = (c?: Calling) => offset(trees[trunk], Math.atan2(2.8, -0.5), c === 'fist' ? 2.33 : Math.hypot(2.8, 0.5));
 class Steer extends Duel {
   title = 'Xoay kiếm';
   private open = 0;
   constructor(pupil: Pupil, start: number) {
-    super(pupil, start, 'body', 1, beside, beside, offset(beside, north, 3.6));
+    const at = beside(pupil.calling);
+    super(pupil, start, 'body', 1, at, at, offset(at, north, 3.6));
     this.hint = 'Đỡ chuẩn, chém ba nhát · Nhát ba đẩy cần sang thân tre';
   }
   override marks() {
@@ -421,7 +443,7 @@ class Chase extends Duel {
 class Bond extends Chase {
   override title = 'Dưỡng Kiếm';
   constructor(pupil: Pupil, start: number) {
-    const h = lend(pupil.name, 'breath');
+    const h = lend(pupil, 'breath');
     Object.assign(h.presets[0], { charm: 'coal', pair: ['pierce', 'crush'] });
     super(pupil, start, 4, h);
     this.hint = 'Bùa đã đổi, ' + familyName.slash + ' đang cất · Tìm lại Truy Ảnh, né rồi phóng';
@@ -455,7 +477,7 @@ class Paths extends Scene {
     start: number,
     private readonly both: boolean,
   ) {
-    super(pupil, start, 'breath', both ? 3 : 2, meadow, meadow, lend(pupil.name, 'breath'));
+    super(pupil, start, 'breath', both ? 3 : 2, meadow, meadow, lend(pupil, 'breath'));
     // The loan arrives with the wrong one of the two.
     current(this.p.hero).spread = !both;
     this.foes = [offset(meadow, north, 7), offset(meadow, north - 0.75, 9)].map((at) =>
@@ -518,7 +540,7 @@ class Early extends Post {
   private calm = 0;
   private again = 0;
   constructor(pupil: Pupil, start: number) {
-    super(pupil, start, 'ward', 0, stake, offset(stake, 0, 3), lend(pupil.name, 'ward'));
+    super(pupil, start, 'ward', 0, stake, offset(stake, 0, 3), lend(pupil, 'ward'));
     this.arrange();
   }
   /** They stand and wait. The one who sets the ward in time chooses when it begins. */
@@ -579,10 +601,10 @@ class Early extends Post {
 }
 class Hold extends Post {
   title = 'Giữ lối';
-  private aimed?: { targets: string[]; inside: boolean };
+  private aimed?: { parted: boolean; inside: boolean };
   private held = 0;
   constructor(pupil: Pupil, start: number) {
-    super(pupil, start, 'ward', 2, stake, offset(stake, Math.PI / 2, 2), lend(pupil.name, 'ward'));
+    super(pupil, start, 'ward', 2, stake, offset(stake, Math.PI / 2, 2), lend(pupil, 'ward'));
     this.foes = [0, north].map((side) => this.foe('husk', offset(stake, side, 9), unbreakable));
     for (const m of this.foes) this.set(m);
     this.lay(post);
@@ -596,11 +618,11 @@ class Hold extends Post {
     // The lesson is where to stand. The thirty seconds are taught by the first one.
     p.artState.ward!.until = z.t + 30 * HZ;
     if (events.some((e) => e.type === 'cast'))
-      this.aimed = { targets: z.flying.map((b) => b.target), inside: near(p, p.artState.ward!, 6) };
-    if (!this.aimed || z.flying.length) return false;
-    const { targets, inside } = this.aimed;
+      this.aimed = { parted: this.parted, inside: near(p, p.artState.ward!, 6) };
+    if (!this.aimed || this.busy) return false;
+    const { parted, inside } = this.aimed;
     this.aimed = undefined;
-    if (inside && targets[0] !== targets[1]) {
+    if (inside && parted) {
       if (++this.held > 1) return true;
       this.hint = 'Đã giữ một lượt · Chờ kiếm hồi rồi phóng lượt nữa';
     } else
@@ -622,7 +644,7 @@ export class Lantern extends Post {
   title = 'Đưa đèn qua trúc';
   readonly bearer: Fighter;
   override walk: Walk = { ticks: 0, hits: 0, home: false };
-  constructor(pupil: Pupil, start: number, art: Art | 'none', hero = lend(pupil.name, art)) {
+  constructor(pupil: Pupil, start: number, art: Art | 'none', hero = lend(pupil, art)) {
     super(pupil, start, art, art === 'ward' ? 1 : undefined, camps[bruteCamp], offset(setOut, -1.2, 2), hero);
     const { z, p } = this,
       c = camps[bruteCamp];

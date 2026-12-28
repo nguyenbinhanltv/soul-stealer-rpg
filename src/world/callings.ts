@@ -1,0 +1,155 @@
+import { SLASH } from '../game/config';
+import type { Family, Hero, Preset } from './build';
+import { enabled } from './journey';
+import type { Art, Loadout } from './arts';
+import type { Bench } from './workshop';
+import { requireRule } from './rules';
+import { distance, toward, type Point } from './shore';
+
+/** What a fighter chose to be. The server and the page read the same table, or a step drawn ahead of the server would
+ * jump back. A fighter without a calling is a swordsman, which is how everybody fought before there was a choice. */
+export const callings = ['sword', 'fist', 'seal'] as const;
+export type Calling = (typeof callings)[number];
+export type Way = 'Võ đạo' | 'Luyện khí';
+export const craftsmen = {
+  sword: {
+    name: 'Kiếm tu',
+    way: 'Luyện khí',
+    health: 120,
+    poise: 30,
+    line: 'Chém gần, phóng hai phi kiếm đánh xa.',
+    price: 'Phải chia tay giữa chém và phóng.',
+  },
+  fist: {
+    name: 'Võ phu',
+    way: 'Võ đạo',
+    health: 140,
+    poise: 40,
+    line: 'Lao vào sát người, đánh liền hai nắm đấm.',
+    price: 'Không có đòn xa.',
+  },
+  seal: {
+    name: 'Trận sư',
+    way: 'Luyện khí',
+    health: 105,
+    poise: 24,
+    line: 'Vẽ phù từ xa, dụ địch vào trận đã bày.',
+    price: 'Mỏng, yếu khi địch không vào trận.',
+  },
+} as const satisfies Record<Calling, { name: string; way: Way; health: number; poise: number; line: string; price: string }>;
+const blade = {
+  /** Metres of a normal blow, of a third one thrust or swept wider, and from where on it starts by itself. */
+  reach: 3,
+  thrust: 4,
+  wide: 3.24,
+  start: SLASH.triggerRange + 0.5,
+  /** How hard the blows of the chain are. */
+  force: 1,
+  /** Seconds of the three blows. */
+  pace: SLASH.duration as readonly number[],
+  /** Metres to the nearest enemy for the second button, and seconds until it is ready again. */
+  cast: 17,
+  rest: 3.5,
+  /** Automatic hunting steps up to `hold` metres and uses the second button within `far`. */
+  hold: 2.05,
+  far: 13,
+};
+export const moves: Record<Calling, typeof blade> = {
+  sword: blade,
+  fist: { ...blade, reach: 2.4, thrust: 3.2, wide: 2.6, start: 2.2, pace: [0.36, 0.36, 0.5], cast: 6.3, hold: 1.7, far: 6 },
+  // One enemy at a time and a little less each, from where few of them reach him.
+  seal: { ...blade, reach: 7, thrust: 8.5, wide: 7, start: 6.8, force: 0.8, cast: 10, rest: 8, hold: 5.5, far: 9 },
+};
+/** Song Kình: up to 5 m to an enemy, then one blow of each system. Seconds from the start. */
+export const rush = { length: 5, gap: 1.3, travel: 0.2, lands: [0.2, 0.36], lasts: 0.5 } as const;
+/** Where a rush goes and how fast, the same on both sides. It stops in front of the enemy, `body` metres thick. */
+export const lunge = (from: Point, to: Point, body = 0) => ({
+  face: toward(from, to),
+  speed: Math.min(rush.length, Math.max(0, distance(from, to) - rush.gap - body)) / rush.travel,
+});
+/** Nét phù: the third stroke runs along a line, `half` metres to either side, or bursts around whom it meets. */
+export const stroke = { half: 0.8, burst: 2.4, broad: 2.6 } as const;
+/** Bày Trận: a circle on the ground that goes off once and then burns whoever stands in it every second. An enemy coming
+ * for him gets it `before` metres in front of him, where it will end up. `opening` and `whole` are what the first beat and
+ * all of them do, against one use of a sword's second button. Next to a mark there are more beats for the same sum. */
+export const array = { radius: 3, before: 3.4, ahead: 5, first: 0.4, opening: 1.15, whole: 2.8, beats: 8, warded: 12, lasts: 0.5 } as const;
+/** How fast somebody walks while striking. */
+export const stride = (anim: string) => (anim.startsWith('slash') || anim === 'rush' || anim === 'inscribe' ? 0.65 : 1);
+
+/** Those a player may take. */
+export const opened: readonly Calling[] = callings;
+
+/** With the switch off everybody fights as a swordsman, and the choice waits for it to come back. */
+export const callingOf = (h: Hero): Calling => (enabled(h, 'classes') ? (h.calling ?? 'sword') : 'sword');
+export const craftOf = (h: Hero) => craftsmen[callingOf(h)];
+const owners: Record<Art, Calling> = { body: 'fist', breath: 'sword', ward: 'seal' };
+/** Whose specialty this is, if the fighter has to change for it. Free to all while its calling cannot be taken. */
+export function foreign(h: Hero, a: Art) {
+  const owner = owners[a];
+  return enabled(h, 'classes') && opened.includes(owner) && callingOf(h) !== owner ? craftsmen[owner].name : undefined;
+}
+
+/** What a calling keeps for itself while another one is in use. Everything earned or forged is shared. */
+export type Shelf = {
+  presets: Preset[];
+  active: number;
+  mastery: Record<Family, number>;
+  refs?: Bench['refs'];
+  past?: Bench['past'];
+  kits?: Loadout[];
+};
+function shelve(h: Hero): Shelf {
+  const { bench, arts } = h.journey ?? {};
+  return { presets: h.presets, active: h.active, mastery: h.mastery, refs: bench?.refs, past: bench?.past, kits: arts?.kits };
+}
+/** A calling taken up for the first time starts with the gear and the root in use, but has to learn its own systems. */
+function fresh(from: Shelf): Shelf {
+  const { presets, active, refs } = structuredClone(from);
+  return {
+    presets: presets.map((p) => ({ ...p, spread: false })),
+    active,
+    refs,
+    mastery: { slash: 0, pierce: 0, crush: 0 },
+    kits: from.kits?.map(() => ({ art: 'none', alternate: false })),
+  };
+}
+/** Brings out the sets of the calling in use and puts the others away. Running it again changes nothing. */
+export function wear(h: Hero) {
+  const now = callingOf(h),
+    worn = h.worn ?? 'sword';
+  if (now === worn) return;
+  const old = shelve(h),
+    { [now]: next = fresh(old), ...rest } = h.shelves ?? {};
+  h.shelves = { ...rest, [worn]: old };
+  h.worn = now;
+  h.presets = next.presets;
+  h.active = next.active;
+  h.mastery = next.mastery;
+  const { bench, arts } = h.journey ?? {};
+  if (bench) {
+    bench.refs = next.refs ?? [{}, {}, {}];
+    if (next.past) bench.past = next.past;
+    else delete bench.past;
+  }
+  if (arts) arts.kits = next.kits ?? arts.kits.map(() => ({ art: 'none', alternate: false }));
+}
+
+export const freeUntil = 480;
+export const restDays = 30;
+const day = 24 * 60 * 60 * 1000;
+/** Days left before the next change, 0 when it is open. Whoever never chose, because there was nothing to choose, has
+ * one change that does not count. */
+export function changeWait(h: Hero, now: number) {
+  if (h.xp < freeUntil || !h.calling || h.turned === undefined) return 0;
+  return Math.max(0, Math.ceil((h.turned + restDays * day - now) / day));
+}
+export function changeCalling(h: Hero, to: string, now: number, choices = opened) {
+  requireRule(enabled(h, 'classes') && choices.includes(to as Calling), 'Lớp này chưa mở');
+  requireRule(to !== callingOf(h), 'Đang là ' + craftOf(h).name);
+  const wait = changeWait(h, now);
+  requireRule(!wait, 'Đổi lớp được sau ' + wait + ' ngày');
+  if (h.xp >= freeUntil && h.calling) h.turned = now;
+  h.calling = to as Calling;
+  wear(h);
+  return 'Đã đổi lớp · ' + craftOf(h).name;
+}

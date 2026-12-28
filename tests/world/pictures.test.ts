@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import * as T from 'three';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { AnimalRow } from '../../src/world/animals';
@@ -7,7 +8,7 @@ import { features, unlock, type Feature } from '../../src/world/journey';
 import { distance, marks, offset, origin, places, pt, trails, type Point } from '../../src/world/shore';
 import type { Fighter } from '../../src/world/hits';
 import { looks } from '../../src/world/looks';
-import type { Frame, Pose } from '../../src/world/protocol';
+import { pack, unpack, type Effect, type Frame, type Pose } from '../../src/world/protocol';
 import { journal } from '../../src/world/story';
 import { telegraph, threatened } from '../../src/world/telegraph';
 import { decodeFrame, encodeFrame } from '../../src/world/wire';
@@ -19,6 +20,7 @@ import { chimeHook, chimeOf, frameOf, Marks } from '../../src/render/worldFinery
 import { figureOf, folk, met } from '../../src/render/worldFolk';
 import { handleOf, hook, lightsOf, wickAt, wickRow } from '../../src/render/worldWick';
 import { chimeAt } from '../../src/render/shore';
+import { WorldEffects } from '../../src/render/worldEffects';
 import { labelScale, plainAnimal, shadowsAt } from '../../src/render/worldQuality';
 import { InkStroke } from '../../src/render/worldStroke';
 import { touches } from '../../src/render/worldThreats';
@@ -524,6 +526,94 @@ it('draws the stroke of ink beneath every warning, thin and short, and not at al
   expect(ink.mesh.visible).toBe(false);
   ink.dispose();
   expect(scene.children).toEqual([]);
+});
+it('lets the ink follow the blade, longer with a thrust and level all around with a sweep', () => {
+  const scene = new T.Scene(),
+    ink = new InkStroke(scene),
+    eye = new T.Vector3(0, 12, 14);
+  const size = (...how: [reach?: number, whole?: boolean]) => {
+    ink.cut({ x: 0, z: 0 }, 0, 1, ...how);
+    ink.draw(1.1, eye, false);
+    return new T.Box3().setFromBufferAttribute(ink.mesh.geometry.getAttribute('position') as T.BufferAttribute);
+  };
+  const plain = size(),
+    long = size(3.6),
+    round = size(2.6, true);
+  expect(long.max.z).toBeGreaterThan(plain.max.z + 0.7);
+  expect(round.max.y - round.min.y).toBeLessThan(0.4);
+  expect([round.min.x, round.min.z, -round.max.x, -round.max.z].every((edge) => edge < -2)).toBe(true);
+  // The next plain one is as it was.
+  expect(size()).toEqual(plain);
+  ink.dispose();
+});
+it('leaves ink after the last cut of a sword only, never after a fist or a brush', () => {
+  const cuts: unknown[][] = [],
+    struck: Effect[] = [],
+    strike = { strike: (e: Effect) => struck.push(e) },
+    effects = Object.assign(Object.create(WorldEffects.prototype), {
+      ...{ now: 1, pure: true, light: { flash: 1 }, flights: [], fists: strike, seals: strike },
+      arcs: { add: () => ({ at: new T.Vector3(), tint: new T.Color(), power: 1 }) },
+      stroke: { cut: (...how: unknown[]) => cuts.push(how) },
+    }) as WorldEffects;
+  const third: Effect = { type: 'swing', x: 0, z: 0, amount: 3, to: { x: 0, z: 2.8 } },
+    swing = (more: Partial<Effect> = {}): Effect => ({ ...third, ...more });
+  const here = { x: 0, z: 0 };
+  effects.receive([swing({ by: 'fist' }), swing({ by: 'seal' }), swing({ amount: 2 }), swing({ remote: true })], here);
+  expect([cuts.length, struck.length]).toEqual([0, 2]);
+  effects.receive([swing(), swing({ form: 'wide' }), swing({ form: 'narrow', to: { x: 0, z: 3.8 } })], here);
+  expect(cuts.map(([, , , reach, whole]) => [+(reach as number).toFixed(2), whole])).toEqual([
+    [2.6, false],
+    [2.6, true],
+    [3.53, false],
+  ]);
+});
+it('marks only a sword that is there, and flies the two swords of a swordsman alone', async () => {
+  const { WorldView } = await import('../../src/render/worldView');
+  const h = hero(),
+    marks = { begin() {}, flush() {}, add: vi.fn() },
+    part = (name: string) => name;
+  const avatar = (id: string, model: string, look?: number) => ({
+    actor: { model, body: { part } },
+    target: { id, ...origin, look },
+  });
+  const view = Object.assign(Object.create(WorldView.prototype), {
+    marks,
+    actors: new Map(
+      [
+        avatar('me', 'ronin', 2),
+        avatar('fist', 'vophu', 255),
+        avatar('seal', 'transu', 255),
+        avatar('new', 'ronin'),
+      ].map((a) => [a.target.id, a]),
+    ),
+  });
+  view.sign({ me: 'me', hero: h }, origin);
+  expect(marks.add.mock.calls).toEqual([['socket_hand_R', 'socket_sheath', 2, false]]);
+  const plain = { id: 'u', kind: 'ronin', x: 0, z: 0, face: 0 } as Pose,
+    pose = (calling?: Pose['calling'], look = 0) =>
+      unpack(JSON.parse(JSON.stringify(pack({ ...plain, calling }, look))));
+  const { pair } = h.presets[h.active],
+    lent = { scene: { pair: ['pierce', 'crush'] } };
+  // The server leaves out the calling of a swordsman, unless something he shows stands behind it.
+  for (const self of [pose(), pose('sword'), pose('sword', 2)]) {
+    expect(view.swords(h, {}, self)).toEqual(pair);
+    expect(view.swords(h, { practice: {} }, self)).toEqual(['slash', 'crush']);
+    expect(view.swords(h, { practice: lent }, self)).toEqual(lent.scene.pair);
+    expect(view.swords(h, { duel: { blade: 'pierce' } }, self)).toEqual(['pierce']);
+  }
+  for (const calling of ['fist', 'seal'] as const)
+    for (const frame of [{}, { practice: {} }, { practice: lent }, { duel: { blade: 'pierce' } }])
+      expect(view.swords(h, frame, pose(calling)), calling).toEqual([]);
+});
+it('finds on every figure the joints that riding moves', () => {
+  const joints = new Set<string>();
+  skeleton().traverse((o) => o.name && joints.add(o.name));
+  for (const name of ['ronin', 'vophu', 'transu']) {
+    const file = readFileSync('public/assets/' + name + '.glb'),
+      { nodes } = JSON.parse(file.toString('utf8', 20, 20 + file.readUInt32LE(12))) as { nodes: { name: string }[] },
+      names = nodes.map((n) => n.name);
+    for (const joint of joints) expect(names, name).toContain(joint);
+  }
 });
 it('sets the chime clear of everything on the dock, and leaves the lamp in its frame open', () => {
   const others = [pt(4, 73), pt(4, 83), pt(2.8, 75.65), pt(-3.1, 75.65), wickAt, ...Object.values(worksAt), ...folk];

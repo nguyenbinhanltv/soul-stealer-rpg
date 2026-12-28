@@ -1,4 +1,6 @@
+import { bouts, grave, palm, settles } from '../../src/world/bouts';
 import { freshHero, type Family } from '../../src/world/build';
+import { rush, type Calling } from '../../src/world/callings';
 import type { Fighter } from '../../src/world/hits';
 import { neutral, HZ, key } from '../../src/world/protocol';
 import { court } from '../../src/world/runs';
@@ -27,8 +29,19 @@ type Contender = {
   dash: Point;
   lastHit: number;
   joined: boolean;
+  /** Where the circle of an array master lies, and when it is taken off the ground. */
+  ring?: Point & { gone: number };
 };
-export type Entrant = { id: string; name: string; blade: Family; touch?: boolean; auto: boolean; session: boolean };
+export type Entrant = {
+  id: string;
+  name: string;
+  blade: Family;
+  calling?: Calling;
+  weapon?: Fighter['weapon'];
+  touch?: boolean;
+  auto: boolean;
+  session: boolean;
+};
 const alive = (p: Fighter) => p.hp > 0 && !p.dead;
 export class Spar {
   readonly z: Zone;
@@ -75,6 +88,9 @@ export class Spar {
     p.hp = p.max = 300;
     p.auto = a.auto;
     p.session = a.session;
+    p.calling = a.calling ?? 'sword';
+    // Seen, but worth nothing here.
+    p.weapon = a.weapon ?? p.weapon;
     p.face = side ? -Math.PI / 2 : Math.PI / 2;
     const f: Contender = {
       p,
@@ -106,6 +122,7 @@ export class Spar {
     return this.resting && this.z.t + 1 === this.pause!.until;
   }
   private take(id: string) {
+    this.fade(this.fighters.get(id)!);
     this.fighters.delete(id);
     this.z.remove(id);
   }
@@ -196,11 +213,19 @@ export class Spar {
       guilds: this.banner?.guilds,
       members: members.map((a) => ({ id: a.p.id, name: a.p.name })),
       blades: members.map((a) => a.blade),
+      ...(members.some((a) => a.p.calling !== 'sword') && {
+        callings: members.map((a) => a.p.calling),
+      }),
       touch: members.map((a) => a.touch ?? null),
       score: this.score,
       winner,
       forfeited,
-      ...(this.entered.length && { subs: this.entered.map(({ p, side }) => ({ id: p.id, name: p.name, side })) }),
+      ...(this.entered.length && {
+        subs: this.entered.map(({ p: { id, name, calling }, side }) => ({
+          ...{ id, name, side },
+          ...(calling !== 'sword' && { calling }),
+        })),
+      }),
       ...(this.lost.length && { lost: this.lost }),
       duration: Math.floor((this.z.t - this.begins - this.rested()) / HZ),
       objectives: this.objectives,
@@ -217,6 +242,9 @@ export class Spar {
       Object.assign(p, this.spawn(a.side, k), { hp: p.max, dead: 0, warn: 0, until: 0, endDash: 0, guard: 0 });
       p.anim = 'idle';
       p.face = a.side ? -Math.PI / 2 : Math.PI / 2;
+      this.fade(a);
+      a.cast = false;
+      a.target = '';
       a.shield = 0;
       this.z.urgent.add(p.id);
     }
@@ -226,6 +254,53 @@ export class Spar {
     const [a, b] = this.gone;
     if (a && b) this.aborted = true;
     else if (a || b) this.finish(a ? 1 : 0, a ?? b);
+  }
+  /** Takes his circle off the ground. */
+  private fade(a: Contender) {
+    if (!a.ring) return;
+    this.z.emit('fade', a.ring, undefined, undefined, a.blade, a.p.id).by = 'seal';
+    a.ring = undefined;
+  }
+  /** Until it settles, a rush or a circle follows whom it is meant for. After that he can get out of its way. */
+  private aim(a: Contender) {
+    const { p, cast } = a,
+      { calling } = p,
+      left = p.warn - this.z.t;
+    if (!cast || calling === 'sword' || left < 0) return;
+    const { far } = bouts[calling],
+      settle = settles[calling],
+      // Whoever has left the match in the meantime is looked for where he was last.
+      b = this.fighters.get(a.target)?.p;
+    if (calling === 'seal') {
+      if (left >= settle) {
+        if (b) {
+          p.face = toward(p, b);
+          p.radius = Math.min(far, distance(p, b));
+        }
+        if (left > settle) return;
+        a.ring = { ...offset(p, p.face, p.radius), gone: p.warn + 30 };
+        p.anim = 'inscribe';
+        this.z.emit('cast', p, 1, a.ring, a.blade);
+      }
+      // She may walk on, the circle does not.
+      p.face = toward(p, a.ring!);
+      p.radius = distance(p, a.ring!);
+      return;
+    }
+    if (left >= settle) {
+      if (b) {
+        p.face = toward(p, b);
+        p.radius = Math.min(far, Math.max(0, distance(p, b) - rush.gap)) + palm;
+      }
+      if (left > settle) return;
+      p.anim = 'rush';
+      this.z.emit('rush', p, undefined, offset(p, p.face, p.radius - palm));
+      return;
+    }
+    // What is left of the way, over what is left of the time.
+    const step = (p.radius - palm) / (left + 1);
+    Object.assign(p, offset(p, p.face, step));
+    p.radius -= step;
   }
   private prepare(a: Contender) {
     const { p } = a,
@@ -265,8 +340,8 @@ export class Spar {
     if (t < p.endDash) {
       p.x += a.dash.x * 0.32;
       p.z += a.dash.z * 0.32;
-    } else if (length > 0.1) {
-      const scale = (PLAYER.speed * (p.warn ? 0.35 : 1)) / HZ / Math.max(length, 1);
+    } else if (length > 0.1 && !(p.warn && p.anim === 'rush')) {
+      const scale = (PLAYER.speed * (p.warn ? bouts[p.calling].stride : 1)) / HZ / Math.max(length, 1);
       p.x += scale * x;
       p.z += scale * dz;
       if (!p.warn) p.face = Math.atan2(x, dz);
@@ -279,10 +354,11 @@ export class Spar {
       Object.assign(p, offset(this.center, toward(this.center, p), ringRadius));
     }
     if (t >= p.until) p.anim = length > 0.1 ? 'run' : 'idle';
+    this.aim(a);
     if (!target || t < p.endDash || !p.session || t - p.lastInput > 15) return;
     if (
       keys & key.slash &&
-      foes.some((b) => b.target === p.id && b.p.warn >= t && b.p.warn - t <= 12) &&
+      foes.some((b) => (b.target === p.id || (b.ring && threatened(b.p, p, true))) && b.p.warn >= t && b.p.warn - t <= 12) &&
       t - p.lastSlash >= 25
     ) {
       a.joined = true;
@@ -295,18 +371,20 @@ export class Spar {
     }
     if (p.warn || p.until > t) return;
     const d = distance(p, target),
-      cast = !!(keys & key.cast) && d <= 11 && t >= p.cast;
-    if (!cast && ((!(keys & key.slash) && (!p.auto || d > 2.6)) || d > 3.6)) return;
+      own = bouts[p.calling],
+      cast = !!(keys & key.cast) && d <= own.far && t >= p.cast;
+    if (!cast && ((!(keys & key.slash) && (!p.auto || d > own.auto)) || d > own.near)) return;
     a.joined = true;
     a.shield = 0;
     a.target = target.id;
     a.cast = cast;
-    p.radius = cast ? 11 : 3.1;
+    p.radius = cast ? own.far : own.reach;
     p.warn = t + 40;
     p.until = p.warn + 19;
     p.face = toward(p, target);
     p.anim = cast ? 'cast' : 'slash_1';
     if (cast) p.cast = t + 4 * HZ;
+    this.aim(a);
     z.urgent.add(target.id);
   }
   step() {
@@ -320,30 +398,40 @@ export class Spar {
     if (t < this.begins || this.result || this.aborted || this.resting) return;
     const damage = new Map<Contender, number>();
     for (const a of this.fighters.values()) {
-      const { p } = a;
+      const { p, ring } = a;
+      // Whoever turns to a guard or a dash gives up the circle he was drawing.
+      if (ring && (t >= ring.gone || !alive(p) || (p.warn < t && t < ring.gone - 30))) this.fade(a);
       if (p.warn !== t || !alive(p)) continue;
+      const struck = [...this.fighters.values()].filter(
+        (b) =>
+          // A circle takes everybody inside.
+          (a.ring ? b.side !== a.side : b.p.id === a.target) &&
+          alive(b.p) &&
+          b.shield <= t &&
+          b.p.immune <= t &&
+          // In a war the edge holds a fighter in place, and rounding can leave them a hair outside it.
+          (this.banner || distance(b.p, this.center) <= ringRadius) &&
+          threatened(p, b.p, true),
+      );
       p.warn = 0;
-      const b = this.fighters.get(a.target);
-      if (
-        !b ||
-        b.side === a.side ||
-        !alive(b.p) ||
-        b.shield > t ||
-        b.p.immune > t ||
-        // In a war the edge holds a fighter in place, and rounding can leave them a hair outside it.
-        (!this.banner && distance(b.p, this.center) > ringRadius) ||
-        !threatened(p, b.p, true)
-      )
-        continue;
-      if (a.cast) z.emit('cast', p, 1, b.p, a.blade);
-      else z.emit('swing', p, 1, b.p);
-      if (b.p.guard >= t) {
-        z.emit('parry', b.p, 1);
-        b.p.dash = t;
-        continue;
+      if (a.ring)
+        Object.assign(z.emit('pulse', a.ring, 0, undefined, a.blade, p.id), {
+          by: 'seal',
+          chained: true,
+        });
+      for (const b of struck) {
+        if (!a.cast) z.emit('swing', p, 1, b.p);
+        else if (!a.ring) z.emit(p.calling === 'fist' ? 'palm' : 'cast', p, 1, b.p, a.blade);
+        if (b.p.guard >= t) {
+          z.emit('parry', b.p, 1);
+          b.p.dash = t;
+          continue;
+        }
+        damage.set(
+          b,
+          (damage.get(b) ?? 0) + (a.cast ? Math.round(grave[a.blade] * bouts[p.calling].force) : bouts[p.calling].power),
+        );
       }
-      const power = a.cast ? { slash: 22, crush: 27, pierce: 24 }[a.blade] : 11;
-      damage.set(b, (damage.get(b) ?? 0) + power);
     }
     for (const [b, d] of damage) {
       const { p } = b;
