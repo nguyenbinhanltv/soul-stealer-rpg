@@ -11,7 +11,7 @@ on:
       - 'src/ui/parts/**'
       - 'src/styles/**'
       - 'src/render/world*.ts'
-      - 'src/render/shore.ts'
+      - 'src/render/shore/**'
       - 'server/world/**'
       - 'scripts/world*.mjs'
       - 'scripts/verify/world*.mjs'

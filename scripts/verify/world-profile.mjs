@@ -9,7 +9,8 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import { cpus, loadavg, platform, release, totalmem } from 'node:os';
 import { parseArgs } from 'node:util';
 import { setTimeout as wait } from 'node:timers/promises';
-import { launch } from './world-browser.mjs';
+import { graphics } from './memory.mjs';
+import { launch, watched } from './world-browser.mjs';
 import { battleBudget } from './world-budget.mjs';
 import { until } from './world-fixture.mjs';
 import { drive, read, radius } from './world-bots.mjs';
@@ -131,6 +132,10 @@ function monitor(level) {
   };
   requestAnimationFrame(tick);
 }
+async function observe(page, level) {
+  await watched(page);
+  await page.addInitScript(monitor, level);
+}
 async function stats(page) {
   await page.waitForFunction(() => window.probe.ready > 0);
   return await page.evaluate(() => {
@@ -153,7 +158,7 @@ async function arrive(f, account, level, options = {}) {
   const p = await f.play(account, {
     ...options,
     prepare: async (page) => {
-      await page.addInitScript(monitor, level);
+      await observe(page, level);
       const cdp = await page.context().newCDPSession(page);
       await cdp.send('Network.enable');
       await cdp.send('Network.emulateNetworkConditions', {
@@ -194,7 +199,8 @@ async function battle(run, level) {
     revived = 0,
     casts = 0,
     wins = 0,
-    start;
+    start,
+    held;
   // Gate cooldown lasts four minutes. Sample successive real fights in clean instances so idle time
   // cannot improve combat percentiles. Count all frames from the first attack to a win, death or timeout.
   while (measured < seconds * 1000) {
@@ -212,7 +218,7 @@ async function battle(run, level) {
         touch,
         width: touch ? 844 : 1280,
         height: touch ? 390 : 720,
-        prepare: (page) => page.addInitScript(monitor, level),
+        prepare: (page) => observe(page, level),
       });
       const { page } = p;
       start = { ...(await stats(page)), areaPreview: !!p.frame.areaPreview };
@@ -251,6 +257,7 @@ async function battle(run, level) {
         window.probe.active = false;
         return window.probe;
       });
+      held = await page.evaluate(() => window.__HON_KIEM__.world.memory.report());
       const elapsed = data.cadence.reduce((a, b) => a + b, 0);
       assert(elapsed > 0 && p.epochs === 1);
       cadence.push(...data.cadence);
@@ -323,6 +330,7 @@ async function battle(run, level) {
     missed,
     measured: round(measured / 1000),
     ...battleBudget(level, participants, draws95, frame95, seconds),
+    graphics: graphics(level, held),
     rounds,
     deaths: revived,
     casts,
@@ -368,10 +376,10 @@ async function guests(kind) {
       probe.active = true;
     });
     await wait(ms);
-    const { cadence, draws, shapes, size } = await p.page.evaluate(() => {
+    const { cadence, draws, shapes, size, held } = await p.page.evaluate(() => {
       window.probe.active = false;
       const { width, height } = document.querySelector('.world-stage canvas');
-      return { ...window.probe, size: width + 'x' + height };
+      return { ...window.probe, size: width + 'x' + height, held: window.__HON_KIEM__.world.memory.report() };
     });
     assert(cadence.length > 20, 'Only ' + cadence.length + ' pictures of ' + name);
     const picture = await p.page.screenshot({ path: folder + '/' + name + '.jpg', quality: 92 });
@@ -382,6 +390,7 @@ async function guests(kind) {
       p95: round(percentile(cadence)),
       draws: percentile(draws),
       triangles: Math.round(percentile(shapes)),
+      graphics: graphics(level, held),
       picture: name + '.jpg',
       sha256: createHash('sha256').update(picture).digest('hex'),
     };
@@ -400,7 +409,7 @@ async function guests(kind) {
       rows.push({ ...base, place: 'Bến Đèn', ...enter, ...(await sample(p, 4000, label + 'dock-' + screen.width)) });
       await p.context.close();
       const camp = await create(who.called + ' Sơn', offset(marks('shore').camp0, 0, 3), who);
-      const q = await f.play(camp, { ...screen, prepare: (page) => page.addInitScript(monitor, level) });
+      const q = await f.play(camp, { ...screen, prepare: (page) => observe(page, level) });
       await until(() => q.frame.combat, 'Nobody fights', 25000);
       const cuts = setInterval(() => q.page.keyboard.press('j').catch(() => {}), 300);
       rows.push({ ...base, place: 'Giao tranh', ...(await sample(q, 5000, label + 'fight-' + screen.width)) });
@@ -432,7 +441,7 @@ async function guests(kind) {
   const head = [
     ...['Khách', 'Cỡ, chất lượng', 'Nơi', 'Tải mô hình', 'Mở trang tới khi chơi', 'Bấm vào tới khi chơi'],
     ...['Vào lại', 'Khung p50', 'Khung p95'],
-    ...['Lệnh vẽ p95', 'Tam giác p95', 'Ảnh', 'SHA-256'],
+    ...['Lệnh vẽ p95', 'Tam giác p95', 'Bộ nhớ đồ họa', 'Ảnh', 'SHA-256'],
   ];
   const lines = [all.phone, all.desk].flatMap((part) => part?.rows ?? []).map((r) => [
     r.guest,
@@ -444,6 +453,7 @@ async function guests(kind) {
     number.format(r.p95) + ' ms',
     number.format(r.draws),
     number.format(r.triangles),
+    number.format(r.graphics.total) + ' MB',
     r.picture,
     '`' + r.sha256.slice(0, 16) + '`',
   ]);

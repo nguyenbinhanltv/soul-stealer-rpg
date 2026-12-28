@@ -56,6 +56,8 @@ export interface PerfSample {
   triangles: number;
   geometries: number;
   textures: number;
+  /** Bytes that the graphics card is asked to hold. */
+  gpuMemory: number;
   programs: number;
   dpr: number;
   passes: PassCosts | null;
@@ -290,7 +292,7 @@ export const INITIAL_HUD: HudState = {
   banner: null,
   downfall: null,
   debug: false,
-  perf: { fps: 0, frameMs: 0, scriptMs: 0, calls: 0, triangles: 0, geometries: 0, textures: 0, programs: 0, dpr: 1, passes: null },
+  perf: { fps: 0, frameMs: 0, scriptMs: 0, calls: 0, triangles: 0, geometries: 0, textures: 0, gpuMemory: 0, programs: 0, dpr: 1, passes: null },
   fight: null,
   awaits: false,
   rewindReady: false, drill: 0,

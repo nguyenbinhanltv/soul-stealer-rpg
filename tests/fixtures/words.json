@@ -49,7 +49,7 @@
   "src/ui/hud/BossBar.tsx": 4,
   "src/ui/hud/DuelPanel.tsx": 4,
   "src/ui/hud/Hud.tsx": 2,
-  "src/ui/hud/Inspector.tsx": 57,
+  "src/ui/hud/Inspector.tsx": 58,
   "src/ui/hud/Offer.tsx": 1,
   "src/ui/hud/PerfPanel.tsx": 2,
   "src/ui/hud/QuickControls.tsx": 2,
