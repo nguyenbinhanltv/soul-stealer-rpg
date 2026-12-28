@@ -8,6 +8,7 @@ import { ISSEN, MYRIAD, PLAYER, SLASH, WHEEL } from '../../src/game/config';
 import type { GameEvent } from '../../src/game/types';
 import { SWINGS } from '../../src/render/vfx/swings';
 import { WorldFists } from '../../src/render/worldFists';
+import type { WorldKit } from '../../src/render/worldKit';
 import { WorldSeals } from '../../src/render/worldSeals';
 import { callings, type Calling } from '../../src/world/callings';
 import { combos, frameData, moveOf, notice, second, warning, type Cut, type Live, type Move } from '../../src/world/moves';
@@ -249,8 +250,8 @@ function drawn(calling: 'fist' | 'seal', draws: Draws[]) {
       return thing();
     },
   };
-  const pools = [{ add: thing }, lights, { burst: () => sparks.push(at) }, { add: thing }, { flash: 1 }];
-  const hands = new { fist: WorldFists, seal: WorldSeals }[calling](...(pools as unknown as ConstructorParameters<typeof WorldFists>));
+  const kit = { arcs: { add: thing }, lights, sparks: { burst: () => sparks.push(at) }, marks: { add: thing }, dangers: { add: thing } };
+  const hands = new { fist: WorldFists, seal: WorldSeals }[calling](kit as unknown as WorldKit, { flash: 1 });
   for (const [frame, on, e] of draws) {
     at = frame;
     const event: Effect = { type: 'swing', x: 0, z: 0, to: pt(0, 3), family: 'crush', ...e };

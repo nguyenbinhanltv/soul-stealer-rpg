@@ -306,8 +306,8 @@ it('draws his own arc and pushes the view at the same moment', () => {
 it('sweeps the arc of a cut in the same time', () => {
   const swept = [1, 2, 3].map((amount) => {
     const add = vi.fn(() => ({ at: new Vector3(), tint: new Color(), power: 1 }));
-    const effects = { arcs: { add }, light: { flash: 1 }, flights: [], now: 10 };
-    WorldEffects.prototype.receive.call(effects as unknown as WorldEffects, [{ type: 'swing', amount, x: 0, z: 0, to: pt(0, 2.8) }], pt(0, 0));
+    const effects = Object.assign(Object.create(WorldEffects.prototype), { kit: { arcs: { add }, now: 10 }, light: { flash: 1 }, ink: { hit() {} } }) as WorldEffects;
+    effects.receive([{ type: 'swing', amount, x: 0, z: 0, to: pt(0, 2.8) }], pt(0, 0));
     return add.mock.calls[0];
   });
   expect(swept).toEqual([

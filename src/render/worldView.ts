@@ -63,6 +63,8 @@ type Avatar = {
   plain?: boolean;
   /** Not drawn yet since he came into sight. */
   fresh: boolean;
+  /** In a dash whose wind has been set off. */
+  dashes?: boolean;
   target: Pose;
   departed?: { pose: Pose; since: number; tick: number };
 };
@@ -406,6 +408,10 @@ export class WorldView {
       own && a !== v.target,
       !!animals?.[1],
     );
+    // Bare feet leave dust and wind behind them. The other two leave ghosts, see WorldActor.
+    const dashes = a.anim === 'dash' && a.calling === 'fist';
+    if (dashes && !v.dashes && distance(a, this.predicted) < 19) this.effects.dash(root.position, a.face, !own, this.allies(link.frame));
+    v.dashes = dashes;
     if (own && link.frame?.areaPreview && !link.frame.duel && !link.staged) {
       const stroke = this.hand.draw(a, goal, v.actor.progress, time * 1000);
       if (stroke) {
@@ -427,6 +433,10 @@ export class WorldView {
       warned: this.threats.covers(goal, 1.2),
     });
     if (hoof) this.effects.hoof(root.position, v.actor.body.model.rotation.y, hoof, !!this.map?.winter);
+  }
+  /** How much he wants to see of what others do. The choice is only there where the area can be tried. */
+  private allies(frame: Frame | undefined) {
+    return frame?.areaPreview ? this.settings.allyFx : undefined;
   }
   private get heavy() {
     return this.context.quality.level === 'low' || this.governor.given > 0 || this.governor.scale < 1;
@@ -487,8 +497,7 @@ export class WorldView {
       }
       frame = { ...frame, events: this.hand.receive(frame.events, this.stamp) };
     }
-    this.effects.setField(frame.areaPreview ? this.settings.allyFx : undefined);
-    this.effects.receive(frame.events, self);
+    this.effects.receive(frame.events, self, this.allies(frame));
     for (const e of frame.events) {
       if (frame.areaPreview && e.type === 'death' && e.amount) {
         // Only a confirmed death can keep a local model past its removal from the target list.
@@ -511,7 +520,7 @@ export class WorldView {
           e.x,
           1,
           e.z,
-          flashColor(e, frame.areaPreview),
+          flashColor(e),
           (e.type === 'parry' ? 2.5 : 0.85) * this.cast.flash,
           0.18,
         );
@@ -824,7 +833,7 @@ export class WorldView {
     this.effects.pure = this.pure && !this.calm.matches;
     this.effects.draw(
       dt, p, this.threats.fields, !!this.threats.active.size,
-      this.effects.pure && this.threats.covers(p, this.effects.inked),
+      this.effects.pure && this.threats.covers(p, this.effects.inked), this.calm.matches,
     );
     this.sign(link, p);
     if (link.hero)
