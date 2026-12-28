@@ -1,0 +1,229 @@
+import { Color, Vector3 } from 'three';
+import { expect, it } from 'vitest';
+import { Spar } from '../../server/world/spar';
+import { cueFor } from '../../src/audio/cues';
+import { worldCue } from '../../src/audio/worldCues';
+import { ISSEN, MYRIAD, PLAYER, SLASH, WHEEL } from '../../src/game/config';
+import type { GameEvent } from '../../src/game/types';
+import { SWINGS } from '../../src/render/vfx/swings';
+import { WorldFists } from '../../src/render/worldFists';
+import { WorldSeals } from '../../src/render/worldSeals';
+import { callings, type Calling } from '../../src/world/callings';
+import { combos, frameData, moveOf, notice, second, warning, type Cut, type Live, type Move } from '../../src/world/moves';
+import { HZ, key, neutral, type Effect } from '../../src/world/protocol';
+import { offset, pt } from '../../src/world/shore';
+import { dice } from './duels';
+import { field, fighter } from './arena';
+
+const table = callings.flatMap((calling) =>
+  Object.entries<Move>(frameData[calling]).map(([pose, move]) => ({ calling, pose, move, name: calling + ' ' + pose })),
+);
+const live = table.filter(({ move }) => !move.planned),
+  planned = table.filter(({ move }) => move.planned);
+const frames = (seconds: number) => Math.round(seconds * HZ);
+
+it('has the numbers of the plan for every move', () => {
+  const row = ({ startup, active, recovery, total, cancelFrom, cooldown }: Move) => [startup, active, recovery, total, cancelFrom, cooldown];
+  const rows = (c: Calling) => Object.fromEntries(table.filter((x) => x.calling === c).map(({ pose, move }) => [pose, row(move)]));
+  const dash = [0, 12, 0, 12, null, 51];
+  const cuts = (short: number[], long: number[]) => ({ slash_1: short, slash_2: short, slash_3: long, slash_3n: long, slash_3w: long });
+  expect(rows('sword')).toEqual({
+    ...cuts([8, 0, 16, 24, 0, 0], [11, 0, 20, 31, 0, 0]),
+    dash,
+    cast: [0, 0, 18, 18, 0, 210],
+    thrust: [10, 5, 16, 31, 18, 330],
+    wheel: [0, 420, 0, 420, null, 0],
+    myriad: [207, 0, 36, 243, null, 0],
+    issen: [22, 0, 9, 31, 26, 0],
+  });
+  expect(rows('fist')).toEqual({
+    ...cuts([7, 0, 15, 22, 0, 0], [10, 0, 20, 30, 0, 0]),
+    dash,
+    rush: [12, 10, 8, 30, 0, 210],
+    ward: [8, 0, 16, 24, 12, 600],
+    quake: [24, 4, 26, 54, 40, 0],
+    chain: [10, 16, 14, 40, 30, 0],
+  });
+  expect(rows('seal')).toEqual({
+    ...cuts([8, 0, 16, 24, 0, 0], [11, 0, 20, 31, 0, 0]),
+    dash,
+    inscribe: [24, 0, 6, 30, 0, 480],
+    shift: [8, 8, 12, 28, 18, 360],
+    grand: [32, 6, 22, 60, 46, 0],
+    unseal: [14, 4, 16, 34, 22, 0],
+  });
+});
+
+it('keeps every window and every mark inside its move', () => {
+  const longest = (c: Calling) => Math.max(...live.filter((x) => x.calling === c).map(({ move }) => move.total));
+  for (const { calling, name, move } of table) {
+    const { startup, active, recovery, total, cancelFrom, buffer, cooldown, holds, marks } = move;
+    const { hits, trail = [0, 0], sparks = [], sound = [], shake } = marks;
+    expect(startup + active + recovery, name).toBe(total);
+    for (const n of [startup, active, recovery, buffer, cooldown, cancelFrom ?? 0, ...hits, ...trail, ...sparks, ...sound.map((s) => s.at)])
+      expect(Number.isInteger(n) && n >= 0, name + ' ' + n).toBe(true);
+    // A press may wait for the move under way, but never for longer than one lasts.
+    expect(buffer, name).toBeLessThanOrEqual(longest(calling));
+    for (const n of [cancelFrom ?? 0, ...hits, ...trail, ...sparks, ...sound.map((s) => s.at)]) expect(n, name).toBeLessThanOrEqual(total);
+    if (shake) expect(shake.at + shake.seconds * HZ, name).toBeLessThanOrEqual(total);
+    expect(trail[0], name).toBeLessThanOrEqual(trail[1]);
+    if (holds) expect(holds[0], name).toBeLessThan(holds[1]);
+    if (!hits.length) continue;
+    expect(hits, name).toContain(startup);
+    expect(Math.max(...hits), name).toBeLessThanOrEqual(startup + active);
+  }
+});
+
+it('agrees with the tower wherever both mean the same move', () => {
+  const { sword, seal } = frameData;
+  for (const cuts of [combos.sword, combos.seal]) {
+    expect(cuts.map((c) => c.seconds)).toEqual(SLASH.duration);
+    expect(cuts.map((c) => c.lands)).toEqual([SLASH.hitAt, SLASH.hitAt, SLASH.hitAt]);
+  }
+  expect(sword.slash_1.marks.trail).not.toEqual(seal.slash_1.marks.trail);
+  // The light of a blade keeps pace with the steel: whole frames in which it is on its way.
+  expect(combos.sword.map((c) => c.marks.trail)).toEqual(
+    SWINGS.map(({ start, travel }, i) => [Math.round(start * SLASH.duration[i] * HZ), Math.floor((start + travel) * SLASH.duration[i] * HZ)]),
+  );
+  for (const c of callings) {
+    const { total, immune, cooldown } = frameData[c].dash;
+    expect([total, immune, cooldown].map((n) => n / HZ)).toEqual([PLAYER.dashDuration, PLAYER.dashInvuln, PLAYER.dashCooldown]);
+  }
+  expect([sword.issen.startup, sword.issen.total]).toEqual([ISSEN.lands, ISSEN.lasts].map(frames));
+  expect([sword.myriad.startup, sword.myriad.total]).toEqual([MYRIAD.falls, MYRIAD.ends].map(frames));
+  expect(sword.myriad.marks.hits).toEqual([69, 81, 93, 105, 117, 129, 141, 153, 207]);
+  expect(sword.wheel.holds).toEqual([WHEEL.shortest, WHEEL.longest].map(frames));
+
+  const cue = (event: object) => {
+    const { sound, rate } = cueFor(event as GameEvent)!;
+    return { name: sound, rate };
+  };
+  expect(sword.thrust.marks.sound[0]).toMatchObject(cue({ type: 'slash', combo: 2, form: 'thrust' }));
+  expect(sword.wheel.marks.sound[0]).toMatchObject({ name: cue({ type: 'wheelForm' }).name });
+  expect(sword.issen.marks.sound).toMatchObject([cue({ type: 'issen' }), cue({ type: 'issenLand' })]);
+  expect(sword.myriad.marks.sound).toMatchObject(['myriad', 'myriadRise', 'myriadGather', 'myriadFall'].map((type) => cue({ type })));
+});
+
+it('shows every blow for 40 ticks or more in a match, and nothing that does no harm', () => {
+  for (const { name, move } of table) expect(warning(move), name).toBe(move.marks.hits.length ? Math.max(40, move.startup) : 0);
+  expect(notice).toBe(40);
+  for (const c of callings) expect([warning(combos[c][0]), warning(second[c]), warning(frameData[c].dash)]).toEqual([40, 40, 0]);
+  expect(warning({ ...frameData.fist.quake, startup: 55 })).toBe(55);
+  expect(planned.filter(({ move }) => !warning(move)).map((x) => x.pose)).toEqual(['ward', 'shift']);
+});
+
+it('never hands out a move that is only planned', () => {
+  expect(planned.map((x) => x.name)).toEqual([
+    ...['sword thrust', 'sword wheel', 'sword myriad', 'sword issen'],
+    ...['fist ward', 'fist quake', 'fist chain'],
+    ...['seal shift', 'seal grand', 'seal unseal'],
+  ]);
+  for (const { calling, pose } of planned) expect(moveOf({ calling, anim: pose })).toBeUndefined();
+  for (const { calling, pose, move } of live) expect(moveOf({ calling, anim: pose })).toBe(move);
+  for (const { planned } of Object.values(combos).flat().concat(Object.values(second) as Cut[])) expect(planned).toBeUndefined();
+  expect(moveOf({ anim: 'cast' })).toBe(second.sword);
+  for (const calling of callings)
+    expect(['slash_3', 'slash_3n', 'slash_3w'].map((anim) => moveOf({ calling, anim })?.clip)).toEqual(['slash_3', 'thrust', 'whirl']);
+  expect(moveOf({ calling: 'fist', anim: 'idle' })).toBeUndefined();
+  // @ts-expect-error A planned move does not fit where one is used.
+  const wrong: Live = frameData.sword.thrust;
+  expect(wrong.planned).toBe(true);
+});
+
+/** Whatever is pressed, on open ground and in a match, in every form a cut can take. */
+it('is never seen in a planned move, however it is played', () => {
+  const seen = Object.fromEntries(callings.map((c) => [c, new Set<string>()])) as Record<Calling, Set<string>>;
+  for (const c of callings) {
+    for (const [seed, sweep] of [false, true, undefined].entries()) {
+      const roll = dice(seed + 1),
+        h = fighter(c, undefined, sweep !== undefined);
+      h.presets[0].sweep = !!sweep;
+      const { p, mobs, tick } = field(h, ['brute', 0, 2], ['husk', 1, 3]);
+      for (let i = 0; i < 1500; i++) {
+        for (const m of mobs) m.hp = m.max;
+        p.hp = p.max;
+        tick(Math.floor(roll() * 16) * +(roll() < 0.2), roll() - 0.5, roll() - 0.5);
+        seen[c].add(p.anim);
+      }
+    }
+    const r = new Spar('m', ['a', 'b'].map((id) => ({ id, name: id, blade: 'slash', calling: c, auto: false, session: true })), 0),
+      roll = dice(9);
+    const [p, foe] = ['a', 'b'].map((id) => r.z.people.get(id)!);
+    for (let i = 0; i < 2500; i++) {
+      Object.assign(foe, offset(p, p.face, 2.2), { hp: foe.max, input: neutral(), lastInput: r.z.t });
+      Object.assign(p, r.center, { lastInput: r.z.t, input: { ...neutral(), keys: Math.floor(roll() * 8) * +(roll() < 0.1) } });
+      r.step();
+      seen[c].add(p.anim);
+    }
+    expect(r.result).toBeUndefined();
+  }
+  for (const { calling, pose, name } of planned) expect(seen[calling].has(pose), name).toBe(false);
+  // And everything that can be used has been, or the first half would not say much.
+  for (const { calling, pose, name } of live) expect(seen[calling].has(pose), name).toBe(true);
+});
+
+/** What the zone does when a move is used, against what the table says about it. */
+it('is played as it is written: blows, sounds and the first frame a dash can end it', () => {
+  const start = (c: Calling, pose: string) => {
+    const f = field(fighter(c), ['brute', 0, 2]);
+    Object.assign(f.mobs[0], { hp: 9999, max: 9999 });
+    const combo = Number(pose[6]);
+    if (pose.startsWith('slash')) Object.assign(f.p, { combo: combo - 1, comboUntil: Infinity });
+    return { ...f, press: () => f.tick(pose === 'dash' ? key.dash : combo ? key.slash : key.cast) };
+  };
+  for (const { calling, pose, name, move } of live) {
+    if (move.clip === 'thrust' || move.clip === 'whirl') continue;
+    const { z, p, tick, press } = start(calling, pose);
+    const heard: string[] = [];
+    press();
+    expect([p.anim, p.until - z.t], name).toEqual([pose, move.total]);
+    for (let i = 0; i <= move.total; i++) {
+      if (i) tick();
+      for (const e of z.events.splice(0))
+        // A flying blade is heard again when it lands, whenever that is.
+        if (e.type !== 'hit' && e.type !== 'fade') heard.push(i + ' ' + worldCue(e).sound + ' ' + worldCue(e).rate);
+    }
+    expect([...new Set(heard)], name).toEqual(move.marks.sound!.map((s) => s.at + ' ' + s.name + ' ' + (s.rate ?? 1)));
+    if (move.cancelFrom === null) continue;
+    for (let i = 1; i < move.total; i++) {
+      const other = start(calling, pose);
+      other.press();
+      for (let k = 1; k < i; k++) other.tick();
+      other.tick(key.dash);
+      expect(other.p.anim === 'dash', name + ' ' + i).toBe(i >= move.cancelFrom);
+    }
+  }
+});
+
+type Draws = [at: number, on: 'strike' | 'rush' | 'palm' | 'place' | 'pulse', e?: Partial<Effect>];
+/** From when to when a comet is in the air, and when sparks fly, while a fist or a brush draws all of this. */
+function drawn(calling: 'fist' | 'seal', draws: Draws[]) {
+  const lit: number[] = [],
+    sparks: number[] = [];
+  let at = 0;
+  const thing = () => ({ at: new Vector3(), to: new Vector3(), tint: new Color() });
+  const lights = {
+    add(kind: string, born: number, life: number) {
+      if (kind === 'comet') lit.push(born * HZ, (born + life) * HZ);
+      return thing();
+    },
+  };
+  const pools = [{ add: thing }, lights, { burst: () => sparks.push(at) }, { add: thing }, { flash: 1 }];
+  const hands = new { fist: WorldFists, seal: WorldSeals }[calling](...(pools as unknown as ConstructorParameters<typeof WorldFists>));
+  for (const [frame, on, e] of draws) {
+    at = frame;
+    const event: Effect = { type: 'swing', x: 0, z: 0, to: pt(0, 3), family: 'crush', ...e };
+    (hands as unknown as Record<typeof on, (e: Effect, now: number, share: number) => void>)[on](event, at / HZ, 1);
+  }
+  // A comet may be gone in the middle of a frame. The last whole one counts.
+  return { trail: [Math.round(Math.min(...lit)), Math.floor(Math.max(...lit) + 1e-6)], sparks: [...new Set(sparks)] };
+}
+it('says when the light and the sparks of a blow are in the air', () => {
+  const told = ({ marks: { trail, sparks } }: Move) => ({ trail, sparks });
+  for (const c of ['fist', 'seal'] as const)
+    combos[c].forEach((cut, i) => expect(drawn(c, [[cut.startup, 'strike', { amount: i + 1 }]]), c + ' ' + i).toEqual(told(cut)));
+  const { rush } = frameData.fist,
+    { inscribe } = frameData.seal;
+  expect(drawn('fist', [[0, 'rush'], ...rush.marks.hits.map((at): Draws => [at, 'palm'])])).toEqual(told(rush));
+  expect(drawn('seal', [[0, 'place'], [inscribe.startup, 'pulse', { chained: true, amount: 7 }]])).toEqual(told(inscribe));
+});
