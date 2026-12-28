@@ -12,6 +12,7 @@ import { createServer } from 'vite';
 const { values } = parseArgs({ options: {
   seeds: { type: 'string', default: '101' },
   preview: { type: 'boolean', default: false },
+  stature: { type: 'boolean', default: false },
 } });
 const seeds = Number(values.seeds);
 // Below forty the median still jumps by more than the arts change it.
@@ -30,7 +31,9 @@ const [{ Zone }, { freshHero, recipes }, { unlock, features }, arts, { HZ, key }
 const [{ threatened }, { follow }, { Lantern }] = parts.slice(6);
 const { camps, distance, lakePlaces, offset, places, pt, toward, trees, underBamboo } = shore;
 // The three arts are compared in one pair of hands, so nobody has chosen a calling here.
-const shared = features.filter((f) => f !== 'classes');
+// The last realm would sit on top of every column. --stature shows what it does to them.
+const chosen = features.filter((f) => values.stature || f !== 'stature');
+const shared = chosen.filter((f) => f !== 'classes');
 
 const limit = 240 * HZ;
 // One pack is gone in six seconds, before any window has opened twice. Three without a break fit into one ward.
@@ -65,7 +68,7 @@ function dice(seed) {
 function hero({ art, alternate }, habit, { level, tones = {} }, outfit = outfits[0], calling) {
   const h = freshHero('An');
   if (calling) h.calling = calling;
-  const enabled = calling ? [...features] : shared;
+  const enabled = calling ? chosen : shared;
   unlock(h, enabled, 0);
   h.quests.push('warden', 'lake', 'kiln', 'test-slash');
   h.xp = 108000;
