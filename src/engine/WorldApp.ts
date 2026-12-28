@@ -183,13 +183,13 @@ export class WorldApp {
                 ? 'gain'
                 : e.type === 'soul'
                   ? 'soul'
-                  : e.type === 'dash'
+                  : e.type === 'dash' || e.type === 'rush'
                     ? 'dash'
                     : e.type === 'cast'
                       ? 'volley'
                       : e.type === 'death'
                         ? 'ash'
-                        : e.type === 'fall'
+                        : e.type === 'fall' || e.type === 'palm'
                           ? 'cleave'
                           : 'bolt';
       if (seen.has(sound)) continue;

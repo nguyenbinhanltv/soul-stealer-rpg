@@ -89,6 +89,8 @@ export class WorldView {
   readonly motion = new LocalMotion();
   private readonly predicted = this.motion.position;
   private lastArea = '';
+  private readonly closed = new AbortController();
+  private calledAt = -Infinity;
   private guards: DOMRect[] = [];
   private occupied: DOMRect[] = [];
   private measured = 0;
@@ -240,6 +242,12 @@ export class WorldView {
     this.marker.set(p.x, y, p.z).project(this.camera);
     return [((this.marker.x + 1) * this.w) / 2, ((1 - this.marker.y) * this.h) / 2];
   }
+  /** Fetches the models of the callings that are about. One that failed is asked for again later. */
+  private call(a: Pose) {
+    if (a.calling !== 'fist' || this.assets.has('vophu') || performance.now() - this.calledAt < 15000) return;
+    this.calledAt = performance.now();
+    this.assets.loadLate(this.closed.signal, undefined, ['vophu']).catch(() => {});
+  }
   private make(a: Pose, own: boolean): Avatar {
     const root = new T.Group();
     const actor = new WorldActor(this.cast, a, own);
@@ -310,7 +318,8 @@ export class WorldView {
     this.lastHp = self.hp;
     this.effects.receive(frame.events, self);
     for (const e of frame.events) {
-      if (e.type === 'dash' || e.type === 'parry' || e.type === 'hit') this.map?.splash(e, e.type === 'dash' ? 0.9 : 0.5);
+      if (['dash', 'rush', 'parry', 'hit'].includes(e.type))
+        this.map?.splash(e, e.type === 'dash' || e.type === 'rush' ? 0.9 : 0.5);
       if (e.remote) continue;
       if (((e.type === 'hit' && e.amount) || e.type === 'heal' || e.type === 'parry') && distance(e, self) < 14)
         this.flashes.push({ ...e, age: 0 });
@@ -525,7 +534,13 @@ export class WorldView {
       }
     for (const a of link.actors.values()) {
       if (distance(p, a) > 40) continue;
-      const v = this.actors.get(a.id) ?? this.make(a, a.id === link.me);
+      this.call(a);
+      let v = this.actors.get(a.id);
+      if (v && v.actor.model !== this.cast.modelOf(a)) {
+        this.remove(v);
+        v = undefined;
+      }
+      v ??= this.make(a, a.id === link.me);
       v.target = a;
       this.play(v, a === self ? local : a, dt, a === self, link, time);
     }
@@ -537,7 +552,7 @@ export class WorldView {
         time,
         this.actors.get(link.me)?.root.position ?? p,
         local,
-        frame.duel ? [frame.duel.blade] : frame.practice ? ['slash', 'crush'] : current(link.hero).pair,
+        self.calling === 'fist' ? [] : frame.duel ? [frame.duel.blade] : frame.practice ? ['slash', 'crush'] : current(link.hero).pair,
         frame.souls,
         link.actors.values(),
       );
@@ -666,6 +681,7 @@ export class WorldView {
     this.drawFx(dt);
   }
   dispose() {
+    this.closed.abort();
     const target = window as Window & { __HON_KIEM__?: { world?: WorldView } };
     if (target.__HON_KIEM__?.world === this) Reflect.deleteProperty(target, '__HON_KIEM__');
     this.weather.dispose();

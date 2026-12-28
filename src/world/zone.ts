@@ -1,7 +1,7 @@
 import { animals, onRoad, waypoint } from './animals';
 import { aim, equippedArt } from './arts';
 import { applied } from './workshop';
-import { callingOf } from './callings';
+import { callingOf, lunge, moves, rush, stride } from './callings';
 import { wantsField, type FieldEvent } from './journey';
 import { BLADES, ENEMIES, PARRY, PLAYER, SLASH } from '../game/config';
 import { bladeTier, canSpread, current, resolveHero, type Area, type Family, type Hero, type Reward } from './build';
@@ -145,12 +145,13 @@ export function equip(p: Fighter, h: Hero) {
   if (animals(h)?.pet !== animals(p.hero)?.pet) p.petTicks = 0;
   if (animals(h)?.mount !== animals(p.hero)?.mount) p.mounted = false;
   if (
-    callingOf(h) !== callingOf(p.hero) ||
+    callingOf(h) !== p.calling ||
     h.active !== p.hero.active ||
     JSON.stringify(equippedArt(h)) !== JSON.stringify(equippedArt(p.hero))
   )
     clearArt(p);
   p.hero = h;
+  p.calling = callingOf(h);
   if (!applied(h).light) p.lightStep = false;
   const exhausted = p.stats.poise - p.poise;
   p.stats = resolveHero(h);
@@ -457,17 +458,18 @@ export class Zone {
       sweep = extra && (artCut ? artCut === 'fixed' : current(p.hero).sweep),
       narrow = (extra && !sweep) || artCut === 'thrust';
     let connected = false;
-    const wide = !artCut && sweep && p.stats.gear.wide;
-    for (const m of this.targets(p, extra && !sweep ? 4 : wide ? 3.24 : 3)) {
+    const wide = !artCut && sweep && p.stats.gear.wide,
+      { reach, thrust, wide: broad } = moves[p.calling];
+    for (const m of this.targets(p, extra && !sweep ? thrust : wide ? broad : reach)) {
       if (!strikes(p, p.attackFace, m, sweep ? Math.PI : narrow ? 0.65 : SLASH.halfAngle)) continue;
       this.hit(m, p, p.power * (wide ? 0.95 : 1));
       connected = true;
     }
     if (connected && p.branch && p.stats.skills.includes('flow')) p.dash = Math.max(this.t, p.dash - sec(0.4));
-    this.emit('swing', p, p.combo, offset(p, p.attackFace, 2.8));
+    this.emit('swing', p, p.combo, offset(p, p.attackFace, reach - 0.2));
     if (!this.challenge && !p.trip && this.area === 'shore')
       trees.forEach((b, i) => {
-        if (distance(p, b) < 3.5 && strikes(p, p.attackFace, b, 1.45)) this.fell(i, p.id, p.attackFace, '', p.handCut);
+        if (distance(p, b) < reach + 0.5 && strikes(p, p.attackFace, b, 1.45)) this.fell(i, p.id, p.attackFace, '', p.handCut);
       });
   }
   private record(p: Fighter, kind: FieldEvent['kind'], source: string) {
@@ -523,10 +525,11 @@ export class Zone {
     });
   }
   private cast(p: Fighter) {
-    const targets = this.targets(p, 17);
+    const targets = this.targets(p, moves[p.calling].cast);
     if (!targets.length) return;
     p.cast = this.t + sec(3.5);
-    this.animate(p, 'cast', 18);
+    const lunges = p.calling === 'fist';
+    if (!lunges) this.animate(p, 'cast', 18);
     const preset = current(p.hero);
     const art = equippedArt(p.hero),
       state = p.artState;
@@ -542,10 +545,26 @@ export class Zone {
     state.chase = -1;
     const reply = this.t - p.riposteAt <= sec(4) ? p.riposteId : '';
     p.riposteId = '';
+    if (lunges) {
+      const [m] = selected,
+        { face, speed } = lunge(p, m, m.kind === 'gate' ? 1.6 : 0);
+      p.mounted = false;
+      p.face = p.rushFace = face;
+      p.rushSpeed = speed;
+      p.rushEnd = this.t + sec(rush.travel);
+      // Everybody has moved already on this tick, but the page sets off at once.
+      this.carry(p);
+      this.animate(p, 'rush', sec(rush.lasts));
+      this.emit('rush', p, undefined, offset(p, face, speed * rush.travel));
+    }
     preset.pair.forEach((family, i) => {
       const m = selected[i];
       const tier = bladeTier(p.souls, i);
       const power = BLADES[family].damage * (1 + (tier - 1) * 0.35) * (this.t < p.still ? 1.25 : 1);
+      if (lunges) {
+        p.palms.push({ at: this.t + sec(rush.lands[i]), family, target: m.id, power, tier, reply, replyAt: p.riposteAt });
+        return;
+      }
       this.flying.push({
         ...here(p),
         reply,
@@ -571,17 +590,46 @@ export class Zone {
           Object.assign(b, offset(b, toward(b, m), step));
           continue;
         }
-        if (!b.automatic && b.reply && b.replyAt !== undefined && this.t - b.replyAt <= sec(4) && m.kind !== 'dummy')
-          this.record(p, 'reply', b.reply);
-        const stop = b.family === 'pierce' && m.kind === 'wisp' && m.warn > this.t;
-        if (stop) {
-          m.warn = 0;
-          m.next = this.t + HZ;
-        }
-        this.hit(m, p, b.power * (b.family === 'slash' && m.kind === 'husk' ? 1.5 : 1), b.family, stop, b.automatic);
+        this.land(m, p, b);
       }
       this.flying.splice(i, 1);
     }
+  }
+  /** What a blow of one of the three systems does where it lands, thrown or by hand. */
+  private land(m: Mob, p: Fighter, b: Pick<Missile, 'automatic' | 'reply' | 'replyAt' | 'family' | 'power'>) {
+    if (!b.automatic && b.reply && b.replyAt !== undefined && this.t - b.replyAt <= sec(4) && m.kind !== 'dummy')
+      this.record(p, 'reply', b.reply);
+    const stop = b.family === 'pierce' && m.kind === 'wisp' && m.warn > this.t;
+    if (stop) {
+      m.warn = 0;
+      m.next = this.t + HZ;
+    }
+    this.hit(m, p, b.power * (b.family === 'slash' && m.kind === 'husk' ? 1.5 : 1), b.family, stop, b.automatic);
+  }
+  private carry(p: Fighter) {
+    const { rushFace: a, rushSpeed } = p,
+      open = this.iceOpen || p.hero.quests.includes('lake');
+    move(p, Math.sin(a), Math.cos(a), rushSpeed / HZ, this.area, this.winter, open);
+  }
+  private halt(p: Fighter) {
+    p.hitAt = 0;
+    p.rushEnd = -1;
+    p.palms = [];
+  }
+  private palms(p: Fighter) {
+    if (!p.palms.length) return;
+    for (const b of p.palms) {
+      if (b.at !== this.t) continue;
+      // Whoever was aimed at may have stepped aside or fallen to the first palm.
+      const near = this.targets(p, moves.fist.reach + 0.4),
+        m = near.find((x) => x.id === b.target) ?? near[0];
+      if (m) {
+        p.face = toward(p, m);
+        this.land(m, p, { ...b, automatic: this.stamp(p) });
+      }
+      this.emit('palm', p, b.tier, m ?? offset(p, p.face, rush.gap), b.family);
+    }
+    p.palms = p.palms.filter((b) => b.at > this.t);
   }
   private heroStep(p: Fighter) {
     const t = this.t;
@@ -623,13 +671,14 @@ export class Zone {
     if (keys & key.slash) p.slashUntil = t + 12;
     if (keys & key.cast) p.castUntil = t + 30;
     if (p.hitAt === t) this.cut(p);
+    this.palms(p);
     if (t >= p.endDash && keys & key.dash && t >= p.dash) {
       if (moving) p.face = Math.atan2(x, z);
       p.endDash = t + sec(PLAYER.dashDuration);
       p.dash = t + sec(PLAYER.dashCooldown - (p.lightStep && p.stats.gear.light ? 0.15 : 0));
       p.lightStep = false;
       p.immune = t + sec(PLAYER.dashInvuln);
-      p.hitAt = 0;
+      this.halt(p);
       p.guard = -1000;
       this.animate(p, 'dash', sec(PLAYER.dashDuration));
       this.emit('dash', p);
@@ -650,15 +699,17 @@ export class Zone {
       );
       p.free = t + 1;
     } else {
-      move(
-        p,
-        x,
-        z,
-        (PLAYER.speed / HZ) * (p.mounted ? 1.25 : 1) * (p.anim.startsWith('slash') && p.until > t ? 0.65 : 1),
-        this.area,
-        this.winter,
-        this.iceOpen || p.hero.quests.includes('lake'),
-      );
+      if (t < p.rushEnd) this.carry(p);
+      else
+        move(
+          p,
+          x,
+          z,
+          (PLAYER.speed / HZ) * (p.mounted ? 1.25 : 1) * (p.until > t ? stride(p.anim) : 1),
+          this.area,
+          this.winter,
+          this.iceOpen || p.hero.quests.includes('lake'),
+        );
       if (p.until <= t) {
         p.anim = moving ? 'run' : 'idle';
         if (moving) p.face = Math.atan2(x, z);
@@ -671,7 +722,7 @@ export class Zone {
         p.lastSlash = t;
         if (start !== null) {
           p.guard = start;
-          p.hitAt = 0;
+          this.halt(p);
           p.slashUntil = -1;
           p.face = toward(p, threat);
           this.animate(p, 'guard', sec(PARRY.holds));
@@ -683,7 +734,7 @@ export class Zone {
         this.cast(p);
       }
       if (p.until <= t && (p.slashUntil >= t || ((p.trip ? p.trip.target : p.auto) && p.session && t - p.lastInput <= 15))) {
-        const m = this.targets(p, SLASH.triggerRange + 0.5)[0];
+        const m = this.targets(p, moves[p.calling].start)[0];
         if (m || p.slashUntil >= t) {
           p.mounted = false;
           p.handCut = p.slashUntil >= t;
@@ -698,7 +749,7 @@ export class Zone {
             p.artState.cut = art.alternate ? 'fixed' : 'thrust';
             p.artState.turn = -1;
           }
-          const duration = sec((SLASH.duration[p.combo - 1] * 100) / p.stats.tempo);
+          const duration = sec((moves[p.calling].pace[p.combo - 1] * 100) / p.stats.tempo);
           p.comboUntil = t + duration + sec(0.5);
           p.hitAt = t + Math.round(duration * SLASH.hitAt);
           p.attackFace = p.face;
@@ -742,10 +793,11 @@ export class Zone {
     p.recoverAt = this.t + 75;
     p.immune = this.t + sec(PLAYER.hurtInvuln);
     this.emit('hit', p, taken);
-    // As in school combat, a third cut with poise left can finish its wind-up under a blow.
-    const held = p.poise > 0 && p.anim === 'slash_3' && p.hitAt > this.t;
+    // As in school combat, a third cut with poise left can finish its wind-up under a blow. So can a rush.
+    const held = p.poise > 0 && ((p.anim === 'slash_3' && p.hitAt > this.t) || p.palms.length > 0);
     if (p.hp && !held) {
-      p.hitAt = p.comboUntil = 0;
+      this.halt(p);
+      p.comboUntil = 0;
       p.slashUntil = -1;
       this.animate(p, 'hurt', sec(0.3));
       p.free = p.until;
@@ -755,7 +807,7 @@ export class Zone {
       p.dead = this.t + sec(8);
       this.deaths++;
       p.souls = 0;
-      p.hitAt = 0;
+      this.halt(p);
       p.input = neutral();
       this.animate(p, 'death', sec(8));
     }

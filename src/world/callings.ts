@@ -1,8 +1,10 @@
+import { SLASH } from '../game/config';
 import type { Family, Hero, Preset } from './build';
 import { enabled } from './journey';
-import type { Loadout } from './arts';
+import type { Art, Loadout } from './arts';
 import type { Bench } from './workshop';
 import { requireRule } from './rules';
+import { distance, toward, type Point } from './shore';
 
 /** What a fighter chose to be. The server and the page read the same table, or a step drawn ahead of the server would
  * jump back. A fighter without a calling is a swordsman, which is how everybody fought before there was a choice. */
@@ -13,12 +15,47 @@ export const craftsmen = {
   fist: { name: 'Võ phu', way: 'Võ đạo', health: 140, poise: 40 },
   seal: { name: 'Trận sư', way: 'Luyện khí', health: 105, poise: 24 },
 } as const satisfies Record<Calling, { name: string; way: string; health: number; poise: number }>;
+const blade = {
+  /** Metres of a normal blow, of a third one thrust or swept wider, and from where on it starts by itself. */
+  reach: 3,
+  thrust: 4,
+  wide: 3.24,
+  start: SLASH.triggerRange + 0.5,
+  /** Seconds of the three blows. */
+  pace: SLASH.duration as readonly number[],
+  /** Metres to the nearest enemy for the second button. */
+  cast: 17,
+  /** Automatic hunting steps up to `hold` metres and uses the second button within `far`. */
+  hold: 2.05,
+  far: 13,
+};
+export const moves: Record<Calling, typeof blade> = {
+  sword: blade,
+  fist: { reach: 2.4, thrust: 3.2, wide: 2.6, start: 2.2, pace: [0.36, 0.36, 0.5], cast: 6.3, hold: 1.7, far: 6 },
+  seal: blade,
+};
+/** Song Kình: up to 5 m to an enemy, then one blow of each system. Seconds from the start. */
+export const rush = { length: 5, gap: 1.3, travel: 0.2, lands: [0.2, 0.36], lasts: 0.5 } as const;
+/** Where a rush goes and how fast, the same on both sides. It stops in front of the enemy, `body` metres thick. */
+export const lunge = (from: Point, to: Point, body = 0) => ({
+  face: toward(from, to),
+  speed: Math.min(rush.length, Math.max(0, distance(from, to) - rush.gap - body)) / rush.travel,
+});
+/** How fast somebody walks while striking. */
+export const stride = (anim: string) => (anim.startsWith('slash') || anim === 'rush' ? 0.65 : 1);
+
 /** Those a player may take. The others are known here but have no moves yet. */
-export const opened: readonly Calling[] = ['sword'];
+export const opened: readonly Calling[] = ['sword', 'fist'];
 
 /** With the switch off everybody fights as a swordsman, and the choice waits for it to come back. */
 export const callingOf = (h: Hero): Calling => (enabled(h, 'classes') ? (h.calling ?? 'sword') : 'sword');
 export const craftOf = (h: Hero) => craftsmen[callingOf(h)];
+const owners: Record<Art, Calling> = { body: 'fist', breath: 'sword', ward: 'seal' };
+/** Whose specialty this is, if the fighter has to change for it. Free to all while its calling cannot be taken. */
+export function foreign(h: Hero, a: Art) {
+  const owner = owners[a];
+  return enabled(h, 'classes') && opened.includes(owner) && callingOf(h) !== owner ? craftsmen[owner].name : undefined;
+}
 
 /** What a calling keeps for itself while another one is in use. Everything earned or forged is shared. */
 export type Shelf = {

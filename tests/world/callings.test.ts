@@ -35,14 +35,15 @@ it('leaves everybody a swordsman with the numbers of before', () => {
   }
 });
 
-it('opens no other calling to a player yet, whatever is sent', () => {
+it('opens only callings that have their moves, and only at the stele', () => {
   const h = veteran(),
     before = structuredClone(h),
     stele = { ...places.shrine, area: 'shore' as const };
-  for (const to of [...callings, 'toString', '__proto__', '', 'fist '])
+  for (const to of ['sword', 'seal', 'toString', '__proto__', '', 'fist '])
     expect(() => journeyCommand(h, stele, 'class:' + to, 0)).toThrow();
   expect(() => journeyCommand(h, { ...places.gate, area: 'shore' }, 'class:fist', 0)).toThrow('Đến bia đá');
   expect(h).toEqual(before);
+  expect(journeyCommand(h, stele, 'class:fist', 0)).toBe('Đã đổi lớp · Võ phu');
 });
 
 it('keeps the sets and the skill of each calling apart and gives them back whole', () => {

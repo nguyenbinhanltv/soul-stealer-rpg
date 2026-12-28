@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import {
-  paths,
+  ownPaths,
   titles,
   schools,
   forms,
@@ -24,8 +24,9 @@ export function WorldArts({ hero: h, frame, self, send, track, open }: Adventure
   const b = h.journey!.arts!,
     kit = b.kits[h.active],
     n = tier(h),
-    using = equippedArt(h);
-  const [a, pick] = useState<Art>(kit.art === 'none' ? 'body' : kit.art);
+    using = equippedArt(h),
+    own = ownPaths(h);
+  const [a, pick] = useState<Art>(kit.art !== 'none' && own.includes(kit.art) ? kit.art : own[0]);
   const [repeat, again] = useState<number>();
   const [feedback, say] = useState('');
   const progress = b.lessons[a];
@@ -53,7 +54,7 @@ export function WorldArts({ hero: h, frame, self, send, track, open }: Adventure
         label="Sở trường"
         className="choice--words"
         value={a}
-        options={paths.map((value) => ({ value, name: titles[value], content: titles[value] }))}
+        options={own.map((value) => ({ value, name: titles[value], content: titles[value] }))}
         onChange={(value) => {
           pick(value);
           again(undefined);

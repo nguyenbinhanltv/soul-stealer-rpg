@@ -58,7 +58,7 @@ export class Interest {
       if (zone.spectators.has(unit.id)) packed[11] = 0;
       if (full || !old || packed.some((v, i) => v !== old[i])) {
         const slot = this.slots.get(unit.id) ?? this.cursor++;
-        if (!old || old[6] !== packed[6] || old[10] !== packed[10] || old[9] !== packed[9]) {
+        if (!old || old[6] !== packed[6] || old[10] !== packed[10] || old[9] !== packed[9] || old[13] !== packed[13]) {
           this.slots.set(unit.id, slot);
           slots.push(slot);
           actors.push(packed);
@@ -115,6 +115,8 @@ export class Interest {
       combat: p.combat > t,
       guard: p.focus,
       still: Math.max(0, p.still - t),
+      turn: p.artState.turn >= t ? p.artState.turn - t + 1 : undefined,
+      chase: p.artState.chase >= t ? p.artState.chase - t + 1 : undefined,
       dash: Math.max(0, p.dash - t),
       cast: Math.max(0, p.cast - t),
       souls: p.souls,

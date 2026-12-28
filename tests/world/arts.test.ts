@@ -8,13 +8,15 @@ import { HZ, key, neutral, type Frame } from '../../src/world/protocol';
 import { localActions } from '../../src/ui/WorldPanels';
 import { Region, type RegionEvent } from '../../server/world/region';
 import { initial } from '../../server/world/store';
+/** Without callings every specialty is open to every fighter. */
+const shared = features.filter((f) => f !== 'classes');
 const dummy = { ...places.dummy, area: 'shore' as const },
   forge = { ...places.forge, area: 'shore' as const };
 function setup(n = 20315) {
   const h = freshHero('Bạch');
   h.xp = n;
   h.rootKnown = true;
-  unlock(h, [...features], n);
+  unlock(h, shared, n);
   const go = (s: string, at = forge) => journeyCommand(h, at, 'art:' + s, 0);
   const train = (a: Art) => drills[a].forEach((step, i) => go('study:' + a + ':' + i + ':' + step[3], dummy));
   return { h, go, train, b: h.journey!.arts! };
@@ -285,7 +287,7 @@ it('removes a ward that is standing when the arts are switched off, and keeps ev
     expect(p.artState.ward).toBeUndefined();
     expect(equippedArt(off)).toBeUndefined();
     expect(off.journey!.arts).toEqual(before);
-    unlock(off, [...features], 48000);
+    unlock(off, shared, 48000);
     expect(off.journey!.arts).toEqual(before);
     expect(equippedArt(off)).toEqual(kit);
   }

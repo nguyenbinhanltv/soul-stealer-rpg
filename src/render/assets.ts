@@ -3,9 +3,9 @@ import { Box3, LinearMipmapLinearFilter, Mesh, Quaternion, Texture, Vector3, typ
 import { GLTFLoader, type GLTF, type GLTFLoaderPlugin, type GLTFParser } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import type { Anchor, AssetLibrary, AssetName } from './contracts';
-import { LATE_MODELS } from './late';
+import { LATE_MODELS, ON_CALL } from './late';
 
-const NAMES: readonly AssetName[] = ['ronin', 'blades', 'onesword', 'brush', 'husk', 'wisp', 'kasa', 'toad', 'spider', 'mada', 'brute', 'gate', 'warden', 'dragon', 'giant', 'fox', 'army', 'ice', 'crane', 'bell', 'grove', 'ferry', 'diorama', 'props', 'trees'];
+const NAMES: readonly AssetName[] = ['ronin', 'vophu', 'blades', 'onesword', 'brush', 'husk', 'wisp', 'kasa', 'toad', 'spider', 'mada', 'brute', 'gate', 'warden', 'dragon', 'giant', 'fox', 'army', 'ice', 'crane', 'bell', 'grove', 'ferry', 'diorama', 'props', 'trees'];
 
 /** Seconds without a single byte before loading gives up. */
 const STALL = 30;
@@ -99,7 +99,7 @@ export class LoadedAssets implements AssetLibrary {
           const { MeshoptDecoder } = await import('virtual:meshopt-reference');
           library.loader.setMeshoptDecoder(MeshoptDecoder);
         }
-        await library.download(NAMES.filter((name) => !LATE_MODELS.includes(name)).sort((a,b) => manifest.assets[b].bytes - manifest.assets[a].bytes), onProgress, stop, alive);
+        await library.download(NAMES.filter((name) => !LATE_MODELS.includes(name) && !ON_CALL.includes(name)).sort((a,b) => manifest.assets[b].bytes - manifest.assets[a].bytes), onProgress, stop, alive);
       } catch (error) {
         library.dispose();
         if (!library.original || signal.aborted) throw error;
@@ -136,7 +136,7 @@ export class LoadedAssets implements AssetLibrary {
         try {
           const { file, sha256, bytes } = manifest.assets[name];
           // The hash in the query keeps a new release apart from a copy cached on the way.
-          const res = await fetch(`${baseUrl}assets/${file}?v=${sha256.slice(0, 12)}`, { signal, priority: LATE_MODELS.includes(name) ? 'low' : bytes > 1_000_000 ? 'high' : 'auto' });
+          const res = await fetch(`${baseUrl}assets/${file}?v=${sha256.slice(0, 12)}`, { signal, priority: LATE_MODELS.includes(name) || ON_CALL.includes(name) ? 'low' : bytes > 1_000_000 ? 'high' : 'auto' });
           if (!res.ok || !res.body) throw new Error(`${file} failed to load (HTTP ${res.status})`);
           const buffer = new Uint8Array(bytes);
           let size = 0;
@@ -163,6 +163,10 @@ export class LoadedAssets implements AssetLibrary {
       }),
     );
     if (signal.aborted) throw signal.reason;
+  }
+
+  has(asset: AssetName): boolean {
+    return this.gltfs.has(asset);
   }
 
   instantiate(asset: AssetName): Group {

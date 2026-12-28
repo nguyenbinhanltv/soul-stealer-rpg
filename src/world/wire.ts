@@ -6,7 +6,7 @@ const decoder = new TextDecoder();
 const motionBytes = 23,
   effectBytes = 14,
   prefix = 8;
-const kinds: Effect['type'][] = ['hit', 'heal', 'cast', 'parry', 'dash', 'soul', 'swing', 'fall', 'death', 'bolt'];
+const kinds: Effect['type'][] = ['hit', 'heal', 'cast', 'parry', 'dash', 'soul', 'swing', 'fall', 'death', 'bolt', 'rush', 'palm'];
 const families: Effect['family'][] = [undefined, 'slash', 'pierce', 'crush'];
 type Header = Omit<Frame, 'motion' | 'events'> & { animations: string[] };
 

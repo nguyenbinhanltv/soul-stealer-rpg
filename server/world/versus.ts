@@ -4,6 +4,7 @@ import { readyToFight, ringCenter, ringRadius, type Banner } from '../../src/wor
 import { HZ, neutral, type Frame } from '../../src/world/protocol';
 import { distance, origin, offset } from '../../src/world/shore';
 import { requireRule, type Family } from '../../src/world/build';
+import { craftsmen } from '../../src/world/callings';
 import type { Fighter } from '../../src/world/hits';
 import { clearArt, type Zone } from '../../src/world/zone';
 import type { Interest } from './interest';
@@ -41,6 +42,7 @@ export class Versus {
       a &&
       p &&
       p.session &&
+      p.calling === 'sword' &&
       !a.frozen &&
       !this.busyElsewhere(id) &&
       !a.parked &&
@@ -117,6 +119,8 @@ export class Versus {
       return;
     }
     requireRule(!duel, 'Đang giao đấu');
+    const { calling } = this.seats.get(id)!.p;
+    requireRule(calling === 'sword', craftsmen[calling].name + ' chưa vào giao đấu được');
     const t = this.world.t,
       war = arg.startsWith('vs:war:');
     requireRule(
