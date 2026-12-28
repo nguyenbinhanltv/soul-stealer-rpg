@@ -10,13 +10,15 @@ import { deposits } from '../../src/world/workshop';
 import { hardMedal } from '../../src/world/runs';
 import { grade, onRoad, waypoint } from '../../src/world/animals';
 import type { Frame } from '../../src/world/protocol';
+/** Without callings every specialty is open to every fighter. */
+const shared = features.filter((f) => f !== 'classes');
 
 function hero(xp: number, passed: number, change: (h: Hero) => void = () => {}) {
   const h = freshHero('An');
   h.xp = xp;
   h.rootKnown = xp >= 40;
   change(h);
-  unlock(h, [...features], 0);
+  unlock(h, shared, 0);
   h.journey!.book.passed = passed;
   return h;
 }

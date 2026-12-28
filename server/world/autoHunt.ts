@@ -9,6 +9,7 @@ import {
   type HuntView,
   type Trip,
 } from '../../src/world/expedition';
+import { moves } from '../../src/world/callings';
 import type { Fighter } from '../../src/world/hits';
 import { requireRule } from '../../src/world/rules';
 import { startWalk, steer } from '../../src/world/navigation';
@@ -213,8 +214,9 @@ export function directHunt(z: Zone, p: Fighter) {
       } else if (t - q.stall > HZ * 6) return stopHunt(z, p, 'Đường bị chắn');
       q.target = target.id;
       p.lastActive = t;
-      if (d > 2.05) towards(p, target);
-      if (q.cast && d < 13 && t >= p.cast && t >= p.until) p.input.keys = key.cast;
+      const { hold, far } = moves[p.calling];
+      if (d > hold) towards(p, target);
+      if (q.cast && d < far && t >= p.cast && t >= p.until) p.input.keys = key.cast;
       return;
     }
     q.target = '';

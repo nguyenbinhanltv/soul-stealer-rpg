@@ -1,10 +1,12 @@
 import { onRoad } from './animals';
-import { PARRY, PLAYER, SLASH } from '../game/config';
+import { PARRY, PLAYER } from '../game/config';
+import { lunge, moves, rush, stride } from './callings';
 import { HZ, key, type Frame, type Input, type Pose } from './protocol';
 import { distance, move, origin, toward, type Point } from './shore';
 import { threatened } from './telegraph';
 
 type Action = { seq: number; until: number; anim: string; face: number; expires: number };
+const leads = (anim?: string) => anim === 'dash' || anim === 'rush';
 
 /**
  * Lead the local pose between network frames. It owns no combat state. Even a perfect-looking
@@ -16,7 +18,9 @@ export class LocalMotion {
   private received = -Infinity;
   private previousSlash = 0;
   private comboEnd = 0;
+  /** How long a dash or a rush carries the fighter, and how fast. */
   private dashEnd = 0;
+  private pace: number = PLAYER.dashSpeed;
 
   reset() {
     this.action = undefined;
@@ -33,10 +37,10 @@ export class LocalMotion {
       this.position.z = self.z;
     } else {
       if (pending && (pending.seq <= f.ack || pending.expires <= now)) {
-        if (pending.anim === 'dash' && self.anim !== 'dash') this.dashEnd = 0;
+        if (leads(pending.anim) && self.anim !== pending.anim) this.dashEnd = 0;
         this.action = undefined;
       }
-      const leading = now < this.dashEnd && (this.action?.anim === 'dash' || self.anim === 'dash');
+      const leading = now < this.dashEnd && (leads(this.action?.anim) || leads(self.anim));
       const gap = distance(self, this.position);
       const weight = gap > (leading ? PLAYER.dashSpeed * PLAYER.dashDuration + 0.5 : 1.25) ? 1 : leading ? 0 : 0.45;
       this.position.x += (self.x - this.position.x) * weight;
@@ -65,9 +69,11 @@ export class LocalMotion {
     if (keys & key.dash && !f.dash && self.anim !== 'dash' && now >= this.dashEnd) {
       begin('dash', PLAYER.dashDuration, Math.hypot(x, z) > 0.1 ? Math.atan2(x, z) : self.face);
       this.dashEnd = now + PLAYER.dashDuration * 1000;
+      this.pace = PLAYER.dashSpeed;
       return;
     }
     if (now < this.dashEnd || self.anim === 'dash' || this.action) return;
+    const own = moves[self.calling ?? 'sword'];
     let near: Pose | undefined,
       r = Infinity,
       alarm: Pose | undefined;
@@ -75,7 +81,7 @@ export class LocalMotion {
       if (!a.hp || a.kind === 'ronin' || (a.kind === 'dummy' && !f.held)) continue;
       if (a.kind === 'warden' && f.warden && 'joined' in f.warden && !f.warden.joined) continue;
       const d = distance(self, a);
-      if (d < r && d <= 17 + (a.kind === 'gate' ? 1.6 : 0)) {
+      if (d < r && d <= own.cast + (a.kind === 'gate' ? 1.6 : 0)) {
         near = a;
         r = d;
       }
@@ -91,11 +97,18 @@ export class LocalMotion {
     }
     if (alarm) begin('guard', PARRY.holds, toward(self, alarm));
     else if (self.until <= tick) {
-      if (keys & key.cast && !f.cast && near) begin('cast', 18 / HZ);
+      if (keys & key.cast && !f.cast && near) {
+        if (self.calling === 'fist') {
+          const { face, speed } = lunge(this.position, near, near.kind === 'gate' ? 1.6 : 0);
+          begin('rush', rush.lasts, face);
+          this.dashEnd = now + rush.travel * 1000;
+          this.pace = speed;
+        } else begin('cast', 18 / HZ);
+      }
       else if (keys & key.slash) {
         const combo = tick < this.comboEnd ? (this.previousSlash % 3) + 1 : 1;
-        const lock = near && r <= SLASH.triggerRange + 0.5 + (near.kind === 'gate' ? 1.6 : 0);
-        begin('slash_' + combo, SLASH.duration[combo - 1], lock && near ? toward(self, near) : self.face);
+        const lock = near && r <= own.start + (near.kind === 'gate' ? 1.6 : 0);
+        begin('slash_' + combo, own.pace[combo - 1], lock && near ? toward(self, near) : self.face);
       }
     }
   }
@@ -104,10 +117,10 @@ export class LocalMotion {
     if (this.action && this.action.expires <= now) this.action = undefined;
     const pose = this.action ? { ...self, anim: this.action.anim, face: this.action.face, until: this.action.until } : self;
     if (now - this.received > 150 || !self.hp || f.dead) return self;
-    if (now < this.dashEnd && pose.anim === 'dash') {
-      move(this.position, Math.sin(pose.face), Math.cos(pose.face), PLAYER.dashSpeed * dt, f.area, f.winter, f.iceOpen);
+    if (now < this.dashEnd && leads(pose.anim)) {
+      move(this.position, Math.sin(pose.face), Math.cos(pose.face), this.pace * dt, f.area, f.winter, f.iceOpen);
     } else if (pose.anim !== 'dash') {
-      const slow = pose.anim.startsWith('slash') ? 0.65 : 1;
+      const slow = stride(pose.anim);
       move(
         this.position,
         axes.x,

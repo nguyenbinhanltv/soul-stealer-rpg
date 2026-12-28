@@ -7,7 +7,7 @@ import {
   titles,
   trained,
   validBond,
-  paths as artPaths,
+  ownPaths,
   type Arts,
 } from './arts';
 import { animals, grade, levels, stable, ticksFor, hint, type Mount, type Pet } from './animals';
@@ -369,10 +369,12 @@ export function agenda(h: Hero, now: number): Step[] {
 
   const arts = j.arts;
   if (arts && enabled(h, 'arts') && tier(h) >= 4) {
-    const a = artPaths.find((p) => !trained(arts, p)),
+    const own = ownPaths(h),
+      opened = own.filter((p) => arts.alternate.includes(p)).length,
+      a = own.find((p) => !trained(arts, p)),
       // A family can be pledged only while it is worn, so this follows the pair in use.
       vow = current(h).pair.find((f) => !arts.bonds.includes(f) && validBond(h, f)),
-      unsaved = artPaths.find((p) => arts.situations[p] === undefined);
+      unsaved = own.find((p) => arts.situations[p] === undefined);
     if (a)
       add({
         kind: 'art',
@@ -433,11 +435,11 @@ export function agenda(h: Hero, now: number): Step[] {
         page: 'arts',
         pin: 'dummy',
       });
-    else if (tier(h) >= 8 && arts.alternate.length < artPaths.length)
+    else if (tier(h) >= 8 && opened < own.length)
       add({
         kind: 'art',
         title: 'Biến thể sở trường',
-        detail: arts.alternate.length + '/3 đã mở',
+        detail: opened + '/' + own.length + ' đã mở',
         minutes: 4,
         page: 'arts',
         pin: 'dummy',

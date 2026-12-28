@@ -310,7 +310,8 @@ export class WorldView {
     this.lastHp = self.hp;
     this.effects.receive(frame.events, self);
     for (const e of frame.events) {
-      if (e.type === 'dash' || e.type === 'parry' || e.type === 'hit') this.map?.splash(e, e.type === 'dash' ? 0.9 : 0.5);
+      if (['dash', 'rush', 'parry', 'hit'].includes(e.type))
+        this.map?.splash(e, e.type === 'dash' || e.type === 'rush' ? 0.9 : 0.5);
       if (e.remote) continue;
       if (((e.type === 'hit' && e.amount) || e.type === 'heal' || e.type === 'parry') && distance(e, self) < 14)
         this.flashes.push({ ...e, age: 0 });
@@ -537,7 +538,7 @@ export class WorldView {
         time,
         this.actors.get(link.me)?.root.position ?? p,
         local,
-        frame.duel ? [frame.duel.blade] : frame.practice ? ['slash', 'crush'] : current(link.hero).pair,
+        self.calling === 'fist' ? [] : frame.duel ? [frame.duel.blade] : frame.practice ? ['slash', 'crush'] : current(link.hero).pair,
         frame.souls,
         link.actors.values(),
       );

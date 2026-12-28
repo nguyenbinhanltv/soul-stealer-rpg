@@ -1,6 +1,7 @@
 import { Color, Vector3, type Object3D } from 'three';
 import { BLADES, SLASH } from '../game/config';
 import type { Effect } from '../world/protocol';
+import { moves } from '../world/callings';
 import { distance, toward, type Point } from '../world/shore';
 import { Arcs } from './vfx/arcs';
 import { Glints } from './vfx/glints';
@@ -109,7 +110,8 @@ export class WorldEffects {
           duration * swing.travel,
           combo === 2 ? 0.26 : 0.21,
         );
-        shapeSwing(arc, combo, SLASH.range, SLASH.halfAngle);
+        // The line to `to` is as long as the blow of the one who strikes.
+        shapeSwing(arc, combo, (SLASH.range * distance(e, e.to)) / (moves.sword.reach - 0.2), SLASH.halfAngle);
         arc.at.set(e.x, 1.08, e.z);
         arc.facing = toward(e, e.to);
         arc.tint.copy(COLORS.soul);

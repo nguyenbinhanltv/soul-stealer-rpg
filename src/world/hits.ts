@@ -1,4 +1,5 @@
 import { resolveHero, type Family, type Hero } from './build';
+import { callingOf, craftsmen, type Calling } from './callings';
 import { HZ, label, neutral, type Kind, type Pose } from './protocol';
 import { origin, type Point } from './shore';
 
@@ -19,12 +20,15 @@ export function actor(id: string, kind: Kind, pos: Point, hp: number): Pose {
     radius: 0,
   };
 }
+/** A blow of Song Kình still on its way. */
+type Palm = { at: number; family: Family; target: string; power: number; tier: number; reply: string; replyAt: number };
 export const player = (id: string, h: Hero, pos: Point = origin) => {
   const stats = resolveHero(h);
   return {
     ...actor(id, 'ronin', pos, stats.max),
     name: h.name,
     style: h.style,
+    calling: callingOf(h),
     hero: h,
     stats,
     poise: stats.poise,
@@ -54,6 +58,10 @@ export const player = (id: string, h: Hero, pos: Point = origin) => {
     cool: 0,
     slashUntil: -1,
     castUntil: -1,
+    rushEnd: -1,
+    rushFace: 0,
+    rushSpeed: 0,
+    palms: [] as Palm[],
     auto: true,
     souls: 0,
     dead: 0,
@@ -87,6 +95,15 @@ export const player = (id: string, h: Hero, pos: Point = origin) => {
   };
 };
 export type Fighter = ReturnType<typeof player>;
+/** Lets somebody with a borrowed set fight in their own way, with the health and poise that go with it. */
+export function lend(p: Fighter, calling: Calling) {
+  const from = craftsmen[p.calling],
+    to = craftsmen[calling];
+  p.calling = calling;
+  p.stats = { ...p.stats, max: p.stats.max + to.health - from.health, poise: p.stats.poise + to.poise - from.poise };
+  p.hp = p.max = p.stats.max;
+  p.poise = p.stats.poise;
+}
 export type Hit = {
   automatic?: import('./expedition').Stamp;
   from: Fighter;

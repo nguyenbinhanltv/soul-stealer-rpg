@@ -18,11 +18,13 @@ import { Versus } from '../../server/world/versus';
 import { Interest } from '../../server/world/interest';
 import { Spar } from '../../server/world/spar';
 import { isolated } from './isolated';
+/** Without callings every specialty is open to every fighter. */
+const shared = features.filter((f) => f !== 'classes');
 const ids = ['a', 'b', 'c', 'd'];
 const hero = (id: string) => {
   const h = freshHero(id);
   h.linked = true;
-  unlock(h, [...features], 0);
+  unlock(h, shared, 0);
   return h;
 };
 const banner = (): Banner => ({

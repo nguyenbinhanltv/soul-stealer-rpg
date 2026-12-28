@@ -1,5 +1,6 @@
 import type { Hero, Family, Reward } from './build';
 import type { Site } from './journey';
+import { foreign } from './callings';
 import { profile } from './progression';
 import { requireRule } from './rules';
 import { marks, distance, places, type Point } from './shore';
@@ -132,10 +133,14 @@ export const newArts = (): Arts => ({
   exercises: [],
 });
 export const tier = (h: Hero) => (profile(h)?.rank ?? -1) + 1;
+/** The specialties this fighter can use without changing the calling. */
+export const ownPaths = (h: Hero) => paths.filter((a) => !foreign(h, a));
 export const trained = (b: Arts, a: Art) => b.lessons[a] === drills[a].length;
 export const validBond = (h: Hero, f: Family) => h.mastery[f] >= 240 && h.quests.includes('test-' + f);
 export function reason(h: Hero, a: Art, bond?: Family) {
-  const b = h.journey!.arts!;
+  const b = h.journey!.arts!,
+    owner = foreign(h, a);
+  if (owner) return 'Sở trường của ' + owner;
   if (tier(h) < 4) return 'Đạt Nội Kình sau khi phá cảnh';
   if (!trained(b, a)) return 'Tập xong tại hình nhân';
   if (a === 'breath') {
@@ -175,6 +180,8 @@ export function walkArt(h: Hero, p: Site, arg: string): string {
     const advanced = kind === 'reverse';
     requireRule(b.lessons[a] === +step, 'Đã đổi bài luyện');
     if (advanced) requireRule(level >= 8 && trained(b, a) && !b.alternate.includes(a), 'Chưa mở biến thể mới');
+    const owner = foreign(h, a);
+    requireRule(!owner, 'Sở trường của ' + owner);
     const drill = advanced ? reverse[a] : drills[a][+step];
     requireRule(drill, 'Đã hoàn tất bài học');
     if (drill[3] !== +choice) return drill[4];

@@ -1,4 +1,5 @@
 import type { Area, Hero, Family } from './build';
+import type { Calling } from './callings';
 import type { boarding, Point } from './shore';
 export const VERSION = 2;
 export const HZ = 60;
@@ -28,10 +29,15 @@ export type Pose = Point & {
   style: string;
   warn: number;
   radius: number;
+  /** Missing on a swordsman and on enemies. */
+  calling?: Calling;
 };
-export type Compact = [string, Kind, number, number, number, number, number, string, number, string, string, number, number];
+export type Compact = [
+  ...[string, Kind, number, number, number, number, number, string, number, string, string, number, number],
+  Calling?,
+];
 export function pack(a: Pose): Compact {
-  return [
+  const row: Compact = [
     a.id,
     a.kind,
     Math.round(a.x * 100),
@@ -46,12 +52,14 @@ export function pack(a: Pose): Compact {
     a.warn,
     a.radius,
   ];
+  if (a.calling && a.calling !== 'sword') row[13] = a.calling;
+  return row;
 }
-export function unpack([id, kind, x, z, face, hp, max, anim, until, name, style, warn, radius]: Compact): Pose {
-  return { id, kind, x: x / 100, z: z / 100, face: face / 100, hp, max, anim, until, name, style, warn, radius };
+export function unpack([id, kind, x, z, face, hp, max, anim, until, name, style, warn, radius, calling]: Compact): Pose {
+  return { id, kind, x: x / 100, z: z / 100, face: face / 100, hp, max, anim, until, name, style, warn, radius, calling };
 }
 export type Effect = Point & {
-  type: 'hit' | 'heal' | 'cast' | 'parry' | 'dash' | 'soul' | 'swing' | 'fall' | 'death' | 'bolt';
+  type: 'hit' | 'heal' | 'cast' | 'parry' | 'dash' | 'soul' | 'swing' | 'fall' | 'death' | 'bolt' | 'rush' | 'palm';
   to?: Point;
   amount?: number;
   family?: Family;
@@ -127,6 +135,9 @@ export type Frame = {
   cast: number;
   guard: boolean;
   still: number;
+  /** Ticks left to steer the third blow after a parry, and to answer whoever was dodged. */
+  turn?: number;
+  chase?: number;
   auto: boolean;
   dead: number;
   combat: boolean;
