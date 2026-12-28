@@ -218,20 +218,21 @@ Tính năng `account` cho người chơi đăng nhập mà chưa cần kiếm s�
 
 - **Bật** bằng cách ghi đúng tên trong `WORLD_FEATURES`, ví dụ `realm,classes,account`. Giá trị `all` không gồm `account`, muốn đủ thì ghi `all,account`. Tên này không nằm trong nhân vật nên `WORLD_PREVIEW_IDS` không giới hạn được. Cần có đăng nhập Google thì mới có ích.
 - **Tắt** thì trang và câu trả lời của máy chủ như trước. Phiên của tài khoản chưa có kiếm sĩ nằm chờ, bật lại thì dùng tiếp nếu chưa quá 30 ngày. Mã khôi phục vẫn giữ nhưng không nhập được. Ba ngày chờ sau khi dùng mã vẫn tính, và chủ cũ vẫn đăng nhập để lấy lại được.
-- **CSDL lên phiên bản 6** ngay lần khởi động đầu, dù tắt hay bật. Năm bảng mới, không sửa bảng cũ:
+- **CSDL lên phiên bản 6** ngay lần khởi động đầu, dù tắt hay bật. Sáu bảng mới, không sửa bảng cũ:
 
 | Bảng | Giữ gì |
 | --- | --- |
-| `world_account` | Mỗi danh tính một dòng. `fighter` là UUID kiếm sĩ, trống khi chưa có. `moved` là lần gần nhất tài khoản đổi chủ. `former_issuer` và `former_subject` là danh tính còn đăng nhập để lấy lại được, tự xóa sau ba ngày. `ousted_issuer` và `ousted_subject` là danh tính vừa phải trả lại, giữ 30 ngày cho [lệnh trao lại](#tranh-chap). |
+| `world_account` | Mỗi danh tính một dòng. `fighter` là UUID kiếm sĩ, trống khi chưa có. `moved` là lần gần nhất tài khoản đổi chủ. `former_issuer` và `former_subject` là danh tính còn đăng nhập để lấy lại được, tự xóa sau ba ngày. |
 | `world_account_device`, `world_account_access` | Phiên và nhật ký truy cập **khi chưa có kiếm sĩ**. Có kiếm sĩ thì chuyển ngay sang `world_device` và `world_access`. |
 | `world_account_code` | Mã khôi phục còn dùng được, chỉ ở dạng băm. Dùng xong là xóa. `kept` là bộ người chơi đã bấm **Đã lưu**, bộ khác tự xóa sau một giờ. |
 | `world_account_ended` | Bản băm của các phiên bị kết thúc khi tài khoản đổi chủ, để máy cũ biết lý do. Tự xóa sau ba ngày. |
+| `world_account_ousted` | Mỗi danh tính đã phải trả lại tài khoản một dòng, cho [lệnh trao lại](#tranh-chap). `ousted_at` là lúc họ phải trả, và chỉ lúc đó được tính: tự xóa sau 30 ngày, dù tài khoản có đổi chủ thêm bao nhiêu lần. Kiếm sĩ đang chờ xóa thì giữ tới khi xóa xong. |
 
 - `world_identity` vẫn quyết định ai giữ kiếm sĩ nào. **Quay lại bản cũ** thì mọi kiếm sĩ, phiên và liên kết vẫn chạy, kể cả người vừa lấy lại tài khoản bằng mã. Người chưa có kiếm sĩ phải tạo kiếm sĩ như trước. Bản cũ **không biết** [ba ngày chờ sau khi dùng mã](#ma-khoi-phuc): chỉ chợ còn khóa, còn quyền hỗ trợ, mọi việc của bang và xóa kiếm sĩ thì mở, và chủ cũ không tự lấy lại được. Trước khi quay lại, xem còn ai trong ba ngày đó không: `SELECT fighter, moved FROM world_account WHERE moved > now() - interval '3 days';`
 - Mỗi lần khởi động, bản mới tự khớp `world_account` theo `world_identity`: thêm người bản cũ vừa liên kết, xóa tài khoản và mã của người bản cũ vừa xóa. **Bản cũ không xóa các bảng mới.** Nếu ở hẳn với bản cũ thì xóa tay sau khi sao lưu, để không giữ danh tính của người đã xin xóa:
 
 ```sql
-DROP TABLE world_account_access, world_account_code, world_account_device, world_account_ended, world_account;
+DROP TABLE world_account_access, world_account_code, world_account_device, world_account_ended, world_account_ousted, world_account;
 ```
 
 - Khi bật, mỗi lần mở trang sẽ gia hạn phiên thêm 30 ngày và cookie thêm 180 ngày, không cần bấm **Tiếp tục**. Tối đa mỗi giờ ghi một lần.
@@ -283,7 +284,7 @@ KUBE_CONTEXT=alandev bash scripts/k3s.sh google <tệp JSON>
 **Hai người cùng nhận một tài khoản.** Người vừa bị lấy lại tài khoản báo số đối soát trên màn hình của họ. Hoặc họ đã dùng mã lấy cắp và chủ thật vừa lấy lại, hoặc họ là chủ thật và kẻ chiếm tài khoản Google vừa lấy lại. Phân xử trong ba ngày chờ, vì lúc đó chưa ai bán, góp hay xóa được gì.
 
 1. Bảo họ thử lấy lại tài khoản Google cũ ở trang khôi phục của Google trước. Được thì họ đăng nhập như thường, không cần làm gì thêm.
-2. Đọc nhật ký bằng số đối soát. Lệnh này chỉ đọc. Mỗi dòng có giờ UTC, tám ký tự đầu của mã thiết bị và việc đã làm. Dòng cuối là tình trạng hiện tại.
+2. Đọc nhật ký bằng số đối soát. Lệnh này chỉ đọc. Mỗi dòng có giờ UTC, tám ký tự đầu của mã thiết bị và việc đã làm. Sau đó là tình trạng hiện tại, rồi mỗi người có thể nhận lại một dòng.
 
 ```sh
 kubectl -n indie-game-libraries exec deploy/soul-stealer-rpg-world -c world -- node world.mjs --account 3f2a9c1b
@@ -307,7 +308,7 @@ kubectl -n indie-game-libraries rollout restart deployment/soul-stealer-rpg-worl
 
 7. Dặn người nhận đăng nhập bằng đúng tài khoản Google đã chọn khi nhập mã, và tạo bộ mã mới khi hết ba ngày.
 
-Lệnh chỉ trao cho danh tính đã giữ tài khoản ngay trước lần lấy lại cuối cùng, không chọn được ai khác. Người đó đã có lúc đưa ra một mã đúng. Lệnh từ chối khi tài khoản chưa có lần lấy lại nào, khi đã quá 30 ngày, hoặc khi người đó đã có kiếm sĩ khác. Khi trao, mọi phiên kết thúc, mọi mã bị hủy và ba ngày chờ tính lại từ đầu. Đó cũng là thời gian chờ có báo trước: màn hình của người vừa mất tài khoản ghi giờ, hạn chót và số đối soát. Nếu họ cho thấy đã trao nhầm thì chạy lại đúng lệnh đó để trả về.
+Lệnh chỉ trao cho người đã phải trả lại tài khoản này trong 30 ngày qua, không chọn được ai khác. Người đó đã có lúc đưa ra một mã đúng. Kẻ chiếm tài khoản tạo mã mới hay chuyển sang danh tính khác cũng không làm mất dấu họ. Có hơn một người như vậy thì lệnh từ chối và đòi chọn: thêm tám ký tự của người đó, như `--account` ghi, vào cuối lệnh. So giờ ghi ở đó với lời kể của người báo. Lệnh cũng từ chối khi người đó đã có kiếm sĩ khác. Khi trao, mọi phiên kết thúc, mọi mã bị hủy, yêu cầu xóa kiếm sĩ đang chờ được rút và ba ngày chờ tính lại từ đầu. Đó cũng là thời gian chờ có báo trước: màn hình của người vừa mất tài khoản ghi giờ, hạn chót và số đối soát. Nếu họ cho thấy đã trao nhầm thì chạy lại đúng lệnh đó để trả về.
 
 Trên máy phát triển, đặt `WORLD_DB` rồi thay `node world.mjs` bằng `node artifacts/world/main.mjs`.
 

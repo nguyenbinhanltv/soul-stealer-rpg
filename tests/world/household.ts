@@ -21,6 +21,7 @@ export const lodge = (
 /** As if the account had changed hands that much earlier. Only the database knows. */
 export const earlier = async (pg: pg.Client, time: string) => {
   await pg.query('UPDATE world_account SET moved=moved-$1::interval', [time]);
+  await pg.query('UPDATE world_account_ousted SET ousted_at=ousted_at-$1::interval', [time]);
   await pg.query('UPDATE world_identity SET created=created-$1::interval', [time]);
 };
 export const rows = async (pg: pg.Client, sql: string) => (await pg.query(sql)).rows;

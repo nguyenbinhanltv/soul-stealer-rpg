@@ -28,7 +28,7 @@ export const ownSchema = `
 CREATE TABLE IF NOT EXISTS world_account(
   id uuid PRIMARY KEY, issuer text NOT NULL, subject text NOT NULL, fighter uuid UNIQUE REFERENCES world_character(id),
   created timestamptz NOT NULL DEFAULT now(), moved timestamptz, former_issuer text, former_subject text,
-  ousted_issuer text, ousted_subject text, UNIQUE(issuer,subject)
+  UNIQUE(issuer,subject)
 );
 CREATE INDEX IF NOT EXISTS world_account_formers ON world_account(former_subject) WHERE former_subject IS NOT NULL;
 CREATE TABLE IF NOT EXISTS world_account_device(
@@ -42,6 +42,10 @@ CREATE TABLE IF NOT EXISTS world_account_code(
   batch uuid NOT NULL, kept boolean NOT NULL DEFAULT false, created timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS world_account_codes ON world_account_code(account);
+CREATE TABLE IF NOT EXISTS world_account_ousted(
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), account uuid NOT NULL REFERENCES world_account(id) ON DELETE CASCADE,
+  issuer text NOT NULL, subject text NOT NULL, ousted_at timestamptz NOT NULL DEFAULT now(), UNIQUE(account,issuer,subject)
+);
 CREATE TABLE IF NOT EXISTS world_account_ended(
   session_hash text PRIMARY KEY, account uuid NOT NULL REFERENCES world_account(id) ON DELETE CASCADE
 );
@@ -58,8 +62,14 @@ CREATE INDEX IF NOT EXISTS world_account_accesses ON world_account_access(accoun
 export const undoDays = 3;
 export const lately = (account: string) => `coalesce(${account}.moved>now()-interval '${undoDays} days',false)`;
 const until = (account: string) => ms(`${account}.moved+interval '${undoDays} days'`);
-/** Whoever had to give an account back stays known for so long, because only an operator can still hand it to them. */
+/** Whoever had to give an account back stays known for so long, because only an operator can still hand it to them. That
+ * time is counted from the moment they had to, and whatever happens to the account afterwards changes nothing about it: with
+ * new codes and more accounts at the provider a thief could otherwise make the owner forgotten. Nor can they end it by
+ * erasing the fighter. That takes as many days again, and until it is done there is somebody to give back. */
 export const oustedDays = 30;
+/** For `o` who had to give `a` back. */
+export const knownOusted = `(o.ousted_at>now()-interval '${oustedDays} days'
+ OR EXISTS (SELECT 1 FROM world_character c WHERE c.id=a.fighter AND c.erase_at IS NOT NULL))`;
 /** A set of codes that nobody has said to have kept is good for an hour, or it could lie about for ever without its owner
  * knowing of it. */
 const fresh = (code: string) => `${code}.created>now()-interval '1 hour'`;
@@ -285,8 +295,7 @@ async function move(db: Client, account: Moving, to: Identity, former?: Identity
   // Whoever adds something to an account has to bring the two together here.
   await db.query('DELETE FROM world_account WHERE issuer=$1 AND subject=$2 AND id<>$3', [to.issuer, to.subject, id]);
   await db.query(
-    `UPDATE world_account SET issuer=$2,subject=$3,former_issuer=$4,former_subject=$5,ousted_issuer=NULL,ousted_subject=NULL,
-     moved=now() WHERE id=$1`,
+    'UPDATE world_account SET issuer=$2,subject=$3,former_issuer=$4,former_subject=$5,moved=now() WHERE id=$1',
     [id, to.issuer, to.subject, former?.issuer, former?.subject],
   );
   // The link counts as new, so trading waits three days again. With a stolen code nothing can be carried off at once.
@@ -314,11 +323,16 @@ async function move(db: Client, account: Moving, to: Identity, former?: Identity
 export async function settle(db: Client, account: Moving, to: Identity) {
   const fighter = await move(db, account, to);
   await db.query('DELETE FROM world_account_code WHERE account=$1', [account.id]);
-  await db.query('UPDATE world_account SET ousted_issuer=$2,ousted_subject=$3 WHERE id=$1', [
+  await db.query('DELETE FROM world_account_ousted WHERE account=$1 AND issuer=$2 AND subject=$3', [
     account.id,
-    account.issuer,
-    account.subject,
+    to.issuer,
+    to.subject,
   ]);
+  await db.query(
+    `INSERT INTO world_account_ousted(account,issuer,subject) VALUES ($1,$2,$3)
+     ON CONFLICT(account,issuer,subject) DO UPDATE SET ousted_at=now()`,
+    [account.id, account.issuer, account.subject],
+  );
   return fighter;
 }
 /** For somebody who can no longer sign in where they used to. The code says which account, `who` is what they have just
@@ -397,15 +411,13 @@ export async function tidyAccounts(db: Client) {
   await db.query(
     `UPDATE world_account a SET former_issuer=NULL,former_subject=NULL WHERE former_subject IS NOT NULL AND NOT ${lately('a')}`,
   );
-  await db.query(
-    `UPDATE world_account SET ousted_issuer=NULL,ousted_subject=NULL
-     WHERE ousted_subject IS NOT NULL AND moved<=now()-interval '${oustedDays} days'`,
-  );
+  await db.query(`DELETE FROM world_account_ousted o USING world_account a WHERE a.id=o.account AND NOT ${knownOusted}`);
 }
 /** Whether what this fighter has could still be somebody else's. */
 export const unsettled = async (db: Client, fighter: string) =>
   !!(await db.query(`SELECT 1 FROM world_account a WHERE fighter=$1 AND ${lately('a')}`, [fighter])).rowCount;
-/** Deletes an account that never had a fighter, with its sessions, codes and log. One with a fighter goes with them. */
+/** Deletes an account that never had a fighter, with its sessions, codes and log. One with a fighter goes with them. It does
+ * not matter who had to give it back: nothing is left in it that signing in would not make again. */
 export async function closeAccount(db: Client, token: string) {
   const me = await holder(db, token);
   requireRule(me && !me.fighter, 'Tài khoản vừa thay đổi. Hãy tải lại trang.');

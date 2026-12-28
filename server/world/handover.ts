@@ -2,33 +2,41 @@
  * For the operator, when the one who has just signed in to take an account back may not be its owner. Also while the
  * world runs. `ref` is what the page of whoever was put out shows.
  *
- *   node world.mjs --account <ref>     what is known of the account, and its log
- *   node world.mjs --hand-over <ref>   gives it back to whoever had it before it was taken back
+ *   node world.mjs --account <ref>            what is known of the account, its log and who was put out
+ *   node world.mjs --hand-over <ref> [who]    gives it back to one of those, named only where there is more than one
  */
 import pg from 'pg';
 import { requireRule } from '../../src/world/rules';
-import { identityOwner, lately, note, settle, undoDays, type Identity } from './accounts';
+import { keepHero } from './erase';
+import { identityOwner, knownOusted, lately, note, settle, undoDays, type Identity } from './accounts';
 
+type Ousted = Identity & { id: string; at: Date };
 type Disputed = Identity & {
   id: string;
   fighter: string | null;
   at: number | null;
   until: Date | null;
   codes: number;
-  ousted: Identity | null;
+  ousted: Ousted[];
 };
-async function find(db: pg.Client, ref: string) {
-  requireRule(/^[0-9a-f]{8}$/i.test(ref), 'give the eight signs that the page shows');
+const signs = /^[0-9a-f]{8}$/i;
+async function find(db: pg.Client, ref: string): Promise<Disputed> {
+  requireRule(signs.test(ref), 'give the eight signs that the page shows');
   const { rows } = await db.query<Disputed>(
     `SELECT id,issuer,subject,fighter,floor(extract(epoch from moved)*1000)::float8 AS at,
       CASE WHEN ${lately('a')} THEN moved+interval '${undoDays} days' END AS until,
-      (SELECT count(*)::int FROM world_account_code c WHERE c.account=a.id AND kept) AS codes,
-      CASE WHEN ousted_subject IS NOT NULL THEN jsonb_build_object('issuer',ousted_issuer,'subject',ousted_subject) END AS ousted
+      (SELECT count(*)::int FROM world_account_code c WHERE c.account=a.id AND kept) AS codes
      FROM world_account a WHERE left(id::text,8)=lower($1)`,
     [ref],
   );
   requireRule(rows.length === 1, rows.length ? 'more than one account has this number' : 'no account has this number');
-  return rows[0];
+  // Whoever got it back with a code meanwhile has it already.
+  const { rows: ousted } = await db.query<Ousted>(
+    `SELECT o.id,o.issuer,o.subject,o.ousted_at AS at FROM world_account_ousted o JOIN world_account a ON a.id=o.account
+     WHERE a.id=$1 AND ${knownOusted} AND (o.issuer,o.subject)<>(a.issuer,a.subject) ORDER BY o.ousted_at`,
+    [rows[0].id],
+  );
+  return { ...rows[0], ousted };
 }
 /** Who signed in from where and when, as far as it is kept. Devices are named by the start of their code. */
 export async function inspect(db: pg.Client, ref: string) {
@@ -44,31 +52,39 @@ export async function inspect(db: pg.Client, ref: string) {
       a.fighter ? 'fighter ' + a.fighter : 'no fighter',
       a.codes + ' codes',
       a.until ? 'closed until ' + a.until.toISOString() : 'open',
-      a.ousted ? 'can be handed over' : 'nobody to hand it over to',
     ].join(', '),
+    ...(a.ousted.length
+      ? a.ousted.map((o) => 'can be handed over to ' + o.id.slice(0, 8) + ', put out ' + o.at.toISOString())
+      : ['nobody to hand it over to']),
   ];
 }
-/** Only the one who had to give it back can get it, whoever asks for them. They have shown a good code before that, and
- * nobody else is known. It counts as a take-back in every other way, so the same order brings a mistake back. */
-export async function handOver(db: pg.Client, ref: string) {
+/** Only one who had to give it back can get it, whoever asks for them. They have shown a good code before that, and nobody
+ * else is known. It counts as a take-back in every other way, so the same order brings a mistake back. */
+export async function handOver(db: pg.Client, ref: string, who?: string) {
   const a = await find(db, ref);
-  requireRule(a.ousted, 'nobody had to give this account back lately');
+  requireRule(a.ousted.length, 'nobody had to give this account back lately');
+  requireRule(who === undefined || signs.test(who), 'give the eight signs that --account shows');
+  const [to, other] = a.ousted.filter((o) => !who || o.id.startsWith(who.toLowerCase()));
+  requireRule(to, 'nobody with this number had to give it back');
+  requireRule(!other, 'more than one had to give it back. Name one as well, as --account shows them');
   const { rowCount } = await db.query(`SELECT 1 FROM world_account a WHERE issuer=$1 AND subject=$2 AND ${lately('a')}`, [
-    a.ousted.issuer,
-    a.ousted.subject,
+    to.issuer,
+    to.subject,
   ]);
-  requireRule(!rowCount && !(await identityOwner(db, a.ousted)), 'whoever would get it has another fighter or account by now');
-  const fighter = await settle(db, a, a.ousted);
+  requireRule(!rowCount && !(await identityOwner(db, to)), 'whoever would get it has another fighter or account by now');
+  const fighter = await settle(db, a, to);
+  // Whoever wished them to be erased is out now. The owner may not have signed in before it is due.
+  if (fighter) await keepHero(db, fighter);
   await note(db, { id: a.id, fighter }, null, 'handover');
-  return ['handed over, every session is over and every code void. Restart the world to end a game that is still open'];
+  return ['handed over, every code is void and every session over. Restart the world to end a game that is still open'];
 }
-export async function operate([order, ref = '']: string[], url = process.env.WORLD_DB) {
+export async function operate([order, ref = '', who]: string[], url = process.env.WORLD_DB) {
   if (!url) throw Error('Set WORLD_DB');
   const db = new pg.Client({ connectionString: url, connectionTimeoutMillis: 5000, statement_timeout: 5000 });
   await db.connect();
   try {
     await db.query('BEGIN');
-    const said = await (order === '--hand-over' ? handOver : inspect)(db, ref);
+    const said = await (order === '--hand-over' ? handOver(db, ref, who) : inspect(db, ref));
     await db.query('COMMIT');
     return said;
   } finally {

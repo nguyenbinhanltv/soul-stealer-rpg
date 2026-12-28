@@ -570,7 +570,7 @@ const former = {
     await pg.query('DELETE FROM world_access WHERE owner=$1', [id]);
   },
 };
-const own = ['world_account_access', 'world_account_code', 'world_account_device', 'world_account_ended', 'world_account'];
+const own = [...['access', 'code', 'device', 'ended', 'ousted'].map((k) => 'world_account_' + k), 'world_account'];
 it.skipIf(!url)('fills the accounts of a database from before without touching anything else', () =>
   isolated(async (current, reopen, pg) => {
     const guest = await current().create('Khách'),

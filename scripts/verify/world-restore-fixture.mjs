@@ -40,6 +40,7 @@ function checkFixture(tables) {
   );
   assert.deepEqual(accounts.map((a) => a.former_subject).sort(), ['before', null]);
   assert.deepEqual(tables.world_account_ended.map((row) => JSON.parse(row).session_hash), ['disabled']);
+  assert.deepEqual(tables.world_account_ousted.map((row) => JSON.parse(row).subject), ['out']);
   return person.id;
 }
 

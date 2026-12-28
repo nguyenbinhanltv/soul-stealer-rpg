@@ -223,12 +223,17 @@ it.skipIf(!url)('takes the wish of a thief to close a guild back with the accoun
   }),
   60000,
 );
+/** Where the test keeps its tables, for a connection beside the one of the world. */
+async function beside(pg: pg.Client) {
+  const [{ schema }] = await rows(pg, 'SELECT current_schema() AS schema');
+  const dsn = new URL(url!);
+  dsn.searchParams.set('options', '-c search_path=' + schema);
+  return dsn;
+}
 it.skipIf(!url)('hands an account over with the orders that the operator reads in the guide', () =>
   lodge(async (t, pg, current) => {
-    const store = current();
-    const [{ schema }] = await rows(pg, 'SELECT current_schema() AS schema');
-    const dsn = new URL(url!);
-    dsn.searchParams.set('options', '-c search_path=' + schema);
+    const store = current(),
+      dsn = await beside(pg);
     const guide = readFileSync('docs/mmorpg/operations.md', 'utf8');
     /** Exactly what stands there behind `node world.mjs`, with the number of this account in place of the example. */
     const order = (name: string, ref: string) => {
@@ -251,7 +256,10 @@ it.skipIf(!url)('hands an account over with the orders that the operator reads i
 
     const log = await order('--account', told.ref);
     expect(log.map((l) => l.split('  ')[2]).filter(Boolean)).toEqual(expect.arrayContaining(['codes', 'recover', 'undo']));
-    expect(log.at(-1)).toMatch(/^fighter [0-9a-f-]{36}, 0 codes, closed until .+, can be handed over$/);
+    expect(log.slice(-2)).toEqual([
+      expect.stringMatching(/^fighter [0-9a-f-]{36}, 0 codes, closed until \S+$/),
+      expect.stringMatching(/^can be handed over to [0-9a-f]{8}, put out \S+$/),
+    ]);
     // The log names nobody, and reading it changes nothing.
     expect(log.join()).not.toMatch(/river|fresh|Miên/);
     expect(await held(pg)).toEqual([{ subject: 'brook' }, { subject: 'river' }]);
@@ -281,15 +289,116 @@ it.skipIf(!url)('hands an account over with the orders that the operator reads i
     await expect(order('--hand-over', ref)).rejects.toThrow('another fighter');
     await earlier(pg, '29 days');
     await minute(store);
-    expect((await order('--account', ref)).at(-1)).toMatch(/ open, can be handed over$/);
+    expect((await order('--account', ref)).slice(-2)).toEqual([
+      expect.stringMatching(/ codes, open$/),
+      expect.stringMatching(/^can be handed over/),
+    ]);
     await earlier(pg, '1 day');
     await minute(store);
-    expect(JSON.stringify(await rows(pg, 'SELECT * FROM world_account WHERE ousted_subject IS NOT NULL'))).toBe('[]');
+    expect(await rows(pg, 'SELECT * FROM world_account_ousted')).toEqual([]);
+    expect((await order('--account', ref)).at(-1)).toBe('nobody to hand it over to');
     await expect(order('--hand-over', ref)).rejects.toThrow('nobody had to give');
     for (const wrong of ['', 'zzzzzzzz', ref + '0', "' OR ''='", '%'])
       await expect(operate(['--hand-over', wrong], dsn.href)).rejects.toThrow('eight signs');
     await expect(operate(['--account', '00000000'], dsn.href)).rejects.toThrow('no account');
     expect(await held(pg)).toEqual([{ subject: 'brook' }, { subject: 'fresh' }, { subject: 'river' }]);
+  }),
+  60000,
+);
+it.skipIf(!url)('still knows the owner when a thief moves the account on and on', () =>
+  lodge(async (t, pg, current) => {
+    const dsn = (await beside(pg)).href;
+    // `robber` has the Google account of the owner, who has only the codes and comes with another account.
+    const { owner: robber, codes } = await household(t, pg);
+    const [owner, helper] = [t.browser(), t.browser()];
+    await take(owner, 'fresh', codes[0]);
+    await robber.prove('signin', 'river');
+    await robber.post({ action: 'confirm' });
+    const { ref } = (await owner.read()).moved;
+    // Three days later: codes of their own, one of them used with a third account, and that one put out as well.
+    await earlier(pg, '3 days');
+    const next = await robber.codes();
+    await take(helper, 'third', next[0]);
+    expect(await rows(pg, 'SELECT subject FROM world_account_ousted')).toEqual([{ subject: 'fresh' }]);
+    await operate(['--hand-over', ref], dsn);
+    expect(await held(pg)).toEqual([{ subject: 'fresh' }]);
+    await operate(['--hand-over', ref], dsn);
+    expect(await held(pg)).toEqual([{ subject: 'third' }]);
+    await robber.prove('signin', 'river');
+    // Handed over is handed over. Signing in where it was before leads to nothing.
+    expect((await robber.read()).pending).toEqual({});
+
+    // The other way: they come back with that Google account. Now two are out, and the operator has to say which.
+    const [first] = await rows(pg, 'SELECT id,ousted_at FROM world_account_ousted');
+    await earlier(pg, '3 days');
+    await helper.signIn('third');
+    const [again] = await helper.codes();
+    await take(robber, 'river', again);
+    await helper.prove('signin', 'third');
+    await helper.post({ action: 'confirm' });
+    const out = (await operate(['--account', ref], dsn)).filter((l) => l.startsWith('can be'));
+    expect(out).toHaveLength(2);
+    // The moment stands on the page of whoever was put out, and does not move with the account.
+    const who = first.id.slice(0, 8),
+      was = new Date(+first.ousted_at - 3 * day).toISOString();
+    expect(out[0]).toBe('can be handed over to ' + who + ', put out ' + was);
+    await expect(operate(['--hand-over', ref], dsn)).rejects.toThrow('more than one');
+    await expect(operate(['--hand-over', ref, '00000000'], dsn)).rejects.toThrow('nobody with this number');
+    await expect(operate(['--hand-over', ref, '%'], dsn)).rejects.toThrow('eight signs');
+    expect(await held(pg)).toEqual([{ subject: 'third' }]);
+    await operate(['--hand-over', ref, who.toUpperCase()], dsn);
+    expect(await held(pg)).toEqual([{ subject: 'fresh' }]);
+
+    // Thirty days from when they were put out, each on their own. Nobody is told apart by when it was moved last.
+    const left = async () => (await rows(pg, 'SELECT subject FROM world_account_ousted ORDER BY subject')).map((r) => r.subject);
+    expect(await left()).toEqual(['river', 'third']);
+    await pg.query("UPDATE world_account_ousted SET ousted_at=now()-interval '29 days 23 hours' WHERE subject='river'");
+    await minute(current());
+    expect(await left()).toEqual(['river', 'third']);
+    await pg.query("UPDATE world_account_ousted SET ousted_at=now()-interval '30 days' WHERE subject='river'");
+    // Also before anybody has cleaned up.
+    expect((await operate(['--account', ref], dsn)).filter((l) => l.startsWith('can be'))).toHaveLength(1);
+    await minute(current());
+    expect(await left()).toEqual(['third']);
+  }),
+  60000,
+);
+it.skipIf(!url)('can hand over a fighter who waits to be erased, for as long as there is one', () =>
+  lodge(async (t, pg, current) => {
+    const dsn = (await beside(pg)).href;
+    const { owner: robber, codes } = await household(t, pg);
+    const owner = t.browser();
+    await take(owner, 'fresh', codes[0]);
+    await robber.prove('signin', 'river');
+    await robber.post({ action: 'confirm' });
+    const { ref } = (await owner.read()).moved;
+    await earlier(pg, '29 days');
+    await robber.post({ action: 'logout' });
+    await robber.signIn('river');
+    // It goes through the sign-in once more, and then takes thirty days.
+    await robber.prove('erase', 'river');
+    expect(await robber.post({ action: 'erase' })).toMatchObject({ status: 200, leaving: expect.any(Number) });
+    const waits = (days: number) => pg.query("UPDATE world_character SET erase_at=now()+$1*interval '1 day'", [days]);
+    await waits(1);
+    await earlier(pg, '29 days');
+    await minute(current());
+    expect((await operate(['--account', ref], dsn)).at(-1)).toMatch(/^can be handed over/);
+    // It was not the owner who wished that, and they may not sign in before it is due.
+    await operate(['--hand-over', ref], dsn);
+    expect(await rows(pg, 'SELECT erase_at FROM world_character')).toEqual([{ erase_at: null }]);
+    expect(await kinds(pg)).toContain('keep');
+    const back = await owner.signIn('fresh');
+    expect(back).toMatchObject({ ok: true });
+    expect(back.leaving).toBeFalsy();
+    // With nobody waiting for that it is counted in days again. Erased, nothing is left to hand over.
+    await earlier(pg, '31 days');
+    await minute(current());
+    expect(await rows(pg, 'SELECT subject FROM world_account_ousted')).toEqual([]);
+    await pg.query("INSERT INTO world_account_ousted(account,issuer,subject) SELECT id,issuer,'someone' FROM world_account");
+    await waits(0);
+    await minute(current());
+    for (const table of ['world_account', 'world_account_ousted']) expect(await rows(pg, 'SELECT * FROM ' + table)).toEqual([]);
+    await expect(operate(['--hand-over', ref], dsn)).rejects.toThrow('no account');
   }),
   60000,
 );
@@ -300,7 +409,7 @@ it.skipIf(!url)('forgets whoever had to give an account back when they are erase
     await take(thief, 'thief', codes[0]);
     await owner.prove('signin', 'river');
     await owner.post({ action: 'confirm' });
-    const left = async () => JSON.stringify(await rows(pg, 'SELECT * FROM world_account'));
+    const left = async () => JSON.stringify(await rows(pg, 'SELECT * FROM world_account_ousted'));
     expect(await left()).toContain('thief');
     await thief.signIn('thief', { ...fighter, name: 'Vân' });
     await pg.query("UPDATE world_character SET erase_at=now() WHERE hero->>'name'='Vân'");

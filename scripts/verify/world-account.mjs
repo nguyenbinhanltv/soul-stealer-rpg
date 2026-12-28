@@ -293,7 +293,7 @@ try {
   // Had it been the owner who lost out, the operator hands the account over, beside the running world.
   const log = operator('--account', ref.toUpperCase());
   assert.match(log, /  recover\n(.*\n)*.*  undo\n/);
-  assert.match(log, /0 codes, closed until .+, can be handed over$/);
+  assert.match(log, /0 codes, closed until \S+\ncan be handed over to [0-9a-f]{8}, put out \S+$/);
   assert.match(operator('--hand-over', ref), /^handed over/);
   await button('Đăng nhập · Làng Trúc').tap();
   await button('Chọn nhân vật này').tap();

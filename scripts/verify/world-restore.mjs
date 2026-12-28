@@ -51,7 +51,8 @@ const snapshot = async (db) => {
 const run = (db, argv, input = undefined) =>
   execFileSync('docker', ['exec', ...(input ? ['-i'] : []), db.container, ...argv], { input, maxBuffer: 64 * 1024 * 1024 });
 /** What an account is made of. Neither release changes any of it by being started. */
-const accounts = ['world_identity', 'world_account', ...['code', 'access', 'device', 'ended'].map((k) => 'world_account_' + k)];
+const parts = ['code', 'access', 'device', 'ended', 'ousted'];
+const accounts = ['world_identity', 'world_account', ...parts.map((k) => 'world_account_' + k)];
 const since = (start) => Math.round(performance.now() - start);
 const summary = {};
 let source, copy, server;
@@ -93,6 +94,7 @@ async function seed() {
     "update world_account set moved=now(),former_issuer='example',former_subject='before' where subject='tower'",
   );
   await sql("insert into world_account_ended(session_hash,account) select 'disabled',id from world_account where subject='tower'");
+  await sql("insert into world_account_ousted(account,issuer,subject) select id,'example','out' from world_account where subject='tower'");
   await sql("insert into world_account_access(account,kind) select id,'account' from world_account where fighter is null");
   await sql("UPDATE world_hall SET state=jsonb_set(state,'{exchange}',$1)", [{ issued: 50, fees: 0, deals: [], sales: [] }]);
   const actor = await server.connect(player);
