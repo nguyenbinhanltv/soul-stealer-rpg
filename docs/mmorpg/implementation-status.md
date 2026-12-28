@@ -1,60 +1,58 @@
 # Hồn Kiếm · Trạng thái triển khai thực tế
 
-Cập nhật 28/12/2026, nhánh `codex/world-accounts`. Đọc cùng [bàn giao](handoff.md) và [tiêu chí](expansion-delivery.md).
+Cập nhật 28/12/2026, nhánh `codex/world-open-criteria`, đã gộp ba lớp nhân vật từ `main`. Đọc cùng [bàn giao](handoff.md) và [tiêu chí](expansion-delivery.md).
 
-**Đã đối chiếu từng dòng tiêu chí.** 399 tiêu chí của E01–34, V01–06, T01–16 và phần giao diện được đối chiếu với mã và bài thử. Trước nhánh này 165 tiêu chí đạt, nay 293. Phần còn lại hoặc thiếu một mảnh, hoặc chưa có bài thử, hoặc cần người và thiết bị thật.
+**Đã đối chiếu từng dòng tiêu chí.** 399 tiêu chí của E01–34, V01–06, T01–16 và phần giao diện được đối chiếu với mã và bài thử. Trước nhánh này 290 tiêu chí đạt, nay 375. Bản trước của bảng ghi 293, đếm lại theo từng dòng thì đúng là 290. Trong 24 tiêu chí còn mở, 16 cần người, thiết bị hoặc nơi lưu bên ngoài, 1 chờ thử tải (E34), 7 chơi được nhưng còn thiếu phần ghi trong bảng dưới.
 
-| Nhóm | Trước | Nay | Tổng |
+| Nhóm | Trước nhánh này | Nay | Tổng |
 | --- | ---: | ---: | ---: |
-| E01–08 | 35 | 52 | 69 |
-| E09–14 | 35 | 52 | 64 |
-| E15–22 | 33 | 68 | 80 |
-| E23–34 | 33 | 64 | 85 |
-| V01–06 và giao diện | 29 | 57 | 101 |
+| E01–08 | 51 | 63 | 69 |
+| E09–14 | 52 | 60 | 64 |
+| E15–22 | 69 | 78 | 80 |
+| E23–34 | 61 | 77 | 85 |
+| V01–06 và giao diện | 57 | 97 | 101 |
 
 - **DONE**: mọi tiêu chí của mã đó đều có mã và bài thử.
 - **PARTIAL**: chơi được, còn thiếu phần ghi bên cạnh.
 - **BLOCKED**: cần người, thiết bị hoặc quyền bên ngoài.
 - **MISSING**: chưa làm.
 
-Bảng này chặt hơn bảng 27/12. E04, E05, E12–14 và E18 từng ghi DONE, nay về PARTIAL vì còn dòng chưa đủ.
-
 | Mã | Trạng thái | Còn thiếu |
 | --- | --- | --- |
-| E01 | PARTIAL | Bộ ảnh và thời gian khung hình gốc cho ba hồ sơ người chơi mẫu |
-| E02 | PARTIAL | Sao lưu định kỳ ngoài nút. Phục hồi trên cùng máy và quay lại bản đang chạy thật đã qua |
-| E03 | PARTIAL | So màn hình lúc tắt cờ với ảnh đã duyệt. Bài cắt mạng khi đang mở trang và gõ dở. Vài trang chưa khóa nút trong lúc gửi |
-| E04 | PARTIAL | Chứng nhận phá cảnh chưa ghi nơi phá cảnh |
-| E05 | PARTIAL | Ghim và thời lượng chưa theo sang máy khác. Tải lại trang làm bảng tổng kết đếm lại từ đầu |
-| E06 | PARTIAL | Ôn lại bài chỉ hiện lời nhắc, chưa cho tập lại |
-| E07 | PARTIAL | Chỉ tự đi tới điểm cố định, chưa đi tới người đang di chuyển |
-| E08 | PARTIAL | Nhịp 10 phút vẫn có 62% số buổi không có mốc mới. Chưa có người chơi thật |
-| E09 | BLOCKED | Client Google do chủ dự án tạo, rồi thử liên kết và thu hồi trên thiết bị thật. Xóa kiếm sĩ sau 30 ngày đã làm, qua với máy cấp danh tính giả lập |
+| E01 | DONE | Số đo và ảnh của ba hồ sơ mẫu nằm ở [phục hồi và số đo](expansion-recovery.md) |
+| E02 | BLOCKED | Sao lưu định kỳ ngoài nút, chủ dự án tự cài. Phục hồi trên cùng máy và quay lại bản đang chạy thật đã qua |
+| E03 | DONE | |
+| E04 | DONE | |
+| E05 | DONE | |
+| E06 | DONE | |
+| E07 | DONE | |
+| E08 | PARTIAL | Mô phỏng: 56% số buổi 10 phút không có mốc mới, chuỗi trống dài nhất 12 buổi. Vài dòng thông báo còn đè lên vùng cảnh báo trên màn nhỏ. Chưa có người chơi thật |
+| E09 | PARTIAL | Đăng nhập bằng Google thật đã chạy, chủ dự án thử ngày 28/12. Chưa có cách trao lại nhân vật cho người mất tài khoản Google, xem [các bước hiện có](operations.md#mat-tai-khoan) |
 | E10, E11 | DONE | |
-| E12 | PARTIAL | Thử khắc miễn phí ở hình nhân, nét mực riêng của +9. Giới hạn 12% và 10% mới được đo, chưa có bài báo lỗi khi vượt |
-| E13 | PARTIAL | Thời gian hồi chưa hiện ngay tại điểm thu hái |
-| E14 | PARTIAL | Yên thêu, chuông gió, khung đèn, khuôn Huyền chưa làm đổi hình dạng gì |
-| E15 | PARTIAL | Tư thế lên xuống ngựa riêng, màu yên của bậc 3, mẫu thú nhẹ hơn khi cảnh nặng |
-| E16 | PARTIAL | Cáo trúc chưa chỉ tới đồng đội đang gọi |
+| E12 | PARTIAL | Nhẹ chân không có lợi cho người chủ yếu đỡ đòn, chờ chủ dự án quyết định |
+| E13 | PARTIAL | Tiêu chí ghi chu kỳ khoảng 90 giây, kế hoạch và mã là 5 phút. Chờ chủ dự án xác nhận con số |
+| E14 | DONE | |
+| E15 | DONE | |
+| E16 | DONE | |
 | E17 | DONE | |
-| E18 | PARTIAL | Một chuyến tự săn bớt của người săn tay dưới 10%, hai chuyến có lúc tới 14%. Chưa đo với người thật |
+| E18 | PARTIAL | Mô phỏng: người săn tay giữ trung bình 98–100% số quái cạnh một hoặc hai chuyến tự săn. Chưa đo với người thật |
 | E19, E20 | DONE | Bot thắng cả năm trận bằng phím trong trình duyệt. Chưa có người chơi thử |
-| E21 | PARTIAL | Làn nước của Người đưa đò, đòn nước, lửa, băng của Chủ chuông. Huy hiệu mới là một dòng chữ |
-| E22 | PARTIAL | Lựa chọn "Giữ khuôn đúc" ở chương V chưa mở khuôn khắc |
-| E23 | PARTIAL | Người trực thật |
-| E24 | PARTIAL | Quyền riêng cho người mới vào, giờ hoạt động, xem bang của người gần. Kênh chữ chờ có người kiểm duyệt |
-| E25 | PARTIAL | Góp công bằng dẫn khách, bày đèn bằng tro kiếm |
-| E26 | PARTIAL | Mẫu trận thật đủ lớn. Bài thử cho báo cáo từ danh sách kết quả |
-| E27 | PARTIAL | Hiệp và người thay. Giữ chỗ khi vùng đông. Bài bốn cửa sổ đã qua nhưng ghi lịch hẹn thẳng vào CSDL |
+| E21 | PARTIAL | Hoàn tất với bốn người thật |
+| E22 | DONE | |
+| E23 | BLOCKED | Người trực thật |
+| E24 | BLOCKED | Kênh chữ, chờ có người kiểm duyệt |
+| E25 | DONE | |
+| E26 | PARTIAL | Mẫu trận thật đủ lớn |
+| E27 | DONE | Hiệp, người thay và giữ chỗ đã có. Chưa thử trên bốn thiết bị thật |
 | E28–30 | DONE | |
-| E31 | PARTIAL | Lịch đối soát hằng ngày và cảnh báo, cân đối từng loại hàng, bù hàng giao sai |
+| E31 | PARTIAL | Nơi nhận báo động do người vận hành chọn. Đối soát hằng ngày, cân đối từng loại hàng và bù hàng giao sai đã có |
 | E32 | BLOCKED | Người tự nguyện và máy thật |
 | E33 | BLOCKED | T14 dừng theo yêu cầu. T16 cần sao lưu ngoài nút |
 | E34 | MISSING | Phụ thuộc E33 đạt |
-| V01–03 | PARTIAL | Bài học mới là câu hỏi hai nút, chưa cầm bộ mượn. Chưa có bài đưa đèn qua trúc, đường học qua thợ Lâm và công tắc riêng từng môn |
-| V04 | PARTIAL | Người chơi thật. Đúng nhịp tay của người dạy đã diễn lại được |
-| V05 | PARTIAL | Bản trưng bày góp cho bang mới là một chữ sau tên |
-| V06 | PARTIAL | Bài thử tắt riêng hồi tưởng |
+| V01–03 | DONE | |
+| V04 | PARTIAL | Người chơi thật |
+| V05 | DONE | |
+| V06 | DONE | |
 
 ## Mới trong đợt này
 
@@ -108,15 +106,33 @@ Bảng này chặt hơn bảng 27/12. E04, E05, E12–14 và E18 từng ghi DONE
 | Nút Start của tay cầm | Ở màn xác nhận xóa, Start bấm thẳng nút xóa. Nay phải chọn đúng nút | `src/engine/input.ts` |
 | Màn xác nhận trên máy ngang | Chữ xác nhận tài khoản đè lên dòng phụ đề ở khổ 568×320 | `src/styles/world.css` |
 
+## Nhánh `codex/world-open-criteria`, 28/12
+
+| Phần | Nay | Tệp |
+| --- | --- | --- |
+| Bài học võ học | Bài học, biến thể, thế đã lưu và bài đưa đèn đều đánh bằng đòn thật với bộ mượn. Máy chủ chấm theo kết quả của luật | `server/world/scenes.ts`, `depth.ts` |
+| Rèn | Thử nét khắc miễn phí 30 giây. Khuôn vân, yên thêu, chuông gió, khung đèn đổi vẻ ngoài thật | `src/world/workshop.ts`, `src/render/worldFinery.ts` |
+| Đi cùng | Đi tới đồng đội đang di chuyển. Cáo trúc chỉ tới người vừa gọi | `src/world/navigation.ts`, `server/world/calls.ts` |
+| Ghim, độ dài buổi chơi, việc đang làm | Lưu cùng nhân vật, theo sang máy khác | `server/world/region.ts`, `src/ui/remember.ts` |
+| Nhà đèn | Tân binh, giờ thường có mặt, công dẫn đường, treo đèn bằng tro, kệ kỷ vật | `server/world/hall.ts` |
+| Tranh đèn | Hai hiệp năm phút, người thay, giữ chỗ khi vùng đông | `server/world/versus.ts`, `lanternWars.ts` |
+| Hầm | Hai luồng nước của Người đưa đò, nước, lửa, băng của Chủ chuông | `server/world/encounter.ts` |
+| Sổ kinh tế | Tự đối soát mỗi ngày, cân từng loại hàng, bù hàng giao sai qua hai người duyệt | `server/world/books.ts`, `goods.ts`, `parcels.ts` |
+| Tự săn | Để lại quái và bãi cho người vừa hạ bằng tay ở đó | `server/world/autoHunt.ts` |
+| Trang | Câu hỏi có giá nằm ở chân bảng, chỉ nút vừa bấm bị khóa, điều kiện thiếu có dấu riêng | `src/ui/parts/Confirm.tsx`, `src/ui/pending.ts` |
+| Ba lớp nhân vật | Mọi phần trên dùng đúng lớp, vũ khí và lời của Kiếm tu, Võ phu, Trận sư | `src/world/callings.ts`, `voice.ts` |
+
+CSDL lên phiên bản 5, thêm bảng `world_audit`.
+
 ## Mô phỏng một năm
 
 Bảng đủ bảy nhịp nằm ở [kết quả thử](expansion-playtest.md#nam). Đây là kết quả máy với giả định 15 quái/phút, không phải dữ liệu người chơi. So chuỗi buổi liền dài nhất không có mốc mới, trung vị / phân vị 90 của 20 lượt:
 
-| Nhịp mỗi ngày | Trước 27/12 | 27/12 | 28/12 | Buổi không có mốc mới, 28/12 |
-| --- | ---: | ---: | ---: | ---: |
-| 10 phút | 34 | 18 / 18 | 10 / 12 | 62% |
-| 20 phút | 23 | 18 / 20 | 9 / 10 | 53% |
-| 40 phút | 12 | 8 / 9 | 4 / 5 | 41% |
-| 60 phút | 9 | 6 / 7 | 3 / 4 | 28% |
+| Nhịp mỗi ngày | Trước 27/12 | 27/12 | 28/12 sáng | Nhánh này, dài nhất trong 20 lượt | Buổi không có mốc mới |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 10 phút | 34 | 18 / 18 | 10 / 12 | 12 | 56% |
+| 20 phút | 23 | 18 / 20 | 9 / 10 | 11 | 51% |
+| 40 phút | 12 | 8 / 9 | 4 / 5 | 5 | 39% |
+| 60 phút | 9 | 6 / 7 | 3 / 4 | 4 | 26% |
 
-Một trong 20 lượt ở nhịp 10 phút vẫn có chuỗi 18 buổi. Tro vẫn dư nhiều vào cuối năm ở nhịp 60 phút.
+Tro vẫn dư nhiều vào cuối năm ở nhịp 60 phút.

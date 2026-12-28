@@ -99,7 +99,18 @@ Tự săn trọn buổi vẫn cần có lúc người chơi tự qua bài và ch
 
 Lấy giá tro mỗi bước bằng 12 lần số tinh thạch. Mỗi mức vũ khí tăng 0,5% lực PvE, bùa tăng 1% HP tối đa từ chỉ số nền của bộ trước cường hóa. Tính trên nền một lần rồi làm tròn ở đầu ra theo luật chiến đấu hiện có. Trần +9 lần lượt là 4,5% và 9%. Không cộng thêm hệ số theo phẩm. Giữ nguyên lực cơ bản của Nhật kiếm, tốc của Vũ kiếm, Bùa lửa, Ngọc trai và tương tác bộ. Hiệu ứng tạm không trở thành nền cho lần tính sau. Khi giảm HP tối đa, chặn HP hiện còn ở trần mới. Không hồi máu bằng đổi bộ.
 
-**Ngưỡng cân bằng.** Cùng người, cùng bộ gốc và tuyến, nâng từ +0 lên +9 cả hai món đặt mục tiêu giảm thời gian hạ quái thường tối đa 12%, thời gian hạ boss tối đa 10%. Không áp hệ số này trong PvP. Lệch ngưỡng thì giảm hệ số hoặc sửa đặc tính tương tác trước khi tăng HP toàn bản đồ. Mỗi đặc tính có đánh đổi và nhóm loại trừ. Nét chưa khắc trên món đang đeo từ +3 được thử miễn phí 30 giây ở hình nhân, không lưu gì và dừng khi vào giao tranh, đổi bộ hoặc rời chỗ. Lần khắc đầu trên mỗi ô của một món đi kèm mốc, không tốn gì. Mỗi lần khắc lại sau đó tốn một bản khắc, hoặc 30 tro nếu không có bản khắc. Bỏ nét miễn phí. Chuyển giữa hai phương án đã lưu ở Linh miễn phí tại lò.
+**Ngưỡng cân bằng.** Cùng người, cùng bộ gốc và tuyến, nâng từ +0 lên +9 cả hai món đặt mục tiêu giảm thời gian hạ quái thường tối đa 12%, thời gian hạ boss tối đa 10%. Không áp hệ số này trong PvP. Lệch ngưỡng thì giảm hệ số hoặc sửa đặc tính tương tác trước khi tăng HP toàn bản đồ. Mỗi nét khắc chỉ được đổi thời gian hoặc máu mất tối đa một nửa ngưỡng chung, tức 6 điểm ở bãi thường và 5 điểm ở Thạch Vệ, và phải trả giá ở Thạch Vệ. `node scripts/verify/world-builds.mjs` báo lỗi khi vượt. Mỗi đặc tính có đánh đổi và nhóm loại trừ. Nét chưa khắc trên món đang đeo từ +3 được thử miễn phí 30 giây ở hình nhân, không lưu gì và dừng khi vào giao tranh, đổi bộ hoặc rời chỗ. Lần khắc đầu trên mỗi ô của một món đi kèm mốc, không tốn gì. Mỗi lần khắc lại sau đó tốn một bản khắc, hoặc 30 tro nếu không có bản khắc. Bỏ nét miễn phí. Chuyển giữa hai phương án đã lưu ở Linh miễn phí tại lò.
+
+Đo bằng bot ngày 28/12/2026 với Kiếm tu, hai gốc, bốn cặp kiếm và bùa, ở +3, +6, +9:
+
+| Nét khắc | Bãi thường | Thạch Vệ |
+| --- | --- | --- |
+| Lưỡi rộng | nhanh hơn 0,1–1,9% | chậm hơn 0,8–1,7% |
+| Nhẹ chân, người hay lướt, Phản Kiếm | đỡ mất 1,7–2,7 điểm máu | mất thêm 1,5–1,7 điểm |
+| Nhẹ chân, người hay lướt, Lướt Kiếm | đỡ mất 0,5–0,6 điểm máu | mất thêm 1,5–1,7 điểm |
+| Nhẹ chân, người chủ yếu đỡ đòn | mất thêm khoảng 0,7 điểm | mất thêm khoảng 1,3 điểm |
+
+Nhẹ chân không có lợi cho người chủ yếu đỡ đòn, dù theo nhánh nào. Chủ dự án cần quyết định để vậy hay đổi nét này. Chưa đo với Võ phu và Trận sư.
 
 **Tận dụng đồ cũ.** Bộ cơ bản cũ vẫn giữ đủ chỉ số ở +0. Món phụ cùng loại cần ba phôi và 90 tro sau khi sở hữu công thức. Tháo đồ dự phòng trả một phôi khóa nếu đã dùng ít nhất ba phôi, không trả nguyên liệu cao cấp. Đổi 10 tinh thạch dư lấy một phôi khóa sau khi đã có một món +9. Hiển thị cảnh báo chi phí cơ hội, không tự đổi. Không có vòng tháo rồi rèn tạo lãi hoặc cho điểm nghề vượt nguyên liệu đã thực tiêu.
 
@@ -145,7 +156,7 @@ Giữ tự chém F là hỗ trợ chiến đấu hiện có. Phân biệt với 
 - Tự săn tích tu vi theo giới hạn trên. Không tự hoàn thành nhịp phá cảnh, lập lời hẹn, chọn truyền thừa, chứng nhận bài hoặc đổi cảnh ở bia. Phần vượt ải được giữ nguyên. F chỉ giúp chém, giữ nguyên luật cũ. [Điều kiện của đòn tay](realm-progression.md#breakthrough) phân biệt hai nguồn này.
 - Chỉ lượt đã cấp XP mới đi qua bộ đếm tro, thông thạo và bảo đảm ấn thông thường. Tinh thạch tính từ XP thực nhận. Đồ từ chuyến tự săn luôn khóa. Tối đa một đơn vị nguyên liệu thường mỗi 5 phút hoạt động, tối đa tám đơn vị trong 24 giờ. Lưu nguồn ở từng chồng. Không cộng công nghề, công hướng dẫn, công chiến, đồng hoặc doanh số đơn hàng.
 - Từ lúc phát đòn đến khi cấp công, lưu cờ tự động vào phần tham gia của từng người trên từng mục tiêu. Chuyển tay phút cuối, ngắt mạng, đổi phiên hay lập tổ không rửa nguồn của phần thưởng cá nhân. Quyền thưởng người chơi tay khác không bị giảm vì có người auto ở gần.
-- Tự săn ưu tiên bãi trống. Khi người chơi tay đến, không giành mục tiêu chưa đánh, chọn bãi khác nếu không còn mục tiêu hợp lệ. Không chiếm chỗ qua lúc mất liên lạc vượt thời gian nối lại. Ghi thời gian chờ, số lần bỏ bãi và tỷ lệ giành quái, giảm số phiên tự săn đồng thời nếu ảnh hưởng người chơi tay. Bãi có người đang săn tay được nhường cho họ 75 giây kể từ lần giao tranh cuối, bằng một lượt hồi quái.
+- Tự săn ưu tiên bãi trống. Khi người chơi tay đến, không giành mục tiêu chưa đánh, chọn bãi khác nếu không còn mục tiêu hợp lệ. Không chiếm chỗ qua lúc mất liên lạc vượt thời gian nối lại. Ghi thời gian chờ, số lần bỏ bãi và tỷ lệ giành quái, giảm số phiên tự săn đồng thời nếu ảnh hưởng người chơi tay. Con quái một người vừa hạ bằng tay được để lại cho họ thêm 75 giây sau khi nó hồi, tức khoảng 150 giây sau lúc ngã. Hạ từ hai con trở lên ở một bãi thì cả bãi được để lại. Chỉ ai gây ít nhất một phần mười máu của con quái mới được tính, nên đi ngang hoặc đánh một đòn rồi bỏ không khóa được bãi. Quái do chính mình hạ không cản chuyến tự săn của mình. Chuyến về vì nhường bãi ghi lý do *Nhường bãi cho người khác*.
 
 | Cùng giả định 15 quái có công/phút, chỉ quái thường | XP | Tro kỳ vọng khi bắt đầu từ 0 mảnh | Điều cần đo |
 | --- | ---: | ---: | --- |
@@ -154,7 +165,7 @@ Giữ tự chém F là hỗ trợ chiến đấu hiện có. Phân biệt với 
 | 40 phút tự săn, 600 quái | 360 | 90 | Chạm hạn mức 24 giờ nếu liên tục đủ công |
 | 40 phút tay và một chuyến tự săn 20 phút | 780 | 195 | Đây là 60 phút chơi, chỉ 180 XP tính vào hạn mức |
 
-Bảng này chỉ tính quái thường nên số tro khác mô hình hỗn hợp ở mục 1. Mục tiêu là 45–65% XP/giờ so với tay ở cùng bãi, cùng võ cảnh, cùng ngày. Nếu tự săn trở thành việc bắt buộc mỗi ngày trong phản hồi người chơi, hạ phần thưởng tương lai hoặc điều chỉnh mục tiêu theo thời gian thực chơi. Nếu tự săn làm tăng thời gian chờ bãi của người chơi tay trên 10%, dừng mở thêm phiên. Không tự động cân bằng bằng cách giảm phần đã kiếm. Đo bằng bot trong vùng mô phỏng, 20 phút mỗi tuyến: tự săn đạt 52–59% tu vi so với tay ở năm tuyến, riêng Bãi trúc 4 và 5 đạt 44,5%. Cạnh một người tự săn, tay giữ 94–100% số quái. Cạnh hai người, thấp nhất 86%. Chưa đo với người chơi thật.
+Bảng này chỉ tính quái thường nên số tro khác mô hình hỗn hợp ở mục 1. Mục tiêu là 45–65% XP/giờ so với tay ở cùng bãi, cùng võ cảnh, cùng ngày. Nếu tự săn trở thành việc bắt buộc mỗi ngày trong phản hồi người chơi, hạ phần thưởng tương lai hoặc điều chỉnh mục tiêu theo thời gian thực chơi. Nếu tự săn làm tăng thời gian chờ bãi của người chơi tay trên 10%, dừng mở thêm phiên. Không tự động cân bằng bằng cách giảm phần đã kiếm. Đo bằng bot trong vùng mô phỏng, 20 phút mỗi tuyến: tự săn đạt 52–59% tu vi so với tay ở năm tuyến, riêng Bãi trúc 4 và 5 đạt 44,5%. Cạnh một hoặc hai chuyến tự săn cùng tuyến, tay giữ trung bình 98–100% số quái trên năm tuyến, lượt mô phỏng thấp nhất 92%. Chưa đo với người chơi thật.
 
 <a id="market"></a>
 ## 5. Kinh tế giữa người chơi

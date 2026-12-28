@@ -43,7 +43,7 @@ Nhánh `codex/mmorpg-realms` vào `main` ở `7f2c70e`, `codex/mmorpg-depth` và
 
 **Luật đổi, cần biết khi chơi**
 
-1. Tự săn nhường bãi cho người đang săn tay ở đó 75 giây kể từ lần giao tranh cuối. Đi chung trọn tuyến với người săn tay thì chuyến tự săn gần như không được gì.
+1. Tự săn để lại quái cho người vừa hạ bằng tay ở đó khoảng 150 giây, hạ từ hai con trở lên thì để lại cả bãi. Đi chung trọn tuyến với người săn tay thì chuyến tự săn gần như không được gì.
 2. Khách chưa liên kết giữ nhân vật 180 ngày, trước là 30 ngày.
 3. Chương II cần đỡ chuẩn hoặc né đúng hai đòn sau khi chọn điều muốn dạy.
 4. Hai điểm trúc trên Băng Hồ chưa tính vào đơn thợ. Bản trước chỉ biết tám điểm, tính vào thì không quay lại bản đó được. Bỏ giới hạn `orderPoints` khi bản trước cũng đã biết mười điểm.
