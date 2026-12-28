@@ -81,6 +81,9 @@ export function losses(before: Hero, after: Hero) {
   if (a.gear.wide && !b.gear.wide) lost.push('nét Lưỡi rộng');
   if (a.gear.light && !b.gear.light) lost.push('nét Nhẹ chân');
   for (const { old } of changedRelics(before, after)) if (old) lost.push(relics[old].name);
+  // Another class can be worth less with more of everything.
+  const less = strength(before).total - strength(after).total;
+  if (!lost.length && hasStature(after) && less > 0) lost.push(less + ' Lực chiến');
   return lost;
 }
 

@@ -168,9 +168,10 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
         if (m.op === 'hero') toast(m.message, asked ? SAVED : LOOT);
         if (m.op === 'hero' || (m.op === 'welcome' && m.epoch)) {
           const mark = reached(known.current, m.hero),
-            lord = wonBetween(known.current, m.hero);
+            lord = wonBetween(known.current, m.hero),
+            taken = takenBetween(known.current, m.hero);
           if (lord !== undefined) receive(lord);
-          absorb((now) => takenBetween(known.current, m.hero) ?? now);
+          if (taken) absorb(taken);
           known.current = m.hero;
           if (mark) toast(mark, SAVED);
         }
@@ -964,7 +965,7 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
                   </button>
                 </div>
               )}
-              {!trying && !!actions.length && offered && self.hp > 0 && (
+              {!trying && !soul && !!actions.length && offered && self.hp > 0 && (
                 <div className="world-actions">
                   {actions.map(([id, name], i) => (
                     <button className="button display" key={id} onClick={() => interact(id)}>

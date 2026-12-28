@@ -24,7 +24,7 @@ function Given({ before, after }: { before: Hero; after: Hero }) {
       {changedRelics(before, after).map(({ place, old, now }) => (
         <Fragment key={place}>
           <p>
-            <b>{t(`relics.${place}`)}</b> {t(`relics.${old ?? 'none'}`)} {next} {t(`relics.${now ?? 'none'}`)}
+            {!old && t(`relics.${place}`) + ' · '}{t(`relics.${old ?? 'none'}`)} {next} {t(`relics.${now ?? 'none'}`)}
           </p>
           {now && <p>{t(`relics.${now}Rule`)}</p>}
           {old && <p data-loss="true">{t('relics.without', { rule: t(`relics.${old}Rule`) })}</p>}
@@ -47,7 +47,7 @@ export function WorldCompare({ before, after, workshop }: { before: Hero; after:
     <section className="world-compare" aria-label="So trang bị">
       <div>
         <span><b>Đang đeo</b>{v(gearLabel(before))}</span>
-        <span><b>Dự tính</b>{v(gearLabel(after))}</span>
+        <span><b>Dự tính</b>{voiceOf(after)(gearLabel(after))}</span>
       </div>
       {changes.map(([label, a, b]) => (
         <p key={label} data-loss={b < a}><b>{label}</b> {delta(a, b)}</p>

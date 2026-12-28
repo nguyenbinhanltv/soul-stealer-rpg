@@ -514,7 +514,7 @@ it('says on the card what every change takes away, in numbers, sets, engravings 
   expect(losses(wear.before, wear.after)).toEqual(['Áo Lá Trúc']);
   expect(compareGear(wear.before, wear.after).changes).toEqual([]);
   const said = card(wear.before, wear.after);
-  expect(said).toContain('Áo| Áo Lá Trúc → Áo Giữ Than');
+  expect(said).toContain('|Áo Lá Trúc → Áo Giữ Than|');
   expect(said).toContain(relics.ember.rule);
   expect(said).toContain('Không còn: ' + relics.leaf.rule);
   expect(said).toContain('Mất Áo Lá Trúc');
@@ -545,7 +545,7 @@ it('shows the card wherever gear changes, and the way to each piece on its page'
   expect(page(Forge, h, { tab: 'Trang bị', setTab() {} })).toContain('|Áo và ngọc|');
   const left = page(WorldRelics, h, { tab: 'lord:3' });
   expect(left).toContain('Đôi hộ đăng để lại cho bạn');
-  expect(left).toContain('Ngọc| Chưa có → Ngọc Song Đăng');
+  expect(left).toContain('|Ngọc · Chưa có → Ngọc Song Đăng|');
   // A piece from the shelf of the forge comes with the card as well.
   Object.assign(h, { xp: 6000, owned: ['link', 'sun'] });
   unlock(h, [...features], 0);

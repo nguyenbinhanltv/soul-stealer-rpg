@@ -74,16 +74,17 @@ export function WorldMerits({ hero: h, frame, self, send, track, busy, sending }
         </Button>
       );
     const site = { area: frame.area, x: self.x, z: self.z };
-    const { before, after, message } = previewOf(h, (copy) => meritCommand(copy, site, arg, serverNow()));
+    const { before, after } = previewOf(h, (copy) => meritCommand(copy, site, arg, serverNow()));
     return (
       <>
         <WorldCompare before={before} after={after} />
         <Confirm label={t('relics.confirm')} busy={busy} onConfirm={() => act(arg)} onCancel={() => ask('')}>
-          <p>{message}</p>
+          <p>{label}</p>
         </Confirm>
       </>
     );
   };
+  const swap = b.spare && change('spare:swap', 'Đổi với bộ ' + (h.active + 1), true);
   const reuse = (arg: string) => forge && change(arg, 'Dùng lại cho bộ ' + (h.active + 1));
   const locked = (xp: number) => h.xp < xp && <p className="world-unmet">Mở ở {xpText(xp)} tu vi.</p>;
   const choices = (Object.keys(paths) as Path[]).filter((p) => pathOpen(h, p));
@@ -236,9 +237,11 @@ export function WorldMerits({ hero: h, frame, self, send, track, busy, sending }
                     Bộ {h.active + 1} thay phương án cũ · {v(setupText(b.spare))}.
                   </p>
                 </Confirm>
+              ) : confirm === 'spare:swap' ? (
+                swap
               ) : (
                 <div className="world-row">
-                  {b.spare && change('spare:swap', 'Đổi với bộ ' + (h.active + 1), true)}
+                  {swap}
                   <Button disabled={busy} onClick={() => (b.spare ? ask('spare:save') : act('spare:save'))}>
                     Lưu bộ {h.active + 1}
                   </Button>

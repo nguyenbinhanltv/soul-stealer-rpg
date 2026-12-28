@@ -99,7 +99,7 @@ export function WorldRelics({ hero: h, frame, self, send, track, busy, tab }: Ad
       <p className="settings__label">{t('relics.setOf', { n: h.active + 1 })}</p>
       {(['robe', 'jade'] as const).map((place) => (
         <p key={place}>
-          <b>{t(`relics.${place}`)}</b> · {t(`relics.${worn[place] ?? 'none'}`)}
+          {worn[place] ? <b>{t(`relics.${worn[place]}`)}</b> : t(`relics.${place}`) + ' · ' + t('relics.none')}
         </p>
       ))}
       {!calm ? (
@@ -151,11 +151,13 @@ export function WorldRelics({ hero: h, frame, self, send, track, busy, tab }: Ad
 function Offer({ hero, command, busy, close, send }: { hero: Hero; command: string; busy?: boolean; close(): void; send(s: string): void }) {
   const t = useT('world'),
     [op, id] = command.split(':'),
-    { before, after } = previewRelic(hero, command);
+    { before, after } = previewRelic(hero, command),
+    piece = op === 'off' ? wornRelics(hero)[id as 'robe' | 'jade'] : (id as Relic),
+    title = [op === 'off' && t('relics.off'), t(`relics.${piece ?? 'none'}`)].filter(Boolean).join(' · ');
   return (
     <>
       <p className="settings__label">{t('relics.preview')}</p>
-      <h3 className="display">{t(`relics.${op === 'off' ? 'off' : (id as Relic)}`)}</h3>
+      <h3 className="display">{title}</h3>
       <WorldCompare before={before} after={after} />
       <Confirm
         label={t('relics.confirm')}
@@ -166,7 +168,7 @@ function Offer({ hero, command, busy, close, send }: { hero: Hero; command: stri
         }}
         onCancel={close}
       >
-        <p>{t(op === 'off' ? `relics.${id as 'robe' | 'jade'}` : `relics.${id as Relic}Rule`)}</p>
+        <p>{title}</p>
       </Confirm>
     </>
   );
