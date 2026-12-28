@@ -252,6 +252,10 @@ try {
   }
   await q.context.close();
   const door = await f.play(null, { touch: true, width: 568, height: 320, prepare: instrument('denied') });
+  // Somebody new says what to be before he is asked for a name.
+  await door.page.getByRole('button', { name: 'Chọn lớp' }).tap();
+  await door.page.getByRole('button', { name: /^Võ phu/ }).tap();
+  await door.page.getByRole('button', { name: 'Làm Võ phu' }).tap();
   for (const [width, height, px] of [
     [568, 320, 170],
     [390, 844, 336],
@@ -265,7 +269,7 @@ try {
     assert.deepEqual(covered, [], 'The keyboard covers the way in at ' + width);
     await door.page.evaluate(() => window.keyboard(0));
     await delay(300);
-    assert.equal(await door.page.locator('.title__name').isVisible(), true);
+    assert.equal(await door.page.locator('#calling-name').isVisible(), true);
   }
   await door.context.close();
   for (const mode of ['ok', 'standalone', 'missing', 'desktop']) {
