@@ -1,4 +1,4 @@
-# scripts/k3s.sh writes this file to the branch `deploy`, with a commit id in place of 580dd1c2909e1863c0bebe063d7d3515be02eb56.
+# scripts/k3s.sh writes this file to the branch `deploy`, with a commit id in place of eb3c980a736c0689eb5d3b107f4610e698bed097.
 #
 # The leaderboard. Argo CD never removes it, not even when it returns to a version without one.
 apiVersion: v1
@@ -44,7 +44,7 @@ spec:
         seccompProfile: { type: RuntimeDefault }
       containers:
         - name: web
-          image: ghcr.io/nguyenbinhanltv/soul-stealer-rpg:580dd1c2909e1863c0bebe063d7d3515be02eb56
+          image: ghcr.io/nguyenbinhanltv/soul-stealer-rpg:eb3c980a736c0689eb5d3b107f4610e698bed097
           ports:
             - { name: http, containerPort: 8080 }
           securityContext:
@@ -69,7 +69,7 @@ spec:
             - { name: tmp, mountPath: /tmp }
         # It has no readiness probe on purpose: while the leaderboard is down, the game goes on.
         - name: board
-          image: ghcr.io/nguyenbinhanltv/soul-stealer-rpg:580dd1c2909e1863c0bebe063d7d3515be02eb56-board
+          image: ghcr.io/nguyenbinhanltv/soul-stealer-rpg:eb3c980a736c0689eb5d3b107f4610e698bed097-board
           ports:
             - { name: board, containerPort: 8081 }
           securityContext:
@@ -231,7 +231,7 @@ spec:
         seccompProfile: { type: RuntimeDefault }
       containers:
         - name: world
-          image: ghcr.io/nguyenbinhanltv/soul-stealer-rpg:580dd1c2909e1863c0bebe063d7d3515be02eb56-world
+          image: ghcr.io/nguyenbinhanltv/soul-stealer-rpg:eb3c980a736c0689eb5d3b107f4610e698bed097-world
           ports:
             - { name: world, containerPort: 8092 }
           env:
@@ -245,6 +245,8 @@ spec:
                 secretKeyRef: { name: soul-stealer-rpg-world-access, key: WORLD_INVITE }
             - { name: WORLD_ORIGIN, value: "https://soul-stealer.alandev.io.vn" }
             - { name: WORLD_LIMIT, value: "4" }
+            # Open to everybody: the three classes, and the ten realms they need. The rest of the expansion stays hidden.
+            - { name: WORLD_FEATURES, value: "realm,classes" }
             # Sign-in stays hidden until somebody has stored the client: scripts/k3s.sh google <file>
             - { name: WORLD_OIDC_ISSUER, value: "https://accounts.google.com" }
             - { name: WORLD_OIDC_LABEL, value: Google }
