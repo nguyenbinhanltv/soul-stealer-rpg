@@ -462,6 +462,7 @@ export function Forge({
     n = level(h.xp);
   const spreadReady = canSpread(h),
     v = voiceOf(h);
+  const told = (n: number) => (hasStature(h) ? figure(n) : n.toFixed(1));
   const kit = enabled(h, 'arts') ? h.journey?.arts?.kits[h.active] : undefined;
   const split = spreadReady && p.spread;
   const ready = frame.area === 'shore' && distance(self, places.forge) <= 12 && !frame.combat;
@@ -646,7 +647,7 @@ export function Forge({
             {st.resonance === 'Dawn' ? 'Bình Minh' : st.resonance === 'Mist' ? 'Sương Mai' : 'Chưa cộng hưởng'}
           </h3>
           <p>
-            Lực {st.power.toFixed(1)} · Tốc {st.tempo.toFixed(1)} · HP {st.max} · Tư thế {st.poise}
+            Lực {told(st.power)} · Tốc {told(st.tempo)} · HP {st.max} · Tư thế {st.poise}
           </p>
           {equipment.map(recipe)}
           <p>

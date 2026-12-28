@@ -1,6 +1,6 @@
 import { resolveHero, strength, type Hero, type Source } from '../world/build';
 import { charmName, figure, given, weaponName } from '../world/compare';
-import { gift, profile, realms, weight, weights } from '../world/progression';
+import { ahead, gift, profile, realms, weight } from '../world/progression';
 import { applied } from '../world/workshop';
 import { voiceOf } from '../world/voice';
 
@@ -22,7 +22,7 @@ export function Might({ hero }: { hero: Hero }) {
   };
   const shown: Source[] = ['realm', 'weapon', 'charm', 'forge', 'skills', 'line'];
   const rows = shown.map((source) => parts.find((p) => p.source === source)!).filter((p) => p.source === 'realm' || given(p).length);
-  const next = weights[rank.rank + 1];
+  const next = ahead(hero);
   return (
     <section className="hub-might" aria-label="Lực chiến">
       <h3>

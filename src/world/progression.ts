@@ -113,6 +113,12 @@ export const weight = (h: Hero): Weight => weights[hasStature(h) ? profile(h)!.r
  * paid before. Not all of it, because the second button is no stronger for a realm. Set with
  * scripts/verify/world-dungeons.mjs. */
 export const answered = 0.8;
+/** The realm that comes next. Behind a closed door it is the one that the tu vi already there leads to, which may be further
+ * than one step. Nothing after the last. */
+export function ahead(h: Hero): Weight | undefined {
+  const { rank, waiting } = profile(h)!;
+  return weights[waiting ? progression(h.xp, h.journey!.book.passed + 1).rank : rank + 1];
+}
 const percent = (n: number) => '+' + n.toLocaleString('vi-VN') + '%';
 /** What the way from one realm to another gives, in one short line. */
 export const gift = (to: Weight, from = weights[0]) =>

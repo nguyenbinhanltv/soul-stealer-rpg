@@ -17,7 +17,7 @@ import {
   type Hero,
   type Weapon,
 } from '../../src/world/build';
-import { callings, craftsmen, type Calling } from '../../src/world/callings';
+import { callings, craftsmen, moves, type Calling } from '../../src/world/callings';
 import { compareGear, losses } from '../../src/world/compare';
 import { player } from '../../src/world/hits';
 import { features, unlock, type Feature } from '../../src/world/journey';
@@ -166,38 +166,79 @@ it('changes no number, no blow and no page while the switch is off or a hero has
   }
 });
 
-it('counts every small share in full over many blows, although each blow is a whole number', () => {
-  for (const wear of [{ realm: 1 }, { realm: 4, weapon: 'sun', charm: 'coal', levels: [3, 0] }, best] as Wear[]) {
-    const h = grown(wear),
-      z = new Zone('shore', 'many');
-    z.mobs.clear();
-    const p = z.join('u', h, pt(-30, -10)),
-      m = z.spawn('brute', offset(p, 0, 2));
-    p.auto = false;
-    let sum = 0,
-      own = 0,
-      due = 0,
-      blows = 0;
-    const { power, plain: bare } = p.stats;
-    for (let i = 0; i < 240 * HZ; i++) {
-      Object.assign(m, offset(p, p.face, 2), { next: Infinity, warn: 0 });
-      p.input.keys = i % 14 ? 0 : key.slash;
-      p.lastInput = p.lastActive = z.t;
-      const { hp } = m;
-      z.step();
-      if (m.hp < hp) {
-        const full = 15 * [1, 1.1, 1.65][p.combo - 1];
-        sum += hp - m.hp;
-        own += Math.round((full * bare) / 100);
-        due += (full * (power - bare)) / 100;
-        blows++;
+/** What a brute loses to each blow of so many chains of three, and to a perfect guard after each when `turned`. */
+function blows(h: Hero, { chains = 40, still = false, turned = false } = {}) {
+  const z = new Zone('shore', 'many');
+  z.mobs.clear();
+  const p = z.join('u', h, pt(-30, -10)),
+    m = z.spawn('brute', offset(p, 0, 2)),
+    lost: number[] = [];
+  Object.assign(p, { auto: false, focus: false });
+  const press = () => {
+    p.input.keys = key.slash;
+    p.lastInput = p.lastActive = z.t;
+  };
+  for (let i = 0; lost.length < chains * (turned ? 4 : 3) && i < chains * 6 * HZ; i++) {
+    Object.assign(m, offset(p, p.face, 2), { next: Infinity });
+    // The dodge that a Trận sư answers with a stronger stroke.
+    if (still) p.still = Infinity;
+    p.input.keys = 0;
+    const due = turned && lost.length % 4 === 3;
+    if (!due) i % 14 || press();
+    else if (!m.warn && p.until < z.t - 30) m.warn = z.t + 8;
+    else if (m.warn === z.t + 4) press();
+    const { hp } = m;
+    z.step();
+    if (m.hp < hp) lost.push(hp - m.hp);
+    m.hp = m.max;
+  }
+  expect(lost).toHaveLength(chains * (turned ? 4 : 3));
+  return lost;
+}
+const sum = (list: number[]) => list.reduce((a, b) => a + b, 0);
+it('adds the share of a realm in full to the blow as it was, so no realm and no forge step makes one weaker', () => {
+  for (const [calling, weapon, charm, still] of [
+    ['sword', 'reed', 'cord', false],
+    ['sword', 'mist', 'pearl', false],
+    ['sword', 'sun', 'coal', false],
+    ['seal', 'sun', 'pearl', true],
+    ['seal', 'mist', 'coal', true],
+  ] as const) {
+    const top: number[] = [];
+    for (let level = 0; level <= (weapon === 'reed' ? 0 : 9); level++) {
+      const wear = { calling, weapon, charm, levels: [level, 0] as [number, number] },
+        old = blows(grown({ ...wear, flags: before }), { still });
+      let last = 0;
+      for (let realm = 0; realm < realms.length; realm++) {
+        const h = grown({ ...wear, realm }),
+          now = blows(h, { still }),
+          { power, plain: bare } = resolveHero(h),
+          name = [calling, weapon, charm, '+' + level, 'realm', realm].join(' ');
+        // Each blow is the old one and whole points of the share on top.
+        if (!realm) expect(now, name).toEqual(old);
+        else expect(now.every((n, i) => n >= old[i]), name).toBe(true);
+        const full = 15 * (1 + 1.1 + 1.65) * (still ? 1.25 : 1) * moves[calling].force,
+          due = (40 * full * (power - bare)) / 100;
+        expect(Math.abs(sum(now) - sum(old) - due), name).toBeLessThan(1.001);
+        expect(sum(now), name).toBeGreaterThan(last);
+        last = sum(now);
+        expect(last, name + ' after the step').toBeGreaterThanOrEqual(top[realm] ?? 0);
+        top[realm] = last;
       }
-      m.hp = m.max;
     }
-    expect(blows).toBeGreaterThan(200);
-    expect(power).toBeGreaterThan(bare);
-    // What the realm and the forge add is there to the last point.
-    expect(Math.abs(sum - own - due)).toBeLessThan(1);
+  }
+}, 60000);
+it('gives the blow of a perfect guard its share of the realm too', () => {
+  for (const wear of [{}, { weapon: 'mist', charm: 'pearl', levels: [3, 0] }, best] as Wear[]) {
+    const old = blows(grown({ ...wear, flags: before }), { turned: true, chains: 12 }),
+      h = grown({ ...wear, realm: 6 }),
+      now = blows(h, { turned: true, chains: 12 }),
+      { power, plain: bare } = resolveHero(h);
+    // The heaviest of the four, so the guard was perfect.
+    expect(old[3]).toBe(Math.round(((36 * bare) / 100) * 1.35));
+    expect(now.every((n, i) => n >= old[i])).toBe(true);
+    const due = (12 * (15 * 3.75 + 36 * 1.35) * (power - bare)) / 100;
+    expect(Math.abs(sum(now) - sum(old) - due)).toBeLessThan(1.001);
   }
 });
 
@@ -324,9 +365,20 @@ it('writes on the page the numbers that the server fights with, and where they c
   short.journey!.bench = undefined;
   expect(stats(short)).toContain('Lực chiến |' + number(strength(short).total) + '|');
   expect(stats(short)).not.toContain('Cường hóa');
-  const waiting = grown({ realm: 2 });
-  waiting.xp = 12000;
-  expect(stats(waiting)).toContain('Phá cảnh · +1% lực, +1,5% HP tối đa');
+  // Tu vi goes on while somebody waits, and the door then gives every realm that it covers.
+  for (const [realm, id, xp, share] of [
+    [2, 'bamboo', 12000, '+1% lực, +1,5% HP tối đa'],
+    [2, 'bamboo', 20315, '+2% lực, +3% HP tối đa'],
+    [2, 'bamboo', 40000, '+3% lực, +4,5% HP tối đa'],
+    [5, 'rhythm', 80000, '+3% lực, +4,5% HP tối đa'],
+    [8, 'return', 500000, '+1% lực, +1,5% HP tối đa'],
+  ] as const) {
+    const waiting = grown({ realm });
+    waiting.xp = xp;
+    expect(stats(waiting)).toContain('Phá cảnh · ' + share + '|');
+    waiting.journey!.book.trials[id].steps = doors.find((d) => d.id === id)!.hints.map(() => 'field');
+    expect(confirmDoor(waiting, id, 5)).toMatch(new RegExp(' · ' + share.replaceAll('+', '\\+') + '$'));
+  }
   expect(stats(grown({ realm: 9 }))).not.toMatch(/Cảnh sau|Phá cảnh/);
   expect(stats(grown())).toMatch(/Võ cảnh · Cảm Khí\|Chưa cộng\|0/);
 });
@@ -352,7 +404,11 @@ it('compares gear by Lực chiến and names what is lost', () => {
     );
   expect(table(h)).toContain('Lực chiến|' + number(a) + '|' + number(b) + '|−' + number(a - b));
   expect(table(h)).toContain('Mất ' + less + ' lực · bộ Bình Minh');
+  // One way to write a number, now that Lực chiến has thousands beside it.
+  const { power } = resolveHero(h);
+  expect(table(h)).toContain('Lực ' + number(power) + ' · Tốc 100 · HP ');
   unlock(h, before, 0);
+  expect(table(h)).toContain('Lực ' + resolveHero(h).power.toFixed(1) + ' · Tốc 100.0 · HP ');
   expect(table(h)).toContain('|HP tối đa|');
   expect(table(h)).not.toMatch(/Lực chiến|Mất /);
 });

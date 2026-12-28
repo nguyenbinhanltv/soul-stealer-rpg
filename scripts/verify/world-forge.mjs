@@ -76,7 +76,7 @@ try {
     if (after)
       assert.equal(
         after,
-        `Sau · Lực ${now.power.toFixed(1)} · Tốc ${now.tempo.toFixed(1)} · ${now.max} HP · Lực chiến ${figure(strength(p.hero).total)}`,
+        `Sau · Lực ${figure(now.power)} · Tốc ${figure(now.tempo)} · ${now.max} HP · Lực chiến ${figure(strength(p.hero).total)}`,
       );
     await until(() => p.self.max === now.max, 'The server fights with another health');
     // The hall takes one change after another, not two at once.

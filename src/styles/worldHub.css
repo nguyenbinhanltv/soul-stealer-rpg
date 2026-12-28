@@ -378,6 +378,10 @@
   max-width: 42%;
   font: 500 14px/1.4 var(--body);
 }
+/* The note says what a realm gave. The shorthand above has reset the figures. */
+.world .notes[data-stature] {
+  font-variant-numeric: lining-nums;
+}
 .world .boss {
   width: min(36vw, 540px);
   animation: none;
