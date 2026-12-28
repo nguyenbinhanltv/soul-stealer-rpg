@@ -124,7 +124,7 @@ Các đường dẫn tính từ gốc repo. “Đã có” gồm cả việc đ�
 
 ## Hàng đợi đề xuất
 
-Mọi thay đổi chạy thử theo vùng, mặc định tắt. Tên PR dưới đây là phạm vi làm việc, chưa mở PR. Tách phần ảnh và phần luật ở T02 để kiểm được cái nào đổi nhịp. Giữ mã `pulse` và `fade` từ phiên nhân vật, ghi hạt giống và log để phiên thử gameplay có thể đối chiếu.
+Mọi thay đổi chạy thử theo vùng, mặc định tắt. Các tên dưới đây mô tả phạm vi từng việc. #242 tập hợp gameplay, #243 bổ sung công cụ kiểm thử và tài liệu. Tách phần ảnh và phần luật ở T02 để kiểm được cái nào đổi nhịp. Giữ mã `pulse` và `fade` từ phiên nhân vật, ghi hạt giống và log để phiên thử gameplay có thể đối chiếu.
 
 | Mã | Cỡ | Sau | Giao và điều kiện kết thúc |
 | --- | --- | --- | --- |

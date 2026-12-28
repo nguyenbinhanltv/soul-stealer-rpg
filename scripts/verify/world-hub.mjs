@@ -1,126 +1,231 @@
-/** One thumb viewport and three real party sockets. Only landscape is used for play. */
+/** Exercise the real HUD inside a disposable World. Requires the VITE_WORLD web build. */
 import assert from 'node:assert/strict';
-import { setTimeout as wait } from 'node:timers/promises';
-import { launch } from './world-browser.mjs';
+import { launch, watched } from './world-browser.mjs';
+import { read } from './world-bots.mjs';
+import { inspect } from './world-inspect.mjs';
 import { until } from './world-fixture.mjs';
-import { origin, places } from '../../src/world/shore.ts';
+import { places, offset } from '../../src/world/shore.ts';
 
-// Bound the contrast over bright snow using the actual theme, without counting
-// glyph shadows. Both stops share the same ink, so the lighter one is the limit.
-function crewContrast(crew) {
-  const ui = crew.closest('.world');
-  const row = crew.querySelector('li');
-  const stops = getComputedStyle(crew).backgroundImage.match(/rgba?\([^)]+\)/g);
-  if (!stops?.length) throw Error('Check the crew backing');
-  const pen = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
-  function light(color) {
-    pen.fillStyle = 'white';
-    pen.fillRect(0, 0, 1, 1);
-    pen.fillStyle = color;
-    pen.fillRect(0, 0, 1, 1);
-    const channels = pen.getImageData(0, 0, 1, 1).data;
-    return [0.2126, 0.7152, 0.0722].reduce((sum, weight, i) => {
-      const x = channels[i] / 255;
-      return sum + weight * (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4);
-    }, 0);
+// The fixture decodes the same stream in Node. Match its frame number to the instant of receipt here.
+// Hold the inbound stream only, without changing the server, input timing or simulation.
+function recordHits(delay) {
+  const Native = window.WebSocket;
+  const times = (window.hubTiming = { received: [], delivered: [], loss: 0 });
+  window.WebSocket = class extends Native {
+    set onmessage(handle) {
+      if (!handle || !this.url.includes('/world/live')) {
+        super.onmessage = handle;
+        return;
+      }
+      super.onmessage = (e) => {
+        const received = performance.now();
+        const deliver = () => {
+          if (e.data instanceof ArrayBuffer || JSON.parse(e.data).op === 'frame') {
+            times.received.push(received);
+            times.delivered.push(performance.now());
+          }
+          handle.call(this, e);
+        };
+        if (delay) setTimeout(deliver, delay);
+        else deliver();
+      };
+    }
+  };
+  function read() {
+    if (document.querySelector('.hub-safety .hub-seals b')) {
+      times.loss = performance.now();
+      times.hp = document.querySelector('.hub-safety .hub-health strong').innerText;
+    } else requestAnimationFrame(read);
   }
-  const bg = Math.max(...stops.map(light));
-  const danger = row.dataset.danger, warning = ui.dataset.warning;
-  const ratio = () => (light(getComputedStyle(row).color) + 0.05) / (bg + 0.05);
+  requestAnimationFrame(read);
+}
+const lag = Number(process.env.HK_HUB_DELAY ?? 0);
+const game = await launch({ features: 'realm,classes' });
+const screens = [
+  [1280, 720],
+  [1440, 900],
+  [1100, 680],
+  [568, 320],
+  [844, 390],
+  [932, 430],
+  [320, 568],
+  [390, 844],
+  [430, 932],
+];
+const role = (where, name) => where.getByRole('button', { name, exact: true });
+const close = async (page) => {
+  await role(page, 'Về trận').click();
+  await page.locator('.world-page').waitFor({ state: 'detached' });
+};
+const check = async (page, hud) => {
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+  assert.deepEqual(await page.evaluate(inspect, hud), [], JSON.stringify(page.viewportSize()));
+};
+async function companions(p) {
+  const bots = [];
+  const { page } = p;
   try {
-    row.dataset.danger = 'false';
-    const normal = ratio();
-    row.dataset.danger = 'true';
-    ui.dataset.warning = 'vermilion';
-    const vermilion = ratio();
-    ui.dataset.warning = 'yellow';
-    return { normal, vermilion, yellow: ratio() };
+    for (const name of ['Nguyễn Thượng Uyển', 'Hoa', 'Phong']) {
+      const guest = await game.server.create(name, places.dock, []);
+      bots.push(await game.server.connect(guest, read));
+    }
+    const [leader, second, last] = bots;
+    for (const ally of [second, last]) {
+      leader.act('team:invite-' + ally.me);
+      await until(() => ally.team?.invite, 'missing invitation');
+      ally.act('team:accept');
+      await until(() => leader.team?.members.some((m) => m.id === ally.me), 'missing teammate');
+    }
+    leader.act('team:invite-' + p.me);
+    await page.locator('.hub-invite').tap();
+    await role(page.locator('.world-page'), 'Đồng ý').tap();
+    await until(() => p.team?.members.length === 4, 'not a full group');
+    await close(page);
+    const rows = page.locator('.hub-team button');
+    await rows.nth(2).waitFor();
+    for (const [width, height] of [
+      [320, 568],
+      [568, 320],
+      [844, 390],
+    ]) {
+      await page.setViewportSize({ width, height });
+      await check(page, true);
+      await p.shot('hub-team-' + width);
+    }
+    await rows.filter({ hasText: 'Phong' }).tap();
+    const panel = page.locator('.world-page');
+    await panel.locator('[data-selected=true]').filter({ hasText: 'Phong' }).waitFor();
+    last.act('team:leave');
+    await panel.getByText('Người này đã rời nhóm.', { exact: true }).waitFor();
+    await close(page);
+    assert.equal(await rows.count(), 2);
   } finally {
-    row.dataset.danger = danger;
-    ui.dataset.warning = warning;
+    for (const peer of bots) peer.ws.terminate();
   }
 }
-
-const f = await launch({features:'realm,classes', provider:{WORLD_AREA_PREVIEW:'shore'}});
-const bots = [];
 try {
-  const prepare = page => page.addInitScript(() => {
-    if (location.protocol === 'http:') localStorage.setItem('hon-kiem.settings', JSON.stringify({
-      version:1,chosen:{quality:'low', sound:'off', largeText:true},
-    }));
+  for (const touch of lag ? [] : [false, true]) {
+    const guest = await game.server.create(touch ? 'Vân' : 'Tùng', places.dock, []);
+    const p = await game.play(guest, { touch, width: touch ? 844 : 1280, height: touch ? 390 : 720 });
+    const { page } = p;
+    page.setDefaultTimeout(6000);
+    await page.evaluate(() => document.fullscreenElement && document.exitFullscreen());
+    const sheet = page.locator('.world-page');
+    for (const [width, height] of screens.filter(([w]) => w < 1000 === touch)) {
+      await page.setViewportSize({ width, height });
+      await check(page, true);
+      const size = await page.evaluate(() => {
+        const boxes = [
+          ...document.querySelectorAll(
+            '.hud__status,.quick,.vitals,.hub-tools,.hub-keys,.touch__buttons,.stick__base,.world-actions,.hub-team,.boss,.hub-alert,.note',
+          ),
+        ].map((e) => e.getBoundingClientRect());
+        return +((100 * boxes.reduce((n, b) => n + b.width * b.height, 0)) / innerWidth / innerHeight).toFixed(2);
+      });
+      console.log(width, height, size + '%');
+      if (width === 1280) assert(size <= 10);
+      if (touch) assert((await page.locator('.rank__name').boundingBox()).y < 60);
+      await page.locator('.rank__name').click();
+      await role(sheet, 'Võ kỹ').click();
+      await check(page, false);
+      await sheet.locator('.hub-skills button').last().click();
+      await role(sheet, 'Mạch tu luyện').click();
+      await check(page, false);
+      await role(sheet, 'Xem chỉ số').click();
+      await check(page, false);
+      await sheet.locator('.hub-orb button').filter({ hasText: 'HP tối đa' }).click();
+      await sheet.locator('.hub-compare').first().waitFor();
+      await check(page, false);
+      await page.keyboard.press('Escape');
+      await sheet.locator('.hub-orb').waitFor();
+      await close(page);
+      if (width === 844 || width === 1280) {
+        await page.locator('.hud').getByRole('button', { name: 'Bản đồ', exact: true }).first().waitFor();
+        await page.evaluate(() =>
+          Promise.all(
+            document
+              .getAnimations()
+              .filter((a) => a.effect.getTiming().iterations === 1)
+              .map((a) => a.finished.catch(() => {})),
+          ),
+        );
+        await p.shot('hub-dock-' + width);
+      }
+    }
+    await page.setViewportSize(touch ? { width: 844, height: 390 } : { width: 1280, height: 720 });
+    for (let i = 0; i < 20; i++) {
+      if (touch) await role(page.locator('.hub-tools'), 'Kiếm phổ').tap();
+      else if (i % 2) await page.keyboard.press('q');
+      else await role(page.locator('.hub-keys'), 'Kiếm phổ').click();
+      await sheet.waitFor();
+      if (i % 2) await page.keyboard.press('Escape');
+      else await role(sheet, 'Về trận').click();
+      await sheet.waitFor({ state: 'detached' });
+    }
+    if (touch) await companions(p);
+    assert.equal(p.epochs, 1);
+    await p.context.close();
+  }
+  // A real tell and local HP change must both get through the inert HUD.
+  const guest = await game.server.create('Thử đòn', offset(places.boss, 0, 3.4), [
+    'shrine',
+    'bridge',
+    'bamboo',
+    'gate',
+    'ferry',
+    'lake',
+  ]);
+  const p = await game.play(guest, {
+    touch: true,
+    width: 844,
+    height: 390,
+    prepare: async (page) => {
+      await watched(page);
+      await page.addInitScript(recordHits, lag);
+    },
   });
-  const touch = {touch:true,width:568,height:320,prepare};
-  const p = await f.play(await f.server.create('Minh', origin), touch);
-  const {page} = p;
-  assert(p.frame.areaPreview);
-  await page.locator('.world-track').getByText('Xem đường').waitFor({timeout:4000});
-  await page.keyboard.press('c');
-  await page.getByText(/Dẫn đường tự động chưa mở/).waitFor({timeout:3500});
-  assert(!p.frame.walking);
-  await page.getByRole('button',{name:'Đóng', exact:true}).tap();
-  await page.locator('.quick [aria-label="Đồng hành"]').tap();
-  for (const [i,name] of ['Bạch Liên','Hoàng Phong','Hà'].entries()) {
-    const b = await f.server.connect(await f.server.create(name,{ x:origin.x+1+i, z:origin.z+1, auto:false }));
-    bots.push(b);
-    const candidate = page.locator('.world-recipe').filter({hasText:name});
-    await candidate.getByRole('button',{name:'Mời'}).click({ timeout:9000 });
-    await until(() => b.team?.invite);
-    b.act('team:accept');
-    await until(() => p.team?.members.length === i+2);
-    await wait(420);
-  }
-  await page.getByRole('button',{name:'Đóng', exact:true}).tap();
-  await page.locator('.world-crew li').nth(2).waitFor({timeout:4000});
-  await page.evaluate(async () => { if (document.fullscreenElement) await document.exitFullscreen(); });
-  for (const [width,height] of [[568,320],[844,390]]) {
-    await page.setViewportSize({width,height});
-    await wait(450);
-    await p.shot('hub-party-'+width);
-    const positions = await page.evaluate(() => {
-      const group = document.querySelector('.world-crew').getBoundingClientRect();
-      const buttons = document.querySelector('.touch__buttons').getBoundingClientRect();
-      return {bottom:group.bottom, right:group.right, top:buttons.top, width:innerWidth,
-        combat:document.querySelectorAll('.touch__buttons button').length};
-    });
-    assert(positions.bottom <= positions.top && positions.right <= positions.width, JSON.stringify(positions));
-    assert.equal(positions.combat,4);
-    const contrast = await page.locator('.world-crew').evaluate(crewContrast);
-    console.log('Crew text on white at', width, contrast);
-    assert(Math.min(...Object.values(contrast)) >= 4.5, JSON.stringify(contrast));
-  }
-  bots[1].ws.terminate();
-  await page.getByText('Mất mạng',{exact:true}).waitFor({timeout:6000});
-  await p.shot('hub-lost');
-  await p.context.close();
-
-  const a = await f.play(await f.server.create('Hạ Vũ', {
-    x:places.dummy.x, z:places.dummy.z+2.52, auto:false,
-  }),touch);
-  const q = a.page;
-  await q.locator('.world-actions button').filter({hasText:'Hình nhân'}).tap();
-  await q.getByRole('button',{name:/Luyện đỡ đòn/}).tap();
-  await until(() => a.frame.held);
-  await q.keyboard.press('q');
-  const watch = q.locator('.world-watch');
-  await watch.waitFor({timeout:3000});
-  await wait(320); // Let the sheet finish sliding into view before capturing its first warning.
-  await q.waitForFunction(() => {
-    const watch = document.querySelector('.world-watch');
-    return watch?.innerText.includes('Né ngay') && !!watch.querySelector('svg[data-of="next"][aria-label]');
-  },null,{timeout:5000});
-  await a.shot('hub-guard');
-  const hp = a.self.hp;
-  await q.keyboard.press('j');
-  await until(() => a.self.hp < hp, 'Menu paused the world or the control escaped', 3500);
-  assert(!a.self.anim.startsWith('slash'));
-  await q.waitForFunction(n => document.querySelector('.world-watch b')?.innerText.startsWith(n+' /'),a.self.hp,{timeout:2000});
-  await q.keyboard.press('Escape');
-  await watch.waitFor({state:'hidden', timeout:3000});
-  await wait(350);
-  await q.keyboard.press('j');
-  await until(() => a.self.anim.startsWith('slash') || a.self.anim === 'guard', 'Still locked after closing', 1500, 5);
-  console.log('Dock, map, party of four, lost member, live direction and HP under a large sheet, release and resume OK');
+  let hit;
+  p.onFrame = (m) => {
+    if (!hit && m.events.some((e) => e.type === 'hit' && e.hurt && !e.remote && e.amount > 0))
+      hit = { index: p.frames - 1, hp: p.self.hp + ' / ' + p.self.max };
+  };
+  const { page } = p;
+  await page.evaluate(() => document.fullscreenElement && document.exitFullscreen());
+  page.setDefaultTimeout(12000);
+  await role(page, 'Gọi Thạch Vệ').tap();
+  await until(() => [...p.slots.values()].some((a) => a.kind === 'warden'), 'Thạch Vệ');
+  const hp = p.self.hp;
+  await role(page.locator('.hub-tools'), 'Kiếm phổ').tap();
+  const sheet = page.locator('.world-page');
+  await role(sheet, 'Trang bị').tap();
+  await sheet.locator('.hub-compare').first().scrollIntoViewIfNeeded();
+  await sheet.getByText('Đòn sắp tới', { exact: true }).waitFor();
+  assert(
+    await page.evaluate(() => {
+      const world = window.__HON_KIEM__.world;
+      const [feet] = world.project(world.predicted, 0.05);
+      return (
+        Math.abs(feet - document.querySelector('.world-page .settings__sheet').getBoundingClientRect().left / 2) < 20
+      );
+    }),
+    'the sheet crowds the player',
+  );
+  await p.shot('hub-warning');
+  await sheet.locator('.hub-seals b').waitFor();
+  assert(p.self.hp < hp);
+  assert.equal(await sheet.locator('.hub-health strong').innerText(), p.self.hp + ' / ' + p.self.max);
+  await page.waitForFunction(() => window.hubTiming.loss);
+  assert(hit);
+  const times = await page.evaluate(() => window.hubTiming);
+  assert.equal(times.hp, hit.hp);
+  const sinceReceipt = times.loss - times.received[hit.index],
+    sinceDelivery = times.loss - times.delivered[hit.index];
+  console.log({ lag, sinceReceipt, sinceDelivery });
+  assert(sinceDelivery >= 0 && sinceReceipt < 200, 'late HP or damage indication');
+  await p.shot('hub-hit');
+  await close(page);
+  assert.equal(await page.locator('.hud').getAttribute('inert'), null);
+  console.log('World sheets, repeated returns and real incoming damage OK');
 } finally {
-  for (const b of bots) b.ws.terminate();
-  await f.stop();
+  await game.stop();
 }

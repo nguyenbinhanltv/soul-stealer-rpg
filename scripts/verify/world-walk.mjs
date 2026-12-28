@@ -55,8 +55,17 @@ try {
   assert.equal(!!p.frame.areaPreview, !off);
   await until(() => p.frame.transit >= 2, 'No latency estimate', 13000);
   await page.evaluate(watch, p.me);
-  const cdp = await page.context().newCDPSession(page);
-  const send = (type, ...touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+  // WebKit has no CDP touch drag. Exercise the same stick and pointer capture with a mouse there.
+  const webkit = page.context().browser().browserType().name() === 'webkit';
+  const cdp = webkit ? undefined : await page.context().newCDPSession(page);
+  const send = async (type, ...touchPoints) => {
+    if (cdp) return cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+    if (type === 'touchEnd') return page.mouse.up();
+    const [{ x, y }] = touchPoints;
+    await page.mouse.move(x, y);
+    if (type === 'touchStart') await page.mouse.down();
+  };
+  console.log(webkit ? 'WebKit · mouse pointer on the virtual stick' : 'Chromium · touch drag');
   const base = await page.locator('.stick__base').boundingBox();
   const finger = { id: 1, x: base.x + base.width / 2, y: base.y + base.height / 2 };
   const samples = [];

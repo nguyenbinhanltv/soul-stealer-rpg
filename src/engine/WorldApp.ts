@@ -42,6 +42,7 @@ export class WorldApp {
   private lastRumble = 0;
   readonly link: WorldLink;
   private rehearsal?: Rehearsal;
+  readonly shiftForSheet = (offset: number) => this.view?.setSheetOffset(offset);
   set menu(open: boolean) {
     this.modal = open;
     this.updateControls();

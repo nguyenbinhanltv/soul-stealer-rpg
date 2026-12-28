@@ -53,16 +53,16 @@ try {
   await page.evaluate(() => {
     window.places = [];
     new MutationObserver(() => {
-      const phases = Array.from(document.querySelectorAll('.world .fan .slot')).map(e => e.className);
+      const phases = Array.from(document.querySelectorAll('.world .hub-blades .hub-blade')).map(e => e.className);
       if (phases.length === 2) window.places.push(phases);
-    }).observe(document.querySelector('.world .fan'), {subtree:true,attributes:true,attributeFilter:['class']});
+    }).observe(document.querySelector('.world .hub-blades'), {subtree:true,attributes:true,attributeFilter:['class']});
   });
   await volley.tap();
   await until(() => p.frame.cast > 0, 'The second button should now be cooling');
   await page.waitForFunction(() => window.places.some(row => row.every(s => s.includes('slot--home'))), null, {timeout:3000})
     .catch(async cause => {
       console.log(await page.evaluate(() => ({ phases: window.places.slice(0, 15),
-        slots: Array.from(document.querySelectorAll('.world .fan .slot')).map(s => s.className),
+        slots: Array.from(document.querySelectorAll('.world .hub-blades .hub-blade')).map(s => s.className),
         model: window.__HON_KIEM__.world.blades.states.map(s => s.phase) })));
       throw cause;
     });

@@ -63,6 +63,8 @@ async function openScene(f, index) {
   console.log((index + 1) + '/' + scenes.length + '  ' + title + ' · F8 hoặc Shift+Enter để đi tiếp. Đóng cửa sổ để dừng.');
   if (check) {
     await exercise(p, index, title);
+    await p.page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    await p.shot('tour-' + (compact ? 568 : 844) + '-' + (index + 1));
     await p.page.keyboard.press(index % 2 ? 'Shift+Enter' : 'F8');
     await until(() => next, 'Chưa tới cảnh kế tiếp', 2000);
   }
