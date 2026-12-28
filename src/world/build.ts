@@ -1,6 +1,7 @@
 import { applied, syncBench } from './workshop';
 import type { Journey } from './journey';
 import { requireRule } from './rules';
+import { craftOf, type Calling, type Shelf } from './callings';
 export { requireRule, RuleError } from './rules';
 import { resolveBuild, starter, type Build, type Skill } from '../game/schoolBuild';
 
@@ -58,8 +59,15 @@ export type Hero = {
   bag?: Collection;
   linked?: true;
   journey?: Journey;
+  /** Missing on fighters from before there was a choice. They are swordsmen. */
+  calling?: Calling;
+  /** Whose sets lie in `presets`, `active` and `mastery` now. The others wait in `shelves`. */
+  worn?: Calling;
+  shelves?: Partial<Record<Calling, Shelf>>;
+  /** When the calling was last changed, once changes are rationed. */
+  turned?: number;
 };
-export function freshHero(name: string): Hero {
+export function freshHero(name: string, calling?: Calling): Hero {
   const preset = (): Preset => ({
     root: 'focus',
     third: false,
@@ -87,8 +95,10 @@ export function freshHero(name: string): Hero {
     quests: [],
     week: 0,
     version: 0,
+    ...(calling && { calling }),
   };
 }
+const baseStats = resolveBuild(starter());
 export const current = (h: Hero) => h.presets[h.active];
 /** Either sword can unlock split targeting for the equipped pair. */
 export const canSpread = (h: Hero) => current(h).pair.some((family) => h.mastery[family] >= 240);
@@ -100,9 +110,10 @@ export function resolveHero(h: Hero) {
   if (h.owned.includes('anchor')) skills.push(p.third ? (p.root === 'focus' ? 'pursuit' : 'focus') : 'anchor');
   const stats = resolveBuild({ ...starter(), weapon: p.weapon, charm: p.charm, skills });
   const gear = applied(h);
+  const craft = craftOf(h);
   const power = stats.power * (1 + gear.weapon * 0.005);
-  const max = Math.round((120 + stats.health) * (1 + gear.charm * 0.01)) - (gear.light ? 5 : 0);
-  return { ...stats, max, power, skills, gear };
+  const max = Math.round((craft.health + stats.health) * (1 + gear.charm * 0.01)) - (gear.light ? 5 : 0);
+  return { ...stats, poise: stats.poise + craft.poise - baseStats.poise, max, power, skills, gear };
 }
 export type Reward = {
   automatic?: import('./expedition').Stamp;
