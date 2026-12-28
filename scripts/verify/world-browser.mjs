@@ -25,6 +25,7 @@ export const watched = (page) =>
   });
 
 export async function launch({
+  headless = true,
   serverBundle = process.env.HK_WORLD_BUNDLE,
   webDir = process.env.HK_WORLD_WEB_DIR || 'artifacts/world-web',
   invite,
@@ -125,7 +126,7 @@ export async function launch({
       ? ['--enable-unsafe-swiftshader', '--use-angle=swiftshader']
       : ['--enable-gpu', '--ignore-gpu-blocklist', ...(process.platform === 'darwin' ? ['--use-angle=metal'] : [])];
     const safari = process.env.HK_BROWSER === 'webkit';
-    browser = await (safari ? webkit.launch({ executablePath: process.env.HK_WEBKIT }) : chromium.launch({ args }));
+    browser = await (safari ? webkit.launch({ executablePath: process.env.HK_WEBKIT, headless }) : chromium.launch({ args, headless }));
     const folder = 'artifacts/world-play' + (safari ? '/webkit' : '');
     mkdirSync(folder, { recursive: true });
     const play = async (guest, { touch = false, width = 1280, height = 720, prepare, lobby = false } = {}) => {
