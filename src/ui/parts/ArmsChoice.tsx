@@ -1,6 +1,7 @@
 /** What he sets out with. There is nothing to choose before the first marks from duels, and nothing to see. */
 import { marksIn, nextAfter, openWith } from '../../engine/arms';
 import { ARMS } from '../../game/config';
+import { useT } from '../../i18n/useT';
 import type { ArmsId } from '../../game/types';
 import { roman } from '../format';
 import { useHud } from '../store';
@@ -20,29 +21,26 @@ function Rack({ id }: { id: ArmsId }) {
 }
 
 export function ArmsChoice({ onChange }: { onChange(arms: ArmsId): void }) {
+  const t = useT('tower');
   const marks = useHud((s) => marksIn(s.duels));
   const arms = useHud((s) => s.arms);
   const open = openWith(marks);
   if (open.length < 2) return null;
-  const { gives, meaning, name, takes } = ARMS[arms];
   return (
     <div className="arms">
-      <div role="group" aria-label="Arms" className="choice arms__rack">
+      <div role="group" aria-label={t('title.arms')} className="choice arms__rack">
         {open.map((id) => (
-          <button key={id} type="button" className="choice__option arms__one" data-empty={ARMS[id].blades.length === 0} aria-label={`${ARMS[id].name}, ${ARMS[id].meaning}`} aria-pressed={id === arms} {...tap(() => onChange(id))}>
+          <button key={id} type="button" className="choice__option arms__one" data-empty={ARMS[id].blades.length === 0} aria-label={`${ARMS[id].name}, ${t(`arms.${id}Meaning`)}`} aria-pressed={id === arms} {...tap(() => onChange(id))}>
             <Rack id={id} />
           </button>
         ))}
       </div>
       <p className="arms__told" role="status">
         <span className="arms__name display" lang="vi">
-          {name}
+          {ARMS[arms].name}
         </span>{' '}
-        <span className="display-italic">{meaning}</span>
-        <span className="arms__what">
-          {gives}
-          {takes && `. ${takes}`}
-        </span>
+        <span className="display-italic">{t(`arms.${arms}Meaning`)}</span>
+        <span className="arms__what">{t(`arms.${arms}`)}</span>
       </p>
     </div>
   );

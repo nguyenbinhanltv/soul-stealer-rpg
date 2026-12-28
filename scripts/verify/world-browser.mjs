@@ -216,7 +216,7 @@ export async function launch({
       if (prepare) await prepare(page);
       if (lobby) {
         await page.goto(origin);
-        await page.getByRole('button', { name: 'Open world', exact: true }).waitFor();
+        await page.getByRole('button', { name: 'Open World', exact: true }).waitFor();
         return player;
       }
       await page.goto(origin + '/?world');

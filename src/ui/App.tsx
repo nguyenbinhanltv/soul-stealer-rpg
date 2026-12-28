@@ -1,17 +1,16 @@
 /** Ties one GameApp to the life of the page and lays the interface over it. */
-import { useEffect, useRef, useState, lazy, Suspense } from 'react';
+import { useEffect, useRef, useState, Suspense } from 'react';
 import type { GameApp } from '../engine/GameApp';
 import type { LoadedAssets } from '../render/assets';
 import type { Newcomer } from './WorldEntry';
+import { enter, t } from '../i18n';
 import { initSaves } from '../storage/database';
 import { Interface } from './Interface';
-import { Stale } from './screens/Stale';
 import { hud } from './store';
-
-const NO_WEBGL = 'This browser could not start WebGL 2. Turn on hardware acceleration or try another browser, then reload.';
+import { worldPage } from './worldPage';
 
 function reasonFor(error: unknown): string {
-  if (!document.createElement('canvas').getContext('webgl2')) return NO_WEBGL;
+  if (!document.createElement('canvas').getContext('webgl2')) return t('common.noWebgl');
   return error instanceof Error ? error.message : String(error);
 }
 
@@ -38,7 +37,7 @@ function launch(host: HTMLElement, prepareRuns: boolean, onReady: (app: GameApp 
 }
 
 const worldEnabled = import.meta.env.VITE_WORLD === '1';
-const World = worldEnabled ? lazy(() => import('./World').catch(() => ({ default: Stale }))) : null;
+const World = worldEnabled ? worldPage(() => import('./World')) : null;
 
 export function App() {
   const host = useRef<HTMLDivElement>(null);
@@ -58,6 +57,7 @@ export function App() {
     const assets = game?.takeAssets();
     if (!assets) return;
     history.replaceState(null, '', '?world');
+    enter('world');
     welcome(who);
     playWorld(assets);
   };

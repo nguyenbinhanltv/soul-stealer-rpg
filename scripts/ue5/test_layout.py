@@ -9,7 +9,7 @@ from check_layout import REVISION, SCREENS, compare, measure
 
 class LayoutTests(unittest.TestCase):
     def setUp(self):
-        self.button = dict(tag='BUTTON', name='Begin\nEnter', classes='action',
+        self.button = dict(tag='BUTTON', name='Infinite Tower\nEnter', classes='action',
                            font='"Hon Kiem Text", system-ui, sans-serif',
                            size='18px', color='rgb(45, 42, 44)', rect=[30, 20, 170, 60])
         self.view = dict(size=[1280, 720], buttons=[self.button])
@@ -30,13 +30,13 @@ class LayoutTests(unittest.TestCase):
                     measure(p, folder)
 
     def test_css_pixels_and_font_serialization(self):
-        row = dict(self.button, font='Hon Kiem Text, system-ui, sans-serif', name='Begin Enter',
+        row = dict(self.button, font='Hon Kiem Text, system-ui, sans-serif', name='Infinite Tower Enter',
                    rect=[30.5, 20, 169, 60])
         result = compare(self.view, dict(self.view, buttons=[row]))
         self.assertEqual(result, dict(elements=1, maximum_css_px=1., differences=[]))
 
     def test_renamed_restyled_or_displaced_buttons_are_reported(self):
-        for change in [dict(name='Begin'), dict(tag='A'), dict(font='Georgia'), dict(size='17px'),
+        for change in [dict(name='Infinite Tower'), dict(tag='A'), dict(font='Georgia'), dict(size='17px'),
                        dict(classes='inactive'), dict(color='black'), dict(rect=[30, 21.01, 170, 60])]:
             with self.subTest(change=change):
                 row = dict(self.button, **change)

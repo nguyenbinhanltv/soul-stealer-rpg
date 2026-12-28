@@ -75,7 +75,7 @@ const parts = {
     await choose('Volley', 'KeyF');
     await page.getByText('Auto-slash on, off is on E now.').waitFor();
     await page.keyboard.press('Escape');
-    await page.getByRole('button', names('Open world')).click();
+    await page.getByRole('button', names('Open World')).click();
     await page.locator('form .button--primary').click();
     const arrived = async () => {
       await page.locator('.world .vitals').waitFor();
@@ -143,7 +143,7 @@ const parts = {
     await p.shot('access-keys-1100');
     // The list of controls names the same keys.
     await page.keyboard.press('Escape');
-    await titled(p, 'Thế giới mở');
+    await titled(p, 'Thế Giới Mở');
     const rows = await panel.locator('.controls__row').evaluateAll((all) =>
       Object.fromEntries(
         all.map((row) => [
@@ -204,7 +204,7 @@ const parts = {
       assert(seen, name + ' reaches the server, but he does not ' + move);
       await wait(700);
     }
-    const pages = { north: 'Bến Đèn', l1: 'Kiếm phổ', l2: 'Đồng hành', start: 'Thế giới mở' };
+    const pages = { north: 'Bến Đèn', l1: 'Kiếm phổ', l2: 'Đồng hành', start: 'Thế Giới Mở' };
     for (const [name, title] of Object.entries(pages)) {
       await press(name, 200);
       await titled(p, title);
@@ -220,8 +220,8 @@ const parts = {
       assert(words.includes(await on()), step + ' never comes to ' + words.join(' or ') + ', but to ' + (await on()));
     };
     await press('start');
-    await titled(p, 'Thế giới mở');
-    await walkTo('down', ['Cài đặt', 'Riêng tư', 'Về sân hồ']);
+    await titled(p, 'Thế Giới Mở');
+    await walkTo('down', ['Cài đặt', 'Riêng tư', 'Về Tháp Vô Hạn']);
     await walkTo('left', ['Cài đặt'], 4);
     await press('south');
     await titled(p, 'Cài đặt');
@@ -233,7 +233,7 @@ const parts = {
     assert.equal(await warned(), 'yellow', 'The gamepad changes no setting');
     await p.shot('access-pad-settings-844');
     await press('east');
-    await titled(p, 'Thế giới mở');
+    await titled(p, 'Thế Giới Mở');
     await press('east');
     await gone(panel);
     // At the dummy the same button does what stands above it.

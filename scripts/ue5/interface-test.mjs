@@ -47,7 +47,7 @@ try {
     });
     if (name.startsWith('title')) {
       assert.deepEqual(buttons.filter(b => b.tag === 'BUTTON').map(b => b.name.replace(/\s+/g, ' ')),
-        ['Begin Enter', 'Leaderboard', 'Book of souls', 'Trial of the day', 'Xuân, Spring',
+        ['Infinite Tower Enter', 'Leaderboard', 'Book of souls', 'Trial of the day', 'Xuân, Spring',
          'Hạ, Summer', 'Thu, Autumn', 'Đông, Winter', 'Sandbox', 'Sound', 'Settings']);
     }
     await page.screenshot({ path: join(dirname(file), name + '.png'), omitBackground: true });

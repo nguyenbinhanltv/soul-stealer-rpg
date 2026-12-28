@@ -6,6 +6,7 @@ import { encode,decode } from '../../engine/challenge';
 import { Loadouts } from '../parts/Loadouts';
 import { readPlan, savePlan, type Practice } from '../../engine/practice';
 import { BLESSINGS, BONDS, FORMATIONS, FORMATION_ORDER, RELICS, BIOME_NAMES, BIOME_ORDER } from '../../game/config';
+import { useT } from '../../i18n/useT';
 import { useFocusWhen } from '../hooks';
 import { Button } from '../parts/Button';
 import { Choice } from '../parts/Choice';
@@ -19,6 +20,7 @@ const blades = [option('standard', 'None'), option('slash', 'Slash'), option('pi
 const protection = [option('safe', 'Invincible'), option('normal', 'Normal')];
 
 export function Sandbox({ game, open, touch }: MenuScreenProps<GameCommands>) {
+  const t = useT('tower');
   const school = schoolEnabled();
   const begin = useRef<HTMLButtonElement>(null);
   useFocusWhen(open, begin);
@@ -112,7 +114,7 @@ export function Sandbox({ game, open, touch }: MenuScreenProps<GameCommands>) {
         </div>
         <div className="settings__foot">
           <Button ref={begin} primary onClick={() => game.practice(setup)}>Practice</Button>
-          <Button hint={touch ? undefined : 'Esc'} onClick={() => game.showSandbox(false)}>Back</Button>
+          <Button hint={touch ? undefined : 'Esc'} onClick={() => game.showSandbox(false)}>{t('common.back')}</Button>
         </div>
       </div>
     </Menu>

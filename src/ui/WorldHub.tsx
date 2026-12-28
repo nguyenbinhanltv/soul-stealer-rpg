@@ -1,4 +1,5 @@
 import type { BladePhase } from '../game/types';
+import { useT } from '../i18n/useT';
 import { memberState, type Threat } from '../world/hub';
 import { actionTip, nextSoul } from '../world/resources';
 import { equippedArt } from '../world/arts';
@@ -341,6 +342,7 @@ type Controls = Live & {
   act: (key: 'help' | 'map' | 'party' | 'forge' | 'mute' | 'toggleAuto' | 'volley' | 'dash' | 'slash') => void;
 };
 export function Commands({ hero, frame: f, self, touch, trying, invite, mute, act }: Controls) {
+  const t = useT('world');
   const v = voiceOf(hero),
     c = self.calling ?? 'sword',
     [slash, cast] = BLOWS[c];
@@ -391,7 +393,7 @@ export function Commands({ hero, frame: f, self, touch, trying, invite, mute, ac
       {trying ? (
         <nav className="quick hub-trial">
           {utility('toggleAuto', auto, <Icon name="wheel" />)}
-          {utility('mute', 'Âm thanh', <Icon name={mute ? 'silence' : 'sound'} />)}
+          {utility('mute', t('common.sound'), <Icon name={mute ? 'silence' : 'sound'} />)}
         </nav>
       ) : (
         <nav className="hub-tools" aria-label="Tiện ích">

@@ -4,6 +4,7 @@ import { isOfTrials, PAGE, type Board, type BoardRow, type RunDetails, type Span
 import { BIOME_NAMES, BLADES, BLESSINGS, OMENS } from '../../game/config';
 import type { BiomeId, BladeArchetype, BladeTier, BlessingId, OmenId } from '../../game/types';
 import { clock, count, day, dayThere, roman, week } from '../format';
+import { useT } from '../../i18n/useT';
 import { useFocusWhen } from '../hooks';
 import { BladeGlyph } from '../parts/BladeGlyph';
 import { Button } from '../parts/Button';
@@ -220,6 +221,7 @@ function Turns({ game }: { game: GameCommands }) {
 }
 
 export function Ladder({ game, open, touch }: MenuScreenProps<GameCommands>) {
+  const t = useT('tower');
   const close = useRef<HTMLButtonElement>(null);
   const total = useHud((s) => s.ladder.board?.total ?? 0);
   const span = useHud((s) => s.ladder.span);
@@ -245,7 +247,7 @@ export function Ladder({ game, open, touch }: MenuScreenProps<GameCommands>) {
       <div className="ladder__sheet">
         <header className="ladder__head">
           <h2 id="ladder-title" className="menu__title display">
-            {own ? 'Your line' : 'Leaderboard'}
+            {own ? 'Your line' : t('glossary.leaderboard')}
           </h2>
           {!own && (
             <>
@@ -261,7 +263,7 @@ export function Ladder({ game, open, touch }: MenuScreenProps<GameCommands>) {
         </div>
         <div className="ladder__foot">
           <Button ref={close} primary hint={touch ? undefined : 'Esc'} onClick={() => (own ? turn(false) : game.closeLadder())}>
-            Back
+            {t('common.back')}
           </Button>
           {!own && <Button onClick={() => turn(true)}>Your line</Button>}
         </div>

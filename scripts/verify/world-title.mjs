@@ -14,7 +14,7 @@ const errors = [],
   board = [],
   heap = [];
 const shot = (name) => page.screenshot({ path: 'artifacts/world-play/title-' + name + '.jpg', quality: 90 });
-const original = () => page.getByRole('button', { name: 'Open world', exact: true });
+const original = () => page.getByRole('button', { name: 'Open World', exact: true });
 const save = () =>
   page.evaluate(() =>
     Object.fromEntries(
@@ -64,8 +64,8 @@ try {
     .waitFor();
   if (await page.getByRole('button', { name: 'Chọn lớp' }).count()) {
     await page.getByRole('button', { name: 'Chọn lớp' }).click();
-    await page.getByRole('button', { name: /^Kiếm tu/ }).click();
-    await page.getByRole('button', { name: 'Làm Kiếm tu' }).click();
+    await page.getByRole('button', { name: /^Kiếm Sĩ/ }).click();
+    await page.getByRole('button', { name: 'Làm Kiếm Sĩ' }).click();
   }
   await page.locator('input[name=name]').fill('Huyền Sương');
   await wait(300);
@@ -97,13 +97,13 @@ try {
     heap.push(row.jsMiB);
     assert.deepEqual(models.repeats, []);
     await page.keyboard.press('Escape');
-    await page.getByRole('button', { name: 'Về sân hồ', exact: true }).click();
+    await page.getByRole('button', { name: 'Về Tháp Vô Hạn', exact: true }).click();
     await original().waitFor();
     assert.equal(await page.locator('.world-stage').count(), 0);
   }
   assert.deepEqual(await save(), before);
   assert.deepEqual(board, []);
-  await page.getByRole('button', { name: /^Begin/ }).click();
+  await page.getByRole('button', { name: /^Infinite Tower/ }).click();
   await page.locator('.hud .vitals').waitFor();
   await wait(900);
   await shot('classic');
@@ -123,13 +123,13 @@ try {
     await old.route(new RegExp('/' + file + '-[^/]*\\.js'), (route) => route.fulfill({ status: 404, body: '' }));
     await old.goto(f.origin + (direct ? '/?world' : ''));
     if (direct) await old.locator('form .button--primary').click();
-    else await old.getByRole('button', { name: 'Open world', exact: true }).click();
-    await old.getByRole('heading', { name: 'Chưa vào được Thế giới mở' }).waitFor();
+    else await old.getByRole('button', { name: 'Open World', exact: true }).click();
+    await old.getByRole('heading', { name: 'Chưa vào được Thế Giới Mở' }).waitFor();
     await old.screenshot({ path: 'artifacts/world-play/title-stale-' + file + '.jpg', quality: 90 });
     await old.unrouteAll();
     await old.getByRole('button', { name: 'Tải lại' }).click();
     if (direct) await old.locator('form .button--primary').waitFor();
-    else await old.getByRole('button', { name: 'Open world', exact: true }).waitFor();
+    else await old.getByRole('button', { name: 'Open World', exact: true }).waitFor();
     await old.close();
   }
   assert.deepEqual(errors, []);
