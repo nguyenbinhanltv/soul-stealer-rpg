@@ -393,7 +393,7 @@ it('gives the question at the foot no ground, frame or shadow of its own', () =>
 });
 
 it('keeps the name on one line on the smallest phone on its side, or the status lies on the ring of the stick', () => {
-  const [, small] = css.match(/@media \(max-width: 620px\) and \(max-height: 350px\) \{([^]*?)\n\}/)!;
+  const [, small] = css.match(/@media \(--side-tight\) \{(\s*\.world \.rank__title[^]*?)\n\}/)!;
   expect(small).toMatch(/\.world \.rank__title \{\s*flex-wrap: nowrap/);
   expect(small).toMatch(/\.world \.rank__name \{[^}]*text-overflow: ellipsis/);
   // It has to come after the rule that lets the name wrap.

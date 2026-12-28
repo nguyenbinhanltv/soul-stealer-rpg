@@ -1,0 +1,72 @@
+/*
+ * What the hub is measured with: the coin and the bars at his side, the dial of the map, the row of hexagons, and the
+ * edges they all keep to. Every mode lays its hub out from these, and only this file says how they follow the screen.
+ */
+
+:root {
+  --hexagon: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+
+  /* Lettering that grows with the window. It has one use each and stands outside the eight sizes of the type. */
+  --letter-sheet: clamp(27px, 3vw, 38px);
+  --letter-hall: clamp(28px, 5vh, 44px);
+  --letter-name: clamp(24px, 4.4vh, 34px);
+  --letter-skill: clamp(22px, 2.25vw, 31px);
+}
+
+.ui {
+  --coin: clamp(80px, 11.8vh, 108px);
+  --read: clamp(150px, 19vh, 184px);
+  --map: clamp(124px, 18.4vh, 178px);
+  --hex: clamp(48px, 6.4vh, 60px);
+  /* The room that the tools take before the coin. */
+  --tools: 70px;
+  --rim: clamp(12px, 1.8vw, 28px);
+  --edge: max(var(--rim), env(safe-area-inset-left));
+  --east: max(var(--rim), env(safe-area-inset-right));
+  --north: max(10px, env(safe-area-inset-top));
+  --south: max(var(--rim), env(safe-area-inset-bottom));
+  /* Where the words under the dial begin. */
+  --goal: calc(var(--north) + var(--map) + 30px);
+}
+.ui[data-folded] {
+  --goal: calc(var(--north) + 49px);
+}
+
+/* In a small window on a computer. */
+@media (--side-tight), (--upright) {
+  .ui[data-touch='false'] {
+    --coin: 62px;
+    --read: 124px;
+    --map: 96px;
+    --hex: 38px;
+    --tools: 62px;
+    --rim: 8px;
+  }
+}
+
+/* Under two thumbs the coin moves to the upper edge, and the tools leave its side. */
+.ui[data-touch='true'] {
+  --coin: clamp(56px, 17vh, 80px);
+  --read: clamp(120px, 15vw, 150px);
+  --map: clamp(68px, 22vh, 114px);
+  --tools: 0px;
+  --rim: clamp(8px, 1.6vw, 18px);
+  --north: max(5px, env(safe-area-inset-top));
+}
+@media (--side-tight) {
+  .ui[data-touch='true'] {
+    --coin: 55px;
+    --read: 116px;
+    --map: 64px;
+    --rim: 6px;
+  }
+}
+@media (--upright) {
+  .ui[data-touch='true'] {
+    --coin: 58px;
+    --read: 121px;
+    --map: clamp(68px, 20vw, 104px);
+    --rim: 9px;
+    --north: max(10px, env(safe-area-inset-top));
+  }
+}

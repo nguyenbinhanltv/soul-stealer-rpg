@@ -1,0 +1,13 @@
+/*
+ * The kinds of screen the interface tells apart. A rule that depends on the size of the window names one of these,
+ * so what counts as a small phone is decided here and nowhere else.
+ */
+
+/* Every phone, and a small window on a computer. */
+@custom-media --small (max-width: 900px), (max-height: 560px);
+/* A phone on its side, and the smallest of them, which have no room to spare between the two thumbs. */
+@custom-media --side (orientation: landscape) and (max-height: 560px);
+@custom-media --side-tight (orientation: landscape) and (max-width: 740px);
+/* A phone or a tablet held upright, and the phones whose tools do not fit in one row. */
+@custom-media --upright (orientation: portrait) and (max-width: 1050px);
+@custom-media --upright-tight (orientation: portrait) and (max-width: 425px);
