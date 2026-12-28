@@ -16,7 +16,7 @@ import type { Weapon } from '../world/build';
 import type { Calling } from '../world/callings';
 import { moveOf } from '../world/moves';
 import { greetingClip, greetingTicks, HZ, type Pose } from '../world/protocol';
-import { Afterimages, SOUL_GHOSTS } from './actors/afterimages';
+import { Afterimages, type GhostStyle, SOUL_GHOSTS, WRITTEN_GHOSTS } from './actors/afterimages';
 import { Body, Shape } from './actors/body';
 import { withoutRestTracks } from './actors/clips';
 import { shapeOf } from './actors/enemyView';
@@ -51,6 +51,8 @@ export class WorldCast {
   private readonly patterns = new Map<Model, Pattern>();
   private readonly held = new Map<string, { geometry: BufferGeometry; material: Material }>();
   flash = 1;
+  /** A weak machine: whatever is there only for its looks says less. */
+  plain = false;
   constructor(
     readonly assets: AssetLibrary & { has(asset: AssetName): boolean },
     readonly scene: Scene,
@@ -60,6 +62,7 @@ export class WorldCast {
   }
   set(settings: Settings) {
     this.flash = settings.flashes === 'full' ? 1 : settings.flashes === 'soft' ? 0.36 : 0;
+    this.plain = settings.quality === 'low';
     this.env.glareScale = this.flash;
     this.env.patterns = settings.patterns;
     this.env.adaptiveMirror = settings.adaptive;
@@ -124,13 +127,15 @@ export function clipOf(a: Pick<Pose, 'calling' | 'anim'>, has: (clip: string) =>
 
 const tilt = new Quaternion();
 const across = new Vector3(1, 0, 0);
+/** What a dash leaves of him in the air, by his calling: light, nothing, or ink. */
+export const ghostsOf: Record<Calling, GhostStyle | undefined> = { sword: SOUL_GHOSTS, fist: undefined, seal: WRITTEN_GHOSTS };
 
 export class WorldActor {
   /** The fraction actually applied to the skeleton this frame. */
   progress = 0;
   readonly body: Body;
   readonly model: Model;
-  private readonly local?: { motion: RoninMotion; shade: Shade; outfit?: Outfit; ghosts: Afterimages };
+  private readonly local?: { motion: RoninMotion; shade: Shade; outfit?: Outfit; ghosts?: Afterimages };
   /** Hems and sash of somebody without a scarf, whose outfit would move them. */
   private readonly sway?: Sway;
   private readonly motion?: Motion;
@@ -200,12 +205,14 @@ export class WorldActor {
       const shade = new Shade(this.body);
       const motion = new RoninMotion(this.body, cast.assets.clips(figure ?? 'ronin'));
       const outfit = figure ? undefined : new Outfit(cast, this.body, new Color(1, 1, 1));
-      const ghosts = new Afterimages(this.body, shape, figure ? [] : cast.assets.parts('ronin', HAT), SOUL_GHOSTS);
+      // Bare feet leave wind and dust, which come from WorldFists.
+      const style = ghostsOf[a.calling ?? 'sword'];
+      const ghosts = style && new Afterimages(this.body, shape, figure ? [] : cast.assets.parts('ronin', HAT), style);
       if (outfit) {
         outfit.scarf.mesh.renderOrder = RONIN_ORDER;
         cast.scene.add(outfit.scarf.mesh);
       }
-      cast.scene.add(ghosts.group);
+      if (ghosts) cast.scene.add(ghosts.group);
       this.local = { motion, shade, outfit, ghosts };
     } else if (a.kind !== 'gate') {
       this.motion = new Motion(this.body.model, [clips]);
@@ -262,7 +269,7 @@ export class WorldActor {
         motion.settle();
         outfit?.hang();
         this.sway?.hang();
-        ghosts.clear();
+        ghosts?.clear();
       }
       const clip: Clip = riding ? 'idle' : clipOf(a, (name) => motion.has(name)) as Clip;
       const duration = clip === 'death' ? motion.secondsOf('death') : this.duration;
@@ -290,7 +297,10 @@ export class WorldActor {
       shade.visible = !!a.hp && !riding && !this.beside;
       outfit?.update(dt, facing, 0);
       this.sway?.update(dt);
-      ghosts.update(dt, clip === 'dash' || a.anim === 'rush', model.parent!.position);
+      if (ghosts) {
+        ghosts.most = this.cast.plain ? 2 : Infinity;
+        ghosts.update(dt, clip === 'dash' || a.anim === 'rush', model.parent!.position);
+      }
       const glow = Math.min(1, souls / 48);
       body.setGlow(SOUL_COLOR, 0.9 + glow * 2.3);
       body.setAura(SOUL_COLOR, glow * (0.85 + 0.1 * Math.sin(this.age * 3.1)));
@@ -334,7 +344,7 @@ export class WorldActor {
       shade.dispose();
       outfit?.scarf.mesh.removeFromParent();
       outfit?.dispose();
-      ghosts.dispose();
+      ghosts?.dispose();
     }
     this.body.dispose();
   }
