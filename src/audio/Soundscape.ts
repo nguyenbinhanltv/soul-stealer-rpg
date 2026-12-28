@@ -189,7 +189,9 @@ export class Soundscape {
     const { sound } = cue;
     const { soundOf } = this.bank!;
     const key = priority ? priority + '/' + sound : sound;
-    if (now - (this.lastPlayed.get(key) ?? -1) < soundOf(sound).rest) return;
+    // Warnings are already deduplicated by attacker and impact tick. A shared
+    // sample cooldown would silence a second attack coming from the other side.
+    if (priority !== 'danger' && now - (this.lastPlayed.get(key) ?? -1) < soundOf(sound).rest) return;
     if (priority ? this.playing >= voiceLimit(priority) : this.playing >= CROWD && !soundOf(sound).vital) return;
     this.lastPlayed.set(key, now);
     this.asideUntil = Math.max(this.asideUntil, now + (MATTERS[sound] ?? 0));

@@ -1,4 +1,5 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
+import { Soundscape } from '../../src/audio/Soundscape';
 import { Interest } from '../../server/world/interest';
 import { freshHero } from '../../src/world/build';
 import { Zone } from '../../src/world/zone';
@@ -39,6 +40,47 @@ it('remembers the gate ending only in the area trial, never replaying a result o
   expect(gateCue(undefined,info)).toBeUndefined();
   expect(gateCue('rest',info)).toBeUndefined();
   expect(gateCue('ready',{...info,phase:'calling'})).toBe('gong');
+});
+
+it('keeps two incoming attacks within one sound cooldown but never replays a repeated frame', () => {
+  const z = new Zone('shore', 'b', true);
+  const p = z.join('An', freshHero('An'), camps[0]);
+  const left = z.spawn('wisp', { x: p.x - 8, z: p.z });
+  const right = z.spawn('wisp', { x: p.x + 8, z: p.z });
+  left.warn = 50;
+  right.warn = 47;
+  const f = { ...new Interest().frame(z, p, 0), aimed: [left.id, right.id] };
+  const alarms = new Warnings();
+  const first = alarms.read(f, p, [left, right]);
+  expect(first).toEqual([right, left]);
+  expect(alarms.read(f, p, [right, left])).toEqual([]);
+
+  vi.stubGlobal('window', new EventTarget());
+  try {
+    const audio = new Soundscape('full');
+    const play = vi.fn();
+    const context = { state: 'running', currentTime: 1, close: async () => {} };
+    Object.assign(audio, { mixer: { context }, bank: { soundOf: () => ({ rest: 0.12 }) }, play });
+    for (const a of first) {
+      audio.effect({ sound: 'warn', x: a.x }, p.x, 'spring', 0, 'danger');
+      context.currentTime += 0.05;
+    }
+    expect(play.mock.calls.map(c => c[4])).toEqual([8, -8]);
+    for (const priority of ['local', 'remote', undefined] as const) {
+      play.mockClear();
+      audio.effect({ sound: 'warn' }, p.x, 'spring', 0, priority);
+      audio.effect({ sound: 'warn' }, p.x, 'spring', 0, priority);
+      expect(play).toHaveBeenCalledTimes(1);
+    }
+    Object.assign(audio, { playing: 24 });
+    context.currentTime += 1;
+    play.mockClear();
+    audio.effect({ sound: 'warn' }, p.x, 'spring', 0, 'danger');
+    expect(play).not.toHaveBeenCalled();
+    audio.dispose();
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
 
 it('reserves effects voices for local answers and incoming danger', () => {

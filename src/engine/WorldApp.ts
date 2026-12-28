@@ -130,8 +130,14 @@ export class WorldApp {
           const audible = this.view?.receive(msg, self) ?? msg.events;
           if (!this.link.staged) {
             const winter = msg.area === 'lake' && msg.winter;
-            const danger = this.view?.warnings.read(msg, self, this.link.actors.values())[0];
-            if (danger) this.sound.effect({ sound: quake(danger) ? 'roar' : 'warn', x: danger.x }, self.x, winter ? 'winter' : 'spring', 0, 'danger');
+            const dangers = this.view?.warnings.read(msg, self, this.link.actors.values());
+            if (dangers?.length) {
+              const gain = 1 / Math.sqrt(dangers.length);
+              for (const danger of dangers) {
+                const cue: Cue = { sound: quake(danger) ? 'roar' : 'warn', x: danger.x, gain };
+                this.sound.effect(cue, self.x, winter ? 'winter' : 'spring', 0, 'danger');
+              }
+            }
             const gate = msg.areaPreview && msg.area === 'shore' && !msg.duel && !msg.run ? msg.gate : undefined;
             const signal = gate && gateCue(this.lastGate, gate);
             this.lastGate = gate?.phase;
