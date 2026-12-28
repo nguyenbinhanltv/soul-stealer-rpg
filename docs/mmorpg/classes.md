@@ -32,6 +32,27 @@ Mọi thứ nằm sau cờ `classes` trong `WORLD_FEATURES`, và cờ này cần
 | 4 | Trận sư: nét phù, Bày Trận, model riêng, ba cây bút, bảy hoạt ảnh, 17 hiệu ứng | Xong sau cờ, [PR 235](https://github.com/nguyenbinhanltv/soul-stealer-rpg/pull/235) |
 | 5 | PvP khác lớp: đấu tay đôi, cờ PvP, chiến bang | Xong sau cờ, [PR 236](https://github.com/nguyenbinhanltv/soul-stealer-rpg/pull/236). Tỉ lệ thắng mới đo bằng người chơi giả lập |
 
+## Khung hình của từng chiêu
+
+[`src/world/moves.ts`](../../src/world/moves.ts) ghi mọi mốc thời gian của ba nhát, lướt và nút phi kiếm. Máy chủ, phần đoán trước của trang, clip, hiệu ứng và tiếng đều đọc bảng này. Một khung là 1/60 giây, tính từ nhịp nhận lệnh. Tầm đánh vẫn nằm ở `callings.ts`, sức đòn trong giao đấu ở `bouts.ts`.
+
+- **Chiêu chưa có trong game** mang dấu `planned`. Số lấy từ [plan tổng](../plan-tong.md), mục 5.2. Không hàm nào trả về chiêu có dấu này.
+- **Tháp giữ số riêng** trong `src/game`, vì số đó nằm trong luật của bảng xếp hạng. Bài thử so hai bên ở những chiêu giống nhau.
+- **Giao đấu:** hàm `warning` giữ luật báo trước ít nhất 40 khung cho mọi đòn gây sát thương.
+- **Khác với plan:** hiện lướt cắt được mọi chiêu ngay từ khung đầu, còn plan đề xuất từ khung 18 hoặc 24. Phi kiếm của Thế Giới Mở vẫn hồi 3,5 giây.
+
+### Thêm một chiêu
+
+| Bước | Nơi sửa | Việc |
+| ---: | --- | --- |
+| 1 | `src/world/moves.ts` | Thêm một mục dưới lớp đó. Tên mục là tên dáng gửi qua mạng. Ghi `phases(lấy đà, hiệu lực, thu đòn)`, `cancelFrom`, `buffer`, `cooldown`, `clip`, `marks`. Giữ `planned: true` cho tới bước 6 |
+| 2 | `scripts/<model>/clips.mjs`, `scripts/assets/contract.json` | Dựng clip và ghi độ dài. Mọi mốc phải nằm trong clip |
+| 3 | `src/world/zone.ts`, `server/world/spar.ts` | Viết luật, số đọc từ bảng. `cancelFrom` lớn hơn 0 cần thêm luật chặn lướt, vì hiện chưa chiêu nào chặn |
+| 4 | `src/world/prediction.ts`, `src/world/telegraph.ts` | Dáng hiện ngay khi bấm, và dấu báo cho đối thủ |
+| 5 | `roninMotion.ts`, `worldActor.ts`, `stride` trong `callings.ts`, `worldEffects.ts`, `worldCues.ts` | Đăng ký clip, clip thay thế khi model chưa tải, tốc độ đi, hiệu ứng, tiếng |
+| 6 | `src/world/moves.ts` | Bỏ `planned` và giao nút cho chiêu |
+| 7 | `tests/world/{moves,moveTimings}.test.ts`, `tests/world/moveClips.test.mjs` | Thêm số của chiêu mới. Số của chiêu cũ không được đổi |
+
 ## Trên bản công khai
 
 `WORLD_FEATURES` trong `deploy/k3s/app.yaml` là `realm,classes`, theo quyết định của chủ dự án ngày 28/12/2026. Lúc đó chưa có người thật nào thử cả ba lớp.
