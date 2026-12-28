@@ -27,10 +27,10 @@ Mọi thứ nằm sau cờ `classes` trong `WORLD_FEATURES`, và cờ này cần
 | Đợt | Nội dung | Tình trạng |
 | --- | --- | --- |
 | 1 | Trường lớp, cờ, luật đổi lớp, bộ chiêu riêng từng lớp | Xong, [PR 232](https://github.com/nguyenbinhanltv/soul-stealer-rpg/pull/232) |
-| 2 | Võ phu chơi thử với hoạt ảnh kiếm sĩ | Xong sau cờ, [PR 233](https://github.com/nguyenbinhanltv/soul-stealer-rpg/pull/233). Có model riêng, ba quyền, Song Kình, tự săn. Chưa vào giao đấu |
+| 2 | Võ phu chơi thử với hoạt ảnh kiếm sĩ | Xong sau cờ, [PR 233](https://github.com/nguyenbinhanltv/soul-stealer-rpg/pull/233). Có model riêng, ba quyền, Song Kình, tự săn |
 | 3 | Ra mắt Võ phu: bảy hoạt ảnh, ba bộ quyền, 15 hiệu ứng, màn chọn lớp có đánh thử, lời theo lớp, tên cảnh giới Luyện khí | Xong sau cờ, [PR 234](https://github.com/nguyenbinhanltv/soul-stealer-rpg/pull/234) |
-| 4 | Trận sư: nét phù, Bày Trận, model riêng, ba cây bút, bảy hoạt ảnh, 17 hiệu ứng | Xong sau cờ. Chưa vào giao đấu |
-| 5 | PvP khác lớp | Chưa làm |
+| 4 | Trận sư: nét phù, Bày Trận, model riêng, ba cây bút, bảy hoạt ảnh, 17 hiệu ứng | Xong sau cờ, [PR 235](https://github.com/nguyenbinhanltv/soul-stealer-rpg/pull/235) |
+| 5 | PvP khác lớp: đấu tay đôi, cờ PvP, chiến bang | Xong sau cờ. Tỉ lệ thắng mới đo bằng người chơi giả lập |
 
 Bật cờ trên bản công khai là một quyết định riêng, không đi kèm việc merge.
 
@@ -77,3 +77,35 @@ Cảm Khí, Dẫn Khí, Khai Khiếu, Tụ Nguyên, Ngưng Phách, Ngự Vật, 
 - **Vải:** tà trước đi theo hai đùi. Tà sau, dải giấy phía sau và đuôi tóc mới đung đưa.
 - **Tải:** chỉ tải khi có một Trận sư ở gần, như Võ phu.
 - **Thử bằng trình duyệt:** `pnpm build:world && pnpm build:world:web && node scripts/verify/world-seal.mjs`.
+
+## Giao đấu khác lớp
+
+Mọi lớp vào được đấu tay đôi, cờ PvP và chiến bang. Ai cũng có 300 HP. Trang bị, võ cảnh và sở trường không cộng lực, như trước.
+
+| | Võ phu | Kiếm tu | Trận sư |
+| --- | --- | --- | --- |
+| Đòn thường | 14 HP, tầm 2,4 m | 11 HP, tầm 3,1 m | 9 HP, tầm 4,5 m |
+| Nút phi kiếm | Lao tới đích trong 8 m | Phóng kiếm, tầm 11 m | Vòng 3 m, đặt trong 7,5 m |
+| HP mất vì nút phi kiếm | 24, 26 hoặc 29 | 22, 24 hoặc 27 | 22, 24 hoặc 27 |
+| Tốc độ đi khi đang ra đòn | 50% | 35% | 35% |
+
+- **Báo trước:** đòn nào cũng báo 40 nhịp (0,67 giây) rồi mới trúng. Cú lao hiện thành dải thẳng, trận hiện thành vòng tròn.
+- **Song Kình:** bám theo đích cho tới 12 nhịp cuối, rồi lao thẳng. Sau lúc đó đi bộ không kịp thoát, phải đỡ hoặc lướt.
+- **Bày Trận:** vòng bám theo đích cho tới 26 nhịp cuối, rồi nằm yên. Đi bộ cũng không kịp ra khỏi vòng. Vòng chỉ nổ một nhịp và trúng mọi địch đứng trong. Trận sư đỡ hoặc lướt trước khi vòng nổ thì vòng tan.
+- **Kết quả trận:** có thêm trường `callings` khi có người không phải Kiếm tu. Trận giữa hai Kiếm tu ghi như cũ.
+- **Số liệu:** [`src/world/bouts.ts`](../../src/world/bouts.ts), tách khỏi số liệu đánh quái. Bài thử: `tests/world/bouts.test.ts` và `node scripts/verify/world-bouts.mjs`.
+
+### Cân bằng
+
+Số liệu ở trên do máy tìm: người chơi giả lập trong `tests/world/duels.ts` tự đấu với nhau. Họ có ba mức tay nghề (mới, quen, giỏi) khác nhau về phản xạ, tỉ lệ đỡ và lướt. Mỗi bên chọn khoảng cách có lợi nhất cho mình. Tỉ lệ được ước từ chênh lệch HP cuối trận, 60 trận cho mỗi cặp khoảng cách:
+
+| Bên thứ nhất gặp bên thứ hai | Mới | Quen | Giỏi | Trung bình |
+| --- | ---: | ---: | ---: | ---: |
+| Võ phu gặp Kiếm tu | 44% | 53% | 60% | 52% |
+| Trận sư gặp Kiếm tu | 45% | 47% | 52% | 48% |
+| Võ phu gặp Trận sư | 55% | 47% | 43% | 48% |
+
+- **Đạt:** tính trung bình ba mức tay nghề, không bên nào thắng quá 55%. Bài thử giữ điều này.
+- **Chưa đạt ở từng mức:** Võ phu giỏi thắng Kiếm tu giỏi 60%, Trận sư giỏi thắng Võ phu giỏi 57%.
+- **Chưa đo:** người thật, trận hai người mỗi bên trong chiến bang, hai bên khác tay nghề. Trận sư có thể mạnh hơn trong chiến bang vì vòng trúng nhiều người.
+- **Trước khi bật cờ:** nên cho người thật đấu thử rồi chỉnh lại `bouts.ts`.

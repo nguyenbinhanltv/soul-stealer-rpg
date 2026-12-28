@@ -4,7 +4,6 @@ import { readyToFight, ringCenter, ringRadius, type Banner } from '../../src/wor
 import { HZ, neutral, type Frame } from '../../src/world/protocol';
 import { distance, origin, offset } from '../../src/world/shore';
 import { requireRule, type Family } from '../../src/world/build';
-import { craftsmen } from '../../src/world/callings';
 import type { Fighter } from '../../src/world/hits';
 import { clearArt, type Zone } from '../../src/world/zone';
 import type { Interest } from './interest';
@@ -42,7 +41,6 @@ export class Versus {
       a &&
       p &&
       p.session &&
-      p.calling === 'sword' &&
       !a.frozen &&
       !this.busyElsewhere(id) &&
       !a.parked &&
@@ -119,8 +117,6 @@ export class Versus {
       return;
     }
     requireRule(!duel, 'Đang giao đấu');
-    const { calling } = this.seats.get(id)!.p;
-    requireRule(calling === 'sword', craftsmen[calling].name + ' chưa vào giao đấu được');
     const t = this.world.t,
       war = arg.startsWith('vs:war:');
     requireRule(
@@ -179,7 +175,7 @@ export class Versus {
     }
     const who = m[3];
     requireRule(!who || !party.includes(who), 'Cùng tổ không thể tỉ thí · Rời nhóm trước');
-    requireRule(who && who !== id && compatible(who, m[1] === 'accept'), 'Không thể giao đấu với kiếm sĩ này');
+    requireRule(who && who !== id && compatible(who, m[1] === 'accept'), 'Không thể giao đấu với người này');
     if (m[1] === 'accept') {
       const o = this.offers.get(id);
       requireRule(o && o.from === who && o.until > t, 'Lời mời đã hết');
@@ -201,7 +197,7 @@ export class Versus {
       ids.map((id, i) => {
         const p = this.seats.get(id)!.p;
         const { blade, touch } = arms[i];
-        return { id, name: p.name, blade, touch, auto: p.auto, session: true };
+        return { id, name: p.name, blade, touch, calling: p.calling, weapon: p.weapon, auto: p.auto, session: true };
       }),
       this.world.t,
       w,

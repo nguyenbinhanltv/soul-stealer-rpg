@@ -11,7 +11,7 @@ import { Zone } from '../../src/world/zone';
 import { solves } from '../../server/world/dojo';
 import { Interest } from '../../server/world/interest';
 import { beginHunt, directHunt } from '../../server/world/autoHunt';
-import { Region, type RegionEvent } from '../../server/world/region';
+import { Region } from '../../server/world/region';
 import { against, field, fighter, mean } from './arena';
 
 it('strikes within 2.4 metres and at its own pace', () => {
@@ -145,7 +145,18 @@ it('tells the shape of the third blow, who struck it and what he wears', () => {
     f = new Interest().frame(z, p, 1);
   const events: Effect[] = (['swing', 'parry', 'heal', 'rush', 'palm', 'ascend'] as const).flatMap((type) => [
     { type, ...pt(1, 2) },
-    { type, ...pt(1, 2), to: pt(3, 4), amount: 3, family: 'pierce', by: 'fist', form: 'narrow', chained: true, remote: true, hurt: true },
+    {
+      type,
+      ...pt(1, 2),
+      to: pt(3, 4),
+      amount: 3,
+      family: 'pierce',
+      by: 'fist',
+      form: 'narrow',
+      chained: true,
+      remote: true,
+      hurt: true,
+    },
     { type, ...pt(1, 2), by: 'seal', form: 'wide' },
   ]);
   expect(decodeFrame(encodeFrame({ ...f, events }) as Uint8Array).events).toEqual(events);
@@ -255,17 +266,6 @@ it('learns and shows every lesson with bare hands', () => {
       { guard: 3, dash: 2, far: 18, side: 6, cast: 0, cuts: [0, 0, 0] },
     ])
       expect(solves({ form, tip: 0 } as Parameters<typeof solves>[0], beat, 'fist'), form + ' ' + beat.side).toBe(true);
-});
-
-it('stays out of duels until they are fair', () => {
-  const events: RegionEvent[] = [],
-    region = new Region({ epoch: 'e', limit: 10, area: 'shore' } as never, (e) => events.push(e)),
-    { zone } = region,
-    seats = region.versus['seats'],
-    p = zone.join('me', fighter('fist'));
-  seats.set('me', { p } as never);
-  expect(() => region.versus.action('me', 'vs:open:slash:touch', [])).toThrow('Võ phu chưa vào giao đấu được');
-  expect(region.versus['free']('me')).toBe(false);
 });
 
 it('hunts by itself from arm’s length', () => {
