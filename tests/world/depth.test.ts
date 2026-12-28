@@ -125,6 +125,22 @@ it.each(paths)('earns the variant of %s with the same move under the reversed ru
     expect(wantsShown(h, shown)).toBe(false);
   }
 });
+it('says at which end of the bridge the two stand, whom nobody sees from there, and again after they moved', () => {
+  for (const start of [600, 601]) {
+    const s = enter('reverse:ward', master(), start),
+      hints: string[] = [];
+    for (let i = 0; i < 2; i++) {
+      const { hint, marks } = s.view().scene!,
+        [{ label }] = marks;
+      expect(hint).toBe('Hai kẻ giữ ' + label.toLowerCase() + ' · Đặt dấu về đầu ấy rồi mới tiến lên');
+      hints.push(hint);
+      // Without a mark it is a miss, and they change to the other end.
+      const on = { z: label === 'Đầu bắc' ? -1 : 1, keys: key.cast };
+      play(s, (s) => (s.view().scene!.hint === hint ? on : {}), 6);
+    }
+    expect(new Set(hints).size).toBe(2);
+  }
+});
 const wrongOnBridge: [Art, string, How][] = [
   ['body', 'Nhát ba chỉ trúng một kẻ · Lùi qua kẻ đứng yên rồi mới đỡ', three],
   ['body', 'Quá bốn giây · Đỡ lại rồi chém liền ba nhát', guard],

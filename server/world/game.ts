@@ -22,6 +22,8 @@ function send(ws: WebSocket, msg: Reply) {
 }
 class Client {
   epoch: string = randomUUID();
+  /** The session its page still holds until it answers in this one. A welcome can be lost on the way. */
+  before?: string;
   ws?: WebSocket;
   goal = 'shrine';
   /** The party member this swordsman was last sent after. */
@@ -85,6 +87,7 @@ class Client {
     this.send({ op: 'notice', message, ...(refused && { refused }) });
   }
   welcome() {
+    if (this.seq) this.before = this.epoch;
     this.epoch = randomUUID();
     this.seq = 0;
     this.skipping = false;
@@ -367,7 +370,8 @@ export class WorldGame {
     const { id, place } = account;
     let c = this.players.get(id);
     if (this.quitting || this.paused || !this.regions[c?.area ?? place.area]) return ws.close(1012);
-    if (c?.ws && !take && resume !== c.epoch) {
+    const back = c && (resume === c.epoch || (!c.seq && resume === c.before));
+    if (c?.ws && !take && !back) {
       send(ws, { op: 'blocked', message: 'Kiếm sĩ đang chơi ở tab khác.' });
       ws.close(4001);
       return;
@@ -397,6 +401,7 @@ export class WorldGame {
     c.last = Date.now();
     c.gone = 0;
     c.welcome();
+    c.before = resume || undefined;
     const port = this.regions[c.area]!;
     if (fresh) port.send({ op: 'join', seats: [c.seat()] });
     else port.send({ op: 'presence', id, epoch: c.epoch, connected: true });

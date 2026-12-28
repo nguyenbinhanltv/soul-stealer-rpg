@@ -335,7 +335,7 @@ export class Reader {
     db.on('error', () => {});
     this.running.add(stop);
     try {
-      const ready = db.connect().then(() => db.query('SET default_transaction_read_only=on'));
+      const ready = db.connect().then(() => db.query('SET jit=off; SET default_transaction_read_only=on'));
       return await Promise.race([stopped, ready.then(() => job(db))]);
     } finally {
       this.running.delete(stop);

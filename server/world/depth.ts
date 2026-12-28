@@ -166,13 +166,17 @@ class Ends extends Post {
     this.back();
     Object.assign(p, { combat: 0, cast: z.t });
     p.artState.ward = undefined;
-    this.hint = 'Hai kẻ giữ một đầu cầu · Đặt dấu về đầu ấy rồi mới tiến lên';
+    // They stand outside the picture, so the words have to say which end it is.
+    this.hint = 'Hai kẻ giữ ' + this.name.toLowerCase() + ' · Đặt dấu về đầu ấy rồi mới tiến lên';
+  }
+  private get name() {
+    return this.side === 'north' ? 'Đầu bắc' : 'Đầu nam';
   }
   private get goal() {
     return offset(span, ends[this.side], this.far + 3);
   }
   override marks() {
-    return [{ ...this.goal, label: this.side === 'north' ? 'Đầu bắc' : 'Đầu nam', done: false }];
+    return [{ ...this.goal, label: this.name, done: false }];
   }
   override acts(): [string, string][] {
     if (this.ward || !near(this.p, span, 6)) return [];
@@ -318,6 +322,8 @@ class Road extends Scene {
     return true;
   }
   override advance() {
+    // In the open a camp forgets whoever goes far from it and heals. Here they keep to whoever fights from afar.
+    for (const m of this.foes) m.home = pt(m.x, m.z);
     const done = super.advance();
     this.rise();
     return done;

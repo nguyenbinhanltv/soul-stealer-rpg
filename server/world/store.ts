@@ -129,6 +129,9 @@ export class WorldStore {
   /** The appointments of the guilds as of the last look into their book, which is seconds old at most. */
   wars: import('../../src/world/versus').Banner[] = [];
   private cleared = 0;
+  /** Its steps are queued one after the other, so the last of `tail` can still be followed by another one. */
+  private clearing?: Promise<void>;
+  private closing = false;
   pending = 0;
   oldest = 0;
   readonly latencies: number[] = [];
@@ -149,6 +152,9 @@ export class WorldStore {
   }
   async open() {
     await this.db.connect();
+    // While PostgreSQL has counted some of our tables and not others, it expects a hundred thousand rows where twelve
+    // come and compiles the query for them. That takes a hundred times as long as to run it, and everybody waits.
+    await this.db.query('SET jit=off');
     const lock = await this.db.query('SELECT pg_try_advisory_lock(812091, 1) AS acquired');
     if (!lock.rows[0].acquired) {
       await this.db.end();
@@ -204,7 +210,9 @@ export class WorldStore {
     );
   }
   async close() {
+    this.closing = true;
     this.reader.close();
+    await this.clearing;
     await this.books.settled();
     await this.tail;
     await this.db.end();
@@ -313,7 +321,7 @@ export class WorldStore {
     try {
       const next = (id = await this.run(() => nextErasure(this.db, this.signIn)));
       if (next) console.log('World erasure', next, await this.run(() => erase(this.db, next, this.guilds(next))));
-      if (await this.run(() => clearJournals(this.db))) this.cleared = 0;
+      if (!this.closing && (await this.run(() => clearJournals(this.db)))) this.cleared = 0;
     } catch (e) {
       console.error('World erasure failed', id ?? '', e instanceof Error ? e.message : 'database');
     }
@@ -527,8 +535,9 @@ export class WorldStore {
   async maintain(live: import('./exchange').Presence = {}, fighting?: string[]) {
     if (Date.now() - this.cleared >= 60000) {
       this.cleared = Date.now();
-      await this.clear();
+      await (this.clearing = this.clear());
     }
+    if (this.closing) return [];
     this.books.tend(this.flags.includes('market'), this.keepLook);
     const sweep = { cmd: 'sweep', version: 0, key: randomUUID(), id: '', near: [], dock: [], live, fighting };
     return this.hall(sweep).then((r) => r.rows);

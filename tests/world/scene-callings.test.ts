@@ -155,6 +155,27 @@ it.each(played)('lets a %s do %s with what he fights with', (calling, choice) =>
   }
 });
 
+it.each(['way:0', 'way:2'])('lets a seal keep his distance on %s, and no enemy forgets him and heals', (choice) => {
+  for (const start of [600, 601]) {
+    const s = enter('seal', choice, start),
+      { from } = s.view().scene!.lane ?? { from: { x: s.p.x, z: s.p.z } },
+      before = new Map(foes(s).map((m) => [m, m.hp]));
+    const { solved, told } = play(s, (s) => {
+      for (const [m, hp] of before) {
+        expect(m.hp).toBeLessThanOrEqual(hp);
+        before.set(m, m.hp);
+      }
+      const m = nearest(s);
+      if (!m) return road(s);
+      const keys = key.cast | key.slash;
+      // Ten metres behind the start he is still in the lesson, and farther than 23 from where the last of them began.
+      if (distance(s.p, m) < 6 && s.p.x < from.x + 10) return { x: 1, keys };
+      return distance(s.p, m) > 6.5 ? { ...go(s, m), ...(s.view().scene!.lane && { z: 0 }), keys } : { keys };
+    });
+    expect([told, solved]).toEqual([[], true]);
+  }
+});
+
 it('refuses every scene of an art that belongs to somebody else, and keeps what was learnt of it', () => {
   for (const calling of Object.keys(craftsmen) as Calling[])
     for (const art of ['body', 'breath', 'ward'] as const) {

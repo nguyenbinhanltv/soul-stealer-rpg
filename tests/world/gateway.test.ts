@@ -18,7 +18,7 @@ const hero = () => {
   return h;
 };
 /** A socket the test drives itself. Like the real one, it keeps delivering messages until it is really gone. */
-function connect(game: WorldGame, id: string, h = hero(), version = 0, expires?: number) {
+function connect(game: WorldGame, id: string, h = hero(), version = 0, expires?: number, resume = '', take = false) {
   const socket = new EventEmitter(),
     replies: Reply[] = [];
   const ws = Object.assign(socket, {
@@ -30,12 +30,13 @@ function connect(game: WorldGame, id: string, h = hero(), version = 0, expires?:
     close: vi.fn(() => (ws.readyState = WebSocket.CLOSING)),
     terminate: vi.fn(() => (ws.readyState = WebSocket.CLOSED)),
   });
-  game.join(ws as unknown as WebSocket, { id, hero: h, place: initial(), receipt: '', expires }, false, '');
-  const { epoch } = replies.find((r) => r.op === 'welcome')! as { epoch: string };
+  game.join(ws as unknown as WebSocket, { id, hero: h, place: initial(), receipt: '', expires }, take, resume);
+  const { epoch = '' } = (replies.find((r) => r.op === 'welcome') ?? {}) as { epoch?: string };
   let seq = 0;
   return {
     ws,
     replies,
+    epoch,
     raw: (value: string) => socket.emit('message', value),
     send: (m: object) => socket.emit('message', JSON.stringify({ epoch, seq: ++seq, ...m })),
     act: (arg: string) =>
@@ -153,6 +154,63 @@ it.each([
   } finally {
     now.mockRestore();
   }
+});
+
+it('lets a page back in whose welcome was lost, again and again, and nobody else', async () => {
+  const { game } = await open({ restore: async () => null, restoreGate: async () => null });
+  const back = (resume: string, take = false) => connect(game, 'A', hero(), 0, undefined, resume, take);
+  const shut = (p: ReturnType<typeof connect>) => {
+    expect(p.ws.close).toHaveBeenCalledWith(4001);
+    expect([p.epoch, p.replies.map((r) => r.op)]).toEqual(['', ['blocked']]);
+  };
+  const answer = (p: ReturnType<typeof connect>) => p.send({ op: 'pong', nonce: 0 });
+  const first = back('');
+  // Not even while the first page has not answered yet.
+  shut(back(''));
+  answer(first);
+  // The net is gone before the welcome arrives, so the page still knows only its old session.
+  const lost = [back(first.epoch), back(first.epoch)];
+  expect(lost.every((p) => p.epoch)).toBe(true);
+  expect(lost[0].ws.close).toHaveBeenCalledWith(4003, 'Another session');
+  shut(back(''));
+  shut(back('another'));
+  const page = back(first.epoch);
+  answer(page);
+  // Once it has answered, only its new session leads back.
+  shut(back(first.epoch));
+  shut(back(lost[1].epoch));
+  expect(page.ws.close).not.toHaveBeenCalled();
+  // It knew the session that begins here, although its answer was lost.
+  const heard = back(page.epoch);
+  const next = back(heard.epoch);
+  expect(next.epoch).toBeTruthy();
+  shut(back(page.epoch));
+  expect(back(heard.epoch).epoch).toBeTruthy();
+});
+it('keeps the page out that another tab took over from, also before that tab has answered', async () => {
+  const { game } = await open({ restore: async () => null, restoreGate: async () => null });
+  const back = (resume: string, take = false) => connect(game, 'A', hero(), 0, undefined, resume, take);
+  const old = back('');
+  old.send({ op: 'pong', nonce: 0 });
+  const tab = back('', true);
+  expect(tab.epoch).toBeTruthy();
+  expect(back(old.epoch).ws.close).toHaveBeenCalledWith(4001);
+  expect(tab.ws.close).not.toHaveBeenCalled();
+});
+it('lets a page back in that lost the welcome after its region was started again', async () => {
+  let lost = () => {};
+  const store = { restore: async () => null, restoreGate: async () => null };
+  const game = new WorldGame(store as unknown as WorldStore, vi.fn(), 8, async (boot, emit, gone) => {
+    const r = new Region(boot, emit);
+    if (boot.area === 'shore') lost = gone;
+    return { send: (m) => r.handle(m), ask: async (q) => r.ask(q), dispose: () => {} };
+  });
+  await game.open();
+  const p = connect(game, 'A');
+  p.send({ op: 'pong', nonce: 0 });
+  lost();
+  await vi.waitFor(() => expect(p.replies.filter((r) => r.op === 'welcome')).toHaveLength(2));
+  expect(connect(game, 'A', hero(), 0, undefined, p.epoch).epoch).toBeTruthy();
 });
 
 it('saves the region that still answers when the other one cannot, then closes and reports it', async () => {
