@@ -1,12 +1,12 @@
 # Lớp nhân vật
 
-Người chơi chọn một lớp khi tạo nhân vật: Võ phu, Kiếm tu hoặc Trận sư. Được duyệt ngày 28/12/2026. Phần này thay cho quy tắc "một đường chung cho mọi người" trong [võ cảnh](realm-progression.md).
+Người chơi chọn một lớp khi tạo nhân vật: Võ phu, Kiếm Sĩ hoặc Trận sư. Được duyệt ngày 28/12/2026. Phần này thay cho quy tắc "một đường chung cho mọi người" trong [võ cảnh](realm-progression.md).
 
-Mọi thứ nằm sau cờ `classes` trong `WORLD_FEATURES`, và cờ này cần `realm`. Tắt cờ thì ai cũng đánh như Kiếm tu, còn lớp đã chọn vẫn được giữ.
+Mọi thứ nằm sau cờ `classes` trong `WORLD_FEATURES`, và cờ này cần `realm`. Tắt cờ thì ai cũng đánh như Kiếm Sĩ, còn lớp đã chọn vẫn được giữ.
 
 ## Luật
 
-| | Võ phu | Kiếm tu | Trận sư |
+| | Võ phu | Kiếm Sĩ | Trận sư |
 | --- | --- | --- | --- |
 | Mã trong dữ liệu | `fist` | `sword` | `seal` |
 | Đường tu | Võ đạo | Luyện khí | Luyện khí |
@@ -16,7 +16,7 @@ Mọi thứ nằm sau cờ `classes` trong `WORLD_FEATURES`, và cờ này cần
 | Nút phi kiếm | Song Kình | Phóng hai kiếm | Bày Trận |
 
 - **Bảng chung:** [`src/world/callings.ts`](../../src/world/callings.ts). Máy chủ và trình duyệt cùng đọc bảng này.
-- **Người chơi cũ:** nhân vật không có trường `calling` là Kiếm tu. Không cần chuyển đổi CSDL.
+- **Người chơi cũ:** nhân vật không có trường `calling` là Kiếm Sĩ. Không cần chuyển đổi CSDL.
 - **Đổi lớp:** tại bia đá ở bến, trong trang Lớp ([`WorldChange.tsx`](../../src/ui/WorldChange.tsx)), lệnh `path:class:<mã>`. Dưới 480 tu vi thì đổi tự do. Từ 480 trở đi, mỗi 30 ngày một lần. Người chưa từng chọn lớp có một lần đổi không tính.
 - **Riêng từng lớp:** ba bộ chiêu, thông thạo, món đang gắn vào từng bộ và sở trường của từng bộ. Lớp không dùng nằm trong `hero.shelves`.
 - **Dùng chung:** tu vi, tro, vật liệu, món đã rèn, công thức, truyện, bạn bè, bài sở trường đã học.
@@ -38,7 +38,7 @@ Mọi thứ nằm sau cờ `classes` trong `WORLD_FEATURES`, và cờ này cần
 
 - **Đang mở:** chọn lớp, đổi lớp, mười cảnh và ba lần phá cảnh.
 - **Vẫn đóng:** mọi phần mở rộng khác. Giao đấu cần cờ `pvp`, nên giao đấu khác lớp chưa chơi được ở đó. Tự đi trên bản đồ cần `routes`, sở trường cần `arts`.
-- **Đóng lại:** bỏ `classes` khỏi dòng đó rồi merge. Lớp đã chọn được giữ, ai cũng đánh như Kiếm tu cho tới khi mở lại.
+- **Đóng lại:** bỏ `classes` khỏi dòng đó rồi merge. Lớp đã chọn được giữ, ai cũng đánh như Kiếm Sĩ cho tới khi mở lại.
 - **Thử đúng bộ cờ này:** `HK_FEATURES=realm,classes node scripts/verify/world-calling.mjs`. `tests/world/public.test.ts` đọc thẳng tệp triển khai.
 
 ## Chọn lớp
@@ -50,7 +50,7 @@ Mọi thứ nằm sau cờ `classes` trong `WORLD_FEATURES`, và cờ này cần
 
 ## Lời theo lớp
 
-[`src/world/voice.ts`](../../src/world/voice.ts) đổi lời chung sang lời của từng lớp: chém thành đấm, Kiếm phổ thành Quyền phổ, Nguyệt Đao thành Liên Kình. Tên cảnh giới cũng đổi ở đây. Võ phu dùng mười tên võ cảnh cũ. Kiếm tu và Trận sư dùng tên Luyện khí:
+[`src/world/voice.ts`](../../src/world/voice.ts) đổi lời chung sang lời của từng lớp: chém thành đấm, Kiếm phổ thành Quyền phổ, Nguyệt Đao thành Liên Kình. Tên cảnh giới cũng đổi ở đây. Võ phu dùng mười tên võ cảnh cũ. Kiếm Sĩ và Trận sư dùng tên Luyện khí:
 
 Cảm Khí, Dẫn Khí, Khai Khiếu, Tụ Nguyên, Ngưng Phách, Ngự Vật, Chiếu Tâm, Hợp Cảnh, Chân Nhân, Quy Nguyên.
 
@@ -89,7 +89,7 @@ Cảm Khí, Dẫn Khí, Khai Khiếu, Tụ Nguyên, Ngưng Phách, Ngự Vật, 
 
 Mọi lớp vào được đấu tay đôi, cờ PvP và chiến bang. Ai cũng có 300 HP. Trang bị, võ cảnh và sở trường không cộng lực, như trước.
 
-| | Võ phu | Kiếm tu | Trận sư |
+| | Võ phu | Kiếm Sĩ | Trận sư |
 | --- | --- | --- | --- |
 | Đòn thường | 14 HP, tầm 2,4 m | 11 HP, tầm 3,1 m | 9 HP, tầm 4,5 m |
 | Nút phi kiếm | Lao tới đích trong 8 m | Phóng kiếm, tầm 11 m | Vòng 3 m, đặt trong 7,5 m |
@@ -99,7 +99,7 @@ Mọi lớp vào được đấu tay đôi, cờ PvP và chiến bang. Ai cũng 
 - **Báo trước:** đòn nào cũng báo 40 nhịp (0,67 giây) rồi mới trúng. Cú lao hiện thành dải thẳng, trận hiện thành vòng tròn.
 - **Song Kình:** bám theo đích cho tới 12 nhịp cuối, rồi lao thẳng. Sau lúc đó đi bộ không kịp thoát, phải đỡ hoặc lướt.
 - **Bày Trận:** vòng bám theo đích cho tới 26 nhịp cuối, rồi nằm yên. Đi bộ cũng không kịp ra khỏi vòng. Vòng chỉ nổ một nhịp và trúng mọi địch đứng trong. Trận sư đỡ hoặc lướt trước khi vòng nổ thì vòng tan.
-- **Kết quả trận:** có thêm trường `callings` khi có người không phải Kiếm tu. Trận giữa hai Kiếm tu ghi như cũ.
+- **Kết quả trận:** có thêm trường `callings` khi có người không phải Kiếm Sĩ. Trận giữa hai Kiếm Sĩ ghi như cũ.
 - **Số liệu:** [`src/world/bouts.ts`](../../src/world/bouts.ts), tách khỏi số liệu đánh quái. Bài thử: `tests/world/bouts.test.ts` và `node scripts/verify/world-bouts.mjs`.
 
 ### Cân bằng
@@ -108,11 +108,11 @@ Số liệu ở trên do máy tìm: người chơi giả lập trong `tests/worl
 
 | Bên thứ nhất gặp bên thứ hai | Mới | Quen | Giỏi | Trung bình |
 | --- | ---: | ---: | ---: | ---: |
-| Võ phu gặp Kiếm tu | 44% | 53% | 60% | 52% |
-| Trận sư gặp Kiếm tu | 45% | 47% | 52% | 48% |
+| Võ phu gặp Kiếm Sĩ | 44% | 53% | 60% | 52% |
+| Trận sư gặp Kiếm Sĩ | 45% | 47% | 52% | 48% |
 | Võ phu gặp Trận sư | 55% | 47% | 43% | 48% |
 
 - **Đạt:** tính trung bình ba mức tay nghề, không bên nào thắng quá 55%. Bài thử giữ điều này.
-- **Chưa đạt ở từng mức:** Võ phu giỏi thắng Kiếm tu giỏi 60%, Trận sư giỏi thắng Võ phu giỏi 57%.
+- **Chưa đạt ở từng mức:** Võ phu giỏi thắng Kiếm Sĩ giỏi 60%, Trận sư giỏi thắng Võ phu giỏi 57%.
 - **Chưa đo:** người thật, trận hai người mỗi bên trong chiến bang, hai bên khác tay nghề. Trận sư có thể mạnh hơn trong chiến bang vì vòng trúng nhiều người.
 - **Trước khi bật cờ:** nên cho người thật đấu thử rồi chỉnh lại `bouts.ts`.

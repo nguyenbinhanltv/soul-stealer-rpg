@@ -60,7 +60,7 @@ try {
   const active = !before;
   assert.equal(await button('Tháo món này').count(), +!active);
   if (active) {
-    const note = page.getByText(/Đang dùng ở bộ của Kiếm tu/);
+    const note = page.getByText(/Đang dùng ở bộ của Kiếm Sĩ/);
     await note.waitFor();
     await note.evaluate(n => n.scrollIntoView({ block: 'center' }));
   } else await button('Tháo món này').scrollIntoViewIfNeeded();
@@ -73,7 +73,7 @@ try {
     const old = await read();
     bot.act('path:shop:melt:r1:2@1');
     await until(() => bot.message || bot.receipts, 'No response to the blocked melt', 5000);
-    assert.match(bot.message ?? '', off ? /Lớp khác còn đeo món này/ : /Món đang dùng trong bộ đã lưu của Kiếm tu/);
+    assert.match(bot.message ?? '', off ? /Lớp khác còn đeo món này/ : /Món đang dùng trong bộ đã lưu của Kiếm Sĩ/);
     assert.deepEqual(await read(), old);
   }
   console.log('Stored calling, copy and engraving', label, active ? 'protected on both page and server' : 'original option visible');
