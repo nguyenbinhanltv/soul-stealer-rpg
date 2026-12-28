@@ -3,7 +3,7 @@ import { compareGear, gearLabel } from '../world/compare';
 import { voiceOf } from '../world/voice';
 import { Mark } from './parts/Mark';
 
-const format = (n: number) => String(Number(n.toFixed(4))).replace('.', ',');
+const format = (n: number) => n.toLocaleString('vi-VN', { maximumFractionDigits: 4 });
 const delta = (a: number, b: number) => (
   <>
     {format(a)} <Mark of="next" says="thành" /> {format(b)} ({b > a ? '+' : '−'}{format(Math.abs(b - a))})
