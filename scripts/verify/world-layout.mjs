@@ -59,6 +59,21 @@ try {
       await page.locator('.world-restore').tap();
     }
   }
+  // Where there are classes, one is chosen before the name, and both screens have to fit as well.
+  if (await page.getByRole('button', { name: 'Chọn lớp' }).count()) {
+    await page.getByRole('button', { name: 'Chọn lớp' }).tap();
+    await page.getByRole('button', { name: /^Kiếm tu/ }).tap();
+    await page.evaluate(() => document.fullscreenElement && document.exitFullscreen());
+    for (const [width, height] of sizes) {
+      await page.setViewportSize({ width, height });
+      await check(width + '-class', '.world-callings button');
+    }
+    await page.getByRole('button', { name: 'Làm Kiếm tu' }).tap();
+    for (const [width, height] of sizes) {
+      await page.setViewportSize({ width, height });
+      await check(width + '-naming', title);
+    }
+  }
   await page.locator('input[name=name]').fill('Nguyệt Trúc Thanh');
   if (invite) {
     const field = page.getByLabel('Mã mời');

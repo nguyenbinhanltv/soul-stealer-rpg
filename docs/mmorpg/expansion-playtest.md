@@ -159,11 +159,12 @@ Phiếu 12 người trong [operations.md](operations.md#nguoi-choi) chỉ hỏi 
 <a id="quyet-dinh"></a>
 ## Quyết định tạm thời
 
-**Giữ** là dùng nguyên luật hiện tại cho lượt thử đầu. **Sửa** là có lỗi đã thấy, cần xử lý trước khi mời người. **Chưa bật** là giữ cờ tắt tới khi đủ điều kiện ở cột cuối. Tệp triển khai trong kho hiện không đặt `WORLD_FEATURES`. Xem lại từng dòng khi có phiếu của người thật.
+**Giữ** là dùng nguyên luật hiện tại cho lượt thử đầu. **Sửa** là có lỗi đã thấy, cần xử lý trước khi mời người. **Chưa bật** là giữ cờ tắt tới khi đủ điều kiện ở cột cuối. Tệp triển khai trong kho đặt `WORLD_FEATURES` là `realm,classes` từ 28/12/2026. Xem lại từng dòng khi có phiếu của người thật.
 
 | Tính năng | Quyết định | Lý do | Xem lại khi |
 | --- | --- | --- | --- |
 | Võ cảnh và bài phá cảnh | Giữ | Không buổi nào thiếu việc kế trong mô phỏng. Cửa không xét mức rèn | Trên 20% người đã thử một cửa vẫn chưa qua sau hai buổi, hoặc nhóm 10 phút thấy năm đầu quá dài |
+| Lớp nhân vật | Đã bật | Chủ dự án quyết định mở trước khi có người thật thử. Cân bằng mới đo bằng chương trình | Có người thật đầu tiên của từng lớp, hoặc một lớp bị bỏ hẳn |
 | Truyện | Giữ | Phần thưởng nhận một lần, bỏ qua được, không chặn đường cày | Có ai không nói được chương đang ở đâu |
 | Sở trường và khắc | Sửa | Không lối nào vượt trội, nhưng Trấn Lộ không kích ở Băng hẹp và mức chênh khó thấy. Cần nói rõ Trấn Lộ hợp cảnh nào | Đã sửa lời chỉ dẫn. Hỏi 12 người có tự chọn được không |
 | Lò rèn và nghề | Giữ | +9 đúng giới hạn sức mạnh, không có rủi ro mất món. Tro dư để dành cho đồ trang trí | Có số buổi bị thiếu nguyên liệu của người thật |
