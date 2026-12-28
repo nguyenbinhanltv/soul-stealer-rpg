@@ -1,0 +1,36 @@
+/**
+ * What is built but not open to every player yet. A switch opens for everybody by changing its default here. Until
+ * then `?try=languages` in the address, with commas between several, turns it on for this tab. The tab remembers it
+ * across a reload, and an empty `?try=` forgets it. All of them are read once, so nothing changes halfway through.
+ */
+export const DEFAULTS = {
+  /** The choice of a language. It then holds for every text that is in the dictionaries. */
+  languages: false,
+  /** Longer words with more accents, to see what does not fit. It does nothing in a build. */
+  pseudo: false,
+} satisfies Record<string, boolean>;
+
+export type Flag = keyof typeof DEFAULTS;
+export type Flags = Record<Flag, boolean>;
+
+const KEPT = 'hon-kiem.try';
+
+export const flagsFor = (names: string): Flags => {
+  const asked = names.split(',').map((name) => name.trim());
+  return Object.fromEntries(Object.entries(DEFAULTS).map(([name, open]) => [name, open || asked.includes(name)])) as Flags;
+};
+
+/** The names in the address, or else those this tab was opened with. */
+function asked(): string {
+  const names = new URLSearchParams(globalThis.location?.search ?? '').get('try');
+  try {
+    if (names === null) return sessionStorage.getItem(KEPT) ?? '';
+    if (names) sessionStorage.setItem(KEPT, names);
+    else sessionStorage.removeItem(KEPT);
+  } catch {
+    // Without storage they last until the page is left.
+  }
+  return names ?? '';
+}
+
+export const flags: Readonly<Flags> = flagsFor(asked());
