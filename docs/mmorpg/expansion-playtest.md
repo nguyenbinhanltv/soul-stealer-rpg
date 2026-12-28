@@ -67,7 +67,7 @@ Trong trình duyệt, bài thử `world-fights.mjs` điều khiển bằng bàn 
 <a id="so-truong"></a>
 ## So các sở trường
 
-`pnpm verify:world:builds` so ba sở trường và ba lối đảo với ô để trống, 101 lượt mỗi ô. Bot đôi khi đánh trượt nhưng không mệt. Chỉ nên đọc khoảng cách giữa các cột. Số âm là nhanh hơn ô trống.
+`pnpm verify:world:builds --without=stature` so ba sở trường và ba lối đảo với ô để trống, 101 lượt mỗi ô. Bot đôi khi đánh trượt nhưng không mệt. Chỉ nên đọc khoảng cách giữa các cột. Số âm là nhanh hơn ô trống.
 
 | Cảnh | Đồ | Để trống | Tá Lực | Tá Lực ngược | Truy Ảnh | Truy Ảnh ngược | Trấn Lộ | Trấn Lộ ngược |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |

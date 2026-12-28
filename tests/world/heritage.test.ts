@@ -259,7 +259,7 @@ it('sells twelve lights for ash alone, one price each, and hides them without lo
   expect(b.lamps).toBe(lampLimit);
   command('lamps');
   expect(afloat(h)).toBe(lampLimit);
-  unlock(h, ['realm', 'story'], 0);
+  unlock(h, ['realm', 'story', 'stature'], 0);
   expect(afloat(h)).toBe(0);
   expect(JSON.stringify(resolveHero(h))).toBe(strength);
 });

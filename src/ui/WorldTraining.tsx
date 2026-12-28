@@ -2,13 +2,14 @@ import { useState } from 'react';
 import { PLAYER } from '../game/config';
 import { current, familyName, level, resolveHero, thresholds, type Hero } from '../world/build';
 import { craftsmen, moves } from '../world/callings';
-import { profile, realms, xpText } from '../world/progression';
+import { gift, hasStature, profile, realms, weights, xpText } from '../world/progression';
 import type { Frame, Pose } from '../world/protocol';
 import { voiceOf } from '../world/voice';
 import { ActionHint, Button } from './parts/Button';
 import { Icon } from './parts/icons';
 import { Mark } from './parts/Mark';
 import { BLOWS, HubGlyph } from './WorldHub';
+import { Might } from './WorldMight';
 
 export type Study = 'skills' | 'traits' | 'stats';
 type Props = {
@@ -202,6 +203,7 @@ export function Training({ hero, frame, self, page, tab, open, track }: Props) {
                   : 'Cần phá cảnh để qua mốc '}
               {xpText(mark.xp)} {unit}.
             </p>
+            {hasStature(hero) && index > 0 && <p>{gift(weights[index])}</p>}
             <Button primary onClick={() => open('stats')}>
               Xem chỉ số <Mark of="next" />
             </Button>
@@ -215,15 +217,18 @@ export function Training({ hero, frame, self, page, tab, open, track }: Props) {
         </div>
       ) : (
         <>
-          <div className="hub-orb">
-            {orbs.map((o) => (
-              <button key={o.label} onClick={o.go}>
-                <Mark of="full" />
-                <span>
-                  {o.label} · {o.value}
-                </span>
-              </button>
-            ))}
+          <div className="hub-strength">
+            <div className="hub-orb">
+              {orbs.map((o) => (
+                <button key={o.label} onClick={o.go}>
+                  <Mark of="full" />
+                  <span>
+                    {o.label} · {o.value}
+                  </span>
+                </button>
+              ))}
+            </div>
+            {hasStature(hero) && <Might hero={hero} />}
           </div>
           <p>{summary}</p>
           <p>

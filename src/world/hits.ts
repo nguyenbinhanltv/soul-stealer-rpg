@@ -55,6 +55,8 @@ export const player = (id: string, h: Hero, pos: Point = origin) => {
     lastRebate: -1,
     combo: 0,
     comboUntil: 0,
+    /** The part of a point that the realm has added to past blows and rounding has kept back. */
+    odd: 0,
     guard: -1000,
     focus: false,
     immune: 0,
@@ -77,6 +79,8 @@ export const player = (id: string, h: Hero, pos: Point = origin) => {
     combat: 0,
     hitAt: 0,
     power: 0,
+    /** The same cut without the realm's share. */
+    plain: 0,
     branch: false,
     home: true,
     session: true,
