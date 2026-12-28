@@ -8,7 +8,7 @@ import type { Page } from './WorldAdventure';
 import { Button } from './parts/Button';
 import { Choice } from './parts/Choice';
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { previewCraft, gearCost } from '../world/compare';
+import { previewCraft, gearCost, losses } from '../world/compare';
 import { Confirm } from './parts/Confirm';
 import { WorldCompare } from './WorldCompare';
 import { Mark } from './parts/Mark';
@@ -27,6 +27,7 @@ import {
   presetCount,
   recipes,
   resolveHero,
+  strength,
   thresholds,
   type Hero,
   type Recipe,
@@ -42,7 +43,7 @@ type Props = { hero: Hero; frame: Frame; self: Pose; send: (s: string) => void }
 export type Team = Extract<Reply, { op: 'team' }>;
 
 import { enabled } from '../world/journey';
-import { profile, xpText } from '../world/progression';
+import { hasStature, profile, xpText } from '../world/progression';
 import { voiceOf } from '../world/voice';
 import { journal, meet, storyGoal, storyPin } from '../world/story';
 /** What is done at a landmark, for whoever has pinned it. */
@@ -370,22 +371,29 @@ const equipment = ['sun', 'coal', 'mist', 'pearl'] as const;
 type Equipment = (typeof equipment)[number];
 function Comparison({ hero, item }: { hero: Hero; item: Equipment }) {
   const v = voiceOf(hero);
-  const [before, after] = useMemo(() => {
+  const [before, after, worth, lost] = useMemo(() => {
     // Apply the real rule on a private copy, including the engraving the workshop would restore.
     const preview = structuredClone(hero);
     if (!preview.owned.includes(item)) preview.owned.push(item);
     craft(preview, item);
-    return [resolveHero(hero), resolveHero(preview)];
+    const shown = hasStature(hero);
+    return [
+      resolveHero(hero),
+      resolveHero(preview),
+      shown ? ([strength(hero).total, strength(preview).total] as const) : undefined,
+      shown ? losses(hero, preview) : [],
+    ] as const;
   }, [hero, item]);
   const slot = item === 'sun' || item === 'mist' ? 'weapon' : 'charm';
   const id = current(hero)[slot];
   const worn = id === 'reed' ? 'Kiếm trúc' : id === 'cord' ? 'Dây buộc' : recipes[id][2];
-  const rows = [
-    ['max', 'HP tối đa'],
-    ['power', 'Lực'],
-    ['tempo', 'Tốc'],
-    ['poise', 'Tư thế'],
-  ] as const;
+  const rows: [string, number, number][] = [
+    ...(worth ? [['Lực chiến', ...worth] as [string, number, number]] : []),
+    ['HP tối đa', before.max, after.max],
+    ['Lực', before.power, after.power],
+    ['Tốc', before.tempo, after.tempo],
+    ['Tư thế', before.poise, after.poise],
+  ];
   const sets = { '': 'Chưa cộng hưởng', Dawn: 'Bình Minh', Mist: 'Sương Mai' };
   const format = (n: number) => +n.toFixed(2);
   return (
@@ -404,16 +412,16 @@ function Comparison({ hero, item }: { hero: Hero; item: Equipment }) {
       </div>
       <table aria-label={'So sánh ' + v(recipes[item][2])}>
         <tbody>
-          {rows.map(([key, label]) => {
-            const delta = format(after[key] - before[key]);
+          {rows.map(([label, now, then]) => {
+            const delta = format(then - now);
             return (
-              <tr key={key}>
+              <tr key={label}>
                 <th scope="row">{label}</th>
-                <td>{format(before[key])}</td>
+                <td>{format(now)}</td>
                 <td>
                   <Mark of="next" />
                 </td>
-                <td>{format(after[key])}</td>
+                <td>{format(then)}</td>
                 <td data-gain={delta ? delta > 0 : undefined}>
                   {delta > 0 ? '+' + delta : delta < 0 ? '−' + Math.abs(delta) : '—'}
                 </td>
@@ -427,6 +435,7 @@ function Comparison({ hero, item }: { hero: Hero; item: Equipment }) {
           {sets[before.resonance]} <Mark of="next" /> {sets[after.resonance]}
         </p>
       )}
+      {!!lost.length && <p className="world-alert">Mất {v(lost.join(' · '))}</p>}
     </div>
   );
 }

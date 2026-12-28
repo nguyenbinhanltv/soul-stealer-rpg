@@ -523,6 +523,17 @@ export class Zone {
     this.hits.set(m, list);
     return hit;
   }
+  /** A step at the forge or a realm is worth less than one point of most blows, and rounding would swallow it. What is
+   * left over waits for the next blow, so many of them together are worth what the page says. */
+  private weighed(p: Fighter, power: number) {
+    const { plain, power: now } = p.stats;
+    if (plain === now) return power;
+    const own = (power * plain) / now;
+    p.odd += power - own;
+    const more = Math.floor(p.odd);
+    p.odd -= more;
+    return Math.round(own) + more;
+  }
   private campOf(m: Mob) {
     return this.area === 'shore' ? camps.findIndex((c) => distance(c, m.home) < 8) : -1;
   }
@@ -558,7 +569,7 @@ export class Zone {
           strikes(p, p.attackFace, m, sweep ? Math.PI : narrow ? 0.65 : SLASH.halfAngle),
         );
     for (const m of struck) {
-      const hit = this.hit(m, p, p.power * (wide ? 0.95 : 1), undefined, false, this.stamp(p), p.combo === 3);
+      const hit = this.hit(m, p, this.weighed(p, p.power * (wide ? 0.95 : 1)), undefined, false, this.stamp(p), p.combo === 3);
       if (hit && this.areaPreview && p.handCut && p.calling === 'fist' && !p.trip) hit.hand = true;
     }
     if (artCut && struck.some((m) => m.kind !== 'dummy')) this.used(p, 'body');
@@ -1102,7 +1113,7 @@ export class Zone {
         this.animate(p, 'parry_1', sec(0.34));
         p.lastSlash = -1000;
         this.emit('parry', p, Number(good));
-        this.hit(m, p, ((36 * p.stats.power) / 100) * (good ? 1.35 : 1), undefined, !m.child || good || m.target !== p.id, this.stamp(p), good);
+        this.hit(m, p, this.weighed(p, ((36 * p.stats.power) / 100) * (good ? 1.35 : 1)), undefined, !m.child || good || m.target !== p.id, this.stamp(p), good);
       } else if (training) {
         p.hp = Math.max(1, p.hp - 3);
         this.emit('hit', p, 3);

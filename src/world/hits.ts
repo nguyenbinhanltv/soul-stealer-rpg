@@ -55,6 +55,8 @@ export const player = (id: string, h: Hero, pos: Point = origin) => {
     lastRebate: -1,
     combo: 0,
     comboUntil: 0,
+    /** The part of a point that the forge and the realm have added to past blows and rounding has kept back. */
+    odd: 0,
     guard: -1000,
     focus: false,
     immune: 0,
