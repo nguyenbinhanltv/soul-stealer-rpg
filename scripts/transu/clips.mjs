@@ -4,7 +4,8 @@
  * left hand makes the sign that commands what she writes. Strokes land at 0.34 of a clip, the
  * circle is closed at 0.8.
  */
-import { GUARD, perform, tracksOf } from '../ronin/stance.mjs';
+import { RUN } from '../ronin/clips.mjs';
+import { joined, perform, timed, tracksOf } from '../ronin/stance.mjs';
 
 const TAU = Math.PI * 2;
 const still = (value) => [[0, value]];
@@ -147,37 +148,28 @@ const INSCRIBE = base({
   foot_R: [[0, POISED.foot_R], [0.16, [-0.22, 0.18, 0, -50, 16]], [0.46, [-0.22, 0.18, 0, -36, 38]], [0.8, [-0.2, 0.16, 0, -54, 8]], [1, [-0.2, 0.15, 0, -52, 8]]],
 });
 
+/** She runs like the ronin, but carries the brush at her side with the tip ahead, and nothing drags behind her. */
+const SPRINT = {
+  ...RUN,
+  curl: still(0.8),
+  sword: [[0.02, [-64, -50, 0.66]], [0.27, [-52, -42, 0.62]], [0.52, [-46, -38, 0.66]], [0.77, [-54, -46, 0.7]]],
+  blade: [[0.02, [2, 34]], [0.27, [12, 42]], [0.52, [18, 36]], [0.77, [10, 28]]],
+};
+
 const FIRST = { slash_1: [22 / 60, STROKE_1], slash_2: [22 / 60, STROKE_2] };
 /** Clips of one group are one movement, cut where the next may begin. */
 const GROUPS = [{ ...FIRST, slash_3: [0.5, STROKE_3] }, { ...FIRST, thrust: [0.5, LINE] }, { ...FIRST, whirl: [0.5, BURST] }];
 
-function joined(clips) {
-  const out = {};
-  for (const channel of new Set(clips.flatMap(([, keys]) => Object.keys(keys)))) {
-    let from = 0;
-    out[channel] = [];
-    for (const [seconds, keys] of clips) {
-      const rest = POISED[channel] ?? GUARD[channel];
-      for (const [t, value] of keys[channel] ?? [[0, rest], [1, rest]]) {
-        const time = from + t * seconds;
-        const last = out[channel].at(-1);
-        if (!last || time > last[0] + 1e-6) out[channel].push([time, value]);
-      }
-      from += seconds;
-    }
-  }
-  return out;
-}
-const timed = (keys, seconds) => Object.fromEntries(Object.entries(keys).map(([channel, list]) => [channel, list.map(([t, v]) => [t * seconds, v])]));
 
 /** Her clips by name: poses frame by frame, see perform(). */
 export function sealClips() {
   const out = {
     idle: perform(tracksOf(timed(IDLE, 2.6), 2.6), { seconds: 2.6, loop: true }),
+    run: perform(tracksOf(timed(SPRINT, 0.64), 0.64), { seconds: 0.64, loop: true }),
     inscribe: perform(tracksOf(timed(INSCRIBE, 0.5)), { seconds: 0.5 }),
   };
   for (const group of GROUPS) {
-    const stanceAt = tracksOf(joined(Object.values(group)));
+    const stanceAt = tracksOf(joined(Object.values(group), POISED));
     let from = 0;
     for (const [name, [seconds]] of Object.entries(group)) {
       out[name] ??= perform(stanceAt, { from, seconds });

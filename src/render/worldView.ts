@@ -3,7 +3,7 @@ import { heritage } from '../world/heritage';
 import { ringCenter, ringRadius } from '../world/versus';
 import { court } from '../world/runs';
 import { WorldCompanions } from './worldCompanions';
-import { WorldActor, WorldCast } from './worldActor';
+import { figures, WorldActor, WorldCast } from './worldActor';
 import { Governor, pressure, settingsFor, stepsOf } from './quality';
 import { labelScale, shadowsAt } from './worldQuality';
 import { PostPipeline } from './post';
@@ -39,6 +39,7 @@ import {
   type Point,
 } from '../world/shore';
 import type { LoadedAssets } from './assets';
+import type { AssetName } from './contracts';
 import { radial, Shore } from './shore';
 
 type Avatar = {
@@ -106,7 +107,7 @@ export class WorldView {
   private readonly predicted = this.motion.position;
   private lastArea = '';
   private readonly closed = new AbortController();
-  private calledAt = -Infinity;
+  private readonly calledAt: Partial<Record<AssetName, number>> = {};
   private readonly hands = [new T.Vector3(), new T.Vector3()] as const;
   /** Where he looked at his last clean block. */
   private guarded = 0;
@@ -267,9 +268,10 @@ export class WorldView {
   }
   /** Fetches the models of the callings that are about. One that failed is asked for again later. */
   private call(a: Pose) {
-    if (a.calling !== 'fist' || this.assets.has('vophu') || performance.now() - this.calledAt < 15000) return;
-    this.calledAt = performance.now();
-    this.assets.loadLate(this.closed.signal, undefined, ['vophu']).catch(() => {});
+    const figure = figures[a.calling ?? 'sword'];
+    if (figure === 'ronin' || this.assets.has(figure) || performance.now() - (this.calledAt[figure] ?? -Infinity) < 15000) return;
+    this.calledAt[figure] = performance.now();
+    this.assets.loadLate(this.closed.signal, undefined, [figure]).catch(() => {});
   }
   /** Tá Lực: where the third blow goes while the player may still turn it, see `turn` in the frame. */
   private waiting(link: WorldLink, frame: Frame, self: Pose, input: Point) {

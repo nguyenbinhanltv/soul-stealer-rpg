@@ -23,7 +23,7 @@ export const PARRIES = ['parry_1', 'parry_2'] as const;
 /** The third of them by its form. */
 export const THIRDS = { fall: 'slash_3', thrust: 'thrust', whirl: 'whirl', rise: 'rise' } as const satisfies Record<CutForm, string>;
 export type Gait = 'run' | 'prowl';
-export type Clip = (typeof SLASHES)[number] | (typeof THIRDS)[CutForm] | Gait | 'title' | 'idle' | 'dash' | 'ride' | 'cast' | 'point' | 'point_home' | 'recall' | 'hurt' | 'death' | 'iai_windup' | 'iai' | 'issen' | 'myriad' | 'awaken' | 'sheathe' | 'poised' | 'draw' | 'guard' | 'bear' | 'rush' | (typeof PARRIES)[number];
+export type Clip = (typeof SLASHES)[number] | (typeof THIRDS)[CutForm] | Gait | 'title' | 'idle' | 'dash' | 'ride' | 'cast' | 'point' | 'point_home' | 'recall' | 'hurt' | 'death' | 'iai_windup' | 'iai' | 'issen' | 'myriad' | 'awaken' | 'sheathe' | 'poised' | 'draw' | 'guard' | 'bear' | 'rush' | 'inscribe' | (typeof PARRIES)[number];
 
 /** What the skeleton is to show. */
 export interface Act {
@@ -79,10 +79,11 @@ const FADE: Record<Clip, number> = {
   parry_2: 0.02,
   bear: 0.03,
   rush: 0.05,
+  inscribe: 0.06,
 };
 const LOOPS: ReadonlySet<Clip> = new Set<Clip>(['title', 'idle', 'run', 'prowl', 'ride', 'poised', 'point', 'point_home']);
 /** Clips that last exactly as long as the action they show. */
-const TIMED: ReadonlySet<Clip> = new Set<Clip>([...SLASHES, ...Object.values(THIRDS), 'dash', 'cast', 'recall', 'hurt', 'iai', 'issen', 'myriad', 'draw', 'guard', 'bear', 'rush', ...PARRIES]);
+const TIMED: ReadonlySet<Clip> = new Set<Clip>([...SLASHES, ...Object.values(THIRDS), 'dash', 'cast', 'recall', 'hurt', 'iai', 'issen', 'myriad', 'draw', 'guard', 'bear', 'rush', 'inscribe', ...PARRIES]);
 /** Clips the torso can play while the legs keep running. */
 const LAYERED: ReadonlySet<Clip> = new Set<Clip>([...SLASHES, ...Object.values(THIRDS), 'cast', 'point', 'point_home', 'recall', 'hurt', 'poised', 'draw', 'guard', 'bear', ...PARRIES]);
 
