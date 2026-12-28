@@ -3,7 +3,7 @@ import { Drills } from './drill';
 import { Versus } from './versus';
 import { Escort } from './escort';
 import { Rooms } from './rooms';
-import { beginHunt, directHunt, stopHunt } from './autoHunt';
+import { beginHunt, directHunt, stopHunt, watchHands } from './autoHunt';
 import { enabled, type Site } from '../../src/world/journey';
 import { animals, callFor, onRoad } from '../../src/world/animals';
 import { dropTicket, type Dungeon } from '../../src/world/runs';
@@ -581,7 +581,10 @@ export class Region {
     z.step();
     this.rooms.step();
     this.versus.step();
-    if (z.area === 'shore' && this.tickCount % HZ === 0) this.escort.step(Date.now());
+    if (z.area === 'shore' && this.tickCount % HZ === 0) {
+      this.escort.step(Date.now());
+      watchHands(z);
+    }
     this.dojo.step();
     this.drills.step();
     if (deaths !== z.deaths) for (const p of z.people.values()) if (p.dead) stopHunt(z, p, 'Đã ngã xuống');

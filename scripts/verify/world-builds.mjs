@@ -1,9 +1,12 @@
-/** Compare the three arts and their variants with an empty slot in four scenes, and +9 with +0, with the live rules.
- * Offline and single threaded. The bot misses some blows and steers a little off, but it never tires or hesitates,
- * so only the distance between two columns means something, not the seconds themselves. */
+/** Compare the three arts and their variants with an empty slot in four scenes, +9 with +0, and each engraving with
+ * none in both schools, with the live rules. Offline, on worker threads, and the same seeds give the same tables. The
+ * bot misses some blows and steers a little off, but it never tires or hesitates, so only the distance between two
+ * columns means something, not the seconds themselves. */
 import { strict as assert } from 'node:assert';
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { availableParallelism } from 'node:os';
 import { parseArgs } from 'node:util';
+import { isMainThread, parentPort, Worker } from 'node:worker_threads';
 import { createServer } from 'vite';
 
 const { values } = parseArgs({ options: { seeds: { type: 'string', default: '101' } } });
@@ -13,14 +16,15 @@ assert(Number.isInteger(seeds) && seeds > 40 && seeds <= 400);
 
 const loader = await createServer({
   configFile: false,
-  server: { middlewareMode: true, watch: null, hmr: false },
+  server: { middlewareMode: true, watch: null, hmr: false, ws: false },
   optimizeDeps: { noDiscovery: true },
 });
-const files = ['zone', 'build', 'journey', 'arts', 'protocol', 'shore', 'telegraph'].map((f) => '/src/world/' + f);
-const [{ Zone }, { freshHero, recipes }, { unlock, features }, arts, { HZ, key }, shore, { threatened }, { Lantern }] =
-  await Promise.all([...files, '/server/world/scenes'].map((f) => loader.ssrLoadModule(f + '.ts'))).finally(() =>
-    loader.close(),
-  );
+const files = ['zone', 'build', 'journey', 'arts', 'protocol', 'shore', 'telegraph', 'timing'];
+const parts = await Promise.all(
+  [...files.map((f) => '/src/world/' + f), '/server/world/scenes'].map((f) => loader.ssrLoadModule(f + '.ts')),
+).finally(() => loader.close());
+const [{ Zone }, { freshHero, recipes }, { unlock, features }, arts, { HZ, key }, shore] = parts;
+const [{ threatened }, { follow }, { Lantern }] = parts.slice(6);
 const { camps, distance, lakePlaces, offset, places, pt, toward, trees, underBamboo } = shore;
 
 const limit = 240 * HZ;
@@ -45,14 +49,15 @@ const outfits = [
   { root: 'pursuit', weapon: 'sun', charm: 'coal' },
   { root: 'pursuit', weapon: 'mist', charm: 'pearl' },
 ];
-const gears = [{ level: 0 }, { level: 9 }, { level: 9, line: true }];
-const gearName = (g) => '+' + g.level + (g.line ? ' khắc' : '');
+const both = { weapon: 'wide', charm: 'light' };
+const gears = [{ level: 0 }, { level: 9 }, { level: 9, tones: both }];
+const gearName = (g) => '+' + g.level + (g.tones ? ' khắc' : '');
 
 function dice(seed) {
   let state = seed;
   return () => (state = (Math.imul(1664525, state) + 1013904223) >>> 0) / 2 ** 32;
 }
-function hero({ art, alternate }, habit, { level, line }, outfit = outfits[0]) {
+function hero({ art, alternate }, habit, { level, tones = {} }, outfit = outfits[0]) {
   const h = freshHero('An');
   unlock(h, [...features], 0);
   h.quests.push('warden', 'lake', 'kiln', 'test-slash');
@@ -60,19 +65,15 @@ function hero({ art, alternate }, habit, { level, line }, outfit = outfits[0]) {
   h.rootKnown = true;
   h.owned = Object.keys(recipes);
   h.mastery = { slash: 960, pierce: 960, crush: 960 };
-  Object.assign(h.presets[0], outfit, { pair: ['slash', 'pierce'], ...habit });
+  Object.assign(h.presets[0], { pair: ['slash', 'pierce'], ...outfit, ...habit });
   unlock(h, [...features], 0);
   const { bench, book, arts: b } = h.journey;
   book.passed = 3;
   for (const item of bench.items) item.level = level;
-  if (line)
-    for (const [slot, tone] of [
-      ['weapon', 'wide'],
-      ['charm', 'light'],
-    ]) {
-      const ref = bench.refs[0][slot];
-      bench.items.find((i) => i.id === ref.id).lines[ref.line] = tone;
-    }
+  for (const [slot, tone] of Object.entries(tones)) {
+    const ref = bench.refs[0][slot];
+    bench.items.find((i) => i.id === ref.id).lines[ref.line] = tone;
+  }
   Object.assign(b, { lessons: { body: 3, breath: 5, ward: 3 }, alternate: [...arts.paths], bonds: ['slash'] });
   b.kits[0] = { art, alternate, bond: 'slash' };
   assert.equal(arts.equippedArt(h)?.art ?? 'none', art);
@@ -185,13 +186,16 @@ function stage({ area = 'shore', at, post, alone, lay, escort }, set, own, rando
     },
   };
 }
-function fight(scene, set, habit, gear, seed, outfit) {
+/** `guards` turns most blows with the sword and dodges only when that opens the still moment again. The other one, whom
+ * Nhẹ chân is made for, waits for the dash instead, closes in with it as well and cuts out of every dash. */
+function fight(scene, set, habit, gear, seed, outfit, guards = true) {
   const random = dice(seed * 7919 + 17),
     s = stage(scene, set, hero(set, habit, gear, outfit), random),
     { z, p, bearer } = s;
   const start = z.t,
     plans = new Map();
   let taken = 0,
+    health = 0,
     used = 0;
   while (!s.over() && z.t - start < limit) {
     const now = z.t + 1,
@@ -199,13 +203,15 @@ function fight(scene, set, habit, gear, seed, outfit) {
         .filter((m) => z.visible(m) && m.warn >= now && threatened(m, p, m.target === p.id))
         .sort((a, b) => a.warn - b.warn);
     for (const m of blows) {
-      const id = m.id + '/' + m.warn;
-      if (plans.has(id)) continue;
+      const id = m.id + '/' + m.warn,
+        waits = plans.get(id)?.kind === 'wait';
+      if (plans.has(id) && !waits) continue;
       // Three in twenty blows are read too late. A dodge is worth it as soon as it opens a window again.
-      const late = random() < 0.15,
-        dodge = p.cool <= m.warn && p.dash <= m.warn - 4;
+      const late = !waits && random() < 0.15,
+        dodge = (!guards || p.cool <= m.warn) && p.dash <= m.warn - 4;
       if (late) plans.set(id, { kind: '' });
       else if (dodge) plans.set(id, { kind: 'dash', lead: 1 + Math.floor(random() * 3) });
+      else if (!guards) plans.set(id, { kind: 'wait' });
       else plans.set(id, { kind: 'guard', lead: 2 + Math.floor(random() * 8) });
     }
     const [m] = blows,
@@ -231,6 +237,12 @@ function fight(scene, set, habit, gear, seed, outfit) {
         if (angle !== undefined) Object.assign(input, { x: Math.sin(angle), z: Math.cos(angle), keys: key.slash });
       }
     }
+    if (!guards && !input.keys && p.until <= now) {
+      const since = now - p.endDash;
+      if (d < 2.9 && follow(since, p.stats.skills.includes('pursuit'))) input.keys = key.slash;
+      // A dash carries five metres and has to end beside the enemy.
+      else if (!m && p.dash <= now && d > 2.3 && d < 7.6 && prey !== bearer) input.keys = key.dash;
+    }
     p.input = input;
     p.lastInput = p.lastActive = z.t;
     const { hp, cast, artState } = p,
@@ -238,50 +250,92 @@ function fight(scene, set, habit, gear, seed, outfit) {
       open = set.art === 'breath' ? artState.chase >= now : ward?.until > now && distance(p, ward) <= 6;
     artState.cut = '';
     s.step();
-    if (p.hp < hp) taken++;
+    if (p.hp < hp) {
+      taken++;
+      health += hp - p.hp;
+    }
     // A turned cut, or a volley inside the window or beside the ward.
     if (artState.cut || (open && p.cast !== cast)) used++;
     z.events.length = z.settlements.length = 0;
   }
-  return { seconds: s.lost() ? Infinity : (z.t - start) / HZ, taken, used };
+  // Health is what the blows took, in hundredths of the full bar.
+  return { seconds: s.lost() ? Infinity : (z.t - start) / HZ, taken, used, health: (health / p.max) * 100 };
 }
 const middle = (list) => list.sort((a, b) => a - b)[list.length >> 1];
 
-/** The same swordsman, road and seeds, with and without the raise. An empty slot, so nothing but the gear differs. */
-function raise(scene, outfit) {
-  const own = habits.map((habit) => {
-    const [from, to] = [gears[0], gears[1]].map((gear) => {
-      const runs = [];
-      for (let seed = 1; seed <= seeds; seed++)
-        runs.push(fight(scenes[scene], sets[0], habit, gear, seed, outfit).seconds);
-      return middle(runs);
-    });
-    return { from, to, faster: (1 - to / from) * 100 };
+if (!isMainThread) {
+  parentPort.on('message', ({ scene, set = 0, habit, gear, outfit, guards, count = seeds }) => {
+    const runs = [];
+    for (let seed = 1; seed <= count; seed++)
+      runs.push(fight(scenes[scene], sets[set], habit, gear, seed, outfit, guards));
+    parentPort.postMessage(runs);
   });
+  // The rest of this file is for the main thread.
+  await new Promise(() => {});
+}
+const crew = Array.from({ length: Math.max(1, Math.min(8, availableParallelism() - 1)) }, () => {
+  const worker = new Worker(new URL(import.meta.url), { argv: process.argv.slice(2) });
+  worker.on('error', (e) => {
+    throw e;
+  });
+  return worker;
+});
+const waiting = [];
+function next(worker) {
+  const task = waiting.shift();
+  if (!task) return crew.push(worker);
+  worker.once('message', (runs) => {
+    task.done(runs);
+    next(worker);
+  });
+  worker.postMessage(task.job);
+}
+/** Every seed of one line of the tables, on whichever thread is free. */
+const play = (job) =>
+  new Promise((done) => {
+    waiting.push({ job, done });
+    if (crew.length) next(crew.pop());
+  });
+
+/** The same swordsman, road and seeds, with and without the raise. An empty slot, so nothing but the gear differs. */
+async function raise(scene, outfit) {
+  const own = await Promise.all(
+    habits.map(async (habit) => {
+      const [from, to, carved] = await Promise.all(
+        gears.map(async (gear) => middle((await play({ scene, habit, gear, outfit })).map((r) => r.seconds))),
+      );
+      return { from, to, faster: (1 - to / from) * 100, carved, all: (1 - carved / from) * 100 };
+    }),
+  );
   // The switches with which the raise is worth more.
-  return own.sort((a, b) => b.faster - a.faster)[0];
+  const most = (k) => own.reduce((a, b) => (b[k] > a[k] ? b : a));
+  const { from, to, faster } = most('faster');
+  return { from, to, faster, all: most('all').all };
 }
 
-const rows = [],
-  begun = performance.now();
-for (const [name, scene] of Object.entries(scenes))
-  for (const gear of gears) {
-    const times = sets.map((set, i) => {
-      const tries = habits.map((habit) => {
-        const runs = [];
-        for (let seed = 1; seed <= seeds; seed++) runs.push(fight(scene, set, habit, gear, seed));
-        return {
-          seconds: middle(runs.map((r) => r.seconds)),
-          taken: middle(runs.map((r) => r.taken)),
-          used: +(runs.reduce((n, r) => n + r.used, 0) / seeds).toFixed(1),
-          lost: runs.filter((r) => r.seconds === Infinity).length,
-        };
-      });
-      const best = tries[0].seconds <= tries[1].seconds ? 0 : 1;
-      return { set: sets[i].name, habit: best ? 'chia' : 'gom', ...tries[best], both: tries.map((t) => t.seconds) };
-    });
-    rows.push({ scene: name, gear: gearName(gear), times });
-  }
+const begun = performance.now();
+const rows = await Promise.all(
+  Object.keys(scenes).flatMap((name) =>
+    gears.map(async (gear) => {
+      const line = async (set, i) => {
+        const tries = await Promise.all(
+          habits.map(async (habit) => {
+            const runs = await play({ scene: name, set: i, habit, gear });
+            return {
+              seconds: middle(runs.map((r) => r.seconds)),
+              taken: middle(runs.map((r) => r.taken)),
+              used: +(runs.reduce((n, r) => n + r.used, 0) / seeds).toFixed(1),
+              lost: runs.filter((r) => r.seconds === Infinity).length,
+            };
+          }),
+        );
+        const best = tries[0].seconds <= tries[1].seconds ? 0 : 1;
+        return { set: set.name, habit: best ? 'chia' : 'gom', ...tries[best], both: tries.map((t) => t.seconds) };
+      };
+      return { scene: name, gear: gearName(gear), times: await Promise.all(sets.map(line)) };
+    }),
+  ),
+);
 const percent = (t, empty) => ((t.seconds / empty.seconds - 1) * 100).toFixed(1) + '%';
 const cell = (t, i, [empty]) => {
   const change = i ? [percent(t, empty), '×' + t.used] : [];
@@ -297,21 +351,145 @@ console.table(
 );
 // Ceilings from docs/mmorpg/expansion-balance.md for +9 on both pieces against +0.
 const ceilings = { 'Bãi đông': 12, 'Thạch Vệ': 10 };
-const raised = outfits.flatMap((outfit) =>
-  Object.keys(ceilings).map((scene) => ({ scene, outfit: Object.values(outfit).join(' '), ...raise(scene, outfit) })),
+const wearing = (outfit) => ['root', 'weapon', 'charm'].map((k) => outfit[k]).join(' ');
+const raised = await Promise.all(
+  outfits.flatMap((outfit) =>
+    Object.keys(ceilings).map(async (scene) => ({ scene, outfit: wearing(outfit), ...(await raise(scene, outfit)) })),
+  ),
 );
-console.log('+0 to +9 on both pieces, empty slot, the switches that gain most');
+console.log('+0 to +9 on both pieces, empty slot, the switches that gain most, and the same with both engravings');
 console.table(
-  raised.map((r) => ({ ...r, from: r.from.toFixed(1), to: r.to.toFixed(1), faster: r.faster.toFixed(1) + '%' })),
+  raised.map((r) => ({
+    ...r,
+    ...{ from: r.from.toFixed(1), to: r.to.toFixed(1), faster: r.faster.toFixed(1) + '%', all: r.all.toFixed(1) + '%' },
+  })),
 );
+
+/** Every engraving against none on the same piece, by both schools, with four pairs of weapon and charm and all three
+ * families of blades. Each seed is played with and without it, so the change is the mean of those pairs, and the margin
+ * is twice its standard error. At the guardian every seed says nearly the same, and few of them are enough. */
+const pairs = [
+  { weapon: 'sun', charm: 'coal', pair: ['slash', 'pierce'] },
+  { weapon: 'mist', charm: 'pearl', pair: ['crush', 'slash'] },
+  { weapon: 'sun', charm: 'pearl', pair: ['pierce', 'crush'] },
+  { weapon: 'mist', charm: 'coal', pair: ['slash', 'crush'] },
+];
+const schools = { focus: 'Phản Kiếm', pursuit: 'Lướt Kiếm' };
+const engravings = [
+  { name: 'Lưỡi rộng', tones: { weapon: 'wide' }, sweeps: [true], gives: 'time' },
+  // Only a second dash soon after a perfect dodge feels it. Whoever mostly guards just pays for it, and what he pays,
+  // in hundredths of the bar, is held to a limit of its own. Under the general one it could grow fourfold unseen.
+  {
+    ...{ name: 'Nhẹ chân', tones: { charm: 'light' }, sweeps: [true, false], gives: 'health' },
+    ...{ by: (c) => !c.guards, others: { 'Bãi đông': 1, 'Thạch Vệ': 2 } },
+  },
+];
+const mean = (list) => list.reduce((n, v) => n + v, 0) / list.length;
+function spread(list) {
+  const change = mean(list);
+  return { change, margin: 2 * Math.sqrt(mean(list.map((v) => (v - change) ** 2)) / list.length) };
+}
+const cells = await Promise.all(
+  Object.keys(ceilings).flatMap((scene) =>
+    Object.keys(schools).flatMap((root) =>
+      [3, 6, 9].flatMap((level) =>
+        [true, false].flatMap((guards) =>
+          pairs.flatMap((pair) =>
+            [true, false].map(async (sweep) => {
+              const outfit = { root, ...pair },
+                job = { scene, habit: { sweep, spread: true }, outfit, guards },
+                count = scene === 'Thạch Vệ' ? 21 : seeds;
+              const [none, ...own] = await Promise.all(
+                [{ sweeps: [sweep], tones: {} }, ...engravings]
+                  .filter((e) => e.sweeps.includes(sweep))
+                  .map(async (e) => ({ ...e, runs: await play({ ...job, gear: { level, tones: e.tones }, count }) })),
+              );
+              return own.map(({ name, runs }) => {
+                assert(
+                  [...runs, ...none.runs].every((r) => r.seconds < Infinity),
+                  wearing(outfit) + ' does not finish ' + scene,
+                );
+                const against = (k, f) => runs.map((r, i) => f(r[k], none.runs[i][k]));
+                return {
+                  ...{ name, scene, root, level, guards, outfit: wearing(outfit), sweep },
+                  time: against('seconds', (a, b) => (a / b - 1) * 100),
+                  health: against('health', (a, b) => a - b),
+                };
+              });
+            }),
+          ),
+        ),
+      ),
+    ),
+  ),
+).then((list) => list.flat());
+const together = (some, k) => spread(cells.filter(some).flatMap((c) => c[k]));
+const shown = ({ change, margin }) => (change > 0 ? '+' : '') + change.toFixed(1) + ' ±' + margin.toFixed(1);
+const lines = engravings.flatMap(({ name }) =>
+  Object.keys(schools).flatMap((root) =>
+    [true, false].flatMap((guards) =>
+      [3, 6, 9].map((level) => {
+        const at = Object.keys(ceilings).flatMap((scene) =>
+          ['time', 'health'].map((k) => {
+            const same = (c) => c.name === name && c.root === root && c.guards === guards && c.level === level;
+            return { scene, k, ...together((c) => same(c) && c.scene === scene, k) };
+          }),
+        );
+        return { name, root, guards, level, at };
+      }),
+    ),
+  ),
+);
+console.log('Each engraving against none, change of the time in % and of the health it costs in hundredths of the bar');
+console.table(
+  lines.map(({ name, root, guards, level, at }) => ({
+    ...{ engraving: name, school: schools[root], plays: guards ? 'đỡ' : 'lướt', level: '+' + level },
+    ...Object.fromEntries(at.map((m) => [m.scene + (m.k === 'time' ? '' : ', máu'), shown(m)])),
+  })),
+);
+for (const worker of crew) worker.terminate();
 console.log(Math.round((performance.now() - begun) / 1000) + ' s');
 mkdirSync('artifacts/world-play', { recursive: true });
-writeFileSync('artifacts/world-play/builds.json', JSON.stringify({ seeds, rows, raised }, null, 1));
+writeFileSync('artifacts/world-play/builds.json', JSON.stringify({ seeds, rows, raised, lines }, null, 1));
 
-for (const { scene, outfit, faster } of raised) {
-  assert(Number.isFinite(faster), outfit + ' does not finish ' + scene);
-  assert(faster <= ceilings[scene], outfit + ' is ' + faster.toFixed(1) + '% faster at +9 at ' + scene);
+for (const { scene, outfit, faster, all } of raised)
+  for (const [gain, how] of [
+    [faster, ''],
+    [all, ' and engraved'],
+  ]) {
+    assert(Number.isFinite(gain), outfit + ' does not finish ' + scene);
+    assert(gain <= ceilings[scene], outfit + ' is ' + gain.toFixed(1) + '% faster at +9' + how + ' at ' + scene);
+  }
+// The ceilings are for both pieces together. An engraving comes with one of them, so it may move half of that, up or
+// down, in time as in health.
+const most = (scene) => ceilings[scene] / 2;
+for (const c of cells)
+  for (const k of ['time', 'health']) {
+    const { change } = spread(c[k]);
+    const where = c.name + ' on ' + c.outfit + ' +' + c.level + ' at ' + c.scene;
+    assert(Math.abs(change) <= most(c.scene), where + ' changes the ' + k + ' by ' + change.toFixed(1));
+  }
+for (const { name, root, guards, level, at } of lines) {
+  const who = name + ' +' + level + ', ' + schools[root] + (guards ? ', guarding' : ', dashing');
+  for (const m of at)
+    assert(Math.abs(m.change) + m.margin <= most(m.scene), who + ' at ' + m.scene + ', ' + m.k + ': ' + shown(m));
+  // The price. Whoever fights the guardian is better off without it, by the blade or by the bar.
+  const price = at.filter((m) => m.scene === 'Thạch Vệ').some((m) => m.change - m.margin > 0);
+  assert(price, who + ' costs nothing at Thạch Vệ');
 }
+for (const { name, gives, by = () => true, others = {} } of engravings)
+  for (const root of Object.keys(schools)) {
+    const own = (c) => c.name === name && c.root === root;
+    const at = (scene, who) => together((c) => own(c) && c.scene === scene && who(c), gives);
+    const gain = at('Bãi đông', by);
+    assert(gain.change + gain.margin < 0, name + ' gives ' + schools[root] + ' nothing at the packs: ' + shown(gain));
+    for (const [scene, limit] of Object.entries(others)) {
+      const loss = at(scene, (c) => !by(c)),
+        told = name + ' changes the health a guarding ' + schools[root] + ' loses at ' + scene + ' by ' + shown(loss);
+      console.log(told);
+      assert(loss.change + loss.margin <= limit, told + ', more than ' + limit);
+    }
+  }
 for (const { scene, gear, times } of rows)
   for (const [i, t] of times.entries())
     if (sets[i].art !== 'none' && (sets[i].art !== 'ward' || scenes[scene].post))
@@ -333,4 +511,6 @@ for (const gear of gears.map(gearName)) {
     }
 }
 console.log('No set is best everywhere, and none changes the single guardian by more than five percent');
-console.log('From +0 to +9 packs fall at most 12% and the guardian at most 10% faster');
+console.log('From +0 to +9 packs fall at most 12% and the guardian at most 10% faster, engraved or not');
+console.log('In both schools Lưỡi rộng gives something at the packs, and Nhẹ chân only to whoever dashes');
+console.log('Each engraving costs everybody something at the guardian');

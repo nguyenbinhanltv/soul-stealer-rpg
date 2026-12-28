@@ -8,13 +8,14 @@ import { threatened } from '../../src/world/telegraph';
 import { Zone } from '../../src/world/zone';
 
 type Gear = { level: number; line?: boolean };
-function hero(sweep: boolean, weapon: 'sun' | 'mist', { level, line }: Gear): Hero {
+type Root = 'focus' | 'pursuit';
+function hero(root: Root, sweep: boolean, weapon: 'sun' | 'mist', { level, line }: Gear): Hero {
   const h = freshHero('An');
   h.xp = 33000;
   h.rootKnown = true;
   h.quests.push('warden', 'lake');
   h.owned = Object.keys(recipes) as Hero['owned'];
-  Object.assign(h.presets[0], { root: 'focus', sweep, weapon, charm: weapon === 'sun' ? 'coal' : 'pearl' });
+  Object.assign(h.presets[0], { root, sweep, weapon, charm: weapon === 'sun' ? 'coal' : 'pearl' });
   unlock(h, [...features], 0);
   for (const it of h.journey!.bench!.items)
     Object.assign(it, { level, lines: [line ? lineOf(slotOf(it.model)) : 'plain', 'plain'] });
@@ -62,14 +63,19 @@ const packs = (h: () => Hero) => middle(seeds.map((s) => clear(h(), s, pack, off
 const duel = (h: () => Hero) => middle(seeds.map((s) => clear(h(), s, boss, offset(places.boss, s * 0.3, 5.5))));
 
 it('shortens three packs by at most 12% and Thạch Vệ by at most 10% from +0 to +9, engraved or not', () => {
-  for (const sweep of [false, true])
+  for (const [root, sweep] of [
+    ['focus', false],
+    ['focus', true],
+    ['pursuit', false],
+    ['pursuit', true],
+  ] as const)
     for (const weapon of ['sun', 'mist'] as const) {
-      const at = (gear: Gear) => () => hero(sweep, weapon, gear);
+      const at = (gear: Gear) => () => hero(root, sweep, weapon, gear);
       const [old, best, carved] = [{ level: 0 }, { level: 9 }, { level: 9, line: true }].map((g) => ({
         packs: packs(at(g)),
         boss: duel(at(g)),
       }));
-      const name = weapon + (sweep ? ' with the sweep' : '');
+      const name = root + ' ' + weapon + (sweep ? ' with the sweep' : '');
       for (const gear of [best, carved]) {
         expect(1 - gear.packs / old.packs, name + ', packs').toBeLessThanOrEqual(0.12);
         expect(1 - gear.boss / old.boss, name + ', boss').toBeLessThanOrEqual(0.1);
