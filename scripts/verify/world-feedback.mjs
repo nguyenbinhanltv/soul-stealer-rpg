@@ -79,9 +79,25 @@ async function training() {
   await page.keyboard.press('j', { delay: 26 });
   await page.waitForFunction(() => window.answers.words.some((w) => w.startsWith('−')), null, { timeout: 1500 });
   await snap(p, 'hit');
-  await until(() => left() > 0 && left() <= 7, 'No dodge window', 3500, 4);
+  // Starting 2.52 m in front of the dummy, the dash covers 25/60 m per tick.
+  // On tick seven we are behind the cone. That avoids the hit without earning a perfect dodge.
+  await until(() => left() > 0 && left() <= 6, 'No dodge window', 3500, 4);
+  const input = { pressedAfter: p.frame.tick, impact: p.frame.tick + left(), acknowledgements: [] };
+  p.onFrame = ({ tick, events }) => {
+    for (const e of events) {
+      if (['dash', 'hit', 'parry'].includes(e.type))
+        input.acknowledgements.push({ tick, type: e.type, evaded: e.evaded, hurt: e.hurt });
+    }
+  };
   await page.keyboard.press('Space');
-  await page.waitForFunction(() => window.answers.words.some((w) => w === 'NÉ' || w === 'ĐỠ'), null, { timeout: 1200 });
+  try {
+    await page.waitForFunction(() => window.answers.words.some((w) => w === 'NÉ' || w === 'ĐỠ'), null, { timeout: 1200 });
+    assert(input.acknowledgements.some((e) => e.type === 'dash'), 'Server did not receive the dash');
+    assert(input.acknowledgements.some((e) => e.type === 'parry' && !!e.evaded === !off), 'Server missed the dodge');
+  } finally {
+    p.onFrame = undefined;
+    console.log('Dodge sample by server frame', JSON.stringify(input));
+  }
   await snap(p, 'dodge');
   const { words, drain } = await page.evaluate(() => window.answers);
   assert(p.frame.still > 0, 'Expected a perfect dodge');
