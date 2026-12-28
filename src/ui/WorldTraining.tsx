@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { current, familyName, level, resolveHero, thresholds, type Hero } from '../world/build';
+import { terms } from '../world/bouts';
 import { craftsmen, moves } from '../world/callings';
 import { frameData, secondsOf } from '../world/moves';
 import { profile, realms, xpText } from '../world/progression';
@@ -42,8 +43,8 @@ export function Training({ hero, frame, self, page, tab, open, track }: Props) {
     unit = rank ? 'tu vi' : 'XP';
   const summary = hero.name + ' · ' + craftsmen[calling].name + ' · ' + v(rank?.title ?? 'Cấp ' + level(hero.xp));
   const stats = resolveHero(hero);
-  const rest = number(frame.duel ? 4 : move.rest),
-    dash = number(frame.duel ? 3 : secondsOf(frameData[calling].dash.cooldown));
+  const rest = number(frame.duel ? secondsOf(terms.rest) : move.rest),
+    dash = number(secondsOf((frame.duel ? terms : frameData[calling]).dash.cooldown));
   const skills = [
     {
       id: 'slash',

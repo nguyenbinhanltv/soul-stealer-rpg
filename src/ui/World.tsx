@@ -28,6 +28,7 @@ import { RotateTip } from './touch/RotateTip';
 import { Stick, TouchButton } from './touch/TouchControls';
 import { controlsIn, exit, type Newcomer } from './WorldEntry';
 import { Choosing } from './WorldCalling';
+import { terms } from '../world/bouts';
 import { craftsmen, moves, type Calling } from '../world/callings';
 import { frameData } from '../world/moves';
 import { direction, quest, wardenStatus } from '../world/route';
@@ -84,7 +85,7 @@ function Arriving({ progress }: { progress: number }) {
   );
 }
 
-const dashReady = (f: Frame, calling: Calling) => Math.max(0, 1 - f.dash / (f.duel ? 3 * HZ : frameData[calling].dash.cooldown));
+const dashReady = (f: Frame, calling: Calling) => Math.max(0, 1 - f.dash / (f.duel ? terms : frameData[calling]).dash.cooldown);
 function fieldHint(state?: Extract<Frame['warden'], { count: number }>) {
   if (state && !state.joined) return wardenStatus(state);
   if (state?.move) return state.move === 'fan' ? 'Quét rộng · Lướt ra sau' : attacks.ring.tip;
@@ -378,7 +379,7 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
   const v = voiceOf(hero),
     calling = self?.calling ?? 'sword';
   const [blow, cast] = BLOWS[calling];
-  const volleyReady = (f: Frame) => Math.max(0, 1 - f.cast / ((f.duel ? 4 : moves[calling].rest) * HZ));
+  const volleyReady = (f: Frame) => Math.max(0, 1 - f.cast / (f.duel ? terms.rest : moves[calling].rest * HZ));
   const martial = hero && profile(hero);
   const atStone = frame?.area === 'shore' && self && distance(self, places.shrine) < 8;
   const gate = frame?.area === 'shore' && self && distance(self, places.gate) < 25;

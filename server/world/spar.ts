@@ -1,4 +1,4 @@
-import { bouts, grave, palm, settles } from '../../src/world/bouts';
+import { bouts, grave, palm, settles, terms } from '../../src/world/bouts';
 import { freshHero, type Family } from '../../src/world/build';
 import { rush, type Calling } from '../../src/world/callings';
 import type { Fighter } from '../../src/world/hits';
@@ -333,9 +333,9 @@ export class Spar {
     const length = Math.hypot(x, dz);
     if (keys & key.dash && t >= p.dash) {
       a.joined = true;
-      p.dash = t + 3 * HZ;
-      p.endDash = t + 11;
-      p.immune = t + 15;
+      p.dash = t + terms.dash.cooldown;
+      p.endDash = t + terms.dash.total;
+      p.immune = t + terms.dash.immune;
       p.warn = 0;
       p.until = p.endDash;
       const angle = length > 0.1 ? Math.atan2(x, dz) : p.face;
@@ -386,10 +386,10 @@ export class Spar {
     a.cast = cast;
     p.radius = cast ? own.far : own.reach;
     p.warn = t + warning(cast ? second[p.calling] : combos[p.calling][0]);
-    p.until = p.warn + 19;
+    p.until = p.warn + terms.recovery;
     p.face = toward(p, target);
     p.anim = cast ? 'cast' : 'slash_1';
-    if (cast) p.cast = t + 4 * HZ;
+    if (cast) p.cast = t + terms.rest;
     this.aim(a);
     z.urgent.add(target.id);
   }
