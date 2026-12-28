@@ -112,6 +112,9 @@ export class Interest {
       ack,
       area: zone.area,
       ...(zone.areaPreview && { areaPreview: true }),
+      ...(zone.areaPreview && ack && !zone.challenge && !zone.opposed && !p.walk && !p.trip &&
+        !p.mounted && (p.input.x || p.input.z) && p.anim === 'run' && t - p.lastInput <= 15 &&
+        { walkAge: t - p.lastInput }),
       winter: zone.winter,
       iceOpen: zone.iceOpen || p.hero.quests.includes('lake'),
       camps: zone.activeCamps,

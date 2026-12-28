@@ -133,6 +133,8 @@ export type Frame = {
   /** Percentage remaining. Omitted at full poise. */
   poise?: number;
   ack: number;
+  /** Walking ticks already applied for ack. Sent only while a player is steering in a preview area. */
+  walkAge?: number;
   area: Area;
   /** Omitted on ordinary regions, including the first frame after crossing back. */
   areaPreview?: true;

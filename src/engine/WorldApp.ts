@@ -1,5 +1,6 @@
 import { quake } from '../world/warden';
 import { FieldScore } from '../world/fieldScore';
+import { onFoot } from '../world/walkReplay';
 import { gateCue } from '../world/warnings';
 import type { GateInfo } from '../world/protocol';
 import { WorldLink } from '../net/world';
@@ -26,6 +27,7 @@ export class WorldApp {
   private slashing = false;
   private now = 0;
   private since = 0;
+  private moving = false;
 
   private axes = pt(0, 0);
   private hidden = document.hidden;
@@ -54,6 +56,8 @@ export class WorldApp {
     this.input.release();
     this.slashing = false;
     this.axes = pt(0, 0);
+    this.moving = false;
+    this.view?.motion.stopWalking();
     // An automatic trip holds no keys, so a lost focus does not end it. A hidden page sends nothing, and the server
     // lets the trip stand still and ends it after a few seconds. Opening a page of the book ends it at once.
     if (this.link.frame?.walking || (this.link.frame?.trip && this.modal)) this.link.action('halt');
@@ -301,7 +305,8 @@ export class WorldApp {
     const data = { x, z, keys };
     const seq = this.link.input(data);
     const self = this.link.actors.get(this.link.me);
-    if (keys && self && this.link.frame)
+    if (seq) this.moving = !!(x || z);
+    if (self && this.link.frame && (keys || (onFoot(this.link.frame) && !this.rehearsal)))
       this.view?.motion.press(seq, data, performance.now(), this.link.frame, self, this.link.actors.values());
     this.since = now;
     return seq;
@@ -334,7 +339,8 @@ export class WorldApp {
             (sample.toggleAuto ? key.auto : 0) |
             (sample.slash && !this.slashing ? key.slash : 0);
           this.slashing = sample.slash;
-          if (keys || now - this.since >= 48) this.sendControls(this.axes.x, this.axes.z, keys, now);
+          const edge = frame && !this.rehearsal && onFoot(frame) && this.moving !== !!(this.axes.x || this.axes.z);
+          if (keys || edge || now - this.since >= 48) this.sendControls(this.axes.x, this.axes.z, keys, now);
         }
       }
     }

@@ -76,3 +76,15 @@ it.each(['ordinary', 'precise', 'earlier dash', 'offline', 'duel'])('preserves t
   expect(blows()).toHaveLength(1);
   if (mode === 'earlier dash') expect(blows()[0].keys).toBe(key.dash | key.slash);
 });
+
+it.each([true, false])('sends the start and release of a walk immediately only on preview (%s)', preview => {
+  const { app, commands } = controls(preview);
+  const loop = (at: number) => (app as unknown as { loop(now: number): void }).loop(at);
+  loop(1000);
+  commands.length = 0;
+  app.input.setStick(1, 0);
+  loop(1016);
+  app.input.setStick(0, 0);
+  loop(1032);
+  expect(commands).toEqual(preview ? [{ x: 1, z: 0, keys: 0 }, { x: 0, z: 0, keys: 0 }] : []);
+});

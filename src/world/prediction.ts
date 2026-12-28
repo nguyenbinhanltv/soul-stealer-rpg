@@ -5,6 +5,7 @@ import { array, lunge, moves, rush, stride } from './callings';
 import { blowOf, HZ, key, type Frame, type Input, type Pose } from './protocol';
 import { distance, move, offset, origin, toward, type Point } from './shore';
 import { threatened } from './telegraph';
+import { onFoot, WalkReplay } from './walkReplay';
 
 type Action = { seq: number; until: number; anim: string; face: number; expires: number };
 const leads = (anim?: string) => anim === 'dash' || anim === 'rush';
@@ -15,6 +16,7 @@ const leads = (anim?: string) => anim === 'dash' || anim === 'rush';
  */
 export class LocalMotion {
   readonly position: Point = { ...origin };
+  private readonly walk = new WalkReplay();
   private action?: Action;
   private received = -Infinity;
   private previousSlash = 0;
@@ -23,7 +25,12 @@ export class LocalMotion {
   private dashEnd = 0;
   private pace: number = PLAYER.dashSpeed;
 
+  stopWalking() {
+    this.walk.reset();
+  }
+
   reset() {
+    this.stopWalking();
     this.action = undefined;
     this.received = -Infinity;
     this.dashEnd = this.comboEnd = this.previousSlash = 0;
@@ -57,7 +64,8 @@ export class LocalMotion {
       }
       const ahead = this.rushing(f, self, now) > 0 || (!!f.duel && self.anim === 'rush' && self.warn > 0),
         leading = ahead || (now < this.dashEnd && (leads(this.action?.anim) || leads(self.anim)));
-      const gap = distance(self, this.position);
+      const target = this.walk.target(f, self);
+      const gap = distance(target, this.position);
       const weight = ahead
         ? 0
         : gap > (leading ? PLAYER.dashSpeed * PLAYER.dashDuration + 0.5 : 1.25)
@@ -65,8 +73,8 @@ export class LocalMotion {
           : leading
             ? 0
             : 0.45;
-      this.position.x += (self.x - this.position.x) * weight;
-      this.position.z += (self.z - this.position.z) * weight;
+      this.position.x += (target.x - this.position.x) * weight;
+      this.position.z += (target.z - this.position.z) * weight;
     }
     this.received = now;
     if (self.anim.startsWith('slash_')) {
@@ -77,6 +85,8 @@ export class LocalMotion {
 
   press(seq: number, data: Input, now: number, f: Frame, self: Pose, actors: Iterable<Pose>) {
     const { keys, x, z } = data;
+    if (onFoot(f) && self.hp && now - this.received <= 150) this.walk.sent(seq, data);
+    else this.walk.reset();
     if (!seq || !self.hp || f.dead || now - this.received > 150 || !(keys & (key.slash | key.cast | key.dash))) return;
     const tick = Math.round(this.tick(f, now));
     const begin = (anim: string, seconds: number, face = self.face) => {
@@ -139,7 +149,12 @@ export class LocalMotion {
   advance(dt: number, now: number, axes: Point, f: Frame, self: Pose) {
     if (this.action && this.action.expires <= now) this.action = undefined;
     const pose = this.action ? { ...self, anim: this.action.anim, face: this.action.face, until: this.action.until } : self;
-    if (now - this.received > 150 || !self.hp || f.dead) return self;
+    if (now - this.received > 150 || !self.hp || f.dead) {
+      this.walk.reset();
+      return self;
+    }
+    if (onFoot(f) && (pose.anim === 'idle' || pose.anim === 'run')) this.walk.advance(dt);
+    else this.walk.reset();
     const left = this.rushing(f, self, now);
     if (left) {
       const end = offset(self, self.face, self.radius - palm),
