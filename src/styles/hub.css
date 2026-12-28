@@ -10,6 +10,7 @@
   --letter-sheet: clamp(27px, 3vw, 38px);
   --letter-hall: clamp(28px, 5vh, 44px);
   --letter-name: clamp(24px, 4.4vh, 34px);
+  --letter-might: clamp(30px, 5.4vh, 44px);
   --letter-skill: clamp(22px, 2.25vw, 31px);
 }
 

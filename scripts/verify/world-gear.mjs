@@ -22,6 +22,8 @@ try {
   const b = await f.play(await f.server.create('Lan', {...places.forge, x:places.forge.x+1.6, auto:false}), phone);
   const {page} = a;
   page.setDefaultTimeout(7000);
+  // A tap can take the page to full screen, where a browser refuses another size.
+  const windowed = page => page.evaluate(async () => { if (document.fullscreenElement) await document.exitFullscreen(); });
   const button = name => page.getByRole('button',{name,exact:true});
   const card = page.locator('.world-compare');
   const readCard = () => card.evaluate(el => {
@@ -65,29 +67,31 @@ try {
   assert.match(await offer('Ngọc trai'), /30 → 33 \(\+3\)/);
   await a.shot('gear-mist');
   await accept(420);
-  await until(() => a.self.max === 134);
+  // 12.000 tu vi wait at the first door, so the third realm still counts: +2% power and +3% health.
+  await until(() => a.self.max === 138);
   await page.getByText(/Tư thế 33/).first().waitFor({timeout:3000});
   await until(() => near()?.weapon === 'mist' && near().charm === 'pearl', 'Unchanged on peer');
   await b.shot('gear-near');
-  await page.evaluate(async () => { if (document.fullscreenElement) await document.exitFullscreen(); });
+  await windowed(page);
   await page.setViewportSize({width:568,height:320});
   await page.addStyleTag({content:'html {filter:grayscale(1)}'});
   const lines = await offer('Bùa lửa');
   assert.match(lines, /Vỡ bộ Sương Mai/);
-  assert.match(lines, /134 → 120 \(−14\)/);
-  assert.match(lines, /100 → 106 \(\+6\)/);
+  assert.match(lines, /138 → 124 \(−14\)/);
+  assert.match(lines, /102 → 108,12 \(\+6,12\)/);
+  assert.match(lines, /Lực chiến 1\.173 → 1\.117 \(−56\)/);
   assert(await card.evaluate(el => el.scrollWidth <= el.clientWidth + 1), 'Overflow at 568px');
   await a.shot('gear-loss-568');
   await accept(300);
-  await until(() => a.self.max === 120);
-  await page.getByText(/Lực 106/).first().waitFor({timeout:3000});
+  await until(() => a.self.max === 124);
+  await page.getByText(/Lực 108/).first().waitFor({timeout:3000});
   await until(() => near()?.charm === 'coal');
   await b.shot('gear-coal');
   await button('Cường hóa').tap();
   await button('Cường hóa +1').tap();
   await card.waitFor({timeout:4000});
   const text = await readCard();
-  assert.match(text,/106 → 106,53/);
+  assert.match(text,/108,12 → 108,66/);
   await card.scrollIntoViewIfNeeded();
   await wait(280);
   await pinned();
@@ -118,6 +122,7 @@ try {
   const note = screen.getByText(/Nhẹ chân · Chuyên né/);
   await note.waitFor();
   assert.match(await note.innerText(), /không tăng khả năng đỡ đòn.*0,15 giây.*−5 HP tối đa/s);
+  await windowed(screen);
   for (const [width, height] of [[844,390],[568,320]]) {
     await screen.setViewportSize({width,height});
     await note.evaluate(el => el.scrollIntoView({block:'center'}));
@@ -125,7 +130,8 @@ try {
     assert(await note.evaluate(el => {
       const r = el.getBoundingClientRect();
       const visible = y => el.contains(document.elementFromPoint(r.x + r.width / 2, y));
-      return el.scrollWidth <= el.clientWidth + 1 && visible(r.top+1) && visible(r.bottom-1);
+      // The letters of the next line reach a pixel above their own box and would be hit there.
+      return el.scrollWidth <= el.clientWidth + 1 && visible(r.top+2) && visible(r.bottom-2);
     }), 'Clipped engraving advice at ' + width);
     await smithView.shot('gear-light-'+width);
   }

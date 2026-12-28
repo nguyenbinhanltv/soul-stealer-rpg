@@ -367,6 +367,10 @@
   max-width: 42%;
   font: 500 var(--type-3)/1.4 var(--body);
 }
+/* The note says what a realm gave. The shorthand above has reset the figures. */
+.world .notes[data-stature] {
+  font-variant-numeric: lining-nums;
+}
 .world .boss {
   width: min(36vw, 540px);
   animation: none;
@@ -1153,6 +1157,55 @@
 .world .hub-orb button:nth-child(6) {
   top: 86%;
   left: 69%;
+}
+.world .hub-strength {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-9) clamp(40px, 7vw, 100px);
+}
+.world .hub-training .hub-might {
+  align-items: stretch;
+  gap: var(--space-4);
+  width: min(86vw, 380px);
+}
+.world .hub-might h3 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-7);
+}
+.world .hub-might h3 b {
+  font-size: var(--letter-might);
+  line-height: 1;
+}
+.world .hub-might table {
+  border-collapse: collapse;
+  text-align: right;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.world .hub-might th {
+  text-align: left;
+  font-weight: 400;
+}
+.world .hub-might small {
+  display: block;
+  color: var(--text-soft);
+}
+.world .hub-might :is(th, td) {
+  border-top: 1px solid var(--rule);
+  padding-block: var(--space-2);
+}
+.world .hub-might [data-gain='true'] {
+  color: rgb(var(--companion));
+}
+.world .hub-might [data-gain='false'] {
+  color: rgb(var(--danger-text));
+}
+.world .hub-might p {
+  text-align: left;
+  color: var(--text-soft);
 }
 @media (--small) {
   .world .world-page .settings__sheet {
