@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, symlinkSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { running, temporaryDatabase, serve, until } from './world-fixture.mjs';
 import { checkWallets } from './world-audit.mjs';
+import { exportFixture, importFixture } from './world-restore-fixture.mjs';
 
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
 /** Build the version players run now, to show that it can still open what this version writes. */
@@ -57,8 +58,7 @@ const stop = async () => {
   server = undefined;
   await previous?.stop();
 };
-try {
-  source = await temporaryDatabase();
+async function seed() {
   server = await serve(source, { features: 'all' });
   const player = await server.create('Gió', {}, ['shrine', 'lake', 'ferry', 'warden']);
   const sql = (q, args = []) => source.connection.query(q, args);
@@ -84,12 +84,28 @@ try {
   await until(() => actor.hero.journey.wallet.coins === 48, 'listing not committed');
   actor.ws.close();
   await stop();
+  return player;
+}
+try {
+  const [mode, file, expected] = process.argv.slice(2);
+  assert(!mode || mode === '--from-fixture' || mode === '--export-fixture', 'Unknown recovery mode');
+  const startSource = performance.now();
+  source = await temporaryDatabase();
+  const imported = mode === '--from-fixture';
+  const player = imported ? await importFixture(source, snapshot, file, expected) : await seed();
+  if (imported) {
+    summary.origin = player.source;
+    summary.destination = process.platform + '/' + process.arch;
+    summary.importAndCompareMs = since(startSource);
+  }
   const before = await snapshot(source.connection);
   const audit = await checkWallets(source.connection);
   assert.equal(audit.unbalanced, false);
   assert.equal(audit.available, 48);
   assert.equal(audit.fees, 2);
   assert.ok(before.world_hall_log.length && before.world_receipt.length);
+  if (!imported && (mode === '--export-fixture' || process.env.GITHUB_EVENT_NAME === 'pull_request'))
+    await exportFixture(source.connection, before);
   const start = performance.now();
   const dump = run(source, ['pg_dump', '--no-owner', '--no-acl', '-U', 'postgres', '-Fc', 'postgres']);
   summary.backupMs = since(start);
@@ -123,15 +139,27 @@ try {
   const check = await checkWallets(copy.connection);
   assert.deepEqual(check, audit);
   summary.rollback = false;
-  // Once as players have it today, once with the expansion on.
-  for (const features of baseline ? ['', 'all'] : []) {
-    server = await serve(copy, { path: baseline.main, features });
+  summary.reopened = [];
+  // Exercise the public subset as well as both extremes. Read the effective flags from the old server.
+  for (const features of baseline ? ['', 'realm,classes', 'all'] : []) {
+    server = await serve(copy, { path: baseline.main, provider: { WORLD_FEATURES: features } });
     const guest = await server.connect(player);
     assert.equal(guest.hero.xp, 72500);
     assert.equal(guest.hero.journey.book.passed, 2);
-    assert.equal(guest.hero.journey.wallet.coins, 48);
+    const j = guest.hero.journey;
+    assert.equal(j.active, features !== '');
+    if (features === 'all') assert(j.features.includes('market') && j.features.includes('classes'));
+    else assert.deepEqual(j.features, features ? features.split(',') : []);
+    assert.equal(j.wallet.coins, 48);
+    assert.deepEqual(j.bench.supply.ore, { free: 1, bound: 1 });
+    assert.equal(j.bench.waiting[0].level, 3);
     guest.ws.close();
     await stop();
+    const opened = await snapshot(copy.connection);
+    for (const k of ['world_receipt', 'world_hall_log'])
+      assert.deepEqual(opened[k], before[k], 'Changed receipts in ' + k + ' with ' + features);
+    assert.deepEqual(await checkWallets(copy.connection), audit);
+    summary.reopened.push(features || 'none');
     summary.rollback = baseline.commit.slice(0, 7);
   }
   server = await serve(copy, { features: 'all' });
@@ -154,11 +182,17 @@ try {
   await stop();
   const final = await checkWallets(copy.connection);
   assert.equal(final.unbalanced, false);
+  assert.equal(final.wrongReceipts, 0);
+  assert.equal(final.available, audit.available);
+  assert.equal(final.fees, audit.fees);
+  assert.equal((await state()).exchange.sales.length, 0);
   summary.difference = final.difference;
   summary.missing = final.missing;
   summary.returned = next.hero.journey.bench.supply.ore.free;
   summary.totalMs = since(start);
-  console.log('Clean source destroyed, restored on a fresh container on the same host', summary);
+  if (imported) summary.endToEndMs = since(startSource);
+  console.log(imported ? 'Transferred fixture verified, local dump and rollback complete' :
+    'Clean source destroyed, restored on a fresh container on the same host', summary);
 } finally {
   try {
     await stop();
