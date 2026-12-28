@@ -10,9 +10,11 @@ import { freshHero, resolveHero, type Hero } from '../../src/world/build';
 import { newStable } from '../../src/world/animals';
 import { features, unlock, type Feature } from '../../src/world/journey';
 import { HZ, key, neutral, type Frame, type Input, type Reply } from '../../src/world/protocol';
-import { camps, distance, origin } from '../../src/world/shore';
-import { battleReceipt, ringCenter, type ArenaView, type Match } from '../../src/world/versus';
-import type { Settlement } from '../../src/world/zone';
+import { budget, journal } from '../../src/world/expedition';
+import { camps, distance, origin, places } from '../../src/world/shore';
+import { battleReceipt, ringCenter, truce, type ArenaView, type Match } from '../../src/world/versus';
+import { player, type Fighter } from '../../src/world/hits';
+import type { Settlement, Zone } from '../../src/world/zone';
 import { decodeFrame } from '../../src/world/wire';
 import { isolated } from './isolated';
 
@@ -166,6 +168,12 @@ async function world({ limit = 4, rooms = 2, hold = false } = {}) {
   return { game, parts, lose, heroes, matches, saved, waiting, fail, clock, join, step, start };
 }
 type World = Awaited<ReturnType<typeof world>>;
+const freshPlayer = () => player('none', freshHero('none'));
+const withFox = (id: string) => {
+  const h = fighter(id);
+  h.journey!.stable = { ...newStable(), owned: ['fox'], pet: 'fox' };
+  return h;
+};
 async function arenaTest(options: Parameters<typeof world>[0], test: (w: World) => Promise<void>) {
   const w = await world(options);
   try {
@@ -271,14 +279,247 @@ it('leaves the region as it should and comes back to the same spot with the comp
     const back = shore!.zone.people.get('a')!;
     expect(a.notes.at(-1)).toBe('Đã rời Võ Đài');
     expect(back).toMatchObject({ ...before, hp: 60, petTicks: 777 });
-    expect(back.immune).toBeGreaterThan(shore!.zone.t);
     expect(w.parts.arena!.population).toBe(0);
     await w.step(4);
     expect(a.frame!.arena).toBeUndefined();
   }));
+const meadow = { x: camps[0].x + 3, z: camps[0].z };
+type Page = Awaited<ReturnType<World['join']>>;
+/** The ways to spend a visit, each from the world and back into it. The one that comes home may be another page. */
+const visits: Record<string, (w: World, a: Page) => Promise<Page>> = {
+  'without a match': async (w, a) => {
+    await a.act('arena:enter');
+    await w.step(3 * HZ);
+    await a.act('arena:leave');
+    return a;
+  },
+  'with a match': async (w, a) => {
+    const b = w.join('bee', { arena: true });
+    await a.act('arena:enter');
+    await w.step(4);
+    await a.act('vs:invite:slash:bee');
+    await b.act('vs:accept:slash:a');
+    await warmed(w, a, b);
+    await w.step(40);
+    await b.act('vs:leave');
+    await w.step(4);
+    expect(w.matches).toMatchObject([{ winner: 0, forfeited: 'bee' }]);
+    await a.act('arena:leave');
+    return a;
+  },
+  'with a lost connection in between': async (w, a) => {
+    await a.act('arena:enter');
+    a.drop();
+    await w.step(10 * HZ);
+    const again = w.join('a', { arena: true });
+    await w.step(4);
+    await again.act('arena:leave');
+    return again;
+  },
+};
+/** Everything somebody carries in the world that a visit could give back, carry along or hold still: what it is before, what
+ * is read, and what may be left of it. `same` is to the point, `runs` ends at the same time of the clock as it would have
+ * outside, `gone` is lost like after any other way out of the world. Whatever is not here is in the refusals below. */
+const carried: [string, (p: Fighter, z: Zone) => void, (p: Fighter, z: Zone) => unknown, 'same' | 'runs' | 'gone'][] = [
+  ['health', (p) => (p.hp = 37), (p) => p.hp, 'same'],
+  ['place', () => {}, ({ x, z }) => [x, z], 'same'],
+  ['rest of the dash', (p, z) => (p.dash = z.t + 90 * HZ), (p) => p.dash, 'runs'],
+  ['rest of the second button', (p, z) => (p.cast = z.t + 90 * HZ), (p) => p.cast, 'runs'],
+  ['rest of the perfect dodge', (p, z) => (p.cool = z.t + 90 * HZ), (p) => p.cool, 'runs'],
+  ['time of the companion', (p) => (p.petTicks = 777), (p) => p.petTicks, 'same'],
+  ['hunt', (p, z) => (p.trip = { end: z.t + 900 * HZ, start: z.t, route: [0] } as Fighter['trip']), (p) => p.trip, 'gone'],
+  ['way it is led', (p) => (p.walk = { target: 'shrine' } as Fighter['walk']), (p) => p.walk, 'gone'],
+  ['souls', (p) => (p.souls = 5), (p) => p.souls, 'gone'],
+  ['blessing', (p, z) => (p.blessing = z.t + 90 * HZ), (p) => p.blessing, 'gone'],
+  ['ward', (p, z) => (p.artState.ward = { ...meadow, until: z.t + 9e3, post: 'camp' }), (p) => p.artState.ward, 'gone'],
+  ['open window after a dodge', (p, z) => (p.artState.chase = z.t + 90 * HZ), (p) => p.artState.chase, 'gone'],
+  ['kills towards a trial', (p) => (p.artState.kills = 3), (p) => p.artState.kills, 'gone'],
+];
+it.each(Object.keys(visits))('takes nothing back and gives nothing for a visit %s', (kind) =>
+  arenaTest({}, async (w) => {
+    const none = freshPlayer();
+    let a = w.join('a', { place: meadow, hero: withFox('a') });
+    await w.step(4);
+    const { zone } = w.parts.shore!,
+      body = zone.people.get('a')!;
+    body.auto = false;
+    for (const [, set] of carried) set(body, zone);
+    // What ends at a time is compared by the clock on the wall, which goes on for everybody.
+    const ends = (t: unknown) => Date.now() + (((t as number) - zone.t) * 1000) / HZ;
+    const before = new Map(
+      carried.map(([name, , read, left]) => [name, left === 'runs' ? ends(read(body, zone)) : structuredClone(read(body, zone))]),
+    );
+    const hero = structuredClone(w.heroes.get('a')!);
+    a = await visits[kind](w, a);
+    const back = zone.people.get('a')!;
+    expect(back).not.toBe(body);
+    for (const [name, , read, left] of carried) {
+      const now = read(back, zone);
+      if (left === 'same') expect(now, name).toEqual(before.get(name));
+      else if (left === 'gone') expect(now, name).toEqual(read(none, zone));
+      else {
+        expect(ends(now), name).toBeGreaterThanOrEqual(before.get(name) as number);
+        expect(ends(now), name).toBeLessThan((before.get(name) as number) + 1100);
+      }
+    }
+    // Neither moment of safety survives, and only a match that was fought is worth one.
+    expect(back.immune).toBe(0);
+    expect(back.truce > zone.t).toBe(kind === 'with a match');
+    expect(back.truce).toBeLessThanOrEqual(zone.t + truce);
+    // What counts by the day is in the hero, and only a match writes there.
+    if (kind !== 'with a match') expect(w.heroes.get('a')).toEqual(hero);
+    expect(budget(journal(w.heroes.get('a')!)!, Date.now())).toEqual(budget(journal(hero)!, Date.now()));
+  }),
+);
+it('ends the visit of somebody who stays away like any other, at the dock and without a truce', () =>
+  arenaTest({}, async (w) => {
+    const a = w.join('a', { place: { ...meadow, hp: 37 } });
+    await w.step(4);
+    await a.act('arena:enter');
+    a.drop();
+    w.clock.mockReturnValue(Date.now() + 31000);
+    w.game.tick();
+    const [, place] = w.saved.at(-1)!;
+    expect(place).toMatchObject({ ...origin, area: 'shore', hp: 37 });
+    w.join('a', { place });
+    expect(w.parts.shore!.zone.people.get('a')).toMatchObject({ truce: 0, immune: 0, hp: 37 });
+  }));
+it('keeps somebody dead for as long as they were, also if they come straight to the arena', () =>
+  arenaTest({}, async (w) => {
+    const readyAt = Date.now() + 60000,
+      a = w.join('a', { place: { ...meadow, hp: 0, readyAt }, arena: true });
+    await w.step(2 * HZ);
+    await a.act('arena:leave');
+    const { zone } = w.parts.shore!,
+      back = zone.people.get('a')!;
+    expect(back.hp).toBe(0);
+    expect(Math.abs(Date.now() + ((back.dead - zone.t) * 1000) / HZ - readyAt)).toBeLessThan(50);
+    expect(zone.respawn(back, false)).toBe(false);
+  }));
+it('takes the place in the circle of a lord and the mark of being untouched from whoever goes', () =>
+  arenaTest({}, async (w) => {
+    const a = w.join('a', { place: { x: places.boss.x + 12, z: places.boss.z } });
+    w.join('b', { place: { x: places.boss.x - 12, z: places.boss.z } });
+    await w.step(4);
+    const { zone } = w.parts.shore!;
+    zone.summon('a');
+    const lord = [...zone.mobs.values()].find((m) => m.kind === 'warden')!;
+    Object.assign(lord, { until: 1e9 });
+    expect(lord.circle!.untouched).toContain('a');
+    await a.act('arena:enter');
+    await w.step(4);
+    expect(lord.circle).toEqual({ members: ['b'], untouched: ['b'] });
+    await a.act('arena:leave');
+    await w.step(4);
+    expect(lord.circle).toEqual({ members: ['b', 'a'], untouched: ['b'] });
+  }));
+it('leaves whoever has fought alone once, and no longer than until the first thing they do', () =>
+  arenaTest({}, async (w) => {
+    // By itself he would strike back at once, and that ends it as well.
+    let a = w.join('a', { place: { ...meadow, auto: false } });
+    await w.step(4);
+    const { zone } = w.parts.shore!,
+      body = () => zone.people.get('a')!;
+    /** Something that is about to strike where they stand. */
+    const struck = async () => {
+      const m = zone.spawn('husk', { x: body().x, z: body().z + 1.5 }),
+        { hp } = body();
+      Object.assign(m, { target: 'a', warn: zone.t + 3, radius: 2.65, face: Math.PI, anim: 'claw_windup' });
+      await w.step(6);
+      zone.mobs.clear();
+      return body().hp < hp;
+    };
+    await visits['without a match'](w, a);
+    expect(await struck()).toBe(true);
+    await w.step(6 * HZ);
+    a = await visits['with a match'](w, a);
+    // Neither a step nor a way home ends it, and nothing is gained from a blow that cannot land.
+    await a.act('walk:dock');
+    expect(await struck()).toBe(false);
+    expect(body().combat).toBeLessThanOrEqual(zone.t);
+    const { truce: until } = body();
+    expect(until).toBeGreaterThan(zone.t);
+    a.hold(0, 0, key.slash);
+    await w.step(20);
+    a.hold(0, 0);
+    expect(body().truce).toBe(0);
+    expect(await struck()).toBe(true);
+    // It is used up. Another visit brings none until another match is fought.
+    await w.step(6 * HZ);
+    await visits['without a match'](w, a);
+    expect(body().truce).toBe(0);
+  }));
+it.each([
+  ['the second button', (p: Fighter, z: Zone) => {
+    z.spawn('husk', { x: p.x, z: p.z + 5 });
+    Object.assign(p.input, { keys: key.cast });
+  }],
+  ['an order', undefined],
+] as const)('ends the truce with %s as well', (_, press) =>
+  arenaTest({}, async (w) => {
+    const a = w.join('a', { place: { x: places.boss.x + 5, z: places.boss.z } });
+    await w.step(4);
+    const { zone } = w.parts.shore!,
+      p = zone.people.get('a')!;
+    Object.assign(p, { truce: zone.t + truce, auto: false, lastInput: zone.t });
+    p.hero.quests.push('lake');
+    if (press) press(p, zone);
+    else await a.act('summon');
+    await w.step(1);
+    expect(p.truce).toBe(0);
+  }),
+);
+it('gives no truce for a match that was given up before a blow had met anybody', () =>
+  arenaTest({}, async (w) => {
+    const a = w.join('a', { place: meadow }),
+      b = w.join('b', { arena: true });
+    await a.act('arena:enter');
+    await w.step(4);
+    await a.act('vs:invite:slash:b');
+    await b.act('vs:accept:slash:a');
+    await w.step(6 * HZ);
+    await b.act('vs:leave');
+    await w.step(4);
+    expect(w.matches).toMatchObject([{ winner: 0, forfeited: 'b' }]);
+    await a.act('arena:leave');
+    expect(w.parts.shore!.zone.people.get('a')!.truce).toBe(0);
+  }));
+it('lets nobody go in and out all the time, but always lets them out', () =>
+  arenaTest({}, async (w) => {
+    const a = w.join('a'),
+      b = w.join('b');
+    await w.step(4);
+    let times = 0;
+    for (; times < 9; times++) {
+      await a.act('arena:enter');
+      if (!w.game.players.get('a')!.arena) break;
+      await a.act('arena:leave');
+      expect(w.game.players.get('a')!.arena).toBe(false);
+    }
+    expect(times).toBe(6);
+    expect(a.notes.at(-1)).toContain('quá nhiều lần');
+    // Nobody else pays for it, and a minute later it is forgotten.
+    await b.act('arena:enter');
+    expect(b.notes.at(-1)).toBe('Đã vào Võ Đài');
+    w.clock.mockReturnValue(Date.now() + 60000);
+    for (const p of w.game.players.values()) p.last = Date.now();
+    await a.act('arena:enter');
+    expect(a.notes.at(-1)).toBe('Đã vào Võ Đài');
+  }));
 it.each([
   ['in a fight', (w: World) => (w.parts.shore!.zone.people.get('a')!.combat = 1e9), 'thoát giao tranh'],
+  [
+    'chased',
+    (w: World) => {
+      const { zone } = w.parts.shore!,
+        { x, z } = zone.people.get('a')!;
+      Object.assign(zone.spawn('husk', { x, z: z + 9 }), { target: 'a' });
+    },
+    'thoát giao tranh',
+  ],
   ['dead', (w: World) => Object.assign(w.parts.shore!.zone.people.get('a')!, { hp: 0, dead: 1e9 }), 'hồi sinh'],
+  ['waiting for a dungeon', (w: World) => vi.spyOn(w.parts.shore!.rooms, 'occupied').mockReturnValue(true), 'hàng chờ'],
+  ['training with a borrowed set', (w: World) => vi.spyOn(w.parts.shore!.dojo, 'active').mockReturnValue({} as never), 'bộ mượn'],
   [
     'in a trade',
     (w: World) => (w.parts.shore!.zone.people.get('a')!.hero.journey!.wallet = { deal: { id: 'd' } } as never),

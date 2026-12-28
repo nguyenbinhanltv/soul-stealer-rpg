@@ -71,6 +71,8 @@ export class Spar {
   result?: Match;
   aborted = false;
   extra = false;
+  /** A blow has reached somebody, even if only their guard. */
+  private met = false;
   constructor(
     readonly id: string,
     members: Entrant[],
@@ -123,6 +125,10 @@ export class Spar {
     };
     this.fighters.set(a.id, f);
     return f;
+  }
+  /** A match that was one: decided, or given up after the first blow had met somebody. Only that earns a truce. */
+  get fought() {
+    return !!this.result && (!this.result.forfeited || this.met);
   }
   get resting() {
     return !!this.pause && this.z.t > this.pause.from && this.z.t < this.pause.until;
@@ -453,6 +459,7 @@ export class Spar {
           chained: true,
         });
       for (const b of struck) {
+        this.met = true;
         if (!a.cast) z.emit('swing', p, 1, b.p);
         else if (!a.ring) z.emit(p.calling === 'fist' ? 'palm' : 'cast', p, 1, b.p, a.blade);
         if (b.p.guard >= t) {

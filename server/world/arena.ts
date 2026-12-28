@@ -338,7 +338,7 @@ export class Arena implements Runtime {
     const match = room.result();
     if (match) {
       this.writing.push(room.ids);
-      this.emit({ op: 'result', at: clockMs(), match });
+      this.emit({ op: 'result', at: clockMs(), match, ...(room.bout.fought && { fought: true }) });
     }
     for (const id of room.ids) {
       const g = this.guests.get(id);

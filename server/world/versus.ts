@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { blocked, canHoldLamp, reachable, social } from '../../src/world/community';
-import { readyToFight, ringCenter, ringRadius, type Banner, type Side } from '../../src/world/versus';
+import { readyToFight, ringCenter, ringRadius, truce, type Banner, type Side } from '../../src/world/versus';
 import { HZ, neutral, type Frame } from '../../src/world/protocol';
 import { distance, origin, offset } from '../../src/world/shore';
 import { requireRule, strength } from '../../src/world/build';
@@ -307,7 +307,7 @@ export class Versus {
     const angle = side ? 1.57 : -1.57;
     if (home) Object.assign(p, offset(origin, angle, 2));
     else if (!r.banner) Object.assign(p, offset(ringCenter, angle, 14));
-    p.immune = this.world.t + 10 * HZ;
+    if (r.fought) p.truce = this.world.t + truce;
     p.input = neutral();
     p.hitAt = 0;
     p.slashUntil = p.castUntil = -1;

@@ -60,6 +60,8 @@ export const player = (id: string, h: Hero, pos: Point = origin) => {
     guard: -1000,
     focus: false,
     immune: 0,
+    /** Until when enemies cannot touch him after a match. The first thing he does to them ends it. */
+    truce: 0,
     still: 0,
     cool: 0,
     slashUntil: -1,

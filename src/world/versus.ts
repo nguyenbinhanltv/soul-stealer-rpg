@@ -2,6 +2,7 @@ import { strength, type Hero, type Family, type Source } from './build';
 import { heavy, numbersOf } from './bouts';
 import { callingOf, type Calling } from './callings';
 import type { Peer } from './community';
+import { HZ } from './protocol';
 import type { Point } from './shore';
 export type Side = 0 | 1;
 export type Banner = {
@@ -134,6 +135,8 @@ export function readyToFight(h: Hero, now: number, where: 'pvp' | 'arena' = 'pvp
     !j.wallet?.deal
   );
 }
+/** Ticks for which enemies cannot touch somebody who comes back from a match. */
+export const truce = 10 * HZ;
 export function battleReceipt(h: Hero, id: string, b: Match, now: number) {
   const book = h.journey?.record;
   if (!book) return '';

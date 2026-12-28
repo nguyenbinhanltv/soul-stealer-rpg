@@ -16,14 +16,16 @@ import { equip, Zone, type GateState, type Settlement, type ZoneState } from '..
 import { bellRoad, boarding, distance, lakePlaces, origin, places, type Point } from '../../src/world/shore';
 import { greetingClip, greetingTicks, HZ, neutral, type Input, type Request, type Signal } from '../../src/world/protocol';
 import { gateRank, type Fighter } from '../../src/world/hits';
+import { truce } from '../../src/world/versus';
 import { Interest } from './interest';
 import { encodeFrame } from '../../src/world/wire';
 import type { Arms } from './referee';
 import type { Account, Checkpoint, Crossing, LocationState, Positions } from './store';
 
 export type Action = Extract<Request, { op: 'action' }>;
-/** Somebody comes back from the arena to where they stood, with what a crossing would have let their companion keep. */
-type Back = { ride?: Positions[number][2] };
+/** Somebody comes back from the arena to where they stood, with what a crossing would have let their companion keep, and
+ * with the truce that a match has earned them. */
+type Back = { ride?: Positions[number][2]; truce?: true };
 export type Seat = Account & { epoch: string; connected: boolean; back?: Back };
 /** Two who have agreed at the ring, on their way into a room of the arena. */
 export type Pact = { arms: [Arms, Arms]; even: boolean };
@@ -84,7 +86,7 @@ export type RegionEvent =
   /** Two have agreed at the ring. */
   | { op: 'pact'; ids: [string, string]; pact: Pact }
   /** A match of the arena is over. Until it is written, neither of the two may go on. */
-  | { op: 'result'; at: number; match: import('../../src/world/versus').Match }
+  | { op: 'result'; at: number; match: import('../../src/world/versus').Match; fought?: true }
   /** The arena has nothing more to do for somebody who came through the ring. */
   | { op: 'home'; id: string }
   | { op: 'arena'; id: string; view: import('../../src/world/versus').ArenaView }
@@ -204,8 +206,7 @@ export class Region implements Runtime {
     // companion in transit, an ordinary login or a replay cannot grant it.
     const ride = seat.back?.ride ?? trip?.seats.find(([who, from]) => who === id && from.owner + 1 === place.owner)?.[2];
     if (ride && animals(hero)?.pet === ride.pet) p.petTicks = ride.ticks;
-    // Whoever has just left a match is left alone for as long as after one at the ring.
-    if (seat.back) p.immune = z.t + 10 * HZ;
+    if (seat.back?.truce) p.truce = z.t + truce;
     const a = new Actor(p, place.owner, epoch);
     this.actors.set(id, a);
     p.hp = Math.min(p.max, place.hp);
@@ -311,7 +312,9 @@ export class Region implements Runtime {
       requireRule(!this.rooms.occupied(p.id), 'Rời hàng chờ trước');
       requireRule(!this.dojo.active(p.id) && !c.parked, 'Đang tập với bộ mượn');
       requireRule(!p.hero.journey?.wallet?.deal, 'Kết thúc trao đổi trước');
-      requireRule(p.combat <= z.t, 'Hãy thoát giao tranh trước');
+      // Whoever is still being chased has to shake it off on foot, like everybody else.
+      const chased = [...z.mobs.values()].some((m) => m.target === p.id && m.hp > 0);
+      requireRule(p.combat <= z.t && !chased, 'Hãy thoát giao tranh trước');
     }
     return party.map((member) => {
       const c = member!,
@@ -444,6 +447,7 @@ export class Region implements Runtime {
     }
     stopHunt(z, p, 'Đã dừng');
     if (arg === 'halt') return;
+    if (!/^(walk|hall|vs):|^ride$/.test(arg)) p.truce = 0;
     if (arg === 'study:stop') return this.dojo.stop(p.id);
     if (arg === 'study:try') return this.dojo.take(p.id);
     if (arg.startsWith('study:do:')) return this.dojo.act(p.id, arg.slice(9));

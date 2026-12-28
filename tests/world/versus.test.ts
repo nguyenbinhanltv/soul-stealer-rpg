@@ -14,7 +14,7 @@ import { expeditions } from '../../src/world/runs';
 import { distance, offset, origin, places } from '../../src/world/shore';
 import { Zone } from '../../src/world/zone';
 import type { Fighter } from '../../src/world/hits';
-import { battleReceipt, ringCenter, warTimes, type Banner, type Match } from '../../src/world/versus';
+import { battleReceipt, ringCenter, truce, warTimes, type Banner, type Match } from '../../src/world/versus';
 import { Region } from '../../server/world/region';
 import { initial } from '../../server/world/store';
 import { Versus } from '../../server/world/versus';
@@ -112,6 +112,30 @@ it('requires mutual intent, isolates spectators and restores the actual player o
   expect(z.people.size).toBe(4);
   expect(z.spectators.size).toBe(0);
   expect(z.settlements).toHaveLength(0);
+});
+it('leaves whoever has fought alone for a while, and nobody whose match was over before a blow had met', () => {
+  /** How long both are left alone after a match that `end` brings to its end. */
+  const after = (blows: boolean, end: (y: ReturnType<typeof fight>) => void) => {
+    const y = fight(),
+      { z, seats, act, tick } = y;
+    act('a', 'open:slash');
+    act('b', 'open:slash');
+    tick(5 * HZ);
+    const [p, q] = ['a', 'b'].map((id) => seats.get(id)!.p);
+    if (blows) Object.assign(q, { x: p.x + 2, z: p.z });
+    for (const f of [p, q]) Object.assign(f, { lastInput: z.t, input: { ...neutral(), keys: key.slash } });
+    tick();
+    for (let i = 0; i < 45; i++) tick();
+    end(y);
+    tick();
+    return ['a', 'b'].map((id) => Math.max(0, seats.get(id)!.p.truce - z.t));
+  };
+  const leave = (y: ReturnType<typeof fight>) => y.act('b', 'leave');
+  expect(after(false, leave)).toEqual([0, 0]);
+  expect(after(true, leave)).toEqual([truce - 1, truce - 1]);
+  // Nobody has won or lost a match that the region has broken off.
+  expect(after(true, (y) => y.vs.close())).toEqual([0, 0]);
+  expect(after(true, (y) => (y.seats.get('b')!.p.hp = 0))).toEqual([truce, truce]);
 });
 it('fights without any art, ends the ward and the open window outside, and gives the art back', () => {
   const { seats, act, tick } = fight();

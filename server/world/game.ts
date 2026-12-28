@@ -12,6 +12,7 @@ import { localRegion, unavailable, type OpenArena, type OpenRegion, type RegionP
 import { mutation, type Action, type Pact, type RegionEvent, type Seat } from './region';
 import { heard } from './calls';
 import { Parties } from './party';
+import { Budget } from './limits';
 import { RegionalLoad } from './load';
 import { seatsFor } from './lanternWars';
 import { Timing, clockMs } from './timing';
@@ -27,6 +28,8 @@ class Client {
   arena = false;
   /** How long the companion had been out when they went in. */
   ride?: Positions[number][2];
+  /** They have fought in there and not been back since. It is worth one truce, however many matches it were. */
+  truce = false;
   epoch: string = randomUUID();
   /** The session its page still holds until it answers in this one. A welcome can be lost on the way. */
   before?: string;
@@ -121,6 +124,9 @@ const areas: Area[] = ['shore', 'lake'];
 const admitted = (h: Hero) => h.linked && enabled(h, 'arena');
 /** So many people for each match that can go on at once. Half of them wait or look for somebody. */
 const crowd = 4;
+/** How often somebody may go into the arena in a minute. Every way in is one out as well, and moves them between processes
+ * and into the database. */
+const entrances = 6;
 export class WorldGame {
   readonly regions: Partial<Record<Area, RegionPort>> = {};
   /** The arena runs in a process of its own beside the regions, if it is open at all. */
@@ -136,6 +142,7 @@ export class WorldGame {
   private frames = 0;
   private reserved = { shore: 0, lake: 0, arena: 0 };
   private trips = new Set<Promise<void>>();
+  private entered = new Budget(entrances);
   private quitting = false;
   private paused = false;
   get ready() {
@@ -284,8 +291,10 @@ export class WorldGame {
     if (m.op === 'result') {
       for (const { id } of m.match.members) {
         const c = this.players.get(id);
+        if (!c?.arena) continue;
         // From here on the result is certain, whatever happens to the arena.
-        if (c?.arena) c.duel = false;
+        c.duel = false;
+        c.truce ||= !!m.fought;
       }
       this.db
         .persist([{ grants: {}, match: m.match }], 0, [])
@@ -683,6 +692,7 @@ export class WorldGame {
     requireRule(party.every((c) => c.ws && !c.moving && !c.arena && c.area === from), 'Đang sang vùng khác');
     requireRule(party.every((c) => admitted(c.account.hero)), 'Liên kết tài khoản để vào Võ Đài.');
     requireRule(!this.full('arena', party.length), 'Võ Đài đã đầy. Thử lại sau.');
+    requireRule(party.every((c) => !this.entered.spent(c.id)), 'Ra vào Võ Đài quá nhiều lần. Đợi một phút rồi thử lại.');
     const ticket = randomUUID();
     this.reserved.arena += party.length;
     for (const c of party) c.moving = true;
@@ -695,6 +705,8 @@ export class WorldGame {
         const c = this.players.get(id)!;
         c.account.place = place;
         c.ride = ride;
+        // Only a way that led somewhere counts. A refusal is no more than an answer to an order like any other.
+        this.entered.take(id);
       }
       this.db.save(seats.map(([id, place]) => [id, place])).catch(this.fail);
       for (const c of party) {
@@ -732,8 +744,10 @@ export class WorldGame {
       this.reserved[area]--;
       c.moving = false;
     }
-    this.regions[area]?.send({ op: 'join', seats: [{ ...c.seat(), back: { ride: c.ride } }] });
+    const back = { ride: c.ride, ...(c.truce && { truce: true as const }) };
+    this.regions[area]?.send({ op: 'join', seats: [{ ...c.seat(), back }] });
     c.ride = undefined;
+    c.truce = false;
     this.parties.update();
   }
   private async travel(leader: Client, source: RegionPort) {
