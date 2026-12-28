@@ -1,10 +1,12 @@
 # Hồn Kiếm · Trạng thái triển khai thực tế
 
-Cập nhật 28/12/2026, nhánh `codex/world-open-criteria`, đã gộp ba lớp nhân vật từ `main`. Đọc cùng [bàn giao](handoff.md) và [tiêu chí](expansion-delivery.md).
+Đợt kiểm trên Mac từ 28/12/2026, nhánh `codex/world-handoff-repairs`. Đọc cùng [bàn giao](handoff.md), [tiêu chí](expansion-delivery.md) và [tám lỗi sau cờ](flag-review.md).
 
-**Đã đối chiếu từng dòng tiêu chí.** 399 tiêu chí của E01–34, V01–06, T01–16 và phần giao diện được đối chiếu với mã và bài thử. Trước nhánh này 290 tiêu chí đạt, nay 375. Bản trước của bảng ghi 293, đếm lại theo từng dòng thì đúng là 290. Trong 24 tiêu chí còn mở, 16 cần người, thiết bị hoặc nơi lưu bên ngoài, 1 chờ thử tải (E34), 7 chơi được nhưng còn thiếu phần ghi trong bảng dưới.
+**Phạm vi thử nội bộ hiện tại.** Đếm 40 mã E01–34 và V01–06 ở bảng bên dưới, mỗi mã tính một lần. Có 27 mã hoàn tất, 7 mã còn thiếu bằng chứng hoặc chưa đạt, 5 mã cần điều kiện bên ngoài và 1 mã chưa làm. E09 chỉ tính đăng nhập, liên kết và bảo toàn dữ liệu. E13 dùng mốc 5 phút. Phần Nhẹ chân của E12 đã chốt, nhưng hiệu quả Lưỡi rộng ở vùng thử còn mở. E27 đạt các tình huống mã nguồn, chưa có bốn máy thật.
 
-| Nhóm | Trước nhánh này | Nay | Tổng |
+**Mốc đối chiếu cũ.** Bảng số dưới đây chép kết quả của `codex/world-open-criteria` trước các thay đổi phạm vi. Khi đó 375/399 tiêu chí đạt, 24 còn mở. Bảng tổng hợp không gắn từng dòng trong 399 tiêu chí với mã cụ thể. Vì vậy không cộng số nhóm vừa xử lý vào 375 hay tính phần bỏ khỏi phạm vi là một ca đã qua.
+
+| Nhóm | Trước đợt rà | Sau đợt rà cũ | Tổng |
 | --- | ---: | ---: | ---: |
 | E01–08 | 51 | 63 | 69 |
 | E09–14 | 52 | 60 | 64 |
@@ -26,11 +28,11 @@ Cập nhật 28/12/2026, nhánh `codex/world-open-criteria`, đã gộp ba lớp
 | E05 | DONE | |
 | E06 | DONE | |
 | E07 | DONE | |
-| E08 | PARTIAL | Mô phỏng: 58% số buổi 10 phút không có mốc mới, chuỗi trống dài nhất 12 buổi. Vài dòng thông báo còn đè lên vùng cảnh báo trên màn nhỏ. Chưa có người chơi thật |
-| E09 | PARTIAL | Đăng nhập bằng Google thật đã chạy, chủ dự án thử ngày 28/12. Chưa có cách trao lại nhân vật cho người mất tài khoản Google, xem [các bước hiện có](operations.md#mat-tai-khoan) |
+| E08 | PARTIAL | 4.254/7.300 buổi 10 phút chưa mở mốc dài hạn mới, chuỗi tối đa 12. Trong số đó 3.330 đạt mục tiêu tu vi ghi ở Việc kế. Còn 924 không đạt cả hai, chuỗi tối đa 5. Cần người thử đánh giá tiến trình và độ rõ của cảnh báo trên điện thoại |
+| E09 | DONE | Trong phạm vi thử nội bộ. Đăng nhập Google thật do chủ dự án thử ngày 28/12. Giữ dữ liệu và liên kết cũ. [Mất Google](operations.md#mat-tai-khoan) chưa có quy trình trao lại nhân vật |
 | E10, E11 | DONE | |
-| E12 | PARTIAL | Nhẹ chân không có lợi cho người chủ yếu đỡ đòn, chờ chủ dự án quyết định |
-| E13 | PARTIAL | Tiêu chí ghi chu kỳ khoảng 90 giây, kế hoạch và mã là 5 phút. Chờ chủ dự án xác nhận con số |
+| E12 | PARTIAL | Nhẹ chân chỉ thưởng né chuẩn, đổi 5 HP. Giữ Lưỡi rộng +8% và −5% sát thương. Kiểm thường đạt, [vùng thử](gameplay-mac.md) chưa đạt ở Bãi đông |
+| E13 | DONE | Hồi điểm nghề sau 300 giây theo tài khoản. Bài kiểm thử tại giây 90 và ngay sát mốc 300 |
 | E14 | DONE | |
 | E15 | DONE | |
 | E16 | DONE | |
@@ -48,7 +50,7 @@ Cập nhật 28/12/2026, nhánh `codex/world-open-criteria`, đã gộp ba lớp
 | E31 | PARTIAL | Nơi nhận báo động do người vận hành chọn. Đối soát hằng ngày, cân đối từng loại hàng và bù hàng giao sai đã có |
 | E32 | BLOCKED | Người tự nguyện và máy thật |
 | E33 | BLOCKED | T14 dừng theo yêu cầu. T16 cần sao lưu ngoài nút |
-| E34 | MISSING | Phụ thuộc E33 đạt |
+| E34 | MISSING | Chờ E21, E27 và E33 trước khi xét raid tám người và đấu bang 4v4 |
 | V01–03 | DONE | |
 | V04 | PARTIAL | Người chơi thật |
 | V05 | DONE | |
@@ -142,11 +144,11 @@ Sáu người rà riêng từng mặt, một người phản biện, rồi mới
 | Hai bài thử chập chờn | Bài hành trình không nhấn lại phím sau khi nối lại. Bài chọn lớp coi việc dừng chân vì sắp trúng đòn là lỗi | `scripts/verify/world-journey.mjs`, `world-calling.mjs` |
 | Quay lại bản trước | Sau `rollback`, bài phục hồi so bản mới với chính nó. Nay đọc bản đang chạy từ manifest | `scripts/verify/world-fixture.mjs`, `.github/workflows/world.yml` |
 
-Ba người khác đọc lại phần sửa, không thấy lỗi phải hoãn phát hành. Ba điểm hiếm còn lại, bản `f5483cd` cũng có:
+### Ba lỗi hiếm của bản `f5483cd` đã có ca hồi quy
 
-- Máy chủ khựng quá 5 giây đúng lúc đang hỏi một vùng, như khi có người qua thuyền, thì vùng đó vẫn khởi động lại. Khựng quá 10 giây đúng lúc đang ghi thì cả tiến trình thoát và chạy lại. Biên nhận đã ghi không mất. Tệp `server/world/host.ts`, `game.ts`.
-- Máy chủ gửi hai lời chào liền nhau và mạng rớt đúng giữa hai lời đó thì trang vẫn bị báo "đang chơi ở tab khác" tới 15 giây. Tệp `server/world/game.ts`.
-- Độ dài buổi chọn từ bản cũ không kèm tên, nên hai người dùng chung trình duyệt cùng nhận nó cho tới khi một người chọn lại. Tệp `src/ui/road.ts`.
+- `server/world/host.ts` và `game.ts` cho PostgreSQL và vùng một lượt trả lời khi chính vòng lặp máy chủ vừa khựng. Vẫn ngắt khi yêu cầu qua vùng quá 5 giây hoặc ghi quá 10 giây mà máy chủ tiếp tục chạy. `node scripts/verify/world-pause.mjs` chỉ tạm dừng tiến trình con của bài thử, lần lượt 10,8 và 5,6 giây. Đối chiếu biên nhận và quyền sở hữu khi qua đò.
+- Nếu hai lời chào tới liền nhau, trang được nối lại bằng phiên trung gian cho tới lúc xác nhận phiên mới. Thay tab chủ động và thu hồi phiên đều xóa mã dự phòng. Có ca từ chối tab lạ trong `tests/world/gateway.test.ts`.
+- `src/ui/road.ts` chỉ gắn lựa chọn thời lượng cũ cho nhân vật hợp lệ đầu tiên đọc được. Thử trình duyệt dùng chung, bộ nhớ bị chặn và đổi người trong `tests/world/road.test.ts`.
 
 Hai con đường của Trận sư, mô phỏng 60 lượt mỗi đường và đỡ đúng 60% số đòn: vào tầm rồi đứng tại chỗ thì xong khoảng 60% ở Đường trúc và 67% ở Lối hẹp, lùi lại khi quái tới gần 3 m thì xong 100%. Chủ dự án xem lại độ khó trước khi bật `arts`.
 
