@@ -51,6 +51,7 @@ import {
 } from '../world/shore';
 import type { LoadedAssets } from './assets';
 import type { AssetName } from './contracts';
+import { Glide } from './glide';
 import { radial, Shore } from './shore';
 
 type Avatar = {
@@ -60,6 +61,8 @@ type Avatar = {
   companions?: WorldCompanions;
   /** Without the small parts of his animal. */
   plain?: boolean;
+  /** Takes somebody else evenly to where he was seen last. */
+  glide: Glide;
   /** Not drawn yet since he came into sight. */
   fresh: boolean;
   target: Pose;
@@ -365,6 +368,7 @@ export class WorldView {
       actor,
       shadow,
       target: a,
+      glide: new Glide(),
       fresh: true,
     };
     this.actors.set(a.id, v);
@@ -375,13 +379,15 @@ export class WorldView {
     a.companions?.dispose();
     a.actor.dispose();
   }
-  private play(v: Avatar, a: Pose, dt: number, own: boolean, link: WorldLink, time: number) {
+  private play(v: Avatar, a: Pose, dt: number, own: boolean, link: WorldLink, time: number, stick: Point) {
     const goal = own ? this.predicted : a;
     const root = v.root;
     // LocalMotion has already smoothed corrections to manual steps. A second interpolation
     // makes the feet follow the camera after the thumb has left the stick.
     const direct = (own && this.motion.steering) || distance({ x: root.position.x, z: root.position.z }, goal) > 2;
-    const blend = direct ? 1 : 1 - Math.exp(-dt * (own ? 38 : 14));
+    const { footwork } = this.cast;
+    const evenly = footwork && !own && a.kind === 'ronin';
+    const blend = direct ? 1 : evenly ? v.glide.share(dt, this.stamp / 1000) : 1 - Math.exp(-dt * (own ? 38 : 14));
     const dx = (goal.x - root.position.x) * blend,
       dz = (goal.z - root.position.z) * blend;
     root.position.x += dx;
@@ -400,8 +406,11 @@ export class WorldView {
       dz,
       link.frame?.souls ?? 0,
       distance(a, this.predicted),
-      own && a !== v.target,
-      !!animals?.[1],
+      {
+        face: own && footwork ? this.turned(a, stick, link.frame) : a.face,
+        preview: own && a !== v.target,
+        riding: !!animals?.[1],
+      },
     );
     if (own && link.frame?.areaPreview && !link.frame.duel && !link.staged) {
       const stroke = this.hand.draw(a, goal, v.actor.progress, time * 1000);
@@ -424,6 +433,11 @@ export class WorldView {
       warned: this.threats.covers(goal, 1.2),
     });
     if (hoof) this.effects.hoof(root.position, v.actor.body.model.rotation.y, hoof, !!this.map?.winter);
+  }
+  /** The region turns him as soon as it hears of the stick, so on his own page there is no need to wait until it says so. */
+  private turned({ anim, face, hp }: Pose, stick: Point, frame?: Frame) {
+    const free = hp && (anim === 'idle' || anim === 'run') && !frame?.dead && !frame?.duel;
+    return free && Math.hypot(stick.x, stick.z) > 0.1 ? Math.atan2(stick.x, stick.z) : face;
   }
   private get heavy() {
     return this.context.quality.level === 'low' || this.governor.given > 0 || this.governor.scale < 1;
@@ -811,7 +825,7 @@ export class WorldView {
       }
       v ??= this.make(a, a.id === link.me);
       v.target = a;
-      this.play(v, a === self ? local : a, dt, a === self, link, time);
+      this.play(v, a === self ? local : a, dt, a === self, link, time, input);
     }
     this.shadows.draw(this.actors.values(), !!frame.areaPreview, this.actors.size);
     this.threats.draw(link.actors.values(), frame, p, time - this.stamp / 1000, dt, time, this.settings.patterns);
