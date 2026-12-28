@@ -17,8 +17,10 @@ import {
   endedBy,
   enlist,
   holder,
+  inTurn,
   keepCodes,
   lostBy,
+  overSessions,
   ownSchema,
   recoverAccount,
   renewCodes,
@@ -90,6 +92,7 @@ type Mutation = {
   apply: (h: Hero) => string;
 };
 export type Receipt = { id: string; hero: Hero; message: string };
+const over = 'Phiên trên thiết bị này đã kết thúc.';
 /** What the audit compares with the last receipt that holds the whole bench. */
 function holdings(h: Hero) {
   const b = h.journey?.bench;
@@ -253,8 +256,8 @@ export class WorldStore {
     this.queued.push(start);
     if (!this.pending++) this.oldest = start;
     const next = this.tail.then(async () => {
-      await this.db.query('BEGIN');
       try {
+        await this.db.query(inTurn);
         const result = await job();
         await this.db.query('COMMIT');
         this.latencies[this.committed++ % 2048] = Date.now() - start;
@@ -323,9 +326,22 @@ export class WorldStore {
         );
         a.renewed = this.accounts && !!rowCount;
       }
-      if (a) this.prepare(a.id, a.hero, a.inherited ?? 0);
+      if (a) {
+        a.session = digest(token);
+        this.prepare(a.id, a.hero, a.inherited ?? 0);
+      }
       return a;
     });
+  }
+  /** Those of these sessions that are over. */
+  over(sessions: string[]) {
+    return this.run(() => overSessions(this.db, sessions));
+  }
+  /** What somebody has ordered is carried out only while their session lasts. It can have ended since then, and the fighter
+   * can be with somebody else by now. The world itself orders without one. */
+  private async lasts(id: string, by?: string) {
+    if (!by) return true;
+    return !!(await this.db.query(`SELECT 1 FROM ${session} WHERE k.id=$2`, [by, id])).rowCount;
   }
   /** Whose session this is, also without a fighter. */
   account(token: string) {
@@ -624,8 +640,9 @@ export class WorldStore {
     );
     return receipts;
   }
-  hall(req: HallRequest) {
+  hall(req: HallRequest & { by?: string }) {
     return this.run(async () => {
+      requireRule(await this.lasts(req.id, req.by), over);
       const r = await transact(this.db, req, this.prepare.bind(this), this.books);
       const rows = await this.write(
         r.changed.map((change) => ({
@@ -670,26 +687,31 @@ export class WorldStore {
     const sweep = { cmd: 'sweep', version: 0, key: randomUUID(), id: '', near: [], dock: [], live, fighting };
     return this.hall(sweep).then((r) => r.rows);
   }
-  command(id: string, requestId: string, op: string, version: number, fn: (h: Hero) => string) {
-    return this.run(
-      async () => (await this.write([{ id, source: 'cmd/' + requestId, command: op, version, apply: fn }]))[0],
-    );
+  /** `by` is the session that has ordered it, here and below. */
+  command(id: string, requestId: string, op: string, version: number, fn: (h: Hero) => string, by?: string) {
+    return this.run(async () => {
+      requireRule(await this.lasts(id, by), over);
+      return (await this.write([{ id, source: 'cmd/' + requestId, command: op, version, apply: fn }]))[0];
+    });
   }
-  /** No deed, so it leaves no receipt and no new version: a command on its way stays valid. */
-  keepRoad(id: string, road: Road) {
+  /** No deed, so it leaves no receipt and no new version: a command on its way stays valid. It is saved a little later, so
+   * also for somebody who has logged out meanwhile, but not for somebody whose fighter was given to somebody else. */
+  keepRoad(id: string, road: Road, by?: string) {
     return this.run(() =>
       this.db.query(
         `UPDATE world_character SET hero=jsonb_set(hero,'{journey,road}',$2::jsonb)
-         WHERE id=$1 AND hero ? 'journey' AND coalesce((hero#>>'{journey,road,at}')::numeric,0)<$3`,
-        [id, JSON.stringify(road), road.at],
+         WHERE id=$1 AND hero ? 'journey' AND coalesce((hero#>>'{journey,road,at}')::numeric,0)<$3
+          AND NOT EXISTS (SELECT 1 FROM world_account_ended WHERE session_hash=$4)`,
+        [id, JSON.stringify(road), road.at, by],
       ),
     );
   }
   /** The first touch of the shrine and the thanks for whoever walked there with them share one transaction. A newcomer
    * touches it once for ever. Two fighters of one person do not help each other. */
-  guided(id: string, requestId: string, version: number, message: string, guide: string) {
+  guided(id: string, requestId: string, version: number, message: string, guide: string, by?: string) {
     const now = Date.now();
     return this.run(async () => {
+      requireRule(await this.lasts(id, by), over);
       const { rowCount } = await this.db.query(
         'SELECT 1 FROM world_access a JOIN world_access b ON a.device=b.device WHERE a.owner=$1 AND b.owner=$2 LIMIT 1',
         [id, guide],
@@ -723,9 +745,10 @@ export class WorldStore {
   }
   /** The first bell and the eligible party members' weekly seals share one transaction.
    * A replay of the bell cannot grant a seal to someone who joined later. */
-  ringBell(id: string, requestId: string, version: number, message: string, guides: string[]) {
+  ringBell(id: string, requestId: string, version: number, message: string, guides: string[], by?: string) {
     const week = guideWeek(Date.now());
-    return this.run(() => {
+    return this.run(async () => {
+      requireRule(await this.lasts(id, by), over);
       let first = false;
       const actions: Mutation[] = [
         {

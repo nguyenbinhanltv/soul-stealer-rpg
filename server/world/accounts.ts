@@ -70,6 +70,22 @@ export const oustedDays = 30;
 /** For `o` who had to give `a` back. */
 export const knownOusted = `(o.ousted_at>now()-interval '${oustedDays} days'
  OR EXISTS (SELECT 1 FROM world_character c WHERE c.id=a.fighter AND c.erase_at IS NOT NULL))`;
+/** So many seconds apart the running world asks which sessions of those who play are still there. */
+export const lookEvery = 10;
+/** Every transaction of the world begins with this, and that of the operator beside it as well. So one never sees half of
+ * the other, and an order that has checked its session cannot be overtaken by the end of it. */
+export const inTurn = 'BEGIN; SELECT pg_advisory_xact_lock(812091, 2)';
+/** Those of these sessions that are over, wherever they were ended. `moved`: the account has gone to somebody else. */
+export const overSessions = async (db: Client, sessions: string[]) =>
+  (
+    await db.query<{ session: string; moved: boolean }>(
+      `SELECT session,EXISTS (SELECT 1 FROM world_account_ended e WHERE e.session_hash=session) AS moved
+       FROM unnest($1::text[]) AS s(session)
+       WHERE NOT EXISTS (SELECT 1 FROM world_device d WHERE d.session_hash=session AND d.expires>now())
+        AND NOT EXISTS (SELECT 1 FROM world_character c WHERE c.session_key=session AND c.session_until>now())`,
+      [sessions],
+    )
+  ).rows;
 /** A set of codes that nobody has said to have kept is good for an hour, or it could lie about for ever without its owner
  * knowing of it. */
 const fresh = (code: string) => `${code}.created>now()-interval '1 hour'`;
@@ -85,7 +101,8 @@ export type Identity = { issuer: string; subject: string };
 /** Told to whoever wants to take a lost account over to one that has a fighter already. */
 export const taken = 'Tài khoản này đã có nhân vật. Hãy chọn tài khoản khác.';
 export const same = (a: Identity, b: Identity) => a.issuer === b.issuer && a.subject === b.subject;
-export type Device = { device?: string; expires?: number };
+/** `session` is the digest that the tables know the session by. */
+export type Device = { device?: string; expires?: number; session?: string };
 export const digest = (s: string) => createHash('sha256').update(s).digest('hex');
 export const secret = () => randomBytes(32).toString('hex');
 /** Whose session $1 is, one index probe for a signed-in device and one for a guest.

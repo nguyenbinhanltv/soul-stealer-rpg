@@ -8,7 +8,17 @@
 import pg from 'pg';
 import { requireRule } from '../../src/world/rules';
 import { keepHero } from './erase';
-import { identityOwner, knownOusted, lately, note, settle, undoDays, type Identity } from './accounts';
+import {
+  identityOwner,
+  inTurn,
+  knownOusted,
+  lately,
+  lookEvery,
+  note,
+  settle,
+  undoDays,
+  type Identity,
+} from './accounts';
 
 type Ousted = Identity & { id: string; at: Date };
 type Disputed = Identity & {
@@ -76,14 +86,20 @@ export async function handOver(db: pg.Client, ref: string, who?: string) {
   // Whoever wished them to be erased is out now. The owner may not have signed in before it is due.
   if (fighter) await keepHero(db, fighter);
   await note(db, { id: a.id, fighter }, null, 'handover');
-  return ['handed over, every code is void and every session over. Restart the world to end a game that is still open'];
+  return [`handed over, every code is void and every session over. A game that is open ends within ${lookEvery} seconds`];
 }
 export async function operate([order, ref = '', who]: string[], url = process.env.WORLD_DB) {
   if (!url) throw Error('Set WORLD_DB');
-  const db = new pg.Client({ connectionString: url, connectionTimeoutMillis: 5000, statement_timeout: 5000 });
+  const db = new pg.Client({
+    connectionString: url,
+    connectionTimeoutMillis: 5000,
+    statement_timeout: 5000,
+    // The world waits for this one, so it must not stand still in the middle.
+    idle_in_transaction_session_timeout: 2000,
+  });
   await db.connect();
   try {
-    await db.query('BEGIN');
+    await db.query(order === '--hand-over' ? inTurn : 'BEGIN READ ONLY');
     const said = await (order === '--hand-over' ? handOver(db, ref, who) : inspect(db, ref));
     await db.query('COMMIT');
     return said;

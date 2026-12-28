@@ -1,10 +1,13 @@
 import { readFileSync } from 'node:fs';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import type pg from 'pg';
-import { codesInSet, settling } from '../../server/world/accounts';
-import { operate } from '../../server/world/handover';
+import { WebSocket } from 'ws';
+import { codesInSet, digest, inTurn, lookEvery, settling } from '../../server/world/accounts';
+import { handOver, operate } from '../../server/world/handover';
 import type { WorldStore } from '../../server/world/store';
-import { call, earlier, fighter, household, lodge, minute, rows, take, travelled } from './household';
+import { VERSION } from '../../src/world/protocol';
+import type { Browser } from './browsers';
+import { call, earlier, fighter, household, lodge, minute, rows, take, travelled, type Town } from './household';
 
 /** How a quarrel about an account ends, and what is left of it: its codes, its guild and the way to the operator. */
 const url = process.env.WORLD_TEST_DB,
@@ -360,6 +363,113 @@ it.skipIf(!url)('still knows the owner when a thief moves the account on and on'
     expect((await operate(['--account', ref], dsn)).filter((l) => l.startsWith('can be'))).toHaveLength(1);
     await minute(current());
     expect(await left()).toEqual(['third']);
+  }),
+  60000,
+);
+/** In the world with a real connection. `closed` says how it ended. */
+async function play(t: Town, b: Browser) {
+  const ws = new WebSocket(t.api.replace('http', 'ws') + '/world/live?v=' + VERSION, {
+    origin: t.origin,
+    headers: { cookie: b.cookie },
+  });
+  const closed = new Promise<[number, string]>((done) => ws.on('close', (code, why) => done([code, String(why)])));
+  await new Promise((done) => ws.once('message', done));
+  return { ws, closed };
+}
+/** As if the server had not looked for that long. The rest of what it does now and then would outlast the test. */
+const look = (t: Town) => {
+  Reflect.set(t.game, 'maintained', Date.now());
+  Reflect.set(t.game, 'looked', Date.now() - lookEvery * 1000);
+  t.game.tick();
+};
+it.skipIf(!url)('ends a game whose session was ended beside the world, and saves nothing it had under way', () =>
+  lodge(async (t, pg, current) => {
+    const store = current(),
+      dsn = (await beside(pg)).href;
+    const { owner: robber, codes } = await household(t, pg);
+    const [owner, guest, stays] = [t.browser(), t.browser(), t.browser()];
+    await take(owner, 'fresh', codes[0]);
+    await robber.prove('signin', 'river');
+    await robber.post({ action: 'confirm' });
+    const { ref } = (await owner.read()).moved;
+    const a = (await store.lookup(robber.token))!;
+    expect(a.session).toBe(digest(robber.token));
+    await guest.post({ name: 'Khách', invite: 'lantern' });
+    await stays.signIn('lake', { name: 'Hồ', invite: 'lantern' });
+    const games = [await play(t, robber), await play(t, guest), await play(t, stays)];
+    look(t);
+    await store.over([]);
+    expect(games.map((g) => g.ws.readyState)).toEqual([WebSocket.OPEN, WebSocket.OPEN, WebSocket.OPEN]);
+
+    await operate(['--hand-over', ref], dsn);
+    // The world does not know yet. What is ordered now comes too late all the same, by every way there is.
+    const [hero] = await rows(pg, 'SELECT hero FROM world_character WHERE id=' + pg.escapeLiteral(a.id));
+    const { version } = hero.hero,
+      changes = (h: { quests: string[] }) => (h.quests.push('mine'), '');
+    const req = { id: a.id, key: 'late', cmd: 'safe:quiet', version, dock: [], near: [], by: a.session };
+    for (const late of [
+      () => store.command(a.id, 'late-1', 'preset-1', version, changes, a.session),
+      () => store.guided(a.id, 'late-2', version, 'x', a.id, a.session),
+      () => store.ringBell(a.id, 'late-3', version, 'x', [], a.session),
+      () => store.hall(req),
+      () => store.hall({ ...req, cmd: 'read' }),
+    ])
+      await expect(late()).rejects.toThrow('Phiên trên thiết bị này đã kết thúc.');
+    await store.keepRoad(a.id, { at: Date.now(), shore: 'forge' }, a.session);
+    expect(await rows(pg, 'SELECT hero FROM world_character WHERE id=' + pg.escapeLiteral(a.id))).toEqual([hero]);
+
+    // A guest has a session of another kind, which runs out, and it ends with other words.
+    await pg.query("UPDATE world_character SET session_until=now() WHERE hero->>'name'='Khách'");
+    look(t);
+    expect(await games[0].closed).toEqual([4004, 'Account moved']);
+    expect(await games[1].closed).toEqual([4004, 'Session ended']);
+    expect(games[2].ws.readyState).toBe(WebSocket.OPEN);
+    // Whoever has the fighter now goes on where they stand, with a session of their own.
+    expect(await owner.signIn('fresh')).toMatchObject({ ok: true });
+    const mine = await play(t, owner);
+    look(t);
+    await store.over([]);
+    expect(mine.ws.readyState).toBe(WebSocket.OPEN);
+    const again = (await store.lookup(owner.token))!;
+    expect(await store.command(a.id, 'mine', 'preset-1', version, changes, again.session)).toMatchObject({ id: a.id });
+    // The world still saves where they stood when they go.
+    for (const g of [mine, games[2]]) g.ws.close();
+    await vi.waitFor(() => expect([...t.game.players.values()].filter((c) => c.ws)).toEqual([]));
+    await store.over([]);
+  }),
+  60000,
+);
+it.skipIf(!url)('never lets an order of the operator come between the check of a session and what it does', () =>
+  lodge(async (t, pg, current) => {
+    const dsn = (await beside(pg)).href;
+    const { owner: robber, codes } = await household(t, pg);
+    const owner = t.browser();
+    await take(owner, 'fresh', codes[0]);
+    await robber.prove('signin', 'river');
+    await robber.post({ action: 'confirm' });
+    const { ref } = (await owner.read()).moved;
+    const a = (await current().lookup(robber.token))!;
+    const command = (id: string) => current().command(a.id, id, 'preset-1', a.hero.version, () => 'x', a.session);
+    /** Nothing has come of it after a while in which it would have been done long ago. */
+    const waits = async (job: Promise<unknown>) => {
+      const first = await Promise.race([job.catch(() => 'over'), new Promise((r) => setTimeout(r, 300, 'waits'))]);
+      expect(first).toBe('waits');
+    };
+    // The operator is in the middle of it when the robber orders something. The order waits, and then finds no session.
+    await pg.query(inTurn);
+    await handOver(pg, ref);
+    const late = command('late');
+    late.catch(() => {});
+    await waits(late);
+    await pg.query('COMMIT');
+    await expect(late).rejects.toThrow('Phiên trên thiết bị này đã kết thúc.');
+    // The other way round, the operator waits for an order that has begun.
+    await pg.query(inTurn);
+    const back = operate(['--hand-over', ref], dsn);
+    await waits(back);
+    await pg.query('COMMIT');
+    expect(await back).toEqual([expect.stringContaining('ends within 10 seconds')]);
+    expect(await held(pg)).toEqual([{ subject: 'river' }]);
   }),
   60000,
 );

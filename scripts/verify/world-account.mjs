@@ -294,11 +294,15 @@ try {
   const log = operator('--account', ref.toUpperCase());
   assert.match(log, /  recover\n(.*\n)*.*  undo\n/);
   assert.match(log, /0 codes, closed until \S+\ncan be handed over to [0-9a-f]{8}, put out \S+$/);
-  assert.match(operator('--hand-over', ref), /^handed over/);
+  // The other side is playing. Nothing tells the running world, and it ends that game all the same.
+  assert.equal(await old.page.getByText(/vừa được chuyển sang nơi khác/).count(), 0);
+  const from = performance.now();
+  assert.match(operator('--hand-over', ref), /^handed over.+ends within 10 seconds$/);
+  await old.page.getByText(/vừa được chuyển sang nơi khác/).waitFor({ timeout: 15000 });
+  console.log('An open game ended', Math.round(performance.now() - from), 'ms after the order');
+  await old.shot('account-handed-over');
   await button('Đăng nhập · Làng Trúc').tap();
   await button('Chọn nhân vật này').tap();
-  // The guide restarts the world here. Without that, the game of the other side is still open.
-  await button('Tiếp quản phiên').tap();
   await p.page.locator('.rank__name').waitFor();
   await until(() => p.hero?.name === 'Miên', 'not handed over');
   await p.context.close();

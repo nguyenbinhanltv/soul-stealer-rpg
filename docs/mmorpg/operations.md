@@ -299,11 +299,10 @@ kubectl -n indie-game-libraries exec deploy/soul-stealer-rpg-world -c world -- n
 
 4. Hỏi người báo những điều mà nhật ký trả lời được: tháng liên kết, lần cuối tạo bộ mã, lần cuối đăng nhập trên máy mới, thiết bị nào họ tự đăng xuất. Để họ kể trước, không đọc nhật ký cho họ. Không nhận tên, email hay ảnh chụp làm bằng chứng, không xin mã.
 5. Hai người cùng xem và cùng đồng ý mới trao. Chưa chắc thì **giữ nguyên**, tài khoản ở lại với người đăng nhập được Google. Ghi ngày, số đối soát và lý do, không ghi email hay giấy tờ.
-6. Trao lại, rồi khởi động lại thế giới để kết thúc phiên chơi còn đang mở của người kia. Người khác đang chơi thấy báo nối lại.
+6. Trao lại. **Không cần khởi động lại.** Người kia đang chơi thì bị ngắt trong vòng 10 giây, và từ lúc lệnh chạy xong, việc họ vừa ra lệnh không còn được ghi. Người khác đang chơi không thấy gì.
 
 ```sh
 kubectl -n indie-game-libraries exec deploy/soul-stealer-rpg-world -c world -- node world.mjs --hand-over 3f2a9c1b
-kubectl -n indie-game-libraries rollout restart deployment/soul-stealer-rpg-world
 ```
 
 7. Dặn người nhận đăng nhập bằng đúng tài khoản Google đã chọn khi nhập mã, và tạo bộ mã mới khi hết ba ngày.
