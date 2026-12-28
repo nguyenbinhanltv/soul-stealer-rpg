@@ -268,3 +268,47 @@ Cả ba lớp phá cổng 60/60 lần trong mỗi hàng Chuông. Kiếm tu và T
 **Chưa đạt khi Trận sư giữ cự ly ở Chuông.** Với `--spacing`, thời gian đi từ lúc gọi tới lúc phá cổng tập trung quanh 210 giây với Trận sư và 195 giây với Kiếm tu. Trên đường săn, Trận sư cũng mất nhiều thời gian hơn khi đã có địch trong 11 m. Thử riêng ưu tiên Hộ Hồn trong góc Nét phù hoặc tính thứ tự đích theo mép cổng trên 15 lượt giữ cự ly không làm thay đổi trung vị 939. Bỏ cả hai phương án. Giữ nguyên tầm chiêu, luật nhắm, chỉ số và phần thưởng. Chưa suy ra cần tăng sát thương cho Trận sư.
 
 **Thử tìm nguyên nhân.** Giữ 12 hạt đầu, Kiếm tu và Trận sư trên tuyến Chuông, `--spacing`. Bỏ riêng nhịp hồi mới của cả tuyến cho 966/936 XP/h. Bỏ riêng vai trò thủ lĩnh cho 1.050/966. Ngắt che khi Hộ Hồn khựng hoặc khi bắt đầu lấy đà không nâng trung vị của Trận sư. Nếu chỉ tăng thời gian hồi Đèn ma từ 45 lên 50 giây, hai số còn 1.041/939. Nhưng mở rộng lên 14 hạt cùng ba lớp, Trận sư vẫn lệch −10,06% ở Chuông và −10,74% ở Trúc. Chạy 12 chuyến nối tiếp ở nhịp 50 giây, khi thua cổng một người thì hai tuyến lệch 12,34% XP. Khi gặp nhóm đi ngược, Trúc trống 11,09% ở một người và 15,76% ở bốn người. Đều vượt mục tiêu. Các thử nghiệm này thay từng điều kiện trên bản dựng tạm và không thay luật đã giao.
+
+### Thời gian và chọn đích trên tuyến Chuông · Mac
+
+Chạy `node scripts/verify/world-balance.mjs --classes --preview --sizes=1 --trips=60 --spacing --breakdown --log=chuong`. Thử thêm lượt bỏ `--spacing` và lượt giữ cự ly kèm `--timing`. Cả 18 trung vị của 1.080 chuyến khớp bảng trên. Ba lớp về kịp, lấy đủ 60 phần thưởng cổng trong từng nhóm 60 chuyến Chuông. Mỗi chuyến chốt đúng 1.200 giây và đếm đủ từng khoản tu vi.
+
+Khi giữ cự ly, Trận sư nhận ít tu vi hơn Kiếm tu ở 60/60 cặp cùng hạt trên tuyến Chuông. Các số dưới đây là trung vị riêng từng cột, không cộng các trung vị để tính chênh lệch.
+
+| Lớp | Tới cổng (s) | Gọi (s) | Đánh cổng khi sống (s) | Ở bãi (s) | Quái/phút ở bãi | Đổi đích còn hiện | Trong tầm (s) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Kiếm tu | 6,35 | 30 | 156,83 | 939,16 | 18,13 | 29,5 | 185,08 |
+| Võ phu | 14,07 | 30 | 129,12 | 966,81 | 18,15 | 20 | 233,34 |
+| Trận sư | 14,85 | 30 | 171,58 | 915,54 | 15,99 | 45,5 | 293,29 |
+
+Máy chọn lại đích di chuyển mỗi 4–6 tick. “Đổi đích” chỉ tính khi mục tiêu cũ vẫn hiện và máy chọn mục tiêu khác. Đòn tự đánh và kỹ năng có thể nhắm mục tiêu khác với đường đi. “Trong tầm” so khoảng cách đến mục tiêu di chuyển với tầm bắt đầu đòn tự động của lớp. Thời gian ở bãi gồm lúc chưa có đích, mất đích giữa hai lần chọn, đi vào tầm và ở trong tầm. Ít thời gian tìm đích hơn (550,99 so với 642,65 giây) nhưng nhiều thời gian trong tầm hơn là lý do cần xem lại cách Trận sư đánh các nhóm quái.
+
+Để tách ảnh hưởng theo từng cặp, nhân chênh lệch thời gian ở bãi với trung bình tốc độ hạ quái của hai bên và làm tương tự khi đổi vai hai đại lượng. Mỗi quái cho 1 tu vi và mỗi chuyến dài 1/3 giờ. Tính trung bình của 60 chênh lệch quy ra giờ cho Trận sư so với Kiếm tu.
+
+| Cách chơi | Do thời gian ở bãi | Do số quái/phút | Ngoài bãi | Tổng trung bình |
+| --- | ---: | ---: | ---: | ---: |
+| Áp sát | −20,20 | −66,25 | +6,60 | −79,85 |
+| Giữ cự ly | −28,16 | −99,49 | +10,60 | −117,05 |
+| Giữ cự ly và canh chiêu | −30,61 | −96,69 | +7,65 | −119,65 |
+
+Giữ mục tiêu ±10% trên **trung vị**. Chênh lệch ở hai cách giữ cự ly vẫn −10,57%. Phép tách theo trung bình cho thấy nhịp hạ quái ở bãi đóng góp nhiều nhất. Chưa xác định việc đổi đích gây ra chênh lệch. Khi thử với người, ghi riêng thời điểm đổi đích, số địch trúng mỗi lượt quét, thời gian né, thời điểm vỡ khiên và lúc cổng mở. Giữ nguyên chỉ số và phần thưởng.
+
+### Đổi bên và đổi hạt khi đấu · Mac
+
+`node scripts/verify/world-sparring.mjs --blocks=10` chạy trực tiếp luật đấu ở vùng thử. Mỗi khối dùng 24 trận cho từng ô cự ly 1,7 / 4,5 / 8,5 m, lặp lại với cùng hạt khi đổi chỗ hai lớp. Chín ô, ba cặp lớp, ba mức tay, hai bên xuất phát và mười khối cho 38.880 trận. Năm khối đầu khớp với lượt độc lập 19.440 trận. Không cộng gộp hai lượt. Cột gốc khớp đủ chín ô của bảng 1.944 trận khi dùng một khối và một bên xuất phát.
+
+Bảng là **ước lượng lợi thế theo điểm** từ `duels.value`. Mỗi khối và mỗi bên xuất phát giải bài toán chọn cự ly riêng rồi mới lấy trung bình. Cột cuối đếm số khối có ước lượng sau đổi bên nằm ngoài 45–55%. Chưa có dữ liệu người chơi trong phép đo này.
+
+| Cặp | Tay | Gốc (%) | Đứng trước (%) | Đổi bên (%) | Chung (%) | Ngoài dải / 10 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Võ phu / Kiếm tu | Mới | 44,67 | 45,04 | 43,88 | 44,46 | 5 |
+| Võ phu / Kiếm tu | Quen | 47,90 | 52,91 | 51,64 | 52,28 | 1 |
+| Võ phu / Kiếm tu | Đã luyện | 50,02 | 50,14 | 53,61 | 51,88 | 2 |
+| Trận sư / Kiếm tu | Mới | 51,47 | 43,43 | 43,76 | 43,60 | 6 |
+| Trận sư / Kiếm tu | Quen | 57,81 | 50,48 | 54,40 | 52,44 | 3 |
+| Trận sư / Kiếm tu | Đã luyện | 54,24 | 54,52 | 56,88 | 55,70 | 5 |
+| Võ phu / Trận sư | Mới | 50,62 | 54,83 | 52,29 | 53,56 | 3 |
+| Võ phu / Trận sư | Quen | 45,45 | 47,80 | 46,43 | 47,11 | 3 |
+| Võ phu / Trận sư | Đã luyện | 48,20 | 40,56 | 40,28 | 40,42 | 7 |
+
+Trung bình ba mức lần lượt là 49,54%, 50,58% và 47,03%. Bốn ô riêng ngoài mục tiêu. Võ phu đã luyện gặp Trận sư thấp ở cả hai vị trí xuất phát. Ưu tiên thử cặp này với người thật, kiểm khả năng áp sát, chọn lúc dùng Song Kình và phá thế giữ cự ly. Chưa đổi luật hoặc chỉ số từ kết quả mô phỏng.

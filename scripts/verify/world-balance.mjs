@@ -10,6 +10,7 @@ const { values } = parseArgs({
     goals: { type: 'boolean' },
     preview: { type: 'boolean' },
     classes: { type: 'boolean' },
+    breakdown: { type: 'boolean' },
     spacing: { type: 'boolean' },
     timing: { type: 'boolean' },
     scenario: { type: 'string', default: 'win' },
@@ -29,6 +30,8 @@ const trips = Number(values.trips),
   sizes = values.sizes.split(',').map(Number);
 assert(Number.isSafeInteger(trips) && trips > 0 && trips <= 60);
 assert(sizes.every((n) => Number.isInteger(n) && n >= 1 && n <= 30));
+assert(!values.breakdown || (values.classes && values.preview && sizes.every((n) => n === 1)),
+  'Use --classes --preview --sizes=1 for a single source of damage and rewards');
 assert(/^[a-zA-Z0-9_-]+$/.test(values.log));
 
 const loader = await createServer({
@@ -105,6 +108,14 @@ function practice(z, b, gate, finish) {
   const foe = enemies[0];
   b.hunting = !stone && !gate && !finish;
   b.engaged = !!foe;
+  if (values.breakdown) {
+    // The movement decision holds for 4–6 ticks. A cast or auto swing can choose a different target.
+    if (b.hunting && foe && b.focus !== foe) {
+      row.decisions.picks++;
+      if (b.focus && z.visible(b.focus)) row.decisions.switches++;
+    }
+    b.focus = b.hunting ? foe : undefined;
+  }
   let dest;
   if (finish) dest = origin;
   else if (stone) dest = places.shrine;
@@ -134,6 +145,75 @@ function practice(z, b, gate, finish) {
   const scale = d > stop ? 1 / Math.max(1, d) : 0;
   p.input = { x: (dest.x - p.x) * scale, z: (dest.z - p.z) * scale, keys };
   p.lastInput = z.t;
+}
+
+/** Partition every tick, including the trip to the gate, without changing any movement or targeting rule. */
+function observe(b, z, gate, finish) {
+  const { p, focus, row } = b;
+  let phase;
+  if (p.dead) phase = 'down';
+  else if (finish) phase = 'return';
+  else if (gate) phase = z.gate.phase === 'fight' ? 'gateFight' : z.gate.phase === 'calling' ? 'calling' : 'gateApproach';
+  else if (!b.hunting) phase = 'other';
+  else if (!focus) phase = 'search';
+  else if (!z.visible(focus)) phase = 'lost';
+  else if (distance(p, focus) > moves[p.calling].start) phase = 'closing';
+  else phase = 'inRange';
+  row.seconds[phase]++;
+  b.phase = phase === 'gateFight' ? 'gate' : b.hunting && !gate && !finish && !p.dead ? 'camp' : 'other';
+}
+
+function record(b, z) {
+  if (b.phase === 'other') return;
+  const counting = b.phase === 'gate' ? b.row.gateHits : b.row.fieldHits;
+  for (const e of z.events) {
+    if (e.type === 'swing') counting.swings++;
+    if (e.type === 'shield') counting.shields++;
+    if (e.type === 'hit' && !e.hurt && e.amount > 0) {
+      counting.hits++;
+      counting.damage += e.amount;
+    }
+  }
+}
+
+const campSeconds = (r) => r.seconds.search + r.seconds.lost + r.seconds.closing + r.seconds.inRange;
+
+function breakdown(rows) {
+  const medians = (name) => Object.fromEntries(Object.keys(rows[0][name])
+    .map((key) => [key, median(rows.map((r) => r[name][key]))]));
+  const camp = rows.map(campSeconds);
+  assert(camp.every((n) => n > 0));
+  return {
+    seconds: medians('seconds'), decisions: medians('decisions'), fieldHits: medians('fieldHits'),
+    gateHits: medians('gateHits'), gateXP: median(rows.map((r) => r.xp - r.mobs)),
+    mobs: medians('kills'), campSeconds: median(camp),
+    killsPerCampMinute: median(rows.map((r, i) => r.kills.camp * 60 / camp[i])),
+  };
+}
+
+/** Paired arithmetic means, separate from the median XP/h target. Split the change in time × rate
+ * symmetrically so that neither class gets all the interaction. Count every other reward separately. */
+function paired(rows, sword) {
+  const sum = { time: 0, rate: 0, outside: 0, total: 0 };
+  let below = 0;
+  assert.equal(rows.length, sword.length);
+  for (const [i, row] of rows.entries()) {
+    const base = sword[i];
+    assert.equal(base.seed, row.seed);
+    assert.deepEqual(base.start, row.start);
+    const a = campSeconds(base), b = campSeconds(row);
+    const before = base.kills.camp / a, after = row.kills.camp / b;
+    const change = row.xp - base.xp;
+    if (change < 0) below++;
+    sum.time += (b - a) * (after + before) / 2;
+    sum.rate += (after - before) * (b + a) / 2;
+    sum.outside += change - (row.kills.camp - base.kills.camp);
+    sum.total += change;
+  }
+  assert(Math.abs(sum.time + sum.rate + sum.outside - sum.total) < 1e-6);
+  const meanXPPerHour = Object.fromEntries(Object.entries(sum)
+    .map(([k, v]) => [k, round(v * 3600 / tripSeconds / rows.length)]));
+  return { below, meanXPPerHour };
 }
 
 function measure(b, z) {
@@ -214,6 +294,13 @@ function run(route, size, seconds = tripSeconds, expanded = false, calling) {
       }
       const row = {
         trip,
+        ...(values.breakdown && {
+          seconds: { down: 0, return: 0, gateApproach: 0, calling: 0, gateFight: 0, search: 0, lost: 0, closing: 0, inRange: 0, other: 0 },
+          kills: { camp: 0, gate: 0, other: 0 },
+          decisions: { picks: 0, switches: 0 },
+          fieldHits: { swings: 0, hits: 0, damage: 0, shields: 0 },
+          gateHits: { swings: 0, hits: 0, damage: 0, shields: 0 },
+        }),
         ...(calling && { calling, seed, start: { x: p.x, z: p.z } }),
         route,
         size,
@@ -256,8 +343,10 @@ function run(route, size, seconds = tripSeconds, expanded = false, calling) {
       for (const b of players) {
         // Stagger inputs, including from co-located players, while retaining the same cadence per paired trial.
         if ((z.t + b.index) % (4 + (trip % 3)) === 0) practice(z, b, gate, finish);
+        if (values.breakdown) observe(b, z, gate, finish);
       }
       z.step();
+      if (values.breakdown) record(players[0], z);
       if (values.preview) {
         if (z.people.has('caller')) z.remove('caller');
         if (opposite) measure(opposite, z);
@@ -271,7 +360,7 @@ function run(route, size, seconds = tripSeconds, expanded = false, calling) {
         if (values.preview) for (const b of players) b.row.outcome = z.gateInfo(b.p.id).share;
       }
       for (const event of z.settlements.splice(0)) {
-        for (const { p, hero, row, random } of players) {
+        for (const { p, hero, row, random, phase } of players) {
           if (expanded) {
             for (const e of event.field ?? []) if (e.id === p.id && wantsField(hero, e)) applyField(hero, e);
           }
@@ -283,8 +372,10 @@ function run(route, size, seconds = tripSeconds, expanded = false, calling) {
             artLoot(hero, reward);
           }
           grant(hero, reward, random);
-          if (reward.kind === 'mob') row.mobs++;
-          else if (reward.kind === 'gate' || reward.kind === 'late') row[reward.kind]++;
+          if (reward.kind === 'mob') {
+            row.mobs++;
+            if (values.breakdown) row.kills[phase]++;
+          } else if (reward.kind === 'gate' || reward.kind === 'late') row[reward.kind]++;
           equip(p, hero);
           if (!hero.owned.includes('link') && hero.xp >= 180 && hero.ash >= 36 && hero.rootKnown)
             row.linkReady ??= round(z.t / HZ);
@@ -297,6 +388,11 @@ function run(route, size, seconds = tripSeconds, expanded = false, calling) {
     }
     for (const { row, hero } of players) {
       const xp = hero.xp - row.initial;
+      if (values.breakdown) {
+        assert.equal(Object.values(row.seconds).reduce((a, b) => a + b, 0), seconds * HZ);
+        assert.equal(row.kills.camp + row.kills.gate + row.kills.other, row.mobs);
+        for (const phase of Object.keys(row.seconds)) row.seconds[phase] = round(row.seconds[phase] / HZ);
+      }
       const ash = hero.ash - row.balance + row.spent;
       assert.equal(xp, row.mobs + 60 * row.gate + 20 * row.late);
       assert(ash >= Math.floor(row.mobs / monstersPerCredit) + 12 * row.gate + 4 * row.late);
@@ -406,6 +502,7 @@ if (values.classes) {
         const result = report(trials);
         rows[calling] = trials;
         comparisons[calling] = {
+          ...(values.breakdown && { breakdown: breakdown(trials), paired: paired(trials, rows.sword) }),
           xpHour: result.xpHour, ashHour: result.ashHour, deaths: result.deaths, gates: result.gate,
           missedReturn: result.missedReturn, xpVsSword: round(100 * (result.xpHour / (comparisons.sword?.xpHour ?? result.xpHour) - 1)),
         };
