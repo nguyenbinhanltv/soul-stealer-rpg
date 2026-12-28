@@ -16,7 +16,7 @@
 <a id="realms"></a>
 ### Bảng tu vi của mười võ cảnh
 
-Đây là **bảng ngưỡng duy nhất** cho thiết kế mới. [Tên cảnh và ba ải](realm-progression.md#breakthrough) thay cho cách hiển thị cấp số và 60 tầng nối đuôi. Chỉ có một tổng tu vi `x = hero.xp`. Không cộng hệ số sát thương, máu hay tốc độ khi đổi tên cảnh. XP trong công thức cũ và tu vi trên màn hình có cùng giá trị.
+Đây là **bảng ngưỡng duy nhất** cho thiết kế mới. [Tên cảnh và ba ải](realm-progression.md#breakthrough) thay cho cách hiển thị cấp số và 60 tầng nối đuôi. Chỉ có một tổng tu vi `x = hero.xp`. Tên cảnh không đổi tốc độ. Lực và HP chỉ tăng theo cảnh khi bật [cờ `stature`](#might), còn bản đang chạy chưa bật cờ này. XP trong công thức cũ và tu vi trên màn hình có cùng giá trị.
 
 | Võ cảnh | Sơ kỳ | Trung kỳ | Hậu kỳ | Ngày đủ tu vi vào sơ kỳ ở 40 phút/ngày | Đích luyện gợi ý |
 | --- | ---: | ---: | ---: | ---: | --- |
@@ -34,7 +34,7 @@
 I–III luyện thân, IV–VI luyện kình, VII–IX luyện tâm, X là cảnh cuối trong bản này. I bắt đầu ngay khi tạo nhân vật. IX hậu kỳ là mốc cuối trước X. Các đích luyện mô tả hướng chơi khi đủ nội dung. Chỉ **12.000, 33.000 và 108.000** cần thêm thao tác phá cảnh. Các đích như soạn bài hoặc lời hẹn chưa phát hành không được dùng làm điều kiện chặn.
 
 - **Đang luyện.** Lấy mốc cao nhất không vượt `x` và chưa bị ải chặn. Với mốc đó là `a`, mốc kế là `b`, thanh hiện `(x − a) / (b − a)`. Đúng mốc tự vào tiểu cảnh mới. Khi viên mãn chờ phá, thanh đầy, ghi riêng `x − b` đang giữ. Sau khi qua ải tính lại từ toàn bộ `x`, dừng tại ải kế nếu còn thiếu. Thông thạo, thử thách và phần thưởng dùng sổ riêng theo [luật đối chiếu](realm-progression.md#save).
-- **Đã Quy Chân.** Mỗi 3.000 tu vi sau 108.000 thêm một dấu ghi công. Số dấu bằng phần nguyên của `(x − 108.000) / 3.000`, phần dư là tiến độ đến dấu sau. Dấu mở trang lưu bộ, nét khắc, lời đề hoặc kỷ lục. Không có chỉ số vô hạn. Nếu đủ tu vi nhưng chưa qua ải cuối, ghi nhận tổng trước, chỉ hiện số dấu khi qua.
+- **Đã Quy Chân.** Mỗi 3.000 tu vi sau 108.000 thêm một dấu ghi công. Số dấu bằng phần nguyên của `(x − 108.000) / 3.000`, phần dư là tiến độ đến dấu sau. Dấu mở trang lưu bộ, nét khắc, lời đề hoặc kỷ lục. Dấu không cộng lực hay HP, nên không có chỉ số vô hạn. Nếu đủ tu vi nhưng chưa qua ải cuối, ghi nhận tổng trước, chỉ hiện số dấu khi qua.
 - **Phần thưởng phụ.** Giữ quyền ghim bài họ kiếm ở 12.600, lưu một phương án chiêu dự phòng ở 15.000, ghi thử thách cá nhân ở 25.500, lấy mẫu dấu theo họ đã qua bài ở 48.000. Sau đó có sáu mục tiêu tùy chọn tại 58.000, 68.000, 78.000, 88.000, 98.000 và 108.000. Cho chọn săn, nghề hoặc hướng dẫn, có bản đơn tương đương. Nếu một nhánh chưa mở, lưu quyền nhận. Phương án dự phòng không tạo bộ thứ tư hoặc thêm ô kích hoạt.
 - **Đồ và công thức.** Điều kiện rèn đọc tổng tu vi, số dư và bài học của món. Cửa ải nhân vật chỉ xác lập cảnh giới, mở trang ghi dấu và đường tu gắn với cảnh. Không bắt phá cảnh để nhận Thi lễ, chọn bộ hoặc tiêu quyền rèn đã tích. Xem [bảng giá](#forge).
 - **Hai nhân vật cùng 20.315 XP.** Kiếm sĩ đã có trước chuyển đổi vào **Hóa Kình · Trung kỳ**, thanh 315/2.000, còn 1.685 tới hậu kỳ. Kiếm sĩ mới chưa qua ải đầu vẫn là **Thông Mạch · Viên mãn**, đã giữ 8.315. Làm xong ải sẽ tới cùng kết quả ngay. Cả hai đạt tổng quyền 191 tinh thạch khi hệ rèn mở. Không phát lại số đã lĩnh và không tặng chứng nhận thực chiến cho nhân vật cũ.
@@ -77,6 +77,39 @@ Giữ cùng 40 phút có mặt trong game. Với tự săn, tính từ ngày đ�
 | 40 phút tự săn | 360 | 34 | 92 | 300 |
 
 Tự săn trọn buổi vẫn cần có lúc người chơi tự qua bài và chủ động xác nhận tại bia. Đủ tu vi ở hàng cuối không tự thành Quy Chân. Để tránh người bận phải chọn giữa nghề và võ học mỗi tối, thiết kế đơn thợ đi qua bãi đã ghim. Trả XP từ công quái, công nghề từ việc làm thực, không trả XP chiến đấu lần hai.
+
+<a id="might"></a>
+### Võ cảnh cộng lực và HP, gộp vào Lực chiến
+
+Cờ `stature` bật phần này, mặc định tắt. Khi tắt, mọi con số giữ như trước.
+
+| Võ cảnh | I | II | III | IV | V | VI | VII | VIII | IX | X |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Lực | 0 | +1% | +2% | +3% | +4% | +5% | +6% | +7% | +8% | +9% |
+| HP tối đa | 0 | +1,5% | +3% | +4,5% | +6% | +7,5% | +9% | +10,5% | +12% | +13,5% |
+
+- **Theo cảnh đã vào, không theo tu vi.** Người có 40.000 tu vi nhưng chưa qua Mượn lực vẫn ở Thông Mạch và nhận +2% lực. Ba lớp nhận như nhau. Bảng nằm một chỗ, `weights` trong [progression.ts](../../src/world/progression.ts), máy chủ và giao diện cùng đọc.
+- **Lực chiến** = 1.000 × (HP tối đa ÷ HP gốc của lớp) × (lực ÷ 100), làm tròn. Nhân vật mới là 1.000 ở cả ba lớp. Hàm `strength` trong [build.ts](../../src/world/build.ts) tính số này cùng từng phần của nó, từ đúng lực và HP mà máy chủ dùng cho mỗi đòn. Tốc và Tư thế không nằm trong công thức, nên Vũ kiếm +0 không làm Lực chiến tăng.
+- **Trần 2.000 cho mọi nguồn cộng lại.** Đồ, rèn, kỹ năng, nét khắc và võ cảnh hiện có đạt cao nhất **1.786**: Trận sư ở Quy Chân, Nhật kiếm +9, Bùa lửa +9. Kiếm tu đạt 1.779, Võ phu 1.769. Còn 214 cho hồn trùm và dị bảo về sau. Nếu một nguồn mới vượt trần, HP và lực cùng bị thu lại cho vừa 2.000. [Bài kiểm](../../tests/world/stature.test.ts) đi qua mọi tổ hợp đồ và cảnh.
+- **Đòn đánh là số nguyên.** Phần lẻ dưới 1 sát thương do võ cảnh và rèn cộng vào được giữ sang đòn sau của cùng người. Thiếu bước này, +1% đến +4% mất hẳn khi làm tròn.
+- **Không đổi.** Chiêu ở nút thứ hai vốn không dùng lực, nên cũng không mạnh lên theo cảnh. Luật tỉ thí vẫn dùng chỉ số chuẩn.
+
+**Đo bằng bot ngày 29/12/2026**, `pnpm verify:world:balance`, 60 chuyến 20 phút, tu vi mỗi giờ:
+
+| Số người | Tuyến | Tắt | Bật | Chênh hai tuyến, tắt → bật |
+| ---: | --- | ---: | ---: | --- |
+| 1 | Rừng trúc | 936 | 936 | 9,0% → 9,0% |
+| 1 | Qua cổng | 1.020 | 1.020 | |
+| 2 | Rừng trúc | 867 | 867 | 6,2% → 4,7% |
+| 2 | Qua cổng | 927 | 916,5 | |
+| 4 | Rừng trúc | 676,5 | 690 | 1,5% → 0,4% |
+| 4 | Qua cổng | 774 | 777 | |
+
+Chênh hai tuyến so các cặp xuất phát cùng cấp, nên không bằng phép chia hai số bên cạnh. Người mới đi một mình tới Luyện Cốt ở phút 28 hoặc 29 tùy tuyến, cả khi tắt lẫn khi bật. Họ tới Thông Mạch sau 382 phút theo rừng trúc, 357 phút (tắt) và 359 phút (bật) theo cổng. Với nhân vật đã Quy Chân, chạy thêm 20 chuyến từ 108.000 tu vi: đi một mình vẫn 936 và 1.020. Nhóm bốn từ 706,5 và 778,5 thành 724,5 và 759, hạ cổng trung vị trong 109,7 giây thay vì 122,2. Không ai gục trong các chuyến đó.
+
+**Người gác phụ bản đáp lại bằng HP.** Khi chưa chỉnh, nhóm đủ đồ ở Quy Chân qua Lò Than nhanh tới mức một ải trả 1.145 đến 1.200 tu vi mỗi giờ, quá mức 1.122 cho phép. Vì vậy người gác nhận thêm HP bằng 0,8 lần phần lực trung bình mà võ cảnh cho cả nhóm, tính một lần khi cả nhóm bước vào. Nhóm toàn người ở Quy Chân gặp người gác dày hơn 7,2%. Lấy 0,8 vì chiêu ở nút thứ hai không mạnh lên theo cảnh. Con số này nằm trong `answered`, chỉ có tác dụng khi bật cờ. Thời gian qua ải trở lại gần như lúc tắt, ải cao nhất trả 1.116.
+
+**Còn mở.** Ở Quy Chân, nét *Lưỡi rộng* không còn lợi đo được cho Phản Kiếm ở bãi thường: chậm hơn 0,3% ±0,3, trong khi lúc tắt vẫn nhanh hơn. Chín phần trăm lực đã đổi số nhát cần để hạ quái, không phải cách làm tròn. `pnpm verify:world:builds` so nét khắc khi không có phần của võ cảnh. Thêm `--stature` để thấy ca này. Cần xem lại nét khắc trước khi bật cờ ở bản đang chạy.
 
 <a id="forge"></a>
 ## 2. Giá rèn, phẩm chất và khả năng tự kiếm
