@@ -9,7 +9,26 @@ CONTEXT = {
     'actors/silks': "Pick<RenderContext, 'scene' | 'env'>",
     'vfx/glints': "Pick<RenderContext, 'scene'>",
     'vfx/arcs': "Pick<RenderContext, 'scene'>",
+    'vfx/strokes': "Pick<RenderContext, 'scene'>",
 }
+
+# The open world can call the last part of Clear.update without the pond's
+# local enemy simulation. Pin the entire helper boundary, including the call.
+# The calculation itself must still match the pond source byte for byte.
+GROUND = """    this.ground(dt, root, player, telegraphs);
+  }
+
+  /** The open world has the same attack geometry but no local enemy simulation. */
+  ground(dt: number, root: Vector3, player: { x: number; z: number; threatId: number }, telegraphs: readonly TelegraphState[]): void {
+    this.root.copy(root);
+    const danger = """
+
+# Only the open world opts in. Reconstruct the reviewed layer before checking
+# both its original whole-file digest and the independent shader digest below.
+ORDER = """      aboveEffects = false,
+    ) {
+      batch.mesh.renderOrder = aboveEffects ? ORDER.glint + 1 : ORDER.telegraph;
+"""
 
 # The world extracts two drawing layers. Pin the complete new files AND the GLSL
 # consumed by UE from 09d97f4. The moving mote shader belongs only to the web.
@@ -31,9 +50,15 @@ def matches(name, text, original):
         return True
     if name in CONTEXT:
         return digest(text.replace('ctx: ' + CONTEXT[name], 'ctx: RenderContext', 1)) == original
+    if name == 'vfx/clear' and GROUND in text:
+        start = '    for (const foe of this.foes) foe.seen = false;'
+        pond = text.replace(GROUND, '    const danger = ', 1).replace(start, '    this.root.copy(root);\n' + start, 1)
+        return digest(pond) == original
     if name not in LAYERS:
         return False
     shared, names, shader = LAYERS[name]
+    if current != shared and name == 'vfx/telegraphs' and ORDER in text:
+        current = digest(text.replace(ORDER, '    ) {\n', 1))
     if current != shared:
         return False
     blocks = [text.split('const ' + key + ' = /* glsl */ `', 1)[1].split('`', 1)[0] for key in names]

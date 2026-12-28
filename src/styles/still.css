@@ -15,6 +15,7 @@
   .slot__blade,
   .button::after,
   .choice__option::after,
+  .world .intent__light,
   .tool[aria-pressed]::after,
   .thumb--volley .icon,
   .wheel-prompt {
