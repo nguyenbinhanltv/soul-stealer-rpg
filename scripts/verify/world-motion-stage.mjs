@@ -14,15 +14,15 @@ let begins = 1e6;
 
 export class Stage {
   /** `page` draws: it has `receive(link, now)` and `draw(link, dt, stick, now, local)`. `script` says for a second and a
-   * fighter which way he goes and which keys he holds. `delay` counts in milliseconds, one way. */
-  constructor(M, page, { callings, script, delay = 75, home = { x: 0, z: 78 }, gap = 1.6, setup, turned }) {
-    Object.assign(this, { M, page, script, delay, turned });
+   * fighter which way he goes and which keys he holds. `delay` counts in milliseconds, one way, and `jitter` those that may come on top. */
+  constructor(M, page, { callings, script, delay = 75, jitter = 0, home = { x: 0, z: 78 }, gap = 1.6, setup, turned }) {
+    Object.assign(this, { M, page, script, delay, jitter, turned, lots: 77 });
     this.zone = new M.Zone('shore', 'motion', true);
     this.people = callings.map((calling, i) => {
       const hero = M.freshHero('Lam', calling);
       M.unlock(hero, ['realm', 'classes'], 0);
       const p = this.zone.join(i ? 'p' + i : 'me', hero, { x: home.x + ((i + 1) >> 1) * gap * (i % 2 ? 1 : -1), z: home.z + (i % 3) * 0.8 });
-      return Object.assign(p, { auto: false, latency: Math.round((delay * M.HZ) / 1000) });
+      return Object.assign(p, { auto: false, latency: Math.round(((delay + jitter / 2) * M.HZ) / 1000) });
     });
     this.zone.mobs.clear();
     setup?.(this.zone, home);
@@ -31,10 +31,16 @@ export class Stage {
     this.link.take({ op: 'welcome', me: 'me', epoch: 'motion' + begins, hero: this.people[0].hero, receipt: '' });
     this.now = begins += 1e6;
     this.link.send = (command) => {
-      this.up.push({ at: this.now + delay, seq: ++this.seq, command: structuredClone(command) });
+      this.up.push({ at: this.late(this.up), seq: ++this.seq, command: structuredClone(command) });
       return this.seq;
     };
     Object.assign(this, { up: [], down: [], seq: 0, ack: 0, tick: 0, second: 0, owed: 0, sent: 0, held: 0, moving: false });
+  }
+
+  /** When something that is sent now arrives. Nothing overtakes what was sent before it. */
+  late(sent) {
+    this.lots = (this.lots * 16807) % 2147483647;
+    return Math.max(sent.at(-1)?.at ?? 0, this.now + this.delay + (this.jitter * this.lots) / 2147483647);
   }
 
   /** One picture later. False while the page knows nothing yet. */
@@ -83,7 +89,7 @@ export class Stage {
     // A word goes out every fourth tick, and early if somebody has just begun something.
     const early = this.tick % 4 !== 0;
     if (early && !zone.urgent.size) return;
-    this.down.push({ at: this.now + this.delay, bytes: this.M.encodeFrame(interest.frame(zone, people[0], this.ack, false, early)) });
+    this.down.push({ at: this.late(this.down), bytes: this.M.encodeFrame(interest.frame(zone, people[0], this.ack, false, early)) });
     if (!early) zone.events.length = 0;
   }
 

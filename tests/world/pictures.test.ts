@@ -402,7 +402,7 @@ it('goes on drawing whoever had an animal when the last one in sight is gone', a
     me.mounted = !!mine.journey!.stable!.mount;
     friend.mounted = !!other.journey!.stable!.mount;
     const view = Object.assign(Object.create(WorldView.prototype), {
-      ...{ predicted: origin, stamp: 0, motion: { riding: () => true }, threats: { covers: () => false } },
+      ...{ predicted: origin, stamp: 0, motion: { riding: () => true, facing: () => 0, goes() {} }, threats: { covers: () => false } },
       ...{ governor: { given: 0, scale: 1 }, context: { quality: { level: 'high' } }, effects: { hoof() {} } },
     });
     const draw = () => {

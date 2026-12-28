@@ -63,8 +63,6 @@ type Avatar = {
   plain?: boolean;
   /** Takes somebody else evenly to where he was seen last. */
   glide?: Glide;
-  /** He is one's own, and turns with the stick. */
-  steered?: boolean;
   /** Not drawn yet since he came into sight. */
   fresh: boolean;
   target: Pose;
@@ -356,6 +354,7 @@ export class WorldView {
     Object.assign(this.shot, stageShot, { distance: far, lift: stageShot.lift - far * tan * 0.34 });
   }
   private make(a: Pose, own: boolean): Avatar {
+    if (own) this.motion.turnsAtOnce = this.cast.footwork;
     const root = new T.Group();
     const actor = new WorldActor(this.cast, a, own);
     const shadow = new T.Mesh(this.disk, this.blob);
@@ -371,7 +370,6 @@ export class WorldView {
       shadow,
       target: a,
       glide: this.cast.footwork && !own && a.kind === 'ronin' ? new Glide() : undefined,
-      steered: this.cast.footwork && own,
       fresh: true,
     };
     this.actors.set(a.id, v);
@@ -408,7 +406,8 @@ export class WorldView {
       link.frame?.souls ?? 0,
       distance(a, this.predicted),
       {
-        face: v.steered ? this.turned(a, stick, link.frame) : a.face,
+        face: own && link.frame ? this.motion.facing(link.frame, a, stick) : a.face,
+        goes: own && link.frame ? this.motion.goes(link.frame, stick) : undefined,
         preview: own && a !== v.target,
         riding: !!animals?.[1],
       },
@@ -434,11 +433,6 @@ export class WorldView {
       warned: this.threats.covers(goal, 1.2),
     });
     if (hoof) this.effects.hoof(root.position, v.actor.body.model.rotation.y, hoof, !!this.map?.winter);
-  }
-  /** The region turns him as soon as it hears of the stick, so on his own page there is no need to wait until it says so. */
-  private turned({ anim, face, hp }: Pose, stick: Point, frame?: Frame) {
-    const free = hp && (anim === 'idle' || anim === 'run') && !frame?.dead && !frame?.duel;
-    return free && Math.hypot(stick.x, stick.z) > 0.1 ? Math.atan2(stick.x, stick.z) : face;
   }
   private get heavy() {
     return this.context.quality.level === 'low' || this.governor.given > 0 || this.governor.scale < 1;
