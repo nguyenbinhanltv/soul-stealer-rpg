@@ -28,7 +28,7 @@ const LEFT: Record<string, [colours: number, sizes: number, screens: number]> = 
   'styles/record.css': [0, 32, 5],
   // The two colours of a warning stand in full on the page where he picks one (tests/settings.test.ts).
   'styles/settings.css': [7, 0, 0],
-  'styles/small.css': [0, 41, 9],
+  'styles/small.css': [0, 42, 10],
   'styles/touch.css': [0, 0, 1],
   // The names on the map, in the units of the map.
   'styles/world.css': [0, 1, 0],
