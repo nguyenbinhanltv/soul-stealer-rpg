@@ -204,6 +204,8 @@ export class Zone {
   challenge?: Challenge;
   /** Told of each blow of the dummy that reached somebody in training: answered, or a hit. */
   drill?: (p: Fighter, answered: boolean) => void;
+  /** The lesson reads both targets before a blade at point-blank range can land on this same tick. */
+  onVolley?: (p: Fighter, targets: readonly Mob[]) => void;
   readonly people = new Map<string, Fighter>();
   get online() {
     let count = 0;
@@ -695,6 +697,7 @@ export class Zone {
       if (selected[0]) p.face = toward(p, selected[0]);
       return this.inscribe(p, selected, reply);
     }
+    if (!lunges) this.onVolley?.(p, selected);
     preset.pair.forEach((family, i) => {
       const m = selected[i];
       const { tier, power } = this.charge(p, family, i);

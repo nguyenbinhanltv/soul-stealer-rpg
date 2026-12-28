@@ -83,6 +83,7 @@ export abstract class Scene {
   /** With the ferryman there, the blows meant for the pupil are meant for him. */
   protected shields = true;
   protected hint = '';
+  protected volley: string[] = [];
   protected abstract readonly title: string;
   private over = 0;
   private quiet = 0;
@@ -102,6 +103,9 @@ export abstract class Scene {
     z.mobs.clear();
     this.end = start + seconds * HZ;
     const p = (this.p = z.join(pupil.id, hero, at));
+    z.onVolley = (caster, targets) => {
+      if (caster === p) this.volley = targets.map((m) => m.id);
+    };
     Object.assign(p, { latency: pupil.latency, auto: false, session: true, face: north });
     p.lastInput = p.lastActive = z.t;
   }
@@ -187,8 +191,9 @@ export abstract class Scene {
   }
   /** Whether it was used on two at once. */
   protected get parted() {
-    const { flying, rings } = this.z;
-    return this.p.calling === 'seal' ? rings.length > 1 : flying[0]?.target !== flying[1]?.target;
+    return this.p.calling === 'seal'
+      ? this.z.rings.length > 1
+      : this.volley.length === 2 && this.volley[0] !== this.volley[1];
   }
   /** Back to the start with nothing open, as after a walk there. */
   protected back() {
@@ -428,7 +433,7 @@ class Chase extends Duel {
     super.judge(events);
     const { z, p, brute } = this;
     if (events.some((e) => e.type === 'cast')) {
-      const aimed = z.flying.filter((b) => b.owner === p.id).every((b) => b.target === brute.id);
+      const aimed = this.volley.length === 2 && this.volley.every((id) => id === brute.id);
       // Near enough, the ordinary rule finds the brute as well. The lesson is the art.
       this.sent = this.open > 0 && aimed && !!equippedArt(p.hero);
       if (!this.sent) this.tell(this.missed());
@@ -503,14 +508,14 @@ class Paths extends Scene {
   }
   judge(events: Effect[]) {
     const { z, foes, both } = this;
-    if (events.some((e) => e.type === 'cast')) this.aimed = z.flying.map((b) => b.target);
+    if (events.some((e) => e.type === 'cast')) this.aimed = this.volley;
     if (events.some((e) => e.type === 'swing') && foes.some((m) => z.hits.has(m)))
       this.tell('Lần này giữ xa · Dùng Phi kiếm');
     if (!this.aimed || z.flying.length) return false;
     const [a, b] = this.aimed;
     this.aimed = undefined;
     this.p.cast = z.t;
-    if (both ? a !== b : a === foes[0].id && b === a) {
+    if (a && b && (both ? a !== b : a === foes[0].id && b === a)) {
       for (const m of both ? foes : [foes[0]]) {
         m.hp = 0;
         z.emit('death', m);
