@@ -93,6 +93,30 @@ it('reports only ticks already consumed on a manual preview walk', () => {
   }
 });
 
+
+it('uses the local walking position only while a manual step still needs confirmation', () => {
+  const z = new Zone('shore', 'steps', true);
+  const p = z.join('a', freshHero('An'));
+  z.step();
+  const f = new Interest().frame(z, p, 0);
+  const motion = new LocalMotion();
+  const walk = { x: 1, z: 0, keys: 0 };
+  motion.receive(f, p, 1000);
+  expect(motion.steering).toBe(false);
+  motion.press(1, walk, 1010, f, p, []);
+  motion.advance(0.01, 1020, walk, f, p);
+  expect(motion.steering).toBe(true);
+  motion.press(2, { ...walk, x: 0 }, 1030, f, p, []);
+  expect(motion.steering).toBe(true);
+  motion.receive({ ...f, ack: 2 }, p, 1060);
+  expect(motion.steering).toBe(false);
+  for (const stopped of [{ riding: true }, { held: true }, { areaPreview: undefined }]) {
+    motion.press(3, walk, 1070, f, p, []);
+    motion.advance(0.01, 1080, walk, { ...f, ...stopped }, p);
+    expect(motion.steering).toBe(false);
+  }
+});
+
 it('does not reuse a previous walk after losing focus, a scene reset or a rejected send', () => {
   const z = new Zone('shore', 'stale', true);
   const p = z.join('a', freshHero('An'));

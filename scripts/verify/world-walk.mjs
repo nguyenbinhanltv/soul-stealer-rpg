@@ -79,7 +79,10 @@ try {
     const metres = samples.map(s => +s[field].toFixed(4));
     console.log({ off, compact, field, metres, max: Math.max(...metres) });
   }
-  if (!off) assert(samples.every(s => s.predicted <= 0.15), 'Estimate drifted over 15 cm after releasing the stick');
+  if (!off) {
+    assert(samples.every(s => s.predicted <= 0.15), 'Estimate drifted over 15 cm after releasing the stick');
+    assert(samples.every(s => s.body <= 0.15), 'Avatar drifted over 15 cm after releasing the stick');
+  }
 } finally {
   await f.stop();
 }

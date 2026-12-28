@@ -33,6 +33,11 @@ export class LocalMotion {
     return !!f.riding && this.dismount <= f.ack;
   }
 
+  /** Manual steering has its own correction in receive(), including the release in flight. */
+  get steering() {
+    return this.walk.pending;
+  }
+
   stopWalking() {
     this.walk.reset();
   }

@@ -361,7 +361,10 @@ export class WorldView {
   private play(v: Avatar, a: Pose, dt: number, own: boolean, link: WorldLink, time: number) {
     const goal = own ? this.predicted : a;
     const root = v.root;
-    const blend = distance({ x: root.position.x, z: root.position.z }, goal) > 2 ? 1 : 1 - Math.exp(-dt * (own ? 38 : 14));
+    // LocalMotion has already smoothed corrections to manual steps. A second interpolation
+    // makes the feet follow the camera after the thumb has left the stick.
+    const direct = (own && this.motion.steering) || distance({ x: root.position.x, z: root.position.z }, goal) > 2;
+    const blend = direct ? 1 : 1 - Math.exp(-dt * (own ? 38 : 14));
     const dx = (goal.x - root.position.x) * blend,
       dz = (goal.z - root.position.z) * blend;
     root.position.x += dx;

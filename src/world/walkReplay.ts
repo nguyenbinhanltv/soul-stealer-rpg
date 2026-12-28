@@ -17,6 +17,10 @@ export class WalkReplay {
   private readonly steps: Walk[] = [];
   private active?: Walk;
 
+  get pending() {
+    return this.steps.length > 0;
+  }
+
   reset() {
     this.steps.length = 0;
     this.active = undefined;
