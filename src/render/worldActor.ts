@@ -1,5 +1,4 @@
 import { Color, MathUtils, Quaternion, Vector3, type AnimationClip, type Object3D, type Scene } from 'three';
-import { BambooInlay } from './worldFinery';
 import type { Settings } from '../engine/settings';
 import { greetingClip, greetingTicks, HZ, type Pose } from '../world/protocol';
 import { Afterimages, SOUL_GHOSTS } from './actors/afterimages';
@@ -82,12 +81,8 @@ export class WorldActor {
   private deferred = 0;
   private bow?: { bone: Object3D; base: Quaternion; angle: number }[];
   private posed = false;
-  private inlay?: BambooInlay;
-
-  bamboo(show: boolean) {
-    if (show && !this.inlay && this.local) this.inlay = new BambooInlay(this.body.part('socket_sheath'));
-    if (this.inlay) this.inlay.mesh.visible = show;
-  }
+  /** His own animal stands next to him, which is no reason to show him through it. */
+  beside = false;
 
   /** Turn the upper body relative to the feet, with a short hold at the bottom of the bow. */
   private salute(tick: number) {
@@ -198,7 +193,7 @@ export class WorldActor {
       );
       if (clip === greetingClip) this.salute(tick);
       model.updateWorldMatrix(true, true);
-      shade.visible = !!a.hp && !riding;
+      shade.visible = !!a.hp && !riding && !this.beside;
       outfit.update(dt, facing, 0);
       ghosts.update(dt, clip === 'dash', model.parent!.position);
       const glow = Math.min(1, souls / 48);
@@ -240,7 +235,6 @@ export class WorldActor {
       outfit.dispose();
       ghosts.dispose();
     }
-    this.inlay?.dispose();
     this.body.dispose();
   }
 }

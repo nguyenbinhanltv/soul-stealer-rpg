@@ -1,35 +1,133 @@
 import * as T from 'three';
+import { etchOf, looks } from '../world/looks';
+import { RONIN_ORDER } from './actors/shade';
 import { LAYER_REFLECT } from './contracts';
+import { ball, cube, Model, type Spot } from './worldModel';
 
-/** Fit the jade nodes to the same local scabbard curve as scripts/ronin/skeleton.mjs.
- * One instanced draw follows the existing hip socket, including while bowing and riding. */
-export class BambooInlay {
-  readonly mesh = new T.InstancedMesh(new T.CylinderGeometry(1, 1, 1, 10), new T.MeshBasicMaterial(), 9);
-  constructor(socket: T.Object3D) {
-    const curve = new T.QuadraticBezierCurve3(
-      new T.Vector3(),
-      new T.Vector3(0.119, -0.31, -0.173),
-      new T.Vector3(0.219, -0.681, -0.273),
-    );
-    const up = new T.Vector3(0, 1, 0);
-    let i = 0;
-    for (const t of [0.22, 0.48, 0.75]) {
-      for (const edge of [-1, 0, 1]) {
-        const k = t + edge * 0.027,
-          r = edge ? 0.036 : 0.034;
-        const q = new T.Quaternion().setFromUnitVectors(up, curve.getTangent(k));
-        this.mesh.setMatrixAt(i, new T.Matrix4().compose(curve.getPoint(k), q, new T.Vector3(r, edge ? 0.011 : 0.032, r)));
-        this.mesh.setColorAt(i++, new T.Color(edge ? 0xffd48a : 0x5cb697));
-      }
-    }
-    this.mesh.name = 'Nét trúc';
+type Mark = { at: T.Matrix4; tint: T.Color };
+const up = new T.Vector3(0, 1, 0);
+/** The same local curve of the scabbard as scripts/ronin/skeleton.mjs. */
+const scabbard = new T.QuadraticBezierCurve3(
+  new T.Vector3(),
+  new T.Vector3(0.119, -0.31, -0.173),
+  new T.Vector3(0.219, -0.681, -0.273),
+);
+/** A ring round the scabbard, `k` of the way to its tip. */
+const band = (k: number, r: number, height: number, tint: number): Mark => ({
+  at: new T.Matrix4().compose(
+    scabbard.getPoint(k),
+    new T.Quaternion().setFromUnitVectors(up, scabbard.getTangent(k)),
+    new T.Vector3(r, height, r),
+  ),
+  tint: new T.Color(tint),
+});
+/** The blade runs along this line from the middle of the fist, flat to the y of its socket and three cm wide. */
+const steel = new T.Vector3(-0.401, 0, 0.916),
+  aside = new T.Vector3(0.916, 0, 0.401),
+  flat = new T.Quaternion().setFromAxisAngle(up, Math.atan2(steel.x, steel.z));
+/** A plate through the blade, a little thicker than the steel, so that it lies in both of its sides. */
+const inlay = (along: number, across: number, wide: number, long: number, tint: number): Mark => ({
+  at: new T.Matrix4().compose(
+    new T.Vector3().addScaledVector(steel, along).addScaledVector(aside, across - 0.008 - 0.011 * (along - 0.15)),
+    flat,
+    new T.Vector3(wide, 0.011, long),
+  ),
+  tint: new T.Color(tint),
+});
+const row = <R>(n: number, make: (i: number) => R) => Array.from({ length: n }, (_, i) => make(i));
+const jade = 0x5cb697,
+  gilt = 0xffd48a;
+/** Nothing here is lit, so whatever should lie in the steel or the lacquer has to be darker than it looks. */
+const ember = 0x9c3317,
+  bronze = 0x4f6a62,
+  dull = 0xa17a3c,
+  verdigris = 0x5e9386,
+  copper = 0xa5613a;
+/** Nodes of bamboo, for the keepsake of the first echo. */
+const bamboo = [0.22, 0.48, 0.75].flatMap((k) =>
+  [-1, 0, 1].map((edge) => band(k + edge * 0.027, edge ? 0.036 : 0.034, edge ? 0.011 : 0.032, edge ? gilt : jade)),
+);
+/** One narrow ring for a dungeon, and a pale one on either side of it for its hard form. */
+const medal = (k: number, tint: number) => [band(k, 0.0355, 0.017, tint), band(k + 0.026, 0.0342, 0.006, tint)];
+const hard = (k: number) => [band(k - 0.026, 0.0358, 0.008, dull), band(k + 0.052, 0.0348, 0.008, dull)];
+const onScabbard: [bit: number, marks: Mark[]][] = [
+  [looks.kiln, medal(0.335, ember)],
+  [looks.kilnHard, hard(0.335)],
+  [looks.bell, medal(0.605, bronze)],
+  [looks.bellHard, hard(0.605)],
+];
+/** The Huyền mould leaves clouds above the guard, both sides of the line of light. */
+const cloud = [
+  inlay(0.158, 0.002, 0.0175, 0.008, dull),
+  ...row(6, (i) => inlay(0.19 + i * 0.03, i % 2 ? 0.0085 : -0.0085, 0.0052, 0.018, dull)),
+];
+/** The two forms of the old mould: a line of script, long strokes and short, or the dents of a hammer in two rows. */
+const etched = [
+  row(11, (i) =>
+    inlay(0.4 + i * 0.034, [0, 0.0035, -0.0035][i % 3], 0.0042, [0.0175, 0.007, 0.0125][i % 3], verdigris),
+  ),
+  row(11, (i) => inlay(0.4 + i * 0.034, i % 2 ? 0.0062 : -0.0062, 0.0056, 0.0085, copper)),
+];
+/** The most that one fighter can show. */
+const most = [bamboo, ...onScabbard.map(([, marks]) => marks), cloud, etched[1]].flat().length;
+const placed = new T.Matrix4();
+
+/** The marks on the swords and scabbards of everybody near, in one draw. They follow the sockets of the weapon, also
+ * while its owner bows or rides, and are too fine to be worth drawing further away. */
+export class Marks {
+  static readonly reach = 14;
+  /** Only the nearest have theirs drawn. */
+  static readonly people = 12;
+  readonly mesh: T.InstancedMesh;
+  constructor(scene: T.Object3D) {
+    this.mesh = new T.InstancedMesh(new T.CylinderGeometry(1, 1, 1, 7), new T.MeshBasicMaterial(), Marks.people * most);
+    this.mesh.name = 'Nét kiếm';
+    this.mesh.frustumCulled = false;
+    // With the swordsman himself, or his soul light would take them for something that hides him.
+    this.mesh.renderOrder = RONIN_ORDER;
     this.mesh.layers.enable(LAYER_REFLECT);
-    socket.add(this.mesh);
+    // Colours are uploaded as far as they are used, so the buffer has to exist from the start.
+    this.mesh.setColorAt(0, new T.Color());
+    this.begin();
+    scene.add(this.mesh);
+  }
+  begin() {
+    this.mesh.count = 0;
+  }
+  private put(socket: T.Object3D, marks: Mark[]) {
+    if (this.mesh.count + marks.length > this.mesh.instanceMatrix.count) return;
+    for (const { at, tint } of marks) {
+      this.mesh.setMatrixAt(this.mesh.count, placed.multiplyMatrices(socket.matrixWorld, at));
+      this.mesh.setColorAt(this.mesh.count++, tint);
+    }
+  }
+  /** `twig` is the keepsake of bamboo, which only its owner sees. */
+  add(hand: T.Object3D, sheath: T.Object3D, look: number, twig = false) {
+    const worn = onScabbard.filter(([bit]) => look & bit);
+    if (twig || worn.length) {
+      sheath.updateWorldMatrix(true, false);
+      if (twig) this.put(sheath, bamboo);
+      for (const [, marks] of worn) this.put(sheath, marks);
+    }
+    const etch = etched[etchOf(look) - 1];
+    if (!etch && !(look & looks.mold)) return;
+    hand.updateWorldMatrix(true, false);
+    if (look & looks.mold) this.put(hand, cloud);
+    if (etch) this.put(hand, etch);
+  }
+  flush() {
+    const { mesh } = this;
+    mesh.visible = mesh.count > 0;
+    for (const [data, size] of [[mesh.instanceMatrix, 16], [mesh.instanceColor!, 3]] as const) {
+      data.clearUpdateRanges();
+      data.addUpdateRange(0, mesh.count * size);
+      data.needsUpdate = mesh.count > 0;
+    }
   }
   dispose() {
     this.mesh.removeFromParent();
     this.mesh.geometry.dispose();
-    this.mesh.material.dispose();
+    (this.mesh.material as T.Material).dispose();
     this.mesh.dispose();
   }
 }
@@ -103,4 +201,68 @@ export class CraneBanner {
     this.dye.map?.dispose();
     this.dye.dispose();
   }
+}
+
+const vermilion = 0x9a3226,
+  wood = 0x5a2e2a,
+  shade = 0x2b2026,
+  gold = 0xc3934a,
+  pale = 0xa9b9bd;
+/** A frame of carved wood round a stone lantern: four posts, a rail with keyed corners and a gilded knob on each. */
+export function frameOf() {
+  const m = new Model(),
+    w = 0.56,
+    top = 1.68;
+  for (const x of [-w, w])
+    for (const z of [-w, w]) {
+      m.put(cube, shade, [x, 0.05, z], [0.13, 0.12, 0.13]);
+      m.put(cube, wood, [x, top / 2, z], [0.062, top, 0.062]);
+      m.put(ball, gold, [x, top + 0.055, z], [0.045, 0.06, 0.045]);
+    }
+  // Two sides are enough to be seen. The other two only carry the rail, so that the light stays open to the south.
+  for (const k of [-1, 1]) {
+    const side = (x: number, y: number, size: Spot, tint: number) => {
+      m.put(cube, tint, [k * w, y, x], [size[2], size[1], size[0]]);
+      m.put(cube, tint, [x, y, k * w], size);
+    };
+    side(0, top - 0.04, [2 * w, 0.055, 0.045], wood);
+    side(0, top - 0.24, [2 * w, 0.028, 0.03], wood);
+    side(0, 0.2, [2 * w, 0.04, 0.036], wood);
+    for (const x of [-0.42, -0.21, 0, 0.21, 0.42]) side(x, top - 0.14, [0.024, 0.18, 0.026], x ? wood : gold);
+    for (const x of [-1, 1]) {
+      side(x * (w - 0.11), top - 0.33, [0.17, 0.024, 0.028], gold);
+      side(x * (w - 0.19), top - 0.29, [0.024, 0.085, 0.028], gold);
+      side(x * (w - 0.055), top - 0.4, [0.024, 0.14, 0.028], gold);
+    }
+  }
+  return m.build();
+}
+/** Where the chime hangs from its arm. */
+export const chimeHook: Spot = [-0.44, 1.98, 0.02];
+/** A bent bamboo pole, and what sways from it: a small roof, five pipes and a leaf of silk that the wind takes. */
+export function chimeOf() {
+  const pole = new Model(),
+    bell = new Model(),
+    [x, y, z] = chimeHook,
+    stem: Spot[] = [[0.12, -0.05, 0], [0.09, 0.7, 0], [0.03, 1.45, 0], [-0.13, 1.98, 0.01], [x, y + 0.13, z]];
+  stem.slice(1).forEach((to, i) => {
+    pole.rod(0x7d8a4e, stem[i], to, 0.036 - i * 0.006, 0.031 - i * 0.006);
+    pole.put(ball, 0x9aa35f, to, 0.036 - i * 0.005);
+  });
+  pole.put(cube, shade, [0.12, 0.03, 0], [0.26, 0.1, 0.26]);
+  bell.rod(shade, [0, 0.13, 0], [0, 0, 0], 0.008);
+  bell.turned(gold, [[0.17, -0.07], [0.11, -0.03], [0.045, 0.01], [0.012, 0.05]]);
+  bell.turned(vermilion, [[0.02, -0.075], [0.16, -0.075]]);
+  for (let i = 0; i < 5; i++) {
+    const a = (i * Math.PI * 2) / 5,
+      px = 0.115 * Math.sin(a),
+      pz = 0.115 * Math.cos(a),
+      low = -0.4 - 0.06 * ((i * 2) % 5) * 0.5;
+    bell.rod(shade, [px, -0.07, pz], [px, -0.14, pz], 0.005);
+    bell.rod(pale, [px, -0.14, pz], [px, low, pz], 0.02);
+  }
+  bell.rod(shade, [0, -0.07, 0], [0, -0.6, 0], 0.006);
+  bell.put(ball, wood, [0, -0.3, 0], [0.06, 0.03, 0.06]);
+  bell.put(cube, vermilion, [0, -0.72, 0], [0.1, 0.25, 0.012]);
+  return { pole: pole.build(), bell: bell.build() };
 }
