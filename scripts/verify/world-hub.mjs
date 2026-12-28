@@ -5,6 +5,42 @@ import { launch } from './world-browser.mjs';
 import { until } from './world-fixture.mjs';
 import { origin, places } from '../../src/world/shore.ts';
 
+// Bound the contrast over bright snow using the actual theme, without counting
+// glyph shadows. Both stops share the same ink, so the lighter one is the limit.
+function crewContrast(crew) {
+  const ui = crew.closest('.world');
+  const row = crew.querySelector('li');
+  const stops = getComputedStyle(crew).backgroundImage.match(/rgba?\([^)]+\)/g);
+  if (!stops?.length) throw Error('Check the crew backing');
+  const pen = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+  function light(color) {
+    pen.fillStyle = 'white';
+    pen.fillRect(0, 0, 1, 1);
+    pen.fillStyle = color;
+    pen.fillRect(0, 0, 1, 1);
+    const channels = pen.getImageData(0, 0, 1, 1).data;
+    return [0.2126, 0.7152, 0.0722].reduce((sum, weight, i) => {
+      const x = channels[i] / 255;
+      return sum + weight * (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4);
+    }, 0);
+  }
+  const bg = Math.max(...stops.map(light));
+  const danger = row.dataset.danger, warning = ui.dataset.warning;
+  const ratio = () => (light(getComputedStyle(row).color) + 0.05) / (bg + 0.05);
+  try {
+    row.dataset.danger = 'false';
+    const normal = ratio();
+    row.dataset.danger = 'true';
+    ui.dataset.warning = 'vermilion';
+    const vermilion = ratio();
+    ui.dataset.warning = 'yellow';
+    return { normal, vermilion, yellow: ratio() };
+  } finally {
+    row.dataset.danger = danger;
+    ui.dataset.warning = warning;
+  }
+}
+
 const f = await launch({features:'realm,classes', provider:{WORLD_AREA_PREVIEW:'shore'}});
 const bots = [];
 try {
@@ -48,6 +84,9 @@ try {
     });
     assert(positions.bottom <= positions.top && positions.right <= positions.width, JSON.stringify(positions));
     assert.equal(positions.combat,4);
+    const contrast = await page.locator('.world-crew').evaluate(crewContrast);
+    console.log('Crew text on white at', width, contrast);
+    assert(Math.min(...Object.values(contrast)) >= 4.5, JSON.stringify(contrast));
   }
   bots[1].ws.terminate();
   await page.getByText('Mất mạng',{exact:true}).waitFor({timeout:6000});

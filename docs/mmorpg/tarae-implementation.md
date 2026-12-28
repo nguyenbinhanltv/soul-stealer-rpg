@@ -51,6 +51,8 @@ Giữ nút tên đích và phím tương tác cũ khi đứng ngay giữa Bến.
 
 Khi có nhóm, giữ thứ tự ba đồng đội dưới hàng công cụ. Tên, máu, dấu ! và vị trí dựa vào `Member`, không suy từ danh sách quái. Khi mở bảng thay HUD bằng dòng máu, mũi tên và lời cảnh báo trong đầu bảng. Dòng không nhận chạm. Khi mất kết nối không để máu cũ trông như số trực tiếp. Thử phóng chữ ở 568×320, 844×390 và 20 cỡ của bài bảng, kể cả xoay máy và đọc tên dài.
 
+**Tên đồng đội trên nền sáng.** `world-hub.mjs` đọc hai đầu dải mực của `.world-crew`, ghép mỗi đầu lên trắng, lấy nền sáng hơn rồi đo ba màu chữ thật. Không tính bóng của chữ. Với độ đậm ban đầu 0,68, tỉ lệ ngà / đỏ son / vàng là 5,72 / 3,43 / 5,50. Đỏ son không đạt mốc thử 4,5:1. Tăng riêng đầu nhạt lên 0,78. Ở 568×320 và 844×390, Chromium 153 và WebKit 27.2 cùng cho 8,46 / 5,07 / 8,13. Phép đo này không thay cho thử toàn bộ chữ trên địa hình có tuyết.
+
 ## T08 · Xem trước ở lò và xưởng
 
 Lò sao chép hai bản của cùng phiên bản nhân vật, áp `craft` lên bản sau. Xưởng áp `work` với nguyên giá, số phôi, nét khắc và phiên bản món. Cả hai dùng `WorldCompare`, đọc số thực từ `resolveHero`, kể cả chỉ số giảm và phần vượt ngưỡng. Đổi phiên bản, gục hoặc rời lò làm mất xác nhận cũ. Máy chủ vẫn tính lại điều kiện và trừ đúng trong giao dịch cũ.
