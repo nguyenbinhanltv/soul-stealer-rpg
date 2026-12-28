@@ -262,6 +262,11 @@
     margin: 8px 0 10px;
     gap: 0 22px;
   }
+  /* The names of the modes fill the row, so his best run has a line of its own, clear of the frame above it. */
+  .title:has(.arms) .title__start[data-world] p {
+    max-width: none;
+    margin-top: 6px;
+  }
   .title .arms {
     max-width: 400px;
     margin: 0;
@@ -383,6 +388,13 @@
   .ui[data-touch='true'] .hud__bottom {
     grid-template-columns: 150px auto;
     gap: 12px;
+  }
+}
+
+/* The names of the modes and his best run take two rows here, and the arms below them need theirs. */
+@media (min-width: 621px) and (max-width: 840px) and (max-height: 439px) {
+  .title:has(.arms) .title__name {
+    font-size: 17vh;
   }
 }
 
@@ -555,7 +567,7 @@
   }
   .title__start {
     flex-wrap: wrap;
-    margin: 0 0 20px;
+    margin: 8px 0 20px;
     gap: 12px 20px;
   }
   .choice--season {
@@ -578,6 +590,10 @@
   }
   .title .controls {
     margin-top: 18px;
+  }
+  /* What does not fit in one line takes two. */
+  .controls--compact .controls__row {
+    white-space: normal;
   }
   .title:has(.arms)::before {
     background:
@@ -653,11 +669,7 @@
   }
 }
 
-/* The narrowest phones: what does not fit in one line takes two. */
 @media (max-width: 360px) {
-  .controls--compact .controls__row {
-    white-space: normal;
-  }
   .controls dd {
     flex: none;
   }

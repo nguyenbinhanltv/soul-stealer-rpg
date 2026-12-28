@@ -1,6 +1,8 @@
 /** How to play, with keys, with thumbs or with a gamepad. */
 import type { PadBrand } from '../../engine/gamepad';
 import { keysOf, nameOfKey, type Action, type KeyChoice } from '../../engine/keys';
+import type { Say } from '../../i18n';
+import { useT } from '../../i18n/useT';
 import { useHud } from '../store';
 import { Key } from './Button';
 import { PadKey, type PadPart } from './PadKey';
@@ -23,42 +25,42 @@ export interface Control {
   extra?: boolean;
 }
 
-const CONTROLS: readonly Control[] = [
-  { action: 'Move', does: ['up', 'left', 'down', 'right'], touch: 'Drag on the left side', pad: ['stick'] },
-  { action: 'Dash through attacks and reeling foes', does: ['dash'], touch: 'Dash', pad: ['south'] },
-  { action: 'Ride a blade: hold on to the dash', does: ['dash'], touch: 'Hold Dash', pad: ['south'], hold: true },
-  { action: 'Throw and recall blades', does: ['volley'], mouse: 'right', touch: 'Volley', pad: ['r1', 'r2'] },
-  { action: 'Mark a foe for every blade: hold on to the volley', does: ['volley'], mouse: 'right', touch: 'Hold Volley', pad: ['r1', 'r2'], hold: true, extra: true },
-  { action: 'Blade wheel, once fervor is high', does: ['wheel'], touch: 'Wheel', pad: ['north'] },
-  { action: 'Ten thousand swords, at full intent', does: ['myriad'], touch: 'Tap their name', pad: ['l2'] },
-  { action: 'Change formation', does: ['formation'], touch: 'Tap the blades', pad: ['east'] },
-  { action: 'Change target', does: ['cycleTarget'], pad: ['l1'], extra: true },
-  { action: 'Auto-slash', does: ['toggleAuto'], touch: 'Auto', pad: ['r3'], extra: true },
-  { action: 'Turn blows and fire aside', does: ['slash'], mouse: 'left', touch: 'Slash as they land', pad: ['west'], extra: true },
-  { action: 'Slash by hand', does: ['slash'], mouse: 'left', touch: 'Turn Auto off, hold Slash', pad: ['west'], extra: true },
-  { action: 'Change season', keys: [['1', '2', '3', '4']], extra: true },
-  { action: 'Sound on or off', keys: [['M']], extra: true },
-  { action: 'Performance', keys: [['F3'], ['`']], extra: true },
-  { action: 'Paint this moment', keys: [['V']], extra: true },
-  { action: 'Pause', keys: [['Esc'], ['P']], pad: ['start'] },
+const towerControls = (t: Say): readonly Control[] => [
+  { action: t('controls.move'), does: ['up', 'left', 'down', 'right'], touch: t('controls.moveTouch'), pad: ['stick'] },
+  { action: t('controls.dash'), does: ['dash'], touch: t('controls.dashTouch'), pad: ['south'] },
+  { action: t('controls.ride'), does: ['dash'], touch: t('controls.rideTouch'), pad: ['south'], hold: true },
+  { action: t('controls.volley'), does: ['volley'], mouse: 'right', touch: t('controls.volleyTouch'), pad: ['r1', 'r2'] },
+  { action: t('controls.mark'), does: ['volley'], mouse: 'right', touch: t('controls.markTouch'), pad: ['r1', 'r2'], hold: true, extra: true },
+  { action: t('controls.wheel'), does: ['wheel'], touch: t('controls.wheelTouch'), pad: ['north'] },
+  { action: t('controls.myriad'), does: ['myriad'], touch: t('controls.myriadTouch'), pad: ['l2'] },
+  { action: t('controls.formation'), does: ['formation'], touch: t('controls.formationTouch'), pad: ['east'] },
+  { action: t('controls.target'), does: ['cycleTarget'], pad: ['l1'], extra: true },
+  { action: t('controls.auto'), does: ['toggleAuto'], touch: t('controls.autoTouch'), pad: ['r3'], extra: true },
+  { action: t('controls.parry'), does: ['slash'], mouse: 'left', touch: t('controls.parryTouch'), pad: ['west'], extra: true },
+  { action: t('controls.slash'), does: ['slash'], mouse: 'left', touch: t('controls.slashTouch'), pad: ['west'], extra: true },
+  { action: t('controls.season'), keys: [['1', '2', '3', '4']], extra: true },
+  { action: t('controls.sound'), keys: [['M']], extra: true },
+  { action: t('controls.performance'), keys: [['F3'], ['`']], extra: true },
+  { action: t('controls.paint'), keys: [['V']], extra: true },
+  { action: t('controls.pause'), keys: [['Esc'], ['P']], pad: ['start'] },
 ];
 
 const ARROWS = 'ArrowUp,ArrowLeft,ArrowDown,ArrowRight';
 
 /** The sets of keys for what he does in a fight: his own, and then the mouse or the second key. */
-function setsOf({ keys, does, mouse, hold }: Control, choice: KeyChoice): readonly (readonly string[])[] {
+function setsOf({ keys, does, mouse, hold }: Control, choice: KeyChoice, t: Say): readonly (readonly string[])[] {
   if (!does) return keys ?? [];
   const [own, second] = [0, 1].map((i) => does.map((action) => keysOf(choice, action)[i]));
-  const name = (code: string) => (hold ? `Hold ${nameOfKey(code)}` : nameOfKey(code));
-  if (mouse) return [own.map(name), [hold ? `Hold ${mouse} mouse` : mouse === 'left' ? 'Left mouse' : 'Right mouse']];
-  if (second.join() === ARROWS) return [own.map(name), ['Arrows']];
+  const name = (code: string) => (hold ? t('controls.holdKey', { key: nameOfKey(code) }) : nameOfKey(code));
+  if (mouse) return [own.map(name), [t(`controls.${hold ? (mouse === 'left' ? 'holdLeft' : 'holdRight') : mouse}Mouse`)]];
+  if (second.join() === ARROWS) return [own.map(name), [t('controls.arrows')]];
   return second.every(Boolean) ? [own.map(name), second.map(name)] : [own.map(name)];
 }
 
-function Keys({ sets }: { sets: readonly (readonly string[])[] }) {
+function Keys({ sets, t }: { sets: readonly (readonly string[])[]; t: Say }) {
   return sets.map((keys, i) => (
     <span key={keys.join()} className="controls__keys">
-      {i > 0 && <span className="controls__or">or</span>}
+      {i > 0 && <span className="controls__or">{t('controls.or')}</span>}
       {keys.map((key) => (
         <Key key={key}>{key}</Key>
       ))}
@@ -66,11 +68,11 @@ function Keys({ sets }: { sets: readonly (readonly string[])[] }) {
   ));
 }
 
-function PadKeys({ brand, parts, hold }: { brand: PadBrand; parts: readonly PadPart[]; hold: boolean }) {
+function PadKeys({ brand, parts, hold, t }: { brand: PadBrand; parts: readonly PadPart[]; hold: boolean; t: Say }) {
   return parts.map((part, i) => (
     <span key={part} className="controls__keys">
-      {i > 0 && <span className="controls__or">or</span>}
-      {hold && <span className="controls__or">hold</span>}
+      {i > 0 && <span className="controls__or">{t('controls.or')}</span>}
+      {hold && <span className="controls__or">{t('controls.hold')}</span>}
       <PadKey brand={brand} part={part} />
     </span>
   ));
@@ -83,19 +85,21 @@ interface ControlListProps {
   compact?: boolean;
 }
 
-export function ControlList({ touch, controls = CONTROLS, compact = false }: ControlListProps) {
+export function ControlList({ touch, controls, compact = false }: ControlListProps) {
+  // The open world brings its own list, but has always shared the words between the keys.
+  const t = useT('tower');
   const brand = useHud((s) => s.pad);
   const choice = useHud((s) => s.settings.keys);
-  const listed = controls.filter((control) => !(compact && control.extra) && (brand ? control.pad : !touch || control.touch));
+  const listed = (controls ?? towerControls(t)).filter((control) => !(compact && control.extra) && (brand ? control.pad : !touch || control.touch));
   return (
-    <dl className={compact ? 'controls controls--compact' : 'controls'} aria-label="Controls">
+    <dl className={compact ? 'controls controls--compact' : 'controls'} aria-label={t('controls.list')}>
       {listed.map((control) => {
         const { action, touch: gesture, pad = [], hold = false } = control;
-        const sets = setsOf(control, choice);
+        const sets = setsOf(control, choice, t);
         return (
           <div key={action} className="controls__row">
             <dt>{action}</dt>
-            <dd>{brand ? <PadKeys brand={brand} parts={compact ? pad.slice(0, 1) : pad} hold={hold} /> : touch ? gesture : <Keys sets={compact ? sets.slice(0, 1) : sets} />}</dd>
+            <dd>{brand ? <PadKeys brand={brand} parts={compact ? pad.slice(0, 1) : pad} hold={hold} t={t} /> : touch ? gesture : <Keys sets={compact ? sets.slice(0, 1) : sets} t={t} />}</dd>
           </div>
         );
       })}

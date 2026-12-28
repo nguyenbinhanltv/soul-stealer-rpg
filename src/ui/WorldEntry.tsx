@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import '../styles/world.css';
 import { enterLandscape, leaveLandscape } from '../engine/landscape';
+import { useT } from '../i18n/useT';
 import type { Calling } from '../world/callings';
 import { xpText } from '../world/progression';
 import { greeting } from '../world/voice';
@@ -88,6 +89,7 @@ export default function WorldEntry({
   touch: boolean;
   join: (who?: Newcomer) => void;
 }) {
+  const t = useT('world');
   useKeyboardInset();
   const [account, setAccount] = useState<Account>();
   const [message, say] = useState(
@@ -112,7 +114,7 @@ export default function WorldEntry({
         if (data.note) say(data.note);
       })
       .catch(() => {
-        if (!controller.signal.aborted) say('Thế giới đang bảo trì. Bạn vẫn có thể vào sân hồ.');
+        if (!controller.signal.aborted) say(t('world.closed'));
       });
     return () => {
       controller.abort();
@@ -239,7 +241,7 @@ export default function WorldEntry({
         <h1 id="title-name" className="title__name display" lang="vi">
           <span>Hồn</span> <span>Kiếm</span>
         </h1>
-        <p className="title__sub display-italic">Thế giới mở · Bến Đèn</p>
+        <p className="title__sub display-italic">{t('world.entry')}</p>
       </header>
       <form ref={form} className="title__start" onSubmit={enter} data-erase={account?.pending?.erase}>
         {account &&
@@ -344,7 +346,7 @@ export default function WorldEntry({
             back();
           }}
         >
-          Về sân hồ
+          {t('world.leave')}
         </Button>
       </form>
       <p className="world-entry__note" role="status">
@@ -388,7 +390,7 @@ export default function WorldEntry({
       </p>
       <ControlList touch={touch} controls={worldControls} compact />
       <div className="title__tools">
-        <button className="tool" aria-label="Âm thanh" title="Âm thanh (M)" aria-pressed={sound} onClick={toggleSound}>
+        <button className="tool" aria-label={t('common.sound')} title={t('common.soundKey')} aria-pressed={sound} onClick={toggleSound}>
           <Icon name={sound ? 'sound' : 'silence'} />
         </button>
       </div>

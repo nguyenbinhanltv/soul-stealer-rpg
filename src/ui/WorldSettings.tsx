@@ -1,58 +1,33 @@
-import { ALLOWED, type Chosen, type Field } from '../engine/settings';
+import { ALLOWED, type Chosen, type Field, type Settings } from '../engine/settings';
+import { flags } from '../flags';
+import type { Say } from '../i18n';
+import type words from '../i18n/en/worldSettings';
+import { useT } from '../i18n/useT';
 import { Choice } from './parts/Choice';
 import { useHud } from './store';
 
-const names: Record<string, string> = {
-  ...{ true: 'Bật', false: 'Tắt', off: 'Tắt', soft: 'Nhẹ', full: 'Đủ' },
-  ...{ low: 'Thấp', medium: 'Vừa', high: 'Cao', vermilion: 'Đỏ', yellow: 'Vàng' },
-  ...{ flat: 'Gốc', phone: 'Điện thoại', headphones: 'Tai nghe' },
-  ...{ 0: 'Tắt', 25: '25%', 50: '50%', 75: '75%', 100: 'Đủ' },
-};
-/** Of what the lake game can set, what the open world goes by. */
-export const parts: [string, [Field, string, string?][]][] = [
-  [
-    'Hình ảnh',
-    [
-      ['quality', 'Chất lượng'],
-      ['adaptive', 'Tự điều chỉnh', 'Giảm nét khi hình chậm'],
-    ],
-  ],
-  [
-    'Âm thanh',
-    [
-      ['sound', 'Tất cả'],
-      ['effects', 'Kiếm và quái'],
-      ['output', 'Nghe bằng'],
-    ],
-  ],
-  [
-    'Cảnh báo',
-    [
-      ['warning', 'Màu cảnh báo', 'Vàng dễ thấy hơn khi khó phân biệt đỏ và lục'],
-      ['patterns', 'Thêm nét hoa văn', 'Vòng để đỡ, chấm cho vùng nện, sọc để tránh'],
-    ],
-  ],
-  [
-    'Chuyển động',
-    [
-      ['flashes', 'Chớp sáng'],
-      ['looks', 'Đổi góc nhìn khi về bến'],
-      ['rumble', 'Rung máy', 'Khi đỡ chuẩn hoặc trúng đòn'],
-    ],
-  ],
+type Word = keyof typeof words;
+/** Under a heading, what can be set, with the hint beneath it. The dictionary goes by the same names. */
+type Part = [title: Word, lines: [field: Field & Word, hint?: Word & `${string}Hint`][]];
+
+/** Of what the tower can set, what the open world goes by. */
+export const parts: Part[] = [
+  ['picture', [['quality'], ['adaptive', 'adaptiveHint']]],
+  ['audio', [['sound'], ['effects'], ['output']]],
+  ['warnings', [['warning', 'warningHint'], ['patterns', 'patternsHint']]],
+  ['motion', [['flashes'], ['looks'], ['rumble', 'rumbleHint']]],
 ];
 
-const worldParts: typeof parts = [
-  ['Thế giới mở', [
-    ['largeText', 'Chữ lớn'],
-    ['fieldMusic', 'Nhạc thế giới', 'Không đổi nhạc ở sân hồ'],
-    ['others', 'Tiếng người khác'],
-    ['allyFx', 'Hiệu ứng bạn', 'Luôn giữ vùng trận và đòn địch'],
-    ['shake', 'Rung góc nhìn'],
-  ]],
+const worldParts: Part[] = [
+  ['world', [['largeText'], ['fieldMusic', 'fieldMusicHint'], ['others'], ['allyFx', 'allyFxHint'], ['shake']]],
 ];
 
-/** The settings of the lake game, kept in the same place, in the words of the open world. */
+const ALLY_FX = { full: 'allyFull', soft: 'allySoft', off: 'allyOff' } as const;
+/** How much of an ally is drawn has words of its own: it never goes away altogether. */
+const choiceIn = (t: Say, field: Field, value: Settings[Field]): string =>
+  field === 'allyFx' ? t(`worldSettings.${ALLY_FX[value as Settings['allyFx']]}`) : t(`choices.${value}`);
+
+/** The settings of the tower, kept in the same place, in the words of the open world. */
 export function WorldSettings({
   sound,
   preview,
@@ -64,43 +39,44 @@ export function WorldSettings({
   set: (change: Chosen) => void;
   say: (text: string) => string;
 }) {
+  const t = useT('world');
   const settings = useHud((s) => s.settings);
+  const line = (field: Field, name: string, hint?: string) => {
+    const label = say(name);
+    const allowed: readonly Settings[Field][] = ALLOWED[field];
+    return (
+      <div key={field} className="settings__line">
+        <p className="settings__label">
+          {label}
+          {hint && <span className="settings__hint">{hint}</span>}
+        </p>
+        <Choice
+          label={label}
+          className="choice--words"
+          value={field === 'sound' ? sound : String(settings[field])}
+          options={allowed.map((each) => ({
+            value: String(each),
+            name: choiceIn(t, field, each),
+            content: (
+              <>
+                {field === 'warning' && <span className="settings__sample" data-color={each} aria-hidden="true" />}
+                {choiceIn(t, field, each)}
+              </>
+            ),
+          }))}
+          onChange={(to) => set({ [field]: allowed.find((each) => String(each) === to) })}
+        />
+      </div>
+    );
+  };
   return (
     <>
-      <p>Dùng chung với sân hồ. Thay đổi có hiệu lực ngay.</p>
+      <p>{t('worldSettings.shared')}</p>
+      {flags.languages && line('language', t('common.language'))}
       {(preview ? [...parts, ...worldParts] : parts).map(([title, lines]) => (
         <section key={title}>
-          <h3 className="display">{title}</h3>
-          {lines.map(([field, label, hint]) => {
-            const labels: Record<string, string> = field === 'allyFx' ? { full: 'Đủ', soft: 'Gọn', off: 'Tối thiểu' } : names;
-            const allowed: readonly (string | number | boolean)[] = ALLOWED[field];
-            return (
-              <div key={field} className="settings__line">
-                <p className="settings__label">
-                  {say(label)}
-                  {hint && <span className="settings__hint">{hint}</span>}
-                </p>
-                <Choice
-                  label={say(label)}
-                  className="choice--words"
-                  value={field === 'sound' ? sound : String(settings[field])}
-                  options={allowed.map((each) => ({
-                    value: String(each),
-                    name: labels[String(each)],
-                    content: (
-                      <>
-                        {field === 'warning' && (
-                          <span className="settings__sample" data-color={each} aria-hidden="true" />
-                        )}
-                        {labels[String(each)]}
-                      </>
-                    ),
-                  }))}
-                  onChange={(to) => set({ [field]: allowed.find((each) => String(each) === to) })}
-                />
-              </div>
-            );
-          })}
+          <h3 className="display">{t(`worldSettings.${title}`)}</h3>
+          {lines.map(([field, hint]) => line(field, t(`worldSettings.${field}`), hint && t(`worldSettings.${hint}`)))}
         </section>
       ))}
     </>

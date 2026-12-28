@@ -2,6 +2,7 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { nameOfKey, ownKey } from '../../engine/keys';
 import { BIOME_NAMES } from '../../game/config';
+import { useT } from '../../i18n/useT';
 import { useFocusWhen } from '../hooks';
 import { Button, Key } from '../parts/Button';
 import { PaintChoice } from '../parts/Choice';
@@ -70,6 +71,7 @@ function Hints({ touch }: { touch: boolean }) {
 }
 
 export function Picture({ game, open, touch }: MenuScreenProps<GameCommands>) {
+  const t = useT('tower');
   const save = useRef<HTMLButtonElement>(null);
   const keys = useHud((s) => s.settings.keys);
   const inscription = useInscription();
@@ -111,7 +113,7 @@ export function Picture({ game, open, touch }: MenuScreenProps<GameCommands>) {
         <Button ref={save} primary onClick={() => void take()}>
           Save picture
         </Button>
-        <Button onClick={() => game.closePicture()}>Back</Button>
+        <Button onClick={() => game.closePicture()}>{t('common.back')}</Button>
         <p className="picture__said" role="status">
           {saved && 'Saved'}
         </p>

@@ -68,7 +68,7 @@ def check(log):
         raise ValueError('Pause, resume or restart failed')
     starts = re.findall(r'Pond UI screen playing tick (\d+) wave (\d)', log)
     if len(starts) != 4 or starts[0][1] != '1' or int(starts[0][0]) > 5 or ticks[27] != ticks[28] or ticks[29] != 0:
-        raise ValueError('Begin must open an ordinary run and title must reset it')
+        raise ValueError('Infinite Tower must open an ordinary run and title must reset it')
     return f'{len(probes)} stages, {len(shots)} screens, pause held at tick {ticks[15]}'
 
 

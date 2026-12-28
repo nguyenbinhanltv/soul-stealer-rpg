@@ -1,5 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { leaveLandscape } from '../engine/landscape';
+import { useT } from '../i18n/useT';
 import { craftsmen, type Calling } from '../world/callings';
 import { Button, KeyHint } from './parts/Button';
 import { Menu } from './screens/Menu';
@@ -22,6 +23,7 @@ export function Choosing({
   enter: () => void;
   touch: boolean;
 }) {
+  const t = useT('world');
   const [naming, name] = useState(false),
     [busy, setBusy] = useState(false),
     [message, say] = useState('');
@@ -73,7 +75,7 @@ export function Choosing({
             exit();
           }}
         >
-          {naming ? 'Chọn lại' : 'Về sân hồ'}
+          {naming ? 'Chọn lại' : t('world.leave')}
         </Button>
       </header>
       {naming ? (

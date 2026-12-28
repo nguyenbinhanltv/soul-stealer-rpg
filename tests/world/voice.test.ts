@@ -74,6 +74,14 @@ test('without the choice every line stays as it was written', () => {
   expect(voiceOf(h)(setupText({ preset: current(h) }))).toMatch(/^(Phản|Lướt) Quyền · Quấn vải · /);
   expect(greeting(true)('Tên kiếm sĩ')).toBe('Tên nhân vật');
 });
+test('calls the swordsman by the name of his class today, also where a receipt still has the first one', () => {
+  for (const calling of callings) {
+    const v = voice(calling);
+    expect(v('Đang là Kiếm Sĩ')).toBe('Đang là Kiếm Sĩ');
+    expect(v('Đã đổi lớp · Kiếm tu')).toBe('Đã đổi lớp · Kiếm Sĩ');
+    expect(v('Kiếm sĩ · hai kiếm sĩ')).toBe('Nhân vật · hai nhân vật');
+  }
+});
 test('two ways of climbing compare by the number of the step', () => {
   const told = callings.map((c) => {
     const h = freshHero('An', c);
@@ -82,7 +90,7 @@ test('two ways of climbing compare by the number of the step', () => {
     return [voiceOf(h)(profile(h)!.name), standing(h)];
   });
   expect(told).toEqual([
-    ['Khai Khiếu', 'Kiếm tu · Cảnh III'],
+    ['Khai Khiếu', 'Kiếm Sĩ · Cảnh III'],
     ['Thông Mạch', 'Võ phu · Cảnh III'],
     ['Khai Khiếu', 'Trận sư · Cảnh III'],
   ]);

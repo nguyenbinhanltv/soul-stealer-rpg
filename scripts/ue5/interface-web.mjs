@@ -91,7 +91,7 @@ async function chromiumReference() {
     if (name.startsWith('title')) {
       assert.equal(data.screen, 'title');
       const labels = data.buttons.filter(b => b.tag === 'BUTTON').map(b => b.name.replace(/\s+/g, ' '));
-      assert.deepEqual(labels, ['Begin Enter', 'Leaderboard', 'Book of souls', 'Trial of the day',
+      assert.deepEqual(labels, ['Infinite Tower Enter', 'Leaderboard', 'Book of souls', 'Trial of the day',
         'Xuân, Spring', 'Hạ, Summer', 'Thu, Autumn', 'Đông, Winter', 'Sandbox', 'Sound', 'Settings']);
     }
     screens[name] = data;

@@ -14,7 +14,7 @@ export type Calling = (typeof callings)[number];
 export type Way = 'Võ đạo' | 'Luyện khí';
 export const craftsmen = {
   sword: {
-    name: 'Kiếm tu',
+    name: 'Kiếm Sĩ',
     way: 'Luyện khí',
     health: 120,
     poise: 30,
@@ -174,6 +174,9 @@ export function changeWait(h: Hero, now: number) {
   if (h.xp < freeUntil || !h.calling || h.turned === undefined) return 0;
   return Math.max(0, Math.ceil((h.turned + restDays * day - now) / day));
 }
+/** What a swordsman was called at first, and is in every receipt from before and after. Whoever shows one says it in
+ * today's words (`voice.ts`). */
+export const FORMER_NAME = 'Kiếm tu';
 export function changeCalling(h: Hero, to: string, now: number, choices = opened) {
   requireRule(enabled(h, 'classes') && choices.includes(to as Calling), 'Lớp này chưa mở');
   requireRule(to !== callingOf(h), 'Đang là ' + craftOf(h).name);
@@ -182,5 +185,5 @@ export function changeCalling(h: Hero, to: string, now: number, choices = opened
   if (h.xp >= freeUntil && h.calling) h.turned = now;
   h.calling = to as Calling;
   wear(h);
-  return 'Đã đổi lớp · ' + craftOf(h).name;
+  return 'Đã đổi lớp · ' + (h.calling === 'sword' ? FORMER_NAME : craftOf(h).name);
 }

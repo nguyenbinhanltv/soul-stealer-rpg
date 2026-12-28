@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import { createRequire } from 'node:module';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -74,6 +75,7 @@ export default defineConfig({
   // The optional compact profile uses this CSP-compatible reference decoder.
   resolve: { alias: { 'virtual:meshopt-reference': join(dirname(createRequire(import.meta.url).resolve('meshoptimizer')), 'meshopt_decoder_reference.js') } },
   preview: { headers: securityHeaders },
+  test: { setupFiles: ['./tests/setup.ts'] },
   build: {
     target: 'es2022',
     // The GLB files already live under /assets, so hashed bundles get their own folder.

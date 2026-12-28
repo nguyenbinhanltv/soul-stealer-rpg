@@ -22,14 +22,14 @@ export function Journal({ game }: { game: GameCommands }) {
     <h3 className="menu__label">Offline journey</h3>
     <div role="group" aria-label="Save Vault" className="settings__line">
       {saves.map(([current,last],i)=><Button key={i} aria-pressed={i===slot} onClick={()=>select(i)}>
-        {i===slot?'◆ ':''}Slot {i+1} · {current || last ? 'W'+(current??last)!.wave : 'Empty'}
+        {i===slot?'◆ ':''}Slot {i+1} · {current || last ? 'Floor '+(current??last)!.wave : 'Empty'}
       </Button>)}
     </div>
-    {older && <Button onClick={()=>{if(confirm('Restore the previous save in this slot?'))game.localRun(true,true,slot)}}>Previous · wave {older.wave} · {Math.floor(older.ticks/60)} s</Button>}
-    <p className="settings__hint">Unranked. Saves on wave entry or pause for this rules version, up to an hour.</p>
+    {older && <Button onClick={()=>{if(confirm('Restore the previous save in this slot?'))game.localRun(true,true,slot)}}>Previous · floor {older.wave} · {Math.floor(older.ticks/60)} s</Button>}
+    <p className="settings__hint">Unranked. Saves on entering a floor or on pause for this rules version, up to an hour.</p>
     <div className="settings__line">
       <Button onClick={() => { if ((!saved && !older) || confirm('Replace the offline checkpoint?')) game.localRun(false,false,slot); }}>New offline run</Button>
-      {saved && <Button onClick={() => game.localRun(true,false,slot)}>Continue wave {saved.wave}</Button>}
+      {saved && <Button onClick={() => game.localRun(true,false,slot)}>Continue floor {saved.wave}</Button>}
     </div>
     <h3 className="menu__label">Weekly challenge</h3>
     <p>{week.earned ? '◆ Complete' : week.goal.title} · {Math.floor(week.progress)} / {week.goal.target}</p>
@@ -37,7 +37,7 @@ export function Journal({ game }: { game: GameCommands }) {
     <p>{week.days.map((played, i) => (played ? '● ' : '○ ') + 'MTWTFSS'[i]).join('  ')}</p>
     <p className="settings__hint">Normal and daily runs only. A new challenge every Monday UTC. Personal progress stays on this device.</p>
     <h3 className="menu__label">Kiếm Phổ · Weekly recap</h3>
-    <p>{current.runs} runs · Best wave {current.wave}{delta(current.wave,previous.wave)}</p>
+    <p>{current.runs} runs · Best floor {current.wave}{delta(current.wave,previous.wave)}</p>
     <p>Parries {current.parries}{delta(current.parries,previous.parries)} · Bosses {current.bosses}{delta(current.bosses,previous.bosses)}</p>
     <p>Most blade hits · {favourite(current)}</p>
     <p className="settings__hint">{previous.runs ? 'Changes compare this week with last week.' : 'Finish runs in consecutive weeks to see changes.'}</p>
@@ -58,7 +58,7 @@ export function Journal({ game }: { game: GameCommands }) {
     {best && <Button onClick={()=>game.raceGhost(best)}>Race Ghost · {best.points} pts · unranked</Button>}
     {!entries.length && <p className="settings__hint">Your last ten runs will appear here. Practice and duels are separate.</p>}
     {entries.map((run, i) => <details key={i}>
-      <summary>Wave {String(run.wave)} · {run.points} points · {new Date(run.at).toLocaleDateString()}</summary>
+      <summary>Floor {String(run.wave)} · {run.points} points · {new Date(run.at).toLocaleDateString()}</summary>
       <p>{String(run.time)} s · {String(run.kills)} defeated · {Math.round(run.taken)} damage taken</p>
       <p>{run.downfall ? 'Last hit · ' + run.downfall.by + ' · most damage · ' + run.downfall.worst : 'Retired'}</p>
       <p>{run.details.blades.map(([name,tier]) => name + ' ' + tier).join(' · ')}</p>

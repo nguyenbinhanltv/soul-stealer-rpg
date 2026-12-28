@@ -16,6 +16,7 @@ import { level } from '../world/build';
 import type { Calling } from '../world/callings';
 import type { Rehearsal } from '../world/rehearsal';
 
+import { speak } from '../i18n';
 import { InputController } from './input';
 import { hud } from '../ui/store';
 import { readChosen, writeChosen, type Chosen, type Settings } from './settings';
@@ -80,6 +81,7 @@ export class WorldApp {
     writeChosen({ ...readChosen(), ...change });
     const settings: Settings = { ...hud.get().settings, ...change };
     hud.set({ settings });
+    if (change.language) speak(change.language).catch(() => undefined);
     if (change.sound) {
       if (change.sound !== 'off') this.audible = change.sound;
       this.sound.setLevel(change.sound);

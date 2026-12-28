@@ -48,7 +48,7 @@ try {
     await page.setViewportSize({ width, height });
     await check(width + '-title', '.title button');
   }
-  await page.getByRole('button', { name: 'Open world', exact: true }).tap();
+  await page.getByRole('button', { name: 'Open World', exact: true }).tap();
   await page.locator('form .button--primary').waitFor();
   for (const [width, height] of sizes) {
     await page.setViewportSize({ width, height });
@@ -62,13 +62,13 @@ try {
   // Where there are classes, one is chosen before the name, and both screens have to fit as well.
   if (await page.getByRole('button', { name: 'Chọn lớp' }).count()) {
     await page.getByRole('button', { name: 'Chọn lớp' }).tap();
-    await page.getByRole('button', { name: /^Kiếm tu/ }).tap();
+    await page.getByRole('button', { name: /^Kiếm Sĩ/ }).tap();
     await page.evaluate(() => document.fullscreenElement && document.exitFullscreen());
     for (const [width, height] of sizes) {
       await page.setViewportSize({ width, height });
       await check(width + '-class', '.world-callings button');
     }
-    await page.getByRole('button', { name: 'Làm Kiếm tu' }).tap();
+    await page.getByRole('button', { name: 'Làm Kiếm Sĩ' }).tap();
     for (const [width, height] of sizes) {
       await page.setViewportSize({ width, height });
       await check(width + '-naming', title);

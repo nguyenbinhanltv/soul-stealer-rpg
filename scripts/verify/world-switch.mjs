@@ -122,7 +122,7 @@ try {
     console.log(tag, 'Kept the saved calling, used the sword pair, rejected a class request');
   } else {
     await button('Lớp').tap();
-    for (const [id, name, hp] of [['seal','Trận sư',105], ['fist','Võ phu',140], ['sword','Kiếm tu',120]]) {
+    for (const [id, name, hp] of [['seal','Trận sư',105], ['fist','Võ phu',140], ['sword','Kiếm Sĩ',120]]) {
       await button(name).tap();
       await button('Làm ' + name).tap();
       const accept = button('Xác nhận · ' + name);

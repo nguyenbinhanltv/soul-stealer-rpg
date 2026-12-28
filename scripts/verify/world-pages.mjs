@@ -845,7 +845,7 @@ const parts = {
     await until(async () => (await t.held()).tab === 'Riêng tư', 'The menu opened another tab');
     await t.look('privacy');
     await page.keyboard.press('Escape');
-    await t.titled('Thế giới mở');
+    await t.titled('Thế Giới Mở');
     await t.press('Cài đặt');
     await t.titled('Cài đặt');
     const state = () =>

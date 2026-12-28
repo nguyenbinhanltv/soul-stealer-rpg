@@ -5,6 +5,7 @@ import { createRoot } from 'react-dom/client';
 import { Interface } from '../../../src/ui/Interface';
 import { hud, type GameCommands, type HudState } from '../../../src/ui/store';
 import { readChosen, settingsOf, writeChosen, type Chosen } from '../../../src/engine/settings';
+import { speak } from '../../../src/i18n';
 import { RULES } from 'virtual:rules';
 import { PracticeStats } from '../../../src/engine/practice';
 import type { PlayerState } from '../../../src/game/types';
@@ -64,6 +65,7 @@ function apply(next: Chosen) {
   chosen = next;
   writeChosen(chosen);
   hud.set({ settings: current });
+  void speak(current.language);
   sendSettings(current);
 }
 let dismiss = 0;
@@ -293,8 +295,11 @@ window.addEventListener('keydown', event => {
 const desktop = { ...game, input: { setStick() {}, press() {}, setSlash() {}, setDash() {}, setVolley() {} } };
 const root = createRoot(document.getElementById('root')!);
 document.fonts.forEach(face => face.load().catch(() => undefined));
-root.render(<Interface game={desktop} />);
-document.fonts.ready.then(() => requestAnimationFrame(() => {
+// The words are part of this bundle, so they are here at once.
+speak(settings.language).then(() => {
+  root.render(<Interface game={desktop} />);
+  return document.fonts.ready;
+}).then(() => requestAnimationFrame(() => {
   sendSettings(hud.get().settings);
   send('ready', [innerWidth, innerHeight]);
 }));
