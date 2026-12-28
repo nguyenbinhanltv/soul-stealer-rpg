@@ -28,9 +28,14 @@ function hooks() {
     ],
     ['/src/world/zone.ts', /const \{ x, z, keys \} = p.input;/, 'if(keys&key.slash)p.traceInput=t;'],
     [
+      '/server/world/region.ts',
+      /const p = c\.p;(?=\s*if \(m\.op === 'remove'\))/,
+      "if(m.op==='latency')p.tracePongs=(p.tracePongs??0)+1;",
+    ],
+    [
       '/server/world/interest.ts',
       /op: 'frame',/,
-      'trace:{at:Number(process.hrtime.bigint()/1000n)/1000,hit:zone.traceHit,press:p.traceInput,lag:p.latency,guard:p.guard},',
+      'trace:{at:Number(process.hrtime.bigint()/1000n)/1000,hit:zone.traceHit,press:p.traceInput,lag:p.latency,pongs:p.tracePongs??0,guard:p.guard},',
     ],
     ['/src/render/worldView.ts', /this\.effects\.receive\(frame\.events,\s*self\);/, 'window.combatTrace.note(frame);'],
     ['/src/render/worldView.ts', /this\.drawFx\(dt\);/, 'window.combatTrace.draw(frame,local,link.actors);'],
@@ -190,6 +195,12 @@ for (const rtt of latencies)
       // Start only when the training interaction is available on the rendered HUD.
       const training = page.locator('.world-actions button').filter({ hasText: 'Luyện đỡ đòn' });
       await training.waitFor({ state: 'visible', timeout: 6000 });
+      // The welcome ping includes page startup. Log it separately and wait for one
+      // periodic ping after the HUD is ready, even at 0 ms. Keep all training inputs.
+      const { pongs, lag: startupLag } = p.frame.trace;
+      await until(() => p.frame.trace?.pongs > pongs, 'No in-game latency sample', 13000);
+      const playLag = p.frame.trace.lag;
+      console.log('Compensation in ticks', { rtt, jitter, startupLag, playLag });
       const origin = await calibrate(page);
       let drift = 0,
         error = origin.error;
@@ -246,6 +257,8 @@ for (const rtt of latencies)
         rtt,
         jitter,
         count,
+        startupLag,
+        playLag,
         clockDrift: fix(drift),
         clockError: fix(error),
         poses: poses.length,

@@ -1,6 +1,12 @@
 # Master prompt · Hồn Kiếm chuẩn MMORPG, giữ bản sắc gốc
 
-**Cách dùng.** Mở phiên mới ở gốc repo. Dán phần dưới đường kẻ và chỉ chọn một chế độ. Nếu công cụ đọc được repo, có thể gửi nguyên câu sau.
+**Trạng thái nhánh thử.** T00–T13 đã có mã trên `codex/mmorpg-areas`, cờ vùng mặc định tắt. [Bàn giao](tarae-handoff.md) ghi mốc Git, kết quả, mục tiêu chưa đạt và cách thử trên điện thoại ngang. [Triển khai](tarae-implementation.md) ghi cơ chế và phép đo từng việc. Các việc trong mục 6 dùng làm mã tra cứu khi cần kiểm lại.
+
+**Cách dùng.** Mở phiên mới ở gốc repo. Dán phần dưới đường kẻ và chỉ chọn một chế độ. Để kiểm lại một việc trên nhánh đã có mã, có thể gửi câu sau.
+
+> Đọc `docs/mmorpg/tarae-handoff.md` rồi `docs/mmorpg/tarae-master-prompt.md`. Làm chế độ PR cho T13 trên nhánh thử. Đo lại tu vi mỗi giờ ở cả hai tuyến, tách áp sát và giữ cự ly. Giữ nguyên chỉ số cho tới khi xác định nguyên nhân. Không mở PR hoặc triển khai. Trả lời bằng tiếng Việt, giữ tên tệp, hàm, cờ và lệnh.
+
+Để lập lại kế hoạch từ một mốc mã mới, dùng câu sau.
 
 > Đọc `docs/mmorpg/tarae-handoff.md` rồi `docs/mmorpg/tarae-master-prompt.md`. Làm theo phần dưới đường kẻ ở chế độ KẾ HOẠCH cho đủ 12 mảng. Trả lời bằng tiếng Việt. Giữ nguyên tên tệp, hàm, cờ và lệnh. Dừng sau tài liệu kế hoạch.
 
@@ -8,7 +14,7 @@ Có ba cách kết thúc lời giao việc.
 
 - Muốn lập kế hoạch cả 12 mảng, thêm *“Làm chế độ KẾ HOẠCH.”*
 - Muốn đào sâu một mảng, thêm *“Làm chế độ MẢNG cho Va chạm.”*
-- Muốn triển khai một việc, thêm *“Làm chế độ PR cho T02.”*
+- Muốn sửa tiếp một việc, thêm *“Làm chế độ PR cho T11. Kiểm lại thời gian chờ khi hai nhóm đi ngược chiều.”*
 
 Đọc [bàn giao](tarae-handoff.md) để biết việc đã xong và [kế hoạch](tarae-plan.md) để xem chuyến chơi 20 phút, số đo, các giả định và thứ tự triển khai. Tra [khảo sát](area-surveys.md), [bằng chứng](tarae-evidence.md) và [phân tích video](tarae-research.md) theo mảng. Bản thân prompt này phải đủ để người thực hiện biết nên mở mã ở đâu, cần bảo vệ điều gì và sẽ thử ra sao.
 
@@ -52,13 +58,13 @@ Bạn là trưởng nhóm thiết kế chiến đấu kiêm kỹ sư của **H�
 
 **Mười giây kiểm một ảnh chụp.** Che giao diện đi có còn thấy đá, nước tối, ánh đèn và một mùa không? Mọi thứ màu lam có phải người chơi hoặc hồn không? Thu ảnh còn 320 px có gọi được tên từng lớp và từng quái không? Dừng ở một nhát nặng có thấy sợi bút khô không? Đặt cạnh `docs/images/{issen,dragon,book}.jpg` có giống cùng một trò chơi không? Trả lời "không" ở bất kỳ câu nào thì chưa xong.
 
-**Cách duyệt hình.** Dùng cùng vị trí, lớp, mùa, góc nhìn, mức đồ họa và nhịp đòn khi có thể. Đặt cảnh chơi cạnh `issen.jpg` để so ánh chạm và khoảng trống, cạnh `dragon.jpg` để so tỉ lệ tên trùm và viền nguy, cạnh `book.jpg` để so chữ, nét kẻ và độ tối của nền. Kiểm riêng ảnh màu, ảnh xám và ảnh tắt hiệu ứng tùy chọn. Ghi phần nào chỉ nhìn bằng mắt, phần nào có phép đo. Nếu ảnh chụp khác tick, đừng dùng khác biệt giữa hai ảnh làm số đo.
+**Cách duyệt hình.** Dùng cùng vị trí, lớp, mùa, góc nhìn, mức đồ họa và nhịp đòn khi có thể. Đặt cảnh chơi cạnh `issen.jpg` để so ánh chạm và khoảng trống, cạnh `dragon.jpg` để so tỉ lệ tên trùm và viền nguy, cạnh `book.jpg` để so chữ, nét kẻ và độ tối của nền. Kiểm riêng ảnh màu, ảnh xám và ảnh tắt hiệu ứng tùy chọn. Khi chữ không có trong bộ phông, dùng nét vẽ có sẵn của `Mark` và đặt tên đọc được cho dấu có nghĩa. Ở Quỷ Môn, thử đủ 3 ấn khi máu đầy và khi sắp hết. Dấu đặc và dấu rỗng phải tách khỏi phần trắng của thanh. Ghi phần nào chỉ nhìn bằng mắt, phần nào có phép đo. Nếu ảnh chụp khác tick, đừng dùng khác biệt giữa hai ảnh làm số đo.
 
 **Năm chỗ lệch trên `74ad9a4` cần theo dõi.** Thiếu các nét mực chiến đấu của sân hồ, sương dùng hai màu cố định, thân quái biến mất khi hết máu, `crestHue` ở `merits.ts` khác `FAMILY_COLORS` và trùm thiếu tên viết bằng bút cùng cảnh vào trận. Kiểm mười giây cho từng ảnh. Ghi riêng lỗi có sẵn, việc phụ trách và lỗi mới phải sửa trước khi giao.
 
 ## 3. Mười hai mảng
 
-**Cách đọc.** Hiện trạng ban đầu ở `74ad9a4`, lớp và giao đấu ở `fc4ebff`, trang đổi lớp và cấu hình ở `71258cc`. Các dòng T01 mô tả nhánh thử khi vùng bật `WORLD_AREA_PREVIEW`. Lúc tắt phải so với nền cũ. Tra [bàn giao](tarae-handoff.md) trước khi làm lại một việc. Mọi **mục tiêu thử** bên dưới là đề xuất nội bộ, trừ số nào đã ghi rõ căn cứ trong [kế hoạch](tarae-plan.md). **Học** là quan sát từ video. **Ca kiểm** mô tả việc cần chứng minh, không hàm ý đã đạt.
+**Cách đọc.** Hiện trạng ban đầu ở `74ad9a4`, lớp và giao đấu ở `fc4ebff`, trang đổi lớp và cấu hình ở `71258cc`. Đây là mốc để so trước và sau. Sau PR 238 lấy `f5483cd` làm mốc tắt. Sau PR 239 lấy `e4ded6d` để so cùng bộ tính năng, thiết bị, cảnh và người chơi. PR 240 ở `12bd892` chỉ thêm ghi chép về tính năng chưa mở. Giữ dữ liệu ngoại hình, bảo vệ đồ đang dùng, xác nhận giao dịch, thay người và các bài tập có sẵn ở mốc mới. Mục 3 mô tả vấn đề lúc khảo sát và tiêu chí thử. Khi vùng bật `WORLD_AREA_PREVIEW`, tra kết quả hiện tại trong [triển khai](tarae-implementation.md) và [bàn giao](tarae-handoff.md). Mọi **mục tiêu thử** bên dưới là đề xuất nội bộ, trừ số nào đã ghi rõ căn cứ trong [kế hoạch](tarae-plan.md). **Học** là quan sát từ video. **Ca kiểm** mô tả việc cần chứng minh, không hàm ý đã đạt.
 
 ### 3.1 · UI Hub
 
@@ -362,9 +368,13 @@ Mỗi mã là một phạm vi độc lập để xem xét. S, M, L chỉ mô t�
 | --- | --- |
 | XP, tro, hai tuyến, thời gian cổng, có hạt giống | `pnpm verify:world:balance` |
 | Lớp với lớp | `tests/world/fist.test.ts` |
+| Đồ và sở trường | `pnpm verify:world:builds` rồi thêm `--preview`. Xem riêng kiểm quyền dùng khi bật lớp và phép đo trên cùng Kiếm tu khi tắt lớp. |
 | Trùm phụ bản | `pnpm verify:world:dungeons`, `world-fights.mjs` |
 | Bảng ở 20 cỡ màn | `pnpm build:world && pnpm build:world:web`, rồi `pnpm verify:world:pages` |
+| Cờ vùng tắt | `node scripts/verify/world-frames.mjs <đường-dẫn-bản-đối-chứng>`. Trỏ đến cây mã riêng cùng phụ thuộc, chẳng hạn thư mục `artifacts/released/<sha>` do `world-compare.mjs` dựng. Đối chiếu cả khung đầu và phần cập nhật ở ba lớp, sáu cảnh. |
 | Tín hiệu va chạm và màn hẹp | `node scripts/verify/world-feedback.mjs`, chạy thêm `--off` và `--muted`. Chạy trên máy thử với hai bản dựng và phụ bản được phép mở. |
+| Cảnh báo giữa đám đông | `node scripts/verify/world-audio.mjs` và thêm `--quiet`. So từng nhịp quét ở 20 người với lệnh phát âm. `node scripts/verify/world-vfx.mjs` kiểm viền quạt, vòng và dải trên GPU. |
+| Né tre trên đường săn | `node scripts/verify/world-bamboo.mjs` ở cả hai trạng thái vùng. Tiếp cận từ ngoài bãi, thử bàn phím và hai ngón tay ở 844×390. |
 | Ba lớp và đổi lớp | `node scripts/verify/world-calling.mjs`, `world-fist.mjs`, `world-seal.mjs`, `world-bouts.mjs`. Thử riêng `HK_FEATURES=realm,classes` với `world-calling.mjs`. |
 | Lệnh vẽ | `pnpm verify:world:profile --participants=4 --seconds=30` cho lượt ngắn và `--participants=20 --seconds=300` cho lượt dài. |
 | Độ trễ | `pnpm verify:world:response`, hiện chỉ đo hình nhân |

@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="vi"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Hồn Kiếm · Ảnh thử T01</title>
+<style>
+a{color:var(--blue);text-underline-offset:3px}
+*{box-sizing:border-box}
+:root{--paper:#f7eddc;--dim:#bdc6cc;--blue:#b3edff;--hair:#44515d;color:var(--paper);background:#10151d;font:16px/1.55 "Segoe UI",sans-serif}
+body{margin:0 auto;max-width:1760px;padding:clamp(14px,2.7vw,50px)}
+header{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--hair);gap:20px;padding-bottom:14px}
+header p{font-family:"Times New Roman",serif;font-size:clamp(1.25rem,4.8vw,1.8rem);white-space:nowrap;margin:0}header span{font-size:.83rem;text-align:right;color:var(--dim)}
+nav{display:flex;gap:0 16px;flex-wrap:wrap;margin:14px 0 22px}
+button{font:inherit;color:inherit;cursor:pointer;border:none;background:transparent;min-height:44px;line-height:1.4}
+nav button{padding:7px 2px;border-bottom:2px solid transparent;color:var(--dim)}
+nav button[aria-pressed=true]{border-color:var(--blue);color:var(--blue)}
+button:hover{color:white}button:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+main{position:relative}
+#count{color:var(--blue);font-size:.85rem;letter-spacing:.14em}
+h1{font-family:"Times New Roman",serif;font-size:clamp(1.7rem,3vw,2.7rem);line-height:1.22;font-weight:400;margin:6px 0}
+#story{color:var(--dim);max-width:980px;margin:0 0 18px}
+#pair{display:grid;grid-template-columns:1fr 1fr;gap:clamp(10px,1.5vw,30px);align-items:start}
+figure{margin:0;min-width:0}
+figcaption{border-top:1px solid var(--hair);font:500 1.04rem/1.4 "Segoe UI",sans-serif;padding:12px 0}
+figure+figure figcaption{color:var(--blue)}
+figure button{display:block;width:100%;background:#0b1017;padding:0;cursor:zoom-in}
+img{display:block;width:100%;object-fit:contain;max-height:65vh;min-height:100px}
+footer{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-top:24px;color:var(--dim);font-size:.9rem}
+footer button,dialog button{border:1px solid var(--hair);padding:6px 16px}
+footer p{margin:0;max-width:760px}
+dialog{background:#10151d;color:var(--paper);max-height:98dvh;max-width:98vw;border:1px solid var(--hair);padding:10px}
+dialog::backdrop{background:#05080ced}
+dialog img{width:auto;max-width:94vw;max-height:82dvh;height:auto;margin:auto}
+dialog div{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:20px}
+@media(max-width:780px){#pair{grid-template-columns:1fr}nav{gap:0 12px;margin-bottom:14px}footer{justify-content:center}footer p{order:3;text-align:center}button{font-size:.94rem}}
+</style></head>
+<body>
+<header><p>Hồn Kiếm</p><span>ẢNH THỬ T01 · 28.12.2026<br><a href="index.html">Xem T00–T13 · 18 cặp</a></span></header>
+<nav aria-label="Chọn cảnh"></nav>
+<main aria-live="polite"><div id="count"></div><h1></h1><p id="story"></p>
+<section id="pair" aria-label="Hai ảnh đối chiếu">
+<figure><figcaption></figcaption><button type="button"><img alt=""></button></figure>
+<figure><figcaption></figcaption><button type="button"><img alt=""></button></figure>
+</section></main>
+<footer><button type="button" id="prev">← Trước</button><p>Chọn ảnh để xem lớn. Dùng phím ← → để đổi cảnh. Ảnh gốc từ Chromium trên máy thử, gồm cả màn hình giả lập.</p><button type="button" id="next">Tiếp →</button></footer>
+<dialog aria-labelledby="label"><div><span id="label"></span><button type="button">Đóng · Esc</button></div><img alt=""></dialog>
+<script>
+const stories=[
+  [
+    "Khiên",
+    "Đánh vào khiên của Hộ đăng",
+    "Ở ảnh sau, hai thanh mang đúng tên từng vệ. Phi kiếm gặp khiên hiện KHIÊN. Cả hai vệ vẫn đầy máu. Trình duyệt ghi nhận một tiếng kim loại cho hai kiếm tới sát nhau.",
+    "images/t13-08-a.jpg",
+    "images/t01-01-b.jpg",
+    "Trước T01",
+    "T01 bật ở shore"
+  ],
+  [
+    "Né",
+    "Né hoàn hảo ở Hình nhân",
+    "Cùng động tác lướt khi đòn tới. Chữ đổi từ ĐỠ sang NÉ. Đỡ thường vẫn ghi ĐỠ, còn phản đòn dùng tên của từng lớp.",
+    "images/t01-02-a.jpg",
+    "images/t01-02-b.jpg",
+    "Trước T01",
+    "T01 bật ở shore"
+  ],
+  [
+    "Đòn trúng",
+    "Ánh chạm trên Hình nhân",
+    "Đòn gây 15 sát thương. Ánh hắt của nhát trúng dùng SLASH_COLOR. Quạt đỏ báo đòn sắp tới vẫn có thể hiện cùng lúc. Hai ảnh khác thời điểm trong cảnh báo, bảng màu được kiểm riêng bằng mã.",
+    "images/t01-03-a.jpg",
+    "images/t01-03-b.jpg",
+    "Trước T01",
+    "T01 bật ở shore"
+  ],
+  [
+    "Máu yếu",
+    "Còn 18 trên 120 HP",
+    "Cảnh nhạt dần khi dưới 30% máu. Tại 15% máu, mức nhạt đích là 0,21. Thanh máu và chữ vẫn rõ. Khi máu hồi, cảnh trở lại màu bình thường.",
+    "images/t01-04-a.jpg",
+    "images/t01-04-b.jpg",
+    "Trước T01",
+    "T01 bật ở shore"
+  ],
+  [
+    "Hai vệ",
+    "Từ hai Hộ đăng còn một",
+    "Khi một vệ ngã, thanh còn lại mang đúng tên và lượng máu của vệ sống. Không đổi tổng máu, sát thương hay phần thưởng.",
+    "images/t01-05-a.jpg",
+    "images/t01-05-b.jpg",
+    "Đầu ải · hai vệ",
+    "Sau khi hạ Hộ đăng đông"
+  ],
+  [
+    "Màn hẹp",
+    "Đọc chữ trên màn dọc 320 × 568",
+    "Cùng chế độ cảm ứng, ảnh xám, giảm chuyển động và tắt âm. Bản thử đầu vẽ chữ dưới thanh máu. Bản đã sửa tìm chỗ trống và hoãn lời nhắc xoay máy khi ở trong phụ bản.",
+    "images/t01-06-a.jpg",
+    "images/t01-06-b.jpg",
+    "Bản thử bị che chữ",
+    "Đã sửa trong T01"
+  ],
+  [
+    "Nhóm bốn",
+    "Ai thực sự đánh vào khiên?",
+    "Bốn trình duyệt cùng vào ải, mỗi chiều mạng được thêm 50 ms. Trận sư tắt tiếng nhìn thấy KHIÊN. Người bên cạnh thấy vòng trận, không nhận chữ hay tiếng khiên của bạn. Đây là hai góc nhìn trong cùng lượt thử.",
+    "images/t01-07-a.jpg",
+    "images/t01-07-b.jpg",
+    "Trận sư · ảnh xám, tắt âm",
+    "Kiếm tu · bật âm"
+  ],
+  [
+    "Ngang",
+    "Hai tên ở màn ngang 568 × 320",
+    "Hai thanh cùng chia chiều rộng đang có. Trên màn thấp, thông báo lưu cửa ải cũ vẫn có thể chạm khu vực máu bên trái. Phần bố cục chung thuộc T07.",
+    "images/t01-08-a.jpg",
+    "images/t01-08-b.jpg",
+    "Trước T01",
+    "T01 bật ở shore"
+  ],
+  [
+    "Quỷ Môn",
+    "Cùng địa điểm ở Quỷ Môn",
+    "Ảnh từ world-scenes.mjs. Đối chiếu ánh nguy, khoảng nhìn và mật độ HUD. Các lượt mô phỏng không đồng bộ từng khung hình. T01 chưa thay luật cổng.",
+    "images/t01-09-a.jpg",
+    "images/t01-09-b.jpg",
+    "Trước T01",
+    "T01 bật ở shore và lake"
+  ],
+  [
+    "Thạch Vệ",
+    "Một trùm ngoài trời",
+    "Đối chiếu tên, thanh máu và mặt sân. Cơ chế thay đổi theo số người và pha hai vẫn thuộc kế hoạch T09.",
+    "images/t01-10-a.jpg",
+    "images/t01-10-b.jpg",
+    "Trước T01",
+    "T01 bật ở shore và lake"
+  ],
+  [
+    "Kiếm phổ",
+    "Kiếm phổ ở Bến Đèn",
+    "Đối chiếu con chữ, tông nền và cách trình bày đang có. Thẻ so sánh là đề xuất T08. Lần này chưa đổi chỉ số hay cách rèn.",
+    "images/t01-11-a.jpg",
+    "images/t01-11-b.jpg",
+    "Trước T01",
+    "T01 bật ở shore và lake"
+  ]
+];
+const el=s=>document.querySelector(s);
+const gallery=Array.from(document.querySelectorAll('figure'));
+const dialog=el('dialog');
+let index=0;
+const buttons=stories.map(([name],i)=>{
+ const b=document.createElement("button");b.type='button';b.textContent=name;
+ b.onclick=()=>show(i);el("nav").append(b);return b;
+});
+function show(i){
+ index=(i+stories.length)%stories.length;
+ const s=stories[index];
+ buttons.forEach((b,j)=>b.setAttribute("aria-pressed",String(j===index)));
+ el('#count').textContent=String(index+1).padStart(2,'0')+' / '+stories.length;
+ el('h1').textContent=s[1];el('#story').textContent=s[2];
+ gallery.forEach((f,j)=>{
+ const img=f.querySelector('img');img.src=s[3+j];img.alt=s[1]+" · "+s[5+j];f.querySelector('figcaption').textContent=s[5+j];
+ const b=f.querySelector('button');b.setAttribute('aria-label','Xem lớn '+img.alt);b.onclick=()=>{el('#label').textContent=img.alt;el('dialog img').src=img.src;el('dialog img').alt=img.alt;dialog.showModal()};
+ });
+}
+el('dialog button').onclick=()=>dialog.close();el('#prev').onclick=()=>show(index-1);el('#next').onclick=()=>show(index+1);
+document.addEventListener('keydown',e=>{if(dialog.open||e.ctrlKey||e.metaKey||e.altKey)return;
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();show(index+(e.key==='ArrowRight'?1:-1));if(document.activeElement.closest('nav'))buttons[index].focus()}});
+show(0);
+</script></body></html>
