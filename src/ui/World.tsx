@@ -5,17 +5,16 @@ import type { LoadedAssets } from '../render/assets';
 import { PLAYER } from '../game/config';
 import { serverNow } from '../net/world';
 import { expeditions } from '../world/runs';
-import { bladeTier, current, level, thresholds, familyName, type Area, type Hero } from '../world/build';
+import type { Area, Hero } from '../world/build';
 import { HZ, type Frame, type Pose, type Signal } from '../world/protocol';
 import { distance, marks, places, toward } from '../world/shore';
 import { useFocusWhen, useKeyboardInset, useLinger, useMediaQuery } from './hooks';
-import { Ability, FanRail, Slot } from './hud/Arsenal';
-import { SystemGlyph } from './parts/SystemGlyph';
-import { AutoSlashToggle } from './hud/QuickControls';
-import { HealthBar, SwordGauge } from './hud/Vitals';
+import { BLOWS, Commands, HubGlyph, Companions, Compass, Countdown, Readout } from './WorldHub';
+import { injury, incoming, targets, type Injury } from './worldHud';
+import { Training, type Study } from './WorldTraining';
+import { LOW_HEALTH } from './hud/Vitals';
 import { ActionHint, Button, KeyHint } from './parts/Button';
 import { ControlList } from './parts/ControlList';
-import { Icon, type IconName } from './parts/icons';
 import { Mark } from './parts/Mark';
 import { Meter } from './parts/Meter';
 import { glance, Still } from './parts/Still';
@@ -34,17 +33,21 @@ import { direction, quest, wardenStatus } from '../world/route';
 import { forPin, Forge, gateText, localActions, MapPanel, Party, type Team } from './WorldPanels';
 import { forms as lessons } from '../world/teaching';
 import { enabled } from '../world/journey';
-import { profile, reached, xpText } from '../world/progression';
+import { profile, reached } from '../world/progression';
 import { voiceOf } from '../world/voice';
 import { chapters, WorldAdventure, type Page } from './WorldAdventure';
 import { WorldJournal } from './WorldJournal';
 import { WorldSettings } from './WorldSettings';
 import { Sheet, type Notice, type Stop } from './WorldSheet';
 import '../styles/world.css';
+import '../styles/worldHub.css';
 
-type Panel = Page | 'near' | 'map' | 'party' | 'forge' | 'help' | 'journal' | 'settings';
+type Panel = Page | Study | 'near' | 'map' | 'party' | 'forge' | 'help' | 'journal' | 'settings';
 const titles = {
   ...chapters,
+  skills: 'Võ kỹ',
+  traits: 'Mạch tu luyện',
+  stats: 'Chỉ số nhân vật',
   near: 'Tương tác',
   forge: 'Kiếm phổ',
   party: 'Đồng hành',
@@ -77,13 +80,10 @@ function Arriving({ progress }: { progress: number }) {
 }
 
 const dashReady = (f: Frame) => Math.max(0, 1 - f.dash / Math.round((f.duel ? 3 : PLAYER.dashCooldown) * HZ));
-/** What the two buttons of a calling show. */
-const BLOWS = { sword: ['slash', 'volley'], fist: ['fist', 'rush'], seal: ['brush', 'array'] } as const satisfies Record<Calling, readonly IconName[]>;
-
 export default function World({ assets, newcomer }: { assets: LoadedAssets; newcomer?: Newcomer }) {
   /** Before there is a fighter: the cards, or one calling tried at a dummy. */
   const [choice, choose] = useState<{ calling?: Calling; trying?: boolean } | undefined>(newcomer && {});
-  const [forgeTab, setForgeTab] = useState('Kiếm kỹ');
+  const forgeTab = useRef('');
   const portrait = useMediaQuery('(orientation: portrait)');
   const touchDevice = useMediaQuery('(pointer: coarse)');
   const pad = useHud((s) => s.pad);
@@ -92,6 +92,9 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
   const root = useRef<HTMLDivElement>(null);
   const host = useRef<HTMLDivElement>(null),
     app = useRef<WorldApp | null>(null);
+  const [folded, fold] = useState(false);
+  const injuryRef = useRef<Injury>(undefined);
+  const focusId = useRef<string>(undefined);
   const [progress, load] = useState(0);
   const [lost, graphics] = useState(false);
   const [status, setStatus] = useState(''),
@@ -130,6 +133,10 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
         if (m.op === 'hall') setHall(m.view);
         if (m.op === 'blocked') block(m.message);
         if (m.op === 'welcome') {
+          injuryRef.current = undefined;
+          focusId.current = undefined;
+          setTeam(undefined);
+          setPing(undefined);
           block('');
           // Whoever still chooses a calling plays without a server, and with somebody who is not kept.
           if (m.epoch) first.current ??= begin(m.me, m.hero, Date.now());
@@ -149,9 +156,15 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
             toast(m.ping.text, PARTY);
             clearTimeout(signalTimer.current);
             signalTimer.current = window.setTimeout(() => setPing(undefined), 12000);
-          } else if (m.members.length <= 1) setPing(undefined);
+          } else
+            setPing((last) =>
+              (last?.from && !m.members.some((a) => a.id === last.from)) || m.members.length <= 1 ? undefined : last,
+            );
         }
-        if (m.op === 'frame') refresh((t) => t + 1);
+        if (m.op === 'frame') {
+          injuryRef.current = injury(m, injuryRef.current);
+          refresh((t) => t + 1);
+        }
       },
       setStatus,
       (k) => hot.current(k),
@@ -207,9 +220,17 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
     if (game) game.menu = !!next.length || !!frame?.dead;
     turn(next);
   }
-  const stop = (page: Panel, tab?: string): Stop<Panel> => ({ id: ++steps.current, page, tab, top: 0 });
+  const stop = (page: Panel, tab?: string): Stop<Panel> => ({
+    id: ++steps.current,
+    page,
+    top: 0,
+    tab:
+      page === 'forge' ? tab || forgeTab.current || (hero?.journey?.active && !atStone ? 'Trang bị' : 'Kiếm kỹ') : tab,
+  });
   const panel = (value: Panel | '') => go(value && value !== way.current.at(-1)?.page ? [stop(value)] : []);
-  const openPage = (page: Panel, tab?: string) => go([...way.current, stop(page, tab)]);
+  const openPage = (page: Panel, tab?: string) => {
+    go([...way.current, stop(page, tab)]);
+  };
   const back = () => go(way.current.slice(0, -1));
   const fields = hero && frame && self ? { hero, frame, self, send, busy, sending } : null;
   const run = frame?.run,
@@ -251,8 +272,10 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
     if (arg === 'near') return panel('near');
     if (menu === 'near' && !Object.hasOwn(chapters, arg)) panel('');
     if (Object.hasOwn(chapters, arg)) openPage(arg as Page);
-    else if (arg === 'open') panel('forge');
-    else if (arg === 'travel' && gathering) panel('party');
+    else if (arg === 'open') {
+      if (atStone && !hero?.rootKnown) openPage('forge', 'Kiếm kỹ');
+      else panel('forge');
+    } else if (arg === 'travel' && gathering) panel('party');
     else send(arg);
   }
   const trying = choice?.trying;
@@ -290,11 +313,13 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
         ? 'dock'
         : 'camp' + trip.camp
       : (!following && frame?.walking) || (manual ? goal : target);
-  const dest = friend
-    ? { x: friend.x, z: friend.z, label: friend.name }
-    : frame && self
-      ? direction(frame, pinId, self)
-      : null;
+  const dest =
+    friend && friend.area === area && friend.online !== false
+      ? { x: friend.x, z: friend.z, label: friend.name }
+      : frame && self
+        ? direction(frame, pinId, self)
+        : null;
+  const placeName = frame && self && Object.values(marks(frame.area)).find((place) => distance(self, place) < 6)?.label;
   const atDestination = !!(self && dest && distance(self, dest) < 2);
   const reachedPin = !!(manual && !practice && frame && self && distance(self, marks(frame.area)[goal]) < 2);
   const campWait = pinId.startsWith('camp') ? frame?.campWait?.[Number(pinId.slice(4))] : 0;
@@ -336,23 +361,36 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
   const [blow, cast] = BLOWS[calling];
   const volleyReady = (f: Frame) => Math.max(0, 1 - f.cast / ((f.duel ? 4 : moves[calling].rest) * HZ));
   const martial = hero && profile(hero);
-  const rank = hero ? level(hero.xp) : 1;
-  const prev = thresholds[rank - 1],
-    next = thresholds[rank];
-  const xp = hero && next ? (hero.xp - prev) / (next - prev) : 1;
+  const atStone = frame?.area === 'shore' && self && distance(self, places.shrine) < 8;
   const gate = frame?.area === 'shore' && self && distance(self, places.gate) < 25;
-  const foes = run ? actors.filter((a) => a.kind !== 'ronin') : [];
-  const guardian = duel
-    ? actors.find((a) => duel.opponents.includes(a.id) && a.hp > 0)
-    : run
-      ? foes[0]
-      : self && actors.find((a) => a.kind === 'warden' && distance(a, self) < 24);
+  const foes = frame && self ? targets(actors, frame, self, focusId.current) : [];
+  const guardian = foes[0];
+  useLayoutEffect(() => {
+    focusId.current = guardian?.id;
+  }, [guardian?.id]);
+  const offline = !!status || stale;
+  const threat = !offline && !!self && !!frame && incoming(actors, frame, self);
+  const loss = !offline ? injuryRef.current?.amount : undefined;
+  const low = !!self && self.hp < self.max * LOW_HEALTH;
+  const alert = offline
+    ? ''
+    : self && self.hp <= 0
+      ? run
+        ? 'Đã gục · Chờ đồng đội'
+        : 'Đã gục'
+      : threat
+        ? 'Đòn sắp tới'
+        : low
+          ? 'Nguy cấp'
+          : loss
+            ? 'Trúng đòn'
+            : '';
   const warned =
     !stale &&
     !!hero?.journey?.active &&
     !!frame &&
-    looming([guardian, ...foes, ...(gate ? actors.filter((a) => a.kind === 'gate') : [])], frame.tick);
-  useLayoutEffect(() => notes.current!.hold(warned), [warned]);
+    looming([...foes, ...(gate ? actors.filter((a) => a.kind === 'gate') : [])], frame.tick);
+  useLayoutEffect(() => notes.current!.hold(warned || threat || low), [warned, threat, low]);
   const strong = !!guardian || !!gate;
   const challenge = frame?.warden && 'count' in frame.warden ? frame.warden : undefined;
   const waiting =
@@ -386,13 +424,15 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
   };
   // Everything a page is drawn from. What is missing here still follows within a second.
   const seen = [
-    ...[at?.id, hero, hall, team, ping, actors.length, forgeTab, goal, pinId],
-    ...[status, lost, stale, sending, touch, game?.level],
+    ...[at?.id, hero, hall, team, ping, actors.length, at?.tab, game?.mute, goal, pinId],
+    ...[status, lost, stale, sending, touch, game?.level, folded],
     frame && glance(frame),
     nearby.join(),
   ];
   const pageOf = ({ page, tab }: Stop<Panel>) => {
     if (!fields || !hero || !frame || !self || !game) return null;
+    if (page === 'skills' || page === 'traits' || page === 'stats')
+      return <Training {...fields} page={page} tab={tab} open={openPage} track={track} />;
     if (page === 'near')
       return nearby.length ? (
         nearby.map(([id, name]) => (
@@ -403,7 +443,19 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
       ) : (
         <p>Đã rời vị trí tương tác.</p>
       );
-    if (page === 'forge') return <Forge {...fields} open={openPage} tab={forgeTab} setTab={setForgeTab} />;
+    if (page === 'forge')
+      return (
+        <Forge
+          {...fields}
+          open={openPage}
+          tab={tab ?? 'Kiếm kỹ'}
+          setTab={(value) => {
+            if (!at || at.page !== 'forge') return;
+            forgeTab.current = at.tab = value;
+            refresh((t) => t + 1);
+          }}
+        />
+      );
     if (page === 'settings') return <WorldSettings sound={game.level} set={(change) => game.set(change)} say={v} />;
     if (page === 'journal')
       return (
@@ -412,27 +464,50 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
           frame={frame}
           first={first.current}
           paths={
-            martial && (
+            <>
               <div className="world-row">
-                <Button onClick={() => openPage('plan')}>Việc kế</Button>
-                <Button onClick={() => openPage('realm')}>Võ cảnh</Button>
-                {enabled(hero, 'classes') && <Button onClick={() => openPage('calling')}>Lớp</Button>}
-                {enabled(hero, 'story') && <Button onClick={() => openPage('story')}>Theo đuổi</Button>}
-                {enabled(hero, 'story') && hero.journey?.heritage && (
-                  <Button onClick={() => openPage('memories')}>Hồi tưởng</Button>
-                )}
-                {enabled(hero, 'auto') && <Button onClick={() => openPage('hunt')}>Tự săn</Button>}
-                {enabled(hero, 'pets') && <Button onClick={() => openPage('stable')}>Thú</Button>}
+                <Button onClick={() => openPage('stats')}>Chỉ số</Button>
+                <Button onClick={() => openPage('skills')}>Võ kỹ</Button>
+                <Button onClick={() => openPage('traits')}>Mạch tu luyện</Button>
+                <Button onClick={() => openPage('forge')}>{v('Kiếm phổ')}</Button>
               </div>
-            )
+              {dest && !run && !duel && !practice && (
+                <div className="world-row">
+                  <span>
+                    {manual ? 'Đã ghim' : v(task)} · {dest.label}
+                  </span>
+                  <Button onClick={() => openPage('map')}>Xem bản đồ</Button>
+                  {!manual && Object.hasOwn(marks(frame.area), pinId) && (
+                    <Button onClick={() => track(pinId)}>Ghim {dest.label}</Button>
+                  )}
+                </div>
+              )}
+              {martial && (
+                <div className="world-row">
+                  <Button onClick={() => openPage('plan')}>Việc kế</Button>
+                  <Button onClick={() => openPage('realm')}>Võ cảnh</Button>
+                  {enabled(hero, 'classes') && <Button onClick={() => openPage('calling')}>Lớp</Button>}
+                  {enabled(hero, 'story') && <Button onClick={() => openPage('story')}>Theo đuổi</Button>}
+                  {enabled(hero, 'story') && hero.journey?.heritage && (
+                    <Button onClick={() => openPage('memories')}>Hồi tưởng</Button>
+                  )}
+                  {enabled(hero, 'auto') && <Button onClick={() => openPage('hunt')}>Tự săn</Button>}
+                  {enabled(hero, 'pets') && <Button onClick={() => openPage('stable')}>Thú</Button>}
+                </div>
+              )}
+            </>
           }
         />
       );
-    if (page === 'party')
+    if (page === 'party') {
+      const member = team?.members.find((m) => m.id === tab);
+      const present =
+        member && member.online !== false && member.area === frame.area && actors.find((a) => a.id === tab);
       return (
         <>
           {!duel && !run && (
             <Party
+              selected={tab}
               team={team}
               hero={hero}
               self={self}
@@ -460,12 +535,26 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
               {ways}
             </Party>
           )}
-          {(duel || run) && ways}
+          {(duel || run) && (
+            <>
+              {tab && (
+                <p>
+                  {member
+                    ? member.name + ' · ' + (present ? present.hp + ' / ' + present.max + ' HP' : 'Chưa cập nhật')
+                    : 'Người này đã rời nhóm.'}
+                </p>
+              )}
+              {ways}
+            </>
+          )}
         </>
       );
+    }
     if (page === 'map')
       return (
         <MapPanel
+          folded={folded}
+          fold={() => fold(!folded)}
           open={openPage}
           {...fields}
           goal={pinId}
@@ -483,7 +572,14 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
     if (page === 'help')
       return (
         <>
-          <p>Thế giới vẫn tiếp diễn khi mở trình đơn.</p>
+          <p>Thế giới vẫn tiếp diễn khi mở trình đơn. {frame.online} người đang chơi.</p>
+          <div className="world-row">
+            <Button aria-pressed={!game.mute} onClick={() => hot.current('mute')}>
+              Âm thanh · {game.mute ? 'Tắt' : 'Bật'}
+            </Button>
+            <Button onClick={() => openPage('skills')}>Võ kỹ</Button>
+            <Button onClick={() => openPage('stats')}>Chỉ số</Button>
+          </div>
           <div className="world-row">
             <Button onClick={() => panel('map')}>Bản đồ</Button>
             <Button onClick={() => panel('forge')}>{v('Kiếm phổ')}</Button>
@@ -524,6 +620,8 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
         data-touch={touch}
         data-pad={pad ?? undefined}
         data-warning={warning}
+        data-danger={!!alert || undefined}
+        data-folded={folded || undefined}
         data-boss={(strong && hero?.journey?.active) || undefined}
       >
         {lost ? (
@@ -581,47 +679,44 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
               tabIndex={-1}
               onMouseDown={(e) => e.preventDefault()}
             >
-              <div className="hud__top">
-                {trying && (
-                  <div className="hud__status">
-                    <section className="wave">
-                      <p className="wave__title display">Đánh thử</p>
-                      <p className="wave__detail">
-                        <span>{craftsmen[choice!.calling!].name} · Đỡ khi vòng đỏ khép lại</span>
-                      </p>
-                    </section>
-                  </div>
-                )}
-                <div className="hud__status" hidden={trying}>
-                  <section className="wave">
-                    <p className="wave__title display">
-                      {practice
-                        ? v(practice.scene?.title ?? lessons[practice.step])
-                        : duel
-                          ? duel.war
-                            ? 'Giữ đèn'
-                            : 'Tỉ thí'
-                          : run
-                            ? expeditions[run.kind].name
-                            : frame.area === 'shore'
-                              ? 'Bến Đèn'
-                              : 'Băng Hồ'}
-                    </p>
-                    <ol className="wave__marks" aria-label={v(martial?.title ?? 'Cấp ' + rank)}>
-                      {(martial ? (martial.final ? [0] : [0, 1, 2]) : thresholds).map((t, i) => (
-                        <li
-                          key={t}
-                          className={
-                            'wave__mark wave__mark--' +
-                            (martial?.waiting || martial?.final || i < (martial?.phase ?? rank - 1)
-                              ? 'done'
-                              : i === (martial?.phase ?? rank - 1)
-                                ? 'now'
-                                : 'ahead')
-                          }
-                        />
-                      ))}
-                    </ol>
+              <Readout {...fields} offline={offline} loss={loss} open={trying ? undefined : () => panel('journal')} />
+              <Commands
+                {...fields}
+                touch={touch}
+                trying={trying}
+                invite={hero.journey?.wallet?.deal ? 'Trao tay' : team?.invite ? 'Có lời mời' : undefined}
+                mute={game.mute}
+                act={(k) => {
+                  if (k === 'mute') hot.current(k);
+                  else if (k === 'help' || k === 'forge' || k === 'party' || k === 'map') panel(k);
+                  else game.input.press(k);
+                }}
+              />
+              {!trying && (
+                <Companions {...fields} actors={actors} team={team} ping={ping} open={(id) => openPage('party', id)} />
+              )}
+              {trying ? (
+                <div className="hub-lesson">{craftsmen[choice!.calling!].name} · Đỡ khi vòng đỏ khép lại</div>
+              ) : (
+                <>
+                  <nav className="quick hub-map" aria-label="Định hướng">
+                    <button aria-label="Bản đồ" onClick={() => panel('map')}>
+                      <span className="wave__title">
+                        {practice
+                          ? v(practice.scene?.title ?? lessons[practice.step])
+                          : duel
+                            ? duel.war
+                              ? 'Giữ đèn'
+                              : 'Tỉ thí'
+                            : run
+                              ? expeditions[run.kind].name
+                              : (placeName ?? (frame.area === 'shore' ? 'Bến Đèn' : 'Băng Hồ'))}{' '}
+                        <Mark of="full" />
+                      </span>
+                      {!folded && <Compass {...fields} actors={actors} dest={dest} ping={ping} team={team} />}
+                    </button>
+                  </nav>
+                  <div className="hud__status hub-goal">
                     {practice ? (
                       <button className="wave__detail world-track" onClick={() => send('study:stop')}>
                         <span>{practice.left} giây</span>
@@ -677,25 +772,6 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
                         </button>
                       )
                     )}
-                  </section>
-                  <section className="rank">
-                    <p className="rank__title">
-                      <button
-                        className="rank__name display"
-                        title="Nhân vật"
-                        aria-label={'Nhân vật · ' + hero.name + (martial ? ' · ' + v(martial.title) : '')}
-                        onClick={() => panel('journal')}
-                      >
-                        {hero.name}
-                      </button>
-                      <span className="rank__meaning display-italic">{v(martial?.name ?? 'Cấp ' + rank)}</span>
-                    </p>
-                    <Meter
-                      label={martial ? 'Tu vi' : 'Kinh nghiệm'}
-                      className="meter--thin"
-                      value={martial?.ratio ?? xp}
-                      text={martial?.meter ?? xpText(hero.xp) + ' XP'}
-                    />
                     <p className="rank__goal">
                       {practice?.demo || practice?.scene
                         ? practice.scene
@@ -709,240 +785,108 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
                             : practice.step === 1
                               ? 'Lướt sát nhịp cuối'
                               : 'Đỡ sát nhịp cuối'
-                        : duel
-                          ? duel.respawn
-                            ? 'Hồi sinh sau ' + duel.respawn + ' giây'
-                            : duel.protection
-                              ? 'Bảo hộ · ' + duel.protection + ' giây'
-                              : 'Bên ' + (duel.side + 1) + ' · ' + duel.score.join(' – ')
-                          : frame.challenge?.from
-                            ? 'Có lời mời tỉ thí'
-                            : run
-                              ? self.hp
-                                ? run.shield
-                                  ? 'Phá thế · ' + run.alive + ' người'
-                                  : 'Tấn công · ' + run.alive + ' người'
-                                : 'Đã gục · Chờ đồng đội'
-                              : waiting && !frame.combat
-                                ? 'Thạch Vệ · ' + wardenStatus(frame.warden)
-                                : campWait && !frame.combat && !gate
-                                  ? 'Bãi hồi sau khoảng ' + campWait + ' giây'
-                                  : frame.ward
-                                    ? 'Trấn Lộ · ' +
-                                      Math.ceil(frame.ward.left / HZ) +
-                                      ' giây · ' +
-                                      Math.ceil(distance(self, frame.ward)) +
-                                      ' m'
-                                    : (frame.petHint ?? v(task))}
+                          : duel
+                            ? duel.respawn
+                              ? 'Hồi sinh sau ' + duel.respawn + ' giây'
+                              : duel.protection
+                                ? 'Bảo hộ · ' + duel.protection + ' giây'
+                                : 'Bên ' + (duel.side + 1) + ' · ' + duel.score.join(' – ')
+                            : frame.challenge?.from
+                              ? 'Có lời mời tỉ thí'
+                              : run
+                                ? self.hp
+                                  ? run.shield
+                                    ? 'Phá thế · ' + run.alive + ' người'
+                                    : 'Tấn công · ' + run.alive + ' người'
+                                  : 'Đã gục · Chờ đồng đội'
+                                : waiting && !frame.combat
+                                  ? 'Thạch Vệ · ' + wardenStatus(frame.warden)
+                                  : campWait && !frame.combat && !gate
+                                    ? 'Bãi hồi sau khoảng ' + campWait + ' giây'
+                                    : frame.ward
+                                      ? 'Trấn Lộ · ' +
+                                        Math.ceil(frame.ward.left / HZ) +
+                                        ' giây · ' +
+                                        Math.ceil(distance(self, frame.ward)) +
+                                        ' m'
+                                      : manual && !trip
+                                        ? 'Đã ghim'
+                                        : (frame.petHint ?? v(task))}
                     </p>
-                    <p className="rank__power">
-                      {xpText(hero.ash)} tro{'\u2003·\u2003'}
-                      {xpText(hero.seals)} ấn
-                    </p>
-                  </section>
-                </div>
-                {!trying && guardian && (
-                  <section className="boss">
-                    <h2 className="boss__name display">{duel ? guardian.name : (run?.boss ?? 'Thạch Vệ')}</h2>
-                    <div className="boss__health">
-                      <Meter
-                        label={duel ? guardian.name : (run?.boss ?? 'Thạch Vệ')}
-                        className="meter--boss"
-                        value={guardian.hp / guardian.max}
-                        text={String(guardian.hp)}
-                        trail
-                      />
+                  </div>
+                </>
+              )}
+              {!trying && guardian && !gate && (
+                <section className="boss" data-short={!run && !duel && guardian.kind !== 'warden'}>
+                  {foes.map((a) => (
+                    <div key={a.id} className="hub-foe" data-id={a.id}>
+                      <h2 className="boss__name">{a.name}</h2>
+                      <Meter label={a.name} className="meter--boss" value={a.hp / a.max} text={String(a.hp)} trail />
                     </div>
-                    <p className="boss__line">
-                      {duel
-                        ? duel.count
-                          ? 'Bắt đầu sau ' + duel.count + ' giây'
-                          : duel.war
-                            ? 'Giữ đèn · ' + duel.score.join(' – ')
-                            : v('Đỡ khi đường kiếm khép lại')
-                        : run
-                          ? v(run.hint)
+                  ))}
+                  <p className="boss__line">
+                    {duel
+                      ? duel.count
+                        ? 'Bắt đầu sau ' + duel.count + ' giây'
+                        : duel.war
+                          ? 'Giữ đèn · ' + duel.score.join(' – ')
+                          : v('Đỡ khi đường kiếm khép lại')
+                      : run
+                        ? v(run.hint)
+                        : guardian.kind !== 'warden'
+                          ? null
                           : challenge && !challenge.joined
                             ? wardenStatus(challenge)
                             : challenge?.untouched
                               ? 'Chưa trúng đòn · Đỡ hoặc lướt'
                               : 'Đỡ nhát quét hoặc lướt ra sau lưng'}
-                    </p>
-                  </section>
-                )}
-                {gate && (
-                  <section className="boss">
-                    <h2 className="boss__name display">Quỷ Môn</h2>
-                    {frame.gate.phase === 'fight' && (
-                      <div className="boss__health">
-                        <Meter
-                          label="Quỷ Môn"
-                          className="meter--boss"
-                          value={frame.gate.hp / frame.gate.max}
-                          text={String(frame.gate.hp)}
-                          trail
-                        />
-                      </div>
-                    )}
-                    <p className="boss__line">
-                      {gateText(frame)}
-                      {frame.gate.phase === 'fight' && (
-                        <>
-                          {` · Ấn ${frame.gate.layer}/3 · `}
-                          {frame.gate.open ? 'Mở' : 'Khóa ' + frame.gate.cracks + '/4'}
-                          {' · '}
-                          {frame.gate.creditLeft === 0
-                            ? 'Hết hạn'
-                            : frame.gate.recorded && <Mark of="done" says="Đã ghi" />}
-                          {frame.gate.creditLeft === 0 ? ' ' : frame.gate.recorded ? ' Công ' : 'Công '}
-                          {Math.min(3, frame.gate.credit)}/3
-                        </>
-                      )}
-                    </p>
-                  </section>
-                )}
-                <nav className="quick" aria-label="Điều khiển">
-                  <div className="quick__row">
-                    {!practice && (
-                      <AutoSlashToggle vi={v('Tự chém')} on={frame.auto} onToggle={() => game.input.press('toggleAuto')} />
-                    )}
-                    <button
-                      className="tool"
-                      aria-label="Âm thanh"
-                      title="Âm thanh (M)"
-                      aria-pressed={!game.mute}
-                      onClick={() => hot.current('mute')}
-                    >
-                      <Icon name={game.mute ? 'silence' : 'sound'} />
-                    </button>
-                    <button
-                      className="tool"
-                      aria-label="Trình đơn"
-                      title="Trình đơn (Esc)"
-                      hidden={trying}
-                      onClick={() => panel('help')}
-                    >
-                      <Icon name="settings" />
-                    </button>
-                  </div>
-                  <div className="quick__row" hidden={trying}>
-                    <button className="tool" title={v('Kiếm phổ')} aria-label={v('Kiếm phổ')} onClick={() => panel('forge')}>
-                      <Icon name={blow} />
-                    </button>
-                    <button className="tool" title="Bản đồ" aria-label="Bản đồ" onClick={() => panel('map')}>
-                      <Icon name="map" />
-                    </button>
-                    <button
-                      className="tool"
-                      title="Đồng hành"
-                      aria-label="Đồng hành"
-                      aria-pressed={!!team?.invite}
-                      onClick={() => panel('party')}
-                    >
-                      <Icon name="party" />
-                    </button>
-                  </div>
-                  <button className="world-count" hidden={trying} onClick={() => panel('party')}>
-                    {hero.journey?.wallet?.deal ? 'Trao tay' : team?.invite ? 'Có lời mời' : frame.online + ' người'}
-                    {team && team.members.length > 1 ? ' · Đội ' + team.members.length + '/4' : ''}
-                  </button>
-                </nav>
-                {notice && !modal && (
-                  <div className="notes" key={notice.text} role={notice.refused ? 'alert' : 'status'}>
-                    <div className="note" style={{ animationDuration: notice.refused ? '6s' : '3.5s' }}>
-                      <span className={'note__sub' + (notice.refused ? ' world-alert' : '')}>{notice.text}</span>
-                    </div>
-                  </div>
-                )}
-              </div>
-              <div className="hud__bottom">
-                <section className="vitals">
-                  <HealthBar hp={self.hp} max={self.max} />
-                  {duel ? (
-                    <div className="souls">
+                  </p>
+                </section>
+              )}
+              {gate && (
+                <section className="boss hub-gate">
+                  <h2 className="boss__name display">Quỷ Môn</h2>
+                  {frame.gate.phase === 'fight' && (
+                    <div className="boss__health">
                       <Meter
-                        label={v('Phi kiếm')}
-                        className="meter--souls"
-                        value={volleyReady(frame)}
-                        text={v(familyName[duel.blade])}
+                        label="Quỷ Môn"
+                        className="meter--boss"
+                        value={frame.gate.hp / frame.gate.max}
+                        text={String(frame.gate.hp)}
+                        trail
                       />
-                      <span>{v(familyName[duel.blade])}</span>
-                      <span />
-                      <span>{frame.cast ? Math.ceil(frame.cast / HZ) + ' giây' : 'Sẵn sàng'}</span>
                     </div>
-                  ) : (
-                    <>
-                      <div className="souls">
-                        <Meter
-                          label="Hồn"
-                          className="meter--souls"
-                          value={frame.souls >= 48 ? 1 : (frame.souls % 12) / 12}
-                          text={frame.souls + ' hồn'}
-                        />
-                        <span>
-                          {frame.souls} {frame.souls < 48 && '/ ' + (Math.floor(frame.souls / 12) + 1) * 12} hồn
-                        </span>
-                        <span />
-                        <span>
-                          {frame.held
-                            ? 'Luyện đỡ'
-                            : frame.still
-                              ? 'Tĩnh Thủy'
-                              : frame.guard
-                                ? 'Focus'
-                                : (martial?.meter ?? xpText(hero.xp) + (next ? ' / ' + xpText(next) : '') + ' XP')}
-                        </span>
-                      </div>
-                      <SwordGauge label="Tư thế" value={(frame.poise ?? 100) / 100} />
-                    </>
                   )}
-                </section>
-                <section className="arsenal">
-                  {!touch && (
-                    <Ability label="Lướt" action="dash" pad="south" ready={dashReady(frame)} className="ability--dash" />
-                  )}
-                  <div className="fan">
-                    <FanRail ready={volleyReady(frame)} />
-                    <ol aria-label={v('Phi kiếm')}>
-                      {(duel ? [duel.blade] : practice ? (practice.scene?.pair ?? (['slash', 'crush'] as const)) : current(hero).pair).map(
-                        (family, i) => (
-                          <Slot
-                            key={family}
-                            index={i + 2}
-                            answers={false}
-                            blade={{
-                              archetype: family,
-                              tier: bladeTier(frame.souls, i),
-                              id: i,
-                              phase: 'orbit',
-                            }}
-                            mark={
-                              calling === 'sword'
-                                ? undefined
-                                : { glyph: <SystemGlyph calling={calling} family={family} />, name: v(familyName[family]) }
-                            }
-                          />
-                        ),
-                      )}
-                    </ol>
-                    {!touch && (
-                      <div className="formation">
-                        <ActionHint action="slash" pad="west" />
-                        {v('Chém')} / Đỡ
-                      </div>
+                  <p className="boss__line">
+                    {gateText(frame)}
+                    {frame.gate.phase === 'fight' && (
+                      <>
+                        {` · Ấn ${frame.gate.layer}/3 · `}
+                        {frame.gate.open ? 'Mở' : 'Phá khóa ' + frame.gate.cracks + '/4'}
+                        {' · '}
+                        {frame.gate.creditLeft === 0
+                          ? 'Hết hạn'
+                          : frame.gate.recorded && <Mark of="done" says="Đã ghi" />}
+                        {frame.gate.creditLeft === 0 ? ' ' : frame.gate.recorded ? ' Công ' : 'Công '}
+                        {Math.min(3, frame.gate.credit)}/3
+                      </>
                     )}
-                  </div>
-                  {!touch && (
-                    <Ability
-                      label={v('Phi kiếm')}
-                      action="volley"
-                      pad="r1"
-                      ready={volleyReady(frame)}
-                      className="ability--volley"
-                    />
-                  )}
+                  </p>
                 </section>
-              </div>
+              )}
+              {alert && !modal && (
+                <div className="hub-alert" role="status">
+                  <Mark of="full" />
+                  {alert}
+                </div>
+              )}
+              {notice && !modal && (
+                <div className="notes" key={notice.text} role={notice.refused ? 'alert' : 'status'}>
+                  <div className="note" style={{ animationDuration: notice.refused ? '6s' : '3.5s' }}>
+                    <span className={'note__sub' + (notice.refused ? ' world-alert' : '')}>{notice.text}</span>
+                  </div>
+                </div>
+              )}
               {trying && (
                 <div className="world-actions">
                   <button className="button display" onClick={stage}>
@@ -973,21 +917,30 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
                       Bản đồ
                     </TouchButton>
                   )}
-                  <TouchButton icon={blow} className="thumb--slash" onPress={() => game.input.press('slash')}>
+                  <TouchButton
+                    icon={blow}
+                    glyph={<HubGlyph name={blow} />}
+                    className="thumb--slash"
+                    onPress={() => game.input.press('slash')}
+                  >
                     {v('Chém')}
                   </TouchButton>
                   <TouchButton
                     icon={cast}
+                    glyph={<HubGlyph name={cast} />}
                     className="thumb--volley"
                     ready={volleyReady(frame)}
+                    crest={<Countdown ticks={frame.cast} />}
                     onPress={() => game.input.press('volley')}
                   >
                     {v('Phi kiếm')}
                   </TouchButton>
                   <TouchButton
                     icon="dash"
+                    glyph={<HubGlyph name="dash" />}
                     className="thumb--dash"
                     ready={dashReady(frame)}
+                    crest={<Countdown ticks={frame.dash} />}
                     onPress={() => game.input.press('dash')}
                   >
                     Lướt
@@ -1012,6 +965,21 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
                   title={v({ ...titles, map: frame.area === 'shore' ? 'Bến Đèn' : 'Băng Hồ' }[pages.at(-1)!.page])}
                   at={pages.at(-1)}
                   close={back}
+                  shift={game.shiftForSheet}
+                  wide={['skills', 'traits', 'stats'].includes(pages.at(-1)!.page)}
+                  left={!!atStone && ['near', 'calling', 'realm'].includes(pages.at(-1)!.page)}
+                  safety={
+                    <>
+                      <Readout {...fields} offline={offline} loss={loss} sheet />
+                      {alert && (
+                        <div className="hub-alert" role="status">
+                          <Mark of="full" />
+                          {alert}
+                        </div>
+                      )}
+                    </>
+                  }
+                  resume={() => panel('')}
                 >
                   {/* The open page comes first, so whoever looks for the first of something finds it there. */}
                   {pages

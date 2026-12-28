@@ -1,3 +1,4 @@
+import { SOLID } from '../ui/panels';
 import * as T from 'three';
 import { heritage } from '../world/heritage';
 import { ringCenter, ringRadius } from '../world/versus';
@@ -198,21 +199,33 @@ export class WorldView {
       throw e;
     }
   }
+  private inset = 0;
+  /** Keep the player in the middle of the uncovered scene without changing the field of view. */
+  setSheetOffset(px: number) {
+    if (this.inset === px) return;
+    this.inset = px;
+    this.measured = 0;
+    this.frameCamera();
+  }
   private resize() {
     this.measured = 0;
     this.w = this.host.clientWidth;
     this.h = this.host.clientHeight;
+    this.frameCamera();
+    this.canvas.setSize(this.w, this.h, false);
+    this.resolution();
+  }
+  private frameCamera() {
     // Keep the feet and attack tells above the raised touch HUD on short phones.
     // Offset the frustum so projection, water reflections and labels still agree.
     const lift =
       this.w < this.h && matchMedia('(pointer: coarse)').matches ? T.MathUtils.clamp((742 - this.h) * 0.28, 0, 56) : 0;
-    if (lift && this.w > 0) this.camera.setViewOffset(this.w, this.h, 0, lift, this.w, this.h);
+    if ((lift || this.inset) && this.w > 0 && this.h > 0)
+      this.camera.setViewOffset(this.w, this.h, this.inset, lift, this.w, this.h);
     else {
       this.camera.aspect = this.w / Math.max(this.h, 1);
       this.camera.clearViewOffset();
     }
-    this.canvas.setSize(this.w, this.h, false);
-    this.resolution();
   }
   watchContext(signal: AbortSignal, change: (lost: boolean) => void) {
     const surface = this.canvas.domElement;
@@ -706,10 +719,10 @@ export class WorldView {
     if (link.staged) return;
     if (!this.measured || time - this.measured > 0.35) {
       this.measured = time;
-      const controls = this.host.parentElement?.querySelectorAll<HTMLElement>(
-        '.hud__status,.quick,.vitals,.arsenal,.world-actions,.boss,.touch__buttons,.stick__base',
-      );
-      this.guards = Array.from(controls ?? [], (node) => node.getBoundingClientRect());
+      const controls = this.host.parentElement?.querySelectorAll<HTMLElement>(SOLID);
+      this.guards = Array.from(controls ?? [])
+        .filter((node) => !node.closest('[inert]'))
+        .map((node) => node.getBoundingClientRect());
     }
     this.occupied = this.guards.slice();
     const [cx, cy] = this.project(p, 2.2);

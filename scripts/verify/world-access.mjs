@@ -490,7 +490,7 @@ function covering() {
     }
   };
   const parts =
-    '.hud__status, .boss, .quick, .note, .vitals, .fan ol, .world-actions button, .touch__buttons, .rotate-tip';
+    '.hud__status, .boss, .quick, .note, .vitals, .hub-tools, .hub-team, .hub-keys, .hub-alert, .world-actions button, .touch__buttons, .rotate-tip';
   const clashes = () => {
     const all = [...document.querySelectorAll('.world :is(' + parts + ')')].map((e) => [
       e.className.split(' ')[0] || e.tagName,

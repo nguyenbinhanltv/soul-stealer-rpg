@@ -1,0 +1,55 @@
+import { equippedArt, wardReach } from '../world/arts';
+import type { Hero } from '../world/build';
+import { HZ, type Frame, type Pose } from '../world/protocol';
+import { distance, type Point } from '../world/shore';
+import { threatened } from '../world/telegraph';
+
+export function hostile(a: Pose, f: Frame) {
+  return a.kind === 'ronin' ? !!f.duel?.opponents.includes(a.id) : a.kind !== 'dummy';
+}
+
+/** This is an indication of danger, never a promise of a hit. Only wisp missiles have a target in the protocol. */
+export function incoming(actors: Pose[], f: Frame, self: Pose) {
+  return actors.some(
+    (a) => a.hp > 0 && a.warn > f.tick && hostile(a, f) && threatened(a, self, !!f.aimed?.includes(a.id)),
+  );
+}
+
+export function response(hero: Hero, f: Frame, p: Point) {
+  const art = equippedArt(hero)?.art;
+  if (f.turn && art === 'body') return 'Tá Lực';
+  if (f.chase && art === 'breath') return 'Đáp trả';
+  if (f.ward && art === 'ward' && distance(f.ward, p) <= wardReach) return 'Trấn Lộ';
+  return f.held ? 'Luyện đỡ' : f.still ? 'Tĩnh Thủy' : f.guard ? 'Đỡ' : '';
+}
+
+/** A nearby foe is a reference, not a lock-on. Keep its identity through reordering and small distance changes.
+ * Encounter mobs have stable m<number> ids in spawn order. Never reuse the shared shield as individual HP. */
+export function targets(actors: Pose[], f: Frame, self: Pose, previous?: string) {
+  const foes = actors.filter((a) => hostile(a, f) && a.hp > 0);
+  if (f.run) return foes.sort((a, b) => Number(a.id.slice(1)) - Number(b.id.slice(1)));
+  const boss = foes.find((a) => a.kind === 'warden' && distance(a, self) < 24);
+  if (boss) return [boss];
+  if (!f.combat && !f.duel) return [];
+  const near = foes.filter((a) => a.kind !== 'gate' && (f.duel ? a.kind === 'ronin' : distance(a, self) < 18));
+  const score = (a: Pose) => distance(a, self) - (a.id === previous ? 2 : 0);
+  near.sort((a, b) => score(a) - score(b) || a.id.localeCompare(b.id));
+  return near.slice(0, 1);
+}
+
+/** Server-confirmed hits survive a sheet transition. Spending HP on a loadout or reconnecting isn't a blow. */
+export type Injury = { amount: number; until: number };
+export function injury(f: Frame, previous?: Injury): Injury | undefined {
+  const amount = f.events.reduce(
+    (sum, e) => (e.type === 'hit' && e.hurt && !e.remote ? sum + (e.amount ?? 0) : sum),
+    0,
+  );
+  if (amount > 0) return { amount, until: f.tick + Math.round(1.6 * HZ) };
+  return previous && f.tick < previous.until ? previous : undefined;
+}
+
+/** Project to the edge of the little map when the destination is outside its field. */
+export function bearing(from: Point, to: Point, radius = 29) {
+  const k = Math.min(1, radius / (distance(from, to) || 1));
+  return { x: (to.x - from.x) * k, z: (to.z - from.z) * k };
+}
