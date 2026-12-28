@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import type { Frame } from '../../world/protocol';
 import { Button } from './Button';
 
@@ -15,25 +16,40 @@ interface ConfirmProps {
   onCancel(): void;
 }
 
-/** Asks before something is spent, changed or lost. The price and both answers come into view together. */
-export function Confirm({ label, cancel = 'Quay lại', children, busy = false, onConfirm, onCancel }: ConfirmProps) {
-  const box = useRef<HTMLDivElement>(null);
+/** The place under the list of a sheet, where its question stands. */
+export const Foot = createContext<HTMLElement | null>(null);
+
+/**
+ * Asks before something is spent, changed or lost. The price and both answers stand at the foot of the sheet, where
+ * nothing scrolls them away. What they are about stays in the list, with a gap where its button was.
+ */
+export function Confirm({
+  label,
+  cancel = 'Quay lại',
+  children,
+  busy = false,
+  onConfirm,
+  onCancel,
+}: ConfirmProps) {
+  const foot = useContext(Foot);
+  const gap = useRef<HTMLSpanElement>(null);
   const safe = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     // The button that asked is gone, and the keyboard goes on from the answer that costs nothing.
     safe.current?.focus({ preventScroll: true });
+    // The list is shorter now, and again when a phone is turned. What is asked about is read above the gap.
     const show = () => {
-      box.current?.scrollIntoView({ block: 'nearest' });
-      safe.current?.scrollIntoView({ block: 'nearest' });
+      const at = gap.current;
+      (at?.closest('.world-recipe') ?? at?.previousElementSibling)?.scrollIntoView({ block: 'nearest' });
+      at?.scrollIntoView({ block: 'nearest' });
     };
     show();
-    // A phone that is turned meanwhile keeps the question in view.
     addEventListener('resize', show);
     return () => removeEventListener('resize', show);
   }, []);
-  return (
-    <div className="world-confirm" ref={box}>
-      {children}
+  const question = (
+    <div className="world-confirm">
+      <div className="world-confirm__price">{children}</div>
       <div className="world-row">
         <Button primary disabled={busy} onClick={onConfirm}>
           {busy ? 'Đang gửi…' : label}
@@ -43,6 +59,12 @@ export function Confirm({ label, cancel = 'Quay lại', children, busy = false, 
         </Button>
       </div>
     </div>
+  );
+  return (
+    <>
+      <span className="world-asked" ref={gap} />
+      {foot ? createPortal(question, foot) : question}
+    </>
   );
 }
 

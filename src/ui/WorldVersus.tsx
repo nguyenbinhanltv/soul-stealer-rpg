@@ -7,6 +7,7 @@ import { distance } from '../world/shore';
 import { Button } from './parts/Button';
 import { Choice } from './parts/Choice';
 import { Confirm, useAsk } from './parts/Confirm';
+import { atDock, ToDock } from './parts/Dock';
 import { serverNow } from '../net/world';
 import { useMediaQuery } from './hooks';
 import { Pager, useDirectory, useHall } from './WorldCommunity';
@@ -23,7 +24,8 @@ export function WorldVersus({ hero: h, self, frame: f, send, track, hall: v, bus
   const [tab, set] = useState(tabs.includes(first) ? first : tabs[0]),
     [family, choose] = useState<Family>('slash'),
     [delay, select] = useState('5');
-  const [asked, ask, sent] = useAsk(f, () => [d?.id, d?.rest, v?.war?.id], busy);
+  const here = atDock(f, self) && !f.combat && !f.dead;
+  const [asked, ask, sent] = useAsk(f, (id) => [d?.id, d?.rest, v?.war?.id, id === 'cancel' && here], busy);
   // Kept with the result only, to see later whether one way of playing has it harder.
   const device = useMediaQuery('(pointer: coarse)') ? ':touch' : ':desk';
   const now = serverNow();
@@ -53,7 +55,7 @@ export function WorldVersus({ hero: h, self, frame: f, send, track, hall: v, bus
     />
   );
   const order = (label: string, cmd: string) => (
-    <Button disabled={busy} onClick={() => war(cmd)}>
+    <Button disabled={busy || !here} onClick={() => war(cmd)}>
       {label}
     </Button>
   );
@@ -177,6 +179,9 @@ export function WorldVersus({ hero: h, self, frame: f, send, track, hall: v, bus
               <p className="settings__label">
                 {g.name} · {g.flags} cờ
               </p>
+              {!here && (w ? now <= w.at + 90000 || q?.sub?.ready === false : staff && !g.closing) && (
+                <ToDock what="Hẹn giờ và giữ đèn" {...{ frame: f, track }} />
+              )}
               {w ? (
                 <>
                   <p>
@@ -221,7 +226,7 @@ export function WorldVersus({ hero: h, self, frame: f, send, track, hall: v, bus
                             <p>Hai bang mất lịch này cùng danh sách đã đăng ký.</p>
                           </Confirm>
                         ) : (
-                          <Button disabled={busy} onClick={() => ask('cancel')}>
+                          <Button disabled={busy || !here} onClick={() => ask('cancel')}>
                             Hủy lịch đấu
                           </Button>
                         ))}
@@ -240,7 +245,9 @@ export function WorldVersus({ hero: h, self, frame: f, send, track, hall: v, bus
                       ) : (
                         <>
                           {blade}
-                          <Button onClick={() => send('vs:sub:' + family + device)}>Đứng chờ thay người</Button>
+                          <Button disabled={!here} onClick={() => send('vs:sub:' + family + device)}>
+                            Đứng chờ thay người
+                          </Button>
                         </>
                       )}
                     </>
@@ -256,11 +263,15 @@ export function WorldVersus({ hero: h, self, frame: f, send, track, hall: v, bus
                       {q?.flag ? (
                         <Button onClick={() => send('vs:leave')}>Rút xác nhận</Button>
                       ) : (
-                        <Button onClick={() => send('vs:war:' + family + device)}>Sẵn sàng giữ đèn</Button>
+                        <Button disabled={!here} onClick={() => send('vs:war:' + family + device)}>
+                          Sẵn sàng giữ đèn
+                        </Button>
                       )}
                     </>
                   )}
                 </>
+              ) : g.closing ? (
+                <p className="world-unmet">Bang đang chờ giải tán nên không hẹn được trận mới.</p>
               ) : staff ? (
                 <>
                   <p>Hẹn sau</p>
@@ -275,7 +286,7 @@ export function WorldVersus({ hero: h, self, frame: f, send, track, hall: v, bus
                   {v.directory
                     .filter((a) => a.id !== g.id && !a.closed)
                     .map((a) => (
-                      <Button key={a.id} disabled={busy} onClick={() => war('invite:' + a.id + ':' + delay)}>
+                      <Button key={a.id} disabled={busy || !here} onClick={() => war('invite:' + a.id + ':' + delay)}>
                         Hẹn {a.name}
                       </Button>
                     ))}

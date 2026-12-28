@@ -283,6 +283,10 @@
   max-width: 100%;
   overflow-wrap: anywhere;
 }
+/* A boss marks the ground he is about to hit, and it has to be seen under what the party says. */
+.world[data-boss] .note {
+  background: none;
+}
 .world-panel .choice__option:disabled {
   color: var(--text-soft);
   opacity: 0.78;
@@ -522,6 +526,10 @@
     bottom: auto;
     max-width: 42%;
   }
+  /* Below what is told of a boss. */
+  .world[data-touch='true'] .hud:has(.boss) .world-actions {
+    top: calc(var(--top) + 186px);
+  }
   .world .rank__title {
     flex-wrap: nowrap;
     gap: 6px;
@@ -601,13 +609,39 @@
   pointer-events: auto;
 }
 
+/* The question stands under the list, which gives it the room. Its answers show whatever its price has to say. */
+.world-foot {
+  grid-column: 1 / -1;
+}
+.world-foot:empty {
+  display: none;
+}
 .world-confirm {
   display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
   gap: 8px;
+  max-height: 62dvh;
+}
+.world-confirm__price {
+  display: grid;
+  gap: 8px;
+  overflow-y: auto;
+}
+.world-confirm__price:empty {
+  display: none;
 }
 .world-confirm p {
   color: var(--text-soft);
   line-height: 1.65;
+}
+/* As high as the button that asked, so nothing under it moves. At the end of a page nothing is there to move, but the
+   pages under this one, which are kept hidden in the same list. */
+.world-asked {
+  display: block;
+  min-height: 44px;
+}
+.settings__part > .world-asked:not(:has(~ :not([style*='display: none']))) {
+  min-height: 0;
 }
 .world-panel .button:disabled {
   opacity: 0.6;

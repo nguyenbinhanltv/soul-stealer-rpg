@@ -16,15 +16,16 @@ import {
 } from '../world/market';
 import { firstLook, parseLook, saleRead, type Shelf } from '../world/pages';
 import { lot, stock } from '../world/workshop';
-import { distance, origin } from '../world/shore';
 import { xpText as money } from '../world/progression';
 import { Button } from './parts/Button';
 import { Choice } from './parts/Choice';
 import { Confirm, useAsk } from './parts/Confirm';
+import { atDock, ToDock } from './parts/Dock';
 import { Opening } from './parts/Opening';
 import { recall, remember } from './remember';
 import { Pager } from './WorldCommunity';
 import { ParcelQuestion } from './WorldParcel';
+import { pressing } from './pending';
 import type { AdventureProps } from './WorldAdventure';
 
 const summary = (o: Offer) =>
@@ -45,7 +46,8 @@ export const lastShelf = () => {
   const kept = recall('shelf');
   return kept && parseLook(firstLook, 'sales:' + kept + ':0') ? 'read:sales:' + kept + ':0' : 'read';
 };
-export function WorldMarket({ hero: h, frame, self, hall: v, send, track, open, busy, tab: first }: AdventureProps) {
+export function WorldMarket(props: AdventureProps) {
+  const { hero: h, frame, self, hall: v, send, track, open, busy, sending, tab: first } = props;
   const w = h.journey!.wallet!,
     b = h.journey!.bench;
   const request = (cmd: string) => send('hall:' + cmd),
@@ -57,6 +59,7 @@ export function WorldMarket({ hero: h, frame, self, hall: v, send, track, open, 
     sent();
     request('market:' + cmd);
   };
+  const own = pressing(send, sending, 'hall:market:');
   const market = v?.market,
     d = w.deal ? market?.mine : undefined,
     // An invitation is not in the wallet, so that nobody is held up by one they have not answered.
@@ -68,7 +71,7 @@ export function WorldMarket({ hero: h, frame, self, hall: v, send, track, open, 
     [gift, pay] = useState('10'),
     [bids, raise] = useState<Typed>({}),
     [format, mode] = useState('buy');
-  const live = frame.area === 'shore' && distance(self, origin) < 14;
+  const live = atDock(frame, self);
   // Leaving the dock or a changed lot ends what the first tap agreed to, as a fight does.
   const [confirm, setConfirm, sent] = useAsk(frame, (id) => [live, !!market && stands(id, market)], busy);
   useEffect(() => {
@@ -154,7 +157,8 @@ export function WorldMarket({ hero: h, frame, self, hall: v, send, track, open, 
   const lotRow = (l: SaleView) => {
     const own = l.seller.id === self.id,
       min = l.bid ? minimum(l) : l.price,
-      bid = bidFor(bids, l, min);
+      bid = bidFor(bids, l, min),
+      goods = l.n + ' ' + stock[l.good] + ' · ';
     return (
       <div key={l.id} className="world-recipe">
         <p>
@@ -168,13 +172,17 @@ export function WorldMarket({ hero: h, frame, self, hall: v, send, track, open, 
           {l.leading ? ' · Đang dẫn' : own && l.bid ? ' · Có người đặt' : ''}
         </p>
         {own
-          ? !l.bid && agree('cancel:' + l.id, 'Hủy tin', 'Hàng về lại kho. Phí đăng không hoàn.')
+          ? !l.bid && agree('cancel:' + l.id, 'Hủy tin', goods + 'Hàng về lại kho. Phí đăng không hoàn.')
           : !reason &&
             live &&
             (l.format === 'buy' ? (
               afford(
                 l.price,
-                agree('buy:' + l.id + ':' + l.revision, 'Mua cả lô · ' + money(l.price) + ' đồng', spend(l.price)),
+                agree(
+                  'buy:' + l.id + ':' + l.revision,
+                  'Mua cả lô · ' + money(l.price) + ' đồng',
+                  goods + spend(l.price),
+                ),
               )
             ) : (
               <>
@@ -188,7 +196,7 @@ export function WorldMarket({ hero: h, frame, self, hall: v, send, track, open, 
                     agree(
                       ['bid', l.id, l.revision, +bid].join(':'),
                       'Đặt ' + money(+bid) + ' đồng',
-                      'Giữ ' + money(+bid) + ' đồng tới khi hết giờ. Ai trả cao hơn thì bạn được hoàn đủ.',
+                      goods + 'Giữ ' + money(+bid) + ' đồng tới khi hết giờ. Ai trả cao hơn thì bạn được hoàn đủ.',
                     ),
                   )}
               </>
@@ -222,16 +230,11 @@ export function WorldMarket({ hero: h, frame, self, hall: v, send, track, open, 
             <Button primary disabled={busy} onClick={() => act('trade:accept:' + offer.id + ':' + offer.revision)}>
               Nhận lời trao đổi
             </Button>
-            <Button onClick={() => act('trade:cancel:' + offer.id)}>Từ chối</Button>
+            <Button {...own('trade:cancel:' + offer.id)}>Từ chối</Button>
           </div>
         </>
       )}
-      {!live && (
-        <div className="world-row">
-          <p className="world-unmet">Mua bán tại Bến Đèn.</p>
-          <Button onClick={() => track(frame.area === 'shore' ? 'dock' : 'ferry')}>Chỉ đường về bến</Button>
-        </div>
-      )}
+      {!live && !frame.combat && !frame.dead && <ToDock what="Mua bán" {...{ frame, track }} />}
       {tab === 'Đơn thợ' && (
         <>
           <p>
@@ -393,7 +396,7 @@ export function WorldMarket({ hero: h, frame, self, hall: v, send, track, open, 
             <p>Đứng cách nhau tối đa 5 m tại Bến Đèn. Mỗi bên đưa tối đa 6 loại hàng. Chỉ một bên được đưa đồng.</p>
             {!market.members.length && <p>Chưa có ai đủ gần để trao đổi.</p>}
             {market.members.map((p) => (
-              <Button key={p.id} onClick={() => act('trade:start:' + p.id)}>
+              <Button key={p.id} {...own('trade:start:' + p.id)}>
                 Trao đổi · {p.name} · {p.id.slice(0, 4)}
               </Button>
             ))}
@@ -409,7 +412,7 @@ export function WorldMarket({ hero: h, frame, self, hall: v, send, track, open, 
               <div className="world-recipe" key={i}>
                 <p>{['Đá viền bục kỷ vật', 'Sen bên thuyền', 'Yên đỏ trên ngựa và hươu', 'Cờ hạc ở Bến Đèn'][i]}</p>
                 {w.cosmetics.includes(i) ? (
-                  <Button onClick={() => act((worn ? 'hide:' : 'show:') + i)}>{(worn ? 'Cất ' : 'Dùng ') + name}</Button>
+                  <Button {...own((worn ? 'hide:' : 'show:') + i)}>{(worn ? 'Cất ' : 'Dùng ') + name}</Button>
                 ) : (
                   afford(cost, agree('style:' + i, name + ' · ' + money(cost) + ' đồng', spend(cost)))
                 )}

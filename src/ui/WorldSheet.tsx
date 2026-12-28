@@ -1,5 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, type KeyboardEvent as Pressed, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as Pressed, type ReactNode } from 'react';
 import { Button } from './parts/Button';
+import { Foot } from './parts/Confirm';
 import { Menu } from './screens/Menu';
 import { exit } from './WorldEntry';
 
@@ -45,6 +46,7 @@ export function Sheet({
 }) {
   const ref = useRef<HTMLElement>(null),
     list = useRef<HTMLDivElement>(null);
+  const [foot, setFoot] = useState<HTMLElement | null>(null);
   const usable = open && !waiting;
   useLayoutEffect(() => {
     if (!usable) return;
@@ -99,8 +101,11 @@ export function Sheet({
             if (at && usable) at.top = e.currentTarget.scrollTop;
           }}
         >
-          <div className="settings__part">{children}</div>
+          <div className="settings__part">
+            <Foot value={foot}>{children}</Foot>
+          </div>
         </div>
+        <div className="world-foot" ref={setFoot} />
         <div className="settings__foot">
           {close ? (
             <Button hint={touch ? undefined : 'Esc'} onClick={close}>

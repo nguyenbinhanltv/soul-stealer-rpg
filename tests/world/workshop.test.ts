@@ -664,6 +664,8 @@ it('writes thousands with a point and what is missing as unmet, and offers the l
   expect(page()).toContain('Học Vân chữ · 120 tro');
   b.pattern = 2;
   expect(page()).toContain('Gỡ Vân búa');
+  // What a grade opens is told apart from what it needs.
+  expect(page(true)).toMatch(/<p>[^<]*<\/p><p class="world-unmet">Cần bậc 2<\/p>/);
   // While an answer is on its way, nothing that commits can be pressed.
   const buttons = (html: string) =>
     [...html.matchAll(/<button([^>]*)>([^<]*)/g)].map((m) => [m[2], m[1].includes('disabled')]);

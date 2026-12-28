@@ -47,6 +47,8 @@ export type AdventureProps = {
   open: (page: Page | 'forge' | 'map', tab?: string) => void;
   /** A command that is saved is still on its way. */
   busy?: boolean;
+  /** Which one that is. */
+  sending?: string;
   /** Where the page starts when it was not opened from its own list. */
   tab?: string;
 };

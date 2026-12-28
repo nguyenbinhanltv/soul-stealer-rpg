@@ -64,7 +64,7 @@ export function ParcelCase({ ticket: { id, target, parcel }, me, now, ask }: Cas
         {repaid.length > 0 && ' · Đã bù ' + repaid.map((g) => stock[g]).join(', ')}
       </p>
       {target.id === me ? (
-        <p>Cần người khác xử lý phiếu này.</p>
+        <p className="world-unmet">Cần người khác xử lý phiếu này.</p>
       ) : (
         <>
           {waits ? (

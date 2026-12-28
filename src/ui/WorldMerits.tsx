@@ -32,10 +32,11 @@ import { Choice } from './parts/Choice';
 import { Confirm, useAsk } from './parts/Confirm';
 import { Mark } from './parts/Mark';
 import { Meter } from './parts/Meter';
+import { pressing } from './pending';
 import type { AdventureProps } from './WorldAdventure';
 
 const tabs = ['Mục tiêu', 'Tự luyện', 'Trang ghi', 'Nét dấu'];
-export function WorldMerits({ hero: h, frame, self, send, track, busy }: AdventureProps) {
+export function WorldMerits({ hero: h, frame, self, send, track, busy, sending }: AdventureProps) {
   const b = merits(h)!,
     rank = profile(h)!,
     marks = marksOf(h),
@@ -51,6 +52,7 @@ export function WorldMerits({ hero: h, frame, self, send, track, busy }: Adventu
     sent();
     send('path:merit:' + arg);
   };
+  const own = pressing(send, sending, 'path:merit:');
   const forge = frame.area === 'shore' && distance(self, places.forge) <= 12 && !frame.combat;
   const toForge = <Button onClick={() => track(frame.area === 'shore' ? 'forge' : 'ferry')}>Ghim lò rèn</Button>;
   const locked = (xp: number) => h.xp < xp && <p className="world-unmet">Mở ở {xpText(xp)} tu vi.</p>;
@@ -136,7 +138,7 @@ export function WorldMerits({ hero: h, frame, self, send, track, busy }: Adventu
                   <p>
                     {paths[p][1]} {paths[p][2]} tính từ lúc chọn
                   </p>
-                  <Button onClick={() => act('goal:' + p)}>{paths[p][0]}</Button>
+                  <Button {...own('goal:' + p)}>{paths[p][0]}</Button>
                 </div>
               ))}
             </>
@@ -176,7 +178,7 @@ export function WorldMerits({ hero: h, frame, self, send, track, busy }: Adventu
               </p>
               <div className="world-row">
                 {families.map((f) => (
-                  <Button key={f} aria-pressed={b.focus === f} onClick={() => act('focus:' + (b.focus === f ? 'off' : f))}>
+                  <Button key={f} aria-pressed={b.focus === f} {...own('focus:' + (b.focus === f ? 'off' : f))}>
                     {familyName[f]}
                   </Button>
                 ))}
@@ -206,7 +208,9 @@ export function WorldMerits({ hero: h, frame, self, send, track, busy }: Adventu
                       Đổi với bộ {h.active + 1}
                     </Button>
                   )}
-                  <Button onClick={() => (b.spare ? ask('spare:save') : act('spare:save'))}>Lưu bộ {h.active + 1}</Button>
+                  <Button disabled={busy} onClick={() => (b.spare ? ask('spare:save') : act('spare:save'))}>
+                    Lưu bộ {h.active + 1}
+                  </Button>
                 </div>
               )}
             </>
@@ -231,7 +235,9 @@ export function WorldMerits({ hero: h, frame, self, send, track, busy }: Adventu
                       <p>Mất {b.dare.count} lượt đã đếm. Những lần đã qua vẫn còn.</p>
                     </Confirm>
                   ) : (
-                    <Button onClick={() => (b.dare!.count ? ask('dare:off') : act('dare:off'))}>Bỏ thử thách</Button>
+                    <Button disabled={busy} onClick={() => (b.dare!.count ? ask('dare:off') : act('dare:off'))}>
+                      Bỏ thử thách
+                    </Button>
                   )}
                 </>
               )}
@@ -245,12 +251,12 @@ export function WorldMerits({ hero: h, frame, self, send, track, busy }: Adventu
                     <div className="world-row">
                       {i === 0 ? (
                         families.map((f) => (
-                          <Button key={f} onClick={() => act('dare:0:' + f)}>
+                          <Button key={f} {...own('dare:0:' + f)}>
                             {familyName[f]}
                           </Button>
                         ))
                       ) : (
-                        <Button onClick={() => act('dare:' + i)}>Nhận thử thách</Button>
+                        <Button {...own('dare:' + i)}>Nhận thử thách</Button>
                       )}
                     </div>
                   </div>
@@ -304,7 +310,7 @@ export function WorldMerits({ hero: h, frame, self, send, track, busy }: Adventu
               </p>
               <p className="display-italic">{verses[p.verse]}</p>
               <p>{setupText(p)}</p>
-              {forge && <Button onClick={() => act('wear:' + p.mark)}>Dùng lại cho bộ {h.active + 1}</Button>}
+              {forge && <Button {...own('wear:' + p.mark)}>Dùng lại cho bộ {h.active + 1}</Button>}
             </div>
           ))}
           <h3 className="display">Trang chặng{road ? ' ' + road.step : ''}</h3>
@@ -312,7 +318,7 @@ export function WorldMerits({ hero: h, frame, self, send, track, busy }: Adventu
             locked(trial.from)
           ) : road ? (
             <>
-              <p>
+              <p className={road.ready || road.fresh ? undefined : 'world-unmet'}>
                 {road.ready
                   ? 'Đã thử đủ. Chọn một lời đề.'
                   : road.fresh
@@ -352,7 +358,7 @@ export function WorldMerits({ hero: h, frame, self, send, track, busy }: Adventu
               </p>
               <p className="display-italic">{verses[p.verse]}</p>
               <p>{setupText(p)}</p>
-              {forge && <Button onClick={() => act('wear:road:' + p.mark)}>Dùng lại cho bộ {h.active + 1}</Button>}
+              {forge && <Button {...own('wear:road:' + p.mark)}>Dùng lại cho bộ {h.active + 1}</Button>}
             </div>
           ))}
           {b.pages.length + (b.trials?.length ?? 0) > 0 && !forge && toForge}
@@ -365,11 +371,11 @@ export function WorldMerits({ hero: h, frame, self, send, track, busy }: Adventu
             <div key={name} className="settings__line world-recipe">
               <span style={{ color }}>{name}</span>
               {strokeOpen(h, i) ? (
-                <Button aria-pressed={h.style === 'stroke-' + i} onClick={() => act('style:stroke:' + i)}>
+                <Button aria-pressed={h.style === 'stroke-' + i} {...own('style:stroke:' + i)}>
                   {h.style === 'stroke-' + i ? 'Đang dùng' : 'Dùng'}
                 </Button>
               ) : (
-                <span>{kind === 'goal' ? n + ' mục tiêu' : n + ' dấu'}</span>
+                <span className="world-unmet">Cần {kind === 'goal' ? n + ' mục tiêu' : n + ' dấu'}</span>
               )}
             </div>
           ))}
@@ -379,11 +385,11 @@ export function WorldMerits({ hero: h, frame, self, send, track, busy }: Adventu
               <div key={f} className="settings__line world-recipe">
                 <span style={{ color: crestHue[f] }}>{familyName[f]}</span>
                 {crestOpen(h, f) ? (
-                  <Button aria-pressed={h.style === 'crest-' + f} onClick={() => act('style:crest:' + f)}>
+                  <Button aria-pressed={h.style === 'crest-' + f} {...own('style:crest:' + f)}>
                     {h.style === 'crest-' + f ? 'Đang dùng' : 'Dùng'}
                   </Button>
                 ) : (
-                  <span>Qua bài tại hình nhân</span>
+                  <span className="world-unmet">Qua bài tại hình nhân</span>
                 )}
               </div>
             ))}

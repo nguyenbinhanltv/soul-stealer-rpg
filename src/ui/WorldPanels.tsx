@@ -371,7 +371,8 @@ export function Forge({
   );
   const recipe = (r: Recipe) => {
     const [need, price, title, info] = recipes[r],
-      owned = h.owned.includes(r);
+      owned = h.owned.includes(r),
+      far = !owned && need > h.xp;
     const worn = p.weapon === r || p.charm === r;
     const gear = ['sun', 'mist', 'coal', 'pearl'].includes(r);
     return (
@@ -380,8 +381,9 @@ export function Forge({
           <b>{title}</b>
           <p>
             {info}
-            {!owned && need > h.xp ? ' · Cần ' + xpText(need) + (h.journey?.active ? ' tu vi' : ' XP') : ''}
+            {far && !h.journey?.active && ' · Cần ' + xpText(need) + ' XP'}
           </p>
+          {far && h.journey?.active && <p className="world-unmet">Cần {xpText(need)} tu vi</p>}
         </div>
         {button(
           r === 'shrine' ? 'lantern' : r,

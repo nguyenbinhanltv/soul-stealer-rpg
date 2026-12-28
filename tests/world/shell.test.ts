@@ -347,6 +347,13 @@ it('leaves the ink on the primary button wherever it stands', () => {
   expect(css).toMatch(/\.world-alert[^{]*\{\s*color: rgb\(var\(--danger-text\)\)/);
 });
 
+it('gives the question at the foot no ground, frame or shadow of its own', () => {
+  const all = [...css.matchAll(/([^{}]*)\{([^{}]*)\}/g)];
+  const rules = all.filter(([, who]) => /\.world-(foot|confirm|asked)/.test(who));
+  expect(rules.length).toBeGreaterThan(5);
+  for (const [, who, what] of rules) expect(what, who).not.toMatch(/background|border|shadow|position|padding/);
+});
+
 it('gives every control of the world the size of a fingertip', () => {
   const small = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(
     ([, who, what]) => who.includes("data-touch='true'") && /min-height: (\d+)px/.test(what) && Number(RegExp.$1) < 44,
@@ -366,6 +373,35 @@ it('marks a condition that is not met without colour and without an alarm', () =
   const hunt = html(h(WorldHunt, { ...at, frame: frame({ area: 'lake' }) }));
   expect(hunt).toContain('<p class="world-unmet">Về Bến Đèn để tự săn</p>');
   expect(html(h(WorldMerits, { ...at, frame: frame() }))).toMatch(/<p class="world-unmet">Mục tiêu 1\/6 mở ở 58\.000/);
+  // Whoever has the realms reads it on a line of its own. The forge without them stays as it is.
+  const forge = () => html(h(Forge, { ...at, frame: frame(), tab: 'Trang bị', setTab: nothing }));
+  expect(forge()).toContain('<p class="world-unmet">Cần 1.200 tu vi</p>');
+  hero.journey!.active = false;
+  expect(forge()).toMatch(/ · Cần 1\.200 XP<\/p>/);
+  expect(forge()).not.toContain('world-unmet');
+  // An animal says what is missing until that is done, and its button waits for it.
+  hero.journey!.active = true;
+  Object.assign(self, places.bridge);
+  const fox = () => html(h(WorldStable, { ...at, frame: frame() })).replace(/^[^]*Bạn đường/, '');
+  expect(fox()).toContain('<p class="world-unmet">Xong chương III');
+  expect(fox()).toMatch(/<button disabled="" [^>]*>Xem dấu vó/);
+  hero.journey!.story.choices = [0, 0, 0];
+  expect(fox()).toContain('<p>Xong chương III');
+  expect(fox()).toMatch(/<button type="button" [^>]*>Xem dấu vó/);
+});
+
+it('writes no missing condition as if it were ordinary text', () => {
+  const plain = /<(p|span)>\s*(?:\{?['"`])?(?:Cần|Thiếu|Mở ở|Hãy|Chưa đủ|Đã đủ người|Đèn kế cần)[ .][^\n]*/g;
+  for (const file of readdirSync(new URL('../../src/ui', import.meta.url)).filter((n) => /^World.*\.tsx$/.test(n)))
+    expect(readFileSync(new URL('../../src/ui/' + file, import.meta.url), 'utf8').match(plain) ?? [], file).toEqual([]);
+});
+
+it('numbers the three sets the same way on every page', () => {
+  for (const folder of ['../../src/ui', '../../src/world', '../../server/world'])
+    for (const file of readdirSync(new URL(folder, import.meta.url)).filter((n) => /\.tsx?$/.test(n))) {
+      const source = readFileSync(new URL(folder + '/' + file, import.meta.url), 'utf8');
+      expect(source, file).not.toMatch(/bộ I{1,3}(?!\p{L})/iu);
+    }
 });
 
 function market(tab: string, over: { coins?: number; busy?: boolean; combat?: boolean } = {}) {
@@ -476,12 +512,8 @@ it('writes only what the typefaces of the game hold', () => {
       (c) => c !== '\n' && !ranges.some(([a, b]) => c.codePointAt(0)! >= a && c.codePointAt(0)! <= b),
     );
   const files = (folder: string) => readdirSync(new URL('../../src/' + folder, import.meta.url));
-  // The preview of the forge still points from the old amount to the new one with an arrow.
   for (const file of files('ui').filter((n) => /^World.*\.tsx$/.test(n)))
-    expect(
-      strange('ui/' + file).filter((c) => file !== 'WorldWorkshop.tsx' || c !== '→'),
-      file,
-    ).toEqual([]);
+    expect(strange('ui/' + file), file).toEqual([]);
   for (const file of files('world').filter((n) => n.endsWith('.ts')))
     expect(strange('world/' + file), file).toEqual([]);
   // What the server answers is read in the same typefaces.

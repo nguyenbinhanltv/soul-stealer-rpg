@@ -16,6 +16,7 @@ import {
   shares,
   standing,
   type GuildListing,
+  type Report,
 } from '../world/community';
 import { guildRead, type Cut } from '../world/pages';
 import { feeQuestions, refundReasons, remaining } from '../world/market';
@@ -25,6 +26,7 @@ import { lot } from '../world/workshop';
 import { Button } from './parts/Button';
 import { Choice } from './parts/Choice';
 import { Confirm, useAsk } from './parts/Confirm';
+import { atDock, ToDock } from './parts/Dock';
 import { Opening } from './parts/Opening';
 import { tap } from './parts/tap';
 import type { AdventureProps } from './WorldAdventure';
@@ -113,7 +115,7 @@ function Hours({ label, value = 0, busy, save }: HoursProps) {
 }
 /** Lines of the history that show before somebody asks for the rest. */
 const recent = 8;
-export function WorldCommunity({ hero: h, hall: v, frame, send, self, busy, tab: first }: AdventureProps) {
+export function WorldCommunity({ hero: h, hall: v, frame, send, self, track, busy, tab: first }: AdventureProps) {
   const act = useHall(send);
   const directory = useDirectory(act, v?.look.find);
   const [tab, set] = useState(first ?? (frame.run ? 'Quanh đây' : 'Bang hội')),
@@ -129,23 +131,30 @@ export function WorldCommunity({ hero: h, hall: v, frame, send, self, busy, tab:
     own = g?.members.find((m) => m.id === self.id),
     blanks = h.journey!.bench ? lot(h.journey!.bench, 'blank').bound : 0,
     full = !!own && standing(own, v!.at) > 0,
+    /** The keepsake at his own dock, while the guild shows another one of his or none. */
+    gift = shelf !== undefined && own?.display !== memories[shelf][0] && enabled(h, 'home') ? memories[shelf][0] : '',
     lights = g?.lights ?? 0,
     price: number | undefined = lightPrices[lights];
+  const here = atDock(frame, self) && !frame.combat && !frame.dead,
+    /** Of a guild that waits to be dissolved the server takes nothing but this. The line under its name says so. */
+    stands = (cmd: string) => !g?.closing || /^(collect|cancel|leave|expel|review|safe)/.test(cmd);
   const [asked, confirm, sent] = useAsk(
     frame,
-    () => g && [g.id, g.owner, g.lights, g.closing, g.successor?.id, g.members.length],
+    (id) =>
+      g && [g.id, g.owner, g.lights, g.closing, g.successor?.id, g.members.length, /^(give|lamps):/.test(id) && here],
     busy,
   );
   const tabNames = [...(enabled(h, 'guild') ? ['Bang hội'] : []), 'Quanh đây', 'Riêng tư', ...(v?.staff ? ['Hỗ trợ'] : [])];
   const guild = (a: string) => act('guild:' + a);
   const safe = (a: string) => act('safe:' + a);
-  const order = (label: string, cmd: string, primary = false) => (
-    <Button primary={primary} disabled={busy} onClick={() => guild(cmd)}>
+  /** `open` is false for what the server refuses for now. A line beside it says why. */
+  const order = (label: string, cmd: string, open = true, primary = false) => (
+    <Button primary={primary} disabled={busy || !open || !stands(cmd)} onClick={() => guild(cmd)}>
       {label}
     </Button>
   );
   /** `cost` says what is spent, lost or changed by it. */
-  const ask = (label: string, id: string, cost = '') =>
+  const ask = (label: string, id: string, cost = '', open = true) =>
     asked === id ? (
       <Confirm
         label={'Xác nhận · ' + label}
@@ -160,10 +169,15 @@ export function WorldCommunity({ hero: h, hall: v, frame, send, self, busy, tab:
         {cost && <p>{cost}</p>}
       </Confirm>
     ) : (
-      <Button disabled={busy} onClick={() => confirm(id)}>
+      <Button disabled={busy || !open || !stands(id)} onClick={() => confirm(id)}>
         {label}
       </Button>
     );
+  /** The question about a ticket stands at the foot, away from its ticket, so it names it. */
+  const decide =
+    (r: Report) =>
+    (label: string, id: string, cost = '') =>
+      ask(label, id, 'Phiếu ' + r.id.slice(0, 8) + ' · ' + r.target.name + '. ' + cost);
   const page = tabNames.includes(tab) ? tab : 'Quanh đây';
   const about = (a: GuildListing) => (
     <>
@@ -183,7 +197,7 @@ export function WorldCommunity({ hero: h, hall: v, frame, send, self, busy, tab:
     a.closed ? (
       <p>Chờ giải tán</p>
     ) : a.count >= 24 && !a.asked && !a.invited ? (
-      <p>Đã đủ người</p>
+      <p className="world-unmet">Đã đủ người</p>
     ) : a.invited ? (
       <div className="world-row">
         {order('Nhận lời', 'join:' + a.id)}
@@ -243,7 +257,12 @@ export function WorldCommunity({ hero: h, hall: v, frame, send, self, busy, tab:
                   value={crest}
                   onChange={pick}
                 />
-                {order('Lập bang', 'create:' + crest + ':' + name, true)}
+                {!h.quests.includes('lake') ? (
+                  <p className="world-unmet">Gióng chuông ở Miếu cổ rồi về bến.</p>
+                ) : (
+                  !here && <ToDock what="Lập bang" {...{ frame, track }} />
+                )}
+                {order('Lập bang', 'create:' + crest + ':' + name, here && h.quests.includes('lake'), true)}
               </>
             ) : (
               <>
@@ -261,7 +280,11 @@ export function WorldCommunity({ hero: h, hall: v, frame, send, self, busy, tab:
                     hơn khi phó bang nhận.
                   </p>
                 )}
-                {g.closing && <p className="world-unmet">Chờ giải tán · Còn {remaining(g.closing - v.at)}</p>}
+                {g.closing && (
+                  <p className="world-unmet">
+                    Chờ giải tán · Còn {remaining(g.closing - v.at)}. Việc của bang tạm khóa.
+                  </p>
+                )}
                 <p className="settings__label">Bảng tin · {notices[g.message]}</p>
                 {!!g.takers?.length && (
                   <p>
@@ -278,6 +301,9 @@ export function WorldCommunity({ hero: h, hall: v, frame, send, self, busy, tab:
                     : full
                       ? order('Nhận việc', 'take:' + g.message)
                       : null)}
+                {!here && !g.closing && (gift || g.stage < projects.length || price !== undefined) && (
+                  <ToDock what="Góp công, đặt kỷ vật và treo đèn" {...{ frame, track }} />
+                )}
                 {enabled(h, 'home') && (
                   <>
                     {exhibits(g).length > 0 && (
@@ -289,9 +315,7 @@ export function WorldCommunity({ hero: h, hall: v, frame, send, self, busy, tab:
                       </p>
                     )}
                     <div className="world-row">
-                      {shelf !== undefined &&
-                        own?.display !== memories[shelf][0] &&
-                        order('Góp bản ' + memories[shelf][0], 'exhibit')}
+                      {gift && order('Góp bản ' + gift, 'exhibit', here)}
                       {own?.display && order('Cất bản trưng bày', 'collect')}
                     </div>
                   </>
@@ -310,13 +334,14 @@ export function WorldCommunity({ hero: h, hall: v, frame, send, self, busy, tab:
                     </p>
                     <p>Ai góp cho công trình này sẽ nhận kỷ vật khi xong · Bạn đã góp {own ? helped(g, own) : 0} điểm</p>
                     <div className="world-row">
-                      {order('Góp đèn · ' + shares.light + ' điểm', 'give:light')}
+                      {order('Góp đèn · ' + shares.light + ' điểm', 'give:light', here)}
                       {ask(
                         'Góp phôi khóa · ' + shares.blank + ' điểm',
                         'give:blank',
                         'Dùng 1 phôi khóa, đang có ' + blanks + '.',
+                        here,
                       )}
-                      {!!s.led && order('Góp công dẫn đường · ' + shares.guide + ' điểm', 'give:guide')}
+                      {!!s.led && order('Góp công dẫn đường · ' + shares.guide + ' điểm', 'give:guide', here)}
                     </div>
                   </>
                 ) : (
@@ -336,6 +361,7 @@ export function WorldCommunity({ hero: h, hall: v, frame, send, self, busy, tab:
                         'Treo đèn thứ ' + (lights + 1) + ' · ' + price + ' tro',
                         'lamps:' + lights,
                         `Dùng ${price} tro của bạn, còn ${h.ash - price}. Đèn thuộc về bang và không lấy lại được.`,
+                        here,
                       )
                     )}
                   </>
@@ -382,7 +408,11 @@ export function WorldCommunity({ hero: h, hall: v, frame, send, self, busy, tab:
                         {m.rank === 2 &&
                           rank === 2 &&
                           v.at - g.active >= 2592000000 &&
-                          ask('Đề cử', 'elect:' + m.id, 'Bang chủ vắng ba mươi ngày. Cả bang bỏ phiếu trong bảy ngày.')}
+                          ask(
+                            'Đề cử',
+                            'elect:' + m.id,
+                            'Bang chủ vắng ba mươi ngày. Cả bang bỏ phiếu cho ' + m.name + ' trong bảy ngày.',
+                          )}
                         {(v.near.some((p) => p.id === m.id) || (full && v.mates?.includes(m.id))) && (
                           <Button onClick={() => send('team:invite-' + m.id)}>Mời vào nhóm</Button>
                         )}
@@ -410,9 +440,14 @@ export function WorldCommunity({ hero: h, hall: v, frame, send, self, busy, tab:
                 {rank >= 2 && (
                   <>
                     <p className="settings__label">Đăng bảng tin</p>
+                    <p className="world-unmet">Đang treo · {notices[g.message]}</p>
                     <div className="world-row">
                       {notices.map((n, i) => (
-                        <Button key={n} disabled={busy} onClick={() => guild('notice:' + i)}>
+                        <Button
+                          key={n}
+                          disabled={busy || i === g.message || !!g.closing}
+                          onClick={() => guild('notice:' + i)}
+                        >
                           {n}
                         </Button>
                       ))}
@@ -474,7 +509,10 @@ export function WorldCommunity({ hero: h, hall: v, frame, send, self, busy, tab:
                     </>
                   )}
                   <div className="world-row">
-                    {rank >= 2 && !g?.members.some((m) => m.id === p.id) && order('Mời vào bang', 'invite:' + p.id)}
+                    {rank >= 2 &&
+                      !g?.closing &&
+                      !g?.members.some((m) => m.id === p.id) &&
+                      order('Mời vào bang', 'invite:' + p.id)}
                     <Button disabled={busy} onClick={() => safe((s.muted.includes(p.id) ? 'unmute:' : 'mute:') + p.id)}>
                       {s.muted.includes(p.id) ? 'Bật tín hiệu' : 'Tắt tín hiệu'}
                     </Button>
@@ -534,7 +572,7 @@ export function WorldCommunity({ hero: h, hall: v, frame, send, self, busy, tab:
                   </p>
                 )}
                 {r.parcel ? (
-                  <ParcelCase ticket={r} me={self.id} now={v.at} ask={ask} />
+                  <ParcelCase ticket={r} me={self.id} now={v.at} ask={decide(r)} />
                 ) : r.review ? (
                   <>
                     <p>
@@ -542,7 +580,7 @@ export function WorldCommunity({ hero: h, hall: v, frame, send, self, busy, tab:
                       {feeQuestions[r.review.question]}
                     </p>
                     {r.from === self.id ? (
-                      <p>Cần người khác xử lý phiếu này.</p>
+                      <p className="world-unmet">Cần người khác xử lý phiếu này.</p>
                     ) : (
                       <>
                         {r.review.proposal && r.review.proposal.at + 86400000 >= v.at ? (
@@ -551,9 +589,10 @@ export function WorldCommunity({ hero: h, hall: v, frame, send, self, busy, tab:
                             {r.review.proposal.by === self.id ? (
                               <p>Chờ người duyệt thứ hai</p>
                             ) : (
-                              ask(
+                              decide(r)(
                                 'Duyệt hoàn ' + r.review.charge.amount + ' đồng',
                                 'review:accept:' + r.id + ':' + r.review.proposal.code,
+                                'Tiền về ví ngay, không thu lại được.',
                               )
                             )}
                           </>
@@ -561,22 +600,32 @@ export function WorldCommunity({ hero: h, hall: v, frame, send, self, busy, tab:
                           <>
                             <p>Đối chiếu giao dịch gốc trước khi đề nghị hoàn.</p>
                             {refundReasons.map((reason, i) => (
-                              <div key={i}>{ask('Đề nghị · ' + reason, 'review:offer:' + r.id + ':' + i)}</div>
+                              <div key={i}>
+                                {decide(r)(
+                                  'Đề nghị · ' + reason,
+                                  'review:offer:' + r.id + ':' + i,
+                                  'Hoàn ' + r.review!.charge.amount + ' đồng khi người thứ hai duyệt trong 24 giờ.',
+                                )}
+                              </div>
                             ))}
                           </>
                         )}
-                        {ask('Giữ nguyên phí', 'review:reject:' + r.id)}
+                        {decide(r)(
+                          'Giữ nguyên phí',
+                          'review:reject:' + r.id,
+                          'Phiếu đóng lại, không hỏi lại được cho phí này.',
+                        )}
                       </>
                     )}
                   </>
                 ) : r.from === self.id ? (
-                  <p>Cần người khác xử lý phiếu này.</p>
+                  <p className="world-unmet">Cần người khác xử lý phiếu này.</p>
                 ) : (r.held ?? 0) > v.at ? (
                   <>
                     <p>Đang hạn chế · Còn {remaining(r.held! - v.at)}. Đóng phiếu vẫn giữ hạn chế.</p>
                     <div className="world-row">
                       <Button disabled={busy} onClick={() => safe('restore:' + r.id)}>Bỏ hạn chế</Button>
-                      {ask('Đóng phiếu', 'safe:resolve:' + r.id)}
+                      {decide(r)('Đóng phiếu', 'safe:resolve:' + r.id, 'Hạn chế vẫn giữ tới hết giờ.')}
                     </div>
                   </>
                 ) : (

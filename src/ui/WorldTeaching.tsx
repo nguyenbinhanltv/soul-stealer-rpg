@@ -228,7 +228,7 @@ export function WorldTeaching({ hero, frame: f, self, send, track, hall, busy }:
             )}
           </>
         ) : (
-          <p>
+          <p className={hero.linked ? undefined : 'world-unmet'}>
             {hero.linked
               ? 'Chưa có lời mời. Bạn có thể tập trước cùng thầy Giang.'
               : 'Liên kết tài khoản để nhận bài từ người khác.'}

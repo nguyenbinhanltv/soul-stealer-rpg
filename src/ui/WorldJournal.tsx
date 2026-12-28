@@ -278,7 +278,11 @@ export function WorldJournal({
                     onConfirm={() => void action('revoke', d.id)}
                     onCancel={() => ask('')}
                   >
-                    <p>{d.current ? 'Lần sau đăng nhập lại bằng tài khoản này.' : 'Thiết bị này sẽ thoát ngay.'}</p>
+                    <p>
+                      {d.current
+                        ? 'Lần sau đăng nhập lại bằng tài khoản này.'
+                        : d.label + ', ' + clock.format(new Date(d.seen)) + ', sẽ thoát ngay.'}
+                    </p>
                   </Confirm>
                 ) : (
                   <Button disabled={busy} onClick={() => ask(d.id)}>

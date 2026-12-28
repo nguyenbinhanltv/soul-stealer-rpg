@@ -202,7 +202,7 @@ export default function World({ assets }: { assets: LoadedAssets }) {
   const panel = (value: Panel | '') => go(value && value !== way.current.at(-1)?.page ? [stop(value)] : []);
   const openPage = (page: Panel, tab?: string) => go([...way.current, stop(page, tab)]);
   const back = () => go(way.current.slice(0, -1));
-  const fields = hero && frame && self ? { hero, frame, self, send, busy } : null;
+  const fields = hero && frame && self ? { hero, frame, self, send, busy, sending } : null;
   const run = frame?.run,
     duel = frame?.duel,
     practice = frame?.practice;
@@ -326,6 +326,7 @@ export default function World({ assets }: { assets: LoadedAssets }) {
     !!frame &&
     looming([guardian, ...foes, ...(gate ? actors.filter((a) => a.kind === 'gate') : [])], frame.tick);
   useLayoutEffect(() => notes.current!.hold(warned), [warned]);
+  const strong = !!guardian || !!gate;
   const challenge = frame?.warden && 'count' in frame.warden ? frame.warden : undefined;
   const waiting =
     frame?.warden && 'wait' in frame.warden && (pinId === 'boss' || (self && distance(self, places.boss) < 12));
@@ -376,7 +377,7 @@ export default function World({ assets }: { assets: LoadedAssets }) {
         <p>Đã rời vị trí tương tác.</p>
       );
     if (page === 'forge')
-      return <Forge {...fields} sending={sending} open={openPage} tab={forgeTab} setTab={setForgeTab} />;
+      return <Forge {...fields} open={openPage} tab={forgeTab} setTab={setForgeTab} />;
     if (page === 'settings') return <WorldSettings sound={game.level} set={(change) => game.set(change)} />;
     if (page === 'journal')
       return (
@@ -491,7 +492,13 @@ export default function World({ assets }: { assets: LoadedAssets }) {
   return (
     <main lang="vi">
       <div className="stage world-stage" ref={host} />
-      <div className="ui world" data-touch={touch} data-pad={pad ?? undefined} data-warning={warning}>
+      <div
+        className="ui world"
+        data-touch={touch}
+        data-pad={pad ?? undefined}
+        data-warning={warning}
+        data-boss={(strong && hero?.journey?.active) || undefined}
+      >
         {lost ? (
           <div className="failure" role="alert">
             <h1 className="failure__title display">Đang khôi phục hình ảnh</h1>
@@ -884,7 +891,7 @@ export default function World({ assets }: { assets: LoadedAssets }) {
                 </div>
               )}
             </div>
-            {touch && <RotateTip vi hidden={modal} />}
+            {touch && <RotateTip vi hidden={modal || strong} />}
             {!modal && touch && (
               <div className="touch" key={String(portrait)}>
                 <Stick input={game.input} />

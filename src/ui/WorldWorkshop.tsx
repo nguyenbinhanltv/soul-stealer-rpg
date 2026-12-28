@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import {
   canTry,
   canWork,
@@ -41,6 +41,7 @@ import { serverNow } from '../net/world';
 import { Button } from './parts/Button';
 import { Choice } from './parts/Choice';
 import { Confirm } from './parts/Confirm';
+import { Mark } from './parts/Mark';
 import { engravingName, wishFor } from './trial';
 import type { AdventureProps } from './WorldAdventure';
 
@@ -50,10 +51,14 @@ const describe = (h: Hero) => {
   return 'Lực ' + stats.power.toFixed(1) + ' · Tốc ' + stats.tempo.toFixed(1) + ' · ' + stats.max + ' HP';
 };
 const model = (it: Item) => gearNames[it.model] + ' +' + it.level + (it.id === it.model ? '' : ' · ' + it.id.slice(1));
-const sets = ['I', 'II', 'III'];
 const linePrices = { free: 'miễn phí', paper: '1 bản khắc', ash: '30 tro' };
 const names = Object.keys(stock) as Material[];
 type Offer = { cmd: string; name: string; rev: number };
+const turns = (from: number, to: number) => (
+  <>
+    {figure(from)} <Mark of="next" says="thành" /> {figure(to)}
+  </>
+);
 export function WorldWorkshop({
   hero: h,
   frame,
@@ -117,14 +122,11 @@ export function WorldWorkshop({
       error = (e as Error).message;
     }
     const next = copy.journey!.bench!;
-    const changes = names
-      .filter((k) => total(b, k) !== total(next, k))
-      .map((k) => stock[k] + ' ' + total(b, k) + ' → ' + total(next, k) + ' (' + lot(next, k).bound + ' khóa)')
-      .join(' · ');
+    const changes = names.filter((k) => total(b, k) !== total(next, k));
     const piece = /^decor:(\w+)/.exec(offer.cmd)?.[1] as Decor | undefined;
     return (
       <>
-        <p className="settings__label">Lò rèn · Bộ {sets[h.active]}</p>
+        <p className="settings__label">Lò rèn · Bộ {h.active + 1}</p>
         <h3 className="display">{offer.name}</h3>
         {error ? (
           <>
@@ -154,10 +156,18 @@ export function WorldWorkshop({
               {offer.cmd.startsWith('melt') && <p>Tháo vĩnh viễn. Chỉ nhận lại một phôi khóa.</p>}
               {piece && <p>Món này không lấy lại được. Cất đi và bày lại miễn phí.</p>}
               <p>
-                Tro {figure(h.ash)} → {figure(copy.ash)} · Tinh thạch {figure(b.issued - b.spent)} →{' '}
-                {figure(next.issued - next.spent)}
+                Tro {turns(h.ash, copy.ash)} · Tinh thạch {turns(b.issued - b.spent, next.issued - next.spent)}
               </p>
-              {changes && <p>{changes}</p>}
+              {!!changes.length && (
+                <p>
+                  {changes.map((k, i) => (
+                    <Fragment key={k}>
+                      {i > 0 && ' · '}
+                      {stock[k]} {turns(total(b, k), total(next, k))} ({lot(next, k).bound} khóa)
+                    </Fragment>
+                  ))}
+                </p>
+              )}
             </Confirm>
           </>
         )}
@@ -178,7 +188,7 @@ export function WorldWorkshop({
   return (
     <>
       <p className="settings__label">
-        Bộ {sets[h.active]} · {b.items.length}/{capacity} món
+        Bộ {h.active + 1} · {b.items.length}/{capacity} món
       </p>
       {inventory}
       <Choice
@@ -223,7 +233,7 @@ export function WorldWorkshop({
                 {model(it)} · {quality(it.level)}
               </h3>
               <p>
-                {worn.length ? 'Đang dùng ở bộ ' + worn.map((i) => sets[i]).join(', ') : 'Trong kho'}
+                {worn.length ? 'Đang dùng ở bộ ' + worn.map((i) => i + 1).join(', ') : 'Trong kho'}
                 {it.guarded ? ' · Đã bảo vệ' : ''}
               </p>
               <p>
@@ -403,16 +413,16 @@ export function WorldWorkshop({
           {techniques.slice(idx * 4, idx * 4 + 4).map(({ id, cost }, i) => (
             <div className="world-recipe" key={id}>
               <p>
-                {stock[id]} ·{' '}
-                {i > grade
-                  ? 'Cần bậc ' + (i + 1)
-                  : Object.keys(cost).length
-                    ? 'Cần ' +
+                {stock[id]}
+                {i <= grade &&
+                  (Object.keys(cost).length
+                    ? ' · Cần ' +
                       Object.entries(cost)
                         .map(([k, v]) => v! * n + ' ' + stock[k as Material])
                         .join(' · ')
-                    : 'Thu ở bãi'}
+                    : ' · Thu ở bãi')}
               </p>
+              {i > grade && <p className="world-unmet">Cần bậc {i + 1}</p>}
               {i <= grade &&
                 usable &&
                 !!Object.keys(cost).length &&

@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { animals, grade, hint, levels, onRoad, stable, ticksFor, type Mount, type Pet } from '../world/animals';
+import { animals, grade, hint, levels, onRoad, stable, tame, ticksFor, type Mount, type Pet } from '../world/animals';
 import { distance, marks } from '../world/shore';
 import { Button } from './parts/Button';
 import { Choice } from './parts/Choice';
+import { pressing } from './pending';
 import type { AdventureProps } from './WorldAdventure';
 
 /** What each grade adds. A mount only changes how it looks and waits, and a pet notices a little more. */
@@ -13,11 +14,11 @@ const gains: Record<Mount | Pet, string[]> = {
   fox: ['Nghe quái xa hơn 4 m', 'Nghe quái xa hơn 8 m', 'Nghe quái xa hơn 12 m'],
 };
 
-export function WorldStable({ hero: h, self, frame, track, send, open }: AdventureProps) {
+export function WorldStable({ hero: h, self, frame, track, send, open, sending }: AdventureProps) {
   const [tab, set] = useState('Thú cưỡi');
   const b = animals(h)!;
   const riding = tab === 'Thú cưỡi';
-  const act = (arg: string) => send('path:pet:' + arg);
+  const own = pressing(send, sending, 'path:pet:');
   const here = (area: string, id: string) =>
     frame.area === area && distance(self, marks(frame.area)[id]) <= 6 && !frame.combat;
   const dock = here('shore', 'dock');
@@ -72,12 +73,12 @@ export function WorldStable({ hero: h, self, frame, track, send, open }: Adventu
                 </p>
               </>
             ) : (
-              <p>{hint[k]}</p>
+              <p className={tame(h, k) ? undefined : 'world-unmet'}>{hint[k]}</p>
             )}
             <div className="world-row">
               {!active &&
                 (here(region, locate) ? (
-                  <Button onClick={() => act(action)}>
+                  <Button disabled={!owned && !tame(h, k)} {...own(action)}>
                     {owned
                       ? 'Chọn ' + stable[k]
                       : action === 'trail'
@@ -94,9 +95,9 @@ export function WorldStable({ hero: h, self, frame, track, send, open }: Adventu
               {!owned && h.journey?.features.includes('story') && (
                 <Button onClick={() => open('story')}>Theo đuổi</Button>
               )}
-              {active && dock && <Button onClick={() => act(riding ? 'rest' : 'dismiss')}>Về chuồng</Button>}
+              {active && dock && <Button {...own(riding ? 'rest' : 'dismiss')}>Về chuồng</Button>}
               {active && k === 'bird' && grade(b, k) >= 2 && (
-                <Button aria-pressed={b.rare} onClick={() => act('rare')}>
+                <Button aria-pressed={b.rare} {...own('rare')}>
                   Ưu tiên dấu cũ
                 </Button>
               )}
@@ -104,7 +105,7 @@ export function WorldStable({ hero: h, self, frame, track, send, open }: Adventu
           </div>
         );
       })}
-      <Button aria-pressed={b.hideOthers} onClick={() => act('hide')}>
+      <Button aria-pressed={b.hideOthers} {...own('hide')}>
         Ẩn thú nhỏ của người khác
       </Button>
     </>

@@ -11,6 +11,8 @@ interface ButtonProps {
   hint?: string;
   primary?: boolean;
   disabled?: boolean;
+  /** Its own command is on the way. It takes no second tap, and keeps the focus for when it is through. */
+  sending?: boolean;
   'aria-pressed'?: boolean;
   ref?: Ref<HTMLButtonElement>;
 }
@@ -20,9 +22,9 @@ function ignoreHeldKey(event: KeyboardEvent): void {
   if (event.repeat) event.preventDefault();
 }
 
-export function Button({ children, onClick, hint, primary = false, disabled, ref, 'aria-pressed': pressed }: ButtonProps) {
+export function Button({ children, onClick, hint, primary = false, disabled, sending, ref, 'aria-pressed': pressed }: ButtonProps) {
   return (
-    <button ref={ref} aria-pressed={pressed} disabled={disabled} type="button" className={primary ? 'button button--primary display' : 'button display'} onClick={onClick} onKeyDown={ignoreHeldKey}>
+    <button ref={ref} aria-pressed={pressed} aria-disabled={sending || undefined} disabled={disabled} type="button" className={primary ? 'button button--primary display' : 'button display'} onClick={sending ? undefined : onClick} onKeyDown={ignoreHeldKey}>
       {children}
       {hint && <KeyHint pad="start">{hint}</KeyHint>}
     </button>
