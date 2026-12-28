@@ -685,11 +685,30 @@ const parts = {
         ].filter(Boolean);
       });
     };
-    const drag = async (locator, by) => {
+    // A synthetic 4000px fling can send just touchstart and touchend on Windows.
+    // Swipe inside the viewport, starting on the list each time. Never set scrollTop.
+    const drag = async (locator, by, end) => {
       const b = await locator.boundingBox();
-      await wheel.send('Input.synthesizeScrollGesture', {
-        ...{ x: b.x + b.width / 2, y: b.y + b.height / 2, yDistance: by, speed: 6000, gestureSourceType: 'touch' },
+      const x = b.x + b.width / 2, y = b.y + b.height / 2;
+      const room = (by > 0 ? page.viewportSize().height - y : y) - 8;
+      assert(room > 32, 'No room to swipe the sheet');
+      const touch = (type, at) => wheel.send('Input.dispatchTouchEvent', {
+        type, touchPoints: type === 'touchEnd' ? [] : [{ x, y: at, id: 1 }],
       });
+      for (let left = Math.abs(by); left >= 32; left -= room) {
+        const step = Math.sign(by) * Math.min(left, room) / 6;
+        await touch('touchStart', y);
+        try {
+          for (let i = 1; i <= 6; i++) {
+            await page.waitForTimeout(16);
+            await touch('touchMove', y + step * i);
+          }
+          await page.waitForTimeout(60);
+        } finally {
+          await touch('touchEnd');
+        }
+        if (end === undefined || Math.abs(await locator.evaluate(e => e.scrollTop) - end) < 3) break;
+      }
     };
     const stands = async (after) => assert.deepEqual(await page.evaluate(wrong), [], 'After ' + after);
     const ask = async (name, open, safe) => {
@@ -712,7 +731,7 @@ const parts = {
         const top = () => list.evaluate((e) => Math.round(e.scrollTop));
         const reach = await list.evaluate((e) => e.scrollHeight - e.clientHeight);
         for (const [by, end] of [[4000, 0], [-4000, reach]]) {
-          await drag(list, by);
+          await drag(list, by, end);
           assert(Math.abs((await top()) - end) < 3, where + 'the list does not scroll by touch');
           await stands(where + 'a drag of ' + by);
         }
