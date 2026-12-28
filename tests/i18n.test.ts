@@ -2,13 +2,15 @@ import { act, createElement as h } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULTS, flags } from '../src/flags';
 import { ARMS, BIOME_NAMES, BLADES, DAILY, FORMATIONS, INTENT, MYRIAD, RANKS, RECORD, WHEEL } from '../src/game/config';
-import { enter, languageOf, load, ready, speak, speakers, subscribe, t } from '../src/i18n';
-import en from '../src/i18n/en';
+import { enter, languageOf, load, ready, speak, subscribe, t } from '../src/i18n';
+import fetchedEnglish from '../src/i18n/en';
+import englishCarried from '../src/i18n/en/carried';
 import { browserLanguage, LANGUAGES } from '../src/i18n/language';
 import { type Area, tell } from '../src/i18n/phrase';
 import { stretch, stretched } from '../src/i18n/pseudo';
 import { useT } from '../src/i18n/useT';
-import vietnamese from '../src/i18n/vi';
+import fetchedVietnamese from '../src/i18n/vi';
+import vietnameseCarried from '../src/i18n/vi/carried';
 import { MODES } from '../src/modes';
 import { Title } from '../src/ui/screens/Title';
 import type { GameCommands } from '../src/ui/store';
@@ -17,6 +19,8 @@ import { realms } from '../src/world/progression';
 import { voice } from '../src/world/voice';
 import { stage } from './world/stage';
 
+const en = { ...fetchedEnglish, carried: englishCarried };
+const vietnamese = { ...fetchedVietnamese, carried: vietnameseCarried };
 const books: Record<'en' | 'vi', Record<string, Area>> = { en, vi: vietnamese };
 const allow = (languages: boolean) => Object.assign(flags, { languages });
 const page = { documentElement: { lang: 'en' } };
@@ -52,7 +56,7 @@ describe('the dictionaries', () => {
           for (const line of typeof phrase === 'string' ? [phrase] : Object.values(phrase as object)) {
             const where = `${language} ${area}.${key}`;
             expect(line, where).toMatch(/^\S(.*\S)?$/);
-            expect(line, where).not.toMatch(/ {2}|\bBegin\b|sân hồ|kiếm tu/i);
+            expect(line, where).not.toMatch(/ {2}|\bBegin\b|sân hồ|kiếm tu|\bwaves?\b|đợt|auto-slash|tự chém/i);
           }
     expect(Object.keys(vietnamese.glossary)).toEqual(Object.keys(en.glossary));
   });
@@ -62,6 +66,8 @@ describe('the dictionaries', () => {
       ['Open World', 'Thế Giới Mở'],
       ['Arena', 'Võ Đài'],
     ]);
+    // These lines are there before the glossary is.
+    for (const { glossary, carried } of [en, vietnamese]) expect(carried.stale).toContain(glossary.world);
   });
   it('call things what the rules and the open world call them', () => {
     const [ours, theirs] = [vietnamese.glossary, en.glossary];
@@ -132,12 +138,12 @@ describe('the language', () => {
     let drawn = 0;
     const Word = () => {
       drawn++;
-      return h('p', null, useT('tower')('title.best', { wave: 7, points: 12345 }));
+      return h('p', null, useT('tower')('title.best', { floor: 7, points: 12345 }));
     };
     const there = await stage(() => h(Word));
-    expect(there.text()).toBe('Best run wave 7, 12,345 points');
+    expect(there.text()).toBe('Best run floor 7, 12,345 points');
     await act(() => speak('vi'));
-    expect(there.text()).toBe('Lượt tốt nhất: đợt 7, 12.345 điểm');
+    expect(there.text()).toBe('Lượt tốt nhất: tầng 7, 12.345 điểm');
     expect(drawn).toBe(2);
     await there.leave();
   });
@@ -165,7 +171,7 @@ it('puts no word of the other language on the title', async () => {
 
 describe('the language nobody speaks', () => {
   it('is a third longer, in brackets, and still takes what is filled in', () => {
-    for (const line of ['Settings', 'Best run wave {wave}, {points} points', en.settings.staticShadowsHint]) {
+    for (const line of ['Settings', 'Best run floor {floor}, {points} points', en.settings.staticShadowsHint]) {
       const longer = stretch(line);
       expect(longer).toMatch(/^\[.*\]$/);
       expect(longer.length).toBeGreaterThanOrEqual(Math.floor(line.replace(/\{\w+\}/g, '').length * 1.35));
@@ -180,7 +186,53 @@ describe('the language nobody speaks', () => {
   });
 });
 
-it('never leaves a page without words', () => {
-  expect(speakers.vi('world.leave')).toBe('Về Tháp Vô Hạn');
-  expect(speakers.en('world.leave')).toBe('Back to the Infinite Tower');
+describe('a page whose dictionaries have not come', () => {
+  /** A page that has only just been opened. */
+  const fresh = async (languages: boolean) => {
+    vi.resetModules();
+    Object.assign((await import('../src/flags')).flags, { languages });
+    return import('../src/i18n');
+  };
+  it('can still say what went wrong, in the language of the mode', async () => {
+    const { speakers, languageOf } = await fresh(false);
+    const said = (['tower', 'world'] as const).map((mode) => speakers[languageOf(mode)]);
+    expect(said.map((t) => [t('carried.failed'), t('carried.reload'), t('carried.stale')])).toEqual([
+      ['Something went wrong', 'Reload', 'Could not enter the Open World'],
+      ['Đã có lỗi xảy ra', 'Tải lại', 'Chưa vào được Thế Giới Mở'],
+    ]);
+    expect(said.map((t) => t('common.settings'))).toEqual(['', '']);
+  });
+  it('makes do with the words of the other language', async () => {
+    const { load, speakers } = await fresh(true);
+    const before = speakers.vi;
+    await load('en');
+    expect(speakers.vi).not.toBe(before);
+    expect(speakers.vi('common.settings')).toBe('Settings');
+    expect(speakers.vi('title.best', { floor: 7, points: 12345 })).toBe('Best run floor 7, 12,345 points');
+    expect(speakers.vi('carried.reload')).toBe('Tải lại');
+  });
+  it('is drawn again once they are there', async () => {
+    const { load, speakers, subscribe } = await fresh(false);
+    const heard = vi.fn();
+    subscribe(heard);
+    const before = speakers.en;
+    await load('en');
+    expect(heard).toHaveBeenCalledTimes(1);
+    expect(speakers.en).not.toBe(before);
+    expect(speakers.en('common.settings')).toBe('Settings');
+    // The other one is of no use to it any more.
+    const after = speakers.en;
+    await load('vi');
+    expect(speakers.en).toBe(after);
+  });
+  it('is at once in the language that is wanted, for it has no other yet', async () => {
+    const { languageOf, speak } = await fresh(true);
+    const words = speak('vi');
+    expect([languageOf('tower'), page.documentElement.lang]).toEqual(['vi', 'vi']);
+    await words;
+    const others = speak('en');
+    expect(languageOf('tower')).toBe('vi');
+    await others;
+    expect([languageOf('tower'), page.documentElement.lang]).toEqual(['en', 'en']);
+  });
 });

@@ -138,7 +138,7 @@ try {
   await page.mouse.move(913, 152);
   await page.mouse.up();
   assert.deepEqual((await commands()).map(c => c.action).filter(a => a === 'pointer'), []);
-  await button('Auto-slash').click();
+  await button('Auto attack').click();
   assert.deepEqual((await commands()).map(c => c.action), ['auto']);
   await page.mouse.click(400, 270);
   await page.mouse.click(400, 270, { button: 'right' });

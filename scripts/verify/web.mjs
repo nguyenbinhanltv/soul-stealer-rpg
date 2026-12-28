@@ -5344,7 +5344,7 @@ async function playSettings(game) {
 
   await openPage(game);
   await shoot('settings');
-  for (const [line, value] of [['Auto-slash', 'Off'], ['Colour of warnings', 'Yellow'], ['Quality', 'Medium'], ['Camera shake', 'Off'], ['Flashes', 'Soft'], ['Music, wind and rain', '25'], ['Blades, foes and signals', '50']]) await choose(line, value);
+  for (const [line, value] of [['Auto attack', 'Off'], ['Colour of warnings', 'Yellow'], ['Quality', 'Medium'], ['Camera shake', 'Off'], ['Flashes', 'Soft'], ['Music, wind and rain', '25'], ['Blades, foes and signals', '50']]) await choose(line, value);
   const set = await comesTo();
   check('every setting holds at once', set.quality === 'medium' && set.shaken === 0 && set.glare === 0.4 && set.volumes.music === 0.25 && set.volumes.effects === 0.5 && set.yellow && !set.autoSlash, JSON.stringify(set));
   await page.keyboard.press('Escape');
@@ -5388,7 +5388,7 @@ async function playSettings(game) {
   await page.keyboard.press('Escape');
   await until((_, api) => api.hud.get().screen === 'paused');
   await openPage(game);
-  await choose('Auto-slash', 'On');
+  await choose('Auto attack', 'On');
   await page.keyboard.press('Escape');
   await page.locator('.settings').waitFor({ state: 'detached' });
   check('Escape goes back to the pause, and the fight waits', await page.evaluate(() => window.__HON_KIEM__.hud.get().screen === 'paused' && !window.__HON_KIEM__.sim.state.player.autoSlash));

@@ -1,5 +1,6 @@
 /** How to play the tower, and the words round a key that every mode shows. What ends in `Touch` is the gesture. */
 import { area } from '../phrase';
+import names from './glossary';
 
 export default area({
   list: 'Controls',
@@ -29,7 +30,7 @@ export default area({
   formation: 'Change formation',
   formationTouch: 'Tap the blades',
   target: 'Change target',
-  auto: 'Auto-slash',
+  auto: names.auto,
   autoTouch: 'Auto',
   parry: 'Turn blows and fire aside',
   parryTouch: 'Slash as they land',

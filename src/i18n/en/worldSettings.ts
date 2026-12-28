@@ -30,10 +30,10 @@ export default area({
   fieldMusicHint: `Leaves the music of the ${names.tower} as it is`,
   others: 'Sounds of others',
   allyFx: 'Effects of allies',
-  allyFxHint: 'Arrays and blows of enemies always stay',
+  allyFxHint: 'Allied array areas and enemy blows always show',
   shake: settings.shake,
 
   allyFull: 'Full',
   allySoft: 'Less',
-  allyOff: 'Least',
+  allyOff: 'Minimal',
 });

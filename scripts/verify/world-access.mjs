@@ -73,7 +73,7 @@ const parts = {
     await choose('Blade wheel', 'KeyZ');
     // This one is taken, so the two change places.
     await choose('Volley', 'KeyF');
-    await page.getByText('Auto-slash on, off is on E now.').waitFor();
+    await page.getByText('Auto attack on, off is on E now.').waitFor();
     await page.keyboard.press('Escape');
     await page.getByRole('button', names('Open World')).click();
     await page.locator('form .button--primary').click();

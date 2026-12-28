@@ -3,7 +3,7 @@ import { areaLike } from '../phrase';
 
 export default areaLike<typeof english>()({
   tagline: 'Những lưỡi kiếm nuốt hồn',
-  best: 'Lượt tốt nhất: đợt {wave}, {points} điểm',
+  best: 'Lượt tốt nhất: tầng {floor}, {points} điểm',
   sandbox: 'Sân tập',
   arms: 'Kiếm mang theo',
   outdated: 'Trò chơi đã có bản mới từ lúc bạn mở trang này. Lượt chơi không còn vào bảng xếp hạng.',

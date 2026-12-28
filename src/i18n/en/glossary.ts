@@ -23,7 +23,7 @@ export default area({
   realm: 'Realm',
   breakthrough: 'Breakthrough',
   cultivation: 'Cultivation',
-  power: 'Power',
+  power: 'Might',
   martial1: 'Initiate',
   martial2: 'Tempered Bones',
   martial3: 'Open Meridians',
@@ -56,6 +56,7 @@ export default area({
   poise: 'Poise',
   slash: 'Slash',
   parry: 'Parry',
+  auto: 'Auto attack',
   dash: 'Dash',
   blade: 'Flying blade',
   fan: 'Fan of blades',
@@ -77,8 +78,9 @@ export default area({
   materials: 'Materials',
 
   // Where and when
-  wave: 'Wave',
+  // A wave of the tower is a floor on screen, and every fifth one has a lord. The code goes on calling it a wave.
   floor: 'Floor',
+  lordFloor: "Lord's floor",
   season: 'Season',
   spring: 'Spring',
   summer: 'Summer',

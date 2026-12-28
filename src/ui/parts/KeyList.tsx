@@ -6,7 +6,7 @@ import { Key } from './Button';
 
 const NAMES: Record<Action, string> = {
   up: 'Forward', left: 'Left', down: 'Back', right: 'Right', dash: 'Dash', volley: 'Volley', wheel: 'Blade wheel', myriad: 'Ten thousand swords',
-  formation: 'Formation', slash: 'Slash', cycleTarget: 'Next target', toggleAuto: 'Auto-slash on, off',
+  formation: 'Formation', slash: 'Slash', cycleTarget: 'Next target', toggleAuto: 'Auto attack on, off',
 };
 
 export function KeyList({ game }: { game: GameCommands }) {

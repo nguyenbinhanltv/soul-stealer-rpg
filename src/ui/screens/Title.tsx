@@ -18,7 +18,7 @@ function BestRun() {
   const t = useT('tower');
   const best = useHud((s) => s.best);
   if (!best) return null;
-  return <p>{t('title.best', { wave: best.wave, points: best.points })}</p>;
+  return <p>{t('title.best', { floor: best.wave, points: best.points })}</p>;
 }
 
 /** The one setting that is on the title itself, for whoever opens the game in a quiet room. */

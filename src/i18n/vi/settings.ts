@@ -1,5 +1,6 @@
 import type english from '../en/settings';
 import { areaLike } from '../phrase';
+import names from './glossary';
 
 export default areaLike<typeof english>()({
   fight: 'Chiến đấu',
@@ -7,10 +8,10 @@ export default areaLike<typeof english>()({
   audio: 'Âm thanh',
   resetAll: 'Đặt lại tất cả',
 
-  autoSlash: 'Tự chém',
-  autoSlashHint: 'Tự chém kẻ địch đã đủ gần',
+  autoSlash: names.auto,
+  autoSlashHint: 'Tự ra đòn khi kẻ địch đã đủ gần',
   stops: 'Đòn nặng làm khựng hình',
-  stopsHint: 'Trong chớp mắt, lâu hơn với kẻ cuối đợt',
+  stopsHint: 'Trong chớp mắt, lâu hơn với kẻ cuối cùng của tầng',
   impact: 'Độ khựng',
   impactHint: 'Khi đòn nặng làm khựng hình',
   slowdown: 'Kết đòn chậm',

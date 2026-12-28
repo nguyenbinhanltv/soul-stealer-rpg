@@ -91,7 +91,7 @@ try {
   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('hon-kiem.challenges.v1')).current.runs),1);
   await page.waitForFunction(() => window.__HON_KIEM__?.app.complete);
   await page.evaluate(() => window.__HON_KIEM__.app.openSettings());
-  await page.getByText(/^Continue wave/).click();
+  await page.getByText(/^Continue floor/).click();
   await page.waitForFunction(() => window.__HON_KIEM__.hud.get().screen === 'paused');
   const back = await page.evaluate(() => {
     const { app, sim, hud } = window.__HON_KIEM__;

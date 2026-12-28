@@ -48,6 +48,7 @@ export default areaLike<typeof english>()({
   poise: 'Thế',
   slash: 'Chém',
   parry: 'Đỡ',
+  auto: 'Tự đánh',
   dash: 'Lướt',
   blade: 'Phi kiếm',
   fan: 'Quạt phi kiếm',
@@ -67,8 +68,8 @@ export default areaLike<typeof english>()({
   blank: 'Phôi',
   materials: 'Vật liệu',
 
-  wave: 'Đợt',
   floor: 'Tầng',
+  lordFloor: 'Tầng trùm',
   season: 'Mùa',
   spring: 'Xuân',
   summer: 'Hạ',

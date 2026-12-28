@@ -1,5 +1,6 @@
 /** The settings of the tower, by the field they set. `Hint` is the small line beneath. */
 import { area } from '../phrase';
+import names from './glossary';
 
 export default area({
   fight: 'Fight',
@@ -7,10 +8,10 @@ export default area({
   audio: 'Sound',
   resetAll: 'Reset all',
 
-  autoSlash: 'Auto-slash',
+  autoSlash: names.auto,
   autoSlashHint: 'He strikes by himself whoever is close enough',
   stops: 'Heavy hits stop time',
-  stopsHint: 'For a blink, and longer for the last of a wave',
+  stopsHint: 'For a blink, and longer for the last of a floor',
   impact: 'Impact freeze',
   impactHint: 'While heavy hits stop time',
   slowdown: 'Slow finish',
