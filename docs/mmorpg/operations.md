@@ -167,7 +167,7 @@ Bản web mặc định và `pnpm dev` giữ chế độ sân hồ. Cờ `VITE_W
 | `WORLD_HOST`, `WORLD_PORT` | Địa chỉ lắng nghe. Container dùng 0.0.0.0 và 8092. |
 | `WORLD_ADDRESS_HEADER` | Tên header chứa địa chỉ thật của khách, do lớp ngoài cùng ghi đè. Bản K3s dùng `CF-Connecting-IP`. Bỏ trống thì lấy địa chỉ của kết nối. |
 
-Mỗi địa chỉ có 100 yêu cầu thay đổi và 600 lượt đọc hoặc mở kết nối trong một phút. Cả dịch vụ nhận tối đa 100 lần nhập sai mã mời hoặc mã liên kết mỗi phút, và 16 lượt đọc chờ kho cùng lúc. Địa chỉ IPv6 gộp theo /64. Chỉ đặt header mà khách không tự gửi được qua lớp ngoài. `X-Forwarded-For` và `X-Real-IP` không đạt điều này trên ingress hiện tại. Ai gọi thẳng vào ingress, không qua Cloudflare, vẫn tự ghi được `CF-Connecting-IP`.
+Mỗi địa chỉ có 100 yêu cầu thay đổi và 600 lượt đọc hoặc mở kết nối trong một phút. Cả dịch vụ nhận tối đa 100 lần nhập sai mã mời, mã liên kết hoặc mã khôi phục mỗi phút, và 16 lượt đọc chờ kho cùng lúc. Địa chỉ IPv6 gộp theo /64. Chỉ đặt header mà khách không tự gửi được qua lớp ngoài. `X-Forwarded-For` và `X-Real-IP` không đạt điều này trên ingress hiện tại. Ai gọi thẳng vào ingress, không qua Cloudflare, vẫn tự ghi được `CF-Connecting-IP`.
 
 Ba biến đầu lấy từ Secret `hon-kiem-world` trong namespace thử. Không ghi giá trị thật vào Git. Giữ một replica với chiến lược Recreate. Một tiến trình điều phối giữ khóa PostgreSQL và kết nối trình duyệt. Bến Đèn và Băng Hồ chạy trong hai tiến trình con riêng, mỗi tiến trình mô phỏng 60 Hz. Khi tiến trình vùng dừng, dịch vụ nạp lại điểm lưu của vùng đó. Chuyển vùng giữ chỗ trước, tạo vé 15 giây rồi đổi chủ theo phiên bản cho cả nhóm trong một giao dịch. Khi mất phản hồi, dịch vụ đọc lại trạng thái vé trước khi gắn lại nhân vật. Mô hình này chưa hỗ trợ mở rộng ngang.
 
@@ -192,7 +192,7 @@ Sau khi đóng kết nối và ghi xong, công cụ so từng xác nhận máy k
 
 - Giữ `/healthz`, `/readyz` và `/metrics` trên mạng nội bộ. `/healthz` kiểm tra tiến trình còn hoạt động. `/readyz` trả 503 khi đang tạm ngừng nhận phiên, khôi phục vùng hoặc dừng dịch vụ. Theo dõi thời gian tick P95/P99 tính bằng ms, số nhân vật, hàng chờ ghi và RSS. Số người có thể bao gồm nhân vật giữ chỗ tạm sau khi mất kết nối. `oldestMs` cho biết tuổi giao dịch chờ lâu nhất. Sau 2 giây chờ, hai vùng tạm dừng và ngừng nhận lệnh. Dịch vụ tiếp tục nếu hàng ghi hồi phục. Lỗi PostgreSQL hoặc chờ quá 10 giây có thể khiến tiến trình thoát. Kiểm tra nhật ký trước khi mở lại.
 - Khi cập nhật, chặn phiên vào mới ở proxy, gửi SIGTERM và chờ tiến trình lưu trạng thái rồi dừng. Thay máy chủ và web đồng bộ, đối chiếu phiên bản rồi mở lại. Khi cần rút bản thử, ngắt đường dẫn `/world/` và chuyển về web mặc định. Giữ database.
-- Sao lưu database bằng `pg_dump -Fc` trước khi cập nhật và định kỳ. Giữ bản sao ngoài máy chủ. Phục hồi bằng `pg_restore --exit-on-error` vào database rỗng, so số nhân vật, biên nhận, phiên bản, số dư và trạng thái cổng trước khi chuyển kết nối. Mỗi lần chạy kiểm tra tạo một database phục hồi mới rồi so nội dung mọi bảng `world_*`, gồm bang, chợ, nhật ký và danh tính. Bản sao chứa dữ liệu riêng của người chơi, cần giới hạn quyền đọc.
+- Sao lưu database bằng `pg_dump -Fc` trước khi cập nhật và định kỳ. Giữ bản sao ngoài máy chủ. Phục hồi bằng `pg_restore --exit-on-error` vào database rỗng, so số nhân vật, biên nhận, phiên bản, số dư và trạng thái cổng trước khi chuyển kết nối. Mỗi lần chạy kiểm tra tạo một database phục hồi mới rồi so nội dung mọi bảng `world_*`, gồm bang, chợ, nhật ký, danh tính và tài khoản. Bản sao chứa dữ liệu riêng của người chơi, cần giới hạn quyền đọc.
 - Đặt `HK_WORLD_BUNDLE` để chạy các bài trình duyệt trên một bản máy chủ khác, `HK_FEATURES=realm,classes` để chạy với đúng bộ cờ của trang thật, và `HK_PARTS` để chỉ chạy vài phần: `world-access` có `keys`, `pad`, `calm`, `warning`; `world-arts` có `lessons`, `sizes`; `world-pages` có `lacking`, `foot`; `world-compare` có `styles`, `released`, `fight`.
 - `node scripts/verify/world-compare.mjs` so màn hình với bản mới nhất trong `origin/deploy` và ghi kết quả vào `artifacts/world-compare/result.json`. Đặt `HK_RELEASED` để chọn bản khác. Thêm `HK_FEATURES=realm,classes` thì bài đi qua bảy nhân vật với bộ cờ của trang thật, bỏ qua các thay đổi đã duyệt, báo lỗi với mọi khác biệt còn lại và ghi `result-live.json`. Chế độ này so chữ, kiểu và vị trí ngang, không so chiều cao, nên vẫn cần xem ảnh để tìm chỗ đè nhau. Trang nào vừa có dòng mới "Thực chiến · …" thì chỉ được liệt kê, phải tự xem ảnh.
 - `pnpm verify:world:restore` dựng lại bản đang phát hành từ nhánh `deploy`, rồi mở dữ liệu của bản mới bằng bản đó, cả khi tắt lẫn bật phần mở rộng. Mỗi PR đổi thế giới mở đều chạy bài này.
@@ -209,7 +209,33 @@ Cổng thế giới hỗ trợ khách song song với **một** nhà cung cấp 
 
 Cổng dùng [openid-client](https://github.com/panva/openid-client/blob/main/examples/oidc.ts), [Authorization Code với PKCE](https://www.rfc-editor.org/rfc/rfc9700.html#section-2.1), state và nonce một lần. Khóa danh tính là [issuer và subject](https://openid.net/specs/openid-connect-core-1_0.html#ClaimStability). Phiên đăng nhập chờ 10 phút trong bộ nhớ của cổng sở hữu vùng. Khởi động lại hủy yêu cầu dở, có thể đăng nhập lại. Sau callback, trình duyệt phải xác nhận cùng nguồn từ cookie ban đầu. Mỗi thiết bị có phiên riêng, một thiết bị điều khiển tại một thời điểm. Giữ nguyên UUID và kho khi gắn khách. Khách chưa lưu mã phải tạo mã trước khi chuyển sang kiếm sĩ khác. Khách đã gắn dùng khôi phục của nhà cung cấp.
 
-Chạy `pnpm build:world && pnpm build:world:web && node scripts/verify/world-identity.mjs` trên máy có Docker. Bài thử dùng DB riêng, máy cấp danh tính giả lập, khóa tạm và cả hai địa chỉ 127.0.0.1. Không cấu hình `WORLD_OIDC_LOOPBACK_TEST` cho môi trường phục vụ. Kiểm chứng lại với nhà cung cấp thật trước khi mở cho người chơi.
+Chạy `pnpm build:world && pnpm build:world:web && node scripts/verify/world-identity.mjs && node scripts/verify/world-account.mjs` trên máy có Docker, hoặc đặt `HK_POSTGRES` trỏ tới một PostgreSQL đang chạy. Bài đầu chạy được cả với `HK_FEATURES=all,account`. Bài thử dùng DB riêng, máy cấp danh tính giả lập, khóa tạm và cả hai địa chỉ 127.0.0.1. Không cấu hình `WORLD_OIDC_LOOPBACK_TEST` cho môi trường phục vụ. Kiểm chứng lại với nhà cung cấp thật trước khi mở cho người chơi.
+
+<a id="tai-khoan"></a>
+### Tài khoản không cần kiếm sĩ
+
+Tính năng `account` cho người chơi đăng nhập mà chưa cần kiếm sĩ, không hỏi mã mời và không chiếm chỗ trong vùng. Mã mời chỉ hỏi lúc tạo kiếm sĩ. Mỗi tài khoản có nhiều nhất một kiếm sĩ. Tính năng này cũng mở [mã khôi phục tài khoản](#ma-khoi-phuc).
+
+- **Bật** bằng cách ghi đúng tên trong `WORLD_FEATURES`, ví dụ `realm,classes,account`. Giá trị `all` không gồm `account`, muốn đủ thì ghi `all,account`. Tên này không nằm trong nhân vật nên `WORLD_PREVIEW_IDS` không giới hạn được. Cần có đăng nhập Google thì mới có ích.
+- **Tắt** thì trang và câu trả lời của máy chủ như trước. Phiên của tài khoản chưa có kiếm sĩ nằm chờ, bật lại thì dùng tiếp nếu chưa quá 30 ngày. Mã khôi phục vẫn giữ nhưng không nhập được.
+- **CSDL lên phiên bản 6** ngay lần khởi động đầu, dù tắt hay bật. Bốn bảng mới, không sửa bảng cũ:
+
+| Bảng | Giữ gì |
+| --- | --- |
+| `world_account` | Mỗi danh tính một dòng. `fighter` là UUID kiếm sĩ, trống khi chưa có. |
+| `world_account_device`, `world_account_access` | Phiên và nhật ký truy cập **khi chưa có kiếm sĩ**. Có kiếm sĩ thì chuyển ngay sang `world_device` và `world_access`. |
+| `world_account_code` | Mã khôi phục còn dùng được, chỉ ở dạng băm. Dùng xong là xóa. |
+
+- `world_identity` vẫn quyết định ai giữ kiếm sĩ nào. **Quay lại bản cũ** thì mọi kiếm sĩ, phiên và liên kết vẫn chạy, kể cả người vừa lấy lại tài khoản bằng mã. Người chưa có kiếm sĩ phải tạo kiếm sĩ như trước.
+- Mỗi lần khởi động, bản mới tự khớp `world_account` theo `world_identity`: thêm người bản cũ vừa liên kết, xóa tài khoản và mã của người bản cũ vừa xóa. **Bản cũ không xóa các bảng mới.** Nếu ở hẳn với bản cũ thì xóa tay sau khi sao lưu, để không giữ danh tính của người đã xin xóa:
+
+```sql
+DROP TABLE world_account_access, world_account_code, world_account_device, world_account;
+```
+
+- Khi bật, mỗi lần mở trang sẽ gia hạn phiên thêm 30 ngày, không cần bấm **Tiếp tục**. Tối đa mỗi giờ ghi một lần.
+- `GET /world/session` trả lời cả khi vùng đang nạp lại, kèm `closed: true`. Người chưa có cookie được trả lời mà không đọc CSDL. `account` là `null` khi chưa đăng nhập, có số mã còn lại khi đã đăng nhập. `fighter` có tên, cảnh, tu vi và vùng nếu có kiếm sĩ.
+- Người chưa có kiếm sĩ tự **Xóa tài khoản** ở màn hình vào thế giới, sau khi đăng nhập lại đúng tài khoản. Xóa ngay, không chờ 30 ngày, vì tài khoản đó chưa có gì để mất. Khi Tháp bắt đầu lưu dữ liệu vào tài khoản thì phải thêm thời gian chờ ở đây.
 
 <a id="google"></a>
 ### Mở đăng nhập bằng Google
@@ -236,15 +262,26 @@ KUBE_CONTEXT=alandev bash scripts/k3s.sh google <tệp JSON>
 - Mất tài khoản Google thì làm theo [các bước dưới](#mat-tai-khoan). Không trao kiếm sĩ dựa vào tên, ảnh chụp hay email.
 - Địa chỉ trả về mang mã dùng một lần. Ingress `soul-stealer-rpg-return` tắt nhật ký truy cập cho riêng địa chỉ này. Lớp ngoài cùng (Cloudflare) có nhật ký riêng, cần tự kiểm tra nếu bật Logpush.
 
+<a id="ma-khoi-phuc"></a>
+**Mã khôi phục tài khoản**, khi `account` đang bật. Mỗi bộ có 8 mã, dạng `XXXX-XXXX-XXXX-XXXX-XXXX`, không có I, L, O, U. Người chơi thấy bộ mã một lần lúc liên kết hoặc đăng nhập lần đầu, và tự tạo bộ mới trong Nhân vật → Khôi phục.
+
+- Muốn xem mã phải vừa đăng nhập trong 10 phút, nếu không thì đăng nhập Google lại. Chỉ cầm máy đang mở game thì không lấy được mã.
+- Mỗi mã dùng một lần và không tự hết hạn. Tạo bộ mới thì bộ cũ mất hiệu lực. Máy chủ chỉ giữ bản băm, nên **không ai đọc lại mã cho người chơi được**.
+- Dùng mã: màn hình vào thế giới → **Dùng mã khôi phục** → **Mất tài khoản Google** → đăng nhập bằng một tài khoản Google khác chưa có kiếm sĩ → nhập mã trong 10 phút. Tài khoản mới thay tài khoản cũ, mọi phiên khác kết thúc ngay, tài khoản Google cũ không vào được nữa.
+- Sau đó chợ khóa 72 giờ như người mới liên kết. Nếu mã bị lấy cắp, chủ cũ còn ba ngày để dùng một mã khác trong bộ lấy lại trước khi hàng rời kho. Kẻ lấy cắp cũng có thể tạo bộ mã mới, khi đó mã cũ không còn dùng được.
+- Mã sai, mã đã dùng và mã đã thay đều nhận cùng một câu trả lời. Các lần sai tính chung vào mức 100 lần mỗi phút.
+- `world_access` ghi `codes` khi tạo bộ mã và `recover` khi dùng mã, kèm thiết bị và giờ. Khi có tranh chấp, xem hai dòng này trước.
+- **Phục hồi bản sao lưu cũ** đưa liên kết và mã về lúc sao lưu: mã đã dùng sau đó lại dùng được, tài khoản Google đã mất lại mở được kiếm sĩ. Báo người đã dùng mã sau lúc sao lưu để họ làm lại và tạo bộ mã mới.
+
 <a id="mat-tai-khoan"></a>
-**Người chơi mất tài khoản Google.** Theo [phạm vi E09](gameplay-mac.md), thử nội bộ giữ nguyên đăng nhập và dữ liệu, không chuyển nhân vật sang tài khoản khác. Người vận hành chỉ thực hiện các bước sau.
+**Người chơi mất tài khoản Google.** Khi `account` đang bật và người chơi còn một mã khôi phục, chỉ họ [cách dùng mã](#ma-khoi-phuc). Không xin mã của họ, không nhập hộ. Các bước sau dành cho người không có mã, hoặc khi `account` đang tắt. Theo [phạm vi E09](gameplay-mac.md), thử nội bộ giữ nguyên đăng nhập và dữ liệu, không chuyển nhân vật sang tài khoản khác. Người vận hành chỉ thực hiện các bước sau.
 
 1. Hướng dẫn người chơi lấy lại tài khoản qua trang khôi phục của Google. Game nhận ra người chơi bằng mã người dùng của Google, không bằng email, nên lấy lại được thì mọi thứ còn nguyên.
-2. Hỏi còn thiết bị nào vẫn vào được nhân vật không. Nếu còn, dặn đừng đăng xuất và chọn **Tiếp tục** ít nhất một lần trong 30 ngày. Mỗi lần như vậy phiên được gia hạn 30 ngày. Thiết bị này không tạo được mã khôi phục và không liên kết được tài khoản thứ hai.
+2. Hỏi còn thiết bị nào vẫn vào được nhân vật không. Nếu còn, dặn đừng đăng xuất và chọn **Tiếp tục** ít nhất một lần trong 30 ngày. Mỗi lần như vậy phiên được gia hạn 30 ngày. Thiết bị này không tạo được mã khôi phục và không liên kết được tài khoản thứ hai, kể cả khi `account` đang bật, vì tạo mã cần đăng nhập Google lại.
 3. Nghi có người khác dùng tài khoản thì mở Nhân vật → Khôi phục trên thiết bị đó và đăng xuất các thiết bị lạ. Ai đang giữ tài khoản Google vẫn đăng nhập lại được, nên vẫn phải lấy lại tài khoản ở Google.
 4. Không còn thiết bị nào và Google không trả lại tài khoản thì trả lời rằng chưa khôi phục được. Giữ nguyên dữ liệu. Ghi ngày yêu cầu và UUID nếu người chơi biết, không ghi email hoặc giấy tờ.
 
-Không sửa `world_identity`, `world_device` hoặc `session_key` bằng SQL. `WORLD_SUPPORT_IDS` không cho quyền đổi liên kết tài khoản. Muốn trao lại nhân vật, chủ dự án cần chốt trước cách chứng minh chủ sở hữu, hai người duyệt, thời gian chờ có báo cho các thiết bị đang đăng nhập, và thu hồi mọi phiên khi xong.
+Không sửa `world_identity`, `world_device`, `session_key` hoặc các bảng `world_account*` bằng SQL. `WORLD_SUPPORT_IDS` không cho quyền đổi liên kết tài khoản. Muốn trao lại nhân vật, chủ dự án cần chốt trước cách chứng minh chủ sở hữu, hai người duyệt, thời gian chờ có báo cho các thiết bị đang đăng nhập, và thu hồi mọi phiên khi xong.
 
 <a id="erase"></a>
 ### Người chơi xóa kiếm sĩ
@@ -257,7 +294,7 @@ Hết hạn, máy chủ tự xóa mỗi phút tối đa một kiếm sĩ. Nhật
 
 | Xóa hẳn | Còn lại |
 | --- | --- |
-| Liên kết Google, phiên, thiết bị, mã khôi phục, nhật ký truy cập | UUID và ngày xóa |
+| Liên kết Google, tài khoản, phiên, thiết bị, mã khôi phục, nhật ký truy cập | UUID và ngày xóa |
 | Tu vi, kho, trang bị, truyện, thú, biên nhận riêng | Sổ chợ, sổ bang và kết quả trận, với tên thay bằng *Kiếm sĩ đã rời* |
 | Phiếu báo cáo nhắm vào người đó | Đồng còn trong ví ghi vào sổ như phí, để tổng ví vẫn khớp |
 
