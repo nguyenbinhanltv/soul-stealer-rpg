@@ -223,7 +223,7 @@ async function counted(ward) {
     if (b.left < 0 || b.top < 0 || b.right > innerWidth || b.bottom > innerHeight)
       bad.push(name + ' leaves the screen');
   if (said.width > at.width + 1 || line.scrollWidth > line.clientWidth + 1) bad.push('the line is cut off');
-  const parts = '.quick, .vitals, .fan ol, .stick__base, .touch__buttons, .note, .world-actions button';
+  const parts = '.quick, .vitals, .hub-tools, .hub-team, .hub-keys, .hub-alert, .stick__base, .touch__buttons, .note, .world-actions button';
   const others = [...document.querySelectorAll('.world :is(' + parts + ')')].map((e) => [
     e.className,
     e.getBoundingClientRect(),

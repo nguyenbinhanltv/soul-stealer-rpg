@@ -50,6 +50,7 @@ export function Stick({ input }: { input: TouchInput }) {
 
 interface TouchButtonProps {
   icon: IconName;
+  glyph?: ReactNode;
   children: ReactNode;
   className: string;
   /** 0..1; the disc fills as it recovers. */
@@ -63,7 +64,7 @@ interface TouchButtonProps {
 }
 
 /** Acts when the finger lands: waiting for a click would cost a dash its timing. */
-export function TouchButton({ icon, children, className, ready = 1, onPress, onRelease, onTap = onPress, crest }: TouchButtonProps) {
+export function TouchButton({ icon, glyph, children, className, ready = 1, onPress, onRelease, onTap = onPress, crest }: TouchButtonProps) {
   return (
     <button
       type="button"
@@ -79,7 +80,7 @@ export function TouchButton({ icon, children, className, ready = 1, onPress, onR
       <span className="thumb__disc">
         <span className="thumb__fill" style={{ transform: `translateY(${(1 - ready) * 100}%)` }} />
       </span>
-      <Icon name={icon} />
+      {glyph ?? <Icon name={icon} />}
       <span className="thumb__label">{children}</span>
       {crest}
     </button>

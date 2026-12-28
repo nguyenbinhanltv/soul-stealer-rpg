@@ -18,7 +18,7 @@ export const inspect = (hud) => {
       bad.push(name(e) + ' is only ' + Math.round(b.width) + '×' + Math.round(b.height) + ' px to touch');
   };
   if (hud) {
-    const parts = ['.hud__status', '.quick', '.vitals', '.fan ol', '.stick__base', '.touch__buttons', '.world-actions'];
+    const parts = ['.hud__status', '.quick', '.vitals', '.hub-keys', '.hub-tools', '.hub-team', '.boss', '.hub-alert', '.stick__base', '.touch__buttons', '.world-actions'];
     const all = parts.flatMap((q) =>
       [...document.querySelectorAll('.world ' + q)].filter(seen).map((e) => [q, box(e)]),
     );
@@ -46,7 +46,7 @@ export const inspect = (hud) => {
         bad.push(name(e) + ' covers the swordsman by ' + Math.round(w) + '×' + Math.round(v));
     }
     // The joystick answers on the whole left half, so a control must win at its edges as well as in its middle.
-    const taps = '.touch__buttons button, .quick button, .world-actions button, .rank__name, .world-track';
+    const taps = '.touch__buttons button, .quick button, .hub-tools button, .hub-team button, .world-actions button, .rank__name, .world-track';
     for (const e of document.querySelectorAll(taps))
       if (seen(e)) {
         small(e);
@@ -114,6 +114,25 @@ export const inspect = (hud) => {
     bad.push('the close button leaves the screen');
   if (!close.contains(document.elementFromPoint(c.x + c.width / 2, c.y + c.height / 2)))
     bad.push('the close button is covered');
+  const resume = sheet.querySelector('.hub-return');
+  if (resume) {
+    small(resume);
+    const b = box(resume);
+    if (b.left < -1 || b.top < -1 || b.right > innerWidth + 1 || b.bottom > innerHeight + 1)
+      bad.push('the return button leaves the screen');
+    if (!resume.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)))
+      bad.push('the return button is covered');
+    const vital = sheet.querySelector('.hub-safety .hub-health');
+    if (!vital || !seen(vital)) bad.push('the open page lost the live health bar');
+    else {
+      const hp = box(vital);
+      if (hp.left < 0 || hp.top < 0 || hp.right > innerWidth || hp.bottom > innerHeight)
+        bad.push('the health bar leaves the screen');
+      const panel = box(sheet.querySelector('.settings__sheet'));
+      if (Math.min(hp.right, panel.right) > Math.max(hp.left, panel.left) && hp.bottom > frame.top && hp.top < frame.bottom)
+        bad.push('the health bar crosses the reading area');
+    }
+  }
   if (frame.height < 120) bad.push('only ' + Math.round(frame.height) + ' px left to read');
   return bad;
 };

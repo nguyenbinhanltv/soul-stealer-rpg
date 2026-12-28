@@ -1,0 +1,237 @@
+import { useState } from 'react';
+import { PLAYER } from '../game/config';
+import { current, familyName, level, resolveHero, thresholds, type Hero } from '../world/build';
+import { craftsmen, moves } from '../world/callings';
+import { profile, realms, xpText } from '../world/progression';
+import type { Frame, Pose } from '../world/protocol';
+import { voiceOf } from '../world/voice';
+import { ActionHint, Button } from './parts/Button';
+import { Icon } from './parts/icons';
+import { Mark } from './parts/Mark';
+import { BLOWS, HubGlyph } from './WorldHub';
+
+export type Study = 'skills' | 'traits' | 'stats';
+type Props = {
+  hero: Hero;
+  frame: Frame;
+  self: Pose;
+  page: Study;
+  tab?: string;
+  open: (page: Study | 'journal' | 'forge' | 'realm' | 'party' | 'map' | 'help', tab?: string) => void;
+  track: (pin: string) => void;
+};
+const stars = [
+  [6, 26],
+  [15, 73],
+  [28, 43],
+  [38, 73],
+  [50, 48],
+  [61, 23],
+  [73, 58],
+  [84, 33],
+  [91, 71],
+  [94, 9],
+];
+const number = (value: number) => value.toLocaleString('vi-VN', { maximumFractionDigits: 2 });
+export function Training({ hero, frame, self, page, tab, open, track }: Props) {
+  const calling = self.calling ?? 'sword',
+    v = voiceOf(hero),
+    move = moves[calling],
+    [blow, cast] = BLOWS[calling];
+  const rank = profile(hero),
+    unit = rank ? 'tu vi' : 'XP';
+  const summary = hero.name + ' · ' + craftsmen[calling].name + ' · ' + v(rank?.title ?? 'Cấp ' + level(hero.xp));
+  const stats = resolveHero(hero);
+  const rest = number(frame.duel ? 4 : move.rest),
+    dash = number(frame.duel ? 3 : PLAYER.dashCooldown);
+  const skills = [
+    {
+      id: 'slash',
+      name: v('Chém'),
+      icon: <HubGlyph name={blow} />,
+      hint: <ActionHint action="slash" pad="west" />,
+      time: 'Đánh thường',
+      text: craftsmen[calling].line + ' Tầm đánh ' + number(move.reach) + ' m.',
+    },
+    {
+      id: 'guard',
+      name: 'Đỡ đòn',
+      icon: (
+        <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="8" r="5" />
+          <path d="M4 16H20M7 20H17" />
+        </svg>
+      ),
+      hint: <ActionHint action="slash" pad="west" />,
+      time: 'Đúng thời điểm',
+      text: v('Chém khi vòng đỏ khép lại để đỡ đòn.'),
+    },
+    {
+      id: 'cast',
+      name: v('Phi kiếm'),
+      icon: <HubGlyph name={cast} />,
+      hint: <ActionHint action="volley" pad="r1" />,
+      time: rest + ' giây',
+      text:
+        {
+          sword: 'Phóng kiếm vào địch trong tầm.',
+          fist: 'Lao vào mục tiêu, đánh liên tiếp hai quyền.',
+          seal: 'Vẽ trận phía trước để đón địch. Có thể đặt trước khi địch đến.',
+        }[calling] +
+        ' ' +
+        (frame.duel ? [frame.duel.blade] : current(hero).pair).map((id) => v(familyName[id])).join(' · '),
+    },
+    {
+      id: 'dash',
+      name: 'Lướt',
+      icon: <HubGlyph name="dash" />,
+      hint: <ActionHint action="dash" pad="south" />,
+      time: dash + ' giây',
+      text: 'Chọn hướng và lướt khỏi vùng đánh. Né đúng nhịp để vào Tĩnh Thủy.',
+    },
+  ];
+  const [chosen, choose] = useState(tab ?? 'cast');
+  const skill = skills.find((s) => s.id === chosen) ?? skills[2];
+  const nodes = rank
+    ? realms.map(([name, xp]) => ({ name: v(name), xp }))
+    : thresholds.map((xp, i) => ({ name: 'Cấp ' + (i + 1), xp }));
+  const active = rank?.rank ?? level(hero.xp) - 1;
+  const [selection, pick] = useState(active);
+  const index = Math.min(selection, nodes.length - 1);
+  const mark = nodes[index];
+  const orbs = [
+    { label: rank ? 'Tu vi' : 'XP', value: xpText(hero.xp), go: () => open('traits') },
+    { label: 'HP tối đa', value: stats.max, go: () => open('forge', 'Trang bị') },
+    { label: v('Phi kiếm'), value: rest + ' s', go: () => open('skills', 'cast') },
+    { label: 'Lực', value: number(stats.power), go: () => open('forge', 'Trang bị') },
+    { label: 'Tốc', value: number(stats.tempo), go: () => open('forge', 'Trang bị') },
+    { label: 'Lướt', value: dash + ' s', go: () => open('skills', 'dash') },
+  ];
+  const nav = [
+    ['journal', 'Nhân vật'],
+    ['forge', 'Trang bị'],
+    ['skills', 'Võ kỹ'],
+    ['traits', 'Tu luyện'],
+    ['stats', 'Chỉ số'],
+    ['map', 'Bản đồ'],
+    ['party', 'Đồng hành'],
+    ['help', 'Trình đơn'],
+  ] as const;
+  return (
+    <div className="hub-training">
+      <nav role="group">
+        {nav.map(([id, name]) => (
+          <button
+            key={id}
+            aria-pressed={page === id}
+            onClick={() => {
+              if (page !== id) open(id, id === 'forge' ? 'Trang bị' : undefined);
+            }}
+          >
+            {name}
+          </button>
+        ))}
+      </nav>
+      {page === 'skills' ? (
+        <>
+          <div className="hub-skills" role="group" aria-label={craftsmen[calling].name}>
+            {skills.map((s) => (
+              <button key={s.id} aria-pressed={s === skill} onClick={() => choose(s.id)}>
+                {s.hint}
+                <b className="display">{s.name}</b>
+                <span className="hub-hex">{s.icon}</span>
+                {s.time}
+              </button>
+            ))}
+          </div>
+          <section aria-live="polite">
+            <h3 className="display">{skill.name}</h3>
+            <p>{skill.text}</p>
+            <Button primary onClick={() => open('traits')}>
+              Mạch tu luyện <Mark of="next" />
+            </Button>
+          </section>
+        </>
+      ) : page === 'traits' ? (
+        <div className="hub-traits">
+          <div className="hub-stars" role="group" aria-label="Các mốc tu luyện">
+            <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+              {nodes.slice(1).map(({ xp }, i) => (
+                <line
+                  key={xp}
+                  x1={stars[i][0]}
+                  y1={stars[i][1]}
+                  x2={stars[i + 1][0]}
+                  y2={stars[i + 1][1]}
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  vectorEffect="non-scaling-stroke"
+                  strokeDasharray={i < active ? '' : '4 5'}
+                />
+              ))}
+            </svg>
+            {nodes.map(({ name, xp }, i) => (
+              <button
+                key={xp}
+                title={name}
+                aria-label={name + ' · ' + (i <= active ? 'Đã đạt' : xpText(xp) + ' ' + unit)}
+                aria-pressed={index === i}
+                data-done={i <= active}
+                style={{ left: stars[i][0] + '%', top: stars[i][1] + '%' }}
+                onClick={() => pick(i)}
+              >
+                <Icon name={([blow, 'spring', cast, 'wheel', 'dash', 'autumn'] as const)[i % 6]} />
+              </button>
+            ))}
+          </div>
+          <section aria-live="polite">
+            <p>
+              {craftsmen[calling].name} · {xpText(hero.xp)} {unit}
+            </p>
+            <h3 className="display">{mark.name}</h3>
+            {index === active && rank && (
+              <p>
+                {rank.period} · {rank.meter}
+              </p>
+            )}
+            <p>
+              {index <= active
+                ? 'Đã đạt mốc '
+                : hero.xp < mark.xp
+                  ? 'Cần thêm ' + xpText(mark.xp - hero.xp) + ' ' + unit + '. Mốc '
+                  : 'Cần phá cảnh để qua mốc '}
+              {xpText(mark.xp)} {unit}.
+            </p>
+            <Button primary onClick={() => open('stats')}>
+              Xem chỉ số <Mark of="next" />
+            </Button>
+            {rank && <Button onClick={() => open('realm')}>Võ cảnh</Button>}
+            {!frame.run && !frame.duel && !frame.practice && (
+              <Button onClick={() => track(frame.area === 'shore' ? 'shrine' : 'ferry')}>
+                {frame.area === 'shore' ? 'Ghim Bia đá' : 'Ghim đường về bến'}
+              </Button>
+            )}
+          </section>
+        </div>
+      ) : (
+        <>
+          <div className="hub-orb">
+            {orbs.map((o) => (
+              <button key={o.label} onClick={o.go}>
+                <Mark of="full" />
+                <span>
+                  {o.label} · {o.value}
+                </span>
+              </button>
+            ))}
+          </div>
+          <p>{summary}</p>
+          <p>
+            Tư thế {number(stats.poise)} · Bộ {hero.active + 1}
+            {frame.duel ? ' · Trang bị ngoài tỉ thí' : ''}
+          </p>
+        </>
+      )}
+    </div>
+  );
+}

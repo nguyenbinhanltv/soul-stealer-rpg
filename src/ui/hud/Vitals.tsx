@@ -6,7 +6,7 @@ import { Meter } from '../parts/Meter';
 import { useHud } from '../store';
 
 /** The scene starts to lose its colour at the same point. */
-const LOW_HEALTH = 0.3;
+export const LOW_HEALTH = 0.3;
 
 function Health() {
   const hp = useHud((s) => Math.ceil(s.hp));
