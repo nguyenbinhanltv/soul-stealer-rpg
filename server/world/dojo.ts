@@ -37,8 +37,9 @@ export class Practice {
     readonly demo = false,
     /** The one whose timing a demonstration shows, if it is not thầy Giang's. */
     readonly by?: string,
+    areaPreview = false,
   ) {
-    const z = (this.z = new Zone('shore', randomUUID()));
+    const z = (this.z = new Zone('shore', randomUUID(), areaPreview));
     z.t = start;
     for (const [k, m] of z.mobs) if (m.kind !== 'dummy') z.mobs.delete(k);
     this.dummy = [...z.mobs.values()][0];
@@ -244,7 +245,7 @@ export class Dojo {
       this.notify(id, 'Nhịp của ' + by + ' không còn hợp · Thầy Giang diễn thay');
       by = undefined;
     }
-    const r = new Practice(lesson, p, this.zone.t, demo, by);
+    const r = new Practice(lesson, p, this.zone.t, demo, by, this.zone.areaPreview);
     this.sessions.set(id, r);
     this.zone.remove(id);
     clearArt(p);

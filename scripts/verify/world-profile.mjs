@@ -4,6 +4,7 @@ import { mkdirSync, appendFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { setTimeout as wait } from 'node:timers/promises';
 import { launch } from './world-browser.mjs';
+import { battleBudget } from './world-budget.mjs';
 import { until } from './world-fixture.mjs';
 import { drive, read, radius } from './world-bots.mjs';
 import { places } from '../../src/world/shore.ts';
@@ -178,7 +179,7 @@ async function battle(run, level) {
         prepare: (page) => page.addInitScript(monitor, level),
       });
       const { page } = p;
-      start = await stats(page);
+      start = { ...(await stats(page)), areaPreview: !!p.frame.areaPreview };
       if (rounds === 0)
         log({
           browser: f.browser.version(),
@@ -263,7 +264,7 @@ async function battle(run, level) {
       await f.stop();
     }
   }
-  const budget = level === 'low' ? 33.3 : 20;
+  const draws95 = percentile(draws);
   const frame95 = percentile(cadence);
   const result = {
     run,
@@ -280,11 +281,10 @@ async function battle(run, level) {
     over50ms: cadence.filter((ms) => ms >= 50).length,
     over100ms: cadence.filter((ms) => ms >= 100).length,
     raf95: round(percentile(steps)),
-    draws95: percentile(draws),
+    draws95,
     missed,
     measured: round(measured / 1000),
-    budget,
-    withinBudget: frame95 <= budget,
+    ...battleBudget(level, participants, draws95, frame95, seconds),
     rounds,
     deaths: revived,
     casts,
@@ -292,7 +292,7 @@ async function battle(run, level) {
   };
   log(result);
   assert(result.frames > 0 && result.casts > 0);
-  if (seconds >= 300 && !result.withinBudget) process.exitCode = 1;
+  if (result.failed) process.exitCode = 1;
 }
 for (let i = 1; i <= repeat && seconds; i++) for (const profile of profiles) await battle(i, profile);
 if (entries) {

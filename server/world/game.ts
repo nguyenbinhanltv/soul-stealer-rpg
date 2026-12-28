@@ -88,13 +88,18 @@ export class WorldGame {
   private lastUpdate = 0;
   private lastPing = 0;
   private maintained = 0;
+  private readonly preview: Area[];
   constructor(
     readonly db: WorldStore,
     readonly fail: (e: unknown) => void,
     readonly limit = 20,
     private start: OpenRegion = localRegion,
+    areaPreview = '',
   ) {
     if (!Number.isSafeInteger(limit) || limit <= 0) throw Error('Invalid WORLD_LIMIT');
+    // A misspelled or empty entry disables the whole list. Only the gateway reads this setting.
+    const names = areaPreview.split(',').map((s) => s.trim());
+    this.preview = names.every((s): s is Area => areas.some((a) => a === s)) ? names : [];
   }
   async open() {
     await Promise.all(areas.map((a) => this.launch(a)));
@@ -104,7 +109,7 @@ export class WorldGame {
     const legacy = area === 'shore' && !saved ? await this.db.restoreGate() : null;
     if (this.quitting) return;
     const port = await this.start(
-      { area, limit: this.limit, saved, legacy },
+      { area, limit: this.limit, saved, legacy, ...(this.preview.includes(area) && { areaPreview: true }) },
       (event) => this.receive(area, event),
       () => {
         this.recover(area).catch(this.fail);

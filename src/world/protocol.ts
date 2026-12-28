@@ -123,6 +123,8 @@ export type Frame = {
   poise?: number;
   ack: number;
   area: Area;
+  /** Omitted on ordinary regions, including the first frame after crossing back. */
+  areaPreview?: true;
   ward?: { x: number; z: number; left: number };
   riding?: boolean;
   animals?: import('./animals').AnimalRow[];

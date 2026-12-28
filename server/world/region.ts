@@ -20,7 +20,13 @@ import type { Account, Checkpoint, Crossing, LocationState, Positions } from './
 
 export type Action = Extract<Request, { op: 'action' }>;
 export type Seat = Account & { epoch: string; connected: boolean };
-export type Boot = { area: Area; saved: Checkpoint | null; legacy?: { t: number; state: GateState } | null; limit: number };
+export type Boot = {
+  area: Area;
+  saved: Checkpoint | null;
+  legacy?: { t: number; state: GateState } | null;
+  limit: number;
+  areaPreview?: true;
+};
 export type Instruction =
   | { op: 'join'; seats: Seat[]; ticket?: string }
   | { op: 'presence'; id: string; epoch: string; connected: boolean }
@@ -128,9 +134,9 @@ export class Region {
     boot: Boot,
     private emit: (event: RegionEvent) => void,
   ) {
-    const { saved, area, legacy } = boot;
+    const { saved, area, legacy, areaPreview } = boot;
     this.limit = boot.limit;
-    this.zone = saved ? Zone.resume(saved.state, saved.t) : new Zone(area, randomUUID());
+    this.zone = saved ? Zone.resume(saved.state, saved.t, areaPreview) : new Zone(area, randomUUID(), areaPreview);
     this.dojo = new Dojo(this.zone, this.actors, (id, message) => this.emit({ op: 'notice', id, message }));
     this.versus = new Versus(
       this.zone,

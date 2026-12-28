@@ -10,7 +10,7 @@ import { freshHero, type Area } from '../../src/world/build';
 import type { Reply } from '../../src/world/protocol';
 import { lakePlaces, origin, places } from '../../src/world/shore';
 
-async function arrange(fault?: 'before' | 'after' | 'late' | 'lost') {
+async function arrange(fault?: 'before' | 'after' | 'late' | 'lost', preview?: Area) {
   let release!: () => void;
   const regions = {} as Record<Area, Region>;
   const crash = {} as Record<Area, () => void>;
@@ -51,7 +51,7 @@ async function arrange(fault?: 'before' | 'after' | 'late' | 'lost') {
     committed ? saved!.map((a) => ({ ...a, place: { ...a.place, ...origin, area: 'lake', owner: a.place.owner + 1 } })) : null,
   );
   const store = { restore: async () => null, restoreGate: async () => null, transfer, reserve, resolveCrossing };
-  const game = new WorldGame(store as unknown as WorldStore, fail, 3, start);
+  const game = new WorldGame(store as unknown as WorldStore, fail, 3, start, preview);
   await game.open();
   function join(id: string, destination = false) {
     const events = new EventEmitter(),
@@ -100,6 +100,16 @@ async function arrange(fault?: 'before' | 'after' | 'late' | 'lost') {
   await setImmediate();
   return { game, regions, c, transfer, fail, resolveCrossing, release };
 }
+
+it.each(['shore', 'lake'] as const)('switches to the destination rules even after a restart (preview %s)', async (area) => {
+  const { regions, release, fail } = await arrange('after', area);
+  expect(regions.shore.zone.areaPreview).toBe(area === 'shore');
+  release();
+  await setImmediate();
+  expect(regions.lake.zone.people.has('first')).toBe(true);
+  expect(regions.lake.zone.areaPreview).toBe(area === 'lake');
+  expect(fail).not.toHaveBeenCalled();
+});
 
 it.each([undefined, 'after', 'lost'] as const)(
   'freezes the party and changes authority once even with fault %s',

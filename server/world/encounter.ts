@@ -5,8 +5,8 @@ import { threatened, windup } from '../../src/world/telegraph';
 import type { Hit, Fighter } from '../../src/world/hits';
 import { Zone, type Mob, type Challenge } from '../../src/world/zone';
 
-export function chamber(t: number, id: string) {
-  const z = new Zone('shore', id);
+export function chamber(t: number, id: string, areaPreview = false) {
+  const z = new Zone('shore', id, areaPreview);
   z.t = t;
   z.mobs.clear();
   return z;
@@ -71,8 +71,9 @@ export class Encounter implements Challenge {
     readonly ticket: Ticket,
     t: number,
     readonly guests: string[] = [],
+    areaPreview = false,
   ) {
-    const z = (this.zone = chamber(t, ticket.id));
+    const z = (this.zone = chamber(t, ticket.id, areaPreview));
     z.challenge = this;
     const spec = expeditions[ticket.kind];
     this.start = t;

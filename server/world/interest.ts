@@ -83,6 +83,7 @@ export class Interest {
       full,
       ack,
       area: zone.area,
+      ...(zone.areaPreview && { areaPreview: true }),
       winter: zone.winter,
       iceOpen: zone.iceOpen || p.hero.quests.includes('lake'),
       camps: zone.activeCamps,

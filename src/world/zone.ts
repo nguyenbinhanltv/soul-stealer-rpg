@@ -223,6 +223,8 @@ export class Zone {
   constructor(
     readonly area: Area,
     readonly epoch: string,
+    /** Inherited by private rooms. Re-read from Boot on restore, never checkpointed. */
+    readonly areaPreview = false,
   ) {
     const sites = area === 'shore' ? camps : winterCamps;
     for (const [i, c] of sites.entries()) {
@@ -283,8 +285,8 @@ export class Zone {
       ),
     });
   }
-  static resume(state: ZoneState, tick: number) {
-    const z = new Zone(state.area, state.epoch);
+  static resume(state: ZoneState, tick: number, areaPreview = false) {
+    const z = new Zone(state.area, state.epoch, areaPreview);
     z.t = tick;
     z.serial = Math.max(z.serial, state.serial);
     z.bossReady = state.bossReady;

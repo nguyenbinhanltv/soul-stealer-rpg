@@ -51,8 +51,9 @@ export class Spar {
     members: Entrant[],
     tick: number,
     readonly banner?: Banner,
+    areaPreview = false,
   ) {
-    const z = (this.z = new Zone(banner ? 'shore' : 'lake', id));
+    const z = (this.z = new Zone(banner ? 'shore' : 'lake', id, areaPreview));
     z.mobs.clear();
     z.t = tick;
     this.begins = tick + 5 * HZ;

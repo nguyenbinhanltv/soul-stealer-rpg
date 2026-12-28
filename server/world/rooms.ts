@@ -184,7 +184,7 @@ export class Rooms {
       expires: Math.max(...owners.map((id) => held(id)?.expires ?? now + ticketHours * 3600000)),
     };
     const guests = members.filter((id) => !owners.includes(id));
-    const room = new Encounter(ticket, this.z.t, guests);
+    const room = new Encounter(ticket, this.z.t, guests, this.z.areaPreview);
     this.rooms.add(room);
     for (const [i, id] of members.entries()) {
       const c = this.actors.get(id)!,

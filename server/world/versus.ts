@@ -201,6 +201,7 @@ export class Versus {
       }),
       this.world.t,
       w,
+      this.world.areaPreview,
     );
     this.fights.add(match);
     for (const id of ids) {
