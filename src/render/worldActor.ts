@@ -175,6 +175,8 @@ const across = new Vector3(1, 0, 0);
 export type How = {
   /** Where he turns, if his page knows better than what was sent. */
   face?: number;
+  /** And whether he is on his way. */
+  goes?: boolean;
   /** What is shown is ahead of the region. */
   preview?: boolean;
   riding?: boolean;
@@ -282,7 +284,7 @@ export class WorldActor {
     dz: number,
     souls: number,
     distance: number,
-    { face = a.face, preview = false, riding = false }: How = {},
+    { face = a.face, goes, preview = false, riding = false }: How = {},
   ) {
     const { body, figure, local, motion } = this;
     const model = body.model;
@@ -333,7 +335,7 @@ export class WorldActor {
         if (!changed && !alarm && distance > FAR && this.deferred < SELDOM) return;
       }
       this.restoreBow();
-      const { clip, facing } = this.move(figure, a, tick, changed, jump, riding);
+      const { clip, facing } = this.move(figure, a, tick, changed, jump, riding, goes);
       if (clip === greetingClip) this.salute(tick);
       if (local || this.sway) model.updateWorldMatrix(true, true);
       this.sway?.update(this.deferred);
@@ -376,7 +378,7 @@ export class WorldActor {
   }
 
   /** Shows what he does, and how he gets on meanwhile. */
-  private move(figure: FigureMotion, a: Pose, tick: number, changed: boolean, jump: boolean, riding: boolean) {
+  private move(figure: FigureMotion, a: Pose, tick: number, changed: boolean, jump: boolean, riding: boolean, goes?: boolean) {
     const { footwork } = this.cast;
     const { deferred: dt, walked: { x, z } } = this;
     const moved = Math.hypot(x, z);
@@ -397,8 +399,8 @@ export class WorldActor {
       {
         clip: roams ? 'idle' : clip,
         legs: null,
-        // One's own way is drawn before the region answers.
-        roams: roams ? (clip === 'run' || this.local ? 'goes' : 'stops') : undefined,
+        roams,
+        goes: footwork ? (goes ?? (roams ? clip === 'run' : undefined)) : undefined,
         aloft: footwork && moveOf(a)?.aloft,
         progress: dead ? Math.min(1, this.elapsed / duration) : stretch ? Math.min(1, stretch.elapsed / stretch.seconds) : this.progress,
         duration,

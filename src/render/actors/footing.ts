@@ -35,6 +35,9 @@ const STRAIGHT = 0.9995;
 /** What the legs are doing: standing on both feet, walking or running, or neither, when nothing holds them. */
 export type Stance = 'stands' | 'goes' | 'flies';
 
+/** How high a step has lifted a foot by now, in metres. It is picked up quickly and put down gently. */
+const rise = ({ high, u }: { high: number; u: number }) => high * Math.sin(Math.PI * u ** 0.7);
+
 interface Foot {
   thigh: Object3D;
   shin: Object3D;
@@ -144,8 +147,7 @@ export class Footing {
 
     const sin = Math.sin(facing);
     const cos = Math.cos(facing);
-    // It is picked up quickly and put down gently.
-    const high = Math.max(0, -GIVE - height) + (foot.step ? foot.step.high * Math.sin(Math.PI * foot.step.u ** 0.7) : 0);
+    const high = Math.max(0, -GIVE - height) + (foot.step ? rise(foot.step) : 0);
     if (high || Math.abs(foot.x) + Math.abs(foot.z) + Math.abs(foot.turn) > 1e-4) {
       goal.set(ankle.x + foot.x * cos - foot.z * sin, ankle.y + high, ankle.z + foot.x * sin + foot.z * cos);
       // It turns on the spot that carries it, not about the ankle.
@@ -173,16 +175,18 @@ export class Footing {
     if (foot.step) {
       const { step } = foot;
       step.u = Math.min(1, step.u + dt / Math.min(step.takes, STEP[stance === 'goes' ? 'goes' : 'stands'].takes));
-      const left = 1 - step.u * step.u * (3 - 2 * step.u);
-      foot.x = (step.x - ankleX) * left;
-      foot.z = (step.z - ankleZ) * left;
-      const trails = Math.max(1, Math.hypot(foot.x, foot.z) / Math.max(TRAILS, step.way * left));
-      foot.x /= trails;
-      foot.z /= trails;
-      foot.turn = turnBetween(yaw, step.yaw) * left;
-      if (step.u < 1) return;
-      // It comes down where it was going, even if he has just thought better of it.
-      foot.step = null;
+      if (step.u < 0.5 || rise(step) > TOUCH) {
+        const left = 1 - step.u * step.u * (3 - 2 * step.u);
+        foot.x = (step.x - ankleX) * left;
+        foot.z = (step.z - ankleZ) * left;
+        const trails = Math.max(1, Math.hypot(foot.x, foot.z) / Math.max(TRAILS, step.way * left));
+        foot.x /= trails;
+        foot.z /= trails;
+        foot.turn = turnBetween(yaw, step.yaw) * left;
+        return;
+      }
+      // Once the sole is down it stays where it has come down, even if he is on his way again by then.
+      if (step.u === 1) foot.step = null;
     }
     if (!stays || !foot.low || stance === 'flies') {
       foot.x = settle(foot.x, foot.dx, dt);
@@ -202,10 +206,13 @@ export class Footing {
     const turn = Math.abs(foot.turn);
     foot.still = stance === 'stands' ? foot.still + dt : 0;
     const { [stance]: most } = REACH;
+    // Whoever stands does not wait until the leg is too short and drags the foot along.
+    goal.set(ankle.x + foot.x * cos - foot.z * sin, ankle.y, ankle.z + foot.x * sin + foot.z * cos);
+    const short = stance === 'stands' && way > SETTLES.way && goal.distanceTo(hip) > (hip.distanceTo(knee) + knee.distanceTo(ankle)) * STRAIGHT;
     const far = Math.max(way / most.way, turn / most.turn);
     const settles = foot.still > SETTLES.after && (way > SETTLES.way || turn > SETTLES.turn);
     const other = this.feet.some((one) => one !== foot && one.step);
-    if (far > FAR || (!other && (far > 1 || settles))) {
+    if (far > FAR || (!other && (far > 1 || short || settles))) {
       const { high, takes } = STEP[stance];
       foot.step = { x: ankleX + foot.x, z: ankleZ + foot.z, yaw: foot.yaw, way, u: 0, takes, high: Math.min(high, 0.02 + way * 0.4 + turn * 0.08) };
       foot.still = 0;

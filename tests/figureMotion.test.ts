@@ -1,6 +1,6 @@
 /** How the skeletons of all fighters are moved: the ronin of the tower as ever, and everybody else by the same means. */
 import { readFileSync } from 'node:fs';
-import { Quaternion } from 'three';
+import { Quaternion, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { boneOf } from '../src/render/actors/clips';
 import { FigureMotion, kitOf, type Act } from '../src/render/actors/figureMotion';
@@ -88,6 +88,45 @@ it('never changes a pose in fewer pictures than it should', async () => {
     return apart(before, arm(rig));
   };
   expect(await change(3)).toBeLessThan(0.6 * (await change(0)));
+});
+
+describe('somebody who falls', () => {
+  /** He stands for a moment and then falls dead, and somebody by his side does something else. */
+  const falls = async (id: 'ronin' | 'vophu' | 'transu', grounded: boolean, clip: State, look: (a: Rig, b: Rig) => void) => {
+    const [a, b] = [await rigOf(id), await rigOf(id)];
+    const [one, other] = [new FigureMotion(a, kitOf(a.model, a.clips, manners[id]), true), new FigureMotion(b, kitOf(b.model, b.clips, manners[id]), grounded)];
+    const ground = new Vector3();
+    const seconds = one.secondsOf('death');
+    const both = (first: Act, second: Act) => {
+      one.update(1 / 60, first, 0, 0, ground);
+      other.update(1 / 60, second, 0, 0, ground);
+    };
+    for (let i = 0; i < 30; i++) both(still, still);
+    for (let i = 0; i < seconds * 60 + 20; i++) {
+      const death: Act = { ...still, clip: 'death', progress: Math.min(1, i / 60 / seconds), duration: seconds };
+      both(death, { ...death, clip });
+      if (clip === 'death') look(a, b);
+    }
+    if (clip === 'death') return;
+    both(still, still);
+    look(a, b);
+  };
+  const off = (a: Rig, b: Rig, bone: string) => {
+    for (const { model } of [a, b]) model.updateMatrixWorld(true);
+    return a.part(bone).getWorldPosition(new Vector3()).distanceTo(b.part(bone).getWorldPosition(new Vector3()));
+  };
+
+  it('is let go by the ground, and does not step out of his fall', async () => {
+    for (const id of FIGHTERS) {
+      let most = 0;
+      await falls(id, false, 'death', (a, b) => (most = Math.max(most, ...['foot_L', 'foot_R', 'toes_L', 'toes_R'].map((bone) => off(a, b, bone)))));
+      expect(most, id).toBeLessThan(0.03);
+    }
+  });
+
+  it('is back on his feet in the first picture of his new life', async () => {
+    for (const id of FIGHTERS) await falls(id, true, 'idle', (a, b) => ['head', 'hand_R', 'foot_L', 'foot_R'].forEach((bone) => expect(off(a, b, bone), `${bone} of ${id}`).toBeLessThan(0.02)));
+  });
 });
 
 describe('a part of a clip', () => {

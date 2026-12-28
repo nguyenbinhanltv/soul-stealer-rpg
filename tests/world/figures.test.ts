@@ -178,6 +178,24 @@ it('takes his feet with him when he rides off, and when he is put somewhere else
   }
 });
 
+it('keeps the legs of a rush in it until the first blow lands, in a match too', () => {
+  const { marks: { hits: [lands] }, total } = frameData.fist.rush;
+  const START = 100;
+  for (const match of [false, true]) {
+    const { actor, root } = placed(now, 'fist');
+    // In a match he sets off so many ticks before the blow that was announced.
+    const a = poseOf('fist', { anim: 'rush', until: START + total, warn: match ? START + lands : 0 });
+    const legs: string[] = [];
+    for (let i = -20; i < total; i++) {
+      const way = i >= 0 && i < lands ? 4.5 / lands : 0;
+      root.position.z += way;
+      actor.pose(i < 0 ? poseOf('fist') : a, 1 / 60, START + i, 0, way, 0, 4);
+      if (i >= 0) legs.push((actor as unknown as { figure: { legs: string } }).figure.legs);
+    }
+    expect(new Set(legs), `match ${match}`).toEqual(new Set(['rush']));
+  }
+});
+
 describe('the marks of a move', () => {
   const hand = (cast: WorldCast, a: Pose, ticks: number) => {
     const { actor, root } = placed(cast, a.calling!);

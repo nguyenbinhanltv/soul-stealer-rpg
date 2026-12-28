@@ -22,11 +22,10 @@ export interface Act<S extends State = State> {
   clip: S;
   /** What the legs do meanwhile, if it is not the same and they do not just run. */
   legs: S | null;
-  /**
-   * He is doing nothing else, so the ground he covers says whether he shows his gait or stands and shows the clip. Somebody
-   * who `stops` has no way to go any more but the last of the one he came.
-   */
-  roams?: 'goes' | 'stops';
+  /** He is doing nothing else, so the ground he covers says whether he shows his gait or stands and shows the clip. */
+  roams?: boolean;
+  /** Whether he is on his way, if that is known. Otherwise only the ground he covers can tell. */
+  goes?: boolean;
   /** The legs have no part in it: they run, or they stand as if nothing was going on. */
   aloft?: boolean;
   /** How far into a clip that shows an action, 0 to 1. Loops go round by themselves. */
@@ -47,12 +46,21 @@ export interface Act<S extends State = State> {
   gaze: number;
 }
 
-/** Metres per second at which the legs start and stop running under another action. */
-const SET_OFF = 1.2;
-const STAND = 0.7;
-/** And for somebody who has stopped already. */
-const HURRIES = 3.5;
-const SLOWS = 3;
+/** Metres per second above which the legs start to run and below which they stop, and for how many seconds it takes that. */
+interface Haste {
+  on: number;
+  off: number;
+  starts: number;
+  stops: number;
+}
+const UNSURE: Haste = { on: 1.2, off: 0.7, starts: 0, stops: 0 };
+/**
+ * Every word of the region puts one's own fighter right by a few centimetres, which in a single picture looks like a stop or
+ * a start. So whoever is on his way stands only when he does not get on, at a wall, and whoever has stopped has nothing left
+ * to go but the last of the way he came.
+ */
+const GOING: Haste = { on: 0.3, off: 0.2, starts: 0, stops: 0.1 };
+const STOPPED: Haste = { on: 3.5, off: 3, starts: 0.04, stops: 0 };
 /** Metres a cycle takes if the clip does not tell. */
 const USUAL = PLAYER.speed * 0.64;
 /** Frames in a second of a clip, as whoever makes them counts. */
@@ -118,6 +126,8 @@ export class FigureMotion<S extends State = State> {
   private torso: State | null = null;
   private legs: State | null = null;
   private running = false;
+  /** Seconds for which his speed has said that he does not. */
+  private doubt = 0;
   private backwards = false;
   /** Seconds into the loops, and cycles into the gait. */
   private rest = 0;
@@ -155,15 +165,23 @@ export class FigureMotion<S extends State = State> {
    */
   update(dt: number, act: Readonly<Act<S>>, facing: number, moved: number, ground?: Readonly<Vector3>): void {
     const { vx, vz } = act;
-    const [on, off] = act.roams === 'stops' ? [HURRIES, SLOWS] : [SET_OFF, STAND];
-    this.running = Math.hypot(vx, vz) > (this.running ? off : on);
+    const { off, on, starts, stops } = act.goes === undefined ? UNSURE : act.goes ? GOING : STOPPED;
+    const fast = Math.hypot(vx, vz) > (this.running ? off : on);
+    this.doubt = fast === this.running ? 0 : this.doubt + dt;
+    if (this.doubt >= (fast ? starts : stops)) {
+      this.running = fast;
+      this.doubt = 0;
+    }
     const gait = this.shown(act.gait);
-    const clip = act.roams && this.running ? gait : this.shown(act.clip);
+    // Nobody begins to run while he may have stopped, as after a dash.
+    const runs = this.running && (!this.doubt || this.legs === gait);
+    const clip = act.roams && runs ? gait : this.shown(act.clip);
     this.steer(dt, Math.atan2(vx, vz), facing);
     this.rest += dt;
     this.cycle = MathUtils.euclideanModulo(this.cycle + ((this.backwards ? -1 : 1) * moved) / this.kit.strides.get(gait)!, 1);
 
-    const legs = act.legs ? this.shown(act.legs) : this.running && (this.letsRun(clip, act) || (gait === 'prowl' && clip === 'idle')) ? gait : act.aloft ? this.shown('idle') : clip;
+    const free = this.letsRun(clip, act);
+    const legs = act.legs ? this.shown(act.legs) : runs && (free || (gait === 'prowl' && clip === 'idle')) ? gait : act.aloft ? this.shown('idle') : clip;
     if (clip !== this.torso || act.again) this.play(clip, act, TORSO, dt);
     if (legs !== this.legs || (act.again && legs !== gait)) this.play(legs, act, LEGS, dt);
     this.torso = clip;
@@ -176,7 +194,7 @@ export class FigureMotion<S extends State = State> {
     // The torso's rotation was stored without the hips in it, see detachedFromParent().
     this.waist.quaternion.premultiply(this.turn.copy(this.hips.quaternion).invert());
     this.stand();
-    if (ground) this.footing?.update(dt, ground, facing, this.way(legs).by === 'ground' ? 'goes' : this.running ? 'flies' : 'stands');
+    if (ground) this.footing?.update(dt, ground, facing, this.way(legs).by === 'ground' ? 'goes' : this.way(legs).tumbles || (fast && !free && !act.roams) ? 'flies' : 'stands');
     else this.footing?.lift();
     this.lean(dt, vx, vz, facing);
     this.look(dt, act.gaze);
@@ -211,16 +229,20 @@ export class FigureMotion<S extends State = State> {
     return way;
   }
 
-  private letsRun(clip: State, { aloft, progress }: Readonly<Act<S>>): boolean {
+  /** `over` counts from the first frame of the clip, however little of it is shown. */
+  private letsRun(clip: State, act: Readonly<Act<S>>): boolean {
     const { over } = this.way(clip);
-    return aloft || over === true || (over !== undefined && progress >= over);
+    return act.aloft || over === true || (over !== undefined && this.timeIn(clip, act) >= over * this.motion.duration(clip));
   }
 
   private play(clip: State, { duration, part, steady }: Readonly<Act<S>>, layer: number, dt: number): void {
     const { by } = this.way(clip);
     const [from, to] = part && by !== 'ground' && by !== 'time' ? [part[0] / HZ, part[1] / HZ] : [0, this.motion.duration(clip)];
     const pace = steady && duration > 0 && by !== 'ground' && by !== 'time' ? (to - from) / duration : 0;
-    this.motion.play(clip, Math.max(this.fadeTo(clip, duration), (this.kit.manner.pictures ?? 0) * dt), layer, pace, part && { from, to });
+    const fade = this.fadeTo(clip, duration);
+    // What is to be there at once has nothing to do with where his feet were.
+    if (!fade && layer === LEGS) this.footing?.lift();
+    this.motion.play(clip, fade && Math.max(fade, (this.kit.manner.pictures ?? 0) * dt), layer, pace, part && { from, to });
   }
 
   /** Seconds a clip takes to replace what is on screen. */

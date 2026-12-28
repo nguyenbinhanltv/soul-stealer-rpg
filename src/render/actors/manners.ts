@@ -41,17 +41,19 @@ export interface Way {
   fade: number;
   /** And from one of these. */
   after?: Partial<Record<State, number>>;
-  /** Seconds in which anything at all takes over from it. */
+  /** Seconds in which anything at all takes over from it. With 0 the next pose is there at once. */
   leave?: number;
   /**
    * What sets its pace. `time`: it goes round by itself. `ground`: it goes round as he covers ground. `action`: it lasts
    * exactly as long as what it shows. `lead`: whoever asks for it says how far it is, at a pace of its own.
    */
   by: 'time' | 'ground' | 'action' | 'lead';
-  /** The legs may run while the torso shows it, all along or from this share of it on. Until then he goes where it takes him. */
+  /** The legs may run while the torso shows it, all along or from this share of its clip on. Until then he goes where it takes him. */
   over?: true | number;
   /** It brings its own weight, so he does not lean against a start or a stop. */
   weighs?: true;
+  /** It throws the whole of him about, and no foot is held to the ground. */
+  tumbles?: true;
   /** He may look aside. */
   looks?: true;
   /** What stands in for it while the model has no such clip. */
@@ -71,7 +73,7 @@ export interface Manner {
   twist: Twist;
   /** How far in front of him his toes end when he stands at rest, in metres. */
   toes: number;
-  /** Nothing takes over in fewer pictures than that, however few there are in a second. */
+  /** Whatever does not take over at once does so in no fewer pictures than that, however few there are in a second. */
   pictures?: number;
   states: Partial<Record<State, Way>>;
 }
@@ -122,9 +124,10 @@ export const tower: Manner = { torso: CORE.torso, twist: { most: 1.2, back: 2.1,
 /** What everybody in the open world does alike, some of it just as in the tower. */
 const { cast, dash, death, hurt, idle, issen, myriad, parry_1, run, slash_1, slash_2, slash_3, thrust, title } = ronin;
 const alike: Partial<Record<State, Way>> = {
-  ...{ cast, dash, death, hurt, idle, parry_1, run, slash_1, slash_2, slash_3, thrust, title },
+  ...{ cast, dash, hurt, idle, parry_1, run, slash_1, slash_2, slash_3, thrust, title },
   // As fast as in the tower, a hand would jump by half a metre from a run into the guard, and so would a foot.
   guard: { fade: 0.08, by: 'action', over: true },
+  death: { ...death, tumbles: true },
   // The whole of him goes round, and legs that ran on would wring his waist.
   whirl: { fade: 0.06, by: 'action', over: 0.56 },
   stance: { fade: 0.3, by: 'time', looks: true, instead: 'idle' },
@@ -132,8 +135,8 @@ const alike: Partial<Record<State, Way>> = {
   sprint: { fade: 0.25, by: 'ground', looks: true, instead: 'run' },
   turn_l: { fade: 0.1, by: 'action', instead: 'idle' },
   turn_r: { fade: 0.1, by: 'action', instead: 'idle' },
-  fall: { fade: 0.06, by: 'action', weighs: true, instead: 'hurt' },
-  get_up: { fade: 0.1, by: 'action', weighs: true, instead: 'idle' },
+  fall: { fade: 0.06, by: 'action', weighs: true, tumbles: true, instead: 'hurt' },
+  get_up: { fade: 0.1, by: 'action', weighs: true, tumbles: true, instead: 'idle' },
   stagger: { fade: 0.05, by: 'action', weighs: true, instead: 'hurt' },
 };
 /** A leap into two blows. From the first of them on he may run. */
