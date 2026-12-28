@@ -237,9 +237,11 @@ export default function WorldEntry({
       if (act === 'confirm' && (await firstCodes(data, !stay && !data.leaving))) return setBusy(false);
       if (act === 'recover') return stayed(text.recovered(data.account?.codes ?? 0));
       if (act === 'keep') return stayed('Đã giữ lại ' + data.name + '.');
-      if (stay || data.leaving) return stayed(data.out ? text.closed : '');
+      if (stay || data.leaving) return stayed(data.out ? text.closed : data.account?.codes === 0 ? text.failed : '');
     } catch {
       if (controller.signal.aborted) return;
+      // The code may be spent already, and then the account just chosen opens the door by itself.
+      if (act === 'recover') return stayed(text.unanswered);
       leaveLandscape();
       say(
         restore && !account.name

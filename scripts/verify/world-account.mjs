@@ -152,6 +152,7 @@ try {
   await p.page.locator('input[name=code]').fill(third[0].toLowerCase().replaceAll('-', ' '));
   await button('Lấy lại tài khoản').tap();
   await p.page.getByText('Đã lấy lại tài khoản. Còn 7 mã.').waitFor();
+  const [, kept] = third;
   await look('recovered');
   await old.page.getByText(/Phiên|phiên/).first().waitFor();
   await old.shot('account-put-out');
@@ -159,6 +160,30 @@ try {
   await button('Tiếp tục').tap();
   await p.page.locator('.rank__name').waitFor();
   await until(() => p.hero?.name === 'Miên', 'not the same fighter');
+  await p.context.close();
+
+  // Once more, and the answer is lost on the way back. The account chosen for it opens the door by itself then.
+  provider.sub = 'reed';
+  p = await f.play(null, { touch: true, width: 844, height: 390 });
+  await button('Dùng mã khôi phục').tap();
+  await button('Mất tài khoản Làng Trúc').tap();
+  await button('Lấy lại tài khoản').waitFor();
+  await p.page.locator('input[name=code]').fill(kept);
+  let lost = false;
+  await p.page.route('**/world/session', async (route) => {
+    if (lost || route.request().method() !== 'POST') return route.continue();
+    lost = true;
+    const cookie = (await p.context.cookies(f.origin + '/world')).map((c) => c.name + '=' + c.value).join('; ');
+    assert.equal((await server.session(route.request().postDataJSON(), cookie)).status, 200);
+    await route.abort();
+  });
+  await button('Lấy lại tài khoản').tap();
+  await p.page.getByText(/Chưa nhận được trả lời/).waitFor();
+  await button('Đăng nhập · Làng Trúc').waitFor();
+  await look('unanswered');
+  await button('Đăng nhập · Làng Trúc').tap();
+  await button('Chọn nhân vật này').tap();
+  await p.page.locator('.rank__name').waitFor();
   await p.context.close();
 
   // The account that was lost is a new one now, and can be deleted at once.

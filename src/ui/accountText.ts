@@ -14,6 +14,7 @@ export const accountText = {
     'Tài khoản ' + provider + ' vừa chọn sẽ thay tài khoản đã mất. Mọi thiết bị khác thoát ngay.',
   recover: 'Lấy lại tài khoản',
   recovered: (left: number) => 'Đã lấy lại tài khoản. Còn ' + left + ' mã.',
+  unanswered: 'Chưa nhận được trả lời. Nếu không còn ô nhập mã, hãy đăng nhập bằng tài khoản vừa chọn.',
   /** Typed where only the code of a guest works. */
   wrongDoor: (provider: string) => 'Mã này thuộc về tài khoản. Hãy chọn Mất tài khoản ' + provider + '.',
   make: 'Tạo mã khôi phục',
