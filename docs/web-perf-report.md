@@ -1,5 +1,53 @@
 # Hồn Kiếm web performance
 
+## Room for more picture, December 2026
+
+What stands still in the open world is now drawn by kind: all that has the same shape and the same material is one draw, however much of it is in view (`src/render/shore/copies.ts`). The rows are written again only when other pieces come into view. Triangles stay within 3.3% of what they were in every scene, and in most of them they are the same.
+
+**Draw calls**, 95th percentile, in the real game with `world-profile.mjs` (30 s with four players, 15 s with the others, 1280 × 720 on medium and 844 × 390 on low), with `--guests phone,desk`, and with `world-hub-profile.mjs`. RTX 3060 Ti, Chromium 161, before at `origin/main`. The budget is what `world-budget.mjs` now holds the gate to; it was 70 + 2.5 n on low and 110 + 4 n on medium.
+
+| Place | Low, before → after | Budget | Medium, before → after | Budget |
+| --- | ---: | ---: | ---: | ---: |
+| Quỷ Môn, 1 player | 66 → 42 | 55 | 100 → 51 | 84 |
+| Quỷ Môn, 4 players | 74 → 48 | 62 | 109 → 60 | 96 |
+| Quỷ Môn, 20 players | 105 → 61 | 102 | 160 → 99 | 160 |
+| Quỷ Môn, 30 players | 137 → 87 | 127 | 196 → 110 | 200 |
+| Bến Đèn, a guest of level 8 | 136 → 49 | | 256 → 89 | |
+| A camp, a guest of level 8 | 71 → 43 | | 88 → 52 | |
+| Bến Đèn, 12 players (second pair on high) | 185 → 56 | | 388 → 120 | |
+
+The other places come from fixed scenes: the same frames, the same step of time and no network, 90 frames each. High draws as often as medium there.
+
+| Fixed scene | Low | Medium | | Fixed scene | Low | Medium |
+| --- | ---: | ---: | --- | --- | ---: | ---: |
+| Hub, party of four | 171 → 51 | 321 → 101 | | Bridge | 70 → 37 | 102 → 49 |
+| Hub, new areas on | 169 → 53 | 321 → 105 | | Stone guard, 4 players | 83 → 49 | 108 → 59 |
+| Dummy | 125 → 41 | 236 → 77 | | Lake | 99 → 46 | 197 → 82 |
+| Forge | 144 → 47 | 238 → 83 | | Lake, crossing | 65 → 33 | 119 → 57 |
+| Watch | 94 → 41 | 112 → 50 | | Palace | 49 → 32 | 66 → 41 |
+| Shrine | 57 → 39 | 89 → 49 | | Dock with all that can be bought, in snow | 221 → 88 | 404 → 171 |
+
+**Time on the processor** for a frame of the same scenes, median in ms, both builds in turn and four times each, the least of the four. Other programs were running, so compare only within the table.
+
+| Fixed scene | Low | Medium |
+| --- | ---: | ---: |
+| On the way | 2.1 → 0.8 | 3.2 → 2.6 |
+| Bến Đèn | 2.0 → 0.7 | 3.5 → 2.1 |
+| Quỷ Môn, 4 players | 2.6 → 1.9 | 3.0 → 2.5 |
+| Quỷ Môn, 20 players | 4.0 → 3.6 | 4.9 → 4.3 |
+
+**GPU memory** in MB as `render/gpuMemory.ts` estimates it, at 844 × 390 on low, 1280 × 720 on the others, and device pixel ratio 1. The change left it as it was.
+
+| | Low, budget 150 | Medium, budget 280 | High, budget 450 |
+| --- | ---: | ---: | ---: |
+| Tower, four seasons, everything loaded | 85–93 | 130–139 | 167–175 |
+| Open world, sword bearers only | 79–83 | 134–137 | 173–174 |
+| Open world, once somebody of another class was near | 135–143 | 192–199 | 228–236 |
+
+Textures take 65 MB in the open world. The figures of the two other classes bring 50 MB more when the first of them is met, and those stay. **On low that leaves 7 MB.** Whatever is added there has to shrink something first, and those figures are the first place to look. The Tower draws 98–105 times on low and 140–151 times on medium and high, before and after.
+
+**Pictures.** 31 open world scenes at three levels, three pictures each: a median of 0.013% of the pixels is off by more than 8 of 255. The worst is 0.36%, where a banner and a boat sway one frame ahead of before; with the old clock it is 0.07%. What remains are single pixels along edges. Tower, four seasons at three levels, three pictures each: no pixel is off by more than 1 of 255. `world-stones.mjs` draws one frozen frame of the real game both ways and fails if more than one pixel in a thousand moves.
+
 ## Second roadmap measurements
 
 The same production preview harness compared the deployed #10 build (350093f) with the final #25 build (fd5eb0d). A single Low run on each build used Chromium SwiftShader at 480 × 270, DPR 1, with 10 warm-up frames and 105 measured frames. The comparison uses `scripts/verify/compare-profiles.mjs`. The timings are sensitive to CPU contention and the 1% low uses just two frames.
