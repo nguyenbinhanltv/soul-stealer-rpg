@@ -180,7 +180,7 @@ function blows(h: Hero, { chains = 40, still = false, turned = false } = {}) {
   };
   for (let i = 0; lost.length < chains * (turned ? 4 : 3) && i < chains * 6 * HZ; i++) {
     Object.assign(m, offset(p, p.face, 2), { next: Infinity });
-    // The dodge that a Trận sư answers with a stronger stroke.
+    // As after a perfect dodge.
     if (still) p.still = Infinity;
     p.input.keys = 0;
     const due = turned && lost.length % 4 === 3;
