@@ -28,7 +28,42 @@ export async function until(check, message = 'fixture timeout', ms = 12000, inte
   } while (Date.now() < end);
   throw Error(message);
 }
+/** A database of its own on the server that HK_POSTGRES names, for machines without Docker. Only that database is dropped. */
+async function borrowedDatabase(server) {
+  const name = 'hk_' + randomBytes(8).toString('hex'),
+    owner = new pg.Client({ connectionString: server });
+  await owner.connect();
+  await owner.query('CREATE DATABASE ' + name);
+  const url = new URL(server);
+  url.pathname = '/' + name;
+  const connection = new pg.Client({ connectionString: url.href });
+  let error;
+  for (const client of [owner, connection]) client.on('error', (e) => (error = e));
+  async function dispose() {
+    await connection.end().catch(() => {});
+    await owner.query('DROP DATABASE ' + name + ' WITH (FORCE)');
+    await owner.end();
+  }
+  try {
+    await connection.connect();
+  } catch (e) {
+    await dispose();
+    throw e;
+  }
+  return {
+    url: url.href,
+    connection,
+    dispose,
+    get error() {
+      return error;
+    },
+  };
+}
 export async function temporaryDatabase({ withServer = false } = {}) {
+  if (process.env.HK_POSTGRES) {
+    assert(!withServer, 'A server in a container needs Docker. Leave HK_POSTGRES out');
+    return borrowedDatabase(process.env.HK_POSTGRES);
+  }
   const secret = randomBytes(24).toString('hex');
   const container = docker(
     'run',
@@ -113,7 +148,8 @@ async function runLocal(db, options, origin) {
   async function stop() {
     if (child.exitCode === null && child.signalCode === null) child.kill('SIGTERM');
     const [code] = await exit;
-    assert.equal(code, 0, 'Unclean server exit');
+    // Windows knows no SIGTERM: the process is simply gone, so there is no clean exit to ask for.
+    if (process.platform !== 'win32') assert.equal(code, 0, 'Unclean server exit');
   }
   try {
     const api = await until(
