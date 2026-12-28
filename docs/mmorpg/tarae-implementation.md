@@ -28,3 +28,9 @@ Giữ nguyên tầm và tư thế ba lớp, không dự đoán kỹ năng vùng 
 Dùng `threatened` với chính người nghe, gói `aimed` và phe đấu. Một lần nghe cho từng đòn còn hiệu lực. Dùng lại `warn`, đưa nguồn sang trái hoặc phải và cho chữ cùng dấu hướng nếu ở ngoài màn. Không báo hộ người khác bị Đèn ma khóa. Lặp khung, hủy cảnh, đổi khu hoặc hết hạn không được phát bù.
 
 Ngân sách thử 24 tiếng hiệu ứng. Dành bốn chỗ cuối cho nguy cấp, tám chỗ trước đó cho mình và tín hiệu trận. Âm lượng bạn không được tắt cảnh báo của mình. Phân biệt tiếng gọi, thắng và hết giờ ở cổng, giữ chữ khi tắt tiếng. Trên điện thoại thử ngang, loa đơn và tắt âm riêng.
+
+## T05 · Nét mực và phe
+
+Ở cổng, một vòng Trận sư chồng lên đòn quét. Người chơi cần thấy mép dải nguy và vẫn nhận ra vùng của đồng đội. Giữ nguyên hình do `telegraph` xác định, đưa lớp cảnh báo lên sau nét, lóe và vòng, nhưng trước chữ. Triệt bớt ánh ngay khi có nguy. Lấy nét từ `brush.glb`, dùng nét quét khi kiếm đã phóng và dấu nhỏ trên đích đã xác nhận. Không vẽ đường đạn cho Đèn ma.
+
+Thứ tự chọn màu là nguy theo phe rồi tới họ chiêu trong `FAMILY_COLORS`. Huy hiệu trong sổ giữ màu riêng. Không suy phe từ khoảng cách hoặc coi cả đồng đội là đối thủ. Ba mức của bạn chỉ giảm trang trí. Thử hai đội đứng trùng chỗ, cảnh báo vàng, cả đường truyền nén lẫn JSON, và so số lệnh vẽ khi tắt/bật.

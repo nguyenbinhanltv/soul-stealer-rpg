@@ -45,6 +45,7 @@ export const parts: [string, [Field, string, string?][]][] = [
 const worldParts: typeof parts = [
   ['Thế giới mở', [
     ['others', 'Tiếng người khác'],
+    ['allyFx', 'Hiệu ứng bạn', 'Luôn giữ vùng trận và đòn địch'],
     ['shake', 'Rung góc nhìn'],
   ]],
 ];
@@ -69,6 +70,7 @@ export function WorldSettings({
         <section key={title}>
           <h3 className="display">{title}</h3>
           {lines.map(([field, label, hint]) => {
+            const labels: Record<string, string> = field === 'allyFx' ? { full: 'Đủ', soft: 'Gọn', off: 'Tối thiểu' } : names;
             const allowed: readonly (string | number | boolean)[] = ALLOWED[field];
             return (
               <div key={field} className="settings__line">
@@ -82,13 +84,13 @@ export function WorldSettings({
                   value={field === 'sound' ? sound : String(settings[field])}
                   options={allowed.map((each) => ({
                     value: String(each),
-                    name: names[String(each)],
+                    name: labels[String(each)],
                     content: (
                       <>
                         {field === 'warning' && (
                           <span className="settings__sample" data-color={each} aria-hidden="true" />
                         )}
-                        {names[String(each)]}
+                        {labels[String(each)]}
                       </>
                     ),
                   }))}

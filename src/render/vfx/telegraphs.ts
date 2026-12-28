@@ -217,7 +217,9 @@ export function createTelegraphLayer(scene: Scene, noise: IUniform, snow: IUnifo
       frame: { foeAlpha: number; simDt: number },
       now: number,
       patterns: boolean,
+      aboveEffects = false,
     ) {
+      batch.mesh.renderOrder = aboveEffects ? ORDER.glint + 1 : ORDER.telegraph;
       const { data } = batch;
       for (const view of views) view.seen = false;
       const selected = threats(list, player.threatId, player.x, player.z, MAX_SHOWN);

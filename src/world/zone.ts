@@ -200,6 +200,8 @@ export class Zone {
   readonly events: Effect[] = [];
   /** Recipients who should not wait up to three extra ticks for the normal snapshot. */
   readonly urgent = new Set<string>();
+  /** Set only in a match. Ordinary field combat has no sides. */
+  opposed?: (viewer: string, actor: string) => boolean;
   private readonly audience = new WeakMap<Effect, string | Map<string, number>>();
   readonly settlements: Settlement[] = [];
   spectators = new Map<string, Fighter>();
@@ -438,7 +440,10 @@ export class Zone {
       const owner = this.audience.get(e);
       if (!owner || owner === p.id) events.push(e);
       else if (typeof owner !== 'string' && owner.has(p.id)) events.push({ ...e, amount: owner.get(p.id) });
-      else if (e.type !== 'shield') events.push({ ...e, remote: true });
+      else if (e.type !== 'shield') {
+        const rival = typeof owner === 'string' && this.opposed?.(p.id, owner);
+        events.push(rival ? { ...e, remote: true, hostile: true } : { ...e, remote: true });
+      }
     }
     return events;
   }

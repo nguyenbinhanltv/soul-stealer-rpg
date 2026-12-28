@@ -13,6 +13,7 @@ export class WorldThreats {
   private readonly layer;
   readonly active = new Map<string, number>();
   private readonly list: TelegraphState[] = [];
+  get fields(): readonly TelegraphState[] { return this.list; }
   private lastArea = '';
   constructor(scene: Scene) {
     this.layer = createTelegraphLayer(scene, { value: this.noise }, { value: this.snow });
@@ -51,7 +52,7 @@ export class WorldThreats {
         }
       }
     }
-    this.layer.draw(this.list, { x: p.x, z: p.z, threatId }, { foeAlpha: 1, simDt: dt }, time, patterns);
+    this.layer.draw(this.list, { x: p.x, z: p.z, threatId }, { foeAlpha: 1, simDt: dt }, time, patterns, frame?.areaPreview);
   }
   dispose() {
     this.layer.dispose();

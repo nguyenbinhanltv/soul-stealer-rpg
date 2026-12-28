@@ -1,3 +1,4 @@
+import { DynamicDrawUsage, InstancedMesh, Matrix4, type Mesh, type Object3D, type Scene } from 'three';
 import type { QualitySettings } from './contracts';
 
 /** Size of the shadow map, or 0 for none. A touch screen has them at the highest level only, and which way it is held
@@ -7,3 +8,44 @@ export const shadowsAt = ({ level, shadowSize }: QualitySettings, touch: boolean
 
 /** Pixels per CSS pixel of the labels over the picture. They give way with it, but stay readable. */
 export const labelScale = (dpr: number, picture: number) => Math.min(dpr, Math.max(1, picture));
+
+type ShadowCaster = { root: Object3D; shadow: Mesh };
+
+/** Reuse the same contact texture and each rider's transform, including the change to a mount. */
+export class FieldShadows {
+  private mesh?: InstancedMesh;
+  private readonly matrix = new Matrix4();
+  constructor(private readonly scene: Scene) {}
+  draw(actors: Iterable<ShadowCaster>, preview: boolean, capacity = 64) {
+    if (this.mesh) this.mesh.visible = false;
+    let count = 0;
+    for (const { root, shadow } of actors) {
+      if (!preview) {
+        if (!shadow.parent) root.add(shadow);
+        continue;
+      }
+      if (shadow.parent) shadow.removeFromParent();
+      if (!shadow.visible || !root.visible) continue;
+      if (!this.mesh || this.mesh.instanceMatrix.count < capacity) {
+        this.dispose();
+        const mesh = this.mesh = new InstancedMesh(shadow.geometry, shadow.material, Math.max(capacity, 64));
+        mesh.instanceMatrix.setUsage(DynamicDrawUsage);
+        mesh.frustumCulled = false;
+        this.scene.add(mesh);
+      }
+      root.updateMatrix();
+      shadow.updateMatrix();
+      this.mesh.setMatrixAt(count++, this.matrix.multiplyMatrices(root.matrix, shadow.matrix));
+    }
+    if (this.mesh && count) {
+      this.mesh.count = count;
+      this.mesh.instanceMatrix.needsUpdate = true;
+      this.mesh.visible = true;
+    }
+  }
+  dispose() {
+    this.mesh?.removeFromParent();
+    this.mesh?.dispose();
+    this.mesh = undefined;
+  }
+}

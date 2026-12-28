@@ -55,6 +55,10 @@ export class Spar {
   ) {
     const z = (this.z = new Zone(banner ? 'shore' : 'lake', id, areaPreview));
     z.mobs.clear();
+    if (areaPreview) z.opposed = (viewer, actor) => {
+      const a = this.fighters.get(viewer), b = this.fighters.get(actor);
+      return !!a && !!b && a.side !== b.side;
+    };
     z.t = tick;
     this.begins = tick + 5 * HZ;
     this.end = this.begins + (banner ? 600 : 120) * HZ;

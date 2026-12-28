@@ -5,7 +5,7 @@ import { court } from '../world/runs';
 import { WorldCompanions } from './worldCompanions';
 import { figures, WorldActor, WorldCast } from './worldActor';
 import { Governor, pressure, settingsFor, stepsOf } from './quality';
-import { labelScale, shadowsAt } from './worldQuality';
+import { FieldShadows, labelScale, shadowsAt } from './worldQuality';
 import { PostPipeline } from './post';
 import { PassMeter } from './meter';
 import type { PondContext } from './world/water';
@@ -104,6 +104,7 @@ export class WorldView {
     opacity: 0.95,
     depthWrite: false,
   });
+  private readonly shadows = new FieldShadows(this.scene);
   private disk = new T.PlaneGeometry(1, 1);
   private marker = new T.Vector3();
   private eye = new T.Vector3(origin.x, 0, origin.z);
@@ -397,6 +398,7 @@ export class WorldView {
       }
       frame = { ...frame, events: this.hand.receive(frame.events, this.stamp) };
     }
+    this.effects.setField(frame.areaPreview ? this.settings.allyFx : undefined);
     this.effects.receive(frame.events, self);
     for (const e of frame.events) {
       if (frame.areaPreview && e.type === 'death' && e.amount) {
@@ -626,6 +628,10 @@ export class WorldView {
     this.camera.updateMatrixWorld();
     this.map.update(p, frame, dt, !!link.hero?.owned.includes('shrine'), this.camera.position, link.hero);
     const palette = this.cast.env.palette;
+    if (this.scene.fog) {
+      if (frame.areaPreview) this.scene.fog.color.copy(palette.fog);
+      else this.scene.fog.color.setHex(area === 'lake' ? 0xb0dbe9 : 0x958696);
+    }
     this.skyLight.color.copy(palette.hemiSky);
     this.skyLight.groundColor.copy(palette.hemiGround);
     this.skyLight.intensity = palette.hemiIntensity;
@@ -670,10 +676,11 @@ export class WorldView {
       v.target = a;
       this.play(v, a === self ? local : a, dt, a === self, link, time);
     }
+    this.shadows.draw(this.actors.values(), !!frame.areaPreview, this.actors.size);
     this.threats.draw(link.actors.values(), frame, p, time - this.stamp / 1000, dt, time, this.settings.patterns);
     this.waiting(link, frame, self, input);
     if (frame.ward && self.calling === 'seal') this.effects.held(frame.ward);
-    this.effects.draw(dt);
+    this.effects.draw(dt, p, this.threats.fields, !!this.threats.active.size);
     if (link.hero)
       this.blades.draw(
         dt,
@@ -839,6 +846,7 @@ export class WorldView {
     for (const av of this.actors.values()) this.remove(av);
     this.map?.dispose();
     this.cast.dispose();
+    this.shadows.dispose();
     this.disk.dispose();
     this.blob.dispose();
     this.glow.dispose();

@@ -83,6 +83,7 @@ export type Effect = Point & {
   evaded?: true;
   /** Per-viewer hints. Ownership IDs and the other attackers' shares stay on the server. */
   remote?: boolean;
+  hostile?: true;
   hurt?: boolean;
 };
 export type Member = Point & {

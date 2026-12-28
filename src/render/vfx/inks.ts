@@ -181,7 +181,7 @@ export const newPrint = (mark: Shown): Print => ({ mark, at: new Vector3(), root
 export class Inks {
   private readonly batch: LiveBatch;
 
-  constructor({ camera, scene }: RenderContext, uniforms: Record<string, IUniform>, brush: Brush) {
+  constructor({ camera, scene }: Pick<RenderContext, 'scene' | 'camera'>, uniforms: Record<string, IUniform>, brush: Brush) {
     this.batch = new LiveBatch(scene, {
       name: 'inks',
       shape: new PlaneGeometry(1, 1),
