@@ -1,4 +1,4 @@
-# scripts/k3s.sh writes this file to the branch `deploy`, with a commit id in place of aad19bad5bfcbd20ffacb2f632c807d5629ff043.
+# scripts/k3s.sh writes this file to the branch `deploy`, with a commit id in place of 0af573accf2e57eb86962c45c035b11d58eee978.
 #
 # The leaderboard. Argo CD never removes it, not even when it returns to a version without one.
 apiVersion: v1
@@ -44,7 +44,7 @@ spec:
         seccompProfile: { type: RuntimeDefault }
       containers:
         - name: web
-          image: ghcr.io/nguyenbinhanltv/soul-stealer-rpg:aad19bad5bfcbd20ffacb2f632c807d5629ff043
+          image: ghcr.io/nguyenbinhanltv/soul-stealer-rpg:0af573accf2e57eb86962c45c035b11d58eee978
           ports:
             - { name: http, containerPort: 8080 }
           securityContext:
@@ -69,7 +69,7 @@ spec:
             - { name: tmp, mountPath: /tmp }
         # It has no readiness probe on purpose: while the leaderboard is down, the game goes on.
         - name: board
-          image: ghcr.io/nguyenbinhanltv/soul-stealer-rpg:aad19bad5bfcbd20ffacb2f632c807d5629ff043-board
+          image: ghcr.io/nguyenbinhanltv/soul-stealer-rpg:0af573accf2e57eb86962c45c035b11d58eee978-board
           ports:
             - { name: board, containerPort: 8081 }
           securityContext:
@@ -140,6 +140,32 @@ spec:
                 name: soul-stealer-rpg
                 port: { name: http }
 ---
+# The way back from the sign-in carries a code in its address. It works once, and still belongs in no log.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: soul-stealer-rpg-return
+  namespace: indie-game-libraries
+  labels: { app: soul-stealer-rpg-world }
+  annotations:
+    nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/enable-access-log: "false"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: [soul-stealer.alandev.io.vn]
+      secretName: soul-stealer-rpg-tls
+  rules:
+    - host: soul-stealer.alandev.io.vn
+      http:
+        paths:
+          - path: /world/identity/return
+            pathType: Exact
+            backend:
+              service:
+                name: soul-stealer-rpg-world
+                port: { name: world }
+---
 # Keep characters and their receipts even if a rollback removes the open world.
 apiVersion: postgresql.cnpg.io/v1
 kind: Cluster
@@ -205,7 +231,7 @@ spec:
         seccompProfile: { type: RuntimeDefault }
       containers:
         - name: world
-          image: ghcr.io/nguyenbinhanltv/soul-stealer-rpg:aad19bad5bfcbd20ffacb2f632c807d5629ff043-world
+          image: ghcr.io/nguyenbinhanltv/soul-stealer-rpg:0af573accf2e57eb86962c45c035b11d58eee978-world
           ports:
             - { name: world, containerPort: 8092 }
           env:
@@ -219,6 +245,15 @@ spec:
                 secretKeyRef: { name: soul-stealer-rpg-world-access, key: WORLD_INVITE }
             - { name: WORLD_ORIGIN, value: "https://soul-stealer.alandev.io.vn" }
             - { name: WORLD_LIMIT, value: "4" }
+            # Sign-in stays hidden until somebody has stored the client: scripts/k3s.sh google <file>
+            - { name: WORLD_OIDC_ISSUER, value: "https://accounts.google.com" }
+            - { name: WORLD_OIDC_LABEL, value: Google }
+            - name: WORLD_OIDC_CLIENT_ID
+              valueFrom:
+                secretKeyRef: { name: soul-stealer-rpg-world-google, key: WORLD_OIDC_CLIENT_ID, optional: true }
+            - name: WORLD_OIDC_SECRET
+              valueFrom:
+                secretKeyRef: { name: soul-stealer-rpg-world-google, key: WORLD_OIDC_SECRET, optional: true }
             # Request limits count each visitor on their own. Cloudflare always overwrites this header.
             # The ingress trusts X-Forwarded-For as it arrives, so X-Real-IP is only what a visitor claims.
             - { name: WORLD_ADDRESS_HEADER, value: CF-Connecting-IP }
