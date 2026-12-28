@@ -523,16 +523,15 @@ export class Zone {
     this.hits.set(m, list);
     return hit;
   }
-  /** A step at the forge or a realm is worth less than one point of most blows, and rounding would swallow it. What is
-   * left over waits for the next blow, so many of them together are worth what the page says. */
-  private weighed(p: Fighter, power: number) {
-    const { plain, power: now } = p.stats;
-    if (plain === now) return power;
-    const own = (power * plain) / now;
-    p.odd += power - own;
+  /** A realm is worth less than one point of most blows, and rounding would swallow it. So the blow without its share is
+   * rounded as ever, and what is left over of the share waits for the next one. Many of them together are worth what the
+   * page says, and none is weaker than it was before the realm. */
+  private weighed(p: Fighter, power: number, plain: number) {
+    if (plain === power) return power;
+    p.odd += power - plain;
     const more = Math.floor(p.odd);
     p.odd -= more;
-    return Math.round(own) + more;
+    return Math.round(plain) + more;
   }
   private campOf(m: Mob) {
     return this.area === 'shore' ? camps.findIndex((c) => distance(c, m.home) < 8) : -1;
@@ -568,8 +567,9 @@ export class Zone {
       : this.targets(p, extra && !sweep ? thrust : wide ? broad : reach).filter((m) =>
           strikes(p, p.attackFace, m, sweep ? Math.PI : narrow ? 0.65 : SLASH.halfAngle),
         );
+    const share = wide ? 0.95 : 1;
     for (const m of struck) {
-      const hit = this.hit(m, p, this.weighed(p, p.power * (wide ? 0.95 : 1)), undefined, false, this.stamp(p), p.combo === 3);
+      const hit = this.hit(m, p, this.weighed(p, p.power * share, p.plain * share), undefined, false, this.stamp(p), p.combo === 3);
       if (hit && this.areaPreview && p.handCut && p.calling === 'fist' && !p.trip) hit.hand = true;
     }
     if (artCut && struck.some((m) => m.kind !== 'dummy')) this.used(p, 'body');
@@ -987,10 +987,10 @@ export class Zone {
           p.comboUntil = t + duration + sec(0.5);
           p.hitAt = t + Math.round(duration * SLASH.hitAt);
           p.attackFace = p.face;
-          p.power =
-            ((SLASH.damage * SLASH.comboMul[p.combo - 1] * p.stats.power) / 100) *
-            (p.still > t ? 1.25 : 1) *
-            moves[p.calling].force;
+          const blow = (power: number) =>
+            ((SLASH.damage * SLASH.comboMul[p.combo - 1] * power) / 100) * (p.still > t ? 1.25 : 1) * moves[p.calling].force;
+          p.power = blow(p.stats.power);
+          p.plain = blow(p.stats.plain);
           const { sweep, narrow } = this.shape(p),
             form = enabled(p.hero, 'classes') ? (sweep ? 'w' : narrow ? 'n' : '') : '';
           this.animate(p, 'slash_' + p.combo + form, duration);
@@ -1113,7 +1113,8 @@ export class Zone {
         this.animate(p, 'parry_1', sec(0.34));
         p.lastSlash = -1000;
         this.emit('parry', p, Number(good));
-        this.hit(m, p, this.weighed(p, ((36 * p.stats.power) / 100) * (good ? 1.35 : 1)), undefined, !m.child || good || m.target !== p.id, this.stamp(p), good);
+        const reply = (power: number) => ((36 * power) / 100) * (good ? 1.35 : 1);
+        this.hit(m, p, this.weighed(p, reply(p.stats.power), reply(p.stats.plain)), undefined, !m.child || good || m.target !== p.id, this.stamp(p), good);
       } else if (training) {
         p.hp = Math.max(1, p.hp - 3);
         this.emit('hit', p, 3);

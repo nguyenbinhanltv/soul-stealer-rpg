@@ -114,8 +114,8 @@ export const might = (health: number, max: number, power: number) => Math.round(
 /** What all sources together may come to. Another one has to take from those that are there. */
 export const ceiling = 2000;
 const hundredths = (n: number) => Math.round(n * 100) / 100;
-/** The numbers of a fight as they would be with only some of the sources. `plain` is the power before the small shares of
- * the forge and the realm, and is the power itself while 'stature' is off. */
+/** The numbers of a fight as they would be with only some of the sources. `plain` is the power without the realm's share,
+ * and is the power itself while 'stature' is off. */
 export function resolveFrom(h: Hero, counted: readonly Source[]) {
   const p = current(h),
     on = hasStature(h);
@@ -134,7 +134,8 @@ export function resolveFrom(h: Hero, counted: readonly Source[]) {
   const craft = craftOf(h);
   const forged = has('forge') ? gear : { weapon: 0, charm: 0 },
     realm = has('realm') ? weight(h) : { power: 0, health: 0 };
-  let power = stats.power * (1 + forged.weapon * 0.005) * (1 + realm.power / 100);
+  let plain = stats.power * (1 + forged.weapon * 0.005);
+  let power = plain * (1 + realm.power / 100);
   let max =
     Math.round((craft.health + stats.health) * (1 + forged.charm * 0.01) * (1 + realm.health / 100)) -
     (gear.light && has('line') ? 5 : 0);
@@ -143,9 +144,10 @@ export function resolveFrom(h: Hero, counted: readonly Source[]) {
     if (over > 1) max = Math.floor(max / over);
     // The page shows hundredths, so a blow counts no more than those.
     power = over > 1 ? Math.floor((power / over) * 100) / 100 : hundredths(power);
+    plain = Math.min(power, hundredths(plain));
   }
-  const plain = on ? Math.min(power, hundredths(stats.power)) : power;
-  return { ...stats, poise: stats.poise + craft.poise - baseStats.poise, max, power, plain, skills, gear };
+  const poise = stats.poise + craft.poise - baseStats.poise;
+  return { ...stats, poise, max, power, plain, skills, gear };
 }
 export const resolveHero = (h: Hero) => resolveFrom(h, sources);
 export type Part = Record<'power' | 'tempo' | 'max' | 'poise' | 'worth', number> & { source: Source };
