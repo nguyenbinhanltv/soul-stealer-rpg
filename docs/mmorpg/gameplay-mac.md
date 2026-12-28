@@ -1,6 +1,12 @@
 # Hồn Kiếm · Tiếp tục gameplay trên Mac
 
-Ngày 28/12/2026, chủ dự án chuyển phiên từ Windows về Mac khi đang kiểm tra nhánh gộp. Trả lời bằng tiếng Việt. Chưa mở PR cho nhánh gộp và chưa có phép merge vào main. Nếu chủ dự án báo lỗi lúc chơi, sửa lỗi đó trước.
+## Tiếp nhận trên Mac · 28/12/2026
+
+[PR #242](https://github.com/nguyenbinhanltv/soul-stealer-rpg/pull/242) tích hợp gameplay đến `9d079a5`. [PR #243](https://github.com/nguyenbinhanltv/soul-stealer-rpg/pull/243) dành cho công cụ và bản cập nhật tài liệu sau mốc đó. Đã nhận phần nghiên cứu từ #241 ở `76550f4`. Giữ nguyên `WORLD_FEATURES=realm,classes` và không bật `WORLD_AREA_PREVIEW` trên bản công khai. Xem kết quả mới nhất trong từng PR. Những ghi chú Windows phía dưới mô tả thời điểm bàn giao.
+
+- Cả hai nhánh dùng chung mã game. Bộ kiểm tra UE5 nhận biết phần TypeScript dùng chung, vẫn kiểm nguồn sân hồ và so bốn đoạn shader sinh ra với bản phát hành. Mac qua 118 bài Python và 118 bài native. Không sửa mã Unreal.
+- Khi người chơi chọn giảm chuyển động, thanh Tư thế cập nhật ngay. `world-access.mjs` kiểm cả lúc giá trị không đổi và 24 cảnh báo Thạch Vệ.
+- `world-compare.mjs` vẫn theo dõi từng nhân vật thực sự bị thương, gục và hồi sinh. Sau đó cả hai bản nhận cùng một khung giao tranh đã ghi cho từng cách điều khiển. Kiểm riêng hai mức 80 và 20 trên 120 HP thay vì so màu ở hai mức máu khác nhau. Lượt mặc định với `12bd892` khớp 42/42 màn hình. Thuộc tính `combat` trong báo cáo lưu tick và máu của từng cảnh.
 
 ## Mốc đã chốt
 
@@ -36,10 +42,10 @@ Dùng Node 24, pnpm 9.15.9 và Docker. Tránh dùng biến môi trường của 
 
 **Kết quả cuối trước khi dừng Windows.** Bài compare mặc định với `12bd892` khớp 168/168 màn hình thường, khác 3/36 màn hình giao tranh ở `fight-390`, `fight-568`, `fight-844`. Ảnh ngang 568 có 80/120 HP ở bản phát hành và 20/120 ở bản gộp nên màu chữ và thanh máu khác. Chưa biết vì sao hai lần chụp khác HP. Kiểm lại cùng trạng thái và nhịp, không nới phép so. Chưa chạy lượt `HK_FEATURES=realm,classes`. Đã dừng hàng đợi và cả hai PostgreSQL tạm.
 
-## Tiếp tục kiểm tra trước PR
+## Danh sách kiểm tra lúc bàn giao từ Windows
 
 1. Chạy lại trên bản chốt. Dùng CSDL PostgreSQL tạm riêng cho `WORLD_TEST_DB` khi chạy `VITEST_MAX_WORKERS=1 pnpm test`. Chỉ đặt biến này cho lượt Vitest. Chạy typecheck, assets và các bản build như trên, `HK_LOAD_SECONDS=0 pnpm verify:world`, `pnpm verify:world:restore`, rồi lần lượt ba script stall, payment và recovery. Không gọi trọn bộ recovery.
 2. Chạy lại `world-resume.mjs` vì tay cầm giả lập không mở bản đồ trong 5 giây. `world-pages.mjs` trượt phần rounds vòng 14 bước 0 khi mất tiêu điểm. `world-access.mjs` trượt phần warning vì clip-path của intent__blade còn chuyển động khi giảm chuyển động. Đối chiếu với main. Không bỏ điều kiện kiểm. Có thể dùng HK_PARTS để chẩn đoán rồi chạy đủ từng tệp.
 3. Chạy từng bài trình duyệt lần lượt. Chạy lại compare với bản phát hành và xem ảnh. Tiếp theo là calling, fist, seal, bouts, scenes, fights. Chạy thêm title, layout, calling, fist, seal, compare với `HK_FEATURES=realm,classes`. Không bật thử nghiệm vùng trong lượt so main. Trên máy thử, kiểm thêm switch, shelves, feedback, music, walk cả mặc định và --off, feedback --muted, switch --none và --realm, field, gate-field, gear, hub, trails, warden, vfx và weak. Xem ảnh Quỷ Môn trên hai cỡ ngang.
-4. Sau khi xử lý lỗi, đẩy nhánh, mở PR vào main, chờ CI xanh rồi báo rõ phần chưa kiểm. Không đẩy thẳng hay đẩy đè lên main. Merge là tự phát hành, cần chủ dự án đồng ý riêng. Chủ dự án đã bỏ yêu cầu sao lưu CSDL thật trong phiên này. Không lấy dữ liệu thật để thử.
+4. Gộp #242 trước, #243 sau khi từng PR đạt kiểm tra và CI xanh. Gộp vào main sẽ tự phát hành. Không đẩy thẳng hoặc đẩy đè lên main. Không lấy dữ liệu thật để thử.
 5. Sau PR mới làm các mục 3, 5, 6 trong [bàn giao](handoff.md), rồi các phần còn mở T02–T13. E13 giữ 5 phút và đồng bộ tài liệu. E12 giữ Nhẹ chân chuyên né, ghi rõ khi chọn. E09 bỏ yêu cầu trao lại nhân vật khi mất Google trong giai đoạn thử nội bộ, giữ đăng nhập và dữ liệu hiện có. Thêm bộ `realm,classes` vào vòng mở bản cũ của world-restore bên cạnh bộ rỗng và all. Ba lỗi hiếm nằm ở [cuối đợt rà](implementation-status.md#rà-độc-lập-trước-khi-lên-bản-thật-2812).
