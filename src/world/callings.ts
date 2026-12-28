@@ -83,8 +83,9 @@ export const array = {
   beats: 8,
   warded: 12,
 } as const;
-/** How fast somebody walks while striking. */
-export const stride = (anim: string) => (anim.startsWith('slash') || anim === 'rush' || anim === 'inscribe' ? 0.65 : 1);
+/** How fast somebody walks while striking. One robe of `relics.ts` takes nothing off it. */
+export const stride = (anim: string, swift = false) =>
+  !swift && (anim.startsWith('slash') || anim === 'rush' || anim === 'inscribe') ? 0.65 : 1;
 
 /** Those a player may take. */
 export const opened: readonly Calling[] = callings;

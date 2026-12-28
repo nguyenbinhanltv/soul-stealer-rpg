@@ -2,6 +2,7 @@ import { carryEcho, echoRun } from './heritage';
 import { flag, type Hero } from './build';
 import { requireRule } from './rules';
 import { animals, stable } from './animals';
+import { lordFell } from './relics';
 import { HZ } from './protocol';
 import { distance, toward, type Point } from './shore';
 export const expeditions = {
@@ -217,7 +218,8 @@ export function passage(h: Hero, id: string, e: Passage) {
   if (!e.earned.includes(id)) return 'Chưa đủ công · ' + again(t, guest);
   // Both guardians of the kiln belong to one visit. The bell only asks who fought at it.
   if (!guest || t.kind === 'palace') echoRun(h, id, e, Date.now());
-  const last = t.step === spec.bosses.length - 1;
+  const last = t.step === spec.bosses.length - 1,
+    left = lordFell(h, stageOf(t.kind, t.step));
   const { xp, ash } = spoils(t.kind, t.step, t.hard);
   h.xp += xp;
   h.ash += ash;
@@ -240,6 +242,7 @@ export function passage(h: Hero, id: string, e: Passage) {
     ash +
     ' tro · ' +
     (pet ? stable[pet] + ' +1 chuyến · ' : '') +
-    (guest ? 'Đã giúp đồng đội' : last ? 'Hoàn tất ' + spec.name : 'Đã lưu ải ' + (t.step + 2))
+    (guest ? 'Đã giúp đồng đội' : last ? 'Hoàn tất ' + spec.name : 'Đã lưu ải ' + (t.step + 2)) +
+    left
   );
 }

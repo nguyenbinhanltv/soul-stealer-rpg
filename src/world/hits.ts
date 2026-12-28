@@ -1,6 +1,7 @@
 import { current, resolveHero, type Family, type Hero, type Weapon } from './build';
 import { callingOf, craftsmen, type Calling } from './callings';
 import { HZ, label, neutral, type Kind, type Pose } from './protocol';
+import { wornRelics } from './relics';
 import { origin, type Point } from './shore';
 
 export function actor(id: string, kind: Kind, pos: Point, hp: number): Pose {
@@ -32,6 +33,7 @@ export const player = (id: string, h: Hero, pos: Point = origin) => {
     weapon: current(h).weapon as Weapon,
     hero: h,
     stats,
+    worn: wornRelics(h),
     poise: stats.poise,
     recoverAt: 0,
     mounted: false,
@@ -49,6 +51,12 @@ export const player = (id: string, h: Hero, pos: Point = origin) => {
     latency: 0,
     dash: 0,
     endDash: -100,
+    /** Until when the first of two dashes in a row is still unpaid, with the robe that allows them. */
+    unpaid: 0,
+    /** Until when a perfect guard also turns every other blow, with the jade for it. A guard still counts as one. */
+    turned: 0,
+    /** Who drew blood last, how much of it a blow brings back and until when, with the jade that does so. */
+    owed: undefined as { to: string; back: number; until: number } | undefined,
     cast: 0,
     noTargetUntil: -1,
     rebated: 0,

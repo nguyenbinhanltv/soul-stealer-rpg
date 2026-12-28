@@ -294,7 +294,8 @@ export class WorldFists {
   }
 }
 
-/** A door has opened: rings climb around whoever went through, the ground answers, and light falls back as motes. */
+/** A door has opened, or with an amount a soul went in: rings climb around whoever it was, the ground answers, and light
+ * falls back as motes. */
 const motes: SparkRecipe = {
   kind: 'mote',
   life: [0.9, 1.9],
@@ -310,7 +311,7 @@ const motes: SparkRecipe = {
 };
 export function ascend(e: Effect, now: number, share: number, { lights, marks, sparks, flash }: { lights: Glints; marks: Marks; sparks: Sparks; flash: number }) {
   const power = share * (0.4 + 0.6 * flash),
-    gold = PALMS.crush;
+    gold = e.amount ? COLORS.soul : PALMS.crush;
   for (let i = 0; i < 4; i++) {
     const ring = lights.add('ring', now + 0.22 * i, 0.95, e.x, 0.25 + 0.55 * i, e.z, 1.25 - 0.2 * i);
     ring.start = 0.2;

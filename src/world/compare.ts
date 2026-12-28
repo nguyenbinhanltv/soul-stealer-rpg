@@ -1,13 +1,25 @@
 import { craft, current, resolveFrom, resolveHero, strength, type Hero, type Part } from './build';
 import { craftOf } from './callings';
 import { hasStature } from './progression';
+import { applyRelic, relics, wornRelics, type Relic } from './relics';
 import { engravings, wideHelps } from './workshop';
 
-export function previewCraft(hero: Hero, command: string) {
+/** Any change of gear, made on a copy. */
+export function previewOf(hero: Hero, change: (copy: Hero) => string) {
   const before = structuredClone(hero);
   const after = structuredClone(hero);
-  const message = craft(after, command === 'lantern' ? 'shrine' : command);
+  const message = change(after);
   return { before, after, message };
+}
+export const previewCraft = (hero: Hero, command: string) =>
+  previewOf(hero, (copy) => craft(copy, command === 'lantern' ? 'shrine' : command));
+export const previewRelic = (hero: Hero, command: string) => previewOf(hero, (copy) => applyRelic(copy, command));
+
+/** The places whose piece another one replaces, or nothing. */
+export function changedRelics(before: Hero, after: Hero) {
+  const a = wornRelics(before),
+    b = wornRelics(after);
+  return (['robe', 'jade'] as const).filter((place) => a[place] !== b[place]).map((place): { place: typeof place; old?: Relic; now?: Relic } => ({ place, old: a[place], now: b[place] }));
 }
 
 const names = { Dawn: 'Bình Minh', Mist: 'Sương Mai' };
@@ -68,6 +80,7 @@ export function losses(before: Hero, after: Hero) {
   if (a.resonance && a.resonance !== b.resonance) lost.push('bộ ' + names[a.resonance]);
   if (a.gear.wide && !b.gear.wide) lost.push('nét Lưỡi rộng');
   if (a.gear.light && !b.gear.light) lost.push('nét Nhẹ chân');
+  for (const { old } of changedRelics(before, after)) if (old) lost.push(relics[old].name);
   return lost;
 }
 
@@ -91,5 +104,7 @@ export function charmName(h: Hero) {
 export function gearLabel(h: Hero) {
   const { gear } = resolveHero(h);
   const rank = (n: number) => n ? ' +' + n : '';
-  return 'Bộ ' + ['I', 'II', 'III'][h.active] + ' · ' + weaponName(h) + rank(gear.weapon) + ' · ' + charmName(h) + rank(gear.charm);
+  const { robe, jade } = wornRelics(h);
+  const others = [robe, jade].flatMap((id) => (id ? [' · ' + relics[id].name] : [])).join('');
+  return 'Bộ ' + ['I', 'II', 'III'][h.active] + ' · ' + weaponName(h) + rank(gear.weapon) + ' · ' + charmName(h) + rank(gear.charm) + others;
 }

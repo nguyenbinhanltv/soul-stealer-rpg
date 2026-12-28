@@ -4,9 +4,10 @@ import choices from './choices';
 import common from './common';
 import controls from './controls';
 import glossary from './glossary';
+import relics from './relics';
 import settings from './settings';
 import title from './title';
 import world from './world';
 import worldSettings from './worldSettings';
 
-export default { arms, choices, common, controls, glossary, settings, title, world, worldSettings };
+export default { arms, choices, common, controls, glossary, relics, settings, title, world, worldSettings };
