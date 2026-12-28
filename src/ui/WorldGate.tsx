@@ -3,8 +3,12 @@ import { distance, places, toward, type Point } from '../world/shore';
 import type { GateInfo } from '../world/protocol';
 import { Meter } from './parts/Meter';
 
-export function WorldGate({ gate: g, self, v, unit }: {
-  gate: GateInfo; self: Point; v: (line: string) => string; unit: string;
+export function WorldGate({ gate: g, self, v, unit, breaker }: {
+  gate: GateInfo;
+  self: Point;
+  v: (line: string) => string;
+  unit: string;
+  breaker: boolean;
 }) {
   const d = distance(self, places.gate);
   const nearby = d < 25;
@@ -27,7 +31,7 @@ export function WorldGate({ gate: g, self, v, unit }: {
           <>
             {g.left}s · {g.open ? 'Mở' : 'Khóa ' + g.cracks + '/4'} · {g.creditLeft === 0 ? 'Hết hạn ' : g.recorded ? '✓ ' : 'Công '}
             {Math.min(g.credit,3)}/3
-            <br />{v(gateAdvice(g))}
+            <br />{v(gateAdvice(g, breaker))}
           </>
         ) : g.phase === 'calling' || g.phase === 'fight' ? (
           <>

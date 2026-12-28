@@ -14,6 +14,7 @@ import {
   orderSkill,
   quality,
   restLeft,
+  shelvedBy,
   slotOf,
   stock,
   tariff,
@@ -69,7 +70,7 @@ export function WorldWorkshop({
   const can = canWork(h),
     ready = frame.area === 'shore' && distance(self, places.forge) <= 12 && !frame.combat;
   const now = serverNow(),
-    here = { ...self, area: frame.area },
+    here = { ...self, area: frame.area, areaPreview: frame.areaPreview },
     node = nodesAt(here);
   const usable = ready && can;
   const n = Number(count);
@@ -157,6 +158,7 @@ export function WorldWorkshop({
   const q = it && upgrade(h, it),
     id = it && it.id + ':' + it.revision;
   const worn = it ? usedBy(b, it.id) : [];
+  const saved = it && frame.areaPreview ? shelvedBy(h, it.id) : [];
   const grade = b.grades[idx],
     skill = b.skill[idx],
     product = techniques[idx * 4].id;
@@ -209,6 +211,7 @@ export function WorldWorkshop({
               </h3>
               <p>
                 {worn.length ? 'Đang dùng ở bộ ' + worn.map((i) => sets[i]).join(', ') : 'Trong kho'}
+                {saved.length > 0 && ' · Bộ đã lưu của ' + saved.join(', ')}
                 {it.guarded ? ' · Đã bảo vệ' : ''}
               </p>
               <p>
@@ -280,7 +283,7 @@ export function WorldWorkshop({
                   {pick?.id !== it.id && offerFor('equip:' + id, 'Trang bị')}
                   <Button onClick={() => act('protect:' + id)}>{it.guarded ? 'Bỏ bảo vệ' : 'Bảo vệ'}</Button>
                   {offerFor('copy:' + id, 'Rèn thêm · 3 phôi, 90 tro')}
-                  {!it.guarded && !worn.length && it.id !== it.model && offerFor('melt:' + id, 'Tháo món này')}
+                  {!it.guarded && !worn.length && !saved.length && it.id !== it.model && offerFor('melt:' + id, 'Tháo món này')}
                 </div>
               )}
             </>

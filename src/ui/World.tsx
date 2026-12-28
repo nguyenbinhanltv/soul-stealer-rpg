@@ -5,7 +5,7 @@ import { WorldApp } from '../engine/WorldApp';
 import type { LoadedAssets } from '../render/assets';
 import { PLAYER } from '../game/config';
 import { serverNow } from '../net/world';
-import { expeditions } from '../world/runs';
+import { expeditions, readyPrompt } from '../world/runs';
 import { actionTip, nextSoul } from '../world/resources';
 import { equippedArt } from '../world/arts';
 import { bladeTier, current, level, thresholds, familyName, type Area, type Hero } from '../world/build';
@@ -33,6 +33,7 @@ import { Choosing } from './WorldCalling';
 import { craftsmen, moves, type Calling } from '../world/callings';
 import { direction, quest, wardenStatus } from '../world/route';
 import { attacks } from '../world/warden';
+import { gateContribution } from '../world/gate';
 import { WorldGate } from './WorldGate';
 import { Brush } from './parts/Brush';
 import { forPin, Forge, gateText, localActions, MapPanel, Party, type Team } from './WorldPanels';
@@ -231,6 +232,7 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
     duel = frame?.duel,
     practice = frame?.practice;
   useLayoutEffect(() => {
+    if (frame?.areaPreview && run) notes.current!.dismiss(voiceOf(hero)(readyPrompt(run.kind)));
     if (run || duel || practice) go([]);
   }, [run?.boss, duel?.id, practice?.id]);
   const [target, task] = fields ? quest(fields.hero, fields.frame, fields.self, serverNow()) : ['', ''];
@@ -353,6 +355,7 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
     next = thresholds[rank];
   const xp = hero && next ? (hero.xp - prev) / (next - prev) : 1;
   const gate = frame?.area === 'shore' && self && distance(self, places.gate) < 25;
+  const contributing = frame?.areaPreview && gate && frame.gate.phase === 'fight' && distance(self, places.gate) <= 22;
   const twins = frame?.areaPreview && run?.kind === 'palace' && run.step === 1;
   const foes = run ? actors.filter((a) => a.kind !== 'ronin' && (!twins || a.hp > 0)) : [];
   if (twins) foes.sort((a, b) => a.id.localeCompare(b.id));
@@ -574,7 +577,7 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
               tabIndex={-1}
               onMouseDown={(e) => e.preventDefault()}
             >
-              <div className="hud__top">
+              <div className="hud__top" data-encounter={frame.areaPreview && !!(run || gate)}>
                 {trying && (
                   <div className="hud__status">
                     <section className="wave">
@@ -724,7 +727,9 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
                                       ' giây · ' +
                                       Math.ceil(distance(self, frame.ward)) +
                                       ' m'
-                                    : (frame.petHint ?? v(task))}
+                                    : contributing
+                                      ? gateContribution(frame.gate)
+                                      : (frame.petHint ?? v(task))}
                     </p>
                     <p className="rank__power">
                       {frame.blessing ? 'Phước · ' + frame.blessing + 's' :
@@ -763,7 +768,13 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
                   </section>
                 )}
                 {frame.areaPreview && frame.area === 'shore' && !guardian && !run && !duel && !practice && !trying && (
-                  <WorldGate gate={frame.gate} self={self} v={v} unit={martial ? 'tu vi' : 'XP'} />
+                  <WorldGate
+                    gate={frame.gate}
+                    self={self}
+                    v={v}
+                    unit={martial ? 'tu vi' : 'XP'}
+                    breaker={current(hero).pair.includes('crush')}
+                  />
                 )}
                 {gate && !frame.areaPreview && (
                   <section className="boss">

@@ -312,6 +312,35 @@
     column-gap: 3px;
   }
 }
+/* On a short phone, keep gate and entrance receipts above the walking thumb.
+   Keep the clock, exit, journal, party status and both wardens within reach. */
+@media (orientation: landscape) and (max-height: 430px) {
+  /* The taller party column must not push a two-line receipt down on the left. */
+  .world[data-touch='true'] .hud__top[data-encounter='true'] {
+    grid-template-areas:
+      'status boss quick'
+      'notes . quick';
+  }
+  .world[data-touch='true'] .hud__top[data-encounter='true'] .wave__title {
+    font-size: 18px;
+    line-height: 1.15;
+  }
+  .world[data-touch='true'] .hud__top[data-encounter='true'] :is(.wave__marks, .rank .meter, .rank__power) {
+    display: none;
+  }
+  .world[data-touch='true'] .hud__top[data-encounter='true'] .wave__detail {
+    margin-top: -21px;
+  }
+  .world[data-touch='true'] .hud__top[data-encounter='true'] .notes {
+    margin-top: 5px;
+  }
+  .world[data-touch='true'] .hud__top[data-encounter='true'] .note {
+    padding-right: 8px;
+    font-size: 12px;
+    line-height: 1.35;
+    background: rgb(var(--ink) / 0.62);
+  }
+}
 @media (max-width: 610px) and (orientation: landscape) {
   .world[data-preview='true'][data-touch='true'] .vitals {
     max-width: 104px;

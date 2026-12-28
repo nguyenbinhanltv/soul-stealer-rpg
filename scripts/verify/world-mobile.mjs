@@ -209,15 +209,32 @@ try {
   const receipts = async () =>
     (await db.query('SELECT count(*)::int AS n FROM world_receipt WHERE character_id=$1', [smith.id])).rows[0].n;
   const [bought, epochs, ash] = [await receipts(), q.epochs, q.hero.ash];
-  await q.page
+  const sunOffer = q.page
     .locator('.world-recipe')
     .filter({ hasText: 'Nhật kiếm' })
-    .getByRole('button', { name: '60 tro', exact: true })
-    // Two taps faster than any answer, and the phone is turned before it comes.
-    .evaluate((e) => {
-      e.click();
-      e.click();
-    });
+    .getByRole('button', { name: '60 tro', exact: true });
+  const twice = (e) => {
+    e.click();
+    e.click();
+  };
+  if (q.frame.areaPreview) {
+    // On the preview shore the price opens a comparison, even when tapped twice.
+    await sunOffer.evaluate(twice);
+    const card = q.page.getByRole('region', { name: 'So trang bị' });
+    await card.waitFor({ timeout: 3000 });
+    const quote = await card.innerText();
+    assert.match(quote, /Nhật kiếm/);
+    assert.match(quote, /60 tro/);
+    await turn(320, 568);
+    await turn(568, 320);
+    assert.equal(await card.innerText(), quote);
+    assert.equal(await receipts(), bought);
+    assert.equal(q.hero.ash, ash);
+    assert(!q.hero.owned.includes('sun'));
+    await q.shot('mobile-preview-return');
+  }
+  // Two taps faster than any answer, and the phone is turned before it comes.
+  await (q.frame.areaPreview ? button('Xác nhận') : sunOffer).evaluate(twice);
   await q.page.setViewportSize({ width: 320, height: 568 });
   await until(() => q.hero.owned.includes('sun'), 'The purchase was lost when the phone was turned');
   await turn(568, 320);

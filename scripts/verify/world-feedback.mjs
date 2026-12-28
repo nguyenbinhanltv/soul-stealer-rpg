@@ -1,4 +1,4 @@
-/** Local Chromium check for T01. Run normally, with --off, and with --muted after building both world bundles. */
+/** Local Chromium checks for T01 and T13. Run normally, --off, --muted, --party or --gate. */
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as wait } from 'node:timers/promises';
@@ -9,7 +9,8 @@ import { until } from './world-fixture.mjs';
 const off = process.argv.includes('--off');
 const muted = process.argv.includes('--muted');
 const tag = off ? 'off' : muted ? 'muted' : 'after';
-const f = await launch({ features: 'all', provider: { WORLD_AREA_PREVIEW: off ? '' : 'shore' } });
+const field = process.argv.includes('--gate');
+const f = await launch({ features: field ? 'realm,classes' : 'all', provider: { WORLD_AREA_PREVIEW: off ? '' : 'shore' } });
 
 // Observe the actual text, sound starts and post-processing uniform without changing the game.
 function observe(quiet) {
@@ -49,13 +50,13 @@ function observe(quiet) {
     return set.call(this, u, value);
   };
 }
-async function prepare(page) {
-  if (muted) {
+async function prepare(page, quiet = muted) {
+  if (quiet) {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Emulation.setEmulatedVisionDeficiency', { type: 'achromatopsia' });
   }
-  await page.addInitScript(observe, muted);
+  await page.addInitScript(observe, quiet);
 }
 const snap = (p, name) => p.shot('answer-' + tag + '-' + name);
 
@@ -149,9 +150,216 @@ async function twins() {
   await page.goto('about:blank');
 }
 
+// No simulated loss or jitter. Delay game delivery 50 ms each way in all four tabs.
+function latency() {
+  const Native = window.WebSocket;
+  window.WebSocket = class extends Native {
+    set onmessage(handler) {
+      super.onmessage = event => setTimeout(() => handler.call(this, event), 50);
+    }
+    send(data) {
+      setTimeout(() => { if (this.readyState === Native.OPEN) super.send(data); }, 50);
+    }
+  };
+}
+const handset = i => ({
+  touch: true, width: i ? 844 : 568, height: i ? 390 : 320,
+  prepare: async page => {
+    await prepare(page, i === 0);
+    await page.addInitScript(latency);
+  },
+});
+
+async function clearReceipt(player) {
+  const covered = await player.page.evaluate(() => {
+    const note = document.querySelector('.notes .note')?.getBoundingClientRect();
+    if (!note) return [];
+    return ['.stick__base', '.vitals', '.boss', '.touch__buttons'].filter(selector => {
+      const rect = document.querySelector(selector).getBoundingClientRect();
+      return note.bottom > rect.top && note.top < rect.bottom && note.right > rect.left && note.left < rect.right;
+    });
+  });
+  assert.deepEqual(covered, [], 'receipt covers controls or health');
+}
+
+async function party() {
+  const members = [];
+  const callings = ['seal', 'sword', 'fist', 'sword'];
+  for (const [index, calling] of callings.entries()) {
+    const g = await f.server.create(['Bích Lan', 'Mưa', 'Tử Trúc', 'An Bình'][index], { auto: false }, ['warden', 'lake', 'kiln']);
+    const ticket = { id: randomUUID(), v: 1, kind: 'palace', hard: false, step: 1, seed: 1, members: [g.id], expires: Date.now() + 3600000 };
+    await f.db.connection.query(
+      "UPDATE world_character SET hero=jsonb_set(hero,'{journey,runs,tickets,palace}',$1)||$2::jsonb WHERE id=$3",
+      [ticket, { calling, xp: 12000 }, g.id],
+    );
+    members.push(g);
+  }
+  const players = await Promise.all(members.map(async (g, i) => {
+    const p = await f.play(g, handset(i));
+    p.shields = 0;
+    p.onFrame = m => { p.shields += m.events.filter(e => e.type === 'shield').length; };
+    p.tap = name => p.page.getByRole('button', { name, exact: true }).tap({ timeout: 8000 });
+    await p.tap('Đồng hành');
+    await p.tap('Tìm nhóm');
+    const choice = { name: 'Điện Vọng Chuông', exact: true };
+    await p.page.getByRole('radio', choice).or(p.page.getByRole('button', choice)).first().tap({ timeout: 5000 });
+    await p.tap('Tìm người cùng ải');
+    return p;
+  }));
+  await Promise.all(players.map(p => p.tap('Sẵn sàng')));
+  await until(() => players.every(p => p.frame.run?.step === 1 && p.frame.online === 4), 'Missing players', 9000);
+  const [caster, neighbour] = players;
+  await wait(820);
+  assert(players.every(p => p.frame.areaPreview && p.frame.run.shield));
+  await caster.page.locator('.touch__buttons .thumb--volley').tap({ timeout: 4000 });
+  await caster.page.waitForFunction(() => window.answers.words.includes('KHIÊN'), null, { timeout: 3000 });
+  await Promise.all([caster.shot('party-muted-seal-100'), neighbour.shot('party-hearing-sword-100')]);
+  await clearReceipt(caster);
+  await wait(260);
+  for (const [i, p] of players.entries()) {
+    assert.equal(p.self.calling ?? 'sword', callings[i]);
+    assert.equal(await p.page.getByText(/Mở Đồng hành để xác nhận/).count(), 0, 'ready check still on screen after entry');
+    assert.equal(await p.page.locator('.world .boss [role=meter]').count(), 2);
+    assert.equal(await p.page.locator('.touch__buttons button').count(), 4);
+    assert(!(await p.page.locator('.rotate-tip').isVisible()));
+    const answer = await p.page.evaluate(() => window.answers);
+    assert.equal(answer.rings, 0);
+    assert.equal(answer.words.includes('KHIÊN'), i === 0);
+    assert.equal(p.shields, i === 0 ? 1 : 0);
+    assert(!answer.overlap);
+    assert([...p.slots.values()].filter(a => a.kind !== 'ronin').every(a => a.hp === a.max));
+  }
+  console.log('Four landscape clients at simulated 100ms RTT, muted grayscale touch at 568x320, shield private, two meters, no damage');
+}
+
+// Four strangers. Only the first phone uses monochrome, muted sound, reduced
+// motion and the alternate warning. The party and every strike use the HUD.
+async function gate() {
+  const names = ['Hạ', 'Trúc', 'Bình', 'Tuyết'];
+  const classes = ['seal', 'sword', 'fist', 'sword'];
+  const fall = process.argv.includes('--fall');
+  // Changing the fixture's calling after creation would otherwise leave a fist at 120/140.
+  const health = [105, fall ? 12 : 120, 140, 120];
+  const members = [];
+  for (const [i, name] of names.entries()) {
+    const angle = Math.PI * i / 2;
+    const g = await f.server.create(name, {
+      x: places.gate.x + Math.cos(angle) * 1.6,
+      z: places.gate.z + Math.sin(angle) * 1.6,
+      hp: health[i],
+      auto: false,
+    }, ['shrine', 'bridge', 'bamboo']);
+    await f.db.connection.query('UPDATE world_character SET hero=hero||$1::jsonb WHERE id=$2',
+      [{ calling: classes[i], xp: 480 }, g.id]);
+    members.push(g);
+  }
+  const players = await Promise.all(members.map((g, i) => f.play(g, handset(i))));
+  const [leader, other] = players;
+  const tap = (p, name) => p.page.getByRole('button', { name, exact: true }).tap({ timeout: 5000 });
+  await until(() => players.every(p => p.frame.online === 4 && p.frame.gate.phase === 'calling'));
+  assert.deepEqual(players.map(p => p.self.hp), health);
+  assert.deepEqual(players.map(p => p.self.max), [105, 120, 140, 120]);
+  await tap(leader, 'Đồng hành');
+  for (const [i, p] of players.entries()) {
+    if (!i) continue;
+    await leader.page.locator('.world-recipe').filter({ hasText: names[i] })
+      .getByRole('button', { name: 'Mời', exact: true }).tap({ timeout: 4000 });
+    await until(() => p.team?.invite);
+    await tap(p, 'Đồng hành');
+    await tap(p, 'Đồng ý');
+    await until(() => leader.team?.members.length === i + 1);
+    await tap(p, 'Đóng');
+  }
+  await tap(leader, 'Đóng');
+  await leader.page.locator('.world-crew li').nth(2).waitFor({ timeout: 4000 });
+  await leader.shot(fall ? 'group-100-risk' : 'group-100-call');
+  if (fall) {
+    await until(() => other.frame.dead, 'The sweep missed', 43000);
+    const at = performance.now();
+    await other.page.getByText('Quỷ Môn quét dọc · Lướt ngang qua mép', { exact: true }).waitFor({ timeout: 2000 });
+    const elapsed = Math.round(performance.now() - at);
+    await leader.page.locator('.world-crew li[data-danger=true]').filter({ hasText: 'Gục' }).waitFor({ timeout: 2000 });
+    await wait(350);
+    await Promise.all([leader.shot('group-100-fallen'), other.shot('group-100-cause')]);
+    console.log('The sword fell, the seal saw it. Cause and escape tip after observing the death frame in ms', elapsed);
+    return;
+  }
+  // Step out of the three-metre sweep lane before it strikes. A guard cannot block this.
+  const box = await other.page.locator('.stick__base').boundingBox();
+  const touch = await other.page.context().newCDPSession(other.page);
+  const move = (type, dx = 0) => touch.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] :
+    [{ id: 1, x: box.x + box.width / 2 + dx, y: box.y + box.height / 2 }] });
+  await move('touchStart');
+  try {
+    await move('touchMove', 54);
+    await until(() => other.self.x > places.gate.x + 1.75, 'Did not leave the lane', 3000, 10);
+  } finally {
+    await move('touchEnd');
+    await touch.detach();
+  }
+  const attacks = players.map(p => ['slash', 'volley'].map(k => p.page.locator('.touch__buttons .thumb--' + k)));
+  const layers = new Set();
+  const credit = players.map(() => 0);
+  await until(() => players.every(p => p.frame.gate.phase === 'fight'), 'Gate never opened', 36000);
+  const start = leader.frame.tick;
+  while (leader.frame.gate.phase === 'fight' && leader.frame.tick - start <= 242 * 60) {
+    const { layer, max } = leader.frame.gate;
+    if (!layers.has(layer)) {
+      layers.add(layer);
+      console.log('Layer', layer, max, 'HP', players.map(p => p.self.hp), 'credit', credit);
+      // The call already has layer 1. Wait for both delayed clients to actually show the fight.
+      const showing = '.world-gate[data-phase="fight"][data-layer="' + layer + '"]';
+      await Promise.all([leader, other].map(p => p.page.locator(showing).waitFor({ timeout: 3000 })));
+      if (layer === 1) {
+        await leader.page.getByText('Chưa góp công', { exact: true }).waitFor({ timeout: 1500 });
+        await wait(160);
+      }
+      await Promise.all([leader.shot('group-100-mono-' + layer), other.shot('group-100-color-' + layer)]);
+    }
+    await Promise.all(players.map(async (p, i) => {
+      if (p.frame.dead) {
+        await p.shot('group-100-unexpected-fall-' + i);
+        throw new Error(names[i] + ' fell · ' + p.frame.fallen);
+      }
+      credit[i] = Math.max(credit[i], p.frame.gate.credit);
+      const warn = [...p.slots.values()].some(a => a.warn > p.frame.tick && a.warn <= p.frame.tick + 23);
+      try {
+        await attacks[i][warn || p.frame.cast ? 0 : 1].tap({ timeout: 2000 });
+      } catch (error) {
+        console.error(names[i], p.frame.tick, p.self.hp, p.frame.gate.phase, p.frame.fallen);
+        await p.shot('group-100-button-' + i);
+        throw error;
+      }
+    }));
+    await wait(185);
+  }
+  await until(() => players.every(p => p.frame.gate.phase === 'rest'), 'Gate did not settle');
+  console.log('End', leader.frame.gate.result, players.map(p => [p.self.hp, p.frame.gate.share]), credit);
+  await leader.page.locator('.notes').getByText(/Quỷ Môn.*12 tro/).waitFor({ timeout: 3000 });
+  await wait(320);
+  await Promise.all([leader.shot('group-100-mono-end'), other.shot('group-100-color-end')]);
+  await Promise.all(players.map(clearReceipt));
+  assert.deepEqual([...layers], [1, 2, 3]);
+  for (const [i, p] of players.entries()) {
+    assert.equal(p.self.calling ?? 'sword', classes[i]);
+    assert.equal(p.frame.gate.result, 'won');
+    assert.equal(p.frame.gate.share, 'full');
+    assert(credit[i] >= 3);
+    await until(() => p.hero.quests.includes('gate'), 'No gate receipt', 6000);
+    assert.deepEqual([p.hero.xp, p.hero.ash], [540, 12]);
+    assert.equal(await p.page.locator('.world-crew li').count(), 3);
+    assert.equal(await p.page.locator('.touch__buttons button').count(), 4);
+  }
+  console.log('Four touch clients, 100ms, three classes, all three seals and four contributions');
+}
+
 try {
-  await twins();
-  await training();
+  if (field) await gate();
+  else if (process.argv.includes('--party')) await party();
+  else {
+    await twins();
+    await training();
+  }
 } finally {
   await f.stop();
 }

@@ -3,14 +3,18 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { launch } from './world-browser.mjs';
 import { until } from './world-fixture.mjs';
-const f = await launch({ features: 'all' }),
+const mixed = process.argv.includes('--classes');
+const callings = ['sword', 'seal', 'fist', 'seal'];
+const f = await launch({ features: 'all', provider: mixed ? { WORLD_AREA_PREVIEW: 'shore,lake' } : undefined }),
   players = [];
 try {
   const db = f.db.connection,
     day = 86400000;
   const enter = async (name, width, height, i) => {
     const acc = await f.server.create(name, { x: i - 2, z: 73 }, ['lake', 'ferry']);
-    await db.query("UPDATE world_character SET hero=jsonb_set(hero,'{linked}','true') WHERE id=$1", [acc.id]);
+    await db.query('UPDATE world_character SET hero=hero||$2::jsonb WHERE id=$1', [
+      acc.id, { linked: true, ...(mixed && { calling: callings[i] }) },
+    ]);
     return { acc, width, height };
   };
   const people = [];
@@ -18,7 +22,7 @@ try {
     ['Vân', 844, 390],
     ['Lam', 1200, 720],
     ['Đông', 568, 320],
-    ['Tùng', 390, 844],
+    ['Tùng', 844, 390],
   ].entries())
     people.push(await enter(name, w, h, i));
   const guilds = ['Hội Trúc', 'Hội Sen'].map((name, side) => {
@@ -103,6 +107,13 @@ try {
     await p.tap('Sẵn sàng giữ đèn');
   }
   await until(() => players.every((p) => p.frame.duel?.war), 'war did not start');
+  if (mixed) {
+    for (const [i, p] of players.entries()) {
+      assert(p.frame.areaPreview);
+      assert.equal(p.self.calling ?? 'sword', callings[i]);
+      assert.equal(p.self.max, 300);
+    }
+  }
   for (const p of players) await p.close();
   await until(() => a.frame.duel.count === 0, 'start', 9000);
   // Only the first guild walks to its lamp. The other one stays where nothing counts.
@@ -112,7 +123,7 @@ try {
   await until(() => Math.hypot(a.self.x - lamp.x, a.self.z - lamp.z) < 2.6, 'lamp not reached', 6000, 16);
   await a.page.keyboard.up('d');
   await until(() => a.frame.duel.score[0] > 0, 'no point', 15000);
-  await Promise.all([a.shot('war-lamp'), c.shot('war-lamp-568'), d.shot('war-lamp-390')]);
+  await Promise.all([a.shot('war-lamp'), c.shot('war-lamp-568'), d.shot('war-lamp-844')]);
   await d.page.locator('.world-track').first().tap();
   await d.tap('Bỏ cuộc');
   await until(() => players.every((p) => p.hero.journey.record.last.length === 1), 'record');
@@ -128,6 +139,10 @@ try {
   assert.equal(matches.length, 1);
   assert.equal(matches[0].detail.winner, 0);
   assert.equal(matches[0].detail.forfeited, d.me);
+  if (mixed) {
+    const { members, callings: recorded } = matches[0].detail;
+    assert.deepEqual(members.map(m => callings[players.findIndex(p => p.me === m.id)]), recorded);
+  }
   assert.ok(players.every((p) => !p.hero.journey.record.banner && p.hero.xp === 0));
   await b.war();
   await b.tap('Kết quả');

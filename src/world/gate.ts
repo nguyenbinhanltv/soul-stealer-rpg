@@ -9,10 +9,17 @@ export function gateReport(g: GateInfo, unit = 'XP') {
   const amount = g.share === 'full' ? '60 ' + unit + ' · 12 tro' : '20 ' + unit + ' · 4 tro';
   return (g.share === 'effort' ? 'Giữ cổng · ' : g.share === 'late' ? 'Đến muộn · ' : '') + amount;
 }
-export function gateAdvice(g: GateInfo) {
-  if (g.open) return 'Mở · Đánh vào lõi';
+/** The centre tells the party what to do. The side line describes only this person's credit. */
+export function gateContribution(g: GateInfo) {
+  if (!g.credit) return 'Chưa góp công';
+  if (g.creditLeft === 0) return 'Đánh tiếp để giữ công';
+  if (g.creditLeft !== undefined && g.creditLeft <= 10) return 'Giữ công · còn ' + g.creditLeft + 's';
+  return g.recorded ? 'Đã góp nhịp này' : 'Chưa góp nhịp này';
+}
+export function gateAdvice(g: GateInfo, breaker = true) {
+  if (g.open) return 'Đánh vào lõi';
   if (g.layer === 1) return 'Đánh sau đòn quét';
   if (g.layer === 2) return 'Đỡ đòn quái giữ cổng';
-  return 'Phá Sơn mở khóa';
+  return breaker ? 'Phá Sơn mở khóa' : 'Chờ mở rồi đánh ba lần';
 }
 export const layerName = (g: GateInfo) => 'Ấn ' + ['I', 'II', 'III'][g.layer - 1];

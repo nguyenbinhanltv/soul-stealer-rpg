@@ -79,7 +79,8 @@ export function unlock(h: Hero, flags: Feature[], inherited: number) {
   if (enabled(h, 'pets')) h.journey!.stable ??= newStable();
   if (enabled(h, 'arts')) h.journey!.arts ??= newArts();
 }
-export type Site = Point & { area: Area };
+/** Set by the owning region at command time. Clients never supply the switch. */
+export type Site = Point & { area: Area; areaPreview?: true };
 export type FieldEvent = {
   id: string;
   source: string;

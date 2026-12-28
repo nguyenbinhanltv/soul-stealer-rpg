@@ -9,6 +9,9 @@ const { values } = parseArgs({
   options: {
     goals: { type: 'boolean' },
     preview: { type: 'boolean' },
+    classes: { type: 'boolean' },
+    spacing: { type: 'boolean' },
+    timing: { type: 'boolean' },
     scenario: { type: 'string', default: 'win' },
     trips: { type: 'string', default: '60' },
     sizes: { type: 'string', default: '1,2,4' },
@@ -18,6 +21,8 @@ const { values } = parseArgs({
 });
 assert(['paired', 'roam', 'trails'].includes(values.routes));
 assert(['win', 'miss', 'loss', 'cross'].includes(values.scenario));
+assert(!values.classes || (!values.goals && values.scenario === 'win'));
+assert(!(values.spacing || values.timing) || values.classes);
 assert(values.scenario === 'win' || (values.preview && !values.goals));
 const scenario = values.scenario;
 const trips = Number(values.trips),
@@ -32,7 +37,7 @@ const loader = await createServer({
   optimizeDeps: { noDiscovery: true },
 });
 const modules = await Promise.all(
-  ['zone', 'protocol', 'build', 'shore', 'route', 'journey', 'progression', 'story', 'heritage', 'arts'].map((part) =>
+  ['zone', 'protocol', 'build', 'shore', 'route', 'journey', 'progression', 'story', 'heritage', 'arts', 'callings'].map((part) =>
     loader.ssrLoadModule('/src/world/' + part + '.ts'),
   ),
 ).finally(() => loader.close());
@@ -47,6 +52,7 @@ const [
   { storyGoal, storyLoot },
   { echoLoot },
   { artLoot },
+  { moves },
 ] = modules;
 function dice(seed) {
   let state = seed;
@@ -120,8 +126,12 @@ function practice(z, b, gate, finish) {
   }
   const d = distance(p, dest);
   const warn = enemies.some((a) => a.kind !== 'gate' && a.warn > z.t && a.warn <= z.t + 8);
-  const keys = warn ? key.slash : foe && p.cast <= z.t ? key.cast : 0;
-  const scale = d > 0.6 ? 1 / Math.max(1, d) : 0;
+  // The test samples every 4–6 ticks. Like a person, a careful bot can queue a
+  // button during recovery instead of relying on hitting one exact idle tick.
+  const inRange = foe && (!values.timing || (distance(p, foe) < moves[p.calling].far && p.until <= z.t + 30));
+  const keys = warn ? key.slash : inRange && p.cast <= z.t ? key.cast : 0;
+  const stop = values.spacing && dest === foe ? moves[p.calling].hold : 0.6;
+  const scale = d > stop ? 1 / Math.max(1, d) : 0;
   p.input = { x: (dest.x - p.x) * scale, z: (dest.z - p.z) * scale, keys };
   p.lastInput = z.t;
 }
@@ -169,7 +179,8 @@ function finishTrack(row) {
   a.to = row.home ? 'forge' : 'road';
 }
 
-function run(route, size, seconds = 20 * 60, expanded = false) {
+const tripSeconds = 20 * 60;
+function run(route, size, seconds = tripSeconds, expanded = false, calling) {
   const circuit =
     values.routes === 'roam'
       ? camps.map((_, i) => i)
@@ -183,10 +194,27 @@ function run(route, size, seconds = 20 * 60, expanded = false) {
   const rows = [];
   for (let trip = 1; trip <= (values.goals ? 1 : trips); trip++) {
     const z = new Zone('shore', route + '/' + trip, !!values.preview);
-    const players = heroes.map((hero, index) => {
-      const p = z.join('h' + index, hero);
+    const players = heroes.map((saved, index) => {
+      const seed = 1234 + index * 701 + trip * 13411;
+      // Reset every trial to the same milestone. Keep equipment, level, mastery,
+      // spawn offsets, control cadence and loot seeds paired across callings.
+      const hero = calling ? freshHero(saved.name, calling) : saved;
+      if (calling) {
+        unlock(hero, ['realm', 'classes'], 0);
+        hero.xp = 480;
+        hero.ash = 96;
+        flag(hero, 'shrine');
+        for (const id of ['focus', 'link', 'sun']) craft(hero, id);
+      }
+      const p = z.join('h' + index, hero, calling ? offset(origin, dice(seed)() * Math.PI * 2, 1.5 + index) : origin);
+      if (calling) {
+        assert.equal(p.calling, calling);
+        assert.equal(hero.ash, 0);
+        assert.deepEqual(Object.values(hero.mastery), [0, 0, 0]);
+      }
       const row = {
         trip,
+        ...(calling && { calling, seed, start: { x: p.x, z: p.z } }),
         route,
         size,
         index,
@@ -203,7 +231,7 @@ function run(route, size, seconds = 20 * 60, expanded = false) {
         root: null,
         linkReady: null,
       };
-      const random = dice(1234 + index * 701 + trip * 13411);
+      const random = dice(seed);
       return { p, hero, row, index, random, circuit, camp: circuit[0] };
     });
     const opposite = scenario === 'cross' ? {
@@ -299,6 +327,16 @@ function run(route, size, seconds = 20 * 60, expanded = false) {
 }
 
 function report(rows) {
+  // Campaigns carry progress between outings. Count only a hero's first
+  // purchase, including earlier trips on which they came home empty-handed.
+  const first = new Map();
+  if (values.preview) {
+    for (const row of rows) {
+      const id = values.classes ? row.trip + '/' + row.index : row.index;
+      const start = values.classes ? 0 : (row.trip - 1) * tripSeconds;
+      if (row.track.firstForge !== null && !first.has(id)) first.set(id, start + row.track.firstForge);
+    }
+  }
   const pick = (col, trip) =>
     median(
       rows
@@ -315,7 +353,7 @@ function report(rows) {
       waits: rows.reduce((s,r) => s+r.track.waits,0),
       gapSeconds: median(rows.flatMap(r => r.track.gaps)),
       longestGap: Math.max(...rows.map(r => r.track.longestGap)),
-      firstForge: median(rows.map(r => r.track.firstForge).filter(Number.isFinite)),
+      firstForge: median([...first.values()]),
       slowest: Math.min(...rows.map(r => r.xp * 3)),
     }),
     count: rows.length,
@@ -358,7 +396,27 @@ function projected(pairs, monsterPercent, payGate = true) {
 mkdirSync('artifacts/world-play', { recursive: true });
 const reports = [];
 // The goals run is always one offline actor, with identical input and loot seeds for both configurations.
-if (values.goals) {
+if (values.classes) {
+  for (const size of sizes) {
+    for (const route of ['forest', 'gate']) {
+      const rows = {};
+      const comparisons = {};
+      for (const calling of ['sword', 'fist', 'seal']) {
+        const trials = run(route, size, tripSeconds, false, calling);
+        const result = report(trials);
+        rows[calling] = trials;
+        comparisons[calling] = {
+          xpHour: result.xpHour, ashHour: result.ashHour, deaths: result.deaths, gates: result.gate,
+          missedReturn: result.missedReturn, xpVsSword: round(100 * (result.xpHour / (comparisons.sword?.xpHour ?? result.xpHour) - 1)),
+        };
+      }
+      const summary = { route, size, trips, preview: !!values.preview, spacing: !!values.spacing, timing: !!values.timing, comparisons };
+      console.log(JSON.stringify(summary));
+      reports.push({ summary, rows });
+      writeFileSync('artifacts/world-play/' + values.log + '.json', JSON.stringify(reports, null, 2));
+    }
+  }
+} else if (values.goals) {
   for (const minutes of [10, 20, 40]) {
     for (const route of ['forest', 'gate']) {
       const [base] = run(route, 1, minutes * 60);

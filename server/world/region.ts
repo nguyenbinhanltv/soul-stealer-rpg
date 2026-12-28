@@ -439,7 +439,9 @@ export class Region {
     }
     if (arg.startsWith('path:')) {
       requireRule(h.journey?.active, 'Chưa mở tu luyện');
-      this.emit({ op: 'command', id: p.id, owner: c.owner, request: d, site: { area: z.area, x: p.x, z: p.z } });
+      const site: Site = { area: z.area, x: p.x, z: p.z };
+      if (z.areaPreview) site.areaPreview = true;
+      this.emit({ op: 'command', id: p.id, owner: c.owner, request: d, site });
       return;
     }
     if (arg === 'salute') {

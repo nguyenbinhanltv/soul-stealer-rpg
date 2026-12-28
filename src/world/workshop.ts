@@ -1,5 +1,6 @@
 import { reserveHarvest } from './market';
 import type { Hero, Preset } from './build';
+import { callings, craftsmen } from './callings';
 import type { Site } from './journey';
 import { distance, marks, places } from './shore';
 import { requireRule } from './rules';
@@ -189,6 +190,13 @@ export function upgrade(h: Hero, it: Item) {
 export function usedBy(b: Bench, id: string) {
   return b.refs.flatMap((r, i) => (r.weapon?.id === id || r.charm?.id === id ? [i] : []));
 }
+/** A stored class can still be wearing the only engraved copy of a model.
+ * History alone is not equipment, so taking a piece off frees it again. */
+export function shelvedBy(h: Hero, id: string) {
+  return callings
+    .filter(c => h.shelves?.[c]?.refs?.some(r => r.weapon?.id === id || r.charm?.id === id))
+    .map(c => craftsmen[c].name);
+}
 export function applied(h: Hero, idx = h.active) {
   const j = h.journey,
     b = j?.active && j.features.includes('gear') ? j.bench : undefined;
@@ -346,6 +354,10 @@ export function work(h: Hero, p: Site, arg: string, now: number): string {
     return model + (dest === b.items ? ' · Đã rèn bản mới' : ' · Đã gửi ngăn chờ');
   } else if (op === 'melt') {
     requireRule(!it.guarded && !usedBy(b, id).length && id !== it.model, 'Không tháo được món gốc, đang đeo hoặc đã bảo vệ');
+    if (p.areaPreview) {
+      const saved = shelvedBy(h, id);
+      requireRule(!saved.length, 'Món đang dùng trong bộ đã lưu của ' + saved.join(', '));
+    }
     b.items.splice(b.items.indexOf(it), 1);
     if (b.past) b.past = b.past.map((set) => set.filter((r) => r.id !== id));
     add(b, 'blank', 1, true);

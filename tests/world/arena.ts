@@ -54,19 +54,24 @@ function fight(z: Zone, p: Fighter, foe: Point | undefined, near = moves[p.calli
   p.lastInput = z.t;
 }
 /** Seconds to empty a camp, from ten metres outside it. */
-export function clear(calling: Calling, pair: [Family, Family], camp: number, from: number, grown: boolean) {
-  const z = new Zone('shore', 'clear'),
+export function clear(calling: Calling, pair: [Family, Family], camp: number, from: number, grown: boolean, preview = false) {
+  const z = new Zone('shore', 'clear', preview),
     p = z.join('me', fighter(calling, pair, grown), offset(camps[camp], from, 10));
   for (let i = 0; i < 90 * HZ; i++) {
     const foes = [...z.mobs.values()].filter((m) => m.kind !== 'dummy' && z.visible(m) && distance(m.home, camps[camp]) < 8);
-    if (i > HZ && !foes.length) return i / HZ;
+    if (preview && p.dead) return 90;
+    if (i > HZ && !foes.length) {
+      // A hidden pair still counts until we enter its clearing and fight it.
+      if (!z.grounds || ![...z.mobs.values()].some(m => m.hp && z.grounds?.nests.get(m.id) === camp))
+        return i / HZ;
+    }
     foes.sort((a, b) => distance(a, p) - distance(b, p));
     fight(z, p, foes[0] ?? camps[camp]);
     z.step();
   }
   return 90;
 }
-export function guardian(calling: Calling, pair: [Family, Family], stage: number, grown: boolean) {
+export function guardian(calling: Calling, pair: [Family, Family], stage: number, grown: boolean, preview = false) {
   const r = new Encounter(
     {
       id: randomUUID(),
@@ -79,6 +84,8 @@ export function guardian(calling: Calling, pair: [Family, Family], stage: number
       expires: Date.now() + 86400000,
     },
     0,
+    [],
+    preview,
   );
   const z = r.zone,
     p = z.join('me', fighter(calling, pair, grown), { x: 0, z: 33 });

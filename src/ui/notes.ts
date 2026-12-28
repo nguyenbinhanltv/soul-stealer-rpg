@@ -19,6 +19,10 @@ export class Notes {
     if (!this.on || weight >= this.on.weight) this.put(note);
     else if (!this.next || weight >= this.next.weight) this.next = note;
   }
+  dismiss(text: string) {
+    if (this.next?.text === text) this.next = undefined;
+    if (this.on?.text === text) this.advance();
+  }
   clear() {
     clearTimeout(this.timer);
     this.on = this.next = undefined;
@@ -27,19 +31,17 @@ export class Notes {
   dispose() {
     clearTimeout(this.timer);
   }
+  private advance() {
+    const { next } = this;
+    this.on = this.next = undefined;
+    if (next) this.put(next);
+    else this.clear();
+  }
   private put(note: Note) {
     clearTimeout(this.timer);
     this.on = note;
     const refused = note.weight === REFUSED;
     this.show({ text: note.text, refused });
-    this.timer = setTimeout(
-      () => {
-        const { next } = this;
-        this.on = this.next = undefined;
-        if (next) this.put(next);
-        else this.show(undefined);
-      },
-      refused ? 6000 : 3500,
-    );
+    this.timer = setTimeout(() => this.advance(), refused ? 6000 : 3500);
   }
 }

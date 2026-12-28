@@ -260,6 +260,31 @@ it('reads a refusal before the party, the party before what is saved, and that b
   vi.useRealTimers();
 });
 
+it('drops just the obsolete ready check, even while a refusal has priority', () => {
+  vi.useFakeTimers();
+  try {
+    const seen: (string | undefined)[] = [];
+    const notes = new Notes(n => seen.push(n?.text));
+    const ready = 'Điện Vọng Chuông · Mở Đồng hành để xác nhận';
+    notes.add(ready, SAVED);
+    notes.add('+1 tro', LOOT);
+    notes.dismiss(ready);
+    expect(seen).toEqual([ready, '+1 tro']);
+    notes.add('Không đủ tro', REFUSED);
+    notes.add(ready, SAVED);
+    notes.dismiss(ready);
+    expect(seen.at(-1)).toBe('Không đủ tro');
+    vi.advanceTimersByTime(6000);
+    expect(seen).toEqual([ready, '+1 tro', 'Không đủ tro', undefined]);
+    notes.add('Đã lưu', SAVED);
+    notes.dismiss(ready);
+    expect(seen.at(-1)).toBe('Đã lưu');
+    notes.dispose();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it('remembers through a reload, and as long as the page without a storage', () => {
   const shelf = new Map<string, string>();
   vi.stubGlobal('localStorage', {

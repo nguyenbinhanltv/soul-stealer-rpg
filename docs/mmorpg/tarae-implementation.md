@@ -115,3 +115,58 @@ Các mốc thử tính bằng đồng hồ máy khách. Khi yên, chơi 75 giây
 `Nhạc thế giới` lưu ở `fieldMusic`, chọn 0/25/50/75/100. Lần đầu lấy mức `music` đã lưu, kể cả 0, nếu chưa chọn thì thử 50. Không đổi `music` của sân hồ. Tắt vùng thì ẩn lựa chọn và giữ nhạc thế giới ở 0. Còn chờ chủ dự án quyết định trước khi phát hành.
 
 `node scripts/verify/world-music.mjs` trên Chromium đo đường Web Audio ở các mức 50 → 0 → 75, hệ số đo 0,375 → 0 → xấp xỉ 0,5625. Giữ nguyên thiết lập cũ 25 cho nhạc sân hồ và 75 cho hiệu ứng. Kiểm cả tắt tiếng chung, mất tiêu điểm, ngắt rồi nối mạng, một bộ trộn. `--before` và `--off` có hệ số 0. `--battle` thấy nhạc trở lại sau khoảng 19,37 giây tính từ lúc gục ở chuông trong lượt thử. Độ trễ này có tính cả chuyển cảnh và thời gian chờ lấy mẫu. Chưa nghe đối chiếu trên loa điện thoại thật.
+
+## T13 · Chọn và giữ đúng lớp
+
+**Kiếm tu, Võ phu, Trận sư.** Giữ ba lớp từ PR 235–237. PR 238 ở `f5483cd` đã sửa Phi Kiếm khi hình nhân vật không mang trường `calling`. Từ `a28bfe0` dùng cách đọc đó cả khi tắt vùng. Hai ô tiến trình bay và trở về của T06 vẫn theo công tắc.
+
+- Trên màn ngang 568×320, `node scripts/verify/world-switch.mjs` kiểm đổi ý trước khi xác nhận, rời bia bằng luồng di chuyển, máy chủ từ chối lệnh khi đi xa và hủy xác nhận khi nhận cờ giao tranh. Phần giao tranh dùng phát lại `combat: true` ở máy khách. Đổi tự do ở 479, đúng 480 bắt đầu chờ 30 ngày, người cũ được chọn lần đầu. Thử `--realm`, `--none`, lặp ba trường hợp với `--off`. Khi tắt lớp, vẫn giữ lớp đã lưu và dùng bộ kiếm dự phòng.
+- Trước sửa, Kiếm tu đeo bản khắc `r1` +1, chuyển sang Trận sư, đeo món gốc rồi vẫn có thể tháo mất bản khắc của Kiếm tu. `shelvedBy` chỉ khóa bản đang đeo trên bộ đã lưu. Tháo khỏi bộ đó thì được phép nấu như cũ. `Region` tự đặt `Site.areaPreview`. `WorldWorkshop` nói tên lớp đang dùng, `work` từ chối cả lệnh gửi thẳng. `node scripts/verify/world-shelves.mjs` kiểm nút tháo và so toàn bộ nhân vật lưu trong cơ sở dữ liệu trước và sau lệnh bị từ chối. `tests/world/areaCallings.test.ts` kiểm ô đồ, số dư, thông thạo và dữ liệu sau khi đổi lại. `--before` và `--off` vẫn cho phép hành vi cũ. Nên xem xét sửa riêng ngoài thử nghiệm trước khi dùng chung tính năng lớp và xưởng.
+- `world-war.mjs --classes` đi từ đăng ký hai bang, giữ đèn, bỏ cuộc tới ghi kết quả. Bốn trình duyệt dùng Kiếm tu và Trận sư đối đầu Võ phu và Trận sư. Mỗi người 300 HP. Kiểm mã lớp trong `world_match`, chỉ ghi một trận và một bên nhận cờ. Đây là kiểm đường đi của dữ liệu và thao tác. Kết quả bỏ cuộc không đo cân bằng chiến bang.
+- Khi ở cổng, giữa màn hình chỉ cách phá ấn. Người không mang hệ Phá được hướng dẫn chờ mở rồi đánh ba lần. Khung trái cho biết nhịp này đã có công hay chưa và lúc sắp hết hạn. Ở Điện, bỏ riêng lời mời xác nhận đã cũ sau khi vào phòng. Thu gọn phần chữ phụ trong trận ở điện thoại ngang thấp, giữ chỗ cho biên nhận, thanh máu và cần di chuyển.
+
+### Bốn người ở điện thoại ngang
+
+`node scripts/verify/world-feedback.mjs --gate` tạo bốn tài khoản, mời từng người qua Đồng hành và điều khiển bằng cảm ứng trong Chromium. Thêm 50 ms mỗi chiều vào WebSocket, không giả lập thất lạc hay dao động. Trưởng nhóm là Trận sư dùng 568×320, chất lượng thấp, tắt tiếng, ảnh xám, báo nguy vàng, giảm chớp và rung. Ba người còn lại dùng 844×390.
+
+- Một Kiếm tu bước sang bên khỏi dải quét bằng cần di chuyển. Bốn người đi hết ba ấn, mỗi người được ghi 14 nhịp. Cả bốn nhận `full`, từ 480 lên 540 tu vi và từ 0 lên 12 tro. HP cuối của Trận sư, Kiếm tu, Võ phu, Kiếm tu lần lượt là 85, 110, 60, 120. Kiểm số nút là bốn, danh sách ba người còn lại và biên nhận không che cần, máu, trùm hay nút đánh.
+- Thêm `--fall`, Kiếm tu có 12 HP đứng nguyên trong dải quét. Người gục thấy “Quỷ Môn quét dọc · Lướt ngang qua mép” sau 40 ms tính từ lúc bài thử nhận ra khung đã gục. Trưởng nhóm thấy “Gục” ở hàng đồng đội. Đây là một lần đo hiển thị.
+- Với `--party`, bốn nhân vật vào ải Đôi hộ đăng qua Tìm nhóm. Hai hệ Bày Trận bị chặn cho đúng một thông báo riêng với chữ KHIÊN. Ba người khác không nhận chữ đó. Hai thanh giữ nguyên máu. Không còn lời mời sẵn sàng treo sau khi vào phòng.
+
+### Ba lớp trong bãi và phòng riêng
+
+`HK_SHOW=1` với `tests/world/areaCombat.test.ts` in số đo. Hai mức đồ từ `fighter`, cùng ba cặp họ chiêu, hai hướng vào mỗi bãi. Bắt đầu cách tâm 10 m. Chờ đánh hết quái phục kích mới tính sạch bãi. Năm hộ pháp ở đây là năm **ải** theo vé Truyện, trong đó ải Đôi hộ đăng có hai địch. Bảng ghi giây trung bình. Cột Bãi lấy trung bình 9 bãi, cột ải theo thứ tự `expeditions`. Kết quả dưới đây là bot một người với `areaPreview`.
+
+| Lớp | Bộ | Bãi | Lò 1 | Lò 2 | Điện 1 | Điện 2 | Điện 3 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Kiếm tu | Mới | 3,26 | 79,74 | 100,43 | 77,29 | 134,23 | 110,98 |
+| Võ phu | Mới | 3,18 | 84,72 | 107,39 | 83,15 | 144,00 | 118,58 |
+| Trận sư | Mới | 3,13 | 81,97 | 104,29 | 80,93 | 129,18 | 114,50 |
+| Kiếm tu | Đã luyện | 2,72 | 69,53 | 88,83 | 68,04 | 117,37 | 97,17 |
+| Võ phu | Đã luyện | 2,61 | 75,01 | 93,37 | 73,23 | 124,02 | 103,66 |
+| Trận sư | Đã luyện | 2,82 | 72,37 | 92,30 | 71,26 | 111,81 | 101,24 |
+
+`duels.table` dùng 24 lần ở mỗi cặp cự ly 1,7 / 4,5 / 8,5 m cùng mức tay. `value` ước lượng lợi thế từ chênh điểm khi hai bên biết chọn khoảng cách. Đơn vị là % cho lớp đứng trước. Có 1.944 trận mô phỏng, không dùng tỉ lệ đếm thắng trực tiếp. Mục tiêu hiện tại của `bouts.test.ts` xét **trung bình ba mức** trong khoảng 45–55%. Hai ô ở từng mức riêng nằm ngoài khoảng.
+
+| Cặp | Mới | Quen | Giỏi | Trung bình |
+| --- | --- | --- | --- | --- |
+| Võ phu / Kiếm tu | 44,67 | 47,90 | 50,02 | 47,53 |
+| Trận sư / Kiếm tu | 51,47 | 57,81 | 54,24 | 54,51 |
+| Võ phu / Trận sư | 50,62 | 45,45 | 48,20 | 48,09 |
+
+### Tu vi mỗi giờ
+
+`node scripts/verify/world-balance.mjs --classes --preview --trips=60 --sizes=1`. Thử thêm `--spacing` và `--spacing --timing`. Mỗi lượt là một nhân vật mới 480 tu vi, 96 tro dùng hết cho `focus`, `link`, `sun`, thông thạo ba hệ bằng 0, `realm,classes`. Cùng 20 phút, cùng vị trí lệch quanh Bến, hạt `1234 + 701 × index + 13411 × trip` cho từng lớp và nhịp điều khiển 4–6 tick. Khác phép đo T11, không cộng dồn giữa hai lượt. Báo trung vị XP/giờ và phần trăm tương đối so với Kiếm tu. Mốc ±10% là mục tiêu nội bộ.
+
+| Cách chơi | Tuyến | Kiếm tu | Võ phu | Trận sư |
+| --- | --- | --- | --- | --- |
+| Áp sát 0,6 m | Trúc | 996 | 999 (+0,30%) | 996 (0%) |
+| Áp sát 0,6 m | Chuông | 1044 | 1065 (+2,01%) | 960 (−8,05%) |
+| Giữ cự ly `moves.hold` | Trúc | 990 | 972 (−1,82%) | 936 (−5,45%) |
+| Giữ cự ly `moves.hold` | Chuông | 1050 | 1056 (+0,57%) | 939 (−10,57%) |
+| Thêm điều kiện `moves.far` và còn tối đa 30 tick trước khi hết động tác | Trúc | 990 | 984 (−0,61%) | 969 (−2,12%) |
+| Như trên | Chuông | 1050 | 1071 (+2,00%) | 939 (−10,57%) |
+
+Cả ba lớp phá cổng 60/60 lần trong mỗi hàng Chuông. Kiếm tu và Trận sư mỗi lớp có một lần gục rồi trở lại trong mỗi hàng đó. Võ phu không gục. Không ai lỡ trở về. Khi tắt vùng, chạy riêng 24 lượt mỗi ô cho chênh lệch lớn nhất 6,41%.
+
+**Chưa đạt khi Trận sư giữ cự ly ở Chuông.** Với `--spacing`, thời gian đi từ lúc gọi tới lúc phá cổng tập trung quanh 210 giây với Trận sư và 195 giây với Kiếm tu. Trên đường săn, Trận sư cũng mất nhiều thời gian hơn khi đã có địch trong 11 m. Thử riêng ưu tiên Hộ Hồn trong góc Nét phù hoặc tính thứ tự đích theo mép cổng trên 15 lượt giữ cự ly không làm thay đổi trung vị 939. Bỏ cả hai phương án. Giữ nguyên tầm chiêu, luật nhắm, chỉ số và phần thưởng. Chưa suy ra cần tăng sát thương cho Trận sư.
