@@ -113,6 +113,13 @@ export class Browser {
     if (!url) throw Error('Not sent to the provider for ' + action);
     return this.visit(url, sub);
   }
+  /** A new set of recovery codes, written down. */
+  async codes(): Promise<string[]> {
+    const { codes, set } = await this.post({ action: 'codes' });
+    const { status } = await this.post({ action: 'saved', set });
+    if (status !== 200) throw Error('The codes were not kept');
+    return codes;
+  }
   async signIn(sub: string, fields: object = {}) {
     await this.prove('signin', sub);
     return this.post({ action: 'confirm', ...fields });

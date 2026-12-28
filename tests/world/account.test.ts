@@ -37,6 +37,11 @@ const later = (pg: pg.Client) =>
   pg.query("UPDATE world_device SET created=now()-interval '1 hour'").then(() =>
     pg.query("UPDATE world_account_device SET created=now()-interval '1 hour'"),
   );
+/** As if the last change of hands of every account had been so many days earlier. */
+const days = (pg: pg.Client, n: number) =>
+  pg.query(`UPDATE world_account SET moved=moved-interval '${n} days'`).then(() =>
+    pg.query(`UPDATE world_identity SET created=created-interval '${n} days'`),
+  );
 const knock = (t: Town, b: Browser) =>
   new Promise<boolean>((done) => {
     const ws = new WebSocket(t.api.replace('http', 'ws') + '/world/live?v=' + VERSION, {
@@ -70,6 +75,7 @@ it.skipIf(!url)('answers as before while the feature is closed, and only writes 
       expect(await b.post({ action: 'codes' })).toMatchObject({ status: 409 });
       expect(await t.browser().post({ action: 'codes' })).toEqual({ status: 400 });
       expect(await t.browser().post({ action: 'recover' })).toEqual({ status: 400 });
+      expect(await t.browser().post({ action: 'saved', set: randomUUID() })).toEqual({ status: 400 });
       const { rows } = await pg.query('SELECT a.subject FROM world_account a JOIN world_identity i ON i.owner=a.fighter');
       expect(rows).toEqual([{ subject: 'river' }]);
       expect(await count(pg, 'world_account_device')).toBe(0);
@@ -166,7 +172,7 @@ it.skipIf(!url)('leaves guests as they are, and gives them an account when they 
     const other = t.browser(),
       earlier = t.browser();
     await earlier.signIn('brook');
-    const { codes } = await earlier.post({ action: 'codes' });
+    const codes = await earlier.codes();
     await other.post({ ...fighter, name: 'Lam' });
     await other.prove('link', 'brook');
     expect(await other.post({ action: 'confirm' })).toMatchObject({ ok: true, account: { codes: codesInSet } });
@@ -187,7 +193,8 @@ it.skipIf(!url)('shows codes once, only to somebody who has just signed in', () 
   lodge(async (t, pg) => {
     const b = t.browser();
     await b.signIn('river', fighter);
-    const { codes } = await b.post({ action: 'codes' });
+    const { codes, set } = await b.post({ action: 'codes' });
+    expect(await b.post({ action: 'saved', set })).toEqual({ status: 200, ok: true });
     expect(new Set(codes).size).toBe(codesInSet);
     for (const c of codes) expect(c).toMatch(/^([0-9A-HJKMNP-TV-Z]{4}-){4}[0-9A-HJKMNP-TV-Z]{4}$/);
     const kept = (await pg.query<{ hash: string }>('SELECT hash FROM world_account_code')).rows.map((r) => r.hash);
@@ -214,6 +221,7 @@ it.skipIf(!url)('shows codes once, only to somebody who has just signed in', () 
     expect(fresh.codes).toHaveLength(codesInSet);
     expect(fresh.codes.some((c: string) => codes.includes(c))).toBe(false);
     expect((await b.post({ action: 'codes' })).codes).toBeUndefined();
+    expect(await b.post({ action: 'saved', set: fresh.set })).toMatchObject({ status: 200 });
     expect(await count(pg, 'world_account_code')).toBe(codesInSet);
     // The old set is worth nothing.
     const lost = t.browser();
@@ -229,7 +237,7 @@ it.skipIf(!url)('gives a lost account back once per code, and puts everybody els
       phone = t.browser();
     await old.signIn('river', fighter);
     await phone.signIn('river');
-    const { codes } = await old.post({ action: 'codes' });
+    const codes = await old.codes();
     await pg.query("UPDATE world_identity SET created=now()-interval '90 days'");
     const before = (await pg.query('SELECT id,hero FROM world_character')).rows;
 
@@ -263,9 +271,8 @@ it.skipIf(!url)('gives a lost account back once per code, and puts everybody els
     expect(rows).toEqual([{ subject: 'new', fresh: true }]);
     expect((await pg.query("SELECT kind FROM world_access WHERE kind='recover'")).rowCount).toBe(1);
     expect(await count(pg, 'world_device')).toBe(1);
-    // The Google account from before is a stranger now.
-    expect(await old.signIn('river')).toMatchObject({ ok: true, account: { codes: 0 } });
-    expect(await old.read()).toMatchObject({ name: null });
+    // The Google account from before opens nothing by itself, and is told what has become of it.
+    expect(await t.browser().prove('signin', 'river')).toMatchObject({ name: null, account: null, pending: { undo: {} } });
     // A used code says the same as one that never was.
     const again = t.browser();
     await again.prove('recover', 'third');
@@ -286,7 +293,7 @@ it.skipIf(!url)('gives no code away and spends none for somebody who already has
       other = t.browser(),
       b = t.browser();
     await owner.signIn('river', fighter);
-    const { codes } = await owner.post({ action: 'codes' });
+    const codes = await owner.codes();
     await other.signIn('brook', { ...fighter, name: 'Lam' });
     // With a fighter on the device there is nothing to look for.
     expect((await other.post({ action: 'recover' })).status).toBe(409);
@@ -311,19 +318,21 @@ it.skipIf(!url)('brings an account without a fighter back too, and drops the emp
       b = t.browser(),
       phone = t.browser();
     await owner.signIn('river');
-    const { codes } = await owner.post({ action: 'codes' });
+    const codes = await owner.codes();
     const id = (await pg.query('SELECT id FROM world_account')).rows[0].id;
     await b.signIn('new');
     await phone.signIn('new');
-    await b.post({ action: 'codes' });
+    await b.codes();
     expect(await b.prove('recover', 'new')).toMatchObject({ pending: { recover: true }, account: { codes: codesInSet } });
     expect(await b.post({ action: 'recover', code: codes[3] })).toMatchObject({ status: 200, account: { codes: codesInSet - 1 } });
     expect((await pg.query('SELECT id,subject,fighter FROM world_account')).rows).toEqual([{ id, subject: 'new', fighter: null }]);
     expect(await count(pg, 'world_account_device')).toBe(1);
     expect(await count(pg, 'world_account_code')).toBe(codesInSet - 1);
     for (const x of [owner, phone]) expect(await x.read()).toMatchObject({ account: null });
-    // One's own code with one's own account does no harm.
-    expect(await b.prove('recover', 'new')).toMatchObject({ pending: { recover: true } });
+    // One's own code with one's own account does no harm. While somebody could still want this one back it is refused.
+    await b.prove('recover', 'new');
+    expect((await b.post({ action: 'recover', code: codes[4] })).status).toBe(409);
+    await days(pg, 3);
     expect(await b.post({ action: 'recover', code: codes[4] })).toMatchObject({ status: 200, account: { codes: codesInSet - 2 } });
     expect(await b.post(fighter)).toMatchObject({ status: 200 });
     expect(await b.read()).toMatchObject({ name: 'Miên' });
@@ -335,7 +344,7 @@ it.skipIf(!url)('keeps a proof with the browser and the purpose it was made for'
     const owner = t.browser(),
       thief = t.browser();
     await owner.signIn('river', fighter);
-    const { codes } = await owner.post({ action: 'codes' });
+    const codes = await owner.codes();
     // Taken along by somebody with another session.
     await thief.prove('recover', 'thief');
     const stranger = t.browser();
@@ -381,7 +390,7 @@ it.skipIf(!url)('stops guessing, wherever it comes from', () =>
     const owner = t.browser(),
       thief = t.browser();
     await owner.signIn('river', fighter);
-    const { codes } = await owner.post({ action: 'codes' });
+    const codes = await owner.codes();
     await thief.prove('recover', 'thief');
     for (let i = 0; i < 100; i++) {
       thief.address = '10.0.1.' + (i % 4);
@@ -406,11 +415,14 @@ it.skipIf(!url)('decides between two devices', () =>
     expect([await count(pg, 'world_character'), await count(pg, 'world_identity')]).toEqual([1, 1]);
     const name = made.find((r) => r.status === 200)!.name;
     for (const x of [a, b]) expect(await x.read()).toMatchObject({ name });
-    // Both ask for codes. The later set counts, and only that one.
-    const sets = (await Promise.all([a.post({ action: 'codes' }), b.post({ action: 'codes' })])).map((r) => r.codes);
+    // Both ask for codes. The later set counts, and only that one. Whoever wrote down the other one is told so.
+    const sets = await Promise.all([a.post({ action: 'codes' }), b.post({ action: 'codes' })]);
     const kept = (await pg.query('SELECT hash FROM world_account_code')).rows.map((r) => r.hash).sort();
-    expect(sets.map((s) => s.map((c: string) => digest(readCode(c)!)).sort())).toContainEqual(kept);
-    const codes = sets.find((s) => kept.includes(digest(readCode(s[0])!)));
+    expect(sets.map((s) => s.codes.map((c: string) => digest(readCode(c)!)).sort())).toContainEqual(kept);
+    const good = sets.findIndex((s) => kept.includes(digest(readCode(s.codes[0])!))),
+      { codes } = sets[good];
+    const saved = await Promise.all([a, b].map((x, i) => x.post({ action: 'saved', set: sets[i].set })));
+    expect(saved.map((r) => r.status)).toEqual(good ? [409, 200] : [200, 409]);
     // One code in two hands.
     const [c, d] = [t.browser(), t.browser()];
     await c.prove('recover', 'one');
@@ -436,7 +448,7 @@ it.skipIf(!url)('ends the sign-in of a stolen Google account that was under way 
       thief = t.browser(),
       b = t.browser();
     await owner.signIn('river', fighter);
-    const { codes } = await owner.post({ action: 'codes' });
+    const codes = await owner.codes();
     // The thief has the Google account and sees the fighter they are about to open.
     expect(await thief.prove('signin', 'river')).toMatchObject({ pending: { target: { name: 'Miên' } } });
     await b.prove('recover', 'new');
@@ -452,7 +464,7 @@ it.skipIf(!url)('gives back a fighter who waits to be erased, still waiting', ()
     const owner = t.browser(),
       b = t.browser();
     await owner.signIn('river', fighter);
-    const { codes } = await owner.post({ action: 'codes' });
+    const codes = await owner.codes();
     await owner.prove('erase', 'river');
     const { leaving } = await owner.post({ action: 'erase' });
     expect(leaving).toBeGreaterThan(Date.now());
@@ -470,7 +482,7 @@ it.skipIf(!url)('erases everything there is about an account', () =>
       const b = t.browser(),
         thief = t.browser();
       await b.signIn('river');
-      await b.post({ action: 'codes' });
+      await b.codes();
       // Nobody else can do it, and not without the provider.
       await thief.signIn('brook');
       expect(await b.prove('erase', 'brook')).toMatchObject({ note: expect.stringContaining('Chưa xóa gì') });
@@ -558,7 +570,7 @@ const former = {
     await pg.query('DELETE FROM world_access WHERE owner=$1', [id]);
   },
 };
-const own = ['world_account_access', 'world_account_code', 'world_account_device', 'world_account'];
+const own = ['world_account_access', 'world_account_code', 'world_account_device', 'world_account_ended', 'world_account'];
 it.skipIf(!url)('fills the accounts of a database from before without touching anything else', () =>
   isolated(async (current, reopen, pg) => {
     const guest = await current().create('Khách'),
@@ -602,9 +614,9 @@ it.skipIf(!url)('lets the release before run on the new tables, and catches up a
     const t = await town(current(), { invite: 'lantern' });
     const [river, brook, lake] = [t.browser(), t.browser(), t.browser()];
     await river.signIn('river', fighter);
-    await river.post({ action: 'codes' });
+    await river.codes();
     await brook.signIn('brook');
-    await brook.post({ action: 'codes' });
+    await brook.codes();
     await lake.signIn('lake');
     await t.close();
     const who = (await pg.query('SELECT issuer FROM world_account LIMIT 1')).rows[0].issuer;

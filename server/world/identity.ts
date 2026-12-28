@@ -6,7 +6,15 @@ import { requireRule } from '../../src/world/rules';
  * `codes` show that whoever asks for it has just come back from the provider, `recover` names the account to use from now on. */
 export type Purpose = 'play' | 'erase' | 'codes' | 'recover';
 type Start = { until: number; from: string; session: string; nonce: string; state: string; verifier: string; purpose: Purpose };
-type Proof = { until: number; session: string; who: Identity; expected?: string | null; purpose: Purpose };
+type Proof = {
+  until: number;
+  session: string;
+  who: Identity;
+  expected?: string | null;
+  /** They have seen that a recovery code took this account away, and that they can have it back. */
+  undo?: boolean;
+  purpose: Purpose;
+};
 const lifetime = 10 * 60 * 1000;
 const here = (u: URL) => ['localhost', '127.0.0.1'].includes(u.hostname);
 /** Google refuses a `prompt` outside its own list, where 'login' is missing, and asks for a second scope beside openid.

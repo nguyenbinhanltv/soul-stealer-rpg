@@ -14,8 +14,12 @@ import {
   accountSchema,
   align,
   closeAccount,
+  endedBy,
   enlist,
+  forgetFormer,
   holder,
+  keepCodes,
+  lostBy,
   ownSchema,
   recoverAccount,
   renewCodes,
@@ -67,7 +71,15 @@ export type Checkpoint = { t: number; state: ZoneState };
 export type Crossing = { ticket: string; from: Area; to: Area; expires: number; seats: Positions };
 export const initial = (): LocationState => ({ ...origin, hp: 120, area: 'shore', owner: 1, readyAt: 0 });
 /** `leaving` is when this fighter will be erased, for one who asked for it. */
-export type Account = Device & { id: string; hero: Hero; place: LocationState; receipt: string; leaving?: number };
+export type Account = Device & {
+  id: string;
+  hero: Hero;
+  place: LocationState;
+  receipt: string;
+  leaving?: number;
+  /** This visit has lengthened the session, so the cookie has to last longer too. */
+  renewed?: boolean;
+};
 type Mutation = {
   id: string;
   source: string;
@@ -302,12 +314,14 @@ export class WorldStore {
         [digest(token)],
       );
       // Whoever only plays the Tower never presses Continue, which is what made a session last longer.
-      if (a?.device)
-        await this.db.query(
+      if (a?.device) {
+        const { rowCount } = await this.db.query(
           `UPDATE world_device SET seen=now(),expires=CASE WHEN $2 THEN greatest(expires,now()+interval '30 days') ELSE expires END
            WHERE id=$1 AND seen<now()-interval '1 hour'`,
           [a.device, this.accounts],
         );
+        a.renewed = this.accounts && !!rowCount;
+      }
       if (a) this.prepare(a.id, a.hero, a.inherited ?? 0);
       return a;
     });
@@ -316,18 +330,32 @@ export class WorldStore {
   account(token: string) {
     return this.run(async () => {
       const me = await holder(this.db, token);
-      if (me && !me.fighter)
-        await this.db.query(
-          `UPDATE world_account_device SET seen=now(),expires=now()+interval '30 days'
-           WHERE id=$1 AND seen<now()-interval '1 hour'`,
-          [me.device],
-        );
-      return me;
+      if (!me || me.fighter) return me;
+      const { rowCount } = await this.db.query(
+        `UPDATE world_account_device SET seen=now(),expires=now()+interval '30 days'
+         WHERE id=$1 AND seen<now()-interval '1 hour'`,
+        [me.device],
+      );
+      return { ...me, renewed: !!rowCount };
     });
   }
-  /** Signs in without a fighter, and without a place in the world. */
-  signUp(who: Identity, label: string) {
-    return this.run(() => signUp(this.db, who, label));
+  /** What the page is told of a session that has just begun. It is read together with the change, because a crowd at the
+   * door may refuse a second question, and by then the code is spent. */
+  private async arrival(token: string) {
+    const {
+      rows: [c],
+    } = await this.db.query<{ leaving: number | null }>(
+      `SELECT floor(extract(epoch from c.erase_at)*1000)::float8 AS leaving FROM ${session} JOIN world_character c ON c.id=k.id`,
+      [digest(token)],
+    );
+    return { leaving: c?.leaving ?? undefined, account: this.accounts ? await holder(this.db, token) : undefined };
+  }
+  /** Signs in without a fighter, and without a place in the world. `told` as in `login`. */
+  signUp(who: Identity, label: string, told = false) {
+    return this.run(async () => {
+      const data = await signUp(this.db, who, label, told);
+      return { ...data, ...(await this.arrival(data.token)) };
+    });
   }
   /** A new set of codes, to be shown once. */
   codes(token: string) {
@@ -336,8 +364,23 @@ export class WorldStore {
       return me && renewCodes(this.db, me);
     });
   }
+  /** Somebody has written this set down. */
+  saved(token: string, set: string) {
+    return this.run(async () => {
+      const me = await holder(this.db, token);
+      if (me) await keepCodes(this.db, me, set);
+      return !!me;
+    });
+  }
   recover(req: Parameters<typeof recoverAccount>[1]) {
-    return this.run(() => recoverAccount(this.db, req));
+    return this.run(async () => {
+      const data = await recoverAccount(this.db, req);
+      return data && { ...data, ...(await this.arrival(data.token)) };
+    });
+  }
+  /** What to say to a session that is over because its account went to somebody else, or back. */
+  ended(token: string) {
+    return this.run(() => endedBy(this.db, token));
   }
   /** Makes the fighter of an account that is signed in without one. */
   enlist(token: string, name: string, calling?: Calling) {
@@ -357,6 +400,18 @@ export class WorldStore {
       return { id: a.id, hero: summary(a.hero, a.place) };
     });
   }
+  /** What signing in as `who` leads to. With `undo` a recovery code has just taken that away, and they can have it back. */
+  opens(who: Identity) {
+    return this.run(async () => {
+      const lost = await lostBy(this.db, who),
+        a = await identityOwner(this.db, lost ?? who);
+      return {
+        id: a?.id ?? null,
+        hero: a && summary(a.hero, a.place),
+        undo: lost && { at: lost.at, until: lost.until },
+      };
+    });
+  }
   login(data: Omit<Login, 'create'>, name?: string, calling?: Calling) {
     return this.run(async () => {
       const auth = await finishLogin(this.db, {
@@ -364,7 +419,7 @@ export class WorldStore {
         create: name ? { hero: freshHero(name, calling), place: initial() } : undefined,
       });
       if (auth.created) await this.begin(auth.id);
-      return auth;
+      return { ...auth, ...(await this.arrival(auth.token)) };
     });
   }
   erase(id: string, dry = false) {
@@ -380,7 +435,10 @@ export class WorldStore {
   private async clear() {
     let id: string | undefined;
     try {
-      const next = (id = await this.run(() => nextErasure(this.db, this.signIn)));
+      const next = (id = await this.run(async () => {
+        await forgetFormer(this.db);
+        return nextErasure(this.db, this.signIn);
+      }));
       if (next) console.log('World erasure', next, await this.run(() => erase(this.db, next, this.guilds(next))));
       if (!this.closing && (await this.run(() => clearJournals(this.db)))) this.cleared = 0;
     } catch (e) {
@@ -445,7 +503,7 @@ export class WorldStore {
         [digest(code), digest(token), key],
       );
       const found = account ?? (key ? await this.repeat(key, token) : undefined);
-      return found && { ...found, token };
+      return found && { ...found, token, leaving: (await this.arrival(token)).leaving };
     });
   }
   session(token: string, logout: boolean) {

@@ -372,7 +372,8 @@ export class WorldGame {
     if (e instanceof RuleError) c.note(e.message, true);
     else this.fail(e);
   }
-  revoke(id: string, device?: string) {
+  /** `why` is read by the page. */
+  revoke(id: string, device?: string, why = 'Session ended') {
     const c = this.players.get(id);
     if (!c || (device && c.account.device !== device)) return;
     const ws = c.ws;
@@ -381,7 +382,7 @@ export class WorldGame {
     c.epoch = randomUUID();
     c.before = c.intermediate = undefined;
     this.regions[c.area]?.send({ op: 'presence', id, epoch: c.epoch, connected: false });
-    ws?.close(4004, 'Session ended');
+    ws?.close(4004, why);
   }
   join(ws: WebSocket, account: Account, take: boolean, resume: string) {
     const { id, place } = account;

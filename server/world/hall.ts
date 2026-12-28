@@ -23,6 +23,7 @@ import {
 } from '../../src/world/community';
 import { signed } from '../../src/world/versus';
 import { requireRule, type Hero } from '../../src/world/build';
+import { lately } from './accounts';
 import { teach, retract } from './teaching';
 import { reviewFee, verifyAdjustment } from './reviews';
 import type { Moved } from './goods';
@@ -79,6 +80,8 @@ export type Person = {
   linked_at?: number;
   seen?: number;
   recent?: boolean;
+  /** A recovery code has just given this account to somebody, and that can still be undone. */
+  unsettled?: boolean;
   inherited?: number;
   leaving?: boolean;
 };
@@ -107,6 +110,7 @@ export class Hall {
   readonly moved: Moved[] = [];
   adjustment?: Adjustment | Correction;
   readonly recent: boolean;
+  readonly unsettled: boolean;
   constructor(
     public data: HallData,
     readonly people: Map<string, Person>,
@@ -114,7 +118,8 @@ export class Hall {
     readonly now: number,
   ) {
     this.id = req.id;
-    this.recent = !!people.get(req.id)?.recent;
+    this.unsettled = !!people.get(req.id)?.unsettled;
+    this.recent = !!people.get(req.id)?.recent && !this.unsettled;
     this.staff = staffIds().has(req.id) && this.recent;
   }
   get(id: string) {
@@ -355,7 +360,8 @@ export async function transact(
     `SELECT c.id,c.hero,s.xp AS inherited,c.erase_at IS NOT NULL AS leaving,
   (EXTRACT(epoch FROM i.created)*1000)::float8 AS linked_at,
   (SELECT (EXTRACT(epoch FROM MAX(d.seen))*1000)::float8 FROM world_device d WHERE d.owner=c.id) AS seen,
-  EXISTS (SELECT 1 FROM world_device d WHERE d.owner=c.id AND d.id=$2 AND d.created>now()-interval '10 minutes' AND d.expires>now()) AS recent
+  EXISTS (SELECT 1 FROM world_device d WHERE d.owner=c.id AND d.id=$2 AND d.created>now()-interval '10 minutes' AND d.expires>now()) AS recent,
+  EXISTS (SELECT 1 FROM world_account a WHERE a.fighter=c.id AND ${lately('a')}) AS unsettled
   FROM world_character c LEFT JOIN world_identity i ON i.owner=c.id LEFT JOIN world_realm_start s ON s.id=c.id
   WHERE c.id=ANY($1::uuid[]) ORDER BY c.id FOR UPDATE OF c`,
     [ids, req.device ?? null],

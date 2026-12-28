@@ -26,6 +26,7 @@ import { enabled } from '../../src/world/journey';
 import { lot } from '../../src/world/workshop';
 import { signed } from '../../src/world/versus';
 import { guideWeek, type Hero } from '../../src/world/build';
+import { settling } from './accounts';
 import type { Hall } from './hall';
 
 const day = 86400000;
@@ -132,6 +133,7 @@ export function maintainGuilds(tx: Hall) {
         poll.voters &&
         g.active <= tx.now - 30 * day &&
         poll.voters.length > g.members.length / 2 &&
+        !tx.people.get(poll.id)?.unsettled &&
         g.members.some((m) => m.id === poll.id && m.rank === 2)
       )
         transfer(tx, g);
@@ -365,6 +367,8 @@ export function guildAction(tx: Hall, cmd: string) {
     showAll(tx, g, 'Nhà đèn của bang có thêm một đèn');
     return entry(g, text, now);
   }
+  // Whoever holds a stolen recovery code cannot sign in again to pass for the owner.
+  requireRule(!tx.unsettled || !['offer', 'elect', 'agree'].includes(op), settling);
   if (op === 'offer' || op === 'elect') {
     const poll = op === 'elect';
     requireRule(
