@@ -9,7 +9,7 @@
 //   pnpm verify:web                      checks dist/ (run pnpm build first)
 //   pnpm verify:web --url http://host    checks a running deployment
 //   pnpm verify:web --part speed --quality medium   fixes the graphics preset at startup and records title loads
-//   pnpm verify:web --part speed         plays only this part, or several with commas between them: fight, powers, formations, counters, relics, toads, spiders, ghosts, issen, iaido, forms, hurl, turning, parry, halves, bonds, oath, scars, gamepad, point, picture, toll, last, guard, myriad, gate, grove, ferry, ordeal, music, kills, ride, record, duel, crane, entrance, summer, beyond, siege, arms, daily, settings, keys, late, boss, rival, dragon, giant, fox, omens, screens, ladder, speed or sharp
+//   pnpm verify:web --part speed         plays only this part, or several with commas between them: fight, powers, formations, counters, relics, toads, spiders, ghosts, issen, iaido, forms, hurl, turning, parry, halves, bonds, oath, scars, gamepad, point, picture, toll, last, guard, myriad, gate, grove, ferry, ordeal, music, kills, ride, record, duel, crane, entrance, summer, beyond, siege, arms, daily, settings, keys, hub, late, boss, rival, dragon, giant, fox, omens, screens, ladder, speed or sharp
 //   pnpm verify:web --against <build>    adds `sharp`, which fails if a scene takes 10 % longer than in the other build: a dist folder or an address
 //   pnpm verify:web --software           for machines without a graphics card: a small window, low quality, more patience, no verdict on speed
 //   pnpm verify:web --patience 4         waits four times as long for everything, on a machine that is busy with something else
@@ -73,8 +73,8 @@ const spot = (page, x, y) => {
 };
 
 /** Opens the game on a page of its own, up to the title screen, with helpers to wait for, stop and photograph what happens. */
-/** `phone`: width and height of one that is touched, instead of a window. */
-async function open({ from = browser, url = base, dpr = Number(values.dpr ?? 1), phone = null } = {}) {
+/** `phone`: width and height of one that is touched, instead of a window. `tried`: switches of `src/flags.ts` to turn on. */
+async function open({ from = browser, url = base, dpr = Number(values.dpr ?? 1), phone = null, tried = '' } = {}) {
   const page = await from.newPage({
     viewport: { width: phone?.[0] ?? Number(values.width ?? VIEWPORT[0]), height: phone?.[1] ?? Number(values.height ?? VIEWPORT[1]) },
     deviceScaleFactor: dpr,
@@ -195,7 +195,7 @@ async function open({ from = browser, url = base, dpr = Number(values.dpr ?? 1),
     localStorage.setItem('hon-kiem.settings', JSON.stringify({ version: 1, chosen: { quality, adaptive: false } }));
   }, values.quality);
   const loadStart = Date.now();
-  await page.goto(new URL('?automation', url).href, { waitUntil: 'load' });
+  await page.goto(new URL(tried ? `?automation&try=${tried}` : '?automation', url).href, { waitUntil: 'load' });
   if (values.software) {
     // Before the first picture is drawn: the high quality would take minutes.
     await page.waitForFunction(() => window.__HON_KIEM__);
@@ -1322,11 +1322,9 @@ async function playOath(game) {
   await dispose(game, 'the oath');
 }
 
-/** A whole visit with a gamepad in hand: menus, a fight, a pause, and the moment its battery dies. */
-async function playGamepad(game) {
-  const { page, until, freezeWhen, thaw, shoot } = game;
-  const NAMES = { south: 0, east: 1, west: 2, north: 3, l1: 4, r1: 5, l2: 6, r2: 7, start: 9, r3: 11, up: 12, down: 13 };
-  // Chromium has no gamepad to plug in, so the page gets one that does as it is told.
+/** Chromium has no gamepad to plug in, so the page gets one that does as it is told. */
+async function plugIn(page) {
+  const NAMES = { south: 0, east: 1, west: 2, north: 3, l1: 4, r1: 5, l2: 6, r2: 7, select: 8, start: 9, r3: 11, up: 12, down: 13, left: 14, right: 15 };
   await page.evaluate(() => {
     const button = () => ({ pressed: false, touched: false, value: 0 });
     window.__RUMBLES__ = 0;
@@ -1339,13 +1337,25 @@ async function playGamepad(game) {
   });
   const hold = (name, down) => page.evaluate(([at, pressed]) => void Object.assign(window.__PAD__.buttons[at], { pressed, value: Number(pressed) }), [NAMES[name], down]);
   const lean = (x, z) => page.evaluate((axes) => void (window.__PAD__.axes = axes), [x, z, 0, 0]);
-  /** Long enough for a page that plays beside others to notice. */
+  /** Down for as many pictures as the page needs to notice, however slowly it draws, and no longer: held down, it walks on. */
   const press = async (name) => {
-    await hold(name, true);
-    await page.waitForTimeout(160);
-    await hold(name, false);
+    await page.evaluate(async (at) => {
+      const drawn = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      const set = (pressed) => Object.assign(window.__PAD__.buttons[at], { pressed, value: Number(pressed) });
+      set(true);
+      await drawn();
+      set(false);
+      await drawn();
+    }, NAMES[name]);
     await page.waitForTimeout(160);
   };
+  return { hold, lean, press };
+}
+
+/** A gamepad from the title to the pause: what its buttons do, and that the page names them. */
+async function playGamepad(game) {
+  const { page, until, freezeWhen, thaw, shoot } = game;
+  const { hold, lean, press } = await plugIn(page);
   const caps = () => page.evaluate(() => [...document.querySelectorAll('.key')].filter((key) => key.checkVisibility()).map((key) => key.textContent.trim() || key.getAttribute('aria-label')));
   const screen = () => page.evaluate(() => window.__HON_KIEM__.app.hud.get().screen);
 
@@ -5496,6 +5506,118 @@ async function playKeys(game) {
   await dispose(game, 'his own keys');
 }
 
+/** The pages in the frame that all modes share, behind the switch `hub`: over the title, over the pause, and straight from the fight. */
+async function playHub(game) {
+  const { page, until, shoot } = game;
+  const phone = await open({ phone: [844, 390], tried: 'hub' });
+  const sheet = page.locator('.hub-page:not([inert])');
+  const seen = () =>
+    page.evaluate(() => {
+      const open = document.querySelector('.hub-page:not([inert])');
+      const on = document.activeElement;
+      return {
+        screen: window.__HON_KIEM__.hud.get().screen,
+        title: open?.querySelector('#hub-title').textContent,
+        group: open?.querySelector('[aria-current]').textContent,
+        stopped: !!open?.querySelector('.hub-stopped'),
+        resume: !!open?.querySelector('.hub-return'),
+        inside: !!open?.contains(on),
+        focus: (on?.ariaLabel ?? on?.textContent ?? '').trim().slice(0, 24),
+      };
+    });
+  /** Waits until a page is open under this title, or none, and tells what stands there. */
+  const comesTo = async (title) => {
+    if (title) await sheet.locator('#hub-title').getByText(title, { exact: true }).waitFor();
+    else await sheet.waitFor({ state: 'detached' });
+    // A page that has just come up does not listen to a gamepad yet.
+    await page.waitForTimeout(450);
+    return seen();
+  };
+
+  // --- Over the title ------------------------------------------------------------------------------------
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  const above = await comesTo('Settings');
+  const groups = await sheet.locator('.hub-groups button').allTextContents();
+  check('over the title the settings stand in the frame, with no fight to go back to', above.group === 'Menu' && above.inside && !above.stopped && !above.resume, JSON.stringify(above));
+  check('its groups stand in their order, without company', groups.join() === 'Character,Arts,Map,Records,Menu', groups.join());
+  const strayed = [];
+  for (let i = 0; i < 90; i++) {
+    await page.keyboard.press('Tab');
+    const { inside, focus } = await seen();
+    if (!inside) strayed.push(focus);
+  }
+  check('the focus stays on the page, however often Tab is pressed', strayed.length === 0, strayed.slice(0, 3).join(' / '));
+  await page.keyboard.press('Escape');
+  const left = await comesTo();
+  check('Escape leads back to the title, to the button he came from', left.screen === 'title' && left.focus === 'Settings', JSON.stringify(left));
+
+  // --- Over the pause ------------------------------------------------------------------------------------
+  await page.locator('.title').focus();
+  await page.evaluate(() => window.__HON_KIEM__.app.start());
+  await until((state) => state.phase === 'playing');
+  await page.evaluate(() => window.__HON_KIEM__.sim.debug.setInvulnerable(true));
+  await page.keyboard.press('Escape');
+  await page.locator('.paused').getByRole('button', { name: 'Settings', exact: true }).click();
+  const paused = await comesTo('Settings');
+  const time = () => page.evaluate(() => window.__HON_KIEM__.sim.state.time);
+  const before = await time();
+  await shoot('hub-settings');
+  check('over the pause the page says that the fight stands still, and it does', paused.stopped && paused.resume && (await time()) === before, JSON.stringify(paused));
+  await sheet.getByRole('button', { name: 'Records', exact: true }).click();
+  const empty = await comesTo('Records');
+  await shoot('hub-records');
+  check('another group opens in the same frame, and the focus stays on its name', empty.group === 'Records' && empty.focus === 'Records', JSON.stringify(empty));
+  await page.keyboard.press('Escape');
+  const level = await comesTo();
+  check('Escape goes back one level, to the pause', level.screen === 'paused', JSON.stringify(level));
+  await page.locator('.paused').getByRole('button', { name: 'Settings', exact: true }).click();
+  await comesTo('Settings');
+  await sheet.getByRole('button', { name: 'Continue', exact: true }).click();
+  await until((_, api) => api.hud.get().screen === 'playing');
+  check('one button leads straight back to the fight', !(await comesTo()).title);
+
+  // --- With a gamepad ------------------------------------------------------------------------------------
+  const { press } = await plugIn(page);
+  await press('select');
+  const last = await comesTo('Settings');
+  check('Select opens the page that was open last, over a fight that stops', last.screen === 'paused' && last.stopped, JSON.stringify(last));
+  await press('r1');
+  const first = await comesTo('Character');
+  await press('l1');
+  await press('l1');
+  const records = await comesTo('Records');
+  check('the shoulder buttons change the group, around both ends', first.group === 'Character' && records.group === 'Records');
+  await press('east');
+  await until((_, api) => api.hud.get().screen === 'playing');
+  check('one step back from there is the fight, not the pause', !(await comesTo()).title);
+  await press('select');
+  const again = await comesTo('Records');
+  await press('start');
+  await until((_, api) => api.hud.get().screen === 'playing');
+  check('and Select finds the same page again', again.group === 'Records');
+
+  // --- On glass ------------------------------------------------------------------------------------------
+  await phone.begin();
+  await phone.page.evaluate(() => (window.__HON_KIEM__.app.pause(), window.__HON_KIEM__.app.openSettings()));
+  await phone.page.locator('.hub-page:not([inert])').waitFor();
+  await phone.page.waitForTimeout(500);
+  await phone.shoot('hub-phone');
+  const small = await phone.page.evaluate(() =>
+    [...document.querySelectorAll('.hub-page :is(.hub-groups button, .hub-return, .settings__foot button)')]
+      .map((button) => ({ name: button.textContent, box: button.getBoundingClientRect() }))
+      .filter(({ box }) => box.height < 43.5 || box.left < 0 || box.right > innerWidth || box.top < 0 || box.bottom > innerHeight)
+      .map(({ name }) => name),
+  );
+  check('on a phone everything in the frame is in reach and large enough for a thumb', small.length === 0, small.join(', '));
+  await phone.page.locator('.hub-groups button', { hasText: 'Map' }).tap();
+  await phone.page.locator('#hub-title', { hasText: 'Map' }).waitFor({ state: 'attached' });
+  await phone.page.locator('.hub-return').tap();
+  await phone.until((_, api) => api.hud.get().screen === 'playing');
+  check('and a tap changes the group and leads back to the fight', true);
+  await phone.page.close();
+  await dispose(game, 'the pages');
+}
+
 /** The models that come after the title: it stands without them, a fight that asks for one waits, and a broken line is tried again. */
 async function playLate(game) {
   const { page, until, shoot } = game;
@@ -5564,7 +5686,7 @@ async function part(name, play, { beside, ...options } = {}) {
   }
 }
 
-const queue = [['rival', playRival], ['dragon', playDragon], ['giant', playGiant], ['fox', playFox], ['boss', playBoss], ['beyond', playBeyond], ['siege', playSiege], ['arms', playArms], ['daily', playDaily], ['settings', playSettings], ['keys', playKeys], ['late', playLate], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['spiders', playSpiders], ['ghosts', playGhosts], ['issen', playIssen], ['iaido', playIaido], ['forms', playForms], ['hurl', playHurl], ['turning', playTurning], ['parry', playParry], ['halves', playHalves], ['bonds', playBonds], ['oath', playOath], ['scars', playScars], ['gamepad', playGamepad], ['point', playPoint], ['picture', playPicture], ['toll', playToll], ['last', playLast], ['guard', playGuard], ['myriad', playMyriad], ['gate', playGate], ['grove', playGrove], ['ferry', playFerry], ['army', playArmy], ['ice', playIce], ['wind', playWind], ['ordeal', playOrdeal], ['music', playMusic], ['kills', playKills], ['ride', playRide], ['record', playRecord], ['duel', playDuel], ['crane', playCrane], ['entrance', playEntrance], ['summer', playSummer], ['formations', playFormations], ['ladder', playLadder]];
+const queue = [['rival', playRival], ['dragon', playDragon], ['giant', playGiant], ['fox', playFox], ['boss', playBoss], ['beyond', playBeyond], ['siege', playSiege], ['arms', playArms], ['daily', playDaily], ['settings', playSettings], ['keys', playKeys], ['hub', playHub, { tried: 'hub' }], ['late', playLate], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['spiders', playSpiders], ['ghosts', playGhosts], ['issen', playIssen], ['iaido', playIaido], ['forms', playForms], ['hurl', playHurl], ['turning', playTurning], ['parry', playParry], ['halves', playHalves], ['bonds', playBonds], ['oath', playOath], ['scars', playScars], ['gamepad', playGamepad], ['point', playPoint], ['picture', playPicture], ['toll', playToll], ['last', playLast], ['guard', playGuard], ['myriad', playMyriad], ['gate', playGate], ['grove', playGrove], ['ferry', playFerry], ['army', playArmy], ['ice', playIce], ['wind', playWind], ['ordeal', playOrdeal], ['music', playMusic], ['kills', playKills], ['ride', playRide], ['record', playRecord], ['duel', playDuel], ['crane', playCrane], ['entrance', playEntrance], ['summer', playSummer], ['formations', playFormations], ['ladder', playLadder]];
 const only = values.part?.split(',');
 const unknown = only?.filter((name) => ![...queue.map(([each]) => each), 'speed', 'sharp'].includes(name));
 if (unknown?.length) {
