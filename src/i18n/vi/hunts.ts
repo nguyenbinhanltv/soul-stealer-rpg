@@ -69,7 +69,7 @@ export default areaLike<typeof english>()({
   lantern: 'Chủ đèn ma',
 
   walk: 'Tới bãi kế tiếp',
-  walkTurn: 'Tới bãi thứ ba',
+  walkThird: 'Tới bãi thứ ba',
   walkLord: 'Tới chỗ thủ lĩnh',
   foes: { other: 'Còn {n} quái' },
   ambushed: { other: 'Bị phục kích · Còn {n} quái' },

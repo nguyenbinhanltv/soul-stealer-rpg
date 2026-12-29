@@ -534,7 +534,7 @@ export class WorldView {
         this.map?.splash(e, e.type === 'dash' || e.type === 'rush' ? 0.9 : 0.5);
       if (e.remote) continue;
       if (e.type === 'parry' && e.amount) this.guarded = self.face;
-      const word = answerText(e, frame.areaPreview);
+      const word = answerText(e, frame.areaPreview, frame.areaPreview || run?.kind === 'hunt');
       if (((e.type === 'hit' && e.amount) || e.type === 'heal' || word) && (e.type === 'shield' || distance(e, self) < 14))
         this.flashes.push({ ...e, age: 0, word });
       if (this.cast.flash && (e.type === 'parry' || e.type === 'hit' || e.type === 'cast'))
@@ -963,7 +963,7 @@ export class WorldView {
         break;
       }
     }
-    const onTrail = frame.areaPreview && (hunt || (area === 'shore' && !frame.run)) && !frame.duel;
+    const onTrail = (hunt || (frame.areaPreview && area === 'shore' && !frame.run)) && !frame.duel;
     let captain: [number, number] | undefined;
     for (const [id, a] of link.actors) {
       const range = distance(self, a);

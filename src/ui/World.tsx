@@ -281,7 +281,8 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
     duel = frame?.duel,
     practice = frame?.practice;
   useLayoutEffect(() => {
-    if (frame?.areaPreview && run) notes.current!.dismiss(voiceOf(hero)(run.kind === 'hunt' ? huntPrompt(run.grade) : readyPrompt(run.kind)));
+    if (hunt) notes.current!.dismiss(voiceOf(hero)(huntPrompt(hunt.grade)));
+    else if (frame?.areaPreview && run && run.kind !== 'hunt') notes.current!.dismiss(voiceOf(hero)(readyPrompt(run.kind)));
     if (run || duel || practice) leave();
   }, [run?.kind === 'hunt' ? run.number : run?.boss, duel?.id, practice?.id]);
   useLayoutEffect(() => {

@@ -23,6 +23,8 @@ export type Lord = keyof typeof lords;
 /** Two places, the turn, the third place and the lord. */
 export const stages = 5;
 export const lordStage = stages - 1;
+/** How long a party has for all of it. */
+export const minutes = 12;
 const turnStage = 2;
 
 /** What the enemies of a grade do. Each grade also has the rules of the one below. */

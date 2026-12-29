@@ -69,7 +69,7 @@ export default area({
   lantern: 'Chủ đèn ma (Lantern Lord)',
 
   walk: 'On to the next camp',
-  walkTurn: 'On to the third camp',
+  walkThird: 'On to the third camp',
   walkLord: 'On to the lord',
   foes: { one: '{n} enemy left', other: '{n} enemies left' },
   ambushed: { one: 'Ambush · {n} enemy left', other: 'Ambush · {n} enemies left' },
@@ -84,7 +84,7 @@ export default area({
   twinsTip: 'They strike in turn. Bring down either one first.',
   lanternTip: 'He shoots from afar. Get close to him.',
 
-  leave: 'Leave the hunt',
+  leave: 'Leave',
   leaveAsk: 'You keep the pay for the stages you cleared ({n} of {all}). The one under way is not paid.',
   goOn: 'Fight on',
   report: 'Block or report',

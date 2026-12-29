@@ -6,6 +6,7 @@ import {
   lords,
   lordStage,
   manners,
+  minutes,
   packsOf,
   placeOf,
   planOf,
@@ -27,7 +28,6 @@ import { fire, scorch } from './floor';
 import type { Ending, Room } from './rooms';
 import { alternate } from './twins';
 
-const minutes = 12;
 /** Health of each enemy alone against one fighter, and of each lord. Set with scripts/verify/world-hunts.mjs. */
 const vigour: Record<Foe, number> = { husk: 66, wisp: 50, brute: 220, warden: 240 };
 const might = { stone: 4400, bell: 4200, twins: 2400, lantern: 4000 };

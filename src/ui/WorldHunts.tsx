@@ -7,6 +7,7 @@ import {
   isTurn,
   lordStage,
   marks,
+  minutes,
   placeOf,
   planOf,
   rare,
@@ -27,7 +28,6 @@ import { Mark } from './parts/Mark';
 import type { AdventureProps } from './WorldAdventure';
 
 const all: Grade[] = [0, 1, 2];
-const minutes = 12;
 export const huntOf = (f: Frame | undefined) => (f?.run?.kind === 'hunt' ? f.run : undefined);
 /** Which page belongs to the party that gathers or fights. */
 export const outingPage = (f: Frame) => ((f.run ?? f.lobby)?.kind === 'hunt' ? 'hunts' : 'runs');
@@ -42,8 +42,9 @@ export function huntTask(t: Say, run: HuntView, up: boolean) {
     n = run.left;
   if (run.phase === 'won') return t('hunts.over');
   if (!up) return t('hunts.fallen');
+  // What waits before the third camp stays a surprise.
   if (run.phase === 'walk')
-    return t(run.step === lordStage ? 'hunts.walkLord' : isTurn(run.step) ? 'hunts.walkTurn' : 'hunts.walk');
+    return t(run.step === lordStage ? 'hunts.walkLord' : isTurn(run.step) || placeOf(run.step) < run.step ? 'hunts.walkThird' : 'hunts.walk');
   if (run.step === lordStage) return t('hunts.strike', { lord: t(`hunts.${lord}`) });
   if (!isTurn(run.step)) return t('hunts.foes', { n });
   return turn === 'lamp' ? t('hunts.hold', { n }) : t(turn === 'seals' ? 'hunts.press' : 'hunts.ambushed', { n });
@@ -56,7 +57,8 @@ type Props = AdventureProps & { t: Say };
 function Under({ hero: h, frame, send, open, busy, t, run }: Props & { run: HuntView }) {
   const { turn, lord } = planOf(run.number, run.grade),
     won = run.phase === 'won';
-  const [asked, ask, sent] = useAsk(frame, () => run.step, busy);
+  // The way out is asked for in the middle of a fight, which must not take the question back.
+  const [asked, ask, sent] = useAsk({ combat: false, dead: frame.dead }, () => run.step, busy);
   const name = (stage: number) =>
     stage === lordStage
       ? t(run.step === stage ? `hunts.${lord}` : 'hunts.lord')
@@ -202,15 +204,15 @@ export function WorldHunts(props: AdventureProps) {
         value={String(picked)}
         onChange={(g) => pick(Number(g) as Grade)}
       />
-      <p>{t('hunts.about', { minutes })}</p>
-      <p>{t('hunts.road')}</p>
       <p>{t(`hunts.rule${picked}`)}</p>
-      <p>{t('hunts.pay', whole(picked))}</p>
       {why ? (
         <Shut {...props} t={t} why={why} />
       ) : (
         <Doors {...props} t={t} send={(how) => props.send('run:hunt:' + picked + ':' + how)} />
       )}
+      <p>{t('hunts.about', { minutes })}</p>
+      <p>{t('hunts.road')}</p>
+      <p>{t('hunts.pay', whole(picked))}</p>
       {enabled(h, 'gear') && (
         <>
           <p>{t('hunts.chest')}</p>
