@@ -63,7 +63,7 @@ it('puts a question at the foot of the sheet, under the list, and leaves its pla
   }
   const t = await stage(() => h(Sheet, { title: 'Chợ bến', touch: true, close: nothing, children: h(Page) }));
   const list = t.find('settings__list')!,
-    foot = t.find('world-foot')!;
+    foot = t.find('hub-foot')!;
   expect(foot.childNodes).toEqual([]);
   await t.press('Mua lô');
   expect(t.text(list)).toBe('');
@@ -122,11 +122,11 @@ it('asks for the ash of a lamp first, sends it once and stays locked until the a
   await p.press('Bến nhà');
   await p.press('Thả đèn · 240 tro');
   expect(p.props.send).not.toHaveBeenCalled();
-  const foot = p.find('world-foot')!;
+  const foot = p.find('hub-foot')!;
   expect(p.text(foot)).toBe('Dùng 240 tro, còn 760. Cất đi và thả lại miễn phí.Xác nhận · Thả đènQuay lại');
   await p.press('Xác nhận · Thả đèn');
   expect(p.props.send.mock.calls).toEqual([['path:memory:lamp:0']]);
-  expect(p.text(p.find('world-sending')!)).toBe('Đang gửi…');
+  expect(p.text(p.find('hub-sending')!)).toBe('Đang gửi…');
   expect(p.buttons().locked).toEqual(['Đang gửi…']);
   expect(p.buttons().free).toContain('Quay lại');
   await p.press('Đang gửi…');
@@ -182,7 +182,7 @@ it('asks about a turn of the story with the shared question, and takes it back w
   const [first, second] = journal[0].choices;
   expect(p.button(first), p.text()).toBeDefined();
   await p.press(first);
-  const foot = p.find('world-foot')!;
+  const foot = p.find('hub-foot')!;
   expect(p.text(foot)).toBe(
     first + ' · Sau khi chọn có thể xem lại nhánh kia trong Hồi tưởng.' + 'Xác nhận' + 'Quay lại',
   );
@@ -207,7 +207,7 @@ it('names the calling on the button that takes it, since a small screen has scro
   });
   await p.press('Trận sư');
   await p.press('Làm Trận sư');
-  expect(p.text(p.find('world-foot')!)).toMatch(/Lần đổi kế sau 30 ngày\.Xác nhận · Trận sưQuay lại$/);
+  expect(p.text(p.find('hub-foot')!)).toMatch(/Lần đổi kế sau 30 ngày\.Xác nhận · Trận sưQuay lại$/);
   await p.press('Xác nhận · Trận sư');
   expect(p.props.send.mock.calls).toEqual([['path:class:seal']]);
 });
@@ -223,7 +223,7 @@ it('shows what the forge takes with a drawn arrow that a screen reader can say',
   expect(p.text()).toContain('Bộ 2 · ');
   expect(p.text()).toContain('Đang dùng ở bộ 1, 2, 3');
   await p.press('Cường hóa +1');
-  const foot = p.find('world-foot')!;
+  const foot = p.find('hub-foot')!;
   expect(p.text(p.find('settings__list')!)).toContain('Lò rèn · Bộ 2');
   const signs = p.each('svg').filter((m) => foot.contains(m));
   expect(signs.map((m) => [m.attributes['data-of'], m.attributes.role, m.attributes['aria-label']])).toEqual(
@@ -238,7 +238,7 @@ it('keeps a trial forge quote at the foot and drops it on combat, departure, or 
     Object.assign(self, places.forge);
     frame.areaPreview = true;
   });
-  const foot = p.find('world-foot')!;
+  const foot = p.find('hub-foot')!;
   const price = () => p.press('60 tro');
   await price();
   expect(p.text(foot)).toContain('Nhật kiếm · 60 tro');
@@ -306,7 +306,7 @@ it('names at the foot which device goes, since the list may be scrolled away fro
   const t = await stage(() => h(Sheet, { title: 'Nhật ký', touch: true, close: nothing, children: page() }));
   await t.press('Khôi phục');
   await t.again();
-  const foot = t.find('world-foot')!;
+  const foot = t.find('hub-foot')!;
   // Two phones of the same kind are told apart by when they were last here.
   const ways = t.each('BUTTON').filter((b) => b.textContent === 'Đăng xuất thiết bị');
   expect(ways).toHaveLength(2);
@@ -368,7 +368,7 @@ it('names at the foot the ticket and the person that support decides about, and 
   });
   // The book has come.
   await p.settle(nothing);
-  const foot = p.find('world-foot')!;
+  const foot = p.find('hub-foot')!;
   const asks = async (label: string) => {
     await p.press(label);
     const said = p.text(foot);

@@ -46,8 +46,10 @@ export interface InputHandlers {
   onLook(x: number, z: number, away: number, dt: number): void;
   /** This moment is worth a picture. */
   onPicture(): void;
-  /** The second of two things that are offered at once, which only happens in the open world. */
-  onSecond?(): void;
+  /** In the fight: the page that was open last, or in the open world the second of two things that are offered at once. */
+  onSelect?(): void;
+  /** On a page: the group of pages to the left or to the right. */
+  onGroup?(step: -1 | 1): void;
 }
 
 export class InputQueue {
@@ -223,7 +225,7 @@ export class InputController {
     for (const button of this.carried) if (!pad.held(button)) this.carried.delete(button);
     if (this.enabled) {
       if (pad.pressed('start')) handlers.onPause();
-      if (pad.pressed('select')) handlers.onSecond?.();
+      if (pad.pressed('select')) handlers.onSelect?.();
       for (const [button, edge] of Object.entries(EDGE_BUTTONS) as [PadButton, Edge][]) if (pad.pressed(button)) this.press(edge);
       return;
     }
@@ -238,8 +240,10 @@ export class InputController {
     const target = menu.contains(document.activeElement) ? (document.activeElement as HTMLElement) : menu;
     const send = (key: string) => target.dispatchEvent(new KeyboardEvent('keydown', { key, code: key, bubbles: true, cancelable: true }));
     if (step) send(step);
-    // A page of the open world may be asking about a price, so there this button only closes, as its hint says.
-    if (pad.pressed('east') || (pad.pressed('start') && menu.matches('.world-page'))) send('Escape');
+    const aside = Number(pad.pressed('r1')) - Number(pad.pressed('l1'));
+    if (aside) handlers.onGroup?.(aside < 0 ? -1 : 1);
+    // A page may be asking about a price, so there this button only closes, as its hint says.
+    if (pad.pressed('east') || (pad.pressed('start') && menu.matches('.hub-page'))) send('Escape');
     else if (pad.pressed('south')) target.click();
     // Deleting a fighter takes the button itself.
     else if (pad.pressed('start') && !menu.querySelector('[data-erase]'))

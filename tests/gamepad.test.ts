@@ -162,12 +162,12 @@ describe('the start button in a menu', () => {
     expect(start('menu title')).toEqual(['commit']);
   });
 
-  it('closes a page of the open world and never buys what it asks about', () => {
-    expect(start('menu settings world-panel world-page')).toEqual(['Escape']);
+  it('closes a page and never buys what it asks about', () => {
+    expect(start('menu settings hub-sheet hub-page')).toEqual(['Escape']);
   });
 
   it('still answers the one question of a sheet that cannot be closed', () => {
-    expect(start('menu settings world-panel')).toEqual(['commit']);
+    expect(start('menu settings hub-sheet')).toEqual(['commit']);
   });
 
   it('never deletes a fighter', () => {
@@ -175,7 +175,43 @@ describe('the start button in a menu', () => {
   });
 });
 
-describe('the second of two things that are offered', () => {
+describe('the shoulder buttons', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('turn to the group beside the one that is open, and throw nothing when the page closes', () => {
+    const pad = new FakePad();
+    const menu = Object.assign(new EventTarget(), { contains: () => false, matches: () => true, querySelector: () => null, click: () => {} });
+    vi.stubGlobal('window', new EventTarget());
+    vi.stubGlobal('navigator', { getGamepads: () => [pad] });
+    vi.stubGlobal('document', { querySelectorAll: () => [menu], activeElement: null });
+    const nothing = () => {},
+      onGroup = vi.fn();
+    const handlers = { onPadPress: nothing, onDevice: nothing, onLook: nothing, onGroup } as unknown as InputHandlers;
+    const input = new InputController(new EventTarget() as HTMLElement, handlers);
+    // A page that has just come up does not listen yet.
+    pad.down.add('l1');
+    input.poll(1 / 60);
+    expect(onGroup).not.toHaveBeenCalled();
+    pad.down.clear();
+    input.poll(1);
+    for (const button of ['r1', 'l1'] as const) {
+      pad.down.add(button);
+      input.poll(1 / 60);
+      input.poll(1 / 60);
+      pad.down.delete(button);
+      input.poll(1 / 60);
+    }
+    expect(onGroup.mock.calls).toEqual([[1], [-1]]);
+    pad.down.add('r1');
+    input.poll(1 / 60);
+    input.enabled = true;
+    input.poll(1 / 60);
+    expect(input.sample()).toMatchObject({ volley: false, volleyHeld: false });
+    input.dispose();
+  });
+});
+
+describe('the select button', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it('has a button of its own that does nothing else, in a fight and not in a menu', () => {
@@ -184,8 +220,8 @@ describe('the second of two things that are offered', () => {
     vi.stubGlobal('navigator', { getGamepads: () => [pad] });
     vi.stubGlobal('document', { querySelectorAll: () => [], activeElement: null });
     const nothing = () => {},
-      onSecond = vi.fn();
-    const handlers = { onPadPress: nothing, onDevice: nothing, onLook: nothing, onSecond } as unknown as InputHandlers;
+      onSelect = vi.fn();
+    const handlers = { onPadPress: nothing, onDevice: nothing, onLook: nothing, onSelect } as unknown as InputHandlers;
     const input = new InputController(new EventTarget() as HTMLElement, handlers);
     const press = () => {
       pad.down.add('select');
@@ -195,15 +231,15 @@ describe('the second of two things that are offered', () => {
       input.poll(1 / 60);
     };
     press();
-    expect(onSecond).not.toHaveBeenCalled();
+    expect(onSelect).not.toHaveBeenCalled();
     input.enabled = true;
     const idle = JSON.stringify(input.sample());
     press();
-    expect(onSecond).toHaveBeenCalledOnce();
+    expect(onSelect).toHaveBeenCalledOnce();
     expect(JSON.stringify(input.sample())).toBe(idle);
     input.dispose();
   });
-  it('is nothing to the lake game', () => {
+  it('may do nothing at all', () => {
     const pad = new FakePad();
     vi.stubGlobal('window', new EventTarget());
     vi.stubGlobal('navigator', { getGamepads: () => [pad] });

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, useSyncExternalStore, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 
 export const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
 
@@ -27,6 +27,13 @@ export function useLinger<T>(value: T | null, ms: number): { shown: T | null; le
     return () => clearTimeout(timer);
   }, [value, last, ms]);
   return { shown: value ?? last, leaving: value === null && last !== null };
+}
+
+/** A value as it was while the screen that shows it was open. It goes on showing that until it has faded out. */
+export function useWhileOpen<T>(open: boolean, value: T): T {
+  const last = useRef(value);
+  if (open) last.current = value;
+  return last.current;
 }
 
 /** What is less than this is a bar of the browser, not a keyboard. */

@@ -432,6 +432,7 @@ Browsers send no events for a gamepad. `PadReader` (`engine/gamepad.ts`) asks fo
 - In a fight buttons become the same edges as keys. In a menu the stick sends arrow keys to the focused element and B sends Escape, so a screen that works with a keyboard works with a gamepad.
 - A button that closes a menu counts again only once it has been let go, and a menu that has just come up does not listen for a third of a second. Nobody dashes out of a pause, or into a new run.
 - `HudState.pad` says which gamepad is in hand, if any. `KeyHint` and `ControlList` then draw its buttons instead of keys, and the buttons on the glass go away. Any key or touch turns that back.
+- Select asks for the page that was open last, or in the open world for the second of two things on offer. On a page the shoulder buttons change its group, and Start closes it. The page and its groups are behind the switch `hub`.
 - The camera remembers its hardest shake (`takeJolt`), and the gamepad gets the same.
 
 Which key does what is in `engine/keys.ts`: actions have a key of their own, which the player may choose, and second keys that yield to it. `rebind` swaps instead of refusing, so no action is ever without a key, and `InputController.bind` turns the choice into its map from codes to actions. Hints ask `ownKey` and `nameOfKey`, never a letter written down.
@@ -440,10 +441,22 @@ Which key does what is in `engine/keys.ts`: actions have a key of their own, whi
 
 `engine/settings.ts` keeps what the player has touched (`Chosen`), and `settingsOf` adds the rest from the device and the system each time. So a default can still change, and a laptop does not inherit the quality of a desk.
 
-- `GameApp.set` keeps a change, and `applySettings` hands on what everything comes to: camera, flashes, sound, quality, keys. It is the only place that does.
-- A new field needs a type, its choices in `ALLOWED`, a default, and a line in `ui/screens/Settings.tsx`. What is not among its choices is dropped when it is read.
+- `GameApp.set` keeps a change, and `applySettings` hands on what everything comes to: camera, flashes, sound, quality, keys. It is the only place that does. `WorldApp.set` and its `apply` are the same for the open world.
+- `ui/hub/settings.ts` lists them in the order of the page, each with its part, its words and the modes it applies in. `SettingsPage` draws from it whatever applies in the mode it is given, so both modes show one page.
+- A new field needs a type, its choices in `ALLOWED`, a default, and an entry in that list, without which it does not compile. What is not among its choices is dropped when it is read. A mode may only be named there once its app does something with the field.
 - Whatever changes the rules of a run has to go through the tape. Auto-slash does: `clearUp` sets it before a run begins, and later `turnsAuto` presses the key for it.
 - The colour of warnings is one shared `Color` (`HOSTILE_COLOR`), changed in place. Do not make a copy of it that is kept. The HUD follows by `data-warning`, and `post.ts` spares it from the grey of slowed time with `uYellow`.
+
+## Pages
+
+Every page that lies over a fight stands in one frame, `Frame` in `src/ui/hub`, which knows no mode. A mode hands it the words, the groups, and whether its fight `stops` (the tower, with the button `Tiếp tục`) or `runs` (the open world and the arena, with `Về trận`, and with health and danger beside the page).
+
+- `GROUPS` (`way.ts`) are the six groups in their order. A mode says in its `Book` which pages stand in each: `World.tsx` for the open world, `towerPages.ts` for the tower. A group without a page is not shown.
+- `Way` holds the pages he came through. `open` goes one level in, `back` one level out, `leave` straight to the fight, and `again` finds what was open last as he left it. Every page keeps its place in the list and its focus in its `Stop`.
+- The frame takes the focus and gives it back to whatever had it. Whoever walks along the groups stays on their row.
+- The row of groups and the way out never move. So nothing that comes and goes may stand over them: answers, refusals and the readout of the fight stand under the page (`hub-said`), and beside the title only where there are no groups.
+- Styles for the frame are in `src/styles/page.css`. What a mode adds goes by the names it hands over as `className`.
+- In the tower the frame is behind the switch `hub`, and so are the row of groups and the gamepad's ways to it in the open world. `pnpm verify:web --part hub` and the part `groups` of `world-access.mjs` walk it.
 
 ## Beyond the edge
 

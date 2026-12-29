@@ -2,6 +2,7 @@ import { Activity, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { nextAtDock } from '../world/hub';
 import { nameOfKey } from '../engine/keys';
 import { WorldApp } from '../engine/WorldApp';
+import { flags } from '../flags';
 import { useT } from '../i18n/useT';
 import type { LoadedAssets } from '../render/assets';
 import { serverNow } from '../net/world';
@@ -45,8 +46,10 @@ import { hasStature, profile, reached } from '../world/progression';
 import { voiceOf } from '../world/voice';
 import { chapters, WorldAdventure, type Page } from './WorldAdventure';
 import { WorldJournal } from './WorldJournal';
-import { WorldSettings } from './WorldSettings';
-import { Sheet, type Notice, type Stop } from './WorldSheet';
+import type { Notice } from './hub/Frame';
+import { SettingsPage } from './hub/SettingsPage';
+import { groupAt, groupsIn, Way, type Book, type Stop } from './hub/way';
+import { Sheet } from './WorldSheet';
 import '../styles/world.css';
 import '../styles/worldHub.css';
 
@@ -60,6 +63,15 @@ const titles = {
   forge: 'Kiếm phổ',
   party: 'Đồng hành',
   journal: 'Nhân vật',
+};
+/** Where each page stands. What is offered at a place (`near`) belongs to that place and to no group. */
+const book: Book<Panel> = {
+  character: ['journal', 'stats', 'traits', 'plan', 'realm', 'calling'],
+  arts: ['forge', 'skills', 'arts', 'workshop', 'professions'],
+  map: ['map', 'story', 'hunt', 'stable'],
+  company: ['party', 'community', 'market', 'runs', 'versus'],
+  records: ['merits', 'memories', 'teaching'],
+  menu: ['help', 'settings'],
 };
 /** So many pages stay mounted on the way back, with their tabs and what was typed in them. */
 const KEPT = 6;
@@ -120,9 +132,9 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
     [blocked, block] = useState('');
   const [pinned, setPin] = useState<{ area: Area; id: string }>(),
     [team, setTeam] = useState<Team>();
-  const [trail, turn] = useState<Stop<Panel>[]>([]);
-  const way = useRef(trail),
-    steps = useRef(0);
+  const tabOf = useRef<(page: Panel) => string | undefined>(() => undefined);
+  const [way] = useState(() => new Way(book, (page) => tabOf.current(page)));
+  const [trail, turn] = useState(way.trail);
   const at = trail.at(-1),
     menu = at?.page ?? '';
   const { shown: pages, leaving } = useLinger(trail.length ? trail : null, LEAVING);
@@ -232,31 +244,26 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
     // The page that asked is locked in the same moment, not with the next frame.
     refresh((t) => t + 1);
   };
-  function go(next: Stop<Panel>[]) {
-    way.current = next;
-    if (next.length) notes.current!.clear();
-    if (game) game.menu = !!next.length || !!frame?.dead;
-    turn(next);
+  tabOf.current = (page) =>
+    page === 'forge' ? forgeTab.current || (hero?.journey?.active && !atStone ? 'Trang bị' : 'Kiếm kỹ') : undefined;
+  function go(step: () => void) {
+    step();
+    if (way.trail.length) notes.current!.clear();
+    if (game) game.menu = !!way.trail.length || !!frame?.dead;
+    turn(way.trail);
   }
-  const stop = (page: Panel, tab?: string): Stop<Panel> => ({
-    id: ++steps.current,
-    page,
-    top: 0,
-    tab:
-      page === 'forge' ? tab || forgeTab.current || (hero?.journey?.active && !atStone ? 'Trang bị' : 'Kiếm kỹ') : tab,
-  });
-  const panel = (value: Panel | '') => go(value && value !== way.current.at(-1)?.page ? [stop(value)] : []);
-  const openPage = (page: Panel, tab?: string) => {
-    go([...way.current, stop(page, tab)]);
-  };
-  const back = () => go(way.current.slice(0, -1));
+  const leave = () => go(() => way.leave()),
+    back = () => go(() => way.back());
+  /** The same page a second time closes it. */
+  const panel = (page: Panel) => (page === way.trail.at(-1)?.page ? leave() : go(() => way.show(page)));
+  const openPage = (page: Panel, tab?: string) => go(() => way.open(page, tab));
   const fields = hero && frame && self ? { hero, frame, self, send, busy, sending } : null;
   const run = frame?.run,
     duel = frame?.duel,
     practice = frame?.practice;
   useLayoutEffect(() => {
     if (frame?.areaPreview && run) notes.current!.dismiss(voiceOf(hero)(readyPrompt(run.kind)));
-    if (run || duel || practice) go([]);
+    if (run || duel || practice) leave();
   }, [run?.boss, duel?.id, practice?.id]);
   const [target, task] = fields ? quest(fields.hero, fields.frame, fields.self, serverNow()) : ['', ''];
   const manual = frame && Object.hasOwn(marks(frame.area), goal);
@@ -290,7 +297,7 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
       team.members.some((m) => m.area !== frame?.area || m.online === false || (m.boat && m.boat !== 'ready')));
   function interact(arg: string) {
     if (arg === 'near') return panel('near');
-    if (menu === 'near' && !Object.hasOwn(chapters, arg)) panel('');
+    if (menu === 'near' && !Object.hasOwn(chapters, arg)) leave();
     if (Object.hasOwn(chapters, arg)) openPage(arg as Page);
     else if (arg === 'open') {
       if (atStone && !hero?.rootKnown) openPage('forge', 'Kiếm kỹ');
@@ -310,7 +317,7 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
       return;
     }
     if (frame.dead) {
-      if (menu && k === 'Escape') panel('');
+      if (menu && k === 'Escape') leave();
       return;
     }
     if (k === 'mute') {
@@ -319,10 +326,12 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
       return;
     }
     if (k === 'Escape') return menu ? back() : panel('help');
-    const taken = k === 'interact' ? actions[0] : k === 'second' ? second : undefined;
+    if (menu && flags.hub && (k === 'next' || k === 'previous')) return go(() => way.turn(k === 'next' ? 1 : -1));
+    const taken = k === 'interact' ? actions[0] : k === 'second' || k === 'select' ? second : undefined;
     if (k === 'interact' && !menu && offered && self?.hp && errand)
       return errand === 'map' ? panel('map') : send(errand);
     if (taken && !menu && offered && self?.hp) interact(taken[0]);
+    else if (k === 'select' && !menu && flags.hub) go(() => way.again('journal'));
     if (k === 'map' || k === 'forge' || k === 'party') panel(k);
   };
   const trip = frame?.trip;
@@ -443,7 +452,7 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
   );
   const track = (id: string) => {
     pin(id);
-    panel('');
+    leave();
   };
   // Everything a page is drawn from. What is missing here still follows within a second.
   const seen = [
@@ -479,7 +488,13 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
           }}
         />
       );
-    if (page === 'settings') return <WorldSettings preview={!!frame?.areaPreview} sound={game.level} set={(change) => game.set(change)} say={v} />;
+    if (page === 'settings')
+      return (
+        <>
+          <p>{t('worldSettings.shared')}</p>
+          <SettingsPage mode="world" game={game} touch={touch} preview={!!frame.areaPreview} sound={game.level} reset={() => game.resetSettings()} say={v} />
+        </>
+      );
     if (page === 'journal')
       return (
         <WorldJournal
@@ -542,7 +557,7 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
                 frame.combat
                   ? undefined
                   : () => {
-                      panel('');
+                      leave();
                       send('salute');
                     }
               }
@@ -551,7 +566,7 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
               go={
                 enabled(hero, 'routes')
                   ? (id) => {
-                      panel('');
+                      leave();
                       send('walk:ally:' + id);
                     }
                   : undefined
@@ -605,12 +620,15 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
             <Button onClick={() => openPage('skills')}>Võ kỹ</Button>
             <Button onClick={() => openPage('stats')}>Chỉ số</Button>
           </div>
-          <div className="world-row">
-            <Button onClick={() => panel('map')}>Bản đồ</Button>
-            <Button onClick={() => panel('forge')}>{v('Kiếm phổ')}</Button>
-            <Button onClick={() => panel('party')}>Đồng hành</Button>
-            <Button onClick={() => panel('journal')}>Nhân vật</Button>
-          </div>
+          {/* With the switch they stand in the row of groups. */}
+          {!flags.hub && (
+            <div className="world-row">
+              <Button onClick={() => panel('map')}>Bản đồ</Button>
+              <Button onClick={() => panel('forge')}>{v('Kiếm phổ')}</Button>
+              <Button onClick={() => panel('party')}>Đồng hành</Button>
+              <Button onClick={() => panel('journal')}>Nhân vật</Button>
+            </div>
+          )}
           <div className="world-row">
             <Button onClick={() => openPage('settings')}>{t('common.settings')}</Button>
             {!duel && !run && hero.journey?.active && hero.journey.friends && (
@@ -1010,6 +1028,8 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
                   }
                   title={v({ ...titles, help: t('glossary.world'), settings: t('common.settings'), map: frame.area === 'shore' ? 'Bến Đèn' : 'Băng Hồ' }[pages.at(-1)!.page])}
                   at={pages.at(-1)}
+                  groups={flags.hub ? { all: groupsIn(book), at: groupAt(book, pages), enter: (group) => go(() => way.enter(group)) } : undefined}
+                  className={pages.at(-1)!.page === 'market' ? 'hub-market' : undefined}
                   close={back}
                   shift={game.shiftForSheet}
                   wide={['skills', 'traits', 'stats'].includes(pages.at(-1)!.page)}
@@ -1025,7 +1045,7 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
                       )}
                     </>
                   }
-                  resume={() => panel('')}
+                  resume={leave}
                 >
                   {/* The open page comes first, so whoever looks for the first of something finds it there. */}
                   {pages

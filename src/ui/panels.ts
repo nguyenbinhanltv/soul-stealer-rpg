@@ -8,7 +8,7 @@ export const SOLID = [
   '.world-watch',
   '.hub-alert',
   '.hub-safety .hub-vital',
-  '.world-page .settings__sheet',
+  '.hub-page .settings__sheet',
   '.world-actions',
   '.hub-invite',
   '.hud__status',

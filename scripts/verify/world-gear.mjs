@@ -35,7 +35,7 @@ try {
   await page.keyboard.press('q');
   await page.locator('.world-panel .choice').first().getByText('Trang bị', {exact:true}).tap();
   const pinned = async () => {
-    const foot = page.locator('.world-foot .world-confirm');
+    const foot = page.locator('.hub-foot .world-confirm');
     assert(await foot.isVisible(), 'Price and answers did not stay under the list');
     const box = await foot.boundingBox();
     const { width, height } = page.viewportSize();
