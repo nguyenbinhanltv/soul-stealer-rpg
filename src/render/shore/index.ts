@@ -44,7 +44,7 @@ export class Shore {
   private readonly waters: Waters;
   private readonly lamps = new Lamps();
   private readonly land: Land;
-  private readonly grass: Grass | Meadow;
+  private readonly grass?: Grass;
   private readonly shore?: ShoreOnly;
   private readonly lake?: Lake;
   private readonly people: People;
@@ -80,7 +80,8 @@ export class Shore {
     ground.receiveShadow = true;
     this.root.add(ground);
     scatter(land, landmarks);
-    this.grass = scenery ? new Meadow(land, landmarks, winter) : new Grass(land, landmarks);
+    const meadow = scenery ? new Meadow(land, landmarks, winter) : undefined;
+    if (!meadow) this.grass = new Grass(land, landmarks);
     if (lake) this.lake = new Lake(land, winter);
     else
       this.shore = {
@@ -93,7 +94,7 @@ export class Shore {
     this.people = new People(land, area);
     this.ferry = new Ferry(land, lake ? lakePlaces.ferry : places.ferry);
     pitch(land);
-    if (this.grass instanceof Meadow) this.grass.settle();
+    meadow?.settle();
     land.copies.settle();
     if (scenery) settleShade(this.texture.image.getContext('2d')!, land.rests);
     context.selectReflection = (mirror) => {
@@ -177,7 +178,7 @@ export class Shore {
     this.root.removeFromParent();
     this.land.dispose();
     this.waters.dispose();
-    this.grass.dispose();
+    this.grass?.dispose();
     this.people.dispose();
     this.ferry.dispose();
     if (this.shore) {

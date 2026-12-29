@@ -2,6 +2,7 @@ import * as T from 'three';
 import type { BiomeId } from '../../game/types';
 import { distance, origin, places, pt, trails, type Point } from '../../world/shore';
 import { rng, tau } from './ground';
+import { tuftsOf } from '../plants';
 import type { Land } from './land';
 
 /** Trees, reeds and rocks all over the area, clear of its landmarks. */
@@ -24,6 +25,8 @@ const FIELD = 32,
 interface Tuft {
   x: number;
   z: number;
+  /** Metres that its foot is above the ground, on a bank. */
+  y?: number;
   turn: number;
   size: number;
   /** Which of the shades there are, as a share of all of them. */
@@ -98,6 +101,8 @@ export class Grass {
 const CELL = 8;
 /** What grows in the shelter of a trunk or a rock: how many, and how far around it. */
 const SHELTER = { most: 4, far: 1.35 };
+/** A tuft of the dock this high is one plant at its usual size, and its foot stands this much deeper in the bank, both in metres. */
+const BANK = { high: 0.3, sinks: 0.08 };
 const SHADES = [0xdcdcd8, 0xffffff, 0xf0ece4, 0xcdd0cb].map((c) => new T.Color(c));
 /** Metres from one thicket to the next, and how thick it has to be for anything to grow, for company, and for more of it. */
 const THICKET = { apart: 11, grows: 0.36, company: 0.52, crowd: 0.68 };
@@ -151,18 +156,17 @@ export class Meadow {
           here = thick(p);
         if (here < THICKET.grows) continue;
         const size = rest.size * (0.7 + 0.75 * here);
-        this.put({ ...rest, ...p, size });
+        this.sow({ ...rest, ...p, size });
         const others = here < THICKET.company ? 0 : here < THICKET.crowd ? 1 : 2;
         for (let i = 0; i < others; i++) {
           const way = rand() * tau,
             far = 0.3 + rand() * 0.6;
-          this.put({ x: p.x + Math.sin(way) * far, z: p.z + Math.cos(way) * far, turn: rand() * tau, size: size * (0.55 + 0.4 * rand()), shade: rand() });
+          this.sow({ x: p.x + Math.sin(way) * far, z: p.z + Math.cos(way) * far, turn: rand() * tau, size: size * (0.55 + 0.4 * rand()), shade: rand() });
         }
       }
     });
   }
   private put(tuft: Tuft) {
-    if (trodden(tuft, this.ways)) return;
     const ix = Math.floor(tuft.x / CELL),
       iz = Math.floor(tuft.z / CELL),
       season = this.land.season(tuft),
@@ -171,9 +175,21 @@ export class Meadow {
     if (!cell) this.cells.set(key, (cell = { center: pt((ix + 0.5) * CELL, (iz + 0.5) * CELL), season, tufts: [] }));
     cell.tufts.push(tuft);
   }
+  /** As `put`, but not where people walk. */
+  private sow(tuft: Tuft) {
+    if (!trodden(tuft, this.ways)) this.put(tuft);
+  }
+  /** On the banks around the dock, where its model has grass. */
+  private bank() {
+    const { land, rand } = this,
+      shape = (land.surfaces.context.assets.node('diorama', 'grass') as unknown as { geometry: T.BufferGeometry }).geometry;
+    for (const { at, high } of tuftsOf(shape))
+      this.put({ x: at.x, y: at.y + BANK.sinks, z: at.z, turn: rand() * tau, size: T.MathUtils.clamp(high / BANK.high, 0.7, 1.5), shade: rand() });
+  }
   /** Once everything else is in its place. The order within a cell is that of chance, so any first part of it is spread evenly. */
   settle() {
     const { land, rand } = this;
+    if (!land.lake) this.bank();
     for (const [x, z, radius, strength] of land.rests) {
       // Of a tree there are two: the shade of the crown, and the darker one of the trunk.
       if (strength !== 0.5) continue;
@@ -181,14 +197,14 @@ export class Meadow {
         const way = rand() * tau,
           far = radius * (0.7 + SHELTER.far * rand()),
           tuft = { x: x + Math.sin(way) * far, z: z + Math.cos(way) * far, turn: rand() * tau, size: 0.7 + rand() * 0.8, shade: rand() };
-        if (Math.abs(tuft.z) < 112 && distance(tuft, origin) > 15 && this.landmarks.every((p) => distance(tuft, p) > 4.3)) this.put(tuft);
+        if (Math.abs(tuft.z) < 112 && distance(tuft, origin) > 15 && this.landmarks.every((p) => distance(tuft, p) > 4.3)) this.sow(tuft);
       }
     }
     const twig = new T.Object3D();
     for (const { center, season, tufts } of this.cells.values()) {
       const patch = land.surfaces.plant(season, 'low', tufts.length);
-      tufts.forEach(({ x, z, turn, size, shade }, i) => {
-        twig.position.set(x - center.x, 0, z - center.z);
+      tufts.forEach(({ x, y = 0, z, turn, size, shade }, i) => {
+        twig.position.set(x - center.x, y, z - center.z);
         twig.rotation.y = turn;
         twig.scale.setScalar(size);
         twig.updateMatrix();
@@ -199,5 +215,4 @@ export class Meadow {
       land.still(patch, center, -0.13);
     }
   }
-  dispose() {}
 }
