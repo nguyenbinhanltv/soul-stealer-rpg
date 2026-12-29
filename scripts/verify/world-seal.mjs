@@ -48,11 +48,11 @@ try {
   await b.shot('seal-seen');
   await near(a, 'seal-idle');
   // She walks up to the camp with the keys of a player, and shows how she runs on the way.
+  const far = (p) => Math.hypot(p.x - a.self.x, p.z - a.self.z);
+  // Only of this camp, or the camp itself once nobody is left. At the next one the swordsman would not hear of her any more.
   const foe = () =>
-    [...a.slots.values()]
-      .filter((p) => p.kind !== 'ronin' && p.hp > 0)
-      .sort((m, n) => Math.hypot(m.x - a.self.x, m.z - a.self.z) - Math.hypot(n.x - a.self.x, n.z - a.self.z))[0];
-  const gap = () => (foe() ? Math.hypot(foe().x - a.self.x, foe().z - a.self.z) : 99);
+    [...a.slots.values()].filter((p) => p.kind !== 'ronin' && p.hp > 0 && Math.hypot(p.x - camp.x, p.z - camp.z) < 12).sort((m, n) => far(m) - far(n))[0] ?? camp;
+  const gap = () => far(foe());
   const held = new Set();
   const steer = async (to) => {
     const want = new Set();
@@ -96,7 +96,7 @@ try {
     let pressed = 0;
     await until(
       async () => {
-        await steer(gap() > 7.4 ? (foe() ?? camp) : undefined);
+        await steer(gap() > 7.4 ? foe() : undefined);
         const ready = !a.frame.rests[key] && free() && gap() < 8.2 && performance.now() - pressed > 700;
         if (ready) (pressed = performance.now()), await a.page.keyboard.press(key);
         return done();
@@ -115,7 +115,7 @@ try {
   for (const i of [1, 2, 3]) {
     await until(
       async () => {
-        await steer(gap() > 6.4 ? (foe() ?? camp) : undefined);
+        await steer(gap() > 6.4 ? foe() : undefined);
         return told.anims.has('slash_' + i);
       },
       'No stroke ' + i + ' ' + JSON.stringify([gap(), a.self, a.frame.tick]),
