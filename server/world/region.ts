@@ -8,6 +8,7 @@ import { enabled, type Site } from '../../src/world/journey';
 import { SLOTS } from '../../src/slots';
 import { animals, callFor, onRoad } from '../../src/world/animals';
 import { dropTicket, type Dungeon } from '../../src/world/runs';
+import { huntLimit } from '../../src/world/hunts';
 import { placeWard } from '../../src/world/arts';
 import { follow, startFollow, startWalk, steer, type Walk } from '../../src/world/navigation';
 import { clockMs } from './timing';
@@ -38,6 +39,8 @@ export type Boot = {
   areaPreview?: true;
   /** The arena is open, so the ring only leads into it. */
   arena?: true;
+  /** How many hunts may be under way at once in this process. */
+  hunts?: number;
 };
 export type Instruction =
   /** `pact` only in the arena: these two begin at once, in the room kept under the ticket. */
@@ -150,6 +153,8 @@ class Actor {
 export interface Runtime {
   readonly clock: number;
   readonly population: number;
+  /** Hunts under way. Only a region has any. */
+  readonly hunts?: number;
   handle(m: Instruction): void;
   ask(q: Question): Positions;
   step(): void;
@@ -188,7 +193,8 @@ export class Region implements Runtime {
       (id) => this.rooms.occupied(id),
       boot.arena && ((ids, arms, even) => this.emit({ op: 'pact', ids, pact: { arms, even } })),
     );
-    this.rooms = new Rooms(this.zone, this.actors, (id, message) => this.emit({ op: 'notice', id, message }));
+    const notice = (id: string, message: string) => this.emit({ op: 'notice', id, message });
+    this.rooms = new Rooms(this.zone, this.actors, notice, boot.hunts ?? huntLimit);
     if (!saved && legacy && area === 'shore') {
       this.zone.t = legacy.t;
       this.zone.restoreGate(legacy.state);
@@ -199,6 +205,9 @@ export class Region implements Runtime {
   }
   get population() {
     return this.zone.people.size;
+  }
+  get hunts() {
+    return this.rooms.hunting;
   }
   private join(seat: Seat, trip?: Crossing) {
     const { id, hero, place, connected, epoch } = seat,
@@ -226,7 +235,7 @@ export class Region implements Runtime {
   private checkpoint() {
     const z = this.zone;
     const events = z.settlements.splice(0);
-    const blocking = events.some((e) => !!e.gate || !!e.passage || !!e.match);
+    const blocking = events.some((e) => !!e.gate || !!e.passage || !!e.match || (!!e.trail && e.trail.stage === undefined));
     this.waiting ||= blocking;
     const positions: Positions = [];
     for (const [id, c] of this.actors) if (!c.frozen) positions.push([id, c.location(z)]);
@@ -358,7 +367,7 @@ export class Region implements Runtime {
       return;
     }
     if (m.op === 'limit') {
-      this.limited = m.value;
+      this.limited = this.rooms.pressed = m.value;
       return;
     }
     if (m.op === 'settled') {

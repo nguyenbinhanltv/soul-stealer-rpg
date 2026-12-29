@@ -27,6 +27,8 @@ it('keeps guard, counter, ice and dodge distinct and localizes the answer to eac
   for (const [by, label] of [['sword', 'PHẢN KIẾM'], ['fist', 'PHẢN QUYỀN'], ['seal', 'PHẢN PHÙ']] as const)
     expect(answerText({ ...parry, amount: 1, by }, true)).toBe(label);
   expect(answerText({ ...parry, type: 'shield' }, true)).toBe('KHIÊN');
+  expect(answerText({ ...parry, type: 'shield' }, false)).toBe('');
+  expect(answerText({ ...parry, type: 'shield' }, false, true)).toBe('KHIÊN');
 });
 
 it('drains color continuously below 30% of current max HP and retains the existing death treatment', () => {

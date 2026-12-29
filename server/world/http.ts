@@ -87,6 +87,7 @@ export function answer({
         committed: store.committed,
         regions,
         ...(game.rooms && { arena: { ...game.arena?.stats, limit: game.rooms.limit, limited: game.load.arena.limited } }),
+        ...(game.hunts && { hunts: { on: game.regions.shore?.stats?.hunts ?? 0, limit: game.hunts } }),
         restarts: game.restarts,
         population: game.players.size,
         pending: store.pending,

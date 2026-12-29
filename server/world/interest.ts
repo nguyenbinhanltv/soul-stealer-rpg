@@ -69,7 +69,8 @@ export class Interest {
         continue;
       }
       const d = distance(p, unit);
-      if (d > 64) continue;
+      // The few who share a room never lose sight of each other: only from here does the page know how they are.
+      if (d > 64 && !(zone.challenge && 'hero' in unit)) continue;
       if ('target' in unit && unit.kind === 'wisp' && unit.warn > t && unit.target === p.id) aimed.push(unit.id);
       if (stable && 'hero' in unit && unit.hp > 0 && d <= 24) {
         const s = animals(unit.hero);

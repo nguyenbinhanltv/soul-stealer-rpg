@@ -40,7 +40,10 @@ export const skillsShown = (f: Frame, self: Pose, touch: boolean) =>
  * Encounter mobs have stable m<number> ids in spawn order. Never reuse the shared shield as individual HP. */
 export function targets(actors: Pose[], f: Frame, self: Pose, previous?: string) {
   const foes = actors.filter((a) => hostile(a, f) && a.hp > 0);
-  if (f.run) return foes.sort((a, b) => Number(a.id.slice(1)) - Number(b.id.slice(1)));
+  if (f.run?.kind === 'hunt') {
+    const lords = foes.filter((a) => a.style === 'lord' && distance(a, self) < 24);
+    if (lords.length) return lords;
+  } else if (f.run) return foes.sort((a, b) => Number(a.id.slice(1)) - Number(b.id.slice(1)));
   const boss = foes.find((a) => a.kind === 'warden' && distance(a, self) < 24);
   if (boss) return [boss];
   if (!f.combat && !f.duel) return [];

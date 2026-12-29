@@ -183,7 +183,7 @@ export type Frame = {
   duel?: import('./versus').DuelView;
   challenge?: import('./versus').ChallengeView;
   lobby?: import('./runs').LobbyView;
-  run?: import('./runs').RunView;
+  run?: import('./runs').Outing;
   trip?: import('./expedition').HuntView;
   winter: boolean;
   iceOpen: boolean;

@@ -8,8 +8,8 @@ export function flashColor(e: Effect) {
   return e.hurt ? HOSTILE_COLOR : SLASH_COLOR;
 }
 
-export function answerText(e: Effect, preview = false) {
-  if (e.type === 'shield') return preview ? 'KHIÊN' : '';
+export function answerText(e: Effect, preview = false, led = preview) {
+  if (e.type === 'shield') return led ? 'KHIÊN' : '';
   if (e.type !== 'parry') return '';
   if (preview && e.amount === undefined) return e.evaded ? 'NÉ' : '';
   return e.amount ? voice(e.by ?? 'sword')('Phản Kiếm').toLocaleUpperCase('vi') : 'ĐỠ';

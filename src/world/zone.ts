@@ -138,6 +138,7 @@ export type Settlement = {
   match?: import('./versus').Match;
   passage?: import('./runs').Passage;
   hunt?: import('./expedition').HuntEvent;
+  trail?: import('./hunts').HuntPart;
   field?: FieldEvent[];
   grants: Grants;
   gate?: GateState;
@@ -227,7 +228,7 @@ export interface Challenge {
   strike(m: Mob): void;
   hurt?(id: string): void;
   damage(m: Mob, hits: Hit[]): number;
-  view(): import('./runs').RunView;
+  view(): import('./runs').Outing;
 }
 export class Zone {
   readonly reactions = new Reactions();
@@ -1657,13 +1658,7 @@ export class Zone {
         grants[id].untouched = true;
         if (m.pattern) grants[id].cleanVersion = 2;
       }
-      const drop = m.kind === 'wisp' ? 2 : 1;
-      if (alive(p)) {
-        p.souls += drop;
-        if (p.worn.jade === 'drop') p.dash = this.t;
-        p.hp = Math.min(p.max, p.hp + 2 * drop);
-      }
-      this.emit('soul', m, drop, p, undefined, p.id);
+      this.reap(m, p);
     }
     if (boss) {
       this.mobs.delete(m.id);
@@ -1675,6 +1670,16 @@ export class Zone {
       m.respawn = t + delay;
     }
     if (Object.keys(grants).length) this.settlements.push({ grants });
+  }
+  /** What a fallen enemy leaves to one of those who struck it, in the open field and in a room alike. */
+  reap(m: Mob, p: Fighter) {
+    const drop = m.kind === 'wisp' ? 2 : 1;
+    if (alive(p)) {
+      p.souls += drop;
+      if (p.worn.jade === 'drop') p.dash = this.t;
+      p.hp = Math.min(p.max, p.hp + 2 * drop);
+    }
+    this.emit('soul', m, drop, p, undefined, p.id);
   }
   /** Hold seats for people already fighting. Vacancies go to the closest living swordsmen. */
   private gather(m: Mob, summoner?: string) {
