@@ -129,8 +129,11 @@ const trodden = (p: Point, ways: readonly (readonly Point[])[]) =>
   ways.some((way) =>
     way.some((b, i) => {
       if (!i) return false;
-      const a = way[i - 1],
-        [dx, dz] = [b.x - a.x, b.z - a.z],
+      const a = way[i - 1];
+      // Nearly all of them are nowhere near.
+      if (p.x < Math.min(a.x, b.x) - TRODDEN || p.x > Math.max(a.x, b.x) + TRODDEN || p.z < Math.min(a.z, b.z) - TRODDEN || p.z > Math.max(a.z, b.z) + TRODDEN) return false;
+      const dx = b.x - a.x,
+        dz = b.z - a.z,
         t = T.MathUtils.clamp(((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz), 0, 1);
       return Math.hypot(p.x - a.x - dx * t, p.z - a.z - dz * t) < TRODDEN;
     }),

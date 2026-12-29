@@ -3,7 +3,7 @@
  * shape to the other. The corners that the simpler one still needs come first in the index, so once all that is drawn has
  * got there, the rest is left out and the picture stays the same. Shadows and the mirror always have the simpler one.
  */
-import { BufferAttribute, BufferGeometry, MeshDepthMaterial, Vector3, type Box3, type Material, type Mesh } from 'three';
+import { Box3, BufferAttribute, BufferGeometry, MeshDepthMaterial, Vector3, type Material, type Mesh } from 'three';
 import type { QualityLevel } from './contracts';
 import { addAfter, extendShader } from './actors/patch';
 
@@ -15,6 +15,14 @@ const KEPT = 0.5;
 
 const corner = new Vector3();
 
+/** One number for all corners that lie in the same cell of `size` metres. There is room for 2^17 cells along each side. */
+function cellsOf(at: BufferGeometry['attributes'][string], size: number): (i: number) => number {
+  const from = new Box3().setFromBufferAttribute(at as BufferAttribute).min.divideScalar(size).round();
+  const SIDE = 2 ** 17;
+  const cell = (value: number, least: number) => Math.round(value / size) - least;
+  return (i) => (cell(at.getX(i), from.x) * SIDE + cell(at.getY(i), from.y)) * SIDE + cell(at.getZ(i), from.z);
+}
+
 /** The parts of a shape that hang together, one number for each corner, and how many there are. */
 function partsOf(shape: BufferGeometry): { of: Uint32Array; count: number } {
   const at = shape.getAttribute('position');
@@ -25,9 +33,10 @@ function partsOf(shape: BufferGeometry): { of: Uint32Array; count: number } {
     return i;
   };
   // Where the edge of a face is hard, two corners lie in one place.
-  const places = new Map<string, number>();
+  const places = new Map<number, number>();
+  const placeOf = cellsOf(at, 1e-4);
   for (let i = 0; i < at.count; i++) {
-    const place = `${Math.round(at.getX(i) * 1e4)},${Math.round(at.getY(i) * 1e4)},${Math.round(at.getZ(i) * 1e4)}`;
+    const place = placeOf(i);
     const other = places.get(place);
     if (other === undefined) places.set(place, i);
     else up[root(i)] = root(other);
@@ -71,7 +80,8 @@ export function fewerLeaves(shape: BufferGeometry): Float32Array {
 /** Where every corner of a solid body goes: all those within one cell of `size` metres meet in one place, but for what lies in `keeps`. */
 export function coarser(shape: BufferGeometry, size: number, keeps?: Box3): Float32Array {
   const at = shape.getAttribute('position');
-  const cells = new Map<string, number>();
+  const cells = new Map<number, number>();
+  const cellOf = cellsOf(at, size);
   const far = new Float32Array(at.count * 3);
   for (let i = 0; i < at.count; i++) {
     corner.fromBufferAttribute(at, i);
@@ -79,7 +89,7 @@ export function coarser(shape: BufferGeometry, size: number, keeps?: Box3): Floa
       corner.toArray(far, i * 3);
       continue;
     }
-    const cell = `${Math.round(corner.x / size)},${Math.round(corner.y / size)},${Math.round(corner.z / size)}`;
+    const cell = cellOf(i);
     if (!cells.has(cell)) cells.set(cell, i);
     corner.fromBufferAttribute(at, cells.get(cell)!).toArray(far, i * 3);
   }
