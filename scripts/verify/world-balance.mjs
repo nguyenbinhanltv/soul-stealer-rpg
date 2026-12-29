@@ -10,6 +10,8 @@ const { values } = parseArgs({
     goals: { type: 'boolean' },
     preview: { type: 'boolean' },
     classes: { type: 'boolean' },
+    // The calling whose hunts are run with one skill and then with all four, with the same gear and the same seeds.
+    skills: { type: 'string' },
     breakdown: { type: 'boolean' },
     spacing: { type: 'boolean' },
     timing: { type: 'boolean' },
@@ -27,6 +29,7 @@ const { values } = parseArgs({
 assert(['paired', 'roam', 'trails'].includes(values.routes));
 assert(['win', 'miss', 'loss', 'cross'].includes(values.scenario));
 assert(!values.classes || (!values.goals && values.scenario === 'win'));
+assert(!values.skills || (!values.goals && !values.classes && !values.features && values.scenario === 'win'));
 assert(!(values.spacing || values.timing) || values.classes);
 assert(values.scenario === 'win' || (values.preview && !values.goals));
 const scenario = values.scenario;
@@ -44,13 +47,13 @@ const loader = await createServer({
   optimizeDeps: { noDiscovery: true },
 });
 const modules = await Promise.all(
-  ['zone', 'protocol', 'build', 'shore', 'route', 'journey', 'progression', 'story', 'heritage', 'arts', 'callings'].map((part) =>
+  ['zone', 'protocol', 'build', 'shore', 'route', 'journey', 'progression', 'story', 'heritage', 'arts', 'callings', 'skills', 'crafts/craft', 'crafts/sword'].map((part) =>
     loader.ssrLoadModule('/src/world/' + part + '.ts'),
   ),
 ).finally(() => loader.close());
 const [
   { Zone, equip },
-  { HZ, key },
+  { HZ, key, slotKeys },
   { craft, flag, freshHero, grant, recipes, level, monstersPerCredit },
   { places, origin, camps, distance, offset },
   { nextRecipe, hunt },
@@ -60,7 +63,33 @@ const [
   { echoLoot },
   { artLoot },
   { moves },
+  { skillIn },
+  { lackOf, switchOf },
+  { flash },
 ] = modules;
+/** When a careful player uses each of his skills: `near` counts whom he could meet so many metres around him, `far` is how far the
+ * nearest one is. The first that he can use and that is worth it now is the one he presses. */
+const habits = {
+  sword: [
+    ['f', () => true],
+    ['r', { myriad: ({ near }) => near(8) > 1, wheel: ({ near }) => near(4) > 1 }],
+    ['q', ({ far }) => far < 4.6],
+    ['e', () => true],
+  ],
+};
+function skillNow(z, p, enemies) {
+  const open = enemies.some((m) => z.stances.open(m, z.t) && distance(p, m) < flash.reach),
+    has = { near: (metres) => enemies.filter((m) => distance(p, m) < metres).length, far: distance(p, enemies[0]) };
+  for (const [slot, worth] of habits[p.calling]) {
+    const { id } = skillIn(p.calling, slot, p.craft),
+      wants = worth[id] ?? worth;
+    if ((slot === 'e' ? p.cast : (p.rests[slot] ?? 0)) > z.t || lackOf(p.calling, id, { craft: p.craft, open }) || !wants(has)) continue;
+    // A second press would let go of it.
+    if (id === 'wheel' && p.craft.wheel) continue;
+    return slotKeys[slot];
+  }
+  return 0;
+}
 // A journey gives no strength, except by the realms. Those are measured with --features.
 const journeys = features.filter((f) => f !== 'stature');
 const chosen = values.features.split(',').filter(Boolean);
@@ -72,6 +101,7 @@ function dice(seed) {
   return () => (state = (Math.imul(1664525, state) + 1013904223) >>> 0) / 2 ** 32;
 }
 const round = (n) => Math.round(n * 100) / 100;
+const mean = (all) => all.reduce((sum, n) => sum + n, 0) / all.length;
 function median(list) {
   const a = [...list].sort((a, b) => a - b);
   return a.length ? round((a[Math.floor((a.length - 1) / 2)] + a[Math.floor(a.length / 2)]) / 2) : null;
@@ -150,7 +180,7 @@ function practice(z, b, gate, finish) {
   // The test samples every 4–6 ticks. Like a person, a careful bot can queue a
   // button during recovery instead of relying on hitting one exact idle tick.
   const inRange = foe && (!values.timing || (distance(p, foe) < moves[p.calling].far && p.until <= z.t + 30));
-  const keys = warn ? key.slash : inRange && p.cast <= z.t ? key.cast : 0;
+  const keys = warn ? key.slash : foe && p.craft ? skillNow(z, p, enemies) : inRange && p.cast <= z.t ? key.cast : 0;
   const stop = values.spacing && dest === foe ? moves[p.calling].hold : 0.6;
   const scale = d > stop ? 1 / Math.max(1, d) : 0;
   p.input = { x: (dest.x - p.x) * scale, z: (dest.z - p.z) * scale, keys };
@@ -270,7 +300,7 @@ function finishTrack(row) {
 }
 
 const tripSeconds = 20 * 60;
-function run(route, size, seconds = tripSeconds, expanded = false, calling) {
+function run(route, size, seconds = tripSeconds, expanded = false, calling, skilled = false) {
   const circuit =
     values.routes === 'roam'
       ? camps.map((_, i) => i)
@@ -297,7 +327,7 @@ function run(route, size, seconds = tripSeconds, expanded = false, calling) {
       // spawn offsets, control cadence and loot seeds paired across callings.
       const hero = calling ? freshHero(saved.name, calling) : saved;
       if (calling) {
-        unlock(hero, ['realm', 'classes'], 0);
+        unlock(hero, ['realm', 'classes', ...(skilled ? ['skills', switchOf[calling]] : [])], 0);
         hero.xp = 480;
         hero.ash = 96;
         flag(hero, 'shrine');
@@ -306,6 +336,7 @@ function run(route, size, seconds = tripSeconds, expanded = false, calling) {
       const p = z.join('h' + index, hero, calling ? offset(origin, dice(seed)() * Math.PI * 2, 1.5 + index) : origin);
       if (calling) {
         assert.equal(p.calling, calling);
+        assert.equal(!!p.craft, skilled);
         assert.equal(hero.ash, 0);
         assert.deepEqual(Object.values(hero.mastery), [0, 0, 0]);
       }
@@ -537,6 +568,22 @@ if (values.classes) {
       writeFileSync('artifacts/world-play/' + values.log + '.json', JSON.stringify(reports, null, 2));
     }
   }
+} else if (values.skills) {
+  const calling = values.skills;
+  assert(habits[calling], 'Nobody knows yet when to use the skills of ' + calling);
+  for (const size of sizes)
+    for (const route of ['forest', 'gate']) {
+      const rows = [false, true].map((skilled) => run(route, size, tripSeconds, false, calling, skilled));
+      const [one, four] = rows.map(report).map(({ xpHour, ashHour, deaths, gate, gateSeconds }) => ({ xpHour, ashHour, deaths, gate, gateSeconds }));
+      // Middle values come in steps of a whole kill, which is too coarse for this.
+      const more = (what) => round(100 * (mean(rows[1].map((r) => r[what])) / mean(rows[0].map((r) => r[what])) - 1));
+      const summary = { calling, route, size, trips, one, four, xp: more('xp'), ash: more('ash') };
+      console.log(JSON.stringify(summary));
+      reports.push({ summary, rows });
+      writeFileSync('artifacts/world-play/' + values.log + '.json', JSON.stringify(reports, null, 2));
+    }
+  const worst = Math.max(...reports.flatMap(({ summary: { ash, xp } }) => [xp, ash]));
+  assert(worst <= 8, `Four skills bring ${worst}% more in the same time, and 8% is the most`);
 } else if (values.goals) {
   for (const minutes of [10, 20, 40]) {
     for (const route of ['forest', 'gate']) {

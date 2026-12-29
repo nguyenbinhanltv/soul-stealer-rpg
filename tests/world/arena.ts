@@ -9,14 +9,15 @@ import { camps, distance, nearer, offset, pt, type Point } from '../../src/world
 import { Zone, type Mob } from '../../src/world/zone';
 import { Encounter } from '../../server/world/encounter';
 
-/** What the tests of the callings share: open ground, a careful player, and how long one of each takes. */
-export function fighter(calling: Calling, pair?: [Family, Family], grown = false, four = true) {
+/** What the tests of the callings share: open ground, a careful player, and how long one of each takes. `whole`: with all the
+ * skills of his calling, and not only the first one. */
+export function fighter(calling: Calling, pair?: [Family, Family], grown = false, four = true, whole = false) {
   const h = freshHero('Lam', calling);
   if (grown) {
     Object.assign(h, { xp: 108000, rootKnown: true, owned: Object.keys(recipes) });
     Object.assign(h.presets[0], { root: 'focus', weapon: 'sun', charm: 'coal' });
   }
-  unlock(h, features.filter((f) => four || f !== 'skills'), 0);
+  unlock(h, features.filter((f) => (four || f !== 'skills') && (whole || !f.startsWith('skills_'))), 0);
   // Every calling has a mastery of its own, so it is given once that is told apart.
   if (grown) h.mastery = { slash: 960, pierce: 960, crush: 960 };
   if (pair) h.presets[0].pair = pair;

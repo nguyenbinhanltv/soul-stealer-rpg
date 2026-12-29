@@ -200,7 +200,24 @@ BEARING = {
          '        facing = bearing.face(dt, facing, player.facing);\n      } else facing = dampAngle(', '      facing = dampAngle('),
     ],
 }
-WEB = {**SCENERY, **BEARING}
+
+# Xuyên Vân, the skill on Q. The desktop keeps the rules from before it, in which
+# nobody ever does it, so none of these places would be reached there.
+THRUST = {
+    'actors/player': [
+        ("import { isPiercing } from '../../game/thrust';\n", ''),
+        ("if (action === 'thrust' || (home && (action === 'dash' || action === 'ride'))) return action;",
+         "if (home && (action === 'dash' || action === 'ride')) return action;"),
+        ("'issen', 'thrust', 'hurt']", "'issen', 'hurt']"),
+        (' || isPiercing(player), at)', ', at)'),
+    ],
+    'vfx/numbers': [
+        (" || e.source === 'thrust'", ''),
+    ],
+}
+# What came last is taken out first.
+WEB = {name: [change for layer in (THRUST, BEARING, SCENERY) for change in layer.get(name, [])]
+       for name in {**THRUST, **BEARING, **SCENERY}}
 
 # The lords of the open world also strike along an arc, and nobody in the pond
 # does. The desktop is given these files without it, see `without_lords`.

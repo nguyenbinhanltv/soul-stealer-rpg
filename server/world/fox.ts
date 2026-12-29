@@ -303,9 +303,14 @@ export class FoxRoom extends LordRoom {
   veiled(m: Mob) {
     return !!this.unsure(m);
   }
-  /** Whether he has gone for this one. What has lain on the ground since before the mist cleared has not. */
-  private sought({ from, family }: Hit) {
-    return living(from) && !(family && this.zone.drawn(from.id).some((ring) => ring.began < this.cleared));
+  /** Nothing throws a shadow down either, or he would know it by that. */
+  override chief(m: Mob) {
+    return super.chief(m) || this.dens.some(({ mob }) => mob === m);
+  }
+  /** Whether he has gone for this one. What he has begun before the mist cleared has not, be it a circle on the ground, a wheel or
+   * a rain of swords. */
+  private sought({ from, family, began = this.cleared }: Hit) {
+    return living(from) && began >= this.cleared && !(family && this.zone.drawn(from.id).some((ring) => ring.began < this.cleared));
   }
   protected override tipOf(id = ''): Tip {
     return (this.burning.get(id) ?? 0) > this.zone.t ? 'foxBurns' : super.tipOf();

@@ -1,5 +1,6 @@
 import { current, resolveHero, type Family, type Hero, type Weapon } from './build';
 import { callingOf, craftsmen, type Calling } from './callings';
+import { fresh, switchOf, type Own } from './crafts/craft';
 import { HZ, label, neutral, type Kind, type Pose } from './protocol';
 import { enabled } from './journey';
 import { wornRelics } from './relics';
@@ -27,6 +28,8 @@ export function actor(id: string, kind: Kind, pos: Point, hp: number): Pose {
 /** A blow of Song Kình still on its way. */
 /** `closes`: it is not the first blow of its rush. */
 type Palm = { at: number; began: number; closes: boolean; family: Family; target: string; power: number; tier: number; reply: string; replyAt: number };
+/** All the skills of his calling. They need the four slots. */
+export const craftFor = (h: Hero): Own | undefined => (enabled(h, 'skills') && enabled(h, switchOf[callingOf(h)]) ? fresh() : undefined);
 export const player = (id: string, h: Hero, pos: Point = origin) => {
   const stats = resolveHero(h);
   return {
@@ -88,6 +91,8 @@ export const player = (id: string, h: Hero, pos: Point = origin) => {
     asked: undefined as Slot | undefined,
     /** Four slots with the rules that came with them: see `Zone.refuse` and `Zone.breakOff`. */
     skilled: enabled(h, 'skills'),
+    /** What belongs to the rest of the skills of his calling. Missing while he has only the first of them. */
+    craft: craftFor(h),
     /** When the skills beside the first one are ready again. That one has `cast`. */
     rests: {} as Partial<Record<Slot, number>>,
     /** What he has begun and has not done anything yet. */
@@ -153,6 +158,10 @@ export type Hit = {
   power: number;
   family?: Family;
   support?: boolean;
+  /** The skill it belongs to, if that is one of those behind `Fighter.craft`. */
+  own?: string;
+  /** The tick on which he has begun that skill. */
+  began?: number;
 };
 type ActionCredit = { last: number; damage: number; defended: boolean; family?: Family };
 export type Contribution = ActionCredit & { automatic?: import('./expedition').Stamp; recent?: ActionCredit[] };

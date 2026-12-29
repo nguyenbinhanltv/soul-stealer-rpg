@@ -67,6 +67,7 @@ export interface Player extends PlayerState {
   volleyBuffer: number;
   wheelBuffer: number;
   myriadBuffer: number;
+  thrustBuffer: number;
   nextCombo: 0 | 1 | 2;
   /** Seconds left in which the next slash continues the combo. */
   comboLeft: number;
@@ -79,6 +80,8 @@ export interface Player extends PlayerState {
   dashStruck: number[];
   /** One Flash: its way, whom it goes through, and whether the cut has told. */
   issen: { fromX: number; fromZ: number; toX: number; toZ: number; prey: number[]; landed: boolean };
+  /** Xuyên Vân: whom it is meant for, which way he goes, from where, and whom he has met. */
+  thrust: { preyId: number; dirX: number; dirZ: number; fromX: number; fromZ: number; met: number[] };
   /** Knockback velocity. */
   pushX: number;
   pushZ: number;
@@ -440,6 +443,7 @@ export function createPlayer(facing = 0): Player {
     drawn: false,
     dashCooldownLeft: 0,
     dashCooldown: PLAYER.dashCooldown,
+    thrustLeft: 0,
     invulnLeft: 0,
     heldBy: 0,
     webbed: 0,
@@ -461,6 +465,7 @@ export function createPlayer(facing = 0): Player {
     volleyBuffer: 0,
     wheelBuffer: 0,
     myriadBuffer: 0,
+    thrustBuffer: 0,
     nextCombo: 0,
     comboLeft: 0,
     slashFacing: facing,
@@ -469,6 +474,7 @@ export function createPlayer(facing = 0): Player {
     calm: 0,
     dashStruck: [],
     issen: { fromX: 0, fromZ: 0, toX: 0, toZ: 0, prey: [], landed: true },
+    thrust: { preyId: 0, dirX: 0, dirZ: 1, fromX: 0, fromZ: 0, met: [] },
     pushX: 0,
     pushZ: 0,
   };

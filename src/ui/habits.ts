@@ -3,10 +3,12 @@ import { buttonsOf, changed, keymapOf, ownKey, secondOf, type Command, type Hand
 import { nameOfKey } from '../engine/keys';
 import { flags } from '../flags';
 import type { PlainKey, Say } from '../i18n';
+import type { Slot } from '../slots';
+import { looks } from './crafts';
 import { padName } from './parts/PadKey';
 import { hud } from './store';
 
-const TOWER: Partial<Record<Command, PlainKey>> = { e: 'keys.volley', r: 'keys.wheel', book: 'hub.arts', map: 'hub.map' };
+const TOWER: Partial<Record<Command, PlainKey>> = { q: 'keys.thrust', e: 'keys.volley', r: 'keys.wheel', book: 'hub.arts', map: 'hub.map' };
 const WORLD: Partial<Record<Command, PlainKey>> = {
   interact: 'keys.formationWorld',
   map: 'keys.wheelWorld',
@@ -16,6 +18,9 @@ const WORLD: Partial<Record<Command, PlainKey>> = {
 /** In the dictionary the names of the old layout still stand under its actions. With the switch every calling has its own
  * name for the skill it has had from the start. */
 export function nameOf(command: Command, hand: Hand): PlainKey {
+  // Somebody with all of his skills knows each of them by its name.
+  const skill = hand.calling && hand.slots.length > 1 ? looks[hand.calling].slots[command as Slot] : undefined;
+  if (skill) return skill;
   if (hand.ground === 'world' && command === secondOf(hand)) return flags.keys && hand.calling ? `keys.${hand.calling}Skill` : 'keys.volleyWorld';
   return (hand.ground === 'tower' ? TOWER : WORLD)[command] ?? (`keys.${command}` as PlainKey);
 }

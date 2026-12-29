@@ -341,8 +341,8 @@ describe('somebody who tries to keep him down', () => {
   });
 });
 
-/** Moves that throw somebody down are still to come, so for a while those of today do. */
-const table = Object.values(frameData).flatMap((moves) => Object.values<Move>(moves)).filter((move) => !move.planned);
+/** Moves that throw somebody down in a match are still to come, so for a while those of today do. */
+const table = Object.values(frameData).flatMap((moves) => Object.values<Move>(moves)).filter((move) => !move.planned && !move.fells);
 const lend = (what: Move['fells']) => table.forEach((move) => (what ? Object.assign(move, { fells: what }) : delete move.fells));
 afterEach(() => lend(undefined));
 
@@ -368,10 +368,12 @@ const at = (x: number, z = 0) => pt(ringCenter.x + x, ringCenter.z + z);
 describe('in a match', () => {
   it('throws nobody down as long as no move does, and none while it is off', () => {
     expect(Object.values(frameData).flatMap((moves) => Object.entries<Move>(moves)).filter(([, move]) => move.fells).map(([name, { fells, planned }]) => [name, fells, planned])).toEqual([
-      ['wheel', 'close', true],
-      ['myriad', 'last', true],
+      ['wheel', 'close', undefined],
+      ['myriad', 'last', undefined],
       ['quake', 'all', true],
     ]);
+    // Those that are not only planned belong to the open world. Here a swordsman has none of them.
+    expect(match(['sword', 'fist']).p.map((p) => p.craft)).toEqual([undefined, undefined]);
     lend('all');
     const off = match(['sword', 'fist'], false);
     Object.assign(off.p[0], at(-1));

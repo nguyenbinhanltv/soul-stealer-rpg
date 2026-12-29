@@ -3,7 +3,7 @@ import type { Strength } from '../engine/settings';
 import type { CutForm } from '../game/types';
 import type { Sign } from './vfx/telegraphs';
 import { SLASH } from '../game/config';
-import { array, moves } from '../world/callings';
+import { array, moves, type Calling } from '../world/callings';
 import { combos } from '../world/moves';
 import type { Effect } from '../world/protocol';
 import { distance, offset, toward, type Point } from '../world/shore';
@@ -19,6 +19,7 @@ import { WorldFlights } from './worldFlights';
 import { WorldInk, inkFor, shareFor } from './worldInk';
 import { WorldKit } from './worldKit';
 import { WorldSeals } from './worldSeals';
+import { WorldSword, type Field } from './worldSword';
 import { InkStroke } from './worldStroke';
 import { WorldTracks } from './worldTracks';
 
@@ -42,6 +43,17 @@ const residue: SparkRecipe = {
 const ash: SparkRecipe = { ...residue, kind: 'mote', gravity: -0.8, size: [0.01, 0.03], glow: 0.32 };
 /** How far a cut is drawn. The line to `to` is as long as the blow of the one who strikes. */
 const reachOf = (e: Point, to: Point) => (SLASH.range * distance(e, to)) / (moves.sword.reach - 0.2);
+/** How the skills of a calling look. Everything about them stands in the file of the calling, and nothing in this one. */
+interface Craft {
+  /** What the region, or his own page ahead of it, says of a skill by its stage, and that one was broken off. An echo of what he
+   * has seen already only confirms it. */
+  act(e: Effect, now: number, share: number): void;
+  broken?(e: Effect, now: number): void;
+  clear?(): void;
+  draw?(now: number, still: boolean): void;
+}
+/** For whoever draws without a place where anybody stands. */
+const nobody: Field = { where: () => undefined, foes: () => [], pair: () => [], shaken() {} };
 /** Cuts, and hits, of one kind of people that are seen in one frame. */
 const CROWD = { cuts: 6, hits: 9 };
 
@@ -52,9 +64,13 @@ export class WorldEffects {
   private readonly tracks: WorldTracks;
   private readonly fists: WorldFists;
   private readonly seals: WorldSeals;
+  private readonly sword: WorldSword;
+  private readonly crafts: Record<Calling, Craft>;
   private readonly flights: WorldFlights;
   private readonly ink: WorldInk;
   private readonly stroke: InkStroke;
+  /** Where everybody is. The view says so once it knows. */
+  field = nobody;
   /** Whether his own finishing cut leaves a stroke of ink. */
   pure = false;
   constructor(
@@ -66,13 +82,15 @@ export class WorldEffects {
     this.tracks = new WorldTracks(ctx.scene);
     this.fists = new WorldFists(kit, light);
     this.seals = new WorldSeals(kit, light);
+    this.sword = new WorldSword(kit, light, ctx, blades, this);
+    this.crafts = { sword: this.sword, fist: this.fists, seal: this.seals };
     this.flights = new WorldFlights(ctx, kit, blades);
     this.ink = new WorldInk(kit);
     this.stroke = new InkStroke(ctx.scene);
   }
   clear() {
     this.flights.clear();
-    this.seals.clear();
+    for (const craft of Object.values(this.crafts)) craft.clear?.();
     this.ink.reset();
     this.kit.clearAir();
     this.tracks.clear();
@@ -88,6 +106,10 @@ export class WorldEffects {
     whose.own = !whom.remote || !!whom.hostile;
     this.fists.dash(run, at, face, this.kit.now, share);
     whose.own = true;
+  }
+  /** Everybody whose stance is broken, asked for on every frame before draw(). `ready`: he can use it. */
+  opened(open: readonly (readonly [string, number])[], self: Point, ready: boolean) {
+    this.sword.opened(open, self, ready, this.kit.now);
   }
   /** `allies`: how much he wants to see of what others do. */
   receive(events: Effect[], self: Point, allies?: Strength) {
@@ -115,6 +137,8 @@ export class WorldEffects {
       if (e.type === 'pulse') this.seals.pulse(e, now, visibility);
       if (e.type === 'fade') this.seals.fade(e, now, visibility);
       if (e.type === 'broken') this.seals.spill(e, now, visibility);
+      if (e.type === 'broken') this.crafts[e.by ?? 'sword'].broken?.(e, now);
+      if (e.type === 'act') this.crafts[e.by ?? 'sword'].act(e, now, visibility);
       if (e.type === 'cast' && seal) this.seals.place(e, now, visibility);
       if (e.type === 'swing' && e.by && !e.hostile && cuts[side]++ < CROWD.cuts) this[fist ? 'fists' : 'seals'].strike(e, now, visibility);
       else if (e.type === 'swing' && e.to && (!e.by || e.hostile) && cuts[side]++ < CROWD.cuts)
@@ -219,7 +243,7 @@ export class WorldEffects {
     const { kit } = this;
     kit.begin(dt, player, fields, danger, still);
     this.flights.draw(kit.now);
-    this.seals.draw(kit.now);
+    for (const craft of Object.values(this.crafts)) craft.draw?.(kit.now, still);
     this.ink.draw(kit.now, player, fields);
     this.tracks.draw(kit.now);
     this.stroke.draw(kit.now, this.ctx.camera.position, warned);

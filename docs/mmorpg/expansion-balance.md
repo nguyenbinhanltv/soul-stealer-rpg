@@ -163,7 +163,7 @@ Cờ `lords` mở thêm ba phụ bản, mỗi nơi một trận, cho 1–4 ngư�
 | Động Hồ Ly, **Cửu Vĩ Hồ** | Vượt Đồi Xương | Chỉ con thật soi bóng dưới nước. Đuôi nào sáng trước thì quất trước | Giữa mê trận sương phủ thêm lần nữa, chúng đổi chỗ |
 
 - **Mỗi đòn hiện trên sàn trước khi đánh:** 40 khung với đòn đỡ được, 60 khung với nước, xương và lửa, thứ không đỡ được. Hình vẽ, vùng trúng và lúc đỡ đọc từ một phép tính trong [lords.ts](../../src/world/lords.ts).
-- **Mê trận của Cửu Vĩ Hồ chỉ tính đòn có chủ ý.** Tự đánh dừng lại, vòng Bày Trận vẽ từ trước lúc sương tan không tính. Tự tay đánh trúng con thật thì nó choáng 3 giây. Không ai tìm ra thì cả bầy lao tới, rồi nó chỉ thở dốc 1,5 giây. Đỡ cú lao của bóng không làm nó đau. Đỡ đúng cú lao của nó thì nó mất máu, nhưng không tính là đã tìm ra.
+- **Mê trận của Cửu Vĩ Hồ chỉ tính đòn có chủ ý.** Tự đánh dừng lại, vòng Bày Trận, Kiếm Luân và Vạn Kiếm Quy Tông bắt đầu từ trước lúc sương tan không tính. Tự tay đánh trúng con thật thì nó choáng 3 giây. Không ai tìm ra thì cả bầy lao tới, rồi nó chỉ thở dốc 1,5 giây. Đỡ cú lao của bóng không làm nó đau. Đỡ đúng cú lao của nó thì nó mất máu, nhưng không tính là đã tìm ra.
 - **Thắng lần đầu** được dị bảo và hồn của thủ lĩnh ấy. Từ đó về sau mỗi trận trả 26 tu vi, 5 tro, bản Hiểm 40 tu vi, 7 tro.
 
 **Đo bằng bot ngày 30/12/2026**, `node scripts/verify/world-dungeons.mjs`: ba lớp, 1 tới 4 người, đồ khởi đầu và đồ Quy Chân, mỗi ô bốn trận. Máy đấu né mọi đòn không đỡ được, đỡ mọi đòn còn lại, nghỉ 8 giây giữa hai trận. Trong mê trận nó biết ngay con thật, như người nhìn mặt nước. Dòng cuối là máy đấu chỉ đoán (`--blind`). Thắng hết mọi trận.

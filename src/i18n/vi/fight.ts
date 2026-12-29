@@ -49,6 +49,7 @@ export default areaLike<typeof english>()({
   issen: 'Nhất Thiểm',
   last: 'Đoạn Hồn',
   wheel: names.wheel,
+  thrust: 'Xuyên Vân',
   volley: names.blade,
   release: 'Phóng',
   letGo: 'Thả',

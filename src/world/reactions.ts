@@ -45,6 +45,11 @@ function displace(m: Mob, angle: number, step: number, area: Area, winter: boole
   if (distance(m, next) <= step + 1e-6 && (area !== 'shore' || !safe(next))) Object.assign(m, next);
 }
 
+/** Takes one of the light ones so many metres towards a point, but nobody who is about to strike. */
+export function drawIn(m: Mob, to: Point, step: number, area: Area, winter: boolean, iceOpen: boolean) {
+  if (movable(m) && m.kind !== 'brute' && m.anim !== 'spawn') displace(m, toward(m, to), step, area, winter, iceOpen);
+}
+
 /** Only engaged ordinary enemies move. Players, telegraphs and bosses are anchors. */
 export function separate(mobs: Mob[], people: Point[], area: Area, winter: boolean, iceOpen: boolean) {
   const order = mobs.filter(m => m.hp && (m.target || m.kind === 'warden')).sort((a, b) => a.id.localeCompare(b.id));

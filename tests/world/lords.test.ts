@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { createElement } from 'react';
-import { expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Encounter } from '../../server/world/encounter';
 import type { FoxRoom } from '../../server/world/fox';
 import { lordRooms } from '../../server/world/goals';
+import { Interest } from '../../server/world/interest';
 import { LordRoom, type Doorway, type Script } from '../../server/world/lordRoom';
 import { Region, type RegionEvent } from '../../server/world/region';
 import { initial } from '../../server/world/store';
@@ -29,10 +30,11 @@ import {
   type Plate,
   type Stroke,
 } from '../../src/world/lords';
-import { HZ, key, type Frame } from '../../src/world/protocol';
+import { HZ, key, slotKeys, type Frame } from '../../src/world/protocol';
 import { applyRelic, lordNumber, lordsOf, treasureOf } from '../../src/world/relics';
 import { distance, offset, origin, toward, type Point } from '../../src/world/shore';
 import { loud, Warnings } from '../../src/world/warnings';
+import type { Mob } from '../../src/world/zone';
 import { threatens } from '../../src/render/vfx/clear';
 import { signs, touches as onSign } from '../../src/render/worldSigns';
 import { WorldRuns } from '../../src/ui/WorldRuns';
@@ -705,6 +707,102 @@ it('finds her with a circle drawn in the maze, and with none that has lain there
   while (!fresh.beat) r.zone.step();
   r.zone.step();
   expect([r.view().lord!.act, real.hp < full]).toEqual(['found', true]);
+});
+describe('with all skills of a swordsman', () => {
+  /** He stands in the mist, and she is about to vanish. */
+  const veiled = () => {
+    const opened = open('fox', 1, false, 4, 'sword'),
+      [p] = opened.people;
+    p.auto = false;
+    until(opened, 'maze', 'windup');
+    Object.assign(p, { until: 0, free: 0, hitAt: 0, immune: 1e9 });
+    return { opened, r: opened.r, p, craft: p.craft! };
+  };
+  const press = (r: LordRoom, p: Fighter, keys: number) => {
+    p.lastInput = p.lastActive = r.zone.t;
+    p.input = { x: 0, z: 0, keys };
+    r.zone.step();
+    p.input = { x: 0, z: 0, keys: 0 };
+  };
+  it('does not follow her into the mist with his swords, nor strike anybody there who came out of it later', () => {
+    const { opened, r, p, craft } = veiled();
+    craft.intent = 100;
+    press(r, p, slotKeys.r);
+    expect(craft.rain?.foe).toBe(r.enemies[0].id);
+    while (!r.enemies[0].away) r.zone.step();
+    const { rain } = craft,
+      at = { ...rain!.at };
+    const { real, shades } = cleared(opened);
+    expect(craft.rain?.at).toEqual(at);
+    for (const m of [real, ...shades]) Object.assign(m, at);
+    const full = real.hp;
+    while (craft.rain) r.zone.step();
+    expect([foxes(r).length, known(r), real.hp]).toEqual([3, false, full]);
+  });
+  it('strikes with a wheel that he opens there, and with none that has turned since before', () => {
+    const { r, p, craft } = veiled(),
+      turns = (ticks: number) => {
+        for (let i = 0; i < ticks; i++) {
+          craft.heat = 100;
+          p.lastInput = p.lastActive = r.zone.t;
+          r.zone.step();
+        }
+      };
+    craft.heat = 100;
+    press(r, p, slotKeys.r);
+    expect(craft.wheel).toBeDefined();
+    while (r.view().lord!.motion === 'windup') turns(1);
+    turns(41);
+    const [real, ...shades] = foxes(r),
+      full = real.hp;
+    Object.assign(p, offset(real, real.face, 1.5));
+    for (const m of shades) Object.assign(m, offset(real, real.face + Math.PI, 9));
+    turns(60);
+    expect([real.away, foxes(r).length, known(r), real.hp]).toEqual([false, 3, false, full]);
+    // He lets go of it here, and that is a blow like any other.
+    press(r, p, slotKeys.r);
+    r.zone.step();
+    expect([known(r), real.hp < full]).toEqual([true, true]);
+  });
+  it('is not told by a broken stance which of them she is', () => {
+    const { opened, r, p } = veiled(),
+      eyes = new Interest(),
+      told = () => eyes.frame(r.zone, p, 0).craft?.open?.map(([id]) => id) ?? [],
+      [lord] = r.enemies;
+    while (r.zone.t < r.view().lord!.until - 14) r.zone.step();
+    r.zone.stances.wear(lord, 1e6, true, r.zone.t);
+    expect(told()).toEqual([lord.id]);
+    while (!lord.away) r.zone.step();
+    expect(told()).toEqual([]);
+    const { real } = cleared(opened);
+    expect(r.zone.stances.open(real, r.zone.t)).toBeGreaterThan(0);
+    expect(told()).toEqual([]);
+    Object.assign(p, offset(real, real.face, 2), { until: 0, free: 0 });
+    press(r, p, slotKeys.f);
+    expect([p.anim === 'issen', known(r)]).toEqual([false, false]);
+  });
+  it('throws her shadows down as little as her, and wears both down like a lord', () => {
+    const { r } = veiled();
+    const { real, shades } = cleared({ r, people: [...r.zone.people.values()] });
+    for (const m of [real, ...shades]) {
+      r.zone.topple(m);
+      expect([m.anim, r.zone.stances.wear(m, 90, r.chief(m), r.zone.t)]).toEqual(['sit', false]);
+    }
+  });
+  it('counts for the robe of bones what is left of a blow, not what it would have been', () => {
+    const { r, p, craft } = veiled(),
+      hurt = (n: number) => (r.zone as unknown as { hurt(p: Fighter, n: number, cause: Mob): void }).hurt(p, n, r.enemies[0]);
+    craft.intent = 100;
+    press(r, p, slotKeys.r);
+    for (let i = 0; i < 60; i++) r.zone.step();
+    Object.assign(p, { hp: 10, immune: 0 });
+    p.worn.robe = 'bone';
+    hurt(12);
+    expect([p.hp > 1, p.kept]).toEqual([true, false]);
+    p.immune = 0;
+    hurt(500);
+    expect([p.hp, p.kept, !p.dead]).toEqual([1, true, true]);
+  });
 });
 it('is found by a cut on any tick on which it is seen, the last one before the second mist as well', () => {
   for (let n = 126; n <= 142; n++) {

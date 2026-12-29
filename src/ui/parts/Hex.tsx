@@ -19,17 +19,19 @@ interface HexProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'childr
   /** The key cap under it. */
   hint: ReactNode;
   ready?: boolean;
+  /** No clock runs for it: something else is missing. */
+  lacks?: boolean;
   /** How long it still rests, over the sign. */
   cool?: ReactNode;
   /** Lies round the hexagon, outside what is clipped to it. */
   rings?: ReactNode;
 }
 
-export function Hex({ label, icon, hint, ready = true, cool, rings, ...button }: HexProps) {
+export function Hex({ label, icon, hint, ready = true, lacks = false, cool, rings, ...button }: HexProps) {
   return (
     <button aria-label={label} title={label} {...button}>
       {rings}
-      <span className="hub-hex" data-ready={ready}>
+      <span className="hub-hex" data-ready={ready} data-lacks={lacks || undefined}>
         {icon}
         {cool}
       </span>
