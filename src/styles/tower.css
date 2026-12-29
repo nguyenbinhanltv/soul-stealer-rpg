@@ -513,4 +513,15 @@
 }
 .tower[data-touch='true'] .perf {
   top: calc(var(--north) + var(--coin) + 8px);
+  max-height: calc(100dvh - var(--north) - var(--coin) - 136px);
+}
+/* The bar of a lord stands lower here. */
+@media (--upright) {
+  .tower-strikes {
+    top: calc(var(--north) + 216px);
+  }
+  .tower[data-touch='true'] .perf {
+    top: calc(var(--north) + 252px);
+    max-height: calc(100dvh - var(--north) - 500px);
+  }
 }
