@@ -1,6 +1,6 @@
 /** Three comparisons, which HK_PARTS picks from: `styles`, `released` and `fight`.
  * `styles` puts the lake game's menus and the open world's pages next to each other, and fails when a world page uses
- * a typeface, corner, shadow or gradient the lake game has not.
+ * a typeface, corner, shadow or gradient the lake game has not, or no longer uses one of its three `strips`.
  * `released` opens the same pages in this build and in the one that players run now, both without any of the new
  * features, and fails when anything but what is agreed below has changed. `fight` does the same for what is on the
  * screen in a fight, before a boss and after death. Writes picture pairs, and artifacts/world-compare/result.json.
@@ -44,13 +44,20 @@ const collect = (page, root) =>
         if (s.borderRadius !== '0px') note('corner', s.borderRadius, e);
         if (s.boxShadow !== 'none') note('shadow', s.boxShadow, e);
         if (s.backgroundImage.includes('gradient'))
-          note('gradient', s.backgroundImage.replace(/\s+/g, ' ').slice(0, 90), e);
+          note('gradient', s.backgroundImage.replace(/\s+/g, ' '), e);
         if (s.backgroundColor !== 'rgba(0, 0, 0, 0)') note('fill', s.backgroundColor, e);
       }
     return used;
   }, root);
 const merge = (into, from) => {
   for (const [k, v] of Object.entries(from)) into[k] ??= v;
+};
+/** What the hub of the open world writes on while he plays, where the tower has nothing of the kind: ink that fades out,
+ * so that no box stands in the picture (docs/mmorpg/hub-implementation.md). Everything else the two have to share. */
+const strips = {
+  'the name of the place': 'linear-gradient(90deg, rgba(0, 0, 0, 0), rgba(8, 9, 11, 0.88) 12%, rgba(8, 9, 11, 0.88) 88%, rgba(0, 0, 0, 0))',
+  'the goal under the map': 'linear-gradient(90deg, rgba(0, 0, 0, 0), rgba(8, 9, 11, 0.86) 12%)',
+  'what can be done here': 'linear-gradient(90deg, rgba(0, 0, 0, 0), rgba(8, 9, 11, 0.88) 13%, rgba(8, 9, 11, 0.88) 87%, rgba(0, 0, 0, 0))',
 };
 async function styles() {
   const f = await launch({ features: 'all' });
@@ -88,6 +95,23 @@ async function styles() {
         await page.screenshot({ path: folder + '/lake-' + name + '-' + width + '.jpg', quality: 88 });
       }
       await page.setViewportSize({ width: 844, height: 390 });
+    }
+    // The frame of the pages is one for all modes. The tower has it behind the switch `hub`.
+    await page.goto(f.origin + '/?automation&try=hub');
+    await page.waitForFunction(() => window.__HON_KIEM__?.app.complete, null, { timeout: 60000 });
+    await page.evaluate(() => {
+      const { app } = window.__HON_KIEM__;
+      app.start();
+      app.pause();
+      app.openSettings();
+    });
+    // Under the pointer the way back has a line of its own.
+    await page.locator('.hub-return').hover();
+    for (const [width, height] of sizes) {
+      await page.setViewportSize({ width, height });
+      await wait(500);
+      merge(lake, await collect(page, '.hub-page'));
+      await page.screenshot({ path: folder + '/lake-hub-' + width + '.jpg', quality: 88 });
     }
     await page.goto('about:blank');
     await context.close();
@@ -141,8 +165,9 @@ async function styles() {
   const extra = Object.entries(world).filter(([k]) => !(k in lake));
   writeFileSync(folder + '/styles.json', JSON.stringify({ lake, world, extra }, null, 1));
   for (const [k, v] of extra) console.log('only in the world: ' + k + ' · ' + v);
-  const foreign = extra.filter(([k]) => /^(font|corner|shadow|gradient) /.test(k));
-  assert.equal(foreign.length, 0, foreign.length + ' ways of drawing the lake game does not use');
+  const foreign = extra.map(([k]) => k).filter((k) => /^(font|corner|shadow|gradient) /.test(k));
+  const own = Object.values(strips).map((value) => 'gradient ' + value);
+  assert.deepEqual(foreign.sort(), own.sort(), 'The open world is drawn in ways the lake game does not use');
   console.log('Compared ' + Object.keys(lake).length + ' values of the lake game with ' + Object.keys(world).length);
 }
 
