@@ -36,7 +36,7 @@ it('knows every kind of event there is', () => {
   // The compiler asks for a new kind here, and the page would draw nothing for one that wire.ts does not list.
   const kinds: Record<Effect['type'], true> = {
     ...{ hit: true, heal: true, cast: true, parry: true, dash: true, soul: true, swing: true, fall: true, death: true, bolt: true },
-    ...{ rush: true, palm: true, ascend: true, pulse: true, fade: true, shield: true, broken: true },
+    ...{ rush: true, palm: true, ascend: true, pulse: true, fade: true, shield: true, broken: true, act: true },
   };
   const z = new Zone('shore', 'kinds'),
     f = new Interest().frame(z, z.join('p', freshHero('Trúc')), 9);

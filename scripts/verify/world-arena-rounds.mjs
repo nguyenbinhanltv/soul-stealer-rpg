@@ -203,9 +203,10 @@ const ways = {
     await round(1);
     await stir();
     await round(2);
-    // The server hears of it at once. Otherwise it would notice after ten seconds, when the short rounds are over.
-    await b.context.setOffline(true);
+    // The server hears of it at once. Without a word it would notice after fifteen seconds, and by the end of its patience
+    // the short rounds are over. So first the word, and then no network, half a second before the page tries again.
     await b.page.evaluate(() => window.__cut());
+    await b.context.setOffline(true);
     const cut = Date.now();
     await until(() => !a.frame.duel, 'patience', 45000);
     assert.ok(Date.now() - cut > 1000 * (patience - 1), 'Not waited for');

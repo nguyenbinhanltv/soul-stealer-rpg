@@ -166,6 +166,8 @@ const still = (tables) => {
   const quiet = (row) => JSON.stringify({ ...JSON.parse(row), tick: 0, at: '' });
   return { ...tables, world_gate: tables.world_gate.map(quiet), world_region: tables.world_region.map(quiet) };
 };
+/** Since when each feature is open. A release may bring new ones; those there were keep their day. */
+const sinceThen = (tables, was) => ({ ...tables, world_opening: tables.world_opening.filter((row) => was.world_opening.includes(row)) });
 /** The way there: a copy of what the released version has written, opened by this one, and then by the released one once
  * more. Nobody and nothing is lost on it, and only tables are added. */
 async function forward() {
@@ -183,13 +185,13 @@ async function forward() {
     const waiting = still(await snapshot(copy.connection));
     assert.deepEqual(towers.filter((k) => k in waiting), []);
     assert(!waiting.world_migration.some((row) => JSON.parse(row).version === 7));
-    same(waiting, was, own);
+    same(sinceThen(waiting, was), was, own);
     summary.waits = true;
   }
   server = await serve(copy, { features: 'all,account,tower' });
   await stop();
   const now = still(await snapshot(copy.connection));
-  same(now, was, own);
+  same(sinceThen(now, was), was, own);
   summary.version = [was, now].map((t) => Math.max(...t.world_migration.map((row) => JSON.parse(row).version)));
   summary.added = Object.keys(now).filter((k) => !(k in was));
   assert.deepEqual(await checkWallets(copy.connection), books);

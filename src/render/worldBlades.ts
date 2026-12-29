@@ -36,6 +36,9 @@ function blade(slot: number): BladeState {
   };
 }
 
+/** What takes a blade from his side: it is thrown, or rides on Kiếm Luân. */
+type Away = 'flight' | 'wheel';
+
 /** The arena's peacock formation, cloth and forged steel. Only the server can launch or upgrade a sword. */
 export class WorldBlades {
   private readonly forms: Forms;
@@ -48,7 +51,7 @@ export class WorldBlades {
   private readonly bearer = { x: 0, z: 0, yaw: 0, fold: 0, turn: 0, facing: 0 };
   private readonly wind = new Vector3();
   private readonly flying = new Map(
-    families.map((k) => [k, { active: false, at: new Vector3(), direction: new Vector3() }]),
+    families.map((k) => [k, { active: false, phase: 'flight' as Away, at: new Vector3(), direction: new Vector3() }]),
   );
   private fresh = true;
 
@@ -68,9 +71,10 @@ export class WorldBlades {
     this.fresh = true;
     for (const f of this.flying.values()) f.active = false;
   }
-  track(family: Family, at: Vector3, direction: Vector3) {
+  track(family: Family, at: Vector3, direction: Vector3, phase: Away = 'flight') {
     const f = this.flying.get(family)!;
     f.active = true;
+    f.phase = phase;
     f.at.copy(at);
     f.direction.copy(direction);
   }
@@ -110,14 +114,14 @@ export class WorldBlades {
       s.pdz = s.dz;
       s.proll = s.roll;
       if (f.active) {
-        s.phase = 'flight';
+        s.phase = f.phase;
         s.x = f.at.x;
         s.y = f.at.y;
         s.z = f.at.z;
         s.dx = f.direction.x;
         s.dy = f.direction.y;
         s.dz = f.direction.z;
-        s.roll += dt * 9;
+        if (f.phase === 'flight') s.roll += dt * 9;
       } else {
         const goal = placeIn('peacock', b, k, 2, time, this.goal);
         const returning = !reset && s.phase !== 'orbit' && Math.hypot(goal.x - s.x, goal.z - s.z) > 0.35;

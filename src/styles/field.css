@@ -230,9 +230,71 @@
 .field button[aria-pressed='true'] .hub-hex::before {
   background: var(--text);
 }
+.field button[data-lit='true'] .hub-hex {
+  color: rgb(var(--ink));
+  background: var(--text);
+}
+.field button[data-lit='true'] .hub-hex::before {
+  background: var(--text);
+}
 .field .hub-hex .icon {
   width: 55%;
   height: 55%;
+}
+/* What he gathers for a skill, round its button, clear of the neighbours. At rest the button is then no brighter than the others. */
+.field .hub-keys button:has(.gauge) {
+  margin-inline: 7px;
+}
+.field .hub-keys .gauge ~ .hub-hex[data-ready='false'] {
+  background: rgb(var(--paper) / 0.5);
+}
+/* Only a rest shines and is counted. One that lacks something else keeps still, and its sign steps back. */
+.field .hub-hex[data-lacks] {
+  background: rgb(var(--paper) / 0.5);
+}
+.field [data-lacks] .icon {
+  opacity: 0.5;
+}
+.gauge {
+  position: absolute;
+  overflow: visible;
+  fill: none;
+  pointer-events: none;
+}
+.hub-keys .gauge {
+  top: calc(var(--hex) * -0.16);
+  left: calc(var(--hex) * -0.146);
+  width: calc(var(--hex) * 1.292);
+  height: calc(var(--hex) * 1.47);
+}
+.touch .thumb .gauge {
+  top: -7%;
+  left: -5%;
+  width: 110%;
+  height: 114%;
+}
+.gauge__bed {
+  stroke: rgb(var(--ink) / 0.8);
+  stroke-width: 4;
+}
+.gauge__outer {
+  stroke: rgb(var(--paper) / 0.72);
+  stroke-width: 2.4;
+}
+.gauge__notch {
+  stroke: rgb(var(--paper));
+  stroke-width: 4.5;
+}
+.gauge__inner {
+  stroke: rgb(var(--soul));
+  stroke-width: 1.8;
+}
+.gauge[data-ready='true'] .gauge__outer {
+  stroke: rgb(var(--bright));
+}
+.gauge[data-calls='true'] .gauge__inner {
+  stroke-width: 3;
+  filter: drop-shadow(0 0 3px rgb(var(--soul)));
 }
 .field [data-ready='false'] .icon {
   opacity: 0.26;
@@ -636,6 +698,51 @@
 .field .touch .thumb[data-ready='false'] .thumb__disc {
   background: var(--text);
 }
+.field .touch .thumb[data-ready='false']:has(.gauge) .thumb__disc {
+  background: rgb(var(--paper) / 0.5);
+}
+.field .touch .thumb[data-lacks] .thumb__disc {
+  background: rgb(var(--paper) / 0.5);
+}
+/* The names of skills are long: a word to a line, or they would lie over the edges of the hexagon and over the rings. */
+.field .touch__buttons[data-named] .thumb__label {
+  z-index: var(--layer-hold);
+  width: min-content;
+  padding: 0;
+  background: none;
+  font-size: var(--type-1);
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  text-align: center;
+  white-space: normal;
+}
+/* The smallest keys, where `Returning` is the widest word. */
+@media (--side-tight) {
+  .field .touch__buttons[data-named] .thumb__label {
+    letter-spacing: -0.06em;
+  }
+}
+.field .touch__buttons[data-named] .thumb {
+  padding-bottom: calc(var(--thumb) * 0.07);
+}
+.field .touch__buttons[data-named] .thumb .icon {
+  width: calc(var(--thumb) * 0.34);
+  height: calc(var(--thumb) * 0.34);
+  min-height: 0;
+}
+.field .touch__buttons[data-named] .thumb .hub-cool {
+  top: 28%;
+  font-size: var(--type-4);
+}
+/* The same light as on the keys of a desk: this dash would be the cut, or this skill is worth it now. */
+.field .touch .thumb:is(.thumb--cuts, .thumb--turning, .thumb--lit) {
+  color: rgb(var(--ink));
+  text-shadow: none;
+}
+.field .touch .thumb:is(.thumb--cuts, .thumb--turning, .thumb--lit) .thumb__disc,
+.field .touch .thumb:is(.thumb--cuts, .thumb--turning, .thumb--lit) .thumb__disc::before {
+  background: var(--text);
+}
 .field .hub-key .key-hint {
   line-height: 1;
 }
@@ -653,4 +760,39 @@
   line-height: 1.2;
   padding: var(--space-1) 0;
   text-wrap: balance;
+}
+/* On a phone the party stands right below him, and the ground that is about to be hit reaches up behind his name. So there
+   a note takes the place of the name, and leaves what to do about him and his health where they are. */
+.field[data-touch='true'] .boss:has(> .notes) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.field[data-touch='true'] .boss:has(> .notes) > .hub-foe {
+  display: contents;
+}
+.field[data-touch='true'] .boss:has(> .notes) .boss__name {
+  grid-area: 1 / 1;
+  color: transparent;
+}
+.field[data-touch='true'] .boss:has(> .notes) .brush {
+  visibility: hidden;
+}
+.field[data-touch='true'] .boss:has(> .notes) .boss__line {
+  margin: 0;
+}
+.field[data-touch='true'] .hud:has(.boss) .boss > .notes {
+  position: static;
+  grid-area: 1 / 1;
+  place-self: end center;
+  z-index: 1;
+  transform: none;
+  width: max-content;
+  max-width: 44vw;
+}
+@media (orientation: portrait) {
+  /* A second line has room above. */
+  .field[data-touch='true'] .hud:has(.boss) .boss > .notes {
+    max-width: 100%;
+    margin-top: calc(-1 * var(--space-5));
+  }
 }

@@ -290,7 +290,9 @@ As soon as one of a pair has reached the level, its twin is always among the thr
 
 **Every browser has to play the same run.** Their maths differs in the last digit, so a file in `src/game` that uses `Math` begins with `import { Math } from './exact'`, and uses `Math.pow` instead of `**`. Nothing there may depend on the time, on `Math.random`, on what an earlier run left behind, or on the absolute `id` of something, which goes on counting from run to run: `numberOf` in `world.ts` gives its number within the run. `tests/exact.test.ts` and `tests/tape.test.ts` watch over this. The debug shortcuts (`sim.debug`) spoil the tape, so such a run never reaches the board.
 
-**Every version of the rules has a name**, the hash of `dist/rules.js`, which `pnpm build` makes from `src/game/replay.ts` (`scripts/rules.ts`). The server keeps the last versions on its volume (`server/shelf.ts`), so a run that began before a release still counts after it.
+**A new key goes above the old ones.** On the tape every key is a bit. The first ten are in the order of `nothing()` in `tape.ts`, and whatever came later stands in `LATER` and has the bits above them. So a tape from before says the same with the rules of today, and `tests/thrust.test.ts` holds two whole runs to what they came to before Xuyên Vân.
+
+**Every version of the rules has a name**, the hash of `dist/rules.js`, which `pnpm build` makes from `src/game/replay.ts` (`scripts/rules.ts`). The server keeps the last versions on its volume (`server/shelf.ts`), so a run that began before a release still counts after it. What a player keeps in his browser is another matter: an unfinished run, a replay and a file with his saves are taken only if `src/storage/compat.ts` knows the version that wrote them. A test fails as soon as the rules have another name, and `scripts/verify/rules-same.mjs` says whether old tapes still come to the same.
 
 `server/` runs as it is written, because Node strips the types itself. That is why its imports end in `.ts`, and why it uses no enums and no parameter properties. `vite` and `vite preview` mount the same handler (`vite.config.ts`). In production nginx passes `/api/` on to the container next door.
 
@@ -348,6 +350,14 @@ The blade wheel follows him like something heavy, and `LEASH` in `wheel.ts` keep
 
 Everything seen of it reads that state: the clip `issen` lasts as long as the action, `Stillness` turns the picture to ink while the sword is out (`uInk` in `post.ts`, which spares souls and danger), and `vfx/issen.ts` draws the slit of light over whoever is open, the line that leads there, and the cut. The ring round the slit burns down with the stagger.
 
+## Through the clouds
+
+Xuyên Vân is the third cut `thrust` at its full length, as a skill of its own (`thrust.ts`, `THRUST` in `config.ts`). The open world has its frames, its length and its width from there, and a weaker blow of its own (`pass` in `src/world/crafts/sword.ts`). Until `leaves` he draws the sword back, still turns after whom he has chosen, and can be stopped, which costs him half of the rest. From then on nothing stops him and nothing shields him: he goes `length` metres in a straight line, through everybody and never out of the pond, and `Player.thrust.met` keeps each of them from being struck twice. A dash may end it from `frees` on.
+
+`vfx/lunge.ts` draws it for both modes: the breath, the needle, the line across everybody he meets and the thin one where he has been. In the Tower the event tells where he is, in the open world the stages of `act` do (`worldSword.ts`).
+
+It has the key Q, and only with the switch `keys`. The native desktop build does not know it yet.
+
 ## One stroke, two halves
 
 `Severed` (`render/severed.ts`) reads the events in order and says of each death whether it was the edge of a blade that dealt it, along which heading and how steeply. The simulation knows nothing of it. Whoever wants to answer such a death keeps a reader of its own, as `actors/enemies.ts` and `vfx/severed.ts` do.
@@ -384,7 +394,7 @@ Both send the event `collide`, with `otherId` 0 for a lantern. Light and spray a
 
 `SimState.toll` is all there is to know: how much voice it has back (`charge`), and for how long it has been sounding (`age`, below zero when it is silent). The ring is `age` times `TOLL.speed`, and `vfx/toll.ts` draws the first swell at that radius. Each foe hears a toll once (`World.heard`). `EnemyState.tolled` counts down what still rings in its ears, and `defeat` adds a soul while it does.
 
-In `bell.glb` the bronze and the light in its words are two meshes round the point they hang from. The first texture coordinate of the light is its height on the bell, which is how `world/greatBell.ts` fills it. The swing is a pendulum of the view alone: the rules know nothing of it.
+In `bell.glb` the bronze and the light in its signs are two meshes round the point they hang from. The first texture coordinate of the light is its height on the bell, which is how `world/greatBell.ts` fills it. The swing is a pendulum of the view alone: the rules know nothing of it.
 
 ## The last stroke
 
@@ -434,7 +444,7 @@ Browsers send no events for a gamepad. `PadReader` (`engine/gamepad.ts`) asks fo
 
 - In a fight buttons become the same edges as keys. In a menu the stick sends arrow keys to the focused element and B sends Escape, so a screen that works with a keyboard works with a gamepad.
 - A button that closes a menu counts again only once it has been let go, and a menu that has just come up does not listen for a third of a second. Nobody dashes out of a pause, or into a new run.
-- `HudState.pad` says which gamepad is in hand, if any. `KeyHint` and `ControlList` then draw its buttons instead of keys, and the buttons on the glass go away. Any key or touch turns that back.
+- `HudState.pad` says which gamepad is in hand, if any. `KeyHint` and `ControlList` then draw its buttons instead of keys, and the buttons on the glass go away. Any key or touch turns that back. While a finger or a mouse button is down, and for a third of a second after it, the page is not told, because it would be laid out anew under the finger and another button would take the tap.
 - Select asks for the page that was open last, or in the open world for the second of two things on offer. On a page the shoulder buttons change its group, and Start closes it. The page and its groups are behind the switch `hub`.
 - The camera remembers its hardest shake (`takeJolt`), and the gamepad gets the same.
 

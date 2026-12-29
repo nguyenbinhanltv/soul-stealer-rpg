@@ -1,12 +1,26 @@
+# Compiles the desktop build's own code and holds it against the web, line by line. What needs no compiler (its screens,
+# texts, sounds and figures) is checked with every change, in image.yml.
 name: UE5 native core
 on:
   pull_request:
+    # Everything the compiled programs are held against. tests/workflows.test.ts follows the imports.
     paths:
       - 'unreal/**'
       - 'scripts/ue5/**'
-      - 'src/game/**'
+      - 'scripts/rules.ts'
+      - 'src/emblems.ts'
       - 'src/engine/**'
-      - 'docs/ue5/*.tape'
+      - 'src/flags.ts'
+      - 'src/game/**'
+      - 'src/render/*.ts'
+      - 'src/render/actors/**'
+      - 'src/render/vfx/**'
+      - 'src/slots.ts'
+      - 'src/storage/school.ts'
+      - 'server/shelf.ts'
+      - 'tests/bot.ts'
+      - 'tests/field.ts'
+      - 'docs/ue5/**'
       - '.github/workflows/ue5-native.yml'
   workflow_dispatch:
 
@@ -47,11 +61,6 @@ jobs:
         run: |
           python3 -m unittest discover -s scripts/ue5 -v
           python3 scripts/ue5/native.py
-      - if: runner.os == 'Linux'
-        name: Check offline desktop interface
-        run: |
-          pnpm exec tsc -p scripts/ue5/interface/tsconfig.json
-          node scripts/ue5/interface.mjs
       - if: runner.os == 'Linux'
         name: Android arm64 cross-link only
         run: python3 scripts/ue5/native.py --android

@@ -620,7 +620,7 @@ it('rejects invalid starts, season changes, truncated and extended ordinary reco
 
 async function loadScorer() {
   const { code, name } = await bundleRules();
-  assert.equal(name, reference.rules);
+  assert.equal(name, reference.rulesToday);
   const base = 'artifacts/ue5/u11';
   mkdirSync(base, { recursive: true });
   const dir = mkdtempSync(join(base, 'rules-')), file = join(dir, 'scorer.mjs');

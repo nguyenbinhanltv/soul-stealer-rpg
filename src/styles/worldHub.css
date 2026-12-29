@@ -393,6 +393,20 @@
 .world .hub-skills .hub-hex {
   --hex: clamp(46px, 7.4vh, 76px);
 }
+/* All the skills of a calling, in one row where there is room for it. */
+.world .hub-skills[data-many] {
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  width: min(100%, 1180px);
+}
+.world .hub-skills[data-many] b {
+  font-size: var(--type-5);
+}
+.world .hub-skills[data-many] ~ section p {
+  max-width: 44em;
+  text-align: center;
+}
 .world .hub-training section {
   display: flex;
   align-items: center;
@@ -865,6 +879,10 @@
   }
   .world .hub-skills {
     grid-template-columns: 1fr 1fr;
+  }
+  .world .hub-skills[data-many] {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-auto-flow: row;
   }
   .world .hub-skills button {
     gap: var(--space-3);

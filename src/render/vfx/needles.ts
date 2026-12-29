@@ -25,7 +25,7 @@ export interface Needle {
   power: number;
 }
 
-export function thrustNeedle(glints: Glints, marks: Marks, now: number, { x, y, z, facing, range, delay, travel, follow, tint, power }: Needle): void {
+export function thrustNeedle(glints: Pick<Glints, 'add'>, marks: Pick<Marks, 'add'>, now: number, { x, y, z, facing, range, delay, travel, follow, tint, power }: Needle): void {
   const dx = Math.sin(facing);
   const dz = Math.cos(facing);
   // What follows somebody is placed beside him.

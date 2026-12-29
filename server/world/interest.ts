@@ -2,6 +2,7 @@ import { current, type Hero } from '../../src/world/build';
 import { wornFinery } from '../../src/world/market';
 import { heritage } from '../../src/world/heritage';
 import { enabled } from '../../src/world/journey';
+import { ask, isAdept } from '../../src/world/crafts/rules';
 import { restsOf, type Zone } from '../../src/world/zone';
 import { huntView } from './autoHunt';
 import { animals, companionTip, grade, type AnimalRow } from '../../src/world/animals';
@@ -19,13 +20,14 @@ function lookFor(h: Hero) {
 }
 
 /** What a page of version 3 has to know about the slots of its fighter. */
-function skillsFor(zone: Zone, p: Fighter): Pick<Frame, 'rests' | 'refused' | 'rings'> {
+function skillsFor(zone: Zone, p: Fighter): Pick<Frame, 'rests' | 'refused' | 'rings' | 'craft'> {
   const { refused } = p,
     rings = zone.drawn(p.id).map((r) => r.id);
   return {
     rests: restsOf(p, zone.t),
     ...(refused && refused.until > zone.t && { refused: [refused.slot, refused.why] }),
     ...(rings.length && { rings }),
+    ...(isAdept(p) && { craft: ask('seen', zone, p) ?? {} }),
   };
 }
 
@@ -113,6 +115,9 @@ export class Interest {
           packed[8] = reaction.until;
         }
       }
+      // His own page knows it from `craft`, and goes on walking by the pose he is really in.
+      const pose = 'hero' in unit && unit !== p ? ask('pose', zone, unit) : undefined;
+      if (pose) [packed[7], packed[8]] = [pose.anim, pose.until];
       if (zone.spectators.has(unit.id)) packed[11] = 0;
       // What is worn stands at the end of a row, which gets shorter when it is put away.
       if (full || !old || old.length !== packed.length || packed.some((v, i) => v !== old[i])) {

@@ -184,7 +184,7 @@ async function lessons() {
   console.log('Lessons with real blows, thợ Lâm at his forge and the lantern OK');
 }
 /** Runs in the page. How much of the ring of the ward is really drawn, and what is wrong with it and with its line. An
- * array master sees hers on the ground, in the gold of the stone. */
+ * array master sees hers on the ground, in the cold blue of a player. */
 async function counted(ward) {
   const { world } = window.__HON_KIEM__,
     ground = world.canvas.domElement,
@@ -204,13 +204,13 @@ async function counted(ward) {
     const turn = (i / 32) * Math.PI * 2;
     return world.project({ x: ward.x + Math.sin(turn) * 0.55, z: ward.z + Math.cos(turn) * 0.55 }, 0.12);
   });
-  const gold = rim.filter(([x, y]) => {
+  const blue = rim.filter(([x, y]) => {
     const { data } = g.getImageData(Math.round(x * scale) - 3, Math.round(y * scale) - 3, 7, 7);
-    // Bright, and far more red than blue, which the wet stone and the water around it are not.
-    for (let i = 0; i < data.length; i += 4) if (data[i] > 170 && data[i] - data[i + 2] > 40) return true;
+    // Bright, and far more blue than red, which the wet stone and the water around it are not.
+    for (let i = 0; i < data.length; i += 4) if (data[i + 2] > 170 && data[i + 2] - data[i] > 40) return true;
     return false;
   }).length;
-  if (gold < 28) bad.push('only ' + gold + ' of 32 points of the ring are drawn');
+  if (blue < 28) bad.push('only ' + blue + ' of 32 points of the ring are drawn');
   const [xs, ys] = [0, 1].map((k) => rim.map((p) => p[k]));
   const ring = { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) };
   if (ring.right - ring.left < 24) bad.push('the ring is only ' + Math.round(ring.right - ring.left) + ' px wide');
@@ -241,7 +241,7 @@ async function counted(ward) {
     if (over(ring)) bad.push(name + ' covers the ring');
     if (over(said)) bad.push(name + ' covers the line');
   }
-  return { bad, line: line.textContent, ring: Math.round(ring.right - ring.left), gold };
+  return { bad, line: line.textContent, ring: Math.round(ring.right - ring.left), blue };
 }
 async function sizes() {
   const problems = [],

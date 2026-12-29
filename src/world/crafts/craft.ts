@@ -1,0 +1,26 @@
+/** What every calling has of its own, joined. Each has a table (sword.ts, fist.ts, seal.ts), which the page reads too, and rules for
+ * the region (swordRules.ts, fistRules.ts, sealRules.ts). Nothing in one of them knows of another calling. */
+import type { Slot } from '../../slots';
+import type { Calling } from '../callings';
+import type { Move } from '../frames';
+import type { Feature } from '../journey';
+import * as fist from './fist';
+import * as seal from './seal';
+import * as sword from './sword';
+
+/** Why a skill does nothing. `blades`: they are busy in the wheel. */
+export type Reason = 'rest' | 'far' | 'blades' | NonNullable<Move['needs']>;
+/** All that somebody may have, whatever he fights as. Without the feature of his calling he has none of it. */
+export type Own = ReturnType<typeof sword.fresh> & ReturnType<typeof fist.fresh> & ReturnType<typeof seal.fresh>;
+export const fresh = (): Own => ({ ...sword.fresh(), ...fist.fresh(), ...seal.fresh() });
+/** And what his page is told of it. That it is told anything means that he has all his skills. */
+export type Seen = Partial<sword.Seen & fist.Seen & seal.Seen>;
+/** `open`: somebody whose stance is broken is near enough. */
+export type Needs = { craft?: Own | Seen; open?: boolean };
+
+export const tables = { sword, fist, seal } as const;
+/** Behind this a calling has more than the one skill it has always had. */
+export const switchOf = { sword: 'skills_sword', fist: 'skills_fist', seal: 'skills_seal' } as const satisfies Record<Calling, Feature>;
+
+export const turnOf = (calling: Calling, slot: Slot, craft: Own | Seen): string | undefined => tables[calling].turn(slot, craft);
+export const lackOf = (calling: Calling, id: string, has: Needs): Reason | undefined => tables[calling].lacks(id, has);

@@ -19,6 +19,7 @@ export default areaLike<typeof english>()({
   dashTouch: names.dash,
   ride: 'Cưỡi kiếm: giữ phím lướt',
   rideTouch: `Giữ ${names.dash}`,
+  thrust: 'Xuyên Vân: đâm xuyên cả hàng quái',
   volley: 'Phóng và gọi phi kiếm về',
   volleyTouch: names.blade,
   mark: 'Chia mỗi kiếm một mục tiêu: giữ phím phóng',

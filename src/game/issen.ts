@@ -91,11 +91,11 @@ function wayPast({ x, z }: Player, prey: Enemy): { x: number; z: number } {
 }
 
 /** Whether a body stands in the way from one point to another, or close enough beside it. */
-function isInTheWay({ x, z, radius }: Enemy, fromX: number, fromZ: number, toX: number, toZ: number): boolean {
+export function isInTheWay({ x, z, radius }: Enemy, fromX: number, fromZ: number, toX: number, toZ: number, width: number = ISSEN.width): boolean {
   const dx = toX - fromX;
   const dz = toZ - fromZ;
   const t = clamp(((x - fromX) * dx + (z - fromZ) * dz) / Math.max(EPSILON, dx * dx + dz * dz), 0, 1);
-  return length(x - fromX - dx * t, z - fromZ - dz * t) - radius <= ISSEN.width;
+  return length(x - fromX - dx * t, z - fromZ - dz * t) - radius <= width;
 }
 
 /** A dash is about to begin. Returns whether it has become a cut instead. */

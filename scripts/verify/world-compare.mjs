@@ -1,6 +1,6 @@
 /** Three comparisons, which HK_PARTS picks from: `styles`, `released` and `fight`.
  * `styles` puts the lake game's menus and the open world's pages next to each other, and fails when a world page uses
- * a typeface, corner, shadow or gradient the lake game has not.
+ * a typeface, corner, shadow or gradient the lake game has not, or no longer uses one of its three `strips`.
  * `released` opens the same pages in this build and in the one that players run now, both without any of the new
  * features, and fails when anything but what is agreed below has changed. `fight` does the same for what is on the
  * screen in a fight, before a boss and after death. Writes picture pairs, and artifacts/world-compare/result.json.
@@ -13,7 +13,7 @@ import { resolve } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import { approved, launch, watched } from './world-browser.mjs';
 import { running, until } from './world-fixture.mjs';
-import { pack } from '../../src/world/protocol.ts';
+import { label, pack } from '../../src/world/protocol.ts';
 import { marks, offset, places } from '../../src/world/shore.ts';
 
 /** The smallest phone is left to the comparison of the two builds. */
@@ -44,13 +44,20 @@ const collect = (page, root) =>
         if (s.borderRadius !== '0px') note('corner', s.borderRadius, e);
         if (s.boxShadow !== 'none') note('shadow', s.boxShadow, e);
         if (s.backgroundImage.includes('gradient'))
-          note('gradient', s.backgroundImage.replace(/\s+/g, ' ').slice(0, 90), e);
+          note('gradient', s.backgroundImage.replace(/\s+/g, ' '), e);
         if (s.backgroundColor !== 'rgba(0, 0, 0, 0)') note('fill', s.backgroundColor, e);
       }
     return used;
   }, root);
 const merge = (into, from) => {
   for (const [k, v] of Object.entries(from)) into[k] ??= v;
+};
+/** What the hub of the open world writes on while he plays, where the tower has nothing of the kind: ink that fades out,
+ * so that no box stands in the picture (docs/mmorpg/hub-implementation.md). Everything else the two have to share. */
+const strips = {
+  'the name of the place': 'linear-gradient(90deg, rgba(0, 0, 0, 0), rgba(8, 9, 11, 0.88) 12%, rgba(8, 9, 11, 0.88) 88%, rgba(0, 0, 0, 0))',
+  'the goal under the map': 'linear-gradient(90deg, rgba(0, 0, 0, 0), rgba(8, 9, 11, 0.86) 12%)',
+  'what can be done here': 'linear-gradient(90deg, rgba(0, 0, 0, 0), rgba(8, 9, 11, 0.88) 13%, rgba(8, 9, 11, 0.88) 87%, rgba(0, 0, 0, 0))',
 };
 async function styles() {
   const f = await launch({ features: 'all' });
@@ -88,6 +95,23 @@ async function styles() {
         await page.screenshot({ path: folder + '/lake-' + name + '-' + width + '.jpg', quality: 88 });
       }
       await page.setViewportSize({ width: 844, height: 390 });
+    }
+    // The frame of the pages is one for all modes. The tower has it behind the switch `hub`.
+    await page.goto(f.origin + '/?automation&try=hub');
+    await page.waitForFunction(() => window.__HON_KIEM__?.app.complete, null, { timeout: 60000 });
+    await page.evaluate(() => {
+      const { app } = window.__HON_KIEM__;
+      app.start();
+      app.pause();
+      app.openSettings();
+    });
+    // Under the pointer the way back has a line of its own.
+    await page.locator('.hub-return').hover();
+    for (const [width, height] of sizes) {
+      await page.setViewportSize({ width, height });
+      await wait(500);
+      merge(lake, await collect(page, '.hub-page'));
+      await page.screenshot({ path: folder + '/lake-hub-' + width + '.jpg', quality: 88 });
     }
     await page.goto('about:blank');
     await context.close();
@@ -141,8 +165,9 @@ async function styles() {
   const extra = Object.entries(world).filter(([k]) => !(k in lake));
   writeFileSync(folder + '/styles.json', JSON.stringify({ lake, world, extra }, null, 1));
   for (const [k, v] of extra) console.log('only in the world: ' + k + ' · ' + v);
-  const foreign = extra.filter(([k]) => /^(font|corner|shadow|gradient) /.test(k));
-  assert.equal(foreign.length, 0, foreign.length + ' ways of drawing the lake game does not use');
+  const foreign = extra.map(([k]) => k).filter((k) => /^(font|corner|shadow|gradient) /.test(k));
+  const own = Object.values(strips).map((value) => 'gradient ' + value);
+  assert.deepEqual(foreign.sort(), own.sort(), 'The open world is drawn in ways the lake game does not use');
   console.log('Compared ' + Object.keys(lake).length + ' values of the lake game with ' + Object.keys(world).length);
 }
 
@@ -157,8 +182,9 @@ function released() {
     mkdirSync(dir, { recursive: true });
     // A later pnpm test must collect only this checkout's tests, not another copy under artifacts/.
     const files = ['archive', commit, '--', '.', ':!docs', ':!unreal', ':!tests', ':!*.test.*'];
-    execFileSync('tar', ['-x', '-C', dir], { input: execFileSync('git', files, { maxBuffer: 1 << 30 }) });
-    if (!existsSync(dir + '/node_modules')) symlinkSync(resolve('node_modules'), dir + '/node_modules');
+    // In the folder itself, because the tar of Git on Windows takes the letter of a drive for another machine.
+    execFileSync('tar', ['-x'], { cwd: dir, input: execFileSync('git', files, { maxBuffer: 1 << 30 }) });
+    if (!existsSync(dir + '/node_modules')) symlinkSync(resolve('node_modules'), dir + '/node_modules', 'junction');
     const run = (script, ...args) =>
       execFileSync(process.execPath, [script, ...args], {
         cwd: dir,
@@ -490,12 +516,9 @@ function combatTick(p) {
   });
 }
 
-async function compareHealth(p, look, sample) {
-  const { tick, actors } = sample.frame;
-  assert.equal(p.self.max, sample.max);
-  // Only this client's final two pictures are replays. No more input or
-  // gameplay on this page. Hold following server deltas until the tab closes.
-  await p.page.evaluate(() => new Promise((resolve) => {
+/** No more input or gameplay on this page. Hold following server deltas until the tab closes. */
+const hold = (p) =>
+  p.page.evaluate(() => new Promise((resolve) => {
     const view = window.__HON_KIEM__.world;
     const draw = view.draw;
     view.draw = function (link, ...args) {
@@ -508,6 +531,12 @@ async function compareHealth(p, look, sample) {
       return draw.call(this, link, ...args);
     };
   }));
+
+async function compareHealth(p, look, sample) {
+  const { tick, actors } = sample.frame;
+  assert.equal(p.self.max, sample.max);
+  // Only this client's final two pictures are replays.
+  await hold(p);
   const index = actors.findIndex(([id]) => id === sample.self.id);
   assert(index >= 0);
   for (const [name, hp] of [['fight', Math.floor(sample.max * 2 / 3)], ['fight-low', Math.floor(sample.max / 6)]]) {
@@ -516,16 +545,18 @@ async function compareHealth(p, look, sample) {
     await p.page.evaluate((m) => window.showCombat(m), frame);
     const state = { tick, hp, max: sample.max };
     await p.page.waitForFunction(({ hp, max }) => {
-      const bar = document.querySelector('.world .health');
-      return Number(bar?.querySelector('.health__now')?.textContent) === hp &&
-        Number(bar.querySelector('.health__max').textContent) === max &&
-        bar.classList.contains('health--low') === (hp < max * 0.3);
+      const vitals = document.querySelector('.world .vitals');
+      return vitals?.querySelector('.hub-health strong')?.textContent === hp + ' / ' + max &&
+        vitals.dataset.low === String(hp < max * 0.3);
     }, state);
     await look(name, () => p.page.evaluate((t) => window.atCombat(t), tick), state);
   }
   await p.context.close();
 }
 
+/** Which of the camp stands nearest to him, and that a blow is coming or has just landed, is chance in a live fight. */
+const common = [label.husk, label.brute, label.wisp];
+const passing = /^(Đòn sắp tới|Trúng đòn|−\d+ HP)$/;
 /** In a fight, before Thạch Vệ, at the gate, after death and back at the dock: what stands on the screen by then. */
 async function battles(label, options, samples) {
   const pages = new Map();
@@ -553,10 +584,15 @@ async function battles(label, options, samples) {
           document.activeElement?.blur();
           return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
         });
-        const seen = await inventory(p.page);
+        let seen;
+        await until(
+          async () => (seen = await inventory(p.page)) && (sample || !seen.some(({ text }) => passing.test(text))),
+          'He is struck without a pause',
+          20000,
+        );
         assert(await still(), label + ' · ' + name + ' was over before ' + width + 'x' + height);
         if (sample) {
-          assert.equal(await p.page.locator('.world .health__now').textContent(), String(sample.hp));
+          assert.equal(await p.page.locator('.world .vitals .hub-health strong').textContent(), sample.hp + ' / ' + sample.max);
           result.combat ??= {};
           result.combat[name + '-' + width] = sample;
         }
@@ -570,7 +606,7 @@ async function battles(label, options, samples) {
   const steady = ({ text, at, looks }) =>
     /^<.*(meter__(fill|trail))/.test(text)
       ? { text, at: [0, at[1], 0, at[3]], looks }
-      : { text: text.replace(/\d+(?:[.,]\d+)*/g, '#'), at, looks };
+      : { text: common.includes(text) ? 'a foe of the camp' : text.replace(/\d+(?:[.,]\d+)*/g, '#'), at, looks };
   const quiet = (p) =>
     until(async () => !(await p.page.locator('.world :is(.note, .rotate-tip)').count()), 'The notes never end', 12000);
   try {
@@ -593,8 +629,8 @@ async function battles(label, options, samples) {
         const frame = combatTick(p);
         if (!samples.has(touch)) samples.set(touch, { frame, self: { ...p.self }, max: p.self.max });
         await p.page.waitForFunction(() => {
-          const hp = Number(document.querySelector('.world .health__now')?.textContent);
-          return hp > 0 && hp < Number(document.querySelector('.world .health__max')?.textContent);
+          const [hp, max] = (document.querySelector('.world .vitals .hub-health strong')?.textContent ?? '').split(' / ').map(Number);
+          return hp > 0 && hp < max;
         });
         await until(() => p.frame.dead > 1, 'Nobody defeats him', 60000);
         await look('fallen', () => p.frame.dead > 1);
@@ -618,6 +654,8 @@ async function battles(label, options, samples) {
     await both[1].p.page.keyboard.press('KeyC');
     const boss = (p) => [...p.slots.values()].some((m) => m.kind === 'warden');
     await Promise.all(both.map(({ p }) => until(() => boss(p), 'Thạch Vệ does not come')));
+    // From here on the advice under his name and their health depend on whom he strikes first.
+    await Promise.all(both.map(({ p }) => hold(p)));
     await Promise.all(both.map(({ p, look }) => look('boss', () => boss(p) && !p.frame.dead)));
   } finally {
     await f.stop();

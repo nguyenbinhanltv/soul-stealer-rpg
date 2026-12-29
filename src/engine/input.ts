@@ -8,22 +8,25 @@ import type { Action } from './keys';
 const AXES = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] } as const;
 type Direction = keyof typeof AXES;
 /** The tower hears of its skills under the names they have in its rules, which a recorded run knows them by. */
-export type Edge = Exclude<Action | Command, Direction>;
+export type Edge = Exclude<Action | Command | 'thrust', Direction>;
 
 const isDirection = (work: Edge | Direction): work is Direction => work in AXES;
 
 /** What a command comes to. Nothing where its slot is empty. */
 function workOf(command: Command, ground: Ground): Edge | Direction | undefined {
   if (ground !== 'tower') return command;
+  if (command === 'q') return 'thrust';
   if (command === 'e') return 'volley';
   if (command === 'r') return 'wheel';
-  return command === 'q' || command === 'f' ? undefined : command;
+  return command === 'f' ? undefined : command;
 }
 const PAGES: ReadonlySet<Edge | Direction> = new Set<Command>(['book', 'map', 'party']);
 export type PageKey = 'book' | 'map' | 'party';
 
 /** Seconds a new menu does not listen to a gamepad. */
 const PAUSE = 0.35;
+/** Milliseconds after the last finger was lifted until the page may move. Its click, and a second tap by whoever is impatient, come sooner. */
+const SETTLES = 350;
 /** Seconds after which a button that is still down means the second of two offers. */
 const LONG = 0.4;
 
@@ -119,6 +122,11 @@ export class InputController {
   private pointerVolley = false;
   private readonly pad = new PadReader(browserPads);
   private device: PadBrand | null = null;
+  /** What the page has been told of it. */
+  private shown: PadBrand | null = null;
+  /** A finger or a mouse button is down on the page, or has only just been let go. */
+  private pressing = false;
+  private released: ReturnType<typeof setTimeout> | undefined;
   /** Buttons still down from a menu. They count again once they have been let go. */
   private readonly carried = new Set<PadButton>();
   /** Seconds since the menus took over. */
@@ -178,11 +186,23 @@ export class InputController {
       },
       options,
     );
-    window.addEventListener('blur', () => this.release(), options);
+    window.addEventListener(
+      'blur',
+      () => {
+        this.release();
+        this.letGo();
+      },
+      options,
+    );
     window.addEventListener(
       'pointerdown',
       (event) => {
         this.fingers = event.pointerType === 'touch';
+        // What a finger came down on hears of its end, also when it has left the page meanwhile, as the stick does when he
+        // falls. Nothing else does then, and as a pointer it may be gone long before, because the browser scrolls with it.
+        if (this.fingers) for (const type of ['touchend', 'touchcancel'] as const) event.target?.addEventListener(type, this.lifted);
+        clearTimeout(this.released);
+        this.pressing = true;
         this.turnTo(null);
       },
       options,
@@ -203,6 +223,8 @@ export class InputController {
     // On the window, and so after `press`: a button may be let go anywhere.
     const track = (event: PointerEvent) => {
       if (event.pointerType === 'touch') return;
+      // Behind the menu of a right click the browser swallows that the button went up. The next move tells it.
+      if (this.mouse && !event.buttons) this.letGo();
       this.mouse = event.buttons;
       if (!(event.buttons & LEFT)) this.pointerSlash = false;
       if (!(event.buttons & RIGHT)) this.pointerVolley = false;
@@ -327,9 +349,28 @@ export class InputController {
   }
 
   private turnTo(device: PadBrand | null): void {
-    if (device === this.device) return;
     this.device = device;
-    this.handlers.onDevice(device);
+    this.tell();
+  }
+
+  /** The page is laid out anew for each device. Whatever is being touched must not move meanwhile, or another button takes the tap. */
+  private tell(): void {
+    if (this.pressing || this.shown === this.device) return;
+    this.shown = this.device;
+    this.handlers.onDevice(this.device);
+  }
+
+  /** The same function every time, so that whatever is touched often listens only once. */
+  private readonly lifted = (event: Event): void => {
+    if (!(event as TouchEvent).touches.length && !this.abort.signal.aborted) this.letGo();
+  };
+
+  private letGo(): void {
+    clearTimeout(this.released);
+    this.released = setTimeout(() => {
+      this.pressing = false;
+      this.tell();
+    }, SETTLES);
   }
 
   /** On-screen stick, each axis -1..1 (z grows towards the viewer). */
@@ -407,6 +448,7 @@ export class InputController {
     input.formation = this.edges.has('formation');
     input.cycleTarget = this.edges.has('cycleTarget');
     input.toggleAuto = this.edges.has('toggleAuto');
+    input.thrust = this.edges.has('thrust');
     [this.edges, this.taken] = [this.taken, this.edges];
     this.edges.clear();
     return input;
@@ -429,6 +471,7 @@ export class InputController {
   }
 
   dispose(): void {
+    clearTimeout(this.released);
     this.abort.abort();
     this.release();
   }
