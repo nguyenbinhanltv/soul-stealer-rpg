@@ -138,6 +138,21 @@ it('hears both blows of a rush, and a fist where his own hands land', () => {
   const hit: Effect = { type: 'hit', x: 0, z: 0, amount: 3 };
   expect(callings.map((c) => worldCue(hit, false, c).sound)).toEqual(['cut', 'fist', 'cut']);
   expect([worldCue({ ...hit, hurt: true }, false, 'fist').sound, worldCue({ ...hit, remote: true }, false, 'fist').sound]).toEqual(['hurt', 'cut']);
+  // In a match a hit belongs to the one who takes it, so it says itself what struck him: nobody's fists cut there.
+  for (const calling of callings)
+    for (const press of [key.slash, key.cast]) {
+      const r = new Spar('m', [calling, 'seal'].map((c, i) => ({ id: 'ab'[i], name: '', blade: 'slash', calling: c as Calling, auto: false, session: true })), 0);
+      while (r.z.t < r.begins) r.step();
+      const [p, foe] = ['a', 'b'].map((id) => r.z.people.get(id)!),
+        hits = (who: typeof p) => r.z.effectsFor(who).filter((e) => e.type === 'hit').map((e) => worldCue(e, false, who.calling).sound);
+      Object.assign(foe, offset(p, p.face, 2.2));
+      for (let i = 0; i < 90 && foe.hp === foe.max; i++) {
+        r.z.events.length = 0;
+        for (const x of [p, foe]) Object.assign(x, { input: { ...neutral(), keys: x === p && !i ? press : 0 }, lastInput: r.z.t });
+        r.step();
+      }
+      expect([hits(p), hits(foe)], calling).toEqual([[calling === 'fist' ? 'fist' : 'cut'], ['hurt']]);
+    }
   // And the region says which one it is.
   const { p, z, mobs, tick } = field(fighter('fist'), ['brute', 0, 2]),
     said: (boolean | undefined)[] = [];

@@ -479,7 +479,8 @@ export class Zone {
       if (type === 'hit') e.hurt = true;
       if (type === 'hit' || type === 'parry') this.urgent.add(p.id);
     }
-    if ('calling' in p && p.calling && p.calling !== 'sword') e.by = p.calling as Calling;
+    // A hit belongs to the one who is struck, and he did not do it.
+    if (type !== 'hit' && 'calling' in p && p.calling && p.calling !== 'sword') e.by = p.calling as Calling;
     if (viewer) this.audience.set(e, viewer);
     this.events.push(e);
     return e;

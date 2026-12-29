@@ -24,7 +24,8 @@ function struck({ type, by = 'sword', amount = 1, chained }: Effect): Heard | un
 }
 
 /** What is heard of an event of the open world. The moves bring their own sounds, the rest are here. `own` is the calling of
- * whoever listens: his own fists land like fists. */
+ * whoever listens: his own fists land like fists. In a match the event says itself what has struck, for there the blow belongs
+ * to the one who takes it. */
 export function worldCue(e: Effect, preview = false, own?: Calling): Required<Pick<Cue, 'sound' | 'rate'>> {
   const move = struck(e);
   // Lightning cracks where wind and stone come down.
@@ -33,8 +34,8 @@ export function worldCue(e: Effect, preview = false, own?: Calling): Required<Pi
     case 'parry':
       return preview && e.evaded ? { sound: 'dodge', rate: 1 } : { sound: 'catch', rate: e.amount ? 2.55 : 2.05 };
     case 'hit':
-      if (e.remote) return { sound: 'cut', rate: 1 };
-      return { sound: e.hurt ? 'hurt' : own === 'fist' ? 'fist' : 'cut', rate: 1 };
+      if (e.hurt && !e.remote) return { sound: 'hurt', rate: 1 };
+      return { sound: (e.by ?? (e.remote ? undefined : own)) === 'fist' ? 'fist' : 'cut', rate: 1 };
     case 'heal':
       return { sound: 'gain', rate: 1 };
     case 'soul':
