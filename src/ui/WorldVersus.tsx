@@ -20,11 +20,11 @@ import type { AdventureProps } from './WorldAdventure';
 
 const tabs = ['Tỉ thí', 'Chiến bang', 'Kết quả'];
 type Chosen<T> = { value: T; onChange: (value: T) => void };
-export function BladeChoice({ hero, value, onChange }: Chosen<Family> & { hero: Hero }) {
+export function BladeChoice({ hero, label, value, onChange }: Chosen<Family> & { hero: Hero; label?: string }) {
   const say = voiceOf(hero);
   return (
     <Choice<Family>
-      label={say('Họ kiếm')}
+      label={label ?? say('Họ kiếm')}
       className="choice--words"
       options={families.map((family) => ({ value: family, name: say(familyName[family]), content: say(familyName[family]) }))}
       value={value}

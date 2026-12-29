@@ -37,7 +37,7 @@ function hooks() {
       /op: 'frame',/,
       'trace:{at:Number(process.hrtime.bigint()/1000n)/1000,hit:zone.traceHit,press:p.traceInput,lag:p.latency,pongs:p.tracePongs??0,guard:p.guard},',
     ],
-    ['/src/render/worldView.ts', /this\.effects\.receive\(frame\.events,\s*self\);/, 'window.combatTrace.note(frame);'],
+    ['/src/render/worldView.ts', /this\.effects\.receive\(frame\.events,[^;]*\);/, 'window.combatTrace.note(frame);'],
     ['/src/render/worldView.ts', /this\.drawFx\(dt\);/, 'window.combatTrace.draw(frame,local,link.actors);'],
   ];
   return {

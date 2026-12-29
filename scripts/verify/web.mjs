@@ -21,6 +21,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { chromium } from 'playwright';
 import { preview } from 'vite';
+import { orphaned, pressed } from './finger.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const { values } = parseArgs({
@@ -79,10 +80,16 @@ const address = (url, more = '') => {
   return new URL(tried ? `?automation&try=${tried}` : '?automation', url).href;
 };
 
+let visitors = 0;
 /** Opens the game on a page of its own, up to the title screen, with helpers to wait for, stop and photograph what happens. */
-/** `phone`: width and height of one that is touched, instead of a window. `tried`: switches to turn on besides those of `--try`. */
-async function open({ from = browser, url = base, dpr = Number(values.dpr ?? 1), phone = null, tried = '' } = {}) {
+/** `phone`: width and height of one that is touched, instead of a window. `tried`: switches to turn on besides those of `--try`.
+ * `name`: the part that is played, which every complaint of its page bears. */
+async function open({ from = browser, url = base, dpr = Number(values.dpr ?? 1), phone = null, tried = '', name = 'a second page' } = {}) {
+  const complain = (what) => problems.push(`${name}: ${what}`);
+  visitors++;
   const page = await from.newPage({
+    // Every page is somebody else to the board, which turns a single address away after two hundred runs in a quarter of an hour.
+    ...(!values.url && { extraHTTPHeaders: { 'x-real-ip': `10.0.${visitors >> 8}.${visitors & 255}` } }),
     viewport: { width: phone?.[0] ?? Number(values.width ?? VIEWPORT[0]), height: phone?.[1] ?? Number(values.height ?? VIEWPORT[1]) },
     deviceScaleFactor: dpr,
     ...(phone && { hasTouch: true, isMobile: true }),
@@ -95,11 +102,11 @@ async function open({ from = browser, url = base, dpr = Number(values.dpr ?? 1),
     if (/GPU stall due to ReadPixels/.test(text)) return;
     // Nor can software compile several shaders at once. three makes do without.
     if (values.software && /KHR_parallel_shader_compile/.test(text)) return;
-    problems.push(`console ${message.type()}: ${text.slice(0, 600)}`);
+    complain(`console ${message.type()}: ${text.slice(0, 600)}`);
   });
-  page.on('pageerror', (error) => problems.push(`page error: ${error.stack ?? error.message}`));
-  page.on('requestfailed', (request) => problems.push(`request failed: ${request.url()} (${request.failure()?.errorText})`));
-  page.on('response', (response) => response.status() >= 400 && problems.push(`HTTP ${response.status()}: ${response.url()}`));
+  page.on('pageerror', (error) => complain(`page error: ${error.stack ?? error.message}`));
+  page.on('requestfailed', (request) => complain(`request failed: ${request.url()} (${request.failure()?.errorText})`));
+  page.on('response', (response) => response.status() >= 400 && complain(`HTTP ${response.status()}: ${response.url()}`));
 
   /** Waits, inside the page and between frames, until `test(sim.state, api)` holds. */
   const until = (test, arg, timeout = 30_000) =>
@@ -1446,6 +1453,34 @@ async function playGamepad(game) {
   const shapes = await caps();
   check('a PlayStation gamepad shows its own shapes', ['Cross', 'Square', 'Circle', 'Triangle', 'R1', 'Options'].every((name) => shapes.includes(name)), shapes.join(' '));
   await dispose(game, 'the gamepad');
+
+  // --- A phone in a gamepad ------------------------------------------------------------------------------
+  for (const phone of [[844, 390], [390, 844]]) {
+    const { page, shoot } = await open({ phone });
+    await plugIn(page);
+    const lean = (x) => page.evaluate((x) => void (window.__PAD__.axes = [0, 0, x, 0]), x);
+    const found = {};
+    for (const [name, go] of Object.entries({
+      title: () => {},
+      settings: () => window.__HON_KIEM__.app.openSettings(),
+      pause: () => (window.__HON_KIEM__.app.toTitle(), window.__HON_KIEM__.app.start(), window.__HON_KIEM__.app.pause()),
+    })) {
+      await page.evaluate(go);
+      await page.waitForTimeout(1200);
+      found[name] = await pressed(page, '.menu:not([inert])', lean);
+      await shoot(`gamepad-finger-${name}-${phone[0]}`);
+    }
+    // His thumb is on the stick when the pause takes it away.
+    await page.evaluate(() => (window.__HON_KIEM__.app.toTitle(), window.__HON_KIEM__.app.start()));
+    await page.locator('.touch .stick').waitFor();
+    await page.waitForTimeout(600);
+    const back = await orphaned(page, '.touch .stick', () => page.evaluate(() => window.__HON_KIEM__.app.pause()), lean);
+    await shoot(`gamepad-finger-gone-${phone[0]}`);
+    check(`the gamepad gets its layout back when the control under a finger has gone at ${phone.join('x')}`, back);
+    await page.close();
+    const all = Object.values(found);
+    check(`nothing moves under a finger that takes over from the gamepad at ${phone.join('x')}`, all.every(({ count, moved }) => count > 2 && !moved.length) && found.title.changed > 0, JSON.stringify(found));
+  }
 }
 
 /** What the fight leaves on the stone, and how it wears away. */
@@ -3851,7 +3886,7 @@ async function playToll(game) {
   });
   await until(() => window.__TOLL__.some(({ type }) => type === 'tollReady'));
   await page.waitForTimeout(200);
-  check('its words fill from the lip up as its voice comes back', Math.abs(half.fill - 0.5) < 0.05 && (await bell()).fill === 1, `${(half.fill * 100).toFixed(0)}% at half`);
+  check('its signs fill from the lip up as its voice comes back', Math.abs(half.fill - 0.5) < 0.05 && (await bell()).fill === 1, `${(half.fill * 100).toFixed(0)}% at half`);
   await dispose(game, 'the great bell');
 }
 
@@ -5957,7 +5992,7 @@ async function part(name, play, { beside, ...options } = {}) {
   let game = null;
   const from = Date.now();
   try {
-    const both = await Promise.all([open(options), beside && open({ ...options, url: beside })]);
+    const both = await Promise.all([open({ ...options, name }), beside && open({ ...options, name, url: beside })]);
     game = both[0];
     await play(...both);
   } catch (error) {
