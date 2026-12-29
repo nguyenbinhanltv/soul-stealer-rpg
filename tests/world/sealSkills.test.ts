@@ -87,6 +87,23 @@ it('needs a circle that stands, within reach, and says what is missing without a
   }
 });
 
+it('does not make a circle beat once more that is only waiting for the skill', () => {
+  for (const [keys, move] of [[q, shift], [r, great], [f, opened]] as const) {
+    const g = drawn(['brute', 0, 5]),
+      { ring, z } = g;
+    g.craft.charge = full;
+    g.run(ring.next - z.t + (array.beats - 1) * HZ - 5);
+    const had = lost(g.mob);
+    expect(ring.beat).toBe(array.beats);
+    // Its last second is over in five frames, and it stays for as long as she needs.
+    g.run(move.startup, keys);
+    expect([z.rings.length, ring.beat, lost(g.mob)]).toEqual([1, array.beats, had]);
+    g.hurt();
+    g.run(2);
+    if (keys !== q) expect([z.rings.length, lost(g.mob)]).toEqual([0, had]);
+  }
+});
+
 describe('Di Trận', () => {
   const s = stages.shift;
   it('changes places with her circle, which burns on where she stood for as long as it would have', () => {

@@ -917,7 +917,8 @@ export class Zone {
         this.lift(r);
         continue;
       }
-      if (r.next !== this.t) continue;
+      // One without any beats left only waits for the skill that holds it.
+      if (r.next !== this.t || r.beat === r.beats) continue;
       const inside = this.targets(p, r.radius, r);
       for (const { family, power } of r.systems) {
         // Whole points add up to the same sum, however many beats it is spread over.
