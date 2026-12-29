@@ -277,7 +277,7 @@ export function WorldHeritage({ hero: h, self, frame: f, send, track, open, busy
                     {modes[v.mode]} · {(v.ticks / 60).toFixed(1)} giây · Trúng {v.hits} đòn
                   </p>
                   <p>
-                    Bộ {v.set + 1} · {voiceOf(h)(v.pair.map((k) => familyName[k]).join(' và '))} ·{' '}
+                    Bộ {v.set + 1} · {v.pair.map((k) => voiceOf(h)(familyName[k])).join(' và ')} ·{' '}
                     {endings[v.lamp - 1] ?? 'Chưa kết truyện'}
                   </p>
                 </div>

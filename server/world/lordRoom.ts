@@ -1,8 +1,10 @@
-import { nextBlow, shown, strikes, tips, touches, type LordKind, type LordView, type Plate, type Stroke, type Tip } from '../../src/world/lords';
+import { nextBlow, shown, strikes, touches, type LordKind, type LordView, type Plate, type Stroke, type Tip } from '../../src/world/lords';
 import type { Fighter, Hit } from '../../src/world/hits';
 import type { Heavy } from '../../src/world/moves';
 import { HZ } from '../../src/world/protocol';
+import { lordSaid } from '../../src/world/relics';
 import type { RunView, Ticket } from '../../src/world/runs';
+import { say, textOf } from '../../src/world/say';
 import type { Point } from '../../src/world/shore';
 import type { Mob } from '../../src/world/zone';
 import { idle, living } from './effort';
@@ -164,14 +166,17 @@ export abstract class LordRoom extends Trial {
   }
   view(id?: string): RunView {
     const { ticket, lord } = this,
-      tip = this.tipOf(id);
+      hint = say(`lords.${this.tipOf(id)}`),
+      name = lordSaid(this.fight);
     return {
       kind: ticket.kind,
       boss: this.boss,
       step: ticket.step,
-      hint: tips[tip],
+      hint: textOf(hint),
       seconds: Math.ceil(Math.max(0, this.deadline - this.zone.t) / HZ),
       marks: [],
+      // His shadows as well, so that no name gives him away.
+      said: { hint: [hint], foes: Object.fromEntries([...this.zone.mobs.keys()].map((id) => [id, name])) },
       shield: !!lord.away,
       alive: this.standing.length,
       lord: {
@@ -180,7 +185,6 @@ export abstract class LordRoom extends Trial {
         since: this.since,
         until: this.until,
         strokes: this.strokes,
-        tip,
         ...(lord.away && { away: true }),
         ...(this.roused && { roused: true }),
       },

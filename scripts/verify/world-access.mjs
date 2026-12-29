@@ -160,7 +160,7 @@ const parts = {
       ),
     );
     assert.deepEqual(rows['Di chuyển'].slice(0, 4), ['T', 'A', 'S', 'D']);
-    const first = ['Chém và đỡ', 'Lướt', 'Bản đồ', 'Tự chém'].map((name) => rows[name][0]);
+    const first = ['Chém và đỡ', 'Lướt', 'Bản đồ', 'Tự đánh'].map((name) => rows[name][0]);
     assert.deepEqual(first, ['H', 'G', 'Z', 'E']);
     await wait(450);
     await p.shot('access-controls-1100');

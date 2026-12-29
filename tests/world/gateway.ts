@@ -9,6 +9,7 @@ import { initial, type LocationState, type Positions, type Receipt, type WorldSt
 import { freshHero, type Hero } from '../../src/world/build';
 import { features, unlock, type Feature } from '../../src/world/journey';
 import { HZ, key, type Frame, type Input, type Reply } from '../../src/world/protocol';
+import { textOf } from '../../src/world/say';
 import { battleReceipt, type ArenaView, type FriendsView, type Match } from '../../src/world/versus';
 import type { Settlement } from '../../src/world/zone';
 import { decodeFrame } from '../../src/world/wire';
@@ -54,7 +55,7 @@ export async function world({ limit = 4, rooms = 2, hold = false } = {}) {
         matches.push(match);
         for (const { id } of match.members) {
           const h = structuredClone(heroes.get(id)!);
-          const message = battleReceipt(h, id, match, Date.now());
+          const message = textOf(battleReceipt(h, id, match, Date.now()));
           h.version++;
           heroes.set(id, h);
           rows.push({ id, hero: h, message });

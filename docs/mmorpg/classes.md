@@ -152,13 +152,14 @@ Mỗi lớp có tệp riêng, tệp chung chỉ nối chúng lại. Làm chiêu 
 
 ## Lời theo lớp
 
-[`src/world/voice.ts`](../../src/world/voice.ts) đổi lời chung sang lời của từng lớp: chém thành đấm, Kiếm phổ thành Quyền phổ, Nguyệt Đao thành Liên Kình. Tên cảnh giới cũng đổi ở đây. Võ phu dùng mười tên võ cảnh cũ. Kiếm Sĩ và Trận sư dùng tên Luyện khí:
+Mỗi lớp có câu riêng trong từ điển, đặt cạnh câu chung: `cut` là *Chém*, `cut_fist` là *Đấm*, `cut_seal` là *Vẽ phù*. Phần lớn nằm ở [`src/i18n/vi/craft.ts`](../../src/i18n/vi/craft.ts), tên vật và cảnh giới ở [`things.ts`](../../src/i18n/vi/things.ts), kèm bản tiếng Anh. [`src/world/voice.ts`](../../src/world/voice.ts) tìm **cả câu**, không thay từng chữ bên trong, nên tên người chơi có chữ *Kiếm* vẫn giữ nguyên. Võ phu dùng mười tên võ cảnh cũ. Kiếm Sĩ và Trận sư dùng tên Luyện khí:
 
 Cảm Khí, Dẫn Khí, Khai Khiếu, Tụ Nguyên, Ngưng Phách, Ngự Vật, Chiếu Tâm, Hợp Cảnh, Chân Nhân, Quy Nguyên.
 
 - **Khi cờ tắt:** mọi lời giữ nguyên như trước.
 - **Trong tổ đội:** mỗi người hiện lớp và số cảnh, ví dụ "Võ phu · Cảnh III", vì hai đường tu gọi cùng một cảnh bằng hai tên.
-- **Viết lời mới:** cứ viết cho kiếm sĩ, rồi thêm một hàng vào bảng nếu có từ chưa đổi. Lời truyện không đi qua bảng này.
+- **Viết lời mới:** viết câu chung cho Kiếm Sĩ, rồi thêm câu `_fist` và `_seal` ở cả hai ngôn ngữ nếu có chữ của kiếm. Câu ghép từ nhiều phần thì đổi từng phần trước khi ghép. `tests/world/voicePages.test.ts` mở mọi trang bằng Võ phu và Trận sư, còn sót chữ của kiếm thì báo lỗi. Lời truyện giữ nguyên cho cả ba lớp.
+- **Gọi người chơi:** mọi trang dùng *nhân vật*, dù cờ bật hay tắt. *Kiếm Sĩ* chỉ còn là tên lớp.
 
 ## Model Võ phu
 

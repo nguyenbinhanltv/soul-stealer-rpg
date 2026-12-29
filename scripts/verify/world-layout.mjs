@@ -91,13 +91,13 @@ try {
   for (const [width, height] of sizes) {
     await page.setViewportSize({ width, height });
     await check(width + '-hud', hud);
-    const auto = page.getByRole('button', { name: 'Tự chém', exact: true });
+    const auto = page.getByRole('button', { name: 'Tự đánh', exact: true });
     assert.equal((await auto.innerText()).trim(), 'Auto');
     if (width === 320) {
       for (const enabled of [false, true]) {
         await auto.tap();
         await until(() => player.frame.auto === enabled, 'Auto-slash did not switch');
-        await page.getByRole('button', { name: 'Tự chém', pressed: enabled }).waitFor({ timeout: 3000 });
+        await page.getByRole('button', { name: 'Tự đánh', pressed: enabled }).waitFor({ timeout: 3000 });
       }
     }
     await page.locator('.quick [aria-label="Bản đồ"]').tap();

@@ -1,12 +1,13 @@
 /** Hunts in a room of their own, for one to four fighters: three places, a turn on the way to the last of them and a lord
  * at the end. Everything about one comes from its number, which the server draws, so the page can tell it from the number
  * as well. The hunt that goes on by itself is another thing and lives in expedition.ts. */
-import { animals, stable } from './animals';
-import type { Area, Hero } from './build';
-import { doors, profile, realms, xpText } from './progression';
+import { animals } from './animals';
+import { ashSaid, type Area, type Hero } from './build';
+import { doors, profile, realms } from './progression';
 import type { Ground, Rune } from './runs';
+import { brings, joined, numbered, say, thing, type Saying } from './say';
 import { camps, constrain, lakePlaces, places, winterCamps, type Point } from './shore';
-import { add, stock, type Material } from './workshop';
+import { add, type Material } from './workshop';
 
 /** `rank` counts the realms from nought. */
 export const grades = [
@@ -176,15 +177,15 @@ export function barrier(h: Hero, grade: Grade): Barrier | undefined {
   const xp = realms[rank][1];
   return { rank, lack: Math.max(0, xp - h.xp), door: doors.find((d, i) => i >= h.journey!.book.passed && d.xp <= xp) };
 }
-export function refusal(h: Hero, grade: Grade) {
-  if (!h.journey?.active || !h.journey.features.includes('hunts') || !h.journey.hunts) return 'Chưa mở ải săn';
+const gradeSaid = (grade: Grade) => say(`hunts.grade${grade}`);
+export function refusal(h: Hero, grade: Grade): Saying | undefined {
+  if (!h.journey?.active || !h.journey.features.includes('hunts') || !h.journey.hunts) return say('refusals.huntsClosed');
   const b = barrier(h, grade);
-  if (!b) return '';
-  const ways = [
-    b.lack && 'thêm ' + xpText(b.lack) + ' tu vi',
-    b.door && 'qua ải ' + b.door.name + ' tại bia đá',
-  ].filter(Boolean);
-  return 'Ải ' + grades[grade].name + ' mở từ ' + realms[b.rank][0] + ' · Cần ' + ways.join(', ');
+  if (!b) return;
+  const where = { grade: gradeSaid(grade), realm: numbered('realm', b.rank + 1) };
+  if (!b.door) return say('refusals.huntNeedsXp', { ...where, xp: b.lack });
+  const door = thing(b.door.id);
+  return b.lack ? say('refusals.huntNeedsBoth', { ...where, xp: b.lack, door }) : say('refusals.huntNeedsDoor', { ...where, door });
 }
 
 /** Tu vi and ash of each stage. The first ones pay less than their time, so nobody gains by leaving early. Set with
@@ -220,30 +221,33 @@ function gather(h: Hero, book: HuntBook, grade: Grade): Material[] {
 
 /** The door closing behind a party, or with `stage` a stage it has cleared. */
 export type HuntPart = Omit<Trace, 'cleared'> & { members: string[]; stage?: number; earned?: string[] };
-export function hunted(h: Hero, e: HuntPart) {
+export function hunted(h: Hero, e: HuntPart): Saying[] {
   const book = h.journey?.hunts;
-  if (!book) return '';
-  const name = 'Ải săn ' + grades[e.grade].name;
+  if (!book) return [];
+  const grade = gradeSaid(e.grade);
   if (e.stage === undefined) {
     book.last = { id: e.id, grade: e.grade, number: e.number, cleared: 0 };
-    return name + ' · Lên đường';
+    return [say('receipts.huntLeaves', { grade })];
   }
   // A stage may be written after the door of the next hunt has closed.
   if (book.last?.id === e.id) book.last.cleared = Math.max(book.last.cleared, e.stage + 1);
   const { xp, ash } = spoils(e.grade, e.stage),
-    said = [name + ' ' + (e.stage + 1) + '/' + stages];
+    said = [say('receipts.huntStage', { grade, step: e.stage + 1, all: stages }), say('receipts.gain', { xp }), ashSaid(ash)];
   h.xp += xp;
   h.ash += ash;
-  said.push('+' + xp + ' tu vi', '+' + ash + ' tro');
-  if (e.stage < lordStage) return said.join(' · ');
+  if (e.stage < lordStage) return said;
   const found = gather(h, book, e.grade),
     barn = animals(h);
   book.won[e.grade]++;
   if (barn?.pet) {
     barn.trips[barn.pet]++;
-    said.push(stable[barn.pet] + ' +1 chuyến');
+    said.push(say('receipts.trips', { pet: thing(barn.pet) }));
   }
-  return [...said, ...found.map((id) => stock[id] + ' +1 khóa'), 'Hạ ' + lords[planOf(e.number, e.grade).lord]].join(' · ');
+  return joined(
+    said,
+    found.map((good) => brings(say('receipts.boundGood', { good: thing(good) }), { [good]: 1 })),
+    say('receipts.huntLord', { lord: say(`hunts.${planOf(e.number, e.grade).lord}`) }),
+  );
 }
 
 export type HuntView = {
@@ -272,5 +276,5 @@ export const placeOf = (stage: number) => (stage > turnStage ? stage - 1 : stage
 /** How many hunts one process carries at once, unless WORLD_HUNT_LIMIT says otherwise. A fifth of what
  * scripts/verify/world-hunt-load.mjs got into one, because the server is slower and the shore has to go on beside them. */
 export const huntLimit = 12;
-export const crowded = 'Các ải săn đều đang có người · Thử lại sau ít phút';
-export const huntPrompt = (grade: Grade) => 'Ải săn ' + grades[grade].name + ' · Mở trang Ải săn để xác nhận';
+export const crowded = say('refusals.huntsFull');
+export const huntPrompt = (grade: Grade) => say('tidings.huntReady', { grade: gradeSaid(grade) });

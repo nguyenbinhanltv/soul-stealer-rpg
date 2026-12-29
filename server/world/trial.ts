@@ -13,6 +13,7 @@ import {
   type RunView,
   type Ticket,
 } from '../../src/world/runs';
+import { say } from '../../src/world/say';
 import { distance, offset, toward, type Point } from '../../src/world/shore';
 import { Zone, type Challenge, type Mob } from '../../src/world/zone';
 import { Effort, living } from './effort';
@@ -145,9 +146,9 @@ export abstract class Trial implements Challenge, Room {
     };
   }
   farewell(id: string, how: Ending) {
-    if (how === 'left' || this.paid.includes(id)) return '';
-    const why = { late: 'Hết giờ', fallen: 'Cả đội đã gục', won: 'Chưa đủ công' }[how];
-    return why + ' · ' + again(this.ticket, this.guests.includes(id));
+    if (how === 'left' || this.paid.includes(id)) return [];
+    const why = ({ late: 'tidings.runLate', fallen: 'tidings.runFallen', won: 'receipts.notEnough' } as const)[how];
+    return [say(why), again(this.ticket, this.guests.includes(id))];
   }
   earned() {
     return this.effort.earned(this.ticket.members);

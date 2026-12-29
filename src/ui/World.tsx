@@ -55,10 +55,12 @@ import { remaining, useArms } from './WorldRivals';
 import { WorldGate } from './WorldGate';
 import { forPin, Forge, gateText, localActions, MapPanel, Party, type Team } from './WorldPanels';
 import { forms as lessons } from '../world/teaching';
+import { callingOf } from '../world/callings';
 import { enabled } from '../world/journey';
 import { hasStature, profile, reached } from '../world/progression';
 import { waitingSouls } from '../world/relics';
-import { voiceOf } from '../world/voice';
+import { joined, listed, readSaid, say, textOf, type Word } from '../world/say';
+import { kept, useWords, wordFrame, wordsNow } from './words';
 import { chapters, WorldAdventure, type Page } from './WorldAdventure';
 import { WorldJournal } from './WorldJournal';
 import { HuntMap, huntOf, huntProgress, huntTask, lordTip, outingPage } from './WorldHunts';
@@ -139,7 +141,7 @@ const dashReady = (f: Frame, self: Pose) =>
   Math.max(0, 1 - dashIn(f, self) / (f.duel ? terms : frameData[self.calling ?? 'sword']).dash.cooldown);
 function fieldHint(state?: Extract<Frame['warden'], { count: number }>) {
   if (state && !state.joined) return wardenStatus(state);
-  if (state?.move) return state.move === 'fan' ? 'Quét rộng · Lướt ra sau' : attacks.ring.tip;
+  if (state?.move) return state.move === 'fan' ? 'Quét rộng · Lướt ra sau' : textOf(say(attacks.ring.tip));
   if (state?.opening) return 'Sơ hở · Đánh trả';
   if (state?.phase) return state.untouched ? 'Chưa trúng · Đỡ hoặc lướt' : 'Đỡ hoặc lướt ra sau';
   return state?.untouched ? 'Chưa trúng đòn · Đỡ hoặc lướt' : 'Đỡ nhát quét hoặc lướt ra sau lưng';
@@ -167,7 +169,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
   const [lost, graphics] = useState(false);
   const [status, setStatus] = useState(''),
     [notice, tell] = useState<Said>(),
-    [blocked, block] = useState('');
+    [blocked, block] = useState<Word>('');
   const [pinned, setPin] = useState<{ area: Area; id: string }>(),
     [team, setTeam] = useState<Team>();
   const tabOf = useRef<(page: Panel) => string | undefined>(() => undefined);
@@ -208,7 +210,12 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
   useKeyboardInset();
   useEffect(() => {
     let disposed = false;
-    const toast = (text: string, weight: number) => notes.current!.add(voiceOf(app.current?.link.hero)(text), weight);
+    const read = (said: Word) => wordsNow(app.current?.link.hero)(said);
+    const toast = (said: Word, weight: number) => {
+      const text = read(said);
+      notes.current!.add(text, weight);
+      return text;
+    };
     const engine = new WorldApp(
       host.current!,
       (m) => {
@@ -229,7 +236,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
           setFights(m.view);
         }
         if (m.op === 'friends') setFriends(m.view);
-        if (m.op === 'blocked') block(m.message);
+        if (m.op === 'blocked') block(kept(m.message, m.said));
         if (m.op === 'welcome') {
           injuryRef.current = undefined;
           focusId.current = undefined;
@@ -242,9 +249,10 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
           block('');
           // Whoever still chooses a calling plays without a server, and with somebody who is not kept.
           if (m.epoch) first.current ??= begin(m.me, m.hero, Date.now());
-          if (m.receipt) toast('Lần lưu gần nhất · ' + m.receipt, LOOT);
+          const said = readSaid(m.said);
+          if (m.receipt) toast(said ? joined(say('tidings.lastKept'), said) : 'Lần lưu gần nhất · ' + m.receipt, LOOT);
         }
-        if (m.op === 'hero') toast(m.message, asked ? SAVED : LOOT);
+        if (m.op === 'hero') toast(kept(m.message, m.said), asked ? SAVED : LOOT);
         if (m.op === 'hero' || (m.op === 'welcome' && m.epoch)) {
           const mark = reached(known.current, m.hero),
             lord = wonBetween(known.current, m.hero),
@@ -254,12 +262,12 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
           known.current = m.hero;
           if (mark) toast(mark, SAVED);
         }
-        if (m.op === 'notice') toast(m.message, m.refused ? REFUSED : SAVED);
+        if (m.op === 'notice') toast(kept(m.message, m.said), m.refused ? REFUSED : SAVED);
         if (m.op === 'team') {
           setTeam(m);
           if (m.ping) {
-            setPing(m.ping);
-            toast(m.ping.text, PARTY);
+            const { text, said } = m.ping;
+            setPing({ ...m.ping, text: toast(kept(text, said && [said]), PARTY) });
             clearTimeout(signalTimer.current);
             signalTimer.current = window.setTimeout(() => setPing(undefined), 12000);
           } else
@@ -268,6 +276,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
             );
         }
         if (m.op === 'frame') {
+          wordFrame(m, read);
           // Whoever leaves the arena has ended the search himself.
           if (!m.arena) seeking.current.on = false;
           const { actors, me } = engine.link;
@@ -354,8 +363,8 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
   const last = apart ? (fights?.last?.home ? undefined : fights?.last) : ended,
     result = duel || last?.id === read ? undefined : last;
   useLayoutEffect(() => {
-    if (hunt) for (const text of [huntPrompt(hunt.grade), crowded]) notes.current!.dismiss(voiceOf(hero)(text));
-    else if (frame?.areaPreview && run && run.kind !== 'hunt') notes.current!.dismiss(voiceOf(hero)(readyPrompt(run.kind)));
+    if (hunt) for (const said of [huntPrompt(hunt.grade), crowded]) notes.current!.dismiss(v(said));
+    else if (frame?.areaPreview && run && run.kind !== 'hunt') notes.current!.dismiss(v(readyPrompt(run.kind)));
     if (run || duel || practice) leave();
     // Who has asked whom is settled.
     if (apart && duel) notes.current!.clear();
@@ -493,7 +502,9 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
   /** A shadow is named on this page, in its language. */
   const called = (a: Pose) => {
     const match = apart && duel ? fights?.match : undefined;
-    return match?.shade && a.id !== self?.id ? nameIn(t, match, match.sides[1]) : a.name;
+    if (match?.shade && a.id !== self?.id) return nameIn(t, match, match.sides[1]);
+    const guards = run?.kind !== 'hunt' && run?.said?.foes[a.id];
+    return guards ? v(kept(a.name, [guards])) : a.name;
   };
   /** Between two rounds in the arena, when another set can be chosen. */
   const pausing = apart && !!duel?.count && (duel.round ?? 1) > 1;
@@ -551,7 +562,9 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
     if (!stale && menu && hall) game?.link.action('hall:read');
   }, [stale]);
   useFocusWhen(!menu && !result && !!fields, root);
-  const v = voiceOf(hero),
+  /** The same fighter plays in another tab, and this one can take over. */
+  const elsewhere = typeof blocked === 'string' ? blocked.includes('tab') : listed(blocked)[0].code === 'gate.otherTab';
+  const v = useWords(hero),
     calling = self?.calling ?? 'sword';
   const [blow] = BLOWS[calling];
   const craft = frame && craftOf(frame);
@@ -677,7 +690,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
       return (
         <>
           <p>{t('worldSettings.shared')}</p>
-          <SettingsPage mode="world" game={game} touch={touch} preview={!!frame.areaPreview} sound={game.level} reset={() => game.resetSettings()} say={v} />
+          <SettingsPage mode="world" game={game} touch={touch} preview={!!frame.areaPreview} sound={game.level} reset={() => game.resetSettings()} calling={enabled(hero, 'classes') ? callingOf(hero) : undefined} />
         </>
       );
     if (page === 'arena') return <WorldArena {...fields} view={fights} friends={friends} arms={arms} bring={bring} />;
@@ -898,13 +911,13 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
           </div>
         ) : blocked ? (
           <Sheet title="Bến Đèn" touch={touch}>
-            <p>{blocked}</p>
-            {!blocked.includes('tab') && (
+            <p>{v(blocked)}</p>
+            {!elsewhere && (
               <Button primary onClick={() => location.assign(location.pathname + '?world')}>
                 Vào lại
               </Button>
             )}
-            {blocked.includes('tab') && (
+            {elsewhere && (
               <Button
                 primary
                 onClick={() => {
@@ -974,7 +987,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
                     hint={flags.keys && !touch && !apart && <ActionHint action="map" />}
                     place={
                       practice
-                        ? v(practice.scene?.title ?? lessons[practice.step])
+                        ? practice.scene?.title ?? v(lessons[practice.step])
                         : apart
                           ? t('glossary.arena')
                           : duel
@@ -1064,10 +1077,10 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
                         </button>
                       )
                     )}
-                    <p className="rank__goal">
+                    <p className="rank__goal" data-scene={!!practice?.scene}>
                       {practice?.demo || practice?.scene
                         ? practice.scene
-                          ? v(practice.scene.hint)
+                          ? practice.scene.hint
                           : (practice.by ?? 'Thầy Giang') + ' đang diễn'
                         : practice
                           ? practice.response
@@ -1142,7 +1155,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
                       : hunt
                         ? lordTip(t, hunt)
                       : run && run.kind !== 'hunt'
-                        ? v(run.lord ? t(`lords.${run.lord.tip}`) : run.hint)
+                        ? run.hint
                         : guardian.kind !== 'warden'
                           ? null
                           : fieldHint(challenge)

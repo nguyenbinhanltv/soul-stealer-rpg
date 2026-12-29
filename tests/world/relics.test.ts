@@ -55,6 +55,7 @@ import { add, work } from '../../src/world/workshop';
 import { equip, Zone, type Mob } from '../../src/world/zone';
 import { isolated } from './isolated';
 import { stage as setUp } from './stage';
+import { spoken } from './spoken';
 
 const before = features.filter((f) => f !== 'relics');
 const forge = { ...places.forge, area: 'shore' as const };
@@ -117,7 +118,7 @@ it('opens nothing and changes no number, page or blow while the feature is off, 
       const { before: a, after: b } = previewCraft(h, 'sun');
       expect(card(a, b)).not.toMatch(/Mất|Áo/);
       h.quests.push('warden');
-      expect(passage(h, 'a', win('kiln', 0))).toMatch(/Đã lưu ải 2$/);
+      expect(spoken(passage(h, 'a', win('kiln', 0)))).toMatch(/Đã lưu ải 2$/);
     }
   }
 });
@@ -134,7 +135,7 @@ it('lets one person alone pick the whole first set, on either way of hunting and
   for (let i = 0; i < forestNeed + 5; i++) kill(i % 6);
   expect(h.journey!.relics!.forest).toBe(forestNeed);
   expect(picks(h)).toBe(1);
-  expect(applyRelic(h, 'take:leaf')).toBe('Đã nhận và mặc Áo Lá Trúc');
+  expect(spoken(applyRelic(h, 'take:leaf'))).toBe('Đã nhận và mặc Áo Lá Trúc');
   expect([picks(h), wornRelics(h)]).toEqual([0, { robe: 'leaf', jade: undefined }]);
   expect(() => applyRelic(h, 'take:cloud')).toThrow('Chưa có lượt chọn');
   // Two lamps stand in for the gate, for whoever has nobody to break it with.
@@ -159,15 +160,15 @@ it('lets one person alone pick the whole first set, on either way of hunting and
 it('gives the treasure and the soul of a lord with the first victory and never again, also to a helper', () => {
   const h = hero();
   h.quests.push('warden');
-  expect(passage(h, 'a', win('kiln', 0))).toBe(
+  expect(spoken(passage(h, 'a', win('kiln', 0)))).toBe(
     'Thợ giữ than · +20 tu vi · +5 tro · Đã lưu ải 2 · Nhận Áo Giữ Than và Hồn Thợ giữ than',
   );
   expect([owned(h), waitingSouls(h)]).toEqual([['ember'], [0]]);
-  expect(passage(h, 'a', win('kiln', 0))).not.toContain('Nhận');
-  expect(passage(h, 'a', win('kiln', 1, 'a', ['a']))).toContain('Đã giúp đồng đội · Nhận Áo Bóng Lò và Hồn Bóng lò');
+  expect(spoken(passage(h, 'a', win('kiln', 0)))).not.toContain('Nhận');
+  expect(spoken(passage(h, 'a', win('kiln', 1, 'a', ['a'])))).toContain('Đã giúp đồng đội · Nhận Áo Bóng Lò và Hồn Bóng lò');
   // Whoever did too little gets nothing, and so does nobody for a fight that was lost.
   h.quests.push('kiln');
-  expect(passage(h, 'a', { ...win('palace', 0), earned: [] })).toContain('Chưa đủ công');
+  expect(spoken(passage(h, 'a', { ...win('palace', 0), earned: [] }))).toContain('Chưa đủ công');
   passage(h, 'a', { ...win('palace', 0), won: false });
   expect(h.journey!.relics!.won).toEqual([0, 1]);
   // Opening the book again and again finds the same.
@@ -215,7 +216,7 @@ it('takes a soul in once, anywhere out of a fight, for one percent of health eac
     const h = rich(calling),
       { max, power, poise, tempo } = resolveHero(h);
     for (let lord = 0; lord < lords; lord++) {
-      expect(journeyCommand(h, far, 'relic:soul:' + lord, 0)).toBe('Đã hấp thụ ' + soulName(lord) + ' · +1% HP tối đa');
+      expect(spoken(journeyCommand(h, far, 'relic:soul:' + lord, 0))).toBe('Đã hấp thụ ' + soulName(lord) + ' · +1% HP tối đa');
       expect(resolveHero(h)).toMatchObject({ max: Math.round(max * (1 + (lord + 1) / 100)), power, poise, tempo });
       expect(() => journeyCommand(h, far, 'relic:soul:' + lord, 0)).toThrow('Đã hấp thụ hồn này');
     }
@@ -265,7 +266,7 @@ it('changes robe and jade only at the forge, set by set, and brings them along t
   const h = rich();
   h.xp = 6000;
   expect(() => journeyCommand(h, far, 'relic:wear:ember', 0)).toThrow('Trở về lò rèn');
-  expect(journeyCommand(h, forge, 'relic:wear:ember', 0)).toBe('Đang dùng Áo Giữ Than');
+  expect(spoken(journeyCommand(h, forge, 'relic:wear:ember', 0))).toBe('Đang dùng Áo Giữ Than');
   journeyCommand(h, forge, 'relic:wear:bell', 0);
   craft(h, 'preset-1');
   expect(wornRelics(h)).toEqual({});
@@ -696,13 +697,13 @@ it('tells whoever may pick a piece, once with the deed and at the forge until it
   const h = hero();
   h.quests.push('bamboo', 'warden');
   const said = grant(h, { kind: 'gate', source: randomUUID() }, () => 0.9);
-  expect(said).toContain(' · Được chọn một áo hoặc ngọc');
-  expect(grant(h, { kind: 'gate', source: randomUUID() }, () => 0.9)).not.toContain('Được chọn');
+  expect(spoken(said)).toContain(' · Được chọn một áo hoặc ngọc');
+  expect(spoken(grant(h, { kind: 'gate', source: randomUUID() }, () => 0.9))).not.toContain('Được chọn');
   const at = (tab: string) => page(Forge, h, { tab, setTab() {} });
   expect(at('Trang bị')).toContain('|Áo và ngọc · 1 món đang chờ bạn.|');
   applyRelic(h, 'take:leaf');
   expect(at('Trang bị')).not.toContain('đang chờ bạn');
-  expect(passage(h, 'a', win('kiln', 1))).toMatch(/Hoàn tất .* · Được chọn một áo hoặc ngọc$/);
+  expect(spoken(passage(h, 'a', win('kiln', 1)))).toMatch(/Hoàn tất .* · Được chọn một áo hoặc ngọc$/);
   // Both the pick of the dungeon and the soul of its lord wait now.
   expect(at('Kiếm kỹ')).toContain('|Áo và ngọc · 2 món đang chờ bạn.|');
 });

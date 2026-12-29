@@ -8,6 +8,7 @@ import { Zone } from '../../src/world/zone';
 import { campStatus, direction, hunt, nextRecipe, progressHint, quest } from '../../src/world/route';
 import { boarding, boardingRadius, camps, distance, lakePlaces, marks, places, origin, pt } from '../../src/world/shore';
 import { HZ, type Reply, type Signal } from '../../src/world/protocol';
+import { spoken } from './spoken';
 
 function trip() {
   const h = freshHero('Liễu');
@@ -149,7 +150,7 @@ it('separates the checkpoint from the decorative lantern recipe and charges exac
     return event?.op === 'notice' ? event.message : '';
   }
   expect(use('lantern')).toContain('lò rèn');
-  expect(use('shrine')).toContain('bia');
+  expect(spoken(use('shrine'))).toContain('bia');
   expect(h.ash).toBe(300);
   Object.assign(region.zone.people.get('a')!, places.forge);
   use('lantern');

@@ -8,16 +8,18 @@ import { checkWallets } from './world-audit.mjs';
 import { exportFixture, importFixture } from './world-restore-fixture.mjs';
 
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
-/** Build the version players run now, to show that it can still open what this version writes. */
-function released() {
+/** Build the version players run now, to show that it can still open what this version writes. HK_RELEASES names others,
+ * with commas between them, to take the way there and back with each. */
+function released(name) {
   let commit;
   try {
-    commit = running(git);
+    commit = name ? git('rev-parse', name) : running(git);
     // The clone of CI holds only what it was asked for, and after a rollback nobody could name this commit before.
     if (git('rev-parse', '--is-shallow-repository') === 'true')
       git('fetch', '--no-tags', '--depth', '1', 'origin', commit);
     git('cat-file', '-e', commit + '^{commit}');
-  } catch {
+  } catch (e) {
+    if (name) throw e;
     return;
   }
   const dir = resolve('artifacts/released', commit),
@@ -33,7 +35,8 @@ function released() {
   }
   return { commit, main };
 }
-const baseline = released();
+const baseline = released(),
+  others = (process.env.HK_RELEASES ?? '').split(',').filter(Boolean).map(released);
 if (process.env.CI) assert(baseline, 'The released version was not fetched');
 const snapshot = async (db) => {
   const tables = (
@@ -157,9 +160,13 @@ async function carry() {
   dump.fill(0);
   return other;
 }
+/** A column that a release adds to the rows of another one holds nothing in them. Nobody pays for it at the start either:
+ * the rows are not written anew. */
+const filled = (lines) =>
+  lines.map((line) => JSON.stringify(Object.fromEntries(Object.entries(JSON.parse(line)).filter(([, v]) => v !== null)))).sort();
 const same = (now, was, but = []) => {
   for (const [k, v] of Object.entries(was))
-    if (!but.includes(k)) assert.ok(JSON.stringify(now[k]) === JSON.stringify(v), 'Changed records in ' + k);
+    if (!but.includes(k)) assert.ok(JSON.stringify(filled(now[k])) === JSON.stringify(filled(v)), 'Changed records in ' + k);
 };
 /** The world goes on while a server is open, and every stop writes down when that was. The state itself has to stay. */
 const still = (tables) => {
@@ -168,14 +175,43 @@ const still = (tables) => {
 };
 /** Since when each feature is open. A release may bring new ones; those there were keep their day. */
 const sinceThen = (tables, was) => ({ ...tables, world_opening: tables.world_opening.filter((row) => was.world_opening.includes(row)) });
+/** Where the rows of the journal lie. A row that was written anew has moved. */
+const lying = async (db) => (await db.query('select ctid::text as at from world_receipt order by character_id,revision')).rows.map((r) => r.at);
+const receiptsOf = async (db) => {
+  const { rows } = await db.query("select source,message,to_jsonb(r)->'detail' as detail from world_receipt r where source like 'hall/%' order by revision");
+  return rows.map((r) => r.message + (r.detail ? ' (data)' : ''));
+};
+/** Releases from before the codes write a sentence alone. */
+const coded = (commit) => {
+  try {
+    git('cat-file', '-e', commit + ':src/world/say.ts');
+    return true;
+  } catch {
+    return false;
+  }
+};
+let trades = 0;
+/** One listing put up or taken back by whichever release `path` names. */
+async function trade(db, player, path, cmd) {
+  server = await serve(db, { path, features: 'all' });
+  const actor = await server.connect(player),
+    free = actor.hero.journey.bench.supply.ore.free;
+  const { rows } = await db.connection.query("select state#>>'{exchange,sales,0,id}' as id from world_hall");
+  actor.act('hall:market:' + (cmd ?? 'cancel:' + rows[0].id), 'forward-' + ++trades);
+  await until(() => actor.hero.journey.bench.supply.ore.free !== free || actor.message, 'order not committed');
+  assert.notEqual(actor.hero.journey.bench.supply.ore.free, free, actor.message);
+  actor.ws.close();
+  await stop();
+}
 /** The way there: a copy of what the released version has written, opened by this one, and then by the released one once
  * more. Nobody and nothing is lost on it, and only tables are added. */
-async function forward() {
+async function forward({ commit, main }) {
   source = await temporaryDatabase();
-  await seed(baseline.main);
+  const player = await seed(main);
   const was = still(await snapshot(source.connection));
   const books = await checkWallets(source.connection);
   copy = await carry();
+  const lay = await lying(copy.connection);
   // What a start writes down by itself.
   const own = ['world_migration', 'world_audit'];
   // As long as accounts are closed a release alone does not take the step to the Tower. It waits for a backup.
@@ -184,7 +220,8 @@ async function forward() {
     await stop();
     const waiting = still(await snapshot(copy.connection));
     assert.deepEqual(towers.filter((k) => k in waiting), []);
-    assert(!waiting.world_migration.some((row) => JSON.parse(row).version === 7));
+    const versions = waiting.world_migration.map((row) => JSON.parse(row).version);
+    assert(!versions.includes(7) && versions.includes(8));
     same(sinceThen(waiting, was), was, own);
     summary.waits = true;
   }
@@ -192,20 +229,32 @@ async function forward() {
   await stop();
   const now = still(await snapshot(copy.connection));
   same(sinceThen(now, was), was, own);
-  summary.version = [was, now].map((t) => Math.max(...t.world_migration.map((row) => JSON.parse(row).version)));
-  summary.added = Object.keys(now).filter((k) => !(k in was));
+  assert.deepEqual(await lying(copy.connection), lay, 'The journal was written anew');
+  const way = { version: [was, now].map((t) => Math.max(...t.world_migration.map((row) => JSON.parse(row).version))) };
+  way.added = Object.keys(now).filter((k) => !(k in was));
   assert.deepEqual(await checkWallets(copy.connection), books);
-  server = await serve(copy, { path: baseline.main, features: 'all' });
+  server = await serve(copy, { path: main, features: 'all' });
   await stop();
   same(still(await snapshot(copy.connection)), now, own);
   assert.deepEqual(await checkWallets(copy.connection), books);
+  // Both releases write into the same journal, one after the other. Each reads what the other one left. This one always
+  // keeps the data beside the sentence. The released one does as well, unless it is from before the codes.
+  await trade(copy, player);
+  await trade(copy, player, main, 'sell:bid:ore:1:20');
+  await trade(copy, player);
+  way.journal = await receiptsOf(copy.connection);
+  const [kept, returned] = ['Đã giữ lô trong 24 giờ' + (coded(commit) ? ' (data)' : ''), 'Đã hoàn lô hàng (data)'];
+  assert.deepEqual(way.journal, [kept, returned, kept, returned]);
+  const mixed = await checkWallets(copy.connection);
+  assert.deepEqual([mixed.unbalanced, mixed.wrongReceipts, mixed.difference], [false, 0, 0]);
+  (summary.forward ??= {})[commit.slice(0, 7)] = JSON.stringify(way);
   await copy.dispose();
   copy = undefined;
 }
 try {
   const [mode, file, expected] = process.argv.slice(2);
   assert(!mode || mode === '--from-fixture' || mode === '--export-fixture', 'Unknown recovery mode');
-  if (baseline && !mode) await forward();
+  if (!mode) for (const release of [baseline, ...others]) if (release) await forward(release);
   const startSource = performance.now();
   source = await temporaryDatabase();
   const imported = mode === '--from-fixture';

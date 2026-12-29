@@ -1,4 +1,4 @@
-import { voiceOf } from '../world/voice';
+import { useWords } from './words';
 import { useEffect, useState } from 'react';
 import { serverNow } from '../net/world';
 import type { Say } from '../i18n';
@@ -62,7 +62,7 @@ const prize = (kind: Dungeon, step: number, hard: boolean) => {
 };
 const clock = (s: number) => (s < 60 ? s + ' giây' : Math.floor(s / 60) + ' phút ' + (s % 60) + ' giây');
 export function WorldRuns({ hero: h, frame: f, self, track, send, open, near, busy }: AdventureProps) {
-  const v = voiceOf(h),
+  const v = useWords(h),
     t = useT('world');
   const b = h.journey!.runs!,
     run = f.run?.kind === 'hunt' ? undefined : f.run,
@@ -90,7 +90,7 @@ export function WorldRuns({ hero: h, frame: f, self, track, send, open, near, bu
         <p className="settings__label">
           {nameOf(t, fightAt(run.kind, run.step))} · {run.alive} người còn đứng
         </p>
-        <p>{run.lord ? t(`lords.${run.lord.tip}`) : run.hint}</p>
+        <p>{run.hint}</p>
         <Omen fight={fightAt(run.kind, run.step)} t={t} />
         {run.role && (
           <p>
@@ -218,7 +218,7 @@ export function WorldRuns({ hero: h, frame: f, self, track, send, open, near, bu
         </p>
       )}
       {need ? (
-        <p className="world-unmet">{isLord(kind) ? t(`lords.${kind}Entry`) : need} để mở cửa.</p>
+        <p className="world-unmet">{v(need)} để mở cửa.</p>
       ) : f.area !== 'shore' || distance(self, origin) >= 18 ? (
         <>
           <p className="world-unmet">Tập hợp tại Bến Đèn.</p>

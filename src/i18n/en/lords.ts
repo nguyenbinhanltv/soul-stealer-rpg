@@ -1,5 +1,5 @@
-/** The lords of the Tower who hold a dungeon each in the open world. In Vietnamese everything here is what the server says
- * too, from src/world/{runs,lords}.ts (tests/world/lords.test.ts). */
+/** The lords of the Tower who hold a dungeon each in the open world: what is told of them on the page, and what the server
+ * says while one fights them (tests/world/lords.test.ts). */
 import { area } from '../phrase';
 
 export default area({

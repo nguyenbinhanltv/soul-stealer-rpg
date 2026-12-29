@@ -27,6 +27,8 @@ import { HZ, key, neutral, type Frame } from '../../src/world/protocol';
 import { localActions } from '../../src/ui/WorldPanels';
 import { Region, type RegionEvent } from '../../server/world/region';
 import { initial } from '../../server/world/store';
+import { textOf } from '../../src/world/say';
+import { spoken } from './spoken';
 /** Without callings every specialty is open to every fighter. */
 const shared = features.filter((f) => f !== 'classes');
 const dummy = { ...places.dummy, area: 'shore' as const },
@@ -336,7 +338,7 @@ it('takes away one art alone, with its ward and its window, and keeps what was l
       // The page says why. It can be put away, but nothing can be learnt or chosen for it.
       const go = (s: string, at = forge) => journeyCommand(now, at, 'art:' + s, 0);
       if (!works) {
-        expect(reason(now, art, 'slash')).toBe('Môn này đang tạm nghỉ');
+        expect(spoken(reason(now, art, 'slash'))).toBe('Môn này đang tạm nghỉ');
         for (const [s, at] of [
           ['set:' + art + ':0', forge],
           ['save:' + art + ':0', dummy],
@@ -717,7 +719,7 @@ function steer(h: Hero, prepare: (w: ReturnType<typeof clearing>) => void = () =
 it('lends an art to the set for a trial, and saves it only after one real use on the road', () => {
   const { h, b, go } = learnt();
   expect(proven(b, 'body')).toBe(false);
-  expect(go('set:body:0')).toBe('Mang Tá Lực đi thử · Bộ 1');
+  expect(spoken(go('set:body:0'))).toBe('Mang Tá Lực đi thử · Bộ 1');
   // The release before this one finds an empty slot, which it can read and play.
   expect(b.kits).toEqual([0, 1, 2].map(() => ({ art: 'none', alternate: false })));
   expect([tried(h), equippedArt(h)?.art]).toEqual(['body', 'body']);
@@ -730,19 +732,19 @@ it('lends an art to the set for a trial, and saves it only after one real use on
     [shown, ...more] = uses(z);
   expect(shown).toMatchObject({ id: 'u', art: 'body', used: true });
   expect(more).toEqual([]);
-  expect(applyShown(h, shown)).toBe('Đã dùng Tá Lực ngoài đường · Về lò để lưu vào bộ');
+  expect(spoken(applyShown(h, shown))).toBe('Đã dùng Tá Lực ngoài đường · Về lò để lưu vào bộ');
   expect(b.used).toEqual(['body']);
   expect(wantsShown(h, shown)).toBe(false);
   expect(uses(steer(h).z)).toEqual([]);
   // It stays with him until it is saved, and any choice for this set ends the trial.
   expect(equippedArt(h)?.art).toBe('body');
-  expect(go('set:body:0')).toBe('Tá Lực · Bộ 1');
+  expect(spoken(go('set:body:0'))).toBe('Tá Lực · Bộ 1');
   expect(b.kits[0].art).toBe('body');
   expect(b.trial).toBeUndefined();
   go('set:none:0');
   go('set:body:0');
   expect(b.kits[0].art).toBe('body');
-  expect(go('set:ward:0')).toContain('đi thử');
+  expect(spoken(go('set:ward:0'))).toContain('đi thử');
   expect([b.kits[0].art, equippedArt(h)?.art]).toEqual(['body', 'ward']);
   go('set:none:0');
   expect([b.kits[0].art, b.trial, equippedArt(h)]).toEqual(['none', undefined, undefined]);
@@ -841,7 +843,7 @@ it('counts the use of whoever the art belongs to, by the way he fights', () => {
   expect(tried(h)).toBe('body');
 });
 it('takes every calling from the last lesson to a saved art by a road of its own', () => {
-  const own: Record<Calling, [Art, (h: Hero, go: (s: string) => string) => Zone]> = {
+  const own: Record<Calling, [Art, (h: Hero, go: (s: string) => unknown) => Zone]> = {
     // The answer after a dodge comes with the bond, so the hunt with that family is what it asks for.
     sword: [
       'breath',
@@ -883,7 +885,7 @@ it('takes every calling from the last lesson to a saved art by a road of its own
     expect(proven(b, art), calling).toBe(false);
     if (art !== 'breath') go('set:' + art + ':0');
     expect(b.kits[0].art, calling).toBe('none');
-    for (const shown of uses(road(h, go))) expect(applyShown(h, shown)).toContain('ngoài đường');
+    for (const shown of uses(road(h, go))) expect(textOf(applyShown(h, shown))).toContain('ngoài đường');
     // The breath counts no use of its own.
     expect(b.used, calling).toEqual(art === 'breath' ? [] : [art]);
     if (art !== 'breath') go('set:' + art + ':0');

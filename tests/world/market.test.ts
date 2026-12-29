@@ -17,6 +17,7 @@ import { initial, type WorldStore } from '../../server/world/store';
 import { Hall, newHall, type Person, type HallRequest } from '../../server/world/hall';
 import { balance, verifyMarket, emptyMarket, auditMarket, Books } from '../../server/world/exchange';
 import { isolated } from './isolated';
+import { spoken } from './spoken';
 function fixture(values = [20, 160, 0]) {
   const ids = ['a', 'b', 'c'],
     data = newHall(),
@@ -244,7 +245,7 @@ it('binds an invited player to a trade only once they accept it', () => {
   expect(() => action('c', 'trade:start:b')).toThrow('đang trao đổi');
   // Not answering costs nothing, not even a line that pushes a receipt out of the book.
   advance(90000);
-  expect(action('b', 'trade:cancel:' + x.deals[0].id)).toBe('Lời mời trao đổi đã khép');
+  expect(spoken(action('b', 'trade:cancel:' + x.deals[0].id))).toBe('Lời mời trao đổi đã khép');
   expect(wallet('a').deal).toBeUndefined();
   expect([wallet('a').history, wallet('b').history]).toEqual([[], []]);
   action('a', 'trade:start:b');

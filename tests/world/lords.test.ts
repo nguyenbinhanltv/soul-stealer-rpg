@@ -8,11 +8,12 @@ import { Interest } from '../../server/world/interest';
 import { LordRoom, type Doorway, type Script } from '../../server/world/lordRoom';
 import { Region, type RegionEvent } from '../../server/world/region';
 import { initial } from '../../server/world/store';
+import { speakers } from '../../src/i18n';
 import english from '../../src/i18n/en/lords';
 import vietnamese from '../../src/i18n/vi/lords';
 import { freshHero, strength } from '../../src/world/build';
 import { callings, type Calling } from '../../src/world/callings';
-import { court, rooted, doorsOf, duties, expeditions, fights, omens, passage, perils, type Ground, type Passage, type Ticket } from '../../src/world/runs';
+import { allowed, court, rooted, doorsOf, duties, expeditions, fights, omens, passage, perils, type Dungeon, type Ground, type Passage, type Ticket } from '../../src/world/runs';
 import type { Fighter } from '../../src/world/hits';
 import { features, unlock } from '../../src/world/journey';
 import {
@@ -23,7 +24,6 @@ import {
   nextBlow,
   strikes,
   thick,
-  tips,
   touches,
   type LordKind,
   type LordView,
@@ -31,12 +31,14 @@ import {
   type Stroke,
 } from '../../src/world/lords';
 import { HZ, key, slotKeys, type Frame } from '../../src/world/protocol';
-import { applyRelic, lordNumber, lordsOf, treasureOf } from '../../src/world/relics';
+import { applyRelic, lordNumber, lordsOf, relics, treasureOf } from '../../src/world/relics';
+import { readSaid, textOf } from '../../src/world/say';
 import { distance, offset, origin, toward, type Point } from '../../src/world/shore';
 import { loud, Warnings } from '../../src/world/warnings';
 import type { Mob } from '../../src/world/zone';
 import { threatens } from '../../src/render/vfx/clear';
 import { signs, touches as onSign } from '../../src/render/worldSigns';
+import { reader } from '../../src/ui/words';
 import { WorldRuns } from '../../src/ui/WorldRuns';
 import { careful } from './lordPlayer';
 import { stage } from './stage';
@@ -565,13 +567,13 @@ it('burns whoever cuts a shadow, from however far, and lies open for whoever fin
   expect([distance(fire, p) < 0.4, fire.firm, fire.lands - fire.from]).toEqual([true, true, 60]);
   // He reads that he has to get away, for as long as the fire is there. The others still have to find her.
   const reads = (id?: string) => {
-    const { lord, hint } = r.view(id);
-    expect(hint).toBe(tips[lord!.tip]);
-    return lord!.tip;
+    const { hint, said } = r.view(id);
+    expect(hint).toBe(textOf(said!.hint));
+    return said!.hint[0].code;
   };
-  expect([reads(p.id), reads('somebody'), reads()]).toEqual(['foxBurns', 'foxHides', 'foxHides']);
+  expect([reads(p.id), reads('somebody'), reads()]).toEqual(['lords.foxBurns', 'lords.foxHides', 'lords.foxHides']);
   while (r.zone.t < fire.lands) r.zone.step();
-  expect(reads(p.id)).toBe('foxHides');
+  expect(reads(p.id)).toBe('lords.foxHides');
   Object.assign(p, offset(court, 0, 5), { hp: p.max, immune: 0 });
   r['damage'](far, [{ from: p, power: 40 }] as never);
   const second = r.view().lord!.strokes.at(-1)!;
@@ -1019,7 +1021,7 @@ it('is hidden behind its flag: no door, no word of its treasure, and nobody gets
 it('gives its treasure and its soul for the first win, and nothing but tu vi and ash after it', () => {
   for (const kind of lordKinds) {
     const h = hero(),
-      piece = treasureOf(lordNumber[kind])!,
+      piece = treasureOf(lordNumber[kind]),
       number = lordNumber[kind];
     const win = (): Passage => {
       const proof = { a: { ticks: 1, hits: 0, solved: true, defended: true } };
@@ -1027,20 +1029,19 @@ it('gives its treasure and its soul for the first win, and nothing but tu vi and
     };
     const before = h.xp,
       might = strength(h).total,
-      told = passage(h, 'a', win());
-    expect(told).toContain(fights[kind]);
-    const { relics } = h.journey!;
-    expect(relics!.won).toEqual([number]);
+      told = textOf(passage(h, 'a', win()));
+    expect(told).toContain('Nhận ' + relics[piece].name + ' và Hồn ' + fights[kind]);
+    const book = h.journey!.relics!;
+    expect(book.won).toEqual([number]);
     applyRelic(h, 'soul:' + number);
-    expect(relics!.taken).toEqual([number]);
-    expect(piece).toBeTruthy();
+    expect(book.taken).toEqual([number]);
     expect(h.xp - before).toBe(26);
     // The soul is one per cent of health and nothing else is.
     expect(strength(h).total - might).toBeGreaterThan(0);
     expect(strength(h).total - might).toBeLessThan(20);
     const again = strength(h).total;
-    passage(h, 'a', win());
-    expect([relics!.won, relics!.taken, strength(h).total]).toEqual([[number], [number], again]);
+    expect(textOf(passage(h, 'a', win()))).not.toContain('Nhận');
+    expect([book.won, book.taken, strength(h).total]).toEqual([[number], [number], again]);
     // There is no stage after it, so there is nothing to keep.
     expect(h.journey!.runs!.tickets[kind]).toBeUndefined();
   }
@@ -1163,16 +1164,55 @@ it('leaves nobody inside when the worker stops in the middle of a fight', () => 
   }
 });
 
-it('says on the page what the server says, and says everything in both languages', () => {
+it('says on the page what the rules say of each', () => {
   const words = vietnamese as Record<string, unknown>;
-  for (const [tip, text] of Object.entries(tips)) expect(words[tip], tip).toBe(text);
   for (const kind of lordKinds) {
-    const said = ['', 'Place', 'Entry', '_lead', '_blade', '_cover', 'Peril', 'Omen'].map((what) => words[kind + what]);
+    const said = ['', 'Place', '_lead', '_blade', '_cover', 'Peril', 'Omen'].map((what) => words[kind + what]);
     const { lead, blade, cover } = duties[kind];
-    expect(said).toEqual([
-      ...[fights[kind], expeditions[kind].name, expeditions[kind].entry],
-      ...[lead, blade, cover, perils[kind], omens[kind]],
-    ]);
+    expect(said).toEqual([fights[kind], expeditions[kind].name, lead, blade, cover, perils[kind], omens[kind]]);
   }
-  expect(Object.keys(english)).toEqual(Object.keys(vietnamese));
+});
+it('tells everybody in his own language what to do, and calls the shadows what it calls the lord', () => {
+  const read = reader(speakers.en, hero()),
+    lines = english as Record<string, unknown>;
+  for (const kind of lordKinds) {
+    const opened = open(kind, 2, true),
+      { r } = opened,
+      told = new Set<string>();
+    let most = 0;
+    play(opened, () => {
+      const { hint, said } = r.view('0'),
+        { hint: asked, foes } = said!;
+      expect(readSaid(asked)).toBe(asked);
+      expect(hint).toBe(textOf(asked));
+      expect(read(asked)).toBe(lines[asked[0].code.split('.')[1]]);
+      expect(Object.keys(foes)).toEqual([...r.zone.mobs.keys()]);
+      for (const m of r.zone.mobs.values()) expect([textOf(foes[m.id]), read(foes[m.id])]).toEqual([m.name, english[kind]]);
+      told.add(hint);
+      most = Math.max(most, r.zone.mobs.size);
+      return false;
+    });
+    expect(told.size, kind).toBeGreaterThan(8);
+    expect(most, kind).toBe(kind === 'fox' ? 5 : 1);
+  }
+});
+it('names the door and the lord behind it in both languages, before and after', () => {
+  const read = reader(speakers.en, hero());
+  for (const kind of lordKinds) {
+    const h = hero(),
+      ticket = spec(kind),
+      e: Passage = { ticket, won: false, earned: [] },
+      { name, entry } = expeditions[kind],
+      need = expeditions[kind].need as Dungeon;
+    const [before, after] = [passage(h, 'a', e), passage(h, 'a', { ...e, won: true, earned: ['a'] })];
+    expect(textOf(before)).toBe(name + ' · ' + fights[kind]);
+    expect(read(before)).toBe(english[`${kind}Place`] + ' · ' + english[kind]);
+    expect(textOf(after)).toMatch(new RegExp(`^${fights[kind]} · .*Hoàn tất ${name} · Nhận .* và Hồn ${fights[kind]}`));
+    expect(read(after)).toContain(english[`${kind}Place`] + ' completed · You receive ');
+    // What opens it is said as the door before it is called.
+    h.quests = h.quests.filter((q) => q !== need);
+    expect(textOf(allowed(h, kind)!)).toBe('Vượt ' + expeditions[need].name);
+    expect(read(allowed(h, kind)!)).toBe(english[`${kind}Entry`]);
+    expect(entry).toBe(allowed(h, kind)!.code);
+  }
 });

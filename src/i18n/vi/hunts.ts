@@ -1,6 +1,6 @@
 import type english from '../en/hunts';
-import { areaLike } from '../phrase';
-import names from './glossary';
+import { areaLike } from '../phrase.ts';
+import names from './glossary.ts';
 
 export default areaLike<typeof english>()({
   title: 'Ải săn',

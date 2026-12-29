@@ -23,7 +23,6 @@ import {
 } from '../world/relics';
 import { expeditions, type Fight } from '../world/runs';
 import { distance, places } from '../world/shore';
-import { voiceOf } from '../world/voice';
 import { Button } from './parts/Button';
 import { Confirm } from './parts/Confirm';
 import { Mark } from './parts/Mark';
@@ -46,8 +45,7 @@ export function WorldRelics({ hero: h, frame, self, send, track, busy, tab }: Ad
   }, [offer, stands]);
   if (stands) return <Offer hero={h} command={offer.command} busy={busy} close={() => ask(undefined)} send={send} />;
 
-  const v = voiceOf(h),
-    worn = wornRelics(h),
+  const worn = wornRelics(h),
     mine = owned(h),
     left = picks(h),
     souls = waitingSouls(h),
@@ -75,7 +73,7 @@ export function WorldRelics({ hero: h, frame, self, send, track, busy, tab }: Ad
           <b>{t(`relics.${id}`)}</b>
           {on && ' · ' + t('relics.worn')}
         </p>
-        <p>{v(t(`relics.${id}Rule`))}</p>
+        <p>{t(`relics.${id}Rule`)}</p>
         {missing && <p className="world-unmet">{missing}</p>}
         {ready && mine.includes(id) && (on ? offerFor('off:' + place, t('relics.off')) : offerFor('wear:' + id, t('relics.wear')))}
         {ready && firstSet.includes(id) && !mine.includes(id) && left > 0 && offerFor('take:' + id, t('relics.pick'))}

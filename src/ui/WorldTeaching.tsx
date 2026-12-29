@@ -1,7 +1,8 @@
-import { voiceOf } from '../world/voice';
+import { useWords } from './words';
 import { useState } from 'react';
 import { roads, tier, walked } from '../world/arts';
-import { canTeach, cues, forms, loan, named, orderOf, school, tasks, unjoined, validLesson } from '../world/teaching';
+import { thing } from '../world/say';
+import { canTeach, cues, forms, formSaid, orderOf, school, tasks, unjoined, validLesson } from '../world/teaching';
 import { distance, places } from '../world/shore';
 import { Button } from './parts/Button';
 import { Choice } from './parts/Choice';
@@ -13,7 +14,7 @@ import type { AdventureProps } from './WorldAdventure';
 /** The three forms in an order of one's own, once the old road has been walked in its three circumstances. */
 export function Joining({ hero, here, send }: Pick<AdventureProps, 'hero' | 'send'> & { here: boolean }) {
   const [order, arrange] = useState([0, 1, 2]);
-  const v = voiceOf(hero);
+  const v = useWords(hero);
   const why = unjoined(hero),
     key = order.join(''),
     own = school(hero)!.own?.[key],
@@ -94,7 +95,7 @@ export function WorldTeaching({ hero, frame: f, self, send, track, hall, busy }:
     [version, choosing] = useState('');
   const [asked, ask, sent] = useAsk(f, () => [a, b], busy);
   const chat = useHall(send, !!s && !f.practice && !!hero.linked);
-  const v = voiceOf(hero);
+  const v = useWords(hero);
   if (!s) return <p className="world-unmet">Truyền dạy đang tạm nghỉ.</p>;
   const here = f.area === 'shore' && distance(self, places.dummy) <= 3;
   const tell = (cmd: string) => {
@@ -168,7 +169,7 @@ export function WorldTeaching({ hero, frame: f, self, send, track, hall, busy }:
         onChange={set}
       />
       <p>
-        Bộ mượn · {v(loan)} · {s.inscriptions.length}/4 nét đề
+        Bộ mượn · {v([thing('slash'), thing('crush')])} +0 · {s.inscriptions.length}/4 nét đề
       </p>
       {tab === 'Tập một mình' && (
         <>
@@ -188,7 +189,7 @@ export function WorldTeaching({ hero, frame: f, self, send, track, hall, busy }:
         (a ? (
           <>
             <p className="settings__label">
-              {a.peer.name} · {v(named(a.lesson))} · Bản {a.lesson.v}
+              {a.peer.name} · {v(formSaid(a.lesson))} · Bản {a.lesson.v}
             </p>
             {a.accepted && !validLesson(hero, a.lesson) ? (
               <p className="world-unmet">Bài này thuộc bản khác nên chưa tập được. Có thể trả bài.</p>
@@ -245,7 +246,7 @@ export function WorldTeaching({ hero, frame: f, self, send, track, hall, busy }:
           {b ? (
             <>
               <p>
-                {b.peer.name} · {v(named(b.lesson))} ·{' '}
+                {b.peer.name} · {v(formSaid(b.lesson))} ·{' '}
                 {b.solved
                   ? 'Đã giải trong ' + (b.solved / 60).toFixed(1) + ' giây'
                   : b.accepted
@@ -269,7 +270,7 @@ export function WorldTeaching({ hero, frame: f, self, send, track, hall, busy }:
                   label="Bản gửi đi"
                   className="choice--words"
                   options={['', ...mine].map((value) => {
-                    const name = v(value ? named({ form: 3, order: orderOf(value) }) : forms[3] + ' của thầy Giang');
+                    const name = value ? v(formSaid({ form: 3, order: orderOf(value) })) : v(forms[3]) + ' của thầy Giang';
                     return { value, name, content: name };
                   })}
                   value={sending}
@@ -285,7 +286,7 @@ export function WorldTeaching({ hero, frame: f, self, send, track, hall, busy }:
                   {which}
                   {tips(k, +tip, orderOf(sending))}
                   <p>
-                    {v('Mời một kiếm sĩ ở Bến Đèn.')}{' '}
+                    Mời một nhân vật ở Bến Đèn.{' '}
                     {(sending ? s.own![sending]!.beat : s.beats?.[k])
                       ? 'Gửi tên bài, lời chỉ dẫn và nhịp ra đòn lúc bạn giải.'
                       : 'Gửi tên bài và lời chỉ dẫn. Tự giải lại một lần để gửi kèm nhịp của bạn.'}{' '}

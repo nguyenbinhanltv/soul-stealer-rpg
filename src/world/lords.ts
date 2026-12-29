@@ -1,3 +1,4 @@
+import type lines from '../i18n/vi/lords';
 import { HZ, type Pose } from './protocol';
 import type { Outing } from './runs';
 import { distance, offset, toward, type Point } from './shore';
@@ -31,46 +32,9 @@ export type Stroke = Plate & {
   /** Water, bone and fire. No guard turns them, so one has to be elsewhere, or dash. */
   firm?: true;
 };
-/** What the server says while one fights them. The page has the same lines in both languages, src/i18n. */
-export const tips = {
-  dragonWater: 'Nhìn mặt nước, vệt nước chỉ chỗ nó trồi lên.',
-  dragonSwims: 'Nó bơi quanh sân. Đuổi theo hoặc chờ nó tới.',
-  dragonBites: 'Đỡ hoặc né cú đớp.',
-  dragonOpen: 'Đầu rồng nằm đó. Tấn công!',
-  dragonCoils: 'Nó đang quây vòng. Đừng đứng trên thân rồng.',
-  dragonRolls: 'Rời khỏi thân rồng, vào trong hoặc ra ngoài vòng.',
-  dragonDives: 'Dưới nước không gì chạm tới nó. Theo dõi vệt nước.',
-  dragonBursts: 'Nó sắp trồi lên. Rời vòng đỏ!',
-  dragonSpent: 'Nó đuối sức. Tấn công!',
-  dragonRoars: 'Giao Long nổi giận. Đánh khi nó gầm.',
-  dragonCalls: 'Nó sắp gọi lũ. Tìm khe hở.',
-  dragonFlood: 'Vào khe hở, hoặc lướt xuyên lũ.',
-  giantWaits: 'Nó không rời chỗ. Chờ bàn tay đánh xuống.',
-  giantPalm: 'Tay nó giáng xuống. Đỡ, hoặc rời vòng đỏ.',
-  giantDig: 'Tay nó chui lên từ dưới đất. Rời vòng đỏ!',
-  giantSweep: 'Cánh tay quét ngang. Đỡ, hoặc lướt xuyên qua.',
-  giantClap: 'Hai tay sắp vỗ vào nhau. Rời dải đỏ!',
-  giantGnaw: 'Nó cúi xuống cắn. Đỡ, hoặc lùi ra.',
-  giantOpen: 'Bàn tay nằm đó. Tấn công!',
-  giantBites: 'Đầu nó nằm đó. Tấn công!',
-  giantShuts: 'Bàn tay quặp lại! Đỡ, hoặc lùi ra.',
-  giantRoars: 'Vạn Cốt nổi giận, đòn này nối đòn kia.',
-  giantCalls: 'Nó gọi xương dưới đất lên.',
-  giantCage: 'Lồng xương khép lại. Ra theo khe hở.',
-  giantBows: 'Nó kiệt sức, đầu gục xuống. Tấn công!',
-  foxCircles: 'Nó lượn quanh bạn. Bám theo mà đánh.',
-  foxCrouches: 'Nó sắp vồ. Đỡ, hoặc rời vòng đỏ.',
-  foxLashes: 'Đuôi nào sáng trước thì quất trước. Bước vào chỗ vừa quất xong.',
-  foxFires: 'Lửa bay tới chỗ bạn vừa đứng. Đi liên tục!',
-  foxOpen: 'Nó thở dốc. Tấn công!',
-  foxVeils: 'Nó sắp tan vào sương.',
-  foxHides: 'Chỉ con thật soi bóng dưới nước. Tự tay đánh nó!',
-  foxBurns: 'Nhầm bóng! Rời vòng lửa dưới chân.',
-  foxLeaps: 'Chúng lần lượt lao tới. Đỡ, hoặc rời dải đỏ.',
-  foxFound: 'Đúng con thật! Nó choáng, tấn công!',
-  foxRoars: 'Cửu Vĩ Hồ nổi giận, sương dày thêm bóng.',
-};
-export type Tip = keyof typeof tips;
+type Line = Extract<keyof typeof lines, `${LordKind}${string}`>;
+/** What the server says while one fights them, by the line of `lords` in src/i18n. */
+export type Tip = Exclude<Line, LordKind | `${string}${'Place' | 'Entry' | 'Peril' | 'Omen'}` | `${string}_${string}`>;
 /** What a lord does. The page knows the motion that belongs to each. */
 export type LordView = {
   /** What it is seen doing, and in which of its blows. */
@@ -79,8 +43,6 @@ export type LordView = {
   since: number;
   until: number;
   strokes: Stroke[];
-  /** What to do about it, which is also the hint of the run. */
-  tip: Tip;
   /** Nothing reaches it for now. */
   away?: true;
   /** Below half of its health it is another one. */

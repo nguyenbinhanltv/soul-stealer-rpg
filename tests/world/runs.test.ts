@@ -2,7 +2,9 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
+import { speakers } from '../../src/i18n';
 import * as net from '../../src/net/world';
+import { reader } from '../../src/ui/words';
 import { WorldRuns } from '../../src/ui/WorldRuns';
 import { freshHero, recipes, type Family, type Hero } from '../../src/world/build';
 import { features, unlock } from '../../src/world/journey';
@@ -20,8 +22,10 @@ import {
   type Dungeon,
   type Ground,
   type Passage,
+  type RunView,
   type Ticket,
 } from '../../src/world/runs';
+import { readSaid, say, textOf } from '../../src/world/say';
 import { distance, offset, origin, toward, type Point } from '../../src/world/shore';
 import { threatened } from '../../src/world/telegraph';
 import { lordKinds } from '../../src/world/lords';
@@ -32,6 +36,7 @@ import { Parties } from '../../server/world/party';
 import { mutation, Region, type RegionEvent } from '../../server/world/region';
 import { initial } from '../../server/world/store';
 import { isolated } from './isolated';
+import { spoken } from './spoken';
 
 // A first try gets a seed of its own. Here it is always the one of `spec`, so the same hands need the same ticks.
 vi.mock('node:crypto', async (load) => ({ ...(await load<typeof import('node:crypto')>()), randomInt: () => 4 }));
@@ -94,9 +99,15 @@ function hands(r: Encounter, p: Fighter, i: number): Input {
     keys: guard || slash ? key.slash : !v.shield && t >= p.cast ? key.cast : 0,
   };
 }
-type Way = { hard?: boolean; pair?: [Family, Family]; heroes?: Hero[]; idle?: (r: Encounter, p: Fighter) => boolean };
+type Way = {
+  hard?: boolean;
+  pair?: [Family, Family];
+  heroes?: Hero[];
+  idle?: (r: Encounter, p: Fighter) => boolean;
+  look?: (v: RunView, r: Encounter) => void;
+};
 /** `idle` says when the last of the party lets go of the keys. */
-function play(stage: number, count = 1, { hard, pair, heroes, idle }: Way = {}) {
+function play(stage: number, count = 1, { hard, pair, heroes, idle, look }: Way = {}) {
   const ids = Array.from({ length: count }, (_, i) => String(i));
   const r = new Encounter(spec(stage, ids, hard), 0),
     z = r.zone;
@@ -109,6 +120,7 @@ function play(stage: number, count = 1, { hard, pair, heroes, idle }: Way = {}) 
     shielded = false;
   for (let t = 0; t < 240 * HZ && !r.won && people.some((p) => !p.dead); t++) {
     const v = r.view();
+    look?.(v, r);
     if (v.shield && !shielded) shields++;
     shielded = v.shield;
     for (const [i, p] of people.entries()) {
@@ -141,6 +153,29 @@ for (let i = 0; i < 5; i++)
     expect(r.won, JSON.stringify([r.view(), r.enemies.map((m) => m.hp), people.map((p) => p.hp)])).toBe(true);
     expect(r.earned().length).toBe(4);
   });
+it('says what to do, what stands on the floor and who is fought in codes, with the old sentences beside them', () => {
+  const read = reader(speakers.en, hero()),
+    seen = new Map<string, string>();
+  for (let stage = 0; stage < 5; stage++)
+    for (const [count, hard] of [[1, false], [2, false], [1, true], [2, true]] as const)
+      play(stage, count, {
+        hard,
+        look({ hint, marks, said }, { enemies }) {
+          const { hint: asked, foes } = said!;
+          for (const [text, code] of [[hint, asked], ...marks.map((m) => [m.label, [m.said]]), ...enemies.map((m) => [m.name, [foes[m.id]]])] as const) {
+            if (seen.has(text as string)) continue;
+            const known = readSaid(code);
+            expect(known, text as string).toBeDefined();
+            expect(textOf(known!)).toBe(text);
+            seen.set(text as string, read(known!));
+          }
+        },
+      });
+  // Two guards by name, four of each kind of mark and what is asked for beside them.
+  expect(seen.size).toBeGreaterThan(40);
+  expect(seen.get('Đánh Hộ đăng đông')).toBe('Strike the East Lantern Guard');
+  for (const [text, english] of seen) expect(english, text).toMatch(/^[\x20-\x7e·]+$/);
+});
 it('keeps the first vow when the last guardian raises its shield again', () => {
   const { r } = play(4);
   expect(r.ending).toBe('boat');
@@ -623,7 +658,7 @@ it('gives the companion on the way one trip for each stage won, and remembers th
   expect(barn.trips).toEqual({ bird: 0, fox: 0 });
   barn.owned.push('fox');
   barn.pet = 'fox';
-  expect(win(1)).toContain('Cáo trúc +1 chuyến');
+  expect(spoken(win(1))).toContain('Cáo trúc +1 chuyến');
   passage(h, 'a', { ticket: spec(4), won: false, earned: [] });
   passage(h, 'a', { ticket: spec(4), won: true, earned: ['b'] });
   expect(barn.trips).toEqual({ bird: 0, fox: 1 });
@@ -772,7 +807,7 @@ it('gives a checkpoint up on purpose, only at the dock with nothing going on', (
   expect(command).toMatchObject({ id: 'a', request: { arg: 'run:drop:kiln' } });
   expect(command.op === 'command' && command.quest).toBeUndefined();
   const drop = mutation('run:drop:kiln');
-  expect(drop(h)).toBe('Lò chìm · Đã bỏ điểm lưu');
+  expect(spoken(drop(h))).toBe('Lò chìm · Đã bỏ điểm lưu');
   expect([h.xp, h.ash, h.journey!.runs!.tickets.kiln]).toEqual([24, 5, undefined]);
   expect(() => drop(h)).toThrow('Không còn điểm lưu');
   events.length = 0;
@@ -897,7 +932,7 @@ it('gives a helper who also stands before this stage the next checkpoint, and no
     kiln = (h.journey!.heritage!.kiln = { id: 'mine', gear: 'x' });
   const proof = { c: { ticks: 1, hits: 0, solved: true, defended: true } };
   const help: Passage = { ticket: spec(0, ['a', 'c']), won: true, earned: ['c'], guests: ['c'], proof };
-  expect(passage(h, 'c', help)).toBe(
+  expect(spoken(passage(h, 'c', help))).toBe(
     'Thợ giữ than · +20 tu vi · +5 tro · Đã giúp đồng đội · Nhận Áo Giữ Than và Hồn Thợ giữ than',
   );
   expect(h.journey!.heritage!.kiln).toBe(kiln);
@@ -910,7 +945,7 @@ it('lets the owner of the checkpoint answer the last question, and a helper only
     const [a, b] = ['a', 'b'].map((id, i) => r.zone.join(id, freshHero(id), { x: i, z: 30 }));
     Object.assign(r, { lights: 3 });
     if (fallen) Object.assign(a, { hp: 0, dead: 1 });
-    Object.assign(r, { state: 'Chọn giữ thuyền hoặc phá chuông' });
+    Object.assign(r, { state: say('dungeons.question') });
     const seen = ['a', 'b'].map((id) => r.view(id).choice);
     // Nobody is told to choose without the buttons for it.
     expect(['a', 'b'].map((id) => r.view(id).hint.startsWith('Chọn'))).toEqual(seen.map(Boolean));
@@ -926,8 +961,8 @@ it('promises a checkpoint only to somebody who has won one', () => {
   unlock(h, [...features], 0);
   h.quests.push('warden');
   const enter = { ticket: spec(0), won: false, earned: [] };
-  expect(passage(h, 'a', enter)).toBe('Lò chìm · Thợ giữ than');
-  expect([again(spec(0)), again(spec(1)), again(spec(1), true)]).toEqual([
+  expect(spoken(passage(h, 'a', enter))).toBe('Lò chìm · Thợ giữ than');
+  expect([again(spec(0)), again(spec(1)), again(spec(1), true)].map(spoken)).toEqual([
     'Thử lại từ đầu',
     'Thử lại từ điểm lưu',
     'Tiến độ của bạn giữ nguyên',

@@ -4,6 +4,7 @@ import { ticketFor, type Dungeon, type Outing, type Role } from '../../src/world
 import type { Fighter } from '../../src/world/hits';
 import { HZ, neutral, type Frame } from '../../src/world/protocol';
 import { requireRule } from '../../src/world/rules';
+import { joined, say, type Said, type Saying } from '../../src/world/say';
 import { distance, origin, type Point } from '../../src/world/shore';
 import { clearArt, equip, type Settlement, type Zone } from '../../src/world/zone';
 import { dungeon, hunting, type Goal } from './goals';
@@ -26,7 +27,7 @@ export interface Room {
   /** What has been won on this tick and has to be written down. Asked for once a tick. */
   settle(late: boolean): Partial<Settlement> | undefined;
   /** The last word to somebody, if there is one. */
-  farewell(id: string, how: Ending): string;
+  farewell(id: string, how: Ending): Saying[];
 }
 type Queue = {
   goal: Goal;
@@ -51,7 +52,7 @@ export class Rooms {
   constructor(
     private z: Zone,
     private actors: Map<string, Actor>,
-    private notify: (id: string, msg: string) => void,
+    private notify: (id: string, said: Said) => void,
     /** How many hunts may be under way at once. */
     private hunts: number,
   ) {}
@@ -174,9 +175,9 @@ export class Rooms {
       now = Date.now();
     for (const id of members) {
       const c = this.actors.get(id);
-      requireRule(c && this.viable(id) && !q.goal.refusal(c.p.hero), 'Cả đội cần ở Bến Đèn, ngoài giao tranh');
+      requireRule(c && this.viable(id) && !q.goal.refusal(c.p.hero), 'refusals.allAtDock');
     }
-    requireRule(this.compatible(members), 'Không thể ghép nhóm này');
+    requireRule(this.compatible(members), 'refusals.cannotJoin');
     if (this.full(q.goal)) return this.putOff(q);
     const party = members.map((id) => ({ id, hero: this.actors.get(id)!.p.hero })),
       { room, entry } = q.goal.open(party, this.z.t, this.z.areaPreview, now);
@@ -209,13 +210,13 @@ export class Rooms {
       q = this.queues.get(id);
     if (arg === 'run:leave') {
       const word = room?.farewell(id, 'left');
-      if (word) this.notify(id, word);
+      if (word?.length) this.notify(id, word);
       this.remove(id);
       return;
     }
     if (room) {
       if (room.choose && (arg === 'run:boat' || arg === 'run:bell')) room.choose(this.actors.get(id)!.p, arg.slice(4));
-      else this.notify(id, room.kind === 'hunt' ? 'Đang trong ải săn' : 'Đang trong phụ bản');
+      else this.notify(id, say(room.kind === 'hunt' ? 'tidings.inHunt' : 'tidings.inDungeon'));
       return;
     }
     if (q) {
@@ -225,7 +226,7 @@ export class Rooms {
         q.roles.set(id, wish[1] as Role);
         return;
       }
-      requireRule(arg === 'run:ready' && !q.search, 'Đang tìm nhóm · Vui lòng đợi');
+      requireRule(arg === 'run:ready' && !q.search, 'refusals.searching');
       q.ready.add(id);
       if (q.ready.size === q.members.length) this.launch(q);
       return;
@@ -233,22 +234,22 @@ export class Rooms {
     const m =
       /^run:(kiln|palace|dragon|giant|fox):(0|1):(solo|party|seek):(lead|blade|cover):(vi|sign)$/.exec(arg) ??
       /^run:(hunt):([012]):(solo|party|seek)$/.exec(arg);
-    requireRule(m && this.z.area === 'shore', 'Hãy trở về Bến Đèn');
+    requireRule(m && this.z.area === 'shore', 'refusals.backToDock');
     const [, what, level, mode, role = 'blade', language = ''] = m as (string | undefined)[];
     const members = mode === 'party' ? [...party] : [id];
     requireRule(
       members[0] === id && members.length <= 4 && new Set(members).size === members.length,
-      'Trưởng nhóm mời cả đội',
+      'refusals.leaderInvites',
     );
     const goal = what === 'hunt' ? hunting(Number(level) as Grade) : this.dungeon(id, what as Dungeon, level === '1');
     requireRule(!this.full(goal), crowded);
     for (const who of members) {
       const c = this.actors.get(who);
-      requireRule(c && this.viable(who) && !this.occupied(who), 'Tập hợp tại Bến Đèn, ngoài giao tranh');
-      const need = goal.refusal(c.p.hero);
-      requireRule(!need, c.p.name + ' · ' + need);
+      requireRule(c && this.viable(who) && !this.occupied(who), 'refusals.gatherCalmly');
+      const why = goal.refusal(c.p.hero);
+      requireRule(!why, why && say('refusals.mateRefused', { name: { id: who, name: c.p.name }, why }));
     }
-    requireRule(this.compatible(members), 'Không thể ghép nhóm này');
+    requireRule(this.compatible(members), 'refusals.cannotJoin');
     const search = mode === 'seek';
     const open = search
       ? [...this.queues.values()].filter(
@@ -287,7 +288,7 @@ export class Rooms {
   /** The next stage of somebody in a dungeon, at the difficulty its checkpoint was won on. */
   private dungeon(id: string, kind: Dungeon, hard: boolean) {
     const saved = ticketFor(this.actors.get(id)!.p.hero, kind, Date.now());
-    requireRule(!saved || saved.hard === hard, 'Điểm lưu ở độ khó khác');
+    requireRule(!saved || saved.hard === hard, 'refusals.otherCheckpoint');
     return dungeon(kind, saved?.step ?? 0, hard);
   }
   remove(id: string) {
@@ -318,19 +319,19 @@ export class Rooms {
       for (const id of [...q.members])
         if (!this.viable(id)) {
           this.dequeue(id);
-          this.notify(id, 'Đã rời hàng chờ · Hãy đợi ở Bến Đèn, ngoài giao tranh');
+          this.notify(id, say('tidings.queueMoved'));
         }
       // Two who no longer want to meet would each be ready and never set off. Whoever came later waits elsewhere.
       for (const [i, id] of [...q.members].entries())
         if (i && !this.compatible(q.members.slice(0, q.members.indexOf(id) + 1))) {
           this.dequeue(id);
-          this.notify(id, 'Đã rời hàng chờ · Không thể ghép nhóm này');
+          this.notify(id, say('tidings.queueUnfit'));
         }
       // Helpers alone have nowhere to go on from.
       if (!q.members.some((id) => q.goal.owns(this.actors.get(id)!.p.hero, Date.now())))
         for (const id of [...q.members]) {
           this.dequeue(id);
-          this.notify(id, 'Người giữ điểm lưu đã rời · Đã giải tán nhóm chờ');
+          this.notify(id, say('tidings.queueHolder'));
         }
       // The half minute is for company to gather and then to vote. A seeker alone waits for as long as it takes.
       if (q.search && q.members.length < 2) q.end = t + 30 * HZ;
@@ -343,14 +344,14 @@ export class Rooms {
       const names = late.map((id) => this.actors.get(id)!.p.name).join(', ');
       for (const id of late) {
         this.dequeue(id);
-        this.notify(id, 'Hết thời gian chờ nhóm');
+        this.notify(id, say('tidings.queueOver'));
       }
       q.search = q.open;
       q.ready.clear();
       q.end = t + 30 * HZ;
       if (!names) continue;
-      for (const id of q.members)
-        this.notify(id, names + ' chưa sẵn sàng · ' + (q.open ? 'Tìm thêm người' : 'Mở Đồng hành để xác nhận lại'));
+      const note = joined(say('tidings.notReady', { names }), say(q.open ? 'tidings.seekMore' : 'tidings.confirmAgain'));
+      for (const id of q.members) this.notify(id, note);
     }
     for (const r of this.rooms) {
       const z = r.zone;
@@ -374,7 +375,7 @@ export class Rooms {
       if (!r.won && !late && !fallen) continue;
       for (const id of [...z.people.keys()]) {
         const word = r.farewell(id, late ? 'late' : fallen ? 'fallen' : 'won');
-        if (word) this.notify(id, word);
+        if (word.length) this.notify(id, word);
         this.remove(id);
       }
     }

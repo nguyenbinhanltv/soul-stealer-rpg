@@ -52,7 +52,7 @@ export class SignIn {
     return this.issuer?.hostname === google;
   }
   private client() {
-    requireRule(this.issuer, 'Chưa mở đăng nhập');
+    requireRule(this.issuer, 'gate.signInClosed');
     return (this.config ??= oidc
       .discovery(this.issuer, this.env.WORLD_OIDC_CLIENT_ID!, this.env.WORLD_OIDC_SECRET!, undefined, {
         timeout: 6,
@@ -70,8 +70,8 @@ export class SignIn {
   async begin(cookie: string, from = '', purpose: Purpose = 'play') {
     this.prune();
     const mine = [...this.pending.values()].filter((s) => s.from === from).length;
-    requireRule(mine < 40, 'Quá nhiều yêu cầu đăng nhập');
-    requireRule(this.pending.size + this.approved.size < 500, 'Quá nhiều yêu cầu đăng nhập');
+    requireRule(mine < 40, 'gate.signInTooMany');
+    requireRule(this.pending.size + this.approved.size < 500, 'gate.signInTooMany');
     const cfg = await this.client();
     const verifier = oidc.randomPKCECodeVerifier(),
       nonce = oidc.randomNonce(),
@@ -86,7 +86,7 @@ export class SignIn {
       code_challenge: await oidc.calculatePKCECodeChallenge(verifier),
       prompt: this.google ? 'select_account' : 'login',
     });
-    requireRule(url.protocol === 'https:' || (this.test && local(url)), 'Địa chỉ đăng nhập chưa sẵn sàng');
+    requireRule(url.protocol === 'https:' || (this.test && local(url)), 'gate.signInNotReady');
     const key = secret();
     const session = digest(cookie);
     this.pending.set(digest(key), { until: Date.now() + lifetime, from, session, state, nonce, verifier, purpose });
@@ -98,7 +98,7 @@ export class SignIn {
       start = this.pending.get(key);
     requireRule(
       start && url.origin + url.pathname === this.callback && url.searchParams.get('state') === start.state,
-      'Phiên đăng nhập không còn hiệu lực',
+      'gate.signInVoid',
     );
     this.pending.delete(key);
     const tokens = await oidc.authorizationCodeGrant(await this.client(), url, {
@@ -110,7 +110,7 @@ export class SignIn {
     const claims = tokens.claims();
     requireRule(
       claims?.sub && claims.iss && claims.sub.length <= 255 && start.until > Date.now(),
-      'Không tìm thấy danh tính',
+      'gate.identityMissing',
     );
     const { until, session, purpose } = start;
     this.approved.set(key, { until, session, purpose, who: { issuer: claims.iss, subject: claims.sub } });

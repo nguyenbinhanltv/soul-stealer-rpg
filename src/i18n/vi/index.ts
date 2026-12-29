@@ -9,6 +9,7 @@ import common from './common';
 import controls from './controls';
 import fight from './fight';
 import foes from './foes';
+import gate from './gate';
 import gear from './gear';
 import gifts from './gifts';
 import glossary from './glossary';
@@ -17,7 +18,6 @@ import hunts from './hunts';
 import journal from './journal';
 import keys from './keys';
 import lobby from './lobby';
-import lords from './lords';
 import notices from './notices';
 import pages from './pages';
 import picture from './picture';
@@ -44,6 +44,7 @@ export default {
   controls,
   fight,
   foes,
+  gate,
   gear,
   gifts,
   glossary,
@@ -52,7 +53,6 @@ export default {
   journal,
   keys,
   lobby,
-  lords,
   notices,
   pages,
   picture,

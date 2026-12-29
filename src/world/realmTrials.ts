@@ -1,5 +1,6 @@
 import { doors, proof, type Door, type RealmBook } from './progression';
 import { requireRule } from './rules';
+import { say, thing, type PlainCode, type Saying } from './say';
 
 // A slow practice route. The question ID includes both persisted cursors so
 // a delayed click cannot answer the next question, even on a resumed run.
@@ -94,25 +95,27 @@ export const repeat = (id: Door, at: Round, choice: number): Round =>
     ? { form: at.form, stage: at.stage + 1 }
     : { form: at.form, stage: at.stage, wrong: true };
 
-export function answerTrial(book: RealmBook, command: string) {
+export function answerTrial(book: RealmBook, command: string): Saying {
   const [, id, step, stage, choice] = /^lesson:(bamboo|rhythm|return):(\d):(\d):(\d)$/.exec(command) ?? [];
   const index = doors.findIndex((g) => g.id === id);
   const gate = doors[index];
-  requireRule(gate && index <= book.passed, 'Chưa mở bài này');
+  requireRule(gate && index <= book.passed, 'refusals.trialClosed');
   const trial = book.trials[gate.id];
   const exercise = drills[gate.id][Number(step)];
   const question = exercise?.[Number(stage)];
   requireRule(
     question && +step === trial.steps.length && +stage === trial.stage && +choice < question[1].length,
-    'Bài đã đổi, hãy xem lại',
+    'refusals.trialChanged',
   );
   if (+choice !== question[2]) {
     trial.wrong = true;
-    return question[3];
+    return say(`lessons.${gate.id}${step}x${stage}` as PlainCode);
   }
   delete trial.wrong;
   trial.stage++;
-  if (trial.stage < exercise.length) return 'Đúng thế · Xem nhịp tiếp';
+  if (trial.stage < exercise.length) return say('receipts.rightBeat');
   proof(book, gate.id, +step, 'lesson', 'shore/dummy');
-  return gate.name + ' · ' + (trial.steps.length === gate.hints.length ? 'Đã qua bài' : 'Đã lưu thế ' + trial.steps.length);
+  const door = thing(gate.id),
+    n = trial.steps.length;
+  return n === gate.hints.length ? say('receipts.lessonDone', { door }) : say('receipts.formSaved', { door, n });
 }

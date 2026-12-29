@@ -28,6 +28,7 @@ import { offset, places, pt } from '../../src/world/shore';
 import { applied } from '../../src/world/workshop';
 import { equip, Zone } from '../../src/world/zone';
 import { Encounter } from '../../server/world/encounter';
+import { spoken } from './spoken';
 
 const before = features.filter((f) => f !== 'stature');
 type Wear = {
@@ -98,7 +99,7 @@ it('follows the realm that was entered, and a closed door holds it back until it
   expect(held.power).toBe(102);
   h.journey!.book.trials.bamboo.steps = ['field'];
   // Everything behind the door has been earned, up to the next door.
-  expect(confirmDoor(h, 'bamboo', 5)).toBe('Đã vào ' + realms[5][0] + ' · Giữ đủ 40.000 tu vi · +3% lực, +4,5% HP tối đa');
+  expect(spoken(confirmDoor(h, 'bamboo', 5))).toBe('Đã vào ' + realms[5][0] + ' · Giữ đủ 40.000 tu vi · +3% lực, +4,5% HP tối đa');
   expect(weight(h)).toBe(weights[5]);
   expect(resolveHero(h)).toMatchObject({ power: 105, max: Math.round(120 * 1.075) });
   // A fighter who is out in the field gets it at once, and no blow heals him.
@@ -112,12 +113,12 @@ it('says in one line what a new realm gave, and nothing more while it stays', ()
   const h = grown({ realm: 1 }),
     after = structuredClone(h);
   after.xp = realms[2][1];
-  expect(reached(h, after)).toBe('Đã tới Thông Mạch · Sơ kỳ · +1% lực, +1,5% HP tối đa');
+  expect(spoken(reached(h, after))).toBe('Đã tới Thông Mạch · Sơ kỳ · +1% lực, +1,5% HP tối đa');
   const step = structuredClone(h);
   step.xp = realms[1][2];
-  expect(reached(h, step)).toBe('Đã tới Luyện Cốt · Trung kỳ');
+  expect(spoken(reached(h, step))).toBe('Đã tới Luyện Cốt · Trung kỳ');
   for (const x of [h, after]) unlock(x, before, 0);
-  expect(reached(h, after)).toBe('Đã tới Thông Mạch · Sơ kỳ');
+  expect(spoken(reached(h, after))).toBe('Đã tới Thông Mạch · Sơ kỳ');
   expect(gift(weights[9])).toBe('+9% lực, +13,5% HP tối đa');
 });
 
@@ -390,7 +391,7 @@ it('writes on the page the numbers that the server fights with, and where they c
     waiting.xp = xp;
     expect(stats(waiting)).toContain('Phá cảnh · ' + share + '|');
     waiting.journey!.book.trials[id].steps = doors.find((d) => d.id === id)!.hints.map(() => 'field');
-    expect(confirmDoor(waiting, id, 5)).toMatch(new RegExp(' · ' + share.replaceAll('+', '\\+') + '$'));
+    expect(spoken(confirmDoor(waiting, id, 5))).toMatch(new RegExp(' · ' + share.replaceAll('+', '\\+') + '$'));
   }
   expect(stats(grown({ realm: 9 }))).not.toMatch(/Cảnh sau|Phá cảnh/);
   expect(stats(grown())).toMatch(/Võ cảnh · Cảm Khí\|Chưa cộng\|0/);

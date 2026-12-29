@@ -1,5 +1,6 @@
 import type { Peer } from './community';
 import type { Hero } from './build';
+import { say, type Saying } from './say.ts';
 export const goods = [
   'ore',
   'reed',
@@ -57,7 +58,9 @@ export type Wallet = {
   history: {
     id: string;
     at: number;
+    /** The sentence, and what it says. What an older release has written has the sentence alone. */
     note: string;
+    said?: Saying[];
     charge?: Charge;
     review?: 'open' | 'refunded' | 'closed';
     /** What arrived with this entry, and what became of the question about it. */
@@ -150,11 +153,11 @@ export function stands(order: string, v: Pick<MarketView, 'sales' | 'own' | 'led
   return [...v.sales, ...v.led].some((l) => l.id === id && String(l.revision) === revision);
 }
 export const weekly = (w: Wallet, now: number) => w.orders.filter((t) => t > now - 7 * day).length;
-export function marketLock(h: Hero, at: number | undefined, now: number) {
-  if (!h.linked || at == null || !Number.isFinite(at)) return 'Cần liên kết tài khoản để trao đổi';
-  if (at + 3 * day > now) return 'Cần thêm ' + Math.ceil((at + 3 * day - now) / 3600000) + ' giờ sau khi liên kết';
-  if (!h.quests.includes('lake')) return 'Hãy gióng chuông ở Miếu cổ';
-  if ((h.journey?.friends?.restricted ?? 0) > now) return 'Đang bị hạn chế trao đổi';
+export function marketLock(h: Hero, at: number | undefined, now: number): Saying | undefined {
+  if (!h.linked || at == null || !Number.isFinite(at)) return say('dealings.marketNeedsAccount');
+  if (at + 3 * day > now) return say('dealings.marketWait', { n: Math.ceil((at + 3 * day - now) / 3600000) });
+  if (!h.quests.includes('lake')) return say('refusals.bellFirst');
+  if ((h.journey?.friends?.restricted ?? 0) > now) return say('dealings.marketRestricted');
   if (
     !h.journey?.active ||
     !h.journey.features.includes('market') ||
@@ -163,8 +166,7 @@ export function marketLock(h: Hero, at: number | undefined, now: number) {
     !h.journey.bench ||
     !h.journey.wallet
   )
-    return 'Chợ tạm đóng';
-  return '';
+    return say('dealings.marketClosed');
 }
 /** The version before this one knows eight gathering points and stops at an order from any other, and an order never
  * lapses. Goods from the ice and the crossing go into the chest until that version is out of reach of a rollback. */

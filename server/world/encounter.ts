@@ -1,17 +1,19 @@
 import { PLAYER } from '../../src/game/config';
 import {
-  boatMark,
   court,
   covers,
   flow,
   notice,
   type Ground,
+  type Mark,
   type Rune,
   type Fight,
   type RunView,
   type Ticket,
 } from '../../src/world/runs';
+import { lordSaid } from '../../src/world/relics';
 import { HZ } from '../../src/world/protocol';
+import { listed, say, textOf, type Said, type Saying } from '../../src/world/say';
 import { distance, offset, toward, type Point } from '../../src/world/shore';
 import { threatened } from '../../src/world/telegraph';
 import type { LordKind } from '../../src/world/lords';
@@ -22,12 +24,15 @@ import { fire, scorch } from './floor';
 import { Trial, type Stamina } from './trial';
 import { alternate } from './twins';
 
-const sigil = (label: string, x: number, z: number): Rune => ({ x: x + court.x, z: z + court.z, label, done: false });
+/** A mark on the floor, with what it is called. */
+type Sigil = Rune & { said: Saying };
+function sigil(name: Mark, x: number, z: number): Sigil {
+  const said = say(`dungeons.${name}`);
+  return { x: x + court.x, z: z + court.z, label: textOf(said), said, done: false };
+}
 const inside = (p: Point, r: Point) => distance(p, r) <= 1.9;
 /** Seconds before the twins trade the shield. */
 const turns = { story: { alone: 10, party: 7 }, hard: { alone: 6, party: 5 } };
-const question = 'Chọn giữ thuyền hoặc phá chuông',
-  options = 'Chọn: giữ thuyền vững chân, phá chuông lửa mau tắt';
 /** The lanes of the ferryman. While his core is open the water rests between two pairs of them. */
 const lanes = { runs: 8 * HZ, rests: 5 * HZ, width: 2.8, apart: 1.7 };
 /** How fast the boat comes after whoever leads it, how far behind it stays, and how near the anchor it has to be. */
@@ -55,7 +60,7 @@ const traits: Record<Guarded, Trait> = {
 };
 export class Encounter extends Trial {
   declare readonly fight: Guarded;
-  private marks: Rune[] = [];
+  private marks: Sigil[] = [];
   private shieldAt = new Map<string, number>();
   /** Never more than a handful: each entry goes when its time is over. */
   private ground: Ground[] = [];
@@ -75,7 +80,9 @@ export class Encounter extends Trial {
   private phase = 0;
   private litAt = 0;
   private turn = 0;
-  private state = '';
+  /** What is asked for now. */
+  private state: Said = [];
+  private readonly names: Record<string, Saying> = {};
   private lastGuide = '';
   constructor(
     ticket: Ticket,
@@ -92,7 +99,8 @@ export class Encounter extends Trial {
         z: court.z - 1.5,
       });
       enemy.max = enemy.hp = max;
-      enemy.name = twin ? (i ? 'Hộ đăng đông' : 'Hộ đăng tây') : this.boss;
+      this.names[enemy.id] = twin ? say(i ? 'dungeons.eastGuard' : 'dungeons.westGuard') : lordSaid(this.fight);
+      enemy.name = textOf(this.names[enemy.id]);
       enemy.next = t + HZ * 3;
       this.enemies.push(enemy);
     }
@@ -103,19 +111,19 @@ export class Encounter extends Trial {
     const turned = this.phase % 2 === 1,
       { hard } = this.ticket;
     const pillars = turned
-      ? [sigil('Trụ bắc', 0, -4), sigil('Trụ nam', 0, 4)]
-      : [sigil('Trụ tây', -4, 2), sigil('Trụ đông', 4, 2)];
+      ? [sigil('northPillar', 0, -4), sigil('southPillar', 0, 4)]
+      : [sigil('westPillar', -4, 2), sigil('eastPillar', 4, 2)];
     const valves = turned
-      ? [sigil('Van bắc', 0, -5), sigil('Van nam', 0, 5), sigil('Van đông', 6, 0)]
-      : [sigil('Van tây', -5, 2), sigil('Van đông', 5, 2), sigil('Van bắc', 0, -5)];
-    const glyphs: Record<Guarded, Rune[]> = {
-      keeper: hard ? pillars : [sigil('Trụ than', this.phase ? 4 * sign : 0, 3)],
+      ? [sigil('northValve', 0, -5), sigil('southValve', 0, 5), sigil('eastValve', 6, 0)]
+      : [sigil('westValve', -5, 2), sigil('eastValve', 5, 2), sigil('northValve', 0, -5)];
+    const glyphs: Record<Guarded, Sigil[]> = {
+      keeper: hard ? pillars : [sigil('coalPillar', this.phase ? 4 * sign : 0, 3)],
       shade: valves.slice(0, hard ? 3 : 2),
-      ferryman: [sigil(boatMark, -4 * sign, turned ? -3 : 4), sigil('Neo', 4 * sign, turned ? 3 : 0)],
+      ferryman: [sigil('boat', -4 * sign, turned ? -3 : 4), sigil('anchor', 4 * sign, turned ? 3 : 0)],
       twins: turned
-        ? [sigil('Đèn bắc', 0, -5), sigil('Đèn nam', 0, 6)]
-        : [sigil('Đèn tây', -6, 1), sigil('Đèn đông', 6, 1)],
-      bell: [sigil('Nước', -4 * sign, 4), sigil('Lửa', 5 * sign, 1), sigil('Băng', 0, -4)],
+        ? [sigil('northLamp', 0, -5), sigil('southLamp', 0, 6)]
+        : [sigil('westLamp', -6, 1), sigil('eastLamp', 6, 1)],
+      bell: [sigil('water', -4 * sign, 4), sigil('fire', 5 * sign, 1), sigil('ice', 0, -4)],
     };
     this.marks = glyphs[this.fight];
     // The bell calls its three blows back the other way.
@@ -133,13 +141,13 @@ export class Encounter extends Trial {
       this.berth = { ...this.marks[0] };
       this.moor(this.berth);
     }
-    const orders: Record<Guarded, string> = {
-      keeper: hard ? 'Dụ cú nện trúng cả hai trụ' : 'Dụ cú nện trúng trụ than',
+    const orders: Record<Guarded, Said> = {
+      keeper: say(hard ? 'dungeons.poundBoth' : 'dungeons.poundCoal'),
       // Said anew on every tick, see `valves`.
-      shade: '',
-      ferryman: hard ? 'Bắt thuyền trôi rồi dẫn tới neo' : 'Chạm thuyền rồi dẫn tới neo',
-      twins: 'Thắp hai đèn rồi đỡ hoặc né',
-      bell: back ? 'Đi ngược Băng, Lửa, Nước' : 'Đi theo Nước, Lửa, Băng',
+      shade: [],
+      ferryman: say(hard ? 'dungeons.catchBoat' : 'dungeons.touchBoat'),
+      twins: say('dungeons.lightBoth'),
+      bell: say(back ? 'dungeons.sealsBack' : 'dungeons.sealsOn'),
     };
     this.state = orders[this.fight];
   }
@@ -186,7 +194,7 @@ export class Encounter extends Trial {
     }
     if (distance(boat, court) > 12) boat = offset(court, toward(court, boat), 12);
     this.moor(boat);
-    this.state = this.moored ? 'Chuông sáng · Đứng sát neo và chém' : 'Dẫn thuyền tới neo, tránh cú nện';
+    this.state = say(this.moored ? 'craft.bellBright' : 'dungeons.leadBoat');
   }
   /** The bell calls water, fire and ice back in turn, each under somebody who is in the fight. In company two of them
    * come at once and part the party. Alone one follows the other. */
@@ -270,12 +278,13 @@ export class Encounter extends Trial {
     }
   }
   /** Who may close which valve changes when somebody falls, so this line is never stored. */
-  private get valves() {
-    const left = this.marks.filter((r) => !r.done).map((r) => r.label);
-    if (this.alone) return 'Chạm ' + (this.ticket.hard ? 'ba' : 'hai') + ' van trước khi tắt';
-    if (this.lured) return 'Chạm ' + left.join(' và ');
-    if (left.length === 1) return 'Dụ đòn trúng ' + left[0];
-    return 'Chạm ' + (left.length > 2 ? 'hai' : 'một') + ' van · Dụ đòn trúng van còn lại';
+  private get valves(): Saying {
+    const left = this.marks.filter((r) => !r.done),
+      [mark, other] = left.map((r) => r.said);
+    if (this.alone) return say(this.ticket.hard ? 'dungeons.threeValves' : 'dungeons.twoValves');
+    if (this.lured) return other ? say('dungeons.touchTwo', { mark, other }) : say('dungeons.touch', { mark });
+    if (!other) return say('dungeons.lure', { mark });
+    return say(left.length > 2 ? 'dungeons.touchTwoLure' : 'dungeons.touchOne');
   }
   private light(i: number, id: string) {
     this.effort.record(id, true);
@@ -291,7 +300,7 @@ export class Encounter extends Trial {
       this.ground = [];
       this.pours = this.zone.t + lanes.rests;
     }
-    this.state = 'Lõi đã lộ · Tấn công';
+    this.state = say('dungeons.coreOpen');
     for (const r of this.marks) r.done = true;
     for (const p of this.zone.people.values()) if (living(p)) p.hp = Math.min(p.max, p.hp + (this.ticket.hard ? 10 : 32));
   }
@@ -322,7 +331,7 @@ export class Encounter extends Trial {
       if (!this.enemies[this.turn].hp) this.turn = 1 - this.turn;
       const pace = turns[this.ticket.hard ? 'hard' : 'story'];
       this.switchAt = z.t + HZ * (this.ticket.members.length === 1 ? pace.alone : pace.party);
-      this.state = 'Đánh ' + this.enemies[this.turn].name;
+      this.state = say('dungeons.strike', { who: this.names[this.enemies[this.turn].id] });
     }
     if (this.opened || this.fight === 'keeper') return;
     if (this.litAt && z.t > this.litAt) this.reset();
@@ -347,10 +356,10 @@ export class Encounter extends Trial {
           this.tow();
         }
       }
-      if (this.fight === 'twins' && this.lights === 2) this.state = 'Đỡ hoặc lướt qua đòn báo đỏ';
+      if (this.fight === 'twins' && this.lights === 2) this.state = say('dungeons.answerRed');
       if (this.fight === 'bell') {
         const next = this.marks[this.lights];
-        this.state = next ? 'Tới ' + next.label : question;
+        this.state = next ? say('dungeons.next', { mark: next.said }) : say('dungeons.question');
         // The vow is made once. The second shield only asks for the three seals again.
         if (this.lights === 3 && this.ending) this.expose();
         else if (this.lights === 3) this.litAt = 0;
@@ -369,7 +378,7 @@ export class Encounter extends Trial {
       this.marks[0].done = false;
       this.lights = this.litAt = 0;
       this.moor(this.berth);
-      this.state = 'Thuyền bị đánh bật · Chạm lại, đỡ cú nện hoặc dẫn vòng';
+      this.state = say('dungeons.boatStruck');
     }
     if (this.fight === 'keeper' || (this.fight === 'shade' && !this.alone && !this.lured)) {
       const i = this.marks.findIndex((r) => !r.done && threatened(m, r, true));
@@ -377,7 +386,7 @@ export class Encounter extends Trial {
         this.lured = true;
         this.light(i, m.target);
         if (this.lights === this.marks.length) this.expose();
-        else if (this.fight === 'keeper') this.state = 'Dụ cú nện trúng ' + this.marks.find((r) => !r.done)!.label;
+        else if (this.fight === 'keeper') this.state = say('dungeons.poundLeft', { mark: this.marks.find((r) => !r.done)!.said });
       }
     }
     if (this.fight === 'twins' && this.lights >= 2) {
@@ -425,14 +434,17 @@ export class Encounter extends Trial {
   }
   view(id = ''): RunView {
     const choice = this.asked(id),
-      hint = this.fight === 'shade' && !this.opened ? this.valves : choice && this.state === question ? options : this.state;
+      waits = this.undecided && this.guests.includes(id),
+      asked = choice ? say('dungeons.options') : waits ? say('dungeons.waitChoice') : this.state,
+      hint = this.fight === 'shade' && !this.opened ? this.valves : asked;
     return {
       kind: this.ticket.kind,
       boss: this.boss,
       step: this.ticket.step,
-      hint: hint === question && !choice && this.guests.includes(id) ? 'Chờ người giữ điểm lưu chọn' : hint,
+      hint: textOf(hint),
       seconds: Math.ceil(Math.max(0, this.deadline - this.zone.t) / HZ),
       marks: this.marks,
+      said: { hint: [...listed(hint)], foes: this.names },
       ground: this.ground.length ? this.ground : undefined,
       shield: !this.opened,
       alive: [...this.zone.people.values()].filter(living).length,

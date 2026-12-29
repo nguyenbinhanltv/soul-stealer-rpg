@@ -1,5 +1,5 @@
 import type english from '../en/lords';
-import { areaLike } from '../phrase';
+import { areaLike } from '../phrase.ts';
 
 export default areaLike<typeof english>()({
   dragon: 'Giao Long',

@@ -1,5 +1,6 @@
 import type { Hero } from './build';
 import { requireRule } from './rules';
+import type { Saying } from './say';
 
 export const ranks = ['Tân binh', 'Thành viên', 'Phó bang', 'Bang chủ'];
 export const crests = ['Trúc', 'Sen', 'Chuông', 'Hạc'];
@@ -67,6 +68,8 @@ export type GuildListing = {
   greet?: number;
 };
 export type Exhibit = Peer & { what: string };
+/** The day in front of a line in the book of a guild. The result of a war stands there without one. */
+export const dayOf = (line: string) => /^\d{4}-\d\d-\d\d · /.exec(line)?.[0] ?? '';
 export type Guild = {
   id: string;
   name: string;
@@ -77,6 +80,9 @@ export type Guild = {
   requests: Peer[];
   invited: string[];
   log: string[];
+  /** What the lines of the book say, for whoever reads them in another language. An older release writes and removes lines
+   * without it, so each one goes with a line of the same words, and a line may have none. */
+  told?: { line: string; said: Saying[] }[];
   message: number;
   closing?: number;
   successor?: { id: string; end: number; voters?: string[] };
@@ -150,6 +156,8 @@ export type HallView = {
   guildPage: import('./pages').Cut;
   look: import('./pages').Look;
   guild?: Guild;
+  /** What the lines of its book say, each in the place of its line. */
+  told?: (Saying[] | null)[];
   /** The oldest open ones. `later` counts those that did not fit. */
   cases?: Report[];
   later?: number;
@@ -179,13 +187,13 @@ export const reachable = (a: Hero, aid: string, b: Hero, bid: string, now = Date
 export function contact(h: Hero, now: number) {
   const s = social(h)!;
   s.contact = s.contact.filter((t) => t > now - 60000);
-  requireRule(s.contact.length < 6, 'Đã gửi sáu lời mời trong phút này');
+  requireRule(s.contact.length < 6, 'dealings.sixInvites');
   s.contact.push(now);
 }
 export const cleanName = (raw: string) => raw.normalize('NFC').trim().replace(/ +/g, ' ');
 export function guildName(raw: string) {
   const name = cleanName(raw);
-  requireRule(/^[\p{L}0-9][\p{L}\p{M}0-9 ]{2,19}$/u.test(name), 'Tên bang cần 3–20 chữ hoặc số');
+  requireRule(/^[\p{L}0-9][\p{L}\p{M}0-9 ]{2,19}$/u.test(name), 'dealings.badGuildName');
   return name;
 }
 export const projects = ['Nhà đèn', 'Cột cờ', 'Bia lưu danh'];
