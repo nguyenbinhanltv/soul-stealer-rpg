@@ -136,7 +136,7 @@ Bạn là trưởng nhóm thiết kế chiến đấu kiêm kỹ sư của **H�
 - **Hiện trạng.** Sau PR 234–237, `opened` gồm Kiếm tu, Võ phu, Trận sư. Đã có hoạt ảnh, lời, màn chọn có đánh thử, đổi lớp ở bia đá và giao đấu khác lớp trong mã. `deploy/k3s/app.yaml` có `realm,classes`, chưa có `pvp`. Kiểm đúng bộ cờ đó, cả khi tắt `classes` và khi thử đầy đủ trên máy phát triển.
 - **Mục tiêu thử.** Mô tả mỗi lớp bằng sở trường, điểm yếu và giới hạn của chiêu hai. Chơi 5 phút, 4 trên 5 người tả đúng lớp mình. Mọi lớp qua được tuyến PvE cốt lõi một mình. Thử XP/giờ của Võ phu và Trận sư trong ±10% Kiếm tu ở cùng điều kiện. PvP và chiến bang có nhóm thử riêng.
 - **Học từ video.** Giữ chung khung nút, tách cách dùng. Trong Hồn Kiếm, Trận sư đã có Nét phù và Bày Trận. `Zone.inscribe` đặt dưới mục tiêu, đón trước kẻ đang đến hoặc vẽ trước mặt khi chưa có đích. Không mặc định rằng Nét phù xuyên vòng làm đổi kết quả.
-- **Phạm vi bài thử.** `tests/world/fist.test.ts` và `tests/world/seal.test.ts` so thời gian đánh, `tests/world/bouts.test.ts` so giao đấu bằng bot. Cần đo XP/giờ riêng. `verify:world:builds` không so lớp.
+- **Phạm vi bài thử.** `tests/world/fist.test.ts` và `tests/world/seal.test.ts` so thời gian đánh, `tests/world/bouts*.test.ts` so giao đấu bằng bot. Cần đo XP/giờ riêng. `verify:world:builds` không so lớp.
 
 **T06, T13 · Cam kết của từng lớp**
 
