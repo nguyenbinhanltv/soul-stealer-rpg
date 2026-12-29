@@ -7,6 +7,7 @@ import { useT } from '../../i18n/useT';
 import { clock, countIn, glossOf, pointed, rankAt, rankIn, roman, times } from '../format';
 import { Emblem } from '../parts/Emblem';
 import { Meter } from '../parts/Meter';
+import { meaningOf, PAGES } from '../screens/pages';
 import { useHud, type HudGift } from '../store';
 import { Figures } from './Figures';
 import type { Place } from './place';
@@ -138,17 +139,25 @@ function Servants() {
     <section className="settings__part">
       <h3 className="menu__label">{t('pages.lords')}</h3>
       <ul className="page-gifts">
-        {lords.map((kind) => (
-          <li key={kind} className="page-gift">
-            <Emblem sign={kind} />
-            <div>
-              <p className="page-gift__name display" lang="vi">
-                {GUARD[kind].name}
-              </p>
-              <p>{t(`notices.${kind}Serves`)}</p>
-            </div>
-          </li>
-        ))}
+        {lords.map((kind) => {
+          const [{ name }, art] = [PAGES[kind], GUARD[kind].name];
+          return (
+            <li key={kind} className="page-gift">
+              <Emblem sign={kind} />
+              <div>
+                <p className="page-gift__name">
+                  <span className="display" lang="vi">
+                    {name}
+                  </span>{' '}
+                  <span className="page-soft">{meaningOf(t, kind)}</span>
+                </p>
+                <p>
+                  <b lang="vi">{art}</b> <span className="page-soft">{t(`notices.${kind}Serves`)}</span>
+                </p>
+              </div>
+            </li>
+          );
+        })}
       </ul>
     </section>
   );

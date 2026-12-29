@@ -1,4 +1,5 @@
 /** English. Every other dictionary is measured by this one. `carried` is not in it, because the page carries that itself. */
+import { flags } from '../../flags';
 import account from './account';
 import arms from './arms';
 import board from './board';
@@ -10,6 +11,7 @@ import foes from './foes';
 import gifts from './gifts';
 import glossary from './glossary';
 import hub from './hub';
+import hubLines from './hubLines';
 import journal from './journal';
 import keys from './keys';
 import lobby from './lobby';
@@ -28,7 +30,7 @@ import title from './title';
 import world from './world';
 import worldSettings from './worldSettings';
 
-export default {
+const english = {
   account,
   arms,
   board,
@@ -58,3 +60,11 @@ export default {
   world,
   worldSettings,
 };
+
+/** The same with those lines that are others in the pages of the hub. */
+export const underHub: typeof english = {
+  ...english,
+  ...Object.fromEntries(Object.entries(hubLines).map(([area, lines]) => [area, { ...english[area as keyof typeof hubLines], ...lines }])),
+};
+
+export default flags.hub ? underHub : english;

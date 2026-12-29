@@ -1,5 +1,5 @@
 /** What this browser remembers of his runs. The settings show all of it in one list, and the pages of the hub each a part. */
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { RULES } from 'virtual:rules';
 import { checkpoint } from '../../engine/checkpoint';
 import { journal, titleFor } from '../../engine/history';
@@ -75,7 +75,18 @@ export function Week() {
       <h3 className="menu__label">{t('journal.week')}</h3>
       <p>{t('journal.progress', { goal: t(week.earned ? 'journal.complete' : goal.title), now: Math.floor(week.progress), target: goal.target })}</p>
       <p>{t('journal.streak', { days: week.streak, seals: week.medals.length })}</p>
-      <p>{week.days.map((played, i) => (played ? '● ' : '○ ') + t('journal.days')[i]).join('  ')}</p>
+      <p className="week">
+        {t('journal.days')
+          .split(' ')
+          .map((day, i) => (
+            <Fragment key={i}>
+              {i > 0 && ' '}
+              <span>
+                {week.days[i] ? '●' : '○'} {day}
+              </span>
+            </Fragment>
+          ))}
+      </p>
       <p className="settings__hint">{t('journal.weekText')}</p>
       <h3 className="menu__label">{t('journal.recap')}</h3>
       <p>

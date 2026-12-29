@@ -144,7 +144,7 @@ const game: GameCommands = {
     hud.set({ debug });
     send('debug', debug);
   },
-  openRecord: () => hud.set({ screen: 'record' }),
+  openRecord: (page = hud.get().page) => hud.set({ screen: 'record', page }),
   readPage: page => hud.set({ page, acting: false }),
   perform: unavailable,
   closeRecord: () => hud.set({ screen: 'title' }),

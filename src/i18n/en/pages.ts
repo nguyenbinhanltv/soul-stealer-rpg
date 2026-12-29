@@ -1,11 +1,15 @@
 /** The pages of the tower: what they say themselves. What they show has its words in the other areas. */
 import { area } from '../phrase';
+import names from './glossary';
 
 export default area({
   // The menu, which is the pause
   settingsText: 'Keys, sound, picture and the colour of warnings',
   restartText: 'This run ends here, and a new one begins on its first floor',
   againText: 'The same foe once more',
+  drillText: 'Back to the same moment',
+  raceText: 'The same race once more, from its first floor',
+  practiceText: 'The same practice once more, from its beginning',
   rushText: 'From the first gate, with new blades',
   paintText: 'Go round this moment and keep it as a picture',
   bookText: 'This duel ends here',
@@ -51,7 +55,7 @@ export default area({
 
   // The records
   tabs: 'Records',
-  trial: 'Daily trial',
+  trial: names.daily,
   runs: 'Runs',
   feats: 'Training',
   foes: 'Foes',

@@ -848,8 +848,7 @@ export class GameApp implements GameCommands {
     const { duel } = this.sim.state;
     if (this.lost || !duel) return;
     this.toTitle();
-    this.hud.set({ page: { sort: 'foe', kind: duel.kind } });
-    this.openRecord();
+    this.openRecord({ sort: 'foe', kind: duel.kind });
   }
 
   /** Before the next run or duel. The tape begins with how he strikes, so that has to be settled first. */
@@ -1147,11 +1146,11 @@ export class GameApp implements GameCommands {
     if (!this.training) void this.ladder.sign(name);
   }
 
-  openRecord(): void {
+  openRecord(page: Exhibit = this.hud.get().page): void {
     if (this.lost || this.sim.state.phase !== 'title') return;
     this.input.release();
     this.putPagesAway();
-    this.readPage(this.hud.get().page);
+    this.readPage(page);
     this.hud.set({ screen: 'record' });
   }
 
@@ -1188,8 +1187,9 @@ export class GameApp implements GameCommands {
   }
 
   openLadder(span: Span, from?: number | 'me'): void {
-    if (flags.hub) this.openPage('records', isOfTrials(span) ? 'daily' : 'board');
-    else this.hud.set({ ladderOpen: true });
+    // The tab fetches its board by itself, every time that it opens.
+    if (flags.hub && this.way.trail.at(-1)?.page !== 'records') return this.openPage('records', isOfTrials(span) ? 'daily' : 'board');
+    if (!flags.hub) this.hud.set({ ladderOpen: true });
     void this.ladder.load(span, from);
   }
 

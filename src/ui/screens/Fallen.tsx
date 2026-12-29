@@ -11,7 +11,7 @@ import { Signature } from '../parts/Signature';
 import { useHud, type GameCommands } from '../store';
 import { PracticeResult } from './Sandbox';
 import { Menu, type MenuScreenProps } from './Menu';
-import { nameOf } from './pages';
+import { calledOf } from './pages';
 
 /** The last blow often lands mid-mash, so the buttons wait until the result has been seen. */
 const ARM_MS = 1100;
@@ -69,9 +69,9 @@ function RunFigures() {
   ];
   if (downfall) {
     const { by, worst, share } = downfall;
-    figures.push([t('run.felledBy'), nameOf(t, by)]);
+    figures.push([t('run.felledBy'), calledOf(t, by)]);
     // Nobody needs to be told twice.
-    if (share < 1) figures.push([t('run.hurtBy'), t('run.hurtShare', { foe: nameOf(t, worst), share: percent(share) })]);
+    if (share < 1) figures.push([t('run.hurtBy'), t('run.hurtShare', { foe: calledOf(t, worst), share: percent(share) })]);
   }
   return (
     <dl className="fallen__figures">

@@ -24,7 +24,10 @@ const same = (a: Exhibit | null, b: Exhibit) => JSON.stringify(a) === JSON.strin
 /** What a line opens to comes into sight with it. */
 function Told({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => ref.current?.scrollIntoView({ block: 'nearest' }), []);
+  useEffect(() => {
+    // Browsers of today answer with a promise, which React would take for what to do as the line closes.
+    ref.current?.scrollIntoView({ block: 'nearest' });
+  }, []);
   return (
     <div ref={ref} className="page-told">
       {children}
@@ -38,14 +41,7 @@ function Meet({ game, kind }: { game: GameCommands; kind: EnemyKind }) {
   return (
     <div className="settings__line">
       <Button onClick={() => game.duel(kind)}>{t('record.duel')}</Button>
-      <Button
-        onClick={() => {
-          game.readPage({ sort: 'foe', kind });
-          game.openRecord();
-        }}
-      >
-        {t('pages.upClose')}
-      </Button>
+      <Button onClick={() => game.openRecord({ sort: 'foe', kind })}>{t('pages.upClose')}</Button>
     </div>
   );
 }

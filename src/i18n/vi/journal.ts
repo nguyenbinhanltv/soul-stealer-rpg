@@ -23,7 +23,7 @@ export default areaLike<typeof english>()({
   complete: '◆ Đã xong',
   progress: '{goal} · {now} / {target}',
   streak: 'Chuỗi ngày chơi · {days} ngày · {seals} dấu tuần',
-  days: '234567C',
+  days: 'T2 T3 T4 T5 T6 T7 CN',
   weekText: `Chỉ tính lượt thường và ${names.daily}. Thử thách mới vào 7 giờ sáng thứ Hai. Tiến độ lưu trên máy này.`,
 
   recap: 'Kiếm Phổ · Nhìn lại tuần này',

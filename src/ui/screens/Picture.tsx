@@ -8,10 +8,10 @@ import { PaintChoice } from '../parts/Choice';
 import { PadKey } from '../parts/PadKey';
 import { Turntable } from '../parts/Turntable';
 import { GAP, Within } from '../parts/Within';
-import { inscribe, keep, type Inscription } from '../picture';
+import { inscribe, keep, lettersFor, type Inscription } from '../picture';
 import { useHud, type GameCommands } from '../store';
 import { Menu, type MenuScreenProps } from './Menu';
-import { nameOf } from './pages';
+import { calledWithin } from './pages';
 
 /** How far one press of a key moves the view, in shares of its height. */
 const STEP = 0.06;
@@ -33,7 +33,7 @@ function useInscription(): Inscription {
   const season = useHud((s) => s.biome);
   const floor = useHud((s) => s.wave);
   const duel = useHud((s) => s.duel);
-  return { style, season, line: duel ? t('picture.duel', { foe: nameOf(t, duel).toLowerCase() }) : t('picture.floor', { floor, season: t(`glossary.${season}`).toLowerCase() }) };
+  return { style, season, line: duel ? t('picture.duel', { foe: calledWithin(t, duel) }) : t('picture.floor', { floor, season: t(`glossary.${season}`).toLowerCase() }) };
 }
 
 /** The seal and the words where they will be in the picture. */
@@ -51,7 +51,13 @@ function Seal({ style, season, line }: Inscription) {
     };
     const watch = new ResizeObserver(draw);
     watch.observe(canvas);
-    return () => watch.disconnect();
+    // Letters that have not come yet are drawn in another hand, and nothing says when they are here.
+    let gone = false;
+    void lettersFor(line).then(() => gone || draw());
+    return () => {
+      gone = true;
+      watch.disconnect();
+    };
   }, [style, season, line]);
   return <canvas ref={sheet} className="picture__seal" aria-hidden="true" />;
 }
@@ -110,7 +116,7 @@ export function Picture({ game, open, touch }: MenuScreenProps<GameCommands>) {
     const picture = game.takePicture();
     const context = picture?.getContext('2d');
     if (!picture || !context) return;
-    await document.fonts.load('italic 500 20px "Hon Kiem Display"', inscription.line);
+    await lettersFor(inscription.line);
     inscribe(context, picture.width, picture.height, inscription);
     setSaved(await keep(picture, `hon-kiem-${plain(inscription.line)}`, touch));
   };

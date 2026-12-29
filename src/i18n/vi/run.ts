@@ -40,7 +40,7 @@ export default areaLike<typeof english>()({
   duelWon: 'Bạn đã thắng',
   duelLost: 'Chỉ mất trận này, không mất gì khác',
   firstTime: 'Lần thắng đầu tiên',
-  faster: 'Nhanh hơn kỷ lục cũ {time}',
+  faster: 'Phá kỷ lục cũ, nhanh hơn {time}',
   bestTime: 'Nhanh nhất của bạn: {time}',
   duelAgain: 'Đấu lại',
 
@@ -91,7 +91,7 @@ export default areaLike<typeof english>()({
 
   restoring: 'Đang dựng lại tầng {floor}',
   rewinding: 'Đang lùi lại…',
-  sameMoment: 'Tập lại · không tính hạng · chơi lại từ đầu để thử đúng khoảnh khắc này lần nữa',
+  sameMoment: 'Tập lại · không tính hạng · bắt đầu lại là về đúng khoảnh khắc này',
   saving: 'Đang lưu…',
   saved: 'Đã lưu lượt ngoại tuyến',
   unsaved: 'Chưa lưu được lượt này',

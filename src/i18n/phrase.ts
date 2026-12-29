@@ -31,6 +31,12 @@ export const areaLike =
   <const Mine extends Area>(lines: Mine & Same<Mine, Theirs>): Mine =>
     lines;
 
+/** Some of its lines said otherwise, with the same names to fill in. */
+export const linesLike =
+  <Theirs extends Area>() =>
+  <const Mine extends Area>(lines: Mine & Same<Mine, Pick<Theirs, keyof Mine & keyof Theirs>>): Mine =>
+    lines;
+
 const LOCALES: Record<Language, string> = { vi: 'vi-VN', en: 'en-GB' };
 
 interface Forms {

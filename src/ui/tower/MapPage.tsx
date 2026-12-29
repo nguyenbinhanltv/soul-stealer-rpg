@@ -1,22 +1,28 @@
 /** The way up: the four seasons he is in the middle of, their omens and lords, as far as he has seen them or can tell. */
 import { OMENS, OMENS_FROM, stepOf, UNDOING, WAVES_PER_ZONE } from '../../game/config';
+import type { EnemyKind, OmenId } from '../../game/types';
 import type { Say } from '../../i18n';
 import { useT } from '../../i18n/useT';
 import { GATES, seasons } from '../../engine/rush';
-import { pointed, stopwatch } from '../format';
+import { glossOf, pointed, stopwatch } from '../format';
 import { SeasonSwitch } from '../parts/Choice';
 import { Emblem } from '../parts/Emblem';
 import { Icon } from '../parts/icons';
 import { FAMILY } from '../screens/Record';
 import { rushOf } from '../screens/Verdict';
-import { nameOf, PAGES } from '../screens/pages';
+import { meaningOf, nameOf, PAGES } from '../screens/pages';
 import { useHud, type GameCommands } from '../store';
 import { gatesOf, wayOf, type Gate, type Stretch } from './course';
 import type { Place } from './place';
 
+/** A name with its meaning in brackets, for whoever does not read the name. */
+const withMeaning = (name: string, meaning: string) => (meaning ? `${name} (${meaning})` : name);
+const foeIn = (t: Say, kind: EnemyKind) => withMeaning(PAGES[kind].name, meaningOf(t, kind));
+const omenIn = (t: Say, omen: OmenId) => glossOf(OMENS[omen].name, t(`fight.${omen}`));
+
 /** Who it can still be. */
 function amongOf(t: Say, { among, strangers }: Stretch): string {
-  const names = among.map((kind) => PAGES[kind].name);
+  const names = among.map((kind) => foeIn(t, kind));
   if (strangers > 0) names.push(t('pages.stranger', { n: strangers }));
   return t('pages.among', { names: names.join(', ') });
 }
@@ -39,12 +45,19 @@ function Season({ stretch, step }: { stretch: Stretch; step: number }) {
             <i key={i} className="lozenge" data-floor={done(i + 1)} />
           ))}
         </span>
-        <p className="page-soft" lang={omen ? 'vi' : undefined}>
-          {omen ? OMENS[omen].name : t(omen === null ? 'pages.clear' : 'pages.veiled')}
-        </p>
+        <p className="page-soft">{omen ? withMeaning(OMENS[omen].name, omenIn(t, omen)) : t(omen === null ? 'pages.clear' : 'pages.veiled')}</p>
         <p className={lord ? 'page-season__lord' : 'page-soft'}>
           {lord && <Emblem sign={lord} />}
-          {lord ? <span className="display">{PAGES[lord].name}</span> : t('pages.hidden')}
+          {lord ? (
+            <>
+              <span className="display" lang="vi">
+                {PAGES[lord].name}
+              </span>
+              <span className="page-soft">{meaningOf(t, lord)}</span>
+            </>
+          ) : (
+            t('pages.hidden')
+          )}
         </p>
       </div>
     </li>
@@ -89,8 +102,8 @@ function Omen() {
   if (!omen) return null;
   return (
     <section className="settings__part">
-      <h3 className="menu__label" lang="vi">
-        {OMENS[omen].name}
+      <h3 className="menu__label">
+        <span lang="vi">{OMENS[omen].name}</span> <span className="page-soft">{omenIn(t, omen)}</span>
       </h3>
       <p>{t(`notices.${omen}`)}</p>
     </section>
@@ -142,7 +155,7 @@ function Climb({ game, place }: { game: GameCommands; place: Place }) {
 
 /** Who stands in a gate, or both who may. Whom he knows comes first. */
 function whoOf(t: Say, { foes }: Gate): string {
-  const names = foes.flatMap((foe) => (foe ? PAGES[foe].name : []));
+  const names = foes.flatMap((foe) => (foe ? foeIn(t, foe) : []));
   if (names.length === 0) return t('pages.hidden');
   if (names.length < foes.length) names.push(t('pages.stranger', { n: foes.length - names.length }));
   return names.join(` ${t('controls.or')} `);

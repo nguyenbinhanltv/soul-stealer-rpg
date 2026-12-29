@@ -391,8 +391,8 @@ export interface GameCommands {
   toggleDebug(): void;
   /** Enters the last run in the leaderboard. */
   sign(name: string): void;
-  /** The Record of Ten Thousand Souls: opens it, turns to a page, lets the foe on it show what it can do, and closes it. */
-  openRecord(): void;
+  /** The Record of Ten Thousand Souls: opens it, where he left it or at a page, turns to a page, lets the foe on it show what it can do, and closes it. */
+  openRecord(page?: Exhibit): void;
   readPage(page: Exhibit): void;
   perform(on: boolean): void;
   closeRecord(): void;

@@ -5,6 +5,7 @@ import { DEFAULTS, flags } from '../src/flags';
 import { load, speak } from '../src/i18n';
 import type { Language } from '../src/i18n/language';
 import { KeyList } from '../src/ui/parts/KeyList';
+import { Fallen } from '../src/ui/screens/Fallen';
 import { Menu } from '../src/ui/screens/Menu';
 import { TowerHub } from '../src/ui/screens/TowerHub';
 import { hud, INITIAL_HUD, useHud, type GameCommands, type HudState } from '../src/ui/store';
@@ -114,6 +115,132 @@ describe('the book on its page', () => {
     await show('paused');
     expect(page.find('page-told')).toBeDefined();
     expect(page.button('Cross swords')).toBeUndefined();
+    await page.leave();
+  });
+});
+
+describe('what an entry opens to', () => {
+  it('goes away without taking the page with it, however he leaves it', async () => {
+    const Pages = () => h(TowerHub, { game, open: useHud((s) => s.settingsOpen), touch: false, linger: 0 });
+    const page = await stage(() => h(Pages));
+    const show = (patch: Partial<HudState>) => act(async () => hud.set(patch));
+    const press = (name: string) => page.press(page.text(page.each('BUTTON').find((one) => page.text(one).startsWith(name))!));
+    await show({ ...RICH, screen: 'title', settingsOpen: true, trail: [{ id: 1, page: 'records', top: 0 }] });
+    // The same line again, another line, a blade, another tab, another group, and the fight.
+    await press('Giao Long');
+    await press('Giao Long');
+    expect(page.find('page-told')).toBeUndefined();
+    await press('Giao Long');
+    await press('Thạch Đăng Vệ');
+    expect(page.each('DIV').filter((one) => one.attributes.class === 'page-told')).toHaveLength(1);
+    await press('V');
+    await press('Runs');
+    await press('Book of souls');
+    await press('Giao Long');
+    await show({ trail: [{ id: 2, page: 'map', top: 0 }] });
+    await show({ trail: [{ id: 3, page: 'records', top: 0 }] });
+    await press('Giao Long');
+    await show({ screen: 'playing', settingsOpen: false, trail: [] });
+    // It fades out first.
+    await act(() => new Promise<void>((done) => setTimeout(done, 20)));
+    expect(page.find('hub-page')).toBeUndefined();
+    await page.leave();
+  });
+});
+
+describe('the leaderboard on its page', () => {
+  it('is fetched whenever its tab opens, whatever it showed before', async () => {
+    const openLadder = vi.fn();
+    const page = await stage(() => h(TowerHub, { game: { openLadder, putAway() {} } as unknown as GameCommands, open: true, touch: false, linger: 0 }));
+    const show = (id: number) => act(async () => hud.set({ screen: 'title', settingsOpen: true, trail: [{ id, page: 'records', top: 0 }], ladder: { span: 'all', state: 'ready', board: null, opened: 3 } }));
+    await show(1);
+    await page.press('Leaderboard');
+    await page.press('Runs');
+    await page.press('Leaderboard');
+    await show(2);
+    await page.press('Leaderboard');
+    await page.press('Trial of the day');
+    expect(openLadder.mock.calls).toEqual([['all'], ['all'], ['all'], ['day']]);
+    await page.leave();
+  });
+});
+
+describe('the words of the pages', () => {
+  const open = async (at: TowerPage, patch: Partial<HudState>) => {
+    const page = await stage(() => h(TowerHub, { game, open: true, touch: false, linger: 0 }));
+    await act(async () => hud.set({ ...RICH, screen: 'paused', settingsOpen: true, trail: [{ id: 1, page: at, top: 0 }], ...patch }));
+    return page;
+  };
+  /** The same page or screen in Vietnamese. */
+  const inVietnamese = async (draw: () => Promise<Awaited<ReturnType<typeof stage>>>) => {
+    Object.assign(flags, { languages: true });
+    vi.stubGlobal('document', { documentElement: {} });
+    await speak('vi');
+    const page = await draw();
+    const text = page.text();
+    await page.leave();
+    vi.stubGlobal('document', { documentElement: {} });
+    await speak('en');
+    Object.assign(flags, DEFAULTS);
+    return text;
+  };
+
+  it('say what another go leads back to', async () => {
+    const again = async (patch: Partial<HudState>) => {
+      const page = await open('menu', patch);
+      const row = page.each('LI').map((one) => page.text(one)).find((text) => /^(Restart|Repeat)/.test(text));
+      await page.leave();
+      hud.set(INITIAL_HUD);
+      return row;
+    };
+    const practice = { biome: 'spring', wave: 5, blade: 'standard', safe: true } as const;
+    expect(await again({})).toBe('RestartThis run ends here, and a new one begins on its first floor');
+    expect(await again({ drill: 5 })).toBe('Repeat rehearsalBack to the same moment');
+    expect(await again({ practice })).toBe('RestartThe same practice once more, from its beginning');
+    expect(await again({ practice, rivalDelta: '+20' })).toBe('RestartThe same race once more, from its first floor');
+    expect(await again({ duel: 'dragon' })).toBe('RestartThe same foe once more');
+  });
+
+  it('say in English what the names of omens and lords mean', async () => {
+    const page = await open('map', { ...RICH, omen: 'eclipse', course: [...RICH.course!.slice(0, 2), { season: 'spring', omen: 'eclipse', lord: null }], souls: { ...RICH.souls!, foes: { warden: 3, dragon: 1, giant: 1 } } });
+    const text = page.text();
+    for (const said of ['Nguyệt Thực (Eclipse)', 'Nguyệt Thực Eclipse', 'Giao LongFlood dragon', 'Vạn Cốt (Ten thousand bones)']) expect(text).toContain(said);
+    await page.leave();
+    const rush = await open('map', { duel: 'toad', rush: { mode: 'classic', gate: 0, hp: 1, total: 0, splits: [] } as unknown as HudState['rush'] });
+    expect(rush.text()).toContain('Giao Long (Flood dragon)');
+    await rush.leave();
+    const vietnamese = await inVietnamese(() => open('map', { omen: 'eclipse' }));
+    expect(vietnamese).toContain('Giao Long');
+    expect(vietnamese).not.toMatch(/\(|Eclipse/);
+  });
+
+  it('name the lords who serve him, and the art of each', async () => {
+    const page = await open('character', {});
+    expect(page.text()).toContain('Thạch Đăng Vệ Lantern wardenKhai Sơn Opens the mountain');
+    await page.leave();
+    expect(await inVietnamese(() => open('character', {}))).toContain('Thạch Đăng Vệ Khai Sơn Bổ đôi núi');
+  });
+
+  it('call a foe by one name in Vietnamese, wherever it stands alone', async () => {
+    const arts = await inVietnamese(() => open('arts', {}));
+    expect(arts).toContain('Khắc: Thủy Thi, Thiềm Thừ, Ma Da, Vạn Cốt');
+    hud.set({ screen: 'dead', settingsOpen: false, trail: [], downfall: { by: 'kasa', worst: 'husk', share: 0.63 } });
+    const end = () => stage(() => h(Fallen, { game, open: true, touch: false }));
+    expect(await inVietnamese(end)).toMatch(/Ngã bởiÔ QuỷTrúng đòn nhiều nhất từThủy Thi, 63%/);
+    // In English it is what the name means, as ever.
+    const page = await end();
+    expect(page.text()).toMatch(/Felled byPaper umbrellaHurt most byDrowned husk, 63%/);
+    await page.leave();
+  });
+
+  it('call the days of a week by names that can be read', async () => {
+    const week = async () => {
+      const page = await open('records', { trail: [{ id: 1, page: 'records', tab: 'feats', top: 0 }] });
+      return page;
+    };
+    expect(await inVietnamese(week)).toMatch(/[○●] T2 [○●] T3 [○●] T4 [○●] T5 [○●] T6 [○●] T7 [○●] CN/);
+    const page = await week();
+    expect(page.text(page.find('week')!)).toMatch(/^[○●] M [○●] T [○●] W [○●] T [○●] F [○●] S [○●] S$/);
     await page.leave();
   });
 });

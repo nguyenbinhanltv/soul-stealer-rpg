@@ -3,6 +3,7 @@ import { flags } from '../../flags';
 import type { ModeId } from '../../modes';
 import { useT } from '../../i18n/useT';
 import { Line } from '../hub/SettingsPage';
+import { arenaWasOpen } from '../lobby/useSession';
 import { inWords } from '../notices';
 import { ControlList } from '../parts/ControlList';
 import { remember } from '../remember';
@@ -12,9 +13,23 @@ import type { Place } from './place';
 import { RunLine } from './RunLine';
 import { Ways, type WayOut } from './Ways';
 
-/** Only the build with the open world has the other two modes. */
-const OTHERS: readonly ModeId[] = import.meta.env.VITE_WORLD === '1' ? ['world', 'arena'] : [];
+/** Only the build with the open world has the other two modes, and of the arena the lobby speaks only where the server has opened it. */
+const others = (): readonly ModeId[] => (import.meta.env.VITE_WORLD !== '1' ? [] : arenaWasOpen() ? ['world', 'arena'] : ['world']);
 const LINES = { world: 'lobby.worldLine', arena: 'lobby.arenaLine', tower: 'lobby.towerLine' } as const satisfies Record<ModeId, string>;
+
+/** Once more what he is in the middle of. Not all of it begins on the first floor, or as another run. */
+function useAgain(game: GameCommands): WayOut {
+  const t = useT('tower');
+  const duel = useHud((s) => s.duel);
+  const rush = useHud((s) => s.rush);
+  const drill = useHud((s) => s.drill > 0);
+  const race = useHud((s) => s.rivalDelta !== undefined);
+  const practice = useHud((s) => s.practice !== null);
+  if (rush) return { name: t(rush.route ? 'run.restartExpedition' : 'run.restartRush'), text: t('pages.rushText'), go: () => game.startRush(rush.mode) };
+  if (duel) return { name: t('run.restart'), text: t('pages.againText'), go: () => game.duel(duel) };
+  if (drill) return { name: t('run.rehearseAgain'), text: t('pages.drillText'), go: () => game.again() };
+  return { name: t('run.restart'), text: t(race ? 'pages.raceText' : practice ? 'pages.practiceText' : 'pages.restartText'), go: () => game.again() };
+}
 
 /** Where it goes from here. Whatever ends the run says so. */
 function Acts({ game, place }: { game: GameCommands; place: Place }) {
@@ -22,11 +37,7 @@ function Acts({ game, place }: { game: GameCommands; place: Place }) {
   const [waits, ran] = [place === 'run', place !== 'title'];
   const duel = useHud((s) => s.duel);
   const rush = useHud((s) => s.rush);
-  const again: WayOut = rush
-    ? { name: t(rush.route ? 'run.restartExpedition' : 'run.restartRush'), text: t('pages.rushText'), go: () => game.startRush(rush.mode) }
-    : duel
-      ? { name: t('run.restart'), text: t('pages.againText'), go: () => game.duel(duel) }
-      : { name: t('run.restart'), text: t('pages.restartText'), go: () => game.again() };
+  const again = useAgain(game);
   /** The lobby opens on the mode that he has asked for. */
   const change = (mode: ModeId) => () => {
     remember('mode', mode);
@@ -41,7 +52,7 @@ function Acts({ game, place }: { game: GameCommands; place: Place }) {
         { name: t('title.sandbox'), text: t('lobby.sandboxText'), go: () => game.openPage('practice') },
         ran && duel !== null && !rush && { name: t('run.toBook'), text: t('pages.bookText'), go: () => game.leaveDuel() },
         ran && { name: t('pages.toLobby'), text: t('pages.titleText'), go: () => game.toTitle() },
-        ...OTHERS.map((mode) => ran && { name: t(`glossary.${mode}`), text: t('pages.modeText', { line: t(LINES[mode]) }), go: change(mode) }),
+        ...others().map((mode) => ran && { name: t(`glossary.${mode}`), text: t('pages.modeText', { line: t(LINES[mode]) }), go: change(mode) }),
       ]}
     />
   );

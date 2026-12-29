@@ -22,16 +22,13 @@ interface TabProps {
 function Board({ game, place, trials }: TabProps & { trials: boolean }) {
   const t = useT('tower');
   const span = useHud((s) => s.ladder.span);
-  const opened = useHud((s) => s.ladder.opened);
   const total = useHud((s) => s.ladder.board?.total ?? 0);
   const [own, setOwn] = useState(false);
   const fits = isOfTrials(span) === trials;
-  // Whoever is sent here has been given a board already. Otherwise it opens on the first of its own.
+  // It opens on the first of its own, and as it is now: another run may have been entered, or another day begun.
   useEffect(() => {
-    if (!fits || opened === 0) game.openLadder(trials ? 'day' : 'all');
+    game.openLadder(trials ? 'day' : 'all');
     return () => game.putAway();
-    // Only as it opens.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [game, trials]);
   const turn = (to: boolean) => {
     setOwn(to);

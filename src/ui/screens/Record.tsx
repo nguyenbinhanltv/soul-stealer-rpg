@@ -15,14 +15,14 @@ import { Laurels } from '../parts/Laurels';
 import { Turntable } from '../parts/Turntable';
 import { useHud, type GameCommands } from '../store';
 import { Menu, type MenuScreenProps } from './Menu';
-import { nameOf, PAGES } from './pages';
+import { calledWithin, nameOf, PAGES } from './pages';
 
 const TIERS = Array.from({ length: MAX_TIER }, (_, i) => (i + 1) as BladeTier);
 
 /** What a family of blades is called where the names of the rules would say nothing. */
 export const FAMILY = { slash: 'glossary.moonSabre', pierce: 'glossary.thunderSword', crush: 'glossary.mountainBreaker' } as const;
 
-export const preyOf = (t: Say, family: BladeArchetype) => KINDS.filter((kind) => UNDOING[kind].by === family).map((kind) => nameOf(t, kind).toLowerCase());
+export const preyOf = (t: Say, family: BladeArchetype) => KINDS.filter((kind) => UNDOING[kind].by === family).map((kind) => calledWithin(t, kind));
 
 /** How many of the three marks he has earned in duels with somebody. */
 export const Tally = ({ t, shown }: { t: Say; shown: number }) =>

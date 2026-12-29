@@ -135,9 +135,9 @@ function Ranking({ board, opened, busy, game }: { board: Board; opened: number; 
   useEffect(() => {
     const list = scrollerOf(top.current);
     const own = top.current?.querySelector<HTMLElement>('tbody .ladder__row--you');
-    // A page has more than the board on it, so there it only comes when he has asked for it.
+    // A page has more than the board on it, so there it only comes when he has asked for it. Otherwise it begins with the first.
     if (list?.matches('.settings__list')) {
-      if (opened !== begun.current) own?.scrollIntoView({ block: 'center' });
+      if (opened !== begun.current && first > 1) own?.scrollIntoView({ block: 'center' });
     } else if (list) list.scrollTop = own ? own.offsetTop - (list.clientHeight - own.offsetHeight) / 2 : 0;
   }, [opened]);
 

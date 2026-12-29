@@ -22,7 +22,7 @@ export default area({
   complete: '◆ Complete',
   progress: '{goal} · {now} / {target}',
   streak: 'Streak · {days} days · {seals} weekly seals',
-  days: 'MTWTFSS',
+  days: 'M T W T F S S',
   weekText: 'Normal and daily runs only. A new challenge every Monday UTC. Personal progress stays on this device.',
 
   recap: 'Kiếm Phổ · Weekly recap',
