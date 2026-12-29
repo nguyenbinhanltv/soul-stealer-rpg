@@ -2,19 +2,33 @@ import type { Hero } from './build';
 import { callingOf, craftOf, craftsmen, FORMER_NAME, type Calling } from './callings';
 import { enabled } from './journey';
 import { profile } from './progression';
-import { ownLines } from './say';
+import { tell } from '../i18n/phrase';
+import { filledLines, ownLines } from './say';
 
 /** The book was written for a swordsman. A class that says one of its lines in words of its own has that line in the
  * dictionary under a key of its own, `cut_fist` beside `cut`. Whoever names a key is read in the words of his class at
  * once (src/ui/words.ts). The pages still hold most lines in Vietnamese, and those are found here by what they say.
  *
  * Only a whole line is found, or several of them between points. Nothing inside a line is ever exchanged, so a name, a
- * tale or a new sentence that happens to hold a word of the sword stays as it was written. */
+ * tale or a new sentence that happens to hold a word of the sword stays as it was written. A receipt from before the codes
+ * is taken apart by the line it was made of, and what was filled in there is found as a whole line again. */
 const own = ownLines();
+const filled = [...filledLines()].map(([line, said]) => {
+  const shape = line.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{(\w+)\}/g, '(?<$1>[^·,]+)');
+  return { shape: new RegExp('^' + shape + '$'), said };
+});
 
 const inWordsOf = (calling: Calling) => {
-  // What a swordsman was called at first still stands in the receipts of that time.
-  const whole = (line: string) => (line === FORMER_NAME ? craftsmen.sword.name : own.get(line)?.[calling]);
+  function whole(line: string): string | undefined {
+    // What a swordsman was called at first still stands in the receipts of that time.
+    if (line === FORMER_NAME) return craftsmen.sword.name;
+    const said = own.get(line)?.[calling];
+    if (said) return said;
+    for (const { shape, said } of filled) {
+      const parts = said[calling] && shape.exec(line)?.groups;
+      if (parts) return tell('vi', said[calling]!, Object.fromEntries(Object.entries(parts).map(([name, part]) => [name, whole(part) ?? part])));
+    }
+  }
   return (text: string) => {
     const parts = text.split(' · '),
       said: string[] = [];

@@ -230,7 +230,7 @@ export default area({
   petsTravel: 'Take the Lantern Bird on a few more trips.',
   petsAtDock: 'Change your companion at Bến Đèn.',
   petUnknown: 'There is no such companion.',
-  petHorse: 'Finish chapter III, find the hoofprints at the bamboo bridge, then meet cô Vân at the boat.',
+  petHorse: 'Finish chapter III, find the hoofprints at the bamboo bridge, then meet Miss Vân at the boat.',
   petDeer: 'Finish the side job of chapter IV and bring reins to the shrine.',
   petBird: 'Finish chapter IV and find the birdcage at the shrine.',
   petFox: 'Finish the side job of chapter II, then meet the fox at the bamboo bridge.',

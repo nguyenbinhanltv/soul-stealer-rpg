@@ -161,7 +161,7 @@ export default area({
   // Companions
   othersHidden: 'Companions of others hidden',
   othersShown: 'Companions of others shown',
-  hoofprints: 'The hoofprints lead to the boat of cô Vân',
+  hoofprints: 'The hoofprints lead to the boat of Miss Vân',
   rareFirst: 'Points already found come first',
   nearFirst: 'Materials nearby come first',
   stabled: 'Companion sent back to the stable',

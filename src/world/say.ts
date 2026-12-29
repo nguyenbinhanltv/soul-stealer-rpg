@@ -77,6 +77,16 @@ export function ownLines(): Map<string, Partial<Record<Calling, string>>> {
     }
   return found;
 }
+/** The same for what is filled in, as it stands in a receipt from before the codes: a line that a class says in its own
+ * words, and what stands around a piece of gear, whose name differs. */
+export function filledLines(): Map<string, Partial<Record<Calling, string>>> {
+  const found = new Map([...ownLines()].filter(([line]) => line.includes('{')));
+  for (const [key, line] of Object.entries(receipts as Record<string, Phrase>))
+    if (typeof line === 'string' && !/_(sword|fist|seal)$/.test(key) && !found.has(line))
+      for (const part of line.split(' · '))
+        if (/\{(gear|what)\}/.test(part) && !/^\{\w+\}$/.test(part)) found.set(part, { sword: part, fist: part, seal: part });
+  return found;
+}
 /** Sums have always been written plainly, except for cultivation. */
 const plainly = (name: string, value: Param): string =>
   typeof value === 'number'

@@ -48,6 +48,23 @@ test('nobody else is told to swing a sword', () => {
   // A line of the book can hold points itself, or stand between two of a longer one.
   expect(voice('fist')('Đủ nguyên liệu · Biến thể nhát ba · quét hoặc đâm')).toBe('Đủ nguyên liệu · Biến thể cú ba · quét hoặc đâm');
 });
+test('a receipt from before the codes keeps the words of the class that reads it', () => {
+  const kept: [string, string, string][] = [
+    ['Đang dùng bộ kiếm 2', 'Đang dùng bộ quyền 2', 'Đang dùng bộ trận 2'],
+    ['Nhật kiếm +1 · Thô', 'Nhật quyền +1 · Thô', 'Nhật bút +1 · Thô'],
+    ['Đã mở Nhật kiếm · −60 tro', 'Đã mở Nhật quyền · −60 tro', 'Đã mở Nhật bút · −60 tro'],
+    ['Đã trang bị Vũ kiếm', 'Đã trang bị Vũ quyền', 'Đã trang bị Vũ bút'],
+    [
+      'Không trúng đòn · Nhật kiếm, Vũ kiếm nhận huy hiệu Kiếm vô trần',
+      'Không trúng đòn · Nhật quyền, Vũ quyền nhận huy hiệu Quyền vô trần',
+      'Không trúng đòn · Nhật bút, Vũ bút nhận huy hiệu Bút vô trần',
+    ],
+  ];
+  for (const [line, fist, seal] of kept)
+    expect([voice('sword')(line), voice('fist')(line), voice('seal')(line)]).toEqual([line, fist, seal]);
+  // What is not a thing that the class has a name for is somebody's own.
+  expect(voice('fist')('Đã trang bị Nhật kiếm của An')).toBe('Đã trang bị Nhật kiếm của An');
+});
 test('what a class says in its own words never speaks of the sword, in either language', () => {
   const steel = /\b(swords?|blades?|slash(es)?|cuts?|throws?|thrown)\b/i;
   const wrong: string[] = [];
