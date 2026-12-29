@@ -1,9 +1,9 @@
 import { useRef } from 'react';
-import { BIOME_NAMES, DAILY, DUEL } from '../../game/config';
 import type { EnemyKind } from '../../game/types';
 import { rankAt } from '../format';
 import { useT } from '../../i18n/useT';
 import { useFocusWhen, useWhileOpen } from '../hooks';
+import { inWords } from '../notices';
 import { Button } from '../parts/Button';
 import { ControlList } from '../parts/ControlList';
 import { Counters } from '../parts/Counters';
@@ -12,29 +12,29 @@ import { Lords } from '../parts/Lords';
 import { useHud, type GameCommands } from '../store';
 import { PracticeResult } from './Sandbox';
 import { Menu, type MenuScreenProps } from './Menu';
-import { PAGES } from './pages';
+import { nameOf, PAGES } from './pages';
 
 function DuelSummary({ kind }: { kind: EnemyKind }) {
-  const { name, meaning } = PAGES[kind];
+  const t = useT('tower');
   return (
     <p className="paused__run display-italic">
-      {DUEL.meaning}: <span className="display" lang="vi">
-        {name}
+      {t('run.duelWith')} <span className="display" lang="vi">
+        {PAGES[kind].name}
       </span>
-      , {meaning.toLowerCase()}
+      , {nameOf(t, kind).toLowerCase()}
     </p>
   );
 }
 
 function RunSummary() {
-  const wave = useHud((s) => s.wave);
-  const season = useHud((s) => BIOME_NAMES[s.biome].meaning);
+  const t = useT('tower');
+  const floor = useHud((s) => s.wave);
+  const season = useHud((s) => s.biome);
   const rank = useHud((s) => s.rank);
   const onTrial = useHud((s) => s.onTrial);
   return (
     <p className="paused__run display-italic">
-      {onTrial && `${DAILY.meaning}: `}
-      Floor {wave}, {season}, <span className="display" lang="vi">
+      {t(onTrial ? 'run.trialAt' : 'run.at', { floor, season: t(`glossary.${season}`) })} <span className="display" lang="vi">
         {rankAt(rank).name}
       </span>
     </p>
@@ -56,20 +56,20 @@ export function Paused({ game, open, touch }: MenuScreenProps<GameCommands>) {
     <Menu className={unseen ? 'paused paused--unseen' : 'paused'} labelledBy="paused-title" open={open && !covered} modal>
       <div className="paused__main">
         <h2 id="paused-title" className="menu__title display">
-          Paused
+          {t('run.paused')}
         </h2>
         {duel ? <DuelSummary kind={duel} /> : <RunSummary />}
-        {note && <p role="status">{note}</p>}
+        {note && <p role="status">{inWords(t, note)}</p>}
         <PracticeResult game={game} />
         <div className="menu__actions">
           <Button ref={resume} primary hint={touch ? undefined : 'Esc'} onClick={() => game.resume()}>
-            Resume
+            {t('run.resume')}
           </Button>
-          <Button onClick={() => (rush ? game.startRush(rush.mode) : duel ? game.duel(duel) : game.again())}>{rush?.route ? 'Restart expedition' : rush ? 'Restart Boss Rush' : 'Restart'}</Button>
+          <Button onClick={() => (rush ? game.startRush(rush.mode) : duel ? game.duel(duel) : game.again())}>{t(rush?.route ? 'run.restartExpedition' : rush ? 'run.restartRush' : 'run.restart')}</Button>
           <Button onClick={() => game.openPicture()}>{t('controls.paint')}</Button>
           <Button onClick={() => game.openSettings()}>{t('common.settings')}</Button>
-          {duel && !rush && <Button onClick={() => game.leaveDuel()}>Back to the book</Button>}
-          <Button onClick={() => game.toTitle()}>Back to title</Button>
+          {duel && !rush && <Button onClick={() => game.leaveDuel()}>{t('run.toBook')}</Button>}
+          <Button onClick={() => game.toTitle()}>{t('run.toTitle')}</Button>
         </div>
         <Gifts named />
         <Lords named />

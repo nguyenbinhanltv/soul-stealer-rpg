@@ -89,7 +89,7 @@ export interface HudState {
   sample: ReturnType<PracticeStats['summary']> | null;
   /** 0..1 while loading. */
   progress: number;
-  error: string | null;
+  error: Told | null;
   /** The gamepad he plays with, if he does. */
   pad: PadBrand | null;
   /** How the last picture was painted, or this one is. */
@@ -208,11 +208,11 @@ export interface HudState {
   rewindReady: boolean;
   drill: number;
   offline: boolean;
-  checkpointNote: string;
+  checkpointNote: Told;
   replay: { marks:import('../engine/replayIndex').Marker[]; tick: number; length: number; rate: number; seeking: boolean } | null;
   rivalDelta?:string;
   radar?:string;
-  benchNote?: string;
+  benchNote?: Told;
   coaching: string;
   preparing: string;
   settings: Settings;

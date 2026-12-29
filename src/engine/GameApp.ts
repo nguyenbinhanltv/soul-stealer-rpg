@@ -55,7 +55,7 @@ import { createVfxSystems } from '../render/vfx';
 import { createWorldSystems } from '../render/world';
 import { pointed, secondsLeft } from '../ui/format';
 import { Way, type Group as PageGroup } from '../ui/hub/way';
-import { Hints, notices, type Notice } from '../ui/notices';
+import { Hints, inWords, line, notices, type Notice } from '../ui/notices';
 import { readPanels } from '../ui/panels';
 import { towerBook } from '../ui/towerPages';
 import { PLEDGE, type FightSample, type GameCommands, type HudState, type HudStore, type Screen } from '../ui/store';
@@ -293,7 +293,7 @@ export class GameApp implements GameCommands {
         if (screen !== 'error') this.interrupted = screen === 'loading' ? null : screen;
         this.hud.set({
           screen: 'error',
-          error: this.interrupted ? 'The graphics card was reset. The game goes on as soon as it is back. If nothing happens, reload the page.' : 'The graphics card was reset while the game was loading. Reload the page.',
+          error: line(this.interrupted ? 'carried.cardReset' : 'carried.cardResetEarly'),
         });
       },
       options,
@@ -332,8 +332,9 @@ export class GameApp implements GameCommands {
   exportBenchmark(): void {
     if (!this.training) return;
     const { width, height } = this.renderer.domElement;
+    const { benchNote } = this.hud.get();
     const report = {
-      build:import.meta.url.split("/").pop(), rules:RULES, adaptive:this.settings.adaptive, comparison:this.hud.get().benchNote,
+      build:import.meta.url.split("/").pop(), rules:RULES, adaptive:this.settings.adaptive, comparison: benchNote && inWords(t, benchNote),
       seed: this.sim.state.seed, setup: this.hud.get().practice, summary: this.training.summary(),
       actions:this.training.timeline,
       intervalsMs: this.training.intervalsMs(), startupMsSinceNavigation: this.startup,
@@ -412,7 +413,7 @@ export class GameApp implements GameCommands {
       if (!pack) break;
       try {
         await assets.loadLate(signal, fraction => {
-          const preparing = pack + ' · ' + Math.floor(fraction * 100) + '%';
+          const preparing = t(`short.${pack}`) + ' · ' + Math.floor(fraction * 100) + '%';
           if (this.hud.get().preparing !== preparing) this.hud.set({ preparing });
         }, groups[pack]);
       } catch {
@@ -425,7 +426,7 @@ export class GameApp implements GameCommands {
       if (signal.aborted) return;
       if (!await code) {
         this.pause();
-        this.hud.set({screen:'error', error:'Encounter code failed to load. Check the connection and reload.'});
+        this.hud.set({screen:'error', error:line('carried.noEncounter')});
         return;
       }
       pause = 2;
@@ -551,7 +552,7 @@ export class GameApp implements GameCommands {
       try {
         const bytes = Uint8Array.from(atob(saved.tape), c => c.charCodeAt(0));
         this.restoring = { next: this.sim.resumeTape(bytes, saved.seed), ticks: saved.ticks };
-        this.hud.set({ screen: 'replay', checkpointNote: 'Restoring floor ' + saved.wave });
+        this.hud.set({ screen: 'replay', checkpointNote: (say) => say('run.restoring', { floor: saved.wave }) });
       } catch { this.failedRestore(); }
     } else {
       clearCheckpoint(this.slot);
@@ -573,7 +574,7 @@ export class GameApp implements GameCommands {
     this.input.release();
     this.input.enabled = false;
     this.accumulator = this.hitstop = this.slowLeft = 0;
-    this.hud.set({ screen:'replay', drill:seconds, banner:null, checkpointNote:'Rewinding…' });
+    this.hud.set({ screen:'replay', drill:seconds, banner:null, checkpointNote:line('run.rewinding') });
     try {
       const ticks=Math.max(1,loss.tick - Math.round(seconds/TICK));
       if(this.index) {this.index.seek(ticks,true);this.refreshSeek();}
@@ -590,7 +591,7 @@ export class GameApp implements GameCommands {
       return this.localRun(true,true,this.slot);
     }
     this.toTitle();
-    this.hud.set({screen:'error',error:'Recording incomplete. Reload to choose another save.'});
+    this.hud.set({screen:'error',error:line('carried.noRecording')});
   }
 
   private restoreSlice(): void {
@@ -611,7 +612,7 @@ export class GameApp implements GameCommands {
         if (this.core.state.phase !== 'playing' || (!this.training && restore.next())) throw Error('Invalid snapshot length');
         this.restoring = null;
         this.setOut();
-        if (this.training) this.hud.set({ checkpointNote:'Rehearsal · unranked · restart to try the same moment again' });
+        if (this.training) this.hud.set({ checkpointNote:line('run.sameMoment') });
         this.pause();
       }
     } catch {
@@ -622,9 +623,9 @@ export class GameApp implements GameCommands {
   private keepCheckpoint(): void {
     if (!this.offline || this.restoring) return;
     const saved = saveCheckpoint(RULES, this.sim.state, this.sim.snapshotTape(),this.slot);
-    this.hud.set({ checkpointNote: saved ? 'Saving…' : 'Unable to save checkpoint' });
+    this.hud.set({ checkpointNote: line(saved ? 'run.saving' : 'run.unsaved') });
     if (saved) void flushed().then(ok => {
-      if (this.offline && !this.disposed) this.hud.set({ checkpointNote: ok ? 'Offline checkpoint saved' : 'Unable to save checkpoint' });
+      if (this.offline && !this.disposed) this.hud.set({ checkpointNote: line(ok ? 'run.saved' : 'run.unsaved') });
     });
   }
 

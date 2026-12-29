@@ -1,70 +1,184 @@
+/** What this browser remembers of his runs. The settings show all of it in one list, and the pages of the hub each a part. */
 import { useState } from 'react';
-import { compatible } from '../../storage/compat';
 import { RULES } from 'virtual:rules';
-import { favourite, weekly } from '../../engine/weekly';
 import { checkpoint } from '../../engine/checkpoint';
 import { journal, titleFor } from '../../engine/history';
+import { pages, paths } from '../../engine/manual';
+import { favourite, weekly } from '../../engine/weekly';
+import { useT } from '../../i18n/useT';
+import { compatible } from '../../storage/compat';
+import { countIn, dayIn } from '../format';
+import type { BlessingId } from '../../game/types';
 import type { GameCommands } from '../store';
 import { Button } from './Button';
 
-import { paths, pages } from '../../engine/manual';
-export function Journal({ game }: { game: GameCommands }) {
-  const [book] = useState(pages);
-  const [{ entries, mastery }] = useState(journal);
-  const best=entries.filter(e=>e.tape && compatible(e.rules,RULES)).sort((a,b)=>b.points-a.points||b.wave-a.wave)[0];
-  const [week, refresh] = useState(() => weekly());
-  const { current, previous } = week;
-  const delta = (value:number, last:number) => previous.runs ? ' (' + (value>last ? '+' : '') + (value-last) + ')' : '';
-  const [slot,select] = useState(0);
-  const [saves] = useState(()=>[0,1,2].map(i=>[checkpoint(RULES,false,i),checkpoint(RULES,true,i)]));
-  const [saved,older]=saves[slot];
-  return <section className="settings__part">
-    <h3 className="menu__label">Offline journey</h3>
-    <div role="group" aria-label="Save Vault" className="settings__line">
-      {saves.map(([current,last],i)=><Button key={i} aria-pressed={i===slot} onClick={()=>select(i)}>
-        {i===slot?'◆ ':''}Slot {i+1} · {current || last ? 'Floor '+(current??last)!.wave : 'Empty'}
-      </Button>)}
-    </div>
-    {older && <Button onClick={()=>{if(confirm('Restore the previous save in this slot?'))game.localRun(true,true,slot)}}>Previous · floor {older.wave} · {Math.floor(older.ticks/60)} s</Button>}
-    <p className="settings__hint">Unranked. Saves on entering a floor or on pause for this rules version, up to an hour.</p>
-    <div className="settings__line">
-      <Button onClick={() => { if ((!saved && !older) || confirm('Replace the offline checkpoint?')) game.localRun(false,false,slot); }}>New offline run</Button>
-      {saved && <Button onClick={() => game.localRun(true,false,slot)}>Continue floor {saved.wave}</Button>}
-    </div>
-    <h3 className="menu__label">Weekly challenge</h3>
-    <p>{week.earned ? '◆ Complete' : week.goal.title} · {Math.floor(week.progress)} / {week.goal.target}</p>
-    <p>Streak · {week.streak} days · {week.medals.length} weekly seals</p>
-    <p>{week.days.map((played, i) => (played ? '● ' : '○ ') + 'MTWTFSS'[i]).join('  ')}</p>
-    <p className="settings__hint">Normal and daily runs only. A new challenge every Monday UTC. Personal progress stays on this device.</p>
-    <h3 className="menu__label">Kiếm Phổ · Weekly recap</h3>
-    <p>{current.runs} runs · Best floor {current.wave}{delta(current.wave,previous.wave)}</p>
-    <p>Parries {current.parries}{delta(current.parries,previous.parries)} · Bosses {current.bosses}{delta(current.bosses,previous.bosses)}</p>
-    <p>Most blade hits · {favourite(current)}</p>
-    <p className="settings__hint">{previous.runs ? 'Changes compare this week with last week.' : 'Finish runs in consecutive weeks to see changes.'}</p>
-    <p>{current.parries>=week.target && '◆ '}Personal parry goal · {current.parries} / {week.target}</p>
-    <div className="settings__line" role="group" aria-label="Weekly parry goal">
-      {[10,25,50,100].map(goal => <Button key={goal} aria-pressed={goal===week.target}
-        onClick={()=>refresh(weekly(Date.now(),undefined,0,undefined,goal))}>{goal}</Button>)}
-    </div>
-    {!week.saved && <p role="status">Storage unavailable. Goal applies to this view only.</p>}
-    <h3 className="menu__label">Kiếm Phổ Kỹ Năng · {book[3] ? '◆ Jade Sword' : 'Skill seals'}</h3>
-    {paths.map(([name,skill,goal],i)=><p key={name} className="settings__label">
-      {book[i]===goal?'◆':'◇'} {name} · {skill} · {i===3 && paths.slice(0,3).some((p,j)=>book[j]<p[2])?'Unlock all three seals first':book[i]+'/'+goal}
-    </p>)}
-    <h3 className="menu__label">Blade mastery</h3>
-    <p className="settings__hint">Earn new seals at 50, 250 and 1,000 damaging blade hits. Seals give no combat bonus.</p>
-    {Object.entries(mastery).map(([family, hits]) => <p className="settings__label" key={family}>{family} · {titleFor(hits)} · {hits}</p>)}
-    <h3 className="menu__label">Run journal</h3>
-    {best && <Button onClick={()=>game.raceGhost(best)}>Race Ghost · {best.points} pts · unranked</Button>}
-    {!entries.length && <p className="settings__hint">Your last ten runs will appear here. Practice and duels are separate.</p>}
-    {entries.map((run, i) => <details key={i}>
-      <summary>Floor {String(run.wave)} · {run.points} points · {new Date(run.at).toLocaleDateString()}</summary>
-      <p>{String(run.time)} s · {String(run.kills)} defeated · {Math.round(run.taken)} damage taken</p>
-      <p>{run.downfall ? 'Last hit · ' + run.downfall.by + ' · most damage · ' + run.downfall.worst : 'Retired'}</p>
-      <p>{run.details.blades.map(([name,tier]) => name + ' ' + tier).join(' · ')}</p>
-      <p>{Object.entries(run.details.blessings ?? {}).map(([name,level]) => name + ' ×' + level).join(' · ')}</p>
-      {compatible(run.rules,RULES) && run.tape ? <Button onClick={() => game.watch(run)}>Watch replay</Button> :
-        <p className="settings__hint">Summary only · old rules or recording unavailable</p>}
-    </details>)}
-  </section>;
+interface Commands {
+  game: GameCommands;
 }
+
+const SLOTS = [0, 1, 2];
+const GOALS = [10, 25, 50, 100];
+
+/** Runs without the leaderboard, kept so that he can go on with them. */
+export function Offline({ game }: Commands) {
+  const t = useT('tower');
+  const [slot, select] = useState(0);
+  const [saves] = useState(() => SLOTS.map((i) => [checkpoint(RULES, false, i), checkpoint(RULES, true, i)]));
+  const [saved, older] = saves[slot];
+  return (
+    <>
+      <h3 className="menu__label">{t('journal.offline')}</h3>
+      <div role="group" aria-label={t('journal.vault')} className="settings__line">
+        {saves.map(([current, last], i) => {
+          const kept = current ?? last;
+          return (
+            <Button key={i} aria-pressed={i === slot} onClick={() => select(i)}>
+              {i === slot ? '◆ ' : ''}
+              {t('journal.slot', { slot: i + 1, state: kept ? t('journal.slotFloor', { floor: kept.wave }) : t('journal.empty') })}
+            </Button>
+          );
+        })}
+      </div>
+      {older && (
+        <Button
+          onClick={() => {
+            if (confirm(t('journal.restoreAsk'))) game.localRun(true, true, slot);
+          }}
+        >
+          {t('journal.previous', { floor: older.wave, seconds: Math.floor(older.ticks / 60) })}
+        </Button>
+      )}
+      <p className="settings__hint">{t('journal.offlineText')}</p>
+      <div className="settings__line">
+        <Button
+          onClick={() => {
+            if ((!saved && !older) || confirm(t('journal.beginAsk'))) game.localRun(false, false, slot);
+          }}
+        >
+          {t('journal.begin')}
+        </Button>
+        {saved && <Button onClick={() => game.localRun(true, false, slot)}>{t('journal.goOn', { floor: saved.wave })}</Button>}
+      </div>
+    </>
+  );
+}
+
+/** The challenge of the week, and after it how the week went. They share what is kept of it. */
+export function Week() {
+  const t = useT('tower');
+  const [week, refresh] = useState(() => weekly());
+  const { current, previous, goal, target } = week;
+  const blade = favourite(current);
+  const than = (now: number, last: number) => (previous.runs ? ` (${now > last ? '+' : ''}${countIn(t, now - last)})` : '');
+  return (
+    <>
+      <h3 className="menu__label">{t('journal.week')}</h3>
+      <p>{t('journal.progress', { goal: t(week.earned ? 'journal.complete' : goal.title), now: Math.floor(week.progress), target: goal.target })}</p>
+      <p>{t('journal.streak', { days: week.streak, seals: week.medals.length })}</p>
+      <p>{week.days.map((played, i) => (played ? '● ' : '○ ') + t('journal.days')[i]).join('  ')}</p>
+      <p className="settings__hint">{t('journal.weekText')}</p>
+      <h3 className="menu__label">{t('journal.recap')}</h3>
+      <p>
+        {t('journal.runs', { runs: current.runs, floor: current.wave })}
+        {than(current.wave, previous.wave)}
+      </p>
+      <p>
+        {t('journal.parries', {
+          parries: `${countIn(t, current.parries)}${than(current.parries, previous.parries)}`,
+          bosses: `${countIn(t, current.bosses)}${than(current.bosses, previous.bosses)}`,
+        })}
+      </p>
+      <p>{t('journal.favourite', { blade: blade ? t(`short.${blade}`) : '—' })}</p>
+      <p className="settings__hint">{t(previous.runs ? 'journal.compared' : 'journal.uncompared')}</p>
+      <p>
+        {current.parries >= target && '◆ '}
+        {t('journal.parryGoal', { now: current.parries, target })}
+      </p>
+      <div className="settings__line" role="group" aria-label={t('journal.setGoal')}>
+        {GOALS.map((each) => (
+          <Button key={each} aria-pressed={each === target} onClick={() => refresh(weekly(Date.now(), undefined, 0, undefined, each))}>
+            {each}
+          </Button>
+        ))}
+      </div>
+      {!week.saved && <p role="status">{t('journal.unsaved')}</p>}
+    </>
+  );
+}
+
+const PATHS = ['journal.path0', 'journal.path1', 'journal.path2', 'journal.path3'] as const;
+
+/** Kiếm Phổ Kỹ Năng: four seals for what he has shown often enough. The last opens after the others. */
+export function Seals() {
+  const t = useT('tower');
+  const [shown] = useState(pages);
+  const shut = paths.slice(0, 3).some((goal, i) => shown[i] < goal);
+  return (
+    <>
+      <h3 className="menu__label">{t('journal.seals', { state: t(shown[3] ? 'journal.jade' : 'journal.sealsShort') })}</h3>
+      {paths.map((goal, i) => (
+        <p key={i} className="settings__label">
+          {shown[i] === goal ? '◆' : '◇'} {t(PATHS[i])} · {i === 3 && shut ? t('journal.sealsFirst') : `${shown[i]}/${goal}`}
+        </p>
+      ))}
+    </>
+  );
+}
+
+export function Mastery() {
+  const t = useT('tower');
+  const [{ mastery }] = useState(journal);
+  return (
+    <>
+      <h3 className="menu__label">{t('journal.mastery')}</h3>
+      <p className="settings__hint">{t('journal.masteryText')}</p>
+      {(['slash', 'pierce', 'crush'] as const).map((family) => (
+        <p className="settings__label" key={family}>
+          {t(`short.${family}`)} · {titleFor(t, mastery[family])} · {countIn(t, mastery[family])}
+        </p>
+      ))}
+    </>
+  );
+}
+
+/** The last ten runs, to be read, watched and raced. */
+export function Runs({ game }: Commands) {
+  const t = useT('tower');
+  const [{ entries }] = useState(journal);
+  const best = entries.filter((run) => run.tape && compatible(run.rules, RULES)).sort((a, b) => b.points - a.points || b.wave - a.wave)[0];
+  return (
+    <>
+      <h3 className="menu__label">{t('journal.journal')}</h3>
+      {best && <Button onClick={() => game.raceGhost(best)}>{t('journal.race', { points: best.points })}</Button>}
+      {!entries.length && <p className="settings__hint">{t('journal.none')}</p>}
+      {entries.map((run, i) => (
+        <details key={i}>
+          <summary>{t('journal.run', { floor: run.wave, points: run.points, day: dayIn(t, run.at) })}</summary>
+          <p>{t('journal.figures', { seconds: run.time, kills: run.kills, taken: Math.round(run.taken) })}</p>
+          <p>{run.downfall ? t('journal.fell', { by: t(`short.${run.downfall.by}`), worst: t(`short.${run.downfall.worst}`) }) : t('journal.retired')}</p>
+          <p>{run.details.blades.map(([family, tier]) => `${t(`short.${family}`)} ${tier}`).join(' · ')}</p>
+          <p>
+            {Object.entries(run.details.blessings ?? {})
+              .map(([blessing, level]) => `${t(`short.${blessing as BlessingId}`)} ×${level}`)
+              .join(' · ')}
+          </p>
+          {compatible(run.rules, RULES) && run.tape ? (
+            <Button onClick={() => game.watch(run)}>{t('journal.watch')}</Button>
+          ) : (
+            <p className="settings__hint">{t('journal.unwatchable')}</p>
+          )}
+        </details>
+      ))}
+    </>
+  );
+}
+
+export const Journal = ({ game }: Commands) => (
+  <section className="settings__part">
+    <Offline game={game} />
+    <Week />
+    <Seals />
+    <Mastery />
+    <Runs game={game} />
+  </section>
+);
