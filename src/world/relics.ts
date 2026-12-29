@@ -1,0 +1,170 @@
+import type { Hero, Preset } from './build';
+import { enabled, type Site } from './journey';
+import { HZ, type Frame } from './protocol';
+import { requireRule } from './rules';
+import { expeditions, stageOf, type Dungeon } from './runs';
+import { distance, places } from './shore';
+
+/** What lies in the two places beside the weapon and the charm. None of these gives a number: each changes one rule of a
+ * fight, and `rule` says all of it. `takes` is the part of the usual rule that goes with it, for the card. `lord` is whose
+ * treasure it is, in the order of the five fights. The others are the first set, which everybody picks from. */
+type Piece = { place: 'robe' | 'jade'; name: string; rule: string; takes?: string; lord?: number };
+export const robes = {
+  leaf: { place: 'robe', name: 'Áo Lá Trúc', rule: 'Quái ngoài bãi chỉ để ý tới bạn sau khi bạn ra tay.' },
+  cloud: { place: 'robe', name: 'Áo Mây Trôi', rule: 'Đỡ chuẩn xong là lướt lại được ngay.' },
+  ember: { place: 'robe', name: 'Áo Giữ Than', rule: 'Còn tư thế thì không đòn nào của bạn bị ngắt.', lord: 0 },
+  shade: { place: 'robe', name: 'Áo Bóng Lò', rule: 'Lướt được hai lần liền, lần thứ hai chỉ để né.', lord: 1 },
+  ferry: { place: 'robe', name: 'Áo Đưa Đò', rule: 'Ngoài bãi, mỗi lúc chỉ một con quái ra đòn vào bạn.', lord: 2 },
+} as const satisfies Record<string, Piece>;
+export const jades = {
+  drop: { place: 'jade', name: 'Ngọc Giọt Sương', rule: 'Nhặt hồn là lướt lại được ngay.' },
+  calm: {
+    place: 'jade',
+    name: 'Ngọc Lặng',
+    rule: 'Tĩnh Thủy không tự tắt, nhưng chỉ dùng được cho một đòn.',
+    takes: 'Tĩnh Thủy tăng mọi đòn trong 1,7 giây.',
+  },
+  twin: {
+    place: 'jade',
+    name: 'Ngọc Song Đăng',
+    rule: 'Trong một giây rưỡi sau khi đỡ chuẩn, không đòn nào khác chạm được bạn.',
+    lord: 3,
+  },
+  bell: {
+    place: 'jade',
+    name: 'Ngọc Vọng Chuông',
+    rule: 'Trong hai giây sau khi mất máu, đánh trúng kẻ gây ra là lấy lại một phần ba.',
+    lord: 4,
+  },
+} as const satisfies Record<string, Piece>;
+export type Robe = keyof typeof robes;
+export type Jade = keyof typeof jades;
+export type Relic = Robe | Jade;
+export type Place = Piece['place'];
+export const relics: Record<Relic, Piece> = { ...robes, ...jades };
+export const relicIds = Object.keys(relics) as Relic[];
+export const isRelic = (id: string): id is Relic => Object.hasOwn(relics, id);
+/** The first set: two robes and two jades. */
+export const firstSet = relicIds.filter((id) => relics[id].lord === undefined);
+export const treasureOf = (lord: number) => relicIds.find((id) => relics[id].lord === lord)!;
+
+export const lords = 5;
+export const lordName = (lord: number) => [...expeditions.kiln.bosses, ...expeditions.palace.bosses][lord];
+export const soulName = (lord: number) => 'Hồn ' + lordName(lord);
+/** Share of the health that the soul of one lord adds for good, in percent. */
+export const soulWorth = 1;
+
+/** Treasures and waiting souls are not written down: both follow from `won`, so neither can be there twice. */
+export type RelicBook = {
+  /** The lords that were beaten, each once. */
+  won: number[];
+  /** Whose souls were taken in. */
+  taken: number[];
+  /** What was picked out of the first set. */
+  own: Relic[];
+  /** Enemies felled by hand in the bamboo, up to `forestNeed`. */
+  forest: number;
+};
+export const newRelics = (): RelicBook => ({ won: [], taken: [], own: [], forest: 0 });
+export const forestNeed = 200;
+/** What opens the first set. Each of these gives one free pick, and one person alone can do them all. */
+export const deeds = ['forest', 'gate', 'kiln', 'palace'] as const;
+export type Deed = (typeof deeds)[number];
+const book = (h: Hero) => (enabled(h, 'relics') ? h.journey!.relics : undefined);
+export const deedDone = (h: Hero, deed: Deed) =>
+  deed === 'forest' ? (book(h)?.forest ?? 0) >= forestNeed : h.quests.includes(deed);
+export const picks = (h: Hero) =>
+  Math.max(0, deeds.filter((d) => deedDone(h, d)).length - (book(h)?.own.length ?? firstSet.length));
+
+/** Said once a deed is done, when there were `had` picks before it. */
+export const pickOpened = (h: Hero, had: number) => (picks(h) > had ? ' · Được chọn một áo hoặc ngọc' : '');
+
+const beaten = (b: RelicBook, lord: number) => {
+  if (b.won.includes(lord)) return false;
+  b.won.push(lord);
+  b.won.sort();
+  return true;
+};
+/** Opens the book. Whoever beat a lord before there was one is not asked to do it again. */
+export function openRelics(h: Hero) {
+  const j = h.journey!,
+    b = (j.relics ??= newRelics());
+  for (const kind of Object.keys(expeditions) as Dungeon[]) {
+    const { length } = expeditions[kind].bosses,
+      done = h.quests.includes(kind) ? length : Math.min(length, j.runs?.tickets[kind]?.step ?? 0);
+    for (let step = 0; step < done; step++) beaten(b, stageOf(kind, step));
+  }
+}
+/** The first victory over a lord. Says what it left, and nothing the second time. */
+export function lordFell(h: Hero, lord: number) {
+  const b = book(h);
+  if (!b || !beaten(b, lord)) return '';
+  return ' · Nhận ' + relics[treasureOf(lord)].name + ' và ' + soulName(lord);
+}
+export function forestKill(h: Hero, camp?: number) {
+  const b = book(h);
+  if (b && camp !== undefined && camp >= 0 && camp < 6 && b.forest < forestNeed) b.forest++;
+}
+export const owned = (h: Hero) => {
+  const b = book(h);
+  return b ? relicIds.filter((id) => (relics[id].lord === undefined ? b.own.includes(id) : b.won.includes(relics[id].lord!))) : [];
+};
+/** The souls that wait to be taken in. */
+export const waitingSouls = (h: Hero) => {
+  const b = book(h);
+  return b ? b.won.filter((lord) => !b.taken.includes(lord)) : [];
+};
+export const soulShare = (h: Hero) => 1 + ((book(h)?.taken.length ?? 0) * soulWorth) / 100;
+/** What the set in use, or another one, has in the two places. Empty while the feature is off. */
+export function wornRelics(h: Hero, set: Preset = h.presets[h.active]): { robe?: Robe; jade?: Jade } {
+  if (!book(h)) return {};
+  const { robe, jade } = set;
+  return { robe: robe && Object.hasOwn(robes, robe) ? robe : undefined, jade: jade && Object.hasOwn(jades, jade) ? jade : undefined };
+}
+/** Why none of this can be sold, sent, traded or melted. */
+export const boundReason = (h: Hero, id: string) =>
+  book(h) && (isRelic(id) || /^soul/.test(id)) ? 'Áo, ngọc và hồn thủ lĩnh không bán, gửi, trao đổi hay tháo lấy phôi được' : '';
+
+/** The change itself, without asking where somebody stands, so that a page can show it first. */
+export function applyRelic(h: Hero, command: string) {
+  const b = book(h),
+    [op, id] = command.split(':');
+  requireRule(b, 'Chưa mở áo và ngọc');
+  if (op === 'soul') {
+    const lord = Number(id);
+    requireRule(/^[0-4]$/.test(id) && b.won.includes(lord), 'Chưa có hồn này');
+    requireRule(!b.taken.includes(lord), 'Đã hấp thụ hồn này');
+    b.taken.push(lord);
+    b.taken.sort();
+    return 'Đã hấp thụ ' + soulName(lord) + ' · +' + soulWorth + '% HP tối đa';
+  }
+  const set = h.presets[h.active];
+  if (op === 'off') {
+    requireRule((id === 'robe' || id === 'jade') && set[id], 'Chỗ này đang trống');
+    delete set[id];
+    return id === 'robe' ? 'Đã cởi áo' : 'Đã tháo ngọc';
+  }
+  requireRule(id && isRelic(id), 'Không có món này');
+  const { place, name } = relics[id];
+  if (op === 'take') {
+    requireRule(firstSet.includes(id) && !b.own.includes(id), 'Không chọn được món này');
+    requireRule(picks(h) > 0, 'Chưa có lượt chọn');
+    b.own.push(id);
+  } else requireRule(op === 'wear' && owned(h).includes(id), 'Chưa có món này');
+  Object.assign(set, { [place]: id });
+  return (op === 'take' ? 'Đã nhận và mặc ' : 'Đang dùng ') + name;
+}
+/** Souls are taken in anywhere out of a fight, which the region has asked already. Gear changes at the forge. */
+export function relicCommand(h: Hero, site: Site, command: string) {
+  requireRule(command.startsWith('soul:') || (site.area === 'shore' && distance(site, places.forge) <= 12), 'Trở về lò rèn');
+  return applyRelic(h, command);
+}
+
+/** How many ticks Tĩnh Thủy lasts, and with the jade that keeps it for a blow: longer than anybody waits for one. */
+export const breath = { lasts: Math.round(1.7 * HZ), kept: 3600 * HZ };
+type Breath = Pick<Frame, 'still' | 'combat'>;
+/** The moments right after the dodge, with that jade or without. */
+export const freshBreath = ({ still }: Breath) => still > 0 && (still <= breath.lasts || still > breath.kept - breath.lasts);
+/** Whether picture and music sink into still water. A breath that is only being kept does so in a fight and not on the way
+ * home. */
+export const underWater = (f: Breath) => freshBreath(f) || (f.still > 0 && !!f.combat);

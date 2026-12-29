@@ -895,7 +895,9 @@ it('gives a helper who also stands before this stage the next checkpoint, and no
     kiln = (h.journey!.heritage!.kiln = { id: 'mine', gear: 'x' });
   const proof = { c: { ticks: 1, hits: 0, solved: true, defended: true } };
   const help: Passage = { ticket: spec(0, ['a', 'c']), won: true, earned: ['c'], guests: ['c'], proof };
-  expect(passage(h, 'c', help)).toBe('Thợ giữ than · +20 tu vi · +5 tro · Đã giúp đồng đội');
+  expect(passage(h, 'c', help)).toBe(
+    'Thợ giữ than · +20 tu vi · +5 tro · Đã giúp đồng đội · Nhận Áo Giữ Than và Hồn Thợ giữ than',
+  );
   expect(h.journey!.heritage!.kiln).toBe(kiln);
   passage(h, 'c', { ...help, guests: [] });
   expect(h.journey!.heritage!.kiln.id).toBe(help.ticket.id);

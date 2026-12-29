@@ -1,12 +1,18 @@
 import type { Hero } from './build';
 import { enabled } from './journey';
+import { jades, robes, wornRelics } from './relics';
 import { hardMedal } from './runs';
 import { applied, type Decor } from './workshop';
 
 /** What a fighter has made, earned and set up for others to see, as the bits of one small number. It says nothing of
- * strength, and a page that does not know it draws the plain sword. The two bits from `etch` hold the mould, 0 to 2. */
-export const looks = { seat: 1, mold: 2, etch: 4, kiln: 16, bell: 32, kilnHard: 64, bellHard: 128 } as const;
+ * strength, and a page that does not know it draws the plain sword. The two bits from `etch` hold the mould, 0 to 2, and
+ * the three from `robe` and from `jade` which of them is worn, counted from 1. */
+export const looks = { seat: 1, mold: 2, etch: 4, kiln: 16, bell: 32, kilnHard: 64, bellHard: 128, robe: 256, jade: 2048 } as const;
 export const etchOf = (look: number) => (look >> 2) & 3;
+const cloths = Object.keys(robes) as (keyof typeof robes)[],
+  stones = Object.keys(jades) as (keyof typeof jades)[];
+export const robeOf = (look: number) => cloths[((look >> 8) & 7) - 1];
+export const jadeOf = (look: number) => stones[((look >> 11) & 7) - 1];
 
 const bench = (h?: Hero) => (h && enabled(h, 'gear') ? h.journey!.bench : undefined);
 /** Set up and not put away. */
@@ -23,6 +29,9 @@ export function lookOf(h: Hero) {
   if (medals.includes('Nét chuông')) look |= looks.bell;
   if (medals.includes(hardMedal('kiln'))) look |= looks.kilnHard;
   if (medals.includes(hardMedal('palace'))) look |= looks.bellHard;
+  const { robe, jade } = wornRelics(h);
+  if (robe) look |= looks.robe * (cloths.indexOf(robe) + 1);
+  if (jade) look |= looks.jade * (stones.indexOf(jade) + 1);
   return look;
 }
 /** Whether the weapon or the charm in use passed the test without a hit, which gives its finishing cut a stroke. */

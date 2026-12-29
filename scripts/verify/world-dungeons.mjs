@@ -1,11 +1,12 @@
 /** Time every dungeon guardian with the live rules and compare its income with a manual hunt.
- * Offline and single threaded. The bot guards on time, so a person needs longer than this. */
+ * Offline and single threaded. The bot guards on time, so a person needs longer than this. `--worn=ember,bell` puts that robe
+ * and that jade on everybody and takes in all the souls. */
 import { strict as assert } from 'node:assert';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { createServer } from 'vite';
 
-const { values } = parseArgs({ options: { without: { type: 'string', default: '' } } });
+const { values } = parseArgs({ options: { without: { type: 'string', default: '' }, worn: { type: 'string', default: '' } } });
 const loader = await createServer({
   configFile: false,
   server: { middlewareMode: true, watch: null, hmr: false },
@@ -19,14 +20,23 @@ const [
   { HZ, key },
   { distance, offset, toward },
   { doors },
+  { relics },
 ] = await Promise.all(
   [
     '/server/world/encounter.ts',
-    ...['build', 'journey', 'runs', 'protocol', 'shore', 'progression'].map((f) => '/src/world/' + f + '.ts'),
+    ...['build', 'journey', 'runs', 'protocol', 'shore', 'progression', 'relics'].map((f) => '/src/world/' + f + '.ts'),
   ].map((f) => loader.ssrLoadModule(f)),
 ).finally(() => loader.close());
 
 const on = features.filter((f) => !values.without.split(',').includes(f));
+const worn = values.worn.split(',').filter(Boolean);
+assert(worn.every((id) => Object.hasOwn(relics, id)), 'No such robe or jade');
+function clothe(h) {
+  if (!worn.length) return h;
+  Object.assign(h.journey.relics, { won: [0, 1, 2, 3, 4], taken: [0, 1, 2, 3, 4], own: worn.filter((id) => relics[id].lord === undefined) });
+  for (const id of worn) h.presets[0][relics[id].place] = id;
+  return h;
+}
 
 // Fastest solo route in docs/mmorpg/playtest.md, in tu vi per hour. A dungeon may pay at most ten percent more.
 const route = 1020;
@@ -38,7 +48,7 @@ function hero(mature) {
   const h = freshHero('An');
   unlock(h, on, 0);
   h.quests.push('warden', 'lake', 'kiln');
-  if (!mature) return h;
+  if (!mature) return clothe(h);
   h.xp = 108000;
   h.rootKnown = true;
   h.owned = Object.keys(recipes);
@@ -47,7 +57,7 @@ function hero(mature) {
   unlock(h, on, 0);
   h.journey.book.passed = doors.length;
   for (const item of h.journey.bench.items) item.level = 9;
-  return h;
+  return clothe(h);
 }
 /** A place beside the goal without a sign of the bell and without its fire, the nearest one first. */
 const turns = [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.6, -1.6, 2, -2, 2.5, -2.5, Math.PI];
@@ -132,4 +142,5 @@ for (const r of rows.filter((r) => r.size === 1))
     !/0\/4/.test(r.won),
     [r.kind, r.hard ? 'hard' : 'story', 'cannot be finished alone with the', r.build, 'set'].join(' '),
   );
-console.log('Dungeon income stays within ten percent of the fastest hunt');
+const most = Math.max(...rows.flatMap((r) => [r.xpHour, ...r.each]));
+console.log('Dungeon income stays within ten percent of the fastest hunt · at most', most, 'of', limit, worn.join(' and '));

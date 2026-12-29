@@ -1,11 +1,14 @@
 import { useState } from 'react';
 import { serverNow } from '../net/world';
-import { callingOf, changeWait, craftsmen, freeUntil, opened, restDays, type Calling } from '../world/callings';
+import { previewOf } from '../world/compare';
+import { enabled } from '../world/journey';
+import { callingOf, changeCalling, changeWait, craftsmen, freeUntil, opened, restDays, type Calling } from '../world/callings';
 import { distance, places } from '../world/shore';
 import type { AdventureProps } from './WorldAdventure';
 import { Button } from './parts/Button';
 import { Choice } from './parts/Choice';
 import { Confirm, useAsk } from './parts/Confirm';
+import { WorldCompare } from './WorldCompare';
 
 /** Taking up another calling, at the stone. */
 export function WorldChange({ hero, self, frame, send, track, busy }: AdventureProps) {
@@ -52,24 +55,27 @@ export function WorldChange({ hero, self, frame, send, track, busy }: AdventureP
           {shore ? 'Ghim bia đá' : 'Ghim đường về bến'}
         </Button>
       ) : asked === to ? (
-        <Confirm
-          label={'Xác nhận · ' + craft.name}
-          busy={busy}
-          onConfirm={() => {
-            sent();
-            send('path:class:' + to);
-          }}
-          onCancel={() => ask('')}
-        >
-          <p>Giữ nguyên tu vi, tro và món đã rèn. Bộ chiêu và thông thạo lưu riêng cho từng lớp.</p>
-          <p>
-            {hero.xp < freeUntil
-              ? `Dưới ${freeUntil} tu vi đổi lại lúc nào cũng được.`
-              : hero.calling
-                ? `Lần đổi kế sau ${restDays} ngày.`
-                : `Lần đầu chọn lớp không tính vào hạn ${restDays} ngày.`}
-          </p>
-        </Confirm>
+        <>
+          {enabled(hero, 'relics') && <WorldCompare {...previewOf(hero, (copy) => changeCalling(copy, to, serverNow()))} />}
+          <Confirm
+            label={'Xác nhận · ' + craft.name}
+            busy={busy}
+            onConfirm={() => {
+              sent();
+              send('path:class:' + to);
+            }}
+            onCancel={() => ask('')}
+          >
+            <p>Giữ nguyên tu vi, tro và món đã rèn. Bộ chiêu và thông thạo lưu riêng cho từng lớp.</p>
+            <p>
+              {hero.xp < freeUntil
+                ? `Dưới ${freeUntil} tu vi đổi lại lúc nào cũng được.`
+                : hero.calling
+                  ? `Lần đổi kế sau ${restDays} ngày.`
+                  : `Lần đầu chọn lớp không tính vào hạn ${restDays} ngày.`}
+            </p>
+          </Confirm>
+        </>
       ) : (
         <Button primary disabled={busy} onClick={() => ask(to)}>
           Làm {craft.name}

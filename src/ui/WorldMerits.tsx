@@ -1,4 +1,8 @@
 import { voiceOf } from '../world/voice';
+import { useT } from '../i18n/useT';
+import { serverNow } from '../net/world';
+import { previewOf } from '../world/compare';
+import { enabled } from '../world/journey';
 import { useState } from 'react';
 import { families, familyName, type Family } from '../world/build';
 import {
@@ -11,6 +15,7 @@ import {
   goalsDone,
   goalState,
   marksOf,
+  meritCommand,
   merits,
   milestones,
   openPage,
@@ -34,6 +39,7 @@ import { Confirm, useAsk } from './parts/Confirm';
 import { Mark } from './parts/Mark';
 import { Meter } from './parts/Meter';
 import { pressing } from './pending';
+import { WorldCompare } from './WorldCompare';
 import type { AdventureProps } from './WorldAdventure';
 
 const tabs = ['Mục tiêu', 'Tự luyện', 'Trang ghi', 'Nét dấu'];
@@ -43,20 +49,58 @@ export function WorldMerits({ hero: h, frame, self, send, track, busy, sending }
     v = voiceOf(h),
     marks = marksOf(h),
     goal = goalState(h)!;
+  const t = useT('world');
   const [tab, set] = useState(
     (marks && !b.pages.some((p) => p.mark === marks)) || trialState(h)?.ready ? 'Trang ghi' : 'Mục tiêu',
   );
   const [verse, pick] = useState('0');
   const blank = openPage(h);
-  const about = () => [goal.index, goal.current?.path, b.spare, b.dare?.kind, h.active, blank];
+  const forge = frame.area === 'shore' && distance(self, places.forge) <= 12 && !frame.combat;
+  // A set goes into use at the forge, so its card does not outlast a walk away from there.
+  const about = (asked: string) => [
+    ...[goal.index, goal.current?.path, b.spare, b.dare?.kind, h.active, blank],
+    /^(spare:swap|wear:)/.test(asked) && forge,
+  ];
   const [confirm, ask, sent] = useAsk(frame, about, busy);
   const act = (arg: string) => {
     sent();
     send('path:merit:' + arg);
   };
   const own = pressing(send, sending, 'path:merit:');
-  const forge = frame.area === 'shore' && distance(self, places.forge) <= 12 && !frame.combat;
   const toForge = <Button onClick={() => track(frame.area === 'shore' ? 'forge' : 'ferry')}>Ghim lò rèn</Button>;
+  /** Takes a set that was written down into use. The card says first what goes with the one that is worn. */
+  const change = (arg: string, label: string, primary = false) => {
+    if (!enabled(h, 'relics') && !primary) return <Button {...own(arg)}>{label}</Button>;
+    if (confirm !== arg)
+      return (
+        <Button primary={primary} disabled={busy} onClick={() => (enabled(h, 'relics') ? ask(arg) : act(arg))}>
+          {label}
+        </Button>
+      );
+    const site = { area: frame.area, x: self.x, z: self.z };
+    let shown: ReturnType<typeof previewOf>;
+    try {
+      shown = previewOf(h, (copy) => meritCommand(copy, site, arg, serverNow()));
+    } catch (e) {
+      return (
+        <>
+          <p className="world-unmet">{v((e as Error).message)}</p>
+          <Button onClick={() => ask('')}>{t('common.back')}</Button>
+        </>
+      );
+    }
+    const { before, after } = shown;
+    return (
+      <>
+        <WorldCompare before={before} after={after} />
+        <Confirm label={t('relics.confirm')} busy={busy} onConfirm={() => act(arg)} onCancel={() => ask('')}>
+          <p>{label}</p>
+        </Confirm>
+      </>
+    );
+  };
+  const swap = () => b.spare && change('spare:swap', 'Đổi với bộ ' + (h.active + 1), true);
+  const reuse = (arg: string) => forge && change(arg, 'Dùng lại cho bộ ' + (h.active + 1));
   const locked = (xp: number) => h.xp < xp && <p className="world-unmet">Mở ở {xpText(xp)} tu vi.</p>;
   const choices = (Object.keys(paths) as Path[]).filter((p) => pathOpen(h, p));
   const task = focusTask(h),
@@ -208,13 +252,11 @@ export function WorldMerits({ hero: h, frame, self, send, track, busy, sending }
                     Bộ {h.active + 1} thay phương án cũ · {v(setupText(b.spare))}.
                   </p>
                 </Confirm>
+              ) : confirm === 'spare:swap' ? (
+                swap()
               ) : (
                 <div className="world-row">
-                  {b.spare && (
-                    <Button primary disabled={busy} onClick={() => act('spare:swap')}>
-                      Đổi với bộ {h.active + 1}
-                    </Button>
-                  )}
+                  {swap()}
                   <Button disabled={busy} onClick={() => (b.spare ? ask('spare:save') : act('spare:save'))}>
                     Lưu bộ {h.active + 1}
                   </Button>
@@ -321,7 +363,7 @@ export function WorldMerits({ hero: h, frame, self, send, track, busy, sending }
               </p>
               <p className="display-italic">{v(verses[p.verse])}</p>
               <p>{v(setupText(p))}</p>
-              {forge && <Button {...own('wear:' + p.mark)}>Dùng lại cho bộ {h.active + 1}</Button>}
+              {reuse('wear:' + p.mark)}
             </div>
           ))}
           <h3 className="display">Trang chặng{road ? ' ' + road.step : ''}</h3>
@@ -369,7 +411,7 @@ export function WorldMerits({ hero: h, frame, self, send, track, busy, sending }
               </p>
               <p className="display-italic">{v(verses[p.verse])}</p>
               <p>{v(setupText(p))}</p>
-              {forge && <Button {...own('wear:road:' + p.mark)}>Dùng lại cho bộ {h.active + 1}</Button>}
+              {reuse('wear:road:' + p.mark)}
             </div>
           ))}
           {b.pages.length + (b.trials?.length ?? 0) > 0 && !forge && toForge}

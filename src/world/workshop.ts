@@ -3,6 +3,7 @@ import type { Hero, Preset } from './build';
 import { craftsmen, type Calling, type Shelf } from './callings';
 import type { Site } from './journey';
 import { routeTo } from './navigation';
+import { boundReason } from './relics';
 import { constrain, distance, marks, places } from './shore';
 import { requireRule } from './rules';
 
@@ -439,6 +440,8 @@ export function work(h: Hero, p: Site, arg: string, now: number): string {
   );
   requireRule(command, 'Yêu cầu rèn không hợp lệ');
   const [, op, id, rev, option, tone] = command;
+  const bound = boundReason(h, id);
+  requireRule(!bound, bound);
   const it = b.items.find((x) => x.id === id);
   requireRule(it && it.revision === +rev, 'Món đã đổi, hãy xem lại');
   const slot = slotOf(it.model),

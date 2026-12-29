@@ -5534,8 +5534,46 @@ async function playHub(game) {
     return seen();
   };
 
+  // --- The lobby, in a build without the open world ------------------------------------------------------
+  const lobby = page.locator('.lobby');
+  const met = {
+    modes: await lobby.locator('.lobby__mode').allTextContents(),
+    groups: (await lobby.locator('.lobby__groups button').allInnerTexts()).map((text) => text.split('\n').at(-1)).join(),
+    focus: (await seen()).focus,
+    asked: await page.evaluate(() => performance.getEntriesByType('resource').some(({ name }) => name.includes('/world/'))),
+  };
+  await shoot('hub-lobby');
+  check('the lobby has the tower alone, asks no server who is here, and Enter goes in', met.modes.length === 1 && met.groups === 'Character,Arts,Map,Records,Menu' && /^Enter the Tower/.test(met.focus) && !met.asked, JSON.stringify(met));
+  const opened = [];
+  for (const [key, title] of [['b', 'Arts'], ['g', 'Map'], ['Escape', 'Settings']]) {
+    await page.keyboard.press(key);
+    opened.push((await comesTo(title)).title);
+    await page.keyboard.press('Escape');
+    opened.push((await comesTo()).screen);
+  }
+  check('its keys open the groups, and Escape leads back', opened.join() === 'Arts,title,Map,title,Settings,title', opened.join());
+  /** What the title offered by itself: the page it stands on, and what tells that it is open. */
+  const places = [
+    ['Records', 'Book of souls', (hud) => hud.screen === 'record'],
+    ['Records', 'Leaderboard', (hud) => hud.ladderOpen],
+    ['Records', 'Trial of the day', (hud) => hud.ladderOpen],
+    ['Arts', 'Sandbox', (hud) => hud.sandboxOpen],
+  ];
+  const reached = [];
+  for (const [group, name, open] of places) {
+    await lobby.getByRole('button', { name: group }).click();
+    await comesTo(group);
+    await page.locator('.lobby-links button', { hasText: name }).click();
+    await until((_, api) => !api.hud.get().settingsOpen);
+    await page.waitForTimeout(500);
+    if (open(await page.evaluate(() => window.__HON_KIEM__.hud.get()))) reached.push(name);
+    await page.keyboard.press('Escape');
+    await page.locator('.lobby:not([inert])').waitFor();
+  }
+  check('all that the title offered by itself is on one of the pages', reached.length === places.length, reached.join());
+
   // --- Over the title ------------------------------------------------------------------------------------
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await lobby.getByRole('button', { name: 'Menu' }).click();
   const above = await comesTo('Settings');
   const groups = await sheet.locator('.hub-groups button').allTextContents();
   check('over the title the settings stand in the frame, with no fight to go back to', above.group === 'Menu' && above.inside && !above.stopped && !above.resume, JSON.stringify(above));
@@ -5557,10 +5595,10 @@ async function playHub(game) {
   check('the focus stays on the page, however often Tab is pressed', strayed.length === 0, strayed.slice(0, 3).join(' / '));
   await page.keyboard.press('Escape');
   const left = await comesTo();
-  check('Escape leads back to the title, to the button he came from', left.screen === 'title' && left.focus === 'Settings', JSON.stringify(left));
+  check('Escape leads back to the title, to the button he came from', left.screen === 'title' && /Menu$/.test(left.focus), JSON.stringify(left));
 
   // --- Over the pause ------------------------------------------------------------------------------------
-  await page.locator('.title').focus();
+  await lobby.focus();
   await page.evaluate(() => window.__HON_KIEM__.app.start());
   await until((state) => state.phase === 'playing');
   await page.evaluate(() => window.__HON_KIEM__.sim.debug.setInvulnerable(true));
@@ -5646,6 +5684,16 @@ async function playHub(game) {
   await until((_, api) => api.hud.get().screen === 'playing');
 
   // --- On glass ------------------------------------------------------------------------------------------
+  await phone.page.locator('.lobby__groups button', { hasText: 'Menu' }).tap();
+  await phone.page.locator('.hub-page:not([inert]) .controls').scrollIntoViewIfNeeded();
+  await phone.page.waitForTimeout(500);
+  await phone.shoot('hub-controls');
+  const gestures = await phone.page.locator('.hub-page .controls').innerText();
+  check('before the first run a phone tells how to move, dash and throw the blades', /Drag on the left side/.test(gestures) && /Dash/.test(gestures) && /Volley/.test(gestures), gestures.replace(/\s+/g, ' ').slice(0, 120));
+  await phone.page.evaluate(() => window.__HON_KIEM__.app.closeSettings());
+  await phone.page.locator('.lobby:not([inert])').waitFor();
+  // Back on the button he came from, where Enter would open the page again.
+  await phone.page.locator('.lobby').focus();
   await phone.begin();
   await phone.page.evaluate(() => (window.__HON_KIEM__.app.pause(), window.__HON_KIEM__.app.openSettings()));
   await phone.page.locator('.hub-page:not([inert])').waitFor();
