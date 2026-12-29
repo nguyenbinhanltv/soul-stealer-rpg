@@ -335,9 +335,10 @@ export class Arena implements Runtime {
     }
     requireRule(this.free(g), 'Cần hết bảo hộ sau trận trước');
     requireRule(!who || !party.includes(who), 'Cùng tổ không thể tỉ thí · Rời nhóm trước');
-    const other = who ? this.guests.get(who) : undefined;
-    requireRule(this.fits(g, other, what === 'accept'), 'Không thể giao đấu với người này');
-    if (what === 'accept') {
+    const other = who ? this.guests.get(who) : undefined,
+      agreed = what === 'accept' || this.asking.crossed(id, who, even, this.t);
+    requireRule(this.fits(g, other, agreed), 'Không thể giao đấu với người này');
+    if (agreed) {
       const offer = this.asking.accept(id, other.id, this.t);
       this.start([other, g], [offer, arms], offer.even);
       return;

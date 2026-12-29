@@ -67,6 +67,33 @@ it('shows each alone on the lake until a match, and never more matches than it m
     expect(w.parts.arena!.match('c')).toBeUndefined();
   }));
 
+it('begins the match when each has asked the other for the same, and not when their terms differ', () =>
+  arenaTest({}, async (w) => {
+    const [a, b] = [w.join('a', { arena: true }), w.join('b', { arena: true })];
+    await w.step(4);
+    await a.act('vs:invite:slash:b');
+    // Fighting with even strength is another question, which the other one has not been asked yet.
+    await b.act('vs:invite:crush:a:even');
+    expect(w.parts.arena!.match('a')).toBeUndefined();
+    await w.step(4);
+    expect(b.view).toMatchObject({ out: { name: 'a' } });
+    await a.act('vs:decline');
+    await w.step(11 * HZ);
+    await a.act('vs:invite:slash:b');
+    await b.act('vs:invite:crush:a');
+    await w.step(8);
+    const match = w.parts.arena!.match('a');
+    expect(match).toBeDefined();
+    expect(w.parts.arena!.match('b')).toBe(match);
+    // Nothing of it is left over to be answered.
+    for (const who of [a, b]) expect([who.view!.from, who.view!.out]).toEqual([undefined, undefined]);
+    // Each fights with what each has asked with, which is told also of a match that ends in its first round.
+    await warmed(w, a, b);
+    await b.act('vs:leave');
+    await w.step(8);
+    expect(a.view!.last).toMatchObject({ forfeited: 'b', rounds: [], sides: [{ id: 'a' }, { id: 'b' }], blades: ['slash', 'crush'] });
+  }));
+
 it('leaves the region as it should and comes back to the same spot with the companion as rested as before', () =>
   arenaTest({ limit: 2 }, async (w) => {
     const hero = fighter('a');

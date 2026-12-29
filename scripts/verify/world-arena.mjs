@@ -37,15 +37,15 @@ const far = (page) =>
       }
     };
   }, RTT / 2);
-/** The comparison ends on the screen and lies under nothing that has to be read or pressed. */
+/** What both fight with ends on the screen and lies under nothing that has to be read or pressed. */
 const clear = async (p) => {
   const lies = await p.page.evaluate(() => {
     const boxes = (names) => [...document.querySelectorAll(names)].map((e) => [e.className, e.getBoundingClientRect()]).filter(([, r]) => r.width);
-    const [[, box]] = boxes('.hub-facing');
+    const [box, table] = ['.bout-banner', '.bout-gear'].map((name) => boxes(name)[0][1]);
     const over = boxes('.notes, .world-actions, .hub-alert, .touch__buttons > *, .touch__stick, .hub-vital').filter(
-      ([, r]) => r.left < box.right && r.right > box.left && r.top < box.bottom && r.bottom > box.top,
+      ([, r]) => [box, table].some((b) => r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top),
     );
-    return { box: box.toJSON(), high: innerHeight, over: over.map(([name, r]) => [name, r.toJSON()]) };
+    return { box: { top: box.top, bottom: table.bottom }, high: innerHeight, over: over.map(([name, r]) => [name, r.toJSON()]) };
   });
   assert.ok(lies.box.top >= 0 && lies.box.bottom <= lies.high && !lies.over.length, JSON.stringify(lies));
 };
@@ -74,6 +74,7 @@ try {
   };
   const a = await enter('Vân', 'fist', 9, { x: -71, z: 43 }, { arena: true });
   await people(0, 0, 1, 'Not straight into the arena');
+  await a.press('Mời bạn');
   await a.sees('Người cùng bang hoặc cùng nhóm sẽ hiện ở đây khi họ trực tuyến.');
   await a.shot('arena-alone');
   const b = await enter('Đông', 'seal', 5, { x: -64, z: 40 }, { touch: true, width: 844, height: 390 });
@@ -96,7 +97,7 @@ try {
   await a.shot('arena-waits');
   await b.press('Nhận lời');
   await until(() => a.frame.duel && b.frame.duel && a.arena.match && b.arena.match, 'match');
-  await a.page.locator('.hub-facing').waitFor();
+  await a.page.locator('.bout-gear').waitFor();
   await a.shot('arena-count');
   await b.shot('arena-count-small');
   for (const p of players) await clear(p);
@@ -151,12 +152,13 @@ try {
   // Equal strength, by the search, which begins once both have rested. One loses the connection for a while and is still in
   // the match.
   for (const p of players) {
+    await p.page.locator('.result').getByRole('button', { name: 'Võ Đài', exact: true }).click();
     await p.press('Cân bằng');
     if (p === a) await a.shot('arena-even');
     await p.press('Tìm trận');
   }
   await until(() => a.frame.duel && b.frame.duel, 'even match', 25000);
-  await a.page.locator('.hub-facing').waitFor();
+  await a.page.locator('.bout-gear').waitFor();
   await a.shot('arena-count-even');
   assert.deepEqual([a.self.max, b.self.max], [200, 200]);
   await until(() => a.frame.duel.count === 0, 'start', 9000);
@@ -166,13 +168,15 @@ try {
   const { epochs } = b;
   await b.context.setOffline(false);
   await until(() => b.epochs > epochs && b.frame?.duel, 'back in the match', 15000);
-  await a.page.locator('.world-track').click();
+  await a.page.keyboard.press('Escape');
+  await a.press('Trận này');
   await a.shot('arena-page');
   await a.press('Bỏ cuộc');
   await a.shot('arena-give-up');
   await a.press('Xác nhận bỏ cuộc');
   await until(() => players.every((p) => p.hero.journey.record.last.length === 2 && !p.frame.duel), 'second record');
   assert.match(a.hero.journey.record.last[0].summary, /^Võ Đài · Cân bằng · Rút lui/);
+  for (const p of players) await p.page.locator('.result').getByRole('button', { name: 'Võ Đài', exact: true }).click();
   await b.press('Kết quả');
   await b.shot('arena-results-small');
 
@@ -200,7 +204,8 @@ try {
   await until(() => players.every((p) => p.frame.arena && p.frame.duel), 'from the ring into a room');
   assert.deepEqual(players.map((p) => p.self.max), sides.map((s) => s.numbers.health));
   await until(() => a.frame.duel.count === 0, 'start', 9000);
-  await a.page.locator('.world-track').click();
+  await a.page.keyboard.press('Escape');
+  await a.press('Trận này');
   await a.press('Bỏ cuộc');
   await a.press('Xác nhận bỏ cuộc');
   await until(() => players.every((p) => p.hero.journey.record.last.length === 3 && !p.frame.duel), 'third record');

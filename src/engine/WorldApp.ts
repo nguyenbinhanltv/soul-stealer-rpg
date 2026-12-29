@@ -62,6 +62,10 @@ export class WorldApp {
   readonly near = (door?: Dungeon) => {
     if (this.view) this.view.lords.door = door;
   };
+  /** How the match has ended is read, and whoever has fought it stands beside that. */
+  set lingers(value: boolean) {
+    if (this.view) this.view.lingers = value;
+  }
   set menu(open: boolean) {
     this.modal = open;
     this.updateControls();
@@ -143,6 +147,8 @@ export class WorldApp {
   goal = 'grove';
   /** Two things are offered at once. */
   offersTwo = false;
+  /** One of several things that stand side by side can be chosen. */
+  choosing = false;
   private bind() {
     const { settings, hand } = hud.get();
     this.input.bind(keymapOf(settings, hand));
@@ -186,6 +192,7 @@ export class WorldApp {
       onSelect: () => shortcut('select'),
       onSecond: () => shortcut('second'),
       offersTwo: () => flags.keys && this.offersTwo,
+      choosing: () => this.choosing,
       // Without the switch these come with the next sample, as they always have.
       onPage: flags.keys ? (page) => shortcut(page === 'book' ? 'forge' : page) : undefined,
       onGroup: (step) => shortcut(step > 0 ? 'next' : 'previous'),
