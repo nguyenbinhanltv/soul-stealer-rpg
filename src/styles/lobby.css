@@ -1,0 +1,604 @@
+/*
+ * The lobby: the name of the game, the modes and what belongs to the chosen one down the left side, who is here in the
+ * upper corner, and the six groups along the bottom. The ronin stands right of the middle and has nothing over him.
+ */
+
+.lobby {
+  --west: 56px;
+  /* The room between its parts. In a low window it gives way first, before anything has to scroll. */
+  --above: clamp(8px, 10.4vh - 49px, 26px);
+  --between: clamp(8px, 10vh - 51px, 21px);
+  --apart: clamp(0px, 5vh - 28px, 8px);
+  --within: clamp(6px, 6vh - 29px, 14px);
+  display: grid;
+  grid-template:
+    'head corner' auto
+    'side side' minmax(0, 1fr)
+    'groups groups' auto / minmax(0, 1fr) auto;
+  padding: max(var(--above), env(safe-area-inset-top)) max(var(--west), env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom))
+    max(var(--west), env(safe-area-inset-left));
+}
+.lobby::before {
+  position: absolute;
+  z-index: var(--layer-shade);
+  inset: 0;
+  background:
+    linear-gradient(90deg, rgb(var(--ink) / 0.93), rgb(var(--ink) / 0.8) 35%, transparent 62%),
+    linear-gradient(to top, rgb(var(--ink) / 0.9), transparent 20%),
+    linear-gradient(to bottom, rgb(var(--ink) / 0.55), transparent 16%),
+    radial-gradient(ellipse 580px 180px at 100% 0, rgb(var(--ink) / 0.86), rgb(var(--ink) / 0.6) 55%, transparent);
+  content: '';
+}
+
+.lobby__head {
+  grid-area: head;
+}
+.lobby__name {
+  font-size: var(--letter-game);
+  letter-spacing: -0.01em;
+  line-height: 1;
+}
+.lobby__sub {
+  margin-top: 5px;
+  font-size: var(--type-5);
+  line-height: 1.3;
+}
+
+/* --- Who is here --- */
+
+.lobby__corner {
+  position: relative;
+  grid-area: corner;
+  display: flex;
+  align-items: center;
+  align-self: start;
+  justify-content: flex-end;
+  gap: 22px;
+  margin: -2px -26px 0 0;
+}
+.lobby__language {
+  min-height: 44px;
+  white-space: nowrap;
+}
+.lobby__who {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  gap: var(--space-5);
+  text-align: left;
+}
+.lobby__coin {
+  display: block;
+  width: 58px;
+  height: 58px;
+  flex: none;
+  filter: drop-shadow(0 2px 5px rgb(var(--ink)));
+}
+.lobby__self {
+  display: block;
+  font-size: var(--type-4);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.lobby__who .lobby__note {
+  display: block;
+  white-space: nowrap;
+}
+/* Its target is taller than its line, and takes the room it needs from both sides. */
+.lobby__link {
+  min-width: 44px;
+  min-height: 44px;
+  margin: -9px 0;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+:is(.lobby__language, .lobby__who, .lobby__link, .lobby__groups button) {
+  transition: color var(--pace-quick);
+}
+:is(.lobby__language, button.lobby__who, .lobby__link, .lobby__groups button):hover {
+  color: rgb(var(--bright));
+}
+.lobby__short {
+  display: none;
+}
+/* It hangs over the picture, so that nothing has to make room for something so rare. */
+.lobby__outdated {
+  position: absolute;
+  top: calc(100% + var(--space-4));
+  right: 0;
+  width: 320px;
+  padding: var(--space-4) var(--space-5);
+  background: rgb(var(--ink) / 0.8);
+  font-size: var(--type-2);
+}
+
+/* --- The modes --- */
+
+/* With larger letters it scrolls. The ring of whatever has the focus needs the room on its left. */
+.lobby__side {
+  grid-area: side;
+  width: fit-content;
+  max-width: 100%;
+  margin: calc(var(--between) - 6px) 0 0 -12px;
+  padding: 6px 12px;
+  overflow: hidden auto;
+}
+.lobby__modes {
+  display: grid;
+  justify-items: start;
+  gap: var(--apart);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lobby__mode {
+  display: flex;
+  min-height: 48px;
+  align-items: baseline;
+  gap: var(--space-7);
+  text-align: left;
+}
+.lobby__mode .lozenge {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  border-color: var(--text-faint);
+  transform: translateY(-7px) rotate(45deg);
+}
+.lobby__mode .lozenge[data-on='true'] {
+  border-color: rgb(var(--soul));
+  background: rgb(var(--soul));
+}
+.lobby__title {
+  display: block;
+  font-size: var(--letter-mode);
+  line-height: 1.1;
+  transition: color var(--pace-quick);
+}
+.lobby__mode[data-shut] .lobby__title {
+  color: var(--text-soft);
+}
+.lobby__mode:hover .lobby__title {
+  color: rgb(var(--bright));
+}
+.lobby__line {
+  display: block;
+  color: var(--text-soft);
+}
+
+/* --- What belongs to the chosen one --- */
+
+.lobby__box {
+  display: grid;
+  max-width: 456px;
+  gap: var(--within);
+  margin: var(--between) 0 0 28px;
+  animation: appear var(--pace-appear) backwards;
+}
+.lobby__box--tower {
+  max-width: 540px;
+}
+.lobby__label,
+.lobby__note {
+  color: var(--text-soft);
+  font-size: var(--type-2);
+}
+.lobby__note:empty {
+  display: none;
+}
+
+/* The words, not their larger targets, line up with what is above them. */
+.lobby__arms .choice {
+  width: max-content;
+  max-width: min(560px, 100vw - 72px);
+  flex-wrap: wrap;
+  margin: var(--space-3) 0 var(--space-3) -10px;
+}
+.lobby__arms .choice__option {
+  min-height: 44px;
+  padding: 0 var(--space-6);
+  font-size: var(--type-5);
+}
+.lobby__seasons {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+}
+.lobby__seasons .choice__option {
+  width: 44px;
+  height: 44px;
+  margin-right: var(--space-3);
+}
+:is(.lobby__arms, .lobby__seasons) .choice__option {
+  color: var(--text);
+}
+:is(.lobby__arms, .lobby__seasons) .choice__option[aria-pressed='true'] {
+  background: rgb(var(--paper) / 0.1);
+}
+:is(.lobby__arms, .lobby__seasons) .choice__option::after {
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+}
+.lobby__seasons .icon {
+  width: 25px;
+  height: 25px;
+}
+
+.lobby__standing {
+  display: grid;
+  grid-template-columns: 206px 1fr;
+  gap: var(--space-9);
+}
+.lobby__place {
+  font-size: var(--type-8);
+  line-height: 1.2;
+}
+.lobby__next {
+  margin: 5px 0;
+  font-size: var(--type-6);
+  line-height: 1.2;
+}
+.lobby__realm {
+  margin-top: 5px;
+  font-size: var(--type-2);
+}
+.lobby__standing .meter {
+  height: 3px;
+  margin-top: 5px;
+  background: rgb(var(--paper) / 0.2);
+  box-shadow: none;
+}
+.lobby__standing .meter__fill {
+  background: rgb(var(--soul));
+}
+
+.lobby__acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 26px;
+  margin-top: var(--space-2);
+}
+.lobby__acts .button:not(.button--primary) {
+  color: var(--text);
+  font-size: var(--type-5);
+}
+/* What else can be done about a mode that is shut. */
+.lobby__told ~ .lobby__acts {
+  margin-top: var(--space-5);
+}
+.lobby__told ~ .lobby__acts .button:not(.button--primary) {
+  font-family: var(--body);
+  font-size: var(--type-3);
+}
+.lobby__acts small {
+  color: var(--text-soft);
+  font-family: var(--body);
+  font-size: var(--type-3);
+}
+.lobby .button--primary {
+  min-height: 54px;
+  padding: 0 26px 2px;
+  font-size: var(--type-7);
+}
+/* In the middle of the letters, which stand high in their line. */
+.lobby .button--primary .key {
+  margin-bottom: var(--space-2);
+}
+/* Here the paper is cut square, and so is the ring around it. */
+.lobby .button--primary,
+.lobby .button--primary:is(:focus-visible, :focus)::before {
+  --cut: 0px;
+}
+.lobby .button--primary:is(:focus-visible, :where([data-pad]) :focus)::before {
+  inset: -4px;
+}
+.lobby .button--primary[aria-disabled] {
+  opacity: 0.7;
+}
+
+/* --- The groups of pages --- */
+
+.lobby__groups {
+  grid-area: groups;
+}
+.lobby__groups > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 34px;
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--rule);
+}
+.lobby__groups button {
+  display: flex;
+  min-width: 44px;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  white-space: nowrap;
+}
+
+/* --- Phones and small windows --- */
+
+@media (--small) {
+  .lobby {
+    --west: 20px;
+    --above: 8px;
+    --between: 8px;
+    --apart: 1px;
+    padding-bottom: max(3px, env(safe-area-inset-bottom));
+  }
+  .lobby::before {
+    background:
+      linear-gradient(90deg, rgb(var(--ink) / 0.93), rgb(var(--ink) / 0.8) 38%, transparent 66%),
+      linear-gradient(to top, rgb(var(--ink) / 0.9), rgb(var(--ink) / 0.6) 26%, transparent 46%),
+      linear-gradient(to bottom, rgb(var(--ink) / 0.55), transparent 16%),
+      radial-gradient(ellipse 360px 110px at 100% 0, rgb(var(--ink) / 0.86), rgb(var(--ink) / 0.6) 55%, transparent);
+  }
+  .lobby__sub,
+  .lobby__long,
+  .lobby__seasons .lobby__label,
+  .lobby__arms .lobby__label,
+  .lobby__acts small {
+    display: none;
+  }
+  .lobby__short {
+    display: inline;
+  }
+  .lobby__corner {
+    gap: 14px;
+    /* The coin is taller than the name of the game, and nothing under it has to make room. */
+    margin: 0 -2px -8px 0;
+  }
+  .lobby__coin {
+    width: 44px;
+    height: 44px;
+  }
+  .lobby__self {
+    font-size: var(--type-3);
+  }
+  :is(.lobby__language, .lobby__link, .lobby__line, .lobby__told, .lobby__arms) {
+    font-size: var(--type-2);
+    line-height: 1.35;
+  }
+
+  .lobby__mode {
+    gap: 9px;
+  }
+  .lobby__mode .lozenge {
+    width: 9px;
+    height: 9px;
+    transform: translateY(-4px) rotate(45deg);
+  }
+
+  .lobby__box {
+    max-width: 436px;
+    gap: var(--space-3) 14px;
+    margin-left: 18px;
+  }
+  .lobby__box--tower {
+    max-width: 540px;
+  }
+  /* The longest names of a stage stay on one line. */
+  .lobby__box:has(.lobby__standing) {
+    max-width: 540px;
+  }
+  /* There is room for one of the two: why he was led here, unless something stands in the way. */
+  .lobby__box:not([data-barred]) > .lobby__about + .lobby__told,
+  .lobby__box[data-barred] > .lobby__about {
+    display: none;
+  }
+  /* The seasons and the way in share a row, and the arms stand above both. */
+  .lobby__box--tower {
+    grid-template-columns: auto 1fr;
+  }
+  .lobby__box--tower > .lobby__arms {
+    grid-column: span 2;
+  }
+  .lobby__arms .choice {
+    margin-top: 0;
+    margin-bottom: var(--space-1);
+  }
+  .lobby__arms .choice__option {
+    padding: 0 var(--space-5);
+  }
+  .lobby__seasons {
+    margin-left: -10px;
+  }
+  .lobby__seasons .choice__option {
+    margin-right: var(--space-1);
+  }
+  .lobby__seasons .icon {
+    width: 22px;
+    height: 22px;
+  }
+  .lobby__standing {
+    gap: var(--space-7);
+    margin-bottom: 6px;
+  }
+  .lobby__place {
+    font-size: var(--type-6);
+  }
+  .lobby__next {
+    margin: 0;
+    font-size: var(--type-5);
+  }
+  .lobby__realm {
+    margin-top: 0;
+  }
+  .lobby__acts,
+  .lobby__told ~ .lobby__acts {
+    gap: 0 18px;
+    margin-top: 0;
+  }
+  .lobby .button--primary {
+    min-height: 46px;
+    padding: 0 18px 2px;
+    font-size: var(--type-6);
+  }
+  .lobby .button--primary .key-hint {
+    display: none;
+  }
+
+  .lobby__groups > div {
+    gap: 0 var(--space-6);
+    padding-top: 0;
+  }
+  .lobby__groups button {
+    padding: 0 var(--space-3);
+  }
+  .lobby__groups button:first-child {
+    margin-left: -6px;
+  }
+}
+
+/* The smallest phones on their side: what belongs to a mode stands beside the modes, where there is room for it. */
+@media (--side-tight) {
+  .lobby::before {
+    background:
+      linear-gradient(90deg, rgb(var(--ink) / 0.93), rgb(var(--ink) / 0.8) 55%, rgb(var(--ink) / 0.5) 80%, transparent),
+      linear-gradient(to top, rgb(var(--ink) / 0.9), rgb(var(--ink) / 0.6) 26%, transparent 46%),
+      linear-gradient(to bottom, rgb(var(--ink) / 0.55), transparent 16%);
+  }
+  .lobby__side {
+    display: grid;
+    width: auto;
+    grid-template-columns: 194px minmax(0, 1fr);
+    align-content: start;
+    gap: var(--space-5);
+  }
+  .lobby__box {
+    align-content: start;
+    margin: 0;
+  }
+  .lobby__arms .choice {
+    max-width: 100%;
+  }
+  .lobby__acts {
+    gap: 0 var(--space-5);
+  }
+  .lobby .button--primary {
+    padding: 0 14px 2px;
+  }
+  .lobby__standing {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (--side-tight), (--upright) {
+  /* A window this small has no room for the names of the keys. */
+  .lobby .key {
+    display: none;
+  }
+  .lobby__box--tower {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lobby__box--tower > .lobby__arms {
+    grid-column: auto;
+  }
+}
+
+/* Held upright the ronin stands in the middle. Everything that can be pressed gathers below, on a shade as high as it is. */
+@media (orientation: portrait) {
+  .lobby {
+    grid-template:
+      'head corner' auto
+      '. .' 1fr
+      'side side' minmax(0, auto)
+      'groups groups' auto / minmax(0, 1fr) auto;
+  }
+  .lobby::before {
+    inset: -72px 0 0;
+    grid-row: side / auto;
+    background: linear-gradient(to top, rgb(var(--ink) / 0.94), rgb(var(--ink) / 0.8) calc(100% - 96px), transparent);
+  }
+  .lobby::after {
+    position: absolute;
+    z-index: var(--layer-shade);
+    height: 160px;
+    background: linear-gradient(to bottom, rgb(var(--ink) / 0.8), rgb(var(--ink) / 0.5) 60%, transparent);
+    content: '';
+    inset: 0 0 auto;
+  }
+}
+@media (--upright) {
+  .lobby {
+    grid-template:
+      'head' auto
+      'corner' auto
+      '.' 1fr
+      'side' minmax(0, auto)
+      'groups' auto / minmax(0, 1fr);
+  }
+  .lobby__corner {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    margin: var(--space-2) 0 0;
+  }
+  .lobby__language {
+    order: 1;
+    margin-left: auto;
+  }
+  .lobby__outdated {
+    position: static;
+    width: 100%;
+    order: 2;
+  }
+  .lobby__standing {
+    grid-template-columns: 1fr 1fr;
+  }
+  .lobby__groups > div {
+    gap: 0;
+  }
+  .lobby__groups button {
+    min-width: 33%;
+    flex: 1 0 auto;
+  }
+  .lobby__groups button:first-child {
+    margin-left: 0;
+  }
+}
+@media (--upright-tight) {
+  .lobby {
+    --between: 4px;
+  }
+  .lobby__line:has(.lobby__best) > .lobby__what {
+    display: none;
+  }
+  .lobby__arms .choice__option {
+    padding: 0 7px;
+    font-size: var(--type-4);
+  }
+}
+
+/* --- What the title offered by itself, on the pages it belongs to --- */
+
+.lobby-links {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lobby-links button {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: var(--space-5) 0;
+  border-bottom: 1px solid var(--rule);
+  text-align: left;
+}
+.lobby-links__name {
+  display: block;
+  font-size: var(--type-5);
+  line-height: 1.2;
+}
+.lobby-links__text {
+  color: var(--text-soft);
+  font-size: var(--type-2);
+}
+.lobby-links button:hover .lobby-links__name {
+  color: rgb(var(--bright));
+}

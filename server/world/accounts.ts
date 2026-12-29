@@ -136,7 +136,14 @@ export const accountName = (agent = '') => {
             : 'Trình duyệt')
   );
 };
-export const summary = (h: Hero, p: LocationState) => ({ name: h.name, rank: profile(h)?.title, xp: h.xp, area: p.area });
+export const summary = (h: Hero, p: LocationState) => ({
+  name: h.name,
+  rank: profile(h)?.title,
+  xp: h.xp,
+  area: p.area,
+  calling: h.calling,
+  passed: h.journey?.active ? h.journey.book.passed : undefined,
+});
 export async function identityOwner(db: Client, who: Identity) {
   const {
     rows: [found],
