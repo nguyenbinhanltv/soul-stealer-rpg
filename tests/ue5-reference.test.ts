@@ -32,7 +32,10 @@ function record() {
   return { tape, outcome: outcomeOf(sim.state) };
 }
 
+/** What the state has got since, for a skill that this run does not use. All the rest has to be the same to the last digit. */
+const SINCE = new Set(['thrust', 'thrustLeft', 'thrustBuffer']);
 function serialize(key: string, value: unknown) {
+  if (SINCE.has(key)) return undefined;
   if (value instanceof Map || value instanceof Set) return [...value];
   if (typeof value === 'number' && !Number.isFinite(value)) throw Error('Non-finite value at ' + key);
   return value;
@@ -106,8 +109,11 @@ it('reproduces the ordinary 09d97f4 tape at 60 Hz and checks the local Node scor
     assert.deepEqual(scorer.replay(tape, seed, ticks), outcome);
     assert.deepEqual(first.slashTicks, [247, 291, 315]);
     assert.deepEqual([outcome.wave, outcome.kills, outcome.points, outcome.time], [3, 77, 885, 60]);
+    // The version that wrote the reference, and the one that plays it to the same end today. A new name here is a new version of the rules,
+    // and the board needs the file of the old one until its last run is judged.
+    const rules = '89316244f358ac4d', rulesSha256 = '89316244f358ac4d2075bbcb475ee6cf1c84197df76a07391b445863047bff09';
     const result = {
-      revision: '09d97f40b903b91ea73883817802f3e9f656b5d9', rules: name, rulesSha256: sha256(code),
+      revision: '09d97f40b903b91ea73883817802f3e9f656b5d9', rules, rulesSha256, rulesToday: name,
       ...start, autoSlash: true, hz: 60, ticks, tapeBytes: tape.length, tapeSha256: sha256(tape), ...first,
     };
     if (save) {

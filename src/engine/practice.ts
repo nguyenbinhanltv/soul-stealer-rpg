@@ -106,7 +106,7 @@ export class PracticeStats {
     this.attempts++;
     this.expiry = tick + 90;
     const ms = Math.round(Math.abs(lead) * 1000);
-    if (player.heldBy || ['dash','ride','issen','myriad','hurt','dead'].includes(player.action)) this.feedback = t('fight.locked');
+    if (player.heldBy || ['dash','ride','issen','thrust','myriad','hurt','dead'].includes(player.action)) this.feedback = t('fight.locked');
     else if (since < PARRY.calm) this.feedback = t('fight.repeated', { ms: Math.ceil((PARRY.calm - since) * 1000) });
     else if (lead <= 0) this.feedback = t('fight.late', { ms });
     else if (lead >= PARRY.notice) this.feedback = t('fight.early', { ms: Math.round((lead - PARRY.notice) * 1000) });

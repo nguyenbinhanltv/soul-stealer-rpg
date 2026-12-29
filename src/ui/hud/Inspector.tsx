@@ -26,6 +26,7 @@ const SOURCES: Record<DamageSource, string> = {
   parry: 'Answering blade',
   turned: 'Turned fire',
   hurl: 'Foes sent flying',
+  thrust: 'Xuyên Vân',
   issen: 'Nhất Thiểm',
   ride: 'Riding',
   crane: 'Crane',

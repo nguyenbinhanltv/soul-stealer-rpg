@@ -1,6 +1,6 @@
 /** The skills of a swordsman, as far as the region and his page have to agree on them. What the region does with all this is in
  * swordRules.ts, how it looks in render/worldSword.ts. */
-import { ISSEN, MYRIAD, WHEEL } from '../../game/config';
+import { ISSEN, MYRIAD, THRUST, WHEEL } from '../../game/config';
 import type { Slot } from '../../slots';
 import { always, frames, jolt, patient, phases, type Heard, type Move } from '../frames';
 import { HZ } from '../protocol';
@@ -22,20 +22,24 @@ export const skills = {
   /** Xuyên Vân: through everybody on 4.6 metres, from the first of its hits to the last. */
   thrust: {
     button: 'q',
-    ...phases(10, 5, 16),
-    cancelFrom: 18,
+    ...phases(frames(THRUST.bites), frames(THRUST.arrives - THRUST.bites), frames(THRUST.lasts - THRUST.arrives)),
+    cancelFrom: frames(THRUST.frees),
     buffer: patient,
-    cooldown: 330,
+    cooldown: frames(THRUST.rests),
     clip: 'thrust',
     rooted: true,
-    sure: 8,
+    sure: frames(THRUST.leaves),
     marks: {
-      hits: [10, 15],
-      trail: [8, 15],
-      sparks: [10, 15],
+      hits: [frames(THRUST.bites), frames(THRUST.arrives)],
+      trail: [frames(THRUST.leaves), frames(THRUST.arrives)],
+      sparks: [frames(THRUST.bites), frames(THRUST.arrives)],
       // A breath drawn in, the point of the sword, and whoever it meets.
-      sound: [{ at: 0, name: 'recall', rate: 2.6, gain: 0.35 }, { at: 8, name: 'pierce', rate: 0.72 }, { at: 10, name: 'cut' }],
-      shake: { ...jolt, at: 8, push: 0.1 },
+      sound: [
+        { at: 0, name: 'recall', rate: 2.6, gain: 0.35 },
+        { at: frames(THRUST.leaves), name: 'pierce', rate: 0.72 },
+        { at: frames(THRUST.bites), name: 'cut' },
+      ],
+      shake: { ...jolt, at: frames(THRUST.leaves), push: 0.1 },
     },
   },
   /** Kiếm Luân. He goes on walking and cutting. One hand opens it on frames 0 to 6 of the clip and lets go on the rest. A light
@@ -106,7 +110,7 @@ export const skills = {
  * meets whoever is less than `half` metres beside that way. All that a blow takes is counted in first cuts. */
 const [passes, passed] = skills.thrust.marks.trail,
   [flies, flown] = skills.issen.marks.trail;
-export const pass = { from: passes, to: passed, length: 4.6, half: 0.55, power: 1.4 } as const;
+export const pass = { from: passes, to: passed, length: THRUST.length, half: THRUST.halfWidth, power: THRUST.damage } as const;
 /** `beyond`: so many metres behind the one whose stance is broken. Whoever else stands in the way gets only a `share`. */
 export const flash = { from: flies, to: flown, reach: ISSEN.reach, beyond: ISSEN.beyond, half: ISSEN.width, power: 3, share: 0.4 } as const;
 export const ways = { thrust: pass, issen: flash } as const;

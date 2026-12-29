@@ -4,7 +4,7 @@ import type {Ledger} from './ledger';
 
 import type { GameEvent,PlayerInput } from '../game/types';
 export interface Marker { tick:number; category:'Input'|'Technique'|'Damage'; text:string }
-const actions = ['dash','slash','volley','wheel','myriad','formation','toggleAuto','cycleTarget'] as const;
+const actions = ['dash','slash','volley','wheel','myriad','formation','toggleAuto','cycleTarget','thrust'] as const;
 export class ReplayIndex {
   marks:Marker[]=[];
   private through=-1;

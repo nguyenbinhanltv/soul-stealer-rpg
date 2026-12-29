@@ -16,9 +16,9 @@ import { strikePlayer } from './vitals';
 import { emit, nextId, type Army, type World } from './world';
 
 /** What the dead take for a sign of life, besides walking. */
-const LOUD: ReadonlySet<PlayerAction> = new Set<PlayerAction>(['dash', 'ride', 'issen', 'slash', 'parry']);
+const LOUD: ReadonlySet<PlayerAction> = new Set<PlayerAction>(['dash', 'ride', 'issen', 'thrust', 'slash', 'parry']);
 /** For these he is too quick to be trodden on. */
-const SWIFT: ReadonlySet<PlayerAction> = new Set<PlayerAction>(['dash', 'ride', 'issen']);
+const SWIFT: ReadonlySet<PlayerAction> = new Set<PlayerAction>(['dash', 'ride', 'issen', 'thrust']);
 /** Nobody treads on what is this high in the air, or this deep in the water. */
 const OVER_IT = 0.9;
 /** At less than this pace nobody is trodden on. */
