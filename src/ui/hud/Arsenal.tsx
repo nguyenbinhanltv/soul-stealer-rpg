@@ -108,7 +108,7 @@ function Formation({ game, touch }: ArsenalProps) {
   );
 }
 
-function Fan({ game, touch }: ArsenalProps) {
+export function Fan({ game, touch }: ArsenalProps) {
   const t = useT('tower');
   const blades = useHud((s) => s.blades);
   const volley = useHud((s) => s.volley);

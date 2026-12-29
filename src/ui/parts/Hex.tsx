@@ -1,8 +1,6 @@
 /** The keys of a fight, as a row of hexagons, and the count of what still has to rest. */
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
-
-/** Whole seconds, and tenths for the last one. */
-export const secondsLeft = (seconds: number): number => (seconds >= 1 ? Math.ceil(seconds - 1e-9) : Math.ceil(10 * seconds - 1e-9) / 10);
+import { secondsLeft } from '../format';
 
 /** Nothing once it can be used again. */
 export function Cool({ seconds, says }: { seconds: number; says: (left: number) => string }) {

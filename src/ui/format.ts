@@ -36,6 +36,9 @@ export function stopwatch(seconds: number): string {
   return minutes > 0 ? `${minutes}:${rest.padStart(4, '0')}` : `${rest} s`;
 }
 
+/** What is left of a rest: whole seconds, and tenths of the last one. */
+export const secondsLeft = (seconds: number): number => (seconds >= 1 ? Math.ceil(seconds - 1e-9) : Math.ceil(10 * seconds - 1e-9) / 10);
+
 /** A rank by its index. Past the last name they are numbered: Hồn Chủ, Hồn Chủ II, and so on. */
 export function rankAt(index: number): { name: string; meaning: string } {
   const beyond = index - (RANKS.length - 1);

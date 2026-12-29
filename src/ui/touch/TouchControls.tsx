@@ -2,10 +2,13 @@
 import { useEffect, useState, type PointerEvent, type ReactNode } from 'react';
 import type { InputController } from '../../engine/input';
 import { WHEEL } from '../../game/config';
+import { flags } from '../../flags';
 import { useT } from '../../i18n/useT';
 import { VOLLEYS } from '../hud/Arsenal';
+import { Rings, VolleyRest } from '../hud/Keys';
 import { Icon, type IconName } from '../parts/icons';
 import { Lords } from '../parts/Lords';
+import { hold } from '../parts/tap';
 import { RotateTip } from './RotateTip';
 import { useMediaQuery } from '../hooks';
 import { useHud } from '../store';
@@ -56,6 +59,8 @@ interface TouchButtonProps {
   className: string;
   /** 0..1; the disc fills as it recovers. */
   ready?: number;
+  /** Something else that rises in it, 0 to 1. */
+  fill?: number;
   onPress(): void;
   onRelease?(): void;
   /** Stands in for press and release when there is no finger to follow. */
@@ -64,29 +69,26 @@ interface TouchButtonProps {
   crest?: ReactNode;
 }
 
-/** Acts when the finger lands: waiting for a click would cost a dash its timing. */
-export function TouchButton({ icon, glyph, children, className, ready = 1, onPress, onRelease, onTap = onPress, crest }: TouchButtonProps) {
+export function TouchButton({ icon, glyph, children, className, ready = 1, fill = ready, onPress, onRelease, onTap = onPress, crest }: TouchButtonProps) {
   return (
     <button
       type="button"
       className={`thumb ${className}`}
       data-ready={ready >= 1}
-      onPointerDown={(event) => {
-        event.currentTarget.setPointerCapture(event.pointerId);
-        onPress();
-      }}
-      onLostPointerCapture={onRelease}
-      onClick={(event) => event.detail === 0 && onTap()}
+      {...hold(onPress, onRelease, onTap)}
     >
       <span className="thumb__disc">
-        <span className="thumb__fill" style={{ transform: `translateY(${(1 - ready) * 100}%)` }} />
+        <span className="thumb__fill" style={{ transform: `translateY(${(1 - fill) * 100}%)` }} />
       </span>
-      {glyph ?? <Icon name={icon} />}
+      {glyph || <Icon name={icon} />}
       <span className="thumb__label">{children}</span>
       {crest}
     </button>
   );
 }
+
+/** The new layout draws them with the brush, as the open world does. */
+const glyph = (name: IconName) => flags.hub && <Icon name={name} brushed />;
 
 /** Held on to, it takes him on to a blade; then it shows how long that will carry him. */
 function DashButton({ input }: { input: TouchInput }) {
@@ -97,7 +99,7 @@ function DashButton({ input }: { input: TouchInput }) {
   const held = useHud((s) => s.held);
   const cuts = useHud((s) => s.issen || s.held);
   return (
-    <TouchButton icon={cuts && !held ? 'slash' : 'dash'} className={cuts ? 'thumb--dash thumb--cuts' : 'thumb--dash'} ready={ready} onPress={() => input.setDash(true)} onRelease={() => input.setDash(false)} onTap={() => input.press('dash')} crest={<Lords />}>
+    <TouchButton icon={cuts && !held ? 'slash' : 'dash'} glyph={glyph(cuts && !held ? 'slash' : 'dash')} className={cuts ? 'thumb--dash thumb--cuts' : 'thumb--dash'} ready={ready} onPress={() => input.setDash(true)} onRelease={() => input.setDash(false)} onTap={() => input.press('dash')} crest={<Lords />}>
       {t(held ? 'fight.tear' : cuts ? 'fight.issen' : rides ? 'fight.riding' : 'fight.dash')}
     </TouchButton>
   );
@@ -110,7 +112,7 @@ function VolleyButton({ input }: { input: TouchInput }) {
   const phase = useHud((s) => s.volley);
   const ready = useHud((s) => s.volleyReady);
   return (
-    <TouchButton icon="volley" className={`thumb--volley thumb--${phase}`} ready={ready} onPress={() => input.setVolley(true)} onRelease={() => input.setVolley(false)} onTap={() => input.press('volley')}>
+    <TouchButton icon="volley" glyph={glyph('volley')} crest={flags.hub && <VolleyRest />} className={`thumb--volley thumb--${phase}`} ready={ready} onPress={() => input.setVolley(true)} onRelease={() => input.setVolley(false)} onTap={() => input.press('volley')}>
       {t(VOLLEYS[phase])}
     </TouchButton>
   );
@@ -122,7 +124,7 @@ function WheelButton({ input }: { input: TouchInput }) {
   const turning = useHud((s) => s.volley === 'wheel');
   const fill = useHud((s) => (s.volley === 'wheel' ? s.fervor : s.wheelReady ? 1 : Math.min(0.99, s.fervor / WHEEL.ready)));
   return (
-    <TouchButton icon="wheel" className={turning ? 'thumb--formation thumb--turning' : 'thumb--formation'} ready={fill} onPress={() => input.press('wheel')}>
+    <TouchButton icon="wheel" crest={flags.hub && <Rings />} className={turning ? 'thumb--formation thumb--turning' : 'thumb--formation'} ready={fill} fill={flags.hub ? 0 : fill} onPress={() => input.press('wheel')}>
       {t('fight.wheel')}
     </TouchButton>
   );
@@ -132,12 +134,13 @@ function WheelButton({ input }: { input: TouchInput }) {
 function SlashButton({ input }: { input: TouchInput }) {
   const t = useT('tower');
   useEffect(() => () => input.setSlash(false), [input]);
+  const edge = useHud((s) => s.edge);
   const tap = () => {
     input.setSlash(true);
     setTimeout(() => input.setSlash(false), TAP_SLASH_MS);
   };
   return (
-    <TouchButton icon="slash" className="thumb--slash" onPress={() => input.setSlash(true)} onRelease={() => input.setSlash(false)} onTap={tap}>
+    <TouchButton icon="slash" glyph={glyph('slash')} className="thumb--slash" fill={flags.hub ? edge : 1} onPress={() => input.setSlash(true)} onRelease={() => input.setSlash(false)} onTap={tap}>
       {t('fight.slash')}
     </TouchButton>
   );

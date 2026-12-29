@@ -59,7 +59,7 @@ export function Interface({ game, direct, joinWorld }: { game: PlayableGame | nu
   const menu = { touch, open: true };
 
   return (
-    <div className="ui" data-touch={touch} data-pad={pad ?? undefined} data-ladder={ladder} data-settings={settings} data-warning={warning} data-entrance={entrance} {...(playing ? PLAY_GUARDS : {})}>
+    <div className={flags.hub ? 'ui field tower' : 'ui'} data-touch={touch} data-pad={pad ?? undefined} data-ladder={ladder} data-settings={settings} data-warning={warning} data-entrance={entrance} {...(playing ? PLAY_GUARDS : {})}>
       {game && (
         <>
           <Fading when={playing || screen === 'paused' || screen === 'dead' || screen === 'verdict'}>{() => <Hud game={game} active={playing} touch={touch} />}</Fading>

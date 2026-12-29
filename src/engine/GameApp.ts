@@ -38,7 +38,7 @@ import { Flinch } from '../render/actors/flinch';
 import { LoadedAssets } from '../render/assets';
 import { AssetScheduler, family, groups } from './AssetScheduler';
 import { Latecomer } from '../render/late';
-import { Sight, threatsOf } from '../render/beyond';
+import { Sight, threatsOf, waysTo } from '../render/beyond';
 import { CameraRig } from '../render/camera';
 import { foxAnchors } from '../render/actors/tails';
 import type { FrameInfo, PlayerAnchors, QualityLevel, RenderContext, SceneSystem } from '../render/contracts';
@@ -53,6 +53,7 @@ import { Stage } from '../render/stage';
 import { Stillness } from '../render/stillness';
 import { createVfxSystems } from '../render/vfx';
 import { createWorldSystems } from '../render/world';
+import { secondsLeft } from '../ui/format';
 import { Way, type Group as PageGroup } from '../ui/hub/way';
 import { Hints, notices, type Notice } from '../ui/notices';
 import { readPanels } from '../ui/panels';
@@ -995,7 +996,11 @@ export class GameApp implements GameCommands {
   }
 
   enterGroup(group: PageGroup): void {
+    const fighting = this.hud.get().screen === 'playing';
+    if (fighting) this.pause();
+    if (fighting && !this.paused) return;
     this.go(() => this.way.enter(group));
+    if (fighting) this.straight = true;
   }
 
   /** From the fight to the page that he had open last, and from there in one step back to the fight. */
@@ -1849,6 +1854,8 @@ export class GameApp implements GameCommands {
         return h.id === b.id && h.tier === b.tier && h.phase === b.phase;
       });
     const sameGifts = current.gifts.reduce((sum, { level }) => sum + level, 0) === BLESSING_ORDER.reduce((sum, id) => sum + blessings[id], 0);
+    // Only the ring of the new layout shows them.
+    const ways = flags.hub ? waysTo(this.sim.state, this.sight) : current.ways;
     const sameOffer = offer === this.offer;
     this.offer = offer;
     const patch: Partial<HudState> = {
@@ -1873,6 +1880,7 @@ export class GameApp implements GameCommands {
       held: player.heldBy !== 0,
       volley: volley.phase,
       volleyReady: volley.phase === 'cooldown' && volley.cooldown > 0 ? 1 - volley.cooldownLeft / volley.cooldown : 1,
+      volleyRest: volley.phase === 'cooldown' ? secondsLeft(volley.cooldownLeft) : 0,
       formation: formation.id,
       bell: bellRested(formation),
       blades: sameBlades ? current.blades : blades.map(({ id, archetype, tier, phase }) => ({ id, archetype, tier, phase })),
@@ -1880,6 +1888,7 @@ export class GameApp implements GameCommands {
       wave: wave.number,
       wavePhase: wave.phase,
       remaining: wave.remaining,
+      ways: ways.join() === current.ways.join() ? current.ways : ways,
       gate: enemies.some(({ kind, anim }) => kind === 'gate' && anim !== 'death'),
       offer: sameOffer ? current.offer : (offer?.lotuses.map(({ blessing, level }) => ({ blessing, level, bond: wakenedBy(blessings, blessing) })) ?? null),
       near: offer ? this.lotuses.findIndex((place) => place && Math.hypot(place.x - player.x, place.z - player.z) < OFFER.radius * 1.6) : -1,
@@ -1891,7 +1900,7 @@ export class GameApp implements GameCommands {
       rankFloor: rank.floor,
       rankNext: rank.next,
       power: lastingPower(rank) * (this.sim.state.school ? this.sim.state.school.stats.power / 100 : 1),
-      boss: boss && keep(current.boss, { kind: host && isLord(host.kind) ? host.kind : null, name: boss.name, epithet: boss.epithet, hp: boss.hp / boss.maxHp, phase: boss.phase, cracks: host?.wounds ?? 0, art: drawing ? boss.art : null }),
+      boss: boss && keep(current.boss, { kind: host && isLord(host.kind) ? host.kind : null, name: boss.name, epithet: boss.epithet, hp: boss.hp / boss.maxHp, phase: boss.phase, cracks: host?.wounds ?? 0, open: issen && host?.anim === 'stagger', art: drawing ? boss.art : null }),
       biome,
       omen: omen?.id ?? null,
       lit: omen?.lit ?? false,

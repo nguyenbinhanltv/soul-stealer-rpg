@@ -1,5 +1,5 @@
 /** What the tower says during a fight: the same as the rules in English, everything in both languages, and in the other one at once. */
-import { act, createElement as h } from 'react';
+import { act, createElement as h, type ComponentProps } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULTS, flags } from '../src/flags';
 import { BIOME_ORDER, BLADES, BLESSINGS, BOND, BONDS, BOSS_ARTS, BOSS_NAMES, COUNTERS, DRAGON, DUEL, FORMATIONS, FOX, GIANT, GUARD, ISSEN, LAST, MYRIAD, OATHS, OMENS, RELICS, RIVAL, TAM_THUC, TRUNG_LANG } from '../src/game/config';
@@ -10,10 +10,10 @@ import { Hud } from '../src/ui/hud/Hud';
 import { ofLord } from '../src/ui/lords';
 import { Hints, inWords, notices, type Notice } from '../src/ui/notices';
 import { PAGES } from '../src/ui/screens/pages';
-import { hud, INITIAL_HUD, type GameCommands, type HudState } from '../src/ui/store';
+import { hud, INITIAL_HUD, type HudState } from '../src/ui/store';
 import { stage } from './world/stage';
 
-const game = new Proxy({}, { get: () => () => {} }) as GameCommands;
+const game: ComponentProps<typeof Hud>['game'] = new Proxy({} as ComponentProps<typeof Hud>['game'], { get: (_, key) => (key === 'input' ? game : () => {}) });
 const each = <K extends string, V>(table: Record<K, V>) => Object.entries(table) as [K, V][];
 
 describe('the words of a fight', () => {
@@ -73,7 +73,7 @@ const FIGHT: Partial<HudState> = {
 };
 const LORD: Partial<HudState> = {
   ...FIGHT, wave: 15, wavePhase: 'boss', offer: null, pledge: null, omen: null, laden: 0, issen: true,
-  boss: { kind: 'dragon', name: 'Giao Long', epithet: DRAGON.epithet, hp: 0.6, phase: 2, cracks: 3, art: DRAGON.art },
+  boss: { kind: 'dragon', name: 'Giao Long', epithet: DRAGON.epithet, hp: 0.6, phase: 2, cracks: 3, open: false, art: DRAGON.art },
 };
 /** Proper names, which are the same in both languages, and numbers. */
 const NAMES = /^[\d\s+/%.,×IVX·-]+$/;
@@ -113,5 +113,24 @@ describe('the screen of a fight', () => {
       const [english, ours] = [en, vietnamese].map((book) => new Set(Object.values(book).flatMap((lines) => Object.values(lines) as string[])));
       expect(after.filter((text) => english.has(text) && !ours.has(text))).toEqual([]);
       expect(after.filter((text) => /\b(the|of|your|and|to|left|floor)\b/i.test(text))).toEqual([]);
+    });
+
+  for (const touch of [false, true])
+    it(`does so in the layout that every mode shares as well, ${touch ? 'under two thumbs' : 'on a desk'}`, async () => {
+      Object.assign(flags, { hub: true });
+      hud.set({ ...INITIAL_HUD, ...LORD, omen: 'eclipse' });
+      there = await stage(() => h(Hud, { game, active: true, touch }));
+      await act(async () => hud.set({ banner: { id: 1, ...notices.rank(3) } }));
+      const seen = () => there.each('#text').map(({ nodeValue }) => nodeValue.trim()).filter((text) => text && !NAMES.test(text));
+      const before = seen();
+      for (const text of ['Raging Billows', 'Giao Long', 'Sword Saint', 'lord', 'Auto attack', 'Nguyệt Thực']) expect(before.join('|')).toContain(text);
+      const nodes = there.each('BUTTON');
+      await act(() => speak('vi'));
+      const after = seen();
+      for (const text of ['Giao Long', 'Bạn đã lên bậc', 'trùm', 'Tự đánh', 'Nguyệt Thực']) expect(after.join('|')).toContain(text);
+      expect(there.each('BUTTON')).toEqual(nodes);
+      const [english, ours] = [en, vietnamese].map((book) => new Set(Object.values(book).flatMap((lines) => Object.values(lines) as string[])));
+      expect(after.filter((text) => english.has(text) && !ours.has(text))).toEqual([]);
+      expect(after.filter((text) => /(the|of|your|and|to|left|floor)/i.test(text))).toEqual([]);
     });
 });

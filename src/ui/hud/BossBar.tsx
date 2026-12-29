@@ -8,7 +8,7 @@ import { Meter } from '../parts/Meter';
 import { useHud } from '../store';
 
 /** Long enough to see the bar run empty after the killing blow. */
-const FAREWELL_MS = 1600;
+export const FAREWELL_MS = 1600;
 
 function BossHealth({ name }: { name: string }) {
   const t = useT('tower');

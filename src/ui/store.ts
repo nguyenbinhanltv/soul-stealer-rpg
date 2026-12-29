@@ -122,6 +122,8 @@ export interface HudState {
   held: boolean;
   volley: VolleyState['phase'];
   volleyReady: number;
+  /** Seconds until they can fly again: whole ones, and tenths of the last. */
+  volleyRest: number;
   formation: FormationId;
   /** 0..1: how far the bell has recovered from the last blow it took. */
   bell: number;
@@ -131,6 +133,8 @@ export interface HudState {
   wave: number;
   wavePhase: WavePhase;
   remaining: number;
+  /** Which way those lie whom he cannot see, in sixteenths of a turn clockwise from the top of the screen. */
+  ways: readonly number[];
   /** A ghost gate stands. */
   gate: boolean;
   /** What the open lotuses hold, from left to right, and which of them he stands at (-1 for none). */
@@ -146,8 +150,8 @@ export interface HudState {
   rankNext: number;
   /** What rank and tempering have made of his strength; 1 at the start. */
   power: number;
-  /** `cracks`: how often breakers have split its stone. */
-  boss: { kind: LordKind | null; name: string; epithet: string; hp: number; phase: 1 | 2; cracks: number; art: { name: string; meaning: string } | null } | null;
+  /** `cracks`: how often breakers have split its stone; `open`: a dash would cut it now. */
+  boss: { kind: LordKind | null; name: string; epithet: string; hp: number; phase: 1 | 2; cracks: number; open: boolean; art: { name: string; meaning: string } | null } | null;
   biome: BiomeId;
   omen: OmenId | null;
   /** During an eclipse: he stands in the light of the one lantern that burns. */
@@ -244,6 +248,7 @@ export const INITIAL_HUD: HudState = {
   held: false,
   volley: 'ready',
   volleyReady: 1,
+  volleyRest: 0,
   formation: 'peacock',
   bell: 1,
   blades: [],
@@ -251,6 +256,7 @@ export const INITIAL_HUD: HudState = {
   wave: 1,
   wavePhase: 'intermission',
   remaining: 0,
+  ways: [],
   gate: false,
   offer: null,
   near: -1,
@@ -360,7 +366,7 @@ export interface GameCommands {
   openSettings(): void;
   /** One page back, where one was opened from another. */
   closeSettings(): void;
-  /** Goes to the first page of a group. */
+  /** Goes to the first page of a group. From the fight that stops it, and one step back leads to it again. */
   enterGroup(group: Group): void;
   /** What he sets stays set, until he takes all of it back. */
   set(patch: Chosen): void;
