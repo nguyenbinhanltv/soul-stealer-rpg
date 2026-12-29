@@ -14,11 +14,12 @@ export const bouts: Record<Calling, Row> = {
   fist: { power: 14, reach: 2.4, near: 2.9, auto: 2, far: 8, stride: 0.5, force: 1.08 },
   seal: { power: 9, reach: 4.5, near: 5, auto: 4, far: 7.5, stride: 0.35, force: 1 },
 };
-/** The same in the arena, for a new fighter. There everybody brings what is their own on top of it, see `numbers`. */
+/** The same in the arena, for a new fighter. There everybody brings what is their own on top of it, see `numbers`. How evenly
+ * the callings fight with these is written down in docs/mmorpg/classes.md, and `scripts/verify/world-duels.mjs` measures it. */
 export const arena: Record<Calling, Row> = {
-  sword: { power: 11, reach: 3.1, near: 3.6, auto: 2.6, far: 11, stride: 0.35, force: 1 },
-  fist: { power: 14, reach: 2.4, near: 2.9, auto: 2, far: 8, stride: 0.5, force: 1.08 },
-  seal: { power: 9, reach: 4.5, near: 5, auto: 4, far: 7.5, stride: 0.35, force: 1 },
+  sword: { power: 10, reach: 3.1, near: 3.7, auto: 2.6, far: 9.5, stride: 0.25, force: 1 },
+  fist: { power: 16, reach: 2.3, near: 3, auto: 2, far: 8.5, stride: 0.5, force: 1.08 },
+  seal: { power: 8.5, reach: 4.4, near: 5.1, auto: 4, far: 7.25, stride: 0.25, force: 1.01 },
 };
 /** The health of a new fighter of any calling in the arena, and that of everybody where nothing earned counts. */
 export const vigor = { arena: 200, even: 300 } as const;
