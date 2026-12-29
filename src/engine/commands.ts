@@ -68,15 +68,24 @@ export function heir(action: Action, hand: Hand): Command {
   return pages[action] ?? (action as Command);
 }
 
-/** The keys that he has chosen himself, by command. One that holds in a single mode has its name in front: `world.map`. */
+/** The keys that he has chosen since the switch, by command. One that holds in a single mode has its name in front: `world.map`. */
 export type Binds = Readonly<Partial<Record<Command | `${Ground}.${Command}`, string>>>;
+type Chosen = Pick<Settings, 'keys' | 'binds'>;
 type Layout = Readonly<Partial<Record<Command, string>>>;
 type Layouts = Readonly<Record<Ground, Layout>>;
 
-const layoutOf = (binds: Binds, ground: Ground): Layout =>
-  Object.fromEntries(commandsIn(ground).map((command) => [command, binds[`${ground}.${command}`] ?? binds[command] ?? usual(command).keys[0]]));
 const each = (step: (ground: Ground) => Layout): Layouts => ({ tower: step('tower'), world: step('world') });
-const USUAL = each((ground) => layoutOf({}, ground));
+const USUAL = each((ground) => Object.fromEntries(commandsIn(ground).map((command) => [command, usual(command).keys[0]])));
+const empty = (command: Command, { slots }: Hand) => (SLOTS as readonly Command[]).includes(command) && !slots.includes(command as Slot);
+/** Only those he has chosen for this mode. */
+function own(binds: Binds, ground: Ground): Layout {
+  const layout: Partial<Record<Command, string>> = {};
+  for (const command of commandsIn(ground)) {
+    const code = binds[`${ground}.${command}`] ?? binds[command];
+    if (code) layout[command] = code;
+  }
+  return layout;
+}
 
 const holder = (layout: Layout, code: string) => (Object.keys(layout) as Command[]).find((command) => layout[command] === code);
 /** Whatever had the key gets the old one of this command, so nothing is ever left without. */
@@ -86,42 +95,42 @@ function move(layout: Layout, command: Command, code: string): { layout: Layout;
   return { layout: { ...layout, ...(other && { [other]: layout[command] }), [command]: code }, swapped: other };
 }
 
-/** Only what differs from the usual keys is kept, once if it is the same in every mode that has the command. */
-function lean(layouts: Layouts): Binds {
+/** What he had chosen for the old actions still does the same, and the usual keys make way for it. It depends on where the
+ * skill stands that every calling has had, so it is worked out for each hand and never written down. */
+const carried = (old: KeyChoice, hand: Hand): Layout =>
+  ACTIONS.reduce((layout, action) => (old[action] ? move(layout, heir(action, hand), old[action]).layout : layout), USUAL[hand.ground]);
+/** On top of that comes what he has chosen since. No two of those have the same key, so none of them pushes another away. */
+const layoutOf = ({ keys, binds = {} }: Chosen, hand: Hand): Layout =>
+  (Object.entries(own(binds, hand.ground)) as [Command, string][]).reduce((layout, [command, code]) => move(layout, command, code).layout, carried(keys, hand));
+
+/** Where the skill that everybody has stands: on the one for some callings, on the other for the rest. */
+const HOMES: readonly Command[] = ['q', 'e'];
+/** The keys that a command has without a choice, one for each kind of calling. Of those two slots only the one with the skill counts. */
+function without(old: KeyChoice, ground: Ground, command: Command) {
+  const hands = ground === 'tower' ? [TOWER] : [{ ...WORLD, slots: ['q'] as const }, WORLD];
+  return hands.filter((hand) => ground === 'tower' || !HOMES.includes(command) || secondOf(hand) === command).map((hand) => carried(old, hand)[command]);
+}
+
+/** A choice is written down once if it is the same in every mode that has the command, and not at all if the key is its own anyway. */
+function lean(old: KeyChoice, choices: Layouts): Binds {
   const binds: Record<string, string> = {};
   for (const command of COMMANDS) {
-    const grounds = GROUNDS.filter((ground) => layouts[ground][command]);
-    const same = new Set(grounds.map((ground) => layouts[ground][command])).size === 1;
+    const grounds = GROUNDS.filter((ground) => commandsIn(ground).includes(command));
+    const same = new Set(grounds.map((ground) => choices[ground][command])).size === 1;
     for (const ground of grounds) {
-      const code = layouts[ground][command]!;
-      if (code !== USUAL[ground][command]) binds[same ? command : `${ground}.${command}`] = code;
+      const code = choices[ground][command];
+      if (code && without(old, ground, command).some((other) => other !== code)) binds[same ? command : `${ground}.${command}`] = code;
     }
   }
   return binds as Binds;
 }
 
-/** What he had chosen for the old actions still does the same in each mode. The usual keys make way for it. */
-export function carry(old: KeyChoice, slots: readonly Slot[] = ['e']): Binds {
-  return lean(
-    each((ground) => {
-      const hand = ground === 'tower' ? TOWER : { ground, slots };
-      return ACTIONS.reduce((layout, action) => {
-        const code = old[action];
-        return code ? move(layout, heir(action, hand), code).layout : layout;
-      }, USUAL[ground]);
-    }),
-  );
-}
-
-const single = ({ tower, world }: Layouts) => [tower, world].every((layout) => new Set(Object.values(layout)).size === Object.keys(layout).length);
-
-/** What was kept may hold anything. If two commands of one mode had the same key, none of it would count. */
+/** What was kept may hold anything. If he had chosen the same key twice in one mode, none of it would count. */
 export function readBinds(kept: unknown): Binds | undefined {
   if (kept === null || typeof kept !== 'object' || Array.isArray(kept)) return undefined;
   const names = new Set<string>([...COMMANDS, ...GROUNDS.flatMap((ground) => commandsIn(ground).map((command) => `${ground}.${command}`))]);
   const binds = Object.fromEntries(Object.entries(kept).filter(([name, code]) => names.has(name) && typeof code === 'string' && canBind(code))) as Binds;
-  const layouts = each((ground) => layoutOf(binds, ground));
-  return single(layouts) ? lean(layouts) : undefined;
+  return GROUNDS.map((ground) => Object.values(own(binds, ground))).every((codes) => new Set(codes).size === codes.length) ? binds : undefined;
 }
 
 type Pads = Readonly<Partial<Record<PadButton, Command>>>;
@@ -149,9 +158,6 @@ function widened(layout: Layout): Map<Command, readonly string[]> {
   return new Map((Object.entries(layout) as [Command, string][]).map(([command, code]) => [command, [code, ...usual(command).keys.slice(1).filter((other) => !own.has(other))]]));
 }
 
-type Chosen = Pick<Settings, 'keys' | 'binds'>;
-const bindsOf = ({ keys, binds }: Chosen, hand: Hand): Binds => binds ?? carry(keys, hand.ground === 'tower' ? undefined : hand.slots);
-
 function make(chosen: Chosen, hand: Hand, fresh: boolean): Keymap {
   if (!fresh) {
     const names = (action: Action) => heir(action, hand);
@@ -162,12 +168,12 @@ function make(chosen: Chosen, hand: Hand, fresh: boolean): Keymap {
       pads: Object.fromEntries(Object.entries(OLD_PADS).map(([button, action]) => [button, names(action)])),
     };
   }
-  const offered = commandsIn(hand.ground).filter((command) => !(SLOTS as readonly string[]).includes(command) || hand.slots.includes(command as Slot));
+  const offered = commandsIn(hand.ground).filter((command) => !empty(command, hand));
   return {
     hand,
     // The pages of the tower stand behind a switch of their own.
     offered: hand.ground === 'tower' && !flags.hub ? offered.filter((command) => command !== 'book' && command !== 'map') : offered,
-    keys: widened(layoutOf(bindsOf(chosen, hand), hand.ground)),
+    keys: widened(layoutOf(chosen, hand)),
     pads: PADS[hand.ground],
   };
 }
@@ -197,16 +203,23 @@ export function choose(chosen: Chosen, hand: Hand, command: Command, code: strin
     const bound = rebind(chosen.keys, ACTIONS.find((action) => heir(action, hand) === command)!, code)!;
     return { change: { keys: bound.choice }, swapped: bound.swapped ? heir(bound.swapped, hand) : undefined };
   }
-  const binds = bindsOf(chosen, hand);
   let swapped: Command | undefined;
-  const layouts = each((ground) => {
-    const layout = layoutOf(binds, ground);
-    if (!layout[command]) return layout;
-    const moved = move(layout, command, code);
-    if (ground === hand.ground) swapped = moved.swapped;
-    return moved.layout;
+  const choices = each((ground) => {
+    const before = own(chosen.binds ?? {}, ground),
+      here = ground === hand.ground;
+    // In the other mode nobody knows yet what he will fight as.
+    const there = here ? hand : ground === 'tower' ? TOWER : WORLD,
+      layout = layoutOf(chosen, there);
+    if (!layout[command]) return before;
+    const { swapped: other } = move(layout, command, code);
+    if (here) swapped = other;
+    // A slot that is empty there takes no key away from what can be used.
+    else if (other && empty(command, there)) return before;
+    // An empty slot makes way without a note of it. For another calling it may hold the skill whose old key he has kept.
+    const silent = other && chosen.keys.volley && !before[other] && HOMES.includes(other) && other !== secondOf(there);
+    return { ...before, [command]: code, ...(other && !silent && { [other]: layout[command] }) };
   });
-  return { change: { binds: lean(layouts) }, swapped };
+  return { change: { binds: lean(chosen.keys, choices) }, swapped };
 }
 
 /** What he asks for with another key than before the switch, with the new one. On a gamepad with another button. */

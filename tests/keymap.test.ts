@@ -1,6 +1,6 @@
 /** One table of commands for every mode, and what he has chosen for himself carried into it. */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { buttonsOf, carry, changed, choose, codesOf, commandsIn, COMMANDS, groundOf, keymapOf, ownKey, readBinds, secondOf, TOWER, WORLD, type Binds, type Command, type Ground, type Hand } from '../src/engine/commands';
+import { buttonsOf, changed, choose, codesOf, commandsIn, COMMANDS, groundOf, keymapOf, ownKey, readBinds, secondOf, TOWER, WORLD, type Binds, type Command, type Ground, type Hand } from '../src/engine/commands';
 import { InputController, type InputHandlers } from '../src/engine/input';
 import { ACTIONS, ownKey as oldKey, rebind, type Action, type KeyChoice } from '../src/engine/keys';
 import { load, speakers } from '../src/i18n';
@@ -98,7 +98,9 @@ describe('what he has chosen', () => {
   });
 
   it('gives the key of the wheel to the wheel in the tower and to the map in the open world', () => {
-    expect(carry({ wheel: 'KeyN' })).toEqual({ 'tower.r': 'KeyN', 'world.map': 'KeyN' });
+    const chosen = { keys: { wheel: 'KeyN' } as KeyChoice };
+    expect([ownKey(fresh(chosen, TOWER), 'r'), ownKey(fresh(chosen, TOWER), 'map')]).toEqual(['KeyN', 'KeyG']);
+    expect([ownKey(fresh(chosen, WORLD), 'map'), ownKey(fresh(chosen, WORLD), 'r')]).toEqual(['KeyN', 'KeyR']);
   });
 
   it('is kept as it was for whoever turns the switch off again', () => {
@@ -106,6 +108,31 @@ describe('what he has chosen', () => {
     const { change } = choose(before, WORLD, 'dash', 'Comma', true)!;
     expect(change).toEqual({ binds: expect.objectContaining({ dash: 'Comma' }) });
     expect(ownKey(keymapOf({ ...before, ...change }, { ...TOWER }, false), 'r')).toBe('KeyN');
+  });
+
+  it('is still his, whatever he fights as, after he has changed other keys elsewhere', () => {
+    const old = { keys: { volley: 'KeyU' } as KeyChoice };
+    // Each of the places where he can change one, and what it must leave alone in all of them.
+    for (const here of [TOWER, WORLD, FIST]) {
+      const chosen = { ...old, ...choose(old, here, 'toggleAuto', 'KeyN', true)!.change };
+      expect(chosen).toEqual({ ...old, binds: { toggleAuto: 'KeyN' } });
+      for (const hand of [TOWER, WORLD, FIST]) expect([ownKey(fresh(chosen, hand), secondOf(hand)), ownKey(fresh(chosen, hand), 'toggleAuto')]).toEqual(['KeyU', 'KeyN']);
+    }
+  });
+
+  it('gives way to what he chooses for the same skill later, the usual key included', () => {
+    const old = { keys: { volley: 'KeyU' } as KeyChoice };
+    const rush = { ...old, ...choose(old, FIST, 'q', 'KeyQ', true)!.change };
+    expect([ownKey(fresh(rush, FIST), 'q'), ownKey(fresh(rush, WORLD), 'e')]).toEqual(['KeyQ', 'KeyU']);
+    expect(choose(rush, FIST, 'q', 'KeyU', true)!.change).toEqual({ binds: {} });
+  });
+
+  it('is not lost to him because a swordsman takes the key of a slot that is empty for him', () => {
+    const old = { keys: { volley: 'KeyU' } as KeyChoice };
+    for (const [here, command] of [[TOWER, 'cycleTarget'], [WORLD, 'book']] as const) {
+      const chosen = { ...old, ...choose(old, here, command, 'KeyQ', true)!.change };
+      expect([ownKey(fresh(chosen, here), command), ownKey(fresh(chosen, WORLD), 'e'), ownKey(fresh(chosen, FIST), 'q')]).toEqual(['KeyQ', 'KeyU', 'KeyU']);
+    }
   });
 });
 
@@ -126,16 +153,25 @@ describe('choosing a key', () => {
     expect(choose({ keys: {}, ...change }, WORLD, 'dash', 'Space', true)).toEqual({ change: { binds: {} }, swapped: 'interact' });
   });
 
-  it('never leaves a command without one, nor two of a mode on the same', () => {
+  // Also on top of old choices, and with a calling whose skill has another place.
+  it.each<KeyChoice>([{}, { volley: 'KeyU' }, { volley: 'KeyQ', cycleTarget: 'KeyE', wheel: 'KeyB' }])('never leaves a command without one, nor two of a mode on the same, after %o', (keys) => {
     const codes = [...new Set((['tower', 'world'] as Ground[]).flatMap((ground) => commandsIn(ground).flatMap((command) => [...codesOf(fresh({}, { ground, slots: ['e'] }), command)]))), 'KeyN', 'Numpad5', 'Comma'];
     let binds: Binds = {};
     for (let i = 0; i < 600; i++) {
-      const hand = i % 3 ? WORLD : TOWER;
-      const list = commandsIn(hand.ground);
+      const hand = [TOWER, WORLD, FIST, WORLD][i % 4];
+      const list = commandsIn(hand.ground).filter((command) => command.length > 1 || hand.slots.includes(command as 'q'));
       const command = list[(i * 7) % list.length], code = codes[(i * 31 + (i >> 3)) % codes.length];
-      binds = choose({ keys: {}, binds }, hand, command, code, true)!.change.binds!;
-      expect(ownKey(fresh({ binds }, hand), command)).toBe(code);
-      for (const each of [TOWER, WORLD]) alone(each, { binds });
+      const before = fresh({ keys, binds }, hand);
+      const { change, swapped } = choose({ keys, binds }, hand, command, code, true)!;
+      binds = change.binds!;
+      const after = fresh({ keys, binds }, hand);
+      // What he sees is what he asked for, and nothing else has moved here. Only the skill whose old key he kept goes back to
+      // that as soon as something chosen with another calling no longer has it.
+      for (const each of list) {
+        const now = ownKey(after, each);
+        if (each !== secondOf(hand) || now !== keys.volley) expect(now, `${i} ${each}`).toBe(each === command ? code : ownKey(before, each === swapped ? command : each));
+      }
+      for (const each of [TOWER, WORLD, FIST]) alone(each, { keys, binds });
       expect(readBinds(JSON.parse(JSON.stringify(binds)))).toEqual(binds);
     }
   });
@@ -146,8 +182,13 @@ describe('choosing a key', () => {
 });
 
 it('follows from the old choice where what was kept makes no sense', () => {
-  // The last one has one key twice: on the skill that is always there, and on the book.
-  for (const kept of [null, 7, 'KeyE', [], { q: 'KeyB' }, { 'world.map': 'KeyE' }]) expect(readBinds(kept), JSON.stringify(kept)).toBeUndefined();
+  // The last two have one key twice.
+  for (const kept of [null, 7, 'KeyE', [], { q: 'KeyB', book: 'KeyB' }, { 'world.map': 'KeyE', e: 'KeyE' }]) expect(readBinds(kept), JSON.stringify(kept)).toBeUndefined();
+  // What only has the usual key of something else is a choice, and the other one makes way.
+  for (const kept of [{ q: 'KeyB' }, { 'world.map': 'KeyE' }]) {
+    expect(readBinds(kept)).toEqual(kept);
+    for (const hand of [TOWER, WORLD, FIST]) alone(hand, { binds: kept });
+  }
   expect(readBinds({ q: 'KeyN', jump: 'KeyN', 'arena.map': 'KeyN', map: 'Escape', dash: 5 })).toEqual({ q: 'KeyN' });
   expect(readBinds({})).toEqual({});
   expect(COMMANDS).toHaveLength(18);
