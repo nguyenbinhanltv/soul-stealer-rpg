@@ -1,8 +1,9 @@
 /** Two callings in one ring: a rush and a circle as both players see them, a guard against each, and what is written down. */
 import assert from 'node:assert/strict';
 import { launch } from './world-browser.mjs';
-import { until } from './world-fixture.mjs';
-const f = await launch({ features: 'all' }),
+import { allBut, until } from './world-fixture.mjs';
+// The ring as it is while the arena is closed.
+const f = await launch({ features: allBut('arena') }),
   players = [];
 try {
   const enter = async (name, calling, width, height) => {

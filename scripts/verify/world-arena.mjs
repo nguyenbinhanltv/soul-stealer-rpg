@@ -1,5 +1,5 @@
 /** Friend against friend in the arena, from asking to the result, with a round trip of 150 ms for both. One comes straight
- * from the entry and the other out of the world, and both go home afterwards. */
+ * from the entry and the other out of the world, and both go home afterwards. At last they meet at the ring by the lake. */
 import assert from 'node:assert/strict';
 import { launch } from './world-browser.mjs';
 import { until } from './world-fixture.mjs';
@@ -156,6 +156,29 @@ try {
   await people(0, 2, 0, 'Not back in the region');
   await b.page.waitForTimeout(500);
   await b.shot('arena-home-small');
+
+  // The ring by the lake leads into the same rooms and back.
+  for (const p of players) {
+    await p.press('Đồng hành');
+    await p.press('Tranh đèn');
+    await p.page.getByRole('button', { name: 'Bật cờ · Tìm đối thủ', exact: true }).waitFor({ timeout: 20000 });
+  }
+  await a.shot('ring-peers');
+  await a.press('Thách đấu Đông');
+  await b.page.getByRole('button', { name: 'Nhận lời tỉ thí', exact: true }).waitFor();
+  await b.shot('ring-asked-small');
+  await b.press('Nhận lời tỉ thí');
+  await until(() => players.every((p) => p.frame.arena && p.frame.duel), 'from the ring into a room');
+  assert.deepEqual(players.map((p) => p.self.max), sides.map((s) => s.numbers.health));
+  await until(() => a.frame.duel.count === 0, 'start', 9000);
+  await a.page.locator('.world-track').click();
+  await a.press('Bỏ cuộc');
+  await a.press('Xác nhận bỏ cuộc');
+  await until(() => players.every((p) => p.hero.journey.record.last.length === 3 && !p.frame.duel), 'third record');
+  // Whoever came through the ring is back at it without asking.
+  await people(0, 2, 0, 'Not back at the ring');
+  await until(() => players.every((p) => p.self && !p.frame.arena), 'back at the ring');
+  assert.ok(Math.hypot(b.self.x + 64, b.self.z - 40) < 1.5, 'Not where she stood at the ring');
   console.log(`Asked, fought and written down with ${RTT} ms of delay in ${seconds} s`, won.summary, sides.map((s) => s.might));
 } catch (e) {
   for (const p of players) {

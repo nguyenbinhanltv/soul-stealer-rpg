@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { setTimeout as wait } from 'node:timers/promises';
 import { launch } from './world-browser.mjs';
-import { until } from './world-fixture.mjs';
-const f = await launch({ features: 'all', serverBundle: process.env.HK_WORLD_BUNDLE }),
+import { allBut, until } from './world-fixture.mjs';
+// The ring as it is while the arena is closed. What it leads to otherwise is in world-arena.mjs.
+const f = await launch({ features: allBut('arena'), serverBundle: process.env.HK_WORLD_BUNDLE }),
   players = [];
 try {
   const enter = async (name, width, height) => {
