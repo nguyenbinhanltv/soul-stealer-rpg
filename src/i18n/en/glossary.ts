@@ -89,4 +89,5 @@ export default area({
   daily: 'Trial of the day',
   book: 'Book of souls',
   leaderboard: 'Leaderboard',
+  school: 'Sword School',
 });

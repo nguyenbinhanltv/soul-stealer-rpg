@@ -8,7 +8,8 @@ export { PARRIES, SLASHES, THIRDS, type Clip } from './manners';
 export type Act = AnyAct<Clip>;
 
 export class RoninMotion extends FigureMotion<Clip> {
-  constructor(body: Pick<Body, 'model' | 'part'>, source: readonly AnimationClip[]) {
-    super(body, kitOf(body.model, source, tower));
+  /** `trimmed` takes out of the clips what need not be played. */
+  constructor(body: Pick<Body, 'model' | 'part'>, source: readonly AnimationClip[], trimmed?: readonly AnimationClip[]) {
+    super(body, kitOf(body.model, source, tower, trimmed));
   }
 }
