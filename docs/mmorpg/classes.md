@@ -36,9 +36,9 @@ Mọi thứ nằm sau cờ `classes` trong `WORLD_FEATURES`, và cờ này cần
 
 [`src/world/moves.ts`](../../src/world/moves.ts) ghi các mốc thời gian của ba nhát, lướt và nút phi kiếm ở Thế Giới Mở. Máy chủ, phần đoán trước của trang và clip đọc số từ bảng này. Một khung là 1/60 giây, tính từ nhịp nhận lệnh. Tầm đánh vẫn nằm ở `callings.ts`, sức đòn trong giao đấu ở `bouts.ts`.
 
-- **Bốn chiêu của Kiếm Sĩ đọc mọi số từ bảng:** luật, máy chủ, clip, hiệu ứng, tiếng, rung và phần đoán trước của trang. Các chiêu có từ trước thì **vệt, hạt và rung mới chỉ là ghi chép:** game chưa đọc `trail`, `sparks`, `shake`, `cancelFrom` và khung của tiếng (`at`). Hiệu ứng chạy theo sự kiện máy chủ gửi, với số riêng trong `worldEffects.ts`, `worldFists.ts`, `worldSeals.ts` và `worldView.ts`. Đổi số trong bảng thì phải đổi cả ở nơi vẽ. Riêng tên và tông của tiếng thì game đọc từ bảng.
+- **Bốn chiêu của Kiếm Sĩ và của Võ phu đọc mọi số từ bảng:** luật, máy chủ, clip, hiệu ứng, tiếng, rung và phần đoán trước của trang. Các chiêu có từ trước thì **vệt, hạt và rung mới chỉ là ghi chép:** game chưa đọc `trail`, `sparks`, `shake`, `cancelFrom` và khung của tiếng (`at`). Hiệu ứng chạy theo sự kiện máy chủ gửi, với số riêng trong `worldEffects.ts`, `worldFists.ts`, `worldSeals.ts` và `worldView.ts`. Đổi số trong bảng thì phải đổi cả ở nơi vẽ. Riêng tên và tông của tiếng thì game đọc từ bảng.
 - **Chiêu chưa có trong game** mang dấu `planned`. Số khung lấy từ [plan tổng](../plan-tong.md), mục 5.2 đến 5.6. Không hàm nào trả về chiêu có dấu này.
-- **Số chưa được duyệt:** plan không ghi `buffer` (bấm sớm thì được nhớ bao lâu) cho chiêu nào, nên 30 khung của mọi chiêu `planned` là đề xuất. Tông của những tiếng plan chỉ tả bằng lời, và phần thu đòn của cú thả Hộ Thể cũng vậy. Phải chốt khi làm từng chiêu.
+- **Số chưa được duyệt:** plan không ghi `buffer` (bấm sớm thì được nhớ bao lâu) cho chiêu nào, nên 30 khung của mọi chiêu `planned` là đề xuất. Tông của những tiếng plan chỉ tả bằng lời cũng vậy. Phải chốt khi làm từng chiêu.
 - **Tiếng chưa có** được ghi trong chú thích của từng chiêu, kèm khung phát.
 - **Tháp giữ số riêng** trong `src/game`, vì số đó nằm trong luật của bảng xếp hạng. Bài thử so hai bên ở những chiêu giống nhau.
 - **Giao đấu có vài số riêng,** nằm ở `terms` trong `bouts.ts`: lướt 11 khung, bất tử 15 khung, hồi 3 giây, nút phi kiếm hồi 4 giây, thu đòn 19 khung. Đổi các số tương ứng trong `moves.ts` không làm đổi giao đấu. Hàm `warning` giữ luật báo trước ít nhất 40 khung cho mọi đòn gây sát thương.
@@ -73,11 +73,11 @@ Cờ `falls` trong `WORLD_FEATURES` bật phần này, mặc định tắt. Khi 
 
 ### Bốn ô chiêu
 
-Cờ `skills` của máy chủ mở bốn ô Q, E, R, F. Mỗi lớp còn cần cờ riêng: `skills_sword`, `skills_fist`, `skills_seal`. [`src/world/skills.ts`](../../src/world/skills.ts) cho biết ô nào của lớp nào có chiêu, đọc từ `button` trong bảng của lớp. Cả hai phía cùng dùng tệp này. Kiếm Sĩ đủ bốn chiêu khi có `skills_sword`. Hai lớp kia, và ai chưa có cờ, vẫn một chiêu: Kiếm Sĩ E, Võ phu Q, Trận sư E. Ô trống không hiện và bấm vào không có gì xảy ra.
+Cờ `skills` của máy chủ mở bốn ô Q, E, R, F. Mỗi lớp còn cần cờ riêng: `skills_sword`, `skills_fist`, `skills_seal`. [`src/world/skills.ts`](../../src/world/skills.ts) cho biết ô nào của lớp nào có chiêu, đọc từ `button` trong bảng của lớp. Cả hai phía cùng dùng tệp này. Kiếm Sĩ đủ bốn chiêu khi có `skills_sword`, Võ phu khi có `skills_fist`. Trận sư, và ai chưa có cờ, vẫn một chiêu: Kiếm Sĩ E, Võ phu Q, Trận sư E. Ô trống không hiện và bấm vào không có gì xảy ra.
 
 - **Sự kiện của chiêu** ghi tên chiêu (`skill`), ai dùng (`who`) và nhịp bắt đầu (`began`). Sự kiện của trận có thêm số riêng của trận (`ring`) và bán kính (`radius`). Trang tìm trận theo số này, không theo chỗ đứng nữa.
 - **Chiêu bị ngắt** trước khung có tác dụng thì được trả nửa thời gian hồi, và phát sự kiện `broken`. Bày Trận bị ngắt trước khi vòng khép thì không có trận. Song Kình không bị ngắt khi còn thế. Phi Kiếm rời tay ngay nên không có lúc nào để ngắt.
-- **Bấm mà không ra chiêu** thì có lý do: `far` là không có địch trong tầm, `rest` là đang hồi, `circle` là chưa có trận. `refusal` trong `skills.ts` quyết định, trang hiện ngay rồi máy chủ xác nhận bằng `refused`. Bấm sớm trong khoảng `buffer` thì được nhớ, không phải từ chối. Bốn chiêu của Kiếm Sĩ thêm `heat` (nhiệt chưa đủ), `intent`, `opening` (chưa ai sơ hở) và `blades` (kiếm đang xoay trong Kiếm Luân).
+- **Bấm mà không ra chiêu** thì có lý do: `far` là không có địch trong tầm, `rest` là đang hồi, `circle` là chưa có trận. `refusal` trong `skills.ts` quyết định, trang hiện ngay rồi máy chủ xác nhận bằng `refused`. Bấm sớm trong khoảng `buffer` thì được nhớ, không phải từ chối. Bốn chiêu của Kiếm Sĩ thêm `heat` (nhiệt chưa đủ), `intent`, `opening` (chưa ai sơ hở) và `blades` (kiếm đang xoay trong Kiếm Luân). Của Võ phu thêm `blows` (chưa đủ đòn trúng), `hit` (chưa chiêu nào trúng), `ward` (chưa dựng thế) và `held` (hai tay đang dựng Hộ Thể).
 - **Giữ và thả:** gói `input` có thêm `held`. Trang gửi ngay khi thả tay. Chưa chiêu nào đọc trường này.
 - **Võ Đài** giữ bộ chiêu cũ cho tới bước Vf: không báo lý do, không có số trận.
 - **Cân bằng:** Trận sư mất trận khi đỡ, lướt hoặc trúng đòn lúc đang vẽ. Người chơi giả lập luôn đỡ nên hạ trùm chậm hơn khoảng 8% so với khi cờ tắt. `seal.test.ts` đo cả hai trường hợp.
@@ -106,6 +106,34 @@ Số nằm ở [`crafts/sword.ts`](../../src/world/crafts/sword.ts), luật ở 
 
 **Trong Tháp,** Xuyên Vân là chiêu mới ở phím Q, hiện khi trang bật cờ `keys`. Luật nằm ở [`src/game/thrust.ts`](../../src/game/thrust.ts), số ở `THRUST` trong `config.ts`, Thế Giới Mở lấy lại các số đó, trừ sức đòn: 1 nhát đầu thay vì 1,4, vì ở đây chiêu còn đỡ được đoạn đi bộ tới con kế tiếp. Năm chiêu cũ của Tháp giữ nguyên luật.
 
+### Bốn chiêu của Võ phu
+
+Số nằm ở [`crafts/fist.ts`](../../src/world/crafts/fist.ts), luật ở [`crafts/fistRules.ts`](../../src/world/crafts/fistRules.ts), hình ở [`worldFistSkills.ts`](../../src/render/worldFistSkills.ts), Song Kình vẫn ở [`worldFists.ts`](../../src/render/worldFists.ts). Tắt `skills_fist` thì không có gì đổi. Võ Đài chưa dùng (bước Vf).
+
+| Ô | Chiêu | Cần | Bị ngắt | Không có ai trong tầm |
+| --- | --- | --- | --- | --- |
+| Q | **Song Kình** như cũ, máy quay đẩy ở đòn hai | Hồi như cũ | Như cũ | Lao hết 5 m theo hướng đang lái, không lái thì theo hướng nhìn |
+| E | **Hộ Thể:** chặn mọi đòn từ nửa vòng trước mặt, đi 60% tốc độ | Hồi 10 giây | Lướt, ngã hoặc choáng nặng thì mất thế và mất nấc | Vẫn dựng |
+| E | **Phát Kình,** thay Hộ Thể khi đang dựng thế. Đủ ba nấc thì tự ra | Đang Hộ Thể | Trước khung 8 | Vẫn ra |
+| R | **Địa Chấn:** dập đất, nổ lần hai 90 khung sau ở đúng chỗ cũ, cả hai lần làm ngã | Vòng quanh nút đầy nhờ đòn trúng | Trước khung 24, mất nửa vòng. Sau đó lần nổ hai vẫn tới, trừ khi người dùng chết | Vẫn dập |
+| F | **Liên Hoàn:** hai quyền thấp, rồi đòn kết theo chiêu vừa trúng, mang hệ của chiêu đó | Một chiêu vừa trúng trong 4 giây | Mất các nhịp sau, cửa sổ không mở lại | Vẫn ra theo hướng nhìn |
+
+| Vừa trúng bằng | Đòn kết | Chạm ai |
+| --- | --- | --- |
+| Song Kình | **Xuyên Tâm** (`chain_thrust`) | Cả hàng dài 4 m |
+| Phát Kình | **Đẩy Sơn** (`chain_push`) | Quạt 3,3 m, kẻ nhẹ bị đẩy lùi 1,8 m |
+| Địa Chấn | **Toàn Phong** (`chain_whirl`) | Vòng 2,7 m |
+
+- **Tên Phát Kình** là đề xuất. Plan gọi đó là *thả Hộ Thể*, nhưng nút và trang Võ kỹ cần một tên.
+- **Giữ thế** 2 giây, mỗi đòn chặn thêm 0,7 giây, tối đa 4 giây. Hết giờ thì hạ tay, không nổ. Không chặn được đòn của Quỷ Môn. Nấc càng nhiều thì Phát Kình càng xa, rộng và mạnh.
+- **Vòng của Địa Chấn** đầy ở 100: đòn thường 3, đòn thứ ba 5, chiêu 5. Một đòn trúng nhiều kẻ thì mỗi kẻ sau chỉ tính 35%. Địa Chấn không tự nạp cho mình. Vòng không nguội, chết thì mất.
+- **Hai lần Địa Chấn** có thể chờ nổ cùng lúc, mỗi lần nhớ chỗ của mình.
+- **Dáng khi dựng thế:** `ward_hold` chỉ giữ tay, chân vẫn đi. Trang của mình đọc từ `craft` (`handOf`), người khác thì máy chủ gửi dáng.
+- **Mỗi nửa giây** máy chủ nhắc lại Hộ Thể còn đứng, cho người vừa tới gần. Trang tự khép thế nếu quá hai lần không nghe gì.
+- **Màu:** gió `#cbf8ff` và bụi. Màu hệ chỉ ở nắm đấm, vạch nấc, vết nứt, răng cưa và viền đòn kết. Tường bụi màu xám để không lẫn với màu cảnh báo.
+- **Không có tiếng gốc mới:** mọi tiếng là tiếng có sẵn đổi tông, vì cả game chỉ được dùng 60 giây âm thanh.
+- **Cân bằng và xem hình:** như Kiếm Sĩ, với `--skills=fist` và `--calling fist`.
+
 ### Chỗ dành cho từng lớp
 
 Mỗi lớp có tệp riêng, tệp chung chỉ nối chúng lại. Làm chiêu cho một lớp thì không phải sửa dòng nào của lớp khác.
@@ -114,7 +142,7 @@ Mỗi lớp có tệp riêng, tệp chung chỉ nối chúng lại. Làm chiêu 
 | --- | --- | --- |
 | Bảng chiêu, điều kiện, tiếng, nhịp trang tự vẽ, dáng tay khi rảnh | `src/world/crafts/<lớp>.ts` | `crafts/craft.ts` |
 | Luật ở máy chủ | `src/world/crafts/<lớp>Rules.ts` | `crafts/rules.ts` |
-| Hình | `src/render/world{Sword,Fists,Seals}.ts`, có `act`, `broken`, `draw`, `clear` | `crafts` trong `worldEffects.ts` |
+| Hình | `src/render/world{Sword,Fists,FistSkills,Seals}.ts`, có `act`, `broken`, `draw`, `clear` | `crafts` trong `worldEffects.ts` |
 | Tên, ký hiệu, lời giải thích, vòng đo quanh nút | `src/ui/crafts/<lớp>` | `src/ui/crafts/index.ts` |
 | Cảnh để chụp và đo | `scripts/verify/skills/<lớp>.mjs` | `world-skills.mjs --calling` |
 
