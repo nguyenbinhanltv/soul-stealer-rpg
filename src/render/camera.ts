@@ -18,7 +18,6 @@ const HUSH: Shot = { distance: 11.5, pitch: 0.52, yaw: 0, lift: 1.05, aside: 0, 
 const HUSH_WINGED: Shot = { distance: 14.2, pitch: 0.55, yaw: 0, lift: 1.6, aside: 0, fov: 30 };
 /** A ghost gate stands at the rim and is as tall as a house, so a little of that. */
 const GATE: Shot = { distance: 20, pitch: 0.76, yaw: 0, lift: 1.2, aside: 0, fov: 31 };
-export const arenaShots = { play: PLAY, boss: BOSS, quiet: HUSH, gate: GATE } as const;
 const TITLE: Shot = { distance: 8.2, pitch: 0.075, yaw: 0.42, lift: 1.62, aside: 0.26, fov: 32 };
 /** A new season is seen from further back and lower down, trees and all. */
 const SEASON: Shot = { distance: 27, pitch: 0.56, yaw: 0, lift: 1.4, aside: 0, fov: 33 };
@@ -32,8 +31,9 @@ const CALL_HURRY = 1.5;
 /** The maze of the fox: all who sit round the dais, and what is mirrored beneath them. */
 const MAZE: Shot = { distance: 31, pitch: 0.74, yaw: 0, lift: 0.6, aside: 0, fov: 33 };
 /** How far the view stays behind the ronin then, and how much faster than usual it gets there. */
-const MAZE_SHARE = 0.3;
+export const MAZE_SHARE = 0.3;
 const MAZE_HURRY = 1.7;
+export const arenaShots = { play: PLAY, boss: BOSS, quiet: HUSH, gate: GATE, maze: MAZE } as const;
 /** An ordeal: further back and lower, so that the eye of the storm is mirrored where he stands. */
 const ORDEAL: Shot = { distance: 23, pitch: 0.66, yaw: 0, lift: 1.5, aside: 0, fov: 32 };
 /** The soldiers of the night: lower, so that there are faces under the hats, and as many of them as will go into the picture. */

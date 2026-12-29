@@ -23,7 +23,7 @@ import { LocalMotion } from '../world/prediction';
 import { equippedArt } from '../world/arts';
 import { moves } from '../world/callings';
 import { HZ } from '../world/protocol';
-import { arenaShots, colossus, frameBoth } from './camera';
+import { arenaShots, colossus, frameBoth, MAZE_SHARE } from './camera';
 import type { Shot } from './shot';
 import { Haze } from './haze';
 import { seasonAt } from './season';
@@ -88,7 +88,7 @@ type Avatar = {
 /** Milliseconds that the model of a calling is kept after the last of them has gone. */
 const LINGER = 60_000;
 /** The season behind each door. */
-const halls: Record<Dungeon, BiomeId> = { kiln: 'autumn', palace: 'winter', dragon: 'summer', giant: 'winter' };
+const halls: Record<Dungeon, BiomeId> = { kiln: 'autumn', palace: 'winter', dragon: 'summer', giant: 'winter', fox: 'spring' };
 const stageShot = { distance: 8.4, pitch: 0.17, lift: 1.05, fov: 32 };
 const ink = '#e9e6df',
   silk = '#dddcd5',
@@ -813,6 +813,8 @@ export class WorldView {
     env.update(dt);
     this.weather.update();
     const delta = 1 - Math.exp(-dt * 12);
+    // The fox and her shadows sit all round the court, and whoever looks for her has to see every one of them.
+    const maze = hall?.lord?.act === 'maze' && ['move', 'attack'].includes(hall.lord.motion);
     this.look.set(p.x, 0, p.z);
     if (frame.duel) {
       const d = frame.duel;
@@ -830,17 +832,22 @@ export class WorldView {
       // A little lower than in the Tower: here the lowest line of the picture belongs to what he carries.
       this.look.x += dx * (this.fit.share - 0.05);
       this.look.z += dz * (this.fit.share - 0.05);
+    } else if (maze) {
+      this.look.x += (court.x - p.x) * (1 - MAZE_SHARE);
+      this.look.z += (court.z - p.z) * (1 - MAZE_SHARE);
     } else if (hall) {
       this.look.x += Math.max(-2.2, Math.min(2.2, (court.x - p.x) * 0.37));
       this.look.z += Math.max(-3.2, Math.min(1.7, (court.z - p.z) * 0.56));
     }
-    const elsewhere = this.eye.distanceTo(this.look) > 5;
-    this.eye.lerp(this.look, elsewhere ? 1 : hall?.kind === 'giant' ? 1 - Math.exp(-dt * 5) : delta);
+    const elsewhere = this.eye.distanceTo(this.look) > (hall ? 9 : 5);
+    this.eye.lerp(this.look, elsewhere ? 1 : hall?.kind === 'giant' || hall?.kind === 'fox' ? 1 - Math.exp(-dt * 5) : delta);
     const quiet = this.settings.looks && !frame?.combat && distance(p, origin) < 5;
     let target: Shot = quiet ? arenaShots.quiet : arenaShots.play;
     for (const actor of link.actors.values())
       if ((actor.kind === 'warden' || actor.kind === 'gate' || isLord(actor.kind)) && distance(actor, p) < 14)
         target = actor.kind === 'gate' ? arenaShots.gate : arenaShots.boss;
+    // In a hall everything is seen from a little farther off already.
+    if (maze) target = { ...arenaShots.maze, distance: arenaShots.maze.distance / 1.14 };
     if (hall?.kind === 'giant') target = { ...colossus.shot, distance: this.fit.distance };
     const shot = this.shot;
     for (const k of ['pitch', 'distance', 'lift', 'fov'] as const)

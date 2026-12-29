@@ -15,6 +15,7 @@ void main() {
 const fragment = /* glsl */ `
 uniform float uNow;
 uniform float uRisen;
+uniform float uStill;
 uniform vec3 uTint;
 uniform vec3 uKey;
 varying vec2 vAt;
@@ -29,7 +30,7 @@ void main() {
   wet *= smoothstep(0.0, 1.0, uRisen * 1.6 - (1.0 - d / ${reach.toFixed(1)}) * 0.6);
   // Light runs along the backs of the ripples, thin and broken, and never lies there as a patch.
   float back = abs(drift * 0.7 + fine * 0.3 - 0.5);
-  float crest = (1.0 - smoothstep(0.0, 0.07, back)) * smoothstep(0.35, 0.7, swell) * smoothstep(0.3, 0.6, fine);
+  float crest = (1.0 - smoothstep(0.0, 0.07, back)) * smoothstep(0.35, 0.7, swell) * smoothstep(0.3, 0.6, fine) * (1.0 - uStill);
   float foam = smoothstep(shore - 1.3, shore - 0.5, d) * smoothstep(0.35, 0.75, fine) * wet;
   vec3 deep = mix(vec3(0.004, 0.018, 0.028), vec3(0.010, 0.040, 0.052), 0.5 * swell + 0.25 * drift);
   vec3 light = deep + (0.022 + 0.034 * uKey) * crest + uTint * 0.012 * swell + vec3(0.14, 0.19, 0.20) * foam * 0.6;
@@ -39,9 +40,10 @@ void main() {
 export class Tide {
   private readonly mesh;
   private readonly risen = { value: 0 };
+  private readonly still = { value: 0 };
   constructor(stage: Group, { uNoise, uKey, uNow }: Record<string, IUniform>) {
     const shape = new CircleGeometry(reach, 48),
-      uniforms = { uNoise, uKey, uNow, uRisen: this.risen, uTint: { value: COLORS.slash } };
+      uniforms = { uNoise, uKey, uNow, uRisen: this.risen, uStill: this.still, uTint: { value: COLORS.slash } };
     this.mesh = new Mesh(shape, effectMaterial('tide', uniforms, vertex, fragment));
     this.mesh.name = 'lord.tide';
     this.mesh.rotation.x = -Math.PI / 2;
@@ -51,6 +53,10 @@ export class Tide {
   }
   rise(dt: number) {
     this.risen.value = Math.min(1, this.risen.value + dt / 1.6);
+  }
+  /** Nothing stirs in it any more, so that something can be seen in it. */
+  calm(share: number) {
+    this.still.value = share;
   }
   dispose() {
     this.mesh.removeFromParent();

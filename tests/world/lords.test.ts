@@ -119,18 +119,21 @@ it('strikes with a front nobody who stands on the plate is spared by, and nobody
     blow({ ...fan, reach: 5, half: 2.6 }, { run: 'in', ends: 150 }),
   ];
   for (const s of runs) {
+    const wrong: string[] = [];
+    const agree = (is: boolean, ...what: unknown[]) => is || wrong.push([s.run, ...what].join(' '));
     let met = 0;
     for (const p of grid()) {
       let first: number | undefined;
       for (let t = 0; t <= s.ends + 5 && first === undefined; t++) if (strikes(s, p, t)) first = t;
       const once = first !== undefined;
-      expect(arrives(s, p), [s.run, p.x, p.z].join(' ')).toBe(first);
-      if (!touches(s, p)) expect(once).toBe(false);
+      agree(arrives(s, p) === first, p.x, p.z, 'arrives', first);
+      agree(!once || touches(s, p), p.x, p.z, 'beside it');
       // The very tip of what turns or closes is a hair's breadth, so only what is well inside has to be reached.
       const inner = touches({ ...s, reach: s.reach - 0.3, half: (s.half ?? 0) - 0.12, width: (s.width ?? 0) - 0.2 }, p);
-      if (inner && distance(s, p) > 0.6) expect(once, [s.run, p.x, p.z].join(' ')).toBe(true);
+      agree(once || !inner || distance(s, p) <= 0.6, p.x, p.z, 'spared');
       if (once) met++;
     }
+    expect(wrong).toEqual([]);
     expect(met).toBeGreaterThan(100);
   }
   // Which way it goes: out along the lane, inwards as a ring, to one side and to the other.
@@ -406,6 +409,194 @@ it('closes a cage on whoever stays in it, wherever he stands but in the gap, and
     expect(Math.abs(core.lands - arrives(ring, out(2, core.reach))!)).toBeLessThan(14);
     expect(distance(out(0, 4), court)).toBeLessThan(distance(p, court) + 0.1);
   }
+});
+
+// Cửu Vĩ Hồ
+/** Somebody who only stands there until she does this, and what she shows then. */
+function until(o: Opened, act: string, motion: LordView['motion'], place?: (p: Fighter, lord: Point) => void) {
+  for (let i = 0; i < 120 * HZ; i++) {
+    const v = o.r.view().lord!;
+    if (v.act === act && v.motion === motion) return v;
+    for (const p of o.people) {
+      p.hp = p.max;
+      p.immune = o.r.zone.t + 9;
+      place?.(p, o.r.enemies[0]);
+    }
+    o.r.zone.step();
+  }
+  throw Error('She never does ' + act);
+}
+const foxes = (r: LordRoom) => [...r.zone.mobs.values()].filter((m) => m.kind === 'fox' && m.hp > 0);
+/** Lets the mist clear and gives the fox that really is there, and those that only seem to be. */
+function cleared(o: Opened) {
+  const sat = until(o, 'maze', 'move').since;
+  while (o.r.zone.t < sat + 45) o.r.zone.step();
+  const [real, ...shades] = foxes(o.r);
+  return { real, shades };
+}
+it('lets her tails fall in the order in which they light up, and the place under each is safe once it has fallen', () => {
+  for (const seed of [1, 2, 3]) {
+    const tails = until(open('fox', 1, false, seed), 'lash', 'windup').strokes;
+    expect(tails.map((s) => [s.shape, s.firm])).toEqual(Array(5).fill(['lane', true]));
+    for (const [i, s] of tails.entries()) {
+      if (!i) continue;
+      expect(s.lands - tails[i - 1].lands).toBe(13);
+      // From one side to the other, without a jump.
+      expect(s.face - tails[i - 1].face).toBeCloseTo(tails[1].face - tails[0].face);
+      for (const far of [3, 5, 7]) expect(touches(s, offset(tails[i - 1], tails[i - 1].face, far)), [i, far].join(' ')).toBe(false);
+    }
+  }
+});
+it('sends each fire to where somebody stands as it is shown, so it finds whoever waits and nobody who walks', () => {
+  const walk = (moves: boolean) => {
+    const opened = open('fox'),
+      { r, people } = opened,
+      [p] = people,
+      aimed = new Set<number>();
+    until(opened, 'fires', 'windup', (q, lord) => Object.assign(q, offset(court, lord.x > court.x ? -Math.PI / 2 : Math.PI / 2, 4)));
+    Object.assign(p, { hp: p.max, immune: 0, auto: false });
+    let turn = Math.atan2(p.x - r.enemies[0].x, p.z - r.enemies[0].z);
+    while (r.view().lord!.act === 'fires') {
+      for (const s of r.view().lord!.strokes)
+        if (!aimed.has(s.id)) {
+          aimed.add(s.id);
+          expect(touches(s, p)).toBe(true);
+          expect(s.lands - s.from).toBe(60);
+        }
+      turn = Math.atan2(p.x - r.enemies[0].x, p.z - r.enemies[0].z) + Math.PI / 2;
+      p.lastInput = r.zone.t;
+      p.input = { x: moves ? Math.sin(turn) : 0, z: moves ? Math.cos(turn) : 0, keys: 0 };
+      r.zone.step();
+    }
+    expect(aimed.size).toBe(4);
+    return p.max - p.hp;
+  };
+  expect(walk(true)).toBe(0);
+  expect(walk(false)).toBeGreaterThan(0);
+});
+it('comes out of the mist several times over, and nothing the page is told but the number tells her from her shadows', () => {
+  for (const seed of [1, 2, 3, 4, 5, 6]) {
+    const { real, shades } = cleared(open('fox', 2, false, seed));
+    expect(shades).toHaveLength(2);
+    for (const m of shades) {
+      const { kind, hp, max, name, style, anim, away } = m;
+      expect({ kind, hp, max, name, style, anim, away }).toEqual({
+        ...{ kind: real.kind, hp: real.hp, max: real.max, name: real.name, style: real.style, anim: real.anim, away: real.away },
+      });
+      expect(Number(m.id.slice(1))).toBeGreaterThan(Number(real.id.slice(1)));
+    }
+    // Nobody in front of anybody else, and nobody with his back to whoever looks on.
+    const all = [real, ...shades];
+    for (const [i, m] of all.entries()) {
+      expect(distance(m, court)).toBeCloseTo(7.4);
+      expect(m.z).toBeLessThan(court.z + 7);
+      for (const other of all.slice(i + 1)) expect(distance(m, other)).toBeGreaterThan(5);
+    }
+  }
+});
+it('is any one of them, wherever she sits', () => {
+  const places = new Set<number>();
+  for (let seed = 1; seed <= 12; seed++) {
+    const { real } = cleared(open('fox', 1, false, seed));
+    places.add(Math.round((Math.atan2(real.x - court.x, real.z - court.z) * 4) / Math.PI));
+  }
+  expect(places.size).toBeGreaterThan(3);
+});
+it('burns whoever cuts a shadow, from however far, and lies open for whoever finds her', () => {
+  const opened = open('fox'),
+    { r, people } = opened,
+    [p] = people,
+    { real, shades } = cleared(opened),
+    full = real.hp,
+    [near, far] = shades;
+  const cut = () => {
+    const strokes = new Set(r.view().lord!.strokes.map((s) => s.id));
+    for (let i = 0; i < 2 * HZ; i++) {
+      p.lastInput = r.zone.t;
+      p.input = { x: 0, z: 0, keys: i % 20 ? 0 : key.slash };
+      r.zone.step();
+      const fresh = r.view().lord!.strokes.find((s) => !strokes.has(s.id));
+      if (fresh) return fresh;
+    }
+  };
+  Object.assign(p, offset(near, near.face, 1.3), { auto: false, immune: 0 });
+  const fire = cut()!;
+  expect([r.zone.mobs.has(near.id), real.hp, !!r.credit.get(p.id)?.solved]).toEqual([false, full, false]);
+  // Right under him, and shown as long as whatever burns.
+  expect([distance(fire, p) < 0.4, fire.firm, fire.lands - fire.from, r.view().lord!.tip]).toEqual([true, true, 60, 'foxBurns']);
+  Object.assign(p, offset(court, 0, 5), { hp: p.max, immune: 0 });
+  r['damage'](far, [{ from: p, power: 40 }] as never);
+  const second = r.view().lord!.strokes.at(-1)!;
+  expect([distance(second, p), distance(far, p) > 4]).toEqual([0, true]);
+  // And now she herself.
+  Object.assign(p, offset(real, real.face, 1.3), { immune: r.zone.t + 5 * HZ });
+  for (let i = 0; i < 2 * HZ && r.view().lord!.act !== 'found'; i++) {
+    p.lastInput = r.zone.t;
+    p.input = { x: 0, z: 0, keys: i % 20 ? 0 : key.slash };
+    r.zone.step();
+  }
+  const v = r.view().lord!;
+  expect([v.act, v.motion, v.until - v.since, foxes(r)]).toEqual(['found', 'recover', 3 * HZ, [real]]);
+  expect(real.hp).toBeLessThan(full);
+  expect(r.credit.get(p.id)?.solved).toBe(true);
+});
+it('has all of them leap one after the other when nobody has found her, and takes back what a shadow was about to do', () => {
+  const opened = open('fox'),
+    { r, people } = opened;
+  until(opened, 'maze', 'attack');
+  const seen = new Map<number, Stroke>();
+  let cut: Stroke | undefined;
+  while (r.view().lord!.motion === 'attack') {
+    people[0].hp = people[0].max;
+    for (const s of r.view().lord!.strokes) seen.set(s.id, s);
+    const crouches = foxes(r).slice(1).find((m) => m.anim === 'crouch');
+    if (!cut && crouches) {
+      cut = r.view().lord!.strokes.find((s) => distance(s, crouches) < 0.1);
+      r['damage'](crouches, [{ from: people[0], power: 40 }] as never);
+      expect(r.view().lord!.strokes.some((s) => s.id === cut!.id)).toBe(false);
+    }
+    r.zone.step();
+  }
+  const leaps = [...seen.values()].filter((s) => s.shape === 'lane');
+  expect(cut).toBeTruthy();
+  expect(leaps.map((s) => s.lands).sort((a, b) => a - b).map((t, i, all) => t - (all[i - 1] ?? t))).toEqual([0, 32, 32]);
+  for (const s of leaps) expect([s.lands - s.from, s.firm]).toEqual([56, undefined]);
+  // Nothing of it stays, and she is out of breath.
+  expect([foxes(r).length, r.view().lord!.motion, r.enemies[0].away]).toEqual([1, 'recover', false]);
+});
+it('changes places in the mist once more on the hard way, and on that way only', () => {
+  for (const hard of [false, true]) {
+    const opened = open('fox', 1, hard),
+      { r } = opened;
+    until(opened, 'maze', 'move');
+    let sat = 0,
+      since = -1;
+    while (r.view().lord!.motion === 'move') {
+      const v = r.view().lord!;
+      if (v.since !== since) {
+        since = v.since;
+        sat++;
+        expect(foxes(r).every((m) => m.away)).toBe(true);
+      }
+      opened.people[0].hp = opened.people[0].max;
+      r.zone.step();
+    }
+    expect([sat, foxes(r).length]).toEqual([hard ? 2 : 1, 3]);
+  }
+});
+it('throws down or shakes with the heavy blows of all three lords, and only with those', () => {
+  const shaken = (heavy?: 'fall' | 'stagger') => {
+    const r = new Bench([lane, 16, { heavy }], spec('dragon'), 0),
+      p = r.zone.join('a', hero(), { x: 0, z: 25 });
+    p.auto = false;
+    for (let i = 0; i < 48; i++) {
+      p.lastInput = r.zone.t;
+      r.zone.step();
+    }
+    return p.anim;
+  };
+  expect([shaken('fall'), shaken('stagger')]).toEqual(['fall', 'stagger']);
+  expect(['fall', 'stagger']).not.toContain(shaken());
 });
 it('leaves whoever wears the jade of the dragon where he stands in water, and does not let him slip on ice', () => {
   const ground = (kind: 'water' | 'ice'): Ground => ({

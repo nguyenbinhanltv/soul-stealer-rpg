@@ -48,6 +48,12 @@ export const jades = {
     rule: 'Nước không cuốn được bạn và băng không làm bạn trượt chân.',
     lord: 'dragon',
   },
+  veil: {
+    place: 'jade',
+    name: 'Ngọc Hồ Ly',
+    rule: 'Ngoài bãi, bạn lướt là quái đang đuổi mất dấu bạn, tới khi bạn đánh trúng nó.',
+    lord: 'fox',
+  },
 } as const satisfies Record<string, Piece>;
 export type Robe = keyof typeof robes;
 export type Jade = keyof typeof jades;
@@ -60,7 +66,7 @@ export const isRelic = (id: string): id is Relic => Object.hasOwn(relics, id);
 export const firstSet = relicIds.filter((id) => relics[id].lord === undefined);
 
 /** The number by which a saved book knows each lord. The books of everybody hold them, so none of these ever changes. */
-export const lordNumber: Record<Fight, number> = { keeper: 0, shade: 1, ferryman: 2, twins: 3, bell: 4, dragon: 5, giant: 6 };
+export const lordNumber: Record<Fight, number> = { keeper: 0, shade: 1, ferryman: 2, twins: 3, bell: 4, dragon: 5, giant: 6, fox: 7 };
 /** Whom a number in a book means, if anybody. */
 export const lordOf = (lord: number) => (Object.keys(lordNumber) as Fight[]).find((fight) => lordNumber[fight] === lord);
 export const lords = Object.keys(lordNumber).length;

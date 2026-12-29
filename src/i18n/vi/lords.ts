@@ -20,6 +20,15 @@ export default areaLike<typeof english>()({
   giantPeril: 'Bàn tay đang hở quặp lại một lần trước khi rút về.',
   giantOmen: 'Nó đứng yên một chỗ, không gì chạm tới. Chỉ bàn tay vừa đánh mới hở, cho tới khi rút về.',
 
+  fox: 'Cửu Vĩ Hồ',
+  foxPlace: 'Động Hồ Ly',
+  foxEntry: 'Vượt Đồi Xương',
+  fox_lead: 'Nhìn mặt nước tìm con thật, gọi chỗ nó ngồi.',
+  fox_blade: 'Dồn đòn khi nó choáng hoặc thở dốc.',
+  fox_cover: 'Đứng gần nó, đỡ cú vồ cho cả đội.',
+  foxPeril: 'Giữa mê trận, sương phủ thêm lần nữa và chúng đổi chỗ.',
+  foxOmen: 'Tan vào sương, nó hiện ra thành nhiều con. Chỉ con thật soi bóng dưới nước. Chém nhầm thì lửa bùng dưới chân người chém.',
+
   /** While nothing reaches him, in the corner where the goal stands. */
   wait: 'Chờ thời cơ',
 
@@ -49,4 +58,16 @@ export default areaLike<typeof english>()({
   giantCalls: 'Nó gọi xương dưới đất lên.',
   giantCage: 'Lồng xương khép lại. Ra theo khe hở.',
   giantBows: 'Nó kiệt sức, đầu gục xuống. Tấn công!',
+
+  foxCircles: 'Nó lượn quanh bạn. Bám theo mà đánh.',
+  foxCrouches: 'Nó sắp vồ. Đỡ, hoặc rời vòng đỏ.',
+  foxLashes: 'Đuôi nào sáng trước thì quất trước. Bước vào chỗ vừa quất xong.',
+  foxFires: 'Lửa bay tới chỗ bạn vừa đứng. Đi liên tục!',
+  foxOpen: 'Nó thở dốc. Tấn công!',
+  foxVeils: 'Nó sắp tan vào sương.',
+  foxHides: 'Chỉ con thật soi bóng dưới nước. Chém trúng nó!',
+  foxBurns: 'Nhầm bóng! Rời vòng lửa dưới chân.',
+  foxLeaps: 'Chúng lần lượt lao tới. Đỡ, hoặc rời dải đỏ.',
+  foxFound: 'Đúng con thật! Nó choáng, tấn công!',
+  foxRoars: 'Cửu Vĩ Hồ nổi giận, sương dày thêm bóng.',
 });

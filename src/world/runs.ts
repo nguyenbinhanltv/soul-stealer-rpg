@@ -18,6 +18,7 @@ export const fights = {
   bell: 'Chủ chuông',
   dragon: 'Giao Long',
   giant: 'Vạn Cốt',
+  fox: 'Cửu Vĩ Hồ',
 };
 export type Fight = keyof typeof fights;
 type Expedition = { name: string; need: string; entry: string; fights: Fight[]; minutes: number; badge: string };
@@ -47,6 +48,14 @@ export const expeditions = {
     fights: ['giant'],
     minutes: 10,
     badge: 'Đốt xương',
+  },
+  fox: {
+    name: 'Động Hồ Ly',
+    need: 'giant',
+    entry: 'Vượt Đồi Xương',
+    fights: ['fox'],
+    minutes: 10,
+    badge: 'Lửa hồ ly',
   },
 } satisfies Record<string, Expedition>;
 export type Dungeon = keyof typeof expeditions;
@@ -133,6 +142,11 @@ export const duties: Record<Fight, Record<Role, string>> = {
     blade: 'Dồn đòn vào bàn tay vừa đánh, trước khi nó rút về.',
     cover: 'Đỡ bàn tay giáng và cánh tay quét cho cả đội.',
   },
+  fox: {
+    lead: 'Nhìn mặt nước tìm con thật, gọi chỗ nó ngồi.',
+    blade: 'Dồn đòn khi nó choáng hoặc thở dốc.',
+    cover: 'Đứng gần nó, đỡ cú vồ cho cả đội.',
+  },
 };
 /** What the hard difficulty adds to each fight, besides health. */
 export const perils: Record<Fight, string> = {
@@ -143,6 +157,7 @@ export const perils: Record<Fight, string> = {
   bell: 'Khiên dựng lại thì đi ngược ba ấn.',
   dragon: 'Lũ dâng hai đợt, khe đợt sau nằm chỗ khác.',
   giant: 'Bàn tay đang hở quặp lại một lần trước khi rút về.',
+  fox: 'Giữa mê trận, sương phủ thêm lần nữa và chúng đổi chỗ.',
 };
 /** What the floor does, for whoever commands it. */
 export const omens: Partial<Record<Fight, string>> = {
@@ -151,6 +166,7 @@ export const omens: Partial<Record<Fight, string>> = {
   bell: 'Cứ hai đòn, chuông gọi lại một thế. Nước đẩy lùi, lửa cháy trên sàn, băng làm trượt chân. Dấu hiện trước một giây.',
   dragon: 'Rồng lặn thì không gì chạm tới. Vệt nước chỉ chỗ nó trồi lên. Lũ là bức tường nước có một khe hở.',
   giant: 'Nó đứng yên một chỗ, không gì chạm tới. Chỉ bàn tay vừa đánh mới hở, cho tới khi rút về.',
+  fox: 'Tan vào sương, nó hiện ra thành nhiều con. Chỉ con thật soi bóng dưới nước. Chém nhầm thì lửa bùng dưới chân người chém.',
 };
 export type Rune = Point & { label: string; done: boolean };
 /** The mark that is led about, drawn as the boat itself. */
@@ -216,6 +232,7 @@ const pay: Record<Fight, [story: number, hard: number]> = {
   bell: [26, 40],
   dragon: [26, 40],
   giant: [26, 40],
+  fox: [26, 40],
 };
 export const spoils = (kind: Dungeon, step: number, hard: boolean) => ({
   xp: pay[fightAt(kind, step)][+hard],

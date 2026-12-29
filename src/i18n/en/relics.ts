@@ -32,6 +32,8 @@ export default area({
   bellRule: 'For two seconds after you are hurt, hitting whoever did it returns a third of that health.',
   tide: 'Ngọc Giao Long (Flood Dragon Jade)',
   tideRule: 'Water cannot carry you off, and ice cannot make you slip.',
+  veil: 'Ngọc Hồ Ly (Fox Jade)',
+  veilRule: 'In the open field, enemies that are after you lose track of you when you dash, until you hit them.',
 
   none: 'Empty',
   worn: 'In use',

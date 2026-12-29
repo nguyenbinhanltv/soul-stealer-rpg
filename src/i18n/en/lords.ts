@@ -22,6 +22,16 @@ export default area({
   giantPeril: 'The open hand closes once more before it is drawn back.',
   giantOmen: 'He never leaves his place, and nothing reaches him there. Only the hand that has just struck lies open, until it is drawn back.',
 
+  fox: 'Cửu Vĩ Hồ (Nine-Tailed Fox)',
+  foxPlace: 'Động Hồ Ly (Fox Cave)',
+  foxEntry: 'Clear Đồi Xương (Bone Hill)',
+  fox_lead: 'Look at the water for the real one, and call out where she sits.',
+  fox_blade: 'Strike with all you have while she reels or pants.',
+  fox_cover: 'Stay near her and parry the pounce for the others.',
+  foxPeril: 'The mist comes down a second time in the maze, and they change places.',
+  foxOmen:
+    'She fades into the mist and comes back several times over. Only the real one is mirrored in the water. Whoever cuts a shadow has its fire under his feet.',
+
   /** While nothing reaches him, in the corner where the goal stands. */
   wait: 'Wait for an opening',
 
@@ -51,4 +61,16 @@ export default area({
   giantCalls: 'He calls the bones out of the ground.',
   giantCage: 'The cage of ribs is closing. Leave through the gap.',
   giantBows: 'He is spent and his head hangs down. Strike!',
+
+  foxCircles: 'She trots round you. Keep close and strike.',
+  foxCrouches: 'She is about to pounce. Parry, or leave the red circle.',
+  foxLashes: 'The tail that lights up first falls first. Step to where one has just fallen.',
+  foxFires: 'Her fires go where you stood. Keep moving!',
+  foxOpen: 'She is out of breath. Strike!',
+  foxVeils: 'She is about to fade into the mist.',
+  foxHides: 'Only the real one is mirrored in the water. Strike her!',
+  foxBurns: 'That was a shadow! Leave the fire under your feet.',
+  foxLeaps: 'They leap at you one by one. Parry, or leave the red strip.',
+  foxFound: 'That is the real one! She reels. Strike!',
+  foxRoars: 'Cửu Vĩ Hồ (Nine-Tailed Fox) is furious, and casts more shadows.',
 });

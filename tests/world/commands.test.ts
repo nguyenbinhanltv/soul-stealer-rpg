@@ -203,7 +203,7 @@ const sorted: [file: string, from: string, name: string, Sorted][] = [
       open: all(
         'a run with others. Everybody has a chest of their own',
         ...['run:leave', 'run:ready', 'run:bell', 'run:boat', 'run:seal'],
-        ...['/^run:role:(lead|blade|cover)$/', '/^run:(kiln|palace|dragon|giant):(0|1):(solo|party|seek):(lead|blade|cover):(vi|sign)$/'],
+        ...['/^run:role:(lead|blade|cover)$/', '/^run:(kiln|palace|dragon|giant|fox):(0|1):(solo|party|seek):(lead|blade|cover):(vi|sign)$/'],
         '/^run:(hunt):([012]):(solo|party|seek)$/',
       ),
     },

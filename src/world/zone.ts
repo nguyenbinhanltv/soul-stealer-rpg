@@ -278,6 +278,8 @@ export class Zone {
   readonly rings: Ring[] = [];
   private lastRing = 0;
   readonly hits = new Map<Mob, Hit[]>();
+  /** Who has slipped away from a foe with the jade of the fox. It does not see them until they have struck it. */
+  private readonly lost = new WeakMap<Mob, Set<string>>();
   gate = emptyGate();
   deaths = 0;
   t = 0;
@@ -1048,6 +1050,7 @@ export class Zone {
       p.guard = -1000;
       this.animate(p, 'dash', dash.total);
       this.emit('dash', p);
+      if (p.worn.jade === 'veil') this.slipAway(p);
       if (this.area === 'shore')
         trees.forEach((b, i) => {
           if (this.stalks[i].back <= t && nearer(b, p, 1.6)) p.dash = p.endDash;
@@ -1326,7 +1329,7 @@ export class Zone {
     let best: Fighter | undefined,
       least = Infinity;
     for (const p of this.people.values()) {
-      if (!this.reaches(m, p) || !((nearer(m, p, sight) && this.notices(m, p)) || p.id === m.target || m.credit[p.id])) continue;
+      if (!this.reaches(m, p) || this.lost.get(m)?.has(p.id) || !((nearer(m, p, sight) && this.notices(m, p)) || p.id === m.target || m.credit[p.id])) continue;
       const score = distance(p, m) - (m.credit[p.id]?.last > this.t - sec(4) ? 6 : 0);
       if (score >= least) continue;
       best = p;
@@ -1337,6 +1340,11 @@ export class Zone {
   /** What roams the field, of which two robes speak. The gate, the guardian and the dummy are no such thing. */
   private roams(m: Mob) {
     return !m.child && m.kind !== 'warden' && m.kind !== 'dummy' && !this.challenge;
+  }
+  /** What was after him goes on with the blow it has begun, and then has nobody to go after. */
+  private slipAway(p: Fighter) {
+    for (const m of this.mobs.values())
+      if (m.target === p.id && this.roams(m)) this.lost.set(m, (this.lost.get(m) ?? new Set()).add(p.id));
   }
   private notices(m: Mob, p: Fighter) {
     return p.worn.robe !== 'leaf' || p.combat > this.t || !this.roams(m);
@@ -1367,6 +1375,7 @@ export class Zone {
         this.groveRespawn = undefined;
       }
       m.hp = m.max;
+      this.lost.delete(m);
       if (m.defeatedAt !== undefined) delete m.defeatedAt;
       if (this.grounds?.nests.has(m.id)) m.awake = false;
       m.born = t;
@@ -1406,7 +1415,7 @@ export class Zone {
       return;
     }
     let target = m.target ? this.people.get(m.target) : undefined;
-    if (target && !this.reaches(m, target)) target = undefined;
+    if (target && (!this.reaches(m, target) || this.lost.get(m)?.has(target.id))) target = undefined;
     if (!target || t >= m.lock) {
       target = this.prey(m);
       m.target = target?.id ?? '';
@@ -1602,6 +1611,7 @@ export class Zone {
     for (const hit of hits) {
       const p = hit.from;
       p.combat = t + sec(5);
+      this.lost.get(m)?.delete(p.id);
       if (m.kind === 'gate') {
         const open = this.open;
         if (hit.family === 'crush' && !open) {

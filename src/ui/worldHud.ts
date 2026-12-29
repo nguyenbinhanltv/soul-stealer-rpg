@@ -45,7 +45,11 @@ export function targets(actors: Pose[], f: Frame, self: Pose, previous?: string)
   if (f.run?.kind === 'hunt') {
     const lords = foes.filter((a) => a.style === 'lord' && distance(a, self) < 24);
     if (lords.length) return lords;
-  } else if (f.run) return foes.sort((a, b) => Number(a.id.slice(1)) - Number(b.id.slice(1)));
+  } else if (f.run) {
+    foes.sort((a, b) => Number(a.id.slice(1)) - Number(b.id.slice(1)));
+    // One lord has one health, however many of him there seem to be.
+    return f.run.lord ? foes.slice(0, 1) : foes;
+  }
   const boss = foes.find((a) => a.kind === 'warden' && distance(a, self) < 24);
   if (boss) return [boss];
   if (!f.combat && !f.duel) return [];

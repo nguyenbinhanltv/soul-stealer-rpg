@@ -82,9 +82,9 @@ const win = (kind: Dungeon, step: number, id = 'a', guests: string[] = []): Pass
 
 it('has two places with one sentence for each piece, the same one on the page and in every receipt', () => {
   expect(Object.keys(robes)).toHaveLength(6);
-  expect(Object.keys(jades)).toHaveLength(5);
+  expect(Object.keys(jades)).toHaveLength(6);
   expect(firstSet.map((id) => relics[id].place).sort()).toEqual(['jade', 'jade', 'robe', 'robe']);
-  expect(everyLord.map(treasureOf)).toEqual(['ember', 'shade', 'ferry', 'twin', 'bell', 'tide', 'bone']);
+  expect(everyLord.map(treasureOf)).toEqual(['ember', 'shade', 'ferry', 'twin', 'bell', 'tide', 'bone', 'veil']);
   for (const id of relicIds) {
     const { name, rule, takes } = relics[id];
     expect([vietnamese[id], vietnamese[`${id}Rule`]]).toEqual([name, rule]);
@@ -247,17 +247,17 @@ it('keeps all sources together under the ceiling without holding anybody back', 
         h.journey!.book.passed = doors.length;
         for (const item of h.journey!.bench!.items) item.level = 9;
         const bare = strength(h).total;
-        h.journey!.relics!.taken = [0, 1, 2, 3, 4];
+        h.journey!.relics!.taken = [...everyLord];
         for (const robe of [undefined, ...Object.keys(robes)] as (Robe | undefined)[])
           for (const jade of [undefined, ...Object.keys(jades)] as (Jade | undefined)[]) {
             Object.assign(h.presets[0], { robe, jade });
             const { total, parts } = strength(h);
             expect(1000 + parts.reduce((sum, p) => sum + p.worth, 0)).toBe(total);
-            expect(total / bare).toBeCloseTo(1.05, 2);
+            expect(total / bare).toBeCloseTo(1 + lords / 100, 2);
             most = Math.max(most, total);
           }
       }
-  expect(most).toBe(1877);
+  expect(most).toBe(1929);
   expect(most).toBeLessThan(ceiling);
 });
 
@@ -341,6 +341,30 @@ for (const calling of callings) {
       child = gate.z.spawn('husk', offset(gate.p, 0, 6), true);
     for (let i = 0; i < HZ; i++) gate.step();
     expect(child.target).toBe('u');
+  });
+  it('Ngọc Hồ Ly shakes off with a dash whoever is after him, until he strikes them · ' + calling, () => {
+    const flees = (jade?: Jade) => {
+      const s = at({ jade }),
+        { m, p } = s;
+      Object.assign(m, offset(p, 0, 5), { home: offset(p, 0, 5) });
+      for (let i = 0; i < HZ; i++) s.step();
+      expect(m.target).toBe('u');
+      s.step(key.dash, 0, -1);
+      for (let i = 0; i < 2 * HZ; i++) s.step();
+      return { ...s, was: m.target };
+    };
+    expect(flees().was).toBe('u');
+    const s = flees('veil');
+    expect(s.was).toBe('');
+    // It never finds him again by itself, however near he stands, and it does as soon as he has struck it.
+    const comes = () => Object.assign(s.m, offset(s.p, s.p.face, 1.2));
+    comes();
+    for (let i = 0; i < HZ; i++) s.step();
+    expect(s.m.target).toBe('');
+    comes();
+    s.step(key.slash);
+    for (let i = 0; i < 2 * HZ; i++) s.step();
+    expect(s.m.target).toBe('u');
   });
   it('Áo Mây Trôi gives the dash back with a perfect guard, and only that · ' + calling, () => {
     for (const [robe, free] of [[undefined, false], ['cloud', true]] as const) {

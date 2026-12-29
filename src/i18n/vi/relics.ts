@@ -29,6 +29,8 @@ export default areaLike<typeof english>()({
   bellRule: 'Trong hai giây sau khi mất máu, đánh trúng kẻ gây ra là lấy lại một phần ba.',
   tide: 'Ngọc Giao Long',
   tideRule: 'Nước không cuốn được bạn và băng không làm bạn trượt chân.',
+  veil: 'Ngọc Hồ Ly',
+  veilRule: 'Ngoài bãi, bạn lướt là quái đang đuổi mất dấu bạn, tới khi bạn đánh trúng nó.',
 
   none: 'Để trống',
   worn: 'Đang mang',

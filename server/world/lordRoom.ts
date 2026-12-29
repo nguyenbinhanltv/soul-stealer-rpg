@@ -100,6 +100,11 @@ export abstract class LordRoom extends Trial {
     for (const p of standing) this.zone.urgent.add(p.id);
     return s;
   }
+  /** Takes back what has been shown and has not struck yet. */
+  protected wipe(s: Stroke) {
+    this.strokes = this.strokes.filter((other) => other !== s);
+    this.dealt.delete(s);
+  }
   /** Every stroke whose time has come, and what each of them was worth to those it was meant for. */
   private land() {
     const { t } = this.zone;
@@ -130,7 +135,7 @@ export abstract class LordRoom extends Trial {
     const { t } = this.zone;
     return living(p) && ((p.anim === 'parry_1' && t - p.guard <= 22) || (p.immune > t && p.endDash >= t - HZ / 4));
   }
-  private solved(id: string) {
+  protected solved(id: string) {
     const p = this.zone.people.get(id);
     if (!p || !living(p)) return;
     this.effort.record(id, true);

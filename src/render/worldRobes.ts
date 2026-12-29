@@ -13,7 +13,7 @@ export const cloths: Record<Robe, { dye: number; thread: number; weave: number }
   ferry: { dye: 0x2f7f8c, thread: 0xa6e3e0, weave: 5 },
   bone: { dye: 0x4a5260, thread: 0xd9d6c6, weave: 3 },
 };
-export const lights: Record<Jade, number> = { drop: 0x7fe4ff, calm: 0x4f7dff, twin: 0xc6b4ff, bell: 0x4fd6a0, tide: 0x3fb6e8 };
+export const lights: Record<Jade, number> = { drop: 0x7fe4ff, calm: 0x4f7dff, twin: 0xc6b4ff, bell: 0x4fd6a0, tide: 0x3fb6e8, veil: 0xdbe6f7 };
 
 const dressed = () => ({
   uDye: { value: new Color() },

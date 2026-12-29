@@ -3,7 +3,7 @@ import type { Outing } from './runs';
 import { distance, offset, toward, type Point } from './shore';
 
 /** The lords of the Tower who also hold a dungeon each. They are moved by their own room and by nothing else. */
-export const lordKinds = ['dragon', 'giant'] as const;
+export const lordKinds = ['dragon', 'giant', 'fox'] as const;
 export type LordKind = (typeof lordKinds)[number];
 export const isLord = (kind: string): kind is LordKind => (lordKinds as readonly string[]).includes(kind);
 
@@ -58,6 +58,17 @@ export const tips = {
   giantCalls: 'Nó gọi xương dưới đất lên.',
   giantCage: 'Lồng xương khép lại. Ra theo khe hở.',
   giantBows: 'Nó kiệt sức, đầu gục xuống. Tấn công!',
+  foxCircles: 'Nó lượn quanh bạn. Bám theo mà đánh.',
+  foxCrouches: 'Nó sắp vồ. Đỡ, hoặc rời vòng đỏ.',
+  foxLashes: 'Đuôi nào sáng trước thì quất trước. Bước vào chỗ vừa quất xong.',
+  foxFires: 'Lửa bay tới chỗ bạn vừa đứng. Đi liên tục!',
+  foxOpen: 'Nó thở dốc. Tấn công!',
+  foxVeils: 'Nó sắp tan vào sương.',
+  foxHides: 'Chỉ con thật soi bóng dưới nước. Chém trúng nó!',
+  foxBurns: 'Nhầm bóng! Rời vòng lửa dưới chân.',
+  foxLeaps: 'Chúng lần lượt lao tới. Đỡ, hoặc rời dải đỏ.',
+  foxFound: 'Đúng con thật! Nó choáng, tấn công!',
+  foxRoars: 'Cửu Vĩ Hồ nổi giận, sương dày thêm bóng.',
 };
 export type Tip = keyof typeof tips;
 /** What a lord does. The page knows the motion that belongs to each. */

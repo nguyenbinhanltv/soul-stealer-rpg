@@ -7,11 +7,12 @@ import { requireRule } from '../../src/world/rules';
 import type { Settlement } from '../../src/world/zone';
 import { DragonRoom } from './dragon';
 import { GiantRoom } from './giant';
+import { FoxRoom } from './fox';
 import { Encounter } from './encounter';
 import { HuntRoom } from './huntRoom';
 import type { Room } from './rooms';
 
-export const lordRooms = { dragon: DragonRoom, giant: GiantRoom };
+export const lordRooms = { dragon: DragonRoom, giant: GiantRoom, fox: FoxRoom };
 type Guest = { id: string; hero: Hero };
 type Shown<T> = T extends unknown ? Pick<T, Extract<keyof T, 'kind' | 'step' | 'hard' | 'grade'>> : never;
 /** What a party gathers for at the dock. */
