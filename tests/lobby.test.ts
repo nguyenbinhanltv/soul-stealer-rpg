@@ -161,6 +161,7 @@ describe('the open world', () => {
     expect(page.join).not.toHaveBeenCalled();
     expect(page.mode('Open World')!.textContent).toBe('Open WorldNeeds a connection');
     expect(page.text(page.find('lobby__told')!)).toMatch(/^Cannot reach the server. Trying again in \d+ seconds/);
+    expect(page.text()).not.toContain('did not answer');
   });
 
   it('asks again by itself, later each time, and then opens', async () => {
@@ -228,6 +229,9 @@ describe('the arena', () => {
   it('says in one line what is missing', async () => {
     const without = await lobby({ ...guest, arena: true });
     expect(without.mode('Arena')!.textContent).toBe('ArenaNeeds a character from the Open World');
+    await without.choose('Arena');
+    expect(without.button('Use a recovery code')).toBeDefined();
+    expect(without.button('Play without an account')).toBeUndefined();
     await without.leave();
     vi.resetModules();
     const unlinked = await lobby(session({ name: 'Lan', account: null, linked: false, arena: true }));

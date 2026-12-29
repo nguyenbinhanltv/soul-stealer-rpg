@@ -466,6 +466,10 @@
   }
 }
 @media (--side-tight), (--upright) {
+  /* A window this small has no room for the names of the keys. */
+  .lobby .key {
+    display: none;
+  }
   .lobby__box--tower {
     grid-template-columns: minmax(0, 1fr);
   }

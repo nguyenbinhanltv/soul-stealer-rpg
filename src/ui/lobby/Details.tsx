@@ -117,11 +117,12 @@ export interface Ways {
   entry(restoring?: boolean): void;
 }
 
+type Way = [label: string, act: () => void];
 interface Told {
   text: ReactNode;
   note?: string;
-  main: [label: string, act: () => void];
-  others?: [label: string, act: () => void][];
+  main: Way;
+  others?: Way[];
 }
 
 /** What stands in the way, and what to do about it. */
@@ -149,10 +150,8 @@ function toldAt(t: Say, door: Door, arena: boolean, session: Session | undefined
       return {
         text: t(arena ? 'lobby.arenaSignText' : 'lobby.guestText'),
         main: [t('lobby.signIn', { provider }), ways.signIn],
-        others: [
-          [t('lobby.code'), () => ways.entry(true)],
-          [t('lobby.asGuest'), ways.make],
-        ],
+        // A character without an account is of no use in the arena.
+        others: [[t('lobby.code'), () => ways.entry(true)], ...(arena ? [] : [[t('lobby.asGuest'), ways.make] satisfies Way])],
       };
     case 'make':
       return {
@@ -194,6 +193,7 @@ export function OnlineDetails({ door, known, arena = false, left, ways, busy, ab
   const { text, note, main, others = [] } = toldAt(t, door, arena, known.session, left, ways);
   // Only a way that leads on is taken by the key.
   const leads = door === 'open' || door === 'make' || door === 'asking';
+  const unreached = door === 'away' || door === 'closed';
   return (
     <div className="lobby__box">
       {about && <p>{about}</p>}
@@ -212,7 +212,8 @@ export function OnlineDetails({ door, known, arena = false, left, ways, busy, ab
         ))}
       </div>
       <p className="lobby__note" role="status">
-        {message}
+        {/* That nobody answers is said above. */}
+        {!unreached && message}
       </p>
     </div>
   );

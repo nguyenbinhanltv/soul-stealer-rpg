@@ -1,0 +1,166 @@
+/** The lobby behind the switch `hub`: a guest, a character, an account and a server that is gone, each through the screens a
+ * player sees. Then what it says at every size. Needs the bundles of `build:world` and `build:world:web`. */
+import assert from 'node:assert/strict';
+import { setTimeout as wait } from 'node:timers/promises';
+import { launch } from './world-browser.mjs';
+import { startProvider } from './world-provider.mjs';
+
+const sizes = [
+  [320, 568],
+  [390, 844],
+  [430, 932],
+  [568, 320],
+  [640, 360],
+  [844, 390],
+  [932, 430],
+  [1100, 680],
+  [1280, 720],
+  [1440, 900],
+];
+const provider = await startProvider();
+let f, last;
+
+/** Everything on the lobby that is cut off, too small for a finger, or lies over something else. */
+const faults = () => {
+  const out = [];
+  const within = (selector) => [...document.querySelectorAll('.lobby :is(' + selector + ')')].map((e) => [e.textContent.slice(0, 30), e.getBoundingClientRect()]).filter(([, r]) => r.width);
+  const over = ([, x], [, y]) => Math.min(x.right, y.right) - Math.max(x.left, y.left) > 1 && Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top) > 1;
+  const side = document.querySelector('.lobby__side');
+  if (side.scrollHeight > side.clientHeight + 1) out.push('it scrolls by ' + (side.scrollHeight - side.clientHeight));
+  const parts = within('h1, .lobby__language, .lobby__who, .lobby__mode, .lobby__arms, .lobby__seasons, .lobby__told, .lobby__acts > *, .lobby__groups button');
+  for (const [name, r] of parts) if (r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight) out.push(name + ' is off the screen');
+  for (const [i, part] of parts.entries()) for (const other of parts.slice(i + 1)) if (over(part, other)) out.push(part[0] + ' over ' + other[0]);
+  for (const [name, r] of within('button')) if (r.width < 43.5 || r.height < 43.5) out.push(name + ' is too small');
+  return out;
+};
+
+async function visit({ width = 1280, height = 720, touch = false, session, kept = {} } = {}) {
+  const context = await f.browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch, locale: 'vi-VN' });
+  const page = await context.newPage();
+  page.setDefaultTimeout(40000);
+  const [errors, files] = [[], []];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('request', (r) => files.push(new URL(r.url()).pathname));
+  await page.addInitScript((kept) => Object.entries(kept).forEach(([key, value]) => localStorage.getItem(key) ?? localStorage.setItem(key, value)), kept);
+  if (session) await page.route('**/world/session', (route) => route.fulfill({ json: session }));
+  await page.goto(f.origin + '/?try=hub,languages');
+  await page.locator('.lobby .button--primary').waitFor();
+  const button = (name) => page.locator('.lobby').getByRole('button', { name, exact: true });
+  return (last = {
+    page,
+    context,
+    errors,
+    files,
+    button,
+    mode: (name) => page.locator('.lobby__modes').getByRole('button', { name: new RegExp('^' + name) }),
+    who: () => page.locator('.lobby__corner').innerText(),
+    primary: page.locator('.lobby .button--primary'),
+    focused: () => page.evaluate(() => document.activeElement?.className ?? ''),
+    shot: (name) => page.screenshot({ path: 'artifacts/world-play/lobby-' + name + '.jpg', quality: 92 }),
+  });
+}
+const inTheWorld = (page) => page.locator('.world .vitals').waitFor();
+
+try {
+  f = await launch({ features: 'all,account', provider: provider.settings });
+
+  // --- A guest, with a mouse and the keyboard ----------------------------------------------------------------------
+  const guest = await visit();
+  await guest.page.getByText('Khách', { exact: true }).waitFor();
+  assert.deepEqual(guest.files.filter((path) => /World|\/words-/.test(path)), [], 'The open world was loaded for nothing');
+  assert.equal(await guest.mode('Võ Đài').count(), 0, 'An arena that this server does not have');
+  assert.match(await guest.focused(), /button--primary/);
+  await guest.mode('Thế Giới Mở').click();
+  assert.deepEqual(guest.files.filter((path) => /World/.test(path)), []);
+  assert.match(await guest.mode('Thế Giới Mở').innerText(), /Cần đăng nhập để giữ nhân vật/);
+  await guest.shot('guest');
+  await guest.button('Dùng mã khôi phục').click();
+  await guest.page.locator('input[name=code]').waitFor();
+  await guest.page.keyboard.press('Escape');
+  await guest.page.locator('.lobby').waitFor();
+  await guest.mode('Thế Giới Mở').click();
+  await guest.button('Chơi không cần tài khoản').click();
+  await guest.page.getByRole('button', { name: /^Võ phu/ }).click();
+  await guest.page.locator('.button--primary').click();
+  await guest.page.locator('input[name=name]').fill('Mộc Lan');
+  await guest.page.locator('form .button--primary').click();
+  await inTheWorld(guest.page);
+
+  // --- The same browser again: a character without an account ------------------------------------------------------
+  await guest.page.goto(f.origin + '/');
+  await guest.page.getByText('Mộc Lan', { exact: true }).waitFor();
+  assert.equal(await guest.mode('Thế Giới Mở').getAttribute('aria-pressed'), 'true', 'It opens on the mode played last');
+  await guest.page.locator('.lobby__standing').waitFor();
+  assert.match(await guest.who(), /Đăng nhập để giữ nhân vật này/);
+  assert(guest.files.some((path) => /fist-[^/]*\.webp/.test(path)) && !guest.files.some((path) => /seal-[^/]*\.webp/.test(path)));
+  await guest.shot('own');
+  await guest.page.keyboard.press('Enter');
+  await inTheWorld(guest.page);
+
+  // --- They sign in, and it is theirs ------------------------------------------------------------------------------
+  await guest.page.goto(f.origin + '/');
+  await guest.page.locator('.lobby__link').click();
+  await guest.page.waitForURL(/world/);
+  await guest.page.locator('.world-entry').waitFor();
+  await guest.page.getByRole('button', { name: /^Xác nhận liên kết/ }).click();
+  await guest.page.locator('.world-codes li').first().waitFor();
+  await guest.page.getByRole('button', { name: 'Đã lưu, tiếp tục' }).click();
+  await guest.page.goto(f.origin + '/');
+  await guest.page.locator('button.lobby__who').waitFor();
+  assert.match(await guest.who(), /Mộc Lan\s+Võ phu, /);
+  assert.equal(await guest.page.locator('.lobby__link').count(), 0);
+  await guest.shot('account');
+
+  // --- The server goes away ----------------------------------------------------------------------------------------
+  await guest.page.route('**/world/session', (route) => route.abort('internetdisconnected'));
+  await guest.primary.click();
+  await guest.page.getByText(/Tự thử lại sau \d+ giây/).waitFor();
+  assert.equal(await guest.mode('Thế Giới Mở').getAttribute('data-shut'), 'true');
+  await guest.shot('away');
+  await guest.context.setOffline(true);
+  await guest.mode('Tháp Vô Hạn').click();
+  assert.doesNotMatch(await guest.page.locator('.lobby__side').innerText(), /tài khoản/);
+  await guest.page.keyboard.press('Enter');
+  await guest.page.locator('.hud .vitals').waitFor();
+  assert.deepEqual(guest.errors, []);
+  await guest.context.close();
+  console.log('Guest, character, account, no server: OK');
+
+  // --- Every size --------------------------------------------------------------------------------------------------
+  const base = { v: 2, invite: false, callings: ['sword', 'fist', 'seal'], provider: 'Google', name: null, arena: true };
+  const fighter = { name: 'Huyền Sương', xp: 14860, area: 'shore', calling: 'sword', passed: 1 };
+  const people = {
+    own: { ...base, name: 'Huyền Sương', linked: true, account: { codes: 8 }, fighter },
+    guest: { ...base, account: null },
+    unlinked: { ...base, name: 'Huyền Sương', linked: false, account: null, fighter },
+    leaving: { ...base, name: 'Huyền Sương', linked: true, account: { codes: 8 }, fighter, leaving: Date.UTC(2027, 0, 20) },
+    closed: { ...base, closed: true },
+  };
+  const arms = JSON.stringify(Object.fromEntries(['husk', 'wisp', 'kasa'].map((foe) => [foe, { time: 1, unscathed: true }])));
+  const kept = { 'hon-kiem.duels': arms, 'hon-kiem.record': JSON.stringify({ wave: 17, points: 4120, time: 900 }) };
+  for (const [name, session] of Object.entries(people)) {
+    const seen = await visit({ session, kept });
+    await seen.mode('Võ Đài').waitFor();
+    for (const [width, height] of sizes) {
+      await seen.page.setViewportSize({ width, height });
+      for (const mode of ['Tháp Vô Hạn', 'Thế Giới Mở', 'Võ Đài']) {
+        await seen.mode(mode).click();
+        await wait(350);
+        assert.deepEqual(await seen.page.evaluate(faults), [], `${name}, ${mode} at ${width}x${height}`);
+      }
+      if (name === 'own' || name === 'guest') await seen.shot(`${name}-${width}`);
+    }
+    assert.deepEqual(seen.errors, []);
+    await seen.context.close();
+  }
+  console.log('Nothing is cut off or lies over anything at', sizes.length, 'sizes for', Object.keys(people).join(', '));
+} catch (e) {
+  await last?.shot('stopped').catch(() => {});
+  throw e;
+} finally {
+  try {
+    await f?.stop();
+  } finally {
+    provider.close();
+  }
+}
