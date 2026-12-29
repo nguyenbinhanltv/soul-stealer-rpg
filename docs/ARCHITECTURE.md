@@ -509,6 +509,16 @@ Behind the same switch, `src/ui/lobby` takes the place of the title. The tower, 
 - What the title offered by itself stands on the pages of its groups, see the table above.
 - `pnpm verify:web --part hub` walks the lobby of the tower. `node scripts/verify/world-lobby.mjs` walks a guest, a character, an account and a server that is gone, sends an answer late, and looks for overlaps at every size in both languages.
 
+### A match in the arena
+
+Over a match lies no page but the plate at the top (`src/ui/arena/Plate.tsx`): both names, both bars and the clock, one's own side in cold blue and the other one in the colour of danger. `Pause.tsx` says in the count who has come and with what, and between two rounds how the last one went and which set may be put on. It keeps to the edges, because in the middle both already stand where they will begin, and the camera lowers them a little for as long as the count runs.
+
+- `setsOf` (`WorldBout.tsx`) names on each set only what tells it from the others. A set that is like an earlier one says so, and if all of them are alike none is offered.
+- The server says who has won and what was left to whom, and never what became of a blow. `Tally` (`src/world/tally.ts`) counts that on the page, from the frames it is sent anyway. A frame that is missing during a round makes the count worthless, and then the result says that there is none.
+- `verdictOf` (`src/world/verdict.ts`) picks the one fact with which the result begins: somebody left, the clock, or the blow that has made the difference.
+- `Result.tsx` lies over the empty stage until it is read. As long as it does the controls of the fight are off, and `lingers` brings the camera down beside the character. The match of a friend who came from the open world is read back there.
+- `node scripts/verify/world-arena-rounds.mjs` fights every kind of match in two browsers, one of them a phone, and `world-arena.mjs` does it with a slow connection.
+
 ## Over a fight
 
 Whatever stands over a fight has one place in every mode: his face, health and progress in the lower left, a hexagon for each thing he can do in the lower right, the circle in the upper right, the lord and the news in the upper middle.
