@@ -114,13 +114,15 @@ it('leaves the trails trodden down', () => {
   expect(low.length).toBeGreaterThan(1000);
   // Around the dock it grows on the banks, where nobody walks.
   const open = low.map(placeOf).filter((p) => Math.hypot(p.x, p.z) > 27);
+  let nearest = Infinity;
   for (const way of trails('shore', false))
     way.slice(1).forEach((b, i) => {
       const a = way[i],
         [dx, dz] = [b.x - a.x, b.z - a.z];
       for (const p of open) {
         const t = T.MathUtils.clamp(((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz), 0, 1);
-        expect(Math.hypot(p.x - a.x - dx * t, p.z - a.z - dz * t)).toBeGreaterThan(1.6);
+        nearest = Math.min(nearest, Math.hypot(p.x - a.x - dx * t, p.z - a.z - dz * t));
       }
     });
+  expect(nearest).toBeGreaterThan(1.6);
 });
