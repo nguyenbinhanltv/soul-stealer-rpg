@@ -445,9 +445,10 @@ Which key does what is in `engine/keys.ts`: actions have a key of their own, whi
 `engine/commands.ts` has the one table of what he can ask for, for the tower and the open world, with the key and the button of each. The rest of the game asks it (`keymapOf`, `codesOf`, `ownKey`, `buttonsOf`) and knows only its commands: `q`, `e`, `r` and `f` are the four skills, and the open world has `book`, `map`, `party` and `interact` instead of borrowing `cycleTarget`, `wheel`, `myriad` and `formation`.
 
 - The switch `keys` (`?try=keys`) brings the new layout. Without it the table answers with the keys of `keys.ts`, so every hint and every press is as before.
-- `carry` turns what somebody has chosen under the old names into the new ones, for each mode by itself, and the usual keys make way for it. The old choice (`settings.keys`) is read and never written over. A choice made in the new layout is kept beside it, as `settings.binds`.
-- `ui/habits.ts` says once, in one line, which keys have changed for him. Whoever has never played hears nothing.
-- `Hand` says where he fights and which slots have a skill there. It is in the HUD store, so hints and buttons follow the class.
+- What somebody has chosen under the old names (`settings.keys`) is read and never written over. `carried` works it out for each hand, so his key for the one skill of every class follows that skill, whichever class he plays, and the usual keys make way for it. A choice made in the new layout is kept beside it, as `settings.binds`.
+- `ui/habits.ts` says in one line which keys have changed for him. The line comes with every start until it has stood long enough to be read, and then never again. Whoever has never played hears nothing.
+- `Hand` says where he fights, which slots have a skill there, and as which class. It is in the HUD store, so hints and buttons follow the class. `engine/hands.ts` has the one hand of each class.
+- A skill reports its release as well as its press, from a key, a button or a thumb (`InputController.holding`), and every message to the server says which are still down.
 - On a gamepad L1, R1, R2 and the upper button are Q, E, R and F, and Select opens the pages. On glass every skill has a place that never changes, F is only there while it can be used, and the map opens from the circle above.
 
 ## Settings
