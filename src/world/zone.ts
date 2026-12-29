@@ -5,7 +5,8 @@ import { nearestMark } from './navigation';
 import { breath, wornRelics } from './relics';
 import { applied } from './workshop';
 import { array, callingOf, lunge, moves, rush, stride, stroke, type Calling } from './callings';
-import { combos, frameData, paced } from './moves';
+import { getUp, goDown } from './downs';
+import { combos, frameData, heavies, lordly, outOf, paced, posture, second, steadied, type Heavy } from './moves';
 import { homeOf, pressed, refusal, refusedFor, skillIn, slotsOf, type Skill } from './skills';
 import { enabled, wantsField, type FieldEvent } from './journey';
 import { Grounds, prayer, trigger } from './huntingGrounds';
@@ -183,7 +184,7 @@ const turnOf = (id: string) => {
   return n;
 };
 /** From when on he can dash again. */
-export const dashFrom = (p: Fighter) => (p.spare ? p.endDash : Math.max(p.endDash, p.dash));
+export const dashFrom = (p: Fighter) => Math.max(p.endDash, p.spare ? 0 : p.dash, outOf(p));
 /** When the skill in this slot is ready again. */
 const readyAt = (p: Fighter, slot: Slot) => (slot === homeOf(p.calling) ? p.cast : (p.rests[slot] ?? 0));
 /** Ticks until then, of every skill that still rests. */
@@ -226,6 +227,8 @@ export function equip(p: Fighter, h: Hero) {
 export interface Challenge {
   step(zone: Zone): void;
   strike(m: Mob): void;
+  /** Whether he is who the others here follow, so that his usual blows are heavy ones. */
+  chief(m: Mob): boolean;
   hurt?(id: string): void;
   damage(m: Mob, hits: Hit[]): number;
   view(): import('./runs').Outing;
@@ -962,9 +965,10 @@ export class Zone {
     const t = this.t;
     if (this.areaPreview && (!alive(p) || !p.session || t - p.lastInput > 15)) this.bufferedDash.delete(p);
     if (!alive(p)) return;
+    getUp(p, t);
     if (p.artState.since >= 0 && t > p.combat + 5 * HZ && t - p.artState.since > 5 * HZ)
       Object.assign(p.artState, freshTry);
-    if (t >= p.recoverAt && p.poise < p.stats.poise) p.poise = Math.min(p.stats.poise, p.poise + 0.5);
+    if (t >= p.recoverAt && p.poise < p.stats.poise) p.poise = Math.min(p.stats.poise, p.poise + posture.mends);
     if (t - p.lastInput > 15 || !p.session) p.input = neutral();
     const { x, z, keys } = p.input;
     const stable = animals(p.hero);
@@ -1134,18 +1138,35 @@ export class Zone {
       if (alive(p) && this.inBlow(m, p) && (m.kind !== 'dummy' || p.train > this.t)) this.urgent.add(p.id);
     }
   }
+  /** What a blow does that he cannot stand up to: a heavy one of a boss, or any that has just broken his posture. */
+  private heavy(p: Fighter, broken: boolean, cause?: Mob): Heavy | undefined {
+    if (!enabled(p.hero, 'falls') || p.steady > this.t) return;
+    const what = cause && (heavies[cause.kind === 'gate' ? 'gate' : cause.anim] ?? (this.challenge?.chief(cause) && lordly[cause.anim]));
+    return what || (broken ? 'stagger' : undefined);
+  }
+  private bringDown(p: Fighter, what: Heavy, cause?: Mob) {
+    goDown(p, what, this.t, steadied.open);
+    // He goes over backwards, away from whoever it was.
+    if (what === 'fall' && cause) p.face = toward(p, cause);
+    // A circle he has not closed yet is none.
+    const begun = this.drawn(p.id).filter((r) => !r.beat && r.next > this.t);
+    if (!begun.length) return;
+    this.lift(...begun);
+    p.cast -= second[p.calling].cooldown / 2;
+  }
   private hurt(p: Fighter, damage: number, cause?: Mob) {
     if (p.immune > this.t || p.truce > this.t || !alive(p)) return;
     if (p.turned > this.t) return void this.emit('parry', p, 0);
     p.mounted = false;
-    const taken = Math.min(p.hp, damage);
+    const taken = Math.min(p.hp, damage),
+      braced = p.poise > 0;
     if (p.artState.since >= 0) p.artState.hits++;
     const circle = this.warden?.circle;
     if (circle?.untouched.includes(p.id)) circle.untouched = circle.untouched.filter((id) => id !== p.id);
     this.challenge?.hurt?.(p.id);
     p.hp -= taken;
     p.poise = Math.max(0, p.poise - taken);
-    p.recoverAt = this.t + 75;
+    p.recoverAt = this.t + posture.rests;
     p.immune = this.t + sec(PLAYER.hurtInvuln);
     this.emit('hit', p, taken);
     if (p.worn.jade === 'bell' && cause) p.owed = { to: cause.id, back: Math.ceil(taken / 3), until: this.t + sec(2) };
@@ -1156,8 +1177,12 @@ export class Zone {
       this.halt(p);
       p.comboUntil = 0;
       p.slashUntil = -1;
-      this.animate(p, 'hurt', sec(0.3));
-      p.free = p.until;
+      const heavy = this.heavy(p, braced && !p.poise, cause);
+      if (heavy) this.bringDown(p, heavy, cause);
+      else {
+        this.animate(p, 'hurt', sec(0.3));
+        p.free = p.until;
+      }
     }
     if (!p.hp) {
       clearArt(p);

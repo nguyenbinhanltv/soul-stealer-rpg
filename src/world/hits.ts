@@ -74,6 +74,8 @@ export const player = (id: string, h: Hero, pos: Point = origin) => {
     guard: -1000,
     focus: false,
     immune: 0,
+    /** Until when nothing throws him down or shakes him, after something has. */
+    steady: 0,
     /** Until when enemies cannot touch him after a match. The first thing he does to them ends it. */
     truce: 0,
     still: 0,

@@ -9,6 +9,7 @@ import { current, familyName, level, thresholds, type Hero } from '../world/buil
 import { craftsmen, type Calling } from '../world/callings';
 import { profile, xpText } from '../world/progression';
 import { HZ, type Frame, type Pose, type Signal } from '../world/protocol';
+import { dashIn } from '../world/moves';
 import type { Slot } from '../slots';
 import { distance, marks, trails, type Point } from '../world/shore';
 import { restOf, type Reason } from '../world/skills';
@@ -353,7 +354,7 @@ export function Commands({ hero, frame: f, self, touch, trying, invite, mute, re
   const forge = v('Kiếm phổ');
   // Neither the map nor what belongs to the way is of any use in the arena.
   const outside = !trying && !f.arena;
-  const dash = hex('dash', 'Lướt', <Icon name="dash" brushed />, <ActionHint action="dash" />, f.dash);
+  const dash = hex('dash', 'Lướt', <Icon name="dash" brushed />, <ActionHint action="dash" />, dashIn(f, self));
   return (
     <>
       {trying ? (

@@ -310,6 +310,7 @@ export class Arena implements Runtime {
         auto: g.auto,
         session: g.session,
         numbers: numbersOf(g.hero, even),
+        falls: enabled(g.hero, 'falls'),
       })),
       this.t,
       undefined,

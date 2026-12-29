@@ -29,12 +29,12 @@ export const THIRDS = { fall: 'slash_3', thrust: 'thrust', whirl: 'whirl', rise:
 export type Clip = (typeof SLASHES)[number] | (typeof THIRDS)[CutForm] | 'run' | 'prowl' | 'title' | 'idle' | 'dash' | 'ride' | 'cast' | 'point' | 'point_home' | 'recall' | 'hurt' | 'death' | 'iai_windup' | 'iai' | 'issen' | 'myriad' | 'awaken' | 'sheathe' | 'poised' | 'draw' | 'guard' | 'bear' | 'rush' | 'inscribe' | (typeof PARRIES)[number];
 
 /**
- * What the open world is still to get: a stance for a fight, two more paces, a turn on the spot to either side, a fall,
- * the way up again, and a blow that nearly brings him down. Each is looked for as a clip of that name.
+ * How he bears himself between his moves: a stance for a fight, two more paces, a turn on the spot to either side, a fall,
+ * the way up again, and a blow that nearly brings him down. The ronin's come in a file of their own, after everything else.
  */
-export const COMING = ['stance', 'walk', 'sprint', 'turn_l', 'turn_r', 'fall', 'get_up', 'stagger'] as const;
+export const BEARING = ['stance', 'walk', 'sprint', 'turn_l', 'turn_r', 'fall', 'get_up', 'stagger'] as const;
 /** What somebody is doing. It goes by the name of its clip. */
-export type State = Clip | (typeof COMING)[number];
+export type State = Clip | (typeof BEARING)[number];
 
 export interface Way {
   /** Seconds in which it takes over from whatever was on screen. The calm ones let a swing die away. */
@@ -118,8 +118,20 @@ const ronin = {
   inscribe: { fade: 0.06, by: 'action' },
 } satisfies Partial<Record<Clip, Way>>;
 
+/** The eight of them. Without the clips, everything is as it was before there were any. */
+const bearing: Record<(typeof BEARING)[number], Way> = {
+  stance: { fade: 0.3, by: 'time', looks: true, instead: 'idle' },
+  walk: { fade: 0.2, by: 'ground', looks: true, instead: 'run' },
+  sprint: { fade: 0.25, by: 'ground', looks: true, instead: 'run' },
+  turn_l: { fade: 0.1, by: 'action', instead: 'idle' },
+  turn_r: { fade: 0.1, by: 'action', instead: 'idle' },
+  fall: { fade: 0.14, by: 'action', weighs: true, tumbles: true, instead: 'hurt' },
+  get_up: { fade: 0.1, by: 'action', weighs: true, tumbles: true, instead: 'idle' },
+  stagger: { fade: 0.12, by: 'action', weighs: true, instead: 'hurt' },
+};
+
 /** He himself, and his reflection. */
-export const tower: Manner = { torso: CORE.torso, twist: { most: 1.2, back: 2.1, forth: 1.75 }, toes: 0.18, states: ronin };
+export const tower: Manner = { torso: CORE.torso, twist: { most: 1.2, back: 2.1, forth: 1.75 }, toes: 0.18, states: { ...ronin, ...bearing } };
 
 /** What everybody in the open world does alike, some of it just as in the tower. */
 const { cast, dash, death, hurt, idle, issen, myriad, parry_1, parry_2, prowl, run, slash_1, slash_2, slash_3, thrust, title } = ronin;
@@ -130,14 +142,7 @@ const alike: Partial<Record<State, Way>> = {
   death: { ...death, tumbles: true },
   // The whole of him goes round, and legs that ran on would wring his waist.
   whirl: { fade: 0.06, by: 'action', over: 0.56 },
-  stance: { fade: 0.3, by: 'time', looks: true, instead: 'idle' },
-  walk: { fade: 0.2, by: 'ground', looks: true, instead: 'run' },
-  sprint: { fade: 0.25, by: 'ground', looks: true, instead: 'run' },
-  turn_l: { fade: 0.1, by: 'action', instead: 'idle' },
-  turn_r: { fade: 0.1, by: 'action', instead: 'idle' },
-  fall: { fade: 0.06, by: 'action', weighs: true, tumbles: true, instead: 'hurt' },
-  get_up: { fade: 0.1, by: 'action', weighs: true, tumbles: true, instead: 'idle' },
-  stagger: { fade: 0.05, by: 'action', weighs: true, instead: 'hurt' },
+  ...bearing,
 };
 /** A leap into two blows. From the first of them on he may run. */
 const rush: Way = { fade: 0.05, by: 'action', weighs: true, over: 0.4 };
