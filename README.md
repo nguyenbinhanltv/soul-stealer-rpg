@@ -202,7 +202,7 @@ Open the address it prints. The models are already in the repository, so Blender
 | `pnpm dev` | Development server with live reload |
 | `pnpm world` | Open [Bến Đèn](http://127.0.0.1:5188/?world) with a private local PostgreSQL instance. Requires Node 24 and Docker. |
 | `pnpm world:realms` | Play [Võ cảnh](http://localhost:5189/?world) with a separate local save and guest features on. Requires Node 24 and Docker. |
-| `pnpm verify:world:expansion` | Run twelve browser checks for the expansion on disposable saves |
+| `pnpm verify:world:expansion` | Run nineteen checks for the expansion on disposable saves |
 | `pnpm verify:world:restore` | Restore synthetic characters, progression and escrow into a fresh PostgreSQL container |
 | `pnpm verify:world:study --init` | Create a local [follow-up sheet](docs/mmorpg/expansion-recovery.md) for voluntary sessions through day 180 |
 | `pnpm verify:world` | Exercise the shared world with Playwright, a disposable database, concurrent players and a restore |
@@ -253,6 +253,7 @@ Commit the GLB files together with the manifest. The game requests each model wi
 |---|---|
 | [Architecture](docs/ARCHITECTURE.md) | How the parts depend on each other, and the conventions they share |
 | [Deployment](docs/DEPLOYMENT.md) | The live site and its domain, releases, the cluster, the leaderboard's data |
+| [Checks](docs/checks.md) | Every script in `scripts/verify`: what it covers, what it needs, how long it takes |
 | [Status](docs/STATUS.md) | What is done, what is unverified, what comes next |
 | [Features](docs/feature-backlog.md) | Everything added since the first release, with the reasons |
 | [Endless waves](docs/endless-plan.md) | Design of the difficulty curve and of the first leaderboard |
