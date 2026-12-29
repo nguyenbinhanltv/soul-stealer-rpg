@@ -8,7 +8,7 @@ export default areaLike<typeof english>()({
   dragon_lead: 'Theo dõi vệt nước, báo chỗ nó trồi lên và khe hở của lũ.',
   dragon_blade: 'Bám sát đầu rồng, dồn đòn khi nó đuối sức.',
   dragon_cover: 'Đứng gần đầu rồng, đỡ cú đớp cho cả đội.',
-  dragonPeril: 'Lũ dâng hai đợt, khe đợt sau nằm chỗ khác.',
+  dragonPeril: 'Lũ dâng hai lần, khe lần sau nằm chỗ khác.',
   dragonOmen: 'Rồng lặn thì không gì chạm tới. Vệt nước chỉ chỗ nó trồi lên. Lũ là bức tường nước có một khe hở.',
 
   giant: 'Vạn Cốt',

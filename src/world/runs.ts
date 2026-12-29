@@ -155,7 +155,7 @@ export const perils: Record<Fight, string> = {
   ferryman: 'Thuyền trôi quanh sân, phải đuổi theo.',
   twins: 'Hai hộ đăng đổi khiên nhanh hơn.',
   bell: 'Khiên dựng lại thì đi ngược ba ấn.',
-  dragon: 'Lũ dâng hai đợt, khe đợt sau nằm chỗ khác.',
+  dragon: 'Lũ dâng hai lần, khe lần sau nằm chỗ khác.',
   giant: 'Bàn tay đang hở quặp lại một lần trước khi rút về.',
   fox: 'Giữa mê trận, sương phủ thêm lần nữa và chúng đổi chỗ.',
 };
