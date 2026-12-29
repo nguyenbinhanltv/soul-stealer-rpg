@@ -14,7 +14,7 @@ import type { Fighter } from '../../src/world/hits';
 import { requireRule } from '../../src/world/rules';
 import { startWalk, steer } from '../../src/world/navigation';
 import { HZ, key, neutral } from '../../src/world/protocol';
-import { camps, distance, places, type Point } from '../../src/world/shore';
+import { camps, distance, nearer, places, within, type Point } from '../../src/world/shore';
 import type { Mob, Zone } from '../../src/world/zone';
 
 export function beginHunt(z: Zone, p: Fighter, arg: string) {
@@ -131,6 +131,17 @@ export function watchHands(z: Zone) {
     if (by.length) felled.set(m, { by, until: z.t + round });
   }
 }
+/** Whether an enemy still belongs to somebody else, who has felled it by hand. */
+function kept(m: Mob, p: Fighter, t: number) {
+  const f = felled.get(m);
+  return !!f && t < f.until && f.by.some((id) => id !== p.id);
+}
+/** Whether somebody else stands beside it, or is on a trip and after it. */
+function claimed(z: Zone, m: Mob, p: Fighter) {
+  for (const other of z.people.values())
+    if (other !== p && other.session && !other.dead && (other.trip ? other.trip.target === m.id : nearer(m, other, 10))) return true;
+  return false;
+}
 export function directHunt(z: Zone, p: Fighter) {
   const q = p.trip;
   if (!q) return;
@@ -165,7 +176,7 @@ export function directHunt(z: Zone, p: Fighter) {
   }
   // Only visible windups. Automatic input never queues a guard, parry or dash.
   for (const m of z.mobs.values())
-    if (z.visible(m) && m.warn > t && distance(p, m) < m.radius + 0.65) {
+    if (m.warn > t && z.visible(m) && distance(p, m) < m.radius + 0.65) {
       towards(p, m, true);
       return;
     }
@@ -182,33 +193,19 @@ export function directHunt(z: Zone, p: Fighter) {
     let best = Infinity;
     // Somebody who goes round these camps by hand finds them as full as without this hunter. Who felled a single enemy
     // in passing keeps that one, and closes no camp.
-    const theirs = [...z.mobs.values()].filter((m) => {
-      const f = distance(m.home, center) <= 8 && felled.get(m);
-      return f && t < f.until && f.by.some((id) => id !== p.id);
-    });
+    let theirs = 0;
+    for (const m of z.mobs.values()) if (within(m.home, center, 8) && kept(m, p, t)) theirs++;
     for (const m of z.mobs.values()) {
       if (
+        !within(m.home, center, 8) ||
         !z.visible(m) ||
         m.child ||
         m.circle ||
-        !['husk', 'wisp'].includes(m.kind) ||
-        distance(m.home, center) > 8 ||
-        distance(m, center) > q.radius
+        (m.kind !== 'husk' && m.kind !== 'wisp') ||
+        !within(m, center, q.radius)
       )
         continue;
-      if (
-        !m.credit[p.id] &&
-        (theirs.length > 1 ||
-          theirs.includes(m) ||
-          Object.keys(m.credit).some((id) => id !== p.id) ||
-          [...z.people.values()].some(
-            (other) =>
-              other !== p &&
-              other.session &&
-              !other.dead &&
-              (!other.trip ? distance(m, other) < 10 : other.trip.target === m.id),
-          ))
-      ) {
+      if (!m.credit[p.id] && (theirs > 1 || kept(m, p, t) || Object.keys(m.credit).length || claimed(z, m, p))) {
         left = true;
         continue;
       }

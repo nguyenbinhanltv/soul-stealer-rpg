@@ -2,6 +2,11 @@ import type { Area } from './build';
 
 export type Point = { x: number; z: number };
 export const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
+/** The answers of `distance(a, b) < r` and `<= r`, which most of a map gives without a root. */
+export const nearer = (a: Point, b: Point, r: number) => Math.abs(a.x - b.x) < r && Math.abs(a.z - b.z) < r && distance(a, b) < r;
+export const within = (a: Point, b: Point, r: number) => Math.abs(a.x - b.x) <= r && Math.abs(a.z - b.z) <= r && distance(a, b) <= r;
+/** The same as `distance(a, b) > r`, for whoever is nearly always well inside. */
+export const beyond = (a: Point, b: Point, r: number) => Math.abs(a.x - b.x) + Math.abs(a.z - b.z) > r * 0.999 && distance(a, b) > r;
 export const toward = (a: Point, b: Point) => Math.atan2(b.x - a.x, b.z - a.z);
 export const offset = (p: Point, angle: number, d: number) => ({
   x: p.x + Math.sin(angle) * d,
@@ -76,7 +81,7 @@ export function underBamboo(base: Point, angle: number, p: Point) {
   const across = x * Math.cos(angle) - z * Math.sin(angle);
   return along >= 0 && along <= fallLength && Math.abs(across) < fallHalfWidth;
 }
-export const safe = (p: Point) => distance(p, origin) < 24;
+export const safe = (p: Point) => nearer(p, origin, 24);
 export const edgeX = 154,
   edgeZ = 112;
 export const stones = [pt(-14, 46), pt(-57, 28), pt(-65, -33), pt(45, 36), pt(53, -33), pt(8, -64), pt(86, 14)];
@@ -104,7 +109,7 @@ export function constrain(p: Point, area: Area, winter: boolean, iceOpen = true)
       p.z = p.z < -15 ? -21 : -9;
   } else
     for (const rock of stones) {
-      if (distance(p, rock) < 2.1) Object.assign(p, offset(rock, toward(rock, p), 2.1));
+      if (nearer(p, rock, 2.1)) Object.assign(p, offset(rock, toward(rock, p), 2.1));
     }
 }
 export function move(p: Point, dx: number, dz: number, step: number, area: Area, winter: boolean, iceOpen = true) {
