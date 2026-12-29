@@ -673,7 +673,7 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
     <main lang="vi">
       <div className="stage world-stage" ref={host} />
       <div
-        className="ui world"
+        className="ui world field"
         data-preview={frame?.areaPreview}
         data-large={frame?.areaPreview && large}
         data-touch={touch}
