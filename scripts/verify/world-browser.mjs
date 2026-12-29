@@ -36,11 +36,13 @@ export async function launch({
   provider,
   /** Of the page. The server then takes the one after it. Without one, both take what is free. */
   port: chosen = named(),
+  /** A database that already holds something. It is dropped at the end like one of its own. */
+  database,
 } = {}) {
   const webImage = process.env.HK_WORLD_WEB_IMAGE;
   const image = webImage ? process.env.HK_WORLD_IMAGE : undefined;
   if (webImage) assert(image && !serverBundle, 'Pass both images and use an uninstrumented browser test');
-  const db = await temporaryDatabase({ withServer: !!image });
+  const db = database ?? (await temporaryDatabase({ withServer: !!image }));
   let web, server, browser, nginx;
   const issues = [];
   const stop = async () => {

@@ -279,6 +279,32 @@ So các ải đã thắng, cấp trên hơn cấp ngay dưới nhiều nhất 9,
 
 Khi cho máy đấu bỏ lỡ ba phần mười số lần đỡ mà không biết né, Thường còn thắng khoảng một nửa, Cực gần như thua hết: đó là chỗ cần tay nghề. Người thật chưa thử. Chạy lại lệnh trên khi đổi số trong `hunts.ts` hoặc `huntRoom.ts`, thêm `--worn=ember,twin` để đo cặp mạnh nhất và `--miss=0.3 --novice` để xem người mới.
 
+<a id="rift"></a>
+### Khe nứt 60 giây
+
+Cờ `rift` mở khe nứt ngoài bãi, cho ai đang ở đó, không cửa và không cần tổ đội. Luật nằm ở [rift.ts](../../src/world/rift.ts). Mười phút một lần, máy chủ rút một bãi đang có người tự tay đánh. Trong 60 giây quái ở đó đứng lên lại sau 1,5 giây, và mỗi con ngã làm đầy một thanh. Thanh đầy thì mọi người có công trong thanh đó nhận thưởng ngay vào túi, rồi thanh hiện phần kế tiếp.
+
+| Thanh | 1 | 2 | 3 | 4 | 5 | Cả khe |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Quái cho một người | 8 | 10 | 12 | 14 | 16 | 60 |
+| Quái cho bốn người | 25 | 31 | 37 | 43 | 50 | 186 |
+| Thưởng mỗi người | 4 tu vi | 2 tro | 6 tu vi | 3 tro | 8 tu vi | 18 tu vi, 5 tro |
+
+Mỗi người thêm vào làm thanh dài thêm 70%, tới bốn người. Con quái chỉ có mặt vì khe nứt thì không trả gì riêng. Quái có sẵn trong bãi vẫn trả như thường. Tự săn không gọi khe nứt, không tới đó và không được gì.
+
+**Đã đo** ngày 30/12/2026 bằng `node scripts/verify/world-balance.mjs --rifts`: 20 chuyến, mỗi chuyến 20 phút với hai khe nứt, không phải 60 chuyến như bảng gốc. Số trong bảng là trung bình tu vi mỗi giờ.
+
+| | Rừng, không có | Rừng, có | Chuông, không có | Chuông, có | Chuông hơn Rừng |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Một mình | 941 | 1.004 (+6,7%) | 1.007 | 1.017 (+1,0%) | 7,1% → 1,3% |
+| Tổ hai | 871 | 926 (+6,4%) | 911 | 936 (+2,7%) | 4,6% → 1,0% |
+| Tổ bốn | 712 | 764 (+7,3%) | 786 | 823 (+4,6%) | 10,4% → 7,7% |
+| Kiếm tu | 936 | 992 (+5,9%) | 968 | 983 (+1,5%) | 3,4% → −0,9% |
+| Võ phu | 992 | 1.021 (+2,9%) | 994 | 1.053 (+5,9%) | 0,2% → 3,1% |
+| Trận sư | 989 | 1.017 (+2,8%) | 959 | 1.011 (+5,3%) | −3,0% → −0,6% |
+
+Giới hạn đặt ra là thêm nhiều nhất 10%. Người mới tới võ cảnh II sau 1.660 giây thay vì 1.679 ở đường Rừng, 1.760 thay vì 1.764 ở đường Chuông. Máy đấu đỡ đúng mọi đòn và làm đầy cả năm thanh trong 50 giây khi đi một mình, 59 giây khi có bốn người. Người thật sẽ được ít hơn và chưa thử. Khi thanh chỉ dài thêm 45% mỗi người, tổ bốn ở đường Rừng được thêm 13,8%, nên số đó đã tăng lên 70%.
+
 <a id="automated"></a>
 ## 4. Tự săn có ích cho người bận
 

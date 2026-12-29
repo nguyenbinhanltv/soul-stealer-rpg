@@ -28,7 +28,7 @@ export const prizes: readonly { xp?: number; ash?: number }[] = [{ xp: 4 }, { as
 /** How many foes each of them takes from one fighter alone. */
 const alone = [8, 10, 12, 14, 16];
 /** Every further fighter makes it so much longer, up to as many as the places of a camp can feed. */
-const each = 0.45,
+const each = 0.7,
   most = 4;
 export const needed = (step: number, people: number) => Math.round(alone[step] * (1 + each * (Math.min(most, Math.max(1, people)) - 1)));
 /** Of the eight places that a crowd opens anyway, so many stand open. Nobody alone has to take all of them on. */
