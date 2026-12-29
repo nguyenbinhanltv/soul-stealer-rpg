@@ -8,9 +8,10 @@ import { inWords } from '../notices';
 import { ControlList } from '../parts/ControlList';
 import { remember } from '../remember';
 import { PracticeResult } from '../screens/Sandbox';
-import { useHud, type GameCommands } from '../store';
+import { useHud, type GameCommands, type HudState } from '../store';
 import type { Place } from './place';
 import { RunLine } from './RunLine';
+import { wants } from './saves/sides';
 import { Ways, type WayOut } from './Ways';
 
 /** Only the build with the open world has the other two modes, and of the arena the lobby speaks only where the server has opened it. */
@@ -31,6 +32,10 @@ function useAgain(game: GameCommands): WayOut {
   return { name: t('run.restart'), text: t(race ? 'pages.raceText' : practice ? 'pages.practiceText' : 'pages.restartText'), go: () => game.again() };
 }
 
+const SAVES = { offer: 'saves.toOffer', choose: 'saves.toChoose', full: 'saves.toFull', away: 'saves.toAway', held: 'saves.toHeld', kept: 'saves.toKept' } as const;
+/** How the saves of this browser stand to the account, in one line, or nothing as long as there is none. */
+const savesOf = (tower: HudState['tower']) => (tower.state === 'off' ? null : SAVES[wants(tower) ?? tower.state]);
+
 /** Where it goes from here. Whatever ends the run says so. */
 function Acts({ game, place }: { game: GameCommands; place: Place }) {
   const t = useT('tower');
@@ -38,6 +43,7 @@ function Acts({ game, place }: { game: GameCommands; place: Place }) {
   const duel = useHud((s) => s.duel);
   const rush = useHud((s) => s.rush);
   const again = useAgain(game);
+  const saves = useHud((s) => savesOf(s.tower));
   /** The lobby opens on the mode that he has asked for. */
   const change = (mode: ModeId) => () => {
     remember('mode', mode);
@@ -49,6 +55,7 @@ function Acts({ game, place }: { game: GameCommands; place: Place }) {
         { name: t('common.settings'), text: t('pages.settingsText'), go: () => game.openSettings() },
         waits && { name: t('controls.paint'), text: t('pages.paintText'), go: () => game.openPicture() },
         waits && again,
+        saves && { name: t('saves.title'), text: t(saves), go: () => game.openPage('saves') },
         { name: t('title.sandbox'), text: t('lobby.sandboxText'), go: () => game.openPage('practice') },
         ran && duel !== null && !rush && { name: t('run.toBook'), text: t('pages.bookText'), go: () => game.leaveDuel() },
         ran && { name: t('pages.toLobby'), text: t('pages.titleText'), go: () => game.toTitle() },

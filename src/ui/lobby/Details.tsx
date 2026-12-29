@@ -1,16 +1,20 @@
 /** What belongs to the mode that is chosen: what he sets out with, where he stands, or why there is no way in. */
 import type { ReactNode, Ref } from 'react';
 import { marksIn, openWith } from '../../engine/arms';
+import { accountTower } from '../../flags';
 import { ARMS } from '../../game/config';
 import type { Say } from '../../i18n';
 import { useT } from '../../i18n/useT';
 import type { Session, Traveler } from '../../net/account';
 import { Button } from '../parts/Button';
+import { Belongings } from '../parts/Carried';
 import { SeasonSwitch } from '../parts/Choice';
 import { Meter } from '../parts/Meter';
 import { tap } from '../parts/tap';
 import { useHud, type GameCommands } from '../store';
+import type { Call } from '../WorldEntry';
 import { stageOf, type Door, type Known, type Stage } from './doors';
+import { LAST_REALM, realmName } from './realm';
 
 /** The one button that goes on. The lobby keeps hold of it, for the key that presses it from anywhere. */
 type Primary = Ref<HTMLButtonElement>;
@@ -60,19 +64,11 @@ export function TowerDetails({ game, primary, hint, start, daily }: { game: Game
   );
 }
 
-const REALMS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
-const STAGES = [1, 2, 3] as const;
-export const realmName = (t: Say, { rank, phase, waiting, final }: Stage) => {
-  const realm = t(`glossary.martial${REALMS[rank]}`);
-  if (final) return realm;
-  return t('lobby.stageOf', { realm, stage: t(waiting ? 'lobby.complete' : `lobby.stage${STAGES[phase]}`) });
-};
-
 /** What comes after the stage he is at. The last realm has none, and there he gathers marks. */
 function Next({ t, at }: { t: Say; at: Stage }) {
   const { rank, phase, waiting, final, remaining } = at;
   const further = phase < 2 ? { rank, phase: phase + 1 } : { rank: rank + 1, phase: 0 };
-  const name = waiting ? t('glossary.breakthrough') : final ? t('lobby.merit') : realmName(t, { ...at, ...further, final: further.rank === REALMS.length - 1 });
+  const name = waiting ? t('glossary.breakthrough') : final ? t('lobby.merit') : realmName(t, { ...at, ...further, final: further.rank === LAST_REALM });
   return (
     <div>
       <p className="lobby__label">{t('lobby.next')}</p>
@@ -105,8 +101,10 @@ function Standing({ t, who }: { t: Say; who: Traveler }) {
 
 /** What can be done about the way in, by whoever draws the lobby. */
 export interface Ways {
-  /** Straight in, with the character of this browser. */
-  go(): void;
+  /** Straight in, with the character of this browser. In the arena it can ask a friend at once. */
+  go(call?: Call): void;
+  /** To the friends who can be asked, where there is an arena to meet them in. */
+  invite?(): void;
   make(): void;
   signIn(): void;
   link(): void;
@@ -146,7 +144,7 @@ function toldAt(t: Say, door: Door, arena: boolean, session: Session | undefined
       };
     case 'sign':
       return {
-        text: t(arena ? 'lobby.arenaSignText' : 'lobby.guestText'),
+        text: t(arena ? 'lobby.arenaSignText' : accountTower ? 'lobby.guestJoinText' : 'lobby.guestText'),
         main: [t('lobby.signIn', { provider }), ways.signIn],
         // A character without an account is of no use in the arena.
         others: [[t('lobby.code'), () => ways.entry(true)], ...(arena ? [] : [[t('lobby.asGuest'), ways.make] satisfies Way])],
@@ -166,7 +164,8 @@ function toldAt(t: Say, door: Door, arena: boolean, session: Session | undefined
     case 'open':
       return {
         text: arena ? t('lobby.arenaText') : fighter ? <Standing t={t} who={fighter} /> : t('lobby.goesOn', { name: name ?? '' }),
-        main: [enter, ways.go],
+        main: [enter, () => ways.go()],
+        others: arena && ways.invite ? [[t('lobby.invite'), ways.invite]] : undefined,
       };
   }
 }
@@ -189,6 +188,7 @@ interface OnlineProps {
 export function OnlineDetails({ door, known, arena = false, left, ways, busy, about, message, primary, hint }: OnlineProps) {
   const t = useT('tower');
   const { text, note, main, others = [] } = toldAt(t, door, arena, known.session, left, ways);
+  const who = known.session?.fighter;
   // Only a way that leads on is taken by the key.
   const leads = door === 'open' || door === 'make' || door === 'asking';
   const unreached = door === 'away' || door === 'closed';
@@ -200,6 +200,7 @@ export function OnlineDetails({ door, known, arena = false, left, ways, busy, ab
         {typeof text === 'string' ? <p>{text}</p> : text}
         {note && <p className="lobby__note">{note}</p>}
       </div>
+      {accountTower && door === 'open' && who?.carried && <Belongings t={t} who={who} />}
       <div className="lobby__acts" role="group">
         <Button ref={primary} primary sending={busy} hint={leads ? hint : undefined} onClick={main[1]}>
           {main[0]}

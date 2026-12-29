@@ -32,6 +32,7 @@ import { atDock, ToDock } from './parts/Dock';
 import { Opening } from './parts/Opening';
 import { tap } from './parts/tap';
 import type { AdventureProps } from './WorldAdventure';
+import { Lend } from './WorldLend';
 import { BooksReport, ParcelCase } from './WorldParcel';
 export function useHall(send: AdventureProps['send'], available = true) {
   useEffect(() => {
@@ -553,6 +554,7 @@ export function WorldCommunity({ hero: h, hall: v, frame, send, self, track, bus
             <>
               <p>Chỉ đồng đội thấy vị trí từ xa. Chặn ngắt lời mời và rời nhóm chung.</p>
               <Button disabled={busy} onClick={() => safe('quiet')}>{s.quiet ? 'Mở lời mời' : 'Đóng lời mời'}</Button>
+              <Lend hero={h} toggle={() => safe('shade')} busy={busy} />
               {s.blocks.map((p) => (
                 <Button key={p.id} disabled={busy} onClick={() => safe('unblock:' + p.id)}>
                   Bỏ chặn {p.name}

@@ -47,6 +47,8 @@ export default area({
   makeText: 'Choose a class, give your character a name, and step ashore at Bến Đèn.',
   haveOne: 'I have a character',
   guestText: `Your ${names.world} character lives on the server. What you have in the Tower stays on this device.`,
+  /** The same where the Tower can hang on the account. */
+  guestJoinText: `Your ${names.world} character lives on the server. What you have in the Tower can go onto the account too. You see both sides first.`,
   signIn: 'Sign in with {provider}',
   code: 'Use a recovery code',
   asGuest: 'Play without an account',
@@ -59,6 +61,14 @@ export default area({
   arenaLinkText: 'Only a character with an account may fight here. Sign in once, and {name} is yours on every device.',
   enterArena: 'Enter the Arena',
   make: 'Make a character',
+  invite: 'Invite a friend',
+  inviteOne: 'Invite',
+  evenNote: 'both use standard stats',
+  inviteText: 'Pick somebody. You wait in the Arena, and they get your challenge.',
+  askingFriends: 'Looking who is online…',
+  /** A party ends soon after somebody leaves the world, so only the guild is promised here. */
+  noMates: 'Guild mates show up here while they are in the Open World or the Arena.',
+  friendsAway: 'Cannot see who is online. Trying again.',
 
   // When there is no way in
   retryIn: { one: 'Cannot reach the server. Trying again in {n} second.', other: 'Cannot reach the server. Trying again in {n} seconds.' },

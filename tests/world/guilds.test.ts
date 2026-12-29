@@ -830,6 +830,14 @@ it('names the guild of somebody nearby who takes invitations, and tells no more 
   act('b', 'safe:quiet');
   expect(mates('a')).toEqual([]);
 });
+it('lends the name of a fighter to their shadow only when they say so', () => {
+  const { act, friends } = setup();
+  expect(friends('a').shade).toBeUndefined();
+  act('a', 'safe:shade');
+  expect(friends('a').shade).toBe(true);
+  act('a', 'safe:shade');
+  expect(friends('a')).not.toHaveProperty('shade');
+});
 it('calls a guild mate into the party from the list, for members only', () => {
   const { act, create, people, friends } = setup(),
     g = create();

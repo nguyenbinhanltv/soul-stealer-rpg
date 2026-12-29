@@ -1,10 +1,13 @@
 /** Who he is in this run: his rank, what his strength has come to, his blessings and who serves him. */
 import { marksIn } from '../../engine/arms';
 import { FAMILIES, KINDS } from '../../engine/souls';
+import { accountTower } from '../../flags';
 import { ARMS, BLESSINGS, BOND, BONDS, GUARD, MAX_TIER, OATH, OATHS } from '../../game/config';
 import { bondOf, twinOf } from '../../game/bonds';
 import { useT } from '../../i18n/useT';
 import { clock, countIn, glossOf, pointed, rankAt, rankIn, roman, times } from '../format';
+import { useSession } from '../lobby/useSession';
+import { Character } from '../parts/Carried';
 import { Emblem } from '../parts/Emblem';
 import { Meter } from '../parts/Meter';
 import { meaningOf, PAGES } from '../screens/pages';
@@ -196,7 +199,23 @@ function Lasting() {
   );
 }
 
+/** Whom he plays in the open world. It is only shown here: in the tower everybody has the same strength. */
+function Elsewhere() {
+  const t = useT('tower');
+  const { fighter } = useSession(accountTower).known.session ?? {};
+  return fighter?.carried ? <Character t={t} who={fighter} /> : null;
+}
+
 export function CharacterPage({ place }: { place: Place }) {
+  return (
+    <>
+      <OfTheTower place={place} />
+      {accountTower && <Elsewhere />}
+    </>
+  );
+}
+
+function OfTheTower({ place }: { place: Place }) {
   if (place === 'title') return <Lasting />;
   return (
     <>

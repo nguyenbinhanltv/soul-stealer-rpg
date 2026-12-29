@@ -3,7 +3,7 @@ import { WebSocketServer } from 'ws';
 import { callingOf } from '../../src/world/callings';
 import { spokenTo } from '../../src/world/journey';
 import { known } from '../../src/world/protocol';
-import { accountName, readCode, same, settling, summary, taken, type Holder } from './accounts';
+import { accountName, carried, readCode, same, settling, summary, taken, type Holder } from './accounts';
 import type { Purpose, SignIn } from './identity';
 import { RuleError } from '../../src/world/rules';
 import type { WorldGame } from './game';
@@ -178,6 +178,12 @@ export function answer({
         if (!journal) return reply({}, 401);
         return reply({ ...journal, provider: signIn.label, account: own(await holding(cookie(req))) });
       }
+      // Whom one could ask for a match, for a page that is not in the world yet.
+      if (req.method === 'GET' && req.url === '/world/friends') {
+        const a = cookie(req) && (await reads.run(() => store.lookup(cookie(req))));
+        if (!a || a.leaving) return reply({}, 401);
+        return reply(game.known(a));
+      }
       if (tower && req.method === 'GET') return reply(...(await reads.run(() => answerTower({ store, game, receipts }, cookie(req)))));
       if (!tower && req.url !== '/world/session') return reply({}, 404);
       if (req.method === 'GET') {
@@ -240,7 +246,7 @@ export function answer({
           leaving: (a && a.leaving) || undefined,
           linked: a ? a.hero.linked : undefined,
           account: own(me),
-          fighter: store.accounts && a ? summary(a.hero, a.place) : undefined,
+          fighter: store.accounts && a ? { ...summary(a.hero, a.place), carried: store.tower ? carried(a.hero) : undefined } : undefined,
           closed: !ready || undefined,
         });
       }
