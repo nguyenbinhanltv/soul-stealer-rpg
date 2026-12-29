@@ -125,6 +125,9 @@ export class WorldSeals {
     return ring;
   }
 
+  /** What the region says of one of her skills, by its stage. None of them is there yet. */
+  act(_e: Effect, _now: number, _share: number) {}
+
   /** Two strokes and a stamp, and the two shapes of the last. */
   strike(e: Effect, now: number, share: number) {
     if (!e.to) return;

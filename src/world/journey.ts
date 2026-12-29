@@ -49,6 +49,9 @@ export const features = [
   'hunts',
   'skills',
   'falls',
+  'skills_sword',
+  'skills_fist',
+  'skills_seal',
 ] as const;
 export type Feature = (typeof features)[number];
 /** 'arts' alone is all three of its parts, and one of the parts brings 'arts' with it. */

@@ -179,6 +179,31 @@ export const FORMS: Record<CutForm, FormSpec> = {
   rise: { range: 2.8, halfAngle: 1.05, halfWidth: 0, damage: 1.5, push: 1.6, stagger: 0, stride: 0 },
 };
 
+/**
+ * Xuyên Vân as a skill of its own: the same thrust at its full length, with him behind it. It is played in whole ticks, and the open
+ * world has it from here as well.
+ */
+export const THRUST = {
+  name: 'Xuyên Vân',
+  meaning: 'Through the clouds',
+  /** Seconds until he leaves, from when on it hurts, until he is there, from when on a dash ends it, and all of it. */
+  leaves: 8 * TICK,
+  bites: 10 * TICK,
+  arrives: 15 * TICK,
+  frees: 18 * TICK,
+  lasts: 31 * TICK,
+  /** Seconds until he can do it again. */
+  rests: 5.5,
+  /** Metres he goes, and half the width of the line. Beyond `cone`, in radians, nobody draws him off the way he steers. */
+  length: 4.6,
+  halfWidth: 0.55,
+  cone: 0.7,
+  /** Times the damage of a first slash. */
+  damage: 1.4,
+  push: 2.4,
+  stagger: 0.25,
+} as const;
+
 /** Trùng Lãng: whoever is struck hard enough flies across the water and takes others along. */
 export const TRUNG_LANG = { name: 'Trùng Lãng', meaning: 'Wave upon wave', rule: 'Whoever you send flying knocks over the next' } as const;
 

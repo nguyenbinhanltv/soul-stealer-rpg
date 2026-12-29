@@ -178,7 +178,7 @@ it('says a refusal as an alert and an answer as a status', () => {
 
 it('starts the page of the party with those who are in it', () => {
   const { hero, self } = scene();
-  const mate = { ...self, name: 'Bình', max: 120, area: 'shore' as const, goal: 'forge' };
+  const mate = { ...self, name: 'Bình', max: 120, area: 'shore' as const, goal: 'forge', craft: undefined };
   const page = html(
     h(
       Party,

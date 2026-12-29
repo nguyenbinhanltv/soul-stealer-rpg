@@ -16,8 +16,9 @@ import { useFocusWhen, useKeyboardInset, useLinger, useMediaQuery } from './hook
 import { Dial } from './parts/Dial';
 import { Icon } from './parts/icons';
 import { LordBar } from './parts/LordBar';
-import { BLOWS, Commands, Companions, Compass, Countdown, Readout, Refusal, Watch } from './WorldHub';
-import { injury, incoming, skillsShown, targets, type Injury } from './worldHud';
+import { BLOWS, Commands, Companions, Compass, Countdown, face, Readout, Refusal, Watch } from './WorldHub';
+import { looks } from './crafts';
+import { craftOf, injury, incoming, skillsShown, targets, type Injury } from './worldHud';
 import { Training, type Study } from './WorldTraining';
 import { LOW_HEALTH } from './hud/Vitals';
 import { ActionHint, Button, KeyHint } from './parts/Button';
@@ -539,7 +540,8 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
   const elsewhere = typeof blocked === 'string' ? blocked.includes('tab') : listed(blocked)[0].code === 'gate.otherTab';
   const v = useWords(hero),
     calling = self?.calling ?? 'sword';
-  const [blow, cast] = BLOWS[calling];
+  const [blow] = BLOWS[calling];
+  const craft = frame && craftOf(frame);
   const martial = hero && profile(hero);
   const atStone = frame?.area === 'shore' && self && distance(self, places.shrine) < 8;
   const gate = !hunt && frame?.area === 'shore' && self && distance(self, places.gate) < 25;
@@ -919,6 +921,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
                 invite={hero.journey?.wallet?.deal ? 'Trao tay' : team?.invite || friends?.from ? 'Có lời mời' : undefined}
                 mute={game.mute}
                 refused={refused}
+                actors={actors}
                 act={(k) => {
                   if (k === 'mute') hot.current(k);
                   else if (k === 'help' || k === 'forge' || k === 'party' || k === 'map') panel(k);
@@ -1188,7 +1191,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
             {!modal && touch && (
               <div className="touch" key={String(portrait)}>
                 <Stick input={game.input} />
-                <div className="touch__buttons" data-slots={flags.keys || undefined} role="group" aria-label="Tác chiến">
+                <div className="touch__buttons" data-slots={flags.keys || undefined} data-named={!!craft || undefined} role="group" aria-label="Tác chiến">
                   <Refusal frame={frame} self={self} touch refused={refused} />
                   {!trying && !flags.keys && (
                     <TouchButton icon={apart ? 'party' : 'map'} className="thumb--formation" onPress={() => panel('map')}>
@@ -1203,20 +1206,30 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
                   >
                     {v('Chém')}
                   </TouchButton>
-                  {skillsShown(frame, self, true).map(({ slot, rest, ready }) => (
-                    <SkillButton
-                      key={slot}
-                      input={game.input}
-                      slot={slot}
-                      icon={cast}
-                      glyph={<Icon name={cast} brushed />}
-                      className="thumb--volley"
-                      ready={ready}
-                      crest={<Countdown ticks={rest} />}
-                    >
-                      {v('Phi kiếm')}
-                    </SkillButton>
-                  ))}
+                  {skillsShown(frame, self, true, actors).map(({ slot, id, rest, lacks, ready, lit }) => {
+                    const { icon, label } = face(id, calling, craft, t, v, 'short'),
+                      Rings = craft && looks[calling].gauges?.[slot];
+                    return (
+                      <SkillButton
+                        key={slot}
+                        input={game.input}
+                        slot={slot}
+                        icon={icon}
+                        glyph={<Icon name={icon} brushed />}
+                        className={'thumb--volley' + (lit ? ' thumb--lit' : '')}
+                        ready={ready}
+                        lacks={!!lacks}
+                        crest={
+                          <>
+                            {Rings && <Rings craft={craft} />}
+                            <Countdown ticks={rest} />
+                          </>
+                        }
+                      >
+                        {label}
+                      </SkillButton>
+                    );
+                  })}
                   <TouchButton
                     icon="dash"
                     glyph={<Icon name="dash" brushed />}

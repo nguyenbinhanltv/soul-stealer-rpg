@@ -2,6 +2,7 @@
 import { Color, MathUtils, Vector3 } from 'three';
 import { MADA, PLAYER } from '../../game/config';
 import { isPassing } from '../../game/issen';
+import { isPiercing } from '../../game/thrust';
 import type { CutForm, PlayerState, SimState } from '../../game/types';
 import { flags } from '../../flags';
 import type { PlayerAnchors, RenderContext, SceneSystem } from '../contracts';
@@ -63,7 +64,7 @@ const STRIDES: Partial<Record<CutForm, number>> = { thrust: 0.6, whirl: 0.56 };
 
 /** What the legs do for themselves, or with a torso that would leave them running. */
 function legsFor({ action, home, combo, drawn, form, actionTime, actionDuration }: Readonly<PlayerState>): Clip | null {
-  if (home && (action === 'dash' || action === 'ride')) return action;
+  if (action === 'thrust' || (home && (action === 'dash' || action === 'ride'))) return action;
   return action === 'slash' && combo === 2 && !drawn && actionTime < actionDuration * (STRIDES[form] ?? 0) ? THIRDS[form] : null;
 }
 
@@ -173,7 +174,7 @@ export function createPlayer(ctx: RenderContext, shape: Shape): SceneSystem {
       if (!bearing && flags.clips && assets.has?.('bearing')) learn();
       if (bearing) {
         const busy = sim.phase !== 'playing' || (player.action !== 'idle' && player.action !== 'run') || lift.aloft;
-        const fights = sim.phase === 'playing' && ['slash', 'cast', 'guard', 'parry', 'issen', 'hurt'].includes(player.action);
+        const fights = sim.phase === 'playing' && ['slash', 'cast', 'guard', 'parry', 'issen', 'thrust', 'hurt'].includes(player.action);
         bearing.update(dt, { busy, fights, foe: foe(sim), safe: sim.phase !== 'playing', speed: Math.hypot(player.vx, player.vz) });
         facing = bearing.face(dt, facing, player.facing);
       } else facing = dampAngle(facing, player.facing, TURN, dt);
@@ -192,7 +193,7 @@ export function createPlayer(ctx: RenderContext, shape: Shape): SceneSystem {
       for (const { to, bone } of sockets) to.setFromMatrixPosition(bone.matrixWorld);
       show += ((sim.phase === 'title' ? 1 : 0) - show) * (1 - Math.exp(-3 * dt));
       outfit.update(dt, facing, show);
-      ghosts.update(dt, player.action === 'dash' || isPassing(player), at);
+      ghosts.update(dt, player.action === 'dash' || isPassing(player) || isPiercing(player), at);
 
       flash = Math.max(0, flash - dt * 5);
       blink = player.invulnLeft > 0 ? Math.max(0, blink - dt) : 0;

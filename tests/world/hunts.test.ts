@@ -40,6 +40,7 @@ import { doors, realms } from '../../src/world/progression';
 import { HZ, key, neutral, type Frame, type Input } from '../../src/world/protocol';
 import { covers } from '../../src/world/runs';
 import { constrain, distance, offset, origin, toward, type Point } from '../../src/world/shore';
+import { stance } from '../../src/world/stances';
 import { stock } from '../../src/world/workshop';
 import { isolated } from './isolated';
 import { detailOf, textOf } from '../../src/world/say';
@@ -121,6 +122,27 @@ it('has nobody but the lord of a hunt throw anybody down: the same fist of a bru
   };
   expect(struck(play(0, number, 1, (room) => room.view().phase === 'fight').room)).toEqual([false, 'hurt']);
   expect(struck(play(0, number, 1, (room) => room.view().step === lordStage && room.view().phase === 'fight').room)).toEqual([true, 'fall']);
+});
+it('leaves its lord open for as long as elsewhere, though the rest between two blows is shorter', () => {
+  const number = first(2, (plan) => plan.lord === 'stone'),
+    { room, z, people } = play(2, number, 1, (r) => r.view().step === lordStage && r.view().phase === 'fight'),
+    [p] = people,
+    m = [...z.mobs.values()].find((x) => room.chief(x))!;
+  expect(manners[2].rest).toBeLessThan(stance.open.lord);
+  p.auto = false;
+  Object.assign(p, { hp: p.max, face: 0, lastSlash: -1000, free: -1000, immune: 0 });
+  Object.assign(m, offset(p, 0, 2), { hp: m.max, target: p.id, warn: z.t + 4, radius: 3.5, face: Math.PI });
+  // One guard more, and it gives way.
+  z.stances.wear(m, stance.whole.lord - 1, true, z.t);
+  const step = (keys: number) => {
+    for (const other of z.mobs.values()) if (other !== m) Object.assign(other, { next: Infinity, warn: 0 });
+    p.lastInput = z.t;
+    p.input = { ...neutral(), keys };
+    z.step();
+  };
+  for (let i = 0; i < 4; i++) step(i ? 0 : key.slash);
+  expect([p.anim, z.stances.open(m, z.t)]).toEqual(['parry_1', stance.open.lord]);
+  for (const over = z.t + stance.open.lord; z.t < over; step(0)) expect(m.warn, String(over - z.t)).toBe(0);
 });
 it('leads through four places in a row that can be reached on foot, with the turn before the third', () => {
   for (const area of ['shore', 'lake'] as const)
@@ -208,9 +230,10 @@ it('strikes again sooner in a higher grade', () => {
       warned = new Map<string, number>();
     play(grade, first(grade, (p) => p.turn === 'seals'), 1, ({ zone: z }) => {
       for (const m of z.mobs.values()) {
-        // The tick after its blow, and not after one that was stopped by a flying blade.
-        if (!m.warn && warned.get(m.id) === z.t - 1) pauses.add(m.next - z.t);
+        // The tick after its blow, and not after one that was stopped by a flying blade or that cost it its stance: see the lord above.
+        if (!m.warn && warned.get(m.id) === z.t - 1 && !z.stances.open(m, z.t)) pauses.add(m.next - z.t);
         if (m.warn) warned.set(m.id, m.warn);
+        else if (warned.get(m.id)! > z.t) warned.delete(m.id);
       }
       return z.t > 40 * HZ;
     });

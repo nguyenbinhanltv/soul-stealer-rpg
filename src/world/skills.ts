@@ -1,10 +1,14 @@
 /** The four slots in the open world: which skill of a calling stands in each, and what keeps it from being used. */
 import { SLOTS, type Slot } from '../slots';
 import type { Calling } from './callings';
+import { lackOf, turnOf, type Needs, type Own, type Reason, type Seen } from './crafts/craft';
 import { frameData, second, type Live, type Move } from './moves';
 import { key, slotKeys, type Frame, type Input, type Pose } from './protocol';
 
+export type { Reason } from './crafts/craft';
 export type Skill = { id: string; slot: Slot; move: Live };
+/** What he has of his calling's own, on the server or on his page. Without it he has only the one skill that everybody starts with. */
+type Craft = Own | Seen;
 
 function listed(calling: Calling): readonly Skill[] {
   const moves = Object.entries<Move>(frameData[calling]);
@@ -12,21 +16,31 @@ function listed(calling: Calling): readonly Skill[] {
     moves.filter(([, { button, planned }]) => button === slot && !planned).map(([id, move]) => ({ id, slot, move: move as Live })),
   );
 }
-const skills: Record<Calling, readonly Skill[]> = { sword: listed('sword'), fist: listed('fist'), seal: listed('seal') };
-/** Those that are in the game, in the order of their keys. */
-export const skillsOf = (calling: Calling = 'sword') => skills[calling];
-export const skillIn = (calling: Calling | undefined, slot: Slot) => skillsOf(calling).find((skill) => skill.slot === slot);
+const whole: Record<Calling, readonly Skill[]> = { sword: listed('sword'), fist: listed('fist'), seal: listed('seal') };
+const first = (calling: Calling) => whole[calling].filter(({ move }) => move === second[calling]);
+const alone: Record<Calling, readonly Skill[]> = { sword: first('sword'), fist: first('fist'), seal: first('seal') };
+/** Those that he has, in the order of their keys. */
+export const skillsOf = (calling: Calling = 'sword', craft?: Craft) => (craft ? whole : alone)[calling];
+/** The one that a press of this slot would use now. */
+export function skillIn(calling: Calling = 'sword', slot: Slot, craft?: Craft) {
+  const here = skillsOf(calling, craft).filter((skill) => skill.slot === slot),
+    turn = here.length > 1 && craft ? turnOf(calling, slot, craft) : undefined;
+  return here.find(({ id }) => id === turn) ?? here[0];
+}
 
-const filled = (calling: Calling): readonly Slot[] => [...new Set(skills[calling].map(({ slot }) => slot))];
-const slots: Record<Calling, readonly Slot[]> = { sword: filled('sword'), fist: filled('fist'), seal: filled('seal') };
+const filled = (skills: readonly Skill[]): readonly Slot[] => [...new Set(skills.map(({ slot }) => slot))];
+const slots = {
+  whole: { sword: filled(whole.sword), fist: filled(whole.fist), seal: filled(whole.seal) },
+  alone: { sword: filled(alone.sword), fist: filled(alone.fist), seal: filled(alone.seal) },
+};
 /** The slots that are not empty. */
-export const slotsOf = (calling: Calling = 'sword') => slots[calling];
+export const slotsOf = (calling: Calling = 'sword', craft?: Craft) => (craft ? slots.whole : slots.alone)[calling];
 
 /** Where the skill stands that every calling has had from the start. Whoever knows only one button means this one. */
 export const homeOf = (calling: Calling = 'sword') => second[calling].button!;
 /** The slot that these keys ask for, unless it is empty. Of two at once the first one counts. */
-export const pressed = (keys: number, calling?: Calling) =>
-  slotsOf(calling).find((slot) => keys & slotKeys[slot]) ?? (keys & key.cast ? homeOf(calling) : undefined);
+export const pressed = (keys: number, calling?: Calling, craft?: Craft) =>
+  slotsOf(calling, craft).find((slot) => keys & slotKeys[slot]) ?? (keys & key.cast ? homeOf(calling) : undefined);
 /** The same input for a server that knows of one skill only. */
 export const single = ({ x, z, keys }: Input): Input => {
   const old = key.slash | key.dash | key.cast | key.auto;
@@ -37,7 +51,6 @@ export const single = ({ x, z, keys }: Input): Input => {
 export const restOf = (f: Pick<Frame, 'cast' | 'rests'>, { calling }: Pick<Pose, 'calling'>, slot: Slot) =>
   f.rests ? (f.rests[slot] ?? 0) : slot === homeOf(calling) ? f.cast : 0;
 
-export type Reason = 'rest' | 'far' | NonNullable<Move['needs']>;
 /** Those that go to an enemy and cannot leave without one. */
 const aimed: ReadonlySet<string> = new Set(['cast', 'rush']);
 /**
@@ -46,10 +59,13 @@ const aimed: ReadonlySet<string> = new Set(['cast', 'rush']);
  */
 export function refusal(
   { id, move }: { id: string; move: Pick<Move, 'needs' | 'buffer' | 'cooldown'> },
-  has: { rest: number; foe: boolean; circle: boolean },
+  has: { rest: number; foe: boolean; circle: boolean } & Needs,
+  calling: Calling = 'sword',
 ): Reason | undefined {
   if (has.rest > 0) return has.rest > move.buffer && has.rest < move.cooldown - move.buffer ? 'rest' : undefined;
   if (move.needs === 'circle' && !has.circle) return 'circle';
+  const lacks = lackOf(calling, id, has);
+  if (lacks) return lacks;
   return aimed.has(id) && !has.foe ? 'far' : undefined;
 }
 /** How long the page says so, in ticks. */

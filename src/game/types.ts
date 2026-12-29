@@ -27,6 +27,8 @@ export type FormationId = 'peacock' | 'bell' | 'geese';
 /** One tick of player intent. Move axes are world-space and at most length 1. */
 export interface PlayerInput {
   preciseDash?: boolean;
+  /** True only on the tick the key went down. Xuyên Vân: he goes after the point of his sword. */
+  thrust?: boolean;
   moveX: number;
   moveZ: number;
   /** Held. Only used while auto-slash is off. */
@@ -51,8 +53,8 @@ export interface PlayerInput {
   toggleAuto: boolean;
 }
 
-/** `ride`: he stands on one of his blades. `issen`: One Flash, a dash through somebody who reels. `myriad`: he calls the ten thousand swords. */
-export type PlayerAction = 'idle' | 'run' | 'sheathe' | 'dash' | 'ride' | 'issen' | 'myriad' | 'slash' | 'guard' | 'parry' | 'bear' | 'cast' | 'point' | 'recall' | 'hurt' | 'dead';
+/** `ride`: he stands on one of his blades. `issen`: One Flash, a dash through somebody who reels. `thrust`: Xuyên Vân. `myriad`: he calls the ten thousand swords. */
+export type PlayerAction = 'idle' | 'run' | 'sheathe' | 'dash' | 'ride' | 'issen' | 'thrust' | 'myriad' | 'slash' | 'guard' | 'parry' | 'bear' | 'cast' | 'point' | 'recall' | 'hurt' | 'dead';
 
 /**
  * Lasting gifts, one of three at a time.
@@ -132,6 +134,8 @@ export interface PlayerState {
   drawn: boolean;
   dashCooldownLeft: number;
   dashCooldown: number;
+  /** Seconds until he can do Xuyên Vân again. */
+  thrustLeft: number;
   /** Seconds of invulnerability left, from dashing or from having just been hit. */
   invulnLeft: number;
   /** The water ghost that has him by the legs, or 0. */
@@ -1118,7 +1122,7 @@ export interface SimState {
   stats: RunStats;
 }
 
-export type DamageSource = 'katana' | 'hurl' | 'turned' | 'parry' | 'issen' | 'ride' | 'crane' | BladeArchetype | 'recall' | 'cleave' | 'wheel' | 'bell' | 'crescent' | 'core' | 'gale' | 'thunder' | 'levin' | 'sky' | 'moon' | 'heaven' | 'peaks' | 'guard' | 'myriad' | 'bamboo' | 'army' | 'ice' | 'wind';
+export type DamageSource = 'katana' | 'thrust' | 'hurl' | 'turned' | 'parry' | 'issen' | 'ride' | 'crane' | BladeArchetype | 'recall' | 'cleave' | 'wheel' | 'bell' | 'crescent' | 'core' | 'gale' | 'thunder' | 'levin' | 'sky' | 'moon' | 'heaven' | 'peaks' | 'guard' | 'myriad' | 'bamboo' | 'army' | 'ice' | 'wind';
 
 /** Things that happened during a tick. Views react to them; state alone must stay sufficient to draw. */
 export type GameEvent =
@@ -1208,6 +1212,10 @@ export type GameEvent =
   | { type: 'issen'; x: number; z: number; toX: number; toZ: number; dirX: number; dirZ: number; enemyIds: number[] }
   /** His sword is back in its sheath and the cut tells, on this many. */
   | { type: 'issenLand'; x: number; z: number; dirX: number; dirZ: number; count: number }
+  /** Xuyên Vân: he draws the sword back, leaves along this unit vector, and has gone from the one point to the other through so many. */
+  | { type: 'thrust'; x: number; z: number; dirX: number; dirZ: number }
+  | { type: 'thrustLeave'; x: number; z: number; dirX: number; dirZ: number }
+  | { type: 'thrustArrive'; fromX: number; fromZ: number; x: number; z: number; dirX: number; dirZ: number; count: number }
   /** His sword intent is full. */
   | { type: 'intentReady' }
   /** He raises his hand; the swords come out of the water; they become one over there; and it comes down. */

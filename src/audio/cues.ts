@@ -116,7 +116,7 @@ export function cueFor(event: GameEvent, unseen = false): Cue | null {
       if (event.source === 'parry') return { sound: 'boom', rate: 2, gain: 0.5, x: event.x };
       if (event.source === 'issen') return { sound: 'crescent', rate: 0.8, gain: 1.1, x: event.x };
       if (event.crit) return { sound: 'crit', x: event.x };
-      return event.source === 'pierce' ? { sound: 'pierce', x: event.x } : { sound: 'cut', gain: event.source === 'katana' ? 1 : event.source === 'wheel' || event.source === 'myriad' ? 0.5 : 0.75, x: event.x };
+      return event.source === 'pierce' ? { sound: 'pierce', x: event.x } : { sound: 'cut', gain: event.source === 'katana' || event.source === 'thrust' ? 1 : event.source === 'wheel' || event.source === 'myriad' ? 0.5 : 0.75, x: event.x };
     case 'counter':
       return { ...COUNTER_CUES[event.family][event.climax ? 1 : 0], x: event.x };
     case 'kill': {
@@ -291,6 +291,11 @@ export function cueFor(event: GameEvent, unseen = false): Cue | null {
       return { sound: 'catch', rate: event.guards ? 1.35 : 1.1, gain: event.guards ? 0.9 : 0.5, x: event.x };
     case 'issen':
       return { sound: 'heavySlash', rate: 1.6, gain: 1.1, x: event.x };
+    // A breath drawn in, and the point of the sword.
+    case 'thrust':
+      return { sound: 'recall', rate: 2.6, gain: 0.35, x: event.x };
+    case 'thrustLeave':
+      return { sound: 'pierce', rate: 0.72, x: event.x };
     // The lords who serve him are heard before they strike: stone wakes, a breath of ink, the call of the dragon, a field of bones that gets up, and nine fires that are lit.
     case 'guardRise':
       return { ...RISES[event.kind], x: event.x };

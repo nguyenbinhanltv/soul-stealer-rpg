@@ -19,6 +19,7 @@ export default area({
   dashTouch: 'Dash',
   ride: 'Ride a blade: hold on to the dash',
   rideTouch: 'Hold Dash',
+  thrust: 'Xuyên Vân (cloud piercer): thrust through everyone in a line',
   volley: 'Throw and recall blades',
   volleyTouch: 'Volley',
   mark: 'Mark a foe for every blade: hold on to the volley',

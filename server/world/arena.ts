@@ -225,14 +225,18 @@ export class Arena implements Runtime {
     const z = (g.hall = new Zone('lake', 'hall', this.boot.areaPreview));
     z.mobs.clear();
     z.t = this.t;
-    g.body = Object.assign(z.join(g.id, g.hero, ringCenter), { session: g.session, latency: g.latency, auto: g.auto });
+    // Here everybody has only the first skill of his calling, also while he waits.
+    g.body = Object.assign(z.join(g.id, g.hero, ringCenter), { craft: undefined, session: g.session, latency: g.latency, auto: g.auto });
     g.interest.clear();
   }
   private update(g: Guest, hero: Hero) {
     if (g.hero.version > hero.version || (g.hero.version === hero.version && g.hero.linked === hero.linked)) return;
     g.hero = hero;
     // Whoever is fighting goes on with what they came with.
-    if (!g.room) equip(g.p, hero);
+    if (!g.room) {
+      equip(g.p, hero);
+      g.p.craft = undefined;
+    }
     this.stirred = true;
   }
   private remove(id: string) {
