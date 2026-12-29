@@ -10,6 +10,7 @@ import { Icon } from '../parts/icons';
 import { Lords } from '../parts/Lords';
 import { Meter } from '../parts/Meter';
 import { hold, tap } from '../parts/tap';
+import { flags } from '../../flags';
 import { useHud, type GameCommands } from '../store';
 import type { TouchInput } from '../touch/TouchControls';
 import { dashOf, VOLLEYS } from './Arsenal';
@@ -27,6 +28,12 @@ export function Rings() {
 export function VolleyRest() {
   const t = useT('tower');
   return <Cool seconds={useHud((s) => s.volleyRest)} says={(seconds) => t('fight.rests', { seconds })} writes={(left) => pointed(t, String(left))} />;
+}
+
+/** The time until he can go through them again. */
+export function ThrustRest() {
+  const t = useT('tower');
+  return <Cool seconds={useHud((s) => s.thrustRest)} says={(seconds) => t('fight.rests', { seconds })} writes={(left) => pointed(t, String(left))} />;
 }
 
 /** The same for whoever cannot see the rings. */
@@ -96,6 +103,20 @@ function Dash({ input }: { input: TouchInput }) {
   );
 }
 
+function Thrust({ input }: { input: TouchInput }) {
+  const t = useT('tower');
+  return (
+    <Hex
+      label={t('keys.thrust')}
+      {...hold(() => input.press('thrust'))}
+      icon={<Icon name="pierce" brushed />}
+      hint={<ActionHint action="q" />}
+      ready={useHud((s) => s.thrust >= 1)}
+      cool={<ThrustRest />}
+    />
+  );
+}
+
 function Volley({ input }: { input: TouchInput }) {
   const t = useT('tower');
   const phase = useHud((s) => s.volley);
@@ -145,6 +166,7 @@ export function Keys({ input }: { input: TouchInput }) {
     <nav className="hub-keys" aria-label={t('fight.actions')}>
       <Slash input={input} />
       <Dash input={input} />
+      {flags.keys && <Thrust input={input} />}
       <Volley input={input} />
       <Wheel input={input} />
     </nav>

@@ -18,7 +18,7 @@ import { archive, blankMastery, journal, train, type Entry } from './history';
 import { rehearse, PracticeStats, type Practice } from './practice';
 import { Soundscape, type SoundLevel } from '../audio/Soundscape';
 import type { RunResult, Span } from '../../server/protocol';
-import { BIOME_ORDER, BLESSING_ORDER, CRESCENT, DUEL, GROVE, isBoss, isBossWave, isLord, OFFER, PARRY, TICK } from '../game/config';
+import { BIOME_ORDER, BLESSING_ORDER, CRESCENT, DUEL, GROVE, isBoss, isBossWave, isLord, OFFER, PARRY, THRUST, TICK } from '../game/config';
 import { bondOf, isBonded, wakenedBy } from '../game/bonds';
 import { isDaily } from '../game/daily';
 import { bellRested } from '../game/formation';
@@ -97,7 +97,7 @@ const PICTURE = { longest: 2560, pixels: 3.7e6 };
 const FLINCH = 0.2;
 /** What only tells how the fight stands. */
 const NOT_PAINTED = ['vfx.bars', 'vfx.numbers', 'vfx.lockon', 'vfx.pointing', 'vfx.beyond'];
-const IDLE: PlayerInput = { moveX: 0, moveZ: 0, slash: false, dash: false, dashHeld: false, volley: false, volleyHeld: false, wheel: false, myriad: false, formation: false, cycleTarget: false, toggleAuto: false };
+const IDLE: PlayerInput = { moveX: 0, moveZ: 0, slash: false, dash: false, dashHeld: false, volley: false, volleyHeld: false, wheel: false, myriad: false, formation: false, cycleTarget: false, toggleAuto: false, thrust: false };
 
 /** The old one if nothing in it has changed, so that nobody is told for nothing. */
 const keep = <T extends object>(old: T | null, next: T): T => (old && (Object.keys(next) as (keyof T)[]).every((key) => Object.is(old[key], next[key])) ? old : next);
@@ -1915,6 +1915,8 @@ export class GameApp implements GameCommands {
       calls: intent.ready && !myriad.active,
       autoSlash: player.autoSlash,
       dash: player.dashCooldown > 0 ? 1 - player.dashCooldownLeft / player.dashCooldown : 1,
+      thrust: 1 - player.thrustLeft / THRUST.rests,
+      thrustRest: secondsLeft(player.thrustLeft),
       issen,
       last: issen && last,
       lords: current.lords.length === guard.lords.length ? current.lords : [...guard.lords],

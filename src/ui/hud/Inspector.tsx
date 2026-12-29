@@ -1,4 +1,5 @@
 /** What a frame costs, pass by pass, and what goes on in the fight. For whoever works on the game. */
+import { THRUST } from '../../game/config';
 import type { DamageSource } from '../../game/types';
 import { memoryNote } from '../../render/gpuMemory';
 import type { PassCost, PassName } from '../../render/meter';
@@ -26,7 +27,7 @@ const SOURCES: Record<DamageSource, string> = {
   parry: 'Answering blade',
   turned: 'Turned fire',
   hurl: 'Foes sent flying',
-  thrust: 'Xuyên Vân',
+  thrust: THRUST.name,
   issen: 'Nhất Thiểm',
   ride: 'Riding',
   crane: 'Crane',

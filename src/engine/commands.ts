@@ -53,8 +53,8 @@ export const commandsIn = (ground: Ground): Command[] => COMMANDS.filter((comman
 /** Where he fights, which of the four slots have a skill there, and as what he fights and where the skill stands that he has had from
  * the start, once that is known. */
 export type Hand = { ground: Ground; slots: readonly Slot[]; calling?: Calling; home?: Slot };
-/** The tower has the blades on E and their wheel on R. */
-export const TOWER: Hand = { ground: 'tower', slots: ['e', 'r'] };
+/** The tower has Xuyên Vân on Q, the blades on E and their wheel on R. */
+export const TOWER: Hand = { ground: 'tower', slots: ['q', 'e', 'r'] };
 /** Before anybody has a calling. */
 export const WORLD: Hand = { ground: 'world', slots: ['e'] };
 /** The slot of the one skill every calling has had so far, on the second button. */
@@ -215,8 +215,8 @@ export function choose(chosen: Chosen, hand: Hand, command: Command, code: strin
     if (!layout[command]) return before;
     const { swapped: other } = move(layout, command, code);
     if (here) swapped = other;
-    // A slot that is empty there takes no key away from what can be used.
-    else if (other && empty(command, there)) return before;
+    // A slot that is empty there takes no key away from what can be used, nor one of these two from the skill he has always had.
+    else if (other && (empty(command, there) || (HOMES.includes(command) && other === secondOf(there)))) return before;
     // An empty slot makes way without a note of it. For another calling it may hold the skill whose old key he has kept.
     const silent = other && chosen.keys.volley && !before[other] && HOMES.includes(other) && other !== secondOf(there);
     return { ...before, [command]: code, ...(other && !silent && { [other]: layout[command] }) };

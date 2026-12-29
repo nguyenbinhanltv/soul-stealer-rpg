@@ -8,7 +8,7 @@ import { looks } from './crafts';
 import { padName } from './parts/PadKey';
 import { hud } from './store';
 
-const TOWER: Partial<Record<Command, PlainKey>> = { e: 'keys.volley', r: 'keys.wheel', book: 'hub.arts', map: 'hub.map' };
+const TOWER: Partial<Record<Command, PlainKey>> = { q: 'keys.thrust', e: 'keys.volley', r: 'keys.wheel', book: 'hub.arts', map: 'hub.map' };
 const WORLD: Partial<Record<Command, PlainKey>> = {
   interact: 'keys.formationWorld',
   map: 'keys.wheelWorld',

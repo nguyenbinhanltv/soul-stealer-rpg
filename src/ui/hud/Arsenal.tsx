@@ -1,6 +1,7 @@
 /** The blade fan, with dash and volley readiness on either side. */
 import type { CSSProperties } from 'react';
 import type { Asked } from '../../engine/commands';
+import { flags } from '../../flags';
 import { BLADES, FORMATIONS, MAX_BLADES, MAX_TIER, MYRIAD, RELICS } from '../../game/config';
 import type { BladePhase, VolleyState } from '../../game/types';
 import type { PlainKey } from '../../i18n';
@@ -167,6 +168,11 @@ function Volley() {
   return <Ability label={t(VOLLEYS[phase])} action="e" ready={ready} className="ability--volley" />;
 }
 
+/** Behind the switch that gives it a key. */
+function Thrust() {
+  return <Ability label={useT('tower')('fight.thrust')} action="q" ready={useHud((s) => s.thrust)} className="ability--thrust" />;
+}
+
 /** Shows up over the fan for as long as fervor could turn the wheel. */
 function WheelPrompt() {
   const t = useT('tower');
@@ -205,6 +211,7 @@ export function Arsenal({ game, touch }: ArsenalProps) {
       {!touch && <Lords />}
       <Fan game={game} touch={touch} />
       {!touch && <Volley />}
+      {!touch && flags.keys && <Thrust />}
       {!touch && <WheelPrompt />}
       <CallPrompt game={game} touch={touch} />
     </section>

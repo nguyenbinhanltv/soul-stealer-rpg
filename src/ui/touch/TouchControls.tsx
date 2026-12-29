@@ -6,7 +6,7 @@ import { WHEEL } from '../../game/config';
 import { useT } from '../../i18n/useT';
 import type { Slot } from '../../slots';
 import { VOLLEYS } from '../hud/Arsenal';
-import { Rings, VolleyRest } from '../hud/Keys';
+import { Rings, ThrustRest, VolleyRest } from '../hud/Keys';
 import { Icon, type IconName } from '../parts/icons';
 import { Lords } from '../parts/Lords';
 import { hold } from '../parts/tap';
@@ -116,6 +116,16 @@ function DashButton({ input }: { input: TouchInput }) {
   );
 }
 
+/** Only the layout with a place for four skills has room for it. */
+function ThrustButton({ input }: { input: TouchInput }) {
+  const t = useT('tower');
+  return (
+    <TouchButton slot="q" icon="pierce" glyph={glyph('pierce')} crest={flags.hub && <ThrustRest />} className="thumb--thrust" ready={useHud((s) => s.thrust)} onPress={() => input.press('thrust')}>
+      {t('fight.thrust')}
+    </TouchButton>
+  );
+}
+
 /** Held on to, it marks a foe for every blade. */
 function VolleyButton({ input }: { input: TouchInput }) {
   const t = useT('tower');
@@ -168,6 +178,7 @@ export function TouchControls({ input }: { input: TouchInput }) {
         <WheelButton input={input} />
         <SlashButton input={input} />
         <VolleyButton input={input} />
+        {flags.keys && <ThrustButton input={input} />}
         <DashButton input={input} />
       </div>
     </div>
