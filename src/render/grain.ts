@@ -5,6 +5,7 @@
  */
 import { ShaderChunk, type WebGLProgramParametersWithUniforms } from 'three';
 import { rewrite } from './actors/patch';
+import { KEPT_SHADOW_GLSL, OTHER_SHADOW_GLSL } from './keptShadow';
 import { SKY_LIGHT_GLSL } from './season';
 
 /** A `bank` is rock and earth in one body, told apart by the colours that it is painted with. */
@@ -18,6 +19,7 @@ export const grainOf = (template: { name: string }): Grain | undefined => GRAIN[
 const PARS = /* glsl */ `
 uniform float uFine; // 0 or 1: whether there is time for the finest layer
 ${SKY_LIGHT_GLSL}
+${KEPT_SHADOW_GLSL}
 #if defined(ST_EARTH) || defined(ST_BANK)
 #define ST_SOIL
 float stDamp = 0.0;
@@ -143,13 +145,19 @@ const SNOW: readonly (readonly [string, string])[] = [
 ];
 
 const HEMISPHERE = 'irradiance += getHemisphereLightIrradiance( hemisphereLights[ i ], geometryNormal );';
+/** The sun is the only light of its kind. What the set takes from it lies in a map that is kept. */
+const SUN = 'getDirectionalLightInfo( directionalLight, directLight );';
+const SHADED = `${SUN}\n\t\tdirectLight.color *= receiveShadow ? keptShadow( vStWorld, stNormal, OTHER_SHADOW ) : 1.0;`;
 
 /** Goes over a shader that stylize() has patched. */
 export function dress(shader: WebGLProgramParametersWithUniforms) {
   const change = (from: string, to: string) => rewrite(shader, 'fragmentShader', from, to);
-  if (!ShaderChunk.lights_fragment_begin.includes(HEMISPHERE)) throw new Error("grain: three's hemisphere light has changed");
+  for (const line of [HEMISPHERE, SUN]) if (!ShaderChunk.lights_fragment_begin.includes(line)) throw new Error(`grain: three's lights no longer say "${line}"`);
   change('uniform float uStLamp;', `uniform float uStLamp;\n${PARS}`);
-  change('#include <lights_fragment_begin>', ShaderChunk.lights_fragment_begin.replace(HEMISPHERE, 'irradiance += skyLight( stNormal );'));
+  change(
+    '#include <lights_fragment_begin>',
+    OTHER_SHADOW_GLSL + ShaderChunk.lights_fragment_begin.replace(HEMISPHERE, 'irradiance += skyLight( stNormal );').replace(SUN, SHADED),
+  );
   change('#ifdef ST_DETAIL\n{', `${SURFACE}\n#if defined(ST_DETAIL) && !defined(ST_GRAIN)\n{`);
   change('stLit *= min(1.0, ST_LIT_LIMIT', `${SHEEN}\nstLit *= min(1.0, ST_LIT_LIMIT`);
   for (const [plain, combed] of SNOW) change(plain, combed);

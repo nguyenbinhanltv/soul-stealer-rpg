@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Governor, QUALITY, settingsFor, stepsOf } from '../src/render/quality';
+import { freeStepsOf, Governor, QUALITY, settingsFor, stepsOf } from '../src/render/quality';
 
 type State = Pick<Governor, 'scale' | 'given'>;
 
@@ -38,6 +38,15 @@ describe('a quality level', () => {
     }
     expect(stepsOf('high')).toBe(2);
     expect(stepsOf('low')).toBe(0);
+  });
+
+  it('gives the scenery dark corners on high alone and a shadow that is kept everywhere, and lets go of the corners before all else', () => {
+    expect(settingsFor('high', 1, 0, true)).toEqual({ ...QUALITY.high, corners: true, kept: true });
+    expect(settingsFor('high', 1, 1, true)).toEqual({ ...QUALITY.high, corners: false, kept: true });
+    for (const given of [1, 2]) expect(settingsFor('high', 1, given + 1, true)).toEqual({ ...settingsFor('high', 1, given, false), corners: false, kept: true });
+    for (const level of ['medium', 'low'] as const) expect(settingsFor(level, 1, 0, true)).toEqual({ ...QUALITY[level], corners: false, kept: true });
+    expect([stepsOf('high', true), stepsOf('medium', true), stepsOf('low', true)]).toEqual([3, 2, 0]);
+    expect([freeStepsOf('high', true), freeStepsOf('medium', true), freeStepsOf('high', false)]).toEqual([1, 0, 0]);
   });
 });
 
@@ -112,6 +121,21 @@ describe('the governor', () => {
       play(governor, 45, () => 1 / 30, calm);
       expect(governor).toMatchObject({ scale: 1, given: 0 });
     }
+  });
+
+  it('takes a step that is free in the middle of a fight, before the resolution, and gives it back only when it is quiet', () => {
+    const governor = new Governor(3, 1);
+    const frame = ({ scale, given }: State) => Math.max(1 / 60, (given ? 0.9 : 1) * 0.026 * scale * scale);
+    const fight = play(governor, 20, frame);
+    expect(fight[0]).toEqual({ scale: 1, given: 1 });
+    expect(fight.every(({ given }) => given === 1)).toBe(true);
+    expect(governor.scale).toBeLessThan(1);
+    play(governor, 120, () => 1 / 120);
+    expect(governor).toMatchObject({ scale: 1, given: 1 });
+    play(governor, 200, () => 1 / 120, true);
+    expect(governor.given).toBe(0);
+    governor.reset(3, 1);
+    expect(play(governor, 5, () => 1 / 30)[0]).toEqual({ scale: 1, given: 1 });
   });
 
   it('begins anew with another level', () => {

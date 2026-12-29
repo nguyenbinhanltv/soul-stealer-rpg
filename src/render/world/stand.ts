@@ -1,5 +1,6 @@
 import { Box3, Color, DirectionalLight, Frustum, Matrix4, Vector3, type InstancedMesh, type Scene } from 'three';
 import { drawPlainly } from '../farShape';
+import { LAYER_KEPT } from '../keptShadow';
 
 /** For stands that know a simpler shape: how much of the index of each mesh that needs, and the metres from the eye at which it is there. */
 export interface Plainer {
@@ -41,7 +42,7 @@ export function cullStands(scene: Scene, meshes: InstancedMesh[], plainer?: Plai
     let casters = total;
     /** Metres to the first of those in view. */
     let nearest = 0;
-    mesh.onBeforeShadow = () => { mesh.count = casters; };
+    mesh.onBeforeShadow = (_renderer, _object, _camera, light) => { mesh.count = light.layers.isEnabled(LAYER_KEPT) ? total : casters; };
     mesh.onAfterShadow = () => { mesh.count = total; };
     mesh.onBeforeRender = () => { mesh.count = count; };
     mesh.onAfterRender = () => { mesh.count = total; };

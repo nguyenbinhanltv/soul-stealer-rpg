@@ -93,6 +93,7 @@ export function createGreatBell(ctx: RenderContext): SceneSystem {
   const rack = assets.parts('bell', 'bell_rack').filter((part) => !env.air || !grainOf(part.material as MeshStandardMaterial)).map((part) => {
     const mesh = show(new Mesh(part.geometry, styled(part, 0.6)), true);
     mesh.name = 'bell_rack';
+    env.kept?.hold(mesh);
     mesh.updateMatrix();
     mesh.matrixAutoUpdate = false;
     return mesh;

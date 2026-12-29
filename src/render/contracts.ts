@@ -45,6 +45,10 @@ export interface QualitySettings {
   bloom: boolean;
   /** Multiplier for particle counts. */
   particles: number;
+  /** Less light gets into corners, see occlusion.ts. Only the scenery has it. */
+  corners?: boolean;
+  /** The shadow of the set is drawn once and kept, see keptShadow.ts. Only the scenery has it. */
+  kept?: boolean;
 }
 
 export type AssetName =

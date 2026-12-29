@@ -1,7 +1,8 @@
 /** Key light with a shadow map that follows the ronin, sky fill, and fog. */
-import { DirectionalLight, FogExp2, HemisphereLight, Object3D, Vector3 } from 'three';
+import { DirectionalLight, FogExp2, HemisphereLight, Object3D } from 'three';
 import { LAYER_REFLECT, type RenderContext, type SceneSystem } from '../contracts';
 import { Haze } from '../haze';
+import { lookAlong } from '../keptShadow';
 import { shadowTarget } from '../targets';
 
 const REACH = 15;
@@ -39,9 +40,13 @@ export function createLights(ctx: RenderContext): SceneSystem {
   scene.fog = fog;
   scene.add(key, target, fill);
 
-  const right = new Vector3();
-  const up = new Vector3();
-  const focus = new Vector3();
+  // All of the set stands around the middle of the pond.
+  const { kept } = env;
+  let turned = env.turning;
+  let water = env.uniforms.uWaterLevel.value;
+  const keep = () => kept?.setLevel(ctx.quality.kept ? ctx.quality.level : null);
+  kept?.watch(ctx.renderer, scene);
+  keep();
 
   return {
     name: 'lights',
@@ -62,21 +67,23 @@ export function createLights(ctx: RenderContext): SceneSystem {
       fog.density = palette.fogDensity * Math.min(1, HAZE_DISTANCE / ctx.camera.position.distanceTo(anchors.root));
       if (fog instanceof Haze) fog.mist = env.season!.mist;
 
-      // Move the shadow frustum in whole texels, so edges do not crawl as it follows.
-      const direction = palette.keyDirection;
-      right.set(0, 1, 0).cross(direction).normalize();
-      up.copy(direction).cross(right);
-      const texel = (REACH * 2) / key.shadow.mapSize.x;
-      const snap = (v: number) => Math.round(v / texel) * texel;
       const { x, z } = anchors.root;
-      focus.set(0, 0, 0);
-      focus.addScaledVector(right, snap(right.x * x + right.z * z));
-      focus.addScaledVector(up, snap(up.x * x + up.z * z));
-      focus.addScaledVector(direction, direction.x * x + direction.z * z);
-      target.position.copy(focus);
-      key.position.copy(focus).addScaledVector(direction, DISTANCE);
+      lookAlong(key, x, z, palette.keyDirection, DISTANCE);
+      if (!kept) return;
+      // Leaves and flowers change places with the season, and what floats goes up and down with the water.
+      const level = env.uniforms.uWaterLevel.value;
+      if (env.turning || turned || Math.abs(level - water) > 0.01) {
+        kept.change();
+        water = level;
+      }
+      turned = env.turning;
+      kept.aim(0, 0, palette.keyDirection);
+    },
+    onContextRestored() {
+      kept?.watch(ctx.renderer, scene);
     },
     setQuality(quality) {
+      keep();
       if (key.shadow.mapSize.x === quality.shadowSize) return;
       key.shadow.map?.dispose();
       mapped(quality.shadowSize);
