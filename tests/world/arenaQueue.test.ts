@@ -3,6 +3,7 @@ import { expect, it, vi } from 'vitest';
 import { shadowId, shadowOf } from '../../server/world/shadow';
 import type { Hero } from '../../src/world/build';
 import { newFriends } from '../../src/world/community';
+import { features } from '../../src/world/journey';
 import { HZ, key } from '../../src/world/protocol';
 import { distance } from '../../src/world/shore';
 import { ringCenter, rival, searching } from '../../src/world/versus';
@@ -239,6 +240,26 @@ it('goes on waiting while every room is taken', () =>
     expect(c.view!.match).toMatchObject({ sides: [{ id: 'c' }, { id: 'a' }] });
   }));
 
+it.each([true, false])('has the rules for falls in every round and against shadows, as whoever fights knows them (%s)', (known) =>
+  arenaTest({ rooms: 2 }, async (w) => {
+    const flags = known ? features : features.filter((f) => f !== 'falls');
+    for (const id of ['a', 'b', 'c']) w.heroes.set(id, fighter(id, flags));
+    const [a, b, c] = inside(w, 'a', 'b', 'c'),
+      rules = (id: string) => (w.parts.arena!.match(id) as unknown as { falls: boolean }).falls;
+    await w.step(4);
+    await c.act('vs:shade:slash:new');
+    await a.act('vs:invite:slash:b');
+    await b.act('vs:accept:slash:a');
+    await seconds(w, 0.5);
+    expect([rules('a'), rules('c')]).toEqual([known, known]);
+    await warmed(w, a, b);
+    const first = w.parts.arena!.match('a');
+    await falls(w, 'b');
+    await fights(w, 'a');
+    expect(w.parts.arena!.match('a')).not.toBe(first);
+    expect(rules('a')).toBe(known);
+  }),
+);
 it('keeps half of the rooms for two who want each other, however many fight shadows', () =>
   arenaTest({}, async (w) => {
     const [a, b, c, d] = inside(w, 'a', 'b', 'c', 'd');

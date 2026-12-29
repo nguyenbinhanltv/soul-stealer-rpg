@@ -27,6 +27,7 @@ import { Haze } from './haze';
 import { seasonAt } from './season';
 import { HAZE_DISTANCE } from './world/lights';
 import type { Settings } from '../engine/settings';
+import { flags } from '../flags';
 import { aimedFrom } from '../world/hub';
 import { signs } from '../world/signs';
 import { Warnings, bearing } from '../world/warnings';
@@ -53,12 +54,14 @@ import {
   offset,
   origin,
   places,
+  safe,
   toward,
   trees,
   underBamboo,
   type Point,
 } from '../world/shore';
 import type { LoadedAssets } from './assets';
+import type { AssetName } from './contracts';
 import { Glide } from './glide';
 import { radial, Shore } from './shore';
 
@@ -151,7 +154,8 @@ export class WorldView {
   private readonly predicted = this.motion.position;
   private lastArea = '';
   private readonly closed = new AbortController();
-  private readonly calledAt: Partial<Record<Figure, number>> = {};
+  private foes: Pose[] = [];
+  private readonly calledAt: Partial<Record<AssetName, number>> = {};
   /** When somebody was last about who is drawn with them. */
   private readonly metAt = new Map<Figure, number>();
   private readonly hands = [new T.Vector3(), new T.Vector3()] as const;
@@ -229,7 +233,7 @@ export class WorldView {
   ) {
     try {
       const small = assets.setSmall(settings.quality === 'low');
-      await assets.loadLate(signal, (f) => progress(f * 0.92), ['gate', 'brute', 'ferry', 'warden']);
+      await assets.loadLate(signal, (f) => progress(f * 0.92), ['gate', 'brute', 'ferry', 'warden', ...(flags.clips ? (['bearing'] as const) : [])]);
       await small;
       signal.throwIfAborted();
       return new WorldView(host, assets, settings);
@@ -344,11 +348,14 @@ export class WorldView {
   private call(a: Pose) {
     const figure = figures[a.calling ?? 'sword'];
     if (figure === 'ronin') return;
+    this.metAt.set(figure, performance.now());
+    this.fetch(figure);
+  }
+  private fetch(name: AssetName) {
     const now = performance.now();
-    this.metAt.set(figure, now);
-    if (this.assets.has(figure) || now - (this.calledAt[figure] ?? -Infinity) < 15000) return;
-    this.calledAt[figure] = now;
-    this.assets.loadLate(this.closed.signal, undefined, [figure]).catch(() => {});
+    if (this.assets.has(name) || now - (this.calledAt[name] ?? -Infinity) < 15000) return;
+    this.calledAt[name] = now;
+    this.assets.loadLate(this.closed.signal, undefined, [name]).catch(() => {});
   }
   /** Lets go of the models of callings that nobody here has had for a while. Whoever comes with one is drawn as the ronin
    * until it is back, as at the first time. */
@@ -448,6 +455,7 @@ export class WorldView {
         goes: own && link.frame ? this.motion.goes(link.frame, stick) : undefined,
         preview: own && a !== v.target,
         riding: !!animals?.[1],
+        ...(flags.clips && a.kind === 'ronin' && { ...this.mood(a, link), stick: own ? Math.hypot(stick.x, stick.z) : undefined }),
       },
     );
     // Bare feet leave dust and wind behind them. The other two leave ghosts, see WorldActor.
@@ -479,6 +487,14 @@ export class WorldView {
       warned: this.threats.covers(goal, 1.2),
     });
     if (hoof) this.effects.hoof(root.position, v.actor.body.model.rotation.y, hoof, !!this.map?.winter);
+  }
+  /** Whether somebody has a reason to be ready for a fight. In a match everybody has. */
+  private mood(a: Pose, { frame, staged }: WorldLink) {
+    if (staged) return {};
+    if (frame?.duel) return { foe: 0 };
+    let foe = Infinity;
+    for (const other of this.foes) foe = Math.min(foe, distance(a, other));
+    return { foe, safe: frame?.area === 'shore' && !frame.run && safe(a) };
   }
   /** Whether he is on the other side of a match. The region only says so of what somebody does. */
   private rival(frame: Frame | undefined, { id }: Pose) {
@@ -868,6 +884,9 @@ export class WorldView {
       }
     }
     this.cast.relics ||= !!link.hero && enabled(link.hero, 'relics');
+    if (link.hero && enabled(link.hero, 'falls')) this.fetch('bearing');
+    if (this.cast.learned()) for (const { actor } of this.actors.values()) actor.learn();
+    if (flags.clips) this.foes = [...link.actors.values()].filter((a) => a.hp > 0 && a.kind !== 'ronin' && a.kind !== 'dummy');
     for (const a of link.actors.values()) {
       if (distance(p, a) > 40) continue;
       this.call(a);

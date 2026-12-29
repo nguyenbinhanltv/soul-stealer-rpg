@@ -15,7 +15,11 @@ export const DEFAULTS = {
   footwork: false,
   /** Light from the sky of the season, mist on the ground, and stone, wood, earth and snow that are drawn as such. */
   scenery: false,
-  /** Võ phu and Trận sư guard, dash, call, fall and greet in ways of their own. Without it they do these as the ronin does. */
+  /**
+   * Võ phu and Trận sư guard, dash, call, die and greet in ways of their own. Without it they do these as the ronin does.
+   * All three stand ready near a foe, walk, sprint and turn on the spot, the ronin in the Tower as well, for which the page
+   * fetches bearing.glb. Being thrown down and shaken is not behind it: that is seen wherever the server has `falls`.
+   */
   clips: false,
   /** Q, E, R and F are the four skills in every mode, and the open world has keys of its own for its pages. It belongs with
    * the feature `skills` of the server, so that nobody has to change his habits twice. */

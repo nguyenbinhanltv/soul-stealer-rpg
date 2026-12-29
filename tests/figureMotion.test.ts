@@ -4,10 +4,10 @@ import { Quaternion, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { boneOf } from '../src/render/actors/clips';
 import { FigureMotion, kitOf, type Act } from '../src/render/actors/figureMotion';
-import { COMING, CORE, manners, tower, type Manner, type State } from '../src/render/actors/manners';
+import { BEARING, CORE, manners, tower, type Manner, type State } from '../src/render/actors/manners';
 import { Motion } from '../src/render/actors/motion';
 import { RoninMotion } from '../src/render/actors/roninMotion';
-import { FIGHTERS, poses, rigOf, type Rig } from './figures';
+import { FIGHTERS, learnedRigOf, poses, rigOf, type Rig } from './figures';
 
 const contract = JSON.parse(readFileSync('scripts/assets/contract.json', 'utf8'));
 const still: Act = { clip: 'idle', legs: null, progress: 0, duration: 0.4, steady: true, again: false, vx: 0, vz: 0, gait: 'run', gaze: 0 };
@@ -54,19 +54,35 @@ describe('the bones that all fighters share', () => {
   });
 });
 
-it('shows something else for these until their clips are made', async () => {
+it('shows something else for these until their clips have come', async () => {
   const borrowed: Record<string, string[]> = {};
   for (const id of FIGHTERS) {
     const figure = moved(await rigOf(id), manners[id]);
     const states = Object.keys(manners[id].states) as State[];
-    expect(states, id).toEqual(expect.arrayContaining([...COMING]));
+    expect(states, id).toEqual(expect.arrayContaining([...BEARING]));
     for (const state of states) expect(figure.has(figure.shown(state)), id + ' ' + state).toBe(true);
     borrowed[id] = states.filter((state) => !figure.has(state)).map((state) => state + ' as ' + figure.shown(state));
     // What nobody has heard of does no harm.
     expect(figure.shown('quake')).toBe('idle');
   }
   const coming = ['stance as idle', 'walk as run', 'sprint as run', 'turn_l as idle', 'turn_r as idle', 'fall as hurt', 'get_up as idle', 'stagger as hurt'];
-  expect(borrowed).toEqual({ ronin: [...coming, 'rush as thrust', 'inscribe as cast'], vophu: coming, transu: coming });
+  expect(borrowed).toEqual({ ronin: [...coming, 'rush as thrust', 'inscribe as cast'], vophu: [], transu: [] });
+  const learned = moved(await learnedRigOf('ronin'), manners.ronin);
+  for (const state of BEARING) expect(learned.shown(state)).toBe(state);
+});
+
+it('learns more clips while he is moving, and nothing of it is seen until he shows one of them', async () => {
+  const [plain, late, learned] = [await rigOf('ronin'), await rigOf('ronin'), await learnedRigOf('ronin')];
+  const [one, other] = [moved(plain, tower), moved(late, tower)];
+  const run: Act = { ...still, clip: 'run', vz: 6.4 };
+  for (let i = 0; i < 60; i++) {
+    if (i === 30) other.learn(kitOf(learned.model, learned.clips, tower));
+    for (const figure of [one, other]) figure.update(1 / 60, run, 0, 6.4 / 60);
+    if (i !== 30) expect(apart(arm(plain), arm(late)), 'picture ' + i).toBeLessThan(1e-4);
+  }
+  for (let i = 0; i < 40; i++) other.update(1 / 60, { ...still, clip: 'stance' }, 0, 0);
+  for (let i = 0; i < 40; i++) one.update(1 / 60, still, 0, 0);
+  expect(apart(arm(plain), arm(late))).toBeGreaterThan(0.3);
 });
 
 it('takes as long over a change as the pair of states asks for', async () => {

@@ -1,11 +1,13 @@
 /**
  * Puts the ronin of the game together: the figure from the workshop (see figure.py),
- * the sockets the game looks for, what sways on him, and his thirty clips.
+ * the sockets the game looks for, what sways on him, and his thirty clips. The eight of bearing.mjs come in a file of
+ * their own, because the first visit has no room for them.
  */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { EXTTextureWebP } from '@gltf-transform/extensions';
 import { Matrix4, Quaternion, Vector3 } from 'three';
+import { roninBearing } from './bearing.mjs';
 import { allClips } from './clips.mjs';
 import { dress } from './dress.mjs';
 import { BONE, boneOf } from './names.mjs';
@@ -37,7 +39,7 @@ function edgeOf(steel) {
   return { base, tip };
 }
 
-export async function buildRonin(io) {
+async function figure(io) {
   const doc = await io.read(fileURLToPath(here('figure.glb')));
   const root = doc.getRoot();
   const [scene, ...unused] = root.listScenes().sort((a, b) => b.listChildren().length - a.listChildren().length);
@@ -132,7 +134,25 @@ export async function buildRonin(io) {
     else material.setBaseColorTexture(picture);
   }
 
+  return { doc, buffer, bones };
+}
+
+export async function buildRonin(io) {
+  const { doc, buffer, bones } = await figure(io);
   for (const [name, clip] of Object.entries(allClips())) animate(doc, buffer, bones, name, clip);
+  return doc;
+}
+
+/** Only his bones, and how he bears himself. */
+export async function buildBearing(io) {
+  const { doc, buffer, bones } = await figure(io);
+  const root = doc.getRoot();
+  const kept = new Set(Object.values(bones));
+  for (const node of root.listNodes()) if (!kept.has(node)) node.dispose();
+  for (const thing of [...root.listSkins(), ...root.listMeshes(), ...root.listMaterials(), ...root.listTextures()]) thing.dispose();
+  for (const extension of root.listExtensionsUsed()) extension.dispose();
+  bones.root.setExtras({});
+  for (const [name, clip] of Object.entries(roninBearing())) animate(doc, buffer, bones, name, clip);
   return doc;
 }
 

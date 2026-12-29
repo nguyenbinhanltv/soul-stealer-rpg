@@ -49,7 +49,9 @@ class SharedRendererTests(unittest.TestCase):
                 ('world/lights', 'const REACH = 15', 'const REACH = 16'),
                 ('world/greatBell', 'rim: 0.45', 'rim: 0.5'),
                 ('stylized', 'if (env.season) dress(shader);', 'dress(shader);'),
-                ('environment', 'if (!scenery) return;', '')]:
+                ('environment', 'if (!scenery) return;', ''),
+                ('actors/player', '!bearing && flags.clips &&', '!bearing &&'),
+                ('actors/player', 'M_Hair: 0.6', 'M_Hair: 0.7')]:
             with self.subTest(name=name):
                 source = (stage.ROOT / 'src/render' / (name + '.ts')).read_text(encoding='utf-8')
                 known = pins[name]

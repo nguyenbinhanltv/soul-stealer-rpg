@@ -39,7 +39,7 @@ import { controlsIn, exit, type Call, type Newcomer } from './WorldEntry';
 import { Choosing } from './WorldCalling';
 import { terms } from '../world/bouts';
 import { craftsmen, type Calling } from '../world/callings';
-import { frameData } from '../world/moves';
+import { dashIn, frameData } from '../world/moves';
 import { direction, quest, wardenStatus } from '../world/route';
 import { attacks } from '../world/warden';
 import { gateContribution } from '../world/gate';
@@ -128,7 +128,8 @@ function Arriving({ progress }: { progress: number }) {
   );
 }
 
-const dashReady = (f: Frame, calling: Calling) => Math.max(0, 1 - f.dash / (f.duel ? terms : frameData[calling]).dash.cooldown);
+const dashReady = (f: Frame, self: Pose) =>
+  Math.max(0, 1 - dashIn(f, self) / (f.duel ? terms : frameData[self.calling ?? 'sword']).dash.cooldown);
 function fieldHint(state?: Extract<Frame['warden'], { count: number }>) {
   if (state && !state.joined) return wardenStatus(state);
   if (state?.move) return state.move === 'fan' ? 'Quét rộng · Lướt ra sau' : attacks.ring.tip;
@@ -1205,8 +1206,8 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
                     icon="dash"
                     glyph={<Icon name="dash" brushed />}
                     className="thumb--dash"
-                    ready={dashReady(frame, calling)}
-                    crest={<Countdown ticks={frame.dash} />}
+                    ready={dashReady(frame, self)}
+                    crest={<Countdown ticks={dashIn(frame, self)} />}
                     onPress={() => game.input.press('dash')}
                   >
                     Lướt

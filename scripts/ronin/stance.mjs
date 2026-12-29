@@ -166,6 +166,8 @@ export class Figure {
     this.twist = { left: 0, right: 0 };
     /** How far each leg has to reach, by its length: over 1 the foot does not get where it should. */
     this.legs = { left: 0, right: 0 };
+    /** From where each foot is to where it should be. */
+    this.misses = {};
   }
 
   put(name, spin) {
@@ -211,6 +213,13 @@ export class Figure {
     const gap = this.shoulder[side].clone().sub(heart);
     const along = gap.dot(ray);
     return heart.addScaledVector(ray, along + Math.sqrt(Math.max(0, (straight * ARM) ** 2 - gap.lengthSq() + along * along)));
+  }
+
+  /** The same the other way round: which direction and how straight an arm put the palm on this point. */
+  aimAt(side, point) {
+    const heart = HEART.clone().sub(JOINTS.upperChest).applyQuaternion(this.spin.upperChest).add(this.place.upperChest);
+    const ray = point.clone().sub(heart);
+    return [Math.atan2(ray.x, ray.z) / RAD, Math.asin(ray.y / ray.length()) / RAD, point.distanceTo(this.shoulder[side]) / ARM];
   }
 
   /** Where the scabbard opens. */
@@ -384,6 +393,8 @@ export class Figure {
     this.spin[`${side}UpperLeg`] = carry(DOWN, X, first, hinge);
     this.put(`${side}LowerLeg`, carry(DOWN, X, second, hinge));
     this.put(`${side}Foot`, spin);
+    // The shin is not quite straight, so a leg that is turned about itself misses its ankle by up to two centimetres.
+    this.misses[side] = ankle.sub(this.place[`${side}Foot`]);
     const air = smooth(lift, 0.01, 0.07);
     this.put(`${side}Toes`, round.clone().multiply(about(X, pitch > 0 ? toes + (pitch * 0.8 - toes) * air : pitch * (0.35 + 0.65 * air))));
   }

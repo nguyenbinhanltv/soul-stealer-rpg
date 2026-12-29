@@ -404,6 +404,9 @@ export class Encounter implements Challenge, Room {
       }
     }
   }
+  chief(m: Mob) {
+    return this.enemies.includes(m);
+  }
   strike(m: Mob) {
     const z = this.zone,
       met = this.effort.met(m),

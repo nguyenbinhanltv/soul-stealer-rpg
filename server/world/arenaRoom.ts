@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Hero } from '../../src/world/build';
+import { enabled } from '../../src/world/journey';
 import { HZ } from '../../src/world/protocol';
 import {
   rounds,
@@ -57,9 +58,11 @@ export class Room {
   private enter(tick: number, begins?: number): [Spar, Pairing] {
     const { even, shade, areaPreview } = this.terms,
       gear = this.sides.map((s, i) => s.gear ?? fielded(s.id, s.hero!, s.arms, even, this.worn[i])) as [Fielded, Fielded];
+    // A shadow has no hero of its own. It goes by whatever its opponent knows.
+    const falls = this.sides.every(({ hero }) => !hero || enabled(hero, 'falls'));
     const bout = new Spar(
       this.id,
-      gear.map(({ corner: _, ...g }, i) => ({ ...g, auto: this.sides[i].auto, session: this.sides[i].session })),
+      gear.map(({ corner: _, ...g }, i) => ({ ...g, falls, auto: this.sides[i].auto, session: this.sides[i].session })),
       tick,
       undefined,
       areaPreview,

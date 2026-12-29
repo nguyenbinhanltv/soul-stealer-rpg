@@ -32,6 +32,15 @@ it('goes straight from the session into a match, with no place in any region', (
     expect([...a.seen].sort()).toEqual(['a', 'b']);
     expect(w.parts.arena!.match('a')!.z.mobs.size).toBe(0);
   }));
+it('has the rules for falls only if both know them', () =>
+  arenaTest({ rooms: 2 }, async (w) => {
+    const without = features.filter((f) => f !== 'falls');
+    w.heroes.set('d', fighter('d', without));
+    await agreed(w);
+    await agreed(w, '', ['c', 'd']);
+    const rules = (id: string) => (w.parts.arena!.match(id) as unknown as { falls: boolean }).falls;
+    expect([rules('a'), rules('c')]).toEqual([true, false]);
+  }));
 it('lets in only whoever can be found again, and only as many as it has room for', () =>
   arenaTest({ rooms: 1 }, async (w) => {
     const guest = fighter('guest');

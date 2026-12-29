@@ -49,6 +49,7 @@ export interface QualitySettings {
 
 export type AssetName =
   | 'ronin'
+  | 'bearing'
   | 'vophu'
   | 'transu'
   | 'blades'
@@ -92,6 +93,8 @@ export interface AssetLibrary {
   /** The named node itself, for reading extras or local transforms. Do not add it to a scene. */
   node(asset: AssetName, node: string): Object3D;
   clips(asset: AssetName): AnimationClip[];
+  /** Whether it has arrived. Most of them have before anything is drawn. */
+  has?(asset: AssetName): boolean;
   /** Placement points whose names start with `prefix`, sorted by name. */
   anchors(asset: AssetName, prefix: string): Anchor[];
 }
