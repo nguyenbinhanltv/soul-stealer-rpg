@@ -275,6 +275,7 @@
   margin: 0;
   padding: var(--space-1) var(--space-4);
   font: 500 var(--type-3)/1.4 var(--body);
+  font-variant-numeric: lining-nums tabular-nums;
   color: var(--text);
   background: var(--shade);
   pointer-events: none;
@@ -682,6 +683,11 @@
   .world[data-touch='true'] .hub-team {
     width: 23vw;
   }
+  /* The third column of thumbs begins further to the left. */
+  .world[data-touch='true'][data-keys] .hud:has(.boss) .notes {
+    left: 54%;
+    max-width: 30vw;
+  }
   .world[data-touch='true'] .hub-map .wave__title {
     max-width: 124px;
   }
@@ -700,6 +706,15 @@
   .ui.world[data-touch='true'] {
     --stick: 80px;
     --thumb: 54px;
+  }
+  .world .touch .hub-refusal {
+    bottom: 100%;
+    padding-block: 0;
+    font-size: var(--type-2);
+  }
+  .world[data-touch='true'][data-keys] .hud:has(.boss) .notes {
+    left: 57.5%;
+    max-width: 22vw;
   }
   .world[data-touch='true'] .boss,
   .world[data-touch='true'] .hub-lesson,
@@ -806,6 +821,10 @@
     right: var(--east);
     bottom: calc(var(--south) + 2 * var(--thumb) + 13px);
     max-width: 44vw;
+  }
+  /* Room for the line that says why a skill did nothing. */
+  .world[data-touch='true'][data-keys] .world-actions {
+    bottom: calc(var(--south) + 2 * var(--thumb) + 40px);
   }
 }
 @media (--upright-tight) {
