@@ -940,9 +940,9 @@ export class Zone {
       p.endDash = t + dash.total;
       const rest = dash.cooldown - (p.lightStep && p.stats.gear.light ? sec(0.15) : 0),
         second = p.unpaid > t;
-      p.dash = t + (second ? 2 : 1) * rest;
+      p.dash = t + (second ? 3 : 1) * rest;
       if (p.worn.robe === 'shade' && !second) {
-        p.unpaid = p.dash;
+        p.unpaid = t + 3 * rest;
         p.dash = p.endDash;
       } else p.unpaid = 0;
       p.lightStep = false;
@@ -974,7 +974,7 @@ export class Zone {
           p,
           x,
           z,
-          (PLAYER.speed / HZ) * (p.mounted ? 1.25 : 1) * (p.until > t ? stride(p.anim, p.worn.robe === 'ferry') : 1),
+          (PLAYER.speed / HZ) * (p.mounted ? 1.25 : 1) * (p.until > t ? stride(p.anim) : 1),
           this.area,
           this.winter,
           this.iceOpen || p.hero.quests.includes('lake'),
@@ -1184,9 +1184,18 @@ export class Zone {
       m.next = Math.max(m.next, m.pattern.rest);
     }
   }
-  /** One robe keeps what roams the field from starting a fight. The gate, the guardian and the dummy are no such thing. */
+  /** What roams the field, of which two robes speak. The gate, the guardian and the dummy are no such thing. */
+  private roams(m: Mob) {
+    return !m.child && m.kind !== 'warden' && m.kind !== 'dummy' && !this.challenge;
+  }
   private notices(m: Mob, p: Fighter) {
-    return p.worn.robe !== 'leaf' || p.combat > this.t || !!m.child || m.kind === 'warden' || m.kind === 'dummy' || !!this.challenge;
+    return p.worn.robe !== 'leaf' || p.combat > this.t || !this.roams(m);
+  }
+  /** Three may strike at the same fighter from near and two from afar, and only one of all who comes in the robe of the ferry. */
+  private waits(m: Mob, p: Fighter) {
+    const [near, far] = ['m', 'r'].map((from) => this.standing.get(p.id + from) ?? 0);
+    if (p.worn.robe === 'ferry' && this.roams(m)) return near + far >= 1;
+    return m.kind === 'wisp' ? far >= 2 : near >= 3;
   }
   private enemyStep(m: Mob) {
     const t = this.t;
@@ -1276,9 +1285,9 @@ export class Zone {
       constrain(m, this.area, this.winter, this.iceOpen);
       m.anim = 'move';
     } else if (t >= m.next) {
-      const count = this.standing.get(m.target + (ranged ? 'r' : 'm')) ?? 0;
-      if (count >= (ranged ? 2 : 3)) return;
-      this.standing.set(m.target + (ranged ? 'r' : 'm'), count + 1);
+      if (this.waits(m, target)) return;
+      const from = m.target + (ranged ? 'r' : 'm');
+      this.standing.set(from, 1 + (this.standing.get(from) ?? 0));
       const attack = m.pattern && beginMove(m.pattern, m.hp, m.max);
       if (attack) m.radius = attack.radius;
       m.warn = t + (attack?.ticks ?? windup(m.kind));

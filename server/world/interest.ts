@@ -165,7 +165,6 @@ export class Interest {
       combat: p.combat > t,
       guard: p.focus,
       still: Math.max(0, p.still - t),
-      ...(p.worn.robe === 'ferry' && { swift: true as const }),
       turn: p.artState.turn >= t ? p.artState.turn - t + 1 : undefined,
       chase: p.artState.chase >= t && (!zone.areaPreview || zone.canChase(p)) ? p.artState.chase - t + 1 : undefined,
       ...(zone.areaPreview && p.noTargetUntil > t && { noTarget: true as const }),

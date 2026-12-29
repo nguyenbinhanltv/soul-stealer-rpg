@@ -191,8 +191,6 @@ export type Frame = {
   refund?: number;
   guard: boolean;
   still: number;
-  /** Striking does not slow the walk. */
-  swift?: true;
   /** Ticks left to steer the third blow after a parry, and to answer whoever was dodged. */
   turn?: number;
   chase?: number;

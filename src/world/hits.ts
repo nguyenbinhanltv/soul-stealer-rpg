@@ -51,7 +51,7 @@ export const player = (id: string, h: Hero, pos: Point = origin) => {
     latency: 0,
     dash: 0,
     endDash: -100,
-    /** Until when the first of two dashes in a row is still unpaid, with the robe that allows them. */
+    /** Until when a second dash may follow the first and pays for both, with the robe that allows it. */
     unpaid: 0,
     /** Until when a perfect guard also turns every other blow, with the jade for it. A guard still counts as one. */
     turned: 0,

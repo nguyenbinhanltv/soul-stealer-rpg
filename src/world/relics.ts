@@ -12,8 +12,8 @@ export const robes = {
   leaf: { place: 'robe', name: 'Áo Lá Trúc', rule: 'Quái ngoài bãi chỉ để ý tới bạn sau khi bạn ra tay.' },
   cloud: { place: 'robe', name: 'Áo Mây Trôi', rule: 'Đỡ chuẩn xong là lướt lại được ngay.' },
   ember: { place: 'robe', name: 'Áo Giữ Than', rule: 'Còn tư thế thì không nhát nào bị ngắt.', lord: 0 },
-  shade: { place: 'robe', name: 'Áo Bóng Lò', rule: 'Lướt được hai lần liền, rồi phải chờ gấp đôi.', lord: 1 },
-  ferry: { place: 'robe', name: 'Áo Đưa Đò', rule: 'Vừa đánh vừa đi không bị chậm lại.', lord: 2 },
+  shade: { place: 'robe', name: 'Áo Bóng Lò', rule: 'Lướt được hai lần liền, rồi phải chờ gấp ba.', lord: 1 },
+  ferry: { place: 'robe', name: 'Áo Đưa Đò', rule: 'Ngoài bãi, mỗi lúc chỉ một con quái ra đòn vào bạn.', lord: 2 },
 } as const satisfies Record<string, Piece>;
 export const jades = {
   drop: { place: 'jade', name: 'Ngọc Giọt Sương', rule: 'Nhặt hồn là lướt lại được ngay.' },

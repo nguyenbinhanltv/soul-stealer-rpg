@@ -187,7 +187,7 @@ export class LocalMotion {
       move(this.position, Math.sin(pose.face), Math.cos(pose.face), this.pace * dt, f.area, f.winter, f.iceOpen);
     } else if (pose.anim !== 'dash') {
       // Whoever is about to strike in a match walks as slowly here as on the server.
-      const slow = f.duel && self.warn > this.tick(f, now) ? bouts[self.calling ?? 'sword'].stride : stride(pose.anim, f.swift);
+      const slow = f.duel && self.warn > this.tick(f, now) ? bouts[self.calling ?? 'sword'].stride : stride(pose.anim);
       move(
         this.position,
         axes.x,

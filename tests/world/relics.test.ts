@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it } from 'vitest';
-import { PLAYER } from '../../src/game/config';
 import english from '../../src/i18n/en/relics';
 import vietnamese from '../../src/i18n/vi/relics';
 import { Forge } from '../../src/ui/WorldPanels';
@@ -11,7 +10,7 @@ import { SoulScene, takenBetween, wonBetween, WorldRelics } from '../../src/ui/W
 import { Training } from '../../src/ui/WorldTraining';
 import { WorldWorkshop } from '../../src/ui/WorldWorkshop';
 import { ceiling, craft, freshHero, grant, recipes, resolveHero, strength, type Hero } from '../../src/world/build';
-import { callings, changeCalling, stride, type Calling } from '../../src/world/callings';
+import { callings, changeCalling, type Calling } from '../../src/world/callings';
 import { changedRelics, compareGear, gearLabel, losses, previewCraft, previewRelic } from '../../src/world/compare';
 import { player, type Fighter } from '../../src/world/hits';
 import { features, journeyCommand, unlock } from '../../src/world/journey';
@@ -43,7 +42,7 @@ import {
   type Robe,
 } from '../../src/world/relics';
 import { passage, type Dungeon, type Passage } from '../../src/world/runs';
-import { distance, offset, places, pt } from '../../src/world/shore';
+import { offset, places, pt } from '../../src/world/shore';
 import { equip, Zone, type Mob } from '../../src/world/zone';
 import { isolated } from './isolated';
 
@@ -339,40 +338,48 @@ for (const calling of callings) {
       expect(s.m.hp < hp, `${robe} after blow ${combo} with ${poise}`).toBe(lands);
     }
   });
-  it('Áo Bóng Lò pays for two dashes in a row with twice the wait · ' + calling, () => {
+  it('Áo Bóng Lò pays for two dashes in a row with three times the wait · ' + calling, () => {
     const { total, cooldown } = frameData[calling].dash;
-    /** On which ticks somebody dashes who presses all the time. */
-    const dashes = (robe?: Robe) => {
+    /** On which ticks somebody dashes who presses all the time, or not before `wait` ticks after the first. */
+    const dashes = (robe?: Robe, wait = 0) => {
       const s = at({ robe }),
         out: number[] = [];
-      for (let i = 0, end = s.p.endDash; i < 4 * cooldown + 2; i++) {
-        s.step(key.dash);
+      for (let i = 0, end = s.p.endDash; i < 5 * cooldown + 2; i++) {
+        s.step(i && i < wait ? 0 : key.dash);
         if (s.p.endDash !== end) out.push(i);
         end = s.p.endDash;
       }
       return out;
     };
-    expect(dashes()).toEqual([0, 1, 2, 3, 4].map((n) => n * cooldown));
-    const round = total + 2 * cooldown;
+    expect(dashes()).toEqual([0, 1, 2, 3, 4, 5].map((n) => n * cooldown));
+    const round = total + 3 * cooldown;
     expect(dashes('shade')).toEqual([0, total, round, round + total]);
-    // One dash alone costs what it always did.
-    const s = at({ robe: 'shade' });
-    s.step(key.dash);
-    for (let i = 0; i < cooldown; i++) s.step();
-    s.step(key.dash);
-    expect(s.p.dash).toBe(s.p.endDash);
+    // The second one waits for him, and costs the same whenever it comes. After the whole wait there are two again.
+    expect(dashes('shade', 2 * cooldown)).toEqual([0, 2 * cooldown, 5 * cooldown, 5 * cooldown + total].filter((i) => i < 5 * cooldown + 2));
+    expect(dashes('shade', 3 * cooldown).slice(0, 3)).toEqual([0, 3 * cooldown, 3 * cooldown + total]);
   });
-  it('Áo Đưa Đò walks at full speed while striking · ' + calling, () => {
-    const pace = (robe?: Robe) => {
-      const s = at({ robe });
-      s.m.home = { ...s.m, ...offset(s.p, 0, 30) };
-      s.step(key.slash);
-      const from = { x: s.p.x, z: s.p.z };
-      s.step(0, 1, 0);
-      return (distance(from, s.p) * HZ) / PLAYER.speed;
+  it('Áo Đưa Đò lets the enemies of the field strike one by one · ' + calling, () => {
+    const most = (robe: Robe | undefined, child: boolean) => {
+      const s = at({ robe }),
+        crowd = [0.8, 1.7, 2.6, 3.5].map((turn, i) => s.z.spawn(i === 3 ? 'wisp' : 'husk', offset(s.p, turn, i === 3 ? 6 : 1.6), child)),
+        struck = new Set<string>();
+      s.m.hp = 0;
+      let together = 0;
+      for (let i = 0; i < 20 * HZ; i++) {
+        s.p.hp = s.p.max;
+        s.step();
+        const now = crowd.filter((m) => m.warn && m.target === 'u');
+        together = Math.max(together, now.length);
+        for (const m of now) struck.add(m.id);
+      }
+      // They take turns, and the one who comes last may find no gap.
+      expect(struck.size).toBeGreaterThan(2);
+      return together;
     };
-    expect(pace()).toBeCloseTo(stride('slash_1'), 5);
-    expect(pace('ferry')).toBeCloseTo(1, 5);
+    expect(most(undefined, false)).toBeGreaterThan(2);
+    expect(most('ferry', false)).toBe(1);
+    // The gate sends its children all together.
+    expect(most('ferry', true)).toBeGreaterThan(2);
   });
   it('Ngọc Giọt Sương gives the dash back with each soul · ' + calling, () => {
     for (const [jade, free] of [[undefined, false], ['drop', true]] as const) {
