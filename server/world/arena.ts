@@ -301,10 +301,8 @@ export class Arena implements Runtime {
       }
       return;
     }
-    if (arg === 'vs:decline') {
-      this.asking.offers.delete(id);
-      return;
-    }
+    // Nothing but the invitations, in either direction. A search goes on.
+    if (arg === 'vs:decline') return this.asking.clear(id);
     if (arg.startsWith('vs:set:')) return this.dress(g, arg.slice(7));
     if (arg === 'vs:wide:yes' || arg === 'vs:wide:no') {
       requireRule(this.queue.answer(id, arg.endsWith('yes')), 'Lời mời đã hết');

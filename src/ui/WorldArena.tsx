@@ -1,18 +1,26 @@
 import { useState } from 'react';
-import { languageOf } from '../i18n';
-import { written } from '../i18n/phrase';
 import { useT } from '../i18n/useT';
 import { serverNow } from '../net/world';
-import type { Family, Source } from '../world/build';
+import type { Source } from '../world/build';
 import { HZ } from '../world/protocol';
-import { readyToFight, rival, type ArenaView, type Corner, type Pairing, type Rival } from '../world/versus';
-import { useMediaQuery } from './hooks';
+import {
+  mayFight,
+  rival,
+  searching,
+  type ArenaView,
+  type Corner,
+  type FriendsView,
+  type Pairing,
+  type Rival,
+} from '../world/versus';
 import { Button } from './parts/Button';
 import { Choice } from './parts/Choice';
 import { Confirm, useAsk } from './parts/Confirm';
 import type { AdventureProps } from './WorldAdventure';
+import { count, Ended, facing, nameIn, Rounds, Sets, sideOf, standing, tally } from './WorldBout';
 import { useHall } from './WorldCommunity';
-import { BladeChoice, Results, StrengthChoice } from './WorldVersus';
+import { ArmsChoice, Rivals, Searching, Shade, useArms, useDevice } from './WorldRivals';
+import { BladeChoice, Results } from './WorldVersus';
 
 const sources = ['realm', 'weapon', 'charm', 'forge', 'skills', 'line', 'soul'] as const satisfies readonly Source[];
 const named = {
@@ -25,7 +33,6 @@ const named = {
   soul: 'relics.souls',
 } as const satisfies Record<Source, string>;
 const base = 1000;
-const count = (n: number) => written(languageOf('world'), n);
 const worth = (who: Rival, source: Source) => who.parts.find(([name]) => name === source)?.[1] ?? 0;
 const signed = (n: number) => (n ? (n > 0 ? '+' : '−') + count(Math.abs(n)) : '0');
 
@@ -85,27 +92,37 @@ export function Sides({ mine, theirs, even }: { mine: Rival | Corner; theirs: Ri
   );
 }
 
-/** Own side first. */
-const facing = ({ sides: [a, b] }: Pairing, me: string) => (b.id === me ? [b, a] : [a, b]);
-
 /** Stands over the scene while both still wait for the first blow. */
 export function Facing({ match, me }: { match: Pairing; me: string }) {
-  const [mine, theirs] = facing(match, me);
+  const t = useT('world'),
+    [mine, theirs] = facing(match, me);
   return (
     <section className="hub-facing">
-      <Sides mine={mine} theirs={theirs} even={match.even} />
+      <p className="hub-facing__found" role="status">
+        <b className="display">{t('arena.found')}</b> <span>{t('arena.byItself')}</span>
+      </p>
+      <Sides mine={mine} theirs={{ ...theirs, name: nameIn(t, match, theirs) }} even={match.even} />
     </section>
   );
 }
 
 const tabs = ['search', 'record'] as const;
 type Tab = (typeof tabs)[number];
-type Props = Pick<AdventureProps, 'hero' | 'frame' | 'self' | 'send' | 'busy'> & { view?: ArenaView };
-export function WorldArena({ hero, frame, self, send, busy, view }: Props) {
+type Props = Pick<AdventureProps, 'hero' | 'frame' | 'self' | 'send' | 'busy'> & { view?: ArenaView; friends?: FriendsView };
+/** The page of the arena in there, and out in the world where one can ask a friend from. */
+export function WorldArena(props: Props) {
+  const { hero, frame, send, busy } = props;
   const t = useT('world');
   const [tab, turn] = useState<Tab>('search');
   const chat = useHall(send, !frame.duel);
-  if (frame.duel) return <Fighting {...{ frame, self, send, view }} />;
+  if (frame.duel) return <Fighting {...props} />;
+  if (!frame.arena)
+    return (
+      <>
+        <Meet {...props} chat={chat} />
+        <Button onClick={() => send('arena:enter')}>{t('arena.enter')}</Button>
+      </>
+    );
   return (
     <>
       <Choice<Tab>
@@ -115,107 +132,107 @@ export function WorldArena({ hero, frame, self, send, busy, view }: Props) {
         value={tab}
         onChange={turn}
       />
-      {tab === 'record' ? <Results {...{ hero, frame, chat, busy }} /> : view && <Search {...{ hero, self, send, view }} />}
+      {tab === 'record' ? <Results {...{ hero, frame, chat, busy }} /> : props.view && <Meet {...props} chat={chat} />}
       <Button onClick={() => send('arena:leave')}>{t('arena.leave')}</Button>
     </>
   );
 }
 
-function Fighting({ frame, self, send, view }: Pick<Props, 'frame' | 'self' | 'send' | 'view'>) {
+function Fighting({ hero, frame, self, send, view }: Props) {
   const t = useT('world');
   const duel = frame.duel!,
-    waiting = duel.count > 0;
-  const [asked, ask] = useAsk(frame, () => [duel.id, waiting]);
-  const [mine, theirs] = view?.match ? facing(view.match, self.id) : [];
+    waiting = duel.count > 0,
+    // Before the first round nothing is at stake. In the pause before another one it is.
+    begun = !waiting || (duel.round ?? 1) > 1;
+  const [asked, ask] = useAsk(frame, () => [duel.id, begun]);
+  const match = view?.match,
+    [mine, theirs] = match ? facing(match, self.id) : [];
   return (
     <>
-      <p>{waiting ? t('arena.begins', { seconds: duel.count }) : t('arena.tally', tally(duel))}</p>
-      {mine && <Sides mine={mine} theirs={theirs!} even={view!.match!.even} />}
+      <p>{waiting ? t('arena.next', { n: duel.round ?? 1, seconds: duel.count }) : t('arena.standing', standing(duel))}</p>
+      {!waiting && <p>{t('arena.tally', tally(duel))}</p>}
+      {match && waiting && begun && <Sets {...{ hero, send }} even={match.even} set={match.set} round={duel.round!} />}
+      {match && theirs && match.rounds.length > 0 && (
+        <Rounds rounds={match.rounds} side={sideOf(match, self.id)} name={nameIn(t, match, theirs)} />
+      )}
+      {mine && <Sides mine={mine} theirs={{ ...theirs!, name: nameIn(t, match!, theirs!) }} even={match!.even} />}
       <p>{t('arena.over')}</p>
       {asked ? (
         <Confirm label={t('arena.concedeSure')} cancel={t('arena.goOn')} onConfirm={() => send('vs:leave')} onCancel={() => ask('')}>
           <p>{t('arena.concedeAsk')}</p>
         </Confirm>
-      ) : waiting ? (
-        <Button onClick={() => send('vs:leave')}>{t('arena.call')}</Button>
-      ) : (
+      ) : begun ? (
         <Button onClick={() => ask('leave')}>{t('arena.concede')}</Button>
+      ) : (
+        <Button onClick={() => send('vs:leave')}>{t('arena.call')}</Button>
       )}
     </>
   );
 }
-/** The share of health that each has taken from the other. */
-export const tally = ({ score, side }: { score: [number, number]; side: 0 | 1 }) => ({ mine: score[side], theirs: score[1 - side] });
 
-function Search({ hero, self, send, view }: Pick<Props, 'hero' | 'self' | 'send'> & { view: ArenaView }) {
-  const t = useT('world');
-  const [family, choose] = useState<Family>('slash'),
-    [even, equal] = useState(false);
-  // Kept with the result only, to see later whether one way of playing has it harder.
-  const device = useMediaQuery('(pointer: coarse)') ? ':touch' : ':desk';
-  const arms = (equally: boolean) => (equally ? ':even' : '') + device;
+function Meet({ hero, frame, self, send, view, friends, chat }: Props & { chat: (cmd: string) => void }) {
+  const t = useT('world'),
+    device = useDevice(),
+    [arms, bring] = useArms();
   const now = serverNow(),
     rest = (hero.journey?.record?.protection ?? 0) - now,
-    { peers, from, out, search, rooms } = view;
-  if (rest > 0) return <p className="world-unmet">{t('arena.resting', { seconds: Math.ceil(rest / 1000) })}</p>;
-  if (!readyToFight(hero, now, 'arena')) return <p className="world-unmet">{t('arena.barred')}</p>;
-  const blade = <BladeChoice hero={hero} value={family} onChange={choose} />;
+    search = view?.search;
+  if (!mayFight(hero, now, 'arena')) return <p className="world-unmet">{t(hero.linked ? 'arena.barred' : 'arena.unlinked')}</p>;
+  // Two ways to be asked: by somebody in here, or by a friend from anywhere.
+  const calls = [
+    { from: view?.from, yes: 'vs:accept:', no: 'vs:decline' },
+    { from: friends?.from, yes: 'arena:yes:', no: 'arena:no' },
+  ];
+  const called = calls.some((c) => c.from);
+  const [out, back] = view?.out ? [view.out, 'vs:decline'] : [friends?.out, 'arena:no'];
   return (
     <>
-      {from ? (
-        <>
-          <p>{t(from.even ? 'arena.asksEven' : 'arena.asks', { name: from.name })}</p>
-          <div className="world-row">
-            <Button primary onClick={() => send('vs:accept:' + family + ':' + from.id + device)}>
-              {t('arena.accept')}
-            </Button>
-            <Button onClick={() => send('vs:leave')}>{t('arena.decline')}</Button>
-          </div>
-          <Sides mine={rival(self.id, hero)} theirs={from} even={from.even} />
-          {from.even && <p>{t('arena.evenText')}</p>}
-          {blade}
-        </>
-      ) : out ? (
-        <>
-          <p>{t('arena.waits', { name: out.name })}</p>
-          <Button onClick={() => send('vs:leave')}>{t('arena.withdraw')}</Button>
-        </>
-      ) : search ? (
-        <>
-          <p>{t('arena.flagged')}</p>
-          <Button onClick={() => send('vs:leave')}>{t('arena.lower')}</Button>
-        </>
-      ) : (
-        <>
-          {blade}
-          <StrengthChoice value={even} onChange={equal} />
-          <p>{t(even ? 'arena.evenText' : 'arena.ownText')}</p>
-          <Button primary onClick={() => send('vs:open:' + family + arms(even))}>
-            {t('arena.raise')}
-          </Button>
-          {!peers.length && <p>{t('arena.nobody')}</p>}
-          {peers.map((p) => (
-            <div key={p.id} className="hub-rival">
-              <span>
-                {p.name} · {t(`glossary.${p.calling}`)}
-              </span>
-              <span>
-                {t('glossary.power')} {count(p.might)}
-              </span>
-              <small>
-                {sources
-                  .filter((source) => worth(p, source))
-                  .map((source) => t(named[source]) + ' ' + signed(worth(p, source)))
-                  .join(' · ')}
-              </small>
-              <Button onClick={() => send('vs:invite:' + family + ':' + p.id + arms(even))}>
-                {t('arena.challenge')} {p.name}
-              </Button>
-            </div>
-          ))}
-        </>
+      {view?.last && <Ended last={view.last} me={self.id} />}
+      {calls.map(
+        ({ from, yes, no }) =>
+          from && (
+            <section key={yes} className="hub-offer">
+              <h3 className="display">{t(from.even ? 'arena.asksEven' : 'arena.asks', { name: from.name })}</h3>
+              <Sides mine={rival(self.id, hero)} theirs={from} even={from.even} />
+              {from.even && <p>{t('arena.evenText')}</p>}
+              <BladeChoice hero={hero} value={arms.blade} onChange={(blade) => bring({ ...arms, blade })} />
+              <div className="world-row">
+                <Button primary onClick={() => send(yes + arms.blade + ':' + from.id + device)}>
+                  {t('arena.accept')}
+                </Button>
+                <Button onClick={() => send(no)}>{t('arena.decline')}</Button>
+              </div>
+            </section>
+          ),
       )}
-      <p className="settings__label">{t('arena.rooms', { on: rooms.on, limit: rooms.limit })}</p>
+      {rest > 0 && <p className="world-unmet">{t('arena.resting', { seconds: Math.ceil(rest / 1000) })}</p>}
+      {search ? (
+        <Searching {...{ search, hero, send }} others={view.others} tick={frame.tick} />
+      ) : (
+        !called && (
+          <>
+            <ArmsChoice {...{ hero, arms, bring }} />
+            {view && (
+              <>
+                <Button primary onClick={() => send('vs:open:' + arms.blade + (arms.even ? ':even' : '') + device)}>
+                  {t('arena.seek')}
+                </Button>
+                {!arms.even && <p>{t('arena.rule', { n: searching.near })}</p>}
+              </>
+            )}
+          </>
+        )
+      )}
+      {out ? (
+        <section>
+          <p>{t('arena.waits', { name: out.name })}</p>
+          <Button onClick={() => send(back)}>{t('arena.withdraw')}</Button>
+        </section>
+      ) : (
+        rest <= 0 && !called && <Rivals {...{ hero, view, friends, arms, send }} />
+      )}
+      {view && <Shade {...{ hero, send }} offered={search?.shade} blade={arms.blade} lend={() => chat('safe:shade')} />}
+      {view && <p className="settings__label">{t('arena.rooms', { on: view.rooms.on, limit: view.rooms.limit })}</p>}
     </>
   );
 }

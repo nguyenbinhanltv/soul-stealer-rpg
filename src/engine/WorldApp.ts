@@ -142,7 +142,7 @@ export class WorldApp {
       onSelect: () => shortcut('select'),
       onGroup: (step) => shortcut(step > 0 ? 'next' : 'previous'),
       onLook: () => {},
-      onBiome: () => {},
+      onBiome: (set) => shortcut('set:' + set),
     });
     this.input.bind(settings.keys);
     this.input.precise = settings.precise;
