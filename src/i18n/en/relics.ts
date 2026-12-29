@@ -33,7 +33,7 @@ export default area({
   tide: 'Ngọc Giao Long (Flood Dragon Jade)',
   tideRule: 'Water cannot carry you off, and ice cannot make you slip.',
   veil: 'Ngọc Hồ Ly (Fox Jade)',
-  veilRule: 'In the open field, enemies that are after you lose track of you when you dash, until you hit them.',
+  veilRule: 'In the open field, enemies that chase you and that you have not hit lose track of you when you dash.',
 
   none: 'Empty',
   worn: 'In use',

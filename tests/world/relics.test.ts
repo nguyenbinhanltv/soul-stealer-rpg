@@ -342,7 +342,7 @@ for (const calling of callings) {
     for (let i = 0; i < HZ; i++) gate.step();
     expect(child.target).toBe('u');
   });
-  it('Ngọc Hồ Ly shakes off with a dash whoever is after him, until he strikes them · ' + calling, () => {
+  it('Ngọc Hồ Ly shakes off with a dash whoever is after him and has not been struck by him · ' + calling, () => {
     const flees = (jade?: Jade) => {
       const s = at({ jade }),
         { m, p } = s;
@@ -364,6 +364,18 @@ for (const calling of callings) {
     comes();
     s.step(key.slash);
     for (let i = 0; i < 2 * HZ; i++) s.step();
+    expect(s.m.target).toBe('u');
+    // Whoever is about to strike does not lose him either.
+    const other = at({ jade: 'veil' });
+    Object.assign(other.m, offset(other.p, 0, 2), { home: offset(other.p, 0, 2), next: 0 });
+    for (let i = 0; i < 5 * HZ && !other.m.warn; i++) other.step();
+    expect(other.m.warn).toBeGreaterThan(0);
+    other.step(key.dash, 0, -1);
+    for (let i = 0; i < 2 * HZ; i++) other.step();
+    expect(other.m.target).toBe('u');
+    // From the first blow on it goes after him, however often he dashes.
+    s.step(key.dash, 0, -1);
+    for (let i = 0; i < HZ; i++) s.step();
     expect(s.m.target).toBe('u');
   });
   it('Áo Mây Trôi gives the dash back with a perfect guard, and only that · ' + calling, () => {

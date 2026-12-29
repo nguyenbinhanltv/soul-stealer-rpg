@@ -1341,10 +1341,11 @@ export class Zone {
   private roams(m: Mob) {
     return !m.child && m.kind !== 'warden' && m.kind !== 'dummy' && !this.challenge;
   }
-  /** What was after him goes on with the blow it has begun, and then has nobody to go after. */
+  /** Whatever runs after him and has not been struck by him has nobody to go after any more. Who is about to strike him keeps
+   * him in sight, so that nobody is rid of a foe by stepping out of its blow. */
   private slipAway(p: Fighter) {
     for (const m of this.mobs.values())
-      if (m.target === p.id && this.roams(m)) this.lost.set(m, (this.lost.get(m) ?? new Set()).add(p.id));
+      if (m.target === p.id && !m.warn && !m.credit[p.id] && this.roams(m)) this.lost.set(m, (this.lost.get(m) ?? new Set()).add(p.id));
   }
   private notices(m: Mob, p: Fighter) {
     return p.worn.robe !== 'leaf' || p.combat > this.t || !this.roams(m);
