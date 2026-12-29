@@ -26,7 +26,8 @@ import { enabled } from '../../src/world/journey';
 import { lot } from '../../src/world/workshop';
 import { signed } from '../../src/world/versus';
 import { guideWeek, type Hero } from '../../src/world/build';
-import type { Hall } from './hall';
+import type { Client } from 'pg';
+import type { Hall, HallData } from './hall';
 
 const day = 86400000;
 const member = (tx: Hall, id: string, rank: number): GuildMember => ({ ...tx.peer(id), rank, since: tx.now, points: 0 });
@@ -118,9 +119,45 @@ function transfer(tx: Hall, g: Guild) {
   set(tx, g, next);
   return entry(g, next.name + ' tiếp quản bang', tx.now);
 }
+/** How long a guild waits between the wish to close it and its end, and an offer for whoever is to have it. */
+const winding = 3 * day,
+  offering = day;
+/** What waits for its time ends with the claim of whoever ordered it: `chief` has been given to somebody else, and it was
+ * begun after `since`. A game that is on reads the heroes of the members again with their next order.
+ *
+ * These two are all that a fighter can leave behind to be carried out later. A vote about the head of a guild belongs to
+ * those who vote, and ends when the head comes back. Goods on the market cannot be bought or bid for while the link of the
+ * seller is new, and come home before that is over. With a bid on them they are sold, like those bought at once. A trade by
+ * hand falls through. An appointment of two guilds is an hour away at most and costs nobody anything. Whoever was invited
+ * into the guild can be let go again, and a guild that takes the fighter in can be left. */
+export async function withdrawOrders(db: Client, chief: string, since: number) {
+  const {
+    rows: [{ state, now }],
+  } = await db.query<{ state: HallData; now: number }>(
+    'SELECT state,floor(extract(epoch FROM now())*1000)::float8 AS now FROM world_hall WHERE slot=1 FOR UPDATE',
+  );
+  const g = state.guilds.find((g) => g.owner === chief),
+    closing = !!g?.closing && g.closing - winding >= since,
+    offer = !!g?.successor && !g.successor.voters && g.successor.end - offering >= since;
+  if (!g || !(closing || offer)) return;
+  if (offer) {
+    delete g.successor;
+    entry(g, 'Đã rút đề cử', now);
+  }
+  if (closing) {
+    delete g.closing;
+    entry(g, 'Đã hủy giải tán', now);
+  }
+  await db.query('UPDATE world_hall SET state=$1 WHERE slot=1', [state]);
+  if (!closing) return;
+  await db.query("UPDATE world_character SET hero=hero #- '{journey,friends,guild,closing}' WHERE id=ANY($1::uuid[])", [
+    g.members.map((m) => m.id),
+  ]);
+}
 export function maintainGuilds(tx: Hall) {
   for (const g of tx.data.guilds) {
-    if (g.closing && g.closing <= tx.now) {
+    // Not while it is open whose wish that was. Then it waits.
+    if (g.closing && g.closing <= tx.now && !tx.people.get(g.owner)?.unsettled) {
       for (const m of g.members) delete tx.friends(m.id).guild;
       announce(tx, g, 'Bang ' + g.name + ' đã giải tán · Kỷ vật vẫn là của bạn');
       tx.data.guilds = tx.data.guilds.filter((x) => x !== g);
@@ -132,6 +169,7 @@ export function maintainGuilds(tx: Hall) {
         poll.voters &&
         g.active <= tx.now - 30 * day &&
         poll.voters.length > g.members.length / 2 &&
+        !tx.people.get(poll.id)?.unsettled &&
         g.members.some((m) => m.id === poll.id && m.rank === 2)
       )
         transfer(tx, g);
@@ -260,7 +298,7 @@ export function guildAction(tx: Hall, cmd: string) {
     requireRule(chief && !g.successor, 'Cần bang chủ và không có đề cử');
     if (op === 'close') {
       requireRule(!g.closing && who === g.id, 'Xác nhận lại tên bang');
-      g.closing = now + 3 * day;
+      g.closing = now + winding;
     } else {
       requireRule(g.closing, 'Chưa yêu cầu giải tán');
       delete g.closing;
@@ -374,7 +412,7 @@ export function guildAction(tx: Hall, cmd: string) {
         target.rank === 2,
       'Cần xác minh lại tài khoản và chọn phó bang',
     );
-    g.successor = { id: who, end: now + (poll ? 7 * day : day), voters: poll ? [] : undefined };
+    g.successor = { id: who, end: now + (poll ? 7 * day : offering), voters: poll ? [] : undefined };
     return entry(g, me.name + ' đề cử ' + target.name, now);
   }
   if (op === 'agree') {

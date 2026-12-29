@@ -304,7 +304,7 @@ flowchart LR
 | 1c | Chữ và nội dung Thế Giới Mở | XL | 1a, câu 11 |
 | 1d | Thông báo từ server theo mã | XL | 1a |
 | 1e | Chữ vẽ trên Canvas, và test | M | 1b, 1c |
-| 2b | Schema v6, hồ sơ Tháp trên server | L | 2a, sao lưu ngoài máy chủ |
+| 2b | Schema v7, hồ sơ Tháp trên server | L | 2a, sao lưu ngoài máy chủ |
 | 2c | Phiếu kết quả có chữ ký, thưởng theo biên nhận | M | 2b, câu 10 |
 | 2d | Nhập save, xem trước, xung đột, hoàn tác | M | 2b, Hb |
 | 2e | Nhân vật, đồ và tiền hiện ở mọi chế độ | M | 2b, Hf |
@@ -474,7 +474,7 @@ Tay cầm không còn đủ nút cho từng bảng, vì phím chữ thập đang
 - **Sao lưu cơ sở dữ liệu ra ngoài máy chủ phải chạy trước bước 2b.** Từ bước đó, mất dữ liệu là mất cả tiến trình Tháp.
 - Người chơi vẫn vào Tháp được khi không đăng nhập hoặc mất mạng.
 
-**Schema v6, chỉ thêm, không sửa bảng cũ**
+**Schema v7, chỉ thêm, không sửa bảng cũ** (v6 là các bảng tài khoản của bước 2a)
 
 | Bảng mới | Nội dung |
 |---|---|
@@ -496,17 +496,17 @@ Tay cầm không còn đủ nút cho từng bảng, vì phím chữ thập đang
 
 **Luồng nhập save:** đăng nhập → xem trước hai cột "trên máy" và "trên tài khoản" → xác nhận → server ghi trong một giao dịch → lưu ảnh chụp. Lỗi ở bất kỳ bước nào thì save trên máy còn nguyên. Hai thiết bị ghi cùng lúc thì bản đến sau nhận xung đột phiên bản, tải lại rồi gộp theo bảng trên.
 
-**Việc phải đi kèm schema v6:** luật xóa nhân vật sau 30 ngày (`erase.ts`) phải xóa cả các bảng mới, và dữ liệu mẫu của bài thử phục hồi phải xuất lại vì nó đòi đúng danh sách bảng.
+**Việc phải đi kèm schema v7:** luật xóa nhân vật sau 30 ngày (`erase.ts`) phải xóa cả các bảng mới, và dữ liệu mẫu của bài thử phục hồi phải xuất lại vì nó đòi đúng danh sách bảng.
 
 | Bước | Nội dung | File chính | Cỡ |
 |---|---|---|---|
 | 2a | Tách tài khoản khỏi chỗ chơi và mã mời. Giữ cách nối lại phiên mà #245 vừa sửa. Thêm quy trình lấy lại nhân vật khi mất Google | `server/world/{main,accounts,game}.ts`, `WorldEntry.tsx`, `tests/world/gateway.test.ts` | L |
-| 2b | Schema v6, đọc và ghi hồ sơ Tháp | `server/world/store.ts`, `src/engine/profile.ts` | L |
+| 2b | Schema v7, đọc và ghi hồ sơ Tháp | `server/world/store.ts`, `src/engine/profile.ts` | L |
 | 2c | Phiếu kết quả có chữ ký, thưởng theo biên nhận. Sổ đối soát phải biết nguồn `tower/` và `arena/`, nếu không sẽ báo lệch tro | `server/{judge,store}.ts`, `server/world/{store,goods,books}.ts` | M |
 | 2d | Màn hình nhập, xem trước, xung đột, hoàn tác | `src/ui/screens/**`, `src/storage/portable.ts` | M |
 | 2e | Kho đồ, nhân vật và tiền tệ chung hiển thị ở cả hai chế độ | `Title.tsx`, `WorldSheet.tsx` | M |
 
-Rollback: tắt cờ `tower` thì Tháp quay lại đọc save trên máy. Bảng v6 để nguyên, không cần hạ schema.
+Rollback: tắt cờ `tower` thì Tháp quay lại đọc save trên máy. Bảng v7 để nguyên, không cần hạ schema.
 
 ### Phase 3: nền animation và frame data (XL)
 
@@ -1363,7 +1363,7 @@ Một bước chỉ xong khi các ô liên quan được đánh dấu và có b�
 ### Phase 2: dữ liệu chung
 
 - [ ] Sao lưu ra ngoài máy chủ đang chạy, và đã thử phục hồi từ bản đó
-- [ ] Nâng cấp v5 lên v6 trên bản sao dữ liệu, số nhân vật và tổng tài sản không đổi
+- [ ] Nâng cấp v6 lên v7 trên bản sao dữ liệu, số nhân vật và tổng tài sản không đổi
 - [ ] Nộp cùng một phiếu kết quả 10 lần chỉ cộng một lần. Phiếu sửa tay bị từ chối
 - [ ] Ngắt mạng ở từng bước nhập save: save trên máy còn nguyên, tài khoản không ở trạng thái nửa vời
 - [ ] Hai thiết bị ghi cùng lúc: không mất kỷ lục, sách hồn hoặc đồ

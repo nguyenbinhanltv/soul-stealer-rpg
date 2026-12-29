@@ -2,12 +2,16 @@ import { voiceOf } from '../world/voice';
 import { extend } from '../world/pages';
 import { visitHunt } from './visit';
 import { profile, xpText } from '../world/progression';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { canGreet, level, monstersPerCredit, type Hero } from '../world/build';
 import { finished } from '../world/deeds';
 import { eraseDays } from '../world/rules';
 import type { Frame } from '../world/protocol';
 import { progressHint } from '../world/route';
+import { useT } from '../i18n/useT';
+import { AccountCodes } from './AccountCodes';
+import { moment, settling } from './accountText';
+import type { CodeSet, Held } from '../net/account';
 import { Button } from './parts/Button';
 import { Choice } from './parts/Choice';
 import { Confirm, useAsk } from './parts/Confirm';
@@ -23,6 +27,8 @@ type Journal = {
   more?: boolean;
   provider?: string;
   devices?: { id: string; label: string; seen: string; current: boolean }[];
+  /** Missing while accounts of their own are closed, null for a guest. */
+  account?: Held | null;
 };
 const clock = new Intl.DateTimeFormat('vi-VN', {
   hour: '2-digit',
@@ -30,6 +36,9 @@ const clock = new Intl.DateTimeFormat('vi-VN', {
   day: '2-digit',
   month: '2-digit',
 });
+/** New codes that nobody has said to have kept yet. In a fight this page may have to close at once, and then it shows them
+ * again. Until they are kept the old ones work. */
+let unkept: CodeSet | undefined;
 const signed = (n: number) => (n < 0 ? '' : '+') + xpText(n);
 const tabs = [
   { value: 'history', name: 'Nhật ký', content: 'Nhật ký' },
@@ -51,6 +60,7 @@ export function WorldJournal({
   first: { hero: Hero; at: number } | null;
   shortPlan?: boolean;
 }) {
+  const t = useT('world');
   const v = voiceOf(hero),
     rank = profile(hero),
     start = first && profile(first.hero)?.title;
@@ -64,8 +74,15 @@ export function WorldJournal({
     journal?.expires,
     journal?.provider,
     journal?.devices?.some((d) => d.id === id),
+    journal?.account?.made,
   ]);
   const [code, show] = useState('');
+  const [codes, setCodes] = useState(unkept);
+  const showCodes = (fresh?: CodeSet) => setCodes((unkept = fresh));
+  const list = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    list.current?.scrollIntoView({ block: 'start' });
+  }, [codes, tab]);
   const [copied, copiedToClipboard] = useState(false);
   const [reload, refresh] = useState(0);
   useEffect(() => {
@@ -104,7 +121,7 @@ export function WorldJournal({
     }
   }
   const entries = journal?.rows ?? [];
-  async function action(value: string, device?: string) {
+  async function action(value: string, device?: string, set?: string) {
     if (busy) return;
     wait(true);
     warn('');
@@ -113,9 +130,11 @@ export function WorldJournal({
         method: 'POST',
         signal: AbortSignal.timeout(12000),
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: value, device }),
+        body: JSON.stringify({ action: value, device, set }),
       });
       const data = await r.json();
+      // Kept, or replaced from another device. Either way nobody needs to see them again.
+      if (value === 'saved' && (r.ok || r.status === 409)) showCodes();
       if (!r.ok) {
         warn(data.error || 'Không lưu được thay đổi.');
         return;
@@ -124,6 +143,8 @@ export function WorldJournal({
         location.assign(data.url);
         return;
       }
+      if (data.codes) return showCodes(data);
+      if (value === 'saved' || value === 'void') return refresh((i) => i + 1);
       if (value === 'logout' || data.out || data.leaving) {
         location.replace(location.pathname + '?world');
         return;
@@ -133,7 +154,7 @@ export function WorldJournal({
       copiedToClipboard(false);
       refresh((i) => i + 1);
     } catch {
-      warn('Mất kết nối. Mở lại mục này để kiểm tra trạng thái mã.');
+      warn(value === 'saved' ? t('account.unsaved') : 'Mất kết nối. Mở lại mục này để kiểm tra trạng thái mã.');
     } finally {
       ask('');
       wait(false);
@@ -147,10 +168,66 @@ export function WorldJournal({
       warn('Chạm vào mã, chọn toàn bộ rồi sao chép.');
     }
   }
+  const held = journal?.account,
+    place = journal?.provider ?? '';
+  const keepsake = held && (
+    <>
+      <h3 className="display" ref={codes && list}>
+        {t('account.listTitle')}
+      </h3>
+      {codes ? (
+        <>
+          <p className="settings__label">{t('account.listOnce')}</p>
+          <AccountCodes codes={codes.codes} />
+          <Button primary disabled={busy} onClick={() => void action('saved', undefined, codes.set)}>
+            {t('account.kept')}
+          </Button>
+          <p>{t('account.listWhy', { provider: place })}</p>
+        </>
+      ) : (
+        <>
+          <p>
+            {held.codes
+              ? t('account.left', { n: held.codes, day: new Date(held.made ?? 0) })
+              : held.due
+                ? t('account.due')
+                : t('account.none')}{' '}
+            {t('account.why', { provider: place })}
+          </p>
+          {held.waiting && (
+            <>
+              <p>{t('account.waiting', { made: moment(t, held.waiting) })}</p>
+              <Button disabled={busy} onClick={() => void action('void')}>
+                {t('account.void')}
+              </Button>
+            </>
+          )}
+          {held.until ? (
+            <p>{settling(t, place, held)}</p>
+          ) : confirm === 'codes' ? (
+            <Confirm label={t('account.again')} busy={busy} onConfirm={() => void action('codes')} onCancel={() => ask('')}>
+              <p>
+                {held.codes ? t('account.renewWarning', { n: held.codes }) + ' ' : ''}
+                {t('account.leave')}
+              </p>
+            </Confirm>
+          ) : (
+            journal?.provider && (
+              <Button disabled={busy} onClick={() => ask('codes')}>
+                {held.codes ? t('account.renew') : t('account.make')}
+              </Button>
+            )
+          )}
+        </>
+      )}
+    </>
+  );
   const farewell = (
     <>
       <h3 className="display">{v('Xóa kiếm sĩ')}</h3>
-      {confirm === 'erase' ? (
+      {held?.until ? (
+        <p>{t('account.eraseLater', { until: moment(t, held.until) })}</p>
+      ) : confirm === 'erase' ? (
         <Confirm
           label={journal?.devices ? 'Đăng nhập để xóa' : 'Xóa ' + hero.name}
           cancel={v('Giữ kiếm sĩ')}
@@ -303,6 +380,7 @@ export function WorldJournal({
                 )}
               </div>
             ))}
+            {keepsake}
             {farewell}
           </>
         ) : (

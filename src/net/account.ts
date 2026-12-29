@@ -1,0 +1,71 @@
+import type { Calling } from '../world/callings';
+
+/** Who is at this browser, for any screen that wants to know. Nothing of the open world is loaded for it. */
+export type Traveler = { name: string; rank?: string; xp: number; area: string };
+/** An account that is signed in: how many recovery codes are left and when they were made. With `until` it has just been
+ * recovered, and until then somebody else can still have it back: with a code, or as `former` by signing in as before.
+ * With neither of the two it was taken back for good. `due`: that time is over, and there are no codes for the next one.
+ * `waiting` is when a set was made that nobody has said to have kept. It works for an hour. */
+export type Held = { codes: number; made?: number; waiting?: number; until?: number; former?: boolean; due?: boolean };
+/** What is left to do for somebody whose account changed hands: sign in again, because it came `back`; sign in as the
+ * `former` holder or type another code; only type a `code`; or ask the `operator`, who finds it by `ref`. */
+export type Moved = { at: number; until: number; way: 'back' | 'former' | 'code' | 'operator'; ref?: string };
+/** A new set of codes. It counts once the page has said that they were kept. */
+export type CodeSet = { set: string; codes: string[] };
+export type Session = {
+  v: number;
+  name: string | null;
+  invite: boolean;
+  callings?: Calling[];
+  provider?: string;
+  linked?: boolean;
+  /** `erase`, `codes` and `recover`: the owner has just been at the provider for this. `undo`: a recovery code took the
+   * account away from them, and they can have it back. */
+  pending?: {
+    target?: Traveler;
+    current?: Traveler;
+    erase?: boolean;
+    codes?: boolean;
+    recover?: boolean;
+    undo?: { at: number; until: number };
+  };
+  /** The account of this browser went to somebody else, or back. */
+  moved?: Moved;
+  /** When this fighter will be erased, unless its owner keeps it before then. */
+  leaving?: number;
+  note?: string;
+  /** Missing while the server keeps accounts closed, null when nobody is signed in. A guest has no account. */
+  account?: Held | null;
+  fighter?: Traveler;
+  /** The open world is away for a moment. Who is here is still true. */
+  closed?: boolean;
+};
+export type Answer = {
+  error?: string;
+  /** Where the browser has to go before the server does it. */
+  url?: string;
+  name?: string | null;
+  leaving?: number;
+  account?: Held | null;
+  codes?: string[];
+  set?: string;
+  /** The session is over. */
+  out?: boolean;
+};
+const any = (limit: number, signal?: AbortSignal) =>
+  signal ? AbortSignal.any([signal, AbortSignal.timeout(limit)]) : AbortSignal.timeout(limit);
+
+export async function readSession(signal?: AbortSignal): Promise<Session> {
+  const r = await fetch('/world/session', { signal: any(8000, signal) });
+  if (!r.ok) throw Error('Session unavailable');
+  return r.json();
+}
+export async function askSession(body: object, signal?: AbortSignal): Promise<{ ok: boolean; status: number; data: Answer }> {
+  const r = await fetch('/world/session', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+    signal: any(12000, signal),
+  });
+  return { ok: r.ok, status: r.status, data: await r.json() };
+}

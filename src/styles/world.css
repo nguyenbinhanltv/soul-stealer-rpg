@@ -654,6 +654,102 @@
   pointer-events: auto;
 }
 
+/* Recovery codes, one or two beside each other. They are copied from here by hand too. */
+.world-codes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 25ch);
+  gap: 2px 24px;
+  margin: 0;
+  padding: 0;
+  padding-inline-end: max(0px, 100% - 50ch - 30px);
+  list-style: none;
+  font: 500 var(--type-3)/1.7 ui-monospace, Consolas, monospace;
+  color: var(--text);
+  user-select: text;
+  -webkit-user-select: text;
+}
+/* A sheet has just the room for two beside each other. */
+.world-panel .world-codes {
+  grid-template-columns: repeat(auto-fill, 24ch);
+  column-gap: 14px;
+  padding-inline-end: 0;
+  font-size: var(--type-2);
+}
+.world-entry__codes {
+  overflow-y: auto;
+  max-height: 84dvh;
+  pointer-events: auto;
+}
+.world-entry .world-entry__codes > :is(h1, p, .world-codes) {
+  flex: 0 0 100%;
+  max-width: 100%;
+}
+.world-entry__codes h1 {
+  font-size: var(--type-7);
+}
+.world-entry .world-entry__codes > p {
+  /* As wide as two codes beside each other. */
+  padding-inline-end: max(0px, 100% - 580px);
+  font: 400 var(--type-3)/1.55 var(--body);
+  color: var(--text-soft);
+}
+.world-entry:has(.world-entry__codes)::before {
+  background: linear-gradient(90deg, rgb(var(--ink) / 0.86), rgb(var(--ink) / 0.8) 520px, rgb(var(--ink) / 0.3));
+}
+/* Where accounts of their own are open: what is asked stands above what is typed, on a line of its own. */
+.world-entry--own :is(.world-entry__identity, .world-entry__note) {
+  font-variant-numeric: lining-nums;
+}
+.world-entry--own .world-entry__identity {
+  order: -1;
+  flex-basis: 100%;
+}
+.world-entry--own .title__start .world-entry__identity p {
+  max-width: 480px;
+}
+.world-entry--own .world-entry__note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 14px;
+}
+.world-entry--own .world-restore {
+  margin-inline-start: 0;
+}
+/* Upright, what is said about an account reaches up into the scene, so the dark goes along. */
+@media (--upright) {
+  .world-entry--own:has(.world-entry__identity)::before {
+    background:
+      linear-gradient(rgb(var(--ink) / 0.72), rgb(var(--ink) / 0.6) 14%, rgb(var(--ink) / 0.26) 27%, transparent 38%),
+      linear-gradient(0deg, rgb(var(--ink) / 0.86), rgb(var(--ink) / 0.76) 48%, rgb(var(--ink) / 0.4) 60%, transparent 74%);
+  }
+}
+/* The smallest phones have room for what is said and what is typed only with the name of the game in one line. */
+@media (--side-tight), (--upright-tight) {
+  .world-entry--own:has(.world-entry__identity) .title__name span {
+    display: inline;
+  }
+}
+/* The controls are not shown here, and without the gap beside them all the buttons fit in one row. */
+@media (--side-tight) {
+  .world-entry--own:has(.world-entry__identity) {
+    column-gap: 0;
+  }
+}
+@media (--upright-tight) {
+  .world-entry--own:has(.world-entry__identity) .title__name span {
+    font-size: 0.56em;
+  }
+}
+/* Typed off a sheet of paper and compared with it, so all of it shows, in letters that no other one looks like. */
+.world-entry--own input[name='code'][type='text'] {
+  width: min(27ch, 100%);
+  font: 500 var(--type-4) ui-monospace, Consolas, monospace;
+}
+.world-entry--own input[name='code'][type='text']::placeholder {
+  font-family: var(--body);
+}
+
 /* The question stands under the list, which gives it the room. Its answers show whatever its price has to say. */
 .world-foot {
   grid-column: 1 / -1;
