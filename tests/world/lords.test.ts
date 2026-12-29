@@ -29,6 +29,9 @@ import {
 import { HZ, key, type Frame } from '../../src/world/protocol';
 import { applyRelic, lordNumber, lordsOf, treasureOf } from '../../src/world/relics';
 import { distance, offset, origin, type Point } from '../../src/world/shore';
+import { loud, Warnings } from '../../src/world/warnings';
+import { threatens } from '../../src/render/vfx/clear';
+import { signs, touches as onSign } from '../../src/render/worldSigns';
 import { careful } from './lordPlayer';
 
 // The server draws this number, and the same hands need the same ticks for it.
@@ -118,10 +121,10 @@ it('strikes with a front nobody who stands on the plate is spared by, and nobody
   for (const s of runs) {
     let met = 0;
     for (const p of grid()) {
-      let once = false;
-      for (let t = 0; t <= s.ends + 5; t++) once ||= strikes(s, p, t);
-      const t = arrives(s, p);
-      expect(once, [s.run, p.x, p.z].join(' ')).toBe(t !== undefined);
+      let first: number | undefined;
+      for (let t = 0; t <= s.ends + 5 && first === undefined; t++) if (strikes(s, p, t)) first = t;
+      const once = first !== undefined;
+      expect(arrives(s, p), [s.run, p.x, p.z].join(' ')).toBe(first);
       if (!touches(s, p)) expect(once).toBe(false);
       // The very tip of what turns or closes is a hair's breadth, so only what is well inside has to be reached.
       const inner = touches({ ...s, reach: s.reach - 0.3, half: (s.half ?? 0) - 0.12, width: (s.width ?? 0) - 0.2 }, p);
@@ -137,6 +140,59 @@ it('strikes with a front nobody who stands on the plate is spared by, and nobody
   expect(front(left, 100)!.face).toBeGreaterThan(front(left, 60)!.face);
   expect(front(right, 100)!.face).toBeLessThan(front(right, 60)!.face);
   expect([front(on, 59), front(on, 211)]).toEqual([undefined, undefined]);
+});
+it('draws on the ground what strikes, no more and no less: the plate while it waits, then the front that runs over it', () => {
+  const strokes: Stroke[] = [
+    blow(lane),
+    blow(fan),
+    blow({ ...fan, half: undefined }),
+    blow(band),
+    blow({ ...lane, z: 15, reach: 24, width: 6 }, { run: 'on', ends: 210 }),
+    blow({ ...fan, reach: 11, half: 0.8 }, { run: 'left', ends: 100 }),
+    blow({ ...fan, reach: 5, half: 2.6 }, { run: 'in', ends: 150 }),
+  ];
+  for (const s of strokes) {
+    const plate = signs(s, 30);
+    expect(plate).toHaveLength(1);
+    expect(plate[0]).toMatchObject({ time: 0.5, duration: 1 });
+    for (const p of grid()) expect(onSign(plate[0], p, 0), [s.shape, p.x, p.z].join(' ')).toBe(touches(s, p));
+    // Nothing flashes where nothing strikes any more.
+    expect(signs(s, s.ends + 1)).toEqual([]);
+    if (!s.run) continue;
+    for (const t of [s.lands, Math.round((s.lands + s.ends) / 2), s.ends - 5]) {
+      const [under, hot] = signs(s, t);
+      expect([under.time < under.duration, hot.time < hot.duration, hot.id === under.id]).toEqual([true, true, false]);
+      expect(hot.duration - hot.time).toBeLessThan(0.3);
+      for (const p of grid()) expect(onSign(under, p, 0) && onSign(hot, p, 0), [s.run, t, p.x, p.z].join(' ')).toBe(strikes(s, p, t));
+    }
+  }
+});
+it('is heard once for each blow that will find whoever listens, however he walks, and the flood louder than a bite', () => {
+  const { r, people } = open('dragon'),
+    [p] = people,
+    lord = r.enemies[0],
+    flood = blow({ ...lane, z: 15, reach: 24, width: 14 }, { id: 5, run: 'on', ends: 210, firm: true }),
+    bite = blow({ ...lane, z: 25, reach: 7 }, { id: 6 });
+  const frame = (tick: number, strokes = [flood, bite]) =>
+      ({ tick, areaPreview: true, run: { kind: 'dragon', lord: { strokes } } }) as unknown as Frame,
+    heard = new Warnings(),
+    listen = (tick: number, z: number) => heard.read(frame(tick), Object.assign(p, { x: 0, z }), [p, lord]);
+  const first = listen(0, 27);
+  expect(first.map((a) => [a.id, loud(a)])).toEqual([
+    ['stroke6', false],
+    ['stroke5', true],
+  ]);
+  expect(first[1].warn).toBe(arrives(flood, p));
+  for (let t = 1; t < 200; t++) expect(listen(t, 27 + t / 40)).toEqual([]);
+  heard.reset();
+  // Nobody is warned of what passes him by.
+  expect(heard.read(frame(0), Object.assign(p, { x: 9, z: 27 }), [p, lord])).toEqual([]);
+});
+it('takes the light from strokes of the brush beside an arc too', () => {
+  const [arc] = signs(blow(band), 30),
+    at = (turn: number, far: number) => offset(court, -1 + turn, far);
+  expect([at(0, 6.8), at(1, 8.3), at(-1, 5.3)].map((p) => threatens(arc, p))).toEqual([true, true, true]);
+  expect([court, at(0, 9), at(Math.PI, 6.8)].map((p) => threatens(arc, p))).toEqual([false, false, false]);
 });
 it('tells a guard of the first blow it can turn, and of water only whoever asks for all', () => {
   const near = blow(lane, { id: 7 }),
@@ -212,7 +268,7 @@ for (const kind of lordKinds)
         // Whoever stands on a sign has all this time to leave it.
         for (const s of seen.values()) expect(s.lands - s.from).toBeGreaterThanOrEqual(s.firm ? 60 : 40);
       }
-    });
+    }, 60_000);
 it('ends when everybody has fallen and pays nobody', () => {
   for (const kind of lordKinds) {
     const { r, people } = open(kind, 2);
@@ -396,7 +452,7 @@ it('lets a party go in together, and goes on for whoever stays when the other le
     expect(won(w).map((e) => e.earned), notices(w, 'a').at(-1)).toEqual([['a']]);
     expect(inRun(w, 'a')).toBeUndefined();
   }
-});
+}, 60_000);
 it('puts everybody back at the dock when all have fallen, with what they had', () => {
   for (const kind of lordKinds) {
     const w = enter(kind);

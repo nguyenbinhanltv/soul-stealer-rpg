@@ -13,6 +13,9 @@ export default area({
   dragonOmen:
     'Nothing reaches the dragon under water. Its wake shows where it comes up. The flood is a wall of water with one gap.',
 
+  /** While nothing reaches him, in the corner where the goal stands. */
+  wait: 'Wait for an opening',
+
   dragonWater: 'Watch the water: its wake shows where it comes up.',
   dragonSwims: 'It circles the court. Go after its head, or wait for it.',
   dragonBites: 'Parry the bite or dodge it.',

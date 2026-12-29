@@ -3,9 +3,8 @@
  * is drawn exactly where the rules have it: its two feet mark how deep it is, and
  * nothing of it reaches into its gap.
  */
-import { BufferGeometry, Float32BufferAttribute, type IUniform, type Vector3 } from 'three';
+import { BufferGeometry, Float32BufferAttribute, type IUniform, type Object3D, type Vector3 } from 'three';
 import { DRAGON } from '../../game/config';
-import type { RenderContext } from '../contracts';
 import { LiveBatch } from './batch';
 import { Pool, progress, type Timed } from './pool';
 import { COLORS, effectMaterial, ORDER } from './shading';
@@ -45,7 +44,7 @@ void main() {
   vec3 world = vec3(p.x, rise * height + 0.03, p.y);
   vWall = vec4(l, v, rise, open);
   vLook = vec4(seed, alive, height, banks);
-  gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(world, 1.0);
 }
 `;
 
@@ -155,7 +154,7 @@ export class Billows {
   private readonly jets: LiveBatch;
   private readonly pool = new Pool<Jet>(8, () => ({ born: 0, life: 1, from: [0, 0, 0], to: [0, 0, 1], half: 0.5, seed: 0 }));
 
-  constructor({ scene }: RenderContext, { uNoise, uKey }: Record<string, IUniform>) {
+  constructor({ scene }: { scene: Object3D }, { uNoise, uKey }: Record<string, IUniform>) {
     const uTint = { value: COLORS.hostile };
     this.walls = new LiveBatch(scene, {
       name: 'billows',

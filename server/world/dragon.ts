@@ -1,5 +1,6 @@
 import type { Fighter } from '../../src/world/hits';
 import { HZ } from '../../src/world/protocol';
+import { swell } from '../../src/world/lords';
 import { court } from '../../src/world/runs';
 import { distance, offset, toward, type Point } from '../../src/world/shore';
 import { LordRoom, type Doorway, type Script } from './lordRoom';
@@ -10,8 +11,8 @@ const swim = { ring: 6.8, pace: 6.2, turn: 3.4 };
 const bite = { near: 5, turns: 24, waits: 44, reach: 6.2, width: 2.3, harm: 16, lunge: 12, rests: 40 };
 /** The strip along its body once it has swum so far round, half of it in radians. */
 const roll = { pace: 8.5, half: 1.2, width: 2.4, harm: 16, rests: 50 };
-const dive = { sinks: 24, under: 100, pace: 8, turn: 4, reach: 3.1, tail: 2.4, later: 35, harm: 20, up: 40, rests: 200 };
-const flood = { at: 10.4, travels: 62, rises: 22, speed: 9.5, opening: 1.75, strays: [2.6, 4.6], widest: 7.5, harm: 16, apart: 80, rests: 40 };
+const dive = { under: 100, pace: 8, turn: 4, reach: 3.1, tail: 2.4, later: 35, harm: 20, up: 40, leap: 4.2, rests: 200 };
+const flood = { at: 10.4, travels: 62, speed: 9.5, opening: 1.75, strays: [2.6, 4.6], widest: 7.5, harm: 16, apart: 80, rests: 40 };
 const angle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** Giao Long. What teaches him is the water: under it nothing reaches him, and where it is torn up he comes out. */
@@ -132,8 +133,8 @@ export class DragonRoom extends LordRoom {
   /** Down, after somebody under water, and up where he stood when the water rose. In company its tail comes up too. */
   private *dives(): Script {
     const { lord } = this;
-    this.show('windup', 'breach', dive.sinks + dive.under + HZ, 'dragonDives');
-    yield* this.sinks(dive.sinks);
+    this.show('windup', 'breach', swell.sinks + dive.under + HZ, 'dragonDives');
+    yield* this.sinks(swell.sinks);
     let p = this.victim();
     for (let i = 0; i < dive.under; i++) {
       if (!p || !this.standing.includes(p)) p = this.standing[0];
@@ -151,7 +152,12 @@ export class DragonRoom extends LordRoom {
     }
     lord.away = false;
     this.show('attack', 'breach', dive.up, 'dragonSpent');
-    yield* this.wait(dive.up);
+    // It comes down a little farther on, or it would lie on its own neck.
+    lord.face = toward(lord, distance(lord, court) > 5 ? court : offset(lord, lord.face, 1));
+    for (let i = 0; i < dive.up; i++) {
+      Object.assign(lord, offset(lord, lord.face, dive.leap / dive.up));
+      yield;
+    }
     this.show('recover', 'breach', dive.rests);
     yield* this.wait(dive.rests);
   }
@@ -169,8 +175,8 @@ export class DragonRoom extends LordRoom {
       to = offset(court, way, flood.at),
       runs = Math.round((24 / flood.speed) * HZ),
       waves = this.ticket.hard ? 2 : 1;
-    this.show('windup', 'art', dive.sinks + flood.travels + flood.rises, 'dragonCalls');
-    yield* this.sinks(dive.sinks);
+    this.show('windup', 'art', swell.sinks + flood.travels + swell.rises, 'dragonCalls');
+    yield* this.sinks(swell.sinks);
     lord.face = toward(from, to);
     for (let i = 1; i <= flood.travels; i++) {
       const part = i / flood.travels;
@@ -179,7 +185,7 @@ export class DragonRoom extends LordRoom {
     }
     lord.face = toward(lord, court);
     lord.away = false;
-    yield* this.wait(flood.rises);
+    yield* this.wait(swell.rises);
     this.show('attack', 'art', HZ + (waves - 1) * flood.apart + runs, 'dragonFlood');
     let gap: number | undefined;
     for (let i = 0; i < waves; i++) {
@@ -187,7 +193,7 @@ export class DragonRoom extends LordRoom {
       if (i < waves - 1) yield* this.wait(flood.apart);
     }
     yield* this.wait(HZ + runs);
-    this.show('recover', 'art', flood.rests);
+    this.show('recover', 'art', flood.rests, 'dragonSpent');
     yield* this.wait(flood.rests);
   }
   /** Two strips side by side that are flooded together. What is left between them is the gap: near somebody, and never

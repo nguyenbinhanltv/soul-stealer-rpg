@@ -729,7 +729,7 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
           )}
         </>
       );
-    return <WorldAdventure {...fields} first={first.current} hall={hall} page={page} tab={tab} open={openPage} track={track} />;
+    return <WorldAdventure {...fields} first={first.current} hall={hall} page={page} tab={tab} open={openPage} near={game?.near} track={track} />;
   };
   // Keep the warning attached to the stationary boss bar, out of the lower combat area.
   const byWarden = guardian?.kind === 'warden' && !trying && !gate && !run && !duel;
@@ -960,7 +960,7 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
                               : run && run.kind !== 'hunt'
                                 ? self.hp
                                   ? run.shield
-                                    ? 'Phá thế · ' + run.alive + ' người'
+                                    ? (run.lord ? t('lords.wait') : 'Phá thế') + ' · ' + run.alive + ' người'
                                     : 'Tấn công · ' + run.alive + ' người'
                                   : 'Đã gục · Chờ đồng đội'
                                 : waiting && !frame.combat

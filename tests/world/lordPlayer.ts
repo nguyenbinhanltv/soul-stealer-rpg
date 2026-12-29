@@ -1,7 +1,7 @@
 /** A careful player in the room of a lord: leaves whatever no guard turns, guards the rest in time, and strikes while the
  * lord lies open. The tests and the scripts of the balance play with these hands. */
 import type { Fighter } from '../../src/world/hits';
-import { arrives, nextBlow, touches, type Stroke } from '../../src/world/lords';
+import { arrives, nextBlow, touches, type LordView, type Stroke } from '../../src/world/lords';
 import { key, type Input } from '../../src/world/protocol';
 import { court } from '../../src/world/runs';
 import { distance, offset, type Point } from '../../src/world/shore';
@@ -28,10 +28,8 @@ export function refuge(strokes: readonly Stroke[], p: Point, t: number): Point |
       }
   }
 }
-export function careful(room: LordRoom, p: Fighter, near = 1.7): Input {
-  const { t } = room.zone,
-    { strokes, away } = room.view().lord!,
-    lord = room.enemies.find((m) => m.hp > 0) ?? room.enemies[0];
+/** What he presses on this tick, from nothing but what every player is shown. */
+export function hands({ strokes, away }: LordView, lord: Point, p: Point, t: number, ready = true, near = 1.7): Input {
   const live = strokes.filter((s) => s.ends >= t),
     flee = refuge(
       live.filter((s) => s.firm),
@@ -46,6 +44,8 @@ export function careful(room: LordRoom, p: Fighter, near = 1.7): Input {
   return {
     x: runs ? (to.x - p.x) / d : 0,
     z: runs ? (to.z - p.z) / d : 0,
-    keys: guards ? key.slash : !flee && !away && t >= p.cast ? key.cast : 0,
+    keys: guards ? key.slash : !flee && !away && ready ? key.cast : 0,
   };
 }
+export const careful = (room: LordRoom, p: Fighter, near?: number) =>
+  hands(room.view().lord!, room.enemies.find((m) => m.hp > 0) ?? room.enemies[0], p, room.zone.t, room.zone.t >= p.cast, near);

@@ -1,5 +1,5 @@
 import { voiceOf } from '../world/voice';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { serverNow } from '../net/world';
 import type { Say } from '../i18n';
 import { isLord } from '../world/lords';
@@ -60,7 +60,7 @@ const prize = (kind: Dungeon, step: number, hard: boolean) => {
   return xp + ' tu vi · ' + ash + ' tro';
 };
 const clock = (s: number) => (s < 60 ? s + ' giây' : Math.floor(s / 60) + ' phút ' + (s % 60) + ' giây');
-export function WorldRuns({ hero: h, frame: f, self, track, send, open, busy }: AdventureProps) {
+export function WorldRuns({ hero: h, frame: f, self, track, send, open, near, busy }: AdventureProps) {
   const v = voiceOf(h),
     t = useT('world');
   const b = h.journey!.runs!,
@@ -72,6 +72,10 @@ export function WorldRuns({ hero: h, frame: f, self, track, send, open, busy }: 
   const [difficulty, mode] = useState('0'),
     [role, prefer] = useState<Role>('blade'),
     [lang, speak] = useState('vi');
+  useEffect(() => {
+    near?.(kind);
+    return () => near?.();
+  }, [kind]);
   const now = serverNow(),
     saved = ticketFor(h, kind, now),
     step = saved?.step ?? 0,

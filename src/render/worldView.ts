@@ -5,7 +5,8 @@ import { enabled } from '../world/journey';
 import { underWater } from '../world/relics';
 import { ringCenter, ringRadius } from '../world/versus';
 import { lampReach } from '../world/hunts';
-import { court } from '../world/runs';
+import type { BiomeId } from '../game/types';
+import { court, type Dungeon } from '../world/runs';
 import { WorldCompanions } from './worldCompanions';
 import { figures, WorldActor, WorldCast, type Figure } from './worldActor';
 import { Governor, pressure, settingsFor, stepsOf } from './quality';
@@ -28,6 +29,7 @@ import { seasonAt } from './season';
 import { HAZE_DISTANCE } from './world/lights';
 import type { Settings } from '../engine/settings';
 import { aimedFrom } from '../world/hub';
+import { isLord } from '../world/lords';
 import { signs } from '../world/signs';
 import { Warnings, bearing } from '../world/warnings';
 import { setWarning, SOUL_COLOR, HOSTILE_COLOR } from './palette';
@@ -37,6 +39,7 @@ import { answerText, flashColor, healthDrain } from './worldFeedback';
 import { WorldBlades } from './worldBlades';
 import { WorldEffects } from './worldEffects';
 import { Run } from './worldFists';
+import { WorldLords } from './worldLords';
 import { WorldThreats } from './worldThreats';
 import type { WorldLink } from '../net/world';
 import { boons, trigger } from '../world/huntingGrounds';
@@ -80,6 +83,8 @@ type Avatar = {
 };
 /** Milliseconds that the model of a calling is kept after the last of them has gone. */
 const LINGER = 60_000;
+/** The season behind each door. */
+const halls: Record<Dungeon, BiomeId> = { kiln: 'autumn', palace: 'winter', dragon: 'summer' };
 const stageShot = { distance: 8.4, pitch: 0.17, lift: 1.05, fov: 32 };
 const ink = '#e9e6df',
   silk = '#dddcd5',
@@ -119,6 +124,7 @@ export class WorldView {
   readonly blades: WorldBlades;
   private readonly weather: ReturnType<typeof createWeatherLayer>;
   private threats = new WorldThreats(this.scene);
+  readonly lords: WorldLords;
   private readonly marks = new Marks(this.scene);
   private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
   /** The hero whose pieces were last looked at for the stroke of ink. */
@@ -186,6 +192,7 @@ export class WorldView {
     this.blades = new WorldBlades(this.context);
     this.weather = createWeatherLayer(this.context, this.predicted, true);
     this.effects = new WorldEffects(this.context, this.cast, this.blades);
+    this.lords = new WorldLords(this.context, this.effects.kit, assets, this.closed.signal);
     this.host.append(this.canvas.domElement, this.hud);
     this.scene.background = this.cast.env.palette.skyMid;
     if (this.cast.env.season) this.haze = new Haze();
@@ -779,9 +786,7 @@ export class WorldView {
     const env = this.cast.env;
     const hall = frame.run?.kind === 'hunt' ? undefined : frame.run;
     const season = hall
-      ? hall.kind === 'kiln'
-        ? 'autumn'
-        : 'winter'
+      ? halls[hall.kind]
       : area === 'lake'
         ? 'winter'
         : seasonAt(p.x, p.z, env.biome);
@@ -806,7 +811,7 @@ export class WorldView {
     const quiet = this.settings.looks && !frame?.combat && distance(p, origin) < 5;
     let target = quiet ? arenaShots.quiet : arenaShots.play;
     for (const actor of link.actors.values())
-      if ((actor.kind === 'warden' || actor.kind === 'gate') && distance(actor, p) < 14)
+      if ((actor.kind === 'warden' || actor.kind === 'gate' || isLord(actor.kind)) && distance(actor, p) < 14)
         target = actor.kind === 'gate' ? arenaShots.gate : arenaShots.boss;
     const shot = this.shot;
     for (const k of ['pitch', 'distance', 'lift', 'fov'] as const)
@@ -869,7 +874,7 @@ export class WorldView {
     }
     this.cast.relics ||= !!link.hero && enabled(link.hero, 'relics');
     for (const a of link.actors.values()) {
-      if (distance(p, a) > 40) continue;
+      if (distance(p, a) > 40 || isLord(a.kind)) continue;
       this.call(a);
       let v = this.actors.get(a.id);
       if (v && v.actor.model !== this.cast.modelOf(a)) {
@@ -887,6 +892,8 @@ export class WorldView {
     if (frame.ward && self.calling === 'seal') this.effects.held(frame.ward);
     if (link.hero !== this.judged) this.pure = pureWorn((this.judged = link.hero));
     this.effects.pure = this.pure && !this.calm.matches;
+    const ahead = (frame.transit ?? 0) + Math.min(0.2, time - this.stamp / 1000) * HZ;
+    this.lords.draw(frame, link.actors.values(), p, frame.tick + ahead, dt, time, begun);
     this.effects.draw(
       dt, p, this.threats.fields, !!this.threats.active.size,
       this.effects.pure && this.threats.covers(p, this.effects.inked), this.calm.matches,
@@ -1003,7 +1010,7 @@ export class WorldView {
       if (range > 23) continue;
       const leads = onTrail && (a.style === 'leader' || a.style === 'lord');
       // The health of a gate or a warden stands at the top of the screen, unless he leads others.
-      if (a.kind === 'gate' || (a.kind === 'warden' && !leads)) continue;
+      if (a.kind === 'gate' || isLord(a.kind) || (a.kind === 'warden' && !leads)) continue;
       const rival = frame.duel?.opponents.includes(id);
       const ally = frame.duel ? a.kind === 'ronin' && !rival : link.companions.has(id);
       if (a.kind === 'ronin') {
@@ -1147,6 +1154,7 @@ export class WorldView {
     const target = window as Window & { __HON_KIEM__?: { world?: WorldView } };
     if (target.__HON_KIEM__?.world === this) Reflect.deleteProperty(target, '__HON_KIEM__');
     this.weather.dispose();
+    this.lords.dispose();
     this.effects.dispose();
     this.blades.dispose();
     this.threats.dispose();
