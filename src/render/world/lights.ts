@@ -17,8 +17,14 @@ export function createLights(ctx: RenderContext): SceneSystem {
   const { scene, env, anchors } = ctx;
   const key = new DirectionalLight(env.palette.key, env.palette.keyIntensity);
   key.castShadow = true;
-  key.shadow.mapSize.setScalar(ctx.quality.shadowSize);
-  key.shadow.map = shadowTarget(ctx.quality.shadowSize);
+  /** The mirror is drawn first and reads the map, so the card has to have it by then, though there is nothing in it yet. */
+  const mapped = (size: number) => {
+    key.shadow.mapSize.setScalar(size);
+    const map = shadowTarget(size);
+    ctx.renderer.initRenderTarget(map);
+    key.shadow.map = map;
+  };
+  mapped(ctx.quality.shadowSize);
   key.shadow.bias = -0.0004;
   key.shadow.normalBias = 0.035;
   key.shadow.radius = 2.2;
@@ -72,9 +78,8 @@ export function createLights(ctx: RenderContext): SceneSystem {
     },
     setQuality(quality) {
       if (key.shadow.mapSize.x === quality.shadowSize) return;
-      key.shadow.mapSize.setScalar(quality.shadowSize);
       key.shadow.map?.dispose();
-      key.shadow.map = shadowTarget(quality.shadowSize);
+      mapped(quality.shadowSize);
     },
     dispose() {
       scene.remove(key, target, fill);

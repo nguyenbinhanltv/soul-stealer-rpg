@@ -85,12 +85,16 @@ SCENERY = {
     'world/lights': [
         ("import { Haze } from '../haze';\nimport { shadowTarget } from '../targets';\n", ''),
         ('export const HAZE_DISTANCE', 'const HAZE_DISTANCE'),
-        ('  key.shadow.map = shadowTarget(ctx.quality.shadowSize);\n', ''),
+        ('  /** The mirror is drawn first and reads the map, so the card has to have it by then, though there is nothing in it yet. */\n'
+         '  const mapped = (size: number) => {\n    key.shadow.mapSize.setScalar(size);\n    const map = shadowTarget(size);\n'
+         '    ctx.renderer.initRenderTarget(map);\n    key.shadow.map = map;\n  };\n  mapped(ctx.quality.shadowSize);\n',
+         '  key.shadow.mapSize.setScalar(ctx.quality.shadowSize);\n'),
         ('env.season ? new Haze() : new FogExp2', 'new FogExp2'),
         ('      if (env.season) {\n        env.season.power = 1 - CLOUDED.fill * heaven + GLARE.fill * glare;\n'
          "        env.season.uniforms.uFine.value = ctx.quality.level === 'low' ? 0 : 1;\n      }\n", ''),
         ('      if (fog instanceof Haze) fog.mist = env.season!.mist;\n', ''),
-        ('      key.shadow.map = shadowTarget(quality.shadowSize);\n', '      key.shadow.map = null;\n'),
+        ('      key.shadow.map?.dispose();\n      mapped(quality.shadowSize);\n',
+         '      key.shadow.mapSize.setScalar(quality.shadowSize);\n      key.shadow.map?.dispose();\n      key.shadow.map = null;\n'),
     ],
 }
 
