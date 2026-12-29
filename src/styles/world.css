@@ -294,6 +294,9 @@
 .world-atlas__point {
   cursor: pointer;
 }
+.world-atlas[data-still] .world-atlas__point {
+  pointer-events: none;
+}
 .world-atlas__point text {
   /* In the units of the map, which grows and shrinks with its page. */
   font: 500 10px var(--body);

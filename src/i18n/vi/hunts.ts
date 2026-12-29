@@ -13,10 +13,10 @@ export default areaLike<typeof english>()({
   road: 'Hai bãi quái, một biến cố giữa đường, bãi thứ ba rồi tới thủ lĩnh. Hai chuyến liền nhau không bao giờ giống nhau.',
   rule0: 'Quái ra hai loại một lúc, đánh thưa.',
   rule1: 'Ba loại một lúc, đánh dồn hơn. Con đầu đàn che cho cả bầy: hạ nó trước.',
-  rule2: 'Như ải Hiểm nhưng dồn dập hơn, có Thạch Vệ dẫn bầy cuối. Quái gục để lại lửa trên đất.',
+  rule2: 'Như ải Hiểm nhưng dồn dập hơn, có Thạch Vệ dẫn bầy cuối. Vẫn hạ con đầu đàn trước. Quái gục để lại lửa trên đất.',
   pay: 'Trọn ải được {xp} tu vi, {ash} tro. Xong chặng nào trả ngay chặng đó, ải kết thúc thế nào cũng giữ.',
   chest: 'Thủ lĩnh để lại một Đốt trúc hoặc Quặng, khóa vào người.',
-  marks: 'Trọn một ải cấp này được {n} dấu săn. Cứ {blank} dấu đổi thành một Phôi, {plate} dấu thành một Bản khắc.',
+  marks: { other: 'Trọn một ải cấp này được {n} dấu săn. Cứ {blank} dấu đổi thành một Phôi, {plate} dấu thành một Bản khắc.' },
   marksLeft: 'Đang có {have} dấu · thêm {blank} được Phôi, thêm {plate} được Bản khắc',
 
   closed: 'Cấp này mở từ {realm}.',
@@ -79,13 +79,18 @@ export default areaLike<typeof english>()({
   over: 'Trọn ải · Đang về bến',
   fallen: 'Đã gục · Đồng đội qua chặng thì bạn đứng dậy',
 
+  away: { other: 'Cách {n} m' },
+  next: 'Chỗ tới',
+  mates: 'Đồng đội',
+
   stoneTip: 'Đòn chậm mà nặng · Lướt ra sau lưng',
-  bellTip: 'Đỡ nhát quét hoặc lướt ra sau lưng',
+  bellTip: 'Đỡ nhát quét · Chấn địa thì lướt khỏi vòng',
   twinsTip: 'Hai con thay nhau đánh · Hạ con nào trước cũng được',
   lanternTip: 'Bắn từ xa · Áp sát mà đánh',
 
   leave: 'Rời ải',
   leaveAsk: 'Phần của {n}/{all} chặng đã qua vẫn là của bạn. Chặng đang dở không được trả.',
+  leaveNone: 'Chưa qua chặng nào nên chưa được gì.',
   goOn: 'Đánh tiếp',
   report: 'Chặn hoặc báo cáo',
 });

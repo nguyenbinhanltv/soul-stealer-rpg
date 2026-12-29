@@ -1,5 +1,5 @@
 import { Activity, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { within, nextAtDock } from '../world/hub';
+import { present, within, nextAtDock } from '../world/hub';
 import { nameOfKey } from '../engine/keys';
 import { WorldApp } from '../engine/WorldApp';
 import { flags } from '../flags';
@@ -51,7 +51,7 @@ import { waitingSouls } from '../world/relics';
 import { voiceOf } from '../world/voice';
 import { chapters, WorldAdventure, type Page } from './WorldAdventure';
 import { WorldJournal } from './WorldJournal';
-import { huntOf, huntProgress, huntTask, lordTip, outingPage } from './WorldHunts';
+import { HuntMap, huntOf, huntProgress, huntTask, lordTip, outingPage } from './WorldHunts';
 import { SoulScene, takenBetween, wonBetween, type Taken } from './WorldRelics';
 import type { Notice as Said } from './hub/Frame';
 import { SettingsPage } from './hub/SettingsPage';
@@ -611,8 +611,8 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
       );
     if (page === 'party') {
       const member = team?.members.find((m) => m.id === tab);
-      const present =
-        member && member.online !== false && within(member, area) && actors.find((a) => a.id === tab);
+      const seen = actors.find((a) => a.id === tab);
+      const near = member && member.online !== false && present(member, frame, seen).here && seen;
       return (
         <>
           {!duel && !run && (
@@ -650,7 +650,7 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
               {tab && (
                 <p>
                   {member
-                    ? member.name + ' · ' + (present ? present.hp + ' / ' + present.max + ' HP' : 'Chưa cập nhật')
+                    ? member.name + ' · ' + (near ? near.hp + ' / ' + near.max + ' HP' : 'Chưa cập nhật')
                     : 'Người này đã rời nhóm.'}
                 </p>
               )}
@@ -660,6 +660,7 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
         </>
       );
     }
+    if (page === 'map' && hunt) return <HuntMap {...fields} t={t} run={hunt} actors={actors} team={team} />;
     if (page === 'map')
       return (
         <MapPanel

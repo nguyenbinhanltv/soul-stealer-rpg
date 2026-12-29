@@ -13,11 +13,15 @@ export default area({
   road: 'Two camps, a surprise on the way, a third camp and a lord at the end. No two hunts in a row are alike.',
   rule0: 'Enemies come two kinds at a time and strike slowly.',
   rule1: 'Three kinds at a time, and they strike sooner. The leader covers his whole pack: bring him down first.',
-  rule2: 'All of that, faster still, and a Thạch Vệ leads the last pack. Whoever falls leaves fire on the ground.',
+  rule2:
+    'Like Perilous, but faster still, and a Thạch Vệ (Stone Guard) leads the last pack. Bring the leader down first. Enemies that fall leave fire on the ground.',
   pay: 'The whole hunt: {xp} cultivation, {ash} ash. Each cleared stage pays at once, and you keep it however the hunt ends.',
   chest: 'The lord leaves a bamboo joint or an ore, bound to you.',
-  marks: 'A whole hunt of this grade counts for {n}. Every {blank} give a blank and every {plate} an engraving.',
-  marksLeft: '{have} so far · {blank} more for a blank, {plate} more for an engraving',
+  marks: {
+    one: 'A whole hunt of this grade gives {n} hunt mark. Every {blank} marks give a blank, every {plate} an engraving.',
+    other: 'A whole hunt of this grade gives {n} hunt marks. Every {blank} marks give a blank, every {plate} an engraving.',
+  },
+  marksLeft: 'Hunt marks so far: {have} · {blank} more for a blank, {plate} more for an engraving',
 
   closed: 'Hunts of this grade open at the realm {realm}.',
   needXp: 'You need {xp} more cultivation. Hunts of a lower grade give some too.',
@@ -77,15 +81,20 @@ export default area({
   press: { one: 'Step on the seals in order · {n} left', other: 'Step on the seals in order · {n} left' },
   strike: 'Defeat {lord}',
   over: 'Won · Back to the dock',
-  fallen: 'Down · Your party can still clear the stage',
+  fallen: 'Down · You stand up when your party clears the stage',
+
+  away: { one: '{n} m away', other: '{n} m away' },
+  next: 'Where to next',
+  mates: 'Companions',
 
   stoneTip: 'His blows are slow and heavy. Dash behind him.',
-  bellTip: 'Parry the sweep or dash behind him.',
+  bellTip: 'Parry the sweep. When he shakes the ground, dash out of the ring.',
   twinsTip: 'They strike in turn. Bring down either one first.',
   lanternTip: 'He shoots from afar. Get close to him.',
 
   leave: 'Leave',
   leaveAsk: 'You keep the pay for the stages you cleared ({n} of {all}). The one under way is not paid.',
+  leaveNone: 'No stage is cleared yet, so nothing is paid.',
   goOn: 'Fight on',
   report: 'Block or report',
 });

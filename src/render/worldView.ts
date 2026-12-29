@@ -996,11 +996,14 @@ export class WorldView {
       }
     }
     const onTrail = (hunt || (frame.areaPreview && area === 'shore' && !frame.run)) && !frame.duel;
-    let captain: [number, number] | undefined;
+    /** Where the name of whoever covers the others stands. The two sentries share one. */
+    const titles = new Map<string, [number, number]>();
     for (const [id, a] of link.actors) {
       const range = distance(self, a);
       if (range > 23) continue;
-      if (a.kind === 'gate' || a.kind === 'warden') continue;
+      const leads = onTrail && (a.style === 'leader' || a.style === 'lord');
+      // The health of a gate or a warden stands at the top of the screen, unless he leads others.
+      if (a.kind === 'gate' || (a.kind === 'warden' && !leads)) continue;
       const rival = frame.duel?.opponents.includes(id);
       const ally = frame.duel ? a.kind === 'ronin' && !rival : link.companions.has(id);
       if (a.kind === 'ronin') {
@@ -1028,15 +1031,16 @@ export class WorldView {
             this.ring(offset(at, time * 0.35 + (i * tau) / n, 0.76), 0.06, color, 1);
         if (id === link.me) continue;
       }
-      const [x, y] = this.project(a, 2.2);
+      const [x, y] = this.project(a, a.kind === 'warden' ? 3 : 2.2);
       const other = a.kind === 'ronin';
       if (!other && onTrail) {
         // Reserve the pack's HP strips and warning glyphs before placing the one shared title.
-        if (a.style === 'leader' || a.style === 'covered' || frame.ambushes)
+        if (leads || a.style === 'covered' || frame.ambushes)
           this.occupied.push(new DOMRect(x - 24, y - (a.warn ? 36 : 3), 48, a.warn ? 42 : 10));
-        if (a.style === 'leader') {
-          captain = [x, y];
-          if (!a.warn) this.ring(a, 0.72, '#ffd48a', 2);
+        if (leads) {
+          const title = a.style === 'lord' ? a.name : 'Hộ Hồn';
+          if (!titles.has(title)) titles.set(title, [x, y]);
+          if (!a.warn) this.ring(a, a.kind === 'warden' ? 1 : 0.72, '#ffd48a', 2);
         } else if (a.style === 'covered' && !a.warn) this.ring(a, 0.56, silk, 1.5);
       }
       if ((other || a.kind === 'dummy') && !this.placeLabel(x, y, Math.max(48, a.name.length * 8), 28)) continue;
@@ -1052,7 +1056,7 @@ export class WorldView {
       if (a.kind !== 'dummy') {
         g.fillStyle = '#170d14cc';
         g.fillRect(x - 21, y, 42, 4);
-        g.fillStyle = onTrail && !other && a.style === 'leader' ? '#ffd48a' : rival ? red : ally ? jade : other ? silk : red;
+        g.fillStyle = leads && !other ? '#ffd48a' : rival ? red : ally ? jade : other ? silk : red;
         g.fillRect(x - 20, y + 1, (40 * a.hp) / a.max, 2);
       }
       const ticks = this.threats.active.get(id);
@@ -1063,11 +1067,10 @@ export class WorldView {
       }
     }
     if (onTrail) {
-      if (captain) {
-        const [x, y] = captain;
+      for (const [title, [x, y]] of titles) {
         for (const rise of [15, 40, 64, 88, 112]) {
-          if (this.placeLabel(x, y - rise, 90, 18)) {
-            this.text('Hộ Hồn', x, y - rise, '#ffd48a', 15, 'full');
+          if (this.placeLabel(x, y - rise, Math.max(90, title.length * 9), 18)) {
+            this.text(title, x, y - rise, '#ffd48a', 15, 'full');
             break;
           }
         }

@@ -18,7 +18,7 @@ import {
 } from '../world/hunts';
 import { enabled } from '../world/journey';
 import { realms } from '../world/progression';
-import type { Frame } from '../world/protocol';
+import type { Frame, Pose } from '../world/protocol';
 import { distance, origin } from '../world/shore';
 import { voiceOf } from '../world/voice';
 import { Button } from './parts/Button';
@@ -26,6 +26,8 @@ import { Choice } from './parts/Choice';
 import { Confirm, useAsk } from './parts/Confirm';
 import { Mark } from './parts/Mark';
 import type { AdventureProps } from './WorldAdventure';
+import { Atlas } from './WorldAtlas';
+import type { Team } from './WorldPanels';
 
 const all: Grade[] = [0, 1, 2];
 export const huntOf = (f: Frame | undefined) => (f?.run?.kind === 'hunt' ? f.run : undefined);
@@ -51,6 +53,30 @@ export function huntTask(t: Say, run: HuntView, up: boolean) {
 }
 export const lordTip = (t: Say, run: HuntView) =>
   run.step === lordStage ? t(`hunts.${planOf(run.number, run.grade).lord}Tip`) : null;
+
+/** The map in the middle of one. What the page of the region tells, its camps, its gate and its pins, is of another place. */
+export function HuntMap({ frame, self, run, actors, team, t }: { frame: Frame; self: Pose; run: HuntView; actors: Pose[]; team?: Team; t: Say }) {
+  return (
+    <>
+      <p className="world-atlas__goal">
+        <span>{huntTask(t, run, self.hp > 0)}</span>
+        <span>{t('hunts.away', { n: Math.round(distance(self, run.goal)) })}</span>
+      </p>
+      <Atlas {...{ frame, self, actors, team }} goal="" select={() => {}} />
+      <p className="world-atlas__key">
+        <Mark of="dot" /> {t('hunts.you')}
+        {'\u2003'}
+        <Mark of="full" /> {t('hunts.next')}
+        {run.alive > 1 && (
+          <span>
+            {'\u2003'}
+            <Mark of="hollow" /> {t('hunts.mates')}
+          </span>
+        )}
+      </p>
+    </>
+  );
+}
 
 type Props = AdventureProps & { t: Say };
 /** The turn and the lord stay unnamed until somebody stands before them. */
@@ -89,7 +115,7 @@ function Under({ hero: h, frame, send, open, busy, t, run }: Props & { run: Hunt
           }}
           onCancel={() => ask('')}
         >
-          <p>{t('hunts.leaveAsk', { n: run.step, all: stages })}</p>
+          <p>{run.step ? t('hunts.leaveAsk', { n: run.step, all: stages }) : t('hunts.leaveNone')}</p>
         </Confirm>
       ) : (
         <Button disabled={busy} onClick={() => ask('leave')}>
@@ -123,8 +149,7 @@ function Gathering({ frame, send, busy, t, grade }: Props & { grade: Grade }) {
           {[name, i === 0 && t('hunts.leader'), q.mine === i && t('hunts.you')].filter(Boolean).join(' · ')}
         </p>
       ))}
-      <p>{t(`hunts.rule${grade}`)}</p>
-      <p>{t('hunts.pay', whole(grade))}</p>
+      {/* Half a minute is all there is for this, so it stands above whatever there is to read. */}
       {q.search
         ? q.mine === 0 && (
             <Button primary disabled={busy} onClick={() => send('run:seal')}>
@@ -139,6 +164,8 @@ function Gathering({ frame, send, busy, t, grade }: Props & { grade: Grade }) {
       <Button disabled={busy} onClick={() => send('run:leave')}>
         {t('hunts.quit')}
       </Button>
+      <p>{t(`hunts.rule${grade}`)}</p>
+      <p>{t('hunts.pay', whole(grade))}</p>
     </>
   );
 }
