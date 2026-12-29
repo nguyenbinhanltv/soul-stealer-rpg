@@ -1,6 +1,6 @@
 import * as T from 'three';
 import type { BiomeId } from '../../game/types';
-import { distance, origin, places, pt, trails, type Point } from '../../world/shore';
+import { distance, origin, places, pt, type Point } from '../../world/shore';
 import { rng, tau } from './ground';
 import { tuftsOf } from '../plants';
 import type { Land } from './land';
@@ -104,8 +104,6 @@ const SHELTER = { most: 4, far: 1.35 };
 const SHADES = [0xdcdcd8, 0xffffff, 0xf0ece4, 0xcdd0cb].map((c) => new T.Color(c));
 /** Metres from one thicket to the next, and how thick it has to be for anything to grow, for company, and for more of it. */
 const THICKET = { apart: 11, grows: 0.36, company: 0.52, crowd: 0.68 };
-/** Metres to either side of a trail that are trodden down. */
-const TRODDEN = 1.7;
 
 /** How thickly it grows at a place, 0 to 1. It has nothing to do with the row of chance, so it moves nothing else. */
 function thick({ x, z }: Point) {
@@ -122,32 +120,15 @@ function thick({ x, z }: Point) {
   };
   return 0.68 * layer(THICKET.apart) + 0.32 * layer(THICKET.apart / 3.7);
 }
-/** Whether somebody who follows a trail walks over it. */
-const trodden = (p: Point, ways: readonly (readonly Point[])[]) =>
-  ways.some((way) =>
-    way.some((b, i) => {
-      if (!i) return false;
-      const a = way[i - 1];
-      // Nearly all of them are nowhere near.
-      if (p.x < Math.min(a.x, b.x) - TRODDEN || p.x > Math.max(a.x, b.x) + TRODDEN || p.z < Math.min(a.z, b.z) - TRODDEN || p.z > Math.max(a.z, b.z) + TRODDEN) return false;
-      const dx = b.x - a.x,
-        dz = b.z - a.z,
-        t = T.MathUtils.clamp(((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz), 0, 1);
-      return Math.hypot(p.x - a.x - dx * t, p.z - a.z - dz * t) < TRODDEN;
-    }),
-  );
 
 /** The undergrowth of a season. It grows where `Grass` has its tufts, but in thickets, and at the feet of whatever stands there. */
 export class Meadow {
   private readonly cells = new Map<string, { center: Point; season: BiomeId; tufts: Tuft[] }>();
   private readonly rand = rng(41);
-  private readonly ways: readonly (readonly Point[])[];
   constructor(
     private readonly land: Land,
     private readonly landmarks: readonly Point[],
-    winter: boolean,
   ) {
-    this.ways = trails(land.lake ? 'lake' : 'shore', winter);
     // The seven heights of the plain blades, which are the same row of chance.
     for (let i = 0; i < 7; i++) land.rand();
     const { rand } = this;
@@ -178,7 +159,7 @@ export class Meadow {
   }
   /** As `put`, but not where people walk or fight. */
   private sow(tuft: Tuft) {
-    if (!trodden(tuft, this.ways) && !this.land.isFloor(tuft)) this.put(tuft);
+    if (!this.land.isTrodden(tuft)) this.put(tuft);
   }
   /** On the banks around the dock, where its model has grass. */
   private bank() {

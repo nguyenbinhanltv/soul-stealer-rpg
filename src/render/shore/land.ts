@@ -23,6 +23,31 @@ const TILE = 32,
  * higher than a knee; and those by which a crown to the south of it still hides something.
  */
 const FIGHT = { floor: 7, near: 10, crown: 6 };
+/** Metres to either side of a trail that are trodden down. */
+const TRODDEN = 1.7;
+/** Whether somebody who follows a trail walks over it. */
+const onTrail = (p: Point, ways: readonly (readonly Point[])[]) =>
+  ways.some((way) =>
+    way.some((b, i) => {
+      if (!i) return false;
+      const a = way[i - 1];
+      // Nearly all of them are nowhere near.
+      if (p.x < Math.min(a.x, b.x) - TRODDEN || p.x > Math.max(a.x, b.x) + TRODDEN || p.z < Math.min(a.z, b.z) - TRODDEN || p.z > Math.max(a.z, b.z) + TRODDEN) return false;
+      const dx = b.x - a.x,
+        dz = b.z - a.z,
+        t = T.MathUtils.clamp(((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz), 0, 1);
+      return Math.hypot(p.x - a.x - dx * t, p.z - a.z - dz * t) < TRODDEN;
+    }),
+  );
+/**
+ * The middle of every fight that has a place of its own. A hunt has stages at the shrine, in the grove and at the bridge. Its turn
+ * waits somewhere on the way and is not among them, or the first camps would lose their trees.
+ */
+const FIGHTS: Record<'shore' | 'lake', readonly Point[]> = {
+  shore: [...camps, places.shrine, places.grove, places.bridge, places.gate, places.boss, ringCenter],
+  // The last one is where the golem of the ice pass stands, see `Zone`.
+  lake: [...winterCamps, lakePlaces.contest, offset(lakePlaces.ice, 0, 6)],
+};
 
 /** Where scenery is put down. It stands in tiles that come and go with the distance. */
 export class Land {
@@ -32,7 +57,6 @@ export class Land {
   /** Where the ground gets less light than elsewhere, because something stands there. */
   readonly rests: Rest[] = [];
   private readonly tiles = new Map<string, T.Group>();
-  /** The middle of every fight that has a place of its own. */
   readonly fights: readonly Point[];
   private grown = 0;
   constructor(
@@ -40,10 +64,11 @@ export class Land {
     readonly lamps: Lamps,
     readonly lake: boolean,
     readonly rand: () => number,
+    /** The trails that lead through it. */
+    private readonly ways: readonly (readonly Point[])[] = [],
   ) {
     this.copies = new Copies(this.root, surfaces.shared);
-    // The last one is where the golem of the ice pass stands, see `Zone`.
-    this.fights = lake ? [...winterCamps, lakePlaces.contest, offset(lakePlaces.ice, 0, 6)] : [...camps, places.gate, places.boss, ringCenter];
+    this.fights = FIGHTS[lake ? 'lake' : 'shore'];
   }
   /** Whether what grows here has a wind and a season of its own. */
   get wild() {
@@ -52,17 +77,17 @@ export class Land {
   season(p: Point): BiomeId {
     return this.lake ? 'winter' : seasonAt(p.x, p.z);
   }
-  /** Whether people fight right here, so that nothing may grow. */
-  isFloor(p: Point) {
-    return this.fights.some((c) => nearer(p, c, FIGHT.floor));
+  /** Whether people walk or fight right here, so that nothing grows. */
+  isTrodden(p: Point) {
+    return onTrail(p, this.ways) || this.fights.some((c) => nearer(p, c, FIGHT.floor));
   }
   /** Whether something of this height would stand in one of these fights, or between it and the camera, which looks from the south. */
   private hides(p: Point, crown: number, fights = this.fights) {
     return fights.some((c) => Math.abs(p.x - c.x) < FIGHT.near && p.z > c.z - FIGHT.near && p.z < c.z + FIGHT.near + crown);
   }
-  /** Something that grows between the trees. Around a fight it stays low, and in the middle of one there is none. */
+  /** Something that grows between the trees. Around a fight it stays low. */
   plant(p: Point, growth: Growth, size: number, turn: number) {
-    if (this.isFloor(p)) return;
+    if (this.isTrodden(p)) return;
     const body = this.surfaces.plant(this.season(p), growth === 'tall' && this.hides(p, 0) ? 'low' : growth);
     body.userData.rank = (this.grown++ * 0.618034) % 1;
     this.still(body, p, -0.13, size, turn);

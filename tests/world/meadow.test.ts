@@ -21,13 +21,13 @@ beforeAll(async () => {
 }, 60_000);
 
 /** An area as `Shore` lays it out, without a graphics card and without what belongs to a player. */
-function area(lake: boolean, scenery: boolean, scattered = true) {
+function area(lake: boolean, scenery: boolean) {
   const env = new Environment(lake ? 'winter' : 'spring', true, scenery);
   const surfaces = new Surfaces({ env, assets } as unknown as PondContext, new T.Texture());
-  const land = new Land(surfaces, new Lamps(), lake, rng(40));
+  const land = new Land(surfaces, new Lamps(), lake, rng(40), trails(lake ? 'lake' : 'shore', lake));
   const landmarks = Object.values(lake ? lakePlaces : places);
-  if (scattered) scatter(land, landmarks);
-  const meadow = scenery ? new Meadow(land, landmarks, lake) : undefined;
+  scatter(land, landmarks);
+  const meadow = scenery ? new Meadow(land, landmarks) : undefined;
   if (!meadow) new Grass(land, landmarks);
   if (lake) new Lake(land, true);
   else new Dock(land);
@@ -38,10 +38,15 @@ function area(lake: boolean, scenery: boolean, scattered = true) {
   land.copies.settle();
   return { land, surfaces, next };
 }
-const shore = (scenery: boolean, scattered?: boolean) => area(false, scenery, scattered);
+const shore = (scenery: boolean) => area(false, scenery);
 /** The golem of the ice pass, where `Zone` puts it. */
 const golem = offset(lakePlaces.ice, 0, 6);
-const FIGHTS = { shore: [...camps, places.gate, places.boss], lake: [...winterCamps, lakePlaces.contest, golem] };
+const { shrine, grove, bridge, gate, boss } = places;
+/** A hunt has stages at the shrine, in the grove and at the bridge. */
+const FIGHTS = {
+  shore: [...camps, gate, boss, shrine, grove, bridge],
+  lake: [...winterCamps, lakePlaces.contest, golem],
+};
 /** Sees all of it. */
 const everything = new T.Frustum().setFromProjectionMatrix(new T.OrthographicCamera(-400, 400, 400, -400, -400, 400).projectionMatrix);
 /** Where every copy stands, by the shape it has. */
@@ -134,11 +139,10 @@ it.each(['shore', 'lake'] as const)('lets nothing at all grow on the floor of a 
 });
 
 it.each(['shore', 'lake'] as const)('leaves the trails trodden down at the %s', (name) => {
-  // Without the few single plants that chance puts anywhere.
-  const low = grown(area(name === 'lake', true, false), 'low');
-  expect(low.length).toBeGreaterThan(1000);
+  const plants = grown(area(name === 'lake', true), 'low', 'tall');
+  expect(plants.length).toBeGreaterThan(1000);
   // Around the dock it grows on the banks, where nobody walks.
-  const open = name === 'lake' ? low : low.filter((p) => Math.hypot(p.x, p.z) > 27);
+  const open = name === 'lake' ? plants : plants.filter((p) => Math.hypot(p.x, p.z) > 27);
   let nearest = Infinity;
   for (const way of trails(name, true))
     way.slice(1).forEach((b, i) => {

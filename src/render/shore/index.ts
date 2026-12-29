@@ -1,7 +1,7 @@
 import * as T from 'three';
 import type { Area, Hero } from '../../world/build';
 import type { Frame } from '../../world/protocol';
-import { distance, lakePlaces, origin, places, type Point } from '../../world/shore';
+import { distance, lakePlaces, origin, places, trails, type Point } from '../../world/shore';
 import type { QualitySettings } from '../contracts';
 import { Beacon } from './beacon';
 import { stylize } from '../stylized';
@@ -66,7 +66,7 @@ export class Shore {
       landmarks = Object.values(lake ? lakePlaces : places);
     this.surfaces = new Surfaces(context, glow);
     this.waters = new Waters(context, lake);
-    const land = (this.land = new Land(this.surfaces, this.lamps, lake, rng(40)));
+    const land = (this.land = new Land(this.surfaces, this.lamps, lake, rng(40), trails(area, winter)));
     this.root = land.root;
     this.root.add(this.waters.root);
     this.texture = paint(area, winter, scenery);
@@ -82,7 +82,7 @@ export class Shore {
     ground.receiveShadow = true;
     this.root.add(ground);
     scatter(land, landmarks);
-    const meadow = scenery ? new Meadow(land, landmarks, winter) : undefined;
+    const meadow = scenery ? new Meadow(land, landmarks) : undefined;
     if (!meadow) this.grass = new Grass(land, landmarks);
     if (lake) this.lake = new Lake(land, winter);
     else
