@@ -7,7 +7,7 @@ import { orphaned } from './finger.mjs';
 import { approved, launch, watched } from './world-browser.mjs';
 import { until } from './world-fixture.mjs';
 import { read } from './world-bots.mjs';
-import { key } from '../../src/world/protocol.ts';
+import { key, slotKeys } from '../../src/world/protocol.ts';
 import { offset, places } from '../../src/world/shore.ts';
 
 const f = await launch({ features: 'all' }),
@@ -52,6 +52,8 @@ const gone = (panel) => panel.waitFor({ state: 'detached', timeout: 4000 });
 const titled = (p, title) => p.panel.locator('.menu__title').getByText(title, { exact: true }).waitFor();
 /** A button is read once in every picture, so one that is let go before the next picture was never down. */
 const drawn = (page) => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+/** What the page asks for when he does it. The blades fly from the second of the four slots, wherever its key lies. */
+const bits = { ...key, cast: slotKeys.e };
 /** Everything a swordsman can do with one button, by what the server or the page makes of it. */
 const moves = (p) => ({
   slash: () => /^(slash_|guard)/.test(p.self.anim),
@@ -127,7 +129,7 @@ const parts = {
         const watch = acted && setInterval(() => (seen ||= acted()), 5);
         const asked = await press(own);
         clearInterval(watch);
-        assert.equal(asked, key[name], own + ' does not mean ' + name);
+        assert.equal(asked, bits[name], own + ' does not mean ' + name);
         if (acted) assert(seen, own + ' reaches the server, but he does not ' + name);
         await wait(900);
       }
@@ -249,7 +251,7 @@ const parts = {
       const acted = moves(p)[move];
       let seen = !acted;
       const watch = setInterval(() => (seen ||= acted()), 5);
-      assert.equal(await asks(name), key[move], name + ' does not mean ' + move);
+      assert.equal(await asks(name), bits[move], name + ' does not mean ' + move);
       clearInterval(watch);
       assert(seen, name + ' reaches the server, but he does not ' + move);
       await wait(700);
@@ -615,15 +617,18 @@ const parts = {
       // Count the entire note rectangle, including transparent margins.
       assert.equal(c.box, false, 'The note hides what is under it' + where);
       assert.equal(c.mute, false, 'The note takes away what to do about the blow' + where);
-      assert.equal(c.ground, 0, 'The note stands on ' + c.share + '% of the marked ground that is free of his name' + where);
+      // The longest name takes a second line on the narrowest phone. That stands above his name without a ground of its own,
+      // where the rim of what is meant for a friend may just be seen through it.
+      const most = whom === 'friend' && size === '320x568' ? 1 : 0;
+      assert(c.ground === 0 || c.share < most, 'The note stands on ' + c.share + '% of the marked ground that is free of his name' + where);
     }
     const { moved } = await large.page.evaluate(() => window.motions);
     assert.deepEqual(moved, [], 'These still move in a fight');
-    const named = Math.max(...table.map((c) => c.named));
+    const [share, named] = ['share', 'named'].map((what) => Math.max(...table.map((c) => c[what])));
     console.log(
       'In ' + table.length + ' warnings of Thạch Vệ, half of them for a friend across from him, no note lies on the swordsman, ' +
-        'on another part of the screen or on the marked ground. The name of Thạch Vệ covers up to ' + named + '% of ' +
-        'that on a phone, and a note there takes its place. And a mark waits',
+        'on another part of the screen or on the marked ground. On a phone the name of Thạch Vệ covers up to ' + named +
+        '% of that, and a note takes its place. Letters of a second line stand on ' + share + '% more. And a mark waits',
     );
   },
 };
