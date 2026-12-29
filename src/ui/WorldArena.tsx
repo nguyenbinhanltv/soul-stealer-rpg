@@ -18,7 +18,7 @@ import { Confirm, useAsk } from './parts/Confirm';
 import type { AdventureProps } from './WorldAdventure';
 import { count, facing, Figures, nameIn, Rounds, Sets, sideOf, standing, tally } from './WorldBout';
 import { useHall } from './WorldCommunity';
-import { ArmsChoice, Blade, OwnShade, Rivals, Searching, Shade, useDevice, type Arms } from './WorldRivals';
+import { ArmsChoice, Blade, Counts, OwnShade, Rivals, Searching, Shade, useDevice, type Arms } from './WorldRivals';
 import { Results } from './WorldVersus';
 
 const sources = ['realm', 'weapon', 'charm', 'forge', 'skills', 'line', 'soul'] as const satisfies readonly Source[];
@@ -114,24 +114,24 @@ export function WorldArena(props: Props) {
     choosing = { hero, arms, bring };
   const barred = !mayFight(hero, now, 'arena') && <p className="world-unmet">{t(hero.linked ? 'arena.barred' : 'arena.unlinked')}</p>;
   const calls = !barred && <Calls {...{ hero, self, send, view, friends, arms, bring }} rest={(hero.journey?.record?.protection ?? 0) - now} />;
-  const rivals = !called && <Rivals {...{ hero, view, friends, arms, send }} />;
+  const invite = !called && (
+    <>
+      <ArmsChoice {...choosing} />
+      <Rivals {...{ hero, view, friends, arms, send }} />
+      <Counts {...choosing} />
+    </>
+  );
   if (!frame.arena)
     return (
       <>
         {calls}
-        {barred || (!called && <ArmsChoice {...choosing} />)}
-        {!barred && rivals}
+        {barred || invite}
         <Button onClick={() => send('arena:enter')}>{t('arena.enter')}</Button>
       </>
     );
   const inside = {
     search: view && <Seek {...{ hero, frame, send, view, arms, bring, called }} />,
-    invite: (
-      <>
-        {!called && <ArmsChoice {...choosing} />}
-        {rivals}
-      </>
-    ),
+    invite,
     shades: (
       <>
         <Shade {...{ ...choosing, send }} offered={view?.search?.shade} />
@@ -172,8 +172,6 @@ function Fighting({ hero, frame, self, send, view }: Props) {
       {match && theirs && match.rounds.length > 0 && (
         <Rounds rounds={match.rounds} side={sideOf(match, self.id)} name={nameIn(t, match, theirs)} />
       )}
-      {mine && <Sides mine={mine} theirs={{ ...theirs!, name: nameIn(t, match!, theirs!) }} even={match!.even} />}
-      <p>{t('arena.over')}</p>
       {asked ? (
         <Confirm label={t('arena.concedeSure')} cancel={t('arena.goOn')} onConfirm={() => send('vs:leave')} onCancel={() => ask('')}>
           <p>{t('arena.concedeAsk')}</p>
@@ -183,6 +181,8 @@ function Fighting({ hero, frame, self, send, view }: Props) {
       ) : (
         <Button onClick={() => send('vs:leave')}>{t('arena.call')}</Button>
       )}
+      {mine && <Sides mine={mine} theirs={{ ...theirs!, name: nameIn(t, match!, theirs!) }} even={match!.even} />}
+      <p>{t('arena.over')}</p>
     </>
   );
 }
@@ -255,6 +255,7 @@ function Seek({ hero, frame, send, view, arms, bring, called }: Pick<Props, 'her
         {t('arena.seek')}
       </Button>
       <ArmsChoice {...{ hero, arms, bring }} />
+      <Counts {...{ hero, arms }} />
       <p className="hub-soft">{t('arena.rooms', { on: rooms.on, limit: rooms.limit })}</p>
     </>
   );

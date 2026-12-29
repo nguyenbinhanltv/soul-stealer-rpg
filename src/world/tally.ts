@@ -3,6 +3,7 @@
 import { isDown } from './moves';
 import { terms } from './bouts';
 import type { Frame, Pose } from './protocol';
+import type { Outcome } from './versus';
 
 export type Count = { hit: number; parried: number; dodged: number; damage: number };
 export type Blows = { plain: Count; second: Count };
@@ -21,28 +22,35 @@ const instead: Record<string, number> = { dash: terms.dash.total, guard: 15 };
 export class Tally {
   private counted?: Counted;
   private whole = false;
-  private over = false;
+  /** How many rounds it has seen begin, and whether frames may be missing since the last one. */
+  private rounds = 0;
+  private cut = false;
   private last = 0;
   /** A round was being fought when it was heard of last. */
   private live = false;
   private readonly coming: { mine?: Strike; theirs?: Strike } = {};
-  /** The connection was lost, and with it what happened meanwhile. */
+  /** Another connection than before. Whoever is taken home after a match gets one too, and then nothing was missed. */
   miss() {
-    if (!this.over) this.whole = false;
+    if (this.live) this.whole = false;
+    this.cut = true;
   }
   /** The blows of this match, if all of it was seen. */
-  of(id: string) {
-    return this.whole && this.counted?.id === id ? this.counted : undefined;
+  of({ id, rounds }: Pick<Outcome, 'id' | 'rounds'>) {
+    return this.whole && this.counted?.id === id && this.rounds >= rounds.length ? this.counted : undefined;
   }
   take({ tick, duel, events }: Pick<Frame, 'tick' | 'duel' | 'events'>, me: Pose | undefined, foe: Pose | undefined) {
-    this.over = !duel;
-    if (!duel?.arena) return;
+    if (!duel?.arena) {
+      this.live = false;
+      return;
+    }
     if (this.counted?.id !== duel.id) {
       this.counted = { id: duel.id, mine: nothing(), theirs: nothing() };
       // Whoever comes back in the middle of it has not seen how it began.
       this.whole = duel.round === 1 && duel.count > 0;
       this.live = false;
-    } else if (this.live && tick - this.last > step) this.whole = false;
+      this.rounds = 0;
+    } else if (this.cut || (this.live && tick - this.last > step)) this.whole = false;
+    this.cut = false;
     if (!me || !foe) this.whole = false;
     else {
       if (this.live) {
@@ -53,6 +61,7 @@ export class Tally {
         this.settle(this.counted.theirs, theirs, foe, mine, at(false), tick, duel.left > 0);
       }
       this.live = !duel.count && duel.left > 0 && me.hp > 0 && foe.hp > 0;
+      if (this.live) this.rounds = duel.round ?? 1;
       this.coming.mine = this.live ? strikeOf(me, tick) : undefined;
       this.coming.theirs = this.live ? strikeOf(foe, tick) : undefined;
     }

@@ -123,6 +123,7 @@ export default area({
   seconds: '{n} s',
 
   // The match
+  match: 'This match',
   found: 'Opponent found',
   byItself: 'It begins by itself.',
   clock: 'Time left in this round',

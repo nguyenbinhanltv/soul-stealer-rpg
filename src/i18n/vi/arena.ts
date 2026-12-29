@@ -111,6 +111,7 @@ export default areaLike<typeof english>()({
   recovery: 'Thu đòn',
   seconds: '{n} giây',
 
+  match: 'Trận này',
   found: 'Đã có đối thủ',
   byItself: 'Trận tự bắt đầu, không cần bấm.',
   clock: 'Thời gian còn lại của hiệp',

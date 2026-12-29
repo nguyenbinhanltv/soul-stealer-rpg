@@ -819,11 +819,13 @@ export class WorldView {
     if (frame.duel) {
       const d = frame.duel;
       const rival = [...link.actors.values()]
-        .filter((a) => d.opponents.includes(a.id) && a.hp > 0)
+        // In the arena the one who has just fallen is still looked at.
+        .filter((a) => d.opponents.includes(a.id) && (arena || a.hp > 0))
         .sort((a, b) => distance(a, p) - distance(b, p))[0];
       const focus = d.war ? court : (rival ?? ringCenter);
       this.look.x += T.MathUtils.clamp((focus.x - p.x) * 0.5, -4, 4);
-      this.look.z += T.MathUtils.clamp((focus.z - p.z) * 0.5, -2, 2);
+      // While something is said above and below them, both stand a little lower than the middle.
+      this.look.z += T.MathUtils.clamp((focus.z - p.z) * 0.5, -2, 2) - (arena && d.count ? 0.8 : 0);
     } else if (hall) {
       this.look.x += Math.max(-2.2, Math.min(2.2, (court.x - p.x) * 0.37));
       this.look.z += Math.max(-3.2, Math.min(1.7, (court.z - p.z) * 0.56));

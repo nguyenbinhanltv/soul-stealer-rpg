@@ -796,7 +796,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
           {/* With the switch they stand in the row of groups. */}
           {apart ? (
             <div className="world-row">
-              <Button onClick={() => panel('arena')}>{t('glossary.arena')}</Button>
+              <Button onClick={() => panel('arena')}>{t(duel ? 'arena.match' : 'glossary.arena')}</Button>
               {!duel && <Button onClick={() => send('arena:leave')}>{t('arena.leave')}</Button>}
             </div>
           ) : !flags.hub && (
@@ -1206,7 +1206,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
                 {...{ hero, touch, busy, send, exit }}
                 last={result}
                 me={self.id}
-                counted={blows.current.of(result.id)}
+                counted={blows.current.of(result)}
                 view={apart ? fights : undefined}
                 open={!menu && !status && !stale && !frame.dead}
                 level={arms.level}

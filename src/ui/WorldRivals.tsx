@@ -216,6 +216,15 @@ export function Rivals({ hero, view, friends, arms, send }: { hero: Hero; view?:
 }
 
 export const useArms = () => useState<Arms>({ blade: 'slash', even: false, level: 'used' });
+/** What counts in the next match, as he has chosen. */
+export function Counts({ hero, arms }: Omit<Bringing, 'bring'>) {
+  const t = useT('world');
+  return (
+    <p className="hub-soft">
+      {t(arms.even ? 'arena.evenText' : 'arena.ownText')} {enabled(hero, 'relics') && t('arena.relicsText')}
+    </p>
+  );
+}
 export function ArmsChoice({ hero, arms, bring }: Bringing) {
   const t = useT('world');
   return (
@@ -224,9 +233,6 @@ export function ArmsChoice({ hero, arms, bring }: Bringing) {
       <Asked about={t('arena.strength')}>
         <StrengthChoice value={arms.even} onChange={(even) => bring({ ...arms, even })} />
       </Asked>
-      <p className="hub-soft">
-        {t(arms.even ? 'arena.evenText' : 'arena.ownText')} {enabled(hero, 'relics') && t('arena.relicsText')}
-      </p>
     </>
   );
 }

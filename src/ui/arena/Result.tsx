@@ -158,7 +158,7 @@ export function Result({ last, me, hero, counted, view, touch, open, busy, level
     name = last.shade ? t('arena.shadow') : foe.name,
     wins = { mine: last.score[side], theirs: last.score[1 - side] };
   const { summary, medal } = recorded(hero, last),
-    said = notice?.text === summary ? undefined : notice;
+    said = summary && notice?.text.startsWith(summary) ? undefined : notice;
   const [rematch, blade, press] = useRematch({ last, me, hero, view, device, level, send });
   useLayoutEffect(() => {
     if (open) ref.current?.focus({ preventScroll: true });

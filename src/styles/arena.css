@@ -130,19 +130,21 @@
   font-size: var(--type-4);
 }
 
-/* The sets for the next round, and what both fight with. */
+/* The sets for the next round, and what both fight with. The sets stand on the page of the match too. */
 .world :is(.bout-sets, .bout-gear, .bout-sets__alike) {
+  margin: 0;
+  font: 500 var(--type-2)/1.4 var(--body);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.world .hud :is(.bout-sets, .bout-gear, .bout-sets__alike) {
   position: absolute;
   bottom: var(--south);
   left: 50%;
   width: 530px;
-  margin: 0;
   transform: translateX(-50%);
-  font: 500 var(--type-2)/1.4 var(--body);
-  font-variant-numeric: lining-nums tabular-nums;
   animation: appear var(--pace-move) backwards;
 }
-.world .bout-sets__alike {
+.world .hud .bout-sets__alike {
   width: max-content;
   max-width: 530px;
   padding: var(--space-4) var(--space-7);
@@ -303,7 +305,7 @@
   .world .bout-banner {
     left: 50%;
   }
-  .world[data-touch='true'] :is(.bout-sets, .bout-gear, .bout-sets__alike) {
+  .world[data-touch='true'] .hud :is(.bout-sets, .bout-gear, .bout-sets__alike) {
     left: calc(var(--edge) + var(--stick) + 88px);
     right: calc(var(--east) + 2 * var(--thumb) + var(--thumb-gap) + 12px);
     width: auto;
@@ -317,7 +319,7 @@
   .world .bout {
     top: calc(var(--north) + 80px);
   }
-  .world :is(.bout-sets, .bout-gear, .bout-sets__alike) {
+  .world .hud :is(.bout-sets, .bout-gear, .bout-sets__alike) {
     width: calc(100vw - 2 * var(--rim));
   }
   .world .bout-gear {
@@ -329,7 +331,7 @@
   .world .bout-set span {
     -webkit-line-clamp: 3;
   }
-  .world[data-touch='true'] :is(.bout-sets, .bout-gear, .bout-sets__alike) {
+  .world[data-touch='true'] .hud :is(.bout-sets, .bout-gear, .bout-sets__alike) {
     bottom: calc(var(--south) + 2 * var(--thumb) + var(--thumb-gap) + 16px);
   }
 }

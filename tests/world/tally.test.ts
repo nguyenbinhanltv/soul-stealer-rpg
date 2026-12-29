@@ -104,7 +104,8 @@ async function played(w: World, callings: [Calling, Calling], seed: number, dist
       else if (!by.dead || by.hp) count.dodged++;
     }
   }
-  return { a, b, id, truth };
+  const { rounds } = w.matches[0];
+  return { a, b, over: { id, rounds: rounds! }, truth };
 }
 
 it.each([
@@ -113,10 +114,10 @@ it.each([
   ['fist', 'seal', 7],
 ] as const)('counts the blows of a match between %s and %s as they fell', (x, y, seed) =>
   arenaTest({}, async (w) => {
-    const { a, b, id, truth } = await played(w, [x, y], seed);
+    const { a, b, over, truth } = await played(w, [x, y], seed);
     expect(w.matches).toHaveLength(1);
-    expect(a.tally.of(id)).toEqual({ id, mine: truth.a, theirs: truth.b });
-    expect(b.tally.of(id)).toEqual({ id, mine: truth.b, theirs: truth.a });
+    expect(a.tally.of(over)).toEqual({ id: over.id, mine: truth.a, theirs: truth.b });
+    expect(b.tally.of(over)).toEqual({ id: over.id, mine: truth.b, theirs: truth.a });
     const all = [truth.a, truth.b].flatMap((o) => [o.plain, o.second]);
     // Of everything there was something to count.
     expect(all.reduce((sum, o) => sum + thrown(o), 0)).toBeGreaterThan(20);
@@ -125,14 +126,17 @@ it.each([
 );
 it('says nothing about a match of which it has missed a part', () =>
   arenaTest({}, async (w) => {
-    const { a, b, id } = await played(w, ['sword', 'fist'], 5, (n, a) => {
+    const { a, b, over } = await played(w, ['sword', 'fist'], 5, (n, a) => {
       if (n === 700) a.lose(2);
     });
-    expect(a.tally.of(id)).toBeUndefined();
-    expect(b.tally.of(id)).toBeDefined();
-    expect(b.tally.of('another')).toBeUndefined();
-    // Once it is over nothing can be missed of it any more.
+    expect(a.tally.of(over)).toBeUndefined();
+    expect(b.tally.of(over)).toBeDefined();
+    expect(b.tally.of({ ...over, id: 'another' })).toBeUndefined();
+    // Once it is over nothing can be missed of it any more, and who is taken home gets another connection.
+    b.tally.miss();
     b.tally.take({ tick: 1e6, events: [] }, undefined, undefined);
     b.tally.miss();
-    expect(b.tally.of(id)).toBeDefined();
+    expect(b.tally.of(over)).toBeDefined();
+    // A round that went by while the page was away was not counted.
+    expect(b.tally.of({ ...over, rounds: [...over.rounds, over.rounds[0]] })).toBeUndefined();
   }));
