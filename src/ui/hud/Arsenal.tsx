@@ -149,8 +149,8 @@ function Ability({ label, action, ready, className }: AbilityProps) {
   );
 }
 
-/** What the dash comes to right now. */
-export const dashOf = ({ held, last, issen, ride }: HudState): PlainKey => (held ? 'fight.tear' : last ? 'fight.last' : issen ? 'fight.issen' : ride > 0 ? 'fight.riding' : 'fight.dash');
+/** What the dash comes to right now. A lord on his knees may be waiting for another key than this one. */
+export const dashOf = ({ held, last, issen, ride }: HudState): PlainKey => (held ? 'fight.tear' : last && issen ? 'fight.last' : issen ? 'fight.issen' : ride > 0 ? 'fight.riding' : 'fight.dash');
 
 function Dash() {
   const t = useT('tower');

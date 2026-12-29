@@ -6,6 +6,7 @@
 import { Color, MathUtils, Vector3 } from 'three';
 import { ENEMIES, RIVAL } from '../../game/config';
 import type { EnemyState, SimState } from '../../game/types';
+import { cuts } from '../callings';
 import type { FrameInfo, RenderContext, SceneSystem } from '../contracts';
 import { HOSTILE_COLOR, SOUL_COLOR } from '../palette';
 import { Severed } from '../severed';
@@ -246,10 +247,10 @@ export function createRival(ctx: RenderContext, shape: Shape): SceneSystem {
 
   return {
     name: 'rival',
-    onEvent(event) {
+    onEvent(event, sim) {
       if (event.type === 'rivalCut' && event.shadow) rush(event.x, event.z, event.facing, event.length);
       else if (event.type === 'runStart') ghosts.clear();
-      const cut = severed.read(event);
+      const cut = severed.read(event, !cuts(sim));
       if (!cut || cut.enemyId !== id || parted) return;
       parted = true;
       halves.replace(body, cut, facing, ENEMIES.rival.height * (knelt ? KNEELS : 1));

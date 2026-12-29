@@ -1,6 +1,7 @@
 /** Đoạn Hồn: souls work loose from a lord on his knees, and one line of light goes through him, wider than he is tall. */
 import { ENEMIES, LAST } from '../../game/config';
 import type { GameEvent } from '../../game/types';
+import { cuts } from '../callings';
 import type { SceneSystem } from '../contracts';
 import type { Kit } from './kit';
 import { rand } from './math';
@@ -43,11 +44,35 @@ export function createLastStroke(kit: Kit): SceneSystem {
     debris.burst(16, x, z, 1.4, 5);
   };
 
-  const fell = ({ kind, x, y, z, dirX, dirZ }: Event<'lastStroke'>) => {
+  /** Nothing is cut: his fist goes in at the front, and what it carries comes out of the back in one straight line. */
+  const pierced = ({ x, y, z, dirX, dirZ }: Event<'lastStroke'>, half: number, size: number) => {
+    const { now } = clock;
+    for (const [life, width, power] of [[0.5, 0.22, 2], [0.34, 0.6, 0.8]]) {
+      const line = glints.add('comet', now, life, x - dirX * 1.2, y, z - dirZ * 1.2, width * size);
+      line.to.set(x + dirX * half, y, z + dirZ * half);
+      line.tint.copy(COLORS.soul);
+      line.power = power;
+      line.cover = 0.6;
+      line.pull = 1.4;
+    }
+    for (let i = 0; i < 4; i++) {
+      const ring = glints.add('ring', now + 0.05 * i, 0.42, x + dirX * 1.3 * i, y, z + dirZ * 1.3 * i, (1.7 - 0.3 * i) * size);
+      ring.start = 0.15;
+      ring.line = 0.07;
+      ring.stroke = 0.8;
+      ring.tint.copy(COLORS.soul);
+      ring.power = 1.3;
+      ring.pull = 1.4;
+    }
+  };
+
+  const fell = (e: Event<'lastStroke'>, armed: boolean) => {
+    const { kind, x, y, z, dirX, dirZ } = e;
     const { now } = clock;
     const size = Math.sqrt(ENEMIES[kind].height / ENEMIES.warden.height);
     const half = LINE.half * size;
-    if (ctx.env.finisher) {
+    if (!armed) pierced(e, half, size);
+    else if (ctx.env.finisher) {
       // Taper the cut and let its ink lift off in the same direction, using existing batches.
       for (let i = 0; i < 16; i++) {
         const t = i / 15, across = (2 * t - 1) * half;
@@ -63,12 +88,14 @@ export function createLastStroke(kit: Kit): SceneSystem {
       }
     }
     // Across the way he came, so it is seen from the side as a slash through everything.
-    const line = glints.add('cut', now, 0.5, x - dirX * half, y + half * LINE.slope, z - dirZ * half, LINE.width * size);
-    line.to.set(x + dirX * half, y - half * LINE.slope, z + dirZ * half);
-    line.tint.copy(COLORS.soul);
-    line.power = 2;
-    line.cover = 0.6;
-    line.pull = 1.4;
+    if (armed) {
+      const line = glints.add('cut', now, 0.5, x - dirX * half, y + half * LINE.slope, z - dirZ * half, LINE.width * size);
+      line.to.set(x + dirX * half, y - half * LINE.slope, z + dirZ * half);
+      line.tint.copy(COLORS.soul);
+      line.power = 2;
+      line.cover = 0.6;
+      line.pull = 1.4;
+    }
     const star = glints.add('star', now, 0.4, x, y, z, 3.9 * size * size);
     star.turn = -Math.atan(LINE.slope);
     star.tint.copy(COLORS.soul);
@@ -90,9 +117,9 @@ export function createLastStroke(kit: Kit): SceneSystem {
 
   return {
     name: 'vfx.last',
-    onEvent(event) {
+    onEvent(event, sim) {
       if (event.type === 'kneel') goDown(event);
-      else if (event.type === 'lastStroke') fell(event);
+      else if (event.type === 'lastStroke') fell(event, cuts(sim));
     },
     update(_, { enemies }) {
       const lord = enemies.find(({ kneels }) => kneels > 0);

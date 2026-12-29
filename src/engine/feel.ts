@@ -3,6 +3,8 @@
  * crawls. A plain function of what the simulation reports, so all of it can be tuned and tested in one place.
  */
 import type { DamageSource, EnemyKind, GameEvent } from '../game/types';
+import { felt, skills, stages } from '../world/crafts/fist';
+import type { Marks } from '../world/frames';
 
 export interface Feel {
   /** 0.2 is a tap, 0.6 a heavy impact. */
@@ -25,7 +27,20 @@ export const ALWAYS = 2;
 const HEFT: Record<EnemyKind, number> = { husk: 1, wisp: 0.8, toad: 1, spider: 1.2, mada: 1, kasa: 1.2, brute: 2.2, gate: 0, warden: 0, rival: 0, dragon: 0, giant: 0, fox: 0 };
 const ELITE = 0.8;
 /** What he does with his own hands, as opposed to his flying blades. */
-const BY_HAND: ReadonlySet<DamageSource> = new Set<DamageSource>(['katana', 'thrust', 'issen', 'parry', 'hurl', 'turned', 'crescent']);
+const BY_HAND: ReadonlySet<DamageSource> = new Set<DamageSource>(['katana', 'thrust', 'issen', 'parry', 'hurl', 'turned', 'crescent', 'rush', 'burst', 'quake', 'chain']);
+/**
+ * The skills of the fist fighter: how far they push the view is told by the open world, and here a blow that meets somebody is felt
+ * in the hand as well. The first palm of Song Kình and the low blows of Liên Hoàn are only knocks.
+ */
+function driven({ skill, stage, count, facing, x, z, toX, toZ }: Extract<GameEvent, { type: 'act' }>): Feel | null {
+  // A blow that his arms have stopped drives him back a little.
+  if (skill === 'ward') return stage >= stages.ward.first && stage <= stages.ward.third ? { shake: 0.2, kick: along(facing, -0.12), stop: 0.05 } : null;
+  const shake: Marks['shake'] = skill === 'rush' ? (stage === 2 ? skills.rush.marks.shake : undefined) : felt(skill, stage, Math.hypot(toX - x, toZ - z));
+  if (!shake) return count ? { kick: along(facing, 0.05), shake: 0.06 } : null;
+  if (skill === 'quake') return { shake: 0.44, ...(count && { stop: 0.07 }) };
+  const { push = 0.1 } = shake;
+  return { kick: along(facing, count ? push : push / 2), ...(count && { shake: 0.2, stop: 0.05 }) };
+}
 /** So many who fall within so many seconds are one great blow. */
 export const REAPED = { count: 3, within: 0.25 };
 /** For so long time crawls after the last of a wave. */
@@ -62,6 +77,8 @@ export class Feeling {
 
   of(event: GameEvent): Feel | null {
     switch (event.type) {
+      case 'act':
+        return driven(event);
       case 'hit': {
         this.blow = event;
         if (event.technique && !event.warded) {
