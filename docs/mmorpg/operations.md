@@ -281,6 +281,19 @@ Cờ `rift` trong `WORLD_FEATURES` cho khe nứt 60 giây mở ngoài bãi, ở 
 - **Bản xem trước.** Khe nứt là một chỗ chung của cả vùng, nên khi có danh sách `WORLD_PREVIEW` thì nó không mở cho ai.
 - **Rút lại.** Bỏ `rift` khỏi `WORLD_FEATURES` rồi khởi động lại. Khe đang mở biến mất, phần đã nhận được giữ. Không có thay đổi cấu trúc dữ liệu.
 
+### Bảng xếp hạng thế giới mở
+
+Cờ `boards` trong `WORLD_FEATURES` cho bảng Võ cảnh và bảng thời gian từng phụ bản. Cờ cần có `realm`, bảng phụ bản chỉ có dòng khi phụ bản đang mở. Cờ đang tắt trên bản công khai. Bảng không trao thưởng gì ngoài thứ hạng.
+
+- **Võ cảnh.** Xếp theo tu vi, bằng nhau thì ai đạt trước đứng trên. `world_rank` được ghi mỗi phút, chỉ gồm những người vừa đổi tu vi. Lần đầu sau khi khởi động, máy chủ đọc hết kiếm sĩ một lượt trên kết nối đọc và lấy thời điểm đạt từ biên nhận.
+- **Phụ bản.** Cộng thời gian giao đấu của mọi trận trên cùng một phiếu, chia theo số người và độ khó. `world_stage` giữ các trận của phiếu còn dở, `world_time` giữ lần nhanh nhất của mỗi nhóm. Cả hai được ghi trong đúng giao dịch trả thưởng.
+- **Không có thời gian** khi nhóm đổi người giữa chừng, khi có khách vào giúp ở phụ bản nhiều trận, hoặc khi trận đầu thắng từ trước lúc bật cờ. Máy chủ không đoán. Những lần thua rồi đánh lại không bị cộng vào.
+- **Đọc.** `GET /world/boards?of=realm` hoặc `?of=kiln-hard-2`, cần phiên đăng nhập. Mỗi bảng có 50 dòng đầu và dòng của chính người đọc. Người chặn nhau không thấy tên nhau, thứ hạng vẫn là thứ hạng thật nên có thể thiếu một số.
+- **Xóa kiếm sĩ.** Tên rời mọi bảng trong cùng giao dịch xóa, cả khi cờ tắt. Thời gian của nhóm ở lại với những người còn lại. Nếu bản trước xóa kiếm sĩ trong lúc quay lại, bản mới tự dọn, mỗi phút một người.
+- **Bảng dữ liệu phiên bản 10.** Ba bảng trống được tạo khi khởi động, dù cờ bật hay tắt, không sửa bảng cũ. Số này chỉ nằm ở `boardsVersion` trong [boards.ts](../../server/world/boards.ts). Bản trước vẫn chạy và ghi bên cạnh.
+- **Bản xem trước.** Với danh sách `WORLD_PREVIEW`, chỉ người trong danh sách mở được trang, nhưng bảng ghi mọi người.
+- **Rút lại.** Bỏ `boards` khỏi `WORLD_FEATURES` rồi khởi động lại. Các dòng đã ghi ở lại. Khi bật lại, bảng Võ cảnh tự bù phần thiếu, còn lượt phụ bản trong lúc tắt thì không có thời gian.
+
 ## Đo sức chứa
 
 Chạy sau khi dựng image dịch vụ. Dùng nhãn cố định trong suốt bài đo và chọn tên nhật ký mới. Một lượt đầy đủ mất khoảng 15 giờ cộng thời gian khởi động. Từng mức có một PostgreSQL tạm giới hạn 1 CPU và 1 GiB RAM. Máy chủ chạy trên 1 CPU và 512 MiB RAM, ngoài tiến trình tạo tải.

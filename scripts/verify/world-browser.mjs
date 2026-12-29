@@ -155,7 +155,8 @@ export async function launch({
           },
         ]);
       const page = await context.newPage();
-      // `lobby`: the page is the lobby for now, which asks for the runs of the tower. The world never does.
+      // `lobby`: the page is the lobby for now, which asks for the runs of the tower. The world never does, but for the
+      // leaderboard on its page of the boards (`board`).
       const player = { page, context, lobby, slots: new Map(), messages: [], frames: 0, epochs: 0 };
       page.setDefaultTimeout(45000);
       page.on('pageerror', (e) => {
@@ -169,7 +170,7 @@ export async function launch({
         }
       });
       page.on('request', (r) => {
-        if (r.url().includes('/api/') && (!player.lobby || r.url().includes('/scores'))) issues.push(r.url());
+        if (r.url().includes('/api/') && !player.board && (!player.lobby || r.url().includes('/scores'))) issues.push(r.url());
       });
       page.on('websocket', (ws) =>
         ws.on('framereceived', ({ payload }) => {

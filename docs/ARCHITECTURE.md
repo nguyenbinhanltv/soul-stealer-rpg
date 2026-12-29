@@ -585,6 +585,15 @@ For one minute more foes stand up in one of the camps, and every one that falls 
 - `Frame.rift` (`RiftView`) says where it is and how long it lasts. Only whoever is near, or has a share already, is told how the bar stands.
 - `src/render/worldRift.ts` draws the golden line and takes a quarter of the light, `src/ui/WorldRift.tsx` the bar at the top, the line above the map and the mark on it.
 
+## The boards of the open world
+
+Who has the most cultivation, and which party was the fastest through each dungeon. They are behind the flag `boards`.
+
+- `src/world/boards.ts` says which boards there are (`Look`) and what a reader gets (`BoardView`). `server/world/boards.ts` has their three tables, whose version stands there alone (`boardsVersion`).
+- Nothing is ranked while somebody reads. `cleared` writes a time in the transaction that pays for the fight. `Boards` collects whose cultivation has changed and writes it down once a minute. After a start it looks once through everybody for what it has missed.
+- A place is the true one, so a reader sees a gap where somebody stands whom he has blocked, or who has blocked him.
+- `src/ui/WorldBoards.tsx` is the page, on the table and the tabs of the Tower's leaderboard. With the flag `hub` that leaderboard is one of its tabs. Another board needs a tab there and a `Look` of its own.
+
 ## Beyond the edge
 
 `Sight` (`render/beyond.ts`) knows the picture as the camera has it. `isBeyond` says whether a place is outside of it or under a panel, and `wayTo` which way it lies from the ronin, also for whoever stands behind the camera: a straight line over the water stays one in the picture, so its direction follows from both ends without dividing by the depth.
