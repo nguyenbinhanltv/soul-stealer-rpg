@@ -103,14 +103,19 @@ export class Browser {
     const r = await this.fetch(path, body);
     return { status: r.status, ...(await r.json()) };
   }
-  /** What the account has of the Tower, after this order if there is one. Like the page it gives the same order again while
-   * the database is too busy to answer, whatever became of the first. */
-  async tower(order?: object) {
-    for (let tries = 0; ; tries++) {
-      const answer = await (order ? this.post(order, '/world/tower') : this.read('/world/tower'));
-      if (answer.status !== 503 || answer.error || tries === 9) return answer;
+  /** Like a person at the page it asks again while the database is too busy to answer, whatever became of the first try.
+   * A test that went on without an answer would fail somewhere else, for a reason that nobody finds. */
+  private async insist(ask: () => Promise<Answer>) {
+    for (let tries = 0; tries < 10; tries++) {
+      const answer = await ask();
+      if (answer.status !== 503 || answer.error) return answer;
       await new Promise((done) => setTimeout(done, 1000));
     }
+    throw Error('The world was too busy to answer ten times');
+  }
+  /** What the account has of the Tower, after this order if there is one. */
+  tower(order?: object) {
+    return this.insist(() => (order ? this.post(order, '/world/tower') : this.read('/world/tower')));
   }
   /** Signs in there as `sub` and comes back to the page. */
   async visit(url: string, sub: string) {
@@ -132,8 +137,11 @@ export class Browser {
     if (status !== 200) throw Error('The codes were not kept');
     return codes;
   }
-  async signIn(sub: string, fields: object = {}) {
-    await this.prove('signin', sub);
-    return this.post({ action: 'confirm', ...fields });
+  /** From the beginning each time, because a proof is good for one try. */
+  signIn(sub: string, fields: object = {}) {
+    return this.insist(async () => {
+      await this.prove('signin', sub);
+      return this.post({ action: 'confirm', ...fields });
+    });
   }
 }
