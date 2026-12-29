@@ -49,7 +49,7 @@ import { PassMeter } from '../render/meter';
 import type { PaintStyle } from '../render/painting';
 import { setWarning } from '../render/palette';
 import { PostPipeline } from '../render/post';
-import { pressure,defaultQuality, Governor, QUALITY, settingsFor, stepsOf } from '../render/quality';
+import { pressure,defaultQuality, freeStepsOf, Governor, QUALITY, settingsFor, stepsOf } from '../render/quality';
 import { Stage } from '../render/stage';
 import { Stillness } from '../render/stillness';
 import { createVfxSystems } from '../render/vfx';
@@ -243,7 +243,7 @@ export class GameApp implements GameCommands {
   ) {
     this.settings = settingsOf(this.chosen, { quality: fitting, calm: this.motion.matches });
     const { quality } = this.settings;
-    this.governor = new Governor(stepsOf(quality));
+    this.governor = new Governor(stepsOf(quality), freeStepsOf(quality));
     // MSAA happens on the HDR target, so the canvas itself needs neither samples nor depth.
     this.renderer = new WebGLRenderer({ antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' });
     this.renderer.outputColorSpace = SRGBColorSpace;
@@ -1149,7 +1149,7 @@ export class GameApp implements GameCommands {
     this.env.accents = settings.accents;
     this.sound.setVolumes(settings.music / 100, settings.effects / 100);
     if (settings.quality !== before.quality || settings.adaptive !== before.adaptive || settings.targetFps!==before.targetFps) {
-      this.governor.reset(stepsOf(settings.quality));
+      this.governor.reset(stepsOf(settings.quality), freeStepsOf(settings.quality));
       this.tune();
       this.resized = true;
     }

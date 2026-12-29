@@ -67,7 +67,7 @@ export class Land {
     /** The trails that lead through it. */
     private readonly ways: readonly (readonly Point[])[] = [],
   ) {
-    this.copies = new Copies(this.root, surfaces.shared);
+    this.copies = new Copies(this.root, surfaces.shared, surfaces.context.env.kept);
     this.fights = FIGHTS[lake ? 'lake' : 'shore'];
   }
   /** Whether what grows here has a wind and a season of its own. */

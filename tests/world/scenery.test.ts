@@ -2,6 +2,7 @@ import * as T from 'three';
 import { afterEach, expect, it, vi } from 'vitest';
 import { LAYER_REFLECT, type AssetName } from '../../src/render/contracts';
 import { Environment } from '../../src/render/environment';
+import { KeptShadow, LAYER_KEPT } from '../../src/render/keptShadow';
 import { billboards } from '../../src/render/shore/billboards';
 import { pitch } from '../../src/render/shore/camps';
 import { Copies } from '../../src/render/shore/copies';
@@ -25,10 +26,10 @@ const around = (x: number) => {
   const eye = new T.OrthographicCamera(x - 10, x + 10, 50, -50, -50, 50);
   return new T.Frustum().setFromProjectionMatrix(eye.projectionMatrix);
 };
-function row(xs: readonly number[], change: (piece: T.Mesh, i: number) => void = () => {}) {
+function row(xs: readonly number[], change: (piece: T.Mesh, i: number) => void = () => {}, shadows?: KeptShadow) {
   const root = new T.Group(),
     tile = new T.Group(),
-    copies = new Copies(root, (material) => material);
+    copies = new Copies(root, (material) => material, shadows);
   root.add(tile);
   const pieces = xs.map((x, i) => {
     const piece = new T.Mesh(box, stone);
@@ -67,6 +68,81 @@ it('draws only the copies that are in view, and writes them again only when othe
   expect(mesh.instanceMatrix.version).toBe(version + 1);
   copies.show(around(100));
   expect(mesh.visible).toBe(false);
+});
+
+it('keeps the shadow of what stands about, and has it drawn again only when that is not what it was', () => {
+  const shadows = new KeptShadow(),
+    change = vi.spyOn(shadows, 'change'),
+    { copies, pieces, rows, held } = row([0, 8, 30, 300], (piece) => (piece.castShadow = true), shadows);
+  const kept = rows.find((mesh) => mesh.layers.mask === 1 << LAYER_KEPT)!;
+  expect(rows).toHaveLength(2);
+  copies.show(around(0));
+  copies.keep();
+  // No level, so there is no such map.
+  expect(kept.visible).toBe(false);
+  shadows.setLevel('low');
+  shadows.aim(0, 0, new T.Vector3(0, 1, 0.01).normalize());
+  shadows.due = false;
+  change.mockClear();
+  copies.keep();
+  // It reaches further than the picture does.
+  expect(held(kept)).toEqual([0, 8]);
+  expect(change).toHaveBeenCalledTimes(1);
+  copies.show(around(4));
+  copies.keep();
+  expect(change).toHaveBeenCalledTimes(1);
+  pieces[1].visible = false;
+  copies.show(around(0));
+  copies.keep();
+  expect(held(kept)).toEqual([0]);
+  expect(change).toHaveBeenCalledTimes(2);
+  copies.dispose();
+  expect(kept.parent).toBeNull();
+});
+
+it('has the shadow that is kept drawn again as long as something falls', () => {
+  const shadows = new KeptShadow(),
+    { copies, pieces, rows, held } = row([0, 4], (piece) => (piece.castShadow = true), shadows),
+    kept = rows.find((mesh) => mesh.layers.mask === 1 << LAYER_KEPT)!,
+    [stalk] = pieces;
+  shadows.setLevel('low');
+  shadows.aim(0, 0, new T.Vector3(0, 1, 0.01).normalize());
+  const frame = (falls: boolean) => {
+    copies.release(stalk, falls);
+    copies.show(around(0));
+    shadows.due = false;
+    const change = vi.spyOn(shadows, 'change');
+    copies.keep();
+    const changed = change.mock.calls.length > 0;
+    change.mockRestore();
+    return changed;
+  };
+  expect([frame(false), frame(false)]).toEqual([true, false]);
+  expect([frame(true), frame(true), frame(true)]).toEqual([true, true, true]);
+  expect(held(kept)).toEqual([4]);
+  expect(stalk.layers.isEnabled(LAYER_KEPT)).toBe(true);
+  stalk.visible = false;
+  expect([frame(true), frame(true)]).toEqual([true, false]);
+  stalk.visible = true;
+  expect([frame(false), frame(false)]).toEqual([true, false]);
+  expect(held(kept)).toEqual([0, 4]);
+  expect(stalk.layers.isEnabled(LAYER_KEPT)).toBe(false);
+});
+
+it('keeps the shadow of what there is only one of as long as that is seen', () => {
+  const shadows = new KeptShadow(),
+    { copies, pieces } = row([0], (piece) => (piece.castShadow = true), shadows),
+    [piece] = pieces;
+  shadows.setLevel('low');
+  copies.keep();
+  expect(piece.layers.isEnabled(LAYER_KEPT)).toBe(true);
+  piece.visible = false;
+  copies.keep();
+  expect(piece.layers.isEnabled(LAYER_KEPT)).toBe(false);
+  piece.visible = true;
+  copies.keep();
+  copies.dispose();
+  expect(piece.layers.isEnabled(LAYER_KEPT)).toBe(false);
 });
 
 it('gives the light what stands outside the picture and throws a shadow into it, and the camera only what it sees', () => {

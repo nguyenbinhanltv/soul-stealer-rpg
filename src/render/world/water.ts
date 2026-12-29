@@ -1,6 +1,8 @@
 import { steadyMirror } from './reflectionHistory';
 import { iceSites } from './iceLut';
 import { reflectionScale } from '../quality';
+import { KEPT_SHADOW_GLSL, OTHER_SHADOW_GLSL } from '../keptShadow';
+import { lightFormat } from '../targets';
 /**
  * The pond. A planar reflection bent by drifting noise and by live ripples from
  * footsteps, blades and shockwaves; foam where it meets stone; ice in winter.
@@ -83,6 +85,10 @@ uniform vec3 uKey;
 uniform vec3 uKeyDir;
 uniform vec3 uSkyTint;
 uniform float uTime;
+#ifdef KEPT
+${KEPT_SHADOW_GLSL}
+${OTHER_SHADOW_GLSL}
+#endif
 ${HEAVEN_GLSL}
 uniform float uFlood;
 uniform float uStill;     // the maze of the fox, and partly an ordeal: nothing stirs, and the pond is all mirror
@@ -162,6 +168,9 @@ void main() {
   float shore = vData.x * (1.0 - drowned);
   float depth = mix(vData.y, 0.9, drowned);
   float shadow = getShadowMask();
+  #ifdef KEPT
+  shadow *= keptShadow(vWorld, vec3(0.0, 1.0, 0.0), OTHER_SHADOW);
+  #endif
 
   float grit = texture2D(uNoise, p * 0.047 + 0.13).r;
   float fine = texture2D(uNoise, p * 0.31).r;
@@ -367,7 +376,7 @@ export function createPond(ctx: PondContext, arena?: Pick<RenderContext, 'anchor
     uniforms,
     lights: true,
     fog: true,
-    defines: { RIPPLES, HOLES: ICE.hole.most, ...(ctx.quality.reflection > 0 ? { REFLECT: '' } : {}) },
+    defines: { RIPPLES, HOLES: ICE.hole.most, ...(ctx.quality.reflection > 0 && { REFLECT: '' }), ...(env.kept && { KEPT: '' }) },
   });
   const water = new Mesh(ctx.assets.parts('diorama', 'water')[0].geometry, material);
   water.name = 'water';
@@ -456,6 +465,12 @@ export function createPond(ctx: PondContext, arena?: Pick<RenderContext, 'anchor
     lastView.copy(camera.matrixWorld);
     lastLens.copy(camera.projectionMatrix);
     if (target.width !== width || target.height !== height) target.setSize(width, height);
+    // In a large picture its light is packed like that of the picture itself.
+    const format = env.season && lightFormat(renderer, frameSize.x, frameSize.y);
+    if (format && format.type !== target.texture.type) {
+      target.dispose();
+      Object.assign(target.texture, format);
+    }
 
     // Mirror the camera across the surface.
     position.setFromMatrixPosition(camera.matrixWorld);

@@ -150,7 +150,9 @@ export class ArenaStage implements Place {
       sun.target.updateMatrixWorld();
       sun.shadow.updateMatrices(sun);
     }
-    this.land.copies.show(this.view, sun.castShadow ? sun.shadow.getFrustum() : undefined);
+    const { copies } = this.land;
+    copies.show(this.view, sun.castShadow ? sun.shadow.getFrustum() : undefined, camera.position);
+    copies.keep();
   }
   reflect(_: Point, dt: number) {
     this.pond.drawPond(dt);
@@ -163,6 +165,7 @@ export class ArenaStage implements Place {
   }
   dispose() {
     this.context.selectReflection = undefined;
+    this.context.env.kept?.restart();
     this.root.removeFromParent();
     this.land.dispose();
     this.pond.dispose();
