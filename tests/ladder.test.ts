@@ -36,16 +36,20 @@ class Drawer {
 }
 
 /** `away` is how many requests in a row will find nobody there. */
-const line = { base: '', away: 0, asked: [] as string[], proofs: [] as unknown[] };
+const line = { base: '', away: 0, asked: [] as string[], proofs: [] as unknown[], callings: [] as unknown[] };
 const own = globalThis.fetch;
 
 beforeEach(() => {
-  Object.assign(line, { base: '', away: 0, asked: [], proofs: [] });
+  Object.assign(line, { base: '', away: 0, asked: [], proofs: [], callings: [] });
   vi.stubGlobal('setTimeout', (work: () => void, ms = 0, ...rest: unknown[]) => wait(work, ms < A_MINUTE ? ms / HASTE : ms, ...rest));
   vi.stubGlobal('localStorage', new Drawer());
   vi.stubGlobal('fetch', (path: string, options?: RequestInit) => {
     line.asked.push(path);
-    if (path === '/api/scores') line.proofs.push(JSON.parse(String(options?.body)).prove);
+    if (path === '/api/scores') {
+      const { prove, calling } = JSON.parse(String(options?.body));
+      line.proofs.push(prove);
+      line.callings.push(calling);
+    }
     if (line.away > 0) {
       line.away--;
       return Promise.reject(new TypeError('fetch failed'));
@@ -98,7 +102,7 @@ function play(ladder: Ladder, clock: { now: number }, seed = ladder.begin()) {
   }
   const { details, ...result } = outcomeOf(sim.state);
   clock.now += result.time * 1000;
-  ladder.finish(result, sim.takeTape());
+  ladder.finish(outcomeOf(sim.state), sim.takeTape());
   return { result, details, seed };
 }
 
@@ -113,6 +117,7 @@ it('takes an honest run from the title to its place, and asks for the name only 
   hud.subscribe(() => seen.at(-1) !== hud.get().entry.state && seen.push(hud.get().entry.state));
   await ladder.sign('  Kiếm   Khách ');
   expect(seen.filter((state) => state !== 'unsigned')).toEqual(['sending', 'checking', 'placed']);
+  expect(line.callings).toEqual(['sword']);
   await ladder.load('all');
   expect(hud.get().ladder.board?.rows).toMatchObject([{ place: 1, name: 'Kiếm Khách', you: true, details, ...result }]);
 
