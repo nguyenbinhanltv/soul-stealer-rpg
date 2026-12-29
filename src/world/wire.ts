@@ -9,7 +9,7 @@ const motionBytes = 23,
   skillBytes = 13,
   prefix = 8;
 const kinds: Effect['type'][] = ['hit', 'heal', 'cast', 'parry', 'dash', 'soul', 'swing', 'fall', 'death', 'bolt'];
-kinds.push('rush', 'palm', 'ascend', 'pulse', 'fade', 'shield', 'broken');
+kinds.push('rush', 'palm', 'ascend', 'pulse', 'fade', 'shield', 'broken', 'act');
 /** For somebody who has no number, because he is out of sight. */
 const nobody = 0xffff;
 const families: Effect['family'][] = [undefined, 'slash', 'pierce', 'crush'];

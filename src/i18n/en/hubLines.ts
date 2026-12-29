@@ -71,6 +71,7 @@ export default {
     formation: 'next formation',
     toggleAuto: 'auto attack on or off',
     cycleTarget: 'next target',
+    thrust: 'Xuyên Vân (cloud piercer)',
     still: 'perfect dodge',
     sameMoment: 'Rehearsal · unranked · repeat it to try the same moment again',
   }),

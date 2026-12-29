@@ -466,9 +466,9 @@ class Bond extends Chase {
     const h = structuredClone(this.p.hero);
     h.presets[0].pair = this.worn ? ['pierce', 'crush'] : ['pierce', 'slash'];
     // What is lent knows no feature, but the pupil keeps the keys he came with.
-    const { skilled } = this.p;
+    const { skilled, craft } = this.p;
     equip(this.p, h);
-    this.p.skilled = skilled;
+    Object.assign(this.p, { skilled, craft });
     this.hint = this.worn
       ? 'Bản mệnh theo họ kiếm, không theo bùa · Né rồi phóng'
       : 'Họ bản mệnh đang cất · Truy Ảnh tạm ngưng';

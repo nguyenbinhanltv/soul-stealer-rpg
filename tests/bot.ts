@@ -28,6 +28,7 @@ export const IDLE: PlayerInput = {
   wheel: false,
   formation: false,
   cycleTarget: false,
+  thrust: false,
   toggleAuto: false,
 };
 

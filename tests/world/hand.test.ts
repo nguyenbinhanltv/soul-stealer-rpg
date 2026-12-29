@@ -35,7 +35,7 @@ it('forgets a queued dash on a dropped session', () => {
 });
 
 it('plays a single arc at the hand, even if the confirmation comes before or after', async () => {
-  const { SwingLead, kick } = await import('../../src/world/hand');
+  const { SwingLead, kick, tremble } = await import('../../src/world/hand');
   const p = actor('p','ronin',origin,120);
   p.anim='slash_3n';p.until=30;
   const lead = new SwingLead();
@@ -53,4 +53,11 @@ it('plays a single arc at the hand, even if the confirmation comes before or aft
   expect(kick(0.04,'full',false)).toBe(0);
   expect(kick(0.04,'soft',true)).toBeGreaterThan(0);
   expect(kick(0.14,'full',true)).toBe(0);
+  // A blow that shakes the ground pushes nobody, and the other way round.
+  const quake = { seconds: 0.32 };
+  const swings = [...Array(20).keys()].map((i) => Math.abs(tremble(i / 60, 'full', true, quake)));
+  expect(Math.max(...swings)).toBeGreaterThan(0.02);
+  expect(Math.max(...swings)).toBeLessThan(0.055);
+  for (const [age, shake, looks, how] of [[0.1, 'off', true, quake], [0.1, 'full', false, quake], [0.32, 'full', true, quake], [0.1, 'full', true, { ...quake, push: 0.1 }]] as const) expect(tremble(age, shake, looks, how)).toBe(0);
+  expect(Math.abs(tremble(0.02, 'soft', true, quake))).toBeLessThan(Math.abs(tremble(0.02, 'full', true, quake)));
 });

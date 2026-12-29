@@ -13,7 +13,7 @@ import { underWater } from '../world/relics';
 import { distance, pt, type Point } from '../world/shore';
 import { Soundscape } from '../audio/Soundscape';
 import type { Cue } from '../audio/cues';
-import { worldCue } from '../audio/worldCues';
+import { silent, worldCue } from '../audio/worldCues';
 import { profile } from '../world/progression';
 import { level } from '../world/build';
 import type { Calling } from '../world/callings';
@@ -144,8 +144,8 @@ export class WorldApp {
     this.input.bind(keymapOf(settings, hand));
   }
   /** Every calling has its skills on keys of their own. */
-  private take(calling?: Calling) {
-    const hand = handOf(calling);
+  private take(calling?: Calling, craft?: object) {
+    const hand = handOf(calling, craft);
     if (hud.get().hand === hand) return;
     hud.set({ hand });
     this.bind();
@@ -195,7 +195,7 @@ export class WorldApp {
       if (msg.op === 'frame' && !this.lost && !this.hidden) {
         const self = this.link.actors.get(this.link.me);
         if (self) {
-          this.take(self.calling);
+          this.take(self.calling, flags.keys ? msg.craft : undefined);
           // Reserve the sound and particle budgets for this player's actions first.
           msg.events.sort((a, b) => Number(!!a.remote) - Number(!!b.remote) || distance(a, self) - distance(b, self));
           const audible = this.view?.receive(msg, self) ?? msg.events;
@@ -222,6 +222,7 @@ export class WorldApp {
         this.sound.updateField();
         this.view?.motion.reset();
         this.view?.hand.reset();
+        this.view?.skills.reset();
         this.view?.warnings.reset();
         this.lastGate = undefined;
       }
@@ -244,7 +245,7 @@ export class WorldApp {
       .then(this.sound.wake)
       .catch(() => {});
     this.view = await WorldView.start(this.host, assets, signal, progress, hud.get().settings);
-    this.view.onSwing = (e, self, winter) => this.feedback(self, [e], winter);
+    this.view.onLead = (e, self, winter) => this.feedback(self, [e], winter);
     if (signal.aborted) {
       this.view.dispose();
       return;
@@ -324,15 +325,15 @@ export class WorldApp {
         local = !e.remote && d < 0.8;
       if (d > 12 || (e.remote && e.type === 'soul')) continue;
       // A circle is heard when it goes off. What it goes on burning is only seen.
-      if (e.type === 'pulse' && !e.chained) continue;
-      const { sound, rate } = worldCue(e, preview, self.calling);
+      if ((e.type === 'pulse' && !e.chained) || silent(e)) continue;
+      const { sound, rate, gain = 1 } = worldCue(e, preview, self.calling);
       if (seen.has(sound)) continue;
       seen.add(sound);
       this.sound.effect(
         {
           sound,
           x: e.x,
-          gain: local ? 1 : Math.max(0.12, 0.64 - d * 0.05) * (e.remote ? 0.34 * others : 1),
+          gain: gain * (local ? 1 : Math.max(0.12, 0.64 - d * 0.05) * (e.remote ? 0.34 * others : 1)),
           rate,
         },
         self.x,

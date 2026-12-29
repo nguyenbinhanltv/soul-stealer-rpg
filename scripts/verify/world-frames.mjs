@@ -27,10 +27,10 @@ async function rules(root) {
 }
 
 function trace(modules, area, calling) {
-  const [{ Zone }, { freshHero }, { features, unlock }, { key }, { places, camps }, { encodeFrame },
+  const [{ Zone }, { freshHero }, { unlock }, { key }, { places, camps }, { encodeFrame },
     { Interest }, { Encounter }] = modules;
   const hero = freshHero('Lam', calling);
-  unlock(hero, [...features], 0);
+  unlock(hero, common, 0);
   const zone = area === 'palace'
     ? new Encounter({ id: 'id', v: 1, kind: 'palace', hard: false, step: 1, seed: 1, members: ['p'], expires: 2e12 }, 0).zone
     : new Zone(area === 'lake' ? 'lake' : 'shore', 'id');
@@ -64,6 +64,8 @@ assert(process.argv[2], 'Pass the path to a separate reference tree with its dep
 const root = realpathSync(process.cwd()), reference = realpathSync(process.argv[2]);
 assert.notEqual(reference, root, 'Cannot compare the working tree with itself');
 const before = await rules(reference), after = await rules(root);
+// What only one of them knows is news, and its frames say more.
+const common = before[2].features.filter((name) => after[2].features.includes(name));
 const now = Date.now;
 try {
   // Fix the date seen by tips and task deadlines, without replacing the tick clock.

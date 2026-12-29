@@ -60,6 +60,8 @@ class SharedRendererTests(unittest.TestCase):
                 ('world/lanterns', 'env.air && plainerLantern', 'plainerLantern'),
                 ('environment', 'if (!scenery) return;', ''),
                 ('actors/player', '!bearing && flags.clips &&', '!bearing &&'),
+                ('actors/player', "action === 'thrust' || (home", "action !== 'thrust' && (home"),
+                ('actors/player', 'isPassing(player) || isPiercing(player)', 'isPiercing(player)'),
                 ('actors/player', 'M_Hair: 0.6', 'M_Hair: 0.7')]:
             with self.subTest(name=name):
                 source = (stage.ROOT / 'src/render' / (name + '.ts')).read_text(encoding='utf-8')

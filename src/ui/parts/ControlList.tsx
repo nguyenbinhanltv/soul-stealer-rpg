@@ -43,6 +43,7 @@ function towerControls(t: Say): readonly Control[] {
     { action: t('controls.move'), does: ['up', 'left', 'down', 'right'], touch: t('controls.moveTouch'), pad: ['stick'] },
     { action: t('controls.dash'), does: ['dash'], touch: t('controls.dashTouch'), pad: ['south'] },
     { action: t('controls.ride'), does: ['dash'], touch: t('controls.rideTouch'), pad: ['south'], hold: true },
+    ...(flags.keys ? [{ action: t('controls.thrust'), does: ['q'], touch: t('fight.thrust'), pad: ['l1'] } as const] : []),
     { action: t('controls.volley'), does: ['e'], mouse: 'right', touch: t('controls.volleyTouch'), pad: ['r1', 'r2'] },
     { action: t('controls.mark'), does: ['e'], mouse: 'right', touch: t('controls.markTouch'), pad: ['r1', 'r2'], hold: true, extra: true },
     { action: t('controls.wheel'), does: ['r'], touch: t('controls.wheelTouch'), pad: ['north'] },

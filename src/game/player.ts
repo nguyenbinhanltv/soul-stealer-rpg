@@ -26,6 +26,7 @@ import { refreshMultipliers } from './progression';
 import { isRiding, ride, stepOn } from './ride';
 import { isStill } from './still';
 import { callDown, callLightning } from './thunder';
+import { isPiercing, pierce, runThrough, tryThrust } from './thrust';
 import { strikeBell } from './toll';
 import { comingFire, turnBolts } from './turning';
 import type { PlayerInput } from './types';
@@ -40,7 +41,7 @@ import { emit, findEnemy, type Enemy, type Player, type World } from './world';
 /** The combo goes on if the next slash starts within this pause. */
 const COMBO_PAUSE = 0.55;
 /** Share of the running speed left during each action. */
-const PACE = { idle: 1, run: 1, sheathe: 1, dash: 1, ride: 1, issen: 0.6, myriad: 0, slash: 0.5, guard: 0.3, parry: 0.3, bear: 0.15, cast: 0.5, point: 0.6, recall: 1, hurt: 0.5, dead: 0 } as const;
+const PACE = { idle: 1, run: 1, sheathe: 1, dash: 1, ride: 1, issen: 0.6, thrust: 0, myriad: 0, slash: 0.5, guard: 0.3, parry: 0.3, bear: 0.15, cast: 0.5, point: 0.6, recall: 1, hurt: 0.5, dead: 0 } as const;
 const TURN = { run: share(17), slash: share(32), maxRun: 0.3, maxSlash: 0.6 };
 /** Knockback speed of the first two slashes for something as light as a husk. */
 const SLASH_PUSH = 2.4;
@@ -77,8 +78,10 @@ export function updatePlayer(w: World, input: PlayerInput): void {
   if (input.volley) player.volleyBuffer = BUFFER;
   player.volleyHeld = input.volleyHeld;
   if (input.wheel) player.wheelBuffer = BUFFER;
+  if (input.thrust) player.thrustBuffer = BUFFER;
   heedCall(w, input.myriad);
   if (dashWindow(w) === 'execute') startDash(w, input);
+  tryThrust(w, input);
   progress(w, input);
   turn(w, input);
   move(w, input);
@@ -102,6 +105,8 @@ function coolDown(player: Player): void {
   player.dashBuffer = countDown(player.dashBuffer);
   player.volleyBuffer = countDown(player.volleyBuffer);
   player.wheelBuffer = countDown(player.wheelBuffer);
+  player.thrustBuffer = countDown(player.thrustBuffer);
+  player.thrustLeft = countDown(player.thrustLeft);
   player.comboLeft = countDown(player.comboLeft);
 }
 
@@ -350,6 +355,9 @@ function turn(w: World, input: PlayerInput): void {
     case 'issen':
       face(player, player.dashX, player.dashZ);
       return;
+    case 'thrust':
+      face(player, player.thrust.dirX, player.thrust.dirZ);
+      return;
     case 'cast': {
       const target = findEnemy(w, w.state.lockId);
       if (target) face(player, target.x - player.x, target.z - player.z);
@@ -390,6 +398,9 @@ function move(w: World, input: PlayerInput): void {
   } else if (isFlashing(player)) {
     pass(player);
     if (w.state.blessings.gale > 0) cutThrough(w);
+  } else if (player.action === 'thrust') {
+    pierce(w);
+    if (!isPiercing(player)) giveWay(w);
   } else {
     const captor = captorOf(w);
     if (captor) holdFast(w, captor);
@@ -399,6 +410,7 @@ function move(w: World, input: PlayerInput): void {
     }
   }
   shift(w);
+  runThrough(w);
 }
 
 /** With the gift of the wind, a dash is a cut as well. Each enemy in its way feels it once. */

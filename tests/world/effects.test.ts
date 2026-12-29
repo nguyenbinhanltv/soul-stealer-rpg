@@ -1,11 +1,10 @@
-import { BoxGeometry, BufferAttribute, Color, Mesh, MeshStandardMaterial, PerspectiveCamera, Scene, Texture, Vector3 } from 'three';
+import { Color, Mesh, Vector3 } from 'three';
 import { afterEach, expect, it, vi } from 'vitest';
 import { BLADES } from '../../src/game/config';
 import { WRITTEN_GHOSTS, SOUL_GHOSTS } from '../../src/render/actors/afterimages';
 import { FAMILY_COLORS } from '../../src/render/palette';
 import { whose } from '../../src/render/vfx/pool';
 import { ORDER } from '../../src/render/vfx/shading';
-import type { PondContext } from '../../src/render/world/water';
 import { ghostsOf } from '../../src/render/worldActor';
 import { WorldEffects } from '../../src/render/worldEffects';
 import { DUST, Run } from '../../src/render/worldFists';
@@ -17,6 +16,7 @@ import type { Family } from '../../src/world/build';
 import { array, callings, type Calling } from '../../src/world/callings';
 import type { Effect } from '../../src/world/protocol';
 import { pt } from '../../src/world/shore';
+import { count, picture, shown, stage, tints, warm } from './backdrop';
 
 // It is made of real steel, whose pictures a test has no use for.
 vi.mock('../../src/render/actors/greatSword', () => ({
@@ -29,38 +29,12 @@ vi.mock('../../src/render/actors/greatSword', () => ({
 }));
 
 const families: Family[] = ['slash', 'pierce', 'crush'];
-const picture = Object.assign(new Texture(), { image: { width: 2, height: 1 } });
-/** Every place on the picture of the brush is the whole of it. */
-const places = new Proxy({}, { get: () => [0, 0, 1, 1] });
-function stage(level = 'high') {
-  const scene = new Scene(),
-    shape = new BoxGeometry(),
-    model = () => [{ geometry: shape, material: new MeshStandardMaterial({ map: picture }) }],
-    color = new Color(),
-    palette = { key: color, hemiSky: color, keyIntensity: 1, hemiIntensity: 1, keyDirection: new Vector3(0, 1, 0) },
-    ctx = {
-      scene,
-      camera: new PerspectiveCamera(),
-      renderer: { getDrawingBufferSize: () => {} },
-      quality: { level, particles: 1 },
-      env: { palette, uniforms: { uNoise: { value: picture } } },
-      assets: { parts: model, node: () => Object.assign(new Mesh(), { userData: places }) },
-    } as unknown as PondContext;
-  shape.setAttribute('_piece', new BufferAttribute(new Float32Array(shape.attributes.position.count), 1));
-  return { ctx, scene };
-}
 const steel = { track() {} } as unknown as ConstructorParameters<typeof WorldEffects>[2];
 const effects = (level?: string) => {
   const { ctx, scene } = stage(level),
     fx = new WorldEffects(ctx, { flash: 1 }, steel),
     frame = (dt = 1 / 60) => fx.draw(dt, pt(0, 0), [], false);
   return { fx, scene, frame };
-};
-const shown = (scene: Scene) => scene.children.filter((o) => o.name.startsWith('vfx.') && o.visible).map((o) => o.name);
-/** How many of one piece the last frame has. */
-const count = (scene: Scene, name: string, nth = 0) => {
-  const mesh = scene.children.filter((o) => o.name === 'vfx.' + name)[nth] as Mesh;
-  return mesh.visible ? (mesh.geometry as unknown as { instanceCount: number }).instanceCount : 0;
 };
 afterEach(() => {
   whose.own = true;
@@ -144,26 +118,6 @@ const deeds = (calling: Calling, remote?: true): Effect[][] => {
   ]);
   return [...alone, ...circles];
 };
-/** Red, orange and amber belong to danger. */
-const warm = (c: Color) => {
-  const { h, s, l } = c.getHSL({ h: 0, s: 0, l: 0 });
-  return s > 0.25 && l > 0.02 && (h < 0.2 || h > 0.86);
-};
-
-/** The colour of every single thing in the last frame, a rung of a stroke like a mark on the ground, a grain of dust or ash. */
-function* tints(scene: Scene) {
-  for (const { geometry, name, visible } of scene.children as Mesh[]) {
-    if (!visible || !geometry || !name.startsWith('vfx.')) continue;
-    const tint = geometry.getAttribute('aTint') ?? geometry.getAttribute('aLook');
-    // Nothing is drawn that this test does not see.
-    expect(tint, name).toBeDefined();
-    const { instanceCount } = geometry as unknown as { instanceCount?: number },
-      { count: drawn } = geometry.drawRange,
-      many = instanceCount ?? geometry.index!.getX(drawn - 1) + 1;
-    for (let i = 0; i < many; i++) yield { name, tint: new Color(tint.getX(i), tint.getY(i), tint.getZ(i)) };
-  }
-}
-
 it('never colours what a player does like a danger, whatever he plays', () => {
   for (const type of ['swing', 'hit', 'cast', 'parry', 'pulse', 'soul'] as const)
     for (const family of [undefined, ...families]) {

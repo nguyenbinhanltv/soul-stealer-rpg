@@ -86,6 +86,7 @@ export default areaLike<typeof english>()({
   formation: 'đổi kiếm trận',
   toggleAuto: 'bật tắt tự đánh',
   cycleTarget: 'đổi mục tiêu',
+  thrust: 'Xuyên Vân',
   still: 'né sát nút',
   parry: 'đỡ đòn',
 

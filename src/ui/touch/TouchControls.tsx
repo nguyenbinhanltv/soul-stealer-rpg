@@ -6,7 +6,7 @@ import { WHEEL } from '../../game/config';
 import { useT } from '../../i18n/useT';
 import type { Slot } from '../../slots';
 import { VOLLEYS } from '../hud/Arsenal';
-import { Rings, VolleyRest } from '../hud/Keys';
+import { Rings, ThrustRest, VolleyRest } from '../hud/Keys';
 import { Icon, type IconName } from '../parts/icons';
 import { Lords } from '../parts/Lords';
 import { hold } from '../parts/tap';
@@ -60,6 +60,8 @@ interface TouchButtonProps {
   className: string;
   /** 0..1; the disc fills as it recovers. */
   ready?: number;
+  /** No clock runs for it: something else is missing. */
+  lacks?: boolean;
   /** Something else that rises in it, 0 to 1. */
   fill?: number;
   onPress(): void;
@@ -72,12 +74,13 @@ interface TouchButtonProps {
   slot?: Slot;
 }
 
-export function TouchButton({ icon, glyph, children, className, ready = 1, fill = ready, onPress, onRelease, onTap = onPress, crest, slot }: TouchButtonProps) {
+export function TouchButton({ icon, glyph, children, className, ready = 1, lacks = false, fill = ready, onPress, onRelease, onTap = onPress, crest, slot }: TouchButtonProps) {
   return (
     <button
       type="button"
       className={`thumb ${className}`}
       data-ready={ready >= 1}
+      data-lacks={lacks || undefined}
       data-slot={flags.keys ? slot : undefined}
       {...hold(onPress, onRelease, onTap)}
     >
@@ -112,6 +115,16 @@ function DashButton({ input }: { input: TouchInput }) {
   return (
     <TouchButton icon={cuts && !held ? 'slash' : 'dash'} glyph={glyph(cuts && !held ? 'slash' : 'dash')} className={cuts ? 'thumb--dash thumb--cuts' : 'thumb--dash'} ready={ready} onPress={() => input.setDash(true)} onRelease={() => input.setDash(false)} onTap={() => input.press('dash')} crest={<Lords />}>
       {t(held ? 'fight.tear' : cuts ? 'fight.issen' : rides ? 'fight.riding' : 'fight.dash')}
+    </TouchButton>
+  );
+}
+
+/** Only the layout with a place for four skills has room for it. */
+function ThrustButton({ input }: { input: TouchInput }) {
+  const t = useT('tower');
+  return (
+    <TouchButton slot="q" icon="pierce" glyph={glyph('pierce')} crest={flags.hub && <ThrustRest />} className="thumb--thrust" ready={useHud((s) => s.thrust)} onPress={() => input.press('thrust')}>
+      {t('fight.thrust')}
     </TouchButton>
   );
 }
@@ -164,10 +177,11 @@ export function TouchControls({ input }: { input: TouchInput }) {
     <div className="touch" key={String(portrait)}>
       <RotateTip />
       <Stick input={input} />
-      <div className="touch__buttons" data-slots={flags.keys || undefined} role="group" aria-label={t('fight.actions')}>
+      <div className="touch__buttons" data-slots={flags.keys || undefined} data-named={flags.hub || undefined} role="group" aria-label={t('fight.actions')}>
         <WheelButton input={input} />
         <SlashButton input={input} />
         <VolleyButton input={input} />
+        {flags.keys && <ThrustButton input={input} />}
         <DashButton input={input} />
       </div>
     </div>
