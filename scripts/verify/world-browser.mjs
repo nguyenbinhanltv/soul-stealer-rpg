@@ -24,6 +24,9 @@ export const watched = (page) =>
     history.replaceState = (data, title, url) => replace(data, title, url === '?world' ? '?world&automation' : url);
   });
 
+/** HK_PORT, and for a second world beside the first the two ports after its own. */
+let worlds = 0;
+const named = () => (process.env.HK_PORT ? Number(process.env.HK_PORT) + 2 * worlds++ : 0);
 export async function launch({
   headless = true,
   serverBundle = process.env.HK_WORLD_BUNDLE,
@@ -32,7 +35,7 @@ export async function launch({
   features,
   provider,
   /** Of the page. The server then takes the one after it. Without one, both take what is free. */
-  port: chosen = Number(process.env.HK_PORT ?? 0),
+  port: chosen = named(),
 } = {}) {
   const webImage = process.env.HK_WORLD_WEB_IMAGE;
   const image = webImage ? process.env.HK_WORLD_IMAGE : undefined;
