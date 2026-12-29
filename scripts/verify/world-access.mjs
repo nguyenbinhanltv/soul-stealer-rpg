@@ -486,8 +486,8 @@ const parts = {
       },
     });
     await small.page.evaluate(() => document.fullscreenElement && document.exitFullscreen());
-    // The longest name there is room for, so his words are the longest that a party can send.
-    // He calls from where Thạch Vệ does not see him: the blow is for the two who are measured.
+    // The longest name there is room for, so his words are the longest that a party can send. At first he calls from where
+    // Thạch Vệ does not see him, and every blow is for the two who are measured.
     const mate = await f.server.connect(await create('Nguyễn Thượng Uyển', offset(places.boss, Math.PI / 2, 30), strong), read);
     for (const p of [small, large]) {
       mate.act('team:invite-' + p.me);
@@ -507,6 +507,8 @@ const parts = {
     let over = false,
       quiet = false,
       called = 0;
+    /** Whom the blow that is coming is for: within 90 degrees of where he strikes. */
+    const meant = (m, { x, z }) => Math.cos(Math.atan2(x - m.x, z - m.z) - m.face) > 0;
     // Each of them turns the blows aside by himself, or the page would tell of his death instead.
     const guard = async (p) => {
       while (!over) {
@@ -518,12 +520,34 @@ const parts = {
           mate.act('team:Nguy hiểm');
         }
         // A press turns the blow aside up to 16 ticks before it falls. The earlier it comes, the later it may arrive.
-        if (left <= 3 || left > 14) continue;
+        if (left <= 3 || left > 14 || !meant(boss(p), p.self)) continue;
         await p.page.keyboard.press('KeyJ');
         await wait(420);
       }
     };
     const guards = [small, large].map(guard);
+    /** Where the friend stands: at this angle and nearer to Thạch Vệ than the others, so the blows are for him. */
+    let post,
+      cut = 0;
+    const friend = setInterval(() => {
+      const m = boss(mate),
+        own = mate.mePose;
+      if (post === undefined || !m || !own || !mate.frame) return;
+      const way = Math.atan2(own.x - m.x, own.z - m.z),
+        left = Math.atan2(Math.sin(post - way), Math.cos(post - way)),
+        to = offset(m, way + Math.max(-0.7, Math.min(0.7, left)), 2.6);
+      const [x, z] = [to.x - own.x, to.z - own.z],
+        far = Math.hypot(x, z),
+        due = m.warn - mate.frame.tick,
+        now = performance.now();
+      // He only turns them aside.
+      const cuts = now - cut > 450 && due > 3 && due < 14;
+      if (cuts) cut = now;
+      mate.send({ op: 'input', data: { ...(far > 0.4 ? { x: x / far, z: z / far } : { x: 0, z: 0 }), keys: cuts ? key.slash : 0 } });
+    }, 30);
+    // If he cut by himself as well, Thạch Vệ would fall before all of them are measured.
+    mate.send({ op: 'input', data: { x: 0, z: 0, keys: key.auto } });
+    await until(() => !mate.frame.auto, 'The friend goes on cutting by himself');
     const table = [];
     const go = async ([p, walk], turn) => {
       for (let near = false; !near; await wait(60)) {
@@ -534,14 +558,15 @@ const parts = {
         await walk(near ? p.self : offset(m, way + Math.max(-0.7, Math.min(0.7, left)), 3.6), 0.4);
       }
     };
-    const measure = async ([p, , sizes], side) => {
+    /** `whom`: the blow is for `him`, or for the `friend` across. */
+    const measure = async ([p, , sizes], side, whom) => {
       for (const [width, height] of sizes) {
         await p.page.setViewportSize({ width, height });
         await wait(500);
-        await p.page.evaluate(() => window.fresh());
+        await p.page.evaluate((whom) => window.fresh(whom), whom);
         await p.page.waitForFunction(() => window.cover.frames >= 20, null, { timeout: 30000 });
         await p.page.waitForFunction(() => window.cover.now, null, { timeout: 30000 });
-        await p.shot('access-warning-' + side + '-' + width);
+        await p.shot('access-warning-' + whom + '-' + side + '-' + width);
         const { now, ...c } = await p.page.evaluate(() => window.cover);
         table.push({ side, size: width + 'x' + height, ...c, clash: c.clash.join(' · ') });
       }
@@ -552,12 +577,14 @@ const parts = {
         [small, walker(small), approved.filter((s) => !wide(s))],
         [large, walker(large), approved.filter(wide)],
       ];
-      // They go round him together, so that every blow comes at whoever is measured. One that is meant for somebody across
-      // from him marks the ground behind Thạch Vệ, which on a small screen reaches up under his name.
-      for (const [side, turn] of [['south', 0], ['east', Math.PI / 2], ['north', Math.PI], ['west', -Math.PI / 2]]) {
-        await Promise.all(both.map((one) => go(one, turn)));
-        await Promise.all(both.map((one) => measure(one, side)));
-      }
+      // They go round him together, so that every blow comes at whoever is measured. Then the friend fights across from
+      // them, and what is meant for him marks the ground behind Thạch Vệ, which on a small screen reaches up under his name.
+      for (const whom of ['him', 'friend'])
+        for (const [side, turn] of [['south', 0], ['east', Math.PI / 2], ['north', Math.PI], ['west', -Math.PI / 2]]) {
+          if (whom === 'friend') post = turn + Math.PI;
+          await Promise.all(both.map((one) => go(one, turn)));
+          await Promise.all(both.map((one) => measure(one, side, whom)));
+        }
       // A mark that is reached in the middle of a warning waits until the blow has fallen.
       quiet = true;
       const { page } = large;
@@ -576,24 +603,27 @@ const parts = {
     } finally {
       console.table(table);
       over = true;
+      clearInterval(friend);
       await Promise.all(guards);
       mate.ws.terminate();
     }
-    assert.equal(table.length, 4 * approved.length);
-    for (const { side, size, ...c } of table) {
-      const where = ' at ' + size + ', he stands ' + side;
+    assert.equal(table.length, 2 * 4 * approved.length);
+    for (const { side, size, whom, ...c } of table) {
+      const where = ' at ' + size + ', he stands ' + side + ', and the blow is for ' + whom;
       assert.equal(c.hero, 0, 'The note covers the swordsman' + where);
       assert.equal(c.clash, '', 'One thing lies over another' + where);
       // Count the entire note rectangle, including transparent margins.
       assert.equal(c.box, false, 'The note hides what is under it' + where);
-      assert.equal(c.ground, 0, 'The note stands on ' + c.share + '% of the marked ground' + where);
+      assert.equal(c.mute, false, 'The note takes away what to do about the blow' + where);
+      assert.equal(c.ground, 0, 'The note stands on ' + c.share + '% of the marked ground that is free of his name' + where);
     }
     const { moved } = await large.page.evaluate(() => window.motions);
     assert.deepEqual(moved, [], 'These still move in a fight');
-    const share = Math.max(...table.map((c) => c.share));
+    const named = Math.max(...table.map((c) => c.named));
     console.log(
-      'In ' + table.length + ' warnings of Thạch Vệ no note lies on him, on another part of the screen or, with a ' +
-        'ground of its own, on the marked ground. Letters stand on at most ' + share + '% of that. And a mark waits',
+      'In ' + table.length + ' warnings of Thạch Vệ, half of them for a friend across from him, no note lies on the swordsman, ' +
+        'on another part of the screen or on the marked ground. The name of Thạch Vệ covers up to ' + named + '% of ' +
+        'that on a phone, and a note there takes its place. And a mark waits',
     );
   },
 };
@@ -672,24 +702,31 @@ function covering() {
       if (this.url.includes('/world/live')) window.feed = (m) => handler.call(this, { data: JSON.stringify(m) });
     }
   };
+  /** What two boxes have in common. */
+  const meet = (a, b) => ({
+    ...{ left: Math.max(a.left, b.left), top: Math.max(a.top, b.top) },
+    ...{ right: Math.min(a.right, b.right), bottom: Math.min(a.bottom, b.bottom) },
+  });
+  // What holds another of them is not in its way, so what a boss tells of himself is named too.
   const parts =
-    '.hud__status, .boss, .quick, .note, .vitals, .hub-tools, .hub-team, .hub-keys, .hub-alert, .world-actions button, .touch__buttons, .rotate-tip';
+    '.hud__status, .boss, .boss .meter, .boss__line, .quick, .note, .vitals, .hub-tools, .hub-team, .hub-keys, .hub-alert, .world-actions button, .touch__buttons, .rotate-tip';
   const clashes = () => {
     const all = [...document.querySelectorAll('.world :is(' + parts + ')')].map((e) => [
       e.className.split(' ')[0] || e.tagName,
       e.getBoundingClientRect(),
+      e,
     ]);
-    return all.flatMap(([a, x], i) =>
-      all.slice(i + 1).flatMap(([b, y]) => {
-        const w = Math.min(x.right, y.right) - Math.max(x.left, y.left),
-          h = Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top);
-        return w > 3 && h > 3 ? [a + ' × ' + b + ' ' + Math.round(w) + '×' + Math.round(h)] : [];
+    return all.flatMap(([a, x, outer], i) =>
+      all.slice(i + 1).flatMap(([b, y, inner]) => {
+        const { left, top, right, bottom } = meet(x, y),
+          [w, h] = [right - left, bottom - top];
+        return w > 3 && h > 3 && !outer.contains(inner) ? [a + ' × ' + b + ' ' + Math.round(w) + '×' + Math.round(h)] : [];
       }),
     );
   };
   window.told = [];
-  window.fresh = () =>
-    (window.cover = { frames: 0, ground: 0, share: 0, hero: 0, note: '', box: false, clash: [], now: false });
+  window.fresh = (whom) =>
+    (window.cover = { whom, frames: 0, ground: 0, share: 0, named: 0, hero: 0, note: '', box: false, mute: false, clash: [], now: false });
   window.fresh();
   const look = () => {
     requestAnimationFrame(look);
@@ -715,16 +752,25 @@ function covering() {
     });
     const ground = [at(threat.x, threat.z), ...rim];
     const { x, z } = world.predicted;
+    const whom = Math.cos(Math.atan2(x - threat.x, z - threat.z) - threat.facing) > Math.cos(threat.halfAngle) ? 'him' : 'friend';
+    if (whom !== cover.whom) return;
+    // His name has a ground of its own, so a note in its place covers nothing more.
+    const name = document.querySelector('.world .boss__name').getBoundingClientRect(),
+      shared = meet(box, name),
+      free = cut(ground, box) - (shared.right > shared.left && shared.bottom > shared.top ? cut(ground, shared) : 0);
     const [[left, feet], [right], [, head]] = [at(x - 0.5, z), at(x + 0.5, z), at(x, z, 2)];
     const hero = [[left, head], [right, head], [right, feet], [left, feet]];
     cover.now = threat.time < threat.duration * 0.6;
     cover.frames++;
     cover.note = [box.left, box.top, box.width, box.height].map(Math.round).join(' ');
-    cover.ground = Math.max(cover.ground, Math.round(cut(ground, box)));
-    cover.share = Math.max(cover.share, Math.round((cut(ground, box) / area(ground)) * 1000) / 10);
+    cover.ground = Math.max(cover.ground, Math.round(free));
+    cover.share = Math.max(cover.share, Math.round((free / area(ground)) * 1000) / 10);
+    cover.named = Math.max(cover.named, Math.round((cut(ground, name) / area(ground)) * 1000) / 10);
     cover.hero = Math.max(cover.hero, Math.round(cut(hero, box)));
     const { backgroundImage, backgroundColor } = getComputedStyle(note);
     cover.box ||= backgroundImage !== 'none' || backgroundColor !== 'rgba(0, 0, 0, 0)';
+    const advice = document.querySelector('.world .boss__line');
+    cover.mute ||= !advice.textContent || !advice.checkVisibility({ opacityProperty: true, visibilityProperty: true });
     for (const c of clashes()) if (!cover.clash.includes(c)) cover.clash.push(c);
   };
   requestAnimationFrame(look);
