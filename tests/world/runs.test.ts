@@ -1072,7 +1072,7 @@ it.skipIf(!process.env.WORLD_TEST_DB)('resumes after restart with one personal p
     expect(end.quests).toContain('kiln');
   }),
 );
-it.skipIf(!process.env.WORLD_TEST_DB)('pays every stage of both dungeons once, however often its receipt comes', () =>
+it.skipIf(!process.env.WORLD_TEST_DB)('pays every stage of every dungeon once, however often its receipt comes', () =>
   isolated(async (current, reopen) => {
     const token = await current().create('An'),
       { id } = await current().lookup(token);
@@ -1085,7 +1085,7 @@ it.skipIf(!process.env.WORLD_TEST_DB)('pays every stage of both dungeons once, h
     let stages = 0,
       xp = 0;
     for (const kind of Object.keys(expeditions) as Dungeon[]) {
-      const ticket = { ...spec(kind === 'kiln' ? 0 : 2, [id]) },
+      const ticket = { ...spec(0, [id]), kind },
         { fights } = expeditions[kind];
       for (const step of fights.keys()) {
         const send = (won: boolean) => {
@@ -1111,8 +1111,9 @@ it.skipIf(!process.env.WORLD_TEST_DB)('pays every stage of both dungeons once, h
         expect(h.journey!.runs!.clears[kind]).toBe(Number(last));
       }
     }
-    expect([stages, xp]).toEqual([5, 48 + 72]);
-    expect((await read()).journey!.runs!.medals).toEqual(['Vân than', 'Nét chuông']);
+    // The kiln, the palace and the three lords of the Tower.
+    expect([stages, xp]).toEqual([5 + 3, 48 + 72 + 3 * 26]);
+    expect((await read()).journey!.runs!.medals).toEqual(['Vân than', 'Nét chuông', ...lordKinds.map((kind) => expeditions[kind].badge)]);
   }),
 );
 it.skipIf(!process.env.WORLD_TEST_DB)('pays a helper once for each win, and starts a dropped dungeon afresh', () =>

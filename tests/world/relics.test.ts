@@ -830,7 +830,9 @@ it.skipIf(!url)('takes a soul in once in two tabs, after a lost answer and throu
       ['taken', [0, 0], [0], 1, 1],
       ['taken', [0, 3], [0], 1, 1],
       ['won', [0, 1], [0], 0, 1],
-      ['won', [0, 7], [0], 1, 1],
+      ['won', [0, 7], [0], 0, 1],
+      // A number that belongs to nobody.
+      ['won', [0, lords], [0], 1, 1],
       ['own', ['leaf'], [], 1, 1],
       ['own', ['ember'], [], 1, 1],
       ['forest', 200, 0, 0, 0],
