@@ -5,6 +5,7 @@
  * other levels all of the shadow of the set comes from here, and the map of the fight, if there is one, has only to draw what moves.
  */
 import { DirectionalLight, Matrix4, Vector3, Vector4, type DepthTexture, type Frustum, type IUniform, type Object3D, type Scene, type WebGLRenderer } from 'three';
+import { lookAlong } from './aim';
 import type { QualityLevel } from './contracts';
 import { shadowTarget } from './targets';
 
@@ -56,22 +57,6 @@ export const OTHER_SHADOW_GLSL = /* glsl */ `
 #define OTHER_SHADOW vec4( 9.0, 9.0, 0.0, 1.0 )
 #endif
 `;
-
-const right = new Vector3();
-const up = new Vector3();
-/** Has a light and its map look at a place on the ground, in whole texels, so that edges do not crawl as it follows somebody. */
-export function lookAlong(light: DirectionalLight, x: number, z: number, direction: Vector3, distance: number): void {
-  const { shadow, target } = light;
-  right.set(0, 1, 0).cross(direction).normalize();
-  up.copy(direction).cross(right);
-  const texel = (shadow.camera.right * 2) / shadow.mapSize.x;
-  const snap = (v: number) => Math.round(v / texel) * texel;
-  target.position.set(0, 0, 0);
-  target.position.addScaledVector(right, snap(right.x * x + right.z * z));
-  target.position.addScaledVector(up, snap(up.x * x + up.z * z));
-  target.position.addScaledVector(direction, direction.x * x + direction.z * z);
-  light.position.copy(target.position).addScaledVector(direction, distance);
-}
 
 export class KeptShadow {
   readonly uniforms: { tKept: IUniform<DepthTexture | null>; uKeptView: IUniform<Matrix4>; uKept: IUniform<Vector4> } = {

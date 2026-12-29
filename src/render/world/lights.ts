@@ -1,8 +1,8 @@
 /** Key light with a shadow map that follows the ronin, sky fill, and fog. */
 import { DirectionalLight, FogExp2, HemisphereLight, Object3D } from 'three';
+import { lookAlong } from '../aim';
 import { LAYER_REFLECT, type RenderContext, type SceneSystem } from '../contracts';
 import { Haze } from '../haze';
-import { lookAlong } from '../keptShadow';
 import { shadowTarget } from '../targets';
 
 const REACH = 15;

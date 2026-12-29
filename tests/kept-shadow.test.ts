@@ -2,7 +2,8 @@
 import { BoxGeometry, DirectionalLight, Mesh, PerspectiveCamera, Scene, ShaderChunk, Vector3, WebGLRenderTarget, type Camera, type Light, type WebGLRenderer } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import type { QualityLevel } from '../src/render/contracts';
-import { KeptShadow, LAYER_KEPT, lookAlong } from '../src/render/keptShadow';
+import { lookAlong } from '../src/render/aim';
+import { KeptShadow, LAYER_KEPT } from '../src/render/keptShadow';
 
 const SUN = new Vector3(-0.45, 0.81, 0.37).normalize();
 

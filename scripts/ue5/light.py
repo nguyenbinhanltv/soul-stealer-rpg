@@ -9,6 +9,7 @@ import render_source
 
 ROOT = Path(__file__).resolve().parents[2]
 PINS = {
+    'aim': 'fe5b8a1146ccefe745b9db3319ba9a4fa58278c7ebfc2fd3ee12c8b2ac7e1dbc',
     'actors/rise': '35085968c1161bdd62a8351f4f3ac767ab12c204cfcbb2e84418d8dfe999ad9b',
     'stylized': '3e5c40e426ccf4ce1a77782e49db23ccd00fa27bf84c371b382904bef6f5f857',
     'actors/player': '62eca85b6918b8c700862ab7505e211bffc67206937b7c420ecec3a74c731c79',
