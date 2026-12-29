@@ -8,8 +8,8 @@ import * as fist from './fist';
 import * as seal from './seal';
 import * as sword from './sword';
 
-/** Why a skill does nothing. `blades`: they are busy in the wheel. */
-export type Reason = 'rest' | 'far' | 'blades' | NonNullable<Move['needs']>;
+/** Why a skill does nothing. `blades`: they are busy in the wheel, and `held`: his arms are, behind a ward. */
+export type Reason = 'rest' | 'far' | 'blades' | 'held' | NonNullable<Move['needs']>;
 /** All that somebody may have, whatever he fights as. Without the feature of his calling he has none of it. */
 export type Own = ReturnType<typeof sword.fresh> & ReturnType<typeof fist.fresh> & ReturnType<typeof seal.fresh>;
 export const fresh = (): Own => ({ ...sword.fresh(), ...fist.fresh(), ...seal.fresh() });
@@ -23,4 +23,6 @@ export const tables = { sword, fist, seal } as const;
 export const switchOf = { sword: 'skills_sword', fist: 'skills_fist', seal: 'skills_seal' } as const satisfies Record<Calling, Feature>;
 
 export const turnOf = (calling: Calling, slot: Slot, craft: Own | Seen): string | undefined => tables[calling].turn(slot, craft);
+/** How fast he walks because of what he keeps up meanwhile. */
+export const gaitOf = (calling: Calling, craft?: Own | Seen): number => (craft ? tables[calling].gait(craft) : 1);
 export const lackOf = (calling: Calling, id: string, has: Needs): Reason | undefined => tables[calling].lacks(id, has);

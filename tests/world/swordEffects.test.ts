@@ -34,8 +34,11 @@ function field({ level, flash: light = 1, still = false }: Setting = {}) {
     shaken = vi.fn(),
     known: Field = {
       where: (id) => places.get(id),
+      face: () => 0,
+      hands: () => undefined,
       foes: () => [{ id: 'foe', kind: 'husk', x: 0, z: 3 }],
       pair: () => ['slash', 'crush'],
+      systems: () => [],
       shaken,
     },
     steel = { track: (family: Family, at: Vector3, _way: Vector3, phase?: string) => void real.push({ family, at: at.clone(), phase }) },

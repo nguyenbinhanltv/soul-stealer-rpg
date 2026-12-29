@@ -47,6 +47,8 @@ export type Move = {
   close?: Part;
   /** The legs have no part in it. */
   aloft?: true;
+  /** The clip goes round for as long as he is seen in it. */
+  loops?: true;
   /** It keeps his feet where they are, or takes him along itself. */
   rooted?: true;
   marks: Marks;

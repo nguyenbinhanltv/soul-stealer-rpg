@@ -7,9 +7,9 @@ import { inkFor } from './worldInk';
 import type { WorldKit } from './worldKit';
 
 /** Pale beside the light of a blade: what a fist moves is mostly air and dust. */
-const AIR = new Color('#cbf8ff');
+export const AIR = new Color('#cbf8ff');
 export const DUST = new Color('#cbb596');
-const puffs: SparkRecipe = {
+export const puffs: SparkRecipe = {
   kind: 'puff',
   life: [0.35, 0.7],
   size: [0.1, 0.24],
@@ -30,7 +30,7 @@ const STEP = 0.8;
 /** Seconds for which the wind of a dash is seen, and for which the region may still answer it. */
 const WIND = 0.26;
 const ANSWER = 0.35;
-const chips: SparkRecipe = {
+export const chips: SparkRecipe = {
   kind: 'spark',
   life: [0.16, 0.36],
   size: [0.022, 0.05],
@@ -44,7 +44,7 @@ const chips: SparkRecipe = {
   cover: 0.42,
 };
 /** Height of the shoulders, from where blows go out level. */
-const CHEST = 1.24;
+export const CHEST = 1.24;
 export const beside = (p: Point, face: number, far: number, side = 0) => offset(offset(p, face, far), face + Math.PI / 2, side);
 
 export type Stance = {
@@ -96,8 +96,11 @@ export class Run {
   }
 }
 
-/** What a fist fighter does. Every blow has a shape of its own, so that colour only has to tell the three systems apart. */
+/** What a fist fighter does. Every blow has a shape of its own, so that colour only has to tell the three systems apart. His other
+ * three skills are in worldFistSkills.ts. */
 export class WorldFists {
+  /** Whether Song Kình kicks up more dust than it used to, as it does together with the other skills. */
+  dusty = false;
   constructor(
     private readonly kit: Pick<WorldKit, 'arcs' | 'lights' | 'sparks' | 'marks' | 'dangers'>,
     private readonly light: { readonly flash: number },
@@ -107,7 +110,7 @@ export class WorldFists {
     return e.hostile ? this.kit.dangers : this.kit.marks;
   }
 
-  private streak(
+  streak(
     kind: 'cut' | 'comet',
     now: number,
     life: number,
@@ -127,7 +130,7 @@ export class WorldFists {
     return line;
   }
 
-  private ring(now: number, life: number, at: Point, y: number, size: number, tint: Color, power: number, start = 0.06) {
+  ring(now: number, life: number, at: Point, y: number, size: number, tint: Color, power: number, start = 0.06) {
     const ring = this.kit.lights.add('ring', now, life, at.x, y, at.z, size);
     ring.start = start;
     ring.line = 0.05;
@@ -136,9 +139,6 @@ export class WorldFists {
     ring.power = power;
     return ring;
   }
-
-  /** What the region says of one of his skills, by its stage. None of them is there yet. */
-  act(_e: Effect, _now: number, _share: number) {}
 
   /** The three blows and the two shapes of the last one. */
   strike(e: Effect, now: number, share: number) {
@@ -236,7 +236,7 @@ export class WorldFists {
     const count = Math.ceil(far);
     for (let i = 0; i < count; i++) {
       const p = offset(e, face, (far * i) / count);
-      this.kit.sparks.burst(puffs, share < 1 ? 1 : 3, p.x, 0.08, p.z, -Math.sin(face), 0.5, -Math.cos(face), DUST, share, i * 0.03);
+      this.kit.sparks.burst(this.dusty ? kicked : puffs, share < 1 ? 1 : 3, p.x, 0.08, p.z, -Math.sin(face), 0.5, -Math.cos(face), DUST, share, i * 0.03);
     }
   }
 

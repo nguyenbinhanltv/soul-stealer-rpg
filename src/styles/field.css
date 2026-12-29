@@ -241,8 +241,9 @@
   width: 55%;
   height: 55%;
 }
-/* What he gathers for a skill, round its button, clear of the neighbours. At rest the button is then no brighter than the others. */
-.field .hub-keys button:has(.gauge) {
+/* What he gathers for a skill, round its button, clear of the neighbours, which stay where they are while there is nothing to show.
+   At rest the button is then no brighter than the others. */
+.field .hub-keys button[data-ringed] {
   margin-inline: 7px;
 }
 .field .hub-keys .gauge ~ .hub-hex[data-ready='false'] {

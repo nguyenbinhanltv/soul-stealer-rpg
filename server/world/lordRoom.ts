@@ -7,7 +7,7 @@ import type { RunView, Ticket } from '../../src/world/runs';
 import { say, textOf } from '../../src/world/say';
 import type { Point } from '../../src/world/shore';
 import type { Mob } from '../../src/world/zone';
-import { idle, living } from './effort';
+import { idle, living, turned } from './effort';
 import { Trial, type Stamina } from './trial';
 
 const short = (n: number) => Math.round(n * 100) / 100;
@@ -137,7 +137,7 @@ export abstract class LordRoom extends Trial {
   /** Whether this blow has just been turned aside, or dashed through. */
   private answered(p: Fighter) {
     const { t } = this.zone;
-    return living(p) && ((p.anim === 'parry_1' && t - p.guard <= 22) || (p.immune > t && p.endDash >= t - HZ / 4));
+    return living(p) && (turned(p, t) || (p.immune > t && p.endDash >= t - HZ / 4));
   }
   protected solved(id: string) {
     const p = this.zone.people.get(id);

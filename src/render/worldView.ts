@@ -39,6 +39,7 @@ import { setWarning, SOUL_COLOR, HOSTILE_COLOR } from './palette';
 import { fallen } from '../world/reactions';
 import { kick, SkillLead, SwingLead, tremble } from '../world/hand';
 import { tables } from '../world/crafts/craft';
+import { skills as fists } from '../world/crafts/fist';
 import { isWay } from '../world/crafts/sword';
 import { jolt, type Marks as MoveMarks } from '../world/moves';
 import { answerText, flashColor, healthDrain } from './worldFeedback';
@@ -126,6 +127,9 @@ export class WorldView {
   /** All who are there, and the two blades that fly around the player, for the effects. */
   private about: Pose[] = [];
   private paired: Family[] = [];
+  /** Who the player is, and the two systems he fights with. */
+  private mine = '';
+  private fightsWith: readonly Family[] = [];
   private canvas = new T.WebGLRenderer({ antialias: false, alpha: false, depth: false, powerPreference: 'high-performance' });
   private scene = new T.Scene();
   private readonly cast: WorldCast;
@@ -217,9 +221,12 @@ export class WorldView {
     this.effects = new WorldEffects(this.context, this.cast, this.blades);
     this.lords = new WorldLords(this.context, this.effects.kit, assets, this.closed.signal);
     this.effects.field = {
-      where: (id) => this.actors.get(id)?.root.position,
+      where: (id) => this.actors.get(id || this.mine)?.root.position,
+      face: (id) => this.actors.get(id || this.mine)?.actor.body.model.rotation.y,
       foes: () => this.about.filter((a) => a.hp > 0 && a.kind !== 'ronin'),
+      hands: (id) => this.handsOf(id || this.mine),
       pair: () => this.paired,
+      systems: () => this.fightsWith,
       shaken: (shake, face) => {
         this.impact = performance.now() / 1000;
         this.shake = shake;
@@ -412,17 +419,24 @@ export class WorldView {
       delete this.calledAt[figure];
     }
   }
+  private handsOf(id: string) {
+    const actor = this.actors.get(id)?.actor;
+    if (!actor) return;
+    for (const [i, side] of (['hand_L', 'hand_R'] as const).entries()) actor.body.part(side).getWorldPosition(this.hands[i]);
+    return this.hands;
+  }
   /** Tá Lực: where the third blow goes while the player may still turn it, see `turn` in the frame. */
   private waiting(link: WorldLink, frame: Frame, self: Pose, input: Point) {
-    const own = self.calling === 'fist' && frame.turn && link.hero ? equippedArt(link.hero) : undefined;
-    const actor = this.actors.get(link.me)?.actor;
-    if (own?.art !== 'body' || !actor || !frame.turn) return;
+    // Behind a ward his fists show what it has taken, and nothing else.
+    const own = self.calling === 'fist' && frame.turn && !frame.craft?.ward && link.hero ? equippedArt(link.hero) : undefined;
+    if (own?.art !== 'body' || !frame.turn) return;
+    const hands = this.handsOf(link.me);
+    if (!hands) return;
     const { alternate } = own,
       form = link.hero!.owned.includes('form'),
       { reach, thrust } = moves.fist;
-    for (const [i, side] of (['hand_L', 'hand_R'] as const).entries()) actor.body.part(side).getWorldPosition(this.hands[i]);
     this.effects.stance({
-      hands: this.hands,
+      hands,
       at: this.predicted,
       face: !alternate && Math.hypot(input.x, input.z) > 0.1 ? Math.atan2(input.x, input.z) : this.guarded,
       locked: alternate,
@@ -589,6 +603,7 @@ export class WorldView {
   }
   receive(frame: Frame, self: Pose) {
     this.stamp = performance.now();
+    this.mine = self.id;
     const { run } = frame;
     const sceneId = frame.area + ((run?.kind === 'hunt' ? run.kind + run.number : run?.boss) ?? frame.duel?.id ?? (frame.practice?.scene ? frame.practice.id : ''));
     const fresh = this.lastArea !== sceneId;
@@ -618,7 +633,11 @@ export class WorldView {
       }
       frame = { ...frame, events: this.hand.receive(frame.events, this.stamp) };
     }
-    if (frame.craft) frame = { ...frame, events: this.skills.receive(frame.events) };
+    if (frame.craft) {
+      frame = { ...frame, events: this.skills.receive(frame.events) };
+      // Together with the other skills the second blow of Song Kình is felt, too.
+      if (frame.events.some((e) => e.type === 'palm' && e.chained && !e.remote)) this.effects.field.shaken(fists.rush.marks.shake, self.face);
+    }
     this.effects.receive(frame.events, self, this.allies(frame));
     for (const e of frame.events) {
       if (frame.areaPreview && e.type === 'death' && e.amount) {
@@ -854,6 +873,8 @@ export class WorldView {
     const local = this.motion.advance(dt, time * 1000, input, frame, self);
     this.about = [...link.actors.values()];
     this.paired = link.hero ? this.swords(link.hero, frame, self) : [];
+    this.fightsWith = link.hero ? current(link.hero).pair : [];
+    this.effects.skilled = !!frame.craft;
     const p = this.predicted;
     const env = this.cast.env;
     const hall = frame.run?.kind === 'hunt' ? undefined : frame.run;

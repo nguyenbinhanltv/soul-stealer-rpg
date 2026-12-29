@@ -47,7 +47,7 @@ const loader = await createServer({
   optimizeDeps: { noDiscovery: true },
 });
 const modules = await Promise.all(
-  ['zone', 'protocol', 'build', 'shore', 'route', 'journey', 'progression', 'story', 'heritage', 'arts', 'callings', 'skills', 'crafts/craft', 'crafts/sword'].map((part) =>
+  ['zone', 'protocol', 'build', 'shore', 'route', 'journey', 'progression', 'story', 'heritage', 'arts', 'callings', 'skills', 'crafts/craft', 'crafts/sword', 'crafts/fist'].map((part) =>
     loader.ssrLoadModule('/src/world/' + part + '.ts'),
   ),
 ).finally(() => loader.close());
@@ -63,12 +63,14 @@ const [
   { echoLoot },
   { artLoot },
   { moves },
-  { skillIn },
+  { skillIn, homeOf },
   { lackOf, switchOf },
   { flash },
+  { chain, out, quake, skills: { ward } },
 ] = modules;
 /** When a careful player uses each of his skills: `near` counts whom he could meet so many metres around him, `far` is how far the
- * nearest one is. The first that he can use and that is worth it now is the one he presses. */
+ * nearest one is, `lord` whether that of the gate is about, `coming` whether a blow falls in more than so many ticks, and `raised`
+ * the ward he stands behind. The first that he can use and that is worth it now is the one he presses. */
 const habits = {
   sword: [
     ['f', () => true],
@@ -76,14 +78,34 @@ const habits = {
     ['q', ({ far }) => far < 4.6],
     ['e', () => true],
   ],
+  fist: [
+    // Behind a ward he does no harm, so he waits for a blow that is on its way, and lets go once he has it or none comes any more.
+    // The lord of the gate strikes through it.
+    ['e', {
+      ward: ({ near, lord, coming }) => near(3) > 1 && !lord && coming(ward.startup),
+      ward_out: ({ near, raised, coming }) => near(out.reach[0]) > 0 && (raised.notches > 0 || !coming(0)),
+    }],
+    ['f', ({ near }) => near(chain.blow.reach) > 0],
+    ['r', ({ near, lord }) => near(quake.reach) > (lord ? 0 : 1)],
+    ['q', ({ far }) => far < moves.fist.cast],
+  ],
 };
 function skillNow(z, p, enemies) {
   const open = enemies.some((m) => z.stances.open(m, z.t) && distance(p, m) < flash.reach),
-    has = { near: (metres) => enemies.filter((m) => distance(p, m) < metres).length, far: distance(p, enemies[0]) };
+    wall = p.craft.ward,
+    has = {
+      near: (metres) => enemies.filter((m) => distance(p, m) < metres).length,
+      far: distance(p, enemies[0]),
+      lord: enemies.some((m) => m.kind === 'gate'),
+      coming: (ticks) => enemies.some((m) => m.warn > z.t + ticks && distance(p, m) < 3.4),
+      raised: wall,
+    };
   for (const [slot, worth] of habits[p.calling]) {
     const { id } = skillIn(p.calling, slot, p.craft),
       wants = worth[id] ?? worth;
-    if ((slot === 'e' ? p.cast : (p.rests[slot] ?? 0)) > z.t || lackOf(p.calling, id, { craft: p.craft, open }) || !wants(has)) continue;
+    // What needs nothing but a ward is there while the ward rests.
+    if (id !== 'ward_out' && (slot === homeOf(p.calling) ? p.cast : (p.rests[slot] ?? 0)) > z.t) continue;
+    if (lackOf(p.calling, id, { craft: p.craft, open }) || !wants(has)) continue;
     // A second press would let go of it.
     if (id === 'wheel' && p.craft.wheel) continue;
     return slotKeys[slot];

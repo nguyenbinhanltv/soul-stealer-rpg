@@ -29,7 +29,7 @@ interface HexProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'childr
 
 export function Hex({ label, icon, hint, ready = true, lacks = false, cool, rings, ...button }: HexProps) {
   return (
-    <button aria-label={label} title={label} {...button}>
+    <button aria-label={label} title={label} data-ringed={!!rings || undefined} {...button}>
       {rings}
       <span className="hub-hex" data-ready={ready} data-lacks={lacks || undefined}>
         {icon}

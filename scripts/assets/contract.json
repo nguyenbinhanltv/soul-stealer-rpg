@@ -42,6 +42,7 @@
       "title": 4.0, "idle": 2.2, "run": 0.64, "slash_1": 0.3667, "slash_2": 0.3667, "slash_3": 0.5,
       "thrust": 0.5, "whirl": 0.5, "dash": 0.24, "cast": 0.45, "hurt": 0.3, "death": 1.4,
       "prowl": 0.56, "guard": 0.32, "parry_1": 0.4, "parry_2": 0.4, "rush": 0.5,
+      "ward": 0.4, "ward_hold": 1.6, "ward_out": 0.4, "quake": 0.9, "chain_thrust": 0.6667, "chain_push": 0.6667, "chain_whirl": 0.6667,
       "stance": 1.6, "walk": 1.0, "sprint": 0.5, "turn_l": 0.3333, "turn_r": 0.3333, "fall": 0.5333, "get_up": 0.6667, "stagger": 0.6
     }
   },
