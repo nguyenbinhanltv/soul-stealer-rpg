@@ -2,7 +2,7 @@
  * ground, whether somebody runs on for as long as the stick is held, whether he turns round in one go, whether a body still
  * faces where it should after twenty dashes and cuts, how far a joint jumps when one state takes over from another, and what
  * a picture costs with twelve fighters on the quality `low`. Fighters are seen as their own page draws them and as another
- * page does, 75 ms from the region either way. It takes about a minute and a half on a machine with nothing else to do.
+ * page does, 75 ms from the region either way. It takes about two minutes.
  * With --sheets it writes rows of pictures to artifacts/world-motion instead, the flag off above and on below:
  *   node scripts/verify/world-motion.mjs [--sheets strike,dash,skill,hurt,turn,tap,cut,stop,fall] [--callings sword,fist,seal] [--who p1,me] */
 import { strict as assert } from 'node:assert';
