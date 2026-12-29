@@ -27,6 +27,7 @@ import { Pager } from './WorldCommunity';
 import { ParcelQuestion } from './WorldParcel';
 import { pressing } from './pending';
 import type { AdventureProps } from './WorldAdventure';
+import { kept, useWords } from './words';
 
 const summary = (o: Offer) =>
   [...o.lines.map((x) => x.n + ' ' + stock[x.good]), o.coins ? money(o.coins) + ' đồng' : ''].filter(Boolean).join(' · ') ||
@@ -71,6 +72,7 @@ export function WorldMarket(props: AdventureProps) {
     [gift, pay] = useState('10'),
     [bids, raise] = useState<Typed>({}),
     [format, mode] = useState('buy');
+  const words = useWords(h);
   const live = atDock(frame, self);
   // Leaving the dock or a changed lot ends what the first tap agreed to, as a fight does.
   const [confirm, setConfirm, sent] = useAsk(frame, (id) => [live, !!market && stands(id, market)], busy);
@@ -220,7 +222,7 @@ export function WorldMarket(props: AdventureProps) {
           setConfirm('');
         }}
       />
-      {reason && <p className="world-unmet">{reason}</p>}
+      {reason && <p className="world-unmet">{words(reason)}</p>}
       {offer && (
         <>
           <p>
@@ -424,7 +426,7 @@ export function WorldMarket(props: AdventureProps) {
           {w.history.map((r, i) => (
             <div key={i} className="world-recipe">
               <p>
-                {new Date(r.at).toLocaleDateString('vi-VN')} · {r.note.replace(/\d{4,}/g, (n) => money(+n))} ·{' '}
+                {new Date(r.at).toLocaleDateString('vi-VN')} · {words(kept(r.note.replace(/\d{4,}/g, (n) => money(+n)), r.said))} ·{' '}
                 {r.id.slice(0, 8)}
               </p>
               {r.charge &&

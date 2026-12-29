@@ -1,6 +1,7 @@
 import { fork } from 'node:child_process';
 import { RuleError } from '../../src/world/build';
 import { HZ } from '../../src/world/protocol';
+import type { Said } from '../../src/world/say';
 import { Arena, type ArenaBoot } from './arena';
 import { Region, type Question, type Instruction, type Boot, type RegionEvent, type Runtime } from './region';
 import type { Positions } from './store';
@@ -35,12 +36,12 @@ export type OpenArena = Opener<ArenaBoot>;
 type AnyBoot = Boot | ArenaBoot;
 const begin = (boot: AnyBoot, emit: (m: RegionEvent) => void): Runtime =>
   boot.area === 'arena' ? new Arena(boot, emit) : new Region(boot, emit);
-export const unavailable = () => new RuleError('Vùng đang khôi phục, xin chờ');
+export const unavailable = () => new RuleError('gate.regionRests');
 
 type Inbound = { op: 'boot'; boot: AnyBoot } | { op: 'ask'; q: Question; id: number } | Instruction;
 type Outbound =
   | { op: 'ready' }
-  | { op: 'answer'; id: number; error?: string; positions: Positions }
+  | { op: 'answer'; id: number; refused?: Said; positions: Positions }
   | { op: 'metrics'; stats: Stats }
   | RegionEvent;
 
@@ -132,7 +133,7 @@ export const forkRegion: Opener<AnyBoot> = (boot, emit, lost) =>
         if (!p) return;
         clearTimeout(p.timer);
         pending.delete(m.id);
-        if (m.error) p.reject(new RuleError(m.error));
+        if (m.refused) p.reject(new RuleError(m.refused));
         else p.resolve(m.positions);
       } else if (m.op === 'metrics') port.stats = m.stats;
       else emit(m);
@@ -165,7 +166,7 @@ export function runRegion() {
         send({ op: 'answer', id: m.id, positions: region.ask(m.q) });
       } catch (e) {
         if (!(e instanceof RuleError)) throw e;
-        send({ op: 'answer', id: m.id, positions: [], error: e.message });
+        send({ op: 'answer', id: m.id, positions: [], refused: e.said });
       }
     } else region.handle(m);
   });

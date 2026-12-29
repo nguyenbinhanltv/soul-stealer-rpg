@@ -1,4 +1,4 @@
-import { voiceOf } from '../world/voice';
+import { useWords } from './words';
 import { useState } from 'react';
 import { serverNow } from '../net/world';
 import {
@@ -47,7 +47,7 @@ const prize = (kind: Dungeon, step: number, hard: boolean) => {
 };
 const clock = (s: number) => (s < 60 ? s + ' giây' : Math.floor(s / 60) + ' phút ' + (s % 60) + ' giây');
 export function WorldRuns({ hero: h, frame: f, self, track, send, open, busy }: AdventureProps) {
-  const v = voiceOf(h),
+  const v = useWords(h),
     t = useT('world');
   const b = h.journey!.runs!,
     run = f.run?.kind === 'hunt' ? undefined : f.run,
@@ -195,7 +195,7 @@ export function WorldRuns({ hero: h, frame: f, self, track, send, open, busy }: 
         {prize(kind, step, !!hard)} ở ải này.
       </p>
       {need ? (
-        <p className="world-unmet">{need} để mở cửa.</p>
+        <p className="world-unmet">{v(need)} để mở cửa.</p>
       ) : f.area !== 'shore' || distance(self, origin) >= 18 ? (
         <>
           <p className="world-unmet">Tập hợp tại Bến Đèn.</p>

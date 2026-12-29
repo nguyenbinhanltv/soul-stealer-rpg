@@ -33,7 +33,7 @@ const seconds = Number(values.seconds),
   entries = Number(values.entry);
 assert([repeat, seconds, entries].every((n) => Number.isSafeInteger(n) && n >= 0));
 assert(values.guests.split(',').every((k) => ['', 'phone', 'desk'].includes(k)));
-assert(profiles.every((k) => k === 'medium' || k === 'low') && /^[a-zA-Z0-9_-]+$/.test(values.log));
+assert(profiles.every((k) => ['high', 'medium', 'low'].includes(k)) && /^[a-zA-Z0-9_-]+$/.test(values.log));
 const percentile = (a, p = 0.95) => [...a].sort((x, y) => x - y)[Math.ceil(a.length * p) - 1] ?? 0;
 const round = (n) => Math.round(n * 100) / 100;
 const participants = Number(values.participants);

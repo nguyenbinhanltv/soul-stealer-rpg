@@ -135,6 +135,7 @@ export function createLanterns(ctx: RenderContext): SceneSystem {
     scene.add(mesh);
   }
 
+  env.kept?.hold(stone);
   if (plainer) {
     recedes(stoneMaterial);
     stone.customDepthMaterial = farShadow();

@@ -11,6 +11,7 @@ import { placeOf, WorldRealm } from '../../src/ui/WorldRealm';
 import { schemaVersion, towerVersion, WorldStore } from '../../server/world/store';
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
+import { spoken } from './spoken';
 
 function hero(xp = 0, inherited = 0) {
   const h = freshHero('Mộc');
@@ -41,7 +42,7 @@ describe('a lifetime of practice', () => {
         for (const [step, q] of part.entries()) {
           const command = 'lesson:' + g.id + ':' + n + ':' + step + ':';
           expect(() => journeyCommand(h, stone, command + q[2], 100)).toThrow();
-          expect(journeyCommand(h, dummy, command + ((q[2] + 1) % q[1].length), 100)).toBe(q[3]);
+          expect(spoken(journeyCommand(h, dummy, command + ((q[2] + 1) % q[1].length), 100))).toBe(q[3]);
           journeyCommand(h, dummy, command + q[2], 100);
           expect(() => journeyCommand(h, dummy, command + q[2], 100)).toThrow();
         }
@@ -233,15 +234,15 @@ it('names a new stretch once tu vi alone has reached it, and leaves a door to it
     return h;
   };
   const [, , second] = realms[0];
-  expect(reached(at(second - 1), at(second))).toBe('Đã tới ' + profile(at(second))!.title);
-  expect(reached(at(second), at(second + 1))).toBe('');
-  expect(reached(at(11999), at(12000))).toContain('Viên mãn');
-  expect(reached(at(12000), at(12000, 1))).toBe('');
-  expect(reached(undefined, at(second))).toBe('');
+  expect(spoken(reached(at(second - 1), at(second)))).toBe('Đã tới ' + profile(at(second))!.title);
+  expect(reached(at(second), at(second + 1))).toBeUndefined();
+  expect(spoken(reached(at(11999), at(12000)))).toContain('Viên mãn');
+  expect(reached(at(12000), at(12000, 1))).toBeUndefined();
+  expect(reached(undefined, at(second))).toBeUndefined();
   const closed = at(second);
   unlock(closed, [], 0);
-  expect(reached(at(second - 1), closed)).toBe('');
-  expect(reached(closed, at(12000))).toBe('');
+  expect(reached(at(second - 1), closed)).toBeUndefined();
+  expect(reached(closed, at(12000))).toBeUndefined();
 });
 
 const url = process.env.WORLD_TEST_DB;

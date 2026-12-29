@@ -9,13 +9,14 @@ import render_source
 
 ROOT = Path(__file__).resolve().parents[2]
 PINS = {
+    'aim': 'fe5b8a1146ccefe745b9db3319ba9a4fa58278c7ebfc2fd3ee12c8b2ac7e1dbc',
     'actors/rise': '35085968c1161bdd62a8351f4f3ac767ab12c204cfcbb2e84418d8dfe999ad9b',
     'stylized': '3e5c40e426ccf4ce1a77782e49db23ccd00fa27bf84c371b382904bef6f5f857',
     'actors/player': '62eca85b6918b8c700862ab7505e211bffc67206937b7c420ecec3a74c731c79',
     'actors/enemyView': '92061d853531f3fc0971f30968c68d45987326d4c80b53c35de0aab39d2cdb13',
     'actors/weld': '2c6c8288175289efaaa3c10299c269a53bf9b392141fdc5f4586188a268b10ff',
     'actors/bladeView': 'a1f6f3ecbba80bf66e5b0b793bb7172cd037f0bcda38ac71a6222693577f0b40',
-    'world/greatBell': '3be728e5facbacc864b43eaaece625d7f9b0ff917bdec258df6f93c4ac41bec3',
+    'world/greatBell': '56207521f205ded97578a633526b9d99ce16da61b28bf4d7a933f070bebc3668',
     'noise': '570b644d6894e0e146fee1ec6267ca180de2737297426c6fc4a3f02df7e4b1ae',
     'world/lanterns': '4cc2fa9e0b6b07fa7c7e13ed563aa3f3cd666f76231494fbf9ed39c171e735a7',
     'world/lights': 'deb15249ecd7992e13f582c6cb2865e2311e6ad9ea6db5e6d9b9de7de5519578',

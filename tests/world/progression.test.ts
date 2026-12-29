@@ -15,6 +15,7 @@ import {
 import { HZ, key } from '../../src/world/protocol';
 import { camps, distance, offset, origin } from '../../src/world/shore';
 import { Zone } from '../../src/world/zone';
+import { spoken } from './spoken';
 
 it('splits a volley when either equipped sword has 240 points, with a single target fallback', () => {
   const hero = freshHero('Liên');
@@ -53,12 +54,12 @@ it('splits a volley when either equipped sword has 240 points, with a single tar
 it('records the chosen path, slot order and actual forge cost in the player journal', () => {
   const hero = freshHero('Lam');
   Object.assign(hero, { xp: 480, ash: 156 });
-  expect(craft(hero, 'focus')).toContain('Phản Kiếm');
-  expect(craft(hero, 'pair-pierce-crush')).toBe('I · Kinh Lôi\u2003II · Phá Sơn');
-  expect(craft(hero, 'link')).toContain('−36 tro');
-  expect(craft(hero, 'mist')).toContain('−60 tro');
-  expect(craft(hero, 'sun')).toContain('−60 tro');
-  expect(craft(hero, 'mist')).toBe('Đã trang bị Vũ kiếm');
+  expect(spoken(craft(hero, 'focus'))).toContain('Phản Kiếm');
+  expect(spoken(craft(hero, 'pair-pierce-crush'))).toBe('I · Kinh Lôi\u2003II · Phá Sơn');
+  expect(spoken(craft(hero, 'link'))).toContain('−36 tro');
+  expect(spoken(craft(hero, 'mist'))).toContain('−60 tro');
+  expect(spoken(craft(hero, 'sun'))).toContain('−60 tro');
+  expect(spoken(craft(hero, 'mist'))).toBe('Đã trang bị Vũ kiếm');
   expect(hero.ash).toBe(0);
 });
 

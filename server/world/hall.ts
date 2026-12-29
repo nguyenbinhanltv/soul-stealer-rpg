@@ -13,7 +13,6 @@ import { createHash, randomUUID } from 'node:crypto';
 import type { Client } from 'pg';
 import {
   blocked,
-  complaints,
   reachable,
   social,
   type Guild,
@@ -23,13 +22,14 @@ import {
 } from '../../src/world/community';
 import { signed } from '../../src/world/versus';
 import { requireRule, type Hero } from '../../src/world/build';
+import { bare, listed, say, textOf, readSaid, type PlainCode, type Said, type Saying } from '../../src/world/say';
 import { lately, settling } from './accounts';
 import { teach, retract } from './teaching';
 import { reviewFee, verifyAdjustment } from './reviews';
 import type { Moved } from './goods';
 import type { Charge, Adjustment, Correction } from '../../src/world/market';
 import { scheduled, warAction, expireWars } from './lanternWars';
-import { guildAction, maintainGuilds } from './guilds';
+import { guildAction, maintainGuilds, toldOf } from './guilds';
 import { cut, firstLook, guildRows, plain, type Look } from '../../src/world/pages';
 
 export const hallSchema = `
@@ -120,7 +120,7 @@ export class Hall {
   readonly sales: import('./economy').Activity[] = [];
   readonly charges: Charge[] = [];
   /** What to tell somebody else whose hero this order changes. */
-  readonly words = new Map<string, string>();
+  readonly words = new Map<string, Said>();
   /** Every lot that an order of the market takes out of a chest or puts into one. */
   readonly moved: Moved[] = [];
   adjustment?: Adjustment | Correction;
@@ -139,12 +139,12 @@ export class Hall {
   }
   get(id: string) {
     const h = this.people.get(id)?.hero;
-    requireRule(h, 'Không có kiếm sĩ này');
+    requireRule(h, 'gate.unknownFighter');
     return h;
   }
   friends(id: string) {
     const s = social(this.get(id));
-    requireRule(s, 'Chưa mở Đồng hành');
+    requireRule(s, 'dealings.hallClosed');
     return s;
   }
   peer(id: string) {
@@ -196,13 +196,16 @@ export class Hall {
     );
     // Nobody learns here that they were reported themselves. A question about one's own fee stays visible.
     const open = this.staff ? this.data.cases.filter((c) => c.review || c.parcel || c.target.id !== id) : [];
-    const guild = g ? { ...g, requests: rank >= 2 ? g.requests : [], invited: rank >= 2 ? g.invited : [] } : undefined;
+    const guild = g
+      ? { ...g, requests: rank >= 2 ? g.requests : [], invited: rank >= 2 ? g.invited : [], told: undefined }
+      : undefined;
     return {
       at: this.now,
       war: g ? scheduled(this.data, g.id) : undefined,
       market: marketView(this),
       staff: this.staff,
       guild,
+      told: g && toldOf(g).map((said) => said ?? null),
       cases: this.staff
         ? open.slice(0, 40).map((c) => ({ ...c, from: c.from === id ? id : author(c.from) }))
         : undefined,
@@ -222,44 +225,44 @@ export class Hall {
       look,
     };
   }
-  private privacy(cmd: string) {
+  private privacy(cmd: string): Saying {
     const { id, data, now } = this,
       s = this.friends(id);
     const [op, who, v, ref] = cmd.split(':');
     if (op === 'quiet') {
       s.quiet = !s.quiet;
-      return s.quiet ? 'Đã đóng lời mời' : 'Đã mở lời mời';
+      return say(s.quiet ? 'dealings.invitesClosed' : 'dealings.invitesOpen');
     }
     if (op === 'shade') {
       if (s.shade) delete s.shade;
       else s.shade = true;
-      return s.shade ? 'Bóng của bạn mang tên bạn' : 'Bóng của bạn không mang tên';
+      return say(s.shade ? 'dealings.shadowNamed' : 'dealings.shadowNameless');
     }
     if (op === 'unblock') {
       s.blocks = s.blocks.filter((p) => p.id !== who);
-      return 'Đã bỏ chặn';
+      return say('dealings.unblocked');
     }
     if (op === 'unmute') {
       s.muted = s.muted.filter((i) => i !== who);
-      return 'Đã bật tín hiệu';
+      return say('dealings.unmuted');
     }
     if (op === 'resolve' || op === 'restrict' || op === 'restore') {
-      requireRule(this.staff, 'Cần quyền hỗ trợ và phiên mới');
+      requireRule(this.staff, 'dealings.needsSupport');
       const report = data.cases.find((c) => c.id === who);
-      requireRule(report && !report.review && !report.parcel, 'Không còn phiếu này');
-      requireRule(report.target.id !== id && report.from !== id, 'Cần người khác xử lý phiếu này');
+      requireRule(report && !report.review && !report.parcel, 'dealings.caseGone');
+      requireRule(report.target.id !== id && report.from !== id, 'dealings.caseOther');
       if (op !== 'resolve') {
         const held = op === 'restrict' ? now + 24 * hour : undefined;
         this.friends(report.target.id).restricted = held;
         for (const c of data.cases) if (!c.review && !c.parcel && c.target.id === report.target.id) c.held = held;
         this.words.set(
           report.target.id,
-          held ? 'Quyền liên hệ và trao đổi tạm khóa 24 giờ' : 'Đã mở lại quyền liên hệ và trao đổi',
+          say(held ? 'dealings.restricted' : 'dealings.restored'),
         );
       }
-      if (op === 'restrict') return 'Đã hạn chế 24 giờ · Phiếu ' + who.slice(0, 8);
+      if (op === 'restrict') return say('dealings.restrictedCase', { ref: who.slice(0, 8) });
       data.cases = data.cases.filter((c) => c !== report);
-      return 'Đã xử lý phiếu ' + who.slice(0, 8);
+      return say('dealings.caseClosed', { ref: who.slice(0, 8) });
     }
     const fought = (this.get(id).journey?.record?.last ?? []).filter(
       (m) => m.opponent.id === who || m.others?.some((o) => o.id === who),
@@ -272,11 +275,11 @@ export class Hall {
           fought.length > 0 ||
           this.guild(id)?.members.some((m) => m.id === who) ||
           s.blocks.some((b) => b.id === who)),
-      'Chọn người ở gần hoặc cùng bang',
+      'dealings.chooseNear',
     );
     if (op === 'report') {
       s.reported = s.reported.filter((t) => t > now - hour);
-      requireRule(/^[0-3]$/.test(v) && s.reported.length < 5, 'Chọn lý do · Tối đa năm phiếu mỗi giờ');
+      requireRule(/^[0-3]$/.test(v) && s.reported.length < 5, 'dealings.fiveReports');
       const report = {
         id: randomUUID(),
         at: now,
@@ -290,26 +293,26 @@ export class Hall {
       };
       data.cases.push(report);
       s.reported.push(now);
-      return 'Đã ghi phiếu ' + report.id.slice(0, 8) + ' · ' + complaints[+v];
+      return say('dealings.reported', { ref: report.id.slice(0, 8), complaint: say(`dealings.complaint${v}` as PlainCode) });
     }
     if (op === 'block') {
-      requireRule(!s.blocks.some((p) => p.id === who) && s.blocks.length < 128, 'Đã chặn hoặc danh sách đầy');
+      requireRule(!s.blocks.some((p) => p.id === who) && s.blocks.length < 128, 'dealings.blockedOrFull');
       s.blocks.push(this.peer(who));
       retract(this, id, who);
       for (const g of data.guilds) {
         if (g.owner === id) g.requests = g.requests.filter((p) => p.id !== who);
         if (g.owner === who) g.invited = g.invited.filter((i) => i !== id);
       }
-      return 'Đã chặn liên hệ';
+      return say('dealings.blocked');
     }
     if (op === 'mute') {
-      requireRule(!s.muted.includes(who) && s.muted.length < 128, 'Đã tắt tín hiệu');
+      requireRule(!s.muted.includes(who) && s.muted.length < 128, 'dealings.muted');
       s.muted.push(who);
-      return 'Đã tắt tín hiệu';
+      return say('dealings.muted');
     }
-    requireRule(false, 'Không rõ thao tác');
+    requireRule(false, 'dealings.noSuchDeed');
   }
-  perform() {
+  perform(): Said {
     const {
       id,
       req: { cmd },
@@ -319,22 +322,22 @@ export class Hall {
       expireWars(this);
       maintainGuilds(this);
       maintainMarket(this);
-      return 'Ghi hạn nhà đèn';
+      return [];
     }
     const h = this.get(id),
       s = this.friends(id);
-    requireRule(h.journey?.active, 'Chưa mở tính năng');
-    if (cmd === 'read') return '';
+    requireRule(h.journey?.active, 'dealings.featureClosed');
+    if (cmd === 'read') return [];
     requireRule(!this.unsettled || cmd.startsWith('market:') || staysOpen.has(nameOf(cmd)), settling);
     if (cmd.startsWith('review:')) return reviewFee(this, cmd.slice(7), staffIds());
     if (cmd.startsWith('market:')) return exchange(this, cmd.slice(7));
     if (cmd.startsWith('safe:')) return this.privacy(cmd.slice(5));
     if (cmd.startsWith('teach:remove:')) return teach(this, cmd.slice(6));
-    requireRule((s.restricted ?? 0) <= now, 'Quyền liên hệ tạm khóa');
+    requireRule((s.restricted ?? 0) <= now, 'dealings.contactLocked');
     if (cmd.startsWith('teach:')) return teach(this, cmd.slice(6));
     if (cmd.startsWith('war:')) return warAction(this, cmd.slice(4));
     if (cmd.startsWith('guild:')) return guildAction(this, cmd.slice(6));
-    requireRule(false, 'Không rõ thao tác');
+    requireRule(false, 'dealings.noSuchDeed');
   }
 }
 export function scope(data: HallData, req: HallRequest, now: number) {
@@ -357,7 +360,9 @@ export function scope(data: HallData, req: HallRequest, now: number) {
   for (const c of data.cases) if (ids.has(c.id)) ids.add(c.target.id);
   return [...ids].filter((id) => uuid.test(id));
 }
-export type Change = { id: string; hero: Hero; version: number; message: string };
+export type Change = { id: string; hero: Hero; version: number; said: Said };
+/** The world itself orders this, and nobody is told. */
+const upkeep = 'Ghi hạn nhà đèn';
 export async function transact(
   db: Client,
   req: HallRequest,
@@ -366,7 +371,7 @@ export async function transact(
 ) {
   const { id, key, cmd } = req;
   const system = cmd === 'sweep' && !id;
-  requireRule(cmd !== 'sweep' || system, 'Lệnh không hợp lệ');
+  requireRule(cmd !== 'sweep' || system, 'dealings.badOrder');
   const {
     rows: [row],
   } = await db.query(
@@ -393,22 +398,24 @@ export async function transact(
   const before = new Map([...people].map(([i, p]) => [i, JSON.stringify(p.hero)]));
   const prior =
     !system && cmd !== 'read'
-      ? (await db.query('SELECT op,result FROM world_hall_log WHERE actor=$1 AND request=$2', [id, key])).rows[0]
+      ? (await db.query("SELECT op,result,changes->'said' AS said FROM world_hall_log WHERE actor=$1 AND request=$2", [id, key])).rows[0]
       : null;
   if (prior) {
-    requireRule(prior.op === cmd, 'Mã lệnh đã dùng');
-    return { changed, view: tx.view(), message: String(prior.result), wars: data.wars };
+    requireRule(prior.op === cmd, 'dealings.requestUsed');
+    return { changed, view: tx.view(), message: String(prior.result), said: readSaid(prior.said), wars: data.wars };
   }
-  if (!system && cmd !== 'read') requireRule(tx.get(id).version === req.version, 'Sổ vừa thay đổi, hãy kiểm tra lại');
+  if (!system && cmd !== 'read') requireRule(tx.get(id).version === req.version, 'dealings.hallMoved');
   // A command that was on its way when they asked to be erased.
-  requireRule(system || cmd === 'read' || !people.get(id)?.leaving, 'Kiếm sĩ đang chờ xóa');
+  requireRule(system || cmd === 'read' || !people.get(id)?.leaving, 'gate.leaving');
   const market = cmd.startsWith('review:accept:') || cmd.startsWith('market:') || (system && !!data.exchange);
   const balances = market ? balance(tx) : undefined;
   const previous = market ? { fees: data.exchange?.fees ?? 0, issued: data.exchange?.issued ?? 0 } : undefined;
   if (!system && market && !['market:cancel:', 'market:trade:cancel:', 'market:drop'].some((v) => cmd.startsWith(v)))
     books.check();
   const open = [...data.cases];
-  const message = tx.perform();
+  const said = tx.perform(),
+    told = listed(said).map(bare),
+    message = system ? upkeep : textOf(said);
   if (tx.adjustment) await verifyAdjustment(db, tx.adjustment);
   if (balances) verifyMarket(tx, balances);
   if (cmd !== 'read') {
@@ -418,7 +425,7 @@ export async function transact(
           id: who,
           hero: p.hero,
           version: p.hero.version,
-          message: who === id ? message : (tx.words.get(who) ?? 'Sổ đồng hành đã cập nhật'),
+          said: who === id ? said : (tx.words.get(who) ?? say('dealings.bookChanged')),
         });
     const board = JSON.stringify(data);
     if (board !== original) await db.query('UPDATE world_hall SET state=$1 WHERE slot=1', [board]);
@@ -440,6 +447,7 @@ export async function transact(
           sales: tx.sales.length ? tx.sales : undefined,
           moved: market ? tx.moved : undefined,
           adjustment: tx.adjustment,
+          said: system || !told.length ? undefined : told,
           closed: open.find((c) => !data.cases.includes(c)),
           issued: market ? data.exchange?.issued : undefined,
           fees: market ? data.exchange?.fees : undefined,
@@ -449,5 +457,5 @@ export async function transact(
   const view = system ? undefined : tx.view();
   if (view?.market && view.staff && cmd === 'read')
     Object.assign(view.market, { audit: books.coins, books: books.report });
-  return { changed, view, message, wars: data.wars };
+  return { changed, view, message, said: told, wars: data.wars };
 }

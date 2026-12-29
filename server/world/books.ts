@@ -2,6 +2,7 @@ import pg from 'pg';
 import type { Client } from 'pg';
 import { goods, type BooksView, type Good, type GoodsRow } from '../../src/world/market.ts';
 import { requireRule } from '../../src/world/rules.ts';
+import type { Detail } from '../../src/world/say.ts';
 import { inflation } from './economy.ts';
 import { count, flow, type Bench, type Kind, type Moved } from './goods.ts';
 import { ashIn, dayOf, rewarded } from './rewards.ts';
@@ -44,6 +45,7 @@ type Step = {
   source: string;
   command: string;
   message: string;
+  detail: Partial<Detail> | null;
   ash: number;
   inside: boolean;
   supply: Bench['supply'] | null;
@@ -67,12 +69,12 @@ const newest = (what: string, also = '') =>
   `(SELECT ${what} FROM world_receipt WHERE character_id=c.id ${also} ORDER BY revision DESC LIMIT 1)`;
 /** Where to begin with each fighter who did something since: the last receipt before that, and the last one with a
  * bench. Materialized, because the planner would otherwise ask again for every receipt. */
-const walk = `DECLARE walk NO SCROLL CURSOR FOR
+const walk = (detail: string) => `DECLARE walk NO SCROLL CURSOR FOR
  WITH c AS MATERIALIZED (SELECT c.id,${newest('revision', 'AND at<=$1::timestamptz')} AS ash,
    CASE WHEN c.hero#>'{journey,bench}' IS NOT NULL
     THEN ${newest('revision', "AND at<=$1::timestamptz AND inventory?'items'")} END AS stock
   FROM world_character c WHERE ${alive} AND ${newest('at')}>$1::timestamptz)
- SELECT c.id::text AS id,r.source,r.command,r.message,r.ash,r.at>$1::timestamptz AS inside,
+ SELECT c.id::text AS id,r.source,r.command,r.message,${detail} AS detail,r.ash,r.at>$1::timestamptz AS inside,
   CASE WHEN r.inventory?'items' THEN r.inventory->'supply' END AS supply,(r.inventory->>'spent')::int AS spent,
   CASE WHEN r.inventory?'items' THEN (SELECT count(*)::int
    FROM jsonb_array_elements((r.inventory->'items')||coalesce(r.inventory->'waiting','[]')) i
@@ -87,7 +89,7 @@ const walk = `DECLARE walk NO SCROLL CURSOR FOR
   AND (r.at>$1::timestamptz OR r.revision IN (c.ash,c.stock)) ORDER BY c.id,r.revision`;
 /** Holds each receipt after `since` against the order behind it, so that one which wrote a wrong amount about itself is
  * found. The world saves over one connection, one transaction after the other, so a time divides them exactly. */
-async function follow(db: Client, since: string, refs?: string[]) {
+async function follow(db: Client, since: string, detail: string, refs?: string[]) {
   const { rows: entries } = await db.query<Entry>(
     `SELECT 'hall/'||coalesce(actor::text,'')||'/'||request AS order,changes#>>'{adjustment,owner}' AS owner,
       changes#>>'{adjustment,good}' AS good,(changes#>>'{adjustment,n}')::int AS n,changes->'moved' AS moved
@@ -106,7 +108,7 @@ async function follow(db: Client, since: string, refs?: string[]) {
   let id = '',
     stock: Sums | undefined,
     ash: number | undefined;
-  await db.query(walk, [since]);
+  await db.query(walk(detail), [since]);
   for (;;) {
     const { rows } = await db.query<Step>('FETCH 500 FROM walk');
     for (const r of rows) {
@@ -118,7 +120,7 @@ async function follow(db: Client, since: string, refs?: string[]) {
       };
       if (r.inside) {
         t.receipts++;
-        const want = flow(r.source, r.command, r.message, id, r.before ?? undefined, r.taming),
+        const want = flow(r.source, r.command, r.message, id, r.before ?? undefined, r.taming, r.detail),
           e = orders.get(r.source);
         const add = (k: Kind, n: number) => (want.goods[k] = (want.goods[k] ?? 0) + n);
         if (e?.good && e.owner === id) add(e.good, e.n);
@@ -204,8 +206,12 @@ export async function checkWallets(db: Client, { opening = false, refs }: { open
     const {
       rows: [state],
     } = await db.query(
-      "SELECT state->'exchange' AS x,to_regclass('world_audit') IS NOT NULL AS daily FROM world_hall WHERE slot=1",
+      `SELECT state->'exchange' AS x,to_regclass('world_audit') IS NOT NULL AS daily,
+        EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('world_receipt') AND attname='detail') AS coded
+       FROM world_hall WHERE slot=1`,
     );
+    // A backup may be older than the data beside the sentences.
+    const detail = state?.coded ? 'r.detail' : 'NULL::jsonb';
     const x: Exchange = state?.x ?? { issued: 0, fees: 0, sales: [], deals: [] };
     const {
       rows: [sum],
@@ -272,7 +278,7 @@ export async function checkWallets(db: Client, { opening = false, refs }: { open
     const {
       rows: [rewards],
     } = await db.query(`SELECT coalesce(sum(ash),0) AS ash,count(*) FILTER (WHERE ash>${DAILY_ASH}) AS rich FROM
-      (SELECT sum(${ashIn('r')}) AS ash FROM world_receipt r WHERE ${rewarded('r')} GROUP BY r.character_id,${dayOf('r')}) d`);
+      (SELECT sum(${ashIn('r', detail)}) AS ash FROM world_receipt r WHERE ${rewarded('r')} GROUP BY r.character_id,${dayOf('r')}) d`);
     const {
       rows: [latest],
     } = await db.query(`SELECT count(*) FILTER (WHERE r.ash<>(c.hero->>'ash')::int) AS changed,max(r.at)::text AS at
@@ -294,7 +300,7 @@ export async function checkWallets(db: Client, { opening = false, refs }: { open
       latest.at,
       since,
     ]);
-    const t = opening || !state?.daily ? undefined : await follow(db, since, refs),
+    const t = opening || !state?.daily ? undefined : await follow(db, since, detail, refs),
       stock = await balance(db, x, before, t),
       coins = ledger(x, Number(sum.amount));
     /** Whether the next look may start from here. */
@@ -434,7 +440,7 @@ export class Books {
     if (now >= this.due) void this.look(now);
     requireRule(
       this.coins && !this.coins.difference && now - this.coins.at < 10 * minute,
-      'Sổ đồng đang đối soát · Ngừng lệnh mới',
+      'dealings.booksChecked',
     );
   }
   /** Takes up the last daily look, which another process may have had. One in balance counts for a day. */

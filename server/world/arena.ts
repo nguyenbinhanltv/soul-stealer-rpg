@@ -26,6 +26,7 @@ import { parseOrder, referee, type Arms } from './referee';
 import type { Action, Instruction, Pact, Question, RegionEvent, Runtime, Seat, Update } from './region';
 import { shadowId, shadowOf, type Fielded } from './shadow';
 import { clockMs } from './timing';
+import { type Said, say, spoken } from '../../src/world/say';
 
 export type ArenaBoot = { area: 'arena'; limit: number; areaPreview?: true };
 /** Seconds a room waits for whoever is on the way into it. */
@@ -34,9 +35,6 @@ const held = 15;
 const conjures = 10;
 /** So many of those who are there are named to each other, the nearest in strength. */
 const listed = 12;
-const full = 'Các sàn đấu đều đang có trận · Thử lại sau ít phút',
-  shadowed = 'Các sàn dành cho bóng đều đang có trận · Thử lại sau ít phút',
-  voided = 'Trận đã hủy · Không tính kết quả';
 const shadeOrder = /^vs:shade:(slash|crush|pierce):(new|used|good)(?::(touch|desk))?$/;
 
 /** Somebody in the arena. Between two matches they stand alone on an ice lake of their own. */
@@ -134,23 +132,20 @@ export class Arena implements Runtime {
       this.stopped = true;
       return [];
     }
-    requireRule(!this.stopped && !this.paused, 'Đang lưu thế giới, xin chờ');
+    requireRule(!this.stopped && !this.paused, 'refusals.saving');
     if (q.op === 'book') {
       const kept = (q.ids ?? []).map((id) => this.guests.get(id));
-      requireRule(
-        kept.every((g) => this.free(g)),
-        'Không thể giao đấu với người này',
-      );
-      requireRule(this.taken < this.boot.limit, full);
+      requireRule(kept.every((g) => this.free(g)), 'refusals.duelOther');
+      requireRule(this.taken < this.boot.limit, 'refusals.arenasFull');
       this.booked.set(q.ticket, this.t + held * HZ);
       for (const g of kept) g!.held = q.ticket;
       this.stirred = true;
     } else if (q.op === 'depart') {
       for (const id of q.ids) {
         const g = this.guests.get(id);
-        requireRule(!g?.room, 'Đang giao đấu');
-        requireRule(!g?.owed, 'Đang ghi kết quả, xin chờ');
-        requireRule(!g?.held, 'Đối thủ đang vào sàn');
+        requireRule(!g?.room, 'refusals.fighting');
+        requireRule(!g?.owed, 'refusals.resultPending');
+        requireRule(!g?.held, 'refusals.otherOnTheWay');
       }
       for (const id of q.ids) this.remove(id);
     } else throw Error('Nobody crosses the lake from here');
@@ -193,12 +188,12 @@ export class Arena implements Runtime {
         this.action(g, m.request, m.party);
       } catch (e) {
         if (!(e instanceof RuleError)) throw e;
-        this.tell(g.id, e.message, true);
+        this.tell(g.id, e.said, true);
       }
     }
   }
-  private tell(id: string, message: string, refused?: true) {
-    this.emit({ op: 'notice', id, message, ...(refused && { refused }) });
+  private tell(id: string, said: Said, refused?: true) {
+    this.emit({ op: 'notice', id, ...spoken(said), ...(refused && { refused }) });
   }
   private release(ticket: string) {
     this.booked.delete(ticket);
@@ -221,7 +216,7 @@ export class Arena implements Runtime {
     if (a && this.fits(a, b, true)) return this.start([a, b], pact.arms, pact.even);
     for (const g of pair) {
       if (!g) continue;
-      this.tell(g.id, voided);
+      this.tell(g.id, say('tidings.matchOff'));
       this.home(g);
     }
   }
@@ -302,7 +297,7 @@ export class Arena implements Runtime {
       this.emit({ op: 'command', id, request: d, owner: g.owner, hall: { dock: [], near, close: [], about: [id, ...near] } });
       return;
     }
-    requireRule(arg.startsWith('vs:'), 'Rời Võ Đài trước');
+    requireRule(arg.startsWith('vs:'), 'refusals.leaveArena');
     this.stirred = true;
     if (arg === 'vs:leave') {
       if (g.room) this.quit(g);
@@ -316,44 +311,45 @@ export class Arena implements Runtime {
     if (arg === 'vs:decline') return this.asking.clear(id);
     if (arg.startsWith('vs:set:')) return this.dress(g, arg.slice(7));
     if (arg === 'vs:wide:yes' || arg === 'vs:wide:no') {
-      requireRule(this.queue.answer(id, arg.endsWith('yes')), 'Lời mời đã hết');
+      requireRule(this.queue.answer(id, arg.endsWith('yes')), 'refusals.offerOver');
       return;
     }
-    requireRule(!g.room, 'Đang giao đấu');
-    requireRule(!g.held, 'Đối thủ đang vào sàn');
+    requireRule(!g.room, 'refusals.fighting');
+    requireRule(!g.held, 'refusals.otherOnTheWay');
     // Whoever still rests from the last match can look for the next one, and is not brought into it before that is over.
-    requireRule(mayFight(g.hero, Date.now(), 'arena'), 'Cần tài khoản đã liên kết, không trong lúc trao đổi');
+    requireRule(mayFight(g.hero, Date.now(), 'arena'), 'refusals.matchNeeds');
     // Whoever looks for another match in here is not taken out of it any more.
     g.visiting = false;
     if (arg.startsWith('vs:shade:')) return this.challengeShadow(g, arg);
     const { what, who, even, arms } = parseOrder(arg);
-    requireRule(what !== 'war' && what !== 'sub', 'Tập hợp tại Bến Đèn');
+    requireRule(what !== 'war' && what !== 'sub', 'refusals.gatherAtDock');
     if (what === 'open') {
       this.asking.clear(id);
       this.queue.seek(id, { arms, even, party }, this.t);
       return;
     }
-    requireRule(this.free(g), 'Cần hết bảo hộ sau trận trước');
-    requireRule(!who || !party.includes(who), 'Cùng tổ không thể tỉ thí · Rời nhóm trước');
-    const other = who ? this.guests.get(who) : undefined;
-    requireRule(this.fits(g, other, what === 'accept'), 'Không thể giao đấu với người này');
-    if (what === 'accept') {
+      requireRule(this.free(g), 'refusals.stillRests');
+      requireRule(!who || !party.includes(who), 'refusals.duelParty');
+      const other = who ? this.guests.get(who) : undefined,
+        agreed = what === 'accept' || this.asking.crossed(id, who, even, this.t);
+      requireRule(this.fits(g, other, agreed), 'refusals.duelOther');
+      if (agreed) {
       const offer = this.asking.accept(id, other.id, this.t);
       this.start([other, g], [offer, arms], offer.even);
       return;
     }
     this.asking.invite(id, other.id, arms, even, this.t);
-    this.tell(other.id, g.hero.name + ' mời giao đấu' + (even ? ' · Cân bằng' : ''));
+    this.tell(other.id, say(even ? 'tidings.challengedEven' : 'tidings.challenged', { who: g.hero.name }));
   }
   /** Another set for the round after this pause. The other one does not see it before the round has begun. */
   private dress({ id, hero, room }: Guest, set: string) {
-    requireRule(room?.resting, 'Chỉ đổi bộ khi nghỉ giữa hiệp');
-    requireRule(/^\d$/.test(set) && +set < presetCount(hero), 'Chưa mở bộ kiếm này');
+    requireRule(room?.resting, 'refusals.setInBreak');
+    requireRule(/^\d$/.test(set) && +set < presetCount(hero), 'refusals.setClosed');
     room.dress(id, +set);
   }
   private start([a, b]: [Guest, Guest], arms: [Arms, Arms], even: boolean, waits?: [Wait, Wait]) {
     const shadows = [a, b].filter((g) => g.room).length;
-    requireRule(this.taken - shadows < this.boot.limit, full);
+    requireRule(this.taken - shadows < this.boot.limit, 'refusals.arenasFull');
     for (const g of [a, b]) this.quit(g);
     this.open([this.contestant(a, arms[0]), this.contestant(b, arms[1])], { ...(even && { even }), ...(waits && { waits }) });
     for (const g of [a, b]) {
@@ -384,13 +380,13 @@ export class Arena implements Runtime {
   }
   private challengeShadow(g: Guest, arg: string) {
     const m = shadeOrder.exec(arg);
-    requireRule(m, 'Chọn họ kiếm');
-    requireRule(!g.owed, 'Đang ghi kết quả, xin chờ');
-    requireRule(this.taken < this.boot.limit, full);
-    requireRule(this.spare, shadowed);
+    requireRule(m, 'refusals.chooseArms');
+    requireRule(!g.owed, 'refusals.resultPending');
+    requireRule(this.taken < this.boot.limit, 'refusals.arenasFull');
+    requireRule(this.spare, 'refusals.shadowsFull');
     const wish = { arms: { blade: m[1] as Family, touch: m[3] ? m[3] === 'touch' : undefined }, level: m[2] as Level };
     if (g.shade) return this.fightShadow(g, g.shade, wish);
-    requireRule(this.callShadow(g), 'Đợi vài giây rồi thử lại');
+    requireRule(this.callShadow(g), 'refusals.shadowWaits');
     g.wish = wish;
   }
   /** Whether there is a room for another shadow. Half of them stay for two who want to fight each other. */
@@ -438,10 +434,10 @@ export class Arena implements Runtime {
       // The other one was gone before it began. That costs nobody the time they have waited.
       if (waits && !room.begun && room.quitter !== id) {
         this.queue.resume(id, waits[i]);
-        this.tell(id, 'Đối thủ đã rời đi · Đang tìm tiếp');
+        this.tell(id, say('tidings.otherLeft'));
         continue;
       }
-      this.tell(id, voided);
+      this.tell(id, say('tidings.matchOff'));
       this.home(g);
     }
     if (waits) this.queue.refuse(...room.ids);
@@ -554,7 +550,7 @@ export class Arena implements Runtime {
     if (t % (HZ / 4) || !queue.waits.size) return;
     const asked = queue.offers.size;
     for (const id of queue.sweep(t)) {
-      this.tell(id, 'Đã dừng tìm trận');
+      this.tell(id, say('tidings.seekStopped'));
       this.stirred = true;
     }
     for (const ids of queue.match(t)) {

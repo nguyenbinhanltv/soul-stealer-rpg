@@ -10,6 +10,8 @@ import { eraseDays } from '../../src/world/rules';
 import { origin } from '../../src/world/shore';
 import { add } from '../../src/world/workshop';
 import { isolated } from './isolated';
+import { say } from '../../src/world/say';
+import { spoken } from './spoken';
 
 const day = 86400000;
 it('takes a name out of an answer only where the order says it stands', () => {
@@ -107,16 +109,17 @@ it('names what others still wait for', () => {
   const data = (over: object) => ({ ...newHall(), ...over }) as HallData;
   const guild = (owner: string, ...ids: string[]) => ({ guilds: [{ owner, members: ids.map((id) => ({ id })) }] });
   const market = (over: object) => ({ exchange: { ...emptyMarket(), ...over } });
-  expect(ties(data({}), 'a', true)).toBe('');
-  expect(ties(data(guild('b', 'b', 'a')), 'a', true)).toMatch(/^Rời bang/);
-  expect(ties(data(guild('a', 'b', 'a')), 'a', true)).toMatch(/^Trao chức/);
-  expect(ties(data(guild('a', 'a')), 'a', true)).toMatch(/^Giải tán/);
-  expect(ties(data(market({ sales: [{ seller: { id: 'a' } }] })), 'a', true)).toMatch(/^Chợ còn giữ/);
-  expect(ties(data(market({ sales: [{ seller: { id: 'b' }, leader: 'a' }] })), 'a', true)).toMatch(/^Chợ còn giữ/);
-  expect(ties(data(market({ deals: [{ members: [{ id: 'b' }, { id: 'a' }] }] })), 'a', true)).toMatch(/^Khép lượt/);
+  const tied = (...at: Parameters<typeof ties>) => ties(...at) && spoken(say(ties(...at)!));
+  expect(tied(data({}), 'a', true)).toBeUndefined();
+  expect(tied(data(guild('b', 'b', 'a')), 'a', true)).toMatch(/^Rời bang/);
+  expect(tied(data(guild('a', 'b', 'a')), 'a', true)).toMatch(/^Trao chức/);
+  expect(tied(data(guild('a', 'a')), 'a', true)).toMatch(/^Giải tán/);
+  expect(tied(data(market({ sales: [{ seller: { id: 'a' } }] })), 'a', true)).toMatch(/^Chợ còn giữ/);
+  expect(tied(data(market({ sales: [{ seller: { id: 'b' }, leader: 'a' }] })), 'a', true)).toMatch(/^Chợ còn giữ/);
+  expect(tied(data(market({ deals: [{ members: [{ id: 'b' }, { id: 'a' }] }] })), 'a', true)).toMatch(/^Khép lượt/);
   // Nobody can leave a guild while guilds are closed, so it is no reason to keep them.
-  expect(ties(data(guild('a', 'b', 'a')), 'a', false)).toBe('');
-  expect(ties(data({ ...guild('b', 'b'), ...market({ sales: [{ seller: { id: 'b' } }] }) }), 'a', true)).toBe('');
+  expect(tied(data(guild('a', 'b', 'a')), 'a', false)).toBeUndefined();
+  expect(tied(data({ ...guild('b', 'b'), ...market({ sales: [{ seller: { id: 'b' } }] }) }), 'a', true)).toBeUndefined();
 });
 it('asks Google only for what Google knows, and lets it be tried on this computer', async () => {
   const oidc = await import('openid-client');
@@ -276,6 +279,7 @@ it.skipIf(!process.env.WORLD_TEST_DB)(
       expect(left[0]).toMatchObject({ hero: { name: gone, xp: 0, version }, erase_at: null, recovery_key: null });
       expect((await db.query('SELECT kind,device FROM world_access WHERE owner=$1', [a.id])).rows).toEqual([
         { kind: 'erased', device: null },
+        { kind: 'forgotten', device: null },
       ]);
       const { rows: receipts } = await db.query('SELECT source,message,inventory FROM world_receipt WHERE character_id=$1', [a.id]);
       expect(receipts.length).toBeGreaterThan(0);

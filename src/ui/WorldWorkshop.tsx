@@ -1,5 +1,6 @@
 import { callingOf, craftsmen } from '../world/callings';
-import { voiceOf } from '../world/voice';
+import type { Word } from '../world/say';
+import { useWords, whyNot } from './words';
 import { Fragment, useEffect, useState } from 'react';
 import {
   canTry,
@@ -79,7 +80,7 @@ export function WorldWorkshop({
 }: AdventureProps & { jobsFirst?: boolean }) {
   const t = useT('world');
   const b = h.journey!.bench!,
-    v = voiceOf(h),
+    v = useWords(h),
     /** Whether every change is shown on the card first. */
     carded = frame.areaPreview || enabled(h, 'relics');
   const model = (it: Item) =>
@@ -132,8 +133,8 @@ export function WorldWorkshop({
   if (offer && offer.rev === h.version && usable) {
     const copy = structuredClone(h),
       next = copy.journey!.bench!;
-    let result = '',
-      error = '',
+    let result: Word = '',
+      error: Word = '',
       trial: Hero | undefined;
     try {
       result = work(copy, here, offer.cmd, now);
@@ -141,7 +142,7 @@ export function WorldWorkshop({
       const arrived = enabled(h, 'relics') && next.items.find((x) => !b.items.some((y) => y.id === x.id));
       if (arrived) work((trial = structuredClone(copy)), here, 'equip:' + arrived.id + ':' + arrived.revision, now);
     } catch (e) {
-      error = (e as Error).message;
+      error = whyNot(e);
     }
     const changes = names.filter((k) => total(b, k) !== total(next, k));
     const piece = /^decor:(\w+)/.exec(offer.cmd)?.[1] as Decor | undefined;
@@ -164,7 +165,7 @@ export function WorldWorkshop({
               <>
                 <p>Trước · {describe(h)}</p>
                 <p>Sau · {describe(copy)}</p>
-                {hasStature(h) && !!losses(h, copy).length && <p className="world-alert">Mất {v(losses(h, copy).join(' · '))}</p>}
+                {hasStature(h) && !!losses(h, copy).length && <p className="world-alert">Mất {losses(h, copy).join(' · ')}</p>}
               </>
             )}
             {offer.cmd.endsWith(':wide') && wideNote}
@@ -276,7 +277,7 @@ export function WorldWorkshop({
                     +{q.n} · {q.crystals} tinh thạch, {figure(q.ash)} tro, {q.blanks} phôi
                   </p>
                   {q.missing.length ? (
-                    <p className="world-unmet">{q.missing.join(' · ')}</p>
+                    <p className="world-unmet">{v(q.missing)}</p>
                   ) : (
                     usable && offerFor('raise:' + id, 'Cường hóa +' + q.n)
                   )}

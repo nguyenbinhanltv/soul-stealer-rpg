@@ -41,6 +41,7 @@ import { WorldStore, initial } from '../../server/world/store';
 import { isolated } from './isolated';
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
+import { spoken } from './spoken';
 const forge = { ...places.forge, area: 'shore' as const };
 function seed(h: Hero, xp = 73200) {
   h.xp = xp;
@@ -413,7 +414,7 @@ it('has no chain of purchases, crafting, orders and melting that ends with more 
 it('pays an order of practice with skill, once', () => {
   const { b, run } = setup();
   add(b, 'ore', 4, false);
-  expect(run('order:1:0')).toContain('+3 công');
+  expect(spoken(run('order:1:0'))).toContain('+3 công');
   expect(b.skill).toEqual([0, 3, 0]);
   expect(() => run('order:1:0')).toThrow('Đã giao đơn này');
   expect(() => run('order:1:1')).toThrow();
@@ -508,12 +509,12 @@ it('cuts nothing where the guide finds no way, and nothing more is refused than 
   expect(() => gather(6, at(ferry.x, ferry.z, false, true))).toThrow('Đến gần điểm thu hoạch');
   // It has closed under his feet, and the next step puts him on one bank or the other.
   expect(() => gather(8, at(ice.x, -16, true, false))).toThrow(none);
-  expect(gather(8, at(ice.x, -16, true, true))).toContain('+1 Đốt trúc');
+  expect(spoken(gather(8, at(ice.x, -16, true, true)))).toContain('+1 Đốt trúc');
   // Both banks of a pass, its open edge, and every point at its own mark in either season.
-  for (const z of [-9, -21]) expect(gather(9, at(lakePlaces.crossing.x, z, true, false))).toContain('+1');
-  expect(gather(9, at(lakePlaces.crossing.x + 4.9, -13, false, true))).toContain('+1');
-  expect(gather(6, at(shrine.x, shrine.z, true, false))).toContain('+1');
-  expect(gather(8, at(ice.x, ice.z, true, false))).toContain('+1');
+  for (const z of [-9, -21]) expect(spoken(gather(9, at(lakePlaces.crossing.x, z, true, false)))).toContain('+1');
+  expect(spoken(gather(9, at(lakePlaces.crossing.x + 4.9, -13, false, true)))).toContain('+1');
+  expect(spoken(gather(6, at(shrine.x, shrine.z, true, false)))).toContain('+1');
+  expect(spoken(gather(8, at(ice.x, ice.z, true, false)))).toContain('+1');
   // The region tells the state of the pass with every command.
   const events: RegionEvent[] = [];
   const region = new Region({ area: 'lake', saved: null, limit: 2 }, (e) => events.push(e));
@@ -562,7 +563,7 @@ it('keeps the pin of a job and marks its points on the map with the time left', 
     return [...map.matchAll(flag)].map((m) => m.slice(1));
   };
   expect(flags()).toEqual([]);
-  expect(run('pin:0')).toBe('Đã ghim Tiều phu');
+  expect(spoken(run('pin:0'))).toBe('Đã ghim Tiều phu');
   expect(JSON.parse(JSON.stringify(h)).journey.bench.pin).toBe(0);
   b.due[1] = Date.now() + 90500;
   expect(flags()).toEqual([
@@ -588,7 +589,7 @@ it('keeps the pin of a job and marks its points on the map with the time left', 
   expect(page()).toContain('Nghề đã ghim');
   for (const bad of ['pin:3', 'pin:', 'pin:-1', 'pin:0:1']) expect(() => run(bad), bad).toThrow();
   expect(b.pin).toBe(2);
-  expect(run('pin:off')).toBe('Đã bỏ ghim nghề');
+  expect(spoken(run('pin:off'))).toBe('Đã bỏ ghim nghề');
   expect(flags()).toEqual([]);
   expect(page()).not.toContain('data-job');
 });
@@ -600,16 +601,16 @@ it('uses one piece to set it up, a bound one first, and puts it away and out aga
     add(b, kind, 1, true);
     expect(() => run('decor:' + kind + ':0')).toThrow('Chưa bày món này');
     const strength = resolveHero(h);
-    expect(run('decor:' + kind + ':1')).toContain('−1 món khóa');
+    expect(spoken(run('decor:' + kind + ':1'))).toContain('−1 món khóa');
     expect([lot(b, kind), b.decor]).toEqual([{ free: 2, bound: 0 }, { [kind]: 1 }]);
     expect(() => run('decor:' + kind + ':1')).toThrow('Món này đang bày');
     // Anywhere, not at the forge alone, and with no piece left.
     b.supply[kind] = { free: 0, bound: 0 };
     const away = { ...places.grove, area: 'shore' as const };
-    expect(journeyCommand(h, away, 'shop:decor:' + kind + ':0', 1)).toContain('Đã cất đi');
+    expect(spoken(journeyCommand(h, away, 'shop:decor:' + kind + ':0', 1))).toContain('Đã cất đi');
     expect(b.decor).toEqual({ [kind]: 0 });
     expect(() => journeyCommand(h, away, 'shop:decor:' + kind + ':0', 1)).toThrow('Món này đã cất');
-    expect(journeyCommand(h, away, 'shop:decor:' + kind + ':1', 1)).toContain('Đã bày lại');
+    expect(spoken(journeyCommand(h, away, 'shop:decor:' + kind + ':1', 1))).toContain('Đã bày lại');
     expect([lot(b, kind), b.decor]).toEqual([{ free: 0, bound: 0 }, { [kind]: 1 }]);
     expect(resolveHero(h)).toEqual(strength);
   }
@@ -641,7 +642,7 @@ it('gives the mould the answer of chapter V stands for, sells the other, and cha
     h.ash = patternPrice - 1;
     expect(() => run('mould')).toThrow('Thiếu 1 tro');
     h.ash = patternPrice;
-    expect(run('mould')).toContain('−120 tro');
+    expect(spoken(run('mould'))).toContain('−120 tro');
     expect(() => run('mould')).toThrow('Đã học cả hai khuôn');
     expect([h.ash, knownPatterns(h), b.pattern]).toEqual([0, [1, 2], first]);
     run('pattern:' + other);

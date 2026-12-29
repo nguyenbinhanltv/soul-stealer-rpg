@@ -11,6 +11,7 @@ import { Challenges } from './challenges';
 import type { Interest } from './interest';
 import { parseOrder, referee, type Arms } from './referee';
 import { Spar, type Entrant } from './spar';
+import { type Said, say } from '../../src/world/say';
 type Seat = { p: Fighter; parked?: Fighter; interest: Interest; frozen: string };
 /** A substitute who stands ready at the dock. */
 type Bench = Arms & { match: Spar; side: Side };
@@ -25,7 +26,7 @@ export class Versus {
   constructor(
     private world: Zone,
     private seats: Map<string, Seat>,
-    private tell: (id: string, note: string) => void,
+    private tell: (id: string, said: Said) => void,
     private busyElsewhere: (id: string) => boolean = () => false,
     /** While the arena is open, two who have agreed at the ring go there and fight in a room of it. */
     private door?: (ids: [string, string], arms: [Arms, Arms], even: boolean) => void,
@@ -150,9 +151,9 @@ export class Versus {
     if (r.aborted || r.result) return this.finish(r);
     this.release(r, id, side);
     for (const mate of [...r.fighters].filter(([, a]) => a.side === side).map(([who]) => who))
-      this.tell(mate, 'Đội thiếu một người · Người thay vào khi nghỉ giữa hiệp');
+      this.tell(mate, say('tidings.warShort'));
     const sub = r.banner!.subs![side]!;
-    if (this.seats.has(sub)) this.tell(sub, 'Đội bạn thiếu người · Mở Tranh đèn để đứng chờ vào thay');
+    if (this.seats.has(sub)) this.tell(sub, say('tidings.warCallsSub'));
   }
   /** The region stops, for a new release or with the feature switched off. Nobody loses or wins by that. */
   close() {
@@ -174,25 +175,25 @@ export class Versus {
       const side = duel?.fighters.get(id)?.side,
         next = duel?.resting && this.ready(duel, side!);
       const done = next && this.relieve(duel!, side!, next, id);
-      requireRule(done, 'Chỉ nhường chỗ khi nghỉ giữa hiệp và có người chờ thay');
+      requireRule(done, 'refusals.placeInBreak');
       return;
     }
-    requireRule(!duel, 'Đang giao đấu');
+    requireRule(!duel, 'refusals.fighting');
     const t = this.world.t,
       waits = arg.startsWith('vs:sub:'),
       war = waits || arg.startsWith('vs:war:');
     requireRule(
       this.free(id, war),
-      war ? 'Tập hợp tại Bến Đèn' : 'Cần tài khoản đã liên kết, ở trong bãi, xuống thú và hết bảo hộ',
+      war ? 'refusals.gatherAtDock' : 'refusals.ringNeeds',
     );
     const { what, who, even, arms } = parseOrder(arg),
       p = this.seats.get(id)!.p;
     if (waits) {
       const [match, side] = this.reserve(id) ?? [];
-      requireRule(match && match.z.t < match.pause!.until, 'Trận chưa mở hoặc đã qua giờ thay người');
+      requireRule(match && match.z.t < match.pause!.until, 'refusals.subTooLate');
       requireRule(
         p.hero.journey!.friends?.guild?.id === match.banner!.guilds[side!] && !this.quarrel(match, id),
-        'Không thể vào trận này',
+        'refusals.matchOther',
       );
       this.clear(id);
       this.bench.set(id, { match, side: side!, ...arms });
@@ -202,7 +203,7 @@ export class Versus {
       const w = p.hero.journey!.record!.banner;
       requireRule(
         w && w.squads.flat().length === 4 && w.confirmed && Date.now() >= w.at && Date.now() < w.at + 90000,
-        'Chờ giờ hẹn và đủ cả hai đội',
+        'refusals.warNotYet',
       );
       const ids = w.squads.flat();
       this.flags.set(id, { key: w.id, until: t + 90 * HZ, ...arms });
@@ -217,7 +218,7 @@ export class Versus {
               h.journey.friends?.guild?.id === w.guilds[k < 2 ? 0 : 1]
             );
           }),
-          'Chưa đủ đội hình',
+          'refusals.teamShort',
         );
         this.start(
           ids,
@@ -245,15 +246,15 @@ export class Versus {
       if (rival) this.pair([id, rival[0]], [arms, rival[1]], key === 'even');
       return;
     }
-    requireRule(!who || !party.includes(who), 'Cùng tổ không thể tỉ thí · Rời nhóm trước');
-    requireRule(who && who !== id && compatible(who, what === 'accept'), 'Không thể giao đấu với người này');
+    requireRule(!who || !party.includes(who), 'refusals.duelParty');
+    requireRule(who && who !== id && compatible(who, what === 'accept'), 'refusals.duelOther');
     if (what === 'accept') {
       const o = this.asking.accept(id, who, t);
       this.pair([who, id], [o, arms], o.even);
     } else {
       this.asking.invite(id, who, arms, even, t);
       this.bench.delete(id);
-      this.tell(who, p.name + ' mời tranh đèn · Mở Đồng hành');
+      this.tell(who, say('tidings.duelAsked', { who: p.name }));
     }
   }
   /** Somebody of the world on the way into a match. */
@@ -279,7 +280,7 @@ export class Versus {
     this.fights.add(match);
     for (const id of ids) this.sit(match, id);
     for (const id of w?.subs ?? [])
-      if (id && this.seats.has(id)) this.tell(id, 'Trận giữ đèn đã mở · Mở Tranh đèn để đứng chờ vào thay');
+      if (id && this.seats.has(id)) this.tell(id, say('tidings.warOpen'));
   }
   /** Takes somebody out of the world and into the match. */
   private sit(match: Spar, id: string) {
@@ -331,10 +332,10 @@ export class Versus {
     if (this.quarrel(r, id) || !r.relieve(this.entrant(id, this.bench.get(id)!), side, out)) return false;
     if (out && !r.fighters.has(out)) {
       this.release(r, out, side);
-      this.tell(out, 'Đã nhường chỗ cho ' + p.name);
+      this.tell(out, say('tidings.placeGiven', { who: p.name }));
     }
     this.sit(r, id);
-    for (const who of r.fighters.keys()) this.tell(who, p.name + ' vào sân');
+    for (const who of r.fighters.keys()) this.tell(who, say('tidings.subEnters', { who: p.name }));
     return true;
   }
   private finish(r: Spar, home = false) {
@@ -343,7 +344,7 @@ export class Versus {
     for (const [id, b] of this.bench) if (b.match === r) this.bench.delete(id);
     for (const [id, { side }] of r.fighters) {
       this.release(r, id, side, home);
-      if (r.aborted) this.tell(id, 'Trận đã hủy · Không tính kết quả');
+      if (r.aborted) this.tell(id, say('tidings.matchOff'));
     }
   }
   /** During the break: an empty place at once, that of somebody without a connection at its very end. */

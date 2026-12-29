@@ -72,6 +72,35 @@ try {
   const sound = (await commands()).map(c => c.value.sound);
   assert.equal(sound[0], 'off');
   assert.notEqual(sound[1], 'off');
+  // The mouse takes over from a gamepad. What it presses waits for the click before the rows are laid out anew.
+  await page.evaluate(() => window.honkiem.device('xbox'));
+  await page.locator('.ui[data-pad]').waitFor();
+  const before = await button('Leaderboard').boundingBox();
+  await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(300);
+  assert.deepEqual(await button('Leaderboard').boundingBox(), before, 'It moves under the mouse');
+  assert.deepEqual((await commands()).map(c => c.action), ['keyboard']);
+  await page.mouse.move(5, 5);
+  await page.mouse.up();
+  await page.locator('.ui:not([data-pad])').waitFor();
+  assert.deepEqual(await commands(), []);
+  // The engine tells of the same press, which must not take the wait away.
+  await page.evaluate(() => window.honkiem.device('xbox'));
+  await page.mouse.down();
+  await page.evaluate(() => window.honkiem.device(null));
+  await page.waitForTimeout(100);
+  assert.equal(await page.locator('.ui[data-pad]').count(), 1, 'It moves under the mouse when the engine speaks');
+  // And whoever goes back to the gamepad before he lets go keeps its layout.
+  await page.evaluate(() => window.honkiem.device('xbox'));
+  await page.mouse.up();
+  await page.waitForTimeout(700);
+  assert.equal(await page.locator('.ui[data-pad]').count(), 1, 'The mouse button takes the gamepad away again');
+  await commands();
+  await page.mouse.down();
+  await page.mouse.up();
+  await page.locator('.ui:not([data-pad])').waitFor();
+  assert.deepEqual((await commands()).map(c => c.action), ['keyboard']);
   await button('Settings').click();
   await compare('settings');
   await key('Escape');

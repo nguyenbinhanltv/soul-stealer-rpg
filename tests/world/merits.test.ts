@@ -20,6 +20,7 @@ import { places } from '../../src/world/shore';
 import { quest } from '../../src/world/route';
 import type { Frame } from '../../src/world/protocol';
 import { isolated } from './isolated';
+import { spoken } from './spoken';
 
 const forge = { ...places.forge, area: 'shore' as const };
 const away = { ...places.shrine, area: 'shore' as const };
@@ -117,7 +118,7 @@ it('counts a goal from the moment it was chosen and pays it once', () => {
   h.mastery.crush++;
   // A finished goal cannot be exchanged for another one, only claimed.
   expect(() => run(h, 'goal:craft', away)).toThrow();
-  expect(run(h, 'claim', away)).toContain(verses[3]);
+  expect(spoken(run(h, 'claim', away))).toContain(verses[3]);
   expect(() => run(h, 'claim', away)).toThrow();
   run(h, 'goal:craft', away);
   h.journey!.bench!.skill[1] += 30;
@@ -151,8 +152,8 @@ it('writes one page for each stretch before Quy Chân, each with a set unlike th
   h.presets[0].pair = ['crush', 'slash'];
   expect(trialState(h)!.done).toBe(0);
   kill(h, trial.kills - 1);
-  expect(loot(h, {})).toMatch(/Ghi trang chặng 1/);
-  expect(loot(h, {})).toBe('');
+  expect(spoken(loot(h, {}))).toMatch(/Ghi trang chặng 1/);
+  expect(spoken(loot(h, {}))).toBe('');
   expect(() => run(h, 'trial:9', away)).toThrow(/lời đề/);
   run(h, 'trial:0', away);
   expect(() => run(h, 'trial:0', away)).toThrow(/đã có trang/);
@@ -206,8 +207,8 @@ it('resets a dare on the wrong blow, ignores automatic hunting and records each 
   expect(merits(h)!.dare).toMatchObject({ count: 59, miss: 20 });
   loot(h, { family: 'crush' });
   expect(merits(h)!.dare).toMatchObject({ count: 0, miss: 0 });
-  for (let i = 0; i < 59; i++) expect(loot(h, { family: 'slash' })).toBe('');
-  expect(loot(h, { family: 'slash' })).toContain(dares[0][0]);
+  for (let i = 0; i < 59; i++) expect(spoken(loot(h, { family: 'slash' }))).toBe('');
+  expect(spoken(loot(h, { family: 'slash' }))).toContain(dares[0][0]);
   expect(merits(h)!.dare).toBeUndefined();
   run(h, 'dare:2', away);
   loot(h, { kind: 'gate' });

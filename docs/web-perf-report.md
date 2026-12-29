@@ -128,6 +128,81 @@ The Tower on high was run three times with the build before and three times with
 - With the flag off 108 pictures of the open world and 72 of the Tower are the same as those of `main` to within 1 of 255 at all three levels.
 - Draw calls of the Tower, flag off → on, 95th percentile, spring, summer, autumn, winter: low 104, 98, 104, 101 → 91, 83, 91, 90, high 150, 140, 142, 143 → 131, 118, 123, 127. In the open world the pass of the lake went from 51 to 42 on low and from 90 to 72 on high.
 
+## Corners and kept shadows of the scenery, December 2026
+
+This too is behind the flag `scenery`, off by default. With it off 33 pictures (the Tower in four seasons, seven places of the open world, three levels) are the same as those of `6d01d93` to within 1 of 255, with as many draw calls and programs. The pictures were taken again once the review was settled and `a929b278` joined. Below, "off" and "on" are the same build with the flag on and only the point in question left out or in, unless a line says otherwise. RTX 3060 Ti, Chromium 161, on a machine that did other work at the same time.
+
+**What came of each point**
+
+| Point | Where | Outcome |
+| --- | --- | --- |
+| Dark in the corners (GTAO) | High, both modes | Kept. Half of the resolution, a quarter from four million pixels on |
+| A second map for the set further out | High, Tower | Kept. The seam at the top of the picture is gone |
+| The same | High, open world | Left out: it changed 0.00% of the picture in ten scenes. The furthest ground one sees is about 16 metres away, and the map around the player reaches 20 |
+| The set in a map that is kept | Medium and low, Tower | Kept, for fewer draws and triangles. No time was gained that could be measured |
+| The same | Medium with a mouse, open world | Left out: 3 of 50 draw calls for 11 MB |
+| The same, beside the dark spots under the figures | Low, and medium on a touch screen, open world | Kept |
+| "Cache static shadows" (`cacheDiorama`) as the rule | Medium and low, Tower, flag off | Left out: no gain. The light goes along with the player, so the copy is soon out of date. It has no effect with the scenery, and the setting is not shown there |
+| The far map as a step of the governor | High | Left out: it costs nothing that could be measured, so nothing is won by giving it up. The corners go first, then samples, mirror and resolution as before |
+
+**Whole frames**, ms, the card made to finish each. The states took turns in one page, 6 to 20 times each, and for each of 60 frames the best of them counts. "Itself" is "off" taken a second time, so a difference below it says nothing.
+
+| | Off | On | Itself |
+| --- | ---: | ---: | ---: |
+| Corners, Tower, 1280 × 720, spring, winter | 6.05, 5.50 | 6.17, 6.05 | 5.47, 5.55 |
+| Corners, open world, 1280 × 720, dock, camp, gate | 5.21, 3.85, 4.30 | 5.61, 4.07, 4.50 | 5.15, 3.99, 4.25 |
+| Corners, Tower, 1920 × 1080 at ratio 2, spring | 12.58 | 13.91 | 12.40 |
+| Corners, open world, 1920 × 1080 at ratio 2, dock, camp | 8.72, 6.36 | 10.08, 7.91 | 8.74, 6.29 |
+| Far map, Tower, high, spring, winter | 6.05, 5.50 | 5.64, 5.64 | 5.47, 5.55 |
+| Kept map, Tower, medium, spring, winter | 6.58, 6.50 | 6.66, 6.41 | 6.65, 6.50 |
+| Kept map, Tower, low, spring, winter | 5.00, 3.73 | 4.93, 3.81 | 4.85, 3.84 |
+| Kept map, open world, low, walk, camp, gate | 3.05, 3.35, 3.99 | 3.18, 3.50, 4.14 | 3.24, 3.42, 4.13 |
+| Kept map, open world, medium on a touch screen, dock, camp, walk | 4.42, 3.60, 4.31 | 4.69, 3.59, 4.07 | 4.51, 3.53, 4.26 |
+
+The first run on medium in the Tower, 8 rounds, had +10.8 and +15.0% with "itself" at +16.2 and +12.3%. The table has the longer one. So the corners cost 0.2 to 0.5 ms in a small window and 1.3 to 1.6 in the largest, and the maps nothing that shows above the noise.
+
+**Draw calls and triangles**, mean of 240 frames of play, and **memory** by the game's own estimate:
+
+| | Draw calls | Thousand triangles | MB |
+| --- | ---: | ---: | ---: |
+| Corners, Tower, high, spring, winter | 117.7 → 120.7, 124.8 → 127.8 | the same | +4, +33 in the largest window |
+| Corners, open world, high, walk, camp, gate | 52.1 → 55.1, 43.1 → 46.4, 49.1 → 51.4 | the same | +4, +33 in the largest window |
+| Far map, Tower, high | the same | the same, up to +185 in a frame that draws it | +5 |
+| Kept map, Tower, medium, spring, winter | 117.6 → 110.7, 124.8 → 117.9 | 1,196 → 987, 1,073 → 908 | +11 |
+| Kept map, Tower, low, spring, winter | 82.9 → 76.1, 89.2 → 82.2 | 769 → 567, 730 → 566 | +5 |
+| Kept map, open world, low, walk, camp, gate | 41 → 41, 35 → 36, 39 → 38.3 | 195 → 196, 153 → 154, 290 → 290 | +5 |
+| "Cache static shadows", flag off, Tower, medium, low | 136.6 → 135.9, 95.9 → 95.4 | 1,451 → 1,396, 1,002 → 947 | |
+
+- The Tower with the whole flag, off → on: 82 → 94 MB on low at 844 × 390, 95 → 107 at 1280 × 720, 168 → 184 on medium at 1440 × 900 with ratio 2, 152 → 167 on high at 1280 × 720 and 351 → 385 in the largest window.
+- `world-memory.mjs` with the flag on: low 75, 88, 96 and 113 MB, medium 190, 236 and 239, high 226, 308, 337 and **443 of 450** in the largest window. That is little room. In fixed scenes a walk past all camps and places added 2 MB to what the dock holds. The 11 MB said further down for such a walk in the real game were not measured again. If they still hold, that window would go some 4 MB over, which is a warning and stops nobody.
+- `budgets.mjs` with the flag on, before → after this step: 111.3 → 114.3 draw calls on high and 81.6 → 74.5 on low, 1.101 → 1.101 million triangles and 671 → 469 thousand, 110 → 115 and 89 → 94 MB, 142 → 145 and 142 → 142 programs. After going through all levels in a fight there are 147 of the 156 allowed.
+
+**Long runs**, flag on. `world-profile.mjs`, 300 s at each level, one player: 95th percentile 18.5 ms on high, 18.2 on medium (20 allowed) and 18.2 on low (33.3), with 54, 51 and 42 draw calls of 84, 84 and 55. Four players, 30 s, flag off → on: 17.9 → 17.9, 18.1 → 18.1 and 18.1 → 17.9 ms, 60 → 63, 60 → 58 and 49 → 47 draw calls. That script knows high now. The Tower, a script of its own, four seasons one after the other: 16.8 ms on high in 300 s, 16.8 on medium and 16.7 on low in 200 s each, by the clock of a screen with 60 pictures a second. The 99th was 33.3 ms on high in those 300 s, and 16.8 in 200 s more, as with the flag off. Not one program was added from the first frame to the last. Single long frames, up to seconds, come when that script jumps to another wave or season, with the flag off as well.
+
+**A change of level in a fight**, eleven in a row, in both modes: what is drawn into is each time as large as on a page that began at that level, but for 12 MB in the open world after the first change from low to high, which are gone with the next one. `6d01d93` has the same 12. After the graphics card had taken its context away in the Tower, the kept map was drawn again and the picture came back as it does in `6d01d93`.
+
+**A change of size.** The review found that each one left the framebuffer behind with which the corners copy the depth, and the depth and the light of the old size with it, which the game's own estimate does not see. It is deleted now. The memory of the browser's process for the graphics card, on high at 1920 × 1080 with ratio 2, before and after 24 changes between the whole resolution and nine tenths of it: 775 → 1,627 MB in the Tower and 675 → 2,564 in the open world without the repair, 690 → 506 and 596 → 742 with it, 641 → 491 and 515 → 722 with the flag off. A window of 1280 × 720 whose edge was dragged there and back twice went from 307 to 340 MB. In both modes the picture after five changes is the one from before.
+
+**The governor on a slow card.** The review also found that it took a lower resolution for useless once it had given up the corners first, went back to the whole of it and stayed there for a minute. It goes on measuring now until something else is given up. A card that needs 60 ms for the whole picture and 24 at six tenths, in a fight of 75 s: 62 s at the whole resolution before, 2 s now. Over 495 kinds of cards the resolution came back in 350 before and in none now, as without the scenery.
+
+**Warnings.** The same moments without and with this step, 14 for each season, level and mode, all of them measured and one of each looked at. Measured as above, on high a warning stands out as much or more (up to +2.7), on medium and low the same. The most lost anywhere is 0.5, at the rim, in the Tower on low in spring (36.8 → 36.3). No dark rim showed around a running figure at four times its size.
+
+**While the camera moves** by 1 to 5 pixels, the floor changes by 1.2 of 255 with the corners and 1.12 without, figures by 2.5 and 2.0, bamboo by 1.95 and 1.1. Bamboo was at 3.3 at first: leaves too thin to have a surface are spared now.
+
+**The lake on low**, left open by the two steps before: it is **not within 5%** of the flag off. 24 rounds, two pages of each: 1.74 and 1.80 ms off, 1.90 and 1.91 on (+7.7%), and a second run on a busier card had +16.1%, with 9.5% between two pages of the same kind. On the crossing it is +3.9%. That is 0.15 ms of the 33.3 allowed. By the clock of the card the lake took 0.27 ms off, 0.32 with the steps before this one and 0.34 with it. The rest is spread over the numbers that the materials hand to the shaders, with no single place to save it.
+
+**Building the set**, low, off → on, median of 6 with the profiler running:
+
+| | Off | On | Where the difference goes |
+| --- | ---: | ---: | --- |
+| Tower: all of the set, once, behind the loading screen | 64 ms | 282 ms | 137 plants, 62 trees, 33 the stage |
+| Tower: from opening the page until it is ready | 2,991 ms | 2,954 ms | |
+| Tower: longest of the first 90 frames of a run | 9 ms | 11 ms | |
+| Open world: a new set for the shore | 137 ms | 323 ms | 75 the shade of bodies (people 29, finery 15, works 10, keepsakes 7), 50 trees and rocks, 22 putting copies together |
+| Open world: longest frame on coming back to the shore | 460 ms | 646 ms | |
+
+So nobody notices it at the start of a run in the Tower. On the way from one area of the open world to the other the picture already stands still for about half a second, and with the flag for 0.2 s more, with nothing to cover it. The shade of the people and the finery is reckoned anew each time although it never changes, so that is the first place to look.
+
 ## Room for more picture, December 2026
 
 What stands still in the open world is now drawn by kind: all that has the same shape and the same material is one draw, however much of it is in view (`src/render/shore/copies.ts`). The rows are written again only when other pieces come into view. Triangles stay within 3.3% of what they were in every scene, and in most of them they are the same.
@@ -219,6 +294,29 @@ In the real game (`world-profile.mjs --participants 4`, 30 s) the gate draws 50 
 The great sword brings 12 MB of pictures when it is first called. On low that is all the room there is at 844 × 390, and more than there is in a larger window.
 
 **The Tower** did not change: four seasons and a fight with the sword wheel, Nhất Thiểm and Vạn Kiếm, where no pixel is off by more than 1 of 255.
+
+## The stage of the arena, December 2026
+
+Before, a match was held on the open ice of the lake with a line around it. A fixed match of a swordsman and a fist, 25 moments of it, each drawn three times: as it is, without the warnings, and without the fighters. What stands out is the distance of its colour from the ground right beside it (CIE Lab), as it was measured for the light of the scenery. The number in brackets is the least of the 25. RTX 3060 Ti, without → with the stage.
+
+| | High, 1280 × 720 | Low, 844 × 390 |
+| --- | ---: | ---: |
+| Warnings | 55.5 (29.2) → 57.5 (28.9) | 58.4 (31.1) → 57.6 (29.9) |
+| Fighters | 12.7 (8.0) → 15.9 (13.0) | 19.3 (14.1) → 20.9 (16.9) |
+| Of a fighter hardly to be told from the ground (less than 8) | 31.3 → 12.4% | 23.7 → 10.1% |
+| Rings under their feet | 36.9 (25.9) → 36.0 (26.1) | 35.7 (26.3) → 34.4 (26.4) |
+| With the flag `scenery`: warnings | 43.6 (19.0) → 56.8 (28.6) | 45.2 (17.8) → 57.1 (29.6) |
+| With the flag `scenery`: fighters | 23.4 (20.7) → 16.5 (13.5) | 25.2 (23.0) → 22.1 (19.2) |
+
+With `scenery` the ice was so bright (lightness 45 against 27) that dark clothes stood out better on it and warnings worse. The haze did more than the light, as it was measured while the stone still ended 0.9 metres inside the border: at the density of the lake (0.024) the fighters came to 12.9, at 0.016 to 15.8 and at 0.010, which it is, to 17.5. A moon twice as strong over stone half as light changed them by less than 1.5.
+
+| Draw calls of a match, most of six places | Low | Medium | High |
+| --- | ---: | ---: | ---: |
+| 844 × 390 | 36 | 55 | 66 |
+| 1280 × 720 | | 66 | 66 |
+| Budget for two (`world-budget.mjs`) | 57 | 88 | 88 |
+
+Graphics memory after 200 frames of that match, without → with the stage: 55 → 35 MB on low at 844 × 390, 164 → 146 on medium at 1440 × 900, 178 → 161 on high at 1280 × 720. The stage needs none of the pictures of the lake.
 
 ## Second roadmap measurements
 

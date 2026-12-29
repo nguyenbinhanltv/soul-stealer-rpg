@@ -22,6 +22,7 @@ import { goods, type Good } from '../../src/world/market';
 import { deposits, stock, syncBench, techniques } from '../../src/world/workshop';
 import { marks, places } from '../../src/world/shore';
 import { isolated } from './isolated';
+import { type Said, type Word, detailOf, say, textOf } from '../../src/world/say';
 
 const kinds: Kind[] = [...goods, 'stone', 'piece'];
 const forge = { ...places.forge, area: 'shore' as const };
@@ -45,15 +46,18 @@ function stockOf(h: Hero) {
   return { ...chest, stone: -b.spent, piece: pieces } as Record<Kind, number>;
 }
 /** What an order really changed, beside what the second book expects of it. */
-function both(h: Hero, source: string, command: string, act: () => string) {
+function both(h: Hero, source: string, command: string, act: () => Said) {
   const old = structuredClone(h),
     was = stockOf(h),
     ash = h.ash,
-    message = act(),
+    note = act(),
+    message = textOf(note),
     now = stockOf(h);
   const change = Object.fromEntries(kinds.filter((k) => now[k] !== was[k]).map((k) => [k, now[k] - was[k]]));
   const want = flow(source, command, message, 'me', old.journey?.bench);
   expect(want, command + ' · ' + message).toEqual({ goods: change, ash: h.ash - ash });
+  // Its data tells the same without a word of the sentence.
+  expect(flow(source, command, '', 'me', old.journey?.bench, false, detailOf(note)), command).toEqual(want);
   return want;
 }
 
@@ -117,7 +121,7 @@ it('knows every other price in ash and every reward, and takes an unknown use fo
     if (['sun', 'mist', 'coal', 'pearl'].includes(id)) expect(both(h, 'cmd/y', command, buy).ash).toBe(0);
   }
   const waker = smith();
-  expect(both(waker, 'cmd/x', 'shrine', () => mutation('shrine', 'Đã lưu bia hồi sinh')(waker)).ash).toBe(0);
+  expect(both(waker, 'cmd/x', 'shrine', () => mutation('shrine', say('tidings.tabletKept'))(waker)).ash).toBe(0);
   for (let n = 0; n < 12; n++) {
     const h = smith();
     h.journey!.heritage!.lamps = n;
@@ -233,7 +237,7 @@ async function fighter(current: Db[0], pg: Db[2], name: string) {
     { id } = await current().lookup(token),
     device = randomUUID();
   const read = async () => (await current().lookup(token)).hero;
-  const order = async (cmd: string, act: (h: Hero) => string) =>
+  const order = async (cmd: string, act: (h: Hero) => Word) =>
     current().command(id, randomUUID(), cmd, (await read()).version, act);
   await order('seed', (h) => {
     h.linked = true;

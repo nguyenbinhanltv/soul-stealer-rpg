@@ -7,6 +7,7 @@ import { places } from '../../src/world/shore';
 import { shelvedBy, usedBy } from '../../src/world/workshop';
 import { equip } from '../../src/world/zone';
 import { player } from '../../src/world/hits';
+import { spoken } from './spoken';
 
 // What a realm is worth is measured in stature.test.ts. Here only the calling changes a number.
 const day = 24 * 60 * 60 * 1000,
@@ -46,11 +47,10 @@ it('opens the callings only at the stele, and none that it does not know', () =>
     expect(() => journeyCommand(h, stele, 'class:' + to, 0)).toThrow();
   expect(() => journeyCommand(h, { ...places.gate, area: 'shore' }, 'class:fist', 0)).toThrow('Đến bia đá');
   expect(h).toEqual(before);
-  expect(journeyCommand(h, stele, 'class:fist', 0)).toBe('Đã đổi lớp · Võ phu');
-  expect(journeyCommand(veteran(), stele, 'class:seal', 0)).toBe('Đã đổi lớp · Trận sư');
-  // Every receipt says it as the first ones did. The page puts today's name in its place.
+  expect(spoken(journeyCommand(h, stele, 'class:fist', 0))).toBe('Đã đổi lớp · Võ phu');
+  expect(spoken(journeyCommand(veteran(), stele, 'class:seal', 0))).toBe('Đã đổi lớp · Trận sư');
   h.turned = undefined;
-  expect(journeyCommand(h, stele, 'class:sword', 0)).toBe('Đã đổi lớp · Kiếm tu');
+  expect(spoken(journeyCommand(h, stele, 'class:sword', 0))).toBe('Đã đổi lớp · Kiếm Sĩ');
 });
 
 it('keeps the sets and the skill of each calling apart and gives them back whole', () => {
@@ -102,14 +102,14 @@ it('melts no piece that another calling wears, however long ago it was put on', 
   shop('equip', 'mist');
   expect([usedBy(b, 'r1'), shelvedBy(h, 'r1')]).toEqual([[], ['sword']]);
   expect(() => shop('melt', 'r1')).toThrow('Lớp khác còn đeo món này');
-  expect([shelvedBy(h, 'r2'), shop('melt', 'r2')]).toEqual([[], 'Tháo Nhật kiếm · +1 phôi khóa']);
+  expect([shelvedBy(h, 'r2'), spoken(shop('melt', 'r2'))]).toEqual([[], 'Tháo Nhật kiếm · +1 phôi khóa']);
   turn('seal');
   expect(() => shop('melt', 'r1')).toThrow('Lớp khác còn đeo món này');
   turn('sword');
   expect(b.refs[0].weapon).toEqual({ id: 'r1', line: 0 });
   // Put away by the only one who had it on, it can go.
   shop('equip', 'sun');
-  expect([shelvedBy(h, 'r1'), shop('melt', 'r1')]).toEqual([[], 'Tháo Nhật kiếm · +1 phôi khóa']);
+  expect([shelvedBy(h, 'r1'), spoken(shop('melt', 'r1'))]).toEqual([[], 'Tháo Nhật kiếm · +1 phôi khóa']);
 });
 
 it('gives each calling its own health and poise, on top of the same gear', () => {

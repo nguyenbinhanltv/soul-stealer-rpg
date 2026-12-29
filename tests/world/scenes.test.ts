@@ -11,6 +11,8 @@ import { Region, type RegionEvent } from '../../server/world/region';
 import { initial } from '../../server/world/store';
 import type { Mob } from '../../src/world/zone';
 import { isolated } from './isolated';
+import { spoken } from './spoken';
+import { textOf } from '../../src/world/say';
 
 /** Before there was a choice everybody learnt all three arts. How each calling learns its own is in scene-callings. */
 const plain = features.filter((f) => f !== 'classes');
@@ -37,7 +39,7 @@ function play(s: Scene, how: (s: Scene) => Keys | undefined | void, seconds = 40
     s.p.input = { ...neutral(), ...how(s) };
     s.p.lastInput = s.z.t;
     solved = s.advance();
-    told.push(...s.told.splice(0));
+    told.push(...s.told.splice(0).map(textOf));
     s.z.events.length = 0;
   }
   return { solved, told };
@@ -154,7 +156,7 @@ it.each(blows)('is done beside the ferryman as well · %s %i', (art, step) => {
   const struck = !(art === 'breath' && (step === 2 || step === 3)) && !(art === 'body' && step === 2);
   expect(meant > 0).toBe(struck);
   expect(s.shown(true)).toMatchObject({ art, step });
-  expect(s.parting).toContain('Người lái đò · ');
+  expect(textOf(s.parting!)).toContain('Người lái đò · ');
 });
 
 const still = () => ({});
@@ -336,9 +338,9 @@ it('parks the swordsman, lends a set and saves the lesson once, without touching
   expect([own.x, own.z, own.hp]).toEqual([places.dummy.x, places.dummy.z, 77]);
   expect(hero).toEqual(before);
   // A receipt that is written twice, or late, counts once.
-  expect(applyShown(hero, shown[0])).toBe('Tá Lực · 1/3');
+  expect(spoken(applyShown(hero, shown[0]))).toBe('Tá Lực · 1/3');
   expect(wantsShown(hero, shown[0])).toBe(false);
-  expect(applyShown(hero, shown[0])).toBe('');
+  expect(spoken(applyShown(hero, shown[0]))).toBe('');
   expect(hero.journey!.arts!.lessons).toEqual({ body: 1, breath: 0, ward: 0 });
   // Learnt already, it can be played again and writes nothing.
   w.act('study:art:body:0');
@@ -404,21 +406,21 @@ it('keeps the best walk of each art: home before the time, and the last one as l
   const walk = (ticks: number, home: boolean, art: Art | 'none' = 'none') => {
     const step = art === 'ward' && home ? 1 : undefined,
       s = { id: 'a', attempt: 'x' + ticks, art, step, walk: { ticks, hits: 1, home } };
-    return wantsShown(h, s) && applyShown(h, s);
+    return wantsShown(h, s) ? applyShown(h, s) : undefined;
   };
-  expect(walk(600, false)).toBe('Đèn tắt giữa đường · 10.0 giây · Trúng 1 lần');
+  expect(spoken(walk(600, false))).toBe('Đèn tắt giữa đường · 10.0 giây · Trúng 1 lần');
   expect(walk(300, false)).toBeTruthy();
   expect(b.lanterns).toEqual({ none: { ticks: 300, hits: 1, home: false } });
-  expect(walk(900, true)).toBe('Đèn tới nơi · 15.0 giây · Trúng 1 lần');
-  expect(walk(1000, true)).toBe(false);
-  expect(walk(100, false)).toBe(false);
+  expect(spoken(walk(900, true))).toBe('Đèn tới nơi · 15.0 giây · Trúng 1 lần');
+  expect(walk(1000, true)).toBeUndefined();
+  expect(walk(100, false)).toBeUndefined();
   expect(walk(800, true)).toBeTruthy();
   expect(b.lanterns!.none).toEqual({ ticks: 800, hits: 1, home: true });
   // For the ward it is the second lesson, once the first one is known.
   walk(700, true, 'ward');
   expect(b.lessons.ward).toBe(0);
   b.lessons.ward = 1;
-  expect(walk(750, true, 'ward')).toBe(lessonText(b, 'ward') + ' · Đèn tới nơi · 12.5 giây · Trúng 1 lần');
+  expect(spoken(walk(750, true, 'ward'))).toBe(spoken(lessonText(b, 'ward')) + ' · Đèn tới nơi · 12.5 giây · Trúng 1 lần');
   expect(b.lessons.ward).toBe(2);
   expect(b.lanterns!.ward!.ticks).toBe(700);
   expect(JSON.stringify(h)).not.toContain('undefined');

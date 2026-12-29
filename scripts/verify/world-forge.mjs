@@ -83,9 +83,12 @@ try {
         const [, label, value] = /^(Lực chiến|Lực|Tốc|HP tối đa|Tư thế)\s+\S+\s+(\S+) \(/.exec(line) ?? [];
         return label ? [[label, value]] : [];
       });
-    assert.equal(lines.filter((line) => /^(Mất|Không mất gì)/.test(line)).length, 1, 'The card does not say what is lost');
+    const lost = lines.filter((line) => /^(Mất|Không mất gì|Ngoài chi phí thì không mất gì)/.test(line)),
+      { ash } = p.hero;
+    assert.equal(lost.length, 1, 'The card does not say what is lost');
     await btn('Xác nhận').tap();
     await until(() => p.hero.version > version, 'No receipt · ' + p.messages.slice(-2), 6000);
+    assert(!lost[0].startsWith('Không') || p.hero.ash >= ash, 'Nothing is lost, says the card, and he paid ' + (ash - p.hero.ash) + ' ash');
     const now = Object.entries(numbers(p.hero)).map(([label, n]) => [label, exact(n)]);
     assert.deepEqual(
       Object.fromEntries(told),

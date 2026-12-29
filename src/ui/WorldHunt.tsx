@@ -1,4 +1,4 @@
-import { voiceOf } from '../world/voice';
+import { useWords } from './words';
 import { useState } from 'react';
 import { serverNow } from '../net/world';
 import { budget, canHunt, nodeFor, type Gather } from '../world/expedition';
@@ -13,7 +13,7 @@ const campName = (i: number) => marks('shore')['camp' + i].label;
 export function WorldHunt({ hero: h, frame, track, send, open, busy }: AdventureProps) {
   const log = h.journey!.hunt!,
     now = serverNow(),
-    v = voiceOf(h),
+    v = useWords(h),
     b = budget(log, now);
   const [route, choose] = useState(() => log.known.slice(0, 1));
   const [options, set] = useState(['20', '40', '12', '1', '0', 'none', '0']);
@@ -54,7 +54,7 @@ export function WorldHunt({ hero: h, frame, track, send, open, busy }: Adventure
       </p>
       {error ? (
         <>
-          <p className="world-unmet">{error}</p>
+          <p className="world-unmet">{v(error)}</p>
           {(frame.area !== 'shore' || !log.known.length) && <Button onClick={() => open('map')}>Mở bản đồ</Button>}
           {h.linked && !h.journey?.story.choices.length && <Button onClick={() => open('story')}>Theo đuổi chương I</Button>}
         </>

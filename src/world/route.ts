@@ -7,6 +7,7 @@ import { storyPin } from './story';
 import { profile, xpText } from './progression';
 import { wardenLimit, type Frame } from './protocol';
 import { bellRoad, camps, distance, lakePlaces, marks, places, type Point } from './shore';
+import { voiceOf } from './voice';
 
 export type Destination = [id: string, instruction: string];
 export function wardenStatus(w: Frame['warden']) {
@@ -33,7 +34,7 @@ export function progressHint(h: Hero) {
     const rank = profile(h);
     if (!rank) return 'Đã mở đủ các bậc tu luyện';
     if (rank.waiting) return 'Đủ tu vi · ' + rank.door.name;
-    return 'Còn ' + xpText(rank.remaining) + ' tu vi tới ' + rank.next;
+    return 'Còn ' + xpText(rank.remaining) + ' tu vi tới ' + voiceOf(h)(rank.next);
   }
   const [xp, ash, label] = recipes[r];
   const name = r === 'sun' ? 'Vũ khí' : r === 'pearl' || r === 'coal' ? 'Bùa hộ thân' : label;

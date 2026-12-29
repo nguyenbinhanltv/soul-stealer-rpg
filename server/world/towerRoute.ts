@@ -1,4 +1,5 @@
 import { readSent } from '../../src/tower/profile';
+import { refusal } from '../../src/world/rules';
 import type { Reader } from '../receipt';
 import type { WorldGame } from './game';
 import type { WorldStore } from './store';
@@ -19,10 +20,10 @@ const isVersion = (value: unknown): value is number => Number.isSafeInteger(valu
 export async function answerTower({ store, game, receipts }: Door, token: string, order?: unknown): Promise<Answer> {
   const { action, version, profile, id, choices, now, receipt } = (order ?? {}) as Record<string, unknown>;
   // The page keeps the run and asks the board for another receipt later on.
-  if (action === 'receipt' && receipts.stranger(receipt)) return [{ error: 'Chưa nhận được phiếu này. Hãy thử lại sau.' }, 503];
+  if (action === 'receipt' && receipts.stranger(receipt)) return [refusal('gate.runLater'), 503];
   const done = await carryOut();
   if (done === null) return [{}, 400];
-  if (!done) return [{ error: 'Phiên đã hết hạn. Hãy tải lại trang.' }, 401];
+  if (!done) return [refusal('gate.sessionOver'), 401];
   const { stale, view, brought } = done;
   return stale ? [{ stale, ...view }, 409] : [{ ...view, ...(brought && { brought }) }];
 

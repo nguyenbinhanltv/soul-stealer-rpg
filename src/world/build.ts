@@ -1,6 +1,7 @@
 import { applied, syncBench } from './workshop';
 import type { Journey } from './journey';
 import { requireRule } from './rules';
+import { brings, joined, numbered, say, takes, thing, type Said, type Saying } from './say';
 import { craftOf, type Calling, type Shelf } from './callings';
 import { hasStature, weight } from './progression';
 import { forestKill, pickOpened, picks, soulShare, type Jade, type Robe } from './relics';
@@ -17,6 +18,7 @@ export const bladeTier = (souls: number, slot: number) =>
   Math.min(3, 1 + Math.floor((souls + 12 * (1 - slot)) / 24)) as 1 | 2 | 3;
 export type Family = (typeof families)[number];
 export const familyName = { slash: 'Nguyệt Đao', pierce: 'Kinh Lôi', crush: 'Phá Sơn' };
+
 export type Area = 'shore' | 'lake';
 export type Root = 'focus' | 'pursuit';
 export type Weapon = 'reed' | 'sun' | 'mist';
@@ -196,22 +198,24 @@ export function canGuide(h: Hero, week: number) {
   return h.quests.includes('lake') && h.quests.includes('warden') && h.week < week;
 }
 export function rewardGuide(h: Hero, week: number) {
-  requireRule(canGuide(h, week), 'Chưa đủ điều kiện hướng dẫn');
+  requireRule(canGuide(h, week), 'refusals.guideNotYet');
   h.week = week;
   h.seals++;
-  return 'Dẫn bạn đến Miếu cổ · +1 ấn';
+  return [say('receipts.guided'), sigils(1)];
 }
 
-export function grant(h: Hero, r: Reward, random = Math.random) {
+const sigils = (n: number) => brings(say('receipts.sigils', { n }), { seals: n });
+export const ashSaid = (ash: number) => brings(say('receipts.ash', { ash }), { ash });
+export function grant(h: Hero, r: Reward, random = Math.random): Saying[] {
   if (r.kind === 'lesson') {
-    requireRule(r.family && h.mastery[r.family] >= 48, 'Chưa mở bài luyện');
+    requireRule(r.family && h.mastery[r.family] >= 48, 'refusals.lessonClosed');
     const name = 'test-' + r.family;
     if (h.mastery[r.family] >= 960) {
       flag(h, 'master-' + r.family);
       h.style = 'master-' + r.family;
     }
     flag(h, name);
-    return familyName[r.family] + ' · ' + (h.mastery[r.family] >= 960 ? 'Đã mở nét mực' : 'Đã qua bài luyện');
+    return [say(h.mastery[r.family] >= 960 ? 'receipts.lessonInk' : 'receipts.lessonPassed', { family: thing(r.family) })];
   }
   const had = picks(h);
   if (r.kind === 'mob' && r.watch && h.quests.includes('bamboo') && !h.quests.includes('gate')) {
@@ -255,26 +259,24 @@ export function grant(h: Hero, r: Reward, random = Math.random) {
         source: r.source,
         pattern: Math.min(patterns.length - 1, Math.floor(random() * patterns.length)),
       })
-    : '';
+    : undefined;
   const reason =
     r.kind === 'boss'
       ? flawless
-        ? 'Thạch Vệ · Không trúng đòn · '
-        : 'Thạch Vệ · '
+        ? say('receipts.wardenClean')
+        : say('receipts.warden')
       : r.kind === 'gate'
-        ? 'Quỷ Môn · Đủ công · '
+        ? say('receipts.gateWon')
         : r.kind === 'late'
-          ? r.consolation ? 'Quỷ Môn · Giữ cổng · ' : 'Quỷ Môn · Chưa đủ 3 nhịp · '
-          : '';
-  return (
-    reason +
-    '+' +
-    xp +
-    (h.journey?.active ? ' tu vi   ·   ' : ' XP   ·   ') +
-    (ash ? '+' + ash + ' tro' : h.fragments + '/5 mảnh tro') +
-    (h.seals > old ? '   ·   +' + (h.seals - old) + ' ấn' : '') +
-    imprint +
-    pickOpened(h, had)
+          ? say(r.consolation ? 'receipts.gateHeld' : 'receipts.gateLate')
+          : undefined;
+  return joined(
+    reason,
+    say(h.journey?.active ? 'receipts.gain' : 'receipts.gainXp', { xp }),
+    ash ? ashSaid(ash) : say('receipts.splinters', { n: h.fragments! }),
+    h.seals > old && sigils(h.seals - old),
+    imprint,
+    pickOpened(h, had),
   );
 }
 export function flag(h: Hero, key: string) {
@@ -286,39 +288,39 @@ export function craft(h: Hero, id: string) {
   const p = current(h);
   if (/^(store|take|wear|print)-[0-9]+$/.test(id)) return decorate(h, id);
   if (id === 'focus' || id === 'pursuit') {
-    requireRule(h.xp >= 40, h.journey?.active ? 'Cần 40 tu vi' : 'Cần 40 XP');
+    requireRule(h.xp >= 40, h.journey?.active ? say('refusals.needXp', { xp: 40 }) : 'refusals.needOldXp');
     p.root = id;
     h.rootKnown = true;
-    return id === 'focus' ? 'Đã chọn Phản Kiếm' : 'Đã chọn Lướt Kiếm';
+    return say('receipts.rootChosen', { root: thing(id) });
   } else if (id.startsWith('preset-')) {
     const index = Number(id.slice(7));
-    requireRule(Number.isInteger(index) && index >= 0 && index < presetCount(h), 'Chưa mở bộ kiếm này');
+    requireRule(Number.isInteger(index) && index >= 0 && index < presetCount(h), 'refusals.setClosed');
     h.active = index;
-    return 'Đang dùng bộ kiếm ' + (index + 1);
+    return say('receipts.setChosen', { n: index + 1 });
   } else if (id.startsWith('pair-')) {
     const [a, b] = id.slice(5).split('-') as Family[];
     requireRule(
       families.includes(a) && families.includes(b) && a !== b && id === 'pair-' + a + '-' + b,
-      'Cần hai họ kiếm khác nhau',
+      'refusals.twoFamilies',
     );
     p.pair = [a, b];
     if (!canSpread(h)) p.spread = false;
-    return 'I · ' + familyName[a] + '\u2003II · ' + familyName[b];
+    return say('receipts.pair', { first: thing(a), second: thing(b) });
   } else if (id === 'third' || id === 'spread' || id === 'sweep') {
     requireRule(
       id === 'third' ? h.owned.includes('anchor') : id === 'sweep' ? h.owned.includes('form') : canSpread(h),
-      'Chưa mở biến thể',
+      'refusals.variantClosed',
     );
     p[id] = !p[id];
-    if (id === 'third') return p.third ? 'Ô III · Nhánh phụ' : 'Ô III · Neo trụ';
-    if (id === 'sweep') return p.sweep ? 'Nhát ba · Quét' : 'Nhát ba · Đâm';
-    return p.spread ? 'Phi kiếm · Chia mục tiêu' : 'Phi kiếm · Gom mục tiêu';
+    if (id === 'third') return say(p.third ? 'receipts.thirdSide' : 'receipts.thirdAnchor');
+    if (id === 'sweep') return say(p.sweep ? 'receipts.sweepWide' : 'receipts.sweepThrust');
+    return say(p.spread ? 'receipts.bladesSplit' : 'receipts.bladesJoined');
   } else if (id === 'seal') {
-    requireRule(h.seals > 0 && !h.quests.includes('seal'), 'Cần một ấn mới');
+    requireRule(h.seals > 0 && !h.quests.includes('seal'), 'refusals.needsSigil');
     h.seals--;
     flag(h, 'seal');
     h.style = 'seal';
-    return 'Đã khắc vân đào · −1 ấn';
+    return takes(say('receipts.sealCarved'), { seals: 1 });
   } else if (id.startsWith('style-')) {
     const s = id.slice(6);
     requireRule(
@@ -327,28 +329,29 @@ export function craft(h: Hero, id: string) {
         (s === 'seal' && h.quests.includes(s)) ||
         (s === 'ink' && h.owned.includes(s)) ||
         (s === 'dye' && h.owned.includes(s)),
-      'Chưa mở nét mực',
+      'refusals.inkClosed',
     );
     h.style = s;
-    return s ? 'Đã đổi nét mực' : 'Đã gỡ nét mực';
+    return say(s ? 'receipts.styleOn' : 'receipts.styleOff');
   } else {
-    requireRule(Object.hasOwn(recipes, id), 'Công thức không tồn tại');
+    requireRule(Object.hasOwn(recipes, id), 'refusals.noRecipe');
     const key = id as Recipe;
-    const [xp, cost, name] = recipes[key];
+    const [xp, cost] = recipes[key];
+    const what = thing(key);
     const owned = h.owned.includes(key);
     if (!owned) {
-      requireRule(h.xp >= xp && h.ash >= cost, h.journey?.active ? 'Thiếu tu vi hoặc tro' : 'Thiếu XP hoặc tro');
-      if (key === 'link') requireRule(h.rootKnown, 'Chọn kỹ năng gốc trước');
-      if (key === 'anchor') requireRule(h.owned.includes('link'), 'Cần mở ô II');
-      if (key === 'form') requireRule(h.owned.includes('anchor'), 'Cần đột phá lần I');
+      requireRule(h.xp >= xp && h.ash >= cost, h.journey?.active ? 'refusals.lacksXpOrAsh' : 'refusals.lacksOldXpOrAsh');
+      if (key === 'link') requireRule(h.rootKnown, 'refusals.rootFirst');
+      if (key === 'anchor') requireRule(h.owned.includes('link'), 'refusals.needsSlot');
+      if (key === 'form') requireRule(h.owned.includes('anchor'), 'refusals.needsFirstStep');
       h.ash -= cost;
       h.owned.push(key);
-    } else requireRule(['sun', 'mist', 'coal', 'pearl'].includes(key), 'Đã mở');
+    } else requireRule(['sun', 'mist', 'coal', 'pearl'].includes(key), 'refusals.openAlready');
     if (key === 'sun' || key === 'mist') p.weapon = key;
     if (key === 'coal' || key === 'pearl') p.charm = key;
     syncBench(h);
     if (key === 'dye' || key === 'ink') h.style = key;
-    return owned ? 'Đã trang bị ' + name : 'Đã mở ' + name + ' · −' + cost + ' tro';
+    return owned ? say('receipts.equipped', { what }) : takes(say('receipts.opened', { what, ash: cost }), { ash: cost });
   }
 }
 
@@ -357,6 +360,12 @@ export function craft(h: Hero, id: string) {
 export type Impression = { source: string; pattern: number };
 export type Collection = { pouch: Impression[]; waiting: Impression[]; petals: number };
 export const pouchSize = 24;
+const petal = brings(say('receipts.petal'), { petal: 1 });
+const patternSaid = (i: number): Saying =>
+  say('things.impression', {
+    motif: numbered('motif', Math.floor(i / hues.length)),
+    hue: numbered('hue', i % hues.length),
+  });
 const motifs = ['Nguyệt', 'Trúc', 'Đào', 'Sen', 'Tuyết', 'Vân'];
 const hues = ['bạch', 'lam', 'hồng', 'tím', 'lục'];
 export const patterns = Array.from({ length: motifs.length * hues.length }, (_, i) => ({
@@ -364,39 +373,39 @@ export const patterns = Array.from({ length: motifs.length * hues.length }, (_, 
   color: ['#eeeade', '#93bde8', '#e59db0', '#b5a0d2', '#8dc4ab'][i % hues.length],
 }));
 export const emptyBag = (): Collection => ({ pouch: [], waiting: [], petals: 0 });
-export function collect(bag: Collection, piece: Impression) {
-  if ([...bag.pouch, ...bag.waiting].some((p) => p.source === piece.source)) return '';
+export function collect(bag: Collection, piece: Impression): Saying | undefined {
+  if ([...bag.pouch, ...bag.waiting].some((p) => p.source === piece.source)) return;
   if ([...bag.pouch, ...bag.waiting].some((p) => p.pattern === piece.pattern)) {
     bag.petals++;
-    return ' · +1 cánh hoa';
+    return petal;
   }
   const full = bag.pouch.length >= pouchSize;
   (full ? bag.waiting : bag.pouch).push(piece);
-  return ' · ' + patterns[piece.pattern].name + (full ? ' (kho bến)' : '');
+  return say(full ? 'receipts.impressionWaits' : 'receipts.impression', { pattern: patternSaid(piece.pattern) });
 }
 
-function decorate(h: Hero, id: string) {
+function decorate(h: Hero, id: string): Said {
   const bag = (h.bag ??= emptyBag());
   const [op, raw] = id.split('-');
   const n = Number(raw);
-  requireRule(Number.isInteger(n) && patterns[n] && String(n) === raw, 'Mẫu không hợp lệ');
+  requireRule(Number.isInteger(n) && patterns[n] && String(n) === raw, 'refusals.badImpression');
   if (op === 'print') {
     requireRule(
       bag.petals >= 5 && ![...bag.pouch, ...bag.waiting].some((p) => p.pattern === n),
-      'Cần 5 cánh hoa và một mẫu chưa có',
+      'refusals.needsPetals',
     );
     bag.petals -= 5;
-    return 'Đã in' + collect(bag, { source: 'print/' + n, pattern: n });
+    return joined(takes(say('receipts.printed'), { petal: 5 }), collect(bag, { source: 'print/' + n, pattern: n }));
   }
   const from = op === 'take' ? bag.waiting : bag.pouch;
   const index = from.findIndex((p) => p.pattern === n);
-  requireRule(index !== -1, 'Mẫu không có trong kho này');
+  requireRule(index !== -1, 'refusals.impressionElsewhere');
   if (op === 'wear') {
     h.style = 'mark-' + n;
-    return 'Đã khắc ' + patterns[n].name;
+    return say('receipts.impressionWorn', { pattern: patternSaid(n) });
   }
-  if (op === 'take') requireRule(bag.pouch.length < pouchSize, 'Cất một mẫu vào kho trước');
+  if (op === 'take') requireRule(bag.pouch.length < pouchSize, 'refusals.storeFirst');
   if (h.style === 'mark-' + n) h.style = '';
   (op === 'take' ? bag.pouch : bag.waiting).push(from.splice(index, 1)[0]);
-  return op === 'take' ? 'Đã lấy mẫu' : 'Đã cất mẫu';
+  return say(op === 'take' ? 'receipts.impressionTaken' : 'receipts.impressionStored');
 }

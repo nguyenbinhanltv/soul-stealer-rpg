@@ -17,6 +17,7 @@ import {
   type Training,
 } from '../../src/world/teaching';
 import { applyShown, closed, wantsShown } from '../../src/world/arts';
+import { say, textOf, thing, type Said } from '../../src/world/say';
 import { clearArt, Zone, type Mob } from '../../src/world/zone';
 import { depthFor } from './depth';
 import { Scene, sceneFor, type Entry } from './scenes';
@@ -64,7 +65,7 @@ export class Practice {
     this.end = start + HZ * (lesson.form === 3 ? 150 : 60);
     const p = (this.p = z.join(pupil.id, freshHero(pupil.name), demo ? offset(places.dummy, 0.7, 4.6) : home));
     p.latency = pupil.latency;
-    this.actor = demo ? z.join('giang', freshHero(by ?? 'Thầy Giang'), home) : p;
+    this.actor = demo ? z.join('giang', freshHero(by ?? textOf(thing('giang'))), home) : p;
     // Teacher and pupil strike in the way the pupil has to learn.
     for (const a of z.people.values()) lend(a, pupil.calling);
     this.beat = demo ? { ...giang[lesson.tip === 1 ? 1 : 0], ...(by === undefined ? {} : lesson.beat) } : {};
@@ -220,7 +221,7 @@ export class Dojo {
   constructor(
     readonly zone: Zone,
     private seats: Map<string, Seat>,
-    private notify: (id: string, text: string) => void,
+    private notify: (id: string, said: Said) => void,
   ) {}
   get busy() {
     return this.sessions.size > 0;
@@ -242,21 +243,21 @@ export class Dojo {
   /** The pupil has seen enough and takes the sword. */
   take(id: string) {
     const r = this.active(id);
-    requireRule(r instanceof Practice && r.demo, 'Chưa có bài mẫu');
+    requireRule(r instanceof Practice && r.demo, 'refusals.noModel');
     this.stop(id);
     this.begin(id, r.lesson, false);
   }
   /** What a scene offers beside fighting, such as setting the ward. */
   act(id: string, what: string) {
     const r = this.active(id);
-    requireRule(r instanceof Scene, 'Chưa mượn bộ');
-    requireRule(r.view().scene!.acts.some(([cmd]) => cmd === 'study:do:' + what), 'Chưa làm được lúc này');
+    requireRule(r instanceof Scene, 'refusals.noLoan');
+    requireRule(r.view().scene!.acts.some(([cmd]) => cmd === 'study:do:' + what), 'refusals.notNow');
     r.act(what);
   }
   private enter(id: string, { art, step, why = (h) => closed(h, art, step), open }: Entry) {
     const { p } = this.seats.get(id)!,
       refused = why(p.hero);
-    requireRule(!refused, refused ?? '');
+    requireRule(!refused, refused);
     // Thợ Lâm teaches the ward at his forge.
     this.free(id, art === 'ward' && distance(p, places.forge) <= 12);
     const calling = enabled(p.hero, 'classes') ? p.calling : undefined,
@@ -280,7 +281,7 @@ export class Dojo {
         p.combat <= this.zone.t &&
         this.zone.area === 'shore' &&
         (here || distance(p, places.dummy) <= 3),
-      'Đến hình nhân ở Bến Đèn, xuống thú và thoát giao tranh',
+      'refusals.dummyInPeace',
     );
   }
   private begin(id: string, lesson: Lesson, demo: boolean, by?: string) {
@@ -288,7 +289,7 @@ export class Dojo {
     const { p } = this.seats.get(id)!;
     // The rules may have changed since the letter was written.
     if (by !== undefined && !solves(lesson, lesson.beat, p.calling)) {
-      this.notify(id, 'Nhịp của ' + by + ' không còn hợp · Thầy Giang diễn thay');
+      this.notify(id, say('lessons.timingUnfit', { who: by }));
       by = undefined;
     }
     this.borrow(id, new Practice(lesson, p, this.zone.t, demo, by, this.zone.areaPreview));
@@ -340,8 +341,7 @@ export class Dojo {
       }
       if (!h || !validLesson(h, r.lesson) || !r.p.session || r.z.t >= r.end || distance(r.p, places.dummy) > 8) {
         this.stop(id);
-        const done = (r.by ?? 'Thầy Giang') + ' đã diễn xong · Tới lượt bạn';
-        this.notify(id, r.demo ? done : 'Đã trả bộ mượn · Có thể tập lại');
+        this.notify(id, r.demo ? say('lessons.demoOver', { who: r.by ?? thing('giang') }) : say('lessons.loanBack'));
         continue;
       }
       if (r.step()) {
@@ -363,7 +363,7 @@ export class Dojo {
     // A switch that goes off closes the lesson as well.
     if (!h || !r.p.session || r.why(h) || r.late || r.left) {
       this.stop(id);
-      return this.notify(id, 'Đã trả bộ mượn · Có thể tập lại');
+      return this.notify(id, say('lessons.loanBack'));
     }
     const solved = r.advance();
     for (const line of r.told.splice(0)) this.notify(id, line);
@@ -372,8 +372,7 @@ export class Dojo {
     this.stop(id);
     const shown = r.shown(solved);
     if (shown && wantsShown(h, shown)) this.zone.settlements.push({ grants: {}, shown });
-    else if (solved)
-      this.notify(id, shown?.walk ? applyShown(structuredClone(h), shown) : r.parting);
+    else if (solved) this.notify(id, shown?.walk ? applyShown(structuredClone(h), shown) : r.parting);
   }
   clearEvents() {
     for (const r of this.sessions.values()) r.z.events.length = 0;

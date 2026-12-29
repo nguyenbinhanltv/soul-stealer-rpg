@@ -33,15 +33,20 @@ export class Challenges {
   invite(id: string, who: string, arms: Arms, even: boolean, t: number) {
     requireRule(
       !this.offers.has(who) && t - (this.last.get(id) ?? -10000) >= 10 * HZ,
-      'Đã có lời mời hoặc cần chờ 10 giây',
+      'refusals.duelWaits',
     );
     this.clear(id);
     this.offers.set(who, { from: id, until: t + 30 * HZ, even, ...arms });
     this.last.set(id, t);
   }
+  /** Whether the other one has asked for the very same already. Whoever then asks as well has said yes. */
+  crossed(id: string, who: string | undefined, even: boolean, t: number) {
+    const o = this.offers.get(id);
+    return !!o && o.from === who && o.even === even && o.until > t;
+  }
   accept(id: string, who: string, t: number) {
     const o = this.offers.get(id);
-    requireRule(o && o.from === who && o.until > t, 'Lời mời đã hết');
+    requireRule(o && o.from === who && o.until > t, 'dealings.inviteOver');
     return o;
   }
 }

@@ -76,6 +76,7 @@ export function createFoliage(ctx: RenderContext): SceneSystem {
     mesh.layers.enable(LAYER_REFLECT);
     mesh.computeBoundingSphere();
     scene.add(mesh);
+    env.kept?.hold(mesh);
     meshes.push(mesh);
     return mesh;
   };
