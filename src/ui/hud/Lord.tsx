@@ -26,7 +26,7 @@ function Line({ epithet }: { epithet: string }) {
   if (last || open) {
     return (
       <span>
-        {t(last ? 'fight.kneels' : 'fight.reels')} <ActionHint action="dash" pad="south" />
+        {t(last ? 'fight.kneels' : 'fight.reels')} <ActionHint action="dash" />
       </span>
     );
   }

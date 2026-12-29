@@ -16,6 +16,8 @@ const ROUTINE: ReadonlySet<Kind> = new Set<Kind>(['blade', 'merge', 'formation',
 /** Long enough to read two lines, and long enough for one that he knows by heart. */
 export const READ_MS = 3000;
 export const GLANCE_MS = 1800;
+/** A whole list of keys takes longer. */
+export const needs = ({ kind }: HudBanner) => (kind === 'keys' ? 2 * READ_MS : READ_MS);
 
 /** What matters more comes sooner. */
 const NOW = 3;
@@ -64,7 +66,7 @@ const isOver = ({ banner, from }: Piece, at: number) => at - from > WORTH_MS[wei
 export function queued(queue: Queue, news: News): Queue {
   const { now, since, next } = queue;
   const seen = now ? now.seen + news.at - since : 0;
-  const unread = !!now && seen < READ_MS;
+  const unread = !!now && seen < needs(now.banner);
   switch (news.type) {
     case 'clear':
       return now || next.length ? { ...NOTHING, lost: [...(unread ? [now] : []), ...next].map(({ banner }) => banner) } : NOTHING;
@@ -93,7 +95,7 @@ export function queued(queue: Queue, news: News): Queue {
 /** For how much longer it stands there. `hold` is its own time, which it has if nothing waits. */
 export function staysFor({ now, since, next }: Queue, hold: number, at: number): number {
   const brief = now && (now.banner.kind === 'wave' || weightOf(now.banner) === LEAST);
-  return Math.max(0, since + (next.length ? Math.min(hold, brief ? GLANCE_MS : READ_MS) : hold) - at);
+  return Math.max(0, since + (now && next.length ? Math.min(hold, brief ? GLANCE_MS : needs(now.banner)) : hold) - at);
 }
 
 export interface Reel {
@@ -118,8 +120,10 @@ export function reel(show: (banner: HudBanner | null) => void, holds: Record<Kin
   };
   const pass = (news: News) => {
     const before = queue.now;
+    const seen = before ? before.seen + news.at - queue.since : 0;
     queue = queued(queue, news);
     for (const banner of queue.lost) banner.missed?.();
+    if (before && queue.now !== before && seen >= needs(before.banner)) before.banner.read?.();
     if (queue.now !== before) show(queue.now?.banner ?? null);
     wait();
   };

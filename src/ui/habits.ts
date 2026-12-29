@@ -1,0 +1,67 @@
+/** What the commands are called, and the one line that says which of them have another key than before. */
+import { buttonsOf, changed, keymapOf, ownKey, secondOf, type Command, type Hand } from '../engine/commands';
+import { nameOfKey } from '../engine/keys';
+import { flags } from '../flags';
+import type { PlainKey, Say } from '../i18n';
+import { padName } from './parts/PadKey';
+import { hud } from './store';
+
+const TOWER: Partial<Record<Command, PlainKey>> = { e: 'keys.volley', r: 'keys.wheel', book: 'hub.arts', map: 'hub.map' };
+const WORLD: Partial<Record<Command, PlainKey>> = {
+  interact: 'keys.formationWorld',
+  map: 'keys.wheelWorld',
+  party: 'keys.myriadWorld',
+  book: 'keys.cycleTargetWorld',
+};
+/** In the dictionary the names of the old layout still stand under its actions. With the switch every calling has its own
+ * name for the skill it has had from the start. */
+export function nameOf(command: Command, hand: Hand): PlainKey {
+  if (hand.ground === 'world' && command === secondOf(hand)) return flags.keys && hand.calling ? `keys.${hand.calling}Skill` : 'keys.volleyWorld';
+  return (hand.ground === 'tower' ? TOWER : WORLD)[command] ?? (`keys.${command}` as PlainKey);
+}
+
+const KEPT = 'hon-kiem.keys';
+const known = (): string[] => (localStorage.getItem(KEPT) ?? '').split(' ').filter(Boolean);
+function learn(what: string): void {
+  const told = known();
+  if (!told.includes(what)) localStorage.setItem(KEPT, [...told, what].join(' '));
+}
+/** Without storage it would come back with every visit, so then he counts as told. */
+function first(what: string, veteran: boolean): boolean {
+  try {
+    if (known().includes(what)) return false;
+    // Somebody who has never played has no habits to change, now or later.
+    if (!veteran) learn(what);
+    return veteran;
+  } catch {
+    return false;
+  }
+}
+
+export interface Tidings {
+  title(t: Say): string;
+  line(t: Say): string;
+  /** Only then does it never come again: when he has had the time to read it. */
+  read(): void;
+}
+/** Told once for the keys and once for a gamepad, in each mode. Nothing if there is nothing to say. */
+export function tidings(veteran: boolean, say: (text: string) => string = (text) => text): Tidings | null {
+  const { settings, hand, pad } = hud.get(),
+    what = hand.ground + (pad ? '.pad' : '');
+  if (!first(what, veteran)) return null;
+  const map = keymapOf(settings, hand, true),
+    others = changed(settings, hand, !!pad);
+  if (!others.length) return null;
+  return {
+    title: (t) => t(pad ? 'keys.changedPad' : 'keys.changed'),
+    line: (t) =>
+      others
+        .map((command) => {
+          const name = say(t(command === 'toggleAuto' ? 'glossary.auto' : nameOf(command, hand)));
+          // What has no button of its own is found on the page that Select opens.
+          return `${name} ${pad ? padName(pad, buttonsOf(map, command)[0] ?? 'select') : nameOfKey(ownKey(map, command))}`;
+        })
+        .join(' · '),
+    read: () => learn(what),
+  };
+}

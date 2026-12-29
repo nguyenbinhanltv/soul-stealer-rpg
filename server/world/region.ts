@@ -5,6 +5,7 @@ import { Escort } from './escort';
 import { Rooms } from './rooms';
 import { beginHunt, directHunt, stopHunt, watchHands } from './autoHunt';
 import { enabled, type Site } from '../../src/world/journey';
+import { SLOTS } from '../../src/slots';
 import { animals, callFor, onRoad } from '../../src/world/animals';
 import { dropTicket, type Dungeon } from '../../src/world/runs';
 import { huntLimit } from '../../src/world/hunts';
@@ -143,6 +144,7 @@ class Actor {
       readyAt: time(p.dead),
       auto: p.auto,
       until: { dash: time(p.dash), cast: time(p.cast), cool: time(p.cool), combat: time(p.combat) },
+      ...(Object.keys(p.rests).length && { rests: Object.fromEntries(Object.entries(p.rests).map(([slot, t]) => [slot, time(t)])) }),
     };
   }
 }
@@ -226,6 +228,7 @@ export class Region implements Runtime {
     const remaining = (until: number) => Math.max(0, Math.ceil(((until - now) * HZ) / 1000));
     if (p.hp <= 0) p.dead = z.t + Math.max(1, remaining(place.readyAt));
     for (const k of ['dash', 'cast', 'cool', 'combat'] as const) p[k] = z.t + remaining(place.until?.[k] ?? 0);
+    for (const slot of SLOTS) if (place.rests?.[slot]) p.rests[slot] = z.t + remaining(place.rests[slot]);
     const { load } = seat.back ?? {};
     if (load && !p.dead) Object.assign(p, { souls: load.souls, blessing: z.t + remaining(load.blessing) });
   }
@@ -436,7 +439,7 @@ export class Region implements Runtime {
           p.walk = undefined;
           stopHunt(z, p, 'Chơi tay');
         }
-        p.input = { x: d.x, z: d.z, keys: p.input.keys | d.keys };
+        p.input = { x: d.x, z: d.z, keys: p.input.keys | d.keys, ...(d.held && { held: d.held }) };
         p.lastInput = z.t;
         c.seq = m.seq;
       } else if (m.op === 'action' && m.request.epoch === c.epoch) {
@@ -747,6 +750,7 @@ export class Region implements Runtime {
                       c.seq,
                       this.limited,
                       early,
+                      enabled((c.parked ?? p).hero, 'skills'),
                     ),
                   ),
                 ),

@@ -5,6 +5,7 @@ import type { Fighter } from '../../src/world/hits';
 import { combos, second, warning } from '../../src/world/moves';
 import { neutral, HZ, key } from '../../src/world/protocol';
 import { court } from '../../src/world/runs';
+import { homeOf, pressed } from '../../src/world/skills';
 import { beyond, distance, offset, toward, type Point } from '../../src/world/shore';
 import {
   ringCenter,
@@ -416,10 +417,12 @@ export class Spar {
       p.until = t + 15;
       return;
     }
-    if (p.warn || p.until > t || !(p.auto || keys & (key.slash | key.cast))) return;
+    // Only the first skill of a calling is allowed here, on whichever key it is.
+    const asked = pressed(keys, p.calling) === homeOf(p.calling);
+    if (p.warn || p.until > t || !(p.auto || asked || keys & key.slash)) return;
     const d = distance(p, target),
       { own } = a,
-      cast = !!(keys & key.cast) && d <= own.far && t >= p.cast;
+      cast = asked && d <= own.far && t >= p.cast;
     if (!cast && ((!(keys & key.slash) && (!p.auto || d > own.auto)) || d > own.near)) return;
     a.joined = true;
     a.shield = 0;

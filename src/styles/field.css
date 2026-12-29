@@ -276,6 +276,9 @@
   padding: 0 var(--space-4);
   background: linear-gradient(90deg, transparent, var(--shade) 12% 88%, transparent);
 }
+.field .hub-map .key-hint {
+  margin-right: var(--space-2);
+}
 .field .hub-compass {
   width: var(--map);
   height: var(--map);
