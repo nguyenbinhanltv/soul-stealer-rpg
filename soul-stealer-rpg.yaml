@@ -1,4 +1,4 @@
-# scripts/k3s.sh writes this file to the branch `deploy`, with a commit id in place of 5ee37869479efa7ec4a92fde8f428d565317e3c1.
+# scripts/k3s.sh writes this file to the branch `deploy`, with a commit id in place of 5618b61e94958df4e894e4afe270513d372c2893.
 #
 # The leaderboard. Argo CD never removes it, not even when it returns to a version without one.
 apiVersion: v1
@@ -44,7 +44,7 @@ spec:
         seccompProfile: { type: RuntimeDefault }
       containers:
         - name: web
-          image: ghcr.io/nguyenbinhanltv/soul-stealer-rpg:5ee37869479efa7ec4a92fde8f428d565317e3c1
+          image: ghcr.io/nguyenbinhanltv/soul-stealer-rpg:5618b61e94958df4e894e4afe270513d372c2893
           ports:
             - { name: http, containerPort: 8080 }
           securityContext:
@@ -69,9 +69,14 @@ spec:
             - { name: tmp, mountPath: /tmp }
         # It has no readiness probe on purpose: while the leaderboard is down, the game goes on.
         - name: board
-          image: ghcr.io/nguyenbinhanltv/soul-stealer-rpg:5ee37869479efa7ec4a92fde8f428d565317e3c1-board
+          image: ghcr.io/nguyenbinhanltv/soul-stealer-rpg:5618b61e94958df4e894e4afe270513d372c2893-board
           ports:
             - { name: board, containerPort: 8081 }
+          env:
+            # Without it no run is worth anything in the open world: scripts/k3s.sh receipts new
+            - name: RECEIPT_KEY
+              valueFrom:
+                secretKeyRef: { name: soul-stealer-rpg-receipt, key: RECEIPT_KEY, optional: true }
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -231,7 +236,7 @@ spec:
         seccompProfile: { type: RuntimeDefault }
       containers:
         - name: world
-          image: ghcr.io/nguyenbinhanltv/soul-stealer-rpg:5ee37869479efa7ec4a92fde8f428d565317e3c1-world
+          image: ghcr.io/nguyenbinhanltv/soul-stealer-rpg:5618b61e94958df4e894e4afe270513d372c2893-world
           ports:
             - { name: world, containerPort: 8092 }
           env:
@@ -256,6 +261,10 @@ spec:
             - name: WORLD_OIDC_SECRET
               valueFrom:
                 secretKeyRef: { name: soul-stealer-rpg-world-google, key: WORLD_OIDC_SECRET, optional: true }
+            # Checks what the board has signed, and cannot sign anything itself.
+            - name: WORLD_RECEIPT_KEYS
+              valueFrom:
+                secretKeyRef: { name: soul-stealer-rpg-world-receipts, key: WORLD_RECEIPT_KEYS, optional: true }
             # Request limits count each visitor on their own. Cloudflare always overwrites this header.
             # The ingress trusts X-Forwarded-For as it arrives, so X-Real-IP is only what a visitor claims.
             - { name: WORLD_ADDRESS_HEADER, value: CF-Connecting-IP }
