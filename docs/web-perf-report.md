@@ -165,6 +165,29 @@ The great sword brings 12 MB of pictures when it is first called. On low that is
 
 **The Tower** did not change: four seasons and a fight with the sword wheel, Nhất Thiểm and Vạn Kiếm, where no pixel is off by more than 1 of 255.
 
+## The stage of the arena, December 2026
+
+Before, a match was held on the open ice of the lake with a line around it. A fixed match of a swordsman and a fist, 25 moments of it, each drawn three times: as it is, without the warnings, and without the fighters. What stands out is the distance of its colour from the ground right beside it (CIE Lab), as it was measured for the light of the scenery. The number in brackets is the least of the 25. RTX 3060 Ti, without → with the stage.
+
+| | High, 1280 × 720 | Low, 844 × 390 |
+| --- | ---: | ---: |
+| Warnings | 55.5 (29.2) → 56.0 (28.3) | 58.4 (31.1) → 56.3 (29.2) |
+| Fighters | 12.7 (8.0) → 17.5 (13.2) | 19.3 (14.1) → 21.5 (17.1) |
+| Of a fighter hardly to be told from the ground (less than 8) | 31.3 → 14.2% | 23.7 → 9.0% |
+| Rings under their feet | 36.9 (25.9) → 35.6 (25.0) | 35.7 (26.3) → 33.7 (25.9) |
+| With the flag `scenery`: warnings | 43.6 (19.0) → 55.3 (28.0) | 45.2 (17.8) → 55.8 (28.9) |
+| With the flag `scenery`: fighters | 23.4 (20.7) → 17.9 (14.0) | 25.2 (23.0) → 22.5 (19.5) |
+
+With `scenery` the ice was so bright (lightness 45 against 27) that dark clothes stood out better on it and warnings worse. The haze did more than the light: at the density of the lake (0.024) the fighters came to 12.9, at 0.016 to 15.8 and at 0.010, which it is, to 17.5. A moon twice as strong over stone half as light changed them by less than 1.5.
+
+| Draw calls of a match, most of six places | Low | Medium | High |
+| --- | ---: | ---: | ---: |
+| 844 × 390 | 36 | 55 | 66 |
+| 1280 × 720 | | 66 | 66 |
+| Budget for two (`world-budget.mjs`) | 57 | 88 | 88 |
+
+Graphics memory after 200 frames of that match, without → with the stage: 55 → 35 MB on low at 844 × 390, 164 → 146 on medium at 1440 × 900, 178 → 161 on high at 1280 × 720. The stage needs none of the pictures of the lake.
+
 ## Second roadmap measurements
 
 The same production preview harness compared the deployed #10 build (350093f) with the final #25 build (fd5eb0d). A single Low run on each build used Chromium SwiftShader at 480 × 270, DPR 1, with 10 warm-up frames and 105 measured frames. The comparison uses `scripts/verify/compare-profiles.mjs`. The timings are sensitive to CPU contention and the 1% low uses just two frames.

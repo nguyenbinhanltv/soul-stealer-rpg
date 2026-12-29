@@ -1,0 +1,99 @@
+import * as T from 'three';
+import { expect, it } from 'vitest';
+import { banner, frozen } from '../../src/render/arena/shapes';
+import { ArenaStage } from '../../src/render/arena/stage';
+import type { AssetName } from '../../src/render/contracts';
+import { Environment } from '../../src/render/environment';
+import type { PondContext } from '../../src/render/world/water';
+import { distance, pt } from '../../src/world/shore';
+import { ringCenter, ringRadius } from '../../src/world/versus';
+
+/** The stage without a graphics card: every prop is a box, named after what it stands for. */
+function stage() {
+  const shapes = new Map<string, T.Mesh>(),
+    node = (a: AssetName, n: string) => {
+      let mesh = shapes.get(a + n);
+      if (!mesh) {
+        const solid = new T.BoxGeometry(1, 2, 1).translate(0, 1, 0);
+        shapes.set(a + n, (mesh = new T.Mesh(solid, new T.MeshStandardMaterial({ name: 'M_Stone' }))));
+        mesh.name = n;
+      }
+      return mesh;
+    };
+  const scene = new T.Scene(),
+    parts = () => [new T.Mesh(new T.PlaneGeometry())],
+    context = { env: new Environment('winter'), assets: { node, parts }, scene, quality: { reflection: 0 } };
+  const made = new ArenaStage(context as unknown as PondContext, new T.Texture(), false);
+  scene.add(made.root);
+  return made;
+}
+const sun = new T.DirectionalLight();
+/** The camera of a match over this place. */
+function eye(x: number, z: number) {
+  const camera = new T.PerspectiveCamera(30, 844 / 390, 0.1, 90);
+  camera.position.set(ringCenter.x + x, 17, ringCenter.z + z + 15.5);
+  camera.lookAt(ringCenter.x + x, 0.9, ringCenter.z + z);
+  camera.updateMatrixWorld();
+  return camera;
+}
+
+it('puts nothing on the floor, and what is tall behind the fight', () => {
+  const made = stage(),
+    at = new T.Vector3();
+  made.apart = true;
+  made.arrange(eye(0, 0), sun);
+  made.root.updateMatrixWorld(true);
+  const standing: string[] = [];
+  made.root.traverse((o) => {
+    if (!(o instanceof T.Mesh) || o instanceof T.InstancedMesh || o.name === 'ground' || o.name === 'ice') return;
+    o.getWorldPosition(at);
+    // The model of the gate stands away from its own middle.
+    if (o.name === 'gate') return;
+    standing.push(o.name);
+    expect(distance(pt(at.x, at.z), ringCenter), o.name).toBeGreaterThan(ringRadius + 2);
+    if (!o.name.startsWith('lantern') && o.material instanceof T.MeshStandardMaterial) expect(at.z, o.name).toBeLessThan(ringCenter.z);
+  });
+  expect(standing.filter((name) => name === 'lantern_stone')).toHaveLength(8);
+  expect(standing).toContain('bell_body');
+  // Its words belong to the Tower.
+  expect(standing).not.toContain('bell_light');
+  made.dispose();
+});
+
+it('is one draw for each kind of piece, wherever the fight goes', () => {
+  const made = stage();
+  for (const [x, z] of [[0, 0], [0, -11], [0, 11], [-11, 0], [11, 0]]) {
+    const camera = eye(x, z);
+    made.update(pt(ringCenter.x + x, ringCenter.z + z), undefined, 1 / 60, false, camera.position);
+    made.arrange(camera, sun);
+    let draws = 0;
+    made.root.traverseVisible((o) => {
+      if (o.layers.isEnabled(0) && (o instanceof T.Mesh || o instanceof T.Sprite)) draws++;
+    });
+    expect(draws, x + ', ' + z).toBeLessThanOrEqual(15);
+  }
+  made.dispose();
+});
+
+it('has ice up to the stones and further than anybody sees, which never faces down', () => {
+  const sheet = frozen(ringRadius),
+    at = sheet.getAttribute('position'),
+    near = sheet.getAttribute('uv'),
+    far = Array.from({ length: at.count }, (_, i) => Math.hypot(at.getX(i), at.getZ(i)));
+  expect(Math.min(...far)).toBeLessThan(ringRadius);
+  expect(Math.max(...far)).toBeGreaterThan(150);
+  for (let i = 0; i < at.count; i++) expect(near.getX(i) >= 0 && near.getX(i) <= 1).toBe(true);
+  const [a, b, c] = [0, 1, 2].map((k) => new T.Vector3().fromBufferAttribute(at, sheet.index!.getX(k)));
+  expect(b.sub(a).cross(c.sub(a)).y).toBeGreaterThan(0);
+});
+
+it('hangs a cloth that is still at the pole and moves at its end', () => {
+  const { cloth, pole } = banner(),
+    at = cloth.getAttribute('position'),
+    sway = cloth.getAttribute('uv'),
+    rows = Array.from({ length: at.count }, (_, i) => [at.getY(i), sway.getX(i)]).sort((a, b) => b[0] - a[0]);
+  expect(rows[0][1]).toBe(0);
+  expect(rows.at(-1)![1]).toBe(1);
+  pole.computeBoundingBox();
+  expect(pole.boundingBox!.max.y).toBeGreaterThan(rows[0][0]);
+});
