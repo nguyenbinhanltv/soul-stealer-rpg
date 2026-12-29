@@ -204,7 +204,6 @@ export class InputController {
       },
       options,
     );
-    for (const type of ['pointerup', 'pointercancel'] as const) window.addEventListener(type, (event) => event.pointerType !== 'touch' && this.letGo(), options);
     // With one mouse button down, a second one is reported as a move, so every event is compared with the last.
     const press = (event: PointerEvent) => {
       if (!this.enabled || event.pointerType === 'touch') return;
@@ -221,6 +220,8 @@ export class InputController {
     // On the window, and so after `press`: a button may be let go anywhere.
     const track = (event: PointerEvent) => {
       if (event.pointerType === 'touch') return;
+      // Behind the menu of a right click the browser swallows that the button went up. The next move tells it.
+      if (this.mouse && !event.buttons) this.letGo();
       this.mouse = event.buttons;
       if (!(event.buttons & LEFT)) this.pointerSlash = false;
       if (!(event.buttons & RIGHT)) this.pointerVolley = false;

@@ -322,6 +322,19 @@ describe('a page that is laid out for a gamepad', () => {
     input.dispose();
   });
 
+  it('learns from the next move of the mouse that a button went up behind a menu of the browser', () => {
+    const { told, send, input } = held();
+    send('pointerdown', { pointerType: 'mouse', buttons: 2 });
+    vi.advanceTimersByTime(1000);
+    expect(told).toEqual(['xbox']);
+    send('pointermove', { pointerType: 'mouse', buttons: 0 });
+    vi.advanceTimersByTime(300);
+    send('pointermove', { pointerType: 'mouse', buttons: 0 });
+    vi.advanceTimersByTime(100);
+    expect(told).toEqual(['xbox', null]);
+    input.dispose();
+  });
+
   it('is not laid out for a gamepad that moves while a finger is down', () => {
     const { told, send, touch, move, input } = held(),
       button = new EventTarget();
