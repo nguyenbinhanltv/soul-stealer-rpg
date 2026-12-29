@@ -13,7 +13,7 @@ import { isSitting } from '../src/game/maze';
 import { SKY } from '../src/game/parry';
 import { Rng } from '../src/game/rng';
 import { createSim } from '../src/game/sim';
-import type { ArmsId, BillowState, BiomeId, BladePhase, DenState, EnemyState, FormationId, GameEvent, PlayerInput, Sim, SimState, TelegraphState } from '../src/game/types';
+import type { ArmsId, BillowState, BiomeId, BladePhase, CallingId, DenState, EnemyState, FormationId, GameEvent, PlayerInput, Sim, SimState, TelegraphState } from '../src/game/types';
 import type { Shockwave } from '../src/game/world';
 
 export const IDLE: PlayerInput = {
@@ -750,6 +750,7 @@ export interface RunOptions {
   seed: number;
   biome?: BiomeId;
   arms?: ArmsId;
+  calling?: CallingId;
   skill?: Skill;
   /** The formation the bot keeps. */
   formation?: FormationId;
@@ -796,7 +797,7 @@ export function playRun(options: RunOptions): RunReport {
   const { seed, skill = SENSIBLE, zones = Infinity, waves = Infinity, maxSeconds = 1200, inspect = true, onTick } = options;
   const sim = createSim();
   const { state } = sim;
-  sim.startRun({ seed, biome: options.biome, arms: options.arms });
+  sim.startRun({ seed, biome: options.biome, arms: options.arms, calling: options.calling });
   const bot = new Bot(seed, skill, options.formation);
   const decide = options.decide ?? ((s: SimState) => bot.decide(s));
   const report: RunReport = {

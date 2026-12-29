@@ -14,6 +14,8 @@ Ba lần đọc cùng tape cho cùng SHA-256 qua 3.600 bước 60 Hz. Lúc 60 gi
 
 Từ khi Tháp có chiêu Xuyên Vân, gói luật mang tên khác (`rulesToday`). Tape này không bấm chiêu đó nên vẫn cho đúng diễn biến cũ, chỉ trừ ba trường mới của người chơi ra khỏi phép so. Bản C++ còn theo luật ở `rules` và chưa có chiêu này.
 
+Từ khi mỗi lượt chơi ghi rõ môn phái, tape mới có thêm một byte ở đầu: 128 cộng thứ tự trong `CALLING_ORDER`. Tape ở đây ghi từ trước, bắt đầu bằng mùa, và được đọc là của Kiếm Sĩ. Phép so bỏ thêm trường `calling`. `RunTape.h` đọc được cả hai dạng và luôn ghi dạng mới.
+
 ## Chạy lại từ thư mục gốc
 
 ```sh

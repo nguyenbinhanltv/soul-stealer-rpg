@@ -18,6 +18,7 @@ Hồn Kiếm is split into layers that only depend downwards. Each can be worked
 
 - `src/game/types.ts`: simulation state, events, player input. Start here.
 - `src/game/config.ts`: every tuning number that more than one module needs.
+- `src/game/callings/calling.ts`: all that the rules ask of whoever fights in the Tower.
 - `src/render/contracts.ts`: `SceneSystem`, the interface each visual feature implements, and `RenderContext`, what it is given.
 - `src/ui/store.ts`: `HudState` and `GameCommands`.
 - `server/protocol.ts`: what the browser and the board server say to each other.
@@ -289,6 +290,16 @@ As soon as one of a pair has reached the level, its twin is always among the thr
 
 `debug.offer(oath)` opens a black lotus at any time, `debug.swear(oath)` swears it. `vfx/lotuses.ts` draws it with the petals of the others: a girth below zero makes a petal black.
 
+## Who fights in the Tower
+
+A run has a calling, `SimState.calling`, and so far there is only `sword`. It comes with the options of the run and stays until the next one. No rule asks which calling it is: `callingOf` (`src/game/callings`) gives its description, and that holds everything that differs. `Calling` lists it: health, speed, the three blows, four keys, the gifts of the lotuses, and what a lord loses of his posture when a blow or a shot of his is answered. `sword.ts` fills it in for the swordsman, with numbers from `config.ts` and functions from the modules of his skills. `tests/callings.test.ts` puts a stranger in his place and watches each of them count.
+
+A key is a set of moments (`Skill`), and `player.ts` and `sim.ts` ask for them in a fixed order, which the comments there give: it is not the same at every moment. They ask on every tick, so a skill looks itself whether its key was pressed. Whatever a calling draws at random belongs to one of them. Nothing in a description may draw when a run begins, a wave rises or a lotus opens.
+
+**One seed is the same for every calling** as far as it is for two swordsmen: the kinds and the number of the foes, the lords, the omens and the terms of a trial follow from the seed or the wave alone. Which foe is an elite, where a group rises and what the lotuses hold come out of the one stream that the fight draws from as well, so they hang on how somebody fights. The same draws bring everybody the same offer, because all lists of gifts are equally long and have what they share at the same place.
+
+A new calling needs a file beside `sword.ts`, its name in `CallingId`, at the end of `CALLING_ORDER` and in `CALLINGS` (`server/protocol.ts`), and its limits in `server/limits.ts`.
+
 ## Leaderboard
 
 1. The page fetches a ticket before a run begins (`POST /api/runs`) and names the version of its rules. The ticket brings the seed.
@@ -297,11 +308,15 @@ As soon as one of a pair has reached the level, its twin is always among the thr
 4. `server/judge.ts` replays the run in a thread of its own, with the rules it was played with, and refuses it if anything else comes out. The page asks until the place is there.
 5. `server/store.ts` keeps one line per player and board, for all time and for each week of the last year. A player is a random key in his browser, and only its SHA-256 is stored.
 
+**Every board is there once for everybody and once for each calling.** The one of everybody has the best of all his runs, so his best with another calling would be lost without the second. Its lines are in the same table under the name of the calling, `sword:all` or `sword:day-2026-12-24`. A server from before takes such a name for none of its boards, but renames, hands on and removes the line with all the others of the player, so a release can be rolled back. `fill` copies what it has written meanwhile as soon as the file is opened again. The column `calling` is worked out from the details of the replay and never written. The page hands in what he says he fought as, and the judge refuses the run if the tape says something else. `GET /api/scores?calling=sword` reads such a board. The page does not show it yet.
+
 **Every browser has to play the same run.** Their maths differs in the last digit, so a file in `src/game` that uses `Math` begins with `import { Math } from './exact'`, and uses `Math.pow` instead of `**`. Nothing there may depend on the time, on `Math.random`, on what an earlier run left behind, or on the absolute `id` of something, which goes on counting from run to run: `numberOf` in `world.ts` gives its number within the run. `tests/exact.test.ts` and `tests/tape.test.ts` watch over this. The debug shortcuts (`sim.debug`) spoil the tape, so such a run never reaches the board.
+
+**A tape begins with the calling**, 128 and its place in `CALLING_ORDER`. Those from before there were callings begin with the season, which is below 4, so they are told apart and read as the swordsman's. A page from before turns down a new one for the same reason. `RunTape.h` of the desktop build does the same.
 
 **A new key goes above the old ones.** On the tape every key is a bit. The first ten are in the order of `nothing()` in `tape.ts`, and whatever came later stands in `LATER` and has the bits above them. So a tape from before says the same with the rules of today, and `tests/thrust.test.ts` holds two whole runs to what they came to before Xuyên Vân.
 
-**Every version of the rules has a name**, the hash of `dist/rules.js`, which `pnpm build` makes from `src/game/replay.ts` (`scripts/rules.ts`). The server keeps the last versions on its volume (`server/shelf.ts`), so a run that began before a release still counts after it. What a player keeps in his browser is another matter: an unfinished run, a replay and a file with his saves are taken only if `src/storage/compat.ts` knows the version that wrote them. A test fails as soon as the rules have another name, and `scripts/verify/rules-same.mjs` says whether old tapes still come to the same.
+**Every version of the rules has a name**, the hash of `dist/rules.js`, which `pnpm build` makes from `src/game/replay.ts` (`scripts/rules.ts`). The server keeps the last versions on its volume (`server/shelf.ts`), so a run that began before a release still counts after it. What a player keeps in his browser is another matter: an unfinished run, a replay and a file with his saves are taken only if `src/storage/compat.ts` knows the version that wrote them. A test fails as soon as the rules have another name, and `scripts/verify/rules-same.mjs` says whether old tapes still come to the same. `tests/fixtures/kept` has a file from each of the last two versions, with a run that was left on its second floor, and `tests/compat.test.ts` plays both to the end.
 
 `server/` runs as it is written, because Node strips the types itself. That is why its imports end in `.ts`, and why it uses no enums and no parameter properties. `vite` and `vite preview` mount the same handler (`vite.config.ts`). In production nginx passes `/api/` on to the container next door.
 

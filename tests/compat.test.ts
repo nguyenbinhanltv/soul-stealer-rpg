@@ -1,14 +1,22 @@
 /** What he has saved goes on working after a release that changes the rules of the Tower. */
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { bundleRules } from '../scripts/rules';
 import { checkpoint, saveCheckpoint } from '../src/engine/checkpoint';
-import { recorded } from '../src/game/tape';
+import { journal } from '../src/engine/history';
+import { outcomeOf, replay, type Outcome } from '../src/game/replay';
 import { createSim } from '../src/game/sim';
+import { openTape, recorded } from '../src/game/tape';
+import type { SimState } from '../src/game/types';
 import { compatible, TODAY } from '../src/storage/compat';
+import { slots } from '../src/storage/database';
+import { importProfile, portable } from '../src/storage/portable';
 import { Bot } from './bot';
 
-/** The version that the players had until Xuyên Vân came. */
+/** The version that the players had until Xuyên Vân came, and the one after it, whose runs did not say what somebody fights as. */
 const BEFORE = '89316244f358ac4d';
+const UNCALLED = '9c36874c0c1a41bb';
 
 beforeEach(() => {
   const kept = new Map<string, string>();
@@ -26,10 +34,10 @@ it('knows the name of the rules, so that nobody gives them a new one without a t
 }, 60_000);
 
 it('takes what the versions before have saved, and nothing it does not know', () => {
-  for (const name of [TODAY, BEFORE, '94cc84aa8d26f7fe', 'dde75c490a95143d']) expect(compatible(name, TODAY)).toBe(true);
+  for (const name of [TODAY, UNCALLED, BEFORE, '94cc84aa8d26f7fe', 'dde75c490a95143d']) expect(compatible(name, TODAY)).toBe(true);
   expect(compatible('0123456789abcdef', TODAY)).toBe(false);
-  // A page from before does not know the skill, and must not play a tape that has it.
-  expect(compatible(TODAY, BEFORE)).toBe(false);
+  // A page from before knows neither the skill nor the callings, and must not play a tape that has them.
+  for (const name of [BEFORE, UNCALLED]) expect(compatible(TODAY, name)).toBe(false);
 });
 
 it('goes on with a run that the version before has left unfinished', () => {
@@ -48,4 +56,68 @@ it('goes on with a run that the version before has left unfinished', () => {
   const next = again.resumeTape(Uint8Array.from(atob(saved!.tape), (c) => c.charCodeAt(0)), saved!.seed);
   while (next()) again.drainEvents();
   expect(JSON.stringify(again.state)).toBe(JSON.stringify(sim.state));
+});
+
+/** What the state has got since those versions. All the rest has to be the same to the last digit. */
+const SINCE = new Set(['calling', 'thrust', 'thrustLeft', 'thrustBuffer']);
+const print = (state: SimState) =>
+  createHash('sha256')
+    .update(
+      JSON.stringify(state, (key, value) => {
+        if (SINCE.has(key)) return undefined;
+        if (value instanceof Map || value instanceof Set) return [...value];
+        return typeof value === 'number' && !Number.isFinite(value) ? String(value) : value;
+      }),
+    )
+    .digest('hex');
+const bytesOf = (tape: string) => Uint8Array.from(atob(tape), (c) => c.charCodeAt(0));
+
+/**
+ * The file with his saves as each of these versions has really written it, by its own code: a run left on its second floor, and in
+ * the journal the same run played to its end. Beside it stands what that version had come to at both moments.
+ */
+type Kept = { rules: string; saved: { ticks: number; state: string }; end: { ticks: number; state: string; outcome: Outcome }; file: string };
+
+it.each([BEFORE, UNCALLED])('opens a file that %s has written, and goes on from there to the same end', async (name) => {
+  const kept = JSON.parse(readFileSync(new URL(`./fixtures/kept/${name}.json`, import.meta.url), 'utf8')) as Kept;
+  await importProfile(kept.file, TODAY);
+  const saved = checkpoint(TODAY)!;
+  expect(saved).toMatchObject({ rules: name, ticks: kept.saved.ticks, calling: 'sword' });
+
+  const sim = recorded(createSim());
+  const next = sim.resumeTape(bytesOf(saved.tape), saved.seed);
+  while (next()) sim.drainEvents();
+  expect([sim.state.tick, print(sim.state)]).toEqual([kept.saved.ticks, kept.saved.state]);
+
+  const [run] = journal().entries;
+  expect(run).toMatchObject({ rules: name, wave: kept.end.outcome.wave, details: { calling: 'sword' } });
+  expect(replay(bytesOf(run.tape!), run.seed, run.ticks)).toMatchObject(kept.end.outcome);
+  // The rest of it, by the same hand. The recorder rounds the stick towards the middle, so it has to be pushed a hair further.
+  const hair = 1 + 1e-9;
+  const other = createSim();
+  const play = openTape(other, bytesOf(run.tape!), run.seed, (input) => {
+    if (other.state.tick > saved.ticks) sim.step({ ...input, moveX: input.moveX * hair, moveZ: input.moveZ * hair });
+    sim.drainEvents();
+  });
+  while (play()) other.drainEvents();
+  expect([sim.state.tick, print(sim.state)]).toEqual([kept.end.ticks, kept.end.state]);
+  expect(outcomeOf(sim.state)).toMatchObject(kept.end.outcome);
+
+  // What is written down from here on says whose it is, and is a run of today.
+  const tape = sim.takeTape()!;
+  expect(replay(tape, run.seed, run.ticks)).toEqual(outcomeOf(sim.state));
+  expect(() => replay(Uint8Array.from([tape[0] + 1, ...tape.slice(1)]), run.seed, run.ticks)).toThrow('not a tape');
+});
+
+it('keeps what he fights as with an unfinished run, and opens none of somebody it does not know', async () => {
+  const sim = recorded(createSim());
+  sim.startRun({ seed: 31, biome: 'summer', calling: 'sword' });
+  for (let i = 0; i < 60; i++) sim.step(new Bot(31).decide(sim.state));
+  expect(saveCheckpoint(TODAY, sim.state, sim.snapshotTape())).toBe(true);
+  expect(checkpoint(TODAY)).toMatchObject({ calling: 'sword', ticks: 60 });
+  const raw = localStorage.getItem(slots[0])!;
+  localStorage.setItem(slots[0], raw.replace('"sword"', '"nobody"'));
+  expect(checkpoint(TODAY)).toBeNull();
+  // A file that has one is no worse for the rest that is in it.
+  await expect(importProfile(portable(), TODAY)).resolves.toBeUndefined();
 });

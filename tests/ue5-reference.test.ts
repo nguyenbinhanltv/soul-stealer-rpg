@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { it, vi } from 'vitest';
 import { bundleRules } from '../scripts/rules';
-import { outcomeOf } from '../src/game/replay';
+import { outcomeOf, replay } from '../src/game/replay';
 import { Rng } from '../src/game/rng';
 import { createSim } from '../src/game/sim';
 import { openTape, recorded } from '../src/game/tape';
@@ -32,8 +32,9 @@ function record() {
   return { tape, outcome: outcomeOf(sim.state) };
 }
 
-/** What the state has got since, for a skill that this run does not use. All the rest has to be the same to the last digit. */
-const SINCE = new Set(['thrust', 'thrustLeft', 'thrustBuffer']);
+/** What the state has got since: a skill that this run does not use, and the name of what he fights as. All the rest has to be the same
+ * to the last digit. */
+const SINCE = new Set(['thrust', 'thrustLeft', 'thrustBuffer', 'calling']);
 function serialize(key: string, value: unknown) {
   if (SINCE.has(key)) return undefined;
   if (value instanceof Map || value instanceof Set) return [...value];
@@ -97,8 +98,10 @@ it('reproduces the ordinary 09d97f4 tape at 60 Hz and checks the local Node scor
     const file = join(folder, 'rules.mjs');
     writeFileSync(file, code);
     const scorer = await import(/* @vite-ignore */ file);
-    const { tape, outcome } = record();
-    assert.deepEqual(tape, new Uint8Array(readFileSync('docs/ue5/ordinary-12345.tape')));
+    // Since then a tape also says, in front of everything else, what he fights as. The rest of it is byte for byte the same.
+    const { tape: written, outcome } = record(), tape = new Uint8Array(readFileSync('docs/ue5/ordinary-12345.tape'));
+    assert.deepEqual(written, Uint8Array.from([128, ...tape]));
+    assert.equal(outcome.details.calling, 'sword');
     const save = process.env.HK_UE5_CAPTURE === '1';
     const { lines, ...first } = trace(tape, save);
     for (let i = 1; i < 3; i++) {
@@ -106,7 +109,7 @@ it('reproduces the ordinary 09d97f4 tape at 60 Hz and checks the local Node scor
       assert.deepEqual(again, first, 'Replay ' + (i + 1));
     }
     assert.deepEqual(first.outcome, outcome);
-    assert.deepEqual(scorer.replay(tape, seed, ticks), outcome);
+    for (const one of [tape, written]) assert.deepEqual(scorer.replay(one, seed, ticks), outcome);
     assert.deepEqual(first.slashTicks, [247, 291, 315]);
     assert.deepEqual([outcome.wave, outcome.kills, outcome.points, outcome.time], [3, 77, 885, 60]);
     // The version that wrote the reference, and the one that plays it to the same end today. A new name here is a new version of the rules,
@@ -121,10 +124,35 @@ it('reproduces the ordinary 09d97f4 tape at 60 Hz and checks the local Node scor
       mkdirSync(dir, { recursive: true });
       writeFileSync(join(dir, 'ordinary.tape'), tape);
       writeFileSync(join(dir, 'ticks.ndjson'), lines.join(''));
-      writeFileSync(join(dir, 'ordinary.json'), JSON.stringify(result, null, 2) + '\n');
+      writeFileSync(join(dir, 'ordinary.json'), JSON.stringify(result, serialize, 2) + '\n');
     }
-    assert.deepEqual(result, JSON.parse(readFileSync('docs/ue5/ordinary-12345.json', 'utf8')));
+    assert.deepEqual(JSON.parse(JSON.stringify(result, serialize)), JSON.parse(readFileSync('docs/ue5/ordinary-12345.json', 'utf8')));
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }
 }, 60_000);
+
+/** They are written by hand and compiled only where there is a C++ compiler. The web reader takes the same steps, so a tape that says
+ * something else than its author meant shows up here as well. */
+it('answers the short tapes of the native check as that expects its own reader to', () => {
+  const source = readFileSync('scripts/ue5/native/tape.cpp', 'utf8');
+  const [, broken] = /vector<Bytes>\{([\s\S]*?)\}\)\s*if \(Read\(Data\) != TapeResult::Invalid\)/.exec(source)!;
+  const rows = [...broken.matchAll(/\{([\d, ]*)\}/g)].map(([, bytes]) => ({ bytes, budget: '3600', answer: 'Invalid' }));
+  rows.push(...[...source.matchAll(/Read\(\{([\d, ]+)\}, (\d+)\) != TapeResult::(\w+)/g)].map(([, bytes, budget, answer]) => ({ bytes, budget, answer })));
+  const answers: Record<string, string> = { 'not a tape': 'Invalid', 'the tape is too long': 'TooLong' };
+  const counts: Record<string, number> = {};
+  for (const { bytes, budget, answer } of rows) {
+    const tape = Uint8Array.from(bytes.split(',').filter(Boolean), Number);
+    // The desktop build knows only the swordsman, and turns down callings that the web may have.
+    if (tape[0] > 128) continue;
+    let said = 'End';
+    try {
+      replay(tape, seed, Number(budget));
+    } catch (error) {
+      said = answers[(error as Error).message];
+    }
+    assert.equal(said, answer, `{${bytes}}`);
+    counts[answer] = (counts[answer] ?? 0) + 1;
+  }
+  assert.deepEqual(counts, { Invalid: 12, End: 2, TooLong: 1 });
+});
