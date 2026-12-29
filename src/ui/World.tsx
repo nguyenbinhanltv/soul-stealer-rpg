@@ -1029,7 +1029,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
                         </button>
                       )
                     )}
-                    <p className="rank__goal">
+                    <p className="rank__goal" data-scene={!!practice?.scene}>
                       {practice?.demo || practice?.scene
                         ? practice.scene
                           ? practice.scene.hint

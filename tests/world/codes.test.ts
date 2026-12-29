@@ -89,6 +89,20 @@ describe('every code', () => {
     expect(loose).toEqual([]);
   });
 });
+it('asks for something in a lesson in no more letters than a phone held sideways shows', () => {
+  const long: string[] = [];
+  for (const file of ['server/world/scenes.ts', 'server/world/depth.ts'])
+    for (const [n] of walk(read(file).tree)) {
+      const [, line] = (n.type === 'Literal' && typeof n.value === 'string' && /^lessons\.(\w+)$/.exec(n.value)) || [];
+      for (const key of line ? [line, line + '_fist', line + '_seal'] : [])
+        for (const book of [books.en, books.vi]) {
+          const text = textIn(book.lessons[key])?.replace('{family}', textIn(book.things.pierce)!);
+          // Three lines of 224 pixels at 844 × 390, see `.rank__goal` in src/styles/field.css.
+          if (text && text.length > 84) long.push(key + ': ' + text);
+        }
+    }
+  expect(long).toEqual([]);
+});
 const textIn = (phrase: Lines[string] | undefined) => (typeof phrase === 'string' ? phrase : phrase?.other);
 
 it('calls every place what the map calls it', () => {
