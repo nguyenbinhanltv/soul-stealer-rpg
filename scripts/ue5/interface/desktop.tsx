@@ -180,11 +180,16 @@ const game: GameCommands = {
   },
 };
 
+let turning: ReturnType<typeof setTimeout> | undefined;
+const unpad = () => hud.set({ pad: null });
 function keyboard(event: Event) {
   // Pad navigation dispatches synthetic key events into the same React menu.
   if (!event.isTrusted || !hud.get().pad) return;
-  hud.set({ pad: null });
   send('keyboard');
+  // The rows move with their key names. What the mouse has pressed stays until its click has landed, as in src/engine/input.ts.
+  if (event.type === 'keydown') return unpad();
+  clearTimeout(turning);
+  window.addEventListener('pointerup', () => (turning = setTimeout(unpad, 350)), { once: true, capture: true });
 }
 window.addEventListener('pointerdown', keyboard, true);
 window.addEventListener('keydown', keyboard, true);
@@ -269,6 +274,7 @@ window.honkiem = {
     if (fps > 0) hud.set({ perf: { ...hud.get().perf, fps, frameMs: 1000 / fps, dpr: devicePixelRatio } });
   },
   device(pad) {
+    clearTimeout(turning);
     hud.set({ pad });
   },
   pad(button) {

@@ -24,6 +24,8 @@ const EDGE_BUTTONS: Partial<Record<PadButton, Edge>> = {
 
 /** Seconds a new menu does not listen to a gamepad. */
 const PAUSE = 0.35;
+/** Milliseconds after the last finger was lifted until the page may move. Its click, and a second tap by whoever is impatient, come sooner. */
+const SETTLES = 350;
 
 /** Bits of `event.buttons`. */
 const LEFT = 1;
@@ -100,6 +102,11 @@ export class InputController {
   private pointerVolley = false;
   private readonly pad = new PadReader(browserPads);
   private device: PadBrand | null = null;
+  /** What the page has been told of it. */
+  private shown: PadBrand | null = null;
+  /** A finger or a mouse button is down on the page, or has only just been let go. */
+  private pressing = false;
+  private released: ReturnType<typeof setTimeout> | undefined;
   /** Buttons still down from a menu. They count again once they have been let go. */
   private readonly carried = new Set<PadButton>();
   /** Seconds since the menus took over. */
@@ -156,15 +163,27 @@ export class InputController {
       },
       options,
     );
-    window.addEventListener('blur', () => this.release(), options);
+    window.addEventListener(
+      'blur',
+      () => {
+        this.release();
+        this.letGo();
+      },
+      options,
+    );
     window.addEventListener(
       'pointerdown',
       (event) => {
         this.fingers = event.pointerType === 'touch';
+        clearTimeout(this.released);
+        this.pressing = true;
         this.turnTo(null);
       },
       options,
     );
+    // A finger that scrolls is no pointer any more long before it is lifted.
+    for (const type of ['pointerup', 'pointercancel'] as const) window.addEventListener(type, (event) => event.pointerType !== 'touch' && this.letGo(), options);
+    for (const type of ['touchend', 'touchcancel'] as const) window.addEventListener(type, (event) => !event.touches.length && this.letGo(), options);
     // With one mouse button down, a second one is reported as a move, so every event is compared with the last.
     const press = (event: PointerEvent) => {
       if (!this.enabled || event.pointerType === 'touch') return;
@@ -261,9 +280,23 @@ export class InputController {
   }
 
   private turnTo(device: PadBrand | null): void {
-    if (device === this.device) return;
     this.device = device;
-    this.handlers.onDevice(device);
+    this.tell();
+  }
+
+  /** The page is laid out anew for each device. Whatever is being touched must not move meanwhile, or another button takes the tap. */
+  private tell(): void {
+    if (this.pressing || this.shown === this.device) return;
+    this.shown = this.device;
+    this.handlers.onDevice(this.device);
+  }
+
+  private letGo(): void {
+    clearTimeout(this.released);
+    this.released = setTimeout(() => {
+      this.pressing = false;
+      this.tell();
+    }, SETTLES);
   }
 
   /** On-screen stick, each axis -1..1 (z grows towards the viewer). */
@@ -355,6 +388,7 @@ export class InputController {
   }
 
   dispose(): void {
+    clearTimeout(this.released);
     this.abort.abort();
     this.release();
   }

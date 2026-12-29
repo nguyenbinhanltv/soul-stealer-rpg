@@ -72,6 +72,19 @@ try {
   const sound = (await commands()).map(c => c.value.sound);
   assert.equal(sound[0], 'off');
   assert.notEqual(sound[1], 'off');
+  // The mouse takes over from a gamepad. What it presses waits for the click before the rows are laid out anew.
+  await page.evaluate(() => window.honkiem.device('xbox'));
+  await page.locator('.ui[data-pad]').waitFor();
+  const before = await button('Leaderboard').boundingBox();
+  await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(300);
+  assert.deepEqual(await button('Leaderboard').boundingBox(), before, 'It moves under the mouse');
+  assert.deepEqual((await commands()).map(c => c.action), ['keyboard']);
+  await page.mouse.move(5, 5);
+  await page.mouse.up();
+  await page.locator('.ui:not([data-pad])').waitFor();
+  assert.deepEqual(await commands(), []);
   await button('Settings').click();
   await compare('settings');
   await key('Escape');

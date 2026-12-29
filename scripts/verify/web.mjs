@@ -20,6 +20,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { chromium } from 'playwright';
 import { preview } from 'vite';
+import { pressed } from './finger.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const { values } = parseArgs({
@@ -1439,6 +1440,27 @@ async function playGamepad(game) {
   const shapes = await caps();
   check('a PlayStation gamepad shows its own shapes', ['Cross', 'Square', 'Circle', 'Triangle', 'R1', 'Options'].every((name) => shapes.includes(name)), shapes.join(' '));
   await dispose(game, 'the gamepad');
+
+  // --- A phone in a gamepad ------------------------------------------------------------------------------
+  for (const phone of [[844, 390], [390, 844]]) {
+    const { page, shoot } = await open({ phone });
+    await plugIn(page);
+    const lean = (x) => page.evaluate((x) => void (window.__PAD__.axes = [0, 0, x, 0]), x);
+    const found = {};
+    for (const [name, go] of Object.entries({
+      title: () => {},
+      settings: () => window.__HON_KIEM__.app.openSettings(),
+      pause: () => (window.__HON_KIEM__.app.toTitle(), window.__HON_KIEM__.app.start(), window.__HON_KIEM__.app.pause()),
+    })) {
+      await page.evaluate(go);
+      await page.waitForTimeout(1200);
+      found[name] = await pressed(page, '.menu:not([inert])', lean);
+      await shoot(`gamepad-finger-${name}-${phone[0]}`);
+    }
+    await page.close();
+    const all = Object.values(found);
+    check(`nothing moves under a finger that takes over from the gamepad at ${phone.join('x')}`, all.every(({ count, moved }) => count > 2 && !moved.length) && found.title.changed > 0, JSON.stringify(found));
+  }
 }
 
 /** What the fight leaves on the stone, and how it wears away. */

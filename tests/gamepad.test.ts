@@ -211,6 +211,105 @@ describe('the shoulder buttons', () => {
   });
 });
 
+describe('a page that is laid out for a gamepad', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  /** A menu while a gamepad is in hand, and what the page has been told to be laid out for. */
+  function held() {
+    vi.useFakeTimers();
+    const pad = new FakePad();
+    const page = new EventTarget();
+    const told: (string | null)[] = [];
+    vi.stubGlobal('window', page);
+    vi.stubGlobal('navigator', { getGamepads: () => [pad] });
+    vi.stubGlobal('document', { querySelectorAll: () => [], activeElement: null });
+    const nothing = () => {},
+      onPadLost = vi.fn();
+    const handlers = { onPadPress: nothing, onDevice: (brand: string | null) => told.push(brand), onLook: nothing, onPadLost } as unknown as InputHandlers;
+    const input = new InputController(new EventTarget() as HTMLElement, handlers);
+    const move = (on: boolean) => {
+      if (on) pad.down.add('down');
+      else pad.down.clear();
+      input.poll(1 / 60);
+    };
+    const send = (type: string, more: object) => page.dispatchEvent(Object.assign(new Event(type), more));
+    const finger = { pointerType: 'touch' };
+    move(true);
+    move(false);
+    expect(told).toEqual(['xbox']);
+    return { pad, input, told, move, send, finger, onPadLost };
+  }
+
+  it('stays as it is under a finger, until its click has come', () => {
+    const { told, send, finger, input } = held();
+    send('pointerdown', finger);
+    vi.advanceTimersByTime(2000);
+    expect(told).toEqual(['xbox']);
+    send('pointerup', finger);
+    send('touchend', { touches: [] });
+    expect(told).toEqual(['xbox']);
+    vi.advanceTimersByTime(1000);
+    expect(told).toEqual(['xbox', null]);
+    input.dispose();
+  });
+
+  it('waits for the second of two quick taps, for the last of two fingers, and for one that scrolls', () => {
+    const { told, send, finger, input } = held();
+    send('pointerdown', finger);
+    send('touchend', { touches: [] });
+    vi.advanceTimersByTime(200);
+    send('pointerdown', finger);
+    vi.advanceTimersByTime(1000);
+    send('touchend', { touches: [{}] });
+    vi.advanceTimersByTime(1000);
+    // The browser scrolls with it from here on, and tells nothing more of it as a pointer.
+    send('pointercancel', finger);
+    vi.advanceTimersByTime(1000);
+    expect(told).toEqual(['xbox']);
+    send('touchend', { touches: [] });
+    vi.advanceTimersByTime(1000);
+    expect(told).toEqual(['xbox', null]);
+    input.dispose();
+  });
+
+  it('stays as it is under a mouse button as well', () => {
+    const { told, send, input } = held();
+    send('pointerdown', { pointerType: 'mouse', buttons: 1 });
+    vi.advanceTimersByTime(1000);
+    expect(told).toEqual(['xbox']);
+    send('pointerup', { pointerType: 'mouse', buttons: 0 });
+    vi.advanceTimersByTime(1000);
+    expect(told).toEqual(['xbox', null]);
+    input.dispose();
+  });
+
+  it('is not laid out for a gamepad that moves while a finger is down', () => {
+    const { told, send, finger, move, input } = held();
+    send('pointerdown', finger);
+    send('touchend', { touches: [] });
+    vi.advanceTimersByTime(1000);
+    send('pointerdown', finger);
+    move(true);
+    expect(told).toEqual(['xbox', null]);
+    send('touchend', { touches: [] });
+    vi.advanceTimersByTime(1000);
+    expect(told).toEqual(['xbox', null, 'xbox']);
+    input.dispose();
+  });
+
+  it('does not stop the game for a gamepad that goes after he has touched the glass', () => {
+    const { pad, send, finger, input, onPadLost } = held();
+    send('pointerdown', finger);
+    pad.connected = false;
+    input.poll(1 / 60);
+    expect(onPadLost).not.toHaveBeenCalled();
+    input.dispose();
+  });
+});
+
 describe('the select button', () => {
   afterEach(() => vi.unstubAllGlobals());
 
