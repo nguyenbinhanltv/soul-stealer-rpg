@@ -579,7 +579,9 @@ const former = {
     await pg.query('DELETE FROM world_access WHERE owner=$1', [id]);
   },
 };
-const own = [...['access', 'code', 'device', 'ended', 'ousted'].map((k) => 'world_account_' + k), 'world_account'];
+/** What came after them hangs on the accounts too. */
+const tower = ['world_tower', 'world_tower_link', 'world_tower_run', 'world_tower_import', 'world_settings'];
+const own = [...tower, ...['access', 'code', 'device', 'ended', 'ousted'].map((k) => 'world_account_' + k), 'world_account'];
 it.skipIf(!url)('fills the accounts of a database from before without touching anything else', () =>
   isolated(async (current, reopen, pg) => {
     const guest = await current().create('Khách'),
@@ -590,13 +592,13 @@ it.skipIf(!url)('fills the accounts of a database from before without touching a
     await former.link(pg, 'brook', ids[1], 'b'.repeat(64));
     await former.login(pg, ids[1], 'c'.repeat(64));
     await pg.query("UPDATE world_identity SET created=now()-interval '40 days' WHERE subject='river'");
-    for (const t of own) await pg.query('DROP TABLE ' + t);
+    for (const t of own) await pg.query('DROP TABLE IF EXISTS ' + t);
     await pg.query('DELETE FROM world_migration WHERE version>5');
     const before = await contents(pg);
     const rest = async () => {
       const all = await contents(pg);
       for (const t of own) delete all[t];
-      return { ...all, world_migration: all.world_migration.filter((r) => !r.includes('"version": 6')) };
+      return { ...all, world_migration: all.world_migration.filter((r) => !/"version": [67]/.test(r)) };
     };
     // Once without the feature, once with it, and again and again: always the same.
     await reopen('all');

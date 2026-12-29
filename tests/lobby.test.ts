@@ -470,22 +470,61 @@ describe('the arena', () => {
   });
 });
 
+it('offers the arena in the pause only where the server has it open', async () => {
+  vi.stubEnv('VITE_WORLD', '1');
+  const pause = async (arena: boolean) => {
+    vi.resetModules();
+    const title = await lobby({ ...owner, arena });
+    await title.leave();
+    const [{ TowerHub: Hub }, fresh] = await Promise.all([import('../src/ui/screens/TowerHub'), import('../src/ui/store')]);
+    fresh.hud.set({ screen: 'paused', settingsOpen: true, trail: [{ id: 1, page: 'menu', top: 0 }] });
+    const toTitle = vi.fn();
+    const page = await stage(() => h(Hub, { game: { toTitle } as unknown as GameCommands, open: true, touch: false, linger: 0 }));
+    const rows = () => page.each('LI').map((row) => page.text(row));
+    return { ...page, toTitle, rows };
+  };
+  const shut = await pause(false);
+  expect(shut.rows().some((row) => row.startsWith('Open World'))).toBe(true);
+  expect(shut.rows().some((row) => row.startsWith('Arena'))).toBe(false);
+  await shut.leave();
+  const open = await pause(true);
+  const arena = open.rows().find((row) => row.startsWith('Arena'))!;
+  expect(arena).toContain('This run ends here');
+  await open.press(arena);
+  expect(open.toTitle).toHaveBeenCalledOnce();
+  const { recall } = await import('../src/ui/remember');
+  expect(recall('mode')).toBe('arena');
+  await open.leave();
+  vi.unstubAllEnvs();
+});
+
 describe('what the title offered by itself', () => {
   const asked: string[] = [];
   const game = new Proxy({}, { get: (_, name) => (...given: unknown[]) => void asked.push([name, ...given].join(' ')) }) as GameCommands;
   beforeEach(() => void (asked.length = 0));
 
   it.each([
-    ['records', 'Book of souls', 'openRecord'],
     ['records', 'Leaderboard', 'openLadder all'],
     ['records', 'Trial of the day', 'openLadder day'],
-    ['arts', 'Sandbox', 'showSandbox true'],
+    ['menu', 'Sandbox', 'openPage practice'],
+    ['menu', 'Settings', 'openSettings'],
   ] as const)('stands on the page of %s: %s', async (at, name, command) => {
     hud.set({ screen: 'title', settingsOpen: true, trail: [{ id: 1, page: at, top: 0 }] });
     const page = await stage(() => h(TowerHub, { game, open: true, touch: false, linger: 0 }));
     const label = page.each('BUTTON').find((b) => b.textContent!.startsWith(name))!.textContent!;
     await page.press(label);
-    expect(asked).toEqual(['closeSettings', command]);
+    expect(asked).toEqual([command]);
+    await page.leave();
+  });
+
+  it('stands on the page of records: the book, which opens on him whom he wants to see up close', async () => {
+    hud.set({ screen: 'title', settingsOpen: true, trail: [{ id: 1, page: 'records', top: 0 }], souls: { ...INITIAL_HUD.souls, foes: { dragon: 2 } } });
+    const openRecord = vi.fn();
+    const page = await stage(() => h(TowerHub, { game: { openRecord } as unknown as GameCommands, open: true, touch: false, linger: 0 }));
+    await page.press(page.each('BUTTON').find((b) => b.textContent!.startsWith('Giao Long'))!.textContent!);
+    await page.press('See it up close');
+    // The book only opens from the pond itself, so nothing may be shown there before.
+    expect(openRecord.mock.calls).toEqual([[{ sort: 'foe', kind: 'dragon' }]]);
     await page.leave();
   });
 

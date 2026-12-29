@@ -97,8 +97,5 @@ export default area({
   account: 'Account',
 
   // On the pages that open from here
-  bookText: 'Whom you have met, and duels with them',
-  boardText: 'The best runs of everybody',
-  dailyText: 'The same season, omen and arms for everybody today',
   sandboxText: `Practice, ${names.school}, expedition and boss rush`,
 });

@@ -17,11 +17,12 @@ interface Shared {
   say?: (text: string) => string;
 }
 
-function Line({ field, mode, game, say = (text) => text, now }: Shared & { field: Field; now?: string }) {
+/** `name` is for a line that stands without the heading of its part. */
+export function Line({ field, mode, game, say = (text) => text, now, name }: Shared & { field: Field; now?: string; name?: string }) {
   const t = useT(mode);
   const value = useHud((s) => s.settings[field]);
   const words = wordsOf(field, mode);
-  const label = say(t(words.label));
+  const label = name ?? say(t(words.label));
   const allowed: readonly Settings[Field][] = ALLOWED[field];
   const nameOf = (each: Settings[Field]) => t(SETTINGS[field].choices?.[String(each)] ?? `choices.${each}`);
   return (

@@ -84,8 +84,5 @@ export default areaLike<typeof english>()({
   unreached: 'Chưa nối được máy chủ',
   account: 'Tài khoản',
 
-  bookText: 'Những kẻ đã gặp, và quyết đấu với chúng',
-  boardText: 'Những lượt hay nhất của mọi người',
-  dailyText: 'Hôm nay ai cũng cùng mùa, cùng điềm, cùng kiếm',
   sandboxText: `Luyện tập, ${names.school}, viễn chinh và đấu trùm liên tiếp`,
 });

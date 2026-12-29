@@ -9,7 +9,17 @@ export default area({
   close: 'Delete account',
   closeWarning: 'This deletes the sign-ins and recovery codes of this account. Signing in again makes a new one.',
   closed: 'Account deleted.',
+  /** Beside the warning, once accounts can keep the Tower. An account without anything of it goes at once. */
+  closeWait: {
+    one: 'If this account holds Infinite Tower progress, both are deleted after {n} day. Until then you can change your mind.',
+    other: 'If this account holds Infinite Tower progress, both are deleted after {n} days. Until then you can change your mind.',
+  },
+  /** The same for an account with a fighter, beside how long he can still be kept. */
+  closeToo: 'Infinite Tower progress and settings on this account are deleted too.',
+  /** An account without a fighter, and the day on which it goes. */
+  closing: 'This account will be deleted on {day}.',
   stay: 'Keep account',
+  stays: 'Account kept.',
   lost: 'Lost my {provider} account',
   lostWarning: 'The {provider} account you just chose will replace the lost one. Every other device is signed out at once.',
   recover: 'Get account back',

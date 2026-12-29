@@ -5,6 +5,7 @@ import { shadowCells } from '../src/render/world/cells';
 import { backup, restore } from '../src/engine/profile';
 import { PracticeStats } from '../src/engine/practice';
 import { createSim } from '../src/game/sim';
+import { load, speakers } from '../src/i18n';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -97,7 +98,8 @@ it('keeps ten summaries and counts only qualifying damage for cosmetic seals', a
   for (let i = 0; i < 12; i++) archive({ ...outcomeOf(createSim().state), seed: i, at: i, taken: 0, downfall: null, ticks: 60, rules: 'test' }, new Uint8Array([1,2]), hits);
   expect(journal().entries).toHaveLength(10);
   expect(journal().mastery.pierce).toBe(12);
-  expect(titleFor(250)).toContain('Adept');
+  await load('en');
+  expect(titleFor(speakers.en, 250)).toContain('Adept');
 });
 
 it('rehearses the chosen Warden pattern and saved synergy without a score tape', async () => {

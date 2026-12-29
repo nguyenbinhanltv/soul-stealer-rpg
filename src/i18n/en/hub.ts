@@ -18,5 +18,4 @@ export default area({
   state: 'State of the fight',
   checking: 'Checking…',
   sending: 'Sending…',
-  soon: 'There is nothing on this page yet.',
 });

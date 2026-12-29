@@ -64,7 +64,7 @@ export function Title({ game, open, touch, direct, joinWorld }: MenuScreenProps<
   if (joining && Entry && join) {
     return (
       <Suspense fallback={null}>
-        <Entry touch={touch} join={join} restoring={joining === 'restore'} back={direct ? undefined : () => showEntry(undefined)} toggleSound={() => game.toggleSound()} />
+        <Entry touch={touch} join={join} restoring={joining === 'restore'} back={direct ? undefined : () => showEntry(undefined)} toggleSound={() => game.toggleSound()} signed={() => game.tower?.soon(0)} />
       </Suspense>
     );
   }
