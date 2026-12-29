@@ -14,6 +14,7 @@ import { readSouls } from '../../../src/engine/souls';
 import { readDuels } from '../../../src/engine/duels';
 import { readArms } from '../../../src/engine/arms';
 import { codesOf, heir, keymapOf, TOWER } from '../../../src/engine/commands';
+import type { PadBrand } from '../../../src/engine/gamepad';
 import { ACTIONS } from '../../../src/engine/keys';
 import { BIOME_ORDER, BLESSING_ORDER } from '../../../src/game/config';
 import styles from '../../../src/styles/index.css?inline';
@@ -184,16 +185,23 @@ const game: GameCommands = {
   },
 };
 
-let turning: ReturnType<typeof setTimeout> | undefined;
-const unpad = () => hud.set({ pad: null });
+/** There while a mouse button is down that has taken over from the gamepad, and until its click has landed. */
+let turning: AbortController | undefined;
+function turnTo(pad: PadBrand | null) {
+  turning?.abort();
+  turning = undefined;
+  hud.set({ pad });
+}
 function keyboard(event: Event) {
   // Pad navigation dispatches synthetic key events into the same React menu.
   if (!event.isTrusted || !hud.get().pad) return;
   send('keyboard');
   // The rows move with their key names. What the mouse has pressed stays until its click has landed, as in src/engine/input.ts.
-  if (event.type === 'keydown') return unpad();
-  clearTimeout(turning);
-  window.addEventListener('pointerup', () => (turning = setTimeout(unpad, 350)), { once: true, capture: true });
+  if (event.type === 'keydown') return turnTo(null);
+  turning?.abort();
+  turning = new AbortController();
+  const { signal } = turning;
+  window.addEventListener('pointerup', () => setTimeout(() => signal.aborted || turnTo(null), 350), { once: true, capture: true, signal });
 }
 window.addEventListener('pointerdown', keyboard, true);
 window.addEventListener('keydown', keyboard, true);
@@ -278,8 +286,8 @@ window.honkiem = {
     if (fps > 0) hud.set({ perf: { ...hud.get().perf, fps, frameMs: 1000 / fps, dpr: devicePixelRatio } });
   },
   device(pad) {
-    clearTimeout(turning);
-    hud.set({ pad });
+    // The engine hears of the mouse as well, and of a gamepad that is used while the button is still down.
+    if (pad || !turning) turnTo(pad);
   },
   pad(button) {
     const menu = [...document.querySelectorAll<HTMLElement>('.menu:not([inert])')].at(-1);
