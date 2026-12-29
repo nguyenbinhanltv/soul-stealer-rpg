@@ -127,13 +127,13 @@ describe('the page of techniques', () => {
   };
   it('lists every skill that he has, with what it takes', async () => {
     const { names, list } = await page({ heat: 0, intent: 0 });
-    expect(names).toEqual(['Chém', 'Đỡ đòn', 'Xuyên Vân', 'Phi kiếm', 'Kiếm Luân', 'Vạn Kiếm Quy Tông', 'Nhất Thiểm', 'Lướt']);
+    expect(names).toEqual(['Chém', 'Đỡ đòn', 'Xuyên Vân', 'Phi kiếm', 'Kiếm Luân', 'Vạn Kiếm', 'Nhất Thiểm', 'Lướt']);
     for (const says of ['5,5 giây', '3,5 giây', 'Đủ Nhiệt', 'Đầy Kiếm Ý', 'Địch sơ hở']) expect(list).toContain(says);
   });
   it('tells where heat, intent and an opening come from', async () => {
     const told = async (tab: string) => (await page({ heat: 0, intent: 0 }, 'sword', tab)).chosen;
     expect(await told('wheel')).toMatch(/Đòn trúng làm tăng Nhiệt.*bấm lần nữa để phóng/);
-    expect(await told('myriad')).toMatch(/làm tăng Kiếm Ý/);
+    expect(await told('myriad')).toMatch(/^Vạn Kiếm Quy Tông.*làm tăng Kiếm Ý/);
     expect(await told('issen')).toMatch(/đỡ đúng lúc làm địch sơ hở/);
     expect(await told('cast')).toMatch(/Phóng kiếm vào địch trong tầm\. Nguyệt Đao · Phá Sơn/);
   });

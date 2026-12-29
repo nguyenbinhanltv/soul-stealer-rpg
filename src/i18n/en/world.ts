@@ -26,7 +26,7 @@ export default area({
   // The page of techniques: what each of them does, and what it takes where that is no rest.
   saysCast: 'Throws your blades at a foe in reach.',
   saysThrust: 'Lunges straight ahead, through every foe on the way.',
-  saysWheel: 'Blows that land raise your fervor, the outer ring round the button. From the notch on, your blades turn round you, and a second press throws them. Until then you cannot use Phi Kiếm.',
+  saysWheel: 'Blows that land raise your fervor, the outer ring round the button. From the notch on, your blades turn round you, and a second press throws them. While they turn, you cannot use Phi Kiếm.',
   saysMyriad: 'Guards, dodges and kills raise your sword intent, the inner ring round the button. Once it is full, this takes the place of Kiếm Luân: a rain of swords, then a great one.',
   saysIssen: 'A flurry of blows or a perfect guard opens a foe for a moment. Then you dash right through it with one heavy cut.',
   saysRush: 'Charges at your target and strikes twice.',

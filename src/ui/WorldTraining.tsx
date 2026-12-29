@@ -85,8 +85,8 @@ export function Training({ hero, frame, self, page, tab, open, track, plain }: P
     },
     ...(craft
       ? skillsOf(calling, craft).map(({ id, slot, move: { cooldown } }) => {
-          const { name, icon, says, takes } = look[id]!,
-            own = { name: t(name), hint: <ActionHint action={slot} /> };
+          const { name, short, icon, says, takes } = look[id]!,
+            own = { name: t(short), whole: t(name), hint: <ActionHint action={slot} /> };
           return id === home
             ? { ...first, ...own }
             : { ...own, id, icon: <Icon name={icon} brushed />, time: takes ? t(takes) : t('world.resting', { n: secondsOf(cooldown) }), text: t(says) };
@@ -102,7 +102,7 @@ export function Training({ hero, frame, self, page, tab, open, track, plain }: P
     },
   ];
   const [chosen, choose] = useState(tab ?? 'cast');
-  const skill = skills.find((s) => s.id === chosen) ?? first;
+  const skill: { whole?: string } & (typeof skills)[number] = skills.find((s) => s.id === chosen) ?? first;
   const nodes = rank
     ? realms.map(([name, xp]) => ({ name: v(name), xp }))
     : thresholds.map((xp, i) => ({ name: 'Cấp ' + (i + 1), xp }));
@@ -151,7 +151,7 @@ export function Training({ hero, frame, self, page, tab, open, track, plain }: P
       </nav>
       {page === 'skills' ? (
         <>
-          <div className="hub-skills" role="group" aria-label={craftsmen[calling].name}>
+          <div className="hub-skills" data-many={skills.length > 4 || undefined} role="group" aria-label={craftsmen[calling].name}>
             {skills.map((s) => (
               <button key={s.id} aria-pressed={s === skill} onClick={() => choose(s.id)}>
                 {s.hint}
@@ -162,7 +162,7 @@ export function Training({ hero, frame, self, page, tab, open, track, plain }: P
             ))}
           </div>
           <section aria-live="polite">
-            <h3 className="display">{skill.name}</h3>
+            <h3 className="display">{skill.whole ?? skill.name}</h3>
             <p>{skill.text}</p>
             <Button primary onClick={() => open('traits')}>
               Mạch tu luyện <Mark of="next" />
