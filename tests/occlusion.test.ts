@@ -64,6 +64,9 @@ describe('the dark in the corners', () => {
     const halves = occlusion.passes.map(([, half]) => half);
     expect(halves.map(({ width, height }) => [width, height])).toEqual([[33, 17], [33, 17]]);
     expect(targets.slice(0, 3)).toEqual([...halves, target]);
+    // On a fine screen half of it would be more than anybody sees.
+    occlusion.setSize(3840, 2160);
+    expect(halves.map(({ width, height }) => [width, height])).toEqual([[960, 540], [960, 540]]);
   });
 
   it('leaves nothing on the card once it is given up', () => {

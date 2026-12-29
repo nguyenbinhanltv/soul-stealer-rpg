@@ -1,6 +1,6 @@
 /**
  * Less light of the sky gets into corners, and under whoever stands on the ground: ground truth ambient occlusion (Jimenez and
- * others, 2016), worked out at half of the resolution.
+ * others, 2016), worked out at half of the resolution, or at a quarter where the pixels are many and fine.
  *
  * It is laid over the picture when all that is solid is there and nothing yet of what is see-through. So it never darkens a
  * warning on the ground, a stroke of ink or a glow, which are drawn over it. What is solid and glows is left as it is, and so is
@@ -35,6 +35,8 @@ import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 const REACH = 0.75;
 const SHARE = 0.85;
 const CURVE = 1.35;
+/** From so many pixels on a quarter of the resolution is as fine as half of it is elsewhere. */
+const MANY = 4e6;
 /** How bright something has to be to be left alone, and from where on that begins. */
 const BRIGHT = { from: 0.5, to: 1.02 };
 
@@ -47,6 +49,7 @@ const DEPTH_GLSL = /* glsl */ `
 uniform sampler2D tDepth;
 uniform vec4 uLens;
 uniform vec2 uRange;
+uniform int uStep; // pixels of the picture to one of these
 float away(ivec2 p) { return uRange.x * uRange.y / (uRange.y - texelFetch(tDepth, p, 0).r * (uRange.y - uRange.x)); }
 vec3 place(ivec2 p) {
   ivec2 size = textureSize(tDepth, 0);
@@ -62,13 +65,13 @@ const GATHER = /* glsl */ `
 #define TURNS 2
 #define STEPS 3
 ${DEPTH_GLSL}
-uniform float uMetre; // pixels that a metre takes at a distance of one
+uniform float uMetre; // of its own pixels that a metre takes at a distance of one
 void main() {
   ivec2 at = ivec2(gl_FragCoord.xy);
-  ivec2 c = at * 2;
+  ivec2 c = at * uStep, x = ivec2(uStep, 0), y = ivec2(0, uStep);
   vec3 here = place(c);
   if (-here.z > uRange.y * 0.9) { gl_FragColor = vec4(1.0); return; }
-  vec3 west = place(c - ivec2(2, 0)), east = place(c + ivec2(2, 0)), south = place(c - ivec2(0, 2)), north = place(c + ivec2(0, 2));
+  vec3 west = place(c - x), east = place(c + x), south = place(c - y), north = place(c + y);
   // Of two neighbours the one that lies on the same surface.
   vec3 along = abs(west.z - here.z) < abs(east.z - here.z) ? here - west : east - here;
   vec3 across = abs(south.z - here.z) < abs(north.z - here.z) ? here - south : north - here;
@@ -91,7 +94,7 @@ void main() {
     float high0 = low0, high1 = low1;
     for (int k = 0; k < STEPS; k++) {
       float far = (float(k) + 0.25 + start * 0.75) / float(STEPS);
-      ivec2 off = ivec2(round(way * (1.2 + reach * far * far))) * 2;
+      ivec2 off = ivec2(round(way * (1.2 + reach * far * far))) * uStep;
       vec3 a = place(c + off) - here, b = place(c - off) - here;
       vec2 gone = vec2(length(a), length(b));
       // What stands further away than that is something else, such as the ground far behind somebody.
@@ -116,12 +119,12 @@ uniform sampler2D tOpen;
 void main() {
   ivec2 at = ivec2(gl_FragCoord.xy);
   ivec2 last = textureSize(tOpen, 0) - 1;
-  float z = away(at * 2);
+  float z = away(at * uStep);
   float same = 1.0 / (0.4 + 0.02 * z);
   vec2 sum = vec2(0.0);
   for (int y = -2; y < 2; y++) for (int x = -2; x < 2; x++) {
     ivec2 p = clamp(at + ivec2(x, y), ivec2(0), last);
-    float w = max(0.001, 1.0 - abs(away(p * 2) - z) * same);
+    float w = max(0.001, 1.0 - abs(away(p * uStep) - z) * same);
     sum += vec2(texelFetch(tOpen, p, 0).r, 1.0) * w;
   }
   gl_FragColor = vec4(sum.x / sum.y);
@@ -145,14 +148,14 @@ void main() {
   vec3 here = place(p);
   if (-here.z > uRange.y * 0.9) discard;
   ivec2 last = textureSize(tOpen, 0) - 1;
-  vec2 at = floor(gl_FragCoord.xy) * 0.5;
+  vec2 at = floor(gl_FragCoord.xy) / float(uStep);
   ivec2 base = ivec2(at);
   vec2 f = at - vec2(base);
   vec2 sum = vec2(0.0);
   for (int y = 0; y < 2; y++) for (int x = 0; x < 2; x++) {
     ivec2 q = min(base + ivec2(x, y), last);
     float w = (x == 0 ? 1.0 - f.x : f.x) * (y == 0 ? 1.0 - f.y : f.y);
-    w *= 1.0 / (0.02 + abs(away(q * 2) + here.z));
+    w *= 1.0 / (0.02 + abs(away(q * uStep) + here.z));
     sum += vec2(texelFetch(tOpen, q, 0).r, 1.0) * w;
   }
   float open = 1.0 - ${SHARE.toFixed(2)} * (1.0 - sum.x / max(sum.y, 1e-5));
@@ -182,7 +185,7 @@ export class Occlusion {
   private target: WebGLRenderTarget | null = null;
 
   constructor(private readonly renderer: WebGLRenderer) {
-    const seen = { tDepth: { value: this.depth }, uLens: { value: new Vector4() }, uRange: { value: new Vector2() } };
+    const seen = { tDepth: { value: this.depth }, uLens: { value: new Vector4() }, uRange: { value: new Vector2() }, uStep: { value: 2 } };
     const pass = (fragmentShader: string, uniforms = {}) =>
       new ShaderMaterial({ vertexShader: VERTEX, fragmentShader: `#define PI 3.14159265\n${fragmentShader}`, uniforms: { ...seen, ...uniforms }, blending: NoBlending, depthTest: false, depthWrite: false, toneMapped: false });
     this.gather = pass(GATHER, { uMetre: { value: 1 } });
@@ -219,7 +222,8 @@ export class Occlusion {
     if (image.width === width && image.height === height) return;
     this.depth.dispose();
     Object.assign(image, { width, height });
-    for (const target of [this.rough, this.soft]) target.setSize(Math.ceil(width / 2), Math.ceil(height / 2));
+    const step = (this.gather.uniforms.uStep.value = width * height < MANY ? 2 : 4);
+    for (const target of [this.rough, this.soft]) target.setSize(Math.ceil(width / step), Math.ceil(height / step));
   }
 
   /** Whether it is laid over the pictures that are drawn of this scene into this target from now on. */
