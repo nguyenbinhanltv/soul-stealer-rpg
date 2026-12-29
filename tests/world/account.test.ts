@@ -519,7 +519,7 @@ it.skipIf(!url)('erases everything there is about an account', () =>
       const all = await contents(pg);
       expect(JSON.stringify(all)).not.toContain('lake');
       for (const table of ['world_identity', 'world_device', 'world_account_code']) expect(all[table], table).toEqual([]);
-      expect(all.world_access.map((r) => JSON.parse(r).kind)).toEqual(['erased']);
+      expect(all.world_access.map((r) => JSON.parse(r).kind)).toEqual(['erased', 'forgotten']);
       expect(all.world_account).toHaveLength(1);
       expect(await d.read()).toMatchObject({ name: null, account: null });
       // The same Google account starts anew.
