@@ -3,6 +3,7 @@
  * the sockets the game looks for, what sways on him, and his thirty clips.
  */
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { EXTTextureWebP } from '@gltf-transform/extensions';
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { allClips } from './clips.mjs';
@@ -37,7 +38,7 @@ function edgeOf(steel) {
 }
 
 export async function buildRonin(io) {
-  const doc = await io.read(here('figure.glb').pathname);
+  const doc = await io.read(fileURLToPath(here('figure.glb')));
   const root = doc.getRoot();
   const [scene, ...unused] = root.listScenes().sort((a, b) => b.listChildren().length - a.listChildren().length);
   for (const other of unused) other.dispose();

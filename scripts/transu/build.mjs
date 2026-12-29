@@ -2,6 +2,7 @@
  * Puts the array master together: her figure from the workshop, brought to the ronin's joints so that both share
  * their clips, her three brushes, the places the game looks for, and what sways on her.
  */
+import { fileURLToPath } from 'node:url';
 import { Vector3 } from 'three';
 import { animate } from '../ronin/build.mjs';
 import { allClips } from '../ronin/clips.mjs';
@@ -56,7 +57,7 @@ const FEEL = {
 };
 
 export async function buildTransu(io) {
-  const figure = await fit(io, { name: 'transu', file: here('figure.glb').pathname, sockets: SOCKETS, shift: shiftOf });
+  const figure = await fit(io, { name: 'transu', file: fileURLToPath(here('figure.glb')), sockets: SOCKETS, shift: shiftOf });
   const { doc, buffer, bones, all } = figure;
   const skin = picture(figure, 'transu', here('figure.webp'));
   for (const material of doc.getRoot().listMaterials()) material.setBaseColorTexture(skin);

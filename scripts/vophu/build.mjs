@@ -2,6 +2,7 @@
  * Puts Võ phu together, who fights with bare hands: his figure from the workshop, brought to the
  * ronin's joints so that both share their clips, the places the game looks for, and what sways on him.
  */
+import { fileURLToPath } from 'node:url';
 import { Vector3 } from 'three';
 import { animate } from '../ronin/build.mjs';
 import { allClips } from '../ronin/clips.mjs';
@@ -78,7 +79,7 @@ function armsOf(mesh, names) {
 }
 
 export async function buildVophu(io) {
-  const figure = await fit(io, { name: 'vophu', file: here('figure.glb').pathname, sockets: SOCKETS, shift: shiftOf });
+  const figure = await fit(io, { name: 'vophu', file: fileURLToPath(here('figure.glb')), sockets: SOCKETS, shift: shiftOf });
   const { doc, buffer, bones, all, mesh } = figure;
 
   // What he wears on his fists: one pair of three, the game shows the one he fights with.
