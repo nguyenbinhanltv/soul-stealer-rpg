@@ -28,15 +28,17 @@ export async function until(check, message = 'fixture timeout', ms = 12000, inte
   } while (Date.now() < end);
   throw Error(message);
 }
-/** A database of its own on the server that HK_POSTGRES names, for machines without Docker. Only that database is dropped. */
-async function borrowedDatabase(server) {
+/** A database of its own on the server that HK_POSTGRES names, for machines without Docker. Only that database is dropped.
+ * `model` is one of ours to begin as a copy of. */
+async function borrowedDatabase(server, model) {
   const name = 'hk_' + randomBytes(8).toString('hex'),
     owner = new pg.Client({ connectionString: server });
   await owner.connect();
-  await owner.query('CREATE DATABASE ' + name);
+  await owner.query('CREATE DATABASE ' + name + (model ? ' TEMPLATE ' + model : ''));
   const url = new URL(server);
   url.pathname = '/' + name;
-  const connection = new pg.Client({ connectionString: url.href });
+  // The container has no other clock either.
+  const connection = new pg.Client({ connectionString: url.href, options: '-c TimeZone=UTC' });
   let error;
   for (const client of [owner, connection]) client.on('error', (e) => (error = e));
   async function dispose() {
@@ -54,6 +56,11 @@ async function borrowedDatabase(server) {
     url: url.href,
     connection,
     dispose,
+    /** Exactly what is in it now. Nobody may be connected meanwhile, so this one takes no more questions. */
+    async copy() {
+      await connection.end();
+      return borrowedDatabase(server, name);
+    },
     get error() {
       return error;
     },
