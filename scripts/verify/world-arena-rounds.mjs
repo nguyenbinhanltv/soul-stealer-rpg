@@ -331,7 +331,7 @@ const ways = {
     await a.page.keyboard.press('Escape');
     await until(() => a.arena.search?.wide && c.arena.search?.wide, 'the offer', 20000);
     await a.sees('Chỉ đấu khi cả hai cùng nhận');
-    await a.sees(/Có người lệch \d+% · Còn \d+ giây/);
+    await a.sees(/Có\sngười\slệch\s\d+%\s·\sCòn\s\d+\sgiây/);
     await a.shot('rounds-wide-hud');
     await a.press('Xem lời mời');
     await a.page.waitForTimeout(700);

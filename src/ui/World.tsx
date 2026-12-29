@@ -1042,7 +1042,9 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
                             : apart
                               ? search
                                 ? search.wide
-                                  ? t('arena.apart', { n: gapOf(search.might, search.wide.might) }) + ' · ' + t('arena.lasts', { n: remaining(search.wide, frame.tick) })
+                                  ? [t('arena.apart', { n: gapOf(search.might, search.wide.might) }), t('arena.lasts', { n: remaining(search.wide, frame.tick) })]
+                                      .map(whole)
+                                      .join('\u00a0· ')
                                   : t('arena.searching') + ' · ' + clock((frame.tick - search.since) / HZ)
                                 : fights && t('arena.rooms', { on: fights.rooms.on, limit: fights.rooms.limit })
                             : friends?.from && !run && !frame.lobby
