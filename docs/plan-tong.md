@@ -232,7 +232,7 @@ Ba lớp vẫn vào trận với cùng HP gốc như hiện nay, rồi mới nh�
 | **Chiêu** | Cùng một phím làm việc khác nhau | Một bộ Q/E/R/F và một bảng frame data. Mỗi chế độ chỉ có bảng sát thương riêng |
 | **Giao diện** | Hai bộ HUD, hai ngôn ngữ | Một sảnh ba thẻ, một khung HUD, sáu nhóm trang ở cùng vị trí (Phase H) |
 | **Tiến trình** | XP kiếm phái, tu vi, kỷ lục nằm rời | Ba thang riêng là Tầng, Võ cảnh, Hạng, hiện trên **một trang hồ sơ** |
-| **Tiền** | Tro, tinh thạch, vật liệu, đồng chợ | Không thêm loại tiền mới. Tháp và Võ Đài chỉ trả **tro**, dưới **một trần chung mỗi ngày** |
+| **Tiền** | Tro, tinh thạch, vật liệu, đồng chợ | Không thêm loại tiền mới. Tháp và Võ Đài chỉ trả **tro**, dưới **một trần chung mỗi ngày**. **Thử thách ngày không trả tro**: mọi người chơi cùng một hạt giống, nên băng ghi của người này nộp được cho người khác, và sửa đoạn cuối là thành lượt khác |
 | **Mục tiêu** | Tháp có mục tiêu tuần, Thế Giới Mở có "Việc kế" | Một danh sách ba **việc trong ngày**, việc nào cũng có cách hoàn thành ở cả ba chế độ |
 | **Mùa** | Bảng tuần của Tháp | Một lịch mùa 8 tuần cho Tháp và Võ Đài. Thế Giới Mở **không bao giờ** xóa tiến trình |
 | **Tên gọi** | Kiếm Sĩ, Kiếm tu, ronin; Phá cảnh, Đột phá; sân hồ, pond | Một bảng thuật ngữ trong từ điển i18n, mỗi khái niệm một tên |
@@ -480,7 +480,6 @@ Tay cầm không còn đủ nút cho từng bảng, vì phím chữ thập đang
 |---|---|
 | `world_tower` | Hồ sơ Tháp theo tài khoản: kỷ lục, sách hồn, dấu quyết đấu, kiếm phái, bản dựng, số phiên bản |
 | `world_tower_link` | Liên kết một-một giữa mã người chơi trên bảng điểm và tài khoản |
-| `world_tower_run` | Dấu của các lượt đã nhận phiếu, để một lượt chỉ tính một lần |
 | `world_tower_import` | Ảnh chụp trước và sau mỗi lần nhập save, dùng để hoàn tác |
 | `world_settings` | Ngôn ngữ, phím, trợ năng theo tài khoản |
 

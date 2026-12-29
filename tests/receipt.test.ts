@@ -16,7 +16,14 @@ import { Shelf } from '../server/shelf.ts';
 import { disguise, Store } from '../server/store.ts';
 import { replay } from '../src/game/replay';
 import { receiptKeys } from './receiptKeys';
-import { otherwise, playUntil } from './tapes';
+import { cutShort, otherwise, playUntil } from './tapes';
+
+/** What chance deals next, before it goes on by itself. */
+const dealt = vi.hoisted((): string[] => []);
+vi.mock('node:crypto', async (load) => {
+  const real = await load<typeof import('node:crypto')>();
+  return { ...real, randomUUID: () => dealt.shift() ?? real.randomUUID() };
+});
 
 const MONDAY = Date.UTC(2026, 11, 28, 12);
 const HOUR = 3600_000;
@@ -57,26 +64,26 @@ async function board(secret: string | null, rules = RULES) {
     });
     return { status: response.status, answer: await response.json() };
   };
-  /** Every ticket of a day has the same trial, whoever asks for it. */
-  const ticket = async (daily = true, rules = shelf.own) => ((await call('runs', undefined, { rules, daily })).answer as { run: string }).run;
+  const ticket = async (daily = false) => ((await call('runs', undefined, { rules: shelf.own, daily })).answer as { run: string }).run;
   /** Plays a run and waits for the judge. */
   const play = async (player: number, result: RunResult, more: object = { prove: true }, tape: object = result) => {
-    const run = await ticket(false);
+    const run = await ticket();
     clock.now += HOUR;
-    return handIn(run, player, result, more, tape);
+    return handIn(run, player, result, tape, more);
   };
-  const handIn = async (run: string, player: number, result: RunResult, more: object = { prove: true }, tape: object = result, level = 9) => {
+  const handIn = async (run: string, player: number, result: RunResult, tape: object, more: object = { prove: true }) => {
     const played = tape instanceof Uint8Array ? tape : JSON.stringify(tape);
-    let heard = await call('scores', player, { run, name: 'Player ' + player, ...result, tape: deflateRawSync(played, { level }).toString('base64'), ...more });
+    let heard = await call('scores', player, { run, name: 'Player ' + player, ...result, tape: deflateRawSync(played).toString('base64'), ...more });
     const asked = (heard.answer as Fate).state === 'checking';
-    while ((heard.answer as Fate).state === 'checking') {
-      await new Promise((done) => setTimeout(done, 10));
+    // Less and less often: the board answers three hundred times in five minutes, and a slow machine takes long for a replay.
+    for (let pause = 10; (heard.answer as Fate).state === 'checking'; pause = Math.min(500, pause * 1.5)) {
+      await new Promise((done) => setTimeout(done, pause));
       heard = await call('runs/' + run, player);
     }
     return { run, asked, status: heard.status };
   };
   const receipt = (run: string, player: number, account = ACCOUNT) => call(`receipts/${run}?account=${account}`, player);
-  return { store, shelf, clock, call, ticket, play, handIn, receipt };
+  return { store, clock, call, ticket, play, handIn, receipt };
 }
 
 describe('a receipt', () => {
@@ -86,7 +93,7 @@ describe('a receipt', () => {
     const { run } = await play(1, reached(12));
     const { status, answer } = await receipt(run, 1);
     expect(status).toBe(200);
-    expect(new Reader(known).open(answer.receipt)).toEqual({ run, mark: expect.stringMatching(/^[0-9a-f]{64}$/), player: playerMark(disguise(keyOf(1))), account: ACCOUNT, ...reached(12), season: 1, at: clock.now });
+    expect(new Reader(known).open(answer.receipt)).toEqual({ run, player: playerMark(disguise(keyOf(1))), account: ACCOUNT, ...reached(12), season: 1, at: clock.now });
     // Neither the key of the player nor what the board calls him is in it.
     const said = Buffer.from(answer.receipt.split('.')[1], 'base64url').toString();
     expect(said).not.toContain(keyOf(1));
@@ -162,127 +169,57 @@ describe('a receipt', () => {
   });
 });
 
-describe('a run of the trial of the day', () => {
-  /** Another run of the same trial. */
-  const better = reached(14);
-  const signed = async (at: Awaited<ReturnType<typeof board>>, runs: [run: string, player: number][]) => {
-    const heard = [];
-    for (const [run, player] of runs) heard.push((await at.receipt(run, player)).status);
-    return heard;
-  };
-
-  it('proves something once, under however many tickets, however it is packed and whoever brings it', async () => {
-    const at = await board(receiptKeys().secret);
-    const { ticket, handIn, clock, shelf } = at;
-    const other = shelf.put(RULES + '\n// the next version');
-    // These make something else of the same tape.
-    const odd = shelf.put(RULES.replace('details:', 'kills: 361, details:'));
-    const runs: [string, number][] = [[await ticket(), 1], [await ticket(), 1], [await ticket(), 2], [await ticket(true, other), 3]];
-    const last = await ticket(true, odd);
-    expect(new Set(runs.map(([run]) => seedOf(run))).size).toBe(1);
-    clock.now += HOUR;
-    for (const [i, [run, player]] of runs.entries()) expect((await handIn(run, player, reached(12), { prove: true }, reached(12), i % 2 ? 0 : 9)).status).toBe(200);
-    expect(await handIn(last, 4, { ...reached(12), kills: 361 }, { prove: true }, reached(12))).toMatchObject({ asked: true, status: 200 });
-    expect(await signed(at, [...runs, [last, 4]])).toEqual([200, 409, 409, 409, 409]);
-    // For the board of the day all of them count, as they always have.
-    expect((await at.call('scores?span=day', 2)).answer.you).toMatchObject({ wave: 12 });
-  });
-
-  it('proves something once also when all of them come at the same moment', async () => {
-    const at = await board(receiptKeys().secret);
-    const { ticket, handIn, clock } = at;
-    const runs: [string, number][] = [];
-    for (const player of [1, 1, 2, 2, 3]) runs.push([await ticket(), player]);
-    clock.now += HOUR;
-    await Promise.all(runs.map(([run, player], i) => handIn(run, player, reached(12), { prove: true }, reached(12), i % 2 ? 1 : 9)));
-    expect((await signed(at, runs)).filter((status) => status === 200)).toHaveLength(1);
-  });
-
-  it('is the same one however its tape is written, and another one is another', async () => {
-    const rules = (await bundleRules()).code;
-    const at = await board(receiptKeys().secret, rules);
-    const { ticket, handIn, clock, call } = at;
-    const run = await ticket(),
-      seed = seedOf(run);
+describe('a tape of somebody else', () => {
+  // Everybody plays the same trial, so nothing tells a run of one's own from the tape of another with a new end.
+  it('brings nobody a receipt for the trial of the day, nor does his own, and it counts there as it always has', async () => {
+    const { ticket, handIn, receipt, clock, call } = await board(receiptKeys().secret, (await bundleRules()).code);
+    const runs = await Promise.all(Array.from({ length: 8 }, () => ticket(true)));
+    const seed = seedOf(runs[0]);
+    expect(new Set(runs.map(seedOf))).toEqual(new Set([seed]));
     const { result, tape } = playUntil(3, seed);
-    expect(result.wave).toBe(3);
-    const ways = Object.entries(otherwise(tape));
-    for (const [way, bytes] of ways) {
-      expect(Buffer.from(bytes).equals(tape), way).toBe(false);
-      expect(replay(bytes, seed, 60 * 60 * 60), way).toMatchObject(result);
-    }
-    const others: [string, number][] = [];
-    for (let player = 2; player <= ways.length + 2; player++) others.push([await ticket(), player]);
+    const short = cutShort(tape),
+      { details: _, ...sooner } = replay(short, seed, 1e6);
+    expect(sooner.time).toBeLessThan(result.time);
     clock.now += HOUR;
-    expect((await handIn(run, 1, result, { prove: true }, tape)).status).toBe(200);
-    // The first of them is only packed in another way.
-    for (const [i, bytes] of [tape, ...ways.map(([, bytes]) => bytes)].entries()) {
-      const [theirs, player] = others[i];
-      expect(await handIn(theirs, player, result, { prove: true }, bytes, i ? 9 : 1)).toMatchObject({ asked: true, status: 200 });
+    // His own, the same under another ticket of his, and then what others make of it.
+    const brought: [number, RunResult, Uint8Array][] = [[1, result, tape], [1, result, tape], [2, result, tape], [3, sooner, short], ...Object.values(otherwise(tape)).map((bytes, i): [number, RunResult, Uint8Array] => [4 + i, result, bytes])];
+    for (const [i, [player, reached, bytes]] of brought.entries()) {
+      // The second one changes nothing on the board, so nobody plays it again.
+      expect(await handIn(runs[i], player, reached, bytes), String(i)).toMatchObject({ status: 200, asked: i !== 1 });
+      expect(await receipt(runs[i], player), String(i)).toEqual({ status: 409, answer: { error: 'ticket' } });
     }
-    expect(await signed(at, [[run, 1], ...others])).toEqual([200, 409, 409, 409, 409, 409]);
-    expect((await call('scores?span=day', 3)).answer.you).toMatchObject({ wave: 3 });
-
-    // Whoever plays it himself has a run of his own, also after he has come with that of somebody else.
-    const [own, once] = [await ticket(), playUntil(2, seed)];
-    clock.now += HOUR;
-    expect(once.result).not.toEqual(result);
-    await handIn(own, 2, once.result, { prove: true }, once.tape);
-    expect(await signed(at, [[own, 2], [run, 1]])).toEqual([200, 200]);
+    const { total, rows } = (await call('scores?span=day', 3)).answer;
+    expect(total).toBe(7);
+    expect(rows.filter((row: RunResult) => row.time === result.time)).toHaveLength(6);
+    expect(rows).toContainEqual(expect.objectContaining({ ...sooner, you: true }));
   }, 60_000);
 
-  it('uses up nothing on the first floor, which brings nothing', async () => {
-    const at = await board(receiptKeys().secret);
-    const { ticket, handIn, clock } = at;
-    const [short, same, far] = [await ticket(), await ticket(), await ticket()];
+  it('is worth nothing under the ticket of any other run, which has a seed of its own', async () => {
+    const warning = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    closing.push(() => warning.mockRestore());
+    const { ticket, handIn, receipt, clock } = await board(receiptKeys().secret, (await bundleRules()).code);
+    const [his, mine] = [await ticket(), await ticket()];
+    const { result, tape } = playUntil(3, seedOf(his));
     clock.now += HOUR;
-    for (const [run, player] of [[short, 1], [same, 2]] as const) expect((await handIn(run, player, reached(1))).status).toBe(200);
-    await handIn(far, 1, reached(12));
-    expect(await signed(at, [[short, 1], [same, 2], [far, 1]])).toEqual([409, 409, 200]);
-    expect((await at.call('scores?span=day', 2)).answer.you).toMatchObject({ wave: 1 });
-  });
+    expect((await handIn(his, 1, result, tape)).status).toBe(200);
+    expect((await handIn(mine, 2, result, tape)).status).toBe(422);
+    expect([(await receipt(his, 1)).status, (await receipt(mine, 2)).status]).toEqual([200, 409]);
+  }, 60_000);
 
-  it('is the only one of its player on that day, and he has another the next day', async () => {
-    const at = await board(receiptKeys().secret);
-    const { ticket, handIn, clock } = at;
-    const [first, second, theirs] = [await ticket(), await ticket(), await ticket()];
-    clock.now += HOUR;
-    await handIn(first, 1, reached(12));
-    // It is better, so the board of the day wants it played again all the same.
-    expect(await handIn(second, 1, better)).toMatchObject({ asked: true, status: 200 });
-    await handIn(theirs, 2, reached(9));
-    // This one changes nothing there, and nobody plays it again for a receipt.
-    const third = await ticket();
-    clock.now += HOUR;
-    expect(await handIn(third, 1, reached(5))).toMatchObject({ asked: false, status: 200 });
-    expect(await signed(at, [[first, 1], [second, 1], [third, 1], [theirs, 2]])).toEqual([200, 409, 409, 200]);
-    clock.now += 24 * HOUR;
-    const next = await ticket();
-    clock.now += HOUR;
-    await handIn(next, 1, reached(6));
-    expect(await signed(at, [[next, 1], [first, 1]])).toEqual([200, 200]);
-  });
-
-  it('proves nothing more after its player has gone, or has become one with another', async () => {
-    const at = await board(receiptKeys().secret);
-    const { ticket, handIn, clock, call } = at;
-    const [mine, his, again] = [await ticket(), await ticket(), await ticket()];
-    clock.now += HOUR;
-    await handIn(mine, 1, reached(12));
-    await handIn(his, 2, better);
-    const { code } = (await call('passes', 1, {})).answer as { code: string };
-    expect((await call('links', 2, { code })).status).toBe(200);
-    // One player has one of them on a day, and the one who gave the code keeps his.
-    expect(await signed(at, [[mine, 1], [his, 1], [mine, 2]])).toEqual([200, 409, 200]);
-    expect((await call('player', 1, undefined, 'DELETE')).status).toBe(200);
-    expect(await signed(at, [[mine, 1], [his, 2]])).toEqual([409, 409]);
-    await handIn(again, 1, reached(12));
-    expect(await signed(at, [[again, 1]])).toEqual([409]);
+  it('never has the seed of a ticket that is still good', async () => {
+    const { ticket, clock } = await board(null);
+    const twin = (n: number) => `0badcafe-0000-4000-8000-${String(n).padStart(12, '0')}`;
+    // Chance deals the same again, then a trial, and then something else.
+    dealt.push(twin(1), twin(2), 'da1e0001-0000-4000-8000-000000000003', keyOf(4));
+    expect([await ticket(), await ticket()]).toEqual([twin(1), keyOf(4)]);
+    clock.now += 25 * HOUR;
+    dealt.push(twin(5));
+    expect(await ticket()).toBe(twin(5));
   });
 });
 
 describe('the signature', () => {
-  const receipt: Receipt = { run: keyOf(9), mark: 'cd'.repeat(32), player: playerMark('x'), account: ACCOUNT, ...reached(12), season: 1, at: MONDAY };
+  const receipt: Receipt = { run: keyOf(9), player: playerMark('x'), account: ACCOUNT, ...reached(12), season: 1, at: MONDAY };
   const { secret, known } = receiptKeys();
   const signer = new Signer(secret);
   const reader = new Reader(known);
@@ -310,7 +247,7 @@ describe('the signature', () => {
     expect(new Reader().open(fresh)).toBeNull();
   });
   it('does not help something that is no receipt, or one of another calendar', () => {
-    const odd = [{ season: 2 }, { wave: 0 }, { wave: 1.5 }, { time: -1 }, { at: -1 }, { run: 'x' }, { mark: 'x' }, { mark: undefined }, { player: 'x' }, { account: 'x' }, { points: undefined }];
+    const odd = [{ season: 2 }, { wave: 0 }, { wave: 1.5 }, { time: -1 }, { at: -1 }, { run: 'x' }, { player: 'x' }, { account: 'x' }, { points: undefined }];
     for (const change of odd) expect(reader.open(signer.write({ ...receipt, ...change } as Receipt)), JSON.stringify(change)).toBeNull();
   });
   it('is made with an Ed25519 key only, and a wrong one is not told to anybody', () => {

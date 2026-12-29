@@ -1,4 +1,4 @@
-/** Real runs of the Tower, and the same tapes written in other ways, which the rules read as the same run. */
+/** Real runs of the Tower, and what somebody can make of the tape of another. */
 import { outcomeOf } from '../src/game/replay';
 import { createSim } from '../src/game/sim';
 import { recorded } from '../src/game/tape';
@@ -54,7 +54,13 @@ function write({ start, stretches }: Tape, padded = false): Uint8Array {
   return Uint8Array.from([...start, ...stretches.flatMap(one)]);
 }
 
-/** None of them has the bytes of the first one, and all of them come to the same. */
+/** Ends a little before he falls, so it comes to another time and is no tape that anybody has seen. */
+export function cutShort(bytes: Uint8Array): Uint8Array {
+  const { start, stretches } = read(bytes),
+    last = stretches.at(-1)!;
+  return write({ start, stretches: [...stretches.slice(0, -1), { ...last, ticks: last.ticks - 30 }] });
+}
+/** The same run, written in other ways. */
 export function otherwise(bytes: Uint8Array): Record<'split' | 'padded' | 'repeated' | 'idle', Uint8Array> {
   const tape = read(bytes),
     { start, stretches } = tape;

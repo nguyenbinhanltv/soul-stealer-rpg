@@ -14,8 +14,7 @@ const PATIENCE = 180_000;
 const MEMORY = { maxOldGenerationSizeMb: 32, maxYoungGenerationSizeMb: 8 };
 
 export type Outcome = RunResult & { details: RunDetails };
-/** `print` stands for the bytes of the tape and its seed. */
-type Answer = { outcome: Outcome; print: string } | { doubt: string };
+type Answer = { outcome: Outcome } | { doubt: string };
 
 /** What the replay came to, if that is not what was claimed. */
 function difference(claim: RunResult, outcome: RunResult): string | null {
@@ -55,8 +54,7 @@ export class Judge {
       if (!answer) continue;
       const doubt = 'doubt' in answer ? answer.doubt : difference(trial, answer.outcome);
       if (doubt) console.warn(`run ${trial.id} refused: ${doubt}`);
-      const { outcome, print } = answer as { outcome: Outcome; print: string };
-      this.store.settle(trial.id, doubt ?? outcome.details, print);
+      this.store.settle(trial.id, doubt ?? (answer as { outcome: Outcome }).outcome.details);
     }
   }
 

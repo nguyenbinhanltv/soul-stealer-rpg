@@ -3,7 +3,7 @@ import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
-import { CODE, DAILY, isDailyRun, isOfTrials, PAGE, RECEIPT_LASTS, seedOf, type Board, type BoardRow, type ExportLine, type Fate, type Pass, type Place, type RunDetails, type RunResult, type Span, type Standing } from './protocol.ts';
+import { CODE, DAILY, isDailyRun, isOfTrials, PAGE, RECEIPT_LASTS, type Board, type BoardRow, type ExportLine, type Fate, type Pass, type Place, type RunDetails, type RunResult, type Span, type Standing } from './protocol.ts';
 
 const SCHEMA = `
   CREATE TABLE IF NOT EXISTS runs (
@@ -51,13 +51,9 @@ const SCHEMA = `
     points INTEGER NOT NULL,
     kills INTEGER NOT NULL,
     time REAL NOT NULL,
-    at INTEGER NOT NULL,
-    mark TEXT NOT NULL UNIQUE,
-    print TEXT NOT NULL UNIQUE,
-    day TEXT
+    at INTEGER NOT NULL
   ) WITHOUT ROWID;
   CREATE INDEX IF NOT EXISTS proofs_by_age ON proofs (at);
-  CREATE UNIQUE INDEX IF NOT EXISTS proofs_of_trials ON proofs (player, day) WHERE day IS NOT NULL;
 `;
 /**
  * What the tables above have gained since they first went live. Only ever add to them, and never what an older server
@@ -162,12 +158,6 @@ export function dealt(now: number): string {
 
 /** The key itself never reaches the disk: whoever reads the file cannot play in someone's name. */
 export const disguise = (key: string) => createHash('sha256').update(key).digest('hex');
-/** Stands for a run: what it was played with, and what that came to. Not for its tape, because one run can be written down
- * in any number of ways, and with keys that change nothing. */
-const markOf = (id: string, { wave, points, kills, time }: RunResult) => disguise(`${seedOf(id)} ${wave} ${points} ${kills} ${time}`);
-/** Nobody is paid for the first floor (src/tower/rewards.ts), where two runs easily come to the same. So nobody is told that
- * his was somebody else's, and no trial of the day is used up there. */
-export const pays = ({ wave }: RunResult) => wave > 1;
 /** What an export calls a player. Another export, with another salt, calls him something else. */
 const ownerOf = (salt: string, player: string) => `${salt}:${disguise(`${salt}:${player}`)}`;
 /** A line that was restored from an export belongs to one of these until its player shows up. */
@@ -227,14 +217,18 @@ export class Store {
   /** A ticket for a run by these rules. It carries the seed, so it is there before the run begins. */
   begin(now: number, rules: string | null = null, daily = false): string {
     let id = randomUUID() as string;
-    if (daily) id = dealt(now) + id.slice(8);
-    // One in 65536 would pass for a trial.
-    else while (isDailyRun(id)) id = randomUUID();
-    this.together(() => {
+    return this.together(() => {
       this.run('DELETE FROM runs WHERE started < :oldest', { oldest: now - TICKET_LASTS });
+      if (daily) id = dealt(now) + id.slice(8);
+      // One in 65536 would pass for a trial. And with the seed of another ticket the tape of one run would do for both.
+      else while (isDailyRun(id) || this.isDealt(id.slice(0, 8))) id = randomUUID();
       this.run('INSERT INTO runs (id, started, rules) VALUES (:id, :now, :rules)', { id, now, rules });
+      return id;
     });
-    return id;
+  }
+
+  private isDealt(seed: string): boolean {
+    return !!this.one("SELECT 1 FROM runs WHERE id > :seed AND id < :seed || 'g'", { seed });
   }
 
   /** What a ticket is worth to this player. One already counted for him is no error: his browser may not have heard the answer. */
@@ -303,15 +297,8 @@ export class Store {
     });
   }
 
-  /**
-   * The judge has spoken: either what the run was like, or why it is not believed. Another server may have been quicker.
-   *
-   * Everybody has the same trial of the day and as many tickets for it as he likes, so a run proves something only once,
-   * whoever hands it in, and of the trials of a day each player proves one, the first. For the board they all count as they
-   * always have. A run is known by its `mark` (markOf). `print` stands for the bytes of its tape (trial.js), which other
-   * rules may have made something else of.
-   */
-  settle(id: string, verdict: RunDetails | string, print: string | null = null): void {
+  /** The judge has spoken: either what the run was like, or why it is not believed. Another server may have been quicker. */
+  settle(id: string, verdict: RunDetails | string): void {
     this.together(() => {
       const trial = this.one<Row & { day: string | null }>('SELECT player, name, wave, points, kills, time, at, day FROM trials WHERE id = :id AND doubt IS NULL', { id });
       if (!trial) return;
@@ -320,22 +307,22 @@ export class Store {
         return;
       }
       this.run('DELETE FROM trials WHERE id = :id', { id });
-      const { player, wave, points, kills, time, at, day } = trial;
+      const { player, wave, points, kills, time, at } = trial;
       this.run('DELETE FROM proofs WHERE at < :oldest', { oldest: at - RECEIPT_LASTS });
-      if (print && pays(trial)) this.run('INSERT OR IGNORE INTO proofs (id, player, wave, points, kills, time, at, mark, print, day) VALUES (:id, :player, :wave, :points, :kills, :time, :at, :mark, :print, :day)', { id, player, wave, points, kills, time, at, mark: markOf(id, trial), print, day });
+      if (!isDailyRun(id)) this.run('INSERT OR IGNORE INTO proofs (id, player, wave, points, kills, time, at) VALUES (:id, :player, :wave, :points, :kills, :time, :at)', { id, player, wave, points, kills, time, at });
       this.enterEach(trial, verdict);
       this.rename(player, trial.name);
     });
   }
 
-  /** Whether he has proven the trial of this day already, so that no other of his is worth a replay for a receipt. */
-  provenOn(day: string | null, player: string): boolean {
-    return day !== null && !!this.one('SELECT 1 FROM proofs WHERE player = :player AND day = :day', { player, day });
-  }
-
-  /** A run of his that the judge has played again, for as long as it is worth a receipt. */
-  proofOf(id: string, player: string, now: number): (RunResult & { at: number; mark: string }) | undefined {
-    return this.one('SELECT wave, points, kills, time, at, mark FROM proofs WHERE id = :id AND player = :player AND at >= :oldest', { id, player, oldest: now - RECEIPT_LASTS });
+  /**
+   * A run of his that the judge has played again, for as long as it is worth a receipt. Never a trial of the day: everybody
+   * plays the same one there, so the tape of one player would do for all the others, and could be cut short or changed at
+   * the end to look like a run of their own. A ticket for any other run has a seed that no other has.
+   */
+  proofOf(id: string, player: string, now: number): (RunResult & { at: number }) | undefined {
+    if (isDailyRun(id)) return;
+    return this.one('SELECT wave, points, kills, time, at FROM proofs WHERE id = :id AND player = :player AND at >= :oldest', { id, player, oldest: now - RECEIPT_LASTS });
   }
 
   waiting(): number {
@@ -478,8 +465,6 @@ export class Store {
     const name = this.nameOf(to) ?? this.nameOf(from);
     for (const row of this.all<Row>(`SELECT ${LINE} FROM bests WHERE player = :from`, { from })) this.enter({ ...row, player: to });
     this.run('DELETE FROM bests WHERE player = :from', { from });
-    // The two of them may have proven a trial each on the same day. That of the one who stays is his.
-    this.run('UPDATE proofs SET player = \'\', day = NULL WHERE player = :from AND day IN (SELECT day FROM proofs WHERE player = :to)', { from, to });
     for (const table of ['runs', 'trials', 'links', 'proofs']) this.run(`UPDATE ${table} SET player = :to WHERE player = :from`, { from, to });
     if (name) this.rename(to, name);
   }
@@ -518,9 +503,7 @@ export class Store {
   /** Takes him off every board, with all that belongs to him. */
   remove(player: string): number {
     return this.together(() => {
-      for (const table of ['runs', 'trials', 'links', 'passes']) this.run(`DELETE FROM ${table} WHERE player = :player`, { player });
-      // The marks of his runs stay for their days, as nobody's. Otherwise he could prove the same ones again.
-      this.run('UPDATE proofs SET player = \'\', day = NULL WHERE player = :player', { player });
+      for (const table of ['runs', 'trials', 'links', 'passes', 'proofs']) this.run(`DELETE FROM ${table} WHERE player = :player`, { player });
       return this.run('DELETE FROM bests WHERE player = :player', { player });
     });
   }

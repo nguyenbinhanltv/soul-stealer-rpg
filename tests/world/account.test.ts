@@ -580,7 +580,7 @@ const former = {
   },
 };
 /** What came after them hangs on the accounts too. */
-const tower = ['world_tower', 'world_tower_link', 'world_tower_run', 'world_tower_import', 'world_settings'];
+const tower = ['world_tower', 'world_tower_link', 'world_tower_import', 'world_settings'];
 const own = [...tower, ...['access', 'code', 'device', 'ended', 'ousted'].map((k) => 'world_account_' + k), 'world_account'];
 it.skipIf(!url)('fills the accounts of a database from before without touching anything else', () =>
   isolated(async (current, reopen, pg) => {

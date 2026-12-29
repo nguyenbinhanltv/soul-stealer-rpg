@@ -197,6 +197,23 @@ it('asks for a proof as long as somebody wants receipts, and tells them of every
   expect(line.proofs).toEqual([true]);
 });
 
+it('asks for no proof of a trial of the day, which brings nothing', async () => {
+  const { clock } = await openBoard();
+  const receipts = { wanted: true, runs: [] as string[], earned: (run: string) => void receipts.runs.push(run) };
+  const { hud, ladder, until, ready } = visit(receipts);
+  await ladder.load('day');
+  await until(({ daily }) => daily !== null);
+  play(ladder, clock, ladder.beginDaily()!);
+  await ladder.sign('Lan');
+  expect(hud.get().entry).toMatchObject({ state: 'placed', standing: { day: { place: 1 } } });
+  expect([line.proofs, receipts.runs]).toEqual([[undefined], []]);
+  await ready();
+  play(ladder, clock);
+  await until(({ entry }) => entry.state === 'placed');
+  expect(line.proofs).toEqual([undefined, true]);
+  expect(receipts.runs).toHaveLength(1);
+});
+
 it('lets the game begin without a board, and has a ticket as soon as there is one', async () => {
   const { clock } = await openBoard();
   line.away = 3;

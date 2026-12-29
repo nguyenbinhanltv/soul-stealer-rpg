@@ -308,7 +308,8 @@ export class Ladder {
   private async handIn(evidence: Evidence, name: string, onCheck?: () => void): Promise<Standing> {
     const { run } = evidence;
     const forget = () => readUnsent()?.run === run && write(UNSENT_KEY, null);
-    const prove = !!this.receipts?.wanted;
+    // There is no receipt for a trial (server/store.ts).
+    const prove = !!this.receipts?.wanted && !isDailyRun(run);
     try {
       let fate = await this.insist<Fate>('scores', { ...evidence, name, ...(prove && { prove }) } satisfies ScoreRequest);
       write(NAME_KEY, name);

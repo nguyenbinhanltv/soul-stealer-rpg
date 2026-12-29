@@ -1,6 +1,6 @@
 /** What an account has of the Tower: two devices, imports and the way back, settings, receipts, and where all of it goes when
  * an account changes hands or ends. */
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import type pg from 'pg';
 import WebSocket from 'ws';
@@ -46,11 +46,9 @@ async function pair(t: Town, sub = 'river') {
 }
 /** What the board would have signed for a run of this account. */
 const signed = (account: string, more: Partial<Receipt> = {}) => {
-  const { at = Date.now(), run: ticket = randomUUID() } = more;
-  return signer.write({ run: ticket, mark: markFor(ticket), player: playerMark('one'), account, ...run(12), kills: 90, season: seasonOf(at), at, ...more });
+  const at = more.at ?? Date.now();
+  return signer.write({ run: randomUUID(), player: playerMark('one'), account, ...run(12), kills: 90, season: seasonOf(at), at, ...more });
 };
-/** Stands for what was played under this ticket. */
-const markFor = (ticket: string) => createHash('sha256').update(ticket).digest('hex');
 const heroOf = async (store: WorldStore, b: Browser) => (await store.lookup(b.token))!.hero;
 const journal = (pg: pg.Client) => rows(pg, "SELECT source,message,ash,xp FROM world_receipt WHERE source LIKE 'tower/%' ORDER BY revision");
 
@@ -331,7 +329,7 @@ describe.skipIf(!url)('a receipt', () => {
       const good = signed(account),
         [name, body, signature] = good.split('.');
       const better = Buffer.from(JSON.stringify({ ...JSON.parse(Buffer.from(body, 'base64url').toString()), wave: 60 })).toString('base64url');
-      const strange = new Signer(receiptKeys().secret).write({ run: randomUUID(), mark: markFor('x'), player: playerMark('one'), account, ...run(12), kills: 1, season: seasonOf(Date.now()), at: Date.now() });
+      const strange = new Signer(receiptKeys().secret).write({ run: randomUUID(), player: playerMark('one'), account, ...run(12), kills: 1, season: seasonOf(Date.now()), at: Date.now() });
       const wrong = [undefined, '', 7, `${name}.${better}.${signature}`, `${name}.${body}.`, `${name}.${strange.split('.').slice(1).join('.')}`];
       for (const receipt of wrong) expect(await b.tower({ action: 'receipt', receipt })).toEqual({ status: 409, error: 'Phiếu này không đúng.' });
       // With a key that is not known here it may only be too early, so the page is to come again.
@@ -351,60 +349,36 @@ describe.skipIf(!url)('a receipt', () => {
       expect(await journal(pg)).toHaveLength(1);
     }), 60_000);
 
-  it('counts for the first who brings its run, under whatever ticket, player or account', () =>
+  it('counts for nobody if it is for a trial of the day, which everybody plays alike', () =>
     tower(async (t, pg, store) => {
-      const [b, other, bare] = [t.browser(), t.browser(), t.browser()];
+      const [b, bare] = [t.browser(), t.browser()];
       await b.signIn('river', fighter);
-      await other.signIn('brook', { ...fighter, name: 'Lam' });
       await bare.signIn('hill');
-      const [mine, theirs, last] = [(await b.tower()).account, (await other.tower()).account, (await bare.tower()).account];
-      const daily = () => 'da1e0011' + randomUUID().slice(8);
-      const [ticket, mark] = [daily(), markFor('one day')];
-      const first = signed(mine, { run: ticket, mark });
-      expect(await b.tower({ action: 'receipt', receipt: first })).toMatchObject({ status: 200, today: { paid: 33 } });
-      const refused = { status: 409, error: 'Lượt này đã được nhận.' };
-      // The same player under another ticket, another player, and another account with and without a fighter.
-      expect(await b.tower({ action: 'receipt', receipt: signed(mine, { run: daily(), mark }) })).toEqual(refused);
-      expect(await b.tower({ action: 'receipt', receipt: signed(mine, { run: daily(), mark, player: playerMark('two') }) })).toEqual(refused);
-      for (const more of [{ run: ticket }, { run: daily() }, { run: randomUUID() }]) {
-        expect(await other.tower({ action: 'receipt', receipt: signed(theirs, { ...more, mark, player: playerMark('two') }) })).toEqual(refused);
-        expect(await bare.tower({ action: 'receipt', receipt: signed(last, { ...more, mark }) })).toEqual(refused);
+      const { ash } = await heroOf(store(), b);
+      // As a board from before this rule would have signed it.
+      for (const who of [b, bare]) {
+        const receipt = signed((await who.tower()).account, { run: 'da1e0011' + randomUUID().slice(8) });
+        expect(await who.tower({ action: 'receipt', receipt })).toEqual({ status: 409, error: 'Thử thách ngày không có tro.' });
+        expect(await who.tower()).toMatchObject({ version: 0, profile: { proven: null } });
       }
-      // They have neither the ash nor the record, and the player of the board stays with the first.
-      expect((await heroOf(store(), other)).ash).toBe(0);
-      for (const who of [other, bare]) expect(await who.tower()).toMatchObject({ version: 0, profile: { proven: null } });
-      expect(await rows(pg, 'SELECT player FROM world_tower_link')).toEqual([{ player: playerMark('one') }]);
-      // His own answer may have been lost, and then he brings the very same one.
-      expect(await b.tower({ action: 'receipt', receipt: first })).toMatchObject({ status: 200, today: { paid: 33 } });
-      expect(await journal(pg)).toHaveLength(1);
+      expect((await heroOf(store(), b)).ash).toBe(ash);
+      expect(await journal(pg)).toEqual([]);
+      expect(await rows(pg, 'SELECT 1 FROM world_tower_link')).toEqual([]);
     }), 60_000);
 
-  it('goes to one of two accounts that bring the same run at the same moment', () =>
+  it('pays one of the accounts that bring the same run at the same moment', () =>
     tower(async (t, pg) => {
-      const people = [];
-      for (const [i, sub] of ['river', 'brook', 'hill', 'lake'].entries()) {
+      const people = [],
+        once = randomUUID();
+      for (const sub of ['river', 'brook', 'hill', 'lake']) {
         const b = t.browser();
         await b.signIn(sub, { ...fighter, name: 'Lam ' + sub });
-        people.push({ b, receipt: signed((await b.tower()).account, { mark: markFor('same'), player: playerMark('p' + i) }) });
+        people.push({ b, receipt: signed((await b.tower()).account, { run: once }) });
       }
       const heard = await Promise.all(people.map(({ b, receipt }) => b.tower({ action: 'receipt', receipt })));
       expect(heard.map((it) => it.status).sort()).toEqual([200, 409, 409, 409]);
       expect(await journal(pg)).toHaveLength(1);
       expect(await rows(pg, 'SELECT 1 FROM world_tower')).toHaveLength(1);
-    }), 60_000);
-
-  it('is remembered by its run for as long as somebody could bring it', () =>
-    tower(async (t, pg, store) => {
-      const b = t.browser();
-      await b.signIn('river');
-      const { account } = await b.tower();
-      await b.tower({ action: 'receipt', receipt: signed(account, { at: Date.now() - RECEIPT_LASTS + 60_000 }) });
-      const left = async () => (await rows(pg, 'SELECT 1 FROM world_tower_run')).length;
-      await minute(store());
-      expect(await left()).toBe(1);
-      await pg.query("UPDATE world_tower_run SET at=at-interval '25 hours'");
-      await minute(store());
-      expect(await left()).toBe(0);
     }), 60_000);
 
   it('brings no more than the day allows, together with the arena, and more the next day', () =>
@@ -518,8 +492,6 @@ describe.skipIf(!url)('an account with a Tower', () => {
       expect(both).toMatchObject({ account, choices: { language: { value: 'en' } }, held: expect.stringContaining('ba ngày'), imports: [{ later: false }] });
       expect(await rows(pg, 'SELECT player FROM world_tower_link')).toEqual([{ player: playerMark('one') }]);
       expect(await rows(pg, 'SELECT subject FROM world_account')).toEqual([{ subject: 'brook' }]);
-      // Both runs have been brought, also the one of the account that is no more.
-      expect(await rows(pg, 'SELECT DISTINCT account=(SELECT id FROM world_account) AS his,count(*)::int AS n FROM world_tower_run GROUP BY 1')).toEqual([{ his: true, n: 2 }]);
       // Nothing is written while somebody else can still have the account back.
       const [{ id }] = both.imports;
       const orders = [{ action: 'save', version: both.version, profile: blankProfile() }, { action: 'undo', id, version: both.version }, { action: 'import', id: randomUUID(), version: both.version, profile: red },
@@ -565,7 +537,7 @@ describe.skipIf(!url)('an account with a Tower', () => {
       expect((await a.read()).account.leaving).toBeGreaterThan(Date.now() + 6 * day);
       await due('1 minute');
       await minute(store());
-      for (const table of ['world_account', 'world_account_device', 'world_tower', 'world_tower_import', 'world_tower_run', 'world_settings']) expect(await rows(pg, 'SELECT 1 FROM ' + table), table).toEqual([]);
+      for (const table of ['world_account', 'world_account_device', 'world_tower', 'world_tower_import', 'world_settings']) expect(await rows(pg, 'SELECT 1 FROM ' + table), table).toEqual([]);
       expect((await a.tower()).status).toBe(401);
     }), 60_000);
 
@@ -603,7 +575,7 @@ describe.skipIf(!url)('an account with a Tower', () => {
       await pg.query("UPDATE world_receipt SET at=at-interval '30 days'");
       await pg.query("UPDATE world_character SET erase_at=now()-interval '1 minute'");
       await minute(store());
-      for (const table of ['world_account', 'world_tower', 'world_tower_link', 'world_tower_import', 'world_tower_run', 'world_settings']) expect(await rows(pg, 'SELECT 1 FROM ' + table), table).toEqual([]);
+      for (const table of ['world_account', 'world_tower', 'world_tower_link', 'world_tower_import', 'world_settings']) expect(await rows(pg, 'SELECT 1 FROM ' + table), table).toEqual([]);
       expect(await journal(pg)).toEqual([]);
       expect(await checkWallets(pg)).toMatchObject({ unexplainedAsh: 0, richDays: 0 });
     }), 60_000);
@@ -614,7 +586,7 @@ it.skipIf(!url)('comes into a database of version 6 without touching anything th
     const { owner } = await household(t, pg);
     const guest = await store().create('Khách');
     await t.browser().signIn('brook');
-    const mine = ['world_tower_import', 'world_tower_link', 'world_tower_run', 'world_tower', 'world_settings'];
+    const mine = ['world_tower_import', 'world_tower_link', 'world_tower', 'world_settings'];
     for (const table of mine) await pg.query('DROP TABLE ' + table);
     await pg.query('DROP INDEX world_tower_runs,world_rewards; DELETE FROM world_migration WHERE version=7');
     const contents = async () => {
