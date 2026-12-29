@@ -6,29 +6,31 @@ import { DENSITY } from '../../src/render/plants';
 import { pitch } from '../../src/render/shore/camps';
 import { Dock } from '../../src/render/shore/dock';
 import { rng } from '../../src/render/shore/ground';
+import { Lake } from '../../src/render/shore/lake';
 import { Lamps } from '../../src/render/shore/lamps';
 import { Land } from '../../src/render/shore/land';
 import { Surfaces } from '../../src/render/shore/surfaces';
 import { Grass, Meadow, scatter } from '../../src/render/shore/wilds';
 import type { PondContext } from '../../src/render/world/water';
-import { camps, places, pt, stones, trails, trees, type Point } from '../../src/world/shore';
+import { camps, lakePlaces, offset, places, pt, stones, trails, trees, winterCamps, type Point } from '../../src/world/shore';
 import { assetsOf } from '../figures';
 
 let assets: AssetLibrary;
 beforeAll(async () => {
-  assets = await assetsOf('diorama', 'props', 'trees', 'grove', 'bell');
+  assets = await assetsOf('diorama', 'props', 'trees', 'grove', 'bell', 'ice');
 }, 60_000);
 
-/** The shore as `Shore` lays it out, without a graphics card and without what belongs to a player. */
-function shore(scenery: boolean, scattered = true) {
-  const env = new Environment('spring', true, scenery);
+/** An area as `Shore` lays it out, without a graphics card and without what belongs to a player. */
+function area(lake: boolean, scenery: boolean, scattered = true) {
+  const env = new Environment(lake ? 'winter' : 'spring', true, scenery);
   const surfaces = new Surfaces({ env, assets } as unknown as PondContext, new T.Texture());
-  const land = new Land(surfaces, new Lamps(), false, rng(40));
-  const landmarks = Object.values(places);
+  const land = new Land(surfaces, new Lamps(), lake, rng(40));
+  const landmarks = Object.values(lake ? lakePlaces : places);
   if (scattered) scatter(land, landmarks);
-  const meadow = scenery ? new Meadow(land, landmarks, false) : undefined;
+  const meadow = scenery ? new Meadow(land, landmarks, lake) : undefined;
   if (!meadow) new Grass(land, landmarks);
-  new Dock(land);
+  if (lake) new Lake(land, true);
+  else new Dock(land);
   pitch(land);
   // The next number of the row of chance says whether as many were drawn as before.
   const next = land.rand();
@@ -36,10 +38,14 @@ function shore(scenery: boolean, scattered = true) {
   land.copies.settle();
   return { land, surfaces, next };
 }
+const shore = (scenery: boolean, scattered?: boolean) => area(false, scenery, scattered);
+/** The golem of the ice pass, where `Zone` puts it. */
+const golem = offset(lakePlaces.ice, 0, 6);
+const FIGHTS = { shore: [...camps, places.gate, places.boss], lake: [...winterCamps, lakePlaces.contest, golem] };
 /** Sees all of it. */
 const everything = new T.Frustum().setFromProjectionMatrix(new T.OrthographicCamera(-400, 400, 400, -400, -400, 400).projectionMatrix);
 /** Where every copy stands, by the shape it has. */
-function standing({ land }: ReturnType<typeof shore>, level: QualityLevel) {
+function standing({ land }: ReturnType<typeof area>, level: QualityLevel) {
   land.drawAt(level);
   land.copies.show(everything, undefined, new T.Vector3(0, 15, 14));
   const found = new Map<T.BufferGeometry, string[]>();
@@ -53,6 +59,13 @@ function standing({ land }: ReturnType<typeof shore>, level: QualityLevel) {
 }
 const placeOf = (matrix: string): Point => pt(Number(matrix.split(',')[12]), Number(matrix.split(',')[14]));
 const near = (list: readonly string[], p: Point) => list.some((m) => Math.hypot(placeOf(m).x - p.x, placeOf(m).z - p.z) < 0.01);
+
+/** Where the plants of an area are at the highest level. */
+function grown(place: ReturnType<typeof area>, ...growths: readonly ('low' | 'tall')[]): Point[] {
+  const all = standing(place, 'high'),
+    seasons = place.land.lake ? (['winter'] as const) : (['spring', 'summer', 'autumn'] as const);
+  return seasons.flatMap((season) => growths.flatMap((growth) => all.get(place.surfaces.plant(season, growth).geometry) ?? [])).map(placeOf);
+}
 
 it('shows the same places at every level, and leaves out only what nobody can run into', () => {
   const place = shore(true),
@@ -87,35 +100,47 @@ it('shows the same places at every level, and leaves out only what nobody can ru
 });
 
 it('deals the same row of chance as without the scenery, so nothing else moves', () => {
-  const [plain, wild] = [false, true].map((scenery) => shore(scenery));
-  expect(wild.next).toBe(plain.next);
-  const rocks = (of: ReturnType<typeof shore>) => standing(of, 'high').get((of.surfaces.prop('props', 'stone_peak') as T.Mesh<T.BufferGeometry>).geometry)!;
-  expect(rocks(wild)).toEqual(rocks(plain));
+  for (const lake of [false, true]) {
+    const [plain, wild] = [false, true].map((scenery) => area(lake, scenery));
+    expect(wild.next).toBe(plain.next);
+    const rocks = (of: ReturnType<typeof area>) => standing(of, 'high').get((of.surfaces.prop('props', 'stone_peak') as T.Mesh<T.BufferGeometry>).geometry)!;
+    expect(rocks(wild)).toEqual(rocks(plain));
+  }
 });
 
-it('lets nothing tall grow in a fight, or between one and the camera', () => {
-  const place = shore(true),
-    { surfaces } = place,
-    all = standing(place, 'high');
-  const tall = (['spring', 'summer', 'autumn'] as const).flatMap((season) => all.get(surfaces.plant(season, 'tall').geometry) ?? []);
+it.each(['shore', 'lake'] as const)('lets nothing tall stand in a fight, or between one and the camera, at the %s', (name) => {
+  const place = area(name === 'lake', true),
+    tall = grown(place, 'tall');
   expect(tall.length).toBeGreaterThan(20);
-  for (const c of [...camps, places.gate, places.boss])
-    for (const m of tall) {
-      const p = placeOf(m);
-      expect(Math.abs(p.x - c.x) < 10 && p.z > c.z - 10 && p.z < c.z + 10, JSON.stringify([p, c])).toBe(false);
-    }
+  const all = standing(place, 'high'),
+    trunks = ['a', 'b'].flatMap((kind) => all.get((place.surfaces.prop('trees', 'trunk_' + kind) as T.Mesh<T.BufferGeometry>).geometry)!.map(placeOf));
+  expect(trunks.length).toBeGreaterThan(80);
+  for (const c of FIGHTS[name]) {
+    expect(tall.filter((p) => Math.abs(p.x - c.x) < 10 && Math.abs(p.z - c.z) < 10)).toEqual([]);
+    // The trees around a camp stand behind it and beside it, and those of the next one do not stand before it.
+    expect(trunks.filter((p) => Math.abs(p.x - c.x) < 9 && p.z > c.z && p.z < c.z + 16)).toEqual([]);
+  }
 });
 
-it('leaves the trails and the floor of every fight trodden down', () => {
+it('lets nothing grow in the water of the lake', () => {
+  const plants = grown(area(true, true), 'low', 'tall');
+  expect(plants.length).toBeGreaterThan(1000);
+  expect(plants.filter((p) => Math.abs(p.z + 15) < 7)).toEqual([]);
+});
+
+it.each(['shore', 'lake'] as const)('lets nothing at all grow on the floor of a fight at the %s', (name) => {
+  const plants = grown(area(name === 'lake', true), 'low', 'tall');
+  for (const c of FIGHTS[name]) expect(plants.filter((p) => Math.hypot(p.x - c.x, p.z - c.z) < 6.9)).toEqual([]);
+});
+
+it.each(['shore', 'lake'] as const)('leaves the trails trodden down at the %s', (name) => {
   // Without the few single plants that chance puts anywhere.
-  const place = shore(true, false),
-    all = standing(place, 'high');
-  const low = (['spring', 'summer', 'autumn'] as const).flatMap((season) => all.get(place.surfaces.plant(season, 'low').geometry) ?? []);
+  const low = grown(area(name === 'lake', true, false), 'low');
   expect(low.length).toBeGreaterThan(1000);
   // Around the dock it grows on the banks, where nobody walks.
-  const open = low.map(placeOf).filter((p) => Math.hypot(p.x, p.z) > 27);
+  const open = name === 'lake' ? low : low.filter((p) => Math.hypot(p.x, p.z) > 27);
   let nearest = Infinity;
-  for (const way of trails('shore', false))
+  for (const way of trails(name, true))
     way.slice(1).forEach((b, i) => {
       const a = way[i],
         [dx, dz] = [b.x - a.x, b.z - a.z];
@@ -125,5 +150,4 @@ it('leaves the trails and the floor of every fight trodden down', () => {
       }
     });
   expect(nearest).toBeGreaterThan(1.6);
-  for (const c of [...camps, places.gate, places.boss]) expect(Math.min(...open.map((p) => Math.hypot(p.x - c.x, p.z - c.z)))).toBeGreaterThan(6.9);
 });

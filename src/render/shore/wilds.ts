@@ -12,7 +12,7 @@ export function scatter(land: Land, landmarks: readonly Point[]) {
     const p = pt(rand() * 320 - 160, rand() * 236 - 118);
     if (landmarks.some((v) => distance(p, v) < 7) || distance(p, origin) < 17 || (lake && Math.abs(p.z + 15) < 7))
       continue;
-    if (i % 4 === 0) land.tree(p, 0.65 + rand() * 0.64, true);
+    if (i % 4 === 0) land.tree(p, 0.65 + rand() * 0.64, land.fights);
     else if (i % 3 && land.wild) land.plant(p, 'tall', 0.35 + rand() * 0.8, tau * rand());
     else if (i % 3) land.still(surfaces.prop('props', 'reeds'), p, -0.05, 0.35 + rand() * 0.8, tau * rand());
     else land.rock(p, 0.35 + rand() * 0.8);
@@ -32,8 +32,15 @@ interface Tuft {
   /** Which of the shades there are, as a share of all of them. */
   shade: number;
 }
+/** Whether there is ground for a tuft: neither water, nor the edge of the map, nor a place where people stand about. */
+const canGrow = ({ lake }: Land, landmarks: readonly Point[], p: Point) =>
+  Math.abs(p.z) <= 112 &&
+  distance(p, origin) >= 15 &&
+  landmarks.every((q) => distance(p, q) >= 4.3) &&
+  (lake ? Math.abs(p.z + 15) >= 8 : distance(p, places.ferry) >= 14);
 /** Deals out the tufts, field by field. What they look like changes nothing in the row of chance. */
-function strew({ rand, lake }: Land, landmarks: readonly Point[], put: (center: Point, tufts: Tuft[]) => void) {
+function strew(land: Land, landmarks: readonly Point[], put: (center: Point, tufts: Tuft[]) => void) {
+  const { rand } = land;
   for (let ix = -5; ix < 5; ix++)
     for (let iz = -4; iz < 4; iz++) {
       const center = pt(FIELD * ix + FIELD / 2, FIELD * iz + FIELD / 2),
@@ -41,14 +48,7 @@ function strew({ rand, lake }: Land, landmarks: readonly Point[], put: (center: 
       for (let i = 0; i < TRIES; i++) {
         const x = rand() * FIELD - FIELD / 2,
           z = rand() * FIELD - FIELD / 2;
-        const p = pt(center.x + x, center.z + z);
-        if (
-          Math.abs(p.z) > 112 ||
-          distance(p, origin) < 15 ||
-          landmarks.some((q) => distance(p, q) < 4.3) ||
-          (lake ? Math.abs(p.z + 15) < 8 : distance(p, places.ferry) < 14)
-        )
-          continue;
+        if (!canGrow(land, landmarks, pt(center.x + x, center.z + z))) continue;
         tufts.push({ x, z, turn: rand() * tau, size: 0.53 + rand() * 0.79, shade: rand() });
       }
       put(center, tufts);
@@ -106,8 +106,6 @@ const SHADES = [0xdcdcd8, 0xffffff, 0xf0ece4, 0xcdd0cb].map((c) => new T.Color(c
 const THICKET = { apart: 11, grows: 0.36, company: 0.52, crowd: 0.68 };
 /** Metres to either side of a trail that are trodden down. */
 const TRODDEN = 1.7;
-/** Metres around the middle of a fight where nothing grows, so that a warning lies on bare ground. */
-const FLOOR = 7;
 
 /** How thickly it grows at a place, 0 to 1. It has nothing to do with the row of chance, so it moves nothing else. */
 function thick({ x, z }: Point) {
@@ -180,7 +178,7 @@ export class Meadow {
   }
   /** As `put`, but not where people walk or fight. */
   private sow(tuft: Tuft) {
-    if (!trodden(tuft, this.ways) && this.land.fights.every((p) => distance(tuft, p) > FLOOR)) this.put(tuft);
+    if (!trodden(tuft, this.ways) && !this.land.isFloor(tuft)) this.put(tuft);
   }
   /** On the banks around the dock, where its model has grass. */
   private bank() {
@@ -200,7 +198,7 @@ export class Meadow {
         const way = rand() * tau,
           far = radius * (0.7 + SHELTER.far * rand()),
           tuft = { x: x + Math.sin(way) * far, z: z + Math.cos(way) * far, turn: rand() * tau, size: 0.7 + rand() * 0.8, shade: rand() };
-        if (Math.abs(tuft.z) < 112 && distance(tuft, origin) > 15 && this.landmarks.every((p) => distance(tuft, p) > 4.3)) this.sow(tuft);
+        if (canGrow(land, this.landmarks, tuft)) this.sow(tuft);
       }
     }
     const twig = new T.Object3D();

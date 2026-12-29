@@ -1,6 +1,6 @@
 import * as T from 'three';
 import type { BiomeId } from '../../game/types';
-import { camps, distance, lakePlaces, origin, places, pt, winterCamps, type Point } from '../../world/shore';
+import { camps, distance, lakePlaces, nearer, offset, origin, places, pt, winterCamps, type Point } from '../../world/shore';
 import { ringCenter } from '../../world/versus';
 import { LAYER_REFLECT, type QualityLevel } from '../contracts';
 import { SIMPLER } from '../farShape';
@@ -18,8 +18,11 @@ import type { Surfaces } from './surfaces';
 const TILE = 32,
   FAR = 66;
 
-/** Metres around a place where there is fighting in which nothing may stand higher than a knee, and those by which a crown to the south of it still hides something. */
-const FIGHT = { near: 10, crown: 6 };
+/**
+ * Metres around the middle of a fight where nothing grows, so that a warning lies on bare ground; those in which nothing may stand
+ * higher than a knee; and those by which a crown to the south of it still hides something.
+ */
+const FIGHT = { floor: 7, near: 10, crown: 6 };
 
 /** Where scenery is put down. It stands in tiles that come and go with the distance. */
 export class Land {
@@ -29,6 +32,7 @@ export class Land {
   /** Where the ground gets less light than elsewhere, because something stands there. */
   readonly rests: Rest[] = [];
   private readonly tiles = new Map<string, T.Group>();
+  /** The middle of every fight that has a place of its own. */
   readonly fights: readonly Point[];
   private grown = 0;
   constructor(
@@ -38,7 +42,8 @@ export class Land {
     readonly rand: () => number,
   ) {
     this.copies = new Copies(this.root, surfaces.shared);
-    this.fights = lake ? [...winterCamps, lakePlaces.contest] : [...camps, places.gate, places.boss, ringCenter];
+    // The last one is where the golem of the ice pass stands, see `Zone`.
+    this.fights = lake ? [...winterCamps, lakePlaces.contest, offset(lakePlaces.ice, 0, 6)] : [...camps, places.gate, places.boss, ringCenter];
   }
   /** Whether what grows here has a wind and a season of its own. */
   get wild() {
@@ -47,12 +52,17 @@ export class Land {
   season(p: Point): BiomeId {
     return this.lake ? 'winter' : seasonAt(p.x, p.z);
   }
-  /** Whether something of this height would stand in a fight, or between one and the camera, which looks from the south. */
-  private hides(p: Point, crown: number) {
-    return this.fights.some((c) => Math.abs(p.x - c.x) < FIGHT.near && p.z > c.z - FIGHT.near && p.z < c.z + FIGHT.near + crown);
+  /** Whether people fight right here, so that nothing may grow. */
+  isFloor(p: Point) {
+    return this.fights.some((c) => nearer(p, c, FIGHT.floor));
   }
-  /** Something that grows between the trees. Where somebody may be fighting it stays low. */
+  /** Whether something of this height would stand in one of these fights, or between it and the camera, which looks from the south. */
+  private hides(p: Point, crown: number, fights = this.fights) {
+    return fights.some((c) => Math.abs(p.x - c.x) < FIGHT.near && p.z > c.z - FIGHT.near && p.z < c.z + FIGHT.near + crown);
+  }
+  /** Something that grows between the trees. Around a fight it stays low, and in the middle of one there is none. */
   plant(p: Point, growth: Growth, size: number, turn: number) {
+    if (this.isFloor(p)) return;
     const body = this.surfaces.plant(this.season(p), growth === 'tall' && this.hides(p, 0) ? 'low' : growth);
     body.userData.rank = (this.grown++ * 0.618034) % 1;
     this.still(body, p, -0.13, size, turn);
@@ -104,12 +114,12 @@ export class Land {
     spot.renderOrder = UNDER.shade;
     spot.layers.disable(LAYER_REFLECT);
   }
-  /** `anywhere`: chance has put it there, and nobody has looked whether it stands in the way. */
-  tree(p: Point, size: number, anywhere = false) {
+  /** `spares`: the fights that it must not stand in the way of. Where it would, something low grows instead. */
+  tree(p: Point, size: number, spares: readonly Point[] = []) {
     const { surfaces, cover } = this;
     const v = this.rand() > 0.45 ? 'a' : 'b',
       turn = this.rand() * tau;
-    if (anywhere && this.wild && this.hides(p, FIGHT.crown)) return this.plant(p, 'low', size, turn);
+    if (this.wild && this.hides(p, FIGHT.crown, spares)) return this.plant(p, 'low', size, turn);
     const season = this.lake ? 'winter' : p.x < -30 ? 'summer' : p.z < 20 ? 'autumn' : 'spring';
     cover.add(this.still(surfaces.prop('trees', 'trunk_' + v), p, 0, size, turn), 1.7 * size, 5.6 * size);
     cover.add(
