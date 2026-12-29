@@ -218,6 +218,11 @@ export async function launch({
         await page.screenshot({ path: folder + '/' + name + '.jpg', quality: 92 });
         if (process.env.HK_STILL) await draw(false);
       };
+      // Switches of `src/flags.ts`, as a tab remembers them that was opened with `?try=`.
+      if (process.env.HK_TRY)
+        await page.addInitScript((names) => {
+          if (location.protocol === 'http:') sessionStorage.setItem('hon-kiem.try', names);
+        }, process.env.HK_TRY);
       if (prepare) await prepare(page);
       if (lobby) {
         await page.goto(origin);
