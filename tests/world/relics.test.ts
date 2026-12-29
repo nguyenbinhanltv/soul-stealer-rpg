@@ -570,7 +570,7 @@ it('says on the card what every change takes away, in numbers, sets, engravings 
 it('never says that nothing is lost when a set only fights in another way, a piece is melted or a price is paid', () => {
   const h = rich();
   Object.assign(h, { xp: 60000, ash: 5000, rootKnown: true, owned: ['link', 'sun'] });
-  Object.assign(h.presets[0], { root: 'focus', pair: ['pierce', 'crush'], third: true, sweep: true });
+  Object.assign(h.presets[0], { weapon: 'sun', root: 'focus', pair: ['pierce', 'crush'], third: true, sweep: true });
   Object.assign(h.presets[1], structuredClone(h.presets[0]), { root: 'pursuit', pair: ['pierce', 'slash'], third: false, sweep: false });
   unlock(h, [...features], 0);
   const set = previewCraft(h, 'preset-1');
@@ -588,6 +588,19 @@ it('never says that nothing is lost when a set only fights in another way, a pie
   const melt = bench('melt:r9:' + b.items.at(-1)!.revision);
   expect(card(melt.before, melt.after)).toMatch(/\|Mất Nhật kiếm \+7 có nét Lưỡi rộng\|/);
   expect(card(melt.before, melt.after)).not.toContain('Không mất gì');
+  // Without the feature the forge says what it always said, also about a piece that is melted.
+  for (const flags of [features, before]) {
+    const on = flags === features,
+      old = structuredClone(h);
+    old.journey!.features = [...flags];
+    const sword = (x: Hero) => x.journey!.bench!.items.find(({ id }) => id === x.journey!.bench!.refs[0].weapon!.id)!;
+    sword(old).level = 3;
+    const cut = structuredClone(old);
+    sword(cut).lines[0] = 'wide';
+    expect(losses(cut, old)).toEqual([on ? 'nét Lưỡi rộng của Nhật kiếm +3' : 'nét Lưỡi rộng']);
+    const less = previewOf(old, (copy) => work(copy, forge, 'melt:r9:' + b.items.at(-1)!.revision, 0));
+    expect(losses(less.before, less.after)).toEqual(on ? ['Nhật kiếm +7 có nét Lưỡi rộng'] : []);
+  }
   // What is only paid is said as a price.
   add(b, 'blank', 5, true);
   const made = bench('copy:r9:' + b.items.at(-1)!.revision);

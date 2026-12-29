@@ -1,6 +1,7 @@
 import { equippedArt } from './arts';
 import { craft, current, resolveFrom, resolveHero, strength, type Family, type Hero, type Part } from './build';
 import { callingOf, craftOf } from './callings';
+import { enabled } from './journey';
 import { hasStature } from './progression';
 import { applyRelic, relics, wornRelics, type Relic } from './relics';
 import { engravings, gearNames, total, wideHelps, type Line, type Material } from './workshop';
@@ -90,13 +91,13 @@ export function compareGear(before: Hero, after: Hero) {
 }
 
 const tone = (line: Line) => 'nét ' + engravings[line].split(' · ')[0];
-const pieces = (h: Hero) => [...(h.journey?.bench?.items ?? []), ...(h.journey?.bench?.waiting ?? [])];
+const stored = (h: Hero) => [...(h.journey?.bench?.items ?? []), ...(h.journey?.bench?.waiting ?? [])];
 /** Pieces that are gone for good and engravings that were taken off, worn or not. */
 function ruined(before: Hero, after: Hero) {
-  const kept = new Map(pieces(after).map((it) => [it.id, it])),
+  const kept = new Map(stored(after).map((it) => [it.id, it])),
     off = new Set<Line>(),
     gone: string[] = [];
-  for (const it of pieces(before)) {
+  for (const it of stored(before)) {
     const now = kept.get(it.id),
       name = gearNames[it.model] + ' +' + it.level,
       lines = it.lines.filter((line, i) => line !== 'plain' && now?.lines[i] !== line);
@@ -119,9 +120,11 @@ export function losses(before: Hero, after: Hero) {
     return less > 0 ? [figure(less) + ' ' + units[key]] : [];
   });
   if (a.resonance && a.resonance !== b.resonance) lost.push('bộ ' + names[a.resonance]);
-  const { gone, off } = ruined(before, after);
-  for (const line of ['wide', 'light'] as const) if (a.gear[line] && !b.gear[line] && !off.has(line)) lost.push(tone(line));
-  lost.push(...gone);
+  const pieces = enabled(after, 'relics') ? ruined(before, after) : undefined;
+  for (const line of ['wide', 'light'] as const)
+    if (a.gear[line] && !b.gear[line] && !pieces?.off.has(line)) lost.push(tone(line));
+  if (!pieces) return lost;
+  lost.push(...pieces.gone);
   // Another class can be worth less with more of everything.
   const less = strength(before).total - strength(after).total;
   if (!lost.length && hasStature(after) && less > 0) lost.push(less + ' Lực chiến');
