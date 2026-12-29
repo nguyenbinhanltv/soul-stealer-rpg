@@ -72,7 +72,7 @@ export async function importFixture(target, snapshot, file, expected) {
   assert.equal(data.format, format);
   const id = checkFixture(data.tables);
   // Only use a schema created here. All identifiers come from that schema or the two constants above.
-  const bootstrap = await serve(target, { features: 'all' });
+  const bootstrap = await serve(target, { features: 'all,account,tower' });
   await bootstrap.stop();
   const db = target.connection;
   const names = Object.keys(await snapshot(db));

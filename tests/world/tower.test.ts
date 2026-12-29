@@ -7,7 +7,7 @@ import WebSocket from 'ws';
 import { accountMark, importDays } from '../../server/world/tower';
 import { checkWallets } from '../../server/world/books';
 import { longestOrder } from '../../server/world/towerRoute';
-import type { WorldStore } from '../../server/world/store';
+import { towerVersion, type WorldStore } from '../../server/world/store';
 import { RECEIPT_LASTS, seasonOf } from '../../server/protocol';
 import { playerMark, Reader, Signer, type Receipt } from '../../server/receipt';
 import { BONDS, ENEMIES, FORMATIONS } from '../../src/game/config';
@@ -53,6 +53,42 @@ const heroOf = async (store: WorldStore, b: Browser) => (await store.lookup(b.to
 const journal = (pg: pg.Client) => rows(pg, "SELECT source,message,ash,xp FROM world_receipt WHERE source LIKE 'tower/%' ORDER BY revision");
 
 describe.skipIf(!url)('the Tower on the account', () => {
+  it('leaves the database as it is until accounts are open, and looks after its tables from then on', async () => {
+    const complaints = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      await lodge(async (t, pg, store, reopen) => {
+        const there = async () => {
+          const [found] = await rows(pg, `SELECT to_regclass('world_tower') IS NOT NULL AS tower,to_regclass('world_settings') IS NOT NULL AS settings,
+            to_regclass('world_tower_runs') IS NOT NULL AS paid,to_regclass('world_rewards') IS NOT NULL AS limits,
+            EXISTS(SELECT 1 FROM world_migration WHERE version=${towerVersion}) AS noted`);
+          return [...new Set(Object.values(found))];
+        };
+        // The switches of the live server when this came. A release alone, and a second start, take no step.
+        expect(await there()).toEqual([false]);
+        const guest = t.browser();
+        expect((await guest.post({ ...fighter })).status).toBe(200);
+        await minute(store());
+        expect((await checkWallets(pg)).unbalanced).toBe(false);
+        await reopen('all');
+        await minute(store());
+        expect(await there()).toEqual([false]);
+
+        await reopen('all,account');
+        expect(await there()).toEqual([true]);
+        await pg.query("INSERT INTO world_account(id,issuer,subject) VALUES (gen_random_uuid(),'example','away')");
+        await pg.query("INSERT INTO world_tower(account,version,profile,closing) SELECT id,1,'{}',now()-interval '1 minute' FROM world_account WHERE subject='away'");
+        // Whoever wanted to go goes in time, also after everything has been switched off again.
+        await reopen('realm,classes');
+        expect(await there()).toEqual([true]);
+        await minute(store());
+        expect(await rows(pg, "SELECT 1 FROM world_account WHERE subject='away'")).toEqual([]);
+      }, { features: 'realm,classes' });
+      expect(complaints.mock.calls).toEqual([]);
+    } finally {
+      complaints.mockRestore();
+    }
+  }, 60_000);
+
   it('is there only with its switch, and for whoever is signed in', async () => {
     await lodge(async (t) => {
       const b = t.browser();

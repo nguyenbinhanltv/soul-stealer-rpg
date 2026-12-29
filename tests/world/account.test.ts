@@ -592,7 +592,7 @@ it.skipIf(!url)('fills the accounts of a database from before without touching a
     await former.link(pg, 'brook', ids[1], 'b'.repeat(64));
     await former.login(pg, ids[1], 'c'.repeat(64));
     await pg.query("UPDATE world_identity SET created=now()-interval '40 days' WHERE subject='river'");
-    for (const t of own) await pg.query('DROP TABLE ' + t);
+    for (const t of own) await pg.query('DROP TABLE IF EXISTS ' + t);
     await pg.query('DELETE FROM world_migration WHERE version>5');
     const before = await contents(pg);
     const rest = async () => {

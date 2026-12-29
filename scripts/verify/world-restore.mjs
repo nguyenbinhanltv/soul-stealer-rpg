@@ -65,7 +65,7 @@ const stop = async () => {
 };
 /** Somebody who has a bit of everything, made by this version or by the one at `path`. */
 async function seed(path) {
-  server = await serve(source, { features: 'all', path });
+  server = await serve(source, { features: path ? 'all' : 'all,account,tower', path });
   const player = await server.create('Gió', {}, ['shrine', 'lake', 'ferry', 'warden']);
   const sql = (q, args = []) => source.connection.query(q, args);
   const h = (await sql('select hero from world_character where id=$1', [player.id])).rows[0].hero;
@@ -171,6 +171,16 @@ async function forward() {
   copy = await carry();
   // What a start writes down by itself.
   const own = ['world_migration', 'world_audit'];
+  // As long as accounts are closed a release alone does not take the step to the Tower. It waits for a backup.
+  if (!towers.some((k) => k in was)) {
+    server = await serve(copy, { features: 'all' });
+    await stop();
+    const still = await snapshot(copy.connection);
+    assert.deepEqual(towers.filter((k) => k in still), []);
+    assert(!still.world_migration.some((row) => JSON.parse(row).version === 7));
+    same(still, was, own);
+    summary.waits = true;
+  }
   server = await serve(copy, { features: 'all,account,tower' });
   await stop();
   const now = await snapshot(copy.connection);

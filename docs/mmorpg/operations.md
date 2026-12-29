@@ -306,7 +306,7 @@ Tính năng `tower` giữ tiến trình Tháp Vô Hạn và cài đặt theo tà
 - Mọi lượt khác có hạt giống riêng đi theo vé, và bảng điểm không phát hai vé cùng hạt giống khi vé trước còn hạn. Băng ghi của lượt này nộp với vé khác sẽ ra kết quả khác và bị từ chối.
 - Chỉ lượt do bảng điểm kiểm tra mới có phiếu, nên người chơi phải đặt tên trên bảng điểm. Lúc bảng điểm quá đông, lượt vẫn được tính điểm nhưng có thể không có phiếu.
 
-**CSDL lên phiên bản 7** ngay lần khởi động đầu, dù tắt hay bật. Năm bảng mới, không sửa bảng cũ. Hai chỉ mục mới trên `world_receipt` mất khoảng 2 giây với một triệu biên nhận, đo trên máy ngày 29/12/2026.
+**CSDL lên phiên bản 7** ở lần khởi động đầu tiên có `account` trong `WORLD_FEATURES`, không phải khi phát hành. Trước đó máy chủ không thêm bảng nào, vì bước này phải chờ bản sao lưu ngoài máy chủ. Đã lên rồi thì các bảng ở lại và vẫn được dọn mỗi phút, dù tắt `account` hay `tower`. Năm bảng mới, không sửa bảng cũ. Hai chỉ mục mới trên `world_receipt` mất khoảng 2 giây với một triệu biên nhận, đo trên máy ngày 29/12/2026.
 
 | Bảng | Giữ gì |
 | --- | --- |
@@ -357,7 +357,7 @@ kubectl -n indie-game-libraries exec deploy/soul-stealer-rpg -c board -- node -e
 
 **Thứ tự mở.** Làm lần lượt, mỗi bước xong mới sang bước sau.
 
-1. **Sao lưu ra ngoài máy chủ phải chạy trước**, theo lịch, và đã phục hồi thử từ chính bản đó. Từ lúc mở, mất CSDL là mất phần Tháp mà máy của người chơi không còn giữ. Kho mã chưa có lịch này: quy trình chép bảng điểm hằng đêm không gồm CSDL thế giới mở. Bản phát hành đầu tiên có phần này đã nâng CSDL lên phiên bản 7 dù `tower` còn tắt, nên cần một bản sao lưu ngay trước lần đó.
+1. **Sao lưu ra ngoài máy chủ phải chạy trước**, theo lịch, và đã phục hồi thử từ chính bản đó. Từ lúc mở, mất CSDL là mất phần Tháp mà máy của người chơi không còn giữ. Kho mã chưa có lịch này: quy trình chép bảng điểm hằng đêm không gồm CSDL thế giới mở. Sao lưu phải có **trước khi bật `account`**, vì lần khởi động đó nâng CSDL lên phiên bản 7. Phát hành mà `account` còn tắt thì CSDL giữ nguyên.
 2. Đăng nhập Google và `account` đang mở và chạy ổn.
 3. `bash scripts/k3s.sh receipts new`.
 4. Thêm `tower` vào `WORLD_FEATURES` trong `deploy/k3s/app.yaml`, ví dụ `realm,classes,account,tower`, rồi phát hành. Người chơi chưa thấy gì.

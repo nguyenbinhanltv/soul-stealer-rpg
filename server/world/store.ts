@@ -131,6 +131,9 @@ export const guestDays = 180;
  * what an account has of the Tower. A database shows the highest number it has seen, also after a return to an earlier
  * release. */
 export const schemaVersion = 7;
+/** This one waits until accounts are open. Before it there has to be a backup outside the server, which only the owner can
+ * set up (docs/mmorpg/operations.md), and a release must not take the step by itself. */
+export const towerVersion = 7;
 const schema = `
 CREATE TABLE IF NOT EXISTS world_character(
  id uuid PRIMARY KEY, session_key text UNIQUE NOT NULL, hero jsonb NOT NULL, place jsonb NOT NULL,
@@ -172,6 +175,8 @@ export class WorldStore {
   readonly accounts: boolean;
   /** `tower` as well: the Tower on the account, and what its runs are worth here. It needs `account`. */
   readonly tower: boolean;
+  /** Whether the tables for it are there: since accounts were open for the first time, whatever is switched off later. */
+  private towers = false;
   private readonly preview: Set<string>;
   private prepare(id: string, hero: Hero, inherited: number = 0) {
     unlock(hero, !this.preview.size || this.preview.has(id) ? this.flags : [], inherited);
@@ -227,10 +232,16 @@ export class WorldStore {
     await this.db.query(booksSchema);
     // Also with the feature off: whoever is erased has to be gone from here as well.
     await this.db.query(ownSchema);
-    // Two of its indexes are on the journal, which may be long the first time.
-    await this.db.query('SET statement_timeout=0');
-    await this.db.query(towerSchema);
-    await this.db.query('SET statement_timeout=5000');
+    const {
+      rows: [{ kept }],
+    } = await this.db.query<{ kept: boolean }>("SELECT to_regclass('world_tower') IS NOT NULL AS kept");
+    this.towers = this.accounts || kept;
+    if (this.towers) {
+      // Two of its indexes are on the journal, which may be long the first time.
+      await this.db.query('SET statement_timeout=0');
+      await this.db.query(towerSchema);
+      await this.db.query('SET statement_timeout=5000');
+    }
     await align(this.db);
     // Snapshot the whole cohort before opening the listener, including dormant heroes. Whoever came after the realm had
     // opened to everybody starts at its beginning, also when an older release made them.
@@ -241,7 +252,8 @@ export class WorldStore {
         id uuid PRIMARY KEY REFERENCES world_character, xp integer NOT NULL CHECK(xp>=0));
       CREATE TABLE IF NOT EXISTS world_opening(
         feature text PRIMARY KEY, at timestamptz NOT NULL DEFAULT now());
-      INSERT INTO world_migration(version) SELECT generate_series(1,${schemaVersion}) ON CONFLICT DO NOTHING`);
+      INSERT INTO world_migration(version) SELECT v FROM generate_series(1,${schemaVersion}) v
+        WHERE ${this.towers} OR v<>${towerVersion} ON CONFLICT DO NOTHING`);
     if (this.flags.includes('realm')) {
       await this.db.query(
         `INSERT INTO world_realm_start(id,xp)
@@ -542,7 +554,7 @@ export class WorldStore {
     try {
       const next = (id = await this.run(async () => {
         await tidyAccounts(this.db);
-        await tidyTowers(this.db, this.signIn);
+        if (this.towers) await tidyTowers(this.db, this.signIn);
         return nextErasure(this.db, this.signIn);
       }));
       if (next) console.log('World erasure', next, await this.run(() => erase(this.db, next, this.guilds(next))));
