@@ -752,6 +752,8 @@ export interface RunOptions {
   /** Stops after conquering this many zones or after this much time. */
   zones?: number;
   maxSeconds?: number;
+  /** Stops as soon as it is past this wave. */
+  waves?: number;
   /** Replaces the bot, for example to stand still. */
   decide?: (state: SimState) => PlayerInput;
   /** Checks the rules on every tick. On by default; without it a run is several times faster. */
@@ -787,7 +789,7 @@ export interface RunReport {
 const STUCK_AFTER = 90;
 
 export function playRun(options: RunOptions): RunReport {
-  const { seed, skill = SENSIBLE, zones = Infinity, maxSeconds = 1200, inspect = true, onTick } = options;
+  const { seed, skill = SENSIBLE, zones = Infinity, waves = Infinity, maxSeconds = 1200, inspect = true, onTick } = options;
   const sim = createSim();
   const { state } = sim;
   sim.startRun({ seed, biome: options.biome, arms: options.arms });
@@ -814,7 +816,7 @@ export function playRun(options: RunOptions): RunReport {
   let bossSince = 0;
   let progressAt = 0;
   let lastAttack = 'other';
-  while (state.phase === 'playing' && report.zones < zones && state.stats.time < maxSeconds) {
+  while (state.phase === 'playing' && report.zones < zones && state.wave.number <= waves && state.stats.time < maxSeconds) {
     sim.step(decide(state));
     const events = sim.drainEvents();
     const where = state.wave.number;
