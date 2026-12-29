@@ -49,6 +49,8 @@ async function enter(guest, { prepare, on = f, ...options } = {}) {
 const names = (name) => ({ name, exact: true });
 const gone = (panel) => panel.waitFor({ state: 'detached', timeout: 4000 });
 const titled = (p, title) => p.panel.locator('.menu__title').getByText(title, { exact: true }).waitFor();
+/** A button is read once in every picture, so one that is let go before the next picture was never down. */
+const drawn = (page) => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
 /** Everything a swordsman can do with one button, by what the server or the page makes of it. */
 const moves = (p) => ({
   slash: () => /^(slash_|guard)/.test(p.self.anim),
@@ -224,9 +226,9 @@ const parts = {
       page.evaluate(([i, on]) => Object.assign(window.pad.buttons[i], { pressed: on, value: +on }), [button[name], on]);
     const press = async (name, after = 420) => {
       await hold(name, true);
-      await wait(90);
+      await Promise.all([wait(90), drawn(page)]);
       await hold(name, false);
-      await wait(after);
+      await Promise.all([wait(after), drawn(page)]);
     };
     const lean = (x, z) => page.evaluate((to) => window.pad.axes.splice(0, 2, ...to), [x, z]);
     const asks = async (name) => {
@@ -387,7 +389,7 @@ const parts = {
     const press = async (i) => {
       for (const on of [true, false]) {
         await page.evaluate(([i, on]) => Object.assign(window.pad.buttons[i], { pressed: on, value: +on }), [i, on]);
-        await wait(120);
+        await Promise.all([wait(120), drawn(page)]);
       }
     };
     const [l1, r1, select, east] = [4, 5, 8, 1];
@@ -713,17 +715,18 @@ const chosen = process.env.HK_PARTS?.split(',') ?? Object.keys(parts);
 const started = performance.now();
 try {
   const failed = [];
-  await Promise.all(
-    chosen.map(async (name) => {
-      try {
-        await parts[name]();
-        console.log('Done with ' + name + ' after ' + Math.round((performance.now() - started) / 1000) + ' s');
-      } catch (e) {
-        failed.push(name);
-        console.error('Part ' + name + ' failed', e);
-      }
-    }),
-  );
+  const play = async (name) => {
+    try {
+      await parts[name]();
+      console.log('Done with ' + name + ' after ' + Math.round((performance.now() - started) / 1000) + ' s');
+    } catch (e) {
+      failed.push(name);
+      console.error('Part ' + name + ' failed', e);
+    }
+  };
+  await Promise.all(chosen.filter((name) => name !== 'warning').map(play));
+  // Its two players turn aside every blow within a tenth of a second. Beside four other windows they come too late and fall.
+  if (chosen.includes('warning')) await play('warning');
   if (failed.length)
     for (const p of players) {
       if (p.page.isClosed()) continue;

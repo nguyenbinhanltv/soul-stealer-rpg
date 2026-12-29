@@ -20,6 +20,9 @@ try {
   const dock = await f.play(await f.server.create('Liên',origin),phone);
   const spot = places.gate;
   const account = await f.server.create('Bình',{x:spot.x,z:spot.z-21.5,auto:false},['shrine','bridge','bamboo']);
+  // At level one the bot needs nearly the whole four minutes alone and sometimes fails. What is asked here is what the gate shows
+  // and pays, so where it is to open, he comes with the strength of a year. How hard it is, world-balance.mjs measures.
+  if (!losing) await f.db.connection.query('UPDATE world_character SET hero=hero || $1::jsonb WHERE id=$2',[{xp:108000},account.id]);
   bot = await f.server.connect(account,read);
   timer = setInterval(() => {
     const gate = bot.frame?.gate;
@@ -37,6 +40,7 @@ try {
   await until(() => bot.frame.gate.phase === 'fight','Call timed out',40000);
   const seen = new Set();
   const start = bot.frame.tick;
+  let rest = 0;
   while (bot.frame.gate.phase === 'fight' && bot.frame.tick-start < 242*60) {
     const n = observer.frame.gate.layer;
     if (!seen.has(n) && observer.frame.gate.phase === 'fight') {
@@ -44,12 +48,14 @@ try {
       await wait(450);
       if (!losing) await observer.shot('gate-seal-'+n);
       seen.add(n);
-      console.log(tag,'layer',n,'HP',observer.frame.gate.max);
+      console.log(tag,'layer',n,'HP',observer.frame.gate.max,'after',Math.round((bot.frame.tick-start)/60),'s');
     }
+    // The last word of the bot's own gate, if it does not open.
+    rest = [...bot.slots.values()].find(m => m.kind === 'gate')?.hp ?? rest;
     await wait(120);
   }
   await until(() => dock.frame.gate.phase === 'rest','Gate still active');
-  assert.equal(bot.frame.gate.result,tag);
+  assert.equal(bot.frame.gate.result,tag,'The last layer still had '+rest+' HP');
   assert.equal(bot.frame.gate.share,losing?'effort':'full');
   assert.equal(dock.frame.gate.share,'missed');
   await call.getByText(/Lỡ cổng/).waitFor({timeout:3000});

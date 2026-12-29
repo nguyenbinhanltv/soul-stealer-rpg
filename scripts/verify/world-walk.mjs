@@ -17,7 +17,10 @@ function prepare() {
   const Native = window.WebSocket;
   window.WebSocket = class extends Native {
     set onmessage(handler) {
-      super.onmessage = event => setTimeout(() => handler.call(this, event), 50);
+      super.onmessage = event => {
+        if (typeof event.data !== 'string') window.heard = performance.now();
+        setTimeout(() => handler.call(this, event), 50);
+      };
     }
     send(data) {
       setTimeout(() => { if (this.readyState === Native.OPEN) super.send(data); }, 50);
@@ -32,6 +35,16 @@ function watch(id) {
   const estimate = () => read(view.motion.position);
   const delta = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   window.stops = [];
+  // The longest wait for a picture and for word from the region, since the finger came down.
+  let last = performance.now(), page = 0, region = 0;
+  addEventListener('pointerdown', () => (page = region = 0), true);
+  (function pace() {
+    const now = performance.now();
+    page = Math.max(page, now - last);
+    region = Math.max(region, now - window.heard);
+    last = now;
+    requestAnimationFrame(pace);
+  })();
   addEventListener('pointerup', () => {
     const start = performance.now(), a = avatar(), p = estimate();
     let body = 0, predicted = 0;
@@ -39,7 +52,7 @@ function watch(id) {
       body = Math.max(body, delta(avatar(), a));
       predicted = Math.max(predicted, delta(estimate(), p));
       if (performance.now() - start < 800) requestAnimationFrame(draw);
-      else window.stops.push({ body, predicted, final: estimate() });
+      else window.stops.push({ body, predicted, final: estimate(), page: Math.round(page), region: Math.round(region) });
     }
     requestAnimationFrame(draw);
   }, true);
@@ -84,6 +97,7 @@ try {
     assert(distance(sample.final, p.self) < 0.02, 'Estimate did not converge on the server');
     samples.push(sample);
   }
+  console.table(samples.map(({ final, ...s }) => s));
   for (const field of ['predicted', 'body']) {
     const metres = samples.map(s => +s[field].toFixed(4));
     console.log({ off, compact, field, metres, max: Math.max(...metres) });
