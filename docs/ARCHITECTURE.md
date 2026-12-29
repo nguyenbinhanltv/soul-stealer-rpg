@@ -137,7 +137,7 @@ What a sword does is written in ink. The straight swords have a dragon from the 
 
 ### In the open world
 
-`WorldKit` (`render/worldKit.ts`) holds the same pieces for the open world, opened once with the area, and `WorldEffects` hands them to the callings (`worldFists.ts`, `worldFistSkills.ts`, `worldSeals.ts`, `worldFlights.ts`, `worldInk.ts`). A new skill takes what it needs from there and brings no batch of its own.
+`WorldKit` (`render/worldKit.ts`) holds the same pieces for the open world, opened once with the area, and `WorldEffects` hands them to the callings (`worldFists.ts`, `worldFistSkills.ts`, `worldSeals.ts`, `worldSealSkills.ts`, `worldFlights.ts`, `worldInk.ts`). A new skill takes what it needs from there and brings no batch of its own.
 
 1. **Fixed sets.** Every piece has an upper limit and is one draw call, or none while nobody uses it. Nothing is made while people fight, and what does not fit is left out.
 2. **His own first.** Whoever sets off an effect says whose it is (`whose.own` in `vfx/pool.ts`; `WorldEffects.receive` does it for every event). In a full pool the effects of others go first, and never one of his for theirs. What is shown anew for every frame has to be shown for him first. In the Tower everything is his own.
@@ -147,6 +147,7 @@ What a sword does is written in ink. The straight swords have a dragon from the 
 6. **Low quality.** `kit.plain` says that walls of dust and splinters stay away. Ghosts of a dash are two there. The great sword costs 12 MB of pictures from the moment it is first called.
 7. **A dash of bare feet** leaves its dust by the ground he has really covered (`Run` in `worldFists.ts`), not by the time his pose began. So nothing rises where a wall stops him, two dashes in one pose are two, and one that a late region shows twice is one. The way he goes is where he looks, in a match as well.
 8. **What stays for seconds is written anew for every frame.** The ward of a fist fighter and the ground he has broken (`worldFistSkills.ts`) hold no mark of the pool. They know when they began, by the clock of the region, and `draw` asks how far they have come. So a page that hears of them late shows them as they are by then, his own page begins them by itself and the word of the region only confirms them, and what the region never confirms goes away. The light on his arms and fists is where the bones are (`Field.hands`), not where a table thinks they might be.
+9. **A circle has one owner.** `WorldSeals` draws every circle and alone knows where it lies. A skill of a master of seals (`worldSealSkills.ts`) tells it to `move`, `grow` or `spend` one, and says for each frame how large and how bright it is meanwhile. Her own page does so before the region has answered. Until `agree` a late beat from the old place does not pull the circle back, and `restore` undoes what the region never confirms. The band of Đại Trận is the face of a drum of which only the part outside the first rim is drawn (`from` in `kit.faces`), so nothing ever lies over those who stand in the middle.
 
 ## Formations
 

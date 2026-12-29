@@ -36,7 +36,7 @@ Mọi thứ nằm sau cờ `classes` trong `WORLD_FEATURES`, và cờ này cần
 
 [`src/world/moves.ts`](../../src/world/moves.ts) ghi các mốc thời gian của ba nhát, lướt và nút phi kiếm ở Thế Giới Mở. Máy chủ, phần đoán trước của trang và clip đọc số từ bảng này. Một khung là 1/60 giây, tính từ nhịp nhận lệnh. Tầm đánh vẫn nằm ở `callings.ts`, sức đòn trong giao đấu ở `bouts.ts`.
 
-- **Bốn chiêu của Kiếm Sĩ và của Võ phu đọc mọi số từ bảng:** luật, máy chủ, clip, hiệu ứng, tiếng, rung và phần đoán trước của trang. Các chiêu có từ trước thì **vệt, hạt và rung mới chỉ là ghi chép:** game chưa đọc `trail`, `sparks`, `shake`, `cancelFrom` và khung của tiếng (`at`). Hiệu ứng chạy theo sự kiện máy chủ gửi, với số riêng trong `worldEffects.ts`, `worldFists.ts`, `worldSeals.ts` và `worldView.ts`. Đổi số trong bảng thì phải đổi cả ở nơi vẽ. Riêng tên và tông của tiếng thì game đọc từ bảng.
+- **Các chiêu của bốn ô đọc mọi số từ bảng:** luật, máy chủ, clip, hiệu ứng, tiếng, rung và phần đoán trước của trang. Các chiêu có từ trước thì **vệt, hạt và rung mới chỉ là ghi chép:** game chưa đọc `trail`, `sparks`, `shake`, `cancelFrom` và khung của tiếng (`at`). Hiệu ứng chạy theo sự kiện máy chủ gửi, với số riêng trong `worldEffects.ts`, `worldFists.ts`, `worldSeals.ts` và `worldView.ts`. Đổi số trong bảng thì phải đổi cả ở nơi vẽ. Riêng tên và tông của tiếng thì game đọc từ bảng.
 - **Chiêu chưa có trong game** mang dấu `planned`. Số khung lấy từ [plan tổng](../plan-tong.md), mục 5.2 đến 5.6. Không hàm nào trả về chiêu có dấu này.
 - **Số chưa được duyệt:** plan không ghi `buffer` (bấm sớm thì được nhớ bao lâu) cho chiêu nào, nên 30 khung của mọi chiêu `planned` là đề xuất. Tông của những tiếng plan chỉ tả bằng lời cũng vậy. Phải chốt khi làm từng chiêu.
 - **Tiếng chưa có** được ghi trong chú thích của từng chiêu, kèm khung phát.
@@ -73,14 +73,14 @@ Cờ `falls` trong `WORLD_FEATURES` bật phần này, mặc định tắt. Khi 
 
 ### Bốn ô chiêu
 
-Cờ `skills` của máy chủ mở bốn ô Q, E, R, F. Mỗi lớp còn cần cờ riêng: `skills_sword`, `skills_fist`, `skills_seal`. [`src/world/skills.ts`](../../src/world/skills.ts) cho biết ô nào của lớp nào có chiêu, đọc từ `button` trong bảng của lớp. Cả hai phía cùng dùng tệp này. Kiếm Sĩ đủ bốn chiêu khi có `skills_sword`, Võ phu khi có `skills_fist`. Trận sư, và ai chưa có cờ, vẫn một chiêu: Kiếm Sĩ E, Võ phu Q, Trận sư E. Ô trống không hiện và bấm vào không có gì xảy ra.
+Cờ `skills` của máy chủ mở bốn ô Q, E, R, F. Mỗi lớp còn cần cờ riêng: `skills_sword`, `skills_fist`, `skills_seal`. [`src/world/skills.ts`](../../src/world/skills.ts) cho biết ô nào của lớp nào có chiêu, đọc từ `button` trong bảng của lớp. Cả hai phía cùng dùng tệp này. Có cờ của lớp mình thì đủ bốn chiêu. Chưa có thì vẫn một chiêu: Kiếm Sĩ E, Võ phu Q, Trận sư E. Ô trống không hiện và bấm vào không có gì xảy ra.
 
 - **Sự kiện của chiêu** ghi tên chiêu (`skill`), ai dùng (`who`) và nhịp bắt đầu (`began`). Sự kiện của trận có thêm số riêng của trận (`ring`) và bán kính (`radius`). Trang tìm trận theo số này, không theo chỗ đứng nữa.
 - **Chiêu bị ngắt** trước khung có tác dụng thì được trả nửa thời gian hồi, và phát sự kiện `broken`. Bày Trận bị ngắt trước khi vòng khép thì không có trận. Song Kình không bị ngắt khi còn thế. Phi Kiếm rời tay ngay nên không có lúc nào để ngắt.
-- **Bấm mà không ra chiêu** thì có lý do: `far` là không có địch trong tầm, `rest` là đang hồi, `circle` là chưa có trận. `refusal` trong `skills.ts` quyết định, trang hiện ngay rồi máy chủ xác nhận bằng `refused`. Bấm sớm trong khoảng `buffer` thì được nhớ, không phải từ chối. Bốn chiêu của Kiếm Sĩ thêm `heat` (nhiệt chưa đủ), `intent`, `opening` (chưa ai sơ hở) và `blades` (kiếm đang xoay trong Kiếm Luân). Của Võ phu thêm `blows` (chưa đủ đòn trúng), `hit` (chưa chiêu nào trúng), `ward` (chưa dựng thế) và `held` (hai tay đang dựng Hộ Thể).
+- **Bấm mà không ra chiêu** thì có lý do: `far` là không có địch trong tầm, `rest` là đang hồi, `circle` là chưa có trận. `refusal` trong `skills.ts` quyết định, trang hiện ngay rồi máy chủ xác nhận bằng `refused`. Bấm sớm trong khoảng `buffer` thì được nhớ, không phải từ chối. Bốn chiêu của Kiếm Sĩ thêm `heat` (nhiệt chưa đủ), `intent`, `opening` (chưa ai sơ hở) và `blades` (kiếm đang xoay trong Kiếm Luân). Của Võ phu thêm `blows` (chưa đủ đòn trúng), `hit` (chưa chiêu nào trúng), `ward` (chưa dựng thế) và `held` (hai tay đang dựng Hộ Thể). Của Trận sư thêm `beats` (trận chưa đánh trúng đủ), `away` (trận cách quá 12 m) và `shut` (không có đường tới trận).
 - **Giữ và thả:** gói `input` có thêm `held`. Trang gửi ngay khi thả tay. Chưa chiêu nào đọc trường này.
 - **Võ Đài** giữ bộ chiêu cũ cho tới bước Vf: không báo lý do, không có số trận.
-- **Cân bằng:** Trận sư mất trận khi đỡ, lướt hoặc trúng đòn lúc đang vẽ. Người chơi giả lập luôn đỡ nên hạ trùm chậm hơn khoảng 8% so với khi cờ tắt. `seal.test.ts` đo cả hai trường hợp.
+- **Cân bằng:** Trận sư mất trận khi đỡ, lướt hoặc trúng đòn lúc đang vẽ. Người chơi giả lập luôn đỡ nên hạ trùm chậm hơn khoảng 10% khi chỉ có cờ `skills`. Có thêm `skills_seal` thì còn khoảng 6%. `seal.test.ts` đo cả hai trường hợp.
 
 ### Bốn chiêu của Kiếm Sĩ
 
@@ -134,6 +134,27 @@ Số nằm ở [`crafts/fist.ts`](../../src/world/crafts/fist.ts), luật ở [`
 - **Không có tiếng gốc mới:** mọi tiếng là tiếng có sẵn đổi tông, vì cả game chỉ được dùng 60 giây âm thanh.
 - **Cân bằng và xem hình:** như Kiếm Sĩ, với `--skills=fist` và `--calling fist`.
 
+### Bốn chiêu của Trận sư
+
+Số nằm ở [`crafts/seal.ts`](../../src/world/crafts/seal.ts), luật ở [`crafts/sealRules.ts`](../../src/world/crafts/sealRules.ts), hình ở [`worldSealSkills.ts`](../../src/render/worldSealSkills.ts), vòng trận vẫn ở [`worldSeals.ts`](../../src/render/worldSeals.ts). Tắt `skills_seal` thì không có gì đổi. Võ Đài chưa dùng (bước Vf).
+
+| Ô | Chiêu | Cần | Bị ngắt | Không có ai trong tầm |
+| --- | --- | --- | --- | --- |
+| Q | **Di Trận:** người và trận đổi chỗ, trận mở lại ở chỗ vừa đứng | Hồi 6 giây, có trận trong 12 m và có đường tới | Trước khung 8 thì không ai đổi chỗ. Từ khung 8 đi hết đường, không bất tử | Vẫn đổi |
+| E | **Bày Trận** như cũ | Hồi như cũ | Trước khung 24 thì không có trận | Vẫn đặt |
+| R | **Đại Trận:** trận nở từ 3 m ra 5 m, đánh mọi kẻ bên trong, các nhịp sau mạnh hơn 25% | Vòng quanh nút đầy nhờ nhịp trận trúng, có trận trong 12 m | Trước khung 32 thì trận giữ 3 m, mất nửa vòng | Vẫn mở |
+| F | **Khai Trận:** mọi nhịp còn lại đánh cùng lúc, mạnh hơn 30%, rồi trận tan | Có trận trong 12 m | Trước khung 14 thì trận còn nguyên | Vẫn nổ |
+
+- **Vòng của Đại Trận** đầy ở 100, mỗi nhịp trúng được 5. Một nhịp trúng nhiều kẻ thì mỗi kẻ sau chỉ tính 35%. Đòn của Đại Trận và Khai Trận, và nhịp của trận đã nở, không nạp. Vòng không nguội, chết thì mất.
+- **Hai trận:** Di Trận chọn trận gần hướng đang lái nhất, không lái thì theo hướng nhìn. Đại Trận và Khai Trận dùng cho cả hai.
+- **Trận chờ chiêu:** đã bấm thì trận không tắt trước khi chiêu có tác dụng, nhưng cũng không đánh thêm nhịp nào. Đại Trận bấm muộn vẫn còn hai nhịp.
+- **Di Trận không đi qua** băng kín và nước. Chỗ ra bị đá chắn thì lệch sang bên, miễn còn trong vòng trận.
+- **Lực** của Đại Trận và Khai Trận tính từ lực lúc bày trận. Sức làm vỡ tư thế không đổi theo trang bị. Khai Trận chỉ phá khóa Quỷ Môn nếu một trong các nhịp nó gom phá được.
+- **Trang vẽ trước** mọi nhịp của ba chiêu, cả lúc trận đổi chỗ, nở và nổ. Máy chủ không xác nhận trong 0,6 giây, hoặc báo `broken`, thì trận trở lại như cũ. Ai bị trúng thì chờ máy chủ.
+- **Màu:** mực, ngọc và màu hệ của trận. Không chiêu nào tô kín vòng: Đại Trận chỉ vẽ mặt trống ở vành từ 3 m tới 5 m, dưới mọi dấu cảnh báo.
+- **Không có tiếng gốc mới,** như Võ phu.
+- **Cân bằng và xem hình:** như Kiếm Sĩ, với `--skills=seal` và `--calling seal`. `node scripts/verify/world-seal.mjs` chơi thử ba chiêu qua máy chủ thật, có người thứ hai đứng nhìn.
+
 ### Chỗ dành cho từng lớp
 
 Mỗi lớp có tệp riêng, tệp chung chỉ nối chúng lại. Làm chiêu cho một lớp thì không phải sửa dòng nào của lớp khác.
@@ -142,7 +163,7 @@ Mỗi lớp có tệp riêng, tệp chung chỉ nối chúng lại. Làm chiêu 
 | --- | --- | --- |
 | Bảng chiêu, điều kiện, tiếng, nhịp trang tự vẽ, dáng tay khi rảnh | `src/world/crafts/<lớp>.ts` | `crafts/craft.ts` |
 | Luật ở máy chủ | `src/world/crafts/<lớp>Rules.ts` | `crafts/rules.ts` |
-| Hình | `src/render/world{Sword,Fists,FistSkills,Seals}.ts`, có `act`, `broken`, `draw`, `clear` | `crafts` trong `worldEffects.ts` |
+| Hình | `src/render/world{Sword,Fists,FistSkills,Seals,SealSkills}.ts`, có `act`, `broken`, `draw`, `clear` | `crafts` trong `worldEffects.ts` |
 | Tên, ký hiệu, lời giải thích, vòng đo quanh nút | `src/ui/crafts/<lớp>` | `src/ui/crafts/index.ts` |
 | Cảnh để chụp và đo | `scripts/verify/skills/<lớp>.mjs` | `world-skills.mjs --calling` |
 
@@ -208,7 +229,7 @@ Cảm Khí, Dẫn Khí, Khai Khiếu, Tụ Nguyên, Ngưng Phách, Ngự Vật, 
 
 - **Nguồn:** `scripts/transu/figure.glb` và `figure.webp`. [`scripts/transu/build.mjs`](../../scripts/transu/build.mjs) dùng chung các bước với Võ phu trong [`scripts/ronin/fit.mjs`](../../scripts/ronin/fit.mjs). Dựng lại bằng `node scripts/assets/build.mjs --only transu`.
 - **Ba cây bút:** Bút trúc, Nhật bút, Vũ bút, tiện bằng mã trong [`scripts/transu/brushes.mjs`](../../scripts/transu/brushes.mjs).
-- **Hoạt ảnh:** cả mười bảy đoạn nằm trong [`scripts/transu/clips.mjs`](../../scripts/transu/clips.mjs). Tám đoạn đang mở: đứng, chạy, ba nét, thế đâm, thế quét và Bày Trận. Chín đoạn sau cờ `clips`, giống Võ phu. Khi gục, bút rời tay: [`drop.mjs`](../../scripts/transu/drop.mjs) tính đường rơi, và bút có khớp riêng tên `brush`. Tám đoạn nền, như của Võ phu, nằm trong [`scripts/transu/bearing.mjs`](../../scripts/transu/bearing.mjs).
+- **Hoạt ảnh:** cả hai mươi đoạn nằm trong [`scripts/transu/clips.mjs`](../../scripts/transu/clips.mjs). Ba đoạn `shift`, `grand`, `unseal` chỉ hiện khi có `skills_seal`. Tám đoạn đang mở: đứng, chạy, ba nét, thế đâm, thế quét và Bày Trận. Chín đoạn sau cờ `clips`, giống Võ phu. Khi gục, bút rời tay: [`drop.mjs`](../../scripts/transu/drop.mjs) tính đường rơi, và bút có khớp riêng tên `brush`. Tám đoạn nền, như của Võ phu, nằm trong [`scripts/transu/bearing.mjs`](../../scripts/transu/bearing.mjs).
 - **Vải:** tà trước đi theo hai đùi. Tà sau, dải giấy phía sau và đuôi tóc mới đung đưa.
 - **Tải:** chỉ tải khi có một Trận sư ở gần, như Võ phu.
 - **Thử bằng trình duyệt:** `pnpm build:world && pnpm build:world:web && node scripts/verify/world-seal.mjs`.
