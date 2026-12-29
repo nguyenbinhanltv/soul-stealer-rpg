@@ -1,0 +1,176 @@
+# The checks in scripts/verify
+
+`pnpm test` checks the rules. The scripts here open the built game and play it. Each ends with 0, or with 1 and the reason.
+
+**Before a check.** They run what is built, not what is in `src/`:
+
+| Checks | Build first |
+| --- | --- |
+| Lake game | `pnpm build` |
+| Open world with a browser | `pnpm build:world && pnpm build:world:web`, and `pnpm build` for `world-title` and `world-lobby` |
+| Open world without a browser | `pnpm build:world` |
+| Rules only | nothing |
+
+**Database.** Every check of the open world makes a database of its own and drops it afterwards. It comes from Docker, or from the server that `HK_POSTGRES` names: `HK_POSTGRES=postgresql://postgres@127.0.0.1:5432/postgres node scripts/verify/world-hunt.mjs`. Only the scripts in the last table cannot do without Docker. `world-drain` and `world-pause` send signals that Windows does not have, and say so there.
+
+**Ports.** Without `HK_PORT` every check of the open world takes what is free, so two never want the same one. With it the page stands on that port and the server on the next one, and a check with two worlds takes four. Shells that name one need numbers that far apart.
+
+**Several at once.** Do not. On a machine that is busy with something else a region that gets no turn for five seconds is given up by the gateway: `World stopped on startup`, `No server` or a fight that ends in "Vùng đang khôi phục" then say nothing about the game. Run what failed once more by itself before you believe it.
+
+**Parts.** `HK_PARTS=foot,back node scripts/verify/world-pages.mjs` runs some parts of a long check, `pnpm verify:web --part boss,storm` the same for the lake. The head of each script names them.
+
+The times are from 29 December 2026, one script after the other, on a Windows desktop with a graphics card that other work kept busy as well. On a quiet machine they are shorter.
+
+## Lake game
+
+| Script | What it covers | Time |
+| --- | --- | --- |
+| `web.mjs` | Every weapon, foe, boss, page and season of the Tower with keyboard, touch and gamepad. Fails on a console warning, a failed request or a leaked GPU resource. `sharp` needs `--against <build>` | 8 min |
+| `journal.mjs` | The journal of runs: kept, replayed, taken over from a moment | 47 s |
+| `practice.mjs` | The sandbox on a touch viewport | 65 s |
+| `rehearsal.mjs` | Rewinding three seconds after a defeat, and that such a run is not counted twice | 2 min |
+| `rush.mjs` | The rush through its ten gates: times, a clear, a restart, a defeat | 37 s |
+| `school.mjs` | The sword school, its drills and its inspector | 73 s |
+| `third.mjs` | Build codes, stances, variants of the rush, an expedition and the ghost of an earlier run | 42 s |
+| `profile.mjs visual` | Pictures of fixed moments against `signatures.json`, and memory after 6 rounds (`HK_REGRESSION=check HK_SOAK=6`) | 63 s |
+| `profile.mjs timing` | Loading and frame times, for `budgets.mjs` and `compare-profiles.mjs`. See [web-perf-report](web-perf-report.md) | 39 s |
+
+## Open world: the way in and the screens
+
+| Script | What it covers | Time |
+| --- | --- | --- |
+| `world-title.mjs` | From the menu of the Tower into the world and back, a failed request, and a finger on the entry page of a phone with a gamepad | 2 min |
+| `world-lobby.mjs` | The lobby (switch `hub`): guest, character, account, a server that is gone, every size in both languages | 3 min |
+| `world-layout.mjs` | Everything on the screen at the narrowest sizes, in play and with a page open | 2 min |
+| `world-pages.mjs` | Every page of the menu at every size: nothing clipped, covered or out of reach. Then going back, locks, refusals and long prices (`foot`) | 6 min |
+| `world-hub.mjs` | The frame of the pages with live data, and what a late answer does to it | 2 min |
+| `world-area-hub.mjs` | The area page on one thumb, with a party of three | 65 s |
+| `world-compare.mjs` | `styles`: the pages next to those of the Tower. `released`: the screens next to the version in `origin/deploy`, which it builds. `fight`: the picture of a fight. What was changed on purpose since that release is listed too, so look at the pairs of pictures. `HK_RELEASED` names another commit | 7 min |
+| `world-mobile.mjs` | Turning the phone, the keyboard over a text field, touch controls | 2 min |
+| `world-access.mjs` | Own keys, gamepad only, a phone in a gamepad (`glass`), less motion, and what may stand before the warning of Thạch Vệ, whether it is for the player or for a friend across from him (`warning`) | 4 min |
+| `world-resume.mjs` | Reconnecting after 5 seconds and longer, after a lost welcome, and with a session that has run out | 2 min |
+| `world-account.mjs` | Own accounts: names, passwords, other devices, deletion | 6 min |
+| `world-identity.mjs` | Signing in with a provider, linking a guest, revoking a device | 71 s |
+| `world-review.mjs` | The two picture galleries of reviews, from local files | 21 s |
+
+## Open world: play
+
+| Script | What it covers | Time |
+| --- | --- | --- |
+| `world-journey.mjs` | A new fighter with nothing: hunt, sell, forge | 9 min |
+| `world-path.mjs` | The quests of one player after his first forge | 6 min |
+| `world-guide.mjs` | The first steps with a guide, for two visitors | 43 s |
+| `world-calling.mjs` | From choosing a calling to the first door, desktop and phone | 2 min |
+| `world-hunt.mjs` | Hunting by itself, with keyboard, touch and gamepad | 34 s |
+| `world-visit.mjs` | The short goal of a visit, in the journal and after a reload | 80 s |
+| `world-bamboo.mjs` | The last bamboo camp and the falling stalk | 88 s |
+| `world-gate.mjs` | The gate with a partner whose socket breaks at the reward | 4 min |
+| `world-gate-field.mjs` | The gate as an event for whoever stands about. With `--loss` it is lost | 4 min |
+| `world-boarding.mjs` | The ferry with a party, desktop and touch | 56 s |
+| `world-salute.mjs` | The salute at the dock, and who sees it | 57 s |
+| `world-warden.mjs` | A whole fight against Thạch Vệ | 2 min |
+| `world-hunt-rooms.mjs` | A hunt with two browsers, one of them a phone: the search, the five stages, the lord, a lost connection. `--part` takes one half, `--part=solo --grade=2` goes alone | 4 min |
+| `world-runs.mjs` | Dungeons: alone, in a public pair, asked to leave | 73 s |
+| `world-fights.mjs` | All five guardians of the dungeons by keyboard, nothing skipped. `HK_FIGHT=kiln:1` takes one, and needs 2 to 4 min for it | 3 min |
+| `world-fist.mjs` | The fist fighter: figure, moves, what others see | 68 s |
+| `world-seal.mjs` | The array master, the same way | 35 s |
+| `world-arts.mjs` | The lessons of the three arts, with a real answer to a real blow | 3 min |
+| `world-depth.mjs` | One art through the realms, an own order, the second page on touch | 2 min |
+| `world-realms.mjs` | The trial of a realm, a second try, its page at six sizes | 45 s |
+| `world-bouts.mjs` | Two callings in one ring: rush, circle, guard | 78 s |
+| `world-versus.mjs` | The ring as long as the arena is closed | 87 s |
+| `world-arena.mjs` | The arena from the invitation to the result, 150 ms away, with a lost connection | 2 min |
+| `world-arena-rounds.mjs` | Every way to find an opponent and every way a match can end, on a server with shorter rounds, which it builds | 5 min |
+| `world-switch.mjs` | Changing sets at the shrine, old heroes, features switched off | 54 s |
+| `world-tour.mjs` | Six scenes of a tour to look at. `--check` goes through them without a window | 2 min |
+
+## Open world: goods and people
+
+| Script | What it covers | Time |
+| --- | --- | --- |
+| `world-forge.mjs` | Two pieces from +0 to +9, every price and preview against the server | 88 s |
+| `world-craft.mjs` | Making a sword at four sizes, the preview against the result | 2 min |
+| `world-loadout.mjs` | A long session at the forge and a second browser with the same cookie | 84 s |
+| `world-gear.mjs` | The preview of a piece against the receipt and what a neighbour sees | 65 s |
+| `world-shelves.mjs` | A sword that a stored set uses cannot be melted | 42 s |
+| `world-wardrobe.mjs` | Robes, jades and the souls of the lords, on all figures | 2 min |
+| `world-looks.mjs` | What a fighter wears, seen by himself and by others | 69 s |
+| `world-pets.mjs` | The stable, riding, both gaits, the call | 74 s |
+| `world-market.mjs` | Market, trade by hand and finery between two browsers | 54 s |
+| `world-guild.mjs` | Founding a guild, admission, blocking, a private report | 50 s |
+| `world-heritage.mjs` | The endings at the dock, the works of a guild, its trophy | 59 s |
+| `world-teaching.mjs` | Teacher and pupil, a lent sword, an answer after hours | 68 s |
+| `world-war.mjs` | A guild war with five players. Waits for a real appointment | 3 min |
+
+## Open world: picture, motion and sound
+
+| Script | What it covers | Time |
+| --- | --- | --- |
+| `world-scenes.mjs` | Pictures of ten places, to be looked at | 2 min |
+| `world-stones.mjs` | Scenery drawn piece by piece and in one draw gives the same picture | 84 s |
+| `world-skills.mjs` | The four skills of a calling: every key, the frames of each, what others see, what it costs to draw (`--cost`) | 34 s, 52 s with `--cost` |
+| `world-vfx.mjs` | The marked ground against the area the server hits | 2 min |
+| `world-field.mjs` | An incoming blow as three kinds of players see it | 85 s |
+| `world-flashes.mjs` | Changes of brightness in a fight. No certificate | 2 min |
+| `world-feedback.mjs` | What answers a blow: words, sound and picture, also for four players | 57 s |
+| `world-motion.mjs` | Feet that slide, turning, stopping, with `footwork` off and on | 3 min |
+| `world-walk.mjs` | Letting go of the stick at any moment ends in the same place. A drag during which the page or the region was late is made again. On a busy machine about one run in ten still fails with both in time, mostly at 22 cm where 15 are allowed: that is one step of the server, 50 ms, by which his word came late | 34 s |
+| `world-trails.mjs` | Both trails through the bamboo: the leader, his covered pack, the way round, the blessing of the stone | 67 s |
+| `world-audio.mjs` | The sweep is heard among twenty players | 3 min |
+| `world-music.mjs` | The music through a bell, a death and a reconnection. With `--battle` in a fight, with `--off` outside the area preview | 68 s |
+
+## Open world: speed
+
+| Script | What it covers | Time |
+| --- | --- | --- |
+| `world-profile.mjs` | Frame times and the time to the first frame. Many options in its head | 2 min |
+| `world-hub-profile.mjs` | One fixed view, to compare two builds | 72 s |
+| `world-weak.mjs` | Frame times with a slowed processor | 2 min |
+| `world-memory.mjs` | What the graphics card holds at each quality | 3 min |
+| `world-response.mjs` | From the press to the answer, at eight kinds of connection. Makes builds of its own. It measures milliseconds and fails when the clocks of page and server drift apart by more than one, so nothing else may run on the machine. The time is for `--count=20`, too few to tell anything at 180 ms. The usual 200 blows for each connection need about an hour | 10 min |
+
+## Open world: the server
+
+| Script | What it covers | Time |
+| --- | --- | --- |
+| `world-stall.mjs` | The database hangs for a while: nothing is paid twice | 20 s |
+| `world-payment.mjs` | The gateway dies before and after a reward | 3 min |
+| `world-recovery.mjs` | A region dies during a crossing and in a dungeon | 29 s |
+| `world-drain.mjs` | A client that never says goodbye does not hold up a new version. Needs Linux or macOS | not measured |
+| `world-pause.mjs` | The gateway is stopped for ten seconds. Needs Linux or macOS | not measured |
+
+## Rules alone
+
+No browser and no database. They print tables.
+
+| Script | What it covers | Time |
+| --- | --- | --- |
+| `world-quick.mjs` | The tests of the open world that belong to the first plan | 35 s |
+| `world-balance.mjs` | Income of 60 trips of 20 minutes for one, two and four players | 11 min |
+| `world-builds.mjs` | The three arts and their variants against each other | 3 min |
+| `world-dungeons.mjs` | Time and income of each guardian | 19 s |
+| `world-hunts.mjs` | Whole hunts in every grade, with each calling, alone and in a party: who gets through, and what an hour of them pays | 39 s |
+| `world-duels.mjs` | The callings against each other in the arena. With `--strict` an uneven pair is a failure | 2 min |
+| `world-relics.mjs` | What robes and jades are worth | 5 min |
+| `world-sparring.mjs` | The preview of a duel from both sides | 5 min |
+| `rules-same.mjs` | Runs of the Tower written down with the rules of another checkout, played with those of this one: every state is the same, or it says where not. Only then does what players have saved go on working (`src/storage/compat.ts`) | 10 s for 6 minutes of play |
+| `world-years.mjs` | A year of playing as the game advises | 2 min |
+
+## Only with something else
+
+| Script | What it needs | What it covers |
+| --- | --- | --- |
+| `world.mjs` | Docker | `pnpm verify:world`: the world from an empty database to a backup and its restore. Runs in CI |
+| `world-restore.mjs` | Docker for the backup itself. With `HK_POSTGRES` the server copies instead, and the rest is the same (50 s) | What the released version has written, opened by this one and by the released one again; a backup, and its restore into a new server. Runs in CI. Run it after any new table or feature |
+| `world-storage.mjs` | Docker | The ledger under load, moved to a second server |
+| `world-limits.mjs` | Docker, hours | Capacity, through `world-load.mjs` on a fixed image |
+| `world-hunt-load.mjs` | nothing (53 s) | How many hunts one process carries |
+| `world-arena-load.mjs` | a quiet machine | How many matches and waiting people the process of the arena carries |
+| `world-load.mjs` | Docker only with `--image` | Many players on real sockets. `HK_POSTGRES` is enough for a trial |
+| `world-expansion.mjs` | a build in `artifacts/world-expansion` | Nineteen of the checks above in a row, `pnpm verify:world:expansion` |
+| `world-frames.mjs` | an older checkout | The frames of the server against those of that checkout |
+| `world-audit.mjs`, `world-matches.mjs` | a read-only address in `WORLD_DB` | Receipts and duels of a running world. See [operations](mmorpg/operations.md) |
+| `world-cohort.mjs`, `world-study.mjs` | a filled sheet | Sheets for people who try the game |
+| `http.mjs` | the address of a deployment | Pages, models, headers and the leaderboard over plain HTTP |
+
+`world-browser`, `world-fixture`, `world-provider`, `world-inspect`, `world-bots`, `world-budget`, `world-motion-blind`, `world-motion-stage`, `world-restore-fixture`, `finger`, `memory`, `determinism` and `soak` are parts of the checks and do nothing alone.

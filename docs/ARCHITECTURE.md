@@ -394,7 +394,7 @@ Both send the event `collide`, with `otherId` 0 for a lantern. Light and spray a
 
 `SimState.toll` is all there is to know: how much voice it has back (`charge`), and for how long it has been sounding (`age`, below zero when it is silent). The ring is `age` times `TOLL.speed`, and `vfx/toll.ts` draws the first swell at that radius. Each foe hears a toll once (`World.heard`). `EnemyState.tolled` counts down what still rings in its ears, and `defeat` adds a soul while it does.
 
-In `bell.glb` the bronze and the light in its words are two meshes round the point they hang from. The first texture coordinate of the light is its height on the bell, which is how `world/greatBell.ts` fills it. The swing is a pendulum of the view alone: the rules know nothing of it.
+In `bell.glb` the bronze and the light in its signs are two meshes round the point they hang from. The first texture coordinate of the light is its height on the bell, which is how `world/greatBell.ts` fills it. The swing is a pendulum of the view alone: the rules know nothing of it.
 
 ## The last stroke
 
@@ -444,7 +444,7 @@ Browsers send no events for a gamepad. `PadReader` (`engine/gamepad.ts`) asks fo
 
 - In a fight buttons become the same edges as keys. In a menu the stick sends arrow keys to the focused element and B sends Escape, so a screen that works with a keyboard works with a gamepad.
 - A button that closes a menu counts again only once it has been let go, and a menu that has just come up does not listen for a third of a second. Nobody dashes out of a pause, or into a new run.
-- `HudState.pad` says which gamepad is in hand, if any. `KeyHint` and `ControlList` then draw its buttons instead of keys, and the buttons on the glass go away. Any key or touch turns that back.
+- `HudState.pad` says which gamepad is in hand, if any. `KeyHint` and `ControlList` then draw its buttons instead of keys, and the buttons on the glass go away. Any key or touch turns that back. While a finger or a mouse button is down, and for a third of a second after it, the page is not told, because it would be laid out anew under the finger and another button would take the tap.
 - Select asks for the page that was open last, or in the open world for the second of two things on offer. On a page the shoulder buttons change its group, and Start closes it. The page and its groups are behind the switch `hub`.
 - The camera remembers its hardest shake (`takeJolt`), and the gamepad gets the same.
 

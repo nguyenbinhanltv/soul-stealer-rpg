@@ -1,8 +1,9 @@
 """Hồng Chung, the great bell of a temple, in a rack of black lacquer.
 
 It hangs from a bồ lao, the small dragon that roars when it is struck. Ribs divide
-the bronze into panels, and in each upper one stands a word cut deep into it:
-water, moon, mountain, heart. Those cuts, the stars round the bosses and the ring
+the bronze into panels, and in each upper one a sign is cut deep into it: waves for
+water, a crescent for the moon, peaks for the mountain, and for the heart the star in
+the middle of a bronze drum. Those cuts, the stars round the bosses and the ring
 along the lip are a mesh of their own, which the game fills with light from the lip
 up as the bell gathers its voice (src/render/world/greatBell.ts).
 
@@ -142,12 +143,17 @@ def add_dragon(geo):
 
 # --- What shines ----------------------------------------------------------------------------------
 
-# Water, moon, mountain, heart: strokes in a square from -1 to 1.
-WORDS = (
-    (((0, 1), (0, -1), (-0.22, -0.82)), ((-0.75, 0.45), (-0.16, 0.45), (-0.8, -0.72)), ((0.68, 0.72), (0.08, 0.18)), ((0.08, 0.18), (0.86, -0.76))),
-    (((-0.5, 0.95), (-0.5, -0.25), (-0.78, -1)), ((-0.5, 0.95), (0.5, 0.95), (0.5, -0.98), (0.26, -0.84)), ((-0.5, 0.4), (0.5, 0.4)), ((-0.5, -0.15), (0.5, -0.15))),
-    (((0, 0.95), (0, -0.78)), ((-0.72, 0.3), (-0.72, -0.78), (0.72, -0.78)), ((0.72, 0.3), (0.72, -0.78))),
-    (((-0.82, 0.15), (-0.66, -0.4)), ((-0.36, 0.35), (-0.3, -0.55), (0.08, -0.8), (0.52, -0.76), (0.62, -0.38)), ((0.0, 0.72), (0.18, 0.28)), ((0.6, 0.36), (0.88, -0.16))),
+def arc(x, y, r, start, end, steps):
+    """Part of a circle, its angles in degrees against the clock from the right."""
+    return [(x + r * math.cos(math.radians(start + (end - start) * i / steps)), y + r * math.sin(math.radians(start + (end - start) * i / steps))) for i in range(steps + 1)]
+
+
+# Water, moon, mountain, heart: lines in a square from -1 to 1. No art of this game holds writing, nor what looks like it.
+SIGNS = (
+    [[(-0.95 + 1.9 * i / 16, y + 0.17 * math.sin(TAU * i / 8)) for i in range(17)] for y in (0.62, 0.0, -0.62)],
+    [arc(-0.12, 0, 0.92, 48, 312, 18) + arc(0.27, 0, 0.72, 288, 72, 14)[1:-1] + arc(-0.12, 0, 0.92, 48, 48, 1)[:1]],
+    [[(-1.0, -0.72), (-0.52, 0.22), (-0.28, -0.12), (0.12, 0.92), (0.50, 0.06), (0.66, 0.30), (1.0, -0.72), (-1.0, -0.72)], [(-0.12, 0.18), (0.06, 0.02), (0.20, 0.24), (0.36, 0.10)]],
+    [arc(0, 0, 0.94, 0, 360, 24), [(math.cos(TAU * i / 16) * r, math.sin(TAU * i / 16) * r) for i in range(17) for r in ((0.66, 0.27)[i % 2],)]],
 )
 
 
@@ -158,13 +164,16 @@ def add_stroke(geo, turn, middle, points, half):
         steps = max(1, round(math.hypot(x1 - x0, y1 - y0) / 0.045))
         path += [(x0 + (x1 - x0) * i / steps, y0 + (y1 - y0) * i / steps) for i in range(steps)]
     path.append(points[-1])
+    closed = math.dist(path[0], path[-1]) < 1e-6
     verts = []
     for i, (x, y) in enumerate(path):
         (ax, ay), (bx, by) = path[max(0, i - 1)], path[min(len(path) - 1, i + 1)]
+        if closed and i in (0, len(path) - 1):
+            (ax, ay), (bx, by) = path[-2], path[1]
         size = math.hypot(bx - ax, by - ay) or 1.0
         nx, ny = -(by - ay) / size, (bx - ax) / size
         # The brush lifts at both ends.
-        wide = STROKE * half * (0.72 if i in (0, len(path) - 1) else 1.0)
+        wide = STROKE * half * (0.72 if not closed and i in (0, len(path) - 1) else 1.0)
         for s in (-1, 1):
             z = middle + y + ny * wide * s
             verts.append(on_bell(turn + (x + nx * wide * s) / radius_at(z), z, 0.006))
@@ -177,10 +186,10 @@ def add_stroke(geo, turn, middle, points, half):
 
 
 def add_light(geo):
-    for k, word in enumerate(WORDS):
+    for k, sign in enumerate(SIGNS):
         turn = TAU * k / 4
-        for stroke in word:
-            add_stroke(geo, turn, -0.695, [(x * 0.118, y * 0.118) for x, y in stroke], 0.0115)
+        for line in sign:
+            add_stroke(geo, turn, -0.695, [(x * 0.122, y * 0.122) for x, y in line], 0.0085)
         # A lotus in the lower panels.
         add_stroke(geo, turn, -1.200, [(0, -0.090), (-0.046, 0.0), (0, 0.105), (0.046, 0.0), (0, -0.090)], 0.0070)
         for side in (-1, 1):
