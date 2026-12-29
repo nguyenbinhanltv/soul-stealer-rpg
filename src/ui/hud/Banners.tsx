@@ -4,15 +4,17 @@
  * the latest banner, so the lanes keep a note from cutting a headline short.
  */
 import { useEffect, useReducer, type Dispatch } from 'react';
+import { useT } from '../../i18n/useT';
+import { inWords } from '../notices';
 import { Brush } from '../parts/Brush';
 import { hud, type HudBanner } from '../store';
 
 type Kind = HudBanner['kind'];
 
-const HOLD_MS: Record<Kind, number> = { wave: 2300, ordeal: 3600, duel: 2300, boss: 3200, entrance: 2700, zone: 3400, phase: 2800, rank: 4200, blade: 3000, merge: 2600, wheel: 5200, still: 5200, edge: 5200, elite: 5200, temper: 5200, omen: 6500, offer: 3000, blessing: 4600, bond: 6500, oath: 7000, formation: 4200, counter: 5200, relic: 6500, issen: 5200, iaido: 5200, turned: 5200, ride: 5200, point: 5200, crane: 6500, toll: 5200, grove: 5200, ferry: 5200, army: 5200, ice: 5200, wind: 5200, last: 5200, guard: 6500, myriad: 5200, beyond: 5200 };
+export const HOLD_MS: Record<Kind, number> = { wave: 2300, ordeal: 3600, duel: 2300, boss: 3200, entrance: 2700, zone: 3400, phase: 2800, rank: 4200, blade: 3000, merge: 2600, wheel: 5200, still: 5200, edge: 5200, elite: 5200, temper: 5200, omen: 6500, offer: 3000, blessing: 4600, bond: 6500, oath: 7000, formation: 4200, counter: 5200, relic: 6500, issen: 5200, iaido: 5200, turned: 5200, ride: 5200, point: 5200, crane: 6500, toll: 5200, grove: 5200, ferry: 5200, army: 5200, ice: 5200, wind: 5200, last: 5200, guard: 6500, myriad: 5200, beyond: 5200 };
 const HEADLINES: ReadonlySet<Kind> = new Set<Kind>(['wave', 'ordeal', 'duel', 'boss', 'entrance', 'zone', 'phase', 'offer']);
 /** Kinds whose title is a Vietnamese name. */
-const VIETNAMESE: ReadonlySet<Kind> = new Set<Kind>(['ordeal', 'duel', 'boss', 'entrance', 'rank', 'blade', 'merge', 'wheel', 'still', 'edge', 'elite', 'temper', 'omen', 'blessing', 'bond', 'oath', 'formation', 'point', 'counter', 'relic', 'issen', 'iaido', 'turned', 'myriad', 'ride', 'crane', 'toll', 'grove', 'ferry', 'army', 'ice', 'wind', 'last', 'guard', 'beyond']);
+export const VIETNAMESE: ReadonlySet<Kind> = new Set<Kind>(['ordeal', 'duel', 'boss', 'entrance', 'rank', 'blade', 'merge', 'wheel', 'still', 'edge', 'elite', 'temper', 'omen', 'blessing', 'bond', 'oath', 'formation', 'point', 'counter', 'relic', 'issen', 'iaido', 'turned', 'myriad', 'ride', 'crane', 'toll', 'grove', 'ferry', 'army', 'ice', 'wind', 'last', 'guard', 'beyond']);
 /** The lords of the pond have their names written with a brush. */
 const BRUSHED: ReadonlySet<Kind> = new Set<Kind>(['boss', 'entrance']);
 const MAX_NOTES = 3;
@@ -26,7 +28,7 @@ interface Lanes {
   spokenAt: number;
 }
 
-type Action = { type: 'show'; banner: HudBanner; now: number } | { type: 'expire'; id: number } | { type: 'clear' };
+export type Action = { type: 'show'; banner: HudBanner; now: number } | { type: 'expire'; id: number } | { type: 'clear' };
 
 const EMPTY: Lanes = { headline: null, notes: [], spoken: null, spokenAt: -Infinity };
 
@@ -83,6 +85,7 @@ interface BannerProps {
 
 function Banner({ banner, className, dispatch }: BannerProps) {
   const { id, kind, title, sub } = banner;
+  const t = useT('tower');
   const hold = HOLD_MS[kind];
   useEffect(() => {
     const timer = setTimeout(() => dispatch({ type: 'expire', id }), hold);
@@ -92,9 +95,9 @@ function Banner({ banner, className, dispatch }: BannerProps) {
     <div className={className} data-kind={kind} style={{ animationDuration: `${hold}ms` }}>
       {BRUSHED.has(kind) && <Brush />}
       <p className={`${className}__title display`} lang={VIETNAMESE.has(kind) ? 'vi' : undefined}>
-        {title}
+        {inWords(t, title)}
       </p>
-      <p className={className === 'headline' ? 'headline__sub display-italic' : 'note__sub'}>{sub}</p>
+      <p className={className === 'headline' ? 'headline__sub display-italic' : 'note__sub'}>{inWords(t, sub)}</p>
     </div>
   );
 }
@@ -119,11 +122,12 @@ export function Notes({ banners, dispatch }: { banners: readonly HudBanner[]; di
 
 /** The spoken version, for screen readers. */
 export function Announcer({ banner }: { banner: HudBanner | null }) {
+  const t = useT('tower');
   return (
     <div className="sr-only" role="status">
       {banner && (
         <p key={banner.id}>
-          {banner.title}. {banner.sub}.
+          {inWords(t, banner.title)}. {inWords(t, banner.sub)}.
         </p>
       )}
     </div>

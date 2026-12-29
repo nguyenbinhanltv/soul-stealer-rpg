@@ -35,10 +35,11 @@ export default area({
   parry: 'Turn blows and fire aside',
   parryTouch: 'Slash as they land',
   slash: 'Slash by hand',
-  slashTouch: 'Turn Auto off, hold Slash',
+  slashTouch: 'Turn {auto} off, hold Slash',
   season: 'Change season',
   sound: 'Sound on or off',
   performance: 'Performance',
   paint: 'Paint this moment',
   pause: 'Pause',
+  rotate: 'Rotate to landscape',
 });

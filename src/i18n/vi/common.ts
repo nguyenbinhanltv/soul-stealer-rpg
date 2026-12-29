@@ -7,4 +7,5 @@ export default areaLike<typeof english>()({
   sound: 'Âm thanh',
   soundKey: 'Âm thanh (M)',
   back: 'Quay lại',
+  point: ',',
 });

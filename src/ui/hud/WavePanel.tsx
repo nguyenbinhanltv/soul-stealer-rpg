@@ -1,43 +1,43 @@
-/** The number of the wave, the way to the next boss, what is left to do, and the omen over it all. */
-import { BIOME_NAMES, LEVIN, OMENS, stepOf, WAVES_PER_ZONE } from '../../game/config';
-import type { LordKind, WavePhase } from '../../game/types';
-import { useHud } from '../store';
+/** The number of the floor, the way to the next lord, what is left to do, and the omen over it all. */
+import { LEVIN, OMENS, stepOf, WAVES_PER_ZONE } from '../../game/config';
+import type { Say } from '../../i18n';
+import { useT } from '../../i18n/useT';
+import { useHud, type HudState } from '../store';
 
-const LORDS: Record<LordKind, string> = { warden: 'Defeat the warden', rival: 'Defeat your reflection', dragon: 'Defeat the dragon', giant: 'Defeat the giant', fox: 'Defeat the fox' };
-
-function goal(phase: WavePhase, remaining: number, offered: boolean, gate: boolean, lord: LordKind | null, bolts: number): string {
-  if (bolts > 0) return bolts === 1 ? 'The last bolt' : `${bolts} bolts to come`;
-  if (offered) return 'Choose a blessing';
-  switch (phase) {
+/** What is left to do on this floor. */
+export function goalOf(t: Say, { bolts, offer, wavePhase, boss, gate, remaining: n }: HudState): string {
+  if (bolts > 0) return t('fight.bolts', { n: bolts });
+  if (offer) return t('fight.choose');
+  switch (wavePhase) {
     case 'intermission':
-      return 'Next wave is near';
+      return t('fight.between');
     case 'boss':
-      return lord ? LORDS[lord] : 'A lord is coming';
+      return t(boss?.kind ? `foes.${boss.kind}Goal` : 'fight.lordComes');
     case 'cleared':
-      return 'Conquered';
+      return t('fight.conquered');
     case 'fighting':
-      if (gate) return `Break the gate, ${remaining} left`;
-      return remaining === 1 ? '1 enemy left' : `${remaining} enemies left`;
+      return gate ? t('fight.gate', { n }) : t('fight.foes', { n });
   }
 }
 
 function Omen() {
+  const t = useT('tower');
   const omen = useHud((s) => s.omen);
   const lit = useHud((s) => s.lit);
   if (!omen) return null;
-  const { name, brief } = OMENS[omen];
   return (
     <p className="wave__omen" data-omen={omen} data-lit={lit}>
       <span className="wave__sign display" lang="vi">
-        {name}
+        {OMENS[omen].name}
       </span>
-      <span>{lit ? 'In the light' : brief}</span>
+      <span>{t(lit ? 'fight.lit' : `fight.${omen}Brief`)}</span>
     </p>
   );
 }
 
 /** His blades have lightning in them. */
 function Levin() {
+  const t = useT('tower');
   const laden = useHud((s) => s.laden);
   if (laden === 0) return null;
   return (
@@ -45,35 +45,32 @@ function Levin() {
       <span className="wave__sign display" lang="vi">
         {LEVIN.name}
       </span>
-      <span>{laden === 1 ? '1 blow left' : `${laden} blows left`}</span>
+      <span>{t('fight.laden', { n: laden })}</span>
     </p>
   );
 }
 
 export function WavePanel() {
+  const t = useT('tower');
   const wave = useHud((s) => s.wave);
   const practice = useHud((s) => s.practice);
   const phase = useHud((s) => s.wavePhase);
-  const season = useHud((s) => BIOME_NAMES[s.biome].meaning);
-  const remaining = useHud((s) => s.remaining);
-  const offered = useHud((s) => s.offer !== null);
-  const gate = useHud((s) => s.gate);
-  const lord = useHud((s) => s.boss?.kind ?? null);
-  const bolts = useHud((s) => s.bolts);
+  const season = useHud((s) => s.biome);
+  const goal = useHud((s) => goalOf(t, s));
   const step = stepOf(wave);
   const markState = (mark: number) => (mark < step || phase === 'cleared' ? 'done' : mark === step ? 'now' : 'ahead');
 
   return (
-    <section className="wave" aria-label="Progress">
-      <p className="wave__title display">Wave {wave}</p>
+    <section className="wave" aria-label={t('fight.progress')}>
+      <p className="wave__title display">{t('fight.floor', { floor: wave })}</p>
       <ol className="wave__marks" aria-hidden="true">
         {Array.from({ length: WAVES_PER_ZONE }, (_, i) => (
           <li key={i} className={`wave__mark wave__mark--${markState(i + 1)}`} />
         ))}
       </ol>
       <p className="wave__detail">
-        <span className="wave__season display-italic">{practice?.school ? 'Kiếm Đường' : practice ? 'Sandbox' : season}</span>
-        <span>{goal(phase, remaining, offered, gate, lord, bolts)}</span>
+        <span className="wave__season display-italic">{t(practice?.school ? 'notices.schoolName' : practice ? 'title.sandbox' : `glossary.${season}`)}</span>
+        <span>{goal}</span>
       </p>
       <Omen />
       <Levin />

@@ -113,7 +113,7 @@ try {
   await charge.waitFor({ state: 'detached' });
   await page.evaluate(() => window.honkiem.signal('passed', 0, 3));
   await page.getByText('Vượt Kiếp', { exact: true }).first().waitFor();
-  assert.equal(await goal.textContent(), 'Next wave is near');
+  assert.equal(await goal.textContent(), 'Next floor is near');
   await update({ wave: 1, wavePhase: 'fighting' });
   const levels = Array(8).fill(0);
   await page.evaluate(() => window.honkiem.place([[-1, 1], [0, .4], [1, -1]]));
