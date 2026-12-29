@@ -24,7 +24,7 @@ import { dares, focusTask, goalState, marksOf, merits, milestones, paths, trial,
 import { marketLock } from './market';
 import { doors, fought, grounds, profile, xpText } from './progression';
 import { nextRecipe } from './route';
-import { allowed, expeditions, hardMedal, ticketFor, type Dungeon } from './runs';
+import { allowed, expeditions, fightAt, fights, hardMedal, ticketFor, type Dungeon } from './runs';
 import type { Area } from './build';
 import { marks as landmarks } from './shore';
 import {
@@ -291,11 +291,11 @@ export function agenda(h: Hero, now: number): Step[] {
     const hall: Dungeon | undefined = n === 4 && h.quests.includes('warden') ? 'kiln' : n === 5 ? 'palace' : undefined;
     if (next && hall && !h.quests.includes(hall) && enabled(h, 'runs')) {
       const at = ticketFor(h, hall, now)?.step ?? 0,
-        bosses = expeditions[hall].bosses;
+        { fights: met } = expeditions[hall];
       add({
         kind: 'story',
         title: journal[n].title,
-        detail: expeditions[hall].name + ' · Ải ' + (at + 1) + '/' + bosses.length + ' · ' + bosses[at],
+        detail: expeditions[hall].name + ' · Ải ' + (at + 1) + '/' + met.length + ' · ' + fights[met[at]],
         minutes: 5,
         page: 'runs',
         pin: 'dock',
@@ -551,9 +551,9 @@ export function agenda(h: Hero, now: number): Step[] {
         kind: 'run',
         title: expeditions[pick].name + ((ticket ? ticket.hard : h.quests.includes(pick)) ? ' · Hiểm' : ''),
         detail:
-          (saved ? 'Tiếp từ ải ' : 'Ải ') + (step + 1) + ' · ' + expeditions[pick].bosses[step] + ' · Lưu sau từng ải',
+          (saved ? 'Tiếp từ ải ' : 'Ải ') + (step + 1) + ' · ' + fights[fightAt(pick, step)] + ' · Lưu sau từng ải',
         minutes: 5,
-        far: 5 * (expeditions[pick].bosses.length - step),
+        far: 5 * (expeditions[pick].fights.length - step),
         page: 'runs',
         pin: 'dock',
         until: ticket?.expires,

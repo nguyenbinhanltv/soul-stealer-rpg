@@ -2,19 +2,19 @@ import type { Hero, Preset } from './build';
 import { enabled, type Site } from './journey';
 import { HZ, type Frame } from './protocol';
 import { requireRule } from './rules';
-import { expeditions, stageOf, type Dungeon } from './runs';
+import { expeditions, fightAt, fights, type Dungeon, type Fight } from './runs';
 import { distance, places } from './shore';
 
 /** What lies in the two places beside the weapon and the charm. None of these gives a number: each changes one rule of a
  * fight, and `rule` says all of it. `takes` is the part of the usual rule that goes with it, for the card. `lord` is whose
- * treasure it is, in the order of the five fights. The others are the first set, which everybody picks from. */
-type Piece = { place: 'robe' | 'jade'; name: string; rule: string; takes?: string; lord?: number };
+ * treasure it is. The others are the first set, which everybody picks from. */
+type Piece = { place: 'robe' | 'jade'; name: string; rule: string; takes?: string; lord?: Fight };
 export const robes = {
   leaf: { place: 'robe', name: 'Áo Lá Trúc', rule: 'Quái ngoài bãi chỉ để ý tới bạn sau khi bạn ra tay.' },
   cloud: { place: 'robe', name: 'Áo Mây Trôi', rule: 'Đỡ chuẩn xong là lướt lại được ngay.' },
-  ember: { place: 'robe', name: 'Áo Giữ Than', rule: 'Còn tư thế thì không đòn nào của bạn bị ngắt.', lord: 0 },
-  shade: { place: 'robe', name: 'Áo Bóng Lò', rule: 'Lướt được hai lần liền, lần thứ hai chỉ để né.', lord: 1 },
-  ferry: { place: 'robe', name: 'Áo Đưa Đò', rule: 'Ngoài bãi, mỗi lúc chỉ một con quái ra đòn vào bạn.', lord: 2 },
+  ember: { place: 'robe', name: 'Áo Giữ Than', rule: 'Còn tư thế thì không đòn nào của bạn bị ngắt.', lord: 'keeper' },
+  shade: { place: 'robe', name: 'Áo Bóng Lò', rule: 'Lướt được hai lần liền, lần thứ hai chỉ để né.', lord: 'shade' },
+  ferry: { place: 'robe', name: 'Áo Đưa Đò', rule: 'Ngoài bãi, mỗi lúc chỉ một con quái ra đòn vào bạn.', lord: 'ferryman' },
 } as const satisfies Record<string, Piece>;
 export const jades = {
   drop: { place: 'jade', name: 'Ngọc Giọt Sương', rule: 'Nhặt hồn là lướt lại được ngay.' },
@@ -28,13 +28,13 @@ export const jades = {
     place: 'jade',
     name: 'Ngọc Song Đăng',
     rule: 'Trong một giây rưỡi sau khi đỡ chuẩn, không đòn nào khác chạm được bạn.',
-    lord: 3,
+    lord: 'twins',
   },
   bell: {
     place: 'jade',
     name: 'Ngọc Vọng Chuông',
     rule: 'Trong hai giây sau khi mất máu, đánh trúng kẻ gây ra là lấy lại một phần ba.',
-    lord: 4,
+    lord: 'bell',
   },
 } as const satisfies Record<string, Piece>;
 export type Robe = keyof typeof robes;
@@ -46,17 +46,24 @@ export const relicIds = Object.keys(relics) as Relic[];
 export const isRelic = (id: string): id is Relic => Object.hasOwn(relics, id);
 /** The first set: two robes and two jades. */
 export const firstSet = relicIds.filter((id) => relics[id].lord === undefined);
-export const treasureOf = (lord: number) => relicIds.find((id) => relics[id].lord === lord)!;
 
-export const lords = 5;
-export const lordName = (lord: number) => [...expeditions.kiln.bosses, ...expeditions.palace.bosses][lord];
+/** The number by which a saved book knows each lord. The books of everybody hold them, so none of these ever changes. */
+export const lordNumber: Record<Fight, number> = { keeper: 0, shade: 1, ferryman: 2, twins: 3, bell: 4 };
+/** Whom a number in a book means, if anybody. */
+export const lordOf = (lord: number) => (Object.keys(lordNumber) as Fight[]).find((fight) => lordNumber[fight] === lord);
+export const lords = Object.keys(lordNumber).length;
+export function treasureOf(lord: number) {
+  const fight = lordOf(lord);
+  return relicIds.find((id) => fight && relics[id].lord === fight)!;
+}
+export const lordName = (lord: number) => fights[lordOf(lord)!];
 export const soulName = (lord: number) => 'Hồn ' + lordName(lord);
 /** Share of the health that the soul of one lord adds for good, in percent. */
 export const soulWorth = 1;
 
 /** Treasures and waiting souls are not written down: both follow from `won`, so neither can be there twice. */
 export type RelicBook = {
-  /** The lords that were beaten, each once. */
+  /** The numbers of the lords that were beaten, each once. */
   won: number[];
   /** Whose souls were taken in. */
   taken: number[];
@@ -79,7 +86,8 @@ export const picks = (h: Hero) =>
 /** Said once a deed is done, when there were `had` picks before it. */
 export const pickOpened = (h: Hero, had: number) => (picks(h) > had ? ' · Được chọn một áo hoặc ngọc' : '');
 
-const beaten = (b: RelicBook, lord: number) => {
+const beaten = (b: RelicBook, fight: Fight) => {
+  const lord = lordNumber[fight];
   if (b.won.includes(lord)) return false;
   b.won.push(lord);
   b.won.sort();
@@ -90,15 +98,16 @@ export function openRelics(h: Hero) {
   const j = h.journey!,
     b = (j.relics ??= newRelics());
   for (const kind of Object.keys(expeditions) as Dungeon[]) {
-    const { length } = expeditions[kind].bosses,
+    const { length } = expeditions[kind].fights,
       done = h.quests.includes(kind) ? length : Math.min(length, j.runs?.tickets[kind]?.step ?? 0);
-    for (let step = 0; step < done; step++) beaten(b, stageOf(kind, step));
+    for (let step = 0; step < done; step++) beaten(b, fightAt(kind, step));
   }
 }
 /** The first victory over a lord. Says what it left, and nothing the second time. */
-export function lordFell(h: Hero, lord: number) {
-  const b = book(h);
-  if (!b || !beaten(b, lord)) return '';
+export function lordFell(h: Hero, fight: Fight) {
+  const b = book(h),
+    lord = lordNumber[fight];
+  if (!b || !beaten(b, fight)) return '';
   return ' · Nhận ' + relics[treasureOf(lord)].name + ' và ' + soulName(lord);
 }
 export function forestKill(h: Hero, camp?: number) {
@@ -107,7 +116,12 @@ export function forestKill(h: Hero, camp?: number) {
 }
 export const owned = (h: Hero) => {
   const b = book(h);
-  return b ? relicIds.filter((id) => (relics[id].lord === undefined ? b.own.includes(id) : b.won.includes(relics[id].lord!))) : [];
+  return b
+    ? relicIds.filter((id) => {
+        const { lord } = relics[id];
+        return lord ? b.won.includes(lordNumber[lord]) : b.own.includes(id);
+      })
+    : [];
 };
 /** The souls that wait to be taken in. */
 export const waitingSouls = (h: Hero) => {
@@ -132,7 +146,7 @@ export function applyRelic(h: Hero, command: string) {
   requireRule(b, 'Chưa mở áo và ngọc');
   if (op === 'soul') {
     const lord = Number(id);
-    requireRule(/^[0-4]$/.test(id) && b.won.includes(lord), 'Chưa có hồn này');
+    requireRule(String(lord) === id && lordOf(lord) && b.won.includes(lord), 'Chưa có hồn này');
     requireRule(!b.taken.includes(lord), 'Đã hấp thụ hồn này');
     b.taken.push(lord);
     b.taken.sort();

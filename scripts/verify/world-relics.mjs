@@ -75,7 +75,7 @@ async function measure(calling) {
     { Zone, dashFrom },
     { freshHero, recipes },
     { unlock, features },
-    { covers, expeditions },
+    { covers, fights },
     { HZ, key },
     { camps, distance, offset, origin, toward },
     { doors },
@@ -263,7 +263,7 @@ async function measure(calling) {
       rows.push(row);
     }
   }
-  return { rows, lords: Object.values(expeditions).flatMap((e) => e.bosses), first: singles.length };
+  return { rows, lords: Object.values(fights), first: singles.length };
 }
 
 if (!isMainThread) parentPort.postMessage(await measure(workerData));

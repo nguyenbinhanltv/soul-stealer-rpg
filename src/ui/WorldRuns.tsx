@@ -5,15 +5,17 @@ import {
   allowed,
   duties,
   expeditions,
+  fightAt,
+  fights,
   isNext,
   omens,
   perils,
   roles,
-  stageOf,
   spoils,
   ticketFor,
   ticketHours,
   type Dungeon,
+  type Fight,
   type Role,
 } from '../world/runs';
 import { origin, distance } from '../world/shore';
@@ -38,8 +40,8 @@ const Wish = ({ value, pick }: { value: Role; pick: (role: Role) => void }) => (
     }))}
   />
 );
-/** What the floor does in this fight. Three of the five guardians leave it alone. */
-const Omen = ({ stage }: { stage: number }) => (omens[stage] ? <p>{omens[stage]}</p> : null);
+/** What the floor does in this fight. Most of them leave it alone. */
+const Omen = ({ fight }: { fight: Fight }) => (omens[fight] ? <p>{omens[fight]}</p> : null);
 const signals: Record<string, string> = { vi: 'Tiếng Việt', sign: 'Tín hiệu' };
 const prize = (kind: Dungeon, step: number, hard: boolean) => {
   const { xp, ash } = spoils(kind, step, hard);
@@ -74,10 +76,10 @@ export function WorldRuns({ hero: h, frame: f, self, track, send, open, busy }: 
           {run.boss} · {run.alive} người còn đứng
         </p>
         <p>{run.hint}</p>
-        <Omen stage={stageOf(run.kind, run.step)} />
+        <Omen fight={fightAt(run.kind, run.step)} />
         {run.role && (
           <p>
-            {roles[run.role]} · {v(duties[stageOf(run.kind, run.step)][run.role])}
+            {roles[run.role]} · {v(duties[fightAt(run.kind, run.step)][run.role])}
           </p>
         )}
         {asked === 'leave' ? (
@@ -129,9 +131,9 @@ export function WorldRuns({ hero: h, frame: f, self, track, send, open, busy }: 
           </p>
         ))}
         <Wish value={q.roles[q.mine]} pick={(k) => send('run:role:' + k)} />
-        <p>{v(duties[stageOf(q.kind, q.step)][q.roles[q.mine]])}</p>
-        <Omen stage={stageOf(q.kind, q.step)} />
-        {q.hard && <p>Hiểm · {perils[stageOf(q.kind, q.step)]}</p>}
+        <p>{v(duties[fightAt(q.kind, q.step)][q.roles[q.mine]])}</p>
+        <Omen fight={fightAt(q.kind, q.step)} />
+        {q.hard && <p>Hiểm · {perils[fightAt(q.kind, q.step)]}</p>}
         {!isNext(h, q, now) && <p>Bạn vào giúp. Thắng vẫn được trả công, tiến độ của bạn giữ nguyên.</p>}
         <p>Miễn phí. Thắng ải có công được {prize(q.kind, q.step, q.hard)} mỗi người.</p>
         {q.search
@@ -166,9 +168,9 @@ export function WorldRuns({ hero: h, frame: f, self, track, send, open, busy }: 
         onChange={select}
       />
       <p className="settings__label">
-        {spec.bosses[step]} · Ải {step + 1}/{spec.bosses.length}
+        {fights[spec.fights[step]]} · Ải {step + 1}/{spec.fights.length}
       </p>
-      <p>{spec.bosses.join(' · ')}</p>
+      <p>{spec.fights.map((fight) => fights[fight]).join(' · ')}</p>
       <p>
         1–4 người · {spec.minutes} phút · Miễn phí · {b.clears[kind]} lần vượt
       </p>
@@ -188,8 +190,8 @@ export function WorldRuns({ hero: h, frame: f, self, track, send, open, busy }: 
           onChange={mode}
         />
       )}
-      <Omen stage={stageOf(kind, step)} />
-      {!!hard && <p>Hiểm · {perils[stageOf(kind, step)]}</p>}
+      <Omen fight={fightAt(kind, step)} />
+      {!!hard && <p>Hiểm · {perils[fightAt(kind, step)]}</p>}
       <p>
         Hạ từng thủ lĩnh để lưu {ticketHours} giờ. Giải thế, đỡ đòn hoặc {v('chém lõi')} đều đặn suốt trận để nhận{' '}
         {prize(kind, step, !!hard)} ở ải này.
@@ -237,7 +239,7 @@ export function WorldRuns({ hero: h, frame: f, self, track, send, open, busy }: 
               onCancel={() => ask('')}
             >
               <p>
-                Mất {step} ải đã vượt, đánh lại từ {spec.bosses[0]} và chọn lại độ khó. Tu vi và tro đã nhận vẫn còn.
+                Mất {step} ải đã vượt, đánh lại từ {fights[spec.fights[0]]} và chọn lại độ khó. Tu vi và tro đã nhận vẫn còn.
               </p>
             </Confirm>
           ) : (

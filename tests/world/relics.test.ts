@@ -31,6 +31,8 @@ import {
   isRelic,
   jades,
   lordName,
+  lordNumber,
+  lordOf,
   lords,
   owned,
   picks,
@@ -183,6 +185,25 @@ it('remembers the lords who fell before there was a book', () => {
   h.quests.push('palace');
   unlock(h, [...features], 0);
   expect(h.journey!.relics!.won).toEqual([0, 1, 2, 3, 4]);
+});
+
+it('reads the numbers of the old books, whatever the fights are called now', () => {
+  expect(lordNumber).toMatchObject({ keeper: 0, shade: 1, ferryman: 2, twins: 3, bell: 4 });
+  expect(new Set(Object.values(lordNumber)).size).toBe(lords);
+  expect([0, 1, 2, 3, 4].map((lord) => [lordOf(lord), lordName(lord), treasureOf(lord)])).toEqual([
+    ['keeper', 'Thợ giữ than', 'ember'],
+    ['shade', 'Bóng lò', 'shade'],
+    ['ferryman', 'Người đưa đò', 'ferry'],
+    ['twins', 'Đôi hộ đăng', 'twin'],
+    ['bell', 'Chủ chuông', 'bell'],
+  ]);
+  expect([lordOf(-1), lordOf(99), treasureOf(99)]).toEqual([undefined, undefined, undefined]);
+  // A book as it was saved before the fights had names.
+  const h = hero();
+  h.journey!.relics = JSON.parse('{"won":[1,3],"taken":[3],"own":["leaf"],"forest":12}');
+  unlock(h, [...features], 0);
+  expect(h.journey!.relics).toEqual({ won: [1, 3], taken: [3], own: ['leaf'], forest: 12 });
+  expect([owned(h), waitingSouls(h)]).toEqual([['leaf', 'shade', 'twin'], [1]]);
 });
 
 it('takes a soul in once, anywhere out of a fight, for one percent of health each and for every calling', () => {

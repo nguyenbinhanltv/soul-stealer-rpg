@@ -6,17 +6,30 @@ import type { Grade, HuntView } from './hunts';
 import { lordFell, pickOpened, picks } from './relics';
 import { HZ } from './protocol';
 import { distance, toward, type Point } from './shore';
+/** Everybody who is fought behind these doors. What is told of one of them, here or on the server, hangs on this name and
+ * never on a place in a list, so that a fight can come or go without moving the others. */
+export const fights = {
+  keeper: 'Thợ giữ than',
+  shade: 'Bóng lò',
+  ferryman: 'Người đưa đò',
+  twins: 'Đôi hộ đăng',
+  bell: 'Chủ chuông',
+};
+export type Fight = keyof typeof fights;
+type Expedition = { name: string; need: string; entry: string; fights: Fight[]; minutes: number };
 export const expeditions = {
-  kiln: { name: 'Lò chìm', need: 'warden', entry: 'Đánh bại Thạch Vệ', bosses: ['Thợ giữ than', 'Bóng lò'], minutes: 12 },
+  kiln: { name: 'Lò chìm', need: 'warden', entry: 'Đánh bại Thạch Vệ', fights: ['keeper', 'shade'], minutes: 12 },
   palace: {
     name: 'Điện Vọng Chuông',
     need: 'kiln',
     entry: 'Vượt Lò chìm',
-    bosses: ['Người đưa đò', 'Đôi hộ đăng', 'Chủ chuông'],
+    fights: ['ferryman', 'twins', 'bell'],
     minutes: 30,
   },
-};
+} satisfies Record<string, Expedition>;
 export type Dungeon = keyof typeof expeditions;
+/** A ticket says how far somebody has come, and this who stands there. */
+export const fightAt = (kind: Dungeon, step: number): Fight => expeditions[kind].fights[step];
 export const readyPrompt = (kind: Dungeon) => expeditions[kind].name + ' · Mở Đồng hành để xác nhận';
 export type Ticket = {
   id: string;
@@ -59,51 +72,48 @@ type Gathering = {
 /** A wish that helps strangers divide the work. It changes no number and closes no door. */
 export const roles = { lead: 'Dẫn đường', blade: 'Phá trận', cover: 'Hộ vệ' };
 export type Role = keyof typeof roles;
-/** One line for each guardian and role, in the order of the five fights. */
-export const duties: Record<Role, string>[] = [
-  {
+/** One line for each fight and role. */
+export const duties: Record<Fight, Record<Role, string>> = {
+  keeper: {
     lead: 'Đứng sao cho trụ than nằm giữa bạn và thủ lĩnh, dụ cú nện.',
     blade: 'Giữ đủ kiếm bay, dồn đòn ngay khi lõi lộ.',
     cover: 'Đứng sát thủ lĩnh và đỡ khi cả đội chém lõi.',
   },
-  {
+  shade: {
     lead: 'Chạm một van rồi gọi người dụ đòn.',
     blade: 'Dập van giúp người dẫn, dồn đòn khi lõi lộ.',
     cover: 'Đứng cạnh van còn lại, dụ thủ lĩnh chém trúng van.',
   },
-  {
+  ferryman: {
     lead: 'Chạm thuyền rồi dẫn nó tới neo.',
     blade: 'Chờ sát neo, tự chém khi chuông sáng.',
     cover: 'Giữ thủ lĩnh quay lưng về phía thuyền, hoặc đỡ cú nện.',
   },
-  {
+  twins: {
     lead: 'Thắp hai đèn, gọi tên hộ đăng cần đánh.',
     blade: 'Đánh đúng hộ đăng đang được gọi tên.',
     cover: 'Đủ hai đèn thì đỡ hoặc lướt qua đòn báo đỏ.',
   },
-  {
+  bell: {
     lead: 'Đi Nước, Lửa, Băng đúng thứ tự.',
     blade: 'Dồn đòn khi lõi lộ, dừng khi khiên dựng lại.',
     cover: 'Đỡ hoặc né đòn chuông gần người đi ấn.',
   },
-];
-export const stageOf = (kind: Dungeon, step: number) => (kind === 'kiln' ? step : step + 2);
-/** What the hard difficulty adds to each guardian, besides its health. In the order of the five fights. */
-export const perils = [
-  'Hai trụ than, cú nện phải trúng cả hai.',
-  'Ba van, tắt lại nếu chậm.',
-  'Thuyền trôi quanh sân, phải đuổi theo.',
-  'Hai hộ đăng đổi khiên nhanh hơn.',
-  'Khiên dựng lại thì đi ngược ba ấn.',
-];
-/** What the floor does, for the two guardians who command it. In the order of the five fights. */
-export const omens = [
-  '',
-  '',
-  'Nước chảy theo mũi tên trên sàn, cuốn chậm cả người lẫn thuyền. Cú nện không ai đỡ sẽ đánh thuyền về chỗ cũ.',
-  '',
-  'Cứ hai đòn, chuông gọi lại một thế. Nước đẩy lùi, lửa cháy trên sàn, băng làm trượt chân. Dấu hiện trước một giây.',
-];
+};
+/** What the hard difficulty adds to each fight, besides health. */
+export const perils: Record<Fight, string> = {
+  keeper: 'Hai trụ than, cú nện phải trúng cả hai.',
+  shade: 'Ba van, tắt lại nếu chậm.',
+  ferryman: 'Thuyền trôi quanh sân, phải đuổi theo.',
+  twins: 'Hai hộ đăng đổi khiên nhanh hơn.',
+  bell: 'Khiên dựng lại thì đi ngược ba ấn.',
+};
+/** What the floor does, for whoever commands it. */
+export const omens: Partial<Record<Fight, string>> = {
+  ferryman:
+    'Nước chảy theo mũi tên trên sàn, cuốn chậm cả người lẫn thuyền. Cú nện không ai đỡ sẽ đánh thuyền về chỗ cũ.',
+  bell: 'Cứ hai đòn, chuông gọi lại một thế. Nước đẩy lùi, lửa cháy trên sàn, băng làm trượt chân. Dấu hiện trước một giây.',
+};
 export type Rune = Point & { label: string; done: boolean };
 /** The mark that is led about, drawn as the boat itself. */
 export const boatMark = 'Thuyền';
@@ -156,18 +166,15 @@ export const hardMedal = (kind: Dungeon) => 'Vượt hiểm · ' + expeditions[k
 /** Tu vi for each guardian, first on the story and then on the hard difficulty. The first one falls fastest and can be
  * fought again and again by giving the checkpoint up, so part of its pay waits further in. Set with
  * scripts/verify/world-dungeons.mjs: no guardian alone pays more than ten percent above a hunt. */
-const pay: Record<Dungeon, number[][]> = {
-  kiln: [
-    [20, 28],
-    [32, 40],
-  ],
-  palace: [
-    [20, 26, 26],
-    [30, 38, 40],
-  ],
+const pay: Record<Fight, [story: number, hard: number]> = {
+  keeper: [20, 32],
+  shade: [28, 40],
+  ferryman: [20, 30],
+  twins: [26, 38],
+  bell: [26, 40],
 };
 export const spoils = (kind: Dungeon, step: number, hard: boolean) => ({
-  xp: pay[kind][+hard][step],
+  xp: pay[fightAt(kind, step)][+hard],
   ash: hard ? 7 : 5,
 });
 /** What has been won and still waits. Before the first guardian there is nothing to keep, so a door that was only
@@ -207,7 +214,8 @@ export function passage(h: Hero, id: string, e: Passage) {
     b = h.journey?.runs;
   if (!b || allowed(h, t.kind)) return '';
   const spec = expeditions[t.kind];
-  const boss = spec.bosses[t.step],
+  const fight = fightAt(t.kind, t.step),
+    boss = fights[fight],
     guest = e.guests?.includes(id);
   if (!e.won) {
     if (guest) return spec.name + ' · ' + boss + ' · Đi giúp đồng đội';
@@ -219,8 +227,8 @@ export function passage(h: Hero, id: string, e: Passage) {
   if (!e.earned.includes(id)) return 'Chưa đủ công · ' + again(t, guest);
   // Both guardians of the kiln belong to one visit. The bell only asks who fought at it.
   if (!guest || t.kind === 'palace') echoRun(h, id, e, Date.now());
-  const last = t.step === spec.bosses.length - 1,
-    left = lordFell(h, stageOf(t.kind, t.step)),
+  const last = t.step === spec.fights.length - 1,
+    left = lordFell(h, fight),
     had = picks(h);
   const { xp, ash } = spoils(t.kind, t.step, t.hard);
   h.xp += xp;

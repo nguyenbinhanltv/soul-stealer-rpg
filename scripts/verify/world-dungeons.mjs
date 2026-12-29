@@ -84,14 +84,14 @@ function fight(kind, step, { mature, hard, size, seed }) {
       let to = boss;
       if (v.shield) {
         const next = v.marks.filter((m) => !m.done);
-        if (next.length) to = next[room.stage === 1 || room.stage === 3 ? i % next.length : 0];
+        if (next.length) to = next[room.fight === 'shade' || room.fight === 'twins' ? i % next.length : 0];
         if (v.choice) room.choose(p, 'boat');
       }
       const way = footing(v.ground ?? [], p, to, to === boss ? 1.7 : 0.35, z.t),
         running = !!way && distance(p, way) > 0.1,
         d = running && distance(p, way);
       const guard = room.enemies.some((m) => m.warn > z.t && m.warn - z.t <= 6);
-      const strike = room.stage === 2 && v.shield && v.hint.startsWith('Chuông sáng') && !running;
+      const strike = room.fight === 'ferryman' && v.shield && v.hint.startsWith('Chuông sáng') && !running;
       p.input = {
         x: running ? (way.x - p.x) / d : 0,
         z: running ? (way.z - p.z) / d : 0,
@@ -110,13 +110,13 @@ for (const [kind, spec] of Object.entries(expeditions))
   for (const hard of [false, true])
     for (const mature of [false, true])
       for (const size of [1, 4]) {
-        const bosses = spec.bosses.map((_, step) => {
+        const bosses = spec.fights.map((_, step) => {
           const tries = [1, 2, 3, 4].map((seed) => fight(kind, step, { mature, hard, size, seed }));
           const seconds = tries.map((t) => t.seconds).sort((a, b) => a - b);
           return { won: tries.filter((t) => t.won).length, seconds: Math.round((seconds[1] + seconds[2]) / 2) };
         });
         const time = bosses.reduce((n, b) => n + b.seconds + pause, 0);
-        const pay = spec.bosses.map((_, step) => spoils(kind, step, hard)),
+        const pay = spec.fights.map((_, step) => spoils(kind, step, hard)),
           sum = (what) => pay.reduce((n, p) => n + p[what], 0);
         rows.push({
           kind,
