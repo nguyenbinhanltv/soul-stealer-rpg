@@ -460,6 +460,7 @@ export class InputController {
     input.thrust = this.edges.has('thrust');
     // Only for whoever has it, so that a sample of the others is what it has always been.
     if (this.hand.ground === 'tower' && this.hand.slots.includes('f')) input.chain = this.edges.has('chain');
+    else if (input.chain) input.chain = false;
     [this.edges, this.taken] = [this.taken, this.edges];
     this.edges.clear();
     return input;

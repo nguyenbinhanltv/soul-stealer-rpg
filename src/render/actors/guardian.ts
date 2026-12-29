@@ -480,20 +480,21 @@ function createVixenSoul(ctx: RenderContext, shape: Shape): Soul {
 }
 
 /** The shapes belong to those who wear them while they are his enemies. */
-export function createGuardians(ctx: RenderContext, shapes: Readonly<{ warden: Shape; ronin: Shape; dragon: Shape; giant: Shape; fox: Shape }>): SceneSystem {
-  const souls: Record<LordKind, Soul> = {
-    warden: createSwordsman(ctx, shapes.warden),
-    rival: createDouble(ctx, shapes.ronin),
-    dragon: createSerpentSoul(ctx, shapes.dragon),
-    giant: createColossalSoul(ctx, shapes.giant),
-    fox: createVixenSoul(ctx, shapes.fox),
+/** Those of them whose models are given. Whoever begins without the ronin may never meet his reflection, nor its soul. */
+export function createGuardians(ctx: RenderContext, shapes: Readonly<Partial<Record<LordKind, Shape>>>): SceneSystem {
+  const makers: Record<LordKind, (ctx: RenderContext, shape: Shape) => Soul> = {
+    warden: createSwordsman,
+    rival: createDouble,
+    dragon: createSerpentSoul,
+    giant: createColossalSoul,
+    fox: createVixenSoul,
   };
-  const all = Object.entries(souls) as [LordKind, Soul][];
+  const all = (Object.entries(shapes) as [LordKind, Shape][]).map(([kind, shape]) => [kind, makers[kind](ctx, shape)] as const);
   return {
     name: 'guardians',
     onEvent(event, { player }) {
       if (event.type === 'runStart') for (const [, soul] of all) soul.clear();
-      else if (event.type === 'guardTaken') souls[event.kind].part(event, player);
+      else if (event.type === 'guardTaken') all.find(([kind]) => kind === event.kind)?.[1].part(event, player);
       for (const [, soul] of all) soul.onEvent?.(event);
     },
     update(frame, { guard: { guardian } }) {

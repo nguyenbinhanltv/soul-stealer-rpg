@@ -2,10 +2,17 @@
 import { Box3, LinearMipmapLinearFilter, Mesh, Quaternion, Texture, Vector3, type AnimationClip, type BufferGeometry, type Group, type Material, type Object3D } from 'three';
 import { GLTFLoader, type GLTF, type GLTFLoaderPlugin, type GLTFParser } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
+import type { CallingId } from '../game/types';
 import type { Anchor, AssetLibrary, AssetName } from './contracts';
-import { LATE_MODELS, ON_CALL } from './late';
+import { LATE_MODELS, ON_CALL, OWN_MODELS } from './late';
 
 const NAMES: readonly AssetName[] = ['ronin', 'bearing', 'vophu', 'transu', 'blades', 'onesword', 'brush', 'husk', 'wisp', 'kasa', 'toad', 'spider', 'mada', 'brute', 'gate', 'warden', 'dragon', 'giant', 'fox', 'army', 'ice', 'crane', 'bell', 'grove', 'ferry', 'diorama', 'props', 'trees'];
+
+/** What the title and the first waves need for whoever begins them. */
+export const openingOf = (calling: CallingId): readonly AssetName[] => {
+  const others = Object.values(OWN_MODELS).flat();
+  return NAMES.filter((name) => OWN_MODELS[calling].includes(name) || ![...LATE_MODELS, ...ON_CALL, ...others].includes(name));
+};
 
 /** Seconds without a single byte before loading gives up. */
 const STALL = 30;
@@ -112,7 +119,7 @@ export class LoadedAssets implements AssetLibrary {
   ) {}
 
   /** All that the title and the first waves need. */
-  static async load(baseUrl: string, onProgress: Report, signal: AbortSignal, preferCompact = true): Promise<LoadedAssets> {
+  static async load(baseUrl: string, onProgress: Report, signal: AbortSignal, calling: CallingId = 'sword', preferCompact = true): Promise<LoadedAssets> {
     return watched(signal, async (stop, alive) => {
       const response = await fetch(`${baseUrl}assets/manifest.json`, { signal: stop.signal });
       if (!response.ok) throw new Error(`Asset manifest failed to load (HTTP ${response.status})`);
@@ -142,11 +149,11 @@ export class LoadedAssets implements AssetLibrary {
           const { MeshoptDecoder } = await import('virtual:meshopt-reference');
           library.loader.setMeshoptDecoder(MeshoptDecoder);
         }
-        await library.download(NAMES.filter((name) => !LATE_MODELS.includes(name) && !ON_CALL.includes(name)).sort((a,b) => manifest.assets[b].bytes - manifest.assets[a].bytes), onProgress, stop, alive);
+        await library.download([...openingOf(calling)].sort((a,b) => manifest.assets[b].bytes - manifest.assets[a].bytes), onProgress, stop, alive);
       } catch (error) {
         library.dispose();
         if (!library.original || signal.aborted) throw error;
-        return LoadedAssets.load(baseUrl, onProgress, signal, false);
+        return LoadedAssets.load(baseUrl, onProgress, signal, calling, false);
       }
       return library;
     });

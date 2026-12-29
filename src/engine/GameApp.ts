@@ -39,7 +39,8 @@ import { createActorSystems } from '../render/actors';
 import { Flinch } from '../render/actors/flinch';
 import { LoadedAssets } from '../render/assets';
 import { AssetScheduler, family, groups } from './AssetScheduler';
-import { Latecomer } from '../render/late';
+import { fetchCalling } from '../render/callings';
+import { isCalling, Latecomer } from '../render/late';
 import { Sight, threatsOf, waysTo } from '../render/beyond';
 import { CameraRig } from '../render/camera';
 import { foxAnchors } from '../render/actors/tails';
@@ -340,6 +341,10 @@ export class GameApp implements GameCommands {
     this.motion.addEventListener('change', () => this.applySettings(), options);
     this.hud.set({ screen: 'loading', progress: 0, error: null });
     this.readSaves();
+    // The open world takes over what comes with the title, and there he is the swordsman.
+    this.opened = prepareRuns ? readCalling() : 'sword';
+    this.scheduler = new AssetScheduler(this.opened);
+    if (this.opened !== 'sword') this.sim.toTitle(this.opened);
     this.applySettings();
     if (accountTower) {
       const here = {
@@ -404,8 +409,9 @@ export class GameApp implements GameCommands {
           const percent = Math.floor(progress * 100);
           if (percent !== reported) this.hud.set({ progress: percent / 100 });
           reported = percent;
-        }, this.abort.signal);
+        }, this.abort.signal, this.opened);
       this.mark('models');
+      await fetchCalling(this.opened);
       if (this.disposed) {
         assets.dispose();
         return;
@@ -414,8 +420,8 @@ export class GameApp implements GameCommands {
       const { renderer, scene, camera, env, anchors } = this;
       const ctx: RenderContext = { renderer, scene, camera, env, anchors, dragon: { present: false, mouth: new Vector3(), spine: [] }, giant: { present: false, mouth: new Vector3(), brow: new Vector3(), heart: new Vector3(), palms: [new Vector3(), new Vector3()], splashes: [] }, fox: foxAnchors(), stages: { own: new Stage(), rival: new Stage() }, meter: this.meter, panels: [], assets, quality: settingsFor(this.settings.quality, window.devicePixelRatio, this.governor.given) };
       ctx.waitingFor = name => {
-        const pack = family(name);
-        return pack === 'guardians' ? !!this.sim.state.guard.guardian : this.scheduler.needed(this.sim.state) === pack;
+        const { state } = this.sim;
+        return name.startsWith('guardian') ? !!state.guard.guardian : this.scheduler.needed(state) === family(name);
       };
       this.ctx = ctx;
       const world = createWorldSystems(ctx);
@@ -439,27 +445,40 @@ export class GameApp implements GameCommands {
       if (!this.prepareRuns) return;
       // Without them he only stands and runs as he always has, so nobody waits for them or hears that they did not come.
       if (flags.clips) void assets.loadLate(this.abort.signal, undefined, ['bearing']).catch(() => {});
-      void this.loadLate(assets, async () => { await Promise.all([actors.loadBosses(), vfx.loadEffects()]); }).catch(error => {
-        if (!this.disposed) this.hud.set({ screen:'error', error: String(error) });
-      });
+      this.encounters = Promise.all([actors.loadBosses(), vfx.loadEffects()]).then(() => true, () => false);
+      this.fetchLate(assets);
     } catch (error) {
       if (this.disposed || this.lost) return;
       this.hud.set({ screen: 'error', error: error instanceof Error ? error.message : String(error) });
     }
   }
 
-  /** Brings in those who are met later in a run, while he looks at the title or is already fighting. */
-  private readonly scheduler = new AssetScheduler();
-  private async loadLate(assets: LoadedAssets, loadCode: () => Promise<void>): Promise<void> {
+  /** Whose models come with the title. Everybody else's wait until they are asked for. */
+  private readonly opened: CallingId;
+  private readonly scheduler: AssetScheduler;
+  /** The code for those who are met later in a run, and whether it has come. */
+  private encounters: Promise<boolean> | null = null;
+  private fetching = false;
+  /** Begins again whenever somebody is asked for who has not come yet, such as another calling. */
+  private fetchLate(assets: LoadedAssets): void {
+    this.fetching = true;
+    this.loadLate(assets).then(
+      () => (this.fetching = false),
+      (error) => {
+        if (!this.disposed) this.hud.set({ screen: 'error', error: String(error) });
+      },
+    );
+  }
+  /** Brings them in while he looks at the title or is already fighting. */
+  private async loadLate(assets: LoadedAssets): Promise<void> {
     const { signal } = this.abort;
-    const code = loadCode().then(() => true, () => false);
     let pause = 2;
     while (!signal.aborted) {
       const pack = this.scheduler.next(this.sim.state);
       if (!pack) break;
       try {
         await assets.loadLate(signal, fraction => {
-          const preparing = t(`short.${pack}`) + ' · ' + Math.floor(fraction * 100) + '%';
+          const preparing = t(isCalling(pack) ? `glossary.${pack}` : `short.${pack}`) + ' · ' + Math.floor(fraction * 100) + '%';
           if (this.hud.get().preparing !== preparing) this.hud.set({ preparing });
         }, groups[pack]);
       } catch {
@@ -470,11 +489,13 @@ export class GameApp implements GameCommands {
         continue;
       }
       if (signal.aborted) return;
-      if (!await code) {
+      if (!await this.encounters) {
         this.pause();
         this.hud.set({screen:'error', error:line('carried.noEncounter')});
         return;
       }
+      if (isCalling(pack)) await fetchCalling(pack);
+      if (signal.aborted) return;
       pause = 2;
       this.hud.set({preparing:t('fight.shaders')});
       await this.prepareGroup(pack);
@@ -482,7 +503,7 @@ export class GameApp implements GameCommands {
       this.scheduler.ready.add(pack);
       this.mark('ready.' + pack);
     }
-    if (signal.aborted) return;
+    if (signal.aborted || this.complete) return;
     await this.prepareGroup('guardians');
     if (signal.aborted) return;
     this.mark('encounters');
@@ -491,7 +512,9 @@ export class GameApp implements GameCommands {
   }
 
   private async prepareGroup(pack: ReturnType<typeof family>): Promise<void> {
-    const late = this.systems.filter((system) => system instanceof Latecomer).filter(system => family(system.name) === pack);
+    // The guardians come last, and with them whoever else has his models by then.
+    const comes = (name: string) => family(name) === pack || (pack === 'guardians' && this.scheduler.ready.has(family(name) as keyof typeof groups));
+    const late = this.systems.filter((system) => system instanceof Latecomer).filter(({ name }) => comes(name));
     const encounters = new Group();
     encounters.name = 'encounters.' + pack;
     this.scene.add(encounters);
@@ -524,7 +547,7 @@ export class GameApp implements GameCommands {
 
   /** The fight asks for somebody whose model is not there yet. */
   private get held(): boolean {
-    return !this.complete && (!!this.scheduler.needed(this.sim.state) || !!this.sim.state.guard.guardian);
+    return !!this.scheduler.needed(this.sim.state) || (!this.complete && !!this.sim.state.guard.guardian);
   }
 
   /** Goes on where the loss of the graphics context broke off. three uploads everything again by itself. */
@@ -1421,6 +1444,7 @@ export class GameApp implements GameCommands {
     let steps = 0;
     this.takeHand();
     const { held } = this;
+    if (held && this.encounters && !this.fetching) this.fetchLate(this.assets!);
     if (held !== this.hud.get().awaits) this.hud.set({ awaits: held });
     if (held) this.accumulator = 0;
     if (this.restoring && !held) this.restoreSlice();

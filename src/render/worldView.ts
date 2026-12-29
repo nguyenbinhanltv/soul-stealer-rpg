@@ -66,6 +66,7 @@ import {
   type Point,
 } from '../world/shore';
 import type { LoadedAssets } from './assets';
+import { OWN_MODELS } from './late';
 import type { AssetName } from './contracts';
 import { Glide } from './glide';
 import { AIR, ArenaStage, ENDED, type Place } from './arena/stage';
@@ -268,7 +269,7 @@ export class WorldView {
   ) {
     try {
       const small = assets.setSmall(settings.quality === 'low');
-      await assets.loadLate(signal, (f) => progress(f * 0.92), ['gate', 'brute', 'ferry', 'warden', ...(flags.clips ? (['bearing'] as const) : [])]);
+      await assets.loadLate(signal, (f) => progress(f * 0.92), [...OWN_MODELS.sword, 'gate', 'brute', 'ferry', 'warden', ...(flags.clips ? (['bearing'] as const) : [])]);
       await small;
       signal.throwIfAborted();
       return new WorldView(host, assets, settings);

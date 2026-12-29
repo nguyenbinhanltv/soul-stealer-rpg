@@ -2,6 +2,7 @@ import { createSchoolMarks } from './school';
 import { Latecomer } from '../late';
 /** Everything combat throws into the air. Each effect reads the simulation and writes into shared batches. */
 import type { RenderContext, SceneSystem } from '../contracts';
+import { effectsOf, ofCalling } from '../callings';
 import { createArts } from './arts';
 import { createBars } from './bars';
 import { createBeacon } from './beacon';
@@ -87,7 +88,7 @@ export function createVfxSystems(ctx: RenderContext) {
     createLastStroke(kit),
     createIssen(kit),
     createLunge(kit),
-    createMyriad(kit),
+    ofCalling(ctx, 'sword', 'myriad', (stage) => createMyriad({ ...kit, ctx: stage })),
     createCounters(kit),
     createRelics(kit),
     createArts(kit),
@@ -124,6 +125,7 @@ export function createVfxSystems(ctx: RenderContext) {
     createBars(kit),
     createNumbers(kit),
     createBeyond(kit),
+    ...effectsOf(kit),
     createClosing(kit),
   ];
   return { systems, loadEffects };
