@@ -8,6 +8,19 @@ import type { WorldGame } from './game';
 import { guestDays, type WorldStore } from './store';
 import { percentile } from './host';
 import { address as addressOf, Budget, Slots } from './limits';
+import { Reader } from '../receipt';
+import { answerTower, longestOrder } from './towerRoute';
+
+/** The body of an order, or null if it is longer than `most` bytes. */
+async function bodyOf(req: IncomingMessage, most: number) {
+  const parts: Buffer[] = [];
+  let length = 0;
+  for await (const part of req) {
+    parts.push(part);
+    if ((length += part.length) > most) return null;
+  }
+  return Buffer.concat(parts).toString();
+}
 
 /** Everything the gateway answers over HTTP and the door for the sockets. It listens nowhere by itself. */
 export function answer({
@@ -17,6 +30,7 @@ export function answer({
   origin,
   invite: invited,
   header,
+  receipts = new Reader(),
   ending,
 }: {
   store: WorldStore;
@@ -25,6 +39,8 @@ export function answer({
   origin: string;
   invite?: string;
   header?: string;
+  /** Knows whose runs of the Tower to believe. */
+  receipts?: Reader;
   ending: () => boolean;
 }) {
   const online = new WebSocketServer({ noServer: true, maxPayload: 1024, perMessageDeflate: false });
@@ -42,10 +58,11 @@ export function answer({
   const own = (me?: Holder) => {
     if (!store.accounts) return;
     if (!me) return null;
-    const { codes, made, waiting, until } = me;
+    const { codes, made, waiting, until, fighter, leaving } = me;
     return {
       ...{ codes, made: made ?? undefined, waiting: waiting ?? undefined, until: until ?? undefined },
       ...{ former: (until && me.former) || undefined, due: me.due || undefined },
+      leaving: (!fighter && leaving) || undefined,
     };
   };
   let lastCpu = process.cpuUsage(),
@@ -88,8 +105,10 @@ export function answer({
         rss: process.memoryUsage.rss() + ready.reduce((sum, r) => sum + (r.stats?.rss ?? 0), 0),
       });
     }
-    // Who is there can be told while a region comes back. The title of the game asks, and it needs no region.
-    const asking = store.accounts && !ending() && req.method === 'GET' && req.url === '/world/session';
+    // Who is there can be told while a region comes back. The title of the game asks, and it needs no region. Nor does
+    // the Tower.
+    const tower = store.tower && req.url === '/world/tower';
+    const asking = store.accounts && !ending() && (tower || (req.method === 'GET' && req.url === '/world/session'));
     if (!ready && !asking) return reply({ error: 'Đang lưu thế giới, xin chờ.' }, 503);
     const setCookie = (token: string) =>
       res.setHeader(
@@ -150,7 +169,8 @@ export function answer({
         if (!journal) return reply({}, 401);
         return reply({ ...journal, provider: signIn.label, account: own(await holding(cookie(req))) });
       }
-      if (req.url !== '/world/session') return reply({}, 404);
+      if (tower && req.method === 'GET') return reply(...(await reads.run(() => answerTower({ store, game, receipts }, cookie(req)))));
+      if (!tower && req.url !== '/world/session') return reply({}, 404);
       if (req.method === 'GET') {
         const token = cookie(req);
         const a = token && (await reads.run(() => store.lookup(token)));
@@ -163,10 +183,10 @@ export function answer({
         if (proof?.purpose === 'erase') {
           const target = await store.owner(proof.who);
           if (a && !a.leaving && target?.id === a.id) pending = { erase: true, current: summary(a.hero, a.place) };
-          else if (!a && me && same(me, proof.who)) pending = { erase: true };
+          else if (!a && me && !me.leaving && same(me, proof.who)) pending = { erase: true };
           else {
             signIn.discard(loginKey);
-            if (a ? !a.leaving : me) note = 'Bạn vừa chọn tài khoản khác. Chưa xóa gì.';
+            if (a ? !a.leaving : me && !me.leaving) note = 'Bạn vừa chọn tài khoản khác. Chưa xóa gì.';
           }
         } else if (proof?.purpose === 'codes') {
           if (me && same(me, proof.who)) pending = { codes: true };
@@ -220,11 +240,9 @@ export function answer({
       )
         return reply({}, 403);
       if (!changes.take(from)) return reply({}, 429);
-      let raw = '';
-      for await (const chunk of req) {
-        raw += chunk;
-        if (raw.length > 512) return reply({}, 413);
-      }
+      const raw = await bodyOf(req, tower ? longestOrder : 512);
+      if (raw === null) return reply({}, 413);
+      if (tower) return reply(...(await reads.run(() => answerTower({ store, game, receipts }, cookie(req), JSON.parse(raw)))));
       const { name, invite, action, code, set, device, attempt, calling } = JSON.parse(raw) ?? {};
       const again = typeof attempt === 'string' && /^[a-f0-9-]{36}$/.test(attempt) ? attempt : undefined;
       const current = cookie(req);
@@ -323,17 +341,23 @@ export function answer({
       }
       if (action === 'erase' || action === 'keep') {
         const a = current && (await reads.run(() => store.lookup(current)));
-        const me = a || action === 'keep' ? undefined : await holding(current);
-        if (me) {
-          // There is no fighter to wait for. Nothing is lost that signing in again does not bring back.
+        const me = a ? undefined : await holding(current);
+        if (me?.leaving && action === 'keep') {
+          await store.keepAccount(current);
+          return reply({ ok: true, account: own({ ...me, leaving: null }) });
+        }
+        if (me && action === 'erase') {
+          if (me.leaving) return reply({ leaving: me.leaving });
           if (me.until) return reply({ error: settling }, 409);
           const proof = signIn.proof(loginKey, current);
           if (proof?.purpose !== 'erase' || !same(me, proof.who))
             return await send(current, 'erase', 'Tạm thời không đăng nhập được nên chưa xóa được.');
-          await store.closeAccount(current);
+          // Without a fighter and without the Tower there is nothing to wait for. Signing in again brings it all back.
+          const at = await store.closeAccount(current);
           signIn.discard(loginKey);
-          setCookie('');
           setLogin('');
+          if (at) return reply({ leaving: at });
+          setCookie('');
           return reply({ out: true });
         }
         if (!a) return reply({ error: 'Phiên đã hết hạn. Hãy tải lại trang.' }, 401);

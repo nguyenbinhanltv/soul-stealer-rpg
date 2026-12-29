@@ -219,7 +219,8 @@ export class WorldGame {
     }
     return live;
   }
-  private apply(r: Receipt) {
+  /** Tells whoever is here what the store has booked for them. */
+  apply(r: Receipt) {
     const c = this.players.get(r.id);
     if (!c || c.account.hero.version > r.hero.version) return;
     c.renew(r);

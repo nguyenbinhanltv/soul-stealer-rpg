@@ -120,7 +120,7 @@ export function flow(source: string, command: string, message: string, owner: st
   } else if (from === 'hunt') {
     const good = names[/^(.+?) · \+1 khóa$/.exec(message)?.[1] ?? ''];
     return { goods: good ? { [good]: 1 } : {}, ash: 0 };
-  } else if (from === 'drop' || from === 'room')
+  } else if (from === 'drop' || from === 'room' || from === 'tower' || from === 'arena')
     return { goods: {}, ash: Number(/\+([\d.]+) tro/.exec(message)?.[1].replaceAll('.', '') ?? 0) };
   return nothing();
 }

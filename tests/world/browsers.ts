@@ -5,13 +5,15 @@ import { WorldGame } from '../../server/world/game';
 import { SignIn } from '../../server/world/identity';
 import { Region } from '../../server/world/region';
 import type { WorldStore } from '../../server/world/store';
+import type { Reader } from '../../server/receipt';
 
 type Provider = { sub: string; down: string; settings: Record<string, string>; close(): void };
 export type Answer = { status: number } & Record<string, any>;
 const origin = 'http://127.0.0.1:5191';
 
 /** The real gateway over HTTP with a sign-in provider of its own. Its regions stand still. */
-export async function town(store: WorldStore, { invite, signIn = true }: { invite?: string; signIn?: boolean } = {}) {
+type Town = { invite?: string; signIn?: boolean; receipts?: Reader };
+export async function town(store: WorldStore, { invite, signIn = true, receipts }: Town = {}) {
   const { startProvider } = await import(
     /* @vite-ignore */ new URL('../../scripts/verify/world-provider.mjs', import.meta.url).href
   );
@@ -37,6 +39,7 @@ export async function town(store: WorldStore, { invite, signIn = true }: { invit
     origin,
     invite,
     header: 'x-test-address',
+    receipts,
     ending: () => false,
   });
   http.listen(0, '127.0.0.1');
@@ -96,9 +99,13 @@ export class Browser {
     const r = await this.fetch(path);
     return { status: r.status, ...(await r.json()) };
   }
-  async post(body: object): Promise<Answer> {
-    const r = await this.fetch('/world/session', body);
+  async post(body: object, path = '/world/session'): Promise<Answer> {
+    const r = await this.fetch(path, body);
     return { status: r.status, ...(await r.json()) };
+  }
+  /** What the account has of the Tower, after this order if there is one. */
+  tower(order?: object) {
+    return order ? this.post(order, '/world/tower') : this.read('/world/tower');
   }
   /** Signs in there as `sub` and comes back to the page. */
   async visit(url: string, sub: string) {

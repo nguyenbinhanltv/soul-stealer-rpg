@@ -4,6 +4,7 @@ import { WorldStore } from './store';
 import { forkRegion, runRegion } from './host';
 import { answer } from './http';
 import { operate } from './handover';
+import { Reader } from '../receipt';
 
 const order = process.argv.slice(2);
 if (order[0] === '--region' && process.send) runRegion();
@@ -38,6 +39,13 @@ async function gateway() {
     if (!ending) process.exit(1);
     process.exitCode = 1;
   };
+  // A wrong key is no reason to close the world.
+  let receipts = new Reader();
+  try {
+    receipts = new Reader(process.env.WORLD_RECEIPT_KEYS);
+  } catch (e) {
+    console.error('World receipts closed', e instanceof Error ? e.message : '');
+  }
   const store = new WorldStore(WORLD_DB, fail, process.env.WORLD_FEATURES, process.env.WORLD_PREVIEW_IDS);
   await store.open();
   const game = new WorldGame(store, fail, Number(WORLD_LIMIT), forkRegion, process.env.WORLD_AREA_PREVIEW);
@@ -51,12 +59,14 @@ async function gateway() {
     origin,
     invite: WORLD_INVITE,
     header: process.env.WORLD_ADDRESS_HEADER,
+    receipts,
     ending: () => ending,
   });
   const clock = setInterval(() => game.tick(), 100);
   http.listen(Number(WORLD_PORT), WORLD_HOST, () => {
     const address = http.address();
     if (address && typeof address !== 'string') console.log('Hồn Kiếm · World ready on ' + WORLD_HOST + ':' + address.port);
+    if (store.tower) console.log('World receipts', receipts.names.join(' ') || 'none');
   });
   async function drain() {
     if (ending) return;
