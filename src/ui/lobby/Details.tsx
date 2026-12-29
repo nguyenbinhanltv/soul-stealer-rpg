@@ -8,7 +8,6 @@ import type { Session, Traveler } from '../../net/account';
 import { Button } from '../parts/Button';
 import { SeasonSwitch } from '../parts/Choice';
 import { Meter } from '../parts/Meter';
-import { Outdated } from '../parts/Outdated';
 import { tap } from '../parts/tap';
 import { useHud, type GameCommands } from '../store';
 import { stageOf, type Door, type Known, type Stage } from './doors';
@@ -57,7 +56,6 @@ export function TowerDetails({ game, primary, hint, start, daily }: { game: Game
           </span>
         </Button>
       </div>
-      <Outdated className="lobby__note" />
     </div>
   );
 }

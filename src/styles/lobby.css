@@ -47,6 +47,7 @@
 /* --- Who is here --- */
 
 .lobby__corner {
+  position: relative;
   grid-area: corner;
   display: flex;
   align-items: center;
@@ -101,6 +102,16 @@
 }
 .lobby__short {
   display: none;
+}
+/* It hangs over the picture, so that nothing has to make room for something so rare. */
+.lobby__outdated {
+  position: absolute;
+  top: calc(100% + var(--space-4));
+  right: 0;
+  width: 320px;
+  padding: var(--space-4) var(--space-5);
+  background: rgb(var(--ink) / 0.8);
+  font-size: var(--type-2);
 }
 
 /* --- The modes --- */
@@ -181,7 +192,7 @@
 /* The words, not their larger targets, line up with what is above them. */
 .lobby__arms .choice {
   width: max-content;
-  max-width: min(560px, 100vw - 96px);
+  max-width: min(560px, 100vw - 72px);
   flex-wrap: wrap;
   margin: var(--space-3) 0 var(--space-3) -10px;
 }
@@ -377,7 +388,7 @@
   .lobby__box--tower {
     grid-template-columns: auto 1fr;
   }
-  .lobby__box--tower > :is(.lobby__arms, .lobby__note) {
+  .lobby__box--tower > .lobby__arms {
     grid-column: span 2;
   }
   .lobby__arms .choice {
@@ -399,6 +410,7 @@
   }
   .lobby__standing {
     gap: var(--space-7);
+    margin-bottom: 6px;
   }
   .lobby__place {
     font-size: var(--type-6);
@@ -473,7 +485,7 @@
   .lobby__box--tower {
     grid-template-columns: minmax(0, 1fr);
   }
-  .lobby__box--tower > :is(.lobby__arms, .lobby__note) {
+  .lobby__box--tower > .lobby__arms {
     grid-column: auto;
   }
 }
@@ -518,6 +530,11 @@
   .lobby__language {
     order: 1;
     margin-left: auto;
+  }
+  .lobby__outdated {
+    position: static;
+    width: 100%;
+    order: 2;
   }
   .lobby__standing {
     grid-template-columns: 1fr 1fr;

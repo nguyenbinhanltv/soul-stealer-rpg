@@ -14,6 +14,7 @@ import { askSession, type Session } from '../../net/account';
 import { GROUPS, type Group } from '../hub/way';
 import { useFocusWhen } from '../hooks';
 import { Key } from '../parts/Button';
+import { Outdated } from '../parts/Outdated';
 import { recall, remember } from '../remember';
 import { Menu, type MenuScreenProps } from '../screens/Menu';
 import { useHud, type GameCommands } from '../store';
@@ -225,6 +226,7 @@ export function Lobby({ game, open, touch, join, entry }: LobbyProps) {
       <div className="lobby__corner" role="group">
         {flags.languages && <LanguageButton t={t} game={game} />}
         {join && <Who t={t} known={known} ways={ways} />}
+        <Outdated className="lobby__outdated" />
       </div>
       <div className="lobby__side">
         <ul className="lobby__modes" aria-label={t('lobby.modes')}>
