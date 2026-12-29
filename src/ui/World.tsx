@@ -6,7 +6,7 @@ import { flags } from '../flags';
 import { useT } from '../i18n/useT';
 import type { LoadedAssets } from '../render/assets';
 import { serverNow } from '../net/world';
-import { huntPrompt } from '../world/hunts';
+import { crowded, huntPrompt } from '../world/hunts';
 import { expeditions, readyPrompt } from '../world/runs';
 import { current, type Area, type Hero } from '../world/build';
 import { HZ, type Frame, type Pose, type Signal } from '../world/protocol';
@@ -298,7 +298,7 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
     duel = frame?.duel,
     practice = frame?.practice;
   useLayoutEffect(() => {
-    if (hunt) notes.current!.dismiss(voiceOf(hero)(huntPrompt(hunt.grade)));
+    if (hunt) for (const text of [huntPrompt(hunt.grade), crowded]) notes.current!.dismiss(voiceOf(hero)(text));
     else if (frame?.areaPreview && run && run.kind !== 'hunt') notes.current!.dismiss(voiceOf(hero)(readyPrompt(run.kind)));
     if (run || duel || practice) leave();
   }, [run?.kind === 'hunt' ? run.number : run?.boss, duel?.id, practice?.id]);
