@@ -20,7 +20,7 @@ import { People } from './people';
 import { settleShade } from './shade';
 import { Surfaces } from './surfaces';
 import { Waters } from './waters';
-import { Grass, scatter } from './wilds';
+import { Grass, Meadow, scatter } from './wilds';
 import { raise } from './works';
 
 export { chimeAt } from './finery';
@@ -44,7 +44,7 @@ export class Shore {
   private readonly waters: Waters;
   private readonly lamps = new Lamps();
   private readonly land: Land;
-  private readonly grass: Grass;
+  private readonly grass: Grass | Meadow;
   private readonly shore?: ShoreOnly;
   private readonly lake?: Lake;
   private readonly people: People;
@@ -80,7 +80,7 @@ export class Shore {
     ground.receiveShadow = true;
     this.root.add(ground);
     scatter(land, landmarks);
-    this.grass = new Grass(land, landmarks);
+    this.grass = scenery ? new Meadow(land, landmarks, winter) : new Grass(land, landmarks);
     if (lake) this.lake = new Lake(land, winter);
     else
       this.shore = {
@@ -93,6 +93,7 @@ export class Shore {
     this.people = new People(land, area);
     this.ferry = new Ferry(land, lake ? lakePlaces.ferry : places.ferry);
     pitch(land);
+    if (this.grass instanceof Meadow) this.grass.settle();
     land.copies.settle();
     if (scenery) settleShade(this.texture.image.getContext('2d')!, land.rests);
     context.selectReflection = (mirror) => {
@@ -159,13 +160,14 @@ export class Shore {
   /** Lays out what this frame needs of the scenery. Comes after everything has moved, and before `reflect`. */
   arrange(camera: T.Camera, sun: T.DirectionalLight) {
     const { copies } = this.land;
+    this.land.drawAt(this.context.quality.level);
     this.view.setFromProjectionMatrix(this.lens.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     if (sun.castShadow) {
       sun.updateMatrixWorld();
       sun.target.updateMatrixWorld();
       sun.shadow.updateMatrices(sun);
     }
-    copies.show(this.view, sun.castShadow ? sun.shadow.getFrustum() : undefined);
+    copies.show(this.view, sun.castShadow ? sun.shadow.getFrustum() : undefined, camera.position);
   }
   reflect(p: Point, dt: number) {
     this.waters.reflect(p, dt);

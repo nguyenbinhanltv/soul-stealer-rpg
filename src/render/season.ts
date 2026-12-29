@@ -2,8 +2,10 @@
  * What a season looks like, in the Tower and in the open world alike. Its colours are in palette.ts. Here is what
  * follows from them: the light that a surface gets from the whole sky, the mist on the ground, and the earth itself.
  */
-import { Color, Vector3, type IUniform } from 'three';
+import { Color, Vector2, Vector3, type IUniform } from 'three';
 import type { BiomeId, OmenId } from '../game/types';
+import type { QualityLevel } from './contracts';
+import { SIMPLER } from './farShape';
 import { paletteOf, type BiomePalette } from './palette';
 
 /** How thickly mist lies over the ground, as a multiple of the haze in the air. */
@@ -127,10 +129,12 @@ export class SeasonLight {
   mist = 0;
   /** Share of the light that gets through, or more than all of it while lightning strikes. */
   power = 1;
-  readonly uniforms: { uSkyLight: IUniform<Vector3[]>; uFine: IUniform<number> } = {
+  readonly uniforms: { uSkyLight: IUniform<Vector3[]>; uFine: IUniform<number>; uFar: IUniform<Vector2> } = {
     uSkyLight: { value: SHAPES.map(() => new Vector3()) },
     /** 1 where there is time for the finest layer of every surface. */
     uFine: { value: 1 },
+    /** Metres at which a simpler shape begins to take over, and at which it has. */
+    uFar: { value: new Vector2(...SIMPLER.high) },
   };
   private readonly known = new Map<string, SkyLight>();
   private readonly now = SHAPES.map(() => new Vector3());
@@ -145,6 +149,11 @@ export class SeasonLight {
     let sky = this.known.get(name);
     if (!sky) this.known.set(name, (sky = skyLightOf(paletteOf(biome, omen), this.open)));
     return { sky, mist: MIST[biome] };
+  }
+  /** How finely all is drawn, and how far that goes. */
+  drawAt(level: QualityLevel) {
+    this.uniforms.uFine.value = level === 'low' ? 0 : 1;
+    this.uniforms.uFar.value.set(...SIMPLER[level]);
   }
   /** Sets out from what there is now. */
   turn(biome: BiomeId, omen: OmenId | null) {

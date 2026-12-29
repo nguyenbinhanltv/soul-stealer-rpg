@@ -1,0 +1,298 @@
+/**
+ * What grows in each season. Every season has shapes of its own, put together from blades that are drawn here and from the
+ * models that are there: young grass and bamboo shoots, ferns and reeds, straw and silver grass, twigs under snow. None of
+ * them has a colour that means something in a fight. On its vertices each carries how far it gives way to the wind (uv.x)
+ * and which of its leaves moves when (uv.y), as stylize() wants it.
+ */
+import { BufferAttribute, BufferGeometry, Color, Float32BufferAttribute, Matrix4, Vector3 } from 'three';
+import type { BiomeId } from '../game/types';
+import type { AssetLibrary, AssetName, RenderContext } from './contracts';
+
+/** What covers the ground, no higher than a knee, and what stands up to the chest. */
+export type Growth = 'low' | 'tall';
+
+const TAU = Math.PI * 2;
+const linear = (hex: number) => new Color(hex);
+
+/** One leaf, stalk or twig: a strip that rises from its foot and leans over. */
+interface Blade {
+  /** Where its foot is, x and z. */
+  foot?: readonly [number, number];
+  /** Metres above the ground at which it begins. */
+  from?: number;
+  /** The way it leans, how far its tip gets, and how high it ends. */
+  way: number;
+  reach: number;
+  high: number;
+  /** 0 grows straight, 1 has its tip level, more lets it hang. */
+  droops?: number;
+  /** Metres across at its widest, and the share of its length at which that is. */
+  wide: number;
+  widest?: number;
+  /** Cut in on both sides at every other step, as a frond is. */
+  ragged?: boolean;
+  colours: readonly [foot: Color, tip: Color];
+  steps?: number;
+  /** Metres the tip gives way, as a share of what the material allows. */
+  gives?: number;
+}
+
+const at = new Vector3();
+const facing = new Vector3();
+const tint = new Color();
+
+/** Puts blades, flowers and models together to one shape. */
+class Sketch {
+  private readonly places: number[] = [];
+  private readonly normals: number[] = [];
+  private readonly sways: number[] = [];
+  private readonly colours: number[] = [];
+  private readonly faces: number[] = [];
+  /** `gives`: how readily all of it bends. */
+  constructor(
+    private seed: number,
+    private readonly gives: number,
+  ) {}
+  /** Its own row of chance, so nothing else is dealt anew by it. */
+  any(from = 0, to = 1): number {
+    this.seed = (Math.imul(this.seed, 1664525) + 1013904223) | 0;
+    return from + ((this.seed >>> 0) / 4294967296) * (to - from);
+  }
+  private corner(p: Vector3, normal: Vector3, colour: Color, gives: number, phase: number): number {
+    p.toArray(this.places, this.places.length);
+    normal.toArray(this.normals, this.normals.length);
+    colour.toArray(this.colours, this.colours.length);
+    this.sways.push(gives * this.gives, phase);
+    return this.places.length / 3 - 1;
+  }
+  blade({ foot: [x, z] = [0, 0], from = 0, way, reach, high, droops = 0.4, wide, widest = 0.25, ragged, colours, steps = 2, gives = 1 }: Blade): this {
+    const [sin, cos] = [Math.sin(way), Math.cos(way)];
+    const phase = this.any();
+    let left = -1;
+    let right = -1;
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      at.set(x + sin * reach * t ** 1.5, from + high * t * (1 + droops * (1 - t)), z + cos * reach * t ** 1.5);
+      // Lit as part of the tuft it grows in, from above more than from its own side.
+      facing.set(sin * (0.3 + 0.5 * t), 0.9, cos * (0.3 + 0.5 * t)).normalize();
+      tint.lerpColors(colours[0], colours[1], t);
+      const bends = gives * t ** 1.6;
+      if (i === steps) {
+        const tip = this.corner(at, facing, tint, bends, phase);
+        this.faces.push(left, right, tip);
+        break;
+      }
+      const half = (wide / 2) * (t < widest ? 0.55 + 0.45 * (t / widest) : 1 - (t - widest) / (1 - widest));
+      const cut = ragged && i % 2 ? 0.5 : 1;
+      const [dx, dz] = [cos * half * cut, -sin * half * cut];
+      const a = this.corner(at.set(at.x - dx, at.y, at.z - dz), facing, tint, bends, phase);
+      const b = this.corner(at.set(at.x + 2 * dx, at.y, at.z + 2 * dz), facing, tint, bends, phase);
+      if (i) this.faces.push(left, right, a, right, b, a);
+      [left, right] = [a, b];
+    }
+    return this;
+  }
+  /** A flower that looks up, with `petals` of one face pair each. */
+  flower(x: number, y: number, z: number, size: number, petals: number, colour: Color, heart: Color, gives: number): this {
+    const phase = this.any();
+    const turn = this.any(0, TAU);
+    facing.set(0.1, 1, 0.25).normalize();
+    const middle = this.corner(at.set(x, y, z), facing, heart, gives, phase);
+    for (let i = 0; i < petals; i++) {
+      const petal = (share: number, far: number, up: number) => {
+        const a = turn + ((i + share) / petals) * TAU;
+        return this.corner(at.set(x + Math.sin(a) * size * far, y + size * up, z + Math.cos(a) * size * far), facing, colour, gives, phase);
+      };
+      const [a, b, c] = [petal(0.08, 0.62, 0.12), petal(0.5, 1, 0.3), petal(0.92, 0.62, 0.12)];
+      this.faces.push(middle, a, b, middle, b, c);
+    }
+    return this;
+  }
+  /** Snow or moss: a flat heap with a soft rim. */
+  heap(x: number, y: number, z: number, wide: number, high: number, sides: number, top: Color, rim: Color): this {
+    const middle = this.corner(at.set(x, y + high, z), facing.set(0, 1, 0), top, 0, 0);
+    for (let i = 0; i < sides; i++) {
+      const a = (i / sides) * TAU;
+      const far = wide * this.any(0.75, 1.1);
+      this.corner(at.set(x + Math.sin(a) * far, y, z + Math.cos(a) * far), facing.set(Math.sin(a) * 0.6, 0.8, Math.cos(a) * 0.6), rim, 0, 0);
+      this.faces.push(middle, middle + 1 + i, middle + 1 + ((i + 1) % sides));
+    }
+    return this;
+  }
+  /** A model that is there already, in a colour of its own and with as much give as its height, or its file, says. */
+  model(shape: BufferGeometry, place: Matrix4, dye: (colour: Color, y: number) => void, gives: number): this {
+    const [position, normal, color, uv] = ['position', 'normal', 'color', 'uv'].map((name) => shape.getAttribute(name));
+    const first = this.places.length / 3;
+    for (let i = 0; i < position.count; i++) {
+      const { y } = at.fromBufferAttribute(position, i);
+      facing.fromBufferAttribute(normal, i).transformDirection(place);
+      tint.fromBufferAttribute(color, i);
+      dye(tint, y);
+      this.corner(at.applyMatrix4(place), facing, tint, gives * (uv ? uv.getX(i) : Math.min(1, y * y)), uv ? uv.getY(i) : 0);
+    }
+    const { index } = shape;
+    for (let i = 0; i < index!.count; i++) this.faces.push(first + index!.getX(i));
+    return this;
+  }
+  done(): BufferGeometry {
+    const shape = new BufferGeometry();
+    shape.setAttribute('position', new Float32BufferAttribute(this.places, 3));
+    shape.setAttribute('normal', new BufferAttribute(Int8Array.from(this.normals, (v) => Math.round(v * 127)), 3, true));
+    shape.setAttribute('uv', new Float32BufferAttribute(this.sways, 2));
+    shape.setAttribute('color', new BufferAttribute(Uint16Array.from(this.colours, (v) => Math.round(Math.min(1, v) * 65535)), 3, true));
+    shape.setIndex(this.faces);
+    return shape;
+  }
+}
+
+const place = (x: number, z: number, scale: number, turn = 0) => new Matrix4().makeRotationY(turn).scale(new Vector3(scale, scale, scale)).setPosition(x, 0, z);
+type Models = Pick<AssetLibrary, 'node'>;
+const shapeOf = (models: Models, asset: AssetName, node: string) => (models.node(asset, node) as unknown as { geometry: BufferGeometry }).geometry;
+
+/** A ring of blades about one foot. `each` says what the next one is like. */
+function tuft(sketch: Sketch, count: number, each: (i: number, way: number) => Omit<Blade, 'way'>): Sketch {
+  for (let i = 0; i < count; i++) {
+    const way = ((i + sketch.any(-0.3, 0.3)) / count) * TAU;
+    sketch.blade({ way, ...each(i, way) });
+  }
+  return sketch;
+}
+/** Feet a little apart, on the side that each blade leans to. */
+const near = (way: number, far: number): readonly [number, number] => [Math.sin(way) * far, Math.cos(way) * far];
+
+const SPRING = { foot: linear(0x24352c), blade: linear(0x7f9d62), young: linear(0xa9bd7d), white: linear(0xe9e4ea), lilac: linear(0xc3aecb), heart: linear(0xcdb878) };
+const SUMMER = { foot: linear(0x14251a), frond: linear(0x3f6a35), light: linear(0x7f9a4c), deep: linear(0x2c4d33) };
+const AUTUMN = { foot: linear(0x2f281d), straw: linear(0xa48d58), pale: linear(0xc7b484), plume: linear(0xd9cfb9), brown: linear(0x5f4d33) };
+const WINTER = { bark: linear(0x2b2724), twig: linear(0x5b5149), straw: linear(0x8d8470), snow: linear(0xe6eef4), shade: linear(0xa9bccb) };
+
+const LOW: Record<BiomeId, (s: Sketch) => Sketch> = {
+  /** Young grass, with windflowers in it. */
+  spring(s) {
+    tuft(s, 12, (i, way) => ({ foot: near(way, 0.07), reach: s.any(0.12, 0.34), high: s.any(0.18, 0.4), wide: 0.062, colours: [SPRING.foot, i % 3 ? SPRING.blade : SPRING.young] }));
+    for (const [x, z, y, colour] of [[0.2, 0.14, 0.3, SPRING.white], [-0.17, 0.1, 0.24, SPRING.lilac]] as const) {
+      s.blade({ foot: [x * 0.5, z * 0.5], way: Math.atan2(x, z), reach: Math.hypot(x, z) * 0.5, high: y, droops: 0, wide: 0.018, colours: [SPRING.foot, SPRING.blade], steps: 1 });
+      s.flower(x, y, z, 0.062, 5, colour, SPRING.heart, 0.8);
+    }
+    return s;
+  },
+  /** Fern: fronds that arch, cut in along their sides. */
+  summer(s) {
+    return tuft(s, 8, (i) => ({ reach: s.any(0.32, 0.52), high: s.any(0.13, 0.27), droops: 1.5, wide: 0.17, widest: 0.4, ragged: true, steps: 5, colours: [SUMMER.foot, i % 2 ? SUMMER.frond : SUMMER.light] }));
+  },
+  /** Dry grass that the wind has laid over, with a few seeds left. */
+  autumn(s) {
+    tuft(s, 14, (i, way) => {
+      // All of it lies the way the wind has blown for weeks.
+      const along = 0.5 + 0.5 * Math.cos(way - 1.03);
+      return { foot: near(way, 0.07), reach: 0.12 + 0.3 * along * s.any(0.7, 1), high: s.any(0.16, 0.34), droops: 0.9, wide: 0.042, colours: [AUTUMN.foot, i % 3 ? AUTUMN.straw : AUTUMN.pale] };
+    });
+    for (const [x, z, y] of [[0.16, 0.06, 0.31], [0.04, 0.13, 0.26]]) {
+      s.blade({ way: Math.atan2(x, z), reach: Math.hypot(x, z), high: y, droops: 0.2, wide: 0.014, colours: [AUTUMN.foot, AUTUMN.straw], steps: 1 });
+      s.blade({ foot: [x * 0.8, z * 0.8], from: y * 0.82, way: 1.03, reach: 0.13, high: 0.05, droops: 1.6, wide: 0.05, widest: 0.4, colours: [AUTUMN.pale, AUTUMN.plume] });
+    }
+    return s;
+  },
+  /** Stubble that sticks out of the snow, some of it broken, with frost on its tips. */
+  winter(s) {
+    return tuft(s, 13, (i, way) => ({ foot: near(way, s.any(0.03, 0.16)), reach: s.any(0.06, 0.26), high: s.any(0.12, 0.36), droops: i % 4 ? 0.1 : 1.8, wide: 0.034, gives: 0.4, colours: [i % 2 ? WINTER.bark : WINTER.straw, i % 3 ? WINTER.snow : WINTER.straw] }));
+  },
+};
+
+const TALL: Record<BiomeId, (s: Sketch, models: Models) => Sketch> = {
+  /** Bamboo shoots, still in their sheaths, among the first long blades. */
+  spring(s, models) {
+    const shoot = shapeOf(models, 'grove', 'bamboo_shoot');
+    const green = (c: Color, y: number) => c.lerp(SPRING.blade, 0.25 + 0.3 * Math.min(1, y / 0.6));
+    s.model(shoot, place(0, 0, 1.45), green, 0.12).model(shoot, place(0.24, 0.13, 0.95, 2.1), green, 0.12);
+    return tuft(s, 8, (i, way) => ({ foot: near(way, 0.12), reach: s.any(0.18, 0.4), high: s.any(0.42, 0.72), droops: 0.5, wide: 0.05, colours: [SPRING.foot, i % 2 ? SPRING.blade : SPRING.young] }));
+  },
+  /** The reeds as they stand by the pond, at their greenest. */
+  summer(s, models) {
+    const green = (c: Color, y: number) => c.lerp(y > 0.45 ? SUMMER.light : SUMMER.deep, 0.5);
+    s.model(shapeOf(models, 'props', 'reeds'), place(0, 0, 1), green, 1);
+    return tuft(s, 6, (_, way) => ({ foot: near(way, 0.1), reach: s.any(0.3, 0.5), high: s.any(0.3, 0.5), droops: 1.1, wide: 0.1, widest: 0.4, steps: 3, colours: [SUMMER.foot, SUMMER.frond] }));
+  },
+  /** Silver grass: long blades that hang over, and pale plumes above them that all point with the wind. */
+  autumn(s) {
+    tuft(s, 15, (i, way) => ({ foot: near(way, 0.08), reach: s.any(0.32, 0.58), high: s.any(0.42, 0.72), droops: 1.2, wide: 0.036, steps: 3, colours: [AUTUMN.foot, i % 3 ? AUTUMN.straw : AUTUMN.brown] }));
+    for (let i = 0; i < 7; i++) {
+      const way = s.any(0, TAU);
+      const lean = s.any(0.12, 0.3);
+      const high = s.any(0.85, 1.12);
+      s.blade({ way, reach: lean, high, droops: 0.1, wide: 0.02, colours: [AUTUMN.brown, AUTUMN.straw], steps: 2 });
+      const [x, z] = near(way, lean * 0.92);
+      for (const [side, long] of [[-0.35, 0.2], [0.1, 0.27], [0.5, 0.18]])
+        s.blade({ foot: [x, z], from: high * 0.9, way: 1.03 + side, reach: long, high: 0.09, droops: 2.4, wide: 0.06, widest: 0.45, colours: [AUTUMN.pale, AUTUMN.plume], gives: 1.2 });
+    }
+    return s;
+  },
+  /** A bare bush. Snow lies wherever a twig forks. */
+  winter(s) {
+    for (let i = 0; i < 6; i++) {
+      const way = ((i + s.any(-0.3, 0.3)) / 6) * TAU;
+      const [reach, high] = [s.any(0.2, 0.42), s.any(0.5, 0.9)];
+      s.blade({ way, reach, high, droops: 0.25, wide: 0.034, widest: 0.05, colours: [WINTER.bark, WINTER.twig], gives: 0.35 });
+      for (const [share, side] of [[0.5, 0.8], [0.72, -0.7]]) {
+        const [x, z] = near(way, reach * share ** 1.5);
+        const y = high * share * (1 + 0.25 * (1 - share));
+        s.blade({ foot: [x, z], from: y, way: way + side, reach: 0.2, high: 0.2, droops: 0.2, wide: 0.02, widest: 0.05, colours: [WINTER.twig, WINTER.twig], steps: 1, gives: 0.35 });
+        s.heap(x, y - 0.012, z, 0.055, 0.04, 4, WINTER.snow, WINTER.shade);
+      }
+    }
+    return tuft(s, 7, (_, way) => ({ foot: near(way, 0.14), reach: s.any(0.08, 0.2), high: s.any(0.14, 0.3), droops: 0.1, wide: 0.03, steps: 1, gives: 0.3, colours: [WINTER.bark, WINTER.straw] }));
+  },
+};
+
+const SEEDS: Record<BiomeId, number> = { spring: 11, summer: 23, autumn: 37, winter: 53 };
+
+/** The shape of a plant in its season. Whoever asks owns it. */
+export function plantOf(models: Models, season: BiomeId, growth: Growth): BufferGeometry {
+  const sketch = growth === 'low' ? new Sketch(SEEDS[season], 0.42) : new Sketch(SEEDS[season] * 7, 1);
+  return (growth === 'low' ? LOW[season](sketch) : TALL[season](sketch, models)).done();
+}
+
+/** Metres that the top of a tall plant gives way to a wind of strength 1. */
+export const PLANT_WIND = 0.34;
+
+/** Where a model that holds a whole bank of grass has its tufts, and how high each of them is. */
+export function tuftsOf(grass: BufferGeometry): { at: Vector3; high: number }[] {
+  const position = grass.getAttribute('position');
+  const { index } = grass;
+  const tufts: { at: Vector3; high: number }[] = [];
+  const foot = new Vector3();
+  for (let i = 0; i < index!.count; i += 3) {
+    const corners = [0, 1, 2].map((k) => index!.getX(i + k)).sort((a, b) => position.getY(a) - position.getY(b));
+    foot.fromBufferAttribute(position, corners[0]);
+    let tuft = tufts.find(({ at: { x, z } }) => Math.hypot(foot.x - x, foot.z - z) < 0.45);
+    if (!tuft) tufts.push((tuft = { at: foot.clone(), high: 0 }));
+    tuft.at.y = Math.min(tuft.at.y, foot.y);
+    tuft.high = Math.max(tuft.high, position.getY(corners[2]) - tuft.at.y);
+  }
+  return tufts;
+}
+
+/** From the shade within a crown to its edge against the sky. */
+const OCHRE = [linear(0x2e2114), linear(0x71511f), linear(0xac8436), linear(0xdcc27a)];
+
+/**
+ * The leaves of autumn, by how light they were: ochre and gold. Red means danger on the ground, so nothing that falls or
+ * grows there may have it.
+ */
+export function ochre(shape: BufferGeometry): BufferGeometry {
+  const from = shape.getAttribute('color');
+  const colours = new Uint16Array(from.count * 3);
+  for (let i = 0; i < from.count; i++) {
+    tint.fromBufferAttribute(from, i);
+    const light = Math.min(0.999, Math.max(tint.r, tint.g, tint.b) ** (1 / 2.2)) * (OCHRE.length - 1);
+    const k = Math.floor(light);
+    tint.lerpColors(OCHRE[k], OCHRE[k + 1], light - k);
+    colours.set([tint.r, tint.g, tint.b].map((v) => Math.round(v * 65535)), i * 3);
+  }
+  return new BufferGeometry().copy(shape).setAttribute('color', new BufferAttribute(colours, 3, true));
+}
+
+/** A leaf that comes off its tree and is carried by the wind. */
+export function leafOf({ assets, env }: Pick<RenderContext, 'assets' | 'env'>, node: string): BufferGeometry {
+  const { geometry } = assets.parts('trees', node)[0];
+  return env.air && node === 'leaf_autumn' ? ochre(geometry) : geometry;
+}

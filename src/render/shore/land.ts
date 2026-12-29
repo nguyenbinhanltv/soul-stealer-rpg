@@ -1,6 +1,11 @@
 import * as T from 'three';
-import { distance, origin, pt, type Point } from '../../world/shore';
-import { LAYER_REFLECT } from '../contracts';
+import type { BiomeId } from '../../game/types';
+import { camps, distance, lakePlaces, origin, places, pt, winterCamps, type Point } from '../../world/shore';
+import { ringCenter } from '../../world/versus';
+import { LAYER_REFLECT, type QualityLevel } from '../contracts';
+import { SIMPLER } from '../farShape';
+import type { Growth } from '../plants';
+import { seasonAt } from '../season';
 import { WorldCover } from '../worldCover';
 import { UNDER } from '../worldQuality';
 import { Copies } from './copies';
@@ -13,6 +18,11 @@ import type { Surfaces } from './surfaces';
 const TILE = 32,
   FAR = 66;
 
+/** Of what grows between the trees, the share that each level shows. All of them show the same ones first. */
+const DENSITY: Record<QualityLevel, number> = { high: 1, medium: 0.75, low: 0.5 };
+/** Metres around a place where there is fighting in which nothing may stand higher than a knee, and those by which a crown to the south of it still hides something. */
+const FIGHT = { near: 10, crown: 6 };
+
 /** Where scenery is put down. It stands in tiles that come and go with the distance. */
 export class Land {
   readonly root = new T.Group();
@@ -21,6 +31,8 @@ export class Land {
   /** Where the ground gets less light than elsewhere, because something stands there. */
   readonly rests: Rest[] = [];
   private readonly tiles = new Map<string, T.Group>();
+  private readonly fights: readonly Point[];
+  private grown = 0;
   constructor(
     readonly surfaces: Surfaces,
     readonly lamps: Lamps,
@@ -28,6 +40,30 @@ export class Land {
     readonly rand: () => number,
   ) {
     this.copies = new Copies(this.root, surfaces.shared);
+    this.fights = lake ? [...winterCamps, lakePlaces.contest] : [...camps, places.gate, places.boss, ringCenter];
+  }
+  /** Whether what grows here has a wind and a season of its own. */
+  get wild() {
+    return !!this.surfaces.context.env.air;
+  }
+  season(p: Point): BiomeId {
+    return this.lake ? 'winter' : seasonAt(p.x, p.z);
+  }
+  /** Whether something of this height would stand in a fight, or between one and the camera, which looks from the south. */
+  private hides(p: Point, crown: number) {
+    return this.fights.some((c) => Math.abs(p.x - c.x) < FIGHT.near && p.z > c.z - FIGHT.near && p.z < c.z + FIGHT.near + crown);
+  }
+  /** Something that grows between the trees. Where somebody may be fighting it stays low. */
+  plant(p: Point, growth: Growth, size: number, turn: number) {
+    const body = this.surfaces.plant(this.season(p), growth === 'tall' && this.hides(p, 0) ? 'low' : growth);
+    body.userData.rank = (this.grown++ * 0.618034) % 1;
+    this.still(body, p, -0.13, size, turn);
+  }
+  /** How much of all that there is time for, and from where on it may be simpler. */
+  drawAt(level: QualityLevel) {
+    if (!this.wild) return;
+    this.copies.share = DENSITY[level];
+    this.copies.far = SIMPLER[level][1];
   }
   add<O extends T.Object3D>(obj: O, p: Point, y = 0, scale = 1, turn = 0): O {
     const ix = Math.floor(p.x / TILE),
@@ -70,10 +106,12 @@ export class Land {
     spot.renderOrder = UNDER.shade;
     spot.layers.disable(LAYER_REFLECT);
   }
-  tree(p: Point, size: number) {
+  /** `anywhere`: chance has put it there, and nobody has looked whether it stands in the way. */
+  tree(p: Point, size: number, anywhere = false) {
     const { surfaces, cover } = this;
     const v = this.rand() > 0.45 ? 'a' : 'b',
       turn = this.rand() * tau;
+    if (anywhere && this.wild && this.hides(p, FIGHT.crown)) return this.plant(p, 'low', size, turn);
     const season = this.lake ? 'winter' : p.x < -30 ? 'summer' : p.z < 20 ? 'autumn' : 'spring';
     cover.add(this.still(surfaces.prop('trees', 'trunk_' + v), p, 0, size, turn), 1.7 * size, 5.6 * size);
     cover.add(
