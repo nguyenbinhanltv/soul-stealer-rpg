@@ -54,6 +54,8 @@ const GROW = /* glsl */ `
 /** One plant in a body: which row it belongs to, and the corners that are its own. */
 interface Plant {
   row: Row;
+  /** A level shows those with the lowest. The leaves of a lotus have that of its head, so neither is there without the other. */
+  rank: number;
   first: number;
   count: number;
 }
@@ -66,39 +68,42 @@ interface Bed {
   upTo: Record<Row, number>;
 }
 
+/** Any first part of a list is spread evenly by it. */
+const rankOf = (i: number) => (i * 0.618034) % 1;
+
 /** All plants of one season, in their places. */
 export function bedOf(assets: RenderContext['assets'], season: BiomeId): Bed {
-  const parts: { shape: BufferGeometry; row: Row }[] = [];
+  const parts: { shape: BufferGeometry; row: Row; rank: number }[] = [];
   const matrix = new Matrix4();
   const turn = new Quaternion();
   const size = new Vector3();
-  const plant = (from: BufferGeometry, row: Row, at: Vector3, yaw: number, scale: number, floats = 0) => {
+  const plant = (from: BufferGeometry, row: Row, nth: number, at: Vector3, yaw: number, scale: number, floats = 0) => {
     const shape = from.clone().applyMatrix4(matrix.compose(at, turn.setFromAxisAngle(UP, yaw), size.setScalar(scale)));
     const { count } = shape.getAttribute('position');
     const root = new Float32Array(count * 4);
     for (let i = 0; i < count; i++) root.set([at.x, at.y, at.z, floats], i * 4);
-    parts.push({ shape: shape.setAttribute('aRoot', new BufferAttribute(root, 4)), row });
+    parts.push({ shape: shape.setAttribute('aRoot', new BufferAttribute(root, 4)), row, rank: rankOf(nth) });
   };
   const low = plantOf(assets, season, 'low');
   const tall = plantOf(assets, season, 'tall');
-  for (const { position, yaw, scale } of assets.anchors('diorama', 'anchor_reed_')) plant(tall, 'stands', position, yaw, scale * (position.z > LOWERS.from ? LOWERS.reeds : 1));
+  assets.anchors('diorama', 'anchor_reed_').forEach(({ position, yaw, scale }, i) => plant(tall, 'stands', i, position, yaw, scale * (position.z > LOWERS.from ? LOWERS.reeds : 1)));
   const pads = padsOf(assets, season);
   const kinds = [0, 1, 2].map((kind) => lotusOf(assets, season, kind));
   assets.anchors('diorama', 'anchor_lotus_').forEach(({ position: { x, z }, yaw, scale }, i) => {
     // The height of the water comes on top of that.
     const at = new Vector3(x, FLOATS.lift, z);
-    plant(kinds[i % 3], 'stands', at, yaw, scale, i + 1);
-    if (pads) plant(pads, 'lies', at, yaw, scale, i + 1);
+    plant(kinds[i % 3], 'stands', i, at, yaw, scale, i + 1);
+    if (pads) plant(pads, 'lies', i, at, yaw, scale, i + 1);
   });
   const grass = (assets.node('diorama', 'grass') as Mesh<BufferGeometry>).geometry;
-  tuftsOf(grass).forEach(({ at, size }, i) => plant(low, 'covers', at, i * 2.4, size));
+  tuftsOf(grass).forEach(({ at, size }, i) => plant(low, 'covers', i, at, i * 2.4, size));
 
   const shape = mergeGeometries(parts.map((part) => part.shape));
   const plants: Plant[] = [];
   let first = 0;
   for (const part of parts) {
     const { count } = part.shape.index!;
-    plants.push({ row: part.row, first, count });
+    plants.push({ row: part.row, rank: part.rank, first, count });
     first += count;
     part.shape.dispose();
   }
@@ -111,10 +116,10 @@ export function thin({ shape, plants, whole, upTo }: Bed, level: QualityLevel): 
   const index = shape.index!;
   let end = 0;
   for (const row of ROWS) {
-    plants.filter((plant) => plant.row === row).forEach(({ first, count }, i) => {
-      if ((i * 0.618034) % 1 >= DENSITY[level]) return;
-      for (let k = 0; k < count; k++) index.setX(end++, whole[first + k]);
-    });
+    for (const plant of plants) {
+      if (plant.row !== row || plant.rank >= DENSITY[level]) continue;
+      for (let k = 0; k < plant.count; k++) index.setX(end++, whole[plant.first + k]);
+    }
     upTo[row] = end;
   }
   index.needsUpdate = true;

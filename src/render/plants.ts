@@ -121,13 +121,18 @@ class Sketch {
     }
     return this;
   }
-  /** A model that is there already, with as much give as its height, or its file, says. `dye` may move its corners, too. */
-  model(shape: BufferGeometry, place: Matrix4, dye: (colour: Color, corner: Vector3) => void, gives: number): this {
+  /**
+   * A model that is there already, with as much give as its height, or its file, says. `dye` may move its corners, too.
+   * `opens`: a flower that everybody looks into. Its file has the normals of the outside, and what is drawn with `softNormals`
+   * turns none round for a face seen from behind, so they are made to look up here.
+   */
+  model(shape: BufferGeometry, place: Matrix4, dye: (colour: Color, corner: Vector3) => void, gives: number, opens = false): this {
     const [position, normal, color, uv] = ['position', 'normal', 'color', 'uv'].map((name) => shape.getAttribute(name));
     const first = this.places.length / 3;
     for (let i = 0; i < position.count; i++) {
       at.fromBufferAttribute(position, i);
       facing.fromBufferAttribute(normal, i).transformDirection(place);
+      if (opens && facing.y < 0) facing.negate();
       tint.fromBufferAttribute(color, i);
       const bends = uv ? uv.getX(i) : Math.min(1, at.y * at.y);
       dye(tint, at);
@@ -255,27 +260,28 @@ const broken = (s: Sketch, way: number, high: number, stalk: Color, head: Color)
   s.blade({ foot: [a - x * 0.4, b - z * 0.4], from: high * 1.02, way: way + 0.3, reach: 0.17, high: -0.12, droops: -0.6, wide: 0.024, colours: [stalk, stalk], gives: 0.2 });
   return s.blade({ foot: near(way + 0.12, 0.27), from: high * 1.02 - 0.12, way: way + 0.4, reach: 0.05, high: -0.14, droops: 0, wide: 0.13, widest: 0.45, colours: [stalk, head], gives: 0.2 });
 };
-/** The flower as it comes from its file, some way towards another colour. Its heart is the yellow of a warning there, and is paler here. */
-const petals = (deep: Color, much: number) => (c: Color) => {
+/** The flower as it comes from its file, or that much brighter. Its heart is the yellow of a warning there, and is paler here. */
+const petals = (red = 1, green = red, blue = red) => (c: Color) => {
   if (c.b < 0.5 * c.g) c.lerp(SPRING.heart, 0.75);
-  else c.lerp(deep, much);
+  else c.setRGB(c.r * red, c.g * green, c.b * blue);
 };
 /** The same flower with nothing but a paler heart. */
-export const calmer = (flower: BufferGeometry): BufferGeometry => repainted(flower, petals(PETALS.pink, 0));
+export const calmer = (flower: BufferGeometry): BufferGeometry => repainted(flower, petals());
 const PETALS = { pink: linear(0xe7b7c6), white: linear(0xf2e6ea) };
 
 /** What a lotus sends up out of the water, by season. There are three kinds of each, for plants that stand side by side. */
 const LOTUS: Record<BiomeId, (s: Sketch, models: Models, kind: number) => Sketch> = {
   /** A flower, or young leaves that are still rolled up. */
   spring(s, models, kind) {
-    if (!kind) return s.model(shapeOf(models, 'props', 'lotus_flower'), place(0, 0, 1), petals(PETALS.pink, 0), 0);
+    if (!kind) return s.model(shapeOf(models, 'props', 'lotus_flower'), place(0, 0, 1), petals(), 0, true);
     for (let i = 0; i < 1 + kind; i++)
       s.blade({ foot: near(i * 2.4, 0.12 * i), way: i * 2.1, reach: 0.05, high: s.any(0.2, 0.36), droops: 0.1, wide: 0.06, widest: 0.66, colours: [SPRING.foot, SPRING.young], steps: 3, gives: 0.25 });
     return s;
   },
   /** Flowers that have opened wide, and buds and a high leaf among them. */
   summer(s, models, kind) {
-    if (kind < 2) return s.model(shapeOf(models, 'props', 'lotus_flower'), place(0, 0, kind ? 1.2 : 1.55), petals(kind ? PETALS.white : PETALS.pink, 0.35), 0);
+    // The light of summer is green and would take their pink away.
+    if (kind < 2) return s.model(shapeOf(models, 'props', 'lotus_flower'), place(0, 0, kind ? 1.2 : 1.55), kind ? petals(1.8, 1.5, 1.8) : petals(1.6, 1, 1.5), 0, true);
     s.blade({ way: 0.4, reach: 0.08, high: 0.46, droops: 0, wide: 0.02, colours: [SUMMER.foot, SUMMER.frond], steps: 1, gives: 0.25 });
     for (const way of [0, 2.1, 4.2]) s.blade({ foot: near(0.4, 0.075), from: 0.43, way, reach: 0.02, high: 0.15, droops: 0, wide: 0.08, widest: 0.35, colours: [PETALS.pink, PETALS.white], gives: 0.2 });
     return s;

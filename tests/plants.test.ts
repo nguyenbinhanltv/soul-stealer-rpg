@@ -210,6 +210,18 @@ describe('what grows', () => {
     }
   });
 
+  it('opens its flowers to the light, for whoever looks into them from above', () => {
+    for (const [season, kind] of [['spring', 0], ['summer', 0], ['summer', 1]] as const) {
+      const normal = lotusOf(assets, season, kind).getAttribute('normal');
+      let up = 0;
+      for (let i = 0; i < normal.count; i++) up += Number(normal.getY(i) >= 0);
+      expect(up).toBe(normal.count);
+    }
+    // In its file the petals have the normals of their outside, and nearly all of them look down.
+    const plain = shapeOf('props', 'lotus_flower').getAttribute('normal');
+    expect(Array.from({ length: plain.count }, (_, i) => plain.getY(i)).filter((y) => y < 0).length).toBeGreaterThan(plain.count * 0.8);
+  });
+
   it('has no colour that means something in a fight', () => {
     const colour = new T.Color();
     const look = { h: 0, s: 0, l: 0 };
@@ -277,6 +289,20 @@ describe('the garden of the Tower', () => {
     // Back again, nothing has been lost.
     thin(bed, 'low');
     expect(drawn(bed, bed.upTo.stands, bed.upTo.covers)).toEqual(low);
+  });
+
+  it.each(BIOME_ORDER.filter((season) => season !== 'winter'))('never shows in %s a lotus without its leaves, or the leaves without it', (season) => {
+    const bed = bedOf(assets, season);
+    const counts = LEVELS.map((level) => {
+      thin(bed, level);
+      const { stands, covers, lies } = bed.upTo;
+      // What floats has a number of its own, see `aRoot`.
+      const heads = [...drawn(bed, 0, stands)].filter((root) => !root.endsWith(',0'));
+      expect(new Set(heads)).toEqual(drawn(bed, covers, lies));
+      return heads.length;
+    });
+    expect(counts[0]).toBeGreaterThan(10);
+    expect(counts).toEqual([...counts].sort((a, b) => a - b));
   });
 
   it('puts nothing tall between the ronin and the eye', () => {
