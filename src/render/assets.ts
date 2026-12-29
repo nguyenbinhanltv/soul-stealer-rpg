@@ -24,6 +24,10 @@ async function halved(whole: ImageBitmap): Promise<ImageBitmap> {
   }
 }
 
+/** The picture of a texture at its own size again, or at half of it, from the bytes that it came in. */
+const sized = (texture: Texture, small: boolean) =>
+  createImageBitmap(texture.userData.packed as Blob, AS_IS).then((whole) => (small ? halved(whole) : whole));
+
 /** The marks of the brush are cut out of their picture one by one and seen large, all others from afar. */
 const seenLarge = (asset: AssetName) => asset === 'brush';
 
@@ -192,7 +196,7 @@ export class LoadedAssets implements AssetLibrary {
           if (size !== bytes) throw new Error(`${file} is incomplete. Reload to retry.`);
           const start = performance.now();
           const model = await loader.parseAsync(buffer.buffer, '');
-          if (this.small && !seenLarge(name)) await Promise.all([...texturesOf([model])].map(async (texture) => (texture.image = await halved(texture.image as ImageBitmap))));
+          if (!seenLarge(name)) await this.fit(model);
           performance.measure('hk.parse.' + name, { start });
           // An in-flight decoder can finish after the library was torn down.
           if (this.disposed || signal.aborted) this.release([model]);
@@ -205,6 +209,20 @@ export class LoadedAssets implements AssetLibrary {
     if (signal.aborted) throw signal.reason;
   }
 
+  /** Gives a new model the pictures that are wanted. `setSmall` does not know of it yet, and may be called meanwhile. */
+  private async fit(model: GLTF): Promise<void> {
+    for (let small = false; small !== this.small; ) {
+      small = this.small;
+      await Promise.all(
+        [...texturesOf([model])].map(async (texture) => {
+          const image = texture.image as ImageBitmap;
+          texture.image = small ? await halved(image) : await sized(texture, false);
+          if (!small) image.close();
+        }),
+      );
+    }
+  }
+
   /** Pictures at half their size, or at their own again. Whoever draws them holds the same textures as before. */
   async setSmall(small: boolean): Promise<void> {
     if (small === this.small) return;
@@ -212,7 +230,7 @@ export class LoadedAssets implements AssetLibrary {
     const textures = texturesOf([...this.gltfs].filter(([name]) => !seenLarge(name)).map(([, model]) => model));
     await Promise.all(
       [...textures].map(async (texture) => {
-        const next = await createImageBitmap(texture.userData.packed as Blob, AS_IS).then((whole) => (small ? halved(whole) : whole));
+        const next = await sized(texture, small);
         // Somebody may have changed his mind, or left.
         if (this.disposed || this.small !== small) return next.close();
         texture.dispose();

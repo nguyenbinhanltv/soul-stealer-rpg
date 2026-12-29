@@ -127,6 +127,46 @@ it('has the pictures of the models at half their size, also of those that come l
   library.dispose();
 });
 
+it.each([
+  [true, 2048],
+  [false, 1024],
+])('has the right size of picture for a model that arrives while the level changes (small before: %s)', async (small, width) => {
+  mockPictures();
+  const { signal } = new AbortController();
+  const library = await LoadedAssets.load('/', () => {}, signal);
+  await library.setSmall(true);
+  // The first picture of the late model waits until the player has made up his mind.
+  let reached = () => {},
+    go = () => {};
+  const halving = new Promise<void>((ok) => (reached = ok)),
+    decided = new Promise<void>((ok) => (go = ok)),
+    decode = globalThis.createImageBitmap as unknown as (...what: unknown[]) => Promise<ImageBitmap>,
+    made: ImageBitmap[] = [];
+  let held = true;
+  vi.stubGlobal('createImageBitmap', async (...what: unknown[]) => {
+    if (held) {
+      held = false;
+      reached();
+      await decided;
+    }
+    const picture = await decode(...what);
+    made.push(picture);
+    return picture;
+  });
+  const late = library.loadLate(signal, undefined, ['vophu']);
+  await halving;
+  await library.setSmall(false);
+  if (!small) await library.setSmall(true);
+  go();
+  await late;
+  expect(widthOf(library, 'vophu')).toBe(width);
+  // Whatever is not shown is closed.
+  const kept = pictureOf(library, 'vophu').image;
+  expect(vi.mocked((kept as ImageBitmap).close)).not.toHaveBeenCalled();
+  library.dispose();
+  for (const picture of made) expect(picture.close).toHaveBeenCalled();
+});
+
 it('lets go of a model and fetches it again when it is asked for', async () => {
   mockPictures();
   const { signal } = new AbortController();
