@@ -53,6 +53,7 @@ Cờ `falls` trong `WORLD_FEATURES` bật phần này, mặc định tắt. Khi 
 | **Ngã** | Chấn địa của Thạch Vệ ngoài đồng, cú nện của trùm phụ bản và thủ lĩnh ải săn. Sau này thêm Địa Chấn, đại kiếm của Vạn Kiếm, vòng phóng của Kiếm Luân (`fells`) | 32 khung ngã, rồi 40 khung đứng dậy | Từ khung 18 của ngã tới khi đứng hẳn | Khung 24 của đứng dậy. Khi đó chỉ còn bất tử của cú lướt |
 | **Choáng nặng** | Quét rộng của Thạch Vệ ngoài đồng, cú quét của Quỷ Môn, nhát chém của trùm phụ bản và thủ lĩnh ải săn, hoặc đòn vừa làm Tư thế về 0 | 36 khung | Như sau mọi đòn trúng | Hết choáng |
 
+- **Thạch Vệ ngoài đồng chỉ quét rộng và chấn địa khi vùng bật `WORLD_AREA_PREVIEW`.** Bản công khai để trống biến này, nên ở đó ông chỉ có nhát chém thường, không làm ai ngã. Khi ấy ngoài đồng chỉ còn choáng nặng, do Quỷ Môn hoặc do vỡ Tư thế.
 - **Ở phụ bản và ải săn chỉ trùm mới có đòn nặng.** Quái thường cùng loại, kể cả con Hộ Hồn dẫn đàn, chỉ gây trúng đòn. Phòng nào có trùm thì trả lời qua `chief` của `Challenge`.
 
   | Trùm | Đòn thường gây |
