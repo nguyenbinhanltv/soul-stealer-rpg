@@ -132,7 +132,8 @@ Số nằm ở [`crafts/fist.ts`](../../src/world/crafts/fist.ts), luật ở [`
 - **Mỗi nửa giây** máy chủ nhắc lại Hộ Thể còn đứng, cho người vừa tới gần. Trang tự khép thế nếu quá hai lần không nghe gì.
 - **Màu:** gió `#cbf8ff` và bụi. Màu hệ chỉ ở nắm đấm, vạch nấc, vết nứt, răng cưa và viền đòn kết. Tường bụi màu xám để không lẫn với màu cảnh báo.
 - **Không có tiếng gốc mới:** mọi tiếng là tiếng có sẵn đổi tông, vì cả game chỉ được dùng 60 giây âm thanh.
-- **Cân bằng và xem hình:** như Kiếm Sĩ, với `--skills=fist` và `--calling fist`.
+- **Cân bằng:** `node scripts/verify/world-balance.mjs --skills=fist --trips=60`. So với chỉ dùng Song Kình, tu vi và tro mỗi giờ từ −3,6% (rừng, nhóm bốn) đến +2,6% (rừng, một mình). Máy chơi giả lập đỡ chuẩn mọi đòn, nên Hộ Thể không lợi cho nó bằng cho người thật. Dựng thế và dập đất mỗi khi có thể thì nhóm bốn đi săn chậm hơn 16%, vì quái chết trước khi đòn ra.
+- **Xem hình:** `node scripts/verify/world-skills.mjs --calling fist`. Bốn Võ phu ở Quỷ Môn dùng nhiều nhất 52 lượt vẽ trên `low` (trần 62) và 70 trên `medium` (trần 96).
 
 ### Chỗ dành cho từng lớp
 
