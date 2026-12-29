@@ -37,7 +37,8 @@ function Strength() {
   const t = useT('tower');
   const health = useHud((s) => t('pages.share', { now: Math.ceil(s.hp), all: s.maxHp }));
   const power = useHud((s) => pointed(t, times(s.power)));
-  const floor = useHud((s) => countIn(t, s.wave));
+  // In a duel and in a rush there are no floors, only the one he fights in.
+  const floor = useHud((s) => (s.duel ? null : countIn(t, s.wave)));
   const kills = useHud((s) => countIn(t, s.kills));
   const lords = useHud((s) => countIn(t, s.bossKills));
   const time = useHud((s) => clock(s.time));
@@ -46,7 +47,7 @@ function Strength() {
       rows={[
         [t('run.power'), power],
         [t('glossary.health'), health],
-        [t('glossary.floor'), floor],
+        ...(floor ? ([[t('glossary.floor'), floor]] as const) : []),
         [t('run.time'), time],
         [t('run.kills'), kills],
         [t('run.bosses'), lords],
@@ -108,10 +109,14 @@ function Gifts() {
   const t = useT('tower');
   const gifts = useHud((s) => s.gifts);
   const oath = useHud((s) => s.oath);
+  const climbs = useHud((s) => !s.duel);
+  const none = gifts.length === 0 && !oath;
+  // No lotus opens in a duel.
+  if (none && !climbs) return null;
   return (
     <section className="settings__part">
       <h3 className="menu__label">{t('gifts.list')}</h3>
-      {gifts.length === 0 && !oath ? (
+      {none ? (
         <p>{t('pages.noGifts')}</p>
       ) : (
         <ul className="page-gifts">

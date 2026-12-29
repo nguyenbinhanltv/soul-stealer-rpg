@@ -244,12 +244,29 @@
   background: rgb(var(--soul));
   box-shadow: 0 0 0 2px rgb(var(--soul) / 0.4);
 }
-.tower-page .page-gates {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: var(--space-2) var(--space-8);
-  padding-inline-start: 1.6em;
-  list-style: decimal;
+.page-gate {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-6);
+  padding-block: var(--space-4);
+  border-bottom: 1px solid var(--rule);
+}
+.page-gate__who {
+  flex: 1;
+  font-size: var(--type-5);
+}
+.page-gate .lozenge {
+  align-self: center;
+}
+.page-gate[data-state='behind'] .lozenge {
+  background: var(--text);
+}
+.page-gate[data-state='here'] .lozenge {
+  background: rgb(var(--soul));
+}
+.page-gate[data-state='ahead'] .page-gate__who {
+  color: var(--text-soft);
 }
 
 /* The book of souls: a line each, and under the open one what there is to say. */

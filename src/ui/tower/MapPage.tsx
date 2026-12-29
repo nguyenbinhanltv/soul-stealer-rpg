@@ -11,7 +11,7 @@ import { FAMILY } from '../screens/Record';
 import { rushOf } from '../screens/Verdict';
 import { nameOf, PAGES } from '../screens/pages';
 import { useHud, type GameCommands } from '../store';
-import { wayOf, type Stretch } from './course';
+import { gatesOf, wayOf, type Gate, type Stretch } from './course';
 import type { Place } from './place';
 
 /** Who it can still be. */
@@ -140,26 +140,40 @@ function Climb({ game, place }: { game: GameCommands; place: Place }) {
   );
 }
 
-/** Lord after lord: the gates behind him with their times, and the one he stands at. */
+/** Who stands in a gate, or both who may. Whom he knows comes first. */
+function whoOf(t: Say, { foes }: Gate): string {
+  const names = foes.flatMap((foe) => (foe ? PAGES[foe].name : []));
+  if (names.length === 0) return t('pages.hidden');
+  if (names.length < foes.length) names.push(t('pages.stranger', { n: foes.length - names.length }));
+  return names.join(` ${t('controls.or')} `);
+}
+
+/** Gate after gate: those behind him with their times, the one he stands at, and who waits further on. */
 function Gates() {
   const t = useT('tower');
   const rush = useHud((s) => s.rush);
-  const duel = useHud((s) => s.duel);
+  const known = useHud((s) => s.souls.foes);
   if (!rush) return <p>{t('pages.duel')}</p>;
-  const { route, splits, gate } = rush;
+  const { route, gate } = rush;
   return (
     <section className="settings__part">
       <p className="page-run">
         <span className="page-run__at display">{t('pages.gates', { gate: gate + 1, gates: route ? seasons.length : GATES.length })}</span>
         <span>{rushOf(t, rush)}</span>
-        {duel && <span lang="vi">{PAGES[duel].name}</span>}
       </p>
       <ol className="page-gates">
-        {splits.map(({ time, clean }, i) => (
-          <li key={i}>
-            {pointed(t, stopwatch(time))} {clean && t('run.clean')}
-          </li>
-        ))}
+        {gatesOf(rush, (foe) => foe in known).map((stand, i) => {
+          const { state, split } = stand;
+          return (
+            <li key={i} className="page-gate" data-state={state} aria-current={state === 'here' ? 'step' : undefined}>
+              <i className="lozenge" aria-hidden="true" />
+              <span className="page-gate__who display">{whoOf(t, stand)}</span>
+              <span className="page-soft">
+                {split ? pointed(t, stopwatch(split.time)) : state === 'here' ? t('pages.here') : route && t(`glossary.${seasons[i]}`)} {split?.clean && t('run.clean')}
+              </span>
+            </li>
+          );
+        })}
       </ol>
     </section>
   );

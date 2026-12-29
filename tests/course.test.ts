@@ -4,7 +4,8 @@ import { walked, type Leg } from '../src/engine/course';
 import { BIOME_ORDER } from '../src/game/config';
 import { lordOf, omenOf } from '../src/game/signs';
 import type { LordKind } from '../src/game/types';
-import { wayOf } from '../src/ui/tower/course';
+import { GATES, type Rush } from '../src/engine/rush';
+import { gatesOf, wayOf } from '../src/ui/tower/course';
 
 const SEED = 4711;
 const at = (wave: number, more: Partial<Parameters<typeof walked>[1]> = {}) => ({ seed: SEED, wave, season: BIOME_ORDER[0], cleared: false, lord: null, ...more });
@@ -85,5 +86,26 @@ describe('what he can know of the rest', () => {
   it('knows the omen of the trial from beginning to end', () => {
     const { round } = known([leg(null, 0, 'eclipse')], [], { trial: true });
     expect(round.map(({ omen }) => omen)).toEqual(['eclipse', 'eclipse', 'eclipse', 'eclipse']);
+  });
+});
+
+describe('the gates of a rush', () => {
+  const rush = (more: Partial<Rush>): Rush => ({ mode: 'expedition', route: [], gate: 0, splits: [], hp: 1, total: 0, best: null, ...more });
+  const foesOf = (of: Rush, met: readonly string[]) => gatesOf(of, (foe) => met.includes(foe)).map(({ foes }) => foes);
+
+  it('name both ways where he may still choose, and nobody he has never met', () => {
+    expect(foesOf(rush({}), ['brute', 'fox', 'giant', 'rival'])).toEqual([['warden'], ['brute', null], [null, 'fox'], ['giant', 'rival']]);
+  });
+
+  it('know which way he has taken, and how long it took', () => {
+    const splits = [{ time: 7, clean: true }, { time: 9, clean: false }];
+    const gates = gatesOf(rush({ gate: 2, route: [1, 0], splits }), () => false);
+    expect(gates.map(({ foes }) => foes)).toEqual([['warden'], ['dragon'], ['spider'], [null, null]]);
+    expect(gates.map(({ state }) => state)).toEqual(['behind', 'behind', 'here', 'ahead']);
+    expect(gates.map(({ split }) => split)).toEqual([...splits, undefined, undefined]);
+  });
+
+  it('come in the one order they have where there is nothing to choose', () => {
+    expect(foesOf(rush({ mode: 'classic', route: undefined }), GATES)).toEqual(GATES.map((foe) => [foe]));
   });
 });

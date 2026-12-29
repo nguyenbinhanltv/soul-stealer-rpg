@@ -1,4 +1,5 @@
 /** The pages of the tower in the frame that all modes share: over the lobby, a fight that stands still, or the end of one. */
+import { useLayoutEffect } from 'react';
 import { useT } from '../../i18n/useT';
 import { Frame } from '../hub/Frame';
 import { groupAt, groupsIn, type Stop } from '../hub/way';
@@ -15,7 +16,20 @@ import { towerBook, type TowerPage } from '../towerPages';
 import type { MenuScreenProps } from './Menu';
 import { TowerSettings } from './Settings';
 
+const nameOf = (control: HTMLElement) => control.ariaLabel ?? control.textContent;
+
+/** A page that he comes back to is drawn anew, so what had the focus is found again by its name, before the frame looks for it. */
+function useFocusKept(at: Stop<TowerPage>): void {
+  useLayoutEffect(() => {
+    const { focus } = at;
+    if (!focus || focus.isConnected) return;
+    const controls = document.querySelectorAll<HTMLElement>('.tower-page .settings__list :is(button, input, summary)');
+    at.focus = [...controls].find((control) => nameOf(control) === nameOf(focus));
+  }, [at]);
+}
+
 function Page({ at, game, touch, place }: { at: Stop<TowerPage>; game: GameCommands; touch: boolean; place: Place }) {
+  useFocusKept(at);
   switch (at.page) {
     case 'character':
       return <CharacterPage place={place} />;

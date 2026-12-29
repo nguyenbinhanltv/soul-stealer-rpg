@@ -1,6 +1,7 @@
 /** The way up as the map shows it: what a run has seen of it, and of what is still ahead only what he can work out from that. */
 import type { Leg } from '../../engine/course';
 import { BIOME_ORDER, OMENS_FROM, WAVES_PER_ZONE } from '../../game/config';
+import { GATES, routes, type Rush } from '../../engine/rush';
 import type { BiomeId, LordKind, OmenId } from '../../game/types';
 
 /** The warden is always the first. Then the other four come in an order that differs from run to run, and after them all five again in the same. */
@@ -66,6 +67,26 @@ function stretch(zone: number, { course, season, trial, met }: Known): Stretch {
     among,
     strangers: open.length - among.length,
   };
+}
+
+type Foe = (typeof GATES)[number] | (typeof routes)[number][number];
+
+export interface Gate {
+  state: Stretch['state'];
+  /** Two of them where he may still choose, and null for whoever he has never met. */
+  foes: readonly (Foe | null)[];
+  split?: Rush['splits'][number];
+}
+
+/** The gates of a rush. They are the same every time, but nobody is named before he has been met. */
+export function gatesOf({ route, gate, splits }: Rush, met: (foe: Foe) => boolean): Gate[] {
+  return (route ? routes : GATES).map((stand, i) => {
+    const ways: readonly Foe[] = typeof stand === 'string' ? [stand] : [...new Set<Foe>(stand)];
+    const come = i <= gate;
+    // The way taken after one gate says who stands in the next.
+    const foes = come && route && ways.length > 1 ? [ways[route[i - 1] ?? 0]] : ways;
+    return { state: splits[i] ? 'behind' : come ? 'here' : 'ahead', foes: foes.map((foe) => (come || met(foe) ? foe : null)), split: splits[i] };
+  });
 }
 
 /** The four seasons he is in the middle of, and all those before them. */
