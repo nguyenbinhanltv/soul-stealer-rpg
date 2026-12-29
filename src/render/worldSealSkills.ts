@@ -138,6 +138,11 @@ export class SealSkills {
     else if (skill === 'grand') this.grand(a, stage, now, once);
     else this.unseal(a, e.family ?? 'slash', stage, now, once);
   }
+  /** Of somebody whose effects he does not want to see: a circle still lies where it lies, and reaches as far as it reaches. */
+  unseen({ skill, amount, ring = 0, ...at }: Effect, now: number) {
+    if (skill === 'shift' && amount === stages.shift.leaves) this.seals.move(ring, at, now, false);
+    if (skill === 'grand' && amount === stages.grand.strikes) this.seals.grow(ring, grand.radius, now, false);
+  }
   /** Something came in between, and the circle goes on as if nothing had been. */
   broken(e: Effect, now: number) {
     const id = this.who(e);

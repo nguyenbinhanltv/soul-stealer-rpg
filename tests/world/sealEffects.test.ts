@@ -336,6 +336,18 @@ it('shows less of what others do, and always their ground', () => {
   expect(cover('off')).toEqual([1, 0.28, 0]);
 });
 
+it('shows the circle of somebody else where it is from that very frame on, whatever he wants to see of the rest', () => {
+  for (const allies of ['full', 'soft', 'off'] as const) {
+    const f = field({ allies, remote: true });
+    play(f, 'shift', undefined, 60);
+    expect(sizes(f), allies).toEqual([[HERE.x, whole]]);
+    const g = field({ allies, remote: true });
+    play(g, 'grand', undefined, skills.grand.total);
+    expect([sizes(g), amount(g.scene, 'seals')], allies).toEqual([[[THERE.x, wide]], 1]);
+    for (const x of [f, g]) x.fx.dispose();
+  }
+});
+
 it('keeps the drum still for eyes that bear no motion, and leaves out the stars for those that bear no flashes', () => {
   const turns = (still: boolean) => {
     const f = field({ still }),

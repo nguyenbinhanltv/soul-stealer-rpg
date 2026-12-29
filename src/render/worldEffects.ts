@@ -49,6 +49,8 @@ interface Craft {
   /** What the region, or his own page ahead of it, says of a skill by its stage, and that one was broken off. An echo of what he
    * has seen already only confirms it. */
   act(e: Effect, now: number, share: number): void;
+  /** The same of somebody whose effects are not to be seen, for what lies on the ground all the same. */
+  unseen?(e: Effect, now: number): void;
   broken?(e: Effect, now: number): void;
   clear?(): void;
   draw?(now: number, still: boolean): void;
@@ -131,7 +133,10 @@ export class WorldEffects {
       const close = d < 4,
         visibility = shareFor(e, allies),
         side = e.remote && !e.hostile ? 'others' : 'own';
-      if (!visibility) continue;
+      if (!visibility) {
+        if (e.type === 'act') this.crafts[e.by ?? 'sword'].unseen?.(e, now);
+        continue;
+      }
       whose.own = side === 'own';
       this.ink.hit(e, now);
       const fist = e.by === 'fist',
