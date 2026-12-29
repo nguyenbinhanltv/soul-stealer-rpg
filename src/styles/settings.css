@@ -192,6 +192,8 @@
   background: #12202bef;
   color: #fff0cc;
 }
+.replay-bar__marks { width: 100%; }
+.replay-bar__list { max-height: 28vh; overflow-y: auto; }
 .replay-bar input { flex: 1; min-width: 35%; accent-color: #e49c57; }
 .replay-bar .button { font-size: var(--type-4); padding: .3rem; min-width: auto; }
 

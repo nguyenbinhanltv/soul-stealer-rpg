@@ -19,12 +19,12 @@ export function Replay({ game }: { game: GameCommands }) {
   if (!view) return <section className="replay-bar">{inWords(t, note)}<Button onClick={() => game.toTitle()}>{t('run.cancel')}</Button></section>;
   const { tick, length, rate, seeking } = view;
   return <section className="replay-bar" aria-label={t('run.replay')}>
-    <details style={{width:'100%'}}>
+    <details className="replay-bar__marks">
       <summary>{t('run.analysis')}</summary>
       <select aria-label={t('run.filter')} value={filter} onChange={e=>setFilter(e.target.value)}>
         {FILTERS.map(f=><option key={f} value={f}>{t(f === 'All' ? 'run.all' : `run.${f}`)}</option>)}
       </select>
-      <div style={{maxHeight:'28vh',overflowY:'auto'}}>
+      <div className="replay-bar__list">
         {view.marks.filter(m=>filter==='All'||m.category===filter).reverse().map((m,i)=>
           <div key={i}><Button onClick={()=>{ game.speed(0); game.seek(Math.max(0,m.tick-30)); }}>
             {t('run.markAt', { seconds: pointed(t, (m.tick/60).toFixed(2)), category: t(`run.${m.category}`), text: told(t, m) })}

@@ -280,24 +280,24 @@
   font-family: var(--body);
   font-size: var(--type-3);
 }
-.lobby .button--primary {
+.tower .button--primary {
   min-height: 54px;
   padding: 0 26px 2px;
   font-size: var(--type-7);
 }
 /* In the middle of the letters, which stand high in their line. */
-.lobby .button--primary .key {
+.tower .button--primary .key {
   margin-bottom: var(--space-2);
 }
-/* Here the paper is cut square, and so is the ring around it. */
-.lobby .button--primary,
-.lobby .button--primary:is(:focus-visible, :focus)::before {
+/* Here, and on the other screens of the tower beside its lobby, the paper is cut square, and so is the ring around it. */
+.tower .button--primary,
+.tower .button--primary:is(:focus-visible, :focus)::before {
   --cut: 0px;
 }
-.lobby .button--primary:is(:focus-visible, :where([data-pad]) :focus)::before {
+.tower .button--primary:is(:focus-visible, :where([data-pad]) :focus)::before {
   inset: -4px;
 }
-.lobby .button--primary[aria-disabled] {
+.tower .button--primary[aria-disabled] {
   opacity: 0.7;
 }
 
@@ -436,12 +436,12 @@
     gap: 0 18px;
     margin-top: 0;
   }
-  .lobby .button--primary {
+  .tower .button--primary {
     min-height: 46px;
     padding: 0 18px 2px;
     font-size: var(--type-6);
   }
-  .lobby .button--primary .key-hint {
+  .tower .button--primary .key-hint {
     display: none;
   }
 
@@ -482,7 +482,7 @@
   .lobby__acts {
     gap: 0 var(--space-5);
   }
-  .lobby .button--primary {
+  .tower .button--primary {
     padding: 0 14px 2px;
   }
   .lobby__standing {

@@ -1,5 +1,6 @@
 /** How a duel has ended. */
 import { useEffect, useRef, useState } from 'react';
+import { flags } from '../../flags';
 import type { Say } from '../../i18n';
 import { useT } from '../../i18n/useT';
 import { glossOf, percent, pointed, stopwatch } from '../format';
@@ -18,7 +19,9 @@ const ARM_MS = 700;
 /** The season an expedition has reached, or the rule that a rush goes by. */
 export const rushOf = (t: Say, { route, gate, mode }: Rush) => (route || mode === 'expedition' ? t(`glossary.${seasons[gate]}`).toLowerCase() : t(`run.${mode}`));
 
-export function Verdict({ game, open }: MenuScreenProps<GameCommands>) {
+export function Verdict({ game, open, touch }: MenuScreenProps<GameCommands>) {
+  const hint = flags.hub && !touch ? 'Enter' : undefined;
+  const out = flags.hub ? 'pages.toLobby' : 'run.toTitle';
   const root = useRef<HTMLElement>(null);
   const again = useRef<HTMLButtonElement>(null);
   const [armed, setArmed] = useState(false);
@@ -56,11 +59,11 @@ export function Verdict({ game, open }: MenuScreenProps<GameCommands>) {
         {rush.splits.map((s,i) => <p key={i}>{i+1} · {took(s.time)} {s.clean && '◆'}</p>)}
       </details>
       <div className="menu__actions" inert={!armed}>
-        <Button ref={again} primary onClick={() => more ? game.nextGate() : game.startRush(rush.mode)}>
+        <Button ref={again} primary hint={hint} onClick={() => more ? game.nextGate() : game.startRush(rush.mode)}>
           {choices ? t('run.healPath', { foe: t(`short.${choices[0]}`) }) : t(more ? 'run.nextGate' : rush.route ? 'run.restartExpedition' : 'run.restartRush')}
         </Button>
         {choices && <Button onClick={()=>game.nextGate(1)}>{t('run.giftPath', { gift: t(`short.${gifts[rush.gate]}`), foe: t(`short.${choices[1]}`) })}</Button>}
-        <Button onClick={() => game.toTitle()}>{t('run.toTitle')}</Button>
+        <Button onClick={() => game.toTitle()}>{t(out)}</Button>
       </div>
     </Menu>;
   }
@@ -89,12 +92,12 @@ export function Verdict({ game, open }: MenuScreenProps<GameCommands>) {
       <Laurels kind={kind} marks={marks} before={before} />
       <ArmsAhead earned={earned} />
       <div className="menu__actions" inert={!armed}>
-        <Button ref={again} primary onClick={() => game.duel(kind)}>
+        <Button ref={again} primary hint={hint} onClick={() => game.duel(kind)}>
           {t('run.duelAgain')}
         </Button>
         <div className="fallen__others">
           <Button onClick={() => game.leaveDuel()}>{t('run.toBook')}</Button>
-          <Button onClick={() => game.toTitle()}>{t('run.toTitle')}</Button>
+          <Button onClick={() => game.toTitle()}>{t(out)}</Button>
         </div>
       </div>
     </Menu>

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { surpasses } from '../../engine/record';
+import { flags } from '../../flags';
 import { useT } from '../../i18n/useT';
 import { clock, countIn, percent, pointed, rankAt, rankIn, times } from '../format';
 import { useFocusWhen } from '../hooks';
@@ -84,7 +85,7 @@ function RunFigures() {
   );
 }
 
-export function Fallen({ game, open }: MenuScreenProps<GameCommands>) {
+export function Fallen({ game, open, touch }: MenuScreenProps<GameCommands>) {
   const t = useT('tower');
   const root = useRef<HTMLElement>(null);
   const again = useRef<HTMLButtonElement>(null);
@@ -116,12 +117,12 @@ export function Fallen({ game, open }: MenuScreenProps<GameCommands>) {
         {ready && <div className="fallen__others" aria-label={t('run.rewinds')}>
           {[3,5,10].map(sec => <Button key={sec} onClick={() => game.rewind(sec)}>{t('run.rewind', { seconds: sec })}</Button>)}
         </div>}
-        <Button ref={again} primary onClick={() => game.again()}>
+        <Button ref={again} primary hint={flags.hub && !touch ? 'Enter' : undefined} onClick={() => game.again()}>
           {t(drill ? 'run.rehearseAgain' : 'run.again')}
         </Button>
         <div className="fallen__others">
           {!drill && !offline && !practice && <Button onClick={() => game.openLadder(onTrial ? 'day' : 'all')}>{t('glossary.leaderboard')}</Button>}
-          <Button onClick={() => game.toTitle()}>{t('run.toTitle')}</Button>
+          <Button onClick={() => game.toTitle()}>{t(flags.hub ? 'pages.toLobby' : 'run.toTitle')}</Button>
         </div>
       </div>
     </Menu>
