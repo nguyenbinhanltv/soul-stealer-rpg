@@ -22,6 +22,8 @@ export class WorldLords {
   private kind?: LordKind;
   private met = 0;
   private asked = -Infinity;
+  /** Those on their way here. On a slow line one takes longer than `again`. */
+  private readonly coming = new Set<LordKind>();
   /** The door that is open on the page. */
   door?: Dungeon;
   constructor(
@@ -38,9 +40,16 @@ export class WorldLords {
     return kind && isLord(kind) ? kind : undefined;
   }
   private async fetch(kind: LordKind) {
-    const [{ shows }] = await Promise.all([import('./lords'), this.assets.loadLate(this.signal, undefined, [kind])]);
-    if (this.signal.aborted || this.kind !== kind || this.show) return;
-    this.show = new shows[kind]({ ctx: this.ctx, stage: this.stage, kit: this.kit, assets: this.assets });
+    this.coming.add(kind);
+    try {
+      const [{ shows }] = await Promise.all([import('./lords'), this.assets.loadLate(this.signal, undefined, [kind])]);
+      if (this.signal.aborted) return;
+      // Nobody stands at his door any more.
+      if (this.kind !== kind) return this.assets.drop(kind);
+      this.show ??= new shows[kind]({ ctx: this.ctx, stage: this.stage, kit: this.kit, assets: this.assets });
+    } finally {
+      this.coming.delete(kind);
+    }
   }
   private letGo() {
     this.show?.dispose();
@@ -55,7 +64,7 @@ export class WorldLords {
       this.met = now;
       if (this.kind !== kind) this.letGo();
       this.kind = kind;
-      if (!this.show && now - this.asked > again) {
+      if (!this.show && !this.coming.has(kind) && now - this.asked > again) {
         this.asked = now;
         this.fetch(kind).catch(() => {});
       }
