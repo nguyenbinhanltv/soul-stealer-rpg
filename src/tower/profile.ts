@@ -73,7 +73,7 @@ const SLOTS = 3;
 const MOST_XP = 10_000_000;
 /** What a device has room for. An account keeps more until the player has said which ones to keep. */
 export const ROOM = { builds: 12, presets: SLOTS } as const;
-/** And no more than this, unless two accounts have become one. */
+/** And an account no more than this, unless two of them have become one (`fitting`). */
 export const KEPT = { builds: 48, presets: 12 } as const;
 const LONGEST_NAME = 28;
 
@@ -117,23 +117,21 @@ function build(value: unknown, xp: number): Build | null {
   const { skills, augment, weapon, charm } = given;
   return { skills: (Object.keys(SKILLS) as Skill[]).filter((skill) => skills.includes(skill)), augment, weapon, charm };
 }
-const isName = (value: unknown): value is string => typeof value === 'string' && value.trim() !== '' && value.length <= LONGEST_NAME;
+const isName = (value: unknown): value is string => typeof value === 'string' && value.length <= LONGEST_NAME && value.trim() !== '';
+/** Asks for a string first. An array of one would pass for what is in it otherwise, and then be kept as an array. */
+const oneOf = <K extends string>(table: Record<K, unknown>, value: unknown): value is K => typeof value === 'string' && Object.hasOwn(table, value);
 function named(value: unknown): NamedBuild[] {
   const { name, called, blade, formation, bond, attempts, best, parries } = bag(value);
-  const known =
-    isName(name) &&
-    (called === undefined || isName(called)) &&
-    (blade === 'standard' || Object.hasOwn(BLADES, String(blade))) &&
-    Object.hasOwn(FORMATIONS, String(formation)) &&
-    (bond === undefined || bond === null || Object.hasOwn(BONDS, String(bond))) &&
-    whole(attempts) && whole(best) && whole(parries);
-  if (!known) return [];
-  return [{ name, ...(called !== undefined && called !== name && { called }), blade: blade as NamedBuild['blade'], formation: formation as FormationId, ...(bond ? { bond: bond as BondId } : {}), attempts, best, parries }];
+  if (!isName(name) || !(called === undefined || isName(called))) return [];
+  if (!(blade === 'standard' || oneOf(BLADES, blade)) || !oneOf(FORMATIONS, formation)) return [];
+  if (!(bond === undefined || bond === null || oneOf(BONDS, bond))) return [];
+  if (!whole(attempts) || !whole(best) || !whole(parries)) return [];
+  return [{ name, ...(called !== undefined && called !== name && { called }), blade, formation, ...(bond && { bond }), attempts, best, parries }];
 }
 const numbers = (value: unknown, most: number) => [...new Set(list(value).filter((n) => whole(n, 1e6)))].sort((a, b) => a - b).slice(-most);
 
-/** Whatever somebody sends or a table holds, down to what the Tower knows. A kind of foe that only a newer version knows
- * is left out here, but the server joins, and so it is not forgotten. */
+/** What a browser or the table holds, down to what the Tower knows. A kind of foe that only a newer version knows is left
+ * out here, but the server joins, and so it is not forgotten. What a page sends is for `readSent`. */
 export function readProfile(value: unknown): TowerProfile {
   const raw = bag(value);
   const [foes, blades, duels, rushes, school] = [raw.foes, raw.blades, raw.duels, raw.rushes, raw.school].map(bag);
@@ -173,6 +171,21 @@ export function readProfile(value: unknown): TowerProfile {
 }
 export const blankProfile = (): TowerProfile => readProfile({});
 
+/** What a page says about itself. That a run was proven is nothing it can say. */
+export type Sent = TowerProfile & { proven: null };
+/** The longest lists that are looked at. No page sends more days or weeks than it reads, and an account with more builds
+ * than this has come out of five. */
+const LONGEST = { builds: 4 * KEPT.builds, presets: 4 * KEPT.presets, days: DAYS, medals: MEDALS } as const;
+const within = (value: unknown, most: number) => Array.isArray(value) && value.length <= most;
+/** What a page sends, without `proven`, or null if it cannot be a profile. The builds that it leaves out are gone from the
+ * account, so it has to have said something about them. */
+export function readSent(value: unknown): Sent | null {
+  const { builds, school, days = [], medals = [], proven: _, ...more } = bag(value);
+  const { presets } = bag(school);
+  if (!within(builds, LONGEST.builds) || !within(presets, LONGEST.presets) || !within(days, LONGEST.days) || !within(medals, LONGEST.medals)) return null;
+  return { ...readProfile({ ...more, builds, school, days, medals }), proven: null };
+}
+
 // --- Joining ---------------------------------------------------------------------
 
 /** The wave counts first, then points, then who was quicker. */
@@ -184,7 +197,8 @@ const first = (a: Proven | null, b: Proven | null) => {
   return one && other && (one.at < other.at || (one.at === other.at && one.season <= other.season)) ? one : other;
 };
 
-const keyOf = ({ skills, augment, weapon, charm }: Build) => [skills.join('+'), augment, weapon, charm].join('/');
+/** The same whatever order the skills were learned in. */
+const keyOf = ({ skills, augment, weapon, charm }: Build) => [[...skills].sort().join('+'), augment, weapon, charm].join('/');
 const untouched = keyOf(starter());
 /** Every build once, at the first of the places it had. */
 function together(presets: Preset[]): Preset[] {
@@ -207,13 +221,15 @@ function cut(text: string, most: number): string {
   }
   return short.trimEnd();
 }
+/** The better of what was reached with one build. */
+const better = (a: NamedBuild, b: NamedBuild): NamedBuild => ({ ...a, attempts: Math.max(a.attempts, b.attempts), best: Math.max(a.best, b.best), parries: Math.max(a.parries, b.parries) });
 /** Every build once, with the better of what was reached with it. Of those that share a name all but one get a number. */
 function numbered(builds: NamedBuild[]): NamedBuild[] {
   const found = new Map<string, NamedBuild>();
   for (const it of builds) {
     const mark = markOf(it),
       known = found.get(mark);
-    found.set(mark, known ? { ...known, attempts: Math.max(known.attempts, it.attempts), best: Math.max(known.best, it.best), parries: Math.max(known.parries, it.parries) } : it);
+    found.set(mark, known ? better(known, it) : it);
   }
   const all = [...found].sort(([a], [b]) => byText(a, b)).map(([, it]) => it);
   const names = new Set(all.map(({ name, called = name }) => called)),
@@ -263,19 +279,59 @@ export interface Lists {
   presets: Preset[];
 }
 export const listsOf = ({ builds, school }: TowerProfile): Lists => ({ builds, presets: school.presets });
-const withLists = (profile: TowerProfile, { builds, presets }: Lists): TowerProfile => ({ ...profile, builds: numbered(builds), school: { ...profile.school, presets: together(presets) } });
+export const withLists = (profile: TowerProfile, { builds, presets }: Lists): TowerProfile => ({ ...profile, builds: numbered(builds), school: { ...profile.school, presets: together(presets) } });
 
-/** `all` after the same has been taken away, changed and added there as between `had` and `now`. */
-function edited<T>(all: T[], had: T[], now: T[], keyOf: (it: T) => string): T[] {
+const presetKey = ({ build: it }: Preset) => keyOf(it);
+/** What of `some` is in `all`, or is not. */
+const sift = <T>(some: T[], all: T[], key: (it: T) => string, there: boolean) => {
+  const known = new Set(all.map(key));
+  return some.filter((it) => known.has(key(it)) === there);
+};
+/** The builds of one that the other knows as well, at whatever place, and those that it does not. */
+export const shared = (some: Lists, all: Lists): Lists => ({ builds: sift(some.builds, all.builds, markOf, true), presets: sift(some.presets, all.presets, presetKey, true) });
+export const alone = (some: Lists, all: Lists): Lists => ({ builds: sift(some.builds, all.builds, markOf, false), presets: sift(some.presets, all.presets, presetKey, false) });
+export const isEmpty = ({ builds, presets }: Lists): boolean => !builds.length && !presets.length;
+/** Everything that an account and a device have put together, if either of them has not got all of it. Null if both have. */
+export function crowded(there: Lists, here: Lists): Lists | null {
+  if (isEmpty(alone(there, here)) && isEmpty(alone(here, there))) return null;
+  return { builds: numbered([...there.builds, ...here.builds]), presets: together([...there.presets, ...here.presets]) };
+}
+
+/**
+ * As much of `all` as goes into an account that holds `was`: whatever only grows, the builds that are in it already, and
+ * new ones while there is room. So no order of a page leaves more than KEPT in an account. More than that are there only
+ * after two accounts have become one (joinTowers in server/world/tower.ts), and from then on they can only get fewer.
+ *
+ * The 49th build is not lost: it stays on the device that has it, which goes on offering it and tells the player that he
+ * has to choose (`waiting` in src/net/tower.ts).
+ */
+export function fitting(all: TowerProfile, was: TowerProfile): TowerProfile {
+  const [lists, old] = [listsOf(all), listsOf(was)];
+  const [known, fresh] = [shared(lists, old), alone(lists, old)];
+  const room = (kind: 'builds' | 'presets') => Math.max(0, KEPT[kind] - known[kind].length);
+  if (fresh.builds.length <= room('builds') && fresh.presets.length <= room('presets')) return all;
+  return withLists(all, {
+    builds: [...known.builds, ...fresh.builds.slice(0, room('builds'))],
+    presets: [...known.presets, ...fresh.presets.slice(0, room('presets'))],
+  });
+}
+
+/** `all` after the same has been taken away, changed and added there as between `had` and `now`. `both` says what comes of
+ * one that was changed here, while the others may have changed it as well. */
+function edited<T>(all: T[], had: T[], now: T[], keyOf: (it: T) => string, both: (theirs: T, old: T, own: T) => T): T[] {
   const [before, after] = [had, now].map((list) => new Map(list.map((it) => [keyOf(it), it])));
   const next = (it: T) => {
     const key = keyOf(it);
     const [old, own] = [before.get(key), after.get(key)];
     if (!old) return [it];
-    return own ? [JSON.stringify(old) === JSON.stringify(own) ? it : own] : [];
+    return own ? [JSON.stringify(old) === JSON.stringify(own) ? it : both(it, old, own)] : [];
   };
   return [...all.flatMap(next), ...now.filter((it) => !before.has(keyOf(it)))];
 }
+/** Several devices train the same build, and the better counts. Only whoever saves it anew begins again from nothing, and
+ * then a number goes down. */
+const trained = (theirs: NamedBuild, old: NamedBuild, own: NamedBuild) =>
+  own.attempts < old.attempts || own.best < old.best || own.parries < old.parries ? own : better(theirs, own);
 /**
  * What the account should hold after a device has told what was done there since it last heard from the account. Then it
  * held `seen`, and of the lists the device had `had`, which is less where it had no room. `mine` is what is there now, and
@@ -287,8 +343,8 @@ function edited<T>(all: T[], had: T[], now: T[], keyOf: (it: T) => string): T[] 
 export function catchUp(theirs: TowerProfile, { seen, had }: { seen: TowerProfile; had: Lists }, mine: TowerProfile): TowerProfile {
   const grown = sameProfile(grow(seen, mine), seen) ? theirs : grow(theirs, mine);
   return withLists(grown, {
-    builds: edited(theirs.builds, had.builds, mine.builds, markOf),
-    presets: edited(theirs.school.presets, had.presets, mine.school.presets, ({ build: it }) => keyOf(it)),
+    builds: edited(theirs.builds, had.builds, mine.builds, markOf, trained),
+    presets: edited(theirs.school.presets, had.presets, mine.school.presets, presetKey, (_theirs, _old, own) => own),
   });
 }
 
@@ -299,11 +355,36 @@ export const over = ({ builds, school }: TowerProfile) => ({
   builds: Math.max(0, builds.length - ROOM.builds),
   presets: Math.max(0, school.presets.length - ROOM.presets),
 });
-/** Where the builds of the school go on a device: each to its own place, or else to the first that is free. */
-export function placed(presets: readonly Preset[]): Build[] {
-  const places: (Build | undefined)[] = Array.from({ length: SLOTS });
+/** What a device keeps of its own while it takes in what the account holds. */
+export interface Stay {
+  /** What the account knew of the builds on this device. If one of these is no longer there it was deleted elsewhere. One
+   * that is in neither waits here, because there was no room for it. Without this nothing waits. */
+  had?: Lists;
+  /** Whether a build stays in a second place too. Whoever puts it there is about to change one of the two, and the account,
+   * which keeps every build once, knows nothing of that. */
+  copies?: boolean;
+}
+/**
+ * Where the builds of the school go on a device that has `own` in its places. What is there stays where it is. A new one
+ * goes to its own place, or else to the first that is free, and is left out as long as none is.
+ */
+export function placed(presets: readonly Preset[], own: readonly Build[] = [], { had, copies = false }: Stay = {}): Build[] {
+  const [held, knew] = [presets, had?.presets ?? []].map((list) => new Set(list.map(presetKey)));
+  const seen = new Set<string>();
+  const places = Array.from({ length: SLOTS }, (_, slot): Build | undefined => {
+    const it = own[slot];
+    const key = it && keyOf(it);
+    if (!key || key === untouched) return;
+    const again = seen.has(key);
+    seen.add(key);
+    if (again) return copies ? it : undefined;
+    return held.has(key) || (had && !knew.has(key)) ? it : undefined;
+  });
+  const here = new Set(places.flatMap((it) => (it ? [keyOf(it)] : [])));
   const later: Build[] = [];
-  for (const { slot, build: it } of presets) {
+  // With more of them than there are places, nobody but the player says which ones come here.
+  for (const { slot, build: it } of presets.length > SLOTS ? [] : presets) {
+    if (here.has(keyOf(it))) continue;
     if (places[slot]) later.push(it);
     else places[slot] = it;
   }

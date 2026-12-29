@@ -114,13 +114,43 @@ describe.skipIf(!url)('the Tower on the account', () => {
       expect((await state(a)).profile).toEqual(both);
     }), 60_000);
 
-  it('never lets a page make it less, or say what was proven, but lets it delete a build', () =>
+  it('never lets a page make it less, but lets it delete a build', () =>
     tower(async (t) => {
       const [a] = await pair(t);
-      const proven = { ...run(50), season: 1, at: 5 };
-      await a.tower({ action: 'save', version: 0, profile: { ...red, proven } });
+      await a.tower({ action: 'save', version: 0, profile: red });
       const less = await a.tower({ action: 'save', version: 1, profile: blankProfile() });
-      expect(less).toMatchObject({ status: 200, version: 2, profile: { ...red, proven: null, builds: [] } });
+      expect(less).toMatchObject({ status: 200, version: 2, profile: { ...red, builds: [] } });
+    }), 60_000);
+
+  it('believes no page that says a run was proven', () =>
+    tower(async (t, pg) => {
+      const [a, b] = await pair(t);
+      const forged = { ...run(500), season: 1, at: 5 };
+      const kept = async () => (await rows(pg, 'SELECT profile FROM world_tower'))[0].profile.proven;
+      expect((await a.tower({ action: 'save', version: 0, profile: { ...red, proven: forged } })).profile).toEqual(red);
+      expect((await a.tower({ action: 'import', id: randomUUID(), version: 1, profile: { ...blue, proven: forged } })).profile).toEqual(join(red, blue));
+      expect(await kept()).toBeNull();
+      // Nor does it take the place of a true one, or get in with it.
+      const { account } = await a.tower();
+      const { profile, version } = await a.tower({ action: 'receipt', receipt: signed(account) });
+      expect(profile.proven).toMatchObject(run(12));
+      for (const order of [{ action: 'save' }, { action: 'import', id: randomUUID() }])
+        expect(await b.tower({ ...order, version, profile: { ...profile, proven: forged } })).toMatchObject({ status: 200, version, profile });
+      expect(await kept()).toEqual(profile.proven);
+    }), 60_000);
+
+  it('keeps names of the game only, and never a list that looks like one', () =>
+    tower(async (t, pg) => {
+      const [a] = await pair(t);
+      const good = build('Đúng', { bond: Object.keys(BONDS)[0] });
+      const wrong = (['blade', 'formation', 'bond'] as const).flatMap((field) => {
+        const value = (good as unknown as Record<string, string>)[field];
+        return [[value], [[value]]].map((odd, i) => ({ ...good, name: field + i, [field]: odd }));
+      });
+      await a.tower({ action: 'save', version: 0, profile: { ...blankProfile(), builds: [good, ...wrong] } });
+      await a.tower({ action: 'import', id: randomUUID(), version: 1, profile: { ...blankProfile(), record: run(2), builds: wrong } });
+      const [{ profile }] = await rows(pg, 'SELECT profile FROM world_tower');
+      expect(profile).toMatchObject({ record: run(2), builds: [good] });
     }), 60_000);
 
   it('turns down what makes no sense', () =>
@@ -149,10 +179,32 @@ describe.skipIf(!url)('the Tower on the account', () => {
       expect(full.builds).toHaveLength(KEPT.builds);
       expect(Buffer.byteLength(JSON.stringify(full))).toBeLessThan(longestOrder / 2);
       expect((await a.tower({ action: 'save', version: 0, profile: full })).profile).toEqual(full);
-      const more = { ...full, builds: many(KEPT.builds + 1) };
-      expect(await a.tower({ action: 'save', version: 1, profile: more })).toEqual({ status: 409, error: 'Quá nhiều bộ đã lưu. Hãy bỏ bớt trước.' });
-      expect((await state(a)).version).toBe(1);
+      // One more has no place here, and everything else goes on all the same.
+      const more = { ...full, record: run(9999, 1e9), builds: many(KEPT.builds + 1) };
+      expect(await a.tower({ action: 'save', version: 1, profile: more })).toMatchObject({ status: 200, version: 2, profile: { record: more.record, builds: full.builds } });
+      expect(await a.tower({ action: 'import', id: randomUUID(), version: 2, profile: some({ builds: [build('Mới')] }) })).toMatchObject({ status: 200, version: 2 });
+      expect((await state(a)).profile!.builds).toEqual(full.builds);
+      expect((await a.post({ action: 'save', version: 2, profile: { ...full, builds: many(5 * KEPT.builds).map((it, i) => ({ ...it, name: 'n' + i, called: undefined })) } }, '/world/tower')).status).toBe(400);
     }), 60_000);
+
+  it('holds no more builds than that however many new names come', () =>
+    tower(async (t) => {
+      const [a] = await pair(t);
+      const cloister = { skills: ['anchor', 'focus'], augment: 'plain', weapon: 'reed', charm: 'cord' };
+      let kept = await a.tower(),
+        most = 0;
+      for (let i = 0; i < 120; i++) {
+        a.address = `10.3.0.${i >> 5}`;
+        const fresh = Array.from({ length: 12 }, (_, n) => build(`${i}-${n}`));
+        const profile = { ...kept.profile, builds: [...(i % 3 ? kept.profile.builds : []), ...fresh], school: { ...kept.profile.school, presets: [{ slot: 0, build: cloister }] } };
+        kept = await a.tower({ action: i % 2 ? 'save' : 'import', id: randomUUID(), version: kept.version, profile });
+        expect(kept.status).toBe(200);
+        expect(kept.profile.builds.length).toBeLessThanOrEqual(KEPT.builds);
+        expect(kept.profile.school.presets.length).toBeLessThanOrEqual(KEPT.presets);
+        most = Math.max(most, kept.profile.builds.length);
+      }
+      expect(most).toBe(KEPT.builds);
+    }), 120_000);
 });
 
 describe.skipIf(!url)('an import', () => {
@@ -175,6 +227,20 @@ describe.skipIf(!url)('an import', () => {
       expect((await state(a)).profile).toEqual(red);
       // What was given up can still be looked up by the operator.
       expect(readProfile((await rows(pg, 'SELECT after FROM world_tower_import'))[0].after)).toEqual(join(red, blue));
+    }), 60_000);
+
+  it('is known within its account only, so that a page can give another one the same name', () =>
+    tower(async (t, pg) => {
+      const [a, other] = [t.browser(), t.browser()];
+      await a.signIn('river');
+      await other.signIn('brook');
+      const id = randomUUID();
+      await a.tower({ action: 'import', id, version: 0, profile: red });
+      expect(await other.tower({ action: 'import', id, version: 0, profile: blue })).toMatchObject({ status: 200, version: 1, profile: blue, imports: [{ id }] });
+      expect((await a.tower({ action: 'undo', id, version: 1 })).profile).toEqual(blankProfile());
+      expect(await other.tower()).toMatchObject({ version: 1, profile: blue, imports: [{ id, later: false }] });
+      expect(await rows(pg, 'SELECT 1 FROM world_tower_import WHERE undone IS NULL')).toHaveLength(1);
+      expect((await other.tower({ action: 'undo', id, version: 1 })).profile).toEqual(blankProfile());
     }), 60_000);
 
   it('leaves nothing behind when there is nothing in it', () =>

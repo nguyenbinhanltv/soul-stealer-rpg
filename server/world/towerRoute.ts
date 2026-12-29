@@ -1,4 +1,4 @@
-import { readProfile } from '../../src/tower/profile';
+import { readSent } from '../../src/tower/profile';
 import type { Reader } from '../receipt';
 import type { WorldGame } from './game';
 import type { WorldStore } from './store';
@@ -12,8 +12,6 @@ type Done = { stale: boolean; view: TowerView; brought?: { wave: number; ash: nu
 
 const isId = (value: unknown): value is string => typeof value === 'string' && /^[a-f0-9-]{36}$/.test(value);
 const isVersion = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0;
-/** The builds that a page leaves out are gone, so it has to have said something about them. */
-const whole = (value: any) => Array.isArray(value?.builds) && Array.isArray(value?.school?.presets);
 
 /** What a page gets when it asks for the Tower of its account, or orders something about it. Every answer holds the whole
  * state afterwards. If somebody else was quicker nothing has been written, and `stale` says so. `brought` tells what a run
@@ -41,8 +39,8 @@ export async function answerTower({ store, game, receipts }: Door, token: string
     }
     if (!isVersion(version)) return null;
     if (action === 'undo') return isId(id) ? store.towerOf(token, (db, me) => undoImport(db, me, id, version)) : null;
-    if (!whole(profile)) return null;
-    const sent = readProfile(profile);
+    const sent = readSent(profile);
+    if (!sent) return null;
     if (action === 'save') return store.towerOf(token, (db, me) => saveTower(db, me, version, sent));
     if (action === 'import' && isId(id)) return store.towerOf(token, (db, me) => importTower(db, me, id, version, sent));
     return null;

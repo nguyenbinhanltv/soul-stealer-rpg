@@ -2,7 +2,7 @@ import type { Client } from 'pg';
 import type { Hero } from '../../src/world/build';
 import { eraseDays, requireRule } from '../../src/world/rules';
 import { ashFor, DAILY_ASH } from '../../src/tower/rewards';
-import { blankProfile, grow, join, KEPT, readProfile, sameProfile, type TowerProfile } from '../../src/tower/profile';
+import { blankProfile, fitting, grow, join, listsOf, readProfile, sameProfile, withLists, type Sent, type TowerProfile } from '../../src/tower/profile';
 import { newest, readChoices, sameChoices, type Choices } from '../../src/tower/settings';
 import { isDailyRun, RECEIPT_LASTS } from '../protocol.ts';
 import type { Receipt } from '../receipt.ts';
@@ -13,7 +13,8 @@ import { leftToday, rewardSchema } from './rewards';
  * an earlier release, which knows none of these tables, erases them together with whatever it erases.
  *
  * `closing` is for an account without a fighter that is to be deleted. Before the Tower there was nothing in one to wait
- * for. `before` and `after` are the whole profile before and after an import, so that it can be taken back exactly. */
+ * for. `before` and `after` are the whole profile before and after an import, so that it can be taken back exactly. The
+ * page makes up the `id` of one, so it is known within the account only. */
 export const towerSchema = `
 CREATE TABLE IF NOT EXISTS world_tower(
   account uuid PRIMARY KEY REFERENCES world_account(id) ON DELETE CASCADE, version int NOT NULL CHECK(version>0),
@@ -25,8 +26,9 @@ CREATE TABLE IF NOT EXISTS world_tower_link(
   linked timestamptz NOT NULL DEFAULT now()
 );
 CREATE TABLE IF NOT EXISTS world_tower_import(
-  id uuid PRIMARY KEY, account uuid NOT NULL REFERENCES world_account(id) ON DELETE CASCADE, version int NOT NULL,
-  before jsonb NOT NULL, after jsonb NOT NULL, at timestamptz NOT NULL DEFAULT now(), undone timestamptz
+  account uuid NOT NULL REFERENCES world_account(id) ON DELETE CASCADE, id uuid NOT NULL, version int NOT NULL,
+  before jsonb NOT NULL, after jsonb NOT NULL, at timestamptz NOT NULL DEFAULT now(), undone timestamptz,
+  PRIMARY KEY(account,id)
 );
 CREATE INDEX IF NOT EXISTS world_tower_imports ON world_tower_import(account,at);
 CREATE TABLE IF NOT EXISTS world_settings(
@@ -82,14 +84,6 @@ function mayWrite(me: Holder) {
   const reason = heldBack(me);
   requireRule(!reason, reason);
 }
-/** The page must not lose anything by it, so it hears that it has to choose and keeps what it has. */
-function fits({ builds, school }: TowerProfile, was: TowerProfile) {
-  requireRule(
-    builds.length <= Math.max(KEPT.builds, was.builds.length) && school.presets.length <= Math.max(KEPT.presets, was.school.presets.length),
-    'Quá nhiều bộ đã lưu. Hãy bỏ bớt trước.',
-  );
-}
-
 export async function towerView(db: Client, me: Holder): Promise<TowerView> {
   const kept = await load(db, me.id);
   const { rows: imports } = await db.query<Import>(
@@ -118,27 +112,24 @@ export async function towerView(db: Client, me: Holder): Promise<TowerView> {
 /** Somebody else has written meanwhile. `kept` is what is there now, for the page to join with and to try again. */
 export type Written = { stale: boolean; kept: Kept };
 /** Writes what a device has reached. Whatever only grows is joined here as well, so an old page or a wrong one cannot make
- * it less. The saved builds are as the device says: it has seen all of them, and whoever deletes one means it. */
-export async function saveTower(db: Client, me: Holder, version: number, sent: TowerProfile): Promise<Written> {
+ * it less. The saved builds are as the device says: it has seen all of them, and whoever deletes one means it. Those for
+ * which there is no room are left out, and the page sees in the answer which ones it has to keep for itself. */
+export async function saveTower(db: Client, me: Holder, version: number, sent: Sent): Promise<Written> {
   mayWrite(me);
   const was = await load(db, me.id);
   if (was.version !== version) return { stale: true, kept: was };
-  fits(sent, was.profile);
-  const grown = grow(was.profile, { ...sent, proven: null });
-  const next = { ...grown, builds: sent.builds, school: { ...grown.school, presets: sent.school.presets } };
+  const next = fitting(withLists(grow(was.profile, sent), listsOf(sent)), was.profile);
   return { stale: false, kept: await keep(db, me.id, was, next) };
 }
 /** Joins the save of a device for the first time and keeps the picture from before. The page makes up `id`, so that an
  * order whose answer was lost can be given again. */
-export async function importTower(db: Client, me: Holder, id: string, version: number, sent: TowerProfile): Promise<Written> {
+export async function importTower(db: Client, me: Holder, id: string, version: number, sent: Sent): Promise<Written> {
   mayWrite(me);
   const was = await load(db, me.id);
   const { rowCount: done } = await db.query('SELECT 1 FROM world_tower_import WHERE id=$1 AND account=$2', [id, me.id]);
   if (done) return { stale: false, kept: was };
   if (was.version !== version) return { stale: true, kept: was };
-  const next = join(was.profile, { ...sent, proven: null });
-  fits(next, was.profile);
-  const kept = await keep(db, me.id, was, next);
+  const kept = await keep(db, me.id, was, fitting(join(was.profile, sent), was.profile));
   if (kept !== was) await picture(db, me.id, was, kept, id);
   return { stale: false, kept };
 }
@@ -174,7 +165,7 @@ export async function undoImport(db: Client, me: Holder, id: string, version: nu
   const before = readProfile(last.before),
     { proven } = was.profile;
   const next = proven ? grow(before, { ...blankProfile(), proven, record: { wave: proven.wave, points: proven.points, time: proven.time } }) : before;
-  await db.query('UPDATE world_tower_import SET undone=now(),after=$2 WHERE id=$1', [id, was.profile]);
+  await db.query('UPDATE world_tower_import SET undone=now(),after=$3 WHERE account=$1 AND id=$2', [me.id, id, was.profile]);
   return { stale: false, kept: await keep(db, me.id, was, next) };
 }
 /** The newest of each setting. `clock` is what the device believes the time to be. */
@@ -246,7 +237,8 @@ export async function prove(db: Client, me: Holder, { run: ticket, wave, points,
 }
 
 /** Brings together what two accounts have, before the first of them is gone. It can be taken back like an import: with a
- * code in the wrong hands it was not the owner who did it. */
+ * code in the wrong hands it was not the owner who did it. Nobody can be asked here which builds are to stay, so all of
+ * them do. This is the only way to more of them than KEPT: whatever a page orders goes through `fitting`. */
 export async function joinTowers(db: Client, from: string, into: string) {
   const [given, was] = [await load(db, from), await load(db, into)];
   if (given.version) {

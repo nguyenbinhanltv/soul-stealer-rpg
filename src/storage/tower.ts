@@ -8,7 +8,7 @@ import { rushKey, validRush } from '../engine/rush';
 import { readSouls } from '../engine/souls';
 import { played, withPlayed } from '../engine/weekly';
 import { starter, validBuild } from '../game/schoolBuild';
-import { markOf, over, placed, readProfile, type NamedBuild, type RushMode, type TowerProfile } from '../tower/profile';
+import { markOf, over, placed, readProfile, type NamedBuild, type RushMode, type Stay, type TowerProfile } from '../tower/profile';
 import { readSchool, SCHOOL } from './school';
 
 const RUSHES: readonly RushMode[] = ['expedition', 'classic', 'attrition', 'glass'];
@@ -40,9 +40,8 @@ export function gather(): TowerProfile | null {
 }
 
 /** What goes where. Null for a place that stays empty. */
-function* places(profile: TowerProfile): Generator<[key: string, value: string | null]> {
+function* places(profile: TowerProfile, stay: Stay): Generator<[key: string, value: string | null]> {
   const { record, foes, blades, duels, rushes, manual, days, medals, builds } = profile;
-  const more = over(profile);
   yield ['hon-kiem.record', record && JSON.stringify(record)];
   yield ['hon-kiem.souls', JSON.stringify({ foes, blades })];
   yield ['hon-kiem.duels', JSON.stringify(duels)];
@@ -52,12 +51,19 @@ function* places(profile: TowerProfile): Generator<[key: string, value: string |
   const school = readSchool();
   if (school) {
     const { xp, bestWave, presets } = profile.school;
-    // With more of them than there is room for, the device keeps its own until the player has chosen.
     const own = school.presets.map((build) => (validBuild(build, xp) ? build : starter()));
-    yield [SCHOOL, JSON.stringify({ ...school, xp, bestWave, presets: more.presets ? own : placed(presets) })];
+    yield [SCHOOL, JSON.stringify({ ...school, xp, bestWave, presets: placed(presets, own, stay) })];
   }
-  if (more.builds) return;
-  const order = new Map((library() as NamedBuild[]).map((build, i) => [markOf(build), i]));
+  const own = library();
+  if (over(profile).builds) {
+    // More of them than there is room for. The device keeps its own until the player has chosen, but not one that was
+    // deleted elsewhere.
+    const [held, knew] = [builds, stay.had?.builds ?? []].map((list) => new Map(list.map((build) => [markOf(build), build])));
+    const left = own.flatMap((build) => held.get(markOf(build)) ?? (stay.had && !knew.has(markOf(build)) ? build : []));
+    if (own.length) yield [LIBRARY, JSON.stringify(left)];
+    return;
+  }
+  const order = new Map(own.map((build, i) => [markOf(build), i]));
   const place = (build: NamedBuild) => order.get(markOf(build)) ?? order.size;
   yield [LIBRARY, JSON.stringify([...builds].sort((a, b) => place(a) - place(b)))];
 }
@@ -67,10 +73,10 @@ function put(key: string, value: string | null): void {
   else localStorage.setItem(key, value);
 }
 /** All of it or nothing: when the storage is full everything is as it was. Whether anything has changed. */
-export function adopt(profile: TowerProfile): boolean {
+export function adopt(profile: TowerProfile, stay: Stay = {}): boolean {
   const before: [string, string | null][] = [];
   try {
-    for (const [key, value] of [...places(profile)]) {
+    for (const [key, value] of [...places(profile, stay)]) {
       const old = localStorage.getItem(key);
       if (old === value) continue;
       before.push([key, old]);

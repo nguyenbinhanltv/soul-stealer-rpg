@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { FORMATIONS } from '../src/game/config';
+import { BONDS, FORMATIONS } from '../src/game/config';
 import { starter, validBuild, type Build } from '../src/game/schoolBuild';
-import { blankProfile, catchUp, grow, isBlank, join, KEPT, listsOf, over, placed, readProfile, ROOM, sameProfile } from '../src/tower/profile';
+import { blankProfile, catchUp, fitting, grow, isBlank, join, KEPT, listsOf, over, placed, readProfile, readSent, ROOM, sameProfile, type NamedBuild } from '../src/tower/profile';
 import { ashFor, DAILY_ASH } from '../src/tower/rewards';
 import { choicesOf, newest, readChoices, SHARED, withChoices, type Choices } from '../src/tower/settings';
 import { dice, someProfile, holds } from './towers';
@@ -25,11 +25,19 @@ describe('what a device tells an account that it knows', () => {
     for (const [seen, other, more] of sets) {
       const [theirs, mine] = [join(seen, other), join(seen, more)];
       const both = catchUp(theirs, known(seen), mine);
-      // Both may have gone on training one and the same build. Then the last of them says how far it is.
-      const alike = (a: typeof seen) => ({ ...a, builds: a.builds.map((it) => ({ ...it, attempts: 0, best: 0, parries: 0 })) });
-      expect(holds(both, alike(theirs))).toEqual([]);
+      expect(holds(both, theirs)).toEqual([]);
       expect(holds(both, mine)).toEqual([]);
     }
+  });
+  it('takes the better of what two devices have trained with one build, and begins again when it was saved anew', () => {
+    const at = (attempts: number, best: number, parries: number) => readProfile({ builds: [{ name: 'A', blade: 'crush', formation: 'peacock', attempts, best, parries }] });
+    const [seen, desk, phone, anew] = [at(5, 10, 3), at(25, 80, 30), at(6, 10, 4), at(0, 0, 0)];
+    expect(catchUp(desk, known(seen), phone).builds).toEqual(desk.builds);
+    expect(catchUp(phone, known(seen), desk).builds).toEqual(desk.builds);
+    expect(catchUp(at(9, 9, 40), known(seen), desk).builds).toEqual(at(25, 80, 40).builds);
+    expect(catchUp(desk, known(seen), anew).builds).toEqual(anew.builds);
+    // And the one who has not touched it says nothing about it.
+    expect(catchUp(anew, known(seen), seen).builds).toEqual(anew.builds);
   });
   it('takes away what was deleted there, and nothing else', () => {
     for (const [seen, other] of sets) {
@@ -118,6 +126,77 @@ describe('the profile of the Tower', () => {
     expect(places.filter((it) => JSON.stringify(it) === JSON.stringify(starter())).length).toBe(1);
     expect(places.every((it) => validBuild(it, 0))).toBe(true);
     expect(placed([])).toEqual([starter(), starter(), starter()]);
+  });
+  const cloister: Build = { skills: ['anchor', 'focus'], augment: 'plain', weapon: 'reed', charm: 'cord' };
+  const taught = (...builds: Build[]) => readProfile({ school: { xp: 0, bestWave: 0, presets: builds.map((it, slot) => ({ slot, build: it })) } });
+  it('leaves the places of a device alone, also where two of them hold the same', () => {
+    const own = [cloister, starter(), cloister];
+    const { presets } = taught(...own).school;
+    expect(presets).toHaveLength(1);
+    expect(placed(presets, own, { had: listsOf(taught(...own)), copies: true })).toEqual(own);
+    // Skills that were learned in another order make no other build.
+    const turned = { ...cloister, skills: [...cloister.skills].reverse() };
+    expect(placed(presets, [starter(), turned], { copies: true })).toEqual([starter(), turned, starter()]);
+  });
+  it('puts a new build of the school into a free place, and takes one away that was deleted elsewhere', () => {
+    const wind: Build = { skills: ['pursuit'], augment: 'lunge', weapon: 'sun', charm: 'pearl' };
+    const had = listsOf(taught(cloister));
+    expect(placed(taught(cloister, wind).school.presets, [cloister], { had, copies: true })).toEqual([cloister, wind, starter()]);
+    expect(placed(taught(wind).school.presets, [cloister], { had, copies: true })).toEqual([wind, starter(), starter()]);
+    // One that the account has never had stays.
+    expect(placed(taught(wind).school.presets, [cloister], { had: listsOf(taught()), copies: true })).toEqual([cloister, wind, starter()]);
+  });
+  const named = (name: string, more: object = {}) => ({ ...build, name, ...more }) as NamedBuild;
+  const lots = (n: number, name = 'b') => readProfile({ builds: Array.from({ length: n }, (_, i) => named(name + String(i).padStart(3, '0'))) });
+  it('never lets a page put more builds into an account than it has room for', () => {
+    let account = blankProfile(),
+      most = 0;
+    const dies = dice(3);
+    for (let i = 0; i < 1000; i++) {
+      const sent = join(dies.chance(0.7) ? account : blankProfile(), { ...someProfile(dies), builds: lots(1 + dies.below(20), 'n' + i + '-').builds });
+      const next = fitting(dies.chance(0.5) ? sent : join(account, sent), account);
+      expect(next.builds.length).toBeLessThanOrEqual(KEPT.builds);
+      expect(next.school.presets.length).toBeLessThanOrEqual(KEPT.presets);
+      // What only grows goes in all the same.
+      expect(holds(next, { ...sent, builds: [], school: { ...sent.school, presets: [] } })).toEqual([]);
+      account = next;
+      most = Math.max(most, next.builds.length);
+    }
+    expect(most).toBe(KEPT.builds);
+  });
+  it('gives the builds that are there already the first right to their places', () => {
+    const [full, more] = [lots(KEPT.builds, 'z'), lots(3, 'a')];
+    expect(fitting(join(full, more), full).builds).toEqual(full.builds);
+    // Two accounts that have become one have more of them. Nothing is taken from them, and nothing comes to them.
+    const two = join(full, lots(20, 'y'));
+    expect(fitting(two, two)).toEqual(two);
+    expect(fitting(join(two, more), two).builds).toEqual(two.builds);
+    const fewer = { ...two, builds: two.builds.slice(0, KEPT.builds - 1) };
+    expect(fitting(join(fewer, more), two).builds).toHaveLength(KEPT.builds);
+  });
+  it('takes the name of a blade, a formation or a bond, and no list with the name in it', () => {
+    const good = { ...build, name: 'x', blade: 'slash', bond: Object.keys(BONDS)[0] };
+    expect(readProfile({ builds: [good] }).builds).toHaveLength(1);
+    for (const field of ['blade', 'formation', 'bond', 'name', 'called', 'attempts'] as const) {
+      const value = field === 'called' ? 'x' : good[field];
+      for (const wrong of [[value], [[value]], { 0: value }, { toString: () => value }]) {
+        expect(readProfile({ builds: [{ ...good, [field]: wrong }] }).builds, field).toEqual([]);
+        expect(readSent({ builds: [{ ...good, [field]: wrong }], school: { presets: [] } })?.builds, field).toEqual([]);
+      }
+    }
+    for (const field of ['augment', 'weapon', 'charm', 'skills'] as const) {
+      const wrong = { ...cloister, [field]: [cloister[field]] };
+      expect(readProfile({ school: { presets: [{ slot: 0, build: wrong }] } }).school.presets, field).toEqual([]);
+    }
+  });
+  it('believes no page that says a run was proven, nor lists that no device could fill', () => {
+    const run = { wave: 99, points: 1, time: 1, season: 1, at: 1 };
+    const whole = { ...lots(2), proven: run };
+    expect(readProfile(whole).proven).toEqual(run);
+    expect(readSent(whole)).toEqual(lots(2));
+    for (const bad of [null, [], {}, { builds: [] }, { school: { presets: [] } }, { ...whole, builds: {} }]) expect(readSent(bad)).toBeNull();
+    const long = Array.from({ length: 400 }, (_, i) => i);
+    for (const bad of [{ days: long }, { medals: long }, { days: 'x' }, { builds: long }, { school: { presets: long } }]) expect(readSent({ ...whole, ...bad })).toBeNull();
   });
   it('reads whatever it is given down to what the Tower knows', () => {
     for (const junk of [undefined, null, 7, 'x', [], { record: 5, foes: [], builds: {}, school: null, manual: 'a', days: [{}] }]) {

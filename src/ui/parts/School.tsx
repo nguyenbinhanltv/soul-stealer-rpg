@@ -5,6 +5,7 @@ import {
   type Build, type Gear, type Skill,
 } from '../../game/schoolBuild';
 import { readSchool, writeSchool, type Profile } from '../../storage/school';
+import { useSaved } from '../hooks';
 import type { GameCommands } from '../store';
 import { Button } from './Button';
 
@@ -14,7 +15,7 @@ const finish = { plain: 'Directional', cyclone: 'Cyclone · sweep', lunge: 'Lung
 const sets = { Dawn: '+10% power', Mist: '+8% tempo · +10% poise' };
 
 export function School({ game, biome }: { game: GameCommands; biome: Practice['biome'] }) {
-  const [profile, setProfile] = useState(readSchool);
+  const [profile, setProfile] = useSaved(readSchool);
   const [failed, setFailed] = useState(false);
   const title = <h3 id="school-title" tabIndex={-1} className="menu__label">Kiếm Đường · Sword School</h3>;
   if (!profile) return <section className="settings__part">
@@ -31,6 +32,7 @@ export function School({ game, biome }: { game: GameCommands; biome: Practice['b
     const ok = writeSchool(next, profile);
     setProfile(ok ? next : readSchool());
     setFailed(!ok);
+    if (ok) game.tower?.soon();
   };
   function equip(patch: Partial<Build>) {
     save({ presets: presets.map((p, i) => i === active ? { ...p, ...patch } : p) });

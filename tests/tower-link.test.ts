@@ -3,14 +3,14 @@
 import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MANUAL } from '../src/engine/manual';
-import { library, put, saveNamed } from '../src/engine/loadouts';
+import { library, put, remove, saveNamed, trained } from '../src/engine/loadouts';
 import { readChosen, writeChosen, type Chosen } from '../src/engine/settings';
 import { weekly } from '../src/engine/weekly';
 import { starter } from '../src/game/schoolBuild';
 import { TowerLink, type TowerState } from '../src/net/tower';
 import { readSchool, SCHOOL, writeSchool } from '../src/storage/school';
 import { adopt, gather } from '../src/storage/tower';
-import { blankProfile, grow, join, listsOf, readProfile, ROOM, type NamedBuild, type TowerProfile } from '../src/tower/profile';
+import { blankProfile, fitting, grow, join, KEPT, listsOf, readProfile, readSent, ROOM, withLists, type NamedBuild, type TowerProfile } from '../src/tower/profile';
 import { newest, readChoices, type Choices } from '../src/tower/settings';
 import { dice, holds, someProfile } from './towers';
 
@@ -55,12 +55,11 @@ class Account {
     else if (action === 'import' && this.imports.some((it) => it.id === id)) return [200, this.view()];
     else if (version !== this.version) return [409, { stale: true, ...this.view() }];
     else if (action === 'save') {
-      const sent = readProfile(profile),
-        grown = grow(this.profile, sent);
-      this.write({ ...grown, builds: sent.builds, school: { ...grown.school, presets: sent.school.presets } });
+      const sent = readSent(profile)!;
+      this.write(fitting(withLists(grow(this.profile, sent), listsOf(sent)), this.profile));
     } else if (action === 'import') {
       const before = this.profile;
-      this.write(join(before, readProfile(profile)));
+      this.write(fitting(join(before, readSent(profile)!), before));
       if (this.version !== version) this.imports.push({ id, before, version: this.version });
     } else if (action === 'undo') {
       this.write(this.imports.find((it) => it.id === id)!.before);
@@ -312,9 +311,10 @@ describe('a browser and an account', () => {
   });
   it('say so when the browser has no room, and leave it as it is', async () => {
     signIn().write(red);
-    played(some({ manual: [1, 0, 0, 0] }));
+    played(some({ manual: [4, 0, 0, 0] }));
     const it = open();
     await it.link.sync();
+    expect(it.state.state).toBe('offer');
     const before = saves();
     page.room = [...page.kept.values()].join('').length + 100;
     await it.link.confirm();
@@ -444,6 +444,56 @@ describe('two browsers of one account', () => {
     }
     expect(account.version).toBe(copy.version + 1);
   });
+  it('lose nothing that was trained on the other one', async () => {
+    const { account, a, b } = await two(red);
+    const practice = { formation: 'peacock', blade: 'crush', wave: 1, biome: 'court', safe: true } as const;
+    on(a.drawer);
+    for (let i = 0; i < 20; i++) trained(practice as never, 4 * i, i);
+    await a.go();
+    on(b.drawer);
+    trained(practice as never, 1, 0);
+    await b.go();
+    expect(account.profile.builds).toMatchObject([{ name: 'Đỏ', attempts: 21, best: 76, parries: 19 }]);
+    // Saved anew under its name it begins again, for both.
+    on(a.drawer);
+    await a.go();
+    saveNamed('Đỏ', { formation: 'peacock', blade: 'crush', bond: undefined });
+    await a.go();
+    await b.go();
+    for (const { drawer } of [a, b]) {
+      on(drawer);
+      expect(library()).toMatchObject([{ name: 'Đỏ', attempts: 0, best: 0, parries: 0 }]);
+    }
+  });
+  it('delete only the one build, though the list on the screen is older', async () => {
+    const { account, a, b } = await two(red);
+    on(a.drawer);
+    const [shown] = library();
+    on(b.drawer);
+    for (const name of ['Hai', 'Ba']) saveNamed(name, { formation: 'peacock', blade: 'slash', bond: undefined });
+    await b.go();
+    await a.go();
+    remove(shown);
+    await a.go();
+    expect(account.profile.builds.map((it) => it.name)).toEqual(['Ba', 'Hai']);
+  });
+  it('leave the places of the school as they are, also when two hold the same', async () => {
+    const twice = red.school.presets[0].build;
+    const { account, a, b } = await two(red);
+    on(a.drawer);
+    writeSchool({ ...readSchool()!, presets: [twice, starter(), twice] });
+    await a.go();
+    await a.go();
+    expect(readSchool()!.presets).toEqual([twice, starter(), twice]);
+    // He changes one of the two, and the other device gets it beside the first.
+    const other = { ...twice, charm: 'coal' as const };
+    writeSchool({ ...readSchool()!, presets: [other, starter(), twice] });
+    await a.go();
+    expect(readSchool()!.presets).toEqual([other, starter(), twice]);
+    await b.go();
+    expect(readSchool()!.presets).toEqual([other, twice, starter()]);
+    expect(account.profile.school.presets.map((it) => it.build)).toEqual(expect.arrayContaining([other, twice]));
+  });
   it('do not bring back what was taken back', async () => {
     const { account, a, b } = await two(red);
     const before = account.profile;
@@ -498,6 +548,32 @@ describe('several accounts on one browser', () => {
     expect(holds(one.profile, mine)).toEqual([]);
     expect(one.profile.duels).toEqual({});
   });
+  it('keep what one of them had no room for until its owner is back', async () => {
+    const [one, other] = [new Account(), new Account()];
+    one.write(some({ builds: Array.from({ length: KEPT.builds }, (_, i) => build('Bộ ' + i)) }));
+    other.write(blue);
+    const it = open();
+    const waiting = () => (it.state as TowerState & { state: 'kept' }).waiting?.builds.map((b) => b.name);
+    signIn(one);
+    await it.link.sync();
+    saveNamed('Riêng', { formation: 'peacock', blade: 'slash', bond: undefined });
+    await it.link.sync();
+    expect(waiting()).toEqual(['Riêng']);
+    signIn(other);
+    await it.link.sync();
+    expect([waiting(), library().map((b) => b.name)]).toEqual([undefined, ['Đỏ']]);
+    expect(other.profile.builds).toEqual(blue.builds);
+    signIn(one);
+    for (let i = 0; i < 2; i++) {
+      await it.link.sync();
+      expect(waiting()).toEqual(['Riêng']);
+    }
+    // Another device makes room.
+    one.write({ ...one.profile, builds: one.profile.builds.slice(0, 3) });
+    await it.link.sync();
+    expect(one.profile.builds.map((b) => b.name)).toContain('Riêng');
+    expect(waiting()).toBeUndefined();
+  });
   it('are asked when a new one could take it along', async () => {
     signIn().write(red);
     const it = open();
@@ -530,6 +606,56 @@ it('keeps all the builds in the account until he has said which ones stay', asyn
   expect(account.profile.builds.map((b) => b.name).sort()).toEqual([...profile.builds.slice(0, 5).map((b) => b.name), 'Khác'].sort());
   expect(gather()!.builds).toHaveLength(6);
   expect((it.state as TowerState & { state: 'kept' }).crowded).toBeNull();
+});
+
+it('goes on with everything else when the account has no room for one more build', async () => {
+  const account = signIn();
+  account.write(some({ builds: Array.from({ length: KEPT.builds - 1 }, (_, i) => build('Bộ ' + i)) }));
+  const it = open();
+  played(some({ builds: [build('Riêng')] }));
+  await it.link.sync();
+  await it.link.confirm();
+  expect(account.profile.builds).toHaveLength(KEPT.builds);
+  saveNamed('Thêm', { formation: 'peacock', blade: 'slash', bond: undefined });
+  played(join(gather()!, some({ record: run(30) })));
+  const own = library().map((b) => b.name);
+  await it.link.sync();
+  // The record is safe, the build stays here, and he hears of it.
+  expect(account.profile.record).toEqual(run(30));
+  expect(account.profile.builds).toHaveLength(KEPT.builds);
+  expect(library().map((b) => b.name)).toEqual(own);
+  const kept = () => it.state as TowerState & { state: 'kept' };
+  expect(kept()).toMatchObject({ state: 'kept', waiting: { builds: [{ name: 'Thêm' }], presets: [] }, crowded: { builds: { length: KEPT.builds + 1 } } });
+  // The same after the page was opened anew. And nothing is sent that has been turned down before.
+  line.asked = [];
+  const again = open();
+  await again.link.sync();
+  expect(line.asked).toEqual(['look']);
+  expect(again.state).toEqual(it.state);
+  const all = kept().crowded!.builds;
+  const stay = all.filter((b) => ['Thêm', 'Riêng', 'Bộ 3'].includes(b.name));
+  await again.link.choose({ builds: stay, presets: [] });
+  expect(account.profile.builds).toEqual(stay);
+  expect(gather()!.builds).toEqual(stay);
+  expect(again.state).toMatchObject({ state: 'kept', crowded: null, waiting: null });
+});
+
+it('starts another import for another account when the answer of the first was lost', async () => {
+  played(red);
+  const [one, other] = [signIn(), new Account()];
+  one.write(blue);
+  const it = open();
+  await it.link.sync();
+  line.cut = { at: line.asked.length + 2, heard: true };
+  await it.link.confirm();
+  const [{ id }] = one.imports;
+  line.cut = null;
+  signIn(other).write(blue);
+  await it.link.sync();
+  await it.link.confirm();
+  expect(other.imports).toHaveLength(1);
+  expect(other.imports[0].id).not.toBe(id);
+  expect(holds(other.profile, red)).toEqual([]);
 });
 
 it('takes nothing back before the account has heard of what was reached since', async () => {

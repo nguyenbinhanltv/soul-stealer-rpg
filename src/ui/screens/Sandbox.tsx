@@ -76,7 +76,7 @@ export function Sandbox({ game, open, touch }: MenuScreenProps<GameCommands>) {
               <Button onClick={() => { const plan = readPlan(); set({ ...setup, ...plan }); notify(plan.blade ? 'Build ready' : 'No saved build'); }}>Load build</Button>
             </div>
             <p role="status">{message}</p>
-            <Loadouts setup={setup} set={set}/>
+            <Loadouts game={game} setup={setup} set={set}/>
           </section>
           {school && <School game={game} biome={setup.biome} />}
           <section className="settings__part">

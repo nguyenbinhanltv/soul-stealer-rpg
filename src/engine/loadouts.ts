@@ -1,10 +1,10 @@
 import { BONDS, FORMATIONS } from '../game/config';
+import { markOf, type NamedBuild } from '../tower/profile';
 import type { Practice } from './practice';
 
 export const LIBRARY = 'hon-kiem.loadouts.v1';
 type Spec = Pick<Practice,'formation'|'blade'|'bond'>;
-/** `called`: what it was called before two of the same name came together (src/tower/profile.ts). */
-export type Build = Spec & {name:string; called?:string; attempts:number; best:number; parries:number};
+export type Build = NamedBuild;
 export function validBuild(b: Build) {
   return b && typeof b.name === 'string' && b.name.length <= 28 && b.name.trim().length > 0 &&
     ['standard','crush','slash','pierce'].includes(b.blade) && typeof b.formation === 'string' &&
@@ -24,6 +24,12 @@ export function saveNamed(label:string, spec:Spec) {
   const name = label.trim().slice(0,28);
   const kept = library().filter(row => row.name !== name);
   put([{ name, blade:spec.blade, bond:spec.bond, formation:spec.formation ?? 'peacock', best:0, parries:0, attempts:0 }, ...kept]);
+}
+/** The list that he sees may be older than the one that is kept: another tab or another device has written since. So only
+ * this one goes. The name alone would not do, because a build can get a number when it comes together with another. */
+export function remove(build:Build) {
+  const gone = markOf(build);
+  put(library().filter(row => markOf(row) !== gone));
 }
 export function trained(spec: Practice, kills:number, parries:number) {
   const all = library();
