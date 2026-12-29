@@ -6,6 +6,8 @@ import { launch } from './world-browser.mjs';
 import { until } from './world-fixture.mjs';
 import { startProvider } from './world-provider.mjs';
 import { shortServer } from './world-short.mjs';
+import { checkWallets } from './world-audit.mjs';
+import { judge, readMatches } from './world-matches.mjs';
 
 const serverBundle = await shortServer('world-ranked'),
   provider = await startProvider();
@@ -214,6 +216,13 @@ try {
   assert.equal((await matches()).length, 1);
   await a.press(a.w.results);
   await a.shot2('record');
+
+  // --- What an operator reads afterwards ------------------------------------------------------------------------------
+  const books = await checkWallets(f.db.connection);
+  assert.deepEqual([books.unbalanced, books.wrongReceipts], [false, 0]);
+  const said = judge(await readMatches(f.db.connection));
+  assert.deepEqual([said.duels.matches, said.duels.medianSeconds], [1, 'chưa đủ số liệu']);
+  console.log(JSON.stringify({ books, duels: said.duels }));
 } catch (e) {
   if (last) console.log(last.name, last.messages.slice(-5), JSON.stringify(last.arena)?.slice(0, 600));
   if (last) await last.shot('ranked-error').catch(() => {});

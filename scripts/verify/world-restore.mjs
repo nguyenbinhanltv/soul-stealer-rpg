@@ -58,6 +58,8 @@ const parts = ['code', 'access', 'device', 'ended', 'ousted'];
 const accounts = ['world_identity', 'world_account', ...parts.map((k) => 'world_account_' + k)];
 /** What it has of the Tower, which the released version may not know at all. */
 const towers = ['world_tower', 'world_tower_link', 'world_tower_run', 'world_tower_import', 'world_settings'];
+/** Playing for a place in the arena, which it may not know either. */
+const ranks = ['world_rank', 'world_rank_match', 'world_rank_term'];
 const since = (start) => Math.round(performance.now() - start);
 const summary = {};
 let source, copy, server;
@@ -110,8 +112,38 @@ async function seed(path) {
   await until(() => actor.hero.journey.wallet.coins === 48, 'listing not committed');
   actor.ws.close();
   await stop();
-  if (!path) await seedTowers(sql, player.id);
+  if (!path) {
+    await seedTowers(sql, player.id);
+    await seedRanks(sql, player.id);
+  }
   return player;
+}
+/** The second term runs, and the first one has left a title. One match has counted and brought ash, and one was left before it
+ * began. */
+async function seedRanks(sql, fighter) {
+  await sql(`insert into world_rank_term(number,begins,ends) values
+    (1,now()-interval '60 days',now()-interval '4 days'),(2,now()-interval '3 days',now()+interval '53 days')`);
+  await sql(
+    `insert into world_rank(fighter,term,board,rating,played,won,drawn)
+     select $1,term,board,rating,played,played/2,1 from (values (1,'all',1214,9),(1,'sword',1190,9),(2,'all',1032,1),(2,'sword',1032,1)) v(term,board,rating,played)`,
+    [fighter],
+  );
+  await sql(
+    `insert into world_rank_match(match,fighter,account,opponent,opposed,term,calling,why,rating_before,rating_after,left_it,at)
+     select gen_random_uuid(),$1,a.id,gen_random_uuid(),null,2,'sword',why,1000,rated,why is not null,now()-interval '2 days'
+     from world_account a,(values (null,1032),('unfought',1000)) v(why,rated) where a.fighter=$1`,
+    [fighter],
+  );
+  await sql(
+    `insert into world_receipt(character_id,source,command,message,revision,xp,ash)
+     select id,'arena/'||(select match from world_rank_match where why is null),'ranked','Võ Đài · +20 tro',(hero->>'version')::int+1,(hero->>'xp')::int,(hero->>'ash')::int+20
+     from world_character where id=$1`,
+    [fighter],
+  );
+  await sql(
+    "update world_character set hero=hero||jsonb_build_object('ash',(hero->>'ash')::int+20,'version',(hero->>'version')::int+1) where id=$1",
+    [fighter],
+  );
 }
 /** One account with a fighter and one without. Each has a Tower, an import to take back, a player of the board and settings,
  * and a run of the first one has brought its ash. */
@@ -221,7 +253,7 @@ async function forward({ commit, main }) {
     const waiting = still(await snapshot(copy.connection));
     assert.deepEqual(towers.filter((k) => k in waiting), []);
     const versions = waiting.world_migration.map((row) => JSON.parse(row).version);
-    assert(!versions.includes(7) && versions.includes(8));
+    assert(!versions.includes(7) && versions.includes(8) && versions.includes(9));
     same(sinceThen(waiting, was), was, own);
     summary.waits = true;
   }
@@ -301,7 +333,7 @@ try {
     guest.ws.close();
     await stop();
     const opened = await snapshot(copy.connection);
-    for (const k of ['world_receipt', 'world_hall_log', ...accounts, ...towers])
+    for (const k of ['world_receipt', 'world_hall_log', ...accounts, ...towers, ...ranks])
       assert.deepEqual(opened[k], before[k], 'Changed rows in ' + k + ' with ' + features);
     assert.deepEqual(await checkWallets(copy.connection), audit);
     summary.reopened.push(features || 'none');
@@ -310,7 +342,10 @@ try {
   server = await serve(copy, { features: 'all,account,tower' });
   const next = await server.connect(player);
   const after = await snapshot(copy.connection);
-  for (const k of [...accounts, ...towers]) assert.deepEqual(after[k], before[k], 'Changed rows in ' + k);
+  for (const k of [...accounts, ...towers, ...ranks]) assert.deepEqual(after[k], before[k], 'Changed rows in ' + k);
+  // Where they stand is read from what came back, and both limits still know of the matches.
+  const place = await (await fetch(server.api + '/world/ranks?board=all&page=mine', { headers: { Cookie: player.cookie } })).json();
+  assert.deepEqual([place.term, place.total, place.you.place, place.you.rating], [2, 1, 1, 1032]);
   assert.equal(next.hero.journey.wallet.coins, 48);
   assert.equal(next.hero.journey.heritage.keeps.length, 2);
   assert.equal(next.hero.journey.school.best[0], 400);
