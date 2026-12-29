@@ -206,9 +206,10 @@ it('strikes again sooner in a higher grade', () => {
       warned = new Map<string, number>();
     play(grade, first(grade, (p) => p.turn === 'seals'), 1, ({ zone: z }) => {
       for (const m of z.mobs.values()) {
-        // The tick after its blow, and not after one that was stopped by a flying blade.
+        // The tick after its blow, and not after one that was stopped by a flying blade or with its stance.
         if (!m.warn && warned.get(m.id) === z.t - 1) pauses.add(m.next - z.t);
         if (m.warn) warned.set(m.id, m.warn);
+        else if (warned.get(m.id)! > z.t) warned.delete(m.id);
       }
       return z.t > 40 * HZ;
     });

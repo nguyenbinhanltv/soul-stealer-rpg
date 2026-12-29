@@ -32,7 +32,7 @@ it('is drawn with that clip', () => {
     ]),
   );
   const cuts = ['slash_1 slash_1', 'slash_2 slash_2', 'slash_3 slash_3', 'slash_3n thrust', 'slash_3w whirl', 'dash dash'];
-  expect(own).toEqual({ sword: [...cuts, 'cast cast'], fist: [...cuts, 'rush rush'], seal: [...cuts, 'inscribe inscribe'] });
+  expect(own).toEqual({ sword: [...cuts, 'cast cast', 'thrust thrust', 'wheel cast', 'myriad myriad', 'issen issen'], fist: [...cuts, 'rush rush'], seal: [...cuts, 'inscribe inscribe'] });
   // While his own model is on its way he looks like the ronin, who has neither of these two.
   const ronin = (calling, anim) => clipOf({ calling, anim }, has('ronin'));
   expect([ronin('fist', 'rush'), ronin('seal', 'inscribe')]).toEqual(['thrust', 'cast']);

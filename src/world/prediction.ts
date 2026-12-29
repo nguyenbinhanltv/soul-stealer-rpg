@@ -157,8 +157,9 @@ export class LocalMotion {
   /** One of the two skills that carry a swordsman. */
   private carried(skill: keyof typeof ways, metres: number, now: number) {
     const { from, to } = ways[skill];
-    this.dashStart = now + secondsOf(from - 1) * 1000;
-    this.dashEnd = now + secondsOf(to) * 1000;
+    // Between two frames, so that the first and the last one count however the pictures fall.
+    this.dashStart = now + secondsOf(from - 0.5) * 1000;
+    this.dashEnd = now + secondsOf(to + 0.5) * 1000;
     this.pace = pace(skill, metres) * HZ;
   }
   /** Whom a skill goes to, if anybody is within its reach. */
@@ -283,7 +284,7 @@ export class LocalMotion {
       return { ...pose, anim: 'rush' };
     }
     if (now < this.dashEnd && leads(pose.anim)) {
-      if (now > this.dashStart)
+      if (now >= this.dashStart)
         move(this.position, Math.sin(pose.face), Math.cos(pose.face), this.pace * dt, f.area, f.winter, f.iceOpen);
     } else if (pose.anim !== 'dash') {
       // Whoever is about to strike in a match walks as slowly here as on the server.
