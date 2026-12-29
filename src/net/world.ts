@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { VERSION, unpack, type Frame, type Input, type Intent, type Pose, type Reply } from '../world/protocol';
 import { type Hero } from '../world/build';
 import { decodeFrame } from '../world/wire';
@@ -91,7 +92,7 @@ export class WorldLink {
           op: 'blocked',
           message:
             e.reason === 'Account moved'
-              ? 'Tài khoản này vừa được chuyển sang nơi khác. Vào lại để xem cách lấy lại.'
+              ? t('account.gameMoved')
               : 'Phiên trên thiết bị này đã kết thúc.',
         });
         return;

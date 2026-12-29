@@ -9,7 +9,7 @@ import { greeting } from '../world/voice';
 import { VERSION } from '../world/protocol';
 import { eraseDays } from '../world/rules';
 import { AccountCodes } from './AccountCodes';
-import { accountText as text } from './accountText';
+import { moment, moved, settling, undo } from './accountText';
 import { Button, KeyHint } from './parts/Button';
 import { useKeyboardInset } from './hooks';
 import { type Control, ControlList } from './parts/ControlList';
@@ -140,6 +140,19 @@ export default function WorldEntry({
   /** Codes that nobody has said to have kept. A phone has room for one text about an account: while it can still be moved,
    * that one counts them in, and with a fighter they are in the journal. */
   const unkept = held?.until || account?.name ? undefined : held?.waiting;
+  /** What became of the account, for whoever has it now or has lost it. */
+  const fate =
+    !account || pending || renewing
+      ? ''
+      : held?.until
+        ? settling(t, provider, held)
+        : unkept
+          ? ''
+          : held?.due
+            ? t('account.due')
+            : account.moved && !restore
+              ? moved(t, provider, account.moved)
+              : '';
   const newcomer: Newcomer | undefined =
     account?.callings?.length && !account.name && !restore && !renewing && (!pending || (signing && !opening))
       ? { callings: account.callings, invite: account.invite, confirm: signing }
@@ -184,11 +197,11 @@ export default function WorldEntry({
       else if (data.url) location.assign(data.url);
       else if (data.codes && data.set) show({ codes: data.codes, set: data.set, into: false });
       else {
-        if (action === 'void') say(text.voided);
+        if (action === 'void') say(t('account.voided'));
         read();
       }
     } catch {
-      say(action === 'codes' ? text.failed : action === 'void' ? text.unsaved : 'Chưa thể đăng nhập. Vui lòng thử lại.');
+      say(action === 'codes' ? t('account.failed') : action === 'void' ? t('account.unsaved') : 'Chưa thể đăng nhập. Vui lòng thử lại.');
     } finally {
       setBusy(false);
     }
@@ -207,7 +220,7 @@ export default function WorldEntry({
       stayed(data.error ?? '');
     } catch {
       leaveLandscape();
-      say(text.unsaved);
+      say(t('account.unsaved'));
     } finally {
       setBusy(false);
     }
@@ -230,7 +243,7 @@ export default function WorldEntry({
     const fields = Object.fromEntries(new FormData(e.currentTarget));
     // One that belongs to an account, typed where only the code of a guest works.
     if (act === 'restore' && held !== undefined && String(fields.code).replace(/[\s-]/g, '').length === 20)
-      return say(text.wrongDoor(provider));
+      return say(t('account.wrongDoor', { provider }));
     // Only somebody who goes on into the world turns the phone.
     const stay = act === 'erase' || act === 'keep' || act === 'recover' || opening || !!pending?.undo;
     if (!stay) void enterLandscape();
@@ -256,22 +269,25 @@ export default function WorldEntry({
       // The proof has run out in the meantime, so nothing is deleted yet and the owner signs in again.
       if (data.url) return location.assign(data.url);
       endTry();
-      if (pending?.undo) return stayed(text.recovered());
-      if (act === 'recover') return stayed(text.recovered(data.account?.codes));
+      if (pending?.undo) return stayed(t('account.recovered'));
+      if (act === 'recover') {
+        const n = data.account?.codes;
+        return stayed(n === undefined ? t('account.recovered') : t('account.recoveredLeft', { n }));
+      }
       if (act === 'keep') return stayed('Đã giữ lại ' + data.name + '.');
       // Somebody who has just signed in and has no codes gets them now, when nobody asks for the provider again.
       if (act === 'confirm' && data.account?.codes === 0 && !data.account.until) {
         const { codes, set } = (await askSession({ action: 'codes' }).catch(() => undefined))?.data ?? {};
         // Whoever goes on without them has to know that there are none.
-        if (!codes || !set) return stayed(text.failed);
+        if (!codes || !set) return stayed(t('account.failed'));
         show({ codes, set, into: !stay && !data.leaving });
         return setBusy(false);
       }
-      if (stay || data.leaving) return stayed(data.out ? text.closed : '');
+      if (stay || data.leaving) return stayed(data.out ? t('account.closed') : '');
     } catch {
       if (controller.signal.aborted) return;
       // The code may be spent already, and then the account just chosen opens the door by itself.
-      if (act === 'recover') return stayed(text.unanswered);
+      if (act === 'recover') return stayed(t('account.unanswered'));
       leaveLandscape();
       say(
         restore && !account.name
@@ -290,16 +306,16 @@ export default function WorldEntry({
       <Menu className="title world-entry world-entry--own" labelledBy="title-name" open>
         <div className="title__start world-entry__codes">
           <h1 id="title-name" className="display" lang="vi">
-            {text.listTitle}
+            {t('account.listTitle')}
           </h1>
-          <p>{text.listWhy(provider)}</p>
+          <p>{t('account.listWhy', { provider })}</p>
           <AccountCodes codes={shown.codes} />
           <Button primary disabled={busy} onClick={() => void saved(shown)}>
-            {text.saved}
+            {t('account.saved')}
           </Button>
         </div>
         <p className="world-entry__note" role="status">
-          {message || text.listOnce}
+          {message || t('account.listOnce')}
         </p>
       </Menu>
     );
@@ -341,27 +357,27 @@ export default function WorldEntry({
               {account?.invite && <input aria-label="Mã mời" placeholder="Mã mời" name="invite" type="password" required />}
             </div>
           ))}
-        {account && !pending && !renewing && (held?.until || (held?.due && !unkept) || (account.moved && !restore)) && (
+        {fate && (
           <div className="world-entry__identity">
-            <p>{held?.until ? text.settling(provider, held) : held ? text.due : text.moved(provider, account.moved!)}</p>
+            <p>{fate}</p>
           </div>
         )}
         {unkept && !pending && !renewing && (
           <div className="world-entry__identity">
-            <p>{text.waiting(unkept)}</p>
+            <p>{t('account.waiting', { made: moment(t, unkept) })}</p>
             <Button disabled={busy} onClick={() => void accountAction('void')}>
-              {text.void}
+              {t('account.void')}
             </Button>
           </div>
         )}
         {renewing && (
           <div className="world-entry__identity">
-            <p>{text.renewWarning(held?.codes ?? 0)}</p>
+            <p>{t('account.renewWarning', { n: held?.codes ?? 0 })}</p>
           </div>
         )}
         {pending && (!opening || pending.undo) && (
           <div className="world-entry__identity">
-            {pending.undo && <p>{text.undo(provider, pending.undo)}</p>}
+            {pending.undo && <p>{undo(t, provider, pending.undo)}</p>}
             {pending.current && (
               <p>
                 {pending.erase ? provider : 'Khách'} · {summary(pending.current)}
@@ -371,10 +387,10 @@ export default function WorldEntry({
               (account.name ? (
                 <p>Trong {eraseDays} ngày, vào lại là giữ được. Sau đó không lấy lại được nữa.</p>
               ) : (
-                <p>{text.closeWarning}</p>
+                <p>{t('account.closeWarning')}</p>
               ))}
-            {pending.codes && <p>{held?.codes ? text.renewWarning(held.codes) : text.makeWarning}</p>}
-            {pending.recover && <p>{text.lostWarning(provider)}</p>}
+            {pending.codes && <p>{held?.codes ? t('account.renewWarning', { n: held.codes }) : t('account.makeWarning')}</p>}
+            {pending.recover && <p>{t('account.lostWarning', { provider })}</p>}
             {pending.target && (
               <p>
                 {provider} · {summary(pending.target)}
@@ -391,18 +407,18 @@ export default function WorldEntry({
               ? 'Đang vào…'
               : {
                   choose: 'Chọn lớp',
-                  erase: account?.name ? 'Xóa ' + account.name : text.close,
-                  codes: held?.codes ? text.renew : text.make,
-                  recover: text.recover,
+                  erase: account?.name ? 'Xóa ' + account.name : t('account.close'),
+                  codes: held?.codes ? t('account.renew') : t('account.make'),
+                  recover: t('account.recover'),
                   keep: 'Giữ lại ' + account?.name,
                   confirm: pending?.undo
-                    ? text.recover
+                    ? t('account.recover')
                     : pending?.target
                       ? v('Chọn kiếm sĩ này')
                       : account?.name
                         ? 'Xác nhận liên kết'
                         : opening
-                          ? text.open
+                          ? t('account.open')
                           : 'Tạo và liên kết',
                   continue: 'Tiếp tục',
                   restore: 'Khôi phục',
@@ -433,7 +449,7 @@ export default function WorldEntry({
                 else void accountAction('codes');
               }}
             >
-              {renewing ? text.later : held.codes ? text.renew : text.make}
+              {renewing ? t('account.later') : held.codes ? t('account.renew') : t('account.make')}
             </Button>
           )
         ) : (
@@ -442,15 +458,15 @@ export default function WorldEntry({
               {pending?.erase
                 ? account?.name
                   ? v('Giữ kiếm sĩ')
-                  : text.stay
+                  : t('account.stay')
                 : pending?.codes
-                  ? text.later
+                  ? t('account.later')
                   : pending
                     ? 'Hủy đăng nhập'
                     : account?.name
                       ? 'Đổi tài khoản'
                       : other === 'recover'
-                        ? text.lost(provider)
+                        ? t('account.lost', { provider })
                         : 'Đăng nhập · ' + provider}
             </Button>
           )
@@ -473,7 +489,7 @@ export default function WorldEntry({
               : account?.name
                 ? v('Kiếm sĩ') + ' · ' + account.name
                 : held
-                  ? text.bare(provider)
+                  ? t('account.bare', { provider })
                   : account
                   ? restore
                     ? 'Dùng mã sẽ kết thúc phiên cũ.'
@@ -498,16 +514,16 @@ export default function WorldEntry({
             className="world-restore"
             onClick={() => void accountAction(account.name ? 'codes' : 'logout')}
           >
-            {account.name ? text.make : text.logout}
+            {account.name ? t('account.make') : t('account.logout')}
           </button>
         )}
         {held && !pending && !renewing && !account.name && !held.until && (
           <>
             <button type="button" disabled={busy} className="world-restore" onClick={() => void accountAction('recover')}>
-              {text.recoverOld}
+              {t('account.recoverOld')}
             </button>
             <button type="button" disabled={busy} className="world-restore" onClick={() => void accountAction('erase')}>
-              {text.close}
+              {t('account.close')}
             </button>
           </>
         )}

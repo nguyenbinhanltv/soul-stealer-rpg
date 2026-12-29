@@ -1,16 +1,17 @@
 import { useState } from 'react';
-import { accountText as text } from './accountText';
+import { useT } from '../i18n/useT';
 import { Button } from './parts/Button';
 
 /** A new set of recovery codes. Nobody can show them again, not even the server. */
 export function AccountCodes({ codes }: { codes: string[] }) {
-  const [said, say] = useState('');
+  const t = useT('world');
+  const [said, say] = useState<'copied' | 'copyByHand'>();
   async function copy() {
     try {
       await navigator.clipboard.writeText(codes.join('\n'));
-      say(text.copied);
+      say('copied');
     } catch {
-      say(text.copyByHand);
+      say('copyByHand');
     }
   }
   return (
@@ -20,8 +21,8 @@ export function AccountCodes({ codes }: { codes: string[] }) {
           <li key={code}>{code}</li>
         ))}
       </ol>
-      <Button onClick={() => void copy()}>{said === text.copied ? said : text.copy}</Button>
-      {said && said !== text.copied && <p role="alert">{said}</p>}
+      <Button onClick={() => void copy()}>{t(said === 'copied' ? 'account.copied' : 'account.copy')}</Button>
+      {said === 'copyByHand' && <p role="alert">{t('account.copyByHand')}</p>}
     </>
   );
 }

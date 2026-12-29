@@ -663,7 +663,7 @@
   padding: 0;
   padding-inline-end: max(0px, 100% - 50ch - 30px);
   list-style: none;
-  font: 500 14px/1.7 ui-monospace, Consolas, monospace;
+  font: 500 var(--type-3)/1.7 ui-monospace, Consolas, monospace;
   color: var(--text);
   user-select: text;
   -webkit-user-select: text;
@@ -673,7 +673,7 @@
   grid-template-columns: repeat(auto-fill, 24ch);
   column-gap: 14px;
   padding-inline-end: 0;
-  font-size: 13px;
+  font-size: var(--type-2);
 }
 .world-entry__codes {
   overflow-y: auto;
@@ -685,12 +685,12 @@
   max-width: 100%;
 }
 .world-entry__codes h1 {
-  font-size: clamp(24px, 3vw, 34px);
+  font-size: var(--type-7);
 }
 .world-entry .world-entry__codes > p {
   /* As wide as two codes beside each other. */
   padding-inline-end: max(0px, 100% - 580px);
-  font: 400 14px/1.55 var(--body);
+  font: 400 var(--type-3)/1.55 var(--body);
   color: var(--text-soft);
 }
 .world-entry:has(.world-entry__codes)::before {
@@ -717,17 +717,34 @@
   margin-inline-start: 0;
 }
 /* Upright, what is said about an account reaches up into the scene, so the dark goes along. */
-@media (max-width: 620px) and (min-height: 440px) {
+@media (--upright) {
   .world-entry--own:has(.world-entry__identity)::before {
     background:
       linear-gradient(rgb(var(--ink) / 0.72), rgb(var(--ink) / 0.6) 14%, rgb(var(--ink) / 0.26) 27%, transparent 38%),
       linear-gradient(0deg, rgb(var(--ink) / 0.86), rgb(var(--ink) / 0.76) 48%, rgb(var(--ink) / 0.4) 60%, transparent 74%);
   }
 }
+/* The smallest phones have room for what is said and what is typed only with the name of the game in one line. */
+@media (--side-tight), (--upright-tight) {
+  .world-entry--own:has(.world-entry__identity) .title__name span {
+    display: inline;
+  }
+}
+/* The controls are not shown here, and without the gap beside them all the buttons fit in one row. */
+@media (--side-tight) {
+  .world-entry--own:has(.world-entry__identity) {
+    column-gap: 0;
+  }
+}
+@media (--upright-tight) {
+  .world-entry--own:has(.world-entry__identity) .title__name span {
+    font-size: 0.56em;
+  }
+}
 /* Typed off a sheet of paper and compared with it, so all of it shows, in letters that no other one looks like. */
 .world-entry--own input[name='code'][type='text'] {
   width: min(27ch, 100%);
-  font: 500 16px ui-monospace, Consolas, monospace;
+  font: 500 var(--type-4) ui-monospace, Consolas, monospace;
 }
 .world-entry--own input[name='code'][type='text']::placeholder {
   font-family: var(--body);

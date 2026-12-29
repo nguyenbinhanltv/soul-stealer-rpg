@@ -8,8 +8,9 @@ import { finished } from '../world/deeds';
 import { eraseDays } from '../world/rules';
 import type { Frame } from '../world/protocol';
 import { progressHint } from '../world/route';
+import { useT } from '../i18n/useT';
 import { AccountCodes } from './AccountCodes';
-import { accountText as text } from './accountText';
+import { moment, settling } from './accountText';
 import type { CodeSet, Held } from '../net/account';
 import { Button } from './parts/Button';
 import { Choice } from './parts/Choice';
@@ -59,6 +60,7 @@ export function WorldJournal({
   first: { hero: Hero; at: number } | null;
   shortPlan?: boolean;
 }) {
+  const t = useT('world');
   const v = voiceOf(hero),
     rank = profile(hero),
     start = first && profile(first.hero)?.title;
@@ -152,7 +154,7 @@ export function WorldJournal({
       copiedToClipboard(false);
       refresh((i) => i + 1);
     } catch {
-      warn(value === 'saved' ? text.unsaved : 'Mất kết nối. Mở lại mục này để kiểm tra trạng thái mã.');
+      warn(value === 'saved' ? t('account.unsaved') : 'Mất kết nối. Mở lại mục này để kiểm tra trạng thái mã.');
     } finally {
       ask('');
       wait(false);
@@ -171,48 +173,48 @@ export function WorldJournal({
   const keepsake = held && (
     <>
       <h3 className="display" ref={codes && list}>
-        {text.listTitle}
+        {t('account.listTitle')}
       </h3>
       {codes ? (
         <>
-          <p className="settings__label">{text.listOnce}</p>
+          <p className="settings__label">{t('account.listOnce')}</p>
           <AccountCodes codes={codes.codes} />
           <Button primary disabled={busy} onClick={() => void action('saved', undefined, codes.set)}>
-            {text.kept}
+            {t('account.kept')}
           </Button>
-          <p>{text.listWhy(place)}</p>
+          <p>{t('account.listWhy', { provider: place })}</p>
         </>
       ) : (
         <>
           <p>
             {held.codes
-              ? text.left(held.codes, new Date(held.made ?? 0).toLocaleDateString('vi-VN'))
+              ? t('account.left', { n: held.codes, day: new Date(held.made ?? 0) })
               : held.due
-                ? text.due
-                : text.none}{' '}
-            {text.why(place)}
+                ? t('account.due')
+                : t('account.none')}{' '}
+            {t('account.why', { provider: place })}
           </p>
           {held.waiting && (
             <>
-              <p>{text.waiting(held.waiting)}</p>
+              <p>{t('account.waiting', { made: moment(t, held.waiting) })}</p>
               <Button disabled={busy} onClick={() => void action('void')}>
-                {text.void}
+                {t('account.void')}
               </Button>
             </>
           )}
           {held.until ? (
-            <p>{text.settling(place, held)}</p>
+            <p>{settling(t, place, held)}</p>
           ) : confirm === 'codes' ? (
-            <Confirm label={text.again} busy={busy} onConfirm={() => void action('codes')} onCancel={() => ask('')}>
+            <Confirm label={t('account.again')} busy={busy} onConfirm={() => void action('codes')} onCancel={() => ask('')}>
               <p>
-                {held.codes ? text.renewWarning(held.codes) + ' ' : ''}
-                {text.leave}
+                {held.codes ? t('account.renewWarning', { n: held.codes }) + ' ' : ''}
+                {t('account.leave')}
               </p>
             </Confirm>
           ) : (
             journal?.provider && (
               <Button disabled={busy} onClick={() => ask('codes')}>
-                {held.codes ? text.renew : text.make}
+                {held.codes ? t('account.renew') : t('account.make')}
               </Button>
             )
           )}
@@ -224,7 +226,7 @@ export function WorldJournal({
     <>
       <h3 className="display">{v('Xóa kiếm sĩ')}</h3>
       {held?.until ? (
-        <p>{text.eraseLater(held.until)}</p>
+        <p>{t('account.eraseLater', { until: moment(t, held.until) })}</p>
       ) : confirm === 'erase' ? (
         <Confirm
           label={journal?.devices ? 'Đăng nhập để xóa' : 'Xóa ' + hero.name}

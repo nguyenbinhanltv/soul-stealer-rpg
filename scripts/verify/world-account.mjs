@@ -57,6 +57,8 @@ try {
     return p.page.locator('.world-codes li').allTextContents();
   };
   const says = (words) => p.page.getByText(words).first().waitFor();
+  /** The page before the world says this on every device whose game was ended by a move. */
+  const cutOff = /vừa đổi chủ nên phiên này đã kết thúc/;
   /** What the operator runs beside the world, as the guide has it. */
   const operator = (...args) =>
     execFileSync(process.execPath, ['artifacts/world/main.mjs', ...args], {
@@ -65,6 +67,7 @@ try {
     }).trim();
   /** As if the account had changed hands that much earlier. */
   const earlier = async (days) => {
+    await db.connection.query("UPDATE world_account_ousted SET ousted_at=ousted_at-$1*interval '1 day'", [days]);
     await db.connection.query("UPDATE world_account SET moved=moved-$1*interval '1 day'", [days]);
     await db.connection.query("UPDATE world_identity SET created=created-$1*interval '1 day'", [days]);
   };
@@ -133,8 +136,8 @@ try {
 
   // Now a fighter, and with them the invitation.
   await button('Chọn lớp').tap();
-  await p.page.getByRole('button', { name: /^Kiếm tu/ }).tap();
-  await button('Làm Kiếm tu').tap();
+  await p.page.getByRole('button', { name: /^Kiếm Sĩ/ }).tap();
+  await button('Làm Kiếm Sĩ').tap();
   await p.page.locator('input[name=name]').fill('Miên');
   await p.page.locator('input[name=invite]').fill('sai');
   await p.page.locator('form .button--primary').tap();
@@ -247,7 +250,7 @@ try {
 
   // The owner was in the world meanwhile. The page says what happened, and signing in as before undoes it.
   p = old;
-  await says(/vừa được chuyển sang nơi khác/);
+  await says(cutOff);
   await p.shot('account-put-out');
   await button('Vào lại').tap();
   await says(/có người dùng mã khôi phục để chuyển tài khoản này/);
@@ -279,7 +282,8 @@ try {
   await button('Vào lại').tap();
   // The other side reads what happened, and what to tell the operator.
   const [{ ref }] = (await db.connection.query('SELECT left(id::text,8) AS ref FROM world_account')).rows;
-  await says(new RegExp('đã được trả cho chủ trước và mọi mã khôi phục đã bị hủy.+báo người vận hành số ' + ref.toUpperCase()));
+  const lost = new RegExp('đã sang tay người khác và mã khôi phục của bạn không còn dùng được.+báo ngay người vận hành số ' + ref.toUpperCase());
+  await says(lost);
   await look('beaten');
   await button('Dùng mã khôi phục').tap();
   provider.sub = 'brook';
@@ -293,25 +297,42 @@ try {
   // Had it been the owner who lost out, the operator hands the account over, beside the running world.
   const log = operator('--account', ref.toUpperCase());
   assert.match(log, /  recover\n(.*\n)*.*  undo\n/);
-  assert.match(log, /0 codes, closed until \S+\ncan be handed over to [0-9a-f]{8}, put out \S+$/);
+  const [, signs] = /0 codes, closed until \S+\ncan be handed over to ([0-9a-f]{8}), put out \S+$/.exec(log);
   // The other side is playing. Nothing tells the running world, and it ends that game all the same.
-  assert.equal(await old.page.getByText(/vừa được chuyển sang nơi khác/).count(), 0);
+  assert.equal(await old.page.getByText(cutOff).count(), 0);
   const from = performance.now();
-  assert.match(operator('--hand-over', ref), /^handed over.+ends within 10 seconds$/);
-  await old.page.getByText(/vừa được chuyển sang nơi khác/).waitFor({ timeout: 15000 });
+  const done = operator('--hand-over', ref, signs);
+  assert.match(done, new RegExp('^handed over to ' + signs + '.+\n.+ends within 10 seconds$'));
+  const [, beaten] = /([0-9a-f]{8}) had it until now/.exec(done);
+  await old.page.getByText(cutOff).waitFor({ timeout: 15000 });
   console.log('An open game ended', Math.round(performance.now() - from), 'ms after the order');
   await old.shot('account-handed-over');
+  // Whoever has it now is not asked to report anything, and an order given twice does nothing.
+  assert.throws(() => operator('--hand-over', ref, signs), /nobody with this number/);
+  await p.page.reload();
+  await says(/Tài khoản đã về lại với bạn lúc .+ Hãy đăng nhập lại/);
+  await look('back');
   await button('Đăng nhập · Làng Trúc').tap();
   await button('Chọn nhân vật này').tap();
   await p.page.locator('.rank__name').waitFor();
   await until(() => p.hero?.name === 'Miên', 'not handed over');
   await p.context.close();
-  // The owner is told at once, and the same order brings a mistake back.
+  // The owner is told at once. Signed in, there is an empty account, which still says the number.
   p = old;
   await p.page.goto(f.origin + '/?world');
-  await says(new RegExp('đã được trả cho chủ trước.+' + ref.toUpperCase()));
-  assert.match(operator('--hand-over', ref), /^handed over/);
+  await says(lost);
   provider.sub = 'river';
+  await button('Đăng nhập · Làng Trúc').tap();
+  await button('Đăng nhập').tap();
+  await shownCodes();
+  await button('Đã lưu, tiếp tục').tap();
+  await p.page.getByText('Làng Trúc · Chưa có nhân vật').waitFor();
+  await says(lost);
+  await look('bare-beaten');
+  // The other number brings a mistake back.
+  assert.match(operator('--hand-over', ref, beaten), /^handed over/);
+  await p.page.reload();
+  await says(/Tài khoản đã về lại với bạn/);
   await button('Đăng nhập · Làng Trúc').tap();
   await button('Chọn nhân vật này').tap();
   await p.page.locator('.rank__name').waitFor();
