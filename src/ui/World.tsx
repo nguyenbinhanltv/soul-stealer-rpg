@@ -53,6 +53,7 @@ import { WorldArena } from './WorldArena';
 import { clock, nameIn, whole } from './WorldBout';
 import { remaining, useArms } from './WorldRivals';
 import { WorldGate } from './WorldGate';
+import { inRift, RiftStrip } from './WorldRift';
 import { forPin, Forge, gateText, localActions, MapPanel, Party, type Team } from './WorldPanels';
 import { forms as lessons } from '../world/teaching';
 import { callingOf } from '../world/callings';
@@ -574,6 +575,8 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
   const contributing = frame?.areaPreview && gate && frame.gate.phase === 'fight' && distance(self, places.gate) <= 22;
   const foes = frame && self ? targets(actors, frame, self, focusId.current) : [];
   const guardian = foes[0];
+  /** The bar of a rift, unless something greater stands there. */
+  const rift = !run && !duel && !trying && !frame?.practice && guardian?.kind !== 'warden' && inRift(frame?.rift) && !(gate && ['calling', 'fight'].includes(frame.gate.phase)) ? frame.rift : undefined;
   useLayoutEffect(() => {
     focusId.current = guardian?.id;
   }, [guardian?.id]);
@@ -1135,7 +1138,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
                   </div>
                 </>
               )}
-              {!trying && guardian && !gate && !(apart && duel) && (
+              {!trying && guardian && !gate && !rift && !(apart && duel) && (
                 <LordBar
                   short={!run && !duel && guardian.kind !== 'warden'}
                   foes={foes.map((a) => ({
@@ -1164,10 +1167,11 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
                   {byWarden && announcement}
                 </LordBar>
               )}
-              {frame.areaPreview && frame.area === 'shore' && (!guardian || gate) && !run && !duel && !practice && !trying && (
+              {rift && <RiftStrip rift={rift} hero={hero} />}
+              {frame.areaPreview && !rift && frame.area === 'shore' && (!guardian || gate) && !run && !duel && !practice && !trying && (
                 <WorldGate gate={frame.gate} self={self} v={v} unit={martial ? 'tu vi' : 'XP'} breaker={current(hero).pair.includes('crush')} />
               )}
-              {gate && !frame.areaPreview && (
+              {gate && !rift && !frame.areaPreview && (
                 <section className="boss hub-gate">
                   <h2 className="boss__name display">Quỷ Môn</h2>
                   {frame.gate.phase === 'fight' && (

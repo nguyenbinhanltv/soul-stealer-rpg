@@ -6,6 +6,7 @@ import type { Frame, Pose, Reply, Signal } from '../world/protocol';
 import type { Area } from '../world/build';
 import { present } from '../world/hub';
 import { Strokes, type IconName } from './parts/icons';
+import { RiftMark } from './WorldRift';
 
 type Props = {
   frame: Frame;
@@ -171,6 +172,7 @@ export function Atlas({ frame: f, self, actors, goal, team, ping, job = [], sele
           <path d="M-3 3H3M-2 3V-2L0 -4L2 -2V3M-2 0H2" strokeWidth="1.1" />
         </g>
       ))}
+      {!hunt && <RiftMark rift={f.rift} area={f.area} />}
       {shown.map(([id, b]) => {
         const [x, y, anchor] = labels[id];
         return (

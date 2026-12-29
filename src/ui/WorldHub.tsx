@@ -11,6 +11,7 @@ import { craftsmen, type Calling } from '../world/callings';
 import { profile, xpText } from '../world/progression';
 import { HZ, type Frame, type Pose, type Signal } from '../world/protocol';
 import { dashIn } from '../world/moves';
+import { edge, placeOf } from '../world/rift';
 import type { Slot } from '../slots';
 import { distance, marks, trails, type Point } from '../world/shore';
 import { restOf, type Reason } from '../world/skills';
@@ -193,6 +194,8 @@ export function Compass({ frame: f, self, actors, team, ping, dest }: Group & { 
   // A hunt goes over the same ground as the shore and the lake.
   const away = (f.run && f.run.kind !== 'hunt') || f.duel || f.practice;
   const pin = !away && dest && distance(self, dest) > 2 ? bearing(self, dest) : null;
+  const crack = !away && !f.run && f.rift?.left ? placeOf(f.area, f.rift.camp) : null,
+    rift = crack && distance(self, crack) > edge ? bearing(self, crack) : null;
   // Whoever calls stands outside, or has left their body there.
   const call = !away && !f.run && ping?.area === f.area ? bearing(self, ping) : null;
   return (
@@ -216,6 +219,16 @@ export function Compass({ frame: f, self, actors, team, ping, dest }: Group & { 
           );
         })}
       </g>
+      {rift && (
+        <path
+          transform={`translate(${rift.x} ${rift.z})`}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.3"
+          strokeLinejoin="round"
+          d="M-.8 -3.6L1 -.8 -1 .6 .8 3.6M-3.4 -1.6A3.8 3.8 0 0 0 -3.4 1.6M3.4 -1.6A3.8 3.8 0 0 1 3.4 1.6"
+        />
+      )}
       {call && (
         <circle cx={call.x} cy={call.z} r="3.1" stroke="rgb(var(--companion))" strokeWidth="1.2" fill="rgb(var(--iron-1))" />
       )}
