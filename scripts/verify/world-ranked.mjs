@@ -16,11 +16,11 @@ const f = await launch({ features: 'all,account', serverBundle, provider: provid
 const words = {
   vi: {
     arena: 'Võ Đài', tower: 'Tháp Vô Hạn', records: 'Ghi chép', board: 'Bảng hạng', kind: 'Đấu hạng', seek: 'Tìm trận đấu hạng', searching: /Đang tìm trận đấu hạng/,
-    title: 'Khe Suối', fist: 'Võ phu', mine: /Xem hạng của tôi/, rated: 'Điểm hạng', leave: 'Hủy trận', locked: /Tìm lại được sau/, results: 'Kết quả', found: 'Trận đấu hạng. Tự bắt đầu, không cần bấm.',
+    title: 'Khe Suối', fist: 'Võ phu', mine: /Xem hạng của tôi/, before: 'Hạng 26 đến 50', rated: 'Điểm hạng', leave: 'Hủy trận', locked: /Tìm lại được sau/, results: 'Kết quả', found: 'Trận đấu hạng. Tự bắt đầu, không cần bấm.',
   },
   en: {
     arena: 'Arena', tower: 'Infinite Tower', records: 'Records', board: 'Board', kind: 'Ranked', seek: 'Find a ranked match', searching: /Searching for a ranked match/,
-    title: 'Brook', fist: 'Brawler', mine: /Show my place/, rated: 'Rating', leave: 'Call it off', locked: /You can search again in/, results: 'Results', found: 'Ranked match. It begins by itself.',
+    title: 'Brook', fist: 'Brawler', mine: /Show my place/, before: 'Places 26 to 50', rated: 'Rating', leave: 'Call it off', locked: /You can search again in/, results: 'Results', found: 'Ranked match. It begins by itself.',
   },
 };
 const small = { width: 844, height: 390, touch: true };
@@ -38,6 +38,11 @@ const faults = (selector) => {
     if (e.matches('button, h2, h3, p, small, td, th, li') && (r.left < -2 || r.right > innerWidth + 2)) out.push('outside: ' + e.textContent.slice(0, 40));
   }
   return out;
+};
+const inSight = (selector) => {
+  const e = document.querySelector(selector),
+    { x, y, width, height } = e?.getBoundingClientRect() ?? {};
+  return !!e && e.contains(document.elementFromPoint(x + width / 4, y + height / 2));
 };
 const fits = async (p, selector) => assert.deepEqual(await p.page.evaluate(faults, selector), [], selector + ' for ' + p.name);
 
@@ -147,7 +152,11 @@ try {
     await p.both('board', '.world-panel');
     await p.press(p.w.mine);
     await p.page.locator('.ranks__table tbody [data-you]').waitFor();
+    await until(() => p.page.evaluate(inSight, '.ranks__table tbody [data-you] th'), 'the own line in sight');
     await p.shot2('board-mine');
+    await p.press(p.w.before);
+    await until(() => p.page.evaluate(inSight, '.ranks__table tbody tr:first-child th'), 'the beginning of the page before');
+    assert.equal(await p.page.locator('.ranks__table tbody .ranks__place').first().innerText(), '26');
     await p.press(p.w.fist);
     await until(async () => (await p.page.locator('.ranks__table tbody tr').count()) < 25, 'the board of a class');
     await p.shot2('board-class');
@@ -212,6 +221,9 @@ try {
   await opens(a);
   await a.sees(a.w.locked);
   assert.ok(await a.button(a.w.seek).isDisabled());
+  const rest = () => a.page.getByText(a.w.locked).innerText(),
+    first = await rest();
+  await until(async () => (await rest()) !== first, 'the wait that runs down', 5000);
   await a.shot2('locked');
   assert.equal((await matches()).length, 1);
   await a.press(a.w.results);

@@ -99,7 +99,8 @@ describe.skipIf(!url)('the Tower on the account', () => {
     });
     await lodge(async (_t, _pg, store, reopen) => {
       expect([store().accounts, store().tower]).toEqual([true, true]);
-      const every = store().flags;
+      // Playing for a place hangs on accounts as well.
+      const every = store().flags.filter((f) => f !== 'ranked');
       await reopen('all');
       expect([store().accounts, store().tower, store().flags]).toEqual([false, false, every]);
       // It hangs on accounts, so without them there is none.

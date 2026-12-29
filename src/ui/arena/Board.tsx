@@ -41,8 +41,7 @@ function Line({ line, mode, apart }: { line: BoardLine; mode: ModeId; apart?: ()
 
 export function Lines({ board, mode, busy, to }: { board: RankBoard; mode: ModeId; busy: boolean; to: (page: Page) => void }) {
   const t = useT(mode),
-    { rows, you, total } = board,
-    table = useRef<HTMLTableElement>(null);
+    { rows, you, total } = board;
   if (!rows.length) return <p className="ranks__note">{t('ranked.empty')}</p>;
   const [first, last] = [rows[0].place, rows[rows.length - 1].place],
     page = Math.floor((first - 1) / boardPage);
@@ -50,7 +49,7 @@ export function Lines({ board, mode, busy, to }: { board: RankBoard; mode: ModeI
   const range = (from: number) => t('ranked.before', { from, to: Math.min(total, from + boardPage - 1) });
   return (
     <>
-      <table ref={table} className="ranks__table" aria-busy={busy}>
+      <table className="ranks__table" aria-busy={busy}>
         <thead>
           <tr>
             <th scope="col">{t('board.place')}</th>
@@ -99,7 +98,9 @@ export function ArenaBoard({ mode }: { mode: ModeId }) {
   const t = useT(mode);
   const [asked, ask] = useState<{ board: BoardId; page: Page }>({ board: 'all', page: 0 }),
     [board, show] = useState<RankBoard>(),
-    [state, turn] = useState<'loading' | 'here' | 'failed'>('loading');
+    [state, turn] = useState<'loading' | 'here' | 'failed'>('loading'),
+    lines = useRef<HTMLElement>(null),
+    turned = useRef<Page>(undefined);
   useEffect(() => {
     const leaving = new AbortController();
     turn('loading');
@@ -113,6 +114,17 @@ export function ArenaBoard({ mode }: { mode: ModeId }) {
     );
     return () => leaving.abort();
   }, [asked]);
+  // The buttons stand under the lines, and another page would come up at its end.
+  useEffect(() => {
+    if (turned.current === undefined || !board) return;
+    const own = turned.current === 'mine' && lines.current?.querySelector('tbody [data-you]');
+    (own || lines.current?.querySelector('table'))?.scrollIntoView({ block: own ? 'center' : 'start' });
+    turned.current = undefined;
+  }, [board]);
+  const to = (page: Page) => {
+    turned.current = page;
+    ask({ board: asked.board, page });
+  };
   const names: Record<BoardId, string> = {
     all: t('ranked.all'),
     sword: t('glossary.sword'),
@@ -122,16 +134,19 @@ export function ArenaBoard({ mode }: { mode: ModeId }) {
   // A line of one board says nothing about another one, so it does not stay while that one is on its way.
   const shown = board?.board === asked.board ? board : undefined;
   return (
-    <section className="ranks">
+    <section className="ranks" ref={lines}>
       <Choice<BoardId>
         label={t('arena.board')}
         className="choice--words"
         options={boards.map((value) => ({ value, name: names[value], content: names[value] }))}
         value={asked.board}
-        onChange={(next) => ask({ board: next, page: 0 })}
+        onChange={(next) => {
+          turned.current = undefined;
+          ask({ board: next, page: 0 });
+        }}
       />
       {shown && <Term board={shown} mode={mode} />}
-      {shown && <Lines board={shown} mode={mode} busy={state === 'loading'} to={(page) => ask({ board: asked.board, page })} />}
+      {shown && <Lines board={shown} mode={mode} busy={state === 'loading'} to={to} />}
       {state === 'failed' ? (
         <div className="ranks__note" role="alert">
           <p>{t('board.away')}</p>

@@ -167,6 +167,7 @@ it('is told about every place of the game that changes ash', () => {
     'src/world/runs.ts': 1,
     'src/world/workshop.ts': 5,
     'server/world/guilds.ts': 1,
+    'server/world/store.ts': 1,
     'server/world/tower.ts': 1,
   });
 });
