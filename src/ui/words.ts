@@ -4,7 +4,7 @@ import type { Hero } from '../world/build';
 import { callingOf } from '../world/callings';
 import { enabled } from '../world/journey';
 import { RuleError } from '../world/rules';
-import { listed, textOf, type Saying, type Word } from '../world/say';
+import { listed, readSaid, textOf, type Saying, type Word } from '../world/say';
 import { voiceOf } from '../world/voice';
 
 /** Reads out what the rules and the server have to say, in the language of the page and in the words of the class of whoever
@@ -22,6 +22,9 @@ export function reader(tell: Say, hero: Hero | undefined): (said: Word) => strin
   const voice = voiceOf(hero);
   return (said) => (typeof said === 'string' ? voice(said) : listed(said).map(line).join(' · '));
 }
+/** What is kept or sent with its data and, for pages from before the codes, as a sentence. The data may come from a release
+ * that knows more lines than this page. */
+export const kept = (message: string, said: unknown): Word => readSaid(said) ?? message;
 export const useWords = (hero: Hero | undefined) => reader(useT('world'), hero);
 /** For plain code, which is asked anew each time. */
 export const wordsNow = (hero: Hero | undefined) => reader(speakers[languageOf('world')], hero);

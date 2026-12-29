@@ -68,6 +68,8 @@ export type GuildListing = {
   greet?: number;
 };
 export type Exhibit = Peer & { what: string };
+/** The day in front of a line in the book of a guild. The result of a war stands there without one. */
+export const dayOf = (line: string) => /^\d{4}-\d\d-\d\d · /.exec(line)?.[0] ?? '';
 export type Guild = {
   id: string;
   name: string;

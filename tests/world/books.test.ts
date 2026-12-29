@@ -22,7 +22,7 @@ import { goods, type Good } from '../../src/world/market';
 import { deposits, stock, syncBench, techniques } from '../../src/world/workshop';
 import { marks, places } from '../../src/world/shore';
 import { isolated } from './isolated';
-import { type Said, type Word, say, textOf } from '../../src/world/say';
+import { type Said, type Word, detailOf, say, textOf } from '../../src/world/say';
 
 const kinds: Kind[] = [...goods, 'stone', 'piece'];
 const forge = { ...places.forge, area: 'shore' as const };
@@ -50,11 +50,14 @@ function both(h: Hero, source: string, command: string, act: () => Said) {
   const old = structuredClone(h),
     was = stockOf(h),
     ash = h.ash,
-    message = textOf(act()),
+    note = act(),
+    message = textOf(note),
     now = stockOf(h);
   const change = Object.fromEntries(kinds.filter((k) => now[k] !== was[k]).map((k) => [k, now[k] - was[k]]));
   const want = flow(source, command, message, 'me', old.journey?.bench);
   expect(want, command + ' · ' + message).toEqual({ goods: change, ash: h.ash - ash });
+  // Its data tells the same without a word of the sentence.
+  expect(flow(source, command, '', 'me', old.journey?.bench, false, detailOf(note)), command).toEqual(want);
   return want;
 }
 

@@ -42,7 +42,7 @@ import { covers } from '../../src/world/runs';
 import { constrain, distance, offset, origin, toward, type Point } from '../../src/world/shore';
 import { stock } from '../../src/world/workshop';
 import { isolated } from './isolated';
-import { textOf } from '../../src/world/say';
+import { detailOf, textOf } from '../../src/world/say';
 import { spoken } from './spoken';
 
 // The server draws this number, and the same hands need the same ticks for it.
@@ -369,8 +369,9 @@ it('pays each stage into the record, and the rare materials of the high grades m
                 .filter((k) => now[k]!.bound !== (old.goods[k]?.bound ?? 0))
                 .map((k) => [k, now[k]!.bound - (old.goods[k]?.bound ?? 0)]),
             );
-          // The second book tells the same from the text alone.
-          expect(flow('trail/h/' + stage, 'won', textOf(message), 'me')).toEqual({ goods: change, ash: h.ash - old.ash });
+          // The second book tells the same from the text alone, and from the data alone.
+          for (const told of [flow('trail/h/' + stage, 'won', textOf(message), 'me'), flow('trail/h/' + stage, 'won', '', 'me', undefined, false, detailOf(message))])
+            expect(told).toEqual({ goods: change, ash: h.ash - old.ash });
           expect(Object.keys(change).length > 0).toBe(stage === lordStage);
         }
       }

@@ -5,7 +5,7 @@ import { eraseDays, requireRule } from '../../src/world/rules';
 import { readSaid, textOf, thing } from '../../src/world/say';
 import { digest, secret, settling, unsettled } from './accounts';
 import { keepTold, toldOf } from './guilds';
-import type { Guild } from '../../src/world/community';
+import { dayOf as dayIn, type Guild } from '../../src/world/community';
 import type { HallData } from './hall';
 import { initial } from './store';
 
@@ -102,7 +102,7 @@ export function forgetLines(guilds: Pick<Guild, 'id' | 'name' | 'log' | 'told'>[
       told = toldOf(g);
     g.log = g.log.map((l, i) => {
       const said = told[i];
-      if (said) return forget(said, id) ? (/^\d{4}-\d\d-\d\d · /.exec(l)?.[0] ?? '') + textOf(said) : l;
+      if (said) return forget(said, id) ? dayIn(l) + textOf(said) : l;
       return (mine && inside.get(l)) || invited.get(l) || l;
     });
     if (g.told) keepTold(g, told);
