@@ -32,7 +32,8 @@ export type Entry =
   | { state: 'sending' }
   /** The board is playing the run again. */
   | { state: 'checking' }
-  | { state: 'placed'; standing: Standing }
+  /** `run` is its ticket. */
+  | { state: 'placed'; run: string; standing: Standing }
   /** `again`: it may work if tried once more. */
   | { state: 'refused'; reason: Refusal; again: boolean };
 
@@ -297,7 +298,9 @@ export class Ladder {
     this.hud.set({ playerName: name });
     tell({ state: 'sending' });
     try {
-      tell({ state: 'placed', standing: await this.handIn(await attempt.evidence, name, () => tell({ state: 'checking' })) });
+      const evidence = await attempt.evidence;
+      const standing = await this.handIn(evidence, name, () => tell({ state: 'checking' }));
+      tell({ state: 'placed', run: evidence.run, standing });
     } catch (error) {
       const reason = reasonOf(error);
       tell({ state: 'refused', reason, again: reason === 'down' || reason === 'busy' || reason === 'name' });

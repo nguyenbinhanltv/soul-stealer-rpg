@@ -8,6 +8,7 @@ import { KeyList } from '../src/ui/parts/KeyList';
 import { Fallen } from '../src/ui/screens/Fallen';
 import { Menu } from '../src/ui/screens/Menu';
 import { TowerHub } from '../src/ui/screens/TowerHub';
+import { blankProfile } from '../src/tower/profile';
 import { hud, INITIAL_HUD, useHud, type GameCommands, type HudState } from '../src/ui/store';
 import type { TowerPage } from '../src/ui/towerPages';
 import { stage } from './world/stage';
@@ -16,7 +17,9 @@ beforeAll(async () => void (await load('en')));
 beforeEach(() => hud.set(INITIAL_HUD));
 afterEach(() => vi.unstubAllGlobals());
 
-const game = new Proxy({}, { get: () => () => {} }) as GameCommands;
+/** Nobody is signed in, and nothing here asks for a server. */
+const tower = { guest: null, unasked: false, asked() {}, soon() {}, sync: async () => {} };
+const game = new Proxy({}, { get: (_, name) => (name === 'tower' ? tower : () => {}) }) as GameCommands;
 
 /** A run that has something of everything. */
 const RICH: Partial<HudState> = {
@@ -66,9 +69,16 @@ describe('the pages over a fight that stands still', () => {
     for (const name of ['Settings', 'Paint this moment', 'Restart', 'Sandbox', 'Back to the lobby']) expect(rows().some((row) => row.startsWith(name)), name).toBe(true);
     await to({ duel: 'dragon' });
     expect(rows().some((row) => row.startsWith('Back to the book'))).toBe(true);
+    // How his saves stand to an account is there as well, once there is one.
+    const saves = () => rows().find((row) => row.startsWith('Tower progress'));
+    expect(saves()).toBeUndefined();
+    await to({ tower: { state: 'away' } });
+    expect(saves()).toContain('Nothing is lost');
     // Over the lobby there is no run to end.
     await to({ screen: 'title', duel: null });
     expect(rows().some((row) => /^(Restart|Paint|Back)/.test(row))).toBe(false);
+    expect(saves()).toBeDefined();
+    await to({ tower: { state: 'off' } });
     await page.leave();
   });
 
@@ -79,7 +89,7 @@ describe('the pages over a fight that stands still', () => {
     };
     Object.assign(flags, { languages: true });
     await inLanguage(language);
-    const all: TowerPage[] = ['character', 'arts', 'map', 'records', 'menu', 'settings', 'practice'];
+    const all: TowerPage[] = ['character', 'arts', 'map', 'records', 'menu', 'settings', 'practice', 'saves'];
     for (const screen of ['title', 'paused', 'dead'] as const)
       for (const name of all) {
         const page = await stage(() => h(Pages));
@@ -230,6 +240,18 @@ describe('the words of the pages', () => {
     // In English it is what the name means, as ever.
     const page = await end();
     expect(page.text()).toMatch(/Felled byPaper umbrellaHurt most byDrowned husk, 63%/);
+    await page.leave();
+  });
+
+  it('say where the best times of the rushes are: here, or on the account', async () => {
+    const practice = (tower: HudState['tower']) => async () => open('practice', { tower });
+    const [off, kept] = [{ state: 'off' }, { state: 'kept', profile: blankProfile(), crowded: null, waiting: null, imports: [] }] as HudState['tower'][];
+    expect(await inVietnamese(practice(off))).toMatch(/dấu vẹn toàn lưu trên máy này\..*Thời gian lưu trên máy này\./s);
+    const there = await inVietnamese(practice(kept));
+    expect(there).toMatch(/dấu vẹn toàn lưu trên tài khoản\..*Thời gian tốt nhất lưu trên tài khoản\./s);
+    expect(there).not.toContain('trên máy này.');
+    const page = await practice(kept)();
+    expect(page.text()).not.toMatch(/stay on this device|Local time/);
     await page.leave();
   });
 

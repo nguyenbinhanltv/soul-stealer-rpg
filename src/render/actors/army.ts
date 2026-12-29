@@ -9,6 +9,7 @@ import { ARENA, ARMY } from '../../game/config';
 import { placeOf } from '../../game/army';
 import { turnBetween } from '../../game/math';
 import type { ArmyState, GameEvent } from '../../game/types';
+import { AIR_GLSL } from '../air';
 import type { FrameInfo, RenderContext, SceneSystem } from '../contracts';
 import { DEAD_COLOR, HOSTILE_COLOR } from '../palette';
 import { stylize } from '../stylized';
@@ -70,11 +71,23 @@ transformed += normal * step(0.9, aGlow) * 0.034 * max(0.0, aWho.z - 0.6);
 #ifdef ARMY_FLAG
 {
   float fOut = position.x;
-  float fBeat = uTime * 3.4 + aWho.y * 2.7;
-  transformed.z += fOut * (0.20 * sin(position.x * 4.6 - fBeat) + 0.09 * sin(position.x * 8.3 + position.y * 3.0 - fBeat * 1.7));
-  transformed.y += fOut * 0.05 * sin(position.x * 3.1 - fBeat * 0.8);
+  float fBeat = FLUTTERS * 3.4 + aWho.y * 2.7;
+  float fBlown = fOut * BLOWN;
+  transformed.z += fBlown * (0.20 * sin(position.x * 4.6 - fBeat) + 0.09 * sin(position.x * 8.3 + position.y * 3.0 - fBeat * 1.7));
+  transformed.y += fBlown * 0.05 * sin(position.x * 3.1 - fBeat * 0.8);
 }
 #endif
+`;
+
+/** What the flags flutter by: a clock and a force. With a wind of its own the scenery gives them both, see air.ts. */
+const PLAIN_WIND = /* glsl */ `
+#define FLUTTERS uTime
+#define BLOWN 1.0
+`;
+const OPEN_WIND = /* glsl */ `
+${AIR_GLSL}
+#define FLUTTERS uAirTime
+#define BLOWN (0.45 + 1.1 * bendAt((modelMatrix * instanceMatrix[3]).xz, 0.0))
 `;
 
 const FRAGMENT_PARS = /* glsl */ `
@@ -149,7 +162,7 @@ export function createArmy(ctx: RenderContext): SceneSystem {
     // `detail` brings the noise along, which the mist is made of.
     return extendShader(stylize(base, env, { rim: 0.9, detail: 0.35 }), flag ? 'armyFlag' : 'army', (shader) => {
       Object.assign(shader.uniforms, { uMoon: { value: DEAD_COLOR }, uEyes: eyes });
-      addAfter(shader, 'vertexShader', '#include <common>', VERTEX_PARS);
+      addAfter(shader, 'vertexShader', '#include <common>', flag ? VERTEX_PARS + (env.air ? OPEN_WIND : PLAIN_WIND) : VERTEX_PARS);
       addAfter(shader, 'vertexShader', '#include <begin_vertex>', VERTEX);
       addAfter(shader, 'fragmentShader', '#include <common>', FRAGMENT_PARS);
       addAfter(shader, 'fragmentShader', '#include <clipping_planes_fragment>', FRAGMENT_MIST);

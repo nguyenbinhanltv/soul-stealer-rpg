@@ -14,6 +14,7 @@ import { BONDS, ENEMIES, FORMATIONS } from '../../src/game/config';
 import { blankProfile, join, KEPT, readProfile, type TowerProfile } from '../../src/tower/profile';
 import { ashFor, DAILY_ASH } from '../../src/tower/rewards';
 import { SHARED } from '../../src/tower/settings';
+import { strength } from '../../src/world/build';
 import { VERSION } from '../../src/world/protocol';
 import { eraseDays } from '../../src/world/rules';
 import { receiptKeys } from '../receiptKeys';
@@ -111,6 +112,30 @@ describe.skipIf(!url)('the Tower on the account', () => {
       await guest.post({ ...fighter });
       expect((await guest.tower()).status).toBe(401);
       expect((await guest.tower({ action: 'save', version: 0, profile: red })).status).toBe(401);
+    });
+  }, 60_000);
+
+  it('says in the session what the fighter has on them, and only where the Tower is kept', async () => {
+    const worn = { weapon: { model: 'reed', level: 0 }, charm: { model: 'cord', level: 0 } };
+    await tower(async (t, pg, store) => {
+      const { owner } = await household(t, pg);
+      const { id } = (await store().lookup(owner.token))!;
+      await store().command(id, randomUUID(), 'seed', 0, (h) => {
+        h.ash = 77;
+        h.journey!.wallet!.coins = 5;
+        return '';
+      });
+      const { fighter: told } = await owner.read();
+      const hero = await heroOf(store(), owner);
+      expect(told).toMatchObject({ name: 'Miên', carried: { ...worn, ash: 77, coins: 5, might: strength(hero).total } });
+      const newcomer = t.browser();
+      await newcomer.signIn('lake');
+      expect((await newcomer.read()).fighter).toBeUndefined();
+    });
+    await lodge(async (t, pg) => {
+      const { owner } = await household(t, pg);
+      expect((await owner.read()).fighter).toMatchObject({ name: 'Miên' });
+      expect((await owner.read()).fighter).not.toHaveProperty('carried');
     });
   }, 60_000);
 

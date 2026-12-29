@@ -772,7 +772,7 @@ export class WorldView {
     haze.color.copy(palette.fog);
     haze.density = arena ? AIR : palette.fogDensity * Math.min(1, HAZE_DISTANCE / this.camera.position.distanceTo(this.eye));
     haze.mist = season!.mist;
-    season!.uniforms.uFine.value = this.context.quality.level === 'low' ? 0 : 1;
+    season!.drawAt(this.context.quality.level);
   }
   draw(link: WorldLink, dt: number, input: Point, goal: string) {
     if (this.w !== this.host.clientWidth || this.h !== this.host.clientHeight) this.resize();
@@ -811,6 +811,7 @@ export class WorldView {
         ? 'winter'
         : seasonAt(p.x, p.z, env.biome);
     if (env.biome !== season && !env.turning) env.setBiome(season, p.x, p.z, true);
+    if (env.air) env.air.still = this.calm.matches;
     // Nobody walks into the arena, so its night is there at once.
     env.update(arena && env.turning ? 60 : dt);
     this.weather.update();

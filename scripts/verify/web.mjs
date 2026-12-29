@@ -14,6 +14,7 @@
 //   pnpm verify:web --software           for machines without a graphics card: a small window, low quality, more patience, no verdict on speed
 //   pnpm verify:web --patience 4         waits four times as long for everything, on a machine that is busy with something else
 //   pnpm verify:web --out <dir>          where screenshots and report.json go
+//   pnpm verify:web --try scenery        turns switches of src/flags.ts on for every page, with commas between several
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -23,7 +24,7 @@ import { preview } from 'vite';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const { values } = parseArgs({
-  options: { url: { type: 'string' }, out: { type: 'string' }, part: { type: 'string' }, against: { type: 'string' }, software: { type: 'boolean' }, patience: { type: 'string' }, width: { type: 'string' }, height: { type: 'string' }, dpr: { type: 'string' }, quality: { type: 'string' } },
+  options: { url: { type: 'string' }, out: { type: 'string' }, part: { type: 'string' }, against: { type: 'string' }, software: { type: 'boolean' }, patience: { type: 'string' }, width: { type: 'string' }, height: { type: 'string' }, dpr: { type: 'string' }, quality: { type: 'string' }, try: { type: 'string', default: '' } },
 });
 if (values.quality !== undefined && !['low', 'medium', 'high'].includes(values.quality)) throw Error('Expected --quality low, medium or high');
 if (values.software && values.quality && values.quality !== 'low') throw Error('--software requires low quality');
@@ -72,8 +73,14 @@ const spot = (page, x, y) => {
   return [(x / 1600) * width, (y / 900) * height];
 };
 
+/** The address of the game with switches of `src/flags.ts` turned on: those of `--try`, and more that a part needs. */
+const address = (url, more = '') => {
+  const tried = [values.try, more].filter(Boolean).join();
+  return new URL(tried ? `?automation&try=${tried}` : '?automation', url).href;
+};
+
 /** Opens the game on a page of its own, up to the title screen, with helpers to wait for, stop and photograph what happens. */
-/** `phone`: width and height of one that is touched, instead of a window. `tried`: switches of `src/flags.ts` to turn on. */
+/** `phone`: width and height of one that is touched, instead of a window. `tried`: switches to turn on besides those of `--try`. */
 async function open({ from = browser, url = base, dpr = Number(values.dpr ?? 1), phone = null, tried = '' } = {}) {
   const page = await from.newPage({
     viewport: { width: phone?.[0] ?? Number(values.width ?? VIEWPORT[0]), height: phone?.[1] ?? Number(values.height ?? VIEWPORT[1]) },
@@ -195,7 +202,7 @@ async function open({ from = browser, url = base, dpr = Number(values.dpr ?? 1),
     localStorage.setItem('hon-kiem.settings', JSON.stringify({ version: 1, chosen: { quality, adaptive: false } }));
   }, values.quality);
   const loadStart = Date.now();
-  await page.goto(new URL(tried ? `?automation&try=${tried}` : '?automation', url).href, { waitUntil: 'load' });
+  await page.goto(address(url, tried), { waitUntil: 'load' });
   if (values.software) {
     // Before the first picture is drawn: the high quality would take minutes.
     await page.waitForFunction(() => window.__HON_KIEM__);
@@ -1579,7 +1586,8 @@ async function playSummer(game) {
     page.evaluate(() => {
       const seen = {};
       window.__HON_KIEM__.app.scene.traverse((mesh) => {
-        if (/^(foliage_|lotus_bloom|motes)/.test(mesh.name)) seen[mesh.name] = mesh.visible ? mesh.count : 0;
+        // With the scenery all that grows in one season is one mesh, `garden_summer`, which has no count.
+        if (/^(foliage_|lotus_bloom|garden_|motes)/.test(mesh.name)) seen[mesh.name] = mesh.visible ? (mesh.count ?? 1) : 0;
       });
       return seen;
     });
@@ -1594,7 +1602,7 @@ async function playSummer(game) {
   });
   await page.waitForTimeout(2600);
   await shoot('summer');
-  check('willows hang over the pond, lotuses open and fireflies rise', summer.foliage_summer_a > 0 && summer.foliage_spring_a === 0 && summer.lotus_bloom > 0 && summer.motes > 150, JSON.stringify(summer));
+  check('willows hang over the pond, lotuses open and fireflies rise', summer.foliage_summer_a > 0 && summer.foliage_spring_a === 0 && (summer.lotus_bloom ?? summer.garden_summer) > 0 && summer.motes > 150, JSON.stringify(summer));
 
   // --- Thanh Trúc Trận --------------------------------------------------------------------------
   await page.evaluate(() => {
@@ -5913,7 +5921,7 @@ async function playLate(game) {
     await opened;
     await route.continue();
   });
-  await slow.goto(new URL('?automation', base).href);
+  await slow.goto(address(base));
   const wait = (test) => slow.waitForFunction(test, undefined, { polling: 100 });
   await wait(() => window.__HON_KIEM__?.hud.get().screen === 'title');
   check('the title stands without those who are met later', await slow.evaluate(() => !window.__HON_KIEM__.app.complete));
