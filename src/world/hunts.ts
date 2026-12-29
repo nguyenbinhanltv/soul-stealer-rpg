@@ -192,7 +192,7 @@ export function refusal(h: Hero, grade: Grade) {
 const pay: { xp: number[]; ash: number[] }[] = [
   { xp: [4, 5, 4, 5, 17], ash: [1, 1, 1, 1, 4] },
   { xp: [5, 6, 4, 6, 21], ash: [1, 1, 1, 1, 5] },
-  { xp: [6, 7, 5, 6, 25], ash: [1, 1, 1, 2, 5] },
+  { xp: [6, 7, 5, 6, 24], ash: [1, 1, 1, 2, 5] },
 ];
 export const spoils = (grade: Grade, stage: number) => ({ xp: pay[grade].xp[stage], ash: pay[grade].ash[stage] });
 export const whole = (grade: Grade) => ({

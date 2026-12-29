@@ -105,7 +105,7 @@ async function hunt(players, tag, stop = () => false) {
   }
   await Promise.all(players.map(free));
 }
-const ended = (p) => until(() => p.messages.some((m) => / 5\/5|Giữ phần/.test(m)), 'the last word');
+const ended = (p) => until(() => p.messages.some((m) => / 5\/5|Giữ phần|^(Cả đội đã gục|Hết giờ)$/.test(m)), 'the last word');
 /** A stranger looks for company, and the two of them go together. */
 async function together(a) {
   const b = await enter('Đông', { calling: 'fist', xp: 900 }, { touch: true, width: 844, height: 390 });

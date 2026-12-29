@@ -1,7 +1,8 @@
 /** Play whole hunts with the live rules, in every grade with each calling, alone and in a party of two and four, and
  * compare what an hour of them pays. Offline and single threaded. The bot guards on time, so a person needs longer than
  * this. `--seeds=8` plays more numbers, `--detail` tells the seconds of each stage and lord. `--miss=0.3` lets the bot
- * overlook three guards in ten, and `--novice` sends somebody of the first realm with the reed as well, to see who still gets through. */
+ * overlook three guards in ten, and `--novice` sends somebody of the first realm with the reed as well, to see who still gets through.
+ * `--worn=ember,twin` puts that robe and that jade on everybody and takes in all the souls. */
 import { strict as assert } from 'node:assert';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
@@ -15,6 +16,7 @@ const { values } = parseArgs({
     detail: { type: 'boolean', default: false },
     miss: { type: 'string', default: '0' },
     novice: { type: 'boolean', default: false },
+    worn: { type: 'string', default: '' },
   },
 });
 const loader = await createServer({
@@ -32,10 +34,11 @@ const [
   { doors },
   { moves },
   { grades, planOf, spoils, stages },
+  { relics },
 ] = await Promise.all(
   [
     '/server/world/huntRoom.ts',
-    ...['build', 'journey', 'runs', 'protocol', 'shore', 'progression', 'callings', 'hunts'].map(
+    ...['build', 'journey', 'runs', 'protocol', 'shore', 'progression', 'callings', 'hunts', 'relics'].map(
       (f) => '/src/world/' + f + '.ts',
     ),
   ].map((f) => loader.ssrLoadModule(f)),
@@ -65,6 +68,8 @@ const right = [
   { xp: 18000, weapon: 7, charm: 5, mastery: 480 },
   { xp: 40000, weapon: 8, charm: 7, mastery: 960 },
 ];
+const worn = values.worn.split(',').filter(Boolean);
+assert(worn.every((id) => Object.hasOwn(relics, id)), 'No such robe or jade');
 const novice = { xp: 60, weapon: 0, charm: 0, mastery: 0 };
 function hero(calling, { xp, weapon, charm, mastery }) {
   const h = freshHero('An', calling);
@@ -77,6 +82,11 @@ function hero(calling, { xp, weapon, charm, mastery }) {
   unlock(h, features, 0);
   h.journey.book.passed = doors.filter((d) => d.xp <= xp).length;
   for (const item of h.journey.bench.items) item.level = item.model === 'sun' ? weapon : charm;
+  if (worn.length) {
+    const own = worn.filter((id) => relics[id].lord === undefined);
+    Object.assign(h.journey.relics, { won: [0, 1, 2, 3, 4], taken: [0, 1, 2, 3, 4], own });
+    for (const id of worn) h.presets[0][relics[id].place] = id;
+  }
   return h;
 }
 
@@ -208,5 +218,5 @@ for (const r of rows) {
       if (mine > theirs * step) wrong.push(name + ' · ' + mine + ' against ' + theirs + ' of ' + other.realm + ' in ' + other.grade);
     }
 }
-console.log('Most above the grade below', Math.round((most - 1) * 1000) / 10 + '%', '· most an hour', Math.max(...rows.map((r) => r.xpHour)), 'of', limit);
+console.log('Most above the grade below', Math.round((most - 1) * 1000) / 10 + '%', '· most an hour', Math.max(...rows.map((r) => r.xpHour)), 'of', limit, worn.join(' and '));
 if (!miss) assert.deepEqual(wrong, []);

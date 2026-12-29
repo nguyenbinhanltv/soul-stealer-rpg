@@ -226,23 +226,27 @@ Cờ `hunts` mở ải săn: phòng riêng cho 1–4 người trên bản đồ 
 | --- | --- | --- | --- | ---: |
 | Thường | Đầu game | Hai loại một lúc, nghỉ 100 tick giữa hai đòn, bầy sau chỉ ra khi bầy trước đã hết. Thủ lĩnh gọi quái một lần | 35 tu vi, 8 tro | 1 |
 | Hiểm | Nội Kình (IV) | Ba loại một lúc, nghỉ 65 tick. **Luật mới:** con đầu đàn che cả bầy, đòn đánh vào con được che chỉ còn 35%. Có thêm Băng Hồ. Gọi quái hai lần | 42 tu vi, 9 tro | 2 |
-| Cực | Minh Tâm (VII) | Như Hiểm, nghỉ 45 tick, bầy cuối có Thạch Vệ dẫn. **Luật mới:** quái gục để lại lửa, báo trước một giây, làm mất máu nhưng không làm gục. Gọi quái ba lần | 49 tu vi, 10 tro | 4 |
+| Cực | Minh Tâm (VII) | Như Hiểm, nghỉ 45 tick, bầy cuối có Thạch Vệ dẫn. **Luật mới:** quái gục để lại lửa, báo trước một giây, làm mất máu nhưng không làm gục. Gọi quái ba lần | 48 tu vi, 10 tro | 4 |
 
 Máu quái chỉ tăng 1,3 · 1,4 · 1,5 lần và máu thủ lĩnh 1 · 1,1 · 1,2 lần qua ba cấp, phần còn lại của độ khó nằm ở cột giữa. Máu còn nhân theo lực cộng thêm của võ cảnh, nên qua cảnh không làm ải ngắn đi. Mỗi người thêm vào tổ làm bầy đông thêm 15% và máu cả bầy tăng 75%, thủ lĩnh tăng 90%.
 
 **Trả công.** Mỗi chặng trả ngay khi xong, thủ lĩnh giữ khoảng một nửa. Rời, gục, hết giờ, mất mạng quá 30 giây hoặc máy chủ dừng đều kết thúc như nhau: giữ phần đã trả, chặng dở không trả. Mỗi phần có một biên nhận riêng theo mã ải và số chặng, nên gửi lại không trả hai lần.
 
-**Nguyên liệu.** Khi có cờ `gear`, thủ lĩnh để lại một Đốt trúc hoặc Quặng. Trọn ải được dấu săn, cứ 8 dấu thành một Phôi, 32 dấu thành một Bản khắc. Người chỉ đánh Thường vẫn có đủ hai thứ đó, chậm hơn Cực bốn lần. Mọi thứ đều khóa, không vào chợ.
+**Nguyên liệu.** Khi có cờ `gear`, thủ lĩnh để lại một Đốt trúc hoặc Quặng. Trọn ải được dấu săn, cứ 8 dấu thành một Phôi, 32 dấu thành một Bản khắc. Người chỉ đánh Thường vẫn có đủ hai thứ đó, chậm hơn Cực bốn lần. Mọi thứ đều khóa, không vào chợ. Khi `gear` còn tắt thì dấu săn cũng không được đếm, vì chưa có gì để đổi.
 
 **Đã đo** ngày 29/12/2026 bằng `node scripts/verify/world-hunts.mjs`: sáu số ải liền nhau có đủ mọi thủ lĩnh, biến cố và cả hai bản đồ, ba lớp, tổ 1, 2 và 4. Máy đấu đỡ đúng mọi đòn, nghỉ 8 giây giữa hai ải.
 
 | Tu vi/giờ | Thường | Hiểm | Cực |
 | --- | ---: | ---: | ---: |
-| Một mình | 820–931 | 911–992 | 984–1.078 |
-| Tổ hai | 873–973 | 949–1.051 | 1.022–1.102 |
-| Tổ bốn | 904–995 | 964–1.032 | 871–1.011 |
+| Một mình | 820–931 | 911–992 | 964–1.056 |
+| Tổ hai | 873–973 | 949–1.051 | 1.001–1.079 |
+| Tổ bốn | 904–995 | 964–1.032 | 854–990 |
 
-So các ải đã thắng, cấp trên hơn cấp ngay dưới nhiều nhất 9,9%, giới hạn đặt ra là 15%. Không ô nào vượt 1.122, bằng mức của phụ bản. Quay đầu ở bất kỳ chặng nào cũng không lợi hơn đi hết. Khi cho máy đấu bỏ lỡ ba phần mười số lần đỡ mà không biết né, Thường còn thắng khoảng một nửa, Cực gần như thua hết: đó là chỗ cần tay nghề. Người thật chưa thử. Chạy lại lệnh trên khi đổi số trong `hunts.ts` hoặc `huntRoom.ts`, thêm `--miss=0.3 --novice` để xem người mới.
+So các ải đã thắng, cấp trên hơn cấp ngay dưới nhiều nhất 9,9%, giới hạn đặt ra là 15%. Không ô nào vượt 1.122, bằng mức của phụ bản. Quay đầu ở bất kỳ chặng nào cũng không lợi hơn đi hết.
+
+**Khi mặc áo và ngọc**, cùng ngày, `--worn=<áo>,<ngọc>` với đủ năm hồn: thử ba áo Mây Trôi, Giữ Than, Bóng Lò với cả bốn ngọc, tổ hai, kiếm và quyền. Cao nhất là Áo Giữ Than với Ngọc Song Đăng, đo lại bằng 24 số ải cho tổ 1, 2 và 4: 1.110 tu vi mỗi giờ, hơn cấp dưới nhiều nhất 11,3%. Trước đó Cực trả 49 tu vi và cặp này vượt 1.122, nên thủ lĩnh cấp Cực giờ trả ít hơn một. Máy đấu không biết lướt, nên phần lợi của Ngọc Giọt Sương, Áo Mây Trôi và Áo Bóng Lò chưa nằm trong số đo.
+
+Khi cho máy đấu bỏ lỡ ba phần mười số lần đỡ mà không biết né, Thường còn thắng khoảng một nửa, Cực gần như thua hết: đó là chỗ cần tay nghề. Người thật chưa thử. Chạy lại lệnh trên khi đổi số trong `hunts.ts` hoặc `huntRoom.ts`, thêm `--worn=ember,twin` để đo cặp mạnh nhất và `--miss=0.3 --novice` để xem người mới.
 
 <a id="automated"></a>
 ## 4. Tự săn có ích cho người bận
