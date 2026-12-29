@@ -3,6 +3,7 @@ import { useT } from '../../i18n/useT';
 import { Frame } from '../hub/Frame';
 import { groupAt, groupsIn, type Stop } from '../hub/way';
 import { useLinger, useWhileOpen } from '../hooks';
+import { hasLinks, Links } from '../lobby/Links';
 import { useHud, type GameCommands } from '../store';
 import { towerBook, type TowerPage } from '../towerPages';
 import type { MenuScreenProps } from './Menu';
@@ -10,7 +11,9 @@ import { TowerSettings } from './Settings';
 
 function Page({ at, game, touch }: { at: Stop<TowerPage>; game: GameCommands; touch: boolean }) {
   const t = useT('tower');
+  const title = useHud((s) => s.screen === 'title');
   if (at.page === 'settings') return <TowerSettings game={game} touch={touch} reset={() => game.resetSettings()} />;
+  if (title && hasLinks(at.page)) return <Links page={at.page} game={game} />;
   return <p className="settings__hint">{t('hub.soon')}</p>;
 }
 

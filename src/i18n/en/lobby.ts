@@ -1,0 +1,94 @@
+/** The lobby: the way into each mode, and who is here. */
+import { area } from '../phrase';
+import names from './glossary';
+
+export default area({
+  /** The name of the game is the same in every language. */
+  game: 'Hồn Kiếm',
+  modes: 'Modes',
+
+  // One line under each mode: what it is, or why it is shut
+  towerLine: 'Alone against floor after floor',
+  towerBest: 'Alone against floor after floor. Best: floor {floor}',
+  worldLine: 'Bến Đèn, among other players',
+  arenaLine: 'One on one, with your own gear',
+  worldGuest: 'Sign in first, so your character is kept',
+  arenaGuest: `Needs a character from the ${names.world}`,
+  arenaUnlinked: 'Needs a character with an account',
+  needsNet: 'Needs a connection',
+  serviced: 'The server is being serviced',
+  dated: 'Needs the new version of the game',
+  attention: 'Your account needs a look first',
+  leaving: '{name} is waiting to be deleted',
+
+  // The tower
+  startWith: 'Start with',
+  firstSeason: 'First season',
+  enterTower: 'Enter the Tower',
+  dailyNote: 'new every day',
+
+  // The open world
+  standing: 'Standing at',
+  dock: 'Bến Đèn',
+  lake: 'Băng Hồ',
+  next: 'Next',
+  /** A realm has three stages, and a door behind the last of some. */
+  stage1: 'early stage',
+  stage2: 'middle stage',
+  stage3: 'late stage',
+  complete: 'complete',
+  stageOf: '{realm}, {stage}',
+  untilNext: '{left} cultivation to go',
+  atDoor: 'Enough cultivation. Take the trial at the pier.',
+  merit: 'Mark of merit',
+  enterWorld: 'Enter the world',
+  goesOn: '{name} is waiting for you at the pier.',
+  asking: 'Asking the server who you are…',
+  makeText: 'Choose a class, give your character a name, and step ashore at Bến Đèn.',
+  haveOne: 'I have a character',
+  guestText: `Your ${names.world} character lives on the server. What you have in the Tower stays on this device.`,
+  signIn: 'Sign in with {provider}',
+  code: 'Use a recovery code',
+  asGuest: 'Play without an account',
+  company: `Your party, friends and guild are in the ${names.world}.`,
+
+  // The arena
+  arenaText: `You fight as your ${names.world} character, with the gear they wear.`,
+  arenaSignText: `The Arena uses your ${names.world} character and gear. Sign in, make a character, then come back here.`,
+  arenaMakeText: `The Arena uses your ${names.world} character and gear. Make a character, then come back here.`,
+  arenaLinkText: 'Only a character with an account may fight here. Sign in once, and {name} is yours on every device.',
+  enterArena: 'Enter the Arena',
+  make: 'Make a character',
+
+  // When there is no way in
+  retryIn: { one: 'Cannot reach the server. Trying again in {n} second.', other: 'Cannot reach the server. Trying again in {n} seconds.' },
+  servicedFor: {
+    one: 'The server is being serviced. Asking again in {n} second.',
+    other: 'The server is being serviced. Asking again in {n} seconds.',
+  },
+  retrying: 'Trying again…',
+  retry: 'Try again',
+  towerWorks: `You can still play the ${names.tower}.`,
+  datedText: 'The game has changed since this page was opened.',
+  attentionText: 'There is something about your account to settle before you go in.',
+  leavingText: '{name} will be deleted on {date}, unless you keep them.',
+  look: 'Have a look',
+  refused: 'The server did not answer. Try again.',
+
+  // Who is here
+  guest: 'Guest',
+  signInLong: 'Sign in to keep your progress',
+  signInShort: 'Sign in',
+  keepLong: 'Sign in to keep this character',
+  signedIn: 'Signed in',
+  nobody: 'No character yet',
+  offline: 'Offline',
+  unreached: 'Server out of reach',
+  account: 'Account',
+
+  // On the pages that open from here
+  bookText: 'Whom you have met, and duels with them',
+  boardText: 'The best runs of everybody',
+  dailyText: 'The same season, omen and arms for everybody today',
+  sandboxText: 'Practice, sword school, expedition and boss rush',
+});
