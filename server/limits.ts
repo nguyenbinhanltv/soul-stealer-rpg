@@ -1,6 +1,6 @@
 /**
  * What a run can have come to at most. The judge replays every run that counts (judge.ts); this turns down what no
- * run could reach before that costs anything. tests/board.test.ts sends whole bot runs through it.
+ * run could reach before that costs anything. tests/board-runs.test.ts sends whole bot runs through it.
  */
 import type { RunResult } from './protocol.ts';
 

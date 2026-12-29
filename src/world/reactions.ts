@@ -4,7 +4,7 @@ import { constrain, distance, offset, safe, toward, type Point } from './shore';
 import type { Mob } from './zone';
 
 type Reply = { anim: 'hurt' | 'stagger'; until: number; free: number; angle: number; step: number };
-const movable = (m: Mob) => m.hp > 0 && !m.warn && (m.kind === 'husk' || m.kind === 'wisp' || m.kind === 'brute');
+export const movable = (m: Mob) => m.hp > 0 && !m.warn && (m.kind === 'husk' || m.kind === 'wisp' || m.kind === 'brute');
 
 /** One clock per incarnation. No contribution, checkpoint, target selection or player state lives here. */
 export class Reactions {

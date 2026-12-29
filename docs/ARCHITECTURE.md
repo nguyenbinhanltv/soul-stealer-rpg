@@ -30,6 +30,7 @@ Hồn Kiếm is split into layers that only depend downwards. Each can be worked
 - In Blender: Z up, characters face -Y, and their left hand is on +X. The exporter converts, so in the game they face +Z.
 - The walkable surface is y = 0. The pond surface is `WATER_LEVEL` (-0.06), so stepping off a slab reads as walking on water.
 - The arena is a circle of radius 15 around the origin. The camera looks from +Z towards -Z.
+- vitest runs test files side by side, and the tests of one file one after another, so a simulation of several seconds gets a file of its own. In its loop it looks at the enemies without building a list on every tick. `quickModules` in `vite.config.ts` halves what the rest of it costs.
 
 ## Words
 
@@ -281,7 +282,7 @@ As soon as one of a pair has reached the level, its twin is always among the thr
 
 1. The page fetches a ticket before a run begins (`POST /api/runs`) and names the version of its rules. The ticket brings the seed.
 2. `src/game/tape.ts` wraps the simulation and writes down every input on its way in. `POST /api/scores` hands the result in, with the tape.
-3. `server/limits.ts` turns down what no run could reach, among it a run longer than its ticket is old. `tests/board.test.ts` sends whole bot runs through these limits, so a change of balance that breaks them shows up there.
+3. `server/limits.ts` turns down what no run could reach, among it a run longer than its ticket is old. `tests/board-runs.test.ts` sends whole bot runs through these limits, so a change of balance that breaks them shows up there.
 4. `server/judge.ts` replays the run in a thread of its own, with the rules it was played with, and refuses it if anything else comes out. The page asks until the place is there.
 5. `server/store.ts` keeps one line per player and board, for all time and for each week of the last year. A player is a random key in his browser, and only its SHA-256 is stored.
 
