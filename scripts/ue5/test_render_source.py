@@ -2,6 +2,7 @@ import unittest
 from unittest.mock import patch
 
 import coils
+import grove
 import ink
 import light
 import render_source
@@ -43,12 +44,16 @@ class SharedRendererTests(unittest.TestCase):
     def test_the_scenery_of_the_web_cannot_change_the_light_of_the_pond(self):
         pins = {name: {pin} for name, pin in {**light.PINS, **sky.HASHES}.items()}
         pins['world/diorama'] = light.DIORAMA
+        pins['actors/grove'] = {grove.ACTOR}
         for name, before, after in [
                 ('world/diorama', 'rim: 0.3, detail: 0.75', 'rim: 0.3, detail: 0.7'),
                 ('world/lanterns', '0.9 + 0.07', '0.9 + 0.08'),
                 ('world/lights', 'const REACH = 15', 'const REACH = 16'),
                 ('world/greatBell', 'rim: 0.45', 'rim: 0.5'),
                 ('stylized', 'if (env.season) dress(shader);', 'dress(shader);'),
+                ('stylized', 'env.air ? VERTEX_AIR : VERTEX_WIND', 'VERTEX_AIR'),
+                ('actors/grove', 'LEANS * (0.75', 'LEANS * (0.7'),
+                ('world/lanterns', 'env.air && plainerLantern', 'plainerLantern'),
                 ('environment', 'if (!scenery) return;', '')]:
             with self.subTest(name=name):
                 source = (stage.ROOT / 'src/render' / (name + '.ts')).read_text(encoding='utf-8')
