@@ -1,8 +1,11 @@
-/** What the page of a swordsman shows before the region has said a word, over a line that takes its time. */
+/** What the page of a swordsman or a fist fighter shows before the region has said a word, over a line that takes its time. */
 import { expect, it, vi } from 'vitest';
 import { gather, modules, Stage } from '../../scripts/verify/world-motion-stage.mjs';
 import { silent, worldCue } from '../../src/audio/worldCues';
+import { tables } from '../../src/world/crafts/craft';
+import { chain, full as whole, lastsFor, skills as fists, stages as steps } from '../../src/world/crafts/fist';
 import { flash, full, pass, skills, stages } from '../../src/world/crafts/sword';
+import { PLAYER } from '../../src/game/config';
 import { SkillLead } from '../../src/world/hand';
 import { features, unlock } from '../../src/world/journey';
 import { moveOf } from '../../src/world/moves';
@@ -16,7 +19,7 @@ const HOME = { x: 0, z: 40 };
 const START = 0.5;
 /** A press of `keys` at START with an enemy three metres away, the region `delay` milliseconds off. `presses` says in which seconds
  * from then on he presses what instead, and `meanwhile` is asked on every tick of the region. */
-function play(skill, keys, delay, { open = false, foes = [[0, 3]], presses = [[0, keys]], jitter = 0, fps = 60, lots = 77, meanwhile = () => {} } = {}) {
+function play(skill, keys, delay, { open = false, foes = [[0, 3]], presses = [[0, keys]], jitter = 0, fps = 60, lots = 77, calling = 'sword', stick = 0, meanwhile = () => {} } = {}) {
   const motion = new LocalMotion(),
     lead = new SkillLead(),
     ways = [],
@@ -50,11 +53,11 @@ function play(skill, keys, delay, { open = false, foes = [[0, 3]], presses = [[0
   };
   let mobs;
   const stage = new Stage({ ...M, unlock: (hero) => unlock(hero, features, 0) }, page, {
-    callings: ['sword'],
+    callings: [calling],
     home: HOME,
     delay,
     jitter,
-    script: (t) => ({ keys: presses.find(([at]) => t >= START + at && t < START + at + 0.05)?.[1] ?? 0 }),
+    script: (t) => ({ keys: presses.find(([at]) => t >= START + at && t < START + at + 0.05)?.[1] ?? 0, z: t > START ? stick : 0 }),
     setup: (zone) => (mobs = foes.map(([x, z]) => Object.assign(zone.spawn('husk', { x: HOME.x + x, z: HOME.z + z }), { hp: 1e6, max: 1e6 }))),
     turned(zone, p, second) {
       p.immune = zone.t + 9;
@@ -114,8 +117,8 @@ it('does not open a cut that never came', () => {
 });
 
 /** What there is to see and hear of every use, against what the region did: each of its stages once, and where that was. */
-function matches({ region, shown }, skill, said) {
-  const names = Object.keys(stages[skill]),
+function matches({ region, shown }, skill, said, calling = 'sword') {
+  const names = Object.keys(tables[calling].stages[skill]),
     uses = [...new Set(region.map((e) => e.began))];
   for (const name of names) {
     const did = region.filter((e) => names[e.amount] === name),
@@ -147,4 +150,77 @@ it.each([['thrust', slotKeys.q], ['issen', slotKeys.f]])('shows a %s that waits 
         const seen = play(skill, keys, 40, { presses: [[0, key.slash], [at, keys]], open: skill === 'issen', jitter, fps, lots });
         expect(matches(seen, skill, said), said).toBe(1);
       }
+});
+
+/** A fist fighter who has gathered all he needs, and has just hit with this one. */
+const fist = (by = 'rush') => ({
+  calling: 'fist',
+  meanwhile: (_zone, { craft }, t) => t < 0.05 && Object.assign(craft, { blows: whole, link: { by, until: Infinity, family: 'crush' } }),
+});
+/** Which of its stages his page is sure of, and what else he does. */
+const uses = [
+  ['ward', slotKeys.e, ['begins', 'stands']],
+  ['ward_out', slotKeys.e, ['begins', 'opens'], { presses: [[0, slotKeys.e], [0.8, slotKeys.e]] }],
+  ['quake', slotKeys.r, ['begins', 'strikes']],
+  ['chain_thrust', slotKeys.f, ['begins', 'left', 'right', 'ends']],
+  ['chain_push', slotKeys.f, ['begins', 'left', 'right', 'ends'], fist('ward_out')],
+  ['chain_whirl', slotKeys.f, ['begins', 'left', 'right', 'ends'], fist('quake')],
+];
+it.each(lines.flatMap((ms) => uses.map(([skill, keys, sure, more]) => [skill, ms, keys, sure, more])))('shows and sounds every stage of %s that a fist fighter is sure of once, %i ms away', (skill, ms, keys, sure, more) => {
+  const all = play(skill, keys, ms, { ...fist(), ...more }),
+    of = (list) => list.filter((e) => e.skill === skill),
+    seen = { region: of(all.region), shown: of(all.shown) },
+    ahead = of(all.ahead),
+    names = Object.keys(steps[skill]);
+  expect(ahead.map((e) => names[e.amount])).toEqual(sure);
+  expect(matches(seen, skill, skill, 'fist')).toBe(1);
+  for (const e of ahead) {
+    const echo = seen.region.find((r) => r.amount === e.amount);
+    expect(echo).toMatchObject({ told: 'echo', actor: 'me', by: 'fist' });
+    if (skill.startsWith('chain')) expect([e.family, echo.family]).toEqual(['crush', 'crush']);
+  }
+  expect(seen.region.filter((e) => e.told === 'echo').every(silent)).toBe(true);
+});
+
+it.each(lines)('shows a second use of a fist fighter within the same second like the first one, %i ms away', (ms) => {
+  // He has at once again what he needs, and turns to whoever is in front of him.
+  const again = (_zone, { craft }) => Object.assign(craft, { blows: whole, link: { by: 'rush', until: Infinity, family: 'crush' } });
+  for (const [skill, keys] of [['quake', slotKeys.r], ['chain_thrust', slotKeys.f]]) {
+    const wait = fists[skill].total / 60 + ms / 1000 + 0.05;
+    const seen = play(skill, keys, ms, { ...fist(), meanwhile: again, presses: [[0, keys], [wait, keys]] });
+    expect(matches(seen, skill, skill, 'fist')).toBe(2);
+    expect(seen.ahead).toHaveLength(2 * (skill === 'quake' ? 2 : 4));
+  }
+  expect(chain.window).toBeGreaterThan(60);
+});
+
+it.each([['ward', slotKeys.e], ['quake', slotKeys.r], ['chain_thrust', slotKeys.f]])('shows a %s that waits for the end of a cut where he does it', (skill, keys) => {
+  for (const [jitter, lots] of [[0, 77], [12, 5], [30, 77], [30, 901]])
+    for (const at of [0.1, 0.2, 0.3]) {
+      const said = [jitter, 'ms', lots, at].join(' '),
+        seen = play(skill, keys, 40, { ...fist(), presses: [[0, key.slash], [at, keys]], jitter, lots });
+      expect(matches(seen, skill, said, 'fist'), said).toBe(1);
+    }
+});
+
+it('does not open what a fist fighter was kept from', () => {
+  const dies = (after) => (_zone, p, t) => {
+    if (t < 0.05) Object.assign(p.craft, { blows: whole, link: { by: 'rush', until: Infinity, family: 'crush' } });
+    if (t > after) Object.assign(p, { hp: 0, dead: 1e9 });
+  };
+  const amounts = (skill, keys, after) => play(skill, keys, 40, { calling: 'fist', meanwhile: dies(after) }).ahead.map((e) => e.amount);
+  expect(amounts('quake', slotKeys.r, 0.2)).not.toContain(steps.quake.strikes);
+  expect(amounts('chain_thrust', slotKeys.f, 0.2)).not.toContain(steps.chain_thrust.ends);
+});
+
+it('walks behind a ward as slowly on his page as in the region, which pulls him back no more than for a cut', () => {
+  const walk = (keys) => play('ward', keys, 40, { ...fist(), foes: [[0, 30]], stick: 1 }).ways,
+    pulled = (ways) => Math.max(...ways.slice(1).map((d, i) => ways[i] - d)),
+    ways = walk(slotKeys.e);
+  // From where it stands to where it ends.
+  const from = 60 * 0.3,
+    to = lastsFor(0) - 6;
+  expect((ways[to] - ways[from]) / ((to - from) / 60) / PLAYER.speed).toBeCloseTo(0.6, 1);
+  expect(pulled(ways)).toBeLessThan(pulled(walk(key.slash)) + 0.01);
+  expect(pulled(ways.slice(from))).toBeLessThan(0.005);
 });

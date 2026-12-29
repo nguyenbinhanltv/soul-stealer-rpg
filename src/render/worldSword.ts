@@ -25,8 +25,14 @@ export interface Field {
   where(id: string): Readonly<Vector3> | undefined;
   /** Everybody he can strike. */
   foes(): Iterable<Point & { id: string; kind: Kind }>;
+  /** Which way he is drawn to look. Whatever is asked for without a name is the player himself. */
+  face(id: string): number | undefined;
+  /** His left and his right hand, until somebody else's are asked for. */
+  hands(id: string): readonly [Vector3, Vector3] | undefined;
   /** The two that fly around the player himself. */
   pair(): readonly Family[];
+  /** The two systems he fights with, whatever his calling. */
+  systems(): readonly Family[];
   /** What he does shakes the view, and goes that way. */
   shaken(shake: NonNullable<Marks['shake']>, face: number): void;
 }

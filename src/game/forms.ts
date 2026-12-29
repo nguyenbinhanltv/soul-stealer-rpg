@@ -4,12 +4,14 @@
  * the side the blade comes up from below and throws them into the air. Standing
  * still he cuts straight down, as ever.
  */
-import { FORMS, TICK, TOSS, type FormSpec } from './config';
+import { blowOf } from './callings';
+import type { Arc } from './callings/calling';
+import { TICK, TOSS } from './config';
 import { interrupt, isAlive, isAloft } from './enemies/common';
 import { Math } from './exact';
 import { length, turnBetween } from './math';
 import type { CutForm, EnemyKind, PlayerInput } from './types';
-import { emit, findEnemy, type Enemy, type Player, type World } from './world';
+import { emit, findEnemy, type Enemy, type World } from './world';
 
 /** Radians off the line to his mark within which a step counts as towards it, and beyond which as away. */
 const TOWARDS = 0.9;
@@ -25,11 +27,8 @@ export function formOf({ moveX, moveZ }: PlayerInput, facing: number): CutForm {
   return off < TOWARDS ? 'thrust' : off > AWAY ? 'whirl' : 'rise';
 }
 
-/** The numbers of the cut he is in, or null if it is not a third one. */
-export const formIn = ({ action, combo, drawn, form }: Player) => (action === 'slash' && combo === 2 && !drawn ? FORMS[form] : null);
-
 /** Whether a cut goes through somebody, `aside` being the angle off its line. */
-export function within({ range, halfAngle, halfWidth }: Pick<FormSpec, 'range' | 'halfAngle' | 'halfWidth'>, distance: number, aside: number, radius: number): boolean {
+export function within({ range, halfAngle, halfWidth }: Arc, distance: number, aside: number, radius: number): boolean {
   if (distance - radius > range) return false;
   if (halfWidth > 0) return Math.abs(aside) < Math.PI / 2 && Math.abs(Math.sin(aside)) * distance - radius <= halfWidth;
   // Wide bodies count as soon as the arc touches their side.
@@ -37,10 +36,10 @@ export function within({ range, halfAngle, halfWidth }: Pick<FormSpec, 'range' |
   return Math.abs(aside) <= halfAngle + slack;
 }
 
-/** Metres per second along the cut with which he goes with it until it lands. 0: his own steps carry him. */
+/** Metres per second along the blow with which he goes with it until it lands. 0: his own steps carry him. */
 export function strideIn(w: World): number {
   const { player } = w.state;
-  const stride = player.slashLanded ? 0 : (formIn(player)?.stride ?? 0);
+  const stride = player.action === 'slash' && !player.slashLanded ? blowOf(w).stride : 0;
   if (stride <= 0) return stride;
   const mark = findEnemy(w, player.slashTarget);
   return mark && length(mark.x - player.x, mark.z - player.z) - mark.radius < CLOSE ? 0 : stride;

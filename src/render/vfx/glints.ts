@@ -240,6 +240,11 @@ export class Glints {
     this.write(KIND[kind], at.x, at.y, at.z, 1, at.y, at.z, size, tint, cover, 0, power, turn, 0, 0, 0, pull);
   }
 
+  /** A cut that stays where it is, for this frame only. */
+  line(from: Vector3, to: Vector3, width: number, tint: Color, power: number, cover: number, pull: number): void {
+    this.write(KIND.cut, from.x, from.y, from.z, to.x, to.y, to.z, width, tint, cover, 0, power, 0, 0, 1, 0, pull);
+  }
+
   flush(now: number): void {
     for (const g of this.pool.items) {
       const t = progress(g, now);

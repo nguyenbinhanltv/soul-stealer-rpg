@@ -3,8 +3,9 @@
  * Dẫn Lôi: a slash at the last moment holds the sword up to it. Then it runs down the steel and into the flying blades, and their
  * next blows carry it to whomever they strike, and on to those beside him.
  */
+import { callingOf } from './callings';
 import { strikeEnemy } from './combat';
-import { foeDamage, foeHealth, LEVIN, PARRY, SLASH, STORM } from './config';
+import { foeDamage, foeHealth, LEVIN, PARRY, STORM } from './config';
 import { isHittable } from './enemies/common';
 import { Math } from './exact';
 import { covers, erase, inCircle } from './hazards';
@@ -98,7 +99,8 @@ function nearestTo(w: World, { x, z }: Enemy, struck: readonly number[]): Enemy 
 function discharge(w: World, first: Enemy, y: number): void {
   const { state } = w;
   state.laden--;
-  const damage = SLASH.damage * SLASH.critMul * state.player.damageMul;
+  const { strength, crit } = callingOf(w);
+  const damage = strength * crit.harm * state.player.damageMul;
   const { leaps, push, share, stagger } = LEVIN;
   const struck = [first.id];
   let from = { x: first.x, y: y + LEVIN.above, z: first.z };

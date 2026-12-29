@@ -18,6 +18,7 @@ Hồn Kiếm is split into layers that only depend downwards. Each can be worked
 
 - `src/game/types.ts`: simulation state, events, player input. Start here.
 - `src/game/config.ts`: every tuning number that more than one module needs.
+- `src/game/callings/calling.ts`: all that the rules ask of whoever fights in the Tower.
 - `src/render/contracts.ts`: `SceneSystem`, the interface each visual feature implements, and `RenderContext`, what it is given.
 - `src/ui/store.ts`: `HudState` and `GameCommands`.
 - `server/protocol.ts`: what the browser and the board server say to each other.
@@ -146,7 +147,7 @@ What a sword does is written in ink. The straight swords have a dragon from the 
 
 ### In the open world
 
-`WorldKit` (`render/worldKit.ts`) holds the same pieces for the open world, opened once with the area, and `WorldEffects` hands them to the callings (`worldFists.ts`, `worldSeals.ts`, `worldFlights.ts`, `worldInk.ts`). A new skill takes what it needs from there and brings no batch of its own.
+`WorldKit` (`render/worldKit.ts`) holds the same pieces for the open world, opened once with the area, and `WorldEffects` hands them to the callings (`worldFists.ts`, `worldFistSkills.ts`, `worldSeals.ts`, `worldFlights.ts`, `worldInk.ts`). A new skill takes what it needs from there and brings no batch of its own.
 
 1. **Fixed sets.** Every piece has an upper limit and is one draw call, or none while nobody uses it. Nothing is made while people fight, and what does not fit is left out.
 2. **His own first.** Whoever sets off an effect says whose it is (`whose.own` in `vfx/pool.ts`; `WorldEffects.receive` does it for every event). In a full pool the effects of others go first, and never one of his for theirs. What is shown anew for every frame has to be shown for him first. In the Tower everything is his own.
@@ -155,6 +156,7 @@ What a sword does is written in ink. The straight swords have a dragon from the 
 5. **Ink that reads.** Ink has no light and covers 92%. `brushed`, `drum` and `loop` in `vfx/glints.ts` draw the ink and the light in it as one thing. A ring of sawteeth is one mark as well (`marks.teeth`).
 6. **Low quality.** `kit.plain` says that walls of dust and splinters stay away. Ghosts of a dash are two there. The great sword costs 12 MB of pictures from the moment it is first called.
 7. **A dash of bare feet** leaves its dust by the ground he has really covered (`Run` in `worldFists.ts`), not by the time his pose began. So nothing rises where a wall stops him, two dashes in one pose are two, and one that a late region shows twice is one. The way he goes is where he looks, in a match as well.
+8. **What stays for seconds is written anew for every frame.** The ward of a fist fighter and the ground he has broken (`worldFistSkills.ts`) hold no mark of the pool. They know when they began, by the clock of the region, and `draw` asks how far they have come. So a page that hears of them late shows them as they are by then, his own page begins them by itself and the word of the region only confirms them, and what the region never confirms goes away. The light on his arms and fists is where the bones are (`Field.hands`), not where a table thinks they might be.
 
 ## Formations
 
@@ -289,6 +291,16 @@ As soon as one of a pair has reached the level, its twin is always among the thr
 
 `debug.offer(oath)` opens a black lotus at any time, `debug.swear(oath)` swears it. `vfx/lotuses.ts` draws it with the petals of the others: a girth below zero makes a petal black.
 
+## Who fights in the Tower
+
+A run has a calling, `SimState.calling`, and so far there is only `sword`. It comes with the options of the run and stays until the next one. No rule asks which calling it is: `callingOf` (`src/game/callings`) gives its description, and that holds everything that differs. `Calling` lists it: health, speed, the three blows, four keys, the gifts of the lotuses, and what a lord loses of his posture when a blow or a shot of his is answered. `sword.ts` fills it in for the swordsman, with numbers from `config.ts` and functions from the modules of his skills. `tests/callings.test.ts` puts a stranger in his place and watches each of them count.
+
+A key is a set of moments (`Skill`), and `player.ts` and `sim.ts` ask for them in a fixed order, which the comments there give: it is not the same at every moment. They ask on every tick, so a skill looks itself whether its key was pressed. Whatever a calling draws at random belongs to one of them. Nothing in a description may draw when a run begins, a wave rises or a lotus opens.
+
+**One seed is the same for every calling** as far as it is for two swordsmen: the kinds and the number of the foes, the lords, the omens and the terms of a trial follow from the seed or the wave alone. Which foe is an elite, where a group rises and what the lotuses hold come out of the one stream that the fight draws from as well, so they hang on how somebody fights. The same draws bring everybody the same offer, because all lists of gifts are equally long and have what they share at the same place.
+
+A new calling needs a file beside `sword.ts`, its name in `CallingId`, at the end of `CALLING_ORDER` and in `CALLINGS` (`server/protocol.ts`), and its limits in `server/limits.ts`.
+
 ## Leaderboard
 
 1. The page fetches a ticket before a run begins (`POST /api/runs`) and names the version of its rules. The ticket brings the seed.
@@ -297,11 +309,15 @@ As soon as one of a pair has reached the level, its twin is always among the thr
 4. `server/judge.ts` replays the run in a thread of its own, with the rules it was played with, and refuses it if anything else comes out. The page asks until the place is there.
 5. `server/store.ts` keeps one line per player and board, for all time and for each week of the last year. A player is a random key in his browser, and only its SHA-256 is stored.
 
+**Every board is there once for everybody and once for each calling.** The one of everybody has the best of all his runs, so his best with another calling would be lost without the second. Its lines are in the same table under the name of the calling, `sword:all` or `sword:day-2026-12-24`. A server from before takes such a name for none of its boards, but renames, hands on and removes the line with all the others of the player, so a release can be rolled back. `fill` copies what it has written meanwhile as soon as the file is opened again. The column `calling` is worked out from the details of the replay and never written. The page hands in what he says he fought as, and the judge refuses the run if the tape says something else. `GET /api/scores?calling=sword` reads such a board. The page does not show it yet.
+
 **Every browser has to play the same run.** Their maths differs in the last digit, so a file in `src/game` that uses `Math` begins with `import { Math } from './exact'`, and uses `Math.pow` instead of `**`. Nothing there may depend on the time, on `Math.random`, on what an earlier run left behind, or on the absolute `id` of something, which goes on counting from run to run: `numberOf` in `world.ts` gives its number within the run. `tests/exact.test.ts` and `tests/tape.test.ts` watch over this. The debug shortcuts (`sim.debug`) spoil the tape, so such a run never reaches the board.
+
+**A tape begins with the calling**, 128 and its place in `CALLING_ORDER`. Those from before there were callings begin with the season, which is below 4, so they are told apart and read as the swordsman's. A page from before turns down a new one for the same reason. `RunTape.h` of the desktop build does the same.
 
 **A new key goes above the old ones.** On the tape every key is a bit. The first ten are in the order of `nothing()` in `tape.ts`, and whatever came later stands in `LATER` and has the bits above them. So a tape from before says the same with the rules of today, and `tests/thrust.test.ts` holds two whole runs to what they came to before Xuyên Vân.
 
-**Every version of the rules has a name**, the hash of `dist/rules.js`, which `pnpm build` makes from `src/game/replay.ts` (`scripts/rules.ts`). The server keeps the last versions on its volume (`server/shelf.ts`), so a run that began before a release still counts after it. What a player keeps in his browser is another matter: an unfinished run, a replay and a file with his saves are taken only if `src/storage/compat.ts` knows the version that wrote them. A test fails as soon as the rules have another name, and `scripts/verify/rules-same.mjs` says whether old tapes still come to the same.
+**Every version of the rules has a name**, the hash of `dist/rules.js`, which `pnpm build` makes from `src/game/replay.ts` (`scripts/rules.ts`). The server keeps the last versions on its volume (`server/shelf.ts`), so a run that began before a release still counts after it. What a player keeps in his browser is another matter: an unfinished run, a replay and a file with his saves are taken only if `src/storage/compat.ts` knows the version that wrote them. A test fails as soon as the rules have another name, and `scripts/verify/rules-same.mjs` says whether old tapes still come to the same. `tests/fixtures/kept` has a file from each of the last two versions, with a run that was left on its second floor, and `tests/compat.test.ts` plays both to the end.
 
 `server/` runs as it is written, because Node strips the types itself. That is why its imports end in `.ts`, and why it uses no enums and no parameter properties. `vite` and `vite preview` mount the same handler (`vite.config.ts`). In production nginx passes `/api/` on to the container next door.
 
@@ -572,7 +588,7 @@ The dragon, the giant and the fox of the tower each hold a dungeon of the open w
 - A blow is a `Stroke` (`src/world/lords.ts`): a plate (`fan`, `lane` or `band`), the tick on which it lands, and for one that runs (`on`, `in`, `left`, `right`) the tick on which it is over. `strikes` and `front` say whom it meets and when, `arrives` when it is upon somebody, `nextBlow` what a guard would turn. The room strikes with these, the page predicts a guard with them, warns with them, and `src/render/worldSigns.ts` draws the ground from them. `tests/world/lords.test.ts` compares the drawing with the blow point by point.
 - `throw` never lets a blow be shown shorter than `shown`: 40 ticks for one that can be guarded, 60 for one that cannot (`firm`: water, bone, fire).
 - A frame carries `run.lord` (`LordView`): what he does, since when, and the strokes that are on their way. A lord who cannot be reached is `away`.
-- The shadows of the fox are foxes like herself, with her name and her health. Only the page knows from the lowest number which of them to mirror in the water, so what tells her apart is seen and not written. A blow knows whose it is (`by`), so a guard answers the shadow that leapt and not her. While somebody still has to tell which of them she is, the room calls them `veiled`: the automatic strike leaves them alone, and whatever somebody has begun before the mist cleared, a circle, a wheel or a rain of swords (`began`), does them nothing. No mark of a broken stance is sent of them and no sword follows her into the mist (`Zone.plain`), and nothing throws a shadow down. Whoever cuts one has asked for it.
+- The shadows of the fox are foxes like herself, with her name and her health. Only the page knows from the lowest number which of them to mirror in the water, so what tells her apart is seen and not written. A blow knows whose it is (`by`), so a guard answers the shadow that leapt and not her. While somebody still has to tell which of them she is, the room calls them `veiled`: the automatic strike leaves them alone, and whatever somebody has begun before the mist cleared, a circle, a wheel, a rain of swords or broken ground (`began`), does them nothing. Nor does the ward of a fist fighter that goes off by itself. No mark of a broken stance is sent of them and no sword follows her into the mist (`Zone.plain`), and nothing throws a shadow down. Whoever cuts one has asked for it.
 - What somebody reads (`tipOf`) may be his alone. Only whoever has the fire of a shadow under his feet is told to leave it, for as long as it burns.
 - `src/render/worldLords.ts` fetches a lord's model and his code when his door is open on the page, and lets go of both a minute after the last one has left. One that is on its way is not asked for again, and is given back if nobody stands at that door when it comes. `src/render/lords` dresses the bodies and effects of the tower in what the server says. Each `Show` makes up the little of `SimState` that the body reads, relative to the middle of the court.
 - `tests/world/lordPlayer.ts` plays him carefully from what everybody is shown. In the maze of the fox it knows her by her number, as somebody does who looks at the water. With `blind` it goes for any one of them, and `world-dungeons.mjs --blind` measures that. The tests, the balance and the pictures use these hands: `node scripts/verify/world-lords.mjs --lord=fox [--party] [--hard] [--level=low]` takes one picture of every blow and counts the draws.

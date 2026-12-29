@@ -1,51 +1,20 @@
 /** What the region does with the skills of a swordsman: Xuyên Vân, Kiếm Luân, Vạn Kiếm Quy Tông and Nhất Thiểm. Every number is in
  * sword.ts. */
-import { MYRIAD, SLASH, WHEEL } from '../../game/config';
+import { MYRIAD, WHEEL } from '../../game/config';
 import { current } from '../build';
 import { frames } from '../frames';
 import { blowOf, HZ } from '../protocol';
 import { drawIn } from '../reactions';
-import { distance, move, offset, toward, type Point } from '../shore';
+import { distance, move, offset, toward } from '../shore';
 import type { Skill } from '../skills';
 import type { Mob, Zone } from '../zone';
+import { along, begin, here, strike } from './common';
 import type { Adept, Rules } from './rules';
 import { flash, full, handOf, headed, heat, intent, myriad, opening, pace, pass, past, skills, stages, ways, wheel } from './sword';
 
-const here = ({ x, z }: Point) => ({ x, z });
 const upTo = (n: number) => Math.min(full, Math.max(0, n));
 const warm = (p: Adept, much: number) => (p.craft.heat = upTo(p.craft.heat + much));
 const resolve = (p: Adept, much: number) => (p.craft.intent = upTo(p.craft.intent + much));
-
-/** So many first cuts at once. A breath kept after a dodge makes it stronger, as it does a cut. */
-function strike(z: Zone, p: Adept, own: string, m: Mob, cuts: number, heavy = false) {
-  const blow = (power: number) => ((SLASH.damage * cuts * power) / 100) * (p.still > z.t ? 1.25 : 1),
-    hit = z.hit(m, p, z.weighed(p, blow(p.stats.power), blow(p.stats.plain)), undefined, false, undefined, heavy);
-  if (hit) Object.assign(hit, { own, began: (p.craft.way ?? p.craft.rain)?.began });
-}
-/** He begins, and until `sure` it can still come to nothing. He gets out of it neither by a guard nor by a dash before its time. */
-function begin(z: Zone, p: Adept, { id, slot, move: own }: Skill) {
-  const { t } = z;
-  p.refused = undefined;
-  p.truce = 0;
-  p.rebated = 0;
-  if (own.cooldown) z.rest(p, slot, t + own.cooldown);
-  p.doing = { skill: id, slot, began: t, until: t + own.sure! };
-  z.animate(p, id, own.total);
-  p.free = t + (own.cancelFrom ?? own.total);
-}
-/** Whoever stands in a strip along the way that he has gone. */
-function along(z: Zone, p: Adept, from: Point, to: Point, half: number) {
-  const face = toward(from, to),
-    far = distance(from, to);
-  if (far < 0.01) return [];
-  return z.targets(p, far + 2, from).filter((m) => {
-    const d = distance(from, m),
-      off = toward(from, m) - face,
-      ahead = d * Math.cos(off),
-      body = m.kind === 'gate' ? 1.6 : m.kind === 'warden' ? 0.8 : 0.35;
-    return ahead > -body && ahead < far + body && Math.abs(d * Math.sin(off)) < half + body;
-  });
-}
 
 function setOff(z: Zone, p: Adept, skill: Skill, id: keyof typeof ways, face: number, metres: number, foe = '') {
   begin(z, p, skill);
@@ -67,7 +36,7 @@ function go(z: Zone, p: Adept) {
     for (const m of along(z, p, way.from, p, pass.half)) {
       if (way.met.has(m.id)) continue;
       way.met.add(m.id);
-      strike(z, p, 'thrust', m, pass.power);
+      strike(z, p, 'thrust', way.began, m, pass.power);
       z.act(p, 'thrust', way.began, stages.thrust.meets, m, offset(m, way.face, 1));
     }
   if (at === to) {
@@ -82,7 +51,7 @@ function opens(z: Zone, p: Adept) {
   const { way } = p.craft;
   if (way?.skill !== 'issen' || z.t - way.began !== skills.issen.startup) return;
   const struck = along(z, p, way.from, p, flash.half);
-  for (const m of struck) strike(z, p, 'issen', m, flash.power * (m.id === way.foe ? 1 : flash.share), m.id === way.foe);
+  for (const m of struck) strike(z, p, 'issen', way.began, m, flash.power * (m.id === way.foe ? 1 : flash.share), { heavy: m.id === way.foe });
   if (struck.length) resolve(p, intent.gains.issen);
   z.spent(p);
   z.act(p, 'issen', way.began, stages.issen.opens, way.from, p);
@@ -167,12 +136,12 @@ function rainDown(z: Zone, p: Adept) {
   if (at < falls) {
     // Every sword needs its time to come round again, so everybody is struck on every second beat.
     z.targets(p, myriad.reach, rain.at).forEach((m, i) => {
-      if ((i + beat) % 2 === 0) strike(z, p, 'myriad', m, myriad.drop);
+      if ((i + beat) % 2 === 0) strike(z, p, 'myriad', rain.began, m, myriad.drop);
     });
     return;
   }
   for (const m of z.targets(p, myriad.radius, rain.at)) {
-    strike(z, p, 'myriad', m, myriad.fall, true);
+    strike(z, p, 'myriad', rain.began, m, myriad.fall, { heavy: true });
     z.topple(m);
   }
   z.spent(p);

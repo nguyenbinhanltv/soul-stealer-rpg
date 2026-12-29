@@ -403,6 +403,12 @@
 .world .hub-skills[data-many] b {
   font-size: var(--type-5);
 }
+/* Key, name, picture and rest of all of them stand at one height, also beside a name that takes two lines. */
+.world .hub-skills[data-many] button {
+  grid-row: span 4;
+  grid-template-rows: subgrid;
+  text-align: center;
+}
 .world .hub-skills[data-many] ~ section p {
   max-width: 44em;
   text-align: center;

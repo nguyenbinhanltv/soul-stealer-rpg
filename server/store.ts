@@ -1,9 +1,9 @@
-/** Keeps the best run of every player, for all time, for each week and for the trial of each day, in one SQLite file. */
+/** Keeps the best run of every player, for all time, for each week and for the trial of each day, among everybody and among those of his calling, in one SQLite file. */
 import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
-import { CODE, DAILY, isDailyRun, isOfTrials, PAGE, RECEIPT_LASTS, type Board, type BoardRow, type ExportLine, type Fate, type Pass, type Place, type RunDetails, type RunResult, type Span, type Standing } from './protocol.ts';
+import { CALLINGS, CODE, DAILY, isDailyRun, isOfTrials, PAGE, RECEIPT_LASTS, type Board, type BoardRow, type Calling, type ExportLine, type Fate, type Pass, type Place, type RunDetails, type RunResult, type Span, type Standing } from './protocol.ts';
 
 const SCHEMA = `
   CREATE TABLE IF NOT EXISTS runs (
@@ -67,12 +67,22 @@ const LATER = [
   ['bests', 'details', 'TEXT'],
   /** The day of the trial it was, or null. */
   ['trials', 'day', 'TEXT'],
+  /** What he says he fought as. Null from a server that did not ask. */
+  ['trials', 'calling', 'TEXT'],
+  /** What he fought as. It follows from the details, so it is right for every line that an older server has written or writes over. */
+  ['bests', 'calling', "TEXT AS (coalesce(json_extract(details, '$.calling'), 'sword')) VIRTUAL"],
 ] as const;
 
 const IN_ORDER = 'wave DESC, points DESC, time, at, player';
 /** Rows that stand before the given one. */
 const AHEAD = '(wave, points) > (:wave, :points) OR (wave = :wave AND points = :points AND (time, at, player) < (:time, :at, :player))';
 const LINE = 'player, span, name, wave, points, kills, time, at, proven, details';
+/** Where he has a line already, the better one stays. */
+const OR_BETTER = `
+  ON CONFLICT (player, span) DO UPDATE
+  SET wave = excluded.wave, points = excluded.points, kills = excluded.kills, time = excluded.time, at = excluded.at,
+      proven = excluded.proven, details = excluded.details
+  WHERE (excluded.wave, excluded.points, -excluded.time) > (wave, points, -time)`;
 
 const HOUR = 3600_000;
 const DAY = 24 * HOUR;
@@ -84,9 +94,15 @@ const WEEKS_KEPT = 52;
 const DAYS_KEPT = 30;
 /** In the database each of them is called by its day, after this. */
 const OF_DAY = 'day-';
-/** The names of all of them, and those of the weeks, which are bare dates. */
-const DAYS = "span > 'day-' AND span < 'day.'";
-const WEEKS = "span < 'a'";
+/**
+ * The board of one calling is called like the one of everybody, after the name of the calling: `sword:all`, `sword:day-2026-12-24`.
+ * An older server takes that for none of its boards, but it renames, hands on and removes such a line with all the others of the player.
+ */
+const boardOf = (span: string, calling: string | null) => (calling === null ? span : `${calling}:${span}`);
+/** The same without the calling. */
+const BARE = "substr(span, instr(span, ':') + 1)";
+/** The names of all trials lie between these, and so do those of all weeks, which are bare dates. */
+const between = (trials: boolean, calling: string | null) => ({ after: boardOf(trials ? OF_DAY : '', calling), before: boardOf(trials ? 'day.' : 'a', calling) });
 /** The last ones fall off the board beyond this many, so that nobody can fill the disk. */
 const MOST_PLAYERS = 100_000;
 const MOST_A_DAY = 10_000;
@@ -115,6 +131,7 @@ export interface Trial extends RunResult {
   tape: Uint8Array;
   /** Seconds it can have lasted at most. */
   longest: number;
+  calling: string | null;
 }
 
 /** What a player hands in with a run that has to be replayed. */
@@ -178,10 +195,12 @@ export class Store {
     this.together(() => {
       this.db.exec(SCHEMA);
       for (const [table, column, type] of LATER) {
-        const known = this.one('SELECT 1 FROM pragma_table_info(:table) WHERE name = :column', { table, column });
+        // The other pragma, table_info, says nothing of a column that is worked out.
+        const known = this.one('SELECT 1 FROM pragma_table_xinfo(:table) WHERE name = :column', { table, column });
         if (!known) this.db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
       }
     });
+    this.fill();
   }
 
   close(): void {
@@ -245,22 +264,24 @@ export class Store {
   }
 
   /** Counts a run at once, on each board only if it is the player's best there. */
-  record(id: string, player: string, name: string, result: RunResult, now: number, day: string | null = null): Standing {
+  record(id: string, player: string, name: string, result: RunResult, now: number, day: string | null = null, calling: Calling = 'sword'): Standing {
     return this.together(() => {
-      if (this.redeem(id, player)) this.enterEach({ ...result, player, name, at: now, day }, null);
+      if (this.redeem(id, player)) this.enterEach({ ...result, player, name, at: now, day }, calling, null);
       this.rename(player, name);
       return this.standing(player, now, day);
     });
   }
 
-  /** The boards a run counts for. A trial has one of its own: everybody plays the same, and as often as he likes. */
-  private spansOf(at: number, day: string | null): string[] {
-    return day ? [OF_DAY + day] : ['all', weekOf(at)];
+  /** The boards a run counts for: those of everybody, and the same among his calling. A trial has its own: everybody plays the same,
+   * and as often as he likes. */
+  private spansOf(at: number, day: string | null, calling: string): string[] {
+    const spans = day ? [OF_DAY + day] : ['all', weekOf(at)];
+    return [...spans, ...spans.map((span) => boardOf(span, calling))];
   }
 
   /** Whether it would change anything for him. */
-  improves(player: string, { wave, points, time }: RunResult, now: number, day: string | null = null): boolean {
-    return this.spansOf(now, day).some((span) => {
+  improves(player: string, { wave, points, time }: RunResult, now: number, day: string | null = null, calling: Calling = 'sword'): boolean {
+    return this.spansOf(now, day, calling).some((span) => {
       const row = this.rowOf(player, span);
       return !row || wave > row.wave || (wave === row.wave && (points > row.points || (points === row.points && time < row.time)));
     });
@@ -275,14 +296,14 @@ export class Store {
   }
 
   /** Lets a run wait for the judge. */
-  queue(id: string, player: string, name: string, { wave, points, kills, time }: RunResult, evidence: Evidence, now: number, day: string | null = null): void {
+  queue(id: string, player: string, name: string, { wave, points, kills, time }: RunResult, evidence: Evidence, now: number, day: string | null = null, calling: Calling = 'sword'): void {
     this.together(() => {
       this.run('DELETE FROM trials WHERE doubt IS NOT NULL AND at < :oldest', { oldest: now - DOUBTS_LAST });
       if (!this.redeem(id, player)) return;
       this.run(
-        `INSERT INTO trials (id, player, name, wave, points, kills, time, at, rules, longest, tape, day)
-           VALUES (:id, :player, :name, :wave, :points, :kills, :time, :now, :rules, :longest, :tape, :day)`,
-        { id, player, name, wave, points, kills, time, now, day, ...evidence },
+        `INSERT INTO trials (id, player, name, wave, points, kills, time, at, rules, longest, tape, day, calling)
+           VALUES (:id, :player, :name, :wave, :points, :kills, :time, :now, :rules, :longest, :tape, :day, :calling)`,
+        { id, player, name, wave, points, kills, time, now, day, calling, ...evidence },
       );
     });
   }
@@ -291,7 +312,7 @@ export class Store {
   nextTrial(): Trial | undefined {
     return this.together(() => {
       this.run("UPDATE trials SET doubt = 'it could not be replayed' WHERE doubt IS NULL AND tries >= :most", { most: MOST_TRIES });
-      const trial = this.one<Trial>('SELECT id, wave, points, kills, time, rules, longest, tape FROM trials WHERE doubt IS NULL ORDER BY tries, time LIMIT 1');
+      const trial = this.one<Trial>('SELECT id, wave, points, kills, time, rules, longest, tape, calling FROM trials WHERE doubt IS NULL ORDER BY tries, time LIMIT 1');
       if (trial) this.run('UPDATE trials SET tries = tries + 1 WHERE id = :id', { id: trial.id });
       return trial;
     });
@@ -310,7 +331,7 @@ export class Store {
       const { player, wave, points, kills, time, at } = trial;
       this.run('DELETE FROM proofs WHERE at < :oldest', { oldest: at - RECEIPT_LASTS });
       if (!isDailyRun(id)) this.run('INSERT OR IGNORE INTO proofs (id, player, wave, points, kills, time, at) VALUES (:id, :player, :wave, :points, :kills, :time, :at)', { id, player, wave, points, kills, time, at });
-      this.enterEach(trial, verdict);
+      this.enterEach(trial, verdict.calling ?? 'sword', verdict);
       this.rename(player, trial.name);
     });
   }
@@ -339,31 +360,46 @@ export class Store {
   // --- Lines ----------------------------------------------------------------------
 
   /** `details` come from a replay, and prove the run. */
-  private enterEach({ day, ...run }: Omit<Row, 'span' | 'proven' | 'details'> & { day: string | null }, details: RunDetails | null): void {
+  private enterEach({ day, ...run }: Omit<Row, 'span' | 'proven' | 'details'> & { day: string | null }, calling: string, details: RunDetails | null): void {
     const evidence = { proven: details && run.points, details: details && JSON.stringify(details) };
-    for (const span of this.spansOf(run.at, day)) this.enter({ ...run, span, ...evidence });
-    this.run(`DELETE FROM bests WHERE ${WEEKS} AND span < :oldest`, { oldest: weekOf(run.at - WEEKS_KEPT * 7 * DAY) });
-    this.run(`DELETE FROM bests WHERE ${DAYS} AND span < :oldest`, { oldest: OF_DAY + dayOf(run.at - (DAYS_KEPT - 1) * DAY) });
+    for (const span of this.spansOf(run.at, day, calling)) this.enter({ ...run, span, ...evidence });
+    const week = weekOf(run.at - WEEKS_KEPT * 7 * DAY), trial = OF_DAY + dayOf(run.at - (DAYS_KEPT - 1) * DAY);
+    for (const each of [null, ...CALLINGS]) {
+      this.run('DELETE FROM bests WHERE span > :after AND span < :oldest', { after: between(false, each).after, oldest: boardOf(week, each) });
+      this.run('DELETE FROM bests WHERE span > :after AND span < :oldest', { after: between(true, each).after, oldest: boardOf(trial, each) });
+    }
     this.trim(day);
   }
 
   private enter({ player, span, name, wave, points, kills, time, at, proven, details }: Row): void {
     this.run(
-      `INSERT INTO bests (${LINE})
-         VALUES (:player, :span, :name, :wave, :points, :kills, :time, :at, :proven, :details)
-         ON CONFLICT (player, span) DO UPDATE
-         SET wave = excluded.wave, points = excluded.points, kills = excluded.kills, time = excluded.time, at = excluded.at,
-             proven = excluded.proven, details = excluded.details
-         WHERE (excluded.wave, excluded.points, -excluded.time) > (wave, points, -time)`,
+      `INSERT INTO bests (${LINE}) VALUES (:player, :span, :name, :wave, :points, :kills, :time, :at, :proven, :details) ${OR_BETTER}`,
       { player, span, name, wave, points, kills, time, at, proven: proven ?? null, details: details ?? null },
     );
+  }
+
+  /**
+   * What stands on the boards of everybody and not yet on those of a calling, because it came from a server or a copy that had none.
+   * Some players at a time, each by itself on the disk: another server that has the file open can write in between.
+   */
+  private fill(): void {
+    for (let last = ''; ; ) {
+      const until = this.one<{ player: string | null }>('SELECT max(player) AS player FROM (SELECT DISTINCT player FROM bests WHERE player > :last ORDER BY player LIMIT :most)', { last, most: LINES_AT_ONCE })?.player;
+      if (!until) return;
+      this.run(
+        `INSERT INTO bests (${LINE}) SELECT player, calling || ':' || span, name, wave, points, kills, time, at, proven, details
+           FROM bests WHERE player > :last AND player <= :until AND instr(span, ':') = 0 ${OR_BETTER}`,
+        { last, until },
+      );
+      last = until;
+    }
   }
 
   private trim(day: string | null): void {
     if (day) {
       const span = OF_DAY + day;
       const beyond = this.count(span) - MOST_A_DAY;
-      if (beyond > 0) this.run('DELETE FROM bests WHERE span = :span AND player IN (SELECT player FROM bests WHERE span = :span ORDER BY wave, points, time DESC, at DESC LIMIT :beyond)', { span, beyond });
+      if (beyond > 0) this.run(`DELETE FROM bests WHERE ${BARE} = :span AND player IN (SELECT player FROM bests WHERE span = :span ORDER BY wave, points, time DESC, at DESC LIMIT :beyond)`, { span, beyond });
       return;
     }
     const surplus = this.count('all') - MOST_PLAYERS;
@@ -399,12 +435,12 @@ export class Store {
   }
 
   /** A page of it, from a place on or around the player. */
-  board(span: Span, player: string | null, now: number, from: number | 'me' = 1): Board {
+  board(span: Span, player: string | null, now: number, from: number | 'me' = 1, calling: Calling | null = null): Board {
     const trials = isOfTrials(span);
     /** The board of this kind that is still open. */
     const latest = span === 'all' ? null : trials ? OF_DAY + dayOf(now) : weekOf(now);
-    const key = span === 'week' || span === 'day' || latest === null ? (latest ?? 'all') : span;
-    const kind = trials ? DAYS : WEEKS;
+    const bare = span === 'week' || span === 'day' || latest === null ? (latest ?? 'all') : span;
+    const key = boardOf(bare, calling);
     const total = this.count(key);
     const show = ({ name, wave, points, kills, time, at, proven, details, player: owner }: Row, place: number): BoardRow => ({
       place,
@@ -421,13 +457,16 @@ export class Store {
     const you = own ? show(own, this.placeOf(own.player, key).place) : null;
     const first = from === 'me' ? Math.max(1, (you?.place ?? 1) - PAGE / 2) : from;
     const rows = this.top(key, PAGE, first).map((row, i) => show(row, first + i));
-    const next = (sql: string) => this.one<{ next: string | null }>(`SELECT ${sql} AS next FROM bests WHERE ${kind} AND span ${sql === 'max(span)' ? '<' : '>'} :key`, { key })?.next ?? null;
+    const { after, before } = between(trials, calling);
+    const next = (which: 'max' | 'min', from: string, to: string) =>
+      this.one<{ next: string | null }>(`SELECT ${which}(span) AS next FROM bests WHERE span > :from AND span < :to`, { from, to })?.next?.slice(key.length - bare.length) ?? null;
     return {
       span,
-      week: latest && !trials ? key : null,
-      day: trials ? key.slice(OF_DAY.length) : null,
-      earlier: latest && next('max(span)'),
-      later: latest && (next('min(span)') ?? (key < latest ? latest : null)),
+      calling,
+      week: latest && !trials ? bare : null,
+      day: trials ? bare.slice(OF_DAY.length) : null,
+      earlier: latest && next('max', after, key),
+      later: latest && (next('min', key, before) ?? (bare < latest ? latest : null)),
       total,
       rows,
       you,
@@ -553,13 +592,14 @@ export class Store {
 
   /** Adds an export to what is there. Everyone gets his lines back the next time he shows up. */
   restoreExport(lines: readonly ExportLine[]): number {
-    return this.together(() => {
+    this.together(() => {
       for (const { owner, details, ...row } of lines) {
         this.run('INSERT OR IGNORE INTO salts (salt) VALUES (:salt)', { salt: owner.split(':')[0] });
         this.enter({ ...row, player: LOST + owner, details: details && JSON.stringify(details) });
       }
-      return lines.length;
     });
+    this.fill();
+    return lines.length;
   }
 
   /** Adds a copy of the database to what is there. */
@@ -569,11 +609,12 @@ export class Store {
       const rows = copy.prepare('SELECT * FROM bests').all() as unknown as Row[];
       const linked = copy.prepare("SELECT 1 FROM sqlite_master WHERE name = 'links'").get();
       const links = linked ? (copy.prepare('SELECT key, player FROM links').all() as { key: string; player: string }[]) : [];
-      return this.together(() => {
+      this.together(() => {
         for (const row of rows) this.enter(row);
         for (const { key, player } of links) this.run('INSERT OR IGNORE INTO links (key, player) VALUES (:key, :player)', { key, player });
-        return rows.length;
       });
+      this.fill();
+      return rows.length;
     } finally {
       copy.close();
     }

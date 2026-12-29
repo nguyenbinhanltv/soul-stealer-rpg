@@ -14,6 +14,8 @@ import { TouchButton } from '../../src/ui/touch/TouchControls';
 import { freshHero } from '../../src/world/build';
 import type { Calling } from '../../src/world/callings';
 import type { Seen } from '../../src/world/crafts/craft';
+import { chain, skills, ward } from '../../src/world/crafts/fist';
+import { secondsOf } from '../../src/world/frames';
 import type { Frame, Pose } from '../../src/world/protocol';
 import { homeOf, skillsOf, slotsOf } from '../../src/world/skills';
 import { stage } from './stage';
@@ -96,6 +98,62 @@ describe('the buttons of a swordsman', () => {
   });
 });
 
+describe('the buttons of a fist fighter', () => {
+  const him = { ...self, calling: 'fist' } as Pose,
+    shown = (craft: Seen, rests: Frame['rests'] = {}, touch = false) => skillsShown(frame(craft, rests), him, touch, [foe]),
+    link = (by: 'rush' | 'ward_out' | 'quake', left = 200) => [by, left, 'slash'] as const;
+
+  it('are one for each slot, in the order of the keys', () => {
+    expect(shown({ blows: 0 }).map(({ slot, id }) => slot + ' ' + id)).toEqual(['q rush', 'e ward', 'r quake', 'f chain_thrust']);
+    expect(face('ward', 'fist', {}, speakers.vi, plain)).toEqual({ icon: 'ward', label: 'Hộ Thể' });
+    expect(face('quake', 'fist', {}, speakers.en, plain).label).toBe('Địa Chấn (earthquake)');
+  });
+
+  it('turn E into letting go while a ward stands, whatever that ward itself still rests for', () => {
+    const e = (craft: Seen, rests?: Frame['rests']) => shown(craft, rests)[1];
+    expect(e({ blows: 0 }, { e: 300 })).toMatchObject({ id: 'ward', rest: 300, ready: 0.5, lit: false });
+    expect(e({ blows: 0, ward: [60, 1] }, { e: 540 })).toMatchObject({ id: 'ward_out', rest: 0, ready: 1, lacks: undefined, lit: true });
+    // Everything else waits until his arms are free, and thumbs do not have the last one then.
+    const all = shown({ blows: 100, ward: [60, 1], link: link('rush') });
+    expect(all.map(({ lacks, lit }) => lacks + ' ' + lit)).toEqual(['held false', 'undefined true', 'held false', 'held false']);
+    expect(shown({ blows: 100, ward: [60, 1], link: link('rush') }, {}, true).map(({ slot }) => slot)).toEqual(['q', 'e', 'r']);
+  });
+
+  it('light up for the ground once enough blows have landed', () => {
+    const r = (blows: number) => shown({ blows })[2];
+    expect(r(99)).toMatchObject({ lacks: 'blows', ready: 0, lit: false });
+    expect(r(100)).toMatchObject({ lacks: undefined, ready: 1, lit: true });
+  });
+
+  it('show on F how the next chain ends, and only its name while nothing has landed', () => {
+    const f = (craft: Seen, touch = false) => {
+      const last = shown(craft, {}, touch).find(({ slot }) => slot === 'f');
+      return last && [last.id, last.lit, face(last.id, 'fist', craft, speakers.vi, plain, 'short', last.lacks && last.slot)];
+    };
+    expect(f({ blows: 0 })).toEqual(['chain_thrust', false, { icon: 'chain', label: 'Liên Hoàn' }]);
+    expect(f({ blows: 0 }, true)).toBeUndefined();
+    expect(f({ blows: 0, link: link('rush') }, true)).toEqual(['chain_thrust', true, { icon: 'drive', label: 'Xuyên Tâm' }]);
+    expect(f({ blows: 0, link: link('ward_out') })).toEqual(['chain_push', true, { icon: 'push', label: 'Đẩy Sơn' }]);
+    expect(f({ blows: 0, link: link('quake') })).toEqual(['chain_whirl', true, { icon: 'spin', label: 'Toàn Phong' }]);
+  });
+
+  it('have rings that run out with a ward and with the time for a chain, and one that blows fill', async () => {
+    const rings = async (craft: Seen) => {
+      const { gauges } = looks.fist,
+        page = await stage(() => createElement('div', null, ...(['e', 'r', 'f'] as const).map((slot) => createElement('p', { key: slot }, createElement(gauges![slot]!, { craft })))));
+      return page.each('P').map((p) => (p.children[0]?.children ?? []).filter(({ attributes: a }) => a.class !== 'gauge__bed').map(({ attributes: a }) => parseFloat(a['stroke-dasharray']!)));
+    };
+    expect(await rings({ blows: 40 })).toEqual([[], [0.4], []]);
+    const [[early, none]] = await rings({ blows: 0, ward: [8, 0] }) as number[][],
+      [[late, one]] = await rings({ blows: 0, ward: [98, 1] }) as number[][],
+      [, , [half]] = await rings({ blows: 0, link: link('rush', 120) }) as number[][];
+    expect([early, none, half]).toEqual([1, 0, 0.5]);
+    // A blow that it stopped has made it longer.
+    expect(late).toBeCloseTo(1 - 90 / (skills.ward.lasts + ward.more));
+    expect(one).toBeCloseTo(1 / ward.most);
+  });
+});
+
 describe('a button that cannot be used', () => {
   const draw = async (craft?: Seen, rests?: Frame['rests']) => {
     const f = { ...frame(craft, rests), area: 'shore' } as Frame;
@@ -137,6 +195,19 @@ describe('the page of techniques', () => {
     expect(await told('issen')).toMatch(/đỡ đúng lúc làm địch sơ hở/);
     expect(await told('cast')).toMatch(/Phóng kiếm vào địch trong tầm\. Nguyệt Đao · Phá Sơn/);
   });
+  it('lists those of a fist fighter, the three ends of Liên Hoàn each for itself', async () => {
+    const { names, list } = await page({ blows: 0 }, 'fist');
+    expect(names).toEqual(['Chém', 'Đỡ đòn', 'Song Kình', 'Hộ Thể', 'Phát Kình', 'Địa Chấn', 'Xuyên Tâm', 'Đẩy Sơn', 'Toàn Phong', 'Lướt']);
+    for (const says of ['3,5 giây', '10 giây', 'Khi đang Hộ Thể', 'Đủ đòn trúng', 'Sau Song Kình', 'Sau Phát Kình', 'Sau Địa Chấn']) expect(list).toContain(says);
+    const told = async (tab: string) => (await page({ blows: 0 }, 'fist', tab)).chosen;
+    expect(await told('ward')).toMatch(/^Hộ Thể.*Chặn mọi đòn từ phía trước, trừ đòn không đỡ được như của Quỷ Môn/);
+    expect(await told('ward_out')).toMatch(/^Phát Kình.*Bấm lần nữa/);
+    expect(await told('quake')).toMatch(/^Địa Chấn.*ngã địch nhỏ xung quanh.*nổ lần nữa, rộng hơn/);
+    // As long as the rules give him.
+    for (const id of ['chain_thrust', 'chain_push', 'chain_whirl']) expect(await told(id), id).toContain(`Trong ${secondsOf(chain.window)} giây`);
+    expect(speakers.en('world.saysChainPush')).toContain(`For ${secondsOf(chain.window)} seconds`);
+    expect((await page(undefined, 'fist')).names).toHaveLength(4);
+  });
   it('is the old one without them, or with the old keys', async () => {
     const old = ['Chém', 'Đỡ đòn', 'Phi kiếm', 'Lướt'];
     expect(await page()).toMatchObject({ names: old, chosen: expect.stringMatching(/Phóng kiếm vào địch trong tầm\. Nguyệt Đao · Phá Sơn/) });
@@ -166,6 +237,7 @@ describe('the hand of a player', () => {
   it('calls each slot by the names of what stands there', () => {
     const names = (['q', 'e', 'r', 'f'] as const).map((slot) => speakers.vi(nameOf(slot, handOf('sword', {})) as 'keys.thrust'));
     expect(names).toEqual(['Xuyên Vân', 'Phi kiếm', 'Kiếm Luân · Vạn Kiếm Quy Tông', 'Nhất Thiểm']);
+    expect((['q', 'e', 'r', 'f'] as const).map((slot) => speakers.vi(nameOf(slot, handOf('fist', {})) as 'keys.thrust'))).toEqual(['Song Kình', 'Hộ Thể', 'Địa Chấn', 'Liên Hoàn']);
     expect(speakers.vi(nameOf('e', handOf('sword')) as 'keys.thrust')).toBe('Phi kiếm');
   });
 });

@@ -53,7 +53,7 @@ export const jades = {
   veil: {
     place: 'jade',
     name: 'Ngọc Hồ Ly',
-    rule: 'Ngoài bãi, bạn lướt là quái đang đuổi mà bạn chưa đánh trúng mất dấu bạn.',
+    rule: 'Ngoài bãi, bốn giây không đánh trúng ai thì bạn lướt là quái đang đuổi mất dấu bạn.',
     lord: 'fox',
   },
 } as const satisfies Record<string, Piece>;

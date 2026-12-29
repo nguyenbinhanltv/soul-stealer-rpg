@@ -1,7 +1,7 @@
 /** How the skills of a calling look from the camera of the game, and what a fight with them costs. The region and the page
  * run in one tab on a clock of their own, so every run gives the same pictures.
  *   node scripts/verify/world-skills.mjs [--calling sword] [--skills thrust,issen] [--who own,other] [--grounds spring,snow]
- *     [--quality high,low] [--size 1280x720] [--set flashes=soft,shake=off] [--still] [--try footwork,clips] [--large]
+ *     [--quality high,low] [--size 1280x720] [--set flashes=soft,shake=off] [--pair crush,pierce] [--still] [--try footwork,clips] [--large]
  * writes a sheet of key frames for each to artifacts/world-skills, or with --large every frame by itself.
  *   node scripts/verify/world-skills.mjs --cost [--quality low,medium]
  * lets four of the calling use all they have at Quỷ Môn, with one skill and with four by turns, and counts draw calls and
@@ -18,7 +18,7 @@ import { modules } from './world-motion-stage.mjs';
 const { values } = parseArgs({
   options: {
     calling: { type: 'string', default: 'sword' }, skills: { type: 'string', default: '' }, who: { type: 'string', default: 'own' }, grounds: { type: 'string', default: 'spring' },
-    quality: { type: 'string', default: 'high' }, size: { type: 'string', default: '1280x720' }, set: { type: 'string', default: '' }, try: { type: 'string', default: '' },
+    quality: { type: 'string', default: 'high' }, size: { type: 'string', default: '1280x720' }, set: { type: 'string', default: '' }, pair: { type: 'string', default: '' }, try: { type: 'string', default: '' },
     still: { type: 'boolean', default: false }, large: { type: 'boolean', default: false }, cost: { type: 'boolean', default: false }, port: { type: 'string', default: '5660' }, name: { type: 'string', default: '' },
   },
 });
@@ -114,9 +114,9 @@ async function pictures(browser) {
       for (const who of values.who.split(','))
         for (const skill of skills) {
           const urls = await page.evaluate(
-            async ({ calling, ground, large, skill, who }) => {
+            async ({ calling, ground, large, pair, skill, who }) => {
               const { M, Stage, page, scenes, view, world } = window;
-              const { again, foes, frames, lasts = 0, needs = {}, open, slot } = scenes[skill];
+              const { again, foes, frames, lasts = 0, needs = {}, open, slot, struck } = scenes[skill];
               const START = 1.2;
               const [w, h] = [view.w, view.h];
               const scale = large ? 1 : 640 / w;
@@ -152,8 +152,14 @@ async function pictures(browser) {
                   if (p !== stage.people[caster]) return;
                   // They wait for it where they are.
                   mobs.forEach((m, k) => Object.assign(m, { next: zone.t + 9999, warn: 0 }, second < START + 0.1 && spots[k]));
+                  if (pair) p.hero.presets[p.hero.active].pair = pair.split(',');
                   if (p.craft && second < START + 0.05) Object.assign(p.craft, needs);
-                  p.immune = zone.t + 9999;
+                  p.immune = struck ? 0 : zone.t + 9999;
+                  // One after the other strikes at him in these frames.
+                  struck?.forEach((at, k) => {
+                    const m = mobs[k % mobs.length];
+                    if (Math.abs(second - START - at / 60) < 1 / 120) Object.assign(m, { target: p.id, warn: zone.t + 1, radius: 5, face: Math.atan2(p.x - m.x, p.z - m.z) });
+                  });
                   if (open && Math.abs(second - (START - 0.4)) < 1 / 120) zone.stances.wear(mobs[0], Infinity, false, zone.t);
                 },
               });
@@ -189,7 +195,7 @@ async function pictures(browser) {
               stage.close();
               return large ? pictures : [['', sheet.toDataURL('image/jpeg', 0.92)]];
             },
-            { calling: values.calling, ground, large: values.large, skill, who },
+            { calling: values.calling, ground, large: values.large, pair: values.pair, skill, who },
           );
           for (const [at, url] of urls) {
             const file = `${out}/${[values.calling, skill, who, ground, quality, width, values.name, at].filter((x) => x !== '').join('-')}.${url.startsWith('data:image/png') ? 'png' : 'jpg'}`;

@@ -1178,11 +1178,16 @@ it('tells everybody in his own language what to do, and calls the shadows what i
   for (const kind of lordKinds) {
     const opened = open(kind, 2, true),
       { r } = opened,
-      told = new Set<string>();
+      told = new Set<string>(),
+      looked = new Set<string>();
     let most = 0;
     play(opened, () => {
       const { hint, said } = r.view('0'),
-        { hint: asked, foes } = said!;
+        { hint: asked, foes } = said!,
+        now = JSON.stringify([hint, said, [...r.zone.mobs.keys()]]);
+      // Most ticks say what the one before has said.
+      if (looked.has(now)) return false;
+      looked.add(now);
       expect(readSaid(asked)).toBe(asked);
       expect(hint).toBe(textOf(asked));
       expect(read(asked)).toBe(lines[asked[0].code.split('.')[1]]);
@@ -1215,4 +1220,82 @@ it('names the door and the lord behind it in both languages, before and after', 
     expect(read(allowed(h, kind)!)).toBe(english[`${kind}Entry`]);
     expect(entry).toBe(allowed(h, kind)!.code);
   }
+});
+describe('with all skills of a fist fighter', () => {
+  const press = (r: LordRoom, p: Fighter, keys: number) => {
+    p.lastInput = p.lastActive = r.zone.t;
+    p.input = { x: 0, z: 0, keys };
+    r.zone.step();
+    p.input = { x: 0, z: 0, keys: 0 };
+  };
+  /** He is behind his ward and looks that way when this blow comes at him. */
+  const warded = (asks: Parameters<LordRoom['throw']>, by: Point = offset(court, 0, 9), face = 0) => {
+    const r = new Bench(asks, spec('dragon'), 0),
+      p = r.zone.join('a', hero([], 'fist'), { x: 0, z: 25 }),
+      full = p.hp;
+    p.auto = false;
+    r.zone.step();
+    Object.assign(r.enemies[0], by);
+    while (r.zone.t < r.made!.lands - 20) r.zone.step();
+    press(r, p, slotKeys.e);
+    p.face = face;
+    while (r.zone.t <= r.made!.ends) r.zone.step();
+    return { lost: full - p.hp, notches: p.craft!.ward?.notches, solved: !!r.credit.get('a')?.solved, held: r['defended'].has('a') };
+  };
+  it('stops behind his ward what a guard turns, and is paid for it as for a guard, but neither water, bone nor fire', () => {
+    expect(warded([lane, 16])).toEqual({ lost: 0, notches: 1, solved: true, held: true });
+    expect(warded([lane, 16, { firm: true }])).toMatchObject({ lost: 16, solved: false, held: false });
+  });
+  it('stops whoever comes down right on top of him, whichever way he looks, and nobody at his back', () => {
+    for (const face of [0, 2, Math.PI, -2]) expect(warded([lane, 16], { x: 0, z: 25 }, face).lost, String(face)).toBe(0);
+    expect(warded([lane, 16], { x: 0, z: 17 }).lost).toBe(16);
+  });
+  /** He stands before her in the mist that has just cleared, and she sits among her shadows. */
+  const mist = (seed = 4) => {
+    const opened = open('fox', 1, false, seed, 'fist'),
+      { r } = opened,
+      [p] = opened.people;
+    p.auto = false;
+    p.immune = 1e9;
+    const clear = () => {
+      const { real, shades } = cleared(opened);
+      Object.assign(p, offset(real, real.face, 1.5), { until: 0, free: 0, face: real.face + Math.PI });
+      for (const m of shades) Object.assign(m, offset(real, real.face + Math.PI, 9));
+      return { real, full: real.hp };
+    };
+    return { r, p, craft: p.craft!, clear };
+  };
+  it('finds her with a blow into the ground that he begins there, and not with one that was still to answer', () => {
+    const there = mist(),
+      { real, full } = there.clear();
+    there.craft.blows = 100;
+    press(there.r, there.p, slotKeys.r);
+    for (let i = 0; i < 40 && !known(there.r); i++) there.r.zone.step();
+    expect([known(there.r), real.hp < full]).toEqual([true, true]);
+    const { r, p, craft, clear } = mist(),
+      she = clear();
+    // It has struck before the mist cleared, and answers now.
+    craft.quakes.push({ began: r.zone.t - 30, at: { x: p.x, z: p.z } });
+    while (craft.quakes.length) r.zone.step();
+    expect([foxes(r).length, known(r), she.real.hp]).toEqual([3, false, she.full]);
+  });
+  it('finds her with a ward that he lets go of, and not with one that goes off by itself', () => {
+    for (const [notches, finds] of [[2, true], [3, false]] as const) {
+      const { r, p, craft, clear } = mist(),
+        { real, full } = clear();
+      craft.ward = { began: r.zone.t - 20, notches, over: notches === 3 };
+      press(r, p, notches === 3 ? 0 : slotKeys.e);
+      expect(p.anim).toBe('ward_out');
+      for (let i = 0; i < 30; i++) r.zone.step();
+      expect([craft.out, known(r), real.hp < full], String(notches)).toEqual([undefined, finds, finds]);
+    }
+  });
+  it('finds her with the three blows of Liên Hoàn', () => {
+    const { r, p, craft, clear } = mist(),
+      { real, full } = clear();
+    craft.link = { by: 'rush', until: r.zone.t + 60, family: 'crush' };
+    press(r, p, slotKeys.f);
+    for (let i = 0; i < 30 && !known(r); i++) r.zone.step();
+    expect([known(r), real.hp < full]).toEqual([true, true]);
+  });
 });

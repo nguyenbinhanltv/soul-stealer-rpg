@@ -4,8 +4,8 @@ import { aim, equippedArt, wantsShown, wardReach, type Art } from './arts';
 import { nearestMark } from './navigation';
 import { breath, wornRelics } from './relics';
 import { applied } from './workshop';
-import { array, callingOf, lunge, moves, rush, stride, stroke, type Calling } from './callings';
-import { lackOf } from './crafts/craft';
+import { array, callingOf, leap, lunge, moves, rush, stride, stroke, type Calling } from './callings';
+import { gaitOf, lackOf } from './crafts/craft';
 import { ask, isAdept } from './crafts/rules';
 import { getUp, goDown } from './downs';
 import { combos, frameData, heavies, lordly, moveOf, outOf, paced, posture, second, steadied, type Heavy } from './moves';
@@ -292,6 +292,8 @@ export class Zone {
   readonly hits = new Map<Mob, Hit[]>();
   /** Who has slipped away from a foe with the jade of the fox. It does not see them until they have struck it. */
   private readonly lost = new WeakMap<Mob, Set<string>>();
+  /** When somebody last struck a foe of the field. */
+  private readonly struck = new WeakMap<Fighter, number>();
   gate = emptyGate();
   deaths = 0;
   t = 0;
@@ -592,8 +594,10 @@ export class Zone {
     return e;
   }
   /** Tells how far a skill has come, for all who can see it: `stage` counts from 0, as the file of its calling has it. */
-  act(p: Fighter, skill: string, began: number, stage: number, at: Point, to?: Point) {
-    return this.of(p, skill, began, this.emit('act', here(at), stage, to, undefined, p.id));
+  act(p: Fighter, skill: string, began: number, stage: number, at: Point, to?: Point, family?: Family) {
+    const e = this.emit('act', here(at), stage, to, family, p.id);
+    if (p.calling !== 'sword') e.by = p.calling;
+    return this.of(p, skill, began, e);
   }
   rest(p: Fighter, slot: Slot, until: number) {
     if (slot === homeOf(p.calling)) p.cast = until;
@@ -804,7 +808,7 @@ export class Zone {
       lunges = p.calling === 'fist',
       draws = p.calling === 'seal';
     // A circle may be drawn before anybody comes.
-    if (!targets.length && !draws) {
+    if (!targets.length && !draws && !(lunges && p.craft)) {
       if (this.areaPreview && !p.trip) p.noTargetUntil = this.t + sec(1.2);
       this.refuse(p, skill, false);
       return;
@@ -835,7 +839,8 @@ export class Zone {
     p.riposteId = '';
     if (lunges) {
       const [m] = selected,
-        { face, speed } = lunge(p, m, m.kind === 'gate' ? 1.6 : 0);
+        { x, z } = p.input,
+        { face, speed } = m ? lunge(p, m, m.kind === 'gate' ? 1.6 : 0) : leap(Math.hypot(x, z) > 0.1 ? Math.atan2(x, z) : p.face);
       p.mounted = false;
       p.face = p.rushFace = face;
       p.rushSpeed = speed;
@@ -855,7 +860,7 @@ export class Zone {
       const m = selected[i];
       const { tier, power } = this.charge(p, family, i);
       if (lunges) {
-        p.palms.push({ at: this.t + own.marks.hits[i], began: this.t, closes: i > 0, family, target: m.id, power, tier, reply, replyAt: p.riposteAt });
+        p.palms.push({ at: this.t + own.marks.hits[i], began: this.t, closes: i > 0, family, target: m?.id ?? '', power, tier, reply, replyAt: p.riposteAt });
         return;
       }
       this.flying.push({
@@ -1108,7 +1113,7 @@ export class Zone {
           p,
           x,
           z,
-          (PLAYER.speed / HZ) * (p.mounted ? 1.25 : 1) * (p.until > t ? stride(p.anim) : 1),
+          (PLAYER.speed / HZ) * (p.mounted ? 1.25 : 1) * Math.min(p.until > t ? stride(p.anim) : 1, gaitOf(p.calling, p.craft)),
           this.area,
           this.winter,
           this.iceOpen || p.hero.quests.includes('lake'),
@@ -1117,7 +1122,7 @@ export class Zone {
         p.anim = moving ? 'run' : 'idle';
         if (moving) p.face = Math.atan2(x, z);
       }
-      if (keys & key.slash) {
+      if (keys & key.slash && !ask('busy', this, p)) {
         const known = this.targets(p, 13).filter((m) => m.warn >= t && m.kind !== 'gate' && this.inBlow(m, p)),
           threat = [...known, ...(this.challenge?.coming?.(p) ?? [])].sort((a, b) => a.warn - b.warn)[0];
         const start = threat ? guardAt(t, threat.warn, p.latency, p.free, p.lastSlash) : null;
@@ -1137,7 +1142,7 @@ export class Zone {
         if (skill.move !== second[p.calling]) ask('use', this, p, skill);
         else this.cast(p, skill);
       }
-      if (p.until <= t && (p.slashUntil >= t || ((p.trip ? p.trip.target : p.auto) && p.session && t - p.lastInput <= 15))) {
+      if (p.until <= t && !ask('busy', this, p) && (p.slashUntil >= t || ((p.trip ? p.trip.target : p.auto) && p.session && t - p.lastInput <= 15))) {
         const asked = p.slashUntil >= t,
           m = this.targets(p, moves[p.calling].start).find((m) => asked || !this.challenge?.veiled?.(m));
         if (m || asked) {
@@ -1330,6 +1335,8 @@ export class Zone {
         this.emit('parry', p, Number(good));
         const reply = (power: number) => ((36 * power) / 100) * (good ? 1.35 : 1);
         this.hit(m, p, this.weighed(p, reply(p.stats.power), reply(p.stats.plain)), undefined, !m.child || good || m.target !== p.id, this.stamp(p), good);
+      } else if (!aimed?.firm && ask('wards', this, p, m)) {
+        if (training) this.drill?.(p, true);
       } else if (training) {
         p.hp = Math.max(1, p.hp - 3);
         this.emit('hit', p, 3);
@@ -1387,11 +1394,13 @@ export class Zone {
   private roams(m: Mob) {
     return !m.child && m.kind !== 'warden' && m.kind !== 'dummy' && !this.challenge;
   }
-  /** Whatever runs after him and has not been struck by him has nobody to go after any more. Who is about to strike him keeps
-   * him in sight, so that nobody is rid of a foe by stepping out of its blow. */
+  /** Whatever runs after him has nobody to go after any more, once he has let everybody be for a while: it helps whoever wants
+   * to get away, and gives whoever hunts no foe less at his back. Who is about to strike him keeps him in sight, so that nobody
+   * is rid of a foe by stepping out of its blow. */
   private slipAway(p: Fighter) {
+    if (this.t - (this.struck.get(p) ?? -Infinity) < sec(4)) return;
     for (const m of this.mobs.values())
-      if (m.target === p.id && !m.warn && !m.credit[p.id] && this.roams(m)) this.lost.set(m, (this.lost.get(m) ?? new Set()).add(p.id));
+      if (m.target === p.id && !m.warn && this.roams(m)) this.lost.set(m, (this.lost.get(m) ?? new Set()).add(p.id));
   }
   private notices(m: Mob, p: Fighter) {
     return p.worn.robe !== 'leaf' || p.combat > this.t || !this.roams(m);
@@ -1638,7 +1647,7 @@ export class Zone {
       if (!isAdept(p)) continue;
       ask('landed', this, p, m, hit);
       // Better gear makes no blow heavier. That of a flying sword has none of it to begin with.
-      const geared = hit.family ? 100 : Math.max(100, p.stats.power);
+      const geared = hit.family && !hit.geared ? 100 : Math.max(100, p.stats.power);
       this.stances.wear(m, (hit.power * 100) / geared, this.lord(m), this.t);
     }
   }
@@ -1677,6 +1686,7 @@ export class Zone {
     for (const hit of hits) {
       const p = hit.from;
       p.combat = t + sec(5);
+      this.struck.set(p, t);
       this.lost.get(m)?.delete(p.id);
       if (m.kind === 'gate') {
         const open = this.open;

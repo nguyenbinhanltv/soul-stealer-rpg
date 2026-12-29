@@ -343,7 +343,7 @@ for (const calling of callings) {
     for (let i = 0; i < HZ; i++) gate.step();
     expect(child.target).toBe('u');
   });
-  it('Ngọc Hồ Ly shakes off with a dash whoever is after him and has not been struck by him · ' + calling, () => {
+  it('Ngọc Hồ Ly shakes off with a dash whoever is after him, once he has struck nobody for four seconds · ' + calling, () => {
     const flees = (jade?: Jade) => {
       const s = at({ jade }),
         { m, p } = s;
@@ -374,10 +374,23 @@ for (const calling of callings) {
     other.step(key.dash, 0, -1);
     for (let i = 0; i < 2 * HZ; i++) other.step();
     expect(other.m.target).toBe('u');
-    // From the first blow on it goes after him, however often he dashes.
-    s.step(key.dash, 0, -1);
+    // It goes after him while he fights, however often he dashes, and so does one that he has not struck himself.
+    const flee = () => {
+      for (const m of [s.m, late]) Object.assign(m, { warn: 0, next: s.z.t + 5 * HZ });
+      s.p.dash = 0;
+      s.step(key.dash, 0, -1);
+      for (let i = 0; i < HZ / 2; i++) s.step();
+      return [s.m.target, late.target];
+    };
+    const late = s.z.spawn('husk', offset(s.p, 0, 6));
+    Object.assign(s.m, { hp: s.m.max, warn: 0, next: s.z.t + 5 * HZ });
+    comes();
+    s.step(key.slash);
     for (let i = 0; i < HZ; i++) s.step();
-    expect(s.m.target).toBe('u');
+    expect(flee()).toEqual(['u', 'u']);
+    // Once he has let everybody be, the next dash rids him of both.
+    for (let i = 0; i < 4 * HZ; i++) s.step();
+    expect(flee()).toEqual(['', '']);
   });
   it('Áo Mây Trôi gives the dash back with a perfect guard, and only that · ' + calling, () => {
     for (const [robe, free] of [[undefined, false], ['cloud', true]] as const) {

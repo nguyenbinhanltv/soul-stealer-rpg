@@ -1,7 +1,7 @@
 /** The skills of a master of seals, as far as the region and his page have to agree on them. What the region does with those that
  * are still `planned` goes into sealRules.ts, and how it looks is in render/worldSeals.ts. */
 import { HZ } from '../protocol';
-import { always, patient, phases, type Heard, type Move } from '../frames';
+import { always, patient, phases, type Heard, type Marks, type Move } from '../frames';
 import type { Slot } from '../../slots';
 import type { Needs, Reason } from './craft';
 
@@ -81,7 +81,11 @@ export const turn = (_slot: Slot, _craft: object): string | undefined => undefin
 export const lacks = (_id: string, _has: Needs): Reason | undefined => undefined;
 /** What is heard when a skill gets to one of its stages, which an event of the kind `act` tells. */
 export const heard = (_skill: string, _stage = 0): Heard | undefined => undefined;
+/** How the view of whoever does it answers to a stage. */
+export const felt = (_skill: string, _stage: number): Marks['shake'] => undefined;
 /** The stages of a skill that his own page shows without waiting for the region, and in which frame. */
 export const led = (_skill: string): readonly (readonly [stage: number, frame: number])[] | undefined => undefined;
 /** What there is to see of him while he has nothing else to do, and until when. */
 export const handOf = (_seen: Seen, _tick: number): { anim: string; until: number } | undefined => undefined;
+/** How fast he walks because of what he keeps up meanwhile. */
+export const gait = (_craft: object) => 1;
