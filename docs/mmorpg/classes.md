@@ -125,7 +125,7 @@ Mọi lớp vào được đấu tay đôi, cờ PvP và chiến bang. Ai cũng 
 - **Song Kình:** bám theo đích cho tới 12 nhịp cuối, rồi lao thẳng. Sau lúc đó đi bộ không kịp thoát, phải đỡ hoặc lướt.
 - **Bày Trận:** vòng bám theo đích cho tới 26 nhịp cuối, rồi nằm yên. Đi bộ cũng không kịp ra khỏi vòng. Vòng chỉ nổ một nhịp và trúng mọi địch đứng trong. Trận sư đỡ hoặc lướt trước khi vòng nổ thì vòng tan.
 - **Kết quả trận:** có thêm trường `callings` khi có người không phải Kiếm Sĩ. Trận giữa hai Kiếm Sĩ ghi như cũ.
-- **Số liệu:** [`src/world/bouts.ts`](../../src/world/bouts.ts), tách khỏi số liệu đánh quái. Bài thử: `tests/world/bouts.test.ts` và `node scripts/verify/world-bouts.mjs`.
+- **Số liệu:** [`src/world/bouts.ts`](../../src/world/bouts.ts), tách khỏi số liệu đánh quái. Bài thử: `tests/world/bouts.test.ts` (luật), `tests/world/bouts-{fist,seal,both}.test.ts` (cân bằng từng cặp) và `node scripts/verify/world-bouts.mjs`.
 
 ### Cân bằng
 
