@@ -106,7 +106,12 @@ export type Corner = Rival & { numbers: { health: number; blow: number; heavy: n
  * one lends it. */
 export type Pairing = { id: string; even?: true; shade?: true; sides: [Corner, Corner] };
 /** How a match ended, for the two who fought it. */
-export type Outcome = Pairing & Pick<Match, 'score' | 'winner' | 'forfeited'> & { rounds: Round[] };
+export type Outcome = Pairing &
+  Pick<Match, 'score' | 'winner' | 'forfeited'> & {
+    rounds: Round[];
+    /** Somebody who came for this match only is taken back to where they were. */
+    home?: true;
+  };
 /** What stands around the fights of the arena. The server sends it when it has changed. All times are ticks of the frames. */
 export type ArenaView = {
   /** Who is free to be asked. */

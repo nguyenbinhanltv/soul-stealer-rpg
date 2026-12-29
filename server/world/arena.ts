@@ -413,7 +413,7 @@ export class Arena implements Runtime {
       if (!g) continue;
       g.room = undefined;
       g.owed = !!match;
-      g.last = last;
+      g.last = last && (g.visiting ? { ...last, home: true } : last);
       this.rest(g);
       if (match || (shade && (last || room.quitter))) continue;
       // The other one was gone before it began. That costs nobody the time they have waited.

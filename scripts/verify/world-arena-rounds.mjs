@@ -1,0 +1,318 @@
+/** Two browsers in the arena, from the page where an opponent is found to the result, for every way to find one and every
+ * way a match can end. The server is a disposable build with shorter rounds, or it would take a quarter of an hour. */
+import assert from 'node:assert/strict';
+import { build } from 'vite';
+import { launch } from './world-browser.mjs';
+import { until } from './world-fixture.mjs';
+
+const only = process.argv[2]?.split(',');
+const serverBundle = 'artifacts/world-arena/main.mjs';
+/** Seconds: a round, the pause before the next one, and when a search widens and offers a shadow. */
+const short = { round: 8, rest: 6, widens: 4, shade: 9 };
+await build({
+  configFile: false,
+  publicDir: false,
+  logLevel: 'error',
+  plugins: [
+    {
+      name: 'short-rounds',
+      enforce: 'pre',
+      transform(source, id) {
+        // How soon a process counts as lost is not what this looks at, and a busy machine starts them slowly.
+        if (id.endsWith('/server/world/host.ts')) return source.replace(/(now - heartbeat > )[\d_]+/, (_, limit) => limit + 30000);
+        if (!id.endsWith('/src/world/versus.ts')) return;
+        return Object.entries(short).reduce((code, [name, seconds]) => {
+          const all = new RegExp(`(export const (?:roundTimes|searching) = \\{[^}]*\\b${name}: )\\d+`);
+          assert(all.test(code), 'No time called ' + name);
+          return code.replace(all, '$1' + seconds);
+        }, source);
+      },
+    },
+  ],
+  build: {
+    ssr: 'server/world/main.ts',
+    target: 'node24',
+    outDir: 'artifacts/world-arena',
+    emptyOutDir: true,
+    rollupOptions: { output: { entryFileNames: 'main.mjs' } },
+  },
+});
+const f = await launch({ features: 'all', serverBundle, provider: { WORLD_ARENA_LIMIT: '4' } }),
+  players = [];
+/** Nobody strikes by himself, so that the check alone decides who wins.
+ * And it can send an order through the connection of the page, where it is not about the button for it. */
+const orders = (page) =>
+  page.addInitScript(() => {
+    if (location.protocol === 'http:')
+      localStorage.setItem('hon-kiem.settings', JSON.stringify({ version: 1, chosen: { autoSlash: false } }));
+    const Native = window.WebSocket;
+    let last, socket, more;
+    window.WebSocket = class extends Native {
+      constructor(...args) {
+        super(...args);
+        // Every region counts the orders anew.
+        this.addEventListener('message', ({ data }) => {
+          const m = typeof data === 'string' && JSON.parse(data);
+          if (m.op === 'welcome') [last, more] = [{ epoch: m.epoch, seq: 0 }, 0];
+        });
+      }
+      send(data) {
+        const m = JSON.parse(data);
+        socket = this;
+        if (m.seq) super.send(JSON.stringify((last = { ...m, seq: m.seq + more })));
+        else super.send(data);
+      }
+    };
+    window.__cut = () => socket.close();
+    window.__order = (arg, version) => {
+      more++;
+      const m = { epoch: last.epoch, seq: last.seq + 1, op: 'action', arg, id: 'check-' + more + '-' + last.seq, version };
+      last = m;
+      Native.prototype.send.call(socket, JSON.stringify(m));
+    };
+  });
+const small = { arena: true, touch: true, width: 844, height: 390, prepare: orders };
+const enter = async (name, hero, how, gear) => {
+  const acc = await f.server.create(name, { area: 'shore', auto: false }, ['lake', 'ferry']),
+    ask = (text, ...values) => f.db.connection.query(text, [acc.id, ...values]);
+  await ask('UPDATE world_character SET hero=hero || $2::jsonb WHERE id=$1', JSON.stringify({ linked: true, ...hero }));
+  if (gear)
+    await ask("UPDATE world_character SET hero=jsonb_set(hero,'{presets,0}',hero#>'{presets,0}' || $2::jsonb) WHERE id=$1", JSON.stringify(gear));
+  await f.db.connection.query('INSERT INTO world_identity(issuer,subject,owner) VALUES ($1,$2,$3)', ['test', name, acc.id]);
+  const p = await f.play(acc, how);
+  Object.assign(p, { name, acc, how });
+  p.page.setDefaultTimeout(12000);
+  p.button = (label) => p.page.getByRole('button', { name: label, exact: true });
+  p.press = (label) => (how.touch ? p.button(label).tap() : p.button(label).click());
+  p.order = (arg) => p.page.evaluate(([arg, version]) => window.__order(arg, version), [arg, p.hero.version]);
+  p.sees = (text) => p.page.getByText(text).first().waitFor();
+  /** The page of the arena, whether it is open already or not. */
+  p.opens = async () => {
+    if (!(await p.page.locator('.world-panel').isVisible())) await p.page.locator('.hub-map').click();
+    await p.button('Giao đấu').waitFor();
+  };
+  players.push(p);
+  return p;
+};
+const matches = async () => (await f.db.connection.query('SELECT detail FROM world_match ORDER BY at')).rows.map((r) => r.detail);
+const begun = () => until(() => players.every((p) => p.frame.duel && p.arena?.match), 'match', 20000);
+const round = (n) => until(() => players[0].frame.duel?.round === n && !players[0].frame.duel.count, 'round ' + n, 30000);
+/** Whoever has not even dashed once in the first round has not taken part. */
+const stir = () => Promise.all(players.map((p) => p.page.keyboard.press('Space', { delay: 80 })));
+const over = () => until(() => players.every((p) => !p.frame.duel && p.arena?.last), 'the end', 45000);
+const seek = async () => {
+  for (const p of players) await p.opens();
+  for (const p of players) await p.press('Tìm trận');
+};
+/** Nobody is matched while they rest, and that is over when the search is still young. */
+const rested = () => until(() => players.every((p) => !(p.hero.journey.record.protection > Date.now())), 'rest', 20000);
+const rich = { xp: 6000, owned: ['reed', 'sun', 'mist'] };
+const ways = {
+  /** Found by the search, decided by who has more health left when the time is up. */
+  async time() {
+    const [a, b] = players;
+    await a.opens();
+    await a.shot('rounds-lobby');
+    await a.press('Tìm trận');
+    await until(() => a.arena.search, 'search');
+    await a.page.waitForTimeout(1500);
+    await a.shot('rounds-search');
+    await b.opens();
+    await b.shot('rounds-lobby-small');
+    await b.press('Tìm trận');
+    await begun();
+    await a.page.locator('.hub-facing').waitFor();
+    await a.shot('rounds-found');
+    await b.shot('rounds-found-small');
+    await round(1);
+    await stir();
+    await strike(a, b);
+    await until(() => a.frame.duel.round === 2, 'second round', 20000);
+    await a.page.locator('.hub-pause').waitFor();
+    await a.page.waitForTimeout(1800);
+    // Another set by its key and another one by a tap.
+    await a.page.keyboard.press('2');
+    await b.page.locator('.hub-set').nth(2).tap();
+    await until(() => a.arena.match.set === 1 && b.arena.match.set === 2, 'sets');
+    await a.shot('rounds-pause');
+    await b.shot('rounds-pause-small');
+    await round(2);
+    await strike(a, b);
+    await over();
+    await a.sees('Thắng 2 – 0');
+    await b.sees('Thua 0 – 2');
+    await a.shot('rounds-won');
+    await b.shot('rounds-lost-small');
+    const [m] = await matches();
+    assert.deepEqual([m.score, m.winner, m.rounds.length], [[2, 0], 0, 2]);
+    assert.deepEqual(m.rounds.map((r) => r.sets), [[0, 0], [1, 2]]);
+  },
+  /** One loses the connection in the second round and stays away. */
+  async lost() {
+    const [a, b] = players;
+    await seek();
+    await begun();
+    await round(1);
+    await stir();
+    await round(2);
+    // The server hears of it at once. Otherwise it would notice after ten seconds, when the short rounds are over.
+    await b.context.setOffline(true);
+    await b.page.evaluate(() => window.__cut());
+    const cut = Date.now();
+    await until(() => !a.frame.duel, 'patience', 45000);
+    assert.ok(Date.now() - cut > 9000, 'Not waited for');
+    await a.sees('Thắng · Đông bỏ cuộc');
+    await a.shot('rounds-lost-connection');
+    await b.context.setOffline(false);
+    await until(() => b.frame && !b.frame.duel && b.arena, 'back in the arena', 20000);
+    const all = await matches();
+    assert.equal(all.length, count + 1);
+    assert.equal(all.at(-1).forfeited, b.me);
+  },
+  async gives() {
+    const [a, b] = players;
+    await seek();
+    await begun();
+    await round(1);
+    await stir();
+    await strike(a, b);
+    await round(2);
+    await a.page.locator('.world-track').click();
+    await a.press('Bỏ cuộc');
+    await a.shot('rounds-give-up');
+    await a.press('Xác nhận bỏ cuộc');
+    await over();
+    await a.sees('Thua · Bạn đã bỏ cuộc');
+    await b.sees('Thắng · Vân bỏ cuộc');
+    const all = await matches();
+    assert.equal(all.length, count + 1);
+    assert.equal(all.at(-1).forfeited, a.me);
+  },
+  /** A friend asks out of the open world, and nobody touches anybody. Afterwards both are where they were. */
+  async friend() {
+    const [a, b] = players;
+    for (const p of players) {
+      await p.opens();
+      await p.press('Rời Võ Đài');
+      await until(() => !p.frame.arena && p.self, 'home');
+    }
+    await a.order('team:invite-' + b.me);
+    await until(() => b.team?.invite, 'party');
+    await b.order('team:accept');
+    await until(() => a.team?.members.length === 2, 'two');
+    await rested();
+    for (const p of players) if (await p.page.locator('.world-panel').isVisible()) await p.page.keyboard.press('Escape');
+    await a.press('Đồng hành');
+    await a.press('Mời bạn bè đấu');
+    await a.press('Cân bằng');
+    await until(() => a.page.getByText('Đông · ').first().isVisible(), 'friend');
+    await a.shot('rounds-friends');
+    await a.press('Mời Đông');
+    await a.sees('Chờ Đông trả lời');
+    await b.page.waitForTimeout(700);
+    await b.shot('rounds-asked-small');
+    await b.press('Xem lời mời');
+    await b.sees('Vân mời giao đấu cân bằng');
+    await b.shot('rounds-answer-small');
+    await b.press('Nhận lời');
+    await begun();
+    assert.deepEqual(players.map((p) => p.self.max), [200, 200]);
+    await round(1);
+    await stir();
+    await until(() => !a.frame.arena && !b.frame.arena, 'home again', 60000);
+    const all = await matches();
+    assert.deepEqual([all.length, all.at(-1).winner, all.at(-1).score, all.at(-1).rounds.length], [count + 1, null, [0, 0], 3]);
+    assert.match(a.hero.journey.record.last[0].summary, /^Võ Đài · Cân bằng · Hòa · 0 – 0/);
+    for (const p of players) await p.sees('Hòa 0 – 0');
+    await a.page.waitForTimeout(700);
+    await a.shot('rounds-home');
+    await b.shot('rounds-home-small');
+  },
+  /** Alone in the queue. The gear is that of the other one, whom nothing on the page names. */
+  async shadow() {
+    const [a] = players;
+    if (!a.frame.arena) {
+      await a.order('arena:enter');
+      await until(() => a.frame?.arena && a.arena, 'arena');
+    }
+    await a.opens();
+    await a.press('Tìm trận');
+    await until(() => a.arena.search?.shade, 'shadow', 20000);
+    await a.page.waitForTimeout(1200);
+    await a.shot('rounds-shadow-offer');
+    assert.equal(a.arena.search.shade.name, '');
+    await a.press('Mới');
+    await a.press('Đấu bóng');
+    await until(() => a.frame.duel && a.arena.match?.shade, 'shadow fight');
+    await until(() => !a.frame.duel.count, 'start');
+    await stir();
+    await a.page.waitForTimeout(3500);
+    await a.shot('rounds-shadow');
+    await until(() => !a.frame.duel && a.arena.last, 'the end', 60000);
+    assert.ok(a.arena.last.shade && a.arena.search, 'The search does not go on');
+    await a.shot('rounds-shadow-over');
+    assert.equal((await matches()).length, count);
+    await a.press('Hủy tìm');
+  },
+  /** Nobody is near enough, but there is somebody. It takes both to agree, and both can read how far apart they are. */
+  async wide() {
+    const [a, b] = players;
+    await b.context.close();
+    players.length = 1;
+    const c = await enter('Tuyết', { ...rich, xp: 20000, owned: [...rich.owned, 'pearl'] }, small, { weapon: 'sun', charm: 'pearl' });
+    if (!a.frame.arena) {
+      await a.order('arena:enter');
+      await until(() => a.frame?.arena && a.arena, 'arena');
+    }
+    await seek();
+    await until(() => a.arena.search?.wide && c.arena.search?.wide, 'the offer', 20000);
+    await a.page.waitForTimeout(700);
+    await a.shot('rounds-wide');
+    await c.shot('rounds-wide-small');
+    await a.press('Nhận đấu');
+    await a.sees('Bạn đã nhận, chờ Tuyết');
+    assert.ok(!a.frame.duel, 'One of them is enough');
+    await a.shot('rounds-wide-taken');
+    await c.press('Nhận đấu');
+    await begun();
+    await a.order('vs:leave');
+    await until(() => players.every((p) => !p.frame.duel), 'called off');
+    assert.equal((await matches()).length, count);
+    // The one who stayed goes on looking from where they were.
+    assert.ok(c.arena.search, 'The search is lost');
+  },
+};
+/** The first walks up to the other one and hits once. */
+async function strike(a, b) {
+  const foe = () => [...a.slots.values()].find((x) => x.id !== a.me),
+    hp = foe().hp;
+  for (let i = 0; i < 60 && foe().hp === hp && a.frame.duel; i++) {
+    const { x, z } = foe(),
+      [dx, dz] = [x - a.self.x, z - a.self.z];
+    if (Math.hypot(dx, dz) > 2) {
+      const key = Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 'd' : 'a') : dz > 0 ? 's' : 'w';
+      await a.page.keyboard.press(key, { delay: 60 });
+    } else await a.page.keyboard.press('j', { delay: 40 });
+  }
+  assert.ok(foe().hp < hp, 'Never hit');
+}
+let count = 0;
+try {
+  await enter('Vân', rich, { arena: true, prepare: orders });
+  await enter('Đông', { ...rich, calling: 'fist' }, small);
+  for (const [name, run] of Object.entries(ways)) {
+    if (only && !only.includes(name)) continue;
+    count = (await matches()).length;
+    const start = Date.now();
+    await run();
+    console.log(name, 'done in', Math.round((Date.now() - start) / 1000), 's,', (await matches()).length, 'results');
+  }
+} catch (e) {
+  for (const p of players) {
+    console.log(p.name, p.messages.slice(-5), p.self, p.frame?.duel, JSON.stringify(p.arena)?.slice(0, 600));
+    await p.shot('rounds-error-' + p.name).catch(() => {});
+  }
+  throw e;
+} finally {
+  await f.stop();
+}

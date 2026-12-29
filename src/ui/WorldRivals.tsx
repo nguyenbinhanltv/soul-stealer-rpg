@@ -41,6 +41,7 @@ export function Searching({ search, others = 0, hero, tick, send }: { search: Se
   const range = search.reach === near ? t('arena.range', { a, b }) : t('arena.widened', { n: search.reach, a, b });
   return (
     <section className="hub-search">
+      {search.wide && <Wide {...{ search, send }} wide={search.wide} />}
       <h3 className="display">
         {t('arena.searching')} <time>{clock(waited)}</time>
       </h3>
@@ -59,7 +60,6 @@ export function Searching({ search, others = 0, hero, tick, send }: { search: Se
         </ol>
       </div>
       <p className="hub-search__soft">{others ? t('arena.others', { n: others }) : t('arena.alone')}</p>
-      {search.wide && <Wide {...{ search, send }} wide={search.wide} />}
       <Button onClick={() => send('vs:leave')}>{t('arena.stop')}</Button>
     </section>
   );
@@ -99,10 +99,13 @@ export function Shade({ hero, offered, blade, send, lend }: Offered & { send: Se
     <section className="hub-shade">
       <h3 className="display">{t('arena.shade')}</h3>
       {offered && (
-        <p>
-          {t('arena.meanwhile')} {offered.name && t('arena.shadowOf', { name: offered.name }) + ' · '}
-          {t(`glossary.${offered.calling}`)} · {t('glossary.power')} {count(offered.might)}
-        </p>
+        <>
+          <p>{t('arena.meanwhile')}</p>
+          <p>
+            {offered.name && t('arena.shadowOf', { name: offered.name }) + ' · '}
+            {t(`glossary.${offered.calling}`)} · {t('glossary.power')} {count(offered.might)}
+          </p>
+        </>
       )}
       <p className="hub-search__soft">{t('arena.shadeText')}</p>
       <Choice<Level>

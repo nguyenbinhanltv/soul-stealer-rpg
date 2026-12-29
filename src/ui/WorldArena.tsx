@@ -10,6 +10,7 @@ import {
   type ArenaView,
   type Corner,
   type FriendsView,
+  type Outcome,
   type Pairing,
   type Rival,
 } from '../world/versus';
@@ -108,7 +109,11 @@ export function Facing({ match, me }: { match: Pairing; me: string }) {
 
 const tabs = ['search', 'record'] as const;
 type Tab = (typeof tabs)[number];
-type Props = Pick<AdventureProps, 'hero' | 'frame' | 'self' | 'send' | 'busy'> & { view?: ArenaView; friends?: FriendsView };
+type Props = Pick<AdventureProps, 'hero' | 'frame' | 'self' | 'send' | 'busy'> & {
+  view?: ArenaView;
+  friends?: FriendsView;
+  last?: Outcome;
+};
 /** The page of the arena in there, and out in the world where one can ask a friend from. */
 export function WorldArena(props: Props) {
   const { hero, frame, send, busy } = props;
@@ -170,7 +175,7 @@ function Fighting({ hero, frame, self, send, view }: Props) {
   );
 }
 
-function Meet({ hero, frame, self, send, view, friends, chat }: Props & { chat: (cmd: string) => void }) {
+function Meet({ hero, frame, self, send, view, friends, last, chat }: Props & { chat: (cmd: string) => void }) {
   const t = useT('world'),
     device = useDevice(),
     [arms, bring] = useArms();
@@ -184,10 +189,12 @@ function Meet({ hero, frame, self, send, view, friends, chat }: Props & { chat: 
     { from: friends?.from, yes: 'arena:yes:', no: 'arena:no' },
   ];
   const called = calls.some((c) => c.from);
+  const shade = view && <Shade {...{ hero, send }} offered={search?.shade} blade={arms.blade} lend={() => chat('safe:shade')} />;
   const [out, back] = view?.out ? [view.out, 'vs:decline'] : [friends?.out, 'arena:no'];
   return (
     <>
-      {view?.last && <Ended last={view.last} me={self.id} />}
+      {/* Whoever looks for the next one is done with it, unless it was only to pass the time. */}
+      {last && (!search || last.shade) && <Ended last={last} me={self.id} />}
       {calls.map(
         ({ from, yes, no }) =>
           from && (
@@ -207,7 +214,10 @@ function Meet({ hero, frame, self, send, view, friends, chat }: Props & { chat: 
       )}
       {rest > 0 && <p className="world-unmet">{t('arena.resting', { seconds: Math.ceil(rest / 1000) })}</p>}
       {search ? (
-        <Searching {...{ search, hero, send }} others={view.others} tick={frame.tick} />
+        <>
+          <Searching {...{ search, hero, send }} others={view.others} tick={frame.tick} />
+          {search.shade && shade}
+        </>
       ) : (
         !called && (
           <>
@@ -231,7 +241,7 @@ function Meet({ hero, frame, self, send, view, friends, chat }: Props & { chat: 
       ) : (
         rest <= 0 && !called && <Rivals {...{ hero, view, friends, arms, send }} />
       )}
-      {view && <Shade {...{ hero, send }} offered={search?.shade} blade={arms.blade} lend={() => chat('safe:shade')} />}
+      {!search?.shade && shade}
       {view && <p className="settings__label">{t('arena.rooms', { on: view.rooms.on, limit: view.rooms.limit })}</p>}
     </>
   );

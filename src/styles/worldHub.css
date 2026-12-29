@@ -1284,6 +1284,11 @@
 .world .hub-offer {
   width: 100%;
 }
+.world .hub-search .hub-offer {
+  padding-top: 0;
+  border-top: 0;
+  border-bottom: 1px solid var(--rule);
+}
 .world .hub-rounds {
   display: grid;
   gap: var(--space-1);

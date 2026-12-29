@@ -10,6 +10,8 @@ import { Key } from './parts/Button';
 
 export const count = (n: number) => written(languageOf('world'), n);
 export const clock = (seconds: number) => Math.floor(seconds / 60) + ':' + String(Math.floor(seconds % 60)).padStart(2, '0');
+/** Keeps the words together where the line is too short for all of it. */
+export const whole = (text: string) => text.replaceAll(' ', '\u00a0');
 /** Which of the two sides this one is on. */
 export const sideOf = ({ sides }: Pairing, me: string): Side => (sides[1].id === me ? 1 : 0);
 /** Own side first. */

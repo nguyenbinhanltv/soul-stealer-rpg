@@ -75,7 +75,6 @@ export default area({
   party: 'in your party',
   ask: 'Invite {name}',
   asking: 'Invite a friend',
-  called: `Somebody invites you to the ${names.arena}`,
   challenge: 'Challenge',
   accept: 'Accept',
   decline: 'Decline',

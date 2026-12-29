@@ -39,7 +39,7 @@ import { direction, quest, wardenStatus } from '../world/route';
 import { attacks } from '../world/warden';
 import { gateContribution } from '../world/gate';
 import { WorldArena, Facing } from './WorldArena';
-import { clock, nameIn, Pause, standing, tally } from './WorldBout';
+import { clock, nameIn, Pause, standing, tally, whole } from './WorldBout';
 import { WorldGate } from './WorldGate';
 import { Brush } from './parts/Brush';
 import { forPin, Forge, gateText, localActions, MapPanel, Party, type Team } from './WorldPanels';
@@ -151,7 +151,8 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
   notes.current ??= new Notes(tell);
   const [hall, setHall] = useState<import('../world/community').HallView>();
   const [fights, setFights] = useState<import('../world/versus').ArenaView>(),
-    [friends, setFriends] = useState<import('../world/versus').FriendsView>();
+    [friends, setFriends] = useState<import('../world/versus').FriendsView>(),
+    [ended, setEnded] = useState<import('../world/versus').Outcome>();
   /** The arena looked for an opponent when it was heard of last, and whether the connection was lost since. */
   const seeking = useRef({ on: false, cut: false });
   const [ping, setPing] = useState<Signal>();
@@ -178,6 +179,8 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
           // The arena itself was started again, and with it went every search.
           if (on && cut && !m.view.search && !m.view.match) toast(t('arena.stopped'), REFUSED);
           seeking.current = { on: !!m.view.search, cut: false };
+          if (m.view.match) setEnded(undefined);
+          else if (m.view.last?.home) setEnded(m.view.last);
           setFights(m.view);
         }
         if (m.op === 'friends') setFriends(m.view);
@@ -299,10 +302,12 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
     // Whoever comes from the ring is in the middle of a match and goes back by themselves.
     if (apart && !duel) go(() => way.show('arena'));
     else leave();
+    // How the one match went for which somebody came is read back where they were.
+    if (!apart && ended) go(() => way.show('arena'));
   }, [apart]);
   useEffect(() => {
-    // How the match went is read before anything else is done. Whoever came for this one match is on the way back by then.
-    if (apart && !duel && fights?.last) go(() => way.show('arena'));
+    // And in the arena before anything else is done.
+    if (apart && !duel && fights?.last && !fights.last.home) go(() => way.show('arena'));
   }, [fights?.last?.id, !duel]);
   const free = !run && !apart && !duel && !practice && !!frame && !frame.combat && !frame.dead && !frame.lobby;
   // What a lord left is shown once the fight is over and nothing else is being read.
@@ -535,7 +540,7 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
   };
   // Everything a page is drawn from. What is missing here still follows within a second.
   const seen = [
-    ...[at?.id, hero, hall, team, ping, fights, friends, actors.length, at?.tab, game?.mute, goal, pinId],
+    ...[at?.id, hero, hall, team, ping, fights, friends, ended, actors.length, at?.tab, game?.mute, goal, pinId],
     ...[status, lost, stale, sending, touch, game?.level, folded],
     frame && glance(frame),
     nearby.join(),
@@ -574,7 +579,7 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
           <SettingsPage mode="world" game={game} touch={touch} preview={!!frame.areaPreview} sound={game.level} reset={() => game.resetSettings()} say={v} />
         </>
       );
-    if (page === 'arena') return <WorldArena {...fields} view={fights} friends={friends} />;
+    if (page === 'arena') return <WorldArena {...fields} view={fights} friends={friends} last={fights?.last ?? ended} />;
     if (page === 'journal')
       return (
         <WorldJournal
@@ -943,7 +948,9 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
                               : duel.protection
                                 ? 'Bảo hộ · ' + duel.protection + ' giây'
                                 : apart
-                                  ? t('arena.standing', standing(duel)) + (duel.count ? '' : ' · ' + t('arena.tally', tally(duel)))
+                                  ? [t('arena.standing', standing(duel)), ...(duel.count ? [] : [t('arena.tally', tally(duel))])]
+                                      .map(whole)
+                                      .join('\u00a0· ')
                                   : 'Bên ' + (duel.side + 1) + ' · ' + duel.score.join(' – ')
                             : apart
                               ? search
