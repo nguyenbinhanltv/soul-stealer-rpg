@@ -31,6 +31,7 @@ import { countDown } from './math';
 import { advanceOmen, seekLight } from './omens';
 import { swear } from './oaths';
 import { advanceOrdeal, beginOrdeal } from './ordeal';
+import { standFast } from './fist';
 import { freeOrbs, updateOrbs } from './orbs';
 import { restInPeace, updatePlayer } from './player';
 import { drainFervor, refreshMultipliers } from './progression';
@@ -196,6 +197,7 @@ function play(w: World, input: PlayerInput, foesMove: boolean): void {
   weighFervor(w);
   refreshMultipliers(w);
   gatherIntent(w, heard);
+  standFast(w, heard);
 }
 
 /** After the fall the pond goes on living without its ronin. */

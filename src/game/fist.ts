@@ -19,9 +19,12 @@ import { isStill } from './still';
 import { sweepPlace } from './sweep';
 import { callLightning } from './thunder';
 import { turnBolts } from './turning';
-import type { BladeArchetype, ChainId, FistSkill, FistState, Opener, PlayerInput, PlayerState, Refusal } from './types';
+import type { BladeArchetype, ChainId, EnemyState, FistSkill, FistState, Opener, PlayerInput, PlayerState, Refusal, SimState } from './types';
 import { healPlayer, setAction } from './vitals';
 import { emit, findEnemy, type Enemy, type World } from './world';
+
+/** The page asks some of this as well, and it has no more than the state. */
+type Shown = { readonly state: Readonly<SimState> };
 
 const ENDS: Readonly<Record<Opener, ChainId>> = { rush: 'chain_thrust', ward_out: 'chain_push', quake: 'chain_whirl' };
 /** What a run begins with. */
@@ -53,9 +56,9 @@ const steers = ({ moveX, moveZ }: PlayerInput) => length(moveX, moveZ) > 0.1;
 export const inward = (w: World) => Math.pow(1 + FIST.force.gains, w.state.fist?.force ?? 0);
 
 /** Seconds from one Song Kình to the next, and from one Hộ Thể to the next. */
-const swift = (w: World) => (w.state.oath === 'frail' ? SWORN.frail.cooldown : 1);
-export const rushRests = (w: World) => FIST.rush.rests * TICK * (1 - GIFTS.twinforce.haste * Math.max(0, w.state.blessings.twinforce - 1)) * swift(w);
-export const wardRests = (w: World) => FIST.ward.rests * TICK * swift(w);
+const swift = (w: Shown) => (w.state.oath === 'frail' ? SWORN.frail.cooldown : 1);
+export const rushRests = (w: Shown) => FIST.rush.rests * TICK * (1 - GIFTS.twinforce.haste * Math.max(0, w.state.blessings.twinforce - 1)) * swift(w);
+export const wardRests = (w: Shown) => FIST.ward.rests * TICK * swift(w);
 /** Frames for which a ward stands that has taken so many blows, from the press on. */
 export const wardLasts = (notches: number) => FIST.ward.stands + Math.min(FIST.ward.longest, FIST.ward.keeps + FIST.ward.more * notches);
 
@@ -94,8 +97,7 @@ function turnTo(w: World, input: PlayerInput, prey: { x: number; z: number } | n
   else player.slashFacing = steers(input) ? Math.atan2(input.moveX, input.moveZ) : player.facing;
 }
 /** A lord on his knees whom Liên Hoàn would reach. */
-export function kneelingLord(w: World): Enemy | null {
-  const { player, enemies } = w.state;
+export function kneelingLord<E extends EnemyState>({ state: { player, enemies } }: { state: Pick<SimState, 'player'> & { enemies: readonly E[] } }): E | null {
   return enemies.find((enemy) => enemy.kneels > 0 && length(enemy.x - player.x, enemy.z - player.z) - enemy.radius <= LAST.reach) ?? null;
 }
 
@@ -411,7 +413,7 @@ function answer(w: World, fist: FistState): void {
 // --- Liên Hoàn --------------------------------------------------------------------------
 
 /** What it would end with now, or null if it cannot follow anything. */
-export function endingOf(w: World): ChainId | null {
+export function endingOf(w: Shown): ChainId | null {
   const { fist } = w.state;
   if (fist?.link) return ENDS[fist.link.by];
   return kneelingLord(w) ? 'chain_thrust' : null;
@@ -473,6 +475,13 @@ export function goOn(w: World): void {
   if (!fist) return;
   answer(w, fist);
   if (fist.ward && (player.action !== 'ward' || fist.ward.age >= wardLasts(fist.ward.notches))) lose(w, fist);
+}
+
+/** What is worth sword intent to a swordsman without a blow of his own is worth some wind to him. */
+export function standFast(w: World, from: number): void {
+  const { fist } = w.state;
+  if (!fist) return;
+  for (let i = from; i < w.events.length; i++) if (w.events[i].type === 'armyBow') gather(w, fist, FIST.gains.bow, 1);
 }
 
 /** A blow has thrown him out of whatever he was doing. His arms come down, and of a wind that has not been struck into the ground yet half is left. */

@@ -4,6 +4,7 @@ import { CALLINGS } from '../src/game/callings';
 import { BIOME_ORDER, BLESSING_ORDER, BONDS, CALLING_ORDER, LAST, MAX_BLESSING, OATH_ORDER, SOUL, TICK } from '../src/game/config';
 import { interrupt } from '../src/game/enemies/common';
 import { fireBolt } from '../src/game/hazards';
+import { standFast } from '../src/game/fist';
 import { FIST, STAGES } from '../src/game/fistTable';
 import { outcomeOf, replay } from '../src/game/replay';
 import { createSim } from '../src/game/sim';
@@ -246,6 +247,14 @@ describe('Địa Chấn', () => {
     field.state.player.x = 12;
     const events = frames(field, 70);
     expect(only(events, 'hit').map(({ enemyId }) => enemyId)).toEqual([foe.id]);
+  });
+
+  it('comes from the general as well, before whom he has not stirred', () => {
+    const field = ring();
+    standFast(worldOf(field, [{ type: 'armyBow', x: 0, z: 0 }]), 0);
+    expect(has(field).blows).toBe(FIST.gains.bow);
+    standFast(worldOf(field, [{ type: 'armyBow', x: 0, z: 0 }]), 1);
+    expect(has(field).blows).toBe(FIST.gains.bow);
   });
 
   it('is gathered by hits, less by each one that the same blow meets', () => {

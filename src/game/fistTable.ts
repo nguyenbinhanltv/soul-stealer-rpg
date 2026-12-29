@@ -77,9 +77,9 @@ export const FIST = {
     },
   },
   /** What a hit is worth of the hundred that Địa Chấn takes, and what each one after the first is, of a blow that meets several. A run has
-   * many more foes than a road, and also less time. */
+   * many more foes than a road, and also less time. `bow`: of the general, for whoever stood still before him. */
   full: 100,
-  gains: { cut: 5, last: 8, skill: 10, more: 0.35 },
+  gains: { cut: 5, last: 8, skill: 10, more: 0.35, bow: 40 },
   /** Nội Lực: by this share every full gauge of souls makes his blows and his skills stronger than they were, and so much health it adds. */
   force: { gains: 0.16, health: 12 },
   /** Beyond this, in radians, nobody draws him off the way he steers. The one he has picked himself is worth so many metres. */
