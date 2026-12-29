@@ -2,6 +2,7 @@ import { animals, onRoad, waypoint } from './animals';
 import { rebate, rebateCap } from './resources';
 import { aim, equippedArt, wantsShown, wardReach, type Art } from './arts';
 import { nearestMark } from './navigation';
+import { breath, wornRelics } from './relics';
 import { applied } from './workshop';
 import { array, callingOf, lunge, moves, rush, stride, stroke, type Calling } from './callings';
 import { combos, frameData, paced, second } from './moves';
@@ -164,6 +165,8 @@ const alive = (p: Fighter) => !p.dead && p.hp > 0;
 const strikes = (p: Point, angle: number, target: Point, arc: number) =>
   Math.cos(angle - toward(p, target)) >= Math.cos(arc);
 export const eligible = (f: Fighter, e: Point, t: number) => distance(f, e) <= 24 && f.lastActive >= t - sec(15);
+/** From when on he can dash again. */
+export const dashFrom = (p: Fighter) => (p.spare ? p.endDash : Math.max(p.endDash, p.dash));
 const freshTry = { hits: 0, since: -1, camp: -1, kills: 0 };
 /** Death, another set and every private fight end the ward, the open window and the camp being timed. */
 export function clearArt(p: Fighter) {
@@ -185,6 +188,11 @@ export function equip(p: Fighter, h: Hero) {
   if (!applied(h).light) p.lightStep = false;
   const exhausted = p.stats.poise - p.poise;
   p.stats = resolveHero(h);
+  const { jade } = p.worn;
+  p.worn = wornRelics(h);
+  if (p.worn.robe !== 'shade') p.spare = false;
+  // A breath that waits for a blow stays with the jade that keeps it.
+  if (jade === 'calm' && p.worn.jade !== jade) p.still = 0;
   p.poise = Math.max(0, p.stats.poise - exhausted);
   p.max = p.stats.max;
   p.hp = Math.min(p.hp, p.max);
@@ -523,7 +531,20 @@ export class Zone {
     }
     list.push(hit);
     this.hits.set(m, list);
+    this.takeBack(p, m);
     return hit;
+  }
+  private takeBack(p: Fighter, m: Mob) {
+    const { owed } = p;
+    if (owed?.to !== m.id || owed.until < this.t || !alive(p)) return;
+    p.owed = undefined;
+    const back = Math.min(p.max - p.hp, owed.back);
+    p.hp += back;
+    if (back) this.emit('heal', p, back);
+  }
+  /** One blow has used the breath after a dodge up, where it does not run out by itself. */
+  private spent(p: Fighter) {
+    if (p.worn.jade === 'calm') p.still = Math.min(p.still, this.t);
   }
   /** A realm is worth less than one point of most blows, and rounding would swallow it. So the blow without its share is
    * rounded as ever, and what is left over of the share waits for the next one. Many of them together are worth what the
@@ -731,6 +752,7 @@ export class Zone {
       });
       this.emit('cast', p, tier, m, family);
     });
+    this.spent(p);
   }
   /** What one use of the second button is worth in this system. */
   private charge(p: Fighter, family: Family, i: number) {
@@ -765,6 +787,7 @@ export class Zone {
       this.emit('cast', p, tier, at[i], family);
       return { family, power };
     });
+    this.spent(p);
     for (const [i, s] of (apart ? systems.map((x) => [x]) : [systems]).entries()) {
       const warded =
         equippedArt(p.hero)?.art === 'ward' && ward && ward.until > this.t && distance(at[i], ward) <= wardReach;
@@ -904,7 +927,7 @@ export class Zone {
     if (p.hitAt === t) this.cut(p);
     this.palms(p);
     const { dash } = frameData[p.calling],
-      ready = Math.max(p.endDash, p.dash);
+      ready = dashFrom(p);
     if (this.areaPreview && (keys & key.dash) && ready > t && ready - t <= dash.buffer)
       this.bufferedDash.set(p, { at: ready, face: moving ? Math.atan2(x, z) : p.face });
     const queued = this.areaPreview && this.bufferedDash.get(p);
@@ -913,8 +936,12 @@ export class Zone {
       if (moving) p.face = Math.atan2(x, z);
       else if (queued) p.face = queued.face;
       p.endDash = t + dash.total;
-      p.dash = t + dash.cooldown - (p.lightStep && p.stats.gear.light ? sec(0.15) : 0);
-      p.lightStep = false;
+      p.slipped = p.dash > t;
+      p.spare = !p.slipped && p.worn.robe === 'shade';
+      if (!p.slipped) {
+        p.dash = t + dash.cooldown - (p.lightStep && p.stats.gear.light ? sec(0.15) : 0);
+        p.lightStep = false;
+      }
       p.immune = t + dash.immune;
       this.halt(p);
       p.guard = -1000;
@@ -977,7 +1004,7 @@ export class Zone {
           p.mounted = false;
           p.handCut = p.slashUntil >= t;
           if (m) p.face = toward(p, m);
-          p.branch = p.slashUntil >= t && follow(t - p.endDash, p.stats.skills.includes('pursuit'));
+          p.branch = !p.slipped && p.slashUntil >= t && follow(t - p.endDash, p.stats.skills.includes('pursuit'));
           p.slashUntil = -1;
           p.combo = p.branch ? 3 : t < p.comboUntil ? (p.combo % 3) + 1 : 1;
           const art = p.combo === 3 && p.handCut && p.artState.turn >= t ? equippedArt(p.hero) : undefined;
@@ -996,6 +1023,7 @@ export class Zone {
             ((SLASH.damage * SLASH.comboMul[p.combo - 1] * power) / 100) * (p.still > t ? 1.25 : 1) * moves[p.calling].force;
           p.power = blow(p.stats.power);
           p.plain = blow(p.stats.plain);
+          this.spent(p);
           const { sweep, narrow } = this.shape(p),
             form = enabled(p.hero, 'classes') ? (sweep ? 'w' : narrow ? 'n' : '') : '';
           this.animate(p, 'slash_' + p.combo + form, total);
@@ -1026,6 +1054,7 @@ export class Zone {
   }
   private hurt(p: Fighter, damage: number, cause?: Mob) {
     if (p.immune > this.t || !alive(p)) return;
+    if (p.turned > this.t) return void this.emit('parry', p, 0);
     p.mounted = false;
     const taken = Math.min(p.hp, damage);
     if (p.artState.since >= 0) p.artState.hits++;
@@ -1037,8 +1066,10 @@ export class Zone {
     p.recoverAt = this.t + 75;
     p.immune = this.t + sec(PLAYER.hurtInvuln);
     this.emit('hit', p, taken);
+    if (p.worn.jade === 'bell' && cause) p.owed = { to: cause.id, back: Math.ceil(taken / 3), until: this.t + sec(2) };
     // As in school combat, a third cut with poise left can finish its wind-up under a blow. So can a rush.
-    const held = p.poise > 0 && ((blowOf(p.anim) === 3 && p.hitAt > this.t) || p.palms.length > 0);
+    const firm = blowOf(p.anim) >= (p.worn.robe === 'ember' ? 1 : 3) && p.hitAt > this.t,
+      held = p.poise > 0 && (firm || p.palms.length > 0);
     if (p.hp && !held) {
       this.halt(p);
       p.comboUntil = 0;
@@ -1048,6 +1079,7 @@ export class Zone {
     }
     if (!p.hp) {
       clearArt(p);
+      this.spent(p);
       this.bufferedDash.delete(p);
       p.dead = this.t + sec(8);
       if (this.areaPreview && cause && !this.challenge) p.fallen = fellTo(cause);
@@ -1074,7 +1106,7 @@ export class Zone {
       if (!training) p.combat = t + sec(5);
       if (t < p.immune) {
         if (training) this.drill?.(p, true);
-        if (t - p.endDash + frameData[p.calling].dash.total <= sec(0.18) && p.cool <= t) {
+        if (!p.slipped && t - p.endDash + frameData[p.calling].dash.total <= sec(0.18) && p.cool <= t) {
           if (!training) {
             this.bless(p, m);
             this.record(p, 'dodge', 'dodge/' + m.id + '/' + t);
@@ -1083,7 +1115,7 @@ export class Zone {
           }
           p.artState.target = m.id;
           p.artState.chase = t + sec(4);
-          p.still = t + sec(1.7);
+          p.still = t + (p.worn.jade === 'calm' ? breath.kept : breath.lasts);
           p.cool = t + sec(6);
           p.dash = t;
           p.lightStep = p.stats.gear.light;
@@ -1116,6 +1148,8 @@ export class Zone {
           this.emit('heal', p, restored);
         }
         this.animate(p, 'parry_1', sec(0.34));
+        if (good && p.worn.robe === 'cloud') p.dash = t;
+        if (good && p.worn.jade === 'twin') p.turned = t + sec(1.5);
         p.lastSlash = -1000;
         this.emit('parry', p, Number(good));
         const reply = (power: number) => ((36 * power) / 100) * (good ? 1.35 : 1);
@@ -1145,6 +1179,19 @@ export class Zone {
       endMove(m.pattern, t);
       m.next = Math.max(m.next, m.pattern.rest);
     }
+  }
+  /** What roams the field, of which two robes speak. The gate, the guardian and the dummy are no such thing. */
+  private roams(m: Mob) {
+    return !m.child && m.kind !== 'warden' && m.kind !== 'dummy' && !this.challenge;
+  }
+  private notices(m: Mob, p: Fighter) {
+    return p.worn.robe !== 'leaf' || p.combat > this.t || !this.roams(m);
+  }
+  /** Three may strike at the same fighter from near and two from afar, and only one of all who comes in the robe of the ferry. */
+  private waits(m: Mob, p: Fighter) {
+    const [near, far] = ['m', 'r'].map((from) => this.standing.get(p.id + from) ?? 0);
+    if (p.worn.robe === 'ferry' && this.roams(m)) return near + far >= 1;
+    return m.kind === 'wisp' ? far >= 2 : near >= 3;
   }
   private enemyStep(m: Mob) {
     const t = this.t;
@@ -1208,7 +1255,7 @@ export class Zone {
     if (!target || t >= m.lock) {
       const score = (p: Fighter) => distance(p, m) - (m.credit[p.id]?.last > t - sec(4) ? 6 : 0);
       target = options
-        .filter((p) => distance(m, p) < (m.kind === 'warden' || m.child ? 22 : 10) || p.id === m.target || m.credit[p.id])
+        .filter((p) => (this.notices(m, p) && distance(m, p) < (m.kind === 'warden' || m.child ? 22 : 10)) || p.id === m.target || m.credit[p.id])
         .sort((a, b) => score(a) - score(b))[0];
       m.target = target?.id ?? '';
       m.lock = t + 60;
@@ -1234,9 +1281,9 @@ export class Zone {
       constrain(m, this.area, this.winter, this.iceOpen);
       m.anim = 'move';
     } else if (t >= m.next) {
-      const count = this.standing.get(m.target + (ranged ? 'r' : 'm')) ?? 0;
-      if (count >= (ranged ? 2 : 3)) return;
-      this.standing.set(m.target + (ranged ? 'r' : 'm'), count + 1);
+      if (this.waits(m, target)) return;
+      const from = m.target + (ranged ? 'r' : 'm');
+      this.standing.set(from, 1 + (this.standing.get(from) ?? 0));
       const attack = m.pattern && beginMove(m.pattern, m.hp, m.max);
       if (attack) m.radius = attack.radius;
       m.warn = t + (attack?.ticks ?? windup(m.kind));
@@ -1511,6 +1558,7 @@ export class Zone {
       const drop = m.kind === 'wisp' ? 2 : 1;
       if (alive(p)) {
         p.souls += drop;
+        if (p.worn.jade === 'drop') p.dash = this.t;
         p.hp = Math.min(p.max, p.hp + 2 * drop);
       }
       this.emit('soul', m, drop, p, undefined, p.id);
