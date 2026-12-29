@@ -21,5 +21,5 @@ export const glance = (f: Frame): string =>
     Math.floor(f.tick / HZ),
     [f.area, f.winter, f.iceOpen, f.camps, f.gate.phase, f.warden],
     [f.combat, !!f.dead, f.riding, f.walking, f.trip?.state],
-    [f.lobby, f.challenge, f.practice?.id, f.practice?.demo, f.duel?.id, f.duel?.count, f.run?.step, f.run?.choice],
+    [f.lobby, f.challenge, f.practice?.id, f.practice?.demo, f.duel?.id, f.duel?.count, f.run?.step, f.run?.choice, f.run?.kind === 'hunt' && f.run.phase],
   ]);

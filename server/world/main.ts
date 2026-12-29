@@ -1,3 +1,4 @@
+import { huntLimit } from '../../src/world/hunts';
 import { SignIn } from './identity';
 import { WorldGame } from './game';
 import { WorldStore } from './store';
@@ -26,6 +27,7 @@ async function gateway() {
     WORLD_PORT = '8092',
     WORLD_LIMIT = '20',
     WORLD_ARENA_LIMIT = '8',
+    WORLD_HUNT_LIMIT = String(huntLimit),
     WORLD_INVITE,
   } = process.env;
   if (!WORLD_DB || !WORLD_ORIGIN) throw Error('Set WORLD_DB and WORLD_ORIGIN');
@@ -33,6 +35,8 @@ async function gateway() {
     throw Error('WORLD_LIMIT must be a positive integer');
   if (!Number.isSafeInteger(Number(WORLD_ARENA_LIMIT)) || Number(WORLD_ARENA_LIMIT) < 1)
     throw Error('WORLD_ARENA_LIMIT must be a positive integer');
+  if (!Number.isSafeInteger(Number(WORLD_HUNT_LIMIT)) || Number(WORLD_HUNT_LIMIT) < 1)
+    throw Error('WORLD_HUNT_LIMIT must be a positive integer');
   const origin = new URL(WORLD_ORIGIN).origin;
   if (!WORLD_INVITE && !['localhost', '127.0.0.1'].includes(new URL(origin).hostname))
     throw Error('An invitation is required outside localhost');
@@ -52,7 +56,8 @@ async function gateway() {
   const store = new WorldStore(WORLD_DB, fail, process.env.WORLD_FEATURES, process.env.WORLD_PREVIEW_IDS);
   await store.open();
   const rooms = store.flags.includes('arena') ? { limit: Number(WORLD_ARENA_LIMIT), start: forkRegion } : undefined;
-  const game = new WorldGame(store, fail, Number(WORLD_LIMIT), forkRegion, process.env.WORLD_AREA_PREVIEW, rooms);
+  const hunts = store.flags.includes('hunts') ? Number(WORLD_HUNT_LIMIT) : undefined;
+  const game = new WorldGame(store, fail, Number(WORLD_LIMIT), forkRegion, process.env.WORLD_AREA_PREVIEW, rooms, hunts);
   await game.open();
   const signIn = new SignIn(origin);
   store.signIn = !!signIn.label;

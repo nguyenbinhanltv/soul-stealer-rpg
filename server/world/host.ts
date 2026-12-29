@@ -10,6 +10,7 @@ type Stats = {
   pid: number;
   tick: number;
   population: number;
+  hunts?: number;
   tickP95: number;
   tickP99: number;
   cpu: number;
@@ -206,6 +207,7 @@ export function runRegion() {
         pid: process.pid,
         tick: runtime.clock,
         population: runtime.population,
+        hunts: runtime.hunts,
         tickP95: percentile(samples, 0.95),
         tickP99: percentile(samples, 0.99),
         duration: ticks.snapshot(),

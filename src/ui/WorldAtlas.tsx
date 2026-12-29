@@ -4,7 +4,7 @@ import { campStatus } from '../world/route';
 import { camps, distance, marks, stones, trails, type Point } from '../world/shore';
 import type { Frame, Pose, Reply, Signal } from '../world/protocol';
 import type { Area } from '../world/build';
-import { within } from '../world/hub';
+import { present } from '../world/hub';
 import { Strokes, type IconName } from './parts/icons';
 
 type Props = {
@@ -112,7 +112,9 @@ export function nearest(points: Record<string, Point>, at: Point, reach: number)
 export function Atlas({ frame: f, self, actors, goal, team, ping, job = [], select }: Props) {
   const lake = f.area === 'lake';
   const points = marks(f.area);
-  const active = points[goal];
+  /** On a hunt nothing here can be chosen. The map tells where it goes next and who of the party is there. */
+  const hunt = f.run?.kind === 'hunt' ? f.run : undefined;
+  const active = hunt ? hunt.goal : points[goal];
   const shown = Object.entries(points).filter(
     ([id]) =>
       labels[id] && (id === goal || job.some((j) => j.id === id) || !(lake && id === (f.winter ? 'crossing' : 'ice'))),
@@ -136,7 +138,8 @@ export function Atlas({ frame: f, self, actors, goal, team, ping, job = [], sele
       viewBox="-162 -119 324 232"
       role="img"
       aria-label={lake ? 'Bản đồ Băng Hồ' : 'Bản đồ Bến Đèn'}
-      onClick={touch}
+      data-still={!!hunt || undefined}
+      onClick={hunt ? undefined : touch}
     >
       <defs>
         <radialGradient id="ink-hills">
@@ -146,6 +149,7 @@ export function Atlas({ frame: f, self, actors, goal, team, ping, job = [], sele
       </defs>
       <Terrain area={f.area} winter={f.winter} open={f.iceOpen} />
       {!lake &&
+        !hunt &&
         camps.map((c, i) => {
           const id = 'camp' + i;
           return (
@@ -161,7 +165,7 @@ export function Atlas({ frame: f, self, actors, goal, team, ping, job = [], sele
             </g>
           );
         })}
-      {!lake && f.areaPreview && boons.map((b, i) => (
+      {!lake && !hunt && f.areaPreview && boons.map((b, i) => (
         <g key={i} transform={shift(b)} stroke="currentColor" fill="none" pointerEvents="none">
           <title>Bia phước</title>
           <path d="M-3 3H3M-2 3V-2L0 -4L2 -2V3M-2 0H2" strokeWidth="1.1" />
@@ -215,13 +219,16 @@ export function Atlas({ frame: f, self, actors, goal, team, ping, job = [], sele
             fill="none"
           />
         )}
+        {hunt && <path d="M0 -5L5 0L0 5L-5 0Z" transform={shift(hunt.goal)} fill="currentColor" />}
         {actors
           .filter((a) => a.kind === 'ronin' && a.id !== self.id && !team?.members.some((m) => m.id === a.id))
           .map((a) => (
             <circle key={a.id} cx={a.x} cy={a.z} r="2.6" stroke="currentColor" fill="rgb(var(--ink))" />
           ))}
         {team?.members
-          .filter((m) => m.id !== self.id && within(m, f.area))
+          .filter((m) => m.id !== self.id)
+          .map((m) => present(m, f, actors.find((a) => a.id === m.id)))
+          .filter((m) => m.here)
           .map((m) => (
             <path
               key={m.id}
@@ -232,7 +239,7 @@ export function Atlas({ frame: f, self, actors, goal, team, ping, job = [], sele
               fill="rgb(var(--ink))"
             />
           ))}
-        {ping?.area === f.area && (
+        {!f.run && ping?.area === f.area && (
           <circle
             cx={ping.x}
             cy={ping.z}

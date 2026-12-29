@@ -4,6 +4,17 @@ import { boatMark, court } from '../../world/runs';
 import { distance, offset, pt, toward, type Point } from '../../world/shore';
 import { tau } from './ground';
 import type { Land } from './land';
+import type { Surfaces } from './surfaces';
+
+/** A lantern on the ground, stone first and then what burns. */
+export function altar(surfaces: Surfaces) {
+  const shrine = new T.Group(),
+    flame = surfaces.prop('props', 'lantern_light');
+  flame.add(surfaces.shine(1.45, 0, 1.15));
+  shrine.add(surfaces.prop('props', 'lantern_stone'), flame);
+  shrine.scale.setScalar(0.68);
+  return shrine;
+}
 
 /** The floor on which runs and the wars of guilds are held. Nothing else of the shore is there with it. */
 export class Hall {
@@ -29,11 +40,7 @@ export class Hall {
       root.add(copies.take(lamp));
     }
     for (let k = 0; k < 3; k++) {
-      const shrine = new T.Group(),
-        [stone, flame] = lantern();
-      flame.add(surfaces.shine(1.45, 0, 1.15));
-      shrine.add(stone, flame);
-      shrine.scale.setScalar(0.68);
+      const shrine = altar(surfaces);
       root.add(shrine);
       this.altar.push(shrine);
     }
@@ -46,13 +53,15 @@ export class Hall {
     return this.root.visible;
   }
   update(frame: Frame | undefined, dt: number) {
-    this.root.visible = !!frame?.run || !!frame?.duel?.war;
+    // A hunt goes over the open ground.
+    const run = frame?.run?.kind === 'hunt' ? undefined : frame?.run;
+    this.root.visible = !!run || !!frame?.duel?.war;
     if (!this.root.visible) return;
-    this.launch.visible = frame?.run?.kind === 'palace';
-    const led = frame?.run?.marks.find((m) => m.label === boatMark);
+    this.launch.visible = run?.kind === 'palace';
+    const led = run?.marks.find((m) => m.label === boatMark);
     this.sail(led, dt);
     this.altar.forEach((node, i) => {
-      const mark = frame?.run?.marks[i] ?? frame?.duel?.lights[i];
+      const mark = run?.marks[i] ?? frame?.duel?.lights[i];
       node.visible = !!mark && mark !== led;
       if (!mark) return;
       node.position.set(mark.x - court.x, 0, mark.z - court.z);

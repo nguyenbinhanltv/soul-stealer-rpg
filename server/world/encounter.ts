@@ -1,5 +1,7 @@
 import { PLAYER } from '../../src/game/config';
+import type { Area } from '../../src/world/build';
 import {
+  again,
   boatMark,
   court,
   covers,
@@ -7,6 +9,7 @@ import {
   flow,
   notice,
   stageOf,
+  ticketHours,
   type Ground,
   type Rune,
   type RunView,
@@ -15,21 +18,22 @@ import {
 import { answered, weight } from '../../src/world/progression';
 import { HZ } from '../../src/world/protocol';
 import { distance, offset, toward, type Point } from '../../src/world/shore';
-import { threatened, windup } from '../../src/world/telegraph';
+import { threatened } from '../../src/world/telegraph';
 import type { Hit, Fighter } from '../../src/world/hits';
 import { Zone, type Mob, type Challenge } from '../../src/world/zone';
+import { Effort, idle, living } from './effort';
+import { fire, scorch } from './floor';
+import type { Ending, Room } from './rooms';
+import { alternate } from './twins';
 
-export function chamber(t: number, id: string, areaPreview = false) {
-  const z = new Zone('shore', id, areaPreview);
+export function chamber(t: number, id: string, areaPreview = false, area: Area = 'shore') {
+  const z = new Zone(area, id, areaPreview);
   z.t = t;
   z.mobs.clear();
   return z;
 }
 const sigil = (label: string, x: number, z: number): Rune => ({ x: x + court.x, z: z + court.z, label, done: false });
 const inside = (p: Point, r: Point) => distance(p, r) <= 1.9;
-/** Ticks between the blows of the twins. A party shares them, and 40 is a little more than a guard needs to come back.
- * Alone it is nearer the pace of one guardian, or a few missed guards end a fight that the others forgive. */
-const beats = { alone: 75, party: 40 };
 /** Seconds before the twins trade the shield. */
 const turns = { story: { alone: 10, party: 7 }, hard: { alone: 6, party: 5 } };
 const question = 'Chọn giữ thuyền hoặc phá chuông',
@@ -42,13 +46,8 @@ const rope = { speed: 5.2, behind: 1.4, moored: 3.4 };
  * announced, so nobody has to read both at once. */
 const toll = 2;
 const water = { reach: 6, width: 3, runs: HZ / 2 },
-  fire = { reach: 1.8, lies: 2.5 * HZ, burn: 4, every: 40 },
   ice = { reach: 2.4, lies: 4 * HZ, slip: 0.6, grip: 0.06 };
 const short = (n: number) => Math.round(n * 100) / 100;
-/** Work is counted in windows of ten seconds, as at the Demon Gate. docs/mmorpg/expansion-balance.md, section 3. */
-const span = 10 * HZ;
-const living = (p: Fighter) => p.session && !p.dead && p.hp > 0;
-type Work = { beats: Set<number>; last: number; solved: boolean };
 // A guardian shields itself again at these shares of its health, with the marks in another place each time.
 const guards = [[2 / 3, 1 / 3], [2 / 3, 1 / 3], [2 / 3, 1 / 3], [], [1 / 2]];
 // Set with scripts/verify/world-dungeons.mjs, so that repeating a dungeon never outpaces a hunt.
@@ -58,20 +57,23 @@ const company = [0.9, 0.9, 0.9, 0.9, 0.86];
 // Each guardian of the hard difficulty also has a rule of its own, `perils` in src/world/runs.ts.
 const hardy = [1.4, 1.52, 1.55, 1.52, 1.55];
 // Rooms have their own actors, projectiles and contribution ledger. The public shore never advances their enemies.
-export class Encounter implements Challenge {
+export class Encounter implements Challenge, Room {
   readonly zone: Zone;
   readonly enemies: Mob[] = [];
   readonly start: number;
   readonly deadline: number;
   readonly stage: number;
   readonly boss: string;
-  readonly credit = new Map<string, Work>();
+  private readonly effort: Effort;
   private marks: Rune[] = [];
   private hits = new Map<string, number>();
   private defended = new Set<string>();
   private shieldAt = new Map<string, number>();
   hurt(id: string) {
     this.hits.set(id, (this.hits.get(id) ?? 0) + 1);
+  }
+  get credit() {
+    return this.effort.credit;
   }
   proof() {
     return Object.fromEntries(
@@ -108,6 +110,7 @@ export class Encounter implements Challenge {
   private state = '';
   private lastGuide = '';
   ending?: string;
+  private paid: string[] = [];
   constructor(
     readonly ticket: Ticket,
     t: number,
@@ -118,6 +121,7 @@ export class Encounter implements Challenge {
     z.challenge = this;
     const spec = expeditions[ticket.kind];
     this.start = t;
+    this.effort = new Effort(z, t);
     this.deadline = t + Math.floor((spec.minutes * 60 * HZ) / spec.bosses.length);
     this.stage = stageOf(ticket.kind, ticket.step);
     this.boss = spec.bosses[ticket.step];
@@ -275,14 +279,6 @@ export class Encounter implements Challenge {
     p.x = to.x;
     p.z = to.z;
   }
-  /** Fire wears down and never fells. It breaks no guard and no cut, and gives no moment of safety either. */
-  private scorch(p: Fighter) {
-    const taken = Math.min(p.hp - 1, fire.burn);
-    if (p.immune > this.zone.t || taken <= 0) return;
-    p.hp -= taken;
-    this.hurt(p.id);
-    this.zone.emit('hit', p, taken);
-  }
   /** On ice the feet go on for a moment the way they went. */
   private slide(p: Fighter, icy: boolean) {
     const f = this.feet.get(p.id) ?? { x: p.x, z: p.z, vx: 0, vz: 0 },
@@ -314,7 +310,7 @@ export class Encounter implements Challenge {
         if (t < g.lands || !covers(g, p)) continue;
         if (g.kind === 'ice') icy = true;
         else if (g.kind === 'water') this.carry(p, offset(p, g.face, (flow(g) * this.footing) / HZ));
-        else if ((t - g.lands) % fire.every === 0) this.scorch(p);
+        else if ((t - g.lands) % fire.every === 0 && scorch(this.zone, p)) this.hurt(p.id);
       }
       if (this.stage === 4) this.slide(p, icy);
     }
@@ -327,19 +323,8 @@ export class Encounter implements Challenge {
     if (left.length === 1) return 'Dụ đòn trúng ' + left[0];
     return 'Chạm ' + (left.length > 2 ? 'hai' : 'một') + ' van · Dụ đòn trúng van còn lại';
   }
-  private record(id: string, solved = false) {
-    const t = this.zone.t,
-      p = this.zone.people.get(id);
-    // Somebody left standing on a mark or in front of the guardian is waiting, not helping.
-    if (!p || t - p.lastActive > 15 * HZ) return;
-    const w = this.credit.get(id) ?? { beats: new Set<number>(), last: 0, solved: false };
-    w.beats.add(Math.floor((t - this.start) / span));
-    w.last = t;
-    w.solved ||= solved;
-    this.credit.set(id, w);
-  }
   private light(i: number, id: string) {
-    this.record(id, true);
+    this.effort.record(id, true);
     this.marks[i].done = true;
     this.lights++;
     this.lastGuide = id;
@@ -370,30 +355,12 @@ export class Encounter implements Challenge {
     if (!['boat', 'bell'].includes(choice)) return;
     this.ending = choice;
     p.lastActive = this.zone.t;
-    this.record(p.id, true);
+    this.effort.record(p.id, true);
     this.expose();
-  }
-  /** One guard turns one blow. Two blows on the same beat could only be survived by leaving,
-   * so whichever twin has not started yet waits until the other blow has landed and the guard is ready again. */
-  private alternate(t: number) {
-    const [a, b] = this.enemies,
-      beat = this.ticket.members.length === 1 ? beats.alone : beats.party;
-    if (!a.hp || !b.hp) return;
-    // Only one of them may begin on any tick, taking turns so that neither waits for a twin that is still walking.
-    const held = this.enemies[t % 2];
-    held.next = Math.max(held.next, t + 1);
-    for (const [m, other] of [
-      [a, b],
-      [b, a],
-    ]) {
-      if (m.warn || !other.warn) continue;
-      const lands = Math.max(t, m.next) + windup(m.kind);
-      if (lands < other.warn + beat) m.next = other.warn + beat - windup(m.kind);
-    }
   }
   step(z: Zone) {
     if (!this.met && z.people.size) this.meet();
-    if (this.stage === 3) this.alternate(z.t);
+    if (this.stage === 3) alternate(this.enemies, z.t, this.ticket.members.length === 1);
     for (const p of z.people.values()) if (distance(p, court) > 12) Object.assign(p, offset(court, toward(court, p), 12));
     if (this.won) return;
     if (this.stage === 2 || this.stage === 4) this.underfoot();
@@ -438,17 +405,10 @@ export class Encounter implements Challenge {
     }
   }
   strike(m: Mob) {
-    const z = this.zone;
-    let turned = false;
-    for (const p of z.people.values()) {
-      if (!living(p)) continue;
-      const timed = p.anim === 'parry_1' && p.until > z.t && z.t - p.guard <= 22;
-      const escaped = p.immune > z.t && p.endDash >= z.t - HZ / 4;
-      if (!(timed && threatened(m, p, true)) && !(escaped && (m.target === p.id || threatened(m, p, true)))) continue;
-      this.record(p.id);
-      turned ||= timed;
-      if (this.stage === 4) this.defended.add(p.id);
-    }
+    const z = this.zone,
+      met = this.effort.met(m),
+      turned = met.some((p) => p.guarded);
+    if (this.stage === 4) for (const { id } of met) this.defended.add(id);
     // Nobody has to read a sign while the two answers wait on the screen.
     if (this.stage === 4 && !this.undecided && ++this.blows % toll === 0) this.answer(m);
     if (this.opened) return;
@@ -474,8 +434,8 @@ export class Encounter implements Challenge {
         living(p) &&
         (p.anim === 'parry_1' || (p.immune > z.t && p.endDash >= z.t - HZ / 4) || !threatened(m, p, true))
       ) {
-        this.record(p.id, true);
-        this.record(this.lastGuide, true);
+        this.effort.record(p.id, true);
+        this.effort.record(this.lastGuide, true);
         this.expose();
       }
     }
@@ -486,7 +446,7 @@ export class Encounter implements Challenge {
     if (shield && !this.zone.areaPreview) return 0;
     let damage = 0;
     for (const hit of hits) {
-      if (!living(hit.from) || this.zone.t - hit.from.lastActive > 15 * HZ) continue;
+      if (!living(hit.from) || idle(hit.from, this.zone.t)) continue;
       if (shield) {
         // One answer for two systems or blades arriving close together. The two palms are ten ticks apart.
         const key = m.id + '/' + hit.from.id;
@@ -496,7 +456,7 @@ export class Encounter implements Challenge {
         continue;
       }
       damage += hit.power;
-      this.record(hit.from.id);
+      this.effort.record(hit.from.id);
     }
     if (shield) return 0;
     const floor = Math.floor(m.max * (guards[this.stage][this.phase] ?? 0));
@@ -513,18 +473,37 @@ export class Encounter implements Challenge {
   get won() {
     return this.enemies.every((m) => m.hp <= 0);
   }
-  /** Two windows with a solved mechanic among them, or three in ten of all there were. A single touch at the start is
-   * neither. Whoever fell is measured up to that moment only and keeps what was done before. */
+  get kind() {
+    return this.ticket.kind;
+  }
+  get members() {
+    return this.ticket.members;
+  }
+  door(i: number) {
+    return offset(court, (i - (this.members.length - 1) / 2) * 0.32, 6);
+  }
+  settle(late: boolean) {
+    if (!this.won || late) return;
+    this.paid = this.earned();
+    if (!this.paid.length) return;
+    return {
+      passage: {
+        ticket: { ...this.ticket, expires: Date.now() + ticketHours * 3600000 },
+        won: true,
+        earned: this.paid,
+        guests: this.guests,
+        ending: this.ending,
+        proof: this.proof(),
+      },
+    };
+  }
+  farewell(id: string, how: Ending) {
+    if (how === 'left' || this.paid.includes(id)) return '';
+    const why = { late: 'Hết giờ', fallen: 'Cả đội đã gục', won: 'Chưa đủ công' }[how];
+    return why + ' · ' + again(this.ticket, this.guests.includes(id));
+  }
   earned() {
-    const { t } = this.zone,
-      windows = (until: number) => Math.floor((until - this.start) / span) + 1;
-    return this.ticket.members.filter((id) => {
-      const w = this.credit.get(id),
-        p = this.zone.people.get(id);
-      if (!w || !p || (!p.dead && t - w.last > 45 * HZ)) return false;
-      const share = w.solved ? 2 : Math.max(2, Math.ceil(0.3 * windows(p.dead ? p.dead - 8 * HZ : t)));
-      return w.beats.size >= Math.min(share, windows(t));
-    });
+    return this.effort.earned(this.ticket.members);
   }
   view(id = ''): RunView {
     const choice = this.asked(id),

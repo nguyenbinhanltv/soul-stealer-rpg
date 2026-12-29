@@ -1,6 +1,6 @@
 import type { BladePhase } from '../game/types';
 import { useT } from '../i18n/useT';
-import { memberState, within, type Threat } from '../world/hub';
+import { memberState, present, type Threat } from '../world/hub';
 import { actionTip, nextSoul } from '../world/resources';
 import { equippedArt } from '../world/arts';
 import { memo, useId, type ReactNode } from 'react';
@@ -183,9 +183,11 @@ const Paths = memo(function Paths({
 
 type Group = { frame: Frame; self: Pose; actors: Pose[]; team?: Team; ping?: Signal };
 export function Compass({ frame: f, self, actors, team, ping, dest }: Group & { dest?: Point | null }) {
-  const away = f.run || f.duel || f.practice;
+  // A hunt goes over the same ground as the shore and the lake.
+  const away = (f.run && f.run.kind !== 'hunt') || f.duel || f.practice;
   const pin = !away && dest && distance(self, dest) > 2 ? bearing(self, dest) : null;
-  const call = !away && ping?.area === f.area ? bearing(self, ping) : null;
+  // Whoever calls stands outside, or has left their body there.
+  const call = !away && !f.run && ping?.area === f.area ? bearing(self, ping) : null;
   return (
     <svg viewBox="-34 -34 68 68" className="hub-compass" aria-hidden="true">
       <g transform={`translate(${-self.x} ${-self.z})`} opacity=".82">
@@ -239,8 +241,9 @@ export function Companions({ frame: f, self, actors, team, ping, open }: Group &
     <nav className="hub-team" aria-label="Tổ đội">
       {members.map((m) => {
         const nearby = actors.find((a) => a.id === m.id);
-        const distant = !within(m, f.area);
-        const state = f.areaPreview ? memberState(m, f.area, self) : undefined;
+        const who = present(m, f, nearby);
+        const distant = !who.here;
+        const state = f.areaPreview ? memberState(who, who.here ? f.area : undefined, self) : undefined;
         const status = state ? state.detail :
           m.online === false
             ? 'Nối lại…'
