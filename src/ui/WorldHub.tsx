@@ -13,49 +13,23 @@ import { voiceOf } from '../world/voice';
 import { LOW_HEALTH } from './hud/Vitals';
 import { ActionHint, KeyHint } from './parts/Button';
 import { Icon, type IconName } from './parts/icons';
+import { Cool, Hex } from './parts/Hex';
 import { Mark } from './parts/Mark';
 import { Meter } from './parts/Meter';
 import { tap } from './parts/tap';
+import { Coin, Vital } from './parts/Vital';
 import { bearing, hostile, response } from './worldHud';
 import type { Team } from './WorldPanels';
 import sword from './portraits/sword.png';
 import fist from './portraits/fist.png';
 import seal from './portraits/seal.png';
 
-const portraits = { sword, fist, seal };
+const faces = { sword, fist, seal };
 export const BLOWS = {
   sword: ['slash', 'volley'],
   fist: ['fist', 'rush'],
   seal: ['brush', 'array'],
 } as const satisfies Record<Calling, readonly IconName[]>;
-
-export const Portrait = memo(function Portrait({ calling }: { calling: Calling }) {
-  const id = useId();
-  return (
-    <svg className="hub-coin" viewBox="-53 -53 106 106" aria-hidden="true">
-      <defs>
-        <linearGradient id={id} x1="0" y1="0" x2=".8" y2="1">
-          <stop stopColor="currentColor" />
-          <stop offset=".31" stopColor="rgb(var(--iron-7))" />
-          <stop offset=".65" stopColor="currentColor" />
-          <stop offset="1" stopColor="rgb(var(--iron-6))" />
-        </linearGradient>
-        <clipPath id={id + 'mask'}>
-          <circle r="37" />
-        </clipPath>
-      </defs>
-      <circle r="46" fill="rgb(var(--iron-1))" stroke="rgb(var(--ink))" strokeWidth="4" />
-      <circle r="44" fill="none" stroke={`url(#${id})`} strokeWidth="2" />
-      <circle r="40" fill="rgb(var(--iron-5))" stroke="currentColor" strokeOpacity=".55" />
-      <image href={portraits[calling]} x="-42" y="-48" width="85" height="85" clipPath={`url(#${id}mask)`} />
-      <circle r="38" fill="none" stroke="currentColor" strokeWidth="1.5" />
-      <circle r="47" fill="none" stroke="currentColor" strokeDasharray="1 12" opacity=".65" />
-      <g fill={`url(#${id})`} stroke="rgb(var(--iron-3))" strokeWidth=".8">
-        <path d="M0 -53L7 -46L16 -44L8 -41L0 -36L-8 -41L-16 -44L-7 -46Z M-48 8L-52 0L-48 -11L-45 -6L-41 0ZM48 8L52 0L48 -11L45 -6L41 0Z M-17 43L-6 41L0 37L6 41L17 43L0 52Z" />
-      </g>
-    </svg>
-  );
-});
 
 type Live = { hero: Hero; frame: Frame; self: Pose };
 export function Readout({
@@ -87,28 +61,34 @@ export function Readout({
   const info = worn.map((family) => v(familyName[family])).join(' · ');
   const resources = useId();
   const hp = offline ? 'Mất kết nối' : self.hp + ' / ' + self.max;
+  const coin = <Coin face={faces[c]} />;
   return (
-    <section className={'hub-vital' + (sheet ? '' : ' vitals')} data-low={self.hp < self.max * LOW_HEALTH}>
-      {open ? (
-        <button
-          className="rank__name"
-          aria-describedby={resources}
-          title={title}
-          aria-label={'Nhân vật · ' + title}
-          {...tap(open)}
-        >
-          <Portrait calling={c} />
-        </button>
-      ) : (
-        <Portrait calling={c} />
-      )}
-      {open && (
-        <span className="hub-sr rank__power" id={resources}>
-          {xpText(hero.ash)} tro · {xpText(hero.seals)} ấn · {info} · {f.online} người
-        </span>
-      )}
-      <div className="hub-read">
-        <div className="hub-seals" title={info}>
+    <Vital
+      low={self.hp < self.max * LOW_HEALTH}
+      sheet={sheet}
+      coin={
+        open ? (
+          <>
+            <button
+              className="rank__name"
+              aria-describedby={resources}
+              title={title}
+              aria-label={'Nhân vật · ' + title}
+              {...tap(open)}
+            >
+              {coin}
+            </button>
+            <span className="hub-sr rank__power" id={resources}>
+              {xpText(hero.ash)} tro · {xpText(hero.seals)} ấn · {info} · {f.online} người
+            </span>
+          </>
+        ) : (
+          coin
+        )
+      }
+      info={info}
+      seals={
+        <>
           <i role="img" aria-label={info}>
             {f.areaPreview && bladePhase && c === 'sword' && !f.duel ? (
               <span className="hub-blades">
@@ -132,28 +112,24 @@ export function Readout({
                 <Icon name="wheel" />
               </i>
             ) : null)}
-        </div>
-        <div className="hub-health">
-          <Meter label="Sinh lực" value={offline ? 0 : self.hp / self.max} text={hp} trail />
-          <strong aria-hidden="true">{hp}</strong>
-        </div>
-        <Meter className="hub-poise" label="Tư thế" value={(f.poise ?? 100) / 100} text={(f.poise ?? 100) + '%'} />
-        <div className="hub-level">
-          <span className="rank__meaning">{rank}</span>
-          <span aria-label={f.duel ? info : souls + ' hồn'}>
-            {f.duel ? info : nextBlade ? (
-              <>{f.souls} <Mark of="next" says="tới" /> {nextBlade}</>
-            ) : souls}
-          </span>
-        </div>
-        <Meter
-          className="hub-growth"
-          label={martial ? 'Tu vi' : 'Kinh nghiệm'}
-          text={martial?.meter ?? xpText(hero.xp) + ' XP'}
-          value={martial?.ratio ?? (next ? (hero.xp - prev) / (next - prev) : 1)}
-        />
-      </div>
-    </section>
+        </>
+      }
+      health={{ label: 'Sinh lực', value: offline ? 0 : self.hp / self.max, text: hp }}
+      poise={{ label: 'Tư thế', value: (f.poise ?? 100) / 100, text: (f.poise ?? 100) + '%' }}
+      rank={<span className="rank__meaning">{rank}</span>}
+      purse={
+        <span aria-label={f.duel ? info : souls + ' hồn'}>
+          {f.duel ? info : nextBlade ? (
+            <>{f.souls} <Mark of="next" says="tới" /> {nextBlade}</>
+          ) : souls}
+        </span>
+      }
+      growth={{
+        label: martial ? 'Tu vi' : 'Kinh nghiệm',
+        text: martial?.meter ?? xpText(hero.xp) + ' XP',
+        value: martial?.ratio ?? (next ? (hero.xp - prev) / (next - prev) : 1),
+      }}
+    />
   );
 }
 
@@ -300,15 +276,7 @@ export function Companions({ frame: f, self, actors, team, ping, open }: Group &
   );
 }
 
-export function Countdown({ ticks }: { ticks: number }) {
-  if (!ticks) return null;
-  const seconds = ticks >= HZ ? Math.ceil(ticks / HZ) : Math.ceil((10 * ticks) / HZ) / 10;
-  return (
-    <span className="hub-cool" aria-label={'Hồi ' + seconds + ' giây'}>
-      {seconds}
-    </span>
-  );
-}
+export const Countdown = ({ ticks }: { ticks: number }) => <Cool seconds={ticks / HZ} says={(left) => 'Hồi ' + left + ' giây'} />;
 
 type Controls = Live & {
   touch: boolean;
@@ -346,21 +314,16 @@ export function Commands({ hero, frame: f, self, touch, trying, invite, mute, ac
     hint: ReactNode,
     ticks = 0,
   ) => (
-    <button
+    <Hex
       key={id}
-      aria-label={label}
-      title={label}
+      label={label}
       aria-pressed={id === 'toggleAuto' ? f.auto : undefined}
       onClick={() => act(id)}
-    >
-      <span className="hub-hex" data-ready={ticks === 0}>
-        {icon}
-        <Countdown ticks={ticks} />
-      </span>
-      <span className="hub-key">
-        {hint} <span className="hub-sr">{label}</span>
-      </span>
-    </button>
+      icon={icon}
+      hint={hint}
+      ready={ticks === 0}
+      cool={<Countdown ticks={ticks} />}
+    />
   );
   const auto = v('Tự chém');
   const forge = v('Kiếm phổ');

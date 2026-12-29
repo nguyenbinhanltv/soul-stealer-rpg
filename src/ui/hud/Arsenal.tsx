@@ -1,8 +1,10 @@
 /** The blade fan, with dash and volley readiness on either side. */
-import type { CSSProperties, ReactNode } from 'react';
+import type { CSSProperties } from 'react';
 import type { PadButton } from '../../engine/gamepad';
-import { BLADES, FORMATIONS, ISSEN, LAST, MAX_BLADES, MAX_TIER, MYRIAD, RELICS, WHEEL } from '../../game/config';
+import { BLADES, FORMATIONS, MAX_BLADES, MAX_TIER, MYRIAD, RELICS } from '../../game/config';
 import type { BladePhase, VolleyState } from '../../game/types';
+import type { PlainKey } from '../../i18n';
+import { useT } from '../../i18n/useT';
 import { percent, roman } from '../format';
 import { BladeGlyph } from '../parts/BladeGlyph';
 import type { Action } from '../../engine/keys';
@@ -10,7 +12,7 @@ import { ActionHint } from '../parts/Button';
 import { Lords } from '../parts/Lords';
 import { Meter } from '../parts/Meter';
 import { tap } from '../parts/tap';
-import { useHud, type GameCommands, type HudBlade } from '../store';
+import { useHud, type GameCommands, type HudBlade, type HudState } from '../store';
 
 interface ArsenalProps {
   game: GameCommands;
@@ -25,23 +27,20 @@ function placeOf(phase: BladePhase): Place {
   return phase === 'recall' ? 'returning' : 'away';
 }
 
-const PLACE_TEXT: Record<Place, string> = { home: 'at your side', away: 'in the field', returning: 'coming back', under: 'under your feet' };
-
 interface SlotProps {
   blade: HudBlade | undefined;
   index: number;
   /** It undoes the enemy in sight. */
   answers: boolean;
-  /** Drawn and read out instead of the blade. */
-  mark?: { glyph: ReactNode; name: string };
 }
 
-export function Slot({ blade, index, answers, mark }: SlotProps) {
+function Slot({ blade, index, answers }: SlotProps) {
+  const t = useT('tower');
   const position = { '--slot': index } as CSSProperties;
   if (!blade) {
     return (
       <li className="slot slot--empty" style={position}>
-        <span className="sr-only">Empty</span>
+        <span className="sr-only">{t('fight.empty')}</span>
       </li>
     );
   }
@@ -51,25 +50,21 @@ export function Slot({ blade, index, answers, mark }: SlotProps) {
     <li className={`slot slot--${place}`} data-awake={awake} style={position}>
       {/* Keyed by tier as well, so a merge draws the blade in again. */}
       <span key={`${blade.id}-${blade.tier}`} className="slot__blade">
-        {mark?.glyph ?? <BladeGlyph archetype={blade.archetype} tier={blade.tier} />}
+        <BladeGlyph archetype={blade.archetype} tier={blade.tier} />
       </span>
       {answers && <i className="slot__star" />}
       <span className="slot__tier display" aria-hidden="true">
         {roman(blade.tier)}
       </span>
-      {mark && (
-        <span className="sr-only" lang="vi">
-          {mark.name} · bậc {blade.tier}
-        </span>
-      )}
-      <span className="sr-only" hidden={!!mark}>
-        <span lang="vi">{BLADES[blade.archetype].name}</span>, tier {blade.tier}, {PLACE_TEXT[place]}
-        {awake && (
-          <>
-            , awakened to <span lang="vi">{RELICS[blade.archetype].name}</span>
-          </>
-        )}
-        {answers && ', undoes the enemy in sight'}
+      <span className="sr-only">
+        <span lang="vi">{BLADES[blade.archetype].name}</span>
+        {[
+          '',
+          t('fight.tier', { tier: blade.tier }),
+          t(`fight.${place}`),
+          ...(awake ? [t('fight.awakened', { name: RELICS[blade.archetype].name })] : []),
+          ...(answers ? [t('fight.answers')] : []),
+        ].join(', ')}
       </span>
     </li>
   );
@@ -81,10 +76,6 @@ const RAIL = 'M37.100 88.600A195 195 0 0 1 198.900 88.600';
 /** Fills from one end to the other while the volley cools down. */
 function Rail() {
   const ready = useHud((s) => s.volleyReady);
-  return <FanRail ready={ready} />;
-}
-
-export function FanRail({ ready }: { ready: number }) {
   return (
     <svg className="fan__rail" viewBox="0 0 236 106" aria-hidden="true">
       <path d={RAIL} />
@@ -95,12 +86,14 @@ export function FanRail({ ready }: { ready: number }) {
 
 /** The bell line fills until the bell can take another blow. */
 function BellLine() {
+  const t = useT('tower');
   const rested = useHud((s) => s.bell);
-  return <Meter label="Bell" value={rested} text={rested >= 1 ? 'Ready' : percent(rested)} className="meter--bell" />;
+  return <Meter label={t('fight.bell')} value={rested} text={rested >= 1 ? t('fight.ready') : percent(rested)} className="meter--bell" />;
 }
 
 /** The name of the formation under the middle of the fan. Fingers tap the fan itself to change it. */
 function Formation({ game, touch }: ArsenalProps) {
+  const t = useT('tower');
   const id = useHud((s) => s.formation);
   const { name } = FORMATIONS[id];
   return (
@@ -110,12 +103,13 @@ function Formation({ game, touch }: ArsenalProps) {
         <span lang="vi">{name}</span>
         {id === 'bell' && <BellLine />}
       </div>
-      {touch && <button type="button" className="fan__change" aria-label="Change formation" {...tap(() => game.changeFormation())} />}
+      {touch && <button type="button" className="fan__change" aria-label={t('fight.change')} {...tap(() => game.changeFormation())} />}
     </>
   );
 }
 
-function Fan({ game, touch }: ArsenalProps) {
+export function Fan({ game, touch }: ArsenalProps) {
+  const t = useT('tower');
   const blades = useHud((s) => s.blades);
   const volley = useHud((s) => s.volley);
   const formation = useHud((s) => s.formation);
@@ -123,7 +117,7 @@ function Fan({ game, touch }: ArsenalProps) {
   return (
     <div className="fan" data-volley={volley} data-formation={formation}>
       <Rail />
-      <ol aria-label="Spirit blades">
+      <ol aria-label={t('fight.spirits')}>
         {Array.from({ length: MAX_BLADES }, (_, i) => (
           <Slot key={blades[i]?.id ?? `empty-${i}`} blade={blades[i]} index={i} answers={blades[i]?.archetype === answer} />
         ))}
@@ -142,49 +136,47 @@ interface AbilityProps {
   className: string;
 }
 
-export function Ability({ label, action, pad, ready, className }: AbilityProps) {
+function Ability({ label, action, pad, ready, className }: AbilityProps) {
+  const t = useT('tower');
   return (
     <div className={`ability ${className}`} data-ready={ready >= 1}>
       <p className="ability__name" aria-hidden="true">
         <ActionHint action={action} pad={pad} />
         {label}
       </p>
-      <Meter label={label} value={ready} text={ready >= 1 ? 'Ready' : percent(ready)} className="meter--thin" />
+      <Meter label={label} value={ready} text={ready >= 1 ? t('fight.ready') : percent(ready)} className="meter--thin" />
     </div>
   );
 }
 
+/** What the dash comes to right now. */
+export const dashOf = ({ held, last, issen, ride }: HudState): PlainKey => (held ? 'fight.tear' : last ? 'fight.last' : issen ? 'fight.issen' : ride > 0 ? 'fight.riding' : 'fight.dash');
+
 function Dash() {
-  const rides = useHud((s) => s.ride > 0);
+  const t = useT('tower');
   const ready = useHud((s) => (s.ride > 0 ? s.ride : s.dash));
-  const held = useHud((s) => s.held);
   const cuts = useHud((s) => s.issen || s.held);
-  const last = useHud((s) => s.last);
-  return <Ability label={held ? 'Tear free' : last ? LAST.meaning : cuts ? ISSEN.meaning : rides ? 'Riding' : 'Dash'} action="dash" pad="south" ready={ready} className={cuts ? 'ability--dash ability--cuts' : 'ability--dash'} />;
+  return <Ability label={t(useHud(dashOf))} action="dash" pad="south" ready={ready} className={cuts ? 'ability--dash ability--cuts' : 'ability--dash'} />;
 }
 
-export const VOLLEY_LABEL: Record<VolleyState['phase'], string> = {
-  ready: 'Volley',
-  wheel: 'Release',
-  pointing: 'Let go',
-  flying: 'Recall',
-  recalling: 'Returning',
-  cooldown: 'Volley',
-};
+/** What the key of the volley does with the blades where they are. */
+export const VOLLEYS = { ready: 'fight.volley', wheel: 'fight.release', pointing: 'fight.letGo', flying: 'fight.recall', recalling: 'fight.recalling', cooldown: 'fight.volley' } as const satisfies Record<VolleyState['phase'], PlainKey>;
 
 function Volley() {
+  const t = useT('tower');
   const phase = useHud((s) => s.volley);
   const ready = useHud((s) => s.volleyReady);
-  return <Ability label={VOLLEY_LABEL[phase]} action="volley" pad="r1" ready={ready} className="ability--volley" />;
+  return <Ability label={t(VOLLEYS[phase])} action="volley" pad="r1" ready={ready} className="ability--volley" />;
 }
 
 /** Shows up over the fan for as long as fervor could turn the wheel. */
 function WheelPrompt() {
+  const t = useT('tower');
   const ready = useHud((s) => s.wheelReady && s.volley === 'ready');
   return (
     <p className="wheel-prompt" data-ready={ready} aria-hidden="true">
       <ActionHint action="wheel" pad="north" />
-      {WHEEL.meaning}
+      {t('glossary.wheel')}
     </p>
   );
 }
@@ -208,8 +200,9 @@ function CallPrompt({ game, touch }: ArsenalProps) {
 }
 
 export function Arsenal({ game, touch }: ArsenalProps) {
+  const t = useT('tower');
   return (
-    <section className="arsenal" aria-label="Blades">
+    <section className="arsenal" aria-label={t('fight.blades')}>
       {!touch && <Dash />}
       {!touch && <Lords />}
       <Fan game={game} touch={touch} />
