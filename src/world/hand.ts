@@ -101,6 +101,13 @@ export function kick(age: number, shake: 'off' | 'soft' | 'full', looks: boolean
   const t = age / seconds;
   return (shake === 'soft' ? soft : 1) * push * Math.sin(t * Math.PI) * (1 - t * t);
 }
+/** The share of its distance that it goes back instead, quickly, and comes forward again. */
+export function stepBack(age: number, shake: 'off' | 'soft' | 'full', looks: boolean, { seconds, back = 0 }: Pick<Shake, 'seconds' | 'back'>) {
+  if (!back || !looks || shake === 'off' || age < 0 || age >= seconds) return 0;
+  const t = age / seconds,
+    out = Math.min(1, t * 4);
+  return (shake === 'soft' ? soft : 1) * back * out * (2 - out) * (1 - Math.max(0, (t - 0.25) / 0.75) ** 2) ** 2;
+}
 /** Metres that it goes up and down instead, after one that shakes the ground and pushes nowhere. */
 export function tremble(age: number, shake: 'off' | 'soft' | 'full', looks: boolean, { seconds, push, back }: Pick<Shake, 'seconds' | 'push' | 'back'>) {
   if (push || back || !looks || shake === 'off' || age < 0 || age >= seconds) return 0;

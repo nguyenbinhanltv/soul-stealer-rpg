@@ -116,7 +116,7 @@ async function pictures(browser) {
           const urls = await page.evaluate(
             async ({ calling, ground, large, pair, skill, who }) => {
               const { M, Stage, page, scenes, view, world } = window;
-              const { again, foes, frames, lasts = 0, needs = {}, open, slot, struck } = scenes[skill];
+              const { again, first, foes, frames, lasts = 0, needs = {}, open, slot, struck } = scenes[skill];
               const START = 1.2;
               const [w, h] = [view.w, view.h];
               const scale = large ? 1 : 640 / w;
@@ -142,7 +142,7 @@ async function pictures(browser) {
                 home,
                 gap: 3.4,
                 delay: 40,
-                script: (t, i) => ({ keys: press(t, i, START, M.slotKeys[slot]) | (again ? press(t, i, START + again / 60, M.slotKeys[slot]) : 0) }),
+                script: (t, i) => ({ keys: (first ? press(t, i, START - first / 60, M.slotKeys.e) : 0) | (t >= START ? press(t, i, START, M.slotKeys[slot]) : 0) | (again ? press(t, i, START + again / 60, M.slotKeys[slot]) : 0) }),
                 setup(zone) {
                   const p = zone.people?.get?.(caster ? 'p1' : 'me') ?? { ...home, x: home.x + (caster ? 3.4 : 0) };
                   mobs = foes.map(([kind, x, z]) => Object.assign(zone.spawn(kind, { x: p.x + x, z: p.z + z }), { hp: 99999, max: 99999 }));

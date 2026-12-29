@@ -18,6 +18,7 @@ import { ascend, WorldFists, type Run, type Stance } from './worldFists';
 import { WorldFlights } from './worldFlights';
 import { WorldInk, inkFor, shareFor } from './worldInk';
 import { WorldKit } from './worldKit';
+import { SealSkills } from './worldSealSkills';
 import { WorldSeals } from './worldSeals';
 import { WorldSword, type Field } from './worldSword';
 import { InkStroke } from './worldStroke';
@@ -87,7 +88,7 @@ export class WorldEffects {
     this.fists = new WorldFists(kit, light);
     this.seals = new WorldSeals(kit, light);
     this.sword = new WorldSword(kit, light, ctx, blades, this);
-    this.crafts = { sword: this.sword, fist: new FistSkills(kit, light, this.fists, this), seal: this.seals };
+    this.crafts = { sword: this.sword, fist: new FistSkills(kit, light, this.fists, this), seal: new SealSkills(kit, light, this.seals, this) };
     this.flights = new WorldFlights(ctx, kit, blades);
     this.ink = new WorldInk(kit);
     this.stroke = new InkStroke(ctx.scene);
