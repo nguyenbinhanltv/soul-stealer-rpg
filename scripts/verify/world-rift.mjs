@@ -7,7 +7,7 @@ import { parseArgs } from 'node:util';
 import { serve, temporaryDatabase, until } from './world-fixture.mjs';
 import { launch } from './world-browser.mjs';
 import { read } from './world-bots.mjs';
-import { key } from '../../src/world/protocol.ts';
+import { HZ, key } from '../../src/world/protocol.ts';
 import { camps, distance, offset, toward, winterCamps } from '../../src/world/shore.ts';
 
 const { values } = parseArgs({ options: { area: { type: 'string', default: 'shore,lake' }, lang: { type: 'string', default: 'vi' } } });
@@ -31,8 +31,9 @@ for (const area of values.area.split(',')) {
 }
 await before.stop();
 await db.connection.query(`UPDATE world_character SET hero=hero || '{"xp":24000,"rootKnown":true}'::jsonb`);
-// The next one is due as soon as somebody fights.
-const { rowCount } = await db.connection.query(`UPDATE world_region SET state=jsonb_set(state,'{rift}','{"next":0,"count":0}')`);
+// The last one was ten minutes ago, so the next one is due as soon as somebody fights.
+const last = { camp: 0, began: -600 * HZ, over: -540 * HZ, step: 0, felled: 0, need: 8, hands: {}, got: {} };
+const { rowCount } = await db.connection.query(`UPDATE world_region SET state=state || jsonb_build_object('rift',$1::jsonb)`, [last]);
 assert.equal(rowCount, 2, 'No region was saved');
 
 const world = await launch({ database: db, features });
