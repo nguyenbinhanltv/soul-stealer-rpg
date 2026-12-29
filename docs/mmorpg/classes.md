@@ -98,10 +98,10 @@ Số nằm ở [`crafts/sword.ts`](../../src/world/crafts/sword.ts), luật ở 
 - **Quật ngã** dùng `goDown` của bước 3c: vòng phóng của Kiếm Luân và thanh kiếm lớn cuối Vạn Kiếm.
 - **Đang cưỡi thú** mà bấm chiêu thì xuống thú và ra chiêu trong cùng một lần bấm.
 - **Trang vẽ trước** những nhịp nó tự biết chắc (`led`). Ai bị trúng và lúc thanh kiếm lớn rơi thì chờ máy chủ.
-- **Cân bằng:** `node scripts/verify/world-balance.mjs --skills=sword` cho người chơi giả lập đi săn 20 phút, một chiêu rồi bốn chiêu, cùng trang bị và cùng hạt ngẫu nhiên. Nhanh hơn quá 8% là lỗi.
+- **Cân bằng:** `node scripts/verify/world-balance.mjs --skills=sword --trips=60` cho người chơi giả lập đi săn 20 phút, một chiêu rồi bốn chiêu, cùng trang bị và cùng hạt ngẫu nhiên. Tu vi hoặc tro mỗi giờ tăng quá 8% là lỗi.
 - **Xem hình:** `node scripts/verify/world-skills.mjs` ghi các khung chính của từng chiêu vào `artifacts/world-skills`. Thêm `--cost` để đo lượt vẽ của bốn người cùng lớp ở Quỷ Môn.
 
-**Trong Tháp,** Xuyên Vân là chiêu mới ở phím Q, hiện khi trang bật cờ `keys`. Luật nằm ở [`src/game/thrust.ts`](../../src/game/thrust.ts), số ở `THRUST` trong `config.ts`, Thế Giới Mở lấy lại đúng các số đó. Năm chiêu cũ của Tháp giữ nguyên luật.
+**Trong Tháp,** Xuyên Vân là chiêu mới ở phím Q, hiện khi trang bật cờ `keys`. Luật nằm ở [`src/game/thrust.ts`](../../src/game/thrust.ts), số ở `THRUST` trong `config.ts`, Thế Giới Mở lấy lại các số đó, trừ sức đòn: 1 nhát đầu thay vì 1,4, vì ở đây chiêu còn đỡ được đoạn đi bộ tới con kế tiếp. Năm chiêu cũ của Tháp giữ nguyên luật.
 
 ### Chỗ dành cho từng lớp
 

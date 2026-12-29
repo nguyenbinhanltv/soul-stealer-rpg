@@ -485,3 +485,25 @@ it('begins with nothing after another set of skills, and keeps what he has throu
   equip(g.p, fighter('sword'));
   expect(g.p.craft).toBeUndefined();
 });
+
+it('has no skill that does as much as the ordinary cuts when he uses nothing else', () => {
+  const dealt = (keys: number, ...foes: Spot[]) => {
+    const g = ground(...foes),
+      { mobs, p, start, z } = g;
+    let sum = 0;
+    for (let i = 0; i < 40 * HZ; i++) {
+      for (const m of mobs) m.hp = m.max = 1e6;
+      // Whoever goes through them turns round and comes again.
+      if (p.until <= z.t) Object.assign(p, start, { face: 0 });
+      g.tick(keys);
+      for (const m of mobs) sum += 1e6 - m.hp;
+    }
+    return sum;
+  };
+  const alone: Spot[] = [['brute', 0, 2]],
+    crowd: Spot[] = [...alone, ['brute', 1.4, 1.8], ['brute', -1.4, 1.8]];
+  for (const foes of [alone, crowd]) {
+    const cuts = dealt(key.slash, ...foes);
+    for (const keys of [q, e, r, finish]) expect(dealt(keys, ...foes)).toBeLessThan(cuts / 2);
+  }
+});

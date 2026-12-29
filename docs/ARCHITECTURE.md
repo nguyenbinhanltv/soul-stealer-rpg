@@ -352,7 +352,7 @@ Everything seen of it reads that state: the clip `issen` lasts as long as the ac
 
 ## Through the clouds
 
-Xuyên Vân is the third cut `thrust` at its full length, as a skill of its own (`thrust.ts`, `THRUST` in `config.ts`). The open world has the same numbers from there. Until `leaves` he draws the sword back, still turns after whom he has chosen, and can be stopped, which costs him half of the rest. From then on nothing stops him and nothing shields him: he goes `length` metres in a straight line, through everybody and never out of the pond, and `Player.thrust.met` keeps each of them from being struck twice. A dash may end it from `frees` on.
+Xuyên Vân is the third cut `thrust` at its full length, as a skill of its own (`thrust.ts`, `THRUST` in `config.ts`). The open world has its frames, its length and its width from there, and a weaker blow of its own (`pass` in `src/world/crafts/sword.ts`). Until `leaves` he draws the sword back, still turns after whom he has chosen, and can be stopped, which costs him half of the rest. From then on nothing stops him and nothing shields him: he goes `length` metres in a straight line, through everybody and never out of the pond, and `Player.thrust.met` keeps each of them from being struck twice. A dash may end it from `frees` on.
 
 `vfx/lunge.ts` draws it for both modes: the breath, the needle, the line across everybody he meets and the thin one where he has been. In the Tower the event tells where he is, in the open world the stages of `act` do (`worldSword.ts`).
 

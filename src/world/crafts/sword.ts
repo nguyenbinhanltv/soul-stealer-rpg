@@ -107,10 +107,11 @@ export const skills = {
 } satisfies Record<string, Move>;
 
 /** Where he goes in one of the two that carry him: on his way from the first of these frames to the last one, both included. It
- * meets whoever is less than `half` metres beside that way. All that a blow takes is counted in first cuts. */
+ * meets whoever is less than `half` metres beside that way. All that a blow takes is counted in first cuts. The thrust is weaker
+ * than in the Tower: here it also saves him the walk to the next one, and hunts may not get more than 8% faster by it. */
 const [passes, passed] = skills.thrust.marks.trail,
   [flies, flown] = skills.issen.marks.trail;
-export const pass = { from: passes, to: passed, length: THRUST.length, half: THRUST.halfWidth, power: THRUST.damage } as const;
+export const pass = { from: passes, to: passed, length: THRUST.length, half: THRUST.halfWidth, power: 1 } as const;
 /** `beyond`: so many metres behind the one whose stance is broken. Whoever else stands in the way gets only a `share`. */
 export const flash = { from: flies, to: flown, reach: ISSEN.reach, beyond: ISSEN.beyond, half: ISSEN.width, power: 3, share: 0.4 } as const;
 export const ways = { thrust: pass, issen: flash } as const;
