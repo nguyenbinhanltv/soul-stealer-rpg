@@ -85,6 +85,8 @@ const enter = async (name, hero, how, gear) => {
     JSON.stringify({ blocks: [], muted: [], contact: [], reported: [], earned: [], quiet: false, lamps: 0, hunted: 0, guild: { id: 'check', rank: 0, since: 0 } }),
   );
   assert.equal(joined.rowCount, 1);
+  // Sets that are alike are not offered between two rounds.
+  await ask(`UPDATE world_character SET hero=jsonb_set(jsonb_set(hero,'{presets,1,weapon}','"sun"'),'{presets,2,charm}','"mist"') WHERE id=$1`);
   if (gear)
     await ask("UPDATE world_character SET hero=jsonb_set(hero,'{presets,0}',hero#>'{presets,0}' || $2::jsonb) WHERE id=$1", JSON.stringify(gear));
   await f.db.connection.query('INSERT INTO world_identity(issuer,subject,owner) VALUES ($1,$2,$3)', ['test', name, acc.id]);
@@ -97,7 +99,8 @@ const enter = async (name, hero, how, gear) => {
   p.sees = (text) => p.page.getByText(text).first().waitFor();
   /** The page of the arena, whether it is open already or not. */
   p.opens = async () => {
-    if (!(await p.page.locator('.world-panel').isVisible())) await p.page.locator('.hub-map').click();
+    if (await p.page.locator('.result').isVisible()) await p.press('Võ Đài');
+    else if (!(await p.page.locator('.world-panel').isVisible())) await p.page.locator('.hub-map').click();
     await p.button('Giao đấu').waitFor();
   };
   players.push(p);
@@ -134,26 +137,29 @@ const ways = {
     await b.shot('rounds-lobby-small');
     await b.press('Tìm trận');
     await begun();
-    await a.page.locator('.hub-facing').waitFor();
+    await a.page.locator('.bout-gear').waitFor();
     await a.shot('rounds-found');
     await b.shot('rounds-found-small');
     await round(1);
     await stir();
     await strike(a, b);
     await until(() => a.frame.duel.round === 2, 'second round', 20000);
-    await a.page.locator('.hub-pause').waitFor();
+    await a.page.locator('.bout-sets').waitFor();
     await a.page.waitForTimeout(1800);
     // Another set by its key and another one by a tap.
     await a.page.keyboard.press('2');
-    await b.page.locator('.hub-set').nth(2).tap();
+    await b.page.locator('.bout-set').nth(2).tap();
     await until(() => a.arena.match.set === 1 && b.arena.match.set === 2, 'sets');
     await a.shot('rounds-pause');
     await b.shot('rounds-pause-small');
     await round(2);
     await strike(a, b);
     await over();
-    await a.sees('Thắng 2 – 0');
-    await b.sees('Thua 0 – 2');
+    await a.sees('Thắng 2–0');
+    await b.sees('Thua 0–2');
+    // The page has counted the blows of all of it, and nobody was out of reach meanwhile.
+    for (const p of players) await p.sees('Đòn của bạn');
+    for (const p of players) await fits(p, '.result');
     await a.shot('rounds-won');
     await b.shot('rounds-lost-small');
     const [m] = await matches();
@@ -174,7 +180,7 @@ const ways = {
     const cut = Date.now();
     await until(() => !a.frame.duel, 'patience', 45000);
     assert.ok(Date.now() - cut > 1000 * (patience - 1), 'Not waited for');
-    await a.sees('Thắng · Đông rời trận');
+    await a.sees('Đông đã rời trận.');
     await a.shot('rounds-lost-connection');
     await b.context.setOffline(false);
     await until(() => b.frame && !b.frame.duel && b.arena, 'back in the arena', 20000);
@@ -190,13 +196,14 @@ const ways = {
     await stir();
     await strike(a, b);
     await round(2);
-    await a.page.locator('.world-track').click();
+    await a.page.keyboard.press('Escape');
+    await a.press('Trận này');
     await a.press('Bỏ cuộc');
     await a.shot('rounds-give-up');
     await a.press('Xác nhận bỏ cuộc');
     await over();
-    await a.sees('Thua · Bạn đã rời trận');
-    await b.sees('Thắng · Vân rời trận');
+    await a.sees('Bạn đã rời trận.');
+    await b.sees('Vân đã rời trận.');
     const all = await matches();
     assert.equal(all.length, count + 1);
     assert.equal(all.at(-1).forfeited, a.me);
@@ -218,7 +225,7 @@ const ways = {
     await a.press('Đồng hành');
     await a.press('Mời bạn bè đấu');
     await a.press('Cân bằng');
-    await until(() => a.page.getByText('Đông · ').first().isVisible(), 'friend');
+    await a.page.locator('.hub-rival').filter({ hasText: 'Đông' }).waitFor();
     await a.shot('rounds-friends');
     await a.press('Mời Đông');
     await a.sees('Chờ Đông trả lời');
@@ -236,14 +243,14 @@ const ways = {
     const all = await matches();
     assert.deepEqual([all.length, all.at(-1).winner, all.at(-1).score, all.at(-1).rounds.length], [count + 1, null, [0, 0], 3]);
     assert.match(a.hero.journey.record.last[0].summary, /^Võ Đài · Cân bằng · Hòa · 0 – 0/);
-    for (const p of players) await p.sees('Hòa 0 – 0');
+    for (const p of players) await p.sees('Hòa 0–0');
     await a.page.waitForTimeout(700);
     await a.shot('rounds-home');
     await b.shot('rounds-home-small');
     // Read once and closed, it does not come up again after the next visit.
     for (const p of players) {
       await p.page.keyboard.press('Escape');
-      await p.page.locator('.world-panel').waitFor({ state: 'detached' });
+      await p.page.locator('.result').waitFor({ state: 'detached' });
     }
     await a.order('arena:enter');
     await until(() => a.frame?.arena && a.arena, 'arena');
@@ -251,7 +258,7 @@ const ways = {
     await a.press('Rời Võ Đài');
     await until(() => !a.frame.arena && a.self, 'home');
     await a.page.waitForTimeout(1200);
-    assert.equal(await a.page.getByText('Hòa 0 – 0').count(), 0, 'The old result came up again');
+    assert.equal(await a.page.getByText('Hòa 0–0').count(), 0, 'The old result came up again');
     assert.equal(await a.page.getByText('Việc tìm trận đã dừng').count(), 0);
   },
   /** From the lobby: who is there, the press on a name, and both are in the match without having been in the world. */
@@ -315,6 +322,9 @@ const ways = {
     assert.ok(a.arena.last.shade && a.arena.search, 'The search does not go on');
     await a.shot('rounds-shadow-over');
     assert.equal((await matches()).length, count);
+    // It was no match that is written down, and the page says so.
+    await a.sees('Không ghi kết quả.');
+    await a.opens();
     await a.press('Hủy tìm');
   },
   /** Nobody is near enough, but there is somebody. It takes both to agree, and both can read how far apart they are. */
@@ -368,6 +378,20 @@ async function strike(a, b) {
     } else await a.page.keyboard.press('j', { delay: 40 });
   }
   assert.ok(foe().hp < hp, 'Never hit');
+}
+/** Nothing of it is cut off, and what is pressed is large enough for a finger. */
+async function fits(p, name) {
+  const faults = await p.page.evaluate((name) => {
+    const page = document.querySelector(name),
+      wide = [...page.querySelectorAll('*')].filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== 'visible'),
+      outside = [...page.querySelectorAll('button, h2, h3, p, small')].filter((e) => {
+        const r = e.getBoundingClientRect();
+        return r.width && (r.left < 0 || r.right > innerWidth + 1 || r.top < 0 || r.bottom > innerHeight + 1);
+      }),
+      low = [...page.querySelectorAll('button')].filter((e) => e.getBoundingClientRect().height < 43);
+    return { wide, outside, low: matchMedia('(pointer: coarse)').matches ? low : [] , scrolls: page.scrollHeight - page.clientHeight };
+  }, name).then((all) => Object.fromEntries(Object.entries(all).map(([k, v]) => [k, Array.isArray(v) ? v.length : v])));
+  assert.deepEqual(faults, { wide: 0, outside: 0, low: 0, scrolls: 0 }, name + ' for ' + p.name);
 }
 let count = 0;
 try {
