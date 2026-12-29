@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { expect, it, vi } from 'vitest';
 import { flow } from '../../server/world/goods';
 import { HuntRoom } from '../../server/world/huntRoom';
+import { Interest } from '../../server/world/interest';
 import { Region, type RegionEvent } from '../../server/world/region';
 import { initial } from '../../server/world/store';
 import { freshHero, type Hero } from '../../src/world/build';
@@ -257,6 +258,55 @@ it('lifts the fallen when a companion clears the stage, and heals nobody in betw
   expect(a.hp).toBeGreaterThan(40);
   expect(room.view()).toMatchObject({ step: 1, phase: 'walk', alive: 2 });
 });
+it('has a warden lead the last pack of a place in the highest grade, and a lord cover those he calls', () => {
+  const heads = new Set<string>(),
+    number = first(2, (p) => p.lord === 'lantern' && p.area === 'shore');
+  play(2, number, 1, ({ zone: z }) => {
+    const foes = [...z.mobs.values()];
+    for (const m of foes)
+      if (m.style === 'leader' || (m.style === 'lord' && foes.some((o) => o.style === 'covered'))) heads.add(m.kind + '/' + m.style);
+    return false;
+  });
+  expect(heads).toContain('warden/leader');
+  expect(heads).toContain('wisp/lord');
+});
+it('never counts more enemies left than a moment ago, however many go', () => {
+  for (const size of [1, 2, 4])
+    for (const grade of all) {
+      const counts: number[] = [];
+      play(grade, 3, size, (r) => {
+        const { step, phase, left } = r.view();
+        if (!step && phase === 'fight') counts.push(left);
+        return step > 0;
+      });
+      expect(counts[0]).toBe(packsOf(planOf(3, grade).mixes[0], grade).reduce((n, pack) => n + Math.round(pack.length * (1 + 0.15 * (size - 1))), 0));
+      expect(counts.slice(1).every((n, i) => n <= counts[i]), [grade, size, counts].join()).toBe(true);
+    }
+});
+it('gives for a soul what the open field gives, also to whoever wears the jade of the dewdrop', () => {
+  for (const jade of [undefined, 'drop'] as const) {
+    const { z, people } = play(0, 4, 1, (r) => r.view().phase === 'fight'),
+      [p] = people,
+      foe = [...z.mobs.values()].find((m) => m.hp > 0)!;
+    p.worn = { ...p.worn, jade };
+    Object.assign(p, { x: foe.x, z: foe.z, hp: 50, souls: 0, dash: z.t + 200, input: { x: 0, z: 0, keys: 0 } });
+    for (const m of z.mobs.values()) Object.assign(m, { next: Infinity, warn: 0 });
+    p.lastActive = z.t;
+    (z.challenge as HuntRoom).damage(foe, [{ from: p, power: 1, support: false }]);
+    foe.hp = 0;
+    z.step();
+    expect(p.souls).toBe(foe.kind === 'wisp' ? 2 : 1);
+    expect(p.dash > z.t, String(jade)).toBe(!jade);
+  }
+});
+it('shows everybody in a room to each other, however far apart they are', () => {
+  const { z, people } = play(1, first(1, (p) => p.area === 'lake'), 2, () => true),
+    [a, b] = people;
+  Object.assign(b, { x: a.x - 90, hp: 20 });
+  const { area, actors } = new Interest().frame(z, a, 0);
+  expect(area).toBe('lake');
+  expect(actors.some((row) => row.includes(b.id))).toBe(true);
+});
 it('tells why a door is closed and what opens it', () => {
   const h = hero();
   expect(all.map((g) => refusal(h, g))).toEqual([
@@ -319,6 +369,15 @@ it('pays each stage into the record, and the rare materials of the high grades m
   hunted(h, part({ id: 'y' }));
   hunted(h, part({ stage: 2, earned: ['a'] }));
   expect(h.journey!.hunts!.last).toMatchObject({ id: 'y', cleared: 0 });
+});
+it('counts no marks while there is no bench that could take what they are worth', () => {
+  const h = hero();
+  h.journey!.features = h.journey!.features.filter((f) => f !== 'gear');
+  for (let n = 0; n < rare.blank!; n++) hunted(h, part({ id: 'h' + n, stage: lordStage, earned: ['a'] }));
+  expect(h.journey!.hunts).toMatchObject({ marks: 0, won: [8, 0, 0] });
+  h.journey!.features.push('gear');
+  for (let n = 0; n < rare.blank!; n++) hunted(h, part({ id: 'g' + n, stage: lordStage, earned: ['a'] }));
+  expect([h.journey!.hunts!.marks, h.journey!.bench!.supply.blank?.bound]).toEqual([8, 1]);
 });
 it('keeps nearly half of the pay for the lord, so that nobody gains by turning back before him', () => {
   for (const grade of all)
@@ -456,6 +515,32 @@ it('pays what was cleared and brings everybody back to the dock, however a hunt 
     expect(w.region.rooms.busy, name).toBe(false);
   }
 });
+it('speaks of no share before there is one', () => {
+  const w = room(['a']);
+  w.doAt('a', 'run:hunt:0:solo');
+  w.doAt('a', 'run:leave');
+  expect(notices(w, 'a').at(-1)).toBe('Đã rời ải săn');
+});
+it('goes on when the last one falls on the very tick that clears the stage', () => {
+  const w = room(['a']);
+  w.doAt('a', 'run:hunt:0:solo');
+  const z = w.region.rooms.zone('a'),
+    p = z.people.get('a')!,
+    step = z.step.bind(z);
+  let fell = 0;
+  z.step = () => {
+    step();
+    const { marks: seals } = (z.challenge as HuntRoom).view();
+    if (!seals.length || seals.some((m) => !m.done)) return;
+    fell++;
+    Object.assign(p, { hp: 0, dead: z.t + 8 * HZ });
+  };
+  for (let i = 0; i < 180 && !fell; i++) go(w, HZ);
+  expect(fell).toBe(1);
+  expect(inside(w, 'a')).toBe(true);
+  expect(view(w, 'a').run).toMatchObject({ step: 3, alive: 1 });
+  expect(trails(w).at(-1)).toMatchObject({ stage: 2, earned: ['a'] });
+});
 it('leaves what was cleared and the last hunt behind when the server stops in the middle', () => {
   const w = room(['a']),
     heroes = { a: hero() };
@@ -487,8 +572,18 @@ it('carries no more hunts than its limit, says so before and at the vote, and fr
   w.region.handle({ op: 'settled' });
   w.doAt('b', 'run:ready');
   w.doAt('c', 'run:ready');
-  expect(notices(w, 'c').at(-1)).toBe(crowded);
+  // Both are told, not only who came last, and both may press again.
+  for (const id of ['b', 'c']) expect(notices(w, id).at(-1)).toBe(crowded);
   expect(inside(w, 'b')).toBe(false);
+  expect(view(w, 'b').lobby).toMatchObject({ ready: [false, false], left: 30 });
+  w.doAt('a', 'run:leave');
+  for (const id of ['b', 'c']) w.doAt(id, 'run:ready');
+  expect(inside(w, 'b') && inside(w, 'c')).toBe(true);
+  w.region.handle({ op: 'settled' });
+  for (const id of ['b', 'c']) w.doAt(id, 'run:leave');
+  w.doAt('b', 'run:hunt:0:party', ['b', 'c']);
+  w.doAt('a', 'run:hunt:0:solo');
+  w.region.handle({ op: 'settled' });
   // A dungeon has nothing to do with it.
   for (const id of ['b', 'c']) w.doAt(id, 'run:leave');
   w.doAt('b', 'run:hunt:0:solo');

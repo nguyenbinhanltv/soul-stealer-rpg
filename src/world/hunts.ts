@@ -205,10 +205,11 @@ export const rare: Partial<Record<Material, number>> = { blank: 8, inscription: 
 const raw: Material[] = ['reed', 'ore'];
 /** What the lord leaves in the chest. All of it is bound. */
 function gather(h: Hero, book: HuntBook, grade: Grade): Material[] {
+  const bench = h.journey!.features.includes('gear') ? h.journey!.bench : undefined;
+  // Without a bench there is nothing that marks could be paid in, so none are counted that would never be.
+  if (!bench) return [];
   const before = book.marks;
   book.marks += marks[grade];
-  const bench = h.journey!.features.includes('gear') ? h.journey!.bench : undefined;
-  if (!bench) return [];
   const won = book.won.reduce((a, b) => a + b),
     found = [raw[won % 2]];
   for (const [id, need] of Object.entries(rare) as [Material, number][])

@@ -163,6 +163,12 @@ export class Rooms {
     q.end = this.z.t + 30 * HZ;
     for (const id of q.members) this.notify(id, q.goal.prompt);
   }
+  /** The last free room went while they were voting. All of them are told, and may try again. */
+  private putOff(q: Queue) {
+    q.ready.clear();
+    q.end = this.z.t + 30 * HZ;
+    for (const id of q.members) this.notify(id, crowded);
+  }
   private launch(q: Queue) {
     const members = [...q.members],
       now = Date.now();
@@ -171,7 +177,7 @@ export class Rooms {
       requireRule(c && this.viable(id) && !q.goal.refusal(c.p.hero), 'Cả đội cần ở Bến Đèn, ngoài giao tranh');
     }
     requireRule(this.compatible(members), 'Không thể ghép nhóm này');
-    requireRule(!this.full(q.goal), crowded);
+    if (this.full(q.goal)) return this.putOff(q);
     const party = members.map((id) => ({ id, hero: this.actors.get(id)!.p.hero })),
       { room, entry } = q.goal.open(party, this.z.t, this.z.areaPreview, now);
     this.rooms.add(room);
@@ -361,9 +367,10 @@ export class Rooms {
       for (const id of z.urgent) this.z.urgent.add(id);
       // The checkpoint was valid at the door. From here on only the room's own clock counts.
       const late = t >= r.deadline,
-        fallen = [...z.people.values()].every((p) => p.hp <= 0),
         due = r.settle(late);
       if (due) this.z.settlements.push({ grants: {}, ...due });
+      // Asked after that: a stage cleared on this very tick has lifted whoever fell on it.
+      const fallen = [...z.people.values()].every((p) => p.hp <= 0);
       if (!r.won && !late && !fallen) continue;
       for (const id of [...z.people.keys()]) {
         const word = r.farewell(id, late ? 'late' : fallen ? 'fallen' : 'won');

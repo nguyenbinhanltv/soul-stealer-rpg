@@ -181,13 +181,17 @@ export class HuntRoom implements Challenge, Room {
     });
     this.called = 0;
   }
+  /** How many come of a pack, which has more in it for a party. */
+  private sizeOf(kinds: Foe[]) {
+    return Math.round(kinds.length * (1 + company.count * (this.members.length - 1)));
+  }
   /** A pack around a point. In company it has more in it and each of them lasts a little longer. */
   private pack(kinds: Foe[], centre: Point, radius: number, rising = false, leader?: Mob) {
     const { t } = this.zone,
       n = this.members.length,
       // The heavy ones strike everybody around them, so company brings only more of the others.
       light = kinds.filter((k) => k === 'husk' || k === 'wisp'),
-      count = Math.round(kinds.length * (1 + company.count * (n - 1))),
+      count = this.sizeOf(kinds),
       all = [...kinds];
     while (all.length < count) all.push(light[(all.length - kinds.length) % light.length]);
     const health = (hardy[this.trail.grade].pack * this.answer * (1 + company.pack * (n - 1)) * kinds.length) / count,
@@ -239,13 +243,9 @@ export class HuntRoom implements Challenge, Room {
     for (const m of [...z.mobs.values()]) {
       if (m.hp > 0) continue;
       z.mobs.delete(m.id);
-      const drop = m.kind === 'wisp' ? 2 : 1;
       for (const id of this.struck.get(m.id) ?? []) {
         const p = z.people.get(id);
-        if (!p || !living(p)) continue;
-        p.souls += drop;
-        p.hp = Math.min(p.max, p.hp + 2 * drop);
-        z.emit('soul', m, drop, p, undefined, id);
+        if (p && living(p)) z.reap(m, p);
       }
       this.struck.delete(m.id);
       for (const [id, head] of this.leads) {
@@ -385,11 +385,11 @@ export class HuntRoom implements Challenge, Room {
     const paid = this.paid.get(id) ?? 0;
     if (how === 'won' && paid === stages) return '';
     const why = { late: 'Hết giờ', fallen: 'Cả đội đã gục', left: 'Đã rời ải săn', won: 'Đã hạ thủ lĩnh' }[how];
-    return why + ' · Giữ phần của ' + paid + '/' + stages + ' chặng';
+    return why + (paid ? ' · Giữ phần của ' + paid + '/' + stages + ' chặng' : '');
   }
   /** Seconds at the lamp, seals that are still dark, or the enemies between here and the next stage. */
   private get left() {
-    if (!this.marks.length) return this.foes.length + this.waves.reduce((sum, w) => sum + w.length, 0);
+    if (!this.marks.length) return this.foes.length + this.waves.reduce((sum, w) => sum + this.sizeOf(w), 0);
     if (this.plan.turn === 'lamp') return Math.ceil((lamp.needs - this.held) / HZ);
     return this.marks.filter((r) => !r.done).length;
   }
