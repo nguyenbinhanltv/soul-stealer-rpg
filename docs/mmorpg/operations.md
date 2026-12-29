@@ -276,8 +276,8 @@ Cờ `lords` trong `WORLD_FEATURES` mở phụ bản Vực Rồng, Đồi Xươn
 Cờ `rift` trong `WORLD_FEATURES` cho khe nứt 60 giây mở ngoài bãi, ở Bến Đèn và Băng Hồ. Cờ cần có `realm`. Cờ đang tắt trên bản công khai. Luật nằm ở [rift.ts](../../src/world/rift.ts), số đo ở [Nhịp cày](expansion-balance.md#rift).
 
 - **Chỗ.** Mỗi vùng tự giữ một khe nứt, không có phòng và không có tiến trình riêng. Quái đứng lên ở tám chỗ dự phòng mà bãi đó vốn có, nên khung gửi đi không dài thêm.
-- **Lịch.** Mười phút một lần, tính từ lúc khe trước mở. Tới giờ, máy chủ rút một trong các bãi đang có người tự tay đánh. Không ai đánh thì chờ. Quỷ Môn đang gọi hoặc đang đánh thì cũng chờ.
-- **Khi dừng.** Thanh thưởng được lưu cùng vùng, mỗi phần thưởng có một biên nhận riêng, nên khởi động lại không mất và không trả hai lần.
+- **Lịch.** Mười phút một lần, tính từ lúc khe trước mở hoặc từ lúc khởi động. Tới giờ, máy chủ rút một trong các bãi đang có người tự tay đánh. Không ai đánh thì chờ. Quỷ Môn đang gọi hoặc đang đánh thì cũng chờ.
+- **Khi dừng.** Khe đang mở được lưu cùng vùng, mỗi phần thưởng có một biên nhận riêng mang mốc giờ mở của khe, nên khởi động lại không mất và không trả hai lần, kể cả khi một bản cũ chạy xen giữa. Lúc không có khe nào mở thì không lưu gì thêm.
 - **Bản xem trước.** Khe nứt là một chỗ chung của cả vùng, nên khi có danh sách `WORLD_PREVIEW` thì nó không mở cho ai.
 - **Rút lại.** Bỏ `rift` khỏi `WORLD_FEATURES` rồi khởi động lại. Khe đang mở biến mất, phần đã nhận được giữ. Không có thay đổi cấu trúc dữ liệu.
 

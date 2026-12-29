@@ -324,7 +324,7 @@ function run(route, size, seconds = tripSeconds, expanded = false, calling, skil
   const rows = [];
   for (let trip = 1; trip <= (values.goals ? 1 : trips); trip++) {
     const z = new Zone('shore', route + '/' + trip, !!values.preview);
-    if (values.rifts) z.rift = Rift.from(0, { next: 5 * 60 * HZ, count: 0 });
+    if (values.rifts) z.rift = new Rift(5 * 60 * HZ);
     const players = heroes.map((saved, index) => {
       const seed = 1234 + index * 701 + trip * 13411;
       // Reset every trial to the same milestone. Keep equipment, level, mastery,
@@ -406,7 +406,7 @@ function run(route, size, seconds = tripSeconds, expanded = false, calling, skil
         for (const b of players) measure(b, z);
       }
       z.events.length = 0;
-      const rift = z.rift?.state.now;
+      const rift = z.rift?.now;
       if (rift?.over === z.t) for (const { row } of players) row.riftSeconds.push(round((z.t - rift.began) / HZ));
       if (z.gate.phase === 'calling' && !gateAt) gateAt = z.t;
       if (z.gate.phase === 'rest' && !fought) {

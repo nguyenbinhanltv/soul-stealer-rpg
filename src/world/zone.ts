@@ -12,7 +12,7 @@ import { combos, frameData, heavies, lordly, moveOf, outOf, paced, posture, seco
 import { homeOf, pressed, refusal, refusedFor, skillIn, slotsOf, type Skill } from './skills';
 import { enabled, wantsField, type FieldEvent } from './journey';
 import { Grounds, prayer, trigger } from './huntingGrounds';
-import type { Rift, RiftState } from './rift';
+import type { Open, Rift } from './rift';
 import { AEGIS, BLADES, ENEMIES, PARRY, PLAYER, SLASH } from '../game/config';
 import { bladeTier, canSpread, current, resolveHero, type Area, type Family, type Hero, type Reward, type Weapon } from './build';
 import {
@@ -163,7 +163,7 @@ export type ZoneState = {
   stalks: Stalk[];
   mobs: Mob[];
   gate: GateState;
-  rift?: RiftState;
+  rift?: Open;
 };
 export const emptyGate = (): GateState => ({
   phase: 'ready',
@@ -369,7 +369,7 @@ export class Zone {
       iceUntil: this.iceUntil,
       stalks: this.stalks,
       gate: this.gate,
-      ...(this.rift && { rift: this.rift.state }),
+      ...(this.rift?.now && { rift: this.rift.now }),
       mobs: [...this.mobs.values()].filter(
         (m) =>
           m.child ||

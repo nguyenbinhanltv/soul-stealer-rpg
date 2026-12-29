@@ -34,7 +34,8 @@ export const needed = (step: number, people: number) => Math.round(alone[step] *
 /** Of the eight places that a crowd opens anyway, so many stand open. Nobody alone has to take all of them on. */
 export const reserves = (people: number) => Math.min(8, 2 * people);
 
-type Open = {
+/** One that is open. It is saved with the region, and nothing is while there is none. */
+export type Open = {
   camp: number;
   began: number;
   step: number;
@@ -46,14 +47,6 @@ type Open = {
   got: Record<string, number>;
   /** When it closed. */
   over?: number;
-};
-/** Saved with the region. An older release leaves it out, and the next rift is ten minutes away again. */
-export type RiftState = {
-  /** From this tick on the next one opens, as soon as somebody fights at a camp. */
-  next: number;
-  /** How many there have been, which numbers them. */
-  count: number;
-  now?: Open;
 };
 /** What a page is told. Whoever is far away only knows where it is and how long it lasts. */
 export type RiftView = { camp: number; left: number } | (RiftNear & { camp: number; left: number });
@@ -71,26 +64,29 @@ function draw(seed: string, n: number) {
 }
 
 export class Rift {
-  constructor(readonly state: RiftState) {}
-  /** The first one waits as long as every other. */
-  static from(t: number, saved?: RiftState) {
-    return new Rift(saved ?? { next: t + every, count: 0 });
+  constructor(
+    /** From this tick on the next one opens, as soon as somebody fights at a camp. */
+    public next: number,
+    public now?: Open,
+  ) {}
+  /** After a start the next one waits as long as ever. */
+  static from(t: number, now?: Open) {
+    return new Rift((now?.began ?? t) + every, now);
   }
   /** The camp that has one now. */
   get camp() {
-    const { now } = this.state;
+    const { now } = this;
     return now && !now.over ? now.camp : undefined;
   }
   step(z: Zone) {
-    const { state } = this,
-      { now } = state,
+    const { now } = this,
       { t } = z;
     if (now?.over) {
-      if (t >= now.over + told) delete state.now;
+      if (t >= now.over + told) this.now = undefined;
     } else if (now) {
       if (t >= now.began + lasts) this.close(z, now);
       else if (t % 15 === 0) this.raise(z, now);
-    } else if (t % HZ === 0 && t >= state.next && !['calling', 'fight'].includes(z.gate.phase)) this.open(z);
+    } else if (t % HZ === 0 && t >= this.next && !['calling', 'fight'].includes(z.gate.phase)) this.open(z);
   }
   private crowd(z: Zone, camp: number) {
     let n = 0;
@@ -99,17 +95,15 @@ export class Rift {
   }
   /** It opens where somebody is fighting, so that nobody has to run for it, and the server draws which of these camps. */
   private open(z: Zone) {
-    const { state } = this,
-      { t } = z;
+    const { t } = z;
     const busy = sites(z).flatMap((c, i) =>
       [...z.people.values()].some((p) => fights(p, t) && p.combat > t && nearer(p, c, edge)) ? [i] : [],
     );
     if (!busy.length) return;
     const camp = busy[draw(z.epoch + '/' + t, busy.length)];
-    state.count++;
-    state.next = t + every;
-    state.now = { camp, began: t, step: 0, felled: 0, need: needed(0, this.crowd(z, camp)), hands: {}, got: {} };
-    this.raise(z, state.now);
+    this.next = t + every;
+    this.now = { camp, began: t, step: 0, felled: 0, need: needed(0, this.crowd(z, camp)), hands: {}, got: {} };
+    this.raise(z, this.now);
   }
   /** Whether this foe has its place at the camp of the rift, while that is open. */
   has(z: Zone, m: Mob) {
@@ -135,7 +129,7 @@ export class Rift {
   }
   /** A foe has fallen. True if the bar is all there is for it. */
   fell(z: Zone, m: Mob) {
-    const { now } = this.state,
+    const { now } = this,
       { t } = z;
     if (!now || !this.has(z, m)) return false;
     const raised = this.raised(m, now);
@@ -154,7 +148,8 @@ export class Rift {
   /** To all who had a hand in this bar and are still in the region, also on the ground. What they have stays theirs. */
   private pay(z: Zone, now: Open) {
     const grants: Record<string, Reward> = {},
-      source = z.epoch + '/' + z.area + '/rift/' + this.state.count + '/' + now.step;
+      // The tick names it. A number would begin again after a release that does not know rifts, and that name is paid.
+      source = z.epoch + '/' + z.area + '/rift/' + now.began + '/' + now.step;
     for (const [id, family] of Object.entries(now.hands)) {
       if (!z.people.has(id)) continue;
       grants[id] = { source, kind: 'rift', prize: now.step, ...(family && { family }) };
@@ -176,7 +171,7 @@ export class Rift {
     }
   }
   view({ area, t }: Zone, p: Fighter): RiftView | undefined {
-    const { now } = this.state;
+    const { now } = this;
     if (!now) return;
     const { camp, step, felled, need } = now,
       got = now.got[p.id] ?? 0,

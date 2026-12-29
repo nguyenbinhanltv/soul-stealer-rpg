@@ -19,7 +19,7 @@ import { isolated } from './isolated';
 function field(people = 1, camp = 4, area: 'shore' | 'lake' = 'shore', preview = false) {
   const z = new Zone(area, 'rift', preview),
     center = (area === 'shore' ? camps : winterCamps)[camp];
-  z.rift = Rift.from(0, { next: 0, count: 0 });
+  z.rift = new Rift(0);
   const all = Array.from({ length: people }, (_, i) => z.join('p' + i, freshHero('Mơ ' + i), offset(center, i * 2.4, 3 + (i % 5))));
   return { z, all, center, camp };
 }
@@ -39,7 +39,7 @@ const wait = (w: Field, ticks: number, ...busy: Fighter[]) => {
 const open = (w: Field) => {
   wait(w, HZ, ...w.all);
   expect(w.z.rift!.camp).toBe(w.camp);
-  return w.z.rift!.state.now!;
+  return w.z.rift!.now!;
 };
 const standing = ({ z, camp, center }: Field) =>
   [...z.mobs.values()].filter((m) => z.visible(m) && !m.child && (m.extras ? m.reserveFor === camp : nearer(m.home, center, 8)));
@@ -56,7 +56,7 @@ function strike({ z }: Pick<Field, 'z'>, m: Mob, power: number, ...by: Fighter[]
 function fell(w: Field, n: number, ...by: Fighter[]) {
   const { z } = w;
   for (let i = 0; n && i < 60 * HZ; i++) {
-    const now = z.rift!.state.now;
+    const now = z.rift!.now;
     if (!now || now.over) return;
     const m = standing(w).find((m) => m.born >= now.began);
     if (m) {
@@ -76,7 +76,7 @@ it('waits for somebody who fights at a camp, and stands up more foes there than 
   const [p] = w.all;
   Object.assign(p, places.dummy);
   wait(w, 5 * HZ, p);
-  expect(w.z.rift!.state).toEqual({ next: 0, count: 0 });
+  expect(w.z.rift).toMatchObject({ next: 0, now: undefined });
   Object.assign(p, offset(w.center, 0, 3));
   // Standing beside a camp with idle hands is no fight, even if its foes strike him.
   p.lastActive = -16 * HZ;
@@ -84,7 +84,7 @@ it('waits for somebody who fights at a camp, and stands up more foes there than 
   expect(w.z.rift!.camp).toBeUndefined();
   const now = open(w);
   expect(now).toMatchObject({ camp: 4, step: 0, felled: 0, need: needed(0, 1), got: {} });
-  expect(w.z.rift!.state.next).toBe(now.began + every);
+  expect(w.z.rift!.next).toBe(now.began + every);
   // They stand up within the time it takes to read the line.
   wait(w, 2 * HZ, p);
   expect(standing(w)).toHaveLength(4 + reserves(1));
@@ -92,21 +92,21 @@ it('waits for somebody who fights at a camp, and stands up more foes there than 
 it('does not open in an empty field, for a hunt that goes on by itself, or beside a gate that is being broken', () => {
   const nobody = field(0);
   wait(nobody, 20 * HZ);
-  expect(nobody.z.rift!.state.count).toBe(0);
+  expect(nobody.z.rift!.now).toBeUndefined();
   const auto = field();
   auto.all[0].trip = { route: [4] } as unknown as Fighter['trip'];
   wait(auto, 3 * HZ, ...auto.all);
-  expect(auto.z.rift!.state.count).toBe(0);
+  expect(auto.z.rift!.now).toBeUndefined();
   const gate = field();
   Object.assign(gate.z.gate, { phase: 'calling', end: 10 * HZ });
   wait(gate, 3 * HZ, ...gate.all);
-  expect(gate.z.rift!.state.count).toBe(0);
+  expect(gate.z.rift!.now).toBeUndefined();
 });
 it('fills the bar with foes felled and pays what it shows, at most five times', () => {
   const w = field(),
     { z } = w,
     [p] = w.all;
-  open(w);
+  const { began } = open(w);
   for (const [step, prize] of prizes.entries()) {
     const need = needed(step, 1);
     expect(z.rift!.view(z, p)).toMatchObject({ camp: 4, step, felled: 0, need, got: step });
@@ -116,7 +116,7 @@ it('fills the bar with foes felled and pays what it shows, at most five times', 
     fell(w, 1, p);
     const [[id, r], ...more] = won(z);
     expect([id, more]).toEqual(['p0', []]);
-    expect(r).toMatchObject({ kind: 'rift', prize: step, source: 'rift/shore/rift/1/' + step });
+    expect(r).toMatchObject({ kind: 'rift', prize: step, source: 'rift/shore/rift/' + began + '/' + step });
     const h = freshHero('An');
     grant(h, { ...r, family: 'slash' });
     expect([h.xp, h.ash, h.mastery.slash]).toEqual([prize.xp ?? 0, prize.ash ?? 0, prize.xp ?? 0]);
@@ -124,10 +124,10 @@ it('fills the bar with foes felled and pays what it shows, at most five times', 
   // Five are all there are. It closes with the last of them, and whatever it raised is gone.
   expect(z.rift!.camp).toBeUndefined();
   expect(z.rift!.view(z, p)).toMatchObject({ left: 0, step: 5, got: 5 });
-  expect(standing(w).every((m) => m.born < z.rift!.state.now!.began)).toBe(true);
+  expect(standing(w).every((m) => m.born < z.rift!.now!.began)).toBe(true);
   wait(w, 7 * HZ, p);
   expect(z.rift!.view(z, p)).toBeUndefined();
-  expect(z.rift!.state).toEqual({ next: expect.any(Number), count: 1 });
+  expect(z.rift).toMatchObject({ next: began + every, now: undefined });
 }, 20_000);
 it('is over after a minute, whatever the bar has given, and the next one is ten minutes after the last', () => {
   const w = field(),
@@ -146,7 +146,7 @@ it('is over after a minute, whatever the bar has given, and the next one is ten 
   }
   expect(opened).toBe(0);
   wait(w, HZ + 1, ...w.all);
-  expect(z.rift!.state.count).toBe(2);
+  expect(z.rift!.now!.began).toBeGreaterThanOrEqual(began + every);
 }, 20_000);
 it('leaves what stood in the camp before as it was: it pays as ever, and fills the bar too', () => {
   const w = field(),
@@ -241,11 +241,16 @@ it('goes on after a restart and never pays the same bar twice', () => {
   for (let i = 0; i < 10 * HZ; i++) older.step();
   expect(standing({ ...w, z: older }).length).toBeLessThanOrEqual(4);
   expect(older.snapshot()).not.toHaveProperty('rift');
+  // The first one after it is another one, so what it brings has a name that nobody has been paid for.
+  older.rift = new Rift(older.t);
+  const later = { ...w, z: older, all: [older.join('p0', freshHero('Mơ'), offset(w.center, 0, 3))] };
+  fell(later, open(later).need, ...later.all);
+  expect(won(older)).toEqual([['p0', expect.objectContaining({ prize: 0, source: expect.not.stringContaining(first.source) })]]);
 }, 20_000);
 it('sends a hunt that goes on by itself out of it, and pays it nothing', () => {
   const { z, p, h } = setup(),
     hand = z.join('hand', freshHero('Mơ'), offset(camps[1], 0, 2));
-  z.rift = Rift.from(0, { next: 0, count: 0 });
+  z.rift = new Rift(0);
   Object.assign(p, offset(camps[1], 1, 3));
   p.trip = {
     ...{ run: 'x', start: 0, index: 0, end: 20 * 60 * HZ, target: '', why: '', empty: 0, retry: 0, waits: 0, passed: 0 },
@@ -300,8 +305,10 @@ function region(on: boolean) {
 }
 it('is told to everybody in the field in one line, and shown on the page of whoever is near and of whoever is not', () => {
   const { r, events, run } = region(true);
-  expect(r.zone.rift!.state).toEqual({ next: every, count: 0 });
-  r.zone.rift!.state.next = 0;
+  expect(r.zone.rift!.next).toBe(every);
+  // Nothing is saved before one opens, so a release may be started and taken back without a trace.
+  expect(r.zone.snapshot()).not.toHaveProperty('rift');
+  r.zone.rift!.next = 0;
   run(2 * HZ);
   const line = textOf(say('rift.opens', { place: spot('shore', 'camp4') }));
   const told = events.filter((e) => e.op === 'notice' && e.message === line);
@@ -312,6 +319,7 @@ it('is told to everybody in the field in one line, and shown on the page of whoe
   );
   expect(seen.a).toMatchObject({ camp: 4, left: 59, step: 0, need: needed(0, 1), got: 0 });
   expect(seen.far).toEqual({ camp: 4, left: 59 });
+  expect(r.zone.snapshot().rift).toMatchObject({ camp: 4, step: 0 });
 });
 it('leaves no trace while it is off', () => {
   const { r, p, events, run } = region(false);

@@ -581,7 +581,7 @@ The dragon, the giant and the fox of the tower each hold a dungeon of the open w
 
 For one minute more foes stand up in one of the camps, and every one that falls fills a bar whose next reward is shown. It is behind the flag `rift`.
 
-- `src/world/rift.ts` holds the rules. A region has at most one (`Zone.rift`) and steps it. It opens the places that a crowd at the camp opens anyway, so a frame is as long as before. Its state is saved with the region, and each reward has a receipt of its own.
+- `src/world/rift.ts` holds the rules. A region has at most one (`Zone.rift`) and steps it. It opens the places that a crowd at the camp opens anyway, so a frame is as long as before. It is saved with the region while it is open, and each reward has a receipt of its own, named by the tick at which the rift began.
 - `Frame.rift` (`RiftView`) says where it is and how long it lasts. Only whoever is near, or has a share already, is told how the bar stands.
 - `src/render/worldRift.ts` draws the golden line and takes a quarter of the light, `src/ui/WorldRift.tsx` the bar at the top, the line above the map and the mark on it.
 
