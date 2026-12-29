@@ -94,6 +94,7 @@ const sorted: [file: string, from: string, name: string, Sorted][] = [
     {
       open: {
         ...all('about whom one hears, and it can be changed back', 'quiet', 'mute', 'unmute', 'unblock'),
+        shade: 'whether the own shadow in the arena carries the own name, and it can be changed back',
         block: 'peace from somebody comes first. It ends the lesson the two share, which can be shared again after unblock',
         report: 'a call for help. Support decides',
       },
@@ -175,6 +176,21 @@ const sorted: [file: string, from: string, name: string, Sorted][] = [
         travel: 'moves the group across the water and back',
         'walk:ally:': own,
         ...all('the way into the arena and out of it, with nothing at stake but the record', 'arena:enter', 'arena:leave'),
+        'arena:': 'asks a friend for a match in there, see below',
+      },
+    },
+  ],
+  ['server/world/friends.ts', '  action(', 'arg', { open: { no: 'ends an invitation to a match, which can be asked again' } }],
+  [
+    'server/world/arena.ts',
+    '  private action(',
+    'arg',
+    {
+      open: {
+        halt: own,
+        '/^hall:(read(:|$)|safe:)/': 'sorted elsewhere in this list',
+        ...all('a match, with nothing at stake but the record', 'vs:', 'vs:leave', 'vs:decline', 'vs:wide:yes', 'vs:wide:no'),
+        ...all('the same, and not even the record', 'vs:shade:', 'vs:set:'),
       },
     },
   ],

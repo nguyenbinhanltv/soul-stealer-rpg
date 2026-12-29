@@ -20,6 +20,7 @@ import { truce } from '../../src/world/versus';
 import { Interest } from './interest';
 import { encodeFrame } from '../../src/world/wire';
 import type { Arms } from './referee';
+import type { Fielded } from './shadow';
 import type { Account, Checkpoint, Crossing, LocationState, Positions } from './store';
 
 export type Action = Extract<Request, { op: 'action' }>;
@@ -27,8 +28,9 @@ export type Action = Extract<Request, { op: 'action' }>;
  * with the truce that a match has earned them. */
 type Back = { ride?: Positions[number][2]; truce?: true };
 export type Seat = Account & { epoch: string; connected: boolean; back?: Back };
-/** Two who have agreed at the ring, on their way into a room of the arena. */
-export type Pact = { arms: [Arms, Arms]; even: boolean };
+/** Two who have agreed at the ring or from afar, on their way into a room of the arena. `ids` in the order of the arms, if
+ * one of them can be in there already. */
+export type Pact = { arms: [Arms, Arms]; even: boolean; ids?: [string, string] };
 export type Boot = {
   area: Area;
   saved: Checkpoint | null;
@@ -53,14 +55,17 @@ export type Instruction =
   | { op: 'release'; ticket: string; committed: boolean }
   | { op: 'pause'; value: boolean }
   | { op: 'limit'; value: boolean }
+  /** The gear that was asked for. Without any there is nobody else. */
+  | { op: 'shade'; id: string; shade?: Fielded }
   | { op: 'settled' };
 export type Question =
   | { op: 'freeze'; ids: string[]; ticket: string }
   | { op: 'stage'; trip: Crossing; accounts: Account[] }
-  /** Out of the region and into the arena, or out of the arena. There is no way back out of this but a new `join`. */
-  | { op: 'depart'; ids: string[] }
-  /** Keeps a room of the arena free for two who are on their way. */
-  | { op: 'book'; ticket: string }
+  /** Out of the region and into the arena, or out of the arena. There is no way back out of this but a new `join`. `named`:
+   * a refusal says whose fault it is, because it is read by somebody else as well. */
+  | { op: 'depart'; ids: string[]; named?: boolean }
+  /** Keeps a room of the arena free for two, and those of them who are in there already for nobody else. */
+  | { op: 'book'; ticket: string; ids?: string[] }
   | { op: 'flush' };
 export type Update = {
   duel?: boolean;
@@ -90,6 +95,8 @@ export type RegionEvent =
   /** The arena has nothing more to do for somebody who came through the ring. */
   | { op: 'home'; id: string }
   | { op: 'arena'; id: string; view: import('../../src/world/versus').ArenaView }
+  /** Somebody in the arena wants to fight the shadow of a real fighter. */
+  | { op: 'shade'; id: string }
   | {
       op: 'command';
       id: string;
@@ -268,7 +275,7 @@ export class Region implements Runtime {
     }
     if (q.op === 'book') throw Error('No rooms here');
     const party = q.ids.map((id) => this.actors.get(id));
-    if (q.op === 'depart') return this.depart(party);
+    if (q.op === 'depart') return this.depart(party, q.named);
     requireRule(
       party.every(
         (c) =>
@@ -302,19 +309,20 @@ export class Region implements Runtime {
     return position;
   }
   /** Into the arena. What is asked for is what any private fight asks for, wherever they stand. */
-  private depart(party: (Actor | undefined)[]) {
+  private depart(party: (Actor | undefined)[], named = false) {
     const { zone: z } = this;
     for (const c of party) {
       requireRule(c && c.p.session && !c.frozen, 'Đang sang vùng khác');
-      const { p } = c;
-      requireRule(!p.dead && p.hp > 0, 'Hãy hồi sinh trước');
-      requireRule(!this.versus.playing(p.id), 'Đang giao đấu');
-      requireRule(!this.rooms.occupied(p.id), 'Rời hàng chờ trước');
-      requireRule(!this.dojo.active(p.id) && !c.parked, 'Đang tập với bộ mượn');
-      requireRule(!p.hero.journey?.wallet?.deal, 'Kết thúc trao đổi trước');
+      const { p } = c,
+        who = named ? p.name + ' · ' : '';
+      requireRule(!p.dead && p.hp > 0, who + 'Hãy hồi sinh trước');
+      requireRule(!this.versus.playing(p.id), who + 'Đang giao đấu');
+      requireRule(!this.rooms.occupied(p.id), who + 'Rời hàng chờ trước');
+      requireRule(!this.dojo.active(p.id) && !c.parked, who + 'Đang tập với bộ mượn');
+      requireRule(!p.hero.journey?.wallet?.deal, who + 'Kết thúc trao đổi trước');
       // Whoever is still being chased has to shake it off on foot, like everybody else.
       const chased = [...z.mobs.values()].some((m) => m.target === p.id && m.hp > 0);
-      requireRule(p.combat <= z.t && !chased, 'Hãy thoát giao tranh trước');
+      requireRule(p.combat <= z.t && !chased, who + 'Hãy thoát giao tranh trước');
     }
     return party.map((member) => {
       const c = member!,

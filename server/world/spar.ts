@@ -9,6 +9,7 @@ import { distance, offset, toward, type Point } from '../../src/world/shore';
 import {
   ringCenter,
   ringRadius,
+  roundTimes,
   warTimes,
   type Banner,
   type Side,
@@ -79,6 +80,9 @@ export class Spar {
     tick: number,
     readonly banner?: Banner,
     areaPreview = false,
+    /** The tick at which a further round of a match in the arena begins. In its first one both have shown that they are
+     * there, so from here on nothing can be called off any more. */
+    private readonly further?: number,
   ) {
     const z = (this.z = new Zone(banner ? 'shore' : 'lake', id, areaPreview));
     z.mobs.clear();
@@ -88,8 +92,8 @@ export class Spar {
       return !!a && !!b && a.side !== b.side;
     };
     z.t = tick;
-    this.begins = tick + 5 * HZ;
-    this.end = this.begins + (banner ? 2 * warTimes.half + warTimes.rest : 120) * HZ;
+    this.begins = further ?? tick + roundTimes.count * HZ;
+    this.end = this.begins + (banner ? 2 * warTimes.half + warTimes.rest : this.shares ? roundTimes.round : 120) * HZ;
     if (banner) {
       const from = this.begins + warTimes.half * HZ;
       this.pause = { from, until: from + warTimes.rest * HZ };
@@ -125,6 +129,10 @@ export class Spar {
     };
     this.fighters.set(a.id, f);
     return f;
+  }
+  /** In a war and in the arena the edge holds a fighter back. At the ring of Băng Hồ whoever steps over it has given up. */
+  private get held() {
+    return !!this.banner || this.shares;
   }
   /** A match that was one: decided, or given up after the first blow had met somebody. Only that earns a truce. */
   get fought() {
@@ -214,10 +222,10 @@ export class Spar {
       ...(this.shares && { arena: true as const }),
     };
   }
-  /** Before the count ends nothing is at stake. After that, whoever leaves gives the match to the other side,
+  /** Before the first count ends nothing is at stake. After that, whoever leaves gives the match to the other side,
    * in a guild war too, or one losing player could undo it for all four. */
   retire(id: string) {
-    if (this.z.t < this.begins) {
+    if (this.z.t < this.begins && !this.further) {
       this.aborted = true;
       return;
     }
@@ -227,7 +235,7 @@ export class Spar {
   private finish(winner: Side | null, forfeited?: string) {
     if (this.aborted || this.result) return;
     const members = this.starters;
-    if (!forfeited && !this.banner && !members.every((a) => a.joined)) {
+    if (!forfeited && !this.banner && !this.further && !members.every((a) => a.joined)) {
       this.aborted = true;
       return;
     }
@@ -251,7 +259,7 @@ export class Spar {
         })),
       }),
       ...(this.lost.length && { lost: this.lost }),
-      duration: Math.floor((this.z.t - this.begins - this.rested()) / HZ),
+      duration: Math.max(0, Math.floor((this.z.t - this.begins - this.rested()) / HZ)),
       objectives: this.objectives,
     };
   }
@@ -373,7 +381,7 @@ export class Spar {
       if (!p.warn) p.face = Math.atan2(x, dz);
     }
     if (distance(p, this.center) > ringRadius) {
-      if (!this.banner) {
+      if (!this.held) {
         this.retire(p.id);
         return;
       }
@@ -447,8 +455,8 @@ export class Spar {
           (a.ring ? b.side !== a.side : b.p.id === a.target) &&
           alive(b.p) &&
           b.shield <= t &&
-          // In a war the edge holds a fighter in place, and rounding can leave them a hair outside it.
-          (this.banner || distance(b.p, this.center) <= ringRadius) &&
+          // Whoever is held at the edge can be left a hair outside it by rounding, and must not be safe there.
+          (this.held || distance(b.p, this.center) <= ringRadius) &&
           threatened(p, b.p, true),
       );
       const struck = near.filter((b) => b.p.immune <= t);

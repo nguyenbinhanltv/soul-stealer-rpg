@@ -156,7 +156,7 @@ function Search({ hero, self, send, view }: Pick<Props, 'hero' | 'self' | 'send'
   const arms = (equally: boolean) => (equally ? ':even' : '') + device;
   const now = serverNow(),
     rest = (hero.journey?.record?.protection ?? 0) - now,
-    { peers, from, out, flag, rooms } = view;
+    { peers, from, out, search, rooms } = view;
   if (rest > 0) return <p className="world-unmet">{t('arena.resting', { seconds: Math.ceil(rest / 1000) })}</p>;
   if (!readyToFight(hero, now, 'arena')) return <p className="world-unmet">{t('arena.barred')}</p>;
   const blade = <BladeChoice hero={hero} value={family} onChange={choose} />;
@@ -180,7 +180,7 @@ function Search({ hero, self, send, view }: Pick<Props, 'hero' | 'self' | 'send'
           <p>{t('arena.waits', { name: out.name })}</p>
           <Button onClick={() => send('vs:leave')}>{t('arena.withdraw')}</Button>
         </>
-      ) : flag ? (
+      ) : search ? (
         <>
           <p>{t('arena.flagged')}</p>
           <Button onClick={() => send('vs:leave')}>{t('arena.lower')}</Button>

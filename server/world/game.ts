@@ -2,6 +2,7 @@ import { enabled, journeyCommand } from '../../src/world/journey';
 import { randomUUID } from 'node:crypto';
 import { WebSocket } from 'ws';
 import { blocked } from '../../src/world/community';
+import type { FriendsView } from '../../src/world/versus';
 import { requireRule, resolveHero, RuleError, type Area, type Hero } from '../../src/world/build';
 import { boarding, marks, origin, distance } from '../../src/world/shore';
 import { type Reply, type Request } from '../../src/world/protocol';
@@ -11,6 +12,7 @@ import { standing } from '../../src/world/voice';
 import { localRegion, unavailable, type OpenArena, type OpenRegion, type RegionPort } from './host';
 import { mutation, type Action, type Pact, type RegionEvent, type Seat } from './region';
 import { heard } from './calls';
+import { Friends, type Present } from './friends';
 import { Parties } from './party';
 import { Budget } from './limits';
 import { RegionalLoad } from './load';
@@ -37,6 +39,8 @@ class Client {
   /** A second welcome can overtake the answer to the first on the same connection. */
   intermediate?: string;
   ws?: WebSocket;
+  /** Whom this page was told last that it can ask for a match. */
+  friends = '';
   goal = 'shrine';
   /** The party member this swordsman was last sent after. */
   ally = '';
@@ -116,6 +120,7 @@ class Client {
     this.epoch = randomUUID();
     this.seq = 0;
     this.skipping = false;
+    this.friends = '';
     const { hero, receipt } = this.account;
     this.send({ op: 'welcome', epoch: this.epoch, me: this.id, hero, receipt, at: Date.now() });
     this.nonce = Date.now();
@@ -137,6 +142,10 @@ export class WorldGame {
   arena?: RegionPort;
   readonly players = new Map<string, Client>();
   readonly parties = new Parties();
+  private readonly friends = new Friends(
+    (id) => this.present(this.players.get(id)),
+    () => this.playing(),
+  );
   readonly restarts: Record<Area, number> & { arena?: number };
   readonly frameDelay: number[] = [];
   readonly receiptDelay = new Timing();
@@ -274,6 +283,32 @@ export class WorldGame {
       : missing(starters) + (ids.every((id) => starters.includes(id) || subs.includes(id)) ? 0 : missing(subs));
     return !kept || this.population(area) + ids.length + kept <= this.limit;
   }
+  private present(c?: Client): Present | undefined {
+    if (!c || !admitted(c.account.hero)) return;
+    const { id, arena, duel, moving, ws } = c;
+    return { id, arena, duel, hero: c.account.hero, here: !!ws && !moving, party: this.parties.ids(id) };
+  }
+  private *playing() {
+    for (const c of this.players.values()) {
+      const p = this.present(c);
+      if (p) yield p;
+    }
+  }
+  /** Tells everybody who of their friends they can ask, if that has changed. */
+  private introduce() {
+    if (!this.rooms) return;
+    this.friends.sweep();
+    for (const c of this.players.values()) {
+      const me = c.ws && !c.moving && this.present(c);
+      if (!me) continue;
+      const view: FriendsView = this.friends.view(me),
+        told = JSON.stringify(view);
+      // A page that was never told anything knows nobody.
+      if (told === (c.friends || '{"friends":[]}')) continue;
+      c.friends = told;
+      c.send({ op: 'friends', view });
+    }
+  }
   private atDock() {
     const live: import('./exchange').Presence = {};
     for (const [id, c] of this.players) {
@@ -373,6 +408,11 @@ export class WorldGame {
     if (m.op === 'notice') c.note(m.message, m.refused);
     else if (m.op === 'arena') c.send({ op: 'arena', view: m.view });
     else if (m.op === 'home') this.move([c], this.exit(c));
+    else if (m.op === 'shade')
+      this.db
+        .shade(c.id, c.account.hero)
+        .then((shade) => port.send({ op: 'shade', id: c.id, shade }))
+        .catch(this.fail);
     else if (m.owner === c.owner && m.request.epoch === c.epoch) {
       const d = m.request,
         by = c.account.session;
@@ -687,13 +727,26 @@ export class WorldGame {
       const going = arg === 'arena:enter';
       // Pressed twice, the second time has nothing left to do.
       if (going !== c.arena) this.move([c], going ? this.enter([c]) : this.exit(c));
-    } else
+    } else if (this.rooms && arg.startsWith('arena:')) this.befriend(c, arg.slice(6));
+    else
       port.send({
         op: 'action',
         id: c.id,
         request: d,
         ...(/^(run|vs|walk:ally):/.test(arg) ? { party: this.parties.ids(c.id) } : {}),
       });
+  }
+  /** An order about an invitation between two friends. */
+  private befriend(c: Client, arg: string) {
+    const me = this.present(c);
+    requireRule(me, 'Liên kết tài khoản để vào Võ Đài.');
+    const done = this.friends.action(me, arg);
+    if (done && 'tell' in done) this.players.get(done.tell)?.note(done.message);
+    else if (done) {
+      const party = done.ids.map((id) => this.players.get(id)!);
+      this.move(party, this.enter(party, done.pact));
+    }
+    this.introduce();
   }
   /** While somebody is between two places, neither a crash nor the end of the server overtakes it. */
   private move(party: Client[], trip: Promise<void>) {
@@ -705,48 +758,57 @@ export class WorldGame {
       })
       .finally(() => this.trips.delete(trip));
   }
-  /** Out of the region and into the arena, alone or as the two who have agreed at the ring. The region forgets them, so
-   * their place there is free for others, and the spot is kept for the way back. */
-  private async enter(party: Client[], pact?: Pact) {
+  /** Out of the region and into the arena, alone or as two who have agreed. The region forgets them, so their place there is
+   * free for others, and the spot is kept for the way back. Two friends can come from different places, and one of them can
+   * be in there already. */
+  private async enter(pair: Client[], pact?: Pact) {
     const { arena } = this,
-      from = party[0].area,
-      source = this.regions[from];
-    if (!arena || !source) throw unavailable();
-    requireRule(party.every((c) => c.ws && !c.moving && !c.arena && c.area === from), 'Đang sang vùng khác');
+      party = pair.filter((c) => !c.arena),
+      from = [...new Set(party.map((c) => c.area))];
+    if (!arena || !from.every((area) => this.regions[area])) throw unavailable();
+    requireRule(pair.every((c) => c.ws && !c.moving), 'Đang sang vùng khác');
     requireRule(party.every((c) => admitted(c.account.hero)), 'Liên kết tài khoản để vào Võ Đài.');
-    requireRule(!this.full('arena', party.length), 'Võ Đài đã đầy. Thử lại sau.');
+    requireRule(!party.length || !this.full('arena', party.length), 'Võ Đài đã đầy. Thử lại sau.');
     requireRule(party.every((c) => !this.entered.spent(c.id)), 'Ra vào Võ Đài quá nhiều lần. Đợi một phút rồi thử lại.');
-    const ticket = randomUUID();
+    const ticket = randomUUID(),
+      gone: Client[] = [];
+    let all = false;
     this.reserved.arena += party.length;
     for (const c of party) c.moving = true;
-    let left = false;
     try {
-      if (pact) await arena.ask({ op: 'book', ticket });
-      const seats = await source.ask({ op: 'depart', ids: party.map((c) => c.id) });
-      left = true;
-      for (const [id, place, ride] of seats) {
-        const c = this.players.get(id)!;
-        c.account.place = place;
-        c.ride = ride;
-        // Only a way that led somewhere counts. A refusal is no more than an answer to an order like any other.
-        this.entered.take(id);
+      if (pact) await arena.ask({ op: 'book', ticket, ids: pair.filter((c) => c.arena).map((c) => c.id) });
+      for (const area of from) {
+        const ids = party.filter((c) => c.area === area).map((c) => c.id);
+        const seats = await this.regions[area]!.ask({ op: 'depart', ids, named: !!pact });
+        for (const [id, place, ride] of seats) {
+          const c = this.players.get(id)!;
+          c.account.place = place;
+          c.ride = ride;
+          // Only a way that led somewhere counts. A refusal is no more than an answer to an order like any other.
+          this.entered.take(id);
+          gone.push(c);
+        }
+        this.db.save(seats.map(([id, place]) => [id, place])).catch(this.fail);
       }
-      this.db.save(seats.map(([id, place]) => [id, place])).catch(this.fail);
-      for (const c of party) {
+      all = true;
+    } finally {
+      if (!all && pact) arena.send({ op: 'release', ticket, committed: false });
+      this.reserved.arena -= party.length;
+      for (const c of party) c.moving = false;
+      for (const c of gone) {
         c.arena = true;
         c.duel = false;
         c.ally = '';
         c.welcome();
         if (!pact) c.note('Đã vào Võ Đài');
       }
-    } finally {
-      if (!left && pact) arena.send({ op: 'release', ticket, committed: false });
-      this.reserved.arena -= party.length;
-      for (const c of party) c.moving = false;
+      // If it has just stopped, its successor seats them, and there is no match to go on with.
+      if (all || gone.length)
+        this.arena?.send({ op: 'join', seats: gone.map((c) => c.seat()), ticket, ...(all && pact && { pact }) });
+      // The other one could not come from another region, so the first goes back at once.
+      if (!all) for (const c of gone) this.move([c], this.exit(c));
+      this.parties.update();
     }
-    // If it has just stopped, its successor seats them, and there is no match to go on with.
-    this.arena?.send({ op: 'join', seats: party.map((c) => c.seat()), ticket, ...(pact && { pact }) });
-    this.parties.update();
   }
   /** Back to where they stood in the world. If there is no place left, they are told and stay in the arena. */
   private async exit(c: Client) {
@@ -880,6 +942,7 @@ export class WorldGame {
           this.port(c.where)?.send({ op: 'remove', id });
           this.db.save([[id, place.hp > 0 ? { ...place, ...origin } : place]]).catch(this.fail);
           this.parties.remove(id);
+          this.friends.forget(id);
           this.players.delete(id);
         }
       } else if (now - c.last > 15000 || c.ws.bufferedAmount > 512 * 1024) c.ws.terminate();
@@ -900,6 +963,7 @@ export class WorldGame {
         this.delay[area] = 0;
       }
       this.parties.update();
+      this.introduce();
     }
   }
   async stop() {

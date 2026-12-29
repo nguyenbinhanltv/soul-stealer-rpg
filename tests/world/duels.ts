@@ -1,34 +1,11 @@
 import { bouts, vigor, type Numbers } from '../../src/world/bouts';
 import type { Family } from '../../src/world/build';
 import type { Calling } from '../../src/world/callings';
-import { HZ, key, neutral } from '../../src/world/protocol';
-import { distance, offset, toward, type Point } from '../../src/world/shore';
-import { threatened, drawnAt } from '../../src/world/telegraph';
-import { ringRadius } from '../../src/world/versus';
+import { toward } from '../../src/world/shore';
+import { distances, Mind, type Hand } from '../../server/world/shadow';
 import { Spar } from '../../server/world/spar';
+export { distances, hands, uneven, type Hand } from '../../server/world/shadow';
 
-/** How somebody plays. Every number is a guess at people, so only how the callings compare means anything. */
-export type Hand = {
-  /** Ticks until he acts on what he sees. */
-  sees: number;
-  /** How often he answers a blow with a guard or a dash, and by how many ticks his guard is off. */
-  guards: number;
-  dashes: number;
-  off: number;
-  /** Metres he likes to keep while his second button rests. */
-  keeps: number;
-  /** How uneven he is. By this share he reacts sooner or later to each blow and keeps more or less distance after each of his
-   * own. Up to four times that share of a metre he comes nearer than he must before he presses a button, and of his own
-   * reaction he is late to notice that the second one has rested. Without it he is a clock, and two clocks fall into step:
-   * then a hundredth in the table of a calling, which nobody would notice, decides who wins, and two of the same calling press
-   * the same button in the same tick, pass each other every time and end at nothing to nothing. */
-  varies?: number;
-};
-export const hands = {
-  new: { sees: 24, guards: 0.12, dashes: 0.1, off: 7 },
-  used: { sees: 17, guards: 0.3, dashes: 0.2, off: 4 },
-  good: { sees: 13, guards: 0.45, dashes: 0.3, off: 2.5 },
-};
 /** The same numbers for the same seed. */
 export function dice(seed: number) {
   let s = seed >>> 0;
@@ -40,7 +17,14 @@ export function dice(seed: number) {
   };
 }
 /** With `numbers` it is a match of the arena, where both have to bring some. Without them it is one at the old ring. */
-export type Side = { calling: Calling; hand: Hand; blade?: Family; numbers?: Numbers };
+export type Side = {
+  calling: Calling;
+  hand: Hand;
+  blade?: Family;
+  numbers?: Numbers;
+  /** Leans on the edge the whole match and dashes into it. */
+  hugs?: boolean;
+};
 /** One whole match: by how much life the first side wins, in points at the ring and in hundredths in the arena, and how long
  * they needed. */
 export function fight(
@@ -61,111 +45,19 @@ export function fight(
       numbers: s.numbers,
     })),
   );
-  const minds = names.map((id, i) => ({
-    p: r.z.people.get(id)!,
-    ...sides[i],
-    seen: 0,
-    plan: undefined as { at: number; what: 'guard' | 'dash' } | undefined,
-    turn: roll() < 0.5 ? 1 : -1,
-    ready: 0,
-    sees: sides[i].hand.sees,
-    keeps: sides[i].hand.keeps,
-    waits: 0,
-    late: 0,
-  }));
-  /** The old matches are played with the same dice as ever, so nothing is rolled for a clock. */
-  const about = (n: number, { varies }: Hand) => (varies ? n * (1 + varies * (2 * roll() - 1)) : n);
-  const loosen = (a: (typeof minds)[0]) => {
-    const { hand } = a;
-    if (!hand.varies) return;
-    a.keeps = about(hand.keeps, hand);
-    a.waits = 4 * hand.varies * roll();
-    a.late = Math.round(4 * hand.varies * roll() * hand.sees);
-  };
-  minds.forEach(loosen);
+  const bodies = names.map((id) => r.z.people.get(id)!);
+  const minds = sides.map((s, i) => new Mind(bodies[i], bodies[1 - i], s.numbers ?? bouts[s.calling], s.hand, roll));
+  for (const mind of minds) mind.loosen();
   while (!r.result && !r.aborted) {
-    const t = r.z.t + 1;
-    for (const [i, a] of minds.entries()) {
-      const { p, hand } = a,
-        foe = minds[1 - i].p,
-        own = a.numbers ?? bouts[a.calling],
-        d = distance(p, foe);
-      p.input = neutral();
-      p.lastInput = r.z.t;
-      if (t <= r.begins) continue;
-      if (foe.warn > t && foe.warn !== a.seen) {
-        a.seen = foe.warn;
-        a.sees = about(hand.sees, hand);
-        const x = roll(),
-          noise = (roll() + roll() + roll() - 1.5) * 1.6 * hand.off;
-        a.plan =
-          x < hand.guards
-            ? { at: foe.warn - 6 + Math.round(noise), what: 'guard' }
-            : x < hand.guards + hand.dashes
-              ? { at: foe.warn - 7 + Math.round(noise), what: 'dash' }
-              : undefined;
-      }
-      const alarmed = foe.warn > t && t - (foe.warn - 40) >= a.sees,
-        close = threatened(foe, p, true);
-      let to = 0,
-        go = false;
-      if (alarmed && close && !p.warn) {
-        // Whoever sees it walks out, straight away from a blow and by the shortest way out of a line or a circle.
-        go = true;
-        const heavy = foe.anim !== 'slash_1';
-        if (heavy && foe.calling === 'seal') {
-          const c = drawnAt(foe);
-          to = distance(c, p) > 0.1 ? toward(c, p) : toward(foe, p) + a.turn;
-        } else if (heavy && foe.calling === 'fist') to = foe.face + (a.turn * Math.PI) / 2;
-        else to = toward(foe, p);
-      } else {
-        const rests = p.cast - t > 0.6 * HZ,
-          want = rests ? a.keeps : Math.min(a.keeps, own.far - a.waits - 0.5);
-        go = Math.abs(d - want) > 0.4;
-        to = d > want ? toward(p, foe) : toward(foe, p);
-        if (!go && roll() < 0.02) a.turn *= -1;
-        if (!go) {
-          go = true;
-          to = toward(p, foe) + (a.turn * Math.PI) / 2;
-        }
-      }
-      // Nobody walks out of the ring by mistake: along the rope instead.
-      const next: Point = offset(p, to, 0.8);
-      if (distance(next, r.center) > ringRadius - 1) {
-        const out = toward(r.center, p),
-          turn = Math.sin(to - out) >= 0 ? 1 : -1;
-        to = out + turn * 1.75;
-      }
-      if (go) Object.assign(p.input, { x: Math.sin(to), z: Math.cos(to) });
-      if (a.plan && t >= a.plan.at) {
-        if (a.plan.what === 'guard') p.input.keys = key.slash;
-        else if (close && t >= p.dash) {
-          p.input.keys = key.dash;
-          if (distance(offset(p, to, 4), r.center) > ringRadius - 0.5) {
-            const back = toward(p, r.center);
-            Object.assign(p.input, { x: Math.sin(back), z: Math.cos(back) });
-          }
-        }
-        a.plan = undefined;
-        continue;
-      }
-      if (p.warn || p.until > t || a.plan) continue;
-      // The button of a blow is also the one of a guard. Only those who meant to guard get one.
-      if (foe.warn >= t && foe.warn - t <= 13) continue;
-      // Out of a blow he needs a moment to begin his own.
-      if (t < a.ready) continue;
-      const pause = () => {
-        a.ready = t + Math.round(4 + roll() * hand.sees);
-        loosen(a);
-      };
-      if (t >= p.cast + a.late && d <= own.far - a.waits - 0.3) {
-        p.input.keys = key.cast;
-        pause();
-      } else if (d <= own.near - a.waits / 4 - 0.6) {
-        p.input.keys = key.slash;
-        pause();
-      }
-    }
+    for (const mind of minds) mind.act(r);
+    sides.forEach((s, i) => {
+      if (!s.hugs) return;
+      const p = bodies[i],
+        out = toward(r.center, p);
+      // Along the edge he still goes where he wants to.
+      p.input.x += 1.5 * Math.sin(out);
+      p.input.z += 1.5 * Math.cos(out);
+    });
     r.step();
     // Nobody looks at them here, and a long match would pile up thousands.
     r.z.events.length = 0;
@@ -184,9 +76,6 @@ export function chance(sum: number, squares: number, games: number) {
   const mean = sum / games;
   return odds(mean / Math.sqrt(Math.max(1, squares / games - mean * mean)));
 }
-export const distances = [1.7, 4.5, 8.5];
-/** How uneven the players of the arena are, see `Hand`. */
-export const uneven = 0.25;
 /** How often the first calling wins at every pair of distances, with the same hands on both sides. `bring` gives each its
  * numbers of the arena. */
 export function table(

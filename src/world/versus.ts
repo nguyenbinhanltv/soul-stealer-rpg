@@ -1,4 +1,4 @@
-import { strength, type Hero, type Family, type Source } from './build';
+import { presetCount, strength, type Hero, type Family, type Source } from './build';
 import { heavy, numbersOf } from './bouts';
 import { callingOf, type Calling } from './callings';
 import type { Peer } from './community';
@@ -19,6 +19,23 @@ export type Banner = {
 export const signed = (w: Banner) => [...w.squads.flat(), ...(w.subs ?? []).filter((id) => !!id)] as string[];
 /** Seconds of one half, of the break between both, and of the minute at the middle lamp. */
 export const warTimes = { half: 300, rest: 30, extra: 60 };
+/** A match of the arena in seconds: the count before it, a round, the pause before the next one, and how long the fallen of
+ * a round lie there at the beginning of that pause. */
+export const roundTimes = { count: 5, round: 90, rest: 8, falls: 1.5 };
+/** Whoever wins two rounds has won, and there are three at most. A round that ends even is nobody's. */
+export const rounds = { wins: 2, most: 3 };
+/** How well a shadow plays. */
+export const levels = ['new', 'used', 'good'] as const;
+export type Level = (typeof levels)[number];
+/** One round as it goes into the record: the share of health each has taken, and what both wore in it. */
+export type Round = {
+  winner: Side | null;
+  score: [number, number];
+  duration: number;
+  sets: [number, number];
+  blades: [Family, Family];
+  might: [number, number];
+};
 export type Match = {
   id: string;
   war: boolean;
@@ -38,8 +55,11 @@ export type Match = {
   lost?: string[];
   duration: number;
   objectives: [number, number];
-  /** Fought in the arena: the score is the share of health each has taken, and `might` is what both brought. */
+  /** Fought in the arena, where `might` is what both brought. */
   arena?: true;
+  /** Those that were fought to their end. The score of the match is how many each has won. In an older record there was only
+   * one, without this list, and the score is the share of health each has taken. */
+  rounds?: Round[];
   /** Both asked for equal numbers. */
   even?: true;
   might?: [number, number];
@@ -71,25 +91,65 @@ export type DuelView = {
   /** During the break of a war `count` runs until the second half. `bench` is who stands ready to take a place on the
    * own side, `gone` who of it will not come back. */
   rest?: { bench?: string; gone?: string };
-  /** In a room of the arena, where the score is the share of health taken. */
+  /** In a room of the arena, where the score is the share of health taken in this round. Before the second and the third one
+   * `count` runs over the whole pause. */
   arena?: true;
+  /** The number of the round, or of the next one during the pause before it. */
+  round?: number;
+  wins?: [number, number];
 };
 /** Somebody in the arena as others see them before they fight: how strong, and what makes it up. */
 export type Rival = Peer & { calling: Calling; might: number; parts: [Source, number][] };
 /** One side of a match. `numbers` are what the match itself goes by. */
 export type Corner = Rival & { numbers: { health: number; blow: number; heavy: number; recovery: number } };
-export type Pairing = { id: string; even?: true; sides: [Corner, Corner] };
-/** What stands around the fights of the arena. The server sends it when it has changed. */
+/** `shade`: the second side is a shadow, which the server plays with the gear of a real fighter. It has a name only if that
+ * one lends it. */
+export type Pairing = { id: string; even?: true; shade?: true; sides: [Corner, Corner] };
+/** How a match ended, for the two who fought it. */
+export type Outcome = Pairing & Pick<Match, 'score' | 'winner' | 'forfeited'> & { rounds: Round[] };
+/** What stands around the fights of the arena. The server sends it when it has changed. All times are ticks of the frames. */
 export type ArenaView = {
   /** Who is free to be asked. */
   peers: Rival[];
   from?: Rival & { even?: true };
   out?: { name: string; even?: true };
-  /** The own flag is up for whoever comes next, `even` with equal numbers. */
-  flag?: 'own' | 'even';
   rooms: { on: number; limit: number };
-  match?: Pairing;
+  /** The own search for an opponent. */
+  search?: Search;
+  /** How many others are looking for one as well. */
+  others?: number;
+  /** `set` is the own one in this round, or in the next one as chosen so far. */
+  match?: Pairing & { rounds: Round[]; set: number };
+  /** The last match, until the next one begins. */
+  last?: Outcome;
 };
+export type Search = {
+  since: number;
+  /** Both with the plain numbers of their calling. Then it does not matter how strong anybody is. */
+  even?: true;
+  /** What the search goes by: that of the strongest of the own sets, because sets can be changed between two rounds. */
+  might: number;
+  /** By how many hundredths the stronger of two may be ahead. */
+  reach: number;
+  /** Nobody is that near, but these two could agree. `apart` is the difference in hundredths, and `yes` whose word is given. */
+  wide?: Rival & { until: number; yes?: true };
+  /** Whose shadow would fight meanwhile. */
+  shade?: Pick<Rival, 'name' | 'calling' | 'might'>;
+};
+/** How the search widens, in hundredths and seconds, and when a shadow is offered. */
+export const searching = { near: 5, far: 10, widens: 20, shade: 60 };
+/** By how many hundredths the stronger is ahead, in whole ones and never less than it is. */
+export const apart = (a: number, b: number) => Math.ceil((100 * Math.abs(a - b)) / Math.min(a, b) - 1e-9);
+/** Everybody from the first number to the second is within that many hundredths of this strength, and nobody else. */
+export const span = (might: number, reach: number): [number, number] => [
+  Math.ceil((100 * might) / (100 + reach) - 1e-9),
+  Math.floor((might * (100 + reach)) / 100 + 1e-9),
+];
+/** The same fighter with another of their sets. */
+export const wearing = (h: Hero, set: number): Hero => (set === h.active ? h : { ...h, active: set });
+/** The strength of the strongest set. */
+export const best = (h: Hero) =>
+  Math.max(...h.presets.slice(0, presetCount(h)).map((_, set) => strength(wearing(h, set)).total));
 const tenth = (n: number) => Math.round(n * 10) / 10;
 export function rival(id: string, h: Hero): Rival {
   const { total, parts } = strength(h);
@@ -122,8 +182,19 @@ export type ChallengeView = {
   sub?: { ready: boolean; left: number };
   peers: (Peer & { might?: number })[];
 };
+/** A guild mate or somebody of the own party who is here, wherever that is. `busy`: in a match, or not free to have one. */
+export type Friend = Rival & { arena?: true; party?: true; busy?: true };
+/** Whom somebody can ask for a match from afar, and the one invitation in either direction. */
+export type FriendsView = {
+  friends: Friend[];
+  from?: Rival & { even?: true };
+  out?: { name: string; even?: true };
+};
 /** `where` is the feature that lets them in: the ring and the wars have one, the arena its own. */
-export function readyToFight(h: Hero, now: number, where: 'pvp' | 'arena' = 'pvp') {
+export const readyToFight = (h: Hero, now: number, where: 'pvp' | 'arena' = 'pvp') =>
+  mayFight(h, now, where) && h.journey!.record!.protection <= now;
+/** The same for somebody who still rests from the last match, who can look for the next one already. */
+export function mayFight(h: Hero, now: number, where: 'pvp' | 'arena') {
   const j = h.journey;
   return !!(
     h.linked &&
@@ -131,7 +202,6 @@ export function readyToFight(h: Hero, now: number, where: 'pvp' | 'arena' = 'pvp
     j.features.includes(where) &&
     j.record &&
     (j.friends?.restricted ?? 0) <= now &&
-    j.record.protection <= now &&
     !j.wallet?.deal
   );
 }
@@ -154,8 +224,17 @@ export function battleReceipt(h: Hero, id: string, b: Match, now: number) {
     ' · ' +
     (quit ? 'Rút lui' : b.winner === null ? 'Hòa' : won ? 'Thắng' : 'Thua') +
     ' · ' +
-    // A share means nothing without knowing whose it is, so in the arena what one has taken oneself comes first.
-    (b.arena ? b.score[side] + '% – ' + b.score[1 - side] + '%' : b.score.join(' – '));
+    // In the arena what is one's own comes first: the rounds, or in a match that had only one the share that was taken. How
+    // many rounds there were says nothing once somebody has given up.
+    (b.rounds
+      ? b.forfeited
+        ? quit
+          ? 'Tính thua'
+          : 'Đối thủ rút lui'
+        : b.score[side] + ' – ' + b.score[1 - side]
+      : b.arena
+        ? b.score[side] + '% – ' + b.score[1 - side] + '%'
+        : b.score.join(' – '));
   book.protection = now + 15000;
   book.last.unshift({ id: b.id, opponent, ...(others.length && { others }), at: now, summary });
   book.last.length = Math.min(12, book.last.length);
