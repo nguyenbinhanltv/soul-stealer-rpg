@@ -13,7 +13,7 @@ import { resolve } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import { approved, launch, watched } from './world-browser.mjs';
 import { running, until } from './world-fixture.mjs';
-import { pack } from '../../src/world/protocol.ts';
+import { label, pack } from '../../src/world/protocol.ts';
 import { marks, offset, places } from '../../src/world/shore.ts';
 
 /** The smallest phone is left to the comparison of the two builds. */
@@ -182,8 +182,9 @@ function released() {
     mkdirSync(dir, { recursive: true });
     // A later pnpm test must collect only this checkout's tests, not another copy under artifacts/.
     const files = ['archive', commit, '--', '.', ':!docs', ':!unreal', ':!tests', ':!*.test.*'];
-    execFileSync('tar', ['-x', '-C', dir], { input: execFileSync('git', files, { maxBuffer: 1 << 30 }) });
-    if (!existsSync(dir + '/node_modules')) symlinkSync(resolve('node_modules'), dir + '/node_modules');
+    // In the folder itself, because the tar of Git on Windows takes the letter of a drive for another machine.
+    execFileSync('tar', ['-x'], { cwd: dir, input: execFileSync('git', files, { maxBuffer: 1 << 30 }) });
+    if (!existsSync(dir + '/node_modules')) symlinkSync(resolve('node_modules'), dir + '/node_modules', 'junction');
     const run = (script, ...args) =>
       execFileSync(process.execPath, [script, ...args], {
         cwd: dir,
@@ -515,12 +516,9 @@ function combatTick(p) {
   });
 }
 
-async function compareHealth(p, look, sample) {
-  const { tick, actors } = sample.frame;
-  assert.equal(p.self.max, sample.max);
-  // Only this client's final two pictures are replays. No more input or
-  // gameplay on this page. Hold following server deltas until the tab closes.
-  await p.page.evaluate(() => new Promise((resolve) => {
+/** No more input or gameplay on this page. Hold following server deltas until the tab closes. */
+const hold = (p) =>
+  p.page.evaluate(() => new Promise((resolve) => {
     const view = window.__HON_KIEM__.world;
     const draw = view.draw;
     view.draw = function (link, ...args) {
@@ -533,6 +531,12 @@ async function compareHealth(p, look, sample) {
       return draw.call(this, link, ...args);
     };
   }));
+
+async function compareHealth(p, look, sample) {
+  const { tick, actors } = sample.frame;
+  assert.equal(p.self.max, sample.max);
+  // Only this client's final two pictures are replays.
+  await hold(p);
   const index = actors.findIndex(([id]) => id === sample.self.id);
   assert(index >= 0);
   for (const [name, hp] of [['fight', Math.floor(sample.max * 2 / 3)], ['fight-low', Math.floor(sample.max / 6)]]) {
@@ -541,16 +545,18 @@ async function compareHealth(p, look, sample) {
     await p.page.evaluate((m) => window.showCombat(m), frame);
     const state = { tick, hp, max: sample.max };
     await p.page.waitForFunction(({ hp, max }) => {
-      const bar = document.querySelector('.world .health');
-      return Number(bar?.querySelector('.health__now')?.textContent) === hp &&
-        Number(bar.querySelector('.health__max').textContent) === max &&
-        bar.classList.contains('health--low') === (hp < max * 0.3);
+      const vitals = document.querySelector('.world .vitals');
+      return vitals?.querySelector('.hub-health strong')?.textContent === hp + ' / ' + max &&
+        vitals.dataset.low === String(hp < max * 0.3);
     }, state);
     await look(name, () => p.page.evaluate((t) => window.atCombat(t), tick), state);
   }
   await p.context.close();
 }
 
+/** Which of the camp stands nearest to him, and that a blow is coming or has just landed, is chance in a live fight. */
+const common = [label.husk, label.brute, label.wisp];
+const passing = /^(Đòn sắp tới|Trúng đòn|−\d+ HP)$/;
 /** In a fight, before Thạch Vệ, at the gate, after death and back at the dock: what stands on the screen by then. */
 async function battles(label, options, samples) {
   const pages = new Map();
@@ -578,10 +584,15 @@ async function battles(label, options, samples) {
           document.activeElement?.blur();
           return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
         });
-        const seen = await inventory(p.page);
+        let seen;
+        await until(
+          async () => (seen = await inventory(p.page)) && (sample || !seen.some(({ text }) => passing.test(text))),
+          'He is struck without a pause',
+          20000,
+        );
         assert(await still(), label + ' · ' + name + ' was over before ' + width + 'x' + height);
         if (sample) {
-          assert.equal(await p.page.locator('.world .health__now').textContent(), String(sample.hp));
+          assert.equal(await p.page.locator('.world .vitals .hub-health strong').textContent(), sample.hp + ' / ' + sample.max);
           result.combat ??= {};
           result.combat[name + '-' + width] = sample;
         }
@@ -595,7 +606,7 @@ async function battles(label, options, samples) {
   const steady = ({ text, at, looks }) =>
     /^<.*(meter__(fill|trail))/.test(text)
       ? { text, at: [0, at[1], 0, at[3]], looks }
-      : { text: text.replace(/\d+(?:[.,]\d+)*/g, '#'), at, looks };
+      : { text: common.includes(text) ? 'a foe of the camp' : text.replace(/\d+(?:[.,]\d+)*/g, '#'), at, looks };
   const quiet = (p) =>
     until(async () => !(await p.page.locator('.world :is(.note, .rotate-tip)').count()), 'The notes never end', 12000);
   try {
@@ -618,8 +629,8 @@ async function battles(label, options, samples) {
         const frame = combatTick(p);
         if (!samples.has(touch)) samples.set(touch, { frame, self: { ...p.self }, max: p.self.max });
         await p.page.waitForFunction(() => {
-          const hp = Number(document.querySelector('.world .health__now')?.textContent);
-          return hp > 0 && hp < Number(document.querySelector('.world .health__max')?.textContent);
+          const [hp, max] = (document.querySelector('.world .vitals .hub-health strong')?.textContent ?? '').split(' / ').map(Number);
+          return hp > 0 && hp < max;
         });
         await until(() => p.frame.dead > 1, 'Nobody defeats him', 60000);
         await look('fallen', () => p.frame.dead > 1);
@@ -643,6 +654,8 @@ async function battles(label, options, samples) {
     await both[1].p.page.keyboard.press('KeyC');
     const boss = (p) => [...p.slots.values()].some((m) => m.kind === 'warden');
     await Promise.all(both.map(({ p }) => until(() => boss(p), 'Thạch Vệ does not come')));
+    // From here on the advice under his name and their health depend on whom he strikes first.
+    await Promise.all(both.map(({ p }) => hold(p)));
     await Promise.all(both.map(({ p, look }) => look('boss', () => boss(p) && !p.frame.dead)));
   } finally {
     await f.stop();
