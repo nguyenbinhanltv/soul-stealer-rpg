@@ -91,6 +91,9 @@ Bài kiểm tra trình duyệt cần Chromium cho Playwright. Lệnh `pnpm verif
 | `node scripts/verify/world-arena-rounds.mjs` | Hai trình duyệt thật đi từ trang Võ Đài tới kết quả theo mọi cách: tìm trận, mời bạn từ Thế Giới Mở, đấu bóng, người lệch quá 10%, mất mạng ở hiệp hai, bỏ cuộc, hết giờ và hòa. Bài tự dựng một bản máy chủ có hiệp 8 giây để chạy xong trong khoảng bốn phút. Thêm tên để chạy vài cách, ví dụ `lost,shadow`. Cần bản dựng web ở hàng dưới. |
 | `node scripts/verify/world-arena-load.mjs` | Sức chứa của tiến trình Võ Đài và của hàng chờ. Xem [Võ Đài](#võ-đài). |
 | `node scripts/verify/world-duels.mjs` | Máy đấu giả lập đo ba lớp trong Võ Đài: tỉ lệ thắng khi ngang sức ở ba mức tay nghề, độ dài trận, và bên yếu hơn thắng bao nhiêu khi kém 5, 10 và 20% Lực chiến. Chia việc cho nhiều tiến trình, khoảng một phút, lâu hơn khi máy bận. In ra các ô ngang sức ngoài 45–55%, và báo lỗi vì chúng nếu có `--strict`. |
+| `node scripts/verify/world-hunts.mjs` | Máy đấu giả lập đi trọn ải săn ở ba cấp, ba lớp, tổ 1, 2 và 4. Báo lỗi khi một cấp cho tu vi mỗi giờ hơn cấp dưới quá 15%, khi vượt mức của phụ bản, khi quay đầu sớm lại lợi hơn, hoặc khi một mình không đi hết được. `--worn=ember,twin` mặc cặp áo và ngọc mạnh nhất, nên chạy cả hai lần. Khoảng một phút, lâu hơn khi máy bận. |
+| `node scripts/verify/world-hunt-load.mjs` | Đo một tiến trình vùng chở được bao nhiêu ải săn cùng lúc. Cần `pnpm build:world`. |
+| `node scripts/verify/world-hunt-rooms.mjs` | Hai trình duyệt, một máy tính và một điện thoại, đi ải săn: trang và cấp còn đóng, tìm người, xác nhận, năm chặng, thủ lĩnh, về bến. Rồi một chuyến nữa mất mạng ba giây, quay lại và rời ải. `--part=solo --grade=2 --small` chụp trọn một chuyến ải Cực trên điện thoại. Cần cả hai bản dựng của thế giới mở. |
 | `pnpm build:world && pnpm build:world:web` | Dựng hai bản dùng cho các lệnh đo trong trình duyệt bên dưới. |
 
 ```sh
@@ -177,6 +180,7 @@ Bản web mặc định và `pnpm dev` giữ chế độ sân hồ. Cờ `VITE_W
 | `WORLD_INVITE` | Mã mời khi tạo nhân vật. Bắt buộc khi origin không phải localhost hoặc 127.0.0.1. Đổi mã để ngừng nhận đăng ký bằng mã cũ. |
 | `WORLD_LIMIT` | Số chỗ mỗi vùng. Máy cục bộ mặc định 20. Manifest thử để 4. |
 | `WORLD_ARENA_LIMIT` | Số trận cùng lúc trong Võ Đài, mặc định 8. Chỉ có tác dụng khi `WORLD_FEATURES` có `arena`. Võ Đài nhận tối đa bốn người cho mỗi trận. |
+| `WORLD_HUNT_LIMIT` | Số ải săn cùng lúc trong tiến trình Bến Đèn, mặc định 12. Chỉ có tác dụng khi `WORLD_FEATURES` có `hunts`. Không tính phụ bản và Võ Đài. |
 | `WORLD_HOST`, `WORLD_PORT` | Địa chỉ lắng nghe. Container dùng 0.0.0.0 và 8092. |
 | `WORLD_ADDRESS_HEADER` | Tên header chứa địa chỉ thật của khách, do lớp ngoài cùng ghi đè. Bản K3s dùng `CF-Connecting-IP`. Bỏ trống thì lấy địa chỉ của kết nối. |
 
@@ -211,6 +215,16 @@ Cờ `arena` trong `WORLD_FEATURES` mở Võ Đài. Cờ đang tắt trên bản
 
   Với 64 trận qua kết nối thật, máy đang bận không giữ được 60 tick mỗi giây, nên chưa biết giới hạn thật nằm ở đâu giữa 32 và 128 trận. Mỗi lần ghép trận với 200 người chờ mất dưới 1 ms, với 800 người mất 11 ms. Mỗi người tải xuống khoảng 12 KB mỗi giây.
 - **Rút lại.** Bỏ `arena` khỏi `WORLD_FEATURES` rồi khởi động lại. Bãi ở Băng Hồ trở về luật cũ với 300 HP. Kết quả đã ghi vẫn xem được. Không có thay đổi cấu trúc dữ liệu.
+
+### Ải săn
+
+Cờ `hunts` trong `WORLD_FEATURES` mở ải săn ba cấp, cần có `realm`. Cờ đang tắt trên bản công khai. Luật và số đo nằm ở [Nhịp cày](expansion-balance.md).
+
+- **Chỗ.** Ải săn chạy trong tiến trình Bến Đèn, kể cả ải trên Băng Hồ. Người trong ải vẫn giữ một chỗ của vùng. Đã đủ `WORLD_HUNT_LIMIT` hoặc vùng đang quá tải (`limited`) thì không mở thêm ải, người chơi được báo thử lại sau. Nếu chỗ cuối mất trong lúc một nhóm đang xác nhận thì cả nhóm được báo và có thêm 30 giây để bấm lại. Ải đang đi không bị ngắt. Phụ bản không bị tính vào.
+- **Sức chở.** Đo ngày 29/12/2026 trên i5-12400F, tổ bốn người ở cấp Cực đánh liên tục, thêm bốn người ngoài bãi. p95 của một tick: 2,9 ms với 12 ải, 5,3 ms với 24, 8,2 ms với 40, 11 ms với 56. Ngưỡng của vùng là 12 ms. Mặc định lấy khoảng một phần năm vì máy chủ thật chậm hơn và chưa đo trên đó.
+- **Khi dừng.** Máy chủ dừng giữa ải thì ải kết thúc, mọi người về Bến Đèn. Chặng đã xong đã được ghi, chặng dở không trả. Số của ải cũng đã ghi, nên ải sau vẫn khác.
+- **Theo dõi.** `/metrics` có thêm `hunts` (`on`, `limit`).
+- **Rút lại.** Bỏ `hunts` khỏi `WORLD_FEATURES` rồi khởi động lại. Tu vi, tro, nguyên liệu và sổ ải săn được giữ, mở lại thì đi tiếp. Không có thay đổi cấu trúc dữ liệu.
 
 ## Đo sức chứa
 

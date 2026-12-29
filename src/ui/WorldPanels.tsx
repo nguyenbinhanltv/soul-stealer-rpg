@@ -12,6 +12,7 @@ import { figure, previewCraft, gearCost, losses } from '../world/compare';
 import { Confirm } from './parts/Confirm';
 import { WorldCompare } from './WorldCompare';
 import { Mark } from './parts/Mark';
+import { t as said } from '../i18n';
 import { useT } from '../i18n/useT';
 import { picks, waitingSouls } from '../world/relics';
 import {
@@ -52,7 +53,7 @@ import { journal, meet, storyGoal, storyPin } from '../world/story';
 /** What is done at a landmark, for whoever has pinned it. */
 const purpose: Record<string, string[]> = {
   forge: ['open', 'workshop', 'professions'],
-  dock: ['market', 'runs'],
+  dock: ['market', 'runs', 'hunts'],
   dummy: ['train:weapon:wide', 'train:charm:light', 'train', 'realm', 'arts', 'teaching'],
   shrine: ['shrine', 'lake', 'realm'],
   bridge: ['bridge', 'bridge-home'],
@@ -81,6 +82,7 @@ export function localActions({ hero: h, frame: f, self: p }: Omit<Props, 'send'>
     if (near('forge', 12)) list.push(['open', 'Lò rèn']);
     if (enabled(h, 'market') && near('dock', 14) && h.linked) list.push(['market', 'Chợ bến']);
     if (enabled(h, 'runs') && near('dock', 18) && h.quests.includes('warden')) list.push(['runs', 'Vào phụ bản']);
+    if (enabled(h, 'hunts') && near('dock', 18)) list.push(['hunts', said('hunts.title')]);
     if (near('dummy', 3)) list.unshift(['train', 'Luyện đỡ đòn']);
     const rank = profile(h);
     if (rank && near('dummy', 3)) list.splice(1, 0, ['realm', 'Tập phá cảnh']);

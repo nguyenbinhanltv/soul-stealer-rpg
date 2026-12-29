@@ -1,4 +1,5 @@
 import type { Scene } from '../audio/music';
+import { lordStage } from './hunts';
 import type { Frame, Pose } from './protocol';
 import { distance, places } from './shore';
 
@@ -26,7 +27,9 @@ export class FieldScore {
     const outside = f.area === 'shore' && !f.run && !f.duel;
     const warden = outside && f.warden && 'joined' in f.warden && f.warden.joined ? f.warden : undefined;
     const gate = outside && f.gate.phase === 'fight' && distance(self, places.gate) <= 22;
-    const boss = f.run?.alive ? f.run.kind + '/' + f.run.step : warden ? 'warden' : gate ? 'gate' : '';
+    // Of a hunt only the lord at its end.
+    const lord = f.run?.kind !== 'hunt' || (f.run.step === lordStage && f.run.phase === 'fight');
+    const boss = f.run?.alive && lord ? f.run.kind + '/' + f.run.step : warden ? 'warden' : gate ? 'gate' : '';
     const next = fallen ? 'fallen' : boss || (f.combat ? 'fight' : 'calm');
 
     if (this.encounter !== next) {

@@ -1,11 +1,12 @@
 import { Activity, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { within, nextAtDock } from '../world/hub';
+import { present, within, nextAtDock } from '../world/hub';
 import { nameOfKey } from '../engine/keys';
 import { WorldApp } from '../engine/WorldApp';
 import { flags } from '../flags';
 import { useT } from '../i18n/useT';
 import type { LoadedAssets } from '../render/assets';
 import { serverNow } from '../net/world';
+import { crowded, huntPrompt } from '../world/hunts';
 import { expeditions, readyPrompt } from '../world/runs';
 import { current, presetCount, type Area, type Hero } from '../world/build';
 import { apart as gapOf } from '../world/versus';
@@ -53,6 +54,7 @@ import { waitingSouls } from '../world/relics';
 import { voiceOf } from '../world/voice';
 import { chapters, WorldAdventure, type Page } from './WorldAdventure';
 import { WorldJournal } from './WorldJournal';
+import { HuntMap, huntOf, huntProgress, huntTask, lordTip, outingPage } from './WorldHunts';
 import { SoulScene, takenBetween, wonBetween, type Taken } from './WorldRelics';
 import type { Notice as Said } from './hub/Frame';
 import { SettingsPage } from './hub/SettingsPage';
@@ -77,7 +79,7 @@ const book: Book<Panel> = {
   character: ['journal', 'stats', 'traits', 'plan', 'realm', 'calling'],
   arts: ['forge', 'skills', 'arts', 'workshop', 'relics', 'professions'],
   map: ['map', 'story', 'hunt', 'stable'],
-  company: ['party', 'community', 'market', 'runs', 'versus'],
+  company: ['party', 'community', 'market', 'runs', 'hunts', 'versus'],
   records: ['merits', 'memories', 'teaching'],
   menu: ['help', 'settings'],
 };
@@ -289,7 +291,9 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
     chapter = apart ? inside : book;
   /** Whatever asks for a page of the region in there gets the one of the arena. */
   const reach = (page: Panel): Panel => (apart && !Object.values(inside).flat().includes(page) ? 'arena' : page);
-  const area = apart ? undefined : frame?.area;
+  /** Nor does a hunt follow a pin. Where it goes next stands in its frame. */
+  const hunt = huntOf(frame);
+  const area = apart || hunt ? undefined : frame?.area;
   const goal = pinned && pinned.area === area ? pinned.id : '';
   const sending = pending.current.sending(performance.now()),
     busy = !!sending;
@@ -318,9 +322,10 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
     duel = frame?.duel,
     practice = frame?.practice;
   useLayoutEffect(() => {
-    if (frame?.areaPreview && run) notes.current!.dismiss(voiceOf(hero)(readyPrompt(run.kind)));
+    if (hunt) for (const text of [huntPrompt(hunt.grade), crowded]) notes.current!.dismiss(voiceOf(hero)(text));
+    else if (frame?.areaPreview && run && run.kind !== 'hunt') notes.current!.dismiss(voiceOf(hero)(readyPrompt(run.kind)));
     if (run || duel || practice) leave();
-  }, [run?.boss, duel?.id, practice?.id]);
+  }, [run?.kind === 'hunt' ? run.number : run?.boss, duel?.id, practice?.id]);
   useLayoutEffect(() => {
     // Whoever comes from the ring is in the middle of a match and goes back by themselves.
     if (apart && !duel) go(() => way.show('arena'));
@@ -383,7 +388,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
       : apart && !duel
         ? [['arena', t(asked ? 'arena.answer' : search?.shade ? 'arena.shade' : search ? 'arena.searching' : 'arena.find')]]
       : frame?.lobby
-        ? [['runs', frame.lobby.search ? 'Đang tìm nhóm' : 'Xác nhận nhóm']]
+        ? [[outingPage(frame), frame.lobby.search ? 'Đang tìm nhóm' : 'Xác nhận nhóm']]
       : friends?.from && !duel && !frame?.combat
         ? [['arena', t('arena.answer')]]
         : hero?.journey?.active && nearby.length > 1
@@ -453,15 +458,16 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
   const trip = frame?.trip;
   const following = !!frame?.walking?.startsWith('ally:'),
     friend = following ? team?.members.find((m) => 'ally:' + m.id === frame!.walking) : undefined;
-  const pinId = choice
+  const pinId = choice || hunt
     ? ''
     : trip
       ? trip.state === 'về bến'
         ? 'dock'
         : 'camp' + trip.camp
       : (!following && frame?.walking) || (manual ? goal : target);
-  const dest =
-    friend && within(friend, area) && friend.online !== false
+  const dest = hunt
+    ? { ...hunt.goal, label: huntProgress(t, hunt) }
+    : friend && within(friend, area) && friend.online !== false
       ? { x: friend.x, z: friend.z, label: friend.name }
       : frame && self
         ? direction(frame, pinId, self)
@@ -509,7 +515,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
   const volleyReady = (f: Frame) => Math.max(0, 1 - f.cast / (f.duel ? terms.rest : moves[calling].rest * HZ));
   const martial = hero && profile(hero);
   const atStone = frame?.area === 'shore' && self && distance(self, places.shrine) < 8;
-  const gate = frame?.area === 'shore' && self && distance(self, places.gate) < 25;
+  const gate = !hunt && frame?.area === 'shore' && self && distance(self, places.gate) < 25;
   const contributing = frame?.areaPreview && gate && frame.gate.phase === 'fight' && distance(self, places.gate) <= 22;
   const foes = frame && self ? targets(actors, frame, self, focusId.current) : [];
   const guardian = foes[0];
@@ -563,10 +569,13 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
         {!duel && !run && hero.journey?.active && hero.journey.friends && (
           <Button onClick={() => openPage('community')}>Nhà đèn</Button>
         )}
-        {!duel && enabled(hero, 'runs') && (
+        {!duel && !hunt && enabled(hero, 'runs') && (
           <Button onClick={() => openPage('runs')}>
             {run ? 'Phụ bản' : frame.lobby ? 'Xác nhận nhóm' : 'Tìm nhóm'}
           </Button>
+        )}
+        {!duel && (hunt || !run) && enabled(hero, 'hunts') && (
+          <Button onClick={() => openPage('hunts')}>{t('hunts.title')}</Button>
         )}
       </div>
       {hero.journey?.friends?.guild?.closing && <p>Bang của bạn đang chờ giải tán.</p>}
@@ -664,8 +673,8 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
       );
     if (page === 'party') {
       const member = team?.members.find((m) => m.id === tab);
-      const present =
-        member && member.online !== false && within(member, area) && actors.find((a) => a.id === tab);
+      const seen = actors.find((a) => a.id === tab);
+      const near = member && member.online !== false && present(member, frame, seen).here && seen;
       return (
         <>
           {!duel && !run && (
@@ -703,7 +712,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
               {tab && (
                 <p>
                   {member
-                    ? member.name + ' · ' + (present ? present.hp + ' / ' + present.max + ' HP' : 'Chưa cập nhật')
+                    ? member.name + ' · ' + (near ? near.hp + ' / ' + near.max + ' HP' : 'Chưa cập nhật')
                     : 'Người này đã rời nhóm.'}
                 </p>
               )}
@@ -713,6 +722,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
         </>
       );
     }
+    if (page === 'map' && hunt) return <HuntMap {...fields} t={t} run={hunt} actors={actors} team={team} />;
     if (page === 'map')
       return (
         <MapPanel
@@ -897,7 +907,9 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
                               ? 'Giữ đèn'
                               : 'Tỉ thí'
                             : run
-                              ? expeditions[run.kind].name
+                              ? run.kind === 'hunt'
+                                ? t('hunts.title')
+                                : expeditions[run.kind].name
                               : (placeName ?? (frame.area === 'shore' ? 'Bến Đèn' : 'Băng Hồ'))
                     }
                   >
@@ -918,7 +930,23 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
                         </span>
                         <span>{duel.count && !duel.rest && !pausing ? 'Hủy' : 'Rút'}</span>
                       </button>
-                    ) : run ? (
+                    ) : hunt && dest ? (
+                      <button className="wave__detail world-track" onClick={() => openPage('hunts')}>
+                        <span className="wave__season display-italic">{dest.label}</span>
+                        <span>
+                          {hunt.phase === 'walk' ? (
+                            <>
+                              <i style={{ transform: 'rotate(' + (-toward(self, dest) + Math.PI) + 'rad)' }}>
+                                <Mark of="up" />
+                              </i>{' '}
+                              {Math.ceil(distance(self, dest))} m
+                            </>
+                          ) : (
+                            t('hunts.leave')
+                          )}
+                        </span>
+                      </button>
+                    ) : run && run.kind !== 'hunt' ? (
                       <button className="wave__detail world-track" onClick={() => openPage('runs')}>
                         <span className="wave__season display-italic">
                           Ải {run.step + 1} · {Math.floor(run.seconds / 60)}′{String(run.seconds % 60).padStart(2, '0')}
@@ -994,7 +1022,9 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
                               ? t(friends.from.even ? 'arena.asksEven' : 'arena.asks', { name: friends.from.name })
                             : frame.challenge?.from
                               ? 'Có lời mời tỉ thí'
-                              : run
+                              : hunt
+                                ? huntTask(t, hunt, self.hp > 0)
+                              : run && run.kind !== 'hunt'
                                 ? self.hp
                                   ? run.shield
                                     ? 'Phá thế · ' + run.alive + ' người'
@@ -1036,7 +1066,9 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
                         : duel.war
                           ? 'Giữ đèn · ' + duel.score.join(' – ')
                           : v('Đỡ khi đường kiếm khép lại')
-                      : run
+                      : hunt
+                        ? lordTip(t, hunt)
+                      : run && run.kind !== 'hunt'
                         ? v(run.hint)
                         : guardian.kind !== 'warden'
                           ? null
@@ -1168,7 +1200,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
                         ? undefined
                         : notice
                   }
-                  title={v({ ...titles, help: t(apart ? 'glossary.arena' : 'glossary.world'), arena: t('glossary.arena'), settings: t('common.settings'), relics: t('relics.title'), map: frame.area === 'shore' ? 'Bến Đèn' : 'Băng Hồ' }[pages.at(-1)!.page])}
+                  title={v({ ...titles, help: t(apart ? 'glossary.arena' : 'glossary.world'), arena: t('glossary.arena'), settings: t('common.settings'), relics: t('relics.title'), hunts: t('hunts.title'), map: frame.area === 'shore' ? 'Bến Đèn' : 'Băng Hồ' }[pages.at(-1)!.page])}
                   at={pages.at(-1)}
                   groups={flags.hub ? { all: groupsIn(chapter), at: groupAt(chapter, pages), enter: (group) => go(() => way.enter(group)) } : undefined}
                   className={pages.at(-1)!.page === 'market' ? 'hub-market' : undefined}

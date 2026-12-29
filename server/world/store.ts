@@ -7,6 +7,7 @@ import { Books, Reader, booksSchema, type Keep } from './books';
 import { askErase, clearJournals, erase, eraseSchema, keepHero, nextErasure } from './erase';
 import { hallSchema, transact, type HallRequest } from './hall';
 import { nearest, shadowOf } from './shadow';
+import { hunted } from '../../src/world/hunts';
 import { passage } from '../../src/world/runs';
 import { huntCredit, journal, ordinary, recordHunt } from '../../src/world/expedition';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
@@ -852,6 +853,18 @@ export class WorldStore {
             command: part,
             version: null,
             apply: (h) => passage(h, id, entry),
+          });
+        }
+      const { trail } = event;
+      if (trail)
+        for (const id of trail.earned ?? trail.members) {
+          const part = trail.stage === undefined ? 'entry' : 'won';
+          actions.push({
+            id,
+            source: 'trail/' + trail.id + '/' + (trail.stage ?? part),
+            command: part,
+            version: null,
+            apply: (h) => hunted(h, trail),
           });
         }
       const e = event.hunt;
