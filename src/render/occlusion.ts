@@ -220,7 +220,8 @@ export class Occlusion {
   setSize(width: number, height: number): void {
     const { image } = this.depth;
     if (image.width === width && image.height === height) return;
-    this.depth.dispose();
+    // A texture that hangs on a framebuffer stays on the card for as long as that does.
+    this.free();
     Object.assign(image, { width, height });
     const step = (this.gather.uniforms.uStep.value = width * height < MANY ? 2 : 4);
     for (const target of [this.rough, this.soft]) target.setSize(Math.ceil(width / step), Math.ceil(height / step));

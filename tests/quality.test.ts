@@ -115,6 +115,20 @@ describe('the governor', () => {
     expect(governor.scale).toBeCloseTo(0.6);
   });
 
+  it('sees that a lower resolution helps after a free step as well, however slow the frames have become since that was taken', () => {
+    // From a card that hardly has anything else to do to one that needs a while for the rest too.
+    for (const rest of [0.002, 0.004, 0.008, 0.012]) {
+      for (const pixels of [0.04, 0.056, 0.08]) {
+        const governor = new Governor(3, 1);
+        play(governor, 10, () => 1 / 60);
+        const chosen = play(governor, 90, ({ scale, given }) => Math.max(1 / 60, rest + (pixels - (given ? 0.0015 : 0)) * scale * scale));
+        expect(chosen[0]).toEqual({ scale: 1, given: 1 });
+        expect(chosen.slice(1).map(({ scale }) => scale)).not.toContain(1);
+        expect(governor.scale).toBeLessThan(0.9);
+      }
+    }
+  });
+
   it('gives everything back when nothing of it helps', () => {
     for (const calm of [true, false, (time: number) => time % 20 < 4]) {
       const governor = new Governor(2);

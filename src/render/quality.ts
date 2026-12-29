@@ -86,8 +86,8 @@ export class Governor {
     const sample = Math.min(dt, this.average * 2);
     this.average += (sample - this.average) * Math.min(1, sample * 2);
     this.settle -= dt;
-    // The average is still climbing when the first step is taken.
-    if (this.scale >= 0.9 && this.given === 0) this.before = Math.max(this.before, this.average);
+    // The average is still climbing when the first step is taken, and has only begun to when that is a free one.
+    if (this.scale >= 0.9 && this.given <= this.free) this.before = Math.max(this.before, this.average);
     if (calm && this.futile) {
       this.futile = false;
       this.given = 0;

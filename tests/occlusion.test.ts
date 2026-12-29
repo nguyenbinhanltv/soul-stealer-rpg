@@ -6,10 +6,11 @@ import { Occlusion } from '../src/render/occlusion';
 
 function renderer() {
   const notes = new WeakMap<object, Record<string, unknown>>();
+  let frames = 0;
   const gl = {
     READ_FRAMEBUFFER: 1, DRAW_FRAMEBUFFER: 2, COLOR_ATTACHMENT0: 3, DEPTH_ATTACHMENT: 4, TEXTURE_2D: 5, COLOR_BUFFER_BIT: 16384, DEPTH_BUFFER_BIT: 256, NEAREST: 6,
-    createFramebuffer: vi.fn(() => ({})),
-    deleteFramebuffer: vi.fn(),
+    createFramebuffer: vi.fn(() => ({ no: ++frames })),
+    deleteFramebuffer: vi.fn((_frame: object) => {}),
     framebufferTexture2D: vi.fn(),
     blitFramebuffer: vi.fn(),
   };
@@ -18,6 +19,7 @@ function renderer() {
       if (!notes.has(what)) notes.set(what, {});
       return notes.get(what)!;
     },
+    remove: (what: object) => notes.delete(what),
   };
   const targets: unknown[] = [];
   const fake = {
@@ -67,6 +69,27 @@ describe('the dark in the corners', () => {
     // On a fine screen half of it would be more than anybody sees.
     occlusion.setSize(3840, 2160);
     expect(halves.map(({ width, height }) => [width, height])).toEqual([[960, 540], [960, 540]]);
+  });
+
+  it('lets go of the framebuffer of the old size with every new one, or its textures would stay on the card', () => {
+    const { fake, gl, properties } = renderer(),
+      occlusion = new Occlusion(fake), scene = new Scene(), target = new WebGLRenderTarget(64, 32, { samples: 2 });
+    properties.get(target).__webglMultisampledFramebuffer = {};
+    properties.get(target.texture).__webglTexture = {};
+    const depth = occlusion.passes[0][0].uniforms.tDepth.value as DepthTexture;
+    // As the renderer does it.
+    depth.addEventListener('dispose', () => void properties.remove(depth));
+    occlusion.over(scene, target);
+    for (const width of [64, 80, 96, 64]) {
+      occlusion.setSize(width, 32);
+      occlusion.setSize(width, 32);
+      veilOf(scene)!.onBeforeRender(fake, scene, new PerspectiveCamera(), ...([] as unknown as [never, never, never]));
+    }
+    const made = gl.createFramebuffer.mock.results.map(({ value }) => value);
+    expect(made).toHaveLength(4);
+    expect(gl.deleteFramebuffer.mock.calls.map(([frame]) => frame)).toEqual(made.slice(0, 3));
+    occlusion.dispose();
+    expect(gl.deleteFramebuffer.mock.calls.map(([frame]) => frame)).toEqual(made);
   });
 
   it('leaves nothing on the card once it is given up', () => {
