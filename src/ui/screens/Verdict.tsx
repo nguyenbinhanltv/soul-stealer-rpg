@@ -16,7 +16,7 @@ import { nameOf, PAGES } from './pages';
 const ARM_MS = 700;
 
 /** The season an expedition has reached, or the rule that a rush goes by. */
-const rushOf = (t: Say, { route, gate, mode }: Rush) => (route || mode === 'expedition' ? t(`glossary.${seasons[gate]}`).toLowerCase() : t(`run.${mode}`));
+export const rushOf = (t: Say, { route, gate, mode }: Rush) => (route || mode === 'expedition' ? t(`glossary.${seasons[gate]}`).toLowerCase() : t(`run.${mode}`));
 
 export function Verdict({ game, open }: MenuScreenProps<GameCommands>) {
   const root = useRef<HTMLElement>(null);

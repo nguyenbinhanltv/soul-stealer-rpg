@@ -8,6 +8,7 @@ import type { PadBrand } from '../engine/gamepad';
 import type { Downfall, Windup } from '../engine/ledger';
 import type { RunRecord } from '../engine/record';
 import { settingsOf, type Chosen, type Settings } from '../engine/settings';
+import type { Leg } from '../engine/course';
 import { BLANK, type SoulRecord } from '../engine/souls';
 import type { ArmsId, Bane, BiomeId, BladeArchetype, BladePhase, BladeTier, BlessingId, BondId, DamageSource, EnemyKind, Exhibit, FormationId, LordKind, OathId, OmenId, VolleyState, WavePhase } from '../game/types';
 import type { BoardView, DailyTrial, Entry, Own } from '../net/ladder';
@@ -136,6 +137,8 @@ export interface HudState {
   answer: BladeArchetype | null;
   wave: number;
   wavePhase: WavePhase;
+  /** What the run has shown him of its way, zone by zone. Only the map asks for it, so it needs the switch `hub`. */
+  course: readonly Leg[];
   remaining: number;
   /** Which way those lie whom he cannot see, in sixteenths of a turn clockwise from the top of the screen. */
   ways: readonly number[];
@@ -259,6 +262,7 @@ export const INITIAL_HUD: HudState = {
   answer: null,
   wave: 1,
   wavePhase: 'intermission',
+  course: [],
   remaining: 0,
   ways: [],
   gate: false,
@@ -370,6 +374,8 @@ export interface GameCommands {
   openSettings(): void;
   /** One page back, where one was opened from another. */
   closeSettings(): void;
+  /** Opens a page in front of the one that is there, at one of its tabs. It stops the fight and needs the switch `hub`. */
+  openPage(page: TowerPage, tab?: string): void;
   /** Goes to the first page of a group. From the fight that stops it, and one step back leads to it again. */
   enterGroup(group: Group): void;
   /** What he sets stays set, until he takes all of it back. */
@@ -378,6 +384,8 @@ export interface GameCommands {
   toggleSound(): void;
   toggleAuto(): void;
   changeFormation(): void;
+  /** The formation he goes on with, chosen while the fight stands still. */
+  setFormation(formation: FormationId): void;
   /** The ten thousand swords. */
   callSwords(): void;
   toggleDebug(): void;

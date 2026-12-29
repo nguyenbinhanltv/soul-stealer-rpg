@@ -1,5 +1,5 @@
 /** Vạn Hồn Lục, the Record of Ten Thousand Souls: everybody he has met and every blade he has forged, to be turned about and looked at. */
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { countMarks, marksOf } from '../../engine/duels';
 import { FAMILIES, isKnown, KINDS } from '../../engine/souls';
 import { BLADES, FIRST_MET, GUARD, isLord, MAX_TIER, RECORD, RELICS, UNDOING } from '../../game/config';
@@ -22,10 +22,10 @@ const TIERS = Array.from({ length: MAX_TIER }, (_, i) => (i + 1) as BladeTier);
 /** What a family of blades is called where the names of the rules would say nothing. */
 export const FAMILY = { slash: 'glossary.moonSabre', pierce: 'glossary.thunderSword', crush: 'glossary.mountainBreaker' } as const;
 
-const preyOf = (t: Say, family: BladeArchetype) => KINDS.filter((kind) => UNDOING[kind].by === family).map((kind) => nameOf(t, kind).toLowerCase());
+export const preyOf = (t: Say, family: BladeArchetype) => KINDS.filter((kind) => UNDOING[kind].by === family).map((kind) => nameOf(t, kind).toLowerCase());
 
 /** How many of the three marks he has earned in duels with somebody. */
-const Tally = ({ t, shown }: { t: Say; shown: number }) =>
+export const Tally = ({ t, shown }: { t: Say; shown: number }) =>
   shown > 0 && (
     <span className="record__tally" role="img" aria-label={t('record.marks', { n: shown })}>
       {Array.from({ length: 3 }, (_, i) => (
@@ -55,7 +55,7 @@ function Contents({ game }: { game: GameCommands }) {
                 <span className="record__name display" lang="vi">
                   {name}
                 </span>
-                <span className="record__meaning">{known ? nameOf(t, kind) : t('record.unmet')}</span>
+                <span className="record__meaning">{known ? glossOf(name, nameOf(t, kind)) : t('record.unmet')}</span>
                 <Tally t={t} shown={countMarks(marksOf(duels, kind))} />
               </button>
             </li>
@@ -84,23 +84,23 @@ function Contents({ game }: { game: GameCommands }) {
   );
 }
 
-function FoePage({ kind, game }: { kind: EnemyKind; game: GameCommands }) {
+/** What a name means, where the language he reads does not say it already. */
+const Meaning = ({ of, name }: { of: string; name: string }) => {
+  const meaning = glossOf(name, of);
+  return meaning && <p className="record__sub display-italic">{meaning}</p>;
+};
+
+/** All there is to say about a foe below its name. What can be done with it stands in between. */
+export function FoeText({ kind, children }: { kind: EnemyKind; children?: ReactNode }) {
   const t = useT('tower');
   const felled = useHud((s) => s.souls.foes[kind]);
-  const acting = useHud((s) => s.acting);
   const duels = useHud((s) => s.duels);
   const best = duels[kind];
-  const { name } = PAGES[kind];
   const { by } = UNDOING[kind];
-  const known = felled !== undefined;
   return (
     <>
-      <h3 className="record__title display" lang="vi">
-        {name}
-      </h3>
-      <p className="record__sub display-italic">{glossOf(name, nameOf(t, kind))}</p>
       <p className="record__tale">{t(`tales.${kind}Tale`)}</p>
-      {known ? (
+      {felled !== undefined ? (
         <>
           <p className="record__advice">{t(`tales.${kind}Advice`)}</p>
           {isLord(kind) && (
@@ -124,10 +124,7 @@ function FoePage({ kind, game }: { kind: EnemyKind; game: GameCommands }) {
               </div>
             )}
           </dl>
-          <div className="record__acts">
-            <Button onClick={() => game.perform(!acting)}>{t(acting ? 'record.hold' : 'record.show')}</Button>
-            <Button onClick={() => game.duel(kind)}>{t('record.duel')}</Button>
-          </div>
+          {children}
           <Laurels kind={kind} marks={marksOf(duels, kind)} />
           <ArmsAhead />
         </>
@@ -138,17 +135,33 @@ function FoePage({ kind, game }: { kind: EnemyKind; game: GameCommands }) {
   );
 }
 
-function BladePage({ archetype, tier }: { archetype: BladeArchetype; tier: BladeTier }) {
+function FoePage({ kind, game }: { kind: EnemyKind; game: GameCommands }) {
   const t = useT('tower');
-  const best = useHud((s) => s.souls.blades[archetype]);
-  const { name } = BLADES[archetype];
-  const divine = tier === MAX_TIER;
+  const acting = useHud((s) => s.acting);
+  const { name } = PAGES[kind];
   return (
     <>
       <h3 className="record__title display" lang="vi">
-        {name} <span className="record__rank">{roman(tier)}</span>
+        {name}
       </h3>
-      <p className="record__sub display-italic">{glossOf(name, t(FAMILY[archetype]))}</p>
+      <Meaning name={name} of={nameOf(t, kind)} />
+      <FoeText kind={kind}>
+        <div className="record__acts">
+          <Button onClick={() => game.perform(!acting)}>{t(acting ? 'record.hold' : 'record.show')}</Button>
+          <Button onClick={() => game.duel(kind)}>{t('record.duel')}</Button>
+        </div>
+      </FoeText>
+    </>
+  );
+}
+
+/** The same for a blade at one of its tiers. */
+export function BladeText({ archetype, tier }: { archetype: BladeArchetype; tier: BladeTier }) {
+  const t = useT('tower');
+  const best = useHud((s) => s.souls.blades[archetype]);
+  const divine = tier === MAX_TIER;
+  return (
+    <>
       {best >= tier ? (
         <>
           <p className="record__tale">{t(`notices.${archetype}Counters`)}.</p>
@@ -170,6 +183,20 @@ function BladePage({ archetype, tier }: { archetype: BladeArchetype; tier: Blade
       ) : (
         <p className="record__advice">{t('record.forge', { from: roman(tier > 1 ? tier - 1 : 1), to: roman(tier > 1 ? tier : 2) })}</p>
       )}
+    </>
+  );
+}
+
+function BladePage({ archetype, tier }: { archetype: BladeArchetype; tier: BladeTier }) {
+  const t = useT('tower');
+  const { name } = BLADES[archetype];
+  return (
+    <>
+      <h3 className="record__title display" lang="vi">
+        {name} <span className="record__rank">{roman(tier)}</span>
+      </h3>
+      <Meaning name={name} of={t(FAMILY[archetype])} />
+      <BladeText archetype={archetype} tier={tier} />
     </>
   );
 }

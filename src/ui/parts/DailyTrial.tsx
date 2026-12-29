@@ -7,7 +7,8 @@ import { useHud, type GameCommands } from '../store';
 import { Button } from './Button';
 import { Outdated } from './Outdated';
 
-export function DailyTrial({ game }: { game: GameCommands }) {
+/** `free` says whether nothing would end with it. */
+export function DailyTrial({ game, free = true }: { game: GameCommands; free?: boolean }) {
   const t = useT('tower');
   const daily = useHud((s) => s.daily);
   const outdated = useHud((s) => s.outdated);
@@ -35,7 +36,7 @@ export function DailyTrial({ game }: { game: GameCommands }) {
           </div>
         ))}
       </dl>
-      <Button onClick={() => game.startDaily()}>{t('board.take')}</Button>
+      {free && <Button onClick={() => game.startDaily()}>{t('board.take')}</Button>}
     </section>
   );
 }

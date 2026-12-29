@@ -1,5 +1,5 @@
 /** The sandbox: whatever is fought here changes neither his records nor his rank. */
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { RULES } from 'virtual:rules';
 import { decode, encode } from '../../engine/challenge';
 import { readPlan, savePlan, type Practice } from '../../engine/practice';
@@ -196,8 +196,8 @@ function Benchmark({ game }: { game: GameCommands }) {
   );
 }
 
-/** All of the sandbox but its title and its buttons. */
-export function SandboxParts({ game, setup, set }: SetupProps & { game: GameCommands }) {
+/** All of the sandbox but its title and its buttons. Under what he means to practise there is room for the button that begins it. */
+export function SandboxParts({ game, setup, set, children }: SetupProps & { game: GameCommands; children?: ReactNode }) {
   const t = useT('tower');
   const school = schoolEnabled();
   const toSchool = () => {
@@ -217,6 +217,7 @@ export function SandboxParts({ game, setup, set }: SetupProps & { game: GameComm
         )}
       </section>
       <Rows setup={setup} set={set} />
+      {children}
       <Codex setup={setup} set={set} />
       {school && <School game={game} biome={setup.biome} />}
       <Rushes game={game} />

@@ -94,7 +94,7 @@ export function Fallen({ game, open }: MenuScreenProps<GameCommands>) {
     return () => clearTimeout(timer);
   }, []);
   const ready = useHud(s => s.rewindReady);
-  const covered = useHud((s) => s.ladderOpen);
+  const covered = useHud((s) => s.ladderOpen || s.settingsOpen);
   const drill = useHud(s => s.drill);
   const offline = useHud(s => s.offline);
   const practice = useHud((s) => s.practice);

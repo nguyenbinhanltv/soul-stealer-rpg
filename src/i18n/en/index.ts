@@ -14,6 +14,7 @@ import journal from './journal';
 import keys from './keys';
 import lobby from './lobby';
 import notices from './notices';
+import pages from './pages';
 import picture from './picture';
 import practice from './practice';
 import record from './record';
@@ -43,6 +44,7 @@ export default {
   keys,
   lobby,
   notices,
+  pages,
   picture,
   practice,
   record,

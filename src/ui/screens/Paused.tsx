@@ -2,7 +2,7 @@ import { useRef } from 'react';
 import type { EnemyKind } from '../../game/types';
 import { rankAt } from '../format';
 import { useT } from '../../i18n/useT';
-import { useFocusWhen, useWhileOpen } from '../hooks';
+import { useFocusWhen } from '../hooks';
 import { inWords } from '../notices';
 import { Button } from '../parts/Button';
 import { ControlList } from '../parts/ControlList';
@@ -48,12 +48,10 @@ export function Paused({ game, open, touch }: MenuScreenProps<GameCommands>) {
   const note = useHud(s => s.checkpointNote);
   const duel = useHud((s) => s.duel);
   const covered = useHud((s) => s.settingsOpen);
-  // From a page he goes straight back to the fight, and does not see again what lay under it.
-  const unseen = useWhileOpen(open, covered) && !open;
   useFocusWhen(open && !covered, resume);
 
   return (
-    <Menu className={unseen ? 'paused paused--unseen' : 'paused'} labelledBy="paused-title" open={open && !covered} modal>
+    <Menu className="paused" labelledBy="paused-title" open={open && !covered} modal>
       <div className="paused__main">
         <h2 id="paused-title" className="menu__title display">
           {t('run.paused')}

@@ -119,29 +119,36 @@ function Row({ row, apart }: { row: BoardRow; apart?: () => void }) {
   );
 }
 
+/** What scrolls around the board: the list of the overlay, or the page of the hub. */
+const scrollerOf = (board: HTMLElement | null) => board?.closest<HTMLElement>('.ladder__list, .settings__list');
+
 function Ranking({ board, opened, busy, game }: { board: Board; opened: number; busy: boolean; game: GameCommands }) {
   const t = useT('tower');
   const { rows, you, total, span } = board;
   const top = useRef<HTMLDivElement>(null);
+  const begun = useRef(opened);
   const [first, last] = [rows[0].place, rows[rows.length - 1].place];
   /** How far the list went on below what was in sight, before it grew upwards. */
   const rest = useRef<{ first: number; below: number } | null>(null);
 
   // Straight to the player's own line, wherever it is in the list.
   useEffect(() => {
-    const list = top.current?.parentElement;
-    const own = list?.querySelector<HTMLElement>('tbody .ladder__row--you');
-    if (list) list.scrollTop = own ? own.offsetTop - (list.clientHeight - own.offsetHeight) / 2 : 0;
+    const list = scrollerOf(top.current);
+    const own = top.current?.querySelector<HTMLElement>('tbody .ladder__row--you');
+    // A page has more than the board on it, so there it only comes when he has asked for it.
+    if (list?.matches('.settings__list')) {
+      if (opened !== begun.current) own?.scrollIntoView({ block: 'center' });
+    } else if (list) list.scrollTop = own ? own.offsetTop - (list.clientHeight - own.offsetHeight) / 2 : 0;
   }, [opened]);
 
   // What was in sight stays there when others come in above it.
   useLayoutEffect(() => {
-    const list = top.current?.parentElement;
+    const list = scrollerOf(top.current);
     if (list && rest.current && first < rest.current.first) list.scrollTop = list.scrollHeight - rest.current.below;
     rest.current = null;
   }, [first]);
   const before = () => {
-    const list = top.current?.parentElement;
+    const list = scrollerOf(top.current);
     if (list) rest.current = { first, below: list.scrollHeight - list.scrollTop };
     game.extendLadder('before');
   };
@@ -186,7 +193,7 @@ const nobodyOn = (span: Span) => {
   return span === 'week' ? 'board.nobodyWeek' : 'board.nobodyThen';
 };
 
-function Contents({ game }: { game: GameCommands }) {
+export function Contents({ game }: { game: GameCommands }) {
   const t = useT('tower');
   const { span, state, board, opened } = useHud((s) => s.ladder);
   const failed = state === 'failed' && (
@@ -207,7 +214,7 @@ function Contents({ game }: { game: GameCommands }) {
 }
 
 /** From one week, or one trial, to the next that has anybody on it. */
-function Turns({ game }: { game: GameCommands }) {
+export function Turns({ game }: { game: GameCommands }) {
   const t = useT('tower');
   const { span, board } = useHud((s) => s.ladder);
   if (span === 'all' || !board) return null;

@@ -574,31 +574,3 @@
     font-size: var(--type-4);
   }
 }
-
-/* --- What the title offered by itself, on the pages it belongs to --- */
-
-.lobby-links {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.lobby-links button {
-  display: block;
-  width: 100%;
-  min-height: 44px;
-  padding: var(--space-5) 0;
-  border-bottom: 1px solid var(--rule);
-  text-align: left;
-}
-.lobby-links__name {
-  display: block;
-  font-size: var(--type-5);
-  line-height: 1.2;
-}
-.lobby-links__text {
-  color: var(--text-soft);
-  font-size: var(--type-2);
-}
-.lobby-links button:hover .lobby-links__name {
-  color: rgb(var(--bright));
-}

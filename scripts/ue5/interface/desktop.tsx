@@ -131,11 +131,13 @@ const game: GameCommands = {
   openSettings: () => hud.set({ settingsOpen: true }),
   closeSettings: () => hud.set({ settingsOpen: false }),
   enterGroup: unavailable,
+  openPage: unavailable,
   set: patch => apply({ ...chosen, ...patch }),
   resetSettings: () => apply({}),
   toggleSound: () => game.set({ sound: hud.get().settings.sound === 'off' ? audible : 'off' }),
   toggleAuto: () => send('auto'),
   changeFormation: () => send('formation'),
+  setFormation: unavailable,
   callSwords: () => send('myriad'),
   toggleDebug: () => {
     const debug = !hud.get().debug;

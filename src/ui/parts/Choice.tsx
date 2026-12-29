@@ -72,10 +72,11 @@ const SPANS = [
   ['day', 'glossary.daily'],
 ] as const;
 
-export function SpanChoice({ onChange }: { onChange(span: Span): void }) {
+/** `runs` leaves out the trial of the day, where that has a place of its own. */
+export function SpanChoice({ runs = false, onChange }: { runs?: boolean; onChange(span: Span): void }) {
   const t = useT('tower');
   const span = useHud((s) => s.ladder.span);
-  const options: Option<Span>[] = SPANS.map(([value, name]) => ({ value, name: t(name), content: t(name) }));
+  const options: Option<Span>[] = SPANS.filter(([value]) => !runs || value !== 'day').map(([value, name]) => ({ value, name: t(name), content: t(name) }));
   return <Choice label={t('board.period')} className="choice--words" options={options} value={span} onChange={onChange} />;
 }
 

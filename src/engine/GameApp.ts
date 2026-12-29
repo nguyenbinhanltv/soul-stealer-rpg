@@ -13,11 +13,12 @@ import { FrameProfiler } from './profiler';
 import { recordBench, route } from './benchmark';
 import { weekly } from './weekly';
 import { checkpoint, clearCheckpoint, saveCheckpoint } from './checkpoint';
+import { walked } from './course';
 import { ReplayIndex } from './replayIndex';
 import { archive, blankMastery, journal, train, type Entry } from './history';
 import { rehearse, PracticeStats, type Practice } from './practice';
 import { Soundscape, type SoundLevel } from '../audio/Soundscape';
-import type { RunResult, Span } from '../../server/protocol';
+import { isOfTrials, type RunResult, type Span } from '../../server/protocol';
 import { BIOME_ORDER, BLESSING_ORDER, CRESCENT, DUEL, GROVE, isBoss, isBossWave, isLord, OFFER, PARRY, TICK } from '../game/config';
 import { bondOf, isBonded, wakenedBy } from '../game/bonds';
 import { isDaily } from '../game/daily';
@@ -29,7 +30,7 @@ import { outcomeOf } from '../game/replay';
 import { createSim } from '../game/sim';
 import { recorded,openTape } from '../game/tape';
 import { answerTo } from '../game/wounds';
-import type { ArmsId, BiomeId, EnemyKind, Exhibit, GameEvent, OfferState, PlayerInput } from '../game/types';
+import type { ArmsId, BiomeId, EnemyKind, Exhibit, FormationId, GameEvent, OfferState, PlayerInput } from '../game/types';
 import { flags } from '../flags';
 import { speak, t } from '../i18n';
 import { Ladder } from '../net/ladder';
@@ -57,7 +58,7 @@ import { pointed, secondsLeft } from '../ui/format';
 import { Way, type Group as PageGroup } from '../ui/hub/way';
 import { Hints, inWords, line, notices, type Notice } from '../ui/notices';
 import { readPanels } from '../ui/panels';
-import { towerBook } from '../ui/towerPages';
+import { towerBook, type TowerPage } from '../ui/towerPages';
 import { PLEDGE, type FightSample, type GameCommands, type HudState, type HudStore, type Screen } from '../ui/store';
 import { readArms, writeArms } from './arms';
 import { enter, judge, readDuels, writeDuels } from './duels';
@@ -186,8 +187,6 @@ export class GameApp implements GameCommands {
   private paused = false;
   /** Through the pages that lie over the title or the pause, with the switch `hub`. */
   private readonly way = new Way(towerBook);
-  /** They were opened from the fight itself, without the pause. */
-  private straight = false;
   /** Pixels for every one on the screen while a picture is taken. */
   private finer = 1;
   /** The graphics context is gone, and with it everything on the graphics card. */
@@ -218,6 +217,8 @@ export class GameApp implements GameCommands {
   private settings: Settings;
   /** He has turned auto-slash on or off while the fight stood still. The simulation hears of it with the next tick. */
   private turnsAuto = false;
+  /** The same with a formation. Each press turns to the next one, so it can take two ticks to get there. */
+  private formsUp: FormationId | null = null;
   private perfTime = 0;
   private perfFrames = 0;
   /** Milliseconds the page has been at work since the last sample. */
@@ -541,7 +542,7 @@ export class GameApp implements GameCommands {
     if (resume && !saved && !previous) return this.localRun(true,true,slot);
     this.retrySave = resume && !previous;
     if (resume && !saved) return;
-    this.closeSettings();
+    this.putPagesAway();
     this.clearUp();
     this.slot=slot;
     this.offline = true;
@@ -574,6 +575,7 @@ export class GameApp implements GameCommands {
     this.input.release();
     this.input.enabled = false;
     this.accumulator = this.hitstop = this.slowLeft = 0;
+    this.putPagesAway();
     this.hud.set({ screen:'replay', drill:seconds, banner:null, checkpointNote:line('run.rewinding') });
     try {
       const ticks=Math.max(1,loss.tick - Math.round(seconds/TICK));
@@ -635,7 +637,7 @@ export class GameApp implements GameCommands {
     const sim=createSim();
     try {
       const next=openTape(sim,Uint8Array.from(atob(run.tape),c=>c.charCodeAt(0)),run.seed);
-      this.closeSettings();
+      this.putPagesAway();
       this.clearUp();
       this.presented.clear();
       this.toBeat=null;
@@ -664,7 +666,7 @@ export class GameApp implements GameCommands {
 
   watch(run: Entry): void {
     if (!this.ctx || this.lost || !compatible(run.rules,RULES) || !run.tape || this.hud.get().screen !== 'title') return;
-    this.closeSettings();
+    this.putPagesAway();
     this.input.release();
     this.input.enabled = false;
     this.sim.toTitle();
@@ -744,7 +746,10 @@ export class GameApp implements GameCommands {
   }
 
   showSandbox(open: boolean): void {
-    if (this.hud.get().screen === 'title') this.hud.set({ sandboxOpen: open });
+    if (this.hud.get().screen !== 'title') return;
+    if (!flags.hub) this.hud.set({ sandboxOpen: open });
+    else if (open) this.openPage('practice');
+    else this.closeSettings();
   }
 
   practice(options: Practice): void {
@@ -865,6 +870,7 @@ export class GameApp implements GameCommands {
     this.hud.set({rivalDelta:undefined});
     this.sim.state.player.autoSlash = this.settings.autoSlash;
     this.turnsAuto = false;
+    this.formsUp = null;
   }
 
   /** Whatever it is that begins, he begins it fresh. */
@@ -879,13 +885,19 @@ export class GameApp implements GameCommands {
     this.input.release();
     this.input.enabled = true;
     this.verdictLeft = 0;
-    this.go(() => this.way.leave());
-    this.hud.set({ screen: 'playing', sandboxOpen: false, practice, schoolResult: undefined, sample: null, banner: null, ladderOpen: false, settingsOpen: false, duel: this.sim.state.duel?.kind ?? null, onTrial: isDaily(this.sim.state.seed), duelTime: 0, verdict: null, entrance: false });
+    this.putPagesAway();
+    this.hud.set({ course: [], screen: 'playing', sandboxOpen: false, practice, schoolResult: undefined, sample: null, banner: null, ladderOpen: false, settingsOpen: false, duel: this.sim.state.duel?.kind ?? null, onTrial: isDaily(this.sim.state.seed), duelTime: 0, verdict: null, entrance: false });
   }
 
+  /** With the pages in their frame the pause is one of them. */
   pause(): void {
-    if (this.playback) { this.speed(0); return; }
-    if (this.paused || this.lost || this.hud.get().screen !== 'playing' || this.sim.state.phase !== 'playing' || !this.ctx) return;
+    if (this.stop() && flags.hub) this.go(() => this.way.show('menu'));
+  }
+
+  /** Whether the fight stands still now and did not before. */
+  private stop(): boolean {
+    if (this.playback) { this.speed(0); return false; }
+    if (this.paused || this.lost || this.hud.get().screen !== 'playing' || this.sim.state.phase !== 'playing' || !this.ctx) return false;
     this.paused = true;
     this.keepCheckpoint();
     // The tab may be closed from here.
@@ -896,6 +908,7 @@ export class GameApp implements GameCommands {
     this.training?.interrupt();
     this.hud.set({ screen: 'paused', sample: this.training?.summary() ?? null,
       schoolResult: this.sim.state.school ? schoolResult(this.sim.state) : undefined });
+    return true;
   }
 
   private get painting(): boolean {
@@ -903,13 +916,14 @@ export class GameApp implements GameCommands {
   }
 
   openPicture(): void {
-    this.pause();
-    const { screen } = this.hud.get();
-    if (this.lost || screen !== 'paused' || this.hud.get().settingsOpen) return;
+    this.stop();
+    const { screen, settingsOpen } = this.hud.get();
+    if (this.lost || screen !== 'paused' || (settingsOpen && !flags.hub)) return;
     this.rig.roam(true);
     this.post.setPainting(this.env.uniforms.uNoise.value);
     Flinch.share = FLINCH;
     this.hud.set({ screen: 'picture' });
+    this.putPagesAway();
   }
 
   closePicture(): void {
@@ -920,6 +934,7 @@ export class GameApp implements GameCommands {
     this.training?.interrupt();
     this.hud.set({ screen: 'paused', sample: this.training?.summary() ?? null,
       schoolResult: this.sim.state.school ? schoolResult(this.sim.state) : undefined });
+    if (flags.hub) this.go(() => this.way.show('menu'));
   }
 
   setPaint(style: PaintStyle): void {
@@ -954,7 +969,7 @@ export class GameApp implements GameCommands {
 
   resume(): void {
     if (!this.paused || this.lost || this.painting) return;
-    this.go(() => this.way.leave());
+    this.putPagesAway();
     this.paused = false;
     this.input.enabled = true;
     this.hud.set({ screen: 'playing' });
@@ -981,8 +996,8 @@ export class GameApp implements GameCommands {
     this.ghost=undefined;
     this.env.ghost=undefined;
     this.hud.set({rivalDelta:undefined});
-    this.go(() => this.way.leave());
-    this.hud.set({ screen: 'title', sample: null, practice: null, sandboxOpen: false, banner: null, ladderOpen: false, settingsOpen: false, duel: null });
+    this.putPagesAway();
+    this.hud.set({ course: [], screen: 'title', sample: null, practice: null, sandboxOpen: false, banner: null, ladderOpen: false, settingsOpen: false, duel: null });
   }
 
   setBiome(biome: BiomeId): void {
@@ -992,39 +1007,49 @@ export class GameApp implements GameCommands {
   }
 
   openSettings(): void {
-    if (flags.hub) this.go(() => this.way.show('settings'));
+    if (flags.hub) this.openPage('settings');
     else this.hud.set({ settingsOpen: true });
   }
 
   closeSettings(): void {
     if (!flags.hub) this.hud.set({ settingsOpen: false });
-    // Whoever came straight from the fight has no pause to go back to.
-    else if (this.straight && this.way.trail.length === 1) this.resume();
-    else this.go(() => this.way.back());
+    else if (this.way.trail.length > 1) this.go(() => this.way.back());
+    // Under the last page there is the fight. Where that cannot go on yet, the page stays.
+    else if (this.paused) this.resume();
+    else this.putPagesAway();
+  }
+
+  /** Before a page opens: whether nothing goes on under it. A fight stops for it. */
+  private atRest(): boolean {
+    return this.hud.get().screen !== 'playing' || this.stop();
+  }
+
+  openPage(page: TowerPage, tab?: string): void {
+    if (this.way.trail.at(-1)?.page === page || !this.atRest()) return;
+    this.go(() => this.way.open(page, tab));
   }
 
   enterGroup(group: PageGroup): void {
-    const fighting = this.hud.get().screen === 'playing';
-    if (fighting) this.pause();
-    if (fighting && !this.paused) return;
-    this.go(() => this.way.enter(group));
-    if (fighting) this.straight = true;
+    if (this.atRest()) this.go(() => this.way.enter(group));
   }
 
-  /** From the fight to the page that he had open last, and from there in one step back to the fight. */
+  /** From the fight to the page that he had open last. */
   private openLast(): void {
     if (!flags.hub) return;
-    this.pause();
-    if (!this.paused) return;
-    this.go(() => this.way.again('character'));
-    this.straight = true;
+    this.stop();
+    if (this.paused) this.go(() => this.way.again('character'));
   }
 
   private go(step: () => void): void {
     step();
     const { trail } = this.way;
-    if (!trail.length) this.straight = false;
     this.hud.set({ trail, settingsOpen: trail.length > 0 });
+  }
+
+  /** The menu by itself was only the pause, so what he had open before it is still what he had open last. */
+  private putPagesAway(): void {
+    const { trail } = this.way;
+    this.go(() => (trail.length === 1 && trail[0].page === 'menu' ? (this.way.trail = []) : this.way.leave()));
   }
 
   set(patch: Chosen): void {
@@ -1109,6 +1134,11 @@ export class GameApp implements GameCommands {
     this.input.press('formation');
   }
 
+  setFormation(formation: FormationId): void {
+    this.formsUp = formation;
+    this.hud.set({ formation });
+  }
+
   callSwords(): void {
     this.input.press('myriad');
   }
@@ -1120,6 +1150,7 @@ export class GameApp implements GameCommands {
   openRecord(): void {
     if (this.lost || this.sim.state.phase !== 'title') return;
     this.input.release();
+    this.putPagesAway();
     this.readPage(this.hud.get().page);
     this.hud.set({ screen: 'record' });
   }
@@ -1134,7 +1165,9 @@ export class GameApp implements GameCommands {
   }
 
   closeRecord(): void {
-    if (this.sim.state.phase === 'gallery') this.toTitle();
+    if (this.sim.state.phase !== 'gallery') return;
+    this.toTitle();
+    if (flags.hub) this.openPage('records', 'book');
   }
 
   turnPage(yaw: number, pitch: number): void {
@@ -1155,7 +1188,8 @@ export class GameApp implements GameCommands {
   }
 
   openLadder(span: Span, from?: number | 'me'): void {
-    this.hud.set({ ladderOpen: true });
+    if (flags.hub) this.openPage('records', isOfTrials(span) ? 'daily' : 'board');
+    else this.hud.set({ ladderOpen: true });
     void this.ladder.load(span, from);
   }
 
@@ -1725,6 +1759,8 @@ export class GameApp implements GameCommands {
     if (!this.rig.presenting) {
       input.toggleAuto ||= this.turnsAuto;
       this.turnsAuto = false;
+      if (this.formsUp === this.sim.state.formation.id) this.formsUp = null;
+      input.formation ||= this.formsUp !== null;
       return input;
     }
     if (input.dash || input.volley) this.rig.dismiss();
@@ -1890,7 +1926,7 @@ export class GameApp implements GameCommands {
       volley: volley.phase,
       volleyReady: volley.phase === 'cooldown' && volley.cooldown > 0 ? 1 - volley.cooldownLeft / volley.cooldown : 1,
       volleyRest: volley.phase === 'cooldown' ? secondsLeft(volley.cooldownLeft) : 0,
-      formation: formation.id,
+      formation: this.formsUp ?? formation.id,
       bell: bellRested(formation),
       blades: sameBlades ? current.blades : blades.map(({ id, archetype, tier, phase }) => ({ id, archetype, tier, phase })),
       answer: answerTo(this.sim.state),
@@ -1920,6 +1956,7 @@ export class GameApp implements GameCommands {
       time: stats.time,
       duelTime: duel ? Math.floor(duel.time * 10) / 10 : 0,
     };
+    if (flags.hub && !duel && this.sim.state.phase === 'playing') patch.course = walked(current.course, { seed: this.sim.state.seed, wave: wave.number, season: this.season.shown, cleared: wave.phase === 'cleared', lord: patch.boss?.kind ?? null });
     if(this.settings.radar && !this.rig.presenting){
       patch.radar=threatsOf(this.sim.state,1,(x,y,z)=>this.sight.isBeyond(x,y,z))
         .filter(blow=>!blow.faint).slice(0,3).map((blow,i)=>{

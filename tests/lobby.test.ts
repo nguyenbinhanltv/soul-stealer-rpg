@@ -418,16 +418,25 @@ describe('what the title offered by itself', () => {
   beforeEach(() => void (asked.length = 0));
 
   it.each([
-    ['records', 'Book of souls', 'openRecord'],
     ['records', 'Leaderboard', 'openLadder all'],
-    ['records', 'Trial of the day', 'openLadder day'],
-    ['arts', 'Sandbox', 'showSandbox true'],
+    ['records', 'Daily trial', 'openLadder day'],
+    ['menu', 'Sandbox', 'openPage practice'],
+    ['menu', 'Settings', 'openSettings'],
   ] as const)('stands on the page of %s: %s', async (at, name, command) => {
     hud.set({ screen: 'title', settingsOpen: true, trail: [{ id: 1, page: at, top: 0 }] });
     const page = await stage(() => h(TowerHub, { game, open: true, touch: false, linger: 0 }));
     const label = page.each('BUTTON').find((b) => b.textContent!.startsWith(name))!.textContent!;
     await page.press(label);
-    expect(asked).toEqual(['closeSettings', command]);
+    expect(asked).toEqual([command]);
+    await page.leave();
+  });
+
+  it('stands on the page of records: the book, which opens on him whom he wants to see up close', async () => {
+    hud.set({ screen: 'title', settingsOpen: true, trail: [{ id: 1, page: 'records', top: 0 }], souls: { ...INITIAL_HUD.souls, foes: { dragon: 2 } } });
+    const page = await stage(() => h(TowerHub, { game, open: true, touch: false, linger: 0 }));
+    await page.press(page.each('BUTTON').find((b) => b.textContent!.startsWith('Giao Long'))!.textContent!);
+    await page.press('See it up close');
+    expect(asked).toEqual(['readPage [object Object]', 'openRecord']);
     await page.leave();
   });
 

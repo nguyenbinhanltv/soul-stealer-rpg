@@ -8,10 +8,6 @@
   justify-items: center;
   background: rgb(var(--ink) / 0.9);
 }
-/* The pause under a page that he left straight for the fight. */
-.paused--unseen {
-  visibility: hidden;
-}
 .settings__sheet {
   display: grid;
   grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);

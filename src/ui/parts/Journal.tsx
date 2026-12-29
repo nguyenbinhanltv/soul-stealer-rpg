@@ -141,15 +141,15 @@ export function Mastery() {
   );
 }
 
-/** The last ten runs, to be read, watched and raced. */
-export function Runs({ game }: Commands) {
+/** The last ten runs, to be read, watched and raced. That begins from the title, so `free` says whether he is there. */
+export function Runs({ game, free = true }: Commands & { free?: boolean }) {
   const t = useT('tower');
   const [{ entries }] = useState(journal);
   const best = entries.filter((run) => run.tape && compatible(run.rules, RULES)).sort((a, b) => b.points - a.points || b.wave - a.wave)[0];
   return (
     <>
       <h3 className="menu__label">{t('journal.journal')}</h3>
-      {best && <Button onClick={() => game.raceGhost(best)}>{t('journal.race', { points: best.points })}</Button>}
+      {free && best && <Button onClick={() => game.raceGhost(best)}>{t('journal.race', { points: best.points })}</Button>}
       {!entries.length && <p className="settings__hint">{t('journal.none')}</p>}
       {entries.map((run, i) => (
         <details key={i}>
@@ -163,7 +163,7 @@ export function Runs({ game }: Commands) {
               .join(' · ')}
           </p>
           {compatible(run.rules, RULES) && run.tape ? (
-            <Button onClick={() => game.watch(run)}>{t('journal.watch')}</Button>
+            free && <Button onClick={() => game.watch(run)}>{t('journal.watch')}</Button>
           ) : (
             <p className="settings__hint">{t('journal.unwatchable')}</p>
           )}
