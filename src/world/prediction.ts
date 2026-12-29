@@ -4,7 +4,7 @@ import { PARRY, PLAYER } from '../game/config';
 import type { Family } from './build';
 import { leap, lunge, moves, rush, stride } from './callings';
 import { gaitOf, lackOf } from './crafts/craft';
-import { faced, isChain, looks, out, skills as fists, spans } from './crafts/fist';
+import { behind, faced, isChain, looks, out, skills as fists, spans } from './crafts/fist';
 import { headed, isWay, myriad, opening, pace, pass, past, skills, ways } from './crafts/sword';
 import { combos, frameData, isDown, outOf, secondsOf } from './moves';
 import { blowOf, HZ, key, type Frame, type Input, type Pose } from './protocol';
@@ -201,7 +201,7 @@ export class LocalMotion {
     if (id !== 'ward_out') return self.until <= tick;
     // He lets go of a ward also in the middle of raising it, once it stands.
     const stands = f.craft!.ward![0] + at - f.tick > fists.ward.startup;
-    return stands && (self.until <= tick || self.anim === 'ward' || self.anim === 'parry_1');
+    return stands && (self.until <= tick || behind(self.anim));
   }
   /** One of the two skills that carry a swordsman. */
   private carried(skill: keyof typeof ways, metres: number, now: number) {

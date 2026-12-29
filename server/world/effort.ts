@@ -27,13 +27,13 @@ export class Effort {
     w.solved ||= solved;
     this.credit.set(id, w);
   }
-  /** Those who have just met this blow in time, with a guard or by a dodge. It is written down for all of them. */
+  /** Those who have just met this blow in time, with a guard, behind a ward or by a dodge. It is written down for all of them. */
   met(m: Mob) {
     const { t, people } = this.zone,
       met: { id: string; guarded: boolean }[] = [];
     for (const p of people.values()) {
       if (!living(p)) continue;
-      const guarded = p.anim === 'parry_1' && p.until > t && t - p.guard <= 22;
+      const guarded = p.until > t && (p.anim === 'ward_hit' || (p.anim === 'parry_1' && t - p.guard <= 22));
       const escaped = p.immune > t && p.endDash >= t - HZ / 4;
       if (!(guarded && threatened(m, p, true)) && !(escaped && (m.target === p.id || threatened(m, p, true)))) continue;
       this.record(p.id);

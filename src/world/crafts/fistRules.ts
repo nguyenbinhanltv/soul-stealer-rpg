@@ -7,7 +7,7 @@ import type { Mob, Zone } from '../zone';
 import { along, begin, here, strike } from './common';
 import type { Adept, Rules } from './rules';
 import {
-  beat, chain, faced, familyOf, full, gains, handOf, isChain, lacks, lastsFor, looks, more, out, quake, skills, spans, stages, ward,
+  beat, behind, chain, faced, familyOf, full, gains, handOf, isChain, lacks, lastsFor, looks, more, out, quake, skills, spans, stages, ward,
   type Chain,
 } from './fist';
 
@@ -41,7 +41,7 @@ function lose(z: Zone, p: Adept) {
 }
 /** He is not on his way to the ground, and stands behind it already. */
 const mayLetGo = (z: Zone, p: Adept) =>
-  z.t - p.craft.ward!.began >= skills.ward.startup && (p.until <= z.t || p.anim === 'ward' || p.anim === 'parry_1');
+  z.t - p.craft.ward!.began >= skills.ward.startup && (p.until <= z.t || behind(p.anim));
 function letGo(z: Zone, p: Adept) {
   const { notches } = p.craft.ward!;
   p.craft.ward = undefined;
@@ -180,7 +180,7 @@ export const fist: Rules = {
     if (Math.cos(toward(p, m) - p.face) < -0.02) return false;
     raised.notches++;
     raised.over = raised.notches >= ward.most;
-    if (p.until <= z.t || p.anim === 'ward' || p.anim === 'parry_1') z.animate(p, 'parry_1', ward.shakes);
+    if (p.until <= z.t || behind(p.anim)) z.animate(p, 'ward_hit', skills.ward_hit.total);
     tell(z, p, stages.ward.stands + raised.notches);
     return true;
   },

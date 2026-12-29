@@ -435,7 +435,7 @@ export class Encounter implements Challenge, Room {
       if (
         p &&
         living(p) &&
-        (p.anim === 'parry_1' || (p.immune > z.t && p.endDash >= z.t - HZ / 4) || !threatened(m, p, true))
+        (p.anim === 'parry_1' || p.anim === 'ward_hit' || (p.immune > z.t && p.endDash >= z.t - HZ / 4) || !threatened(m, p, true))
       ) {
         this.effort.record(p.id, true);
         this.effort.record(this.lastGuide, true);

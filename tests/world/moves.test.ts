@@ -46,6 +46,7 @@ it('has the numbers of the plan for every move', () => {
     rush: [12, 10, 8, 30, 0, 210],
     ward: [8, 0, 16, 24, 12, 600],
     ward_hold: [0, 240, 0, 240, null, 0],
+    ward_hit: [0, 0, 14, 14, 0, 0],
     ward_out: [8, 0, 16, 24, 12, 0],
     quake: [24, 4, 26, 54, 40, 0],
     chain_thrust: [10, 16, 14, 40, 30, 0],
@@ -223,7 +224,8 @@ it('is never seen in a planned move, however it is played', () => {
         tick((rich ? slotKeys[SLOTS[keys % 4]] : keys) * +(roll() < 0.2), roll() - 0.5, roll() - 0.5);
         seen[c].add(p.anim);
         if (p.craft?.wheel) seen[c].add('wheel');
-        if (p.craft?.ward) seen[c].add('ward_hold');
+        // Nobody strikes here, so what a blow does to it belongs to fistSkills.test.ts.
+        if (p.craft?.ward) for (const pose of ['ward_hold', 'ward_hit']) seen[c].add(pose);
       }
       // Somebody whose stance is broken stands there too seldom to be met by chance.
       p.auto = false;
@@ -268,8 +270,9 @@ it('is played as it is written: sounds, the push of the view and the first frame
     return { ...f, press: () => f.tick(pose === 'dash' ? key.dash : combo ? key.slash : slotKeys[button!]) };
   };
   for (const { calling, pose, name, move } of live) {
-    // A cut in another shape is the same one, and a wheel is seen in his hand alone: sword.test.ts.
-    if (pose === 'slash_3n' || pose === 'slash_3w' || move.aloft) continue;
+    // A cut in another shape is the same one, and a wheel is seen in his hand alone: sword.test.ts. Nobody asks for how he stands
+    // behind a ward: fistSkills.test.ts.
+    if (pose === 'slash_3n' || pose === 'slash_3w' || move.aloft || pose === 'ward_hold' || pose === 'ward_hit') continue;
     const { z, p, tick, press } = start(calling, pose);
     const heard: string[] = [];
     let pushed: number | undefined;

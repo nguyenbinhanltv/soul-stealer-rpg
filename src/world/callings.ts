@@ -2,7 +2,7 @@ import { SLASH } from '../game/config';
 import type { Family, Hero, Preset } from './build';
 import { enabled } from './journey';
 import type { Art, Loadout } from './arts';
-import { ward as behind } from './crafts/fist';
+import { behind, ward } from './crafts/fist';
 import type { Bench } from './workshop';
 import { frameData, isDown, second, secondsOf, type Move } from './moves';
 import { requireRule } from './rules';
@@ -92,7 +92,7 @@ const rooted: ReadonlySet<string> = new Set(
 /** How fast somebody walks while striking, and that he does not while he is down. */
 export function stride(anim: string) {
   if (isDown(anim) || rooted.has(anim)) return 0;
-  if (anim === 'ward' || anim === 'ward_hold') return behind.walks;
+  if (behind(anim) || anim === 'ward_hold') return ward.walks;
   return anim.startsWith('slash') || anim === 'rush' || anim === 'inscribe' ? 0.65 : 1;
 }
 

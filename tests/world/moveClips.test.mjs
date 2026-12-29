@@ -13,7 +13,7 @@ const table = Object.entries(frameData).flatMap(([calling, moves]) =>
 const lasting = (seconds) => Math.round(seconds * 60);
 
 /** Clips that are still to be made. One that arrives is checked like the others from then on. */
-const missing = ['ward', 'ward_out', 'quake', 'chain_thrust', 'shift', 'grand', 'unseal'];
+const missing = ['shift', 'grand', 'unseal'];
 it('has a clip for every move, except for the new ones that wait for theirs', () => {
   for (const { name, clips, move } of table) {
     if (missing.includes(move.clip) && !clips[move.clip]) expect(move.planned, name).toBe(true);
@@ -32,10 +32,13 @@ it('is drawn with that clip', () => {
     ]),
   );
   const cuts = ['slash_1 slash_1', 'slash_2 slash_2', 'slash_3 slash_3', 'slash_3n thrust', 'slash_3w whirl', 'dash dash'];
-  expect(own).toEqual({ sword: [...cuts, 'cast cast', 'thrust thrust', 'wheel cast', 'myriad myriad', 'issen issen'], fist: [...cuts, 'rush rush'], seal: [...cuts, 'inscribe inscribe'] });
-  // While his own model is on its way he looks like the ronin, who has neither of these two.
+  const ofFists = ['ward ward', 'ward_hold ward_hold', 'ward_hit ward', 'ward_out ward_out', 'quake quake', 'chain_thrust chain_thrust', 'chain_push chain_push', 'chain_whirl chain_whirl'];
+  expect(own).toEqual({ sword: [...cuts, 'cast cast', 'thrust thrust', 'wheel cast', 'myriad myriad', 'issen issen'], fist: [...cuts, 'rush rush', ...ofFists], seal: [...cuts, 'inscribe inscribe'] });
+  // While his own model is on its way he looks like the ronin, who has none of what is theirs.
   const ronin = (calling, anim) => clipOf({ calling, anim }, has('ronin'));
   expect([ronin('fist', 'rush'), ronin('seal', 'inscribe')]).toEqual(['thrust', 'cast']);
+  const standIns = { ward: 'guard', ward_hold: 'guard', ward_hit: 'guard', ward_out: 'thrust', quake: 'slash_3', chain_thrust: 'thrust', chain_push: 'thrust', chain_whirl: 'whirl' };
+  for (const [anim, clip] of Object.entries(standIns)) expect(ronin('fist', anim), anim).toBe(clip);
   expect([ronin('fist', 'slash_3n'), ronin('seal', 'slash_3w')]).toEqual(['thrust', 'whirl']);
   // Somebody from an older server says nothing about his calling.
   expect([ronin(undefined, 'slash_3w'), ronin(undefined, 'run'), ronin(undefined, 'nothing')]).toEqual(['whirl', 'run', 'idle']);
@@ -65,6 +68,9 @@ it('plays a clip in its own time, but for these', () => {
     // A hand that opens the wheel and lets it go. In between it plays nothing.
     'sword wheel: 27 in 420',
     'fist dash: 14 in 12',
+    // This one goes round for as long as he stands behind it, and the other is only the end of raising it.
+    'fist ward_hold: 96 in 240',
+    'fist ward_hit: 24 in 14',
     ...['1: 22 in 24', '2: 22 in 24', '3: 30 in 31', '3n: 30 in 31', '3w: 30 in 31'].map((cut) => 'seal slash_' + cut),
     'seal dash: 14 in 12',
   ]);
@@ -82,7 +88,7 @@ it('shows no more than a part of these', () => {
       return [`${name} ${which}: ${part.from} to ${part.to} in ${part.takes}`];
     }),
   );
-  expect(parts).toEqual(['sword cast part: 10 to 27 in 18', 'sword wheel part: 0 to 6 in 23', 'sword wheel close: 6 to 27 in 21']);
+  expect(parts).toEqual(['sword cast part: 10 to 27 in 18', 'sword wheel part: 0 to 6 in 23', 'sword wheel close: 6 to 27 in 21', 'fist ward_hit part: 8 to 24 in 14']);
 });
 
 it('goes through a part from the moment the move begins, and to its hit in time where a match announces it', () => {

@@ -125,7 +125,7 @@ describe('Hộ Thể', () => {
     expect(g.z.t - began).toBe(lastsFor(1));
     const all = warded();
     for (let i = 0; i < ward.most; i++) expect(struckBy(all)).toBe(0);
-    expect(all.p.anim).toBe('parry_1');
+    expect(all.p.anim).toBe('ward_hit');
     all.run(1);
     expect([all.p.anim, all.craft.ward]).toEqual(['ward_out', undefined]);
     all.run(skills.ward_out.startup);

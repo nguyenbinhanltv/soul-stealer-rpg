@@ -65,7 +65,16 @@ export const skills = {
     holds: [0, 240],
     clip: 'ward_hold',
     loops: true,
-    aloft: true,
+    marks: { hits: [] },
+  },
+  /** One blow that it stops goes through both arms. Nobody asks for this either. */
+  ward_hit: {
+    ...phases(0, 0, 14),
+    cancelFrom: always,
+    buffer: 0,
+    cooldown: 0,
+    clip: 'ward',
+    part: { from: 8, to: 24, takes: 14 },
     marks: { hits: [] },
   },
   /** Letting go of it, which is the blow. The push is for one blow taken, see `out`. */
@@ -113,9 +122,9 @@ export const skills = {
   chain_whirl: link('chain_whirl', { name: 'whirl', rate: 0.8, gain: 1.8 }),
 } satisfies Record<string, Move>;
 
-/** Hộ Thể: how fast he walks behind it, how much longer each blow makes it, how many it takes, and for how many ticks one of them
- * shakes his arms. It stops whatever comes from in front of him, half a circle wide. */
-export const ward = { walks: 0.6, more: 42, most: 3, shakes: 14 } as const;
+/** Hộ Thể: how fast he walks behind it, how much longer each blow makes it, and how many it takes. It stops whatever comes
+ * from in front of him, half a circle wide. */
+export const ward = { walks: 0.6, more: 42, most: 3 } as const;
 /** Until which frame it lasts after so many blows. */
 export const lastsFor = (notches: number) => skills.ward.startup + Math.min(skills.ward.holds[1], skills.ward.lasts + ward.more * notches);
 /** Letting go of it after no blow, one, two or three: metres, how wide it opens to either side in radians, first cuts, and metres of
@@ -226,6 +235,8 @@ export const fresh = () => ({
  * with last, for how many ticks more that counts and of which system it was. */
 export type Seen = { blows: number; ward?: readonly [since: number, notches: number]; link?: readonly [by: Opener, left: number, family: Family] };
 
+/** Whether both arms are up in this pose. He may let go at any moment of it. */
+export const behind = (anim: string) => anim === 'ward' || anim === 'ward_hit';
 /** The system that a skill is seen in and strikes with: the left hand leads behind a ward, and the right fist strikes the ground. */
 export const familyOf = (skill: string, pair: readonly Family[]) => pair[skill === 'quake' ? 1 : 0];
 
