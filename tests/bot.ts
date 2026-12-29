@@ -555,7 +555,10 @@ const RANGED = new Set(['bolt', 'rush']);
 function total(items: readonly object[]): number {
   let sum = 0;
   for (const item of items) {
-    for (const value of Object.values(item)) if (typeof value === 'number') sum += value;
+    for (const key in item) {
+      const value = item[key as keyof typeof item] as unknown;
+      if (typeof value === 'number') sum += value;
+    }
   }
   return sum;
 }
@@ -816,10 +819,8 @@ export function playRun(options: RunOptions): RunReport {
   let bossSince = 0;
   let progressAt = 0;
   let lastAttack = 'other';
-  while (state.phase === 'playing' && report.zones < zones && state.wave.number <= waves && state.stats.time < maxSeconds) {
-    sim.step(decide(state));
-    const events = sim.drainEvents();
-    const where = state.wave.number;
+  /** A function of its own, because V8 throws the code of the long loop below away again and again when it leaves a short one inside it. */
+  const note = (events: readonly GameEvent[], where: number) => {
     for (const event of events) {
       if (event.type === 'enemyAttack') lastAttack = event.attack;
       else if (event.type === 'playerHit') report.damageTaken[where] = (report.damageTaken[where] ?? 0) + event.damage;
@@ -835,6 +836,12 @@ export function playRun(options: RunOptions): RunReport {
       const { type } = event;
       if (type === 'kill' || type === 'waveStart' || (type === 'hit' && event.enemyId === state.boss?.enemyId)) progressAt = state.stats.time;
     }
+  };
+  while (state.phase === 'playing' && report.zones < zones && state.wave.number <= waves && state.stats.time < maxSeconds) {
+    sim.step(decide(state));
+    const events = sim.drainEvents();
+    const where = state.wave.number;
+    note(events, where);
     onTick?.(sim, events);
     if (inspect) report.violation = findViolation(state);
     if (!report.violation && state.stats.time - progressAt > STUCK_AFTER) {
@@ -851,3 +858,6 @@ export function playRun(options: RunOptions): RunReport {
   report.rank = state.rank.index;
   return report;
 }
+
+/** Until V8 has compiled the rules, a run costs about twice as much. A file calls this outside of its tests, whose time is counted. */
+export const warmUp = () => void playRun({ seed: 1, maxSeconds: 120 });

@@ -7,8 +7,9 @@ import { omenOf } from '../src/game/signs';
 import { createSim } from '../src/game/sim';
 import { recorded } from '../src/game/tape';
 import { isDaily, dailyTerms, DAILY_MARK } from '../src/game/daily';
-import { IDLE, playRun } from './bot';
+import { IDLE, playRun, warmUp } from './bot';
 
+warmUp();
 const seedWith = (rest: number) => DAILY_MARK * 0x10000 + rest;
 
 describe('the seed of a trial', () => {

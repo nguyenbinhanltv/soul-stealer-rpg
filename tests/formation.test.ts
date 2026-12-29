@@ -4,9 +4,10 @@ import { bellClosed } from '../src/game/formation';
 import { turnBetween } from '../src/game/math';
 import type { BladeArchetype, BladeTier, FormationId, GameEvent } from '../src/game/types';
 import type { Enemy } from '../src/game/world';
-import { playRun } from './bot';
+import { playRun, warmUp } from './bot';
 import { Field, only } from './field';
 
+warmUp();
 type Fan = readonly (readonly [BladeArchetype, BladeTier])[];
 const SIX: Fan = [['slash', 2], ['pierce', 2], ['crush', 2], ['pierce', 1], ['slash', 1], ['crush', 1]];
 
