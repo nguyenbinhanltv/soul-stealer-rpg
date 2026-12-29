@@ -52,7 +52,6 @@ function inspect({ size, span, foe, mode }) {
   camera.lookAt(0, 0, 0);
   const danger = new WorldThreats(scene);
   const fx = new WorldEffects({ ...view.context, scene }, { flash: 0 }, view.blades);
-  fx.setField(mode);
   const self = { x: 0, z: 2 };
   const remote = true;
   // A friendly array, a rushing fist and two flying swords cross the danger area.
@@ -61,7 +60,7 @@ function inspect({ size, span, foe, mode }) {
     { type: 'rush', by: 'fist', x: -3, z: 2, to: { x: 3, z: 2 }, remote },
     { type: 'cast', x: 0, z: 5, to: foe, family: 'slash' },
     { type: 'cast', x: 3, z: 3, to: foe, remote, family: 'crush' },
-  ], self);
+  ], self, mode);
   const frames = [];
   const mesh = scene.getObjectByName('vfx.telegraphs');
   const pixels = () => {

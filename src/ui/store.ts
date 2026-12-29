@@ -13,6 +13,8 @@ import type { ArmsId, Bane, BiomeId, BladeArchetype, BladePhase, BladeTier, Bles
 import type { BoardView, DailyTrial, Entry, Own } from '../net/ladder';
 import type { PassCosts } from '../render/meter';
 import type { PaintStyle } from '../render/painting';
+import type { Group, Stop } from './hub/way';
+import type { TowerPage } from './towerPages';
 
 /** `dead` is the end of a run, `verdict` that of a duel, `picture` a run that waits while he paints. */
 export type Screen = 'replay' | 'loading' | 'title' | 'record' | 'playing' | 'paused' | 'picture' | 'dead' | 'verdict' | 'error';
@@ -54,6 +56,8 @@ export interface PerfSample {
   triangles: number;
   geometries: number;
   textures: number;
+  /** Bytes that the graphics card is asked to hold. */
+  gpuMemory: number;
   programs: number;
   dpr: number;
   passes: PassCosts | null;
@@ -203,8 +207,10 @@ export interface HudState {
   coaching: string;
   preparing: string;
   settings: Settings;
-  /** They lie over the title or the pause. */
+  /** They lie over the title or the pause, and with the switch `hub` so does any other page. */
   settingsOpen: boolean;
+  /** The way to the page that is open, in the frame that all modes share. It needs the switch `hub`. */
+  trail: readonly Stop<TowerPage>[];
 }
 
 export const INITIAL_HUD: HudState = {
@@ -286,7 +292,7 @@ export const INITIAL_HUD: HudState = {
   banner: null,
   downfall: null,
   debug: false,
-  perf: { fps: 0, frameMs: 0, scriptMs: 0, calls: 0, triangles: 0, geometries: 0, textures: 0, programs: 0, dpr: 1, passes: null },
+  perf: { fps: 0, frameMs: 0, scriptMs: 0, calls: 0, triangles: 0, geometries: 0, textures: 0, gpuMemory: 0, programs: 0, dpr: 1, passes: null },
   fight: null,
   awaits: false,
   rewindReady: false, drill: 0,
@@ -297,6 +303,7 @@ export const INITIAL_HUD: HudState = {
   preparing: 'Preparing encounter…',
   settings: settingsOf({}, { quality: 'high', calm: false }),
   settingsOpen: false,
+  trail: [],
 };
 
 type Listener = () => void;
@@ -350,7 +357,10 @@ export interface GameCommands {
   setBiome(biome: BiomeId): void;
   setArms(arms: ArmsId): void;
   openSettings(): void;
+  /** One page back, where one was opened from another. */
   closeSettings(): void;
+  /** Goes to the first page of a group. */
+  enterGroup(group: Group): void;
   /** What he sets stays set, until he takes all of it back. */
   set(patch: Chosen): void;
   resetSettings(): void;

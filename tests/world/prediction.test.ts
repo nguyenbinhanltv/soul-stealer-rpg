@@ -31,6 +31,29 @@ it('starts a local slash before the first packet and cancels a rejected command 
   expect(see(1105)).toBe(p);
 });
 
+it('faces where he was told last until the region has heard of it, but only if it will turn him', () => {
+  const west = pt(-1, 0), WEST = -Math.PI / 2;
+  const told = (atOnce: boolean, more: Partial<Frame> = {}, self: Partial<Pose> = {}) => {
+    const { p, f, motion } = atLake();
+    motion.turnsAtOnce = atOnce;
+    Object.assign(p, { face: 1, ...self });
+    const frame = { ...f, transit: 5, ...more };
+    motion.receive(frame, p, 1000);
+    motion.press(1, { ...west, keys: 0 }, 1001, frame, p, []);
+    motion.press(2, neutral(), 1050, frame, p, []);
+    const waits = motion.facing(frame, p, pt(0, 0));
+    motion.press(3, { ...neutral(), keys: key.slash }, 1060, frame, p, []);
+    const cut = motion.advance(1 / 60, 1061, pt(0, 0), frame, p);
+    return { waits, cut: cut.face, heard: motion.facing({ ...frame, ack: 3 }, p, pt(0, 0)), held: motion.facing(frame, p, west) };
+  };
+  expect(told(true)).toEqual({ waits: WEST, cut: WEST, heard: 1, held: WEST });
+  // With the flag `footwork` off he waits for the region, as ever.
+  expect(told(false)).toEqual({ waits: 1, cut: 1, heard: 1, held: 1 });
+  // In a match everybody faces his rival, and a stick that is let go before a move is over turns nobody.
+  expect(told(true, { duel: {} as Frame['duel'] })).toMatchObject({ waits: 1, held: 1 });
+  expect(told(true, {}, { until: 60 })).toMatchObject({ waits: 1 });
+});
+
 it('respects the closed ice, the action cooldown and the edge of the world even with no recent server confirmation', () => {
   const { p, f, motion, see, press } = atLake();
   Object.assign(p, lakePlaces.ice);

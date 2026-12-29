@@ -154,7 +154,7 @@ it('rushes up to its target, whom only a guard or a dash saves', () => {
   const still = go('stand');
   expect(still.hp).toBe(300 - worth('fist'));
   expect(still.gap).toBeCloseTo(rush.gap, 5);
-  expect(still.seen).toEqual(['rush fist', 'palm fist', 'hit']);
+  expect(still.seen).toEqual(['rush fist', 'palm fist', 'hit fist']);
   expect(go('back').hp).toBe(300 - worth('fist'));
   expect(go('aside').hp).toBe(300 - worth('fist'));
   const guarded = go('guard');
@@ -189,7 +189,7 @@ it('draws a circle that follows for a while, then stays and goes off once', () =
   expect(p[1].hp).toBe(300);
   until(lands + 40);
   expect(p[1].hp).toBe(300 - worth('seal'));
-  expect(seen).toEqual(['cast seal', 'pulse seal', 'hit', 'fade seal']);
+  expect(seen).toEqual(['cast seal', 'pulse seal', 'hit seal', 'fade seal']);
   expect(r.z.events).toHaveLength(0);
 });
 it('gives up a circle for a guard, and spares whoever is out of it', () => {

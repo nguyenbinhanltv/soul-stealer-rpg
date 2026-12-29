@@ -11,6 +11,8 @@ import { onFoot, WalkReplay } from './walkReplay';
 type Action = { seq: number; until: number; anim: string; face: number; expires: number };
 const leads = (anim?: string) => anim === 'dash' || anim === 'rush';
 const dashOf = ({ calling = 'sword' }: Pose) => frameData[calling].dash;
+/** The region takes a stick that is pushed less than this for one that is let go. */
+const turns = ({ x, z }: Point) => Math.hypot(x, z) > 0.1;
 
 /**
  * Lead the local pose between network frames. It owns no combat state. Even a perfect-looking
@@ -28,11 +30,35 @@ export class LocalMotion {
   private pace: number = PLAYER.dashSpeed;
   /** Number of the last command that took him off the animal. */
   private dismount = 0;
+  /** He turns as soon as he is told to. Otherwise he waits until the region has turned him. */
+  turnsAtOnce = false;
+  /** The last command that turned him, by the stick or by a blow, which way, and the tick in which the region is to hear of it. */
+  private turn?: { seq: number; face: number; at: number };
+  /** The command that let go of the stick, or 0 while it is held. */
+  private halt = 0;
 
   /** Whether to draw him on the animal. Any command but a step takes him off, and his own page need not wait for the
    * region to say so. His way still counts as ridden until then, because the region carries him on as far. */
   riding(f: Frame) {
     return !!f.riding && this.dismount <= f.ack;
+  }
+
+  /** Which way the region has him face, or will as soon as it hears what he was told last. It does not turn anybody in the middle
+   * of a move, and in a match everybody faces his rival. */
+  private heading(f: Frame, self: Pose) {
+    const { turn } = this;
+    return this.turnsAtOnce && turn && !f.duel && turn.seq > f.ack && turn.at >= self.until ? turn.face : self.face;
+  }
+  /** Which way to draw him. */
+  facing(f: Frame, pose: Pose, stick: Point) {
+    const free = pose.hp && (pose.anim === 'idle' || pose.anim === 'run') && !f.dead && !f.duel;
+    if (!this.turnsAtOnce || !free) return pose.face;
+    return turns(stick) ? Math.atan2(stick.x, stick.z) : this.heading(f, pose);
+  }
+
+  /** Whether he is on his way, or undefined if that is up to the region. It hears a while later that the stick was let go. */
+  goes(f: Frame, stick: Point) {
+    return turns(stick) || (this.halt > f.ack ? false : undefined);
   }
 
   /** Manual steering has its own correction in receive(), including the release in flight. */
@@ -48,6 +74,8 @@ export class LocalMotion {
     this.stopWalking();
     this.action = undefined;
     this.dismount = 0;
+    this.turn = undefined;
+    this.halt = 0;
     this.received = -Infinity;
     this.dashEnd = this.comboEnd = this.previousSlash = 0;
   }
@@ -104,9 +132,15 @@ export class LocalMotion {
     if (onFoot(f) && self.hp && now - this.received <= 150) this.walk.sent(seq, data);
     else this.walk.reset();
     if (seq && keys && f.riding) this.dismount = seq;
+    const at = this.tick(f, now) + (f.transit ?? 0);
+    if (seq && turns(data)) {
+      this.turn = { seq, face: Math.atan2(x, z), at };
+      this.halt = 0;
+    } else this.halt ||= seq;
     if (!seq || !self.hp || f.dead || now - this.received > 150 || !(keys & (key.slash | key.cast | key.dash))) return;
     const tick = Math.round(this.tick(f, now));
-    const begin = (anim: string, ticks: number, face = self.face) => {
+    const begin = (anim: string, ticks: number, face = this.heading(f, self)) => {
+      this.turn = { seq, face, at };
       this.action = {
         seq,
         anim,
@@ -117,7 +151,7 @@ export class LocalMotion {
     };
     if (keys & key.dash && !f.dash && self.anim !== 'dash' && now >= this.dashEnd) {
       const { total } = dashOf(self);
-      begin('dash', total, Math.hypot(x, z) > 0.1 ? Math.atan2(x, z) : self.face);
+      begin('dash', total, turns(data) ? Math.atan2(x, z) : undefined);
       this.dashEnd = now + secondsOf(total) * 1000;
       this.pace = PLAYER.dashSpeed;
       return;
@@ -150,7 +184,7 @@ export class LocalMotion {
     if (alarm) begin('guard', Math.round(PARRY.holds * HZ), toward(self, alarm));
     else if (self.until <= tick) {
       if (keys & key.cast && !f.cast && calling === 'seal' && !f.duel)
-        begin('inscribe', total, near ? toward(self, near) : self.face);
+        begin('inscribe', total, near && toward(self, near));
       else if (keys & key.cast && !f.cast && near) {
         if (calling === 'fist') {
           const { face, speed } = lunge(this.position, near, near.kind === 'gate' ? 1.6 : 0);
@@ -161,7 +195,7 @@ export class LocalMotion {
       } else if (keys & key.slash) {
         const combo = tick < this.comboEnd ? (this.previousSlash % 3) + 1 : 1;
         const lock = near && r <= own.start + (near.kind === 'gate' ? 1.6 : 0);
-        begin('slash_' + combo, combos[calling][combo - 1].total, lock && near ? toward(self, near) : self.face);
+        begin('slash_' + combo, combos[calling][combo - 1].total, lock && near ? toward(self, near) : undefined);
       }
     }
   }

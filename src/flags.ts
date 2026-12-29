@@ -6,8 +6,14 @@
 export const DEFAULTS = {
   /** The choice of a language. It then holds for every text that is in the dictionaries. */
   languages: false,
+  /** The pages of the tower in the frame that all modes share, and the six groups they stand in, in the open world too. */
+  hub: false,
   /** Longer words with more accents, to see what does not fit. It does nothing in a build. */
   pseudo: false,
+  /** In the open world everybody moves as one does oneself: legs and torso apart, and feet that stay on the ground. */
+  footwork: false,
+  /** Võ phu and Trận sư guard, dash, call, fall and greet in ways of their own. Without it they do these as the ronin does. */
+  clips: false,
 } satisfies Record<string, boolean>;
 
 export type Flag = keyof typeof DEFAULTS;

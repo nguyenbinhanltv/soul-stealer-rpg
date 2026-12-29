@@ -20,6 +20,8 @@ export type Key = { [A in keyof English]: `${A}.${keyof English[A] & (string | n
 type Lines<A extends keyof English> = { [L in keyof English[A] as `${L & (string | number)}`]: English[A][L] };
 type PhraseOf<K extends Key> = K extends `${infer A extends keyof English}.${infer L}` ? (L extends keyof Lines<A> ? Lines<A>[L] : never) : never;
 type Needs<K extends Key> = [Names<PhraseOf<K>>] extends [never] ? [] : [filling: Filling<Names<PhraseOf<K>>>];
+/** A line that says all by itself, for whoever keeps keys in a list. */
+export type PlainKey = { [K in Key]: [Names<PhraseOf<K>>] extends [never] ? K : never }[Key];
 /** Says a line of the dictionary in one language. */
 export type Say = <K extends Key>(key: K, ...filling: Needs<K>) => string;
 

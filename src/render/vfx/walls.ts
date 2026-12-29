@@ -198,13 +198,14 @@ export class Walls {
     born: 0, life: 1, kind: 0, x: 0, y: 0, z: 0, follow: null, from: 0, to: 1, width: 0.4, height: 0.5, lean: 0, power: 1, cover: 0.5, tint: new Color(), seed: 0,
   }));
 
-  constructor(ctx: RenderContext, uniforms: Record<string, IUniform>) {
+  constructor(ctx: Pick<RenderContext, 'scene'>, uniforms: Record<string, IUniform>) {
     this.batch = new LiveBatch(ctx.scene, {
       name: 'walls',
       shape: ringShape(),
       material: effectMaterial('walls', { uNoise: uniforms.uNoise }, VERTEX, FRAGMENT),
       layout: LAYOUT,
       capacity: this.pool.items.length + 16,
+      kept: this.pool.items.length + 6,
       order: ORDER.wall,
       reflect: true,
     });

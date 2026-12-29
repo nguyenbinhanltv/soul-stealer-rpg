@@ -479,7 +479,8 @@ export class Zone {
       if (type === 'hit') e.hurt = true;
       if (type === 'hit' || type === 'parry') this.urgent.add(p.id);
     }
-    if ('calling' in p && p.calling && p.calling !== 'sword') e.by = p.calling as Calling;
+    // A hit belongs to the one who is struck, and he did not do it.
+    if (type !== 'hit' && 'calling' in p && p.calling && p.calling !== 'sword') e.by = p.calling as Calling;
     if (viewer) this.audience.set(e, viewer);
     this.events.push(e);
     return e;
@@ -715,7 +716,7 @@ export class Zone {
       const m = selected[i];
       const { tier, power } = this.charge(p, family, i);
       if (lunges) {
-        p.palms.push({ at: this.t + own.marks.hits[i], family, target: m.id, power, tier, reply, replyAt: p.riposteAt });
+        p.palms.push({ at: this.t + own.marks.hits[i], closes: i > 0, family, target: m.id, power, tier, reply, replyAt: p.riposteAt });
         return;
       }
       this.flying.push({
@@ -856,7 +857,8 @@ export class Zone {
         p.face = toward(p, m);
         this.land(m, p, { ...b, automatic: this.stamp(p) });
       }
-      this.emit('palm', p, b.tier, m ?? offset(p, p.face, rush.gap), b.family);
+      const e = this.emit('palm', p, b.tier, m ?? offset(p, p.face, rush.gap), b.family);
+      if (b.closes) e.chained = true;
     }
     p.palms = p.palms.filter((b) => b.at > this.t);
   }

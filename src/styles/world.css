@@ -101,31 +101,13 @@
   background: linear-gradient(90deg, transparent, rgb(var(--ink) / 0.8) 18%, rgb(var(--ink) / 0.8) 82%, transparent);
   padding: 8px 38px;
 }
-.world-panel .settings__part {
-  display: grid;
-  gap: var(--space-6);
-}
-.world-panel .settings__part > p:not(.settings__label),
 .world-recipe p {
   color: var(--text-soft);
   line-height: 1.65;
 }
-.world-panel .settings__part > .button {
-  justify-self: start;
-}
 .world-panel h3 {
   font-size: var(--type-7);
   margin-top: var(--space-3);
-}
-.world-panel .choice {
-  flex-wrap: wrap;
-}
-.world-panel .choice__option:disabled {
-  opacity: 0.56;
-  cursor: default;
-}
-.world-panel .choice__option:disabled[aria-pressed='true'] {
-  opacity: 1;
 }
 .world-panel .world-row {
   display: flex;
@@ -259,19 +241,19 @@
 .world[data-large='true'] .world-watch {
   font-size: var(--type-3);
 }
-.world[data-large='true'] .world-panel :is(.settings__label, .settings__part p, .choice__option, summary, .settings__part button) {
+.world[data-large='true'] .world-panel :is(.settings__label, .settings__part p, .menu__label, .choice__option, summary, .settings__part button) {
   font-size: var(--type-4);
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
-.world[data-large='true'] .world-panel :is(.settings__hint, small, .world-hint) {
+.world[data-large='true'] .world-panel :is(.settings__hint, small, .world-hint, .hub-groups button) {
   font-size: var(--type-4);
 }
 @media (--small) {
   .world[data-large='true'] .world-watch {
     font-size: var(--type-4);
   }
-  .world[data-large='true'] .world-panel :is(.settings__label, .settings__part p, .choice__option, summary, .settings__part button) {
+  .world[data-large='true'] .world-panel :is(.settings__label, .settings__part p, .menu__label, .choice__option, summary, .settings__part button) {
     font-size: var(--type-5);
   }
 }
@@ -519,30 +501,6 @@
     visibility: hidden;
   }
 }
-/* What was open and typed can still be read while the connection is away. */
-.world-panel--waiting .settings__sheet {
-  opacity: 0.42;
-}
-.world-panel__heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-8);
-}
-.world-panel__heading > span {
-  color: var(--text-soft);
-  font-size: var(--type-2);
-  line-height: 1.4;
-  flex: 1 1 172px;
-  overflow-wrap: anywhere;
-}
-.world-panel__heading > span:empty {
-  display: none;
-}
-/* Most answers are here before this shows. */
-.world-sending {
-  animation: appear var(--pace-appear) var(--wait-word) backwards;
-}
 .world .world-alert,
 .world-panel .settings__part .world-alert.world-alert {
   color: rgb(var(--danger-text));
@@ -584,22 +542,6 @@
 }
 .world-mark:is([data-of='full'], [data-of='dot']) {
   fill: currentColor;
-}
-/* What is on its way locks its button at once, and shows it once the wait can be felt. */
-.world-panel .button:disabled,
-.world-panel [aria-disabled='true'] {
-  transition: opacity var(--pace-quick) var(--wait-lock);
-}
-.world-panel [aria-disabled='true'] {
-  opacity: 0.6;
-  cursor: default;
-}
-/* Keep the second sword under the thumb when the first selection is acknowledged. */
-@media (--upright) {
-  .world-panel__heading > span {
-    flex-basis: 96px;
-    min-width: 0;
-  }
 }
 
 .world-camps summary {
@@ -654,13 +596,102 @@
   pointer-events: auto;
 }
 
-/* The question stands under the list, which gives it the room. Its answers show whatever its price has to say. */
-.world-foot {
-  grid-column: 1 / -1;
+/* Recovery codes, one or two beside each other. They are copied from here by hand too. */
+.world-codes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 25ch);
+  gap: 2px 24px;
+  margin: 0;
+  padding: 0;
+  padding-inline-end: max(0px, 100% - 50ch - 30px);
+  list-style: none;
+  font: 500 var(--type-3)/1.7 ui-monospace, Consolas, monospace;
+  color: var(--text);
+  user-select: text;
+  -webkit-user-select: text;
 }
-.world-foot:empty {
-  display: none;
+/* A sheet has just the room for two beside each other. */
+.world-panel .world-codes {
+  grid-template-columns: repeat(auto-fill, 24ch);
+  column-gap: 14px;
+  padding-inline-end: 0;
+  font-size: var(--type-2);
 }
+.world-entry__codes {
+  overflow-y: auto;
+  max-height: 84dvh;
+  pointer-events: auto;
+}
+.world-entry .world-entry__codes > :is(h1, p, .world-codes) {
+  flex: 0 0 100%;
+  max-width: 100%;
+}
+.world-entry__codes h1 {
+  font-size: var(--type-7);
+}
+.world-entry .world-entry__codes > p {
+  /* As wide as two codes beside each other. */
+  padding-inline-end: max(0px, 100% - 580px);
+  font: 400 var(--type-3)/1.55 var(--body);
+  color: var(--text-soft);
+}
+.world-entry:has(.world-entry__codes)::before {
+  background: linear-gradient(90deg, rgb(var(--ink) / 0.86), rgb(var(--ink) / 0.8) 520px, rgb(var(--ink) / 0.3));
+}
+/* Where accounts of their own are open: what is asked stands above what is typed, on a line of its own. */
+.world-entry--own :is(.world-entry__identity, .world-entry__note) {
+  font-variant-numeric: lining-nums;
+}
+.world-entry--own .world-entry__identity {
+  order: -1;
+  flex-basis: 100%;
+}
+.world-entry--own .title__start .world-entry__identity p {
+  max-width: 480px;
+}
+.world-entry--own .world-entry__note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 14px;
+}
+.world-entry--own .world-restore {
+  margin-inline-start: 0;
+}
+/* Upright, what is said about an account reaches up into the scene, so the dark goes along. */
+@media (--upright) {
+  .world-entry--own:has(.world-entry__identity)::before {
+    background:
+      linear-gradient(rgb(var(--ink) / 0.72), rgb(var(--ink) / 0.6) 14%, rgb(var(--ink) / 0.26) 27%, transparent 38%),
+      linear-gradient(0deg, rgb(var(--ink) / 0.86), rgb(var(--ink) / 0.76) 48%, rgb(var(--ink) / 0.4) 60%, transparent 74%);
+  }
+}
+/* The smallest phones have room for what is said and what is typed only with the name of the game in one line. */
+@media (--side-tight), (--upright-tight) {
+  .world-entry--own:has(.world-entry__identity) .title__name span {
+    display: inline;
+  }
+}
+/* The controls are not shown here, and without the gap beside them all the buttons fit in one row. */
+@media (--side-tight) {
+  .world-entry--own:has(.world-entry__identity) {
+    column-gap: 0;
+  }
+}
+@media (--upright-tight) {
+  .world-entry--own:has(.world-entry__identity) .title__name span {
+    font-size: 0.56em;
+  }
+}
+/* Typed off a sheet of paper and compared with it, so all of it shows, in letters that no other one looks like. */
+.world-entry--own input[name='code'][type='text'] {
+  width: min(27ch, 100%);
+  font: 500 var(--type-4) ui-monospace, Consolas, monospace;
+}
+.world-entry--own input[name='code'][type='text']::placeholder {
+  font-family: var(--body);
+}
+
 .world-confirm {
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
@@ -688,10 +719,6 @@
 .settings__part > .world-asked:not(:has(~ :not([style*='display: none']))) {
   min-height: 0;
 }
-.world-panel .button:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
 .world-options > .choice {
   margin-bottom: var(--space-5);
 }
@@ -711,18 +738,9 @@
   }
 }
 
-/* A fingertip needs 44 px. The target grows and the words stay where they are. */
-.world[data-touch='true'] .world-panel button:not(.button--primary) {
-  min-width: 44px;
-  min-height: 44px;
-}
 .world[data-touch='true'] :is(.world-field, .world-code),
 .ui[data-touch='true'] .world-entry input {
   min-height: 44px;
-}
-.world[data-touch='true'] .world-panel summary {
-  min-height: 44px;
-  padding-block: 13px;
 }
 .world[data-touch='true'] .world-track {
   min-width: 44px;
@@ -746,11 +764,6 @@
 }
 :root[data-keyboard] .world-entry :is(.title__head, .title__tools, .controls) {
   display: none;
-}
-@media (--side) {
-  :root[data-keyboard] .world-panel :is(.world-panel__heading, .settings__foot) {
-    display: none;
-  }
 }
 
 /* Each fighter on the stage stands above his own card. The columns are as wide as the camera sees `apart`. */

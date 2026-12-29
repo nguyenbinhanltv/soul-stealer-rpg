@@ -12,8 +12,13 @@ import { BRUSH_GLSL, effectMaterial, ORDER } from './shading';
  * ring   a circle painted with one brush stroke, opening or closing
  * comet  a streak that runs from one point to another, thick at its head
  * cut    a stroke that is widest in the middle, like a blade passing through
+ *
+ * and, for those who ask for ink:
+ * brushed  a cut whose edges are ink, so it reads on snow as well as at night
+ * drum     the star of a bronze drum with sawteeth around it, in ink and light
+ * loop     a ring whose edges are ink
  */
-const KIND = { star: 0, halo: 1, ring: 2, comet: 3, cut: 4 } as const;
+const KIND = { loop: -2, drum: -1, star: 0, halo: 1, ring: 2, comet: 3, cut: 4, brushed: 5 } as const;
 export type GlintKind = keyof typeof KIND;
 
 const VERTEX = /* glsl */ `
@@ -106,6 +111,67 @@ void main() {
 }
 `;
 
+/** Wet ink, darker than anything it is written on, so it reads on snow and on wet stone alike. */
+export const WET = new Color('#10191a');
+export const WET_GLSL = `vec3(${WET.toArray().map((v) => v.toFixed(4)).join()})`;
+
+/** Ink takes no light from its power: it covers as much as it is told to, and is still there when the light is spent. */
+const INKED = /* glsl */ `
+${FRAGMENT.replace('void main()', 'void lightOnly()')}
+const vec3 WET = ${WET_GLSL};
+/** Metres inside the casting, for a sign one metre across its half: twelve rays round a boss, a ring, teeth, and a ring again. */
+float drum(vec2 p) {
+  float l = length(p);
+  float a = atan(p.y, p.x) / 6.28318;
+  float ray = abs(fract(a * 12.0) - 0.5) * 2.0;
+  float star = min((1.0 - (l - 0.15) / 0.40 - ray) * 0.2618 * max(l, 0.12), 0.56 - l);
+  float tooth = abs(fract(a * 20.0 + 0.5) - 0.5) * 2.0;
+  float saw = min((1.0 - (l - 0.70) / 0.18 - tooth) * 0.1571 * l, l - 0.70);
+  return max(max(star, saw), 0.015 - min(abs(l - 0.63), abs(l - 0.95)));
+}
+void main() {
+  if (vKind > -0.5 && vKind < 4.5) {
+    lightOnly();
+    return;
+  }
+  vec3 tint = vTint.rgb;
+  vec3 hot = kindle(tint);
+  float t = vPhase.x;
+  float power = vPhase.y;
+  float dry = 1.0 - smoothstep(0.55, 1.0, t);
+  if (vKind < -1.5) {
+    vec3 stroke = brushRing(vAt, vLine.x, vLine.y, vExtra, 0.0, vPhase.w);
+    float cover = vTint.a * min(1.0, stroke.x * 1.6) * dry;
+    paint(WET * cover + (mix(tint, hot, 0.6) * stroke.y * stroke.y * 1.1 + hot * stroke.z) * power, max(cover, stroke.y * saturate(power) * 0.6));
+    return;
+  }
+  if (vKind < 0.0) {
+    float d = drum(vAt);
+    float px = fwidth(d);
+    float opens = smoothstep(0.0, 0.1, t * 1.4 + 0.1 - length(vAt) * 0.12);
+    float body = smoothstep(-0.055, -0.02, d) * opens;
+    float cast_ = smoothstep(-px, px, d) * opens;
+    float wash = (1.0 - smoothstep(0.55, 1.0, length(vAt))) * opens;
+    vec3 light = mix(tint, hot, 0.35 * smoothstep(0.0, 0.05, d)) * cast_ * power;
+    float cover = vTint.a * max(body, wash * 0.45) * dry;
+    paint(WET * cover + light, max(cover, cast_ * saturate(power) * 0.5));
+    return;
+  }
+  float span = max(vLine.x - vLine.y, 1e-3);
+  float q = (vAt.x - vLine.y) / span;
+  if (q <= 0.0 || q >= 1.0) discard;
+  float swell = pow(sin(3.14159 * q), 0.8);
+  float grain = spread(texture2D(uNoise, vec2(vAt.x * 0.35 + vPhase.w, vAt.y * 0.22 + vPhase.w * 5.0)).r);
+  float off = vAt.y / max(swell, 0.02);
+  off *= off;
+  float body = smoothstep(1.0, 0.45, off + 0.35 * (1.0 - grain)) * smoothstep(0.0, 0.12, swell);
+  float core = exp(-off / 0.012);
+  float sheath = exp(-off / 0.075) * (0.35 + 0.65 * grain);
+  float cover = vTint.a * body * dry;
+  paint(WET * cover + (hot * core * 1.9 + tint * sheath * 0.8) * swell * power, max(cover, core * saturate(power) * 0.6));
+}
+`;
+
 const LAYOUT = { aFrom: 4, aTo: 4, aTint: 4, aPhase: 4, aLine: 3 };
 
 export interface Glint extends Timed {
@@ -137,13 +203,15 @@ export class Glints {
     born: 0, life: 1, kind: 0, from: new Vector3(), to: new Vector3(), follow: null, size: 1, start: 0, line: 0.03, stroke: 0.4, heat: 1, turn: 0, power: 1, cover: 0.3, pull: 0.5, tint: new Color(), seed: 0,
   }));
 
-  constructor(ctx: Pick<RenderContext, 'scene'>, uniforms: Record<string, IUniform>) {
+  /** `inked`: the kinds that are drawn in ink are wanted as well. */
+  constructor(ctx: Pick<RenderContext, 'scene'>, uniforms: Record<string, IUniform>, inked = false) {
     this.batch = new LiveBatch(ctx.scene, {
       name: 'glints',
       shape: new PlaneGeometry(1, 1),
-      material: effectMaterial('glints', { uNoise: uniforms.uNoise }, VERTEX, FRAGMENT),
+      material: effectMaterial('glints', { uNoise: uniforms.uNoise }, VERTEX, inked ? INKED : FRAGMENT),
       layout: LAYOUT,
       capacity: this.pool.items.length + 12,
+      kept: this.pool.items.length + 4,
       order: ORDER.glint,
     });
   }
@@ -186,7 +254,8 @@ export class Glints {
       let extra = g.heat;
       if (g.kind === KIND.star) size *= 0.5 + 0.5 * easeOut(t * 3.5);
       else if (g.kind === KIND.halo) size *= 0.85 + 0.3 * t;
-      else if (g.kind === KIND.ring) {
+      else if (g.kind === KIND.drum) size *= 0.8 + 0.2 * easeOut(t * 5);
+      else if (g.kind === KIND.ring || g.kind === KIND.loop) {
         const closing = g.start > g.size;
         const radius = lerp(g.start, g.size, closing ? t * t : easeOut(t, 2.8));
         size = radius * 1.02 + g.line * 1.6;

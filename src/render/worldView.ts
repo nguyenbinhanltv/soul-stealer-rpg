@@ -10,6 +10,7 @@ import { FieldShadows, labelScale, plainAnimal, shadowsAt } from './worldQuality
 import { Marks } from './worldFinery';
 import { pureWorn } from '../world/looks';
 import { PostPipeline } from './post';
+import { GpuMemory } from './gpuMemory';
 import { PassMeter } from './meter';
 import type { PondContext } from './world/water';
 import { createWeatherLayer } from './world/weather';
@@ -28,6 +29,7 @@ import { kick, SwingLead } from '../world/hand';
 import { answerText, flashColor, healthDrain } from './worldFeedback';
 import { WorldBlades } from './worldBlades';
 import { WorldEffects } from './worldEffects';
+import { Run } from './worldFists';
 import { WorldThreats } from './worldThreats';
 import type { WorldLink } from '../net/world';
 import { boons, trigger } from '../world/huntingGrounds';
@@ -51,6 +53,7 @@ import {
 } from '../world/shore';
 import type { LoadedAssets } from './assets';
 import type { AssetName } from './contracts';
+import { Glide } from './glide';
 import { radial, Shore } from './shore';
 
 type Avatar = {
@@ -60,8 +63,12 @@ type Avatar = {
   companions?: WorldCompanions;
   /** Without the small parts of his animal. */
   plain?: boolean;
+  /** Takes somebody else evenly to where he was seen last. */
+  glide?: Glide;
   /** Not drawn yet since he came into sight. */
   fresh: boolean;
+  /** How far his last dash has come, if he goes on bare feet. */
+  run?: Run;
   target: Pose;
   departed?: { pose: Pose; since: number; tick: number };
 };
@@ -93,6 +100,7 @@ export class WorldView {
   private readonly cast: WorldCast;
   private readonly governor: Governor;
   private readonly pipeline: PostPipeline;
+  readonly memory = new GpuMemory(this.canvas.getContext() as WebGL2RenderingContext);
   private readonly meter = new PassMeter(this.canvas);
   private readonly context: PondContext;
   private readonly skyLight = new T.HemisphereLight();
@@ -247,6 +255,7 @@ export class WorldView {
       'webglcontextlost',
       (event) => {
         event.preventDefault();
+        this.memory.onContextLost();
         change(true);
       },
       { signal },
@@ -351,6 +360,7 @@ export class WorldView {
     Object.assign(this.shot, stageShot, { distance: far, lift: stageShot.lift - far * tan * 0.34 });
   }
   private make(a: Pose, own: boolean): Avatar {
+    if (own) this.motion.turnsAtOnce = this.cast.footwork;
     const root = new T.Group();
     const actor = new WorldActor(this.cast, a, own);
     const shadow = new T.Mesh(this.disk, this.blob);
@@ -365,6 +375,7 @@ export class WorldView {
       actor,
       shadow,
       target: a,
+      glide: this.cast.footwork && !own && a.kind === 'ronin' ? new Glide() : undefined,
       fresh: true,
     };
     this.actors.set(a.id, v);
@@ -375,13 +386,13 @@ export class WorldView {
     a.companions?.dispose();
     a.actor.dispose();
   }
-  private play(v: Avatar, a: Pose, dt: number, own: boolean, link: WorldLink, time: number) {
+  private play(v: Avatar, a: Pose, dt: number, own: boolean, link: WorldLink, time: number, stick: Point) {
     const goal = own ? this.predicted : a;
     const root = v.root;
     // LocalMotion has already smoothed corrections to manual steps. A second interpolation
     // makes the feet follow the camera after the thumb has left the stick.
     const direct = (own && this.motion.steering) || distance({ x: root.position.x, z: root.position.z }, goal) > 2;
-    const blend = direct ? 1 : 1 - Math.exp(-dt * (own ? 38 : 14));
+    const blend = direct ? 1 : (v.glide?.share(dt, this.stamp / 1000) ?? 1 - Math.exp(-dt * (own ? 38 : 14)));
     const dx = (goal.x - root.position.x) * blend,
       dz = (goal.z - root.position.z) * blend;
     root.position.x += dx;
@@ -400,9 +411,21 @@ export class WorldView {
       dz,
       link.frame?.souls ?? 0,
       distance(a, this.predicted),
-      own && a !== v.target,
-      !!animals?.[1],
+      {
+        face: own && link.frame ? this.motion.facing(link.frame, a, stick) : a.face,
+        goes: own && link.frame ? this.motion.goes(link.frame, stick) : undefined,
+        preview: own && a !== v.target,
+        riding: !!animals?.[1],
+      },
     );
+    // Bare feet leave dust and wind behind them. The other two leave ghosts, see WorldActor.
+    if (a.calling === 'fist') {
+      const run = (v.run ??= new Run());
+      // Others are drawn a little behind where they are, and some of the way is still to come when their pose is over.
+      if (a.anim !== 'dash' && !(run.going && distance(goal, root.position) > 1)) run.rest();
+      else if (distance(a, this.predicted) < 19)
+        this.effects.dash(run, root.position, a.face, own ? {} : { remote: true, hostile: this.rival(link.frame, a) }, this.allies(link.frame));
+    }
     if (own && link.frame?.areaPreview && !link.frame.duel && !link.staged) {
       const stroke = this.hand.draw(a, goal, v.actor.progress, time * 1000);
       if (stroke) {
@@ -424,6 +447,14 @@ export class WorldView {
       warned: this.threats.covers(goal, 1.2),
     });
     if (hoof) this.effects.hoof(root.position, v.actor.body.model.rotation.y, hoof, !!this.map?.winter);
+  }
+  /** Whether he is on the other side of a match. The region only says so of what somebody does. */
+  private rival(frame: Frame | undefined, { id }: Pose) {
+    return frame?.duel?.opponents.includes(id) || undefined;
+  }
+  /** How much he wants to see of what others do. The choice is only there where the area can be tried. */
+  private allies(frame: Frame | undefined) {
+    return frame?.areaPreview ? this.settings.allyFx : undefined;
   }
   private get heavy() {
     return this.context.quality.level === 'low' || this.governor.given > 0 || this.governor.scale < 1;
@@ -484,8 +515,7 @@ export class WorldView {
       }
       frame = { ...frame, events: this.hand.receive(frame.events, this.stamp) };
     }
-    this.effects.setField(frame.areaPreview ? this.settings.allyFx : undefined);
-    this.effects.receive(frame.events, self);
+    this.effects.receive(frame.events, self, this.allies(frame));
     for (const e of frame.events) {
       if (frame.areaPreview && e.type === 'death' && e.amount) {
         // Only a confirmed death can keep a local model past its removal from the target list.
@@ -508,7 +538,7 @@ export class WorldView {
           e.x,
           1,
           e.z,
-          flashColor(e, frame.areaPreview),
+          flashColor(e),
           (e.type === 'parry' ? 2.5 : 0.85) * this.cast.flash,
           0.18,
         );
@@ -811,9 +841,9 @@ export class WorldView {
       }
       v ??= this.make(a, a.id === link.me);
       v.target = a;
-      this.play(v, a === self ? local : a, dt, a === self, link, time);
+      this.play(v, a === self ? local : a, dt, a === self, link, time, input);
     }
-    this.shadows.draw(this.actors.values(), !!frame.areaPreview, this.actors.size);
+    this.shadows.draw(this.actors.values(), !this.map.apart, this.actors.size);
     this.threats.draw(link.actors.values(), frame, p, time - this.stamp / 1000, dt, time, this.settings.patterns);
     this.waiting(link, frame, self, input);
     if (frame.ward && self.calling === 'seal') this.effects.held(frame.ward);
@@ -821,7 +851,7 @@ export class WorldView {
     this.effects.pure = this.pure && !this.calm.matches;
     this.effects.draw(
       dt, p, this.threats.fields, !!this.threats.active.size,
-      this.effects.pure && this.threats.covers(p, this.effects.inked),
+      this.effects.pure && this.threats.covers(p, this.effects.inked), this.calm.matches,
     );
     this.sign(link, p);
     if (link.hero)
@@ -834,6 +864,7 @@ export class WorldView {
         frame.souls,
         link.actors.values(),
       );
+    this.map.arrange(this.camera, this.light);
     this.cpuMs += (performance.now() - begun - this.cpuMs) * 0.08;
     this.meter.startFrame();
     this.map.reflect(p, dt);

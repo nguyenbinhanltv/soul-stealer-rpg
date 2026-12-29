@@ -54,7 +54,7 @@ export function Confirm({
       <div className="world-confirm__price">{children}</div>
       <div className="world-row">
         <Button primary disabled={busy} onClick={onConfirm}>
-          {busy ? 'Đang gửi…' : label}
+          {busy ? t('hub.sending') : label}
         </Button>
         <Button ref={safe} onClick={onCancel}>
           {cancel ?? t('common.back')}

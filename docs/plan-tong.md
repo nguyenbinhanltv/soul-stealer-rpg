@@ -304,7 +304,7 @@ flowchart LR
 | 1c | Chữ và nội dung Thế Giới Mở | XL | 1a, câu 11 |
 | 1d | Thông báo từ server theo mã | XL | 1a |
 | 1e | Chữ vẽ trên Canvas, và test | M | 1b, 1c |
-| 2b | Schema v6, hồ sơ Tháp trên server | L | 2a, sao lưu ngoài máy chủ |
+| 2b | Schema v7, hồ sơ Tháp trên server | L | 2a, sao lưu ngoài máy chủ |
 | 2c | Phiếu kết quả có chữ ký, thưởng theo biên nhận | M | 2b, câu 10 |
 | 2d | Nhập save, xem trước, xung đột, hoàn tác | M | 2b, Hb |
 | 2e | Nhân vật, đồ và tiền hiện ở mọi chế độ | M | 2b, Hf |
@@ -474,7 +474,7 @@ Tay cầm không còn đủ nút cho từng bảng, vì phím chữ thập đang
 - **Sao lưu cơ sở dữ liệu ra ngoài máy chủ phải chạy trước bước 2b.** Từ bước đó, mất dữ liệu là mất cả tiến trình Tháp.
 - Người chơi vẫn vào Tháp được khi không đăng nhập hoặc mất mạng.
 
-**Schema v6, chỉ thêm, không sửa bảng cũ**
+**Schema v7, chỉ thêm, không sửa bảng cũ** (v6 là các bảng tài khoản của bước 2a)
 
 | Bảng mới | Nội dung |
 |---|---|
@@ -496,17 +496,17 @@ Tay cầm không còn đủ nút cho từng bảng, vì phím chữ thập đang
 
 **Luồng nhập save:** đăng nhập → xem trước hai cột "trên máy" và "trên tài khoản" → xác nhận → server ghi trong một giao dịch → lưu ảnh chụp. Lỗi ở bất kỳ bước nào thì save trên máy còn nguyên. Hai thiết bị ghi cùng lúc thì bản đến sau nhận xung đột phiên bản, tải lại rồi gộp theo bảng trên.
 
-**Việc phải đi kèm schema v6:** luật xóa nhân vật sau 30 ngày (`erase.ts`) phải xóa cả các bảng mới, và dữ liệu mẫu của bài thử phục hồi phải xuất lại vì nó đòi đúng danh sách bảng.
+**Việc phải đi kèm schema v7:** luật xóa nhân vật sau 30 ngày (`erase.ts`) phải xóa cả các bảng mới, và dữ liệu mẫu của bài thử phục hồi phải xuất lại vì nó đòi đúng danh sách bảng.
 
 | Bước | Nội dung | File chính | Cỡ |
 |---|---|---|---|
 | 2a | Tách tài khoản khỏi chỗ chơi và mã mời. Giữ cách nối lại phiên mà #245 vừa sửa. Thêm quy trình lấy lại nhân vật khi mất Google | `server/world/{main,accounts,game}.ts`, `WorldEntry.tsx`, `tests/world/gateway.test.ts` | L |
-| 2b | Schema v6, đọc và ghi hồ sơ Tháp | `server/world/store.ts`, `src/engine/profile.ts` | L |
+| 2b | Schema v7, đọc và ghi hồ sơ Tháp | `server/world/store.ts`, `src/engine/profile.ts` | L |
 | 2c | Phiếu kết quả có chữ ký, thưởng theo biên nhận. Sổ đối soát phải biết nguồn `tower/` và `arena/`, nếu không sẽ báo lệch tro | `server/{judge,store}.ts`, `server/world/{store,goods,books}.ts` | M |
 | 2d | Màn hình nhập, xem trước, xung đột, hoàn tác | `src/ui/screens/**`, `src/storage/portable.ts` | M |
 | 2e | Kho đồ, nhân vật và tiền tệ chung hiển thị ở cả hai chế độ | `Title.tsx`, `WorldSheet.tsx` | M |
 
-Rollback: tắt cờ `tower` thì Tháp quay lại đọc save trên máy. Bảng v6 để nguyên, không cần hạ schema.
+Rollback: tắt cờ `tower` thì Tháp quay lại đọc save trên máy. Bảng v7 để nguyên, không cần hạ schema.
 
 ### Phase 3: nền animation và frame data (XL)
 
@@ -1138,15 +1138,15 @@ Chiêu bị ngắt trước khung có tác dụng trả lại nửa hồi chiêu
 | Trận sư R | 3 | 28 | 16 | 2 lớp mặt trống |
 | Trận sư F: gió / sét / đá | 6 / 0 / 0 | 12 / **54** / 18 | 11 / 10 / 10 | – |
 
-- **Địa Chấn tốn quá nhiều dấu đất** vì mỗi răng cưa là hai nét. Hai Võ phu cùng dập là vượt trần. Vẽ cả vòng răng cưa bằng một dấu trong shader thì còn khoảng 5.
-- **Khai Trận hệ sét tốn quá nhiều nét sáng.** Hai người cùng bấm là vượt trần 72. Gộp nét mực và nét sáng thành một nét có viền mực thì còn khoảng 30, và người khác chỉ vẽ một nửa.
+- **Địa Chấn tốn quá nhiều dấu đất** vì mỗi răng cưa là hai nét. Hai Võ phu cùng dập là vượt trần. Vẽ cả vòng răng cưa bằng một dấu trong shader thì còn khoảng 5. Đã có: `marks.teeth`.
+- **Khai Trận hệ sét tốn quá nhiều nét sáng.** Hai người cùng bấm là vượt trần 72. Gộp nét mực và nét sáng thành một nét có viền mực thì còn khoảng 30, và người khác chỉ vẽ một nửa. Đã có: nét `brushed` và `WorldSeals.storm`, 9 tia là 27 nét, của người khác 15.
 - **Lượt vẽ gần chạm trần.** Bốn người ở Quỷ Môn đã đo 75 trên trần 80 ở mức thấp, 110 trên 126 ở mức vừa. Mỗi loại hiệu ứng mới tốn một lượt khi đang dùng. Tường, mặt trống và bóng kiếm tốn hai ở mức vừa và cao vì có ảnh phản chiếu. Phải đo lại bằng `verify:world` trước khi nhận từng chiêu.
 
 **Việc kỹ thuật**
 
-1. **Bộ hiệu ứng cho Thế Giới Mở** hiện thiếu: tường, mặt trống, mảnh vụn, bóng kiếm, đại kiếm, dấu mực, mặt vòng kiếm, sợi sáng của Nhất Thiểm và ba nét mực của phi kiếm. Làm theo thứ tự chiêu cần, không làm hết một lần.
-2. **Lớp mực và màu hệ mới đang nằm sau cờ `WORLD_AREA_PREVIEW`**, mặc định tắt. Phải tách hai thứ này khỏi cờ đó trước bước 4b.
-3. **Mặt trống** cần tham số "chỉ vẽ từ bán kính này trở ra" cho Đại Trận. Bản thử chỉ sửa một dòng shader.
+1. **Bộ hiệu ứng cho Thế Giới Mở** (xong ở 4a-2): `src/render/worldKit.ts` có tường, mặt trống, mảnh vụn, bóng kiếm, đại kiếm, dấu mực, mặt vòng kiếm, sợi sáng của Nhất Thiểm; `worldFlights.ts` có ba nét mực của phi kiếm. Chiêu mới lấy từ đó.
+2. **Lớp mực và màu hệ mới** (xong ở 4a-2) không còn phụ thuộc cờ `WORLD_AREA_PREVIEW`. Bảng màu là `inkFor` trong `worldInk.ts`.
+3. **Mặt trống** (xong ở 4a-2) có tham số `from`: chỉ vẽ từ phần bán kính này trở ra, cho Đại Trận.
 4. **Bộ phát clip** cần tham số "phát từ khung a đến khung b" cho Phi Kiếm và Kiếm Luân. Hiện nó luôn trải toàn clip lên thời gian của chiêu.
 5. **Clip chiêu mới: 10.** Võ phu bảy (`ward`, `ward_hold`, `ward_out`, `quake`, và ba clip `chain_*`), Trận sư ba (`shift`, `grand`, `unseal`). Kiếm Sĩ không cần. Bộ dựng dáng hiện có làm được bản tạm của cả mười mà không phải mở rộng.
 6. **Đăng ký clip** ở `roninMotion.ts` (kiểu, thời gian chuyển, nhóm có thời lượng, nhóm lặp, nhóm thân trên, bảng sải chân cho đi bộ và chạy nhanh), `worldActor.ts` (clip thay thế, clip lặp của người chơi khác, bóng lướt theo lớp), `callings.ts` (tốc độ đi khi ra chiêu) và `contract.json`.
@@ -1238,7 +1238,7 @@ Phần đã dùng chung: nút, ô chọn, đồng hồ đo, phông, màu gốc, 
 
 ### 6.6 Lỗi hình và tiếng có sẵn
 
-Tôi gặp những lỗi này khi dựng thử chiêu. Chúng nằm trong game hiện tại, chưa sửa. Bảy lỗi sửa ở bước 4a-2. Màu đòn của đối thủ sửa ở Va. Cái chuông sửa ở 5f.
+Tôi gặp những lỗi này khi dựng thử chiêu. **Bảy lỗi của bước 4a-2 đã sửa** (nhánh `feat/ground-for-effects`), số dòng trong bảng là của mã trước khi sửa. Màu đòn của đối thủ thuộc bước Va: vệt chém và phi kiếm của họ đã đỏ theo, vì cả game nay dùng chung một bảng màu, phần còn lại vẫn làm ở Va. Cái chuông sửa ở 5f.
 
 | Lỗi | Ở đâu | Cách sửa |
 |---|---|---|
@@ -1363,7 +1363,7 @@ Một bước chỉ xong khi các ô liên quan được đánh dấu và có b�
 ### Phase 2: dữ liệu chung
 
 - [ ] Sao lưu ra ngoài máy chủ đang chạy, và đã thử phục hồi từ bản đó
-- [ ] Nâng cấp v5 lên v6 trên bản sao dữ liệu, số nhân vật và tổng tài sản không đổi
+- [ ] Nâng cấp v6 lên v7 trên bản sao dữ liệu, số nhân vật và tổng tài sản không đổi
 - [ ] Nộp cùng một phiếu kết quả 10 lần chỉ cộng một lần. Phiếu sửa tay bị từ chối
 - [ ] Ngắt mạng ở từng bước nhập save: save trên máy còn nguyên, tài khoản không ở trạng thái nửa vời
 - [ ] Hai thiết bị ghi cùng lúc: không mất kỷ lục, sách hồn hoặc đồ

@@ -30,6 +30,7 @@ import { createSim } from '../game/sim';
 import { recorded,openTape } from '../game/tape';
 import { answerTo } from '../game/wounds';
 import type { ArmsId, BiomeId, EliteTrait, EnemyKind, Exhibit, GameEvent, OfferState, PlayerInput } from '../game/types';
+import { flags } from '../flags';
 import { speak } from '../i18n';
 import { Ladder } from '../net/ladder';
 import { createActorSystems } from '../render/actors';
@@ -42,6 +43,7 @@ import { CameraRig } from '../render/camera';
 import { foxAnchors } from '../render/actors/tails';
 import type { FrameInfo, PlayerAnchors, QualityLevel, RenderContext, SceneSystem } from '../render/contracts';
 import { Environment } from '../render/environment';
+import { GpuMemory } from '../render/gpuMemory';
 import { PassMeter } from '../render/meter';
 import type { PaintStyle } from '../render/painting';
 import { setWarning } from '../render/palette';
@@ -52,7 +54,9 @@ import { Stillness } from '../render/stillness';
 import { createVfxSystems } from '../render/vfx';
 import { createWorldSystems } from '../render/world';
 import { count, rankAt, roman } from '../ui/format';
+import { Way, type Group as PageGroup } from '../ui/hub/way';
 import { readPanels } from '../ui/panels';
+import { towerBook } from '../ui/towerPages';
 import { PLEDGE, type FightSample, type GameCommands, type HudBanner, type HudState, type HudStore, type Screen } from '../ui/store';
 import { readArms, writeArms } from './arms';
 import { enter, judge, readDuels, writeDuels } from './duels';
@@ -120,6 +124,7 @@ export class GameApp implements GameCommands {
   private readonly size = new Vector2();
   private readonly post: PostPipeline;
   readonly meter: PassMeter;
+  readonly memory: GpuMemory;
   private readonly ledger = new Ledger();
   /** The seconds that went to hit-stop. */
   private readonly halts = new Recent<'hitstop'>();
@@ -182,6 +187,10 @@ export class GameApp implements GameCommands {
   private won: { unscathed: boolean } | null = null;
   private training: PracticeStats | null = null;
   private paused = false;
+  /** Through the pages that lie over the title or the pause, with the switch `hub`. */
+  private readonly way = new Way(towerBook);
+  /** They were opened from the fight itself, without the pause. */
+  private straight = false;
   /** Pixels for every one on the screen while a picture is taken. */
   private finer = 1;
   /** The graphics context is gone, and with it everything on the graphics card. */
@@ -241,6 +250,7 @@ export class GameApp implements GameCommands {
     canvas.style.cssText = 'display:block;width:100%;height:100%';
     canvas.setAttribute('aria-hidden', 'true');
     host.appendChild(canvas);
+    this.memory = new GpuMemory(this.renderer.getContext() as WebGL2RenderingContext);
     this.meter = new PassMeter(this.renderer);
     // While developing, the panel stays open when the game is loaded anew.
     this.meter.timing = this.hud.get().debug;
@@ -261,6 +271,10 @@ export class GameApp implements GameCommands {
         this.rig.approach(Math.exp(away * dt));
       },
       onPicture: () => (this.painting ? this.closePicture() : this.openPicture()),
+      onSelect: () => this.openLast(),
+      onGroup: (step) => {
+        if (this.way.trail.length) this.go(() => this.way.turn(step));
+      },
     });
     this.input.bind(this.settings.keys);
     const options = { signal: this.abort.signal };
@@ -271,6 +285,7 @@ export class GameApp implements GameCommands {
         event.preventDefault();
         this.pause();
         this.lost = true;
+        this.memory.onContextLost();
         this.contextGeneration++;
         this.framesEnabled = false;
         cancelAnimationFrame(this.raf);
@@ -328,6 +343,7 @@ export class GameApp implements GameCommands {
       parseMs: Object.fromEntries(performance.getEntriesByType('measure').filter(e => e.name.startsWith('hk.parse.')).map(e => [e.name, e.duration])),
       viewport: [width, height], dpr: this.renderer.getPixelRatio(), quality: this.ctx?.quality,
       profile:this.profiler.report(), diagnostics: this.meter.timing, passes: this.meter.report(), memory: this.renderer.info.memory,
+      gpuMemory: this.memory.report(),
       programs: this.renderer.info.programs?.length,
     };
     const a = document.createElement('a');
@@ -863,6 +879,7 @@ export class GameApp implements GameCommands {
     this.input.release();
     this.input.enabled = true;
     this.verdictLeft = 0;
+    this.go(() => this.way.leave());
     this.hud.set({ screen: 'playing', sandboxOpen: false, practice, schoolResult: undefined, sample: null, banner: null, ladderOpen: false, settingsOpen: false, duel: this.sim.state.duel?.kind ?? null, onTrial: isDaily(this.sim.state.seed), duelTime: 0, verdict: null, entrance: false });
   }
 
@@ -937,6 +954,7 @@ export class GameApp implements GameCommands {
 
   resume(): void {
     if (!this.paused || this.lost || this.painting) return;
+    this.go(() => this.way.leave());
     this.paused = false;
     this.input.enabled = true;
     this.hud.set({ screen: 'playing' });
@@ -962,6 +980,7 @@ export class GameApp implements GameCommands {
     this.ghost=undefined;
     this.env.ghost=undefined;
     this.hud.set({rivalDelta:undefined});
+    this.go(() => this.way.leave());
     this.hud.set({ screen: 'title', sample: null, practice: null, sandboxOpen: false, banner: null, ladderOpen: false, settingsOpen: false, duel: null });
   }
 
@@ -970,11 +989,35 @@ export class GameApp implements GameCommands {
   }
 
   openSettings(): void {
-    this.hud.set({ settingsOpen: true });
+    if (flags.hub) this.go(() => this.way.show('settings'));
+    else this.hud.set({ settingsOpen: true });
   }
 
   closeSettings(): void {
-    this.hud.set({ settingsOpen: false });
+    if (!flags.hub) this.hud.set({ settingsOpen: false });
+    // Whoever came straight from the fight has no pause to go back to.
+    else if (this.straight && this.way.trail.length === 1) this.resume();
+    else this.go(() => this.way.back());
+  }
+
+  enterGroup(group: PageGroup): void {
+    this.go(() => this.way.enter(group));
+  }
+
+  /** From the fight to the page that he had open last, and from there in one step back to the fight. */
+  private openLast(): void {
+    if (!flags.hub) return;
+    this.pause();
+    if (!this.paused) return;
+    this.go(() => this.way.again('character'));
+    this.straight = true;
+  }
+
+  private go(step: () => void): void {
+    step();
+    const { trail } = this.way;
+    if (!trail.length) this.straight = false;
+    this.hud.set({ trail, settingsOpen: trail.length > 0 });
   }
 
   set(patch: Chosen): void {
@@ -1922,6 +1965,7 @@ export class GameApp implements GameCommands {
         triangles: render.triangles,
         geometries: memory.geometries,
         textures: memory.textures,
+        gpuMemory: this.memory.report().total,
         programs: programs?.length ?? 0,
         dpr: Math.round(this.renderer.getPixelRatio() * 100) / 100,
         passes,

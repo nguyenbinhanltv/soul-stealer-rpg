@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { VERSION, unpack, type Frame, type Input, type Intent, type Pose, type Reply } from '../world/protocol';
 import { type Hero } from '../world/build';
 import { decodeFrame } from '../world/wire';
@@ -90,7 +91,13 @@ export class WorldLink {
       if (e.code === 4001 || e.code === 4002) return;
       if (e.code === 4004) {
         this.state('');
-        this.receive({ op: 'blocked', message: 'Phiên trên thiết bị này đã kết thúc.' });
+        this.receive({
+          op: 'blocked',
+          message:
+            e.reason === 'Account moved'
+              ? t('account.gameMoved')
+              : 'Phiên trên thiết bị này đã kết thúc.',
+        });
         return;
       }
       if (e.code === 4003) {

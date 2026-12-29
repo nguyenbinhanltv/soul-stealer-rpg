@@ -626,7 +626,7 @@ const parts = {
     await page.evaluate(() => (window.late = true));
     const coins = p.hero.journey.wallet.coins;
     await panel.locator(ink).click();
-    await panel.locator('.world-sending').waitFor();
+    await panel.locator('.hub-sending').waitFor();
     await panel.locator('.world-confirm').getByRole('button', names('Đang gửi…')).waitFor({ timeout: 1000 });
     assert.equal(await panel.locator(ink + ':enabled').count(), 0, 'Two of the same can be sent');
     assert(await panel.locator('.settings__foot button').isEnabled());
@@ -638,7 +638,7 @@ const parts = {
     await panel.getByRole('button', { name: /^Đặt 333/ }).click();
     await page.evaluate(() => (window.outdated = true));
     await panel.locator(ink).click();
-    await panel.locator('.world-alert').waitFor({ timeout: 4000 });
+    await panel.locator('.hub-refused').waitFor({ timeout: 4000 });
     assert.equal(p.hero.journey.wallet.coins, coins - 40);
     await panel.locator('.world-confirm').waitFor({ state: 'detached', timeout: 1000 });
     assert.equal(await typed.nth(0).inputValue(), '333', 'The price has to be typed again after a refusal');
@@ -669,7 +669,7 @@ const parts = {
     /** What is wrong with where it stands. Runs in the page. */
     const wrong = () => {
       const box = (e) => e.getBoundingClientRect();
-      const asked = document.querySelector('.world-foot .world-confirm'),
+      const asked = document.querySelector('.hub-foot .world-confirm'),
         sheet = document.querySelector('.settings__list');
       if (!asked) return ['no question at the foot'];
       const close = box(document.querySelector('.settings__foot'));
@@ -757,7 +757,7 @@ const parts = {
         await question.getByRole('button', names(safe)).click();
         await question.waitFor({ state: 'detached' });
         // Nothing is left of its place.
-        assert.equal(await panel.locator('.world-foot').isVisible(), false);
+        assert.equal(await panel.locator('.hub-foot').isVisible(), false);
       }
     };
     await t.journal();
@@ -788,7 +788,7 @@ const parts = {
     await question.locator('.button--primary').click();
     await question.getByRole('button', names('Đang gửi…')).waitFor({ timeout: 1000 });
     assert.equal(await question.locator('.button--primary').isEnabled(), false);
-    await panel.locator('.world-sending').waitFor();
+    await panel.locator('.hub-sending').waitFor();
     await page.evaluate(() => window.arrive());
     await until(() => p.hero.ash < ash, 'No lamp was set out');
     await question.waitFor({ state: 'detached', timeout: 2000 });
@@ -806,7 +806,7 @@ const parts = {
     );
     assert.deepEqual(locked, ['Cất kỷ vật', 'Thả đèn · 480 tro']);
     assert(await put.evaluate((e) => e === document.activeElement), 'The pressed button lost the focus');
-    await panel.locator('.world-sending').waitFor();
+    await panel.locator('.hub-sending').waitFor();
     await p.shot('foot-pressed-844');
     await page.evaluate(() => window.arrive());
     await put.waitFor({ state: 'detached', timeout: 3000 });

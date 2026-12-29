@@ -12,6 +12,9 @@ class SharedRendererTests(unittest.TestCase):
                 ('clear', 'field.time < LAST', 'field.time <= LAST'),
                 ('clear', 'this.ground(dt,', 'this.ground(0,'),
                 ('clear', '    const danger = ', '    this.calm = 0;\n    const danger = '),
+                ('arcs', 'low = false', 'low = true'),
+                ('arcs', 'low ? ORDER.stroke : ORDER.arc', 'low ? ORDER.arc : ORDER.stroke'),
+                ('arcs', 'reflect: !low', 'reflect: low'),
                 ('telegraphs', 'aboveEffects = false', 'aboveEffects = true'),
                 ('telegraphs', 'ORDER.glint + 1', 'ORDER.glint + 2')]:
             with self.subTest(name=name, change=before):

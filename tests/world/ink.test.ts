@@ -52,7 +52,7 @@ it('follows live warning tint first, then the blade family', () => {
     expect(inkFor({...swing, hurt:true})).toBe(HOSTILE_COLOR);
     // A blow of one's own that lands on the rival stays cold, and one that lands on oneself does not.
     expect(inkFor({...swing, type:'hit', family:undefined, hurt:true, hostile:true})).toBe(SLASH_COLOR);
-    expect(inkFor({...swing, type:'hit', family:undefined, hurt:true, remote:undefined})).toBe(HOSTILE_COLOR);
+    expect(inkFor({...swing, type:'hit', family:undefined, hurt:true})).toBe(HOSTILE_COLOR);
     expect(inkFor(swing)).toBe(FAMILY_COLORS.slash);
     expect(inkFor({...swing, family:'pierce'})).toBe(FAMILY_COLORS.pierce);
   } finally { setWarning('vermilion'); }

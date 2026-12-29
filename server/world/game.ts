@@ -16,6 +16,7 @@ import { Budget } from './limits';
 import { RegionalLoad } from './load';
 import { seatsFor } from './lanternWars';
 import { Timing, clockMs } from './timing';
+import { lookEvery } from './accounts';
 import type { Account, Crossing, Positions, Receipt, WorldStore } from './store';
 
 function send(ws: WebSocket, msg: Reply) {
@@ -53,8 +54,8 @@ class Client {
   duel = false;
   skipping = false;
   max: number;
-  /** What this swordsman takes along and is not saved yet, and when it was saved last. */
-  private road?: Road;
+  /** What this swordsman takes along and is not saved yet with the session that chose it, and when it was saved last. */
+  private road?: [Road, string?];
   private kept = 0;
   constructor(public account: Account) {
     this.max = resolveHero(account.hero).max;
@@ -72,7 +73,8 @@ class Client {
     return this.account.place.owner;
   }
   seat(): Seat {
-    return { ...this.account, epoch: this.epoch, connected: !!this.ws };
+    const { session: _, ...account } = this.account;
+    return { ...account, epoch: this.epoch, connected: !!this.ws };
   }
   send(msg: Reply) {
     if (this.ws) send(this.ws, msg);
@@ -81,7 +83,9 @@ class Client {
   carry(line: string, now: number) {
     const { journey } = this.account.hero,
       road = journey?.active ? parseRoad(line, now) : undefined;
-    if (road && later(road, journey!.road)) journey!.road = this.road = road;
+    if (!road || !later(road, journey!.road)) return;
+    journey!.road = road;
+    this.road = this.account.session ? [road, this.account.session] : [road];
   }
   unsaved(now: number, last = false) {
     const { road } = this;
@@ -151,6 +155,7 @@ export class WorldGame {
   }
   private lastUpdate = 0;
   private lastPing = 0;
+  private looked = Date.now();
   private lastTick = Date.now();
   private overdueWrite?: number;
   private maintained = 0;
@@ -162,7 +167,7 @@ export class WorldGame {
     private start: OpenRegion = localRegion,
     areaPreview = '',
     /** How many matches the arena holds at once. Without it there is none, and the ring at Băng Hồ is all there is. */
-    private rooms?: { limit: number; start: OpenArena },
+    readonly rooms?: { limit: number; start: OpenArena },
   ) {
     if (!Number.isSafeInteger(limit) || limit <= 0) throw Error('Invalid WORLD_LIMIT');
     if (rooms && (!Number.isSafeInteger(rooms.limit) || rooms.limit <= 0)) throw Error('Invalid WORLD_ARENA_LIMIT');
@@ -370,7 +375,8 @@ export class WorldGame {
     else if (m.op === 'arena') c.send({ op: 'arena', view: m.view });
     else if (m.op === 'home') this.move([c], this.exit(c), m.again);
     else if (m.owner === c.owner && m.request.epoch === c.epoch) {
-      const d = m.request;
+      const d = m.request,
+        by = c.account.session;
       if (m.hall && d.arg.startsWith('hall:')) {
         const epoch = c.epoch,
           read = /^hall:read(?::|$)(.*)$/su.exec(d.arg);
@@ -385,6 +391,7 @@ export class WorldGame {
             live: this.atDock(),
             id: c.id,
             device: c.account.device,
+            by,
             key: d.id,
             cmd: read ? 'read' : d.arg.slice(5),
             look: c.look,
@@ -405,7 +412,7 @@ export class WorldGame {
       }
       if (d.arg === 'shrine' && m.quest && m.guide) {
         this.db
-          .guided(c.id, d.id, d.version, m.quest, m.guide)
+          .guided(c.id, d.id, d.version, m.quest, m.guide, by)
           .then((rows) => rows.forEach((r) => this.apply(r)))
           .catch((e) => this.error(c, e));
         return;
@@ -416,7 +423,7 @@ export class WorldGame {
           return member?.ws && member.where === area && !member.moving && m.atShrine?.includes(id);
         });
         this.db
-          .ringBell(c.id, d.id, d.version, m.quest, guides)
+          .ringBell(c.id, d.id, d.version, m.quest, guides, by)
           .then((rows) => rows.forEach((r) => this.apply(r)))
           .catch((e) => this.error(c, e));
         return;
@@ -428,6 +435,7 @@ export class WorldGame {
           d.arg,
           d.version,
           m.site ? (h) => journeyCommand(h, m.site!, d.arg.slice(5), Date.now()) : mutation(d.arg, m.quest),
+          by,
         )
         .then((r) => this.apply(r))
         .catch((e) => this.error(c, e));
@@ -452,6 +460,7 @@ export class WorldGame {
         cmd: 'read',
         version: 0,
         device: c.account.device,
+        by: c.account.session,
         look: c.look,
         live,
         dock: Object.keys(live),
@@ -467,7 +476,8 @@ export class WorldGame {
     if (e instanceof RuleError) c.note(e.message, true);
     else this.fail(e);
   }
-  revoke(id: string, device?: string) {
+  /** `why` is read by the page. */
+  revoke(id: string, device?: string, why = 'Session ended') {
     const c = this.players.get(id);
     if (!c || (device && c.account.device !== device)) return;
     const ws = c.ws;
@@ -476,7 +486,19 @@ export class WorldGame {
     c.epoch = randomUUID();
     c.before = c.intermediate = undefined;
     this.port(c.where)?.send({ op: 'presence', id, epoch: c.epoch, connected: false });
-    ws?.close(4004, 'Session ended');
+    ws?.close(4004, why);
+  }
+  /** A session can end without this process: by the order of the operator, or because its time was over. Whoever plays on
+   * with one is put out, and what they ordered last is not carried out any more. */
+  private async endSessions() {
+    const playing = [...this.players.values()].filter((c) => c.ws && c.account.session);
+    if (!playing.length) return;
+    const over = new Map((await this.db.over(playing.map((c) => c.account.session!))).map((s) => [s.session, s.moved]));
+    for (const c of playing) {
+      // They may have come back with another one while the database was asked.
+      const moved = over.get(c.account.session!);
+      if (c.ws && moved !== undefined) this.revoke(c.id, undefined, moved ? 'Account moved' : undefined);
+    }
   }
   /** `arena` asks for the arena instead of the world. Somebody new goes straight there and is in no region at all. */
   join(ws: WebSocket, account: Account, take: boolean, resume: string, arena = false) {
@@ -508,6 +530,7 @@ export class WorldGame {
     c.ws = ws;
     c.account.device = account.device;
     c.account.expires = account.expires;
+    c.account.session = account.session;
     if (account.hero.linked && !c.account.hero.linked) {
       c.account.hero.linked = true;
       this.port(c.where)?.send({ op: 'update', id, hero: c.account.hero });
@@ -799,7 +822,8 @@ export class WorldGame {
       committed = true;
       source.send({ op: 'release', ticket, committed });
       for (const c of party) {
-        c.account = { ...accounts.find((a) => a.id === c.id)!, device: c.account.device, expires: c.account.expires };
+        const { device, expires, session } = c.account;
+        c.account = { ...accounts.find((a) => a.id === c.id)!, device, expires, session };
         c.goal = to === 'lake' ? 'shrine' : 'boss';
         c.welcome();
         c.note('Đã sang ' + marks(to).dock.label);
@@ -848,11 +872,15 @@ export class WorldGame {
         })
         .catch(this.fail);
     }
+    if (!this.quitting && !this.paused && now - this.looked >= lookEvery * 1000) {
+      this.looked = now;
+      this.endSessions().catch(this.fail);
+    }
     for (const [id, c] of this.players) {
       if (c.ws && c.account.expires && now >= c.account.expires) this.revoke(id);
       const leaving = !c.ws && c.gone && now - c.gone >= 30000 && !c.moving,
         road = c.unsaved(now, !!leaving);
-      if (road) this.db.keepRoad(id, road).catch(this.fail);
+      if (road) this.db.keepRoad(id, ...road).catch(this.fail);
       if (!c.ws) {
         if (leaving) {
           const place = c.account.place;
@@ -894,7 +922,7 @@ export class WorldGame {
     for (const port of ports) port.dispose();
     for (const [id, c] of this.players) {
       const road = c.unsaved(0, true);
-      if (road) this.db.keepRoad(id, road).catch(this.fail);
+      if (road) this.db.keepRoad(id, ...road).catch(this.fail);
     }
     await this.db.close();
     const lost = flushed.find((r) => r.status === 'rejected');
