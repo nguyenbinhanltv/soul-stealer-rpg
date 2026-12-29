@@ -27,7 +27,7 @@ import { shapeOf } from './actors/enemyView';
 import { FigureMotion, kitOf, type Kit } from './actors/figureMotion';
 import { Sway } from './actors/sway';
 import { GATE_RIMS } from './actors/gate';
-import { manners, type State } from './actors/manners';
+import { manners, tower, type State } from './actors/manners';
 import { Motion } from './actors/motion';
 import { HAT, Outfit } from './actors/outfit';
 import { RONIN_RIMS } from './actors/player';
@@ -123,11 +123,13 @@ export class WorldCast {
     return [...own.filter((clip) => !lent(clip)), ...this.assets.clips('ronin').filter(lent)];
   }
 
-  /** True once after the ronin's last clips have come. Whoever was drawn without them has to be made again. */
+  /** True once after the ronin's last clips have come. Whoever is drawn as he is without them has to learn them. */
   learned() {
     if (this.bears || !this.assets.has('bearing')) return false;
     this.bears = true;
-    this.patterns.delete('ronin');
+    // His body is the same as before.
+    const pattern = this.patterns.get('ronin');
+    if (pattern) pattern.clips = this.moving('ronin', pattern.shape.bones().model);
     this.kits.delete('ronin');
     return true;
   }
@@ -267,7 +269,7 @@ export class WorldActor {
   /** Or all of him in one clip. */
   private readonly motion?: Motion;
   /** What he does between his moves, if that is to be seen. */
-  private readonly bearing?: Bearing;
+  private bearing?: Bearing;
   /** His greeting begins with its clip, and neither that nor his fall is stretched until he does something else. */
   private readonly ownPace: boolean;
   private last = '';
@@ -350,7 +352,7 @@ export class WorldActor {
     this.body.model.rotation.y = a.face;
     this.hp = a.hp;
     this.ownPace = !!figure && cast.ownClips;
-    if (cast.ownClips && (figure || model === 'ronin')) this.bearing = new Bearing({ turns: cast.clips(figure ?? 'ronin').some(({ name }) => name === 'turn_l'), sprints: true });
+    this.bearing = this.manner();
     if (figure) this.sway = new Sway(this.body);
     if (cast.footwork && (figure || model === 'ronin')) this.figure = new FigureMotion(this.body, cast.kit(figure ?? 'ronin'), true);
     else if (own) this.figure = new RoninMotion(this.body, cast.clips(figure ?? 'ronin'), cast.moving(figure ?? 'ronin', this.body.model));
@@ -368,6 +370,22 @@ export class WorldActor {
       if (ghosts) cast.scene.add(ghosts.group);
       this.local = { shade, outfit, ghosts };
     }
+  }
+
+  private manner() {
+    const { cast, model } = this;
+    if (!cast.ownClips || (model !== 'ronin' && !isFigure(model))) return;
+    return new Bearing({ turns: cast.clips(model).some(({ name }) => name === 'turn_l'), sprints: true });
+  }
+
+  /** Takes up the clips that came after him, see `WorldCast.learned`. His body and all that hangs on it stay as they are. */
+  learn() {
+    const { cast, figure, model, motion } = this;
+    if (model !== 'ronin') return;
+    const { clips, shape } = cast.pattern(model);
+    motion?.learn([clips]);
+    figure?.learn(cast.footwork ? cast.kit(model) : kitOf(shape.bones().model, cast.clips(model), tower, clips));
+    this.bearing = this.manner();
   }
 
   pose(

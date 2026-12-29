@@ -885,12 +885,7 @@ export class WorldView {
     }
     this.cast.relics ||= !!link.hero && enabled(link.hero, 'relics');
     if (link.hero && enabled(link.hero, 'falls')) this.fetch('bearing');
-    if (this.cast.learned())
-      for (const [id, v] of this.actors)
-        if (v.actor.model === 'ronin') {
-          this.remove(v);
-          this.actors.delete(id);
-        }
+    if (this.cast.learned()) for (const { actor } of this.actors.values()) actor.learn();
     if (flags.clips) this.foes = [...link.actors.values()].filter((a) => a.hp > 0 && a.kind !== 'ronin' && a.kind !== 'dummy');
     for (const a of link.actors.values()) {
       if (distance(p, a) > 40) continue;

@@ -1,6 +1,7 @@
 /** Everybody in the open world, as a page draws him: its own fighter at once, all others from what the region says of them. */
-import { Bone, Group, Quaternion, Scene, Vector3 } from 'three';
+import { Bone, Group, Quaternion, Scene, Vector3, type AnimationClip } from 'three';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { boneOf } from '../../src/render/actors/clips';
 import { Glide } from '../../src/render/glide';
 import type { Settings } from '../../src/engine/settings';
 import { clipOf, figures, WorldActor, WorldCast } from '../../src/render/worldActor';
@@ -336,9 +337,48 @@ it('teaches the ronin to fall as soon as his last clips have come, whatever else
   expect(known()).toEqual(expect.arrayContaining(['fall', 'get_up', 'stagger']));
   expect(known()).not.toContain('stance');
   expect(clipOf({ calling: 'sword', anim: 'fall' }, (clip) => known().includes(clip))).toBe('fall');
-  const { actor, root } = placed(cast, 'sword');
-  actor.pose(poseOf('sword', { anim: 'fall', until: 32 }), 1 / 60, 0, 0, 0, 0, 4);
-  for (let tick = 1; tick <= 32; tick++) actor.pose(poseOf('sword', { anim: 'fall', until: 32 }), 1 / 60, tick, 0, 0, 0, 4);
-  root.updateMatrixWorld(true);
-  expect(actor.body.part('hips').getWorldPosition(new Vector3()).y).toBeLessThan(0.45);
+});
+
+it('lets whoever is there already learn them, in the body he has', () => {
+  for (const footwork of [true, false])
+    for (const own of [true, false]) {
+      let come = false,
+        gone = 0;
+      const cast = castOf(footwork, { ...assets, has: (name) => assets.has(name) && (come || name !== 'bearing') });
+      const { actor, root } = placed(cast, 'sword', own),
+        { geometry, material } = actor.body.mesh,
+        label = `footwork ${footwork}, own ${own}`;
+      geometry.addEventListener('dispose', () => gone++);
+      const lies = (from: number) => {
+        for (let tick = from; tick < from + 20; tick++) actor.pose(poseOf('sword'), 1 / 60, tick, 0, 0, 0, 4);
+        for (let tick = from + 20; tick <= from + 52; tick++) actor.pose(poseOf('sword', { anim: 'fall', until: from + 52 }), 1 / 60, tick, 0, 0, 0, 4);
+        root.updateMatrixWorld(true);
+        return actor.body.part('hips').getWorldPosition(new Vector3()).y < 0.45;
+      };
+      expect(lies(0), label).toBe(false);
+      come = true;
+      cast.learned();
+      actor.learn();
+      expect(lies(100), label).toBe(true);
+      expect(actor.body.mesh.geometry).toBe(geometry);
+      expect(actor.body.mesh.material).toBe(material);
+      // Whoever comes later is drawn with the same body, and it leaves with the page.
+      expect(placed(cast, 'sword').actor.body.mesh.geometry).toBe(geometry);
+      expect(gone).toBe(0);
+      actor.dispose();
+      cast.dispose();
+      expect(gone, label).toBe(1);
+    }
+});
+it('has clips to learn that move only what was moved before, or a joint would stay where they left it', () => {
+  const known = castOf(true, { ...assets, has: (name) => assets.has(name) && name !== 'bearing' });
+  const bonesOf = (clips: readonly AnimationClip[]) => new Set(clips.flatMap(({ tracks }) => tracks.map(boneOf)));
+  for (const all of [castOf(true, assets), castOf(true, assets, true)]) {
+    const before = bonesOf(known.pattern('ronin').clips);
+    expect([...bonesOf(all.pattern('ronin').clips)].filter((bone) => !before.has(bone))).toEqual([]);
+    all.kit('ronin').layers.forEach((layer, i) => {
+      const had = bonesOf(known.kit('ronin').layers[i]);
+      expect([...bonesOf(layer)].filter((bone) => !had.has(bone))).toEqual([]);
+    });
+  }
 });
