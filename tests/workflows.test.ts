@@ -8,12 +8,15 @@ const checks = globSync('scripts/ue5/native/*.check.mjs').map(slashes);
 /** Those that start a program native.py has compiled. */
 const compiled = checks.filter((file) => readFileSync(file, 'utf8').includes('HK_NATIVE_DIR'));
 
+/** What a player reads in the sandbox. The compiled programs say nothing, so none of it is held against them, and a text
+ * that changes does not have to compile them on three systems. */
+const words = 'src/i18n/';
 /** These files and every one they import. */
 function reach(from: string[]): Set<string> {
   const seen = new Set<string>();
   for (const next = [...from]; next.length; ) {
     const file = next.pop()!;
-    if (seen.has(file)) continue;
+    if (seen.has(file) || file.startsWith(words)) continue;
     seen.add(file);
     if (!/\.(ts|mjs)$/.test(file)) continue;
     const code = readFileSync(file, 'utf8').replace(/^import type .*$/gm, '');
