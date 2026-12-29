@@ -8,10 +8,6 @@
   justify-items: center;
   background: rgb(var(--ink) / 0.9);
 }
-/* The pause under a page that he left straight for the fight. */
-.paused--unseen {
-  visibility: hidden;
-}
 .settings__sheet {
   display: grid;
   grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
@@ -150,6 +146,13 @@
   line-height: 1.4;
   margin-block: var(--space-3);
 }
+.practice-result__line {
+  display: block;
+}
+.sandbox__code {
+  width: 100%;
+  user-select: text;
+}
 .sandbox .settings__line {
   padding-block: var(--space-4);
   row-gap: var(--space-2);
@@ -189,6 +192,8 @@
   background: #12202bef;
   color: #fff0cc;
 }
+.replay-bar__marks { width: 100%; }
+.replay-bar__list { max-height: 28vh; overflow-y: auto; }
 .replay-bar input { flex: 1; min-width: 35%; accent-color: #e49c57; }
 .replay-bar .button { font-size: var(--type-4); padding: .3rem; min-width: auto; }
 

@@ -16,6 +16,21 @@ export default area({
   giant: 'Ten thousand bones',
   fox: 'Nine-tailed fox',
 
+  // The same as a name among others in a list
+  huskName: 'Drowned Husk',
+  wispName: 'Lantern Wisp',
+  kasaName: 'Paper Umbrella',
+  bruteName: 'Stone Brute',
+  gateName: 'Ghost Gate',
+  toadName: 'Moon Toad',
+  spiderName: 'Silk Spider',
+  madaName: 'Water Ghost',
+  wardenName: 'Lantern Warden',
+  rivalName: 'Inner Demon',
+  dragonName: 'Flood Dragon',
+  giantName: 'Ten Thousand Bones',
+  foxName: 'Nine-Tailed Fox',
+
   // What he has to do about a lord
   wardenGoal: 'Defeat the warden',
   rivalGoal: 'Defeat your reflection',

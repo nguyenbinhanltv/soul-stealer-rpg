@@ -1,9 +1,10 @@
 import { act, createElement as h } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULTS, flags } from '../src/flags';
-import { ARMS, BIOME_NAMES, BLADES, DAILY, FORMATIONS, INTENT, MYRIAD, RANKS, RECORD, WHEEL } from '../src/game/config';
+import { ARMS, BIOME_NAMES, BLADES, BLESSINGS, BONDS, DAILY, FORMATIONS, INTENT, MYRIAD, RANKS, RECORD, WHEEL } from '../src/game/config';
 import { enter, languageOf, load, ready, speak, subscribe, t } from '../src/i18n';
-import fetchedEnglish from '../src/i18n/en';
+import fetchedEnglish, { underHub } from '../src/i18n/en';
+import hubLines from '../src/i18n/en/hubLines';
 import englishCarried from '../src/i18n/en/carried';
 import { browserLanguage, LANGUAGES } from '../src/i18n/language';
 import { type Area, tell } from '../src/i18n/phrase';
@@ -92,6 +93,29 @@ describe('the dictionaries', () => {
       expect(en.arms[`${id}Meaning`]).toBe(meaning);
       expect(en.arms[id]).toBe(gives + (takes ? `. ${takes}` : ''));
     }
+  });
+});
+
+describe('the English of the hub', () => {
+  it('has every line of the other, and is the one that is spoken where the hub is open', async () => {
+    for (const [area, lines] of Object.entries(en)) if (area !== 'carried') expect(Object.keys(underHub[area as keyof typeof underHub])).toEqual(Object.keys(lines));
+    vi.resetModules();
+    Object.assign((await import('../src/flags')).flags, { hub: true });
+    const { load, speakers } = await import('../src/i18n');
+    await load('en');
+    const said = speakers.en;
+    expect([said('short.brute'), said('short.gale'), said('run.toggleAuto'), said('run.parry')]).toEqual(['Stone brute', 'Phong Bộ (Wind step)', 'auto attack on or off', 'parry']);
+    expect(said('record.opened', { arms: 'Song Kiếm' })).toBe('From now on you may set out with Song Kiếm. Choose in the lobby.');
+  });
+  it('shows no word of the rules, and no title where there is a lobby', () => {
+    for (const [area, lines] of Object.entries(hubLines))
+      for (const [key, line] of Object.entries(lines)) {
+        const where = `${area}.${key}`;
+        expect(line, where).toMatch(/^\S(.*\S)?$/);
+        expect(line, where).not.toMatch(/[a-z][A-Z]| {2}|\btitle\b/);
+      }
+    // As the rules name them, for whoever reads the names.
+    for (const [id, { name, meaning }] of [...Object.entries(BLESSINGS), ...Object.entries(BONDS)]) expect(hubLines.short[id as keyof typeof hubLines.short]).toBe(`${name} (${meaning})`);
   });
 });
 

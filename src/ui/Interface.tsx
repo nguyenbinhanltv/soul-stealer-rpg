@@ -73,7 +73,8 @@ export function Interface({ game, direct, joinWorld }: { game: PlayableGame | nu
           <PerfPanel game={game} active={playing || screen === 'title'} />
           <Fading when={screen === 'title'}>{(open) => <Title {...menu} direct={direct} joinWorld={joinWorld} game={game} open={open} />}</Fading>
           <Fading when={screen === 'record'}>{(open) => <Record {...menu} game={game} open={open} />}</Fading>
-          <Fading when={screen === 'paused'}>{(open) => <Paused {...menu} game={game} open={open} />}</Fading>
+          {/* With the pages in their frame the pause is one of them. */}
+          <Fading when={screen === 'paused' && !flags.hub}>{(open) => <Paused {...menu} game={game} open={open} />}</Fading>
           <Fading when={screen === 'picture'}>{(open) => <Picture {...menu} game={game} open={open} />}</Fading>
           <Fading when={screen === 'dead'}>{(open) => <Fallen {...menu} game={game} open={open} />}</Fading>
           <Fading when={screen === 'verdict'}>{(open) => <Verdict {...menu} game={game} open={open} />}</Fading>

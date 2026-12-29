@@ -1,11 +1,10 @@
 import type { GameEvent } from '../game/types';
 
 export const MANUAL = 'hon-kiem.manual.v1';
-export const paths = [
-  ['Mirror', 'Parry', 12], ['Stream','Perfect dodge',8], ['Fan','Switch formation',15], ['Jade','Flawless boss',1]
-] as const;
+/** How often each of the four has to be shown: parries, perfect dodges, changes of formation, a lord felled without a scratch. */
+export const paths = [12, 8, 15, 1] as const;
 export function validPages(v:unknown): v is number[] {
-  return Array.isArray(v) && v.length===4 && v.every((n,i)=>Number.isInteger(n)&&n>=0&&n<=paths[i][2]);
+  return Array.isArray(v) && v.length===4 && v.every((n,i)=>Number.isInteger(n)&&n>=0&&n<=paths[i]);
 }
 export function pages() {
   try {
@@ -30,8 +29,8 @@ export class Lesson {
   }
   apply(progress:number[]) {
     for(let i=0;i<4;i++) {
-      if (i===3 && progress.slice(0,3).some((n,j)=>n<paths[j][2])) break;
-      progress[i]=Math.min(paths[i][2],progress[i]+this.counts[i]);
+      if (i===3 && progress.slice(0,3).some((n,j)=>n<paths[j])) break;
+      progress[i]=Math.min(paths[i],progress[i]+this.counts[i]);
     }
     return progress;
   }

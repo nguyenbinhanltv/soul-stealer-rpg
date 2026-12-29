@@ -146,14 +146,24 @@ try {
   await guest.page.goto(f.origin + '/');
   await guest.page.locator('.lobby__standing').waitFor();
   await guest.page.locator('.lobby__groups').getByRole('button', { name: 'Ghi chép' }).click();
-  await guest.page.getByRole('button', { name: 'New offline run' }).click();
+  await guest.page.locator('.page-tabs').getByRole('button', { name: 'Lượt chơi' }).click();
+  await guest.page.getByRole('button', { name: 'Lượt ngoại tuyến mới' }).click();
   await guest.page.locator('.hud .vitals').waitFor();
   await guest.page.locator('.lobby').waitFor({ state: 'detached' });
   await guest.page.keyboard.press('Escape');
-  await guest.page.getByRole('button', { name: 'Back to title' }).click();
+  await guest.page.locator('.page-ways').getByRole('button', { name: /^Về sảnh/ }).click();
   await guest.page.locator('.lobby:not([inert])').waitFor();
   assert.equal(await guest.mode('Tháp Vô Hạn').getAttribute('aria-pressed'), 'true', 'The tower was played last');
-  await guest.mode('Thế Giới Mở').click();
+
+  // --- From the pause of the tower to another mode -----------------------------------------------------------------
+  await guest.primary.click();
+  await guest.page.locator('.lobby').waitFor({ state: 'detached' });
+  await guest.page.keyboard.press('Escape');
+  await guest.page.locator('.page-ways').getByRole('button', { name: /^Thế Giới Mở/ }).waitFor();
+  await guest.shot('pause');
+  await guest.page.locator('.page-ways').getByRole('button', { name: /^Thế Giới Mở/ }).click();
+  await guest.page.locator('.lobby:not([inert])').waitFor();
+  assert.equal(await guest.mode('Thế Giới Mở').getAttribute('aria-pressed'), 'true', 'The lobby does not open on the mode he asked for');
 
   // --- The server goes away ----------------------------------------------------------------------------------------
   await guest.page.route('**/world/session', (route) => route.abort('internetdisconnected'));
@@ -209,10 +219,25 @@ try {
   const back = await visit({ session: people.own, kept: { 'hk-world-mode': 'arena' } });
   await back.page.locator('.lobby__mode[aria-pressed=true]', { hasText: 'Võ Đài' }).waitFor();
   assert.match(await back.focused(), /button--primary/);
+
+  // --- And into it from the pause of the tower, which only leads where the server has one ----------------------------
+  const pauseInTower = async (seen) => {
+    await seen.mode('Tháp Vô Hạn').click();
+    await seen.primary.click();
+    await seen.page.locator('.lobby').waitFor({ state: 'detached' });
+    await seen.page.keyboard.press('Escape');
+    await seen.page.locator('.page-ways').getByRole('button', { name: /^Thế Giới Mở/ }).waitFor();
+    return seen.page.locator('.page-ways').getByRole('button', { name: /^Võ Đài/ });
+  };
+  await (await pauseInTower(back)).click();
+  await back.page.locator('.lobby:not([inert])').waitFor();
+  assert.equal(await back.mode('Võ Đài').getAttribute('aria-pressed'), 'true', 'The lobby does not open on the arena');
+  assert.deepEqual(back.errors, []);
   await back.context.close();
   const without = await visit({ session: { ...people.own, arena: undefined }, kept: { 'hk-world-mode': 'arena' } });
   await without.page.getByText('Huyền Sương', { exact: true }).first().waitFor();
   assert.equal(await without.mode('Võ Đài').count(), 0, 'An arena that this server does not have');
+  assert.equal(await (await pauseInTower(without)).count(), 0, 'The pause leads to an arena that this server does not have');
   await without.context.close();
 } catch (e) {
   await last?.shot('stopped').catch(() => {});

@@ -16,7 +16,8 @@ export type Told = string | ((t: Say) => string);
 export type Notice = Omit<HudBanner, 'id'>;
 
 export const inWords = (t: Say, told: Told): string => (typeof told === 'string' ? told : told(t));
-const line =
+/** A line of the dictionary that has nothing to fill in. */
+export const line =
   (key: PlainKey): Told =>
   (t) =>
     t(key);

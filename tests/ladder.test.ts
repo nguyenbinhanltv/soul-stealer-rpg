@@ -12,7 +12,7 @@ import { isDaily } from '../src/game/daily';
 import { outcomeOf } from '../src/game/replay';
 import { createSim } from '../src/game/sim';
 import { recorded } from '../src/game/tape';
-import { Ladder } from '../src/net/ladder';
+import { Ladder, type Receipts } from '../src/net/ladder';
 import { HudStore } from '../src/ui/store';
 import { IDLE } from './bot';
 
@@ -36,15 +36,16 @@ class Drawer {
 }
 
 /** `away` is how many requests in a row will find nobody there. */
-const line = { base: '', away: 0, asked: [] as string[] };
+const line = { base: '', away: 0, asked: [] as string[], proofs: [] as unknown[] };
 const own = globalThis.fetch;
 
 beforeEach(() => {
-  Object.assign(line, { base: '', away: 0, asked: [] });
+  Object.assign(line, { base: '', away: 0, asked: [], proofs: [] });
   vi.stubGlobal('setTimeout', (work: () => void, ms = 0, ...rest: unknown[]) => wait(work, ms < A_MINUTE ? ms / HASTE : ms, ...rest));
   vi.stubGlobal('localStorage', new Drawer());
   vi.stubGlobal('fetch', (path: string, options?: RequestInit) => {
     line.asked.push(path);
+    if (path === '/api/scores') line.proofs.push(JSON.parse(String(options?.body)).prove);
     if (line.away > 0) {
       line.away--;
       return Promise.reject(new TypeError('fetch failed'));
@@ -77,9 +78,9 @@ async function openBoard(shelved = rules) {
 }
 
 /** Opens the page. */
-function visit() {
+function visit(receipts?: Receipts) {
   const hud = new HudStore();
-  const ladder = new Ladder(hud);
+  const ladder = new Ladder(hud, true, receipts);
   closing.push(() => ladder.dispose());
   const until = (test: (state: ReturnType<HudStore['get']>) => boolean) => vi.waitFor(() => expect(test(hud.get()), JSON.stringify([hud.get().entry, hud.get().ladder.state, hud.get().own])).toBe(true), { timeout: 20_000, interval: 5 });
   /** Until there is a ticket for the next run. */
@@ -171,6 +172,46 @@ it('says so when the board stays away, and keeps the run for the next visit', as
   expect(result.wave).toBeGreaterThan(0);
   // It is not handed in twice.
   await vi.waitFor(() => expect(localStorage.getItem('hon-kiem.unsent')).toBeNull());
+});
+
+it('asks for a proof as long as somebody wants receipts, and tells them of every run that was counted', async () => {
+  const { clock } = await openBoard();
+  const receipts = { wanted: false, runs: [] as string[], earned: (run: string) => void receipts.runs.push(run) };
+  const first = visit(receipts);
+  await first.ready();
+  play(first.ladder, clock);
+  await first.ladder.sign('Lan');
+  expect([line.proofs, receipts.runs]).toEqual([[undefined], []]);
+
+  receipts.wanted = true;
+  await first.ready();
+  line.away = 1000;
+  play(first.ladder, clock);
+  await first.until(({ entry }) => entry.state === 'refused');
+  expect(receipts.runs).toEqual([]);
+  first.ladder.dispose();
+  // The next page hands it in, and only that one hears of it.
+  Object.assign(line, { away: 0, proofs: [] });
+  visit(receipts);
+  await vi.waitFor(() => expect(receipts.runs).toHaveLength(1), { timeout: 20_000 });
+  expect(line.proofs).toEqual([true]);
+});
+
+it('asks for no proof of a trial of the day, which brings nothing', async () => {
+  const { clock } = await openBoard();
+  const receipts = { wanted: true, runs: [] as string[], earned: (run: string) => void receipts.runs.push(run) };
+  const { hud, ladder, until, ready } = visit(receipts);
+  await ladder.load('day');
+  await until(({ daily }) => daily !== null);
+  play(ladder, clock, ladder.beginDaily()!);
+  await ladder.sign('Lan');
+  expect(hud.get().entry).toMatchObject({ state: 'placed', standing: { day: { place: 1 } } });
+  expect([line.proofs, receipts.runs]).toEqual([[undefined], []]);
+  await ready();
+  play(ladder, clock);
+  await until(({ entry }) => entry.state === 'placed');
+  expect(line.proofs).toEqual([undefined, true]);
+  expect(receipts.runs).toHaveLength(1);
 });
 
 it('lets the game begin without a board, and has a ticket as soon as there is one', async () => {

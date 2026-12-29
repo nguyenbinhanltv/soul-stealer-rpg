@@ -133,18 +133,20 @@ const game: GameCommands = {
   openSettings: () => hud.set({ settingsOpen: true }),
   closeSettings: () => hud.set({ settingsOpen: false }),
   enterGroup: unavailable,
+  openPage: unavailable,
   set: patch => apply({ ...chosen, ...patch }),
   resetSettings: () => apply({}),
   toggleSound: () => game.set({ sound: hud.get().settings.sound === 'off' ? audible : 'off' }),
   toggleAuto: () => send('auto'),
   changeFormation: () => send('formation'),
+  setFormation: unavailable,
   callSwords: () => send('myriad'),
   toggleDebug: () => {
     const debug = !hud.get().debug;
     hud.set({ debug });
     send('debug', debug);
   },
-  openRecord: () => hud.set({ screen: 'record' }),
+  openRecord: (page = hud.get().page) => hud.set({ screen: 'record', page }),
   readPage: page => hud.set({ page, acting: false }),
   perform: unavailable,
   closeRecord: () => hud.set({ screen: 'title' }),

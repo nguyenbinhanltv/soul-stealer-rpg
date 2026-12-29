@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
+import { useHud } from './store';
 
 export const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
 
@@ -27,6 +28,15 @@ export function useLinger<T>(value: T | null, ms: number): { shown: T | null; le
     return () => clearTimeout(timer);
   }, [value, last, ms]);
   return { shown: value ?? last, leaving: value === null && last !== null };
+}
+
+/** Something that is kept in this browser. It is read again whenever the account has been heard of, because that may have
+ * put something else in its place while the screen was open. */
+export function useSaved<T>(read: () => T): [saved: T, set: (saved: T) => void] {
+  const tower = useHud((s) => s.tower);
+  const [last, setLast] = useState(() => ({ saved: read(), tower }));
+  if (last.tower !== tower) setLast({ saved: read(), tower });
+  return [last.saved, (saved) => setLast({ saved, tower })];
 }
 
 /** A value as it was while the screen that shows it was open. It goes on showing that until it has faded out. */

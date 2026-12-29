@@ -72,6 +72,11 @@ spec:
           image: ghcr.io/nguyenbinhanltv/soul-stealer-rpg:IMAGE_TAG-board
           ports:
             - { name: board, containerPort: 8081 }
+          env:
+            # Without it no run is worth anything in the open world: scripts/k3s.sh receipts new
+            - name: RECEIPT_KEY
+              valueFrom:
+                secretKeyRef: { name: soul-stealer-rpg-receipt, key: RECEIPT_KEY, optional: true }
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -256,6 +261,10 @@ spec:
             - name: WORLD_OIDC_SECRET
               valueFrom:
                 secretKeyRef: { name: soul-stealer-rpg-world-google, key: WORLD_OIDC_SECRET, optional: true }
+            # Checks what the board has signed, and cannot sign anything itself.
+            - name: WORLD_RECEIPT_KEYS
+              valueFrom:
+                secretKeyRef: { name: soul-stealer-rpg-world-receipts, key: WORLD_RECEIPT_KEYS, optional: true }
             # Request limits count each visitor on their own. Cloudflare always overwrites this header.
             # The ingress trusts X-Forwarded-For as it arrives, so X-Real-IP is only what a visitor claims.
             - { name: WORLD_ADDRESS_HEADER, value: CF-Connecting-IP }
