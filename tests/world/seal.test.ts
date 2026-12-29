@@ -260,16 +260,25 @@ it('hunts by itself without walking up to them', () => {
   expect(z.settlements.flatMap((s) => Object.values(s.grants)).length).toBeGreaterThanOrEqual(4);
 });
 
-it.each([false, true])('empties camps about as fast as a swordsman, grown: %s', (grown) => {
-  const x = camping('seal', grown);
-  if (process.env.HK_SHOW) writeFileSync(process.env.HK_SHOW + 'seal-camps' + grown, String(x));
+/** Grown or not, and under the rules that come with the four slots or not. */
+const both = [
+  [false, false],
+  [true, false],
+  [false, true],
+  [true, true],
+];
+it.each(both)('empties camps about as fast as a swordsman, grown: %s, four slots: %s', (grown, four) => {
+  const x = camping('seal', grown, four);
+  if (process.env.HK_SHOW) writeFileSync(process.env.HK_SHOW + 'seal-camps' + grown + four, String(x));
   expect(x).toBeGreaterThan(0.9);
   expect(x).toBeLessThan(1.1);
 });
-it.each([false, true])('beats the guardians about as fast as a swordsman, grown: %s', (grown) => {
-  const r = guarding('seal', grown),
+it.each(both)('beats the guardians about as fast as a swordsman, grown: %s, four slots: %s', (grown, four) => {
+  const r = guarding('seal', grown, four),
     label = JSON.stringify(r);
-  if (process.env.HK_SHOW) writeFileSync(process.env.HK_SHOW + 'seal' + grown, label);
+  if (process.env.HK_SHOW) writeFileSync(process.env.HK_SHOW + 'seal' + grown + four, label);
   expect(mean(r.ratios), label).toBeGreaterThan(0.9);
-  expect(mean(r.ratios), label).toBeLessThan(1.1);
+  // With four slots a circle that is not closed yet is lost when she guards or is struck. This player guards every blow, also in
+  // the middle of writing, which costs her eight percent against a guardian. Step 4d gives her the skills that make up for it.
+  expect(mean(r.ratios), label).toBeLessThan(four ? 1.12 : 1.1);
 });

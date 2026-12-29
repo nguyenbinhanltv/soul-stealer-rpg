@@ -4,7 +4,7 @@ import { allClips } from '../../scripts/ronin/clips.mjs';
 import { sealClips } from '../../scripts/transu/clips.mjs';
 import { fistClips } from '../../scripts/vophu/clips.mjs';
 import { clipOf, figures, stretches } from '../../src/render/worldActor';
-import { frameData } from '../../src/world/moves';
+import { downs, frameData } from '../../src/world/moves';
 
 const contract = JSON.parse(readFileSync(new URL('../../scripts/assets/contract.json', import.meta.url), 'utf8'));
 const table = Object.entries(frameData).flatMap(([calling, moves]) =>
@@ -48,6 +48,11 @@ it('keeps every mark inside the clip', () => {
     const last = Math.max(...hits, ...trail, ...sparks, ...sound.map((s) => s.at), shake?.at ?? 0);
     expect(last, name).toBeLessThanOrEqual(lasting(clips[move.clip]));
   }
+});
+
+it('falls, gets up and staggers in clips that last as long as the rules', () => {
+  for (const file of ['bearing', 'vophu', 'transu'])
+    for (const [clip, { total }] of Object.entries(downs)) expect(lasting(contract[file].clips[clip]), file + ' ' + clip).toBe(total);
 });
 
 it('plays a clip in its own time, but for these', () => {

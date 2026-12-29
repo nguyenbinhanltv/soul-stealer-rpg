@@ -7,6 +7,7 @@ import { AEGIS, ARMY, BLADES, BLESSINGS, BONDS, COUNTERS, CRANE, CRESCENT, DIPPE
 import type { BiomeId, BladeArchetype, BlessingId, BondId, FormationId, LordKind, OathId, OmenId } from '../game/types';
 import type { PlainKey, Say } from '../i18n';
 import { rankAt, rankIn, roman } from './format';
+import type { Tidings } from './habits';
 import { ofLord } from './lords';
 import type { HudBanner } from './store';
 
@@ -119,6 +120,8 @@ const RISES = { warden: 'wardenRises', rival: 'rivalRises', dragon: 'dragonRises
 
 /** What may be said again and again. */
 export const notices = {
+  /** Which keys are no longer where they were. */
+  keys: ({ title, line, read }: Tidings): Notice => ({ kind: 'keys', title, sub: line, read }),
   /** `farther`: no run of his has come this far. Otherwise it says the season, and the omen that hangs over it. */
   floor: (floor: number, biome: BiomeId, omen: OmenId | null = null, farther = false): Notice => ({
     kind: 'wave',

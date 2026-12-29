@@ -1,9 +1,11 @@
 /** The current season as numbers: blends palettes over time and feeds the shared shader uniforms. */
 import { Color, MathUtils, Vector2, Vector3, Vector4, type DataTexture, type IUniform } from 'three';
+import { flags } from '../flags';
 import { ICE } from '../game/config';
 import type { BiomeId, OmenId } from '../game/types';
 import { createNoiseTexture } from './noise';
 import { copyPalette, paletteOf, PALETTES, type BiomePalette } from './palette';
+import { SeasonLight } from './season';
 
 /** Height of the pond surface. The dais and slabs the ronin walks on sit at 0. */
 export const WATER_LEVEL = -0.06;
@@ -149,6 +151,8 @@ export class Environment {
   iceLut = false;
   staticShadows = false;
   adaptiveMirror = false;
+  /** The light of the sky and the mist of the season, for the scenery that has them. */
+  readonly season?: SeasonLight;
   /** The wind of autumn: its direction on the ground times its force. Set by whatever draws it. */
   readonly gale = new Vector2();
   private pace = CHANGE;
@@ -157,7 +161,8 @@ export class Environment {
 
   private readonly flashes: Flash[] = Array.from({ length: FLASH_LIGHTS }, () => ({ color: new Color(), strength: 0, life: 1, left: 0 }));
 
-  constructor(biome: BiomeId) {
+  /** `open`: nothing there mirrors the sky, as the map of the Tower does, so that share of its light is counted in. */
+  constructor(biome: BiomeId, open = false, scenery = flags.scenery) {
     this.biome = biome;
     this.previous = biome;
     this.palette = copyPalette(PALETTES[biome]);
@@ -179,6 +184,9 @@ export class Environment {
       uLightPosition: { value: Array.from({ length: LOCAL_LIGHTS }, () => new Vector4(0, -100, 0, 1)) },
       uLightColor: { value: Array.from({ length: LOCAL_LIGHTS }, () => new Color(0, 0, 0)) },
     };
+    if (!scenery) return;
+    this.season = new SeasonLight(biome, open);
+    Object.assign(this.uniforms, this.season.uniforms);
   }
 
   /** Lights the surroundings for a moment. Strength 1 is a lantern, 3 a heavy blow. */
@@ -203,6 +211,7 @@ export class Environment {
     blendPalette(this.before, this.palette, this.palette, 0);
     const next = paletteOf(biome, omen);
     blendPalette(this.after, next, next, 0);
+    this.season?.turn(biome, omen);
     this.previous = this.biome;
     this.biome = biome;
     this.omen = omen;
@@ -238,13 +247,16 @@ export class Environment {
   update(dt: number, pace = 1): void {
     if (this.blend < 1) {
       this.blend = Math.min(1, this.blend + (dt / this.pace.seconds) * (this.queued ? 3 : 1));
-      blendPalette(this.palette, this.before, this.after, MathUtils.smoothstep(this.blend, 0.04, 0.86));
+      const come = MathUtils.smoothstep(this.blend, 0.04, 0.86);
+      blendPalette(this.palette, this.before, this.after, come);
+      this.season?.blend(come);
       if (this.blend === 1 && this.queued) {
         const next = this.queued;
         this.queued = null;
         this.setBiome(...next);
       }
     }
+    this.season?.update();
     const u = this.uniforms;
     this.moveFront(u.uFront.value);
     u.uTime.value += dt * pace;

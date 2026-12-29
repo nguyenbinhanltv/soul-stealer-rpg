@@ -10,6 +10,23 @@
   padding: var(--space-2) var(--space-4);
   width: max-content;
 }
+/* Over the skills, where the last one ends. */
+.world .hub-refusal {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + var(--space-2));
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: max-content;
+  margin: 0;
+  padding: var(--space-1) var(--space-4);
+  font: 500 var(--type-3)/1.4 var(--body);
+  font-variant-numeric: lining-nums tabular-nums;
+  color: var(--text);
+  background: var(--shade);
+  pointer-events: none;
+}
 .world .world-track {
   font: 500 var(--type-3)/1.42 var(--body);
   color: var(--text);
@@ -167,8 +184,22 @@
   .world[data-touch='true'] .hub-team {
     width: 23vw;
   }
+  /* The third column of thumbs begins further to the left. */
+  .world[data-touch='true'][data-keys] .hud:has(.boss) > .notes {
+    left: 54%;
+    max-width: 30vw;
+  }
 }
 @media (--side-tight) {
+  .world .touch .hub-refusal {
+    bottom: 100%;
+    padding-block: 0;
+    font-size: var(--type-2);
+  }
+  .world[data-touch='true'][data-keys] .hud:has(.boss) > .notes {
+    left: 57.5%;
+    max-width: 22vw;
+  }
   .world[data-touch='true'] .hub-goal .world-track {
     font-size: var(--type-1);
   }
@@ -225,6 +256,13 @@
     right: var(--east);
     bottom: calc(var(--south) + 2 * var(--thumb) + 13px);
     max-width: 44vw;
+  }
+  /* Room for the line that says why a skill did nothing. */
+  .world[data-touch='true'][data-keys] .world-actions {
+    bottom: calc(var(--south) + 2 * var(--thumb) + 40px);
+  }
+  .world[data-touch='true'][data-keys] .hud:has(.boss, .hub-team, .hub-alert) .notes {
+    bottom: calc(var(--south) + 2 * var(--thumb) + 95px);
   }
 }
 @media (--upright-tight) {
@@ -515,6 +553,91 @@
 .world .hub-might :is(th, td) {
   border-top: 1px solid var(--rule);
   padding-block: var(--space-2);
+}
+/* Both fighters beside each other. The figures stand next to what they are, so one glance compares them. */
+.world .hub-sides {
+  border-collapse: collapse;
+  width: 100%;
+  table-layout: fixed;
+  font: 500 var(--type-3)/1.35 var(--body);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.world .hub-sides :is(td, th) {
+  padding: var(--space-1) var(--space-4);
+  text-align: center;
+  font-weight: inherit;
+}
+.world .hub-sides :is(td, thead th):first-child {
+  text-align: right;
+}
+.world .hub-sides :is(td, thead th):last-child {
+  text-align: left;
+}
+.world .hub-sides tbody th {
+  color: var(--text-soft);
+}
+/* The head row sets the widths. Two names of a button can stand in the middle. */
+.world .hub-sides thead td {
+  width: 42%;
+}
+.world .hub-sides thead :is(b, small) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.world .hub-sides thead b {
+  font-size: var(--type-4);
+}
+.world .hub-sides thead small {
+  color: var(--text-soft);
+}
+.world .hub-sides thead th:last-child b {
+  color: rgb(var(--danger-text));
+}
+.world .hub-sides tbody tr:first-child > * {
+  border-top: 1px solid var(--rule);
+}
+.world .hub-sides__might tr:first-child {
+  font-size: var(--type-4);
+}
+.world .hub-facing {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--north) + 74px);
+  transform: translateX(-50%);
+  width: min(88vw, 400px);
+  padding: var(--space-5) var(--space-6);
+  background: linear-gradient(90deg, transparent, var(--shade) 16% 84%, transparent);
+}
+/* On a low screen there is room for what is fought with. What it is made of stands on the page. */
+@media (--side) {
+  .world .hub-facing {
+    top: calc(var(--north) + 58px);
+    padding-block: var(--space-2);
+  }
+  .world .hub-facing .hub-sides {
+    font-size: var(--type-2);
+    line-height: 1.2;
+  }
+  .world .hub-facing .hub-sides__might tr:not(:first-child) {
+    display: none;
+  }
+}
+.world .hub-rival {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-7);
+  border-top: 1px solid var(--rule);
+  padding-block: var(--space-4);
+}
+.world .hub-rival small {
+  grid-column: 1/-1;
+  color: var(--text-soft);
+}
+.world .hub-rival .button {
+  justify-self: start;
 }
 .world .hub-might [data-gain='true'] {
   color: rgb(var(--companion));

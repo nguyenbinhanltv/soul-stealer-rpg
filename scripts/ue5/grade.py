@@ -1,10 +1,10 @@
 """Port the ordinary desktop colour pass from render/post.ts to an isolated UE material."""
 import argparse
-import hashlib
 import os
 import re
 import shutil
 
+import render_source
 import sky
 import stage
 
@@ -14,7 +14,7 @@ POST = '7b4dc97f3b909ea6c9af8b30064513b9b37a2aef3b61d863b897cc8ee57c1d15'
 
 def code():
     source = (stage.ROOT / 'src/render/post.ts').read_text(encoding='utf-8')
-    if hashlib.sha256(source.encode()).hexdigest() != POST:
+    if not render_source.matches('post', source, POST):
         raise ValueError('post.ts differs from 09d97f4')
     shader = source.split('const FINAL = /* glsl */ `')[1].split('`')[0]
     curve = shader[shader.index('vec3 filmic('):shader.index('vec3 hush(')]

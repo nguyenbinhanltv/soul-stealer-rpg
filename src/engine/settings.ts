@@ -6,6 +6,7 @@ import type { SoundLevel, OutputProfile } from '../audio/Soundscape';
 import type { QualityLevel } from '../render/contracts';
 import type { WarningColor } from '../render/palette';
 import { browserLanguage, type Language, LANGUAGES } from '../i18n/language';
+import { readBinds, type Binds } from './commands';
 import { readKeys, type KeyChoice } from './keys';
 
 import { readSection, saveSection } from './profile';
@@ -56,13 +57,16 @@ export interface Settings {
   allyFx: Strength;
   largeText: boolean;
   keys: KeyChoice;
+  /** The keys for the commands of `commands.ts`, with the switch `keys`. Missing until he chooses one there: until then they
+   * follow from `keys`, which stays as it is for whoever turns the switch off again. */
+  binds?: Binds;
 }
 
 /** What he has touched. */
 export type Chosen = Readonly<Partial<Settings>>;
 
 /** Everything but the keys is one of a few. */
-export type Field = Exclude<keyof Settings, 'keys'>;
+export type Field = Exclude<keyof Settings, 'keys' | 'binds'>;
 
 /** All that a field may be, in the order in which it is offered. */
 export const ALLOWED: { readonly [K in Field]: readonly Settings[K][] } = {
@@ -114,7 +118,8 @@ const isAllowed = (field: string, value: unknown): boolean => Object.hasOwn(ALLO
 
 function fitting(kept: object): Chosen {
   const chosen: Chosen = Object.fromEntries(Object.entries(kept).filter(([field, value]) => isAllowed(field, value)));
-  return 'keys' in kept ? { ...chosen, keys: readKeys(kept.keys) } : chosen;
+  const binds = 'binds' in kept && readBinds(kept.binds);
+  return { ...chosen, ...('keys' in kept && { keys: readKeys(kept.keys) }), ...(binds && { binds }) };
 }
 
 export function readChosen(): Chosen {

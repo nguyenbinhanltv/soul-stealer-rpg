@@ -1,10 +1,12 @@
 /** Upper right, in the circle that is a map elsewhere: how far he has come towards the next lord, and what is left of this floor. */
 import { useRef } from 'react';
+import { flags } from '../../flags';
 import { DUEL, LEVIN, OMENS, stepOf, WAVES_PER_ZONE } from '../../game/config';
 import type { EnemyKind } from '../../game/types';
 import type { Say } from '../../i18n';
 import { useT } from '../../i18n/useT';
 import { glossOf, pointed, stopwatch } from '../format';
+import { ActionHint } from '../parts/Button';
 import { Dial } from '../parts/Dial';
 import { Icon } from '../parts/icons';
 import { PAGES } from '../screens/pages';
@@ -146,7 +148,7 @@ export function Floor({ game }: { game: GameCommands }) {
   const stance = useHud((s) => (s.practice?.arts ? s.stance : undefined));
   return (
     <>
-      <Dial label={t('fight.progress')} opens={duel ? t('hub.map') : t('fight.floorOf', { floor: wave, season: t(`glossary.${season}`) })} open={() => game.enterGroup('map')}>
+      <Dial label={t('fight.progress')} opens={duel ? t('hub.map') : t('fight.floorOf', { floor: wave, season: t(`glossary.${season}`) })} open={() => game.enterGroup('map')} hint={flags.keys && <ActionHint action="map" />}>
         <span className="tower-ring">
           <Icon name={season} />
           {duel ? <Watch kind={duel} /> : <Climb />}

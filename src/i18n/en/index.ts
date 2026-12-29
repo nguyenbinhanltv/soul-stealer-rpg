@@ -1,6 +1,7 @@
 /** English. Every other dictionary is measured by this one. `carried` is not in it, because the page carries that itself. */
 import { flags } from '../../flags';
 import account from './account';
+import arena from './arena';
 import arms from './arms';
 import board from './board';
 import choices from './choices';
@@ -12,6 +13,7 @@ import gifts from './gifts';
 import glossary from './glossary';
 import hub from './hub';
 import hubLines from './hubLines';
+import hunts from './hunts';
 import journal from './journal';
 import keys from './keys';
 import lobby from './lobby';
@@ -32,6 +34,7 @@ import worldSettings from './worldSettings';
 
 const english = {
   account,
+  arena,
   arms,
   board,
   choices,
@@ -42,6 +45,7 @@ const english = {
   gifts,
   glossary,
   hub,
+  hunts,
   journal,
   keys,
   lobby,

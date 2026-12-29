@@ -4,6 +4,7 @@ import type { Practice, PracticeStats } from '../engine/practice';
 import { useSyncExternalStore } from 'react';
 import type { Span } from '../../server/protocol';
 import type { DuelRecord, Verdict } from '../engine/duels';
+import { TOWER, type Hand } from '../engine/commands';
 import type { PadBrand } from '../engine/gamepad';
 import type { Downfall, Windup } from '../engine/ledger';
 import type { RunRecord } from '../engine/record';
@@ -12,6 +13,7 @@ import type { Leg } from '../engine/course';
 import { BLANK, type SoulRecord } from '../engine/souls';
 import type { ArmsId, Bane, BiomeId, BladeArchetype, BladePhase, BladeTier, BlessingId, BondId, DamageSource, EnemyKind, Exhibit, FormationId, LordKind, OathId, OmenId, VolleyState, WavePhase } from '../game/types';
 import type { BoardView, DailyTrial, Entry, Own } from '../net/ladder';
+import type { MemoryReport } from '../render/gpuMemory';
 import type { PassCosts } from '../render/meter';
 import type { PaintStyle } from '../render/painting';
 import type { Group, Stop } from './hub/way';
@@ -42,13 +44,15 @@ export interface HudGift {
 export interface HudBanner {
   /** Changes with every new banner, so it can key an animation. */
   id: number;
-  kind: 'wave' | 'ordeal' | 'duel' | 'boss' | 'entrance' | 'zone' | 'rank' | 'blade' | 'merge' | 'phase' | 'wheel' | 'still' | 'edge' | 'elite' | 'offer' | 'blessing' | 'bond' | 'oath' | 'temper' | 'omen' | 'formation' | 'point' | 'counter' | 'relic' | 'issen' | 'iaido' | 'turned' | 'ride' | 'crane' | 'toll' | 'grove' | 'ferry' | 'army' | 'ice' | 'wind' | 'last' | 'guard' | 'myriad' | 'beyond';
+  kind: 'wave' | 'ordeal' | 'duel' | 'boss' | 'entrance' | 'zone' | 'rank' | 'blade' | 'merge' | 'phase' | 'wheel' | 'still' | 'edge' | 'elite' | 'offer' | 'blessing' | 'bond' | 'oath' | 'temper' | 'omen' | 'formation' | 'point' | 'counter' | 'relic' | 'issen' | 'iaido' | 'turned' | 'ride' | 'crane' | 'toll' | 'grove' | 'ferry' | 'army' | 'ice' | 'wind' | 'last' | 'guard' | 'myriad' | 'beyond' | 'keys';
   title: Told;
   sub: Told;
   /** What it warns of is there now, or will not last. All else can wait for its turn. */
   when?: 'now' | 'soon';
   /** He never had the time to read it, so it may be told again. */
   missed?(): void;
+  /** He has had the time to read it. */
+  read?(): void;
 }
 
 export interface PerfSample {
@@ -63,7 +67,7 @@ export interface PerfSample {
   geometries: number;
   textures: number;
   /** Bytes that the graphics card is asked to hold. */
-  gpuMemory: number;
+  gpuMemory: MemoryReport;
   programs: number;
   dpr: number;
   passes: PassCosts | null;
@@ -93,6 +97,8 @@ export interface HudState {
   error: Told | null;
   /** The gamepad he plays with, if he does. */
   pad: PadBrand | null;
+  /** Where the keys count now, and which skills they have there. */
+  hand: Hand;
   /** How the last picture was painted, or this one is. */
   paint: PaintStyle;
   hp: number;
@@ -233,6 +239,7 @@ export const INITIAL_HUD: HudState = {
   progress: 0,
   error: null,
   pad: null,
+  hand: TOWER,
   paint: 'ink',
   hp: 1,
   mail: 0,
@@ -307,7 +314,7 @@ export const INITIAL_HUD: HudState = {
   banner: null,
   downfall: null,
   debug: false,
-  perf: { fps: 0, frameMs: 0, scriptMs: 0, calls: 0, triangles: 0, geometries: 0, textures: 0, gpuMemory: 0, programs: 0, dpr: 1, passes: null },
+  perf: { fps: 0, frameMs: 0, scriptMs: 0, calls: 0, triangles: 0, geometries: 0, textures: 0, gpuMemory: { textures: 0, targets: 0, geometry: 0, total: 0, pixels: 0 }, programs: 0, dpr: 1, passes: null },
   fight: null,
   awaits: false,
   rewindReady: false, drill: 0,

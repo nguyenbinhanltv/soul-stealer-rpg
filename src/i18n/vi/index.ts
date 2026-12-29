@@ -1,6 +1,7 @@
 /** Vietnamese. */
 import type english from '../en';
 import account from './account';
+import arena from './arena';
 import arms from './arms';
 import board from './board';
 import choices from './choices';
@@ -11,6 +12,7 @@ import foes from './foes';
 import gifts from './gifts';
 import glossary from './glossary';
 import hub from './hub';
+import hunts from './hunts';
 import journal from './journal';
 import keys from './keys';
 import lobby from './lobby';
@@ -31,6 +33,7 @@ import worldSettings from './worldSettings';
 
 export default {
   account,
+  arena,
   arms,
   board,
   choices,
@@ -41,6 +44,7 @@ export default {
   gifts,
   glossary,
   hub,
+  hunts,
   journal,
   keys,
   lobby,

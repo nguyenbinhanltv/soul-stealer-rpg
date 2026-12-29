@@ -205,7 +205,7 @@ Phần lớn vòng cày **đã có code nhưng đang tắt**. Production chỉ b
 | Tư thế | Dùng khi có chiêu gây choáng, ở bước Vf |
 | Thú, phước, đồ dùng một lần | Không mang vào |
 
-Ba lớp vẫn vào trận với cùng HP gốc như hiện nay, rồi mới nhân với phần nhân vật tự kiếm được. HP gốc giảm từ 300 xuống 200 để đấu được nhiều hiệp: với 300 HP, máy đấu ngang sức trung bình 79–116 giây một trận. Mức 200 chưa được thử, nên phải đo lại cân bằng ba lớp ở bước Vb.
+Ba lớp vẫn vào trận với cùng HP gốc như hiện nay, rồi mới nhân với phần nhân vật tự kiếm được. HP gốc giảm từ 300 xuống 200 để đấu được nhiều hiệp: với 300 HP, máy đấu ngang sức trung bình 79–116 giây một trận. Bước Vb đã đo mức 200: 34–42 giây giữa hai người mới, 101–113 giây giữa hai người giỏi ([bảng](mmorpg/classes.md#cân-bằng-trong-võ-đài)).
 
 | Còn thiếu | Đề xuất | Bước |
 |---|---|---|
@@ -607,7 +607,7 @@ Rollback: mỗi bước một cờ. Tắt cờ Wb thì cảnh giới trở lại
 | Vc | **Hàng chờ, mời bạn, ba hiệp, đấu bóng, lựa chọn Cân bằng** | `server/world/versus.ts`, `tests/world/duels.ts` làm nền cho máy đấu | L |
 | Vd | **Điểm hạng, bảng hạng, chống gian lận, phần thưởng.** Schema v7, chỉ thêm bảng | `server/world/{store,erase,goods}.ts` | L |
 | Ve | **Giao diện:** trang Võ Đài, HUD hai thanh HP, trang kết quả. Xong trước khi mở cho người chơi | `src/ui/**`, `src/styles/hub.css` | L |
-| Vf | **Q, R, F vào Võ Đài** và chỉnh lại cân bằng, sau bước 4b–4d | `src/world/bouts.ts`, `tests/world/bouts*.test.ts` | L |
+| Vf | **Q, R, F vào Võ Đài** và chỉnh lại cân bằng, sau bước 4b–4d. Bước Vb để lại một trên chín ô ngoài 45–55%: Trận sư mới gặp Kiếm Sĩ mới 44%, và Võ phu mới gặp Trận sư mới nằm sát mép 55%. Đọc [điều đã rút ra](mmorpg/classes.md#cân-bằng-trong-võ-đài) trước khi tìm số | `src/world/bouts.ts`, `tests/world/bouts*.test.ts`, `tests/world/arenaBalance.test.ts` | L |
 
 - Trước bước Va, bạn và một người bạn nên đấu thử bản tỉ thí hiện có trên máy thử. Tài liệu chưa có số liệu nào từ trận giữa người thật.
 - Bước Vb giữ bài thử cũ cho hai nhân vật bằng chỉ số, rồi thêm bài thử cho từng mức chênh.
@@ -620,7 +620,7 @@ Rollback: cờ `arena` riêng. Tắt giữa trận thì hủy trận, không ai 
 
 | Bước | Nội dung | Cỡ |
 |---|---|---|
-| 6a | Chạy lại bộ cân bằng PvE và PvP, chỉnh hồi chiêu và sát thương. Gồm cả hai chỗ lệch đã biết: bốn trên chín cặp tỉ thí ngoài 45–55%, và Trận sư giữ cự ly ở tuyến Chuông kém 10,57% tu vi mỗi giờ | M |
+| 6a | Chạy lại bộ cân bằng PvE và PvP, chỉnh hồi chiêu và sát thương. Gồm cả các chỗ lệch đã biết: bốn trên chín cặp ở luật cũ của Băng Hồ và một trên chín ô trong Võ Đài ngoài 45–55%, và Trận sư giữ cự ly ở tuyến Chuông kém 10,57% tu vi mỗi giờ | M |
 | 6b | Thử trên điện thoại thật và với người chơi thật. Gồm cả các mã Thế Giới Mở đang chờ người thật (mục 10) | M |
 | 6c | **Mùa đầu tiên** cho Tháp và Võ Đài cùng ngày, Tầng Kiếp, trang hồ sơ chung, ba việc trong ngày. Thêm cổng Tháp ở Bến Đèn làm lối vào phụ (quyết định 17) | L |
 | 6d | Cập nhật `docs/ARCHITECTURE.md`, `STATUS.md`, `README.md`, và các mục đã đổi luật nêu ở mục 10 | S |
@@ -1023,7 +1023,7 @@ In đậm ở cột đầu là trạng thái còn thiếu ở cả ba lớp. **M
 | Trạng thái | Điều kiện |
 |---|---|
 | Thế chiến đấu | Có địch trong 12 m, hoặc trong 3 giây sau khi đánh |
-| Đi bộ | Cần điều khiển đẩy dưới 50%, hoặc trong phố khi không có địch |
+| Đi bộ | Cần điều khiển đẩy dưới 50%, hoặc đang bị làm chậm dưới 3 m/s. Trong phố vẫn chạy (chốt khi làm 3d): tốc độ ở đó là 6,4 m/s, dáng đi bộ sẽ phải bước nhanh gấp ba. Muốn đi bộ trong phố thì phải hạ tốc độ trước, đó là luật của server và chưa có bước nào làm |
 | Chạy nhanh | Chạy liền 1,5 giây ngoài chiến đấu. **Chỉ đổi dáng, tốc độ vẫn 6,4 m/s**, nên không đụng tới server |
 | Xoay tại chỗ | Đứng yên và đổi hướng trên 60° |
 

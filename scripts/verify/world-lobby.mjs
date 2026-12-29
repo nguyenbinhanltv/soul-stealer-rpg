@@ -68,7 +68,8 @@ try {
   const guest = await visit();
   await guest.page.getByText('Khách', { exact: true }).waitFor();
   assert.deepEqual(guest.files.filter((path) => /World|\/words-/.test(path)), [], 'The open world was loaded for nothing');
-  assert.equal(await guest.mode('Võ Đài').count(), 0, 'An arena that this server does not have');
+  assert.match(await guest.mode('Võ Đài').innerText(), /Cần có nhân vật ở Thế Giới Mở/);
+  assert.equal(await guest.mode('Võ Đài').getAttribute('data-shut'), 'true', 'Open to somebody without a character');
   assert.match(await guest.focused(), /button--primary/);
   await guest.mode('Thế Giới Mở').click();
   assert.deepEqual(guest.files.filter((path) => /World/.test(path)), []);
@@ -111,6 +112,14 @@ try {
   assert.match(await guest.who(), /Mộc Lan\s+Võ phu, /);
   assert.equal(await guest.page.locator('.lobby__link').count(), 0);
   await guest.shot('account');
+
+  // --- Straight into the arena, and back to it the next time -------------------------------------------------------
+  await guest.mode('Võ Đài').click();
+  await guest.shot('arena');
+  await guest.primary.click();
+  await guest.page.getByText('Chưa có ai rảnh. Hãy bật cờ rồi chờ đối thủ.').waitFor();
+  await guest.page.goto(f.origin + '/');
+  await guest.page.locator('.lobby__mode[aria-pressed=true]', { hasText: 'Võ Đài' }).waitFor();
 
   // --- An answer that comes after he has gone into the tower -------------------------------------------------------
   let answered = 0;
@@ -222,6 +231,10 @@ try {
   assert.equal(await back.mode('Võ Đài').getAttribute('aria-pressed'), 'true', 'The lobby does not open on the arena');
   assert.deepEqual(back.errors, []);
   await back.context.close();
+  const without = await visit({ session: { ...people.own, arena: undefined }, kept: { 'hk-world-mode': 'arena' } });
+  await without.page.getByText('Huyền Sương', { exact: true }).first().waitFor();
+  assert.equal(await without.mode('Võ Đài').count(), 0, 'An arena that this server does not have');
+  await without.context.close();
 } catch (e) {
   await last?.shot('stopped').catch(() => {});
   throw e;

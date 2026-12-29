@@ -1,9 +1,13 @@
 import { voiceOf } from '../world/voice';
 import { useState } from 'react';
-import { families, familyName, type Family } from '../world/build';
+import { languageOf } from '../i18n';
+import { written } from '../i18n/phrase';
+import { useT } from '../i18n/useT';
+import { families, familyName, type Family, type Hero } from '../world/build';
 import { standing, trialTime } from '../world/community';
 import { remaining } from '../world/market';
 import { ringCenter, ringRadius, signed } from '../world/versus';
+import { enabled } from '../world/journey';
 import { distance } from '../world/shore';
 import { Button } from './parts/Button';
 import { Choice } from './parts/Choice';
@@ -15,16 +19,43 @@ import { Pager, useDirectory, useHall } from './WorldCommunity';
 import type { AdventureProps } from './WorldAdventure';
 
 const tabs = ['Tỉ thí', 'Chiến bang', 'Kết quả'];
+type Chosen<T> = { value: T; onChange: (value: T) => void };
+export function BladeChoice({ hero, value, onChange }: Chosen<Family> & { hero: Hero }) {
+  const say = voiceOf(hero);
+  return (
+    <Choice<Family>
+      label={say('Họ kiếm')}
+      className="choice--words"
+      options={families.map((family) => ({ value: family, name: say(familyName[family]), content: say(familyName[family]) }))}
+      value={value}
+      onChange={onChange}
+    />
+  );
+}
+/** Everybody's own strength, or the same numbers for both. */
+export function StrengthChoice({ value, onChange }: Chosen<boolean>) {
+  const t = useT('world');
+  return (
+    <Choice
+      label={t('arena.strength')}
+      className="choice--words"
+      options={(['own', 'even'] as const).map((kind) => ({ value: kind, name: t(`arena.${kind}`), content: t(`arena.${kind}`) }))}
+      value={value ? 'even' : 'own'}
+      onChange={(kind) => onChange(kind === 'even')}
+    />
+  );
+}
 export function WorldVersus({ hero: h, self, frame: f, send, track, hall: v, busy, tab: first = '' }: AdventureProps) {
   const d = f.duel,
     q = f.challenge,
     book = h.journey!.record!,
-    blocks = h.journey!.friends?.blocks ?? [],
     chat = useHall(send, !d),
     directory = useDirectory(chat, v?.look.find);
   const [tab, set] = useState(tabs.includes(first) ? first : tabs[0]),
     [family, choose] = useState<Family>('slash'),
+    [even, equal] = useState(false),
     [delay, select] = useState('5');
+  const t = useT('world');
   const here = atDock(f, self) && !f.combat && !f.dead;
   const [asked, ask, sent] = useAsk(f, (id) => [d?.id, d?.rest, v?.war?.id, id === 'cancel' && here], busy);
   // Kept with the result only, to see later whether one way of playing has it harder.
@@ -47,15 +78,10 @@ export function WorldVersus({ hero: h, self, frame: f, send, track, hall: v, bus
     late.length ? 'Chờ ' + late.join(', ') + ' xác nhận' : '',
     q?.away ? q.away + ' người chưa tới Bến Đèn' : '',
   ].filter(Boolean);
-  const blade = (
-    <Choice<Family>
-      label={say('Họ kiếm')}
-      className="choice--words"
-      options={families.map((value) => ({ value, name: say(familyName[value]), content: say(familyName[value]) }))}
-      value={family}
-      onChange={choose}
-    />
-  );
+  const blade = <BladeChoice hero={h} value={family} onChange={choose} />;
+  // The ring is a door into the arena where that is open, and there both can agree on equal strength.
+  const arms = (q?.arena && even ? ':even' : '') + device;
+  const might = (p: { might?: number }) => p.might !== undefined && t('glossary.power') + ' ' + written(languageOf('world'), p.might);
   const order = (label: string, cmd: string) => (
     <Button disabled={busy || !here} onClick={() => war(cmd)}>
       {label}
@@ -130,10 +156,16 @@ export function WorldVersus({ hero: h, self, frame: f, send, track, hall: v, bus
           <p>
             Bờ tây Băng Hồ · Chỉ hai người nhận lời mới bị đánh. Đếm 5 giây trước khi vào trận. Ra ngoài vòng là bỏ cuộc.
           </p>
-          <p>
-            Cùng 300 sinh lực. {say('Chém khi đòn sắp tới để đỡ. Họ kiếm quyết định phi kiếm.')} Trang bị, võ cảnh và sở
-            trường không cộng lực.
-          </p>
+          {q?.arena ? (
+            <p>
+              {t('arena.ring')} {t(even ? 'arena.evenText' : 'arena.ownText')} {enabled(h, 'relics') && t('arena.relicsText')}
+            </p>
+          ) : (
+            <p>
+              Cùng 300 sinh lực. {say('Chém khi đòn sắp tới để đỡ. Họ kiếm quyết định phi kiếm.')} Trang bị, võ cảnh và sở
+              trường không cộng lực.
+            </p>
+          )}
           {!h.linked ? (
             <p className="world-unmet">Liên kết tài khoản trong Nhật ký để đăng ký.</p>
           ) : !at ? (
@@ -145,22 +177,33 @@ export function WorldVersus({ hero: h, self, frame: f, send, track, hall: v, bus
               {blade}
               {q?.from && (
                 <>
-                  <p>{q.from.name} mời giao đấu</p>
+                  {q.arena ? (
+                    <p>
+                      {t(q.from.even ? 'arena.asksEven' : 'arena.asks', { name: q.from.name })}
+                      {!q.from.even && <> · {might(q.from)}</>}
+                    </p>
+                  ) : (
+                    <p>{q.from.name} mời giao đấu</p>
+                  )}
                   <Button primary onClick={() => send('vs:accept:' + family + ':' + q.from!.id + device)}>
                     Nhận lời tỉ thí
                   </Button>
                 </>
               )}
               {q?.out && <p>Chờ {q.out} xác nhận</p>}
-              {q?.flag || q?.out || q?.from ? (
+              {(q?.flag || q?.out || q?.from) && (
                 <Button onClick={() => send('vs:leave')}>{q.flag ? 'Tắt cờ' : 'Hủy lời mời'}</Button>
-              ) : (
+              )}
+              {!(q?.out || q?.from || (q?.flag && !q.arena)) && (
                 <>
-                  <Button onClick={() => send('vs:open:' + family + device)}>Bật cờ · Tìm đối thủ</Button>
+                  {q?.arena && <StrengthChoice value={even} onChange={equal} />}
+                  {!q?.flag && <Button onClick={() => send('vs:open:' + family + arms)}>Bật cờ · Tìm đối thủ</Button>}
                   {q?.peers.map((p) => (
-                    <Button key={p.id} onClick={() => send('vs:invite:' + family + ':' + p.id + device)}>
-                      Thách đấu {p.name}
-                    </Button>
+                    <div key={p.id} className="world-row">
+                      <Button onClick={() => send('vs:invite:' + family + ':' + p.id + arms)}>Thách đấu {p.name}</Button>
+                      {q.arena && <span>{might(p)}</span>}
+                      {p.flag && <span>{t('arena.flying', { kind: t(`arena.${p.flag}`) })}</span>}
+                    </div>
                   ))}
                 </>
               )}
@@ -302,46 +345,59 @@ export function WorldVersus({ hero: h, self, frame: f, send, track, hall: v, bus
           <Button onClick={() => chat('read')}>Cập nhật lịch</Button>
         </>
       )}
-      {tab === 'Kết quả' && (
-        <>
-          {!book.last.length && <p>Chưa có trận nào.</p>}
-          {book.last.map((m) => (
-            <div key={m.id}>
-              <p>
-                {m.summary} · {m.id.slice(0, 8)}
-              </p>
-              {[m.opponent, ...(m.others ?? [])].map((p) => (
-                <div key={p.id}>
-                  <div className="world-row">
-                    <span>{p.name}</span>
-                    {blocks.some((b) => b.id === p.id) ? (
-                      <span className="settings__label">Đã chặn</span>
-                    ) : (
-                      <Button disabled={busy} onClick={() => chat('safe:block:' + p.id)}>
-                        Chặn
-                      </Button>
-                    )}
-                    {asked !== m.id + p.id && <Button onClick={() => ask(m.id + p.id)}>Báo cáo trận</Button>}
-                  </div>
-                  {asked === m.id + p.id && (
-                    <Confirm
-                      label="Xác nhận báo gian lận"
-                      busy={busy}
-                      onConfirm={() => {
-                        sent();
-                        chat('safe:report:' + p.id + ':1:' + m.id.slice(0, 22));
-                      }}
-                      onCancel={() => ask('')}
-                    >
-                      <p>Phiếu về {p.name} kèm mã trận sẽ tới người hỗ trợ. {p.name} không biết ai báo.</p>
-                    </Confirm>
-                  )}
-                </div>
-              ))}
+      {tab === 'Kết quả' && <Results {...{ hero: h, frame: f, chat, busy }} />}
+    </>
+  );
+}
+
+/** The last matches, and whom to block or report over one of them. */
+export function Results({
+  hero,
+  frame,
+  chat,
+  busy,
+}: Pick<AdventureProps, 'hero' | 'frame' | 'busy'> & { chat: (order: string) => void }) {
+  const { last } = hero.journey!.record!,
+    blocks = hero.journey!.friends?.blocks ?? [];
+  const [asked, ask, sent] = useAsk(frame, undefined, busy);
+  return (
+    <>
+      {!last.length && <p>Chưa có trận nào.</p>}
+      {last.map((m) => (
+        <div key={m.id}>
+          <p>
+            {m.summary} · {m.id.slice(0, 8)}
+          </p>
+          {[m.opponent, ...(m.others ?? [])].map((p) => (
+            <div key={p.id}>
+              <div className="world-row">
+                <span>{p.name}</span>
+                {blocks.some((b) => b.id === p.id) ? (
+                  <span className="settings__label">Đã chặn</span>
+                ) : (
+                  <Button disabled={busy} onClick={() => chat('safe:block:' + p.id)}>
+                    Chặn
+                  </Button>
+                )}
+                {asked !== m.id + p.id && <Button onClick={() => ask(m.id + p.id)}>Báo cáo trận</Button>}
+              </div>
+              {asked === m.id + p.id && (
+                <Confirm
+                  label="Xác nhận báo gian lận"
+                  busy={busy}
+                  onConfirm={() => {
+                    sent();
+                    chat('safe:report:' + p.id + ':1:' + m.id.slice(0, 22));
+                  }}
+                  onCancel={() => ask('')}
+                >
+                  <p>Phiếu về {p.name} kèm mã trận sẽ tới người hỗ trợ. {p.name} không biết ai báo.</p>
+                </Confirm>
+              )}
             </div>
           ))}
-        </>
-      )}
+        </div>
+      ))}
     </>
   );
 }

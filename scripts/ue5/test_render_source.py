@@ -3,7 +3,10 @@ from unittest.mock import patch
 
 import coils
 import ink
+import light
 import render_source
+import sky
+import stage
 
 
 class SharedRendererTests(unittest.TestCase):
@@ -36,6 +39,27 @@ class SharedRendererTests(unittest.TestCase):
         original = ink.HASHES['arcs']
         self.assertTrue(render_source.matches('vfx/arcs', source, original))
         self.assertFalse(render_source.matches('vfx/arcs', source + '// drift', original))
+
+    def test_the_scenery_of_the_web_cannot_change_the_light_of_the_pond(self):
+        pins = {name: {pin} for name, pin in {**light.PINS, **sky.HASHES}.items()}
+        pins['world/diorama'] = light.DIORAMA
+        for name, before, after in [
+                ('world/diorama', 'rim: 0.3, detail: 0.75', 'rim: 0.3, detail: 0.7'),
+                ('world/lanterns', '0.9 + 0.07', '0.9 + 0.08'),
+                ('world/lights', 'const REACH = 15', 'const REACH = 16'),
+                ('world/greatBell', 'rim: 0.45', 'rim: 0.5'),
+                ('stylized', 'if (env.season) dress(shader);', 'dress(shader);'),
+                ('environment', 'if (!scenery) return;', ''),
+                ('actors/player', '!bearing && flags.clips &&', '!bearing &&'),
+                ('actors/player', 'M_Hair: 0.6', 'M_Hair: 0.7')]:
+            with self.subTest(name=name):
+                source = (stage.ROOT / 'src/render' / (name + '.ts')).read_text(encoding='utf-8')
+                known = pins[name]
+                changed = source.replace(before, after)
+                self.assertNotEqual(source, changed)
+                self.assertTrue(any(render_source.matches(name, source, pin) for pin in known))
+                self.assertFalse(any(render_source.matches(name, changed, pin) for pin in known))
+                self.assertFalse(any(render_source.matches(name, source + '// drift', pin) for pin in known))
 
     def test_reviewing_another_wrapper_cannot_change_the_pond_fragment(self):
         name = 'vfx/telegraphs'

@@ -5,9 +5,12 @@ import { useT } from '../../i18n/useT';
 export type PadPart = PadButton | 'stick';
 
 const NAMES: Record<PadBrand, Partial<Record<PadButton, string>>> = {
-  xbox: { south: 'A', east: 'B', west: 'X', north: 'Y', l1: 'LB', r1: 'RB', l2: 'LT', r2: 'RT', r3: 'RS', select: 'View', start: 'Menu' },
-  playstation: { south: 'Cross', east: 'Circle', west: 'Square', north: 'Triangle', l1: 'L1', r1: 'R1', l2: 'L2', r2: 'R2', r3: 'R3', select: 'Create', start: 'Options' },
+  xbox: { south: 'A', east: 'B', west: 'X', north: 'Y', l1: 'LB', r1: 'RB', l2: 'LT', r2: 'RT', l3: 'LS', r3: 'RS', select: 'View', start: 'Menu' },
+  playstation: { south: 'Cross', east: 'Circle', west: 'Square', north: 'Triangle', l1: 'L1', r1: 'R1', l2: 'L2', r2: 'R2', l3: 'L3', r3: 'R3', select: 'Create', start: 'Options' },
 };
+
+/** The same as a word in a line. */
+export const padName = (brand: PadBrand, part: PadButton): string => NAMES[brand][part] ?? '';
 
 /** Sony draws shapes instead of letters, here on a 12-unit grid. */
 const SHAPES: Partial<Record<PadPart, string>> = {

@@ -89,7 +89,7 @@ try {
   for (const g of guilds)
     for (const m of g.members)
       await db.query("UPDATE world_character SET hero=jsonb_set(hero,'{journey,friends,guild}',$1) WHERE id=$2", [
-        { id: g.id, name: g.name, rank: m.rank, crest: g.crest },
+        { id: g.id, name: g.name, rank: m.rank, since: m.since, crest: g.crest },
         m.id,
       ]);
   await db.query("UPDATE world_hall SET state=jsonb_set(state,'{guilds}',$1)", [JSON.stringify(guilds)]);

@@ -55,7 +55,8 @@ import { Stillness } from '../render/stillness';
 import { createVfxSystems } from '../render/vfx';
 import { createWorldSystems } from '../render/world';
 import { pointed, secondsLeft } from '../ui/format';
-import { Way, type Group as PageGroup } from '../ui/hub/way';
+import { tidings } from '../ui/habits';
+import { groupAt, Way, type Group as PageGroup } from '../ui/hub/way';
 import { Hints, inWords, line, notices, type Notice } from '../ui/notices';
 import { readPanels } from '../ui/panels';
 import { towerBook, type TowerPage } from '../ui/towerPages';
@@ -64,6 +65,7 @@ import { readArms, writeArms } from './arms';
 import { enter, judge, readDuels, writeDuels } from './duels';
 import { ALWAYS, Feeling, LAST_OF_WAVE, type Feel } from './feel';
 import { InputController } from './input';
+import { keymapOf, TOWER } from './commands';
 import { readLayout } from './keys';
 import { SeasonChoice } from './seasonChoice';
 import { readChosen, settingsOf, SHARE, writeChosen, type Chosen, type Settings } from './settings';
@@ -219,6 +221,8 @@ export class GameApp implements GameCommands {
   private turnsAuto = false;
   /** The same with a formation. Each press turns to the next one, so it can take two ticks to get there. */
   private formsUp: FormationId | null = null;
+  /** What a duel begins with is said before there is anybody on the page to hear it, and only the last word of that is kept. */
+  private tells = false;
   private perfTime = 0;
   private perfFrames = 0;
   /** Milliseconds the page has been at work since the last sample. */
@@ -259,7 +263,10 @@ export class GameApp implements GameCommands {
       onDebug: () => this.toggleDebug(),
       onBiome: (index) => this.setBiome(BIOME_ORDER[index]),
       onSound: () => this.toggleSound(),
-      onDevice: (pad) => this.hud.set({ pad }),
+      onDevice: (pad) => {
+        this.hud.set({ pad });
+        if (pad && this.input.enabled) this.tellKeys();
+      },
       onPadPress: () => this.sound.wake(),
       onPadLost: () => this.pause(),
       onLook: (x, z, away, dt) => {
@@ -273,8 +280,9 @@ export class GameApp implements GameCommands {
       onGroup: (step) => {
         if (this.way.trail.length) this.go(() => this.way.turn(step));
       },
+      onPage: (page) => page !== 'party' && this.openGroup(page === 'book' ? 'arts' : 'map'),
     });
-    this.input.bind(this.settings.keys);
+    this.input.bind(keymapOf(this.settings, TOWER));
     const options = { signal: this.abort.signal };
     canvas.addEventListener(
       'webglcontextlost',
@@ -394,6 +402,8 @@ export class GameApp implements GameCommands {
       this.hud.set({ screen: 'title', progress: 1 });
       this.startFrames();
       if (!this.prepareRuns) return;
+      // Without them he only stands and runs as he always has, so nobody waits for them or hears that they did not come.
+      if (flags.clips) void assets.loadLate(this.abort.signal, undefined, ['bearing']).catch(() => {});
       void this.loadLate(assets, async () => { await Promise.all([actors.loadBosses(), vfx.loadEffects()]); }).catch(error => {
         if (!this.disposed) this.hud.set({ screen:'error', error: String(error) });
       });
@@ -886,6 +896,14 @@ export class GameApp implements GameCommands {
     this.verdictLeft = 0;
     this.putPagesAway();
     this.hud.set({ course: [], screen: 'playing', sandboxOpen: false, practice, schoolResult: undefined, sample: null, banner: null, ladderOpen: false, settingsOpen: false, duel: this.sim.state.duel?.kind ?? null, onTrial: isDaily(this.sim.state.seed), duelTime: 0, verdict: null, entrance: false });
+    this.tells = true;
+  }
+
+  /** Whoever has played before hears which keys are no longer where they were, until he has had the time to read it. */
+  private tellKeys(): void {
+    if (!flags.keys || (!this.hud.get().pad && matchMedia('(pointer: coarse)').matches)) return;
+    const news = tidings(this.hud.get().best !== null);
+    if (news) this.announce(notices.keys(news));
   }
 
   /** With the pages in their frame the pause is one of them. */
@@ -1039,6 +1057,16 @@ export class GameApp implements GameCommands {
     if (this.paused) this.go(() => this.way.again('character'));
   }
 
+  /** Its key goes straight to a group, and a second time back to where he was. */
+  private openGroup(group: PageGroup): void {
+    if (!flags.hub) return;
+    const { trail } = this.way;
+    if (trail.length && groupAt(towerBook, trail) === group) return this.closeSettings();
+    // Without a page there has to be a fight to stop. The lobby hears its keys by itself.
+    if (!trail.length && !this.stop()) return;
+    this.enterGroup(group);
+  }
+
   private go(step: () => void): void {
     step();
     const { trail } = this.way;
@@ -1097,7 +1125,7 @@ export class GameApp implements GameCommands {
       this.tune();
       this.resized = true;
     }
-    if (settings.keys !== before.keys) this.input.bind(settings.keys);
+    if (settings.keys !== before.keys || settings.binds !== before.binds) this.input.bind(keymapOf(settings, TOWER));
     if (settings.autoSlash !== before.autoSlash) this.turnsAuto = this.sim.state.player.autoSlash !== settings.autoSlash;
     this.hud.set({ settings });
   }
@@ -1326,6 +1354,10 @@ export class GameApp implements GameCommands {
 
   private frame(dt: number, drawn = true): void {
     if (!this.ctx) return;
+    if (this.tells) {
+      this.tells = false;
+      this.tellKeys();
+    }
     this.time += dt;
     this.hitstopRest = Math.max(0, this.hitstopRest - dt);
 
@@ -1987,7 +2019,7 @@ export class GameApp implements GameCommands {
         triangles: render.triangles,
         geometries: memory.geometries,
         textures: memory.textures,
-        gpuMemory: this.memory.report().total,
+        gpuMemory: this.memory.report(),
         programs: programs?.length ?? 0,
         dpr: Math.round(this.renderer.getPixelRatio() * 100) / 100,
         passes,
