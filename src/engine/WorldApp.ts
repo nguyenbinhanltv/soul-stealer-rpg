@@ -6,7 +6,7 @@ import type { GateInfo } from '../world/protocol';
 import { WorldLink } from '../net/world';
 import { WorldView } from '../render/worldView';
 import type { LoadedAssets } from '../render/assets';
-import { key, neutral, type Effect, type Pose, type Reply } from '../world/protocol';
+import { heldKeys, key, neutral, slotKeys, type Effect, type Input, type Pose, type Reply } from '../world/protocol';
 import { underWater } from '../world/relics';
 import { distance, pt, type Point } from '../world/shore';
 import { Soundscape } from '../audio/Soundscape';
@@ -20,7 +20,8 @@ import type { Rehearsal } from '../world/rehearsal';
 import { speak } from '../i18n';
 import { flags } from '../flags';
 import { slotsOf } from '../world/skills';
-import { keymapOf, secondOf, TOWER, WORLD } from './commands';
+import type { Slot } from '../slots';
+import { keymapOf, TOWER, WORLD } from './commands';
 import { InputController } from './input';
 import { defaultQuality } from '../render/quality';
 import { hud } from '../ui/store';
@@ -32,6 +33,8 @@ export class WorldApp {
   private frame = 0;
   readonly input: InputController;
   private slashing = false;
+  /** The slots that were down when he was last told of. */
+  private held = 0;
   private now = 0;
   private since = 0;
   private moving = false;
@@ -63,6 +66,7 @@ export class WorldApp {
   private release = () => {
     this.input.release();
     this.slashing = false;
+    this.held = 0;
     this.axes = pt(0, 0);
     this.moving = false;
     this.view?.motion.stopWalking();
@@ -321,8 +325,9 @@ export class WorldApp {
       }
     }
   }
-  private sendControls(x: number, z: number, keys: number, now: number) {
-    const data = { x, z, keys };
+  private sendControls(x: number, z: number, keys: number, now: number, held = 0) {
+    const data: Input = { x, z, keys, ...(held && { held }) };
+    this.held = held;
     const seq = this.link.input(data);
     const self = this.link.actors.get(this.link.me);
     if (seq) this.moving = !!(x || z);
@@ -347,21 +352,26 @@ export class WorldApp {
       this.input.poll(dt);
       if (this.input.enabled) {
         const sample = this.input.sample(),
-          { took } = this.input;
+          { took, holding } = this.input;
         if (took('interact')) this.shortcut('interact');
         else if (took('map')) this.shortcut('map');
         else if (took('party')) this.shortcut('party');
         else if (took('book')) this.shortcut('forge');
         if (this.input.enabled) {
           this.axes = pt(sample.moveX, sample.moveZ);
+          const { slots } = hud.get().hand,
+            bits = (table: Record<Slot, number>, on: (slot: Slot) => boolean) => slots.reduce((sum, slot) => sum | (on(slot) ? table[slot] : 0), 0),
+            // The older version of the protocol knows of no release.
+            held = frame?.rests ? bits(heldKeys, holding) : 0;
           const keys =
             (sample.dash ? key.dash : 0) |
-            (took(secondOf(hud.get().hand)) ? key.cast : 0) |
+            bits(slotKeys, took) |
             (sample.toggleAuto ? key.auto : 0) |
             (sample.slash && !this.slashing ? key.slash : 0);
           this.slashing = sample.slash;
           const edge = frame && !this.rehearsal && onFoot(frame) && this.moving !== !!(this.axes.x || this.axes.z);
-          if (keys || edge || now - this.since >= 48) this.sendControls(this.axes.x, this.axes.z, keys, now);
+          // Letting go of a skill counts as much as the press.
+          if (keys || edge || held !== this.held || now - this.since >= 48) this.sendControls(this.axes.x, this.axes.z, keys, now, held);
         }
       }
     }

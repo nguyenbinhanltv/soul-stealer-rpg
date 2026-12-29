@@ -58,6 +58,8 @@ import {
   type Hero,
 } from '../../src/world/build';
 import { origin, type Point } from '../../src/world/shore';
+import { FORMER, VERSION } from '../../src/world/protocol';
+import type { Slot } from '../../src/slots';
 import type { GateState, Settlement, ZoneState } from '../../src/world/zone';
 
 export type LocationState = Point & {
@@ -66,6 +68,8 @@ export type LocationState = Point & {
   owner: number;
   readyAt: number;
   until?: Partial<Record<'dash' | 'cast' | 'cool' | 'combat', number>>;
+  /** The same for the skills beside the first one, which has `cast`. */
+  rests?: Partial<Record<Slot, number>>;
   auto?: boolean;
 };
 /** The optional third value travels on a ferry ticket only. It is never part of a saved location. */
@@ -294,6 +298,10 @@ export class WorldStore {
   /** Whether the arena is there for this one, or for somebody who has no fighter yet. */
   arena(id = '') {
     return ['realm', 'arena'].every((f) => this.flags.includes(f as Feature)) && (!this.preview.size || this.preview.has(id));
+  }
+  /** Which version of the protocol somebody will be spoken to in who has no fighter yet. The others: `spokenTo`. */
+  get version() {
+    return !this.preview.size && ['realm', 'skills'].every((f) => this.flags.includes(f as Feature)) ? VERSION : FORMER;
   }
   /** What somebody new may be. Empty while there is no choice for everybody. */
   get callings(): readonly Calling[] {

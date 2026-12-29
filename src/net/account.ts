@@ -57,10 +57,15 @@ export type Answer = {
 const any = (limit: number, signal?: AbortSignal) =>
   signal ? AbortSignal.any([signal, AbortSignal.timeout(limit)]) : AbortSignal.timeout(limit);
 
+let spoken = 0;
+/** The version of the protocol in which the server speaks to this fighter, as far as it has been asked. */
+export const versionSpoken = () => spoken;
 export async function readSession(signal?: AbortSignal): Promise<Session> {
   const r = await fetch('/world/session', { signal: any(8000, signal) });
   if (!r.ok) throw Error('Session unavailable');
-  return r.json();
+  const session: Session = await r.json();
+  spoken = session.v;
+  return session;
 }
 export async function askSession(body: object, signal?: AbortSignal): Promise<{ ok: boolean; status: number; data: Answer }> {
   const r = await fetch('/world/session', {

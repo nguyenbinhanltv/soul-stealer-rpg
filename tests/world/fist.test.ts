@@ -294,10 +294,15 @@ it('hunts by itself from arm’s length', () => {
   expect(z.settlements.flatMap((s) => Object.values(s.grants)).length).toBeGreaterThanOrEqual(4);
 });
 
-it.each([false, true])('empties camps and beats the guardians about as fast as a swordsman, grown: %s', (grown) => {
-  const r = against('fist', grown),
+it.each([
+  [false, false],
+  [true, false],
+  [false, true],
+  [true, true],
+])('empties camps and beats the guardians about as fast as a swordsman, grown: %s, four slots: %s', (grown, four) => {
+  const r = against('fist', grown, four),
     label = JSON.stringify(r);
-  if (process.env.HK_SHOW) writeFileSync(process.env.HK_SHOW + 'fist' + grown, label);
+  if (process.env.HK_SHOW) writeFileSync(process.env.HK_SHOW + 'fist' + grown + four, label);
   for (const x of [r.camp, mean(r.ratios)]) {
     expect(x, label).toBeGreaterThan(0.9);
     expect(x, label).toBeLessThan(1.1);

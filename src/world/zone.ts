@@ -5,7 +5,8 @@ import { nearestMark } from './navigation';
 import { breath, wornRelics } from './relics';
 import { applied } from './workshop';
 import { array, callingOf, lunge, moves, rush, stride, stroke, type Calling } from './callings';
-import { combos, frameData, paced, second } from './moves';
+import { combos, frameData, paced } from './moves';
+import { homeOf, pressed, refusal, refusedFor, skillIn, slotsOf, type Skill } from './skills';
 import { enabled, wantsField, type FieldEvent } from './journey';
 import { Grounds, prayer, trigger } from './huntingGrounds';
 import { AEGIS, BLADES, ENEMIES, PARRY, PLAYER, SLASH } from '../game/config';
@@ -55,6 +56,7 @@ import {
   winterCamps,
   type Point,
 } from './shore';
+import type { Slot } from '../slots';
 import { follow, guardAt, perfect } from './timing';
 import { threatened, windup } from './telegraph';
 import { beginMove, endMove, fellTo, fieldHP, type Pattern } from './warden';
@@ -94,6 +96,10 @@ type Missile = Point & {
 };
 /** A circle of Bày Trận, with one or two systems in it. */
 type Ring = Point & {
+  /** Its own number, by which a page knows it wherever it goes. */
+  id: number;
+  radius: number;
+  began: number;
   automatic?: import('./expedition').Stamp;
   reply?: string;
   replyAt?: number;
@@ -104,6 +110,8 @@ type Ring = Point & {
   beat: number;
   next: number;
 };
+/** What an event has to say about the skill it belongs to. Only pages of version 3 are told. */
+type Origin = { skill: string; id: string; began: number; ring?: number; radius?: number };
 type Blow = Pick<Missile, 'automatic' | 'reply' | 'replyAt' | 'power'> & { family?: Family };
 export type Grants = Record<string, Reward>;
 export type GateState = {
@@ -167,6 +175,11 @@ const strikes = (p: Point, angle: number, target: Point, arc: number) =>
 export const eligible = (f: Fighter, e: Point, t: number) => distance(f, e) <= 24 && f.lastActive >= t - sec(15);
 /** From when on he can dash again. */
 export const dashFrom = (p: Fighter) => (p.spare ? p.endDash : Math.max(p.endDash, p.dash));
+/** When the skill in this slot is ready again. */
+const readyAt = (p: Fighter, slot: Slot) => (slot === homeOf(p.calling) ? p.cast : (p.rests[slot] ?? 0));
+/** Ticks until then, of every skill that still rests. */
+export const restsOf = (p: Fighter, t: number): Partial<Record<Slot, number>> =>
+  Object.fromEntries(slotsOf(p.calling).flatMap((slot) => (readyAt(p, slot) > t ? [[slot, readyAt(p, slot) - t]] : [])));
 const freshTry = { hits: 0, since: -1, camp: -1, kills: 0 };
 /** Death, another set and every private fight end the ward, the open window and the camp being timed. */
 export function clearArt(p: Fighter) {
@@ -184,6 +197,7 @@ export function equip(p: Fighter, h: Hero) {
     clearArt(p);
   p.hero = h;
   p.calling = callingOf(h);
+  p.skilled = enabled(h, 'skills');
   p.weapon = current(h).weapon as Weapon;
   if (!applied(h).light) p.lightStep = false;
   const exhausted = p.stats.poise - p.poise;
@@ -228,11 +242,13 @@ export class Zone {
   /** Set only in a match. Ordinary field combat has no sides. */
   opposed?: (viewer: string, actor: string) => boolean;
   private readonly audience = new WeakMap<Effect, string | Map<string, number>>();
+  private readonly origins = new WeakMap<Effect, Origin>();
   readonly settlements: Settlement[] = [];
   spectators = new Map<string, Fighter>();
   readonly stalks: Stalk[] = [];
   readonly flying: Missile[] = [];
   readonly rings: Ring[] = [];
+  private lastRing = 0;
   readonly hits = new Map<Mob, Hit[]>();
   gate = emptyGate();
   deaths = 0;
@@ -493,12 +509,19 @@ export class Zone {
     this.events.push(e);
     return e;
   }
-  effectsFor(p: Fighter, after?: Effect) {
+  /** `slots`, for a page of version 3: the numbers of those it can see. */
+  effectsFor(p: Fighter, after?: Effect, slots?: ReadonlyMap<string, number>) {
     const events: Effect[] = [];
     for (let i = after ? this.events.indexOf(after) + 1 : 0; i < this.events.length; i++) {
-      const e = this.events[i];
-      if (distance(p, e) >= 35) continue;
-      const owner = this.audience.get(e);
+      let e = this.events[i];
+      if (distance(p, e) >= 35 || (e.type === 'broken' && !slots)) continue;
+      const owner = this.audience.get(e),
+        from = slots && this.origins.get(e);
+      if (from) {
+        const { id, ...rest } = from,
+          who = slots.get(id);
+        e = { ...e, ...rest, ...(who !== undefined && { who }) };
+      }
       if (!owner || owner === p.id) events.push(e);
       else if (typeof owner !== 'string' && owner.has(p.id)) events.push({ ...e, amount: owner.get(p.id) });
       else if (e.type !== 'shield') {
@@ -511,6 +534,32 @@ export class Zone {
   private animate(p: Pose, anim: string, duration: number) {
     p.anim = anim;
     p.until = this.t + duration;
+  }
+  /** Says which skill of whom an event belongs to. */
+  private of(p: Pick<Fighter, 'id'>, skill: string, began: number, e: Effect, ring?: Pick<Ring, 'id' | 'radius'>) {
+    this.origins.set(e, { skill, id: p.id, began, ...(ring && { ring: ring.id, radius: ring.radius }) });
+    return e;
+  }
+  private rest(p: Fighter, slot: Slot, until: number) {
+    if (slot === homeOf(p.calling)) p.cast = until;
+    else p.rests[slot] = until;
+  }
+  /** Tells him why his press does nothing, if there is a reason he can see. */
+  private refuse(p: Fighter, skill: Skill, foe: boolean) {
+    if (!p.skilled || p.trip) return;
+    const rest = readyAt(p, skill.slot) - this.t,
+      why = refusal(skill, { rest, foe, circle: this.drawn(p.id).length > 0 });
+    p.refused = why && { slot: skill.slot, why, until: this.t + refusedFor };
+  }
+  /** Something came in between before the skill did anything: nothing is left of it, and half of its rest is given back. */
+  private breakOff(p: Fighter) {
+    const { doing } = p;
+    p.doing = undefined;
+    if (!doing || doing.until <= this.t) return;
+    const { skill, slot, began } = doing;
+    this.rest(p, slot, Math.max(this.t, readyAt(p, slot) - (skillIn(p.calling, slot)?.move.cooldown ?? 0) / 2));
+    this.lift(...this.drawn(p.id).filter((r) => r.began === began));
+    this.of(p, skill, began, this.emit('broken', p));
   }
   private stamp(p: Fighter) {
     return p.trip ? { run: p.trip.run, seconds: Math.floor((this.t - p.trip.start) / HZ) } : undefined;
@@ -683,20 +732,23 @@ export class Zone {
   canChase(p: Fighter) {
     return this.targets(p, moves[p.calling].cast).some(m => m.id === p.artState.target);
   }
-  private cast(p: Fighter) {
-    const own = second[p.calling],
+  private cast(p: Fighter, skill: Skill) {
+    const own = skill.move,
       targets = this.targets(p, moves[p.calling].cast),
       lunges = p.calling === 'fist',
       draws = p.calling === 'seal';
     // A circle may be drawn before anybody comes.
     if (!targets.length && !draws) {
       if (this.areaPreview && !p.trip) p.noTargetUntil = this.t + sec(1.2);
+      this.refuse(p, skill, false);
       return;
     }
     p.noTargetUntil = -1;
+    p.refused = undefined;
     p.truce = 0;
     p.rebated = 0;
-    p.cast = this.t + own.cooldown;
+    this.rest(p, skill.slot, this.t + own.cooldown);
+    if (p.skilled && own.startup) p.doing = { skill: skill.id, slot: skill.slot, began: this.t, until: this.t + own.startup };
     if (draws) this.animate(p, 'inscribe', own.total);
     else if (!lunges) this.animate(p, 'cast', own.total);
     const preset = current(p.hero);
@@ -725,19 +777,19 @@ export class Zone {
       // Everybody has moved already on this tick, but the page sets off at once.
       this.carry(p);
       this.animate(p, 'rush', own.total);
-      this.emit('rush', p, undefined, offset(p, face, speed * rush.travel));
+      this.of(p, skill.id, this.t, this.emit('rush', p, undefined, offset(p, face, speed * rush.travel)));
     }
     if (draws) {
       p.mounted = false;
       if (selected[0]) p.face = toward(p, selected[0]);
-      return this.inscribe(p, selected, reply);
+      return this.inscribe(p, skill, selected, reply);
     }
     if (!lunges) this.onVolley?.(p, selected);
     preset.pair.forEach((family, i) => {
       const m = selected[i];
       const { tier, power } = this.charge(p, family, i);
       if (lunges) {
-        p.palms.push({ at: this.t + own.marks.hits[i], closes: i > 0, family, target: m.id, power, tier, reply, replyAt: p.riposteAt });
+        p.palms.push({ at: this.t + own.marks.hits[i], began: this.t, closes: i > 0, family, target: m.id, power, tier, reply, replyAt: p.riposteAt });
         return;
       }
       this.flying.push({
@@ -751,7 +803,7 @@ export class Zone {
         expires: this.t + sec(1),
         power,
       });
-      this.emit('cast', p, tier, m, family);
+      this.of(p, skill.id, this.t, this.emit('cast', p, tier, m, family));
     });
     this.spent(p);
   }
@@ -766,13 +818,14 @@ export class Zone {
       const i = this.rings.indexOf(r);
       if (i < 0) continue;
       this.rings.splice(i, 1);
-      this.emit('fade', r, undefined, undefined, r.systems[0].family, r.owner).by = 'seal';
+      this.of({ id: r.owner }, 'inscribe', r.began, this.emit('fade', r, undefined, undefined, r.systems[0].family, r.owner), r).by = 'seal';
     }
   }
-  private drawn(id: string) {
+  /** The circles of somebody that are on the ground. */
+  drawn(id: string) {
     return this.rings.filter((r) => r.owner === id);
   }
-  private inscribe(p: Fighter, foes: Mob[], reply: string) {
+  private inscribe(p: Fighter, { id: skill, move }: Skill, foes: Mob[], reply: string) {
     this.lift(...this.drawn(p.id));
     const spot = (m?: Mob) => {
       if (!m) return offset(p, p.face, array.ahead);
@@ -783,9 +836,13 @@ export class Zone {
     const { ward } = p.artState;
     const at = [spot(foes[0]), spot(foes[1] ?? foes[0])],
       apart = foes[1] && foes[1] !== foes[0];
+    const { radius } = array,
+      began = this.t,
+      ids = [0, apart ? 1 : 0].map((i) => ((this.lastRing + i) % 65535) + 1);
+    this.lastRing = ids[1];
     const systems = current(p.hero).pair.map((family, i) => {
       const { tier, power } = this.charge(p, family, i);
-      this.emit('cast', p, tier, at[i], family);
+      this.of(p, skill, began, this.emit('cast', p, tier, at[i], family), { id: ids[i], radius });
       return { family, power };
     });
     this.spent(p);
@@ -794,11 +851,14 @@ export class Zone {
         equippedArt(p.hero)?.art === 'ward' && ward && ward.until > this.t && distance(at[i], ward) <= wardReach;
       this.rings.push({
         ...at[i],
+        id: ids[i],
+        radius,
+        began,
         owner: p.id,
         systems: s,
         beats: warded ? array.warded : array.beats,
         beat: 0,
-        next: this.t + frameData.seal.inscribe.startup,
+        next: this.t + move.startup,
         automatic: this.stamp(p),
         reply,
         replyAt: p.riposteAt,
@@ -813,7 +873,7 @@ export class Zone {
         continue;
       }
       if (r.next !== this.t) continue;
-      const inside = this.targets(p, array.radius, r);
+      const inside = this.targets(p, r.radius, r);
       for (const { family, power } of r.systems) {
         // Whole points add up to the same sum, however many beats it is spread over.
         const rest = array.whole - array.opening,
@@ -824,7 +884,7 @@ export class Zone {
           const held = m.kind === 'gate' && r.beat % 4;
           this.land(m, p, { ...r, family: held ? undefined : family, power: amount, reply: r.beat ? '' : r.reply }, !r.beat);
         }
-        const e = this.emit('pulse', r, r.beats - r.beat - 1, undefined, family, p.id);
+        const e = this.of(p, 'inscribe', r.began, this.emit('pulse', r, r.beats - r.beat - 1, undefined, family, p.id), r);
         e.by = 'seal';
         if (!r.beat) e.chained = true;
       }
@@ -865,6 +925,7 @@ export class Zone {
     move(p, Math.sin(a), Math.cos(a), rushSpeed / HZ, this.area, this.winter, open);
   }
   private halt(p: Fighter) {
+    this.breakOff(p);
     p.hitAt = 0;
     p.rushEnd = -1;
     p.palms = [];
@@ -880,7 +941,7 @@ export class Zone {
         p.face = toward(p, m);
         this.land(m, p, { ...b, automatic: this.stamp(p) });
       }
-      const e = this.emit('palm', p, b.tier, m ?? offset(p, p.face, rush.gap), b.family);
+      const e = this.of(p, 'rush', b.began, this.emit('palm', p, b.tier, m ?? offset(p, p.face, rush.gap), b.family));
       if (b.closes) e.chained = true;
     }
     p.palms = p.palms.filter((b) => b.at > this.t);
@@ -915,7 +976,7 @@ export class Zone {
     p.input.keys = 0;
     const moving = Math.hypot(x, z) > 0.1;
     if (p.anim === greetingClip && (moving || keys)) p.until = t;
-    if (keys & (key.slash | key.dash | key.cast)) p.lastActive = t;
+    if (keys & (key.slash | key.dash) || pressed(keys, p.calling)) p.lastActive = t;
     if (!moving) p.intentX = p.intentZ = 0;
     else if (Math.hypot(x - p.intentX, z - p.intentZ) > 0.25) {
       p.intentX = x;
@@ -924,7 +985,13 @@ export class Zone {
     }
     if (keys & key.auto) p.auto = !p.auto;
     if (keys & key.slash) p.slashUntil = t + combos[p.calling][0].buffer;
-    if (keys & key.cast) p.castUntil = t + second[p.calling].buffer;
+    const slot = pressed(keys, p.calling);
+    if (slot) {
+      const skill = skillIn(p.calling, slot)!;
+      p.asked = keys & key.cast ? undefined : slot;
+      p.castUntil = t + skill.move.buffer;
+      if (readyAt(p, slot) > t) this.refuse(p, skill, true);
+    }
     if (p.hitAt === t) this.cut(p);
     this.palms(p);
     const { dash } = frameData[p.calling],
@@ -995,9 +1062,10 @@ export class Zone {
           return;
         }
       }
-      if (p.castUntil >= t && t >= p.cast && p.until <= t) {
+      const skill = p.castUntil >= t && p.until <= t ? skillIn(p.calling, p.asked ?? homeOf(p.calling)) : undefined;
+      if (skill && t >= readyAt(p, skill.slot)) {
         p.castUntil = -1;
-        this.cast(p);
+        this.cast(p, skill);
       }
       if (p.until <= t && (p.slashUntil >= t || ((p.trip ? p.trip.target : p.auto) && p.session && t - p.lastInput <= 15))) {
         const m = this.targets(p, moves[p.calling].start)[0];

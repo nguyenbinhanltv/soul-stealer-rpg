@@ -7,7 +7,7 @@ import { askSession, readSession, type CodeSet, type Session, type Traveler } fr
 import type { Calling } from '../world/callings';
 import { xpText } from '../world/progression';
 import { greeting } from '../world/voice';
-import { VERSION } from '../world/protocol';
+import { known } from '../world/protocol';
 import { eraseDays } from '../world/rules';
 import { AccountCodes } from './AccountCodes';
 import { moment, moved, settling, undo } from './accountText';
@@ -104,7 +104,7 @@ export default function WorldEntry({
     const controller = new AbortController();
     readSession(controller.signal)
       .then((data) => {
-        if (data.v !== VERSION || data.closed) throw Error();
+        if (!known(data.v) || data.closed) throw Error();
         if (controller.signal.aborted) return;
         setAccount(data);
         if (data.note) say(data.note);

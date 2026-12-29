@@ -1,6 +1,8 @@
 import { t } from '../i18n';
-import { VERSION, unpack, type Frame, type Input, type Intent, type Pose, type Reply } from '../world/protocol';
+import { FORMER, unpack, VERSION, type Frame, type Input, type Intent, type Pose, type Reply } from '../world/protocol';
 import { type Hero } from '../world/build';
+import { single } from '../world/skills';
+import { versionSpoken } from './account';
 import { decodeFrame } from '../world/wire';
 
 let ahead = 0;
@@ -27,6 +29,8 @@ export class WorldLink {
   private reconnecting = false;
   private saving = false;
   private readonly stop = new AbortController();
+  /** What this page says to the server, which decides it for each fighter. */
+  private version = VERSION;
   /** Takes the place of the server while somebody chooses a calling, see `Rehearsal`. */
   private local?: (command: Intent, seq: number) => void;
   /** On stage the camera looks at all of them from the front. */
@@ -63,7 +67,8 @@ export class WorldLink {
     this.reconnecting = false;
     const url = new URL('/world/live', location.href);
     url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
-    url.searchParams.set('v', String(VERSION));
+    this.version = versionSpoken() || VERSION;
+    url.searchParams.set('v', String(this.version));
     if (take) url.searchParams.set('take', '1');
     if (this.epoch) url.searchParams.set('resume', this.epoch);
     if (this.arena) url.searchParams.set('arena', '1');
@@ -183,12 +188,12 @@ export class WorldLink {
         const r = await fetch('/world/session', { signal: AbortSignal.any([this.stop.signal, AbortSignal.timeout(3500)]) });
         const info = r.ok ? await r.json() : undefined;
         if (this.closed || this.socket !== previous) return;
-        if (info && (info.v !== VERSION || !info.name || info.leaving)) {
+        if (info && (info.v !== this.version || !info.name || info.leaving)) {
           this.state('');
           this.receive({
             op: 'blocked',
             message:
-              info.v !== VERSION
+              info.v !== this.version
                 ? 'Thế giới đã đổi phiên bản. Tải lại để tiếp tục.'
                 : info.leaving
                   ? 'Kiếm sĩ đang chờ xóa. Tải lại nếu muốn giữ.'
@@ -213,7 +218,7 @@ export class WorldLink {
     return this.seq;
   }
   input(data: Input) {
-    return this.send({ op: 'input', data });
+    return this.send({ op: 'input', data: !this.local && this.version === FORMER ? single(data) : data });
   }
   action(arg: string) {
     if (this.hero) this.send({ op: 'action', arg, id: crypto.randomUUID(), version: this.hero.version });

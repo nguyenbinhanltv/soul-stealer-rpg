@@ -1,13 +1,14 @@
 import { current, type Hero } from '../../src/world/build';
 import { wornFinery } from '../../src/world/market';
 import { heritage } from '../../src/world/heritage';
+import { enabled } from '../../src/world/journey';
+import { restsOf, type Zone } from '../../src/world/zone';
 import { huntView } from './autoHunt';
 import { animals, companionTip, grade, type AnimalRow } from '../../src/world/animals';
 import { HZ, pack, type Compact, type Frame, type Effect, type Signal } from '../../src/world/protocol';
 import { lookOf } from '../../src/world/looks';
 import { camps, distance } from '../../src/world/shore';
 import type { Fighter } from '../../src/world/hits';
-import type { Zone } from '../../src/world/zone';
 
 /** A region replaces a hero and never changes one, so each needs to be read only once. */
 const worn = new WeakMap<Hero, number>();
@@ -15,6 +16,17 @@ function lookFor(h: Hero) {
   let look = worn.get(h);
   if (look === undefined) worn.set(h, (look = lookOf(h)));
   return look;
+}
+
+/** What a page of version 3 has to know about the slots of its fighter. */
+function skillsFor(zone: Zone, p: Fighter): Pick<Frame, 'rests' | 'refused' | 'rings'> {
+  const { refused } = p,
+    rings = zone.drawn(p.id).map((r) => r.id);
+  return {
+    rests: restsOf(p, zone.t),
+    ...(refused && refused.until > zone.t && { refused: [refused.slot, refused.why] }),
+    ...(rings.length && { rings }),
+  };
 }
 
 export class Interest {
@@ -36,7 +48,8 @@ export class Interest {
       this.call = undefined;
     return this.call;
   }
-  frame(zone: Zone, p: Fighter, ack: number, limited = false, early = false): Frame {
+  /** `skilled`: his page knows of four skills. What he fights with may be borrowed from somebody who does not. */
+  frame(zone: Zone, p: Fighter, ack: number, limited = false, early = false, skilled = enabled(p.hero, 'skills')): Frame {
     const t = zone.t,
       full = !this.previous.size || (!early && ++this.frameCount % 30 === 0);
     if (full) this.clear();
@@ -120,7 +133,7 @@ export class Interest {
     const trees = zone.stalks.flatMap((s, index) =>
       s.back > t ? [{ index, angle: s.angle, time: s.lands - t, hostile: s.owner ? undefined : (true as const) }] : [],
     );
-    const events = zone.effectsFor(p, this.lastEvent);
+    const events = zone.effectsFor(p, this.lastEvent, skilled ? this.slots : undefined);
     this.lastEvent = early ? zone.events.at(-1) : undefined;
     return {
       op: 'frame',
@@ -171,6 +184,7 @@ export class Interest {
       ...(zone.areaPreview && p.rebated && p.cast > t && t - p.lastRebate < 45 && { refund: p.rebated }),
       dash: Math.max(0, (p.spare ? p.endDash : p.dash) - t),
       cast: Math.max(0, p.cast - t),
+      ...(skilled && skillsFor(zone, p)),
       ...(zone.grounds && !zone.challenge && !zone.opposed && {
         ...(p.blessing > t && { blessing: Math.ceil((p.blessing - t) / HZ) }),
         ...(ambushes && { ambushes }),

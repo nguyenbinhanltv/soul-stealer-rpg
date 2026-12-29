@@ -3,6 +3,7 @@ import { requireRule, RuleError, type Hero } from '../../src/world/build';
 import { numbersOf } from '../../src/world/bouts';
 import { blocked, reachable } from '../../src/world/community';
 import type { Fighter } from '../../src/world/hits';
+import { enabled } from '../../src/world/journey';
 import { HZ, neutral, type Frame } from '../../src/world/protocol';
 import {
   corner,
@@ -460,7 +461,7 @@ export class Arena implements Runtime {
   }
   private frame(g: Guest, early: boolean): Frame {
     // Nobody else's animals run along here, whatever the load is, and neither do one's own.
-    const f = g.interest.frame(g.zone, g.p, g.seq, true, early);
+    const f = g.interest.frame(g.zone, g.p, g.seq, true, early, enabled(g.hero, 'skills'));
     f.arena = true;
     f.petHint = undefined;
     f.online = this.guests.size;

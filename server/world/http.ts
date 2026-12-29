@@ -1,6 +1,7 @@
 import { createServer, type IncomingMessage } from 'node:http';
 import { WebSocketServer } from 'ws';
-import { VERSION } from '../../src/world/protocol';
+import { spokenTo } from '../../src/world/journey';
+import { known } from '../../src/world/protocol';
 import { accountName, readCode, same, settling, summary, taken, type Holder } from './accounts';
 import type { Purpose, SignIn } from './identity';
 import { RuleError } from '../../src/world/rules';
@@ -189,7 +190,7 @@ export function answer({
             return reply({
               name: a ? a.hero.name : null,
               invite: !!invited,
-              v: VERSION,
+              v: a ? spokenTo(a.hero) : store.version,
               provider: signIn.label,
               account: own(me),
             });
@@ -203,7 +204,7 @@ export function answer({
           invite: !!invited,
           callings: store.callings,
           arena: store.arena(a ? a.id : undefined) || undefined,
-          v: VERSION,
+          v: a ? spokenTo(a.hero) : store.version,
           provider: signIn.label,
           pending,
           moved,
@@ -419,13 +420,14 @@ export function answer({
   http.on('upgrade', async (req, socket, head) => {
     socket.on('error', () => socket.destroy());
     try {
-      const url = new URL(req.url ?? '/', origin);
+      const url = new URL(req.url ?? '/', origin),
+        version = Number(url.searchParams.get('v'));
       if (
         ending() ||
         !game.ready ||
         req.headers.origin !== origin ||
         url.pathname !== '/world/live' ||
-        url.searchParams.get('v') !== String(VERSION) ||
+        !known(version) ||
         !cookie(req)
       )
         return socket.destroy();
@@ -434,6 +436,8 @@ export function answer({
       if (ending() || !a || a.leaving || socket.destroyed) return socket.destroy();
       online.handleUpgrade(req, socket, head, (ws) => {
         ws.on('error', () => ws.terminate());
+        // A page that would understand only half of it is told so at once, instead of trying again and again.
+        if (version !== spokenTo(a.hero)) return game.outdated(ws);
         const { searchParams: asked } = url;
         game.join(ws, a, asked.has('take'), asked.get('resume') ?? '', asked.has('arena'));
       });

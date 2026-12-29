@@ -10,13 +10,13 @@ import { Zone, type Mob } from '../../src/world/zone';
 import { Encounter } from '../../server/world/encounter';
 
 /** What the tests of the callings share: open ground, a careful player, and how long one of each takes. */
-export function fighter(calling: Calling, pair?: [Family, Family], grown = false) {
+export function fighter(calling: Calling, pair?: [Family, Family], grown = false, four = true) {
   const h = freshHero('Lam', calling);
   if (grown) {
     Object.assign(h, { xp: 108000, rootKnown: true, owned: Object.keys(recipes) });
     Object.assign(h.presets[0], { root: 'focus', weapon: 'sun', charm: 'coal' });
   }
-  unlock(h, [...features], 0);
+  unlock(h, features.filter((f) => four || f !== 'skills'), 0);
   // Every calling has a mastery of its own, so it is given once that is told apart.
   if (grown) h.mastery = { slash: 960, pierce: 960, crush: 960 };
   if (pair) h.presets[0].pair = pair;
@@ -54,9 +54,9 @@ function fight(z: Zone, p: Fighter, foe: Point | undefined, near = moves[p.calli
   p.lastInput = z.t;
 }
 /** Seconds to empty a camp, from ten metres outside it. */
-export function clear(calling: Calling, pair: [Family, Family], camp: number, from: number, grown: boolean, preview = false) {
+export function clear(calling: Calling, pair: [Family, Family], camp: number, from: number, grown: boolean, preview = false, four = true) {
   const z = new Zone('shore', 'clear', preview),
-    p = z.join('me', fighter(calling, pair, grown), offset(camps[camp], from, 10));
+    p = z.join('me', fighter(calling, pair, grown, four), offset(camps[camp], from, 10));
   for (let i = 0; i < 90 * HZ; i++) {
     const foes = [...z.mobs.values()].filter((m) => m.kind !== 'dummy' && z.visible(m) && distance(m.home, camps[camp]) < 8);
     if (preview && p.dead) return 90;
@@ -71,7 +71,7 @@ export function clear(calling: Calling, pair: [Family, Family], camp: number, fr
   }
   return 90;
 }
-export function guardian(calling: Calling, pair: [Family, Family], stage: number, grown: boolean, preview = false) {
+export function guardian(calling: Calling, pair: [Family, Family], stage: number, grown: boolean, preview = false, four = true) {
   const r = new Encounter(
     {
       id: randomUUID(),
@@ -88,7 +88,7 @@ export function guardian(calling: Calling, pair: [Family, Family], stage: number
     preview,
   );
   const z = r.zone,
-    p = z.join('me', fighter(calling, pair, grown), { x: 0, z: 33 });
+    p = z.join('me', fighter(calling, pair, grown, four), { x: 0, z: 33 });
   while (z.t < 240 * HZ && !r.won && !p.dead) {
     const v = r.view(),
       boss = r.enemies.find((e) => e.hp > 0 && v.hint.includes(e.name)) ?? r.enemies.find((e) => e.hp > 0)!;
@@ -110,15 +110,16 @@ export const pairs: [Family, Family][] = [
 ];
 export const mean = (a: number[]) => a.reduce((s, x) => s + x, 0) / a.length;
 
-/** How long somebody of this calling takes for camps and guardians, against a swordsman in the same gear. */
-export function against(calling: Calling, grown: boolean) {
+/** How long somebody of this calling takes for camps and guardians, against a swordsman in the same gear. `four`: under the rules
+ * that come with the four slots. */
+export function against(calling: Calling, grown: boolean, four: boolean) {
   const field = (c: Calling) =>
-    mean(pairs.flatMap((pair) => [0, 1, 2, 3, 4, 5, 6, 7].flatMap((camp) => [0, 1, 2, 3, 4, 5].map((from) => clear(c, pair, camp, from, grown)))));
+    mean(pairs.flatMap((pair) => [0, 1, 2, 3, 4, 5, 6, 7].flatMap((camp) => [0, 1, 2, 3, 4, 5].map((from) => clear(c, pair, camp, from, grown, false, four)))));
   const boss = (c: Calling) =>
     [0, 1, 2, 3, 4].map((stage) =>
       mean(
         pairs.map((pair) => {
-          const { won, seconds } = guardian(c, pair, stage, grown);
+          const { won, seconds } = guardian(c, pair, stage, grown, false, four);
           expect(won, c + ' ' + stage + ' ' + pair).toBe(true);
           return seconds;
         }),
