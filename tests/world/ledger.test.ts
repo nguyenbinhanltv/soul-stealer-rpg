@@ -6,10 +6,11 @@ import type { HallData } from '../../server/world/hall';
 import { gone } from '../../server/world/erase';
 import { leftToday } from '../../server/world/rewards';
 import type { Hero } from '../../src/world/build';
+import { features, unlock } from '../../src/world/journey';
 import { DAILY_ASH } from '../../src/tower/rewards';
-import { textOf, type Detail, type Saying } from '../../src/world/say';
+import { say, textOf, type Detail, type Saying } from '../../src/world/say';
 import { isolated } from './isolated';
-import { checkWallets, gather, names, play } from './ledger';
+import { checkWallets, gather, names, play, type WorldStore } from './ledger';
 
 type Row = Record<string, unknown>;
 type Kept = { commit: string; ids: string[]; audit: Row; rows: Record<string, Row[]> };
@@ -140,6 +141,38 @@ it.skipIf(!url)('counts what the Tower brought today in both kinds of receipts, 
   60_000,
 );
 
+/** Notes what is said of somebody. The answer leaves it, after this release has erased them, as one from before the codes
+ * would have: that one writes its own words for the name into every sentence and beside every number, and knows neither the
+ * data, nor the copy of a line that is kept with it, nor the mark that nothing is left to do. */
+async function remembered(db: pg.Client, name: string) {
+  const words = 'Kiếm sĩ đã rời',
+    book = async () => (await db.query('select state from world_hall')).rows[0].state as HallData;
+  await db.query('create temporary table beside as select character_id,source,detail from world_receipt');
+  await db.query("create temporary table answers as select id,changes->'said' as said from world_hall_log");
+  await db.query('create temporary table keepers as select id,replace(hero::text,$1,$2)::jsonb as hero from world_character where hero->>\'name\'<>$1', [name, words]);
+  const told = (await book()).guilds.map((g) =>
+    g.told!.map(({ line, said }) => ({ line, said: JSON.parse(JSON.stringify(said).replaceAll(name, words)) as Saying[] })),
+  );
+  return async () => {
+    await db.query('update world_receipt r set detail=b.detail from beside b where b.character_id=r.character_id and b.source=r.source');
+    await db.query("update world_hall_log l set changes=jsonb_set(l.changes,'{said}',a.said) from answers a where a.id=l.id and a.said is not null");
+    for (const [table, column, type] of [
+      ['world_receipt', 'message', 'text'],
+      ['world_hall_log', 'result', 'text'],
+      ['world_character', 'receipt', 'text'],
+      ['world_character', 'hero', 'jsonb'],
+      ['world_hall', 'state', 'jsonb'],
+      ['world_match', 'detail', 'jsonb'],
+    ])
+      await db.query(`update ${table} set ${column}=replace(${column}::text,$1,$2)::${type}`, [gone, words]);
+    await db.query('update world_character c set hero=k.hero from keepers k where k.id=c.id');
+    const state = await book();
+    state.guilds.forEach((g, i) => (g.told = told[i]));
+    await db.query('update world_hall set state=$1', [state]);
+    await db.query("delete from world_access where kind='forgotten'");
+    return words;
+  };
+}
 /** Every row of every table that still has the name in it. */
 async function named(db: pg.Client, name: string) {
   const { rows: tables } = await db.query('select tablename from pg_tables where schemaname=current_schema()');
@@ -148,6 +181,17 @@ async function named(db: pg.Client, name: string) {
     for (const { row } of (await db.query(`select t::text as row from ${tablename} t where t::text like '%${name}%'`)).rows)
       found.push(tablename + ' ' + row);
   return found;
+}
+/** Erases them now. The answer is the look that this release takes at its books every minute. */
+async function erased(store: WorldStore, db: pg.Client, id: string) {
+  await store.erase(id);
+  await db.query("update world_character set erase_at=now()-interval '1 second' where id=$1", [id]);
+  const look = () => {
+    Reflect.set(store, 'cleared', 0);
+    return store.maintain();
+  };
+  await look();
+  return look;
 }
 it.skipIf(!url).each(releases)('takes a name out of both halves of a ledger that %s began', (commit) =>
   isolated(async (current, reopen, db) => {
@@ -170,19 +214,8 @@ it.skipIf(!url).each(releases)('takes a name out of both halves of a ledger that
       ...lines.slice(0, -11).map(() => true),
       ...Array.from({ length: 11 }, () => null),
     ]);
-    const beside = await db.query<{ id: string; source: string; detail: object }>(
-        'select character_id as id,source,detail from world_receipt where detail is not null',
-      ),
-      orders = await db.query("select id,changes->'said' as said from world_hall_log where changes?'said'");
-
-    await current().erase(a);
-    const lapse = () => db.query("update world_character set erase_at=now()-interval '1 second' where id=$1", [a]);
-    await lapse();
-    const look = () => {
-      Reflect.set(current(), 'cleared', 0);
-      return current().maintain();
-    };
-    await look();
+    const older = await remembered(db, names[0]);
+    const look = await erased(current(), db, a);
     expect(await named(db, names[0])).toEqual([]);
     expect(await checkWallets(db)).toMatchObject({ unbalanced: false, wrongReceipts: 0, difference: 0 });
     const after = await book();
@@ -199,15 +232,53 @@ it.skipIf(!url).each(releases)('takes a name out of both halves of a ledger that
       ['Bách mời ' + gone, 'Bách mời ' + gone],
     ]);
 
-    // A release from before the codes erases the sentences only. The next look by this one does the rest.
-    for (const { id, source, detail } of beside.rows)
-      await db.query('update world_receipt set detail=$3 where character_id=$1 and source=$2', [id, source, detail]);
-    for (const { id, said } of orders.rows)
-      await db.query("update world_hall_log set changes=jsonb_set(changes,'{said}',$2) where id=$1", [id, JSON.stringify(said)]);
+    // One from before the codes erases the sentences only. The next look by this one does the rest, and only once.
+    const words = await older();
     expect((await named(db, names[0])).length).toBeGreaterThan(5);
     await look();
-    expect(await named(db, names[0])).toEqual([]);
+    expect([await named(db, names[0]), await named(db, words)]).toEqual([[], []]);
+    expect(await book()).toEqual(after);
+    expect((await read()).told).toEqual(said);
     expect(await checkWallets(db)).toMatchObject({ unbalanced: false, wrongReceipts: 0 });
+    const rows = async () => (await db.query('select * from world_hall_log order by id')).rows;
+    const [log, marks] = [await rows(), await db.query("select 1 from world_access where kind='forgotten'")];
+    expect(marks.rowCount).toBe(1);
+    await look();
+    expect((await rows()).slice(0, log.length)).toEqual(log);
+  }),
+  60_000,
+);
+
+it.skipIf(!url)('takes out also the name of somebody of whom only others have ever spoken', () =>
+  isolated(async (current, _reopen, db) => {
+    quiet();
+    const [, b] = await gather(current(), db),
+      name = 'Diệp Hà',
+      { id } = await current().lookup(await current().create(name));
+    await current().command(id, 'seed', 'seed', 0, (h) => {
+      unlock(h, [...features], 0);
+      h.linked = true;
+      h.quests.push('lake', 'shrine', 'warden');
+      return say('receipts.jobPinned');
+    });
+    const order = async (cmd: string) => {
+      const { version } = (await db.query('select hero from world_character where id=$1', [b])).rows[0].hero as Hero;
+      return current().hall({ id: b, key: randomUUID(), cmd, version, near: [id], close: [id], dock: [b, id], live: {} });
+    };
+    await order('guild:create:1:Miên Sơn');
+    await order('guild:invite:' + id);
+    const older = await remembered(db, name);
+    const look = await erased(current(), db, id);
+    expect(await named(db, name)).toEqual([]);
+    const words = await older();
+    // In the journal of whoever has asked, in the ledger of the hall and in the book of the guild.
+    expect((await named(db, name)).map((row) => row.split(' ')[0]).sort()).toEqual(['world_hall', 'world_hall_log', 'world_receipt']);
+    await look();
+    expect([await named(db, name), await named(db, words)]).toEqual([[], []]);
+    const { view } = await order('read');
+    expect(view!.told![0]).toEqual([{ code: 'dealings.invited', params: { who: { id: b, name: names[1] }, target: { code: 'things.gone' } } }]);
+    const [asked] = await receipts(db, "where command='guild:invite:" + id + "'");
+    expect([asked.message, textOf(asked.detail!.said)]).toEqual(['Bách mời ' + gone, 'Bách mời ' + gone]);
   }),
   60_000,
 );

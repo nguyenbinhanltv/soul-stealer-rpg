@@ -510,11 +510,12 @@ Hết hạn, máy chủ tự xóa mỗi phút tối đa một kiếm sĩ. Nhật
 | --- | --- |
 | Liên kết Google, tài khoản, danh tính trước khi đổi chủ, phiên, thiết bị, mã khôi phục, nhật ký truy cập | UUID và ngày xóa |
 | Hồ sơ Tháp trên tài khoản, ảnh chụp các lần nhập, liên kết với bảng điểm, cài đặt theo tài khoản | Điểm trên bảng điểm và dữ liệu Tháp trên máy của người chơi |
-| Tu vi, kho, trang bị, truyện, thú, biên nhận riêng | Sổ chợ, sổ bang và kết quả trận, với tên thay bằng *Kiếm sĩ đã rời* |
+| Tu vi, kho, trang bị, truyện, thú, biên nhận riêng | Sổ chợ, sổ bang và kết quả trận, với tên thay bằng *Nhân vật đã rời* |
 | Phiếu báo cáo nhắm vào người đó | Đồng còn trong ví ghi vào sổ như phí, để tổng ví vẫn khớp |
 
 - Nhật ký máy chủ ghi `World erasure` khi xóa xong hoặc lỗi. Lỗi ở một người không chặn người khác và được thử lại sau một ngày.
 - `kind = 'switch'` trong `world_access` ghi lại một trình duyệt khách đăng nhập sang kiếm sĩ khác. Dòng này chỉ dùng để không tính công dẫn đường giữa hai kiếm sĩ của cùng một người, và bị xóa cùng kiếm sĩ.
+- `kind = 'forgotten'` cạnh `erased` nghĩa là tên đã được gỡ khỏi cả câu chữ lẫn dữ liệu đi kèm. Các bản đến hết `a929b27` chỉ gỡ được trong câu chữ. Vì vậy sau khi quay lại một bản như thế rồi lên lại, máy chủ mỗi phút dọn nốt một người chưa có dòng này.
 - **Bản sao lưu vẫn còn dữ liệu của người đã xóa.** Giới hạn tuổi bản sao, đề nghị không quá 30 ngày. Phục hồi bản sao cũ thì ai đã xin xóa trước lúc sao lưu sẽ tự bị xóa lại khi hết hạn. Người xin xóa sau lúc sao lưu cần được đánh dấu lại bằng tay, nên giữ riêng danh sách UUID có `kind` là `erase` hoặc `erased` trong `world_access`.
 - Bản `aad19ba` chưa biết việc này. Quay lại bản đó thì kiếm sĩ đang chờ vẫn chơi được. Lên lại bản mới, ai đã chơi trong lúc ấy được giữ, người khác tiếp tục chờ.
 

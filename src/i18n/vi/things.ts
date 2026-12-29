@@ -259,7 +259,7 @@ export default areaLike<typeof english>()({
   callBack: 'Về bến',
 
   // Those without a fighter of their own
-  gone: 'Kiếm sĩ đã rời',
+  gone: 'Nhân vật đã rời',
   giang: 'Thầy Giang',
   ferryman: 'Người lái đò',
   ownForm: 'Bài tự ghép',

@@ -279,6 +279,7 @@ it.skipIf(!process.env.WORLD_TEST_DB)(
       expect(left[0]).toMatchObject({ hero: { name: gone, xp: 0, version }, erase_at: null, recovery_key: null });
       expect((await db.query('SELECT kind,device FROM world_access WHERE owner=$1', [a.id])).rows).toEqual([
         { kind: 'erased', device: null },
+        { kind: 'forgotten', device: null },
       ]);
       const { rows: receipts } = await db.query('SELECT source,message,inventory FROM world_receipt WHERE character_id=$1', [a.id]);
       expect(receipts.length).toBeGreaterThan(0);
