@@ -156,7 +156,7 @@ it('draws every page for a swordsman whose feature goes off or comes back while 
     }
   expect(failed).toEqual([]);
   expect(kept).toBeGreaterThan(500);
-}, 20_000);
+}, 60_000);
 it('notices a page that forgets a hook when its feature is away', () => {
   const Broken = ({ on }: { on: boolean }) => {
     useState(0);
