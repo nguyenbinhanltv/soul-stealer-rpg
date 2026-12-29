@@ -3,7 +3,7 @@
  * ends, and fetches the boards. The game never waits for any of it: without a server it only says so.
  */
 import { RULES } from 'virtual:rules';
-import { isDailyRun, isKey, isOfTrials, PAGE, PLAYER_HEADER, seedOf, tidyCode, tidyName, type Board, type BoardRow, type Fate, type Named, type Pass, type Refusal, type RunResult, type ScoreRequest, type Span, type Standing, type Ticket } from '../../server/protocol';
+import { isDailyRun, isKey, isOfTrials, PAGE, PLAYER_HEADER, seedOf, tidyCode, tidyName, type Board, type BoardRow, type Fate, type Named, type Pass, type Refusal, type RunDetails, type RunResult, type ScoreRequest, type Span, type Standing, type Ticket } from '../../server/protocol';
 import type { HudStore } from '../ui/store';
 
 const PLAYER_KEY = 'hon-kiem.player';
@@ -262,7 +262,7 @@ export class Ladder {
   }
 
   /** It is over. Whoever has signed before need not do so again. */
-  finish(result: RunResult, tape: Uint8Array<ArrayBuffer> | null): void {
+  finish(result: RunResult & { details?: Pick<RunDetails, 'calling'> }, tape: Uint8Array<ArrayBuffer> | null): void {
     const { attempt } = this;
     if (!attempt || attempt.result) return;
     attempt.result = result;
@@ -273,9 +273,9 @@ export class Ladder {
       this.hud.set({ entry: tape && !this.hud.get().outdated ? { state: 'apart' } : { state: 'refused', reason, again: false } });
       return;
     }
-    const { wave, points, kills, time } = result;
+    const { wave, points, kills, time, details } = result;
     attempt.evidence = pack(tape).then((packed) => {
-      const evidence = { run: ticket, wave, points, kills, time, tape: packed };
+      const evidence = { run: ticket, wave, points, kills, time, tape: packed, calling: details?.calling };
       write(UNSENT_KEY, JSON.stringify({ at: Date.now(), evidence }));
       return evidence;
     });

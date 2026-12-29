@@ -6,6 +6,7 @@
 import { bendRoundLanterns } from './arena';
 import { distanceToPath, moveTo, pointAt, setBladePhase, settleRoll, spinAt, springTo } from './blade';
 import { damageOf, strikeEnemy } from './combat';
+import { callingOf } from './callings';
 import { ARENA, BLADES, PLAYER, RIDE, TICK, TIER_SCALE } from './config';
 import { isHittable } from './enemies/common';
 import { Math } from './exact';
@@ -135,8 +136,9 @@ export function leapOff(w: World, shoots: boolean): void {
   const { player, ride } = w.state;
   const { headX, headZ, bladeId } = ride;
   const { x, z } = player;
-  player.vx = headX * PLAYER.speed;
-  player.vz = headZ * PLAYER.speed;
+  const { speed } = callingOf(w);
+  player.vx = headX * speed;
+  player.vz = headZ * speed;
   setAction(player, 'idle');
   dismiss(w, shoots);
   emit(w, { type: 'rideEnd', bladeId, x, z, dirX: headX, dirZ: headZ, shoots });

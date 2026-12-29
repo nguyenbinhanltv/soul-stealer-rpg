@@ -4,8 +4,9 @@
  * counts, so hammering on the key is no help.
  */
 import { boltIn } from './bolts';
+import { callingOf } from './callings';
 import { strikeEnemy } from './combat';
-import { isBoss, PARRY, RUSH, SLASH } from './config';
+import { isBoss, PARRY, RUSH } from './config';
 import { interrupt, isAlive, isHittable } from './enemies/common';
 import { BITE_SPEED } from './enemies/dragon';
 import { sweepsBy } from './enemies/giant';
@@ -114,8 +115,9 @@ export function turnsAside(w: World, enemy: Enemy): boolean {
   if (perfect && school?.skills.includes('riposte')) healPlayer(w,2);
   addFervor(w, PARRY.fervor);
   const { damage, push, stagger } = PARRY;
-  const poise = (PARRY.poise as Partial<Record<AttackId, number>>)[attack] ?? 0;
-  strikeEnemy(w, enemy, { damage: SLASH.damage * SLASH.critMul * damage * player.damageMul * power, dirX, dirZ, push, stagger, poise: poise * power, crit: true, source: 'parry' });
+  const { strength, crit, posture } = callingOf(w);
+  const poise = posture.answered[attack] ?? 0;
+  strikeEnemy(w, enemy, { damage: strength * crit.harm * damage * player.damageMul * power, dirX, dirZ, push, stagger, poise: poise * power, crit: true, source: 'parry' });
   // Thrown off balance even in the middle of a rush. A boss has a balance of his own.
   if (isAlive(enemy) && !isBoss(enemy) && enemy.anim !== 'stagger') interrupt(w, enemy, 'stagger', stagger);
   return true;

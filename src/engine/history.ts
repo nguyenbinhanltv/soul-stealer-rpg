@@ -33,7 +33,8 @@ export function journal(): { entries: Entry[]; mastery: Mastery } {
     }
     const entries = data.entries?.filter((r: Entry) => r && Number.isFinite(r.at) && Number.isFinite(r.points) &&
       Number.isSafeInteger(r.ticks) && Array.isArray(r.details?.blades) && r.details.blades.every(Array.isArray)) ?? [];
-    return { entries: entries.slice(0, 10), mastery };
+    // Those from before there were callings are the swordsman's.
+    return { entries: entries.slice(0, 10).map((run: Entry) => ({ ...run, details: { ...run.details, calling: run.details.calling ?? 'sword' } })), mastery };
   } catch { return { entries: [], mastery }; }
 }
 

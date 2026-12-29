@@ -6,6 +6,7 @@ import { addBlade, dropWeakest, updateArsenal } from './arsenal';
 import { letFly } from './bolts';
 import { createBlade, rememberPose, setBladePhase } from './blade';
 import { beginOffer, bless } from './blessings';
+import { callingOf } from './callings';
 import { ARMS, DUEL, INTERMISSION, MAX_BLADES, rankFrom, SOUL, TICK, VOLLEY } from './config';
 import { updateCores } from './cores';
 import { callCrane, mournFor, rememberCrane, updateCrane } from './crane';
@@ -33,7 +34,7 @@ import { advanceOrdeal, beginOrdeal } from './ordeal';
 import { freeOrbs, updateOrbs } from './orbs';
 import { restInPeace, updatePlayer } from './player';
 import { drainFervor, refreshMultipliers } from './progression';
-import { gatherIntent, updateMyriad } from './myriad';
+import { gatherIntent } from './myriad';
 import { updateRelics } from './relics';
 import { isRiding, leapOff } from './ride';
 import { Rng } from './rng';
@@ -41,7 +42,7 @@ import { omenOf } from './signs';
 import { flow } from './still';
 import { updateToll } from './toll';
 import { updateReturned } from './turning';
-import type { BladeArchetype, BladeTier, EnemyKind, Exhibit, GameEvent, OathId, PlayerInput, RunOptions, Sim } from './types';
+import type { BladeArchetype, BladeTier, CallingId, EnemyKind, Exhibit, GameEvent, OathId, PlayerInput, RunOptions, Sim } from './types';
 import { setAction, wearMail } from './vitals';
 import { beginVigil, keepVigil, updateBlades } from './volley';
 import { changeSeason, startWave, updateWaves } from './waves';
@@ -146,6 +147,15 @@ function moveFoes(w: World): void {
 
 const hasFallen = (w: World) => w.state.phase === 'dead';
 
+/** Whatever his skills have set in motion. */
+function goOn(w: World): void {
+  const { q, e, r, f } = callingOf(w).keys;
+  e.goOn?.(w);
+  r.goOn?.(w);
+  q.goOn?.(w);
+  f.goOn?.(w);
+}
+
 function play(w: World, input: PlayerInput, foesMove: boolean): void {
   const heard = w.events.length;
   w.state.stats.time += TICK;
@@ -159,8 +169,7 @@ function play(w: World, input: PlayerInput, foesMove: boolean): void {
   updateCrescents(w);
   updateReturned(w);
   updateLock(w, input.cycleTarget);
-  updateBlades(w);
-  updateMyriad(w);
+  goOn(w);
   letFly(w, heard);
   updateToll(w, heard);
   updateGuard(w, heard);
@@ -315,7 +324,7 @@ function forgetEvents(w: World): void {
  * Back to a fresh ronin at the centre of the pond with the given blades. The
  * objects in the state are refilled, not replaced, so views may hold on to them.
  */
-function reset(w: World, seed: number, blades: BladeSet): void {
+function reset(w: World, seed: number, blades: BladeSet, calling: CallingId = 'sword'): void {
   const { state } = w;
   forgetEvents(w);
   w.rng = new Rng(seed);
@@ -335,7 +344,9 @@ function reset(w: World, seed: number, blades: BladeSet): void {
   state.tick = 0;
   state.time = 0;
   // Slashing by hand is the player's choice, not part of the run.
-  Object.assign(state.player, createPlayer(TITLE_FACING), { autoSlash: state.player.autoSlash });
+  state.calling = calling;
+  const { health } = callingOf(w);
+  Object.assign(state.player, createPlayer(TITLE_FACING), { hp: health, maxHp: health, autoSlash: state.player.autoSlash });
   state.blades.length = 0;
   for (const [archetype, tier] of blades) state.blades.push(createBlade(w, archetype, tier, state.blades.length));
   Object.assign(state.soul, { gauge: 0, need: SOUL.baseNeed, fervor: 0, edge: 0, devoured: 0 });
@@ -370,10 +381,10 @@ function show(w: World, page: Exhibit, acting: boolean): void {
 
 function startRun(w: World, options: RunOptions = {}): void {
   const { state } = w;
-  const { seed = state.seed + 1 } = options;
+  const { seed = state.seed + 1, calling } = options;
   const { arms = 'pair', biome = state.biome } = isDaily(seed) ? dailyTerms(seed) : options;
   const { blades, health, intent } = ARMS[arms];
-  reset(w, seed, blades);
+  reset(w, seed, blades, calling);
   state.arms = arms;
   state.player.maxHp += health;
   state.player.hp = state.player.maxHp;
@@ -447,7 +458,7 @@ function callOrdeal(w: World, rank: number): void {
 function windows(w: World) {
   const { player, tick, school } = w.state;
   return {
-    canCancel: !!school && player.action==='slash' && canLink(player),
+    canCancel: !!school && player.action==='slash' && canLink(w),
     dodge: player.dodgeLeft, dash: player.dashBuffer, slash: player.slashBuffer, volley: player.volleyBuffer,
     follow: school && school.followUntil >= tick ? school.followUntil - tick + 1 : 0,
     grace: school && school.graceUntil >= tick ? school.graceUntil - tick + 1 : 0,

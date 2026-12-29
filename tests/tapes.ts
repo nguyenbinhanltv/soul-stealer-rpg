@@ -17,13 +17,13 @@ export function playUntil(floor: number, seed: number) {
   return { result, tape: sim.takeTape()! };
 }
 
-// The form of a tape stands in src/game/tape.ts.
-const [STICK, SEASON, ANOTHER_TARGET] = [1, 2, 1 << 10];
+// The form of a tape stands in src/game/tape.ts. His calling, the season, the slashes and the arms are a byte each.
+const [HEAD, STICK, SEASON, ANOTHER_TARGET] = [4, 1, 2, 1 << 10];
 type Stretch = { keys: number; stick: [x: number, z: number]; moved: boolean; season?: number; ticks: number };
 type Tape = { start: number[]; stretches: Stretch[] };
 
 function read(bytes: Uint8Array): Tape {
-  let at = 3;
+  let at = HEAD;
   const number = () => {
     let value = 0;
     for (let shift = 0; ; shift += 7) {
@@ -41,7 +41,7 @@ function read(bytes: Uint8Array): Tape {
     const season = head & SEASON ? bytes[at++] : undefined;
     stretches.push({ keys: head & ~(STICK | SEASON), stick, moved, season, ticks: number() });
   }
-  return { start: [...bytes.slice(0, 3)], stretches };
+  return { start: [...bytes.slice(0, HEAD)], stretches };
 }
 function write({ start, stretches }: Tape, padded = false): Uint8Array {
   const number = (value: number) => {
