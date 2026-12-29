@@ -106,7 +106,7 @@ it('lets nothing tall grow in a fight, or between one and the camera', () => {
     }
 });
 
-it('leaves the trails trodden down', () => {
+it('leaves the trails and the floor of every fight trodden down', () => {
   // Without the few single plants that chance puts anywhere.
   const place = shore(true, false),
     all = standing(place, 'high');
@@ -125,4 +125,5 @@ it('leaves the trails trodden down', () => {
       }
     });
   expect(nearest).toBeGreaterThan(1.6);
+  for (const c of [...camps, places.gate, places.boss]) expect(Math.min(...open.map((p) => Math.hypot(p.x - c.x, p.z - c.z)))).toBeGreaterThan(6.9);
 });

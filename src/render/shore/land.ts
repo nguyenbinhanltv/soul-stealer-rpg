@@ -29,7 +29,7 @@ export class Land {
   /** Where the ground gets less light than elsewhere, because something stands there. */
   readonly rests: Rest[] = [];
   private readonly tiles = new Map<string, T.Group>();
-  private readonly fights: readonly Point[];
+  readonly fights: readonly Point[];
   private grown = 0;
   constructor(
     readonly surfaces: Surfaces,

@@ -106,6 +106,8 @@ const SHADES = [0xdcdcd8, 0xffffff, 0xf0ece4, 0xcdd0cb].map((c) => new T.Color(c
 const THICKET = { apart: 11, grows: 0.36, company: 0.52, crowd: 0.68 };
 /** Metres to either side of a trail that are trodden down. */
 const TRODDEN = 1.7;
+/** Metres around the middle of a fight where nothing grows, so that a warning lies on bare ground. */
+const FLOOR = 7;
 
 /** How thickly it grows at a place, 0 to 1. It has nothing to do with the row of chance, so it moves nothing else. */
 function thick({ x, z }: Point) {
@@ -173,9 +175,9 @@ export class Meadow {
     if (!cell) this.cells.set(key, (cell = { center: pt((ix + 0.5) * CELL, (iz + 0.5) * CELL), season, tufts: [] }));
     cell.tufts.push(tuft);
   }
-  /** As `put`, but not where people walk. */
+  /** As `put`, but not where people walk or fight. */
   private sow(tuft: Tuft) {
-    if (!trodden(tuft, this.ways)) this.put(tuft);
+    if (!trodden(tuft, this.ways) && this.land.fights.every((p) => distance(tuft, p) > FLOOR)) this.put(tuft);
   }
   /** On the banks around the dock, where its model has grass. */
   private bank() {
