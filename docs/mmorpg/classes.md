@@ -189,7 +189,7 @@ Số của nhân vật mới, 200 HP:
 - **Chưa đạt:** Trận sư mới gặp Kiếm Sĩ mới còn 44%, ngoài khoảng 45–55%. Võ phu mới gặp Trận sư mới nằm sát mép trên, có lượt đo ra 55,5%. Hai ô này để bước Vf và 6a chỉnh, trước khi mở xếp hạng.
 - **Sai số:** cùng một ô chênh 1–3 điểm giữa các lượt đo.
 - **Trận dài:** người chơi giỏi đấu trung bình 101–113 giây, gần hết 120 giây. Bước Vc định mỗi hiệp tối đa 90 giây, nên nhiều hiệp giữa hai người giỏi sẽ phải phân định bằng phần trăm HP.
-- **Bài thử:** `tests/world/arenaBalance.test.ts` giữ cho ô tệ nhất không tệ hơn, và chỉ nhìn sơ các ô còn lại. Sau khi đổi số, chạy lại lệnh đo. Thêm `--strict` thì lệnh báo lỗi khi còn ô ngoài 45–55%.
+- **Bài thử:** `tests/world/arenaBalance.test.ts` giữ chặt hai ô: Trận sư mới gặp Kiếm Sĩ mới, ô tệ nhất hiện nay, và Võ phu giỏi gặp Trận sư giỏi, ô mà bộ số này đã sửa. Các cặp còn lại chỉ được nhìn sơ, lấy trung bình ba mức tay nghề, nên bài thử không thấy khi một mức lên và một mức xuống. Sau khi đổi số, chạy lại lệnh đo. Thêm `--strict` thì lệnh báo lỗi khi còn ô ngoài 45–55%.
 
 Bên yếu hơn thắng bao nhiêu, khi hai người cùng lớp và cùng tay nghề. Phần chênh Lực chiến chia đều cho HP và lực, 3.000 trận mỗi ô:
 
