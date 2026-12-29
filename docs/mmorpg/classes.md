@@ -86,7 +86,7 @@ Cảm Khí, Dẫn Khí, Khai Khiếu, Tụ Nguyên, Ngưng Phách, Ngự Vật, 
 ## Model Võ phu
 
 - **Nguồn:** `scripts/vophu/figure.glb` và `figure.webp`. [`scripts/vophu/build.mjs`](../../scripts/vophu/build.mjs) đặt hình lên khớp của kiếm sĩ rồi ghi `public/assets/vophu.glb`. Dựng lại bằng `node scripts/assets/build.mjs --only vophu`.
-- **Hoạt ảnh:** cả mười bảy đoạn nằm trong [`scripts/vophu/clips.mjs`](../../scripts/vophu/clips.mjs). Tám đoạn đang mở: đứng, chạy, ba cú đấm, thế đâm, thế quét và Song Kình. Chín đoạn sau cờ `clips` (`?try=clips`): vận chiêu, lướt, đỡ, hai thế gạt, trúng đòn, đi chậm, ngã và Thi lễ. Khi cờ tắt, chín đoạn đó lấy từ kiếm sĩ.
+- **Hoạt ảnh:** cả mười bảy đoạn nằm trong [`scripts/vophu/clips.mjs`](../../scripts/vophu/clips.mjs). Tám đoạn đang mở: đứng, chạy, ba cú đấm, thế đâm, thế quét và Song Kình. Chín đoạn sau cờ `clips` (`?try=clips`): vận chiêu, lướt, đỡ, hai thế gạt, trúng đòn, đi rình, gục và Thi lễ. Khi cờ tắt, chín đoạn đó lấy từ kiếm sĩ.
 - **Ba bộ quyền:** Quấn vải, Nhật quyền, Vũ quyền. Người chơi thấy bộ đang đeo của chính mình và của người khác.
 - **Tải:** chỉ tải khi có một Võ phu ở gần, theo danh sách `ON_CALL` trong [`src/render/late.ts`](../../src/render/late.ts). Trong lúc chờ, người đó hiện bằng hình kiếm sĩ. Sân hồ không tải model này.
 - **Thử bằng trình duyệt:** `pnpm build:world && pnpm build:world:web && node scripts/verify/world-fist.mjs`.
@@ -105,7 +105,7 @@ Cảm Khí, Dẫn Khí, Khai Khiếu, Tụ Nguyên, Ngưng Phách, Ngự Vật, 
 
 - **Nguồn:** `scripts/transu/figure.glb` và `figure.webp`. [`scripts/transu/build.mjs`](../../scripts/transu/build.mjs) dùng chung các bước với Võ phu trong [`scripts/ronin/fit.mjs`](../../scripts/ronin/fit.mjs). Dựng lại bằng `node scripts/assets/build.mjs --only transu`.
 - **Ba cây bút:** Bút trúc, Nhật bút, Vũ bút, tiện bằng mã trong [`scripts/transu/brushes.mjs`](../../scripts/transu/brushes.mjs).
-- **Hoạt ảnh:** cả mười bảy đoạn nằm trong [`scripts/transu/clips.mjs`](../../scripts/transu/clips.mjs). Tám đoạn đang mở: đứng, chạy, ba nét, thế đâm, thế quét và Bày Trận. Chín đoạn sau cờ `clips`, giống Võ phu. Khi ngã, bút rời tay: [`drop.mjs`](../../scripts/transu/drop.mjs) tính đường rơi, và bút có khớp riêng tên `brush`.
+- **Hoạt ảnh:** cả mười bảy đoạn nằm trong [`scripts/transu/clips.mjs`](../../scripts/transu/clips.mjs). Tám đoạn đang mở: đứng, chạy, ba nét, thế đâm, thế quét và Bày Trận. Chín đoạn sau cờ `clips`, giống Võ phu. Khi gục, bút rời tay: [`drop.mjs`](../../scripts/transu/drop.mjs) tính đường rơi, và bút có khớp riêng tên `brush`.
 - **Vải:** tà trước đi theo hai đùi. Tà sau, dải giấy phía sau và đuôi tóc mới đung đưa.
 - **Tải:** chỉ tải khi có một Trận sư ở gần, như Võ phu.
 - **Thử bằng trình duyệt:** `pnpm build:world && pnpm build:world:web && node scripts/verify/world-seal.mjs`.
