@@ -25,6 +25,7 @@ export default areaLike<typeof english>()({
   streak: 'Chuỗi ngày chơi · {days} ngày · {seals} dấu tuần',
   days: 'T2 T3 T4 T5 T6 T7 CN',
   weekText: `Chỉ tính lượt thường và ${names.daily}. Thử thách mới vào 7 giờ sáng thứ Hai. Tiến độ lưu trên máy này.`,
+  weekKeptText: `Chỉ tính lượt thường và ${names.daily}. Thử thách mới vào 7 giờ sáng thứ Hai. Ngày chơi và dấu tuần ở trên tài khoản, các con số khác của tuần ở trên máy này.`,
 
   recap: 'Kiếm Phổ · Nhìn lại tuần này',
   runs: '{runs} lượt · Tầng xa nhất {floor}',

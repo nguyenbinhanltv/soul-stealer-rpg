@@ -18,11 +18,13 @@ import { Outdated } from '../parts/Outdated';
 import { recall } from '../remember';
 import { Menu, type MenuScreenProps } from '../screens/Menu';
 import { useHud, type GameCommands } from '../store';
+import { wants } from '../tower/saves/sides';
 import type { Call, JoinWorld } from '../WorldEntry';
 import { worldPage } from '../worldPage';
 import { Coin } from './Coin';
-import { OnlineDetails, realmName, TowerDetails, type Ways } from './Details';
+import { OnlineDetails, TowerDetails, type Ways } from './Details';
 import { arenaDoor, newcomerOf, stageOf, unsettled, worldDoor, worthALook, type Door, type Known } from './doors';
+import { realmName } from './realm';
 import { useSession } from './useSession';
 
 /** It weighs two characters against each other, which nothing else in here does. */
@@ -140,6 +142,19 @@ function Who({ t, known: { reach, session }, ways }: { t: Say; known: Known; way
   );
 }
 
+const WANTS = { offer: 'saves.lobbyOffer', choose: 'saves.lobbyChoose', full: 'saves.lobbyFull' } as const;
+
+/** What his saves wait for. Without a word from him nothing changes, so it is one quiet line. */
+function Saves({ t, open }: { t: Say; open(): void }) {
+  const waits = useHud((s) => wants(s.tower));
+  if (!waits) return null;
+  return (
+    <button type="button" className="lobby__link lobby__saves" onClick={open}>
+      {t(WANTS[waits])}
+    </button>
+  );
+}
+
 function LanguageButton({ t, game }: { t: Say; game: GameCommands }) {
   const language = useHud((s) => s.settings.language);
   const next = LANGUAGES[(LANGUAGES.indexOf(language) + 1) % LANGUAGES.length];
@@ -181,6 +196,12 @@ export function Lobby({ game, open, touch, join, entry }: LobbyProps) {
   const doors: Record<ModeId, Door> = { tower: 'open', world: worldDoor(known), arena: arenaDoor(known) };
   const usable = open && !covered;
   const inviting = !!Invite && !!picked.inviting && mode === 'arena' && doors.arena === 'open';
+
+  // Both sides of his saves come up once by themselves, unless he is about something already. After that they are a line in the corner.
+  const offered = useHud((s) => s.tower.state === 'offer');
+  useEffect(() => {
+    if (usable && offered && untouched.current && game.tower?.unasked) game.openPage('saves');
+  }, [usable, offered]);
 
   /** The question that the last press put to the server, while he waits for the answer. */
   const waiting = useRef<AbortController>(null);
@@ -290,6 +311,7 @@ export function Lobby({ game, open, touch, join, entry }: LobbyProps) {
         {flags.languages && <LanguageButton t={t} game={game} />}
         {join && <Who t={t} known={known} ways={ways} />}
         <Outdated className="lobby__outdated" />
+        <Saves t={t} open={() => game.openPage('saves')} />
       </div>
       <div className="lobby__side">
         {inviting ? (
