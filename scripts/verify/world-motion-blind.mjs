@@ -13,7 +13,7 @@ export class Blind {
     const motion = new G.LocalMotion();
     this.view = Object.assign(Object.create(G.WorldView.prototype), {
       cast, scene, motion, predicted: motion.position, hand: new G.SwingLead(), stamp: 0, settings: {}, actors: new Map(),
-      effects: { receive() {}, hoof() {} }, threats: { covers: () => false },
+      effects: { receive() {}, hoof() {}, dash() {} }, threats: { covers: () => false },
       context: { quality: { level: 'high' } }, governor: { given: 0, scale: 1 },
       disk: new PlaneGeometry(1, 1), blob: new MeshBasicMaterial(),
     });

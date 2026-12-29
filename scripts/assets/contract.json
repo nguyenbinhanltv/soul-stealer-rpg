@@ -46,7 +46,7 @@
       "collar_R", "upper_arm_L", "upper_arm_R", "lower_arm_L", "lower_arm_R", "hand_L", "hand_R", "thigh_L",
       "thigh_R", "shin_L", "shin_R", "foot_L", "foot_R", "toes_L", "toes_R", "socket_hat",
       "socket_scarf_L", "socket_scarf_R", "socket_hand_L", "socket_hand_R", "socket_sheath", "socket_back", "socket_chest", "socket_blade_base",
-      "socket_blade_tip"
+      "socket_blade_tip", "brush"
     ],
     "clips": {
       "title": 4.0, "idle": 2.6, "run": 0.64, "slash_1": 0.3667, "slash_2": 0.3667, "slash_3": 0.5,

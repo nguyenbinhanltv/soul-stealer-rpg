@@ -3,6 +3,7 @@
  * the sockets the game looks for, what sways on him, and his thirty clips.
  */
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { EXTTextureWebP } from '@gltf-transform/extensions';
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { allClips } from './clips.mjs';
@@ -37,7 +38,7 @@ function edgeOf(steel) {
 }
 
 export async function buildRonin(io) {
-  const doc = await io.read(here('figure.glb').pathname);
+  const doc = await io.read(fileURLToPath(here('figure.glb')));
   const root = doc.getRoot();
   const [scene, ...unused] = root.listScenes().sort((a, b) => b.listChildren().length - a.listChildren().length);
   for (const other of unused) other.dispose();
@@ -135,6 +136,7 @@ export async function buildRonin(io) {
   return doc;
 }
 
+/** `loose` holds what comes off in a clip: for a bone of its own, frame by frame, where it is seen from the bone it hangs on. */
 export function animate(doc, buffer, bones, name, clip) {
   const { poses, seconds } = clip;
   const animation = doc.createAnimation(name);
@@ -160,4 +162,8 @@ export function animate(doc, buffer, bones, name, clip) {
   turns('socket_hat', gear.map(({ hat }) => hat.turn));
   track('socket_hat', 'translation', 'VEC3', gear.flatMap(({ hat }) => hat.at.toArray()));
   turns('socket_sheath', gear.map(({ sheath }) => sheath.turn));
+  for (const [bone, list] of Object.entries(clip.loose ?? {})) {
+    turns(bone, list.map(({ turn }) => turn));
+    track(bone, 'translation', 'VEC3', list.flatMap(({ at }) => at.toArray()));
+  }
 }

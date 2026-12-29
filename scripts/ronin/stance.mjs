@@ -87,6 +87,8 @@ export const GUARD = {
   down: 0, // 1 when he lies on the ground
   hat_rock: [0, 0, 0],
   laid: 0, // 1 when the scabbard has sunk to the ground beside him
+  grip: 1, // how firmly the right hand is closed: at 0 it is as loose as the left one
+  bareheaded: 0, // 1 for whoever wears no straw: the hands may come up to the face
 };
 /** Seconds over which the corners of a channel are rounded. Heavy parts turn slowly, a blade does not. */
 const ROUND = { hips: 0.014, hips_turn: 0.014, spine: 0.013, chest: 0.012, look: 0.014, foot_L: 0.006, foot_R: 0.006, blade: 0.007, sword: 0.009 };
@@ -262,7 +264,8 @@ export class Figure {
   }
 
   /** How far a point lies inside the straw of the hat, in metres. */
-  underHat(p) {
+  underHat(p, s) {
+    if (s.bareheaded) return 0;
     const v = inside(this.spin.head, p.clone().sub(this.place.head)).sub(HAT.at).applyAxisAngle(X, -HAT.lean * RAD);
     const r = Math.hypot(v.x, v.z);
     if (r > HAT.radius || v.y < 0) return 0;
@@ -282,10 +285,10 @@ export class Figure {
     for (const p of [middle, middle.clone().lerp(wrist, 0.5), wrist]) {
       const q = inside(this.spin.upperChest, p.clone().sub(this.place.upperChest));
       if (q.y > -0.34 && q.y < 0.14) cost += (100 * Math.max(0, 1 - Math.hypot(q.x / 0.215, (q.z + 0.02) / 0.17))) ** 2;
-      cost += (400 * this.underHat(p)) ** 2;
+      cost += (400 * this.underHat(p, s)) ** 2;
     }
     // The sleeve is wide, and stands up from the arm.
-    for (const p of [middle, middle.clone().lerp(this.shoulder[side], 0.45)]) cost += (500 * this.underHat(p.clone().addScaledVector(Y, SLEEVE))) ** 2;
+    for (const p of [middle, middle.clone().lerp(this.shoulder[side], 0.45)]) cost += (500 * this.underHat(p.clone().addScaledVector(Y, SLEEVE), s)) ** 2;
     return cost + (400 * Math.max(0, 0.075 - middle.y)) ** 2;
   }
 
@@ -332,7 +335,7 @@ export class Figure {
 
   fingers(side, s) {
     const m = side === 'left' ? 1 : -1;
-    const hold = side === 'right' ? 1 : Math.max(s.on_hilt, s.on_sheath);
+    const hold = side === 'right' ? s.grip : Math.max(s.on_hilt, s.on_sheath);
     const curl = s.curl;
     FINGERS.forEach((finger, i) => {
       const loose = [0.1 + curl * (0.55 + 0.16 * i), 0.12 + curl * (0.8 + 0.16 * i), 0.08 + curl * (0.5 + 0.1 * i)];
