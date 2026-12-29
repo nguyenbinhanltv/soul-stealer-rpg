@@ -2,13 +2,15 @@ import { randomUUID } from 'node:crypto';
 import type { Client } from 'pg';
 import { freshHero, type Hero } from '../../src/world/build';
 import { eraseDays, requireRule } from '../../src/world/rules';
+import { readSaid, textOf, thing } from '../../src/world/say';
 import { digest, secret, settling, unsettled } from './accounts';
+import { keepTold, toldOf } from './guilds';
 import type { Guild } from '../../src/world/community';
 import type { HallData } from './hall';
 import { initial } from './store';
 
 /** What stands in a kept book in place of a name. */
-export const gone = 'Kiếm sĩ đã rời';
+export const gone = textOf(thing('gone'));
 export const eraseSchema = `
 ALTER TABLE world_character ADD COLUMN IF NOT EXISTS erase_at timestamptz;
 CREATE INDEX IF NOT EXISTS world_erasures ON world_character(erase_at) WHERE erase_at IS NOT NULL;
@@ -30,7 +32,8 @@ export function ties(data: HallData, id: string, guilds: boolean) {
     return 'Chợ còn giữ hàng hoặc đồng của bạn. Đợi lô khép lại rồi xóa.';
   return '';
 }
-/** Gives the new name to every copy of this person that carries their code. */
+/** Gives the new name to every copy of this person that carries their code. Where they stand in something that was said, a
+ * line of the dictionary takes their place, so that it is read in the language of whoever reads it. */
 export function forget(value: unknown, id: string): boolean {
   if (!value || typeof value !== 'object') return false;
   let found = false;
@@ -38,6 +41,14 @@ export function forget(value: unknown, id: string): boolean {
   if (it.id === id && typeof it.name === 'string' && it.name !== gone) {
     it.name = gone;
     found = true;
+  }
+  if (typeof it.code === 'string' && it.params && typeof it.params === 'object') {
+    const params = it.params as Record<string, unknown>;
+    for (const [key, p] of Object.entries(params))
+      if (p && typeof p === 'object' && 'name' in p && 'id' in p && p.id === id) {
+        params[key] = thing('gone');
+        found = true;
+      }
   }
   for (const v of Object.values(it)) found = forget(v, id) || found;
   return found;
@@ -54,11 +65,12 @@ export function forgetAnswer(text: string, name: string, id: string, actor: stri
   if (target && last.test(op) && text.endsWith(' ' + name)) text = text.slice(0, -name.length) + gone;
   return text;
 }
-type Order = { id: string; actor: string | null; request: string; op: string; result: string; at: number };
+type Order = { id: string; actor: string | null; request: string; op: string; result: string; said?: unknown; at: number };
 const dayOf = (ms: number) => new Date(ms).toISOString().slice(0, 10) + ' · ';
-/** The book of a guild is plain text without codes. Each order says which line it wrote on which day and, for the way
- * into a guild, in which book. Exactly those lines are changed, so those of a namesake stay. */
-export function forgetLines(guilds: Pick<Guild, 'id' | 'name' | 'log'>[], orders: Order[], name: string, id: string) {
+/** A line in the book of a guild that says whom it is about is written anew. One from before the codes is only text: each
+ * order says which line it wrote on which day and, for the way into a guild, in which book. Exactly those lines are
+ * changed, so those of a namesake stay. */
+export function forgetLines(guilds: Pick<Guild, 'id' | 'name' | 'log' | 'told'>[], orders: Order[], name: string, id: string) {
   const inside = new Map<string, string>(),
     invited = new Map<string, string>(),
     theirs = new Set<string>();
@@ -86,9 +98,65 @@ export function forgetLines(guilds: Pick<Guild, 'id' | 'name' | 'log'>[], orders
     if (from !== to) for (const day of days(at)) (verb === 'invite' && !own ? invited : inside).set(day + from, day + to);
   }
   for (const g of guilds) {
-    const mine = theirs.has(g.id) || theirs.has(g.name);
-    g.log = g.log.map((l) => (mine && inside.get(l)) || invited.get(l) || l);
+    const mine = theirs.has(g.id) || theirs.has(g.name),
+      told = toldOf(g);
+    g.log = g.log.map((l, i) => {
+      const said = told[i];
+      if (said) return forget(said, id) ? (/^\d{4}-\d\d-\d\d · /.exec(l)?.[0] ?? '') + textOf(said) : l;
+      return (mine && inside.get(l)) || invited.get(l) || l;
+    });
+    if (g.told) keepTold(g, told);
   }
+}
+/** Orders of theirs, those that name them, and the sweeps that made them the head of a guild. */
+const ordersOf = async (db: Client, id: string) =>
+  (
+    await db.query<Order>(
+      `SELECT id,actor,request,op,result,changes->'said' AS said,(extract(epoch from at)*1000)::float8 AS at FROM world_hall_log
+       WHERE actor=$1::uuid OR op LIKE $2 OR (op='sweep' AND changes->'users' @> $3::jsonb)`,
+      [id, '%' + id + '%', JSON.stringify([{ id }])],
+    )
+  ).rows;
+/** The answers that name them, in the ledger, in the journal of whoever gave the order and as their last saved line. */
+async function forgetAnswers(db: Client, orders: Order[], name: string, id: string) {
+  const answers = orders.flatMap(({ id: row, actor, request, op, result, said }) => {
+    const named = !!said && forget(said, id),
+      known = named ? readSaid(said) : undefined;
+    const text = known ? textOf(known) : said && !named ? result : forgetAnswer(result, name, id, actor, op);
+    if (text === result && !named) return [];
+    return [{ id: row, actor, source: 'hall/' + actor + '/' + request, result, text, said: named ? said : null }];
+  });
+  if (!answers.length) return;
+  const q = `jsonb_to_recordset($1::jsonb) AS q(id bigint,actor uuid,source text,result text,text text,said jsonb)`,
+    list = [JSON.stringify(answers)];
+  const put = (column: string) =>
+    `CASE WHEN q.said IS NULL OR ${column} IS NULL THEN ${column} ELSE jsonb_set(${column},'{said}',q.said) END`;
+  await db.query(`UPDATE world_hall_log l SET result=q.text,changes=${put('l.changes')} FROM ${q} WHERE l.id=q.id`, list);
+  await db.query(
+    `UPDATE world_receipt r SET message=q.text,detail=${put('r.detail')} FROM ${q}
+     WHERE r.character_id=q.actor AND r.source=q.source AND r.message=q.result`,
+    list,
+  );
+  await db.query(`UPDATE world_character c SET receipt=q.text FROM ${q} WHERE c.id=q.actor AND c.receipt=q.result`, list);
+}
+/** The audit looks for a receipt behind every order of the hall, so those stay without words. */
+const emptyReceipts = (db: Client, id: string) =>
+  db.query(
+    `UPDATE world_receipt SET message='',inventory=NULL,detail=NULL,xp=0,ash=0 WHERE character_id=$1 AND source LIKE 'hall/%'`,
+    [id],
+  );
+/** A release from before the codes changes the sentences and does not know of the data beside them. What it has left in
+ * the own lines of somebody it erased tells who is still named there. */
+export async function forgetRest(db: Client) {
+  const {
+    rows: [left],
+  } = await db.query<{ owner: string }>(
+    `SELECT a.owner FROM world_access a WHERE a.kind='erased' AND EXISTS(SELECT 1 FROM world_receipt r
+     WHERE r.character_id=a.owner AND r.source LIKE 'hall/%' AND r.detail IS NOT NULL) LIMIT 1`,
+  );
+  if (!left) return;
+  await forgetAnswers(db, await ordersOf(db, left.owner), gone, left.owner);
+  await emptyReceipts(db, left.owner);
 }
 /** Takes a fighter out of a guild that could not be left. The book goes on with whoever stands next. */
 export function resign(data: HallData, id: string) {
@@ -212,16 +280,11 @@ export async function erase(db: Client, id: string, guilds: boolean): Promise<'e
       { users: [], previous, fees: x.fees, issued: x.issued },
     ]);
   }
-  // Orders of theirs, those that name them, and the sweeps that made them the head of a guild.
-  const { rows: orders } = await db.query<Order>(
-    `SELECT id,actor,request,op,result,(extract(epoch from at)*1000)::float8 AS at FROM world_hall_log
-     WHERE actor=$1::uuid OR op LIKE $2 OR (op='sweep' AND changes->'users' @> $3::jsonb)`,
-    [id, like, JSON.stringify([{ id }])],
-  );
+  const orders = await ordersOf(db, id);
   const chief = resign(data, id);
   data.cases = data.cases.filter((c) => c.target.id !== id);
-  forget(data, id);
   forgetLines(data.guilds, orders, name, id);
+  forget(data, id);
   await keepHall(db, data);
   if (chief)
     await db.query(
@@ -230,7 +293,7 @@ export async function erase(db: Client, id: string, guilds: boolean): Promise<'e
       [chief.id],
     );
 
-  // Names in what other players keep. A trade is written into the wallet without a code, so the ledger says which.
+  // Names in what other players keep. An older trade is written into the wallet without a code, so the ledger says which.
   const { rows: trades } = await db.query<{ ref: string; other: string }>(
     `SELECT DISTINCT split_part(l.op,':',4) AS ref, u->>'id' AS other
      FROM world_hall_log l CROSS JOIN LATERAL jsonb_array_elements(l.changes->'users') u
@@ -246,46 +309,32 @@ export async function erase(db: Client, id: string, guilds: boolean): Promise<'e
     const guild = o.hero.journey?.friends?.guild,
       lent = !!guild?.shown?.some((e) => e.id === id);
     if (lent) guild!.shown = guild!.shown!.filter((e) => e.id !== id);
-    let changed = forget(o.hero, id) || lent;
+    let changed = lent;
     for (const h of o.hero.journey?.wallet?.history ?? [])
-      if (trades.some((t) => t.other === o.id && t.ref === h.id) && h.note.includes(' · ' + name + ' · ')) {
+      if (h.said) {
+        if (!forget(h.said, id)) continue;
+        h.note = textOf(h.said);
+        changed = true;
+      } else if (trades.some((t) => t.other === o.id && t.ref === h.id) && h.note.includes(' · ' + name + ' · ')) {
         h.note = h.note.replace(' · ' + name + ' · ', ' · ' + gone + ' · ');
         changed = true;
       }
+    changed = forget(o.hero, id) || changed;
     if (changed) await db.query('UPDATE world_character SET hero=$2 WHERE id=$1', [o.id, o.hero]);
   }
   const { rows: matches } = await db.query('SELECT id,detail FROM world_match WHERE detail::text LIKE $1', [like]);
   for (const m of matches)
     if (forget(m.detail, id)) await db.query('UPDATE world_match SET detail=$2 WHERE id=$1', [m.id, m.detail]);
 
-  // The answers that name them, in the ledger, in the journal of whoever gave the order and as their last saved line.
-  const answers = orders
-    .map((o) => ({ ...o, text: forgetAnswer(o.result, name, id, o.actor, o.op) }))
-    .filter((o) => o.text !== o.result)
-    .map(({ id, actor, request, result, text }) => ({ id, actor, source: 'hall/' + actor + '/' + request, result, text }));
-  if (answers.length) {
-    const q = `jsonb_to_recordset($1::jsonb) AS q(id bigint,actor uuid,source text,result text,text text)`,
-      list = [JSON.stringify(answers)];
-    await db.query(`UPDATE world_hall_log l SET result=q.text FROM ${q} WHERE l.id=q.id`, list);
-    await db.query(
-      `UPDATE world_receipt r SET message=q.text FROM ${q}
-       WHERE r.character_id=q.actor AND r.source=q.source AND r.message=q.result`,
-      list,
-    );
-    await db.query(`UPDATE world_character c SET receipt=q.text FROM ${q} WHERE c.id=q.actor AND c.receipt=q.result`, list);
-  }
+  await forgetAnswers(db, orders, name, id);
   await db.query(
     `UPDATE world_hall_log SET changes=jsonb_set(changes,'{closed,target,name}',to_jsonb($2::text))
      WHERE changes#>>'{closed,target,id}'=$1`,
     [id, gone],
   );
 
-  // What was only theirs. The audit looks for a receipt behind every order of the hall, so those stay without words. The
-  // rest of the journal follows in `clearJournals`.
-  await db.query(
-    "UPDATE world_receipt SET message='',inventory=NULL,xp=0,ash=0 WHERE character_id=$1 AND source LIKE 'hall/%'",
-    [id],
-  );
+  // What was only theirs. The rest of the journal follows in `clearJournals`.
+  await emptyReceipts(db, id);
   await db.query(
     'DELETE FROM world_account WHERE fighter=$1 OR (issuer,subject) IN (SELECT issuer,subject FROM world_identity WHERE owner=$1)',
     [id],

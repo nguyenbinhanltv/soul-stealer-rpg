@@ -27,6 +27,7 @@ import { chamber } from './encounter';
 import { fire, scorch } from './floor';
 import type { Ending, Room } from './rooms';
 import { alternate } from './twins';
+import { joined, say } from '../../src/world/say';
 
 /** Health of each enemy alone against one fighter, and of each lord. Set with scripts/verify/world-hunts.mjs. */
 const vigour: Record<Foe, number> = { husk: 66, wisp: 50, brute: 220, warden: 240 };
@@ -386,9 +387,9 @@ export class HuntRoom implements Challenge, Room {
   }
   farewell(id: string, how: Ending) {
     const paid = this.paid.get(id) ?? 0;
-    if (how === 'won' && paid === stages) return '';
-    const why = { late: 'Hết giờ', fallen: 'Cả đội đã gục', left: 'Đã rời ải săn', won: 'Đã hạ thủ lĩnh' }[how];
-    return why + (paid ? ' · Giữ phần của ' + paid + '/' + stages + ' chặng' : '');
+    if (how === 'won' && paid === stages) return [];
+    const why = { late: 'tidings.runLate', fallen: 'tidings.runFallen', left: 'tidings.runLeft', won: 'tidings.runWon' } as const;
+    return joined(say(why[how]), paid > 0 && say('tidings.huntPaid', { n: paid, all: stages }));
   }
   /** Seconds at the lamp, seals that are still dark, or the enemies between here and the next stage. */
   private get left() {

@@ -1,4 +1,4 @@
-import { voiceOf } from '../world/voice';
+import { useWords, whyNot } from './words';
 import { useT } from '../i18n/useT';
 import { serverNow } from '../net/world';
 import { previewOf } from '../world/compare';
@@ -46,7 +46,7 @@ const tabs = ['Mục tiêu', 'Tự luyện', 'Trang ghi', 'Nét dấu'];
 export function WorldMerits({ hero: h, frame, self, send, track, busy, sending }: AdventureProps) {
   const b = merits(h)!,
     rank = profile(h)!,
-    v = voiceOf(h),
+    v = useWords(h),
     marks = marksOf(h),
     goal = goalState(h)!;
   const t = useT('world');
@@ -84,7 +84,7 @@ export function WorldMerits({ hero: h, frame, self, send, track, busy, sending }
     } catch (e) {
       return (
         <>
-          <p className="world-unmet">{v((e as Error).message)}</p>
+          <p className="world-unmet">{v(whyNot(e))}</p>
           <Button onClick={() => ask('')}>{t('common.back')}</Button>
         </>
       );

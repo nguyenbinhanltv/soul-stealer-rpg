@@ -1,5 +1,5 @@
 import type english from '../en/glossary';
-import { areaLike } from '../phrase';
+import { areaLike } from '../phrase.ts';
 
 export default areaLike<typeof english>()({
   tower: 'Tháp Vô Hạn',

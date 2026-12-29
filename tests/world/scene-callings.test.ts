@@ -13,6 +13,8 @@ import { Region, type RegionEvent } from '../../server/world/region';
 import { sceneFor, type Scene } from '../../server/world/scenes';
 import { initial } from '../../server/world/store';
 import type { Mob } from '../../src/world/zone';
+import { type Word } from '../../src/world/say';
+import { spoken } from './spoken';
 
 type Keys = { x?: number; z?: number; keys?: number };
 type How = (s: Scene) => Keys | undefined | void;
@@ -36,7 +38,7 @@ async function pupilInStore(current: TestStore, calling: Calling) {
   const token = await current().create('Bạch', '', calling);
   const { id } = await current().lookup(token);
   const read = async () => (await current().lookup(token)).hero;
-  const command = async (op: string, apply: (h: Hero) => string) =>
+  const command = async (op: string, apply: (h: Hero) => Word) =>
     current().command(id, randomUUID(), op, (await read()).version, apply);
   await command('seed', (h) => {
     Object.assign(h, master(calling), { version: h.version });
@@ -291,7 +293,7 @@ it('refuses every scene of an art that belongs to somebody else, and keeps what 
       for (const kind of ['art:*:0', 'lantern:*', 'reverse:*', 'saved:*', 'with:art:*:0']) {
         const choice = kind.replace('*', art);
         const e = entry(choice, h);
-        expect((e.why ?? ((h) => closed(h, e.art, e.step)))(h), calling + ' ' + choice).toBe(why);
+        expect(spoken((e.why ?? ((h) => closed(h, e.art, e.step)))(h)), calling + ' ' + choice).toBe(why);
       }
       b.lessons[art] = 1;
       expect(wantsShown(h, { id: 'u', attempt: 'x', art, step: 1 })).toBe(mine);

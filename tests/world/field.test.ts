@@ -21,6 +21,7 @@ import {
   winterCamps,
 } from '../../src/world/shore';
 import { Zone } from '../../src/world/zone';
+import { spoken } from './spoken';
 
 type Fighter = ReturnType<Zone['join']>;
 
@@ -304,13 +305,13 @@ it('marks a form of the dummy once it is done in a fight, in any order, and chan
   const deed = (kind: FieldEvent['kind'], n: number): FieldEvent => ({ id: 'An', source: kind + n, kind });
   const did = (kind: FieldEvent['kind'], n: number) => applyField(h, deed(kind, n));
   // The last form of the last door comes first.
-  expect(did('light', 0)).toBe('Trả kiếm · Thực chiến 1/3');
+  expect(spoken(did('light', 0))).toBe('Trả kiếm · Thực chiến 1/3');
   const [reply] = answered(HZ, (x) => Object.assign(x, structuredClone(h)));
-  expect(applyField(h, reply)).toBe('Giữ nhịp · Thực chiến 1/2');
-  expect(did('reply', 1)).toBe('Giữ nhịp · Thực chiến 2/2');
-  expect(did('reply', 2)).toBe('Trả kiếm · Thực chiến 2/3');
-  expect(did('cut', 0)).toBe('Mượn lực · Thực chiến 1/1');
-  expect(did('lure', 0)).toBe('Trả kiếm · Thực chiến 3/3');
+  expect(spoken(applyField(h, reply))).toBe('Giữ nhịp · Thực chiến 1/2');
+  expect(spoken(did('reply', 1))).toBe('Giữ nhịp · Thực chiến 2/2');
+  expect(spoken(did('reply', 2))).toBe('Trả kiếm · Thực chiến 2/3');
+  expect(spoken(did('cut', 0))).toBe('Mượn lực · Thực chiến 1/1');
+  expect(spoken(did('lure', 0))).toBe('Trả kiếm · Thực chiến 3/3');
   expect(marks()).toEqual([{ done: 1, need: 1 }, { done: 2, need: 2 }, { done: 3, need: 3 }]);
   // Every form is marked once, and then the deed is no longer even written down.
   expect(answered(HZ, (x) => Object.assign(x, structuredClone(h)))).toEqual([]);
@@ -337,9 +338,9 @@ it('counts the marks an old book already has and never opens a door with a new o
   expect(combatMarks(book, 'rhythm')).toEqual({ done: 0, need: 2 });
   // The form that is still open goes first. The mark of the one from the dummy waits for the next blow.
   const reply = (n: number) => applyField(h, { id: 'An', source: 'r' + n, kind: 'reply' });
-  expect(reply(0)).toBe('Giữ nhịp · Đã qua bài · Thực chiến 1/2');
+  expect(spoken(reply(0))).toBe('Giữ nhịp · Đã qua bài · Thực chiến 1/2');
   expect(book.trials.rhythm.steps).toEqual(['lesson', 'field']);
-  expect(reply(1)).toBe('Giữ nhịp · Thực chiến 2/2');
+  expect(spoken(reply(1))).toBe('Giữ nhịp · Thực chiến 2/2');
   expect(book.trials.rhythm.steps).toEqual(['lesson', 'field']);
   expect(book).toMatchObject({ passed: 1, field: { rhythm: [0] } });
   expect(() => reply(2)).toThrow();

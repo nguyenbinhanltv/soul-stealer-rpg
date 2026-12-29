@@ -1,5 +1,5 @@
 import type english from '../en/relics';
-import { areaLike } from '../phrase';
+import { areaLike } from '../phrase.ts';
 
 export default areaLike<typeof english>()({
   title: 'Áo và ngọc',

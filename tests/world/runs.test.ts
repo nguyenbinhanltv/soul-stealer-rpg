@@ -30,6 +30,7 @@ import { Parties } from '../../server/world/party';
 import { mutation, Region, type RegionEvent } from '../../server/world/region';
 import { initial } from '../../server/world/store';
 import { isolated } from './isolated';
+import { spoken } from './spoken';
 
 // A first try gets a seed of its own. Here it is always the one of `spec`, so the same hands need the same ticks.
 vi.mock('node:crypto', async (load) => ({ ...(await load<typeof import('node:crypto')>()), randomInt: () => 4 }));
@@ -621,7 +622,7 @@ it('gives the companion on the way one trip for each stage won, and remembers th
   expect(barn.trips).toEqual({ bird: 0, fox: 0 });
   barn.owned.push('fox');
   barn.pet = 'fox';
-  expect(win(1)).toContain('Cáo trúc +1 chuyến');
+  expect(spoken(win(1))).toContain('Cáo trúc +1 chuyến');
   passage(h, 'a', { ticket: spec(4), won: false, earned: [] });
   passage(h, 'a', { ticket: spec(4), won: true, earned: ['b'] });
   expect(barn.trips).toEqual({ bird: 0, fox: 1 });
@@ -770,7 +771,7 @@ it('gives a checkpoint up on purpose, only at the dock with nothing going on', (
   expect(command).toMatchObject({ id: 'a', request: { arg: 'run:drop:kiln' } });
   expect(command.op === 'command' && command.quest).toBeUndefined();
   const drop = mutation('run:drop:kiln');
-  expect(drop(h)).toBe('Lò chìm · Đã bỏ điểm lưu');
+  expect(spoken(drop(h))).toBe('Lò chìm · Đã bỏ điểm lưu');
   expect([h.xp, h.ash, h.journey!.runs!.tickets.kiln]).toEqual([24, 5, undefined]);
   expect(() => drop(h)).toThrow('Không còn điểm lưu');
   events.length = 0;
@@ -895,7 +896,7 @@ it('gives a helper who also stands before this stage the next checkpoint, and no
     kiln = (h.journey!.heritage!.kiln = { id: 'mine', gear: 'x' });
   const proof = { c: { ticks: 1, hits: 0, solved: true, defended: true } };
   const help: Passage = { ticket: spec(0, ['a', 'c']), won: true, earned: ['c'], guests: ['c'], proof };
-  expect(passage(h, 'c', help)).toBe(
+  expect(spoken(passage(h, 'c', help))).toBe(
     'Thợ giữ than · +20 tu vi · +5 tro · Đã giúp đồng đội · Nhận Áo Giữ Than và Hồn Thợ giữ than',
   );
   expect(h.journey!.heritage!.kiln).toBe(kiln);
@@ -924,8 +925,8 @@ it('promises a checkpoint only to somebody who has won one', () => {
   unlock(h, [...features], 0);
   h.quests.push('warden');
   const enter = { ticket: spec(0), won: false, earned: [] };
-  expect(passage(h, 'a', enter)).toBe('Lò chìm · Thợ giữ than');
-  expect([again(spec(0)), again(spec(1)), again(spec(1), true)]).toEqual([
+  expect(spoken(passage(h, 'a', enter))).toBe('Lò chìm · Thợ giữ than');
+  expect([again(spec(0)), again(spec(1)), again(spec(1), true)].map(spoken)).toEqual([
     'Thử lại từ đầu',
     'Thử lại từ điểm lưu',
     'Tiến độ của bạn giữ nguyên',

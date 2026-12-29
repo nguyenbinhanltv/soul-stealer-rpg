@@ -22,6 +22,7 @@ import { heritage, bells, lampFrom, lampLimit, lampPrice, scene } from './herita
 import { enabled } from './journey';
 import { dares, focusTask, goalState, marksOf, merits, milestones, paths, trial, trialState } from './merits';
 import { marketLock } from './market';
+import { textOf } from './say';
 import { doors, fought, grounds, profile, xpText } from './progression';
 import { nextRecipe } from './route';
 import { allowed, expeditions, hardMedal, ticketFor, type Dungeon } from './runs';
@@ -351,7 +352,7 @@ export function agenda(h: Hero, now: number): Step[] {
       add({
         kind: 'forge',
         title: gearNames[it.model] + ' +' + q.n,
-        detail: q.missing.length ? q.missing.join(' · ') : 'Đủ tro, tinh thạch và phôi',
+        detail: q.missing.length ? textOf(q.missing) : 'Đủ tro, tinh thạch và phôi',
         minutes: q.missing.length ? hunting(xp, ash) + 2 : 2,
         page: 'workshop',
         pin: q.missing.length ? undefined : 'forge',
@@ -438,11 +439,12 @@ export function agenda(h: Hero, now: number): Step[] {
     else if (arts.trial && open.includes(arts.trial.art)) {
       const { art, set } = arts.trial,
         used = proven(arts, art),
+        why = reason(h, art),
         // It works only in the set it was taken along with, and only while the pair of that set can bear it.
         idle = used
           ? undefined
           : tried(h) === art
-            ? reason(h, art)
+            ? why && textOf(why)
             : 'Đang thử ở bộ ' + (set + 1) + ' · Đổi về bộ đó hoặc mang đi thử lại ở bộ này';
       add({
         kind: 'art',
@@ -506,7 +508,7 @@ export function agenda(h: Hero, now: number): Step[] {
       add({
         kind: 'art',
         title: 'Người lái đò trở lại',
-        detail: ferryman(arts),
+        detail: textOf(ferryman(arts)),
         minutes: 2,
         page: 'arts',
         pin: 'dummy',

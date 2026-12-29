@@ -18,6 +18,7 @@ import { equip, Zone, type GateState, type Settlement, type ZoneState } from '..
 import { bellRoad, boarding, distance, lakePlaces, origin, places, type Point } from '../../src/world/shore';
 import { greetingClip, greetingTicks, HZ, neutral, type Input, type Request, type Signal } from '../../src/world/protocol';
 import { gateRank, type Fighter } from '../../src/world/hits';
+import { say, wordsOf, type PlainCode, type Saying, type Word } from '../../src/world/say';
 import { truce } from '../../src/world/versus';
 import { Interest } from './interest';
 import { encodeFrame } from '../../src/world/wire';
@@ -102,13 +103,13 @@ export type RegionEvent =
       owner: number;
       hall?: import('./hall').Context;
       site?: Site;
-      quest?: string;
+      quest?: Saying;
       atShrine?: string[];
       /** Who of a guild has walked with a newcomer to the first shrine. */
       guide?: string;
     };
 
-export function mutation(action: string, quest?: string) {
+export function mutation(action: string, quest?: Saying) {
   return (hero: Hero) => {
     const kind = /^run:drop:(kiln|palace)$/.exec(action)?.[1];
     if (kind) return dropTicket(hero, kind as Dungeon, Date.now());
@@ -184,16 +185,16 @@ export class Region implements Runtime {
     const { saved, area, legacy, areaPreview } = boot;
     this.limit = boot.limit;
     this.zone = saved ? Zone.resume(saved.state, saved.t, areaPreview) : new Zone(area, randomUUID(), areaPreview);
-    this.dojo = new Dojo(this.zone, this.actors, (id, message) => this.emit({ op: 'notice', id, message }));
-    this.drills = new Drills(this.zone, (id, message) => this.emit({ op: 'notice', id, message }));
+    const notice = (id: string, word: Word) => this.emit({ op: 'notice', id, message: wordsOf(word) });
+    this.dojo = new Dojo(this.zone, this.actors, notice);
+    this.drills = new Drills(this.zone, notice);
     this.versus = new Versus(
       this.zone,
       this.actors,
-      (id, message) => this.emit({ op: 'notice', id, message }),
+      notice,
       (id) => this.rooms.occupied(id),
       boot.arena && ((ids, arms, even) => this.emit({ op: 'pact', ids, pact: { arms, even } })),
     );
-    const notice = (id: string, message: string) => this.emit({ op: 'notice', id, message });
     this.rooms = new Rooms(this.zone, this.actors, notice, boot.hunts ?? huntLimit);
     if (!saved && legacy && area === 'shore') {
       this.zone.t = legacy.t;
@@ -244,7 +245,7 @@ export class Region implements Runtime {
   ask(q: Question): Positions {
     const z = this.zone;
     if (q.op === 'flush') {
-      for (const p of z.people.values()) stopHunt(z, p, 'Máy chủ tạm dừng');
+      for (const p of z.people.values()) stopHunt(z, p, 'tidings.haltServer');
       this.versus.close();
       this.stopped = true;
       this.checkpoint();
@@ -306,7 +307,7 @@ export class Region implements Runtime {
   private lift(c: Actor): Positions[number] {
     const { zone: z } = this,
       { p } = c;
-    stopHunt(z, p, 'Đổi vùng');
+    stopHunt(z, p, 'tidings.haltRegion');
     p.walk = undefined;
     p.mounted = false;
     p.input = neutral();
@@ -359,7 +360,7 @@ export class Region implements Runtime {
       if (this.paused)
         for (const { p } of this.actors.values()) {
           p.input = neutral();
-          stopHunt(z, p, 'Tạm dừng');
+          stopHunt(z, p, 'tidings.haltPause');
           p.walk = undefined;
           p.slashUntil = p.castUntil = -1;
           p.lastInput = z.t - HZ;
@@ -396,14 +397,14 @@ export class Region implements Runtime {
       this.drills.stop(m.id);
       this.versus.remove(m.id);
       this.rooms.remove(m.id);
-      stopHunt(z, p, 'Rời thế giới');
+      stopHunt(z, p, 'tidings.haltLeft');
       z.remove(m.id);
       this.actors.delete(m.id);
     } else if (m.op === 'presence') {
       c.epoch = m.epoch;
       c.seq = 0;
       c.interest.clear();
-      stopHunt(z, p, 'Đổi phiên');
+      stopHunt(z, p, 'tidings.haltSession');
       this.drills.stop(m.id);
       p.session = m.connected;
       p.mounted = false;
@@ -437,14 +438,14 @@ export class Region implements Runtime {
         const d = m.data;
         if (d.keys || Math.hypot(d.x, d.z) > 0.1) {
           p.walk = undefined;
-          stopHunt(z, p, 'Chơi tay');
+          stopHunt(z, p, 'tidings.haltHand');
         }
         p.input = { x: d.x, z: d.z, keys: p.input.keys | d.keys, ...(d.held && { held: d.held }) };
         p.lastInput = z.t;
         c.seq = m.seq;
       } else if (m.op === 'action' && m.request.epoch === c.epoch) {
         if (this.waiting) {
-          stopHunt(z, p, 'Đã dừng');
+          stopHunt(z, p, 'tidings.haltStopped');
           this.held.push(m);
           return;
         }
@@ -466,7 +467,7 @@ export class Region implements Runtime {
       p.walk = undefined;
       p.input = neutral();
     }
-    stopHunt(z, p, 'Đã dừng');
+    stopHunt(z, p, 'tidings.haltStopped');
     if (arg === 'halt') return;
     if (!/^(walk|hall|vs):|^ride$/.test(arg)) p.truce = 0;
     if (arg === 'study:stop') return this.dojo.stop(p.id);
@@ -605,19 +606,18 @@ export class Region implements Runtime {
       }
     }
     const stone = c.near(places.shrine, 8);
-    const quest = (ok: boolean, msg: string) => {
+    const quest = (ok: boolean, done: PlainCode) => {
       requireRule(ok && !h.quests.includes(arg), 'Chưa đủ điều kiện');
-      return msg;
+      return say(done);
     };
-    let message: string | undefined;
-    if (z.area === 'lake')
-      message = quest(arg === 'lake' && c.near(lakePlaces.shrine), 'Đã mở lối tắt · Miếu cổ và Bến tuyết');
-    else if (arg === 'shrine') message = quest(stone, 'Đã lưu bia hồi sinh');
-    else if (arg === 'bridge') message = quest(c.near(places.bridge), 'Đã hạ cầu trúc');
+    let said: Saying | undefined;
+    if (z.area === 'lake') said = quest(arg === 'lake' && c.near(lakePlaces.shrine), 'tidings.wayOpened');
+    else if (arg === 'shrine') said = quest(stone, 'tidings.tabletKept');
+    else if (arg === 'bridge') said = quest(c.near(places.bridge), 'tidings.bridgeDown');
     else if (arg === 'bamboo')
-      message = quest(c.near(places.grove) && h.quests.includes('bridge'), 'Đèn thứ nhất · Phá Quỷ Môn');
+      said = quest(c.near(places.grove) && h.quests.includes('bridge'), 'tidings.firstLamp');
     else if (arg === 'ferry')
-      message = quest(c.near(places.ferry, 4) && h.quests.includes('gate'), 'Đủ ba đèn · Có thể sang Băng Hồ');
+      said = quest(c.near(places.ferry, 4) && h.quests.includes('gate'), 'tidings.threeLamps');
     else
       requireRule(
         c.near(places.forge, 12) || (stone && !h.rootKnown && ['focus', 'pursuit'].includes(arg)),
@@ -630,7 +630,7 @@ export class Region implements Runtime {
             .map((a) => a.p.id)
         : undefined;
     const guide = arg === 'shrine' ? this.escort.guide(p.id) : undefined;
-    this.emit({ op: 'command', id: p.id, owner: c.owner, request: d, quest: message, atShrine, guide });
+    this.emit({ op: 'command', id: p.id, owner: c.owner, request: d, quest: said, atShrine, guide });
   }
   /** Where a party member stands, which is what the party page tells as well: the body left behind, never a room. */
   private whereabouts(id: string) {
@@ -699,7 +699,7 @@ export class Region implements Runtime {
     }
     this.dojo.step();
     this.drills.step();
-    if (deaths !== z.deaths) for (const p of z.people.values()) if (p.dead) stopHunt(z, p, 'Đã ngã xuống');
+    if (deaths !== z.deaths) for (const p of z.people.values()) if (p.dead) stopHunt(z, p, 'tidings.haltFell');
     if (phase === 'fight' && z.gate.phase === 'rest') {
       const won = z.t < previous.end;
       for (const [id, c] of this.actors) {

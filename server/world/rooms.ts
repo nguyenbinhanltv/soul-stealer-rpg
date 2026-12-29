@@ -4,6 +4,7 @@ import { ticketFor, type Dungeon, type Outing, type Role } from '../../src/world
 import type { Fighter } from '../../src/world/hits';
 import { HZ, neutral, type Frame } from '../../src/world/protocol';
 import { requireRule } from '../../src/world/rules';
+import { type Saying, type Word, say } from '../../src/world/say';
 import { distance, origin, type Point } from '../../src/world/shore';
 import { clearArt, equip, type Settlement, type Zone } from '../../src/world/zone';
 import { dungeon, hunting, type Goal } from './goals';
@@ -26,7 +27,7 @@ export interface Room {
   /** What has been won on this tick and has to be written down. Asked for once a tick. */
   settle(late: boolean): Partial<Settlement> | undefined;
   /** The last word to somebody, if there is one. */
-  farewell(id: string, how: Ending): string;
+  farewell(id: string, how: Ending): Saying[];
 }
 type Queue = {
   goal: Goal;
@@ -51,7 +52,7 @@ export class Rooms {
   constructor(
     private z: Zone,
     private actors: Map<string, Actor>,
-    private notify: (id: string, msg: string) => void,
+    private notify: (id: string, msg: Word) => void,
     /** How many hunts may be under way at once. */
     private hunts: number,
   ) {}
@@ -209,7 +210,7 @@ export class Rooms {
       q = this.queues.get(id);
     if (arg === 'run:leave') {
       const word = room?.farewell(id, 'left');
-      if (word) this.notify(id, word);
+      if (word?.length) this.notify(id, word);
       this.remove(id);
       return;
     }
@@ -245,8 +246,8 @@ export class Rooms {
     for (const who of members) {
       const c = this.actors.get(who);
       requireRule(c && this.viable(who) && !this.occupied(who), 'Tập hợp tại Bến Đèn, ngoài giao tranh');
-      const need = goal.refusal(c.p.hero);
-      requireRule(!need, c.p.name + ' · ' + need);
+      const why = goal.refusal(c.p.hero);
+      requireRule(!why, why && say('refusals.mateRefused', { name: { id: who, name: c.p.name }, why }));
     }
     requireRule(this.compatible(members), 'Không thể ghép nhóm này');
     const search = mode === 'seek';
@@ -374,7 +375,7 @@ export class Rooms {
       if (!r.won && !late && !fallen) continue;
       for (const id of [...z.people.keys()]) {
         const word = r.farewell(id, late ? 'late' : fallen ? 'fallen' : 'won');
-        if (word) this.notify(id, word);
+        if (word.length) this.notify(id, word);
         this.remove(id);
       }
     }

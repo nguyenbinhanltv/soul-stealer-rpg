@@ -2,6 +2,7 @@ import type { Hero, Area } from './build';
 import type { Site } from './journey';
 import { distance, marks, trails, places, camps, type Point } from './shore';
 import { requireRule } from './rules';
+import { say, takes, thing, type Saying } from './say';
 import { deposits, total, use } from './workshop';
 import type { Signal } from './protocol';
 export const stable = { horse: 'Ngựa đường trúc', deer: 'Hươu tuyết', bird: 'Chim đèn', fox: 'Cáo trúc' } as const;
@@ -66,32 +67,33 @@ export function tame(h: Hero, kind: Mount | Pet) {
   if (kind === 'deer') return s.side.includes(3) && !!bench && total(bench, 'reins') > 0;
   return kind === 'bird' ? s.choices.length >= 4 : s.side.includes(1);
 }
-export function keep(h: Hero, p: Site, arg: string) {
+export function keep(h: Hero, p: Site, arg: string): Saying {
   const j = h.journey!,
     b = j.stable!;
   const near = (area: Area, id: string) => area === p.area && distance(p, marks(area)[id]) <= 6;
   if (arg === 'hide') {
     b.hideOthers = !b.hideOthers;
-    return b.hideOthers ? 'Đã ẩn thú người khác' : 'Đã hiện thú người khác';
+    return say(b.hideOthers ? 'receipts.othersHidden' : 'receipts.othersShown');
   }
   if (arg === 'trail') {
     requireRule(tame(h, 'horse') && near('shore', 'bridge') && !b.footsteps, 'Theo dấu chân tại cầu trúc');
     b.footsteps = true;
-    return 'Dấu vó hướng về thuyền cô Vân';
+    return say('receipts.hoofprints');
   }
   if (arg === 'rare') {
     requireRule(grade(b, 'bird') >= 2, 'Đưa Chim đèn đi thêm vài chuyến');
     b.rare = !b.rare;
-    return b.rare ? 'Ưu tiên dấu đã khám phá' : 'Ưu tiên vật liệu gần';
+    return say(b.rare ? 'receipts.rareFirst' : 'receipts.nearFirst');
   }
   if (arg === 'dismiss' || arg === 'rest') {
     requireRule(near('shore', 'dock'), 'Đổi thú tại Bến Đèn');
     if (arg === 'dismiss') delete b.pet;
     else delete b.mount;
-    return 'Đã đưa thú về chuồng';
+    return say('receipts.stabled');
   }
   requireRule(Object.hasOwn(stable, arg), 'Thú không hợp lệ');
-  const kind = arg as Mount | Pet;
+  const kind = arg as Mount | Pet,
+    won = !b.owned.includes(kind);
   if (!b.owned.includes(kind)) {
     if (kind === 'horse') requireRule(b.footsteps && tame(h, kind) && near('shore', 'ferry'), hint.horse);
     if (kind === 'deer') {
@@ -104,7 +106,8 @@ export function keep(h: Hero, p: Site, arg: string) {
   } else requireRule(near('shore', 'dock'), 'Đổi thú tại Bến Đèn');
   if (kind === 'horse' || kind === 'deer') b.mount = kind;
   else b.pet = kind;
-  return 'Đồng hành · ' + stable[kind];
+  const note = say('receipts.companion', { companion: thing(kind) });
+  return won && kind === 'deer' ? takes(note, { reins: 1 }) : note;
 }
 export type AnimalRow = [id: string, mount: Mount | null, pet: Pet | null, rank: number, color: number];
 /** How long the fox remembers a call from the party, in seconds. */

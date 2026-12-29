@@ -2,6 +2,7 @@ import type { Area, Hero, Reward } from './build';
 import type { FieldEvent, Site } from './journey';
 import { distance, marks } from './shore';
 import { requireRule } from './rules';
+import { joined, say, type PlainCode, type Said, type Saying } from './say';
 
 /** The order of chapters, side jobs and repeat jobs. Choices, side jobs and records are kept by their place in it, so
  * whoever moves or inserts one raises this number and rewrites what older saves hold. */
@@ -275,16 +276,16 @@ export function relevant(s: Story, e: FieldEvent) {
   return e.kind === 'light' && !s.crossings;
 }
 /** Returns what to say about it, when that is not plain from the job. */
-export function storyField(s: Story, e: FieldEvent) {
+export function storyField(s: Story, e: FieldEvent): Saying | undefined {
   if (e.kind === 'cut' || e.kind === 'lure') s.trees = Math.min(2, s.trees + 1);
   if (e.kind === 'guard' && e.place) {
     s.guards = Math.min(5, s.guards + 1);
     if (s.places.length < 2 && !s.places.includes(e.place)) s.places.push(e.place);
   }
   if (e.kind === 'light') s.crossings = 1;
-  if (!reading(s) || !parries.includes(e.kind)) return '';
+  if (!reading(s) || !parries.includes(e.kind)) return;
   s.read!++;
-  return 'Người gác cầu · ' + (reading(s) ? s.read + '/' + blows : 'Đã đọc được hai đòn');
+  return reading(s) ? say('receipts.blowRead', { n: s.read!, all: blows }) : say('receipts.blowsRead');
 }
 export function ending(s: Story) {
   if (!s.choices.length) return '';
@@ -306,14 +307,15 @@ export function ending(s: Story) {
     ][s.choices[0] * 2 + s.choices[5]]
   );
 }
-export function tale(h: Hero, p: Site, arg: string) {
+const told = (line: string) => say(`tales.${line}` as PlainCode);
+export function tale(h: Hero, p: Site, arg: string): Said {
   const s = h.journey!.story;
   const pin = /^pin:(story|work[0-3]|side[0-5]|off)$/.exec(arg);
   if (pin) {
     const key = pin[1];
     requireRule(!key.startsWith('side') || s.choices.length > Number(key.slice(4)), 'Chưa gặp người giao việc');
     s.pinned = key === 'off' ? '' : key;
-    return s.pinned ? 'Đã ghim việc' : 'Đã bỏ ghim';
+    return say(s.pinned ? 'receipts.jobPinned' : 'receipts.jobUnpinned');
   }
   const target = storyGoal(h),
     n = s.choices.length;
@@ -322,7 +324,7 @@ export function tale(h: Hero, p: Site, arg: string) {
   if (vow) {
     requireRule(n === 3 && !s.oath && h.quests.includes('lake') && meet(part.stop, p), 'Hãy gióng chuông ở Miếu cổ');
     s.oath = vow[1] as Story['oath'];
-    return 'Đã lưu lời hẹn';
+    return say('receipts.oathKept');
   }
   const resolve = /^choose:([0-5]):([01])$/.exec(arg);
   if (resolve) {
@@ -334,7 +336,7 @@ export function tale(h: Hero, p: Site, arg: string) {
       if (s.pinned === 'story') s.pinned = '';
       s.lamp = s.choices[0] * 2 + choice + 1;
     }
-    return part.echoes[choice];
+    return told(`echo${n}x${choice}`);
   }
   const side = /^side:([0-5])$/.exec(arg);
   if (side) {
@@ -343,7 +345,7 @@ export function tale(h: Hero, p: Site, arg: string) {
     s.side.push(i);
     if (s.pinned === 'side' + i) s.pinned = '';
     s.marks++;
-    return journal[i].extra;
+    return told('extra' + i);
   }
   const work = /^work:([0-3]):(\d+)$/.exec(arg);
   requireRule(work, 'Việc không hợp lệ');
@@ -367,5 +369,9 @@ export function tale(h: Hero, p: Site, arg: string) {
   s.records[i]++;
   s.marks++;
   const at = carveAt.indexOf(s.records[i]);
-  return repeat[i][2] + ' · Lần ' + s.records[i] + (at < 0 ? '' : ' · ' + carvings[i][at].join(' · '));
+  const carving = `carving${i}x${at}`;
+  return joined(
+    say('receipts.workDone', { work: told('job' + i), n: s.records[i] }),
+    at >= 0 && say('receipts.carvingWon', { carving: told(carving), tale: told(carving + 'Tale') }),
+  );
 }

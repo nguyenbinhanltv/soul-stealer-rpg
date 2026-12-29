@@ -22,6 +22,8 @@ import { Zone } from '../../src/world/zone';
 import { Interest } from '../../server/world/interest';
 import { Hall, newHall } from '../../server/world/hall';
 import { isolated } from './isolated';
+import { wordsOf } from '../../src/world/say';
+import { spoken } from './spoken';
 function person(name: string, xp = 0) {
   const h = freshHero(name);
   h.xp = xp;
@@ -67,7 +69,7 @@ function yard(...names: [string, number][]) {
       return [id, { p, parked: undefined as Fighter | undefined, interest: new Interest() }];
     }),
   );
-  const dojo = new Dojo(z, seats, (_, note) => notes.push(note));
+  const dojo = new Dojo(z, seats, (_, note) => notes.push(wordsOf(note)));
   const ids = [...people.keys()];
   const act = (id: string, cmd: string) =>
     new Hall(
@@ -113,7 +115,7 @@ it.each([0, 1, 2, 3].flatMap((form) => [0, 1].map((tip) => [form, tip])))(
       notes: string[] = [];
     p.session = true;
     const before = structuredClone(h);
-    const dojo = new Dojo(z, new Map([['a', seat]]), (_, note) => notes.push(note));
+    const dojo = new Dojo(z, new Map([['a', seat]]), (_, note) => notes.push(wordsOf(note)));
     dojo.start('a', 'show:' + form + ':' + tip);
     const r = given(dojo, 'a')!;
     const seen: string[] = [],
@@ -501,12 +503,12 @@ it.each(orders)('joins the three forms in the order %s, by hand and shown by th�
 it('asks for Quy Chân and the old road in three circumstances first, and for no road without the arts', () => {
   const h = person('Tầm', 120000),
     b = h.journey!.arts!;
-  expect(unjoined(person('Tầm', 107999))).toBe('Cần Quy Chân');
+  expect(spoken(unjoined(person('Tầm', 107999)))).toBe('Cần Quy Chân');
   expect(() => lessonFor(h, 'own:201')).toThrow('ba hoàn cảnh');
   walk(h);
   expect(unjoined(h)).toBeUndefined();
   b.ways = [0];
-  expect(unjoined(h)).toContain('ba hoàn cảnh');
+  expect(spoken(unjoined(h))).toContain('ba hoàn cảnh');
   unlock(h, ['realm', 'teaching'], 0);
   expect(unjoined(h)).toBeUndefined();
   for (const odd of ['own:', 'own:01', 'own:011', 'own:013', 'own:0120', 'own:012:0', 'answer:201', 'own'])
@@ -550,7 +552,7 @@ it('sends an own order to a pupil and keeps the answer until the pupil takes it 
   expect(() => act('a', 'invite:b:201:0')).toThrow('Cần tự giải bài');
   learn('a', 'own:201');
   for (const odd of ['01', '011', '2010', '4', '-1', '']) expect(() => act('a', 'invite:b:' + odd + ':0')).toThrow();
-  expect(act('a', 'invite:b:201:1')).toBe('Đã gửi bài tự ghép');
+  expect(spoken(act('a', 'invite:b:201:1'))).toBe('Đã gửi bài tự ghép');
   act('b', 'accept:a');
   const letter = hero('b').journey!.school!.received!;
   expect(letter.lesson).toMatchObject({ form: 3, tip: 1, order: [2, 0, 1], beat: { guard: 3 } });

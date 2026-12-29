@@ -42,6 +42,8 @@ import { covers } from '../../src/world/runs';
 import { constrain, distance, offset, origin, toward, type Point } from '../../src/world/shore';
 import { stock } from '../../src/world/workshop';
 import { isolated } from './isolated';
+import { textOf } from '../../src/world/say';
+import { spoken } from './spoken';
 
 // The server draws this number, and the same hands need the same ticks for it.
 vi.mock('node:crypto', async (load) => ({ ...(await load<typeof import('node:crypto')>()), randomInt: () => 4 }));
@@ -196,7 +198,7 @@ for (const grade of all)
     for (const p of paid) expect(p.earned).toEqual(['0']);
     expect(z.settlements).toHaveLength(0);
     expect(room.settle(false)).toBeUndefined();
-    expect(room.farewell('0', 'won')).toBe('');
+    expect(spoken(room.farewell('0', 'won'))).toBe('');
     // No grade pays faster than the dungeons may, nor does turning back at any stage.
     expect((whole(grade).xp * 3600) / (z.t / HZ + 8)).toBeLessThan(1122);
   });
@@ -328,21 +330,21 @@ it('shows everybody in a room to each other, however far apart they are', () => 
 });
 it('tells why a door is closed and what opens it', () => {
   const h = hero();
-  expect(all.map((g) => refusal(h, g))).toEqual([
-    '',
+  expect(all.map((g) => spoken(refusal(h, g)))).toEqual([
+    undefined,
     'Ải Hiểm mở từ Nội Kình · Cần thêm 12.000 tu vi, qua ải Mượn lực tại bia đá',
     'Ải Cực mở từ Minh Tâm · Cần thêm 33.000 tu vi, qua ải Mượn lực tại bia đá',
   ]);
   // Enough tu vi alone does not open it: the realm waits at its own door.
   h.xp = 13000;
-  expect(refusal(h, 1)).toBe('Ải Hiểm mở từ Nội Kình · Cần qua ải Mượn lực tại bia đá');
+  expect(spoken(refusal(h, 1))).toBe('Ải Hiểm mở từ Nội Kình · Cần qua ải Mượn lực tại bia đá');
   expect(barrier(h, 1)).toMatchObject({ rank: 3, lack: 0, door: { id: 'bamboo' } });
   h.journey!.book.passed = 1;
-  expect(refusal(h, 1)).toBe('');
+  expect(refusal(h, 1)).toBeUndefined();
   expect(barrier(h, 2)).toMatchObject({ rank: 6, lack: 20000, door: { id: 'rhythm' } });
   const off = hero();
   unlock(off, features.filter((f) => f !== 'hunts'), 0);
-  expect(refusal(off, 0)).toBe('Chưa mở ải săn');
+  expect(spoken(refusal(off, 0))).toBe('Chưa mở ải săn');
 });
 
 const part = (more: Partial<HuntPart> = {}): HuntPart => ({ id: 'x', grade: 0, number: 5, members: ['a'], ...more });
@@ -368,7 +370,7 @@ it('pays each stage into the record, and the rare materials of the high grades m
                 .map((k) => [k, now[k]!.bound - (old.goods[k]?.bound ?? 0)]),
             );
           // The second book tells the same from the text alone.
-          expect(flow('trail/h/' + stage, 'won', message, 'me')).toEqual({ goods: change, ash: h.ash - old.ash });
+          expect(flow('trail/h/' + stage, 'won', textOf(message), 'me')).toEqual({ goods: change, ash: h.ash - old.ash });
           expect(Object.keys(change).length > 0).toBe(stage === lordStage);
         }
       }
@@ -592,7 +594,7 @@ it('carries no more hunts than its limit, says so before and at the vote, and fr
   w.doAt('b', 'run:ready');
   w.doAt('c', 'run:ready');
   // Both are told, not only who came last, and both may press again.
-  for (const id of ['b', 'c']) expect(notices(w, id).at(-1)).toBe(crowded);
+  for (const id of ['b', 'c']) expect(notices(w, id).at(-1)).toBe(textOf(crowded));
   expect(inside(w, 'b')).toBe(false);
   expect(view(w, 'b').lobby).toMatchObject({ ready: [false, false], left: 30 });
   w.doAt('a', 'run:leave');
@@ -606,7 +608,7 @@ it('carries no more hunts than its limit, says so before and at the vote, and fr
   // A dungeon has nothing to do with it.
   for (const id of ['b', 'c']) w.doAt(id, 'run:leave');
   w.doAt('b', 'run:hunt:0:solo');
-  expect(notices(w, 'b').at(-1)).toBe(crowded);
+  expect(notices(w, 'b').at(-1)).toBe(textOf(crowded));
   w.region.zone.people.get('b')!.hero.quests.push('warden');
   w.doAt('b', 'run:kiln:0:solo:lead:vi');
   expect(inside(w, 'b')).toBe(true);
@@ -615,7 +617,7 @@ it('carries no more hunts than its limit, says so before and at the vote, and fr
   // Nor does a region that is short of time take on another one.
   w.region.handle({ op: 'limit', value: true });
   w.doAt('c', 'run:hunt:0:solo');
-  expect([notices(w, 'c').at(-1), w.region.hunts]).toEqual([crowded, 0]);
+  expect([notices(w, 'c').at(-1), w.region.hunts]).toEqual([textOf(crowded), 0]);
   w.region.handle({ op: 'limit', value: false });
   w.doAt('c', 'run:hunt:0:solo');
   expect([inside(w, 'c'), w.region.hunts]).toEqual([true, 1]);

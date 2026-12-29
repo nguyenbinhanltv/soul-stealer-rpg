@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { blocked, contact, social } from '../../src/world/community';
-import { canTeach, forms, orderOf, school, type Lesson } from '../../src/world/teaching';
+import { canTeach, orderOf, school, type Lesson } from '../../src/world/teaching';
 import { requireRule } from '../../src/world/rules';
+import { numbered, say } from '../../src/world/say';
 import type { Hall } from './hall';
 
 /** Ends what two people share. A teacher who only takes a lesson back keeps the answer that was given to it. */
@@ -25,7 +26,7 @@ export function teach(tx: Hall, cmd: string) {
     const s = h.journey?.school;
     requireRule(s?.sent?.peer.id === who || s?.received?.peer.id === who, 'Không còn chia sẻ');
     retract(tx, id, who, true);
-    return 'Đã dừng chia sẻ · Giữ bài đã giải';
+    return say('dealings.lessonStopped');
   }
   const a = school(h),
     b = school(target);
@@ -54,7 +55,7 @@ export function teach(tx: Hall, cmd: string) {
     if (beat) lesson.beat = beat;
     a.sent = { peer: tx.peer(who), lesson, accepted: false };
     b.received = { peer: tx.peer(id), lesson: structuredClone(lesson), accepted: false };
-    return 'Đã gửi bài ' + (order ? 'tự ghép' : forms[k]);
+    return order ? say('dealings.lessonSentOwn') : say('dealings.lessonSent', { form: numbered('form', k) });
   }
   const letter = a.received,
     out = b.sent;
@@ -62,7 +63,7 @@ export function teach(tx: Hall, cmd: string) {
   if (op === 'accept') {
     requireRule(!letter.accepted, 'Đã nhận bài');
     letter.accepted = out.accepted = true;
-    return 'Đã nhận bài · Đến hình nhân để thử';
+    return say('dealings.lessonTaken');
   }
   requireRule(op === 'reply' && letter.solved && !letter.shared, 'Cần giải xong bài trước khi gửi lời đáp');
   letter.shared = out.shared = true;
@@ -71,5 +72,5 @@ export function teach(tx: Hall, cmd: string) {
   const own = b.own?.[out.lesson.order?.join('') ?? ''];
   if (own) own.answer = { peer: tx.peer(id), ticks: letter.solved, ...(letter.beat && { beat: letter.beat }) };
   if (!b.replies.includes(letter.lesson.form)) b.replies.push(letter.lesson.form);
-  return 'Đã gửi lời đáp cho ' + letter.peer.name;
+  return say('dealings.answerSent', { who: { id: who, name: letter.peer.name } });
 }

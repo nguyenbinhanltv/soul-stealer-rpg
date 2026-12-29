@@ -5,6 +5,7 @@ import { putAway, type Ref, type Slot } from './workshop';
 import { profile, xpText } from './progression';
 import { distance, places } from './shore';
 import { requireRule } from './rules';
+import { joined, numbered, say, thing, type Saying } from './say';
 
 /** The optional marks of expansion-balance.md. They follow the total tu vi, never wait for a door
  * and never change damage, health or speed. Everything can be finished alone. */
@@ -166,38 +167,38 @@ function wear(h: Hero, s: Setup) {
 }
 
 /** Called with the reward itself, inside the transaction that pays it. */
-export function meritLoot(h: Hero, r: Reward) {
+export function meritLoot(h: Hero, r: Reward): Saying[] {
   const b = merits(h),
     d = b?.dare;
-  if (!b || r.automatic || r.kind === 'lesson') return '';
-  let note = '';
+  if (!b || r.automatic || r.kind === 'lesson') return [];
+  let note: Saying | undefined;
   const now = r.kind === 'mob' ? trialState(h) : undefined;
   if (now?.fresh && !now.ready) {
     b.tried = { key: now.key, n: now.done + 1 };
-    if (b.tried.n >= trial.kills) note = ' · Đã thử đủ bộ này · Ghi trang chặng ' + now.step;
+    if (b.tried.n >= trial.kills) note = say('receipts.trialReady', { step: now.step });
   }
-  return note + (d ? dareLoot(b, d, r) : '');
+  return joined(note, d && dareLoot(b, d, r));
 }
-function dareLoot(b: Merits, d: NonNullable<Merits['dare']>, r: Reward) {
+function dareLoot(b: Merits, d: NonNullable<Merits['dare']>, r: Reward): Saying | undefined {
   if (d.kind === 0) {
     // Blades finish about a third of the kills of an ordinary hunt, and both fly at once. Only the balance can be aimed for.
-    if (r.kind !== 'mob' || !r.family) return '';
+    if (r.kind !== 'mob' || !r.family) return;
     if (r.family === d.family) d.count++;
     else if ((d.miss = (d.miss ?? 0) + 1) > dareSlack) d.count = d.miss = 0;
   } else if (d.kind === 1) {
-    if (r.kind !== 'boss') return '';
+    if (r.kind !== 'boss') return;
     d.count = r.untouched ? 1 : 0;
   } else {
-    if (r.kind !== 'gate' && r.kind !== 'late') return '';
+    if (r.kind !== 'gate' && r.kind !== 'late') return;
     d.count = r.kind === 'gate' ? d.count + 1 : 0;
   }
-  if (d.count < dares[d.kind][1]) return '';
+  if (d.count < dares[d.kind][1]) return;
   b.won[d.kind]++;
   delete b.dare;
-  return ' · Đã ghi ' + dares[d.kind][0] + ' lần ' + b.won[d.kind];
+  return say('receipts.dareWon', { dare: numbered('dare', d.kind), n: b.won[d.kind] });
 }
 
-export function meritCommand(h: Hero, site: Site, arg: string, now: number): string {
+export function meritCommand(h: Hero, site: Site, arg: string, now: number): Saying {
   const b = merits(h);
   requireRule(b, 'Chưa mở sổ dấu');
   const forge = () => requireRule(site.area === 'shore' && distance(site, places.forge) <= 12, 'Trở lại lò rèn ở Bến Đèn');
@@ -208,7 +209,7 @@ export function meritCommand(h: Hero, site: Site, arg: string, now: number): str
     need(milestones.focus);
     if (focus[1] === 'off') delete b.focus;
     else b.focus = focus[1] as Family;
-    return b.focus ? 'Đã ghim bài ' + familyName[b.focus] : 'Đã bỏ ghim họ kiếm';
+    return b.focus ? say('receipts.focusPinned', { family: thing(b.focus) }) : say('receipts.focusOff');
   }
   if (arg === 'spare:save' || arg === 'spare:swap') {
     need(milestones.spare);
@@ -219,20 +220,20 @@ export function meritCommand(h: Hero, site: Site, arg: string, now: number): str
       wear(h, b.spare);
     }
     b.spare = mine;
-    return arg === 'spare:save' ? 'Đã lưu phương án dự phòng' : 'Đã đổi sang phương án dự phòng';
+    return say(arg === 'spare:save' ? 'receipts.spareSaved' : 'receipts.spareUsed');
   }
   const dare = /^dare:(off|[0-2])(?::(slash|pierce|crush))?$/.exec(arg);
   if (dare) {
     need(milestones.dare);
     if (dare[1] === 'off') {
       delete b.dare;
-      return 'Đã bỏ thử thách';
+      return say('receipts.dareOff');
     }
     const kind = +dare[1];
     requireRule((kind === 0) === !!dare[2], 'Chọn một họ kiếm');
     requireRule(kind !== 1 || h.quests.includes('lake'), 'Gióng chuông ở Miếu cổ để gọi Thạch Vệ');
     b.dare = { kind, count: 0, ...(dare[2] ? { family: dare[2] as Family } : {}) };
-    return 'Thử thách · ' + dares[kind][0];
+    return say('receipts.dareOn', { dare: numbered('dare', kind) });
   }
   const style = /^style:(crest|stroke):(slash|pierce|crush|[0-5])$/.exec(arg);
   if (style) {
@@ -240,7 +241,9 @@ export function meritCommand(h: Hero, site: Site, arg: string, now: number): str
     const ok = kind === 'crest' ? families.includes(id as Family) && crestOpen(h, id as Family) : strokeOpen(h, Number(id));
     requireRule(ok, 'Chưa mở nét này');
     h.style = kind + '-' + id;
-    return 'Đã dùng ' + (kind === 'crest' ? 'dấu ' + familyName[id as Family] : strokes[Number(id)][0]);
+    return kind === 'crest'
+      ? say('receipts.crestOn', { family: thing(id as Family) })
+      : say('receipts.strokeOn', { stroke: numbered('stroke', Number(id)) });
   }
   const pick = /^goal:(hunt|craft|dock)$/.exec(arg);
   if (pick) {
@@ -254,15 +257,16 @@ export function meritCommand(h: Hero, site: Site, arg: string, now: number): str
       requireRule(state.open, state.at ? 'Cần ' + xpText(state.at) + ' tu vi' : 'Đã trọn sáu mục tiêu');
       b.goals.push({ path, from: tally(h, path) });
     }
-    return 'Mục tiêu ' + b.goals.length + '/6 · ' + paths[path][0];
+    return say('receipts.goal', { n: b.goals.length, path: thing(path) });
   }
   if (arg === 'claim') {
     const state = goalState(h)!;
     requireRule(state.current && state.ready, 'Chưa đủ công cho mục tiêu này');
     state.current.done = now;
     const n = goalsDone(b),
-      stroke = strokes.find((s) => s[2] === 'goal' && s[3] === n);
-    return 'Mục tiêu ' + n + '/6 · Mở lời đề “' + verses[2 + n] + '”' + (stroke ? ' và nét ' + stroke[0] : '');
+      stroke = strokes.findIndex((s) => s[2] === 'goal' && s[3] === n),
+      won = { n, verse: numbered('verse', 2 + n) };
+    return stroke < 0 ? say('receipts.goalDone', won) : say('receipts.goalStroke', { ...won, stroke: numbered('stroke', stroke) });
   }
   const write = /^page:(\d{1,4}):(\d)$/.exec(arg);
   if (write) {
@@ -277,7 +281,7 @@ export function meritCommand(h: Hero, site: Site, arg: string, now: number): str
     b.pages = b.pages.filter((p) => p.mark !== lowest);
     b.pages.push({ ...snapshot(h), mark, verse, at: now });
     b.pages.sort((x, y) => y.mark - x.mark);
-    return 'Đã ghi trang cho dấu ' + mark;
+    return say('receipts.pageWritten', { n: mark });
   }
   const note = /^trial:(\d)$/.exec(arg);
   if (note) {
@@ -289,7 +293,7 @@ export function meritCommand(h: Hero, site: Site, arg: string, now: number): str
     requireRule(verse < openVerses(b), 'Chưa mở lời đề này');
     b.trials = [{ ...snapshot(h), mark: state.step, verse, at: now }, ...(b.trials ?? [])].slice(0, pageLimit);
     delete b.tried;
-    return 'Đã ghi trang chặng ' + state.step;
+    return say('receipts.stretchWritten', { n: state.step });
   }
   const use = /^wear:(road:)?(\d{1,4})$/.exec(arg);
   if (use) {
@@ -297,7 +301,7 @@ export function meritCommand(h: Hero, site: Site, arg: string, now: number): str
     const leaf = (use[1] ? (b.trials ?? []) : b.pages).find((p) => p.mark === +use[2]);
     requireRule(leaf, 'Không còn trang này');
     wear(h, leaf);
-    return 'Đã dùng lại bộ ở ' + (use[1] ? 'chặng ' : 'dấu ') + leaf.mark;
+    return say(use[1] ? 'receipts.stretchWorn' : 'receipts.pageWorn', { n: leaf.mark });
   }
   requireRule(false, 'Thao tác không hợp lệ');
 }

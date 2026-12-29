@@ -6,6 +6,7 @@ import { routeTo } from './navigation';
 import { boundReason } from './relics';
 import { constrain, distance, marks, places } from './shore';
 import { requireRule } from './rules';
+import { brings, joined, numbered, say, takes, thing, type Goods, type Said, type Saying } from './say';
 
 export const jobs = ['Tiều phu', 'Thợ mỏ', 'Thợ rèn'];
 export const stock = {
@@ -206,7 +207,7 @@ export function checkPrices(request: string) {
   requireRule(seen === String(tariff) || unpriced.test(command), 'Giá vừa đổi, hãy xem lại');
   return command;
 }
-const grouped = (n: number) => n.toLocaleString('vi-VN');
+const qualitySaid = (n: number) => numbered('quality', Math.floor(n / 3));
 export const quality = (n: number) => ['Thô', 'Tinh', 'Linh', 'Huyền'][Math.floor(n / 3)];
 export const costs = [2, 4, 6, 12, 20, 28, 48, 96, 144] as const;
 export function upgrade(h: Hero, it: Item) {
@@ -216,16 +217,16 @@ export function upgrade(h: Hero, it: Item) {
     ash = crystals * 12,
     blanks = n <= 3 ? 1 : n <= 6 ? 2 : 4;
   const xp = n <= 3 ? 1200 : n <= 6 ? 12000 : n <= 8 ? 18000 : 33000;
-  const missing = [
-    ...(n > 9 ? ['Đã đạt Huyền'] : []),
-    ...(h.xp < xp ? ['Cần ' + grouped(xp) + ' tu vi'] : []),
-    ...(!h.owned.includes('link') ? ['Mở ô II'] : []),
-    ...(n >= 3 && !b.learned ? ['Học khắc tại lò'] : []),
-    ...(n === 9 && !b.proof ? ['Thử rèn tại hình nhân'] : []),
-    ...(b.issued - b.spent < crystals ? ['Thiếu ' + (crystals - b.issued + b.spent) + ' tinh thạch'] : []),
-    ...(h.ash < ash ? ['Thiếu ' + grouped(ash - h.ash) + ' tro'] : []),
-    ...(total(b, 'blank') < blanks ? ['Thiếu ' + (blanks - total(b, 'blank')) + ' phôi'] : []),
-  ];
+  const missing = joined(
+    n > 9 && say('refusals.atTop'),
+    h.xp < xp && say('refusals.needXp', { xp }),
+    !h.owned.includes('link') && say('refusals.opensSlot'),
+    n >= 3 && !b.learned && say('refusals.learnEngraving'),
+    n === 9 && !b.proof && say('refusals.testAtDummy'),
+    b.issued - b.spent < crystals && say('refusals.lacksStones', { n: crystals - b.issued + b.spent }),
+    h.ash < ash && say('refusals.lacksAsh', { ash: ash - h.ash }),
+    total(b, 'blank') < blanks && say('refusals.lacksBlanks', { n: blanks - total(b, 'blank') }),
+  );
   return { crystals, ash, blanks, xp, missing, n };
 }
 const holds = (r: Bench['refs'][number], id: string) => r.weapon?.id === id || r.charm?.id === id;
@@ -309,7 +310,7 @@ export function use(b: Bench, id: Material, n: number) {
   l.free -= n - bound;
   return bound > 0;
 }
-function make(b: Bench, i: number, n: number) {
+function make(b: Bench, i: number, n: number): Saying {
   const spec = techniques[i],
     profession = Math.floor(i / 4);
   requireRule(spec && i !== 0 && i !== 4 && b.grades[profession] >= i % 4, 'Chưa học kỹ thuật này');
@@ -323,12 +324,13 @@ function make(b: Bench, i: number, n: number) {
     add(b, spec.id, 1, locked);
   }
   b.skill[profession] += n;
-  return 'Đã làm ' + n + ' ' + stock[spec.id];
+  const spent = Object.fromEntries(cost.map(([k, amount]) => [k, amount * n]));
+  return takes(brings(say('receipts.made', { n, good: thing(spec.id) }), { [spec.id]: n }), spent);
 }
 /** One for each piece handed in. The order takes them for good. */
 export const orderSkill = 3;
 export const canWork = (h: Hero) => h.xp >= 1200 && h.owned.includes('link');
-export function work(h: Hero, p: Site, arg: string, now: number): string {
+export function work(h: Hero, p: Site, arg: string, now: number): Said {
   const j = h.journey!,
     b = j.bench!;
   requireRule(canWork(h), 'Cần 1.200 tu vi và ô kỹ năng II');
@@ -345,14 +347,15 @@ export function work(h: Hero, p: Site, arg: string, now: number): string {
     const mat = d.job ? 'ore' : 'reed';
     b.due[i] = now + nodeTime;
     b.skill[d.job]++;
-    if (reserveHarvest(h, i)) return stock[mat] + ' · Đã dành cho đơn thợ ' + j.wallet!.job!.nodes.length + '/3';
+    const good = thing(mat);
+    if (reserveHarvest(h, i)) return say('receipts.pickedForOrder', { good, n: j.wallet!.job!.nodes.length });
     add(b, mat, 1, false);
-    return '+1 ' + stock[mat] + ' · ' + jobs[d.job] + ' +1 công';
+    return [brings(say('receipts.picked', { good }), { [mat]: 1 }), say('receipts.tradePoint', { trade: numbered('trade', d.job) })];
   }
   const pin = /^pin:([0-2]|off)$/.exec(arg);
   if (jobsOn && pin) {
     b.pin = pin[1] === 'off' ? undefined : +pin[1];
-    return b.pin === undefined ? 'Đã bỏ ghim nghề' : 'Đã ghim ' + jobs[b.pin];
+    return b.pin === undefined ? say('receipts.unpinned') : say('receipts.pinned', { trade: numbered('trade', b.pin) });
   }
   const mark = /^pattern:([012])$/.exec(arg);
   if (mark) {
@@ -360,7 +363,7 @@ export function work(h: Hero, p: Site, arg: string, now: number): string {
     requireRule(!k || knownPatterns(h).includes(k), 'Chưa có khuôn này');
     requireRule((b.pattern ?? 0) !== k, k ? 'Đang dùng khuôn này' : 'Chưa dùng khuôn nào');
     b.pattern = k;
-    return k ? 'Đã khắc ' + patterns[k - 1] + ' lên vũ khí' : 'Đã gỡ khuôn khỏi vũ khí';
+    return k ? say('receipts.patternOn', { pattern: numbered('pattern', k) }) : say('receipts.patternOff');
   }
   const decor = /^decor:(seat|chime|frame|mold):([01])$/.exec(arg);
   const piece = decor?.[1] as Decor,
@@ -368,28 +371,28 @@ export function work(h: Hero, p: Site, arg: string, now: number): string {
   if (jobsOn && decor && b.decor?.[piece] !== undefined) {
     requireRule(b.decor[piece] !== shown, shown ? 'Món này đang bày' : 'Món này đã cất');
     b.decor[piece] = shown;
-    return stock[piece] + (shown ? ' · Đã bày lại' : ' · Đã cất đi');
+    return say(shown ? 'receipts.decorShown' : 'receipts.decorHidden', { good: thing(piece) });
   }
   requireRule(at('forge', 12), 'Trở lại lò rèn ở Bến Đèn');
   if (jobsOn && decor) {
     requireRule(shown, 'Chưa bày món này');
     const bound = use(b, piece, 1);
     (b.decor ??= {})[piece] = 1;
-    return 'Đã bày ' + stock[piece] + ' · −1 món' + (bound ? ' khóa' : '');
+    return takes(say(bound ? 'receipts.decorSetBound' : 'receipts.decorSet', { good: thing(piece) }), { [piece]: 1 });
   }
   if (arg === 'mould') {
     requireRule(knownPatterns(h).length, 'Hoàn tất chương V trước');
     requireRule(!b.both, 'Đã học cả hai khuôn');
     requireRule(h.ash >= patternPrice, 'Thiếu ' + (patternPrice - h.ash) + ' tro');
-    const next = patterns[2 - knownPatterns(h)[0]];
+    const pattern = numbered('pattern', 3 - knownPatterns(h)[0]);
     h.ash -= patternPrice;
     b.both = true;
-    return 'Đã học ' + next + ' · −' + patternPrice + ' tro';
+    return takes(say('receipts.patternLearnt', { pattern, ash: patternPrice }), { ash: patternPrice });
   }
   if (arg === 'lesson:blank') {
     requireRule(!b.learned && b.items.some((x) => x.level >= 2), 'Cần món +2');
     b.learned = true;
-    return 'Đã học khắc · Có thể để trống';
+    return say('receipts.engravingLearnt');
   }
   const buy = /^buy:(ore|reed|blank):(1|5|10)$/.exec(arg);
   if (buy) {
@@ -399,7 +402,7 @@ export function work(h: Hero, p: Site, arg: string, now: number): string {
     requireRule(h.ash >= price, 'Thiếu ' + (price - h.ash) + ' tro');
     h.ash -= price;
     add(b, k, n, true);
-    return n + ' ' + stock[k] + ' khóa · −' + price + ' tro';
+    return takes(brings(say('receipts.bought', { n, good: thing(k), ash: price }), { [k]: n }), { ash: price });
   }
   const batch = /^make:(\d|1[01]):(1|5|10)$/.exec(arg);
   if (jobsOn && batch) return make(b, +batch[1], +batch[2]);
@@ -411,7 +414,8 @@ export function work(h: Hero, p: Site, arg: string, now: number): string {
     const proof = techniques[k * 4 + grade - 1].id;
     use(b, proof, 1);
     b.grades[k] = grade;
-    return jobs[k] + ' · Đã học ' + stock[techniques[k * 4 + grade].id];
+    const learnt = say('receipts.techniqueLearnt', { trade: numbered('trade', k), good: thing(techniques[k * 4 + grade].id) });
+    return takes(learnt, { [proof]: 1 });
   }
   const order = /^order:([0-2]):(\d+)$/.exec(arg);
   if (jobsOn && order) {
@@ -420,20 +424,21 @@ export function work(h: Hero, p: Site, arg: string, now: number): string {
     use(b, techniques[job * 4].id, 3);
     b.orders[job]++;
     b.skill[job] += orderSkill;
-    return jobs[job] + ' · Đơn luyện thứ ' + b.orders[job] + ' · +' + orderSkill + ' công';
+    const done = say('receipts.practiceDone', { trade: numbered('trade', job), step: b.orders[job], n: orderSkill });
+    return takes(done, { [techniques[job * 4].id]: 3 });
   }
   if (arg === 'exchange') {
     requireRule(b.items.some((i) => i.level === 9) && b.issued - b.spent >= 10, 'Cần món +9 và 10 tinh thạch');
     b.spent += 10;
     add(b, 'blank', 1, true);
-    return 'Đổi 10 tinh thạch lấy 1 phôi khóa';
+    return takes(brings(say('receipts.stonesTraded'), { blank: 1 }), { stones: 10 });
   }
   const take = /^take:(\w+)$/.exec(arg);
   if (take) {
     const idx = b.waiting.findIndex((i) => i.id === take[1]);
     requireRule(idx >= 0 && b.items.length < capacity, 'Cần chỗ trống trong kho');
     b.items.push(b.waiting.splice(idx, 1)[0]);
-    return 'Đã nhận món gửi chờ';
+    return say('receipts.taken');
   }
   const command = /^(raise|protect|equip|copy|melt|line|switch):([a-z0-9]+):(\d+)(?::([01]))?(?::(plain|wide|light))?$/.exec(
     arg,
@@ -446,11 +451,13 @@ export function work(h: Hero, p: Site, arg: string, now: number): string {
   requireRule(it && it.revision === +rev, 'Món đã đổi, hãy xem lại');
   const slot = slotOf(it.model),
     idx = b.refs[h.active],
-    model = gearNames[it.model],
+    gear = thing(it.model),
     pos = Number(option);
+  let spent: Goods | undefined;
   if (op === 'raise') {
     const quote = upgrade(h, it);
-    requireRule(quote.missing.length === 0, quote.missing.join(' · '));
+    requireRule(quote.missing.length === 0, quote.missing);
+    spent = { blank: quote.blanks, ash: quote.ash, stones: quote.crystals };
     use(b, 'blank', quote.blanks);
     h.ash -= quote.ash;
     b.spent += quote.crystals;
@@ -463,7 +470,7 @@ export function work(h: Hero, p: Site, arg: string, now: number): string {
     h.ash -= 90;
     const dest = b.items.length >= capacity ? b.waiting : b.items;
     dest.push(item('r' + b.next++, it.model));
-    return model + (dest === b.items ? ' · Đã rèn bản mới' : ' · Đã gửi ngăn chờ');
+    return takes(say(dest === b.items ? 'receipts.copied' : 'receipts.copyWaits', { gear }), { blank: 3, ash: 90 });
   } else if (op === 'melt') {
     requireRule(!it.guarded && !usedBy(b, id).length && id !== it.model, 'Không tháo được món gốc, đang đeo hoặc đã bảo vệ');
     const saved = shelvedBy(h, id);
@@ -476,7 +483,7 @@ export function work(h: Hero, p: Site, arg: string, now: number): string {
     b.items.splice(b.items.indexOf(it), 1);
     if (b.past) b.past = b.past.map((set) => set.filter((r) => r.id !== id));
     add(b, 'blank', 1, true);
-    return 'Tháo ' + model + ' · +1 phôi khóa';
+    return brings(say('receipts.melted', { gear }), { blank: 1 });
   } else if (op === 'protect') it.guarded = !it.guarded;
   else if (op === 'equip') {
     const preset: Preset = h.presets[h.active];
@@ -497,23 +504,14 @@ export function work(h: Hero, p: Site, arg: string, now: number): string {
     requireRule(price !== 'ash' || h.ash >= 30, 'Cần một bản khắc hoặc 30 tro');
     if (price === 'paper') use(b, 'inscription', 1);
     if (price === 'ash') h.ash -= 30;
+    if (price !== 'free') spent = price === 'paper' ? { inscription: 1 } : { ash: 30 };
     if (!it.carved?.includes(pos)) (it.carved ??= []).push(pos);
     it.lines[pos] = tone as Line;
   }
   it.revision++;
-  return (
-    model +
-    ' +' +
-    it.level +
-    ' · ' +
-    (
-      {
-        raise: quality(it.level),
-        protect: it.guarded ? 'Đã bảo vệ' : 'Bỏ bảo vệ',
-        equip: 'Đã đeo',
-        line: 'Đã khắc',
-        switch: 'Đã chọn nét',
-      } as Record<string, string>
-    )[op]
-  );
+  const done = { gear, level: it.level };
+  if (op === 'raise') return takes(say('receipts.raised', { ...done, quality: qualitySaid(it.level) }), spent!);
+  if (op === 'line') return { ...say('receipts.engraved', done), ...(spent && { went: spent }) };
+  if (op === 'protect') return say(it.guarded ? 'receipts.guarded' : 'receipts.unguarded', done);
+  return say(op === 'equip' ? 'receipts.worn' : 'receipts.lineChosen', done);
 }

@@ -5,9 +5,9 @@ import { purse, type Wallet } from './market';
 import { newFriends, type Friendship } from './community';
 import { newRuns, type RunBook } from './runs';
 import { newLog, type HuntLog } from './expedition';
-import { animals, newStable, stable, keep, type Mount, type Stable } from './animals';
+import { animals, newStable, keep, type Mount, type Stable } from './animals';
 import { newArts, switches, walkArt, type Arts } from './arts';
-import { checkPrices, gearNames, syncBench, untested, work, type Bench } from './workshop';
+import { checkPrices, syncBench, untested, work, type Bench } from './workshop';
 import { newStory, relevant, storyField, tale, type Story } from './story';
 import type { Hero } from './build';
 import { combatMarks, confirmDoor, doors, fought, newBook, proof, type Door, type RealmBook } from './progression';
@@ -16,6 +16,7 @@ import type { Road } from './road';
 import { changeCalling, wear } from './callings';
 import { FORMER, VERSION } from './protocol';
 import { requireRule } from './rules';
+import { joined, say, thing, type Said, type Saying } from './say';
 import { meritCommand, newMerits, type Merits } from './merits';
 import { newHunts, type HuntBook } from './hunts';
 import { openRelics, relicCommand, type RelicBook } from './relics';
@@ -176,18 +177,19 @@ export function wantsField(h: Hero, e: FieldEvent) {
     (enabled(h, 'story') && relevant(h.journey!.story, e))
   );
 }
-export function applyField(h: Hero, e: FieldEvent) {
+export function applyField(h: Hero, e: FieldEvent): Said {
   requireRule(h.journey && wantsField(h, e), 'Thế này đã lưu');
   if (e.kind === 'visit') {
     const count = h.journey.stable!.visits[e.mount!].push(e.place!);
-    return stable[e.mount!] + ' · Cột mốc thứ ' + count;
+    return say('receipts.milestone', { companion: thing(e.mount!), n: count });
   }
   if (e.kind === 'pure') {
     const won = untested(h);
     (h.journey.bench!.pure ??= []).push(...won.map((x) => x.id));
-    return 'Không trúng đòn · ' + won.map((x) => gearNames[x.model]).join(', ') + ' nhận huy hiệu Kiếm vô trần';
+    const [gear, other] = won.map((x) => thing(x.model));
+    return other ? say('receipts.pureTwo', { gear, other }) : say('receipts.pure', { gear });
   }
-  const said: string[] = [];
+  const said: Saying[] = [];
   if (e.kind === 'temper' && wantsTemper(h)) {
     const b = h.journey.bench!;
     b.proof = true;
@@ -198,7 +200,7 @@ export function applyField(h: Hero, e: FieldEvent) {
         (b.refs[h.active].weapon?.id === x.id || b.refs[h.active].charm?.id === x.id)
       )
         b.badges.push(x.id);
-    said.push('Đỡ chuẩn · Đã hoàn thành bài thử rèn');
+    said.push(say('receipts.tempered'));
   }
   const { book, story } = h.journey;
   const gate = fieldStep(h, e),
@@ -209,14 +211,11 @@ export function applyField(h: Hero, e: FieldEvent) {
   if (door) {
     const { done, need } = combatMarks(book, door.id),
       ready = gate && book.trials[door.id].steps.length === need;
-    said.push(door.name + (ready ? ' · Đã qua bài' : '') + ' · Thực chiến ' + done + '/' + need);
+    said.push(say(ready ? 'receipts.foughtDone' : 'receipts.fought', { door: thing(door.id), done, need }));
   }
-  if (enabled(h, 'story')) said.push(storyField(story, e));
-  said.push(echoField(h, e));
-  return (
-    said.filter(Boolean).join(' · ') ||
-    (e.kind === 'light' ? 'Đã qua hồ' : e.kind === 'guard' ? 'Bình tâm · Đỡ chuẩn' : 'Trúc cháy · Đã hạ tre')
-  );
+  const note = joined(said, enabled(h, 'story') && storyField(story, e), echoField(h, e));
+  if (note.length) return note;
+  return say(e.kind === 'light' ? 'receipts.crossed' : e.kind === 'guard' ? 'receipts.calm' : 'receipts.felled');
 }
 export function journeyCommand(hero: Hero, site: Site, command: string, now: number) {
   const j = hero.journey;

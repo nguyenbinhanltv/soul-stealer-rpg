@@ -283,7 +283,7 @@ it('hands an order about a hero nobody but that hero', () => {
     'export function journeyCommand(hero: Hero, site: Site, command: string, now: number) {',
   );
   expect(read('server/world/region.ts')).toContain(
-    'export function mutation(action: string, quest?: string) {\n  return (hero: Hero) => {',
+    'export function mutation(action: string, quest?: Saying) {\n  return (hero: Hero) => {',
   );
 });
 

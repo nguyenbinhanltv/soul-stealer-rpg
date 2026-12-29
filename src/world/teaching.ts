@@ -2,8 +2,9 @@ import type { Peer } from './community';
 import type { Family, Hero } from './build';
 import type { Rune } from './runs';
 import type { Point } from './shore';
-import { roads, tier, walked } from './arts';
+import { needsRealm, roads, tier, walked } from './arts';
 import { requireRule } from './rules';
+import { numbered, say, thing, type Said, type Saying } from './say';
 
 export const forms = ['Đón kiếm', 'Qua bóng', 'Ba nhịp', 'Tam thức'];
 export const tasks = ['Đỡ chuẩn khi vòng đỏ khép', 'Lướt đúng nhịp rồi phóng kiếm', 'Đỡ chuẩn rồi tự chém đủ ba nhát'];
@@ -64,16 +65,21 @@ export const orderOf = (key: string) =>
   /^[0-2]{3}$/.test(key) && new Set(key).size === 3 ? [...key].map(Number) : undefined;
 export const named = (l: Pick<Lesson, 'form' | 'order'>) =>
   l.order ? 'Bài tự ghép · ' + l.order.map((i) => forms[i]).join(', ') : forms[l.form];
+export const formSaid = (l: Pick<Lesson, 'form' | 'order'>): Saying => {
+  if (!l.order) return numbered('form', l.form);
+  const [first, second, third] = l.order.map((i) => numbered('form', i));
+  return say('things.ownForms', { first, second, third });
+};
 export const newSchool = (): School => ({ best: [null, null, null, null], replies: [], inscriptions: [] });
 export const school = (h: Hero) =>
   h.journey?.active && h.journey.features.includes('teaching') ? h.journey.school : undefined;
 export const canTeach = (h: Hero, k: number, order?: string) =>
   tier(h) >= (k === 3 ? 10 : 9) && !!(order ? school(h)?.own?.[order] : school(h)?.best[k]);
 /** Why the three forms cannot be joined in an own order yet. Without the arts there is no road to walk first. */
-export function unjoined(h: Hero) {
+export function unjoined(h: Hero): Saying | undefined {
   const b = h.journey?.features.includes('arts') ? h.journey.arts : undefined;
-  if (tier(h) < 10) return 'Cần Quy Chân';
-  if (b && !roads.every((_, i) => walked(b, i))) return 'Đi lại đường trúc trong ba hoàn cảnh trước';
+  if (tier(h) < 10) return needsRealm(10);
+  if (b && !roads.every((_, i) => walked(b, i))) return say('refusals.roadsFirst');
 }
 /** A scene of the arts, played in the place of a form. */
 export type Staging = {
@@ -159,13 +165,13 @@ export function validLesson(h: Hero, l: Lesson) {
       (out?.shared && out.lesson.key === l.key && out.lesson.form === l.form))
   );
 }
-export function solveLesson(h: Hero, m: Mastery) {
+export function solveLesson(h: Hero, m: Mastery): Said {
   const s = school(h),
     l = m.lesson,
     i = l.form;
   requireRule(s && validLesson(h, l) && m.ticks > 0, 'Bài đã thu hồi');
   const beat = validBeat(i, m.beat) ? m.beat : undefined,
-    time = ' · ' + (m.ticks / 60).toFixed(1) + ' giây';
+    seconds = (m.ticks / 60).toFixed(1);
   if (l.key === 'own') {
     // The forms of thầy Giang keep their own record. A timing from another order would not fit them.
     const own = (s.own ??= {}),
@@ -176,7 +182,7 @@ export function solveLesson(h: Hero, m: Mastery) {
       if (beat && (!known.beat || m.ticks < known.ticks)) known.beat = beat;
       known.ticks = Math.min(known.ticks, m.ticks);
     }
-    return 'Bài tự ghép' + time + (known ? '' : ' · Đã khắc vào sổ');
+    return say(known ? 'receipts.formSolved' : 'receipts.formCarved', { form: thing('ownForm'), seconds });
   }
   const old = s.best[i];
   if (!l.order) {
@@ -190,5 +196,6 @@ export function solveLesson(h: Hero, m: Mastery) {
     if (beat && (!letter.beat || m.ticks < letter.solved!)) letter.beat = beat;
     letter.solved = Math.min(letter.solved ?? Infinity, m.ticks);
   }
-  return (l.order ? 'Bài tự ghép' : forms[i]) + time + (l.order || old ? '' : ' · Đã khắc vào sổ');
+  const form = l.order ? thing('ownForm') : numbered('form', i);
+  return say(l.order || old ? 'receipts.formSolved' : 'receipts.formCarved', { form, seconds });
 }

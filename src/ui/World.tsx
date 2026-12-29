@@ -49,7 +49,8 @@ import { forms as lessons } from '../world/teaching';
 import { enabled } from '../world/journey';
 import { hasStature, profile, reached } from '../world/progression';
 import { waitingSouls } from '../world/relics';
-import { voiceOf } from '../world/voice';
+import type { Word } from '../world/say';
+import { useWords, wordsNow } from './words';
 import { chapters, WorldAdventure, type Page } from './WorldAdventure';
 import { WorldJournal } from './WorldJournal';
 import { HuntMap, huntOf, huntProgress, huntTask, lordTip, outingPage } from './WorldHunts';
@@ -189,7 +190,7 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
   useKeyboardInset();
   useEffect(() => {
     let disposed = false;
-    const toast = (text: string, weight: number) => notes.current!.add(voiceOf(app.current?.link.hero)(text), weight);
+    const toast = (said: Word, weight: number) => notes.current!.add(wordsNow(app.current?.link.hero)(said), weight);
     const engine = new WorldApp(
       host.current!,
       (m) => {
@@ -312,8 +313,8 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
     duel = frame?.duel,
     practice = frame?.practice;
   useLayoutEffect(() => {
-    if (hunt) for (const text of [huntPrompt(hunt.grade), crowded]) notes.current!.dismiss(voiceOf(hero)(text));
-    else if (frame?.areaPreview && run && run.kind !== 'hunt') notes.current!.dismiss(voiceOf(hero)(readyPrompt(run.kind)));
+    if (hunt) for (const said of [huntPrompt(hunt.grade), crowded]) notes.current!.dismiss(v(said));
+    else if (frame?.areaPreview && run && run.kind !== 'hunt') notes.current!.dismiss(v(readyPrompt(run.kind)));
     if (run || duel || practice) leave();
   }, [run?.kind === 'hunt' ? run.number : run?.boss, duel?.id, practice?.id]);
   useLayoutEffect(() => {
@@ -465,7 +466,7 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
     if (!stale && menu && hall) game?.link.action('hall:read');
   }, [stale]);
   useFocusWhen(!menu && !!fields, root);
-  const v = voiceOf(hero),
+  const v = useWords(hero),
     calling = self?.calling ?? 'sword';
   const [blow, cast] = BLOWS[calling];
   const martial = hero && profile(hero);

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Client } from 'pg';
 import { requireRule } from '../../src/world/rules';
+import { bare, brings, joined, numbered, say, textOf } from '../../src/world/say';
 import { feeQuestions, refundReasons, type Adjustment, type Correction } from '../../src/world/market';
 import type { Hall } from './hall';
 import { claimParcel, reviewParcel, verifyCorrection } from './parcels';
@@ -54,7 +55,7 @@ export function reviewFee(tx: Hall, cmd: string, staff: Set<string>) {
       ref: charge.ref,
       review: { charge, question: +answer },
     });
-    return 'Đã gửi phiếu ' + ticket.slice(0, 8);
+    return say('dealings.caseSent', { ref: ticket.slice(0, 8) });
   }
   const ticket = data.cases.find((c) => c.id === ref),
     review = ticket?.review;
@@ -71,10 +72,10 @@ export function reviewFee(tx: Hall, cmd: string, staff: Set<string>) {
   if (op === 'offer') {
     requireRule(index(answer, refundReasons) && !waits(proposal, now, staff), 'Đã có đề nghị đang chờ');
     review.proposal = { by: id, at: now, reason: +answer, code: randomUUID().slice(0, 8) };
-    return 'Đề nghị hoàn ' + charge.amount + ' đồng · Chờ người thứ hai';
+    return say('dealings.refundOffered', { coins: charge.amount });
   }
   const x = data.exchange;
-  let note = 'Đã đối chiếu · Giữ nguyên phí';
+  let note = say('dealings.feeStands');
   if (op === 'accept') {
     const { by, reason } = second(tx, proposal, owner, answer, staff);
     requireRule(
@@ -85,12 +86,15 @@ export function reviewFee(tx: Hall, cmd: string, staff: Set<string>) {
     x.refunds = (x.refunds ?? 0) + charge.amount;
     w.coins += charge.amount;
     if (record) record.review = 'refunded';
-    note = 'Hoàn phí · +' + charge.amount + ' đồng · ' + refundReasons[reason];
+    note = brings(say('dealings.feeRefunded', { coins: charge.amount, why: numbered('refund', reason) }), {
+      coins: charge.amount,
+    });
   } else {
     requireRule(op === 'reject', 'Không rõ phản hồi');
     if (record) record.review = 'closed';
   }
-  w.history.unshift({ id: charge.ref, at: now, note: note + ' · Phiếu ' + ticket.id.slice(0, 8) });
+  const said = joined(bare(note), say('dealings.caseNo', { ref: ticket.id.slice(0, 8) }));
+  w.history.unshift({ id: charge.ref, at: now, note: textOf(said), said });
   w.history.length = Math.min(24, w.history.length);
   data.cases = data.cases.filter((c) => c !== ticket);
   return note;

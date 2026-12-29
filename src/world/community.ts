@@ -1,5 +1,6 @@
 import type { Hero } from './build';
 import { requireRule } from './rules';
+import type { Saying } from './say';
 
 export const ranks = ['Tân binh', 'Thành viên', 'Phó bang', 'Bang chủ'];
 export const crests = ['Trúc', 'Sen', 'Chuông', 'Hạc'];
@@ -77,6 +78,9 @@ export type Guild = {
   requests: Peer[];
   invited: string[];
   log: string[];
+  /** What the lines of the book say, for whoever reads them in another language. An older release writes and removes lines
+   * without it, so each one goes with a line of the same words, and a line may have none. */
+  told?: { line: string; said: Saying[] }[];
   message: number;
   closing?: number;
   successor?: { id: string; end: number; voters?: string[] };
@@ -148,6 +152,8 @@ export type HallView = {
   guildPage: import('./pages').Cut;
   look: import('./pages').Look;
   guild?: Guild;
+  /** What the lines of its book say, each in the place of its line. */
+  told?: (Saying[] | null)[];
   /** The oldest open ones. `later` counts those that did not fit. */
   cases?: Report[];
   later?: number;

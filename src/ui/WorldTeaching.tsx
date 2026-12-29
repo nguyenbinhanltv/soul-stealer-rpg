@@ -1,4 +1,4 @@
-import { voiceOf } from '../world/voice';
+import { useWords } from './words';
 import { useState } from 'react';
 import { roads, tier, walked } from '../world/arts';
 import { canTeach, cues, forms, loan, named, orderOf, school, tasks, unjoined, validLesson } from '../world/teaching';
@@ -13,7 +13,7 @@ import type { AdventureProps } from './WorldAdventure';
 /** The three forms in an order of one's own, once the old road has been walked in its three circumstances. */
 export function Joining({ hero, here, send }: Pick<AdventureProps, 'hero' | 'send'> & { here: boolean }) {
   const [order, arrange] = useState([0, 1, 2]);
-  const v = voiceOf(hero);
+  const v = useWords(hero);
   const why = unjoined(hero),
     key = order.join(''),
     own = school(hero)!.own?.[key],
@@ -94,7 +94,7 @@ export function WorldTeaching({ hero, frame: f, self, send, track, hall, busy }:
     [version, choosing] = useState('');
   const [asked, ask, sent] = useAsk(f, () => [a, b], busy);
   const chat = useHall(send, !!s && !f.practice && !!hero.linked);
-  const v = voiceOf(hero);
+  const v = useWords(hero);
   if (!s) return <p className="world-unmet">Truyền dạy đang tạm nghỉ.</p>;
   const here = f.area === 'shore' && distance(self, places.dummy) <= 3;
   const tell = (cmd: string) => {

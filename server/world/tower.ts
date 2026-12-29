@@ -1,6 +1,7 @@
 import type { Client } from 'pg';
 import type { Hero } from '../../src/world/build';
 import { eraseDays, requireRule } from '../../src/world/rules';
+import { brings, say, type Saying } from '../../src/world/say';
 import { ashFor, DAILY_ASH } from '../../src/tower/rewards';
 import { blankProfile, fitting, grow, join, listsOf, readProfile, sameProfile, withLists, type Sent, type TowerProfile } from '../../src/tower/profile';
 import { newest, readChoices, sameChoices, type Choices } from '../../src/tower/settings';
@@ -240,10 +241,12 @@ export async function paidBefore(db: Client, run: string, fighter: string) {
 export const worthOf = (run: Receipt, left: number) => Math.min(ashFor(run), left);
 export const runCommand = ({ wave, season }: Receipt) => `tower:${wave}:${season}`;
 /** Ash and nothing else. A run that brings none any more is written down too, so that nobody keeps it for tomorrow. */
-export function payRun(h: Hero, run: Receipt, left: number): string {
-  const ash = worthOf(run, left);
+export function payRun(h: Hero, run: Receipt, left: number): Saying {
+  const ash = worthOf(run, left),
+    floor = run.wave;
   h.ash += ash;
-  return 'Tháp Vô Hạn · tầng ' + run.wave + (ash ? ' · +' + ash + ' tro' : ashFor(run) ? ' · đã đủ ' + DAILY_ASH + ' tro hôm nay' : '');
+  if (ash) return brings(say('receipts.tower', { floor, ash }), { ash });
+  return ashFor(run) ? say('receipts.towerFull', { floor, most: DAILY_ASH }) : say('receipts.towerBare', { floor });
 }
 /** The farthest run that nobody has to take on trust. */
 export async function prove(db: Client, me: Holder, { wave, points, time, season, at }: Receipt): Promise<Kept> {

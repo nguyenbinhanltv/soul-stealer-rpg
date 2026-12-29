@@ -25,6 +25,8 @@ import { canLead, lead } from '../../server/world/guilds';
 import { Parties } from '../../server/world/party';
 import { isolated } from './isolated';
 import { origin } from '../../src/world/shore';
+import { spoken } from './spoken';
+const heard = (tx: Hall) => Object.fromEntries([...tx.words].map(([id, said]) => [id, spoken(said)]));
 function setup(ids = ['a', 'b', 'c', 'd']) {
   const data = newHall(),
     people = new Map(
@@ -44,7 +46,7 @@ function setup(ids = ['a', 'b', 'c', 'd']) {
   const told = (id: string, cmd: string) => {
     const tx = order(id, cmd);
     tx.perform();
-    return Object.fromEntries(tx.words);
+    return heard(tx);
   };
   const friends = (id: string) => social(people.get(id)!.hero)!;
   const create = () => {
@@ -243,7 +245,7 @@ it('keeps who came and went in the history through hundreds of gifts', () => {
   act('c', 'guild:join:' + g.id);
   act('c', 'guild:leave');
   for (const id of ['a', 'b']) friends(id).lamps = 40;
-  for (let i = 0; i < 40; i++) for (const id of ['a', 'b']) expect(act(id, 'guild:give:light')).toContain('góp 1 điểm');
+  for (let i = 0; i < 40; i++) for (const id of ['a', 'b']) expect(spoken(act(id, 'guild:give:light'))).toContain('góp 1 điểm');
   const lines = () => g.log.map((l) => l.slice(13));
   expect(lines().slice(0, 2)).toEqual(['b góp 40 điểm', 'a góp 40 điểm']);
   for (let i = 0; i < 50; i++) {
@@ -902,7 +904,7 @@ it('hangs four lamps for the ash of whoever gives it, at the price they saw, for
   // The same press twice, or a page that was open while somebody else gave.
   expect(() => act('b', 'guild:lamps:0')).toThrow('Xem lại giá');
   expect(() => act('a', 'guild:lamps:1')).toThrow('Thiếu 240 tro');
-  expect(act('b', 'guild:lamps:1')).toBe('b treo đèn thứ 2 cho bang · −240 tro');
+  expect(spoken(act('b', 'guild:lamps:1'))).toBe('b treo đèn thứ 2 cho bang · −240 tro');
   act('b', 'guild:lamps:2');
   act('b', 'guild:lamps:3');
   expect([b.ash, people.get('a')!.hero.ash]).toEqual([100, 0]);
@@ -969,7 +971,7 @@ it('gives the work ten points for a newcomer led to the shrine, three a week for
   expect(canLead(b, 1)).toBe(false);
   b.quests.push('shrine');
   expect(() => act('b', 'guild:give:guide')).toThrow('Dẫn một người mới');
-  for (let i = 0; i < 3; i++) expect(lead(b, 1)).toContain('10 điểm');
+  for (let i = 0; i < 3; i++) expect(spoken(lead(b, 1))).toContain('10 điểm');
   expect(canLead(b, 1)).toBe(false);
   expect(() => lead(b, 1)).toThrow('tuần này');
   for (let i = 0; i < 3; i++) act('b', 'guild:give:guide');
@@ -1056,7 +1058,7 @@ it('ends a war at once when nobody plays it any more, and costs nobody anything'
     const req = { id: '', key: 'k', cmd: 'sweep', dock: [], near: [], version: 0, fighting };
     const tx = new Hall(data, people, req, now);
     tx.perform();
-    return Object.fromEntries(tx.words);
+    return heard(tx);
   };
   // Time to gather, and some more for a match that began in its last second.
   expect(sweep(61.5, [])).toEqual({});

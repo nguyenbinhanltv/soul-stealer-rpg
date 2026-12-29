@@ -5,6 +5,7 @@ import { bladeTier, freshHero, grant } from '../../src/world/build';
 import { key } from '../../src/world/protocol';
 import { Zone } from '../../src/world/zone';
 import { distance, places } from '../../src/world/shore';
+import { spoken } from './spoken';
 
 it('advances the two swords on alternate twelve-soul milestones and caps each at tier III', () => {
   expect([0, 11, 12, 23, 24, 36, 47, 48, 501].map((n) => [bladeTier(n, 0), bladeTier(n, 1)])).toEqual([
@@ -38,7 +39,7 @@ it('shows individual gate progress, expires it after inactivity and distinguishe
   expect(z.gateInfo('A')).toMatchObject({ credit: 2, creditLeft: 45, recorded: true });
   const hero = freshHero('An');
   const receipt = grant(hero, { source: 'gate1', kind: 'late' }, () => 0);
-  expect(receipt).toMatch(/Quỷ Môn.*3 nhịp.*20 XP.*4 tro/);
+  expect(spoken(receipt)).toMatch(/Quỷ Môn.*3 nhịp.*20 XP.*4 tro/);
   expect(hero).toMatchObject({ xp: 20, ash: 4, seals: 0 });
 });
 

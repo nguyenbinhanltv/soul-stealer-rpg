@@ -17,6 +17,7 @@ import { player, type Fighter } from '../../src/world/hits';
 import type { Settlement, Zone } from '../../src/world/zone';
 import { decodeFrame } from '../../src/world/wire';
 import { isolated } from './isolated';
+import { textOf } from '../../src/world/say';
 
 const flush = async () => {
   for (let i = 0; i < 12; i++) await Promise.resolve();
@@ -53,7 +54,7 @@ async function world({ limit = 4, rooms = 2, hold = false } = {}) {
         matches.push(match);
         for (const { id } of match.members) {
           const h = structuredClone(heroes.get(id)!);
-          const message = battleReceipt(h, id, match, Date.now());
+          const message = textOf(battleReceipt(h, id, match, Date.now()));
           h.version++;
           heroes.set(id, h);
           rows.push({ id, hero: h, message });

@@ -1,23 +1,24 @@
 import { carryEcho, echoRun } from './heritage';
-import { flag, type Hero } from './build';
+import { ashSaid, flag, type Hero } from './build';
 import { requireRule } from './rules';
-import { animals, stable } from './animals';
+import { animals } from './animals';
 import type { Grade, HuntView } from './hunts';
 import { lordFell, pickOpened, picks } from './relics';
 import { HZ } from './protocol';
+import { joined, numbered, say, thing, type Said, type Saying } from './say';
 import { distance, toward, type Point } from './shore';
 export const expeditions = {
-  kiln: { name: 'Lò chìm', need: 'warden', entry: 'Đánh bại Thạch Vệ', bosses: ['Thợ giữ than', 'Bóng lò'], minutes: 12 },
+  kiln: { name: 'Lò chìm', need: 'warden', entry: 'refusals.beatWarden', bosses: ['Thợ giữ than', 'Bóng lò'], minutes: 12 },
   palace: {
     name: 'Điện Vọng Chuông',
     need: 'kiln',
-    entry: 'Vượt Lò chìm',
+    entry: 'refusals.passKiln',
     bosses: ['Người đưa đò', 'Đôi hộ đăng', 'Chủ chuông'],
     minutes: 30,
   },
-};
+} as const;
 export type Dungeon = keyof typeof expeditions;
-export const readyPrompt = (kind: Dungeon) => expeditions[kind].name + ' · Mở Đồng hành để xác nhận';
+export const readyPrompt = (kind: Dungeon) => say('tidings.dungeonReady', { dungeon: thing(kind) });
 export type Ticket = {
   id: string;
   v: 1;
@@ -185,11 +186,12 @@ export function isNext(h: Hero, at: Pick<Ticket, 'kind' | 'step' | 'hard'>, now:
 export function dropTicket(h: Hero, kind: Dungeon, now: number) {
   requireRule(!allowed(h, kind) && ticketFor(h, kind, now), 'Không còn điểm lưu');
   delete h.journey!.runs!.tickets[kind];
-  return expeditions[kind].name + ' · Đã bỏ điểm lưu';
+  return say('receipts.ticketDropped', { dungeon: thing(kind) });
 }
-export function allowed(h: Hero, kind: Dungeon) {
-  if (!h.journey?.active || !h.journey.features.includes('runs') || !h.journey.runs) return 'Chưa mở phụ bản';
-  return h.quests.includes(expeditions[kind].need) ? '' : expeditions[kind].entry;
+/** Why this dungeon is still closed. */
+export function allowed(h: Hero, kind: Dungeon): Saying | undefined {
+  if (!h.journey?.active || !h.journey.features.includes('runs') || !h.journey.runs) return say('refusals.runsClosed');
+  if (!h.quests.includes(expeditions[kind].need)) return say(expeditions[kind].entry);
 }
 /** What was decided before the last guardian, for the chapter that asks again. Both choices stay open there. */
 export function vowed(h: Hero) {
@@ -201,22 +203,22 @@ export function vowed(h: Hero) {
 }
 /** Where somebody stands after a stage that was not won for them. */
 export const again = (t: Pick<Ticket, 'step'>, guest = false) =>
-  guest ? 'Tiến độ của bạn giữ nguyên' : t.step ? 'Thử lại từ điểm lưu' : 'Thử lại từ đầu';
-export function passage(h: Hero, id: string, e: Passage) {
+  say(guest ? 'receipts.progressKept' : t.step ? 'receipts.againFromSave' : 'receipts.againFromStart');
+export function passage(h: Hero, id: string, e: Passage): Said {
   const t = e.ticket,
     b = h.journey?.runs;
-  if (!b || allowed(h, t.kind)) return '';
+  if (!b || allowed(h, t.kind)) return [];
   const spec = expeditions[t.kind];
-  const boss = spec.bosses[t.step],
+  const place = { dungeon: thing(t.kind), lord: numbered('lord', stageOf(t.kind, t.step)) },
     guest = e.guests?.includes(id);
   if (!e.won) {
-    if (guest) return spec.name + ' · ' + boss + ' · Đi giúp đồng đội';
+    if (guest) return say('receipts.helping', place);
     const before = b.tickets[t.kind];
     if (before && t.step && t.step === before.step) carryEcho(h, before.id, t.id);
     b.tickets[t.kind] = structuredClone(t);
-    return spec.name + ' · ' + boss + (t.step ? ' · Đã lưu cửa vào' : '');
+    return say(t.step ? 'receipts.doorSaved' : 'receipts.atDoor', place);
   }
-  if (!e.earned.includes(id)) return 'Chưa đủ công · ' + again(t, guest);
+  if (!e.earned.includes(id)) return [say('receipts.notEnough'), again(t, guest)];
   // Both guardians of the kiln belong to one visit. The bell only asks who fought at it.
   if (!guest || t.kind === 'palace') echoRun(h, id, e, Date.now());
   const last = t.step === spec.bosses.length - 1,
@@ -236,16 +238,17 @@ export function passage(h: Hero, id: string, e: Passage) {
     if (!b.medals.includes(badge)) b.medals.push(badge);
     if (e.ending) flag(h, 'run-' + e.ending);
   } else if (!guest) b.tickets[t.kind] = { ...structuredClone(t), step: t.step + 1 };
-  return (
-    boss +
-    ' · +' +
-    xp +
-    ' tu vi · +' +
-    ash +
-    ' tro · ' +
-    (pet ? stable[pet] + ' +1 chuyến · ' : '') +
-    (guest ? 'Đã giúp đồng đội' : last ? 'Hoàn tất ' + spec.name : 'Đã lưu ải ' + (t.step + 2)) +
-    left +
-    pickOpened(h, had)
+  return joined(
+    say('receipts.lordFell', { lord: place.lord }),
+    say('receipts.gain', { xp }),
+    ashSaid(ash),
+    pet && say('receipts.trips', { pet: thing(pet) }),
+    guest
+      ? say('receipts.helpedOut')
+      : last
+        ? say('receipts.dungeonDone', { dungeon: place.dungeon })
+        : say('receipts.stageSaved', { step: t.step + 2 }),
+    left,
+    pickOpened(h, had),
   );
 }

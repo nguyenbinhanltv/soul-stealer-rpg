@@ -5,6 +5,7 @@ import type { Art, Loadout } from './arts';
 import type { Bench } from './workshop';
 import { frameData, isDown, second, secondsOf } from './moves';
 import { requireRule } from './rules';
+import { say, type Saying } from './say';
 import { distance, toward, type Point } from './shore';
 
 /** What a fighter chose to be. The server and the page read the same table, or a step drawn ahead of the server would
@@ -92,11 +93,12 @@ export const opened: readonly Calling[] = callings;
 /** With the switch off everybody fights as a swordsman, and the choice waits for it to come back. */
 export const callingOf = (h: Hero): Calling => (enabled(h, 'classes') ? (h.calling ?? 'sword') : 'sword');
 export const craftOf = (h: Hero) => craftsmen[callingOf(h)];
+export const callingSaid = (calling: Calling): Saying => say(`glossary.${calling}`);
 const owners: Record<Art, Calling> = { body: 'fist', breath: 'sword', ward: 'seal' };
 /** Whose specialty this is, if the fighter has to change for it. Free to all while its calling cannot be taken. */
 export function foreign(h: Hero, a: Art) {
   const owner = owners[a];
-  return enabled(h, 'classes') && opened.includes(owner) && callingOf(h) !== owner ? craftsmen[owner].name : undefined;
+  return enabled(h, 'classes') && opened.includes(owner) && callingOf(h) !== owner ? owner : undefined;
 }
 
 /** What a calling keeps for itself while another one is in use. Everything earned or forged is shared. */
@@ -174,10 +176,10 @@ export function changeWait(h: Hero, now: number) {
   if (h.xp < freeUntil || !h.calling || h.turned === undefined) return 0;
   return Math.max(0, Math.ceil((h.turned + restDays * day - now) / day));
 }
-/** What a swordsman was called at first, and is in every receipt from before and after. Whoever shows one says it in
+/** What a swordsman was called at first, and is in every receipt from before the codes. Whoever shows one says it in
  * today's words (`voice.ts`). */
 export const FORMER_NAME = 'Kiếm tu';
-export function changeCalling(h: Hero, to: string, now: number, choices = opened) {
+export function changeCalling(h: Hero, to: string, now: number, choices = opened): Saying {
   requireRule(enabled(h, 'classes') && choices.includes(to as Calling), 'Lớp này chưa mở');
   requireRule(to !== callingOf(h), 'Đang là ' + craftOf(h).name);
   const wait = changeWait(h, now);
@@ -185,5 +187,5 @@ export function changeCalling(h: Hero, to: string, now: number, choices = opened
   if (h.xp >= freeUntil && h.calling) h.turned = now;
   h.calling = to as Calling;
   wear(h);
-  return 'Đã đổi lớp · ' + (h.calling === 'sword' ? FORMER_NAME : craftOf(h).name);
+  return say('receipts.classChanged', { calling: callingSaid(h.calling) });
 }

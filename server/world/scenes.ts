@@ -6,6 +6,7 @@ import type { Fighter } from '../../src/world/hits';
 import { unlock } from '../../src/world/journey';
 import { HZ, key, neutral, type Effect } from '../../src/world/protocol';
 import type { Rune } from '../../src/world/runs';
+import type { Saying } from '../../src/world/say';
 import { bruteCamp, camps, distance, offset, pt, toward, trees, type Point } from '../../src/world/shore';
 import type { Staging, Training } from '../../src/world/teaching';
 import { threatened } from '../../src/world/telegraph';
@@ -72,7 +73,7 @@ export abstract class Scene {
   readonly told: string[] = [];
   walk?: Walk;
   /** Why the pupil may not stay. A switch that goes off closes the scene. */
-  why: (h: Hero) => string | undefined = (h) => closed(h, this.art, this.step);
+  why: (h: Hero) => Saying | undefined = (h) => closed(h, this.art, this.step);
   /** What it proves beside a lesson and a walk. */
   gain?: Partial<Shown>;
   /** Said when it was solved and there was nothing left to write down. */
@@ -743,7 +744,7 @@ const lessons: Record<Art, ((pupil: Pupil, start: number) => Scene)[]> = {
 export type Entry = {
   art: Art | 'none';
   step?: number;
-  why?: (h: Hero) => string | undefined;
+  why?: (h: Hero) => Saying | undefined;
   open(pupil: Pupil, start: number): Scene;
 };
 /** 'art:<art>:<step>' for a lesson and 'lantern:<art or none>' for the walk with one of the sets. */

@@ -7,11 +7,11 @@ import { applyRelic, relics, wornRelics, type Relic } from './relics';
 import { engravings, gearNames, total, wideHelps, type Line, type Material } from './workshop';
 
 /** Any change of gear, made on a copy. */
-export function previewOf(hero: Hero, change: (copy: Hero) => string) {
+export function previewOf(hero: Hero, change: (copy: Hero) => unknown) {
   const before = structuredClone(hero);
   const after = structuredClone(hero);
-  const message = change(after);
-  return { before, after, message };
+  change(after);
+  return { before, after };
 }
 export const previewCraft = (hero: Hero, command: string) =>
   previewOf(hero, (copy) => craft(copy, command === 'lantern' ? 'shrine' : command));

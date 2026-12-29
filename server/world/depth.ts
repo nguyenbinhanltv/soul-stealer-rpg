@@ -2,6 +2,7 @@ import {
   awaited,
   barred,
   befriended,
+  bySaid,
   closed,
   drills,
   ferryman,
@@ -16,6 +17,7 @@ import type { Fighter } from '../../src/world/hits';
 import { HZ, neutral, type Effect } from '../../src/world/protocol';
 import { bruteCamp, camps, offset, places, pt, toward } from '../../src/world/shore';
 import { requireRule } from '../../src/world/rules';
+import { say, textOf } from '../../src/world/say';
 import { threatened } from '../../src/world/telegraph';
 import type { Mob } from '../../src/world/zone';
 import {
@@ -370,8 +372,7 @@ export function depthFor(choice: string, h: Hero): Entry | undefined {
     const { art, step, open } = known;
     return {
       ...{ art, step },
-      why: (h) =>
-        closed(h, art, step) ?? (befriended(h) ? undefined : 'Xong chuyện Bờ gọi đò, người lái đò mới tập cùng'),
+      why: (h) => closed(h, art, step) ?? (befriended(h) ? undefined : say('refusals.ferrymanBusy')),
       open(p, t) {
         const scene = open(p, t);
         scene.accompany();
@@ -384,6 +385,6 @@ export function depthFor(choice: string, h: Hero): Entry | undefined {
     return {
       art: 'none',
       why: (h) => barred(h, 'ferry'),
-      open: (p, t) => Object.assign(new Aid(p, t, b && awaited(b)), { parting: 'Người lái đò · ' + ferryman(b!) }),
+      open: (p, t) => Object.assign(new Aid(p, t, b && awaited(b)), { parting: textOf(bySaid(ferryman(b!))) }),
     };
 }

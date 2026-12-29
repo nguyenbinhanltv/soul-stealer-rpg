@@ -25,6 +25,7 @@ import { Effort, idle, living } from './effort';
 import { fire, scorch } from './floor';
 import type { Ending, Room } from './rooms';
 import { alternate } from './twins';
+import { say } from '../../src/world/say';
 
 export function chamber(t: number, id: string, areaPreview = false, area: Area = 'shore') {
   const z = new Zone(area, id, areaPreview);
@@ -501,9 +502,9 @@ export class Encounter implements Challenge, Room {
     };
   }
   farewell(id: string, how: Ending) {
-    if (how === 'left' || this.paid.includes(id)) return '';
-    const why = { late: 'Hết giờ', fallen: 'Cả đội đã gục', won: 'Chưa đủ công' }[how];
-    return why + ' · ' + again(this.ticket, this.guests.includes(id));
+    if (how === 'left' || this.paid.includes(id)) return [];
+    const why = ({ late: 'tidings.runLate', fallen: 'tidings.runFallen', won: 'receipts.notEnough' } as const)[how];
+    return [say(why), again(this.ticket, this.guests.includes(id))];
   }
   earned() {
     return this.effort.earned(this.ticket.members);

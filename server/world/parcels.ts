@@ -3,7 +3,8 @@ import type { Client } from 'pg';
 import { requireRule } from '../../src/world/rules';
 import { parcelQuestions, parcelReasons, type Correction, type Line } from '../../src/world/market';
 import { boundReason } from '../../src/world/relics';
-import { add, stock } from '../../src/world/workshop';
+import { bare, brings, joined, numbered, say, textOf, thing } from '../../src/world/say';
+import { add } from '../../src/world/workshop';
 import { delivered } from './books';
 import type { Hall } from './hall';
 import { index, second, waits } from './reviews';
@@ -33,7 +34,7 @@ export function claimParcel(tx: Hall, [, ref, question]: string[]) {
     ...{ id: ticket, from: id, target: tx.peer(id), at: now, reason: 2, ref },
     parcel: { owner: id, ref, at: record.at, lines: record.parcel.lines, question: +question },
   });
-  return 'Đã gửi phiếu ' + ticket.slice(0, 8);
+  return say('dealings.caseSent', { ref: ticket.slice(0, 8) });
 }
 export function reviewParcel(tx: Hall, [op, ref, answer, good, n]: string[], staff: Set<string>) {
   const { id, data, now } = tx,
@@ -57,10 +58,10 @@ export function reviewParcel(tx: Hall, [op, ref, answer, good, n]: string[], sta
     );
     const line = { good, n: +n } as Line;
     parcel.proposal = { ...line, by: id, at: now, reason: +answer, code: randomUUID().slice(0, 8) };
-    return 'Đề nghị bù ' + n + ' ' + stock[line.good] + ' · Chờ người thứ hai';
+    return say('dealings.goodsOffered', { n: line.n, good: thing(line.good) });
   }
   const record = w.history.find((r) => r.id === parcel.ref && r.parcel)?.parcel;
-  let note = 'Đã đối chiếu · ' + (repaid.length ? 'Phần còn lại' : 'Hàng') + ' đã giao đủ',
+  let note = say(repaid.length ? 'dealings.restStands' : 'dealings.goodsStand'),
     open = false;
   if (op === 'accept') {
     const { by, reason, good, n } = second(tx, parcel.proposal, owner, answer, staff);
@@ -76,12 +77,13 @@ export function reviewParcel(tx: Hall, [op, ref, answer, good, n]: string[], sta
     delete parcel.proposal;
     open = parcel.lines.some((l) => !parcel.repaid!.includes(l.good));
     if (record && !open) record.review = 'repaid';
-    note = 'Bù hàng · +' + n + ' ' + stock[good] + ' · ' + parcelReasons[reason];
+    note = brings(say('dealings.goodsReplaced', { n, good: thing(good), why: numbered('parcel', reason) }), { [good]: n });
   } else {
     requireRule(op === 'reject', 'Không rõ phản hồi');
     if (record) record.review = repaid.length ? 'repaid' : 'closed';
   }
-  w.history.unshift({ id: parcel.ref, at: now, note: note + ' · Phiếu ' + ticket.id.slice(0, 8) });
+  const said = joined(bare(note), say('dealings.caseNo', { ref: ticket.id.slice(0, 8) }));
+  w.history.unshift({ id: parcel.ref, at: now, note: textOf(said), said });
   w.history.length = Math.min(24, w.history.length);
   if (!open) data.cases = data.cases.filter((c) => c !== ticket);
   return note;

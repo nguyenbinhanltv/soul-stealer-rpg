@@ -5,6 +5,7 @@ import {
   nodeFor,
   packed,
   parseHunt,
+  type Halt,
   type HuntEvent,
   type HuntView,
   type Trip,
@@ -88,7 +89,7 @@ function event(z: Zone, p: Fighter, q: Trip): HuntEvent {
     passed: q.passed,
   };
 }
-export function stopHunt(z: Zone, p: Fighter, reason: string) {
+export function stopHunt(z: Zone, p: Fighter, reason: Halt) {
   const q = p.trip;
   if (!q) return;
   z.settlements.push({ grants: {}, hunt: { ...event(z, p, q), reason } });
@@ -97,7 +98,7 @@ export function stopHunt(z: Zone, p: Fighter, reason: string) {
   p.hitAt = 0;
   p.slashUntil = p.castUntil = -1;
 }
-function home(q: Trip, why: string) {
+function home(q: Trip, why: Halt) {
   if (!q.why) q.path = undefined;
   q.target = '';
   q.why = why;
@@ -112,14 +113,14 @@ function travel(z: Zone, p: Fighter, q: Trip, id: string) {
   const terrain = { area: z.area, winter: z.winter, iceOpen: z.iceOpen };
   q.path ??= startWalk(p, id, terrain, z.t);
   const step = q.path && steer(p, q.path, terrain, z.t);
-  if (!step || typeof step === 'string') return stopHunt(z, p, 'Đường bị chắn');
+  if (!step || typeof step === 'string') return stopHunt(z, p, 'tidings.haltBlocked');
   p.input = { ...step, keys: 0 };
 }
 /** Enemies come back 75 seconds after they fall, `campRespawn` in src/world/zone.ts. Whoever goes round three camps by
  * hand is back a little later than that, so what they felled stays theirs for as long again. */
 const round = 75 * HZ;
 /** Enemies stand there, and all of them are somebody else's. */
-const yielded = 'Nhường bãi cho người khác';
+const yielded = 'tidings.haltYield';
 /** Who felled an enemy by hand, and until when it is left to them. The region keeps this and not a trip, or every new
  * trip would begin by taking what somebody has only just left. */
 const felled = new WeakMap<Mob, { by: string[]; until: number }>();
@@ -148,18 +149,18 @@ export function directHunt(z: Zone, p: Fighter) {
   const log = journal(p.hero),
     t = z.t;
   p.input = neutral();
-  if (!p.session || t - p.lastInput > 5 * HZ || !p.hero.linked || !log) return stopHunt(z, p, 'Mất liên lạc');
-  if (p.dead || p.hp <= 0) return stopHunt(z, p, 'Đã ngã xuống');
+  if (!p.session || t - p.lastInput > 5 * HZ || !p.hero.linked || !log) return stopHunt(z, p, 'tidings.haltLost');
+  if (p.dead || p.hp <= 0) return stopHunt(z, p, 'tidings.haltFell');
   if (silent(z, p)) return rest(p, q);
   if (z.area !== 'shore' || distance(p, places.gate) < 22 || distance(p, places.boss) < 21)
-    return stopHunt(z, p, 'Đến khu đặc biệt');
-  if (t >= q.end) home(q, 'Hết giờ');
-  else if (packed(p.hero)) home(q, 'Đầy túi');
-  else if (t % HZ === 0 && budget(log, Date.now()).day <= 0) home(q, 'Hết hạn mức ngày');
-  else if (!q.why && p.hp * 100 <= q.retreat * p.max) home(q, 'Cần hồi phục');
+    return stopHunt(z, p, 'tidings.haltSpecial');
+  if (t >= q.end) home(q, 'tidings.haltTime');
+  else if (packed(p.hero)) home(q, 'tidings.haltBag');
+  else if (t % HZ === 0 && budget(log, Date.now()).day <= 0) home(q, 'tidings.haltDay');
+  else if (!q.why && p.hp * 100 <= q.retreat * p.max) home(q, 'tidings.haltHurt');
   if (!q.why && q.gather) {
     const n = log.reports.find((r) => r.run === q.run)?.amount ?? 0;
-    if (q.limit && n >= q.limit) home(q, 'Đủ vật liệu');
+    if (q.limit && n >= q.limit) home(q, 'tidings.haltGoods');
     else if (t >= q.gatherAt && q.route.some((i) => nodeFor(q.gather!, i) && distance(p, camps[i]) <= 6)) {
       z.settlements.push({ grants: {}, hunt: { ...event(z, p, q), gather: q.gather } });
       q.gatherAt = t + 300 * HZ;
@@ -167,7 +168,7 @@ export function directHunt(z: Zone, p: Fighter) {
   }
   if (q.why) {
     if (distance(p, places.dock) > 3) return travel(z, p, q, 'dock');
-    if (!q.loop || !['Cần hồi phục', 'Hết mục tiêu', yielded].includes(q.why)) return stopHunt(z, p, q.why);
+    if (!q.loop || !['tidings.haltHurt', 'tidings.haltEmpty', yielded].includes(q.why)) return stopHunt(z, p, q.why);
     if (p.hp < p.max || p.combat > t) return;
     q.why = '';
     q.path = undefined;
@@ -227,7 +228,7 @@ export function directHunt(z: Zone, p: Fighter) {
       if (target.id !== q.target || d < q.nearest - 0.3 || d < Math.max(2.4, hold + 0.3)) {
         q.stall = t;
         q.nearest = d;
-      } else if (t - q.stall > HZ * 6) return stopHunt(z, p, 'Đường bị chắn');
+      } else if (t - q.stall > HZ * 6) return stopHunt(z, p, 'tidings.haltBlocked');
       q.target = target.id;
       p.lastActive = t;
       if (d > hold) towards(p, target);
@@ -242,5 +243,5 @@ export function directHunt(z: Zone, p: Fighter) {
   if (changed) q.passed += q.route.length;
   q.empty ||= t + 1;
   q.retry = t + HZ / 2;
-  if (t + 1 - q.empty >= 30 * HZ) home(q, left ? yielded : 'Hết mục tiêu');
+  if (t + 1 - q.empty >= 30 * HZ) home(q, left ? yielded : 'tidings.haltEmpty');
 }

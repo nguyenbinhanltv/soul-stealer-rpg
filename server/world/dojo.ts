@@ -16,6 +16,7 @@ import {
   type Training,
 } from '../../src/world/teaching';
 import { applyShown, closed, wantsShown } from '../../src/world/arts';
+import type { Word } from '../../src/world/say';
 import { clearArt, Zone, type Mob } from '../../src/world/zone';
 import { depthFor } from './depth';
 import { Scene, sceneFor, type Entry } from './scenes';
@@ -219,7 +220,7 @@ export class Dojo {
   constructor(
     readonly zone: Zone,
     private seats: Map<string, Seat>,
-    private notify: (id: string, text: string) => void,
+    private notify: (id: string, text: Word) => void,
   ) {}
   get busy() {
     return this.sessions.size > 0;
@@ -255,7 +256,7 @@ export class Dojo {
   private enter(id: string, { art, step, why = (h) => closed(h, art, step), open }: Entry) {
     const { p } = this.seats.get(id)!,
       refused = why(p.hero);
-    requireRule(!refused, refused ?? '');
+    requireRule(!refused, refused);
     // Thợ Lâm teaches the ward at his forge.
     this.free(id, art === 'ward' && distance(p, places.forge) <= 12);
     const calling = enabled(p.hero, 'classes') ? p.calling : undefined,

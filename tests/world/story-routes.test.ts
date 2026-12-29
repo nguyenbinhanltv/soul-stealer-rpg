@@ -30,6 +30,8 @@ import { WorldAdventure, type Page } from '../../src/ui/WorldAdventure';
 import { nodesAt } from '../../src/world/workshop';
 import { initial } from '../../server/world/store';
 import { Region, type RegionEvent } from '../../server/world/region';
+import { textOf } from '../../src/world/say';
+import { spoken } from './spoken';
 const hero = () => {
   const h = freshHero('Như');
   unlock(h, [...features], 0);
@@ -140,13 +142,13 @@ it('ends the second chapter with two blows read well, without holding up the roa
     });
     // Something else done in a fight is no reading.
     expect(wantsField(h, deed('reply', 0))).toBe(false);
-    expect(applyField(h, deed(first, 1))).toBe('Người gác cầu · 1/2');
+    expect(spoken(applyField(h, deed(first, 1)))).toBe('Người gác cầu · 1/2');
     expect(storyPin(h)?.text).toBe('Đỡ chuẩn hoặc né đúng · 1/2');
     expect(reading(s)).toBe(true);
     // The next stops can be done meanwhile. Only the talk that ends the third chapter waits.
     h.quests.push('gate', 'ferry');
     expect(() => speak(h, journal[2].stop, 'choose:2:0')).toThrow('Còn việc chưa hoàn thành');
-    expect(applyField(h, deed(second, 2))).toBe('Người gác cầu · Đã đọc được hai đòn');
+    expect(spoken(applyField(h, deed(second, 2)))).toBe('Người gác cầu · Đã đọc được hai đòn');
     expect(chapterOf(s)).toBe(2);
     expect(storyPin(h)).toBe(journal[2].stop);
     expect(wantsField(h, deed(first, 3))).toBe(false);
@@ -199,7 +201,7 @@ it('opens a carving exactly at its count, once, and pays nothing for it', () => 
         s.records[i] = from;
         const had = carved(s, i);
         prepare();
-        const said = speak(h, stops[i], 'work:' + i + ':' + from);
+        const said = textOf(speak(h, stops[i], 'work:' + i + ':' + from));
         const opens = carveAt.includes(from + 1);
         expect(said.includes(name + ' · ' + line), said).toBe(from === at - 1);
         expect(carved(s, i) - had).toBe(opens ? 1 : 0);
@@ -327,7 +329,7 @@ it('keeps a job through a death, a fight, a lost pin and the other season, and b
   h.quests.push('shrine', 'bridge', 'bamboo', 'gate', 'ferry', 'lake');
   s.choices = [0, 0, 0];
   const shore = shoreOf(h);
-  expect(shore.act('path:story:pin:work0')).toBe('Đã ghim việc');
+  expect(spoken(shore.act('path:story:pin:work0'))).toBe('Đã ghim việc');
   const cut = (n: number) => applyField(h, { id: 'a', source: 'cut' + n, kind: 'cut' });
   cut(1);
   for (let i = 0; i < 3; i++) storyLoot(h, { kind: 'mob', source: String(i), camp: 5 });
@@ -349,10 +351,10 @@ it('keeps a job through a death, a fight, a lost pin and the other season, and b
   expect(s.records[0]).toBe(0);
   shore.p.combat = 0;
   // Only the pin goes away, not the work behind it.
-  expect(shore.act('path:story:pin:off')).toBe('Đã bỏ ghim');
+  expect(spoken(shore.act('path:story:pin:off'))).toBe('Đã bỏ ghim');
   expect(storyPin(h)).toBeUndefined();
   expect(s).toMatchObject({ trees: 2, reeds: 3 });
-  expect(shore.act('path:story:pin:work0')).toBe('Đã ghim việc');
+  expect(spoken(shore.act('path:story:pin:work0'))).toBe('Đã ghim việc');
   // The other shore, in either season, keeps the same counts and takes no receipt for this job.
   for (const winter of [true, false]) {
     const far = shoreOf(h, 'lake');
@@ -363,7 +365,7 @@ it('keeps a job through a death, a fight, a lost pin and the other season, and b
   }
   const home = shoreOf(h);
   home.at(marks('shore').dock);
-  expect(home.act('path:story:work:0:0')).toContain('Khắc trúc · Lần 1');
+  expect(spoken(home.act('path:story:work:0:0'))).toContain('Khắc trúc · Lần 1');
   // The answer may be lost and the same request sent again.
   expect(home.act('path:story:work:0:0')).toBe('Chưa đủ công hoặc chưa gặp người giao');
   expect(s).toMatchObject({ trees: 0, reeds: 0, marks: 1, records: [1, 0, 0, 0] });

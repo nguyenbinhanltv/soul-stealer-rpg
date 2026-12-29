@@ -1,5 +1,6 @@
 import type { Hero } from './build';
 import { requireRule } from './rules';
+import { joined, numbered, say, thing, type Saying } from './say';
 
 export const realms = [
   ['Nhập Môn', 0, 40, 180],
@@ -124,16 +125,21 @@ const percent = (n: number) => '+' + n.toLocaleString('vi-VN') + '%';
 export const gift = (to: Weight, from = weights[0]) =>
   percent(to.power - from.power) + ' lực, ' + percent(to.health - from.health) + ' HP tối đa';
 /** The same for a hero who has just moved up, or nothing while the realm stays or weighs nothing. */
-function given(from: Weight, h: Hero) {
+function given(from: Weight, h: Hero): Saying | undefined {
   const to = weight(h);
-  return to.power > from.power ? ' · ' + gift(to, from) : '';
+  if (to.power > from.power) return say('receipts.realmGift', { power: to.power - from.power, health: to.health - from.health });
 }
+const periodSaid = (at: ReturnType<typeof progression>) =>
+  at.waiting ? thing('brimming') : at.final ? say('things.marks', { n: at.marks }) : numbered('period', at.phase);
 /** What to say when tu vi alone has carried somebody over a mark. A door says so by itself. */
-export function reached(before: Hero | undefined, after: Hero) {
+export function reached(before: Hero | undefined, after: Hero): Saying[] | undefined {
   const from = before && profile(before),
     to = profile(after);
-  if (!from || !to || from.title === to.title || before.journey!.book.passed !== after.journey!.book.passed) return '';
-  return 'Đã tới ' + to.title + given(weight(before), after);
+  if (!from || !to || from.title === to.title || before.journey!.book.passed !== after.journey!.book.passed) return;
+  return joined(
+    say('receipts.realmReached', { realm: numbered('realm', to.rank + 1), period: periodSaid(to) }),
+    given(weight(before), after),
+  );
 }
 
 export function proof(book: RealmBook, id: Door, step: number, method: Method, place?: string) {
@@ -174,5 +180,5 @@ export function confirmDoor(h: Hero, id: string, now: number) {
   t.set = h.active;
   b.passed++;
   const current = progression(h.xp, b.passed);
-  return 'Đã vào ' + current.name + ' · Giữ đủ ' + xpText(h.xp) + ' tu vi' + given(old, h);
+  return joined(say('receipts.realmEntered', { realm: numbered('realm', current.rank + 1), xp: h.xp }), given(old, h));
 }
