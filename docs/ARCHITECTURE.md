@@ -458,6 +458,18 @@ Every page that lies over a fight stands in one frame, `Frame` in `src/ui/hub`, 
 - Styles for the frame are in `src/styles/page.css`. What a mode adds goes by the names it hands over as `className`.
 - In the tower the frame is behind the switch `hub`, and so are the row of groups and the gamepad's ways to it in the open world. `pnpm verify:web --part hub` and the part `groups` of `world-access.mjs` walk it.
 
+### The lobby
+
+Behind the same switch, `src/ui/lobby` takes the place of the title. The tower, the open world and the arena stand one under the other, the first press shows what belongs to a mode, and the second goes in. It opens on the mode played last, which any run of the tower sets as well. The arena is only known once the server has answered: whoever fought there last is led back to it then, unless he has touched something before.
+
+- The tower never waits for the server, and nothing it says speaks of one. A build without the open world has only the tower here, and asks nobody.
+- `useSession` asks the server who is here, for the first time while the game is still loading, so that the modes are usually all in their places when the lobby comes up. It asks again by itself while nobody answers. `doors.ts` turns the answer into a way on: straight in, to the provider, to the choice of a class, or to the entry of the open world, which settles whatever an account still needs. The lobby repeats none of that. What is only worth a look, such as an account that was just recovered, stands beside the name and keeps nobody out.
+- A press that asks the server is dropped as soon as he turns to another mode, another page or the tower, so that a late answer cannot take him out of a run.
+- Nothing of the open world is loaded before somebody goes there. The realm and the class come with the session, and the small portrait is the only picture fetched for them.
+- The arena is listed once the server says in the session that it is open.
+- What the title offered by itself stands on the pages of its groups (`Links.tsx`): the sandbox under Arts, and the book of souls, the two leaderboards and the saved runs under Records. Settings, sound among them, are the group Menu, and there whoever plays with thumbs or a gamepad finds the list of controls. For a keyboard it is the list of keys.
+- `pnpm verify:web --part hub` walks the lobby of the tower. `node scripts/verify/world-lobby.mjs` walks a guest, a character, an account and a server that is gone, sends an answer late, and looks for overlaps at every size in both languages.
+
 ## Beyond the edge
 
 `Sight` (`render/beyond.ts`) knows the picture as the camera has it. `isBeyond` says whether a place is outside of it or under a panel, and `wayTo` which way it lies from the ronin, also for whoever stands behind the camera: a straight line over the water stays one in the picture, so its direction follows from both ends without dividing by the depth.

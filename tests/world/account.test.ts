@@ -2,7 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { expect, it, vi } from 'vitest';
 import type pg from 'pg';
 import WebSocket from 'ws';
-import { codesInSet, digest, readCode } from '../../server/world/accounts';
+import { codesInSet, digest, readCode, summary } from '../../server/world/accounts';
+import type { Hero } from '../../src/world/build';
 import { VERSION } from '../../src/world/protocol';
 import { isolated } from './isolated';
 import { town, type Browser } from './browsers';
@@ -22,6 +23,13 @@ const lodge = (test: (t: Town, pg: pg.Client) => Promise<void>, features = on) =
     }
   }, features);
 const fighter = { name: 'Miên', invite: 'lantern' };
+
+it('tells the page the class of a fighter, and how far they are only where there are realms', () => {
+  const place = { area: 'lake' } as Parameters<typeof summary>[1];
+  const hero = (journey?: object) => ({ name: 'Miên', xp: 900, calling: 'fist', journey }) as unknown as Hero;
+  expect(summary(hero({ active: true, book: { passed: 2 } }), place)).toMatchObject({ name: 'Miên', xp: 900, area: 'lake', calling: 'fist', passed: 2 });
+  for (const journey of [undefined, { active: false, book: { passed: 2 } }]) expect(summary(hero(journey), place).passed).toBeUndefined();
+});
 /** Every table and what is in it, without an order. */
 async function contents(pg: pg.Client) {
   const { rows } = await pg.query<{ t: string }>(

@@ -12,6 +12,15 @@
   --letter-name: clamp(24px, 4.4vh, 34px);
   --letter-might: clamp(30px, 5.4vh, 44px);
   --letter-skill: clamp(22px, 2.25vw, 31px);
+  /* The name of the game and those of the modes, in the lobby. */
+  --letter-game: clamp(60px, 10vh, 108px);
+  --letter-mode: clamp(34px, 5.4vh, 58px);
+}
+@media (--small) {
+  :root {
+    --letter-game: 36px;
+    --letter-mode: 25px;
+  }
 }
 
 /*

@@ -1,7 +1,9 @@
-import type { Newcomer } from '../WorldEntry';
+import type { JoinWorld } from '../WorldEntry';
 import { Suspense, useEffect, useRef, useState } from 'react';
+import { flags } from '../../flags';
 import { useT } from '../../i18n/useT';
 import { useFocusWhen } from '../hooks';
+import { Lobby } from '../lobby/Lobby';
 import { ArmsChoice } from '../parts/ArmsChoice';
 import { Button } from '../parts/Button';
 import { SeasonChoice } from '../parts/Choice';
@@ -9,6 +11,7 @@ import { Icon } from '../parts/icons';
 import { tap } from '../parts/tap';
 import { ControlList } from '../parts/ControlList';
 import { Outdated } from '../parts/Outdated';
+import { remember } from '../remember';
 import { useHud, type GameCommands } from '../store';
 import { worldPage } from '../worldPage';
 import { Sandbox } from './Sandbox';
@@ -47,23 +50,36 @@ function useEnterToBegin(open: boolean, game: GameCommands): void {
 
 const Entry = import.meta.env.VITE_WORLD === '1' ? worldPage(() => import('../WorldEntry')) : null;
 
-export function Title({ game, open, touch, direct, joinWorld }: MenuScreenProps<GameCommands> & { direct?: boolean; joinWorld?: (who?: Newcomer) => void }) {
-  const t = useT('tower');
-  const [joining, showEntry] = useState(!!direct);
-  const begin = useRef<HTMLButtonElement>(null);
+export function Title({ game, open, touch, direct, joinWorld }: MenuScreenProps<GameCommands> & { direct?: boolean; joinWorld?: JoinWorld }) {
+  const [joining, showEntry] = useState<'join' | 'restore' | undefined>(direct ? 'join' : undefined);
   const sandbox = useHud((s) => s.sandboxOpen);
-  const covered = useHud((s) => s.ladderOpen || s.settingsOpen) || sandbox;
-  useFocusWhen(open && !covered && !joining, begin);
-  useEnterToBegin(open && !covered && !joining, game);
-  if (joining && Entry && joinWorld) {
+  const join: JoinWorld | undefined =
+    Entry && joinWorld
+      ? (who, arena) => {
+          // The lobby opens on it the next time.
+          if (flags.hub) remember('mode', arena ? 'arena' : 'world');
+          joinWorld(who, arena);
+        }
+      : undefined;
+  if (joining && Entry && join) {
     return (
       <Suspense fallback={null}>
-        <Entry touch={touch} join={joinWorld} back={direct ? undefined : () => showEntry(false)} toggleSound={() => game.toggleSound()} />
+        <Entry touch={touch} join={join} restoring={joining === 'restore'} back={direct ? undefined : () => showEntry(undefined)} toggleSound={() => game.toggleSound()} />
       </Suspense>
     );
   }
   if (sandbox) return <Sandbox game={game} open={open} touch={touch} />;
+  if (flags.hub) return <Lobby game={game} open={open} touch={touch} join={join} entry={(restoring) => showEntry(restoring ? 'restore' : 'join')} />;
+  return <Face game={game} open={open} touch={touch} showEntry={join && (() => showEntry('join'))} />;
+}
 
+/** The title as it is without the lobby. */
+function Face({ game, open, touch, showEntry }: MenuScreenProps<GameCommands> & { showEntry?: () => void }) {
+  const t = useT('tower');
+  const begin = useRef<HTMLButtonElement>(null);
+  const covered = useHud((s) => s.ladderOpen || s.settingsOpen);
+  useFocusWhen(open && !covered, begin);
+  useEnterToBegin(open && !covered, game);
   return (
     <Menu className="title" labelledBy="title-name" open={open && !covered}>
       <header className="title__head">
@@ -72,11 +88,11 @@ export function Title({ game, open, touch, direct, joinWorld }: MenuScreenProps<
         </h1>
         <p className="title__sub display-italic">{t('title.tagline')}</p>
       </header>
-      <div className="title__start" data-world={Entry && joinWorld ? true : undefined}>
+      <div className="title__start" data-world={showEntry ? true : undefined}>
         <Button ref={begin} primary hint={touch ? undefined : 'Enter'} onClick={() => game.start()}>
           {t('glossary.tower')}
         </Button>
-        {Entry && joinWorld && <Button onClick={() => showEntry(true)}>{t('glossary.world')}</Button>}
+        {showEntry && <Button onClick={showEntry}>{t('glossary.world')}</Button>}
         <Button onClick={() => game.openLadder('all')}>{t('glossary.leaderboard')}</Button>
         <Button onClick={() => game.openRecord()}>{t('glossary.book')}</Button>
         <Button onClick={() => game.openLadder('day')}>{t('glossary.daily')}</Button>
