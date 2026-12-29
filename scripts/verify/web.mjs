@@ -5680,6 +5680,8 @@ async function playHub(game) {
   check('before the first run a phone tells how to move, dash and throw the blades', /Drag on the left side/.test(gestures) && /Dash/.test(gestures) && /Volley/.test(gestures), gestures.replace(/\s+/g, ' ').slice(0, 120));
   await phone.page.evaluate(() => window.__HON_KIEM__.app.closeSettings());
   await phone.page.locator('.lobby:not([inert])').waitFor();
+  // Back on the button he came from, where Enter would open the page again.
+  await phone.page.locator('.lobby').focus();
   await phone.begin();
   await phone.page.evaluate(() => (window.__HON_KIEM__.app.pause(), window.__HON_KIEM__.app.openSettings()));
   await phone.page.locator('.hub-page:not([inert])').waitFor();
