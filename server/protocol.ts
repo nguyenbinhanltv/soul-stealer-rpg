@@ -59,7 +59,21 @@ export interface ScoreRequest extends RunResult {
   name: string;
   /** What the run was played with (src/game/tape.ts), deflated, in base64. */
   tape: string;
+  /** He wants a receipt for it, so it is played again even if it changes nothing on the board. */
+  prove?: boolean;
 }
+
+/** `GET /api/receipts/<ticket>?account=…`: what the open world pays for, signed by the board (receipt.ts). */
+export interface Signed {
+  receipt: string;
+}
+/** Milliseconds for which a run can be turned into one, and for which it is good. */
+export const RECEIPT_LASTS = 7 * 24 * 3600_000;
+
+/** Every eight weeks a season begins, on a Monday, for the Tower and the arena alike. The first is number 1. */
+const SEASON = 8 * 7 * 24 * 3600_000;
+const FIRST_SEASON = Date.UTC(2026, 11, 28);
+export const seasonOf = (at: number): number => Math.max(0, Math.floor((at - FIRST_SEASON) / SEASON) + 1);
 
 /** Whoever sends more than this has not played. The proxies in front of the server draw the line at 1 MB. */
 export const LONGEST_REQUEST = 1_000_000;

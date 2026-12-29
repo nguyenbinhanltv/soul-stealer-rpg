@@ -3,7 +3,7 @@ import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
-import { CODE, DAILY, isDailyRun, isOfTrials, PAGE, type Board, type BoardRow, type ExportLine, type Fate, type Pass, type Place, type RunDetails, type RunResult, type Span, type Standing } from './protocol.ts';
+import { CODE, DAILY, isDailyRun, isOfTrials, PAGE, RECEIPT_LASTS, type Board, type BoardRow, type ExportLine, type Fate, type Pass, type Place, type RunDetails, type RunResult, type Span, type Standing } from './protocol.ts';
 
 const SCHEMA = `
   CREATE TABLE IF NOT EXISTS runs (
@@ -43,6 +43,17 @@ const SCHEMA = `
   CREATE TABLE IF NOT EXISTS links (key TEXT PRIMARY KEY, player TEXT NOT NULL) WITHOUT ROWID;
   CREATE TABLE IF NOT EXISTS passes (code TEXT PRIMARY KEY, player TEXT NOT NULL, until INTEGER NOT NULL) WITHOUT ROWID;
   CREATE TABLE IF NOT EXISTS salts (salt TEXT PRIMARY KEY) WITHOUT ROWID;
+
+  CREATE TABLE IF NOT EXISTS proofs (
+    id TEXT PRIMARY KEY,
+    player TEXT NOT NULL,
+    wave INTEGER NOT NULL,
+    points INTEGER NOT NULL,
+    kills INTEGER NOT NULL,
+    time REAL NOT NULL,
+    at INTEGER NOT NULL
+  ) WITHOUT ROWID;
+  CREATE INDEX IF NOT EXISTS proofs_by_age ON proofs (at);
 `;
 /**
  * What the tables above have gained since they first went live. Only ever add to them, and never what an older server
@@ -292,9 +303,17 @@ export class Store {
         return;
       }
       this.run('DELETE FROM trials WHERE id = :id', { id });
+      const { player, wave, points, kills, time, at } = trial;
+      this.run('DELETE FROM proofs WHERE at < :oldest', { oldest: at - RECEIPT_LASTS });
+      this.run('INSERT OR IGNORE INTO proofs (id, player, wave, points, kills, time, at) VALUES (:id, :player, :wave, :points, :kills, :time, :at)', { id, player, wave, points, kills, time, at });
       this.enterEach(trial, verdict);
-      this.rename(trial.player, trial.name);
+      this.rename(player, trial.name);
     });
+  }
+
+  /** A run of his that the judge has played again, for as long as it is worth a receipt. */
+  proofOf(id: string, player: string, now: number): (RunResult & { at: number }) | undefined {
+    return this.one('SELECT wave, points, kills, time, at FROM proofs WHERE id = :id AND player = :player AND at >= :oldest', { id, player, oldest: now - RECEIPT_LASTS });
   }
 
   waiting(): number {
@@ -437,7 +456,7 @@ export class Store {
     const name = this.nameOf(to) ?? this.nameOf(from);
     for (const row of this.all<Row>(`SELECT ${LINE} FROM bests WHERE player = :from`, { from })) this.enter({ ...row, player: to });
     this.run('DELETE FROM bests WHERE player = :from', { from });
-    for (const table of ['runs', 'trials', 'links']) this.run(`UPDATE ${table} SET player = :to WHERE player = :from`, { from, to });
+    for (const table of ['runs', 'trials', 'links', 'proofs']) this.run(`UPDATE ${table} SET player = :to WHERE player = :from`, { from, to });
     if (name) this.rename(to, name);
   }
 
@@ -475,7 +494,7 @@ export class Store {
   /** Takes him off every board, with all that belongs to him. */
   remove(player: string): number {
     return this.together(() => {
-      for (const table of ['runs', 'trials', 'links', 'passes']) this.run(`DELETE FROM ${table} WHERE player = :player`, { player });
+      for (const table of ['runs', 'trials', 'links', 'passes', 'proofs']) this.run(`DELETE FROM ${table} WHERE player = :player`, { player });
       return this.run('DELETE FROM bests WHERE player = :player', { player });
     });
   }
