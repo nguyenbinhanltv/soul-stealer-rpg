@@ -15,7 +15,7 @@ import { useMediaQuery } from '../hooks';
 import { useHud } from '../store';
 import { follow, tilt, type Grip } from './stick';
 
-export type TouchInput = Pick<InputController, 'setStick' | 'press' | 'setSlash' | 'setDash' | 'setVolley' | 'setSkill'>;
+export type TouchInput = Pick<InputController, 'setStick' | 'press' | 'setSlash' | 'setDash' | 'setVolley'>;
 
 /** One swing, for assistive technology that can click but not hold. */
 const TAP_SLASH_MS = 400;
@@ -92,7 +92,7 @@ export function TouchButton({ icon, glyph, children, className, ready = 1, fill 
 }
 
 /** One of the four skills. It lasts for as long as the finger stays, if it is one that he holds. */
-export function SkillButton({ input, slot, ...look }: Omit<TouchButtonProps, 'onPress' | 'onRelease' | 'onTap'> & { input: TouchInput; slot: Slot }) {
+export function SkillButton({ input, slot, ...look }: Omit<TouchButtonProps, 'onPress' | 'onRelease' | 'onTap'> & { input: Pick<InputController, 'press' | 'setSkill'>; slot: Slot }) {
   // The button may go away under the finger, and then nobody tells of its release.
   useEffect(() => () => input.setSkill(slot, false), [input, slot]);
   return <TouchButton slot={slot} {...look} onPress={() => input.setSkill(slot, true)} onRelease={() => input.setSkill(slot, false)} onTap={() => input.press(slot)} />;
