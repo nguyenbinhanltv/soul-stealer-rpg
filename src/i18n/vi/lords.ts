@@ -11,6 +11,15 @@ export default areaLike<typeof english>()({
   dragonPeril: 'Lũ dâng hai đợt, khe đợt sau nằm chỗ khác.',
   dragonOmen: 'Rồng lặn thì không gì chạm tới. Vệt nước chỉ chỗ nó trồi lên. Lũ là bức tường nước có một khe hở.',
 
+  giant: 'Vạn Cốt',
+  giantPlace: 'Đồi Xương',
+  giantEntry: 'Vượt Vực Rồng',
+  giant_lead: 'Đứng xa hắn để dụ tay đánh xuống chỗ trống.',
+  giant_blade: 'Dồn đòn vào bàn tay vừa đánh, trước khi nó rút về.',
+  giant_cover: 'Đỡ bàn tay giáng và cánh tay quét cho cả đội.',
+  giantPeril: 'Bàn tay đang hở quặp lại một lần trước khi rút về.',
+  giantOmen: 'Nó đứng yên một chỗ, không gì chạm tới. Chỉ bàn tay vừa đánh mới hở, cho tới khi rút về.',
+
   /** While nothing reaches him, in the corner where the goal stands. */
   wait: 'Chờ thời cơ',
 
@@ -26,4 +35,18 @@ export default areaLike<typeof english>()({
   dragonRoars: 'Giao Long nổi giận. Đánh khi nó gầm.',
   dragonCalls: 'Nó sắp gọi lũ. Tìm khe hở.',
   dragonFlood: 'Vào khe hở, hoặc lướt xuyên lũ.',
+
+  giantWaits: 'Nó không rời chỗ. Chờ bàn tay đánh xuống.',
+  giantPalm: 'Tay nó giáng xuống. Đỡ, hoặc rời vòng đỏ.',
+  giantDig: 'Tay nó chui lên từ dưới đất. Rời vòng đỏ!',
+  giantSweep: 'Cánh tay quét ngang. Đỡ, hoặc lướt xuyên qua.',
+  giantClap: 'Hai tay sắp vỗ vào nhau. Rời dải đỏ!',
+  giantGnaw: 'Nó cúi xuống cắn. Đỡ, hoặc lùi ra.',
+  giantOpen: 'Bàn tay nằm đó. Tấn công!',
+  giantBites: 'Đầu nó nằm đó. Tấn công!',
+  giantShuts: 'Bàn tay quặp lại! Đỡ, hoặc lùi ra.',
+  giantRoars: 'Vạn Cốt nổi giận, đòn này nối đòn kia.',
+  giantCalls: 'Nó gọi xương dưới đất lên.',
+  giantCage: 'Lồng xương khép lại. Ra theo khe hở.',
+  giantBows: 'Nó kiệt sức, đầu gục xuống. Tấn công!',
 });

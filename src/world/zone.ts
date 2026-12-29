@@ -1071,6 +1071,7 @@ export class Zone {
       p.souls = 0;
       if (p.train <= t && distance(p, origin) < 4) p.hp = p.max;
     }
+    if (p.kept && p.hp >= p.max) p.kept = false;
   }
   private inBlow(m: Mob, p: Fighter) {
     return (!m.circle || m.circle.members.includes(p.id)) && threatened(m, p, m.target === p.id);
@@ -1084,7 +1085,10 @@ export class Zone {
     if (p.immune > this.t || p.truce > this.t || !alive(p)) return;
     if (p.turned > this.t) return void this.emit('parry', p, 0);
     p.mounted = false;
-    const taken = Math.min(p.hp, damage);
+    // One HP is left of what a foe would have taken all of. Between people it does nothing.
+    const keeps = !!cause && p.worn.robe === 'bone' && !p.kept && damage >= p.hp,
+      taken = Math.min(p.hp - (keeps ? 1 : 0), damage);
+    if (keeps) p.kept = true;
     if (p.artState.since >= 0) p.artState.hits++;
     const circle = this.warden?.circle;
     if (circle?.untouched.includes(p.id)) circle.untouched = circle.untouched.filter((id) => id !== p.id);

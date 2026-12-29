@@ -58,6 +58,8 @@ export const player = (id: string, h: Hero, pos: Point = origin) => {
     slipped: false,
     /** Until when a perfect guard also turns every other blow, with the jade for it. A guard still counts as one. */
     turned: 0,
+    /** The robe of bones has kept him on his feet, and does so again once he has been in full health. */
+    kept: false,
     /** Who drew blood last, how much of it a blow brings back and until when, with the jade that does so. */
     owed: undefined as { to: string; back: number; until: number } | undefined,
     cast: 0,

@@ -8,7 +8,7 @@ import { initial } from '../../server/world/store';
 import english from '../../src/i18n/en/lords';
 import vietnamese from '../../src/i18n/vi/lords';
 import { freshHero, strength } from '../../src/world/build';
-import { court, doorsOf, duties, expeditions, fights, omens, passage, perils, type Ground, type Passage, type Ticket } from '../../src/world/runs';
+import { court, rooted, doorsOf, duties, expeditions, fights, omens, passage, perils, type Ground, type Passage, type Ticket } from '../../src/world/runs';
 import type { Fighter } from '../../src/world/hits';
 import { features, unlock } from '../../src/world/journey';
 import {
@@ -339,6 +339,74 @@ it('leaves one gap in the flood that is wide enough, never where somebody waits,
     }
 });
 
+// Vạn Cốt
+/** Everything he does in one fight, with whatever is watched on each tick. */
+function watch(hard: boolean, count: number, each: (o: Opened, v: LordView) => void, seed = 4) {
+  const opened = open('giant', count, hard, seed);
+  play(opened, (v) => {
+    each(opened, v);
+    return false;
+  });
+  expect(opened.r.won).toBe(true);
+}
+it('lets nothing reach the giant but the hand or the head that has struck, right where it struck, and only while it lies there', () => {
+  const lay = new Set<string>();
+  for (const seed of [4, 5])
+    watch(false, 2, ({ r }, v) => {
+      const [lord] = r.enemies;
+      if (v.motion === 'windup' || v.motion === 'move' || v.motion === 'roar' || v.motion === 'spawn') expect(lord.away).toBe(true);
+      if (lord.away) return;
+      lay.add(v.act);
+      expect(distance(lord, court)).toBeLessThan(12);
+      // He stands where he stood: nobody can get to him, only to what lies in the court.
+      expect(distance(lord, rooted.home)).toBeGreaterThan(2.5);
+    }, seed);
+  expect([...lay].sort()).toEqual(['art', 'clap', 'dig', 'gnaw', 'palm', 'sweep']);
+}, 60_000);
+it('lays each hand down where its blow was shown, long enough to be struck', () => {
+  let blow: Stroke | undefined,
+    lies = 0;
+  watch(false, 1, ({ r }, v) => {
+    const [lord] = r.enemies;
+    if (v.motion === 'windup' && v.act !== 'art') blow = v.strokes.at(-1) ?? blow;
+    if (v.motion !== 'recover' || v.act === 'art' || !blow) return;
+    if (v.act === 'sweep') expect(touches({ ...blow, half: blow.half! + 0.02 }, lord)).toBe(true);
+    else expect(touches({ ...blow, width: (blow.width ?? 0) + 0.1 }, lord)).toBe(true);
+    lies = Math.max(lies, v.until - v.since);
+    expect(v.until - v.since).toBeGreaterThanOrEqual(2 * HZ);
+  });
+  expect(lies).toBeLessThan(3 * HZ);
+}, 60_000);
+it('closes his open hand once more on the hard way, and on that way only', () => {
+  for (const hard of [false, true]) {
+    const again: Stroke[] = [];
+    watch(hard, 1, ({ r }, v) => {
+      if (v.motion !== 'recover') return;
+      for (const s of v.strokes) if (!again.some((a) => a.id === s.id)) again.push(s);
+      if (v.strokes.length) expect(distance(v.strokes[0], r.enemies[0])).toBeLessThan(0.05);
+    });
+    expect(again.length > 4).toBe(hard);
+    // It can be guarded, and is shown as long as any other.
+    for (const s of again) expect([s.firm, s.lands - s.from, touches(s, offset(s, 1, 2))]).toEqual([undefined, 40, true]);
+  }
+}, 60_000);
+it('closes a cage on whoever stays in it, wherever he stands but in the gap, and leaves a way into the court', () => {
+  for (const seed of [1, 2, 3, 4, 5, 6]) {
+    const r = open('giant', 1, false, seed).r as LordRoom & { shuts(p: Point): void },
+      p = offset(court, seed, 10);
+    r['shuts'](p);
+    const [ring, core] = r.view().lord!.strokes,
+      out = (turn: number, far: number) => offset(ring, ring.face + Math.PI + turn, far);
+    for (let turn = -3; turn <= 3; turn += 0.2)
+      for (const far of [0.05, 0.6, 1, 1.6, 2.8, 4]) {
+        const met = nextBlow([ring, core], out(turn, far), 0, true);
+        expect(!!met, [turn, far].join(' ')).toBe(far <= 1.1 || Math.abs(turn) > 0.62);
+      }
+    // The middle is shut when the ribs are there.
+    expect(Math.abs(core.lands - arrives(ring, out(2, core.reach))!)).toBeLessThan(14);
+    expect(distance(out(0, 4), court)).toBeLessThan(distance(p, court) + 0.1);
+  }
+});
 it('leaves whoever wears the jade of the dragon where he stands in water, and does not let him slip on ice', () => {
   const ground = (kind: 'water' | 'ice'): Ground => ({
     ...{ kind, x: 0, z: 20, face: 0, reach: kind === 'water' ? 14 : 12, width: 6, lands: 0, ends: 9999 },
@@ -407,6 +475,27 @@ function go(w: World, ticks: number, seq = 1) {
 const finish = (w: World, from = 1) => {
   for (let n = 0; !won(w).length && n < 360 * HZ; n++) go(w, 1, from + n);
 };
+it('leaves one HP to whoever wears the robe of bones, once, and again after full health', () => {
+  const r = new Bench([lane, 16], spec('dragon'), 0),
+    p = r.zone.join('a', hero(), { x: 0, z: 25 }),
+    foe = r.enemies[0];
+  const hit = (harm: number) => {
+    r.zone.t += 2 * HZ;
+    r.zone.strike(foe, { damage: harm, firm: true, reaches: () => true });
+    return [p.hp, !!p.dead];
+  };
+  p.worn = { robe: 'bone' };
+  p.hp = 20;
+  expect(hit(5)).toEqual([15, false]);
+  expect(hit(500)).toEqual([1, false]);
+  p.hp = p.max - 1;
+  r.zone.step();
+  expect(p.kept).toBe(true);
+  p.hp = p.max;
+  r.zone.step();
+  expect(hit(500)).toEqual([1, false]);
+  expect(hit(500)).toEqual([0, true]);
+});
 it('is hidden behind its flag: no door, no word of its treasure, and nobody gets in', () => {
   const shut = hero(['lords']);
   expect(doorsOf(shut)).toEqual(['kiln', 'palace']);

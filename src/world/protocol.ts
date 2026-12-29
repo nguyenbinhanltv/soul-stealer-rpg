@@ -16,7 +16,7 @@ export type Intent =
   | { op: 'pong'; nonce: number }
   | { op: 'sync' | 'leave' };
 export type Request = Intent & { seq: number; epoch: string };
-export type Kind = 'ronin' | 'husk' | 'wisp' | 'brute' | 'gate' | 'warden' | 'dummy' | 'dragon';
+export type Kind = 'ronin' | 'husk' | 'wisp' | 'brute' | 'gate' | 'warden' | 'dummy' | 'dragon' | 'giant';
 export type Pose = Point & {
   id: string;
   kind: Kind;
@@ -228,5 +228,6 @@ export const label: Record<Kind, string> = {
   warden: 'Thạch Vệ',
   dummy: 'Hình nhân',
   dragon: 'Giao Long',
+  giant: 'Vạn Cốt',
   ronin: 'Kiếm sĩ',
 };

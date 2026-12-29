@@ -19,6 +19,8 @@ export default area({
   shadeRule: 'You can dash twice in a row, the second time only to evade.',
   ferry: 'Áo Đưa Đò (Ferryman Robe)',
   ferryRule: 'In the open field, only one enemy at a time strikes at you.',
+  bone: 'Áo Vạn Cốt (Robe of Ten Thousand Bones)',
+  boneRule: 'The blow of an enemy that would fell you leaves you at 1 HP, and does so again once you were back at full HP.',
   drop: 'Ngọc Giọt Sương (Dewdrop Jade)',
   dropRule: 'After picking up a soul you can dash again at once.',
   calm: 'Ngọc Lặng (Still Jade)',

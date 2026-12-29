@@ -15,6 +15,12 @@ export const robes = {
   ember: { place: 'robe', name: 'Áo Giữ Than', rule: 'Còn tư thế thì không đòn nào của bạn bị ngắt.', lord: 'keeper' },
   shade: { place: 'robe', name: 'Áo Bóng Lò', rule: 'Lướt được hai lần liền, lần thứ hai chỉ để né.', lord: 'shade' },
   ferry: { place: 'robe', name: 'Áo Đưa Đò', rule: 'Ngoài bãi, mỗi lúc chỉ một con quái ra đòn vào bạn.', lord: 'ferryman' },
+  bone: {
+    place: 'robe',
+    name: 'Áo Vạn Cốt',
+    rule: 'Đòn của quái đáng lẽ hạ bạn chỉ để bạn còn 1 HP, hồi đầy rồi mới được thêm lần nữa.',
+    lord: 'giant',
+  },
 } as const satisfies Record<string, Piece>;
 export const jades = {
   drop: { place: 'jade', name: 'Ngọc Giọt Sương', rule: 'Nhặt hồn là lướt lại được ngay.' },
@@ -54,7 +60,7 @@ export const isRelic = (id: string): id is Relic => Object.hasOwn(relics, id);
 export const firstSet = relicIds.filter((id) => relics[id].lord === undefined);
 
 /** The number by which a saved book knows each lord. The books of everybody hold them, so none of these ever changes. */
-export const lordNumber: Record<Fight, number> = { keeper: 0, shade: 1, ferryman: 2, twins: 3, bell: 4, dragon: 5 };
+export const lordNumber: Record<Fight, number> = { keeper: 0, shade: 1, ferryman: 2, twins: 3, bell: 4, dragon: 5, giant: 6 };
 /** Whom a number in a book means, if anybody. */
 export const lordOf = (lord: number) => (Object.keys(lordNumber) as Fight[]).find((fight) => lordNumber[fight] === lord);
 export const lords = Object.keys(lordNumber).length;

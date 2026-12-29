@@ -7,7 +7,7 @@ import { lordFell, pickOpened, picks } from './relics';
 import { enabled } from './journey';
 import { isLord, type LordView } from './lords';
 import { HZ } from './protocol';
-import { distance, toward, type Point } from './shore';
+import { distance, offset, toward, type Point } from './shore';
 /** Everybody who is fought behind these doors. What is told of one of them, here or on the server, hangs on this name and
  * never on a place in a list, so that a fight can come or go without moving the others. */
 export const fights = {
@@ -17,6 +17,7 @@ export const fights = {
   twins: 'Đôi hộ đăng',
   bell: 'Chủ chuông',
   dragon: 'Giao Long',
+  giant: 'Vạn Cốt',
 };
 export type Fight = keyof typeof fights;
 type Expedition = { name: string; need: string; entry: string; fights: Fight[]; minutes: number; badge: string };
@@ -38,6 +39,14 @@ export const expeditions = {
     fights: ['dragon'],
     minutes: 10,
     badge: 'Vảy rồng',
+  },
+  giant: {
+    name: 'Đồi Xương',
+    need: 'dragon',
+    entry: 'Vượt Vực Rồng',
+    fights: ['giant'],
+    minutes: 10,
+    badge: 'Đốt xương',
   },
 } satisfies Record<string, Expedition>;
 export type Dungeon = keyof typeof expeditions;
@@ -119,6 +128,11 @@ export const duties: Record<Fight, Record<Role, string>> = {
     blade: 'Bám sát đầu rồng, dồn đòn khi nó đuối sức.',
     cover: 'Đứng gần đầu rồng, đỡ cú đớp cho cả đội.',
   },
+  giant: {
+    lead: 'Đứng xa hắn để dụ tay đánh xuống chỗ trống.',
+    blade: 'Dồn đòn vào bàn tay vừa đánh, trước khi nó rút về.',
+    cover: 'Đỡ bàn tay giáng và cánh tay quét cho cả đội.',
+  },
 };
 /** What the hard difficulty adds to each fight, besides health. */
 export const perils: Record<Fight, string> = {
@@ -128,6 +142,7 @@ export const perils: Record<Fight, string> = {
   twins: 'Hai hộ đăng đổi khiên nhanh hơn.',
   bell: 'Khiên dựng lại thì đi ngược ba ấn.',
   dragon: 'Lũ dâng hai đợt, khe đợt sau nằm chỗ khác.',
+  giant: 'Bàn tay đang hở quặp lại một lần trước khi rút về.',
 };
 /** What the floor does, for whoever commands it. */
 export const omens: Partial<Record<Fight, string>> = {
@@ -135,6 +150,7 @@ export const omens: Partial<Record<Fight, string>> = {
     'Nước chảy theo mũi tên trên sàn, cuốn chậm cả người lẫn thuyền. Cú nện không ai đỡ sẽ đánh thuyền về chỗ cũ.',
   bell: 'Cứ hai đòn, chuông gọi lại một thế. Nước đẩy lùi, lửa cháy trên sàn, băng làm trượt chân. Dấu hiện trước một giây.',
   dragon: 'Rồng lặn thì không gì chạm tới. Vệt nước chỉ chỗ nó trồi lên. Lũ là bức tường nước có một khe hở.',
+  giant: 'Nó đứng yên một chỗ, không gì chạm tới. Chỉ bàn tay vừa đánh mới hở, cho tới khi rút về.',
 };
 export type Rune = Point & { label: string; done: boolean };
 /** The mark that is led about, drawn as the boat itself. */
@@ -168,6 +184,8 @@ export function covers(g: Ground, p: Point, margin = 0) {
 /** Three days, so somebody who plays a few minutes at the same hour every evening keeps the last guardian. */
 export const ticketHours = 72;
 export const court = { x: 0, z: 27 };
+/** Where the giant stands, at the edge of the court, and the point a little before him about which his arm goes round. */
+export const rooted = { home: offset(court, Math.PI, 12.2), turns: offset(court, Math.PI, 10.5) };
 export type RunView = {
   kind: Dungeon;
   boss: string;
@@ -197,6 +215,7 @@ const pay: Record<Fight, [story: number, hard: number]> = {
   twins: [26, 38],
   bell: [26, 40],
   dragon: [26, 40],
+  giant: [26, 40],
 };
 export const spoils = (kind: Dungeon, step: number, hard: boolean) => ({
   xp: pay[fightAt(kind, step)][+hard],

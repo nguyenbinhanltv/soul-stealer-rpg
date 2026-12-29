@@ -3,7 +3,7 @@ import type { Outing } from './runs';
 import { distance, offset, toward, type Point } from './shore';
 
 /** The lords of the Tower who also hold a dungeon each. They are moved by their own room and by nothing else. */
-export const lordKinds = ['dragon'] as const;
+export const lordKinds = ['dragon', 'giant'] as const;
 export type LordKind = (typeof lordKinds)[number];
 export const isLord = (kind: string): kind is LordKind => (lordKinds as readonly string[]).includes(kind);
 
@@ -45,6 +45,19 @@ export const tips = {
   dragonRoars: 'Giao Long nổi giận. Đánh khi nó gầm.',
   dragonCalls: 'Nó sắp gọi lũ. Tìm khe hở.',
   dragonFlood: 'Vào khe hở, hoặc lướt xuyên lũ.',
+  giantWaits: 'Nó không rời chỗ. Chờ bàn tay đánh xuống.',
+  giantPalm: 'Tay nó giáng xuống. Đỡ, hoặc rời vòng đỏ.',
+  giantDig: 'Tay nó chui lên từ dưới đất. Rời vòng đỏ!',
+  giantSweep: 'Cánh tay quét ngang. Đỡ, hoặc lướt xuyên qua.',
+  giantClap: 'Hai tay sắp vỗ vào nhau. Rời dải đỏ!',
+  giantGnaw: 'Nó cúi xuống cắn. Đỡ, hoặc lùi ra.',
+  giantOpen: 'Bàn tay nằm đó. Tấn công!',
+  giantBites: 'Đầu nó nằm đó. Tấn công!',
+  giantShuts: 'Bàn tay quặp lại! Đỡ, hoặc lùi ra.',
+  giantRoars: 'Vạn Cốt nổi giận, đòn này nối đòn kia.',
+  giantCalls: 'Nó gọi xương dưới đất lên.',
+  giantCage: 'Lồng xương khép lại. Ra theo khe hở.',
+  giantBows: 'Nó kiệt sức, đầu gục xuống. Tấn công!',
 };
 export type Tip = keyof typeof tips;
 /** What a lord does. The page knows the motion that belongs to each. */

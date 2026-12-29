@@ -76,6 +76,8 @@ const GATE_REACH = 24.5;
 /** The same for the giant, wherever his hands are. */
 const COLOSSUS_HEIGHT = 7;
 const COLOSSUS_REACH = 35;
+/** The three together, for the open world. */
+export const colossus = { shot: COLOSSUS, height: COLOSSUS_HEIGHT, reach: COLOSSUS_REACH } as const;
 /** A leap goes this high and lands on the ronin. The camera steps back while it is wound up, so it is there in time. */
 const LEAP_HEIGHT = 4.6;
 const LEAP_REACH = 38;
@@ -528,32 +530,39 @@ export class CameraRig {
     this.lens.distance = FARTHEST;
   }
 
-  /**
-   * Finds the point between the ronin and somebody of this height from which both fit the
-   * safe part of the frame at the shortest distance, up to `reach`. (dx, dz) leads from him
-   * to the other, and so does `leap` to the top of its leap.
-   */
-  private frameBoth(shot: Shot, height: number, reach: number, dx: number, dz: number, shortest: number, leap: { x: number; z: number; height: number } | null): void {
-    const sin = Math.sin(shot.pitch);
-    const cos = Math.cos(shot.pitch);
-    const half = Math.tan(MathUtils.degToRad(this.lens.fov / 2));
-    const side = half * this.camera.aspect * SAFE.side;
-    // Camera distance at which a point (x, y, z) away from the focus touches the safe frame.
-    const needs = (x: number, y: number, z: number) => {
-      const up = y * cos - z * sin;
-      return Math.max(Math.abs(x) / side, up / (half * SAFE.top), -up / (half * SAFE.bottom)) + y * sin + z * cos;
-    };
-    let best = Infinity;
-    for (const share of SHARES) {
-      const rest = 1 - share;
-      let distance = Math.max(shortest, needs(-dx * share, 0, -dz * share), needs(dx * rest, 0, dz * rest), needs(dx * rest, height, dz * rest));
-      if (leap) distance = Math.max(distance, needs(leap.x - dx * share, leap.height + height, leap.z - dz * share));
-      // Between equals, prefer to look nearer the ronin.
-      const cost = distance + Math.abs(share - 0.35);
-      if (cost >= best) continue;
-      best = cost;
-      this.fit.share = share;
-      this.fit.distance = Math.min(distance, Math.max(shortest, reach * (shortest / shot.distance)));
-    }
+  /** `leap` leads from him to the top of its leap, as (dx, dz) does to the other. */
+  private frameBoth(shot: Shot, height: number, reach: number, dx: number, dz: number, shortest: number, leap: Leap | null): void {
+    frameBoth(this.fit, { ...shot, fov: this.lens.fov }, this.camera.aspect, height, reach, dx, dz, shortest, leap);
+  }
+}
+
+type Leap = { x: number; z: number; height: number };
+
+/**
+ * Finds the point between the ronin and somebody of this height from which both fit the
+ * safe part of the frame at the shortest distance, up to `reach`. (dx, dz) leads from him
+ * to the other.
+ */
+export function frameBoth(fit: { share: number; distance: number }, shot: Shot, aspect: number, height: number, reach: number, dx: number, dz: number, shortest: number, leap: Leap | null = null): void {
+  const sin = Math.sin(shot.pitch);
+  const cos = Math.cos(shot.pitch);
+  const half = Math.tan(MathUtils.degToRad(shot.fov / 2));
+  const side = half * aspect * SAFE.side;
+  // Camera distance at which a point (x, y, z) away from the focus touches the safe frame.
+  const needs = (x: number, y: number, z: number) => {
+    const up = y * cos - z * sin;
+    return Math.max(Math.abs(x) / side, up / (half * SAFE.top), -up / (half * SAFE.bottom)) + y * sin + z * cos;
+  };
+  let best = Infinity;
+  for (const share of SHARES) {
+    const rest = 1 - share;
+    let distance = Math.max(shortest, needs(-dx * share, 0, -dz * share), needs(dx * rest, 0, dz * rest), needs(dx * rest, height, dz * rest));
+    if (leap) distance = Math.max(distance, needs(leap.x - dx * share, leap.height + height, leap.z - dz * share));
+    // Between equals, prefer to look nearer the ronin.
+    const cost = distance + Math.abs(share - 0.35);
+    if (cost >= best) continue;
+    best = cost;
+    fit.share = share;
+    fit.distance = Math.min(distance, Math.max(shortest, reach * (shortest / shot.distance)));
   }
 }

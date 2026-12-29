@@ -11,6 +11,7 @@ export const cloths: Record<Robe, { dye: number; thread: number; weave: number }
   ember: { dye: 0x9aa1ac, thread: 0x23262e, weave: 3 },
   shade: { dye: 0x5b4b86, thread: 0xa99be0, weave: 4 },
   ferry: { dye: 0x2f7f8c, thread: 0xa6e3e0, weave: 5 },
+  bone: { dye: 0x4a5260, thread: 0xd9d6c6, weave: 3 },
 };
 export const lights: Record<Jade, number> = { drop: 0x7fe4ff, calm: 0x4f7dff, twin: 0xc6b4ff, bell: 0x4fd6a0, tide: 0x3fb6e8 };
 

@@ -81,10 +81,10 @@ const win = (kind: Dungeon, step: number, id = 'a', guests: string[] = []): Pass
 });
 
 it('has two places with one sentence for each piece, the same one on the page and in every receipt', () => {
-  expect(Object.keys(robes)).toHaveLength(5);
+  expect(Object.keys(robes)).toHaveLength(6);
   expect(Object.keys(jades)).toHaveLength(5);
   expect(firstSet.map((id) => relics[id].place).sort()).toEqual(['jade', 'jade', 'robe', 'robe']);
-  expect(everyLord.map(treasureOf)).toEqual(['ember', 'shade', 'ferry', 'twin', 'bell', 'tide']);
+  expect(everyLord.map(treasureOf)).toEqual(['ember', 'shade', 'ferry', 'twin', 'bell', 'tide', 'bone']);
   for (const id of relicIds) {
     const { name, rule, takes } = relics[id];
     expect([vietnamese[id], vietnamese[`${id}Rule`]]).toEqual([name, rule]);

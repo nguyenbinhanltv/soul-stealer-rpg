@@ -16,6 +16,8 @@ export default areaLike<typeof english>()({
   shadeRule: 'Lướt được hai lần liền, lần thứ hai chỉ để né.',
   ferry: 'Áo Đưa Đò',
   ferryRule: 'Ngoài bãi, mỗi lúc chỉ một con quái ra đòn vào bạn.',
+  bone: 'Áo Vạn Cốt',
+  boneRule: 'Đòn của quái đáng lẽ hạ bạn chỉ để bạn còn 1 HP, hồi đầy rồi mới được thêm lần nữa.',
   drop: 'Ngọc Giọt Sương',
   dropRule: 'Nhặt hồn là lướt lại được ngay.',
   calm: 'Ngọc Lặng',
