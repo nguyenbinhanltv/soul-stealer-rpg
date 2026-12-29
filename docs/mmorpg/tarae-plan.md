@@ -35,7 +35,7 @@
 | `opened = callings`, `figures` chọn `transu`, `WorldCalling` có ba lựa chọn, `BLOWS` có bút và trận. `WorldSeals` đã vẽ nét, vòng và nhịp đốt. | T05 kiểm cảnh báo nằm trên **cả** vòng bạn và nét mực đang có. T07 không thiết kế lại màn chọn lớp. T08 tính cả vũ khí bút. |
 | `Zone.written`, `inscribe`, `burn` và `LocalMotion` đã xử lý lớp thứ ba. `WorldApp.feedback` đã tách tiếng bút và chỉ phát tiếng trận ở nhịp đầu. | T01 giữ `pulse`, `fade` và `chained`, thử hai hệ cùng trúng khiên. T03 giữ dự đoán động tác. T06 chỉ báo thiếu đích cho Kiếm tu và Võ phu. Trận sư có thể vẽ trước. |
 | `Versus.action`, `Spar`, `bouts.ts` và `telegraph` đã tách PvP ba lớp với 300 HP và hình báo quạt/dải/vòng. | T00 phòng giao đấu theo vùng mẹ. T01 giữ nguyên đỡ, miễn trúng và tính điểm. T05 vẫn cần phân vai ánh địch. T13 thử ba cặp và chiến bang. [Kết quả bot](classes.md) có cặp giỏi chênh 60/40 dù trung bình nằm trong dải. Cần thử người thật. |
-| `tests/world/seal.test.ts` đo thời gian đánh bãi và vệ, `tests/world/bouts.test.ts` đo trung bình ba mức tay nghề, `world-seal.mjs` và `world-bouts.mjs` có thử trình duyệt. | T13 chuyển thành kiểm tương tác khi ghép toàn bộ kế hoạch. Chưa có chứng cứ XP/giờ ba lớp hay cân bằng từng mức. Các luật cổng, đóng góp, trang bị, thưởng và so sánh chưa đổi ở lần ghép này. |
+| `tests/world/seal.test.ts` đo thời gian đánh bãi và vệ, `tests/world/bouts*.test.ts` đo trung bình ba mức tay nghề, `world-seal.mjs` và `world-bouts.mjs` có thử trình duyệt. | T13 chuyển thành kiểm tương tác khi ghép toàn bộ kế hoạch. Chưa có chứng cứ XP/giờ ba lớp hay cân bằng từng mức. Các luật cổng, đóng góp, trang bị, thưởng và so sánh chưa đổi ở lần ghép này. |
 
 ## Một chuyến chơi 20 phút dự kiến
 

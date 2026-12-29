@@ -607,7 +607,7 @@ Rollback: mỗi bước một cờ. Tắt cờ Wb thì cảnh giới trở lại
 | Vc | **Hàng chờ, mời bạn, ba hiệp, đấu bóng, lựa chọn Cân bằng** | `server/world/versus.ts`, `tests/world/duels.ts` làm nền cho máy đấu | L |
 | Vd | **Điểm hạng, bảng hạng, chống gian lận, phần thưởng.** Schema v7, chỉ thêm bảng | `server/world/{store,erase,goods}.ts` | L |
 | Ve | **Giao diện:** trang Võ Đài, HUD hai thanh HP, trang kết quả. Xong trước khi mở cho người chơi | `src/ui/**`, `src/styles/hub.css` | L |
-| Vf | **Q, R, F vào Võ Đài** và chỉnh lại cân bằng, sau bước 4b–4d. Bước Vb để lại một trên chín ô ngoài 45–55%: Trận sư mới gặp Kiếm Sĩ mới 44%, và Võ phu mới gặp Trận sư mới nằm sát mép 55%. Đọc [điều đã rút ra](mmorpg/classes.md#cân-bằng-trong-võ-đài) trước khi tìm số | `src/world/bouts.ts`, `tests/world/bouts.test.ts` | L |
+| Vf | **Q, R, F vào Võ Đài** và chỉnh lại cân bằng, sau bước 4b–4d. Bước Vb để lại một trên chín ô ngoài 45–55%: Trận sư mới gặp Kiếm Sĩ mới 44%, và Võ phu mới gặp Trận sư mới nằm sát mép 55%. Đọc [điều đã rút ra](mmorpg/classes.md#cân-bằng-trong-võ-đài) trước khi tìm số | `src/world/bouts.ts`, `tests/world/bouts*.test.ts`, `tests/world/arenaBalance.test.ts` | L |
 
 - Trước bước Va, bạn và một người bạn nên đấu thử bản tỉ thí hiện có trên máy thử. Tài liệu chưa có số liệu nào từ trận giữa người thật.
 - Bước Vb giữ bài thử cũ cho hai nhân vật bằng chỉ số, rồi thêm bài thử cho từng mức chênh.

@@ -1,16 +1,14 @@
 /** One's own fighter between the stick and the answer of the region, as the view draws him from a real region over a net that is late. */
-import { beforeAll, expect, it, vi } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { between, Blind, drawn, TURNED, Turning, turns } from '../../scripts/verify/world-motion-blind.mjs';
 import { gather, modules, Stage } from '../../scripts/verify/world-motion-stage.mjs';
 import { key } from '../../src/world/protocol';
 import { assetsOf, FIGHTERS } from '../figures';
 
-let G, assets;
-beforeAll(async () => {
-  vi.stubGlobal('window', new EventTarget());
-  G = await gather((file) => import(/* @vite-ignore */ '../..' + file), { ...modules, ...drawn });
-  assets = await assetsOf(...FIGHTERS);
-});
+// Half of the game is loaded here, which no limit of a test should have to wait for.
+vi.stubGlobal('window', new EventTarget());
+const G = await gather((file) => import(/* @vite-ignore */ '../..' + file), { ...modules, ...drawn });
+const assets = await assetsOf(...FIGHTERS);
 /** Goes through a script picture by picture. */
 function play({ footwork = true, fps = 60, seconds, ...rest }, look) {
   const page = new Blind(G, assets, footwork);
