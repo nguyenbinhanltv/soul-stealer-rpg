@@ -2,7 +2,7 @@
 import { useEffect } from 'react';
 import { MYRIAD, WHEEL } from '../../game/config';
 import { useT } from '../../i18n/useT';
-import { clamp01, percent } from '../format';
+import { clamp01, percent, pointed } from '../format';
 import { ActionHint } from '../parts/Button';
 import { Cool, Hex } from '../parts/Hex';
 import { Icon } from '../parts/icons';
@@ -35,7 +35,7 @@ export function Rings() {
 /** The time until the blades can fly again. */
 export function VolleyRest() {
   const t = useT('tower');
-  return <Cool seconds={useHud((s) => s.volleyRest)} says={(seconds) => t('fight.rests', { seconds })} />;
+  return <Cool seconds={useHud((s) => s.volleyRest)} says={(seconds) => t('fight.rests', { seconds })} writes={(left) => pointed(t, String(left))} />;
 }
 
 /** The same for whoever cannot see the rings. */

@@ -15,7 +15,7 @@ export default areaLike<typeof english>()({
   moons: 'Ba vầng trăng',
   moonsFirst: 'Hai vầng khuyết nhỏ bay cạnh vầng lớn',
   moonsAgain: 'Hai vầng khuyết nhỏ chém sâu hơn',
-  mirror: 'Tấm gương trong',
+  mirror: 'Gương sáng',
   mirrorFirst: 'Tĩnh Thủy kéo dài hơn và trở lại sớm hơn',
   mirrorAgain: 'Tĩnh Thủy kéo dài hơn và trở lại sớm hơn',
   ember: 'Lửa của hồn',

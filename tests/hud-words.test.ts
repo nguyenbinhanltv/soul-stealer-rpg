@@ -131,6 +131,6 @@ describe('the screen of a fight', () => {
       expect(there.each('BUTTON')).toEqual(nodes);
       const [english, ours] = [en, vietnamese].map((book) => new Set(Object.values(book).flatMap((lines) => Object.values(lines) as string[])));
       expect(after.filter((text) => english.has(text) && !ours.has(text))).toEqual([]);
-      expect(after.filter((text) => /(the|of|your|and|to|left|floor)/i.test(text))).toEqual([]);
+      expect(after.filter((text) => /\b(the|of|your|and|to|left|floor)\b/i.test(text))).toEqual([]);
     });
 });

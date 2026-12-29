@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { surpasses } from '../../engine/record';
 import { DAILY } from '../../game/config';
-import { clock, count, percent, rankAt, times } from '../format';
+import { clock, count, percent, rankAt, rankIn, times } from '../format';
 import { useT } from '../../i18n/useT';
 import { useFocusWhen } from '../hooks';
 import { Button } from '../parts/Button';
@@ -17,11 +17,12 @@ import { nameOf } from './pages';
 const ARM_MS = 1100;
 
 function WaveReached() {
+  const t = useT('tower');
   const wave = useHud((s) => s.wave);
   const points = useHud((s) => s.rankPoints);
   const time = useHud((s) => s.time);
   const best = useHud((s) => s.best);
-  const { name, meaning } = rankAt(useHud((s) => s.rank));
+  const rank = useHud((s) => s.rank);
   const drill = useHud(s => s.drill);
   const offline = useHud(s => s.offline);
   const practice = useHud((s) => s.practice);
@@ -31,12 +32,12 @@ function WaveReached() {
   return (
     <div className="fallen__result">
       <p className="fallen__wave display">Floor {wave}</p>
-      <p className="fallen__best">{drill ? 'Rehearsal · Unranked' : offline ? 'Offline' : practice?.school ? 'Sword School · Unranked' : practice ? 'Sandbox' : onTrial ? DAILY.meaning : farthest || !best ? 'Your farthest run' : `Your farthest run: wave ${best.wave}, ${count(best.points)} points`}</p>
+      <p className="fallen__best">{drill ? 'Rehearsal · Unranked' : offline ? 'Offline' : practice?.school ? 'Sword School · Unranked' : practice ? 'Sandbox' : onTrial ? DAILY.meaning : farthest || !best ? 'Your farthest run' : `Your farthest run: floor ${best.wave}, ${count(best.points)} points`}</p>
       <p className="fallen__rank">
         <span className="display" lang="vi">
-          {name}
+          {rankAt(rank).name}
         </span>{' '}
-        <span className="display-italic">{meaning}</span>
+        <span className="display-italic">{rankIn(t, rank)}</span>
       </p>
       <Gifts named />
       <Lords named />

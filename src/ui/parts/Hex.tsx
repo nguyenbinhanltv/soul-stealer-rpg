@@ -3,9 +3,9 @@ import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import { secondsLeft } from '../format';
 
 /** Nothing once it can be used again. */
-export function Cool({ seconds, says }: { seconds: number; says: (left: number) => string }) {
+export function Cool({ seconds, says, writes = String }: { seconds: number; says: (left: string) => string; writes?: (left: number) => string }) {
   if (seconds <= 0) return null;
-  const left = secondsLeft(seconds);
+  const left = writes(secondsLeft(seconds));
   return (
     <span className="hub-cool" aria-label={says(left)}>
       {left}
