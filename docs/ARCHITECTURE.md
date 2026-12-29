@@ -45,6 +45,8 @@ While the switch `languages` is off nobody can choose: the tower speaks English 
 
 On screen a wave of the tower is a floor (`Tầng`, `Floor`), and every fifth one a lord's floor (`Tầng trùm`). In the code, and in the texts that have not been moved yet, it is still a wave.
 
+What the rules call things is English, and stays in `src/game/config.ts`, because it counts towards their hash. The interface goes by the id instead: `t('foes.husk')`, `t('gifts.gale')`. `ui/lords.ts` finds the line for a lord by what the rules call it. News of a fight is made in `ui/notices.ts`: `GameApp` hands on what happened, and the words are only picked as they are drawn, so they change with the language in the middle of a run. `tests/hud-words.test.ts` holds the English lines against the rules.
+
 `tests/words.test.ts` counts the texts each file still says by itself and fails when a file gains any. `WORDS=write pnpm exec vitest run tests/words.test.ts` writes the numbers down again. Text in `src/game/config.ts` is part of the rules a run is held against, and the server says what is in `src/world`, so neither is counted yet.
 
 ## Switches
@@ -458,11 +460,25 @@ Every page that lies over a fight stands in one frame, `Frame` in `src/ui/hub`, 
 - Styles for the frame are in `src/styles/page.css`. What a mode adds goes by the names it hands over as `className`.
 - In the tower the frame is behind the switch `hub`, and so are the row of groups and the gamepad's ways to it in the open world. `pnpm verify:web --part hub` and the part `groups` of `world-access.mjs` walk it.
 
+## Over a fight
+
+Whatever stands over a fight has one place in every mode: his face, health and progress in the lower left, a hexagon for each thing he can do in the lower right, the circle in the upper right, the lord and the news in the upper middle.
+
+- `src/ui/parts` has one component for each: `Vital`, `Hex`, `Dial`, `LordBar`, `Notice`. They know no mode and no store. The open world fills them in `WorldHub.tsx`, the tower in `ui/hud` (`Self`, `Keys`, `Floor`, `Lord`, `Strip`), put together by `Fight`.
+- `src/styles/field.css` is the look they share and applies under `.field`. `tower.css` and `worldHub.css` only add what one mode has for itself.
+- In the tower this layout is behind the switch `hub`. With it off `Hud` shows `Corners`, the layout from before.
+- Fervor and sword intent are rings round the wheel. `Gauges` says both, and the edge of the sword, to whoever cannot see them.
+- News takes turns in one strip. `queue.ts` decides: a new floor goes first, and what could not be read comes again. `boss`, `entrance` and `duel` are scenes over the whole picture and stay with the headline.
+- Under two thumbs the stick listens to the whole left half. The buttons of the HUD lie above it.
+- `pnpm verify:web --part places` measures it at ten sizes: nothing on top of anything else, 44 pixels for a thumb, every button within reach, and how much of the picture is covered. On a floor that is at most 11 % at 1280 by 720 and 28 % at 667 by 375, before a lord 14 % and 31 %.
+
 ## Beyond the edge
 
 `Sight` (`render/beyond.ts`) knows the picture as the camera has it. `isBeyond` says whether a place is outside of it or under a panel, and `wayTo` which way it lies from the ronin, also for whoever stands behind the camera: a straight line over the water stays one in the picture, so its direction follows from both ends without dividing by the depth.
 
 `threatsOf` picks who gets an arrow: whoever winds up or strikes out there, a bolt under the name of its owner, and the last few of a wave. `reachOf` goes from the ronin towards the edge until it meets the frame or a panel, and `spread` turns arrows apart that would lie on each other. All three are plain functions. `vfx/beyond.ts` draws the outcome in one batch, straight on the screen.
+
+`waysTo` says the same more quietly for the rim of the circle in the tower: which way the nearest three lie whom he cannot see, in sixteenths of a turn.
 
 Where the interface lies is asked of the page itself (`ui/panels.ts`), about twice a second, and handed on as `RenderContext.panels`. A new panel that stays has to be named there.
 
