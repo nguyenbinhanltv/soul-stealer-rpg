@@ -139,7 +139,7 @@ async function carry(rooms) {
     for (const ids of parties) {
       const [head, ...others] = ids.map((id) => bots.get(id));
       if ([head, ...others].some((b) => !b.frame || b.frame.run || b.frame.combat || b.frame.dead)) continue;
-      if (!head.frame.lobby) head.act(`run:${behind}:${behind === 'hunt' ? 2 : 1}:` + (size > 1 ? 'party' : 'solo'), ids);
+      if (!head.frame.lobby) head.act(`run:${behind}:${behind === 'hunt' ? 2 : 1}:` + (size > 1 ? 'party' : 'solo') + (behind === 'hunt' ? '' : ':blade:vi'), ids);
       else for (const b of [head, ...others]) b.act('run:ready');
     }
   }, 400);
@@ -149,6 +149,7 @@ async function carry(rooms) {
     bytes = inside = reads = 0;
     await Promise.race([wait(seconds * 1000), gone]);
     assert(stats.length, 'No numbers');
+    assert(inside / reads > rooms / 2, 'Most of the rooms stood empty: ' + (inside / reads).toFixed(1) + ' of ' + rooms);
     const of = (what) => stats.map((s) => s[what]),
       mean = (list) => list.reduce((a, b) => a + b, 0) / list.length,
       last = stats.at(-1);
