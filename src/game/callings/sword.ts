@@ -1,9 +1,11 @@
 /** Kiếm Sĩ, the swordsman: the katana, and the blades that fly for him. */
+import { spendGauge } from '../arsenal';
 import { BLESSING_ORDER, DIPPER, FORMS, IAIDO, PARRY, PLAYER, SLASH } from '../config';
 import { loose } from '../crescent';
 import { isFlashing, landIssen, pass, tryIssen } from '../issen';
-import { heedCall, updateMyriad } from '../myriad';
-import { isPiercing, pierce, runThrough, tryThrust } from '../thrust';
+import { heedCall, isCalling, updateMyriad } from '../myriad';
+import { resonanceOf } from '../progression';
+import { breakThrust, isPiercing, isThrusting, pierce, runThrough, tryThrust } from '../thrust';
 import type { CutForm } from '../types';
 import { updateBlades } from '../volley';
 import type { Blow, Calling } from './calling';
@@ -84,6 +86,10 @@ export const sword: Calling = {
       },
     },
   },
+  blades: true,
+  isRooted: (w) => isFlashing(w.state.player) || isThrusting(w.state.player) || isCalling(w),
+  breaks: (w) => breakThrust(w.state.player),
+  souls: { spend: spendGauge, power: resonanceOf },
   gifts: BLESSING_ORDER,
   posture: { answered: PARRY.poise, fire: DIPPER.poise },
 };

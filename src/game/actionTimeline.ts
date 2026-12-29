@@ -1,10 +1,7 @@
 import { TICK } from './config';
-import { landsAt } from './callings';
+import { callingOf, landsAt } from './callings';
 import { EPSILON } from './math';
 import type { World } from './world';
-import { isFlashing } from './issen';
-import { isCalling } from './myriad';
-import { isThrusting } from './thrust';
 
 export const BUFFER = 0.2;
 export const GRACE = 5;
@@ -28,7 +25,7 @@ export function dashWindow(w: World) {
   if (p.dashBuffer <= 0) return 'empty';
   if (p.dashCooldownLeft > 0) return 'cooldown';
   if (w.state.school && !canLink(w)) return 'locked';
-  if (isFlashing(p) || isThrusting(p) || isCalling(w)) return 'locked';
+  if (callingOf(w).isRooted(w)) return 'locked';
   return 'execute';
 }
 export function canStartSlash(action:string){

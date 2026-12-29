@@ -23,7 +23,8 @@ const FIGURES: readonly [label: string, read: (perf: PerfSample) => string][] = 
 const PASS_NAMES: Record<PassName, string> = { mirror: 'Reflection', shadow: 'Shadows', scene: 'Scene', bloom: 'Bloom', grade: 'Grading' };
 const PASSES = Object.keys(PASS_NAMES) as PassName[];
 
-const SOURCES: Record<Exclude<DamageSource, 'sky' | 'army'>, string> = {
+type Named = 'sky' | 'army' | 'rush' | 'burst' | 'quake' | 'chain';
+const SOURCES: Record<Exclude<DamageSource, Named>, string> = {
   katana: 'Katana',
   parry: 'Answering blade',
   turned: 'Turned fire',
@@ -54,7 +55,7 @@ const SOURCES: Record<Exclude<DamageSource, 'sky' | 'army'>, string> = {
   wind: 'Whirl of leaves',
 };
 
-const sourceOf = (source: DamageSource) => (source === 'sky' || source === 'army' ? nameOf(t, source) : SOURCES[source]);
+const sourceOf = (source: DamageSource) => (source === 'sky' || source === 'army' ? nameOf(t, source) : source in SOURCES ? SOURCES[source as keyof typeof SOURCES] : t(`short.${source as Exclude<Named, 'sky' | 'army'>}`));
 
 const ms = (value: number) => `${value.toFixed(1)} ms`;
 const short = (value: number) => (value < 1000 ? count(value) : `${count(value / 1000)}k`);

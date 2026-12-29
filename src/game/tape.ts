@@ -16,7 +16,7 @@ import type { ArmsId, BiomeId, CallingId, PlayerInput, RunOptions, Sim, SimDebug
 /** Hands off. A key that is missing here is an error to the compiler, so none can be forgotten on the tape. */
 const nothing = (): PlayerInput => ({ moveX: 0, moveZ: 0, slash: false, dash: false, dashHeld: false, volley: false, volleyHeld: false, wheel: false, myriad: false, formation: false, cycleTarget: false, toggleAuto: false });
 /** What came later stands above the bits of all other keys, in the order in which it came, so that a tape from before still says the same. */
-const LATER = ['preciseDash', 'thrust'] as const;
+const LATER = ['preciseDash', 'thrust', 'chain'] as const;
 type Key = Exclude<keyof PlayerInput, 'moveX' | 'moveZ' | (typeof LATER)[number]>;
 const KEYS = Object.keys(nothing()).filter((key) => key !== 'moveX' && key !== 'moveZ') as Key[];
 
@@ -157,6 +157,7 @@ export function recorded(sim: Sim): RecordedSim {
       // Tapes from before `preciseDash` use live aim.
       steady.preciseDash = !!input.preciseDash && input.dash;
       steady.thrust = !!input.thrust;
+      steady.chain = !!input.chain;
       let keys = 0;
       for (let i = 0; i < LATER.length; i++) if (steady[LATER[i]]) keys |= 1 << (KEYS.length + i);
       for (let i = 0; i < KEYS.length; i++) {
@@ -179,9 +180,9 @@ export function recorded(sim: Sim): RecordedSim {
       stop();
       sim.startDuel(kind, seed);
     },
-    toTitle() {
+    toTitle(calling) {
       stop();
-      sim.toTitle();
+      sim.toTitle(calling);
     },
     show(exhibit, acting) {
       stop();

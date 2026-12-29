@@ -6,6 +6,7 @@
  * It runs on a clock of its own, `MyriadState.time`, and what happens when is
  * written in `MYRIAD`. Nothing can touch him until the last blow has fallen.
  */
+import { callingOf } from './callings';
 import { damageOf, strikeEnemy } from './combat';
 import { ARENA, INTENT, MYRIAD, TICK } from './config';
 import { isAlive, isHittable } from './enemies/common';
@@ -52,7 +53,7 @@ const worthOf = <E extends GameEvent>(event: E): number => (GAINS[event.type] as
 /** Weighs everything that has happened since the event with this index. */
 export function gatherIntent(w: World, from: number): void {
   const { intent, myriad } = w.state;
-  if (intent.ready || myriad.active) return;
+  if (intent.ready || myriad.active || !callingOf(w).blades) return;
   let gained = 0;
   for (let i = from; i < w.events.length; i++) gained += worthOf(w.events[i]);
   if (gained === 0) return;
