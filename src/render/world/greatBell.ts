@@ -1,6 +1,6 @@
 /**
  * Hồng Chung in its rack. It swings by its own weight after whatever hit it, and
- * the words cut into the bronze fill with light, from the lip up, as it gathers its voice.
+ * the signs cut into the bronze fill with light, from the lip up, as it gathers its voice.
  */
 import { MathUtils, Mesh, ShaderMaterial, UniformsLib, UniformsUtils, type MeshStandardMaterial, type Object3D } from 'three';
 import { TOLL } from '../../game/config';

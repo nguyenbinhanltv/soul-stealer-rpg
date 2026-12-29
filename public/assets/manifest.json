@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generator": "Blender 5.2.6",
+  "generator": "Blender 5.3.0",
   "assets": {
     "army": {
       "file": "army.glb",
@@ -46,10 +46,10 @@
     },
     "bell": {
       "file": "bell.glb",
-      "bytes": 222688,
-      "sha256": "f833af65a1532367e671c0050c8a1a6b8254c6c445a666ab0214ed810dbcec18",
-      "triangles": 7310,
-      "vertices": 7056,
+      "bytes": 227804,
+      "sha256": "e57247dad1b8fd3f827a16d230d553cbd62cbd69eb40c213beda3fbcdd1f37d5",
+      "triangles": 7472,
+      "vertices": 7204,
       "drawCalls": 5,
       "bounds": {
         "min": [

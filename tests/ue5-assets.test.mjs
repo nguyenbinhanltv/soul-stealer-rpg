@@ -9,6 +9,7 @@ import { ASSET_DIR, describe, io } from '../scripts/assets/lib.mjs';
 const later = ['transu.glb', 'vophu.glb'];
 
 // This snapshot has no quoted fields. Fail on a format change instead of guessing.
+// The bell carries four signs where it had characters, so its row was written anew.
 it('matches all 09d97f4 GLBs, including the exact skin warnings and their parents', async () => {
   const rows = readFileSync('docs/ue5/assets-09d97f4.csv', 'utf8').trim().split(/\r?\n/).slice(1);
   const present = readdirSync(ASSET_DIR).filter(f => f.endsWith('.glb')).sort();
@@ -51,5 +52,5 @@ it('matches all 09d97f4 GLBs, including the exact skin warnings and their parent
     assert.equal(targets.length, 0, file);
     assert.equal(Number(channels), 0, file);
   }
-  assert.deepEqual({ bytes, clips, warnings }, { bytes: 20788256, clips: 135, warnings: 13 });
+  assert.deepEqual({ bytes, clips, warnings }, { bytes: 20793372, clips: 135, warnings: 13 });
 }, 60_000);

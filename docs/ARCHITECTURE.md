@@ -381,7 +381,7 @@ Both send the event `collide`, with `otherId` 0 for a lantern. Light and spray a
 
 `SimState.toll` is all there is to know: how much voice it has back (`charge`), and for how long it has been sounding (`age`, below zero when it is silent). The ring is `age` times `TOLL.speed`, and `vfx/toll.ts` draws the first swell at that radius. Each foe hears a toll once (`World.heard`). `EnemyState.tolled` counts down what still rings in its ears, and `defeat` adds a soul while it does.
 
-In `bell.glb` the bronze and the light in its words are two meshes round the point they hang from. The first texture coordinate of the light is its height on the bell, which is how `world/greatBell.ts` fills it. The swing is a pendulum of the view alone: the rules know nothing of it.
+In `bell.glb` the bronze and the light in its signs are two meshes round the point they hang from. The first texture coordinate of the light is its height on the bell, which is how `world/greatBell.ts` fills it. The swing is a pendulum of the view alone: the rules know nothing of it.
 
 ## The last stroke
 

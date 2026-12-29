@@ -3865,7 +3865,7 @@ async function playToll(game) {
   });
   await until(() => window.__TOLL__.some(({ type }) => type === 'tollReady'));
   await page.waitForTimeout(200);
-  check('its words fill from the lip up as its voice comes back', Math.abs(half.fill - 0.5) < 0.05 && (await bell()).fill === 1, `${(half.fill * 100).toFixed(0)}% at half`);
+  check('its signs fill from the lip up as its voice comes back', Math.abs(half.fill - 0.5) < 0.05 && (await bell()).fill === 1, `${(half.fill * 100).toFixed(0)}% at half`);
   await dispose(game, 'the great bell');
 }
 
