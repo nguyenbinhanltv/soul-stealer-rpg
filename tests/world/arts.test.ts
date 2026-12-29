@@ -761,7 +761,7 @@ it('counts no cut at nobody, at the dummy, on a trip that plays itself, in a roo
     [
       'a room',
       trial(),
-      ({ z }) => (z.challenge = { step() {}, strike() {}, damage: () => 1, view: () => ({}) as never }),
+      ({ z }) => (z.challenge = { step() {}, strike() {}, chief: () => false, damage: () => 1, view: () => ({}) as never }),
     ],
     ['no trial', learnt().h, () => {}],
     [

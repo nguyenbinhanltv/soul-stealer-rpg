@@ -48,6 +48,8 @@ export type Entrant = {
   session: boolean;
   /** In a room of the arena. Without them he has what everybody of his calling has. */
   numbers?: Numbers;
+  /** Whether he knows falls and staggers. */
+  falls?: boolean;
 };
 const alive = (p: Fighter) => p.hp > 0 && !p.dead;
 export class Spar {
@@ -74,18 +76,19 @@ export class Spar {
   extra = false;
   /** A blow has reached somebody, even if only their guard. */
   private met = false;
+  /** Whether blows throw somebody down here, and break his posture: only as long as everybody in it knows that. */
+  private falls: boolean;
   constructor(
     readonly id: string,
     members: Entrant[],
     tick: number,
     readonly banner?: Banner,
     areaPreview = false,
-    /** Whether blows throw somebody down here, and break his posture. */
-    private readonly falls = false,
   ) {
     const z = (this.z = new Zone(banner ? 'shore' : 'lake', id, areaPreview));
     z.mobs.clear();
     this.shares = members.every((a) => a.numbers);
+    this.falls = members.every((a) => a.falls);
     z.opposed = (viewer, actor) => {
       const a = this.fighters.get(viewer), b = this.fighters.get(actor);
       return !!a && !!b && a.side !== b.side;
@@ -178,6 +181,8 @@ export class Spar {
     const k = this.starters.findIndex((f) => f.p.id === left) % 2;
     if (this.gone[side]) this.gone[side] = undefined;
     else this.take(left);
+    // The second half is about to begin, for both sides with the same rules.
+    if (!a.falls) this.falls = false;
     this.entered.push(this.enter(a, side, k));
     return true;
   }

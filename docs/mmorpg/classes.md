@@ -46,18 +46,28 @@ Mọi thứ nằm sau cờ `classes` trong `WORLD_FEATURES`, và cờ này cần
 
 ### Ngã và choáng nặng
 
-Cờ `falls` trong `WORLD_FEATURES` bật phần này, mặc định tắt. Khi tắt, mọi đòn chỉ gây trúng đòn như trước. Mọi số nằm ở cuối `moves.ts` (`downs`, `posture`, `steadied`, `heavies`), cách xử lý ở [`downs.ts`](../../src/world/downs.ts), dùng chung cho Thế Giới Mở và Võ Đài. Tháp không có luật này.
+Cờ `falls` trong `WORLD_FEATURES` bật phần này, mặc định tắt. Khi tắt, mọi đòn chỉ gây trúng đòn như trước. Mọi số nằm ở cuối `moves.ts` (`downs`, `posture`, `steadied`, `heavies`, `lordly`), cách xử lý ở [`downs.ts`](../../src/world/downs.ts), dùng chung cho Thế Giới Mở và Võ Đài. Tháp không có luật này.
 
 | | Do đâu | Kéo dài | Khi nào bất tử | Lướt ra được từ |
 | --- | --- | --- | --- | --- |
-| **Ngã** | Chấn địa của Thạch Vệ ngoài đồng, cú nện của tướng giữ phụ bản. Sau này thêm Địa Chấn, đại kiếm của Vạn Kiếm, vòng phóng của Kiếm Luân (`fells`) | 32 khung ngã, rồi 40 khung đứng dậy | Từ khung 18 của ngã tới khi đứng hẳn | Khung 24 của đứng dậy. Khi đó chỉ còn bất tử của cú lướt |
-| **Choáng nặng** | Quét rộng của Thạch Vệ ngoài đồng, cú quét của Quỷ Môn, hoặc đòn vừa làm Tư thế về 0 | 36 khung | Như sau mọi đòn trúng | Hết choáng |
+| **Ngã** | Chấn địa của Thạch Vệ ngoài đồng, cú nện của trùm phụ bản và thủ lĩnh ải săn. Sau này thêm Địa Chấn, đại kiếm của Vạn Kiếm, vòng phóng của Kiếm Luân (`fells`) | 32 khung ngã, rồi 40 khung đứng dậy | Từ khung 18 của ngã tới khi đứng hẳn | Khung 24 của đứng dậy. Khi đó chỉ còn bất tử của cú lướt |
+| **Choáng nặng** | Quét rộng của Thạch Vệ ngoài đồng, cú quét của Quỷ Môn, nhát chém của trùm phụ bản và thủ lĩnh ải săn, hoặc đòn vừa làm Tư thế về 0 | 36 khung | Như sau mọi đòn trúng | Hết choáng |
 
-- **Đang ngã hay choáng thì không đi, không đánh, không đỡ được.** Bấm sớm vẫn được nhớ như thường.
+- **Ở phụ bản và ải săn chỉ trùm mới có đòn nặng.** Quái thường cùng loại, kể cả con Hộ Hồn dẫn đàn, chỉ gây trúng đòn. Phòng nào có trùm thì trả lời qua `chief` của `Challenge`.
+
+  | Trùm | Đòn thường gây |
+  | --- | --- |
+  | Thợ giữ than, Hộ đăng đông (phụ bản), Thạch tướng (ải săn) | Ngã |
+  | Bóng lò, Người đưa đò, Hộ đăng tây, Chủ chuông (phụ bản) | Choáng nặng |
+  | Tướng giữ chuông (ải săn) | Quét rộng thì choáng nặng, Chấn địa thì ngã |
+  | Đôi quỷ canh (ải săn) | Nhát chém gây choáng nặng, cú nện gây ngã |
+  | Chủ đèn ma (ải săn) | Chỉ trúng đòn, vì đạn hồn không phải đòn nặng |
+
+- **Đang ngã hay choáng thì không đi, không đánh, không đỡ được.** Bấm sớm chém và phi kiếm vẫn được nhớ như thường. Bấm sớm lướt chỉ được nhớ khi vùng bật `WORLD_AREA_PREVIEW`, bản công khai đang tắt. Vì vậy nút Lướt đếm ngược tới đúng lúc lướt ra được (`dashIn`).
 - **Đứng dậy rồi thì miễn cả hai** trong 3 giây, ở Võ Đài là 6 giây. Đòn vẫn gây sát thương và trúng đòn nhẹ. `tests/world/downs.test.ts` cho đối thủ ra đòn ở mọi nhịp để thử giữ một người dưới đất.
 - **Còn Tư thế thì không ngã** khi đang vung nhát ba hoặc đang Song Kình, giống luật với mọi đòn khác.
 - **Trận chưa khép** (trước khung 24 của Bày Trận) thì mất, trả lại nửa hồi chiêu. Kiếm đã rời tay vẫn bay.
-- **Trong Võ Đài** cờ này cũng mở Tư thế: mỗi đòn trúng trừ bằng sát thương, hồi lại như ngoài đồng. Đã về 0 thì phải hồi lại rồi mới vỡ được lần nữa. Chưa chiêu nào đang mở làm ngã người, nên hiện chỉ có choáng vì vỡ Tư thế. Trận đấu bật luật khi mọi người trong trận đều có cờ.
+- **Trong Võ Đài** cờ này cũng mở Tư thế: mỗi đòn trúng trừ bằng sát thương, hồi lại như ngoài đồng. Đã về 0 thì phải hồi lại rồi mới vỡ được lần nữa. Chưa chiêu nào đang mở làm ngã người, nên hiện chỉ có choáng vì vỡ Tư thế. Trận đấu bật luật khi mọi người trong trận đều có cờ, ở phòng Võ Đài, ở sàn Băng Hồ và trong chiến bang. Người thay vào giữa hiệp mà chưa có cờ thì hiệp hai tắt luật cho cả hai đội.
 - **Trang tự đoán trước** đọc cùng bảng: khi máy chủ báo ngã, trang bỏ mọi dáng đang đoán và chỉ cho lướt đúng khung.
 
 ### Thêm một chiêu

@@ -8,6 +8,7 @@ import { current, familyName, level, thresholds, type Hero } from '../world/buil
 import { craftsmen, type Calling } from '../world/callings';
 import { profile, xpText } from '../world/progression';
 import { HZ, type Frame, type Pose, type Signal } from '../world/protocol';
+import { dashIn } from '../world/moves';
 import { distance, marks, trails, type Point } from '../world/shore';
 import { voiceOf } from '../world/voice';
 import { LOW_HEALTH } from './hud/Vitals';
@@ -371,7 +372,7 @@ export function Commands({ hero, frame: f, self, touch, trying, invite, mute, ac
             hex('toggleAuto', auto, <Icon name="wheel" />, <ActionHint action="toggleAuto" pad="r3" />)}
           {hex('slash', v('Chém') + ' / Đỡ', <Icon name={slash} brushed />, <ActionHint action="slash" pad="west" />)}
           {hex('volley', v('Phi kiếm'), <Icon name={cast} brushed />, <ActionHint action="volley" pad="r1" />, f.cast)}
-          {hex('dash', 'Lướt', <Icon name="dash" brushed />, <ActionHint action="dash" pad="south" />, f.dash)}
+          {hex('dash', 'Lướt', <Icon name="dash" brushed />, <ActionHint action="dash" pad="south" />, dashIn(f, self))}
         </nav>
       )}
     </>

@@ -6,15 +6,16 @@ import { Interest } from '../../server/world/interest';
 import { Spar } from '../../server/world/spar';
 import { Versus } from '../../server/world/versus';
 import { ENEMIES, PLAYER } from '../../src/game/config';
-import { bouts, terms } from '../../src/world/bouts';
+import { arena, bouts, numbers, terms } from '../../src/world/bouts';
 import { callings, craftsmen, type Calling } from '../../src/world/callings';
 import type { Fighter } from '../../src/world/hits';
-import { downs, frameData, heavies, isDown, outOf, second, steadied, type Move } from '../../src/world/moves';
+import { dashIn, downs, frameData, heavies, isDown, lordly, outOf, second, steadied, type Move } from '../../src/world/moves';
 import { LocalMotion } from '../../src/world/prediction';
 import { HZ, key, neutral, pack, unpack, type Frame, type Input, type Kind, type Pose } from '../../src/world/protocol';
 import { camps, distance, offset, places, pt, toward, type Point } from '../../src/world/shore';
 import { ringCenter, type Banner } from '../../src/world/versus';
-import { emptyGate, Zone, type Mob } from '../../src/world/zone';
+import { expeditions, stageOf, type Dungeon } from '../../src/world/runs';
+import { dashFrom, emptyGate, Zone, type Mob } from '../../src/world/zone';
 import { fighter } from './arena';
 import { dice } from './duels';
 
@@ -62,21 +63,40 @@ describe('in the open', () => {
       expect(seen('slam_windup', 'brute')).toBe(craftsmen[calling].poise > 22 ? 'hurt' : 'stagger');
       expect(seen('claw_windup', 'husk')).toBe('hurt');
     }
-    expect(Object.keys(heavies)).toEqual(['gate', 'field_sweep', 'field_quake', 'slam_windup']);
+    expect([heavies, lordly].map(Object.keys)).toEqual([['gate', 'field_sweep', 'field_quake'], ['slam_windup', 'cleave_windup']]);
   });
 
-  it('counts the sweep of the gate and the fist of a guardian among them', () => {
+  it('counts the sweep of the gate among them', () => {
     const z = new Zone('shore', 'gate', true),
       p = z.join('me', fighter('sword'), offset(places.gate, 0, 4));
     z.restoreGate({ ...emptyGate(), phase: 'fight', end: 999, breath: 3, hp: 500, max: 500 });
     p.input = neutral();
     while (z.t < 3) z.step();
     expect(p.anim).toBe('stagger');
-    const r = new Encounter({ id: randomUUID(), seed: 4, v: 1, kind: 'kiln', step: 0, hard: false, members: ['me'], expires: Date.now() + 1e8 }, 0, [], true),
-      q = r.zone.join('me', fighter('sword'), offset(r.enemies[0], 0, 2));
-    q.auto = false;
-    expect(r.enemies[0].kind).toBe('brute');
-    until('fall', () => (r.zone.step(), q.anim), 600);
+  });
+
+  it('counts what every guardian of a dungeon does among them, the last one no less than the first', () => {
+    const seen = (kind: Dungeon, step: number) => {
+      const { zone, enemies } = new Encounter({ id: randomUUID(), seed: 4, v: 1, kind, step, hard: false, members: ['me'], expires: Date.now() + 1e8 }, 0, [], true),
+        p = zone.join('me', fighter('sword'), offset(enemies[0], 0, 2)),
+        found = new Set<string>();
+      p.auto = false;
+      while (zone.t < 30 * HZ) {
+        // Neither beaten, nor out of posture, nor spared, so that what is seen comes from the blow alone.
+        Object.assign(p, { hp: p.max, poise: p.stats.poise, steady: 0 });
+        zone.step();
+        if (isDown(p.anim) && p.anim !== 'get_up') found.add(p.anim);
+      }
+      return [...found].sort();
+    };
+    const all = (['kiln', 'palace'] as const).flatMap((kind) => expeditions[kind].bosses.map((name, step) => [name, stageOf(kind, step), seen(kind, step)]));
+    expect(all).toEqual([
+      ['Thợ giữ than', 0, ['fall']],
+      ['Bóng lò', 1, ['stagger']],
+      ['Người đưa đò', 2, ['stagger']],
+      ['Đôi hộ đăng', 3, ['fall', 'stagger']],
+      ['Chủ chuông', 4, ['stagger']],
+    ]);
   });
 
   it('breaks his posture, which shakes him once, and not again before it has mended', () => {
@@ -322,10 +342,10 @@ const lend = (what: Move['fells']) => table.forEach((move) => (what ? Object.ass
 afterEach(() => lend(undefined));
 
 /** A match in which nobody can lose: the first side against the one who is to be kept down. */
-function match(who: Calling[], falls = true) {
+function match(who: Calling[], falls = true, room = false) {
   const war = who.length > 2;
   const banner = war ? ({ id: randomUUID(), at: 0, confirmed: true, names: ['A', 'B'], guilds: ['a', 'b'], squads: [['p0', 'p1'], ['p2', 'p3']] } as unknown as Banner) : undefined;
-  const r = new Spar('m', who.map((calling, i) => ({ id: 'p' + i, name: '', blade: 'slash', calling, auto: false, session: true })), 0, banner, true, falls);
+  const r = new Spar('m', who.map((calling, i) => ({ id: 'p' + i, name: '', blade: 'slash', calling, auto: false, session: true, falls, ...(room && { numbers: numbers(calling) }) })), 0, banner, true);
   while (r.z.t < r.begins) r.step();
   const p = who.map((_, i) => r.z.people.get('p' + i)!);
   const tick = (...inputs: Partial<Input>[]) => {
@@ -411,8 +431,8 @@ describe('in a match', () => {
   });
 
   it('breaks the posture of whoever is hit again and again, by what his calling has of it', () => {
-    for (const calling of callings) {
-      const { r, p: [a, b], tick } = match(['fist', calling]);
+    for (const [calling, room] of callings.flatMap((c) => [[c, false], [c, true]] as const)) {
+      const { r, p: [a, b], tick } = match(['fist', calling], true, room);
       Object.assign(a, at(-1));
       Object.assign(b, at(1));
       expect(b.poise).toBe(craftsmen[calling].poise);
@@ -422,7 +442,7 @@ describe('in a match', () => {
         tick({ keys: key.slash });
         if (b.hp < hp) blows++;
       }
-      expect(blows).toBe(Math.ceil(craftsmen[calling].poise / bouts.fist.power));
+      expect(blows).toBe(Math.ceil(craftsmen[calling].poise / (room ? arena : bouts).fist.power));
       expect(b.until - r.z.t).toBe(downs.stagger.total);
       expect(b.steady - b.until).toBe(steadied.match);
     }
@@ -463,6 +483,25 @@ describe('in a match', () => {
         }
   }, 60_000);
 
+  it('does without it from the break on, for all of them, if somebody comes in who does not know it', () => {
+    for (const falls of [true, false]) {
+      const { r, p: [a, , c], tick } = match(['fist', 'sword', 'sword', 'sword']);
+      while (!r.resting) r.step();
+      expect(r.relieve({ id: 'e', name: '', blade: 'slash', auto: false, session: true, falls }, 0, 'p1')).toBe(true);
+      while (r.resting) r.step();
+      let shaken = 0;
+      for (let i = 0; i < 12 * HZ; i++) {
+        Object.assign(a, offset(r.center, 0, -1));
+        Object.assign(c, offset(r.center, 0, 1));
+        tick({ keys: key.slash });
+        if (c.anim === 'stagger') shaken++;
+      }
+      expect(c.hp).toBeLessThan(c.max / 2);
+      expect(shaken > 0, String(falls)).toBe(falls);
+      if (!falls) expect(c.poise).toBe(c.stats.poise);
+    }
+  });
+
   it('goes by what the two who meet have open', () => {
     const start = (...falls: boolean[]) => {
       const z = new Zone('lake', 'ring', true);
@@ -485,6 +524,25 @@ describe('in a match', () => {
 });
 
 describe('the page of somebody who falls', () => {
+  it('shows on the button when he can dash again, however short the rest of the dash itself is', () => {
+    for (const heavy of ['field_quake', 'field_sweep']) {
+      const { z, p, blow, tick } = open('sword'),
+        interest = new Interest();
+      const shown = () => {
+        const frame = interest.frame(z, p, 0);
+        expect(dashIn(frame, unpack(pack(p))), `${p.anim} ${z.t}`).toBe(Math.max(0, dashFrom(p) - z.t));
+        return dashIn(frame, unpack(pack(p)));
+      };
+      expect(shown()).toBe(0);
+      blow(heavy);
+      expect(shown()).toBe(heavy === 'field_quake' ? downs.fall.total + downs.get_up.out : downs.stagger.total);
+      while (shown() > 1) tick();
+      // The next press is the first one that is heard.
+      expect(tick(key.dash, 1)).toBe('dash');
+      while (shown()) tick();
+    }
+  });
+
   /** What he does on his page, and what the region and the page make of it, `late` ticks apart either way. */
   function online(late: number, hand: (t: number, self: Pose) => Partial<Input>, seconds = 4) {
     const { z, p, foe } = open('sword'),

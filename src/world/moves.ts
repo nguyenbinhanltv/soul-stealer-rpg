@@ -1,7 +1,7 @@
 import type { SoundName } from '../audio/sounds';
 import { ISSEN, MYRIAD, PLAYER, SLASH, WHEEL } from '../game/config';
 import type { Calling } from './callings';
-import { HZ, type Pose } from './protocol';
+import { HZ, type Frame, type Pose } from './protocol';
 
 /**
  * When everything in a move happens, for all who have to agree on it: the region, the page that runs ahead of it, the clips
@@ -438,18 +438,23 @@ export const posture = { rests: 75, mends: 0.5 } as const;
 /** Frames after either of them, once he stands, in which nothing throws him down or shakes him. A blow still hurts. */
 export const steadied = { open: 3 * HZ, match: 6 * HZ } as const;
 
-/**
- * What the blows of those who lead the enemy do, by the pose in which they are seen coming. These take a whole second to come,
- * or bring down a stone fist. All their others only hurt, and so does the fist of a brute that leads nobody.
- */
+/** What the blows do that take a whole second to come, by the pose in which they are seen coming. Only lords have them. */
 export const heavies: Readonly<Partial<Record<string, Heavy>>> = {
   gate: 'stagger',
   field_sweep: 'stagger',
   field_quake: 'fall',
+};
+/** What the usual blows do on top of that, of whoever leads the enemy in a dungeon or a hunt. The same fist and the same blade
+ * only hurt when they are anybody else's, and a bolt always only hurts. */
+export const lordly: Readonly<Partial<Record<string, Heavy>>> = {
   slam_windup: 'fall',
+  cleave_windup: 'stagger',
 };
 /** The tick from which on a dash gets him away, for the region and for the page that runs ahead of it. 0: he is not down. */
 export function outOf({ anim, until }: Pick<Pose, 'anim' | 'until'>) {
   if (!isDown(anim)) return 0;
   return anim === 'fall' ? until + downs.get_up.out : until - downs[anim].total + downs[anim].out;
 }
+/** Ticks until he can dash, as the button shows it. The region sends only the rest of the dash itself. */
+export const dashIn = ({ dash, tick }: Pick<Frame, 'dash' | 'tick'>, self: Pick<Pose, 'anim' | 'until'>) =>
+  Math.max(dash, outOf(self) - tick);

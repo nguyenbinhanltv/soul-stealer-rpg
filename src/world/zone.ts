@@ -6,7 +6,7 @@ import { breath, wornRelics } from './relics';
 import { applied } from './workshop';
 import { array, callingOf, lunge, moves, rush, stride, stroke, type Calling } from './callings';
 import { getUp, goDown } from './downs';
-import { combos, frameData, heavies, outOf, paced, posture, second, steadied, type Heavy } from './moves';
+import { combos, frameData, heavies, lordly, outOf, paced, posture, second, steadied, type Heavy } from './moves';
 import { enabled, wantsField, type FieldEvent } from './journey';
 import { Grounds, prayer, trigger } from './huntingGrounds';
 import { AEGIS, BLADES, ENEMIES, PARRY, PLAYER, SLASH } from '../game/config';
@@ -213,6 +213,8 @@ export function equip(p: Fighter, h: Hero) {
 export interface Challenge {
   step(zone: Zone): void;
   strike(m: Mob): void;
+  /** Whether he is who the others here follow, so that his usual blows are heavy ones. */
+  chief(m: Mob): boolean;
   hurt?(id: string): void;
   damage(m: Mob, hits: Hit[]): number;
   view(): import('./runs').Outing;
@@ -1071,8 +1073,8 @@ export class Zone {
   /** What a blow does that he cannot stand up to: a heavy one of a boss, or any that has just broken his posture. */
   private heavy(p: Fighter, broken: boolean, cause?: Mob): Heavy | undefined {
     if (!enabled(p.hero, 'falls') || p.steady > this.t) return;
-    const leads = cause && (cause.kind === 'warden' || cause.kind === 'gate' || !!this.challenge);
-    return (leads && heavies[cause.kind === 'gate' ? 'gate' : cause.anim]) || (broken ? 'stagger' : undefined);
+    const what = cause && (heavies[cause.kind === 'gate' ? 'gate' : cause.anim] ?? (this.challenge?.chief(cause) && lordly[cause.anim]));
+    return what || (broken ? 'stagger' : undefined);
   }
   private bringDown(p: Fighter, what: Heavy, cause?: Mob) {
     goDown(p, what, this.t, steadied.open);
