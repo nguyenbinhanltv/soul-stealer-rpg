@@ -39,6 +39,7 @@ export function Sides({ mine, theirs, even }: { mine: Rival | Corner; theirs: Ri
           .filter((source) => worth(mine, source) || worth(theirs, source))
           .map((source): [string, string, string] => [t(named[source]), signed(worth(mine, source)), signed(worth(theirs, source))]),
       ];
+  const second = [...new Set([mine, theirs].map((who) => t(`arena.${who.calling}Second`)))].join(' · ');
   const settled: [string, string, string][] = [];
   if ('numbers' in mine && 'numbers' in theirs) {
     const a = mine.numbers,
@@ -47,7 +48,7 @@ export function Sides({ mine, theirs, even }: { mine: Rival | Corner; theirs: Ri
     settled.push(
       [t('glossary.health'), count(a.health), count(b.health)],
       [t('arena.blow'), count(a.blow), count(b.blow)],
-      [t('arena.heavy'), count(a.heavy), count(b.heavy)],
+      [second, count(a.heavy), count(b.heavy)],
       [t('arena.recovery'), seconds(a.recovery), seconds(b.recovery)],
     );
   }
@@ -179,20 +180,24 @@ function Search({ hero, self, send, view }: Pick<Props, 'hero' | 'self' | 'send'
           <p>{t('arena.waits', { name: out.name })}</p>
           <Button onClick={() => send('vs:leave')}>{t('arena.withdraw')}</Button>
         </>
-      ) : flag ? (
-        <>
-          <p>{t('arena.flagged')}</p>
-          <Button onClick={() => send('vs:leave')}>{t('arena.lower')}</Button>
-        </>
       ) : (
         <>
-          {blade}
-          <StrengthChoice value={even} onChange={equal} />
-          <p>{t(even ? 'arena.evenText' : 'arena.ownText')}</p>
-          <Button primary onClick={() => send('vs:open:' + family + arms(even))}>
-            {t('arena.raise')}
-          </Button>
-          {!peers.length && <p>{t('arena.nobody')}</p>}
+          {flag ? (
+            <>
+              <p>{t('arena.flagged', { kind: t(`arena.${flag}`) })}</p>
+              <Button onClick={() => send('vs:leave')}>{t('arena.lower')}</Button>
+            </>
+          ) : (
+            <>
+              {blade}
+              <StrengthChoice value={even} onChange={equal} />
+              <p>{t(even ? 'arena.evenText' : 'arena.ownText')}</p>
+              <Button primary onClick={() => send('vs:open:' + family + arms(even))}>
+                {t('arena.raise')}
+              </Button>
+            </>
+          )}
+          {!flag && !peers.length && <p>{t('arena.nobody')}</p>}
           {peers.map((p) => (
             <div key={p.id} className="hub-rival">
               <span>
@@ -207,7 +212,8 @@ function Search({ hero, self, send, view }: Pick<Props, 'hero' | 'self' | 'send'
                   .map((source) => t(named[source]) + ' ' + signed(worth(p, source)))
                   .join(' · ')}
               </small>
-              <Button onClick={() => send('vs:invite:' + family + ':' + p.id + arms(even))}>
+              {p.flag && <small>{t('arena.flying', { kind: t(`arena.${p.flag}`) })}</small>}
+              <Button onClick={() => send('vs:invite:' + family + ':' + p.id + arms(flag ? flag === 'even' : even))}>
                 {t('arena.challenge')} {p.name}
               </Button>
             </div>

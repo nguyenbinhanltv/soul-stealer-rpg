@@ -3,8 +3,13 @@ import { enabled } from './journey';
 import type { Frame, Member } from './protocol';
 import { distance, marks, origin, type Point } from './shore';
 
+/** Whether somebody of the group is on this side of the water. Whoever is in the arena stands in no region. */
+export const within = (m: Member, area?: Area) => m.area === area && !m.arena;
+
 export function memberState(m: Member, area: Area, self: Point) {
   if (m.online === false) return { sign: '…', detail: 'Mất mạng', danger: false, ratio: 0 };
+  // Their health in there is the business of the match.
+  if (m.arena) return { sign: '', detail: 'Võ Đài', danger: false, ratio: 0 };
   if (m.hp <= 0) return { sign: '×', detail: 'Gục', danger: true, ratio: 0 };
   const ratio = Math.min(1, m.hp / Math.max(1, m.max));
   const danger = ratio < 0.3;

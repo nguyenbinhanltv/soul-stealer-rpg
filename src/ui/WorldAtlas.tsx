@@ -4,6 +4,7 @@ import { campStatus } from '../world/route';
 import { camps, distance, marks, stones, trails, type Point } from '../world/shore';
 import type { Frame, Pose, Reply, Signal } from '../world/protocol';
 import type { Area } from '../world/build';
+import { within } from '../world/hub';
 import { Strokes, type IconName } from './parts/icons';
 
 type Props = {
@@ -220,7 +221,7 @@ export function Atlas({ frame: f, self, actors, goal, team, ping, job = [], sele
             <circle key={a.id} cx={a.x} cy={a.z} r="2.6" stroke="currentColor" fill="rgb(var(--ink))" />
           ))}
         {team?.members
-          .filter((m) => m.id !== self.id && m.area === f.area)
+          .filter((m) => m.id !== self.id && within(m, f.area))
           .map((m) => (
             <path
               key={m.id}

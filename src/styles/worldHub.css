@@ -1115,6 +1115,10 @@
 .world .hub-sides tbody th {
   color: var(--text-soft);
 }
+/* The head row sets the widths. Two names of a button can stand in the middle. */
+.world .hub-sides thead td {
+  width: 42%;
+}
 .world .hub-sides thead :is(b, small) {
   display: block;
   overflow: hidden;
@@ -1144,6 +1148,20 @@
   width: min(88vw, 400px);
   padding: var(--space-5) var(--space-6);
   background: linear-gradient(90deg, transparent, var(--shade) 16% 84%, transparent);
+}
+/* On a low screen there is room for what is fought with. What it is made of stands on the page. */
+@media (--side) {
+  .world .hub-facing {
+    top: calc(var(--north) + 58px);
+    padding-block: var(--space-2);
+  }
+  .world .hub-facing .hub-sides {
+    font-size: var(--type-2);
+    line-height: 1.2;
+  }
+  .world .hub-facing .hub-sides__might tr:not(:first-child) {
+    display: none;
+  }
 }
 .world .hub-rival {
   display: grid;

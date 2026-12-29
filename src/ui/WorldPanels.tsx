@@ -45,6 +45,8 @@ export type Team = Extract<Reply, { op: 'team' }>;
 import { enabled } from '../world/journey';
 import { hasStature, profile, xpText } from '../world/progression';
 import { voiceOf } from '../world/voice';
+import { within } from '../world/hub';
+import { useT } from '../i18n/useT';
 import { journal, meet, storyGoal, storyPin } from '../world/story';
 /** What is done at a landmark, for whoever has pinned it. */
 const purpose: Record<string, string[]> = {
@@ -826,17 +828,19 @@ export function Party({
   children?: ReactNode;
 }) {
   const group = team?.members ?? [],
-    v = voiceOf(hero);
+    v = voiceOf(hero),
+    t = useT('world');
   const ferry = marks(area).ferry;
   const away = distance(self, ferry);
-  const sailing = group.length > 1 && group.some((m) => m.area === area && (m.goal === 'ferry' || m.boat === 'ready'));
-  const ready = group.filter((m) => m.online !== false && m.area === area && m.boat === 'ready').length;
+  const sailing = group.length > 1 && group.some((m) => within(m, area) && (m.goal === 'ferry' || m.boat === 'ready'));
+  const ready = group.filter((m) => m.online !== false && within(m, area) && m.boat === 'ready').length;
   function health(id: string) {
     const a = actors.find((a) => a.id === id);
     return a ? ' · ' + a.hp + '/' + a.max : ' · HP chưa cập nhật';
   }
   function status(m: Team['members'][number]) {
     if (m.online === false) return 'Đang nối lại…';
+    if (m.arena) return t('glossary.arena');
     if (m.area !== area) return marks(m.area).dock.label;
     if (!sailing || !m.boat) return marks(area)[m.goal]?.label ?? marks(area).dock.label;
     if (m.boat === 'away') return 'Cách thuyền ' + Math.ceil(distance(m, ferry)) + ' m';
@@ -899,17 +903,17 @@ export function Party({
                   <Mark of="hollow" says="Trưởng nhóm" />{' '}
                 </>
               )}
-              {m.name} {m.online !== false && m.area === area && health(m.id)}
+              {m.name} {m.online !== false && within(m, area) && health(m.id)}
             </b>
             {m.craft && <span>{m.craft}</span>}
             <span>{status(m)}</span>
-            {selected === m.id && m.area === area && m.online !== false && (
+            {selected === m.id && within(m, area) && m.online !== false && (
               <span>
                 {Math.ceil(distance(self, actors.find((a) => a.id === m.id) ?? m))} m ·{' '}
                 {actors.some((a) => a.id === m.id) ? 'Ở gần' : 'Vị trí gần nhất'}
               </span>
             )}
-            {go && m.id !== self.id && m.area === area && m.online !== false && (
+            {go && m.id !== self.id && within(m, area) && m.online !== false && (
               <button className="choice__option" onClick={() => go(m.id)}>
                 Đi tới
               </button>

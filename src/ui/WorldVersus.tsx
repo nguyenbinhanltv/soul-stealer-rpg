@@ -190,16 +190,18 @@ export function WorldVersus({ hero: h, self, frame: f, send, track, hall: v, bus
                 </>
               )}
               {q?.out && <p>Chờ {q.out} xác nhận</p>}
-              {q?.flag || q?.out || q?.from ? (
+              {(q?.flag || q?.out || q?.from) && (
                 <Button onClick={() => send('vs:leave')}>{q.flag ? 'Tắt cờ' : 'Hủy lời mời'}</Button>
-              ) : (
+              )}
+              {!(q?.out || q?.from || (q?.flag && !q.arena)) && (
                 <>
                   {q?.arena && <StrengthChoice value={even} onChange={equal} />}
-                  <Button onClick={() => send('vs:open:' + family + arms)}>Bật cờ · Tìm đối thủ</Button>
+                  {!q?.flag && <Button onClick={() => send('vs:open:' + family + arms)}>Bật cờ · Tìm đối thủ</Button>}
                   {q?.peers.map((p) => (
                     <div key={p.id} className="world-row">
                       <Button onClick={() => send('vs:invite:' + family + ':' + p.id + arms)}>Thách đấu {p.name}</Button>
                       {q.arena && <span>{might(p)}</span>}
+                      {p.flag && <span>{t('arena.flying', { kind: t(`arena.${p.flag}`) })}</span>}
                     </div>
                   ))}
                 </>

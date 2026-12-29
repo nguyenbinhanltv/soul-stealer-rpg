@@ -12,13 +12,13 @@ export default area({
   record: 'Results',
 
   // Whoever is there
-  free: { one: '{n} fighter is free', other: '{n} fighters are free' },
-  nobody: 'Nobody is free yet. Raise your flag, and the next to come meets you.',
+  nobody: 'Nobody is free yet. Raise your flag and wait for an opponent.',
   rooms: '{on} of {limit} rings in use',
   asks: '{name} challenges you',
   asksEven: '{name} challenges you with equal strength',
   waits: 'Waiting for {name}',
-  flagged: 'Flag up, waiting for an opponent',
+  flagged: 'Your flag is up ({kind}). Whoever raises the same one fights you.',
+  flying: 'Flag up: {kind}',
   resting: 'You can fight again in {seconds} s',
   barred: 'You cannot fight at the moment.',
 
@@ -26,7 +26,7 @@ export default area({
   strength: 'Strength',
   own: 'Your own',
   even: 'Equal',
-  ownText: 'Health, power and speed are those of your fighter. Spirits, blessings and used items stay outside.',
+  ownText: 'Health, power and speed are those of your fighter. Animals, blessings and single-use items do not count.',
   evenText: 'Both fight with the plain numbers of their class.',
   ring: `The match is held in the ${names.arena}. You come back here afterwards.`,
 
@@ -46,7 +46,10 @@ export default area({
   skills: 'Skills',
   line: 'Engraving',
   blow: 'Blow',
-  heavy: 'Big skill',
+  // The second button, which every class has another skill on.
+  swordSecond: names.blade,
+  fistSecond: 'Song Kình',
+  sealSecond: 'Bày Trận',
   recovery: 'Recovery',
   seconds: '{n} s',
 

@@ -120,7 +120,7 @@ export type ChallengeView = {
   away?: number;
   /** For the substitute of a war that is on: whether they stand ready and the seconds until the break. */
   sub?: { ready: boolean; left: number };
-  peers: (Peer & { might?: number })[];
+  peers: (Peer & { might?: number; flag?: 'own' | 'even' })[];
 };
 /** `where` is the feature that lets them in: the ring and the wars have one, the arena its own. */
 export function readyToFight(h: Hero, now: number, where: 'pvp' | 'arena' = 'pvp') {
