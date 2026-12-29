@@ -31,7 +31,7 @@ import { recorded,openTape } from '../game/tape';
 import { answerTo } from '../game/wounds';
 import type { ArmsId, BiomeId, EliteTrait, EnemyKind, Exhibit, GameEvent, OfferState, PlayerInput } from '../game/types';
 import { flags } from '../flags';
-import { speak } from '../i18n';
+import { speak, t } from '../i18n';
 import { Ladder } from '../net/ladder';
 import { createActorSystems } from '../render/actors';
 import { Flinch } from '../render/actors/flinch';
@@ -54,7 +54,8 @@ import { Stillness } from '../render/stillness';
 import { createVfxSystems } from '../render/vfx';
 import { createWorldSystems } from '../render/world';
 import { count, rankAt, roman } from '../ui/format';
-import { Way, type Group as PageGroup } from '../ui/hub/way';
+import { tidings } from '../ui/habits';
+import { groupAt, Way, type Group as PageGroup } from '../ui/hub/way';
 import { readPanels } from '../ui/panels';
 import { towerBook } from '../ui/towerPages';
 import { PLEDGE, type FightSample, type GameCommands, type HudBanner, type HudState, type HudStore, type Screen } from '../ui/store';
@@ -62,6 +63,7 @@ import { readArms, writeArms } from './arms';
 import { enter, judge, readDuels, writeDuels } from './duels';
 import { ALWAYS, Feeling, LAST_OF_WAVE, type Feel } from './feel';
 import { InputController } from './input';
+import { keymapOf, TOWER } from './commands';
 import { readLayout } from './keys';
 import { readChosen, settingsOf, SHARE, writeChosen, type Chosen, type Settings } from './settings';
 import { Ledger, Recent, windupsOf } from './ledger';
@@ -261,7 +263,10 @@ export class GameApp implements GameCommands {
       onDebug: () => this.toggleDebug(),
       onBiome: (index) => this.setBiome(BIOME_ORDER[index]),
       onSound: () => this.toggleSound(),
-      onDevice: (pad) => this.hud.set({ pad }),
+      onDevice: (pad) => {
+        this.hud.set({ pad });
+        if (pad && this.input.enabled) this.tellKeys();
+      },
       onPadPress: () => this.sound.wake(),
       onPadLost: () => this.pause(),
       onLook: (x, z, away, dt) => {
@@ -275,8 +280,9 @@ export class GameApp implements GameCommands {
       onGroup: (step) => {
         if (this.way.trail.length) this.go(() => this.way.turn(step));
       },
+      onPage: (page) => page !== 'party' && this.openGroup(page === 'book' ? 'arts' : 'map'),
     });
-    this.input.bind(this.settings.keys);
+    this.input.bind(keymapOf(this.settings, TOWER));
     const options = { signal: this.abort.signal };
     canvas.addEventListener(
       'webglcontextlost',
@@ -881,6 +887,14 @@ export class GameApp implements GameCommands {
     this.verdictLeft = 0;
     this.go(() => this.way.leave());
     this.hud.set({ screen: 'playing', sandboxOpen: false, practice, schoolResult: undefined, sample: null, banner: null, ladderOpen: false, settingsOpen: false, duel: this.sim.state.duel?.kind ?? null, onTrial: isDaily(this.sim.state.seed), duelTime: 0, verdict: null, entrance: false });
+    this.tellKeys();
+  }
+
+  /** Once, whoever has played before hears which keys are no longer where they were. */
+  private tellKeys(): void {
+    if (!flags.keys || (!this.hud.get().pad && matchMedia('(pointer: coarse)').matches)) return;
+    const news = tidings(t, this.hud.get().best !== null);
+    if (news) this.announce('keys', t(this.hud.get().pad ? 'keys.changedPad' : 'keys.changed'), news);
   }
 
   pause(): void {
@@ -1013,6 +1027,18 @@ export class GameApp implements GameCommands {
     this.straight = true;
   }
 
+  /** Its key goes straight to a group, and a second time back to where he was. */
+  private openGroup(group: PageGroup): void {
+    if (!flags.hub) return;
+    const { trail } = this.way;
+    if (trail.length && groupAt(towerBook, trail) === group) return this.closeSettings();
+    const { paused } = this;
+    if (!trail.length) this.pause();
+    if (!trail.length && !this.paused) return;
+    this.enterGroup(group);
+    this.straight ||= !paused;
+  }
+
   private go(step: () => void): void {
     step();
     const { trail } = this.way;
@@ -1066,7 +1092,7 @@ export class GameApp implements GameCommands {
       this.tune();
       this.resized = true;
     }
-    if (settings.keys !== before.keys) this.input.bind(settings.keys);
+    if (settings.keys !== before.keys || settings.binds !== before.binds) this.input.bind(keymapOf(settings, TOWER));
     if (settings.autoSlash !== before.autoSlash) this.turnsAuto = this.sim.state.player.autoSlash !== settings.autoSlash;
     this.hud.set({ settings });
   }

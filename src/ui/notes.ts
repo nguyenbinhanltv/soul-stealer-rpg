@@ -6,7 +6,8 @@ export const LOOT = 0,
   SAVED = 1,
   PARTY = 2,
   REFUSED = 3;
-type Note = { text: string; weight: number };
+/** `long`: it is said only once, and there is more to read. */
+type Note = { text: string; weight: number; long?: boolean };
 
 /** A boss close by has begun a blow that has not landed yet. */
 export const looming = (bosses: (Pose | undefined)[], tick: number) =>
@@ -20,9 +21,9 @@ export class Notes {
   private held = false;
   constructor(private readonly show: (notice?: Notice) => void) {}
 
-  add(text: string, weight: number) {
+  add(text: string, weight: number, long?: boolean) {
     if (this.on?.text===text && this.on.weight===weight) return;
-    const note = { text, weight };
+    const note = { text, weight, long };
     if (!this.waits(note) && (!this.on || weight >= this.on.weight)) this.put(note);
     else if (!this.next || weight >= this.next.weight) this.next = note;
   }
@@ -62,7 +63,7 @@ export class Notes {
     clearTimeout(this.timer);
     this.on = note;
     const refused = note.weight === REFUSED;
-    this.show({ text: note.text, refused });
-    this.timer = setTimeout(() => this.advance(), refused ? 6000 : 3500);
+    this.show({ text: note.text, refused, ...(note.long && { long: true }) });
+    this.timer = setTimeout(() => this.advance(), refused || note.long ? 6000 : 3500);
   }
 }

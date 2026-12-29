@@ -9,6 +9,8 @@ export default areaLike<typeof english>()({
   ask: 'Bấm một phím',
   taken: 'Phím này đã dùng cho việc khác. Hãy chọn phím khác, hoặc Esc để giữ phím cũ.',
   moved: '{name} giờ ở phím {key}.',
+  changed: 'Phím đã đổi',
+  changedPad: 'Nút tay cầm đã đổi',
 
   up: 'Đi lên',
   left: 'Sang trái',

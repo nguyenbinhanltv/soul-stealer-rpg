@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import '../styles/world.css';
+import { WORLD } from '../engine/commands';
 import { enterLandscape, leaveLandscape } from '../engine/landscape';
 import { useT } from '../i18n/useT';
 import { askSession, readSession, type CodeSet, type Session, type Traveler } from '../net/account';
@@ -21,11 +22,11 @@ export const worldControls: readonly Control[] = [
   { action: 'Di chuyển', does: ['up', 'left', 'down', 'right'], touch: 'Kéo bên trái', pad: ['stick'] },
   { action: 'Chém và đỡ', does: ['slash'], mouse: 'left', touch: 'Chém', pad: ['west'] },
   { action: 'Lướt', does: ['dash'], touch: 'Lướt', pad: ['south'] },
-  { action: 'Phi kiếm', does: ['volley'], mouse: 'right', touch: 'Phi kiếm', pad: ['r1'] },
-  { action: 'Tương tác', does: ['formation'], touch: 'Chạm tên', pad: ['east'] },
-  { action: 'Bản đồ', does: ['wheel'], pad: ['north'] },
-  { action: 'Kiếm phổ', does: ['cycleTarget'], pad: ['l1'] },
-  { action: 'Đồng hành', does: ['myriad'], pad: ['l2'] },
+  { action: 'Phi kiếm', does: ['second'], mouse: 'right', touch: 'Phi kiếm', pad: ['r1'] },
+  { action: 'Tương tác', does: ['interact'], touch: 'Chạm tên', pad: ['east'] },
+  { action: 'Bản đồ', does: ['map'], pad: ['north'] },
+  { action: 'Kiếm phổ', does: ['book'], pad: ['l1'] },
+  { action: 'Đồng hành', does: ['party'], pad: ['l2'] },
   { action: 'Tự chém', does: ['toggleAuto'], pad: ['r3'] },
   { action: 'Trình đơn', keys: [['Esc']], pad: ['start'] },
 ];
@@ -550,7 +551,7 @@ export default function WorldEntry({
           </button>
         )}
       </p>
-      <ControlList touch={touch} controls={worldControls} compact />
+      <ControlList touch={touch} controls={worldControls} compact hand={WORLD} />
       <div className="title__tools">
         <button className="tool" aria-label={t('common.sound')} title={t('common.soundKey')} aria-pressed={sound} onClick={toggleSound}>
           <Icon name={sound ? 'sound' : 'silence'} />

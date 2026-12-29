@@ -376,7 +376,7 @@ export function Commands({ hero, frame: f, self, touch, trying, invite, mute, ac
       ) : (
         <nav className="hub-tools" aria-label="Tiện ích">
           {touch && outside && utility('forge', forge, <Icon name="book" />)}
-          {outside && utility('party', 'Đồng hành', <Icon name="party" />, !touch && <ActionHint action="myriad" pad="l2" />)}
+          {outside && utility('party', 'Đồng hành', <Icon name="party" />, !touch && <ActionHint action="party" />)}
           {utility('help', 'Trình đơn', <Icon name="settings" />, !touch && <KeyHint pad="start">Esc</KeyHint>)}
           {touch &&
             !f.practice &&
@@ -397,14 +397,14 @@ export function Commands({ hero, frame: f, self, touch, trying, invite, mute, ac
       )}
       {!touch && (
         <nav className="arsenal hub-keys" aria-label="Điều khiển">
-          {outside && hex('forge', forge, <Icon name="book" />, <ActionHint action="cycleTarget" pad="l1" />)}
-          {outside && hex('map', 'Bản đồ', <Icon name="map" />, <ActionHint action="wheel" pad="north" />)}
+          {outside && hex('forge', forge, <Icon name="book" />, <ActionHint action="book" />)}
+          {outside && hex('map', 'Bản đồ', <Icon name="map" />, <ActionHint action="map" />)}
           {!trying &&
             !f.practice &&
-            hex('toggleAuto', auto, <Icon name="wheel" />, <ActionHint action="toggleAuto" pad="r3" />)}
-          {hex('slash', v('Chém') + ' / Đỡ', <Icon name={slash} brushed />, <ActionHint action="slash" pad="west" />)}
-          {hex('volley', v('Phi kiếm'), <Icon name={cast} brushed />, <ActionHint action="volley" pad="r1" />, f.cast)}
-          {hex('dash', 'Lướt', <Icon name="dash" brushed />, <ActionHint action="dash" pad="south" />, f.dash)}
+            hex('toggleAuto', auto, <Icon name="wheel" />, <ActionHint action="toggleAuto" />)}
+          {hex('slash', v('Chém') + ' / Đỡ', <Icon name={slash} brushed />, <ActionHint action="slash" />)}
+          {hex('volley', v('Phi kiếm'), <Icon name={cast} brushed />, <ActionHint action="second" />, f.cast)}
+          {hex('dash', 'Lướt', <Icon name="dash" brushed />, <ActionHint action="dash" />, f.dash)}
         </nav>
       )}
     </>

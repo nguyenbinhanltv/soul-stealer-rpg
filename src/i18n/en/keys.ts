@@ -9,6 +9,9 @@ export default area({
   ask: 'Press a key',
   taken: 'That key is taken. Choose another, or Esc to keep the old one.',
   moved: '{name} is on {key} now.',
+  // Said once, with the new keys behind it: "Keys have changed: Map G".
+  changed: 'Keys have changed',
+  changedPad: 'Buttons have changed',
 
   up: 'Forward',
   left: 'Left',

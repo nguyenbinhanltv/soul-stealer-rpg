@@ -18,6 +18,9 @@ import type { Calling } from '../world/callings';
 import type { Rehearsal } from '../world/rehearsal';
 
 import { speak } from '../i18n';
+import { flags } from '../flags';
+import { slotsOf } from '../world/skills';
+import { keymapOf, secondOf, TOWER, WORLD } from './commands';
 import { InputController } from './input';
 import { defaultQuality } from '../render/quality';
 import { hud } from '../ui/store';
@@ -100,7 +103,7 @@ export class WorldApp {
     }
     this.sound.setOutput(settings.output);
     this.sound.setVolumes(this.link.frame?.areaPreview ? settings.fieldMusic / 100 : 0, settings.effects / 100);
-    if (settings.keys !== before.keys) this.input.bind(settings.keys);
+    if (settings.keys !== before.keys || settings.binds !== before.binds) this.bind();
     this.input.precise = settings.precise;
     this.view?.set(settings);
   }
@@ -111,6 +114,19 @@ export class WorldApp {
     return this.view?.blades.phase(slot) ?? 'orbit';
   }
   goal = 'grove';
+  /** Two things are offered at once. */
+  offersTwo = false;
+  private bind() {
+    const { settings, hand } = hud.get();
+    this.input.bind(keymapOf(settings, hand));
+  }
+  /** Every calling has its skills on keys of their own. */
+  private take(calling?: Calling) {
+    const slots = slotsOf(calling);
+    if (hud.get().hand.slots === slots) return;
+    hud.set({ hand: { ground: 'world', slots } });
+    this.bind();
+  }
 
   constructor(
     private host: HTMLElement,
@@ -140,16 +156,22 @@ export class WorldApp {
       // No picture is taken here, and nobody can give this key to anything else.
       onPicture: () => shortcut('second'),
       onSelect: () => shortcut('select'),
+      onSecond: () => shortcut('second'),
+      offersTwo: () => flags.keys && this.offersTwo,
+      // Without the switch these come with the next sample, as they always have.
+      onPage: flags.keys ? (page) => shortcut(page === 'book' ? 'forge' : page) : undefined,
       onGroup: (step) => shortcut(step > 0 ? 'next' : 'previous'),
       onLook: () => {},
       onBiome: () => {},
     });
-    this.input.bind(settings.keys);
+    hud.set({ hand: WORLD });
+    this.bind();
     this.input.precise = settings.precise;
     this.link = new WorldLink((msg) => {
       if (msg.op === 'frame' && !this.lost && !this.hidden) {
         const self = this.link.actors.get(this.link.me);
         if (self) {
+          this.take(self.calling);
           // Reserve the sound and particle budgets for this player's actions first.
           msg.events.sort((a, b) => Number(!!a.remote) - Number(!!b.remote) || distance(a, self) - distance(b, self));
           const audible = this.view?.receive(msg, self) ?? msg.events;
@@ -324,16 +346,17 @@ export class WorldApp {
     if (this.link.me) {
       this.input.poll(dt);
       if (this.input.enabled) {
-        const sample = this.input.sample();
-        if (sample.formation) this.shortcut('interact');
-        else if (sample.wheel) this.shortcut('map');
-        else if (sample.myriad) this.shortcut('party');
-        else if (sample.cycleTarget) this.shortcut('forge');
+        const sample = this.input.sample(),
+          { took } = this.input;
+        if (took('interact')) this.shortcut('interact');
+        else if (took('map')) this.shortcut('map');
+        else if (took('party')) this.shortcut('party');
+        else if (took('book')) this.shortcut('forge');
         if (this.input.enabled) {
           this.axes = pt(sample.moveX, sample.moveZ);
           const keys =
             (sample.dash ? key.dash : 0) |
-            (sample.volley ? key.cast : 0) |
+            (took(secondOf(hud.get().hand)) ? key.cast : 0) |
             (sample.toggleAuto ? key.auto : 0) |
             (sample.slash && !this.slashing ? key.slash : 0);
           this.slashing = sample.slash;
@@ -346,6 +369,7 @@ export class WorldApp {
   };
   dispose() {
     this.input.dispose();
+    hud.set({ hand: TOWER });
     this.stop.abort();
     cancelAnimationFrame(this.frame);
     this.link.dispose();

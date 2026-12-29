@@ -1,7 +1,9 @@
 /** Thumb controls: a joystick wherever the left thumb lands, and buttons under the right one. */
 import { useEffect, useState, type PointerEvent, type ReactNode } from 'react';
 import type { InputController } from '../../engine/input';
+import { flags } from '../../flags';
 import { ISSEN, WHEEL } from '../../game/config';
+import type { Slot } from '../../slots';
 import { VOLLEY_LABEL } from '../hud/Arsenal';
 import { Icon, type IconName } from '../parts/icons';
 import { Lords } from '../parts/Lords';
@@ -61,15 +63,18 @@ interface TouchButtonProps {
   onTap?(): void;
   /** Sits on the rim of the disc. */
   crest?: ReactNode;
+  /** Where it stands among the four skills, with the switch `keys`. */
+  slot?: Slot;
 }
 
 /** Acts when the finger lands: waiting for a click would cost a dash its timing. */
-export function TouchButton({ icon, glyph, children, className, ready = 1, onPress, onRelease, onTap = onPress, crest }: TouchButtonProps) {
+export function TouchButton({ icon, glyph, children, className, ready = 1, onPress, onRelease, onTap = onPress, crest, slot }: TouchButtonProps) {
   return (
     <button
       type="button"
       className={`thumb ${className}`}
       data-ready={ready >= 1}
+      data-slot={flags.keys ? slot : undefined}
       onPointerDown={(event) => {
         event.currentTarget.setPointerCapture(event.pointerId);
         onPress();
@@ -107,7 +112,7 @@ function VolleyButton({ input }: { input: TouchInput }) {
   const phase = useHud((s) => s.volley);
   const ready = useHud((s) => s.volleyReady);
   return (
-    <TouchButton icon="volley" className={`thumb--volley thumb--${phase}`} ready={ready} onPress={() => input.setVolley(true)} onRelease={() => input.setVolley(false)} onTap={() => input.press('volley')}>
+    <TouchButton slot="e" icon="volley" className={`thumb--volley thumb--${phase}`} ready={ready} onPress={() => input.setVolley(true)} onRelease={() => input.setVolley(false)} onTap={() => input.press('volley')}>
       {VOLLEY_LABEL[phase]}
     </TouchButton>
   );
@@ -118,7 +123,7 @@ function WheelButton({ input }: { input: TouchInput }) {
   const turning = useHud((s) => s.volley === 'wheel');
   const fill = useHud((s) => (s.volley === 'wheel' ? s.fervor : s.wheelReady ? 1 : Math.min(0.99, s.fervor / WHEEL.ready)));
   return (
-    <TouchButton icon="wheel" className={turning ? 'thumb--formation thumb--turning' : 'thumb--formation'} ready={fill} onPress={() => input.press('wheel')}>
+    <TouchButton slot="r" icon="wheel" className={turning ? 'thumb--formation thumb--turning' : 'thumb--formation'} ready={fill} onPress={() => input.press('wheel')}>
       Wheel
     </TouchButton>
   );
@@ -144,7 +149,7 @@ export function TouchControls({ input }: { input: TouchInput }) {
     <div className="touch" key={String(portrait)}>
       <RotateTip />
       <Stick input={input} />
-      <div className="touch__buttons" role="group" aria-label="Actions">
+      <div className="touch__buttons" data-slots={flags.keys || undefined} role="group" aria-label="Actions">
         <WheelButton input={input} />
         <SlashButton input={input} />
         <VolleyButton input={input} />
