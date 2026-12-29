@@ -105,13 +105,19 @@ class Row {
 /** All pieces of one shape and one material. The mirror looks from elsewhere, so it has a row of its own. */
 class Kind {
   readonly pieces: Piece[] = [];
+  /** Those whose home is shown, in the same order. */
+  near: Piece[] = [];
   view!: Row;
   mirror?: Row;
   /** How many of the row the camera sees. After them come those that only throw a shadow into the picture. */
   seen = 0;
-  /** Metres from the eye to the first of those. */
+  /** Metres from the eye to the first that it sees, if the shape has a simpler one. */
   nearest = 0;
-  constructor(readonly first: Leaf) {}
+  /** How much of the index the simpler shape needs, see `farShape.ts`. */
+  readonly simple?: number;
+  constructor(readonly first: Leaf) {
+    this.simple = first.geometry.userData.simple;
+  }
   build(material: T.Material, root: T.Object3D, far: () => number, shadow: () => T.Material) {
     const { geometry, castShadow, receiveShadow, renderOrder } = this.first,
       mirrored = this.pieces.filter((p) => p.mirrored);
@@ -130,7 +136,7 @@ class Kind {
       mesh.onBeforeShadow = () => (mesh.count = this.view.count);
       mesh.onBeforeRender = () => (mesh.count = this.seen);
     }
-    const { simple } = geometry.userData as { simple?: number };
+    const { simple } = this;
     if (simple) drawPlainly(mesh, simple, () => this.nearest >= far());
     if (simple && castShadow) mesh.customDepthMaterial = shadow();
     if (!mirrored.length) return;
@@ -252,18 +258,25 @@ export class Copies {
   }
   /** Puts together what the camera sees, and what the light sees if it throws shadows. `eye` is where the camera is. */
   show(camera: T.Frustum, light?: T.Frustum, eye?: T.Vector3) {
-    for (const home of this.homes.values()) home.shown = shown(home.node);
+    let changed = false;
+    for (const home of this.homes.values()) {
+      const now = shown(home.node);
+      changed ||= now !== home.shown;
+      home.shown = now;
+    }
+    if (changed) for (const kind of this.kinds) kind.near = kind.pieces.filter((p) => p.home.shown);
     const { shadowOnly, share } = this;
     for (const kind of this.kinds) {
       const { view } = kind,
-        sun = view.mesh.castShadow ? light : undefined;
+        sun = view.mesh.castShadow ? light : undefined,
+        from = kind.simple ? eye : undefined;
       view.wanted.length = shadowOnly.length = 0;
       kind.nearest = Infinity;
-      for (const piece of kind.pieces) {
-        if (!piece.home.shown || this.single(piece)) continue;
+      for (const piece of kind.near) {
+        if (this.single(piece)) continue;
         if (camera.intersectsSphere(piece.bounds)) {
           view.wanted.push(piece);
-          if (eye) kind.nearest = Math.min(kind.nearest, Math.hypot(piece.places[12] - eye.x, piece.places[13] - eye.y, piece.places[14] - eye.z));
+          if (from) kind.nearest = Math.min(kind.nearest, Math.hypot(piece.places[12] - from.x, piece.places[13] - from.y, piece.places[14] - from.z));
         } else if (sun?.intersectsSphere(piece.bounds)) shadowOnly.push(piece);
       }
       if (view.mesh.castShadow) kind.seen = size(view.wanted, share);
@@ -273,11 +286,11 @@ export class Copies {
   }
   /** Puts together what is seen in the water, after `show` and before the mirror is drawn. */
   reflect(mirror: T.Frustum) {
-    for (const { pieces, mirror: row } of this.kinds) {
+    for (const { near, mirror: row } of this.kinds) {
       if (!row) continue;
       row.wanted.length = 0;
-      for (const p of pieces)
-        if (p.mirrored && p.home.shown && !p.alone && p.leaf.visible && mirror.intersectsSphere(p.bounds))
+      for (const p of near)
+        if (p.mirrored && !p.alone && p.leaf.visible && mirror.intersectsSphere(p.bounds))
           row.wanted.push(p);
       row.write(this.share);
     }

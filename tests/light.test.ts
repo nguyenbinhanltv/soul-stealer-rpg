@@ -69,7 +69,7 @@ describe('the light of the sky', () => {
     const light = new SeasonLight('spring', true),
       now = () => {
         light.update();
-        return light.uniforms.uSkyLight.value.map((colour) => colour.toArray());
+        return [...light.uniforms.uSkyLight.value];
       },
       spring = now(),
       { mist } = light;
@@ -79,13 +79,13 @@ describe('the light of the sky', () => {
     light.blend(1);
     const winter = new SeasonLight('winter', true);
     winter.update();
-    expect(now()).toEqual(winter.uniforms.uSkyLight.value.map((colour) => colour.toArray()));
+    expect(now()).toEqual([...winter.uniforms.uSkyLight.value]);
     light.turn('spring', null);
     light.blend(1);
     expect(now()).toEqual(spring);
     expect(light.mist).toBe(mist);
     light.power = 0.5;
-    expect(now()[0][0]).toBeCloseTo(spring[0][0] / 2, 6);
+    expect(now()[0]).toBeCloseTo(spring[0] / 2, 6);
   });
 });
 

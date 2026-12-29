@@ -129,8 +129,9 @@ export class SeasonLight {
   mist = 0;
   /** Share of the light that gets through, or more than all of it while lightning strikes. */
   power = 1;
-  readonly uniforms: { uSkyLight: IUniform<Vector3[]>; uFine: IUniform<number>; uFar: IUniform<Vector2> } = {
-    uSkyLight: { value: SHAPES.map(() => new Vector3()) },
+  readonly uniforms: { uSkyLight: IUniform<Float32Array>; uFine: IUniform<number>; uFar: IUniform<Vector2> } = {
+    /** The nine colours one after the other. Three would make such a row out of vectors again for every material. */
+    uSkyLight: { value: new Float32Array(SHAPES.length * 3) },
     /** 1 where there is time for the finest layer of every surface. */
     uFine: { value: 1 },
     /** Metres at which a simpler shape begins to take over, and at which it has. */
@@ -166,6 +167,11 @@ export class SeasonLight {
     this.mist = from.mist + (to.mist - from.mist) * t;
   }
   update() {
-    this.uniforms.uSkyLight.value.forEach((colour, i) => colour.copy(this.now[i]).multiplyScalar(this.power));
+    const { value } = this.uniforms.uSkyLight;
+    this.now.forEach(({ x, y, z }, i) => {
+      value[i * 3] = x * this.power;
+      value[i * 3 + 1] = y * this.power;
+      value[i * 3 + 2] = z * this.power;
+    });
   }
 }
