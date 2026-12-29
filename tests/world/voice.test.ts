@@ -1,5 +1,5 @@
-import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
+import lessons from '../../src/i18n/vi/lessons';
 import { blows, drills, errands, forms as schoolForms, master, narrow } from '../../src/world/arts';
 import { paths, reverse, roads } from '../../src/world/arts';
 import { current, familyName, freshHero, recipes } from '../../src/world/build';
@@ -36,14 +36,11 @@ test('nobody else is told to swing a sword', () => {
   expect(voice('fist')('Kiếm thêm 20 tro ở Hồn Kiếm')).toBe('Kiếm thêm 20 tro ở Hồn Kiếm');
 });
 test('the lessons in a borrowed set speak to the pupil who takes them', () => {
-  for (const file of ['scenes', 'depth', 'drill']) {
-    const lines = [...readFileSync('server/world/' + file + '.ts', 'utf8').matchAll(/'([^'\n]*)'/g)]
-      .map(([, line]) => line)
-      .filter((line) => sword.test(line));
-    expect(lines.length).toBeGreaterThan(0);
-    for (const calling of ['fist', 'seal'] as const)
-      expect(lines.map((line) => voice(calling)(line)).filter((line) => sword.test(line))).toEqual([]);
-  }
+  const said: Record<string, string> = lessons,
+    ofSword = Object.keys(said).filter((key) => !/_(sword|fist|seal)$/.test(key) && sword.test(said[key]));
+  expect(ofSword.length).toBeGreaterThan(30);
+  for (const calling of ['fist', 'seal'] as const)
+    expect(ofSword.filter((key) => sword.test(said[key + '_' + calling] ?? said[key]))).toEqual([]);
   expect(voice('fist')('Kẻ ra đòn đang ở gần nhất, kiếm không chia · Lùi về phía kẻ kia rồi phóng')).toBe(
     'Kẻ ra đòn đang ở gần nhất, đòn không chia · Lùi về phía kẻ kia rồi tung đòn',
   );

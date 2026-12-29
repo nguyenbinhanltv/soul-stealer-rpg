@@ -185,13 +185,13 @@ export const reachable = (a: Hero, aid: string, b: Hero, bid: string, now = Date
 export function contact(h: Hero, now: number) {
   const s = social(h)!;
   s.contact = s.contact.filter((t) => t > now - 60000);
-  requireRule(s.contact.length < 6, 'Đã gửi sáu lời mời trong phút này');
+  requireRule(s.contact.length < 6, 'dealings.sixInvites');
   s.contact.push(now);
 }
 export const cleanName = (raw: string) => raw.normalize('NFC').trim().replace(/ +/g, ' ');
 export function guildName(raw: string) {
   const name = cleanName(raw);
-  requireRule(/^[\p{L}0-9][\p{L}\p{M}0-9 ]{2,19}$/u.test(name), 'Tên bang cần 3–20 chữ hoặc số');
+  requireRule(/^[\p{L}0-9][\p{L}\p{M}0-9 ]{2,19}$/u.test(name), 'dealings.badGuildName');
   return name;
 }
 export const projects = ['Nhà đèn', 'Cột cờ', 'Bia lưu danh'];

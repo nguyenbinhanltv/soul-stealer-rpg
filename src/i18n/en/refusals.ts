@@ -205,6 +205,9 @@ export default area({
   chooseFamily: 'Choose a family of blades.',
   chooseFamily_fist: 'Choose a system of blows.',
   chooseFamily_seal: 'Choose a system of formations.',
+  chooseArms: 'Choose the arms to fight with.',
+  chooseArms_fist: 'Choose the arms to fight with.',
+  chooseArms_seal: 'Choose the arms to fight with.',
   strokeClosed: 'This stroke is not open yet.',
   pathShut: 'This way is not open yet.',
   onThisPath: 'You are on this way already.',
@@ -297,4 +300,18 @@ export default area({
   sideNotYet: 'This job cannot be finished yet.',
   noJob: 'There is no such job.',
   jobNotYet: 'There is work left, or you are not with whoever gave the job.',
+
+  // A match against others
+  arenasFull: 'Every ring is taken. Try again in a few minutes.',
+  resultPending: 'The result is being written down. Please wait.',
+  duelNeeds: 'Link your account and wait until your protection ends.',
+  ringNeeds: 'Link your account, stand in the ring, dismount and wait until your protection ends.',
+  duelParty: 'Members of one party cannot duel. Leave the party first.',
+  duelOther: 'You cannot fight this person.',
+  duelWaits: 'There is an invitation already, or you have to wait 10 seconds.',
+  placeInBreak: 'You can only give up your place between rounds, while somebody waits to take it.',
+  subTooLate: 'The match is not open, or the time to come in has passed.',
+  matchOther: 'You cannot enter this match.',
+  warNotYet: 'Wait for the appointed time and until both teams are complete.',
+  teamShort: 'The teams are not complete.',
 });

@@ -132,34 +132,34 @@ export const boundReason = (h: Hero, id: string) =>
 export function applyRelic(h: Hero, command: string): Saying {
   const b = book(h),
     [op, id] = command.split(':');
-  requireRule(b, 'Chưa mở áo và ngọc');
+  requireRule(b, 'refusals.relicsClosed');
   if (op === 'soul') {
     const lord = Number(id);
-    requireRule(/^[0-4]$/.test(id) && b.won.includes(lord), 'Chưa có hồn này');
-    requireRule(!b.taken.includes(lord), 'Đã hấp thụ hồn này');
+    requireRule(/^[0-4]$/.test(id) && b.won.includes(lord), 'refusals.noSoul');
+    requireRule(!b.taken.includes(lord), 'refusals.soulTaken');
     b.taken.push(lord);
     b.taken.sort();
     return say('receipts.soulTaken', { soul: soulSaid(lord), n: soulWorth });
   }
   const set = h.presets[h.active];
   if (op === 'off') {
-    requireRule((id === 'robe' || id === 'jade') && set[id], 'Chỗ này đang trống');
+    requireRule((id === 'robe' || id === 'jade') && set[id], 'refusals.placeEmpty');
     delete set[id];
     return say(id === 'robe' ? 'receipts.robeOff' : 'receipts.jadeOff');
   }
-  requireRule(id && isRelic(id), 'Không có món này');
+  requireRule(id && isRelic(id), 'refusals.noRelic');
   const { place } = relics[id];
   if (op === 'take') {
-    requireRule(firstSet.includes(id) && !b.own.includes(id), 'Không chọn được món này');
-    requireRule(picks(h) > 0, 'Chưa có lượt chọn');
+    requireRule(firstSet.includes(id) && !b.own.includes(id), 'refusals.notToChoose');
+    requireRule(picks(h) > 0, 'refusals.noChoice');
     b.own.push(id);
-  } else requireRule(op === 'wear' && owned(h).includes(id), 'Chưa có món này');
+  } else requireRule(op === 'wear' && owned(h).includes(id), 'refusals.relicMissing');
   Object.assign(set, { [place]: id });
   return say(op === 'take' ? 'receipts.relicTaken' : 'receipts.relicWorn', { relic: relicSaid(id) });
 }
 /** Souls are taken in anywhere out of a fight, which the region has asked already. Gear changes at the forge. */
 export function relicCommand(h: Hero, site: Site, command: string) {
-  requireRule(command.startsWith('soul:') || (site.area === 'shore' && distance(site, places.forge) <= 12), 'Trở về lò rèn');
+  requireRule(command.startsWith('soul:') || (site.area === 'shore' && distance(site, places.forge) <= 12), 'refusals.atForgeSoon');
   return applyRelic(h, command);
 }
 

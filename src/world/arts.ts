@@ -399,20 +399,20 @@ export function walkArt(h: Hero, p: Site, arg: string): Said {
   const taught = (a: Art) => at('dummy') || (a === 'ward' && at('forge'));
   const allow = (a: Art) => {
     const why = denied(h, a);
-    requireRule(!why, why ?? '');
+    requireRule(!why, why);
   };
   const exercise = /^(study|reverse):(body|breath|ward):(\d):([01])$/.exec(arg);
-  requireRule(level >= 4, 'Cần Nội Kình');
+  requireRule(level >= 4, needsRealm(4));
   if (exercise) {
     const [, kind, id, step, choice] = exercise,
       a = id as Art;
-    requireRule(taught(a), 'Đến ' + master(a).at + ' để thực hành');
+    requireRule(taught(a), a === 'ward' ? 'refusals.artPlaceForge' : 'refusals.artPlaceDummy');
     allow(a);
     const advanced = kind === 'reverse';
-    requireRule(b.lessons[a] === +step, 'Đã đổi bài luyện');
-    if (advanced) requireRule(level >= 8 && trained(b, a) && !b.alternate.includes(a), 'Chưa mở biến thể mới');
+    requireRule(b.lessons[a] === +step, 'refusals.lessonMoved');
+    if (advanced) requireRule(level >= 8 && trained(b, a) && !b.alternate.includes(a), 'refusals.artVariantClosed');
     const drill = advanced ? reverse[a] : drills[a][+step];
-    requireRule(drill, 'Đã hoàn tất bài học');
+    requireRule(drill, 'refusals.lessonsAll');
     if (drill[3] !== +choice) return say(`lessons.${a}${advanced ? 'Again' : step}` as PlainCode);
     if (!advanced) return learn(b, a);
     b.alternate.push(a);
@@ -423,55 +423,55 @@ export function walkArt(h: Hero, p: Site, arg: string): Said {
     const a = personal[1] as Art,
       step = +personal[2];
     allow(a);
-    requireRule(taught(a) && level >= 6 && trained(b, a) && drills[a][step], 'Cần Ngự Khí và đã học hết môn này');
+    requireRule(taught(a) && level >= 6 && trained(b, a) && drills[a][step], 'refusals.artNeedsAll');
     b.situations[a] = step;
     return say('receipts.artForm', { school: thing(`${a}School`) });
   }
   if (arg === 'aid' || arg === 'lead') {
-    requireRule(level >= 7 && at('dummy'), 'Thử lại ở Minh Tâm');
+    requireRule(level >= 7 && at('dummy'), 'refusals.laterRealm');
     if (b.mercy === undefined || awaited(b) === arg) return helped(b, arg);
-    requireRule(!b.parted || b.mercy === (arg === 'aid'), 'Người lái đò đang trên sông · Săn một chuyến rồi quay lại');
+    requireRule(!b.parted || b.mercy === (arg === 'aid'), 'refusals.ferrymanAway');
     return bySaid(ferryman(b));
   }
-  requireRule(at('forge'), 'Chọn tại lò rèn');
+  requireRule(at('forge'), 'refusals.chooseAtForge');
   const pledge = /^(vow|bind|bond):(slash|pierce|crush)$/.exec(arg);
   if (pledge) {
     const f = pledge[2] as Family;
     allow('breath');
     requireRule(
       trained(b, 'breath') && validBond(h, f) && h.presets[h.active].pair.includes(f),
-      'Cần Dưỡng Kiếm, bài cơ bản và 240 thông thạo của họ đang đeo',
+      'refusals.bondNeeds',
     );
     if (pledge[1] === 'vow') {
-      requireRule(!b.bonds.includes(f), 'Đã kết duyên');
+      requireRule(!b.bonds.includes(f), 'refusals.bonded');
       if (b.vow !== f) b.met = false;
       b.vow = f;
       return say('receipts.artVow');
     }
     if (pledge[1] === 'bind') {
-      requireRule(b.vow === f && b.met && !b.bonds.includes(f), 'Hãy dùng họ này trong một chuyến săn');
+      requireRule(b.vow === f && b.met && !b.bonds.includes(f), 'refusals.bondHunt');
       b.bonds.push(f);
       delete b.vow;
       b.met = false;
     }
-    requireRule(b.bonds.includes(f), 'Chưa kết duyên');
+    requireRule(b.bonds.includes(f), 'refusals.notBonded');
     k.bond = f;
     return say('receipts.artBond', { n: h.active + 1 });
   }
   const choose = /^set:(none|body|breath|ward):([01])$/.exec(arg);
-  requireRule(choose, 'Sở trường không hợp lệ');
+  requireRule(choose, 'refusals.artUnknown');
   const a = choose[1] as Loadout['art'],
     alternate = choose[2] === '1';
   if (a !== 'none') {
     const unmet = reason(h, a, k.bond);
-    requireRule(!unmet, unmet ?? '');
+    requireRule(!unmet, unmet);
     if (!proven(b, a)) {
-      requireRule(!alternate && tried(h) !== a, 'Dùng ' + titles[a] + ' một lần ngoài đường rồi về lưu');
+      requireRule(!alternate && tried(h) !== a, say('refusals.artTryFirst', { art: thing(a) }));
       prepareTrial(h, true);
       b.trial = { art: a, set: h.active };
       return say('receipts.artTried', { art: thing(a), n: h.active + 1 });
     }
-    if (alternate) requireRule(level >= 8 && b.alternate.includes(a), 'Chưa học biến thể');
+    if (alternate) requireRule(level >= 8 && b.alternate.includes(a), 'refusals.variantUnlearnt');
   }
   if (tried(h) || b.trial?.art === a) delete b.trial;
   k.art = a;
@@ -482,22 +482,22 @@ export type Ward = Point & { until: number; post: string };
 /** Metres around a mark in which it counts. */
 export const wardReach = 6;
 /** The view and the map both look north, so these are the far and the near end of the path on the screen. */
-const wardEnds = { north: { name: 'Đầu bắc', z: -4 }, south: { name: 'Đầu nam', z: 4 } };
+const wardEnds = { north: { name: 'lessons.northEnd', z: -4 }, south: { name: 'lessons.southEnd', z: 4 } } as const;
 /** The nearby actions at a post. Only the variant leaves the post, and then the player picks the end. */
-export function wardActions(h: Hero, post: string): [string, string][] {
+export function wardActions(h: Hero, post: string): [string, Saying][] {
   const kit = equippedArt(h);
   if (kit?.art !== 'ward') return [];
-  if (!kit.alternate) return [['ward:' + post, 'Đặt Trấn Lộ']];
-  return Object.entries(wardEnds).map(([end, { name }]) => ['ward:' + post + ':' + end, 'Trấn Lộ · ' + name]);
+  if (!kit.alternate) return [['ward:' + post, say('lessons.setWard')]];
+  return Object.entries(wardEnds).map(([end, { name }]) => ['ward:' + post + ':' + end, say('lessons.wardEnd', { end: say(name) })]);
 }
 export function placeWard(h: Hero, p: Site, id: string, t: number, hz: number, end?: string): Ward {
   const kit = equippedArt(h),
     all = marks(p.area);
-  requireRule(kit?.art === 'ward' && Object.hasOwn(all, id) && distance(all[id], p) <= wardReach, 'Cần Trấn Lộ và một cọc ở gần');
+  requireRule(kit?.art === 'ward' && Object.hasOwn(all, id) && distance(all[id], p) <= wardReach, 'refusals.wardPost');
   const point = all[id];
   requireRule(
     end === undefined || (kit.alternate && Object.hasOwn(wardEnds, end)),
-    'Cần biến thể Trấn Lộ để chọn đầu canh',
+    'refusals.wardVariant',
   );
   // A page from before the choice names no end and gets the one it always had.
   const side = (end ?? (point.z > 0 ? 'north' : 'south')) as keyof typeof wardEnds;

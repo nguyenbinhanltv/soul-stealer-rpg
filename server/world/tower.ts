@@ -1,7 +1,7 @@
 import type { Client } from 'pg';
 import type { Hero } from '../../src/world/build';
 import { eraseDays, requireRule } from '../../src/world/rules';
-import { brings, say, type Saying } from '../../src/world/say';
+import { type Saying, brings, say, textOf } from '../../src/world/say';
 import { ashFor, DAILY_ASH } from '../../src/tower/rewards';
 import { blankProfile, fitting, grow, join, listsOf, readProfile, sameProfile, withLists, type Sent, type TowerProfile } from '../../src/tower/profile';
 import { newest, readChoices, sameChoices, type Choices } from '../../src/tower/settings';
@@ -46,8 +46,8 @@ CREATE TABLE IF NOT EXISTS world_settings(
 /** How long an import can be taken back. */
 export const importDays = 30;
 const pictures = 20;
-const waiting = 'Tài khoản đang chờ xóa.';
-const taken = 'Lượt này đã được nhận.';
+const waiting = 'gate.eraseWaits';
+const taken = 'gate.runTaken';
 const ms = (at: string) => `floor(extract(epoch from ${at})*1000)::float8`;
 
 /** What the page and the board call this account. It leads nobody back to the one who signs in. */
@@ -66,6 +66,7 @@ export type TowerView = Kept & {
   today?: { paid: number; most: number };
   /** Why nothing can be written now. The page keeps everything until it can be. */
   held?: string;
+  said?: Saying[];
 };
 
 /** Version 0 is an account that nobody has written to. */
@@ -87,7 +88,7 @@ async function keep(db: Client, account: string, was: Kept, profile: TowerProfil
 }
 /** Whoever has just taken an account over writes nothing that would outlast giving it back, and nobody writes into one
  * that is about to be deleted. */
-const heldBack = (me: Holder) => (me.until ? settling : me.leaving ? waiting : '');
+const heldBack = (me: Holder) => (me.until ? settling : me.leaving ? waiting : undefined);
 function mayWrite(me: Holder) {
   const reason = heldBack(me);
   requireRule(!reason, reason);
@@ -113,7 +114,7 @@ export async function towerView(db: Client, me: Holder): Promise<TowerView> {
     choices: readChoices(own.choices),
     now: own.now,
     ...(me.fighter && { today: { paid: DAILY_ASH - (await leftToday(db, me.fighter)), most: DAILY_ASH } }),
-    ...(held && { held }),
+    ...(held && { held: textOf(say(held)), said: [say(held)] }),
   };
 }
 
@@ -166,7 +167,7 @@ export async function undoImport(db: Client, me: Holder, id: string, version: nu
      ORDER BY id=$2 AND undone IS NOT NULL DESC,at DESC,version DESC LIMIT 1`,
     [me.id, id],
   );
-  requireRule(last?.id === id, 'Chỉ hoàn tác được lần nhập gần nhất trong ' + importDays + ' ngày.');
+  requireRule(last?.id === id, say('gate.importUndo', { n: importDays }));
   // The answer to the first try was lost.
   if (last.undone) return { stale: false, kept: was };
   if (was.version !== version) return { stale: true, kept: was };
@@ -200,17 +201,17 @@ export async function saveChoices(db: Client, me: Holder, sent: unknown, clock: 
  * receipt from the board for any account, so the first one that comes with a run has it, and another gets nothing for it,
  * neither ash nor a record. Then the player of the board belongs to this account and to no other. */
 export async function checkReceipt(db: Client, me: Holder, run: Receipt | null): Promise<Receipt> {
-  requireRule(run, 'Phiếu này không đúng.');
-  requireRule(run.account === accountMark(me.id), 'Phiếu này thuộc tài khoản khác.');
+  requireRule(run, 'gate.runWrong');
+  requireRule(run.account === accountMark(me.id), 'gate.runOther');
   mayWrite(me);
   const {
     rows: [clock],
   } = await db.query<{ now: number }>(`SELECT ${ms('now()')} AS now`);
-  requireRule(clock.now - run.at < RECEIPT_LASTS, 'Phiếu này đã quá bảy ngày.');
+  requireRule(clock.now - run.at < RECEIPT_LASTS, 'gate.runOld');
   // The two servers have a clock each.
-  requireRule(run.at - clock.now < 5 * 60_000, 'Phiếu này không đúng.');
+  requireRule(run.at - clock.now < 5 * 60_000, 'gate.runWrong');
   // The board signs none for a trial of the day (store.ts there), but an older one may have.
-  requireRule(!isDailyRun(run.run), 'Thử thách ngày không có tro.');
+  requireRule(!isDailyRun(run.run), 'gate.runDaily');
   await db.query('INSERT INTO world_tower_run(run,account,at) VALUES ($1,$2,to_timestamp($3/1000.0)) ON CONFLICT DO NOTHING', [
     run.run,
     me.id,

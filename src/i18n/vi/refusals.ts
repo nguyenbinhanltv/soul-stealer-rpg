@@ -204,6 +204,9 @@ export default areaLike<typeof english>()({
   chooseFamily: 'Chọn một họ kiếm',
   chooseFamily_fist: 'Chọn một hệ quyền',
   chooseFamily_seal: 'Chọn một hệ trận',
+  chooseArms: 'Chọn họ kiếm',
+  chooseArms_fist: 'Chọn hệ quyền',
+  chooseArms_seal: 'Chọn hệ trận',
   strokeClosed: 'Chưa mở nét này',
   pathShut: 'Đường này chưa mở',
   onThisPath: 'Đang theo đường này',
@@ -296,4 +299,18 @@ export default areaLike<typeof english>()({
   sideNotYet: 'Chưa thể hoàn tất việc này',
   noJob: 'Việc không hợp lệ',
   jobNotYet: 'Chưa đủ công hoặc chưa gặp người giao',
+
+  // A match against others
+  arenasFull: 'Các sàn đấu đều đang có trận · Thử lại sau ít phút',
+  resultPending: 'Đang ghi kết quả, xin chờ',
+  duelNeeds: 'Cần tài khoản đã liên kết và hết bảo hộ',
+  ringNeeds: 'Cần tài khoản đã liên kết, ở trong bãi, xuống thú và hết bảo hộ',
+  duelParty: 'Cùng tổ không thể tỉ thí · Rời nhóm trước',
+  duelOther: 'Không thể giao đấu với người này',
+  duelWaits: 'Đã có lời mời hoặc cần chờ 10 giây',
+  placeInBreak: 'Chỉ nhường chỗ khi nghỉ giữa hiệp và có người chờ thay',
+  subTooLate: 'Trận chưa mở hoặc đã qua giờ thay người',
+  matchOther: 'Không thể vào trận này',
+  warNotYet: 'Chờ giờ hẹn và đủ cả hai đội',
+  teamShort: 'Chưa đủ đội hình',
 });

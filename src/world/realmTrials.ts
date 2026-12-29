@@ -99,13 +99,13 @@ export function answerTrial(book: RealmBook, command: string): Saying {
   const [, id, step, stage, choice] = /^lesson:(bamboo|rhythm|return):(\d):(\d):(\d)$/.exec(command) ?? [];
   const index = doors.findIndex((g) => g.id === id);
   const gate = doors[index];
-  requireRule(gate && index <= book.passed, 'Chưa mở bài này');
+  requireRule(gate && index <= book.passed, 'refusals.trialClosed');
   const trial = book.trials[gate.id];
   const exercise = drills[gate.id][Number(step)];
   const question = exercise?.[Number(stage)];
   requireRule(
     question && +step === trial.steps.length && +stage === trial.stage && +choice < question[1].length,
-    'Bài đã đổi, hãy xem lại',
+    'refusals.trialChanged',
   );
   if (+choice !== question[2]) {
     trial.wrong = true;

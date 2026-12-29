@@ -5,7 +5,7 @@ import { enterLandscape, leaveLandscape } from '../engine/landscape';
 import { accountTower, flags } from '../flags';
 import type { Say } from '../i18n';
 import { useT } from '../i18n/useT';
-import { askSession, readSession, type CodeSet, type Session, type Traveler } from '../net/account';
+import { answered, askSession, readSession, type CodeSet, type Session, type Traveler } from '../net/account';
 import type { Calling } from '../world/callings';
 import { xpText } from '../world/progression';
 import { greeting, voice } from '../world/voice';
@@ -125,7 +125,7 @@ export default function WorldEntry({
         if (controller.signal.aborted) return;
         setAccount(data);
         if (data.account) signed?.();
-        if (data.note) say(data.note);
+        if (data.note) say(answered(t, data.note, data.said));
       })
       .catch(() => {
         if (!controller.signal.aborted) say(t('world.closed'));
@@ -216,7 +216,7 @@ export default function WorldEntry({
     say('');
     try {
       const { ok, data } = await askSession({ action });
-      if (!ok) say(data.error || 'Đăng nhập không thành công');
+      if (!ok) say(answered(t, data.error, data.said) || 'Đăng nhập không thành công');
       else if (data.url) location.assign(data.url);
       else if (data.codes && data.set) show({ codes: data.codes, set: data.set, into: false });
       else {
@@ -240,7 +240,7 @@ export default function WorldEntry({
       if (!ok && status !== 409 && status !== 401) throw Error();
       show(undefined);
       if (ok && into) return join();
-      stayed(data.error ?? '');
+      stayed(answered(t, data.error, data.said) ?? '');
     } catch {
       leaveLandscape();
       say(t('account.unsaved'));
@@ -287,7 +287,7 @@ export default function WorldEntry({
         leaveLandscape();
         // Someone is signed in after all, or no longer. Ask again who it is before offering a button.
         if (status === 409 || (status === 401 && account.name)) read();
-        say(data.error || 'Không thể vào thế giới');
+        say(answered(t, data.error, data.said) || 'Không thể vào thế giới');
         setBusy(false);
         return;
       }

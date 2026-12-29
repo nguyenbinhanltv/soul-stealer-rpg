@@ -46,6 +46,8 @@ export const say = <K extends Code>(code: K, ...[params]: Needs<K>): Saying => (
 /** What the tables call by an id. */
 export type Thing = PlainCode extends infer K ? (K extends `things.${infer L}` ? L : never) : never;
 export const thing = (id: Thing): Saying => ({ code: `things.${id}` });
+/** A place, by the name that `marks` has for it. */
+export const spot = (area: string, mark: string): Saying => thing(`${area}-${mark}` as Thing);
 /** The same for what is numbered, such as the ranks of the way. */
 export const numbered = (kind: Series, n: number): Saying => thing(`${kind}${n}` as Thing);
 type Series =
@@ -96,7 +98,8 @@ export function detailOf(note: Said): Detail {
     whom = [...new Set(said.flatMap(people))];
   return { said: said.map(bare), ...(came && { came }), ...(went && { went }), ...(whom.length && { whom }) };
 }
-/** What goes to a page. */
+/** What is said on its way to a page. For one version the sentence goes with it, for a page from before the codes. */
+export const spoken = (said: Said) => ({ message: textOf(said), said: listed(said).map(bare) });
 export const bare = ({ code, params }: Saying): Saying => ({ code, ...(params && { params }) });
 const people = ({ params = {} }: Saying): string[] =>
   Object.values(params).flatMap((p) => (typeof p !== 'object' ? [] : 'code' in p ? people(p) : [p.id]));

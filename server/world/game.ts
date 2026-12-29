@@ -4,7 +4,7 @@ import { WebSocket } from 'ws';
 import { blocked } from '../../src/world/community';
 import { requireRule, resolveHero, RuleError, type Area, type Hero } from '../../src/world/build';
 import { boarding, marks, origin, distance } from '../../src/world/shore';
-import { mostKeys, type Reply, type Request } from '../../src/world/protocol';
+import { mostKeys, type Reply, type Request, type Spoken } from '../../src/world/protocol';
 import { firstLook, parseLook } from '../../src/world/pages';
 import { later, parseRoad, type Road } from '../../src/world/road';
 import { standing } from '../../src/world/voice';
@@ -18,6 +18,7 @@ import { seatsFor } from './lanternWars';
 import { Timing, clockMs } from './timing';
 import { lookEvery } from './accounts';
 import type { Account, Crossing, Positions, Receipt, WorldStore } from './store';
+import { type Said, say, spoken, spot } from '../../src/world/say';
 
 function send(ws: WebSocket, msg: Reply) {
   if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
@@ -95,15 +96,18 @@ class Client {
     return road;
   }
   /** A receipt was read from the database, which may not know the last change yet. */
-  renew({ hero, message }: Receipt) {
+  renew({ hero, message, said }: Receipt) {
     if (hero.journey && later(this.account.hero.journey?.road, hero.journey.road))
       hero.journey.road = this.account.hero.journey!.road;
     this.account.hero = hero;
-    this.account.receipt = message;
+    Object.assign(this.account, { receipt: message, said });
     this.max = resolveHero(hero).max;
   }
-  note(message: string, refused?: true) {
-    this.send({ op: 'notice', message, ...(refused && { refused }) });
+  note(said: Said, refused?: true) {
+    this.pass(spoken(said), refused);
+  }
+  pass({ message, said }: Spoken, refused?: true) {
+    this.send({ op: 'notice', message, ...(said && { said }), ...(refused && { refused }) });
   }
   welcome(resumed?: string) {
     if (resumed !== undefined) {
@@ -117,8 +121,8 @@ class Client {
     this.epoch = randomUUID();
     this.seq = 0;
     this.skipping = false;
-    const { hero, receipt } = this.account;
-    this.send({ op: 'welcome', epoch: this.epoch, me: this.id, hero, receipt, at: Date.now() });
+    const { hero, receipt, said } = this.account;
+    this.send({ op: 'welcome', epoch: this.epoch, me: this.id, hero, receipt, ...(said && { said }), at: Date.now() });
     this.nonce = Date.now();
     this.send({ op: 'ping', nonce: this.nonce });
   }
@@ -236,7 +240,7 @@ export class WorldGame {
     for (const c of this.players.values())
       if (c.where === place) {
         c.welcome();
-        c.note(place === 'arena' ? 'Đã kết nối lại với Võ Đài' : 'Đã kết nối lại với vùng');
+        c.note(say(place === 'arena' ? 'tidings.arenaBack' : 'tidings.regionBack'));
         seats.push(c.seat());
       }
     if (seats.length) port.send({ op: 'join', seats });
@@ -248,10 +252,10 @@ export class WorldGame {
     this.restarts[place] = (this.restarts[place] ?? 0) + 1;
     for (const c of this.players.values())
       if (c.where === place) {
-        if (c.arena && c.duel) c.note('Trận đã hủy · Không tính kết quả');
+        if (c.arena && c.duel) c.note(say('tidings.matchOff'));
         // Whatever match it held is gone, and the guild war of it has to end now.
         c.duel = false;
-        c.note(place === 'arena' ? 'Võ Đài đang khôi phục…' : 'Vùng đang khôi phục…');
+        c.note(say(place === 'arena' ? 'tidings.arenaRests' : 'tidings.regionRests'));
       }
     // Settle any uncertain ownership before constructing the replacement's roster.
     await Promise.allSettled([...this.trips]);
@@ -293,7 +297,7 @@ export class WorldGame {
     if (!c || c.account.hero.version > r.hero.version) return;
     c.renew(r);
     this.port(c.where)?.send({ op: 'update', id: c.id, hero: r.hero });
-    c.send({ op: 'hero', hero: r.hero, message: r.message });
+    c.send({ op: 'hero', hero: r.hero, message: r.message, ...(r.said && { said: r.said }) });
   }
   private receive(area: Place, m: RegionEvent) {
     const port = this.port(area);
@@ -375,7 +379,7 @@ export class WorldGame {
     }
     const c = this.players.get(m.id);
     if (!c || c.where !== area) return;
-    if (m.op === 'notice') c.note(m.message, m.refused);
+    if (m.op === 'notice') c.pass(m, m.refused);
     else if (m.op === 'arena') c.send({ op: 'arena', view: m.view });
     else if (m.op === 'home') this.move([c], this.exit(c), m.again);
     else if (m.owner === c.owner && m.request.epoch === c.epoch) {
@@ -386,7 +390,7 @@ export class WorldGame {
           read = /^hall:read(?::|$)(.*)$/su.exec(d.arg);
         if (read) {
           const look = parseLook(c.look, read[1]);
-          if (!look) return c.note('Trang sổ không hợp lệ', true);
+          if (!look) return c.note(say('gate.badPage'), true);
           c.look = look;
         }
         this.db
@@ -401,7 +405,7 @@ export class WorldGame {
             look: c.look,
             version: d.version,
           })
-          .then(({ rows, view, message }) => {
+          .then(({ rows, view, message, said }) => {
             for (const row of rows) this.apply(row);
             // A block that has been saved also ends the party when its owner reconnected meanwhile.
             if (d.arg.startsWith('hall:safe:block:')) this.parties.block(c.id, d.arg.slice(16));
@@ -409,7 +413,7 @@ export class WorldGame {
             if (rows.length && d.arg.startsWith('hall:market:trade:start:')) this.offer(c, d.arg.slice(24));
             if (c.epoch !== epoch) return;
             if (view) c.send({ op: 'hall', view });
-            if (!rows.length && message) c.note(message);
+            if (!rows.length && message) c.pass({ message, said });
           })
           .catch((e) => this.error(c, e));
         return;
@@ -450,7 +454,7 @@ export class WorldGame {
     const c = this.players.get(id);
     if (!c?.ws || c.moving || c.account.hero.journey?.friends?.muted.includes(from.id)) return;
     if (blocked(from.account.hero, from.id, c.account.hero, id)) return;
-    c.note(from.account.hero.name + ' mời trao đổi · Mở Đồng hành, Chợ bến');
+    c.note(say('tidings.dealAsked', { who: from.account.hero.name }));
     const { epoch } = c,
       live = this.atDock(),
       within = (radius: number) =>
@@ -477,7 +481,7 @@ export class WorldGame {
       .catch((e) => this.error(c, e));
   }
   private error(c: Client, e: unknown) {
-    if (e instanceof RuleError) c.note(e.message, true);
+    if (e instanceof RuleError) c.note(e.said, true);
     else this.fail(e);
   }
   /** `why` is read by the page. */
@@ -506,7 +510,7 @@ export class WorldGame {
   }
   /** The page of this one speaks another version than the server does with this fighter. */
   outdated(ws: WebSocket) {
-    send(ws, { op: 'blocked', message: 'Thế giới đã đổi phiên bản. Tải lại để tiếp tục.' });
+    send(ws, { op: 'blocked', ...spoken(say('gate.outdated')) });
     ws.close(4002);
   }
   /** `arena` asks for the arena instead of the world. Somebody new goes straight there and is in no region at all. */
@@ -518,15 +522,15 @@ export class WorldGame {
     if (this.quitting || this.paused || !this.port(where)) return ws.close(1012);
     const back = c && resume && (resume === c.epoch || (!c.seq && (resume === c.before || resume === c.intermediate)));
     if (c?.ws && !take && !back) {
-      send(ws, { op: 'blocked', message: 'Kiếm sĩ đang chơi ở tab khác.' });
+      send(ws, { op: 'blocked', ...spoken(say('gate.otherTab')) });
       ws.close(4001);
       return;
     }
     const fresh = !c;
     if (!c) {
-      const message = this.shut(where, account);
-      if (message) {
-        send(ws, { op: 'blocked', message });
+      const closed = this.shut(where, account);
+      if (closed) {
+        send(ws, { op: 'blocked', ...spoken(say(closed)) });
         ws.close(4002);
         return;
       }
@@ -666,7 +670,7 @@ export class WorldGame {
             if (++client.syncs > 3) return;
           }
           if (data.arg !== 'halt' && !reading && ++client.actions > 3) {
-            if (client.actions === 4) client.note('Thao tác quá nhanh. Đợi một giây rồi thử lại.', true);
+            if (client.actions === 4) client.note(say('gate.tooFast'), true);
             return;
           }
           try {
@@ -688,11 +692,11 @@ export class WorldGame {
   /** Why nobody more can come in there, if that is so. */
   private shut(where: Place, { id, hero }: Account) {
     if (where === 'arena') {
-      if (!admitted(hero)) return 'Liên kết tài khoản để vào Võ Đài.';
-      return this.full(where) ? 'Võ Đài đã đầy. Thử lại sau.' : '';
+      if (!admitted(hero)) return 'gate.arenaNeedsAccount';
+      return this.full(where) ? 'gate.arenaFull' : undefined;
     }
-    if (this.full(where)) return 'Vùng đã đầy. Thử lại sau.';
-    return this.spare(where, [id]) ? '' : 'Bến đang giữ chỗ cho trận giữ đèn. Thử lại sau ít phút.';
+    if (this.full(where)) return 'gate.regionFull';
+    return this.spare(where, [id]) ? undefined : 'gate.regionReserved';
   }
   private action(c: Client, d: Action, port: RegionPort) {
     const { arg } = d;
@@ -700,7 +704,7 @@ export class WorldGame {
     if (arg.startsWith('team:') || arg === 'travel') port.send({ op: 'action', id: c.id, request: { ...d, arg: 'halt' } });
     if (arg.startsWith('team:')) this.parties.action(c.id, arg.slice(5));
     else if (arg === 'travel') {
-      requireRule(!c.arena, 'Rời Võ Đài trước');
+      requireRule(!c.arena, 'refusals.leaveArena');
       this.move([c], this.travel(c, port));
     } else if (this.rooms && (arg === 'arena:enter' || arg === 'arena:leave')) {
       const going = arg === 'arena:enter';
@@ -721,7 +725,7 @@ export class WorldGame {
     trip
       .catch((e) => {
         if (!(e instanceof RuleError)) return this.fail(e);
-        if (!quiet) for (const c of party) c.note(e.message, true);
+        if (!quiet) for (const c of party) c.note(e.said, true);
       })
       .finally(() => this.trips.delete(trip));
   }
@@ -732,10 +736,10 @@ export class WorldGame {
       from = party[0].area,
       source = this.regions[from];
     if (!arena || !source) throw unavailable();
-    requireRule(party.every((c) => c.ws && !c.moving && !c.arena && c.area === from), 'Đang sang vùng khác');
-    requireRule(party.every((c) => admitted(c.account.hero)), 'Liên kết tài khoản để vào Võ Đài.');
-    requireRule(!this.full('arena', party.length), 'Võ Đài đã đầy. Thử lại sau.');
-    requireRule(party.every((c) => !this.entered.spent(c.id)), 'Ra vào Võ Đài quá nhiều lần. Đợi một phút rồi thử lại.');
+    requireRule(party.every((c) => c.ws && !c.moving && !c.arena && c.area === from), 'refusals.crossing');
+    requireRule(party.every((c) => admitted(c.account.hero)), 'gate.arenaNeedsAccount');
+    requireRule(!this.full('arena', party.length), 'gate.arenaFull');
+    requireRule(party.every((c) => !this.entered.spent(c.id)), 'gate.arenaTooOften');
     const ticket = randomUUID();
     this.reserved.arena += party.length;
     for (const c of party) c.moving = true;
@@ -758,7 +762,7 @@ export class WorldGame {
         c.duel = false;
         c.ally = '';
         c.welcome();
-        if (!pact) c.note('Đã vào Võ Đài');
+        if (!pact) c.note(say('tidings.arenaEntered'));
       }
     } finally {
       if (!left && pact) arena.send({ op: 'release', ticket, committed: false });
@@ -774,7 +778,7 @@ export class WorldGame {
     const { arena } = this,
       { area } = c;
     if (!arena || !this.regions[area]) throw unavailable();
-    requireRule(!c.moving, 'Đang sang vùng khác');
+    requireRule(!c.moving, 'refusals.crossing');
     const closed = this.shut(area, c.account);
     requireRule(!closed, closed);
     this.reserved[area]++;
@@ -783,7 +787,7 @@ export class WorldGame {
       await arena.ask({ op: 'depart', ids: [c.id] });
       c.arena = c.duel = false;
       c.welcome();
-      c.note('Đã rời Võ Đài');
+      c.note(say('tidings.arenaLeft'));
     } finally {
       this.reserved[area]--;
       c.moving = false;
@@ -800,14 +804,14 @@ export class WorldGame {
       dest = this.regions[to];
     if (!dest) throw unavailable();
     const ids = this.parties.ids(leader.id);
-    requireRule(ids[0] === leader.id, 'Trưởng nhóm sẽ đưa cả nhóm sang');
+    requireRule(ids[0] === leader.id, 'dealings.leaderTakes');
     const party = ids.map((id) => this.players.get(id)!);
     requireRule(
       party.every((c) => c.ws && !c.moving && c.where === from),
-      'Mọi thành viên cần đủ ba đèn và ở cạnh thuyền',
+      'refusals.boatNear',
     );
-    requireRule(!this.full(to, party.length), 'Không đủ chỗ cho nhóm');
-    requireRule(this.spare(to, ids), 'Bến đang giữ chỗ cho trận giữ đèn. Thử lại sau ít phút.');
+    requireRule(!this.full(to, party.length), 'refusals.noRoom');
+    requireRule(this.spare(to, ids), 'gate.regionReserved');
     const ticket = randomUUID(),
       expires = Date.now() + 15000;
     this.reserved[to] += party.length;
@@ -840,7 +844,7 @@ export class WorldGame {
         c.account = { ...accounts.find((a) => a.id === c.id)!, device, expires, session };
         c.goal = to === 'lake' ? 'shrine' : 'boss';
         c.welcome();
-        c.note('Đã sang ' + marks(to).dock.label);
+        c.note(say('tidings.arrived', { place: spot(to, 'dock') }));
       }
       this.regions[to]?.send({ op: 'join', ticket, seats: party.map((c) => c.seat()) });
       this.parties.update();

@@ -440,7 +440,7 @@ export class Books {
     if (now >= this.due) void this.look(now);
     requireRule(
       this.coins && !this.coins.difference && now - this.coins.at < 10 * minute,
-      'Sổ đồng đang đối soát · Ngừng lệnh mới',
+      'dealings.booksChecked',
     );
   }
   /** Takes up the last daily look, which another process may have had. One in balance counts for a day. */

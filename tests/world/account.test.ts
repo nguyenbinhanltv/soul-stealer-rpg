@@ -75,7 +75,7 @@ it.skipIf(!url)('answers as before while the feature is closed, and only writes 
       const back = await b.prove('signin', 'river');
       const { callings } = back;
       expect(back).toEqual({ status: 200, name: null, invite: true, callings, arena: true, v: VERSION, provider: 'Làng Trúc', pending: {} });
-      expect(await b.post({ action: 'confirm' })).toEqual({ status: 403, error: 'Mã mời không đúng' });
+      expect(await b.post({ action: 'confirm' })).toEqual({ status: 403, error: 'Mã mời không đúng', said: [{ code: 'gate.wrongInvite' }] });
       expect(await b.post({ action: 'confirm', ...fighter })).toEqual({ status: 200, ok: true, v: VERSION });
       const home = await b.read();
       expect(Object.keys(home).sort()).toEqual(['arena', 'callings', 'invite', 'linked', 'name', 'provider', 'status', 'v']);
@@ -113,7 +113,7 @@ it.skipIf(!url)('lets somebody in without an invitation, and asks for it with th
     expect(await phone.signIn('river')).toMatchObject({ ok: true });
     expect(await count(pg, 'world_account')).toBe(1);
 
-    expect(await b.post({ name: 'Miên' })).toEqual({ status: 403, error: 'Mã mời không đúng' });
+    expect(await b.post({ name: 'Miên' })).toEqual({ status: 403, error: 'Mã mời không đúng', said: [{ code: 'gate.wrongInvite' }] });
     expect((await b.post({ name: '!', invite: 'lantern' })).status).toBe(400);
     expect((await b.post({ ...fighter, calling: 'nobody' })).status).toBe(400);
     expect(await count(pg, 'world_character')).toBe(0);

@@ -184,7 +184,7 @@ export function isNext(h: Hero, at: Pick<Ticket, 'kind' | 'step' | 'hard'>, now:
 }
 /** Gives up the stages won so far, so that the dungeon starts again on either difficulty. What was paid stays paid. */
 export function dropTicket(h: Hero, kind: Dungeon, now: number) {
-  requireRule(!allowed(h, kind) && ticketFor(h, kind, now), 'Không còn điểm lưu');
+  requireRule(!allowed(h, kind) && ticketFor(h, kind, now), 'refusals.noCheckpoint');
   delete h.journey!.runs!.tickets[kind];
   return say('receipts.ticketDropped', { dungeon: thing(kind) });
 }

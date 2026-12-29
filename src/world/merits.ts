@@ -2,7 +2,7 @@ import { families, familyName, type Family, type Hero, type Preset, type Reward 
 import type { Site } from './journey';
 import type { Loadout } from './arts';
 import { putAway, type Ref, type Slot } from './workshop';
-import { profile, xpText } from './progression';
+import { profile } from './progression';
 import { distance, places } from './shore';
 import { requireRule } from './rules';
 import { joined, numbered, say, thing, type Saying } from './say';
@@ -200,9 +200,9 @@ function dareLoot(b: Merits, d: NonNullable<Merits['dare']>, r: Reward): Saying 
 
 export function meritCommand(h: Hero, site: Site, arg: string, now: number): Saying {
   const b = merits(h);
-  requireRule(b, 'Chưa mở sổ dấu');
-  const forge = () => requireRule(site.area === 'shore' && distance(site, places.forge) <= 12, 'Trở lại lò rèn ở Bến Đèn');
-  const need = (xp: number) => requireRule(h.xp >= xp, 'Cần ' + xpText(xp) + ' tu vi');
+  requireRule(b, 'refusals.meritsClosed');
+  const forge = () => requireRule(site.area === 'shore' && distance(site, places.forge) <= 12, 'refusals.atForge');
+  const need = (xp: number) => requireRule(h.xp >= xp, say('refusals.needXp', { xp }));
 
   const focus = /^focus:(slash|pierce|crush|off)$/.exec(arg);
   if (focus) {
@@ -216,7 +216,7 @@ export function meritCommand(h: Hero, site: Site, arg: string, now: number): Say
     forge();
     const mine = snapshot(h);
     if (arg === 'spare:swap') {
-      requireRule(b.spare, 'Chưa lưu phương án dự phòng');
+      requireRule(b.spare, 'refusals.noSpare');
       wear(h, b.spare);
     }
     b.spare = mine;
@@ -230,8 +230,8 @@ export function meritCommand(h: Hero, site: Site, arg: string, now: number): Say
       return say('receipts.dareOff');
     }
     const kind = +dare[1];
-    requireRule((kind === 0) === !!dare[2], 'Chọn một họ kiếm');
-    requireRule(kind !== 1 || h.quests.includes('lake'), 'Gióng chuông ở Miếu cổ để gọi Thạch Vệ');
+    requireRule((kind === 0) === !!dare[2], 'refusals.chooseFamily');
+    requireRule(kind !== 1 || h.quests.includes('lake'), 'refusals.bellForWarden');
     b.dare = { kind, count: 0, ...(dare[2] ? { family: dare[2] as Family } : {}) };
     return say('receipts.dareOn', { dare: numbered('dare', kind) });
   }
@@ -239,7 +239,7 @@ export function meritCommand(h: Hero, site: Site, arg: string, now: number): Say
   if (style) {
     const [, kind, id] = style;
     const ok = kind === 'crest' ? families.includes(id as Family) && crestOpen(h, id as Family) : strokeOpen(h, Number(id));
-    requireRule(ok, 'Chưa mở nét này');
+    requireRule(ok, 'refusals.strokeClosed');
     h.style = kind + '-' + id;
     return kind === 'crest'
       ? say('receipts.crestOn', { family: thing(id as Family) })
@@ -249,19 +249,19 @@ export function meritCommand(h: Hero, site: Site, arg: string, now: number): Say
   if (pick) {
     const path = pick[1] as Path,
       state = goalState(h)!;
-    requireRule(pathOpen(h, path), 'Đường này chưa mở');
+    requireRule(pathOpen(h, path), 'refusals.pathShut');
     if (state.current) {
-      requireRule(!state.ready && state.current.path !== path, 'Đang theo đường này');
+      requireRule(!state.ready && state.current.path !== path, 'refusals.onThisPath');
       Object.assign(state.current, { path, from: tally(h, path) });
     } else {
-      requireRule(state.open, state.at ? 'Cần ' + xpText(state.at) + ' tu vi' : 'Đã trọn sáu mục tiêu');
+      requireRule(state.open, state.at ? say('refusals.needXp', { xp: state.at }) : 'refusals.goalsAll');
       b.goals.push({ path, from: tally(h, path) });
     }
     return say('receipts.goal', { n: b.goals.length, path: thing(path) });
   }
   if (arg === 'claim') {
     const state = goalState(h)!;
-    requireRule(state.current && state.ready, 'Chưa đủ công cho mục tiêu này');
+    requireRule(state.current && state.ready, 'refusals.goalNotYet');
     state.current.done = now;
     const n = goalsDone(b),
       stroke = strokes.findIndex((s) => s[2] === 'goal' && s[3] === n),
@@ -273,11 +273,11 @@ export function meritCommand(h: Hero, site: Site, arg: string, now: number): Say
     const mark = +write[1],
       verse = +write[2],
       last = marksOf(h);
-    requireRule(mark >= 1 && mark <= last, last ? 'Chưa tới dấu này' : 'Dấu ghi công mở sau Quy Chân');
-    requireRule(!b.pages.some((p) => p.mark === mark), 'Dấu này đã có trang');
-    requireRule(verse < openVerses(b), 'Chưa mở lời đề này');
+    requireRule(mark >= 1 && mark <= last, last ? 'refusals.markNotYet' : 'refusals.marksLater');
+    requireRule(!b.pages.some((p) => p.mark === mark), 'refusals.markWritten');
+    requireRule(verse < openVerses(b), 'refusals.verseClosed');
     const lowest = lowestPage(b);
-    requireRule(mark > lowest, 'Sổ đã đủ trang mới hơn');
+    requireRule(mark > lowest, 'refusals.bookFull');
     b.pages = b.pages.filter((p) => p.mark !== lowest);
     b.pages.push({ ...snapshot(h), mark, verse, at: now });
     b.pages.sort((x, y) => y.mark - x.mark);
@@ -287,10 +287,10 @@ export function meritCommand(h: Hero, site: Site, arg: string, now: number): Say
   if (note) {
     const verse = +note[1],
       state = trialState(h);
-    requireRule(state, h.xp < trial.from ? 'Cần ' + xpText(trial.from) + ' tu vi' : 'Chặng này đã có trang');
-    requireRule(state.fresh, 'Bộ này đã có ở hai trang trước · Hãy thử bộ khác');
-    requireRule(state.ready, 'Săn thêm ' + (trial.kills - state.done) + ' quái với bộ này');
-    requireRule(verse < openVerses(b), 'Chưa mở lời đề này');
+    requireRule(state, h.xp < trial.from ? say('refusals.needXp', { xp: trial.from }) : 'refusals.stretchWritten');
+    requireRule(state.fresh, 'refusals.setSeen');
+    requireRule(state.ready, say('refusals.huntMore', { n: trial.kills - state.done }));
+    requireRule(verse < openVerses(b), 'refusals.verseClosed');
     b.trials = [{ ...snapshot(h), mark: state.step, verse, at: now }, ...(b.trials ?? [])].slice(0, pageLimit);
     delete b.tried;
     return say('receipts.stretchWritten', { n: state.step });
@@ -299,9 +299,9 @@ export function meritCommand(h: Hero, site: Site, arg: string, now: number): Say
   if (use) {
     forge();
     const leaf = (use[1] ? (b.trials ?? []) : b.pages).find((p) => p.mark === +use[2]);
-    requireRule(leaf, 'Không còn trang này');
+    requireRule(leaf, 'refusals.noPage');
     wear(h, leaf);
     return say(use[1] ? 'receipts.stretchWorn' : 'receipts.pageWorn', { n: leaf.mark });
   }
-  requireRule(false, 'Thao tác không hợp lệ');
+  requireRule(false, 'refusals.unknown');
 }

@@ -364,7 +364,7 @@ it('marks a refusal of the world, and only that', () => {
     return events.pop();
   };
   expect(act('lantern', 1)).toMatchObject({ op: 'notice', refused: true });
-  expect(act('train', 2)).toEqual({ op: 'notice', id: 'a', message: expect.stringContaining('Tập 30 giây') });
+  expect(act('train', 2)).toEqual({ op: 'notice', id: 'a', message: expect.stringContaining('Tập 30 giây'), said: [{ code: 'lessons.drillStarts' }] });
 });
 
 const css = readFileSync(new URL('../../src/styles/world.css', import.meta.url), 'utf8');

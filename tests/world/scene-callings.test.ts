@@ -13,7 +13,7 @@ import { Region, type RegionEvent } from '../../server/world/region';
 import { sceneFor, type Scene } from '../../server/world/scenes';
 import { initial } from '../../server/world/store';
 import type { Mob } from '../../src/world/zone';
-import { type Word } from '../../src/world/say';
+import { type Word, textOf } from '../../src/world/say';
 import { spoken } from './spoken';
 
 type Keys = { x?: number; z?: number; keys?: number };
@@ -157,7 +157,7 @@ function play(s: Scene, how: How, seconds = 90) {
     s.p.input = { ...neutral(), ...how(s) };
     s.p.lastInput = s.z.t;
     solved = s.advance();
-    told.push(...s.told.splice(0));
+    told.push(...s.told.splice(0).map(textOf));
     s.z.events.length = 0;
   }
   return { solved, told };

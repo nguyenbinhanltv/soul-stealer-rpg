@@ -5,13 +5,14 @@ import { spokenTo } from '../../src/world/journey';
 import { known } from '../../src/world/protocol';
 import { accountName, readCode, same, settling, summary, taken, type Holder } from './accounts';
 import type { Purpose, SignIn } from './identity';
-import { RuleError } from '../../src/world/rules';
+import { refusal, RuleError } from '../../src/world/rules';
 import type { WorldGame } from './game';
 import { guestDays, type WorldStore } from './store';
 import { percentile } from './host';
 import { address as addressOf, Budget, Slots } from './limits';
 import { Reader } from '../receipt';
 import { answerTower, longestOrder } from './towerRoute';
+import { type PlainCode, say, textOf } from '../../src/world/say';
 
 /** The body of an order, or null if it is longer than `most` bytes. */
 async function bodyOf(req: IncomingMessage, most: number) {
@@ -118,7 +119,7 @@ export function answer({
     // the Tower.
     const tower = store.tower && req.url === '/world/tower';
     const asking = store.accounts && !ending() && (tower || (req.method === 'GET' && req.url === '/world/session'));
-    if (!ready && !asking) return reply({ error: 'Đang lưu thế giới, xin chờ.' }, 503);
+    if (!ready && !asking) return reply(refusal('gate.saving'), 503);
     const setCookie = (token: string) =>
       res.setHeader(
         'Set-Cookie',
@@ -129,9 +130,9 @@ export function answer({
           '; Path=/world; HttpOnly; SameSite=Strict' +
           (origin.startsWith('https:') ? '; Secure' : ''),
       );
-    const wrong = (error: string) => {
+    const wrong = (why: PlainCode) => {
       guesses.take('');
-      return reply({ error }, 403);
+      return reply(refusal(why), 403);
     };
     const loginKey = req.headers.cookie?.match(/(?:^|; *)hk_login=([a-f0-9]{64})(?:;|$)/)?.[1] ?? '';
     const setLogin = (key: string) =>
@@ -145,15 +146,15 @@ export function answer({
           (origin.startsWith('https:') ? '; Secure' : ''),
       );
     /** Sends them to the provider. They come back with a proof that belongs to this session and this purpose. */
-    const send = async (session: string, purpose: Purpose, error: string) => {
-      if (!signIn.label) return reply({ error }, 503);
+    const send = async (session: string, purpose: Purpose, otherwise: PlainCode) => {
+      if (!signIn.label) return reply(refusal(otherwise), 503);
       signIn.discard(loginKey);
       try {
         const start = await signIn.begin(session, addressOf(req, header), purpose);
         setLogin(start.key);
         return reply({ url: start.url });
       } catch {
-        return reply({ error }, 503);
+        return reply(refusal(otherwise), 503);
       }
     };
     try {
@@ -188,27 +189,27 @@ export function answer({
         if ((a && a.renewed) || me?.renewed) setCookie(token);
         const moved = store.accounts && token && !a ? await reads.run(() => store.moved(token)) : undefined;
         const proof = signIn.proof(loginKey, token);
-        let pending, note;
+        let pending, note: PlainCode | undefined;
         if (proof?.purpose === 'erase') {
           const target = await store.owner(proof.who);
           if (a && !a.leaving && target?.id === a.id) pending = { erase: true, current: summary(a.hero, a.place) };
           else if (!a && me && !me.leaving && same(me, proof.who)) pending = { erase: true };
           else {
             signIn.discard(loginKey);
-            if (a ? !a.leaving : me && !me.leaving) note = 'Bạn vừa chọn tài khoản khác. Chưa xóa gì.';
+            if (a ? !a.leaving : me && !me.leaving) note = 'gate.otherAccountErase';
           }
         } else if (proof?.purpose === 'codes') {
           if (me && same(me, proof.who)) pending = { codes: true };
           else {
             signIn.discard(loginKey);
-            if (me) note = 'Bạn vừa chọn tài khoản khác. Mã cũ vẫn giữ nguyên.';
+            if (me) note = 'gate.otherAccountCodes';
           }
         } else if (proof?.purpose === 'recover') {
           const target = await store.opens(proof.who);
           if (!a && !target.id && !target.undo) pending = { recover: true };
           else {
             signIn.discard(loginKey);
-            if (!a) note = target.undo ? 'Tài khoản này không cần mã. Hãy chọn Đăng nhập để lấy lại.' : taken;
+            if (!a) note = target.undo ? 'gate.noCodeNeeded' : taken;
           }
         } else if (proof) {
           const target = await store.opens(proof.who);
@@ -236,7 +237,7 @@ export function answer({
           provider: signIn.label,
           pending,
           moved,
-          note,
+          ...(note && { note: textOf(say(note)), said: [say(note)] }),
           leaving: (a && a.leaving) || undefined,
           linked: a ? a.hero.linked : undefined,
           account: own(me),
@@ -258,10 +259,10 @@ export function answer({
       const again = typeof attempt === 'string' && /^[a-f0-9-]{36}$/.test(attempt) ? attempt : undefined;
       const current = cookie(req);
       if (action === 'signin' || action === 'link') {
-        if (!signIn.label) return reply({ error: 'Chưa cấu hình đăng nhập.' }, 503);
+        if (!signIn.label) return reply(refusal('gate.signInMissing'), 503);
         const active = current && (await reads.run(() => store.lookup(current)));
         if (action === 'link' ? !active || active.device || active.leaving : !!active || (await holding(current)))
-          return reply({ error: 'Phiên vừa thay đổi. Hãy tải lại.' }, 409);
+          return reply(refusal('gate.sessionChanged'), 409);
         signIn.discard(loginKey);
         try {
           if (!active && current) setCookie('');
@@ -269,7 +270,7 @@ export function answer({
           setLogin(start.key);
           return reply({ url: start.url });
         } catch {
-          return reply({ error: 'Tạm thời không đăng nhập được. Kiếm sĩ khách vẫn dùng được.' }, 503);
+          return reply(refusal('gate.signInDown'), 503);
         }
       }
       if (action === 'discard') {
@@ -280,7 +281,7 @@ export function answer({
       if (action === 'confirm') {
         const proof = signIn.proof(loginKey, current);
         if (!proof || proof.purpose !== 'play' || proof.expected === undefined)
-          return reply({ error: 'Xác nhận đã hết hạn. Đăng nhập lại.' }, 409);
+          return reply(refusal('gate.confirmOver'), 409);
         const label = accountName(req.headers['user-agent']);
         const creating = !proof.expected && !current;
         // Only a fighter takes an invitation, and whoever gives no name wants none yet.
@@ -293,10 +294,10 @@ export function answer({
           return reply({ ok: true, leaving: data.leaving, account: own(data.account) });
         }
         if (creating && guesses.spent('')) return reply({}, 429);
-        if (creating && invited && invite !== invited) return wrong('Mã mời không đúng');
+        if (creating && invited && invite !== invited) return wrong('gate.wrongInvite');
         if (creating && (typeof name !== 'string' || !/^([\p{L}\p{M}0-9 _-]){2,18}$/u.test(name.trim())))
-          return reply({ error: 'Tên cần 2–18 chữ hoặc số' }, 400);
-        if (creating && calling !== undefined && !store.callings.includes(calling)) return reply({ error: 'Lớp này chưa mở' }, 400);
+          return reply(refusal('gate.badName'), 400);
+        if (creating && calling !== undefined && !store.callings.includes(calling)) return reply(refusal('refusals.classClosed'), 400);
         signIn.discard(loginKey);
         const data = await store.login(
           { who: proof.who, current, expected: proof.expected, undo: proof.undo, label },
@@ -311,39 +312,39 @@ export function answer({
       }
       if (action === 'codes' && store.accounts) {
         const me = await holding(current);
-        if (!me) return reply({ error: 'Phiên đã hết hạn. Hãy tải lại trang.' }, 401);
-        if (me.until) return reply({ error: settling }, 409);
+        if (!me) return reply(refusal('gate.sessionOver'), 401);
+        if (me.until) return reply(refusal(settling), 409);
         const proof = signIn.proof(loginKey, current),
           proven = proof?.purpose === 'codes' && same(me, proof.who);
         // Whoever reads these can take the account over, so an open game alone does not show them.
-        if (!me.recent && !proven) return await send(current, 'codes', 'Tạm thời không đăng nhập được nên chưa tạo được mã.');
+        if (!me.recent && !proven) return await send(current, 'codes', 'gate.signInDownCodes');
         if (proven) {
           signIn.discard(loginKey);
           setLogin('');
         }
         const made = await store.codes(current);
-        return made ? reply(made) : reply({ error: 'Phiên đã hết hạn. Hãy tải lại trang.' }, 401);
+        return made ? reply(made) : reply(refusal('gate.sessionOver'), 401);
       }
       if (action === 'saved' && store.accounts) {
         const known = current && typeof set === 'string' && /^[a-f0-9-]{36}$/.test(set) && (await store.saved(current, set));
-        return known ? reply({ ok: true }) : reply({ error: 'Phiên đã hết hạn. Hãy tải lại trang.' }, 401);
+        return known ? reply({ ok: true }) : reply(refusal('gate.sessionOver'), 401);
       }
       if (action === 'void' && store.accounts) {
         const known = current && (await store.void(current));
-        return known ? reply({ ok: true }) : reply({ error: 'Phiên đã hết hạn. Hãy tải lại trang.' }, 401);
+        return known ? reply({ ok: true }) : reply(refusal('gate.sessionOver'), 401);
       }
       if (action === 'recover' && store.accounts) {
         if (current && (await reads.run(() => store.lookup(current))))
-          return reply({ error: 'Đã có nhân vật trên thiết bị này.' }, 409);
-        if (code === undefined) return await send(current, 'recover', 'Tạm thời không đăng nhập được. Mã vẫn dùng được sau.');
+          return reply(refusal('gate.hasFighterHere'), 409);
+        if (code === undefined) return await send(current, 'recover', 'gate.signInDownRecover');
         const proof = signIn.proof(loginKey, current);
-        if (proof?.purpose !== 'recover') return reply({ error: 'Xác nhận đã hết hạn. Đăng nhập lại.' }, 409);
+        if (proof?.purpose !== 'recover') return reply(refusal('gate.confirmOver'), 409);
         if (guesses.spent('')) return reply({}, 429);
         const value = readCode(code),
           label = accountName(req.headers['user-agent']);
         const data = value && (await store.recover({ who: proof.who, code: value, label, current }));
         // The same words for a used code, an old one and one that never was.
-        if (!data) return wrong('Mã đã dùng, đã thay hoặc không đúng.');
+        if (!data) return wrong('gate.codeUsed');
         signIn.discard(loginKey);
         if (data.fighter) game.revoke(data.fighter, undefined, 'Account moved');
         setCookie(data.token);
@@ -359,10 +360,10 @@ export function answer({
         }
         if (me && action === 'erase') {
           if (me.leaving) return reply({ leaving: me.leaving });
-          if (me.until) return reply({ error: settling }, 409);
+          if (me.until) return reply(refusal(settling), 409);
           const proof = signIn.proof(loginKey, current);
           if (proof?.purpose !== 'erase' || !same(me, proof.who))
-            return await send(current, 'erase', 'Tạm thời không đăng nhập được nên chưa xóa được.');
+            return await send(current, 'erase', 'gate.signInDownErase');
           // Without a fighter and without the Tower there is nothing to wait for. Signing in again brings it all back.
           const at = await store.closeAccount(current);
           signIn.discard(loginKey);
@@ -371,7 +372,7 @@ export function answer({
           setCookie('');
           return reply({ out: true });
         }
-        if (!a) return reply({ error: 'Phiên đã hết hạn. Hãy tải lại trang.' }, 401);
+        if (!a) return reply(refusal('gate.sessionOver'), 401);
         if (action === 'keep') {
           await store.keep(a.id);
           return reply({ name: a.hero.name });
@@ -383,7 +384,7 @@ export function answer({
             owner = proof?.purpose === 'erase' ? await store.owner(proof.who) : undefined;
           if (owner?.id !== a.id) {
             await store.erase(a.id, true);
-            return await send(current, 'erase', 'Tạm thời không đăng nhập được nên chưa xóa được.');
+            return await send(current, 'erase', 'gate.signInDownErase');
           }
         }
         const at = await store.erase(a.id);
@@ -394,22 +395,22 @@ export function answer({
       }
       if (action === 'revoke' && current && typeof device === 'string' && device) {
         const removed = await store.endDevice(current, device);
-        if (!removed) return reply({ error: 'Thiết bị không còn phiên.' }, 409);
+        if (!removed) return reply(refusal('gate.deviceGone'), 409);
         game.revoke(removed.id, removed.device);
         if (removed.current) setCookie('');
         return reply({ ok: true, out: removed.current });
       }
       if (action === 'issue' || action === 'cancel') {
         const data = current && (await store.recovery(current, action === 'issue'));
-        return data ? reply(data) : reply({ error: 'Phiên đã hết hạn' }, 401);
+        return data ? reply(data) : reply(refusal('gate.sessionEnded'), 401);
       }
       if (action === 'logout' || action === 'continue') {
         const logout = action === 'logout';
-        if (!logout && current && (await leaving(current))) return reply({ error: 'Kiếm sĩ đang chờ xóa.' }, 409);
+        if (!logout && current && (await leaving(current))) return reply(refusal('gate.leaving'), 409);
         const data = current && (await store.session(current, logout));
         if (!data)
           return reply(
-            { error: logout ? 'Hãy lưu mã khôi phục trước khi đăng xuất.' : 'Phiên đã hết hạn. Hãy tải lại trang.' },
+            refusal(logout ? 'gate.keepCodeFirst' : 'gate.sessionOver'),
             401,
           );
         if (logout) game.revoke(data.id, data.device);
@@ -421,22 +422,22 @@ export function answer({
       // The answer to the first try can be lost. An account keeps its session, so the second one finds the fighter made.
       if (here && me && action === undefined && typeof name === 'string' && here.hero.name === name.trim())
         return reply({ name: here.hero.name, v: spokenTo(here.hero), leaving: here.leaving ?? undefined });
-      if (here) return reply({ error: 'Đã có nhân vật trên thiết bị này.' }, 409);
+      if (here) return reply(refusal('gate.hasFighterHere'), 409);
       if (guesses.spent('')) return reply({}, 429);
       if (action === 'restore') {
-        if (me) return reply({ error: 'Đăng xuất trước khi dùng mã của khách.' }, 409);
+        if (me) return reply(refusal('gate.signOutFirst'), 409);
         const value = typeof code === 'string' ? code.replace(/[\s-]/g, '').toLowerCase() : '';
         const data = /^[a-f0-9]{32}$/.test(value) && (await store.redeem(value, again));
-        if (!data) return wrong('Mã đã dùng, hết hạn hoặc không đúng.');
+        if (!data) return wrong('gate.guestCodeUsed');
         game.revoke(data.id);
         setCookie(data.token);
         return reply({ name: data.name, v: await tongue(data.token), leaving: data.leaving });
       }
       if (action !== undefined) return reply({}, 400);
-      if (invited && invite !== invited) return wrong('Mã mời không đúng');
+      if (invited && invite !== invited) return wrong('gate.wrongInvite');
       if (typeof name !== 'string' || !/^([\p{L}\p{M}0-9 _-]){2,18}$/u.test(name.trim()))
-        return reply({ error: 'Tên cần 2–18 chữ hoặc số' }, 400);
-      if (calling !== undefined && !store.callings.includes(calling)) return reply({ error: 'Lớp này chưa mở' }, 400);
+        return reply(refusal('gate.badName'), 400);
+      if (calling !== undefined && !store.callings.includes(calling)) return reply(refusal('refusals.classClosed'), 400);
       if (me) {
         await store.enlist(current, name.trim(), calling);
         return reply({ name: name.trim(), v: await tongue(current) });
@@ -445,7 +446,7 @@ export function answer({
       setCookie(token);
       reply({ name: name.trim(), v: await tongue(token) });
     } catch (e) {
-      if (e instanceof RuleError) return reply({ error: e.message }, 409);
+      if (e instanceof RuleError) return reply(refusal(e.said), 409);
       reply({}, e instanceof SyntaxError ? 400 : 503);
     }
   });

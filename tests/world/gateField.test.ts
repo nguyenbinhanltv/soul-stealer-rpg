@@ -26,7 +26,7 @@ it('measures each walk with terrain collision at 60 Hz, allowing a few seconds t
       for (let tick=0;tick<60*HZ;tick++) {
         if (distance(a,places.gate) <= 22) return tick/HZ;
         const heading = steer(a,walk,z,tick);
-        if (typeof heading === 'string') throw Error(heading);
+        if ('code' in heading) throw Error(heading.code);
         move(a,heading.x,heading.z,PLAYER.speed/HZ,'shore',false);
       }
       return Infinity;

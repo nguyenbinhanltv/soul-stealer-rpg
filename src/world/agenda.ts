@@ -568,7 +568,7 @@ export function agenda(h: Hero, now: number): Step[] {
       (k) => !pets.owned.includes(k) && j.story.choices.length >= { fox: 2, horse: 3, bird: 4, deer: 4 }[k],
     );
     const next = companion(h, now);
-    if (want) add({ kind: 'pet', title: stable[want], detail: hint[want], minutes: 8, page: 'stable' });
+    if (want) add({ kind: 'pet', title: stable[want], detail: textOf(hint(want)), minutes: 8, page: 'stable' });
     else if (next) add(next);
   }
   const memories = heritage(h);

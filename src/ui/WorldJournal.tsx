@@ -11,16 +11,18 @@ import { progressHint } from '../world/route';
 import { useT } from '../i18n/useT';
 import { AccountCodes } from './AccountCodes';
 import { moment, settling } from './accountText';
-import type { CodeSet, Held } from '../net/account';
+import { answered, type CodeSet, type Held } from '../net/account';
 import { Button } from './parts/Button';
 import { Choice } from './parts/Choice';
 import { Confirm, useAsk } from './parts/Confirm';
 import { Mark } from './parts/Mark';
+import type { Saying } from '../world/say';
+import { kept, useWords } from './words';
 
 const unread = 'Chưa tải được nhật ký.';
 /** So many finished things are named after a trip. */
 const named = 6;
-type Entry = { revision: number; at: string; message: string; xp: number; ash: number };
+type Entry = { revision: number; at: string; message: string; said?: Saying[] | null; xp: number; ash: number };
 type Journal = {
   expires: string | null;
   rows: Entry[];
@@ -61,7 +63,8 @@ export function WorldJournal({
   shortPlan?: boolean;
 }) {
   const t = useT('world');
-  const v = voiceOf(hero),
+  const words = useWords(hero),
+    v = voiceOf(hero),
     rank = profile(hero),
     start = first && profile(first.hero)?.title;
   const progress = useMemo(() => shortPlan ? visitHunt(first, hero) : undefined, [shortPlan, first, hero]);
@@ -136,7 +139,7 @@ export function WorldJournal({
       // Kept, or replaced from another device. Either way nobody needs to see them again.
       if (value === 'saved' && (r.ok || r.status === 409)) showCodes();
       if (!r.ok) {
-        warn(data.error || 'Không lưu được thay đổi.');
+        warn(answered(t, data.error, data.said) || 'Không lưu được thay đổi.');
         return;
       }
       if (data.url) {
@@ -333,7 +336,7 @@ export function WorldJournal({
                 {entries.map((entry) => (
                   <li key={entry.revision}>
                     <time dateTime={entry.at}>{clock.format(new Date(entry.at))}</time>
-                    <span>{v(entry.message)}</span>
+                    <span>{words(kept(entry.message, entry.said))}</span>
                     <span>
                       {xpText(entry.xp)} {rank ? 'tu vi' : 'XP'} · {xpText(entry.ash)} tro
                     </span>

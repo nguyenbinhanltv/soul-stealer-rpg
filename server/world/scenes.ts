@@ -1,12 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { closed, equippedArt, placeWard, type Art, type Shown, type Walk } from '../../src/world/arts';
-import { canSpread, current, familyName, freshHero, requireRule, type Hero } from '../../src/world/build';
+import { canSpread, current, freshHero, requireRule, type Hero } from '../../src/world/build';
 import type { Calling } from '../../src/world/callings';
 import type { Fighter } from '../../src/world/hits';
 import { unlock } from '../../src/world/journey';
 import { HZ, key, neutral, type Effect } from '../../src/world/protocol';
-import type { Rune } from '../../src/world/runs';
-import type { Saying } from '../../src/world/say';
+import { bare, joined, listed, say, textOf, thing, type Said, type Saying } from '../../src/world/say';
 import { bruteCamp, camps, distance, offset, pt, toward, trees, type Point } from '../../src/world/shore';
 import type { Staging, Training } from '../../src/world/teaching';
 import { threatened } from '../../src/world/telegraph';
@@ -57,11 +56,17 @@ export const unbreakable = 9999;
 export type Answer = 'guard' | 'early' | 'dodge' | 'hit' | 'slip' | 'away';
 export const near = (p: Point, q: Point, d: number) => distance(p, q) <= d;
 /** What the ferryman says after a lesson that was known already. */
-const thanks: Record<Art, string> = {
-  body: 'Có con đứng cạnh, ta không phải lùi.',
-  breath: 'Con lướt nhẹ thế, đò ta không chòng chành.',
-  ward: 'Dấu của con đứng vững hơn cọc neo của ta.',
+const thanks: Record<Art, Saying> = {
+  body: say('lessons.thanksBody'),
+  breath: say('lessons.thanksBreath'),
+  ward: say('lessons.thanksWard'),
 };
+
+/** A place on the ground, with what it is called. */
+export type Spot = Point & { label: Saying; done: boolean };
+/** What can be done beside fighting. */
+export type Act = [id: string, name: Saying];
+const spoken = (...said: Said[]) => said.flatMap(listed).map(bare);
 
 /** A private stretch of shore with a borrowed swordsman and one task. The rules of the open world run in it unchanged.
  * A subclass lays it out and reads from what happened, never from the keys, whether the task is done. */
@@ -70,22 +75,22 @@ export abstract class Scene {
   readonly p: Fighter;
   readonly end: number;
   /** Lines that have not been sent yet. */
-  readonly told: string[] = [];
+  readonly told: Said[] = [];
   walk?: Walk;
   /** Why the pupil may not stay. A switch that goes off closes the scene. */
   why: (h: Hero) => Saying | undefined = (h) => closed(h, this.art, this.step);
   /** What it proves beside a lesson and a walk. */
   gain?: Partial<Shown>;
   /** Said when it was solved and there was nothing left to write down. */
-  parting = 'Làm được rồi · Bài này đã học';
+  parting: Said = say('lessons.solvedAgain');
   protected friend?: Fighter;
   /** A narrow way. Whoever steps off it is put back to where the scene began. */
   protected lane?: Staging['lane'];
   /** With the ferryman there, the blows meant for the pupil are meant for him. */
   protected shields = true;
-  protected hint = '';
+  protected hint: Said = [];
   protected volley: string[] = [];
-  protected abstract readonly title: string;
+  protected abstract readonly title: Saying;
   private over = 0;
   private quiet = 0;
   private solved = false;
@@ -112,14 +117,14 @@ export abstract class Scene {
   }
   /** Reads one tick. True once the task is done. */
   protected abstract judge(events: Effect[]): boolean;
-  protected marks(): Rune[] {
+  protected marks(): Spot[] {
     return [];
   }
-  protected acts(): [string, string][] {
+  protected acts(): Act[] {
     return [];
   }
   act(_: string) {
-    requireRule(false, 'Chưa làm được lúc này');
+    requireRule(false, 'refusals.notNow');
   }
   /** A lesson can be missed as often as needed. A road may end with a fall, and the pupil may cut without keys. */
   protected get road() {
@@ -131,9 +136,9 @@ export abstract class Scene {
   }
   /** The ferryman takes part. He cannot be hurt, so the lesson stays the pupil's own. */
   accompany() {
-    const friend = (this.friend = this.z.join('ferryman', freshHero('Người lái đò'), this.seat()));
+    const friend = (this.friend = this.z.join('ferryman', freshHero(textOf(thing('ferryman'))), this.seat()));
     Object.assign(friend, { auto: false, immune: Infinity, cool: Infinity, face: this.p.face });
-    this.parting = 'Người lái đò · ' + thanks[this.art === 'none' ? 'body' : this.art];
+    this.parting = joined(thing('ferryman'), thanks[this.art === 'none' ? 'body' : this.art]);
   }
   get late() {
     return !this.over && this.z.t >= this.end;
@@ -143,15 +148,23 @@ export abstract class Scene {
     return distance(this.p, this.center) > 26;
   }
   view(): Training {
-    const { z, p } = this;
+    const { z, p, title, hint } = this,
+      marks = this.marks(),
+      acts = this.over ? [] : this.acts();
     const scene: Staging = {
-      title: this.title,
-      hint: this.hint,
+      title: textOf(title),
+      hint: textOf(hint),
       pair: [...current(p.hero).pair],
-      marks: this.marks(),
-      acts: this.over ? [] : this.acts().map(([id, name]) => ['study:do:' + id, name]),
+      marks: marks.map((m) => ({ ...m, label: textOf(m.label) })),
+      acts: acts.map(([id, name]) => ['study:do:' + id, textOf(name)]),
       bearer: this.friend?.id,
       lane: this.lane,
+      said: {
+        title: spoken(title),
+        hint: spoken(hint),
+        marks: spoken(...marks.map((m) => m.label)),
+        acts: spoken(...acts.map(([, name]) => name)),
+      },
     };
     return {
       ...{ id: z.epoch, step: 0, form: 0, response: false, progress: 0, scene },
@@ -173,11 +186,11 @@ export abstract class Scene {
     Object.assign(m, { until: 0, target: this.p.id, lock: this.z.t + HZ });
   }
   /** Says what to change. It stays on the screen, and the same words are not sent again at once. */
-  protected tell(text: string) {
-    if (this.hint === text && this.z.t < this.quiet) return;
-    this.hint = text;
+  protected tell(said: Said) {
+    if (textOf(this.hint) === textOf(said) && this.z.t < this.quiet) return;
+    this.hint = said;
     this.quiet = this.z.t + 4 * HZ;
-    this.told.push(text);
+    this.told.push(said);
   }
   /** The last blow stays in the picture for a moment before the pupil is back at the dock. */
   protected finish(solved: boolean, ticks = HZ) {
@@ -221,7 +234,7 @@ export abstract class Scene {
     z.settlements.length = 0;
     for (const m of z.mobs.values()) if (!m.hp) m.respawn = 0;
     if (!over && this.off) {
-      this.tell('Bước khỏi lối hẹp · Chỉ tiến lùi trong hai vạch');
+      this.tell(say('lessons.offLane'));
       this.back();
     }
     if (!over && this.judge(z.events.slice(from)) && !this.over) this.finish(true);
@@ -280,26 +293,26 @@ export abstract class Duel extends Scene {
     return done;
   }
 }
-export const misread: Record<'early' | 'hit' | 'slip' | 'away', string> = {
-  early: 'Đỡ hơi sớm · Chờ vòng khép sát rồi chém',
-  hit: 'Trúng đòn · Chém ngay khi vòng vừa khép',
-  slip: 'Bài này không lướt · Đứng lại mà đỡ',
-  away: 'Đòn không tới · Đứng trong tầm nó rồi đỡ',
+export const misread: Record<'early' | 'hit' | 'slip' | 'away', Saying> = {
+  early: say('lessons.tooEarly'),
+  hit: say('lessons.wasHit'),
+  slip: say('lessons.noDash'),
+  away: say('lessons.outOfReach'),
 };
 class Stand extends Duel {
-  title = 'Thủ thế';
+  title = say('lessons.standTitle');
   constructor(pupil: Pupil, start: number) {
     super(pupil, start, 'body', 0, meadow, meadow, offset(meadow, north, 6));
-    this.hint = 'Đứng trong vòng · Chém khi vòng đỏ vừa khép';
+    this.hint = say('lessons.standHint');
   }
   override marks() {
-    return [{ ...meadow, label: 'Chỗ đứng', done: false }];
+    return [{ ...meadow, label: say('lessons.markStand'), done: false }];
   }
   struck(answer: Answer) {
     const stood = near(this.p, meadow, 1.9);
     if (answer === 'guard' && stood) return true;
     const moved = answer === 'guard' || !stood;
-    this.tell(moved ? 'Đã rời chỗ · Về trong vòng rồi đỡ' : misread[answer === 'dodge' ? 'slip' : answer]);
+    this.tell(moved ? say('lessons.leftPlace') : misread[answer === 'dodge' ? 'slip' : answer]);
     return false;
   }
 }
@@ -309,15 +322,15 @@ const trunk = bruteCamp * 3 + 1,
   // Fists do not reach as far as a sword.
   beside = (c?: Calling) => offset(trees[trunk], Math.atan2(2.8, -0.5), c === 'fist' ? 2.33 : Math.hypot(2.8, 0.5));
 class Steer extends Duel {
-  title = 'Xoay kiếm';
+  title = say('lessons.steerTitle');
   private open = 0;
   constructor(pupil: Pupil, start: number) {
     const at = beside(pupil.calling);
     super(pupil, start, 'body', 1, at, at, offset(at, north, 3.6));
-    this.hint = 'Đỡ chuẩn, chém ba nhát · Nhát ba đẩy cần sang thân tre';
+    this.hint = say('lessons.steerHint');
   }
   override marks() {
-    return [{ ...pt(trees[trunk].x, trees[trunk].z), label: 'Thân tre', done: false }];
+    return [{ ...pt(trees[trunk].x, trees[trunk].z), label: say('lessons.markTree'), done: false }];
   }
   struck(answer: Answer) {
     if (answer === 'guard') {
@@ -339,17 +352,17 @@ class Steer extends Duel {
         this.finish(true, stalk.lands - z.t + HZ / 2);
         return true;
       }
-      this.tell('Nhát ba lệch thân tre · Đẩy cần sang trái rồi chém');
+      this.tell(say('lessons.thirdMissedTree'));
     } else if (this.open && z.t > this.open) {
       this.open = 0;
-      this.tell('Quá bốn giây · Đỡ lại rồi chém liền ba nhát');
-    } else if (stalk.lands === z.t) this.tell('Tre đổ chưa do nhát ba · Đã dựng lại');
+      this.tell(say('lessons.overFourParry'));
+    } else if (stalk.lands === z.t) this.tell(say('lessons.treeFellAlone'));
     if (stalk.back > z.t && stalk.lands < z.t - HZ / 2) stalk.back = 0;
     return false;
   }
 }
 class Lead extends Duel {
-  title = 'Dẫn nện';
+  title = say('lessons.leadTitle');
   private readonly stake = offset(meadow, -Math.PI / 2, 2.4);
   /** He stands where the post was, and the slam still has to be led by the pupil. */
   override shields = false;
@@ -362,10 +375,10 @@ class Lead extends Duel {
   }
   constructor(pupil: Pupil, start: number) {
     super(pupil, start, 'body', 2, meadow, offset(meadow, -Math.PI / 2, 6), meadow);
-    this.hint = 'Dụ nó nện quay lưng về cọc · Chốt hướng rồi hãy bước ra';
+    this.hint = say('lessons.leadHint');
   }
   override marks() {
-    return [{ ...this.stake, label: 'Cọc', done: false }];
+    return [{ ...this.stake, label: say('lessons.markPost'), done: false }];
   }
   override judge(events: Effect[]) {
     // It is rooted beside the post, so only the side one comes from decides where the slam goes.
@@ -376,28 +389,22 @@ class Lead extends Duel {
   struck(answer: Answer) {
     const spared = !threatened(this.brute, this.stake, true);
     if (spared && ['away', 'slip', 'dodge'].includes(answer)) return true;
-    this.tell(
-      answer === 'hit'
-        ? 'Trúng đòn · Rời dải đỏ ngay khi nó chốt hướng'
-        : !spared
-          ? 'Nện trúng cọc · Vòng sang phía bên kia rồi dụ lại'
-          : 'Bài này không đỡ · Bước khỏi dải đỏ',
-    );
+    this.tell(say(answer === 'hit' ? 'lessons.leaveStrip' : spared ? 'lessons.noParry' : 'lessons.hitPost'));
     return false;
   }
 }
 export const undodged = {
-  guard: 'Đỡ được, nhưng bài này cần lướt',
-  early: 'Đỡ được, nhưng bài này cần lướt',
-  hit: 'Trúng đòn · Lướt ngay khi vòng vừa khép',
-  slip: 'Lướt hơi sớm · Chờ vòng khép thêm một nhịp',
-  away: 'Đã ra khỏi đòn · Lướt xuyên qua nó lúc vòng khép',
+  guard: say('lessons.parriedInstead'),
+  early: say('lessons.parriedInstead'),
+  hit: say('lessons.hitNoDash'),
+  slip: say('lessons.dashEarly'),
+  away: say('lessons.dashAway'),
 };
 class Slip extends Duel {
-  title = 'Cảm Khí';
+  title = say('lessons.slipTitle');
   constructor(pupil: Pupil, start: number) {
     super(pupil, start, 'breath', 0, meadow, meadow, offset(meadow, north, 6));
-    this.hint = 'Lướt xuyên qua đòn khi vòng đỏ vừa khép';
+    this.hint = say('lessons.slipHint');
   }
   struck(answer: Answer) {
     if (answer === 'dodge') return true;
@@ -407,17 +414,17 @@ class Slip extends Duel {
 }
 /** A dodge, and then both swords for the one who struck, past somebody who stands closer. */
 class Chase extends Duel {
-  title = 'Dẫn Khí';
+  title = say('lessons.chaseTitle');
   private open = 0;
   private sent = false;
   constructor(pupil: Pupil, start: number, step = 1, hero?: Hero) {
     super(pupil, start, 'breath', step, meadow, meadow, offset(meadow, north, 6), hero);
     this.foe('husk', offset(meadow, 1.2, 4), unbreakable).next = Infinity;
-    this.hint = 'Né đúng rồi phóng kiếm trong bốn giây';
+    this.hint = say('lessons.chaseHint');
   }
   override marks() {
     const { x, z } = this.brute;
-    return [{ x, z, label: 'Kẻ ra đòn', done: this.open > 0 }];
+    return [{ x, z, label: say('lessons.markStriker'), done: this.open > 0 }];
   }
   struck(answer: Answer) {
     if (answer === 'dodge') {
@@ -427,8 +434,8 @@ class Chase extends Duel {
     } else this.tell(undodged[answer]);
     return false;
   }
-  protected missed() {
-    return 'Kiếm bay về kẻ gần nhất · Né đúng trước rồi phóng';
+  protected missed(): Saying {
+    return say('lessons.flewNearest');
   }
   override judge(events: Effect[]) {
     super.judge(events);
@@ -442,25 +449,25 @@ class Chase extends Duel {
       p.cast = Math.min(p.cast, z.t + HZ);
     } else if (this.open && z.t > this.open) {
       this.open = 0;
-      this.tell('Quá bốn giây · Né lại rồi phóng ngay');
+      this.tell(say('lessons.overFourDash'));
     }
     return this.sent && !!z.hits.get(brute)?.some((h) => h.family);
   }
 }
 /** The charm has been changed and the bonded family put away. Only one of the two matters. */
 class Bond extends Chase {
-  override title = 'Dưỡng Kiếm';
+  override title = say('lessons.bondTitle');
   constructor(pupil: Pupil, start: number) {
     const h = lend(pupil, 'breath');
     Object.assign(h.presets[0], { charm: 'coal', pair: ['pierce', 'crush'] });
     super(pupil, start, 4, h);
-    this.hint = 'Bùa đã đổi, ' + familyName.slash + ' đang cất · Tìm lại Truy Ảnh, né rồi phóng';
+    this.hint = say('lessons.bondHint', { family: thing('slash') });
   }
   private get worn() {
     return current(this.p.hero).pair.includes('slash');
   }
-  override acts(): [string, string][] {
-    return [['pair', (this.worn ? 'Cất ' : 'Đeo ') + familyName.slash]];
+  override acts(): Act[] {
+    return [['pair', say(this.worn ? 'lessons.putAway' : 'lessons.putOn', { family: thing('slash') })]];
   }
   override act(id: string) {
     if (id !== 'pair') return super.act(id);
@@ -470,17 +477,15 @@ class Bond extends Chase {
     const { skilled } = this.p;
     equip(this.p, h);
     this.p.skilled = skilled;
-    this.hint = this.worn
-      ? 'Bản mệnh theo họ kiếm, không theo bùa · Né rồi phóng'
-      : 'Họ bản mệnh đang cất · Truy Ảnh tạm ngưng';
+    this.hint = say(this.worn ? 'lessons.bondWorn' : 'lessons.bondStowed');
   }
   override missed() {
-    return this.worn ? super.missed() : 'Truy Ảnh tạm ngưng · Đeo lại ' + familyName.slash;
+    return this.worn ? super.missed() : say('lessons.bondMissed', { family: thing('slash') });
   }
 }
 /** Two who hold a way and do not strike. The pupil chooses between gathering and splitting before the volley. */
 class Paths extends Scene {
-  title = 'Hành Khí';
+  title = say('lessons.pathsTitle');
   private readonly foes: Mob[];
   private aimed?: string[];
   constructor(
@@ -494,27 +499,27 @@ class Paths extends Scene {
     this.foes = [offset(meadow, north, 7), offset(meadow, north - 0.75, 9)].map((at) =>
       this.root(this.foe('husk', at, unbreakable)),
     );
-    this.hint = both ? 'Hai lối đều bị chắn · Một lượt phóng giữ cả hai' : 'Một kẻ chắn lối · Dồn cả hai kiếm vào nó';
+    this.hint = say(both ? 'lessons.twoWays' : 'lessons.oneWay');
   }
   override marks() {
-    const names = this.both ? ['Lối một', 'Lối hai'] : ['Kẻ chắn lối'];
-    return names.map((label, i) => ({ x: this.foes[i].home.x, z: this.foes[i].home.z, label, done: false }));
+    const names = this.both ? (['lessons.markFirstWay', 'lessons.markSecondWay'] as const) : (['lessons.markBarrier'] as const);
+    return names.map((name, i) => ({ x: this.foes[i].home.x, z: this.foes[i].home.z, label: say(name), done: false }));
   }
-  override acts(): [string, string][] {
-    return [['spread', current(this.p.hero).spread ? 'Gom kiếm' : 'Chia kiếm']];
+  override acts(): Act[] {
+    return [['spread', say(current(this.p.hero).spread ? 'lessons.gather' : 'lessons.split')]];
   }
   override act(id: string) {
     if (id !== 'spread') return super.act(id);
     const set = current(this.p.hero);
-    requireRule(canSpread(this.p.hero), 'Cần 240 thông thạo');
+    requireRule(canSpread(this.p.hero), 'refusals.needsMastery');
     set.spread = !set.spread;
-    this.hint = set.spread ? 'Đang chia · Mỗi kiếm một đích' : 'Đang gom · Hai kiếm một đích';
+    this.hint = say(set.spread ? 'lessons.nowSplit' : 'lessons.nowGathered');
   }
   judge(events: Effect[]) {
     const { z, foes, both } = this;
     if (events.some((e) => e.type === 'cast')) this.aimed = this.volley;
     if (events.some((e) => e.type === 'swing') && foes.some((m) => z.hits.has(m)))
-      this.tell('Lần này giữ xa · Dùng Phi kiếm');
+      this.tell(say('lessons.keepAfar'));
     if (!this.aimed || z.flying.length) return false;
     const [a, b] = this.aimed;
     this.aimed = undefined;
@@ -526,11 +531,7 @@ class Paths extends Scene {
       }
       return true;
     }
-    this.tell(
-      both
-        ? 'Còn một lối bỏ trống · Chia kiếm rồi phóng lại'
-        : 'Kiếm bị chia lẻ · Gom kiếm, đứng gần kẻ chắn lối hơn',
-    );
+    this.tell(say(both ? 'lessons.oneWayOpen' : 'lessons.bladesApart'));
     return false;
   }
 }
@@ -547,7 +548,7 @@ export abstract class Post extends Scene {
   }
 }
 class Early extends Post {
-  title = 'Nét đầu';
+  title = say('lessons.earlyTitle');
   private calm = 0;
   private again = 0;
   constructor(pupil: Pupil, start: number) {
@@ -563,19 +564,19 @@ class Early extends Post {
     this.again = 0;
     Object.assign(p, offset(stake, 0, 3), { combat: 0, face: north });
     p.artState.ward = undefined;
-    this.hint = 'Đường còn yên · Đặt Trấn Lộ ở cọc trước khi chúng tới';
+    this.hint = say('lessons.earlyHint');
   }
   override marks() {
-    return [{ ...stake, label: 'Cọc', done: !!this.ward }];
+    return [{ ...stake, label: say('lessons.markPost'), done: !!this.ward }];
   }
-  override acts(): [string, string][] {
-    return this.calm ? [['ward', 'Đặt Trấn Lộ']] : [];
+  override acts(): Act[] {
+    return this.calm ? [['ward', say('lessons.setWard')]] : [];
   }
   override act(id: string) {
     if (id !== 'ward') return super.act(id);
-    requireRule(this.calm && this.p.combat <= this.z.t, 'Hãy thoát giao tranh trước');
+    requireRule(this.calm && this.p.combat <= this.z.t, 'refusals.leaveFight');
     this.lay(post);
-    this.hint = 'Dấu đã đặt · Đón chúng trong 6 m quanh cọc';
+    this.hint = say('lessons.markSet');
     this.wake();
   }
   private wake() {
@@ -585,8 +586,8 @@ class Early extends Post {
       m.next = this.z.t + 2 * HZ;
     }
   }
-  private miss(text: string) {
-    this.tell(text);
+  private miss(said: Saying) {
+    this.tell(said);
     this.again = this.z.t + 4 * HZ;
   }
   judge(events: Effect[]) {
@@ -600,18 +601,18 @@ class Early extends Post {
       this.wake();
     }
     if (!ward) {
-      this.miss('Đã giao tranh, không đặt được dấu nữa · Đặt từ lúc đường còn yên');
+      this.miss(say('lessons.markTooLate'));
       return false;
     }
     const met =
       foes.some((m) => z.hits.has(m)) || events.some((e) => e.hurt || (e.type === 'parry' && near(e, p, 0.1)));
     if (met && near(p, ward, 6)) return true;
-    if (met) this.miss('Đứng xa cọc quá · Đón chúng trong 6 m quanh dấu');
+    if (met) this.miss(say('lessons.markTooFar'));
     return false;
   }
 }
 class Hold extends Post {
-  title = 'Giữ lối';
+  title = say('lessons.holdTitle');
   private aimed?: { parted: boolean; inside: boolean };
   private held = 0;
   constructor(pupil: Pupil, start: number) {
@@ -619,10 +620,10 @@ class Hold extends Post {
     this.foes = [0, north].map((side) => this.foe('husk', offset(stake, side, 9), unbreakable));
     for (const m of this.foes) this.set(m);
     this.lay(post);
-    this.hint = 'Dấu đã đặt · Đứng trong 6 m, phóng hai lượt vào hai kẻ';
+    this.hint = say('lessons.holdHint');
   }
   override marks() {
-    return [{ ...stake, label: 'Cọc · ' + this.held + '/2', done: this.held > 1 }];
+    return [{ ...stake, label: say('lessons.markPostHeld', { n: this.held }), done: this.held > 1 }];
   }
   judge(events: Effect[]) {
     const { z, p } = this;
@@ -635,13 +636,8 @@ class Hold extends Post {
     this.aimed = undefined;
     if (inside && parted) {
       if (++this.held > 1) return true;
-      this.hint = 'Đã giữ một lượt · Chờ kiếm hồi rồi phóng lượt nữa';
-    } else
-      this.tell(
-        inside
-          ? 'Chỉ còn một kẻ trong tầm · Chờ kẻ kia tới'
-          : 'Xa cọc quá 6 m, kiếm dồn về một kẻ · Lùi lại gần cọc',
-      );
+      this.hint = say('lessons.heldOnce');
+    } else this.tell(say(inside ? 'lessons.onlyOneNear' : 'lessons.postTooFar'));
     return false;
   }
 }
@@ -652,7 +648,7 @@ export const setOut = pt(camps[bruteCamp].x + 7, camps[bruteCamp].z - 0.5),
 /** The shared lesson. Somebody carries a lantern past a brute and two husks, stops when they stand in his way and can
  * fall like anybody else. Which set the pupil wears decides how the road is opened, not whether it can be. */
 export class Lantern extends Post {
-  title = 'Đưa đèn qua trúc';
+  title = say('lessons.lanternTitle');
   readonly bearer: Fighter;
   override walk: Walk = { ticks: 0, hits: 0, home: false };
   constructor(pupil: Pupil, start: number, art: Art | 'none', hero = lend(pupil, art)) {
@@ -669,28 +665,28 @@ export class Lantern extends Post {
       this.foe('husk', pt(c.x - 8.5, c.z - 3), 132),
       this.foe('husk', pt(c.x - 8.5, c.z + 3), 132),
     ];
-    this.hint = 'Mở đường cho đèn sang bờ bên kia';
+    this.hint = say('lessons.lanternHint');
   }
   /** He carries the lantern himself. */
   override accompany() {
-    this.bearer.name = 'Người lái đò';
+    this.bearer.name = textOf(thing('ferryman'));
   }
   override marks() {
-    return [{ ...yonder, label: 'Bờ bên kia', done: this.walk.home }];
+    return [{ ...yonder, label: say('lessons.markBank'), done: this.walk.home }];
   }
   override view() {
     const v = super.view();
     v.scene!.bearer = this.bearer.id;
     return v;
   }
-  override acts(): [string, string][] {
+  override acts(): Act[] {
     const { p, z } = this;
     const can = equippedArt(p.hero)?.art === 'ward' && !this.ward && p.combat <= z.t && near(p, camps[bruteCamp], 6);
-    return can ? [['ward', 'Đặt Trấn Lộ']] : [];
+    return can ? [['ward', say('lessons.setWard')]] : [];
   }
   override act(id: string) {
     if (id !== 'ward') return super.act(id);
-    requireRule(this.p.combat <= this.z.t, 'Hãy thoát giao tranh trước');
+    requireRule(this.p.combat <= this.z.t, 'refusals.leaveFight');
     this.lay('camp' + bruteCamp);
   }
   /** He goes on as long as nobody stands before him or right beside him. */
@@ -717,13 +713,9 @@ export class Lantern extends Post {
     walk.ticks = z.t - this.start;
     walk.home = near(b, yonder, 1);
     if (walk.home) return true;
-    const lost = !b.hp
-      ? 'Đèn tắt · Đón đòn thay người đưa đèn'
-      : !p.hp
-        ? 'Bạn gục trước · Đỡ hoặc lướt, đèn sẽ đợi'
-        : '';
+    const lost = !b.hp ? 'lessons.lanternOut' : !p.hp ? 'lessons.fellFirst' : undefined;
     if (lost || z.t >= this.end - 1) {
-      this.tell(lost || 'Hết dầu đèn · Dọn đường sớm hơn');
+      this.tell(say(lost ?? 'lessons.oilGone'));
       this.finish(false);
     }
     return false;
@@ -759,6 +751,6 @@ export function sceneFor(choice: string): Entry | undefined {
   const art = lesson[1] as Art,
     step = Number(lesson[2]),
     open = lessons[art][step];
-  requireRule(open, 'Chọn bài luyện');
+  requireRule(open, 'refusals.chooseLesson');
   return { art, step, open };
 }

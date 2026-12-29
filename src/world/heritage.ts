@@ -169,7 +169,7 @@ export const routeQuiz = {
 export function memoryCommand(h: Hero, site: Site, arg: string, now: number): Saying {
   const b = heritage(h),
     j = h.journey;
-  requireRule(b && j, 'Chưa mở Hồi tưởng');
+  requireRule(b && j, 'refusals.memoriesClosed');
   const near = (p: Site | typeof places.dock | typeof places.dummy, r: number) =>
     site.area === 'shore' && distance(site, p) <= r;
   if (arg.startsWith('route:')) {
@@ -180,7 +180,7 @@ export function memoryCommand(h: Hero, site: Site, arg: string, now: number): Sa
         b.waters.ice !== b.waters.bridge &&
         kind === (b.waters.ice ? 'bridge' : 'ice') &&
         +index === b.waters.study,
-      'Qua hồ một lần rồi tới hình nhân',
+      'refusals.lakeThenDummy',
     );
     const k = kind as 'ice' | 'bridge';
     if (+val !== routeQuiz[k][+index][3]) return say('receipts.waterAgain');
@@ -189,9 +189,9 @@ export function memoryCommand(h: Hero, site: Site, arg: string, now: number): Sa
     award(b);
     return say('receipts.waterDone');
   }
-  requireRule(near(places.dock, 10), 'Hãy về Bến Đèn');
+  requireRule(near(places.dock, 10), 'refusals.atDock');
   if (arg === 'light') {
-    requireRule(b.stone, 'Đỡ hoặc lướt đúng nhịp Chủ chuông rồi thắng trận');
+    requireRule(b.stone, 'refusals.answerTheBell');
     const v = b.stone,
       volume = (b.volumes[v.period] ??= {});
     const old = volume[v.mode];
@@ -212,27 +212,27 @@ export function memoryCommand(h: Hero, site: Site, arg: string, now: number): Sa
         scene(h) &&
         b.display !== undefined &&
         j.school?.best[3],
-      'Hoàn tất bốn hồi, kết truyện, đặt kỷ vật và tự giải Tam thức',
+      'refusals.beforeEcho',
     );
     keep(b, 4);
     b.echo = now;
     return say('receipts.wordsPassed');
   }
-  requireRule(j.features.includes('home'), 'Chưa mở Bến nhà');
+  requireRule(j.features.includes('home'), 'refusals.homeClosed');
   const lamp = /^lamp:(\d{1,2})$/.exec(arg);
   if (lamp) {
     const n = b.lamps ?? 0,
       price = lampPrice(n);
-    requireRule(+lamp[1] === n, 'Đã thắp đèn này');
-    requireRule(h.xp >= lampFrom && n < lampLimit, n < lampLimit ? 'Cần 33.000 tu vi' : 'Đã đủ mười hai đèn');
-    requireRule(h.ash >= price, 'Thiếu ' + (price - h.ash) + ' tro');
+    requireRule(+lamp[1] === n, 'refusals.lampLit');
+    requireRule(h.xp >= lampFrom && n < lampLimit, n < lampLimit ? 'refusals.lampNeeds' : 'refusals.lampsAll');
+    requireRule(h.ash >= price, say('refusals.lacksAsh', { ash: price - h.ash }));
     h.ash -= price;
     b.lamps = n + 1;
     delete b.dim;
     return takes(say('receipts.lampAfloat', { n: b.lamps, ash: price }), { ash: price });
   }
   if (arg === 'lamps') {
-    requireRule(b.lamps, 'Chưa thả đèn nào');
+    requireRule(b.lamps, 'refusals.noLamp');
     if (b.dim) delete b.dim;
     else b.dim = true;
     return say(b.dim ? 'receipts.lampsHidden' : 'receipts.lampsShown');
@@ -242,7 +242,7 @@ export function memoryCommand(h: Hero, site: Site, arg: string, now: number): Sa
     return say('receipts.keepsakeHidden');
   }
   const token = /^show:([0-6])$/.exec(arg);
-  requireRule(token && trophies(h).includes(+token[1]), 'Chưa có kỷ vật này');
+  requireRule(token && trophies(h).includes(+token[1]), 'refusals.noKeepsake');
   b.display = +token[1];
   return say('receipts.keepsakeSet', { memory: numbered('memory', b.display) });
 }

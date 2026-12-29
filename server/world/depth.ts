@@ -17,7 +17,7 @@ import type { Fighter } from '../../src/world/hits';
 import { HZ, neutral, type Effect } from '../../src/world/protocol';
 import { bruteCamp, camps, offset, places, pt, toward } from '../../src/world/shore';
 import { requireRule } from '../../src/world/rules';
-import { say, textOf } from '../../src/world/say';
+import { say, textOf, thing, type Saying } from '../../src/world/say';
 import { threatened } from '../../src/world/telegraph';
 import type { Mob } from '../../src/world/zone';
 import {
@@ -34,6 +34,7 @@ import {
   unbreakable,
   undodged,
   yonder,
+  type Act,
   type Answer,
   type Entry,
   type Pupil,
@@ -54,11 +55,10 @@ function turned(pupil: Pupil, art: Art) {
   h.owned = h.owned.filter((r) => r !== 'form');
   return h;
 }
-const slow = 'Quá bốn giây · ';
 
 /** The sweep keeps the direction of the guard, so both have to stand on the same side before the blow falls. */
 class Fixed extends Duel {
-  title = 'Cầu hẹp · Tá Lực';
+  title = say('lessons.bridgeTitle', { art: thing('body') });
   override lane = bridge;
   override gain = { reverse: true as const };
   private open = 0;
@@ -66,10 +66,10 @@ class Fixed extends Duel {
   constructor(pupil: Pupil, start: number) {
     super(pupil, start, 'body', undefined, span, span, offset(span, north, 6), turned(pupil, 'body'));
     this.other = this.root(this.foe('husk', offset(span, 0, 2.2), unbreakable));
-    this.hint = 'Nhát ba không xoay được · Chốt hướng để nó trúng cả hai kẻ';
+    this.hint = say('lessons.fixedHint');
   }
   override marks() {
-    return [{ ...this.other.home, label: 'Kẻ đứng yên', done: false }];
+    return [{ ...this.other.home, label: say('lessons.markStill'), done: false }];
   }
   struck(answer: Answer) {
     if (answer === 'guard') {
@@ -86,22 +86,18 @@ class Fixed extends Duel {
       this.open = 0;
       const [far, close] = [brute, other].map((m) => z.hits.get(m)?.some((h) => !h.family));
       if (far && close) return true;
-      this.tell(
-        // The one who struck stands off a little farther than a fist reaches.
-        close
-          ? 'Nhát ba chưa tới kẻ ra đòn · Bước sát thêm rồi chém'
-          : 'Nhát ba chỉ trúng một kẻ · Lùi qua kẻ đứng yên rồi mới đỡ',
-      );
+      // The one who struck stands off a little farther than a fist reaches.
+      this.tell(say(close ? 'lessons.thirdShort' : 'lessons.thirdOne'));
     } else if (this.open && z.t > this.open) {
       this.open = 0;
-      this.tell(slow + 'Đỡ lại rồi chém liền ba nhát');
+      this.tell(say('lessons.overFourParry'));
     }
     return false;
   }
 }
 /** The first sword stays with whoever is close, the second goes for the one who struck. It takes two of them. */
 class Either extends Duel {
-  title = 'Cầu hẹp · Truy Ảnh';
+  title = say('lessons.bridgeTitle', { art: thing('breath') });
   override lane = bridge;
   override gain = { reverse: true as const };
   private open = 0;
@@ -110,10 +106,10 @@ class Either extends Duel {
   constructor(pupil: Pupil, start: number) {
     super(pupil, start, 'breath', undefined, span, span, offset(span, north, 6), turned(pupil, 'breath'));
     this.other = this.root(this.foe('husk', offset(span, 0, 2.5), unbreakable));
-    this.hint = 'Né dọc cầu rồi phóng · Giữ cả kẻ gần lẫn kẻ vừa ra đòn';
+    this.hint = say('lessons.eitherHint');
   }
   override marks() {
-    return [{ ...this.other.home, label: 'Kẻ đứng gần', done: false }];
+    return [{ ...this.other.home, label: say('lessons.markNear'), done: false }];
   }
   struck(answer: Answer) {
     if (answer === 'dodge') {
@@ -130,24 +126,19 @@ class Either extends Duel {
       // The sword for somebody within arm's reach has landed by the end of the same tick.
       const meant = (m: Mob) => z.flying.some((b) => b.target === m.id) || !!z.hits.get(m)?.some((h) => h.family);
       this.sent = this.open > 0 && meant(brute) && meant(other);
-      if (!this.sent)
-        this.tell(
-          this.open
-            ? 'Kẻ ra đòn đang ở gần nhất, kiếm không chia · Lùi về phía kẻ kia rồi phóng'
-            : 'Chưa né đã phóng · Né đúng trước rồi phóng',
-        );
+      if (!this.sent) this.tell(say(this.open ? 'lessons.nearestStrikes' : 'lessons.thrownFirst'));
       this.open = 0;
       p.cast = Math.min(p.cast, z.t + HZ);
     } else if (this.open && z.t > this.open) {
       this.open = 0;
-      this.tell(slow + 'Né lại rồi phóng ngay');
+      this.tell(say('lessons.overFourDash'));
     }
     return this.sent && !z.flying.length;
   }
 }
 /** They wait at one end, too far for the swords from the post. Only the ward at that end reaches them. */
 class Ends extends Post {
-  title = 'Cầu hẹp · Trấn Lộ';
+  title = say('lessons.bridgeTitle', { art: thing('ward') });
   override lane = bridge;
   override gain = { reverse: true as const };
   private side: 'north' | 'south';
@@ -169,28 +160,25 @@ class Ends extends Post {
     Object.assign(p, { combat: 0, cast: z.t });
     p.artState.ward = undefined;
     // They stand outside the picture, so the words have to say which end it is.
-    this.hint = 'Hai kẻ giữ ' + this.name.toLowerCase() + ' · Đặt dấu về đầu ấy rồi mới tiến lên';
-  }
-  private get name() {
-    return this.side === 'north' ? 'Đầu bắc' : 'Đầu nam';
+    this.hint = say(this.side === 'north' ? 'lessons.endsNorth' : 'lessons.endsSouth');
   }
   private get goal() {
     return offset(span, ends[this.side], this.far + 3);
   }
   override marks() {
-    return [{ ...this.goal, label: this.name, done: false }];
+    return [{ ...this.goal, label: say(this.side === 'north' ? 'lessons.northEnd' : 'lessons.southEnd'), done: false }];
   }
-  override acts(): [string, string][] {
+  override acts(): Act[] {
     if (this.ward || !near(this.p, span, 6)) return [];
     return wardActions(this.p.hero, 'bridge').map(([id, name]) => [id.split(':')[2], name]);
   }
   override act(id: string) {
     const { p, z } = this;
     p.artState.ward = placeWard(p.hero, { area: 'shore', x: p.x, z: p.z }, 'bridge', z.t, HZ, id);
-    this.hint = 'Dấu đã đặt, không đổi được nữa · Đứng trong 6 m rồi phóng';
+    this.hint = say('lessons.endsSet');
   }
-  private miss(text: string) {
-    this.tell(text);
+  private miss(said: Saying) {
+    this.tell(said);
     this.anew = this.z.t + 3 * HZ;
   }
   judge(events: Effect[]) {
@@ -202,17 +190,14 @@ class Ends extends Post {
     const inside = !!ward && near(p, ward, 6);
     if (events.some((e) => e.type === 'cast')) {
       if (inside) this.aimed = { parted: this.parted };
-      else
-        this.miss(
-          ward ? 'Ra khỏi 6 m quanh dấu, kiếm không chia · Chọn lại đầu cầu' : 'Chưa có dấu · Đặt dấu trước rồi phóng',
-        );
+      else this.miss(say(ward ? 'lessons.leftMark' : 'lessons.noMark'));
     } else if (ward && !inside && foes.some((m) => near(p, m, this.far)))
-      this.miss('Dấu ở đầu kia, đứng đây không còn hiệu lực · Chọn lại đầu cầu');
+      this.miss(say('lessons.otherEnd'));
     if (!this.aimed || this.busy) return false;
     const { parted } = this.aimed;
     this.aimed = undefined;
     if (parted) return true;
-    this.miss('Chỉ một kẻ trong tầm · Tiến thêm rồi phóng');
+    this.miss(say('lessons.onlyOneThere'));
     return false;
   }
 }
@@ -220,7 +205,7 @@ class Ends extends Post {
 const out = offset(meadow, 0, 8);
 /** A blow is meant for the ferryman. The pupil takes it for him or opens his way before it falls. */
 export class Aid extends Scene {
-  title = 'Minh Tâm';
+  title = say('things.realm7');
   override shields = false;
   private readonly man: Fighter;
   private foes: Mob[] = [];
@@ -234,7 +219,7 @@ export class Aid extends Scene {
     private readonly only?: Help,
   ) {
     super(pupil, start, 'none', undefined, meadow, offset(meadow, Math.PI / 2, 2.5), lend(pupil, 'none'));
-    this.friend = this.man = this.z.join('ferryman', freshHero('Người lái đò'), meadow);
+    this.friend = this.man = this.z.join('ferryman', freshHero(textOf(thing('ferryman'))), meadow);
     Object.assign(this.man, { auto: false, cool: Infinity });
     this.arrange();
   }
@@ -249,15 +234,10 @@ export class Aid extends Scene {
     if (only !== 'aid') this.foes.push(this.root(this.foe('husk', offset(meadow, 0, 2.2))));
     Object.assign(man, meadow, { hp: man.max, face: north, immune: t, until: t, input: neutral() });
     this.due = this.anew = 0;
-    this.hint =
-      only === 'aid'
-        ? 'Lần này ông không chạy · Đứng cạnh ông mà đỡ'
-        : only
-          ? 'Lần này ông tự đi · Hạ kẻ chắn lối trước khi đòn rơi'
-          : 'Đòn nhắm vào người lái đò · Đỡ thay ông, hoặc hạ kẻ chắn lối trước';
+    this.hint = say(only === 'aid' ? 'lessons.aidStays' : only ? 'lessons.aidLeaves' : 'lessons.aidHint');
   }
   override marks() {
-    return this.only === 'aid' ? [] : [{ ...out, label: 'Lối ra', done: false }];
+    return this.only === 'aid' ? [] : [{ ...out, label: say('lessons.markOut'), done: false }];
   }
   override advance() {
     const { z, p, man, brute, foes } = this,
@@ -288,13 +268,15 @@ export class Aid extends Scene {
       return true;
     }
     this.tell(
-      shielded
-        ? 'Đỡ được rồi, nhưng lần này ông muốn đi · Hạ kẻ chắn lối trước'
-        : answered
-          ? 'Tránh được một mình, ông thì không · Đứng lại mà đỡ thay ông'
-          : only === 'aid'
-            ? 'Người lái đò trúng đòn · Đứng trong đòn cùng ông rồi đỡ'
-            : 'Người lái đò trúng đòn · Đứng cạnh ông mà đỡ, hoặc mở lối sớm hơn',
+      say(
+        shielded
+          ? 'lessons.wantedWay'
+          : answered
+            ? 'lessons.dodgedAlone'
+            : only === 'aid'
+              ? 'lessons.hitWithHim'
+              : 'lessons.hitAlone',
+      ),
     );
     this.anew = z.t + 2 * HZ;
     return false;
@@ -303,11 +285,11 @@ export class Aid extends Scene {
 
 /** The road of the lantern without the lantern, and once more on a strip where nobody can step around anything. */
 class Road extends Scene {
-  title: string;
+  title: Saying;
   private readonly foes: Mob[];
   constructor(pupil: Pupil, start: number, way: number) {
     super(pupil, start, 'none', undefined, camps[bruteCamp], setOut, lend(pupil, 'none'));
-    this.title = way ? 'Lối hẹp' : 'Đường trúc';
+    this.title = say(way ? 'lessons.road2' : 'lessons.roadTitle');
     this.gain = { way };
     if (way) this.lane = { from: setOut, to: yonder, half };
     this.p.auto = pupil.auto;
@@ -318,7 +300,7 @@ class Road extends Scene {
       this.foe('brute', pt(c.x - 9, setOut.z), 440),
       this.foe('husk', pt(c.x - 11, setOut.z + side), 132),
     ];
-    this.hint = way ? 'Hạ hết rồi sang bờ bên kia · Đừng bước khỏi hai vạch' : 'Hạ hết kẻ chắn lối rồi sang bờ bên kia';
+    this.hint = say(way ? 'lessons.laneHint' : 'lessons.roadHint');
   }
   override get road() {
     return true;
@@ -331,18 +313,18 @@ class Road extends Scene {
     return done;
   }
   override marks() {
-    return [{ ...yonder, label: 'Bờ bên kia', done: false }];
+    return [{ ...yonder, label: say('lessons.markBank'), done: false }];
   }
   judge() {
     const { p, foes } = this;
     if (!p.hp) {
-      this.tell('Gục giữa đường · Đỡ hoặc lướt rồi hãy đánh');
+      this.tell(say('lessons.fellOnWay'));
       this.finish(false);
       return false;
     }
     if (!near(p, yonder, 1.5)) return false;
     if (foes.every((m) => !m.hp)) return true;
-    this.tell('Còn kẻ chắn lối · Hạ hết rồi hãy qua');
+    this.tell(say('lessons.wayBarred'));
     return false;
   }
 }
@@ -364,7 +346,7 @@ export function depthFor(choice: string, h: Hero): Entry | undefined {
       art = id as Art;
     if (kind === 'reverse') return { art, why: (h) => barred(h, 'reverse', art), open: reversed[art] };
     const step = b?.situations[art];
-    requireRule(step !== undefined && drills[art][step], 'Chọn một thế để lưu trước');
+    requireRule(step !== undefined && drills[art][step], 'refusals.postureFirst');
     return { ...sceneFor('art:' + art + ':' + step)!, why: (h) => barred(h, 'saved', art) };
   }
   const known = lesson && sceneFor(lesson[1]);
@@ -385,6 +367,6 @@ export function depthFor(choice: string, h: Hero): Entry | undefined {
     return {
       art: 'none',
       why: (h) => barred(h, 'ferry'),
-      open: (p, t) => Object.assign(new Aid(p, t, b && awaited(b)), { parting: textOf(bySaid(ferryman(b!))) }),
+      open: (p, t) => Object.assign(new Aid(p, t, b && awaited(b)), { parting: bySaid(ferryman(b!)) }),
     };
 }

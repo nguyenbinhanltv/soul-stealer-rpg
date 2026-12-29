@@ -1,6 +1,6 @@
 import { reserveHarvest } from './market';
 import type { Hero, Preset } from './build';
-import { craftsmen, type Calling, type Shelf } from './callings';
+import { callingSaid, type Calling, type Shelf } from './callings';
 import type { Site } from './journey';
 import { routeTo } from './navigation';
 import { boundReason } from './relics';
@@ -56,10 +56,14 @@ export const nodeTime = 5 * 60 * 1000;
 const nodeReach = 8;
 export const nodesAt = (p: Site) =>
   deposits.findIndex((d) => d.area === p.area && distance(p, marks(p.area)[d.id]) <= nodeReach);
+function restOf(b: Bench, i: number, now: number) {
+  const left = Math.ceil(((b.due[i] ?? 0) - now) / 1000);
+  return left > 0 ? Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0') : '';
+}
 /** What the map and the job book say about a point that rests, or nothing once it can be used. */
 export function restLeft(b: Bench, i: number, now: number) {
-  const left = Math.ceil(((b.due[i] ?? 0) - now) / 1000);
-  return left > 0 ? 'Còn ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0') : '';
+  const rest = restOf(b, i, now);
+  return rest && 'Còn ' + rest;
 }
 /** Whether the guide would lead there. Nobody works in a pass that has closed under their feet either: the next step
  * puts them on a bank, and that may be the wrong one. */
@@ -204,7 +208,7 @@ const unpriced = /^(gather|pin|lesson|take|protect|equip|switch|pattern):/;
 /** The page adds the list it shows to each command. Pages from before that showed the first list. */
 export function checkPrices(request: string) {
   const [command, seen = '1'] = request.split('@');
-  requireRule(seen === String(tariff) || unpriced.test(command), 'Giá vừa đổi, hãy xem lại');
+  requireRule(seen === String(tariff) || unpriced.test(command), 'refusals.pricesChanged');
   return command;
 }
 const qualitySaid = (n: number) => numbered('quality', Math.floor(n / 3));
@@ -237,6 +241,11 @@ export function usedBy(b: Bench, id: string) {
 export function shelvedBy(h: Hero, id: string) {
   const all = Object.entries(h.shelves ?? {}) as [Calling, Shelf][];
   return all.flatMap(([calling, { refs }]) => (refs?.some((r) => holds(r, id)) ? [calling] : []));
+}
+function keptFor(callings: Calling[]): Saying {
+  const [calling, other, third] = callings.map(callingSaid);
+  if (third) return say('refusals.shelvedByAll', { calling, other, third });
+  return other ? say('refusals.shelvedByTwo', { calling, other }) : say('refusals.shelvedBy', { calling });
 }
 export function applied(h: Hero, idx = h.active) {
   const j = h.journey,
@@ -298,13 +307,13 @@ export function linePrice(b: Bench, it: Item, pos: number, tone: Line) {
 export const lot = (b: Bench, id: Material) => b.supply[id] ?? { free: 0, bound: 0 };
 export const total = (b: Bench, id: Material) => lot(b, id).free + lot(b, id).bound;
 export function add(b: Bench, id: Material, n: number, locked: boolean) {
-  requireRule(Number.isSafeInteger(n) && n > 0 && Number.isSafeInteger(total(b, id) + n), 'Lô không hợp lệ');
+  requireRule(Number.isSafeInteger(n) && n > 0 && Number.isSafeInteger(total(b, id) + n), 'refusals.badLot');
   const l = (b.supply[id] ??= { free: 0, bound: 0 });
   l[locked ? 'bound' : 'free'] += n;
 }
 export function use(b: Bench, id: Material, n: number) {
   const l = lot(b, id);
-  requireRule(Number.isSafeInteger(n) && n > 0 && l.bound + l.free >= n, 'Thiếu ' + stock[id]);
+  requireRule(Number.isSafeInteger(n) && n > 0 && l.bound + l.free >= n, say('refusals.lacksGood', { good: thing(id) }));
   const bound = Math.min(l.bound, n);
   l.bound -= bound;
   l.free -= n - bound;
@@ -313,10 +322,10 @@ export function use(b: Bench, id: Material, n: number) {
 function make(b: Bench, i: number, n: number): Saying {
   const spec = techniques[i],
     profession = Math.floor(i / 4);
-  requireRule(spec && i !== 0 && i !== 4 && b.grades[profession] >= i % 4, 'Chưa học kỹ thuật này');
+  requireRule(spec && i !== 0 && i !== 4 && b.grades[profession] >= i % 4, 'refusals.techniqueUnknown');
   const cost = Object.entries(spec.cost) as [Material, number][];
   for (const [k, amount] of cost)
-    requireRule(total(b, k) >= amount * n, 'Thiếu ' + (amount * n - total(b, k)) + ' ' + stock[k]);
+    requireRule(total(b, k) >= amount * n, say('refusals.lacksGoods', { n: amount * n - total(b, k), good: thing(k) }));
   // Allocate each output separately, so mixed lots have exactly the same binding as n single crafts.
   for (let t = 0; t < n; t++) {
     let locked = false;
@@ -333,17 +342,17 @@ export const canWork = (h: Hero) => h.xp >= 1200 && h.owned.includes('link');
 export function work(h: Hero, p: Site, arg: string, now: number): Said {
   const j = h.journey!,
     b = j.bench!;
-  requireRule(canWork(h), 'Cần 1.200 tu vi và ô kỹ năng II');
+  requireRule(canWork(h), 'refusals.workNeeds');
   const jobsOn = j.features.includes('jobs');
   const at = (id: 'forge' | 'dummy', r: number) => p.area === 'shore' && distance(p, places[id]) <= r;
   const gather = /^gather:(\d)$/.exec(arg);
   if (jobsOn && gather) {
     const i = +gather[1],
       d = deposits[i];
-    requireRule(d.area !== p.area || wayTo(p, d.id), 'Đường chưa thông · Hãy xem lại bản đồ');
-    requireRule(nodesAt(p) === i, 'Đến gần điểm thu hoạch');
-    const rest = restLeft(b, i, now);
-    requireRule(!rest, 'Chưa đến lượt thu tiếp · ' + rest);
+    requireRule(d.area !== p.area || wayTo(p, d.id), 'refusals.roadClosed');
+    requireRule(nodesAt(p) === i, 'refusals.atDeposit');
+    const time = restOf(b, i, now);
+    requireRule(!time, say('refusals.depositRests', { time }));
     const mat = d.job ? 'ore' : 'reed';
     b.due[i] = now + nodeTime;
     b.skill[d.job]++;
@@ -360,8 +369,8 @@ export function work(h: Hero, p: Site, arg: string, now: number): Said {
   const mark = /^pattern:([012])$/.exec(arg);
   if (mark) {
     const k = +mark[1] as 0 | 1 | 2;
-    requireRule(!k || knownPatterns(h).includes(k), 'Chưa có khuôn này');
-    requireRule((b.pattern ?? 0) !== k, k ? 'Đang dùng khuôn này' : 'Chưa dùng khuôn nào');
+    requireRule(!k || knownPatterns(h).includes(k), 'refusals.patternUnknown');
+    requireRule((b.pattern ?? 0) !== k, k ? 'refusals.patternWorn' : 'refusals.patternNone');
     b.pattern = k;
     return k ? say('receipts.patternOn', { pattern: numbered('pattern', k) }) : say('receipts.patternOff');
   }
@@ -369,28 +378,28 @@ export function work(h: Hero, p: Site, arg: string, now: number): Said {
   const piece = decor?.[1] as Decor,
     shown = decor?.[2] === '1' ? 1 : 0;
   if (jobsOn && decor && b.decor?.[piece] !== undefined) {
-    requireRule(b.decor[piece] !== shown, shown ? 'Món này đang bày' : 'Món này đã cất');
+    requireRule(b.decor[piece] !== shown, shown ? 'refusals.decorIsShown' : 'refusals.decorIsHidden');
     b.decor[piece] = shown;
     return say(shown ? 'receipts.decorShown' : 'receipts.decorHidden', { good: thing(piece) });
   }
-  requireRule(at('forge', 12), 'Trở lại lò rèn ở Bến Đèn');
+  requireRule(at('forge', 12), 'refusals.atForge');
   if (jobsOn && decor) {
-    requireRule(shown, 'Chưa bày món này');
+    requireRule(shown, 'refusals.decorNotSet');
     const bound = use(b, piece, 1);
     (b.decor ??= {})[piece] = 1;
     return takes(say(bound ? 'receipts.decorSetBound' : 'receipts.decorSet', { good: thing(piece) }), { [piece]: 1 });
   }
   if (arg === 'mould') {
-    requireRule(knownPatterns(h).length, 'Hoàn tất chương V trước');
-    requireRule(!b.both, 'Đã học cả hai khuôn');
-    requireRule(h.ash >= patternPrice, 'Thiếu ' + (patternPrice - h.ash) + ' tro');
+    requireRule(knownPatterns(h).length, 'refusals.chapterFive');
+    requireRule(!b.both, 'refusals.bothPatterns');
+    requireRule(h.ash >= patternPrice, say('refusals.lacksAsh', { ash: patternPrice - h.ash }));
     const pattern = numbered('pattern', 3 - knownPatterns(h)[0]);
     h.ash -= patternPrice;
     b.both = true;
     return takes(say('receipts.patternLearnt', { pattern, ash: patternPrice }), { ash: patternPrice });
   }
   if (arg === 'lesson:blank') {
-    requireRule(!b.learned && b.items.some((x) => x.level >= 2), 'Cần món +2');
+    requireRule(!b.learned && b.items.some((x) => x.level >= 2), 'refusals.needsSecondGrade');
     b.learned = true;
     return say('receipts.engravingLearnt');
   }
@@ -399,7 +408,7 @@ export function work(h: Hero, p: Site, arg: string, now: number): Said {
     const k = buy[1] as Material,
       n = +buy[2],
       price = n * (k === 'blank' ? 15 : 5);
-    requireRule(h.ash >= price, 'Thiếu ' + (price - h.ash) + ' tro');
+    requireRule(h.ash >= price, say('refusals.lacksAsh', { ash: price - h.ash }));
     h.ash -= price;
     add(b, k, n, true);
     return takes(brings(say('receipts.bought', { n, good: thing(k), ash: price }), { [k]: n }), { ash: price });
@@ -410,7 +419,7 @@ export function work(h: Hero, p: Site, arg: string, now: number): Said {
   if (jobsOn && practice) {
     const k = +practice[1],
       grade = +practice[2];
-    requireRule(grade === b.grades[k] + 1 && b.skill[k] >= jobGrades[grade], 'Chưa đủ công nghề');
+    requireRule(grade === b.grades[k] + 1 && b.skill[k] >= jobGrades[grade], 'refusals.notEnoughWork');
     const proof = techniques[k * 4 + grade - 1].id;
     use(b, proof, 1);
     b.grades[k] = grade;
@@ -420,7 +429,7 @@ export function work(h: Hero, p: Site, arg: string, now: number): Said {
   const order = /^order:([0-2]):(\d+)$/.exec(arg);
   if (jobsOn && order) {
     const job = +order[1];
-    requireRule(b.orders[job] === +order[2], 'Đã giao đơn này');
+    requireRule(b.orders[job] === +order[2], 'refusals.orderDone');
     use(b, techniques[job * 4].id, 3);
     b.orders[job]++;
     b.skill[job] += orderSkill;
@@ -428,7 +437,7 @@ export function work(h: Hero, p: Site, arg: string, now: number): Said {
     return takes(done, { [techniques[job * 4].id]: 3 });
   }
   if (arg === 'exchange') {
-    requireRule(b.items.some((i) => i.level === 9) && b.issued - b.spent >= 10, 'Cần món +9 và 10 tinh thạch');
+    requireRule(b.items.some((i) => i.level === 9) && b.issued - b.spent >= 10, 'refusals.needsNinthGrade');
     b.spent += 10;
     add(b, 'blank', 1, true);
     return takes(brings(say('receipts.stonesTraded'), { blank: 1 }), { stones: 10 });
@@ -436,19 +445,19 @@ export function work(h: Hero, p: Site, arg: string, now: number): Said {
   const take = /^take:(\w+)$/.exec(arg);
   if (take) {
     const idx = b.waiting.findIndex((i) => i.id === take[1]);
-    requireRule(idx >= 0 && b.items.length < capacity, 'Cần chỗ trống trong kho');
+    requireRule(idx >= 0 && b.items.length < capacity, 'refusals.needsRoom');
     b.items.push(b.waiting.splice(idx, 1)[0]);
     return say('receipts.taken');
   }
   const command = /^(raise|protect|equip|copy|melt|line|switch):([a-z0-9]+):(\d+)(?::([01]))?(?::(plain|wide|light))?$/.exec(
     arg,
   );
-  requireRule(command, 'Yêu cầu rèn không hợp lệ');
+  requireRule(command, 'refusals.badForgeOrder');
   const [, op, id, rev, option, tone] = command;
   const bound = boundReason(h, id);
   requireRule(!bound, bound);
   const it = b.items.find((x) => x.id === id);
-  requireRule(it && it.revision === +rev, 'Món đã đổi, hãy xem lại');
+  requireRule(it && it.revision === +rev, 'refusals.pieceChanged');
   const slot = slotOf(it.model),
     idx = b.refs[h.active],
     gear = thing(it.model),
@@ -464,22 +473,17 @@ export function work(h: Hero, p: Site, arg: string, now: number): Said {
     it.level++;
     if (it.level === 6) it.lines.push('plain');
   } else if (op === 'copy') {
-    requireRule(h.ash >= 90 && total(b, 'blank') >= 3, 'Cần 90 tro và 3 phôi');
-    requireRule(b.waiting.length < capacity, 'Ngăn chờ đã đầy');
+    requireRule(h.ash >= 90 && total(b, 'blank') >= 3, 'refusals.copyPrice');
+    requireRule(b.waiting.length < capacity, 'refusals.shelfFull');
     use(b, 'blank', 3);
     h.ash -= 90;
     const dest = b.items.length >= capacity ? b.waiting : b.items;
     dest.push(item('r' + b.next++, it.model));
     return takes(say(dest === b.items ? 'receipts.copied' : 'receipts.copyWaits', { gear }), { blank: 3, ash: 90 });
   } else if (op === 'melt') {
-    requireRule(!it.guarded && !usedBy(b, id).length && id !== it.model, 'Không tháo được món gốc, đang đeo hoặc đã bảo vệ');
+    requireRule(!it.guarded && !usedBy(b, id).length && id !== it.model, 'refusals.cannotMelt');
     const saved = shelvedBy(h, id);
-    requireRule(
-      !saved.length,
-      p.areaPreview
-        ? 'Món đang dùng trong bộ đã lưu của ' + saved.map((c) => craftsmen[c].name).join(', ')
-        : 'Lớp khác còn đeo món này',
-    );
+    requireRule(!saved.length, p.areaPreview ? keptFor(saved) : 'refusals.shelved');
     b.items.splice(b.items.indexOf(it), 1);
     if (b.past) b.past = b.past.map((set) => set.filter((r) => r.id !== id));
     add(b, 'blank', 1, true);
@@ -492,16 +496,16 @@ export function work(h: Hero, p: Site, arg: string, now: number): Said {
     putAway(b, h.active, slot);
     idx[slot] = { id, line: b.past?.[h.active]?.find((r) => r.id === id)?.line ?? 0 };
   } else if (op === 'switch') {
-    requireRule(idx[slot]?.id === id && it.lines[pos] !== undefined, 'Chưa mở nét này trong bộ hiện tại');
+    requireRule(idx[slot]?.id === id && it.lines[pos] !== undefined, 'refusals.lineClosed');
     idx[slot]!.line = pos;
   } else {
     requireRule(
       it.level >= 3 && it.lines[pos] !== undefined && tone && it.lines[pos] !== tone,
-      'Nét khắc chưa mở hoặc không đổi',
+      'refusals.lineSame',
     );
-    requireRule(tone === 'plain' || tone === lineOf(slot), 'Sai loại đặc tính');
+    requireRule(tone === 'plain' || tone === lineOf(slot), 'refusals.lineWrong');
     const price = linePrice(b, it, pos, tone as Line);
-    requireRule(price !== 'ash' || h.ash >= 30, 'Cần một bản khắc hoặc 30 tro');
+    requireRule(price !== 'ash' || h.ash >= 30, 'refusals.linePrice');
     if (price === 'paper') use(b, 'inscription', 1);
     if (price === 'ash') h.ash -= 30;
     if (price !== 'free') spent = price === 'paper' ? { inscription: 1 } : { ash: 30 };

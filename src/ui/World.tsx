@@ -49,8 +49,8 @@ import { forms as lessons } from '../world/teaching';
 import { enabled } from '../world/journey';
 import { hasStature, profile, reached } from '../world/progression';
 import { waitingSouls } from '../world/relics';
-import type { Word } from '../world/say';
-import { useWords, wordsNow } from './words';
+import { joined, listed, readSaid, say, textOf, type Word } from '../world/say';
+import { kept, useWords, wordFrame, wordsNow } from './words';
 import { chapters, WorldAdventure, type Page } from './WorldAdventure';
 import { WorldJournal } from './WorldJournal';
 import { HuntMap, huntOf, huntProgress, huntTask, lordTip, outingPage } from './WorldHunts';
@@ -130,7 +130,7 @@ const dashReady = (f: Frame, self: Pose) =>
   Math.max(0, 1 - dashIn(f, self) / (f.duel ? terms : frameData[self.calling ?? 'sword']).dash.cooldown);
 function fieldHint(state?: Extract<Frame['warden'], { count: number }>) {
   if (state && !state.joined) return wardenStatus(state);
-  if (state?.move) return state.move === 'fan' ? 'Quét rộng · Lướt ra sau' : attacks.ring.tip;
+  if (state?.move) return state.move === 'fan' ? 'Quét rộng · Lướt ra sau' : textOf(say(attacks.ring.tip));
   if (state?.opening) return 'Sơ hở · Đánh trả';
   if (state?.phase) return state.untouched ? 'Chưa trúng · Đỡ hoặc lướt' : 'Đỡ hoặc lướt ra sau';
   return state?.untouched ? 'Chưa trúng đòn · Đỡ hoặc lướt' : 'Đỡ nhát quét hoặc lướt ra sau lưng';
@@ -158,7 +158,7 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
   const [lost, graphics] = useState(false);
   const [status, setStatus] = useState(''),
     [notice, tell] = useState<Said>(),
-    [blocked, block] = useState('');
+    [blocked, block] = useState<Word>('');
   const [pinned, setPin] = useState<{ area: Area; id: string }>(),
     [team, setTeam] = useState<Team>();
   const tabOf = useRef<(page: Panel) => string | undefined>(() => undefined);
@@ -190,7 +190,12 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
   useKeyboardInset();
   useEffect(() => {
     let disposed = false;
-    const toast = (said: Word, weight: number) => notes.current!.add(wordsNow(app.current?.link.hero)(said), weight);
+    const read = (said: Word) => wordsNow(app.current?.link.hero)(said);
+    const toast = (said: Word, weight: number) => {
+      const text = read(said);
+      notes.current!.add(text, weight);
+      return text;
+    };
     const engine = new WorldApp(
       host.current!,
       (m) => {
@@ -199,7 +204,7 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
         if (['hall', 'hero', 'notice', 'welcome', 'blocked'].includes(m.op)) pending.current.settle();
         if (m.op === 'hall') setHall(m.view);
         if (m.op === 'arena') setFights(m.view);
-        if (m.op === 'blocked') block(m.message);
+        if (m.op === 'blocked') block(kept(m.message, m.said));
         if (m.op === 'welcome') {
           injuryRef.current = undefined;
           focusId.current = undefined;
@@ -209,9 +214,10 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
           block('');
           // Whoever still chooses a calling plays without a server, and with somebody who is not kept.
           if (m.epoch) first.current ??= begin(m.me, m.hero, Date.now());
-          if (m.receipt) toast('Lần lưu gần nhất · ' + m.receipt, LOOT);
+          const said = readSaid(m.said);
+          if (m.receipt) toast(said ? joined(say('tidings.lastKept'), said) : 'Lần lưu gần nhất · ' + m.receipt, LOOT);
         }
-        if (m.op === 'hero') toast(m.message, asked ? SAVED : LOOT);
+        if (m.op === 'hero') toast(kept(m.message, m.said), asked ? SAVED : LOOT);
         if (m.op === 'hero' || (m.op === 'welcome' && m.epoch)) {
           const mark = reached(known.current, m.hero),
             lord = wonBetween(known.current, m.hero),
@@ -221,12 +227,12 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
           known.current = m.hero;
           if (mark) toast(mark, SAVED);
         }
-        if (m.op === 'notice') toast(m.message, m.refused ? REFUSED : SAVED);
+        if (m.op === 'notice') toast(kept(m.message, m.said), m.refused ? REFUSED : SAVED);
         if (m.op === 'team') {
           setTeam(m);
           if (m.ping) {
-            setPing(m.ping);
-            toast(m.ping.text, PARTY);
+            const { text, said } = m.ping;
+            setPing({ ...m.ping, text: toast(kept(text, said && [said]), PARTY) });
             clearTimeout(signalTimer.current);
             signalTimer.current = window.setTimeout(() => setPing(undefined), 12000);
           } else
@@ -235,6 +241,7 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
             );
         }
         if (m.op === 'frame') {
+          wordFrame(m, read);
           injuryRef.current = injury(m, injuryRef.current);
           refresh((t) => t + 1);
         }
@@ -466,6 +473,8 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
     if (!stale && menu && hall) game?.link.action('hall:read');
   }, [stale]);
   useFocusWhen(!menu && !!fields, root);
+  /** The same fighter plays in another tab, and this one can take over. */
+  const elsewhere = typeof blocked === 'string' ? blocked.includes('tab') : listed(blocked)[0].code === 'gate.otherTab';
   const v = useWords(hero),
     calling = self?.calling ?? 'sword';
   const [blow, cast] = BLOWS[calling];
@@ -792,13 +801,13 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
           </div>
         ) : blocked ? (
           <Sheet title="Bến Đèn" touch={touch}>
-            <p>{blocked}</p>
-            {!blocked.includes('tab') && (
+            <p>{v(blocked)}</p>
+            {!elsewhere && (
               <Button primary onClick={() => location.assign(location.pathname + '?world')}>
                 Vào lại
               </Button>
             )}
-            {blocked.includes('tab') && (
+            {elsewhere && (
               <Button
                 primary
                 onClick={() => {
@@ -865,7 +874,7 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
                     hint={flags.keys && !touch && !apart && <ActionHint action="map" />}
                     place={
                       practice
-                        ? v(practice.scene?.title ?? lessons[practice.step])
+                        ? practice.scene?.title ?? v(lessons[practice.step])
                         : apart
                           ? t('glossary.arena')
                           : duel
@@ -958,7 +967,7 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
                     <p className="rank__goal">
                       {practice?.demo || practice?.scene
                         ? practice.scene
-                          ? v(practice.scene.hint)
+                          ? practice.scene.hint
                           : (practice.by ?? 'Thầy Giang') + ' đang diễn'
                         : practice
                           ? practice.response

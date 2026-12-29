@@ -502,7 +502,7 @@ const war = (subs: Banner['subs'] | null = ['e', 'f'], ready = ids) => {
     }),
   );
   const said: string[] = [];
-  const vs = new Versus(z, seats, (id, note) => said.push(id + ': ' + note));
+  const vs = new Versus(z, seats, (id, note) => said.push(id + ': ' + textOf(note)));
   const act = (id: string, cmd: string) => vs.action(id, 'vs:' + cmd, []);
   const tick = (n = 1) => {
     while (n--) {

@@ -11,7 +11,7 @@ export function heard(who: { id: string }, msg: Reply): Instruction | undefined 
     from = last.get(who)?.from;
   if (ping?.from === id) return;
   // To go home is no call to come, and ends an earlier one of the same person.
-  if (ping && !ping.text.endsWith('· Về bến')) {
+  if (ping && ping.said?.code !== 'tidings.calledHome') {
     last.set(who, ping);
     return { op: 'call', id, call: ping };
   }

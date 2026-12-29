@@ -56,21 +56,21 @@ export function parseHunt(h: Hero, arg: string, now: number) {
   const m = /^trip:(10|20|40):(25|40|60):(8|12|16):([01]):([01]):(none|reed|ore):([01248]):([0-8](?:,[0-8]){0,2})$/.exec(
     arg,
   );
-  requireRule(m, 'Chọn lại tuyến săn');
+  requireRule(m, 'refusals.routeAgain');
   const route = m[8].split(',').map(Number),
     log = journal(h)!;
   requireRule(
     new Set(route).size === route.length && route.every((i) => ordinary(i) && log.known.includes(i)),
-    'Chỉ chọn các bãi thường đã đi tay',
+    'refusals.routeUnknown',
   );
   const gather = m[6] === 'none' ? undefined : (m[6] as Gather);
   if (gather) {
     requireRule(
       h.journey?.bench && h.journey.features.includes('jobs') && route.some((i) => nodeFor(gather, i)),
-      'Chọn bãi có vật liệu và mở Sổ nghề',
+      'refusals.routeWithoutGoods',
     );
-    requireRule(budget(log, now).materials > 0, 'Đã nhặt đủ 8 vật liệu trong 24 giờ');
-  } else requireRule(m[7] === '0', 'Chưa chọn vật liệu');
+    requireRule(budget(log, now).materials > 0, 'refusals.gatheredEnough');
+  } else requireRule(m[7] === '0', 'refusals.noMaterial');
   return {
     minutes: +m[1],
     retreat: +m[2],

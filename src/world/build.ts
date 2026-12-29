@@ -198,7 +198,7 @@ export function canGuide(h: Hero, week: number) {
   return h.quests.includes('lake') && h.quests.includes('warden') && h.week < week;
 }
 export function rewardGuide(h: Hero, week: number) {
-  requireRule(canGuide(h, week), 'Chưa đủ điều kiện hướng dẫn');
+  requireRule(canGuide(h, week), 'refusals.guideNotYet');
   h.week = week;
   h.seals++;
   return [say('receipts.guided'), sigils(1)];
@@ -208,7 +208,7 @@ const sigils = (n: number) => brings(say('receipts.sigils', { n }), { seals: n }
 export const ashSaid = (ash: number) => brings(say('receipts.ash', { ash }), { ash });
 export function grant(h: Hero, r: Reward, random = Math.random): Saying[] {
   if (r.kind === 'lesson') {
-    requireRule(r.family && h.mastery[r.family] >= 48, 'Chưa mở bài luyện');
+    requireRule(r.family && h.mastery[r.family] >= 48, 'refusals.lessonClosed');
     const name = 'test-' + r.family;
     if (h.mastery[r.family] >= 960) {
       flag(h, 'master-' + r.family);
@@ -288,20 +288,20 @@ export function craft(h: Hero, id: string) {
   const p = current(h);
   if (/^(store|take|wear|print)-[0-9]+$/.test(id)) return decorate(h, id);
   if (id === 'focus' || id === 'pursuit') {
-    requireRule(h.xp >= 40, h.journey?.active ? 'Cần 40 tu vi' : 'Cần 40 XP');
+    requireRule(h.xp >= 40, h.journey?.active ? say('refusals.needXp', { xp: 40 }) : 'refusals.needOldXp');
     p.root = id;
     h.rootKnown = true;
     return say('receipts.rootChosen', { root: thing(id) });
   } else if (id.startsWith('preset-')) {
     const index = Number(id.slice(7));
-    requireRule(Number.isInteger(index) && index >= 0 && index < presetCount(h), 'Chưa mở bộ kiếm này');
+    requireRule(Number.isInteger(index) && index >= 0 && index < presetCount(h), 'refusals.setClosed');
     h.active = index;
     return say('receipts.setChosen', { n: index + 1 });
   } else if (id.startsWith('pair-')) {
     const [a, b] = id.slice(5).split('-') as Family[];
     requireRule(
       families.includes(a) && families.includes(b) && a !== b && id === 'pair-' + a + '-' + b,
-      'Cần hai họ kiếm khác nhau',
+      'refusals.twoFamilies',
     );
     p.pair = [a, b];
     if (!canSpread(h)) p.spread = false;
@@ -309,14 +309,14 @@ export function craft(h: Hero, id: string) {
   } else if (id === 'third' || id === 'spread' || id === 'sweep') {
     requireRule(
       id === 'third' ? h.owned.includes('anchor') : id === 'sweep' ? h.owned.includes('form') : canSpread(h),
-      'Chưa mở biến thể',
+      'refusals.variantClosed',
     );
     p[id] = !p[id];
     if (id === 'third') return say(p.third ? 'receipts.thirdSide' : 'receipts.thirdAnchor');
     if (id === 'sweep') return say(p.sweep ? 'receipts.sweepWide' : 'receipts.sweepThrust');
     return say(p.spread ? 'receipts.bladesSplit' : 'receipts.bladesJoined');
   } else if (id === 'seal') {
-    requireRule(h.seals > 0 && !h.quests.includes('seal'), 'Cần một ấn mới');
+    requireRule(h.seals > 0 && !h.quests.includes('seal'), 'refusals.needsSigil');
     h.seals--;
     flag(h, 'seal');
     h.style = 'seal';
@@ -329,24 +329,24 @@ export function craft(h: Hero, id: string) {
         (s === 'seal' && h.quests.includes(s)) ||
         (s === 'ink' && h.owned.includes(s)) ||
         (s === 'dye' && h.owned.includes(s)),
-      'Chưa mở nét mực',
+      'refusals.inkClosed',
     );
     h.style = s;
     return say(s ? 'receipts.styleOn' : 'receipts.styleOff');
   } else {
-    requireRule(Object.hasOwn(recipes, id), 'Công thức không tồn tại');
+    requireRule(Object.hasOwn(recipes, id), 'refusals.noRecipe');
     const key = id as Recipe;
     const [xp, cost] = recipes[key];
     const what = thing(key);
     const owned = h.owned.includes(key);
     if (!owned) {
-      requireRule(h.xp >= xp && h.ash >= cost, h.journey?.active ? 'Thiếu tu vi hoặc tro' : 'Thiếu XP hoặc tro');
-      if (key === 'link') requireRule(h.rootKnown, 'Chọn kỹ năng gốc trước');
-      if (key === 'anchor') requireRule(h.owned.includes('link'), 'Cần mở ô II');
-      if (key === 'form') requireRule(h.owned.includes('anchor'), 'Cần đột phá lần I');
+      requireRule(h.xp >= xp && h.ash >= cost, h.journey?.active ? 'refusals.lacksXpOrAsh' : 'refusals.lacksOldXpOrAsh');
+      if (key === 'link') requireRule(h.rootKnown, 'refusals.rootFirst');
+      if (key === 'anchor') requireRule(h.owned.includes('link'), 'refusals.needsSlot');
+      if (key === 'form') requireRule(h.owned.includes('anchor'), 'refusals.needsFirstStep');
       h.ash -= cost;
       h.owned.push(key);
-    } else requireRule(['sun', 'mist', 'coal', 'pearl'].includes(key), 'Đã mở');
+    } else requireRule(['sun', 'mist', 'coal', 'pearl'].includes(key), 'refusals.openAlready');
     if (key === 'sun' || key === 'mist') p.weapon = key;
     if (key === 'coal' || key === 'pearl') p.charm = key;
     syncBench(h);
@@ -388,23 +388,23 @@ function decorate(h: Hero, id: string): Said {
   const bag = (h.bag ??= emptyBag());
   const [op, raw] = id.split('-');
   const n = Number(raw);
-  requireRule(Number.isInteger(n) && patterns[n] && String(n) === raw, 'Mẫu không hợp lệ');
+  requireRule(Number.isInteger(n) && patterns[n] && String(n) === raw, 'refusals.badImpression');
   if (op === 'print') {
     requireRule(
       bag.petals >= 5 && ![...bag.pouch, ...bag.waiting].some((p) => p.pattern === n),
-      'Cần 5 cánh hoa và một mẫu chưa có',
+      'refusals.needsPetals',
     );
     bag.petals -= 5;
     return joined(takes(say('receipts.printed'), { petal: 5 }), collect(bag, { source: 'print/' + n, pattern: n }));
   }
   const from = op === 'take' ? bag.waiting : bag.pouch;
   const index = from.findIndex((p) => p.pattern === n);
-  requireRule(index !== -1, 'Mẫu không có trong kho này');
+  requireRule(index !== -1, 'refusals.impressionElsewhere');
   if (op === 'wear') {
     h.style = 'mark-' + n;
     return say('receipts.impressionWorn', { pattern: patternSaid(n) });
   }
-  if (op === 'take') requireRule(bag.pouch.length < pouchSize, 'Cất một mẫu vào kho trước');
+  if (op === 'take') requireRule(bag.pouch.length < pouchSize, 'refusals.storeFirst');
   if (h.style === 'mark-' + n) h.style = '';
   (op === 'take' ? bag.pouch : bag.waiting).push(from.splice(index, 1)[0]);
   return say(op === 'take' ? 'receipts.impressionTaken' : 'receipts.impressionStored');

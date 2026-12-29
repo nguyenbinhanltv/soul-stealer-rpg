@@ -19,12 +19,12 @@ export function retract(tx: Hall, id: string, who: string, kept = false) {
 export function teach(tx: Hall, cmd: string) {
   const [op, who, form, tip] = cmd.split(':'),
     id = tx.id;
-  requireRule(who && who !== id, 'Không thể tự gửi bài');
+  requireRule(who && who !== id, 'dealings.teachSelf');
   const h = tx.get(id),
     target = tx.get(who);
   if (op === 'remove') {
     const s = h.journey?.school;
-    requireRule(s?.sent?.peer.id === who || s?.received?.peer.id === who, 'Không còn chia sẻ');
+    requireRule(s?.sent?.peer.id === who || s?.received?.peer.id === who, 'dealings.notShared');
     retract(tx, id, who, true);
     return say('dealings.lessonStopped');
   }
@@ -35,18 +35,18 @@ export function teach(tx: Hall, cmd: string) {
     op === 'invite'
       ? tx.canContact(who)
       : !blocked(h, id, target, who) && [h, target].every((p) => (social(p)?.restricted ?? 0) <= tx.now);
-  requireRule(h.linked && target.linked && a && b && open, 'Không thể truyền bài');
+  requireRule(h.linked && target.linked && a && b && open, 'dealings.cannotTeach');
   if (op === 'invite') {
     requireRule(
       tx.near(who) && tx.here(id) && tx.here(who) && !a.sent && !b.received && a.received?.peer.id !== who,
-      'Cả hai cần có mặt tại bến và còn chỗ trống',
+      'dealings.teachBothHere',
     );
     // One digit for a form of thầy Giang, three for the own order of all of them.
     const order = orderOf(form ?? ''),
       k = order ? 3 : +form;
     requireRule(
       (order || /^[0-3]$/.test(form)) && /^[01]$/.test(tip) && canTeach(h, k, order && form),
-      'Cần tự giải bài trước khi truyền',
+      'dealings.solveFirst',
     );
     contact(h, tx.now);
     const lesson: Lesson = { v: 1, form: k, tip: +tip, loan: 'base', key: randomUUID() },
@@ -59,13 +59,13 @@ export function teach(tx: Hall, cmd: string) {
   }
   const letter = a.received,
     out = b.sent;
-  requireRule(letter?.peer.id === who && out?.peer.id === id && letter.lesson.key === out.lesson.key, 'Bài đã thu hồi');
+  requireRule(letter?.peer.id === who && out?.peer.id === id && letter.lesson.key === out.lesson.key, 'refusals.lessonRecalled');
   if (op === 'accept') {
-    requireRule(!letter.accepted, 'Đã nhận bài');
+    requireRule(!letter.accepted, 'dealings.lessonHeld');
     letter.accepted = out.accepted = true;
     return say('dealings.lessonTaken');
   }
-  requireRule(op === 'reply' && letter.solved && !letter.shared, 'Cần giải xong bài trước khi gửi lời đáp');
+  requireRule(op === 'reply' && letter.solved && !letter.shared, 'dealings.solveBeforeAnswer');
   letter.shared = out.shared = true;
   out.solved = letter.solved;
   if (letter.beat) out.beat = letter.beat;

@@ -30,7 +30,7 @@ export function beginHunt(z: Zone, p: Fighter, arg: string) {
       z.t >= p.endDash &&
       distance(p, places.gate) > 23 &&
       distance(p, places.boss) > 22,
-    'Rời khu đặc biệt và thoát giao tranh trước',
+    'refusals.leaveSpecial',
   );
   const options = parseHunt(p.hero, arg, Date.now());
   p.trip = {
@@ -113,7 +113,7 @@ function travel(z: Zone, p: Fighter, q: Trip, id: string) {
   const terrain = { area: z.area, winter: z.winter, iceOpen: z.iceOpen };
   q.path ??= startWalk(p, id, terrain, z.t);
   const step = q.path && steer(p, q.path, terrain, z.t);
-  if (!step || typeof step === 'string') return stopHunt(z, p, 'tidings.haltBlocked');
+  if (!step || 'code' in step) return stopHunt(z, p, 'tidings.haltBlocked');
   p.input = { ...step, keys: 0 };
 }
 /** Enemies come back 75 seconds after they fall, `campRespawn` in src/world/zone.ts. Whoever goes round three camps by

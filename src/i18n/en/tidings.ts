@@ -21,6 +21,10 @@ export default area({
   ledIntoBlow: 'Watch out for the blow · Stopped',
   mateGone: 'Your companion is no longer here · Stopped',
   mateReached: 'You have reached {who}',
+  reached: 'You have reached {place}',
+  wayBlocked: 'The way is blocked · Choose another one',
+  wayShut: 'The way has closed · Look at the map',
+  mateTooFar: 'Your companion is still far away · The guide has stopped',
 
   // The gate
   gateStands: 'Time is up · Quỷ Môn (Demon Gate) still stands',
@@ -86,4 +90,28 @@ export default area({
   arenaLeft: 'You left the Arena',
   arrived: 'You have arrived at {place}',
   dealAsked: '{who} asks you to trade · Open Companions, page Dock market',
+
+  // What a member of the party calls
+  calledHere: '{who} · Come here',
+  calledDanger: '{who} · Danger',
+  calledHome: '{who} · Back to the dock',
+
+  // What the companion found
+  birdOre: 'Lantern Bird · Ore near {place}',
+  birdReed: 'Lantern Bird · Bamboo near {place}',
+  foxCall: 'Bamboo Fox · {call} · {n} m',
+  foxCallLake: 'Bamboo Fox · {call} · over at Băng Hồ',
+  foxCallShore: 'Bamboo Fox · {call} · over at Bến Đèn',
+  foxCamp: 'Bamboo Fox · Foes left at {place}',
+
+  // What somebody fell to
+  fellSweep: 'A wide sweep · Dash past the edge of the fan',
+  fellQuake: 'The ground shook · Get out of the ring',
+  fellGate: 'A lane from Quỷ Môn (Demon Gate) · Dash sideways past its edge',
+  fellWisp: 'A soul shot · Dash as the ring closes',
+  fellBrute: 'A ground slam · Get behind it',
+  fellHusk: 'A claw · Parry as the fan closes',
+
+  // Of the last visit
+  lastKept: 'Last saved',
 });

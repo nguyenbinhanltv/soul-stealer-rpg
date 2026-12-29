@@ -25,6 +25,7 @@ import { initial } from '../../server/world/store';
 import type { Mob } from '../../src/world/zone';
 import { isolated } from './isolated';
 import { spoken } from './spoken';
+import { textOf } from '../../src/world/say';
 
 /** Before there was a choice everybody learnt all three arts. How each calling learns its own is in scene-callings. */
 const flags = features.filter((f) => f !== 'classes');
@@ -66,7 +67,7 @@ function play(s: Scene, how: How, seconds = 60) {
     s.p.input = { ...neutral(), ...how(s) };
     s.p.lastInput = s.z.t;
     solved = s.advance();
-    told.push(...s.told.splice(0));
+    told.push(...s.told.splice(0).map(textOf));
     s.z.events.length = 0;
   }
   return { solved, told };

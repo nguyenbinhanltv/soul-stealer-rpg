@@ -23,10 +23,10 @@ export function claimParcel(tx: Hall, [, ref, question]: string[]) {
     fresh = !review || review === 'open';
   requireRule(
     h.linked && record?.parcel && fresh && !asked(tx).includes(ref) && index(question, parcelQuestions),
-    'Chọn một lần nhận hàng chưa yêu cầu kiểm tra',
+    'dealings.chooseParcel',
   );
   s.reported = s.reported.filter((t) => t > now - 3600000);
-  requireRule(s.reported.length < 5, 'Tối đa năm phiếu mỗi giờ');
+  requireRule(s.reported.length < 5, 'dealings.fiveCases');
   const ticket = randomUUID();
   record.parcel.review = 'open';
   s.reported.push(now);
@@ -42,19 +42,19 @@ export function reviewParcel(tx: Hall, [op, ref, answer, good, n]: string[], sta
     parcel = ticket?.parcel;
   requireRule(
     tx.staff && ticket && parcel && ticket.from !== id && ticket.from === parcel.owner,
-    'Cần người hỗ trợ độc lập đăng nhập lại',
+    'dealings.supportAgain',
   );
   const { owner, repaid = [] } = parcel,
     { bench, wallet: w } = tx.get(owner).journey ?? {};
-  requireRule(bench && w, 'Không có rương nhận');
+  requireRule(bench && w, 'dealings.noChestThere');
   if (op === 'offer') {
     const bound = boundReason(tx.get(owner), good ?? '');
     requireRule(!bound, bound);
     const most = parcel.lines.reduce((sum, l) => sum + (l.good === good && !repaid.includes(l.good) ? l.n : 0), 0);
-    requireRule(!waits(parcel.proposal, now, staff), 'Đã có đề nghị đang chờ');
+    requireRule(!waits(parcel.proposal, now, staff), 'dealings.offerWaits');
     requireRule(
       index(answer, parcelReasons) && /^[1-9]\d?$/.test(n ?? '') && +n <= most,
-      'Bù nhiều nhất bằng số đã giao trong phiếu',
+      'dealings.offerTooHigh',
     );
     const line = { good, n: +n } as Line;
     parcel.proposal = { ...line, by: id, at: now, reason: +answer, code: randomUUID().slice(0, 8) };
@@ -79,7 +79,7 @@ export function reviewParcel(tx: Hall, [op, ref, answer, good, n]: string[], sta
     if (record && !open) record.review = 'repaid';
     note = brings(say('dealings.goodsReplaced', { n, good: thing(good), why: numbered('parcel', reason) }), { [good]: n });
   } else {
-    requireRule(op === 'reject', 'Không rõ phản hồi');
+    requireRule(op === 'reject', 'dealings.badAnswer');
     if (record) record.review = repaid.length ? 'repaid' : 'closed';
   }
   const said = joined(bare(note), say('dealings.caseNo', { ref: ticket.id.slice(0, 8) }));
@@ -99,5 +99,5 @@ export async function verifyCorrection(db: Client, entry: Correction) {
        AND changes#>>'{adjustment,id}'=$1::jsonb->>'id') AS done`,
     [JSON.stringify(entry)],
   );
-  requireRule(row.n >= entry.n && !row.done, 'Lần giao gốc không khớp hoặc đã được bù');
+  requireRule(row.n >= entry.n && !row.done, 'dealings.parcelUnknown');
 }

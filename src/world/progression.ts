@@ -169,13 +169,13 @@ export function combatMarks(book: RealmBook, id: Door) {
 }
 export function confirmDoor(h: Hero, id: string, now: number) {
   const b = h.journey?.book;
-  requireRule(h.journey?.active && b, 'Chưa mở võ cảnh');
+  requireRule(h.journey?.active && b, 'refusals.realmsClosed');
   const d = doors[b.passed];
-  requireRule(d && d.id === id, 'Hãy xem lại cửa đang luyện');
-  requireRule(h.xp >= d.xp, 'Chưa đủ tu vi');
+  requireRule(d && d.id === id, 'refusals.otherDoor');
+  requireRule(h.xp >= d.xp, 'refusals.notEnoughXp');
   const t = b.trials[d.id],
     old = weight(h);
-  requireRule(t.steps.length === d.hints.length, 'Hãy hoàn thành bài ' + d.name);
+  requireRule(t.steps.length === d.hints.length, say('refusals.finishTrial', { door: thing(d.id) }));
   t.at = now;
   t.set = h.active;
   b.passed++;

@@ -117,7 +117,7 @@ export function localActions({ hero: h, frame: f, self: p }: Omit<Props, 'send'>
     const unlearnt = artOn(h, 'ward') && ownPaths(h).includes('ward') && !trained(h.journey!.arts!, 'ward');
     if (f.area === 'shore' && near('forge', 12) && unlearnt) list.push(['arts', 'Học Trấn Lộ']);
     const post = Object.keys(marks(f.area)).find((id) => near(id));
-    if (post) list.push(...wardActions(h, post));
+    if (post) for (const [id, name] of wardActions(h, post)) list.push([id, v(name)]);
   }
   if (enabled(h, 'gear') && canWork(h)) {
     if (f.area === 'shore' && near('forge', 12)) list.push(['workshop', 'Cường hóa']);

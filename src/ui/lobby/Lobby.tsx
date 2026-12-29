@@ -10,7 +10,7 @@ import type { Say } from '../../i18n';
 import { LANGUAGES } from '../../i18n/language';
 import { useT } from '../../i18n/useT';
 import { MODES, type ModeId } from '../../modes';
-import { askSession, type Answer, type Session } from '../../net/account';
+import { answered, askSession, type Answer, type Session } from '../../net/account';
 import { GROUPS, type Group } from '../hub/way';
 import { useFocusWhen } from '../hooks';
 import { Key } from '../parts/Button';
@@ -230,7 +230,7 @@ export function Lobby({ game, open, touch, join, entry }: LobbyProps) {
     ask();
   };
   /** To the provider, who sends them back to the entry. */
-  const depart = (action: 'signin' | 'link') => () => send(action, (_, { url, error }) => (url ? location.assign(url) : refuse(error)));
+  const depart = (action: 'signin' | 'link') => () => send(action, (_, { url, error, said }) => (url ? location.assign(url) : refuse(answered(t, error, said) || undefined)));
   const ways: Ways = {
     ask,
     signIn: depart('signin'),

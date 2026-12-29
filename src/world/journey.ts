@@ -178,7 +178,7 @@ export function wantsField(h: Hero, e: FieldEvent) {
   );
 }
 export function applyField(h: Hero, e: FieldEvent): Said {
-  requireRule(h.journey && wantsField(h, e), 'Thế này đã lưu');
+  requireRule(h.journey && wantsField(h, e), 'refusals.formKept');
   if (e.kind === 'visit') {
     const count = h.journey.stable!.visits[e.mount!].push(e.place!);
     return say('receipts.milestone', { companion: thing(e.mount!), n: count });
@@ -219,7 +219,7 @@ export function applyField(h: Hero, e: FieldEvent): Said {
 }
 export function journeyCommand(hero: Hero, site: Site, command: string, now: number) {
   const j = hero.journey;
-  requireRule(j?.active, 'Chưa mở tu luyện');
+  requireRule(j?.active, 'refusals.pathClosed');
   const near = (point: Point, radius: number) => site.area === 'shore' && distance(site, point) <= radius;
   if (command.startsWith('merit:')) return meritCommand(hero, site, command.slice(6), now);
   if (command.startsWith('memory:')) return memoryCommand(hero, site, command.slice(7), now);
@@ -229,16 +229,16 @@ export function journeyCommand(hero: Hero, site: Site, command: string, now: num
   if (enabled(hero, 'story') && command.startsWith('story:')) return tale(hero, site, command.slice(6));
   if (enabled(hero, 'relics') && command.startsWith('relic:')) return relicCommand(hero, site, command.slice(6));
   if (command.startsWith('class:')) {
-    requireRule(near(places.shrine, 8), 'Đến bia đá để đổi lớp');
+    requireRule(near(places.shrine, 8), 'refusals.atTabletForClass');
     return changeCalling(hero, command.slice(6), now);
   }
   if (command.startsWith('door:')) {
-    requireRule(near(places.shrine, 8), 'Đến bia đá để phá cảnh');
+    requireRule(near(places.shrine, 8), 'refusals.atTabletForRealm');
     return confirmDoor(hero, command.slice(5), now);
   }
   if (command.startsWith('lesson:')) {
-    requireRule(near(places.dummy, 3), 'Đến gần hình nhân ở Bến Đèn');
+    requireRule(near(places.dummy, 3), 'refusals.atDockDummy');
     return answerTrial(j.book, command);
   }
-  requireRule(false, 'Thao tác không hợp lệ');
+  requireRule(false, 'refusals.unknown');
 }

@@ -3,6 +3,7 @@ import { useT } from '../i18n/useT';
 import type { Hero } from '../world/build';
 import { callingOf } from '../world/callings';
 import { enabled } from '../world/journey';
+import type { Frame } from '../world/protocol';
 import { RuleError } from '../world/rules';
 import { listed, readSaid, textOf, type Saying, type Word } from '../world/say';
 import { voiceOf } from '../world/voice';
@@ -25,6 +26,18 @@ export function reader(tell: Say, hero: Hero | undefined): (said: Word) => strin
 /** What is kept or sent with its data and, for pages from before the codes, as a sentence. The data may come from a release
  * that knows more lines than this page. */
 export const kept = (message: string, said: unknown): Word => readSaid(said) ?? message;
+/** The page and the canvas both read the words of a frame, so they are put into the language of the page once, in place. */
+export function wordFrame(f: Frame, read: (said: Word) => string): void {
+  if (f.petHint && readSaid([f.found])) f.petHint = read(f.found!);
+  if (f.fallen && readSaid([f.fell])) f.fallen = read(f.fell!);
+  const scene = f.practice?.scene;
+  if (!scene) return;
+  const { said } = scene;
+  scene.title = read(kept(scene.title, said?.title));
+  scene.hint = read(kept(scene.hint, said?.hint));
+  scene.marks = scene.marks.map((m, i) => ({ ...m, label: read(kept(m.label, said && [said.marks[i]])) }));
+  scene.acts = scene.acts.map(([id, name], i) => [id, read(kept(name, said && [said.acts[i]]))]);
+}
 export const useWords = (hero: Hero | undefined) => reader(useT('world'), hero);
 /** For plain code, which is asked anew each time. */
 export const wordsNow = (hero: Hero | undefined) => reader(speakers[languageOf('world')], hero);

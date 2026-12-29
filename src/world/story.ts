@@ -313,7 +313,7 @@ export function tale(h: Hero, p: Site, arg: string): Said {
   const pin = /^pin:(story|work[0-3]|side[0-5]|off)$/.exec(arg);
   if (pin) {
     const key = pin[1];
-    requireRule(!key.startsWith('side') || s.choices.length > Number(key.slice(4)), 'Chưa gặp người giao việc');
+    requireRule(!key.startsWith('side') || s.choices.length > Number(key.slice(4)), 'refusals.noGiver');
     s.pinned = key === 'off' ? '' : key;
     return say(s.pinned ? 'receipts.jobPinned' : 'receipts.jobUnpinned');
   }
@@ -322,13 +322,13 @@ export function tale(h: Hero, p: Site, arg: string): Said {
   const part = journal[n];
   const vow = /^oath:(boat|bell|later)$/.exec(arg);
   if (vow) {
-    requireRule(n === 3 && !s.oath && h.quests.includes('lake') && meet(part.stop, p), 'Hãy gióng chuông ở Miếu cổ');
+    requireRule(n === 3 && !s.oath && h.quests.includes('lake') && meet(part.stop, p), 'refusals.bellFirst');
     s.oath = vow[1] as Story['oath'];
     return say('receipts.oathKept');
   }
   const resolve = /^choose:([0-5]):([01])$/.exec(arg);
   if (resolve) {
-    requireRule(n === Number(resolve[1]) && target === part.stop && meet(target, p), 'Còn việc chưa hoàn thành');
+    requireRule(n === Number(resolve[1]) && target === part.stop && meet(target, p), 'refusals.workLeft');
     const choice = Number(resolve[2]);
     s.choices.push(choice);
     if (n === 1) s.read = 0;
@@ -341,20 +341,20 @@ export function tale(h: Hero, p: Site, arg: string): Said {
   const side = /^side:([0-5])$/.exec(arg);
   if (side) {
     const i = +side[1];
-    requireRule(i < n && meet(journal[i].side, p) && !s.side.includes(i), 'Chưa thể hoàn tất việc này');
+    requireRule(i < n && meet(journal[i].side, p) && !s.side.includes(i), 'refusals.sideNotYet');
     s.side.push(i);
     if (s.pinned === 'side' + i) s.pinned = '';
     s.marks++;
     return told('extra' + i);
   }
   const work = /^work:([0-3]):(\d+)$/.exec(arg);
-  requireRule(work, 'Việc không hợp lệ');
+  requireRule(work, 'refusals.noJob');
   const i = +work[1],
     turn = s.records[i];
   const npc = repeatGoal(h, i);
   requireRule(
     +work[2] === turn && workReady(h, i) && meet(npc, p),
-    'Chưa đủ công hoặc chưa gặp người giao',
+    'refusals.jobNotYet',
   );
   if (i === 0) {
     s.trees = 0;

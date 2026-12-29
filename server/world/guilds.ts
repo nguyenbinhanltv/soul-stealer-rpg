@@ -126,7 +126,7 @@ export function canLead(h: Hero, now: number) {
   );
 }
 export function lead(h: Hero, now: number) {
-  requireRule(canLead(h, now), 'Đã đủ người dẫn trong tuần này');
+  requireRule(canLead(h, now), 'dealings.guideFull');
   const s = social(h)!,
     week = guideWeek(now);
   s.led = (s.led ?? 0) + 1;
@@ -141,7 +141,7 @@ const greeting = (n: number) => say(`dealings.greeting${n}` as PlainCode);
 function transfer(tx: Hall, g: Guild) {
   const next = g.members.find((m) => m.id === g.successor?.id),
     owner = g.members.find((m) => m.id === g.owner)!;
-  requireRule(next?.rank === 2 && next.id !== owner.id, 'Người kế nhiệm phải còn là phó bang');
+  requireRule(next?.rank === 2 && next.id !== owner.id, 'dealings.heirLeft');
   owner.rank = 2;
   next.rank = 3;
   g.owner = next.id;
@@ -216,7 +216,7 @@ export function guildAction(tx: Hall, cmd: string): Said {
   const { id, now, data } = tx,
     h = tx.get(id),
     s = tx.friends(id);
-  requireRule(enabled(h, 'guild') && h.linked, 'Cần liên kết tài khoản để vào bang');
+  requireRule(enabled(h, 'guild') && h.linked, 'dealings.guildNeedsAccount');
   const [op, arg, value] = cmd.split(':');
   const mine = tx.guild(id);
   const war = mine && data.wars?.find((w) => w.guilds.includes(mine.id));
@@ -225,18 +225,18 @@ export function guildAction(tx: Hall, cmd: string): Said {
       !['close', 'offer', 'elect', 'agree'].includes(op) &&
         !(['leave', 'expel'].includes(op) && signed(war).includes(op === 'leave' ? id : arg)),
       // From the appointed time on, nobody can withdraw or cancel any more.
-      now < war.at ? 'Rút hoặc hủy lịch giữ đèn trước' : 'Đợi trận giữ đèn khép lại',
+      now < war.at ? 'dealings.guildWithdrawFirst' : 'dealings.guildWaitWar',
     );
   const eligible = (id: string) => {
     const h = tx.get(id);
     requireRule(
       h.linked && enabled(h, 'guild') && !tx.guild(id) && (social(h)?.restricted ?? 0) <= now,
-      'Kiếm sĩ không thể gia nhập',
+      'dealings.cannotJoin',
     );
   };
   const admit = (g: Guild, id: string) => {
     eligible(id);
-    requireRule(!g.closing && g.members.length < 24, 'Bang đang đóng hoặc đã đủ 24 người');
+    requireRule(!g.closing && g.members.length < 24, 'dealings.guildFull');
     const m = { ...member(tx, id, 0), trial: now + trialTime };
     g.members.push(m);
     set(tx, g, m);
@@ -248,12 +248,12 @@ export function guildAction(tx: Hall, cmd: string): Said {
   };
   if (op === 'create') {
     eligible(id);
-    requireRule(tx.here(id) && h.quests.includes('lake'), 'Gióng chuông ở Miếu cổ rồi về bến');
-    requireRule(/^[0-3]$/.test(arg) && cmd.split(':').length === 3, 'Chọn biểu trưng');
+    requireRule(tx.here(id) && h.quests.includes('lake'), 'dealings.bellThenDock');
+    requireRule(/^[0-3]$/.test(arg) && cmd.split(':').length === 3, 'dealings.chooseCrest');
     const name = guildName(value ?? '');
     requireRule(
       !data.guilds.some((g) => g.name.toLocaleLowerCase('vi') === name.toLocaleLowerCase('vi')),
-      'Tên bang đã có người dùng',
+      'dealings.nameTaken',
     );
     const owner = member(tx, id, 3);
     const g: Guild = {
@@ -282,39 +282,39 @@ export function guildAction(tx: Hall, cmd: string): Said {
   if (op === 'apply' || op === 'join' || op === 'withdraw') {
     eligible(id);
     const g = data.guilds.find((g) => g.id === arg);
-    requireRule(g && !g.closing, 'Bang đã đóng');
+    requireRule(g && !g.closing, 'dealings.guildGone');
     if (op === 'withdraw') {
       g.requests = g.requests.filter((r) => r.id !== id);
       g.invited = g.invited.filter((m) => m !== id);
       return say('dealings.applicationOff');
     }
-    requireRule(permitted(h, id, tx.get(g.owner), g.owner, now), 'Chưa thể liên hệ');
+    requireRule(permitted(h, id, tx.get(g.owner), g.owner, now), 'dealings.cannotContact');
     if (op === 'join') {
-      requireRule(g.invited.includes(id), 'Lời mời đã hết');
+      requireRule(g.invited.includes(id), 'dealings.inviteOver');
       return admit(g, id);
     }
     requireRule(
       !g.requests.some((r) => r.id === id) && g.requests.length < 48 && g.members.length < 24,
-      'Đã nộp đơn hoặc bang đã đầy',
+      'dealings.appliedOrFull',
     );
     contact(h, now);
     g.requests.push(tx.peer(id));
     return say('dealings.applied', { guild: g.name });
   }
-  requireRule(mine, 'Chưa gia nhập bang');
+  requireRule(mine, 'dealings.noGuild');
   const g = mine,
     me = g.members.find((m) => m.id === id)!,
     target = g.members.find((m) => m.id === arg),
     staff = me.rank >= 2,
     chief = g.owner === id;
   if (chief) g.active = now;
-  const helper = () => requireRule(standing(me, now), 'Tân binh cần 72 giờ hoặc phó bang nhận làm thành viên');
+  const helper = () => requireRule(standing(me, now), 'dealings.recruitWaits');
   if (op === 'exhibit') {
-    requireRule(tx.here(id) && !g.closing && enabled(h, 'home'), 'Về Bến Đèn để đặt kỷ vật');
+    requireRule(tx.here(id) && !g.closing && enabled(h, 'home'), 'dealings.exhibitAtDock');
     const picked = display(h);
-    requireRule(picked !== undefined && me.display !== memories[picked][0], 'Chọn kỷ vật khác ở Bến nhà');
+    requireRule(picked !== undefined && me.display !== memories[picked][0], 'dealings.exhibitOther');
     // Every change reaches the hero of each member.
-    requireRule((me.shown ?? 0) <= now - 600000, 'Vừa đặt kỷ vật · Đợi mười phút rồi đổi');
+    requireRule((me.shown ?? 0) <= now - 600000, 'dealings.exhibitWait');
     shelve(tx, g, () => {
       me.display = memories[picked][0];
       me.shown = now;
@@ -322,17 +322,17 @@ export function guildAction(tx: Hall, cmd: string): Said {
     return entry(g, say('dealings.exhibited', { who: who(me), memory: numbered('memory', picked) }), now);
   }
   if (op === 'collect') {
-    requireRule(me.display, 'Chưa có kỷ vật ở bang');
+    requireRule(me.display, 'dealings.noExhibit');
     shelve(tx, g, () => delete me.display);
     return say('dealings.exhibitTaken');
   }
   if (op === 'close' || op === 'cancel') {
-    requireRule(chief && !g.successor, 'Cần bang chủ và không có đề cử');
+    requireRule(chief && !g.successor, 'dealings.masterWithoutOffer');
     if (op === 'close') {
-      requireRule(!g.closing && arg === g.id, 'Xác nhận lại tên bang');
+      requireRule(!g.closing && arg === g.id, 'dealings.confirmGuild');
       g.closing = now + winding;
     } else {
-      requireRule(g.closing, 'Chưa yêu cầu giải tán');
+      requireRule(g.closing, 'dealings.notClosing');
       delete g.closing;
     }
     for (const m of g.members) set(tx, g, m);
@@ -343,7 +343,7 @@ export function guildAction(tx: Hall, cmd: string): Said {
     const out = op === 'leave' ? me : target;
     requireRule(
       out && out.id !== g.owner && (op === 'leave' || (staff && me.rank > out.rank)),
-      'Không thể loại thành viên này',
+      'dealings.cannotExpel',
     );
     shelve(tx, g, () => (g.members = g.members.filter((m) => m !== out)));
     g.takers = g.takers?.filter((x) => x !== out.id);
@@ -352,11 +352,11 @@ export function guildAction(tx: Hall, cmd: string): Said {
     delete tx.friends(out.id).guild;
     return entry(g, say(op === 'leave' ? 'dealings.left' : 'dealings.expelled', { who: who(out) }), now);
   }
-  requireRule(!g.closing, 'Bang đang chờ giải tán');
+  requireRule(!g.closing, 'dealings.isClosing');
   if (op === 'invite') {
     requireRule(
       staff && tx.near(arg) && tx.canContact(arg) && !g.invited.includes(arg) && g.invited.length < 48,
-      'Không thể mời kiếm sĩ này',
+      'dealings.cannotInviteHere',
     );
     eligible(arg);
     contact(h, now);
@@ -364,9 +364,9 @@ export function guildAction(tx: Hall, cmd: string): Said {
     return entry(g, say('dealings.invited', { who: who(me), target: tx.peer(arg) }), now);
   }
   if (op === 'accept' || op === 'deny') {
-    requireRule(staff && g.requests.some((r) => r.id === arg), 'Không còn đơn hoặc không có quyền');
+    requireRule(staff && g.requests.some((r) => r.id === arg), 'dealings.noApplication');
     if (op === 'accept') {
-      requireRule(permitted(h, id, tx.get(arg), arg, now), 'Không thể liên hệ');
+      requireRule(permitted(h, id, tx.get(arg), arg, now), 'dealings.noContact');
       tx.words.set(arg, joined(say('dealings.admitted', { guild: g.name }), g.greet !== undefined && greeting(g.greet)));
       return admit(g, arg);
     }
@@ -375,7 +375,7 @@ export function guildAction(tx: Hall, cmd: string): Said {
   }
   if (op === 'role') {
     const next = Number(value);
-    requireRule(staff && target && target.rank < me.rank && /^[012]$/.test(value) && next < me.rank, 'Không thể đổi chức');
+    requireRule(staff && target && target.rank < me.rank && /^[012]$/.test(value) && next < me.rank, 'dealings.cannotRank');
     const recruit = !standing(target, now);
     // A new term as deputy must never revive an offer from a previous term, including one saved by an older release.
     if (g.successor?.id === target.id && (target.rank !== 2 || next !== 2)) delete g.successor;
@@ -387,8 +387,8 @@ export function guildAction(tx: Hall, cmd: string): Said {
     return entry(g, say('dealings.roleChanged', { who: who(me), target: who(target) }), now);
   }
   if (op === 'notice') {
-    requireRule(staff && /^[0-5]$/.test(arg), 'Cần quyền phó bang');
-    requireRule(g.message !== +arg, 'Lời nhắn này đang treo');
+    requireRule(staff && /^[0-5]$/.test(arg), 'dealings.needsDeputy');
+    requireRule(g.message !== +arg, 'dealings.noticeHangs');
     g.message = +arg;
     delete g.takers;
     return entry(g, say('dealings.noticeSet', { who: who(me), notice: numbered('notice', g.message) }), now);
@@ -397,27 +397,27 @@ export function guildAction(tx: Hall, cmd: string): Said {
     const on = !!g.takers?.includes(id);
     if (op === 'take') {
       helper();
-      requireRule(arg === String(g.message) && !on, on ? 'Đã nhận việc này' : 'Bảng tin vừa đổi việc khác');
+      requireRule(arg === String(g.message) && !on, on ? 'dealings.jobHeld' : 'dealings.noticeChanged');
       g.takers = [...(g.takers ?? []), id];
       return say('dealings.jobTaken', { notice: numbered('notice', g.message) });
     }
-    requireRule(on, 'Chưa nhận việc này');
+    requireRule(on, 'dealings.jobNotHeld');
     g.takers = g.takers!.filter((i) => i !== id);
     return say('dealings.jobDropped');
   }
   if (op === 'hours') {
-    requireRule(/^(\d|[12]\d|3[01])$/.test(value ?? ''), 'Chọn các buổi trong ngày');
+    requireRule(/^(\d|[12]\d|3[01])$/.test(value ?? ''), 'dealings.chooseHours');
     if (arg === 'me') me.hours = +value || undefined;
     else {
-      requireRule(arg === 'guild' && chief, 'Bang chủ chọn giờ của bang');
+      requireRule(arg === 'guild' && chief, 'dealings.masterHours');
       g.hours = +value || undefined;
     }
     return say('dealings.hoursKept');
   }
   if (op === 'greet' || op === 'dye') {
     const list = op === 'greet' ? greetings : dyes;
-    requireRule(chief && g.stage > 1, 'Bang chủ chọn sau khi dựng Cột cờ');
-    requireRule(/^\d$/.test(arg) && +arg < list.length && g[op] !== +arg, 'Chọn mục khác');
+    requireRule(chief && g.stage > 1, 'dealings.masterAfterFlag');
+    requireRule(/^\d$/.test(arg) && +arg < list.length && g[op] !== +arg, 'dealings.chooseOther');
     g[op] = +arg;
     if (op === 'greet') return entry(g, say('dealings.greetingSet', { who: who(me), greeting: greeting(+arg) }), now);
     const dye = numbered('dye', +arg);
@@ -427,9 +427,9 @@ export function guildAction(tx: Hall, cmd: string): Said {
   if (op === 'lamps') {
     const n = g.lights ?? 0,
       price = lightPrices[n];
-    requireRule(tx.here(id) && g.stage > 0, 'Dựng xong Nhà đèn rồi về Bến Đèn để treo');
-    requireRule(price, 'Nhà đèn đã treo đủ bốn đèn');
-    requireRule(arg === String(n), 'Bang vừa treo thêm đèn · Xem lại giá');
+    requireRule(tx.here(id) && g.stage > 0, 'dealings.lampNeedsHouse');
+    requireRule(price, 'dealings.lampsFull');
+    requireRule(arg === String(n), 'dealings.lampPriceNew');
     requireRule(h.ash >= price, say('refusals.lacksAsh', { ash: price - h.ash }));
     h.ash -= price;
     g.lights = n + 1;
@@ -444,45 +444,45 @@ export function guildAction(tx: Hall, cmd: string): Said {
         (poll ? me.rank === 2 && g.active <= now - 30 * day : chief && tx.recent) &&
         target &&
         target.rank === 2,
-      'Cần xác minh lại tài khoản và chọn phó bang',
+      'dealings.offerNeedsSignIn',
     );
     g.successor = { id: arg, end: now + (poll ? 7 * day : offering), voters: poll ? [] : undefined };
     return entry(g, say('dealings.proposed', { who: who(me), target: who(target) }), now);
   }
   if (op === 'agree') {
     const a = g.successor;
-    requireRule(a && a.end > now, 'Đề cử đã hết');
+    requireRule(a && a.end > now, 'dealings.offerGone');
     if (!a.voters) {
-      requireRule(id === a.id && tx.recent, 'Cần đúng người nhận và đăng nhập lại');
+      requireRule(id === a.id && tx.recent, 'dealings.offerOther');
       return transfer(tx, g);
     }
-    requireRule(!a.voters.includes(id), 'Đã bỏ phiếu');
+    requireRule(!a.voters.includes(id), 'dealings.voted');
     a.voters.push(id);
     return entry(g, say('dealings.agreed', { who: who(me) }), now);
   }
   if (op === 'undo') {
-    requireRule(g.successor && (chief || g.successor.id === id), 'Không thể hủy');
+    requireRule(g.successor && (chief || g.successor.id === id), 'dealings.cannotUndo');
     delete g.successor;
     return entry(g, say('dealings.offerOff'), now);
   }
   if (op === 'give') {
-    requireRule(tx.here(id) && g.stage < projects.length, 'Đến nhà đèn ở bến để đóng góp');
+    requireRule(tx.here(id) && g.stage < projects.length, 'dealings.giveAtHouse');
     let n = 0;
     if (arg === 'blank') {
       const b = h.journey?.bench;
-      requireRule(b && lot(b, 'blank').bound >= 1, 'Cần một phôi khóa');
+      requireRule(b && lot(b, 'blank').bound >= 1, 'dealings.needsBoundBlank');
       lot(b, 'blank').bound--;
       n = shares.blank;
     } else if (arg === 'light') {
-      requireRule(s.lamps >= 1, 'Cần một đèn công từ 10 quái đánh tay');
+      requireRule(s.lamps >= 1, 'dealings.needsLight');
       s.lamps--;
       n = shares.light;
     } else if (arg === 'guide') {
-      requireRule(s.led, 'Dẫn một người mới từ bến tới bia đá trước');
+      requireRule(s.led, 'dealings.needsNewcomer');
       s.led--;
       n = shares.guide;
     }
-    requireRule(n, 'Chọn việc đóng góp');
+    requireRule(n, 'dealings.chooseGift');
     const given = g.members.map((m) => helped(g, m));
     g.members.forEach((m, i) => (m.work = given[i]));
     me.work! += n;
@@ -506,5 +506,5 @@ export function guildAction(tx: Hall, cmd: string): Said {
     for (const m of g.members) set(tx, g, m);
     return joined(note, entry(g, say('dealings.workFinished', { project }), now));
   }
-  requireRule(false, 'Thao tác bang không hợp lệ');
+  requireRule(false, 'dealings.badGuildOrder');
 }

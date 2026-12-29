@@ -14,6 +14,7 @@ import { adopt, gather } from '../storage/tower';
 import { alone, catchUp, crowded, fitting, isBlank, isEmpty, join, listsOf, over, readProfile, sameProfile, shared, withLists, type Lists, type Stay, type TowerProfile } from '../tower/profile';
 import { choicesOf, newest, readChoices, sameChoices, SHARED, withChoices, type Shared } from '../tower/settings';
 import { ownKey } from './ladder';
+import type { Saying } from '../world/say';
 
 const KEY = 'hon-kiem.tower';
 const PATIENCE = 12_000;
@@ -43,7 +44,7 @@ export type TowerState =
   /** Out of reach. What was reached waits here. */
   | { state: 'away' }
   /** The account takes nothing at the moment, and says why. */
-  | { state: 'held'; why: string }
+  | { state: 'held'; why: string; said?: Saying[] }
   | ({ state: 'offer' } & Offer)
   | {
       state: 'kept';
@@ -103,7 +104,14 @@ function remember(change: (memory: Memory) => Memory): void {
 class Off extends Error {}
 class Away extends Error {}
 /** The account has turned it down for a reason that a player understands. */
-class Refused extends Error {}
+class Refused extends Error {
+  constructor(
+    why: string,
+    readonly said?: Saying[],
+  ) {
+    super(why);
+  }
+}
 class Full extends Error {}
 
 type View = TowerView & { stale?: boolean; brought?: { wave: number; ash: number } };
@@ -257,7 +265,7 @@ export class TowerLink {
       } catch (error) {
         if (this.abort.signal.aborted) return;
         if (error instanceof Off) this.here.tell({ state: 'off' });
-        else if (error instanceof Refused) this.here.tell({ state: 'held', why: error.message });
+        else if (error instanceof Refused) this.here.tell({ state: 'held', why: error.message, ...(error.said && { said: error.said }) });
         else {
           this.here.tell({ state: error instanceof Full ? 'full' : 'away' });
           this.later();
@@ -284,14 +292,14 @@ export class TowerLink {
       this.shown = undefined;
       throw new Off();
     }
-    if (status === 409 && !answer.stale) throw new Refused(answer.error);
+    if (status === 409 && !answer.stale) throw new Refused(answer.error, answer.said);
     if (status !== 200 && status !== 409) throw new Away();
     return { ...answer, profile: readProfile(answer.profile), choices: readChoices(answer.choices) };
   }
   private async look(): Promise<View> {
     const view = await this.ask();
     // Nothing can be written, so there is no use in going on.
-    if (view.held) throw new Refused(view.held);
+    if (view.held) throw new Refused(view.held, view.said);
     return view;
   }
   /** `make` gives the order for what the account holds, or nothing once there is nothing to order. */

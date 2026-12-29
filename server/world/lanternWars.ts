@@ -49,7 +49,7 @@ export function expireWars(tx: Hall) {
 export function warAction(tx: Hall, cmd: string): Saying {
   const { id, now, data } = tx,
     g = tx.guild(id);
-  requireRule(g && !g.closing && readyToFight(tx.get(id), now) && tx.here(id), 'Cần thuộc bang, đủ điều kiện và đang ở bến');
+  requireRule(g && !g.closing && readyToFight(tx.get(id), now) && tx.here(id), 'dealings.warConditions');
   const me = g.members.find((m) => m.id === id)!,
     staff = me.rank >= 2;
   const [op, other, n] = cmd.split(':'),
@@ -58,9 +58,9 @@ export function warAction(tx: Hall, cmd: string): Saying {
     const b = data.guilds.find((a) => a.id === other);
     requireRule(
       staff && !w && b && b !== g && !b.closing && !scheduled(data, b.id) && ['5', '15', '60'].includes(n),
-      'Hai bang cần còn lịch trống',
+      'dealings.warCalendars',
     );
-    requireRule(tx.canContact(b.owner), 'Không thể mời');
+    requireRule(tx.canContact(b.owner), 'dealings.cannotInvite');
     (data.wars ??= []).push({
       id: randomUUID(),
       guilds: [g.id, b.id],
@@ -72,42 +72,42 @@ export function warAction(tx: Hall, cmd: string): Saying {
     });
     return say('dealings.warSet');
   }
-  requireRule(w && w.id === other, 'Lịch đấu đã thay đổi');
+  requireRule(w && w.id === other, 'dealings.warMoved');
   const side = w.guilds[0] === g.id ? 0 : 1;
   if (op === 'cancel') {
-    requireRule(staff && now < w.at, 'Trận đã chốt');
+    requireRule(staff && now < w.at, 'dealings.warFixed');
     remove(tx, w);
     return say('dealings.warOff');
   }
-  requireRule(now < w.at, 'Đã khóa danh sách');
+  requireRule(now < w.at, 'dealings.warListClosed');
   if (op === 'accept') {
-    requireRule(staff && side === 1 && !w.confirmed, 'Cần phó bang nhận lời');
+    requireRule(staff && side === 1 && !w.confirmed, 'dealings.warNeedsDeputy');
     w.confirmed = true;
     return say('dealings.warTaken');
   }
   const squad = w.squads[side];
-  requireRule(w.confirmed, 'Bang bạn chưa nhận lời');
+  requireRule(w.confirmed, 'dealings.warNotAccepted');
   if (op === 'sign' || op === 'sub') {
-    requireRule(canHoldLamp(me, now), 'Cần là thành viên và ở bang đủ 72 giờ');
-    requireRule(!signed(w).includes(id), 'Đã có tên trong danh sách');
+    requireRule(canHoldLamp(me, now), 'dealings.warNeedsMember');
+    requireRule(!signed(w).includes(id), 'dealings.warOnList');
     requireRule(
       signed(w).every((i) => !blocked(tx.get(i), i, tx.get(id), id)),
-      'Không thể xếp cùng trận',
+      'dealings.warTogether',
     );
     if (op === 'sub') {
-      requireRule(!w.subs?.[side], 'Bang đã có người thay');
+      requireRule(!w.subs?.[side], 'dealings.warHasSub');
       w.subs ??= [null, null];
       w.subs[side] = id;
     } else {
-      requireRule(squad.length < 2, 'Đã đủ hai người');
+      requireRule(squad.length < 2, 'dealings.warHasTwo');
       squad.push(id);
     }
   } else if (op === 'withdraw') {
-    requireRule(signed(w).includes(id), 'Chưa đăng ký');
+    requireRule(signed(w).includes(id), 'dealings.warNotOnList');
     if (w.subs?.[side] === id) w.subs[side] = null;
     else squad.splice(squad.indexOf(id), 1);
     delete tx.get(id).journey!.record!.banner;
-  } else requireRule(false, 'Không rõ lịch hẹn');
+  } else requireRule(false, 'dealings.badWarOrder');
   // Not for the substitute. An older release would leave it with them for ever.
   for (const who of w.squads.flat()) tx.get(who).journey!.record!.banner = structuredClone(w);
   return say(op === 'sign' ? 'dealings.warSigned' : op === 'sub' ? 'dealings.warSub' : 'dealings.warUnsigned');

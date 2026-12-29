@@ -4,7 +4,10 @@ import { codesInSet, settling, undoDays } from '../../server/world/accounts';
 import { VERSION } from '../../src/world/protocol';
 import type { Browser } from './browsers';
 import { call, earlier, fighter, household, lodge, minute, rows, take, travelled } from './household';
+import { say } from '../../src/world/say';
+import { spoken } from './spoken';
 
+const locked = spoken(say(settling));
 /** What a stolen recovery code is good for, and how the owner gets the account back. */
 const url = process.env.WORLD_TEST_DB,
   hour = 3600000,
@@ -34,11 +37,11 @@ it.skipIf(!url)('keeps everything that lasts from a thief with a code for three 
       const everything = async (b: Browser) => {
         expect((await call(store, b, 'read')).view!.staff).toBe(false);
         for (const cmd of ['guild:offer:' + mateId, 'guild:elect:' + mateId, 'guild:agree'])
-          await expect(call(store, b, cmd), cmd).rejects.toThrow(settling);
+          await expect(call(store, b, cmd), cmd).rejects.toThrow(locked);
         await expect(call(store, b, 'market:sell:bid:ore:1:20')).rejects.toThrow(/giờ sau khi liên kết/);
         // Straight from the provider, which is what opens these two on any other day.
         for (const action of ['codes', 'erase'])
-          expect(await b.post({ action }), action).toEqual({ status: 409, error: settling });
+          expect(await b.post({ action }), action).toEqual({ status: 409, error: locked, said: [{ code: settling }] });
       };
       await everything(thief);
       // The new Google account signs in like any other. That makes no difference.
@@ -56,14 +59,14 @@ it.skipIf(!url)('keeps everything that lasts from a thief with a code for three 
         Date.now = () => now() + off * 24 * hour;
         try {
           expect((await thief.post({ action: 'codes' })).status).toBe(409);
-          await expect(call(store, thief, 'guild:offer:' + mateId)).rejects.toThrow(settling);
+          await expect(call(store, thief, 'guild:offer:' + mateId)).rejects.toThrow(locked);
         } finally {
           Date.now = now;
         }
       }
       await earlier(pg, '71 hours 59 minutes');
       expect((await thief.post({ action: 'codes' })).status).toBe(409);
-      await expect(call(store, thief, 'guild:offer:' + mateId)).rejects.toThrow(settling);
+      await expect(call(store, thief, 'guild:offer:' + mateId)).rejects.toThrow(locked);
 
       // After three days it is an account like any other, for whoever signs in once more.
       await earlier(pg, '2 minutes');
@@ -292,7 +295,7 @@ it.skipIf(!url)('protects an account without a fighter in the same way', () =>
     const { id } = (await rows(pg, "SELECT id FROM world_account WHERE subject='river'"))[0];
     await take(thief, 'thief', codes[0]);
     // Deleting it would leave the owner nothing to come back to. So would taking another account in its place.
-    expect(await thief.post({ action: 'erase' })).toEqual({ status: 409, error: settling });
+    expect(await thief.post({ action: 'erase' })).toEqual({ status: 409, error: locked, said: [{ code: settling }] });
     expect((await thief.post({ action: 'codes' })).status).toBe(409);
     await thief.prove('recover', 'thief');
     expect((await thief.post({ action: 'recover', code: theirs[0] })).error).toMatch(/Hãy chọn tài khoản khác/);
@@ -329,7 +332,7 @@ it.skipIf(!url)('forgets who had an account before once nothing can be undone', 
     // Closing the feature changes nothing about the wait, nor about who may undo it.
     await reopen('all');
     const { id } = (await current().lookup(thief.token))!;
-    await expect(current().erase(id)).rejects.toThrow(settling);
+    await expect(current().erase(id)).rejects.toThrow(locked);
     const [{ issuer }] = await rows(pg, 'SELECT issuer FROM world_account');
     expect(await current().opens({ issuer, subject: 'river' })).toMatchObject({ id, undo: {} });
     await earlier(pg, '3 days');

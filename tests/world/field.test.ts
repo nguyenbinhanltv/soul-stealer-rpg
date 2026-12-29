@@ -232,7 +232,7 @@ function cross(h: Hero, winter: boolean) {
   const walk = startWalk(p, 'shrine', t, 0)!;
   for (let i = 0; i < 2000; i++) {
     const d = steer(p, walk, t, i);
-    if (typeof d === 'string') break;
+    if ('code' in d) break;
     act(z, p, 0, d.x, d.z);
     z.step();
   }
@@ -364,7 +364,7 @@ it('keeps a walk out of the ring and away from camps that lie on neither end', (
           den = Infinity;
         for (let tick = 0; tick < 3000; tick++) {
           const d = steer(pos, walk, t, tick);
-          if (typeof d === 'string') break;
+          if ('code' in d) break;
           move(pos, d.x, d.z, 0.15, t.area, t.winter, t.iceOpen);
           if (t.area === 'lake' && far(ringCenter, 14)) ring = Math.min(ring, distance(pos, ringCenter));
           for (const c of dens) if (far(c, 14)) den = Math.min(den, distance(pos, c));

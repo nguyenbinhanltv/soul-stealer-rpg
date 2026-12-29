@@ -367,18 +367,18 @@ describe.skipIf(!url)('a receipt', () => {
       const better = Buffer.from(JSON.stringify({ ...JSON.parse(Buffer.from(body, 'base64url').toString()), wave: 60 })).toString('base64url');
       const strange = new Signer(receiptKeys().secret).write({ run: randomUUID(), player: playerMark('one'), account, ...run(12), kills: 1, season: seasonOf(Date.now()), at: Date.now() });
       const wrong = [undefined, '', 7, `${name}.${better}.${signature}`, `${name}.${body}.`, `${name}.${strange.split('.').slice(1).join('.')}`];
-      for (const receipt of wrong) expect(await b.tower({ action: 'receipt', receipt })).toEqual({ status: 409, error: 'Phiếu này không đúng.' });
+      for (const receipt of wrong) expect(await b.tower({ action: 'receipt', receipt })).toEqual({ status: 409, error: 'Phiếu này không đúng.', said: [{ code: 'gate.runWrong' }] });
       // With a key that is not known here it may only be too early, so the page is to come again.
-      expect(await b.tower({ action: 'receipt', receipt: strange })).toEqual({ status: 503, error: 'Chưa nhận được phiếu này. Hãy thử lại sau.' });
-      expect(await other.tower({ action: 'receipt', receipt: good })).toEqual({ status: 409, error: 'Phiếu này thuộc tài khoản khác.' });
-      expect(await b.tower({ action: 'receipt', receipt: signed(account, { at: Date.now() - RECEIPT_LASTS - 1000 }) })).toEqual({ status: 409, error: 'Phiếu này đã quá bảy ngày.' });
+      expect(await b.tower({ action: 'receipt', receipt: strange })).toEqual({ status: 503, error: 'Chưa nhận được phiếu này. Hãy thử lại sau.', said: [{ code: 'gate.runLater' }] });
+      expect(await other.tower({ action: 'receipt', receipt: good })).toEqual({ status: 409, error: 'Phiếu này thuộc tài khoản khác.', said: [{ code: 'gate.runOther' }] });
+      expect(await b.tower({ action: 'receipt', receipt: signed(account, { at: Date.now() - RECEIPT_LASTS - 1000 }) })).toEqual({ status: 409, error: 'Phiếu này đã quá bảy ngày.', said: [{ code: 'gate.runOld' }] });
       expect((await b.tower({ action: 'receipt', receipt: signed(account, { at: Date.now() + 3600_000 }) })).status).toBe(409);
       expect((await b.tower({ action: 'receipt', receipt: signed(account, { season: 99 }) })).status).toBe(409);
       // The board signs it again for whoever has the key of the player, and it is still one run.
       const once = randomUUID();
       expect((await b.tower({ action: 'receipt', receipt: signed(account, { run: once }) })).status).toBe(200);
       const theirs = (await other.tower()).account;
-      expect(await other.tower({ action: 'receipt', receipt: signed(theirs, { run: once }) })).toEqual({ status: 409, error: 'Lượt này đã được nhận.' });
+      expect(await other.tower({ action: 'receipt', receipt: signed(theirs, { run: once }) })).toEqual({ status: 409, error: 'Lượt này đã được nhận.', said: [{ code: 'gate.runTaken' }] });
       expect((await other.tower()).version).toBe(0);
       // And the same run cannot say something else the second time.
       expect((await b.tower({ action: 'receipt', receipt: signed(account, { run: once, ...run(60) }) })).status).toBe(409);
@@ -394,7 +394,7 @@ describe.skipIf(!url)('a receipt', () => {
       // As a board from before this rule would have signed it.
       for (const who of [b, bare]) {
         const receipt = signed((await who.tower()).account, { run: 'da1e0011' + randomUUID().slice(8) });
-        expect(await who.tower({ action: 'receipt', receipt })).toEqual({ status: 409, error: 'Thử thách ngày không có tro.' });
+        expect(await who.tower({ action: 'receipt', receipt })).toEqual({ status: 409, error: 'Thử thách ngày không có tro.', said: [{ code: 'gate.runDaily' }] });
         expect(await who.tower()).toMatchObject({ version: 0, profile: { proven: null } });
       }
       expect((await heroOf(store(), b)).ash).toBe(ash);
@@ -419,7 +419,7 @@ describe.skipIf(!url)('a receipt', () => {
       expect(linked).toHaveLength(2);
 
       // Whoever holds the key of the player can have the same run signed for any account.
-      expect(await second.tower({ action: 'receipt', receipt: signed(theirs, { run: once }) })).toEqual({ status: 409, error: 'Lượt này đã được nhận.' });
+      expect(await second.tower({ action: 'receipt', receipt: signed(theirs, { run: once }) })).toEqual({ status: 409, error: 'Lượt này đã được nhận.', said: [{ code: 'gate.runTaken' }] });
       expect(await second.tower()).toMatchObject({ version: before.version, profile: before.profile });
       expect(await links()).toEqual(linked);
       // The first may not have heard the answer.
@@ -582,7 +582,7 @@ describe.skipIf(!url)('an account with a Tower', () => {
       const [{ id }] = both.imports;
       const orders = [{ action: 'save', version: both.version, profile: blankProfile() }, { action: 'undo', id, version: both.version }, { action: 'import', id: randomUUID(), version: both.version, profile: red },
         { action: 'settings', now, choices: {} }, { action: 'receipt', receipt: signed(account) }];
-      for (const order of orders) expect(await phone.tower(order), order.action).toEqual({ status: 409, error: expect.stringContaining('ba ngày') });
+      for (const order of orders) expect(await phone.tower(order), order.action).toEqual({ status: 409, error: expect.stringContaining('ba ngày'), said: [{ code: 'gate.settling' }] });
       await earlier(pg, '4 days');
       expect((await phone.tower({ action: 'undo', id, version: both.version })).profile).toEqual(had);
     }), 60_000);

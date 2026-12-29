@@ -56,6 +56,8 @@ export default areaLike<typeof english>()({
 
   // The door of the world
   saving: 'Đang lưu thế giới, xin chờ.',
+  leavingReload: 'Nhân vật đang chờ xóa. Tải lại nếu muốn giữ.',
+  overUseCode: 'Phiên đã hết hạn. Dùng mã khôi phục để trở lại.',
   regionRests: 'Vùng đang khôi phục, xin chờ',
   outdated: 'Thế giới đã đổi phiên bản. Tải lại để tiếp tục.',
   otherTab: 'Nhân vật đang chơi ở tab khác.',

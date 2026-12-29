@@ -36,7 +36,7 @@ export const dungeon = (kind: Dungeon, step: number, hard: boolean): Goal => ({
   open(party, t, areaPreview, now) {
     const owners = party.filter((p) => isNext(p.hero, { kind, step, hard }, now)),
       held = (p: Guest) => ticketFor(p.hero, kind, now);
-    requireRule(owners.length, 'Người giữ điểm lưu đã rời');
+    requireRule(owners.length, 'refusals.holderLeft');
     const saved = held(owners[0]);
     // A win is recorded once for each ticket and stage. Somebody who has already won here on this ticket and comes back
     // to help would get nothing and stay at this door, so only a party that shares one ticket goes on with it.

@@ -12,6 +12,7 @@ import { initial } from '../../server/world/store';
 import type { Mob } from '../../src/world/zone';
 import { isolated } from './isolated';
 import { spoken } from './spoken';
+import { textOf } from '../../src/world/say';
 
 /** Before there was a choice everybody learnt all three arts. How each calling learns its own is in scene-callings. */
 const plain = features.filter((f) => f !== 'classes');
@@ -38,7 +39,7 @@ function play(s: Scene, how: (s: Scene) => Keys | undefined | void, seconds = 40
     s.p.input = { ...neutral(), ...how(s) };
     s.p.lastInput = s.z.t;
     solved = s.advance();
-    told.push(...s.told.splice(0));
+    told.push(...s.told.splice(0).map(textOf));
     s.z.events.length = 0;
   }
   return { solved, told };
@@ -155,7 +156,7 @@ it.each(blows)('is done beside the ferryman as well · %s %i', (art, step) => {
   const struck = !(art === 'breath' && (step === 2 || step === 3)) && !(art === 'body' && step === 2);
   expect(meant > 0).toBe(struck);
   expect(s.shown(true)).toMatchObject({ art, step });
-  expect(s.parting).toContain('Người lái đò · ');
+  expect(textOf(s.parting!)).toContain('Người lái đò · ');
 });
 
 const still = () => ({});

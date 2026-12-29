@@ -30,7 +30,7 @@ import { WorldAdventure, type Page } from '../../src/ui/WorldAdventure';
 import { nodesAt } from '../../src/world/workshop';
 import { initial } from '../../server/world/store';
 import { Region, type RegionEvent } from '../../server/world/region';
-import { textOf } from '../../src/world/say';
+import { say, textOf } from '../../src/world/say';
 import { spoken } from './spoken';
 const hero = () => {
   const h = freshHero('Như');
@@ -245,7 +245,7 @@ it('reaches every shore pin and crosses both seasonal passes with actual collisi
       expect(walk, id).toBeTruthy();
       for (let tick = 0; tick < 2000; tick++) {
         const d = steer(pos, walk, terrain, tick);
-        if (typeof d === 'string') break;
+        if ('code' in d) break;
         move(pos, d.x, d.z, 0.15, terrain.area, terrain.winter, terrain.iceOpen);
       }
       // The pass that is closed this season is reached at its bank, near enough for its bamboo.
@@ -256,7 +256,7 @@ it('reaches every shore pin and crosses both seasonal passes with actual collisi
   const t: Terrain = { area: 'lake', winter: true, iceOpen: true };
   const walk = startWalk(origin, 'shrine', t, 0)!;
   t.iceOpen = false;
-  expect(steer(origin, walk, t, 3)).toContain('khép');
+  expect(steer(origin, walk, t, 3)).toEqual(say('tidings.wayShut'));
   expect(routeTo(lakePlaces.shrine, 'dock', t)).toEqual([]);
   expect(routeTo(origin, '__proto__', t)).toEqual([]);
 });
@@ -376,11 +376,11 @@ it('looks for another way twice when somebody cannot move, then says that the wa
     walk = startWalk(start, 'forge', t, 0)!;
   const searches: number[] = [];
   let path = walk.path,
-    said = '',
+    said: string | undefined,
     tick = 0;
   for (; tick < 20 * HZ && !said; tick++) {
     const d = steer(start, walk, t, tick);
-    if (typeof d === 'string') said = d;
+    if ('code' in d) said = spoken(d);
     else if (walk.path !== path) {
       path = walk.path;
       searches.push(tick);
@@ -394,7 +394,7 @@ it('looks for another way twice when somebody cannot move, then says that the wa
     other = startWalk(moving, 'forge', t, 0)!;
   for (let i = 0; i < 12 * HZ; i++) {
     if (i % (2 * HZ) === 0) moving.x += 0.6;
-    expect(typeof steer(moving, other, t, i)).toBe('object');
+    expect(steer(moving, other, t, i)).not.toHaveProperty('code');
   }
   expect(other.attempts).toBe(0);
 });

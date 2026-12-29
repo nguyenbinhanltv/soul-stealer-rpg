@@ -1,18 +1,25 @@
-import { textOf, type Said, type Word } from './say.ts';
+import { say, spoken, textOf, type PlainCode, type Said } from './say.ts';
 
 /** How long a deleted fighter can still be kept. The owner's decision of 28/12/2026. */
 export const eraseDays = 30;
-type Why = Word | undefined;
+/** The code alone, where a line has nothing to fill in. */
+type Why = PlainCode | Said;
 /** Something that the rules do not allow. `said` goes to the page of whoever asked for it, the message to pages and logs
  * that know nothing of codes. */
 export class RuleError extends Error {
-  readonly said?: Said;
+  readonly said: Said;
   constructor(why: Why) {
-    super(typeof why === 'string' ? why : why && textOf(why));
-    if (typeof why === 'object') this.said = why;
+    const said = typeof why === 'string' ? say(why) : why;
+    super(textOf(said));
+    this.said = said;
   }
 }
-/** `why` may come out of a function that finds nothing wrong, and then there is nothing to say. */
-export function requireRule(ok: unknown, why: Why): asserts ok {
-  if (!ok) throw new RuleError(why);
+/** `why` may come out of a function that finds nothing wrong, and then `ok` holds. */
+/** What the entry answers to an order that it does not carry out. */
+export function refusal(why: Why) {
+  const { message: error, said } = spoken(typeof why === 'string' ? say(why) : why);
+  return { error, said };
+}
+export function requireRule(ok: unknown, why: Why | undefined): asserts ok {
+  if (!ok) throw new RuleError(why ?? 'refusals.unknown');
 }

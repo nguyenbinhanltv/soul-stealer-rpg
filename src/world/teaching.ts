@@ -92,6 +92,8 @@ export type Staging = {
   marks: Rune[];
   /** What can be done here beside fighting, as commands and their names. */
   acts: [string, string][];
+  /** The same words for a page that knows the codes. */
+  said?: { title: Saying[]; hint: Saying[]; marks: Saying[]; acts: Saying[] };
   /** The actor who carries the lantern, or the ferryman. */
   bearer?: string;
   /** A narrow way to stay on, `half` metres to both sides. */
@@ -114,15 +116,15 @@ export type Training = {
 export type Mastery = { id: string; lesson: Lesson; attempt: string; ticks: number; beat?: Beat };
 export function lessonFor(h: Hero, choice: string): Lesson {
   const s = school(h);
-  requireRule(s, 'Tạm dừng truyền dạy');
+  requireRule(s, 'refusals.teachingClosed');
   if (choice === 'letter') {
     const l = s.received;
-    requireRule(l && validLesson(h, l.lesson), 'Chưa nhận bài hoặc đã thu hồi');
+    requireRule(l && validLesson(h, l.lesson), 'refusals.noLetter');
     return l.lesson;
   }
   if (choice === 'reply') {
     const l = s.sent;
-    requireRule(l?.shared && l.beat, 'Chưa có lời đáp để xem');
+    requireRule(l?.shared && l.beat, 'refusals.noAnswer');
     return { ...l.lesson, beat: l.beat };
   }
   const [kind, key] = choice.split(':'),
@@ -131,11 +133,11 @@ export function lessonFor(h: Hero, choice: string): Lesson {
     const why = unjoined(h),
       own = s.own?.[key],
       beat = kind === 'own' ? own?.beat : own?.answer?.beat;
-    requireRule(!why, why ?? '');
-    requireRule(beat || kind === 'own', 'Chưa có lời đáp để xem');
+    requireRule(!why, why);
+    requireRule(beat || kind === 'own', 'refusals.noAnswer');
     return { v: 1, form: 3, tip: 0, loan: 'base', key: 'own', order, ...(beat && { beat }) };
   }
-  requireRule(/^[0-3]$/.test(choice), 'Chọn bài luyện');
+  requireRule(/^[0-3]$/.test(choice), 'refusals.chooseLesson');
   return { v: 1, form: +choice, tip: 0, loan: 'base', key: 'npc' };
 }
 /** Whose timing the lesson of `lessonFor` carries. */
@@ -169,7 +171,7 @@ export function solveLesson(h: Hero, m: Mastery): Said {
   const s = school(h),
     l = m.lesson,
     i = l.form;
-  requireRule(s && validLesson(h, l) && m.ticks > 0, 'Bài đã thu hồi');
+  requireRule(s && validLesson(h, l) && m.ticks > 0, 'refusals.lessonRecalled');
   const beat = validBeat(i, m.beat) ? m.beat : undefined,
     seconds = (m.ticks / 60).toFixed(1);
   if (l.key === 'own') {

@@ -180,10 +180,10 @@ export function changeWait(h: Hero, now: number) {
  * today's words (`voice.ts`). */
 export const FORMER_NAME = 'Kiếm tu';
 export function changeCalling(h: Hero, to: string, now: number, choices = opened): Saying {
-  requireRule(enabled(h, 'classes') && choices.includes(to as Calling), 'Lớp này chưa mở');
-  requireRule(to !== callingOf(h), 'Đang là ' + craftOf(h).name);
+  requireRule(enabled(h, 'classes') && choices.includes(to as Calling), 'refusals.classClosed');
+  requireRule(to !== callingOf(h), say('refusals.classSame', { calling: callingSaid(callingOf(h)) }));
   const wait = changeWait(h, now);
-  requireRule(!wait, 'Đổi lớp được sau ' + wait + ' ngày');
+  requireRule(!wait, say('refusals.classWait', { n: wait }));
   if (h.xp >= freeUntil && h.calling) h.turned = now;
   h.calling = to as Calling;
   wear(h);

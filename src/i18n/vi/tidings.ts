@@ -20,6 +20,10 @@ export default areaLike<typeof english>()({
   ledIntoBlow: 'Coi chừng đòn đánh · Đã dừng',
   mateGone: 'Đồng đội không còn ở đây · Đã dừng',
   mateReached: 'Đã tới chỗ {who}',
+  reached: 'Đã đến {place}',
+  wayBlocked: 'Đường bị chắn · Hãy chọn lối khác',
+  wayShut: 'Đường đã khép · Xem bản đồ',
+  mateTooFar: 'Đồng đội còn đi xa · Đã dừng dẫn đường',
 
   // The gate
   gateStands: 'Hết giờ · Quỷ Môn chưa vỡ',
@@ -85,4 +89,28 @@ export default areaLike<typeof english>()({
   arenaLeft: 'Đã rời Võ Đài',
   arrived: 'Đã sang {place}',
   dealAsked: '{who} mời trao đổi · Mở Đồng hành, Chợ bến',
+
+  // What a member of the party calls
+  calledHere: '{who} · Đến đây',
+  calledDanger: '{who} · Nguy hiểm',
+  calledHome: '{who} · Về bến',
+
+  // What the companion found
+  birdOre: 'Chim đèn · Quặng gần {place}',
+  birdReed: 'Chim đèn · Trúc gần {place}',
+  foxCall: 'Cáo trúc · {call} · {n} m',
+  foxCallLake: 'Cáo trúc · {call} · bên Băng Hồ',
+  foxCallShore: 'Cáo trúc · {call} · bên Bến Đèn',
+  foxCamp: 'Cáo trúc · {place} còn quái',
+
+  // What somebody fell to
+  fellSweep: 'Quét rộng · Lướt qua mép quạt',
+  fellQuake: 'Chấn địa · Ra ngoài vòng',
+  fellGate: 'Quỷ Môn quét dọc · Lướt ngang qua mép',
+  fellWisp: 'Đạn hồn · Lướt lúc vòng khép',
+  fellBrute: 'Nện đất · Ra sau lưng',
+  fellHusk: 'Cào · Đỡ khi quạt khép',
+
+  // Of the last visit
+  lastKept: 'Lần lưu gần nhất',
 });

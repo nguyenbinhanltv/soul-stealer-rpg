@@ -23,14 +23,12 @@ export function ties(data: HallData, id: string, guilds: boolean) {
     x = data.exchange;
   if (g)
     return g.owner !== id
-      ? 'Rời bang trước khi xóa kiếm sĩ.'
+      ? 'gate.eraseLeaveGuild'
       : g.members.length > 1
-        ? 'Trao chức bang chủ rồi rời bang trước khi xóa kiếm sĩ.'
-        : 'Giải tán bang trước khi xóa kiếm sĩ.';
-  if (x?.deals.some((d) => d.members.some((m) => m.id === id))) return 'Khép lượt trao đổi trước khi xóa kiếm sĩ.';
-  if (x?.sales.some((s) => s.seller.id === id || s.leader === id))
-    return 'Chợ còn giữ hàng hoặc đồng của bạn. Đợi lô khép lại rồi xóa.';
-  return '';
+        ? 'gate.eraseHandGuild'
+        : 'gate.eraseCloseGuild';
+  if (x?.deals.some((d) => d.members.some((m) => m.id === id))) return 'gate.eraseEndDeal';
+  if (x?.sales.some((s) => s.seller.id === id || s.leader === id)) return 'gate.eraseMarket';
 }
 /** Gives the new name to every copy of this person that carries their code. Where they stand in something that was said, a
  * line of the dictionary takes their place, so that it is read in the language of whoever reads it. */
@@ -197,7 +195,7 @@ export async function askErase(db: Client, id: string, guilds: boolean, dry = fa
      WHERE id=$1 RETURNING floor(extract(epoch from erase_at)*1000)::float8 AS at`,
     [id],
   );
-  requireRule(row, 'Không có kiếm sĩ này');
+  requireRule(row, 'gate.unknownFighter');
   // Every way back that works today has to work until the last day.
   await db.query(
     `UPDATE world_device SET expires=greatest(expires,now()+interval '${eraseDays} days') WHERE owner=$1 AND expires>now()`,
@@ -272,7 +270,7 @@ export async function erase(db: Client, id: string, guilds: boolean): Promise<'e
     like = '%' + id + '%';
   // Coins leave the world like a fee, so the sum of all wallets still fits what was given out.
   if (coins) {
-    requireRule(x, 'Thiếu sổ chợ');
+    requireRule(x, 'gate.marketBookMissing');
     const previous = { fees: x.fees, issued: x.issued };
     x.fees += coins;
     await db.query("INSERT INTO world_hall_log(request,op,result,changes) VALUES ($1,'erase','Đã xóa kiếm sĩ',$2)", [

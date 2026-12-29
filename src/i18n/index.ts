@@ -16,9 +16,16 @@ import vietnameseCarried from './vi/carried';
 type English = typeof english & { carried: typeof englishCarried };
 /** `area.line` */
 export type Key = { [A in keyof English]: `${A}.${keyof English[A] & (string | number)}` }[keyof English];
-/** Lines may be numbers, such as the choices of a volume, but a key is always text. */
-type Lines<A extends keyof English> = { [L in keyof English[A] as `${L & (string | number)}`]: English[A][L] };
-type PhraseOf<K extends Key> = K extends `${infer A extends keyof English}.${infer L}` ? (L extends keyof Lines<A> ? Lines<A>[L] : never) : never;
+/** Lines may be numbers, such as the choices of a volume, but a key is always text. Looked up one by one: to spell out the
+ * keys of a whole area for each line is more than the compiler has patience for. */
+type LineOf<Lines, L extends string> = L extends keyof Lines
+  ? Lines[L]
+  : L extends `${infer N extends number}`
+    ? N extends keyof Lines
+      ? Lines[N]
+      : never
+    : never;
+type PhraseOf<K extends Key> = K extends `${infer A extends keyof English}.${infer L}` ? LineOf<English[A], L> : never;
 type Needs<K extends Key> = [Names<PhraseOf<K>>] extends [never] ? [] : [filling: Filling<Names<PhraseOf<K>>>];
 /** A line that says all by itself, for whoever keeps keys in a list. */
 export type PlainKey = { [K in Key]: [Names<PhraseOf<K>>] extends [never] ? K : never }[Key];

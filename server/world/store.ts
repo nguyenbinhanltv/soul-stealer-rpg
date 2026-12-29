@@ -102,6 +102,8 @@ export type Account = Device & {
   hero: Hero;
   place: LocationState;
   receipt: string;
+  /** The same as data. Missing where an older release has written it. */
+  said?: Saying[] | null;
   leaving?: number;
   /** This visit has lengthened the session, so the cookie has to last longer too. */
   renewed?: boolean;
@@ -117,7 +119,10 @@ type Mutation = {
 };
 /** `said` is missing for an order that an older release has carried out. */
 export type Receipt = { id: string; hero: Hero; message: string; said?: Saying[] };
-const over = 'Phiên trên thiết bị này đã kết thúc.';
+const over = 'gate.deviceOver';
+/** An older release writes a receipt without data, and its sentence stands for it then. */
+const lastSaid = `(SELECT CASE WHEN r.message=c.receipt THEN r.detail->'said' END FROM world_receipt r
+ WHERE r.character_id=c.id ORDER BY r.revision DESC LIMIT 1) AS said`;
 /** What the audit compares with the last receipt that holds the whole bench, and with the last one that holds the robes,
  * the jades and the souls. */
 function holdings(h: Hero) {
@@ -370,7 +375,7 @@ export class WorldStore {
       const {
         rows: [a],
       } = await this.db.query<Account & { inherited: number }>(
-        `SELECT c.id,c.hero,c.place,c.receipt,floor(extract(epoch from c.erase_at)*1000)::float8 AS leaving,
+        `SELECT c.id,c.hero,c.place,c.receipt,${lastSaid},floor(extract(epoch from c.erase_at)*1000)::float8 AS leaving,
          s.xp AS inherited,${sessionColumns} FROM ${session}
          JOIN world_character c ON c.id=k.id LEFT JOIN world_realm_start s ON s.id=c.id`,
         [digest(token)],
@@ -583,7 +588,7 @@ export class WorldStore {
       );
       if (!profile) return;
       const { rows } = await this.db.query(
-        `SELECT message,revision::integer,at,xp,ash FROM world_receipt
+        `SELECT message,detail->'said' AS said,revision::integer,at,xp,ash FROM world_receipt
          WHERE character_id=$1 AND ($2::bigint IS NULL OR revision<$2) ORDER BY revision DESC LIMIT 26`,
         [profile.id, before ?? null],
       );
@@ -703,11 +708,11 @@ export class WorldStore {
       const prior = previous.get(key);
       if (prior) {
         const { message, said } = prior;
-        requireRule(prior.command === command, 'Lệnh đã dùng cho thao tác khác');
+        requireRule(prior.command === command, 'gate.orderUsed');
         receipts.push({ id, hero: structuredClone(hero), message, said });
         continue;
       }
-      requireRule(version === null || hero.version === version, 'Số dư vừa thay đổi, hãy kiểm tra lại');
+      requireRule(version === null || hero.version === version, 'gate.balanceMoved');
       const issued = hero.journey?.bench?.issued;
       const note = apply(hero),
         message = wordsOf(note),
@@ -840,7 +845,7 @@ export class WorldStore {
           command: 'shrine',
           version,
           apply(h) {
-            requireRule(!h.quests.includes('shrine'), 'Đã hoàn thành');
+            requireRule(!h.quests.includes('shrine'), 'refusals.done');
             flag(h, 'shrine');
             first = true;
             return said;
@@ -873,7 +878,7 @@ export class WorldStore {
           command: 'lake',
           version,
           apply(h) {
-            requireRule(h.quests.includes('ferry') && !h.quests.includes('lake'), 'Chuông chỉ gióng lần đầu qua hồ');
+            requireRule(h.quests.includes('ferry') && !h.quests.includes('lake'), 'gate.bellOnce');
             flag(h, 'lake');
             first = true;
             return said;
@@ -1071,7 +1076,7 @@ export class WorldStore {
           seats.length > 0 &&
           seats.length <= 4 &&
           new Set(seats.map(([id]) => id)).size === seats.length,
-        'Chuyến đò không hợp lệ',
+        'gate.badTrip',
       );
       await this.positions(seats);
       const accounts = await this.passengers(seats);
@@ -1086,7 +1091,7 @@ export class WorldStore {
               a.hero.quests.includes('ferry')
             );
           }),
-        'Quyền điều khiển vùng đã thay đổi',
+        'gate.otherServer',
       );
       await this.db.query(
         `INSERT INTO world_crossing(ticket,origin,destination,seats,expires,status) VALUES($1,$2,$3,$4,$5,'held')`,
@@ -1097,7 +1102,7 @@ export class WorldStore {
   }
   private async passengers(seats: Positions) {
     const result = await this.db.query<Account & { inherited: number }>(
-      `SELECT c.id,c.hero,c.place,c.receipt,s.xp AS inherited FROM world_character c
+      `SELECT c.id,c.hero,c.place,c.receipt,${lastSaid},s.xp AS inherited FROM world_character c
        LEFT JOIN world_realm_start s ON s.id=c.id WHERE c.id=ANY($1::uuid[]) ORDER BY c.id FOR UPDATE OF c`,
       [seats.map(([id]) => id)],
     );
@@ -1113,14 +1118,14 @@ export class WorldStore {
          RETURNING origin,destination,seats`,
         [ticket],
       );
-      requireRule(trip, 'Hết thời gian giữ chỗ trên đò');
+      requireRule(trip, 'gate.seatOver');
       for (const [id, loc] of trip.seats as Positions) {
         const next = { ...loc, ...origin, area: trip.destination, owner: loc.owner + 1 };
         const updated = await this.db.query(
           `UPDATE world_character SET place=$2 WHERE id=$1 AND (place->>'owner')::bigint=$3 AND place->>'area'=$4`,
           [id, next, loc.owner, trip.origin],
         );
-        requireRule(updated.rowCount === 1, 'Quyền điều khiển vùng đã thay đổi');
+        requireRule(updated.rowCount === 1, 'gate.otherServer');
       }
     });
   }

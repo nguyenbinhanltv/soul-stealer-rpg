@@ -58,6 +58,8 @@ export default area({
 
   // The door of the world
   saving: 'The world is being saved, please wait.',
+  leavingReload: 'This fighter is waiting to be deleted. Reload if you want to keep it.',
+  overUseCode: 'Your session has ended. Use your recovery code to come back.',
   regionRests: 'The region is being restored, please wait.',
   outdated: 'The world has a new version. Reload to go on.',
   otherTab: 'This fighter is being played in another tab.',
