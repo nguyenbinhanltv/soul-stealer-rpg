@@ -4,7 +4,8 @@
  * finds the fox, and costs her a tail and her balance, or bursts a shadow, which is nothing but fire. Whoever is left leaps at him.
  */
 import { distanceToRim, freeSpot } from './arena';
-import { ARENA, FOX, SLASH, TICK, type FormSpec } from './config';
+import { callingOf } from './callings';
+import { ARENA, FOX, TICK, type FormSpec } from './config';
 import { hurtPlayer, interrupt, isAlive } from './enemies/common';
 import { Math } from './exact';
 import { within } from './forms';
@@ -128,7 +129,7 @@ export function cutDens(w: World, facing: number, arc: Arc): void {
 export function denInReach(w: World): { x: number; z: number } | null {
   const { player } = w.state;
   let best: { x: number; z: number } | null = null;
-  let nearest = SLASH.triggerRange + MAZE.girth;
+  let nearest = callingOf(w).blows[0].reach + MAZE.girth;
   eachSitting(w, (den) => {
     const distance = length(den.x - player.x, den.z - player.z);
     if (distance > nearest) return;

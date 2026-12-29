@@ -147,7 +147,8 @@ describe('Xuyên Vân', () => {
 });
 
 it('changes nothing about a run in which nobody uses it', () => {
-  // Written down by the rules from before it: the tape, the wave, the points, the kills and the time.
+  // Written down by the rules from before it: the tape, the wave, the points, the kills and the time. Since then a tape also says, in
+  // front of everything else, what he fights as.
   for (const [seed, hash, wave, points, kills, time] of [[4, '54c92c74', 18, 16115, 720, 636.4], [10, '04caa7bf', 22, 21390, 876, 784.8]] as const) {
     const sim = recorded(createSim());
     sim.startRun({ seed, biome: BIOME_ORDER[seed % BIOME_ORDER.length] });
@@ -159,7 +160,7 @@ it('changes nothing about a run in which nobody uses it', () => {
     for (let i = 0; i < 4; i++) sim.step(IDLE);
     const tape = sim.takeTape();
     if (!tape) expect.fail('there is no tape');
-    expect(createHash('sha1').update(tape).digest('hex').slice(0, 8)).toBe(hash);
-    expect(replay(tape, seed, 1e9)).toMatchObject({ wave, points, kills, time });
+    expect(createHash('sha1').update(tape.subarray(1)).digest('hex').slice(0, 8)).toBe(hash);
+    for (const one of [tape, tape.subarray(1)]) expect(replay(one, seed, 1e9)).toMatchObject({ wave, points, kills, time });
   }
 }, 120_000);

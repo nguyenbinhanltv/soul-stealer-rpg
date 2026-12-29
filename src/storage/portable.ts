@@ -28,8 +28,10 @@ const number = (n: number) => Number.isFinite(n) && n>=0;
 function tape(text: string, max: number) {
   return typeof text === 'string' && text.length > 0 && text.length <= max && atob(text).length >= 3;
 }
+/** Left out by what is older than the callings. A name that this version does not know is no reason to turn down the whole file. */
+const maybeCalling = (name: unknown) => name === undefined || typeof name === 'string';
 function validRun(r: Entry) {
-  return r && typeof r.rules === 'string' && Number.isSafeInteger(r.seed) &&
+  return r && typeof r.rules === 'string' && maybeCalling(r.details?.calling) && Number.isSafeInteger(r.seed) &&
     [r.at,r.time,r.wave,r.points,r.taken,r.kills].every(number) && Number.isSafeInteger(r.ticks) && r.ticks>0 && r.ticks<=10_000_000 &&
     (!r.downfall || (typeof r.downfall.by === 'string' && typeof r.downfall.worst === 'string')) &&
     (r.tape === undefined || tape(r.tape,400000)) && Array.isArray(r.details?.blades) &&
@@ -42,7 +44,7 @@ function valid(key:string, raw:string) {
     Array.isArray(v.entries) && v.entries.length <= 10 && v.entries.every(validRun);
   if (slots.includes(key)) return typeof v.rules === 'string' && Number.isSafeInteger(v.seed) &&
     v.seed >= 0 && v.seed < 2**31 && Number.isSafeInteger(v.ticks) && v.ticks>0 && v.ticks<=216000 &&
-    Number.isSafeInteger(v.wave) && v.wave>0 && tape(v.tape,1000000);
+    Number.isSafeInteger(v.wave) && v.wave>0 && maybeCalling(v.calling) && tape(v.tape,1000000);
   if (key === SCHOOL) return migrate(v) !== null;
   if (key === MANUAL) return validPages(v);
   if (records.includes(key)) return validRush(v);

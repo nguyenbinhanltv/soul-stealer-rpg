@@ -89,6 +89,9 @@ export type OathId = 'soulless' | 'frail' | 'hunted';
  */
 export type ArmsId = 'pair' | 'moon' | 'stone' | 'trinity' | 'empty';
 
+/** What he fights as. What each of them is stands in src/game/callings. */
+export type CallingId = 'sword';
+
 /**
  * What two gifts wake together:
  * storm    a dash calls lightning down on the first it cuts
@@ -1104,7 +1107,8 @@ export interface SimState {
   offer: OfferState | null;
   /** Level of every gift received in this run. */
   blessings: Record<BlessingId, number>;
-  /** What he has set out with. */
+  /** What he fights as in this run, and what he has set out with. */
+  calling: CallingId;
   arms: ArmsId;
   /** What he has sworn in this run. */
   oath: OathId | null;
@@ -1379,6 +1383,8 @@ export interface RunOptions {
   seed?: number;
   biome?: BiomeId;
   arms?: ArmsId;
+  /** The swordsman, unless it says otherwise. The trial of the day has no say in it. */
+  calling?: CallingId;
 }
 
 /** Shortcuts for the automated browser check and the debug panel. They never run in normal play. */
