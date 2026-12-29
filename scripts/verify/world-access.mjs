@@ -499,7 +499,8 @@ const parts = {
           called = performance.now();
           mate.act('team:Nguy hiểm');
         }
-        if (left <= 3 || left > 8) continue;
+        // A press turns the blow aside up to 16 ticks before it falls. The earlier it comes, the later it may arrive.
+        if (left <= 3 || left > 14) continue;
         await p.page.keyboard.press('KeyJ');
         await wait(420);
       }
@@ -725,7 +726,7 @@ try {
     }
   };
   await Promise.all(chosen.filter((name) => name !== 'warning').map(play));
-  // Its two players turn aside every blow within a tenth of a second. Beside four other windows they come too late and fall.
+  // Its two players have a quarter of a second to turn a blow aside. Beside four other windows they come too late and fall.
   if (chosen.includes('warning')) await play('warning');
   if (failed.length)
     for (const p of players) {
