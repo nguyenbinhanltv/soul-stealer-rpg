@@ -1,5 +1,5 @@
 import { Color, Vector2, Vector3, type IUniform } from 'three';
-import type { TelegraphState } from '../game/types';
+import type { Sign } from './vfx/telegraphs';
 import type { Point } from '../world/shore';
 import { GreatSword, type Bearing } from './actors/greatSword';
 import { Arcs } from './vfx/arcs';
@@ -65,7 +65,8 @@ export class WorldKit {
   private readonly pixels = new Vector2();
   private readonly root = new Vector3();
   private readonly threat = { x: 0, z: 0, threatId: 0 };
-  private readonly uniforms: Record<string, IUniform>;
+  /** The time, the light and the noise that all of them read. */
+  readonly uniforms: Record<string, IUniform>;
   now = 0;
 
   constructor(private readonly ctx: PondContext) {
@@ -105,7 +106,7 @@ export class WorldKit {
   }
 
   /** Once a frame, before anything is shown. `still`: for eyes that bear no motion nothing turns, grows or flies. */
-  begin(dt: number, player: Point, fields: readonly TelegraphState[], danger: boolean, still: boolean) {
+  begin(dt: number, player: Point, fields: readonly Sign[], danger: boolean, still: boolean) {
     const { camera, env, renderer } = this.ctx,
       { uNow, uPixel, uKey, uHemi } = this.uniforms;
     this.now += dt;

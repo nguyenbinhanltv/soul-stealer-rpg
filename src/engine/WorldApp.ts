@@ -1,13 +1,13 @@
-import { quake } from '../world/warden';
 import { FieldScore } from '../world/fieldScore';
 import { onFoot } from '../world/walkReplay';
-import { gateCue } from '../world/warnings';
+import { gateCue, loud } from '../world/warnings';
 import type { GateInfo } from '../world/protocol';
 import { WorldLink } from '../net/world';
 import { WorldView } from '../render/worldView';
 import type { LoadedAssets } from '../render/assets';
 import { key, neutral, type Effect, type Pose, type Reply } from '../world/protocol';
 import { underWater } from '../world/relics';
+import type { Dungeon } from '../world/runs';
 import { distance, pt, type Point } from '../world/shore';
 import { Soundscape } from '../audio/Soundscape';
 import type { Cue } from '../audio/cues';
@@ -47,6 +47,10 @@ export class WorldApp {
   readonly link: WorldLink;
   private rehearsal?: Rehearsal;
   readonly shiftForSheet = (offset: number) => this.view?.setSheetOffset(offset);
+  /** Whose door is open on the page, so that he is here when it is gone through. */
+  readonly near = (door?: Dungeon) => {
+    if (this.view) this.view.lords.door = door;
+  };
   set menu(open: boolean) {
     this.modal = open;
     this.updateControls();
@@ -159,7 +163,7 @@ export class WorldApp {
             if (dangers?.length) {
               const gain = 1 / Math.sqrt(dangers.length);
               for (const danger of dangers) {
-                const cue: Cue = { sound: quake(danger) ? 'roar' : 'warn', x: danger.x, gain };
+                const cue: Cue = { sound: loud(danger) ? 'roar' : 'warn', x: danger.x, gain };
                 this.sound.effect(cue, self.x, winter ? 'winter' : 'spring', 0, 'danger');
               }
             }

@@ -1,5 +1,6 @@
 import { equippedArt, wardReach } from '../world/arts';
 import type { Hero } from '../world/build';
+import { nextBlow, strokesIn } from '../world/lords';
 import { HZ, type Frame, type Pose } from '../world/protocol';
 import { freshBreath } from '../world/relics';
 import { distance, type Point } from '../world/shore';
@@ -11,8 +12,9 @@ export function hostile(a: Pose, f: Frame) {
 
 /** This is an indication of danger, never a promise of a hit. Only wisp missiles have a target in the protocol. */
 export function incoming(actors: Pose[], f: Frame, self: Pose) {
-  return actors.some(
-    (a) => a.hp > 0 && a.warn > f.tick && hostile(a, f) && threatened(a, self, !!f.aimed?.includes(a.id)),
+  return (
+    !!nextBlow(strokesIn(f.run), self, f.tick, true) ||
+    actors.some((a) => a.hp > 0 && a.warn > f.tick && hostile(a, f) && threatened(a, self, !!f.aimed?.includes(a.id)))
   );
 }
 

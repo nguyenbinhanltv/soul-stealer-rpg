@@ -2,7 +2,8 @@ import { type InstancedBufferGeometry, type Mesh, Scene, Texture } from 'three';
 import { expect, it } from 'vitest';
 import { ORDER } from '../../src/render/vfx/shading';
 import { sign, WorldGround } from '../../src/render/worldGround';
-import { touches, WorldThreats } from '../../src/render/worldThreats';
+import { touches } from '../../src/render/worldSigns';
+import { WorldThreats } from '../../src/render/worldThreats';
 import { HZ, type Frame } from '../../src/world/protocol';
 import { covers, type Ground } from '../../src/world/runs';
 

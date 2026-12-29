@@ -1,11 +1,11 @@
-import { HZ, type Kind, type Pose } from './protocol';
-import type { Dungeon, Fight } from './runs';
+import { HZ, type Pose } from './protocol';
+import type { Outing } from './runs';
 import { distance, offset, toward, type Point } from './shore';
 
 /** The lords of the Tower who also hold a dungeon each. They are moved by their own room and by nothing else. */
 export const lordKinds = ['dragon'] as const;
 export type LordKind = (typeof lordKinds)[number];
-export const isLord = (kind: Kind | Dungeon | Fight): kind is LordKind => (lordKinds as readonly string[]).includes(kind);
+export const isLord = (kind: string): kind is LordKind => (lordKinds as readonly string[]).includes(kind);
 
 /** A piece of the floor. Whoever stands on it is met, and the page draws it from these numbers and no others. */
 export type Plate = Point & {
@@ -34,11 +34,11 @@ export type Stroke = Plate & {
 /** What the server says while one fights them. The page has the same lines in both languages, src/i18n. */
 export const tips = {
   dragonWater: 'Nhìn mặt nước, vệt nước chỉ chỗ nó trồi lên.',
-  dragonSwims: 'Nó bơi quanh sân. Đuổi theo đầu rồng hoặc chờ nó tới.',
+  dragonSwims: 'Nó bơi quanh sân. Đuổi theo hoặc chờ nó tới.',
   dragonBites: 'Đỡ hoặc né cú đớp.',
   dragonOpen: 'Đầu rồng nằm đó. Tấn công!',
   dragonCoils: 'Nó đang quây vòng. Đừng đứng trên thân rồng.',
-  dragonRolls: 'Rời khỏi thân rồng, đứng trong hay ngoài vòng đều được.',
+  dragonRolls: 'Rời khỏi thân rồng, vào trong hoặc ra ngoài vòng.',
   dragonDives: 'Dưới nước không gì chạm tới nó. Theo dõi vệt nước.',
   dragonBursts: 'Nó sắp trồi lên. Rời vòng đỏ!',
   dragonSpent: 'Nó đuối sức. Tấn công!',
@@ -65,6 +65,8 @@ export type LordView = {
 
 /** Ticks for which a blow of the body is shown, and one that comes out of the ground, as with the five guardians. */
 export const shown = { body: 40, ground: HZ };
+/** Ticks that the dragon takes to go under water, and to come up again to call the flood. */
+export const swell = { sinks: 24, rises: 22 };
 /** Metres from one side of a front to the other. */
 export const thick = 1;
 const turn = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
@@ -96,11 +98,20 @@ export function strikes(s: Stroke, p: Point, t: number) {
   const at = front(s, t);
   return !!at && touches(s, p) && touches(at, p);
 }
+/** What share of its way a front has behind it when its near side comes to somebody. */
+function met({ run, half = Math.PI, ...s }: Stroke, p: Point) {
+  const d = distance(s, p),
+    aside = turn(toward(s, p) - s.face);
+  if (run === 'on') return (d * Math.cos(aside) - thick / 2) / s.reach;
+  if (run === 'in') return 1 - (d + thick / 2) / s.reach;
+  if (d <= thick / 2) return 0;
+  return ((run === 'left' ? aside : -aside) - Math.asin(thick / 2 / d) + half) / (2 * half);
+}
 /** The tick on which it reaches somebody who stays where he is, or none if it never does. */
 export function arrives(s: Stroke, p: Point) {
   if (!touches(s, p)) return;
   if (!s.run) return s.lands;
-  for (let t = s.lands; t <= s.ends; t++) if (strikes(s, p, t)) return t;
+  for (let t = Math.max(s.lands, Math.floor(s.lands + met(s, p) * (s.ends - s.lands))); t <= s.ends; t++) if (strikes(s, p, t)) return t;
 }
 /** The next blow that will find somebody here: when, and from where it comes. Without `all`, only those a guard turns. */
 export function nextBlow(strokes: readonly Stroke[], p: Point, t: number, all = false) {
@@ -113,6 +124,8 @@ export function nextBlow(strokes: readonly Stroke[], p: Point, t: number, all = 
   }
   return first;
 }
+/** Every blow that somebody inside sees coming. */
+export const strokesIn = (run?: Outing): readonly Stroke[] => (run && run.kind !== 'hunt' && run.lord?.strokes) || [];
 /** The lord himself among the actors of a frame. His shadows are of his kind too and come after him. */
 export const lordAmong = (actors: Iterable<Pose>) => {
   let lord: Pose | undefined;

@@ -5,6 +5,7 @@ import { lunge, moves, rush, stride } from './callings';
 import { combos, frameData, second, secondsOf } from './moves';
 import { blowOf, HZ, key, type Frame, type Input, type Pose } from './protocol';
 import { distance, move, offset, origin, toward, type Point } from './shore';
+import { nextBlow, strokesIn } from './lords';
 import { threatened } from './telegraph';
 import { onFoot, WalkReplay } from './walkReplay';
 
@@ -162,7 +163,7 @@ export class LocalMotion {
       { total } = second[calling];
     let near: Pose | undefined,
       r = Infinity,
-      alarm: Pose | undefined;
+      alarm: (Point & { warn: number }) | undefined;
     for (const a of actors) {
       if (!a.hp || a.kind === 'ronin' || (a.kind === 'dummy' && !f.held)) continue;
       if (a.kind === 'warden' && f.warden && 'joined' in f.warden && !f.warden.joined) continue;
@@ -181,6 +182,9 @@ export class LocalMotion {
       )
         alarm = a;
     }
+    // The lord of a dungeon shows his blows on the floor.
+    const blow = keys & key.slash ? nextBlow(strokesIn(f.run), self, tick) : undefined;
+    if (blow && blow.warn - tick <= PARRY.notice * HZ && (!alarm || alarm.warn > blow.warn)) alarm = blow;
     if (alarm) begin('guard', Math.round(PARRY.holds * HZ), toward(self, alarm));
     else if (self.until <= tick) {
       if (keys & key.cast && !f.cast && calling === 'seal' && !f.duel)
