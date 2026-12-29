@@ -117,6 +117,11 @@ export class WorldApp {
   bladePhase(slot: number) {
     return this.view?.blades.phase(slot) ?? 'orbit';
   }
+  /** Why the last skill that was asked for did nothing. */
+  refusal() {
+    const { frame } = this.link;
+    return frame && this.view?.motion.refusal(frame, performance.now());
+  }
   goal = 'grove';
   /** Two things are offered at once. */
   offersTwo = false;

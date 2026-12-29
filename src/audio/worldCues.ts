@@ -43,6 +43,8 @@ export function worldCue(e: Effect, preview = false, own?: Calling): Required<Pi
     case 'death':
     case 'fade':
       return { sound: 'ash', rate: 1 };
+    case 'broken':
+      return { sound: 'ash', rate: 1.3 };
     case 'fall':
       return { sound: 'cleave', rate: 1 };
     default:

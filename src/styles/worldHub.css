@@ -263,6 +263,22 @@
     font-size: var(--type-5);
   }
 }
+/* Over the skills, where the last one ends. */
+.world .hub-refusal {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + var(--space-2));
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: max-content;
+  margin: 0;
+  padding: var(--space-1) var(--space-4);
+  font: 500 var(--type-3)/1.4 var(--body);
+  color: var(--text);
+  background: var(--shade);
+  pointer-events: none;
+}
 .world .hub-map,
 .world .hub-goal {
   position: absolute;
@@ -277,6 +293,9 @@
   justify-items: center;
   min-height: 44px;
   align-content: start;
+}
+.world .hub-map .wave__title .key-hint {
+  margin-right: var(--space-2);
 }
 .world .hub-map .wave__title {
   display: block;

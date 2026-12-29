@@ -68,6 +68,13 @@
 .thumb--formation {
   grid-area: formation;
 }
+/* As many as stand beside each other. */
+.ui {
+  --thumbs: 2;
+}
+.ui:has(.touch__buttons[data-slots]) {
+  --thumbs: 3;
+}
 /* Every skill has a place that never changes. An empty one leaves a gap, so that the thumb finds the others blindly. */
 .touch__buttons[data-slots] {
   grid-template:
@@ -168,7 +175,7 @@
 
 /* Hands cover both bottom corners. Health and blades stand beside them, which leaves the middle to the ronin. */
 .ui[data-touch='true'] .hud__bottom {
-  right: calc(var(--right) + 2 * var(--thumb) + var(--thumb-gap) + 16px);
+  right: calc(var(--right) + var(--thumbs) * (var(--thumb) + var(--thumb-gap)) - var(--thumb-gap) + 16px);
   left: calc(var(--left) + var(--stick) + 16px);
   grid-template: 'vitals arsenal' auto / minmax(0, min(300px, 26vw)) auto;
   justify-content: space-between;

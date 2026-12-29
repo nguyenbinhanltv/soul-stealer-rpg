@@ -1,7 +1,6 @@
 import { Activity, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { nextAtDock } from '../world/hub';
 import { nameOfKey } from '../engine/keys';
-import { secondOf } from '../engine/commands';
 import { WorldApp } from '../engine/WorldApp';
 import { flags } from '../flags';
 import { useT } from '../i18n/useT';
@@ -13,8 +12,8 @@ import { HZ, type Frame, type Pose, type Signal } from '../world/protocol';
 import { distance, marks, places, toward } from '../world/shore';
 import { useFocusWhen, useKeyboardInset, useLinger, useMediaQuery } from './hooks';
 import { Icon } from './parts/icons';
-import { BLOWS, Commands, Companions, Compass, Countdown, Readout, Watch } from './WorldHub';
-import { injury, incoming, targets, type Injury } from './worldHud';
+import { BLOWS, Commands, Companions, Compass, Countdown, Readout, Refusal, Watch } from './WorldHub';
+import { injury, incoming, skillsShown, targets, type Injury } from './worldHud';
 import { Training, type Study } from './WorldTraining';
 import { LOW_HEALTH } from './hud/Vitals';
 import { ActionHint, Button, KeyHint } from './parts/Button';
@@ -34,7 +33,7 @@ import { Stick, TouchButton } from './touch/TouchControls';
 import { controlsIn, exit, type Newcomer } from './WorldEntry';
 import { Choosing } from './WorldCalling';
 import { terms } from '../world/bouts';
-import { craftsmen, moves, type Calling } from '../world/callings';
+import { craftsmen, type Calling } from '../world/callings';
 import { frameData } from '../world/moves';
 import { direction, quest, wardenStatus } from '../world/route';
 import { attacks } from '../world/warden';
@@ -445,8 +444,6 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
   const v = voiceOf(hero),
     calling = self?.calling ?? 'sword';
   const [blow, cast] = BLOWS[calling];
-  const skill = useHud((s) => secondOf(s.hand));
-  const volleyReady = (f: Frame) => Math.max(0, 1 - f.cast / (f.duel ? terms.rest : moves[calling].rest * HZ));
   const martial = hero && profile(hero);
   const atStone = frame?.area === 'shore' && self && distance(self, places.shrine) < 8;
   const gate = frame?.area === 'shore' && self && distance(self, places.gate) < 25;
@@ -457,6 +454,7 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
     focusId.current = guardian?.id;
   }, [guardian?.id]);
   const offline = !!status || stale;
+  const refused = offline ? undefined : game?.refusal();
   const threat = !offline && !!self && !!frame && incoming(actors, frame, self);
   const loss = !offline ? injuryRef.current?.amount : undefined;
   const low = !!self && self.hp < self.max * LOW_HEALTH;
@@ -756,6 +754,7 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
         data-large={frame?.areaPreview && large}
         data-touch={touch}
         data-pad={pad ?? undefined}
+        data-keys={flags.keys || undefined}
         data-warning={warning}
         data-danger={!!alert || undefined}
         data-folded={folded || apart || undefined}
@@ -823,10 +822,11 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
                 trying={trying}
                 invite={hero.journey?.wallet?.deal ? 'Trao tay' : team?.invite ? 'Có lời mời' : undefined}
                 mute={game.mute}
+                refused={refused}
                 act={(k) => {
                   if (k === 'mute') hot.current(k);
                   else if (k === 'help' || k === 'forge' || k === 'party' || k === 'map') panel(k);
-                  else game.input.press(k === 'volley' ? skill : k);
+                  else game.input.press(k);
                 }}
               />
               {!trying && !apart && !(frame.areaPreview && (duel || stale)) && (
@@ -839,6 +839,7 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
                   <nav className="quick hub-map" aria-label="Định hướng">
                     <button aria-label={apart ? t('glossary.arena') : 'Bản đồ'} onClick={() => panel(apart ? 'arena' : 'map')}>
                       <span className="wave__title">
+                        {flags.keys && !touch && !apart && <ActionHint action="map" />}
                         {practice
                           ? v(practice.scene?.title ?? lessons[practice.step])
                           : apart
@@ -1058,8 +1059,9 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
             {!modal && touch && (
               <div className="touch" key={String(portrait)}>
                 <Stick input={game.input} />
-                <div className="touch__buttons" role="group" aria-label="Tác chiến">
-                  {!trying && (
+                <div className="touch__buttons" data-slots={flags.keys || undefined} role="group" aria-label="Tác chiến">
+                  <Refusal frame={frame} self={self} touch refused={refused} />
+                  {!trying && !flags.keys && (
                     <TouchButton icon={apart ? 'party' : 'map'} className="thumb--formation" onPress={() => panel(apart ? 'arena' : 'map')}>
                       {apart ? t('glossary.arena') : 'Bản đồ'}
                     </TouchButton>
@@ -1072,16 +1074,20 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
                   >
                     {v('Chém')}
                   </TouchButton>
-                  <TouchButton
-                    icon={cast}
-                    glyph={<Icon name={cast} brushed />}
-                    className="thumb--volley"
-                    ready={volleyReady(frame)}
-                    crest={<Countdown ticks={frame.cast} />}
-                    onPress={() => game.input.press(skill)}
-                  >
-                    {v('Phi kiếm')}
-                  </TouchButton>
+                  {skillsShown(frame, self, true).map(({ slot, rest, ready }) => (
+                    <TouchButton
+                      key={slot}
+                      slot={slot}
+                      icon={cast}
+                      glyph={<Icon name={cast} brushed />}
+                      className="thumb--volley"
+                      ready={ready}
+                      crest={<Countdown ticks={rest} />}
+                      onPress={() => game.input.press(slot)}
+                    >
+                      {v('Phi kiếm')}
+                    </TouchButton>
+                  ))}
                   <TouchButton
                     icon="dash"
                     glyph={<Icon name="dash" brushed />}

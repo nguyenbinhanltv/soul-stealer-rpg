@@ -1032,11 +1032,13 @@ export class GameApp implements GameCommands {
     if (!flags.hub) return;
     const { trail } = this.way;
     if (trail.length && groupAt(towerBook, trail) === group) return this.closeSettings();
-    const { paused } = this;
-    if (!trail.length) this.pause();
-    if (!trail.length && !this.paused) return;
+    const { paused } = this,
+      first = !trail.length;
+    if (first) this.pause();
+    // There is nothing to pause: he is not in a fight.
+    if (first && !this.paused) return;
     this.enterGroup(group);
-    this.straight ||= !paused;
+    if (first && !paused) this.straight = true;
   }
 
   private go(step: () => void): void {
