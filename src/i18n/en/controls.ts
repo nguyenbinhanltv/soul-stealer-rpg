@@ -41,5 +41,7 @@ export default area({
   performance: 'Performance',
   paint: 'Paint this moment',
   pause: 'Pause',
+  lastPage: 'Open the last page again',
+  mapTouch: 'Tap the circle at the top',
   rotate: 'Rotate to landscape',
 });

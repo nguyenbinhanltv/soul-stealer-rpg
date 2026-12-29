@@ -24,9 +24,12 @@ const DOWN = downs.fall.total + downs.get_up.total;
 const c = camps[0];
 
 /** Somebody in a camp of the shore, and one foe beside him who strikes only when he is told to. */
-function open(calling: Calling, { falls = true, kind = 'warden', at = pt(0, 2) }: { falls?: boolean; kind?: Kind; at?: Point } = {}) {
+function open(
+  calling: Calling,
+  { falls = true, skills = true, kind = 'warden', at = pt(0, 2) }: { falls?: boolean; skills?: boolean; kind?: Kind; at?: Point } = {},
+) {
   const h = fighter(calling);
-  if (!falls) h.journey!.features = h.journey!.features.filter((f) => f !== 'falls');
+  h.journey!.features = h.journey!.features.filter((f) => (falls || f !== 'falls') && (skills || f !== 'skills'));
   const z = new Zone('shore', 'downs', true);
   z.mobs.clear();
   z.activeCamps = [0];
@@ -213,8 +216,10 @@ describe('in the open', () => {
 
   it('takes a circle from her that is not closed yet, with half of its rest, and leaves one that is', () => {
     const { startup, cooldown } = second.seal;
-    for (const [after, circles] of [[startup - 1, 0], [startup, 1]] as const) {
-      const { p, z, blow, tick } = open('seal');
+    // With four slots a skill that is broken off has a rule of its own, and she gets no more back for being thrown down.
+    for (const [after, circles, skills] of [[startup - 1, 0, true], [startup, 1, true], [startup - 1, 0, false], [startup, 1, false]] as const) {
+      const { p, z, blow, tick } = open('seal', { skills });
+      expect(p.skilled).toBe(skills);
       p.hero.presets[0].spread = false;
       tick(key.cast);
       const drawn = z.t,
@@ -222,7 +227,7 @@ describe('in the open', () => {
       expect(z.rings).toHaveLength(1);
       while (z.t < drawn + after - 1) tick();
       blow('field_quake');
-      expect(z.rings.length, 'after ' + after).toBe(circles);
+      expect(z.rings.length, 'after ' + after + ', skills ' + skills).toBe(circles);
       expect(rest - p.cast).toBe(circles ? 0 : cooldown / 2);
     }
     // Blades that have left his hand fly on.

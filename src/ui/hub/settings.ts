@@ -28,8 +28,9 @@ const TOWER: readonly ModeId[] = ['tower'];
 /** The arena is fought in the open world. */
 const WORLD: readonly ModeId[] = ['world', 'arena'];
 
-/** The type asks for every field of `Settings`, so none can be forgotten. */
-export const SETTINGS: { readonly [F in keyof Settings]: Entry } = {
+type Setting = Exclude<keyof Settings, 'binds'>;
+/** The type asks for every field of `Settings`, so none can be forgotten. The keys are one entry, however they are kept. */
+export const SETTINGS: { readonly [F in Setting]: Entry } = {
   language: { modes: ALL, label: 'common.language' },
 
   autoSlash: { part: 'fight', modes: TOWER, label: 'settings.autoSlash', hint: 'settings.autoSlashHint' },
@@ -79,7 +80,6 @@ export const SETTINGS: { readonly [F in keyof Settings]: Entry } = {
   keys: { modes: ALL, label: 'keys.title' },
 };
 
-type Setting = keyof Settings;
 
 /** What the page of a mode offers, in order. */
 export const settingsIn = (mode: ModeId, preview = false): readonly Setting[] =>

@@ -4,7 +4,9 @@ import { bouts, grave, lane, palm, settles } from '../../src/world/bouts';
 import { array, callings, rush, type Calling } from '../../src/world/callings';
 import type { Fighter } from '../../src/world/hits';
 import { LocalMotion } from '../../src/world/prediction';
-import { HZ, key, neutral, pack, unpack, type Frame, type Pose } from '../../src/world/protocol';
+import { HZ, key, neutral, pack, slotKeys, unpack, type Frame, type Pose } from '../../src/world/protocol';
+import { homeOf } from '../../src/world/skills';
+import { SLOTS } from '../../src/slots';
 import { distance, offset, pt, type Point } from '../../src/world/shore';
 import { drawnAt, telegraph } from '../../src/world/telegraph';
 import { ringCenter, type Banner } from '../../src/world/versus';
@@ -382,6 +384,28 @@ function online(calling: Calling, action: number, lag: number, wobble: number) {
   }
   return { jump, back, off: distance(last!, p[0]), went: p[0].x - at(-5).x };
 }
+it('keeps one skill for each calling, on the key where it stands now, and gives nothing back', () => {
+  for (const calling of callings)
+    for (const slot of [...SLOTS, undefined]) {
+      const { r, p, tick, seen } = match([calling, 'sword']),
+        [a] = p,
+        works = !slot || slot === homeOf(calling),
+        label = calling + slot;
+      Object.assign(a, at(-3));
+      Object.assign(p[1], at(1));
+      // Whoever has the four slots in the world has them here as well, without their rules.
+      a.skilled = true;
+      const eyes = new Interest(),
+        kinds = () => eyes.frame(r.z, a, 0, true, false, true);
+      tick([a, slot ? slotKeys[slot] : key.cast]);
+      expect(a.cast > r.z.t, label).toBe(works);
+      const rests = a.cast;
+      tick([a, key.dash, 1]);
+      const f = kinds();
+      expect([a.cast, f.refused, f.rings], label).toEqual([rests, undefined, undefined]);
+      expect(seen.concat(f.events.map((e) => e.type)), label).not.toContain('broken');
+    }
+});
 it('carries a rush on between two frames of the server, without a jolt', () => {
   for (const [lag, wobble] of [
     [2, 0],

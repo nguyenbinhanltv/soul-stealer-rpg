@@ -227,6 +227,12 @@
 .tower .hub-map button {
   min-width: 44px;
 }
+/* There is no name over the ring for it to stand before. */
+.tower .hub-map .key-hint {
+  position: absolute;
+  top: 0;
+  right: 100%;
+}
 .tower-ring {
   position: relative;
   isolation: isolate;

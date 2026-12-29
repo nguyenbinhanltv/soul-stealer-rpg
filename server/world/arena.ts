@@ -477,7 +477,7 @@ export class Arena implements Runtime {
   }
   private frame(g: Guest, early: boolean): Frame {
     // Nobody else's animals run along here, whatever the load is, and neither do one's own.
-    const f = g.interest.frame(g.zone, g.p, g.seq, true, early);
+    const f = g.interest.frame(g.zone, g.p, g.seq, true, early, enabled(g.hero, 'skills'));
     f.arena = true;
     f.petHint = undefined;
     f.online = this.guests.size;

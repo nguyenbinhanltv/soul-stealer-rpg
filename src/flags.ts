@@ -21,6 +21,9 @@ export const DEFAULTS = {
    * fetches bearing.glb. Being thrown down and shaken is not behind it: that is seen wherever the server has `falls`.
    */
   clips: false,
+  /** Q, E, R and F are the four skills in every mode, and the open world has keys of its own for its pages. It belongs with
+   * the feature `skills` of the server, so that nobody has to change his habits twice. */
+  keys: false,
 } satisfies Record<string, boolean>;
 
 export type Flag = keyof typeof DEFAULTS;

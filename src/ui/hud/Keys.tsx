@@ -77,7 +77,7 @@ function Slash({ input }: { input: TouchInput }) {
           <Icon name="slash" brushed />
         </>
       }
-      hint={<ActionHint action="slash" pad="west" />}
+      hint={<ActionHint action="slash" />}
     />
   );
 }
@@ -98,7 +98,7 @@ function Dash({ input }: { input: TouchInput }) {
           <Icon name={cuts ? 'slash' : 'dash'} brushed />
         </>
       }
-      hint={<ActionHint action="dash" pad="south" />}
+      hint={<ActionHint action="dash" />}
       ready={rides || ready >= 1}
       rings={<Lords />}
     />
@@ -115,7 +115,7 @@ function Volley({ input }: { input: TouchInput }) {
       data-volley={phase}
       {...hold(() => input.setVolley(true), () => input.setVolley(false), () => input.press('volley'))}
       icon={<Icon name="volley" brushed />}
-      hint={<ActionHint action="volley" pad="r1" />}
+      hint={<ActionHint action="e" />}
       ready={ready >= 1}
       cool={<VolleyRest />}
     />
@@ -133,7 +133,7 @@ function Wheel({ input }: { input: TouchInput }) {
       data-lit={turning}
       {...hold(() => input.press('wheel'))}
       icon={<Icon name="wheel" />}
-      hint={<ActionHint action="wheel" pad="north" />}
+      hint={<ActionHint action="r" />}
       ready={ready}
       rings={<Rings />}
     />
@@ -168,7 +168,7 @@ export function Call({ game }: { game: GameCommands }) {
     <>
       <Gauges />
       <button type="button" className="tower-call" data-ready={ready} disabled={!ready} {...tap(() => game.callSwords())}>
-        <ActionHint action="myriad" pad="l2" />
+        <ActionHint action="myriad" />
         <span lang="vi">{MYRIAD.name}</span>
       </button>
     </>
