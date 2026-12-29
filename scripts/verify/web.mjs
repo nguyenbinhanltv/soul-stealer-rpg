@@ -73,10 +73,16 @@ const spot = (page, x, y) => {
   return [(x / 1600) * width, (y / 900) * height];
 };
 
+let visitors = 0;
 /** Opens the game on a page of its own, up to the title screen, with helpers to wait for, stop and photograph what happens. */
-/** `phone`: width and height of one that is touched, instead of a window. `tried`: switches of `src/flags.ts` to turn on. */
-async function open({ from = browser, url = base, dpr = Number(values.dpr ?? 1), phone = null, tried = '' } = {}) {
+/** `phone`: width and height of one that is touched, instead of a window. `tried`: switches of `src/flags.ts` to turn on.
+ * `name`: the part that is played, which every complaint of its page bears. */
+async function open({ from = browser, url = base, dpr = Number(values.dpr ?? 1), phone = null, tried = '', name = 'a second page' } = {}) {
+  const complain = (what) => problems.push(`${name}: ${what}`);
+  visitors++;
   const page = await from.newPage({
+    // Every page is somebody else to the board, which turns a single address away after two hundred runs in a quarter of an hour.
+    ...(!values.url && { extraHTTPHeaders: { 'x-real-ip': `10.0.${visitors >> 8}.${visitors & 255}` } }),
     viewport: { width: phone?.[0] ?? Number(values.width ?? VIEWPORT[0]), height: phone?.[1] ?? Number(values.height ?? VIEWPORT[1]) },
     deviceScaleFactor: dpr,
     ...(phone && { hasTouch: true, isMobile: true }),
@@ -89,11 +95,11 @@ async function open({ from = browser, url = base, dpr = Number(values.dpr ?? 1),
     if (/GPU stall due to ReadPixels/.test(text)) return;
     // Nor can software compile several shaders at once. three makes do without.
     if (values.software && /KHR_parallel_shader_compile/.test(text)) return;
-    problems.push(`console ${message.type()}: ${text.slice(0, 600)}`);
+    complain(`console ${message.type()}: ${text.slice(0, 600)}`);
   });
-  page.on('pageerror', (error) => problems.push(`page error: ${error.stack ?? error.message}`));
-  page.on('requestfailed', (request) => problems.push(`request failed: ${request.url()} (${request.failure()?.errorText})`));
-  page.on('response', (response) => response.status() >= 400 && problems.push(`HTTP ${response.status()}: ${response.url()}`));
+  page.on('pageerror', (error) => complain(`page error: ${error.stack ?? error.message}`));
+  page.on('requestfailed', (request) => complain(`request failed: ${request.url()} (${request.failure()?.errorText})`));
+  page.on('response', (response) => response.status() >= 400 && complain(`HTTP ${response.status()}: ${response.url()}`));
 
   /** Waits, inside the page and between frames, until `test(sim.state, api)` holds. */
   const until = (test, arg, timeout = 30_000) =>
@@ -5781,7 +5787,7 @@ async function part(name, play, { beside, ...options } = {}) {
   let game = null;
   const from = Date.now();
   try {
-    const both = await Promise.all([open(options), beside && open({ ...options, url: beside })]);
+    const both = await Promise.all([open({ ...options, name }), beside && open({ ...options, name, url: beside })]);
     game = both[0];
     await play(...both);
   } catch (error) {
