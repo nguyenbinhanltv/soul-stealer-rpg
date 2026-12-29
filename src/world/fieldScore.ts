@@ -1,5 +1,6 @@
 import type { Scene } from '../audio/music';
 import { lordStage } from './hunts';
+import { isLord } from './lords';
 import type { Frame, Pose } from './protocol';
 import { distance, places } from './shore';
 
@@ -54,8 +55,8 @@ export class FieldScore {
     return {
       biome: f.area === 'lake' && f.winter ? 'winter' : 'spring',
       mood: boss ? 'boss' : f.combat ? 'fight' : 'calm',
-      lord: gate ? 'giant' : f.run?.kind === 'palace' ? 'dragon' : 'warden',
-      late: warden?.phase === 2 || (gate && f.gate.layer >= 2),
+      lord: gate ? 'giant' : f.run && isLord(f.run.kind) ? f.run.kind : f.run?.kind === 'palace' ? 'dragon' : 'warden',
+      late: warden?.phase === 2 || (gate && f.gate.layer >= 2) || (f.run?.kind !== 'hunt' && !!f.run?.lord?.roused),
       heat: f.combat ? 1 : 0,
       faint: self.hp < self.max * 0.3,
       ending: null,

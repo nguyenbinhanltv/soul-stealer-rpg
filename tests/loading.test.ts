@@ -181,3 +181,25 @@ it('lets go of a model and fetches it again when it is asked for', async () => {
   expect(library.has('vophu')).toBe(true);
   library.dispose();
 });
+
+it('keeps the first of two that come of the same model, for it may be drawn already', async () => {
+  mockPictures();
+  const { signal } = new AbortController();
+  const library = await LoadedAssets.load('/', () => {}, signal);
+  const parsed: GLTF[] = [],
+    parse = vi.mocked(GLTFLoader.prototype.parseAsync).getMockImplementation()!;
+  vi.mocked(GLTFLoader.prototype.parseAsync).mockImplementation(async function (this: GLTFLoader, ...what) {
+    const it = await parse.apply(this, what);
+    parsed.push(it);
+    return it;
+  });
+  await Promise.all([library.loadLate(signal, undefined, ['vophu']), library.loadLate(signal, undefined, ['vophu'])]);
+  const pictures = parsed.map(({ scene }) => ((scene.children[0] as Mesh).material as MeshBasicMaterial).map!.image as ImageBitmap),
+    kept = pictureOf(library, 'vophu').image as ImageBitmap;
+  expect(pictures).toHaveLength(2);
+  expect(pictures.map((p) => [p === kept, vi.mocked(p.close).mock.calls.length])).toEqual([
+    [true, 0],
+    [false, 1],
+  ]);
+  library.dispose();
+});

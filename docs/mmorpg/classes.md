@@ -63,6 +63,9 @@ Cờ `falls` trong `WORLD_FEATURES` bật phần này, mặc định tắt. Khi 
   | Tướng giữ chuông (ải săn) | Quét rộng thì choáng nặng, Chấn địa thì ngã |
   | Đôi quỷ canh (ải săn) | Nhát chém gây choáng nặng, cú nện gây ngã |
   | Chủ đèn ma (ải săn) | Chỉ trúng đòn, vì đạn hồn không phải đòn nặng |
+  | Giao Long (cờ `lords`) | Trồi lên từ dưới nước, cả thân lẫn đuôi, thì ngã. Lăn thân thì choáng nặng. Cú đớp và cơn lũ chỉ trúng đòn |
+  | Vạn Cốt (cờ `lords`) | Vỗ hai tay thì ngã. Quét cánh tay thì choáng nặng. Tay giáng, tay đào, cú gặm và lồng xương chỉ trúng đòn |
+  | Cửu Vĩ Hồ (cờ `lords`) | Cú vồ và cú lao từ trong sương thì ngã. Đuôi quất thì choáng nặng. Lửa chỉ trúng đòn |
 
 - **Đang ngã hay choáng thì không đi, không đánh, không đỡ được.** Bấm sớm chém và phi kiếm vẫn được nhớ như thường. Bấm sớm lướt chỉ được nhớ khi vùng bật `WORLD_AREA_PREVIEW`, bản công khai đang tắt. Vì vậy nút Lướt đếm ngược tới đúng lúc lướt ra được (`dashIn`).
 - **Đứng dậy rồi thì miễn cả hai** trong 3 giây, ở Võ Đài là 6 giây. Đòn vẫn gây sát thương và trúng đòn nhẹ. `tests/world/downs.test.ts` cho đối thủ ra đòn ở mọi nhịp để thử giữ một người dưới đất.
@@ -125,7 +128,7 @@ Số nằm ở [`crafts/fist.ts`](../../src/world/crafts/fist.ts), luật ở [`
 | Địa Chấn | **Toàn Phong** (`chain_whirl`) | Vòng 2,7 m |
 
 - **Tên Phát Kình** là đề xuất. Plan gọi đó là *thả Hộ Thể*, nhưng nút và trang Võ kỹ cần một tên.
-- **Giữ thế** 2 giây, mỗi đòn chặn thêm 0,7 giây, tối đa 4 giây. Hết giờ thì hạ tay, không nổ. Không chặn được đòn của Quỷ Môn. Nấc càng nhiều thì Phát Kình càng xa, rộng và mạnh.
+- **Giữ thế** 2 giây, mỗi đòn chặn thêm 0,7 giây, tối đa 4 giây. Hết giờ thì hạ tay, không nổ. Không chặn được những đòn mà đỡ cũng không được: đòn của Quỷ Môn, và nước, xương, lửa của ba thủ lĩnh có cờ `lords`. Đủ nấc rồi tự nổ thì không đánh trúng bóng nào trong mê trận của Cửu Vĩ Hồ, vì ở đó chỉ đòn người chơi tự ra mới tính. Nấc càng nhiều thì Phát Kình càng xa, rộng và mạnh.
 - **Vòng của Địa Chấn** đầy ở 100: đòn thường 3, đòn thứ ba 5, chiêu 5. Một đòn trúng nhiều kẻ thì mỗi kẻ sau chỉ tính 35%. Địa Chấn không tự nạp cho mình. Vòng không nguội, chết thì mất.
 - **Hai lần Địa Chấn** có thể chờ nổ cùng lúc, mỗi lần nhớ chỗ của mình.
 - **Dáng khi dựng thế:** `ward_hold` chỉ giữ tay, chân vẫn đi. Trang của mình đọc từ `craft` (`handOf`), người khác thì máy chủ gửi dáng.

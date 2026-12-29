@@ -1,7 +1,18 @@
 import { aimedFrom } from './hub';
+import { arrives, isLord, lordAmong, strokesIn } from './lords';
 import type { Frame, Pose } from './protocol';
+import { quake } from './warden';
 import { threatened, windup } from './telegraph';
 import { distance } from './shore';
+
+/** Every blow of a lord that will find somebody here, as if each of them had its own foe. */
+function strokes(frame: Frame, self: Pose, actors: Iterable<Pose>): Pose[] {
+  const all = strokesIn(frame.run),
+    lord = all.length ? lordAmong(actors) : undefined;
+  return !lord ? [] : all.map((s) => ({ ...lord, id: 'stroke' + s.id, x: s.x, z: s.z, radius: s.reach, warn: arrives(s, self) ?? 0, until: s.ends }));
+}
+/** What the whole ground answers to is told from a blow of the body. */
+export const loud = (a: Pose) => quake(a) || (isLord(a.kind) && a.radius > 9);
 
 /** One signal on entry into an active threat, with no late playback after a scene change. */
 export class Warnings {
@@ -24,16 +35,19 @@ export class Warnings {
     for (const [id, until] of this.sounded) if (until <= now) this.sounded.delete(id);
     this.live = [];
     const first: Pose[] = [];
-    for (const a of actors) {
+    const all = [...actors];
+    for (const a of [...all, ...strokes(frame, self, all)]) {
       if (!a.hp || a.id === self.id || a.warn <= now) continue;
       if (a.kind === 'ronin' && !frame.duel?.opponents.includes(a.id)) continue;
       if (a.kind === 'gate' && a.warn - now > windup('gate')) continue;
       if (a.kind === 'warden' && frame.warden && 'joined' in frame.warden && !frame.warden.joined) continue;
-      if (!threatened(a, self, !!frame.aimed?.includes(a.id))) continue;
+      if (!isLord(a.kind) && !threatened(a, self, !!frame.aimed?.includes(a.id))) continue;
       this.live.push(a);
-      if (this.sounded.get(a.id) === a.warn) continue;
+      // What runs over the ground meets whoever walks on another tick each time, and is told once all the same.
+      const told = isLord(a.kind) ? a.until : a.warn;
+      if (this.sounded.get(a.id) === told) continue;
       first.push(a);
-      this.sounded.set(a.id, a.warn);
+      this.sounded.set(a.id, told);
     }
     const urgent = (a: Pose, b: Pose) => a.warn - b.warn || distance(self, a) - distance(self, b);
     this.live.sort(urgent);

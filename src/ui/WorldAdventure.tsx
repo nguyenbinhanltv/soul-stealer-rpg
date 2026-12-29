@@ -2,6 +2,7 @@ import type { Hero } from '../world/build';
 import { heritage } from '../world/heritage';
 import { enabled, type Feature } from '../world/journey';
 import type { Frame, Pose } from '../world/protocol';
+import type { Dungeon } from '../world/runs';
 import { WorldHeritage } from './WorldHeritage';
 import { WorldTeaching } from './WorldTeaching';
 import { WorldVersus } from './WorldVersus';
@@ -60,6 +61,8 @@ export type AdventureProps = {
   send: (s: string) => void;
   track: (id: string) => void;
   open: (page: Page | 'forge' | 'map', tab?: string) => void;
+  /** Tells the picture whose door is open. */
+  near?: (kind?: Dungeon) => void;
   /** A command that is saved is still on its way. */
   busy?: boolean;
   /** Which one that is. */

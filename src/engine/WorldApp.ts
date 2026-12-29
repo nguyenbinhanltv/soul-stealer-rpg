@@ -1,7 +1,6 @@
-import { quake } from '../world/warden';
 import { FieldScore } from '../world/fieldScore';
 import { onFoot } from '../world/walkReplay';
-import { gateCue } from '../world/warnings';
+import { gateCue, loud } from '../world/warnings';
 import type { GateInfo } from '../world/protocol';
 import { accountTower } from '../flags';
 import { TowerLink } from '../net/tower';
@@ -10,6 +9,7 @@ import { WorldView } from '../render/worldView';
 import type { LoadedAssets } from '../render/assets';
 import { heldKeys, key, neutral, slotKeys, type Effect, type Input, type Pose, type Reply } from '../world/protocol';
 import { underWater } from '../world/relics';
+import type { Dungeon } from '../world/runs';
 import { distance, pt, type Point } from '../world/shore';
 import { Soundscape } from '../audio/Soundscape';
 import type { Cue } from '../audio/cues';
@@ -58,6 +58,10 @@ export class WorldApp {
   readonly link: WorldLink;
   private rehearsal?: Rehearsal;
   readonly shiftForSheet = (offset: number) => this.view?.setSheetOffset(offset);
+  /** Whose door is open on the page, so that he is here when it is gone through. */
+  readonly near = (door?: Dungeon) => {
+    if (this.view) this.view.lords.door = door;
+  };
   /** How the match has ended is read, and whoever has fought it stands beside that. */
   set lingers(value: boolean) {
     if (this.view) this.view.lingers = value;
@@ -212,7 +216,7 @@ export class WorldApp {
             if (dangers?.length) {
               const gain = 1 / Math.sqrt(dangers.length);
               for (const danger of dangers) {
-                const cue: Cue = { sound: quake(danger) ? 'roar' : 'warn', x: danger.x, gain };
+                const cue: Cue = { sound: loud(danger) ? 'roar' : 'warn', x: danger.x, gain };
                 this.sound.effect(cue, self.x, winter ? 'winter' : 'spring', 0, 'danger');
               }
             }

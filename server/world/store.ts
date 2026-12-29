@@ -90,6 +90,8 @@ export type LocationState = Point & {
   /** The same for the skills beside the first one, which has `cast`. */
   rests?: Partial<Record<Slot, number>>;
   auto?: boolean;
+  /** The robe of bones has saved him and he has not been in full health since. */
+  kept?: true;
 };
 /** The optional third value travels on a ferry ticket and into the arena, the fourth into the arena only: the souls that are
  * carried and until when a blessing holds. They are never part of a saved location. */

@@ -200,7 +200,7 @@ describe('the page of techniques', () => {
     expect(names).toEqual(['Chém', 'Đỡ đòn', 'Song Kình', 'Hộ Thể', 'Phát Kình', 'Địa Chấn', 'Xuyên Tâm', 'Đẩy Sơn', 'Toàn Phong', 'Lướt']);
     for (const says of ['3,5 giây', '10 giây', 'Khi đang Hộ Thể', 'Đủ đòn trúng', 'Sau Song Kình', 'Sau Phát Kình', 'Sau Địa Chấn']) expect(list).toContain(says);
     const told = async (tab: string) => (await page({ blows: 0 }, 'fist', tab)).chosen;
-    expect(await told('ward')).toMatch(/^Hộ Thể.*Chặn mọi đòn từ phía trước, trừ đòn của Quỷ Môn/);
+    expect(await told('ward')).toMatch(/^Hộ Thể.*Chặn mọi đòn từ phía trước, trừ đòn không đỡ được như của Quỷ Môn/);
     expect(await told('ward_out')).toMatch(/^Phát Kình.*Bấm lần nữa/);
     expect(await told('quake')).toMatch(/^Địa Chấn.*ngã địch nhỏ xung quanh.*nổ lần nữa, rộng hơn/);
     // As long as the rules give him.
