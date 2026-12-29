@@ -34,6 +34,11 @@ export default area({
 
   /** While nothing reaches him, in the corner where the goal stands. */
   wait: 'Wait for an opening',
+  /** At a door with more than one fight behind it. */
+  kept: { one: 'Each lord who falls is kept for {n} hour.', other: 'Each lord who falls is kept for {n} hours.' },
+  leave: 'You give up the fight with {boss} and what you earned in it.',
+  leaveKept: 'Your last checkpoint stays, and your companions can fight on.',
+  leaveOn: 'Your companions can fight on.',
 
   dragonWater: 'Watch the water: its wake shows where it comes up.',
   dragonSwims: 'It circles the court. Go after its head, or wait for it.',

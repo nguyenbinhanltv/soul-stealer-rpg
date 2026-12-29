@@ -109,7 +109,9 @@ export function WorldRuns({ hero: h, frame: f, self, track, send, open, near, bu
             }}
             onCancel={() => ask('')}
           >
-            <p>Bỏ trận với {nameOf(t, fightAt(run.kind, run.step))} và công của ải này. Điểm lưu gần nhất vẫn còn, đồng đội đánh tiếp được.</p>
+            <p>
+              {t('lords.leave', { boss: nameOf(t, fightAt(run.kind, run.step)) })} {t(expeditions[run.kind].fights.length > 1 ? 'lords.leaveKept' : 'lords.leaveOn')}
+            </p>
           </Confirm>
         ) : (
           <Button disabled={busy} onClick={() => ask('leave')}>
@@ -209,7 +211,8 @@ export function WorldRuns({ hero: h, frame: f, self, track, send, open, near, bu
       <Omen fight={fightAt(kind, step)} t={t} />
       {!!hard && <p>Hiểm · {peril(t, fightAt(kind, step))}</p>}
       <p>
-        Hạ từng thủ lĩnh để lưu {ticketHours} giờ. Giải thế, đỡ đòn hoặc {v('chém lõi')} đều đặn suốt trận để nhận{' '}
+        {spec.fights.length > 1 && t('lords.kept', { n: ticketHours }) + ' '}
+        Giải thế, đỡ đòn hoặc {v('chém lõi')} đều đặn suốt trận để nhận{' '}
         {prize(kind, step, !!hard)} ở ải này.
       </p>
       {need ? (

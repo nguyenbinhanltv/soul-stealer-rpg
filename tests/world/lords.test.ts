@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { createElement } from 'react';
 import { expect, it, vi } from 'vitest';
 import { Encounter } from '../../server/world/encounter';
 import { lordRooms } from '../../server/world/goals';
@@ -32,7 +33,9 @@ import { distance, offset, origin, type Point } from '../../src/world/shore';
 import { loud, Warnings } from '../../src/world/warnings';
 import { threatens } from '../../src/render/vfx/clear';
 import { signs, touches as onSign } from '../../src/render/worldSigns';
+import { WorldRuns } from '../../src/ui/WorldRuns';
 import { careful } from './lordPlayer';
+import { stage } from './stage';
 
 // The server draws this number, and the same hands need the same ticks for it.
 vi.mock('node:crypto', async (load) => ({ ...(await load<typeof import('node:crypto')>()), randomInt: () => 4 }));
@@ -734,6 +737,33 @@ it('gives its treasure and its soul for the first win, and nothing but tu vi and
     // There is no stage after it, so there is nothing to keep.
     expect(h.journey!.runs!.tickets[kind]).toBeUndefined();
   }
+});
+it('speaks of a checkpoint only at a door that keeps one, and shows the page which lord it is open at', async () => {
+  const near = vi.fn(),
+    h = hero(),
+    kept = 'để lưu 72 giờ',
+    stays = 'Điểm lưu gần nhất vẫn còn';
+  let run: object | undefined;
+  const props = () => ({ hero: h, self: { ...origin, id: 'a' }, frame: { area: 'shore', run }, busy: false, send() {}, track() {}, near });
+  const seen = await stage(() => createElement(WorldRuns, props() as never));
+  expect(seen.text()).toContain(kept);
+  for (const kind of lordKinds) {
+    await seen.press(expeditions[kind].name);
+    expect(near).toHaveBeenLastCalledWith(kind);
+    expect(seen.text()).toContain(vietnamese[`${kind}Omen`]);
+    expect(seen.text()).not.toContain(kept);
+  }
+  run = inRun(enter('fox'), 'a');
+  await seen.again();
+  await seen.press('Rời ải');
+  expect(seen.text()).toContain('Bỏ trận với Cửu Vĩ Hồ và công của ải này. Đồng đội đánh tiếp được.');
+  expect(seen.text()).not.toContain(stays);
+  run = new Encounter({ ...spec('fox'), kind: 'palace' } as never, 0).view();
+  await seen.again();
+  await seen.press('Rời ải');
+  expect(seen.text()).toContain(stays);
+  await seen.leave();
+  vi.unstubAllGlobals();
 });
 it('lets a party go in together, and goes on for whoever stays when the other leaves', () => {
   for (const kind of lordKinds) {

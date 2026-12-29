@@ -31,6 +31,11 @@ export default areaLike<typeof english>()({
 
   /** While nothing reaches him, in the corner where the goal stands. */
   wait: 'Chờ thời cơ',
+  /** At a door with more than one fight behind it. */
+  kept: { other: 'Hạ từng thủ lĩnh để lưu {n} giờ.' },
+  leave: 'Bỏ trận với {boss} và công của ải này.',
+  leaveKept: 'Điểm lưu gần nhất vẫn còn, đồng đội đánh tiếp được.',
+  leaveOn: 'Đồng đội đánh tiếp được.',
 
   dragonWater: 'Nhìn mặt nước, vệt nước chỉ chỗ nó trồi lên.',
   dragonSwims: 'Nó bơi quanh sân. Đuổi theo hoặc chờ nó tới.',
