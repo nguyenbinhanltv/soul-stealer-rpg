@@ -6,6 +6,22 @@ import { battleReceipt } from '../../src/world/versus';
 import { Books, Reader, booksSchema, type Keep } from './books';
 import { askErase, clearJournals, erase, eraseSchema, keepHero, nextErasure } from './erase';
 import { hallSchema, transact, type HallRequest } from './hall';
+import { nearest, shadowOf } from './shadow';
+import { leftToday } from './rewards';
+import {
+  checkReceipt,
+  keepAccount,
+  paidBefore,
+  payRun,
+  worthOf,
+  prove,
+  runCommand,
+  tidyTowers,
+  towerSchema,
+  towerView,
+  type Written,
+} from './tower';
+import type { Receipt as Run } from '../receipt';
 import { hunted } from '../../src/world/hunts';
 import { passage } from '../../src/world/runs';
 import { huntCredit, journal, ordinary, recordHunt } from '../../src/world/expedition';
@@ -36,6 +52,7 @@ import {
   tidyAccounts,
   voidCodes,
   type Login,
+  type Holder,
   type Identity,
   type Device,
 } from './accounts';
@@ -111,9 +128,13 @@ export { digest } from './accounts';
 /** How long a guest may stay away. The game is planned for a year, and a guest has nothing but this session. */
 export const guestDays = 180;
 /** Every change to the tables adds to what is there: 1 the first tables, 2 the repeated try, 3 the first opening of a
- * feature to everybody, 4 the wait before a fighter is erased, 5 the daily look at the books, 6 accounts of their own. A
- * database shows the highest number it has seen, also after a return to an earlier release. */
-export const schemaVersion = 6;
+ * feature to everybody, 4 the wait before a fighter is erased, 5 the daily look at the books, 6 accounts of their own, 7
+ * what an account has of the Tower. A database shows the highest number it has seen, also after a return to an earlier
+ * release. */
+export const schemaVersion = 7;
+/** This one waits until accounts are open. Before it there has to be a backup outside the server, which only the owner can
+ * set up (docs/mmorpg/operations.md), and a release must not take the step by itself. */
+export const towerVersion = 7;
 const schema = `
 CREATE TABLE IF NOT EXISTS world_character(
  id uuid PRIMARY KEY, session_key text UNIQUE NOT NULL, hero jsonb NOT NULL, place jsonb NOT NULL,
@@ -153,6 +174,10 @@ export class WorldStore {
   /** `account` in WORLD_FEATURES: signing in without a fighter, and codes for a lost account. A switch of the server, no
    * fighter knows of it. So 'all' leaves it out, and `all,account` is everything. */
   readonly accounts: boolean;
+  /** `tower` as well: the Tower on the account, and what its runs are worth here. It needs `account`. */
+  readonly tower: boolean;
+  /** Whether the tables for it are there: since accounts were open for the first time, whatever is switched off later. */
+  private towers = false;
   private readonly preview: Set<string>;
   private prepare(id: string, hero: Hero, inherited: number = 0) {
     unlock(hero, !this.preview.size || this.preview.has(id) ? this.flags : [], inherited);
@@ -178,7 +203,8 @@ export class WorldStore {
   constructor(url: string, stop: (err: Error) => void, modes = '', preview = '') {
     const names = modes.split(',').map((s) => s.trim());
     this.accounts = names.includes('account');
-    this.flags = requested(this.accounts ? names.filter((s) => s !== 'account').join(',') : modes);
+    this.tower = this.accounts && names.includes('tower');
+    this.flags = requested(names.filter((s) => s !== 'account' && s !== 'tower').join(','));
     this.preview = new Set(
       preview
         .split(',')
@@ -207,6 +233,16 @@ export class WorldStore {
     await this.db.query(booksSchema);
     // Also with the feature off: whoever is erased has to be gone from here as well.
     await this.db.query(ownSchema);
+    const {
+      rows: [{ kept }],
+    } = await this.db.query<{ kept: boolean }>("SELECT to_regclass('world_tower') IS NOT NULL AS kept");
+    this.towers = this.accounts || kept;
+    if (this.towers) {
+      // Two of its indexes are on the journal, which may be long the first time.
+      await this.db.query('SET statement_timeout=0');
+      await this.db.query(towerSchema);
+      await this.db.query('SET statement_timeout=5000');
+    }
     await align(this.db);
     // Snapshot the whole cohort before opening the listener, including dormant heroes. Whoever came after the realm had
     // opened to everybody starts at its beginning, also when an older release made them.
@@ -217,7 +253,8 @@ export class WorldStore {
         id uuid PRIMARY KEY REFERENCES world_character, xp integer NOT NULL CHECK(xp>=0));
       CREATE TABLE IF NOT EXISTS world_opening(
         feature text PRIMARY KEY, at timestamptz NOT NULL DEFAULT now());
-      INSERT INTO world_migration(version) SELECT generate_series(1,${schemaVersion}) ON CONFLICT DO NOTHING`);
+      INSERT INTO world_migration(version) SELECT v FROM generate_series(1,${schemaVersion}) v
+        WHERE ${this.towers} OR v<>${towerVersion} ON CONFLICT DO NOTHING`);
     if (this.flags.includes('realm')) {
       await this.db.query(
         `INSERT INTO world_realm_start(id,xp)
@@ -300,6 +337,22 @@ export class WorldStore {
   /** Whether the arena is there for this one, or for somebody who has no fighter yet. */
   arena(id = '') {
     return ['realm', 'arena'].every((f) => this.flags.includes(f as Feature)) && (!this.preview.size || this.preview.has(id));
+  }
+  /** The gear for somebody's shadow fight: that of the nearest in strength among some linked fighters who are picked by
+   * chance. Beyond what every match shows of a fighter nothing leaves here, and the name only if its owner lends it. */
+  shade(id: string, hero: Hero) {
+    return this.run(async () => {
+      const { rows } = await this.db.query<{ id: string; hero: Hero; inherited: number }>(
+        `SELECT c.id,c.hero,s.xp AS inherited FROM (
+          (SELECT owner,0 AS turn FROM world_identity WHERE owner>=$1 ORDER BY owner LIMIT 24) UNION ALL
+          (SELECT owner,1 FROM world_identity WHERE owner<$1 ORDER BY owner LIMIT 24) ORDER BY turn,owner LIMIT 24) i
+         JOIN world_character c ON c.id=i.owner LEFT JOIN world_realm_start s ON s.id=c.id WHERE c.erase_at IS NULL`,
+        [randomUUID()],
+      );
+      for (const r of rows) this.prepare(r.id, r.hero, r.inherited ?? 0);
+      const found = nearest(id, hero, rows);
+      return found && shadowOf(found);
+    });
   }
   /** Which version of the protocol somebody will be spoken to in who has no fighter yet. The others: `spokenTo`. */
   get version() {
@@ -435,6 +488,45 @@ export class WorldStore {
   closeAccount(token: string) {
     return this.run(() => closeAccount(this.db, token));
   }
+  /** Somebody who had wished their account away, and has no fighter in it, wants to keep it. */
+  keepAccount(token: string) {
+    return this.run(async () => {
+      const me = await holder(this.db, token);
+      if (me && !me.fighter) await keepAccount(this.db, me);
+      return !!me;
+    });
+  }
+  /** What this account has of the Tower, after `change` if there is one. Undefined for whoever is not signed in. */
+  towerOf(token: string, change?: (db: pg.Client, me: Holder) => Promise<Written | void>) {
+    return this.run(async () => {
+      const me = await holder(this.db, token);
+      if (!me) return;
+      const done = await change?.(this.db, me);
+      return { stale: !!done?.stale, view: await towerView(this.db, me) };
+    });
+  }
+  /** Books a run that the board has signed, once and for one fighter. An account without one keeps what was proven, and the
+   * ash can be had until the receipt is too old. `paid` and `brought` are there only for whoever got it this very time. */
+  redeemRun(token: string, signed: Run | null) {
+    return this.run(async () => {
+      const me = await holder(this.db, token);
+      if (!me) return;
+      const run = await checkReceipt(this.db, me, signed),
+        id = me.fighter;
+      let paid: Receipt | undefined, brought: { wave: number; ash: number } | undefined;
+      if (id) {
+        const before = await paidBefore(this.db, run.run, id),
+          left = await leftToday(this.db, id),
+          source = 'tower/' + run.run;
+        const [row] = await this.write([
+          { id, source, command: runCommand(run), version: null, apply: (h) => payRun(h, run, left) },
+        ]);
+        if (!before) [paid, brought] = [row, { wave: run.wave, ash: worthOf(run, left) }];
+      }
+      await prove(this.db, me, run);
+      return { stale: false, paid, brought, view: await towerView(this.db, me) };
+    });
+  }
   owner(who: Identity) {
     return this.run(async () => {
       const a = await identityOwner(this.db, who);
@@ -479,6 +571,7 @@ export class WorldStore {
     try {
       const next = (id = await this.run(async () => {
         await tidyAccounts(this.db);
+        if (this.towers) await tidyTowers(this.db, this.signIn);
         return nextErasure(this.db, this.signIn);
       }));
       if (next) console.log('World erasure', next, await this.run(() => erase(this.db, next, this.guilds(next))));

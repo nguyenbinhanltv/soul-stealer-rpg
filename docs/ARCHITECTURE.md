@@ -472,6 +472,31 @@ Every page that lies over a fight stands in one frame, `Frame` in `src/ui/hub`, 
 - Styles for the frame are in `src/styles/page.css`. What a mode adds goes by the names it hands over as `className`.
 - In the tower the frame is behind the switch `hub`, and so are the row of groups and the gamepad's ways to it in the open world. `pnpm verify:web --part hub` and the part `groups` of `world-access.mjs` walk it.
 
+### The pages of the tower
+
+With the switch `hub` the pause is a page like the others: `pause` shows `menu`, and one step back from the last page is the fight. `TowerHub` puts each page of `src/ui/tower` into the frame and tells it its `Place`: over the title, over a run that waits, or over the end of one. What would begin something else, a duel, a replay or the trial of the day, is only offered where no run waits.
+
+| Before | With `hub` |
+| --- | --- |
+| Title: start, first season, start blades, farthest run | Lobby; season and blades also under Map and Arts |
+| Title: list of controls | Menu |
+| Title: book of souls | Records, tab `book`; its scene with the figure (`Record`) opens from an entry |
+| Title: leaderboard, daily trial | Records, tabs `board` and `daily` |
+| Leaderboard: own line, saved runs, week, seals, mastery | Records, tabs `board`, `runs` and `feats` |
+| Title: sandbox, with the sword school, rushes, challenge and measuring | Menu, page `practice`; the school also under Arts |
+| Title and pause: settings | Menu, page `settings`; sound, auto attack and language on the menu itself |
+| Pause: resume | The button of the frame, and Escape |
+| Pause: start again, paint, back to the book, to the title | Menu |
+| Pause: what run it is, checkpoint, result of a practice | Menu, at its top |
+| Pause: blessings, lords who serve him | Character |
+| Pause: counters | Arts |
+| End of a run, verdict, replay, picture, the choice of a blessing | The same screens, dressed by `towerEnds.css` |
+
+- What a run has shown of its way stands in `HudState.course`: `walked` (`engine/course.ts`) adds a leg for each zone. `wayOf` and `gatesOf` (`ui/tower/course.ts`) make the map of it, and say nothing that he cannot know: a lord has a name once he has risen or can be nobody else, and never before he has been met in some run.
+- A formation chosen on the page Arts goes through `setFormation`, which presses the key for it once the fight goes on. So it is on the tape like any other change.
+- The texts are in `pages.ts` of both languages. Names, advice and tales come from the areas that had them already. Where the pages want other English than the title and the pause had, it is in `en/hubLines.ts` and counts only with the switch, so without it not a word changes.
+- The leaderboard is asked for each time its tab opens, because others write on it too. The menu offers the arena only if the server has told the lobby that it is open.
+
 ### The lobby
 
 Behind the same switch, `src/ui/lobby` takes the place of the title. The tower, the open world and the arena stand one under the other, the first press shows what belongs to a mode, and the second goes in. It opens on the mode played last, which any run of the tower sets as well. The arena is only known once the server has answered: whoever fought there last is led back to it then, unless he has touched something before.
@@ -481,7 +506,7 @@ Behind the same switch, `src/ui/lobby` takes the place of the title. The tower, 
 - A press that asks the server is dropped as soon as he turns to another mode, another page or the tower, so that a late answer cannot take him out of a run.
 - Nothing of the open world is loaded before somebody goes there. The realm and the class come with the session, and the small portrait is the only picture fetched for them.
 - The arena is listed once the server says in the session that it is open.
-- What the title offered by itself stands on the pages of its groups (`Links.tsx`): the sandbox under Arts, and the book of souls, the two leaderboards and the saved runs under Records. Settings, sound among them, are the group Menu, and there whoever plays with thumbs or a gamepad finds the list of controls. For a keyboard it is the list of keys.
+- What the title offered by itself stands on the pages of its groups, see the table above.
 - `pnpm verify:web --part hub` walks the lobby of the tower. `node scripts/verify/world-lobby.mjs` walks a guest, a character, an account and a server that is gone, sends an answer late, and looks for overlaps at every size in both languages.
 
 ## Over a fight
@@ -522,8 +547,12 @@ Where the interface lies is asked of the page itself (`ui/panels.ts`), about twi
 
 - Lit materials go through `stylize()` in `src/render/stylized.ts`: rim light, stone grain, wet edges, snow cover, hit flash, dissolve.
 - What a season looks like is said once for both modes: its colours in `palette.ts`, and what follows from them in `season.ts`. That is the light from the whole sky as nine colours (spherical harmonics, reckoned once a season), the mist on the ground, the earth, and where a season begins in the open world (`seasonAt`). `Environment.season` holds what there is of it at the moment and is there only with the flag `scenery` (`?try=scenery`). Without it every shader is the one it was before.
-- With that flag `grain.ts` goes over what `stylize()` has made: `dress` puts the light of the sky in the place of the hemisphere light and draws stone in dry strokes, wood in fibres, damp earth with a darker rim, and snow combed by the wind. Which of them a material is follows from its name (`grainOf` in `world/diorama.ts`). The banks of the Tower are rock and soil in one mesh, so `bank` tells them apart by the colour of the vertices and by the slope, and leaves the paved arena alone. The snow has no glints: single bright pixels flicker as soon as the camera moves. All of it comes from the one noise texture and stays under the limit of 0.96. The finest layer ends between 20 and 42 metres and is left out on low (`uFine`). On level ground the light of the sky is the plain one still, so a warning reads there as before. In the open world the share is added that the Tower gets from its map of the sky.
+- With that flag `grain.ts` goes over what `stylize()` has made: `dress` puts the light of the sky in the place of the hemisphere light and draws stone in dry strokes, wood in fibres, damp earth with a darker rim, and snow combed by the wind. Which of them a material is follows from its name (`grainOf` there). The banks of the Tower are rock and soil in one mesh, so `bank` tells them apart by the colour of the vertices and by the slope, and leaves the paved arena alone. The snow has no glints: single bright pixels flicker as soon as the camera moves. All of it comes from the one noise texture and stays under the limit of 0.96. The finest layer ends between 20 and 42 metres and is left out on low (`uFine`). On level ground the light of the sky is the plain one still, so a warning reads there as before. In the open world the share is added that the Tower gets from its map of the sky.
 - `Haze` (`haze.ts`) is fog that also knows height. The mist on the ground begins behind the point the camera looks at, so it lies in the upper third of the picture and never over the fight. How much of it a season has is `MIST` in `season.ts`. three has two numbers for its linear fog, which nothing here uses, and they carry density and mist into every shader. Its chunks are changed when the first `Haze` is made, so never without the flag.
+- The same flag gives each season plants of its own (`plants.ts`): shapes built when the set is, out of blades, leaves and the flowers and pads that are there, so there is no new file. In the open world `Meadow` (`shore/wilds.ts`) sets them in thickets where the plain grass has its tufts, never in water or on a trail. `Land.fights` lists where people fight, the stages of a hunt that have a place of their own among them: within 7 metres of the middle nothing grows at all, around that nothing is higher than a knee, and a tree that would stand before a fight is left out, also where it belongs to the next camp. The Tower has one mesh for each season (`world/garden.ts`), and so one draw for all that grows there. No plant, crown or drifting leaf has a hue of a warning or of the souls while it is as bright and full as they are, which is why the maples turn ochre (`ochre`) and the heart of the lotus is pale. `tests/plants.test.ts` looks at every colour.
+- One wind bends them all (`air.ts`). `Air` holds how far its gusts have come, and `bendAt` says how far a place gives way, in the shaders as on the processor, so neighbours bend one after the other. Grass, reeds, crowns, bamboo and flags ask it. The gale of the Tower is the same wind, only harder. With reduced motion `Air.still` holds everything where it is. The scarf is simulated and takes the strength of the wind from `uWind`, as before.
+- How much grows is a matter of the level (`DENSITY`), where it grows is not. The set is laid out by one row of chance, so all is dealt first and then left out from the end of a list that is in the order of chance. Low shows a part of medium, and medium a part of high. Trees, rocks, lanterns and bamboo stand on every level (`tests/world/meadow.test.ts`).
+- What is far away takes a simpler shape (`farShape.ts`): crowns have half the leaves, each larger, and lanterns fewer corners. Every corner moves from one shape to the other between the two distances in `SIMPLER`, so nothing jumps, and once all of a draw has got there the rest of its index is left out. Shadows and the mirror have the simpler shape everywhere. `shadowCells` in `world/cells.ts` leaves out what the camera does not see of the stage of the Tower, in cells of 4 metres.
 - The set of the open world gets its shade when it is built (`shore/shade.ts`): rocks, ice and painted bodies on their corners, and the ground, which is a single flat picture, in that picture (`settleShade`).
 - Bloom is selective by construction. `stylize()` caps lit surfaces at 0.96, and the bloom pass keeps only what is above 1. Only emissive materials and effect shaders can glow.
 - Colour means something: cold cyan is the player and souls, hot vermilion is danger, and the season owns everything else.

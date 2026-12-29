@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import '../styles/world.css';
 import { handOf } from '../engine/hands';
 import { enterLandscape, leaveLandscape } from '../engine/landscape';
-import { flags } from '../flags';
+import { accountTower, flags } from '../flags';
 import type { Say } from '../i18n';
 import { useT } from '../i18n/useT';
 import { askSession, readSession, type CodeSet, type Session, type Traveler } from '../net/account';
@@ -51,8 +51,10 @@ export const exit = () => {
 
 /** Somebody without a fighter, on the way to choose a calling. */
 export type Newcomer = { callings: Calling[]; invite: boolean; confirm: boolean };
-/** Leaves the entry, for the world or straight for the arena. */
-export type JoinWorld = (who?: Newcomer, arena?: boolean) => void;
+/** A friend who was picked before there was a way to ask them. */
+export type Call = { id: string; even: boolean };
+/** Leaves the entry, for the world or straight for the arena. In there `call` is asked for a match. */
+export type JoinWorld = (who?: Newcomer, arena?: boolean, call?: Call) => void;
 const tryKey = 'hk-world-try';
 let lastTry = '';
 /** Making or restoring a fighter keeps one name until it has worked, also across a reload. When only the reply was
@@ -89,7 +91,10 @@ export default function WorldEntry({
   toggleSound,
   back = exit,
   restoring = false,
+  signed,
 }: {
+  /** Somebody with an account is here. */
+  signed?: () => void;
   /** Opens on the field for a recovery code. */
   restoring?: boolean;
   back?: () => void;
@@ -121,6 +126,7 @@ export default function WorldEntry({
         if (!known(data.v) || data.closed) throw Error();
         if (controller.signal.aborted) return;
         setAccount(data);
+        if (data.account) signed?.();
         if (data.note) say(data.note);
       })
       .catch(() => {
@@ -170,8 +176,10 @@ export default function WorldEntry({
             : account.moved && !restore
               ? moved(t, provider, account.moved)
               : '';
+  /** When an account without a fighter will be deleted. */
+  const closing = account?.name ? undefined : held?.leaving;
   const newcomer: Newcomer | undefined =
-    account?.callings?.length && !account.name && !restore && !renewing && (!pending || (signing && !opening))
+    account?.callings?.length && !account.name && !closing && !restore && !renewing && (!pending || (signing && !opening))
       ? { callings: account.callings, invite: account.invite, confirm: signing }
       : undefined;
   /** What Enter and the first button do. */
@@ -185,7 +193,7 @@ export default function WorldEntry({
           ? 'codes'
           : pending?.recover
             ? 'recover'
-            : account.leaving
+            : account.leaving || (closing && !pending)
               ? 'keep'
               : pending
                 ? 'confirm'
@@ -293,7 +301,7 @@ export default function WorldEntry({
         const n = data.account?.codes;
         return stayed(n === undefined ? t('account.recovered') : t('account.recoveredLeft', { n }));
       }
-      if (act === 'keep') return stayed('Đã giữ lại ' + data.name + '.');
+      if (act === 'keep') return stayed(data.name ? 'Đã giữ lại ' + data.name + '.' : t('account.stays'));
       // Somebody who has just signed in and has no codes gets them now, when nobody asks for the provider again.
       if (act === 'confirm' && data.account?.codes === 0 && !data.account.until) {
         const { codes, set } = (await askSession({ action: 'codes' }).catch(() => undefined))?.data ?? {};
@@ -408,6 +416,7 @@ export default function WorldEntry({
               ) : (
                 <p>{t('account.closeWarning')}</p>
               ))}
+            {pending.erase && held && accountTower && <p>{account.name ? t('account.closeToo') : t('account.closeWait', { n: eraseDays })}</p>}
             {pending.codes && <p>{held?.codes ? t('account.renewWarning', { n: held.codes }) : t('account.makeWarning')}</p>}
             {pending.recover && <p>{t('account.lostWarning', { provider })}</p>}
             {pending.target && (
@@ -429,7 +438,7 @@ export default function WorldEntry({
                   erase: account?.name ? 'Xóa ' + account.name : t('account.close'),
                   codes: held?.codes ? t('account.renew') : t('account.make'),
                   recover: t('account.recover'),
-                  keep: 'Giữ lại ' + account?.name,
+                  keep: closing ? t('account.stay') : 'Giữ lại ' + account?.name,
                   confirm: pending?.undo
                     ? t('account.recover')
                     : pending?.target
@@ -464,7 +473,7 @@ export default function WorldEntry({
           </Button>
         )}
         {held && !pending && !account.name ? (
-          !held.until && (
+          !held.until && !closing && (
             <Button
               disabled={busy}
               onClick={() => {
@@ -510,15 +519,17 @@ export default function WorldEntry({
             ? account.name + ' sẽ bị xóa ngày ' + new Date(account.leaving).toLocaleDateString('vi-VN') + '.'
             : pending
               ? 'Xác nhận với ' + provider
-              : account?.name
-                ? v('Kiếm sĩ') + ' · ' + account.name
-                : held
-                  ? t('account.bare', { provider })
-                  : account
-                  ? restore
-                    ? 'Dùng mã sẽ kết thúc phiên cũ.'
-                    : v('Đã có kiếm sĩ?')
-                  : 'Đang kết nối…')}
+              : closing
+                ? t('account.closing', { day: new Date(closing) })
+                : account?.name
+                  ? v('Kiếm sĩ') + ' · ' + account.name
+                  : held
+                    ? t('account.bare', { provider })
+                    : account
+                      ? restore
+                        ? 'Dùng mã sẽ kết thúc phiên cũ.'
+                        : v('Đã có kiếm sĩ?')
+                      : 'Đang kết nối…')}
         {!account && message && (
           <button
             type="button"
@@ -541,7 +552,7 @@ export default function WorldEntry({
             {account.name ? t('account.make') : t('account.logout')}
           </button>
         )}
-        {held && !pending && !renewing && !account.name && !held.until && (
+        {held && !pending && !renewing && !account.name && !held.until && !closing && (
           <>
             <button type="button" disabled={busy} className="world-restore" onClick={() => void accountAction('recover')}>
               {t('account.recoverOld')}

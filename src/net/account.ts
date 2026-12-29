@@ -1,3 +1,4 @@
+import type { Friend } from '../world/versus';
 import type { Calling } from '../world/callings';
 
 /** Who is at this browser, for any screen that wants to know. Nothing of the open world is loaded for it. */
@@ -14,8 +15,9 @@ export type Traveler = {
 /** An account that is signed in: how many recovery codes are left and when they were made. With `until` it has just been
  * recovered, and until then somebody else can still have it back: with a code, or as `former` by signing in as before.
  * With neither of the two it was taken back for good. `due`: that time is over, and there are no codes for the next one.
- * `waiting` is when a set was made that nobody has said to have kept. It works for an hour. */
-export type Held = { codes: number; made?: number; waiting?: number; until?: number; former?: boolean; due?: boolean };
+ * `waiting` is when a set was made that nobody has said to have kept. It works for an hour. `leaving`: without a fighter,
+ * the account will be deleted then, unless its owner keeps it. */
+export type Held = { leaving?: number; codes: number; made?: number; waiting?: number; until?: number; former?: boolean; due?: boolean };
 /** What is left to do for somebody whose account changed hands: sign in again, because it came `back`; sign in as the
  * `former` holder or type another code; only type a `code`; or ask the `operator`, who finds it by `ref`. */
 export type Moved = { at: number; until: number; way: 'back' | 'former' | 'code' | 'operator'; ref?: string };
@@ -79,6 +81,13 @@ export async function readSession(signal?: AbortSignal): Promise<Session> {
   const session: Session = await r.json();
   spoken = session.v;
   return session;
+}
+/** Who of his friends is there to be asked for a match, and how strong he is himself beside them. */
+export type Company = { might: number; friends: Friend[] };
+export async function readFriends(signal?: AbortSignal): Promise<Company> {
+  const r = await fetch('/world/friends', { signal: any(8000, signal) });
+  if (!r.ok) throw Error('Friends unavailable');
+  return r.json();
 }
 export async function askSession(body: object, signal?: AbortSignal): Promise<{ ok: boolean; status: number; data: Answer }> {
   const r = await fetch('/world/session', {

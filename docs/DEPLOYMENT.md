@@ -40,6 +40,18 @@ bash scripts/k3s.sh google --off           # hides the sign-in again
 
 The client file holds a secret. Never put it in this repository.
 
+### Receipts for the Tower
+
+What a run in the Tower is worth in the open world is signed by the leaderboard and checked by the world. Each reads its half of an Ed25519 key from a Secret of its own, `soul-stealer-rpg-receipt` and `soul-stealer-rpg-world-receipts`. Both are optional, and without them nobody signs or believes anything. The feature that uses them, `tower`, is still off. [Keys, a leak, the order of opening and the way back](mmorpg/operations.md#thap).
+
+```sh
+bash scripts/k3s.sh receipts new      # makes the key, or changes it; what the one before has signed still counts
+bash scripts/k3s.sh receipts leaked   # changes it, and the one before counts for nothing
+bash scripts/k3s.sh receipts off      # no more receipts
+```
+
+The command makes the key on this computer, sends it to the cluster and keeps no copy. Each of the three restarts the world and the game.
+
 ### From this computer
 
 ```sh

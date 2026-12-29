@@ -3,6 +3,7 @@ import { Color, DoubleSide, InstancedMesh, MathUtils, Matrix4, MeshStandardMater
 import type { BiomeId } from '../../game/types';
 import { LAYER_REFLECT, type Anchor, type RenderContext, type SceneSystem } from '../contracts';
 import { stylize } from '../stylized';
+import { createGarden } from './garden';
 
 const UP = new Vector3(0, 1, 0);
 /** How large each plant stands and how it is tinted in each season. */
@@ -35,6 +36,7 @@ const LOOK: Record<'pad' | 'flower' | 'bloom' | 'reed', Record<BiomeId, { size: 
 };
 
 export function createFlora(ctx: RenderContext): SceneSystem {
+  if (ctx.env.air) return createGarden(ctx);
   const { env, scene, assets } = ctx;
   const lotus = assets.anchors('diorama', 'anchor_lotus_');
   const kinds = [

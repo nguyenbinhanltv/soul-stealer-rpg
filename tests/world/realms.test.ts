@@ -8,7 +8,7 @@ import { drills, repeat, type Round } from '../../src/world/realmTrials';
 import { marks, places, type Point } from '../../src/world/shore';
 import type { Frame, Pose } from '../../src/world/protocol';
 import { placeOf, WorldRealm } from '../../src/ui/WorldRealm';
-import { schemaVersion, WorldStore } from '../../server/world/store';
+import { schemaVersion, towerVersion, WorldStore } from '../../server/world/store';
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 
@@ -408,7 +408,10 @@ it.skipIf(!url)(
       expect(await marked()).toEqual([first, second, third].sort());
       expect((await db.lookup(b)).hero.journey!.book).toMatchObject({ inherited: 33500, passed: 2 });
       expect((await db.lookup(newcomer)).hero.journey!.book).toMatchObject({ inherited: 12200, passed: 1 });
-      expect((await admin.query('SELECT max(version) AS top FROM world_migration')).rows[0].top).toBe(schemaVersion);
+      // Every step but the one that waits for accounts.
+      expect((await admin.query('SELECT version FROM world_migration ORDER BY version')).rows.map((r) => r.version)).toEqual(
+        Array.from({ length: schemaVersion }, (_, i) => i + 1).filter((v) => v !== towerVersion),
+      );
     }),
   30000,
 );

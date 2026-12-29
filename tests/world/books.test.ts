@@ -12,6 +12,7 @@ import { count, flow, recipes as known, type Kind } from '../../server/world/goo
 import type { HallRequest } from '../../server/world/hall';
 import { mutation } from '../../server/world/region';
 import { emptyMarket } from '../../server/world/exchange';
+import { payRun } from '../../server/world/tower';
 import { freshHero, grant, recipes, type Hero, type Recipe } from '../../src/world/build';
 import { lightPrices } from '../../src/world/community';
 import { features, journeyCommand, unlock } from '../../src/world/journey';
@@ -138,6 +139,11 @@ it('knows every other price in ash and every reward, and takes an unknown use fo
   both(h, 'drop/m', 'mob', () => huntCredit(h, wild, 1e9, () => 0.1));
   const trip = { id: 'me', run: 'r', start: 0, target: '', seconds: 900, waits: 0, passed: 0, gather: 'ore' } as never;
   both(h, 'hunt/r/900', 'hunt', () => recordHunt(h, trip, 1e9));
+  // The Tower brings ash as far as the day allows, and a run that brings nothing is written down as well.
+  const paid = ([[1, 210], [12, 210], [12, 20], [12, 0], [500, 210]] as const).map(
+    ([wave, left], i) => both(h, 'tower/' + i, 'tower:' + wave + ':0', () => payRun(h, { wave } as never, left)).ash,
+  );
+  expect(paid).toEqual([0, 33, 20, 0, 210]);
   expect(flow('cmd/x', 'path:shop:gift', '+5 Phôi', 'me')).toEqual({ goods: {}, ash: 0 });
 });
 
@@ -157,6 +163,7 @@ it('is told about every place of the game that changes ash', () => {
     'src/world/runs.ts': 1,
     'src/world/workshop.ts': 5,
     'server/world/guilds.ts': 1,
+    'server/world/tower.ts': 1,
   });
 });
 

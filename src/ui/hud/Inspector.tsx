@@ -1,10 +1,11 @@
 /** What a frame costs, pass by pass, and what goes on in the fight. For whoever works on the game. */
 import type { DamageSource } from '../../game/types';
+import { t } from '../../i18n';
 import { memoryNote } from '../../render/gpuMemory';
 import type { PassCost, PassName } from '../../render/meter';
 import { count, percent } from '../format';
 import { QualityChoice } from '../parts/Choice';
-import { nameOf, PAGES } from '../screens/pages';
+import { nameOf } from '../screens/pages';
 import { useHud, type GameCommands, type PerfSample } from '../store';
 
 const FIGURES: readonly [label: string, read: (perf: PerfSample) => string][] = [
@@ -21,7 +22,7 @@ const FIGURES: readonly [label: string, read: (perf: PerfSample) => string][] = 
 const PASS_NAMES: Record<PassName, string> = { mirror: 'Reflection', shadow: 'Shadows', scene: 'Scene', bloom: 'Bloom', grade: 'Grading' };
 const PASSES = Object.keys(PASS_NAMES) as PassName[];
 
-const SOURCES: Record<DamageSource, string> = {
+const SOURCES: Record<Exclude<DamageSource, 'sky' | 'army'>, string> = {
   katana: 'Katana',
   parry: 'Answering blade',
   turned: 'Turned fire',
@@ -41,17 +42,17 @@ const SOURCES: Record<DamageSource, string> = {
   gale: 'Wind step',
   thunder: 'Thunder seal',
   levin: 'Blades of thunder',
-  sky: nameOf('sky'),
   moon: 'Moon',
   heaven: 'Heaven’s bolt',
   peaks: 'Peaks',
   guard: 'Guardians',
   myriad: 'Ten thousand swords',
   bamboo: 'Bamboo',
-  army: nameOf('army'),
   ice: 'Bursting ice',
   wind: 'Whirl of leaves',
 };
+
+const sourceOf = (source: DamageSource) => (source === 'sky' || source === 'army' ? nameOf(t, source) : SOURCES[source]);
 
 const ms = (value: number) => `${value.toFixed(1)} ms`;
 const short = (value: number) => (value < 1000 ? count(value) : `${count(value / 1000)}k`);
@@ -120,9 +121,9 @@ function Fight() {
           ['Hit-stop, last 5 s', percent(halted)],
         ]}
       />
-      <List title={`Winding up: ${windups.length}`} length={3} rows={windups.map(({ kind, attack, left }) => [`${PAGES[kind].meaning}, ${attack}`, `${left.toFixed(1)} s`])} />
-      <List title="Damage a second" length={4} rows={dealt.map(([source, rate]) => [SOURCES[source], count(rate)])} />
-      <List title="Damage taken in this run" length={3} rows={suffered.map(([by, damage]) => [nameOf(by), count(damage)])} />
+      <List title={`Winding up: ${windups.length}`} length={3} rows={windups.map(({ kind, attack, left }) => [`${nameOf(t, kind)}, ${attack}`, `${left.toFixed(1)} s`])} />
+      <List title="Damage a second" length={4} rows={dealt.map(([source, rate]) => [sourceOf(source), count(rate)])} />
+      <List title="Damage taken in this run" length={3} rows={suffered.map(([by, damage]) => [nameOf(t, by), count(damage)])} />
     </div>
   );
 }

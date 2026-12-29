@@ -10,7 +10,7 @@ export class Dock {
   private readonly stalks: T.Object3D[];
   constructor(private readonly land: Land) {
     const { surfaces, cover } = land;
-    for (const name of ['ground', 'grass', 'bridge', 'gate', 'tower', 'boat'])
+    for (const name of ['ground', ...(land.wild ? [] : ['grass']), 'bridge', 'gate', 'tower', 'boat'])
       land.still(surfaces.prop('diorama', name), origin, name === 'ground' ? 0 : -0.05);
     for (const p of [pt(-8, 67), pt(8, 68), pt(-11, 79), pt(12, 77), pt(15, 69), pt(-12, 71)]) land.tree(p, 1.2);
     for (const p of [pt(-4, 73), pt(4, 73), pt(-4, 83), pt(4, 83), places.shrine, places.grove, places.bridge])

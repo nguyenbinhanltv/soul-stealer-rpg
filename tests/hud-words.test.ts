@@ -2,14 +2,13 @@
 import { act, createElement as h, type ComponentProps } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULTS, flags } from '../src/flags';
-import { BIOME_ORDER, BLADES, BLESSINGS, BOND, BONDS, BOSS_ARTS, BOSS_NAMES, COUNTERS, DRAGON, DUEL, FORMATIONS, FOX, GIANT, GUARD, ISSEN, LAST, MYRIAD, OATHS, OMENS, RELICS, RIVAL, TAM_THUC, TRUNG_LANG } from '../src/game/config';
+import { BIOME_ORDER, BLADES, BLESSINGS, BOND, BONDS, BOSS_ARTS, BOSS_NAMES, COUNTERS, DRAGON, DUEL, ENEMIES, FORMATIONS, FOX, GIANT, GUARD, ISSEN, LAST, MYRIAD, OATHS, OMENS, RELICS, RIVAL, TAM_THUC, TRUNG_LANG } from '../src/game/config';
 import { speak, speakers } from '../src/i18n';
 import en from '../src/i18n/en';
 import vietnamese from '../src/i18n/vi';
 import { Hud } from '../src/ui/hud/Hud';
 import { ofLord } from '../src/ui/lords';
 import { Hints, inWords, notices, type Notice } from '../src/ui/notices';
-import { PAGES } from '../src/ui/screens/pages';
 import { hud, INITIAL_HUD, type HudState } from '../src/ui/store';
 import { stage } from './world/stage';
 
@@ -30,7 +29,7 @@ describe('the words of a fight', () => {
     for (const [id, { rule }] of each(COUNTERS)) expect(said[`${id}Counters`]).toBe(rule);
     for (const [id, { rule }] of each(RELICS)) expect(said[`${id}Awake`]).toBe(rule);
     for (const [id, { meaning }] of each(BLADES)) expect(said[`${id}Joins`]).toBe(`${meaning} joins the fan`);
-    for (const [id, { meaning }] of each(PAGES)) expect(foes[id]).toBe(meaning);
+    for (const [id, { name }] of each(ENEMIES)) expect(foes[`${id}Name`]).toBe(name);
     for (const id of ['warden', 'rival', 'dragon', 'giant', 'fox'] as const) expect(said[`${id}Serves`]).toBe(GUARD[id].meaning);
     expect([said.forms, said.crashed, said.myriad]).toEqual([TAM_THUC.rule, TRUNG_LANG.rule, MYRIAD.meaning]);
     expect([fight.duel, fight.issen, fight.last, gifts.bonds]).toEqual([DUEL.meaning, ISSEN.meaning, LAST.meaning, BOND.meaning]);

@@ -103,6 +103,12 @@
   text-align: center;
   white-space: normal;
 }
+/* The smallest keys, where `Returning` is the widest word. */
+@media (--side-tight) {
+  .tower .touch .thumb__label {
+    letter-spacing: -0.06em;
+  }
+}
 .tower .touch .thumb {
   padding-bottom: calc(var(--thumb) * 0.07);
 }

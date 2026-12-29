@@ -107,6 +107,8 @@ export type Friendship = {
   blocks: Peer[];
   muted: string[];
   quiet: boolean;
+  /** Their shadow in the arena may carry their name. */
+  shade?: true;
   contact: number[];
   reported: number[];
   earned: string[];

@@ -214,13 +214,14 @@ export class CraneBanner {
     banner.position.y = 2.32 - 1.51 / 2;
     this.root.add(pole, bar, banner);
   }
-  update(show: boolean, time: number) {
+  /** `blown`: how hard the wind has it, 1 on the whole. */
+  update(show: boolean, time: number, blown = 1) {
     this.root.visible = show;
     if (!show) return;
     const p = this.cloth.getAttribute('position');
     for (let i = 0; i < p.count; i++) {
       const free = 0.5 - p.getY(i) / 1.51;
-      p.setZ(i, free * (0.37 + 0.12 * Math.sin(3 * time + p.getX(i) * 5 - free * 3)));
+      p.setZ(i, blown * free * (0.37 + 0.12 * Math.sin(3 * time + p.getX(i) * 5 - free * 3)));
     }
     p.needsUpdate = true;
   }

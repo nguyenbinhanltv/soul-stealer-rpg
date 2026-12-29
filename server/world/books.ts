@@ -4,6 +4,8 @@ import { goods, type BooksView, type Good, type GoodsRow } from '../../src/world
 import { requireRule } from '../../src/world/rules.ts';
 import { inflation } from './economy.ts';
 import { count, flow, type Bench, type Kind, type Moved } from './goods.ts';
+import { ashIn, dayOf, rewarded } from './rewards.ts';
+import { DAILY_ASH } from '../../src/tower/rewards.ts';
 import type { Exchange } from './exchange';
 
 /** One line for each daily look. Goods and ash are counted from the last line that is `settled`: found in balance,
@@ -266,6 +268,11 @@ export async function checkWallets(db: Client, { opening = false, refs }: { open
          ORDER BY revision DESC LIMIT 1) AS last
        FROM (SELECT c.id,c.hero#>'{journey,relics}' AS r,c.hero->'quests' AS quests FROM world_character c
         WHERE c.hero#>'{journey,relics}' IS NOT NULL AND ${alive}) h) b`);
+    // The Tower and the arena bring nobody more than the day allows.
+    const {
+      rows: [rewards],
+    } = await db.query(`SELECT coalesce(sum(ash),0) AS ash,count(*) FILTER (WHERE ash>${DAILY_ASH}) AS rich FROM
+      (SELECT sum(${ashIn('r')}) AS ash FROM world_receipt r WHERE ${rewarded('r')} GROUP BY r.character_id,${dayOf('r')}) d`);
     const {
       rows: [latest],
     } = await db.query(`SELECT count(*) FILTER (WHERE r.ash<>(c.hero->>'ash')::int) AS changed,max(r.at)::text AS at
@@ -303,6 +310,7 @@ export async function checkWallets(db: Client, { opening = false, refs }: { open
       Number(latest.changed) > 0 ||
       Number(relics.wrong) > 0 ||
       Number(relics.changed) > 0 ||
+      Number(rewards.rich) > 0 ||
       Number(log.broken) > 0 ||
       Number(sum.invalid) > 0 ||
       !even;
@@ -319,6 +327,8 @@ export async function checkWallets(db: Client, { opening = false, refs }: { open
       relicBooks: Number(relics.books),
       wrongRelics: Number(relics.wrong),
       unexplainedRelics: Number(relics.changed),
+      rewardAsh: Number(rewards.ash),
+      richDays: Number(rewards.rich),
       index,
       negative: Number(sum.invalid),
       missing: Number(log.broken),
@@ -472,7 +482,7 @@ function seen({ id, at, ok, result }: Kept): BooksView {
   const { difference, wrongReceipts, unexplainedStock, unexplainedAsh, goods, ash } = result;
   const others = [
     ...(['negative', 'missing', 'conflicts', 'duplicateItems', 'negativeMaterials'] as const),
-    ...(['wrongRelics', 'unexplainedRelics'] as const),
+    ...(['wrongRelics', 'unexplainedRelics', 'richDays'] as const),
   ];
   // A look from an earlier release says nothing about what came later.
   const other = others.reduce((n, k) => n + (result[k] ?? 0), result.bookedRefunds === result.refunds ? 0 : 1);

@@ -27,7 +27,8 @@ const faults = () => {
   const over = ([, x], [, y]) => Math.min(x.right, y.right) - Math.max(x.left, y.left) > 1 && Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top) > 1;
   const side = document.querySelector('.lobby__side');
   if (side.scrollHeight > side.clientHeight + 1) out.push('it scrolls by ' + (side.scrollHeight - side.clientHeight));
-  const parts = within('h1, .lobby__language, .lobby__who, .lobby__mode, .lobby__arms, .lobby__seasons, .lobby__about, .lobby__told, .lobby__acts > *, .lobby__groups button');
+  if (side.scrollWidth > side.clientWidth + 1) out.push('it is wider than its place by ' + (side.scrollWidth - side.clientWidth));
+  const parts = within('h1, .lobby__language, .lobby__who, .lobby__mode, .lobby__arms, .lobby__seasons, .lobby__about, .lobby__told, .lobby__acts > *, .lobby__groups button, .lobby__invite header > *, .lobby__invite > p, .lobby__even, .lobby__invite li:first-child');
   for (const [name, r] of parts) if (r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight) out.push(name + ' is off the screen');
   for (const [i, part] of parts.entries()) for (const other of parts.slice(i + 1)) if (over(part, other)) out.push(part[0] + ' over ' + other[0]);
   for (const [name, r] of within('button')) if (r.width < 43.5 || r.height < 43.5) out.push(name + ' is too small');
@@ -117,7 +118,7 @@ try {
   await guest.mode('Võ Đài').click();
   await guest.shot('arena');
   await guest.primary.click();
-  await guest.page.getByText('Chưa có ai rảnh. Hãy bật cờ rồi chờ đối thủ.').waitFor();
+  await guest.page.getByRole('button', { name: 'Tìm trận', exact: true }).waitFor();
   await guest.page.goto(f.origin + '/');
   await guest.page.locator('.lobby__mode[aria-pressed=true]', { hasText: 'Võ Đài' }).waitFor();
 
@@ -146,14 +147,24 @@ try {
   await guest.page.goto(f.origin + '/');
   await guest.page.locator('.lobby__standing').waitFor();
   await guest.page.locator('.lobby__groups').getByRole('button', { name: 'Ghi chép' }).click();
-  await guest.page.getByRole('button', { name: 'New offline run' }).click();
+  await guest.page.locator('.page-tabs').getByRole('button', { name: 'Lượt chơi' }).click();
+  await guest.page.getByRole('button', { name: 'Lượt ngoại tuyến mới' }).click();
   await guest.page.locator('.hud .vitals').waitFor();
   await guest.page.locator('.lobby').waitFor({ state: 'detached' });
   await guest.page.keyboard.press('Escape');
-  await guest.page.getByRole('button', { name: 'Back to title' }).click();
+  await guest.page.locator('.page-ways').getByRole('button', { name: /^Về sảnh/ }).click();
   await guest.page.locator('.lobby:not([inert])').waitFor();
   assert.equal(await guest.mode('Tháp Vô Hạn').getAttribute('aria-pressed'), 'true', 'The tower was played last');
-  await guest.mode('Thế Giới Mở').click();
+
+  // --- From the pause of the tower to another mode -----------------------------------------------------------------
+  await guest.primary.click();
+  await guest.page.locator('.lobby').waitFor({ state: 'detached' });
+  await guest.page.keyboard.press('Escape');
+  await guest.page.locator('.page-ways').getByRole('button', { name: /^Thế Giới Mở/ }).waitFor();
+  await guest.shot('pause');
+  await guest.page.locator('.page-ways').getByRole('button', { name: /^Thế Giới Mở/ }).click();
+  await guest.page.locator('.lobby:not([inert])').waitFor();
+  assert.equal(await guest.mode('Thế Giới Mở').getAttribute('aria-pressed'), 'true', 'The lobby does not open on the mode he asked for');
 
   // --- The server goes away ----------------------------------------------------------------------------------------
   await guest.page.route('**/world/session', (route) => route.abort('internetdisconnected'));
@@ -185,9 +196,14 @@ try {
   const visits = [...Object.entries(people).map(([name, session]) => [name, session, 'vi-VN']), ['early', early, 'en-GB'], ['guest', people.guest, 'en-GB']];
   const arms = JSON.stringify(Object.fromEntries(['husk', 'wisp', 'kasa'].map((foe) => [foe, { time: 1, unscathed: true }])));
   const kept = { 'hon-kiem.duels': arms, 'hon-kiem.record': JSON.stringify({ wave: 17, points: 4120, time: 900 }) };
+  const friends = [
+    { id: 'a', name: 'Nguyễn Hoàng Phượng', calling: 'seal', might: 1186, parts: [] },
+    { id: 'b', name: 'Đông', calling: 'fist', might: 940, parts: [], busy: true },
+  ];
   for (const [name, session, locale] of visits) {
     // Nothing moves there, so nothing has to be waited for either.
     const seen = await visit({ session, kept, locale, still: true });
+    await seen.page.route('**/world/friends', (route) => route.fulfill({ json: { might: 1054, friends } }));
     const modes = seen.page.locator('.lobby__mode');
     await modes.nth(2).waitFor();
     const presses = { tower: modes.nth(0), world: modes.nth(1), arena: modes.nth(2), company: seen.page.locator('.lobby__groups button').nth(3) };
@@ -199,6 +215,16 @@ try {
         assert.deepEqual(await seen.page.evaluate(faults), [], `${name} in ${locale}, ${press} at ${width}x${height}`);
       }
       if (name === 'own' || name === 'guest' || name === 'early') await seen.shot(`${name}-${locale.slice(0, 2)}-${width}`);
+      if (name !== 'own' && name !== 'early') continue;
+      await presses.arena.click();
+      await seen.button(locale === 'vi-VN' ? 'Mời bạn' : 'Invite a friend').click();
+      await seen.page.locator('.lobby__invite li').nth(1).waitFor();
+      // Many friends are scrolled through. What comes before them and the first one are in sight.
+      const wrong = (await seen.page.evaluate(faults)).filter((fault) => !fault.startsWith('it scrolls'));
+      assert.deepEqual(wrong, [], `the friends in ${locale} at ${width}x${height}`);
+      await seen.shot(`friends-${locale.slice(0, 2)}-${width}`);
+      await seen.page.keyboard.press('Escape');
+      await seen.page.locator('.lobby__invite').waitFor({ state: 'detached' });
     }
     assert.deepEqual(seen.errors, []);
     await seen.context.close();
@@ -209,10 +235,25 @@ try {
   const back = await visit({ session: people.own, kept: { 'hk-world-mode': 'arena' } });
   await back.page.locator('.lobby__mode[aria-pressed=true]', { hasText: 'Võ Đài' }).waitFor();
   assert.match(await back.focused(), /button--primary/);
+
+  // --- And into it from the pause of the tower, which only leads where the server has one ----------------------------
+  const pauseInTower = async (seen) => {
+    await seen.mode('Tháp Vô Hạn').click();
+    await seen.primary.click();
+    await seen.page.locator('.lobby').waitFor({ state: 'detached' });
+    await seen.page.keyboard.press('Escape');
+    await seen.page.locator('.page-ways').getByRole('button', { name: /^Thế Giới Mở/ }).waitFor();
+    return seen.page.locator('.page-ways').getByRole('button', { name: /^Võ Đài/ });
+  };
+  await (await pauseInTower(back)).click();
+  await back.page.locator('.lobby:not([inert])').waitFor();
+  assert.equal(await back.mode('Võ Đài').getAttribute('aria-pressed'), 'true', 'The lobby does not open on the arena');
+  assert.deepEqual(back.errors, []);
   await back.context.close();
   const without = await visit({ session: { ...people.own, arena: undefined }, kept: { 'hk-world-mode': 'arena' } });
   await without.page.getByText('Huyền Sương', { exact: true }).first().waitFor();
   assert.equal(await without.mode('Võ Đài').count(), 0, 'An arena that this server does not have');
+  assert.equal(await (await pauseInTower(without)).count(), 0, 'The pause leads to an arena that this server does not have');
   await without.context.close();
 } catch (e) {
   await last?.shot('stopped').catch(() => {});

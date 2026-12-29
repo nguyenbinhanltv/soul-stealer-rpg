@@ -8,6 +8,7 @@ import { pressed, refusal, refusedFor, restOf, skillIn } from './skills';
 import { distance, move, offset, origin, toward, type Point } from './shore';
 import { nextBlow, strokesIn } from './lords';
 import { threatened } from './telegraph';
+import { ringCenter, ringRadius } from './versus';
 import { onFoot, WalkReplay } from './walkReplay';
 
 /** `away`: it gets him out of a fall or a stagger. */
@@ -276,6 +277,9 @@ export class LocalMotion {
         f.iceOpen,
       );
     }
+    // The edge of the ring holds him back, and there he goes along it.
+    if (f.duel?.arena && distance(this.position, ringCenter) > ringRadius)
+      Object.assign(this.position, offset(ringCenter, toward(ringCenter, this.position), ringRadius));
     return pose;
   }
 }

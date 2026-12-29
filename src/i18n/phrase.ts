@@ -14,8 +14,8 @@ type Braces<S extends string> = S extends `${string}{${infer Name}}${infer Rest}
 /** Everything a phrase has to be given. */
 export type Names<P> = P extends string ? Braces<P> : P extends Counted ? 'n' | Braces<Extract<P[keyof P], string>> : never;
 
-/** A number and a date are written the way the language writes them. */
-export type Value = string | number | Date;
+/** A number, a date and a stretch of days are written the way the language writes them. */
+export type Value = string | number | Date | readonly [from: Date, to: Date];
 export type Filling<Name extends string> = { readonly [N in Name]: N extends 'n' ? number : Value };
 
 type Alike<A extends string, B extends string> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
@@ -29,6 +29,12 @@ export const area = <const A extends Area>(lines: A): A => lines;
 export const areaLike =
   <Theirs extends Area>() =>
   <const Mine extends Area>(lines: Mine & Same<Mine, Theirs>): Mine =>
+    lines;
+
+/** Some of its lines said otherwise, with the same names to fill in. */
+export const linesLike =
+  <Theirs extends Area>() =>
+  <const Mine extends Area>(lines: Mine & Same<Mine, Pick<Theirs, keyof Mine & keyof Theirs>>): Mine =>
     lines;
 
 const LOCALES: Record<Language, string> = { vi: 'vi-VN', en: 'en-GB' };
@@ -46,11 +52,12 @@ const formsOf = (language: Language): Forms =>
     day: new Intl.DateTimeFormat(LOCALES[language], { day: 'numeric', month: 'long', year: 'numeric' }),
   });
 
-/** 12,345 or 12.345, and 21 December 2026 or 21 tháng 12, 2026. */
+/** 12,345 or 12.345, 21 December 2026 or 21 tháng 12, 2026, and 21 – 27 December 2026. */
 export function written(language: Language, value: Value): string {
   if (typeof value === 'string') return value;
   const { number, day } = formsOf(language);
-  return typeof value === 'number' ? number.format(value) : day.format(value);
+  if (typeof value === 'number') return number.format(value);
+  return value instanceof Date ? day.format(value) : day.formatRange(...value);
 }
 
 export function tell(language: Language, phrase: Phrase, filling: Readonly<Record<string, Value>> = {}): string {

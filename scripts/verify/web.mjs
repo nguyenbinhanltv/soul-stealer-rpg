@@ -14,6 +14,7 @@
 //   pnpm verify:web --software           for machines without a graphics card: a small window, low quality, more patience, no verdict on speed
 //   pnpm verify:web --patience 4         waits four times as long for everything, on a machine that is busy with something else
 //   pnpm verify:web --out <dir>          where screenshots and report.json go
+//   pnpm verify:web --try scenery        turns switches of src/flags.ts on for every page, with commas between several
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -23,7 +24,7 @@ import { preview } from 'vite';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const { values } = parseArgs({
-  options: { url: { type: 'string' }, out: { type: 'string' }, part: { type: 'string' }, against: { type: 'string' }, software: { type: 'boolean' }, patience: { type: 'string' }, width: { type: 'string' }, height: { type: 'string' }, dpr: { type: 'string' }, quality: { type: 'string' } },
+  options: { url: { type: 'string' }, out: { type: 'string' }, part: { type: 'string' }, against: { type: 'string' }, software: { type: 'boolean' }, patience: { type: 'string' }, width: { type: 'string' }, height: { type: 'string' }, dpr: { type: 'string' }, quality: { type: 'string' }, try: { type: 'string', default: '' } },
 });
 if (values.quality !== undefined && !['low', 'medium', 'high'].includes(values.quality)) throw Error('Expected --quality low, medium or high');
 if (values.software && values.quality && values.quality !== 'low') throw Error('--software requires low quality');
@@ -72,8 +73,14 @@ const spot = (page, x, y) => {
   return [(x / 1600) * width, (y / 900) * height];
 };
 
+/** The address of the game with switches of `src/flags.ts` turned on: those of `--try`, and more that a part needs. */
+const address = (url, more = '') => {
+  const tried = [values.try, more].filter(Boolean).join();
+  return new URL(tried ? `?automation&try=${tried}` : '?automation', url).href;
+};
+
 /** Opens the game on a page of its own, up to the title screen, with helpers to wait for, stop and photograph what happens. */
-/** `phone`: width and height of one that is touched, instead of a window. `tried`: switches of `src/flags.ts` to turn on. */
+/** `phone`: width and height of one that is touched, instead of a window. `tried`: switches to turn on besides those of `--try`. */
 async function open({ from = browser, url = base, dpr = Number(values.dpr ?? 1), phone = null, tried = '' } = {}) {
   const page = await from.newPage({
     viewport: { width: phone?.[0] ?? Number(values.width ?? VIEWPORT[0]), height: phone?.[1] ?? Number(values.height ?? VIEWPORT[1]) },
@@ -195,7 +202,7 @@ async function open({ from = browser, url = base, dpr = Number(values.dpr ?? 1),
     localStorage.setItem('hon-kiem.settings', JSON.stringify({ version: 1, chosen: { quality, adaptive: false } }));
   }, values.quality);
   const loadStart = Date.now();
-  await page.goto(new URL(tried ? `?automation&try=${tried}` : '?automation', url).href, { waitUntil: 'load' });
+  await page.goto(address(url, tried), { waitUntil: 'load' });
   if (values.software) {
     // Before the first picture is drawn: the high quality would take minutes.
     await page.waitForFunction(() => window.__HON_KIEM__);
@@ -1579,7 +1586,8 @@ async function playSummer(game) {
     page.evaluate(() => {
       const seen = {};
       window.__HON_KIEM__.app.scene.traverse((mesh) => {
-        if (/^(foliage_|lotus_bloom|motes)/.test(mesh.name)) seen[mesh.name] = mesh.visible ? mesh.count : 0;
+        // With the scenery all that grows in one season is one mesh, `garden_summer`, which has no count.
+        if (/^(foliage_|lotus_bloom|garden_|motes)/.test(mesh.name)) seen[mesh.name] = mesh.visible ? (mesh.count ?? 1) : 0;
       });
       return seen;
     });
@@ -1594,7 +1602,7 @@ async function playSummer(game) {
   });
   await page.waitForTimeout(2600);
   await shoot('summer');
-  check('willows hang over the pond, lotuses open and fireflies rise', summer.foliage_summer_a > 0 && summer.foliage_spring_a === 0 && summer.lotus_bloom > 0 && summer.motes > 150, JSON.stringify(summer));
+  check('willows hang over the pond, lotuses open and fireflies rise', summer.foliage_summer_a > 0 && summer.foliage_spring_a === 0 && (summer.lotus_bloom ?? summer.garden_summer) > 0 && summer.motes > 150, JSON.stringify(summer));
 
   // --- Thanh Trúc Trận --------------------------------------------------------------------------
   await page.evaluate(() => {
@@ -5545,38 +5553,90 @@ async function playHub(game) {
   await shoot('hub-lobby');
   check('the lobby has the tower alone, asks no server who is here, and Enter goes in', met.modes.length === 1 && met.groups === 'Character,Arts,Map,Records,Menu' && /^Enter the Tower/.test(met.focus) && !met.asked, JSON.stringify(met));
   const opened = [];
-  for (const [key, title] of [['b', 'Arts'], ['g', 'Map'], ['Escape', 'Settings']]) {
+  for (const [key, title] of [['b', 'Arts'], ['g', 'Map'], ['Escape', 'Menu']]) {
     await page.keyboard.press(key);
     opened.push((await comesTo(title)).title);
     await page.keyboard.press('Escape');
     opened.push((await comesTo()).screen);
   }
-  check('its keys open the groups, and Escape leads back', opened.join() === 'Arts,title,Map,title,Settings,title', opened.join());
-  /** What the title offered by itself: the page it stands on, and what tells that it is open. */
+  check('its keys open the groups, and Escape leads back', opened.join() === 'Arts,title,Map,title,Menu,title', opened.join());
+  /** What the title offered by itself: the group it stands in, its name there, and what shows that it is open. */
   const places = [
-    ['Records', 'Book of souls', (hud) => hud.screen === 'record'],
-    ['Records', 'Leaderboard', (hud) => hud.ladderOpen],
-    ['Records', 'Trial of the day', (hud) => hud.ladderOpen],
-    ['Arts', 'Sandbox', (hud) => hud.sandboxOpen],
+    ['Records', 'Book of souls', '.page-entries button'],
+    ['Records', 'Leaderboard', '.page-board .choice--words'],
+    ['Records', 'Trial of the day', '.page-board .daily'],
+    ['Records', 'Runs', '[aria-label="Save Vault"]'],
+    ['Menu', 'Sandbox', '.sandbox__code'],
+    ['Menu', 'Settings', '.keys'],
   ];
   const reached = [];
-  for (const [group, name, open] of places) {
+  for (const [group, name, shows] of places) {
     await lobby.getByRole('button', { name: group }).click();
     await comesTo(group);
-    await page.locator('.lobby-links button', { hasText: name }).click();
-    await until((_, api) => !api.hud.get().settingsOpen);
-    await page.waitForTimeout(500);
-    if (open(await page.evaluate(() => window.__HON_KIEM__.hud.get()))) reached.push(name);
-    await page.keyboard.press('Escape');
+    await sheet.locator('.settings__list').getByRole('button', { name }).first().click();
+    await sheet.locator(shows).first().waitFor();
+    reached.push(name);
+    await page.evaluate(() => window.__HON_KIEM__.app.toTitle());
     await page.locator('.lobby:not([inert])').waitFor();
   }
   check('all that the title offered by itself is on one of the pages', reached.length === places.length, reached.join());
 
+  // --- What an entry of the book opens to ------------------------------------------------------------------
+  const line = (name) => sheet.locator('.page-entry', { hasText: name });
+  const told = () => sheet.locator('.page-told').count();
+  await page.evaluate(() => {
+    const { hud } = window.__HON_KIEM__;
+    hud.set({ souls: { ...hud.get().souls, foes: { ...hud.get().souls.foes, husk: 40, dragon: 1 } } });
+  });
+  await lobby.getByRole('button', { name: 'Records' }).click();
+  await comesTo('Records');
+  const lines = [];
+  for (const name of ['Giao Long', 'Giao Long', 'Giao Long', 'Thủy Thi']) {
+    await line(name).click();
+    lines.push(await told());
+  }
+  await sheet.locator('.page-tier').first().click();
+  lines.push(await told());
+  await sheet.getByRole('button', { name: 'Runs', exact: true }).click();
+  await sheet.getByRole('button', { name: 'Book of souls', exact: true }).click();
+  await line('Giao Long').click();
+  await page.keyboard.press('Escape');
+  const survived = (await comesTo()).screen;
+  check('an entry of the book closes, gives way to another and goes with its page, and the game is still there', lines.join() === '1,0,1,1,1' && survived === 'title', `${lines.join()}, then ${survived}`);
+  await lobby.getByRole('button', { name: 'Records' }).click();
+  await comesTo('Records');
+  await line('Giao Long').click();
+  await sheet.getByRole('button', { name: 'See it up close' }).click();
+  await until((state, api) => api.hud.get().screen === 'record' && state.phase === 'gallery' && api.hud.get().page.kind === 'dragon');
+  await page.waitForTimeout(1200);
+  await shoot('hub-close');
+  await page.keyboard.press('Escape');
+  const returned = await comesTo('Records');
+  check('a foe stands up close in the book of the pond, and the way back leads to its entry', returned.screen === 'title' && (await line('Giao Long').getAttribute('aria-expanded')) === 'true', JSON.stringify(returned));
+  await page.keyboard.press('Escape');
+  await comesTo();
+
+  // --- The board, which others write on as well ------------------------------------------------------------
+  let fetched = 0;
+  const heard = (request) => void (fetched += Number(/\/api\/scores/.test(request.url())));
+  page.on('request', heard);
+  for (let i = 0; i < 2; i++) {
+    await lobby.getByRole('button', { name: 'Records' }).click();
+    await comesTo('Records');
+    await sheet.getByRole('button', { name: 'Leaderboard', exact: true }).click();
+    await sheet.locator('.page-board').waitFor();
+    await until((_, api) => api.hud.get().ladder.state === 'ready');
+    await page.keyboard.press('Escape');
+    await comesTo();
+  }
+  page.off('request', heard);
+  check('the board is asked for once each time it opens', fetched === 2, `${fetched} requests`);
+
   // --- Over the title ------------------------------------------------------------------------------------
   await lobby.getByRole('button', { name: 'Menu' }).click();
-  const above = await comesTo('Settings');
+  const above = await comesTo('Menu');
   const groups = await sheet.locator('.hub-groups button').allTextContents();
-  check('over the title the settings stand in the frame, with no fight to go back to', above.group === 'Menu' && above.inside && !above.stopped && !above.resume, JSON.stringify(above));
+  check('over the title the menu stands in the frame, with no fight to go back to', above.group === 'Menu' && above.inside && !above.stopped && !above.resume, JSON.stringify(above));
   check('its groups stand in their order, without company', groups.join() === 'Character,Arts,Map,Records,Menu', groups.join());
   await page.keyboard.press('Tab');
   const ring = await page.evaluate(() => {
@@ -5586,13 +5646,25 @@ async function playHub(game) {
     return { name: on.textContent, whole: outlineStyle === 'solid' && button.top - out >= row.top && button.bottom + out <= row.bottom && button.left - out >= row.left };
   });
   check('the ring around the group that has the focus is not cut off', ring.name === 'Character' && ring.whole, JSON.stringify(ring));
-  const strayed = [];
-  for (let i = 0; i < 90; i++) {
-    await page.keyboard.press('Tab');
-    const { inside, focus } = await seen();
-    if (!inside) strayed.push(focus);
-  }
-  check('the focus stays on the page, however often Tab is pressed', strayed.length === 0, strayed.slice(0, 3).join(' / '));
+  /** What takes the focus outside of the page while Tab is pressed so often. */
+  const strays = async (presses) => {
+    const strayed = [];
+    for (let i = 0; i < presses; i++) {
+      await page.keyboard.press('Tab');
+      const { inside, focus } = await seen();
+      if (!inside) strayed.push((await page.evaluate(() => document.activeElement === document.body)) ? 'the window' : focus);
+    }
+    return strayed;
+  };
+  // After the last button of a short page comes the window, and then the first one again.
+  const under = (await strays(40)).filter((name) => name !== 'the window');
+  check('nothing that lies under the page takes the focus, however often Tab is pressed', under.length === 0, under.slice(0, 3).join(' / '));
+  await sheet.getByRole('button', { name: /^Settings/ }).click();
+  await comesTo('Settings');
+  const strayed = await strays(90);
+  check('on the settings the focus stays on the page', strayed.length === 0, strayed.slice(0, 3).join(' / '));
+  await page.keyboard.press('Escape');
+  await comesTo('Menu');
   await page.keyboard.press('Escape');
   const left = await comesTo();
   check('Escape leads back to the title, to the button he came from', left.screen === 'title' && /Menu$/.test(left.focus), JSON.stringify(left));
@@ -5603,7 +5675,11 @@ async function playHub(game) {
   await until((state) => state.phase === 'playing');
   await page.evaluate(() => window.__HON_KIEM__.sim.debug.setInvulnerable(true));
   await page.keyboard.press('Escape');
-  await page.locator('.paused').getByRole('button', { name: 'Settings', exact: true }).click();
+  const pause = await comesTo('Menu');
+  await shoot('hub-pause');
+  const ways = await sheet.locator('.page-ways__name').allTextContents();
+  check('the pause is the menu in the same frame, with every way out of the run', pause.screen === 'paused' && pause.stopped && pause.resume && ways.join() === 'Settings,Paint this moment,Restart,Sandbox,Back to the lobby', ways.join());
+  await sheet.getByRole('button', { name: /^Settings/ }).click();
   const paused = await comesTo('Settings');
   const time = () => page.evaluate(() => window.__HON_KIEM__.sim.state.time);
   const before = await time();
@@ -5615,16 +5691,23 @@ async function playHub(game) {
   check('another group opens in the same frame, and the focus stays on its name', empty.group === 'Records' && empty.focus === 'Records', JSON.stringify(empty));
   await page.keyboard.press('Escape');
   const level = await comesTo();
-  check('Escape goes back one level, to the pause', level.screen === 'paused', JSON.stringify(level));
-  await page.locator('.paused').getByRole('button', { name: 'Settings', exact: true }).click();
+  check('under a group there is only the fight, and Escape leads back to it', level.screen === 'playing', JSON.stringify(level));
+  await page.keyboard.press('Escape');
+  await comesTo('Menu');
+  await sheet.getByRole('button', { name: /^Settings/ }).click();
   await comesTo('Settings');
-  /** The most that is seen of the pause while a page closes over it. */
+  await page.keyboard.press('Escape');
+  const back = await comesTo('Menu');
+  check('from the settings it goes back one level, to the pause', back.screen === 'paused' && /^Settings/.test(back.focus), JSON.stringify(back));
+  await sheet.getByRole('button', { name: /^Settings/ }).click();
+  await comesTo('Settings');
+  /** The most that is seen of the old pause while a page closes. */
   const watchPause = () =>
     page.evaluate(() => {
       window.__SEEN__ = 0;
       const look = () => {
         let left = document.querySelector('.paused');
-        let seen = left && getComputedStyle(left).visibility !== 'hidden' ? 1 : 0;
+        let seen = Number(!!left && getComputedStyle(left).visibility !== 'hidden');
         for (; left; left = left.parentElement) seen *= Number(getComputedStyle(left).opacity);
         window.__SEEN__ = Math.max(window.__SEEN__, seen);
         if (document.querySelector('.hub-page')) requestAnimationFrame(look);
@@ -5645,7 +5728,7 @@ async function playHub(game) {
   await until((_, api) => api.hud.get().screen === 'playing');
   check('one button leads straight back to the fight', !(await comesTo()).title);
   const flash = await page.evaluate(() => window.__SEEN__);
-  check('and the pause that lay under the page does not flash over it', flash === 0, String(flash));
+  check('and the pause without a frame does not flash up', flash === 0, String(flash));
   await until((state) => state.biome === 'autumn');
   const turns = await page.evaluate(() => window.__TURNS__.join());
   check('of the seasons that he tried in the pause the run takes up the last one', /Autumn/.test(chosen.shown) && chosen.turns === 0 && turns === 'autumn', `${chosen.shown}, then ${turns}`);
@@ -5672,6 +5755,9 @@ async function playHub(game) {
   await press('select');
   await comesTo('Records');
   await press('r1');
+  await comesTo('Menu');
+  await sheet.getByRole('button', { name: /^Settings/ }).focus();
+  await press('south');
   await comesTo('Settings');
   await sheet.locator('.keys__one', { hasText: 'Dash' }).focus();
   await press('south');
@@ -5681,7 +5767,10 @@ async function playHub(game) {
   const { focus } = await seen();
   check('a gamepad leaves a row that waits for a key without choosing one', waiting === 1 && keys === '{}' && /^Volley/.test(focus) && !(await sheet.locator('.keys__ask').count()), `${keys} ${focus}`);
   await press('start');
+  const closed = await comesTo('Menu');
+  await press('start');
   await until((_, api) => api.hud.get().screen === 'playing');
+  check('Start closes the settings, and then the pause', closed.screen === 'paused');
 
   // --- On glass ------------------------------------------------------------------------------------------
   await phone.page.locator('.lobby__groups button', { hasText: 'Menu' }).tap();
@@ -5832,7 +5921,7 @@ async function playLate(game) {
     await opened;
     await route.continue();
   });
-  await slow.goto(new URL('?automation', base).href);
+  await slow.goto(address(base));
   const wait = (test) => slow.waitForFunction(test, undefined, { polling: 100 });
   await wait(() => window.__HON_KIEM__?.hud.get().screen === 'title');
   check('the title stands without those who are met later', await slow.evaluate(() => !window.__HON_KIEM__.app.complete));

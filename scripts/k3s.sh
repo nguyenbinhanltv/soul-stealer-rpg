@@ -13,6 +13,9 @@
 #   scripts/k3s.sh release <commit>  only point the branch at a commit's image; CI uses this
 #   scripts/k3s.sh google <file>  open the sign-in with the client file from the Google console;
 #                              with --off it is hidden again, and whoever is linked cannot sign in anew
+#   scripts/k3s.sh receipts <new | leaked | off>
+#                              make or change the key that signs what a run in the Tower is worth. After
+#                              `new` the key before is still believed, after `leaked` it is not
 #   scripts/k3s.sh kubeconfig <file | -> [--server https://<address>:6443]
 #                              add the cluster to this computer's kubeconfig as context "k3s";
 #                              --server replaces the loopback address in k3s's own file
@@ -32,7 +35,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 say() { printf '%s\n' "$*"; }
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
-usage() { sed -n '2,21p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
+usage() { sed -n '2,24p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
 
 TEMP=''
 FORWARD=''
@@ -375,6 +378,48 @@ google() {
   '
 }
 
+# --- Receipts -----------------------------------------------------------------------
+
+# The board signs with one half, the world checks with the other (server/receipt.ts). The half that signs goes from its
+# maker to the cluster through a file that is gone at the end: not into the arguments of a program, not onto the screen.
+receipts() {
+  local order="$1" signs="$APP-receipt" checks="$APP-world-receipts" before=''
+  need_access
+  has_world || die 'this release has no open world'
+  if [ "$order" = off ]; then
+    kube -n "$NAMESPACE" delete secret "$signs" "$checks" --ignore-not-found
+  else
+    if [ "$order" = new ]; then
+      before="$(kube -n "$NAMESPACE" get secret "$checks" --ignore-not-found -o 'jsonpath={.data.WORLD_RECEIPT_KEYS}')"
+    fi
+    TEMP="$(mktemp -d)"
+    (umask 077; node -e '
+      const { generateKeyPairSync } = require("node:crypto");
+      const { writeFileSync } = require("node:fs");
+      const [dir, signs, checks, before] = process.argv.slice(1);
+      const { privateKey, publicKey } = generateKeyPairSync("ed25519");
+      const secret = (name, key, value) =>
+        writeFileSync(dir + "/" + name, JSON.stringify({ apiVersion: "v1", kind: "Secret", metadata: { name }, stringData: { [key]: value } }), { mode: 0o600 });
+      // One key before this one is enough. Whoever brings a receipt from an older one is sent to the board for another.
+      const [last] = Buffer.from(before, "base64").toString().split(",");
+      secret(checks, "WORLD_RECEIPT_KEYS", [publicKey.export({ type: "spki", format: "der" }).toString("base64"), last].filter(Boolean).join(","));
+      secret(signs, "RECEIPT_KEY", privateKey.export({ type: "pkcs8", format: "der" }).toString("base64"));
+    ' "$TEMP" "$signs" "$checks" "$before") || die 'could not make the keys'
+    # The world first, so that it knows the key before anything is signed with it.
+    kube -n "$NAMESPACE" apply --server-side --force-conflicts -f - <"$TEMP/$checks" >/dev/null
+    kube -n "$NAMESPACE" apply --server-side --force-conflicts -f - <"$TEMP/$signs" >/dev/null
+    rm -f "$TEMP/$signs"
+  fi
+  for each in "$APP-world" "$APP"; do
+    kube -n "$NAMESPACE" rollout restart deployment/"$each"
+    kube --request-timeout=0 -n "$NAMESPACE" rollout status deployment/"$each" --timeout=180s
+  done
+  curl -fsS --retry 5 --retry-all-errors --max-time 20 "https://$DOMAIN/api/healthz" | node -e '
+    const { receipts } = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+    console.log(receipts ? "ok   the board signs with the key " + receipts : "     the board signs nothing");
+  '
+}
+
 status() {
   need_access
   kube -n argocd get applications.argoproj.io "$APP"
@@ -388,6 +433,7 @@ case "${1:-}" in
   rollback) shift; rollback "$@" ;;
   release) [ $# -eq 2 ] || usage 2; release "$2" ;;
   google) [ $# -eq 2 ] || usage 2; google "$2" ;;
+  receipts) case "$#${2:-}" in 2new | 2leaked | 2off) receipts "$2" ;; *) usage 2 ;; esac ;;
   status) status ;;
   check) need_access; check_service; check_domain ;;
   -h|--help|help) usage ;;

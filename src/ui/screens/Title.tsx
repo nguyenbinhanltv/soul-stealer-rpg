@@ -55,16 +55,16 @@ export function Title({ game, open, touch, direct, joinWorld }: MenuScreenProps<
   const sandbox = useHud((s) => s.sandboxOpen);
   const join: JoinWorld | undefined =
     Entry && joinWorld
-      ? (who, arena) => {
+      ? (who, arena, call) => {
           // The lobby opens on it the next time.
           if (flags.hub) remember('mode', arena ? 'arena' : 'world');
-          joinWorld(who, arena);
+          joinWorld(who, arena, call);
         }
       : undefined;
   if (joining && Entry && join) {
     return (
       <Suspense fallback={null}>
-        <Entry touch={touch} join={join} restoring={joining === 'restore'} back={direct ? undefined : () => showEntry(undefined)} toggleSound={() => game.toggleSound()} />
+        <Entry touch={touch} join={join} restoring={joining === 'restore'} back={direct ? undefined : () => showEntry(undefined)} toggleSound={() => game.toggleSound()} signed={() => game.tower?.soon(0)} />
       </Suspense>
     );
   }
