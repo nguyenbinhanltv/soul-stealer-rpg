@@ -72,13 +72,13 @@ db('ranks everybody by tu vi, and those who are even by who had it first', () =>
     expect(told(await realm(current(), dao))).toEqual([[1, 'Bình', 300], [2, 'Chi', 300], [3, 'An', 300]]);
     // The world stops within the minute, and before it an older release knew nothing of a board.
     await earn(current(), dao, 700);
-    await pg.query('DELETE FROM world_rank WHERE owner=$1', [chi.id]);
+    await pg.query('DELETE FROM world_board_realm WHERE owner=$1', [chi.id]);
     await reopen();
     await minute(current());
     // The moment comes from the ledger and is not the one of the look.
     expect(told(await realm(current(), dao))).toEqual([[1, 'Đào', 700], [2, 'Bình', 300], [3, 'Chi', 300], [4, 'An', 300]]);
     // Two who had it in the same moment share a place, and the next one comes after both.
-    await pg.query("UPDATE world_rank SET reached='2026-01-01' WHERE owner=ANY($1)", [[binh.id, chi.id]]);
+    await pg.query("UPDATE world_board_realm SET reached='2026-01-01' WHERE owner=ANY($1)", [[binh.id, chi.id]]);
     expect((await realm(current(), dao)).rows.map((l) => l.place)).toEqual([1, 2, 2, 4]);
   }),
 );
@@ -164,7 +164,7 @@ db('counts the fights of one party on one ticket, and keeps their best', () =>
     const idle = randomUUID();
     await settle(current(), won('kiln', 0, idle, [a, b, c], 40, { earned: [a, b] }), won('kiln', 1, idle, [a, b, c], 40));
     expect((await times(current(), chi, 'kiln', 3)).rows).toMatchObject([{ place: 1, names: ['An', 'Bình'], people: 3, ticks: 80 * HZ }]);
-    expect((await pg.query('SELECT 1 FROM world_stage')).rowCount).toBe(0);
+    expect((await pg.query('SELECT 1 FROM world_board_stage')).rowCount).toBe(0);
   }),
 );
 
@@ -177,7 +177,7 @@ db('gives no time to a dungeon that was not walked by the same people, or not fr
     const old = randomUUID();
     await settle(current(), won('kiln', 0, old, [a], 10));
     await through(current(), 'dragon', [a], [5]);
-    for (const t of ['world_stage', 'world_time', 'world_rank']) expect((await pg.query('SELECT 1 FROM ' + t)).rowCount, t).toBe(0);
+    for (const t of ['world_board_stage', 'world_board_time', 'world_board_realm']) expect((await pg.query('SELECT 1 FROM ' + t)).rowCount, t).toBe(0);
     await reopen();
     await settle(current(), won('kiln', 1, old, [a], 10));
     // Somebody left, somebody came, or a new ticket was drawn between the fights.
@@ -188,11 +188,11 @@ db('gives no time to a dungeon that was not walked by the same people, or not fr
     await settle(current(), won('palace', 0, randomUUID(), [a], 10), won('palace', 1, randomUUID(), [a], 10), won('palace', 2, randomUUID(), [a], 10));
     // What a room of another release says without a proof.
     await settle(current(), { ...won('dragon', 0, randomUUID(), [a], 10), proof: undefined });
-    expect((await pg.query('SELECT 1 FROM world_time')).rowCount).toBe(0);
+    expect((await pg.query('SELECT 1 FROM world_board_time')).rowCount).toBe(0);
     // What was left open is thrown away once no ticket can lead on from it.
-    await pg.query("UPDATE world_stage SET at=now()-interval '30 days'");
+    await pg.query("UPDATE world_board_stage SET at=now()-interval '30 days'");
     await minute(current());
-    expect((await pg.query('SELECT 1 FROM world_stage')).rowCount).toBe(0);
+    expect((await pg.query('SELECT 1 FROM world_board_stage')).rowCount).toBe(0);
   }),
 );
 
@@ -213,7 +213,7 @@ db('leaves the time of a party to the others, without the name of whoever is gon
     await pg.query('UPDATE world_character SET erase_at=now() WHERE id=$1', [an.id]);
     await minute(current());
     expect(await current().lookup(an.token)).toBeFalsy();
-    for (const t of ['world_stage', 'world_time', 'world_rank']) expect(JSON.stringify((await pg.query('SELECT * FROM ' + t)).rows), t).not.toContain(an.id);
+    for (const t of ['world_board_stage', 'world_board_time', 'world_board_realm']) expect(JSON.stringify((await pg.query('SELECT * FROM ' + t)).rows), t).not.toContain(an.id);
     await reopen();
     await minute(current());
     expect((await realm(current(), binh)).rows.map((l) => l.name)).toEqual(['Bình', 'Chi', 'Đào']);

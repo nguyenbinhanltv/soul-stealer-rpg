@@ -35,7 +35,7 @@ await sql.query(
 );
 const time = (kind, hard, party, people, seconds, days) =>
   sql.query(
-    `INSERT INTO world_time(kind,hard,people,who,party,ticks,at) VALUES ($1,$2,$3,gen_random_uuid()::text,$4,$5,now()-$6*interval '1 day')`,
+    `INSERT INTO world_board_time(kind,hard,people,who,party,ticks,at) VALUES ($1,$2,$3,gen_random_uuid()::text,$4,$5,now()-$6*interval '1 day')`,
     [kind, hard, people, party.map((p) => p.id), Math.round(seconds * 60), days],
   );
 await time('kiln', false, [others[1]], 1, 262.4, 3);

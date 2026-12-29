@@ -8,22 +8,22 @@ import type { Read } from './books';
 
 /** The number of these tables. Nothing else depends on it, so whoever finds it taken takes the next. */
 export const boardsVersion = 10;
-/** `world_rank`: the tu vi of everybody who has some, and since when. `world_stage`: the fights won in dungeons that are
- * not through yet. `world_time`: the best time of each party. */
+/** `world_board_realm`: the tu vi of everybody who has some, and since when. `world_board_stage`: the fights won in
+ * dungeons that are not through yet. `world_board_time`: the best time of each party. */
 export const boardsSchema = `
-CREATE TABLE IF NOT EXISTS world_rank(
+CREATE TABLE IF NOT EXISTS world_board_realm(
  owner uuid PRIMARY KEY REFERENCES world_character(id), xp int NOT NULL CHECK(xp>0), reached timestamptz NOT NULL
 );
-CREATE INDEX IF NOT EXISTS world_rank_order ON world_rank(xp DESC,reached,owner);
-CREATE TABLE IF NOT EXISTS world_stage(
+CREATE INDEX IF NOT EXISTS world_board_realm_order ON world_board_realm(xp DESC,reached,owner);
+CREATE TABLE IF NOT EXISTS world_board_stage(
  ticket text NOT NULL, step int NOT NULL, who text NOT NULL, party uuid[] NOT NULL, ticks int NOT NULL,
  at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(ticket,step)
 );
-CREATE TABLE IF NOT EXISTS world_time(
+CREATE TABLE IF NOT EXISTS world_board_time(
  kind text NOT NULL, hard boolean NOT NULL, people int NOT NULL, who text NOT NULL, party uuid[] NOT NULL,
  ticks int NOT NULL CHECK(ticks>0), at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(kind,hard,people,who)
 );
-CREATE INDEX IF NOT EXISTS world_time_order ON world_time(kind,hard,people,ticks,at);
+CREATE INDEX IF NOT EXISTS world_board_time_order ON world_board_time(kind,hard,people,ticks,at);
 `;
 
 type Risen = { id: string; xp: number; at: number };
@@ -40,18 +40,18 @@ export async function cleared(db: Client, e: Passage) {
   if (!e.won || !ticks) return;
   const who = createHash('sha256').update([...members].sort().join()).digest('hex').slice(0, 32);
   await db.query(
-    `INSERT INTO world_stage(ticket,step,who,party,ticks) VALUES ($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING`,
+    `INSERT INTO world_board_stage(ticket,step,who,party,ticks) VALUES ($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING`,
     [id, step, who, e.earned, ticks],
   );
   if (step < length - 1) return;
   const { rows } = await db.query<{ who: string; party: string[]; ticks: number }>(
-    'DELETE FROM world_stage WHERE ticket=$1 RETURNING who,party,ticks',
+    'DELETE FROM world_board_stage WHERE ticket=$1 RETURNING who,party,ticks',
     [id],
   );
   const party = e.earned.filter((one) => rows.every((r) => r.party.includes(one)));
   if (rows.length < length || !party.length || rows.some((r) => r.who !== who)) return;
   await db.query(
-    `INSERT INTO world_time AS t(kind,hard,people,who,party,ticks) VALUES ($1,$2,$3,$4,$5,$6)
+    `INSERT INTO world_board_time AS t(kind,hard,people,who,party,ticks) VALUES ($1,$2,$3,$4,$5,$6)
      ON CONFLICT(kind,hard,people,who) DO UPDATE SET party=excluded.party,ticks=excluded.ticks,at=excluded.at
      WHERE excluded.ticks<t.ticks`,
     [kind, hard, members.length, who, party, rows.reduce((sum, r) => sum + r.ticks, 0)],
@@ -60,10 +60,10 @@ export async function cleared(db: Client, e: Passage) {
 
 /** Takes somebody off every board. A time stays with the others who have it. */
 export async function leaveBoards(db: Client, id: string) {
-  await db.query('DELETE FROM world_rank WHERE owner=$1', [id]);
-  await db.query('DELETE FROM world_stage WHERE $1=ANY(party)', [id]);
-  await db.query('UPDATE world_time SET party=array_remove(party,$1) WHERE $1=ANY(party)', [id]);
-  await db.query("DELETE FROM world_time WHERE party='{}'");
+  await db.query('DELETE FROM world_board_realm WHERE owner=$1', [id]);
+  await db.query('DELETE FROM world_board_stage WHERE $1=ANY(party)', [id]);
+  await db.query('UPDATE world_board_time SET party=array_remove(party,$1) WHERE $1=ANY(party)', [id]);
+  await db.query("DELETE FROM world_board_time WHERE party='{}'");
 }
 
 /** The boards are written once for each fight that is won and once a minute, and whoever reads them reads only that. */
@@ -89,7 +89,7 @@ export class Boards {
       const { rows } = await db.query<Risen>(
         `SELECT h.id,h.xp,${whole(`coalesce((SELECT min(r.at) FROM world_receipt r WHERE r.character_id=h.id AND r.xp=h.xp),h.created)`)} AS at
          FROM (SELECT id,created,(hero->>'xp')::int AS xp FROM world_character) h
-         LEFT JOIN world_rank b ON b.owner=h.id WHERE h.xp>0 AND h.xp IS DISTINCT FROM b.xp`,
+         LEFT JOIN world_board_realm b ON b.owner=h.id WHERE h.xp>0 AND h.xp IS DISTINCT FROM b.xp`,
       );
       return rows;
     });
@@ -105,14 +105,14 @@ export class Boards {
         // What was taken back, or has changed again meanwhile, is not what the fighter has.
         if (rows.length)
           await db.query(
-            `INSERT INTO world_rank AS b(owner,xp,reached)
+            `INSERT INTO world_board_realm AS b(owner,xp,reached)
              SELECT r.id,r.xp,to_timestamp(r.at/1000) FROM jsonb_to_recordset($1::jsonb) AS r(id uuid,xp int,at float8)
              JOIN world_character c ON c.id=r.id AND (c.hero->>'xp')::int=r.xp WHERE r.xp>0
              ON CONFLICT(owner) DO UPDATE SET xp=excluded.xp,reached=excluded.reached WHERE b.xp<>excluded.xp`,
             [JSON.stringify(rows)],
           );
         // The ticket has run out, so nobody will win the rest of it.
-        await db.query(`DELETE FROM world_stage WHERE at<now()-interval '${2 * ticketHours} hours'`);
+        await db.query(`DELETE FROM world_board_stage WHERE at<now()-interval '${2 * ticketHours} hours'`);
       });
       this.behind = false;
     } catch (e) {
@@ -142,10 +142,10 @@ const placed = <T extends { at: number }>(rows: T[], same: (r: T) => number) =>
 async function realms(db: Client, me: Reader): Promise<BoardView> {
   type Row = { owner: string; xp: number; at: number };
   const columns = `owner,xp,${whole('reached')} AS at`;
-  const { rows } = await db.query<Row>(`SELECT ${columns} FROM world_rank ORDER BY xp DESC,reached,owner LIMIT ${shown}`);
+  const { rows } = await db.query<Row>(`SELECT ${columns} FROM world_board_realm ORDER BY xp DESC,reached,owner LIMIT ${shown}`);
   const {
     rows: [{ total }],
-  } = await db.query<{ total: number }>('SELECT count(*)::int AS total FROM world_rank');
+  } = await db.query<{ total: number }>('SELECT count(*)::int AS total FROM world_board_realm');
   const people = await peopleOf(db, me, [...rows.map((r) => r.owner), me.id]);
   const line = ({ owner, xp }: Row, place: number): RealmLine | undefined => {
     const hero = people.get(owner);
@@ -157,8 +157,8 @@ async function realms(db: Client, me: Reader): Promise<BoardView> {
     const {
       rows: [mine],
     } = await db.query<Row & { place: number }>(
-      `SELECT ${columns},(SELECT count(*)::int+1 FROM world_rank o WHERE o.xp>m.xp OR (o.xp=m.xp AND o.reached<m.reached)) AS place
-       FROM world_rank m WHERE owner=$1`,
+      `SELECT ${columns},(SELECT count(*)::int+1 FROM world_board_realm o WHERE o.xp>m.xp OR (o.xp=m.xp AND o.reached<m.reached)) AS place
+       FROM world_board_realm m WHERE owner=$1`,
       [me.id],
     );
     own = mine && line(mine, mine.place);
@@ -172,7 +172,7 @@ async function times(db: Client, me: Reader, of: Race): Promise<BoardView> {
     here = 'kind=$1 AND hard=$2 AND people=$3',
     columns = `party,ticks,${whole('at')} AS at`;
   const { rows } = await db.query<Row>(
-    `SELECT ${columns} FROM world_time WHERE ${here} ORDER BY ticks,world_time.at,who LIMIT ${shown}`,
+    `SELECT ${columns} FROM world_board_time WHERE ${here} ORDER BY ticks,world_board_time.at,who LIMIT ${shown}`,
     race,
   );
   let mine: (Row & { place: number }) | undefined;
@@ -180,8 +180,8 @@ async function times(db: Client, me: Reader, of: Race): Promise<BoardView> {
     ({
       rows: [mine],
     } = await db.query<Row & { place: number }>(
-      `SELECT ${columns},(SELECT count(*)::int+1 FROM world_time o WHERE ${here} AND (o.ticks<m.ticks OR (o.ticks=m.ticks AND o.at<m.at))) AS place
-       FROM world_time m WHERE ${here} AND $4=ANY(party) ORDER BY ticks,m.at LIMIT 1`,
+      `SELECT ${columns},(SELECT count(*)::int+1 FROM world_board_time o WHERE ${here} AND (o.ticks<m.ticks OR (o.ticks=m.ticks AND o.at<m.at))) AS place
+       FROM world_board_time m WHERE ${here} AND $4=ANY(party) ORDER BY ticks,m.at LIMIT 1`,
       [...race, me.id],
     ));
   const people = await peopleOf(db, me, [...rows, ...(mine ? [mine] : [])].flatMap((r) => r.party));

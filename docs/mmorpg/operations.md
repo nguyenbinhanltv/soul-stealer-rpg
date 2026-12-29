@@ -285,8 +285,8 @@ Cờ `rift` trong `WORLD_FEATURES` cho khe nứt 60 giây mở ngoài bãi, ở 
 
 Cờ `boards` trong `WORLD_FEATURES` cho bảng Võ cảnh và bảng thời gian từng phụ bản. Cờ cần có `realm`, bảng phụ bản chỉ có dòng khi phụ bản đang mở. Cờ đang tắt trên bản công khai. Bảng không trao thưởng gì ngoài thứ hạng.
 
-- **Võ cảnh.** Xếp theo tu vi, bằng nhau thì ai đạt trước đứng trên. `world_rank` được ghi mỗi phút, chỉ gồm những người vừa đổi tu vi. Lần đầu sau khi khởi động, máy chủ đọc hết kiếm sĩ một lượt trên kết nối đọc và lấy thời điểm đạt từ biên nhận.
-- **Phụ bản.** Cộng thời gian giao đấu của mọi trận trên cùng một phiếu, chia theo số người và độ khó. `world_stage` giữ các trận của phiếu còn dở, `world_time` giữ lần nhanh nhất của mỗi nhóm. Cả hai được ghi trong đúng giao dịch trả thưởng.
+- **Võ cảnh.** Xếp theo tu vi, bằng nhau thì ai đạt trước đứng trên. `world_board_realm` được ghi mỗi phút, chỉ gồm những người vừa đổi tu vi. Lần đầu sau khi khởi động, máy chủ đọc hết kiếm sĩ một lượt trên kết nối đọc và lấy thời điểm đạt từ biên nhận.
+- **Phụ bản.** Cộng thời gian giao đấu của mọi trận trên cùng một phiếu, chia theo số người và độ khó. `world_board_stage` giữ các trận của phiếu còn dở, `world_board_time` giữ lần nhanh nhất của mỗi nhóm. Cả hai được ghi trong đúng giao dịch trả thưởng.
 - **Không có thời gian** khi nhóm đổi người giữa chừng, khi có khách vào giúp ở phụ bản nhiều trận, hoặc khi trận đầu thắng từ trước lúc bật cờ. Máy chủ không đoán. Những lần thua rồi đánh lại không bị cộng vào.
 - **Đọc.** `GET /world/boards?of=realm` hoặc `?of=kiln-hard-2`, cần phiên đăng nhập. Mỗi bảng có 50 dòng đầu và dòng của chính người đọc. Người chặn nhau không thấy tên nhau, thứ hạng vẫn là thứ hạng thật nên có thể thiếu một số.
 - **Xóa kiếm sĩ.** Tên rời mọi bảng trong cùng giao dịch xóa, cả khi cờ tắt. Thời gian của nhóm ở lại với những người còn lại. Nếu bản trước xóa kiếm sĩ trong lúc quay lại, bản mới tự dọn, mỗi phút một người.
