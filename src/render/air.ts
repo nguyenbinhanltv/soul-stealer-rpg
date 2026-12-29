@@ -16,7 +16,7 @@ export const AIR_GLSL = /* glsl */ `
 uniform vec4 uAir; // metres that the gusts have come, along x and z; and where the wind blows to, times its force
 uniform float uAirTime; // seconds that it has blown
 float bendAt(vec2 p, float phase) {
-  vec2 q = (p - uAir.xy) * ${((2 * Math.PI) / REPEATS).toFixed(7)};
+  vec2 q = (p - uAir.xy) * ${((2 * Math.PI) / REPEATS).toFixed(10)};
   float gust = 0.5 + 0.37 * sin(5.0 * q.x + 3.0 * q.y + 1.3 * sin(3.0 * q.y - 2.0 * q.x)) + 0.13 * sin(11.0 * q.x + 8.0 * q.y + sin(3.0 * q.x - 5.0 * q.y));
   return 0.2 + 0.88 * gust * gust + 0.1 * sin(31.0 * q.x + 17.0 * q.y + phase);
 }

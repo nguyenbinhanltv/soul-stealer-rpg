@@ -254,14 +254,20 @@ const broken = (s: Sketch, way: number, high: number, stalk: Color, head: Color)
   s.blade({ foot: [a - x * 0.4, b - z * 0.4], from: high * 1.02, way: way + 0.3, reach: 0.17, high: -0.12, droops: -0.6, wide: 0.024, colours: [stalk, stalk], gives: 0.2 });
   return s.blade({ foot: near(way + 0.12, 0.27), from: high * 1.02 - 0.12, way: way + 0.4, reach: 0.05, high: -0.14, droops: 0, wide: 0.13, widest: 0.45, colours: [stalk, head], gives: 0.2 });
 };
-const petals = (deep: Color, much: number) => (c: Color) => c.lerp(deep, much);
+/** The flower as it comes from its file, some way towards another colour. Its heart is the yellow of a warning there, and is paler here. */
+const petals = (deep: Color, much: number) => (c: Color) => {
+  if (c.b < 0.5 * c.g) c.lerp(SPRING.heart, 0.75);
+  else c.lerp(deep, much);
+};
+/** The same flower with nothing but a paler heart. */
+export const calmer = (flower: BufferGeometry): BufferGeometry => repainted(flower, petals(PETALS.pink, 0));
 const PETALS = { pink: linear(0xe7b7c6), white: linear(0xf2e6ea) };
 
 /** What a lotus sends up out of the water, by season. There are three kinds of each, for plants that stand side by side. */
 const LOTUS: Record<BiomeId, (s: Sketch, models: Models, kind: number) => Sketch> = {
   /** A flower, or young leaves that are still rolled up. */
   spring(s, models, kind) {
-    if (!kind) return s.model(shapeOf(models, 'props', 'lotus_flower'), place(0, 0, 1), () => {}, 0);
+    if (!kind) return s.model(shapeOf(models, 'props', 'lotus_flower'), place(0, 0, 1), petals(PETALS.pink, 0), 0);
     for (let i = 0; i < 1 + kind; i++)
       s.blade({ foot: near(i * 2.4, 0.12 * i), way: i * 2.1, reach: 0.05, high: s.any(0.2, 0.36), droops: 0.1, wide: 0.06, widest: 0.66, colours: [SPRING.foot, SPRING.young], steps: 3, gives: 0.25 });
     return s;
@@ -343,6 +349,19 @@ export function tuftsOf(grass: BufferGeometry): { at: Vector3; size: number }[] 
   return tufts.map(({ at, high }) => ({ at: at.setY(at.y - TUFT.sinks), size: MathUtils.clamp(high / TUFT.high, 0.7, 1.5) }));
 }
 
+/** A shape in other colours, which shares all else with the first. */
+function repainted(shape: BufferGeometry, dye: (c: Color) => void): BufferGeometry {
+  const from = shape.getAttribute('color');
+  const colours = new Uint16Array(from.count * 3);
+  for (let i = 0; i < from.count; i++) {
+    dye(tint.fromBufferAttribute(from, i));
+    colours.set([tint.r, tint.g, tint.b].map((v) => Math.round(v * 65535)), i * 3);
+  }
+  const shared = new BufferGeometry().setIndex(shape.index);
+  for (const [name, attribute] of Object.entries(shape.attributes)) shared.setAttribute(name, attribute);
+  return shared.setAttribute('color', new BufferAttribute(colours, 3, true));
+}
+
 /** From the shade within a crown to its edge against the sky. */
 const OCHRE = [linear(0x2e2114), linear(0x71511f), linear(0xac8436), linear(0xdcc27a)];
 
@@ -350,18 +369,12 @@ const OCHRE = [linear(0x2e2114), linear(0x71511f), linear(0xac8436), linear(0xdc
  * The leaves of autumn, by how light they were: ochre and gold. Red means danger on the ground, so nothing that falls or
  * grows there may have it.
  */
-export function ochre(shape: BufferGeometry): BufferGeometry {
-  const from = shape.getAttribute('color');
-  const colours = new Uint16Array(from.count * 3);
-  for (let i = 0; i < from.count; i++) {
-    tint.fromBufferAttribute(from, i);
-    const light = Math.min(0.999, Math.max(tint.r, tint.g, tint.b) ** (1 / 2.2)) * (OCHRE.length - 1);
+export const ochre = (shape: BufferGeometry): BufferGeometry =>
+  repainted(shape, (c) => {
+    const light = Math.min(0.999, Math.max(c.r, c.g, c.b) ** (1 / 2.2)) * (OCHRE.length - 1);
     const k = Math.floor(light);
-    tint.lerpColors(OCHRE[k], OCHRE[k + 1], light - k);
-    colours.set([tint.r, tint.g, tint.b].map((v) => Math.round(v * 65535)), i * 3);
-  }
-  return new BufferGeometry().copy(shape).setAttribute('color', new BufferAttribute(colours, 3, true));
-}
+    c.lerpColors(OCHRE[k], OCHRE[k + 1], light - k);
+  });
 
 /** A leaf that comes off its tree and is carried by the wind. */
 export function leafOf({ assets, env }: Pick<RenderContext, 'assets' | 'env'>, node: string): BufferGeometry {

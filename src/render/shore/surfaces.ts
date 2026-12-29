@@ -2,7 +2,7 @@ import * as T from 'three';
 import type { BiomeId } from '../../game/types';
 import type { AssetName } from '../contracts';
 import { fewerLeaves, recedes, receding } from '../farShape';
-import { ochre, plantOf, PLANT_WIND, type Growth } from '../plants';
+import { calmer, ochre, plantOf, PLANT_WIND, type Growth } from '../plants';
 import { stylize } from '../stylized';
 import { UNDER } from '../worldQuality';
 import { stageSurface } from '../world/diorama';
@@ -121,7 +121,7 @@ export class Surfaces {
       o.material = material;
       o.receiveShadow = true;
       o.castShadow = a !== 'diorama' && a !== 'trees' && !n.startsWith('lotus');
-      if (this.context.env.air && (a === 'grove' || n === 'lantern_stone' || n.startsWith('foliage'))) o.geometry = this.grown(o.geometry as T.BufferGeometry, n);
+      if (this.context.env.air && (a === 'grove' || n === 'lantern_stone' || n === 'lotus_flower' || n.startsWith('foliage'))) o.geometry = this.grown(o.geometry as T.BufferGeometry, n);
     });
     return body;
   }
@@ -145,6 +145,7 @@ export class Surfaces {
     let shape = this.shades.get(plain);
     if (shape) return shape;
     if (n === 'bamboo_stalk') shape = bending(plain);
+    else if (n === 'lotus_flower') shape = calmer(plain);
     else {
       const near = n.includes('autumn') ? ochre(plain) : plain,
         both = n === 'lantern_stone' ? plainerLantern(this.context.assets, near) : receding(near, fewerLeaves(near));
