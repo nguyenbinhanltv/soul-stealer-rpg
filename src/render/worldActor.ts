@@ -12,20 +12,23 @@ import {
   type Scene,
 } from 'three';
 import type { Settings } from '../engine/settings';
+import { flags } from '../flags';
 import type { Weapon } from '../world/build';
 import type { Calling } from '../world/callings';
 import { moveOf } from '../world/moves';
 import { greetingClip, greetingTicks, HZ, type Pose } from '../world/protocol';
 import { Afterimages, type GhostStyle, SOUL_GHOSTS, WRITTEN_GHOSTS } from './actors/afterimages';
 import { Body, Shape } from './actors/body';
-import { withoutRestTracks } from './actors/clips';
+import { withoutRestTracks, withoutStillTracks } from './actors/clips';
 import { shapeOf } from './actors/enemyView';
+import { FigureMotion, kitOf, type Kit } from './actors/figureMotion';
 import { Sway } from './actors/sway';
 import { GATE_RIMS } from './actors/gate';
+import { manners, type State } from './actors/manners';
 import { Motion } from './actors/motion';
 import { HAT, Outfit } from './actors/outfit';
 import { RONIN_RIMS } from './actors/player';
-import { RoninMotion, type Clip } from './actors/roninMotion';
+import { RoninMotion } from './actors/roninMotion';
 import { RONIN_ORDER, Shade } from './actors/shade';
 import { turnBone } from './actors/turns';
 import { weld, weldedMaterial, type Part } from './actors/weld';
@@ -49,6 +52,9 @@ type Pattern = { shape: Shape; clips: AnimationClip[] };
 export class WorldCast {
   readonly env = new Environment('spring');
   private readonly patterns = new Map<Model, Pattern>();
+  private readonly kits = new Map<keyof typeof manners, Kit>();
+  /** Everybody moves as one does oneself. */
+  footwork = flags.footwork;
   private readonly held = new Map<string, { geometry: BufferGeometry; material: Material }>();
   flash = 1;
   /** A weak machine: whatever is there only for its looks says less. */
@@ -92,6 +98,17 @@ export class WorldCast {
     return pattern;
   }
 
+  /** How somebody moves, for all who look like him. */
+  kit(model: keyof typeof manners) {
+    let kit = this.kits.get(model);
+    if (!kit) {
+      const { model: bones } = this.pattern(model).shape.bones();
+      const clips = this.assets.clips(model);
+      this.kits.set(model, (kit = kitOf(bones, clips, manners[model], withoutStillTracks(clips, bones))));
+    }
+    return kit;
+  }
+
   /** What somebody fights with, drawn on its own: it is the only part of the figure that changes. */
   weapon(figure: Figure, weapon: Weapon) {
     const name = weapons[figure][weapon];
@@ -116,7 +133,7 @@ export class WorldCast {
 }
 
 /** The ronin stands in for anybody whose model is still on its way, and has neither a rush nor a circle to draw. */
-const instead: Partial<Record<string, Clip>> = { rush: 'thrust', inscribe: 'cast' };
+const instead: Partial<Record<string, State>> = { rush: 'thrust', inscribe: 'cast' };
 export function clipOf(a: Pick<Pose, 'calling' | 'anim'>, has: (clip: string) => boolean) {
   const { anim } = a;
   if (anim === 'field_sweep') return 'cleave_windup';
@@ -125,19 +142,61 @@ export function clipOf(a: Pick<Pose, 'calling' | 'anim'>, has: (clip: string) =>
   return has(clip) ? clip : (instead[anim] ?? 'idle');
 }
 
+/** A stretch of a clip, in its frames, and the tick by which he has gone through it. */
+export type Stretch = { from: number; to: number; until: number };
+/**
+ * What is seen of a move that begins now, in a clip of so many frames. Nothing: all of it, over the whole move. In a match a
+ * blow is announced long before it lands, so he first gets to the frame in which it does, and from there through the rest.
+ */
+export function stretches(a: Pick<Pose, 'calling' | 'anim' | 'until' | 'warn'>, tick: number, frames: number): Stretch[] {
+  const move = moveOf(a);
+  if (!move) return [];
+  const { from, to, takes } = move.part ?? { from: 0, to: frames, takes: move.total };
+  const [hit] = move.marks.hits;
+  if (hit !== undefined && a.warn > tick && a.until > a.warn) {
+    const lands = from + ((to - from) * hit) / takes;
+    return [
+      { from: 0, to: lands, until: a.warn },
+      { from: lands, to, until: a.until },
+    ];
+  }
+  return move.part ? [{ from, to, until: tick + takes }] : [];
+}
+
+/**
+ * Whoever is further away than this many metres is moved fifteen times a second, all others in every picture. The corner of
+ * the picture is that far from the player. Closer by it would show, because feet slide while a pose is held, and it would
+ * save nothing on a weak machine either: legs and torso apart, with both feet held, cost a figure as much as one clip did
+ * (scripts/verify/world-motion.mjs measures it).
+ */
+const FAR = 16;
+const SELDOM = 1 / 15;
+
 const tilt = new Quaternion();
 const across = new Vector3(1, 0, 0);
 /** What a dash leaves of him in the air, by his calling: light, nothing, or ink. */
 export const ghostsOf: Record<Calling, GhostStyle | undefined> = { sword: SOUL_GHOSTS, fist: undefined, seal: WRITTEN_GHOSTS };
 
+export type How = {
+  /** Where he turns, if his page knows better than what was sent. */
+  face?: number;
+  /** And whether he is on his way. */
+  goes?: boolean;
+  /** What is shown is ahead of the region. */
+  preview?: boolean;
+  riding?: boolean;
+};
 export class WorldActor {
   /** The fraction actually applied to the skeleton this frame. */
   progress = 0;
   readonly body: Body;
   readonly model: Model;
-  private readonly local?: { motion: RoninMotion; shade: Shade; outfit?: Outfit; ghosts?: Afterimages };
+  private readonly local?: { shade: Shade; outfit?: Outfit; ghosts?: Afterimages };
   /** Hems and sash of somebody without a scarf, whose outfit would move them. */
   private readonly sway?: Sway;
+  /** Legs and torso apart. */
+  private readonly figure?: FigureMotion;
+  /** Or all of him in one clip. */
   private readonly motion?: Motion;
   private last = '';
   private until = -1;
@@ -148,7 +207,12 @@ export class WorldActor {
   private flash = 0;
   private open = 0;
   private age = 0;
+  /** Seconds and metres since his bones were last moved. */
   private deferred = 0;
+  private readonly walked = new Vector3();
+  /** Where he is in the clip, if he does not simply go through all of it, and what comes after that. */
+  private stretch?: Stretch & { seconds: number; elapsed: number };
+  private ahead: Stretch[] = [];
   private bow?: { bone: Object3D; base: Quaternion; angle: number }[];
   private posed = false;
   private weapon?: SkinnedMesh;
@@ -201,9 +265,11 @@ export class WorldActor {
     this.body.model.rotation.y = a.face;
     this.hp = a.hp;
     if (figure) this.sway = new Sway(this.body);
+    if (cast.footwork && (figure || model === 'ronin')) this.figure = new FigureMotion(this.body, cast.kit(figure ?? 'ronin'), true);
+    else if (own) this.figure = new RoninMotion(this.body, cast.assets.clips(figure ?? 'ronin'));
+    else if (a.kind !== 'gate') this.motion = new Motion(this.body.model, [clips]);
     if (own) {
       const shade = new Shade(this.body);
-      const motion = new RoninMotion(this.body, cast.assets.clips(figure ?? 'ronin'));
       const outfit = figure ? undefined : new Outfit(cast, this.body, new Color(1, 1, 1));
       // Bare feet leave wind and dust, which come from WorldFists.
       const style = ghostsOf[a.calling ?? 'sword'];
@@ -213,9 +279,7 @@ export class WorldActor {
         cast.scene.add(outfit.scarf.mesh);
       }
       if (ghosts) cast.scene.add(ghosts.group);
-      this.local = { motion, shade, outfit, ghosts };
-    } else if (a.kind !== 'gate') {
-      this.motion = new Motion(this.body.model, [clips]);
+      this.local = { shade, outfit, ghosts };
     }
   }
 
@@ -227,10 +291,9 @@ export class WorldActor {
     dz: number,
     souls: number,
     distance: number,
-    preview = false,
-    riding = false,
+    { face = a.face, goes, preview = false, riding = false }: How = {},
   ) {
-    const { body, local, motion } = this;
+    const { body, figure, local, motion } = this;
     const model = body.model;
     if (isFigure(this.model)) this.wear(this.model, a.weapon ?? 'reed', !!local);
     // Keep the clip playing when the authoritative action confirms the same local wind-up.
@@ -242,7 +305,7 @@ export class WorldActor {
     this.hp = a.hp;
     this.flash = Math.max(0, this.flash - 3 * dt);
     body.fx.flash.value = this.flash;
-    const turn = a.face - model.rotation.y;
+    const turn = face - model.rotation.y;
     model.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt * 24));
     this.age += dt;
     if (a.kind === 'gate') {
@@ -262,41 +325,33 @@ export class WorldActor {
     } else this.elapsed += dt;
     const progress = Math.min(1, Math.max(this.elapsed, this.duration - (a.until - tick) / HZ) / this.duration);
     this.progress = progress;
-    if (local) {
-      this.restoreBow();
-      const { motion, shade, outfit, ghosts } = local;
+    if (figure) {
+      this.deferred += dt;
+      this.walked.x += dx;
+      this.walked.z += dz;
       if (jump) {
-        motion.settle();
-        outfit?.hang();
+        figure.settle();
+        local?.outfit?.hang();
         this.sway?.hang();
-        ghosts?.clear();
+        local?.ghosts?.clear();
       }
-      const clip: Clip = riding ? 'idle' : clipOf(a, (name) => motion.has(name)) as Clip;
-      const duration = clip === 'death' ? motion.secondsOf('death') : this.duration;
-      const speed = jump || dt <= 0 ? 0 : Math.min(1 / dt, 10 / Math.max(0.0001, moved));
-      const facing = model.rotation.y;
-      motion.update(
-        dt,
-        {
-          clip,
-          legs: null,
-          progress: clip === 'death' ? Math.min(1, this.elapsed / duration) : progress,
-          duration,
-          steady: true,
-          again: changed,
-          vx: dx * speed,
-          vz: dz * speed,
-          gait: 'run',
-          gaze: 0,
-        },
-        facing,
-        jump ? 0 : moved,
-      );
+      const alarm = a.warn > tick ? 0.5 + progress * 1.5 : 0;
+      if (!local) {
+        body.setGlow(SOUL_COLOR, 0.75);
+        body.setAura(HOSTILE_COLOR, alarm * 0.4);
+        if (!changed && !alarm && distance > FAR && this.deferred < SELDOM) return;
+      }
+      this.restoreBow();
+      const { clip, facing } = this.move(figure, a, tick, changed, jump, riding, goes);
       if (clip === greetingClip) this.salute(tick);
-      model.updateWorldMatrix(true, true);
+      if (local || this.sway) model.updateWorldMatrix(true, true);
+      this.sway?.update(this.deferred);
+      this.deferred = 0;
+      this.walked.set(0, 0, 0);
+      if (!local) return;
+      const { shade, outfit, ghosts } = local;
       shade.visible = !!a.hp && !riding && !this.beside;
       outfit?.update(dt, facing, 0);
-      this.sway?.update(dt);
       if (ghosts) {
         ghosts.most = this.cast.plain ? 2 : Infinity;
         ghosts.update(dt, clip === 'dash' || a.anim === 'rush', model.parent!.position);
@@ -315,7 +370,7 @@ export class WorldActor {
       body.setAura(HOSTILE_COLOR, alarm * 0.4);
       // Interpolate distant patrols but never delay the first frame of a warning.
       this.deferred += dt;
-      if (distance > 16 && this.deferred < 1 / 15 && !changed && !alarm) return;
+      if (distance > FAR && this.deferred < SELDOM && !changed && !alarm) return;
       this.restoreBow();
       const clip = clipOf(a, (name) => motion.has(name));
       const loop = clip === 'move' || clip === 'idle' || clip === 'run';
@@ -330,6 +385,58 @@ export class WorldActor {
       }
       this.deferred = 0;
     }
+  }
+
+  /** Shows what he does, and how he gets on meanwhile. */
+  private move(figure: FigureMotion, a: Pose, tick: number, changed: boolean, jump: boolean, riding: boolean, goes?: boolean) {
+    const { footwork } = this.cast;
+    const { deferred: dt, walked: { x, z } } = this;
+    const moved = Math.hypot(x, z);
+    const clip = riding ? 'idle' : footwork ? figure.shown(moveOf(a)?.clip ?? a.anim) : (clipOf(a, (name) => figure.has(name)) as State);
+    const dead = clip === 'death';
+    if (changed) {
+      this.ahead = footwork && !riding ? stretches(a, tick, figure.secondsOf(clip) * HZ) : [];
+      this.stretch = undefined;
+    }
+    const again = this.goOn(dt, tick) || changed;
+    const { stretch } = this;
+    const duration = dead ? figure.secondsOf('death') : (stretch?.seconds ?? this.duration);
+    const speed = jump || dt <= 0 || (riding && footwork) ? 0 : Math.min(1 / dt, 10 / Math.max(0.0001, moved));
+    const facing = this.body.model.rotation.y;
+    const roams = footwork && !riding && (clip === 'idle' || clip === 'run');
+    figure.update(
+      dt,
+      {
+        clip: roams ? 'idle' : clip,
+        legs: null,
+        roams,
+        goes: footwork ? (goes ?? (roams ? clip === 'run' : undefined)) : undefined,
+        aloft: footwork && moveOf(a)?.aloft,
+        progress: dead ? Math.min(1, this.elapsed / duration) : stretch ? Math.min(1, stretch.elapsed / stretch.seconds) : this.progress,
+        duration,
+        part: stretch && [stretch.from, stretch.to],
+        steady: true,
+        again,
+        vx: x * speed,
+        vz: z * speed,
+        gait: 'run',
+        gaze: 0,
+      },
+      facing,
+      jump ? 0 : moved,
+      riding ? undefined : this.body.model.parent!.position,
+    );
+    return { clip, facing };
+  }
+
+  /** Goes through the parts of a clip one after the other. True when a new one begins. */
+  private goOn(dt: number, tick: number) {
+    const { ahead, stretch } = this;
+    if (stretch) stretch.elapsed = Math.max(stretch.elapsed + dt, stretch.seconds - (stretch.until - tick) / HZ);
+    if (!ahead.length || (stretch && tick < stretch.until)) return false;
+    const next = ahead.shift()!;
+    this.stretch = { ...next, seconds: Math.max(1 / HZ, (next.until - tick) / HZ), elapsed: 0 };
+    return true;
   }
 
   private restoreBow() {

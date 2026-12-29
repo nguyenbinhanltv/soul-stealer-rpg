@@ -287,8 +287,8 @@ export class WorldApp {
     const seq = this.link.input(data);
     const self = this.link.actors.get(this.link.me);
     if (seq) this.moving = !!(x || z);
-    if (self && this.link.frame && (keys || (onFoot(this.link.frame) && !this.rehearsal)))
-      this.view?.motion.press(seq, data, performance.now(), this.link.frame, self, this.link.actors.values());
+    // Also those that press no key: the last of them says which way he faces.
+    if (self && this.link.frame) this.view?.motion.press(seq, data, performance.now(), this.link.frame, self, this.link.actors.values());
     this.since = now;
     return seq;
   }

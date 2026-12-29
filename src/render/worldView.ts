@@ -53,6 +53,7 @@ import {
 } from '../world/shore';
 import type { LoadedAssets } from './assets';
 import type { AssetName } from './contracts';
+import { Glide } from './glide';
 import { radial, Shore } from './shore';
 
 type Avatar = {
@@ -62,6 +63,8 @@ type Avatar = {
   companions?: WorldCompanions;
   /** Without the small parts of his animal. */
   plain?: boolean;
+  /** Takes somebody else evenly to where he was seen last. */
+  glide?: Glide;
   /** Not drawn yet since he came into sight. */
   fresh: boolean;
   /** How far his last dash has come, if he goes on bare feet. */
@@ -357,6 +360,7 @@ export class WorldView {
     Object.assign(this.shot, stageShot, { distance: far, lift: stageShot.lift - far * tan * 0.34 });
   }
   private make(a: Pose, own: boolean): Avatar {
+    if (own) this.motion.turnsAtOnce = this.cast.footwork;
     const root = new T.Group();
     const actor = new WorldActor(this.cast, a, own);
     const shadow = new T.Mesh(this.disk, this.blob);
@@ -371,6 +375,7 @@ export class WorldView {
       actor,
       shadow,
       target: a,
+      glide: this.cast.footwork && !own && a.kind === 'ronin' ? new Glide() : undefined,
       fresh: true,
     };
     this.actors.set(a.id, v);
@@ -381,13 +386,13 @@ export class WorldView {
     a.companions?.dispose();
     a.actor.dispose();
   }
-  private play(v: Avatar, a: Pose, dt: number, own: boolean, link: WorldLink, time: number) {
+  private play(v: Avatar, a: Pose, dt: number, own: boolean, link: WorldLink, time: number, stick: Point) {
     const goal = own ? this.predicted : a;
     const root = v.root;
     // LocalMotion has already smoothed corrections to manual steps. A second interpolation
     // makes the feet follow the camera after the thumb has left the stick.
     const direct = (own && this.motion.steering) || distance({ x: root.position.x, z: root.position.z }, goal) > 2;
-    const blend = direct ? 1 : 1 - Math.exp(-dt * (own ? 38 : 14));
+    const blend = direct ? 1 : (v.glide?.share(dt, this.stamp / 1000) ?? 1 - Math.exp(-dt * (own ? 38 : 14)));
     const dx = (goal.x - root.position.x) * blend,
       dz = (goal.z - root.position.z) * blend;
     root.position.x += dx;
@@ -406,8 +411,12 @@ export class WorldView {
       dz,
       link.frame?.souls ?? 0,
       distance(a, this.predicted),
-      own && a !== v.target,
-      !!animals?.[1],
+      {
+        face: own && link.frame ? this.motion.facing(link.frame, a, stick) : a.face,
+        goes: own && link.frame ? this.motion.goes(link.frame, stick) : undefined,
+        preview: own && a !== v.target,
+        riding: !!animals?.[1],
+      },
     );
     // Bare feet leave dust and wind behind them. The other two leave ghosts, see WorldActor.
     if (a.calling === 'fist') {
@@ -832,7 +841,7 @@ export class WorldView {
       }
       v ??= this.make(a, a.id === link.me);
       v.target = a;
-      this.play(v, a === self ? local : a, dt, a === self, link, time);
+      this.play(v, a === self ? local : a, dt, a === self, link, time, input);
     }
     this.shadows.draw(this.actors.values(), !this.map.apart, this.actors.size);
     this.threats.draw(link.actors.values(), frame, p, time - this.stamp / 1000, dt, time, this.settings.patterns);

@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import { allClips } from '../../scripts/ronin/clips.mjs';
 import { sealClips } from '../../scripts/transu/clips.mjs';
 import { fistClips } from '../../scripts/vophu/clips.mjs';
-import { clipOf, figures } from '../../src/render/worldActor';
+import { clipOf, figures, stretches } from '../../src/render/worldActor';
 import { frameData } from '../../src/world/moves';
 
 const contract = JSON.parse(readFileSync(new URL('../../scripts/assets/contract.json', import.meta.url), 'utf8'));
@@ -62,6 +62,38 @@ it('plays a clip in its own time, but for these', () => {
     'fist dash: 14 in 12',
     ...['1: 22 in 24', '2: 22 in 24', '3: 30 in 31', '3n: 30 in 31', '3w: 30 in 31'].map((cut) => 'seal slash_' + cut),
     'seal dash: 14 in 12',
+  ]);
+});
+
+it('shows no more than a part of these', () => {
+  const parts = table.flatMap(({ name, clips, move }) =>
+    ['part', 'close'].flatMap((which) => {
+      const part = move[which];
+      if (!part) return [];
+      expect(part.from, name).toBeGreaterThanOrEqual(0);
+      expect(part.to, name).toBeGreaterThan(part.from);
+      expect(part.to, name).toBeLessThanOrEqual(lasting(clips[move.clip]));
+      expect(part.takes, name).toBeLessThanOrEqual(move.total);
+      return [`${name} ${which}: ${part.from} to ${part.to} in ${part.takes}`];
+    }),
+  );
+  expect(parts).toEqual(['sword cast part: 10 to 27 in 18', 'sword wheel part: 0 to 6 in 23', 'sword wheel close: 6 to 27 in 21']);
+});
+
+it('goes through a part from the moment the move begins, and to its hit in time where a match announces it', () => {
+  const pose = (calling, anim, warn, until) => ({ calling, anim, warn, until });
+  expect(stretches(pose('sword', 'cast', 0, 118), 100, 27)).toEqual([{ from: 10, to: 27, until: 118 }]);
+  // The whole clip over the whole move needs no parts.
+  expect(stretches(pose('sword', 'slash_1', 0, 124), 100, 24)).toEqual([]);
+  expect(stretches(pose('sword', 'run', 0, 0), 100, 38)).toEqual([]);
+  // A bout warns for longer than the wind-up of the clip lasts: the blow still lands in the frame that shows it.
+  expect(stretches(pose('sword', 'slash_1', 140, 156), 100, 24)).toEqual([
+    { from: 0, to: 8, until: 140 },
+    { from: 8, to: 24, until: 156 },
+  ]);
+  expect(stretches(pose('sword', 'cast', 136, 154), 100, 27)).toEqual([
+    { from: 0, to: 10, until: 136 },
+    { from: 10, to: 27, until: 154 },
   ]);
 });
 

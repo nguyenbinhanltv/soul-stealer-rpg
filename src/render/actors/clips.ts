@@ -25,6 +25,15 @@ export function withoutRestTracks(clips: readonly AnimationClip[], model: Object
   });
 }
 
+/**
+ * The same, but what any of them moves stays in all of them. A clip without the track would leave the bone as the one before
+ * it did: toes bent for a step, or a hat that fell with him.
+ */
+export function withoutStillTracks(clips: readonly AnimationClip[], model: Object3D): AnimationClip[] {
+  const moving = new Set(withoutRestTracks(clips, model).flatMap(({ tracks }) => tracks.map(({ name }) => name)));
+  return clips.map((clip) => new AnimationClip(clip.name, clip.duration, clip.tracks.filter(({ name }) => moving.has(name))));
+}
+
 /** The part of every clip that moves the chosen bones. */
 export function onlyBones(clips: readonly AnimationClip[], wanted: (bone: string) => boolean): AnimationClip[] {
   return clips.map((clip) => new AnimationClip(clip.name, clip.duration, clip.tracks.filter((track) => wanted(boneOf(track)))));
