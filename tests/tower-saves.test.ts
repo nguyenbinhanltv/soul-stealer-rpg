@@ -160,7 +160,7 @@ describe('the page', () => {
   it('shows both sides, joins them on the first button, and says so', async () => {
     const page = await saves(offer());
     const text = page.text();
-    for (const said of ['Tower progress', 'This device', 'Account', 'Together', 'Floor 14', 'Gió bấc (2)', 'for 30 days', 'The leaderboard has not verified it', 'They stay as they are']) expect(text).toContain(said);
+    for (const said of ['Tower progress', 'Language, keys and accessibility go with your account', 'This device', 'Account', 'Together', 'Floor 14', 'Gió bấc (2)', 'for 30 days', 'The leaderboard has not verified it', 'They stay as they are']) expect(text).toContain(said);
     expect(page.asked).toEqual(['asked', 'soon']);
     await page.press('Bring both together');
     expect(page.asked.slice(2)).toEqual(['confirm']);
@@ -204,6 +204,19 @@ describe('the page', () => {
     expect(page.text()).toContain('once this run is over');
     expect(page.button('Bring both together')).toBeUndefined();
     expect(page.asked).toEqual(['asked']);
+    // Whatever else could be answered there waits as well, and says so.
+    const imports = [{ id: 'a', at: 1_760_000_000_000, until: 1_762_592_000_000, later: false }];
+    for (const [tower, said] of [
+      [kept({ crowded: MANY }), 'The account keeps them until you choose'],
+      [kept({ imports }), 'You can take it back until'],
+      [kept(), ''],
+      [{ state: 'away' }, 'Nothing is lost'],
+    ] as [TowerState, string][]) {
+      await act(async () => hud.set({ tower }));
+      expect(page.text()).toContain(said);
+      expect(page.text().includes('once this run is over')).toBe(tower.state === 'kept' && !!said);
+      for (const name of ['Keep these 12', 'Take it back', 'Try again']) expect(page.button(name)).toBeUndefined();
+    }
     await page.leave();
   });
 
@@ -254,6 +267,21 @@ describe('the choice of what stays', () => {
   });
 });
 
+it('gives a place back that was held by a build another device has deleted', async () => {
+  const page = await saves(kept({ crowded: { ...MANY, builds: [...MANY.builds, build('Thế 15', { best: 0 })] } }));
+  const rows = () => page.each('BUTTON').filter((one) => one.attributes['aria-pressed'] !== undefined);
+  const free = () => rows().filter((one) => !('disabled' in one.attributes));
+  expect(free()).toHaveLength(ROOM.builds);
+  // The best of them was chosen, and is gone.
+  await act(async () => hud.set({ tower: kept({ crowded: { ...MANY, builds: [...MANY.builds.slice(0, -1), build('Thế 15', { best: 0 })] } }) }));
+  expect(page.text()).toContain(`${ROOM.builds - 1} of ${ROOM.builds} chosen`);
+  expect(page.button(`Keep these ${ROOM.builds - 1}`)).toBeDefined();
+  await page.press(page.text(rows().find((one) => page.text(one).startsWith('Thế 1'))!));
+  await page.press(`Keep these ${ROOM.builds}`);
+  expect(page.text()).toContain('2 will be deleted on every device');
+  await page.leave();
+});
+
 describe('what was added', () => {
   const imports = [
     { id: 'b', at: 1_760_000_000_000, until: 1_762_592_000_000, later: true },
@@ -296,7 +324,7 @@ describe('what was added', () => {
 });
 
 describe('what a run has brought', () => {
-  const placed = { state: 'placed', standing: { all: { place: 1, total: 2 }, week: { place: 1, total: 2 } } } as HudState['entry'];
+  const placed = { state: 'placed', run: 'this', standing: { all: { place: 1, total: 2 }, week: { place: 1, total: 2 } } } as HudState['entry'];
   const said = async (patch: Partial<HudState>) => {
     hud.set({ ...INITIAL_HUD, entry: placed, wave: 13, ...patch });
     const page = await stage(() => h(Brought));
@@ -307,9 +335,15 @@ describe('what a run has brought', () => {
   const today = { paid: 210, most: 210 };
 
   it('is said once the board has counted it', async () => {
-    expect(await said({ tower: kept({ today: { paid: 36, most: 210 }, brought: { wave: 13, ash: 36 } }) })).toBe('+36 Ash for your Open World character. Today it is 36 of 210.');
-    expect(await said({ tower: kept({ today, brought: { wave: 13, ash: 0 } }) })).toContain('You already have all 210 for today');
+    expect(await said({ tower: kept({ today: { paid: 36, most: 210 }, brought: [{ run: 'this', wave: 13, ash: 36 }] }) })).toBe('+36 Ash for your Open World character. Today it is 36 of 210.');
+    expect(await said({ tower: kept({ today, brought: [{ run: 'this', wave: 13, ash: 0 }] }) })).toContain('You already have all 210 for today');
     expect(await said({ tower: kept({ today }) })).toBe('');
+  });
+
+  it('is never what another run has brought, though the board may have counted that one later', async () => {
+    const early = { run: 'early', wave: 30, ash: 90 };
+    expect(await said({ tower: kept({ today, brought: [early] }) })).toBe('');
+    expect(await said({ tower: kept({ today, brought: [{ run: 'this', wave: 4, ash: 4 }, early] }) })).toContain('+4 Ash');
   });
 
   it('tells whoever has no character how a run can bring some, and names no amount', async () => {
@@ -319,7 +353,7 @@ describe('what a run has brought', () => {
   });
 
   it('says nothing after the trial of the day, before the board has it, on the first floor, or without an account', async () => {
-    const tower = kept({ today, brought: { wave: 13, ash: 36 } });
+    const tower = kept({ today, brought: [{ run: 'this', wave: 13, ash: 36 }] });
     expect(await said({ tower, onTrial: true })).toBe('');
     expect(await said({ tower, entry: { state: 'checking' } as HudState['entry'] })).toBe('');
     expect(await said({ tower, wave: 1 })).toBe('');

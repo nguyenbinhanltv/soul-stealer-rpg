@@ -29,21 +29,25 @@ class Drawer {
   removeItem = (key: string) => void this.kept.delete(key);
 }
 
+/** So long an import can be taken back. */
+const DAYS = 30 * 86_400_000;
 /** What server/world/tower.ts does with an order, without a table. */
 class Account {
   version = 0;
   profile = blankProfile();
   choices: Choices = {};
-  imports: { id: string; version: number; before: TowerProfile }[] = [];
+  imports: { id: string; version: number; at: number; before: TowerProfile; undone?: boolean }[] = [];
   held?: string;
   today?: { paid: number; most: number };
   constructor(readonly name = randomUUID().replaceAll('-', '')) {}
 
   view() {
     const { version, profile, name: account, choices, held, today } = this;
-    const imports = this.imports.map((it) => ({ id: it.id, at: 1, until: 2, later: it.version !== version }));
+    const imports = this.standing().map((it) => ({ id: it.id, at: it.at, until: it.at + DAYS, later: it.version !== version }));
     return structuredClone({ version, profile, account, choices, imports, now: Date.now(), held, today });
   }
+  /** Those that can still be taken back, the newest first. */
+  private standing = () => this.imports.filter((it) => !it.undone && Date.now() - it.at < DAYS).sort((a, b) => b.version - a.version);
   write(profile: TowerProfile) {
     if (JSON.stringify(profile) !== JSON.stringify(this.profile)) this.version++;
     this.profile = profile;
@@ -53,6 +57,9 @@ class Account {
     if (action === 'receipt') return this.pay(JSON.parse(receipt));
     if (action === 'settings') this.choices = newest(this.choices, readChoices(choices, Date.now(), now - Date.now()));
     else if (action === 'import' && this.imports.some((it) => it.id === id)) return [200, this.view()];
+    // This comes before the version, as it does on the server.
+    else if (action === 'undo' && this.imports.some((it) => it.id === id && it.undone)) return [200, this.view()];
+    else if (action === 'undo' && this.standing()[0]?.id !== id) return [409, { error: 'Chỉ hoàn tác được lần nhập gần nhất trong 30 ngày.' }];
     else if (version !== this.version) return [409, { stale: true, ...this.view() }];
     else if (action === 'save') {
       const sent = readSent(profile)!;
@@ -60,10 +67,11 @@ class Account {
     } else if (action === 'import') {
       const before = this.profile;
       this.write(fitting(join(before, readSent(profile)!), before));
-      if (this.version !== version) this.imports.push({ id, before, version: this.version });
+      if (this.version !== version) this.imports.push({ id, before, version: this.version, at: Date.now() });
     } else if (action === 'undo') {
-      this.write(this.imports.find((it) => it.id === id)!.before);
-      this.imports = this.imports.filter((it) => it.id !== id);
+      const it = this.imports.find((it) => it.id === id)!;
+      it.undone = true;
+      this.write(it.before);
     }
     return [200, this.view()];
   }
@@ -152,6 +160,7 @@ function open(whole = true) {
   return Object.assign(it, { link });
 }
 const signIn = (account = new Account()) => (line.account = account);
+const kept = (it: { state: TowerState }) => it.state as TowerState & { state: 'kept' };
 const run = (wave: number) => ({ wave, points: wave * 100, time: wave * 40 });
 const some = (more: object): TowerProfile => readProfile({ ...blankProfile(), ...more });
 const build = (name: string, more: object = {}): NamedBuild => ({ name, blade: 'crush', formation: 'peacock', attempts: 1, best: 3, parries: 0, ...more });
@@ -428,7 +437,7 @@ describe('two browsers of one account', () => {
       on(drawer);
       const it = open();
       await it.link.sync();
-      return { ...it, drawer, go: () => (on(drawer), it.link.sync()) };
+      return Object.assign(it, { drawer, go: () => (on(drawer), it.link.sync()) });
     };
     return { account, a: await make(), b: await make() };
   }
@@ -549,6 +558,31 @@ describe('two browsers of one account', () => {
     expect(account.profile).toEqual(before);
     expect(gather()!.duels).toEqual({});
   });
+  it('take back only what was added last, and say so to whoever has the page still open', async () => {
+    const { account, a, b } = await two(blue);
+    const bring = async (it: typeof a, more: TowerProfile) => {
+      on(it.drawer);
+      page.removeItem('hon-kiem.tower');
+      played(join(gather()!, more));
+      await it.link.sync();
+      await it.link.confirm();
+      return account.imports.at(-1)!.id;
+    };
+    const first = await bring(a, red);
+    const second = await bring(b, some({ record: run(20) }));
+    const before = account.profile;
+    // On the first one the page still shows its own import as the last.
+    on(a.drawer);
+    expect(kept(a).imports.map((it) => it.id)).toEqual([first]);
+    expect(await a.link.undo(first)).toBe(false);
+    expect(account.profile).toEqual(before);
+    // The account takes everything as before, and now he sees what has come.
+    expect(kept(a).imports.map((it) => it.id)).toEqual([second, first]);
+    expect(gather()!.record).toEqual(run(20));
+    // Now in their order, from the device that did not bring them.
+    expect([await a.link.undo(second), await a.link.undo(first)]).toEqual([true, true]);
+    expect(account.profile).toEqual(blue);
+  });
   it('come to the same end whatever is done on them', async () => {
     const d = dice(11);
     for (let i = 0; i < 15; i++) {
@@ -567,6 +601,149 @@ describe('two browsers of one account', () => {
       for (const end of [...ends, account.profile]) for (const step of done) expect(holds(end, step)).toEqual([]);
       expect(ends[0]).toEqual(ends[1]);
     }
+  });
+});
+
+describe('what a guest had', () => {
+  /** He has joined it, and the account had something before. */
+  async function joined() {
+    const mine = played(red);
+    const account = signIn();
+    account.write(blue);
+    const it = open();
+    await it.link.sync();
+    await it.link.confirm();
+    return { mine, account, it };
+  }
+  /** Thirty days later, for the account and for what this browser knows of it. */
+  function aged(account: Account) {
+    account.imports[0].at -= DAYS;
+    const memory = JSON.parse(page.getItem('hon-kiem.tower')!);
+    memory.into.by.until -= DAYS;
+    page.setItem('hon-kiem.tower', JSON.stringify(memory));
+  }
+  it('is not offered again once it was joined, whatever he deletes or changes of it later', async () => {
+    const { mine, account, it } = await joined();
+    expect(it.link.guest).toBeNull();
+    put(library().filter((b) => b.blade !== 'crush'));
+    writeSchool({ ...readSchool()!, presets: [starter(), { ...red.school.presets[0].build, charm: 'coal' }, starter()] });
+    await it.link.sync();
+    expect(holds(account.profile, mine)).not.toEqual([]);
+    expect(it.link.guest).toBeNull();
+    // Nor when the days are over in which it could have been taken back, nor on the next visit.
+    aged(account);
+    const later = open();
+    await later.link.sync();
+    expect([kept(later).imports, later.link.guest]).toEqual([[], null]);
+  });
+  it('is not offered again after he has chosen which builds stay', async () => {
+    const mine = played(some({ builds: Array.from({ length: ROOM.builds }, (_, i) => build('Bộ ' + i)) }));
+    const account = signIn();
+    account.write(blue);
+    const it = open();
+    await it.link.sync();
+    await it.link.confirm();
+    expect([kept(it).crowded?.builds.length, it.link.guest]).toEqual([ROOM.builds + 1, null]);
+    await it.link.choose({ builds: mine.builds.slice(3), presets: [] });
+    expect(account.profile.builds).toHaveLength(ROOM.builds - 3);
+    expect(it.link.guest).toBeNull();
+  });
+  it('is offered again once it was taken back, on whatever device, and to the same account only', async () => {
+    const { mine, account, it } = await joined();
+    // Another device takes it back, and this one hears of it later.
+    const drawer = page;
+    on(new Drawer());
+    const other = open();
+    await other.link.sync();
+    expect(await other.link.undo(account.imports[0].id)).toBe(true);
+    on(drawer);
+    await it.link.sync();
+    expect(gather()!.record).toEqual(blue.record);
+    expect(it.link.guest).toEqual(mine);
+    signIn().write(some({ record: run(3) }));
+    await it.link.sync();
+    expect([it.state.state, it.link.guest]).toEqual(['kept', null]);
+    signIn(account);
+    await it.link.sync();
+    expect(it.link.guest).toEqual(mine);
+    await it.link.confirmGuest();
+    expect(holds(account.profile, mine)).toEqual([]);
+    expect(it.link.guest).toBeNull();
+  });
+  it('is still there when that was heard only after its days', async () => {
+    const { mine, account, it } = await joined();
+    account.write(blue);
+    account.imports[0].undone = true;
+    aged(account);
+    await it.link.sync();
+    expect(it.link.guest).toEqual(mine);
+  });
+  it('is not offered to somebody else when it is in an account already', async () => {
+    await joined();
+    for (const has of [blue, blankProfile()]) {
+      const other = signIn();
+      other.write(has);
+      const it = open();
+      await it.link.sync();
+      if (it.state.state === 'offer') await it.link.decline();
+      expect([it.state.state, it.link.guest]).toEqual(['kept', null]);
+      // Asking for it all the same brings nothing.
+      const before = other.profile;
+      await it.link.confirmGuest();
+      expect([other.profile, other.imports]).toEqual([before, []]);
+    }
+  });
+  it('waits for anybody while no account has had it, and then belongs to that one', async () => {
+    const mine = played(red);
+    signIn().write(blue);
+    const it = open();
+    await it.link.sync();
+    await it.link.decline();
+    expect(it.link.guest).toEqual(mine);
+    const [first, second] = [line.account!, new Account()];
+    second.write(some({ record: run(3) }));
+    signIn(second);
+    await it.link.sync();
+    expect(it.link.guest).toEqual(mine);
+    await it.link.confirmGuest();
+    expect([holds(second.profile, mine), it.link.guest]).toEqual([[], null]);
+    signIn(first);
+    await it.link.sync();
+    expect([kept(it).profile.record, it.link.guest]).toEqual([blue.record, null]);
+  });
+  it('counts as joined when the answer was lost, and not when nobody heard of it', async () => {
+    for (const heard of [true, false]) {
+      on(new Drawer());
+      const mine = played(red);
+      const account = signIn();
+      account.write(blue);
+      const it = open();
+      await it.link.sync();
+      Object.assign(line, { asked: [], cut: { at: 2, heard } });
+      await it.link.confirm();
+      expect(it.state).toEqual({ state: 'away' });
+      line.cut = null;
+      await it.link.sync();
+      expect(it.state.state).toBe(heard ? 'kept' : 'offer');
+      if (!heard) await it.link.decline();
+      expect(it.link.guest).toEqual(heard ? null : mine);
+    }
+  });
+  it('is offered for as long as the account has no room for all of it', async () => {
+    const mine = played(red);
+    const account = signIn();
+    account.write(some({ builds: Array.from({ length: KEPT.builds }, (_, i) => build('Bộ ' + i)) }));
+    const it = open();
+    await it.link.sync();
+    await it.link.decline();
+    await it.link.confirmGuest();
+    expect([account.profile.record, account.profile.builds.length]).toEqual([mine.record, KEPT.builds]);
+    expect(it.link.guest).toEqual(mine);
+    account.write({ ...account.profile, builds: account.profile.builds.slice(0, 3) });
+    await it.link.sync();
+    await it.link.confirmGuest();
+    expect(account.profile.builds.map((b) => b.name)).toContain('Đỏ');
+    expect(it.link.guest).toBeNull();
   });
 });
 
@@ -701,6 +878,23 @@ it('starts another import for another account when the answer of the first was l
   expect(holds(other.profile, red)).toEqual([]);
 });
 
+it('does not take a refusal for an account that takes nothing', async () => {
+  const account = signIn();
+  played(red);
+  const it = open();
+  await it.link.sync();
+  await it.link.confirm();
+  const [{ id }] = kept(it).imports;
+  // Its days are over while the page is open.
+  account.imports[0].at -= DAYS;
+  expect(await it.link.undo(id)).toBe(false);
+  expect(it.state).toMatchObject({ state: 'kept', imports: [] });
+  // And this one does take nothing.
+  account.held = 'Tài khoản đang chờ xóa.';
+  expect(await it.link.undo(id)).toBe(false);
+  expect(it.state).toEqual({ state: 'held', why: 'Tài khoản đang chờ xóa.' });
+});
+
 it('takes nothing back before the account has heard of what was reached since', async () => {
   signIn();
   played(red);
@@ -751,7 +945,9 @@ describe('the settings', () => {
 });
 
 describe('a run that the board has counted', () => {
-  const kept = () => (JSON.parse(page.getItem('hon-kiem.tower') ?? '{}').runs ?? []) as { run: string }[];
+  const waiting = () => (JSON.parse(page.getItem('hon-kiem.tower') ?? '{}').runs ?? []) as { run: string }[];
+  /** The ash of a run, as the end of it asks for it. */
+  const broughtBy = (it: { state: TowerState }, run: string) => kept(it).brought?.find((one) => one.run === run)?.ash;
   async function fighter() {
     const account = signIn();
     account.write(some({ days: [20000] }));
@@ -771,37 +967,35 @@ describe('a run that the board has counted', () => {
     const id = reached(12);
     it.link.earned(id);
     await it.link.sync();
-    expect(it.state).toMatchObject({ state: 'kept', brought: { wave: 12, ash: 12 }, today: { paid: 12, most: 210 }, profile: { proven: { wave: 12 } } });
-    expect(kept()).toEqual([]);
+    expect(it.state).toMatchObject({ state: 'kept', brought: [{ run: id, wave: 12, ash: 12 }], today: { paid: 12, most: 210 }, profile: { proven: { wave: 12 } } });
+    expect(waiting()).toEqual([]);
+    // He gives himself another name, and the board counts the same run again. What it has brought still stands there.
     it.link.earned(id);
+    expect(broughtBy(it, id)).toBe(12);
     await it.link.sync();
-    expect(account.today).toEqual({ paid: 12, most: 210 });
+    expect(broughtBy(it, id)).toBe(12);
+    expect([account.today, waiting()]).toEqual([{ paid: 12, most: 210 }, []]);
   });
-  it('is not taken for the one before it', async () => {
+  it('is not taken for another one, in whatever order they are counted', async () => {
     const { it } = await fighter();
-    it.link.earned(reached(12));
+    const [first, second, early, last] = [reached(12), reached(4), reached(30), reached(8)];
+    it.link.earned(first);
     await it.link.sync();
-    expect(it.state).toMatchObject({ brought: { wave: 12, ash: 12 } });
-    // The board is slow this time. What the first one has brought is said no more, and today stays.
+    expect(broughtBy(it, first)).toBe(12);
+    // The board is slow this time.
     line.board = 502;
-    const [second, third] = [reached(4), reached(6)];
     it.link.earned(second);
-    expect(it.state).toMatchObject({ state: 'kept', today: { paid: 12, most: 210 } });
-    expect(it.state).not.toMatchObject({ brought: expect.anything() });
-    it.link.earned(third);
+    await it.link.sync();
+    expect([broughtBy(it, second), kept(it).today]).toEqual([undefined, { paid: 12, most: 210 }]);
     line.board = 200;
     await it.link.sync();
-    expect(it.state).toMatchObject({ brought: { wave: 6, ash: 6 }, today: { paid: 22, most: 210 } });
-    // An older one is paid while the last one still waits for the board: that is not what the last one has brought.
-    it.link.earned(reached(3));
-    it.link.earned(reached(8));
-    line.meanwhile = (asked) => asked === 'receipt' && (line.board = 502);
+    expect([broughtBy(it, second), kept(it).today]).toEqual([4, { paid: 16, most: 210 }]);
+    // One that was played earlier is counted after the last one.
+    it.link.earned(last);
     await it.link.sync();
-    expect(it.state).toMatchObject({ today: { paid: 25, most: 210 } });
-    expect(it.state).not.toMatchObject({ brought: expect.anything() });
-    Object.assign(line, { meanwhile: null, board: 200 });
+    it.link.earned(early);
     await it.link.sync();
-    expect(it.state).toMatchObject({ brought: { wave: 8, ash: 8 }, today: { paid: 33, most: 210 } });
+    expect([last, early].map((run) => broughtBy(it, run))).toEqual([8, 30]);
   });
   it('waits while the board, the world or the key is away, and the Tower is kept all the same', async () => {
     const { account, it } = await fighter();
@@ -809,22 +1003,22 @@ describe('a run that the board has counted', () => {
     for (const [board, world] of [[502, 200], [429, 200]]) {
       Object.assign(line, { board, world });
       await it.link.sync();
-      expect([it.state.state, kept().length]).toEqual(['kept', 1]);
+      expect([it.state.state, waiting().length]).toEqual(['kept', 1]);
     }
     line.board = 200;
     line.meanwhile = (asked) => (line.world = asked === 'board' ? 503 : 200);
     await it.link.sync();
-    expect([it.state.state, kept().length]).toEqual(['kept', 1]);
+    expect([it.state.state, waiting().length]).toEqual(['kept', 1]);
     line.meanwhile = null;
     line.world = 200;
     await it.link.sync();
-    expect([account.today!.paid, kept()]).toEqual([9, []]);
+    expect([account.today!.paid, waiting()]).toEqual([9, []]);
   });
   it('is forgotten when nobody has proven it, or it belongs to somebody else', async () => {
     const { it } = await fighter();
     it.link.earned(randomUUID());
     await it.link.sync();
-    expect(kept()).toEqual([]);
+    expect(waiting()).toEqual([]);
     const id = reached(5);
     it.link.earned(id);
     // Somebody else signs in: they get nothing for it, and it waits for its owner.
@@ -833,10 +1027,10 @@ describe('a run that the board has counted', () => {
     other.today = { paid: 0, most: 210 };
     other.write(blue);
     await it.link.sync();
-    expect([other.today.paid, kept().length]).toEqual([0, 1]);
+    expect([other.today.paid, waiting().length]).toEqual([0, 1]);
     signIn(owner);
     await it.link.sync();
-    expect([owner.today!.paid, kept()]).toEqual([5, []]);
+    expect([owner.today!.paid, waiting()]).toEqual([5, []]);
   });
   it('waits for a fighter, and counts for the record until there is one', async () => {
     const account = signIn();
@@ -848,10 +1042,10 @@ describe('a run that the board has counted', () => {
     line.asked = [];
     await it.link.sync();
     expect(line.asked).not.toContain('board');
-    expect(kept()).toHaveLength(1);
+    expect(waiting()).toHaveLength(1);
     account.today = { paid: 0, most: 210 };
     await it.link.sync();
-    expect([account.today.paid, kept()]).toEqual([8, []]);
+    expect([account.today.paid, waiting()]).toEqual([8, []]);
   });
   it('takes nothing away that was saved while the answer was under way', async () => {
     const { account, it } = await fighter();

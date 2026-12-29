@@ -6,9 +6,11 @@ import { useHud } from '../store';
 export function Brought() {
   const t = useT('tower');
   const tower = useHud((s) => s.tower);
-  const counts = useHud((s) => s.entry.state === 'placed' && !s.onTrial && s.wave > 1);
-  if (tower.state !== 'kept' || !counts) return null;
-  const { today, brought } = tower;
+  const run = useHud((s) => (s.entry.state === 'placed' && !s.onTrial && s.wave > 1 ? s.entry.run : null));
+  if (tower.state !== 'kept' || !run) return null;
+  const { today } = tower;
+  // The board may still have counted an earlier one after this.
+  const brought = tower.brought?.find((it) => it.run === run);
   if (!today) return <p className="fallen__brought">{t('saves.nobody')}</p>;
   return (
     <p className="fallen__brought" role="status">

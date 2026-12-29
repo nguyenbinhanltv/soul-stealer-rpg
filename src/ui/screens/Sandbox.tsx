@@ -110,16 +110,21 @@ function Codex({ game, setup, set }: SetupProps & { game: GameCommands }) {
 /** Lord after lord, on one life. */
 export function Rushes({ game }: { game: GameCommands }) {
   const t = useT('tower');
+  const kept = useHud((s) => s.tower.state === 'kept');
   return (
     <>
       <section className="settings__part">
         <h3 className="menu__label">{t('practice.expedition')}</h3>
-        <p>{t('practice.expeditionText')}</p>
+        <p>
+          {t('practice.expeditionText')} {t(kept ? 'practice.expeditionKept' : 'practice.expeditionHere')}
+        </p>
         <Button onClick={() => game.startRush('expedition')}>{t('practice.startExpedition')}</Button>
       </section>
       <section className="settings__part">
         <h3 className="menu__label">{t('practice.rush')}</h3>
-        <p className="settings__hint">{t('practice.rushText')}</p>
+        <p className="settings__hint">
+          {t('practice.rushText')} {t(kept ? 'practice.rushKept' : 'practice.rushHere')}
+        </p>
         <Button onClick={() => game.startRush()}>{t('practice.startRush')}</Button>
         <p>{t('practice.apart')}</p>
         <div className="settings__line">

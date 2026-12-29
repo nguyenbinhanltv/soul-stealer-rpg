@@ -52,6 +52,7 @@ function Offer({ t, link, busy, run, tower, free, leave }: Shown & { tower: At<'
         {numbered.length > 0 && <p>{t('saves.numbered', { names: numbered.join(', ') })}</p>}
         {crowded && <p>{t('saves.roomy')}</p>}
         <p>{t('saves.apart')}</p>
+        <p>{t('saves.settings')}</p>
         <p>{t('saves.undoable', { days: DAYS })}</p>
         {!other && <p>{t('saves.onlyText')}</p>}
         <p>{t(free ? 'saves.laterText' : 'saves.duringRun')}</p>
@@ -74,11 +75,11 @@ function Offer({ t, link, busy, run, tower, free, leave }: Shown & { tower: At<'
 
 const IN_THE_WAY = { away: 'saves.away', held: 'saves.held', full: 'saves.full', off: 'saves.off' } as const;
 
-function InTheWay({ t, link, busy, run, state }: Shown & { state: keyof typeof IN_THE_WAY }) {
+function InTheWay({ t, link, busy, run, state, free }: Shown & { state: keyof typeof IN_THE_WAY; free: boolean }) {
   return (
     <section className="settings__part">
       <p>{t(IN_THE_WAY[state])}</p>
-      {state !== 'off' && (
+      {state !== 'off' && free && (
         <Button sending={busy} onClick={() => run(() => link.sync().then(() => null))}>
           {t('lobby.retry')}
         </Button>
@@ -123,7 +124,7 @@ function Imports({ t, link, busy, run, imports, free, asked, ask }: Shown & { im
   );
 }
 
-/** What was here before an account took over, as long as the account lacks something of it. */
+/** What was put aside, as long as the account lacks something of it. */
 function Guest({ t, link, busy, run, tower, free }: Shown & { tower: At<'kept'>; free: boolean }) {
   const { profile } = tower;
   // It is read from the storage, which has changed whenever the account has been heard of.
@@ -152,6 +153,7 @@ function Kept({ tower, free, ...shown }: Shown & { tower: At<'kept'>; free: bool
   const [asked, ask] = useState('');
   const { imports, today } = tower;
   const choice = toChoose(tower);
+  const waits = !free && (choice || imports.length > 0);
   const keep = (lists: Lists) => {
     ask('');
     run(() => link.choose(lists).then(() => whenKept('saves.chose')));
@@ -161,6 +163,8 @@ function Kept({ tower, free, ...shown }: Shown & { tower: At<'kept'>; free: bool
       <section className="settings__part">
         <p>{t('saves.kept')}</p>
         <p>{today ? t('saves.ash', today) : t('saves.ashNobody')}</p>
+        {choice && !free && <p>{t('saves.roomy')}</p>}
+        {waits && <p>{t('saves.duringRun')}</p>}
       </section>
       {choice && free && <Choose t={t} {...choice} asked={asked && (asked === CHOICE ? 'this' : 'other')} ask={(open) => ask(open ? CHOICE : '')} keep={keep} />}
       <Guest {...shown} tower={tower} free={free} />
@@ -200,7 +204,7 @@ export function SavesPage({ game, place }: { game: GameCommands; place: Place })
       ) : tower.state === 'kept' ? (
         <Kept {...shown} tower={tower} free={free} />
       ) : (
-        <InTheWay {...shown} state={tower.state} />
+        <InTheWay {...shown} state={tower.state} free={free} />
       )}
     </>
   );

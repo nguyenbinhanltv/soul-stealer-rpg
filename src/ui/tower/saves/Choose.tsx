@@ -67,7 +67,11 @@ interface ChooseProps extends NonNullable<ReturnType<typeof toChoose>> {
 }
 
 export function Choose({ t, all, waiting, builds, presets, asked, ask, keep }: ChooseProps) {
-  const [chosen, choose] = useState(() => atFirst(all));
+  const [picked, choose] = useState(() => atFirst(all));
+  // One that was deleted elsewhere meanwhile must not hold a place that he cannot give up.
+  const marks = marksOf(all);
+  const still = (kind: Kind) => picked[kind].filter((mark) => marks[kind].includes(mark));
+  const chosen: typeof picked = { builds: still('builds'), presets: still('presets') };
   const turn = (kind: Kind) => (mark: string) => {
     ask(false);
     choose({ ...chosen, [kind]: chosen[kind].includes(mark) ? chosen[kind].filter((it) => it !== mark) : [...chosen[kind], mark] });

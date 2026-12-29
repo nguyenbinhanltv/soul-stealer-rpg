@@ -53,9 +53,9 @@ function Acts({ game, place }: { game: GameCommands; place: Place }) {
     <Ways
       ways={[
         { name: t('common.settings'), text: t('pages.settingsText'), go: () => game.openSettings() },
-        !waits && saves && { name: t('saves.title'), text: t(saves), go: () => game.openPage('saves') },
         waits && { name: t('controls.paint'), text: t('pages.paintText'), go: () => game.openPicture() },
         waits && again,
+        saves && { name: t('saves.title'), text: t(saves), go: () => game.openPage('saves') },
         { name: t('title.sandbox'), text: t('lobby.sandboxText'), go: () => game.openPage('practice') },
         ran && duel !== null && !rush && { name: t('run.toBook'), text: t('pages.bookText'), go: () => game.leaveDuel() },
         ran && { name: t('pages.toLobby'), text: t('pages.titleText'), go: () => game.toTitle() },

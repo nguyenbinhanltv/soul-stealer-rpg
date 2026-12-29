@@ -43,9 +43,10 @@ export default area({
   numbered: 'Builds that share a name get a number: {names}',
   roomy: 'Together there are more builds than a device has room for. The account keeps them until you choose.',
   apart: `Coins, items, stats and position are those of the ${names.world}. They stay as they are.`,
+  settings: 'Language, keys and accessibility go with your account, and the newest choice counts. Graphics and volume stay with each device.',
   undoable: 'You can take this back for {days} days.',
   onlyText: 'If you use the account alone, what is on this device is put aside on this page. You can add it at any time.',
-  laterText: 'Nothing changes until you choose. This page is always in the menu.',
+  laterText: 'Your Tower progress does not change until you choose. This page is always in the menu.',
 
   join: 'Bring both together',
   put: 'Put it on my account',
@@ -91,7 +92,7 @@ export default area({
   undoLater: 'What you have reached since then goes too, except for verified runs.',
   undone: 'Taken back. Your account is as it was before.',
   changed: 'Something new has come in, so nothing was taken back. Have another look, then decide.',
-  guestText: 'This was on this device before your account was, and is not on your account. You can still add it.',
+  guestText: 'This was on this device before you signed in, and is not on your account. You can still add it.',
   add: 'Add it to my account',
 
   // What a run has brought
