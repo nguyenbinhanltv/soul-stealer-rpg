@@ -218,8 +218,9 @@ describe('what he shows between his moves', () => {
     const bearing = go(make(), 0.3, { speed: 2 });
     // Between the two speeds he goes on as he was.
     expect(go(bearing, 0.3, { speed: 3.2 }).gait).toBe('walk');
-    expect(go(bearing, dt, { speed: 6.4 }).gait).toBe('run');
+    expect(go(bearing, 0.12, { speed: 6.4 }).gait).toBe('run');
     expect(go(bearing, 0.3, { speed: 3.2 }).gait).toBe('run');
+    expect(go(go(make(), 0.3, { speed: 2, stick: 0.3 }), dt, { speed: 6.4, stick: 1 }).gait).toBe('run');
   });
 
   it('sprints after a second and a half without a break, far from any foe', () => {
@@ -229,10 +230,40 @@ describe('what he shows between his moves', () => {
     expect(go(bearing, dt, { speed: 6.4, foe: 9 }).gait).toBe('run');
     expect(go(make(), 4, { speed: 6.4, safe: true }).gait).toBe('run');
     expect(go(make(), 4, { speed: 6.4, foe: 9 }).gait).toBe('run');
-    const stopped = go(go(make(), 2, { speed: 6.4 }), dt, {});
+    // Nor with the stick half way, however long.
+    expect(go(make(), 4, { speed: 3.8, stick: 0.6 }).gait).toBe('run');
+    const stopped = go(go(make(), 2, { speed: 6.4 }), 0.15, {});
     expect(go(stopped, 1, { speed: 6.4 }).gait).toBe('run');
     const tower = new Bearing({ turns: true, sprints: false });
     expect(go(tower, 4, { speed: 6.4 }).gait).toBe('run');
+  });
+
+  it('does not mind that a word of the region holds or shoves him for a picture', () => {
+    const jolted = (jolt: number, scene: Partial<Scene>, seconds = 3) => {
+      const bearing = make();
+      const seen: string[] = [];
+      for (let i = 0; i < seconds * FPS; i++) {
+        // What he is held back by he makes up for in the next picture, and the other way round.
+        const speed = scene.speed ?? 0;
+        bearing.update(dt, { ...calm, ...scene, speed: i % 4 === 2 ? jolt : i % 4 === 3 ? Math.max(0, 2 * speed - jolt) : speed });
+        if (bearing.gait !== seen.at(-1)) seen.push(bearing.gait);
+      }
+      return { bearing, seen };
+    };
+    for (const jolt of [0, 6]) {
+      expect(jolted(jolt, { speed: 1, stick: 0.16 }).seen).toEqual(['walk']);
+      expect(jolted(jolt, { speed: 2 }).seen.slice(-1)).toEqual(['walk']);
+    }
+    for (const stick of [1, undefined]) expect(jolted(0, { speed: 6.4, stick }).seen).toEqual(['run', 'sprint']);
+    // Nor does he break off a turn for it when he has let go of the stick.
+    const { bearing } = jolted(2, { stick: 0 }, 1);
+    let facing = 0;
+    for (let i = 0; i < 20; i++) {
+      bearing.update(dt, { ...calm, stick: 0, speed: i % 4 ? 0 : 2 });
+      facing = bearing.face(dt, facing, 2);
+      if (i < 19) expect(bearing.clip, 'picture ' + i).toBe('turn_l');
+    }
+    expect(facing).toBeCloseTo(2, 3);
   });
 
   it('turns on the spot beyond sixty degrees, in twenty frames, and is there at the end', () => {

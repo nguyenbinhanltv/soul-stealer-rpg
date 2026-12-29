@@ -133,6 +133,12 @@ describe('feet on the ground', () => {
           const { slides } = follow(theirs, calling, own, 60, legs, 4);
           expect(Math.max(0, ...slides), `${way} of the ${calling}, ${own ? 'oneself' : 'another'}`).toBeLessThan(0.02);
         }
+    // On a fast screen a first step out of the stance leaves the other foot far behind.
+    for (const calling of callings)
+      for (const speed of [1, 1.6]) {
+        const { slides } = follow(theirs, calling, true, 144, [{ from: 0.2, heading: 0, speed, anim: 'run' }], 1.6);
+        expect(Math.max(0, ...slides), `${calling} at ${speed} m/s`).toBeLessThan(0.02);
+      }
   }, 30_000);
 
   it('slide as they always did while the flag is off', () => {

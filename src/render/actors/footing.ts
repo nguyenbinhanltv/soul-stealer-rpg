@@ -21,7 +21,7 @@ const REACH = { stands: { way: 0.17, turn: 0.55 }, walks: { way: 0.3, turn: 0.9 
 /** Beyond this it goes at once, even if the other one is in the air. */
 const FAR = 1.8;
 /** Seconds a step takes, and how high it goes, in metres. */
-const STEP = { stands: { takes: 0.2, high: 0.07 }, walks: { takes: 0.2, high: 0.05 }, goes: { takes: 0.12, high: 0.05 } } as const;
+const STEP = { stands: { takes: 0.2, high: 0.07 }, walks: { takes: 0.15, high: 0.05 }, goes: { takes: 0.12, high: 0.05 } } as const;
 /** And how far behind him a foot in the air may be, unless it was further off to begin with. */
 const TRAILS = 0.4;
 /** Once he has stood still this long he puts right whatever is further off than that. */
@@ -211,7 +211,8 @@ export class Footing {
     const short = stance !== 'goes' && way > SETTLES.way && goal.distanceTo(hip) > (hip.distanceTo(knee) + knee.distanceTo(ankle)) * STRAIGHT;
     const far = Math.max(way / most.way, turn / most.turn);
     const settles = foot.still > SETTLES.after && (way > SETTLES.way || turn > SETTLES.turn);
-    const other = this.feet.some((one) => one !== foot && one.step);
+    // At a walk the next foot may set off while the last one is on its way down.
+    const other = this.feet.some((one) => one !== foot && one.step && !(stance === 'walks' && one.step.u > 0.5));
     if (far > FAR || (!other && (far > 1 || short || settles))) {
       const { high, takes } = STEP[stance];
       foot.step = { x: ankleX + foot.x, z: ankleZ + foot.z, yaw: foot.yaw, way, u: 0, takes, high: Math.min(high, 0.02 + way * 0.4 + turn * 0.08) };
