@@ -4,6 +4,7 @@ import { MYRIAD, WHEEL } from '../../game/config';
 import { useT } from '../../i18n/useT';
 import { clamp01, percent, pointed } from '../format';
 import { ActionHint } from '../parts/Button';
+import { Gauge } from '../parts/Gauge';
 import { Cool, Hex } from '../parts/Hex';
 import { Icon } from '../parts/icons';
 import { Lords } from '../parts/Lords';
@@ -13,23 +14,13 @@ import { useHud, type GameCommands } from '../store';
 import type { TouchInput } from '../touch/TouchControls';
 import { dashOf, VOLLEYS } from './Arsenal';
 
-const OUTER = '0,-33 28.6,-16.5 28.6,16.5 0,33 -28.6,16.5 -28.6,-16.5';
-const INNER = '0,-29.4 25.5,-14.7 25.5,14.7 0,29.4 -25.5,14.7 -25.5,-14.7';
-
 /** Outside runs fervor, with a notch from where on the wheel turns; inside sword intent, in the colour of souls. */
 export function Rings() {
   const fervor = useHud((s) => Math.round(clamp01(s.fervor) * 100) / 100);
   const intent = useHud((s) => Math.round(clamp01(s.intent) * 100) / 100);
   const ready = useHud((s) => s.wheelReady || s.volley === 'wheel');
   const calls = useHud((s) => s.calls);
-  return (
-    <svg className="tower-rings" viewBox="-31 -35.5 62 71" preserveAspectRatio="none" aria-hidden="true" data-ready={ready} data-calls={calls}>
-      <polygon className="tower-rings__bed" points={OUTER} />
-      <polygon className="tower-rings__fervor" points={OUTER} pathLength={1} strokeDasharray={fervor + ' 1'} />
-      <polygon className="tower-rings__notch" points={OUTER} pathLength={1} strokeDasharray={'0 ' + (WHEEL.ready - 0.005) + ' 0.01 1'} />
-      <polygon className="tower-rings__intent" points={INNER} pathLength={1} strokeDasharray={intent + ' 1'} />
-    </svg>
-  );
+  return <Gauge outer={fervor} notch={WHEEL.ready} inner={intent} ready={ready} calls={calls} />;
 }
 
 /** The time until the blades can fly again. */
@@ -129,7 +120,6 @@ function Wheel({ input }: { input: TouchInput }) {
   return (
     <Hex
       label={t('glossary.wheel')}
-      className="tower-wheel"
       data-lit={turning}
       {...hold(() => input.press('wheel'))}
       icon={<Icon name="wheel" />}

@@ -9,7 +9,19 @@ export default area({
   // Why a skill did nothing. `n` is what is left of its rest in seconds.
   noFoe: 'No foe in reach',
   noCircle: 'No circle',
+  noHeat: 'Not enough fervor',
+  noOpening: 'No foe is open',
+  noBlades: 'The blades are in the wheel',
   resting: '{n} s',
+
+  // Under a thumb there is room for the name alone.
+  rush: 'Song Kình',
+  inscribe: 'Bày Trận',
+  cast: 'Phi Kiếm',
+  thrust: 'Xuyên Vân',
+  wheel: 'Kiếm Luân',
+  myriad: 'Vạn Kiếm',
+  issen: 'Nhất Thiểm',
 
   closed: `The ${names.world} is down for maintenance. You can still play the ${names.tower}.`,
 });

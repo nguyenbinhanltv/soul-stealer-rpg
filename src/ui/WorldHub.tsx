@@ -1,5 +1,6 @@
 import { flags } from '../flags';
 import type { BladePhase } from '../game/types';
+import type { Say } from '../i18n';
 import { useT } from '../i18n/useT';
 import { memberState, present, type Threat } from '../world/hub';
 import { actionTip, nextSoul } from '../world/resources';
@@ -22,7 +23,8 @@ import { Mark } from './parts/Mark';
 import { Meter } from './parts/Meter';
 import { tap } from './parts/tap';
 import { Coin, Vital } from './parts/Vital';
-import { bearing, hostile, response, skillsShown } from './worldHud';
+import { looks } from './crafts';
+import { bearing, craftOf, hostile, response, skillsShown } from './worldHud';
 import type { Team } from './WorldPanels';
 import sword from './portraits/sword.png';
 import fist from './portraits/fist.png';
@@ -297,7 +299,7 @@ export function Refusal({ frame: f, self, touch, refused }: Pick<Live, 'frame' |
   return (
     <p className="hub-refusal" role="status">
       {!touch && <ActionHint action={slot} />}
-      {why === 'rest' ? t('world.resting', { n: left }) : t(why === 'far' ? 'world.noFoe' : 'world.noCircle')}
+      {why === 'rest' ? t('world.resting', { n: left }) : t(why === 'far' ? 'world.noFoe' : (looks[self.calling ?? 'sword'].reasons[why] ?? 'world.noCircle'))}
     </p>
   );
 }
@@ -308,13 +310,22 @@ type Controls = Live & {
   invite?: string;
   mute: boolean;
   refused?: [Slot, Reason];
+  actors: readonly Pose[];
   act: (key: 'help' | 'map' | 'party' | 'forge' | 'mute' | 'toggleAuto' | 'dash' | 'slash' | Slot) => void;
 };
-export function Commands({ hero, frame: f, self, touch, trying, invite, mute, refused, act }: Controls) {
+/** The sign and the name of a skill. As long as he has only the first one it goes by the name his class has always given it. */
+export function face(id: string, calling: Calling, craft: object | undefined, t: Say, say: (text: string) => string, length: 'name' | 'short' = 'name') {
+  const skill = craft && looks[calling].skills[id];
+  return skill ? { icon: skill.icon, label: t(skill[length]) } : { icon: BLOWS[calling][1], label: say('Phi kiếm') };
+}
+
+export function Commands({ hero, frame: f, self, touch, trying, invite, mute, refused, actors, act }: Controls) {
   const t = useT('world');
   const v = voiceOf(hero),
     c = self.calling ?? 'sword',
-    [slash, cast] = BLOWS[c];
+    craft = craftOf(f),
+    { gauges, Meters } = looks[c],
+    [slash] = BLOWS[c];
   const utility = (
     id: 'help' | 'party' | 'forge' | 'map' | 'mute' | 'toggleAuto',
     label: string,
@@ -338,6 +349,7 @@ export function Commands({ hero, frame: f, self, touch, trying, invite, mute, re
     icon: ReactNode,
     hint: ReactNode,
     ticks = 0,
+    { ready = !ticks, ...more }: { ready?: boolean; rings?: ReactNode; 'data-lit'?: boolean } = {},
   ) => (
     <Hex
       key={id}
@@ -346,7 +358,8 @@ export function Commands({ hero, frame: f, self, touch, trying, invite, mute, re
       onClick={() => act(id)}
       icon={icon}
       hint={hint}
-      ready={ticks === 0}
+      ready={ready}
+      {...more}
       cool={<Countdown ticks={ticks} />}
     />
   );
@@ -394,10 +407,20 @@ export function Commands({ hero, frame: f, self, touch, trying, invite, mute, re
             hex('toggleAuto', auto, <Icon name="wheel" />, <ActionHint action="toggleAuto" />)}
           {hex('slash', v('Chém') + ' / Đỡ', <Icon name={slash} brushed />, <ActionHint action="slash" />)}
           {flags.keys && dash}
-          {skillsShown(f, self, touch).map(({ slot, rest }) =>
-            hex(slot, v('Phi kiếm'), <Icon name={cast} brushed />, <ActionHint action={slot} />, rest),
-          )}
+          {skillsShown(f, self, touch, actors).map(({ slot, id, rest, lacks, lit }) => {
+            const { icon, label } = face(id, c, craft, t, v),
+              Rings = craft && gauges?.[slot];
+            return hex(slot, label, <Icon name={icon} brushed />, <ActionHint action={slot} />, rest, {
+              ready: !rest && !lacks,
+              ...(craft && { rings: Rings && <Rings craft={craft} />, 'data-lit': lit }),
+            });
+          })}
           {!flags.keys && dash}
+          {craft && Meters && (
+            <div className="sr-only">
+              <Meters craft={craft} t={t} />
+            </div>
+          )}
           <Refusal frame={f} self={self} touch={false} refused={refused} />
         </nav>
       )}

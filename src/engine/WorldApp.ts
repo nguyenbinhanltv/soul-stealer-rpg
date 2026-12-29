@@ -130,8 +130,8 @@ export class WorldApp {
     this.input.bind(keymapOf(settings, hand));
   }
   /** Every calling has its skills on keys of their own. */
-  private take(calling?: Calling) {
-    const hand = handOf(calling);
+  private take(calling?: Calling, craft?: object) {
+    const hand = handOf(calling, craft);
     if (hud.get().hand === hand) return;
     hud.set({ hand });
     this.bind();
@@ -181,7 +181,7 @@ export class WorldApp {
       if (msg.op === 'frame' && !this.lost && !this.hidden) {
         const self = this.link.actors.get(this.link.me);
         if (self) {
-          this.take(self.calling);
+          this.take(self.calling, flags.keys ? msg.craft : undefined);
           // Reserve the sound and particle budgets for this player's actions first.
           msg.events.sort((a, b) => Number(!!a.remote) - Number(!!b.remote) || distance(a, self) - distance(b, self));
           const audible = this.view?.receive(msg, self) ?? msg.events;

@@ -164,7 +164,7 @@ export function TouchControls({ input }: { input: TouchInput }) {
     <div className="touch" key={String(portrait)}>
       <RotateTip />
       <Stick input={input} />
-      <div className="touch__buttons" data-slots={flags.keys || undefined} role="group" aria-label={t('fight.actions')}>
+      <div className="touch__buttons" data-slots={flags.keys || undefined} data-named={flags.hub || undefined} role="group" aria-label={t('fight.actions')}>
         <WheelButton input={input} />
         <SlashButton input={input} />
         <VolleyButton input={input} />

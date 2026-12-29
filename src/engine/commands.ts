@@ -50,14 +50,15 @@ export const COMMANDS = Object.keys(TABLE) as Command[];
 const usual = (command: Command): Usual => TABLE[command];
 export const commandsIn = (ground: Ground): Command[] => COMMANDS.filter((command) => (usual(command).only ?? ground) === ground);
 
-/** Where he fights, which of the four slots have a skill there, and as what he fights, once that is known. */
-export type Hand = { ground: Ground; slots: readonly Slot[]; calling?: Calling };
+/** Where he fights, which of the four slots have a skill there, and as what he fights and where the skill stands that he has had from
+ * the start, once that is known. */
+export type Hand = { ground: Ground; slots: readonly Slot[]; calling?: Calling; home?: Slot };
 /** The tower has the blades on E and their wheel on R. */
 export const TOWER: Hand = { ground: 'tower', slots: ['e', 'r'] };
 /** Before anybody has a calling. */
 export const WORLD: Hand = { ground: 'world', slots: ['e'] };
 /** The slot of the one skill every calling has had so far, on the second button. */
-export const secondOf = ({ slots }: Hand): Slot => (slots.includes('e') ? 'e' : (slots[0] ?? 'e'));
+export const secondOf = ({ home, slots }: Hand): Slot => home ?? (slots.includes('e') ? 'e' : (slots[0] ?? 'e'));
 /** A list that is the same for every calling can ask for the skill on the second button, wherever that stands. */
 export type Asked = Command | 'second';
 
