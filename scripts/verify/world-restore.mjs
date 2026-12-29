@@ -54,7 +54,7 @@ const run = (db, argv, input = undefined) =>
 const parts = ['code', 'access', 'device', 'ended', 'ousted'];
 const accounts = ['world_identity', 'world_account', ...parts.map((k) => 'world_account_' + k)];
 /** What it has of the Tower, which the released version may not know at all. */
-const towers = ['world_tower', 'world_tower_link', 'world_tower_import', 'world_settings'];
+const towers = ['world_tower', 'world_tower_link', 'world_tower_run', 'world_tower_import', 'world_settings'];
 const since = (start) => Math.round(performance.now() - start);
 const summary = {};
 let source, copy, server;
@@ -123,6 +123,7 @@ async function seedTowers(sql, fighter) {
     [profile(3), profile(8)],
   );
   await sql("insert into world_tower_link(account,player) select id,'player of '||subject from world_account");
+  await sql('insert into world_tower_run(run,account,at) select gen_random_uuid(),id,now() from world_account');
   await sql('insert into world_settings(account,choices) select id,$1 from world_account', [{ language: { at: 5, value: 'en' } }]);
   await sql(
     `insert into world_receipt(character_id,source,command,message,revision,xp,ash)
