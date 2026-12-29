@@ -27,7 +27,7 @@ import { offset, places, pt } from '../../src/world/shore';
 import { applied } from '../../src/world/workshop';
 import { equip, Zone } from '../../src/world/zone';
 import { Encounter } from '../../server/world/encounter';
-import { spoken } from './spoken';
+import { shown, spoken } from './spoken';
 
 const before = features.filter((f) => f !== 'stature');
 type Wear = {
@@ -391,9 +391,9 @@ it('compares gear by Lực chiến and names what is lost', () => {
   const other = structuredClone(h);
   craft(other, 'mist');
   const [a, b] = [h, other].map((x) => strength(x).total);
-  expect(compareGear(h, other).changes[0]).toEqual(['Lực chiến', a, b]);
+  expect(compareGear(h, other).changes[0]).toEqual(['glossary.power', a, b]);
   const less = number(Number((resolveHero(h).power - resolveHero(other).power).toFixed(4)));
-  expect(losses(h, other)).toEqual([less + ' lực', 'bộ Bình Minh']);
+  expect(losses(h, other).map((x) => shown(x))).toEqual([less + ' lực', 'bộ Bình Minh']);
   expect(losses(h, h)).toEqual([]);
   const card = text(renderToStaticMarkup(createElement(WorldCompare, { before: h, after: other })));
   expect(card).toContain('Lực chiến| ' + number(a) + '  ' + number(b) + ' (−' + number(a - b) + ')');

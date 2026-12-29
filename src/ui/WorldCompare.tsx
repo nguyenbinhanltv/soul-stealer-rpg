@@ -1,36 +1,29 @@
 import { Fragment } from 'react';
-import { titles } from '../world/arts';
 import type { Family, Hero } from '../world/build';
-import { changedChoices, changedRelics, compareGear, dropped, gearLabel, losses, paid, type Choice } from '../world/compare';
+import { changedChoices, changedRelics, compareGear, dropped, gearLabel, looksOnly, losses, paid, type Choice } from '../world/compare';
 import { enabled } from '../world/journey';
 import { relics } from '../world/relics';
-import { say, thing, type Word } from '../world/say';
-import { useT } from '../i18n/useT';
-import { useWords } from './words';
+import { say, thing, type Saying, type Thing } from '../world/say';
+import { useLines, useWords, number } from './words';
 import { Mark } from './parts/Mark';
 
-const next = <Mark of="next" says="thành" />;
-const format = (n: number) => n.toLocaleString('vi-VN', { maximumFractionDigits: 4 });
-const delta = (a: number, b: number) => (
-  <>
-    {format(a)} {next} {format(b)} ({b > a ? '+' : '−'}{format(Math.abs(b - a))})
-  </>
-);
+const format = (n: number) => number(n, 4);
 
 /** What the robe, the jade and the moves of the set change, and in one line everything else that is given up. */
 function Given({ before, after }: { before: Hero; after: Hero }) {
-  const t = useT('world'),
+  const t = useLines(before),
     read = useWords(before),
+    next = <Mark of="next" says={t('loadout.becomes')} />,
     lost = losses(before, after),
     worn = changedRelics(before, after),
     choices = changedChoices(before, after);
-  const named = (of: Choice['of'], value: Choice['old']): Word => {
-    if (of === 'art') return titles[value as keyof typeof titles];
+  const named = (of: Choice['of'], value: Choice['old']): Saying => {
+    if (of === 'art') return thing(value as Thing);
     if (of !== 'pair') return say(`relics.${of}-${value}` as 'relics.root-focus');
     const [a, b] = value as Family[];
     return say('relics.both', { a: thing(a), b: thing(b) });
   };
-  const gone = choices.flatMap((c): Word[] => {
+  const gone = choices.flatMap((c): Saying[] => {
     if (c.of === 'pair') return dropped(c.old, c.now).map(thing);
     if (c.of === 'alternate') return c.old ? [say('relics.alternate')] : [];
     return c.of === 'art' && c.old === 'none' ? [] : [named(c.of, c.old)];
@@ -56,7 +49,7 @@ function Given({ before, after }: { before: Hero; after: Hero }) {
       {!!gone.length && without(gone.map(read).join(' · '))}
       {lost.length ? (
         <p className="world-alert">
-          {t('relics.lost')} {lost.join(' · ')}
+          {t('relics.lost')} {lost.map(read).join(' · ')}
         </p>
       ) : (
         !worn.some(({ old, now }) => old || (now && 'takes' in relics[now])) &&
@@ -66,20 +59,31 @@ function Given({ before, after }: { before: Hero; after: Hero }) {
   );
 }
 export function WorldCompare({ before, after, workshop }: { before: Hero; after: Hero; workshop?: boolean }) {
-  const { changes, effects, cost } = compareGear(before, after);
+  const { changes, effects, cost } = compareGear(before, after),
+    t = useLines(before),
+    read = useWords(before);
   return (
-    <section className="world-compare" aria-label="So trang bị">
+    <section className="world-compare" aria-label={t('loadout.compare')}>
       <div>
-        <span><b>Đang đeo</b>{gearLabel(before)}</span>
-        <span><b>Dự tính</b>{gearLabel(after)}</span>
+        <span><b>{t('loadout.worn')}</b>{read(gearLabel(before))}</span>
+        <span><b>{t('loadout.after')}</b>{read(gearLabel(after))}</span>
       </div>
       {changes.map(([label, a, b]) => (
-        <p key={label} data-loss={b < a}><b>{label}</b> {delta(a, b)}</p>
+        <p key={label} data-loss={b < a}>
+          <b>{read(say(label))}</b> {format(a)} <Mark of="next" says={t('loadout.becomes')} /> {format(b)} ({b > a ? '+' : '−'}
+          {format(Math.abs(b - a))})
+        </p>
       ))}
-      {!changes.length && !effects.includes('Chỉ đổi hình') && <p>Chỉ số đang dùng không đổi</p>}
-      {effects.map(text => <p key={text}>{text}</p>)}
+      {!changes.length && !effects.includes(looksOnly) && <p>{t('loadout.sameFigures')}</p>}
+      {effects.map(read).map((text) => (
+        <p key={text}>{text}</p>
+      ))}
       {enabled(after, 'relics') && <Given before={before} after={after} />}
-      {!workshop && <p><b>Chi phí</b> {cost.join(' · ') || 'Miễn phí'}</p>}
+      {!workshop && (
+        <p>
+          <b>{t('loadout.price')}</b> {cost.map(read).join(' · ') || t('loadout.free')}
+        </p>
+      )}
     </section>
   );
 }

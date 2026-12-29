@@ -149,7 +149,7 @@ const makes = (b: Bench, id: Material): boolean => {
 function ornament(h: Hero, b: Bench): Step | undefined {
   const mount = animals(h)?.owned.some((k) => k === 'horse' || k === 'deer');
   const seen = (d: Decor) => (d === 'seat' ? !!mount : d !== 'mold' || applied(h).weapon === 9);
-  const d = (Object.keys(decorations) as Decor[]).find(
+  const d = decorations.find(
     (d) => b.decor?.[d] === undefined && seen(d) && (total(b, d) > 0 || makes(b, d)),
   );
   if (!d) return;
@@ -745,10 +745,10 @@ export function agenda(h: Hero, now: number): Step[] {
     add({
       kind: 'dare',
       title: numbered('dare', book.dare.kind),
-      detail: say('plan.dareNow', { done: book.dare.count, all: dares[book.dare.kind][1] }),
+      detail: say('plan.dareNow', { done: book.dare.count, all: dares[book.dare.kind][0] }),
       minutes: 10,
       // Nobody can say when a guardian falls without a scratch, so that one is never called nearly done.
-      far: [0.25, 60, 20][book.dare.kind] * (dares[book.dare.kind][1] - book.dare.count),
+      far: [0.25, 60, 20][book.dare.kind] * (dares[book.dare.kind][0] - book.dare.count),
       page: 'merits',
     });
   else if (book && h.xp >= milestones.dare && book.won.includes(0))

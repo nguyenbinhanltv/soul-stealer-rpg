@@ -18,7 +18,6 @@ import {
   patternPrice,
   pinnedPoints,
   restOf,
-  stock,
   tariff,
   syncBench,
   upgrade,
@@ -30,7 +29,6 @@ import {
   techniques,
   wideHelps,
   work,
-  type Decor,
   type Material,
 } from '../../src/world/workshop';
 import { HZ, key } from '../../src/world/protocol';
@@ -338,7 +336,7 @@ const commands: Prepared[] = [
 ];
 /** Came after the first list. No page with that list shows another price for them, so its number stays. */
 const later: Prepared[] = [
-  ...(Object.keys(decorations) as Decor[]).map((k): Prepared => ['decor:' + k + ':1']),
+  ...decorations.map((k): Prepared => ['decor:' + k + ':1']),
   ['mould'],
 ];
 const purse = ({ h, b }: ReturnType<typeof rich>) => ({
@@ -595,7 +593,7 @@ it('keeps the pin of a job and marks its points on the map with the time left', 
   expect(page()).not.toContain('data-job');
 });
 it('uses one piece to set it up, a bound one first, and puts it away and out again for nothing', () => {
-  for (const kind of Object.keys(decorations) as Decor[]) {
+  for (const kind of decorations) {
     const { h, b, run } = setup();
     expect(() => run('decor:' + kind + ':1')).toThrow('Thiếu');
     add(b, kind, 2, false);
@@ -688,14 +686,14 @@ it('opens from the plan where the piece it names can be set up, or made', () => 
     );
   const step = () => readOut(agenda(h, 1)).find((s) => s.kind === 'decor')!;
   add(b, 'chime', 1, true);
-  expect(step()).toMatchObject({ title: 'Bày ' + stock.chime, page: 'professions' });
-  expect(page(step().tab)).toContain('Bày · Dùng 1 ' + stock.chime);
+  expect(step()).toMatchObject({ title: 'Bày Chuông gió', page: 'professions' });
+  expect(page(step().tab)).toContain('Bày · Dùng 1 Chuông gió');
   // Not made yet: the trade that makes it, whichever is pinned.
   b.supply = { ore: { free: 0, bound: 99 }, reed: { free: 0, bound: 99 } };
   b.decor = { frame: 1, seat: 1 };
   b.pin = 1;
-  expect(step().title).toBe('Bày ' + stock.chime);
-  expect(page(step().tab)).toContain('Làm 1 ' + stock.chime);
+  expect(step().title).toBe('Bày Chuông gió');
+  expect(page(step().tab)).toContain('Làm 1 Chuông gió');
   // The step of a trade opens that trade, and a page opened from elsewhere starts as before.
   delete b.pin;
   b.grades = [3, 1, 3];

@@ -1653,20 +1653,20 @@ it('tells on the page what the floor does, what is missing, and locks the doors 
   for (const [stage, text] of omens.entries()) {
     const run = new Encounter(spec(stage), 0).view(),
       html = page({ run });
-    if (text) expect(html).toContain(text);
+    if (text) expect(html).toContain(shown(say(text)));
     expect(html).toContain('Rời ải');
     expect(new Set(buttons(page({ run }, true)))).toEqual(new Set([true]));
   }
   const queue = { kind: 'palace', step: 0, hard: false, language: 'vi', names: ['An'], roles: ['lead'], left: 9 };
   for (const search of [true, false]) {
     const lobby = { ...queue, ready: [false], mine: 0, search };
-    expect(page({ lobby })).toContain(omens[2]);
+    expect(page({ lobby })).toContain(shown(say(omens[2]!)));
     expect(buttons(page({ lobby }))).toEqual([false, false]);
     expect(buttons(page({ lobby }, true))).toEqual([true, true]);
   }
   h.journey!.runs!.tickets = { palace: spec(4) };
   // Three doors and the checkpoint. A fight shuts them as the server would, and says why.
-  expect(page({})).toContain(omens[4]);
+  expect(page({})).toContain(shown(say(omens[4]!)));
   expect(buttons(page({}))).toEqual([false, false, false, false]);
   expect(buttons(page({}, true))).toEqual([true, true, true, true]);
   expect(buttons(page({ combat: true }))).toEqual([true, true, true, true]);

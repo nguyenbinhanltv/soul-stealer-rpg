@@ -8,7 +8,7 @@ import { merits } from './merits';
 import { doors, fought, profile } from './progression';
 import { numbered, say, thing, type Said } from './say';
 import { carved, chapterOf, journal, repeats } from './story';
-import { decorations, type Decor } from './workshop';
+import { decorations } from './workshop';
 
 /** Everything lasting this fighter has done, by a key that grows with it. */
 function deeds(h: Hero) {
@@ -49,7 +49,7 @@ function deeds(h: Hero) {
   }
   for (const it of j.bench?.items ?? []) note('item ' + it.id, it.level, say('plan.gearAt', { gear: thing(it.model), level: it.level }));
   j.bench?.grades.forEach((n, i) => note('job ' + i, n, say('plan.didGrade', { what: numbered('trade', i), grade: n + 1 })));
-  for (const k of Object.keys(decorations) as Decor[])
+  for (const k of decorations)
     note('decor ' + k, +(j.bench?.decor?.[k] !== undefined), say('plan.decorate', { good: thing(k) }));
   for (const it of j.bench?.items ?? [])
     note('pure ' + it.id, +!!j.bench!.pure?.includes(it.id), say('plan.didPure', { gear: thing(it.model) }));

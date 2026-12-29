@@ -3,7 +3,7 @@ import { languageOf, speakers, type Say } from '../i18n';
 import { localeOf, written } from '../i18n/phrase';
 import { useT } from '../i18n/useT';
 import type { Area, Hero } from '../world/build';
-import { callingOf, type Calling } from '../world/callings';
+import { callingOf, callings, craftsmen, type Calling } from '../world/callings';
 import { lords } from '../world/hunts';
 import { enabled } from '../world/journey';
 import type { Frame, Pose } from '../world/protocol';
@@ -70,6 +70,9 @@ const locale = () => localeOf(languageOf('world'));
 export const day = (at: number | string) => new Date(at).toLocaleDateString(locale());
 export const hour = (at: number | string) => new Date(at).toLocaleTimeString(locale());
 export const dayAndHour = (at: number | string) => new Date(at).toLocaleString(locale());
+/** Shorter, for a list: the hour and the day of the month. */
+export const moments = (at: number | string) =>
+  new Date(at).toLocaleString(locale(), { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
 /** The name of a place stands in the middle of a sentence. At the head of a line it begins like one. */
 export const opening = (text: string) => text.charAt(0).toLocaleUpperCase(locale()) + text.slice(1);
 /** A place by the name that `marks` has for it, in the middle of a sentence. */
@@ -87,5 +90,12 @@ const figures = new Map(
 /** What somebody on the ground is called. A fighter goes by the name he has given himself. */
 export const nameOf = ({ id, kind, name }: Pick<Pose, 'id' | 'kind' | 'name'>): Word =>
   (kind !== 'ronin' || id === 'lantern') ? (figures.get(name) ?? name) : name;
+const ways = new Map<string, Saying>(callings.map((id) => [craftsmen[id].name, say(`glossary.${id}`)]));
+/** The way and the step of a companion, which the server names in one sentence: `Võ phu · Cảnh II`. */
+export function standingOf(text: string): Word {
+  const [name, step] = text.split(' · Cảnh '),
+    way = ways.get(name);
+  return way && step ? [way, say('field.step', { step })] : text;
+}
 /** Why the rules refused something that the page tried out by itself. */
 export const whyNot = (error: unknown): Word => (error instanceof RuleError && error.said) || (error as Error).message;

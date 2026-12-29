@@ -1,47 +1,38 @@
-import { families, familyName, type Family, type Hero, type Preset, type Reward } from './build';
+import { families, type Family, type Hero, type Preset, type Reward } from './build';
 import type { Site } from './journey';
 import type { Loadout } from './arts';
 import { putAway, type Ref, type Slot } from './workshop';
 import { profile } from './progression';
 import { distance, places } from './shore';
 import { requireRule } from './rules';
-import { joined, numbered, say, thing, type Saying } from './say';
-import { voiceOf } from './voice';
+import { joined, numbered, say, thing, type PlainCode, type Saying } from './say';
 
 /** The optional marks of expansion-balance.md. They follow the total tu vi, never wait for a door
  * and never change damage, health or speed. Everything can be finished alone. */
 export const milestones = { focus: 12600, spare: 15000, dare: 25500, crest: 48000 } as const;
 export const goalMarks = [58000, 68000, 78000, 88000, 98000, 108000] as const;
-export const paths = {
-  hunt: ['Đường săn', 900, 'thông thạo phi kiếm'],
-  craft: ['Đường nghề', 40, 'công nghề'],
-  dock: ['Việc bến', 10, 'dấu việc'],
-} as const;
-export type Path = keyof typeof paths;
-export const dares = [
-  ['Một họ kiếm', 60, 'Hạ 60 quái bằng họ đã chọn trước khi họ kia hạ quá 20. Quái chết vì nhát chém không tính.'],
-  ['Không vết xước', 1, 'Hạ Thạch Vệ mà không trúng đòn nào.'],
-  ['Ba lần giữ cổng', 3, 'Phá Quỷ Môn đủ công ba lần liền. Đến muộn thì đếm lại.'],
-] as const;
+export type Path = 'hunt' | 'craft' | 'dock';
+/** How much a goal on each path asks for, and of what. */
+export const paths: Record<Path, readonly [need: number, unit: PlainCode]> = {
+  hunt: [900, 'craft.practised'],
+  craft: [40, 'merits.work'],
+  dock: [10, 'merits.jobMarks'],
+};
+/** How often each dare has to be done, and what it says. */
+export const dares: readonly (readonly [need: number, rule: PlainCode])[] = [
+  [60, 'craft.dareRule'],
+  [1, 'merits.dare1'],
+  [3, 'merits.dare2'],
+];
 export const dareSlack = 20;
-export const verses = [
-  'Đường dài, kiếm nhẹ',
-  'Trở về bến cũ',
-  'Hôm nay không vội',
-  'Tre nghiêng không gãy',
-  'Lò nguội, tay còn ấm',
-  'Một nhịp đỡ, một nhịp thở',
-  'Bớt một chiêu, thêm một lối',
-  'Người trước để lại đèn',
-  'Chiêu đầu cũng là chiêu cuối',
-] as const;
+/** The colour of each stroke, and how many goals or marks open it. */
 export const strokes = [
-  ['Trúc non', '#a8cf86', 'goal', 2],
-  ['Lụa mộc', '#d9b98c', 'goal', 4],
-  ['Đồng hun', '#cf8a63', 'goal', 6],
-  ['Trăng non', '#dfe6ff', 'mark', 3],
-  ['Sao khuya', '#8fa6ee', 'mark', 12],
-  ['Chuông cổ', '#dfc163', 'mark', 36],
+  ['#a8cf86', 'goal', 2],
+  ['#d9b98c', 'goal', 4],
+  ['#cf8a63', 'goal', 6],
+  ['#dfe6ff', 'mark', 3],
+  ['#8fa6ee', 'mark', 12],
+  ['#dfc163', 'mark', 36],
 ] as const;
 export const crestHue = { slash: '#fbdaea', pierce: '#cee5ff', crush: '#ffce80' };
 export const pageLimit = 24;
@@ -78,7 +69,7 @@ export function openPage(h: Hero) {
 export const strokeOpen = (h: Hero, i: number) => {
   const b = merits(h),
     s = strokes[i];
-  return !!b && !!s && (s[2] === 'goal' ? goalsDone(b) : marksOf(h)) >= s[3];
+  return !!b && !!s && (s[1] === 'goal' ? goalsDone(b) : marksOf(h)) >= s[2];
 };
 export const crestOpen = (h: Hero, f: Family) =>
   !!merits(h) && h.xp >= milestones.crest && h.quests.includes('test-' + f);
@@ -116,7 +107,7 @@ export function goalState(h: Hero) {
   const next = b.goals.length;
   if (!current)
     return { index: next, open: next < goalMarks.length && h.xp >= goalMarks[next], at: goalMarks[next], ready: false };
-  const need = paths[current.path][1];
+  const need = paths[current.path][0];
   const done = Math.min(need, Math.max(0, tally(h, current.path) - current.from));
   return { index: next - 1, current, done, need, ready: done >= need, open: false, at: goalMarks[next - 1] };
 }
@@ -142,12 +133,11 @@ export function snapshot(h: Hero): Setup {
     kit: h.journey?.arts?.kits[h.active],
   });
 }
-export const setupText = (h: Hero, s: Setup) => {
-  const p = s.preset;
-  const weapon = { reed: 'Kiếm trúc', sun: 'Nhật kiếm', mist: 'Vũ kiếm' }[p.weapon as string] ?? 'Kiếm trúc';
-  const v = voiceOf(h);
-  return [v(p.root === 'focus' ? 'Phản Kiếm' : 'Lướt Kiếm'), v(weapon), p.pair.map((f) => v(familyName[f])).join(' và ')].join(' · ');
-};
+export const setupSaid = ({ preset: { root, weapon, pair } }: Setup): Saying[] => [
+  thing(root === 'focus' ? 'focus' : 'pursuit'),
+  weapon === 'sun' || weapon === 'mist' ? thing(weapon) : say('craft.starter'),
+  say('chronicle.pair', { first: thing(pair[0]), second: thing(pair[1]) }),
+];
 /** Every part was owned when it was written down. Pieces melted since then fall back to the original of that model. */
 function wear(h: Hero, s: Setup) {
   const i = h.active,
@@ -197,7 +187,7 @@ function dareLoot(b: Merits, d: NonNullable<Merits['dare']>, r: Reward): Saying 
     if (r.kind !== 'gate' && r.kind !== 'late') return;
     d.count = r.kind === 'gate' ? d.count + 1 : 0;
   }
-  if (d.count < dares[d.kind][1]) return;
+  if (d.count < dares[d.kind][0]) return;
   b.won[d.kind]++;
   delete b.dare;
   return say('receipts.dareWon', { dare: numbered('dare', d.kind), n: b.won[d.kind] });
@@ -269,7 +259,7 @@ export function meritCommand(h: Hero, site: Site, arg: string, now: number): Say
     requireRule(state.current && state.ready, 'refusals.goalNotYet');
     state.current.done = now;
     const n = goalsDone(b),
-      stroke = strokes.findIndex((s) => s[2] === 'goal' && s[3] === n),
+      stroke = strokes.findIndex((s) => s[1] === 'goal' && s[2] === n),
       won = { n, verse: numbered('verse', 2 + n) };
     return stroke < 0 ? say('receipts.goalDone', won) : say('receipts.goalStroke', { ...won, stroke: numbered('stroke', stroke) });
   }

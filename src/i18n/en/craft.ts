@@ -403,4 +403,6 @@ export default area({
 
   // The page itself
   handBack: 'Give the sword back',
+  handBack_fist: 'Give the stance back',
+  handBack_seal: 'Give the stance back',
 });

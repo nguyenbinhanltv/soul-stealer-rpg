@@ -7,8 +7,6 @@ import { numbered, say, thing, type PlainCode, type Said, type Saying } from './
 import { marks, distance, places, type Point } from './shore';
 export const paths = ['body', 'breath', 'ward'] as const;
 export type Art = (typeof paths)[number];
-export const titles = { body: 'Tá Lực', breath: 'Truy Ảnh', ward: 'Trấn Lộ', none: 'Để trống' };
-export const schools = { body: 'Võ học', breath: 'Luyện khí', ward: 'Trận pháp' };
 /** Each art has a switch of its own under 'arts', which is on whenever one of them is. */
 export const switches = { body: 'body_art', breath: 'sword_bond', ward: 'formations' } as const;
 /** Turned off, an art gives way to the base rule. What was learnt and chosen for it stays in the save. */
@@ -17,130 +15,146 @@ export function artOn(h: Hero, a: Art) {
   // A server from before these switches names none of them and means all three.
   return on.includes('arts') && (on.includes(switches[a]) || !Object.values(switches).some((s) => on.includes(s)));
 }
-export const resting = 'Môn này đang tạm nghỉ';
-export const forms = {
+/** What each art does, and what its variant does. */
+export const forms: Record<Art, [PlainCode, PlainCode]> = {
   body: [
-    'Đỡ chuẩn rồi lái nhát ba bằng hướng di chuyển trong 4 giây. Bỏ quét rộng và tự xoay.',
-    'Quét cố định theo hướng lúc đỡ. Không thể lái sau đỡ.',
+    'craft.bodyRule',
+    'study.bodyVariant',
   ],
-  breath: [
-    'Né đúng rồi phóng trong 4 giây. Cả hai kiếm tìm kẻ vừa ra đòn.',
-    'Kiếm I ở đích gần, kiếm II tìm kẻ ra đòn nếu có thể chia.',
-  ],
+  breath: ['craft.breathRule', 'craft.breathSplit'],
   ward: [
-    'Đặt dấu trước giao tranh. Trong 30 giây và 6 m quanh dấu, có hai địch thì kiếm tự chia, kiếm II tìm kẻ gần dấu.',
-    'Khi đặt dấu, chọn canh đầu bắc hoặc đầu nam, cách cọc 4 m. Không đổi được khi giao tranh.',
+    'craft.wardRule',
+    'study.wardVariant',
   ],
 };
-export type Practice = [string, string, string, number, string];
+/** A question, its two answers, which one is right, and what to say to the wrong one. */
+export type Practice = [PlainCode, PlainCode, PlainCode, number, PlainCode];
 export const drills: Record<Art, Practice[]> = {
   body: [
     [
-      'Thủ thế · Cú nện sắp chạm mép vòng.',
-      'Giữ chân, đỡ đúng nhịp',
-      'Chém khi vòng còn rộng',
+      'study.body0',
+      'study.body0Right',
+      'craft.whileWide',
       0,
-      'Chờ vòng khép rồi đỡ để mở một nhịp phản kích.',
+      'lessons.body0',
     ],
     [
-      'Xoay kiếm · Thân tre nằm bên trái.',
-      'Theo mục tiêu gần',
-      'Đẩy cần về phía thân tre',
+      'craft.turnRule',
+      'study.body1Wrong',
+      'study.body1Right',
       1,
-      'Dùng hướng di chuyển để lái nhát ba sau đỡ.',
+      'lessons.body1',
     ],
     [
-      'Dẫn nện · Vệt đỏ đã dừng trên cọc.',
-      'Rời khỏi đường tre đổ',
-      'Giữ chân giữa dải nện',
+      'study.body2',
+      'study.body2Right',
+      'study.body2Wrong',
       0,
-      'Bước khỏi dải nện sau khi kẻ địch chốt hướng.',
+      'lessons.body2',
     ],
   ],
   breath: [
-    ['Cảm Khí · Khi nào Tĩnh Thủy mở?', 'Khi chạm lò', 'Sau một lần né đúng', 1, 'Né ngay lúc đòn tới.'],
-    ['Dẫn Khí · Đòn vừa lướt qua.', 'Phóng vào kẻ ra đòn', 'Chờ hết bốn giây', 0, 'Phóng trong bốn giây sau khi né.'],
-    ['Hành Khí · Một kẻ chắn lối.', 'Tách đôi', 'Gom cả hai kiếm', 1, 'Tập trung vào một đích khi chỉ có một mối nguy.'],
     [
-      'Hành Khí · Hai lối đều bị chắn.',
-      'Thử chia hai đích',
-      'Bỏ trống lối sau',
-      0,
-      'Khi có đủ thông thạo, kiếm II có thể giữ lối còn lại.',
-    ],
-    [
-      'Dưỡng Kiếm · Đổi bùa có mất bản mệnh?',
-      'Có, gắn vào đồ',
-      'Không, kết duyên theo họ',
+      'study.breath0',
+      'study.breath0Wrong',
+      'study.breath0Right',
       1,
-      'Quyền đi theo họ kiếm. Cất họ ấy chỉ tạm ngừng hiệu lực.',
+      'lessons.breath0',
     ],
+    [
+      'study.breath1',
+      'craft.atAttacker',
+      'study.breath1Wrong',
+      0,
+      'lessons.breath1',
+    ],
+    [
+      'study.breath2',
+      'study.breath2Wrong',
+      'craft.gatherBoth',
+      1,
+      'lessons.breath2',
+    ],
+    [
+      'study.breath3',
+      'study.breath3Right',
+      'study.breath3Wrong',
+      0,
+      'lessons.breath3',
+    ],
+    ['craft.bondQuestion', 'study.breath4Wrong', 'craft.bondAnswer', 1, 'lessons.breath4'],
   ],
   ward: [
-    ['Nét đầu · Lúc nào có thể đặt dấu?', 'Trước khi giao tranh', 'Trong lúc đỡ', 0, 'Chọn cọc lúc đường còn yên.'],
     [
-      'Đèn qua trúc · Đích thứ hai đã biến mất.',
-      'Chờ kiếm II sinh đích mới',
-      'Gom về đích đầu',
-      1,
-      'Dấu không sinh thêm kiếm hay mục tiêu.',
+      'study.ward0',
+      'study.ward0Right',
+      'study.ward0Wrong',
+      0,
+      'lessons.ward0',
     ],
     [
-      'Giữ lối · Hai địch còn trong tầm.',
-      'Đứng gần cọc, chia kiếm',
-      'Lùi xa cọc hơn 6 m',
+      'study.ward1',
+      'craft.waitSecond',
+      'study.ward1Right',
+      1,
+      'lessons.ward1',
+    ],
+    [
+      'study.ward2',
+      'craft.nearPost',
+      'study.ward2Wrong',
       0,
-      'Chỉ giữ lối trong bán kính sáu mét.',
+      'lessons.ward2',
     ],
   ],
 };
 /** The same lessons done with real blows and a borrowed set. One line for each of the drills. */
-export const blows: Record<Art, string[]> = {
+export const blows: Record<Art, PlainCode[]> = {
   body: [
-    'Đứng trong vòng, đỡ chuẩn một cú nện.',
-    'Đỡ chuẩn, rồi lái nhát ba vào thân tre bên trái.',
-    'Dụ cú nện quay lưng về cọc, rồi bước ra.',
+    'study.body0Blow',
+    'craft.steerTree',
+    'study.body2Blow',
   ],
   breath: [
-    'Lướt xuyên qua đòn để mở Tĩnh Thủy.',
-    'Né đúng, rồi phóng vào kẻ vừa ra đòn trong bốn giây.',
-    'Một kẻ chắn lối, dồn cả hai kiếm vào nó.',
-    'Hai lối bị chắn, một lượt phóng giữ cả hai.',
-    'Bùa đã đổi, tìm lại họ bản mệnh rồi phóng.',
+    'study.breath0Blow',
+    'craft.chaseAttacker',
+    'craft.oneInWay',
+    'craft.twoInWay',
+    'craft.findBond',
   ],
   ward: [
-    'Đặt dấu khi đường còn yên, đón chúng quanh cọc.',
-    'Đưa đèn qua trúc với Trấn Lộ.',
-    'Đứng trong 6 m, giữ hai kẻ bằng hai lượt phóng.',
+    'study.ward0Blow',
+    'study.ward1Blow',
+    'craft.holdTwo',
   ],
 };
 /** The three variants done again with real blows, on the narrow bridge. */
-export const narrow: Record<Art, string> = {
-  body: 'Trên cầu hẹp, chốt hướng rồi đỡ, để nhát ba cố định trúng cả hai kẻ.',
-  breath: 'Trên cầu hẹp, né dọc cầu rồi phóng, giữ cả kẻ gần lẫn kẻ ra đòn.',
-  ward: 'Trên cầu hẹp, chọn đầu cầu cần giữ trước khi giao tranh.',
+export const narrow: Record<Art, PlainCode> = {
+  body: 'craft.bridgeFixed',
+  breath: 'craft.bridgeDodge',
+  ward: 'study.wardBridge',
 };
 export const reverse: Record<Art, Practice> = {
   body: [
-    'Cầu hẹp · Không được xoay sau đỡ.',
-    'Chốt hướng trước khi đỡ',
-    'Xoay ở nhát ba',
+    'study.bodyAgain',
+    'study.bodyAgainRight',
+    'craft.turnThird',
     0,
-    'Chọn hướng trước nhịp đỡ để cố định thế quét.',
+    'lessons.bodyAgain',
   ],
   breath: [
-    'Cầu hẹp · Giữ cả đích gần và kẻ nện.',
-    'Gom về kẻ nện',
-    'Chia kiếm II cho kẻ nện',
+    'study.breathAgain',
+    'study.breathAgainWrong',
+    'craft.splitSlammer',
     1,
-    'Đủ hai đích và đủ thông thạo mới được chia.',
+    'lessons.breathAgain',
   ],
   ward: [
-    'Cầu hẹp · Giữ đầu đường bên kia.',
-    'Chọn phía trước khi đặt',
-    'Xoay dấu giữa trận',
+    'study.wardAgain',
+    'study.wardAgainRight',
+    'study.wardAgainWrong',
     0,
-    'Chọn đầu giữ trước khi giao tranh.',
+    'lessons.wardAgain',
   ],
 };
 export type Loadout = { art: Art | 'none'; alternate: boolean; bond?: Family };
@@ -200,21 +214,21 @@ export const newArts = (): Arts => ({
   exercises: [],
   used: [],
 });
-type Master = { name: string; pin: string; at: string; words?: string[] };
+type Master = { name: PlainCode; pin: string; way: PlainCode; words?: PlainCode[] };
 /** Who teaches an art, and where. The dummy stays open for every art. One of `words` goes with each lesson, and the
  * last is said after them. */
 export const master = (a: Art): Master =>
   a === 'ward'
     ? {
-        ...{ name: 'Thợ Lâm', pin: 'forge', at: 'lò rèn' },
+        ...{ name: 'study.lam', pin: 'forge', way: 'relics.pin' },
         words: [
-          'Cọc đóng trước mưa mới đứng. Dấu cũng vậy, đặt xong rồi hẵng gọi quỷ.',
-          'Dấu không đẻ thêm kiếm. Còn một kẻ thì dồn cả hai, đèn mới qua được.',
-          'Sáu mét thôi. Bước xa hơn thì dấu không nghe con nữa.',
-          'Dấu đứng được rồi. Con giữ lối, ta giữ lò.',
+          'study.ward0Says',
+          'craft.markLimit',
+          'study.ward2Says',
+          'study.ward3Says',
         ],
       }
-    : { name: 'Thầy Giang', pin: 'dummy', at: 'hình nhân' };
+    : { name: 'things.giang', pin: 'dummy', way: 'field.pinDummy' };
 export const tier = (h: Hero) => (profile(h)?.rank ?? -1) + 1;
 /** The specialties this fighter can use without changing the calling. */
 export const ownPaths = (h: Hero) => paths.filter((a) => !foreign(h, a));
@@ -317,11 +331,11 @@ function helped(b: Arts, kind: Help): Saying[] {
   return bySaid(ferryman(b));
 }
 /** One old road, walked in three circumstances at Quy Chân. */
-export const roads = [
-  ['Một mình', 'Qua đường trúc, hạ hết kẻ chắn lối.'],
-  ['Cùng đèn', 'Đưa đèn qua trúc tới nơi một lần, sở trường nào cũng được.'],
-  ['Lối hẹp', 'Qua lại đường ấy mà không bước khỏi lối hẹp.'],
-] as const;
+export const roads: readonly (readonly [PlainCode, PlainCode])[] = [
+  ['lessons.road0', 'study.road0'],
+  ['lessons.road1', 'study.road1'],
+  ['lessons.road2', 'study.road2'],
+];
 export const walked = (b: Arts, way: number) =>
   !!b.ways?.includes(way) || (way === 1 && Object.values(b.lanterns ?? {}).some((w) => w.home));
 const onTurn = (b: Arts, s: Shown) => s.art !== 'none' && s.step === b.lessons[s.art] && !!drills[s.art][s.step];

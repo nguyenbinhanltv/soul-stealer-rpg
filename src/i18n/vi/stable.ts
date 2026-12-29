@@ -1,0 +1,35 @@
+import type english from '../en/stable';
+import { areaLike } from '../phrase.ts';
+
+export default areaLike<typeof english>()({
+  // The stable
+  look1: 'Biết cúi đầu chờ chủ',
+  look2: 'Khăn yên màu',
+  look3: 'Yên nhuộm màu, ngù đỏ trên trán',
+  bird1: 'Thấy dấu xa hơn 3 m',
+  bird2: 'Thấy xa hơn 6 m, chọn được dấu cũ',
+  bird3: 'Thấy dấu xa hơn 9 m',
+  fox1: 'Nghe quái xa hơn 4 m',
+  fox2: 'Nghe quái xa hơn 8 m',
+  fox3: 'Nghe quái xa hơn 12 m',
+  mounts: 'Thú cưỡi',
+  pets: 'Bạn đường',
+  onFoot: 'Đi bộ',
+  alone: 'Đi một mình',
+  mountRule: 'Nhanh hơn 25% trên đường lớn. Xuống thú khi đánh, rời đường hoặc tới cửa hẹp.',
+  petRule: 'Một chuyến là 5 phút hoạt động rồi góp công hạ địch, hoặc một ải phụ bản. Bạn đường chỉ dẫn lối.',
+  chosen: 'Đang chọn',
+  grade: 'Bậc {grade}',
+  posts: '{n} cột mốc',
+  trips: '{n} chuyến',
+  steps: 'Mốc {steps}',
+  has: 'Đang có · {gain}',
+  next: 'Bậc sau · {gain}',
+  choose: 'Chọn {pet}',
+  trail: 'Xem dấu vó',
+  rein: 'Trao 1 dây cương',
+  welcome: 'Đón {pet}',
+  rest: 'Về chuồng',
+  rare: 'Ưu tiên dấu cũ',
+  hide: 'Ẩn thú nhỏ của người khác',
+});

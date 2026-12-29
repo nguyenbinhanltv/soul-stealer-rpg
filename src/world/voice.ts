@@ -6,8 +6,9 @@ import { tell } from '../i18n/phrase';
 import { filledLines, ownLines } from './say';
 
 /** The book was written for a swordsman. A class that says one of its lines in words of its own has that line in the
- * dictionary under a key of its own, `cut_fist` beside `cut`. Whoever names a key is read in the words of his class at
- * once (src/ui/words.ts). The pages still hold most lines in Vietnamese, and those are found here by what they say.
+ * dictionary under a key of its own, `cut_fist` beside `cut`, and every page asks for its lines by key (src/ui/words.ts).
+ * Only what was written down before the codes, or comes from a server of that time, is a sentence and nothing else. Its
+ * lines are found here by what they say.
  *
  * Only a whole line is found, or several of them between points. Nothing inside a line is ever exchanged, so a name, a
  * tale or a new sentence that happens to hold a word of the sword stays as it was written. A receipt from before the codes

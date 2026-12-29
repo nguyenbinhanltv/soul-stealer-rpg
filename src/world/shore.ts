@@ -15,23 +15,23 @@ export const offset = (p: Point, angle: number, d: number) => ({
 export const pt = (x: number, z: number): Point => ({ x, z });
 export const origin = pt(0, 78);
 export const places = {
-  dock: { ...origin, label: 'Bến Đèn' },
-  forge: { ...pt(-6, 74), label: 'Lò rèn' },
-  dummy: { ...pt(7, 74), label: 'Hình nhân' },
-  shrine: { ...pt(-43, 13), label: 'Bia đá' },
-  grove: { ...pt(-91, -27), label: 'Trúc Lâm' },
-  gate: { ...pt(83, -43), label: 'Quỷ Môn' },
-  bridge: { ...pt(1, -87), label: 'Cầu trúc' },
-  ferry: { ...pt(25, 79), label: 'Vong Thuyền' },
-  boss: { ...pt(-71, 77), label: 'Thạch Vệ' },
+  dock: { ...origin },
+  forge: pt(-6, 74),
+  dummy: pt(7, 74),
+  shrine: pt(-43, 13),
+  grove: pt(-91, -27),
+  gate: pt(83, -43),
+  bridge: pt(1, -87),
+  ferry: pt(25, 79),
+  boss: pt(-71, 77),
 };
 export const lakePlaces = {
-  contest: { ...pt(-71, 43), label: 'Bãi tranh đèn' },
-  dock: { ...origin, label: 'Bến tuyết' },
-  ferry: { ...pt(9, 74), label: 'Về Bến Đèn' },
-  ice: { ...pt(-35, -9), label: 'Khe băng' },
-  crossing: { ...pt(30, -15), label: 'Cầu đá' },
-  shrine: { ...pt(0, -78), label: 'Miếu cổ' },
+  contest: pt(-71, 43),
+  dock: { ...origin },
+  ferry: pt(9, 74),
+  ice: pt(-35, -9),
+  crossing: pt(30, -15),
+  shrine: pt(0, -78),
 };
 
 /** A return route inside the lake. The ferry still owns all inter-region travel. */
@@ -53,13 +53,8 @@ export const camps = [
   pt(62, -4),
   pt(53, -63),
 ];
-const shoreMarks = {
-  ...places,
-  ...Object.fromEntries(
-    camps.map((p, index) => ['camp' + index, { ...p, label: (index < 6 ? 'Bãi trúc ' : 'Bờ chuông ') + ((index % 6) + 1) }]),
-  ),
-};
-export const marks = (area: Area): Record<string, Point & { label: string }> => (area === 'shore' ? shoreMarks : lakePlaces);
+const shoreMarks = { ...places, ...Object.fromEntries(camps.map((p, index) => ['camp' + index, p])) };
+export const marks = (area: Area): Record<string, Point> => (area === 'shore' ? shoreMarks : lakePlaces);
 export const boardingRadius = 6;
 /** Used both by the party sheet and the region that freezes the party for a crossing. */
 export function boarding(p: Point & { hp: number }, area: Area, lit: boolean, fighting: boolean) {

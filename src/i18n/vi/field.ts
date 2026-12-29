@@ -252,4 +252,40 @@ export default areaLike<typeof english>()({
   struckBack: 'PHẢN KIẾM',
   struckBack_fist: 'PHẢN QUYỀN',
   struckBack_seal: 'PHẢN PHÙ',
+
+  // The forge
+  waitsToRise: 'Đợi hồi sinh',
+  lampsMissing: 'Chưa đủ ba đèn',
+  isFighting: 'Đang giao tranh',
+  readyToBoard: 'Sẵn sàng lên thuyền',
+  healthUnknown: 'HP chưa cập nhật',
+  boatAway: 'Cách thuyền {n} m',
+  members: 'Thành viên',
+  salute: 'Thi lễ',
+  saluteLater: 'Thi lễ sau giao tranh',
+  boatRule: 'Thuyền · {ready}/{all} sẵn sàng. Cả nhóm cần đủ ba đèn, ngoài giao tranh và cách thuyền tối đa {metres} m.',
+  youLead: 'Bạn là trưởng nhóm.',
+  leaderTakesAll: 'Trưởng nhóm sẽ đưa cả nhóm đi.',
+  inviteRule: 'Mời nhân vật gần bạn. Mỗi người nhận phần thưởng dựa trên đóng góp riêng.',
+  pinBoat: 'Ghim thuyền',
+  invites: '{name} mời bạn',
+  accept: 'Đồng ý',
+  near: 'Ở gần',
+  lastSeen: 'Vị trí gần nhất',
+  giveLead: 'Trao quyền',
+  leaveParty: 'Rời nhóm',
+  nobodyNear: 'Chưa có nhân vật nào khác ở gần.',
+  invite: 'Mời',
+  guideTitle: 'Dẫn lối qua hồ',
+  guideDone: 'Đã nhận ấn hướng dẫn tuần này.',
+  guideOpen: 'Bạn có thể hướng dẫn đồng đội.',
+  guideShut: 'Gióng chuông ở Miếu cổ và hạ Thạch Vệ để mở hướng dẫn.',
+  guideRule: 'Đứng trong vòng 8 m quanh miếu khi đồng đội gióng chuông lần đầu để nhận 1 ấn mỗi tuần. Có thể dùng ấn khắc vân đào tại lò rèn.',
+
+  // Companions
+  step: 'Cảnh {step}',
+
+  // The workshop
+  pinBoatHome: 'Ghim thuyền về bến',
+  pinDummy: 'Ghim hình nhân',
 });

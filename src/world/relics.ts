@@ -7,36 +7,22 @@ import { expeditions, stageOf, type Dungeon } from './runs';
 import { distance, places } from './shore';
 
 /** What lies in the two places beside the weapon and the charm. None of these gives a number: each changes one rule of a
- * fight, and `rule` says all of it. `takes` is the part of the usual rule that goes with it, for the card. `lord` is whose
- * treasure it is, in the order of the five fights. The others are the first set, which everybody picks from. */
-type Piece = { place: 'robe' | 'jade'; name: string; rule: string; takes?: string; lord?: number };
+ * fight, and its line in the dictionary says all of it. `takes` is set where a part of the usual rule goes with it, which
+ * the card then says. `lord` is whose treasure it is, in the order of the five fights. The others are the first set, which
+ * everybody picks from. */
+type Piece = { place: 'robe' | 'jade'; takes?: true; lord?: number };
 export const robes = {
-  leaf: { place: 'robe', name: 'Áo Lá Trúc', rule: 'Quái ngoài bãi chỉ để ý tới bạn sau khi bạn ra tay.' },
-  cloud: { place: 'robe', name: 'Áo Mây Trôi', rule: 'Đỡ chuẩn xong là lướt lại được ngay.' },
-  ember: { place: 'robe', name: 'Áo Giữ Than', rule: 'Còn tư thế thì không đòn nào của bạn bị ngắt.', lord: 0 },
-  shade: { place: 'robe', name: 'Áo Bóng Lò', rule: 'Lướt được hai lần liền, lần thứ hai chỉ để né.', lord: 1 },
-  ferry: { place: 'robe', name: 'Áo Đưa Đò', rule: 'Ngoài bãi, mỗi lúc chỉ một con quái ra đòn vào bạn.', lord: 2 },
+  leaf: { place: 'robe' },
+  cloud: { place: 'robe' },
+  ember: { place: 'robe', lord: 0 },
+  shade: { place: 'robe', lord: 1 },
+  ferry: { place: 'robe', lord: 2 },
 } as const satisfies Record<string, Piece>;
 export const jades = {
-  drop: { place: 'jade', name: 'Ngọc Giọt Sương', rule: 'Nhặt hồn là lướt lại được ngay.' },
-  calm: {
-    place: 'jade',
-    name: 'Ngọc Lặng',
-    rule: 'Tĩnh Thủy không tự tắt, nhưng chỉ dùng được cho một đòn.',
-    takes: 'Tĩnh Thủy tăng mọi đòn trong 1,7 giây.',
-  },
-  twin: {
-    place: 'jade',
-    name: 'Ngọc Song Đăng',
-    rule: 'Trong một giây rưỡi sau khi đỡ chuẩn, không đòn nào khác chạm được bạn.',
-    lord: 3,
-  },
-  bell: {
-    place: 'jade',
-    name: 'Ngọc Vọng Chuông',
-    rule: 'Trong hai giây sau khi mất máu, đánh trúng kẻ gây ra là lấy lại một phần ba.',
-    lord: 4,
-  },
+  drop: { place: 'jade' },
+  calm: { place: 'jade', takes: true },
+  twin: { place: 'jade', lord: 3 },
+  bell: { place: 'jade', lord: 4 },
 } as const satisfies Record<string, Piece>;
 export type Robe = keyof typeof robes;
 export type Jade = keyof typeof jades;
@@ -50,8 +36,6 @@ export const firstSet = relicIds.filter((id) => relics[id].lord === undefined);
 export const treasureOf = (lord: number) => relicIds.find((id) => relics[id].lord === lord)!;
 
 export const lords = 5;
-export const lordName = (lord: number) => [...expeditions.kiln.bosses, ...expeditions.palace.bosses][lord];
-export const soulName = (lord: number) => 'Hồn ' + lordName(lord);
 const soulSaid = (lord: number) => say('relics.soul', { lord: numbered('lord', lord) });
 const relicSaid = (id: Relic) => say(`relics.${id}`);
 /** Share of the health that the soul of one lord adds for good, in percent. */

@@ -401,4 +401,6 @@ export default areaLike<typeof english>()({
 
   // The page itself
   handBack: 'Trả kiếm',
+  handBack_fist: 'Trả quyền',
+  handBack_seal: 'Trả phù',
 });

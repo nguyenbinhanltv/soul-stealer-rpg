@@ -251,4 +251,40 @@ export default area({
   struckBack: 'PHẢN KIẾM',
   struckBack_fist: 'PHẢN QUYỀN',
   struckBack_seal: 'PHẢN PHÙ',
+
+  // The forge
+  waitsToRise: 'Waiting to rise again',
+  lampsMissing: 'Has not lit all three lamps',
+  isFighting: 'In a fight',
+  readyToBoard: 'Ready to board',
+  healthUnknown: 'HP not known yet',
+  boatAway: '{n} m from the boat',
+  members: 'Members',
+  salute: 'Bow',
+  saluteLater: 'Bow after the fight',
+  boatRule: 'Boat · {ready}/{all} ready. Everybody needs all three lamps, has to be out of the fight and within {metres} m of the boat.',
+  youLead: 'You lead the party.',
+  leaderTakesAll: 'The leader will take everybody along.',
+  inviteRule: 'Invite somebody nearby. Everybody is rewarded for his own share.',
+  pinBoat: 'Pin the boat',
+  invites: '{name} invites you',
+  accept: 'Accept',
+  near: 'Nearby',
+  lastSeen: 'Last seen here',
+  giveLead: 'Hand over the lead',
+  leaveParty: 'Leave the party',
+  nobodyNear: 'There is nobody else nearby yet.',
+  invite: 'Invite',
+  guideTitle: 'Guide others over the lake',
+  guideDone: 'You have had the sigil for guiding this week.',
+  guideOpen: 'You can guide a companion.',
+  guideShut: 'Ring the bell at the old shrine and defeat Thạch Vệ (Stone Guard) before you can guide others.',
+  guideRule: 'Stand within 8 m of the shrine when a companion rings the bell for the first time, and you receive 1 sigil a week. The forge carves the peach grain for a sigil.',
+
+  // Companions
+  step: 'Realm {step}',
+
+  // The workshop
+  pinBoatHome: 'Pin the boat home',
+  pinDummy: 'Pin the dummy',
 });

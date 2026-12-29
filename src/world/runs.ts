@@ -5,8 +5,9 @@ import { animals } from './animals';
 import type { Grade, HuntView } from './hunts';
 import { lordFell, pickOpened, picks } from './relics';
 import { HZ } from './protocol';
-import { joined, numbered, say, textOf, thing, type Said, type Saying } from './say';
+import { joined, numbered, say, textOf, thing, type PlainCode, type Said, type Saying } from './say';
 import { distance, toward, type Point } from './shore';
+/** The names are what the server puts on a room. A page has them from the dictionary, by the kind and the step. */
 export const expeditions = {
   kiln: { name: 'Lò chìm', need: 'warden', entry: 'refusals.beatWarden', bosses: ['Thợ giữ than', 'Bóng lò'], minutes: 12 },
   palace: {
@@ -58,52 +59,52 @@ type Gathering = {
   language: string;
 };
 /** A wish that helps strangers divide the work. It changes no number and closes no door. */
-export const roles = { lead: 'Dẫn đường', blade: 'Phá trận', cover: 'Hộ vệ' };
-export type Role = keyof typeof roles;
+export const roles = ['lead', 'blade', 'cover'] as const;
+export type Role = (typeof roles)[number];
 /** One line for each guardian and role, in the order of the five fights. */
-export const duties: Record<Role, string>[] = [
+export const duties: Record<Role, PlainCode>[] = [
   {
-    lead: 'Đứng sao cho trụ than nằm giữa bạn và thủ lĩnh, dụ cú nện.',
-    blade: 'Giữ đủ kiếm bay, dồn đòn ngay khi lõi lộ.',
-    cover: 'Đứng sát thủ lĩnh và đỡ khi cả đội chém lõi.',
+    lead: 'depths.lead0',
+    blade: 'craft.dutyFocus',
+    cover: 'craft.dutyClose',
   },
   {
-    lead: 'Chạm một van rồi gọi người dụ đòn.',
-    blade: 'Dập van giúp người dẫn, dồn đòn khi lõi lộ.',
-    cover: 'Đứng cạnh van còn lại, dụ thủ lĩnh chém trúng van.',
+    lead: 'depths.lead1',
+    blade: 'depths.blade1',
+    cover: 'craft.dutyValve',
   },
   {
-    lead: 'Chạm thuyền rồi dẫn nó tới neo.',
-    blade: 'Chờ sát neo, tự tay chém khi chuông sáng.',
-    cover: 'Giữ thủ lĩnh quay lưng về phía thuyền, hoặc đỡ cú nện.',
+    lead: 'depths.lead2',
+    blade: 'craft.dutyBell',
+    cover: 'depths.cover2',
   },
   {
-    lead: 'Thắp hai đèn, gọi tên hộ đăng cần đánh.',
-    blade: 'Đánh đúng hộ đăng đang được gọi tên.',
-    cover: 'Đủ hai đèn thì đỡ hoặc lướt qua đòn báo đỏ.',
+    lead: 'depths.lead3',
+    blade: 'depths.blade3',
+    cover: 'depths.cover3',
   },
   {
-    lead: 'Đi Nước, Lửa, Băng đúng thứ tự.',
-    blade: 'Dồn đòn khi lõi lộ, dừng khi khiên dựng lại.',
-    cover: 'Đỡ hoặc né đòn chuông gần người đi ấn.',
+    lead: 'depths.lead4',
+    blade: 'depths.blade4',
+    cover: 'depths.cover4',
   },
 ];
 export const stageOf = (kind: Dungeon, step: number) => (kind === 'kiln' ? step : step + 2);
 /** What the hard difficulty adds to each guardian, besides its health. In the order of the five fights. */
-export const perils = [
-  'Hai trụ than, cú nện phải trúng cả hai.',
-  'Ba van, tắt lại nếu chậm.',
-  'Thuyền trôi quanh sân, phải đuổi theo.',
-  'Hai hộ đăng đổi khiên nhanh hơn.',
-  'Khiên dựng lại thì đi ngược ba ấn.',
+export const perils: readonly PlainCode[] = [
+  'depths.peril0',
+  'depths.peril1',
+  'depths.peril2',
+  'depths.peril3',
+  'depths.peril4',
 ];
 /** What the floor does, for the two guardians who command it. In the order of the five fights. */
-export const omens = [
-  '',
-  '',
-  'Nước chảy theo mũi tên trên sàn, cuốn chậm cả người lẫn thuyền. Cú nện không ai đỡ sẽ đánh thuyền về chỗ cũ.',
-  '',
-  'Cứ hai đòn, chuông gọi lại một thế. Nước đẩy lùi, lửa cháy trên sàn, băng làm trượt chân. Dấu hiện trước một giây.',
+export const omens: readonly (PlainCode | undefined)[] = [
+  undefined,
+  undefined,
+  'depths.omen2',
+  undefined,
+  'depths.omen4',
 ];
 /** A place on the floor, what it is called, and the same as a code. */
 export type Rune = Point & { label: string; said?: Saying; done: boolean };
@@ -161,7 +162,15 @@ export type RunView = {
 };
 /** A private room as its fighters see it. */
 export type Outing = RunView | HuntView;
+/** The badges as the book of a hero keeps them. */
+const badges: Record<Dungeon, string> = { kiln: 'Vân than', palace: 'Nét chuông' };
 export const hardMedal = (kind: Dungeon) => 'Vượt hiểm · ' + expeditions[kind].name;
+export const medalSaid = (medal: string): Said =>
+  medal === badges.kiln
+    ? say('depths.badgeKiln')
+    : medal === badges.palace
+      ? say('depths.badgePalace')
+      : say('depths.badgeHard', { dungeon: thing(medal === hardMedal('kiln') ? 'kiln' : 'palace') });
 /** Tu vi for each guardian, first on the story and then on the hard difficulty. The first one falls fastest and can be
  * fought again and again by giving the checkpoint up, so part of its pay waits further in. Set with
  * scripts/verify/world-dungeons.mjs: no guardian alone pays more than ten percent above a hunt. */
@@ -242,7 +251,7 @@ export function passage(h: Hero, id: string, e: Passage): Said {
     delete b.tickets[t.kind];
     flag(h, t.kind);
     b.clears[t.kind]++;
-    const badge = t.hard ? hardMedal(t.kind) : t.kind === 'kiln' ? 'Vân than' : 'Nét chuông';
+    const badge = t.hard ? hardMedal(t.kind) : badges[t.kind];
     if (!b.medals.includes(badge)) b.medals.push(badge);
     if (e.ending) flag(h, 'run-' + e.ending);
   } else if (!guest) b.tickets[t.kind] = { ...structuredClone(t), step: t.step + 1 };

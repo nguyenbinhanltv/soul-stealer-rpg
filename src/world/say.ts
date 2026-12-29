@@ -22,9 +22,20 @@ const book = { craft, dealings, dungeons, gate, glossary, hunts, lessons, receip
  * are not loaded here: whoever reads them has the dictionary. */
 type Pages = {
   arena: typeof import('../i18n/vi/arena.ts').default;
+  bench: typeof import('../i18n/vi/bench.ts').default;
   chronicle: typeof import('../i18n/vi/chronicle.ts').default;
+  depths: typeof import('../i18n/vi/depths.ts').default;
   field: typeof import('../i18n/vi/field.ts').default;
+  guild: typeof import('../i18n/vi/guild.ts').default;
+  loadout: typeof import('../i18n/vi/loadout.ts').default;
+  merits: typeof import('../i18n/vi/merits.ts').default;
   plan: typeof import('../i18n/vi/plan.ts').default;
+  ring: typeof import('../i18n/vi/ring.ts').default;
+  study: typeof import('../i18n/vi/study.ts').default;
+  trade: typeof import('../i18n/vi/trade.ts').default;
+  trips: typeof import('../i18n/vi/trips.ts').default;
+  wares: typeof import('../i18n/vi/wares.ts').default;
+  way: typeof import('../i18n/vi/way.ts').default;
 };
 type Book = typeof book & Pages;
 type Line = { [A in keyof Book]: `${A}.${keyof Book[A] & string}` }[keyof Book];

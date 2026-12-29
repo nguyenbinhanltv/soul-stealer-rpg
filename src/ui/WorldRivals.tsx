@@ -3,11 +3,12 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Say } from '../i18n';
 import { useT } from '../i18n/useT';
 import { serverNow } from '../net/world';
-import { current, familyName, strength, type Family, type Hero } from '../world/build';
+import { current, strength, type Family, type Hero } from '../world/build';
 import { callingOf } from '../world/callings';
 import { charmName, weaponName } from '../world/compare';
 import { enabled } from '../world/journey';
 import { HZ } from '../world/protocol';
+import { thing } from '../world/say';
 import {
   apart,
   levels,
@@ -19,11 +20,11 @@ import {
   type Level,
   type Search,
 } from '../world/versus';
-import { voiceOf } from '../world/voice';
 import { clock, count } from './WorldBout';
 import { BladeChoice, StrengthChoice } from './WorldVersus';
 import { Lend } from './WorldLend';
 import { useMediaQuery } from './hooks';
+import { useWords } from './words';
 import { Button } from './parts/Button';
 import { Choice } from './parts/Choice';
 
@@ -159,12 +160,12 @@ export function Shade({ hero, offered, arms, bring, send }: Bringing & { offered
 /** Whom others meet when they fight the shadow of this fighter: the set he wears, and his name if he lends it. */
 export function OwnShade({ hero, lend }: { hero: Hero; lend: () => void }) {
   const t = useT('world'),
-    say = voiceOf(hero);
+    say = useWords(hero);
   return (
     <section className="hub-shade" data-own>
       <h3 className="display">{t('arena.ownShade')}</h3>
       <p>
-        {t(`glossary.${callingOf(hero)}`)}, {[familyName[current(hero).pair[0]], weaponName(hero), charmName(hero)].map(say).join(', ')}
+        {t(`glossary.${callingOf(hero)}`)}, {[thing(current(hero).pair[0]), weaponName(hero), charmName(hero)].map(say).join(', ')}
       </p>
       <p>
         {t('glossary.power')} {count(strength(hero).total)}. {hero.journey?.friends?.shade ? t('arena.lent', { name: hero.name }) : t('arena.nameless')}

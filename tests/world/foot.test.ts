@@ -12,7 +12,6 @@ import { Sheet } from '../../src/ui/WorldSheet';
 import { WorldStable } from '../../src/ui/WorldStable';
 import { WorldStory } from '../../src/ui/WorldStory';
 import { WorldWorkshop } from '../../src/ui/WorldWorkshop';
-import { stable } from '../../src/world/animals';
 import { freshHero } from '../../src/world/build';
 import { changeCalling } from '../../src/world/callings';
 import type { HallView, Report } from '../../src/world/community';
@@ -170,7 +169,7 @@ it('lets only the pressed button wait on the pages of what is remembered, kept a
   await own(WorldHeritage, kept, ['Bến nhà', 'Đặt Nét trúc', 'Đặt Đèn miếu'], 'path:memory:show:0');
   const herd = ({ hero }: AdventureProps) =>
     void Object.assign(hero.journey!.stable!, { owned: ['horse', 'deer'], mount: 'horse' });
-  await own(WorldStable, herd, ['', 'Về chuồng', 'Chọn ' + stable.deer], 'path:pet:rest');
+  await own(WorldStable, herd, ['', 'Về chuồng', 'Chọn Hươu tuyết'], 'path:pet:rest');
   await own(WorldStory, nothing, ['', 'Theo đuổi', 'Hồi tưởng'], 'path:story:pin:story');
 });
 

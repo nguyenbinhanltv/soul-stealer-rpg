@@ -2,7 +2,6 @@ import { expect, it } from 'vitest';
 import { freshHero, grant, resolveHero, type Hero, type Reward } from '../../src/world/build';
 import { features, journeyCommand, unlock } from '../../src/world/journey';
 import {
-  dares,
   goalMarks,
   goalState,
   marksOf,
@@ -13,7 +12,6 @@ import {
   strokes,
   trial,
   trialState,
-  verses,
 } from '../../src/world/merits';
 import { work } from '../../src/world/workshop';
 import { places } from '../../src/world/shore';
@@ -119,7 +117,7 @@ it('counts a goal from the moment it was chosen and pays it once', () => {
   h.mastery.crush++;
   // A finished goal cannot be exchanged for another one, only claimed.
   expect(() => run(h, 'goal:craft', away)).toThrow();
-  expect(spoken(run(h, 'claim', away))).toContain(verses[3]);
+  expect(spoken(run(h, 'claim', away))).toContain('Tre nghiêng không gãy');
   expect(() => run(h, 'claim', away)).toThrow();
   run(h, 'goal:craft', away);
   h.journey!.bench!.skill[1] += 30;
@@ -209,7 +207,7 @@ it('resets a dare on the wrong blow, ignores automatic hunting and records each 
   loot(h, { family: 'crush' });
   expect(merits(h)!.dare).toMatchObject({ count: 0, miss: 0 });
   for (let i = 0; i < 59; i++) expect(spoken(loot(h, { family: 'slash' }))).toBe('');
-  expect(spoken(loot(h, { family: 'slash' }))).toContain(dares[0][0]);
+  expect(spoken(loot(h, { family: 'slash' }))).toContain('Một họ kiếm');
   expect(merits(h)!.dare).toBeUndefined();
   run(h, 'dare:2', away);
   loot(h, { kind: 'gate' });
@@ -251,7 +249,7 @@ it('writes one page for each mark after Quy Chân and never before the last door
   expect(merits(h)!.pages.map((p) => p.mark)).toEqual(Array.from({ length: 24 }, (_, i) => 31 - i));
   for (const i of [3, 4]) run(h, 'style:stroke:' + i, away);
   expect(() => run(h, 'style:stroke:5', away)).toThrow();
-  expect(strokes[5][3]).toBe(36);
+  expect(strokes[5][2]).toBe(36);
 });
 
 it('survives the feature being switched off and on with every record intact', () => {

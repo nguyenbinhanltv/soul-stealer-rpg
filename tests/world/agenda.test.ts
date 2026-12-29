@@ -6,7 +6,7 @@ import { finished as reached } from '../../src/world/deeds';
 import { afield, agenda as plan, practiceAt, rideable, sitting as visit } from '../../src/world/agenda';
 import { quest as task } from '../../src/world/route';
 import { marks, places } from '../../src/world/shore';
-import { drills as artDrills, equippedArt, reason, titles, walkArt } from '../../src/world/arts';
+import { drills as artDrills, equippedArt, reason, walkArt } from '../../src/world/arts';
 import { deposits } from '../../src/world/workshop';
 import { hardMedal } from '../../src/world/runs';
 import { grade, onRoad, waypoint } from '../../src/world/animals';
@@ -554,7 +554,7 @@ it('names the specialty of the own calling only, and says when it is all done', 
     expect(step('art')!.title).toBe(title);
     expect(step('lantern')!.detail).toMatch(/^Không sở trường/);
     b.lessons[own] = artDrills[own].length;
-    expect(step('lantern')!.detail).toBe('Cùng ' + titles[own] + ' · Đưa đèn tới nơi một lần');
+    expect(step('lantern')!.detail).toBe('Cùng ' + { breath: 'Truy Ảnh', body: 'Tá Lực', ward: 'Trấn Lộ' }[own] + ' · Đưa đèn tới nơi một lần');
     // A vow is for whoever has the swords to keep it. The breath cannot be worn before, so there is nothing to compare.
     if (own === 'breath') {
       expect(step('art')!.title).toBe('Kết duyên Nguyệt Đao');

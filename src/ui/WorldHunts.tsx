@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import type { Say } from '../i18n';
-import { useT } from '../i18n/useT';
 import type { Hero } from '../world/build';
 import {
   barrier,
@@ -18,7 +17,7 @@ import {
 } from '../world/hunts';
 import { enabled } from '../world/journey';
 import type { Frame, Pose } from '../world/protocol';
-import { numbered } from '../world/say';
+import { numbered, thing } from '../world/say';
 import { distance, origin } from '../world/shore';
 import { Button } from './parts/Button';
 import { Choice } from './parts/Choice';
@@ -27,7 +26,7 @@ import { Mark } from './parts/Mark';
 import type { AdventureProps } from './WorldAdventure';
 import { Atlas } from './WorldAtlas';
 import type { Team } from './WorldPanels';
-import { useWords } from './words';
+import { useLines, useWords } from './words';
 
 const all: Grade[] = [0, 1, 2];
 export const huntOf = (f: Frame | undefined) => (f?.run?.kind === 'hunt' ? f.run : undefined);
@@ -176,7 +175,7 @@ function Shut({ hero: h, open, t, why }: Props & { why: NonNullable<ReturnType<t
     <>
       <p className="world-unmet">{t('hunts.closed', { realm: read(numbered('realm', why.rank + 1)) })}</p>
       {why.lack > 0 && <p>{t('hunts.needXp', { xp: why.lack })}</p>}
-      {why.door && <p>{t('hunts.needDoor', { door: t(`hunts.${why.door.id}`) })}</p>}
+      {why.door && <p>{t('hunts.needDoor', { door: read(thing(why.door.id)) })}</p>}
       <Button onClick={() => open('realm')}>{t('hunts.seeRealm')}</Button>
     </>
   );
@@ -213,8 +212,8 @@ const usual = (h: Hero): Grade => {
   return last !== undefined && !barrier(h, last) ? last : all.findLast((g) => !barrier(h, g))!;
 };
 export function WorldHunts(props: AdventureProps) {
-  const t = useT('world');
   const { hero: h, frame: f } = props;
+  const t = useLines(h);
   const [picked, pick] = useState(() => usual(h));
   const run = huntOf(f),
     book = h.journey!.hunts!;

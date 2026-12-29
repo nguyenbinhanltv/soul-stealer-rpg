@@ -102,7 +102,7 @@ const style: Record<string, string> = {
   'master-slash': '#fbdaea',
   'master-pierce': '#cee5ff',
   'master-crush': '#ffce80',
-  ...Object.fromEntries(strokes.map(([, color], i) => ['stroke-' + i, color])),
+  ...Object.fromEntries(strokes.map(([color], i) => ['stroke-' + i, color])),
   ...Object.fromEntries(Object.entries(crestHue).map(([family, color]) => ['crest-' + family, color])),
 };
 // One dot for every point of the family's sign: a crescent, a bolt and a square block.

@@ -31,14 +31,12 @@ import {
   forestNeed,
   isRelic,
   jades,
-  lordName,
   lords,
   owned,
   picks,
   relicIds,
   relics,
   robes,
-  soulName,
   treasureOf,
   underWater,
   waitingSouls,
@@ -48,12 +46,13 @@ import {
   type Robe,
 } from '../../src/world/relics';
 import { passage, type Dungeon, type Passage } from '../../src/world/runs';
+import { numbered, say } from '../../src/world/say';
 import { offset, places, pt } from '../../src/world/shore';
 import { add, work } from '../../src/world/workshop';
 import { equip, Zone, type Mob } from '../../src/world/zone';
 import { isolated } from './isolated';
 import { stage as setUp } from './stage';
-import { spoken } from './spoken';
+import { shown, spoken } from './spoken';
 
 const before = features.filter((f) => f !== 'relics');
 const forge = { ...places.forge, area: 'shore' as const };
@@ -84,11 +83,9 @@ it('has two places with one sentence for each piece, the same one on the page an
   expect(firstSet.map((id) => relics[id].place).sort()).toEqual(['jade', 'jade', 'robe', 'robe']);
   expect(Array.from({ length: lords }, (_, lord) => treasureOf(lord))).toEqual(['ember', 'shade', 'ferry', 'twin', 'bell']);
   for (const id of relicIds) {
-    const { name, rule, takes } = relics[id];
-    expect([vietnamese[id], vietnamese[`${id}Rule`]]).toEqual([name, rule]);
-    if (takes) expect(vietnamese[`${id as 'calm'}Takes`]).toBe(takes);
-    for (const said of [rule, english[`${id}Rule`]]) expect(said.match(/[.!?]/g), said).toEqual(['.']);
-    expect(english[id]).toMatch(new RegExp('^' + name + ' \\([A-Z][\\w ]+\\)$'));
+    expect(!!relics[id].takes, id).toBe(`${id}Takes` in vietnamese);
+    for (const said of [vietnamese[`${id}Rule`], english[`${id}Rule`]]) expect(said.match(/[.!?]/g), said).toEqual(['.']);
+    expect(english[id]).toMatch(new RegExp('^' + vietnamese[id] + ' \\([A-Z][\\w ]+\\)$'));
   }
 });
 
@@ -104,7 +101,7 @@ it('opens nothing and changes no number, page or blow while the feature is off, 
     expect(resolveHero(asleep)).toEqual(resolveHero(plain));
     expect([owned(asleep), waitingSouls(asleep), wornRelics(asleep), lookOf(asleep)]).toEqual([[], [], {}, 0]);
     expect(player('a', asleep).worn).toEqual({});
-    expect(gearLabel(asleep)).toBe(gearLabel(plain));
+    expect(gearLabel(asleep)).toEqual(gearLabel(plain));
     for (const command of ['relic:soul:0', 'relic:take:leaf', 'relic:wear:ember'])
       expect(() => journeyCommand(asleep, forge, command, 0)).toThrow('Thao tác không hợp lệ');
     for (const h of [plain, asleep]) {
@@ -192,7 +189,7 @@ it('takes a soul in once, anywhere out of a fight, for one percent of health eac
     const h = rich(calling),
       { max, power, poise, tempo } = resolveHero(h);
     for (let lord = 0; lord < lords; lord++) {
-      expect(spoken(journeyCommand(h, far, 'relic:soul:' + lord, 0))).toBe('Đã hấp thụ ' + soulName(lord) + ' · +1% HP tối đa');
+      expect(spoken(journeyCommand(h, far, 'relic:soul:' + lord, 0))).toBe('Đã hấp thụ Hồn ' + shown(numbered('lord', lord)) + ' · +1% HP tối đa');
       expect(resolveHero(h)).toMatchObject({ max: Math.round(max * (1 + (lord + 1) / 100)), power, poise, tempo });
       expect(() => journeyCommand(h, far, 'relic:soul:' + lord, 0)).toThrow('Đã hấp thụ hồn này');
     }
@@ -534,6 +531,7 @@ const page = (part: unknown, h: Hero, more: object = {}) => {
     renderToStaticMarkup(createElement(part as never, { hero: h, frame, self, send() {}, open() {}, track() {}, ...more } as never)),
   );
 };
+const rule = (id: Relic) => shown(say(`relics.${id}Rule`));
 const text = (html: string) => html.replace(/<svg.*?<\/svg>/g, '→').replace(/<[^>]+>/g, '|').replace(/\|+/g, '|');
 const card = (a: Hero, b: Hero, workshop = false) =>
   text(renderToStaticMarkup(createElement(WorldCompare, { before: a, after: b, workshop })));
@@ -548,8 +546,8 @@ it('says on the card what every change takes away, in numbers, sets, engravings 
   expect(compareGear(wear.before, wear.after).changes).toEqual([]);
   const said = card(wear.before, wear.after);
   expect(said).toContain('|Áo Lá Trúc → Áo Giữ Than|');
-  expect(said).toContain(relics.ember.rule);
-  expect(said).toContain('Không còn: ' + relics.leaf.rule);
+  expect(said).toContain(rule('ember'));
+  expect(said).toContain('Không còn: ' + rule('leaf'));
   // A robe that is taken off is not gone. The card says which rule goes with it, and never that nothing does.
   expect(said).not.toMatch(/Mất|Không mất gì/);
   expect(card(h, previewRelic(h, 'wear:drop').after)).toContain('Không mất gì.');
@@ -562,7 +560,7 @@ it('says on the card what every change takes away, in numbers, sets, engravings 
   expect(card(blade.before, blade.after)).toMatch(/Mất [\d,]+ lực · bộ Bình Minh/);
   // Another set has nothing in the two places yet.
   const set = previewCraft(h, 'preset-1');
-  expect(card(set.before, set.after)).toContain('Không còn: ' + relics.leaf.rule);
+  expect(card(set.before, set.after)).toContain('Không còn: ' + rule('leaf'));
   const other = structuredClone(h);
   changeCalling(other, 'seal', 0);
   expect(card(h, other)).toMatch(/Mất .*HP.* · lối đánh của Kiếm Sĩ/);
@@ -599,9 +597,9 @@ it('never says that nothing is lost when a set only fights in another way, a pie
     sword(old).level = 3;
     const cut = structuredClone(old);
     sword(cut).lines[0] = 'wide';
-    expect(losses(cut, old)).toEqual([on ? 'nét Lưỡi rộng của Nhật kiếm +3' : 'nét Lưỡi rộng']);
+    expect(losses(cut, old).map((x) => shown(x))).toEqual([on ? 'nét Lưỡi rộng của Nhật kiếm +3' : 'nét Lưỡi rộng']);
     const less = previewOf(old, (copy) => work(copy, forge, 'melt:r9:' + b.items.at(-1)!.revision, 0));
-    expect(losses(less.before, less.after)).toEqual(on ? ['Nhật kiếm +7 có nét Lưỡi rộng'] : []);
+    expect(losses(less.before, less.after).map((x) => shown(x))).toEqual(on ? ['Nhật kiếm +7 có nét Lưỡi rộng'] : []);
   }
   // What is only paid is said as a price.
   add(b, 'blank', 5, true);
@@ -671,12 +669,12 @@ it('shows the card wherever gear changes, and the way to each piece on its page'
   const h = rich('fist', { robe: 'ferry' });
   h.journey!.relics!.taken = [1];
   const all = page(WorldRelics, h);
-  for (const id of relicIds) expect(all).toContain(relics[id].name + '|');
-  for (const id of relicIds) expect(all).toContain(relics[id].rule);
+  for (const id of relicIds) expect(all).toContain(shown(say(`relics.${id}`)) + '|');
+  for (const id of relicIds) expect(all).toContain(rule(id));
   expect(all).toContain('Đã hấp thụ 1/5');
   expect(all.match(/\|Hấp thụ\|/g)).toHaveLength(4);
   const poor = page(WorldRelics, hero());
-  for (let lord = 0; lord < lords; lord++) expect(poor).toContain('Thắng ' + lordName(lord));
+  for (let lord = 0; lord < lords; lord++) expect(poor).toContain('Thắng ' + shown(numbered('lord', lord)));
   expect(poor).not.toMatch(/\|(Hấp thụ|Mang vào|Chọn)\|/);
   expect(page(Forge, h, { tab: 'gear', setTab() {} })).toContain('|Áo và ngọc|');
   const left = page(WorldRelics, h, { tab: 'lord:3' });

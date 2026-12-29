@@ -81,7 +81,8 @@ describe('the dictionaries', () => {
     }
     expect([ours.myriad, ours.book]).toEqual([MYRIAD.name, RECORD.name]);
     expect([ours.sword, ours.fist, ours.seal]).toEqual([craftsmen.sword.name, craftsmen.fist.name, craftsmen.seal.name]);
-    expect([ours.martialWay, ours.innerWay]).toEqual([craftsmen.fist.way, craftsmen.sword.way]);
+    expect([ours.martialWay, ours.innerWay]).toEqual(['Võ đạo', 'Luyện khí']);
+    expect([craftsmen.fist.way, craftsmen.sword.way]).toEqual(['martial', 'inner']);
     const steps = realms.map(([name]) => name as string);
     expect(steps).toEqual(steps.map((_, i) => ours[`martial${i + 1}` as keyof typeof ours]));
     expect(steps.map(voice('sword'))).toEqual(steps.map((_, i) => ours[`inner${i + 1}` as keyof typeof ours]));

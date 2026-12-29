@@ -26,7 +26,7 @@ import { lot } from '../../src/world/workshop';
 import { signed } from '../../src/world/versus';
 import { guideWeek, type Hero } from '../../src/world/build';
 import type { Client } from 'pg';
-import { joined, listed, numbered, say, takes, textOf, type PlainCode, type Said, type Saying } from '../../src/world/say';
+import { joined, listed, numbered, say, takes, textOf, type Said, type Saying } from '../../src/world/say';
 import type { Hall, HallData } from './hall';
 
 const day = 86400000;
@@ -137,7 +137,7 @@ function announce(tx: Hall, g: Guild, said: Saying) {
   for (const m of g.members) tx.words.set(m.id, said);
 }
 const who = ({ id, name }: Peer): Peer => ({ id, name });
-const greeting = (n: number) => say(`dealings.greeting${n}` as PlainCode);
+const greeting = (n: number) => say(greetings[n]);
 function transfer(tx: Hall, g: Guild) {
   const next = g.members.find((m) => m.id === g.successor?.id),
     owner = g.members.find((m) => m.id === g.owner)!;

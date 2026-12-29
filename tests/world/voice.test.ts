@@ -1,49 +1,52 @@
-import { globSync, readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
+import { speakers, type Key } from '../../src/i18n';
 import sharedEnglish from '../../src/i18n/en';
 import englishOpenWorld from '../../src/i18n/en/openWorld';
 import sharedVietnamese from '../../src/i18n/vi';
 import vietnameseOpenWorld from '../../src/i18n/vi/openWorld';
 import lessons from '../../src/i18n/vi/lessons';
-import { blows, drills, errands, forms as schoolForms, master, narrow } from '../../src/world/arts';
-import { paths, reverse, roads } from '../../src/world/arts';
-import { current, familyName, freshHero, recipes } from '../../src/world/build';
+import { linesFor, reader } from '../../src/ui/words';
+import { current, freshHero } from '../../src/world/build';
 import { callings } from '../../src/world/callings';
 import { unlock } from '../../src/world/journey';
-import { dares, setupText, verses } from '../../src/world/merits';
+import { setupSaid } from '../../src/world/merits';
 import { profile, realms } from '../../src/world/progression';
-import { drills as trials } from '../../src/world/realmTrials';
-import { duties } from '../../src/world/runs';
-import { cues, forms, tasks } from '../../src/world/teaching';
 import { ownLines } from '../../src/world/say';
 import { standing, voice, voiceOf } from '../../src/world/voice';
-import { engravings, gearNames } from '../../src/world/workshop';
 
 const english = { ...sharedEnglish, ...englishOpenWorld };
 const vietnamese = { ...sharedVietnamese, ...vietnameseOpenWorld };
 /** Every text inside, however deep. */
 const texts = (x: unknown): string[] =>
   typeof x === 'string' ? [x] : x && typeof x === 'object' ? Object.values(x).flatMap(texts) : [];
-/** What the pages hand to the voice as it stands there. */
-const onPages = globSync('src/{ui,render,world}/**/*.{ts,tsx}').flatMap((file) =>
-  [...readFileSync(file, 'utf8').matchAll(/\b(?:v|voiceOf\(\w+\)|voice\([^()]+\))\(\s*'([^']+)'/g)].map((m) => m[1]),
-);
-const book = texts([
-  drills, reverse, schoolForms, familyName, recipes, dares, verses,
-  trials, duties, cues, forms, tasks, engravings, gearNames, onPages,
-  blows, narrow, errands, roads, paths.map((a) => master(a).words),
-  ['Kiếm phổ', 'Kiếm kỹ', 'Phi kiếm', 'Chém', 'Phóng kiếm ngay', 'Đỡ khi đường kiếm khép lại'],
-  ['Hai họ kiếm mang theo', 'Kiếm II', 'Đưa họ bản mệnh vào cặp kiếm', 'Săn vân kiếm bên bờ tây', 'Phản Kiếm · Focus'],
-  ['Huy hiệu · Kiếm vô trần · Nhát kết để lại nét mực riêng'],
-  ['Đeo món này rồi chọn Thử không trúng đòn tại hình nhân để nhận Kiếm vô trần và nét mực riêng.'],
-]);
+/** Lines that name a sword to everybody: what is told of others and of the past, and what only a swordsman can wear or be. */
+const ofSwords = [
+  /^story\.carving\d+x\d+/, // the stone tablets
+  /^chronicle\.(keepsake4|jadeOnYours|jadeOnSwords)$/,
+  /^dealings\.greeting2$/, // a guild says it to its guests
+  /^plan\.side1$/, // a wooden sheath that lies by the road
+  /^bench\.(moldSword|mouldSword)$/,
+  /^way\.sword(Line|Price)$/,
+  /^things\.ronin$/,
+];
+/** Here `họ` is not a family of blades but "they", and `kiếm` is not a sword but "to earn". */
+const alike = ['depths.apart', 'way.rule'];
 const sword = /kiếm|chém|phóng|nhát|lưỡi|nguyệt đao|kinh lôi|phá sơn|(?<!\p{L})họ(?!\p{L})/iu;
 
 test('nobody else is told to swing a sword', () => {
-  expect(book.length).toBeGreaterThan(150);
-  for (const calling of ['fist', 'seal'] as const)
-    expect(book.map((line) => voice(calling)(line)).filter((line) => sword.test(line))).toEqual([]);
-  expect(onPages.length).toBeGreaterThan(30);
+  const wrong: string[] = [];
+  let changed = 0;
+  for (const [area, phrases] of Object.entries(vietnameseOpenWorld as unknown as Record<string, Record<string, unknown>>))
+    for (const [key, line] of Object.entries(phrases)) {
+      const name = area + '.' + key;
+      if (/_(sword|fist|seal)$/.test(key) || alike.includes(name) || ofSwords.some((x) => x.test(name))) continue;
+      if (!texts(line).some((text) => sword.test(text))) continue;
+      changed++;
+      for (const calling of ['fist', 'seal']) if (texts(phrases[key + '_' + calling] ?? line).some((text) => sword.test(text))) wrong.push(calling + ' · ' + name);
+    }
+  expect(wrong).toEqual([]);
+  expect(changed).toBeGreaterThan(200);
+  expect(linesFor(speakers.vi, 'fist')('craft.cut' satisfies Key)).toBe('Đấm');
   expect(voice('fist')('Lướt đúng nhịp rồi phóng kiếm')).toBe('Lướt đúng nhịp rồi tung Song Kình');
   // A line of the book can hold points itself, or stand between two of a longer one.
   expect(voice('fist')('Đủ nguyên liệu · Biến thể nhát ba · quét hoặc đâm')).toBe('Đủ nguyên liệu · Biến thể cú ba · quét hoặc đâm');
@@ -131,11 +134,11 @@ test('Luyện khí climbs under its own names, and Võ đạo keeps the ten it h
 test('without the choice every line stays as it was written', () => {
   const h = freshHero('An', 'fist');
   unlock(h, ['realm'], 0);
-  for (const line of book) expect(voiceOf(h)(line)).toBe(line);
+  for (const line of ownLines().keys()) expect(voiceOf(h)(line)).toBe(line);
   expect(standing(h)).toBeUndefined();
   unlock(h, ['realm', 'classes'], 0);
   expect(voiceOf(h)('Kiếm phổ')).toBe('Quyền phổ');
-  expect(setupText(h, { preset: current(h) })).toMatch(/^(Phản|Lướt) Quyền · Quấn vải · (Liên|Điểm|Băng) Kình và /);
+  expect(reader(speakers.vi, h)(setupSaid({ preset: current(h) }))).toMatch(/^(Phản|Lướt) Quyền · Quấn vải · (Liên|Điểm|Băng) Kình và /);
 });
 test('calls the swordsman by the name of his class today, also where a receipt still has the first one', () => {
   for (const calling of callings) {

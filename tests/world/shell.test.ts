@@ -471,20 +471,20 @@ function market(tab: string, over: { coins?: number; busy?: boolean; combat?: bo
 }
 
 it('opens the market on its lots, with all kinds of goods behind one line', () => {
-  const page = market('Mua');
+  const page = market('buy');
   expect(page).toMatch(/<details class="world-options"><summary>Tất cả · Giá đơn vị · 1\.200 lô đang bán<\/summary>/);
   expect(page.indexOf('</details>')).toBeLessThan(page.indexOf('2 Quặng'));
   expect(page).toContain('Mua cả lô · 1.200 đồng');
   // What cannot be paid says how much is missing in the place of its button.
-  const poor = market('Mua', { coins: 50 });
+  const poor = market('buy', { coins: 50 });
   expect(poor).toContain('<p class="world-unmet">Thiếu 1.150 đồng</p>');
   expect(poor).not.toContain('Mua cả lô');
   expect(poor).toContain('Đặt 40 đồng');
-  expect(market('Mua', { combat: true })).toContain('<p class="world-unmet">Hãy thoát giao tranh trước</p>');
+  expect(market('buy', { combat: true })).toContain('<p class="world-unmet">Hãy thoát giao tranh trước</p>');
 });
 
 it('locks the button that commits on every page while its command is on its way', () => {
-  const order = (busy: boolean) => market('Đơn thợ', { busy });
+  const order = (busy: boolean) => market('orders', { busy });
   expect(order(false)).toMatch(/<button type="button" class="button button--primary[^>]*>Nhận đơn thợ/);
   expect(order(true)).toMatch(/<button disabled="" type="button" class="button button--primary[^>]*>Nhận đơn thợ/);
   const { hero, frame, self } = scene();

@@ -105,9 +105,9 @@ it('asks for something in a lesson in no more letters than a phone held sideways
 });
 const textIn = (phrase: Lines[string] | undefined) => (typeof phrase === 'string' ? phrase : phrase?.other);
 
-it('calls every place what the map calls it', () => {
+it('has a name for every place on the map', () => {
   for (const area of ['shore', 'lake'] as const)
-    for (const [id, { label }] of Object.entries(marks(area))) expect(textOf(spot(area, id)), area + '-' + id).toBe(label);
+    for (const id of Object.keys(marks(area))) expect(textOf(spot(area, id)), area + '-' + id).toMatch(/^\p{Lu}[\p{L} ]+\d?$/u);
 });
 
 /** The hand of a page: what it sends and what it gets back. */

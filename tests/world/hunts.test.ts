@@ -41,7 +41,7 @@ import { HZ, key, neutral, type Frame, type Input } from '../../src/world/protoc
 import { covers } from '../../src/world/runs';
 import { constrain, distance, offset, origin, toward, type Point } from '../../src/world/shore';
 import { stance } from '../../src/world/stances';
-import { stock } from '../../src/world/workshop';
+import type { Material } from '../../src/world/workshop';
 import { isolated } from './isolated';
 import { detailOf, textOf } from '../../src/world/say';
 import { spoken } from './spoken';
@@ -377,7 +377,7 @@ it('pays each stage into the record, and the rare materials of the high grades m
       const h = hero(grade);
       const { xp, ash } = h;
       let n = 0;
-      const held = (id: keyof typeof stock) => h.journey!.bench!.supply[id]?.bound ?? 0;
+      const held = (id: Material) => h.journey!.bench!.supply[id]?.bound ?? 0;
       while (!held('inscription')) {
         n++;
         hunted(h, part({ id: 'h' + n, grade }));
