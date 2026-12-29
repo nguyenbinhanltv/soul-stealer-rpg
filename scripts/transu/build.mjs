@@ -8,6 +8,7 @@ import { animate } from '../ronin/build.mjs';
 import { fit, picture, sway, wear } from '../ronin/fit.mjs';
 import { JOINTS } from '../ronin/skeleton.mjs';
 import { AHEAD, BRUSH_NAMES, brushOf, HELD, TIP } from './brushes.mjs';
+import { transuBearing } from './bearing.mjs';
 import { sealClips } from './clips.mjs';
 
 const here = (file) => new URL(file, import.meta.url);
@@ -81,6 +82,6 @@ export async function buildTransu(io) {
   });
   sway(figure, chains, OBSTACLES);
 
-  for (const [name, clip] of Object.entries(sealClips())) animate(doc, buffer, bones, name, clip);
+  for (const [name, clip] of Object.entries({ ...sealClips(), ...transuBearing() })) animate(doc, buffer, bones, name, clip);
   return doc;
 }

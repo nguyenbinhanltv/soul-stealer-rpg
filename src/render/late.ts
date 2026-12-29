@@ -9,8 +9,8 @@ import type { AssetName, FrameInfo, QualitySettings, RenderContext, SceneSystem 
 /** They stand for over a third of the download, and nobody meets any of them in the first minutes. */
 export const LATE_MODELS: readonly AssetName[] = ['kasa', 'brute', 'toad', 'spider', 'mada', 'gate', 'warden', 'dragon', 'giant', 'fox', 'crane', 'ferry', 'army'];
 
-/** Only the open world shows them, and only once somebody of that calling is about. */
-export const ON_CALL: readonly AssetName[] = ['vophu', 'transu'];
+/** Only those who need them pay for them: the two other fighters of the open world, and what the ronin does between fights. */
+export const ON_CALL: readonly AssetName[] = ['vophu', 'transu', 'bearing'];
 
 const LATE_KINDS: ReadonlySet<EnemyKind> = new Set<EnemyKind>(['kasa', 'brute', 'toad', 'spider', 'mada', 'gate', 'warden', 'dragon', 'giant', 'fox']);
 

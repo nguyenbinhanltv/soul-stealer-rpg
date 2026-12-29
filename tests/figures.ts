@@ -31,6 +31,12 @@ export async function rigOf(asset: Fighter): Promise<Rig> {
   return { model, clips, part: (name) => model.getObjectByName(name)! };
 }
 
+/** And with everything he has learned: the ronin's last clips come in a file of their own. */
+export async function learnedRigOf(asset: Fighter): Promise<Rig> {
+  const rig = await rigOf(asset);
+  return asset === 'ronin' ? { ...rig, clips: [...rig.clips, ...(await load('bearing')).animations] } : rig;
+}
+
 /** All that the open world asks for to draw them. */
 export async function assetsOf(...names: readonly AssetName[]): Promise<AssetLibrary & { has(asset: AssetName): boolean }> {
   const loaded = new Map(await Promise.all(names.map(async (name) => [name, await load(name)] as const)));
