@@ -44,11 +44,27 @@ Mọi thứ nằm sau cờ `classes` trong `WORLD_FEATURES`, và cờ này cần
 - **Giao đấu có vài số riêng,** nằm ở `terms` trong `bouts.ts`: lướt 11 khung, bất tử 15 khung, hồi 3 giây, nút phi kiếm hồi 4 giây, thu đòn 19 khung. Đổi các số tương ứng trong `moves.ts` không làm đổi giao đấu. Hàm `warning` giữ luật báo trước ít nhất 40 khung cho mọi đòn gây sát thương.
 - **Khác với plan:** hiện lướt cắt được mọi chiêu ngay từ khung đầu, còn plan đề xuất từ khung 18 hoặc 24. Phi kiếm của Thế Giới Mở vẫn hồi 3,5 giây.
 
+### Ngã và choáng nặng
+
+Cờ `falls` trong `WORLD_FEATURES` bật phần này, mặc định tắt. Khi tắt, mọi đòn chỉ gây trúng đòn như trước. Mọi số nằm ở cuối `moves.ts` (`downs`, `posture`, `steadied`, `heavies`), cách xử lý ở [`downs.ts`](../../src/world/downs.ts), dùng chung cho Thế Giới Mở và Võ Đài. Tháp không có luật này.
+
+| | Do đâu | Kéo dài | Khi nào bất tử | Lướt ra được từ |
+| --- | --- | --- | --- | --- |
+| **Ngã** | Chấn địa của Thạch Vệ ngoài đồng, cú nện của tướng giữ phụ bản. Sau này thêm Địa Chấn, đại kiếm của Vạn Kiếm, vòng phóng của Kiếm Luân (`fells`) | 32 khung ngã, rồi 40 khung đứng dậy | Từ khung 18 của ngã tới khi đứng hẳn | Khung 24 của đứng dậy. Khi đó chỉ còn bất tử của cú lướt |
+| **Choáng nặng** | Quét rộng của Thạch Vệ ngoài đồng, cú quét của Quỷ Môn, hoặc đòn vừa làm Tư thế về 0 | 36 khung | Như sau mọi đòn trúng | Hết choáng |
+
+- **Đang ngã hay choáng thì không đi, không đánh, không đỡ được.** Bấm sớm vẫn được nhớ như thường.
+- **Đứng dậy rồi thì miễn cả hai** trong 3 giây, ở Võ Đài là 6 giây. Đòn vẫn gây sát thương và trúng đòn nhẹ. `tests/world/downs.test.ts` cho đối thủ ra đòn ở mọi nhịp để thử giữ một người dưới đất.
+- **Còn Tư thế thì không ngã** khi đang vung nhát ba hoặc đang Song Kình, giống luật với mọi đòn khác.
+- **Trận chưa khép** (trước khung 24 của Bày Trận) thì mất, trả lại nửa hồi chiêu. Kiếm đã rời tay vẫn bay.
+- **Trong Võ Đài** cờ này cũng mở Tư thế: mỗi đòn trúng trừ bằng sát thương, hồi lại như ngoài đồng. Chưa chiêu nào đang mở làm ngã người, nên hiện chỉ có choáng vì vỡ Tư thế. Trận đấu bật luật khi mọi người trong trận đều có cờ.
+- **Trang tự đoán trước** đọc cùng bảng: khi máy chủ báo ngã, trang bỏ mọi dáng đang đoán và chỉ cho lướt đúng khung.
+
 ### Thêm một chiêu
 
 | Bước | Nơi sửa | Việc |
 | ---: | --- | --- |
-| 1 | `src/world/moves.ts` | Thêm một mục dưới lớp đó. Tên mục là tên dáng gửi qua mạng. Ghi `phases(lấy đà, hiệu lực, thu đòn)`, `cancelFrom`, `buffer`, `cooldown`, `clip`, `marks`. Chỉ dùng một đoạn của clip thì ghi `part` (từ khung nào, tới khung nào, trong bao nhiêu khung), chân không tham gia thì ghi `aloft`. Giữ `planned: true` cho tới bước 7 |
+| 1 | `src/world/moves.ts` | Thêm một mục dưới lớp đó. Tên mục là tên dáng gửi qua mạng. Ghi `phases(lấy đà, hiệu lực, thu đòn)`, `cancelFrom`, `buffer`, `cooldown`, `clip`, `marks`. Chỉ dùng một đoạn của clip thì ghi `part` (từ khung nào, tới khung nào, trong bao nhiêu khung), chân không tham gia thì ghi `aloft`. Làm ngã người thì ghi `fells`. Bị ngắt mà từ một khung khác `startup` đã chắc có tác dụng thì ghi `sure`. Giữ `planned: true` cho tới bước 7 |
 | 2 | `scripts/<model>/clips.mjs`, `scripts/assets/contract.json` | Dựng clip và ghi độ dài. Mọi mốc phải nằm trong clip |
 | 3 | `src/world/zone.ts`, `server/world/spar.ts` | Viết luật, số đọc từ bảng. `cancelFrom` lớn hơn 0 cần thêm luật chặn lướt, vì hiện chưa chiêu nào chặn |
 | 4 | `src/world/protocol.ts`, `src/world/wire.ts` | Chiêu phát loại sự kiện mới thì thêm tên vào `Effect` và vào **cuối** danh sách `kinds`, tối đa 32 loại. Thiếu trong `kinds` thì trang không vẽ gì, và tiếng bị phát sai |
@@ -87,6 +103,7 @@ Cảm Khí, Dẫn Khí, Khai Khiếu, Tụ Nguyên, Ngưng Phách, Ngự Vật, 
 
 - **Nguồn:** `scripts/vophu/figure.glb` và `figure.webp`. [`scripts/vophu/build.mjs`](../../scripts/vophu/build.mjs) đặt hình lên khớp của kiếm sĩ rồi ghi `public/assets/vophu.glb`. Dựng lại bằng `node scripts/assets/build.mjs --only vophu`.
 - **Hoạt ảnh:** cả mười bảy đoạn nằm trong [`scripts/vophu/clips.mjs`](../../scripts/vophu/clips.mjs). Tám đoạn đang mở: đứng, chạy, ba cú đấm, thế đâm, thế quét và Song Kình. Chín đoạn sau cờ `clips` (`?try=clips`): vận chiêu, lướt, đỡ, hai thế gạt, trúng đòn, đi rình, gục và Thi lễ. Khi cờ tắt, chín đoạn đó lấy từ kiếm sĩ.
+- **Tám đoạn nền** nằm trong [`scripts/vophu/bearing.mjs`](../../scripts/vophu/bearing.mjs): thế chiến đấu, đi bộ, chạy nhanh, xoay hai bên sau cờ `clips`; ngã, đứng dậy, choáng nặng hiện khi máy chủ bật `falls`.
 - **Ba bộ quyền:** Quấn vải, Nhật quyền, Vũ quyền. Người chơi thấy bộ đang đeo của chính mình và của người khác.
 - **Tải:** chỉ tải khi có một Võ phu ở gần, theo danh sách `ON_CALL` trong [`src/render/late.ts`](../../src/render/late.ts). Trong lúc chờ, người đó hiện bằng hình kiếm sĩ. Sân hồ không tải model này.
 - **Thử bằng trình duyệt:** `pnpm build:world && pnpm build:world:web && node scripts/verify/world-fist.mjs`.
@@ -105,7 +122,7 @@ Cảm Khí, Dẫn Khí, Khai Khiếu, Tụ Nguyên, Ngưng Phách, Ngự Vật, 
 
 - **Nguồn:** `scripts/transu/figure.glb` và `figure.webp`. [`scripts/transu/build.mjs`](../../scripts/transu/build.mjs) dùng chung các bước với Võ phu trong [`scripts/ronin/fit.mjs`](../../scripts/ronin/fit.mjs). Dựng lại bằng `node scripts/assets/build.mjs --only transu`.
 - **Ba cây bút:** Bút trúc, Nhật bút, Vũ bút, tiện bằng mã trong [`scripts/transu/brushes.mjs`](../../scripts/transu/brushes.mjs).
-- **Hoạt ảnh:** cả mười bảy đoạn nằm trong [`scripts/transu/clips.mjs`](../../scripts/transu/clips.mjs). Tám đoạn đang mở: đứng, chạy, ba nét, thế đâm, thế quét và Bày Trận. Chín đoạn sau cờ `clips`, giống Võ phu. Khi gục, bút rời tay: [`drop.mjs`](../../scripts/transu/drop.mjs) tính đường rơi, và bút có khớp riêng tên `brush`.
+- **Hoạt ảnh:** cả mười bảy đoạn nằm trong [`scripts/transu/clips.mjs`](../../scripts/transu/clips.mjs). Tám đoạn đang mở: đứng, chạy, ba nét, thế đâm, thế quét và Bày Trận. Chín đoạn sau cờ `clips`, giống Võ phu. Khi gục, bút rời tay: [`drop.mjs`](../../scripts/transu/drop.mjs) tính đường rơi, và bút có khớp riêng tên `brush`. Tám đoạn nền, như của Võ phu, nằm trong [`scripts/transu/bearing.mjs`](../../scripts/transu/bearing.mjs).
 - **Vải:** tà trước đi theo hai đùi. Tà sau, dải giấy phía sau và đuôi tóc mới đung đưa.
 - **Tải:** chỉ tải khi có một Trận sư ở gần, như Võ phu.
 - **Thử bằng trình duyệt:** `pnpm build:world && pnpm build:world:web && node scripts/verify/world-seal.mjs`.

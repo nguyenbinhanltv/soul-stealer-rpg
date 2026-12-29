@@ -423,8 +423,7 @@ export class WorldView {
         goes: own && link.frame ? this.motion.goes(link.frame, stick) : undefined,
         preview: own && a !== v.target,
         riding: !!animals?.[1],
-        ...(this.cast.ownClips && a.kind === 'ronin' && this.mood(a, link)),
-        stick: own ? Math.hypot(stick.x, stick.z) : undefined,
+        ...(flags.clips && a.kind === 'ronin' && { ...this.mood(a, link), stick: own ? Math.hypot(stick.x, stick.z) : undefined }),
       },
     );
     // Bare feet leave dust and wind behind them. The other two leave ghosts, see WorldActor.
@@ -856,7 +855,7 @@ export class WorldView {
           this.remove(v);
           this.actors.delete(id);
         }
-    if (this.cast.ownClips) this.foes = [...link.actors.values()].filter((a) => a.hp > 0 && a.kind !== 'ronin' && a.kind !== 'dummy');
+    if (flags.clips) this.foes = [...link.actors.values()].filter((a) => a.hp > 0 && a.kind !== 'ronin' && a.kind !== 'dummy');
     for (const a of link.actors.values()) {
       if (distance(p, a) > 40) continue;
       this.call(a);

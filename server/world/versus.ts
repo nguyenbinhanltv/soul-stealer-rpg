@@ -267,6 +267,7 @@ export class Versus {
       this.world.t,
       w,
       this.world.areaPreview,
+      ids.every((id) => enabled(this.seats.get(id)!.p.hero, 'falls')),
     );
     this.fights.add(match);
     for (const id of ids) this.sit(match, id);

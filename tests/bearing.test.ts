@@ -6,12 +6,13 @@ import { TURN } from '../scripts/ronin/bearing.mjs';
 import { Bearing, CALM, ROUND, type Scene } from '../src/render/actors/bearing';
 import { BEARING } from '../src/render/actors/manners';
 import { feetOf, strideOf } from '../src/render/actors/stride';
+import { downs } from '../src/world/moves';
 import { FIGHTERS, learnedRigOf, Slides, solesOf, type Rig } from './figures';
 
 const FPS = 60;
 const DEGREES = 180 / Math.PI;
 /** Frames of each, as the plan has them (docs/plan-tong.md 5.7). */
-const FRAMES = { stance: 96, walk: 60, sprint: 30, turn_l: 20, turn_r: 20, fall: 32, get_up: 40, stagger: 36 } as const;
+const FRAMES = { stance: 96, walk: 60, sprint: 30, turn_l: 20, turn_r: 20, fall: downs.fall.total, get_up: downs.get_up.total, stagger: downs.stagger.total } as const;
 const LOOPS = ['stance', 'walk', 'sprint'];
 const JOINTS = ['head', 'hips', 'hand_L', 'hand_R', 'foot_L', 'foot_R'];
 
@@ -131,7 +132,7 @@ describe.each(FIGHTERS)('%s', (id) => {
     const hips = async (name: string, frame: number) => (await frameOf(id, name, frame))[1].y;
     const stands = await hips('idle', 0);
     expect(await hips('fall', 8)).toBeGreaterThan(0.72 * stands);
-    for (const frame of [18, 25, 32]) expect(await hips('fall', frame), 'frame ' + frame).toBeLessThan(0.56 * stands);
+    for (const frame of [downs.fall.touches, 25, downs.fall.total]) expect(await hips('fall', frame), 'frame ' + frame).toBeLessThan(0.56 * stands);
     for (const frame of [10, 16, 22]) expect(await hips('stagger', frame), 'frame ' + frame).toBeLessThan(0.75 * stands);
     expect(await hips('get_up', 36)).toBeGreaterThan(0.9 * stands);
   });

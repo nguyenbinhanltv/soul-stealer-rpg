@@ -219,6 +219,10 @@ Cổng dùng [openid-client](https://github.com/panva/openid-client/blob/main/ex
 
 Chạy `pnpm build:world && pnpm build:world:web && node scripts/verify/world-identity.mjs && node scripts/verify/world-account.mjs` trên máy có Docker, hoặc đặt `HK_POSTGRES` trỏ tới một PostgreSQL đang chạy. Bài đầu chạy được cả với `HK_FEATURES=all,account`. Bài thử dùng DB riêng, máy cấp danh tính giả lập, khóa tạm và cả hai địa chỉ 127.0.0.1. Không cấu hình `WORLD_OIDC_LOOPBACK_TEST` cho môi trường phục vụ. Kiểm chứng lại với nhà cung cấp thật trước khi mở cho người chơi.
 
+### Ngã và choáng nặng
+
+Tên `falls` trong `WORLD_FEATURES` cho đòn nặng của trùm làm người chơi ngã hoặc choáng, theo [luật ở trang các lớp](classes.md#ngã-và-choáng-nặng). Giá trị `all` có gồm tên này. **Tắt** thì bỏ tên khỏi danh sách rồi khởi động lại, không có gì phải chuyển đổi trong CSDL.
+
 <a id="tai-khoan"></a>
 ### Tài khoản không cần kiếm sĩ
 

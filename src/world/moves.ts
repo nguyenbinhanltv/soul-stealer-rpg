@@ -62,6 +62,11 @@ export type Move = {
   holds?: readonly [least: number, most: number];
   /** After how many of them it ends by itself, if that can be before the most. */
   lasts?: number;
+  /** Nothing takes its effect from him from this frame on, `startup` if it is not given. Broken off before, it has none, and half
+   * its cooldown comes back. */
+  sure?: number;
+  /** Which of its blows throw somebody down: all of them, the last one, or the one he lets go of it with. */
+  fells?: 'all' | 'last' | 'close';
   /**
    * Settled on paper and not in the game yet. `combos`, `second` and `moveOf` never hand one out. Its frames are those of
    * docs/plan-tong.md, 5.2 to 5.6. Its buffer, and the rate of a sound the plan only calls low or light, are proposals.
@@ -167,6 +172,7 @@ const sword = {
     buffer: patient,
     cooldown: 330,
     clip: 'thrust',
+    sure: 8,
     marks: {
       hits: [10, 15],
       trail: [8, 15],
@@ -176,7 +182,8 @@ const sword = {
     },
     planned: true,
   },
-  /** Kiếm Luân. He goes on walking and cutting. One hand opens it on frames 0 to 6 of the clip and lets go on the rest. */
+  /** Kiếm Luân. He goes on walking and cutting. One hand opens it on frames 0 to 6 of the clip and lets go on the rest. A light
+   * blow does not break it. When he falls or staggers it is gone, and nothing is thrown. */
   wheel: {
     button: 'r',
     ...phases(0, frames(WHEEL.longest), 0),
@@ -188,11 +195,13 @@ const sword = {
     clip: 'cast',
     part: { from: 0, to: 6, takes: 23 },
     close: { from: 6, to: 27, takes: 21 },
+    fells: 'close',
     aloft: true,
     marks: { hits: [0], trail: [0, 23], sound: [{ at: 0, name: 'wheel' }] },
     planned: true,
   },
-  /** Vạn Kiếm Quy Tông, when his intent is full: eight beats of rain, then all of them as one. */
+  /** Vạn Kiếm Quy Tông, when his intent is full: eight beats of rain, then all of them as one, which throws down whoever is
+   * under it. */
   myriad: {
     button: 'r',
     ...phases(frames(MYRIAD.falls), 0, 36),
@@ -201,6 +210,8 @@ const sword = {
     cooldown: 0,
     needs: 'intent',
     clip: 'myriad',
+    sure: 45,
+    fells: 'last',
     marks: {
       hits: [...Array(MYRIAD.rain.beats).keys()].map((i) => frames(MYRIAD.rain.from + i * MYRIAD.rain.every)).concat(frames(MYRIAD.falls)),
       sparks: [frames(MYRIAD.falls)],
@@ -222,6 +233,7 @@ const sword = {
     cooldown: 0,
     needs: 'opening',
     clip: 'issen',
+    sure: 4,
     marks: {
       hits: [frames(ISSEN.lands)],
       trail: [frames(ISSEN.draw), frames(ISSEN.draw + ISSEN.pass)],
@@ -251,7 +263,8 @@ const fist = {
     },
   },
   /** Hộ Thể. He may walk behind it, let go at any time with a second press, and lets go by himself after three blows. Each of
-   * them adds 42 frames to the 120 it lasts alone. In a match it always lasts 90. Sound still to be made: a breath at 0. */
+   * them adds 42 frames to the 120 it lasts alone. In a match it always lasts 90. When he falls or staggers it is gone, with all
+   * it has taken. Sound still to be made: a breath at 0. */
   ward: {
     button: 'e',
     ...phases(8, 0, 16),
@@ -277,8 +290,8 @@ const fist = {
     marks: { hits: [8], sparks: [8], sound: [{ at: 8, name: 'stomp', rate: 0.85 }], shake: { ...jolt, at: 8, push: 0.1 } },
     planned: true,
   },
-  /** Địa Chấn. The ground answers once more when he is long gone, after four beats of a far drum that come closer and
-   * closer. Sound still to be made: a low pull inwards from 0 to 8. */
+  /** Địa Chấn. The ground answers once more when he is long gone, or lies there himself, after four beats of a far drum that
+   * come closer and closer. Sound still to be made: a low pull inwards from 0 to 8. */
   quake: {
     button: 'r',
     ...phases(24, 4, 26),
@@ -286,6 +299,7 @@ const fist = {
     buffer: patient,
     cooldown: 0,
     needs: 'blows',
+    fells: 'all',
     echo: 90,
     after: [
       ...[56, 82, 100, 109].map((at): Heard => ({ at, name: 'taiko', rate: 0.8 })),
@@ -403,3 +417,39 @@ export function moveOf({ calling = 'sword', anim }: Pick<Pose, 'calling' | 'anim
 export const notice = 40;
 /** Frames from the press to the first blow in a match. A move that does no harm needs no warning. */
 export const warning = ({ startup, marks }: Move) => (marks.hits.length ? Math.max(notice, startup) : 0);
+
+/** What a heavy blow does besides hurting: it throws somebody down, or shakes him so that he can hardly stand. */
+export type Heavy = 'fall' | 'stagger';
+/**
+ * How long somebody is down, by the pose that is sent for it, alike for all callings and only where 'falls' is on. He neither
+ * walks nor does anything else meanwhile, but from frame `out` on a dash gets him away. The clips are as long as this.
+ */
+export const downs = {
+  /** He loses his balance, and lies there from `touches` on. Then he gets up by himself. */
+  fall: { total: 32, touches: 18 },
+  /** Nothing hurts him from the frame in which he touches the ground to the last one of this, unless he dashes out of it: then
+   * the dash protects him as any other does, and that is all. */
+  get_up: { total: 40, out: 24 },
+  stagger: { total: 36, out: 36 },
+} as const;
+export const isDown = (anim: string): anim is keyof typeof downs => anim === 'fall' || anim === 'get_up' || anim === 'stagger';
+/** Whoever has been hit for all of his posture staggers. It mends by so many points a frame, so many frames after the last blow. */
+export const posture = { rests: 75, mends: 0.5 } as const;
+/** Frames after either of them, once he stands, in which nothing throws him down or shakes him. A blow still hurts. */
+export const steadied = { open: 3 * HZ, match: 6 * HZ } as const;
+
+/**
+ * What the blows of those who lead the enemy do, by the pose in which they are seen coming. These take a whole second to come,
+ * or bring down a stone fist. All their others only hurt, and so does the fist of a brute that leads nobody.
+ */
+export const heavies: Readonly<Partial<Record<string, Heavy>>> = {
+  gate: 'stagger',
+  field_sweep: 'stagger',
+  field_quake: 'fall',
+  slam_windup: 'fall',
+};
+/** The tick from which on a dash gets him away, for the region and for the page that runs ahead of it. 0: he is not down. */
+export function outOf({ anim, until }: Pick<Pose, 'anim' | 'until'>) {
+  if (!isDown(anim)) return 0;
+  return anim === 'fall' ? until + downs.get_up.out : until - downs[anim].total + downs[anim].out;
+}

@@ -71,6 +71,8 @@ export const player = (id: string, h: Hero, pos: Point = origin) => {
     guard: -1000,
     focus: false,
     immune: 0,
+    /** Until when nothing throws him down or shakes him, after something has. */
+    steady: 0,
     still: 0,
     cool: 0,
     slashUntil: -1,
