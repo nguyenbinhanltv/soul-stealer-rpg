@@ -9,17 +9,19 @@ import { frameData } from '../../src/world/moves';
 import type { Pose } from '../../src/world/protocol';
 import { assetsOf, FIGHTERS, Slides, solesOf } from '../figures';
 
-function castOf(footwork: boolean, assets: Awaited<ReturnType<typeof assetsOf>>) {
+function castOf(footwork: boolean, assets: Awaited<ReturnType<typeof assetsOf>>, ownClips = false) {
   const cast = new WorldCast(assets, new Scene(), { flashes: 'full' } as Settings);
   cast.footwork = footwork;
+  cast.ownClips = ownClips;
   return cast;
 }
-let [now, before]: WorldCast[] = [];
+let [now, before, theirs]: WorldCast[] = [];
 beforeAll(async () => {
   vi.stubGlobal('window', new EventTarget());
   const assets = await assetsOf(...FIGHTERS);
   now = castOf(true, assets);
   before = castOf(false, assets);
+  theirs = castOf(true, assets, true);
 });
 const poseOf = (calling: Calling, more: Partial<Pose> = {}) =>
   ({ id: 'p', kind: 'ronin', calling, x: 0, z: 0, hp: 100, max: 100, face: 0, anim: 'idle', until: 0, name: '', style: '', warn: 0, radius: 0, ...more }) as Pose;
@@ -99,6 +101,19 @@ describe('feet on the ground', () => {
           }
       });
 
+  it('stay there too while somebody who stands is hit, guards and calls in a way of his own', () => {
+    for (const calling of ['fist', 'seal'] as const)
+      for (const fps of [144, 60, 30])
+        for (const [anim, ticks] of Object.entries({ hurt: 18, guard: 15, parry_1: 24, parry_2: 24, cast: 27, title: 120 })) {
+          const legs = [0.4, 1.1, 1.3].flatMap((from): Leg[] => [
+            { from, heading: 0, speed: 0, anim, ticks },
+            { from: from + ticks / 60, heading: 0, speed: 0, anim: 'idle' },
+          ]);
+          const { slides } = follow(theirs, calling, false, fps, legs.sort((a, b) => a.from - b.from), 3.6);
+          expect(Math.max(0, ...slides), `${anim} of the ${calling} at ${fps} pictures a second`).toBeLessThan(0.02);
+        }
+  });
+
   it('slide as they always did while the flag is off', () => {
     const { slides } = follow(before, 'fist', false, 60, ways['striking on the run'], 2.6);
     expect(Math.max(...slides)).toBeGreaterThan(0.1);
@@ -116,10 +131,10 @@ it('faces where he should after twenty dashes and cuts, and holds himself straig
   };
   /** How far hips and chest are turned from where he faces, over one breath: they sway a little with it. */
   const BREATH = 2.4;
-  const heldBy = (calling: Calling, all: readonly Leg[], seconds: number) => {
+  const heldBy = (cast: WorldCast, calling: Calling, all: readonly Leg[], seconds: number) => {
     const sum = { hips: 0, chest: 0 };
     let pictures = 0;
-    const { actor } = follow(now, calling, false, 60, all, seconds, ({ body }, second) => {
+    const { actor } = follow(cast, calling, false, 60, all, seconds, ({ body }, second) => {
       if (second <= seconds - BREATH + 1e-6) return;
       pictures++;
       for (const part of ['hips', 'chest'] as const) sum[part] += between(headingOf(body.model.quaternion), headingOf(body.part(part).getWorldQuaternion(new Quaternion())));
@@ -127,9 +142,9 @@ it('faces where he should after twenty dashes and cuts, and holds himself straig
     return { facing: actor.body.model.rotation.y, hips: sum.hips / pictures, chest: sum.chest / pictures };
   };
   const TWO_DEGREES = 0.035;
-  for (const calling of callings) {
-    const calm = heldBy(calling, [], 3);
-    const spent = heldBy(calling, legs, 10.5);
+  for (const [cast, calling] of [now, theirs].flatMap((cast) => callings.map((calling) => [cast, calling] as const))) {
+    const calm = heldBy(cast, calling, [], 3);
+    const spent = heldBy(cast, calling, legs, 10.5);
     expect(Math.abs(between(heading, spent.facing)), calling).toBeLessThan(0.01);
     expect(Math.abs(spent.hips - calm.hips), 'hips of the ' + calling).toBeLessThan(TWO_DEGREES);
     expect(Math.abs(spent.chest - calm.chest), 'chest of the ' + calling).toBeLessThan(TWO_DEGREES);
