@@ -1,0 +1,245 @@
+import { useState } from 'react';
+import type { Say } from '../i18n';
+import { useT } from '../i18n/useT';
+import type { Hero } from '../world/build';
+import {
+  barrier,
+  isTurn,
+  lordStage,
+  marks,
+  placeOf,
+  planOf,
+  rare,
+  stages,
+  whole,
+  type Grade,
+  type HuntView,
+} from '../world/hunts';
+import { enabled } from '../world/journey';
+import { realms } from '../world/progression';
+import type { Frame } from '../world/protocol';
+import { distance, origin } from '../world/shore';
+import { voiceOf } from '../world/voice';
+import { Button } from './parts/Button';
+import { Choice } from './parts/Choice';
+import { Confirm, useAsk } from './parts/Confirm';
+import { Mark } from './parts/Mark';
+import type { AdventureProps } from './WorldAdventure';
+
+const all: Grade[] = [0, 1, 2];
+const minutes = 12;
+export const huntOf = (f: Frame | undefined) => (f?.run?.kind === 'hunt' ? f.run : undefined);
+/** Which page belongs to the party that gathers or fights. */
+export const outingPage = (f: Frame) => ((f.run ?? f.lobby)?.kind === 'hunt' ? 'hunts' : 'runs');
+const minuteText = (s: number) => Math.floor(s / 60) + '′' + String(s % 60).padStart(2, '0');
+
+/** What the way is called on the small line under the map. */
+export const huntProgress = (t: Say, run: HuntView) =>
+  t('hunts.progress', { step: run.step + 1, all: stages, time: minuteText(run.seconds) });
+/** What there is to do now. */
+export function huntTask(t: Say, run: HuntView, up: boolean) {
+  const { turn, lord } = planOf(run.number, run.grade),
+    n = run.left;
+  if (run.phase === 'won') return t('hunts.over');
+  if (!up) return t('hunts.fallen');
+  if (run.phase === 'walk')
+    return t(run.step === lordStage ? 'hunts.walkLord' : isTurn(run.step) ? 'hunts.walkTurn' : 'hunts.walk');
+  if (run.step === lordStage) return t('hunts.strike', { lord: t(`hunts.${lord}`) });
+  if (!isTurn(run.step)) return t('hunts.foes', { n });
+  return turn === 'lamp' ? t('hunts.hold', { n }) : t(turn === 'seals' ? 'hunts.press' : 'hunts.ambushed', { n });
+}
+export const lordTip = (t: Say, run: HuntView) =>
+  run.step === lordStage ? t(`hunts.${planOf(run.number, run.grade).lord}Tip`) : null;
+
+type Props = AdventureProps & { t: Say };
+/** The turn and the lord stay unnamed until somebody stands before them. */
+function Under({ hero: h, frame, send, open, busy, t, run }: Props & { run: HuntView }) {
+  const { turn, lord } = planOf(run.number, run.grade),
+    won = run.phase === 'won';
+  const [asked, ask, sent] = useAsk(frame, () => run.step, busy);
+  const name = (stage: number) =>
+    stage === lordStage
+      ? t(run.step === stage ? `hunts.${lord}` : 'hunts.lord')
+      : isTurn(stage)
+        ? t(run.step > stage || (run.step === stage && run.phase !== 'walk') ? `hunts.${turn}` : 'hunts.surprise')
+        : t('hunts.camp', { n: placeOf(stage) + 1 });
+  return (
+    <>
+      <p className="settings__label">{t('hunts.number', { id: String(run.number), grade: t(`hunts.grade${run.grade}`) })}</p>
+      {Array.from({ length: stages }, (_, stage) => {
+        const done = won || stage < run.step;
+        return (
+          <p key={stage}>
+            <Mark of={done ? 'done' : stage === run.step ? 'full' : 'hollow'} says={done ? t('hunts.cleared') : undefined} />{' '}
+            {name(stage)}
+          </p>
+        );
+      })}
+      <p>{t(`hunts.rule${run.grade}`)}</p>
+      {asked ? (
+        <Confirm
+          label={t('hunts.leave')}
+          cancel={t('hunts.goOn')}
+          busy={busy}
+          onConfirm={() => {
+            sent();
+            send('run:leave');
+          }}
+          onCancel={() => ask('')}
+        >
+          <p>{t('hunts.leaveAsk', { n: run.step, all: stages })}</p>
+        </Confirm>
+      ) : (
+        <Button disabled={busy} onClick={() => ask('leave')}>
+          {t('hunts.leave')}
+        </Button>
+      )}
+      {h.journey!.friends && run.alive > 1 && <Button onClick={() => open('community')}>{t('hunts.report')}</Button>}
+    </>
+  );
+}
+function Gathering({ frame, send, busy, t, grade }: Props & { grade: Grade }) {
+  const q = frame.lobby!,
+    waited = q.waited ?? 0;
+  return (
+    <>
+      <p className="settings__label">{t(`hunts.grade${grade}`)}</p>
+      <p>
+        {q.waited === undefined
+          ? t(q.search ? 'hunts.joining' : 'hunts.voting', { n: q.left })
+          : t('hunts.searching', {
+              time:
+                waited < 60
+                  ? t('hunts.seconds', { n: waited })
+                  : t('hunts.minutes', { m: Math.floor(waited / 60), s: waited % 60 }),
+            })}
+      </p>
+      {q.waited !== undefined && <p>{t('hunts.stay')}</p>}
+      {q.names.map((name, i) => (
+        <p key={i}>
+          <Mark of={q.ready[i] ? 'full' : 'hollow'} says={t(q.ready[i] ? 'hunts.ready' : 'hunts.notReady')} />{' '}
+          {[name, i === 0 && t('hunts.leader'), q.mine === i && t('hunts.you')].filter(Boolean).join(' · ')}
+        </p>
+      ))}
+      <p>{t(`hunts.rule${grade}`)}</p>
+      <p>{t('hunts.pay', whole(grade))}</p>
+      {q.search
+        ? q.mine === 0 && (
+            <Button primary disabled={busy} onClick={() => send('run:seal')}>
+              {t('hunts.seal')}
+            </Button>
+          )
+        : !q.ready[q.mine] && (
+            <Button primary disabled={busy} onClick={() => send('run:ready')}>
+              {t('hunts.ready')}
+            </Button>
+          )}
+      <Button disabled={busy} onClick={() => send('run:leave')}>
+        {t('hunts.quit')}
+      </Button>
+    </>
+  );
+}
+/** Why the door is closed, and what opens it. */
+function Shut({ hero: h, open, t, why }: Props & { why: NonNullable<ReturnType<typeof barrier>> }) {
+  return (
+    <>
+      <p className="world-unmet">{t('hunts.closed', { realm: voiceOf(h)(realms[why.rank][0]) })}</p>
+      {why.lack > 0 && <p>{t('hunts.needXp', { xp: why.lack })}</p>}
+      {why.door && <p>{t('hunts.needDoor', { door: voiceOf(h)(t(`hunts.${why.door.id}`)) })}</p>}
+      <Button onClick={() => open('realm')}>{t('hunts.seeRealm')}</Button>
+    </>
+  );
+}
+function Doors({ frame: f, self, track, send, busy, t }: Props) {
+  const locked = busy || f.combat;
+  if (f.area !== 'shore' || distance(self, origin) >= 18)
+    return (
+      <>
+        <p className="world-unmet">{t('hunts.gather')}</p>
+        <Button onClick={() => track(f.area === 'shore' ? 'dock' : 'ferry')}>{t('hunts.pin')}</Button>
+      </>
+    );
+  return (
+    <>
+      {f.combat && <p className="world-unmet">{t('hunts.fighting')}</p>}
+      <Button primary disabled={locked} onClick={() => send('solo')}>
+        {t('hunts.solo')}
+      </Button>
+      <div className="world-row">
+        <Button disabled={locked} onClick={() => send('party')}>
+          {t('hunts.party')}
+        </Button>
+        <Button disabled={locked} onClick={() => send('seek')}>
+          {t('hunts.seek')}
+        </Button>
+      </div>
+    </>
+  );
+}
+/** The highest grade that is open, unless the last hunt was one below it. */
+const usual = (h: Hero): Grade => {
+  const last = h.journey!.hunts!.last?.grade;
+  return last !== undefined && !barrier(h, last) ? last : all.findLast((g) => !barrier(h, g))!;
+};
+export function WorldHunts(props: AdventureProps) {
+  const t = useT('world');
+  const { hero: h, frame: f } = props;
+  const [picked, pick] = useState(() => usual(h));
+  const run = huntOf(f),
+    book = h.journey!.hunts!;
+  if (run) return <Under {...props} t={t} run={run} />;
+  if (f.lobby?.kind === 'hunt') return <Gathering {...props} t={t} grade={f.lobby.grade} />;
+  if (f.run || f.lobby) return <Elsewhere say={t('hunts.inDungeon')} t={t} open={() => props.open('runs')} />;
+  const why = barrier(h, picked),
+    { last } = book;
+  return (
+    <>
+      <Choice<string>
+        label={t('hunts.grade')}
+        className="choice--words"
+        options={all.map((g) => ({ value: String(g), name: t(`hunts.grade${g}`), content: t(`hunts.grade${g}`) }))}
+        value={String(picked)}
+        onChange={(g) => pick(Number(g) as Grade)}
+      />
+      <p>{t('hunts.about', { minutes })}</p>
+      <p>{t('hunts.road')}</p>
+      <p>{t(`hunts.rule${picked}`)}</p>
+      <p>{t('hunts.pay', whole(picked))}</p>
+      {why ? (
+        <Shut {...props} t={t} why={why} />
+      ) : (
+        <Doors {...props} t={t} send={(how) => props.send('run:hunt:' + picked + ':' + how)} />
+      )}
+      {enabled(h, 'gear') && (
+        <>
+          <p>{t('hunts.chest')}</p>
+          <p>{t('hunts.marks', { n: marks[picked], blank: rare.blank!, plate: rare.inscription! })}</p>
+          <p>
+            {t('hunts.marksLeft', {
+              have: book.marks,
+              blank: rare.blank! - (book.marks % rare.blank!),
+              plate: rare.inscription! - (book.marks % rare.inscription!),
+            })}
+          </p>
+        </>
+      )}
+      {last && (
+        <p>
+          {last.cleared < stages
+            ? t('hunts.last', { grade: t(`hunts.grade${last.grade}`), cleared: last.cleared, all: stages })
+            : t('hunts.lastWon', { grade: t(`hunts.grade${last.grade}`), lord: t(`hunts.${planOf(last.number, last.grade).lord}`) })}
+        </p>
+      )}
+      {book.won[picked] > 0 && <p>{t('hunts.won', { n: book.won[picked] })}</p>}
+    </>
+  );
+}
+export function Elsewhere({ say, open, t }: { say: string; open: () => void; t: Say }) {
+  return (
+    <>
+      <p className="world-unmet">{say}</p>
+      <Button onClick={open}>{t('hunts.goThere')}</Button>
+    </>
+  );
+}

@@ -167,6 +167,8 @@ export class WorldGame {
     areaPreview = '',
     /** How many matches the arena holds at once. Without it there is none, and the ring at Băng Hồ is all there is. */
     readonly rooms?: { limit: number; start: OpenArena },
+    /** How many hunts one region holds at once. */
+    readonly hunts?: number,
   ) {
     if (!Number.isSafeInteger(limit) || limit <= 0) throw Error('Invalid WORLD_LIMIT');
     if (rooms && (!Number.isSafeInteger(rooms.limit) || rooms.limit <= 0)) throw Error('Invalid WORLD_ARENA_LIMIT');
@@ -211,6 +213,7 @@ export class WorldGame {
         legacy,
         ...(this.preview.includes(area) && { areaPreview: true }),
         ...(this.rooms && { arena: true }),
+        ...(this.hunts && { hunts: this.hunts }),
       },
       (event) => this.receive(area, event),
       () => {

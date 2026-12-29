@@ -3,6 +3,7 @@ import type { Area, Hero } from '../../world/build';
 import type { Frame } from '../../world/protocol';
 import { distance, lakePlaces, origin, places, type Point } from '../../world/shore';
 import type { QualitySettings } from '../contracts';
+import { Beacon } from './beacon';
 import { stylize } from '../stylized';
 import type { PondContext } from '../world/water';
 import type { GuildWorks } from '../worldWorks';
@@ -48,6 +49,7 @@ export class Shore {
   private readonly lake?: Lake;
   private readonly people: People;
   private readonly ferry: Ferry;
+  private readonly beacon: Beacon;
   private readonly view = new T.Frustum();
   private readonly lens = new T.Matrix4();
   private elapsed = 0;
@@ -89,6 +91,7 @@ export class Shore {
       };
     this.people = new People(land, area);
     this.ferry = new Ferry(land, lake ? lakePlaces.ferry : places.ferry);
+    this.beacon = new Beacon(land);
     pitch(land);
     land.copies.settle();
     context.selectReflection = (mirror) => {
@@ -120,6 +123,7 @@ export class Shore {
     this.land.update(p, camera, away);
     this.people.update(hero, frame, away);
     this.ferry.update(time);
+    this.beacon.update(frame);
     lake?.update(frame, hero);
     if (shore) {
       shore.dock.update(frame);

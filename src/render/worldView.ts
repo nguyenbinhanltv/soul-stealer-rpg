@@ -4,6 +4,7 @@ import { heritage } from '../world/heritage';
 import { enabled } from '../world/journey';
 import { underWater } from '../world/relics';
 import { ringCenter, ringRadius } from '../world/versus';
+import { lampReach } from '../world/hunts';
 import { court } from '../world/runs';
 import { WorldCompanions } from './worldCompanions';
 import { figures, WorldActor, WorldCast } from './worldActor';
@@ -491,7 +492,8 @@ export class WorldView {
   }
   receive(frame: Frame, self: Pose) {
     this.stamp = performance.now();
-    const sceneId = frame.area + (frame.run?.boss ?? frame.duel?.id ?? (frame.practice?.scene ? frame.practice.id : ''));
+    const { run } = frame;
+    const sceneId = frame.area + ((run?.kind === 'hunt' ? run.kind + run.number : run?.boss) ?? frame.duel?.id ?? (frame.practice?.scene ? frame.practice.id : ''));
     const fresh = this.lastArea !== sceneId;
     if (fresh) {
       this.motion.reset();
@@ -741,8 +743,9 @@ export class WorldView {
     // Keep a short border between seasons, so pacing across a path never restarts a transition.
     const west = p.x < (env.biome === 'summer' ? -24 : -32);
     const north = p.z < (env.biome === 'autumn' ? 24 : 16);
-    const season = frame.run
-      ? frame.run.kind === 'kiln'
+    const hall = frame.run?.kind === 'hunt' ? undefined : frame.run;
+    const season = hall
+      ? hall.kind === 'kiln'
         ? 'autumn'
         : 'winter'
       : area === 'lake'
@@ -765,7 +768,7 @@ export class WorldView {
       const focus = d.war ? court : (rival ?? ringCenter);
       this.look.x += T.MathUtils.clamp((focus.x - p.x) * 0.5, -4, 4);
       this.look.z += T.MathUtils.clamp((focus.z - p.z) * 0.5, -2, 2);
-    } else if (frame.run) {
+    } else if (hall) {
       this.look.x += Math.max(-2.2, Math.min(2.2, (court.x - p.x) * 0.37));
       this.look.z += Math.max(-3.2, Math.min(1.7, (court.z - p.z) * 0.56));
     }
@@ -779,7 +782,7 @@ export class WorldView {
     for (const k of ['pitch', 'distance', 'lift', 'fov'] as const)
       shot[k] = T.MathUtils.damp(shot[k], target[k], quiet ? 2 : 4, dt);
     if (link.staged) this.present(link);
-    const zoom = link.staged ? 1 : this.w < this.h ? 1.45 : frame.duel ? 1.23 : frame.run ? 1.14 : 1;
+    const zoom = link.staged ? 1 : this.w < this.h ? 1.45 : frame.duel ? 1.23 : hall ? 1.14 : 1;
     this.camera.position.set(
       this.eye.x,
       shot.lift + Math.sin(shot.pitch) * shot.distance * zoom,
@@ -918,14 +921,15 @@ export class WorldView {
         this.text('Đèn ' + (i + 1), x, y, color, 14, l.owner === null ? 'hollow' : 'full');
       }
     }
-    if (frame.run) this.ring(court, 12, ink + '66', 1.5);
+    const hunt = frame.run?.kind === 'hunt' ? frame.run : undefined;
+    if (frame.run && !hunt) this.ring(court, 12, ink + '66', 1.5);
     const runes = frame.run?.marks ?? frame.practice?.scene?.marks;
     if (runes) {
       for (const m of runes) {
         const color = m.done ? jade : '#f1cc88',
           [x, y] = this.project(m, 0.25);
-        this.ring(m, 1.9, color, m.done ? 1 : 2, !m.done);
-        if (this.placeLabel(x, y + 18, 90, 22)) this.text(m.label, x, y + 18, color, 14, m.done ? 'full' : 'hollow');
+        this.ring(m, hunt && !m.label ? lampReach : 1.9, color, m.done ? 1 : 2, !m.done);
+        if (m.label && this.placeLabel(x, y + 18, 90, 22)) this.text(m.label, x, y + 18, color, 14, m.done ? 'full' : 'hollow');
       }
     }
     if (frame.ward && self.calling !== 'seal') this.ring(frame.ward, 0.67, jade, 1.8);
@@ -959,7 +963,7 @@ export class WorldView {
         break;
       }
     }
-    const onTrail = frame.areaPreview && area === 'shore' && !frame.run && !frame.duel;
+    const onTrail = frame.areaPreview && (hunt || (area === 'shore' && !frame.run)) && !frame.duel;
     let captain: [number, number] | undefined;
     for (const [id, a] of link.actors) {
       const range = distance(self, a);
@@ -1036,7 +1040,7 @@ export class WorldView {
           }
         }
       }
-      for (const b of boons) {
+      for (const b of hunt ? [] : boons) {
         const d = distance(self, b);
         if (d > 17) continue;
         this.ring(b, 2, jade, 1.5);

@@ -1,31 +1,35 @@
-import { randomUUID, randomInt } from 'node:crypto';
 import { blocked } from '../../src/world/community';
-import {
-  allowed,
-  court,
-  readyPrompt,
-  isNext,
-  again,
-  ticketFor,
-  ticketHours,
-  type Dungeon,
-  type Ticket,
-  type LobbyView,
-  type Role,
-} from '../../src/world/runs';
+import { crowded, type Grade } from '../../src/world/hunts';
+import { ticketFor, type Dungeon, type Outing, type Role } from '../../src/world/runs';
 import type { Fighter } from '../../src/world/hits';
 import { HZ, neutral, type Frame } from '../../src/world/protocol';
 import { requireRule } from '../../src/world/rules';
-import { distance, origin, offset } from '../../src/world/shore';
-import { clearArt, equip, type Zone } from '../../src/world/zone';
-import { Encounter } from './encounter';
+import { distance, origin, type Point } from '../../src/world/shore';
+import { clearArt, equip, type Settlement, type Zone } from '../../src/world/zone';
+import { dungeon, hunting, type Goal } from './goals';
 import type { Interest } from './interest';
 
 type Actor = { p: Fighter; parked?: Fighter; interest: Interest; frozen: string };
+/** How somebody's time in a room is over: out of time, all fallen, gone by choice or cut off, or with everything won. */
+export type Ending = 'late' | 'fallen' | 'left' | 'won';
+/** A place of their own for the few who went through its door together. */
+export interface Room {
+  readonly kind: Outing['kind'];
+  readonly zone: Zone;
+  readonly members: readonly string[];
+  readonly deadline: number;
+  readonly won: boolean;
+  /** Where each of them comes in. */
+  door(i: number): Point;
+  view(id: string): Outing;
+  choose?(p: Fighter, choice: string): void;
+  /** What has been won on this tick and has to be written down. Asked for once a tick. */
+  settle(late: boolean): Partial<Settlement> | undefined;
+  /** The last word to somebody, if there is one. */
+  farewell(id: string, how: Ending): string;
+}
 type Queue = {
-  kind: Dungeon;
-  hard: boolean;
-  step: number;
+  goal: Goal;
   members: string[];
   ready: Set<string>;
   end: number;
@@ -38,14 +42,18 @@ type Queue = {
 };
 export class Rooms {
   private queues = new Map<string, Queue>();
-  private rooms = new Set<Encounter>();
-  private active = new Map<string, Encounter>();
+  private rooms = new Set<Room>();
+  private active = new Map<string, Room>();
   private disconnected = new Map<string, number>();
   private duty = new Map<string, Role>();
+  /** The region is short of time as it is. */
+  pressed = false;
   constructor(
     private z: Zone,
     private actors: Map<string, Actor>,
     private notify: (id: string, msg: string) => void,
+    /** How many hunts may be under way at once. */
+    private hunts: number,
   ) {}
   get busy() {
     return this.rooms.size > 0 || this.queues.size > 0;
@@ -58,15 +66,13 @@ export class Rooms {
   }
   /** Everybody else who came through the door on this ticket, also those who have left since. */
   mates(id: string) {
-    return this.active.get(id)?.ticket.members.filter((i) => i !== id);
+    return this.active.get(id)?.members.filter((i) => i !== id);
   }
   view(id: string, frame: Frame) {
     const q = this.queues.get(id);
     if (q) {
-      const view: LobbyView = {
-        kind: q.kind,
-        step: q.step,
-        hard: q.hard,
+      frame.lobby = {
+        ...q.goal.shown,
         names: q.members.map((i) => this.actors.get(i)?.p.name ?? 'Đã rời'),
         ready: q.members.map((i) => q.ready.has(i)),
         left: Math.max(0, Math.ceil((q.end - this.z.t) / HZ)),
@@ -77,12 +83,11 @@ export class Rooms {
         language: q.language,
         apart: this.apart(q, id) || undefined,
       };
-      frame.lobby = view;
     }
     const r = this.active.get(id);
     if (r) {
-      frame.run = r.view(id);
-      frame.run.role = this.duty.get(id);
+      const run = (frame.run = r.view(id));
+      if (run.kind !== 'hunt') run.role = this.duty.get(id);
       frame.dead = 0;
       frame.online = r.zone.people.size;
       frame.petHint = undefined;
@@ -105,18 +110,19 @@ export class Rooms {
       [...this.queues.values()].some(
         (x) =>
           x.search &&
-          x.kind === q.kind &&
-          x.step === q.step &&
-          x.hard === q.hard &&
+          x.goal.key === q.goal.key &&
           x.language !== q.language &&
           x.members.length < 4 &&
           this.compatible([...x.members, id]),
       )
     );
   }
-  /** Members whose own next stage this is. */
-  private owners(q: Queue, now: number) {
-    return q.members.filter((id) => isNext(this.actors.get(id)!.p.hero, q, now));
+  get hunting() {
+    return [...this.rooms].filter((r) => r.kind === 'hunt').length;
+  }
+  /** The hunts have a limit of their own, so that they never take the time of the shore. Dungeons are not counted. */
+  private full(goal: Goal) {
+    return goal.shown.kind === 'hunt' && (this.pressed || this.hunting >= this.hunts);
   }
   /** Only somebody at the dock with nothing going on may give a checkpoint up. */
   idle(id: string) {
@@ -155,43 +161,26 @@ export class Rooms {
   private vote(q: Queue) {
     q.search = false;
     q.end = this.z.t + 30 * HZ;
-    for (const id of q.members) this.notify(id, readyPrompt(q.kind));
+    for (const id of q.members) this.notify(id, q.goal.prompt);
   }
   private launch(q: Queue) {
     const members = [...q.members],
       now = Date.now();
     for (const id of members) {
       const c = this.actors.get(id);
-      requireRule(c && this.viable(id) && !allowed(c.p.hero, q.kind), 'Cả đội cần ở Bến Đèn, ngoài giao tranh');
+      requireRule(c && this.viable(id) && !q.goal.refusal(c.p.hero), 'Cả đội cần ở Bến Đèn, ngoài giao tranh');
     }
     requireRule(this.compatible(members), 'Không thể ghép nhóm này');
-    const owners = this.owners(q, now),
-      held = (id: string) => ticketFor(this.actors.get(id)!.p.hero, q.kind, now);
-    requireRule(owners.length, 'Người giữ điểm lưu đã rời');
-    const saved = held(owners[0]);
-    // A win is recorded once for each ticket and stage. Somebody who has already won here on this ticket and comes back
-    // to help would get nothing and stay at this door, so only a party that shares one ticket goes on with it.
-    const shared = owners.length === members.length && members.every((id) => held(id)?.id === saved?.id);
-    const ticket: Ticket = {
-      v: 1,
-      kind: q.kind,
-      hard: q.hard,
-      step: q.step,
-      seed: saved?.seed ?? randomInt(100000),
-      id: (shared && saved?.id) || randomUUID(),
-      members,
-      // One ticket serves the whole party, so nobody may lose hours to a companion whose own is about to run out.
-      expires: Math.max(...owners.map((id) => held(id)?.expires ?? now + ticketHours * 3600000)),
-    };
-    const guests = members.filter((id) => !owners.includes(id));
-    const room = new Encounter(ticket, this.z.t, guests, this.z.areaPreview);
+    requireRule(!this.full(q.goal), crowded);
+    const party = members.map((id) => ({ id, hero: this.actors.get(id)!.p.hero })),
+      { room, entry } = q.goal.open(party, this.z.t, this.z.areaPreview, now);
     this.rooms.add(room);
     for (const [i, id] of members.entries()) {
       const c = this.actors.get(id)!,
         p = c.p;
       this.queues.delete(id);
       this.active.set(id, room);
-      if (members.length > 1) this.duty.set(id, q.roles.get(id) ?? 'blade');
+      if (members.length > 1 && q.goal.duties) this.duty.set(id, q.roles.get(id) ?? 'blade');
       p.input = neutral();
       p.mounted = false;
       p.walk = undefined;
@@ -200,25 +189,27 @@ export class Rooms {
       clearArt(p);
       this.z.remove(id);
       c.parked = p;
-      const a = room.zone.join(id, p.hero, offset(court, (i - (members.length - 1) / 2) * 0.32, 6));
+      const a = room.zone.join(id, p.hero, room.door(i));
       c.p = a;
       a.auto = p.auto;
       a.latency = p.latency;
       a.lastInput = this.z.t;
       c.interest.clear();
     }
-    this.z.settlements.push({ grants: {}, passage: { ticket, won: false, earned: [], guests } });
+    this.z.settlements.push({ grants: {}, ...entry });
   }
   action(id: string, arg: string, party: string[]) {
     const room = this.active.get(id),
       q = this.queues.get(id);
     if (arg === 'run:leave') {
+      const word = room?.farewell(id, 'left');
+      if (word) this.notify(id, word);
       this.remove(id);
       return;
     }
     if (room) {
-      if (arg === 'run:boat' || arg === 'run:bell') room.choose(this.actors.get(id)!.p, arg.slice(4));
-      else this.notify(id, 'Đang trong phụ bản');
+      if (room.choose && (arg === 'run:boat' || arg === 'run:bell')) room.choose(this.actors.get(id)!.p, arg.slice(4));
+      else this.notify(id, room.kind === 'hunt' ? 'Đang trong ải săn' : 'Đang trong phụ bản');
       return;
     }
     if (q) {
@@ -233,26 +224,22 @@ export class Rooms {
       if (q.ready.size === q.members.length) this.launch(q);
       return;
     }
-    const m = /^run:(kiln|palace):(0|1):(solo|party|seek):(lead|blade|cover):(vi|sign)$/.exec(arg);
+    const m =
+      /^run:(kiln|palace):(0|1):(solo|party|seek):(lead|blade|cover):(vi|sign)$/.exec(arg) ??
+      /^run:(hunt):([012]):(solo|party|seek)$/.exec(arg);
     requireRule(m && this.z.area === 'shore', 'Hãy trở về Bến Đèn');
-    const kind = m[1] as Dungeon,
-      hard = m[2] === '1',
-      mode = m[3],
-      role = m[4] as Role,
-      language = m[5],
-      now = Date.now();
+    const [, what, level, mode, role = 'blade', language = ''] = m as (string | undefined)[];
     const members = mode === 'party' ? [...party] : [id];
     requireRule(
       members[0] === id && members.length <= 4 && new Set(members).size === members.length,
       'Trưởng nhóm mời cả đội',
     );
-    const saved = ticketFor(this.actors.get(id)!.p.hero, kind, now),
-      step = saved?.step ?? 0;
-    requireRule(!saved || saved.hard === hard, 'Điểm lưu ở độ khó khác');
+    const goal = what === 'hunt' ? hunting(Number(level) as Grade) : this.dungeon(id, what as Dungeon, level === '1');
+    requireRule(!this.full(goal), crowded);
     for (const who of members) {
       const c = this.actors.get(who);
       requireRule(c && this.viable(who) && !this.occupied(who), 'Tập hợp tại Bến Đèn, ngoài giao tranh');
-      const need = allowed(c.p.hero, kind);
+      const need = goal.refusal(c.p.hero);
       requireRule(!need, c.p.name + ' · ' + need);
     }
     requireRule(this.compatible(members), 'Không thể ghép nhóm này');
@@ -261,21 +248,17 @@ export class Rooms {
       ? [...this.queues.values()].filter(
           (x) =>
             x.search &&
-            x.kind === kind &&
-            x.step === step &&
-            x.hard === hard &&
+            x.goal.key === goal.key &&
             x.language === language &&
             x.members.length < 4 &&
             this.compatible([...x.members, id]),
         )
       : [];
     // A group that still misses this role comes first. Nobody is turned away over a role.
-    let group = open.find((x) => ![...x.roles.values()].includes(role)) ?? open[0];
+    let group = open.find((x) => ![...x.roles.values()].includes(role as Role)) ?? open[0];
     if (!group)
       group = {
-        kind,
-        hard,
-        step,
+        goal,
         members: [],
         ready: new Set(),
         end: this.z.t + 30 * HZ,
@@ -286,14 +269,20 @@ export class Rooms {
         since: new Map(),
       };
     group.members.push(...members);
-    group.roles.set(id, role);
+    group.roles.set(id, role as Role);
     for (const who of members) {
       this.queues.set(who, group);
       group.since.set(who, this.z.t);
-      if (who !== id) this.notify(who, readyPrompt(kind));
+      if (who !== id) this.notify(who, goal.prompt);
     }
     if (search && group.members.length === 4) this.vote(group);
     if (mode === 'solo') this.launch(group);
+  }
+  /** The next stage of somebody in a dungeon, at the difficulty its checkpoint was won on. */
+  private dungeon(id: string, kind: Dungeon, hard: boolean) {
+    const saved = ticketFor(this.actors.get(id)!.p.hero, kind, Date.now());
+    requireRule(!saved || saved.hard === hard, 'Điểm lưu ở độ khó khác');
+    return dungeon(kind, saved?.step ?? 0, hard);
   }
   remove(id: string) {
     this.dequeue(id);
@@ -332,7 +321,7 @@ export class Rooms {
           this.notify(id, 'Đã rời hàng chờ · Không thể ghép nhóm này');
         }
       // Helpers alone have nowhere to go on from.
-      if (!this.owners(q, Date.now()).length)
+      if (!q.members.some((id) => q.goal.owns(this.actors.get(id)!.p.hero, Date.now())))
         for (const id of [...q.members]) {
           this.dequeue(id);
           this.notify(id, 'Người giữ điểm lưu đã rời · Đã giải tán nhóm chờ');
@@ -371,25 +360,14 @@ export class Rooms {
       z.step();
       for (const id of z.urgent) this.z.urgent.add(id);
       // The checkpoint was valid at the door. From here on only the room's own clock counts.
-      const expire = t >= r.deadline;
-      const wipe = [...z.people.values()].every((p) => p.hp <= 0);
-      if (!r.won && !expire && !wipe) continue;
-      const earned = r.earned();
-      if (r.won && !expire && earned.length)
-        this.z.settlements.push({
-          grants: {},
-          passage: {
-            ticket: { ...r.ticket, expires: Date.now() + ticketHours * 3600000 },
-            won: true,
-            earned,
-            guests: r.guests,
-            ending: r.ending,
-            proof: r.proof(),
-          },
-        });
+      const late = t >= r.deadline,
+        fallen = [...z.people.values()].every((p) => p.hp <= 0),
+        due = r.settle(late);
+      if (due) this.z.settlements.push({ grants: {}, ...due });
+      if (!r.won && !late && !fallen) continue;
       for (const id of [...z.people.keys()]) {
-        if (!r.won || expire || !earned.includes(id))
-          this.notify(id, (expire ? 'Hết giờ' : wipe ? 'Cả đội đã gục' : 'Chưa đủ công') + ' · ' + again(r.ticket, r.guests.includes(id)));
+        const word = r.farewell(id, late ? 'late' : fallen ? 'fallen' : 'won');
+        if (word) this.notify(id, word);
         this.remove(id);
       }
     }

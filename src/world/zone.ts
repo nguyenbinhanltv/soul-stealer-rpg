@@ -128,6 +128,7 @@ export type Settlement = {
   match?: import('./versus').Match;
   passage?: import('./runs').Passage;
   hunt?: import('./expedition').HuntEvent;
+  trail?: import('./hunts').HuntPart;
   field?: FieldEvent[];
   grants: Grants;
   gate?: GateState;
@@ -205,7 +206,7 @@ export interface Challenge {
   strike(m: Mob): void;
   hurt?(id: string): void;
   damage(m: Mob, hits: Hit[]): number;
-  view(): import('./runs').RunView;
+  view(): import('./runs').Outing;
 }
 export class Zone {
   readonly reactions = new Reactions();

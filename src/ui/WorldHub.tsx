@@ -207,7 +207,8 @@ const Paths = memo(function Paths({
 
 type Group = { frame: Frame; self: Pose; actors: Pose[]; team?: Team; ping?: Signal };
 export function Compass({ frame: f, self, actors, team, ping, dest }: Group & { dest?: Point | null }) {
-  const away = f.run || f.duel || f.practice;
+  // A hunt goes over the same ground as the shore and the lake.
+  const away = (f.run && f.run.kind !== 'hunt') || f.duel || f.practice;
   const pin = !away && dest && distance(self, dest) > 2 ? bearing(self, dest) : null;
   const call = !away && ping?.area === f.area ? bearing(self, ping) : null;
   return (
