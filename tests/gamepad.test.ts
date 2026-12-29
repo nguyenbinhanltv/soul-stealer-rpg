@@ -238,10 +238,7 @@ describe('a page that is laid out for a gamepad', () => {
     const send = (type: string, more: object, to: EventTarget = page) => to.dispatchEvent(Object.assign(new Event(type), more));
     const finger = { pointerType: 'touch' };
     /** A finger comes down on `what`, as the window hears of it. The end of it is sent to `what` alone. */
-    const touch = (what: EventTarget) => {
-      send('pointerdown', finger);
-      page.dispatchEvent(Object.defineProperty(new Event('touchstart'), 'target', { value: what }));
-    };
+    const touch = (what: EventTarget) => page.dispatchEvent(Object.defineProperty(Object.assign(new Event('pointerdown'), finger), 'target', { value: what }));
     move(true);
     move(false);
     expect(told).toEqual(['xbox']);

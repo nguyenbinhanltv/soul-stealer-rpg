@@ -1,8 +1,9 @@
 /** The open world for whoever plays it another way: with keys of his own, with a gamepad, with less motion. And what
- * may stand in front of the warning of Thạch Vệ. HK_PARTS picks some of `keys`, `pad`,
+ * may stand in front of the warning of Thạch Vệ. HK_PARTS picks some of `keys`, `pad`, `glass`,
  * `groups`, `calm` and `warning`. */
 import assert from 'node:assert/strict';
 import { setTimeout as wait } from 'node:timers/promises';
+import { orphaned } from './finger.mjs';
 import { approved, launch, watched } from './world-browser.mjs';
 import { until } from './world-fixture.mjs';
 import { read } from './world-bots.mjs';
@@ -412,6 +413,23 @@ const parts = {
     await press(east);
     await gone(panel);
     console.log('The six groups keep their places, and the gamepad walks them and finds the last page again');
+  },
+
+  /** A phone in a gamepad: the button of the map answers at once and goes with the others while the thumb is still on it. */
+  async glass() {
+    const guest = await create('Khải Kính', { x: places.dummy.x, z: places.dummy.z + 1.5 });
+    const p = await enter(guest, { touch: true, width: 844, height: 390, prepare: gamepad });
+    const { page, panel } = p;
+    await page.evaluate(() => document.fullscreenElement && document.exitFullscreen());
+    const lean = (x) => page.evaluate((x) => void (window.pad.axes[2] = x), x);
+    const back = await orphaned(page, '.touch__buttons .thumb--formation', () => titled(p, 'Bến Đèn'), lean);
+    assert(back, 'The page is not laid out for the gamepad again');
+    await page.evaluate(() => Object.assign(window.pad.buttons[1], { pressed: true, value: 1 }));
+    await gone(panel);
+    await page.evaluate(() => Object.assign(window.pad.buttons[1], { pressed: false, value: 0 }));
+    assert.equal(await page.locator('.touch').count(), 0, 'The controls for the thumbs lie over the picture');
+    await p.shot('access-glass-844');
+    console.log('Whoever leaves the glass for the gamepad gets its layout, also when the button under his thumb has gone');
   },
 
   /** Whoever asked for less motion: words and pages fade in where they stand. */

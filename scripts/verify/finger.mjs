@@ -44,3 +44,28 @@ export async function pressed(page, within, lean, most = 12) {
   await cdp.detach();
   return { count, changed, moved };
 }
+
+/**
+ * Puts a finger on `what`, which `go` takes off the page, and lifts it only then. Whether the page is laid out for the
+ * gamepad again once he plays on with that: nobody but the control that is gone hears of the finger that went.
+ */
+export async function orphaned(page, what, go, lean) {
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+  const control = await page.locator(what).first().elementHandle();
+  const at = await control.boundingBox();
+  await touch('touchStart', [{ x: at.x + at.width / 2, y: at.y + at.height / 2, id: 1 }]);
+  await go();
+  await page.waitForFunction((e) => !e.isConnected, control);
+  await touch('touchEnd', []);
+  await cdp.detach();
+  // Longer than the page waits after a finger.
+  await page.waitForTimeout(600);
+  await lean(1);
+  const back = await page
+    .locator('.ui[data-pad]')
+    .waitFor({ state: 'attached', timeout: 4000 })
+    .then(() => true, () => false);
+  await lean(0);
+  return back;
+}

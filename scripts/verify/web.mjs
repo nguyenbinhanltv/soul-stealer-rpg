@@ -21,7 +21,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { chromium } from 'playwright';
 import { preview } from 'vite';
-import { pressed } from './finger.mjs';
+import { orphaned, pressed } from './finger.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const { values } = parseArgs({
@@ -1470,6 +1470,13 @@ async function playGamepad(game) {
       found[name] = await pressed(page, '.menu:not([inert])', lean);
       await shoot(`gamepad-finger-${name}-${phone[0]}`);
     }
+    // His thumb is on the stick when the pause takes it away.
+    await page.evaluate(() => (window.__HON_KIEM__.app.toTitle(), window.__HON_KIEM__.app.start()));
+    await page.locator('.touch .stick').waitFor();
+    await page.waitForTimeout(600);
+    const back = await orphaned(page, '.touch .stick', () => page.evaluate(() => window.__HON_KIEM__.app.pause()), lean);
+    await shoot(`gamepad-finger-gone-${phone[0]}`);
+    check(`the gamepad gets its layout back when the control under a finger has gone at ${phone.join('x')}`, back);
     await page.close();
     const all = Object.values(found);
     check(`nothing moves under a finger that takes over from the gamepad at ${phone.join('x')}`, all.every(({ count, moved }) => count > 2 && !moved.length) && found.title.changed > 0, JSON.stringify(found));

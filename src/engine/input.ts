@@ -195,6 +195,9 @@ export class InputController {
       'pointerdown',
       (event) => {
         this.fingers = event.pointerType === 'touch';
+        // What a finger came down on hears of its end, also when it has left the page meanwhile, as the stick does when he
+        // falls. Nothing else does then, and as a pointer it may be gone long before, because the browser scrolls with it.
+        if (this.fingers) for (const type of ['touchend', 'touchcancel'] as const) event.target?.addEventListener(type, this.lifted);
         clearTimeout(this.released);
         this.pressing = true;
         this.turnTo(null);
@@ -202,9 +205,6 @@ export class InputController {
       options,
     );
     for (const type of ['pointerup', 'pointercancel'] as const) window.addEventListener(type, (event) => event.pointerType !== 'touch' && this.letGo(), options);
-    // A finger that scrolls is no pointer any more long before it is lifted. What it came down on hears of that even when it
-    // has left the page meanwhile, as the stick does when he falls, and then nothing else does.
-    window.addEventListener('touchstart', ({ target }) => ['touchend', 'touchcancel'].forEach((type) => target?.addEventListener(type, this.lifted)), options);
     // With one mouse button down, a second one is reported as a move, so every event is compared with the last.
     const press = (event: PointerEvent) => {
       if (!this.enabled || event.pointerType === 'touch') return;
