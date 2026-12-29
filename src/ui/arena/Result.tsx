@@ -13,11 +13,14 @@ import { Menu } from '../screens/Menu';
 import type { Notice } from '../hub/Frame';
 import { clock, count, sideOf } from '../WorldBout';
 import { beside, useDevice } from '../WorldRivals';
+import { RankChange, rankedOrder, verdictOn } from './Ranked';
 import { useRematch } from './rematch';
 
 /** What kind of match it was. Whose shadow it was is only said if that one has lent the name. */
-const kind = (t: Say, { shade, even }: Outcome, name: string) =>
-  shade && name ? t('arena.kindShadeOf', { name }) : t(shade ? 'arena.kindShade' : even ? 'arena.kindEven' : 'glossary.arena');
+const kind = (t: Say, { shade, even, ranked }: Outcome, name: string) =>
+  shade && name
+    ? t('arena.kindShadeOf', { name })
+    : t(shade ? 'arena.kindShade' : even ? 'arena.kindEven' : ranked ? 'ranked.kindOf' : 'glossary.arena');
 /** What the server says about the match has all been said already, except that the first one a day with somebody earns a medal. */
 function recorded({ journey }: Hero, { id }: Outcome) {
   const { last, pairs } = journey!.record!,
@@ -223,7 +226,9 @@ export function Result({ last, me, hero, counted, view, touch, open, busy, level
     wins = { mine: last.score[side], theirs: last.score[1 - side] },
     about = { last, side, name };
   const { summary, medal } = recorded(hero, last),
-    said = summary && notice?.text.startsWith(summary) ? undefined : notice;
+    ash = verdictOn(hero, last)?.ash,
+    told = [summary, ash && t('receipts.arena', { ash })],
+    said = told.some((text) => text && notice?.text.startsWith(text)) ? undefined : notice;
   const [rematch, blade, press] = useRematch({ last, me, hero, view, device, level, send });
   useLayoutEffect(() => {
     if (open) ref.current?.focus({ preventScroll: true });
@@ -251,7 +256,7 @@ export function Result({ last, me, hero, counted, view, touch, open, busy, level
     ? t(last.winner === side ? 'arena.victory' : 'arena.defeat')
     : t(last.winner === null ? 'arena.drawn' : last.winner === side ? 'arena.won' : 'arena.lost', wins);
   const search = () => {
-    send(`vs:open:${blade}${last.even ? ':even' : ''}${device}`);
+    send(last.ranked ? rankedOrder(blade, device) : `vs:open:${blade}${last.even ? ':even' : ''}${device}`);
     close();
   };
   const enter = (e: KeyboardEvent) => {
@@ -275,6 +280,7 @@ export function Result({ last, me, hero, counted, view, touch, open, busy, level
             <p>{why(t, last, side, me, name, counted)}</p>
           </header>
           {last.rounds.length > 0 && <Rounds rounds={last.rounds} side={side} />}
+          <RankChange hero={hero} last={last} standing={view?.standing} />
         </div>
         <div className="result__more">
           {!last.even && (changed(last) ? <MightEach {...about} /> : <Might {...about} />)}

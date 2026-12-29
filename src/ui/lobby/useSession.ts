@@ -10,6 +10,8 @@ const WAITS = [10, 20, 40, 60];
 let last: Known = { reach: 'asking' };
 /** For whoever is not in the lobby and does not ask by himself: whether the server had the arena open. */
 export const arenaWasOpen = () => last.session?.arena === true;
+/** The same for playing there for a place. */
+export const ranksWereOpen = () => last.session?.ranked !== undefined;
 /** The first question, sent while the game is still loading. */
 let first: Promise<Session> | undefined;
 /** The lobby can then open with every mode in its place, and none comes in later above the button he is about to press. */

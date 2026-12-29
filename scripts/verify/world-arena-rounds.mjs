@@ -1,45 +1,12 @@
 /** Two browsers in the arena, from the page where an opponent is found to the result, for every way to find one and every
  * way a match can end. The server is a disposable build with shorter rounds, or it would take a quarter of an hour. */
 import assert from 'node:assert/strict';
-import { build } from 'vite';
 import { launch } from './world-browser.mjs';
 import { until } from './world-fixture.mjs';
+import { patience, shortServer } from './world-short.mjs';
 
 const only = process.argv[2]?.split(',');
-const serverBundle = 'artifacts/world-arena/main.mjs';
-/** Seconds: a round, the pause before the next one, when a search widens and offers a shadow, and how long somebody without
- * a connection is waited for. */
-const short = { round: 8, rest: 6, widens: 4, shade: 9 },
-  patience = 10;
-await build({
-  configFile: false,
-  publicDir: false,
-  logLevel: 'error',
-  plugins: [
-    {
-      name: 'short-rounds',
-      enforce: 'pre',
-      transform(source, id) {
-        // How soon a process counts as lost is not what this looks at, and a busy machine starts them slowly.
-        if (id.endsWith('/server/world/host.ts')) return source.replace(/(now - heartbeat > )[\d_]+/, (_, limit) => limit + 30000);
-        if (id.endsWith('/server/world/referee.ts')) return source.replace(/(const patience = )\d+/, (_, name) => name + patience);
-        if (!id.endsWith('/src/world/versus.ts')) return;
-        return Object.entries(short).reduce((code, [name, seconds]) => {
-          const all = new RegExp(`(export const (?:roundTimes|searching) = \\{[^}]*\\b${name}: )\\d+`);
-          assert(all.test(code), 'No time called ' + name);
-          return code.replace(all, '$1' + seconds);
-        }, source);
-      },
-    },
-  ],
-  build: {
-    ssr: 'server/world/main.ts',
-    target: 'node24',
-    outDir: 'artifacts/world-arena',
-    emptyOutDir: true,
-    rollupOptions: { output: { entryFileNames: 'main.mjs' } },
-  },
-});
+const serverBundle = await shortServer('world-arena');
 const f = await launch({ features: 'all', serverBundle, provider: { WORLD_ARENA_LIMIT: '4' } }),
   players = [];
 /** Nobody strikes by himself, so that the check alone decides who wins.

@@ -4,6 +4,7 @@ import { useT } from '../../i18n/useT';
 import { Button } from '../parts/Button';
 import { Confirm, useAsk } from '../parts/Confirm';
 import type { AdventureProps } from '../WorldAdventure';
+import { RankLine } from './Ranked';
 
 const when = (at: number) => new Date(at).toLocaleString(languageOf('world'), { day: 'numeric', month: 'numeric', hour: 'numeric', minute: '2-digit' });
 type Props = Pick<AdventureProps, 'hero' | 'frame' | 'busy'> & { chat: (order: string) => void };
@@ -18,6 +19,7 @@ export function Matches({ hero, frame, chat, busy }: Props) {
       {last.map((m) => (
         <li key={m.id}>
           <p>{m.summary}</p>
+          {m.ranked && <RankLine verdict={m.ranked} />}
           <small>
             {when(m.at)}, {t('arena.matchId', { id: m.id.slice(0, 8) })}
           </small>

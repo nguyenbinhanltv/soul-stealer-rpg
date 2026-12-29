@@ -117,7 +117,7 @@ describe('leaving', () => {
 describe('the titles', () => {
   it('begin at their border', () => {
     expect([99, 999, 1000, 1099, 1100, 1200, 1349, 1350, 1500, 2600].map(titleAt)).toEqual([
-      ...['dew', 'dew', 'brook', 'brook', 'river', 'falls', 'falls', 'sea', 'clouds', 'clouds'],
+      ...['rain', 'rain', 'brook', 'brook', 'river', 'falls', 'falls', 'sea', 'clouds', 'clouds'],
     ]);
     expect(titles.every((t, i) => !i || t.from > titles[i - 1].from)).toBe(true);
   });

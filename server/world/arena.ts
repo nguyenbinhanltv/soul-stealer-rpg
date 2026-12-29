@@ -391,8 +391,8 @@ export class Arena implements Runtime {
       this.queue.stop(g.id);
     }
   }
-  private contestant({ id, hero, auto, session }: Guest, arms: Arms): Contestant {
-    return { id, hero, arms, auto, session };
+  private contestant({ id, hero, auto, session, standing }: Guest, arms: Arms): Contestant {
+    return { id, hero, arms, auto, session, title: honour(standing) };
   }
   private open(sides: [Contestant, Contestant], terms: Room['terms']) {
     const room = new Room(sides, this.t, { ...terms, ...(this.boot.areaPreview && { areaPreview: true }) });

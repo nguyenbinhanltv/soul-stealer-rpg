@@ -29,7 +29,7 @@ export type BoardId = (typeof boards)[number];
 
 /** From which rating on a title is held, the lowest first. The words are in `ranked` of the dictionaries. */
 export const titles = [
-  { id: 'dew', from: 0 },
+  { id: 'rain', from: 0 },
   { id: 'brook', from: 1000 },
   { id: 'river', from: 1100 },
   { id: 'falls', from: 1200 },

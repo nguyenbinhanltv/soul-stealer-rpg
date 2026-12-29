@@ -4,13 +4,15 @@
  */
 import { useId } from 'react';
 import type { Calling } from '../../world/callings';
+import type { Title } from '../../world/ranks';
+import { Laurel } from '../parts/Crest';
 import fist from './portraits/fist.webp';
 import seal from './portraits/seal.webp';
 import sword from './portraits/sword.webp';
 
 const portraits: Record<Calling, string> = { sword, fist, seal };
 
-export function Coin({ calling = 'sword' }: { calling?: Calling }) {
+export function Coin({ calling = 'sword', title }: { calling?: Calling; title?: Title }) {
   const id = useId();
   return (
     <svg className="lobby__coin" viewBox="-53 -53 106 106" aria-hidden="true">
@@ -28,6 +30,7 @@ export function Coin({ calling = 'sword' }: { calling?: Calling }) {
         strokeWidth=".8"
         d="M0 -53L7 -46L16 -44L8 -41L0 -36L-8 -41L-16 -44L-7 -46Z M-48 8L-52 0L-48 -11L-45 -6L-41 0ZM48 8L52 0L48 -11L45 -6L41 0Z M-17 43L-6 41L0 37L6 41L17 43L0 52Z"
       />
+      {title && <Laurel title={title} />}
     </svg>
   );
 }

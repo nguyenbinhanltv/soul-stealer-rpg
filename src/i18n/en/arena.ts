@@ -12,6 +12,7 @@ export default area({
   invite: 'Invite',
   shades: 'Shadows',
   record: 'Results',
+  board: 'Board',
 
   // Whoever is there
   rooms: '{on} of {limit} rings in use',

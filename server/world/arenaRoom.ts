@@ -2,9 +2,11 @@ import { randomUUID } from 'node:crypto';
 import type { Hero } from '../../src/world/build';
 import { enabled } from '../../src/world/journey';
 import { HZ } from '../../src/world/protocol';
+import type { Title } from '../../src/world/ranks';
 import {
   rounds,
   roundTimes,
+  type Corner,
   type DuelView,
   type Level,
   type Match,
@@ -19,7 +21,7 @@ import { fielded, handOf, Mind, type Fielded } from './shadow';
 import { Spar } from './spar';
 
 /** One of the two. A player keeps the sets they came with, whatever changes out there. A shadow has only the one. */
-export type Contestant = { id: string; hero?: Hero; arms: Arms; auto: boolean; session: boolean; gear?: Fielded };
+export type Contestant = { id: string; hero?: Hero; arms: Arms; auto: boolean; session: boolean; gear?: Fielded; title?: Title };
 type Terms = { even?: boolean; ranked?: true; shade?: Level; waits?: [Wait, Wait]; areaPreview?: true };
 
 /** A match has its room from the count to the result. What both brought and how the rounds went belong to the room, and a
@@ -80,9 +82,13 @@ export class Room {
         ...(even && { even }),
         ...(ranked && { ranked }),
         ...(shade && { shade: true as const }),
-        sides: [gear[0].corner, gear[1].corner],
+        sides: [this.shown(gear, 0), this.shown(gear, 1)],
       },
     ];
+  }
+  private shown(gear: [Fielded, Fielded], side: Side): Corner {
+    const { title } = this.sides[side];
+    return title ? { ...gear[side].corner, title } : gear[side].corner;
   }
   /** Nobody can win any more who has not won already. */
   private get decided() {

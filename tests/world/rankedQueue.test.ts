@@ -83,7 +83,7 @@ it('brings together only those who both want it, the nearest in rating first', (
     await seconds(w, 1);
     expect(a.view!.match).toMatchObject({ ranked: true, sides: [{ id: 'a' }, { id: 'near' }] });
     // Before the fight both see what title the other one holds.
-    expect(a.view!.match!.sides.map((s) => s.title)).toEqual([undefined, undefined]);
+    expect(a.view!.match!.sides.map((s) => s.title)).toEqual(['falls', 'river']);
     expect(far.view!.search).toMatchObject({ ranked: true });
     expect(plain.view!.search!.ranked).toBeUndefined();
   }));
