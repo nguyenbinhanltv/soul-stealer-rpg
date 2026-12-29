@@ -2,7 +2,9 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
+import { speakers } from '../../src/i18n';
 import * as net from '../../src/net/world';
+import { reader } from '../../src/ui/words';
 import { WorldRuns } from '../../src/ui/WorldRuns';
 import { freshHero, recipes, type Family, type Hero } from '../../src/world/build';
 import { features, unlock } from '../../src/world/journey';
@@ -19,8 +21,10 @@ import {
   type Dungeon,
   type Ground,
   type Passage,
+  type RunView,
   type Ticket,
 } from '../../src/world/runs';
+import { readSaid, say, textOf } from '../../src/world/say';
 import { distance, offset, origin, toward, type Point } from '../../src/world/shore';
 import { threatened } from '../../src/world/telegraph';
 import { HZ, key, type Frame, type Input } from '../../src/world/protocol';
@@ -93,9 +97,15 @@ function hands(r: Encounter, p: Fighter, i: number): Input {
     keys: guard || slash ? key.slash : !v.shield && t >= p.cast ? key.cast : 0,
   };
 }
-type Way = { hard?: boolean; pair?: [Family, Family]; heroes?: Hero[]; idle?: (r: Encounter, p: Fighter) => boolean };
+type Way = {
+  hard?: boolean;
+  pair?: [Family, Family];
+  heroes?: Hero[];
+  idle?: (r: Encounter, p: Fighter) => boolean;
+  look?: (v: RunView, r: Encounter) => void;
+};
 /** `idle` says when the last of the party lets go of the keys. */
-function play(stage: number, count = 1, { hard, pair, heroes, idle }: Way = {}) {
+function play(stage: number, count = 1, { hard, pair, heroes, idle, look }: Way = {}) {
   const ids = Array.from({ length: count }, (_, i) => String(i));
   const r = new Encounter(spec(stage, ids, hard), 0),
     z = r.zone;
@@ -108,6 +118,7 @@ function play(stage: number, count = 1, { hard, pair, heroes, idle }: Way = {}) 
     shielded = false;
   for (let t = 0; t < 240 * HZ && !r.won && people.some((p) => !p.dead); t++) {
     const v = r.view();
+    look?.(v, r);
     if (v.shield && !shielded) shields++;
     shielded = v.shield;
     for (const [i, p] of people.entries()) {
@@ -140,6 +151,29 @@ for (let i = 0; i < 5; i++)
     expect(r.won, JSON.stringify([r.view(), r.enemies.map((m) => m.hp), people.map((p) => p.hp)])).toBe(true);
     expect(r.earned().length).toBe(4);
   });
+it('says what to do, what stands on the floor and who is fought in codes, with the old sentences beside them', () => {
+  const read = reader(speakers.en, hero()),
+    seen = new Map<string, string>();
+  for (let stage = 0; stage < 5; stage++)
+    for (const [count, hard] of [[1, false], [2, false], [1, true], [2, true]] as const)
+      play(stage, count, {
+        hard,
+        look({ hint, marks, said }, { enemies }) {
+          const { hint: asked, foes } = said!;
+          for (const [text, code] of [[hint, asked], ...marks.map((m) => [m.label, [m.said]]), ...enemies.map((m) => [m.name, [foes[m.id]]])] as const) {
+            if (seen.has(text as string)) continue;
+            const known = readSaid(code);
+            expect(known, text as string).toBeDefined();
+            expect(textOf(known!)).toBe(text);
+            seen.set(text as string, read(known!));
+          }
+        },
+      });
+  // Two guards by name, four of each kind of mark and what is asked for beside them.
+  expect(seen.size).toBeGreaterThan(40);
+  expect(seen.get('Đánh Hộ đăng đông')).toBe('Strike the East Lantern Guard');
+  for (const [text, english] of seen) expect(english, text).toMatch(/^[\x20-\x7e·]+$/);
+});
 it('keeps the first vow when the last guardian raises its shield again', () => {
   const { r } = play(4);
   expect(r.ending).toBe('boat');
@@ -909,7 +943,7 @@ it('lets the owner of the checkpoint answer the last question, and a helper only
     const [a, b] = ['a', 'b'].map((id, i) => r.zone.join(id, freshHero(id), { x: i, z: 30 }));
     Object.assign(r, { lights: 3 });
     if (fallen) Object.assign(a, { hp: 0, dead: 1 });
-    Object.assign(r, { state: 'Chọn giữ thuyền hoặc phá chuông' });
+    Object.assign(r, { state: say('dungeons.question') });
     const seen = ['a', 'b'].map((id) => r.view(id).choice);
     // Nobody is told to choose without the buttons for it.
     expect(['a', 'b'].map((id) => r.view(id).hint.startsWith('Chọn'))).toEqual(seen.map(Boolean));

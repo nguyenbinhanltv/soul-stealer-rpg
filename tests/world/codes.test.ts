@@ -14,6 +14,7 @@ import { kept, reader, wordFrame } from '../../src/ui/words';
 import { freshHero } from '../../src/world/build';
 import { features, unlock } from '../../src/world/journey';
 import type { Frame } from '../../src/world/protocol';
+import { boatOf } from '../../src/world/runs';
 import { say, spot, spoken, textOf, thing } from '../../src/world/say';
 import { marks, places } from '../../src/world/shore';
 
@@ -22,13 +23,12 @@ const english = { ...sharedEnglish, ...englishOpenWorld };
 const vietnamese = { ...sharedVietnamese, ...vietnameseOpenWorld };
 const books = { vi: vietnamese as Record<string, Lines>, en: english as Record<string, Lines> };
 /** What the rules and the server may name. */
-const spokenOf = ['dealings', 'gate', 'glossary', 'hunts', 'lessons', 'receipts', 'refusals', 'relics', 'story', 'things', 'tidings'];
+const spokenOf = ['dealings', 'dungeons', 'gate', 'glossary', 'hunts', 'lessons', 'receipts', 'refusals', 'relics', 'story', 'things', 'tidings'];
 const sources = ['server/world', 'src/world', 'src/net'].flatMap((dir) =>
   readdirSync(dir).filter((name) => name.endsWith('.ts')).map((name) => dir + '/' + name),
 );
-/** What the runs say into their frames is still a sentence. The operator reads the hand-over, and the last three are tables
- * and plans of the pages. */
-const unspoken = /\/(encounter|huntRoom|goals|handover|agenda|deeds|story)\.ts$/;
+/** The operator reads the hand-over, and the others are tables and plans of the pages. */
+const unspoken = /\/(handover|agenda|deeds|story)\.ts$/;
 type Node = { type: string; start: number; [part: string]: unknown };
 type Import = { type: string; source?: { value: string }; specifiers?: { importKind?: string }[]; importKind?: string; exportKind?: string };
 /** Every node of a source with the one around it. */
@@ -138,16 +138,24 @@ describe('a page and a server of two versions', () => {
       ...{ title: 'Đỡ và trả', hint: 'Đỡ chuẩn', pair: ['slash', 'crush'], marks: [{ x: 0, z: 0, label: 'Chỗ đứng', done: false }], acts: [['study:try', 'Tự thử']] },
       said: { title: [thing('body')], hint: [say('refusals.standAtDock')], marks: [thing('ward')], acts: [thing('breath')] },
     };
-    const frame = (over: object) => ({ petHint: 'Chim đèn', fallen: 'Cào', practice: { scene: { ...scene, ...over } } }) as unknown as Frame;
+    const [boat, anchor] = [say('dungeons.boat'), say('dungeons.anchor')],
+      room = { kind: 'palace', hint: 'Chuông sáng · Đứng sát neo và chém', marks: [boat, anchor].map((said) => ({ x: 0, z: 0, label: textOf(said), done: false })) };
+    const frame = (over: object, run: object = room) => ({ petHint: 'Chim đèn', fallen: 'Cào', practice: { scene: { ...scene, ...over } }, run }) as unknown as Frame;
     const hero = freshHero('An');
     unlock(hero, [...features], 0);
-    const now = Object.assign(frame({}), { found: say('tidings.foxCamp', { place: spot('shore', 'camp0') }), fell: say('tidings.fellHusk') });
+    const coded = { ...room, marks: room.marks.map((m, i) => ({ ...m, said: [boat, anchor][i] })), said: { hint: [say('craft.bellBright')], foes: {} } };
+    const now = Object.assign(frame({}, coded), { found: say('tidings.foxCamp', { place: spot('shore', 'camp0') }), fell: say('tidings.fellHusk') });
     wordFrame(now, reader(speakers.en, hero));
     expect(now.petHint).toMatch(/^Bamboo Fox · /);
     expect(now.fallen).toBe(english.tidings.fellHusk);
     expect(now.practice!.scene).toMatchObject({ title: english.things.body, hint: english.refusals.standAtDock, marks: [{ label: english.things.ward }], acts: [['study:try', english.things.breath]] });
+    expect(now.run).toMatchObject({ hint: english.craft.bellBright, marks: [{ label: 'Boat' }, { label: 'Anchor' }] });
+    // The page draws it as the boat in every language, and with every server.
+    expect(boatOf(now.run!.marks)?.label).toBe('Boat');
     const before = frame({ said: undefined });
     wordFrame(before, reader(speakers.en, hero));
+    expect(before.run).toMatchObject(room);
+    expect(boatOf(before.run!.marks)?.label).toBe('Thuyền');
     expect(before).toMatchObject({ petHint: 'Chim đèn', fallen: 'Cào', practice: { scene: { title: 'Đỡ và trả', marks: [{ label: 'Chỗ đứng' }], acts: [['study:try', 'Tự thử']] } } });
   });
 });

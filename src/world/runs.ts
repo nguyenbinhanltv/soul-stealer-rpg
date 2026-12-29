@@ -5,7 +5,7 @@ import { animals } from './animals';
 import type { Grade, HuntView } from './hunts';
 import { lordFell, pickOpened, picks } from './relics';
 import { HZ } from './protocol';
-import { joined, numbered, say, thing, type Said, type Saying } from './say';
+import { joined, numbered, say, textOf, thing, type Said, type Saying } from './say';
 import { distance, toward, type Point } from './shore';
 export const expeditions = {
   kiln: { name: 'Lò chìm', need: 'warden', entry: 'refusals.beatWarden', bosses: ['Thợ giữ than', 'Bóng lò'], minutes: 12 },
@@ -105,9 +105,15 @@ export const omens = [
   '',
   'Cứ hai đòn, chuông gọi lại một thế. Nước đẩy lùi, lửa cháy trên sàn, băng làm trượt chân. Dấu hiện trước một giây.',
 ];
-export type Rune = Point & { label: string; done: boolean };
-/** The mark that is led about, drawn as the boat itself. */
-export const boatMark = 'Thuyền';
+/** A place on the floor, what it is called, and the same as a code. */
+export type Rune = Point & { label: string; said?: Saying; done: boolean };
+/** What stands on the floor of the dungeons, by its line in the dictionary. */
+export type Mark =
+  | `${'west' | 'east' | 'north' | 'south'}${'Pillar' | 'Valve' | 'Lamp'}`
+  | ('coalPillar' | 'boat' | 'anchor' | 'water' | 'fire' | 'ice');
+const boat = say('dungeons.boat');
+/** The mark that is led about, drawn as the boat itself. A server from before the codes only sends what it is called. */
+export const boatOf = (marks: Rune[]) => marks.find((m) => (m.said ? m.said.code === boat.code : m.label === textOf(boat)));
 /** Water, fire or ice on the floor. Its shape is shown before it does anything, from `lands` until `ends` it works. */
 export type Ground = Point & {
   kind: 'water' | 'fire' | 'ice';
@@ -144,6 +150,8 @@ export type RunView = {
   hint: string;
   seconds: number;
   marks: Rune[];
+  /** The hint as codes, and what the guardians are called, by the number of each. */
+  said?: { hint: Saying[]; foes: Record<string, Saying> };
   ground?: Ground[];
   shield: boolean;
   alive: number;

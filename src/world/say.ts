@@ -5,6 +5,7 @@ import type { Calling } from './callings.ts';
 import { tell, written, type Names, type Phrase } from '../i18n/phrase.ts';
 import craft from '../i18n/vi/craft.ts';
 import dealings from '../i18n/vi/dealings.ts';
+import dungeons from '../i18n/vi/dungeons.ts';
 import gate from '../i18n/vi/gate.ts';
 import glossary from '../i18n/vi/glossary.ts';
 import hunts from '../i18n/vi/hunts.ts';
@@ -16,7 +17,7 @@ import story from '../i18n/vi/story.ts';
 import things from '../i18n/vi/things.ts';
 import tidings from '../i18n/vi/tidings.ts';
 
-const book = { craft, dealings, gate, glossary, hunts, lessons, receipts, refusals, relics, story, things, tidings };
+const book = { craft, dealings, dungeons, gate, glossary, hunts, lessons, receipts, refusals, relics, story, things, tidings };
 type Book = typeof book;
 type Line = { [A in keyof Book]: `${A}.${keyof Book[A] & string}` }[keyof Book];
 /** `area.line`. The words of one class (`sun_fist`) are found by whoever reads, so nobody names them here. */

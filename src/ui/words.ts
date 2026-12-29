@@ -30,6 +30,11 @@ export const kept = (message: string, said: unknown): Word => readSaid(said) ?? 
 export function wordFrame(f: Frame, read: (said: Word) => string): void {
   if (f.petHint && readSaid([f.found])) f.petHint = read(f.found!);
   if (f.fallen && readSaid([f.fell])) f.fallen = read(f.fell!);
+  if (f.run && f.run.kind !== 'hunt') {
+    const { run } = f;
+    run.hint = read(kept(run.hint, run.said?.hint));
+    run.marks = run.marks.map((m) => ({ ...m, label: read(kept(m.label, [m.said])) }));
+  }
   const scene = f.practice?.scene;
   if (!scene) return;
   const { said } = scene;

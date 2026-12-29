@@ -2,6 +2,7 @@
  * tower. */
 import craft from './craft';
 import dealings from './dealings';
+import dungeons from './dungeons';
 import lessons from './lessons';
 import receipts from './receipts';
 import refusals from './refusals';
@@ -9,4 +10,4 @@ import story from './story';
 import things from './things';
 import tidings from './tidings';
 
-export default { craft, dealings, lessons, receipts, refusals, story, things, tidings };
+export default { craft, dealings, dungeons, lessons, receipts, refusals, story, things, tidings };

@@ -25,7 +25,7 @@ export default area({
   gateHeld: 'Quỷ Môn (Demon Gate) · Held',
   gateLate: 'Quỷ Môn (Demon Gate) · Fewer than 3 beats',
   trialReady: 'You have tried this set enough · Write the page of stretch {step}',
-  dareWon: '{dare} written down, time no. {n}',
+  dareWon: { one: '{dare} · Won once', other: '{dare} · Won {n} times' },
   guided: 'A newcomer led to the old shrine',
   lessonPassed: '{family} · Lesson passed',
   lessonInk: '{family} · Ink stroke opened',
@@ -184,7 +184,7 @@ export default area({
   oathKept: 'Promise kept in the book',
   blowRead: 'The bridge keeper · {n}/{all}',
   blowsRead: 'The bridge keeper · You have read both blows',
-  workDone: '{work} · Time no. {n}',
+  workDone: { one: '{work} · Done once', other: '{work} · Done {n} times' },
   carvingWon: '{carving} · {tale}',
 
   // The merit book

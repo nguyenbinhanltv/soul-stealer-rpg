@@ -475,7 +475,9 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
   /** A shadow is named on this page, in its language. */
   const called = (a: Pose) => {
     const match = apart && duel ? fights?.match : undefined;
-    return match?.shade && a.id !== self?.id ? nameIn(t, match, match.sides[1]) : a.name;
+    if (match?.shade && a.id !== self?.id) return nameIn(t, match, match.sides[1]);
+    const guards = run?.kind !== 'hunt' && run?.said?.foes[a.id];
+    return guards ? v(kept(a.name, [guards])) : a.name;
   };
   /** Between two rounds in the arena, when another set can be chosen. */
   const pausing = apart && !!duel?.count && (duel.round ?? 1) > 1;
@@ -1109,7 +1111,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
                       : hunt
                         ? lordTip(t, hunt)
                       : run && run.kind !== 'hunt'
-                        ? v(run.hint)
+                        ? run.hint
                         : guardian.kind !== 'warden'
                           ? null
                           : fieldHint(challenge)
