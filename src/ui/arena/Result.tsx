@@ -163,6 +163,11 @@ export function Result({ last, me, hero, counted, view, touch, open, busy, level
   useLayoutEffect(() => {
     if (open) ref.current?.focus({ preventScroll: true });
   }, [open]);
+  const { is } = rematch;
+  useLayoutEffect(() => {
+    // The button he has pressed gives way to another one, and the keys go on from here.
+    if (open && document.activeElement === document.body) ref.current?.focus({ preventScroll: true });
+  }, [is]);
   // He stands beside what is read, if there is room for that.
   useLayoutEffect(() => {
     const place = () => {
@@ -183,7 +188,6 @@ export function Result({ last, me, hero, counted, view, touch, open, busy, level
     send(`vs:open:${blade}${last.even ? ':even' : ''}${device}`);
     close();
   };
-  const { is } = rematch;
   const enter = (e: KeyboardEvent) => {
     if (e.key !== 'Enter' || e.repeat || e.target !== ref.current) return;
     e.preventDefault();

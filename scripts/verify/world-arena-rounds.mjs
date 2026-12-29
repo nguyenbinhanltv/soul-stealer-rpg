@@ -160,6 +160,12 @@ const ways = {
     // The page has counted the blows of all of it, and nobody was out of reach meanwhile.
     for (const p of players) await p.sees('Đòn của bạn');
     for (const p of players) await fits(p, '.result');
+    // Nobody walks while he reads.
+    const { x, z } = a.self;
+    await a.page.keyboard.down('d');
+    await a.page.waitForTimeout(400);
+    await a.page.keyboard.up('d');
+    assert.deepEqual([a.self.x, a.self.z], [x, z], 'He walks behind the result');
     await a.shot('rounds-won');
     await b.shot('rounds-lost-small');
     const [m] = await matches();
@@ -389,7 +395,7 @@ async function fits(p, name) {
         return r.width && (r.left < 0 || r.right > innerWidth + 1 || r.top < 0 || r.bottom > innerHeight + 1);
       }),
       low = [...page.querySelectorAll('button')].filter((e) => e.getBoundingClientRect().height < 43);
-    return { wide, outside, low: matchMedia('(pointer: coarse)').matches ? low : [] , scrolls: page.scrollHeight - page.clientHeight };
+    return { wide, outside, low: matchMedia('(pointer: coarse)').matches ? low : [], scrolls: page.scrollHeight - page.clientHeight };
   }, name).then((all) => Object.fromEntries(Object.entries(all).map(([k, v]) => [k, Array.isArray(v) ? v.length : v])));
   assert.deepEqual(faults, { wide: 0, outside: 0, low: 0, scrolls: 0 }, name + ' for ' + p.name);
 }

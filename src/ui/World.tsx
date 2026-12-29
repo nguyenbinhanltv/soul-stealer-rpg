@@ -336,7 +336,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
   function go(step: () => void) {
     step();
     if (way.trail.length) notes.current!.clear();
-    if (game) game.menu = !!way.trail.length || !!frame?.dead;
+    if (game) game.menu = !!way.trail.length || !!result || !!frame?.dead;
     turn(way.trail);
   }
   const leave = () => go(() => way.leave()),
