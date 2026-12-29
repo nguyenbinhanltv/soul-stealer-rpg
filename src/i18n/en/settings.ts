@@ -6,6 +6,7 @@ export default area({
   fight: 'Fight',
   picture: 'Picture',
   audio: 'Sound',
+  here: 'This run',
   resetAll: 'Reset all',
 
   autoSlash: names.auto,

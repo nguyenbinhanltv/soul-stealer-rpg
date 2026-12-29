@@ -1347,7 +1347,7 @@ Một bước chỉ xong khi các ô liên quan được đánh dấu và có b�
 - [ ] Khung trang, sinh lực, ô chiêu, thanh trùm, thông báo, cài đặt, biểu tượng: mỗi thứ chỉ còn một bản, ba chế độ cùng dùng
 - [ ] Không còn mã màu và cỡ chữ viết cứng ngoài bộ nền. CI chặn trường hợp mới
 - [ ] Mỗi nhóm trang mở bằng cùng phím và ở cùng vị trí trong ba chế độ
-- [ ] HUD của Tháp khi đánh sóng tối đa 11% ở 1280×720 và 28% ở 667×375, đo bằng cùng cách với bảng ở mục 6.4. Bản mẫu đạt 10,9% khi đánh sóng; khi gặp trùm là 13,8%, mức trần cho lúc này chốt ở bước Hc
+- [ ] HUD của Tháp khi đánh sóng tối đa 11% ở 1280×720 và 28% ở 667×375, đo bằng cùng cách với bảng ở mục 6.4. Bản mẫu đạt 10,9% khi đánh sóng; khi gặp trùm là 13,8%, mức trần cho lúc này chốt ở bước Hc là 14% và 31%
 - [ ] Sảnh, HUD, năm nhóm trang và bản điện thoại ngang khớp bố cục bản mẫu đã duyệt
 - [ ] Mở sảnh và vào Tháp được khi không có mạng
 - [ ] Không có cụm HUD nào chồng nhau ở chín cỡ màn của Hub II. Nút cảm ứng từ 44 px

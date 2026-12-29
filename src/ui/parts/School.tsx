@@ -42,13 +42,13 @@ export function School({ game, biome }: { game: GameCommands; biome: Practice['b
   }
   return <section className="settings__part school">
     {title}
-    <p>Unranked · Wave one in the selected season, with your starting arms. Slash late in a dash to finish. Dash or volley after contact to cancel recovery.</p>
+    <p>Unranked · Floor one in the selected season, with your starting arms. Slash late in a dash to finish. Dash or volley after contact to cancel recovery.</p>
     <p className="settings__hint">Earn 1 XP per kill, 2 per perfect defense and 5 extra per boss. Up to 100 XP per run, saved on defeat, retry or exit to title.</p>
     <div className="settings__line">
       <strong>Mastery {rank} · {xp} XP {rank < 4 && '· Next point at ' + (rank + 1) * 25}</strong>
-      <span>Best wave {bestWave || '—'}</span>
+      <span>Best floor {bestWave || '—'}</span>
     </div>
-    {last && <p>Last run · Wave {last.wave} · +{last.gained} XP · {last.kills} kills · {last.perfects} perfect defenses · {last.finishers} finishers</p>}
+    {last && <p>Last run · Floor {last.wave} · +{last.gained} XP · {last.kills} kills · {last.perfects} perfect defenses · {last.finishers} finishers</p>}
     <details>
       <summary>Skills &amp; gear · Preset {active + 1} · {free} {free === 1 ? 'point' : 'points'} left</summary>
       <div className="school__row" role="group" aria-label="School presets">

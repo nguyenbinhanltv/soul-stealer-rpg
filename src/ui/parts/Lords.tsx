@@ -1,10 +1,12 @@
 /** The lords who serve him, in the order in which they come. A line under the one who is next fills while they rest. */
 import type { CSSProperties } from 'react';
-import { ENEMIES, GUARD } from '../../game/config';
+import { GUARD } from '../../game/config';
+import { useT } from '../../i18n/useT';
 import { useHud } from '../store';
 import { Emblem } from './Emblem';
 
 export function Lords({ named = false }: { named?: boolean }) {
+  const t = useT('tower');
   const lords = useHud((s) => s.lords);
   const next = useHud((s) => s.lord);
   const ready = useHud((s) => s.lordReady);
@@ -29,8 +31,8 @@ export function Lords({ named = false }: { named?: boolean }) {
         <li key={kind} className="lord" data-next={kind === next}>
           <Emblem sign={kind} />
           <span className="sr-only">
-            <span lang="vi">{ENEMIES[kind].name}</span>
-            {kind === next && (ready >= 1 ? ', comes with the next One Flash' : ', rests')}
+            {t(`foes.${kind}`)}
+            {kind === next && t(ready >= 1 ? 'fight.lordNext' : 'fight.lordRests')}
           </span>
         </li>
       ))}

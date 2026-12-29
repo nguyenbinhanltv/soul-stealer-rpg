@@ -11,7 +11,9 @@ import { current, type Area, type Hero } from '../world/build';
 import { HZ, type Frame, type Pose, type Signal } from '../world/protocol';
 import { distance, marks, places, toward } from '../world/shore';
 import { useFocusWhen, useKeyboardInset, useLinger, useMediaQuery } from './hooks';
+import { Dial } from './parts/Dial';
 import { Icon } from './parts/icons';
+import { LordBar } from './parts/LordBar';
 import { BLOWS, Commands, Companions, Compass, Countdown, Readout, Watch } from './WorldHub';
 import { injury, incoming, targets, type Injury } from './worldHud';
 import { Training, type Study } from './WorldTraining';
@@ -20,6 +22,7 @@ import { ActionHint, Button, KeyHint } from './parts/Button';
 import { ControlList } from './parts/ControlList';
 import { Mark } from './parts/Mark';
 import { Meter } from './parts/Meter';
+import { Notice } from './parts/Notice';
 import { glance, Still } from './parts/Still';
 import { looming, LOOT, Notes, PARTY, REFUSED, SAVED } from './notes';
 import { isSaved, Pending } from './pending';
@@ -39,7 +42,6 @@ import { attacks } from '../world/warden';
 import { gateContribution } from '../world/gate';
 import { WorldArena, Facing, tally } from './WorldArena';
 import { WorldGate } from './WorldGate';
-import { Brush } from './parts/Brush';
 import { forPin, Forge, gateText, localActions, MapPanel, Party, type Team } from './WorldPanels';
 import { forms as lessons } from '../world/teaching';
 import { enabled } from '../world/journey';
@@ -49,7 +51,7 @@ import { voiceOf } from '../world/voice';
 import { chapters, WorldAdventure, type Page } from './WorldAdventure';
 import { WorldJournal } from './WorldJournal';
 import { SoulScene, takenBetween, wonBetween, type Taken } from './WorldRelics';
-import type { Notice } from './hub/Frame';
+import type { Notice as Said } from './hub/Frame';
 import { SettingsPage } from './hub/SettingsPage';
 import { groupAt, groupsIn, Way, type Book, type Stop } from './hub/way';
 import { Sheet } from './WorldSheet';
@@ -138,7 +140,7 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
   const [progress, load] = useState(0);
   const [lost, graphics] = useState(false);
   const [status, setStatus] = useState(''),
-    [notice, tell] = useState<Notice>(),
+    [notice, tell] = useState<Said>(),
     [blocked, block] = useState('');
   const [pinned, setPin] = useState<{ area: Area; id: string }>(),
     [team, setTeam] = useState<Team>();
@@ -721,16 +723,9 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
   // Keep the warning attached to the stationary boss bar, out of the lower combat area.
   const byWarden = guardian?.kind === 'warden' && !trying && !gate && !run && !duel;
   const announcement = notice && !modal && (
-    <div
-      className="notes"
-      key={notice.text}
-      role={notice.refused ? 'alert' : 'status'}
-      data-stature={(hero && hasStature(hero)) || undefined}
-    >
-      <div className="note" style={{ animationDuration: notice.refused ? '6s' : '3.5s' }}>
-        <span className={'note__sub' + (notice.refused ? ' world-alert' : '')}>{notice.text}</span>
-      </div>
-    </div>
+    <Notice key={notice.text} refused={notice.refused} stature={!!hero && hasStature(hero)}>
+      {notice.text}
+    </Notice>
   );
   const ready = !!fields;
   // Input must be active on the first visible HUD frame, including after a reconnect.
@@ -741,7 +736,7 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
     <main lang="vi">
       <div className="stage world-stage" ref={host} />
       <div
-        className="ui world"
+        className="ui world field"
         data-preview={frame?.areaPreview}
         data-large={frame?.areaPreview && large}
         data-touch={touch}
@@ -826,25 +821,26 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
                 <div className="hub-lesson">{craftsmen[choice!.calling!].name} · Đỡ khi vòng đỏ khép lại</div>
               ) : (
                 <>
-                  <nav className="quick hub-map" aria-label="Định hướng">
-                    <button aria-label={apart ? t('glossary.arena') : 'Bản đồ'} onClick={() => panel('map')}>
-                      <span className="wave__title">
-                        {practice
-                          ? v(practice.scene?.title ?? lessons[practice.step])
-                          : apart
-                            ? t('glossary.arena')
+                  <Dial
+                    label="Định hướng"
+                    opens={apart ? t('glossary.arena') : 'Bản đồ'}
+                    open={() => panel('map')}
+                    place={
+                      practice
+                        ? v(practice.scene?.title ?? lessons[practice.step])
+                        : apart
+                          ? t('glossary.arena')
                           : duel
                             ? duel.war
                               ? 'Giữ đèn'
                               : 'Tỉ thí'
                             : run
                               ? expeditions[run.kind].name
-                              : (placeName ?? (frame.area === 'shore' ? 'Bến Đèn' : 'Băng Hồ'))}{' '}
-                        <Mark of="full" />
-                      </span>
-                      {!folded && !apart && <Compass {...fields} actors={actors} dest={dest} ping={ping} team={team} />}
-                    </button>
-                  </nav>
+                              : (placeName ?? (frame.area === 'shore' ? 'Bến Đèn' : 'Băng Hồ'))
+                    }
+                  >
+                    {!folded && !apart && <Compass {...fields} actors={actors} dest={dest} ping={ping} team={team} />}
+                  </Dial>
                   <div className="hud__status hub-goal">
                     {practice ? (
                       <button className="wave__detail world-track" onClick={() => send('study:stop')}>
@@ -954,19 +950,17 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
                 </>
               )}
               {!trying && guardian && !gate && (
-                <section className="boss" data-short={!run && !duel && guardian.kind !== 'warden'}>
-                  {foes.map((a) => (
-                    <div key={a.id} className="hub-foe" data-id={a.id}>
-                      <h2 className="boss__name" data-phase={a.kind === 'warden' ? challenge?.phase : undefined}>
-                        {a.kind === 'warden' && challenge?.phase ? (
-                          <><Brush />{a.name} · {challenge.phase === 1 ? 'I' : 'II'}</>
-                        ) : a.name}
-                      </h2>
-                      <Meter label={a.name} className="meter--boss" value={a.hp / a.max} text={String(a.hp)} trail />
-                    </div>
-                  ))}
-                  <p className="boss__line">
-                    {duel
+                <LordBar
+                  short={!run && !duel && guardian.kind !== 'warden'}
+                  foes={foes.map(({ id, name, kind, hp, max }) => ({
+                    id,
+                    name,
+                    phase: kind === 'warden' ? challenge?.phase : undefined,
+                    hp: hp / max,
+                    text: String(hp),
+                  }))}
+                  line={
+                    duel
                       ? duel.count
                         ? 'Bắt đầu sau ' + duel.count + ' giây'
                         : duel.war
@@ -976,10 +970,11 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
                         ? v(run.hint)
                         : guardian.kind !== 'warden'
                           ? null
-                          : fieldHint(challenge)}
-                  </p>
+                          : fieldHint(challenge)
+                  }
+                >
                   {byWarden && announcement}
-                </section>
+                </LordBar>
               )}
               {frame.areaPreview && frame.area === 'shore' && (!guardian || gate) && !run && !duel && !practice && !trying && (
                 <WorldGate gate={frame.gate} self={self} v={v} unit={martial ? 'tu vi' : 'XP'} breaker={current(hero).pair.includes('crush')} />
@@ -1044,7 +1039,7 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
               )}
             </div>
             {soul && !modal && <SoulScene taken={soul} close={endScene} />}
-            {touch && <RotateTip vi hidden={modal || (strong && !frame.areaPreview)} />}
+            {touch && <RotateTip mode="world" hidden={modal || (strong && !frame.areaPreview)} />}
             {!modal && touch && (
               <div className="touch" key={String(portrait)}>
                 <Stick input={game.input} />

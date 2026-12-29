@@ -6,6 +6,7 @@ export default areaLike<typeof english>()({
   fight: 'Chiến đấu',
   picture: 'Hình ảnh',
   audio: 'Âm thanh',
+  here: 'Lượt này',
   resetAll: 'Đặt lại tất cả',
 
   autoSlash: names.auto,
