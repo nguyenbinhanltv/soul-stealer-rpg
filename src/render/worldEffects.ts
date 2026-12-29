@@ -13,6 +13,7 @@ import type { SparkRecipe } from './vfx/sparks';
 import { shapeSwing, swingOf } from './vfx/swings';
 import type { PondContext } from './world/water';
 import type { WorldBlades } from './worldBlades';
+import { FistSkills } from './worldFistSkills';
 import { ascend, WorldFists, type Run, type Stance } from './worldFists';
 import { WorldFlights } from './worldFlights';
 import { WorldInk, inkFor, shareFor } from './worldInk';
@@ -52,7 +53,7 @@ interface Craft {
   draw?(now: number, still: boolean): void;
 }
 /** For whoever draws without a place where anybody stands. */
-const nobody: Field = { where: () => undefined, foes: () => [], pair: () => [], shaken() {} };
+const nobody: Field = { where: () => undefined, face: () => undefined, hands: () => undefined, foes: () => [], pair: () => [], systems: () => [], shaken() {} };
 /** Cuts, and hits, of one kind of people that are seen in one frame. */
 const CROWD = { cuts: 6, hits: 9 };
 
@@ -72,6 +73,10 @@ export class WorldEffects {
   field = nobody;
   /** Whether his own finishing cut leaves a stroke of ink. */
   pure = false;
+  /** Whether everybody has the other skills of his calling, too. */
+  set skilled(skilled: boolean) {
+    this.fists.dusty = skilled;
+  }
   constructor(
     private readonly ctx: PondContext,
     private readonly light: { readonly flash: number },
@@ -82,7 +87,7 @@ export class WorldEffects {
     this.fists = new WorldFists(kit, light);
     this.seals = new WorldSeals(kit, light);
     this.sword = new WorldSword(kit, light, ctx, blades, this);
-    this.crafts = { sword: this.sword, fist: this.fists, seal: this.seals };
+    this.crafts = { sword: this.sword, fist: new FistSkills(kit, light, this.fists, this), seal: this.seals };
     this.flights = new WorldFlights(ctx, kit, blades);
     this.ink = new WorldInk(kit);
     this.stroke = new InkStroke(ctx.scene);

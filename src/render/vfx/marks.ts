@@ -18,6 +18,9 @@ import { BRUSH_GLSL, effectMaterial, ORDER } from './shading';
 const KIND = { ring: 0, crack: 1, glow: 2, wake: 3, teeth: 4 } as const;
 export type MarkKind = Exclude<keyof typeof KIND, 'teeth'>;
 
+/** The share of its life after which a crack has run all the way out. A third of its heat is left by then. */
+const OPEN = 0.07;
+
 /** Height above the walkable surface. Telegraphs lie just below. */
 const LIFT = 0.045;
 
@@ -202,6 +205,12 @@ export class Marks {
   circle(x: number, z: number, radius: number, line: number, seed: number, tint: Color, power: number, cover: number, drawn = 1): void {
     const bounds = radius * 1.02 + line * 1.8;
     this.write(KIND.ring, x, z, 0, bounds, bounds, line, seed, tint, cover, 0.2 * drawn, power, radius);
+  }
+
+  /** Broken ground for this frame only, open all the way and as bright as `power` says. It is always the same one, turned by `yaw`:
+   * a seed does not reach every pixel quite alike, and what stands still for seconds would be dotted by it. */
+  cracks(x: number, z: number, yaw: number, radius: number, line: number, tint: Color, power: number, cover: number): void {
+    this.write(KIND.crack, x, z, yaw, radius, radius, line, 0, tint, cover, OPEN, power, 0);
   }
 
   /** A ring of teeth for this frame only, their points at `radius`. The share `left` of them still burns, clockwise from `yaw`. */

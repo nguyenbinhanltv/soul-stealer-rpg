@@ -3,6 +3,7 @@ import { expect, it } from 'vitest';
 import { allClips } from '../../scripts/ronin/clips.mjs';
 import { sealClips } from '../../scripts/transu/clips.mjs';
 import { fistClips } from '../../scripts/vophu/clips.mjs';
+import { manners, tower } from '../../src/render/actors/manners';
 import { clipOf, figures, stretches } from '../../src/render/worldActor';
 import { downs, frameData } from '../../src/world/moves';
 
@@ -42,6 +43,12 @@ it('is drawn with that clip', () => {
   expect([ronin('fist', 'slash_3n'), ronin('seal', 'slash_3w')]).toEqual(['thrust', 'whirl']);
   // Somebody from an older server says nothing about his calling.
   expect([ronin(undefined, 'slash_3w'), ronin(undefined, 'run'), ronin(undefined, 'nothing')]).toEqual(['whirl', 'run', 'idle']);
+});
+
+it('shows that clip whichever way he is moved, the player himself as well', () => {
+  for (const [calling, moves] of Object.entries(frameData))
+    for (const { clip, planned } of Object.values(moves))
+      if (!planned) for (const [name, { states }] of Object.entries({ tower, own: manners[figures[calling]] })) expect(states, [calling, clip, name].join(' ')).toHaveProperty(clip);
 });
 
 it('keeps every mark inside the clip', () => {

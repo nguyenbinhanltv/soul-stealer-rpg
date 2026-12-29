@@ -73,6 +73,7 @@ export const skills = {
     cancelFrom: always,
     buffer: 0,
     cooldown: 0,
+    holds: [0, 14],
     clip: 'ward',
     part: { from: 8, to: 24, takes: 14 },
     marks: { hits: [] },

@@ -132,8 +132,19 @@ const bearing: Record<(typeof BEARING)[number], Way> = {
   stagger: { fade: 0.12, by: 'action', weighs: true, instead: 'hurt' },
 };
 
-/** He himself, and his reflection. */
-export const tower: Manner = { torso: CORE.torso, twist: { most: 1.2, back: 2.1, forth: 1.75 }, toes: 0.18, states: { ...ronin, ...bearing } };
+/** Behind a ward he walks. For everything else his feet stay where the clip puts them. */
+const fists: Record<(typeof FISTS)[number], Way> = {
+  ward: { fade: 0.05, by: 'action', over: true, instead: 'guard' },
+  ward_hold: { fade: 0.12, by: 'time', over: true, instead: 'guard' },
+  ward_out: { fade: 0.05, by: 'action', weighs: true, instead: 'thrust' },
+  quake: { fade: 0.07, by: 'action', weighs: true, instead: 'slash_3' },
+  chain_thrust: { fade: 0.06, by: 'action', weighs: true, instead: 'thrust' },
+  chain_push: { fade: 0.06, by: 'action', weighs: true, instead: 'thrust' },
+  chain_whirl: { fade: 0.06, by: 'action', weighs: true, instead: 'whirl' },
+};
+
+/** He himself, his reflection, and whoever the player is in the open world for as long as not everybody there moves as he does. */
+export const tower: Manner = { torso: CORE.torso, twist: { most: 1.2, back: 2.1, forth: 1.75 }, toes: 0.18, states: { ...ronin, ...bearing, ...fists } };
 
 /** What everybody in the open world does alike, some of it just as in the tower. */
 const { cast, dash, death, hurt, idle, issen, myriad, parry_1, parry_2, prowl, run, slash_1, slash_2, slash_3, thrust, title } = ronin;
@@ -149,16 +160,6 @@ const alike: Partial<Record<State, Way>> = {
 /** A leap into two blows. From the first of them on he may run. */
 const rush: Way = { fade: 0.05, by: 'action', weighs: true, over: 0.4 };
 const inscribe: Way = { fade: 0.06, by: 'action', over: true };
-/** Behind a ward he walks. For everything else his feet stay where the clip puts them. */
-const fists: Record<(typeof FISTS)[number], Way> = {
-  ward: { fade: 0.05, by: 'action', over: true, instead: 'guard' },
-  ward_hold: { fade: 0.12, by: 'time', over: true, instead: 'guard' },
-  ward_out: { fade: 0.05, by: 'action', weighs: true, instead: 'thrust' },
-  quake: { fade: 0.07, by: 'action', weighs: true, instead: 'slash_3' },
-  chain_thrust: { fade: 0.06, by: 'action', weighs: true, instead: 'thrust' },
-  chain_push: { fade: 0.06, by: 'action', weighs: true, instead: 'thrust' },
-  chain_whirl: { fade: 0.06, by: 'action', weighs: true, instead: 'whirl' },
-};
 
 /**
  * Feet that stay on the ground have to point where he goes. In the tower the legs may be half a radian off when he strikes
