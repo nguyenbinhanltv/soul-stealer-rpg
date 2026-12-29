@@ -39,6 +39,7 @@ export default areaLike<typeof english>()({
   saysIssen: 'Đánh dồn hoặc đỡ đúng lúc làm địch sơ hở trong chốc lát. Khi đó lướt xuyên qua và chém một nhát nặng.',
   saysRush: 'Lao vào mục tiêu, đánh liên tiếp hai quyền.',
   saysWard: 'Bắt chéo hai tay thủ thế, vẫn đi được. Chặn mọi đòn từ phía trước, trừ đòn của Quỷ Môn. Mỗi đòn chặn được nạp thêm một nấc và giữ thế lâu hơn. Đủ ba nấc thì tự bung ra. Lướt hoặc ngã thì mất thế.',
+  saysWard_fist: 'Bắt chéo hai tay thủ thế, vẫn đi được. Chặn mọi đòn từ phía trước, trùm đánh vào cũng chao đảo. Mỗi đòn chặn được nạp thêm một nấc và giữ thế lâu hơn. Đủ ba nấc thì tự bung ra. Lướt hoặc ngã thì mất thế.',
   saysWardOut: 'Bấm lần nữa khi đang Hộ Thể để dồn hết lực đã chặn vào địch phía trước. Càng nhiều nấc, đòn càng xa và càng nặng.',
   saysQuake: 'Đòn trúng làm đầy vòng quanh nút. Đầy thì đấm xuống đất, đánh ngã địch nhỏ xung quanh. Lát sau, đúng chỗ đó nổ lần nữa, rộng hơn.',
   saysChainThrust: 'Trong 4 giây sau khi Song Kình trúng: hai quyền thấp, rồi một quyền xuyên cả hàng địch.',

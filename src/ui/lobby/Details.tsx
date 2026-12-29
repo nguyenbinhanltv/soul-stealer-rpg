@@ -1,6 +1,7 @@
 /** What belongs to the mode that is chosen: what he sets out with, where he stands, or why there is no way in. */
 import type { ReactNode, Ref } from 'react';
 import { marksIn, openWith } from '../../engine/arms';
+import { carriesBlades } from '../../engine/calling';
 import { accountTower } from '../../flags';
 import { ARMS } from '../../game/config';
 import type { Say } from '../../i18n';
@@ -8,6 +9,7 @@ import { useT } from '../../i18n/useT';
 import type { Session, Traveler } from '../../net/account';
 import { Button } from '../parts/Button';
 import { Belongings } from '../parts/Carried';
+import { CallingChoice } from '../parts/CallingChoice';
 import { SeasonSwitch } from '../parts/Choice';
 import { Meter } from '../parts/Meter';
 import { tap } from '../parts/tap';
@@ -43,9 +45,11 @@ function Arms({ onChange }: { onChange: GameCommands['setArms'] }) {
 
 export function TowerDetails({ game, primary, hint, start, daily }: { game: GameCommands; primary: Primary; hint?: string; start(): void; daily(): void }) {
   const t = useT('tower');
+  const armed = useHud((s) => carriesBlades(s.calling));
   return (
     <div className="lobby__box lobby__box--tower">
-      <Arms onChange={(arms) => game.setArms(arms)} />
+      <CallingChoice game={game} className="lobby__calling" />
+      {armed && <Arms onChange={(arms) => game.setArms(arms)} />}
       <div className="lobby__seasons">
         <span className="lobby__label">{t('lobby.firstSeason')}</span>
         <SeasonSwitch onChange={(biome) => game.setBiome(biome)} />

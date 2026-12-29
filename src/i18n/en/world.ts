@@ -42,6 +42,8 @@ export default area({
   saysIssen: 'A flurry of blows or a perfect guard opens a foe for a moment. Then you dash right through it with one heavy cut.',
   saysRush: 'Charges at your target and strikes twice.',
   saysWard: 'Crosses your arms, and you can walk behind them. They stop every blow from the front but those of Quỷ Môn (Demon Gate). Each one they stop adds a notch and holds the ward longer. With three notches it goes off by itself. A dash or a fall loses it.',
+  // In the Tower no blow from the front gets past them
+  saysWard_fist: 'Crosses your arms, and you can walk behind them. They stop every blow from the front, and shake a lord whose blow meets them. Each one they stop adds a notch and holds the ward longer. With three notches it goes off by itself. A dash or a fall loses it.',
   saysWardOut: 'Press again while Hộ Thể stands to throw everything it has stopped at the foes ahead. The more notches, the farther and harder.',
   saysQuake: 'Blows that land fill the ring round the button. Once it is full you strike the ground and floor the smaller foes around you. A moment later the same spot bursts again, wider.',
   saysChainThrust: 'For 4 seconds after Song Kình lands: two low blows, then one fist through every foe in line.',

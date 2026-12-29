@@ -6,17 +6,20 @@ import type { Span } from '../../server/protocol';
 import type { DuelRecord, Verdict } from '../engine/duels';
 import { TOWER, type Hand } from '../engine/commands';
 import type { PadBrand } from '../engine/gamepad';
+import type { HudSkill } from '../engine/fighters';
 import type { Downfall, Windup } from '../engine/ledger';
 import type { RunRecord } from '../engine/record';
 import { settingsOf, type Chosen, type Settings } from '../engine/settings';
 import type { Leg } from '../engine/course';
 import { BLANK, type SoulRecord } from '../engine/souls';
-import type { ArmsId, Bane, BiomeId, BladeArchetype, BladePhase, BladeTier, BlessingId, BondId, DamageSource, EnemyKind, Exhibit, FormationId, LordKind, OathId, OmenId, VolleyState, WavePhase } from '../game/types';
+import type { ArmsId, Bane, BiomeId, BladeArchetype, BladePhase, BladeTier, BlessingId, BondId, CallingId, DamageSource, EnemyKind, Exhibit, FormationId, LordKind, OathId, OmenId, VolleyState, WavePhase } from '../game/types';
 import type { BoardView, DailyTrial, Entry, Own } from '../net/ladder';
 import type { TowerLink, TowerState } from '../net/tower';
 import type { MemoryReport } from '../render/gpuMemory';
 import type { PassCosts } from '../render/meter';
 import type { PaintStyle } from '../render/painting';
+import type { Slot } from '../slots';
+import type { Reason, Seen } from '../world/crafts/craft';
 import type { Group, Stop } from './hub/way';
 import type { Told } from './notices';
 import type { TowerPage } from './towerPages';
@@ -100,6 +103,13 @@ export interface HudState {
   pad: PadBrand | null;
   /** Where the keys count now, and which skills they have there. */
   hand: Hand;
+  /** What the skills of whoever fights live on, how each of them stands, and which of them did nothing just now and why. The
+   * swordsman of the Tower has none of this: his bars are the fields below. */
+  craft: Seen | null;
+  skills: readonly HudSkill[];
+  refused: readonly [slot: Slot, why: Reason] | null;
+  /** Nội Lực: how often souls have made him stronger, for whoever gets no blades. */
+  force: number;
   /** How the last picture was painted, or this one is. */
   paint: PaintStyle;
   hp: number;
@@ -195,8 +205,9 @@ export interface HudState {
   rush: Rush | null;
   duelTime: number;
   duels: DuelRecord;
-  /** What he sets out with next time. */
+  /** What he sets out with next time, and whom as. */
   arms: ArmsId;
+  calling: CallingId;
   verdict: Verdict | null;
   /** The name on the leaderboard, empty until he has signed once. */
   playerName: string;
@@ -246,6 +257,10 @@ export const INITIAL_HUD: HudState = {
   error: null,
   pad: null,
   hand: TOWER,
+  craft: null,
+  skills: [],
+  refused: null,
+  force: 0,
   paint: 'ink',
   hp: 1,
   mail: 0,
@@ -311,6 +326,7 @@ export const INITIAL_HUD: HudState = {
   duelTime: 0,
   duels: {},
   arms: 'pair',
+  calling: 'sword',
   verdict: null,
   playerName: '',
   entry: { state: 'none' },
@@ -390,6 +406,8 @@ export interface GameCommands {
   toTitle(): void;
   setBiome(biome: BiomeId): void;
   setArms(arms: ArmsId): void;
+  /** Whom he sets out as from now on. On the title he then stands there himself. */
+  setCalling(calling: CallingId): void;
   openSettings(): void;
   /** One page back, where one was opened from another. */
   closeSettings(): void;

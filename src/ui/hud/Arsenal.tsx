@@ -13,6 +13,7 @@ import { Lords } from '../parts/Lords';
 import { Meter } from '../parts/Meter';
 import { tap } from '../parts/tap';
 import { useHud, type GameCommands, type HudBlade, type HudState } from '../store';
+import { SkillBars, useLook } from './Skills';
 
 interface ArsenalProps {
   game: GameCommands;
@@ -205,6 +206,16 @@ function CallPrompt({ game, touch }: ArsenalProps) {
 
 export function Arsenal({ game, touch }: ArsenalProps) {
   const t = useT('tower');
+  const look = useLook();
+  if (look) {
+    return (
+      <section className="arsenal arsenal--skills" aria-label={t('fight.skills')}>
+        {!touch && <Dash />}
+        {!touch && <Lords />}
+        {!touch && <SkillBars />}
+      </section>
+    );
+  }
   return (
     <section className="arsenal" aria-label={t('fight.blades')}>
       {!touch && <Dash />}

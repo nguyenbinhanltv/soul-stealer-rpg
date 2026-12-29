@@ -1,13 +1,13 @@
 /** The lords who serve him, in the order in which they come. A line under the one who is next fills while they rest. */
 import type { CSSProperties } from 'react';
 import { GUARD } from '../../game/config';
-import { useT } from '../../i18n/useT';
 import { calledOf } from '../screens/pages';
 import { useHud } from '../store';
+import { useVoice } from '../voice';
 import { Emblem } from './Emblem';
 
 export function Lords({ named = false }: { named?: boolean }) {
-  const t = useT('tower');
+  const t = useVoice();
   const lords = useHud((s) => s.lords);
   const next = useHud((s) => s.lord);
   const ready = useHud((s) => s.lordReady);

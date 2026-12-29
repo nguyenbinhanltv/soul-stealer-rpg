@@ -7,9 +7,11 @@ import { ActionHint, KeyHint } from '../parts/Button';
 import { Icon } from '../parts/icons';
 import { tap } from '../parts/tap';
 import { Coin, Vital } from '../parts/Vital';
-import face from '../portraits/sword.png';
+import { portraits } from '../portraits';
 import { useHud, type GameCommands } from '../store';
-import { LOW_HEALTH } from './Vitals';
+import { fighting, useVoice } from '../voice';
+import { useLook } from './Skills';
+import { Force, LOW_HEALTH } from './Vitals';
 
 interface SelfProps {
   game: GameCommands;
@@ -75,7 +77,9 @@ function Auto({ game, touch }: SelfProps) {
 }
 
 export function Self({ game, touch }: SelfProps) {
-  const t = useT('tower');
+  const t = useVoice();
+  const look = useLook();
+  const face = useHud((s) => portraits[fighting(s.hand.calling)]);
   const hp = useHud((s) => Math.ceil(s.hp));
   const max = useHud((s) => Math.ceil(s.maxHp));
   const mail = useHud((s) => s.mail);
@@ -103,9 +107,13 @@ export function Self({ game, touch }: SelfProps) {
           shown: hp + ' / ' + max + (mail > 0 ? ' +' + mail : ''),
         }}
         rank={
-          <span className="rank__meaning" lang="vi">
-            {name}
-          </span>
+          look ? (
+            <Force />
+          ) : (
+            <span className="rank__meaning" lang="vi">
+              {name}
+            </span>
+          )
         }
         purse={<span aria-hidden="true">{touch ? gauge + ' / ' + need : t('fight.souls', { now: gauge, need })}</span>}
         growth={{ label: t('fight.soulsFor'), value: gauge / need, text: t('fight.soulsNow', { now: gauge, need }) }}

@@ -1,5 +1,6 @@
 /** Who he is in this run: his rank, what his strength has come to, his blessings and who serves him. */
 import { marksIn } from '../../engine/arms';
+import { carriesBlades } from '../../engine/calling';
 import { FAMILIES, KINDS } from '../../engine/souls';
 import { accountTower } from '../../flags';
 import { ARMS, BLESSINGS, BOND, BONDS, GUARD, MAX_TIER, OATH, OATHS } from '../../game/config';
@@ -12,6 +13,7 @@ import { Emblem } from '../parts/Emblem';
 import { Meter } from '../parts/Meter';
 import { meaningOf, PAGES } from '../screens/pages';
 import { useHud, type HudGift } from '../store';
+import { useVoice } from '../voice';
 import { Figures } from './Figures';
 import type { Place } from './place';
 
@@ -90,7 +92,7 @@ function Gift({ blessing, level, bond }: HudGift) {
 }
 
 function Oath() {
-  const t = useT('tower');
+  const t = useVoice();
   const oath = useHud((s) => s.oath);
   if (!oath) return null;
   return (
@@ -173,7 +175,7 @@ function Lasting() {
   const marks = useHud((s) => marksIn(s.duels));
   const met = useHud((s) => Object.keys(s.souls.foes).length);
   const forged = useHud((s) => FAMILIES.reduce((sum, family) => sum + s.souls.blades[family], 0));
-  const arms = useHud((s) => s.arms);
+  const arms = useHud((s) => (carriesBlades(s.calling) ? s.arms : null));
   const share = (now: number, all: number) => t('pages.share', { now, all });
   return (
     <>
@@ -191,7 +193,7 @@ function Lasting() {
             [t('pages.souls'), share(met, KINDS.length)],
             [t('pages.forged'), share(forged, FAMILIES.length * MAX_TIER)],
             [t('pages.marks'), share(marks, 3 * KINDS.length)],
-            [t('title.arms'), ARMS[arms].name],
+            ...(arms ? ([[t('title.arms'), ARMS[arms].name]] as const) : []),
           ]}
         />
       </section>

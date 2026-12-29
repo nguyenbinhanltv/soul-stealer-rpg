@@ -9,6 +9,7 @@ import { roman } from '../format';
 import { useLinger } from '../hooks';
 import type { OathId } from '../../game/types';
 import { PLEDGE, useHud, type GameCommands, type HudGift } from '../store';
+import { useVoice } from '../voice';
 
 const FADE_MS = 320;
 
@@ -50,7 +51,7 @@ function Label({ gift: { blessing, level, bond }, index, game }: { gift: HudGift
 }
 
 function Pledge({ oath, index, game }: { oath: OathId; index: number; game: GameCommands }) {
-  const t = useT('tower');
+  const t = useVoice();
   const near = useHud((s) => s.near === index);
   const pin = usePin(game, index);
   return (

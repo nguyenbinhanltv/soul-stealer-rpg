@@ -4,7 +4,7 @@
  * up when it is drawn, so it changes with the language while it is still on the screen.
  */
 import { AEGIS, ARMY, BLADES, BLESSINGS, BONDS, COUNTERS, CRANE, CRESCENT, DIPPER, DUEL, FERRY, FORMATIONS, FOX, GATE, GROVE, GUARD, IAIDO, ICE, INTENT, ISSEN, LAST, LEVIN, MADA, MYRIAD, OATH, OATHS, OMENS, ORDEAL, PARRY, POINT, RELICS, RIDE, RUSH, SHADE, SPIDER, STILL, TAM_THUC, TEMPER, TOAD, TOLL, TRUNG_LANG, VOLATILE, WHEEL, WIND } from '../game/config';
-import type { BiomeId, BladeArchetype, BlessingId, BondId, FormationId, LordKind, OathId, OmenId } from '../game/types';
+import type { BiomeId, BladeArchetype, BlessingId, BondId, CallingId, FormationId, LordKind, OathId, OmenId } from '../game/types';
 import type { PlainKey, Say } from '../i18n';
 import { rankAt, rankIn, roman } from './format';
 import type { Tidings } from './habits';
@@ -88,8 +88,15 @@ const HINTS = {
   offer: ['offer', line('notices.offers')],
   oath: ['oath', OATH.name, 'now'],
   bolt: ['counter', LEVIN.name, 'soon'],
+  follows: ['counter', line('world.chain'), 'now'],
+  blows: ['counter', line('world.quake')],
 } satisfies Record<string, readonly [HudBanner['kind'], Told, HudBanner['when']?]>;
 type Hint = keyof typeof HINTS;
+
+/** What a calling calls otherwise than the swordsman, and what is nothing for it. The words themselves have a line of its own: see voice.ts. */
+const OWN: Partial<Record<CallingId, Partial<Record<Hint, Told | null>>>> = {
+  fist: { turned: line('world.ward'), last: line('world.chain'), dredge: line('world.quake'), issen: null, drawn: null, ride: null, point: null, formations: null },
+};
 
 /** Hearing the bell teaches the same as being told to strike it. */
 const TOPIC: Partial<Record<Hint, Hint>> = { tolled: 'toll' };
@@ -97,9 +104,12 @@ const TOPIC: Partial<Record<Hint, Hint>> = { tolled: 'toll' };
 /** What he has been told in this run, or has found out by himself. */
 export class Hints {
   private readonly known = new Set<Hint>();
+  private own: Partial<Record<Hint, Told | null>> = {};
 
-  clear(): void {
+  /** Somebody sets out anew. */
+  clear(calling: CallingId = 'sword'): void {
     this.known.clear();
+    this.own = OWN[calling] ?? {};
   }
 
   /** He needs no telling. */
@@ -109,10 +119,11 @@ export class Hints {
 
   /** The words for it, the first time. */
   give(id: Hint): Notice | null {
-    if (this.known.has(TOPIC[id] ?? id)) return null;
+    const own = this.own[id];
+    if (own === null || this.known.has(TOPIC[id] ?? id)) return null;
     this.skip(id);
     const [kind, title, when]: readonly [HudBanner['kind'], Told, HudBanner['when']?] = HINTS[id];
-    return { kind, title, sub: line(`notices.${id}`), when, missed: () => this.known.delete(TOPIC[id] ?? id) };
+    return { kind, title: own ?? title, sub: line(`notices.${id}`), when, missed: () => this.known.delete(TOPIC[id] ?? id) };
   }
 }
 
@@ -162,6 +173,8 @@ export const notices = {
   }),
   bond: (id: BondId): Notice => ({ kind: 'bond', title: BONDS[id].name, sub: line(`gifts.${id}`) }),
   rank: (index: number): Notice => ({ kind: 'rank', title: rankAt(index).name, sub: (t) => rankIn(t, index) || t('notices.rank') }),
+  /** Souls have made him stronger, who gets no blades. */
+  force: (n: number): Notice => ({ kind: 'temper', title: (t) => `${t('fight.force')} ${roman(n)}`, sub: line('notices.force') }),
   blade: (family: BladeArchetype): Notice => ({ kind: 'blade', title: BLADES[family].name, sub: line(`notices.${family}Joins`) }),
   /** With a full fan and no pair to merge, souls raise a single blade. */
   forged: (family: BladeArchetype, tier: number, alone: boolean): Notice => ({

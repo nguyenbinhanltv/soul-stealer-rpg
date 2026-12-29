@@ -37,6 +37,11 @@ export default area({
   parryTouch: 'Slash as they land',
   slash: 'Slash by hand',
   slashTouch: 'Turn {auto} off, hold Slash',
+  // For whoever has the four skills of the open world here as well
+  dash_fist: 'Dash through attacks',
+  parry_fist: 'Strike by hand, and send fire back',
+  parryTouch_fist: 'Turn Auto off, hold Strike',
+  skillTouch: 'Tap {name}',
   season: 'Change season',
   sound: 'Sound on or off',
   performance: 'Performance',

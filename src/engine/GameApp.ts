@@ -19,9 +19,10 @@ import { archive, blankMastery, journal, train, type Entry } from './history';
 import { rehearse, PracticeStats, type Practice } from './practice';
 import { Soundscape, type SoundLevel } from '../audio/Soundscape';
 import { isOfTrials, type RunResult, type Span } from '../../server/protocol';
-import { BIOME_ORDER, BLESSING_ORDER, CRESCENT, DUEL, GROVE, isBoss, isBossWave, isLord, OFFER, PARRY, THRUST, TICK } from '../game/config';
+import { BIOME_ORDER, CRESCENT, DUEL, GROVE, isBoss, isBossWave, isLord, OFFER, PARRY, THRUST, TICK } from '../game/config';
 import { bondOf, isBonded, wakenedBy } from '../game/bonds';
 import { isDaily } from '../game/daily';
+import { CALLINGS } from '../game/callings';
 import { bellRested } from '../game/formation';
 import { isCutReady } from '../game/issen';
 import { lastingPower } from '../game/progression';
@@ -30,7 +31,7 @@ import { outcomeOf } from '../game/replay';
 import { createSim } from '../game/sim';
 import { recorded,openTape } from '../game/tape';
 import { answerTo } from '../game/wounds';
-import type { ArmsId, BiomeId, EnemyKind, Exhibit, FormationId, GameEvent, OfferState, PlayerInput } from '../game/types';
+import type { ArmsId, BiomeId, CallingId, EnemyKind, Exhibit, FormationId, GameEvent, OfferState, PlayerInput } from '../game/types';
 import { accountTower, flags } from '../flags';
 import { speak, t } from '../i18n';
 import { Ladder } from '../net/ladder';
@@ -62,11 +63,15 @@ import { Hints, inWords, line, notices, type Notice } from '../ui/notices';
 import { readPanels } from '../ui/panels';
 import { towerBook, type TowerPage } from '../ui/towerPages';
 import { PLEDGE, type FightSample, type GameCommands, type HudState, type HudStore, type Screen } from '../ui/store';
+import type { Slot } from '../slots';
+import type { Reason } from '../world/crafts/craft';
 import { readArms, writeArms } from './arms';
+import { isTaken, readCalling, writeCalling } from './calling';
 import { enter, judge, readDuels, writeDuels } from './duels';
 import { ALWAYS, Feeling, LAST_OF_WAVE, type Feel } from './feel';
+import { canEnd, craftIn, isResting, skillsIn } from './fighters';
 import { InputController } from './input';
-import { keymapOf, TOWER } from './commands';
+import { HANDS, keymapOf } from './commands';
 import { readLayout } from './keys';
 import { SeasonChoice } from './seasonChoice';
 import { readChosen, settingsOf, SHARE, writeChosen, type Chosen, type Settings } from './settings';
@@ -87,6 +92,8 @@ const VERDICT = { boss: 3, others: 1.5 };
 /** Metres above the water at which the label of a lotus ends, just over its sign. */
 const LABEL_HEIGHT = 2.55;
 const SIGN_HEIGHT = 1.5;
+/** Seconds for which it says why a skill did nothing. */
+const REFUSED = 1.2;
 /** From this shake of the camera on, a gamepad shakes as well. */
 const FELT = 0.18;
 /** With so many foes about, it is time to tell him of the bell. */
@@ -103,6 +110,9 @@ const IDLE: PlayerInput = { moveX: 0, moveZ: 0, slash: false, dash: false, dashH
 
 /** The old one if nothing in it has changed, so that nobody is told for nothing. */
 const keep = <T extends object>(old: T | null, next: T): T => (old && (Object.keys(next) as (keyof T)[]).every((key) => Object.is(old[key], next[key])) ? old : next);
+
+/** The same for what is small and has layers. */
+const alike = <T>(old: T, next: T): T => (JSON.stringify(old) === JSON.stringify(next) ? old : next);
 
 export class GameApp implements GameCommands {
   private readonly core = createSim();
@@ -174,6 +184,8 @@ export class GameApp implements GameCommands {
   /** Volleys thrown. */
   private volleys = 0;
   private trials = 0;
+  /** Seconds for which it still says why a skill did nothing. */
+  private refusedLeft = 0;
   /** The record this run has to beat. */
   private toBeat: RunRecord | null = null;
   private readonly stillness = new Stillness();
@@ -285,7 +297,7 @@ export class GameApp implements GameCommands {
       },
       onPage: (page) => page !== 'party' && this.openGroup(page === 'book' ? 'arts' : 'map'),
     });
-    this.input.bind(keymapOf(this.settings, TOWER));
+    this.input.bind(keymapOf(this.settings, HANDS.sword));
     const options = { signal: this.abort.signal };
     canvas.addEventListener(
       'webglcontextlost',
@@ -351,7 +363,7 @@ export class GameApp implements GameCommands {
   private readSaves(): void {
     const best = readRecord();
     const duels = readDuels();
-    this.hud.set({ best, souls: readSouls(best), duels, arms: readArms(duels) });
+    this.hud.set({ best, souls: readSouls(best), duels, arms: readArms(duels), calling: readCalling() });
   }
 
   private readonly startup: Record<string, number> = {};
@@ -548,9 +560,10 @@ export class GameApp implements GameCommands {
   start(): void {
     if (!this.ctx || this.lost) return;
     this.clearUp();
-    this.toBeat = this.hud.get().best;
+    const { best, arms, calling } = this.hud.get();
+    this.toBeat = isTaken(calling) ? best : null;
     this.presented.clear();
-    this.sim.startRun({ seed: this.ladder.begin(), biome: this.sim.state.biome, arms: this.hud.get().arms });
+    this.sim.startRun({ seed: this.ladder.begin(isTaken(calling)), biome: this.sim.state.biome, arms, calling });
     this.setOut();
   }
 
@@ -558,11 +571,12 @@ export class GameApp implements GameCommands {
   startDaily(): void {
     if (!this.ctx || this.lost) return;
     this.clearUp();
-    const seed = this.ladder.beginDaily();
+    const { calling } = this.hud.get();
+    const seed = this.ladder.beginDaily(isTaken(calling));
     if (seed === null) return;
     this.toBeat = null;
     this.presented.clear();
-    this.sim.startRun({ seed });
+    this.sim.startRun({ seed, calling });
     this.setOut();
   }
 
@@ -590,7 +604,8 @@ export class GameApp implements GameCommands {
       } catch { this.failedRestore(); }
     } else {
       clearCheckpoint(this.slot);
-      this.sim.startRun({ seed: Math.floor(Math.random() * 2 ** 31), biome: this.sim.state.biome, arms: this.hud.get().arms });
+      const { arms, calling } = this.hud.get();
+      this.sim.startRun({ seed: Math.floor(Math.random() * 2 ** 31), biome: this.sim.state.biome, arms, calling });
       this.setOut();
     }
   }
@@ -911,7 +926,7 @@ export class GameApp implements GameCommands {
     this.paused = false;
     this.hitstop = 0;
     this.feeling.clear();
-    this.hints.clear();
+    this.hints.clear(this.sim.state.calling);
     this.dashes = this.claws = this.volleys = this.trials = 0;
     this.slowLeft = 0;
     this.input.release();
@@ -1029,7 +1044,7 @@ export class GameApp implements GameCommands {
     this.input.release();
     this.input.enabled = false;
     this.verdictLeft = 0;
-    this.sim.toTitle();
+    this.sim.toTitle(this.hud.get().calling);
     this.season.settle();
     this.meter.timing = this.hud.get().debug;
     this.training = null;
@@ -1153,7 +1168,7 @@ export class GameApp implements GameCommands {
       this.tune();
       this.resized = true;
     }
-    if (settings.keys !== before.keys || settings.binds !== before.binds) this.input.bind(keymapOf(settings, TOWER));
+    if (settings.keys !== before.keys || settings.binds !== before.binds) this.input.bind(keymapOf(settings, this.hud.get().hand));
     if (settings.autoSlash !== before.autoSlash) this.turnsAuto = this.sim.state.player.autoSlash !== settings.autoSlash;
     this.hud.set({ settings });
   }
@@ -1174,6 +1189,12 @@ export class GameApp implements GameCommands {
   setArms(arms: ArmsId): void {
     writeArms(arms);
     this.hud.set({ arms });
+  }
+
+  setCalling(calling: CallingId): void {
+    writeCalling(calling);
+    this.hud.set({ calling });
+    if (this.sim.state.phase === 'title') this.sim.toTitle(calling);
   }
 
   /** Silence, and back to the level before it. */
@@ -1380,6 +1401,14 @@ export class GameApp implements GameCommands {
     this.batches.push(events);
   }
 
+  /** The keys, the buttons and the bars go with whoever is there now. */
+  private takeHand(): void {
+    const hand = HANDS[this.sim.state.calling];
+    if (hand === this.hud.get().hand) return;
+    this.hud.set({ hand });
+    this.input.bind(keymapOf(this.settings, hand));
+  }
+
   private frame(dt: number, drawn = true): void {
     if (!this.ctx) return;
     if (this.tells) {
@@ -1390,6 +1419,7 @@ export class GameApp implements GameCommands {
     this.hitstopRest = Math.max(0, this.hitstopRest - dt);
 
     let steps = 0;
+    this.takeHand();
     const { held } = this;
     if (held !== this.hud.get().awaits) this.hud.set({ awaits: held });
     if (held) this.accumulator = 0;
@@ -1532,6 +1562,18 @@ export class GameApp implements GameCommands {
     const feel = this.feeling.of(event);
     if (feel) this.feel(feel);
     switch (event.type) {
+      case 'refused':
+        this.refuse(event.slot, event.reason);
+        break;
+      case 'act':
+        if (event.skill === 'rush' && event.stage && event.count) this.explain('follows');
+        break;
+      case 'blowsFull':
+        this.explain('blows');
+        break;
+      case 'force':
+        this.announce(notices.force(event.force));
+        break;
       case 'parry':
         if (event.chain) this.announce(notices.chain(event.chain));
         break;
@@ -1809,6 +1851,11 @@ export class GameApp implements GameCommands {
     this.hud.set({ entrance: true });
   }
 
+  private refuse(slot: Slot, why: Reason): void {
+    this.hud.set({ refused: [slot, why] });
+    this.refusedLeft = REFUSED;
+  }
+
   private readonly tickInput = { ...IDLE };
 
   /** While a boss makes its entrance the keys do nothing, except that whoever is in a hurry can go on. */
@@ -1821,6 +1868,8 @@ export class GameApp implements GameCommands {
       this.turnsAuto = false;
       if (this.formsUp === this.sim.state.formation.id) this.formsUp = null;
       input.formation ||= this.formsUp !== null;
+      if (input.thrust && isResting(this.sim.state, 'q')) this.refuse('q', 'rest');
+      if (input.volley && isResting(this.sim.state, 'e')) this.refuse('e', 'rest');
       return input;
     }
     if (input.dash || input.volley) this.rig.dismiss();
@@ -1865,7 +1914,7 @@ export class GameApp implements GameCommands {
 
   private saveBest(): void {
     const { result } = this;
-    if (this.offline || this.playback || this.training || !this.running || this.sim.state.duel || isDaily(this.sim.state.seed) || !surpasses(result, this.hud.get().best)) return;
+    if (this.offline || this.playback || this.training || !this.running || this.sim.state.duel || !isTaken(this.sim.state.calling) || isDaily(this.sim.state.seed) || !surpasses(result, this.hud.get().best)) return;
     writeRecord(result);
     this.hud.set({ best: result });
   }
@@ -1934,6 +1983,7 @@ export class GameApp implements GameCommands {
     this.perfTime += dt;
     this.perfFrames++;
     this.hudTimer -= dt;
+    if (this.refusedLeft > 0 && !this.paused) this.refusedLeft -= dt;
     if (this.hudTimer > 0) return;
     this.hudTimer = HUD_INTERVAL;
     this.panelsTimer -= HUD_INTERVAL;
@@ -1945,7 +1995,9 @@ export class GameApp implements GameCommands {
     const { player, soul, volley, wheel, formation, wave, offer, blessings, rank, boss, blades, enemies, stats, omen, intent, myriad, duel, toll, grove, guard, ordeal, laden } = this.sim.state;
     const host = boss && enemies.find(({ id }) => id === boss.enemyId);
     const drawing = boss && (host?.attack === 'art' || host?.attack === 'veil' || host?.attack === 'maze') && host.anim !== 'recover';
-    const issen = isCutReady(player, enemies);
+    const craft = craftIn(this.sim.state);
+    // Only the sword goes through somebody who reels.
+    const issen = !craft && isCutReady(player, enemies);
     if (toll.charge >= 1 && enemies.length >= CROWD && !boss && !duel) this.explain('toll');
     // Once it stands, and the call of the wave has been read.
     if (grove.fades < 0 && grove.stalks.some(({ age, cut }) => cut < 0 && age > GROVE.grows + 1.5)) this.explain('grove');
@@ -1960,7 +2012,8 @@ export class GameApp implements GameCommands {
         const h = current.blades[i];
         return h.id === b.id && h.tier === b.tier && h.phase === b.phase;
       });
-    const sameGifts = current.gifts.reduce((sum, { level }) => sum + level, 0) === BLESSING_ORDER.reduce((sum, id) => sum + blessings[id], 0);
+    const known = CALLINGS[this.sim.state.calling].gifts;
+    const sameGifts = current.gifts.reduce((sum, { level }) => sum + level, 0) === known.reduce((sum, id) => sum + blessings[id], 0);
     // Only the ring of the new layout shows them.
     const ways = flags.hub ? waysTo(this.sim.state, this.sight) : current.ways;
     const sameOffer = offer === this.offer;
@@ -1981,7 +2034,7 @@ export class GameApp implements GameCommands {
       thrust: 1 - player.thrustLeft / THRUST.rests,
       thrustRest: secondsLeft(player.thrustLeft),
       issen,
-      last: issen && last,
+      last: last && (issen || canEnd(this.sim.state)),
       lords: current.lords.length === guard.lords.length ? current.lords : [...guard.lords],
       lord: guard.lords[guard.next] ?? null,
       lordReady: 1 - guard.restLeft / guard.rest,
@@ -2003,7 +2056,7 @@ export class GameApp implements GameCommands {
       near: offer ? this.lotuses.findIndex((place) => place && Math.hypot(place.x - player.x, place.z - player.z) < OFFER.radius * 1.6) : -1,
       pledge: offer?.oath?.id ?? null,
       oath: this.sim.state.oath,
-      gifts: sameGifts ? current.gifts : BLESSING_ORDER.filter((id) => blessings[id] > 0).map((id) => ({ blessing: id, level: blessings[id], bond: isBonded(blessings, bondOf(id)) ? bondOf(id) : null })),
+      gifts: sameGifts ? current.gifts : known.filter((id) => blessings[id] > 0).map((id) => ({ blessing: id, level: blessings[id], bond: isBonded(blessings, bondOf(id)) ? bondOf(id) : null })),
       rank: rank.index,
       rankPoints: rank.points,
       rankFloor: rank.floor,
@@ -2020,6 +2073,13 @@ export class GameApp implements GameCommands {
       time: stats.time,
       duelTime: duel ? Math.floor(duel.time * 10) / 10 : 0,
     };
+    if (craft || current.craft) {
+      patch.craft = alike(current.craft, craft);
+      patch.skills = alike(current.skills, skillsIn(this.sim.state, craft));
+      patch.force = this.sim.state.fist?.force ?? 0;
+      // Meanwhile it may have come after all.
+      if (current.refused && (this.refusedLeft <= 0 || !patch.skills.some(({ slot, ready }) => slot === current.refused![0] && ready < 1))) patch.refused = null;
+    }
     if (flags.hub && !duel && this.sim.state.phase === 'playing') patch.course = walked(current.course, { seed: this.sim.state.seed, wave: wave.number, season: this.season.shown, cleared: wave.phase === 'cleared', lord: patch.boss?.kind ?? null });
     if(this.settings.radar && !this.rig.presenting){
       patch.radar=threatsOf(this.sim.state,1,(x,y,z)=>this.sight.isBeyond(x,y,z))

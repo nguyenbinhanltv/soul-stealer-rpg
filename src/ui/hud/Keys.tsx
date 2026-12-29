@@ -13,7 +13,9 @@ import { hold, tap } from '../parts/tap';
 import { flags } from '../../flags';
 import { useHud, type GameCommands } from '../store';
 import type { TouchInput } from '../touch/TouchControls';
+import { useVoice } from '../voice';
 import { dashOf, VOLLEYS } from './Arsenal';
+import { SkillKeys, useLook } from './Skills';
 
 /** Outside runs fervor, with a notch from where on the wheel turns; inside sword intent, in the colour of souls. */
 export function Rings() {
@@ -58,7 +60,7 @@ const Fill = ({ share }: { share: number }) => <span className="hub-fill" style=
 const SWING_MS = 400;
 
 function Slash({ input }: { input: TouchInput }) {
-  const t = useT('tower');
+  const t = useVoice();
   const edge = useHud((s) => s.edge);
   const swing = () => {
     input.setSlash(true);
@@ -153,6 +155,7 @@ function Wheel({ input }: { input: TouchInput }) {
 
 export function Keys({ input }: { input: TouchInput }) {
   const t = useT('tower');
+  const look = useLook();
   // A key that he holds as the fight stops must not stay down.
   useEffect(
     () => () => {
@@ -166,9 +169,15 @@ export function Keys({ input }: { input: TouchInput }) {
     <nav className="hub-keys" aria-label={t('fight.actions')}>
       <Slash input={input} />
       <Dash input={input} />
-      {flags.keys && <Thrust input={input} />}
-      <Volley input={input} />
-      <Wheel input={input} />
+      {look ? (
+        <SkillKeys input={input} />
+      ) : (
+        <>
+          {flags.keys && <Thrust input={input} />}
+          <Volley input={input} />
+          <Wheel input={input} />
+        </>
+      )}
     </nav>
   );
 }
