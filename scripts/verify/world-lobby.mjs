@@ -160,7 +160,6 @@ try {
   await guest.page.locator('.lobby').waitFor({ state: 'detached' });
   await guest.page.keyboard.press('Escape');
   await guest.page.locator('.page-ways').getByRole('button', { name: /^Thế Giới Mở/ }).waitFor();
-  assert.equal(await guest.page.locator('.page-ways').getByRole('button', { name: /^Võ Đài/ }).count(), 0, 'The pause leads to an arena that this server does not have');
   await guest.shot('pause');
   await guest.page.locator('.page-ways').getByRole('button', { name: /^Thế Giới Mở/ }).click();
   await guest.page.locator('.lobby:not([inert])').waitFor();
@@ -221,12 +220,16 @@ try {
   await back.page.locator('.lobby__mode[aria-pressed=true]', { hasText: 'Võ Đài' }).waitFor();
   assert.match(await back.focused(), /button--primary/);
 
-  // --- And into it from the pause of the tower -----------------------------------------------------------------------
-  await back.mode('Tháp Vô Hạn').click();
-  await back.primary.click();
-  await back.page.locator('.lobby').waitFor({ state: 'detached' });
-  await back.page.keyboard.press('Escape');
-  await back.page.locator('.page-ways').getByRole('button', { name: /^Võ Đài/ }).click();
+  // --- And into it from the pause of the tower, which only leads where the server has one ----------------------------
+  const pauseInTower = async (seen) => {
+    await seen.mode('Tháp Vô Hạn').click();
+    await seen.primary.click();
+    await seen.page.locator('.lobby').waitFor({ state: 'detached' });
+    await seen.page.keyboard.press('Escape');
+    await seen.page.locator('.page-ways').getByRole('button', { name: /^Thế Giới Mở/ }).waitFor();
+    return seen.page.locator('.page-ways').getByRole('button', { name: /^Võ Đài/ });
+  };
+  await (await pauseInTower(back)).click();
   await back.page.locator('.lobby:not([inert])').waitFor();
   assert.equal(await back.mode('Võ Đài').getAttribute('aria-pressed'), 'true', 'The lobby does not open on the arena');
   assert.deepEqual(back.errors, []);
@@ -234,6 +237,7 @@ try {
   const without = await visit({ session: { ...people.own, arena: undefined }, kept: { 'hk-world-mode': 'arena' } });
   await without.page.getByText('Huyền Sương', { exact: true }).first().waitFor();
   assert.equal(await without.mode('Võ Đài').count(), 0, 'An arena that this server does not have');
+  assert.equal(await (await pauseInTower(without)).count(), 0, 'The pause leads to an arena that this server does not have');
   await without.context.close();
 } catch (e) {
   await last?.shot('stopped').catch(() => {});
