@@ -16,7 +16,9 @@ beforeAll(async () => void (await load('en')));
 beforeEach(() => hud.set(INITIAL_HUD));
 afterEach(() => vi.unstubAllGlobals());
 
-const game = new Proxy({}, { get: () => () => {} }) as GameCommands;
+/** Nobody is signed in, and nothing here asks for a server. */
+const tower = { guest: null, unasked: false, asked() {}, soon() {}, sync: async () => {} };
+const game = new Proxy({}, { get: (_, name) => (name === 'tower' ? tower : () => {}) }) as GameCommands;
 
 /** A run that has something of everything. */
 const RICH: Partial<HudState> = {
@@ -79,7 +81,7 @@ describe('the pages over a fight that stands still', () => {
     };
     Object.assign(flags, { languages: true });
     await inLanguage(language);
-    const all: TowerPage[] = ['character', 'arts', 'map', 'records', 'menu', 'settings', 'practice'];
+    const all: TowerPage[] = ['character', 'arts', 'map', 'records', 'menu', 'settings', 'practice', 'saves'];
     for (const screen of ['title', 'paused', 'dead'] as const)
       for (const name of all) {
         const page = await stage(() => h(Pages));

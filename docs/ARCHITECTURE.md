@@ -497,6 +497,16 @@ With the switch `hub` the pause is a page like the others: `pause` shows `menu`,
 - The texts are in `pages.ts` of both languages. Names, advice and tales come from the areas that had them already. Where the pages want other English than the title and the pause had, it is in `en/hubLines.ts` and counts only with the switch, so without it not a word changes.
 - The leaderboard is asked for each time its tab opens, because others write on it too. The menu offers the arena only if the server has told the lobby that it is open.
 
+### The Tower on the account
+
+With the page flag `tower` and the server features `account` and `tower`, `TowerLink` (`src/net/tower.ts`) holds this browser against the account and tells `hud.tower` how things stand. The rules of joining are in `src/tower/profile.ts`, which the page and the server share, so the page shows exactly what will be written.
+
+- The page `saves` (`ui/tower/SavesPage.tsx`) has everything about it: both sides and what they come to, the choice where there are more builds than room, what was added and how to take it back, what was put aside, and one line for whatever stands in the way. What a line of the table says is in `saves/sides.ts`, which draws nothing.
+- `saves` stands in no group of `towerBook`. So it counts to the page it was opened from, and `Way.leave` forgets it: nobody comes back to it from a fight. Over a run that waits it can only be read.
+- Both sides come up by themselves once for each account (`unasked`), over a lobby that nobody has touched. After that they are a line in the corner of the lobby and a row of the menu.
+- What a run has brought (`parts/Brought.tsx`) is said when the board has placed it. The trial of the day brings nothing, so nothing is said there. `brought` always belongs to the run that was counted last.
+- `Session.fighter.carried` is what the character of the open world has on it. The lobby and the page of the character only show it (`parts/Carried.tsx`): in the tower everybody has standard power. The names of the gear are in the area `gear`, and `tests/fighter.test.ts` holds the Vietnamese ones to those of the server.
+
 ### The lobby
 
 Behind the same switch, `src/ui/lobby` takes the place of the title. The tower, the open world and the arena stand one under the other, the first press shows what belongs to a mode, and the second goes in. It opens on the mode played last, which any run of the tower sets as well. The arena is only known once the server has answered: whoever fought there last is led back to it then, unless he has touched something before.

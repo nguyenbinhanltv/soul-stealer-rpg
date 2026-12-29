@@ -47,6 +47,8 @@ export default area({
   makeText: 'Choose a class, give your character a name, and step ashore at Bến Đèn.',
   haveOne: 'I have a character',
   guestText: `Your ${names.world} character lives on the server. What you have in the Tower stays on this device.`,
+  /** The same where the Tower can hang on the account. */
+  guestJoinText: `Your ${names.world} character lives on the server. What you have in the Tower can go onto the account too. You see both sides first.`,
   signIn: 'Sign in with {provider}',
   code: 'Use a recovery code',
   asGuest: 'Play without an account',

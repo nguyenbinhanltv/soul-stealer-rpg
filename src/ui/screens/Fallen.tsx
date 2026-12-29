@@ -4,6 +4,7 @@ import { flags } from '../../flags';
 import { useT } from '../../i18n/useT';
 import { clock, countIn, percent, pointed, rankAt, rankIn, times } from '../format';
 import { useFocusWhen } from '../hooks';
+import { Brought } from '../parts/Brought';
 import { Button } from '../parts/Button';
 import { Gifts } from '../parts/Gifts';
 import { Lords } from '../parts/Lords';
@@ -111,7 +112,12 @@ export function Fallen({ game, open, touch }: MenuScreenProps<GameCommands>) {
       <WaveReached />
       <RunFigures />
       <div className="fallen__entry" inert={!armed}>
-        {drill ? t('run.rehearsalOver') : offline ? t('run.offlineOver') : practice ? <PracticeResult game={game} /> : <Signature game={game} />}
+        {drill ? t('run.rehearsalOver') : offline ? t('run.offlineOver') : practice ? <PracticeResult game={game} /> : (
+          <>
+            <Signature game={game} />
+            <Brought />
+          </>
+        )}
       </div>
       <div className="menu__actions" inert={!armed}>
         {ready && <div className="fallen__others" aria-label={t('run.rewinds')}>

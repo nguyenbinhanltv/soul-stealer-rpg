@@ -9,7 +9,7 @@ import { useT } from '../../i18n/useT';
 import { compatible } from '../../storage/compat';
 import { countIn, dayIn } from '../format';
 import type { BlessingId } from '../../game/types';
-import type { GameCommands } from '../store';
+import { useHud, type GameCommands } from '../store';
 import { Button } from './Button';
 
 interface Commands {
@@ -68,6 +68,7 @@ export function Week() {
   const t = useT('tower');
   const [week, refresh] = useState(() => weekly());
   const { current, previous, goal, target } = week;
+  const kept = useHud((s) => s.tower.state === 'kept');
   const blade = favourite(current);
   const than = (now: number, last: number) => (previous.runs ? ` (${now > last ? '+' : ''}${countIn(t, now - last)})` : '');
   return (
@@ -87,7 +88,7 @@ export function Week() {
             </Fragment>
           ))}
       </p>
-      <p className="settings__hint">{t('journal.weekText')}</p>
+      <p className="settings__hint">{t(kept ? 'journal.weekKeptText' : 'journal.weekText')}</p>
       <h3 className="menu__label">{t('journal.recap')}</h3>
       <p>
         {t('journal.runs', { runs: current.runs, floor: current.wave })}

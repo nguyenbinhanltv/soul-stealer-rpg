@@ -281,7 +281,8 @@ export interface Lists {
 export const listsOf = ({ builds, school }: TowerProfile): Lists => ({ builds, presets: school.presets });
 export const withLists = (profile: TowerProfile, { builds, presets }: Lists): TowerProfile => ({ ...profile, builds: numbered(builds), school: { ...profile.school, presets: together(presets) } });
 
-const presetKey = ({ build: it }: Preset) => keyOf(it);
+/** What a build of the school is known by, whatever place it has. */
+export const presetKey = ({ build: it }: Preset) => keyOf(it);
 /** What of `some` is in `all`, or is not. */
 const sift = <T>(some: T[], all: T[], key: (it: T) => string, there: boolean) => {
   const known = new Set(all.map(key));
