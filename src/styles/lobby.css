@@ -604,6 +604,16 @@
   .lobby__carried ~ .lobby__note {
     order: 2;
   }
+  /* The arena says less and has two buttons. There it stands under them, on the same shade, and ends before the ronin. */
+  .lobby__box:not(:has(.lobby__standing)) > :is(.lobby__carried.lobby__carried, .lobby__carried ~ .lobby__acts) {
+    grid-column: 1 / -1;
+  }
+  .lobby__box:not(:has(.lobby__standing)) > .lobby__carried {
+    max-width: 55vw;
+  }
+  .lobby__box:not(:has(.lobby__standing)) > .lobby__carried ~ .lobby__note {
+    order: 0;
+  }
 }
 
 /* The smallest phones on their side: what belongs to a mode stands beside the modes, where there is room for it. */

@@ -619,6 +619,8 @@
 }
 .saves-pick .lozenge {
   flex: none;
+  /* Its corner stands out on the left, where the list would cut it off. */
+  margin-left: var(--space-1);
   transform: translateY(-1px) rotate(45deg);
 }
 .saves-pick .display {
