@@ -33,7 +33,7 @@ import { signs } from '../world/signs';
 import { Warnings, bearing } from '../world/warnings';
 import { setWarning, SOUL_COLOR, HOSTILE_COLOR } from './palette';
 import { fallen } from '../world/reactions';
-import { kick, SwingLead, tremble } from '../world/hand';
+import { kick, SkillLead, SwingLead, tremble } from '../world/hand';
 import { isWay } from '../world/crafts/sword';
 import { jolt, type Marks as MoveMarks } from '../world/moves';
 import { answerText, flashColor, healthDrain } from './worldFeedback';
@@ -105,7 +105,9 @@ const style: Record<string, string> = {
 const crestDots: Record<string, number> = { 'crest-slash': 2, 'crest-pierce': 3, 'crest-crush': 4 };
 export class WorldView {
   readonly hand = new SwingLead();
-  onSwing?: (e: Effect, self: Point, winter: boolean) => void;
+  readonly skills = new SkillLead();
+  /** What his own page shows ahead of the region is heard at once too. */
+  onLead?: (e: Effect, self: Point, winter: boolean) => void;
   /** When the view was last shaken, how, and which way. */
   private impact = -Infinity;
   private shake: NonNullable<MoveMarks['shake']> = { at: 0, ...jolt };
@@ -485,13 +487,11 @@ export class WorldView {
       else if (distance(a, this.predicted) < 19)
         this.effects.dash(run, root.position, a.face, own ? {} : { remote: true, hostile: this.rival(link.frame, a) }, this.allies(link.frame));
     }
-    if (own && link.frame?.craft && !link.frame.duel) this.effects.lead(a, goal, v.actor.progress, this.motion.ahead(time * 1000));
+    if (own && link.frame?.craft && !link.frame.duel && !link.staged)
+      for (const e of this.skills.draw(a, this.motion.way, v.actor.progress, time * 1000)) this.leads(e, goal, link.frame);
     if (own && link.frame?.areaPreview && !link.frame.duel && !link.staged) {
       const stroke = this.hand.draw(a, goal, v.actor.progress, time * 1000);
-      if (stroke) {
-        this.effects.receive([stroke], goal);
-        this.onSwing?.(stroke, goal, link.frame.area === 'lake' && link.frame.winter);
-      }
+      if (stroke) this.leads(stroke, goal, link.frame);
     }
     if (animals && !v.companions) v.companions = new WorldCompanions(v.root, v.shadow);
     if (v.companions) {
@@ -555,6 +555,10 @@ export class WorldView {
     }
     this.marks.flush();
   }
+  private leads(e: Effect, self: Point, { area, winter }: Frame) {
+    this.effects.receive([e], self);
+    this.onLead?.(e, self, area === 'lake' && winter);
+  }
   receive(frame: Frame, self: Pose) {
     this.stamp = performance.now();
     const { run } = frame;
@@ -563,6 +567,7 @@ export class WorldView {
     if (fresh) {
       this.motion.reset();
       this.hand.reset();
+      this.skills.reset();
       this.warnings.reset();
       this.impact = -Infinity;
       this.lastArea = sceneId;
@@ -585,6 +590,7 @@ export class WorldView {
       }
       frame = { ...frame, events: this.hand.receive(frame.events, this.stamp) };
     }
+    if (frame.craft) frame = { ...frame, events: this.skills.receive(frame.events, this.stamp) };
     this.effects.receive(frame.events, self, this.allies(frame));
     for (const e of frame.events) {
       if (frame.areaPreview && e.type === 'death' && e.amount) {

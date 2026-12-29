@@ -130,6 +130,14 @@ const sounds: Record<keyof typeof stages, readonly (Heard | undefined)[]> = {
   myriad: [skills.myriad.marks.sound[0], skills.myriad.marks.sound[1], skills.myriad.marks.sound[2], undefined, skills.myriad.marks.sound[3]],
   issen: [skills.issen.marks.sound[0], undefined, undefined, skills.issen.marks.sound[1]],
 };
+/** The stages that his own page shows as soon as he is there, and in which frame that is. It is sure of them: whom he meets on his
+ * way, or when the swords come down, only the region can say. */
+const sure: Partial<Record<string, readonly (readonly [stage: number, frame: number])[]>> = {
+  thrust: [[stages.thrust.begins, 0], [stages.thrust.leaves, pass.from]],
+  myriad: [[stages.myriad.begins, 0]],
+  issen: [[stages.issen.begins, 0], [stages.issen.leaves, flash.from], [stages.issen.opens, skills.issen.startup]],
+};
+export const led = (skill: string) => sure[skill];
 /** The stage in which the view of whoever does it answers, as the table says. */
 const shaking: Record<keyof typeof stages, number> = { thrust: stages.thrust.leaves, wheel: stages.wheel.flies, myriad: stages.myriad.falls, issen: stages.issen.opens };
 export const felt = (skill: keyof typeof stages, stage: number) => (shaking[skill] === stage ? skills[skill].marks.shake : undefined);

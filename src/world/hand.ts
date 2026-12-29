@@ -1,8 +1,14 @@
 import { moves } from './callings';
+import { tables } from './crafts/craft';
 import type { Marks } from './frames';
-import { combos, jolt } from './moves';
+import { combos, jolt, moveOf } from './moves';
 import { blowOf, type Effect, type Pose } from './protocol';
 import { offset, type Point } from './shore';
+
+/** Milliseconds in which his own page and the region tell of the same stage of a skill. None comes again as soon. */
+const ECHO = 1000;
+/** So many frames late a stage may still be shown. A slow machine leaves some out. */
+const LATE = 8;
 
 /** Only a dry swing is predicted. The three strokes are further apart than this echo window. */
 export class SwingLead {
@@ -43,6 +49,37 @@ export class SwingLead {
       form, by: by === 'sword' ? undefined : by,
     };
     if (this.first(e, now)) return e;
+  }
+}
+
+/** The same for the stages of a skill that his own page is sure of. The region's word on them still counts, because it says that he
+ * really does it, but it is not drawn or heard again. */
+export class SkillLead {
+  private readonly last = new Map<string, number>();
+
+  reset() {
+    this.last.clear();
+  }
+  private first({ skill, amount }: Pick<Effect, 'skill' | 'amount'>, now: number) {
+    const key = skill + '/' + amount;
+    if ((this.last.get(key) ?? -Infinity) + ECHO > now) return false;
+    this.last.set(key, now);
+    return true;
+  }
+  receive(events: Effect[], now: number): Effect[] {
+    return events.map((e) => {
+      const known = e.type === 'act' && !e.remote && tables[e.by ?? 'sword'].led(e.skill ?? '')?.some(([stage]) => stage === e.amount);
+      return known && !this.first(e, now) ? { ...e, told: 'echo' as const } : e;
+    });
+  }
+  /** `way`: from where to where it takes him. */
+  draw({ anim, calling = 'sword', hp }: Pose, way: { from: Point; to: Point }, progress: number, now: number): Effect[] {
+    const stages = hp ? tables[calling].led(anim) : undefined;
+    if (!stages) return [];
+    const frame = progress * moveOf({ calling, anim })!.total;
+    return stages
+      .filter(([stage, from]) => frame >= from && frame < from + LATE && this.first({ skill: anim, amount: stage }, now))
+      .map(([amount]) => ({ type: 'act', told: 'ahead', skill: anim, amount, by: calling === 'sword' ? undefined : calling, ...way.from, to: way.to }));
   }
 }
 

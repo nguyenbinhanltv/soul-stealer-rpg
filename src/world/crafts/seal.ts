@@ -81,3 +81,5 @@ export const turn = (_slot: Slot, _craft: object): string | undefined => undefin
 export const lacks = (_id: string, _has: Needs): Reason | undefined => undefined;
 /** What is heard when a skill gets to one of its stages, which an event of the kind `act` tells. */
 export const heard = (_skill: string, _stage = 0): Heard | undefined => undefined;
+/** The stages of a skill that his own page shows without waiting for the region, and in which frame. */
+export const led = (_skill: string): readonly (readonly [stage: number, frame: number])[] | undefined => undefined;

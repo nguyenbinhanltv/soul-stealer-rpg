@@ -123,6 +123,8 @@ export type Effect = Point & {
   who?: number;
   /** Never sent: who that is. His page looks it up while the numbers still hold, which a new frame may hand out anew. */
   actor?: string;
+  /** Never sent either: his own page tells of it `ahead` of the region, or the region says what that page has shown and sounded already. */
+  told?: 'ahead' | 'echo';
   /** Which circle on the ground, and how wide it is. */
   ring?: number;
   radius?: number;

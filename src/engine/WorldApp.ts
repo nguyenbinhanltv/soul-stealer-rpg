@@ -208,6 +208,7 @@ export class WorldApp {
         this.sound.updateField();
         this.view?.motion.reset();
         this.view?.hand.reset();
+        this.view?.skills.reset();
         this.view?.warnings.reset();
         this.lastGate = undefined;
       }
@@ -229,7 +230,7 @@ export class WorldApp {
       .then(this.sound.wake)
       .catch(() => {});
     this.view = await WorldView.start(this.host, assets, signal, progress, hud.get().settings);
-    this.view.onSwing = (e, self, winter) => this.feedback(self, [e], winter);
+    this.view.onLead = (e, self, winter) => this.feedback(self, [e], winter);
     if (signal.aborted) {
       this.view.dispose();
       return;

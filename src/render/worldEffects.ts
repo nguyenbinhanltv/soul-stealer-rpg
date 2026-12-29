@@ -4,7 +4,7 @@ import type { CutForm, TelegraphState } from '../game/types';
 import { SLASH } from '../game/config';
 import { array, moves, type Calling } from '../world/callings';
 import { combos } from '../world/moves';
-import type { Effect, Pose } from '../world/protocol';
+import type { Effect } from '../world/protocol';
 import { distance, offset, toward, type Point } from '../world/shore';
 import { PIERCED, thrustNeedle } from './vfx/needles';
 import { whose } from './vfx/pool';
@@ -44,11 +44,10 @@ const ash: SparkRecipe = { ...residue, kind: 'mote', gravity: -0.8, size: [0.01,
 const reachOf = (e: Point, to: Point) => (SLASH.range * distance(e, to)) / (moves.sword.reach - 0.2);
 /** How the skills of a calling look. Everything about them stands in the file of the calling, and nothing in this one. */
 interface Craft {
-  /** What the region says of a skill, by its stage, and that one was broken off. */
+  /** What the region, or his own page ahead of it, says of a skill by its stage, and that one was broken off. An echo of what he
+   * has seen already only confirms it. */
   act(e: Effect, now: number, share: number): void;
   broken?(e: Effect, now: number): void;
-  /** What his own page shows of it before that. */
-  lead?(pose: Pose, at: Point, progress: number, metres: number, now: number): void;
   clear?(): void;
   draw?(now: number, still: boolean): void;
 }
@@ -107,11 +106,7 @@ export class WorldEffects {
     this.fists.dash(run, at, face, this.kit.now, share);
     whose.own = true;
   }
-  /** A skill as his own page shows it, asked for on every frame before draw(). `metres`: how far it still takes him. */
-  lead(pose: Pose, at: Point, progress: number, metres: number) {
-    this.crafts[pose.calling ?? 'sword'].lead?.(pose, at, progress, metres, this.kit.now);
-  }
-  /** Everybody whose stance is broken, asked for in the same way. `ready`: he can use it. */
+  /** Everybody whose stance is broken, asked for on every frame before draw(). `ready`: he can use it. */
   opened(open: readonly (readonly [string, number])[], self: Point, ready: boolean) {
     this.sword.opened(open, self, ready, this.kit.now);
   }

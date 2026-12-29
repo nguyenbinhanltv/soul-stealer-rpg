@@ -1,9 +1,9 @@
 import { Vector3, type PerspectiveCamera } from 'three';
 import { ISSEN, MYRIAD, WHEEL } from '../game/config';
 import type { Family } from '../world/build';
-import { felt, flash, isWay, myriad, pass, skills, stages, wheel } from '../world/crafts/sword';
+import { felt, flash, myriad, pass, skills, stages, wheel } from '../world/crafts/sword';
 import { secondsOf, type Marks } from '../world/frames';
-import type { Effect, Kind, Pose } from '../world/protocol';
+import type { Effect, Kind } from '../world/protocol';
 import { distance, offset, toward, type Point } from '../world/shore';
 import { stance } from '../world/stances';
 import type { Environment } from './environment';
@@ -47,10 +47,10 @@ const TAU = Math.PI * 2;
 /** Heights of his chest and of the mouth of the sheath, which hangs at his left. */
 const CHEST = 1.05;
 const SHEATH = { ahead: 0.12, left: 0.24, high: 0.92 };
-/** Seconds in which his own page and the region tell of the same stage. Neither of the two skills comes again as soon. */
-const ECHO = 0.4;
 /** The last frame of a skill is told a little late over a bad line: so long something waits for it. */
 const PATIENT = 0.6;
+/** Whatever is further off than this many seconds jumps to where the region has it. */
+const JUMPS = 0.5;
 
 /** How the wheel of the Tower turns: radians per second at first, and the seconds to its full speed. `arms`: two of them are real,
  * the others are of light. It lies on a drum that turns more slowly and the other way. */
@@ -103,6 +103,8 @@ interface Rain {
   began: number;
   /** His page has shown it before the region said a word. */
   led: boolean;
+  /** Seconds that it still has to wait for the region, or to catch up. */
+  owes: number;
   fell: boolean;
   broken?: number;
   readonly swords: SwordRain;
@@ -132,8 +134,6 @@ export class WorldSword {
   private readonly wheels: Wheel[] = [];
   private readonly rains: Rain[] = [];
   private readonly signs = new Map<string, Sign>();
-  /** What has been drawn already, by his own page or by the region, and when. */
-  private readonly drawn = new Map<string, number>();
   private readonly strip: Strip;
   private readonly bearing = newBearing();
   private thread?: { from: Point; to: Point; since: number; seen: number };
@@ -152,7 +152,6 @@ export class WorldSword {
   clear() {
     this.wheels.length = this.rains.length = 0;
     this.signs.clear();
-    this.drawn.clear();
     this.thread = undefined;
   }
 
@@ -164,44 +163,20 @@ export class WorldSword {
   private flare(at: Point, high: number, strength: number, seconds: number, reach: number) {
     if (whose.own && this.light.flash) this.ctx.env.flash(at.x, high, at.z, COLORS.soul, strength * this.light.flash, seconds, reach);
   }
-  /** The first who tells of it draws it. */
-  private first(e: Pick<Effect, 'skill' | 'amount' | 'remote'>, now: number) {
-    if (e.remote) return true;
-    const key = e.skill + '/' + e.amount;
-    if ((this.drawn.get(key) ?? -Infinity) + ECHO > now) return false;
-    this.drawn.set(key, now);
-    return true;
-  }
 
   private feel(skill: keyof typeof stages, stage: number, face = 0) {
     const shake = felt(skill, stage);
     if (shake) this.known.field.shaken(shake, face);
   }
 
-  /** What the region says of a skill. */
   act(e: Effect, now: number, share: number) {
     const { skill, amount: stage = 0 } = e;
     if (skill === 'thrust' || skill === 'issen') {
-      if (!this.first(e, now) && !(skill === 'thrust' && stage === stages.thrust.meets)) return;
+      if (e.told === 'echo') return;
       if (!e.remote) this.feel(skill, stage, toward(e, e.to ?? e));
       this[skill](stage, e, e.to ?? e, now, share);
     } else if (skill === 'wheel') this.turn(stage, e, now, share);
     else if (skill === 'myriad') this.call(stage, e, now, share);
-  }
-  /** What his own page shows ahead of it: his pose, where he is, how much of it is over, and how far it still takes him. */
-  lead({ anim, face, hp }: Pose, at: Point, progress: number, metres: number, now: number) {
-    if (!hp) return;
-    if (isWay(anim)) {
-      const { begins, leaves } = stages[anim],
-        frame = progress * skills[anim].total,
-        { from, to } = anim === 'thrust' ? pass : flash;
-      if (frame > to) return;
-      const stage = frame < from ? begins : leaves;
-      if (!this.first({ skill: anim, amount: stage }, now)) return;
-      this.feel(anim, stage, face);
-      this[anim](stage, at, offset(at, face, metres), now, 1);
-    } else if (anim === 'myriad' && progress < 0.1 && this.first({ skill: anim, amount: stages.myriad.begins }, now))
-      this.raise('', at, offset(at, face, myriad.ahead), now, 1).led = true;
   }
   /** Something came in between. The cut and the thrust simply never come. */
   broken(e: Effect, now: number) {
@@ -463,14 +438,16 @@ export class WorldSword {
       to = e.to ?? e;
     let rain = this.rains.find((r) => r.broken === undefined && !r.fell && (r.id === id || (r.led && !e.remote)));
     const frame = [0, skills.myriad.sure, MYRIAD.gathers * 60, myriad.settles, MYRIAD.falls * 60][stage] ?? 0;
-    if (stage === begins && !rain) this.first({ ...e, amount: begins }, now);
     // Whoever comes into sight in the middle of it sees the rest.
     if (!rain) rain = this.raise(id, e, to, now, share, secondsOf(frame));
     rain.id = id;
-    rain.led = false;
+    rain.led = e.told === 'ahead';
     rain.goal.set(to.x, 0, to.z);
     const late = now - rain.began - secondsOf(frame);
-    if (stage !== begins && Math.abs(late) > 0.03) rain.began += late;
+    if (stage !== begins) {
+      if (Math.abs(late) > JUMPS) rain.began += late;
+      else rain.owes = late;
+    }
     if (stage === rises) this.risen(e, now, share);
     if (stage === falls) {
       rain.fell = true;
@@ -484,7 +461,7 @@ export class WorldSword {
       { clear, plain, shadows, sparks } = this.kit,
       swords = new SwordRain(shadows, sparks, PER_BEAT[own ? 'own' : 'others'][plain ? 'plain' : 'rich'] * beats),
       rain: Rain = {
-        ...{ id, own, share, began: now - since, led: false, fell: false, swords, goal: new Vector3(to.x, 0, to.z), prey: [], written: false },
+        ...{ id, own, share, began: now - since, led: false, owes: 0, fell: false, swords, goal: new Vector3(to.x, 0, to.z), prey: [], written: false },
         column: own ? new Pen(clear, { style: STROKE.fall, tint: COLORS.soul, strength: 0.75, life: COLUMN.life, facing: COLUMN.width, front: 0.6, seed: 0.41 }, 0.5) : undefined,
       };
     swords.begin(at.x, at.z);
@@ -502,8 +479,9 @@ export class WorldSword {
   private risen(at: Point, now: number, share: number) {
     const { lights, plain, walls } = this.kit,
       power = this.power(share);
-    if (!plain)
-      for (const [far, high, life] of share < 1 ? [[4.6, 1.1, 0.8]] : [[1.4, 1.5, 0.6], [4.6, 1.1, 0.8]]) crown(walls, now, at.x, at.z, far, high, life, 0, power);
+    // There is no pond here to stand up around them, but light.
+    this.swell(at, 0.8, 5.2, 0.8, 0.8 * power, now);
+    if (!plain && share === 1) crown(walls, now, at.x, at.z, 1.4, 0.8, 0.45, 0, 0.7 * power);
     if (this.light.flash) {
       const star = lights.add('star', now, 0.45, at.x, 2.75, at.z, 2.6);
       star.tint.copy(COLORS.soul);
@@ -540,7 +518,11 @@ export class WorldSword {
   private drawRain(r: Rain, now: number, dt: number, still: boolean) {
     const { swords, goal, share } = r,
       { heart, place } = swords,
-      passed = now - r.began;
+      // Swords that jump are seen, and swords that hurry are not.
+      paid = Math.sign(r.owes) * Math.min(Math.abs(r.owes), dt * 0.3);
+    r.owes -= paid;
+    r.began += paid;
+    const passed = now - r.began;
     if (r.led && passed > PATIENT) r.broken ??= now;
     const spilt = r.broken === undefined ? 0 : (now - r.broken) / SPILLS;
     // It may not come down before the region says so.

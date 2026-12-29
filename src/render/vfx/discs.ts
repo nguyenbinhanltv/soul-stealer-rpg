@@ -31,6 +31,7 @@ varying vec4 vPlace;
 varying vec4 vTurn;
 varying float vShare;
 uniform float uNow;
+uniform float uStream;
 uniform vec3 uTint;
 uniform vec3 uBlades[${MAX_BLADES * most}];
 ${inkGlsl(brush)}
@@ -78,7 +79,7 @@ void main() {
   // Beyond the rim the water runs inwards, winding up as it comes.
   float wind = a + 1.9 * log(max(l, 0.1)) + uNow * 0.9;
   float flow = texture2D(uNoise, vec2(wind / TURN * 8.0, l * 0.085 + uNow * 0.42)).r;
-  float strand = pow(spread(flow), 5.0) * smoothstep(REACH, REACH + 0.5, l) * (1.0 - smoothstep(REACH + 0.8, DRAW, l));
+  float strand = uStream * pow(spread(flow), 5.0) * smoothstep(REACH, REACH + 0.5, l) * (1.0 - smoothstep(REACH + 0.8, DRAW, l));
   paint((uTint * (rim * 0.4 + strand * 0.1) * vTurn.y + INK * (rim * 0.4 + strand * 0.3)) * whole, saturate(rim * 0.6 + strand * 0.35) * whole);
   gl_FragColor += strokes * (1.0 - gl_FragColor.a);
   gl_FragColor *= vShare;
@@ -89,13 +90,14 @@ export class Discs {
   private readonly batch: LiveBatch;
   private readonly tints: Color[];
 
-  /** `most`: how many wheels may turn at a time. Each has a place of its own for the colours of its blades. */
-  constructor(ctx: Pick<RenderContext, 'scene'>, uniforms: Record<string, IUniform>, brush: Brush, private readonly most: number) {
+  /** `most`: how many wheels may turn at a time. Each has a place of its own for the colours of its blades. `stream`: how much is
+   * seen of the water that runs inwards, which is less on dry land. */
+  constructor(ctx: Pick<RenderContext, 'scene'>, uniforms: Record<string, IUniform>, brush: Brush, private readonly most: number, stream = 1) {
     this.tints = Array.from({ length: MAX_BLADES * most }, () => new Color());
     this.batch = new LiveBatch(ctx.scene, {
       name: 'wheel',
       shape: new PlaneGeometry(1, 1),
-      material: effectMaterial('wheel', { uNoise: uniforms.uNoise, uNow: uniforms.uNow, uTint: { value: COLORS.soul }, uBrush: brush.uniform, uBlades: { value: this.tints } }, VERTEX, fragment(brush, most)),
+      material: effectMaterial('wheel', { uNoise: uniforms.uNoise, uNow: uniforms.uNow, uTint: { value: COLORS.soul }, uStream: { value: stream }, uBrush: brush.uniform, uBlades: { value: this.tints } }, VERTEX, fragment(brush, most)),
       layout: { aPlace: 4, aTurn: 4, aShare: 1 },
       capacity: most,
       kept: 1,

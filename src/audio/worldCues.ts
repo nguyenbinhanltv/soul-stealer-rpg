@@ -26,8 +26,8 @@ function struck({ type, by = 'sword', amount = 1, chained, skill = '' }: Effect)
   }
 }
 
-/** A stage of a skill that is only seen. */
-export const silent = (e: Effect) => e.type === 'act' && !struck(e);
+/** A stage of a skill that is only seen, or one that has been heard already. */
+export const silent = (e: Effect) => e.type === 'act' && (e.told === 'echo' || !struck(e));
 /** What is heard of an event of the open world. The moves bring their own sounds, the rest are here. `own` is the calling of
  * whoever listens: his own fists land like fists. In a match the event says itself what has struck, for there the blow belongs
  * to the one who takes it. */
