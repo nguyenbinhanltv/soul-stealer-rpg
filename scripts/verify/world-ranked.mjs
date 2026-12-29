@@ -64,6 +64,7 @@ async function enter(name, language, points, how = {}, calling = 'sword') {
     }, language);
   const p = await f.play(undefined, { ...how, prepare });
   await p.context.addCookies([{ name: 'hk_world', value: acc.cookie.split('=')[1], domain: '127.0.0.1', path: '/world', httpOnly: true, sameSite: 'Strict' }]);
+  // For the whole visit: the lobby goes on asking for the leaderboard, which there is none of here, for up to a minute.
   p.lobby = true;
   await p.page.goto(f.origin + '/?try=hub,languages');
   await p.page.locator('.lobby__who .laurel').waitFor();
@@ -100,7 +101,6 @@ async function opens(p) {
 }
 /** From the lobby into the arena. */
 async function arrives(p) {
-  p.lobby = false;
   const go = (what) => (p.how.touch ? what.tap() : what.click());
   await go(p.page.locator('.lobby__modes').getByRole('button', { name: new RegExp('^' + p.w.arena) }));
   await go(p.page.locator('.lobby .button--primary'));
@@ -120,6 +120,15 @@ try {
   // --- The portrait in the lobby, and the board in the pages of the hub ----------------------------------------------
   const a = await enter('Nguyễn Hoàng Phúc', 'en', 1093);
   await a.shot2('lobby');
+  for (const [width, height] of [[320, 568], [390, 844], [568, 320]]) {
+    await a.page.setViewportSize({ width, height });
+    await a.page.waitForTimeout(500);
+    await fits(a, '.lobby');
+    const side = await a.page.locator('.lobby__side').evaluate((e) => [e.scrollWidth - e.clientWidth, e.scrollHeight - e.clientHeight]);
+    assert.ok(side.every((n) => n <= 1), 'the lobby scrolls at ' + width + ': ' + side);
+    await a.shot('ranked-lobby-' + width);
+  }
+  await a.page.setViewportSize({ width: 1280, height: 720 });
   assert.match(await a.page.locator('.lobby__who').innerText(), new RegExp(a.w.title));
   await a.page.locator('.lobby__groups').getByRole('button', { name: a.w.records }).click();
   await a.page.locator('.page-tabs').getByRole('button', { name: a.w.arena, exact: true }).click();
