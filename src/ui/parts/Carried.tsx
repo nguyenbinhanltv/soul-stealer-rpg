@@ -52,6 +52,18 @@ export function Character({ t, who }: { t: Say; who: Traveler }) {
   );
 }
 
+/** What a name means stands behind it in brackets. A narrow phone leaves that to the page of the character. */
+function Named({ children }: { children: string }) {
+  const at = children.indexOf(' (');
+  if (at < 0) return children;
+  return (
+    <>
+      {children.slice(0, at)}
+      <span className="lobby__means">{children.slice(at)}</span>
+    </>
+  );
+}
+
 /** The same in the lobby, where name and portrait stand in the corner already. */
 export function Belongings({ t, who }: { t: Say; who: Traveler }) {
   // These two go without their names where there is little room.
@@ -62,7 +74,9 @@ export function Belongings({ t, who }: { t: Say; who: Traveler }) {
         {figuresOf(t, who).map(([label, value]) => (
           <div key={label} data-worn={worn.includes(label) || undefined}>
             <dt>{label}</dt>
-            <dd>{value}</dd>
+            <dd>
+              <Named>{value}</Named>
+            </dd>
           </div>
         ))}
       </dl>

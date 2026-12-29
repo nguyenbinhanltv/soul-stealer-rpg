@@ -101,6 +101,6 @@ export default area({
 
   // The character of the open world, where it only shows
   character: `Your ${names.world} character`,
-  standard: `Counts in the ${names.world} and the ${names.arena}. The Tower is played with standard power.`,
+  standard: `Counts in the ${names.world} and the ${names.arena}. The Tower has standard power.`,
   coins: 'Coins',
 });

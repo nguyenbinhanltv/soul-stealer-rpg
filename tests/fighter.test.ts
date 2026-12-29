@@ -54,7 +54,7 @@ const lobby = async (reply: Session | null, patch: Partial<HudState> = {}) => {
   const choose = (mode: string) => page.press(page.text(page.each('BUTTON').find((one) => one.attributes.class === 'lobby__mode' && page.text(one).startsWith(mode))!));
   return { ...page, choose };
 };
-const STANDARD = 'The Tower is played with standard power.';
+const STANDARD = 'The Tower has standard power.';
 
 describe('the gear', () => {
   it('has the names of the open world in every class, and the same names with a meaning in English', () => {
