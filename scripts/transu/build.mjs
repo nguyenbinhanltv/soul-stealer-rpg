@@ -5,16 +5,12 @@
 import { fileURLToPath } from 'node:url';
 import { Vector3 } from 'three';
 import { animate } from '../ronin/build.mjs';
-import { allClips } from '../ronin/clips.mjs';
 import { fit, picture, sway, wear } from '../ronin/fit.mjs';
 import { JOINTS } from '../ronin/skeleton.mjs';
 import { AHEAD, BRUSH_NAMES, brushOf, HELD, TIP } from './brushes.mjs';
 import { sealClips } from './clips.mjs';
 
 const here = (file) => new URL(file, import.meta.url);
-
-/** Of what the open world plays, the clips she shares with the ronin. Those of her brush are in clips.mjs. */
-const SHARED = ['title', 'prowl', 'dash', 'cast', 'guard', 'parry_1', 'parry_2', 'hurt', 'death'];
 
 const along = (far) => HELD.clone().addScaledVector(AHEAD, far).sub(JOINTS.rightHand).toArray();
 /** Places the game looks for, seen from the bone that carries them. Those of the hat and the scabbard stay empty. */
@@ -30,6 +26,8 @@ const SOCKETS = [
   // The hair of the brush: what she strikes with.
   ['socket_blade_base', 'hand_R', along(0.36)],
   ['socket_blade_tip', 'hand_R', along(TIP)],
+  // What the brushes hang on. It lies in the hand until she lets go of it.
+  ['brush', 'hand_R', [0, 0, 0]],
 ];
 
 /** How far the flesh around a joint moves. The joint itself always moves all the way. */
@@ -62,9 +60,9 @@ export async function buildTransu(io) {
   const skin = picture(figure, 'transu', here('figure.webp'));
   for (const material of doc.getRoot().listMaterials()) material.setBaseColorTexture(skin);
 
-  // One brush of three: the game shows the one she writes with. All of it hangs from her right hand.
+  // One brush of three: the game shows the one she writes with. All of it hangs from one bone in her right hand.
   const wood = doc.createMaterial('M_Brush').setRoughnessFactor(0.7).setMetallicFactor(0);
-  const hand = all.indexOf('hand_R');
+  const held = all.indexOf('brush');
   for (const name of BRUSH_NAMES) {
     const { position, normal, color, index } = brushOf(name);
     const count = position.length / 3;
@@ -72,7 +70,7 @@ export async function buildTransu(io) {
       POSITION: ['VEC3', Float32Array.from(position)],
       NORMAL: ['VEC3', Float32Array.from(normal)],
       COLOR_0: ['VEC3', Float32Array.from(color)],
-      JOINTS_0: ['VEC4', Uint16Array.from({ length: count * 4 }, (_, i) => (i % 4 ? 0 : hand))],
+      JOINTS_0: ['VEC4', Uint16Array.from({ length: count * 4 }, (_, i) => (i % 4 ? 0 : held))],
       WEIGHTS_0: ['VEC4', Float32Array.from({ length: count * 4 }, (_, i) => (i % 4 ? 0 : 1))],
     }, index);
   }
@@ -83,7 +81,6 @@ export async function buildTransu(io) {
   });
   sway(figure, chains, OBSTACLES);
 
-  const clips = { ...allClips(SHARED), ...sealClips() };
-  for (const [name, clip] of Object.entries(clips)) animate(doc, buffer, bones, name, clip);
+  for (const [name, clip] of Object.entries(sealClips())) animate(doc, buffer, bones, name, clip);
   return doc;
 }

@@ -5,15 +5,11 @@
 import { fileURLToPath } from 'node:url';
 import { Vector3 } from 'three';
 import { animate } from '../ronin/build.mjs';
-import { allClips } from '../ronin/clips.mjs';
 import { fit, picture, sway, wear } from '../ronin/fit.mjs';
 import { fistClips } from './clips.mjs';
 import { FISTS, fistsOf } from './fists.mjs';
 
 const here = (file) => new URL(file, import.meta.url);
-
-/** Of what the open world plays, the clips he shares with the ronin. Those of his fists are in clips.mjs. */
-const SHARED = ['title', 'prowl', 'dash', 'cast', 'guard', 'parry_1', 'parry_2', 'hurt', 'death'];
 
 /** Places the game looks for, seen from the bone that carries them. Those of the hat and the sword stay empty. */
 const SOCKETS = [
@@ -111,7 +107,6 @@ export async function buildVophu(io) {
   const sheet = picture(figure, 'fists', here('fists.webp'));
   for (const material of doc.getRoot().listMaterials()) material.setBaseColorTexture(material === leather ? sheet : skin);
 
-  const clips = { ...allClips(SHARED), ...fistClips() };
-  for (const [name, clip] of Object.entries(clips)) animate(doc, buffer, bones, name, clip);
+  for (const [name, clip] of Object.entries(fistClips())) animate(doc, buffer, bones, name, clip);
   return doc;
 }
