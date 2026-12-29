@@ -26,6 +26,34 @@ The open world is measured at the dock with all three classes about and the grea
 | High, 1920 × 1080 | 159 | 312 → 299 | 256 → 229 | 450 |
 | **High, 1920 × 1080, ratio 2** | 281 | 586 → 421 | 507 → 351 | 450 |
 
+## Light and materials of the scenery, December 2026
+
+All of this is behind the flag `scenery`, off by default. With it off the open world and the Tower on high are the same as before to within 1 of 255. Below, "before" is `d667c90`, and "after" the same scenes with `?try=scenery`.
+
+- Draw calls are the same in every scene and at every level. At the 95th percentile they are 48 to 62 on low and 73 to 91 on medium and high in the open world, and 98 to 104 and 140 to 150 in the four seasons of the Tower. The bank of the lake adds 2,590 triangles, everything else none.
+- Memory is the same to the megabyte in all eleven windows of `world-memory.mjs`. New are one small picture for the light around a lantern, and corners with a colour for the rocks.
+- No file is added. The code grows by 4 kB packed in the Tower and by 7 kB in the open world.
+- Building the set takes no longer than the noise of the measurement: over 14 rounds, turn about with the flag off and on, the median moved by −23 to +21 ms of about 900.
+
+The time of a frame was taken turn about in one browser, with the card made to finish every frame, and for every frame the best of 7 to 8 rounds. The machine was busy with other work, and the same build measured against itself differs by up to 12% that way, so single figures say little.
+
+| Open world | Before, ms | After, ms | |
+| --- | ---: | ---: | ---: |
+| Low, 844 × 390: dock, camp, four at the gate, lake | 3.61, 3.88, 4.85, 4.06 | 3.57, 3.87, 4.74, 4.18 | −2.3 to +3.0% |
+| High, 1280 × 720: the same | 6.48, 4.52, 5.84, 6.38 | 5.71, 4.73, 5.36, 6.28 | −11.8 to +4.6% |
+| High, 1920 × 1080, ratio 2: camp, lake, gate | 7.01, 9.44, 8.46 | 6.63, 9.33, 7.94 | −6.2 to −1.2% |
+
+In the Tower whole frames moved by −9.2 to +5.3% on high and −6.9 to +11.2% on low. The +11.2% (autumn) came down to +5.9% and +1.1% with more rounds, and to −0.2% with the order of the two pages turned round. Drawing one standing frame 40 times over leaves the game's own work out: there low takes 0.01 to 0.10 ms more a frame, which is 2% of a whole one at most.
+
+How a warning on the ground stands out was measured on pictures of the same moment with and without it: the distance of its colour from the ground beside it (CIE Lab), four to eight pictures for each season.
+
+| | Spring | Summer | Autumn | Winter |
+| --- | ---: | ---: | ---: | ---: |
+| Open world, high | 36.9 → 38.6 | 39.5 → 44.2 | 33.9 → 35.4 | 50.6 → 53.5 |
+| Open world, low | 36.6 → 38.4 | 38.9 → 43.4 | 33.8 → 34.9 | 47.2 → 47.7 |
+| Tower, high | 42.2 → 42.3 | 39.2 → 39.1 | 35.3 → 35.1 | 49.3 → 51.7 |
+| Tower, low | 43.1 → 43.2 | 38.9 → 38.9 | 36.9 → 36.7 | 52.3 → 52.7 |
+
 ## Room for more picture, December 2026
 
 What stands still in the open world is now drawn by kind: all that has the same shape and the same material is one draw, however much of it is in view (`src/render/shore/copies.ts`). The rows are written again only when other pieces come into view. Triangles stay within 3.3% of what they were in every scene, and in most of them they are the same.
