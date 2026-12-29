@@ -1,9 +1,12 @@
-/** The portrait beside the name. It is small here, so it has a small picture of its own, and only the one it shows is fetched. */
+/**
+ * The portrait beside the name. It is small here, so it has small pictures of its own, and only the one it shows is
+ * fetched. Each is a little over 4 KiB: a smaller one would be written into the script, for everybody.
+ */
 import { useId } from 'react';
 import type { Calling } from '../../world/callings';
-import fist from './portraits/fist.webp?no-inline';
-import seal from './portraits/seal.webp?no-inline';
-import sword from './portraits/sword.webp?no-inline';
+import fist from './portraits/fist.webp';
+import seal from './portraits/seal.webp';
+import sword from './portraits/sword.webp';
 
 const portraits: Record<Calling, string> = { sword, fist, seal };
 
