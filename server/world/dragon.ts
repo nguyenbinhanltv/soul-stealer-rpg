@@ -115,7 +115,7 @@ export class DragonRoom extends LordRoom {
         face: toward(court, lord) - this.way * roll.half,
       },
       roll.harm,
-      { wait: HZ },
+      { wait: HZ, heavy: 'stagger' },
     );
     this.show('windup', 'roll', HZ, 'dragonRolls');
     yield* this.wait(HZ);
@@ -162,7 +162,7 @@ export class DragonRoom extends LordRoom {
     yield* this.wait(dive.rests);
   }
   private burst({ x, z }: Point, reach: number, wait: number) {
-    this.throw({ shape: 'fan', x, z, face: 0, reach }, dive.harm, { wait, firm: true });
+    this.throw({ shape: 'fan', x, z, face: 0, reach }, dive.harm, { wait, firm: true, heavy: 'fall' });
   }
   /** Where the tail comes up: under whoever stands apart, or behind it where nobody has to stand to reach the head. */
   private behind(at: Point, lands: Point): Point {

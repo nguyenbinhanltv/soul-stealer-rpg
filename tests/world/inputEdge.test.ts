@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { Interest } from '../../server/world/interest';
 import { WorldApp } from '../../src/engine/WorldApp';
 import { freshHero } from '../../src/world/build';
-import { key, type Input } from '../../src/world/protocol';
+import { heldKeys, key, slotKeys, type Input } from '../../src/world/protocol';
 import { Zone } from '../../src/world/zone';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -62,6 +62,21 @@ it('does not send a second guard on held keys, browser repeat or while a sheet i
   expect(blows()).toHaveLength(1);
   press('keydown');
   expect(blows()).toHaveLength(2);
+});
+
+it('leaves a skill down that is held while he strikes', () => {
+  const { app, draw, frame, commands } = controls();
+  Object.assign(frame, { rests: {} });
+  app.input.setSkill('e', true);
+  draw();
+  expect(commands.at(-1)).toMatchObject({ keys: slotKeys.e, held: heldKeys.e });
+  app.input.press('slash');
+  draw();
+  expect(commands.filter(({ keys }) => keys & key.slash)).toEqual([{ x: 0, z: 0, keys: key.slash, held: heldKeys.e }]);
+  expect(commands.every(({ held }) => held === heldKeys.e)).toBe(true);
+  app.input.setSkill('e', false);
+  draw();
+  expect(commands.at(-1)).toEqual({ x: 0, z: 0, keys: 0 });
 });
 
 it.each(['ordinary', 'precise', 'earlier dash', 'offline', 'duel'])('preserves the sampled path for %s', mode => {

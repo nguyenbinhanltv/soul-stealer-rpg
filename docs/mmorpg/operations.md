@@ -186,6 +186,14 @@ Mỗi địa chỉ có 100 yêu cầu thay đổi và 600 lượt đọc hoặc 
 
 Ba biến đầu lấy từ Secret `hon-kiem-world` trong namespace thử. Không ghi giá trị thật vào Git. Giữ một replica với chiến lược Recreate. Một tiến trình điều phối giữ khóa PostgreSQL và kết nối trình duyệt. Bến Đèn và Băng Hồ chạy trong hai tiến trình con riêng, mỗi tiến trình mô phỏng 60 Hz. Khi tiến trình vùng dừng, dịch vụ nạp lại điểm lưu của vùng đó. Chuyển vùng giữ chỗ trước, tạo vé 15 giây rồi đổi chủ theo phiên bản cho cả nhóm trong một giao dịch. Khi mất phản hồi, dịch vụ đọc lại trạng thái vé trước khi gắn lại nhân vật. Mô hình này chưa hỗ trợ mở rộng ngang.
 
+### Bốn ô chiêu và giao thức 3
+
+Cờ `skills` trong `WORLD_FEATURES` mở bốn ô chiêu. Cờ đang tắt trên bản công khai và cần có `realm`. Mở cùng lúc với cờ `keys` của trang (`src/flags.ts`), để người chơi chỉ phải đổi thói quen một lần.
+
+- **Hai phiên bản.** Ai có cờ thì nói giao thức 3, ai chưa có thì vẫn nói giao thức 2, giống từng byte như trước. `GET /world/session` và câu trả lời khi tạo, khôi phục hoặc xác nhận nhân vật đều có phiên bản của người đó trong `v`. Dùng được với `WORLD_PREVIEW_IDS`.
+- **Trang cũ.** Trang nối bằng phiên bản kia nhận câu "Thế giới đã đổi phiên bản. Tải lại để tiếp tục." và kết nối đóng với mã 4002. Vì vậy, bật hoặc tắt cờ thì ai đang mở trang đều phải tải lại một lần.
+- **Rút lại.** Bỏ `skills` rồi khởi động lại. Không có thay đổi cấu trúc dữ liệu.
+
 ### Võ Đài
 
 Cờ `arena` trong `WORLD_FEATURES` mở Võ Đài. Cờ đang tắt trên bản công khai. Cờ cần có `realm`, và người vào phải liên kết tài khoản. Có thêm `pvp` thì bãi tranh đèn ở Băng Hồ thành một lối vào nữa.
@@ -249,6 +257,10 @@ Cổng thế giới hỗ trợ khách song song với **một** nhà cung cấp 
 Cổng dùng [openid-client](https://github.com/panva/openid-client/blob/main/examples/oidc.ts), [Authorization Code với PKCE](https://www.rfc-editor.org/rfc/rfc9700.html#section-2.1), state và nonce một lần. Khóa danh tính là [issuer và subject](https://openid.net/specs/openid-connect-core-1_0.html#ClaimStability). Phiên đăng nhập chờ 10 phút trong bộ nhớ của cổng sở hữu vùng. Khởi động lại hủy yêu cầu dở, có thể đăng nhập lại. Sau callback, trình duyệt phải xác nhận cùng nguồn từ cookie ban đầu. Mỗi thiết bị có phiên riêng, một thiết bị điều khiển tại một thời điểm. Giữ nguyên UUID và kho khi gắn khách. Khách chưa lưu mã phải tạo mã trước khi chuyển sang kiếm sĩ khác. Khách đã gắn dùng khôi phục của nhà cung cấp.
 
 Chạy `pnpm build:world && pnpm build:world:web && node scripts/verify/world-identity.mjs && node scripts/verify/world-account.mjs` trên máy có Docker, hoặc đặt `HK_POSTGRES` trỏ tới một PostgreSQL đang chạy. Bài đầu chạy được cả với `HK_FEATURES=all,account`. Bài thử dùng DB riêng, máy cấp danh tính giả lập, khóa tạm và cả hai địa chỉ 127.0.0.1. Không cấu hình `WORLD_OIDC_LOOPBACK_TEST` cho môi trường phục vụ. Kiểm chứng lại với nhà cung cấp thật trước khi mở cho người chơi.
+
+### Ngã và choáng nặng
+
+Tên `falls` trong `WORLD_FEATURES` cho đòn nặng của trùm làm người chơi ngã hoặc choáng, theo [luật ở trang các lớp](classes.md#ngã-và-choáng-nặng). Giá trị `all` có gồm tên này. **Tắt** thì bỏ tên khỏi danh sách rồi khởi động lại, không có gì phải chuyển đổi trong CSDL.
 
 <a id="tai-khoan"></a>
 ### Tài khoản không cần kiếm sĩ

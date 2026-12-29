@@ -258,8 +258,8 @@ export class Versus {
   }
   /** Somebody of the world on the way into a match. */
   private entrant(id: string, { blade, touch }: Arms): Entrant {
-    const { name, calling, weapon, auto } = this.seats.get(id)!.p;
-    return { id, name, blade, touch, calling, weapon, auto, session: true };
+    const { name, calling, weapon, auto, hero } = this.seats.get(id)!.p;
+    return { id, name, blade, touch, calling, weapon, auto, session: true, falls: enabled(hero, 'falls') };
   }
   /** Two at the ring have agreed. */
   private pair(ids: [string, string], [a, b]: [Arms, Arms], even: boolean) {

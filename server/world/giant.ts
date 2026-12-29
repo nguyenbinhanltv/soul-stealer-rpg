@@ -93,7 +93,9 @@ export class GiantRoom extends LordRoom {
     if ('width' in how) {
       // Straight across his way, so that there is one way out: to or fro.
       const face = toward(rooted.home, at) + Math.PI / 2;
-      this.throw({ shape: 'lane', ...offset(at, face, -how.length / 2), face, reach: how.length, width: how.width }, harm, { wait: waits, firm: true });
+      this.throw({ shape: 'lane', ...offset(at, face, -how.length / 2), face, reach: how.length, width: how.width }, harm, {
+        ...{ wait: waits, firm: true, heavy: 'fall' },
+      });
     } else this.throw({ shape: 'fan', ...at, face: 0, reach: how.reach }, harm, { wait: waits, ...(blow === 'dig' && { firm: true }) });
     yield* this.wait(waits);
     return at;
@@ -101,7 +103,9 @@ export class GiantRoom extends LordRoom {
   private *sweeps(way: number, waits: number): Script {
     this.show('windup', 'sweep', waits, 'giantSweep');
     const { reach, half, harm, takes } = sweep;
-    this.throw({ shape: 'fan', ...rooted.turns, face: 0, reach, half }, harm, { wait: waits, run: way > 0 ? 'left' : 'right', runs: takes });
+    this.throw({ shape: 'fan', ...rooted.turns, face: 0, reach, half }, harm, {
+      ...{ wait: waits, run: way > 0 ? 'left' : 'right', runs: takes, heavy: 'stagger' },
+    });
     yield* this.wait(waits);
     this.show('attack', 'sweep', takes);
     yield* this.wait(takes);

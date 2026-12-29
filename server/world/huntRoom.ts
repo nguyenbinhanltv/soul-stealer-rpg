@@ -306,6 +306,9 @@ export class HuntRoom implements Challenge, Room {
     const kinds = packsOf(this.plan.mixes[2], this.trail.grade)[0];
     this.pack(lord === 'lantern' ? ['wisp', 'wisp', 'husk'] : kinds.slice(-3), alive[0], 4.5, true, alive[0]);
   }
+  chief(m: Mob) {
+    return this.lord.includes(m);
+  }
   strike(m: Mob) {
     this.effort.met(m);
     this.spent.add(m);

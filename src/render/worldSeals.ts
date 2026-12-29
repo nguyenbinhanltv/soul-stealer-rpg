@@ -55,6 +55,9 @@ const STROKES = [
 ] as const;
 
 type Circle = Point & {
+  /** Its number, from a server that gives them one. Otherwise it is known by where it lies. */
+  ring?: number;
+  radius: number;
   family: Family;
   tier: number;
   /** The second system of a circle that has both is drawn inside the first. */
@@ -68,6 +71,7 @@ type Circle = Point & {
   hostile?: true;
 };
 
+const wide = ({ radius = array.radius }: Pick<Effect, 'radius'>) => radius;
 const tintOf = ({ family, hostile }: Pick<Circle, 'family' | 'hostile'>) => (hostile ? HOSTILE_COLOR : FAMILY_COLORS[family]);
 /** Ink comes first, and the light in it two or three frames later. */
 const AFTER = 0.042;
@@ -194,19 +198,25 @@ export class WorldSeals {
     if (!few) this.kit.sparks.burst(drops, 2 + n, front.x, CHEST, front.z, Math.sin(face), 0.3, Math.cos(face), INK, 1);
   }
 
-  private known(at: Point, family?: Family, hostile?: true) {
-    return this.circles.filter((c) => c.hostile === hostile && distance(c, at) < 0.3 && (!family || c.family === family));
+  private known({ x, z, ring, hostile }: Point & Pick<Effect, 'ring' | 'hostile'>, family?: Family) {
+    return this.circles.filter(
+      (c) => c.hostile === hostile && (ring ? c.ring === ring : distance(c, { x, z }) < 0.3) && (!family || c.family === family),
+    );
   }
-  private add(at: Point, family: Family, tier: number, now: number, share: number, hostile?: true) {
-    const inner = this.known(at, undefined, hostile).length > 0,
-      circle: Circle = { x: at.x, z: at.z, family, tier, inner, hostile, born: now, beat: now, beats: array.beats, left: array.beats, share };
+  private add(at: Point, e: Effect, family: Family, tier: number, now: number, share: number) {
+    const { ring, hostile } = e,
+      inner = this.known({ x: at.x, z: at.z, ring, hostile }).length > 0,
+      circle: Circle = {
+        ...{ x: at.x, z: at.z, ring, radius: wide(e), family, tier, inner, hostile },
+        ...{ born: now, beat: now, beats: array.beats, left: array.beats, share },
+      };
     this.circles.push(circle);
     return circle;
   }
   /** The brush goes down: a line runs out to the place and closes there. */
   place(e: Effect, now: number, share: number) {
     if (!e.to || !e.family) return;
-    const circle = this.add(e.to, e.family, e.amount ?? 1, now, share, e.hostile),
+    const circle = this.add(e.to, e, e.family, e.amount ?? 1, now, share),
       power = share * (0.5 + 0.5 * this.light.flash),
       face = toward(e, e.to),
       far = distance(e, e.to);
@@ -222,21 +232,23 @@ export class WorldSeals {
       line.power = 0;
       line.cover = 0.92 * share;
     }
-    this.ripple(e, now, DRAWN * 1.3, e.to, array.radius * 1.12, array.radius, 0.42, INK, 0, 0.92 * share);
+    this.ripple(e, now, DRAWN * 1.3, e.to, circle.radius * 1.12, circle.radius, 0.42, INK, 0, 0.92 * share);
   }
   /** It goes off, first with everything it has and then as steadily as it burns. */
   pulse(e: Effect, now: number, share: number) {
     const family = e.family ?? 'slash',
       // Somebody who has just come near has not seen it drawn.
-      circle = this.known(e, family, e.hostile)[0] ?? this.add(e, family, 1, now - 1, share, e.hostile),
+      circle = this.known(e, family)[0] ?? this.add(e, e, family, 1, now - 1, share),
+      radius = wide(e),
       left = e.amount ?? 0,
       opening = !!e.chained,
       tint = inkFor({ ...e, family }),
       power = share * (0.4 + 0.6 * this.light.flash) * (opening ? 1 : 0.42),
       size = 0.9 + 0.05 * circle.tier,
       few = share < 1;
-    Object.assign(circle, { left, beats: opening ? left + 1 : Math.max(left + 1, circle.beats), beat: now, share });
-    this.ripple(e, now, opening ? 0.55 : 0.4, e, circle.inner ? 0.1 : 0.4, array.radius * size, opening ? 0.24 : 0.1, tint, 1.2 * power);
+    // It burns where the server has it, which may have moved it.
+    Object.assign(circle, { x: e.x, z: e.z, radius, left, beats: opening ? left + 1 : Math.max(left + 1, circle.beats), beat: now, share });
+    this.ripple(e, now, opening ? 0.55 : 0.4, e, circle.inner ? 0.1 : 0.4, radius * size, opening ? 0.24 : 0.1, tint, 1.2 * power);
     if (few && !opening) return;
     if (family === 'slash') {
       // Phong Trận: wind that goes round, close above the ground.
@@ -246,7 +258,7 @@ export class WorldSeals {
         arc.facing = circle.beat * 2.3 + i * 2.1;
         arc.from = 0;
         arc.to = 4.4;
-        arc.reach = array.radius * size * (1 - 0.16 * i);
+        arc.reach = radius * size * (1 - 0.16 * i);
         arc.width = 0.75;
         arc.gather = 0.1;
         arc.thick = 0.1;
@@ -259,14 +271,14 @@ export class WorldSeals {
     } else {
       // Thạch Trận: the ground breaks and jumps.
       if (opening) {
-        const crack = this.ground(e).add('crack', now, 1.6, e.x, e.z, array.radius * 0.86 * size);
+        const crack = this.ground(e).add('crack', now, 1.6, e.x, e.z, radius * 0.86 * size);
         crack.line = 0.08;
         crack.tint.copy(tint);
         crack.power = 0.8 * power;
         crack.cover = 0.55;
       }
       for (let i = 0; i < (opening ? 7 : 2); i++) {
-        const at = offset(e, i * 2.4 + circle.beat, array.radius * (0.35 + 0.08 * (i % 7)));
+        const at = offset(e, i * 2.4 + circle.beat, radius * (0.35 + 0.08 * (i % 7)));
         this.line('cut', now + 0.02 * i, 0.3, at, 0, at, opening ? 1.1 : 0.6, 0.16, tint, 1.3 * power);
         this.kit.sparks.burst(chips, 2, at.x, 0.1, at.z, 0, 1, 0, tint, power, 0.02 * i);
       }
@@ -276,7 +288,7 @@ export class WorldSeals {
   storm(e: Effect, bolts: number, now: number, tint: Color, power: number, share: number) {
     if (share < 1) bolts = Math.ceil(bolts / 2);
     for (let i = 0; i < bolts; i++)
-      this.bolt(e, offset(e, Math.random() * Math.PI * 2, array.radius * (0.25 + 0.6 * Math.random())), now + 0.03 * i, tint, power, share);
+      this.bolt(e, offset(e, Math.random() * Math.PI * 2, wide(e) * (0.25 + 0.6 * Math.random())), now + 0.03 * i, tint, power, share);
   }
   /** Lightning in three pieces, each of them one line with edges of ink. */
   private bolt(on: Pick<Effect, 'hostile'>, at: Point, now: number, tint: Color, power: number, share: number) {
@@ -323,15 +335,23 @@ export class WorldSeals {
   }
   /** The ink runs dry and what is left of the paper rises. */
   fade(e: Effect, now: number, share: number) {
-    const gone = this.known(e, undefined, e.hostile);
+    const gone = this.known(e),
+      radius = wide(e);
     for (const c of gone) this.circles.splice(this.circles.indexOf(c), 1);
     if (!gone.length) return;
     const power = share * (0.4 + 0.6 * this.light.flash);
-    this.ripple(e, now, 0.8, e, array.radius, array.radius * 0.55, 0.3, INK, 0, 0.92 * share);
+    this.ripple(e, now, 0.8, e, radius, radius * 0.55, 0.3, INK, 0, 0.92 * share);
     for (let i = 0; i < (share < 1 ? 3 : 8); i++) {
-      const p = offset(e, (i * Math.PI) / 4, array.radius * 0.9);
+      const p = offset(e, (i * Math.PI) / 4, radius * 0.9);
       this.kit.sparks.burst(ash, 2, p.x, 0.1, p.z, 0, 1, 0, i % 2 ? JADE : tintOf(gone[0]), 1.6 * power, 0.03 * i, 0.2);
     }
+  }
+
+  /** Whatever he was about to do: the ink of it falls out of his hand. */
+  spill(e: Effect, now: number, share: number) {
+    const few = share < 1;
+    this.kit.sparks.burst(drops, few ? 3 : 9, e.x, CHEST, e.z, 0, -0.4, 0, INK, 1);
+    this.ripple(e, now, 0.4, e, 0.5, 0.2, 0.12, INK, 0, 0.7 * share);
   }
 
   /** A written seal before her. A clean one is a whole drum, the root of those who wait. */
@@ -357,15 +377,15 @@ export class WorldSeals {
       if (c.inner || c.beats <= array.beats || distance(c, ward) > wardReach + 0.05) continue;
       const far = distance(c, ward),
         a = toward(ward, c);
-      if (far > array.radius + 0.6) {
-        const half = (far - array.radius - 0.55) / 2,
+      if (far > c.radius + 0.6) {
+        const half = (far - c.radius - 0.55) / 2,
           middle = offset(ward, a, 0.55 + half);
         marks.streak(middle.x, middle.z, a, 0.13, half, now, COLORS.soul, 0.9, 0.35);
       }
       // Four pegs keep it where it is.
       for (let i = 0; i < 4; i++) {
         const b = a + Math.PI + (i * Math.PI) / 2,
-          p = offset(c, b, array.radius);
+          p = offset(c, b, c.radius);
         marks.streak(p.x, p.z, b, 0.16, 0.42, now, COLORS.soul, 1.1, 0.45);
       }
     }
@@ -393,10 +413,10 @@ export class WorldSeals {
       beat = Math.exp(-(now - c.beat) * 4),
       power = c.share * (0.55 + 0.35 * beat);
     if (!c.inner) {
-      marks.circle(c.x, c.z, array.radius * 0.95, 0.42, 0.1, INK, 0, 0.92 * c.share, written);
+      marks.circle(c.x, c.z, c.radius * 0.95, 0.42, 0.1, INK, 0, 0.92 * c.share, written);
       // Somebody else's ground has no teeth: his rim is whole, like that of every danger.
-      if (c.hostile) marks.circle(c.x, c.z, array.radius, 0.1, 0.1, tint, 1.25 * power, 0.35, left);
-      else marks.teeth(c.x, c.z, 0, array.radius + 0.06, 0.3, 36, tint, 1.25 * power, 0.7 * c.share, left);
+      if (c.hostile) marks.circle(c.x, c.z, c.radius, 0.1, 0.1, tint, 1.25 * power, 0.35, left);
+      else marks.teeth(c.x, c.z, 0, c.radius + 0.06, 0.3, 36, tint, 1.25 * power, 0.7 * c.share, left);
     }
     if (written < 1) return;
     const reach = c.inner ? 1.25 : 2.35;

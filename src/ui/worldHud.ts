@@ -1,9 +1,11 @@
 import { equippedArt, wardReach } from '../world/arts';
+import { terms } from '../world/bouts';
 import type { Hero } from '../world/build';
 import { nextBlow, strokesIn } from '../world/lords';
 import { HZ, type Frame, type Pose } from '../world/protocol';
 import { freshBreath } from '../world/relics';
 import { distance, type Point } from '../world/shore';
+import { restOf, skillIn, slotsOf } from '../world/skills';
 import { threatened } from '../world/telegraph';
 
 export function hostile(a: Pose, f: Frame) {
@@ -26,6 +28,15 @@ export function response(hero: Hero, f: Frame, p: Point) {
   // A breath that is only being kept gives way to the guard that is ready.
   return f.held ? 'Luyện đỡ' : f.still && (!f.guard || freshBreath(f)) ? 'Tĩnh Thủy' : f.guard ? 'Đỡ' : '';
 }
+
+/** The skills on screen in the order of their keys, with the ticks until each is ready. Thumbs have no room for the last one
+ * before it can be used. */
+export const skillsShown = (f: Frame, self: Pose, touch: boolean) =>
+  slotsOf(self.calling).flatMap((slot) => {
+    const rest = restOf(f, self, slot),
+      whole = f.duel ? terms.rest : skillIn(self.calling, slot)!.move.cooldown;
+    return touch && slot === 'f' && rest ? [] : [{ slot, rest, ready: Math.max(0, 1 - rest / whole) }];
+  });
 
 /** A nearby foe is a reference, not a lock-on. Keep its identity through reordering and small distance changes.
  * Encounter mobs have stable m<number> ids in spawn order. Never reuse the shared shield as individual HP. */

@@ -1,5 +1,6 @@
 import { nextBlow, shown, strikes, tips, touches, type LordKind, type LordView, type Plate, type Stroke, type Tip } from '../../src/world/lords';
 import type { Fighter, Hit } from '../../src/world/hits';
+import type { Heavy } from '../../src/world/moves';
 import { HZ } from '../../src/world/protocol';
 import type { RunView, Ticket } from '../../src/world/runs';
 import type { Point } from '../../src/world/shore';
@@ -15,8 +16,10 @@ type How = Pick<Stroke, 'run' | 'firm'> & {
   wait?: number;
   /** Ticks for which one that runs is on its way. */
   runs?: number;
+  /** What it does to whoever cannot stand up to it, as the slams and cleaves of the guardians do. */
+  heavy?: Heavy;
 };
-type Dealt = { harm: number; meant: string[]; met: Set<string> };
+type Dealt = { harm: number; heavy?: Heavy; meant: string[]; met: Set<string> };
 
 export type Doorway = [ticket: Ticket, t: number, guests?: string[], areaPreview?: boolean];
 /** A lord of the Tower in a dungeon of his own. What he does is one script that is read tick by tick, and every blow in it
@@ -84,7 +87,7 @@ export abstract class LordRoom extends Trial {
   protected *wait(ticks: number): Script {
     for (let i = 0; i < ticks; i++) yield;
   }
-  protected throw(plate: Plate, harm: number, { wait = 0, runs = 0, run, firm }: How = {}) {
+  protected throw(plate: Plate, harm: number, { wait = 0, runs = 0, run, firm, heavy }: How = {}) {
     const { t } = this.zone,
       lands = t + Math.max(wait, firm ? shown.ground : shown.body),
       s: Stroke = { ...plate, id: ++this.serial, from: t, lands, ends: lands + runs };
@@ -93,7 +96,7 @@ export abstract class LordRoom extends Trial {
     if (firm) s.firm = true;
     const { standing } = this;
     this.strokes.push(s);
-    this.dealt.set(s, { harm, meant: standing.filter((p) => touches(s, p)).map((p) => p.id), met: new Set() });
+    this.dealt.set(s, { harm, heavy, meant: standing.filter((p) => touches(s, p)).map((p) => p.id), met: new Set() });
     for (const p of standing) this.zone.urgent.add(p.id);
     return s;
   }
@@ -102,11 +105,12 @@ export abstract class LordRoom extends Trial {
     const { t } = this.zone;
     for (const s of this.strokes) {
       if (t < s.lands) continue;
-      const { harm, meant, met } = this.dealt.get(s)!,
+      const { harm, heavy, meant, met } = this.dealt.get(s)!,
         found: Fighter[] = [];
       this.zone.strike(this.lord, {
         damage: harm,
         firm: s.firm,
+        heavy,
         reaches(p) {
           if (met.has(p.id) || !strikes(s, p, t)) return false;
           met.add(p.id);

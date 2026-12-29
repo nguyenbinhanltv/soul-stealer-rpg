@@ -1,7 +1,10 @@
 import { current, resolveHero, type Family, type Hero, type Weapon } from './build';
 import { callingOf, craftsmen, type Calling } from './callings';
 import { HZ, label, neutral, type Kind, type Pose } from './protocol';
+import { enabled } from './journey';
 import { wornRelics } from './relics';
+import type { Reason } from './skills';
+import type { Slot } from '../slots';
 import { origin, type Point } from './shore';
 
 export function actor(id: string, kind: Kind, pos: Point, hp: number): Pose {
@@ -23,7 +26,7 @@ export function actor(id: string, kind: Kind, pos: Point, hp: number): Pose {
 }
 /** A blow of Song Kình still on its way. */
 /** `closes`: it is not the first blow of its rush. */
-type Palm = { at: number; closes: boolean; family: Family; target: string; power: number; tier: number; reply: string; replyAt: number };
+type Palm = { at: number; began: number; closes: boolean; family: Family; target: string; power: number; tier: number; reply: string; replyAt: number };
 export const player = (id: string, h: Hero, pos: Point = origin) => {
   const stats = resolveHero(h);
   return {
@@ -73,12 +76,23 @@ export const player = (id: string, h: Hero, pos: Point = origin) => {
     guard: -1000,
     focus: false,
     immune: 0,
+    /** Until when nothing throws him down or shakes him, after something has. */
+    steady: 0,
     /** Until when enemies cannot touch him after a match. The first thing he does to them ends it. */
     truce: 0,
     still: 0,
     cool: 0,
     slashUntil: -1,
     castUntil: -1,
+    /** Whose turn it is until `castUntil`. Undefined for whoever has only the one button. */
+    asked: undefined as Slot | undefined,
+    /** Four slots with the rules that came with them: see `Zone.refuse` and `Zone.breakOff`. */
+    skilled: enabled(h, 'skills'),
+    /** When the skills beside the first one are ready again. That one has `cast`. */
+    rests: {} as Partial<Record<Slot, number>>,
+    /** What he has begun and has not done anything yet. */
+    doing: undefined as { skill: string; slot: Slot; began: number; until: number } | undefined,
+    refused: undefined as { slot: Slot; why: Reason; until: number } | undefined,
     rushEnd: -1,
     rushFace: 0,
     rushSpeed: 0,

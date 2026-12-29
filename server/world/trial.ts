@@ -66,6 +66,9 @@ export abstract class Trial implements Challenge, Room {
     this.boss = fights[this.fight];
   }
   abstract strike(m: Mob): void;
+  chief(m: Mob) {
+    return this.enemies.includes(m);
+  }
   abstract damage(m: Mob, hits: Hit[]): number;
   abstract view(id?: string): RunView;
   protected stamina({ vigour, company, hardy }: Stamina) {

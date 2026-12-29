@@ -37,7 +37,7 @@ import {
 } from '../../src/world/hunts';
 import { features, unlock } from '../../src/world/journey';
 import { doors, realms } from '../../src/world/progression';
-import { HZ, key, type Frame, type Input } from '../../src/world/protocol';
+import { HZ, key, neutral, type Frame, type Input } from '../../src/world/protocol';
 import { covers } from '../../src/world/runs';
 import { constrain, distance, offset, origin, toward, type Point } from '../../src/world/shore';
 import { stock } from '../../src/world/workshop';
@@ -101,6 +101,25 @@ const first = (grade: Grade, wanted: (plan: ReturnType<typeof planOf>) => boolea
   throw Error('No such hunt');
 };
 
+it('has nobody but the lord of a hunt throw anybody down: the same fist of a brute in a pack only hurts', () => {
+  const number = first(0, (plan) => plan.lord === 'stone' && packsOf(plan.mixes[0], 0)[0].includes('brute'));
+  const struck = (room: HuntRoom) => {
+    const { zone: z } = room,
+      p = z.people.get('0')!,
+      m = [...z.mobs.values()].find((x) => x.kind === 'brute' && x.hp > 0)!;
+    p.input = neutral();
+    p.auto = false;
+    while (p.immune > z.t || p.steady > z.t) z.step();
+    for (let i = 0; i < 20 * HZ; i++) {
+      for (const other of z.mobs.values()) if (other !== m) other.next = Infinity;
+      Object.assign(p, offset(m, 0, 2), { hp: p.max, poise: p.stats.poise });
+      z.step();
+      if (p.hp < p.max) return [room.chief(m), p.anim];
+    }
+  };
+  expect(struck(play(0, number, 1, (room) => room.view().phase === 'fight').room)).toEqual([false, 'hurt']);
+  expect(struck(play(0, number, 1, (room) => room.view().step === lordStage && room.view().phase === 'fight').room)).toEqual([true, 'fall']);
+});
 it('leads through four places in a row that can be reached on foot, with the turn before the third', () => {
   for (const area of ['shore', 'lake'] as const)
     for (const way of routes(area)) {

@@ -1,9 +1,10 @@
 /** Thumb controls: a joystick wherever the left thumb lands, and buttons under the right one. */
 import { useEffect, useState, type PointerEvent, type ReactNode } from 'react';
 import type { InputController } from '../../engine/input';
-import { WHEEL } from '../../game/config';
 import { flags } from '../../flags';
+import { WHEEL } from '../../game/config';
 import { useT } from '../../i18n/useT';
+import type { Slot } from '../../slots';
 import { VOLLEYS } from '../hud/Arsenal';
 import { Rings, VolleyRest } from '../hud/Keys';
 import { Icon, type IconName } from '../parts/icons';
@@ -67,14 +68,17 @@ interface TouchButtonProps {
   onTap?(): void;
   /** Sits on the rim of the disc. */
   crest?: ReactNode;
+  /** Where it stands among the four skills, with the switch `keys`. */
+  slot?: Slot;
 }
 
-export function TouchButton({ icon, glyph, children, className, ready = 1, fill = ready, onPress, onRelease, onTap = onPress, crest }: TouchButtonProps) {
+export function TouchButton({ icon, glyph, children, className, ready = 1, fill = ready, onPress, onRelease, onTap = onPress, crest, slot }: TouchButtonProps) {
   return (
     <button
       type="button"
       className={`thumb ${className}`}
       data-ready={ready >= 1}
+      data-slot={flags.keys ? slot : undefined}
       {...hold(onPress, onRelease, onTap)}
     >
       <span className="thumb__disc">
@@ -85,6 +89,13 @@ export function TouchButton({ icon, glyph, children, className, ready = 1, fill 
       {crest}
     </button>
   );
+}
+
+/** One of the four skills. It lasts for as long as the finger stays, if it is one that he holds. */
+export function SkillButton({ input, slot, ...look }: Omit<TouchButtonProps, 'onPress' | 'onRelease' | 'onTap'> & { input: Pick<InputController, 'press' | 'setSkill'>; slot: Slot }) {
+  // The button may go away under the finger, and then nobody tells of its release.
+  useEffect(() => () => input.setSkill(slot, false), [input, slot]);
+  return <TouchButton slot={slot} {...look} onPress={() => input.setSkill(slot, true)} onRelease={() => input.setSkill(slot, false)} onTap={() => input.press(slot)} />;
 }
 
 /** The new layout draws them with the brush, as the open world does. */
@@ -112,7 +123,7 @@ function VolleyButton({ input }: { input: TouchInput }) {
   const phase = useHud((s) => s.volley);
   const ready = useHud((s) => s.volleyReady);
   return (
-    <TouchButton icon="volley" glyph={glyph('volley')} crest={flags.hub && <VolleyRest />} className={`thumb--volley thumb--${phase}`} ready={ready} onPress={() => input.setVolley(true)} onRelease={() => input.setVolley(false)} onTap={() => input.press('volley')}>
+    <TouchButton slot="e" icon="volley" glyph={glyph('volley')} crest={flags.hub && <VolleyRest />} className={`thumb--volley thumb--${phase}`} ready={ready} onPress={() => input.setVolley(true)} onRelease={() => input.setVolley(false)} onTap={() => input.press('volley')}>
       {t(VOLLEYS[phase])}
     </TouchButton>
   );
@@ -124,7 +135,7 @@ function WheelButton({ input }: { input: TouchInput }) {
   const turning = useHud((s) => s.volley === 'wheel');
   const fill = useHud((s) => (s.volley === 'wheel' ? s.fervor : s.wheelReady ? 1 : Math.min(0.99, s.fervor / WHEEL.ready)));
   return (
-    <TouchButton icon="wheel" crest={flags.hub && <Rings />} className={turning ? 'thumb--formation thumb--turning' : 'thumb--formation'} ready={fill} fill={flags.hub ? 0 : fill} onPress={() => input.press('wheel')}>
+    <TouchButton slot="r" icon="wheel" crest={flags.hub && <Rings />} className={turning ? 'thumb--formation thumb--turning' : 'thumb--formation'} ready={fill} fill={flags.hub ? 0 : fill} onPress={() => input.press('wheel')}>
       {t('fight.wheel')}
     </TouchButton>
   );
@@ -153,7 +164,7 @@ export function TouchControls({ input }: { input: TouchInput }) {
     <div className="touch" key={String(portrait)}>
       <RotateTip />
       <Stick input={input} />
-      <div className="touch__buttons" role="group" aria-label={t('fight.actions')}>
+      <div className="touch__buttons" data-slots={flags.keys || undefined} role="group" aria-label={t('fight.actions')}>
         <WheelButton input={input} />
         <SlashButton input={input} />
         <VolleyButton input={input} />

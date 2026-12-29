@@ -114,6 +114,7 @@ export class WorldEffects {
       if (e.type === 'palm') this.fists.palm(e, now, visibility);
       if (e.type === 'pulse') this.seals.pulse(e, now, visibility);
       if (e.type === 'fade') this.seals.fade(e, now, visibility);
+      if (e.type === 'broken') this.seals.spill(e, now, visibility);
       if (e.type === 'cast' && seal) this.seals.place(e, now, visibility);
       if (e.type === 'swing' && e.by && !e.hostile && cuts[side]++ < CROWD.cuts) this[fist ? 'fists' : 'seals'].strike(e, now, visibility);
       else if (e.type === 'swing' && e.to && (!e.by || e.hostile) && cuts[side]++ < CROWD.cuts)
@@ -164,7 +165,7 @@ export class WorldEffects {
         if (seal && e.type === 'heal' && !e.remote) this.seals.mend(e, now);
         if (hit && !e.hurt)
           for (const pulse of beats)
-            if (distance(pulse, e) <= array.radius + 0.4) this.seals.touch(e, pulse.family!, now, visibility);
+            if (distance(pulse, e) <= (pulse.radius ?? array.radius) + 0.4) this.seals.touch(e, pulse.family!, now, visibility);
         if (!e.remote && !e.by && (parry || e.type === 'heal')) {
           const ring = kit.lights.add('ring', now, 0.35, e.x, 1.1, e.z, parry ? 1.18 : 0.65);
           ring.tint.copy(tint);

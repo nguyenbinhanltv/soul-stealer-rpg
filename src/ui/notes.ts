@@ -6,7 +6,8 @@ export const LOOT = 0,
   SAVED = 1,
   PARTY = 2,
   REFUSED = 3;
-type Note = { text: string; weight: number };
+/** `read`: it is said only once and there is more to read, so he is told when he has had the time for it. */
+type Note = { text: string; weight: number; read?(): void };
 
 /** A boss close by has begun a blow that has not landed yet. */
 export const looming = (bosses: (Pose | undefined)[], tick: number) =>
@@ -20,10 +21,14 @@ export class Notes {
   private held = false;
   constructor(private readonly show: (notice?: Notice) => void) {}
 
-  add(text: string, weight: number) {
+  add(text: string, weight: number, read?: () => void) {
     if (this.on?.text===text && this.on.weight===weight) return;
-    const note = { text, weight };
-    if (!this.waits(note) && (!this.on || weight >= this.on.weight)) this.put(note);
+    const note = { text, weight, read };
+    if (!this.waits(note) && (!this.on || weight >= this.on.weight)) {
+      // What is only said once comes back after this, if nothing else waits.
+      if (this.on?.read) this.next ??= this.on;
+      this.put(note);
+    }
     else if (!this.next || weight >= this.next.weight) this.next = note;
   }
   dismiss(text: string) {
@@ -63,6 +68,12 @@ export class Notes {
     this.on = note;
     const refused = note.weight === REFUSED;
     this.show({ text: note.text, refused });
-    this.timer = setTimeout(() => this.advance(), refused ? 6000 : 3500);
+    this.timer = setTimeout(
+      () => {
+        note.read?.();
+        this.advance();
+      },
+      refused || note.read ? 6000 : 3500,
+    );
   }
 }

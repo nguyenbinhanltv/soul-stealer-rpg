@@ -5,6 +5,7 @@ import { Zone } from '../../src/world/zone';
 import { Interest } from '../../server/world/interest';
 import type { Effect } from '../../src/world/protocol';
 import { WorldLink, serverNow } from '../../src/net/world';
+import recorded from '../fixtures/world/frames.json';
 
 it('round-trips compact frames including zero-damage parries and attribute changes at the map edges', () => {
   const z = new Zone('shore', 'frames'),
@@ -35,12 +36,31 @@ it('knows every kind of event there is', () => {
   // The compiler asks for a new kind here, and the page would draw nothing for one that wire.ts does not list.
   const kinds: Record<Effect['type'], true> = {
     ...{ hit: true, heal: true, cast: true, parry: true, dash: true, soul: true, swing: true, fall: true, death: true, bolt: true },
-    ...{ rush: true, palm: true, ascend: true, pulse: true, fade: true, shield: true },
+    ...{ rush: true, palm: true, ascend: true, pulse: true, fade: true, shield: true, broken: true },
   };
   const z = new Zone('shore', 'kinds'),
     f = new Interest().frame(z, z.join('p', freshHero('Trúc')), 9);
   f.events = (Object.keys(kinds) as Effect['type'][]).map((type) => ({ type, x: 1, z: 2 }));
   expect(decodeFrame(encodeFrame(f) as Uint8Array).events).toEqual(f.events);
+});
+/** Frames of an array master who draws while a fighter beside her dashes out of his own rush: how it begins, how the rush is
+ * broken off, and the first beat of the circle. Those of version 2 were written by the server from before there was a third. */
+it.each([2, 3] as const)('writes and reads version %i byte for byte as it was recorded', (v) => {
+  for (const { bytes, frame } of recorded[`v${v}`]) {
+    const read = decodeFrame(new Uint8Array(Buffer.from(bytes, 'base64')));
+    expect(JSON.parse(JSON.stringify(read))).toEqual(frame);
+    expect(Buffer.from(encodeFrame(read) as Uint8Array).toString('base64')).toBe(bytes);
+  }
+  const told = recorded[`v${v}`].flatMap((r) => r.frame.events as Partial<Effect>[]).filter((e) => e.skill);
+  expect(told.length > 0).toBe(v === 3);
+});
+it('refuses a frame of version 3 that is cut off or names a skill it does not list', () => {
+  const whole = new Uint8Array(Buffer.from(recorded.v3[0].bytes, 'base64'));
+  // One row less than it promises, and any other length.
+  for (const n of [1, 13, 14]) expect(() => decodeFrame(whole.subarray(0, -n)), String(n)).toThrow('Invalid world frame');
+  const wrong = whole.slice();
+  wrong[wrong.length - 11] = 9;
+  expect(() => decodeFrame(wrong)).toThrow('Invalid world frame');
 });
 it('always re-sends a complete state at 2s intervals even after a restore between frame boundaries', () => {
   const z = new Zone('shore', 'clock'),

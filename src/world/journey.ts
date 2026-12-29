@@ -14,6 +14,7 @@ import { combatMarks, confirmDoor, doors, fought, newBook, proof, type Door, typ
 import { answerTrial } from './realmTrials';
 import type { Road } from './road';
 import { changeCalling, wear } from './callings';
+import { FORMER, VERSION } from './protocol';
 import { requireRule } from './rules';
 import { meritCommand, newMerits, type Merits } from './merits';
 import { newHunts, type HuntBook } from './hunts';
@@ -45,6 +46,8 @@ export const features = [
   'arena',
   'relics',
   'hunts',
+  'skills',
+  'falls',
   'lords',
 ] as const;
 export type Feature = (typeof features)[number];
@@ -63,6 +66,8 @@ export function requested(modes: string): Feature[] {
   return withArts([...new Set([...on, ...parts])]);
 }
 export const enabled = (hero: Hero, flag: Feature) => !!hero.journey?.active && hero.journey.features.includes(flag);
+/** Which version of the protocol his page has to know. */
+export const spokenTo = (hero: Hero) => (enabled(hero, 'skills') ? VERSION : FORMER);
 export type Journey = {
   schema: 1;
   features: Feature[];

@@ -15,7 +15,8 @@ export const CONTRACT = JSON.parse(readFileSync(join(ROOT, 'scripts/assets/contr
 /** Numbers of one sort lie side by side, because they pack better that way than vertex by vertex. */
 export const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).setVertexLayout(VertexLayout.SEPARATE);
 
-const round = (n) => Math.round(n * 1000) / 1000;
+/** A file of clips has nothing in it that could be measured. */
+const round = (n) => (Number.isFinite(n) ? Math.round(n * 1000) / 1000 : 0);
 
 /** Everything the manifest records about one GLB. */
 export async function describe(file) {
