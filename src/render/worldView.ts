@@ -9,7 +9,7 @@ import type { BiomeId } from '../game/types';
 import { court, rooted, type Dungeon } from '../world/runs';
 import { WorldCompanions } from './worldCompanions';
 import { figures, WorldActor, WorldCast, type Figure } from './worldActor';
-import { Governor, pressure, settingsFor, stepsOf } from './quality';
+import { freeStepsOf, Governor, pressure, settingsFor, stepsOf } from './quality';
 import { FieldShadows, labelScale, plainAnimal, shadowsAt } from './worldQuality';
 import { Marks } from './worldFinery';
 import { pureWorn } from '../world/looks';
@@ -26,6 +26,7 @@ import { HZ } from '../world/protocol';
 import { arenaShots, colossus, frameBoth, MAZE_SHARE } from './camera';
 import type { Shot } from './shot';
 import { Haze } from './haze';
+import type { KeptShadow } from './keptShadow';
 import { seasonAt } from './season';
 import { HAZE_DISTANCE } from './world/lights';
 import type { Settings } from '../engine/settings';
@@ -136,6 +137,8 @@ export class WorldView {
   private readonly skyLight = new T.HemisphereLight();
   /** The air of the season, for the scenery that has one. */
   private readonly haze?: Haze;
+  /** The shadow of that scenery. */
+  private readonly kept?: KeptShadow;
   private lastHp = 0;
   private readonly effects: WorldEffects;
   readonly blades: WorldBlades;
@@ -196,7 +199,7 @@ export class WorldView {
   ) {
     this.cast = new WorldCast(assets, this.scene, settings);
     this.canvas.info.autoReset = false;
-    this.governor = new Governor(stepsOf(settings.quality));
+    this.governor = new Governor(stepsOf(settings.quality), freeStepsOf(settings.quality));
     const quality = settingsFor(settings.quality, devicePixelRatio);
     this.pipeline = new PostPipeline(this.canvas, this.meter, quality);
     this.warn();
@@ -231,6 +234,8 @@ export class WorldView {
     this.light.position.set(9, 18, -8);
     this.canvas.shadowMap.enabled = true;
     this.canvas.shadowMap.type = T.PCFShadowMap;
+    this.kept = this.cast.env.kept;
+    this.kept?.watch(this.canvas, this.scene);
     Object.assign(this.light.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20, far: 62 });
     this.light.shadow.camera.updateProjectionMatrix();
     this.light.shadow.normalBias = 0.028;
@@ -249,7 +254,7 @@ export class WorldView {
     this.warn();
     this.cast.set(settings);
     if ((['quality', 'adaptive', 'targetFps'] as const).every((k) => settings[k] === before[k])) return;
-    this.governor.reset(stepsOf(settings.quality));
+    this.governor.reset(stepsOf(settings.quality), freeStepsOf(settings.quality));
     this.resolution();
     void this.assets.setSmall(settings.quality === 'low').catch(() => {});
   }
@@ -320,6 +325,7 @@ export class WorldView {
       'webglcontextrestored',
       () => {
         this.meter.onContextRestored();
+        this.kept?.watch(this.canvas, this.scene);
         this.map?.onContextRestored();
         this.canvas.info.autoReset = false;
         this.resize();
@@ -361,6 +367,8 @@ export class WorldView {
       shadow.map = size ? shadowTarget(size) : null;
       if (size) shadow.mapSize.set(size, size);
     }
+    // The map around the player shows all that he sees of it, so a second one is of use only where there is none.
+    this.kept?.setLevel(quality.kept && !size ? quality.level : null);
     const scale = labelScale(devicePixelRatio, ratio);
     this.hud.width = this.w * scale;
     this.hud.height = this.h * scale;
@@ -545,7 +553,7 @@ export class WorldView {
     return frame?.areaPreview ? this.settings.allyFx : undefined;
   }
   private get heavy() {
-    return this.context.quality.level === 'low' || this.governor.given > 0 || this.governor.scale < 1;
+    return this.context.quality.level === 'low' || this.governor.given > freeStepsOf(this.context.quality.level) || this.governor.scale < 1;
   }
   /** What flies around the player. A swordsman is sent without a calling, and the others have no flying swords. */
   private swords(hero: Hero, { duel, practice }: Frame, { calling = 'sword' }: Pose): Family[] {
@@ -946,6 +954,7 @@ export class WorldView {
     this.light.position.x += p.x;
     this.light.position.z += p.z;
     this.light.target.position.set(p.x, 0, p.z);
+    this.kept?.aim(p.x, p.z, palette.keyDirection);
     for (const [id, v] of this.actors) {
       const far = distance(p, v.target) > 42;
       const gone = v.departed;

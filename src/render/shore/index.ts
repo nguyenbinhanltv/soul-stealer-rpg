@@ -175,12 +175,14 @@ export class Shore {
       sun.shadow.updateMatrices(sun);
     }
     copies.show(this.view, sun.castShadow ? sun.shadow.getFrustum() : undefined, camera.position);
+    copies.keep();
   }
   reflect(p: Point, dt: number) {
     this.waters.reflect(p, dt);
   }
   dispose() {
     this.context.selectReflection = undefined;
+    this.context.env.kept?.restart();
     this.root.removeFromParent();
     this.land.dispose();
     this.waters.dispose();

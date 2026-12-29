@@ -1,16 +1,18 @@
 import * as T from 'three';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { banner, frozen } from '../../src/render/arena/shapes';
 import { ArenaStage } from '../../src/render/arena/stage';
 import { LAYER_REFLECT, type AssetName } from '../../src/render/contracts';
 import { Environment, WATER_LEVEL } from '../../src/render/environment';
+import { KeptShadow, LAYER_KEPT } from '../../src/render/keptShadow';
+import { Copies } from '../../src/render/shore/copies';
 import type { PondContext } from '../../src/render/world/water';
 import { distance, offset, pt } from '../../src/world/shore';
 import { ringCenter, ringRadius } from '../../src/world/versus';
 import { assetsOf } from '../figures';
 
 /** The stage without a graphics card: every prop is a box, named after what it stands for. */
-function stage(floor?: T.Mesh) {
+function stage(floor?: T.Mesh, kept?: KeptShadow) {
   const shapes = new Map<string, T.Mesh>(),
     node = (a: AssetName, n: string) => {
       if (floor && n === 'ground') return floor;
@@ -24,7 +26,8 @@ function stage(floor?: T.Mesh) {
     };
   const scene = new T.Scene(),
     parts = () => [new T.Mesh(new T.PlaneGeometry())],
-    context = { env: new Environment('winter'), assets: { node, parts }, scene, quality: { reflection: 0 } };
+    env = Object.assign(new Environment('winter'), kept && { kept }),
+    context = { env, assets: { node, parts }, scene, quality: { reflection: 0 } };
   const made = new ArenaStage(context as unknown as PondContext, new T.Texture(), false);
   scene.add(made.root);
   return made;
@@ -100,6 +103,37 @@ it('is one draw for each kind of piece, wherever the fight goes', () => {
     });
     expect(draws, x + ', ' + z).toBeLessThanOrEqual(15);
   }
+  made.dispose();
+});
+
+it('has the shadow of all that stands there kept, and leaves none behind', () => {
+  const kept = new KeptShadow(),
+    made = stage(undefined, kept),
+    camera = eye(0, 0),
+    restart = vi.spyOn(kept, 'restart');
+  kept.setLevel('low');
+  restart.mockClear();
+  kept.aim(ringCenter.x, ringCenter.z, new T.Vector3(0.4, 1, -0.3).normalize());
+  made.arrange(camera, sun);
+  const rows: T.InstancedMesh[] = [];
+  made.root.traverse((o) => {
+    if (o instanceof T.InstancedMesh && o.layers.mask === 1 << LAYER_KEPT && o.visible) rows.push(o);
+  });
+  // The eight lanterns are among them.
+  expect(Math.max(...rows.map((r) => r.count))).toBeGreaterThanOrEqual(8);
+  made.dispose();
+  // What it shows belongs to a place that is gone.
+  expect(restart).toHaveBeenCalled();
+});
+
+it('shows the lanterns around the floor in their whole shape', () => {
+  const made = stage(),
+    show = vi.spyOn(Copies.prototype, 'show'),
+    camera = eye(0, 0);
+  made.arrange(camera, sun);
+  // Without the eye all would have the shape of what is far away.
+  expect(show.mock.lastCall![2]).toBe(camera.position);
+  show.mockRestore();
   made.dispose();
 });
 

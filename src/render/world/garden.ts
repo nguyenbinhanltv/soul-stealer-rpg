@@ -150,6 +150,7 @@ export function createGarden(ctx: RenderContext): SceneSystem {
     mesh.onBeforeRender = (_, __, camera) => shape.setDrawRange(0, camera.matrixWorld.elements[13] < 0 ? upTo.covers : upTo.lies);
     mesh.onAfterShadow = mesh.onAfterRender = () => shape.setDrawRange(0, upTo.lies);
     scene.add(mesh);
+    env.kept?.hold(mesh);
     return { season, bed, mesh, material, grows };
   });
 
