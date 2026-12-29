@@ -140,8 +140,13 @@ export async function temporaryDatabase({ withServer = false } = {}) {
   }
 }
 
+/** Windows knows no SIGTERM, and a process that is killed saves nothing. There the end of its input stands for the signal,
+ * so that a server stops here as it does on the machines it is made for. */
+const deaf = process.platform === 'win32';
+const listen = "process.stdin.on('end',()=>process.emit('SIGTERM')).resume().unref()";
 async function runLocal(db, options, origin) {
-  const child = spawn(process.execPath, [options.path ?? 'artifacts/world/main.mjs'], {
+  const ears = deaf ? ['--import', 'data:text/javascript,' + encodeURIComponent(listen)] : [];
+  const child = spawn(process.execPath, [...ears, options.path ?? 'artifacts/world/main.mjs'], {
     env: {
       WORLD_HOST: '127.0.0.1',
       WORLD_DB: db.url,
@@ -153,16 +158,17 @@ async function runLocal(db, options, origin) {
       ...options.provider,
       WORLD_INVITE: options.invite ?? '',
     },
-    stdio: ['ignore', 'pipe', 'inherit'],
+    stdio: [deaf ? 'pipe' : 'ignore', 'pipe', 'inherit'],
   });
+  // It may be gone already when its input ends.
+  child.stdin?.on('error', () => {});
   let output = '';
   child.stdout.on('data', (buf) => (output += buf));
   const exit = once(child, 'exit');
   async function stop() {
-    if (child.exitCode === null && child.signalCode === null) child.kill('SIGTERM');
+    if (child.exitCode === null && child.signalCode === null) deaf ? child.stdin.end() : child.kill('SIGTERM');
     const [code] = await exit;
-    // Windows knows no SIGTERM: the process is simply gone, so there is no clean exit to ask for.
-    if (process.platform !== 'win32') assert.equal(code, 0, 'Unclean server exit');
+    assert.equal(code, 0, 'Unclean server exit');
   }
   try {
     const api = await until(
@@ -176,7 +182,8 @@ async function runLocal(db, options, origin) {
     );
     return { api, child, stop };
   } catch (e) {
-    await stop();
+    // It ends with an error of its own then, which must not take the place of this one.
+    await stop().catch(() => {});
     throw e;
   }
 }

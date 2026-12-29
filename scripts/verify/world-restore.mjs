@@ -161,12 +161,17 @@ const same = (now, was, but = []) => {
   for (const [k, v] of Object.entries(was))
     if (!but.includes(k)) assert.ok(JSON.stringify(now[k]) === JSON.stringify(v), 'Changed records in ' + k);
 };
+/** The world goes on while a server is open, and every stop writes down when that was. The state itself has to stay. */
+const still = (tables) => {
+  const quiet = (row) => JSON.stringify({ ...JSON.parse(row), tick: 0, at: '' });
+  return { ...tables, world_gate: tables.world_gate.map(quiet), world_region: tables.world_region.map(quiet) };
+};
 /** The way there: a copy of what the released version has written, opened by this one, and then by the released one once
  * more. Nobody and nothing is lost on it, and only tables are added. */
 async function forward() {
   source = await temporaryDatabase();
   await seed(baseline.main);
-  const was = await snapshot(source.connection);
+  const was = still(await snapshot(source.connection));
   const books = await checkWallets(source.connection);
   copy = await carry();
   // What a start writes down by itself.
@@ -175,22 +180,22 @@ async function forward() {
   if (!towers.some((k) => k in was)) {
     server = await serve(copy, { features: 'all' });
     await stop();
-    const still = await snapshot(copy.connection);
-    assert.deepEqual(towers.filter((k) => k in still), []);
-    assert(!still.world_migration.some((row) => JSON.parse(row).version === 7));
-    same(still, was, own);
+    const waiting = still(await snapshot(copy.connection));
+    assert.deepEqual(towers.filter((k) => k in waiting), []);
+    assert(!waiting.world_migration.some((row) => JSON.parse(row).version === 7));
+    same(waiting, was, own);
     summary.waits = true;
   }
   server = await serve(copy, { features: 'all,account,tower' });
   await stop();
-  const now = await snapshot(copy.connection);
+  const now = still(await snapshot(copy.connection));
   same(now, was, own);
   summary.version = [was, now].map((t) => Math.max(...t.world_migration.map((row) => JSON.parse(row).version)));
   summary.added = Object.keys(now).filter((k) => !(k in was));
   assert.deepEqual(await checkWallets(copy.connection), books);
   server = await serve(copy, { path: baseline.main, features: 'all' });
   await stop();
-  same(await snapshot(copy.connection), now, own);
+  same(still(await snapshot(copy.connection)), now, own);
   assert.deepEqual(await checkWallets(copy.connection), books);
   await copy.dispose();
   copy = undefined;
