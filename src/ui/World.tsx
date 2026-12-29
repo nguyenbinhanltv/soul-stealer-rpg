@@ -37,6 +37,7 @@ import { frameData } from '../world/moves';
 import { direction, quest, wardenStatus } from '../world/route';
 import { attacks } from '../world/warden';
 import { gateContribution } from '../world/gate';
+import { WorldArena, Facing, tally } from './WorldArena';
 import { WorldGate } from './WorldGate';
 import { Brush } from './parts/Brush';
 import { forPin, Forge, gateText, localActions, MapPanel, Party, type Team } from './WorldPanels';
@@ -53,7 +54,7 @@ import { Sheet } from './WorldSheet';
 import '../styles/world.css';
 import '../styles/worldHub.css';
 
-type Panel = Page | Study | 'near' | 'map' | 'party' | 'forge' | 'help' | 'journal' | 'settings';
+type Panel = Page | Study | 'near' | 'map' | 'party' | 'forge' | 'help' | 'journal' | 'settings' | 'arena';
 const titles = {
   ...chapters,
   skills: 'Võ kỹ',
@@ -108,7 +109,7 @@ function fieldHint(state?: Extract<Frame['warden'], { count: number }>) {
 }
 
 
-export default function World({ assets, newcomer }: { assets: LoadedAssets; newcomer?: Newcomer }) {
+export default function World({ assets, newcomer, arena = false }: { assets: LoadedAssets; newcomer?: Newcomer; arena?: boolean }) {
   const t = useT('world');
   /** Before there is a fighter: the cards, or one calling tried at a dummy. */
   const [choice, choose] = useState<{ calling?: Calling; trying?: boolean } | undefined>(newcomer && {});
@@ -145,6 +146,7 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
   const notes = useRef<Notes>(undefined);
   notes.current ??= new Notes(tell);
   const [hall, setHall] = useState<import('../world/community').HallView>();
+  const [fights, setFights] = useState<import('../world/versus').ArenaView>();
   const [ping, setPing] = useState<Signal>();
   const signalTimer = useRef(0);
   const first = useRef<Visit | null>(null);
@@ -161,12 +163,14 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
         const asked = pending.current.busy(performance.now());
         if (['hall', 'hero', 'notice', 'welcome', 'blocked'].includes(m.op)) pending.current.settle();
         if (m.op === 'hall') setHall(m.view);
+        if (m.op === 'arena') setFights(m.view);
         if (m.op === 'blocked') block(m.message);
         if (m.op === 'welcome') {
           injuryRef.current = undefined;
           focusId.current = undefined;
           setTeam(undefined);
           setPing(undefined);
+          setFights(undefined);
           block('');
           // Whoever still chooses a calling plays without a server, and with somebody who is not kept.
           if (m.epoch) first.current ??= begin(m.me, m.hero, Date.now());
@@ -211,7 +215,7 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
       .then(() => {
         if (!disposed) {
           load(1);
-          return newcomer ? engine.rehearse(...newcomer.callings) : engine.join();
+          return newcomer ? engine.rehearse(...newcomer.callings) : engine.join(false, arena);
         }
       })
       .catch(() => {
@@ -233,7 +237,9 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
   // Between a lost connection and the next frame the last one stays, and with it whatever is open or typed.
   const stale = !!live.current && !me;
   const { hero, frame, self, actors = [] } = live.current ?? {};
-  const area = frame?.area;
+  /** In the arena there is no way to go, nobody to talk to and nothing to pick up. */
+  const apart = !!frame?.arena;
+  const area = apart ? undefined : frame?.area;
   const goal = pinned && pinned.area === area ? pinned.id : '';
   const sending = pending.current.sending(performance.now()),
     busy = !!sending;
@@ -265,11 +271,16 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
     if (frame?.areaPreview && run) notes.current!.dismiss(voiceOf(hero)(readyPrompt(run.kind)));
     if (run || duel || practice) leave();
   }, [run?.boss, duel?.id, practice?.id]);
-  const [target, task] = fields ? quest(fields.hero, fields.frame, fields.self, serverNow()) : ['', ''];
+  useLayoutEffect(() => {
+    // Whoever comes from the ring is in the middle of a match and goes back by themselves.
+    if (apart && !duel) go(() => way.show('arena'));
+    else leave();
+  }, [apart]);
+  const [target, task] = fields && !apart ? quest(fields.hero, fields.frame, fields.self, serverNow()) : ['', ''];
   const manual = frame && Object.hasOwn(marks(frame.area), goal);
-  const errand = !choice && hero && frame && self && nextAtDock(hero, frame, self, target, !!manual);
+  const errand = !choice && !apart && hero && frame && self && nextAtDock(hero, frame, self, target, !!manual);
   const nearby =
-    practice || duel || run || frame?.lobby
+    practice || duel || run || frame?.lobby || apart
       ? []
       : fields
         ? forPin(localActions(fields), manual ? goal : target, fields)
@@ -281,6 +292,8 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
       ]
     : practice
       ? (practice.scene?.acts ?? (practice.demo ? [['study:try', 'Tự thử']] : []))
+      : apart && !duel
+        ? [['arena', t(fights?.from ? 'arena.answer' : 'arena.find')]]
       : frame?.lobby
         ? [['runs', frame.lobby.search ? 'Đang tìm nhóm' : 'Xác nhận nhóm']]
         : hero?.journey?.active && nearby.length > 1
@@ -296,7 +309,7 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
     (team.members[0].id !== self?.id ||
       team.members.some((m) => m.area !== frame?.area || m.online === false || (m.boat && m.boat !== 'ready')));
   function interact(arg: string) {
-    if (arg === 'near') return panel('near');
+    if (arg === 'near' || arg === 'arena') return panel(arg);
     if (menu === 'near' && !Object.hasOwn(chapters, arg)) leave();
     if (Object.hasOwn(chapters, arg)) openPage(arg as Page);
     else if (arg === 'open') {
@@ -331,8 +344,8 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
     if (k === 'interact' && !menu && offered && self?.hp && errand)
       return errand === 'map' ? panel('map') : send(errand);
     if (taken && !menu && offered && self?.hp) interact(taken[0]);
-    else if (k === 'select' && !menu && flags.hub) go(() => way.again('journal'));
-    if (k === 'map' || k === 'forge' || k === 'party') panel(k);
+    else if (k === 'select' && !menu && flags.hub) go(() => way.again(apart ? 'arena' : 'journal'));
+    if (k === 'map' || k === 'forge' || k === 'party') panel(apart ? 'arena' : k);
   };
   const trip = frame?.trip;
   const following = !!frame?.walking?.startsWith('ally:'),
@@ -437,6 +450,9 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
           </Button>
         )}
         {!run && enabled(hero, 'pvp') && <Button onClick={() => openPage('versus')}>Tranh đèn</Button>}
+        {!duel && !run && enabled(hero, 'arena') && (
+          <Button onClick={() => send('arena:enter')}>{t('arena.enter')}</Button>
+        )}
         {!duel && !run && enabled(hero, 'market') && <Button onClick={() => openPage('market')}>Chợ bến</Button>}
         {!duel && !run && hero.journey?.active && hero.journey.friends && (
           <Button onClick={() => openPage('community')}>Nhà đèn</Button>
@@ -456,7 +472,7 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
   };
   // Everything a page is drawn from. What is missing here still follows within a second.
   const seen = [
-    ...[at?.id, hero, hall, team, ping, actors.length, at?.tab, game?.mute, goal, pinId],
+    ...[at?.id, hero, hall, team, ping, fights, actors.length, at?.tab, game?.mute, goal, pinId],
     ...[status, lost, stale, sending, touch, game?.level, folded],
     frame && glance(frame),
     nearby.join(),
@@ -495,6 +511,7 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
           <SettingsPage mode="world" game={game} touch={touch} preview={!!frame.areaPreview} sound={game.level} reset={() => game.resetSettings()} say={v} />
         </>
       );
+    if (page === 'arena') return apart ? <WorldArena {...fields} view={fights} /> : null;
     if (page === 'journal')
       return (
         <WorldJournal
@@ -621,7 +638,12 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
             <Button onClick={() => openPage('stats')}>Chỉ số</Button>
           </div>
           {/* With the switch they stand in the row of groups. */}
-          {!flags.hub && (
+          {apart ? (
+            <div className="world-row">
+              <Button onClick={() => panel('arena')}>{t('glossary.arena')}</Button>
+              {!duel && <Button onClick={() => send('arena:leave')}>{t('arena.leave')}</Button>}
+            </div>
+          ) : !flags.hub && (
             <div className="world-row">
               <Button onClick={() => panel('map')}>Bản đồ</Button>
               <Button onClick={() => panel('forge')}>{v('Kiếm phổ')}</Button>
@@ -631,21 +653,25 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
           )}
           <div className="world-row">
             <Button onClick={() => openPage('settings')}>{t('common.settings')}</Button>
-            {!duel && !run && hero.journey?.active && hero.journey.friends && (
+            {!duel && !run && !apart && hero.journey?.active && hero.journey.friends && (
               <Button onClick={() => openPage('community', 'Riêng tư')}>Riêng tư</Button>
             )}
             <Button onClick={exit}>{t('world.leave')}</Button>
           </div>
           <ControlList touch={touch} controls={controlsIn(v)} />
-          <h3 className="display">Chuyến đầu</h3>
-          <p>
-            Theo mũi tên đến bia đá phía tây bắc. Hạ 40 quái để chọn nhánh. Mỗi 5 quái cho ít nhất 1 tro. Tích 180{' '}
-            {martial ? 'tu vi' : 'XP'} và 36 tro để nối chiêu tại lò rèn.
-          </p>
-          <p>
-            {v('Chém khi vòng đỏ khép lại để đỡ đòn.')} Về bến hoặc tử trận làm tan hồn đang mang. Bạn vẫn giữ{' '}
-            {martial ? 'tu vi' : 'XP'} và đồ đã cất.
-          </p>
+          {!apart && (
+            <>
+              <h3 className="display">Chuyến đầu</h3>
+              <p>
+                Theo mũi tên đến bia đá phía tây bắc. Hạ 40 quái để chọn nhánh. Mỗi 5 quái cho ít nhất 1 tro. Tích 180{' '}
+                {martial ? 'tu vi' : 'XP'} và 36 tro để nối chiêu tại lò rèn.
+              </p>
+              <p>
+                {v('Chém khi vòng đỏ khép lại để đỡ đòn.')} Về bến hoặc tử trận làm tan hồn đang mang. Bạn vẫn giữ{' '}
+                {martial ? 'tu vi' : 'XP'} và đồ đã cất.
+              </p>
+            </>
+          )}
         </>
       );
     return <WorldAdventure {...fields} first={first.current} hall={hall} page={page} tab={tab} open={openPage} track={track} />;
@@ -680,7 +706,7 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
         data-pad={pad ?? undefined}
         data-warning={warning}
         data-danger={!!alert || undefined}
-        data-folded={folded || undefined}
+        data-folded={folded || apart || undefined}
         data-boss={(strong && hero?.journey?.active) || undefined}
       >
         {lost ? (
@@ -751,7 +777,7 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
                   else game.input.press(k);
                 }}
               />
-              {!trying && !(frame.areaPreview && (duel || stale)) && (
+              {!trying && !apart && !(frame.areaPreview && (duel || stale)) && (
                 <Companions {...fields} actors={actors} team={team} ping={ping} open={(id) => openPage('party', id)} />
               )}
               {trying ? (
@@ -759,10 +785,12 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
               ) : (
                 <>
                   <nav className="quick hub-map" aria-label="Định hướng">
-                    <button aria-label="Bản đồ" onClick={() => panel('map')}>
+                    <button aria-label={apart ? t('glossary.arena') : 'Bản đồ'} onClick={() => panel(apart ? 'arena' : 'map')}>
                       <span className="wave__title">
                         {practice
                           ? v(practice.scene?.title ?? lessons[practice.step])
+                          : apart
+                            ? t('glossary.arena')
                           : duel
                             ? duel.war
                               ? 'Giữ đèn'
@@ -772,7 +800,7 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
                               : (placeName ?? (frame.area === 'shore' ? 'Bến Đèn' : 'Băng Hồ'))}{' '}
                         <Mark of="full" />
                       </span>
-                      {!folded && <Compass {...fields} actors={actors} dest={dest} ping={ping} team={team} />}
+                      {!folded && !apart && <Compass {...fields} actors={actors} dest={dest} ping={ping} team={team} />}
                     </button>
                   </nav>
                   <div className="hud__status hub-goal">
@@ -782,7 +810,7 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
                         <span>{practice.demo ? 'Thôi xem' : v('Trả kiếm')}</span>
                       </button>
                     ) : duel ? (
-                      <button className="wave__detail world-track" onClick={() => openPage('versus')}>
+                      <button className="wave__detail world-track" onClick={() => openPage(apart ? 'arena' : 'versus')}>
                         <span>
                           {duel.count
                             ? (duel.rest ? 'Nghỉ · ' : 'Chuẩn bị · ') + duel.count
@@ -851,7 +879,11 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
                               ? 'Hồi sinh sau ' + duel.respawn + ' giây'
                               : duel.protection
                                 ? 'Bảo hộ · ' + duel.protection + ' giây'
-                                : 'Bên ' + (duel.side + 1) + ' · ' + duel.score.join(' – ')
+                                : apart
+                                  ? t('arena.tally', tally(duel))
+                                  : 'Bên ' + (duel.side + 1) + ' · ' + duel.score.join(' – ')
+                            : apart
+                              ? fights && t('arena.rooms', { on: fights.rooms.on, limit: fights.rooms.limit })
                             : frame.challenge?.from
                               ? 'Có lời mời tỉ thí'
                               : run
@@ -941,6 +973,7 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
                   </p>
                 </section>
               )}
+              {fights?.match && duel && duel.count > 0 && <Facing match={fights.match} me={self.id} />}
               {alert && !modal && (
                 <div className="hub-alert" role="status">
                   <Mark of="full" />
@@ -974,8 +1007,8 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
                 <Stick input={game.input} />
                 <div className="touch__buttons" role="group" aria-label="Tác chiến">
                   {!trying && (
-                    <TouchButton icon="map" className="thumb--formation" onPress={() => panel('map')}>
-                      Bản đồ
+                    <TouchButton icon={apart ? 'party' : 'map'} className="thumb--formation" onPress={() => panel(apart ? 'arena' : 'map')}>
+                      {apart ? t('glossary.arena') : 'Bản đồ'}
                     </TouchButton>
                   )}
                   <TouchButton
@@ -1026,7 +1059,7 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
                         ? undefined
                         : notice
                   }
-                  title={v({ ...titles, help: t('glossary.world'), settings: t('common.settings'), map: frame.area === 'shore' ? 'Bến Đèn' : 'Băng Hồ' }[pages.at(-1)!.page])}
+                  title={v({ ...titles, help: t(apart ? 'glossary.arena' : 'glossary.world'), arena: t('glossary.arena'), settings: t('common.settings'), map: frame.area === 'shore' ? 'Bến Đèn' : 'Băng Hồ' }[pages.at(-1)!.page])}
                   at={pages.at(-1)}
                   groups={flags.hub ? { all: groupsIn(book), at: groupAt(book, pages), enter: (group) => go(() => way.enter(group)) } : undefined}
                   className={pages.at(-1)!.page === 'market' ? 'hub-market' : undefined}

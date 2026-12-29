@@ -1,4 +1,4 @@
-import { bouts } from '../../src/world/bouts';
+import { bouts, vigor, type Numbers } from '../../src/world/bouts';
 import type { Family } from '../../src/world/build';
 import type { Calling } from '../../src/world/callings';
 import { HZ, key, neutral } from '../../src/world/protocol';
@@ -17,6 +17,12 @@ export type Hand = {
   off: number;
   /** Metres he likes to keep while his second button rests. */
   keeps: number;
+  /** How uneven he is. By this share he reacts sooner or later to each blow and keeps more or less distance after each of his
+   * own. Up to four times that share of a metre he comes nearer than he must before he presses a button, and of his own
+   * reaction he is late to notice that the second one has rested. Without it he is a clock, and two clocks fall into step:
+   * then a hundredth in the table of a calling, which nobody would notice, decides who wins, and two of the same calling press
+   * the same button in the same tick, pass each other every time and end at nothing to nothing. */
+  varies?: number;
 };
 export const hands = {
   new: { sees: 24, guards: 0.12, dashes: 0.1, off: 7 },
@@ -33,9 +39,11 @@ export function dice(seed: number) {
     return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
   };
 }
-type Side = { calling: Calling; hand: Hand; blade?: Family };
-/** One whole match: by how much life the first side wins. */
-export function duel(
+/** With `numbers` it is a match of the arena, where both have to bring some. Without them it is one at the old ring. */
+export type Side = { calling: Calling; hand: Hand; blade?: Family; numbers?: Numbers };
+/** One whole match: by how much life the first side wins, in points at the ring and in hundredths in the arena, and how long
+ * they needed. */
+export function fight(
   sides: [Side, Side],
   seed: number,
   spar = (m: ConstructorParameters<typeof Spar>[1]) => new Spar('m' + seed, m, 0),
@@ -50,6 +58,7 @@ export function duel(
       calling: s.calling,
       auto: false,
       session: true,
+      numbers: s.numbers,
     })),
   );
   const minds = names.map((id, i) => ({
@@ -59,19 +68,34 @@ export function duel(
     plan: undefined as { at: number; what: 'guard' | 'dash' } | undefined,
     turn: roll() < 0.5 ? 1 : -1,
     ready: 0,
+    sees: sides[i].hand.sees,
+    keeps: sides[i].hand.keeps,
+    waits: 0,
+    late: 0,
   }));
+  /** The old matches are played with the same dice as ever, so nothing is rolled for a clock. */
+  const about = (n: number, { varies }: Hand) => (varies ? n * (1 + varies * (2 * roll() - 1)) : n);
+  const loosen = (a: (typeof minds)[0]) => {
+    const { hand } = a;
+    if (!hand.varies) return;
+    a.keeps = about(hand.keeps, hand);
+    a.waits = 4 * hand.varies * roll();
+    a.late = Math.round(4 * hand.varies * roll() * hand.sees);
+  };
+  minds.forEach(loosen);
   while (!r.result && !r.aborted) {
     const t = r.z.t + 1;
     for (const [i, a] of minds.entries()) {
       const { p, hand } = a,
         foe = minds[1 - i].p,
-        own = bouts[a.calling],
+        own = a.numbers ?? bouts[a.calling],
         d = distance(p, foe);
       p.input = neutral();
       p.lastInput = r.z.t;
       if (t <= r.begins) continue;
       if (foe.warn > t && foe.warn !== a.seen) {
         a.seen = foe.warn;
+        a.sees = about(hand.sees, hand);
         const x = roll(),
           noise = (roll() + roll() + roll() - 1.5) * 1.6 * hand.off;
         a.plan =
@@ -81,7 +105,7 @@ export function duel(
               ? { at: foe.warn - 7 + Math.round(noise), what: 'dash' }
               : undefined;
       }
-      const alarmed = foe.warn > t && t - (foe.warn - 40) >= hand.sees,
+      const alarmed = foe.warn > t && t - (foe.warn - 40) >= a.sees,
         close = threatened(foe, p, true);
       let to = 0,
         go = false;
@@ -96,7 +120,7 @@ export function duel(
         else to = toward(foe, p);
       } else {
         const rests = p.cast - t > 0.6 * HZ,
-          want = rests ? hand.keeps : Math.min(hand.keeps, own.far - 0.5);
+          want = rests ? a.keeps : Math.min(a.keeps, own.far - a.waits - 0.5);
         go = Math.abs(d - want) > 0.4;
         to = d > want ? toward(p, foe) : toward(foe, p);
         if (!go && roll() < 0.02) a.turn *= -1;
@@ -130,26 +154,49 @@ export function duel(
       if (foe.warn >= t && foe.warn - t <= 13) continue;
       // Out of a blow he needs a moment to begin his own.
       if (t < a.ready) continue;
-      const pause = () => (a.ready = t + Math.round(4 + roll() * hand.sees));
-      if (t >= p.cast && d <= own.far - 0.3) {
+      const pause = () => {
+        a.ready = t + Math.round(4 + roll() * hand.sees);
+        loosen(a);
+      };
+      if (t >= p.cast + a.late && d <= own.far - a.waits - 0.3) {
         p.input.keys = key.cast;
         pause();
-      } else if (d <= own.near - 0.6) {
+      } else if (d <= own.near - a.waits / 4 - 0.6) {
         p.input.keys = key.slash;
         pause();
       }
     }
     r.step();
+    // Nobody looks at them here, and a long match would pile up thousands.
+    r.z.events.length = 0;
   }
-  if (r.aborted) return 0;
-  if (r.result!.forfeited) return r.result!.winner ? -300 : 300;
-  return r.result!.score[0] - r.result!.score[1];
+  if (r.aborted) return { by: 0, seconds: 0 };
+  const { forfeited, winner, score, duration: seconds } = r.result!,
+    all = sides[0].numbers ? 100 : vigor.even;
+  return { by: forfeited ? (winner ? -all : all) : score[0] - score[1], seconds };
 }
+export const duel = (...match: Parameters<typeof fight>) => fight(...match).by;
 /** The share of a bell curve below so many deviations. */
 const odds = (x: number) => 1 / (1 + Math.exp(-1.702 * x));
+/** How often somebody wins who has won by `sum` over so many games. From how much and how evenly they win: counting wins
+ * would take many times the matches for the same answer. */
+export function chance(sum: number, squares: number, games: number) {
+  const mean = sum / games;
+  return odds(mean / Math.sqrt(Math.max(1, squares / games - mean * mean)));
+}
 export const distances = [1.7, 4.5, 8.5];
-/** How often the first calling wins at every pair of distances, with the same hands on both sides. */
-export function table(first: Calling, second: Calling, hand: Omit<Hand, 'keeps'>, games: number, play = duel) {
+/** How uneven the players of the arena are, see `Hand`. */
+export const uneven = 0.25;
+/** How often the first calling wins at every pair of distances, with the same hands on both sides. `bring` gives each its
+ * numbers of the arena. */
+export function table(
+  first: Calling,
+  second: Calling,
+  hand: Omit<Hand, 'keeps'>,
+  games: number,
+  play = duel,
+  bring?: (c: Calling, side: number) => Numbers,
+) {
   return distances.map((mine, i) =>
     distances.map((theirs, j) => {
       let sum = 0,
@@ -157,17 +204,15 @@ export function table(first: Calling, second: Calling, hand: Omit<Hand, 'keeps'>
       for (let k = 0; k < games; k++) {
         const by = play(
           [
-            { calling: first, hand: { ...hand, keeps: mine } },
-            { calling: second, hand: { ...hand, keeps: theirs } },
+            { calling: first, hand: { ...hand, keeps: mine }, numbers: bring?.(first, 0) },
+            { calling: second, hand: { ...hand, keeps: theirs }, numbers: bring?.(second, 1) },
           ],
           7919 * (9 * k + 3 * i + j) + 1,
         );
         sum += by;
         squares += by * by;
       }
-      // From how much and how evenly they win. Counting wins would take many times the matches for the same answer.
-      const mean = sum / games;
-      return odds(mean / Math.sqrt(Math.max(1, squares / games - mean * mean)));
+      return chance(sum, squares, games);
     }),
   );
 }

@@ -1,4 +1,4 @@
-import type { Newcomer } from '../WorldEntry';
+import type { JoinWorld } from '../WorldEntry';
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { useT } from '../../i18n/useT';
 import { useFocusWhen } from '../hooks';
@@ -47,7 +47,7 @@ function useEnterToBegin(open: boolean, game: GameCommands): void {
 
 const Entry = import.meta.env.VITE_WORLD === '1' ? worldPage(() => import('../WorldEntry')) : null;
 
-export function Title({ game, open, touch, direct, joinWorld }: MenuScreenProps<GameCommands> & { direct?: boolean; joinWorld?: (who?: Newcomer) => void }) {
+export function Title({ game, open, touch, direct, joinWorld }: MenuScreenProps<GameCommands> & { direct?: boolean; joinWorld?: JoinWorld }) {
   const t = useT('tower');
   const [joining, showEntry] = useState(!!direct);
   const begin = useRef<HTMLButtonElement>(null);

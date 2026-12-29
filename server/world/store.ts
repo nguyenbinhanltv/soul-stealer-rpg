@@ -288,6 +288,10 @@ export class WorldStore {
     );
     return account;
   }
+  /** Whether the arena is there for this one, or for somebody who has no fighter yet. */
+  arena(id = '') {
+    return ['realm', 'arena'].every((f) => this.flags.includes(f as Feature)) && (!this.preview.size || this.preview.has(id));
+  }
   /** What somebody new may be. Empty while there is no choice for everybody. */
   get callings(): readonly Calling[] {
     return this.flags.includes('realm') && this.flags.includes('classes') && !this.preview.size ? opened : [];

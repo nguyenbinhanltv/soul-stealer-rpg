@@ -1,10 +1,10 @@
-import { Vector3, type Object3D } from 'three';
+import { Mesh, Vector3, type MeshStandardMaterial, type Object3D } from 'three';
 import type { Strength } from '../engine/settings';
 import { BLADES, TIER_SCALE } from '../game/config';
 import type { Family } from '../world/build';
 import type { Effect } from '../world/protocol';
 import { distance, type Point } from '../world/shore';
-import { FAMILY_COLORS } from './palette';
+import { FAMILY_COLORS, HOSTILE_COLOR } from './palette';
 import { Pen } from './vfx/pens';
 import { Pool, type Timed } from './vfx/pool';
 import { RIBBON, RUNG, type RungLook } from './vfx/ribbons';
@@ -56,6 +56,8 @@ interface Flight extends Timed {
 export class WorldFlights {
   private readonly pool: Pool<Flight>;
   private readonly stock = new Map<string, Object3D[]>();
+  /** The metals of a flying sword, as they glow on a rival's. */
+  private readonly hot = new Map<MeshStandardMaterial, MeshStandardMaterial>();
   private readonly spot = new Vector3();
   private readonly way = new Vector3();
   private readonly rung = new Float64Array(RUNG.floats);
@@ -206,11 +208,26 @@ export class WorldFlights {
     return Math.min(3, Math.max(1, amount ?? 1)) as 1 | 2 | 3;
   }
   private sword(e: Effect) {
-    const name = 'blade_' + e.family + '_' + this.tier(e),
-      blade = this.stock.get(name)?.pop() ?? this.ctx.assets.node('blades', name).clone();
+    const model = 'blade_' + e.family + '_' + this.tier(e),
+      name = e.hostile ? model + '_rival' : model;
+    let blade = this.stock.get(name)?.pop();
+    if (!blade) {
+      blade = this.ctx.assets.node('blades', model).clone();
+      if (e.hostile) blade.traverse((part) => part instanceof Mesh && (part.material = this.heated(part.material as MeshStandardMaterial)));
+    }
     this.ctx.scene.add(blade);
     blade.name = name;
     return blade;
+  }
+  private heated(steel: MeshStandardMaterial) {
+    let hot = this.hot.get(steel);
+    if (!hot) {
+      this.hot.set(steel, (hot = steel.clone()));
+      // The very colour that the player's setting changes, not a copy of it.
+      hot.emissive = HOSTILE_COLOR;
+      hot.emissiveIntensity = 1.6;
+    }
+    return hot;
   }
   private release(f: Flight) {
     const blade = f.blade!;
@@ -224,5 +241,7 @@ export class WorldFlights {
   dispose() {
     this.clear();
     this.stock.clear();
+    for (const metal of this.hot.values()) metal.dispose();
+    this.hot.clear();
   }
 }

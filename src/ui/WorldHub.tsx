@@ -364,6 +364,8 @@ export function Commands({ hero, frame: f, self, touch, trying, invite, mute, ac
   );
   const auto = v('Tự chém');
   const forge = v('Kiếm phổ');
+  // Neither the map nor what belongs to the way is of any use in the arena.
+  const outside = !trying && !f.arena;
   return (
     <>
       {trying ? (
@@ -373,8 +375,8 @@ export function Commands({ hero, frame: f, self, touch, trying, invite, mute, ac
         </nav>
       ) : (
         <nav className="hub-tools" aria-label="Tiện ích">
-          {touch && utility('forge', forge, <Icon name="book" />)}
-          {utility('party', 'Đồng hành', <Icon name="party" />, !touch && <ActionHint action="myriad" pad="l2" />)}
+          {touch && outside && utility('forge', forge, <Icon name="book" />)}
+          {outside && utility('party', 'Đồng hành', <Icon name="party" />, !touch && <ActionHint action="myriad" pad="l2" />)}
           {utility('help', 'Trình đơn', <Icon name="settings" />, !touch && <KeyHint pad="start">Esc</KeyHint>)}
           {touch &&
             !f.practice &&
@@ -395,8 +397,8 @@ export function Commands({ hero, frame: f, self, touch, trying, invite, mute, ac
       )}
       {!touch && (
         <nav className="arsenal hub-keys" aria-label="Điều khiển">
-          {!trying && hex('forge', forge, <Icon name="book" />, <ActionHint action="cycleTarget" pad="l1" />)}
-          {!trying && hex('map', 'Bản đồ', <Icon name="map" />, <ActionHint action="wheel" pad="north" />)}
+          {outside && hex('forge', forge, <Icon name="book" />, <ActionHint action="cycleTarget" pad="l1" />)}
+          {outside && hex('map', 'Bản đồ', <Icon name="map" />, <ActionHint action="wheel" pad="north" />)}
           {!trying &&
             !f.practice &&
             hex('toggleAuto', auto, <Icon name="wheel" />, <ActionHint action="toggleAuto" pad="r3" />)}

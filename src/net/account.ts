@@ -17,6 +17,8 @@ export type Session = {
   name: string | null;
   invite: boolean;
   callings?: Calling[];
+  /** The arena is open. */
+  arena?: boolean;
   provider?: string;
   linked?: boolean;
   /** `erase`, `codes` and `recover`: the owner has just been at the provider for this. `undo`: a recovery code took the

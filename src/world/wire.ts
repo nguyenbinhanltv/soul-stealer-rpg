@@ -20,8 +20,7 @@ export function encodeFrame(frame: Frame): Uint8Array | string {
   if (frame.tick >= 0xffff0000 || motion.length > 65535 || events.length > 65535) return JSON.stringify(frame);
   const animations = [...new Set(motion.map((row) => row[5]))];
   // Only a match needs side hints. Leave every shared 14-byte row and the source identities alone.
-  const rivals = frame.areaPreview && events.some(e => e.hostile)
-    ? events.flatMap((e, i) => e.hostile ? [i] : []) : undefined;
+  const rivals = events.some(e => e.hostile) ? events.flatMap((e, i) => e.hostile ? [i] : []) : undefined;
   const head = encoder.encode(JSON.stringify({ ...fields, animations, rivals }));
   const bytes = new Uint8Array(prefix + head.byteLength + motion.length * motionBytes + events.length * effectBytes);
   const v = new DataView(bytes.buffer);

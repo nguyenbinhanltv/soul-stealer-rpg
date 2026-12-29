@@ -1,6 +1,6 @@
 /** Chooses what is on screen. It knows the game only through its commands and touch input. */
 import { flags } from '../flags';
-import type { Newcomer } from './WorldEntry';
+import type { JoinWorld } from './WorldEntry';
 import type { KeyboardEvent, MouseEvent, ReactNode } from 'react';
 import { useLinger, useMediaQuery } from './hooks';
 import { Hud } from './hud/Hud';
@@ -41,7 +41,7 @@ const PLAY_GUARDS = {
   onContextMenu: (event: MouseEvent) => event.preventDefault(),
 };
 
-export function Interface({ game, direct, joinWorld }: { game: PlayableGame | null; direct?: boolean; joinWorld?: (who?: Newcomer) => void }) {
+export function Interface({ game, direct, joinWorld }: { game: PlayableGame | null; direct?: boolean; joinWorld?: JoinWorld }) {
   const screen = useHud((s) => s.screen);
   const ladder = useHud((s) => s.ladderOpen);
   const settings = useHud((s) => s.settingsOpen);
