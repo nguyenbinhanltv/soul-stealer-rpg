@@ -90,7 +90,7 @@ Cờ `stature` bật phần này, mặc định tắt. Khi tắt, mọi con số
 
 - **Theo cảnh đã vào, không theo tu vi.** Người có 40.000 tu vi nhưng chưa qua Mượn lực vẫn ở Thông Mạch và nhận +2% lực. Ba lớp nhận như nhau. Bảng nằm một chỗ, `weights` trong [progression.ts](../../src/world/progression.ts), máy chủ và giao diện cùng đọc.
 - **Lực chiến** = 1.000 × (HP tối đa ÷ HP gốc của lớp) × (lực ÷ 100), làm tròn. Nhân vật mới là 1.000 ở cả ba lớp. Hàm `strength` trong [build.ts](../../src/world/build.ts) tính số này cùng từng phần của nó, từ đúng lực và HP mà máy chủ dùng cho mỗi đòn. Tốc và Tư thế không nằm trong công thức, nên Vũ kiếm +0 không làm Lực chiến tăng.
-- **Trần 2.000 cho mọi nguồn cộng lại.** Đồ, rèn, kỹ năng, nét khắc và võ cảnh hiện có đạt cao nhất **1.786**: Trận sư ở Quy Chân, Nhật kiếm +9, Bùa lửa +9. Kiếm tu đạt 1.779, Võ phu 1.769. Còn 214 cho hồn trùm và dị bảo về sau. Nếu một nguồn mới vượt trần, HP và lực cùng bị thu lại cho vừa 2.000. [Bài kiểm](../../tests/world/stature.test.ts) đi qua mọi tổ hợp đồ và cảnh.
+- **Trần 2.000 cho mọi nguồn cộng lại.** Đồ, rèn, kỹ năng, nét khắc và võ cảnh hiện có đạt cao nhất **1.786**: Trận sư ở Quy Chân, Nhật kiếm +9, Bùa lửa +9. Kiếm tu đạt 1.779, Võ phu 1.769. Thêm đủ năm [hồn thủ lĩnh](#relics) thì cao nhất là **1.877**, còn 123 cho nguồn về sau. Áo và ngọc không cho số nào. Nếu một nguồn mới vượt trần, HP và lực cùng bị thu lại cho vừa 2.000. [Bài kiểm](../../tests/world/stature.test.ts) đi qua mọi tổ hợp đồ và cảnh.
 - **Đòn đánh là số nguyên.** Đòn khi chưa có phần của võ cảnh làm tròn như trước. Phần võ cảnh cộng thêm thường dưới 1 sát thương, nên số lẻ được giữ sang đòn sau của cùng người. Thiếu bước này, +1% đến +4% mất hẳn khi làm tròn. Nhờ vậy không đòn nào yếu hơn lúc tắt cờ, và một chuỗi đòn không yếu đi khi lên cảnh hoặc rèn thêm. [Bài kiểm](../../tests/world/stature.test.ts) thử mọi cảnh và mọi mức rèn vũ khí.
 - **Không đổi.** Chiêu ở nút thứ hai vốn không dùng lực, nên cũng không mạnh lên theo cảnh. Luật tỉ thí vẫn dùng chỉ số chuẩn.
 
@@ -110,6 +110,43 @@ Chênh hai tuyến so các cặp xuất phát cùng cấp, nên không bằng ph
 **Người gác phụ bản đáp lại bằng HP.** Khi chưa chỉnh, nhóm đủ đồ ở Quy Chân qua Lò Than nhanh tới mức một ải trả 1.145 đến 1.200 tu vi mỗi giờ, quá mức 1.122 cho phép. Vì vậy người gác nhận thêm HP bằng 0,8 lần phần lực trung bình mà võ cảnh cho cả nhóm, tính một lần khi cả nhóm bước vào. Nhóm toàn người ở Quy Chân gặp người gác dày hơn 7,2%. Lấy 0,8 vì chiêu ở nút thứ hai không mạnh lên theo cảnh. Con số này nằm trong `answered`, chỉ có tác dụng khi bật cờ. Thời gian qua ải trở lại gần như lúc tắt, ải cao nhất trả 1.116.
 
 **Nét Lưỡi rộng khi bật cờ.** Cùng một mức rèn, lợi thế của nét này nhỏ dần khi cảnh cao lên. `pnpm verify:world:builds` vì thế đo mỗi mức rèn ở cảnh đạt được mức đó cho cả hai món: +3 tại 6.000 tu vi, là lúc mở Đột phá II, +6 tại 15.600 và +9 tại Quy Chân. Trên 404 hạt giống, bãi thường nhanh hơn 0,5% ±0,2 với Phản Kiếm và 0,6% ±0,2 với Lướt Kiếm. Giữ +8% tầm quét, −5% sát thương và nguyên ngưỡng kiểm. Người đã Quy Chân mà đồ mới +3 hoặc +6 không có lợi đo được (chậm hơn 0,1–0,5%, biên ±0,6). Lệnh này mặc định bật `stature`, thêm `--without=stature` để đo như bản trước. Cần cả hai lần chạy đều đạt trước khi mở `stature` cùng `gear` cho bản đang chạy.
+
+<a id="relics"></a>
+### Áo, ngọc, dị bảo và hồn thủ lĩnh
+
+Cờ `relics` bật phần này, mặc định tắt. Khi tắt, mọi con số và mọi trang giữ như trước. Mã ở [relics.ts](../../src/world/relics.ts).
+
+- **Áo và ngọc đổi luật đánh, không cho số.** Không có chỉ số ngẫu nhiên. Mỗi món một câu, câu đó nói hết điều món ấy làm.
+- **Bốn món tự chọn.** Mỗi việc sau cho một lượt chọn miễn phí: tự tay hạ 200 quái ở rừng trúc, giữ được cổng, qua Lò Than Chìm, qua Điện Vọng Chuông. Bốn việc cho đủ bốn món, đi một mình làm được hết. Biên nhận của việc ấy báo có lượt chọn, và Kiếm phổ nhắc cho tới khi chọn xong.
+- **Mỗi thủ lĩnh phụ bản để lại một dị bảo và một hồn ở lần thắng đầu.** Ai đã thắng trước khi mở cờ thì có sẵn. Dị bảo và hồn suy ra từ danh sách đã thắng, nên không thể có hai lần dù mở hai tab, mất kết nối hay đổi lớp.
+- **Hồn thủ lĩnh** cho +1% HP tối đa, mãi mãi, khi người chơi bấm hấp thụ.
+- **Khóa theo người.** Không bán, gửi, trao đổi hay tháo lấy phôi. Máy chủ từ chối và nói lý do.
+- **Một thẻ so sánh ở mọi nơi nhận hoặc đổi đồ.** Thẻ nói luật nào mất đi, hai bộ khác nhau ở gốc kiếm, cặp kiếm, ô III, nhát ba, phi kiếm và sở trường nào, món nào bị tháo vĩnh viễn. Chỉ ghi “Không mất gì” khi không có gì trong số đó.
+
+| Món | Có từ | Luật |
+| --- | --- | --- |
+| Áo Lá Trúc | Tự chọn | Quái ngoài bãi chỉ để ý tới bạn sau khi bạn ra tay. |
+| Áo Mây Trôi | Tự chọn | Đỡ chuẩn xong là lướt lại được ngay. |
+| Ngọc Giọt Sương | Tự chọn | Nhặt hồn là lướt lại được ngay. |
+| Ngọc Lặng | Tự chọn | Tĩnh Thủy không tự tắt, nhưng chỉ dùng được cho một đòn. |
+| Áo Giữ Than | Thợ giữ than | Còn tư thế thì không đòn nào của bạn bị ngắt. |
+| Áo Bóng Lò | Bóng lò | Lướt được hai lần liền, lần thứ hai chỉ để né. |
+| Áo Đưa Đò | Người đưa đò | Ngoài bãi, mỗi lúc chỉ một con quái ra đòn vào bạn. |
+| Ngọc Song Đăng | Đôi hộ đăng | Trong một giây rưỡi sau khi đỡ chuẩn, không đòn nào khác chạm được bạn. |
+| Ngọc Vọng Chuông | Chủ chuông | Trong hai giây sau khi mất máu, đánh trúng kẻ gây ra là lấy lại một phần ba. |
+
+**Đo bằng bot ngày 29/12/2026**, `node scripts/verify/world-relics.mjs --seeds=16 --hunts=12`: ba lớp, bảy lối đánh, 16 trận với mỗi thủ lĩnh và 12 lượt săn trong rừng trúc cho mỗi bộ. Mỗi bộ so với chính lối đánh ấy khi không mặc gì. Tổng năm thủ lĩnh, từng thủ lĩnh và rừng trúc đều không được nhanh hơn 5%, vượt là lệnh báo lỗi. Cặp đo ở hai lối nhanh nhất, riêng cặp có Áo Bóng Lò đo ở cả bảy lối.
+
+- Cộng cả năm thủ lĩnh, nhanh nhất là Kiếm tu hay lỡ nhịp với Áo Giữ Than, 1,8%.
+- Từng thủ lĩnh, nhanh nhất là Võ phu hay lỡ nhịp với Áo Giữ Than ở Đôi hộ đăng, 3,3%. Với cặp, nhanh nhất là Võ phu với Ngọc Song Đăng ở cùng trận, 2,8%, áo nào cũng vậy.
+- Săn rừng trúc, nhanh nhất là Kiếm tu vừa đỡ vừa đuổi với Áo Đưa Đò, 3,8%.
+- Áo Bóng Lò không làm ai nhanh hơn chính mình quá 1,8% ở một thủ lĩnh hay 1,7% trong rừng trúc. Người lướt giỏi mà đỡ kém mất ít máu hơn 2% tới 12% trước thủ lĩnh và 16% tới 46% trong rừng trúc. Người đỡ giỏi không được gì thêm.
+- Ngọc Vọng Chuông giúp nhiều nhất về máu: người đỡ tốt mất 16 thay vì 32 máu mỗi phút trước thủ lĩnh. Người hay lỡ nhịp thắng 44 tới 52 trong 80 trận thay vì 16 tới 33. Đỡ tốt mà không mặc gì vẫn thắng 78 trong 80, nên không món nào là bắt buộc.
+- Áo Đưa Đò giảm máu mất trong rừng trúc từ 28 xuống 6 mỗi phút với Kiếm tu hay lỡ nhịp, không đổi gì trong phụ bản.
+
+`node scripts/verify/world-dungeons.mjs --worn=<áo>,<ngọc>` đo thu nhập phụ bản khi cả nhóm mặc cùng bộ và có đủ năm hồn. Cả 29 bộ, đơn và đôi, cho cao nhất 1.116 tu vi mỗi giờ, dưới mức 1.122 cho phép.
+
+Hai luật đã bỏ. Áo Đưa Đò từng cho đi nhanh khi đang đánh, nhóm bốn người đạt 1.132 ở Lò Than Chìm, quá mức. Áo Bóng Lò từng cho hai lần lướt trọn vẹn rồi bắt chờ gấp đôi hoặc gấp ba: ai vừa né vừa đuổi hạ thủ lĩnh nhanh hơn chính mình 9% tới 20%, vì trong lúc chờ họ phải đỡ, mà đỡ thì nhanh hơn né. Lần lướt thứ hai bây giờ không kéo dài thời gian chờ, không nối nhát ba và không cho Tĩnh Thủy.
 
 <a id="forge"></a>
 ## 2. Giá rèn, phẩm chất và khả năng tự kiếm

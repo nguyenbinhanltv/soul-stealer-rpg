@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Client } from 'pg';
 import { requireRule } from '../../src/world/rules';
 import { parcelQuestions, parcelReasons, type Correction, type Line } from '../../src/world/market';
+import { boundReason } from '../../src/world/relics';
 import { add, stock } from '../../src/world/workshop';
 import { delivered } from './books';
 import type { Hall } from './hall';
@@ -46,6 +47,8 @@ export function reviewParcel(tx: Hall, [op, ref, answer, good, n]: string[], sta
     { bench, wallet: w } = tx.get(owner).journey ?? {};
   requireRule(bench && w, 'Không có rương nhận');
   if (op === 'offer') {
+    const bound = boundReason(tx.get(owner), good ?? '');
+    requireRule(!bound, bound);
     const most = parcel.lines.reduce((sum, l) => sum + (l.good === good && !repaid.includes(l.good) ? l.n : 0), 0);
     requireRule(!waits(parcel.proposal, now, staff), 'Đã có đề nghị đang chờ');
     requireRule(

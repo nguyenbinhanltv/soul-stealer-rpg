@@ -88,9 +88,12 @@ try {
     const named = lines.flatMap((l) => l.split(' · ')).filter((l) => l.endsWith(' khóa)'));
     assert.deepEqual(named.sort(), changes.sort());
     // The forge page then shows the strength of the saved hero.
-    const after = lines.find((l) => l.startsWith('Sau · '))?.slice(6);
-    if (after) await panel.getByText(after + ' · ').waitFor();
-    return after;
+    const told = lines.flatMap((l) => {
+      const [, label, value] = /^(Lực chiến|Lực|Tốc) \S+ thành (\S+) /.exec(l) ?? [];
+      return label ? [label + ' ' + value] : [];
+    });
+    for (const what of told) await panel.locator('p').filter({ hasText: ' · ' + what }).or(panel.getByText(what + ' · ')).first().waitFor();
+    return told.length;
   };
   await page.getByRole('button', { name: 'Kiếm phổ', exact: true }).tap();
   await btn('Trang bị').tap();

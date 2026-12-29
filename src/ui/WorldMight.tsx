@@ -1,13 +1,16 @@
 import { resolveHero, strength, type Hero, type Source } from '../world/build';
 import { charmName, figure, given, weaponName } from '../world/compare';
 import { ahead, gift, profile, realms, weight } from '../world/progression';
+import { lords } from '../world/relics';
 import { applied } from '../world/workshop';
 import { voiceOf } from '../world/voice';
+import { useT } from '../i18n/useT';
 
 /** One number for strength and where it comes from. Every figure is what the server fights with, or the difference that a
  * source makes to it. */
 export function Might({ hero }: { hero: Hero }) {
-  const v = voiceOf(hero),
+  const t = useT('world'),
+    v = voiceOf(hero),
     { total, health, parts } = strength(hero),
     { resonance } = resolveHero(hero),
     gear = applied(hero),
@@ -19,8 +22,9 @@ export function Might({ hero }: { hero: Hero }) {
     forge: ['Cường hóa', 'Vũ khí +' + gear.weapon + ' · Bùa +' + gear.charm],
     skills: ['Kỹ năng', 'Neo trụ'],
     line: ['Nét khắc', 'Nhẹ chân'],
+    soul: [t('relics.souls'), t('relics.count', { n: hero.journey?.relics?.taken.length ?? 0, all: lords })],
   };
-  const shown: Source[] = ['realm', 'weapon', 'charm', 'forge', 'skills', 'line'];
+  const shown: Source[] = ['realm', 'weapon', 'charm', 'forge', 'skills', 'line', 'soul'];
   const rows = shown.map((source) => parts.find((p) => p.source === source)!).filter((p) => p.source === 'realm' || given(p).length);
   const next = ahead(hero);
   return (

@@ -76,6 +76,8 @@ async function seed() {
     { id: 'local-waiting', level: 3, model: 'sun', revision: 1, guarded: true, lines: ['plain'], bound: true },
   ];
   h.journey.school.best[0] = 400;
+  Object.assign(h.journey.relics, { won: [0, 1], taken: [1], forest: 7 });
+  h.presets[0].robe = 'ember';
   await sql('update world_character set hero=$1 where id=$2', [h, player.id]);
   await sql(
     "insert into world_identity(issuer,subject,owner,created) values('example','generated',$1,now()-interval '5 days')",
@@ -171,6 +173,8 @@ try {
     assert.equal(j.wallet.coins, 48);
     assert.deepEqual(j.bench.supply.ore, { free: 1, bound: 1 });
     assert.equal(j.bench.waiting[0].level, 3);
+    assert.deepEqual(j.relics, { won: [0, 1], taken: [1], own: [], forest: 7 });
+    assert.equal(guest.hero.presets[0].robe, 'ember');
     guest.ws.close();
     await stop();
     const opened = await snapshot(copy.connection);
@@ -188,6 +192,7 @@ try {
   assert.equal(next.hero.journey.heritage.keeps.length, 2);
   assert.equal(next.hero.journey.school.best[0], 400);
   assert.equal(next.hero.journey.bench.waiting[0].level, 3);
+  assert.deepEqual(next.hero.journey.relics, { won: [0, 1], taken: [1], own: [], forest: 7 });
   assert.equal(next.hero.journey.bench.supply.ore.free, 1);
   const state = async () => (await copy.connection.query('select state from world_hall')).rows[0].state;
   const listing = (await state()).exchange.sales[0];

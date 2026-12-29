@@ -8,7 +8,8 @@
   }
   .headline__sub::before,
   .boss__cracks path,
-  .slot__star {
+  .slot__star,
+  .world .hub-soul :is(circle, path) {
     animation: none;
   }
   .glyph,

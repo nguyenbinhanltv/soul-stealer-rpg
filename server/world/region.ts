@@ -329,6 +329,8 @@ export class Region {
         const doors = (h: Hero) => h.journey?.book.passed ?? 0;
         // Everybody on the dock sees somebody go through a door, not only read about it.
         if (enabled(m.hero, 'classes') && doors(m.hero) > doors(actor.hero)) z.emit('ascend', actor);
+        const souls = (h: Hero) => h.journey?.relics?.taken.length ?? 0;
+        if (enabled(m.hero, 'relics') && souls(m.hero) > souls(actor.hero)) z.emit('ascend', actor, 1);
         equip(actor, m.hero);
         this.drills.renew(actor);
       }
