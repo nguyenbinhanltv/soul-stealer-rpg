@@ -119,21 +119,37 @@ function transfer(tx: Hall, g: Guild) {
   set(tx, g, next);
   return entry(g, next.name + ' tiếp quản bang', tx.now);
 }
-/** How long a guild waits between the wish to close it and its end. */
-const winding = 3 * day;
-/** The wish to close a guild ends with the claim of whoever had it: `chief` has been given back to somebody else, and it
- * was made after `since`. A game that is on reads the heroes of the members again with their next order. */
-export async function withdrawClosing(db: Client, chief: string, since: number) {
+/** How long a guild waits between the wish to close it and its end, and an offer for whoever is to have it. */
+const winding = 3 * day,
+  offering = day;
+/** What waits for its time ends with the claim of whoever ordered it: `chief` has been given to somebody else, and it was
+ * begun after `since`. A game that is on reads the heroes of the members again with their next order.
+ *
+ * These two are all that a fighter can leave behind to be carried out later. A vote about the head of a guild belongs to
+ * those who vote, and ends when the head comes back. Goods on the market cannot be bought or bid for while the link of the
+ * seller is new, and come home before that is over. With a bid on them they are sold, like those bought at once. A trade by
+ * hand falls through. An appointment of two guilds is an hour away at most and costs nobody anything. Whoever was invited
+ * into the guild can be let go again, and a guild that takes the fighter in can be left. */
+export async function withdrawOrders(db: Client, chief: string, since: number) {
   const {
     rows: [{ state, now }],
   } = await db.query<{ state: HallData; now: number }>(
     'SELECT state,floor(extract(epoch FROM now())*1000)::float8 AS now FROM world_hall WHERE slot=1 FOR UPDATE',
   );
-  const g = state.guilds.find((g) => g.owner === chief);
-  if (!g?.closing || g.closing - winding < since) return;
-  delete g.closing;
-  entry(g, 'Đã hủy giải tán', now);
+  const g = state.guilds.find((g) => g.owner === chief),
+    closing = !!g?.closing && g.closing - winding >= since,
+    offer = !!g?.successor && !g.successor.voters && g.successor.end - offering >= since;
+  if (!g || !(closing || offer)) return;
+  if (offer) {
+    delete g.successor;
+    entry(g, 'Đã rút đề cử', now);
+  }
+  if (closing) {
+    delete g.closing;
+    entry(g, 'Đã hủy giải tán', now);
+  }
   await db.query('UPDATE world_hall SET state=$1 WHERE slot=1', [state]);
+  if (!closing) return;
   await db.query("UPDATE world_character SET hero=hero #- '{journey,friends,guild,closing}' WHERE id=ANY($1::uuid[])", [
     g.members.map((m) => m.id),
   ]);
@@ -396,7 +412,7 @@ export function guildAction(tx: Hall, cmd: string) {
         target.rank === 2,
       'Cần xác minh lại tài khoản và chọn phó bang',
     );
-    g.successor = { id: who, end: now + (poll ? 7 * day : day), voters: poll ? [] : undefined };
+    g.successor = { id: who, end: now + (poll ? 7 * day : offering), voters: poll ? [] : undefined };
     return entry(g, me.name + ' đề cử ' + target.name, now);
   }
   if (op === 'agree') {

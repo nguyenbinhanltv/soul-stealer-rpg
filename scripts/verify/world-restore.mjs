@@ -93,7 +93,7 @@ async function seed() {
   await sql(
     "update world_account set moved=now(),former_issuer='example',former_subject='before' where subject='tower'",
   );
-  await sql("insert into world_account_ended(session_hash,account) select 'disabled',id from world_account where subject='tower'");
+  await sql("insert into world_account_ended(session_hash,account,issuer,subject) select 'disabled',id,'example','out' from world_account where subject='tower'");
   await sql("insert into world_account_ousted(account,issuer,subject) select id,'example','out' from world_account where subject='tower'");
   await sql("insert into world_account_access(account,kind) select id,'account' from world_account where fighter is null");
   await sql("UPDATE world_hall SET state=jsonb_set(state,'{exchange}',$1)", [{ issued: 50, fees: 0, deals: [], sales: [] }]);

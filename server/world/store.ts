@@ -14,7 +14,7 @@ import {
   accountSchema,
   align,
   closeAccount,
-  endedBy,
+  movedFrom,
   enlist,
   holder,
   inTurn,
@@ -403,9 +403,9 @@ export class WorldStore {
       return data && { ...data, ...(await this.arrival(data.token)) };
     });
   }
-  /** What to say to a session that is over because its account went to somebody else, or back. */
-  ended(token: string) {
-    return this.run(() => endedBy(this.db, token));
+  /** What to say to somebody whose account went to somebody else, or back. */
+  moved(token: string) {
+    return this.run(() => movedFrom(this.db, token));
   }
   /** Makes the fighter of an account that is signed in without one. */
   enlist(token: string, name: string, calling?: Calling) {

@@ -2,7 +2,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import type { Client } from 'pg';
 import { requireRule, type Hero } from '../../src/world/build';
 import { profile } from '../../src/world/progression';
-import { withdrawClosing } from './guilds';
+import { withdrawOrders } from './guilds';
 import type { LocationState } from './store';
 
 export const accountSchema = `
@@ -47,7 +47,8 @@ CREATE TABLE IF NOT EXISTS world_account_ousted(
   issuer text NOT NULL, subject text NOT NULL, ousted_at timestamptz NOT NULL DEFAULT now(), UNIQUE(account,issuer,subject)
 );
 CREATE TABLE IF NOT EXISTS world_account_ended(
-  session_hash text PRIMARY KEY, account uuid NOT NULL REFERENCES world_account(id) ON DELETE CASCADE
+  session_hash text PRIMARY KEY, account uuid NOT NULL REFERENCES world_account(id) ON DELETE CASCADE,
+  issuer text NOT NULL, subject text NOT NULL
 );
 CREATE INDEX IF NOT EXISTS world_account_endings ON world_account_ended(account);
 CREATE TABLE IF NOT EXISTS world_account_access(
@@ -62,12 +63,13 @@ CREATE INDEX IF NOT EXISTS world_account_accesses ON world_account_access(accoun
 export const undoDays = 3;
 export const lately = (account: string) => `coalesce(${account}.moved>now()-interval '${undoDays} days',false)`;
 const until = (account: string) => ms(`${account}.moved+interval '${undoDays} days'`);
-/** Whoever had to give an account back stays known for so long, because only an operator can still hand it to them. That
- * time is counted from the moment they had to, and whatever happens to the account afterwards changes nothing about it: with
- * new codes and more accounts at the provider a thief could otherwise make the owner forgotten. Nor can they end it by
- * erasing the fighter. That takes as many days again, and until it is done there is somebody to give back. */
+/** Whoever has lost an account and cannot sign in to have it back stays known for so long, because only an operator can
+ * still hand it to them. That time is counted from the moment they lost it, and whatever happens to the account afterwards
+ * changes nothing about it: with new codes and more accounts at the provider a thief could otherwise make the owner
+ * forgotten. Nor can they end it by erasing the fighter. That takes as many days again, and until it is done there is
+ * somebody to give back. */
 export const oustedDays = 30;
-/** For `o` who had to give `a` back. */
+/** For `o` who has lost `a`. */
 export const knownOusted = `(o.ousted_at>now()-interval '${oustedDays} days'
  OR EXISTS (SELECT 1 FROM world_character c WHERE c.id=a.fighter AND c.erase_at IS NOT NULL))`;
 /** So many seconds apart the running world asks which sessions of those who play are still there. */
@@ -303,13 +305,20 @@ export async function voidCodes(db: Client, me: Holder) {
   const { rowCount } = await db.query('DELETE FROM world_account_code WHERE account=$1 AND NOT kept', [me.id]);
   if (rowCount) await note(db, me, me.device, 'void');
 }
-/** `at` is since when it was not clear whose wishes were carried out in it. */
+/** What was begun in a guild after `at` ends with this move, because it may not have been the owner who wished it. Null
+ * for an account that nobody but its first holder has had. */
 type Moving = Identity & { id: string; at: number | null };
 /** Gives an account to another identity, and ends every session of it. `former` can undo that for some days. */
 async function move(db: Client, account: Moving, to: Identity, former?: Identity) {
   const { id, at } = account;
   // They may have signed in first and got a new account. Nothing hangs on one without a fighter but its sessions.
   // Whoever adds something to an account has to bring the two together here.
+  await db.query(
+    `INSERT INTO world_account_ended(session_hash,account,issuer,subject)
+     SELECT d.session_hash,$3,a.issuer,a.subject FROM world_account_device d JOIN world_account a ON a.id=d.account
+     WHERE a.issuer=$1 AND a.subject=$2 AND a.id<>$3 AND d.expires>now() ON CONFLICT(session_hash) DO NOTHING`,
+    [to.issuer, to.subject, id],
+  );
   await db.query('DELETE FROM world_account WHERE issuer=$1 AND subject=$2 AND id<>$3', [to.issuer, to.subject, id]);
   await db.query(
     'UPDATE world_account SET issuer=$2,subject=$3,former_issuer=$4,former_subject=$5,moved=now() WHERE id=$1',
@@ -323,21 +332,37 @@ async function move(db: Client, account: Moving, to: Identity, former?: Identity
     [account.issuer, account.subject, to.issuer, to.subject],
   );
   const fighter = link?.owner ?? null;
-  // Whoever sat there has to learn why, so what is left of their session is enough to be told.
+  // Whoever sat there has to learn why, so what is left of their session is enough to be told. It says whose it was, or
+  // the owner with a second device would read the same as the thief.
   await db.query(
     `WITH d AS (DELETE FROM world_device WHERE owner=$2::uuid RETURNING session_hash),
      b AS (DELETE FROM world_account_device WHERE account=$1 RETURNING session_hash)
-     INSERT INTO world_account_ended(session_hash,account) SELECT session_hash,$1 FROM d UNION ALL SELECT session_hash,$1 FROM b
-     ON CONFLICT(session_hash) DO NOTHING`,
-    [id, fighter],
+     INSERT INTO world_account_ended(session_hash,account,issuer,subject)
+     SELECT session_hash,$1,$3,$4 FROM d UNION ALL SELECT session_hash,$1,$3,$4 FROM b ON CONFLICT(session_hash) DO NOTHING`,
+    [id, fighter, account.issuer, account.subject],
   );
-  if (fighter && at !== null) await withdrawClosing(db, fighter, at);
+  if (fighter && at !== null) await withdrawOrders(db, fighter, at);
   return fighter;
 }
+/** Writes down for the operator who has lost this account. */
+const oust = (db: Client, id: string, who: Identity) =>
+  db.query(
+    `INSERT INTO world_account_ousted(account,issuer,subject) VALUES ($1,$2,$3)
+     ON CONFLICT(account,issuer,subject) DO UPDATE SET ousted_at=now()`,
+    [id, who.issuer, who.subject],
+  );
 /** Gives an account back for good. Whoever signs in where it was has the better proof: with that account they could have
  * made new codes all along, while a set of codes is mostly stolen as a whole. So no code of it works any more, and whoever
- * is out now has nobody but the operator to turn to. */
+ * is out now has nobody but the operator to turn to. The operator uses it as well, for somebody else than the one who could
+ * still sign in to have it back. That way ends here, so they are written down with the moment that their own page gives. */
 export async function settle(db: Client, account: Moving, to: Identity) {
+  await db.query(
+    `INSERT INTO world_account_ousted(account,issuer,subject,ousted_at)
+     SELECT id,former_issuer,former_subject,moved FROM world_account a
+     WHERE id=$1 AND former_subject IS NOT NULL AND ${lately('a')} AND (former_issuer,former_subject)<>($2,$3)
+     ON CONFLICT(account,issuer,subject) DO UPDATE SET ousted_at=excluded.ousted_at`,
+    [account.id, to.issuer, to.subject],
+  );
   const fighter = await move(db, account, to);
   await db.query('DELETE FROM world_account_code WHERE account=$1', [account.id]);
   await db.query('DELETE FROM world_account_ousted WHERE account=$1 AND issuer=$2 AND subject=$3', [
@@ -345,11 +370,7 @@ export async function settle(db: Client, account: Moving, to: Identity) {
     to.issuer,
     to.subject,
   ]);
-  await db.query(
-    `INSERT INTO world_account_ousted(account,issuer,subject) VALUES ($1,$2,$3)
-     ON CONFLICT(account,issuer,subject) DO UPDATE SET ousted_at=now()`,
-    [account.id, account.issuer, account.subject],
-  );
+  await oust(db, account.id, account);
   return fighter;
 }
 /** For somebody who can no longer sign in where they used to. The code says which account, `who` is what they have just
@@ -368,7 +389,7 @@ export async function recoverAccount(db: Client, req: { who: Identity; code: str
     rows: [spent],
   } = await db.query<Moving & { batch: string; former?: Identity }>(
     `DELETE FROM world_account_code c USING world_account a WHERE c.hash=$1 AND a.id=c.account AND ${works('c')}
-     RETURNING a.id,a.issuer,a.subject,c.batch,CASE WHEN ${lately('a')} THEN ${ms('a.moved')} END AS at,
+     RETURNING a.id,a.issuer,a.subject,c.batch,${ms('a.moved')} AS at,
       CASE WHEN ${lately('a')} AND a.former_subject IS NOT NULL
       THEN jsonb_build_object('issuer',a.former_issuer,'subject',a.former_subject) END AS former`,
     [digest(code)],
@@ -384,6 +405,8 @@ export async function recoverAccount(db: Client, req: { who: Identity; code: str
     ? // The one who had it before. Signing in would have done the same.
       settle(db, spent, who)
     : move(db, spent, who, same(former, who) ? undefined : former));
+  // The one who was put out by it has no way back by signing in, and could be the owner with another account.
+  if (spent.former && !same(former, who)) await oust(db, id, spent);
   return { ...(await admit(db, { id, fighter }, label, 'recover')), fighter };
 }
 type Lost = Identity & { id: string; fighter: string | null; at: number; until: number };
@@ -409,26 +432,59 @@ async function undo(db: Client, who: Identity, told: boolean) {
   // It stays closed for three more days. If that sign-in was stolen as well, the operator has that long to look into it.
   return { id: lost.id, fighter: await settle(db, lost, who) };
 }
-/** What to tell somebody whose session a move has ended. `ref` is what the operator finds the account by. */
-export async function endedBy(db: Client, token: string) {
+/** What somebody can do whose account has changed hands. `back`: it is theirs, and only this session is over. `former`:
+ * sign in as before, or type another code. `code`: only that, or the operator. `operator`: nobody else can help. */
+export type Moved = { at: number; until: number; way: 'back' | 'former' | 'code' | 'operator'; ref?: string };
+/** For a session that a move has ended, and for whoever has signed in with an account at the provider that has lost one.
+ * `ref` is what the operator finds it by. Only those get it who the operator can give the account to: a holder who
+ * reported it would be asking for somebody else. */
+export async function movedFrom(db: Client, token: string): Promise<Moved | undefined> {
   const {
-    rows: [moved],
-  } = await db.query<{ at: number; until: number; former: boolean; ref: string }>(
-    `SELECT ${ms('a.moved')} AS at,${until('a')} AS until,a.former_subject IS NOT NULL AS former,left(a.id::text,8) AS ref
-     FROM world_account_ended e JOIN world_account a ON a.id=e.account WHERE e.session_hash=$1 AND ${lately('a')}`,
+    rows: [lost],
+  } = await db.query<{
+    ref: string;
+    holds: boolean;
+    former: boolean;
+    code: boolean;
+    moved: number;
+    until: number | null;
+    out: number | null;
+    known: number;
+  }>(
+    `WITH s AS (SELECT account,issuer,subject FROM world_account_ended WHERE session_hash=$1 UNION ALL
+      SELECT o.account,o.issuer,o.subject FROM world_account_device d JOIN world_account me ON me.id=d.account
+      JOIN world_account_ousted o ON o.issuer=me.issuer AND o.subject=me.subject AND o.account<>me.id
+      WHERE d.session_hash=$1 AND d.expires>now())
+     SELECT left(a.id::text,8) AS ref,(s.issuer,s.subject)=(a.issuer,a.subject) AS holds,
+      coalesce((s.issuer,s.subject)=(a.former_issuer,a.former_subject),false) AS former,
+      EXISTS (SELECT 1 FROM world_account_code c WHERE c.account=a.id AND c.kept AND c.created<o.ousted_at) AS code,
+      ${ms('a.moved')} AS moved,CASE WHEN ${lately('a')} THEN ${until('a')} END AS until,
+      ${ms('o.ousted_at')} AS out,${ms(`o.ousted_at+interval '${oustedDays} days'`)} AS known
+     FROM s JOIN world_account a ON a.id=s.account
+     LEFT JOIN world_account_ousted o ON o.account=a.id AND o.issuer=s.issuer AND o.subject=s.subject AND ${knownOusted}
+     ORDER BY o.ousted_at DESC NULLS LAST LIMIT 1`,
     [digest(token)],
   );
-  return moved;
+  if (!lost) return;
+  const { ref, moved, until: end, out, known } = lost;
+  if (lost.holds || lost.former) return end ? { at: moved, until: end, way: lost.holds ? 'back' : 'former' } : undefined;
+  if (out === null) return;
+  // Theirs are still good, unless they were all made void or somebody has made new ones since.
+  return lost.code && end ? { at: out, until: end, way: 'code', ref } : { at: out, until: known, way: 'operator', ref };
 }
 /** Once nothing can be undone any more, nobody needs to know who had an account before. And codes that nobody kept are gone
  * after their hour. */
 export async function tidyAccounts(db: Client) {
   await db.query(`DELETE FROM world_account_code c WHERE NOT ${works('c')}`);
-  await db.query(`DELETE FROM world_account_ended e USING world_account a WHERE a.id=e.account AND NOT ${lately('a')}`);
   await db.query(
     `UPDATE world_account a SET former_issuer=NULL,former_subject=NULL WHERE former_subject IS NOT NULL AND NOT ${lately('a')}`,
   );
   await db.query(`DELETE FROM world_account_ousted o USING world_account a WHERE a.id=o.account AND NOT ${knownOusted}`);
+  // The number for the operator stays on their page for as long as the operator can do something with it.
+  await db.query(
+    `DELETE FROM world_account_ended e USING world_account a WHERE a.id=e.account AND NOT ${lately('a')} AND NOT EXISTS
+     (SELECT 1 FROM world_account_ousted o WHERE o.account=e.account AND o.issuer=e.issuer AND o.subject=e.subject)`,
+  );
 }
 /** Whether what this fighter has could still be somebody else's. */
 export const unsettled = async (db: Client, fighter: string) =>

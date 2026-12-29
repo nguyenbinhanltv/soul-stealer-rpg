@@ -130,7 +130,7 @@ it.skipIf(!url)('gives the account back to whoever had it before, and tells both
     expect(JSON.stringify([theirs, await thief.read('/world/journal')])).not.toContain('river');
     // The phone of the owner was put out, and says why.
     const told = await owner.read();
-    expect(told).toMatchObject({ name: null, account: null, moved: { former: true, until: theirs.account.until } });
+    expect(told).toMatchObject({ name: null, account: null, moved: { way: 'former', until: theirs.account.until } });
     expect(told.moved.until - told.moved.at).toBe(window);
     expect(JSON.stringify(told)).not.toMatch(/thief|Miên/);
     // Nobody else is told anything, and a session that never was gets no other answer than none at all.
@@ -158,7 +158,7 @@ it.skipIf(!url)('gives the account back to whoever had it before, and tells both
     expect(put).toMatchObject({ name: null, account: null, moved: { at: expect.any(Number) } });
     // An operator finds the account by this, and it says nothing else about it.
     const [{ id }] = await rows(pg, 'SELECT id FROM world_account');
-    expect(put.moved).toMatchObject({ former: false, ref: id.slice(0, 8) });
+    expect(put.moved).toMatchObject({ way: 'operator', ref: id.slice(0, 8) });
     const log = await rows(pg, "SELECT kind FROM world_access WHERE kind IN ('recover','undo') ORDER BY created");
     expect(log).toEqual([{ kind: 'recover' }, { kind: 'undo' }]);
     // The thief is a stranger now. Being put out by the owner is nothing that they can undo.
@@ -184,7 +184,7 @@ it.skipIf(!url)('lets another old code take the account back, and never the thie
     // The owner has lost that Google account as well, so another one and another code have to do.
     expect(await take(b, 'fresh', codes[1])).toMatchObject({ status: 200, account: { codes: 6, former: true } });
     expect(await b.read()).toMatchObject({ name: 'Miên' });
-    expect(await thief.read()).toMatchObject({ name: null, moved: {} });
+    expect(await thief.read()).toMatchObject({ name: null, moved: { way: 'code' } });
     expect((await thief.prove('signin', 'thief')).pending).not.toHaveProperty('undo');
     // A thief with a second code does not push the owner out of the way either.
     expect((await take(t.browser(), 'accomplice', codes[2])).status).toBe(200);
@@ -298,7 +298,7 @@ it.skipIf(!url)('protects an account without a fighter in the same way', () =>
     expect((await thief.post({ action: 'recover', code: theirs[0] })).error).toMatch(/Hãy chọn tài khoản khác/);
     expect((await thief.post({ action: 'recover', code: '0000-0000-0000-0000-0000' })).status).toBe(409);
     expect(await rows(pg, 'SELECT count(*)::int AS n FROM world_account_code')).toEqual([{ n: 2 * codesInSet - 1 }]);
-    expect(await owner.read()).toMatchObject({ name: null, moved: { former: true } });
+    expect(await owner.read()).toMatchObject({ name: null, moved: { way: 'former' } });
     expect((await owner.prove('signin', 'river')).pending).toMatchObject({ undo: { until: expect.any(Number) } });
     expect(await owner.post({ action: 'confirm' })).toMatchObject({ ok: true, account: { codes: 0 } });
     expect(await rows(pg, "SELECT id FROM world_account WHERE subject='river'")).toEqual([{ id }]);

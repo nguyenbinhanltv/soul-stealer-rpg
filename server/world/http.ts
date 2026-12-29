@@ -157,7 +157,7 @@ export function answer({
         const me = await holding(token);
         // The browser counts from the day it got the cookie, however often somebody comes back.
         if ((a && a.renewed) || me?.renewed) setCookie(token);
-        const moved = store.accounts && token && !a && !me ? await reads.run(() => store.ended(token)) : undefined;
+        const moved = store.accounts && token && !a ? await reads.run(() => store.moved(token)) : undefined;
         const proof = signIn.proof(loginKey, token);
         let pending, note;
         if (proof?.purpose === 'erase') {

@@ -233,16 +233,33 @@ async function beside(pg: pg.Client) {
   dsn.searchParams.set('options', '-c search_path=' + schema);
   return dsn;
 }
+/** The operator beside the world, who knows by its signs whom an account can be given to. */
+async function desk(pg: pg.Client) {
+  const dsn = (await beside(pg)).href;
+  const signs = async (sub: string): Promise<string> =>
+    (await pg.query('SELECT left(id::text,8) AS id FROM world_account_ousted WHERE subject=$1', [sub])).rows[0]?.id ??
+    '00000000';
+  const account = (ref: string) => operate(['--account', ref], dsn);
+  return {
+    ...{ dsn, signs, account },
+    /** Those lines of it that say who else can have the account. */
+    others: async (ref: string) => (await account(ref)).filter((l) => /^(somebody|can be|nobody)/.test(l)),
+    handOver: async (ref: string, sub: string) => operate(['--hand-over', ref, await signs(sub)], dsn),
+  };
+}
+const outAt = async (pg: pg.Client, sub: string): Promise<Date> =>
+  (await pg.query('SELECT ousted_at FROM world_account_ousted WHERE subject=$1', [sub])).rows[0].ousted_at;
 it.skipIf(!url)('hands an account over with the orders that the operator reads in the guide', () =>
   lodge(async (t, pg, current) => {
     const store = current(),
-      dsn = await beside(pg);
+      { dsn, signs } = await desk(pg);
     const guide = readFileSync('docs/mmorpg/operations.md', 'utf8');
-    /** Exactly what stands there behind `node world.mjs`, with the number of this account in place of the example. */
-    const order = (name: string, ref: string) => {
+    /** Exactly what stands there behind `node world.mjs`, with the numbers of this account in place of the examples. */
+    const order = (name: string, ref: string, who = '7d21e0aa') => {
       const [line, ...more] = guide.split(/\r?\n/).filter((l) => l.includes(' node world.mjs ' + name));
-      expect([line, more]).toEqual([expect.stringMatching(/ -- node world\.mjs --[a-z-]+ 3f2a9c1b$/), []]);
-      return operate(line.split(' node world.mjs ')[1].replace('3f2a9c1b', ref).split(' '), dsn.href);
+      const example = / -- node world\.mjs (--account 3f2a9c1b|--hand-over 3f2a9c1b 7d21e0aa)$/;
+      expect([line, more]).toEqual([expect.stringMatching(example), []]);
+      return operate(example.exec(line)![1].replace('3f2a9c1b', ref).replace('7d21e0aa', who).split(' '), dsn);
     };
     // The Google account of the owner is in other hands. The owner still has the codes and comes with another account.
     const { owner: robber, codes, guild, state, closing } = await hall(t, pg, store);
@@ -255,7 +272,7 @@ it.skipIf(!url)('hands an account over with the orders that the operator reads i
     await robber.prove('signin', 'river');
     await robber.post({ action: 'confirm' });
     const told = (await owner.read()).moved;
-    expect(told).toMatchObject({ former: false, ref });
+    expect(told).toMatchObject({ way: 'operator', ref });
 
     const log = await order('--account', told.ref);
     expect(log.map((l) => l.split('  ')[2]).filter(Boolean)).toEqual(expect.arrayContaining(['codes', 'recover', 'undo']));
@@ -270,26 +287,38 @@ it.skipIf(!url)('hands an account over with the orders that the operator reads i
     // Meanwhile they have signed in and have an empty account. It makes room for the old one.
     await owner.signIn('fresh');
     await closing(Date.now() + 3 * day + 5000);
-    expect((await order('--hand-over', ref.toUpperCase())).join()).toMatch(/^handed over/);
+    const out = /^can be handed over to (\w{8})/.exec(log.at(-1)!)![1];
+    const done = await order('--hand-over', ref.toUpperCase(), out.toUpperCase());
+    const beaten = await signs('river');
+    expect(done).toEqual([
+      `handed over to ${out}. ${beaten} had it until now and is out`,
+      'every code is void and every session over. A game that is open ends within 10 seconds',
+    ]);
     expect(await held(pg)).toEqual([{ subject: 'brook' }, { subject: 'fresh' }]);
     expect(await rows(pg, "SELECT id,fighter FROM world_account WHERE subject='fresh'")).toEqual([{ id, fighter: hero }]);
     expect(await state()).toMatchObject({ id: guild });
     expect((await state()).closing).toBeUndefined();
     expect((await kinds(pg)).at(-1)).toBe('handover');
     // Every session is over. Those of the other side say why, and signing in there leads to nothing of it.
-    expect(await robber.read()).toMatchObject({ name: null, account: null, moved: { former: false, ref } });
+    expect(await robber.read()).toMatchObject({ name: null, account: null, moved: { way: 'operator', ref } });
     expect((await robber.prove('signin', 'river')).pending).toEqual({});
-    expect(await owner.read()).toMatchObject({ name: null });
+    // The owner had an empty account open. That page is told to sign in again, and gets no number to report.
+    expect(await owner.read()).toMatchObject({ name: null, account: null, moved: { way: 'back' } });
+    expect((await owner.read()).moved).not.toHaveProperty('ref');
     expect(await owner.signIn('fresh')).toMatchObject({ ok: true, account: { codes: 0, until: expect.any(Number) } });
     expect(await owner.read()).toMatchObject({ name: 'Miên' });
-    // Three days to find out about a mistake, with nothing final in between. The same order undoes it.
+    // Given a second time, because its answer was lost on the way, the order does nothing.
+    await expect(order('--hand-over', ref, out)).rejects.toThrow('nobody with this number');
+    await expect(operate(['--hand-over', ref], dsn)).rejects.toThrow('say who gets it');
+    expect(await held(pg)).toEqual([{ subject: 'brook' }, { subject: 'fresh' }]);
+    // Three days to find out about a mistake, with nothing final in between. The other number undoes it.
     expect(await owner.post({ action: 'erase' })).toEqual({ status: 409, error: settling });
-    await order('--hand-over', ref);
+    await order('--hand-over', ref, beaten);
     expect(await held(pg)).toEqual([{ subject: 'brook' }, { subject: 'river' }]);
-    await order('--hand-over', ref);
+    await order('--hand-over', ref, await signs('fresh'));
     // Not to somebody who has a fighter by now, and not after thirty days.
     await robber.signIn('river', { ...fighter, name: 'Vân' });
-    await expect(order('--hand-over', ref)).rejects.toThrow('another fighter');
+    await expect(order('--hand-over', ref, await signs('river'))).rejects.toThrow('another fighter');
     await earlier(pg, '29 days');
     await minute(store);
     expect((await order('--account', ref)).slice(-2)).toEqual([
@@ -302,15 +331,15 @@ it.skipIf(!url)('hands an account over with the orders that the operator reads i
     expect((await order('--account', ref)).at(-1)).toBe('nobody to hand it over to');
     await expect(order('--hand-over', ref)).rejects.toThrow('nobody had to give');
     for (const wrong of ['', 'zzzzzzzz', ref + '0', "' OR ''='", '%'])
-      await expect(operate(['--hand-over', wrong], dsn.href)).rejects.toThrow('eight signs');
-    await expect(operate(['--account', '00000000'], dsn.href)).rejects.toThrow('no account');
+      await expect(operate(['--hand-over', wrong, out], dsn)).rejects.toThrow('eight signs');
+    await expect(operate(['--account', '00000000'], dsn)).rejects.toThrow('no account');
     expect(await held(pg)).toEqual([{ subject: 'brook' }, { subject: 'fresh' }, { subject: 'river' }]);
   }),
   60000,
 );
 it.skipIf(!url)('still knows the owner when a thief moves the account on and on', () =>
   lodge(async (t, pg, current) => {
-    const dsn = (await beside(pg)).href;
+    const { dsn, handOver: give, signs, others } = await desk(pg);
     // `robber` has the Google account of the owner, who has only the codes and comes with another account.
     const { owner: robber, codes } = await household(t, pg);
     const [owner, helper] = [t.browser(), t.browser()];
@@ -323,29 +352,41 @@ it.skipIf(!url)('still knows the owner when a thief moves the account on and on'
     const next = await robber.codes();
     await take(helper, 'third', next[0]);
     expect(await rows(pg, 'SELECT subject FROM world_account_ousted')).toEqual([{ subject: 'fresh' }]);
-    await operate(['--hand-over', ref], dsn);
+    // Until then signing in as before is a way back as well, and the operator reads that there is one.
+    const [{ moved }] = await rows(pg, 'SELECT moved FROM world_account');
+    expect(await others(ref)).toEqual([
+      'somebody can still take it back by signing in, until ' + new Date(+moved + 3 * day).toISOString(),
+      expect.stringMatching(/^can be handed over to /),
+    ]);
+    await give(ref, 'fresh');
     expect(await held(pg)).toEqual([{ subject: 'fresh' }]);
-    await operate(['--hand-over', ref], dsn);
-    expect(await held(pg)).toEqual([{ subject: 'third' }]);
+    // That way is over now, and whoever had it stands beside the one who was put out, with the time from their own page.
+    expect(await others(ref)).toEqual([
+      `can be handed over to ${await signs('river')}, put out ${moved.toISOString()}`,
+      expect.stringMatching(/^can be handed over to /),
+    ]);
     await robber.prove('signin', 'river');
     // Handed over is handed over. Signing in where it was before leads to nothing.
     expect((await robber.read()).pending).toEqual({});
+    // Had the operator chosen wrongly, the one who could have signed in gets it with the next order.
+    await give(ref, 'river');
+    expect(await held(pg)).toEqual([{ subject: 'river' }]);
+    await give(ref, 'third');
+    expect(await held(pg)).toEqual([{ subject: 'third' }]);
 
-    // The other way: they come back with that Google account. Now two are out, and the operator has to say which.
-    const [first] = await rows(pg, 'SELECT id,ousted_at FROM world_account_ousted');
+    // The other way: they come back with that Google account.
+    const [who, first] = [await signs('fresh'), await outAt(pg, 'fresh')];
     await earlier(pg, '3 days');
     await helper.signIn('third');
     const [again] = await helper.codes();
     await take(robber, 'river', again);
     await helper.prove('signin', 'third');
     await helper.post({ action: 'confirm' });
-    const out = (await operate(['--account', ref], dsn)).filter((l) => l.startsWith('can be'));
+    const out = await others(ref);
     expect(out).toHaveLength(2);
     // The moment stands on the page of whoever was put out, and does not move with the account.
-    const who = first.id.slice(0, 8),
-      was = new Date(+first.ousted_at - 3 * day).toISOString();
-    expect(out[0]).toBe('can be handed over to ' + who + ', put out ' + was);
-    await expect(operate(['--hand-over', ref], dsn)).rejects.toThrow('more than one');
+    expect(out[0]).toBe('can be handed over to ' + who + ', put out ' + new Date(+first - 3 * day).toISOString());
+    await expect(operate(['--hand-over', ref], dsn)).rejects.toThrow('say who gets it');
     await expect(operate(['--hand-over', ref, '00000000'], dsn)).rejects.toThrow('nobody with this number');
     await expect(operate(['--hand-over', ref, '%'], dsn)).rejects.toThrow('eight signs');
     expect(await held(pg)).toEqual([{ subject: 'third' }]);
@@ -360,7 +401,7 @@ it.skipIf(!url)('still knows the owner when a thief moves the account on and on'
     expect(await left()).toEqual(['river', 'third']);
     await pg.query("UPDATE world_account_ousted SET ousted_at=now()-interval '30 days' WHERE subject='river'");
     // Also before anybody has cleaned up.
-    expect((await operate(['--account', ref], dsn)).filter((l) => l.startsWith('can be'))).toHaveLength(1);
+    expect(await others(ref)).toEqual([expect.stringContaining(await signs('third'))]);
     await minute(current());
     expect(await left()).toEqual(['third']);
   }),
@@ -385,7 +426,7 @@ const look = (t: Town) => {
 it.skipIf(!url)('ends a game whose session was ended beside the world, and saves nothing it had under way', () =>
   lodge(async (t, pg, current) => {
     const store = current(),
-      dsn = (await beside(pg)).href;
+      { handOver: give } = await desk(pg);
     const { owner: robber, codes } = await household(t, pg);
     const [owner, guest, stays] = [t.browser(), t.browser(), t.browser()];
     await take(owner, 'fresh', codes[0]);
@@ -401,7 +442,7 @@ it.skipIf(!url)('ends a game whose session was ended beside the world, and saves
     await store.over([]);
     expect(games.map((g) => g.ws.readyState)).toEqual([WebSocket.OPEN, WebSocket.OPEN, WebSocket.OPEN]);
 
-    await operate(['--hand-over', ref], dsn);
+    await give(ref, 'fresh');
     // The world does not know yet. What is ordered now comes too late all the same, by every way there is.
     const [hero] = await rows(pg, 'SELECT hero FROM world_character WHERE id=' + pg.escapeLiteral(a.id));
     const { version } = hero.hero,
@@ -441,7 +482,7 @@ it.skipIf(!url)('ends a game whose session was ended beside the world, and saves
 );
 it.skipIf(!url)('never lets an order of the operator come between the check of a session and what it does', () =>
   lodge(async (t, pg, current) => {
-    const dsn = (await beside(pg)).href;
+    const { dsn, signs } = await desk(pg);
     const { owner: robber, codes } = await household(t, pg);
     const owner = t.browser();
     await take(owner, 'fresh', codes[0]);
@@ -456,26 +497,28 @@ it.skipIf(!url)('never lets an order of the operator come between the check of a
       expect(first).toBe('waits');
     };
     // The operator is in the middle of it when the robber orders something. The order waits, and then finds no session.
+    const who = await signs('fresh');
     await pg.query(inTurn);
-    await handOver(pg, ref);
+    await handOver(pg, ref, who);
     const late = command('late');
     late.catch(() => {});
     await waits(late);
     await pg.query('COMMIT');
     await expect(late).rejects.toThrow('Phiên trên thiết bị này đã kết thúc.');
     // The other way round, the operator waits for an order that has begun.
+    const beaten = await signs('river');
     await pg.query(inTurn);
-    const back = operate(['--hand-over', ref], dsn);
+    const back = operate(['--hand-over', ref, beaten], dsn);
     await waits(back);
     await pg.query('COMMIT');
-    expect(await back).toEqual([expect.stringContaining('ends within 10 seconds')]);
+    expect((await back).join()).toContain('ends within 10 seconds');
     expect(await held(pg)).toEqual([{ subject: 'river' }]);
   }),
   60000,
 );
 it.skipIf(!url)('can hand over a fighter who waits to be erased, for as long as there is one', () =>
   lodge(async (t, pg, current) => {
-    const dsn = (await beside(pg)).href;
+    const { dsn, handOver: give, others } = await desk(pg);
     const { owner: robber, codes } = await household(t, pg);
     const owner = t.browser();
     await take(owner, 'fresh', codes[0]);
@@ -492,9 +535,9 @@ it.skipIf(!url)('can hand over a fighter who waits to be erased, for as long as 
     await waits(1);
     await earlier(pg, '29 days');
     await minute(current());
-    expect((await operate(['--account', ref], dsn)).at(-1)).toMatch(/^can be handed over/);
+    expect(await others(ref)).toEqual([expect.stringMatching(/^can be handed over/)]);
     // It was not the owner who wished that, and they may not sign in before it is due.
-    await operate(['--hand-over', ref], dsn);
+    await give(ref, 'fresh');
     expect(await rows(pg, 'SELECT erase_at FROM world_character')).toEqual([{ erase_at: null }]);
     expect(await kinds(pg)).toContain('keep');
     const back = await owner.signIn('fresh');
@@ -508,7 +551,131 @@ it.skipIf(!url)('can hand over a fighter who waits to be erased, for as long as 
     await waits(0);
     await minute(current());
     for (const table of ['world_account', 'world_account_ousted']) expect(await rows(pg, 'SELECT * FROM ' + table)).toEqual([]);
-    await expect(operate(['--hand-over', ref], dsn)).rejects.toThrow('no account');
+    await expect(operate(['--hand-over', ref, '7d21e0aa'], dsn)).rejects.toThrow('no account');
+  }),
+  60000,
+);
+it.skipIf(!url)('takes back with the account whatever else was ordered in it, however often it moved since', () =>
+  lodge(async (t, pg, current) => {
+    const store = current(),
+      { handOver: give } = await desk(pg);
+    const { owner: robber, codes, mate, guild, state, copies, closing } = await hall(t, pg, store);
+    const [owner, helper] = [t.browser(), t.browser()];
+    const mateId = (await store.lookup(mate.token))!.id;
+    // The Google account is stolen: the owner comes with a code and is put out by whoever signs in there.
+    await take(owner, 'fresh', codes[0]);
+    await robber.prove('signin', 'river');
+    await robber.post({ action: 'confirm' });
+    const { ref } = (await owner.read()).moved;
+    await earlier(pg, '3 days');
+    // With the three days over they make an accomplice deputy and offer them the guild.
+    const next = await robber.codes();
+    await pg.query("UPDATE world_hall SET state=jsonb_set(state,'{guilds,0,members,1,rank}','2')");
+    expect((await call(store, robber, 'guild:offer:' + mateId)).message).toContain('đề cử');
+    expect(await state()).toMatchObject({ successor: { id: mateId } });
+    await give(ref, 'fresh');
+    expect(await state()).toMatchObject({ id: guild, log: expect.arrayContaining([expect.stringMatching(/Đã rút đề cử$/)]) });
+    expect((await state()).successor).toBeUndefined();
+    await expect(call(store, mate, 'guild:agree')).rejects.toThrow('Đề cử đã hết');
+    // Back to the robber, who now closes the guild and passes the account on, three days and an hour ago.
+    await give(ref, 'river');
+    await earlier(pg, '3 days');
+    await robber.signIn('river');
+    expect((await take(helper, 'late', next[0])).status).toBe(403);
+    const more = await robber.codes();
+    await call(store, robber, 'guild:close:' + guild);
+    await take(helper, 'third', more[0]);
+    // The release before did not look at what was begun before the last move, so it can still be there.
+    await closing((await rows(pg, 'SELECT floor(extract(epoch from now())*1000)::float8 AS n'))[0].n + 3 * day - 1000);
+    await pg.query("UPDATE world_account SET moved=now()+interval '1 hour'");
+    await give(ref, 'fresh');
+    expect((await state()).closing).toBeUndefined();
+    expect(await copies()).toEqual([undefined, undefined]);
+    await store.maintain();
+    expect(await state()).toMatchObject({ id: guild });
+  }),
+  60000,
+);
+it.skipIf(!url)('leaves what the owner had ordered before they lost it, and what the deputies vote on', () =>
+  lodge(async (t, pg, current) => {
+    const store = current(),
+      { handOver: give } = await desk(pg);
+    const { owner: robber, codes, mate, guild, state } = await hall(t, pg, store);
+    const owner = t.browser(),
+      mateId = (await store.lookup(mate.token))!.id;
+    await call(store, robber, 'guild:close:' + guild);
+    await take(owner, 'fresh', codes[0]);
+    await robber.prove('signin', 'river');
+    await robber.post({ action: 'confirm' });
+    const { ref } = (await owner.read()).moved;
+    await give(ref, 'fresh');
+    expect(await state()).toMatchObject({ closing: expect.any(Number) });
+    const vote = { id: mateId, end: Date.now() + 7 * day, voters: [mateId] };
+    await pg.query("UPDATE world_hall SET state=jsonb_set(state#-'{guilds,0,closing}','{guilds,0,successor}',$1::jsonb)", [vote]);
+    await give(ref, 'river');
+    expect(await state()).toMatchObject({ successor: vote });
+  }),
+  60000,
+);
+it.skipIf(!url)('takes the orders of a thief back with a second code too, when nobody can sign in as before any more', () =>
+  lodge(async (t, pg, current) => {
+    const store = current();
+    const { codes, mate, state } = await hall(t, pg, store);
+    const [thief, owner] = [t.browser(), t.browser()],
+      mateId = (await store.lookup(mate.token))!.id;
+    // With a code of the owner, and nobody missed the account for three days.
+    await take(thief, 'thief', codes[0]);
+    await earlier(pg, '3 days');
+    await pg.query("UPDATE world_hall SET state=jsonb_set(state,'{guilds,0,members,1,rank}','2')");
+    await call(store, thief, 'guild:offer:' + mateId);
+    expect((await take(owner, 'fresh', codes[1])).status).toBe(200);
+    expect((await state()).successor).toBeUndefined();
+    await expect(call(store, mate, 'guild:agree')).rejects.toThrow('Đề cử đã hết');
+    expect(await state()).toMatchObject({ owner: (await store.lookup(owner.token))!.id });
+  }),
+  60000,
+);
+it.skipIf(!url)('says to everybody what they can do themselves, and the number only to whom the operator can help', () =>
+  lodge(async (t, pg, current) => {
+    const { handOver: give } = await desk(pg);
+    const { owner: laptop, codes } = await household(t, pg);
+    const [phone, thief, second] = [t.browser(), t.browser(), t.browser()];
+    await phone.signIn('river');
+    const way = async (b: Browser) => (await b.read()).moved;
+    const [{ ref }] = await rows(pg, 'SELECT left(id::text,8) AS ref FROM world_account');
+    // Both devices of the owner are put out by the thief.
+    await take(thief, 'thief', codes[0]);
+    for (const b of [laptop, phone]) expect(await way(b)).toEqual({ at: expect.any(Number), until: expect.any(Number), way: 'former' });
+    // Another code puts the thief out. Signing in as before is not theirs to do, but had they been the owner with a new
+    // account, another code would still help them, and so would the operator.
+    await take(second, 'second', codes[1]);
+    expect(await way(thief)).toMatchObject({ way: 'code', ref });
+    // The owner takes it back on the laptop. The phone only has to sign in again, and reads nothing it could report.
+    await laptop.prove('signin', 'river');
+    await laptop.post({ action: 'confirm' });
+    expect(await way(phone)).toEqual({ at: expect.any(Number), until: expect.any(Number), way: 'back' });
+    expect(await way(laptop)).toBeUndefined();
+    const out = { at: +(await outAt(pg, 'second')), until: +(await outAt(pg, 'second')) + 30 * day };
+    expect(await way(second)).toEqual({ ...out, way: 'operator', ref });
+    // Their codes are void now, so the first of the two is told the same. Neither of them knows of the other.
+    expect(await way(thief)).toMatchObject({ way: 'operator', ref, at: +(await outAt(pg, 'thief')) });
+
+    // Handed over, the page of the one who has it now says so, and the one who had it reads the number.
+    await give(ref, 'second');
+    expect(await way(second)).toMatchObject({ way: 'back' });
+    for (const b of [laptop, phone]) expect(await way(b)).toMatchObject({ way: 'operator', ref });
+    // It is no longer news after three days for whoever has it. The number is there for as long as it is good for something.
+    await earlier(pg, '29 days');
+    await minute(current());
+    expect(await way(second)).toBeUndefined();
+    expect(await way(laptop)).toMatchObject({ way: 'operator', ref });
+    // Most try to sign in first, and find an account with nothing in it. It says the number as well.
+    await laptop.signIn('river');
+    expect(await laptop.read()).toMatchObject({ name: null, account: { codes: 0 }, moved: { way: 'operator', ref } });
+    await earlier(pg, '1 day');
+    for (const b of [laptop, phone]) expect(await way(b)).toBeUndefined();
+    await minute(current());
+    expect(await rows(pg, 'SELECT * FROM world_account_ended')).toEqual([]);
   }),
   60000,
 );
@@ -519,7 +686,8 @@ it.skipIf(!url)('forgets whoever had to give an account back when they are erase
     await take(thief, 'thief', codes[0]);
     await owner.prove('signin', 'river');
     await owner.post({ action: 'confirm' });
-    const left = async () => JSON.stringify(await rows(pg, 'SELECT * FROM world_account_ousted'));
+    const left = async () =>
+      JSON.stringify([await rows(pg, 'SELECT * FROM world_account_ousted'), await rows(pg, 'SELECT * FROM world_account_ended')]);
     expect(await left()).toContain('thief');
     await thief.signIn('thief', { ...fighter, name: 'Vân' });
     await pg.query("UPDATE world_character SET erase_at=now() WHERE hero->>'name'='Vân'");
