@@ -224,6 +224,13 @@ export class Spar {
     const a = this.fighters.get(id);
     if (a) this.finish(a.side === 0 ? 1 : 0, id);
   }
+  /** What goes into the record. Where whole points would hide who was ahead, two more digits tell. */
+  private tally(decided: boolean): [number, number] {
+    const { score, shares } = this;
+    if (!shares || !decided || score[0] !== score[1]) return score;
+    const [mine, theirs] = this.starters.map((a) => Math.floor(1e4 * (1 - this.left(a))) / 100);
+    return [theirs, mine];
+  }
   private finish(winner: Side | null, forfeited?: string) {
     if (this.aborted || this.result) return;
     const members = this.starters;
@@ -241,7 +248,7 @@ export class Spar {
         callings: members.map((a) => a.p.calling),
       }),
       touch: members.map((a) => a.touch ?? null),
-      score: this.score,
+      score: this.tally(winner !== null && !forfeited),
       winner,
       forfeited,
       ...(this.entered.length && {
@@ -421,9 +428,13 @@ export class Spar {
     const harm = cast ? heavy(own, blade) : own.power;
     return this.shares ? harm : Math.round(harm);
   }
-  /** The share of his health that somebody has lost. It is a hundred only when none is left. */
-  private spent({ p, odd, own }: Contender) {
-    return Math.floor(100 * (1 - (p.hp - odd) / own.health));
+  private left({ p, odd, own }: Contender) {
+    return (p.hp - odd) / own.health;
+  }
+  /** The share of his health that somebody has lost, in whole points. It is a hundred only when none is left, and what a
+   * sum of fractions falls short of a point is made up for. */
+  private spent(a: Contender) {
+    return Math.floor(100 * (1 - this.left(a)) + 1e-6);
   }
   step() {
     if (this.result || this.aborted) return;
@@ -491,8 +502,11 @@ export class Spar {
       const lost = (f: Contender) => (this.shares ? this.spent(f) : vigor.even - f.p.hp);
       this.score[0] = lost(a[1]);
       this.score[1] = lost(a[0]);
-      if (t >= this.end || a.some((f) => !f.p.hp))
-        this.finish(this.score[0] === this.score[1] ? null : this.score[0] > this.score[1] ? 0 : 1);
+      if (t >= this.end || a.some((f) => !f.p.hp)) {
+        // Whole points can be alike where the health is not.
+        const ahead = this.left(a[0]) - this.left(a[1]);
+        this.finish(Math.abs(ahead) < 1e-9 ? null : ahead > 0 ? 0 : 1);
+      }
     } else {
       if (t > this.begins && t !== this.pause!.until && (t - this.begins) % (10 * HZ) === 0)
         for (const l of this.lights())
