@@ -583,6 +583,10 @@
     overflow: hidden;
     line-height: 16px;
   }
+  /* What to change after a try that failed is told here and nowhere else for long. */
+  .field[data-touch='true'] .hub-goal .rank__goal[data-scene='true'] {
+    -webkit-line-clamp: 3;
+  }
 }
 @media (--side-tight) {
   .ui.field[data-touch='true'] {

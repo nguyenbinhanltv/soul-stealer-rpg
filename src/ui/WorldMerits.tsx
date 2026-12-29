@@ -1,4 +1,4 @@
-import { voiceOf } from '../world/voice';
+import { useWords, whyNot } from './words';
 import { useT } from '../i18n/useT';
 import { serverNow } from '../net/world';
 import { previewOf } from '../world/compare';
@@ -46,7 +46,7 @@ const tabs = ['Mục tiêu', 'Tự luyện', 'Trang ghi', 'Nét dấu'];
 export function WorldMerits({ hero: h, frame, self, send, track, busy, sending }: AdventureProps) {
   const b = merits(h)!,
     rank = profile(h)!,
-    v = voiceOf(h),
+    v = useWords(h),
     marks = marksOf(h),
     goal = goalState(h)!;
   const t = useT('world');
@@ -84,7 +84,7 @@ export function WorldMerits({ hero: h, frame, self, send, track, busy, sending }
     } catch (e) {
       return (
         <>
-          <p className="world-unmet">{v((e as Error).message)}</p>
+          <p className="world-unmet">{v(whyNot(e))}</p>
           <Button onClick={() => ask('')}>{t('common.back')}</Button>
         </>
       );
@@ -241,7 +241,7 @@ export function WorldMerits({ hero: h, frame, self, send, track, busy, sending }
             <>
               <p>
                 {b.spare
-                  ? v(setupText(b.spare))
+                  ? setupText(h, b.spare)
                   : 'Lưu bộ đang mặc làm phương án thứ hai cho bộ ' + (h.active + 1) + '. Không thêm ô hay bộ thứ tư.'}
               </p>
               {!forge ? (
@@ -249,7 +249,7 @@ export function WorldMerits({ hero: h, frame, self, send, track, busy, sending }
               ) : confirm === 'spare:save' && b.spare ? (
                 <Confirm label="Chép đè" busy={busy} onConfirm={() => act('spare:save')} onCancel={() => ask('')}>
                   <p>
-                    Bộ {h.active + 1} thay phương án cũ · {v(setupText(b.spare))}.
+                    Bộ {h.active + 1} thay phương án cũ · {setupText(h, b.spare)}.
                   </p>
                 </Confirm>
               ) : confirm === 'spare:swap' ? (
@@ -362,7 +362,7 @@ export function WorldMerits({ hero: h, frame, self, send, track, busy, sending }
                 Dấu {p.mark} · {new Date(p.at).toLocaleDateString('vi-VN')}
               </p>
               <p className="display-italic">{v(verses[p.verse])}</p>
-              <p>{v(setupText(p))}</p>
+              <p>{setupText(h, p)}</p>
               {reuse('wear:' + p.mark)}
             </div>
           ))}
@@ -410,7 +410,7 @@ export function WorldMerits({ hero: h, frame, self, send, track, busy, sending }
                 Chặng {p.mark} · {new Date(p.at).toLocaleDateString('vi-VN')}
               </p>
               <p className="display-italic">{v(verses[p.verse])}</p>
-              <p>{v(setupText(p))}</p>
+              <p>{setupText(h, p)}</p>
               {reuse('wear:road:' + p.mark)}
             </div>
           ))}

@@ -167,7 +167,7 @@ try {
   });
   await until(() => reconnecting.isVisible(), 'No warning after another silent connection', 4500);
   await until(() => p.epochs > heard, 'No welcome was lost', 6000);
-  const blocked = page.getByText('Kiếm sĩ đang chơi ở tab khác.');
+  const blocked = page.getByText('Nhân vật đang chơi ở tab khác.');
   // The page waits ten seconds for a welcome. After fifteen the server would drop the lost connection by itself.
   const again = async () => (p.epochs > heard + 1 && p.self) || (await blocked.isVisible());
   await until(again, 'No other try after a lost welcome', 14000);

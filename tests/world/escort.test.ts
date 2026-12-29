@@ -9,6 +9,7 @@ import { features, unlock } from '../../src/world/journey';
 import { HZ } from '../../src/world/protocol';
 import { offset, origin, places } from '../../src/world/shore';
 import { isolated } from './isolated';
+import { spoken } from './spoken';
 
 const since = 1_800_000_000_000;
 /** `a` and `b` belong to a guild and have saved the shrine, `n` is new. */
@@ -53,7 +54,7 @@ it('sees who of a guild has walked with a newcomer from the dock to the shrine',
   w.go(['a', 'n'], origin);
   w.go(['a', 'n'], w.half);
   w.go(['a', 'n'], places.shrine);
-  expect(w.touch()).toMatchObject({ id: 'n', quest: 'Đã lưu bia hồi sinh', guide: 'a' });
+  expect(w.touch()).toMatchObject({ id: 'n', quest: { code: 'tidings.tabletKept' }, guide: 'a' });
 });
 it('thanks nobody who only waits at one end, comes from elsewhere, loses them for long, or has done it often', () => {
   const guide = (f: (w: ReturnType<typeof walk>) => void) => {
@@ -62,7 +63,7 @@ it('thanks nobody who only waits at one end, comes from elsewhere, loses them fo
     Object.assign(w.at('b'), w.away);
     f(w);
     const c = w.touch();
-    expect(c?.quest).toBe('Đã lưu bia hồi sinh');
+    expect(spoken(c?.quest)).toBe('Đã lưu bia hồi sinh');
     return c!.guide;
   };
   const whole = (w: ReturnType<typeof walk>) => {

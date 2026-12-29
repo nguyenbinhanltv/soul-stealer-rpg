@@ -47,7 +47,7 @@ export type Team = Extract<Reply, { op: 'team' }>;
 
 import { enabled } from '../world/journey';
 import { hasStature, profile, xpText } from '../world/progression';
-import { voiceOf } from '../world/voice';
+import { useWords, whyNot, wordsNow } from './words';
 import { within } from '../world/hub';
 import { journal, meet, storyGoal, storyPin } from '../world/story';
 /** What is done at a landmark, for whoever has pinned it. */
@@ -77,7 +77,7 @@ export function localActions({ hero: h, frame: f, self: p }: Omit<Props, 'send'>
   // A point that rests says for how long, behind everything that can be done now.
   let resting: [string, string] | undefined;
   const near = (id: string, r = 6) => distance(p, marks(f.area)[id]) < r,
-    v = voiceOf(h);
+    v = wordsNow(h);
   if (f.area === 'shore') {
     if (near('forge', 12)) list.push(['open', 'Lò rèn']);
     if (enabled(h, 'market') && near('dock', 14) && h.linked) list.push(['market', 'Chợ bến']);
@@ -117,7 +117,7 @@ export function localActions({ hero: h, frame: f, self: p }: Omit<Props, 'send'>
     const unlearnt = artOn(h, 'ward') && ownPaths(h).includes('ward') && !trained(h.journey!.arts!, 'ward');
     if (f.area === 'shore' && near('forge', 12) && unlearnt) list.push(['arts', 'Học Trấn Lộ']);
     const post = Object.keys(marks(f.area)).find((id) => near(id));
-    if (post) list.push(...wardActions(h, post));
+    if (post) for (const [id, name] of wardActions(h, post)) list.push([id, v(name)]);
   }
   if (enabled(h, 'gear') && canWork(h)) {
     if (f.area === 'shore' && near('forge', 12)) list.push(['workshop', 'Cường hóa']);
@@ -177,7 +177,7 @@ export function MapPanel({
   open: (page: Page) => void;
   go: (id: string) => void;
 }) {
-  const v = voiceOf(hero);
+  const v = useWords(hero);
   const camp = frame.area === 'shore' ? hunt(frame, self) : '';
   const walking = enabled(hero, 'routes') && goal && Object.hasOwn(marks(frame.area), goal);
   const { area, winter, iceOpen } = frame;
@@ -375,7 +375,7 @@ const skillNames: Record<string, string> = {
 const equipment = ['sun', 'coal', 'mist', 'pearl'] as const;
 type Equipment = (typeof equipment)[number];
 function Comparison({ hero, item }: { hero: Hero; item: Equipment }) {
-  const v = voiceOf(hero);
+  const v = useWords(hero);
   const [before, after, worth, lost] = useMemo(() => {
     // Apply the real rule on a private copy, including the engraving the workshop would restore.
     const preview = structuredClone(hero);
@@ -441,7 +441,7 @@ function Comparison({ hero, item }: { hero: Hero; item: Equipment }) {
           {sets[before.resonance]} <Mark of="next" /> {sets[after.resonance]}
         </p>
       )}
-      {!!lost.length && <p className="world-alert">Mất {v(lost.join(' · '))}</p>}
+      {!!lost.length && <p className="world-alert">Mất {lost.join(' · ')}</p>}
     </div>
   );
 }
@@ -466,7 +466,7 @@ export function Forge({
     st = resolveHero(h),
     n = level(h.xp);
   const spreadReady = canSpread(h),
-    v = voiceOf(h);
+    v = useWords(h);
   const told = (n: number) => (hasStature(h) ? figure(n) : n.toFixed(1));
   const kit = enabled(h, 'arts') ? h.journey?.arts?.kits[h.active] : undefined;
   const split = spreadReady && p.spread;
@@ -492,7 +492,7 @@ export function Forge({
     try {
       ask({ ...choice, preview: previewCraft(h, id) });
     } catch (e) {
-      ask({ ...choice, error: (e as Error).message });
+      ask({ ...choice, error: v(whyNot(e)) });
     }
   };
   if (available && offer && h.version === offer.version) {
@@ -697,7 +697,7 @@ export function Forge({
               {kit.bond && 'Bản mệnh · ' + v(familyName[kit.bond])}
               {kit.bond && kit.art !== 'none' && ' · '}
               {kit.art !== 'none' && 'Sở trường · ' + artNames[kit.art]}
-              {kit.art !== 'none' && !equippedArt(h) && ' · Tạm ngưng. ' + v(reason(h, kit.art, kit.bond) ?? '')}
+              {kit.art !== 'none' && !equippedArt(h) && ' · Tạm ngưng. ' + v(reason(h, kit.art, kit.bond) ?? [])}
             </p>
           )}
           <p>
@@ -837,7 +837,6 @@ export function Party({
   children?: ReactNode;
 }) {
   const group = team?.members ?? [],
-    v = voiceOf(hero),
     t = useT('world');
   const ferry = marks(area).ferry;
   const away = distance(self, ferry);
@@ -878,7 +877,7 @@ export function Party({
           </p>
         </>
       ) : (
-        <p>{v('Mời kiếm sĩ gần bạn.')} Mỗi người nhận phần thưởng dựa trên đóng góp riêng.</p>
+        <p>Mời nhân vật gần bạn. Mỗi người nhận phần thưởng dựa trên đóng góp riêng.</p>
       )}
       {group.length > 1 && away > boardingRadius && (sailing || area === 'lake' || hero.quests.includes('gate')) && (
         <div className="world-row choice choice--words">
@@ -946,7 +945,7 @@ export function Party({
       {children}
       <h3 className="display">Ở gần</h3>
       {!actors.some((a) => a.kind === 'ronin' && a.id !== self.id && !group.some((m) => m.id === a.id)) && (
-        <p>{v('Chưa có kiếm sĩ nào khác ở gần.')}</p>
+        <p>Chưa có nhân vật nào khác ở gần.</p>
       )}
       {actors
         .filter((a) => a.kind === 'ronin' && a.id !== self.id && !group.some((m) => m.id === a.id))

@@ -17,10 +17,9 @@ import {
   type HuntView,
 } from '../world/hunts';
 import { enabled } from '../world/journey';
-import { realms } from '../world/progression';
 import type { Frame, Pose } from '../world/protocol';
+import { numbered } from '../world/say';
 import { distance, origin } from '../world/shore';
-import { voiceOf } from '../world/voice';
 import { Button } from './parts/Button';
 import { Choice } from './parts/Choice';
 import { Confirm, useAsk } from './parts/Confirm';
@@ -28,6 +27,7 @@ import { Mark } from './parts/Mark';
 import type { AdventureProps } from './WorldAdventure';
 import { Atlas } from './WorldAtlas';
 import type { Team } from './WorldPanels';
+import { useWords } from './words';
 
 const all: Grade[] = [0, 1, 2];
 export const huntOf = (f: Frame | undefined) => (f?.run?.kind === 'hunt' ? f.run : undefined);
@@ -171,11 +171,12 @@ function Gathering({ frame, send, busy, t, grade }: Props & { grade: Grade }) {
 }
 /** Why the door is closed, and what opens it. */
 function Shut({ hero: h, open, t, why }: Props & { why: NonNullable<ReturnType<typeof barrier>> }) {
+  const read = useWords(h);
   return (
     <>
-      <p className="world-unmet">{t('hunts.closed', { realm: voiceOf(h)(realms[why.rank][0]) })}</p>
+      <p className="world-unmet">{t('hunts.closed', { realm: read(numbered('realm', why.rank + 1)) })}</p>
       {why.lack > 0 && <p>{t('hunts.needXp', { xp: why.lack })}</p>}
-      {why.door && <p>{t('hunts.needDoor', { door: voiceOf(h)(t(`hunts.${why.door.id}`)) })}</p>}
+      {why.door && <p>{t('hunts.needDoor', { door: t(`hunts.${why.door.id}`) })}</p>}
       <Button onClick={() => open('realm')}>{t('hunts.seeRealm')}</Button>
     </>
   );

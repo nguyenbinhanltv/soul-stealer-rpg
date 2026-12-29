@@ -15,6 +15,7 @@ import { Zone } from '../../src/world/zone';
 import { HZ, key, neutral, type Member } from '../../src/world/protocol';
 import { decodeFrame } from '../../src/world/wire';
 import { newFriends } from '../../src/world/community';
+import { spoken } from './spoken';
 function start() {
   const h = freshHero('Kiều');
   unlock(h, [...features], 0);
@@ -44,7 +45,7 @@ it('gates pets by personal story, spends the deer reins once, and tracks unique 
   expect(total(bench, 'reins')).toBe(0);
   s.choices.push(0);
   doAt('bird', 'shrine', 'lake');
-  expect(companionTip(h, places.shrine, 'shore', [], 0)).toContain('Quặng');
+  expect(spoken(companionTip(h, places.shrine, 'shore', [], 0))).toContain('Quặng');
   expect(companionTip(h, places.dock, 'shore', [], 0)).toBeUndefined();
   grant(h, { kind: 'mob', source: 'a', pet: 'bird' });
   expect(b.trips.bird).toBe(1);
@@ -90,7 +91,7 @@ it('widens what a practised pet notices, and shows tips about places only', () =
   const at = (kind: Pet, trips: number, p: Point, active: number[] = []) => {
     const h = owner(undefined, kind);
     animals(h)!.trips[kind] = trips;
-    return companionTip(h, p, 'shore', active, 0);
+    return spoken(companionTip(h, p, 'shore', active, 0));
   };
   const [first, second, third] = levels('bird');
   const spot = marks('shore')[deposits.find((d) => d.area === 'shore')!.id];
@@ -213,7 +214,7 @@ it('leaves calls to the fox, and speaks of the other bank when they come from th
   parties.action('binh', 'Đến đây');
   expect(wait(0.2).an ?? '').not.toContain('BINH');
   const call = { ...pt(0, 0), text: 'BINH · Đến đây', area: 'lake' as const };
-  const tip = companionTip(owner(undefined, 'fox'), origin, 'shore', [], 0, call);
+  const tip = spoken(companionTip(owner(undefined, 'fox'), origin, 'shore', [], 0, call));
   expect(tip).toBe('Cáo trúc · BINH · Đến đây · bên Băng Hồ');
   expect(companionTip(owner(), origin, 'shore', [], 0, call)).toBeUndefined();
 });
@@ -228,7 +229,7 @@ it('prefers known deposits once the bird is of the second rank', () => {
   const camp = marks('shore').camp0,
     between = pt(camp.x + (places.shrine.x - camp.x) * 0.4, camp.z + (places.shrine.z - camp.z) * 0.4);
   h.journey!.bench!.due[deposits.findIndex((d) => d.area === 'shore' && d.id === 'shrine')] = 1;
-  const tip = () => companionTip(h, between, 'shore', [], 2);
+  const tip = () => spoken(companionTip(h, between, 'shore', [], 2));
   expect(tip()).toBe('Chim đèn · Trúc gần ' + camp.label);
   doAt('rare', 'dock');
   expect(tip()).toBe('Chim đèn · Quặng gần ' + places.shrine.label);

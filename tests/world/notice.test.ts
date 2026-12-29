@@ -11,6 +11,7 @@ import { reached, realms } from '../../src/world/progression';
 import type { Frame, Pose } from '../../src/world/protocol';
 import { offset, places } from '../../src/world/shore';
 import { Zone } from '../../src/world/zone';
+import { textOf } from '../../src/world/say';
 
 const { createElement: h, useState } = React;
 // Asks the browser, which there is none of here.
@@ -46,7 +47,7 @@ it('holds the notice of a new stretch while a boss warns, and shows it once the 
   // A last kill carries the swordsman over a mark in the middle of the warning.
   const after = structuredClone(before);
   after.xp = next + 1;
-  const mark = reached(before, after);
+  const mark = textOf(reached(before, after)!);
   expect(mark).toMatch(/^Đã tới /);
   notes.add('+2 tu vi', LOOT);
   notes.add(mark, SAVED);

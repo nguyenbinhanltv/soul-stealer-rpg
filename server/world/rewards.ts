@@ -5,7 +5,9 @@ import { DAILY_ASH } from '../../src/tower/rewards.ts';
  * share one limit for the day, and the journal itself is what counts towards it, by the clock of the database. So no
  * second number can disagree with it. */
 export const rewarded = (receipt: string) => `(${receipt}.source LIKE 'tower/%' OR ${receipt}.source LIKE 'arena/%')`;
-export const ashIn = (receipt: string) => `coalesce(substring(${receipt}.message from '\\+([0-9]+) tro')::int,0)`;
+/** The data of a receipt says what came. The sentence is read where an older release wrote nothing beside it. */
+export const ashIn = (receipt: string, detail = receipt + '.detail') =>
+  `coalesce(CASE WHEN ${detail} IS NULL THEN substring(${receipt}.message from '\\+([0-9]+) tro') ELSE ${detail}#>>'{came,ash}' END::int,0)`;
 export const dayOf = (receipt: string) => `date_trunc('day',${receipt}.at,'UTC')`;
 
 /** Belongs to version 7 of the tables. One run is paid once, whoever hands it in. */

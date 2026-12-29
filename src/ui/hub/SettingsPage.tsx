@@ -4,6 +4,7 @@ import { ALLOWED, type Field, type Settings } from '../../engine/settings';
 import { flags } from '../../flags';
 import { useT } from '../../i18n/useT';
 import type { ModeId } from '../../modes';
+import type { Calling } from '../../world/callings';
 import { Button } from '../parts/Button';
 import { Choice } from '../parts/Choice';
 import { KeyList } from '../parts/KeyList';
@@ -13,16 +14,17 @@ import { PARTS, SETTINGS, settingsIn, wordsOf } from './settings';
 interface Shared {
   mode: ModeId;
   game: Pick<GameCommands, 'set'>;
-  /** Puts a name into the words of his class. */
-  say?: (text: string) => string;
+  /** Whose words the names are in, where his class has some of its own. */
+  calling?: Calling;
 }
 
 /** `name` is for a line that stands without the heading of its part. */
-export function Line({ field, mode, game, say = (text) => text, now, name }: Shared & { field: Field; now?: string; name?: string }) {
+export function Line({ field, mode, game, calling, now, name }: Shared & { field: Field; now?: string; name?: string }) {
   const t = useT(mode);
   const value = useHud((s) => s.settings[field]);
   const words = wordsOf(field, mode);
-  const label = name ?? say(t(words.label));
+  // Nothing is said by a name that is not in the dictionary.
+  const label = name ?? ((calling && (t as (key: string) => string)(words.label + '_' + calling)) || t(words.label));
   const allowed: readonly Settings[Field][] = ALLOWED[field];
   const nameOf = (each: Settings[Field]) => t(SETTINGS[field].choices?.[String(each)] ?? `choices.${each}`);
   return (

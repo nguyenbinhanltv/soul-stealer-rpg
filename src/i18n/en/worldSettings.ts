@@ -8,6 +8,8 @@ export default area({
   rumbleHint: 'On a perfect parry, or when you are hit',
   looks: 'Camera turns as you reach the harbour',
   effects: 'Blades and foes',
+  effects_fist: 'Blows and foes',
+  effects_seal: 'Blows and foes',
 
   largeText: 'Large text',
   fieldMusic: 'Music of the world',

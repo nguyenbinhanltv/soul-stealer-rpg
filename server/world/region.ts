@@ -16,8 +16,9 @@ import { randomUUID } from 'node:crypto';
 import { canGreet, craft, flag, requireRule, RuleError, type Area, type Hero } from '../../src/world/build';
 import { equip, Zone, type GateState, type Settlement, type ZoneState } from '../../src/world/zone';
 import { bellRoad, boarding, distance, lakePlaces, origin, places, type Point } from '../../src/world/shore';
-import { greetingClip, greetingTicks, HZ, neutral, type Input, type Request, type Signal } from '../../src/world/protocol';
+import { greetingClip, greetingTicks, HZ, neutral, type Input, type Request, type Signal, type Spoken } from '../../src/world/protocol';
 import { gateRank, type Fighter } from '../../src/world/hits';
+import { joined, type PlainCode, type Said, type Saying, say, spoken, spot } from '../../src/world/say';
 import { truce } from '../../src/world/versus';
 import { Interest } from './interest';
 import { encodeFrame } from '../../src/world/wire';
@@ -93,7 +94,7 @@ export type RegionEvent =
       positions: Positions;
       blocking: boolean;
     }
-  | { op: 'notice'; id: string; message: string; refused?: true }
+  | ({ op: 'notice'; id: string; refused?: true } & Spoken)
   /** Two have agreed at the ring. */
   | { op: 'pact'; ids: [string, string]; pact: Pact }
   /** A match of the arena is over. Until it is written, neither of the two may go on. */
@@ -111,18 +112,18 @@ export type RegionEvent =
       owner: number;
       hall?: import('./hall').Context;
       site?: Site;
-      quest?: string;
+      quest?: Saying;
       atShrine?: string[];
       /** Who of a guild has walked with a newcomer to the first shrine. */
       guide?: string;
     };
 
-export function mutation(action: string, quest?: string) {
+export function mutation(action: string, quest?: Saying) {
   return (hero: Hero) => {
     const kind = /^run:drop:(kiln|palace)$/.exec(action)?.[1];
     if (kind) return dropTicket(hero, kind as Dungeon, Date.now());
     if (!quest) return craft(hero, action === 'lantern' ? 'shrine' : action);
-    requireRule(!hero.quests.includes(action), 'Đã hoàn thành');
+    requireRule(!hero.quests.includes(action), 'refusals.done');
     flag(hero, action);
     return quest;
   };
@@ -193,16 +194,16 @@ export class Region implements Runtime {
     const { saved, area, legacy, areaPreview } = boot;
     this.limit = boot.limit;
     this.zone = saved ? Zone.resume(saved.state, saved.t, areaPreview) : new Zone(area, randomUUID(), areaPreview);
-    this.dojo = new Dojo(this.zone, this.actors, (id, message) => this.emit({ op: 'notice', id, message }));
-    this.drills = new Drills(this.zone, (id, message) => this.emit({ op: 'notice', id, message }));
+    const notice = (id: string, said: Said) => this.tell(id, said);
+    this.dojo = new Dojo(this.zone, this.actors, notice);
+    this.drills = new Drills(this.zone, notice);
     this.versus = new Versus(
       this.zone,
       this.actors,
-      (id, message) => this.emit({ op: 'notice', id, message }),
+      notice,
       (id) => this.rooms.occupied(id),
       boot.arena && ((ids, arms, even) => this.emit({ op: 'pact', ids, pact: { arms, even } })),
     );
-    const notice = (id: string, message: string) => this.emit({ op: 'notice', id, message });
     this.rooms = new Rooms(this.zone, this.actors, notice, boot.hunts ?? huntLimit);
     if (!saved && legacy && area === 'shore') {
       this.zone.t = legacy.t;
@@ -253,13 +254,13 @@ export class Region implements Runtime {
   ask(q: Question): Positions {
     const z = this.zone;
     if (q.op === 'flush') {
-      for (const p of z.people.values()) stopHunt(z, p, 'Máy chủ tạm dừng');
+      for (const p of z.people.values()) stopHunt(z, p, 'tidings.haltServer');
       this.versus.close();
       this.stopped = true;
       this.checkpoint();
       return [];
     }
-    requireRule(!this.stopped && !this.paused && !this.waiting, 'Đang lưu thế giới, xin chờ');
+    requireRule(!this.stopped && !this.paused && !this.waiting, 'refusals.saving');
     if (q.op === 'stage') {
       const { trip, accounts } = q;
       const now = Date.now();
@@ -270,7 +271,7 @@ export class Region implements Runtime {
       }
       requireRule(
         trip.to === z.area && trip.expires > now && this.actors.size + held + trip.seats.length <= this.limit,
-        'Không đủ chỗ cho nhóm',
+        'refusals.noRoom',
       );
       requireRule(
         trip.seats.every(
@@ -284,7 +285,7 @@ export class Region implements Runtime {
                 a.hero.quests.includes('ferry'),
             ),
         ),
-        'Điểm lưu không hợp lệ',
+        'refusals.badCheckpoint',
       );
       // A staged party has no simulated avatar, input channel or frame until the database grants ownership.
       this.staged.set(trip.ticket, trip);
@@ -304,7 +305,7 @@ export class Region implements Runtime {
           !c.p.dead &&
           boarding(c.p, z.area, c.p.hero.quests.includes('ferry'), c.p.combat > z.t) === 'ready',
       ),
-      'Cả nhóm cần đủ ba đèn, ở cạnh thuyền và ngoài giao tranh',
+      'refusals.boatAll',
     );
     return party.map((member) => {
       member!.frozen = q.ticket;
@@ -315,7 +316,7 @@ export class Region implements Runtime {
   private lift(c: Actor): Positions[number] {
     const { zone: z } = this,
       { p } = c;
-    stopHunt(z, p, 'Đổi vùng');
+    stopHunt(z, p, 'tidings.haltRegion');
     p.walk = undefined;
     p.mounted = false;
     p.input = neutral();
@@ -329,17 +330,18 @@ export class Region implements Runtime {
   private depart(party: (Actor | undefined)[], named = false) {
     const { zone: z } = this;
     for (const c of party) {
-      requireRule(c && c.p.session && !c.frozen, 'Đang sang vùng khác');
+      requireRule(c && c.p.session && !c.frozen, 'refusals.crossing');
       const { p } = c,
-        who = named ? p.name + ' · ' : '';
-      requireRule(!p.dead && p.hp > 0, who + 'Hãy hồi sinh trước');
-      requireRule(!this.versus.playing(p.id), who + 'Đang giao đấu');
-      requireRule(!this.rooms.occupied(p.id), who + 'Rời hàng chờ trước');
-      requireRule(!this.dojo.active(p.id) && !c.parked, who + 'Đang tập với bộ mượn');
-      requireRule(!p.hero.journey?.wallet?.deal, who + 'Kết thúc trao đổi trước');
+        // Both of two who have agreed are told what holds one of them back, so it has to be said whom.
+        ask = (ok: boolean, why: PlainCode) => requireRule(ok, named ? joined(say('refusals.who', { who: p.name }), say(why)) : why);
+      ask(!p.dead && p.hp > 0, 'refusals.riseFirst');
+      ask(!this.versus.playing(p.id), 'refusals.fighting');
+      ask(!this.rooms.occupied(p.id), 'refusals.leaveQueue');
+      ask(!this.dojo.active(p.id) && !c.parked, 'refusals.borrowedSet');
+      ask(!p.hero.journey?.wallet?.deal, 'refusals.endDeal');
       // Whoever is still being chased has to shake it off on foot, like everybody else.
       const chased = [...z.mobs.values()].some((m) => m.target === p.id && m.hp > 0);
-      requireRule(p.combat <= z.t && !chased, who + 'Hãy thoát giao tranh trước');
+      ask(p.combat <= z.t && !chased, 'refusals.leaveFight');
     }
     return party.map((member) => {
       const c = member!,
@@ -369,7 +371,7 @@ export class Region implements Runtime {
       if (this.paused)
         for (const { p } of this.actors.values()) {
           p.input = neutral();
-          stopHunt(z, p, 'Tạm dừng');
+          stopHunt(z, p, 'tidings.haltPause');
           p.walk = undefined;
           p.slashUntil = p.castUntil = -1;
           p.lastInput = z.t - HZ;
@@ -406,14 +408,14 @@ export class Region implements Runtime {
       this.drills.stop(m.id);
       this.versus.remove(m.id);
       this.rooms.remove(m.id);
-      stopHunt(z, p, 'Rời thế giới');
+      stopHunt(z, p, 'tidings.haltLeft');
       z.remove(m.id);
       this.actors.delete(m.id);
     } else if (m.op === 'presence') {
       c.epoch = m.epoch;
       c.seq = 0;
       c.interest.clear();
-      stopHunt(z, p, 'Đổi phiên');
+      stopHunt(z, p, 'tidings.haltSession');
       this.drills.stop(m.id);
       p.session = m.connected;
       p.mounted = false;
@@ -440,21 +442,21 @@ export class Region implements Runtime {
       // The way may still wait behind a save. It was asked for by a party that is over.
       const after = (h: Instruction) => h.op === 'action' && h.id === m.id && h.request.arg.startsWith('walk:ally:');
       this.held = this.held.filter((h) => !after(h));
-      if (p.walk?.after) this.halt(p, 'Không còn cùng nhóm · Đã dừng dẫn đường');
+      if (p.walk?.after) this.halt(p, say('tidings.ledNoMore'));
     } else if (m.op === 'call') c.interest.call = m.call && { ...m.call, until: z.t + callFor * HZ };
     else if (!c.frozen && !this.stopped && !this.paused && p.session) {
       if (m.op === 'input') {
         const d = m.data;
         if (d.keys || Math.hypot(d.x, d.z) > 0.1) {
           p.walk = undefined;
-          stopHunt(z, p, 'Chơi tay');
+          stopHunt(z, p, 'tidings.haltHand');
         }
         p.input = { x: d.x, z: d.z, keys: p.input.keys | d.keys, ...(d.held && { held: d.held }) };
         p.lastInput = z.t;
         c.seq = m.seq;
       } else if (m.op === 'action' && m.request.epoch === c.epoch) {
         if (this.waiting) {
-          stopHunt(z, p, 'Đã dừng');
+          stopHunt(z, p, 'tidings.haltStopped');
           this.held.push(m);
           return;
         }
@@ -462,42 +464,45 @@ export class Region implements Runtime {
           this.action(c, m.request, m.party);
         } catch (e) {
           if (!(e instanceof RuleError)) throw e;
-          this.emit({ op: 'notice', id: p.id, message: e.message, refused: true });
+          this.emit({ op: 'notice', id: p.id, ...spoken(e.said), refused: true });
         }
       }
     }
+  }
+  private tell(id: string, said: Said) {
+    this.emit({ op: 'notice', id, ...spoken(said) });
   }
   private action(c: Actor, d: Action, party: string[] = [c.p.id]) {
     const { p } = c,
       z = this.zone,
       arg = d.arg;
-    const note = (message: string) => this.emit({ op: 'notice', id: p.id, message });
+    const note = (said: Saying) => this.tell(p.id, said);
     if (p.walk) {
       p.walk = undefined;
       p.input = neutral();
     }
-    stopHunt(z, p, 'Đã dừng');
+    stopHunt(z, p, 'tidings.haltStopped');
     if (arg === 'halt') return;
     if (!/^(walk|hall|vs):|^ride$/.test(arg)) p.truce = 0;
     if (arg === 'study:stop') return this.dojo.stop(p.id);
     if (arg === 'study:try') return this.dojo.take(p.id);
     if (arg.startsWith('study:do:')) return this.dojo.act(p.id, arg.slice(9));
-    requireRule(!this.dojo.active(p.id), 'Đang tập với bộ mượn');
+    requireRule(!this.dojo.active(p.id), 'refusals.borrowedSet');
     if (arg.startsWith('study:')) {
-      requireRule(!this.rooms.occupied(p.id), 'Rời hàng chờ trước');
+      requireRule(!this.rooms.occupied(p.id), 'refusals.leaveQueue');
       return this.dojo.start(p.id, arg.slice(6));
     }
     if (arg.startsWith('vs:')) {
-      requireRule(!this.rooms.occupied(p.id), 'Rời hàng chờ trước');
+      requireRule(!this.rooms.occupied(p.id), 'refusals.leaveQueue');
       return this.versus.action(p.id, arg, party);
     }
-    requireRule(!this.versus.playing(p.id), 'Đang giao đấu');
+    requireRule(!this.versus.playing(p.id), 'refusals.fighting');
     if (arg.startsWith('hall:')) {
       requireRule(
         /^hall:read(:|$)/.test(arg) ||
           arg.startsWith('hall:safe:') ||
           (!this.rooms.occupied(p.id) && !p.dead && p.hp > 0 && p.combat <= z.t),
-        'Trở về bến sau khi rời trận',
+        'refusals.returnAfterMatch',
       );
       // Trouble in a dungeon can be named on the spot. A block ends the shared team at once, while the fight that is on
       // goes on for everybody, and the two are not matched for the next stage.
@@ -512,14 +517,14 @@ export class Region implements Runtime {
       this.emit({ op: 'command', id: p.id, request: d, owner: c.owner, hall: { dock, near, close, about } });
       return;
     }
-    requireRule(!p.hero.journey?.wallet?.deal, 'Kết thúc trao đổi trước');
+    requireRule(!p.hero.journey?.wallet?.deal, 'refusals.endDeal');
     if (arg.startsWith('run:drop:')) {
-      requireRule(this.rooms.idle(p.id), 'Hãy đứng ở Bến Đèn, ngoài hàng chờ và giao tranh');
+      requireRule(this.rooms.idle(p.id), 'refusals.standAtDock');
       this.emit({ op: 'command', id: p.id, owner: c.owner, request: d });
       return;
     }
     if (arg.startsWith('run:') || c.parked) return this.rooms.action(p.id, arg, party);
-    requireRule(!this.rooms.occupied(p.id), 'Rời hàng chờ trước');
+    requireRule(!this.rooms.occupied(p.id), 'refusals.leaveQueue');
     if (arg.startsWith('trip:')) return beginHunt(z, p, arg);
     if (arg === 'ride') {
       requireRule(
@@ -531,59 +536,59 @@ export class Region implements Runtime {
           p.until <= z.t &&
           animals(p.hero)?.mount &&
           onRoad(p, z.area, z.winter),
-        'Đến đường lớn, ngoài giao tranh để lên thú',
+        'refusals.rideOnRoad',
       );
       p.mounted = !p.mounted;
       p.travelMark = '';
-      note(p.mounted ? 'Đã lên thú · Nhanh hơn 25% trên đường' : 'Đã xuống thú');
+      note(say(p.mounted ? 'tidings.mounted' : 'tidings.dismounted'));
       return;
     }
     if (!arg.startsWith('walk:')) p.mounted = false;
     if (arg === 'revive' || arg === 'stone') {
-      requireRule(z.respawn(p, arg === 'stone'), 'Chưa thể hồi sinh');
+      requireRule(z.respawn(p, arg === 'stone'), 'refusals.cannotRise');
       this.checkpoint();
       return;
     }
-    requireRule(!p.dead, 'Hãy hồi sinh trước');
+    requireRule(!p.dead, 'refusals.riseFirst');
     if (/^train(:|$)/.test(arg)) {
-      requireRule(z.area === 'shore' && c.near(places.dummy, 3), 'Đến gần hình nhân');
+      requireRule(z.area === 'shore' && c.near(places.dummy, 3), 'refusals.atDummy');
       this.drills.start(p, arg);
       return;
     }
-    requireRule(z.t >= p.combat, 'Hãy thoát giao tranh trước');
+    requireRule(z.t >= p.combat, 'refusals.leaveFight');
     const h = p.hero;
     if (arg.startsWith('ward:')) {
       const [, post, end] = arg.split(':');
-      requireRule(z.area !== 'lake' || !['ice', 'crossing'].includes(post), 'Chọn cọc xa cửa hẹp');
+      requireRule(z.area !== 'lake' || !['ice', 'crossing'].includes(post), 'refusals.postTooFar');
       p.artState.ward = placeWard(h, { area: z.area, x: p.x, z: p.z }, post, z.t, HZ, end);
-      note('Trấn Lộ · 30 giây');
+      note(say('tidings.wardSet'));
       return;
     }
     if (arg.startsWith('walk:')) {
-      requireRule(enabled(h, 'routes'), 'Chưa mở dẫn đường');
+      requireRule(enabled(h, 'routes'), 'refusals.noGuide');
       const ally = /^walk:ally:([\w-]{1,64})$/.exec(arg)?.[1];
       let walk;
       if (ally) {
-        requireRule(ally !== p.id && party.includes(ally), 'Chỉ đi tới người cùng nhóm');
+        requireRule(ally !== p.id && party.includes(ally), 'refusals.onlyParty');
         const friend = this.whereabouts(ally);
-        requireRule(friend, 'Đồng đội không ở vùng này');
+        requireRule(friend, 'refusals.mateElsewhere');
         walk = startFollow(p, arg.slice(5), friend, this.terrain(p), z.t);
       } else walk = startWalk(p, arg.slice(5), this.terrain(p), z.t);
-      requireRule(walk, 'Đường chưa thông · Hãy xem lại bản đồ');
+      requireRule(walk, 'refusals.roadClosed');
       p.walk = walk;
       p.lastInput = z.t;
       return;
     }
     if (arg.startsWith('path:')) {
-      requireRule(h.journey?.active, 'Chưa mở tu luyện');
+      requireRule(h.journey?.active, 'refusals.pathClosed');
       const site: Site = { ...this.terrain(p), x: p.x, z: p.z };
       if (z.areaPreview) site.areaPreview = true;
       this.emit({ op: 'command', id: p.id, owner: c.owner, request: d, site });
       return;
     }
     if (arg === 'salute') {
-      requireRule(canGreet(h.xp), h.journey?.active ? 'Thi lễ cần 12.000 tu vi' : 'Thi lễ mở ở cấp 8');
-      requireRule(z.t >= p.greetAt && z.t >= p.free && z.t >= p.endDash, 'Hãy đợi một nhịp');
+      requireRule(canGreet(h.xp), h.journey?.active ? 'refusals.feastRealm' : 'refusals.feastLevel');
+      requireRule(z.t >= p.greetAt && z.t >= p.free && z.t >= p.endDash, 'refusals.waitBeat');
       p.greetAt = z.t + 4 * HZ;
       p.anim = greetingClip;
       p.until = z.t + greetingTicks;
@@ -591,16 +596,16 @@ export class Region implements Runtime {
     }
     if (arg === 'bell-dock' || arg === 'bell-shrine') {
       const road = bellRoad(z.area, p, h.quests);
-      requireRule(road?.action === arg, 'Gióng chuông rồi đến gần Miếu cổ hoặc Bến tuyết');
+      requireRule(road?.action === arg, 'refusals.bellThenWalk');
       p.x = road.target.x;
       p.z = road.target.z;
       this.checkpoint();
-      note('Lối tắt · ' + road.target.label);
+      note(say('tidings.shortcut', { place: spot('lake', arg.slice(5)) }));
       return;
     }
     if (z.area === 'shore') {
       if (arg === 'bridge-home') {
-        requireRule(c.near(places.bridge) && h.quests.includes('bridge'), 'Chưa mở cầu trúc');
+        requireRule(c.near(places.bridge) && h.quests.includes('bridge'), 'refusals.bridgeUp');
         Object.assign(p, origin);
         p.hp = p.max;
         p.souls = 0;
@@ -608,30 +613,29 @@ export class Region implements Runtime {
         return;
       }
       if (arg === 'summon') {
-        requireRule(c.near(places.boss) && h.quests.includes('lake'), 'Cần kích chuông ở Miếu cổ');
-        requireRule(z.summon(p.id), 'Thạch Vệ đang thức hoặc chưa hồi');
+        requireRule(c.near(places.boss) && h.quests.includes('lake'), 'refusals.bellNear');
+        requireRule(z.summon(p.id), 'refusals.wardenBusy');
         this.checkpoint();
         return;
       }
     }
     const stone = c.near(places.shrine, 8);
-    const quest = (ok: boolean, msg: string) => {
-      requireRule(ok && !h.quests.includes(arg), 'Chưa đủ điều kiện');
-      return msg;
+    const quest = (ok: boolean, done: PlainCode) => {
+      requireRule(ok && !h.quests.includes(arg), 'refusals.notYet');
+      return say(done);
     };
-    let message: string | undefined;
-    if (z.area === 'lake')
-      message = quest(arg === 'lake' && c.near(lakePlaces.shrine), 'Đã mở lối tắt · Miếu cổ và Bến tuyết');
-    else if (arg === 'shrine') message = quest(stone, 'Đã lưu bia hồi sinh');
-    else if (arg === 'bridge') message = quest(c.near(places.bridge), 'Đã hạ cầu trúc');
+    let said: Saying | undefined;
+    if (z.area === 'lake') said = quest(arg === 'lake' && c.near(lakePlaces.shrine), 'tidings.wayOpened');
+    else if (arg === 'shrine') said = quest(stone, 'tidings.tabletKept');
+    else if (arg === 'bridge') said = quest(c.near(places.bridge), 'tidings.bridgeDown');
     else if (arg === 'bamboo')
-      message = quest(c.near(places.grove) && h.quests.includes('bridge'), 'Đèn thứ nhất · Phá Quỷ Môn');
+      said = quest(c.near(places.grove) && h.quests.includes('bridge'), 'tidings.firstLamp');
     else if (arg === 'ferry')
-      message = quest(c.near(places.ferry, 4) && h.quests.includes('gate'), 'Đủ ba đèn · Có thể sang Băng Hồ');
+      said = quest(c.near(places.ferry, 4) && h.quests.includes('gate'), 'tidings.threeLamps');
     else
       requireRule(
         c.near(places.forge, 12) || (stone && !h.rootKnown && ['focus', 'pursuit'].includes(arg)),
-        'Trở về lò rèn',
+        'refusals.atForgeSoon',
       );
     const atShrine =
       arg === 'lake'
@@ -640,17 +644,17 @@ export class Region implements Runtime {
             .map((a) => a.p.id)
         : undefined;
     const guide = arg === 'shrine' ? this.escort.guide(p.id) : undefined;
-    this.emit({ op: 'command', id: p.id, owner: c.owner, request: d, quest: message, atShrine, guide });
+    this.emit({ op: 'command', id: p.id, owner: c.owner, request: d, quest: said, atShrine, guide });
   }
   /** Where a party member stands, which is what the party page tells as well: the body left behind, never a room. */
   private whereabouts(id: string) {
     const c = this.actors.get(id);
     return c && !c.frozen && c.p.session ? (c.parked ?? c.p) : undefined;
   }
-  private halt(p: Fighter, message: string) {
+  private halt(p: Fighter, said: Saying) {
     p.walk = undefined;
     p.input = neutral();
-    this.emit({ op: 'notice', id: p.id, message });
+    this.tell(p.id, said);
   }
   private terrain(p: Fighter) {
     const z = this.zone;
@@ -662,21 +666,21 @@ export class Region implements Runtime {
     const danger = [...z.mobs.values()].some((m) => m.warn > z.t && m.kind !== 'dummy' && distance(m, p) < m.radius + 2);
     const reason =
       !p.session || p.dead || z.t - p.lastInput > HZ || !enabled(p.hero, 'routes')
-        ? 'Đã dừng dẫn đường'
+        ? say('tidings.ledStopped')
         : z.t < p.combat
-          ? 'Giao tranh · Đã dừng'
+          ? say('tidings.ledIntoFight')
           : danger
-            ? 'Coi chừng đòn đánh · Đã dừng'
+            ? say('tidings.ledIntoBlow')
             : p.walk.after
               ? this.accompany(p, p.walk)
               : steer(p, p.walk, this.terrain(p), z.t);
-    if (typeof reason === 'string') this.halt(p, reason);
+    if ('code' in reason) this.halt(p, reason);
     else p.input = { ...reason, keys: 0 };
   }
   private accompany(p: Fighter, walk: Walk) {
     const friend = this.whereabouts(walk.target.slice(5));
-    if (!friend) return 'Đồng đội không còn ở đây · Đã dừng';
-    return follow(p, walk, friend, this.terrain(p), this.zone.t) ?? 'Đã tới chỗ ' + friend.hero.name;
+    if (!friend) return say('tidings.mateGone');
+    return follow(p, walk, friend, this.terrain(p), this.zone.t) ?? say('tidings.mateReached', { who: friend.hero.name });
   }
   step() {
     if (this.paused || this.stopped || this.waiting) return;
@@ -709,18 +713,13 @@ export class Region implements Runtime {
     }
     this.dojo.step();
     this.drills.step();
-    if (deaths !== z.deaths) for (const p of z.people.values()) if (p.dead) stopHunt(z, p, 'Đã ngã xuống');
+    if (deaths !== z.deaths) for (const p of z.people.values()) if (p.dead) stopHunt(z, p, 'tidings.haltFell');
     if (phase === 'fight' && z.gate.phase === 'rest') {
       const won = z.t < previous.end;
       for (const [id, c] of this.actors) {
         const mark = previous.marks[id];
         if (c.frozen || !c.p.session || (!mark && !c.near(places.gate, 24)) || (won && gateRank(mark, z.t))) continue;
-        const message = !won
-          ? 'Hết giờ · Quỷ Môn chưa vỡ'
-          : mark?.beats.length
-            ? 'Quá 45 giây chưa góp công · Lần sau hãy đánh tới khi cổng vỡ'
-            : 'Chưa có công · Đánh cổng hoặc đỡ đòn quái giữ cửa';
-        this.emit({ op: 'notice', id, message });
+        this.tell(id, say(!won ? 'tidings.gateStands' : mark?.beats.length ? 'tidings.gateIdle' : 'tidings.gateNoShare'));
       }
     }
     if (

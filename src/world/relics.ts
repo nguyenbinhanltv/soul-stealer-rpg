@@ -2,6 +2,7 @@ import type { Hero, Preset } from './build';
 import { enabled, type Site } from './journey';
 import { HZ, type Frame } from './protocol';
 import { requireRule } from './rules';
+import { numbered, say, type Saying } from './say';
 import { expeditions, stageOf, type Dungeon } from './runs';
 import { distance, places } from './shore';
 
@@ -51,6 +52,8 @@ export const treasureOf = (lord: number) => relicIds.find((id) => relics[id].lor
 export const lords = 5;
 export const lordName = (lord: number) => [...expeditions.kiln.bosses, ...expeditions.palace.bosses][lord];
 export const soulName = (lord: number) => 'Hồn ' + lordName(lord);
+const soulSaid = (lord: number) => say('relics.soul', { lord: numbered('lord', lord) });
+const relicSaid = (id: Relic) => say(`relics.${id}`);
 /** Share of the health that the soul of one lord adds for good, in percent. */
 export const soulWorth = 1;
 
@@ -77,7 +80,7 @@ export const picks = (h: Hero) =>
   Math.max(0, deeds.filter((d) => deedDone(h, d)).length - (book(h)?.own.length ?? firstSet.length));
 
 /** Said once a deed is done, when there were `had` picks before it. */
-export const pickOpened = (h: Hero, had: number) => (picks(h) > had ? ' · Được chọn một áo hoặc ngọc' : '');
+export const pickOpened = (h: Hero, had: number) => (picks(h) > had ? say('receipts.pickOpened') : undefined);
 
 const beaten = (b: RelicBook, lord: number) => {
   if (b.won.includes(lord)) return false;
@@ -96,10 +99,10 @@ export function openRelics(h: Hero) {
   }
 }
 /** The first victory over a lord. Says what it left, and nothing the second time. */
-export function lordFell(h: Hero, lord: number) {
+export function lordFell(h: Hero, lord: number): Saying | undefined {
   const b = book(h);
-  if (!b || !beaten(b, lord)) return '';
-  return ' · Nhận ' + relics[treasureOf(lord)].name + ' và ' + soulName(lord);
+  if (!b || !beaten(b, lord)) return;
+  return say('receipts.relicsWon', { relic: relicSaid(treasureOf(lord)), soul: soulSaid(lord) });
 }
 export function forestKill(h: Hero, camp?: number) {
   const b = book(h);
@@ -123,40 +126,40 @@ export function wornRelics(h: Hero, set: Preset = h.presets[h.active]): { robe?:
 }
 /** Why none of this can be sold, sent, traded or melted. */
 export const boundReason = (h: Hero, id: string) =>
-  book(h) && (isRelic(id) || /^soul/.test(id)) ? 'Áo, ngọc và hồn thủ lĩnh không bán, gửi, trao đổi hay tháo lấy phôi được' : '';
+  book(h) && (isRelic(id) || /^soul/.test(id)) ? say('refusals.bound') : undefined;
 
 /** The change itself, without asking where somebody stands, so that a page can show it first. */
-export function applyRelic(h: Hero, command: string) {
+export function applyRelic(h: Hero, command: string): Saying {
   const b = book(h),
     [op, id] = command.split(':');
-  requireRule(b, 'Chưa mở áo và ngọc');
+  requireRule(b, 'refusals.relicsClosed');
   if (op === 'soul') {
     const lord = Number(id);
-    requireRule(/^[0-4]$/.test(id) && b.won.includes(lord), 'Chưa có hồn này');
-    requireRule(!b.taken.includes(lord), 'Đã hấp thụ hồn này');
+    requireRule(/^[0-4]$/.test(id) && b.won.includes(lord), 'refusals.noSoul');
+    requireRule(!b.taken.includes(lord), 'refusals.soulTaken');
     b.taken.push(lord);
     b.taken.sort();
-    return 'Đã hấp thụ ' + soulName(lord) + ' · +' + soulWorth + '% HP tối đa';
+    return say('receipts.soulTaken', { soul: soulSaid(lord), n: soulWorth });
   }
   const set = h.presets[h.active];
   if (op === 'off') {
-    requireRule((id === 'robe' || id === 'jade') && set[id], 'Chỗ này đang trống');
+    requireRule((id === 'robe' || id === 'jade') && set[id], 'refusals.placeEmpty');
     delete set[id];
-    return id === 'robe' ? 'Đã cởi áo' : 'Đã tháo ngọc';
+    return say(id === 'robe' ? 'receipts.robeOff' : 'receipts.jadeOff');
   }
-  requireRule(id && isRelic(id), 'Không có món này');
-  const { place, name } = relics[id];
+  requireRule(id && isRelic(id), 'refusals.noRelic');
+  const { place } = relics[id];
   if (op === 'take') {
-    requireRule(firstSet.includes(id) && !b.own.includes(id), 'Không chọn được món này');
-    requireRule(picks(h) > 0, 'Chưa có lượt chọn');
+    requireRule(firstSet.includes(id) && !b.own.includes(id), 'refusals.notToChoose');
+    requireRule(picks(h) > 0, 'refusals.noChoice');
     b.own.push(id);
-  } else requireRule(op === 'wear' && owned(h).includes(id), 'Chưa có món này');
+  } else requireRule(op === 'wear' && owned(h).includes(id), 'refusals.relicMissing');
   Object.assign(set, { [place]: id });
-  return (op === 'take' ? 'Đã nhận và mặc ' : 'Đang dùng ') + name;
+  return say(op === 'take' ? 'receipts.relicTaken' : 'receipts.relicWorn', { relic: relicSaid(id) });
 }
 /** Souls are taken in anywhere out of a fight, which the region has asked already. Gear changes at the forge. */
 export function relicCommand(h: Hero, site: Site, command: string) {
-  requireRule(command.startsWith('soul:') || (site.area === 'shore' && distance(site, places.forge) <= 12), 'Trở về lò rèn');
+  requireRule(command.startsWith('soul:') || (site.area === 'shore' && distance(site, places.forge) <= 12), 'refusals.atForgeSoon');
   return applyRelic(h, command);
 }
 

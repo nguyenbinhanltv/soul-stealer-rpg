@@ -4,6 +4,7 @@ import { distance, marks } from '../world/shore';
 import { Button } from './parts/Button';
 import { Choice } from './parts/Choice';
 import { pressing } from './pending';
+import { useWords } from './words';
 import type { AdventureProps } from './WorldAdventure';
 
 /** What each grade adds. A mount only changes how it looks and waits, and a pet notices a little more. */
@@ -15,7 +16,8 @@ const gains: Record<Mount | Pet, string[]> = {
 };
 
 export function WorldStable({ hero: h, self, frame, track, send, open, sending }: AdventureProps) {
-  const [tab, set] = useState('Thú cưỡi');
+  const [tab, set] = useState('Thú cưỡi'),
+    words = useWords(h);
   const b = animals(h)!;
   const riding = tab === 'Thú cưỡi';
   const own = pressing(send, sending, 'path:pet:');
@@ -73,7 +75,7 @@ export function WorldStable({ hero: h, self, frame, track, send, open, sending }
                 </p>
               </>
             ) : (
-              <p className={tame(h, k) ? undefined : 'world-unmet'}>{hint[k]}</p>
+              <p className={tame(h, k) ? undefined : 'world-unmet'}>{words(hint(k))}</p>
             )}
             <div className="world-row">
               {!active &&

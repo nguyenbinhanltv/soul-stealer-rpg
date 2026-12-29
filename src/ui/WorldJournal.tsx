@@ -11,16 +11,18 @@ import { progressHint } from '../world/route';
 import { useT } from '../i18n/useT';
 import { AccountCodes } from './AccountCodes';
 import { moment, settling } from './accountText';
-import type { CodeSet, Held } from '../net/account';
+import { answered, type CodeSet, type Held } from '../net/account';
 import { Button } from './parts/Button';
 import { Choice } from './parts/Choice';
 import { Confirm, useAsk } from './parts/Confirm';
 import { Mark } from './parts/Mark';
+import type { Saying } from '../world/say';
+import { kept, useWords } from './words';
 
 const unread = 'Chưa tải được nhật ký.';
 /** So many finished things are named after a trip. */
 const named = 6;
-type Entry = { revision: number; at: string; message: string; xp: number; ash: number };
+type Entry = { revision: number; at: string; message: string; said?: Saying[] | null; xp: number; ash: number };
 type Journal = {
   expires: string | null;
   rows: Entry[];
@@ -61,7 +63,8 @@ export function WorldJournal({
   shortPlan?: boolean;
 }) {
   const t = useT('world');
-  const v = voiceOf(hero),
+  const words = useWords(hero),
+    v = voiceOf(hero),
     rank = profile(hero),
     start = first && profile(first.hero)?.title;
   const progress = useMemo(() => shortPlan ? visitHunt(first, hero) : undefined, [shortPlan, first, hero]);
@@ -136,7 +139,7 @@ export function WorldJournal({
       // Kept, or replaced from another device. Either way nobody needs to see them again.
       if (value === 'saved' && (r.ok || r.status === 409)) showCodes();
       if (!r.ok) {
-        warn(data.error || 'Không lưu được thay đổi.');
+        warn(answered(t, data.error, data.said) || 'Không lưu được thay đổi.');
         return;
       }
       if (data.url) {
@@ -224,13 +227,13 @@ export function WorldJournal({
   );
   const farewell = (
     <>
-      <h3 className="display">{v('Xóa kiếm sĩ')}</h3>
+      <h3 className="display">Xóa nhân vật</h3>
       {held?.until ? (
         <p>{t('account.eraseLater', { until: moment(t, held.until) })}</p>
       ) : confirm === 'erase' ? (
         <Confirm
           label={journal?.devices ? 'Đăng nhập để xóa' : 'Xóa ' + hero.name}
-          cancel={v('Giữ kiếm sĩ')}
+          cancel="Giữ nhân vật"
           busy={busy}
           onConfirm={() => void action('erase')}
           onCancel={() => ask('')}
@@ -243,7 +246,7 @@ export function WorldJournal({
         </Confirm>
       ) : (
         <Button disabled={busy} onClick={() => ask('erase')}>
-          {v('Xóa kiếm sĩ')}
+          Xóa nhân vật
         </Button>
       )}
     </>
@@ -333,7 +336,7 @@ export function WorldJournal({
                 {entries.map((entry) => (
                   <li key={entry.revision}>
                     <time dateTime={entry.at}>{clock.format(new Date(entry.at))}</time>
-                    <span>{v(entry.message)}</span>
+                    <span>{words(kept(entry.message, entry.said))}</span>
                     <span>
                       {xpText(entry.xp)} {rank ? 'tu vi' : 'XP'} · {xpText(entry.ash)} tro
                     </span>
@@ -385,7 +388,7 @@ export function WorldJournal({
           </>
         ) : (
           <>
-            <h3 className="display">{v('Giữ lại kiếm sĩ')}</h3>
+            <h3 className="display">Giữ lại nhân vật</h3>
             {journal.provider && (
               <div className="world-recipe">
                 <p>
@@ -398,7 +401,7 @@ export function WorldJournal({
                     onConfirm={() => void action('link')}
                     onCancel={() => ask('')}
                   >
-                    <p>{v('Giữ nguyên kiếm sĩ và kho.')} Khi liên kết xong, mã khôi phục khách sẽ hết hiệu lực.</p>
+                    <p>Giữ nguyên nhân vật và kho. Khi liên kết xong, mã khôi phục khách sẽ hết hiệu lực.</p>
                   </Confirm>
                 ) : (
                   <Button onClick={() => ask('link')}>Liên kết tài khoản</Button>
@@ -406,11 +409,11 @@ export function WorldJournal({
               </div>
             )}
             <p>
-              Lưu mã ở nơi riêng tư để chơi trên thiết bị khác hoặc {v('lấy lại kiếm sĩ')} khi mất cookie. Ai có mã đều có thể
+              Lưu mã ở nơi riêng tư để chơi trên thiết bị khác hoặc lấy lại nhân vật khi mất cookie. Ai có mã đều có thể
               tiếp quản nhân vật.
             </p>
             <p>
-              Trình duyệt này tự nhớ {v('kiếm sĩ')} khách, kể cả khi bạn nghỉ tới 180 ngày. Nghỉ lâu hơn hoặc đổi trình duyệt
+              Trình duyệt này tự nhớ nhân vật khách, kể cả khi bạn nghỉ tới 180 ngày. Nghỉ lâu hơn hoặc đổi trình duyệt
               thì cần mã còn hạn{journal.provider ? ' hoặc tài khoản đã liên kết' : ''}.
             </p>
             {journal.expires && (
@@ -445,7 +448,7 @@ export function WorldJournal({
                     ? 'Tạo mã mới sẽ làm mã cũ hết hiệu lực.'
                     : confirm === 'cancel'
                       ? 'Sau khi hủy, bạn chỉ còn phiên hiện tại để vào lại.'
-                      : v('Bạn sẽ cần mã khôi phục để vào lại kiếm sĩ này.')}
+                      : 'Bạn sẽ cần mã khôi phục để vào lại nhân vật này.'}
                 </p>
               </Confirm>
             ) : (

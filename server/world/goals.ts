@@ -3,6 +3,7 @@ import type { Hero } from '../../src/world/build';
 import { fresh, huntPrompt, numbers, refusal, type Grade } from '../../src/world/hunts';
 import { allowed, isNext, readyPrompt, ticketFor, ticketHours, type Dungeon, type LobbyView, type Ticket } from '../../src/world/runs';
 import { requireRule } from '../../src/world/rules';
+import type { Saying } from '../../src/world/say';
 import type { Settlement } from '../../src/world/zone';
 import { Encounter } from './encounter';
 import { HuntRoom } from './huntRoom';
@@ -15,11 +16,11 @@ export type Goal = {
   /** Strangers who look for company meet when theirs is the same. */
   key: string;
   shown: Shown<LobbyView>;
-  prompt: string;
+  prompt: Saying;
   /** Wishes and signals are told only where the guardians ask for them. */
   duties: boolean;
   /** Why the door is closed for somebody, or nothing. */
-  refusal(h: Hero): string;
+  refusal(h: Hero): Saying | undefined;
   /** Whether this is a way of somebody's own, and not only help for a companion. */
   owns(h: Hero, now: number): boolean;
   open(party: Guest[], t: number, areaPreview: boolean, now: number): { room: Room; entry: Partial<Settlement> };
@@ -35,7 +36,7 @@ export const dungeon = (kind: Dungeon, step: number, hard: boolean): Goal => ({
   open(party, t, areaPreview, now) {
     const owners = party.filter((p) => isNext(p.hero, { kind, step, hard }, now)),
       held = (p: Guest) => ticketFor(p.hero, kind, now);
-    requireRule(owners.length, 'Người giữ điểm lưu đã rời');
+    requireRule(owners.length, 'refusals.holderLeft');
     const saved = held(owners[0]);
     // A win is recorded once for each ticket and stage. Somebody who has already won here on this ticket and comes back
     // to help would get nothing and stay at this door, so only a party that shares one ticket goes on with it.

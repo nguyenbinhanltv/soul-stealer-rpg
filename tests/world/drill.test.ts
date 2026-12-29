@@ -15,6 +15,7 @@ import { Region, type RegionEvent } from '../../server/world/region';
 import { drillTime, pureRow } from '../../server/world/drill';
 import { initial } from '../../server/world/store';
 import { isolated } from './isolated';
+import { spoken } from './spoken';
 
 afterEach(() => wishFor());
 
@@ -204,7 +205,7 @@ it('gives the mark of the +9 piece for a row of blows without a hit, and counts 
   expect(won).toMatchObject({ id: 'a', kind: 'pure' });
 
   const old = structuredClone(hero);
-  expect(applyField(hero, won)).toContain('Nhật kiếm, Bùa lửa nhận huy hiệu Kiếm vô trần');
+  expect(spoken(applyField(hero, won))).toContain('Nhật kiếm, Bùa lửa nhận huy hiệu Kiếm vô trần');
   expect(hero.journey!.bench).toEqual({ ...old.journey!.bench, pure: ['sun', 'coal'] });
   expect(resolveHero(hero)).toEqual(resolveHero(old));
   expect(wantsField(hero, won)).toBe(false);

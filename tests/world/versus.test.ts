@@ -21,6 +21,7 @@ import { Versus } from '../../server/world/versus';
 import { Interest } from '../../server/world/interest';
 import { Spar } from '../../server/world/spar';
 import { isolated } from './isolated';
+import { textOf } from '../../src/world/say';
 /** Without callings every specialty is open to every fighter. */
 const shared = features.filter((f) => f !== 'classes');
 const ids = ['a', 'b', 'c', 'd'];
@@ -361,7 +362,7 @@ it('gives a conceded war to the side that stayed, and the medal to everyone but 
   expect(r.result).toMatchObject({ winner: 0, forfeited: 'c', score: [40, 10] });
   const medals = ids.map((id) => {
     const h = hero(id);
-    const text = battleReceipt(h, id, r.result!, 1000);
+    const text = textOf(battleReceipt(h, id, r.result!, 1000));
     return [h.journey!.record!.medals, h.journey!.record!.count, text.split(' · ')[1]];
   });
   expect(medals).toEqual([
@@ -501,7 +502,7 @@ const war = (subs: Banner['subs'] | null = ['e', 'f'], ready = ids) => {
     }),
   );
   const said: string[] = [];
-  const vs = new Versus(z, seats, (id, note) => said.push(id + ': ' + note));
+  const vs = new Versus(z, seats, (id, note) => said.push(id + ': ' + textOf(note)));
   const act = (id: string, cmd: string) => vs.action(id, 'vs:' + cmd, []);
   const tick = (n = 1) => {
     while (n--) {
@@ -621,7 +622,7 @@ it('goes on when somebody is gone and lets the substitute take the place in the 
   m.score = [9, 2];
   const receipts = [...ids, 'e'].map((id) => {
     const h = hero(id),
-      text = battleReceipt(h, id, m, 1000),
+      text = textOf(battleReceipt(h, id, m, 1000)),
       { medals, count, last } = h.journey!.record!;
     const met = [last[0].opponent, ...(last[0].others ?? [])];
     return [text.split(' · ')[1], medals, count, met.map((p) => p.id).join('')];

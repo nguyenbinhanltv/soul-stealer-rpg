@@ -97,15 +97,15 @@ export const overSessions = async (db: Client, sessions: string[]) =>
 const fresh = (code: string) => `${code}.created>now()-interval '1 hour'`;
 const works = (code: string) => `(${code}.kept OR ${fresh(code)})`;
 /** Said instead of doing any of that. */
-export const settling = 'Tài khoản vừa được lấy lại nên việc này khóa trong ba ngày.';
-const changed = 'Tài khoản vừa thay đổi. Hãy đăng nhập lại.';
+export const settling = 'gate.settling';
+const changed = 'gate.changedSignIn';
 /** Milliseconds, as the page counts them. */
 function ms(at: string) {
   return `floor(extract(epoch from ${at})*1000)::float8`;
 }
 export type Identity = { issuer: string; subject: string };
 /** Told to whoever wants to take a lost account over to one that has a fighter already. */
-export const taken = 'Tài khoản này đã có nhân vật. Hãy chọn tài khoản khác.';
+export const taken = 'gate.taken';
 export const same = (a: Identity, b: Identity) => a.issuer === b.issuer && a.subject === b.subject;
 /** `session` is the digest that the tables know the session by. */
 export type Device = { device?: string; expires?: number; session?: string };
@@ -282,8 +282,8 @@ async function bind(db: Client, who: Identity, id: string) {
 /** The one fighter of an account that is signed in without one. */
 export async function enlist(db: Client, token: string, create: Newborn) {
   const me = await holder(db, token);
-  requireRule(me, 'Phiên đã hết hạn. Hãy tải lại trang.');
-  requireRule(!me.fighter, 'Tài khoản đã có nhân vật.');
+  requireRule(me, 'gate.sessionOver');
+  requireRule(!me.fighter, 'gate.hasFighter');
   const id = await born(db, create);
   await bind(db, me, id);
   await note(db, { id: me.id, fighter: id }, me.device, 'create');
@@ -322,7 +322,7 @@ export async function keepCodes(db: Client, me: Holder, set: string) {
     `UPDATE world_account_code c SET kept=true WHERE account=$1 AND batch=$2 AND ${works('c')}`,
     [me.id, set],
   );
-  requireRule(rowCount, 'Bộ mã này đã hết hạn hoặc vừa bị thay. Hãy tạo bộ mới.');
+  requireRule(rowCount, 'gate.codesOld');
   const old = await db.query('DELETE FROM world_account_code WHERE account=$1 AND batch<>$2', [me.id, set]);
   if (old.rowCount) await note(db, me, me.device, 'renew');
 }
@@ -421,7 +421,7 @@ export async function recoverAccount(db: Client, req: { who: Identity; code: str
     who.subject,
   ]);
   // That account would have to go, and somebody else may still want it back.
-  requireRule(!settled.rowCount, 'Tài khoản này vừa lấy lại một tài khoản khác. Hãy chọn tài khoản khác.');
+  requireRule(!settled.rowCount, 'gate.recoveredOther');
   const {
     rows: [spent],
   } = await db.query<Moving & { batch: string; former?: Identity }>(
@@ -531,7 +531,7 @@ export const unsettled = async (db: Client, fighter: string) =>
  * the Tower, and then it waits as long as a fighter does. Answers when it will go. */
 export async function closeAccount(db: Client, token: string) {
   const me = await holder(db, token);
-  requireRule(me && !me.fighter, 'Tài khoản vừa thay đổi. Hãy tải lại trang.');
+  requireRule(me && !me.fighter, 'gate.changedReload');
   requireRule(!me.until, settling);
   const at = await askClose(db, me);
   if (!at) await db.query('DELETE FROM world_account WHERE id=$1', [me.id]);
@@ -558,11 +558,11 @@ export async function finishLogin(db: Client, req: Login) {
  WHERE session_key=$1 AND session_until>now() AND NOT EXISTS(SELECT 1 FROM world_identity i WHERE i.owner=world_character.id) FOR UPDATE`,
     [digest(current)],
   );
-  requireRule(!current || guest, 'Phiên khách đã đổi. Đăng nhập lại.');
-  if (guest && owner) requireRule(guest.recoverable, 'Tạo mã khôi phục cho khách trước khi đổi kiếm sĩ.');
+  requireRule(!current || guest, 'gate.guestChanged');
+  if (guest && owner) requireRule(guest.recoverable, 'gate.guestNeedsCode');
   let id = owner?.id ?? guest?.id;
   if (!id) {
-    requireRule(create, 'Chưa có kiếm sĩ');
+    requireRule(create, 'gate.noFighter');
     id = await born(db, create);
   }
   if (!owner) await bind(db, who, id);

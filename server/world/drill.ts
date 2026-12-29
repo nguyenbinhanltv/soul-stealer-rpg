@@ -1,4 +1,5 @@
-import { engravings, tried, untested, type Line, type Slot } from '../../src/world/workshop';
+import { tried, untested, type Line, type Slot } from '../../src/world/workshop';
+import { say, type Said } from '../../src/world/say';
 import { wantsField, type FieldEvent } from '../../src/world/journey';
 import { requireRule } from '../../src/world/rules';
 import { HZ } from '../../src/world/protocol';
@@ -20,7 +21,7 @@ export class Drills {
   private at = new Map<string, Drill>();
   constructor(
     private zone: Zone,
-    private notify: (id: string, text: string) => void,
+    private notify: (id: string, said: Said) => void,
   ) {
     zone.drill = (p, answered) => this.blow(p, answered);
   }
@@ -28,15 +29,15 @@ export class Drills {
   start(p: Fighter, arg: string) {
     const t = this.zone.t,
       line = /^train:(weapon|charm):(wide|light)$/.exec(arg);
-    requireRule(arg === 'train' || arg === 'train:pure' || line, 'Bài tập không hợp lệ');
-    requireRule(arg === 'train' || (p.combat <= t && p.immune <= t), 'Hãy đợi một nhịp');
+    requireRule(arg === 'train' || arg === 'train:pure' || line, 'refusals.badDrill');
+    requireRule(arg === 'train' || (p.combat <= t && p.immune <= t), 'refusals.waitBeat');
     this.stop(p.id);
     let drill: Drill | undefined;
     if (line) {
       drill = { p, set: p.hero.active, line: { slot: line[1] as Slot, tone: line[2] as Line }, row: 0 };
-      requireRule(this.wear(drill), 'Đeo món từ +3 còn nét trống rồi thử');
+      requireRule(this.wear(drill), 'refusals.trySlot');
     } else if (arg === 'train:pure') {
-      requireRule(untested(p.hero).length, 'Đeo món +9 chưa qua bài này');
+      requireRule(untested(p.hero).length, 'refusals.pureNeeds');
       drill = { p, set: p.hero.active, row: 0 };
     }
     if (drill) this.at.set(p.id, drill);
@@ -45,10 +46,10 @@ export class Drills {
     this.notify(
       p.id,
       line
-        ? 'Đang thử ' + nameOf(line[2] as Line) + ' · 30 giây · Chưa khắc, không tốn gì'
+        ? say('lessons.trying', { engraving: say(line[2] === 'wide' ? 'lessons.wide' : 'lessons.light') })
         : drill
-          ? 'Đáp ' + pureRow + ' đòn liền trong 30 giây · Đỡ hay né đều được'
-          : 'Tập 30 giây · chém khi vòng đỏ khép lại',
+          ? say('lessons.pureStarts', { n: pureRow })
+          : say('lessons.drillStarts'),
     );
   }
   private wear({ p, line }: Drill) {
@@ -65,7 +66,7 @@ export class Drills {
     if (!d?.line || d.p !== p) return;
     if (p.hero.active !== d.set || !this.wear(d)) this.stop(p.id);
   }
-  stop(id: string, why = '') {
+  stop(id: string, why?: Said) {
     const d = this.at.get(id);
     if (!this.at.delete(id)) return;
     if (d!.line) equip(d!.p, d!.p.hero);
@@ -75,11 +76,11 @@ export class Drills {
     const d = this.at.get(p.id);
     if (!d || d.line || d.p !== p) return;
     if (!answered) {
-      if (d.row) this.notify(p.id, 'Trúng đòn · Đếm lại từ đầu');
+      if (d.row) this.notify(p.id, say('lessons.pureBroken'));
       d.row = 0;
       return;
     }
-    if (++d.row < pureRow) return this.notify(p.id, 'Không trúng đòn · ' + d.row + '/' + pureRow);
+    if (++d.row < pureRow) return this.notify(p.id, say('lessons.pureRow', { n: d.row, all: pureRow }));
     this.at.delete(p.id);
     const z = this.zone;
     const e: FieldEvent = { id: p.id, kind: 'pure', source: z.epoch + '/' + z.area + '/pure/' + z.t };
@@ -91,8 +92,7 @@ export class Drills {
       const here = z.people.get(id) === p && p.session && !p.dead && !p.trip;
       const near = distance(p, places.dummy) <= reach;
       if (here && near && p.train > z.t && p.combat <= z.t && p.hero.active === set) continue;
-      this.stop(id, !here ? '' : line ? 'Hết lượt thử · Kiếm và bùa trở lại như cũ' : 'Hết giờ · Có thể thử lại');
+      this.stop(id, here ? say(line ? 'lessons.tryOver' : 'lessons.drillOver') : undefined);
     }
   }
 }
-const nameOf = (tone: Line) => engravings[tone].split(' · ')[0];

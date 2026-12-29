@@ -8,6 +8,7 @@ import { HZ, key } from '../../src/world/protocol';
 import { camps, distance, move, offset, origin, places } from '../../src/world/shore';
 import { Zone } from '../../src/world/zone';
 import { isolated } from './isolated';
+import { spoken } from './spoken';
 
 function openGate(on = true, id = 'caller') {
   const z = new Zone('shore','gate',on);
@@ -25,7 +26,7 @@ it('measures each walk with terrain collision at 60 Hz, allowing a few seconds t
       for (let tick=0;tick<60*HZ;tick++) {
         if (distance(a,places.gate) <= 22) return tick/HZ;
         const heading = steer(a,walk,z,tick);
-        if (typeof heading === 'string') throw Error(heading);
+        if ('code' in heading) throw Error(heading.code);
         move(a,heading.x,heading.z,PLAYER.speed/HZ,'shore',false);
       }
       return Infinity;
@@ -58,7 +59,7 @@ it('pays only current full contributors on a failed preview gate and stores a pr
   const h = freshHero('Mai');
   h.quests.push('bamboo');
   const before = structuredClone(h);
-  expect(grant(h,event.grants.caller,()=>0)).toContain('Giữ cổng');
+  expect(spoken(grant(h,event.grants.caller,()=>0))).toContain('Giữ cổng');
   expect(h).toEqual({...before,xp:20,ash:4});
   expect(z.gateInfo('caller')).toMatchObject({phase:'rest',result:'lost', share:'effort'});
   expect(z.gateInfo('late').share).toBe('missed');

@@ -2,11 +2,12 @@ import type { Peer } from './community';
 import type { Family, Hero } from './build';
 import type { Rune } from './runs';
 import type { Point } from './shore';
-import { roads, tier, walked } from './arts';
+import { needsRealm, roads, tier, walked } from './arts';
 import { requireRule } from './rules';
+import { numbered, say, thing, type Said, type Saying } from './say';
 
 export const forms = ['Đón kiếm', 'Qua bóng', 'Ba nhịp', 'Tam thức'];
-export const tasks = ['Đỡ chuẩn khi vòng đỏ khép', 'Lướt đúng nhịp rồi phóng kiếm', 'Đỡ chuẩn rồi tự chém đủ ba nhát'];
+export const tasks = ['Đỡ chuẩn khi vòng đỏ khép', 'Lướt đúng nhịp rồi phóng kiếm', 'Đỡ chuẩn rồi tự tay chém đủ ba nhát'];
 export const cues = [
   ['Chờ tới khi vành sáng vừa chạm viền ngoài mới chạm Chém.', 'Đừng giữ Chém, chỉ bấm một lần sát nhịp cuối.'],
   [
@@ -14,11 +15,10 @@ export const cues = [
     'Hãy lướt dọc mép đòn sắp nện. Phóng kiếm khi thấy Tĩnh Thủy.',
   ],
   [
-    'Đỡ chuẩn rồi tự chém đều tay ba lần. Nhát cuối phải chạm hình nhân.',
+    'Đỡ chuẩn rồi tự tay chém đều ba lần. Nhát cuối phải chạm hình nhân.',
     'Sau khi đỡ, đứng sát hình nhân. Bấm nhát tiếp ngay trước khi nhát trước dứt.',
   ],
 ];
-export const loan = 'Nguyệt Đao · Phá Sơn +0';
 /** How somebody solved a form, counted by the server in ticks. Never a recording of keys.
  * Guard and dash: before the blow lands. Far: tenths of a metre from the dummy when the dash starts.
  * Side: eighths of a turn from the dummy. Cast: after the dodge. Cuts: the pause before each of the three. */
@@ -62,18 +62,21 @@ export type School = {
 /** '201' for the last form first. Undefined unless each of the three is there once. */
 export const orderOf = (key: string) =>
   /^[0-2]{3}$/.test(key) && new Set(key).size === 3 ? [...key].map(Number) : undefined;
-export const named = (l: Pick<Lesson, 'form' | 'order'>) =>
-  l.order ? 'Bài tự ghép · ' + l.order.map((i) => forms[i]).join(', ') : forms[l.form];
+export const formSaid = (l: Pick<Lesson, 'form' | 'order'>): Saying => {
+  if (!l.order) return numbered('form', l.form);
+  const [first, second, third] = l.order.map((i) => numbered('form', i));
+  return say('things.ownForms', { first, second, third });
+};
 export const newSchool = (): School => ({ best: [null, null, null, null], replies: [], inscriptions: [] });
 export const school = (h: Hero) =>
   h.journey?.active && h.journey.features.includes('teaching') ? h.journey.school : undefined;
 export const canTeach = (h: Hero, k: number, order?: string) =>
   tier(h) >= (k === 3 ? 10 : 9) && !!(order ? school(h)?.own?.[order] : school(h)?.best[k]);
 /** Why the three forms cannot be joined in an own order yet. Without the arts there is no road to walk first. */
-export function unjoined(h: Hero) {
+export function unjoined(h: Hero): Saying | undefined {
   const b = h.journey?.features.includes('arts') ? h.journey.arts : undefined;
-  if (tier(h) < 10) return 'Cần Quy Chân';
-  if (b && !roads.every((_, i) => walked(b, i))) return 'Đi lại đường trúc trong ba hoàn cảnh trước';
+  if (tier(h) < 10) return needsRealm(10);
+  if (b && !roads.every((_, i) => walked(b, i))) return say('refusals.roadsFirst');
 }
 /** A scene of the arts, played in the place of a form. */
 export type Staging = {
@@ -86,6 +89,8 @@ export type Staging = {
   marks: Rune[];
   /** What can be done here beside fighting, as commands and their names. */
   acts: [string, string][];
+  /** The same words for a page that knows the codes. */
+  said?: { title: Saying[]; hint: Saying[]; marks: Saying[]; acts: Saying[] };
   /** The actor who carries the lantern, or the ferryman. */
   bearer?: string;
   /** A narrow way to stay on, `half` metres to both sides. */
@@ -108,15 +113,15 @@ export type Training = {
 export type Mastery = { id: string; lesson: Lesson; attempt: string; ticks: number; beat?: Beat };
 export function lessonFor(h: Hero, choice: string): Lesson {
   const s = school(h);
-  requireRule(s, 'Tạm dừng truyền dạy');
+  requireRule(s, 'refusals.teachingClosed');
   if (choice === 'letter') {
     const l = s.received;
-    requireRule(l && validLesson(h, l.lesson), 'Chưa nhận bài hoặc đã thu hồi');
+    requireRule(l && validLesson(h, l.lesson), 'refusals.noLetter');
     return l.lesson;
   }
   if (choice === 'reply') {
     const l = s.sent;
-    requireRule(l?.shared && l.beat, 'Chưa có lời đáp để xem');
+    requireRule(l?.shared && l.beat, 'refusals.noAnswer');
     return { ...l.lesson, beat: l.beat };
   }
   const [kind, key] = choice.split(':'),
@@ -125,11 +130,11 @@ export function lessonFor(h: Hero, choice: string): Lesson {
     const why = unjoined(h),
       own = s.own?.[key],
       beat = kind === 'own' ? own?.beat : own?.answer?.beat;
-    requireRule(!why, why ?? '');
-    requireRule(beat || kind === 'own', 'Chưa có lời đáp để xem');
+    requireRule(!why, why);
+    requireRule(beat || kind === 'own', 'refusals.noAnswer');
     return { v: 1, form: 3, tip: 0, loan: 'base', key: 'own', order, ...(beat && { beat }) };
   }
-  requireRule(/^[0-3]$/.test(choice), 'Chọn bài luyện');
+  requireRule(/^[0-3]$/.test(choice), 'refusals.chooseLesson');
   return { v: 1, form: +choice, tip: 0, loan: 'base', key: 'npc' };
 }
 /** Whose timing the lesson of `lessonFor` carries. */
@@ -159,13 +164,13 @@ export function validLesson(h: Hero, l: Lesson) {
       (out?.shared && out.lesson.key === l.key && out.lesson.form === l.form))
   );
 }
-export function solveLesson(h: Hero, m: Mastery) {
+export function solveLesson(h: Hero, m: Mastery): Said {
   const s = school(h),
     l = m.lesson,
     i = l.form;
-  requireRule(s && validLesson(h, l) && m.ticks > 0, 'Bài đã thu hồi');
+  requireRule(s && validLesson(h, l) && m.ticks > 0, 'refusals.lessonRecalled');
   const beat = validBeat(i, m.beat) ? m.beat : undefined,
-    time = ' · ' + (m.ticks / 60).toFixed(1) + ' giây';
+    seconds = (m.ticks / 60).toFixed(1);
   if (l.key === 'own') {
     // The forms of thầy Giang keep their own record. A timing from another order would not fit them.
     const own = (s.own ??= {}),
@@ -176,7 +181,7 @@ export function solveLesson(h: Hero, m: Mastery) {
       if (beat && (!known.beat || m.ticks < known.ticks)) known.beat = beat;
       known.ticks = Math.min(known.ticks, m.ticks);
     }
-    return 'Bài tự ghép' + time + (known ? '' : ' · Đã khắc vào sổ');
+    return say(known ? 'receipts.formSolved' : 'receipts.formCarved', { form: thing('ownForm'), seconds });
   }
   const old = s.best[i];
   if (!l.order) {
@@ -190,5 +195,6 @@ export function solveLesson(h: Hero, m: Mastery) {
     if (beat && (!letter.beat || m.ticks < letter.solved!)) letter.beat = beat;
     letter.solved = Math.min(letter.solved ?? Infinity, m.ticks);
   }
-  return (l.order ? 'Bài tự ghép' : forms[i]) + time + (l.order || old ? '' : ' · Đã khắc vào sổ');
+  const form = l.order ? thing('ownForm') : numbered('form', i);
+  return say(l.order || old ? 'receipts.formSolved' : 'receipts.formCarved', { form, seconds });
 }

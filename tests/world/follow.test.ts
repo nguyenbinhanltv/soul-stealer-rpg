@@ -13,6 +13,7 @@ import { features, unlock } from '../../src/world/journey';
 import { beside, follow, routeTo, seekEvery, seekFor, startFollow, type Terrain } from '../../src/world/navigation';
 import { HZ, key, neutral, type Pose, type Reply } from '../../src/world/protocol';
 import { distance, move, places, stones, type Point } from '../../src/world/shore';
+import { spoken } from './spoken';
 
 afterEach(() => vi.restoreAllMocks());
 const shore: Terrain = { area: 'shore', winter: false, iceOpen: true };
@@ -168,7 +169,7 @@ it('reaches somebody beside a rock, gives up on one who keeps running, and never
       walk = startFollow(p, 'ally:b', away(0), shore, 0)!;
     for (let t = 1; ; t++) {
       const step = follow(p, walk, away(t), shore, t);
-      if (!step || typeof step === 'string') return [t, step];
+      if (!step || 'code' in step) return [t, spoken(step)];
       move(p, step.x, step.z, PLAYER.speed / HZ, 'shore', false);
     }
   };

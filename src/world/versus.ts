@@ -1,5 +1,6 @@
 import { presetCount, strength, type Hero, type Family, type Source } from './build';
 import { heavy, numbersOf } from './bouts';
+import { say, textOf, thing, type Saying } from './say';
 import { callingOf, type Calling } from './callings';
 import type { Peer } from './community';
 import { HZ } from './protocol';
@@ -68,7 +69,7 @@ export type RecordBook = {
   count: number;
   medals: number;
   /** `others` are the further opponents of a war. */
-  last: { id: string; opponent: Peer; others?: Peer[]; at: number; summary: string }[];
+  last: { id: string; opponent: Peer; others?: Peer[]; at: number; summary: string; said?: Saying }[];
   pairs: { id: string; at: number }[];
   protection: number;
   banner?: Banner;
@@ -214,9 +215,9 @@ export function mayFight(h: Hero, now: number, where: 'pvp' | 'arena') {
 }
 /** Ticks for which enemies cannot touch somebody who comes back from a match. */
 export const truce = 10 * HZ;
-export function battleReceipt(h: Hero, id: string, b: Match, now: number) {
+export function battleReceipt(h: Hero, id: string, b: Match, now: number): Saying[] {
   const book = h.journey?.record;
-  if (!book) return '';
+  if (!book) return [];
   const i = b.members.findIndex((m) => m.id === id),
     sub = b.subs?.find((m) => m.id === id);
   const side = sub ? sub.side : b.war ? Math.floor(i / 2) : i;
@@ -226,31 +227,29 @@ export function battleReceipt(h: Hero, id: string, b: Match, now: number) {
   const [opponent, ...others] = met.map(({ id, name }) => ({ id, name }));
   const won = b.winner === side,
     quit = b.forfeited === id || !!b.lost?.includes(id);
-  const summary =
-    (b.war ? 'Giữ đèn' : b.arena ? 'Võ Đài' + (b.even ? ' · Cân bằng' : '') : 'Tranh đèn') +
-    ' · ' +
-    (quit ? 'Rút lui' : b.winner === null ? 'Hòa' : won ? 'Thắng' : 'Thua') +
-    ' · ' +
-    // In the arena what is one's own comes first: the rounds, or in a match that had only one the share that was taken. How
-    // many rounds there were says nothing once somebody has given up.
-    (b.rounds
-      ? b.forfeited
-        ? quit
-          ? 'Tính thua'
-          : 'Đối thủ rút lui'
-        : b.score[side] + ' – ' + b.score[1 - side]
-      : (b.arena ? [b.score[side], b.score[1 - side]].map((n) => String(n).replace('.', ',') + '%') : b.score).join(' – '));
+  const contest = thing(b.war ? 'war' : !b.arena ? 'duel' : b.even ? 'evenArena' : 'arena'),
+    outcome = thing(quit ? 'withdrew' : b.winner === null ? 'drawn' : won ? 'won' : 'lost'),
+    [mine, theirs] = [b.score[side], b.score[1 - side]];
+  // In the arena what is one's own comes first: the rounds, or in a match that had only one the share that was taken. How
+  // many rounds there were says nothing once somebody has given up.
+  const said = !b.arena
+    ? say('receipts.match', { contest, outcome, mine: b.score[0], theirs: b.score[1] })
+    : !b.rounds
+      ? say('receipts.matchShare', { contest, outcome, mine, theirs })
+      : b.forfeited
+        ? say(quit ? 'receipts.matchGivenUp' : 'receipts.matchLeft', { contest, outcome })
+        : say('receipts.match', { contest, outcome, mine, theirs });
   book.protection = now + 15000;
-  book.last.unshift({ id: b.id, opponent, ...(others.length && { others }), at: now, summary });
+  book.last.unshift({ id: b.id, opponent, ...(others.length && { others }), at: now, summary: textOf(said), said });
   book.last.length = Math.min(12, book.last.length);
   book.pairs = book.pairs.filter((p) => p.at > now - 86400000);
   if (b.war) delete book.banner;
-  if (b.war ? quit : b.forfeited) return summary;
+  if (b.war ? quit : b.forfeited) return [said];
   book.count++;
   // One medal a day for each opponent. A war needs a new face among its two, and a lamp that somebody held.
   const fresh = met.filter((m) => !book.pairs.some((p) => p.id === m.id));
-  if (!fresh.length || (b.war && !(b.score[0] + b.score[1]))) return summary;
+  if (!fresh.length || (b.war && !(b.score[0] + b.score[1]))) return [said];
   book.pairs.push(...fresh.map((m) => ({ id: m.id, at: now })));
   book.medals++;
-  return summary + ' · +1 huy hiệu';
+  return [said, say('receipts.medal')];
 }

@@ -9,6 +9,7 @@ import common from './common';
 import controls from './controls';
 import fight from './fight';
 import foes from './foes';
+import gate from './gate';
 import gear from './gear';
 import gifts from './gifts';
 import glossary from './glossary';
@@ -44,6 +45,7 @@ const english = {
   controls,
   fight,
   foes,
+  gate,
   gear,
   gifts,
   glossary,

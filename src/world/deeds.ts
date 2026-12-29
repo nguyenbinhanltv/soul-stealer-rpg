@@ -14,19 +14,19 @@ import { decorations, gearNames, jobs, stock, type Decor } from './workshop';
 function deeds(h: Hero) {
   const out = new Map<string, [number, string]>();
   const v = voiceOf(h);
-  const note = (key: string, rank: number, name: string, say = v) => {
-    if (rank > 0) out.set(key, [rank, say(name)]);
+  const note = (key: string, rank: number, name: string) => {
+    if (rank > 0) out.set(key, [rank, v(name)]);
   };
   const j = h.journey;
   for (const id of h.owned) note('own ' + id, 1, recipes[id][2]);
-  for (const f of families) note('test ' + f, +h.quests.includes('test-' + f), 'Bài luyện ' + familyName[f]);
+  for (const f of families) note('test ' + f, +h.quests.includes('test-' + f), 'Bài luyện ' + v(familyName[f]));
   // Each calling has a mastery of its own. Taking up another one brings out what was learnt long ago.
   const worn = h.worn ?? 'sword';
   for (const calling of callings) {
     const mastery = calling === worn ? h.mastery : h.shelves?.[calling]?.mastery;
     for (const f of families) {
       const n = mastery ? familyMarks.filter((m) => mastery[f] >= m).length : 0;
-      note('mastery ' + calling + f, n, familyName[f] + ' ' + familyMarks[n - 1] + ' điểm', voice(calling));
+      note('mastery ' + calling + f, n, voice(calling)(familyName[f]) + ' ' + familyMarks[n - 1] + ' điểm');
     }
   }
   if (!j?.active) return out;
@@ -43,12 +43,12 @@ function deeds(h: Hero) {
     note('side ' + i, +j.story.side.includes(i), chapter.side.text);
   });
   repeat.forEach((job, i) => note('carving ' + i, carved(j.story, i), job[2] + ' · nét ' + carved(j.story, i)));
-  for (const it of j.bench?.items ?? []) note('item ' + it.id, it.level, gearNames[it.model] + ' +' + it.level);
+  for (const it of j.bench?.items ?? []) note('item ' + it.id, it.level, v(gearNames[it.model]) + ' +' + it.level);
   j.bench?.grades.forEach((n, i) => note('job ' + i, n, jobs[i] + ' bậc ' + (n + 1)));
   for (const k of Object.keys(decorations) as Decor[])
     note('decor ' + k, +(j.bench?.decor?.[k] !== undefined), 'Bày ' + stock[k]);
   for (const it of j.bench?.items ?? [])
-    note('pure ' + it.id, +!!j.bench!.pure?.includes(it.id), gearNames[it.model] + ' +9 không trúng đòn');
+    note('pure ' + it.id, +!!j.bench!.pure?.includes(it.id), v(gearNames[it.model]) + ' +9 không trúng đòn');
   for (const a of paths) if (j.arts) note('art ' + a, +trained(j.arts, a), 'Học xong ' + titles[a]);
   for (const a of [...paths, 'none'] as const) {
     const along = a === 'none' ? '' : ' cùng ' + titles[a];

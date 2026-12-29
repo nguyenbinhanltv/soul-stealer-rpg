@@ -75,7 +75,7 @@ it.skipIf(!url)('answers as before while the feature is closed, and only writes 
       const back = await b.prove('signin', 'river');
       const { callings } = back;
       expect(back).toEqual({ status: 200, name: null, invite: true, callings, arena: true, v: VERSION, provider: 'Làng Trúc', pending: {} });
-      expect(await b.post({ action: 'confirm' })).toEqual({ status: 403, error: 'Mã mời không đúng' });
+      expect(await b.post({ action: 'confirm' })).toEqual({ status: 403, error: 'Mã mời không đúng', said: [{ code: 'gate.wrongInvite' }] });
       expect(await b.post({ action: 'confirm', ...fighter })).toEqual({ status: 200, ok: true, v: VERSION });
       const home = await b.read();
       expect(Object.keys(home).sort()).toEqual(['arena', 'callings', 'invite', 'linked', 'name', 'provider', 'status', 'v']);
@@ -113,7 +113,7 @@ it.skipIf(!url)('lets somebody in without an invitation, and asks for it with th
     expect(await phone.signIn('river')).toMatchObject({ ok: true });
     expect(await count(pg, 'world_account')).toBe(1);
 
-    expect(await b.post({ name: 'Miên' })).toEqual({ status: 403, error: 'Mã mời không đúng' });
+    expect(await b.post({ name: 'Miên' })).toEqual({ status: 403, error: 'Mã mời không đúng', said: [{ code: 'gate.wrongInvite' }] });
     expect((await b.post({ name: '!', invite: 'lantern' })).status).toBe(400);
     expect((await b.post({ ...fighter, calling: 'nobody' })).status).toBe(400);
     expect(await count(pg, 'world_character')).toBe(0);
@@ -519,7 +519,7 @@ it.skipIf(!url)('erases everything there is about an account', () =>
       const all = await contents(pg);
       expect(JSON.stringify(all)).not.toContain('lake');
       for (const table of ['world_identity', 'world_device', 'world_account_code']) expect(all[table], table).toEqual([]);
-      expect(all.world_access.map((r) => JSON.parse(r).kind)).toEqual(['erased']);
+      expect(all.world_access.map((r) => JSON.parse(r).kind)).toEqual(['erased', 'forgotten']);
       expect(all.world_account).toHaveLength(1);
       expect(await d.read()).toMatchObject({ name: null, account: null });
       // The same Google account starts anew.
@@ -598,7 +598,7 @@ it.skipIf(!url)('fills the accounts of a database from before without touching a
     const rest = async () => {
       const all = await contents(pg);
       for (const t of own) delete all[t];
-      return { ...all, world_migration: all.world_migration.filter((r) => !/"version": [67]/.test(r)) };
+      return { ...all, world_migration: all.world_migration.filter((r) => !/"version": [678]/.test(r)) };
     };
     // Once without the feature, once with it, and again and again: always the same.
     await reopen('all');

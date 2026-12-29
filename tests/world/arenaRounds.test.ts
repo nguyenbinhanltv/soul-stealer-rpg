@@ -4,6 +4,7 @@ import { arena, numbers, terms } from '../../src/world/bouts';
 import { callings, rush, type Calling } from '../../src/world/callings';
 import { HZ, key } from '../../src/world/protocol';
 import { distance, offset } from '../../src/world/shore';
+import { textOf } from '../../src/world/say';
 import { battleReceipt, ringCenter, ringRadius, roundTimes } from '../../src/world/versus';
 import { chance, dice, distances, fight, hands, uneven } from './duels';
 import { agreed, arenaTest, falls, fighter, fights, warmed } from './gateway';
@@ -190,7 +191,7 @@ it('does not call off a later round because somebody only stood there', () =>
 it('keeps an older result as it was read before', () => {
   const h = fighter('a');
   const old = { id: 'm', war: false, members: ['a', 'b'].map((id) => ({ id, name: id })), score: [70, 40] as [number, number], winner: 0 as const, duration: 9, objectives: [0, 0] as [number, number], arena: true as const };
-  expect(battleReceipt(h, 'a', old, 0)).toContain('Võ Đài · Thắng · 70% – 40%');
+  expect(textOf(battleReceipt(h, 'a', old, 0))).toContain('Võ Đài · Thắng · 70% – 40%');
 });
 
 /** Two in the arena, the count over. */

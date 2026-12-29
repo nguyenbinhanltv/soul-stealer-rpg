@@ -9,6 +9,7 @@ import { freshHero, type Hero } from '../../src/world/build';
 import { features, unlock } from '../../src/world/journey';
 import type { Frame, Pose } from '../../src/world/protocol';
 import { places, type Point } from '../../src/world/shore';
+import { spoken } from './spoken';
 
 const nothing = () => {};
 function master(change: (h: Hero) => void = nothing, xp = 108000) {
@@ -105,7 +106,7 @@ it('lets the ferryman speak, go away and come back for the other way only', () =
   const look = (change: object) => {
     Object.assign(b, change);
     const p = page(WorldArts, hero);
-    expect(p.text).toContain(ferryman(b));
+    expect(p.text).toContain(spoken(ferryman(b)));
     return p.names.filter((n) => / ông|^Đỡ giúp$|^Mở lối$/.test(n));
   };
   expect(look({})).toEqual(['Tập cùng ông', 'Đỡ giúp', 'Mở lối']);

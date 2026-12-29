@@ -1,7 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { leaveLandscape } from '../engine/landscape';
 import { useT } from '../i18n/useT';
-import { askSession } from '../net/account';
+import { answered, askSession } from '../net/account';
 import { craftsmen, type Calling } from '../world/callings';
 import { Button, KeyHint } from './parts/Button';
 import { Menu } from './screens/Menu';
@@ -48,7 +48,7 @@ export function Choosing({
         endTry();
         return enter();
       }
-      say(data.error || 'Không thể vào thế giới');
+      say(answered(t, data.error, data.said) || 'Không thể vào thế giới');
     } catch {
       say('Không thể kết nối đến bến');
     } finally {
