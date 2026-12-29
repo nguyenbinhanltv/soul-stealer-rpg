@@ -9,6 +9,7 @@ import common from './common';
 import controls from './controls';
 import fight from './fight';
 import foes from './foes';
+import gear from './gear';
 import gifts from './gifts';
 import glossary from './glossary';
 import hub from './hub';
@@ -23,6 +24,7 @@ import practice from './practice';
 import record from './record';
 import relics from './relics';
 import run from './run';
+import saves from './saves';
 import school from './school';
 import settings from './settings';
 import short from './short';
@@ -41,6 +43,7 @@ export default {
   controls,
   fight,
   foes,
+  gear,
   gifts,
   glossary,
   hub,
@@ -55,6 +58,7 @@ export default {
   record,
   relics,
   run,
+  saves,
   school,
   settings,
   short,

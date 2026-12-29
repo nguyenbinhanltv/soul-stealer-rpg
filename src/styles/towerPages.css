@@ -514,3 +514,149 @@
 .tower-page .counters .counters__name {
   font-size: var(--type-4);
 }
+
+/* --- What he has reached, here and on his account (`SavesPage`) --- */
+
+.saves-said:empty {
+  display: none;
+}
+.saves-said {
+  padding-bottom: var(--space-6);
+}
+/* Three columns of the same width, and the last one in the light: that is what comes of it. */
+.saves-sides {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.saves-sides :is(th, td) {
+  padding: var(--space-4) var(--space-4) var(--space-4) 0;
+  border-bottom: 1px solid var(--rule);
+  font-weight: 400;
+  text-align: left;
+  vertical-align: baseline;
+}
+.saves-sides :is(th, td):last-child {
+  padding-right: 0;
+}
+.saves-sides tbody tr:last-child :is(th, td) {
+  border-bottom: 0;
+}
+.saves-sides th {
+  color: var(--text-soft);
+  font-size: var(--type-2);
+  line-height: 1.35;
+}
+.saves-sides thead :is(th, td):first-child {
+  width: 31%;
+}
+.saves-sides td {
+  color: var(--text-soft);
+  font-size: var(--type-4);
+  line-height: 1.25;
+}
+.saves-sides :is(thead th, td):last-child {
+  color: var(--text);
+}
+.saves-sides .display,
+.saves-sides small {
+  display: block;
+}
+.saves-sides small {
+  color: var(--text-soft);
+  font-size: var(--type-1);
+}
+.saves-notes p {
+  color: var(--text-soft);
+}
+
+/* A question, or the answers to both sides, under the list. The styles of the open world, which has them too, may not be
+   here yet. */
+.tower-page .world-confirm {
+  display: grid;
+  gap: var(--space-4);
+}
+.tower-page .world-confirm p {
+  color: var(--text-soft);
+  line-height: 1.45;
+}
+.tower-page .world-asked {
+  display: block;
+  min-height: 44px;
+}
+.saves-answers,
+.tower-page .world-confirm .world-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-9);
+}
+.tower-page .hub-foot .button {
+  font-size: var(--type-5);
+}
+
+/* Builds of which not all can stay. */
+.saves-pick {
+  display: grid;
+  gap: var(--space-3);
+}
+.saves-pick__count {
+  color: var(--text-soft);
+  font-size: var(--type-2);
+}
+.saves-pick button {
+  display: flex;
+  width: 100%;
+  min-height: 44px;
+  align-items: baseline;
+  gap: var(--space-6);
+  padding: var(--space-4) 0;
+  border-bottom: 1px solid var(--rule);
+  text-align: left;
+}
+.saves-pick button:disabled {
+  opacity: 0.55;
+}
+.saves-pick .lozenge {
+  flex: none;
+  /* Its corner stands out on the left, where the list would cut it off. */
+  margin-left: var(--space-1);
+  transform: translateY(-1px) rotate(45deg);
+}
+.saves-pick .display {
+  display: block;
+  color: var(--text);
+  font-size: var(--type-4);
+  line-height: 1.25;
+}
+.saves-pick small {
+  color: var(--text-soft);
+  font-size: var(--type-2);
+}
+.saves-imports li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--space-8);
+  padding-block: var(--space-4);
+  border-bottom: 1px solid var(--rule);
+}
+.saves-imports li:last-child {
+  border-bottom: 0;
+}
+
+/* The character of the open world, on the page of the tower's own. */
+.page-who {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+}
+.page-who__name {
+  font-size: var(--type-6);
+  line-height: 1.2;
+}
+/* What became of the last answer stands above all of it, and nothing has to make room for it as long as there is none. */
+.ui .hub-page .saves-said + .settings__part {
+  padding-top: 0;
+}

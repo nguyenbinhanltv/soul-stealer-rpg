@@ -43,6 +43,7 @@ export default areaLike<typeof english>()({
   makeText: 'Chọn lớp, đặt tên rồi lên Bến Đèn.',
   haveOne: 'Đã có nhân vật',
   guestText: `Nhân vật ${names.world} nằm trên máy chủ. Tiến trình Tháp trên máy này được giữ nguyên.`,
+  guestJoinText: `Nhân vật ${names.world} nằm trên máy chủ. Tiến trình Tháp cũng có thể đưa lên tài khoản, bạn được xem trước cả hai bên.`,
   signIn: 'Đăng nhập bằng {provider}',
   code: 'Dùng mã khôi phục',
   asGuest: 'Chơi không cần tài khoản',

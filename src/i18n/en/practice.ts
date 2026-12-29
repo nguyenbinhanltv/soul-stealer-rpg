@@ -64,10 +64,14 @@ export default area({
 
   // Lord after lord
   expedition: 'Viễn Chinh Tứ Quý',
-  expeditionText: 'One life across four seasons. Follow the shrine path to heal or challenge a lord and carry a blessing. Local time and flawless seal.',
+  expeditionText: 'One life across four seasons. Follow the shrine path to heal or challenge a lord and carry a blessing.',
+  expeditionHere: 'Local time and flawless seal.',
+  expeditionKept: 'Your best time and the flawless seal are on your account.',
   startExpedition: 'Start expedition',
   rush: 'Thập Quan · Boss Rush',
-  rushText: 'Ten gates, one life. Fixed duel blades, normal damage and 20% healing after each win. Times stay on this device.',
+  rushText: 'Ten gates, one life. Fixed duel blades, normal damage and 20% healing after each win.',
+  rushHere: 'Times stay on this device.',
+  rushKept: 'Your best times are on your account.',
   startRush: 'Start Boss Rush',
   apart: 'Separate records for each rule',
   attrition: 'Attrition · no gate healing',

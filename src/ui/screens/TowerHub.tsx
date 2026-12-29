@@ -12,6 +12,7 @@ import { MenuPage } from '../tower/MenuPage';
 import { placeOf, type Place } from '../tower/place';
 import { PracticePage } from '../tower/PracticePage';
 import { RecordsPage } from '../tower/RecordsPage';
+import { SavesPage } from '../tower/SavesPage';
 import { towerBook, type TowerPage } from '../towerPages';
 import type { MenuScreenProps } from './Menu';
 import { TowerSettings } from './Settings';
@@ -45,8 +46,14 @@ function Page({ at, game, touch, place }: { at: Stop<TowerPage>; game: GameComma
       return <TowerSettings game={game} touch={touch} reset={() => game.resetSettings()} />;
     case 'practice':
       return <PracticePage game={game} place={place} />;
+    case 'saves':
+      return <SavesPage game={game} place={place} />;
   }
 }
+
+/** Where a page has a name of its own, and not that of its group. */
+const TITLES = { settings: 'common.settings', practice: 'title.sandbox', saves: 'saves.title' } as const;
+const titleOf = (page: TowerPage) => (page === 'settings' || page === 'practice' || page === 'saves' ? TITLES[page] : (`hub.${page}` as const));
 
 export function TowerHub({ game, open, touch, linger }: MenuScreenProps<GameCommands> & { linger: number }) {
   const t = useT('tower');
@@ -61,7 +68,7 @@ export function TowerHub({ game, open, touch, linger }: MenuScreenProps<GameComm
     <Frame
       fight="stops"
       t={t}
-      title={t(page === 'settings' ? 'common.settings' : page === 'practice' ? 'title.sandbox' : `hub.${page}`)}
+      title={t(titleOf(page))}
       touch={touch}
       open={open}
       at={at}
