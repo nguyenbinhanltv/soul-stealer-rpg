@@ -131,15 +131,16 @@ export class Arcs {
     reach: 1, gather: 0, width: 0.5, thick: 0.1, sweep: 0.1, fade: 0.2, power: 1, tint: new Color(), seed: 0,
   }));
 
-  constructor(ctx: Pick<RenderContext, 'scene'>, uniforms: Record<string, IUniform>) {
+  /** `low`: for wind close to the ground, which lies beneath the warnings and is not mirrored. */
+  constructor(ctx: Pick<RenderContext, 'scene'>, uniforms: Record<string, IUniform>, low = false) {
     this.batch = new LiveBatch(ctx.scene, {
       name: 'arcs',
       shape: strokeShape(),
       material: effectMaterial('arcs', { uNoise: uniforms.uNoise }, VERTEX, FRAGMENT),
       layout: LAYOUT,
       capacity: this.pool.items.length,
-      order: ORDER.arc,
-      reflect: true,
+      order: low ? ORDER.stroke : ORDER.arc,
+      reflect: !low,
     });
   }
 

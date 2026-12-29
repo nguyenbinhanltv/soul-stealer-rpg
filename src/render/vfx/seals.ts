@@ -9,7 +9,7 @@ import { flatParts } from '../actors/living';
 import type { RenderContext } from '../contracts';
 import { LiveBatch } from './batch';
 import { easeOut, smooth } from './math';
-import { Pool, progress, type Timed } from './pool';
+import { Pool, progress, whose, type Timed } from './pool';
 import { effectMaterial, ORDER } from './shading';
 
 const VERTEX = /* glsl */ `
@@ -17,9 +17,11 @@ attribute float piece;  // the ring, from the star outwards
 attribute vec4 aPlace;  // centre, radius
 attribute vec4 aFacing; // heading, how far it looks up, turn, how far it has opened; beyond 1 it falls to dust
 attribute vec4 aTint;   // rgb times power, cover
+attribute float aFrom;  // it is drawn from this share of its radius outwards
 varying vec2 vUv;
 varying vec2 vAt;
 varying vec4 vTint;
+varying float vFrom;
 varying vec2 vHere;     // how far this ring has opened, how much of it is dust
 varying float vBehind;  // seen from behind it leaves its middle free, for that is where he stands
 void main() {
@@ -33,6 +35,7 @@ void main() {
   vUv = uv;
   vAt = position.xy;
   vTint = aTint;
+  vFrom = aFrom;
   vHere = vec2(open, max(0.0, aFacing.w - 1.0));
   vBehind = smoothstep(0.05, 0.55, -dot(facing, normalize(cameraPosition - aPlace.xyz)));
   gl_Position = projectionMatrix * viewMatrix * vec4(aPlace.xyz + right * p.x + cross(facing, right) * p.y, 1.0);
@@ -45,10 +48,12 @@ uniform float uNow;
 varying vec2 vUv;
 varying vec2 vAt;
 varying vec4 vTint;
+varying float vFrom;
 varying vec2 vHere;
 varying float vBehind;
 void main() {
   float mark = texture2D(uPicture, vUv).r;
+  if (vFrom > 0.0) mark *= smoothstep(vFrom - 0.02, vFrom + 0.005, length(vAt));
   float line = smoothstep(0.35, 0.85, mark);
   // Light that breathes, so it is never a printed picture.
   float n = spread(texture2D(uNoise, vAt * 0.38 + vec2(uNow * 0.05, -uNow * 0.03)).r);
@@ -72,6 +77,9 @@ export interface Stamp extends Timed {
   turn: number;
   power: number;
   cover: number;
+  /** Only what lies beyond this share of its radius is drawn: 0 is the whole face, 0.6 the birds and the sawteeth. */
+  from: number;
+  own: boolean;
   readonly tint: Color;
 }
 
@@ -80,33 +88,35 @@ const YIELD = 0.22;
 
 export class Seals {
   private readonly batch: LiveBatch;
-  private readonly pool = new Pool<Stamp>(8, () => ({ born: 0, life: 1, x: 0, y: 0, z: 0, radius: 1, yaw: 0, tilt: 0, turn: 0, power: 1, cover: 0.4, tint: new Color() }));
+  private readonly pool = new Pool<Stamp>(8, () => ({ born: 0, life: 1, x: 0, y: 0, z: 0, radius: 1, yaw: 0, tilt: 0, turn: 0, power: 1, cover: 0.4, from: 0, own: true, tint: new Color() }));
 
-  constructor(ctx: RenderContext, uniforms: Record<string, IUniform>) {
+  constructor(ctx: Pick<RenderContext, 'scene' | 'assets'>, uniforms: Record<string, IUniform>) {
     const drum = ctx.assets.parts('blades', 'seal')[0] as Mesh<Mesh['geometry'], MeshStandardMaterial>;
     this.batch = new LiveBatch(ctx.scene, {
       name: 'seals',
       shape: flatParts(drum.geometry),
       material: effectMaterial('seals', { uNoise: uniforms.uNoise, uNow: uniforms.uNow, uPicture: { value: drum.material.map } }, VERTEX, FRAGMENT),
-      layout: { aPlace: 4, aFacing: 4, aTint: 4 },
+      layout: { aPlace: 4, aFacing: 4, aTint: 4, aFrom: 1 },
       capacity: this.pool.items.length + 4,
+      kept: this.pool.items.length + 1,
       order: ORDER.seal,
       reflect: true,
     });
   }
 
-  /** One that lies on the ground, opens at once and burns out. Where it comes down on another, that one gives way. */
+  /** One that lies on the ground, opens at once and burns out. Where it comes down on another, that one gives way, but his own never does to somebody else's. */
   stamp(now: number, life: number, x: number, z: number, radius: number): Stamp {
     for (const s of this.pool.items) {
+      if (s.own && !whose.own) continue;
       if (progress(s, now) >= 0 && Math.hypot(s.x - x, s.z - z) < Math.max(s.radius, radius)) s.life = Math.min(s.life, now - s.born + YIELD);
     }
     const stamp = this.pool.take(now, life);
-    Object.assign(stamp, { x, y: 0.05, z, radius, yaw: Math.random() * 6.28, tilt: Math.PI / 2, turn: 0.5, power: 1, cover: 0.4 });
+    Object.assign(stamp, { x, y: 0.05, z, radius, yaw: Math.random() * 6.28, tilt: Math.PI / 2, turn: 0.5, power: 1, cover: 0.4, from: 0, own: whose.own });
     return stamp;
   }
 
-  /** For this frame only. */
-  show(x: number, y: number, z: number, radius: number, yaw: number, tilt: number, turn: number, open: number, { r, g, b }: Color, power: number, cover: number): void {
+  /** For this frame only. `from`: the share of its radius from which outwards it is drawn. */
+  show(x: number, y: number, z: number, radius: number, yaw: number, tilt: number, turn: number, open: number, { r, g, b }: Color, power: number, cover: number, from = 0): void {
     const { data } = this.batch;
     let i = this.batch.next();
     data[i++] = x;
@@ -120,7 +130,8 @@ export class Seals {
     data[i++] = r * power;
     data[i++] = g * power;
     data[i++] = b * power;
-    data[i] = cover;
+    data[i++] = cover;
+    data[i] = from;
   }
 
   flush(now: number): void {
@@ -129,7 +140,7 @@ export class Seals {
       if (t < 0) continue;
       const left = 1 - t;
       const open = Math.min(1, t * 7 + 0.35) + smooth(0.35, 1, t);
-      this.show(s.x, s.y, s.z, s.radius * (0.55 + 0.45 * easeOut(t * 4)), s.yaw, s.tilt, s.turn * easeOut(t, 2), open, s.tint, s.power * left, s.cover * left);
+      this.show(s.x, s.y, s.z, s.radius * (0.55 + 0.45 * easeOut(t * 4)), s.yaw, s.tilt, s.turn * easeOut(t, 2), open, s.tint, s.power * left, s.cover * left, s.from);
     }
     this.batch.flush();
   }

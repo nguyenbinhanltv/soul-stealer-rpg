@@ -132,6 +132,18 @@ What a sword does is written in ink. The straight swords have a dragon from the 
 8. `vfx/spirits.ts` draws the three creatures, `vfx/pages.ts` the strokes behind the blades in the book. Both only use the two batches there are.
 9. The signs of the nine weapons on the screen are not drawn by hand. After a change to `blades.glb` run `node scripts/assets/glyphs.mjs`, which writes `src/ui/parts/glyphs.ts`.
 
+### In the open world
+
+`WorldKit` (`render/worldKit.ts`) holds the same pieces for the open world, opened once with the area, and `WorldEffects` hands them to the callings (`worldFists.ts`, `worldSeals.ts`, `worldFlights.ts`, `worldInk.ts`). A new skill takes what it needs from there and brings no batch of its own.
+
+1. **Fixed sets.** Every piece has an upper limit and is one draw call, or none while nobody uses it. Nothing is made while people fight, and what does not fit is left out.
+2. **His own first.** Whoever sets off an effect says whose it is (`whose.own` in `vfx/pool.ts`; `WorldEffects.receive` does it for every event). In a full pool the effects of others go first, and never one of his for theirs. What is shown anew for every frame has to be shown for him first. In the Tower everything is his own.
+3. **One table of colours.** `inkFor` in `worldInk.ts` gives the colour of a ring, a hit, ash or a seal, in every area. Slash, pierce and crush have theirs, everything else is the light of souls, and only danger is warm. `tests/world/effects.test.ts` looks at every colour in the frames after every deed of every calling, down to the sparks and the ash, and fails if a piece is drawn that it cannot read. It allows one exception: the dust under a fist fighter has the colour of sand (`DUST` in `worldFists.ts`).
+4. **Under every warning.** `kit.marks` and `kit.faces` lie beneath the dangerous ground (`WorldGround`) and the telegraphs. What a rival leaves there goes to `kit.dangers`, above both his marks and theirs. Wind that goes round close to the ground is drawn beneath them too (`kit.gusts`). What stands in the air on somebody, like the star of a drum, is thin enough to see him through it.
+5. **Ink that reads.** Ink has no light and covers 92%. `brushed`, `drum` and `loop` in `vfx/glints.ts` draw the ink and the light in it as one thing. A ring of sawteeth is one mark as well (`marks.teeth`).
+6. **Low quality.** `kit.plain` says that walls of dust and splinters stay away. Ghosts of a dash are two there. The great sword costs 12 MB of pictures from the moment it is first called.
+7. **A dash of bare feet** leaves its dust by the ground he has really covered (`Run` in `worldFists.ts`), not by the time his pose began. So nothing rises where a wall stops him, two dashes in one pose are two, and one that a late region shows twice is one. The way he goes is where he looks, in a match as well.
+
 ## Formations
 
 `places.ts` says where blade `slot` of `count` belongs in each formation, as a pure function of the ronin's position, his heading and the time. `homeOf` in `fan.ts` asks it for blades at rest and on their way home, and glides from the old place to the new one after a change. The rival's fan uses the same functions and always stays in the fan.

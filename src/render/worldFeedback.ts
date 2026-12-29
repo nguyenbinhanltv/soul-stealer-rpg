@@ -2,9 +2,10 @@ import type { Effect } from '../world/protocol';
 import { voice } from '../world/voice';
 import { HOSTILE_COLOR, SLASH_COLOR, SOUL_COLOR } from './palette';
 
-export function flashColor(e: Effect, preview = false) {
+/** The light that an event throws on whoever stands around. Only what hurts him is warm. */
+export function flashColor(e: Effect) {
   if (e.type !== 'hit') return SOUL_COLOR;
-  return preview && !e.hurt ? SLASH_COLOR : HOSTILE_COLOR;
+  return e.hurt ? HOSTILE_COLOR : SLASH_COLOR;
 }
 
 export function answerText(e: Effect, preview = false) {

@@ -247,12 +247,11 @@ const fist = {
       hits: [12, 22],
       trail: [0, 21],
       sparks: [0, 12, 22],
-      sound: [{ at: 0, name: 'dash' }, { at: 12, name: 'cleave' }, { at: 22, name: 'cleave' }],
+      sound: [{ at: 0, name: 'dash' }, { at: 12, name: 'fist' }, { at: 22, name: 'stomp' }],
     },
   },
   /** Hộ Thể. He may walk behind it, let go at any time with a second press, and lets go by himself after three blows. Each of
-   * them adds 42 frames to the 120 it lasts alone. In a match it always lasts 90. Sounds still to be made: a breath at 0, a dry
-   * stamp at 8. */
+   * them adds 42 frames to the 120 it lasts alone. In a match it always lasts 90. Sound still to be made: a breath at 0. */
   ward: {
     button: 'e',
     ...phases(8, 0, 16),
@@ -262,11 +261,11 @@ const fist = {
     holds: [0, 240],
     lasts: 120,
     clip: 'ward',
-    marks: { hits: [], trail: [0, 4], sparks: [8] },
+    marks: { hits: [], trail: [0, 4], sparks: [8], sound: [{ at: 8, name: 'stomp', rate: 1.35 }] },
     planned: true,
   },
   /** Letting go of it, which is the blow. The plan gives its first frame only, the others are those of `ward` for now. The push
-   * is for one blow taken, up to 0.2 for three. Sound still to be made: a low stamp at 8. */
+   * is for one blow taken, up to 0.2 for three. */
   ward_out: {
     button: 'e',
     ...phases(8, 0, 16),
@@ -275,7 +274,7 @@ const fist = {
     cooldown: 0,
     needs: 'ward',
     clip: 'ward_out',
-    marks: { hits: [8], sparks: [8], shake: { ...jolt, at: 8, push: 0.1 } },
+    marks: { hits: [8], sparks: [8], sound: [{ at: 8, name: 'stomp', rate: 0.85 }], shake: { ...jolt, at: 8, push: 0.1 } },
     planned: true,
   },
   /** Địa Chấn. The ground answers once more when he is long gone, after four beats of a far drum that come closer and
@@ -296,8 +295,7 @@ const fist = {
     marks: { hits: [24], trail: [21, 24], sparks: [24], sound: [{ at: 24, name: 'boom' }], shake: { at: 24, seconds: secondsOf(8) } },
     planned: true,
   },
-  /** Liên Hoàn. What he has just hit with decides on the last beat, so there are two more clips like this one. Sound still to
-   * be made: a fist that meets a body, on each of its hits. */
+  /** Liên Hoàn. What he has just hit with decides on the last beat, so there are two more clips like this one. */
   chain: {
     button: 'f',
     ...phases(10, 16, 14),
@@ -306,7 +304,7 @@ const fist = {
     cooldown: 0,
     needs: 'hit',
     clip: 'chain_thrust',
-    marks: { hits: [10, 18, 26], sparks: [10, 18, 26] },
+    marks: { hits: [10, 18, 26], sparks: [10, 18, 26], sound: [10, 18, 26].map((at): Heard => ({ at, name: 'fist' })) },
     planned: true,
   },
 } satisfies Record<string, Move>;

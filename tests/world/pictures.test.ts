@@ -550,9 +550,10 @@ it('leaves ink after the last cut of a sword only, never after a fist or a brush
   const cuts: unknown[][] = [],
     struck: Effect[] = [],
     strike = { strike: (e: Effect) => struck.push(e) },
+    thing = () => ({ at: new T.Vector3(), to: new T.Vector3(), tint: new T.Color(), power: 1 }),
     effects = Object.assign(Object.create(WorldEffects.prototype), {
-      ...{ now: 1, pure: true, light: { flash: 1 }, flights: [], fists: strike, seals: strike },
-      arcs: { add: () => ({ at: new T.Vector3(), tint: new T.Color(), power: 1 }) },
+      ...{ pure: true, light: { flash: 1 }, fists: strike, seals: strike, ink: { hit() {} } },
+      kit: { now: 1, arcs: { add: thing }, lights: { add: thing }, marks: { add: thing }, sparks: { burst() {} } },
       stroke: { cut: (...how: unknown[]) => cuts.push(how) },
     }) as WorldEffects;
   const third: Effect = { type: 'swing', x: 0, z: 0, amount: 3, to: { x: 0, z: 2.8 } },

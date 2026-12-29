@@ -72,7 +72,7 @@ export const SOUNDS = {
     gain: 0.3, rest: 0.05, vary: 0.08, echo: 0.15,
   },
   boom: {
-    build: () => make(0.95, (o) => tone(o, { gain: 1, attack: 0.002, decay: 0.2, from: 150, to: 44, glide: 0.05, grit: 0.5 }), (o) => air(o, { seed: 24, gain: 0.8, attack: 0.002, decay: 0.09, from: 1600, to: 160, sweep: 0.25, focus: 0.6 })),
+    build: () => make(0.93, (o) => tone(o, { gain: 1, attack: 0.002, decay: 0.2, from: 150, to: 44, glide: 0.05, grit: 0.5 }), (o) => air(o, { seed: 24, gain: 0.8, attack: 0.002, decay: 0.09, from: 1600, to: 160, sweep: 0.25, focus: 0.6 })),
     gain: 0.5, rest: 0.07, vary: 0.06, echo: 0.22,
   },
   recall: {
@@ -84,7 +84,7 @@ export const SOUNDS = {
     gain: 0.12, rest: 0.05, vary: 0.1, echo: 0.1,
   },
   cleave: {
-    build: () => make(1.1, (o) => air(o, { seed: 27, gain: 1, attack: 0.03, decay: 0.13, from: 900, via: 3800, to: 500, sweep: 0.36, focus: 1.1 }), (o) => tone(o, { gain: 0.9, attack: 0.004, decay: 0.2, from: 180, to: 52, glide: 0.06, grit: 0.4 }), (o) => ring(o, { gain: 0.35, decay: 0.3, pitch: 1175, partials: METAL })),
+    build: () => make(1.08, (o) => air(o, { seed: 27, gain: 1, attack: 0.03, decay: 0.13, from: 900, via: 3800, to: 500, sweep: 0.36, focus: 1.1 }), (o) => tone(o, { gain: 0.9, attack: 0.004, decay: 0.2, from: 180, to: 52, glide: 0.06, grit: 0.4 }), (o) => ring(o, { gain: 0.35, decay: 0.3, pitch: 1175, partials: METAL })),
     gain: 0.46, rest: 0.2, vary: 0.03, echo: 0.3, vital: true,
   },
   /** Enough fervor for the blade wheel. */
@@ -104,6 +104,17 @@ export const SOUNDS = {
   lock: {
     build: () => make(0.09, (o) => ring(o, { gain: 1, decay: 0.014, pitch: ROOT * 6, partials: BELL })),
     gain: 0.05, rest: 0.25, vary: 0, echo: 0.1,
+  },
+  // --- Bare hands ---------------------------------------------------------------------
+  /** A fist that meets a body: knuckles, cloth, and nothing that rings. */
+  fist: {
+    build: () => make(0.19, (o) => tone(o, { gain: 1, attack: 0.001, decay: 0.036, from: 210, to: 74, glide: 0.018, grit: 0.5 }), (o) => air(o, { seed: 37, gain: 0.7, attack: 0.001, decay: 0.022, from: 1700, to: 420, sweep: 0.06, focus: 0.8 }), (o) => air(o, { seed: 38, gain: 0.3, attack: 0.012, decay: 0.03, from: 520, via: 1500, to: 600, sweep: 0.1, focus: 0.7 })),
+    gain: 0.42, rest: 0.08, vary: 0.06, echo: 0.08, vital: true,
+  },
+  /** The ground that is struck, and the grit that falls back on it. */
+  stomp: {
+    build: () => make(0.46, (o) => tone(o, { gain: 1, attack: 0.002, decay: 0.1, from: 118, to: 44, glide: 0.035, grit: 0.4 }), (o) => air(o, { seed: 39, gain: 0.8, attack: 0.002, decay: 0.05, from: 820, to: 130, sweep: 0.14, focus: 0.7 }), (o) => air(o, { at: 0.04, seed: 40, gain: 0.16, attack: 0.02, decay: 0.08, from: 2400, to: 700, sweep: 0.4, focus: 0.6 })),
+    gain: 0.44, rest: 0.12, vary: 0.04, echo: 0.2, vital: true,
   },
   // --- Ronin ------------------------------------------------------------------------
   dash: {
@@ -153,12 +164,12 @@ export const SOUNDS = {
   },
   /** Several long cuts, close together. */
   flurry: {
-    build: () => make(0.9, ...[0, 0.045, 0.1].map((at, i) => (o: Buffer) => ring(o, { at: at + 0.02, gain: 0.35, decay: 0.12, pitch: 1175 * (1 + i * 0.19), partials: METAL })), (o) => air(o, { seed: 46, gain: 1, attack: 0.03, decay: 0.1, from: 600, via: 4200, to: 700, sweep: 0.26, focus: 1.2 }), (o) => tone(o, { gain: 0.5, attack: 0.01, decay: 0.12, from: 190, to: 60, glide: 0.06, grit: 0.4 })),
+    build: () => make(0.72, ...[0, 0.045, 0.1].map((at, i) => (o: Buffer) => ring(o, { at: at + 0.02, gain: 0.35, decay: 0.12, pitch: 1175 * (1 + i * 0.19), partials: METAL })), (o) => air(o, { seed: 46, gain: 1, attack: 0.03, decay: 0.1, from: 600, via: 4200, to: 700, sweep: 0.26, focus: 1.2 }), (o) => tone(o, { gain: 0.5, attack: 0.01, decay: 0.12, from: 190, to: 60, glide: 0.06, grit: 0.4 })),
     gain: 0.42, rest: 0.2, vary: 0.04, echo: 0.3, vital: true,
   },
   /** Ice shooting up and cracking. */
   frost: {
-    build: () => make(1, (o) => air(o, { seed: 47, gain: 1, attack: 0.002, decay: 0.06, from: 6400, via: 3000, to: 1400, sweep: 0.16, focus: 1.4 }), (o) => tone(o, { gain: 0.8, attack: 0.002, decay: 0.12, from: 210, to: 64, glide: 0.04, grit: 0.5 }), ...[0.02, 0.07, 0.13].map((at, i) => (o: Buffer) => ring(o, { at, gain: 0.3, decay: 0.16, pitch: ROOT * [9, 12, 7][i], partials: BELL }))),
+    build: () => make(0.86, (o) => air(o, { seed: 47, gain: 1, attack: 0.002, decay: 0.06, from: 6400, via: 3000, to: 1400, sweep: 0.16, focus: 1.4 }), (o) => tone(o, { gain: 0.8, attack: 0.002, decay: 0.12, from: 210, to: 64, glide: 0.04, grit: 0.5 }), ...[0.02, 0.07, 0.13].map((at, i) => (o: Buffer) => ring(o, { at, gain: 0.3, decay: 0.16, pitch: ROOT * [9, 12, 7][i], partials: BELL }))),
     gain: 0.4, rest: 0.2, vary: 0.05, echo: 0.35, vital: true,
   },
   // --- Souls and blades ---------------------------------------------------------------
@@ -176,7 +187,7 @@ export const SOUNDS = {
   },
   // --- Milestones -------------------------------------------------------------------------
   wave: {
-    build: () => make(1.4, (o) => drum(o, 0, 1), (o) => drum(o, 0.2, 0.55), (o) => drum(o, 0.4, 1)),
+    build: () => make(1.34, (o) => drum(o, 0, 1), (o) => drum(o, 0.2, 0.55), (o) => drum(o, 0.4, 1)),
     gain: 0.42, rest: 0.5, vary: 0, echo: 0.35, vital: true,
   },
   clear: {
@@ -192,11 +203,11 @@ export const SOUNDS = {
     gain: 0.5, rest: 1, vary: 0, echo: 0.55, vital: true,
   },
   rank: {
-    build: () => make(2.4, (o) => [0, 7, 12, 19].forEach((semitones, i) => pluck(o, { at: i * 0.11, gain: 0.8, pitch: ROOT * 2 ** (semitones / 12), seed: 62 + i, brightness: 0.7 }))),
+    build: () => make(2.3, (o) => [0, 7, 12, 19].forEach((semitones, i) => pluck(o, { at: i * 0.11, gain: 0.8, pitch: ROOT * 2 ** (semitones / 12), seed: 62 + i, brightness: 0.7 }))),
     gain: 0.34, rest: 0.5, vary: 0, echo: 0.5, vital: true,
   },
   chimes: {
-    build: () => make(2.6, (o) => [24, 12, 31, 19, 24, 36].forEach((semitones, i) => ring(o, { at: [0, 0.11, 0.19, 0.36, 0.44, 0.66][i], gain: 0.5, decay: 0.4, pitch: ROOT * 2 ** (semitones / 12), partials: BELL }))),
+    build: () => make(2.45, (o) => [24, 12, 31, 19, 24, 36].forEach((semitones, i) => ring(o, { at: [0, 0.11, 0.19, 0.36, 0.44, 0.66][i], gain: 0.5, decay: 0.4, pitch: ROOT * 2 ** (semitones / 12), partials: BELL }))),
     gain: 0.16, rest: 0.4, vary: 0, echo: 0.6, vital: true,
   },
   toggle: {

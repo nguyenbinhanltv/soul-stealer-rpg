@@ -29,6 +29,7 @@ import { kick, SwingLead } from '../world/hand';
 import { answerText, flashColor, healthDrain } from './worldFeedback';
 import { WorldBlades } from './worldBlades';
 import { WorldEffects } from './worldEffects';
+import { Run } from './worldFists';
 import { WorldThreats } from './worldThreats';
 import type { WorldLink } from '../net/world';
 import { boons, trigger } from '../world/huntingGrounds';
@@ -66,6 +67,8 @@ type Avatar = {
   glide?: Glide;
   /** Not drawn yet since he came into sight. */
   fresh: boolean;
+  /** How far his last dash has come, if he goes on bare feet. */
+  run?: Run;
   target: Pose;
   departed?: { pose: Pose; since: number; tick: number };
 };
@@ -415,6 +418,14 @@ export class WorldView {
         riding: !!animals?.[1],
       },
     );
+    // Bare feet leave dust and wind behind them. The other two leave ghosts, see WorldActor.
+    if (a.calling === 'fist') {
+      const run = (v.run ??= new Run());
+      // Others are drawn a little behind where they are, and some of the way is still to come when their pose is over.
+      if (a.anim !== 'dash' && !(run.going && distance(goal, root.position) > 1)) run.rest();
+      else if (distance(a, this.predicted) < 19)
+        this.effects.dash(run, root.position, a.face, own ? {} : { remote: true, hostile: this.rival(link.frame, a) }, this.allies(link.frame));
+    }
     if (own && link.frame?.areaPreview && !link.frame.duel && !link.staged) {
       const stroke = this.hand.draw(a, goal, v.actor.progress, time * 1000);
       if (stroke) {
@@ -436,6 +447,14 @@ export class WorldView {
       warned: this.threats.covers(goal, 1.2),
     });
     if (hoof) this.effects.hoof(root.position, v.actor.body.model.rotation.y, hoof, !!this.map?.winter);
+  }
+  /** Whether he is on the other side of a match. The region only says so of what somebody does. */
+  private rival(frame: Frame | undefined, { id }: Pose) {
+    return frame?.duel?.opponents.includes(id) || undefined;
+  }
+  /** How much he wants to see of what others do. The choice is only there where the area can be tried. */
+  private allies(frame: Frame | undefined) {
+    return frame?.areaPreview ? this.settings.allyFx : undefined;
   }
   private get heavy() {
     return this.context.quality.level === 'low' || this.governor.given > 0 || this.governor.scale < 1;
@@ -496,8 +515,7 @@ export class WorldView {
       }
       frame = { ...frame, events: this.hand.receive(frame.events, this.stamp) };
     }
-    this.effects.setField(frame.areaPreview ? this.settings.allyFx : undefined);
-    this.effects.receive(frame.events, self);
+    this.effects.receive(frame.events, self, this.allies(frame));
     for (const e of frame.events) {
       if (frame.areaPreview && e.type === 'death' && e.amount) {
         // Only a confirmed death can keep a local model past its removal from the target list.
@@ -520,7 +538,7 @@ export class WorldView {
           e.x,
           1,
           e.z,
-          flashColor(e, frame.areaPreview),
+          flashColor(e),
           (e.type === 'parry' ? 2.5 : 0.85) * this.cast.flash,
           0.18,
         );
@@ -833,7 +851,7 @@ export class WorldView {
     this.effects.pure = this.pure && !this.calm.matches;
     this.effects.draw(
       dt, p, this.threats.fields, !!this.threats.active.size,
-      this.effects.pure && this.threats.covers(p, this.effects.inked),
+      this.effects.pure && this.threats.covers(p, this.effects.inked), this.calm.matches,
     );
     this.sign(link, p);
     if (link.hero)

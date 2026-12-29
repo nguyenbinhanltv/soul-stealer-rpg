@@ -68,6 +68,30 @@ The Tower draws 98–105 times on low and 140–151 times on medium and high, be
 
 **Pictures.** 31 open world scenes at three levels, three pictures each: a median of 0.013% of the pixels is off by more than 8 of 255. The worst is 0.36%, where a banner and a boat sway one frame ahead of before; with the old clock it is 0.07%. What remains are single pixels along edges. Tower, four seasons at three levels, three pictures each: no pixel is off by more than 1 of 255. `world-stones.mjs` draws one frozen frame of the real game both ways and fails if more than one pixel in a thousand moves.
 
+## The ground for the effects of the open world, December 2026
+
+Quỷ Môn with four fighters, two swords, a fist and an array master, who all use everything they have on the same beat, on top of the fight itself. A fixed scene, 90 frames, RTX 3060 Ti, 844 × 390 on low and 1280 × 720 on the others. "New pieces" is the same with what waits for the new skills on top: walls of water, drum faces, splinters, 264 swords of shadow, the great sword, discs, slits, feathers and a storm of nine bolts.
+
+| | Low | Medium | High |
+| --- | ---: | ---: | ---: |
+| Draw calls, 95th percentile, before → after | 58 → 60 | 71 → 73 | 71 → 73 |
+| With the new pieces | 65 | 80 | 80 |
+| Ceiling of the plan for four, 70 + 2.5 n and 110 + 4 n | 80 | 126 | 126 |
+| Processor, 95th percentile in ms, before → after | 1.0 → 1.5 | 1.8 → 1.7 | 1.4 → 1.5 |
+| Processor and graphics card, before → after | 2.8 → 2.9 | 3.4 → 4.3 | 2.8 → 3.8 |
+| With the new pieces | 2.7 | 3.5 | 4.0 |
+| GPU memory in MB, before → after | 135 → 136 | 190 → 190 | 225 → 225 |
+| With the new pieces | **148** | 203 | 238 |
+| Budget | 150 | 280 | 450 |
+
+Both builds ran in turn, twice each, and the lesser of the two is given. Other programs were running: a second pair was off by more than the two builds are from each other.
+
+In the real game (`world-profile.mjs --participants 4`, 30 s) the gate draws 50 times on low and 60 on medium, with frames of 18.6 and 18.4 ms at the 95th percentile.
+
+The great sword brings 12 MB of pictures when it is first called. On low that is all the room there is at 844 × 390, and more than there is in a larger window.
+
+**The Tower** did not change: four seasons and a fight with the sword wheel, Nhất Thiểm and Vạn Kiếm, where no pixel is off by more than 1 of 255.
+
 ## Second roadmap measurements
 
 The same production preview harness compared the deployed #10 build (350093f) with the final #25 build (fd5eb0d). A single Low run on each build used Chromium SwiftShader at 480 × 270, DPR 1, with 10 warm-up frames and 105 measured frames. The comparison uses `scripts/verify/compare-profiles.mjs`. The timings are sensitive to CPU contention and the 1% low uses just two frames.

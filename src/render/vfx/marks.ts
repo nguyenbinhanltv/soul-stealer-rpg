@@ -4,6 +4,7 @@ import type { RenderContext } from '../contracts';
 import { LiveBatch } from './batch';
 import { easeOut, lerp } from './math';
 import { Pool, progress, type Timed } from './pool';
+import { WET_GLSL } from './glints';
 import { BRUSH_GLSL, effectMaterial, ORDER } from './shading';
 
 /**
@@ -11,9 +12,11 @@ import { BRUSH_GLSL, effectMaterial, ORDER } from './shading';
  * crack  broken ground, glowing at first
  * glow   a soft pool of light
  * wake   a long streak that runs after someone
+ *
+ * and for one frame at a time, a whole ring of sawteeth. Each tooth used to be a mark of its own.
  */
-const KIND = { ring: 0, crack: 1, glow: 2, wake: 3 } as const;
-export type MarkKind = keyof typeof KIND;
+const KIND = { ring: 0, crack: 1, glow: 2, wake: 3, teeth: 4 } as const;
+export type MarkKind = Exclude<keyof typeof KIND, 'teeth'>;
 
 /** Height above the walkable surface. Telegraphs lie just below. */
 const LIFT = 0.045;
@@ -45,9 +48,9 @@ float cracks(vec2 p, float radius, float wide, float count, float start, float s
 
 const VERTEX = /* glsl */ `
 attribute vec4 aPlace;  // x, z, yaw, kind
-attribute vec4 aSize;   // half width, half length, line width, seed
+attribute vec4 aSize;   // half width, half length, line width or how long teeth are, seed or how many teeth there are
 attribute vec4 aTint;   // rgb, cover
-attribute vec3 aPhase;  // progress, power, ring radius or how far a wake has run
+attribute vec3 aPhase;  // progress or the share of teeth that is left, power, ring radius or how far a wake has run
 varying vec2 vAt;
 varying vec4 vSize;
 varying vec4 vTint;
@@ -78,7 +81,8 @@ ${BRUSH_GLSL}
 ${CRACKS_GLSL}
 void main() {
   vec3 tint = vTint.rgb;
-  vec3 hot = kindle(tint);
+  // Ink has nothing in it that could burn.
+  vec3 hot = mix(tint, kindle(tint), smoothstep(0.02, 0.12, max(tint.r, max(tint.g, tint.b))));
   float t = vPhase.x;
   float power = vPhase.y;
   if (vKind < 0.5) {
@@ -101,6 +105,25 @@ void main() {
     float l = length(vAt / vSize.xy);
     float soft = pow(max(0.0, 1.0 - l), 2.2);
     paint(tint * soft * power, vTint.a * soft);
+  } else if (vKind > 3.5) {
+    float l = length(vAt);
+    float long_ = vSize.z;
+    float foot = vPhase.z - long_;
+    float a = fract(atan(vAt.x, vAt.y) / 6.28318 + 1.0) * vSize.w;
+    float half_ = 3.14159 / vSize.w * l;
+    // Metres inside a tooth, which points outwards.
+    float d = ((vPhase.z - l) / long_ - abs(fract(a) - 0.5) * 2.0) * half_ * long_ / length(vec2(half_, long_));
+    d = min(d, l - foot);
+    float px = fwidth(l);
+    float line = 0.02 + long_ * 0.06;
+    float rim = max(1.0 - smoothstep(line - px, line + px, abs(d - line)), 1.0 - smoothstep(line * 0.6 - px, line * 0.6 + px, abs(l - foot)));
+    float inside = smoothstep(-px, px, d);
+    // They go out one after the other, and what is left is ink.
+    float burns = mix(0.14, 1.0, saturate(t * vSize.w - floor(a)));
+    float edge = smoothstep(-line * 2.2, -line, d) * step(foot - line, l);
+    vec3 light = (tint * (rim * 0.9 + inside * 0.28) + hot * rim * 0.25) * burns * power;
+    float cover = vTint.a * max(max(rim, edge * 0.9), inside * 0.6);
+    paint(${WET_GLSL} * cover + light, cover);
   } else {
     float u = vAt.y / vSize.y * 0.5 + 0.5;
     float v = abs(vAt.x) / vSize.x;
@@ -141,14 +164,16 @@ export class Marks {
     born: 0, life: 1, kind: 0, x: 0, z: 0, yaw: 0, width: 1, length: 1, from: 0, line: 0.1, stroke: 0.4, power: 1, cover: 0.5, tint: new Color(), seed: 0,
   }));
 
-  constructor(ctx: Pick<RenderContext, 'scene'>, uniforms: Record<string, IUniform>) {
+  /** `order`: where warnings lie above everything of his, his marks lie beneath them. */
+  constructor(ctx: Pick<RenderContext, 'scene'>, uniforms: Record<string, IUniform>, order: number = ORDER.mark) {
     this.batch = new LiveBatch(ctx.scene, {
       name: 'marks',
       shape: new PlaneGeometry(1, 1),
       material: effectMaterial('marks', { uNoise: uniforms.uNoise }, VERTEX, FRAGMENT),
       layout: LAYOUT,
       capacity: this.pool.items.length + 72,
-      order: ORDER.mark,
+      kept: this.pool.items.length + 30,
+      order,
     });
   }
 
@@ -177,6 +202,11 @@ export class Marks {
   circle(x: number, z: number, radius: number, line: number, seed: number, tint: Color, power: number, cover: number, drawn = 1): void {
     const bounds = radius * 1.02 + line * 1.8;
     this.write(KIND.ring, x, z, 0, bounds, bounds, line, seed, tint, cover, 0.2 * drawn, power, radius);
+  }
+
+  /** A ring of teeth for this frame only, their points at `radius`. The share `left` of them still burns, clockwise from `yaw`. */
+  teeth(x: number, z: number, yaw: number, radius: number, long: number, count: number, tint: Color, power: number, cover: number, left = 1): void {
+    this.write(KIND.teeth, x, z, yaw, radius + 0.1, radius + 0.1, long, count, tint, cover, left, power, radius);
   }
 
   /** A wake that stays where it is, for this frame only. */

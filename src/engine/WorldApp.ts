@@ -6,7 +6,7 @@ import type { GateInfo } from '../world/protocol';
 import { WorldLink } from '../net/world';
 import { WorldView } from '../render/worldView';
 import type { LoadedAssets } from '../render/assets';
-import { key, neutral, type Effect, type Reply } from '../world/protocol';
+import { key, neutral, type Effect, type Pose, type Reply } from '../world/protocol';
 import { distance, pt, type Point } from '../world/shore';
 import { Soundscape } from '../audio/Soundscape';
 import type { Cue } from '../audio/cues';
@@ -241,7 +241,7 @@ export class WorldApp {
     }
     this.link.connect(take);
   }
-  private feedback(self: Point, events: Effect[], winter: boolean) {
+  private feedback(self: Point & Partial<Pick<Pose, 'calling'>>, events: Effect[], winter: boolean) {
     if (this.hidden || !events.length) return;
     const preview = this.link.frame?.areaPreview;
     const others = preview ? hud.get().settings.others / 100 : 1;
@@ -261,7 +261,7 @@ export class WorldApp {
       if (d > 12 || (e.remote && e.type === 'soul')) continue;
       // A circle is heard when it goes off. What it goes on burning is only seen.
       if (e.type === 'pulse' && !e.chained) continue;
-      const { sound, rate } = worldCue(e, preview);
+      const { sound, rate } = worldCue(e, preview, self.calling);
       if (seen.has(sound)) continue;
       seen.add(sound);
       this.sound.effect(
