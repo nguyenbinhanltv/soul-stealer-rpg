@@ -1,5 +1,5 @@
 /** The nine clips that Võ phu and Trận sư have for themselves, as they ship, and the switch that shows them. */
-import { AnimationMixer, Group, Scene, Vector3, type AnimationClip } from 'three';
+import { AnimationMixer, Group, Line3, Ray, Scene, Sphere, Triangle, Vector3, type AnimationClip, type SkinnedMesh } from 'three';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Settings } from '../../src/engine/settings';
 import { feetOf, strideOf } from '../../src/render/actors/stride';
@@ -27,6 +27,47 @@ function played({ clips, model }: Rig, name: string, look: (frame: number) => vo
   return { clip, last };
 }
 const placeOf = ({ part }: Rig, bone: string) => part(bone).getWorldPosition(new Vector3());
+
+/** Which points of her body are the trousers, and which faces the outside of her robe behind her, told from how she stands at rest. */
+function dressOf(mesh: SkinnedMesh) {
+  const { index, attributes } = mesh.geometry;
+  const { position, skinIndex, skinWeight } = attributes;
+  const { bones, boneInverses } = mesh.skeleton;
+  const kinds = bones.map(({ name }) => (/^(thigh|shin)_/.test(name) ? 'leg' : /^hem_/.test(name) ? 'hem' : ''));
+  const share = (i: number, kind: string) => [0, 1, 2, 3].reduce((sum, k) => sum + (kinds[skinIndex.getComponent(i, k)] === kind ? skinWeight.getComponent(i, k) : 0), 0);
+  const joint = (name: string) => new Vector3().setFromMatrixPosition(boneInverses[bones.findIndex((bone) => bone.name === name)].clone().invert());
+  const at = (i: number) => new Vector3().fromBufferAttribute(position, i).applyMatrix4(mesh.bindMatrix);
+  const hips = joint('hips');
+  // The front of the robe goes with her legs as well, but further away from them.
+  const legs = ['L', 'R'].flatMap((side) => [new Line3(joint('thigh_' + side), joint('shin_' + side)), new Line3(joint('shin_' + side), joint('foot_' + side))]);
+  const near = (p: Vector3) => Math.min(...legs.map((leg) => leg.closestPointToPoint(p, true, new Vector3()).distanceTo(p)));
+  const trousers: number[] = [];
+  for (let i = 0; i < position.count; i += 7) if (share(i, 'leg') > 0.95 && at(i).z < hips.z + 0.02 && near(at(i)) < 0.13) trousers.push(i);
+  const faces: number[][] = [];
+  for (let k = 0; k < index!.count; k += 3) {
+    const face = [0, 1, 2].map((j) => index!.getX(k + j));
+    if (!face.every((i) => share(i, 'hem') > 0.3)) continue;
+    const [a, b, c] = face.map(at);
+    const out = new Vector3().add(a).add(b).add(c).divideScalar(3).sub(hips).setY(0);
+    // Its lining looks at her legs.
+    if (out.z < -0.03 && new Triangle(a, b, c).getNormal(new Vector3()).dot(out) > 0) faces.push(face);
+  }
+  return { trousers, faces };
+}
+
+/** How much of her trousers can be seen through the back of her robe, as a share: from behind on the level, or down from where the game looks. */
+function shownBehind(mesh: SkinnedMesh, { trousers, faces }: ReturnType<typeof dressOf>) {
+  const place = (i: number) => mesh.getVertexPosition(i, new Vector3()).applyMatrix4(mesh.matrixWorld);
+  const cloth = faces.map((face) => new Triangle(...(face.map(place) as [Vector3, Vector3, Vector3])));
+  const balls = cloth.map(({ a, b, c }) => new Sphere().setFromPoints([a, b, c]));
+  const points = trousers.map(place);
+  const hit = new Vector3();
+  const through = (p: Vector3, look: Vector3) => {
+    const ray = new Ray(p, look);
+    return cloth.some(({ a, b, c }, k) => ray.intersectsSphere(balls[k]) && ray.intersectTriangle(a, b, c, true, hit) && hit.distanceTo(p) < 0.2);
+  };
+  return Math.max(...[0.1, 0.82].map((down) => points.filter((p) => through(p, new Vector3(0, -Math.sin(down), Math.cos(down)))).length)) / points.length;
+}
 
 describe.each(TWO)('%s', (id) => {
   it('stands on the ground, and where he stands he does not slide', async () => {
@@ -177,6 +218,25 @@ describe('the switch', () => {
       for (let i = 84; i < 300; i++) actor.pose(poseOf(calling, { anim: 'death', hp: 0, until: 21 + 480 }), 1 / FPS, 21 + i, 0, 0, 0, 4);
       expect(Math.abs(chest() - lies), calling).toBeLessThan(0.02);
     }
+  });
+
+  it('keeps her legs in her robe when she falls', () => {
+    const actor = new WorldActor(castOf(true), poseOf('seal'), false);
+    const root = new Group();
+    root.add(actor.body.model);
+    const mesh = actor.body.mesh as SkinnedMesh;
+    const dress = dressOf(mesh);
+    expect(Math.min(dress.trousers.length, dress.faces.length)).toBeGreaterThan(300);
+    for (let tick = 1; tick <= 20; tick++) actor.pose(poseOf('seal'), 1 / FPS, tick, 0, 0, 0, 4);
+    const shown: number[] = [];
+    for (let i = 0; i <= 84; i++) {
+      actor.pose(poseOf('seal', { anim: 'death', hp: 0, until: 21 + 480 }), 1 / FPS, 21 + i, 0, 0, 0, 4);
+      if (i % 4) continue;
+      root.updateMatrixWorld(true);
+      shown.push(shownBehind(mesh, dress));
+    }
+    // In the fall of the ronin it is a thirtieth of them.
+    expect(Math.max(...shown)).toBeLessThan(0.02);
   });
 
   it.each(ways)('lets a greeting begin with itself and take its time (oneself $own, footwork $footwork)', ({ own, footwork }) => {
