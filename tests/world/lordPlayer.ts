@@ -35,10 +35,13 @@ export function refuge(strokes: readonly Stroke[], p: Point, t: number): Point |
       }
   }
 }
+/** Whether the fox is one of several now. Then nothing strikes for him, and a skill may meet a shadow. */
+export const searching = ({ act, motion }: LordView) => act === 'maze' && (motion === 'move' || motion === 'attack');
 /** What he presses on this tick, from nothing but what every player is shown. In the maze of the fox nothing strikes for him,
  * and `lord` is the one he goes for. */
-export function hands({ strokes, away, act, motion }: LordView, lord: Point, p: Point, t: number, ready = true, near = 1.7): Input {
-  const live = strokes.filter((s) => s.ends >= t),
+export function hands(view: LordView, lord: Point, p: Point, t: number, ready = true, near = 1.7): Input {
+  const { strokes, away } = view,
+    live = strokes.filter((s) => s.ends >= t),
     flee = refuge(
       live.filter((s) => s.firm),
       p,
@@ -49,7 +52,7 @@ export function hands({ strokes, away, act, motion }: LordView, lord: Point, p: 
     runs = !!to && d > (flee ? 0.1 : near);
   const blow = nextBlow(live, p, t),
     guards = blow && blow.warn - t <= 6,
-    searches = act === 'maze' && (motion === 'move' || motion === 'attack'),
+    searches = searching(view),
     strikes = !flee && !away && (!searches || (!blow && distance(p, lord) <= near + 0.3));
   return {
     x: runs ? (to.x - p.x) / d : 0,

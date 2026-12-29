@@ -159,21 +159,23 @@ Cờ `lords` mở thêm ba phụ bản, mỗi nơi một trận, cho 1–4 ngư�
 | Phụ bản | Mở khi | Bài học | Bản Hiểm thêm |
 | --- | --- | --- | --- |
 | Vực Rồng, **Giao Long** | Vượt Điện Vọng Chuông | Nhìn mặt nước. Vệt nước cho biết nó trồi lên ở đâu. Lũ là bức tường chỉ có một khe | Lũ dồn thêm đợt hai, khe hở nằm chỗ khác |
-| Đồi Xương, **Vạn Cốt** | Vượt Vực Rồng | Hắn không rời chỗ. Chỉ bàn tay vừa đánh xuống mới đánh được | Bàn tay đang xòe khép lại thêm một lần |
+| Đồi Xương, **Vạn Cốt** | Vượt Vực Rồng | Nó không rời chỗ. Chỉ bàn tay vừa đánh xuống mới đánh được | Bàn tay đang xòe khép lại thêm một lần |
 | Động Hồ Ly, **Cửu Vĩ Hồ** | Vượt Đồi Xương | Chỉ con thật soi bóng dưới nước. Đuôi nào sáng trước thì quất trước | Giữa mê trận sương phủ thêm lần nữa, chúng đổi chỗ |
 
 - **Mỗi đòn hiện trên sàn trước khi đánh:** 40 khung với đòn đỡ được, 60 khung với nước, xương và lửa, thứ không đỡ được. Hình vẽ, vùng trúng và lúc đỡ đọc từ một phép tính trong [lords.ts](../../src/world/lords.ts).
+- **Mê trận của Cửu Vĩ Hồ chỉ tính đòn có chủ ý.** Tự đánh dừng lại, vòng Bày Trận vẽ từ trước lúc sương tan không tính. Tự tay đánh trúng con thật thì nó choáng 3 giây. Không ai tìm ra thì cả bầy lao tới, rồi nó chỉ thở dốc 1,5 giây. Đỡ cú lao của bóng không làm nó đau. Đỡ đúng cú lao của nó thì nó mất máu, nhưng không tính là đã tìm ra.
 - **Thắng lần đầu** được dị bảo và hồn của thủ lĩnh ấy. Từ đó về sau mỗi trận trả 26 tu vi, 5 tro, bản Hiểm 40 tu vi, 7 tro.
 
-**Đo bằng bot ngày 29/12/2026**, `node scripts/verify/world-dungeons.mjs`: ba lớp, 1 tới 4 người, đồ khởi đầu và đồ Quy Chân, mỗi ô bốn trận. Máy đấu né mọi đòn không đỡ được, đỡ mọi đòn còn lại, nghỉ 8 giây giữa hai trận. Thắng hết mọi trận.
+**Đo bằng bot ngày 30/12/2026**, `node scripts/verify/world-dungeons.mjs`: ba lớp, 1 tới 4 người, đồ khởi đầu và đồ Quy Chân, mỗi ô bốn trận. Máy đấu né mọi đòn không đỡ được, đỡ mọi đòn còn lại, nghỉ 8 giây giữa hai trận. Trong mê trận nó biết ngay con thật, như người nhìn mặt nước. Dòng cuối là máy đấu chỉ đoán (`--blind`). Thắng hết mọi trận.
 
 | | Truyện, giây | Hiểm, giây | Tu vi mỗi giờ, cao nhất |
 | --- | ---: | ---: | ---: |
-| Giao Long | 132–178 | 187–260 | 738 |
+| Giao Long | 119–184 | 179–270 | 770 |
 | Vạn Cốt | 134–196 | 181–253 | 762 |
-| Cửu Vĩ Hồ | 117–165 | 173–252 | 796 |
+| Cửu Vĩ Hồ | 117–162 | 175–256 | 787 |
+| Cửu Vĩ Hồ, chỉ đoán | 120–184 | 184–302 | 750 |
 
-Mức cho phép là 1.122. Thêm `--each` thì đo lần lượt cả mười hai áo và ngọc ở ba nơi này, cao nhất vẫn 796. Ở hai phụ bản cũ, mặc món mới vẫn cao nhất 1.116.
+Mức cho phép là 1.122. Thêm `--each` thì đo lần lượt cả mười hai áo và ngọc: ở Vực Rồng cao nhất vẫn 770, ở Động Hồ Ly 783. Ở hai phụ bản cũ, mặc món mới vẫn cao nhất 1.116.
 
 Ngọc Hồ Ly từng làm mọi quái mất dấu mỗi khi lướt: Kiếm tu hay né săn nhanh hơn 7,2%, người vừa lướt vừa đuổi lại chậm đi tới 17% vì quái bỏ về chỗ. Luật bây giờ chỉ tính con đang chạy theo mà chưa bị đánh. Đo 24 lượt săn cho mỗi lối đánh: từ −1,2% tới 4,8%, dưới mức 5%.
 

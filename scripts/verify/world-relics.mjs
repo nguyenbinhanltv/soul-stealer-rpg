@@ -74,7 +74,7 @@ async function measure(calling) {
   const [
     { Encounter },
     { lordRooms },
-    { refuge },
+    { refuge, searching },
     { lordKinds, nextBlow },
     { Zone, dashFrom },
     { freshHero, recipes },
@@ -170,7 +170,8 @@ async function measure(calling) {
       hold = reach(way, 1.7);
     let lost = 0;
     while (!room.won && z.t < room.deadline && !p.dead) {
-      const { strokes, away } = room.view().lord,
+      const view = room.view().lord,
+        { strokes, away } = view,
         [boss] = room.enemies,
         flee = refuge(strokes.filter((s) => s.firm && s.ends >= z.t), p, z.t),
         foe = away || flee ? undefined : boss,
@@ -178,7 +179,10 @@ async function measure(calling) {
         near = blow ? [{ id: blow.id, warn: blow.warn, x: boss.x, z: boss.z }] : [],
         act = think(z, p, near, foe, undefined);
       p.lastInput = z.t;
-      const keys = act.keys === key.cast && (flee || away) ? 0 : act.keys;
+      // Among her shadows he strikes the fox by hand, and nothing before he is beside her.
+      const looks = searching(view) && !flee && !blow,
+        beside = foe && distance(p, foe) <= hold + 0.3,
+        keys = looks ? (beside ? key.slash : 0) : act.keys === key.cast && (flee || away) ? 0 : act.keys;
       p.input = { ...steer(p, flee ?? act.to ?? foe, flee || act.to ? 0.1 : hold), keys };
       z.step();
       lost += blood(z);

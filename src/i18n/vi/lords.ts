@@ -27,7 +27,7 @@ export default areaLike<typeof english>()({
   fox_blade: 'Dồn đòn khi nó choáng hoặc thở dốc.',
   fox_cover: 'Đứng gần nó, đỡ cú vồ cho cả đội.',
   foxPeril: 'Giữa mê trận, sương phủ thêm lần nữa và chúng đổi chỗ.',
-  foxOmen: 'Tan vào sương, nó hiện ra thành nhiều con, Tự đánh dừng lại. Chỉ con thật soi bóng dưới nước. Chém nhầm thì lửa bùng dưới chân người chém.',
+  foxOmen: 'Tan vào sương, nó hiện ra thành nhiều con và Tự đánh dừng lại. Chỉ con thật soi bóng dưới nước. Đánh nhầm thì lửa bùng dưới chân người đánh.',
 
   /** While nothing reaches him, in the corner where the goal stands. */
   wait: 'Chờ thời cơ',
@@ -72,7 +72,7 @@ export default areaLike<typeof english>()({
   foxFires: 'Lửa bay tới chỗ bạn vừa đứng. Đi liên tục!',
   foxOpen: 'Nó thở dốc. Tấn công!',
   foxVeils: 'Nó sắp tan vào sương.',
-  foxHides: 'Chỉ con thật soi bóng dưới nước. Tự tay chém nó!',
+  foxHides: 'Chỉ con thật soi bóng dưới nước. Tự tay đánh nó!',
   foxBurns: 'Nhầm bóng! Rời vòng lửa dưới chân.',
   foxLeaps: 'Chúng lần lượt lao tới. Đỡ, hoặc rời dải đỏ.',
   foxFound: 'Đúng con thật! Nó choáng, tấn công!',
