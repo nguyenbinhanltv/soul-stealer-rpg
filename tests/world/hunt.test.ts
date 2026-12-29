@@ -2,27 +2,16 @@ import { afterEach, it, expect, vi } from 'vitest';
 import { beginHunt, directHunt, huntView, stopHunt, watchHands } from '../../server/world/autoHunt';
 import { initial } from '../../server/world/store';
 import { Region } from '../../server/world/region';
-import { freshHero, grant, pouchSize } from '../../src/world/build';
+import { pouchSize } from '../../src/world/build';
 import { budget, parseHunt, huntCredit, recordHunt } from '../../src/world/expedition';
-import { features, unlock } from '../../src/world/journey';
 import { lot } from '../../src/world/workshop';
 import { camps, distance, offset, origin } from '../../src/world/shore';
 import { Zone, type Settlement } from '../../src/world/zone';
 import { HZ, key, neutral, type Frame } from '../../src/world/protocol';
 import { resolveHits, type Contribution, type Fighter } from '../../src/world/hits';
+import { setup } from './hunters';
 afterEach(() => vi.unstubAllGlobals());
 const args = 'trip:20:40:12:1:1:reed:1:0,1';
-function setup() {
-  const h = freshHero('Lan');
-  unlock(h, [...features], 0);
-  h.linked = true;
-  h.journey!.story.choices.push(0);
-  const log = h.journey!.hunt!;
-  log.known.push(0, 1, 5, 6);
-  const z = new Zone('shore', 'a'),
-    p = z.join('a', h);
-  return { h, z, p, log };
-}
 it('requires a linked account, a completed hand lesson and one to three unique known regular camps', () => {
   const { h } = setup();
   expect(parseHunt(h, args, 0).route).toEqual([0, 1]);
@@ -403,117 +392,6 @@ it('ends a trip when a page is opened, and not when the window loses the focus o
   expect(after(walk, hide)[0]).toBe('halt');
   expect(after({}, blur)).toEqual(['0,0,0']);
 });
-/** Twenty minutes on these camps with the live rules: so many hands, then so many trips, each with a hero of its own.
- * Nothing here is random, so the same people always bring home the same. A seed gives everybody another place to start
- * from, the trips another minute, and the hands up to ten seconds to look around before each camp. */
-function shift(route: number[], hands: number, trips: number, seed = 0, theirs = route) {
-  let state = seed;
-  const roll = (n: number) => (seed ? ((state = (1664525 * state + 1013904223) >>> 0) / 2 ** 32) * n : 0);
-  const z = new Zone('shore', 'shift');
-  const people = Array.from({ length: hands + trips }, (_, i) => {
-    const { h } = setup();
-    h.journey!.hunt!.known = [0, 1, 3, 4, 6, 7, 8];
-    return z.join(String(i), h, offset(origin, roll(Math.PI * 2), roll(6)));
-  });
-  const from = people.map((_, i) => (i < hands ? 0 : Math.floor(roll(60 * HZ)))),
-    going = people.map(() => ''),
-    walked = people.map(() => 0);
-  const kills = people.map(() => 0),
-    ends: string[] = [];
-  const regular = () =>
-    [...z.mobs.values()].filter(
-      (m) => ['husk', 'wisp'].includes(m.kind) && !m.child && route.some((i) => distance(m.home, camps[i]) < 8),
-    );
-  while (z.t < 20 * 60 * HZ) {
-    for (const [i, p] of people.entries()) {
-      p.lastInput = z.t;
-      if (i >= hands) {
-        if (z.t < from[i]) continue;
-        // Whoever has come home sets out again at once.
-        if (!p.trip && p.combat <= z.t) beginHunt(z, p, 'trip:20:40:12:1:1:none:0:' + theirs.join(','));
-        directHunt(z, p);
-        if (p.input.x || p.input.z) walked[i]++;
-        continue;
-      }
-      // The map shows which camps are awake and which comes back first. A careful player goes there and guards.
-      const all = regular(),
-        [foe] = all.filter((m) => z.visible(m)).sort((a, b) => distance(a, p) - distance(b, p)),
-        [next] = all.sort((a, b) => a.respawn - b.respawn);
-      const camp = camps.findIndex((c) => distance(c, (foe ?? next).home) < 8);
-      if (going[i] !== String(camp)) from[i] = z.t + Math.floor(roll(10 * HZ));
-      going[i] = String(camp);
-      const to = foe ?? camps[camp],
-        d = distance(p, to),
-        run = z.t >= from[i] && d > (foe ? 1.8 : 0.5);
-      const blow = [...z.mobs.values()].some((m) => m.warn > z.t && m.warn - z.t <= 6 && distance(m, p) < 6);
-      p.input = {
-        x: run ? (to.x - p.x) / d : 0,
-        z: run ? (to.z - p.z) / d : 0,
-        keys: blow ? key.slash : foe && d < 13 && p.cast <= z.t ? key.cast : 0,
-      };
-    }
-    z.step();
-    // The region looks once a second, also while nobody is on a trip.
-    if (z.t % HZ === 0) watchHands(z);
-    z.events.length = 0;
-    const now = (z.t * 1000) / HZ;
-    for (const e of z.settlements.splice(0)) {
-      if (e.hunt) recordHunt(people[+e.hunt.id].hero, e.hunt, now);
-      if (e.hunt?.reason) ends.push(e.hunt.reason);
-      for (const [id, r] of Object.entries(e.grants)) {
-        kills[+id]++;
-        if (r.automatic) huntCredit(people[+id].hero, r, now, () => 1);
-        else grant(people[+id].hero, r, () => 1);
-      }
-    }
-  }
-  return { kills, xp: people.map((p) => p.hero.xp), walked: walked.map((n) => n / HZ), ends };
-}
-it('earns about half of what a hand earns, and takes next to nothing from a hand on the same camps', () => {
-  // Two camps beside each other and a round of three. docs/mmorpg/expansion-balance.md, section 4.
-  for (const route of [
-    [0, 1],
-    [0, 1, 4],
-  ]) {
-    const hand = shift(route, 1, 0),
-      trip = shift(route, 0, 1),
-      both = shift(route, 1, 1);
-    expect(hand.kills[0], 'hand on ' + route).toBeGreaterThan(100);
-    expect(hand.xp).toEqual(hand.kills);
-    const share = trip.xp[0] / hand.xp[0];
-    expect(share, 'share on ' + route).toBeGreaterThanOrEqual(0.45);
-    expect(share, 'share on ' + route).toBeLessThanOrEqual(0.65);
-    expect(both.kills[0] / hand.kills[0], 'beside a trip on ' + route).toBeGreaterThanOrEqual(0.9);
-  }
-}, 60_000);
-it('takes at most a tenth from a hand, also with two trips on the same camps', () => {
-  // Rounds of two near camps and a far one: the hand comes back a little after the enemies do.
-  for (const route of [
-    [0, 1, 4],
-    [6, 7, 8],
-  ]) {
-    const kept = [0, 0],
-      walks: number[] = [];
-    const seeds = [1, 2, 3];
-    for (const seed of seeds) {
-      const [alone] = shift(route, 1, 0, seed).kills;
-      for (const trips of [1, 2]) {
-        const w = shift(route, 1, trips, seed);
-        kept[trips - 1] += w.kills[0] / alone / seeds.length;
-        walks.push(...w.walked);
-        expect(w.ends).toEqual([]);
-      }
-    }
-    expect(kept[0], 'beside one trip on ' + route).toBeGreaterThanOrEqual(0.9);
-    expect(kept[1], 'beside two trips on ' + route).toBeGreaterThanOrEqual(0.9);
-    // With all its camps taken a trip waits at the dock instead of walking up and down for twenty minutes.
-    expect(Math.max(...walks), 'walk on ' + route).toBeLessThan(240);
-  }
-  // A camp the hand does not go to feeds the trip all the same.
-  const shared = shift([0, 1], 1, 1, 1, [0, 1, 4]);
-  expect(shared.kills[1]).toBeGreaterThanOrEqual(40);
-  expect(shared.ends).toEqual([]);
-}, 120_000);
 /** Somebody fights at camp 0 by hand until so many enemies lie there, and goes back to the dock. */
 function byHand(z: Zone, p: Fighter, fell: number) {
   const pack = [...z.mobs.values()].filter((m) => !m.extras && distance(m.home, camps[0]) < 8),
