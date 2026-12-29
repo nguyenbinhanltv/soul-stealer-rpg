@@ -67,6 +67,7 @@ import {
 import type { LoadedAssets } from './assets';
 import type { AssetName } from './contracts';
 import { Glide } from './glide';
+import { AIR, ArenaStage, ENDED, type Place } from './arena/stage';
 import { radial, Shore } from './shore';
 
 type Avatar = {
@@ -147,7 +148,7 @@ export class WorldView {
   private camera = new T.PerspectiveCamera(40, 1, 0.1, 90);
   private hud = document.createElement('canvas');
   private g = this.hud.getContext('2d')!;
-  private map?: Shore;
+  private map?: Place;
   private actors = new Map<string, Avatar>();
   private glow = radial();
   private blob = new T.MeshBasicMaterial({
@@ -270,6 +271,8 @@ export class WorldView {
     }
   }
   private inset = 0;
+  /** A match is over, and its result is read beside whoever has fought it. */
+  lingers = false;
   /** Keep the player in the middle of the uncovered scene without changing the field of view. */
   setSheetOffset(px: number) {
     if (this.inset === px) return;
@@ -806,10 +809,10 @@ export class WorldView {
     g.globalAlpha = 1;
   }
   /** The same haze over the same ground as in the Tower. */
-  private breathe(haze: Haze) {
+  private breathe(haze: Haze, arena: boolean) {
     const { palette, season } = this.cast.env;
     haze.color.copy(palette.fog);
-    haze.density = palette.fogDensity * Math.min(1, HAZE_DISTANCE / this.camera.position.distanceTo(this.eye));
+    haze.density = arena ? AIR : palette.fogDensity * Math.min(1, HAZE_DISTANCE / this.camera.position.distanceTo(this.eye));
     haze.mist = season!.mist;
     season!.drawAt(this.context.quality.level);
   }
@@ -826,11 +829,17 @@ export class WorldView {
     const fps = this.settings.targetFps,
       busy = pressure(this.cpuMs, null, fps) === 'CPU';
     if (this.settings.adaptive && this.governor.update(dt, !frame.combat, fps, busy)) this.resolution();
-    if (!this.map || this.map.area !== area || this.map.winter !== winter || !!this.map.preview !== !!frame.areaPreview) {
+    const arena = !!frame.arena;
+    if (
+      !this.map || this.map.area !== area || this.map.winter !== winter || !!this.map.preview !== !!frame.areaPreview ||
+      this.map instanceof ArenaStage !== arena
+    ) {
       this.map?.dispose();
-      this.map = new Shore(this.context, area, winter, this.glow, frame.areaPreview);
+      this.map = arena
+        ? new ArenaStage(this.context, this.glow, winter, frame.areaPreview)
+        : new Shore(this.context, area, winter, this.glow, frame.areaPreview);
       this.scene.add(this.map.root);
-      this.scene.fog = this.haze ?? new T.FogExp2(area === 'lake' ? 0xb0dbe9 : 0x958696, 0.024);
+      this.scene.fog = this.haze ?? new T.FogExp2(area === 'lake' ? 0xb0dbe9 : 0x958696, arena ? AIR : 0.024);
     }
     const local = this.motion.advance(dt, time * 1000, input, frame, self);
     this.about = [...link.actors.values()];
@@ -847,18 +856,21 @@ export class WorldView {
         : seasonAt(p.x, p.z, env.biome);
     if (env.biome !== season && !env.turning) env.setBiome(season, p.x, p.z, true);
     if (env.air) env.air.still = this.calm.matches;
-    env.update(dt);
+    // Nobody walks into the arena, so its night is there at once.
+    env.update(arena && env.turning ? 60 : dt);
     this.weather.update();
     const delta = 1 - Math.exp(-dt * 12);
     this.look.set(p.x, 0, p.z);
     if (frame.duel) {
       const d = frame.duel;
       const rival = [...link.actors.values()]
-        .filter((a) => d.opponents.includes(a.id) && a.hp > 0)
+        // In the arena the one who has just fallen is still looked at.
+        .filter((a) => d.opponents.includes(a.id) && (arena || a.hp > 0))
         .sort((a, b) => distance(a, p) - distance(b, p))[0];
       const focus = d.war ? court : (rival ?? ringCenter);
       this.look.x += T.MathUtils.clamp((focus.x - p.x) * 0.5, -4, 4);
-      this.look.z += T.MathUtils.clamp((focus.z - p.z) * 0.5, -2, 2);
+      // While something is said above and below them, both stand a little lower than the middle.
+      this.look.z += T.MathUtils.clamp((focus.z - p.z) * 0.5, -2, 2) - (arena && d.count ? 0.8 : 0);
     } else if (hall) {
       this.look.x += Math.max(-2.2, Math.min(2.2, (court.x - p.x) * 0.37));
       this.look.z += Math.max(-3.2, Math.min(1.7, (court.z - p.z) * 0.56));
@@ -869,13 +881,16 @@ export class WorldView {
     for (const actor of link.actors.values())
       if ((actor.kind === 'warden' || actor.kind === 'gate') && distance(actor, p) < 14)
         target = actor.kind === 'gate' ? arenaShots.gate : arenaShots.boss;
+    if (this.lingers) target = ENDED;
     const shot = this.shot;
     for (const k of ['pitch', 'distance', 'lift', 'fov'] as const)
       shot[k] = T.MathUtils.damp(shot[k], target[k], quiet ? 2 : 4, dt);
     if (link.staged) this.present(link);
     const still = this.calm.matches || !this.settings.looks;
     this.room = T.MathUtils.damp(this.room, local.anim === 'myriad' && !still ? 0.18 : 0, 2.6, dt);
-    const zoom = (link.staged ? 1 : this.w < this.h ? 1.45 : frame.duel ? 1.23 : hall ? 1.14 : 1) * (1 + this.room);
+    // Both stand eight metres apart when a round begins, and on an upright phone both have to be seen.
+    const zoom =
+      (link.staged ? 1 : this.w < this.h ? (arena && frame.duel ? 2.25 : 1.45) : frame.duel ? 1.23 : hall ? 1.14 : 1) * (1 + this.room);
     this.camera.position.set(
       this.eye.x,
       shot.lift + Math.sin(shot.pitch) * shot.distance * zoom,
@@ -897,9 +912,9 @@ export class WorldView {
     this.camera.updateMatrixWorld();
     this.map.update(p, frame, dt, !!link.hero?.owned.includes('shrine'), this.camera.position, link.hero);
     const palette = this.cast.env.palette;
-    if (this.haze) this.breathe(this.haze);
+    if (this.haze) this.breathe(this.haze, arena);
     else if (this.scene.fog) {
-      if (frame.areaPreview) this.scene.fog.color.copy(palette.fog);
+      if (frame.areaPreview || arena) this.scene.fog.color.copy(palette.fog);
       else this.scene.fog.color.setHex(area === 'lake' ? 0xb0dbe9 : 0x958696);
     }
     this.skyLight.color.copy(palette.hemiSky);
@@ -1020,7 +1035,8 @@ export class WorldView {
       }
     }
     if (frame.duel || (frame.challenge && area === 'lake')) {
-      this.ring(frame.duel?.war ? court : ringCenter, ringRadius, ink + 'bb', 2);
+      // The floor of the arena ends where the ring does.
+      if (!arena) this.ring(frame.duel?.war ? court : ringCenter, ringRadius, ink + 'bb', 2);
       for (const [i, l] of (frame.duel?.lights ?? []).entries()) {
         const color = l.owner === null ? ink : l.owner === frame.duel?.side ? jade : red;
         this.ring(l, 3, color, 2, true);
@@ -1183,7 +1199,7 @@ export class WorldView {
         }
       }
     }
-    for (const [id, b] of Object.entries(marks(area))) {
+    for (const [id, b] of arena ? [] : Object.entries(marks(area))) {
       const d = distance(self, b);
       if (
         d > 16 ||
@@ -1207,7 +1223,7 @@ export class WorldView {
       const [x, y] = this.project(who, who.y + 1.8);
       if (this.placeLabel(x, y, who.name.length * 8, 21)) this.text(who.name, x, y, silk, 13);
     }
-    if (frame.area === 'lake' && frame.winter && !frame.iceOpen) {
+    if (frame.area === 'lake' && frame.winter && !frame.iceOpen && !arena) {
       const edge = marks('lake').ice;
       const [x, y] = this.project(edge, 0.3);
       if (distance(edge, self) < 13) {

@@ -109,6 +109,8 @@ export type Pairing = { id: string; even?: true; shade?: true; sides: [Corner, C
 export type Outcome = Pairing &
   Pick<Match, 'score' | 'winner' | 'forfeited'> & {
     rounds: Round[];
+    /** With which blades both came, also if no round was fought to its end. */
+    blades: [Family, Family];
     /** Somebody who came for this match only is taken back to where they were. */
     home?: true;
   };
