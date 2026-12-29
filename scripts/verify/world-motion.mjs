@@ -4,7 +4,8 @@
  * a picture costs with twelve fighters on the quality `low`. Fighters are seen as their own page draws them and as another
  * page does, 75 ms from the region either way. It takes about two minutes.
  * With --sheets it writes rows of pictures to artifacts/world-motion instead, the flag off above and on below:
- *   node scripts/verify/world-motion.mjs [--sheets strike,dash,skill,hurt,turn,tap,cut,stop,fall] [--callings sword,fist,seal] [--who p1,me] */
+ * --try clips turns other switches of src/flags.ts on for all of it.
+ *   node scripts/verify/world-motion.mjs [--try clips] [--sheets strike,dash,skill,hurt,turn,tap,cut,stop,fall] [--callings sword,fist,seal] [--who p1,me] */
 import { strict as assert } from 'node:assert';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
@@ -15,10 +16,12 @@ import { between, Blind, drawn, heading, TURNED, Turning, turns } from './world-
 import { gather, modules, Stage } from './world-motion-stage.mjs';
 
 const { values } = parseArgs({
-  options: { sheets: { type: 'string' }, callings: { type: 'string', default: 'sword,fist,seal' }, who: { type: 'string', default: 'p1' }, port: { type: 'string', default: '5461' } },
+  options: { sheets: { type: 'string' }, callings: { type: 'string', default: 'sword,fist,seal' }, who: { type: 'string', default: 'p1' }, port: { type: 'string', default: '5461' }, try: { type: 'string', default: '' } },
 });
 const callings = values.callings.split(',');
 const out = 'artifacts/world-motion';
+// The switches are read from an address, which Node has none of.
+globalThis.location = { search: '?try=' + values.try };
 mkdirSync(out, { recursive: true });
 
 /** The region draws lots with the crypto module, which a page has under another name. */
@@ -249,10 +252,10 @@ async function open(browser, { width, height, quality }) {
       };
     }
   });
-  await page.route('**/stage?automation', (route) =>
+  await page.route('**/stage?automation*', (route) =>
     route.fulfill({ contentType: 'text/html', body: '<!doctype html><style>*{margin:0}#host{position:fixed;inset:0}#host canvas{width:100%;height:100%}</style><div id=host></div>' }),
   );
-  await page.goto(vite.resolvedUrls.local[0] + 'stage?automation');
+  await page.goto(vite.resolvedUrls.local[0] + 'stage?automation&try=' + values.try);
   await page.evaluate(
     async ({ modules, quality }) => {
       const load = (file) => import(file);

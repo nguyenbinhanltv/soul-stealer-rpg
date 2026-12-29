@@ -103,9 +103,7 @@ it('knows the clips as long as they are made', { timeout: 60000 }, () => {
   for (const [calling, clips] of Object.entries(made))
     for (const clip of used(calling)) {
       const wanted = contract[figures[calling]].clips[clip];
-      // Each calling borrows the clips it has none of from the ronin.
-      const { seconds } = clips[clip] ?? (wanted ? made.sword[clip] : {});
-      if (wanted) expect(Math.abs(seconds - wanted), calling + ' ' + clip).toBeLessThan(1 / 60);
+      if (wanted) expect(Math.abs(clips[clip]?.seconds - wanted), calling + ' ' + clip).toBeLessThan(1 / 60);
       else expect(missing).toContain(clip);
     }
 });

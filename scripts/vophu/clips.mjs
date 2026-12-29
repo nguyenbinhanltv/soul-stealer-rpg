@@ -4,8 +4,8 @@
  * and how straight the arm is. `blade` is where the thumb of the right fist points, `fingers` where
  * the left knuckles point. Blows land at 0.34 of a clip, those of the rush at 0.4 and 0.72.
  */
-import { RUN } from '../ronin/clips.mjs';
-import { joined, perform, timed, tracksOf } from '../ronin/stance.mjs';
+import { RUN, step, steps, swap, twice } from '../ronin/clips.mjs';
+import { FPS, joined, perform, timed, tracksOf } from '../ronin/stance.mjs';
 
 const TAU = Math.PI * 2;
 const still = (value) => [[0, value]];
@@ -173,6 +173,207 @@ const COMBO = { slash_1: [0.36, PUNCH_1], slash_2: [0.36, PUNCH_2] };
 /** Clips of one group are one movement, cut where the next may begin. */
 const GROUPS = [{ ...COMBO, slash_3: [0.5, PUNCH_3] }, { ...COMBO, thrust: [0.5, LUNGE] }, { ...COMBO, whirl: [0.5, SPIN] }];
 
+/** Without a hat his fists may come up before his face. */
+const low = (keys) => base({ bareheaded: still(1), ...keys });
+
+/** Both fists gathered at the right flank and all of his weight on the back leg. He is there at once and then only sinks. */
+const CAST = low({
+  hips: [[0, BARE.hips], [4, [-0.02, 0.05, -0.17]], [8, [-0.04, 0.075, -0.265]], [20, [-0.042, 0.08, -0.28]], [27, BARE.hips]],
+  hips_turn: [[0, BARE.hips_turn], [7, [8, 0, -44]], [20, [8, 0, -47]], [27, BARE.hips_turn]],
+  spine: [[0, BARE.spine], [8, [7, 0, -9]], [20, [8, 0, -10]], [27, BARE.spine]],
+  chest: [[0, BARE.chest], [3, [5, 0, 0]], [9, [9, 0, -18]], [20, [10, 0, -20]], [27, BARE.chest]],
+  look: [[0, BARE.look], [8, [4, 0, -4]], [20, [5, 0, -4]], [27, BARE.look]],
+  shoulder_L: [[0, BARE.shoulder_L], [8, [-0.02, -0.04, 0]], [20, [-0.022, -0.044, -0.002]], [27, BARE.shoulder_L]],
+  shoulder_R: [[0, BARE.shoulder_R], [8, [0, 0.045, 0.004]], [20, [0, 0.05, 0.004]], [27, BARE.shoulder_R]],
+  sword: [[0, BARE.sword], [3, [-44, -30, 0.5]], [8, [-104, -44, 0.52]], [20, [-106, -45, 0.54]], [27, BARE.sword]],
+  blade: [[0, BARE.blade], [8, [-60, 40]], [20, [-62, 38]], [27, BARE.blade]],
+  hand: [[0, BARE.hand], [4, [-8, -34, 0.56]], [8, [-74, -48, 0.7]], [20, [-77, -48, 0.72]], [27, BARE.hand]],
+  fingers: [[0, BARE.fingers], [8, [-96, -10, 60]], [20, [-98, -12, 60]], [27, BARE.fingers]],
+  foot_L: [...step(0, 7, BARE.foot_L, [0.21, -0.45, 0, 8, 0], 0.04), ...step(20, 26, [0.21, -0.45, 0, 8, 0], BARE.foot_L)],
+  foot_R: [[0, BARE.foot_R], [8, [-0.235, 0.17, 0, -58, 0]], [20, [-0.235, 0.17, 0, -58, 0]], [27, BARE.foot_R]],
+  knee_L: [[0, 4], [8, 14], [20, 14], [27, 4]],
+  knee_R: [[0, -32], [8, -44], [20, -44], [27, -32]],
+});
+
+/** The body drops first, then the right shoulder flies ahead of it like a ram, the face behind both fists. */
+const DASH = low({
+  hips: [[0, [0, 0, -0.13]], [3, [0, -0.03, -0.27]], [7, [0, -0.1, -0.31]], [11, [0, -0.08, -0.28]], [14, [0.002, -0.02, -0.18]]],
+  hips_turn: [[0, [10, 0, -18]], [3, [30, 0, 2]], [7, [36, 0, 8]], [11, [32, 0, 4]], [14, [14, 0, -14]]],
+  spine: [[0, [8, 0, 0]], [4, [13, 0, 10]], [11, [12, 0, 10]], [14, [8, 0, 2]]],
+  chest: [[0, [9, 0, 0]], [4, [12, 0, 24]], [11, [11, 0, 24]], [14, [9, 0, 4]]],
+  look: [[0, [8, 0, 0]], [4, [14, 0, 0]], [11, [13, 0, 0]], [14, [8, 0, 0]]],
+  shoulder_L: [[0, BARE.shoulder_L], [4, [0.004, -0.02, 0.02]], [14, BARE.shoulder_L]],
+  shoulder_R: [[0, BARE.shoulder_R], [4, [0.02, -0.06, 0.016]], [11, [0.02, -0.06, 0.016]], [14, BARE.shoulder_R]],
+  sword: [[0, [-15, 4, 0.52]], [3, [-8, 14, 0.52]], [11, [-8, 14, 0.52]], [14, [-20, -6, 0.52]]],
+  blade: [[0, [66, 50]], [3, [70, 52]], [11, [70, 52]], [14, BARE.blade]],
+  elbow_R: [[0, 40], [3, 20], [11, 20], [14, 40]],
+  hand: [[0, [14, 8, 0.56]], [3, [14, 14, 0.52]], [11, [14, 14, 0.52]], [14, [16, 4, 0.6]]],
+  fingers: [[0, [-10, 50, 22]], [3, [-30, 66, 20]], [11, [-30, 66, 20]], [14, BARE.fingers]],
+  foot_L: [[0, [0.13, -0.3, 0, -4, 0]], [3, [0.13, -0.46, 0.04, -2, -10]], [7, [0.13, -0.56, 0.05, 0, -10]], [11, [0.13, -0.5, 0.02, 0, -6]], [14, [0.13, -0.34, 0, -2, 0]]],
+  foot_R: [[0, [-0.2, 0.17, 0, -34, 30]], [3, [-0.16, 0.38, 0, -16, 60]], [7, [-0.15, 0.48, 0.03, -12, 72]], [11, [-0.16, 0.42, 0.05, -16, 64]], [14, [-0.2, 0.24, 0.02, -34, 34]]],
+  knee_R: [[0, -26], [4, -10], [11, -12], [14, -26]],
+});
+
+/** Behind both forearms, which stand up before him like a gate. */
+const WALL = {
+  hips: [0, 0.035, -0.19],
+  hips_turn: [6, 0, -14],
+  spine: [7, 0, -2],
+  chest: [13, 0, -4],
+  look: [13, 0, 0],
+  shoulder_L: [-0.004, -0.035, 0.03],
+  shoulder_R: [0.004, -0.035, 0.03],
+  sword: [-15, 33, 0.53],
+  blade: [110, 30],
+  hand: [13, 30, 0.58],
+  fingers: [-20, 86, 20],
+};
+const GUARDS = low({
+  ...Object.fromEntries(Object.entries(WALL).map(([name, value]) => [name, [[0, BARE[name]], [3, value], [19, value]]])),
+  hips: [[0, BARE.hips], [3, WALL.hips], [6, [0, 0.05, -0.215]], [12, [0, 0.04, -0.2]], [19, WALL.hips]],
+});
+/** Keys that start behind the gate. */
+const walled = (keys) => low(Object.fromEntries(Object.entries({ ...Object.fromEntries(Object.keys(WALL).map((name) => [name, []])), ...keys }).map(([name, list]) => [name, [[0, WALL[name] ?? BARE[name]], ...list, [24, BARE[name]]]])));
+/** The right forearm throws the blow off to his right, and half a beat later the left fist is there. */
+const PARRY_1 = walled({
+  hips: [[3, [-0.02, 0.06, -0.21]], [6, [-0.01, 0.03, -0.2]], [10, [0.016, -0.08, -0.17]], [15, [0.014, -0.07, -0.165]]],
+  hips_turn: [[3, [5, 0, -4]], [6, [4, 0, -10]], [10, [7, 0, -48]], [15, [6, 0, -46]]],
+  spine: [[3, [6, 0, 2]], [6, [5, 0, 0]], [10, [8, 0, -12]], [15, [7, 0, -11]]],
+  chest: [[3, [8, 0, 10]], [6, [8, 0, 8]], [10, [10, 0, -24]], [15, [9, 0, -22]]],
+  look: [[4, [8, 0, 0]], [15, [7, 0, 0]]],
+  shoulder_R: [[4, [-0.01, 0.01, 0.02]], [15, [0, 0.02, 0.004]]],
+  shoulder_L: [[5, [0, 0.03, 0.006]], [10, [-0.024, -0.066, 0.01]], [15, [-0.02, -0.05, 0.008]]],
+  sword: [[3, [-46, 14, 0.66]], [6, [-56, 6, 0.68]], [10, [-44, -20, 0.46]], [15, [-40, -20, 0.46]]],
+  blade: [[3, [130, 78]], [6, [150, 82]], [10, [50, 62]]],
+  hand: [[4, [26, -8, 0.5]], [7, [14, -2, 0.7]], [10, [0, 4, 0.985]], [13, [0, 4, 0.97]], [18, [10, 2, 0.76]]],
+  fingers: [[4, [6, 20, 10]], [9, [0, 0, 84]], [13, [0, 2, 84]], [18, [4, 18, 44]]],
+  foot_R: [[6, [-0.235, 0.17, 0, -46, 8]], [10, [-0.235, 0.17, 0, -34, 32]], [16, [-0.235, 0.17, 0, -38, 26]]],
+});
+/** The other way round: the left forearm to his left, and the right fist from below. */
+const PARRY_2 = walled({
+  hips: [[3, [0.02, 0.06, -0.22]], [6, [0.01, 0.04, -0.215]], [10, [0.02, -0.07, -0.18]], [15, [0.02, -0.065, -0.175]]],
+  hips_turn: [[3, [7, 0, -30]], [6, [6, 0, -32]], [10, [9, 0, 16]], [15, [9, 0, 17]]],
+  spine: [[3, [7, 0, -8]], [6, [6, 0, -9]], [10, [9, 0, 9]], [15, [9, 0, 9]]],
+  chest: [[3, [9, 0, -16]], [6, [9, 0, -18]], [10, [11, 0, 20]], [15, [11, 0, 20]]],
+  look: [[4, [8, 0, 0]], [15, [8, 0, 0]]],
+  shoulder_L: [[4, [0.01, 0.01, 0.02]], [15, [0, 0.02, 0.004]]],
+  shoulder_R: [[5, [0.004, 0.04, 0.002]], [10, [0.022, -0.07, 0.01]], [15, [0.018, -0.054, 0.006]]],
+  hand: [[3, [48, 14, 0.7]], [6, [58, 6, 0.7]], [10, [60, -22, 0.46]], [15, [56, -22, 0.46]]],
+  fingers: [[3, [30, 74, 10]], [6, [40, 60, 6]], [10, [14, 40, 6]]],
+  sword: [[4, [-50, -30, 0.46]], [7, [-22, -12, 0.72]], [10, [0, 6, 0.98]], [13, [0, 6, 0.965]], [18, [-12, -4, 0.74]]],
+  blade: [[4, [40, 60]], [9, [66, 6]], [13, [66, 6]], [18, [62, 30]]],
+  foot_R: [[6, [-0.235, 0.17, 0, -46, 8]], [10, [-0.235, 0.17, 0, -6, 44]], [16, [-0.235, 0.17, 0, -16, 34]]],
+  knee_R: [[6, -32], [10, -2], [16, -8]],
+});
+
+/** Only his chest gives. The feet do not stir, and by the tenth frame the fists are up again. */
+const HURT = low({
+  hips: [[0, BARE.hips], [4, [0, 0.03, -0.15]], [10, [0.002, 0.01, -0.125]], [18, BARE.hips]],
+  hips_turn: [[0, BARE.hips_turn], [3, [-1, 0, -20]], [10, [3, 0, -25]], [18, BARE.hips_turn]],
+  spine: [[0, BARE.spine], [3, [-11, 0, 6]], [10, [7, 0, -4]], [18, BARE.spine]],
+  chest: [[0, BARE.chest], [4, [-22, 4, 18]], [10, [14, 0, -4]], [18, BARE.chest]],
+  look: [[0, BARE.look], [2, [14, 0, -2]], [5, [-8, 4, 8]], [10, [9, 0, 0]], [18, BARE.look]],
+  shoulder_L: [[0, BARE.shoulder_L], [4, [0.004, 0.02, 0.034]], [10, [-0.004, -0.024, 0.02]], [18, BARE.shoulder_L]],
+  shoulder_R: [[0, BARE.shoulder_R], [4, [-0.004, 0.02, 0.034]], [10, [0.004, -0.02, 0.02]], [18, BARE.shoulder_R]],
+  sword: [[0, BARE.sword], [4, [-74, -18, 0.72]], [10, [-20, 4, 0.5]], [18, BARE.sword]],
+  blade: [[0, BARE.blade], [4, [20, 52]], [10, [62, 46]], [18, BARE.blade]],
+  hand: [[0, BARE.hand], [4, [66, -6, 0.74]], [10, [14, 10, 0.6]], [18, BARE.hand]],
+  fingers: [[0, BARE.fingers], [4, [24, 50, 14]], [10, [0, 46, 22]], [18, BARE.fingers]],
+});
+
+/** Round his foe, wide and with flat feet: the fists before his belly, one shoulder rolling after the other. */
+const TREAD = [
+  [0, -0.46, 0, -4], [0.1, -0.29, 0, 0], [0.22, -0.086, 0, 1], [0.34, 0.118, 0, 14], [0.43, 0.271, 0, 36], [0.51, 0.35, 0.04, 50], [0.62, 0.22, 0.1, 42], [0.75, -0.12, 0.105, 14],
+  [0.88, -0.48, 0.055, -6], [0.95, -0.538, 0.018, -7],
+];
+const PROWL = low({
+  hips: twice([0, -0.01, -0.235], [0, -0.01, -0.195]),
+  hips_turn: swap([9, 0, 0], [0, -4, -9]),
+  spine: swap([10, 0, 0], [0, 2, 8], 0.03),
+  chest: swap([13, 0, 0], [0, 5, 13], 0.06),
+  look: swap([10, 0, 0], [0, 0, -1.5], 0.06),
+  shoulder_L: swap([0, -0.02, 0.012], [0, -0.03, 0.014], 0.06),
+  shoulder_R: swap([0, -0.02, 0.012], [0, 0.03, -0.014], 0.06),
+  sword: swap([-20, -34, 0.58], [2, 5, 0.05], 0.08),
+  blade: swap([62, 30], [4, 6], 0.1),
+  hand: swap([20, -34, 0.58], [2, -5, -0.05], 0.08),
+  fingers: swap([-40, 14, 10], [4, -6, 2], 0.1),
+  foot_R: steps(TREAD, -0.19, -14, 0),
+  foot_L: steps(TREAD, 0.19, 14, 0.5),
+  knee_R: still(-22),
+  knee_L: still(22),
+});
+
+/** Struck, he takes one step back, plants his feet and gets his fists up once more. Then the legs are gone, and he falls on his back like a tree. */
+const DEATH = low({
+  hips: [
+    [0, BARE.hips], [5, [-0.01, 0.08, -0.14]], [12, [-0.01, 0.14, -0.22]], [20, [0, 0.12, -0.15]], [34, [0, 0.12, -0.13]], [40, [0, 0.15, -0.16]], [48, [0, 0.3, -0.4]],
+    [55, [0.01, 0.42, -0.7]], [59, [0.01, 0.45, -0.812]], [62, [0.01, 0.45, -0.79]], [67, [0.01, 0.45, -0.813]], [84, [0.01, 0.45, -0.814]],
+  ],
+  hips_turn: [[0, BARE.hips_turn], [5, [-6, 0, -16]], [12, [10, 0, -10]], [20, [4, 0, -12]], [34, [0, 0, -10]], [41, [-8, 0, -6]], [49, [-34, 2, 0]], [57, [-72, 4, 6]], [61, [-80, 4, 8]], [84, [-80, 4, 8]]],
+  spine: [[0, BARE.spine], [5, [-9, 0, 4]], [13, [14, 0, 0]], [22, [4, 0, -2]], [34, [-2, 0, 0]], [42, [-4, 0, 0]], [50, [8, 0, 0]], [59, [2, 0, 2]], [64, [-2, 0, 2]], [84, [-2, 0, 2]]],
+  chest: [[0, BARE.chest], [5, [-16, 3, 10]], [14, [20, 0, 0]], [24, [4, 0, -4]], [34, [-6, 0, -2]], [43, [-2, 0, 0]], [51, [14, 0, 0]], [60, [0, 0, 4]], [65, [-4, 0, 4]], [84, [-4, 0, 4]]],
+  look: [[0, BARE.look], [5, [-10, 4, 8]], [14, [34, 0, 0]], [25, [4, 0, 0]], [34, [-4, 0, 0]], [43, [-24, 0, 0]], [51, [-26, 0, 0]], [60, [-86, 4, 14]], [64, [-78, 4, 20]], [70, [-88, 4, 26]], [84, [-88, 4, 28]]],
+  shoulder_L: [[0, BARE.shoulder_L], [5, [0.004, 0.02, 0.03]], [26, [0, -0.02, 0.02]], [48, [0, 0.01, 0]], [84, [0, 0.01, 0.01]]],
+  shoulder_R: [[0, BARE.shoulder_R], [5, [-0.004, 0.02, 0.03]], [26, [0, -0.02, 0.02]], [48, [0, 0.01, 0]], [84, [0, 0.01, 0.01]]],
+  sword: [[0, BARE.sword], [5, [-56, -14, 0.64]], [14, [-24, -60, 0.8]], [26, [-24, -6, 0.52]], [34, [-26, -4, 0.52]], [42, [-44, -30, 0.7]], [50, [-66, 10, 0.8]], [59, [-104, 6, 0.86]], [63, [-104, -2, 0.9]], [84, [-104, -2, 0.9]]],
+  blade: [[0, BARE.blade], [5, [16, 52]], [14, [50, 10]], [26, [58, 48]], [42, [30, 40]], [52, [-20, 40]], [60, [-20, 14]], [84, [-20, 10]]],
+  hand: [[0, BARE.hand], [5, [46, 2, 0.68]], [14, [26, -58, 0.8]], [26, [18, 4, 0.62]], [34, [20, 4, 0.62]], [42, [40, -24, 0.74]], [50, [62, 16, 0.84]], [59, [108, 8, 0.88]], [63, [110, -1, 0.92]], [84, [110, -1, 0.92]]],
+  fingers: [[0, BARE.fingers], [5, [24, 50, 14]], [14, [20, -60, 10]], [26, [0, 40, 22]], [42, [30, 0, 20]], [52, [60, 20, 60]], [60, [96, 2, 84]], [84, [98, 0, 86]]],
+  curl: [[0, 1], [40, 1], [52, 0.5], [66, 0.35], [84, 0.35]],
+  foot_L: [[0, BARE.foot_L], [40, BARE.foot_L], [50, [0.13, -0.3, 0, 2, -8]], [60, [0.13, -0.3, 0, 10, 0]], [84, [0.13, -0.3, 0, 14, 0]]],
+  foot_R: [[0, BARE.foot_R], ...step(2, 11, BARE.foot_R, [-0.24, 0.4, 0, -46, 0], 0.05), ...step(45, 60, [-0.24, 0.4, 0, -46, 0], [-0.21, -0.16, 0, -16, 0], 0.07), [84, [-0.21, -0.16, 0, -18, 0]]],
+  knee_L: [[0, 4], [40, 8], [60, 12], [84, 16]],
+  knee_R: [[0, -32], [40, -26], [60, -12], [84, -16]],
+  knee_rise: [[0, 0], [44, 0], [60, 60], [84, 60]],
+  down: [[52, 0], [60, 1]],
+});
+
+/** At rest: feet under his shoulders, the fists hanging, and a long breath. */
+const EASE = {
+  hips: [0, 0.004, -0.045],
+  hips_turn: [2, 0, -6],
+  spine: [2, 0, -2],
+  chest: [3, 0, -3],
+  look: [4, 0, 2],
+  sword: [-78, -62, 0.86],
+  blade: [18, -16],
+  hand: [78, -62, 0.86],
+  fingers: [40, -66, 6],
+  foot_L: [0.16, -0.13, 0, 10, 0],
+  foot_R: [-0.17, 0, 0, -20, 0],
+  knee_L: 14,
+  knee_R: -20,
+};
+/** The right fist in the left palm, held out before the heart, then let go. */
+const TITLE = low({
+  ...Object.fromEntries(['foot_L', 'foot_R', 'knee_L', 'knee_R'].map((name) => [name, still(EASE[name])])),
+  hips: [[0, EASE.hips], [30, [0, 0.01, -0.055]], [70, [0, 0.01, -0.058]], [120, [0, 0.004, -0.04]], [180, [0, 0.004, -0.052]]],
+  hips_turn: [[0, EASE.hips_turn], [34, [2, 0, -2]], [70, [2, 0, -2]], [120, EASE.hips_turn], [180, [2, 0, -7]]],
+  spine: [[0, EASE.spine], [36, [4, 0, 0]], [72, [4, 0, 0]], [124, [1, 0, -2]], [184, [3, 0, -2]]],
+  chest: [[0, EASE.chest], [36, [6, 0, 0]], [72, [6, 0, 0]], [126, [1, 0, -3]], [186, [5, 0, -3]]],
+  look: [[0, EASE.look], [38, [10, 0, 0]], [74, [10, 0, 0]], [120, [3, 0, 2]], [186, [6, 0, 3]]],
+  shoulder_L: [[0, [0, 0, 0]], [36, [-0.01, -0.04, 0.01]], [72, [-0.01, -0.04, 0.01]], [126, [0, 0, 0.007]], [186, [0, 0, -0.002]]],
+  shoulder_R: [[0, [0, 0, 0]], [36, [0.01, -0.04, 0.01]], [72, [0.01, -0.04, 0.01]], [126, [0, 0, 0.007]], [186, [0, 0, -0.002]]],
+  sword: [[0, EASE.sword], [16, [-40, -22, 0.7]], [34, [-1.8, 9.8, 0.644]], [74, [-1.8, 9.8, 0.644]], [96, [-40, -30, 0.72]], [118, EASE.sword], [186, [-79, -63, 0.87]]],
+  blade: [[0, EASE.blade], [34, [70, 66]], [74, [70, 66]], [118, EASE.blade]],
+  hand: [[0, EASE.hand], [16, [44, -20, 0.72]], [34, [4.9, 9.7, 0.678]], [74, [4.9, 9.7, 0.678]], [96, [42, -28, 0.74]], [118, EASE.hand], [186, [79, -63, 0.87]]],
+  fingers: [[0, EASE.fingers], [32, [-60, 66, 0]], [74, [-60, 66, 0]], [118, EASE.fingers]],
+  curl: [[0, 1], [20, 0.1], [36, 0.24], [74, 0.24], [84, 0.2], [112, 1]],
+});
+
+/** What he does on his own, by frames as they are drawn, and whether it goes round. */
+const SOLO = {
+  cast: [27, CAST],
+  prowl: [34, timed(PROWL, 34), true],
+  dash: [14, DASH],
+  guard: [19, GUARDS],
+  parry_1: [24, PARRY_1],
+  parry_2: [24, PARRY_2],
+  hurt: [18, HURT],
+  death: [84, DEATH],
+  title: [240, TITLE, true],
+};
 
 /** His clips by name: poses frame by frame, see perform(). */
 export function fistClips() {
@@ -181,6 +382,10 @@ export function fistClips() {
     run: perform(tracksOf(timed(SPRINT, 0.64), 0.64), { seconds: 0.64, loop: true }),
     rush: perform(tracksOf(timed(RUSH, 0.5)), { seconds: 0.5 }),
   };
+  for (const [name, [frames, keys, loop = false]] of Object.entries(SOLO)) {
+    const seconds = frames / FPS;
+    out[name] = perform(tracksOf(timed(keys, 1 / FPS), loop ? seconds : 0), { seconds, loop });
+  }
   for (const group of GROUPS) {
     const stanceAt = tracksOf(joined(Object.values(group), BARE));
     let from = 0;

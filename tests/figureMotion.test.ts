@@ -29,9 +29,12 @@ it('moves the ronin of the tower as it always did', async () => {
   expect(Math.max(...off)).toBeLessThanOrEqual(1);
 });
 
+/** What one of them has besides, and the other two do not. */
+const OWN: Partial<Record<(typeof FIGHTERS)[number], string[]>> = { transu: ['brush'] };
+
 describe('the bones that all fighters share', () => {
   it('belong to the legs or to the torso, each of them once', () => {
-    for (const id of FIGHTERS) expect([...CORE.legs, ...CORE.torso].sort(), id).toEqual([...contract[id].bones].sort());
+    for (const id of FIGHTERS) expect([...CORE.legs, ...CORE.torso, ...(OWN[id] ?? [])].sort(), id).toEqual([...contract[id].bones].sort());
   });
 
   it('are moved by one layer, with whatever hangs on them', async () => {
@@ -45,6 +48,8 @@ describe('the bones that all fighters share', () => {
       // Hems and hakama go with the legs, fingers with the hand.
       expect(CORE.torso.some((bone) => legs.has(bone)), id).toBe(false);
       expect(CORE.legs.some((bone) => torso.has(bone)), id).toBe(false);
+      // The brush goes with the hand that holds it.
+      expect(OWN[id]?.filter((bone) => legs.has(bone) || !torso.has(bone)) ?? [], id).toEqual([]);
     }
   });
 });

@@ -12,6 +12,8 @@ export const DEFAULTS = {
   pseudo: false,
   /** In the open world everybody moves as one does oneself: legs and torso apart, and feet that stay on the ground. */
   footwork: false,
+  /** Võ phu and Trận sư guard, dash, call, fall and greet in ways of their own. Without it they do these as the ronin does. */
+  clips: false,
 } satisfies Record<string, boolean>;
 
 export type Flag = keyof typeof DEFAULTS;

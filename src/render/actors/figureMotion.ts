@@ -38,6 +38,8 @@ export interface Act<S extends State = State> {
   steady: boolean;
   /** The same action all over again. */
   again: boolean;
+  /** A loop begins with its first frame now. Otherwise it goes on from wherever the clock has got to. */
+  begins?: boolean;
   /** Metres per second over the ground, and how the legs manage that under the torso. */
   vx: number;
   vz: number;
@@ -101,7 +103,7 @@ function torsoOf(model: Object3D, torso: readonly string[]): { names: Set<string
 }
 
 /** `trimmed` takes out of the clips what need not be played. */
-export function kitOf(model: Object3D, source: readonly AnimationClip[], manner: Manner, trimmed = withoutRestTracks(source, model)): Kit {
+export function kitOf(model: Object3D, source: readonly AnimationClip[], manner: Manner, trimmed: readonly AnimationClip[] = withoutRestTracks(source, model)): Kit {
   const { names, waist } = torsoOf(model, manner.torso);
   const feet = feetOf(model);
   const strides = new Map<State, number>();
@@ -177,7 +179,7 @@ export class FigureMotion<S extends State = State> {
     const runs = this.running && (!this.doubt || this.legs === gait);
     const clip = act.roams && runs ? gait : this.shown(act.clip);
     this.steer(dt, Math.atan2(vx, vz), facing);
-    this.rest += dt;
+    this.rest = act.begins ? 0 : this.rest + dt;
     this.cycle = MathUtils.euclideanModulo(this.cycle + ((this.backwards ? -1 : 1) * moved) / this.kit.strides.get(gait)!, 1);
 
     const free = this.letsRun(clip, act);

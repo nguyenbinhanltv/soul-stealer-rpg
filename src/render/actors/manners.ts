@@ -122,7 +122,7 @@ const ronin = {
 export const tower: Manner = { torso: CORE.torso, twist: { most: 1.2, back: 2.1, forth: 1.75 }, toes: 0.18, states: ronin };
 
 /** What everybody in the open world does alike, some of it just as in the tower. */
-const { cast, dash, death, hurt, idle, issen, myriad, parry_1, run, slash_1, slash_2, slash_3, thrust, title } = ronin;
+const { cast, dash, death, hurt, idle, issen, myriad, parry_1, parry_2, prowl, run, slash_1, slash_2, slash_3, thrust, title } = ronin;
 const alike: Partial<Record<State, Way>> = {
   ...{ cast, dash, hurt, idle, parry_1, run, slash_1, slash_2, slash_3, thrust, title },
   // As fast as in the tower, a hand would jump by half a metre from a run into the guard, and so would a foot.
@@ -154,6 +154,6 @@ const calling = (toes: number, states: Partial<Record<State, Way>>): Manner => (
 export const manners = {
   // He also stands in for the other two while their models are on their way.
   ronin: calling(0.18, { issen, myriad, rush: { ...rush, instead: 'thrust' }, inscribe: { ...inscribe, instead: 'cast' } }),
-  vophu: calling(0.2, { rush }),
-  transu: calling(0.18, { inscribe }),
+  vophu: calling(0.2, { rush, prowl, parry_2 }),
+  transu: calling(0.18, { inscribe, prowl, parry_2 }),
 };
