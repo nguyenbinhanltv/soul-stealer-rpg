@@ -4,7 +4,7 @@
  * a picture costs with twelve fighters on the quality `low`. Fighters are seen as their own page draws them and as another
  * page does, 75 ms from the region either way. It takes about a minute and a half on a machine with nothing else to do.
  * With --sheets it writes rows of pictures to artifacts/world-motion instead, the flag off above and on below:
- *   node scripts/verify/world-motion.mjs [--sheets strike,dash,hurt,turn,stop] [--callings sword,fist,seal] [--who p1,me] */
+ *   node scripts/verify/world-motion.mjs [--sheets strike,dash,skill,hurt,turn,tap,cut,stop,fall] [--callings sword,fist,seal] [--who p1,me] */
 import { strict as assert } from 'node:assert';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
@@ -363,7 +363,11 @@ async function sheets(browser) {
               skill: (t) => ({ x: 1, keys: during(t, 0, 0.05) ? cast : 0 }),
               hurt: () => ({ x: 1 }),
               turn: (t) => (t < START + 0.15 ? { x: 1 } : t < START + 0.75 ? { x: -1 } : {}),
+              // A short tap to turn round, and a cut before the region has heard of the turn.
+              tap: (t) => (t < START + 0.05 ? { x: 1 } : t < START + 0.13 ? { x: -1 } : {}),
+              cut: (t) => (t < START + 0.05 ? { x: 1 } : { x: -1, keys: during(t, 0.13, 0.23) ? slash : 0 }),
               stop: (t) => (t < START + 0.1 ? { x: 1 } : {}),
+              fall: () => ({}),
             };
             const [w, h, across, pictures] = [200, 220, 10, 30];
             const rows = Math.ceil(pictures / across);
@@ -385,9 +389,11 @@ async function sheets(browser) {
                   Object.assign(foe, { hp: 9999, max: 9999, next: zone.t + 9999 });
                 },
                 turned(zone, p, second) {
-                  if (scene !== 'hurt' || second < START + 0.1 || struck.has(p.id)) return;
+                  const [blow, ticks] = { hurt: ['hurt', 18], fall: ['death', 480] }[scene] ?? [];
+                  if (!blow || second < START + 0.1 || struck.has(p.id)) return;
                   struck.add(p.id);
-                  zone.animate(p, 'hurt', 18);
+                  if (scene === 'fall') Object.assign(p, { hp: 0, dead: zone.t + ticks });
+                  zone.animate(p, blow, ticks);
                 },
               });
               for (let i = 0, n = 0; n < pictures; i++) {
