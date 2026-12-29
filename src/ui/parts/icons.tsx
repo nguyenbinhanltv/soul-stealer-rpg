@@ -1,7 +1,7 @@
 /** Every icon of the game: lines on a 24-unit grid, drawn in the current text colour. */
 import type { BiomeId } from '../../game/types';
 
-export type IconName = BiomeId | 'map' | 'party' | 'pause' | 'performance' | 'slash' | 'dash' | 'volley' | 'fist' | 'rush' | 'brush' | 'array' | 'wheel' | 'sound' | 'silence' | 'settings' | 'book' | 'guard' | Landmark;
+export type IconName = BiomeId | 'map' | 'party' | 'pause' | 'performance' | 'slash' | 'dash' | 'volley' | 'fist' | 'rush' | 'brush' | 'array' | 'wheel' | 'sound' | 'silence' | 'settings' | 'book' | 'guard' | 'pierce' | 'whirl' | 'rain' | 'flash' | Landmark;
 /** Places with a name on the map of the open world. */
 type Landmark = 'dock' | 'ferry' | 'shrine' | 'gate' | 'boss' | 'bridge' | 'grove' | 'crossing' | 'ice';
 
@@ -37,6 +37,14 @@ export const DRAWINGS: Record<IconName, Drawing> = {
   dash: { path: 'M3 8H10M5 12H12M3 16H10M14 6L20 12L14 18', brushed: 'M10.8 3L18.6 2.4L13.2 8.4L18 8.4L6 21.6L10.2 12.6L4.8 12.6ZM2.4 11.4L6 7.2L4.2 10.8ZM15.6 15L22.2 11.4L18 15Z' },
   wheel: { path: 'M12 8.500L10.500 3.500C13.500 2.300 17 3 19 5M12 8.500C10.800 8.500 9.600 9.100 9 10', turns: 4 },
   volley: { path: 'M12 20V3.500M10 7.500L12 3.500L14 7.500M8.800 20L4.500 7M4 11.300L4.500 7L7.600 9.900M15.200 20L19.500 7M20 11.300L19.500 7L16.400 9.900', brushed: 'M4.8 18.6L10.8 2.4L12 12.6L10.8 10.2ZM9.6 21.6L18.6 1.8L17.4 11.4L15.6 8.4ZM15 20.4L21.6 9.6L20.4 16.2L19.2 14.4Z' },
+  // One long thrust, and the air that it goes through.
+  pierce: { path: 'M3 21L21 3M15.500 3.500L21 3L20.500 8.500M6 13.500L10.500 18M9.500 10.500L13.500 14.500', brushed: 'M1.8 22.2L4.2 18L19.2 3L22.8 1.2L21 4.8L6 19.8ZM5.4 11.4Q10.8 13.2 12.6 18.6Q8.4 14.4 5.400 11.4ZM9.6 7.8Q14.4 9.6 16.2 14.400Q12.6 10.800 9.6 7.8Z' },
+  // The blades of Kiếm Luân, one after the other round him.
+  whirl: { path: 'M10.400 5.600Q15.600 1.400 21.600 5.400Q22.600 8.400 21.400 11.400', turns: 3, brushed: 'M10.4 5.6Q15.6 1.4 21.6 5.4Q22.6 8.4 21.4 11.4Q18.6 5.6 10.4 5.6ZM18.3 13.8Q19.4 20.4 12.9 23.6Q9.8 23 7.8 20.4Q14.2 20.9 18.3 13.8ZM7.3 16.6Q1 14.2 1.5 7Q3.6 4.6 6.8 4.2Q3.2 9.5 7.3 16.6Z' },
+  // The great sword comes down, and the others with it.
+  rain: { path: 'M12 21.500V2.500M8.500 7H15.500M4.500 18V9.500M19.500 18V9.500', brushed: 'M12 22.8L9.6 18L10.2 8.4L6.6 8.4L6.6 6L10.8 6L10.8 1.8L13.2 1.8L13.2 6L17.4 6L17.4 8.4L13.8 8.4L14.4 18ZM4.2 19.8L3 16.2L3.6 10.2L4.8 10.2L5.4 16.2ZM19.8 19.8L18.600 16.2L19.2 10.2L20.4 10.2L21 16.2Z' },
+  // The cut that opens behind him.
+  flash: { path: 'M2.500 19.500Q12 13.500 21.500 4.500M12 6V18M6 12H18', brushed: 'M1.8 20.4Q9.6 12 22.2 3.6Q15 13.8 1.8 20.4ZM12 3.6L13.2 10.8L20.4 12L13.2 13.2L12 20.4L10.8 13.2L3.6 12L10.8 10.8Z' },
   book: { path: 'M2 4Q7 3 12 6Q17 3 22 4V20Q17 19 12 22Q7 19 2 20ZM12 6V22M5 9L9 10M15 10L19 9' },
   // The ring that closes around a blow, over two lines of ground.
   guard: { path: 'M12 3A5 5 0 1 0 12.01 3ZM4 16H20M7 20H17' },

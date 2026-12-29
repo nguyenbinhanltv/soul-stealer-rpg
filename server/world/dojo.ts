@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { freshHero, requireRule, type Hero } from '../../src/world/build';
+import { fresh } from '../../src/world/crafts/craft';
 import { lend, player, type Fighter } from '../../src/world/hits';
 import type { Calling } from '../../src/world/callings';
 import { enabled } from '../../src/world/journey';
@@ -306,6 +307,7 @@ export class Dojo {
     a.p = r.p;
     // What is borrowed knows no feature, but the keys are his own.
     a.p.skilled = p.skilled;
+    a.p.craft = p.craft && fresh();
     a.interest.clear();
   }
   stop(id: string) {

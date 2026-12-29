@@ -51,7 +51,7 @@ describe('the table of commands', () => {
 
   it('offers a slot only where it has a skill', () => {
     const slots = (hand: Hand) => fresh({}, hand).offered.filter((command) => command.length === 1);
-    expect([slots(TOWER), slots(WORLD), slots(FIST), slots({ ground: 'world', slots: slotsOf('seal') })]).toEqual([['e', 'r'], ['e'], ['q'], ['e']]);
+    expect([slots(TOWER), slots(WORLD), slots(FIST), slots({ ground: 'world', slots: slotsOf('seal') })]).toEqual([['q', 'e', 'r'], ['e'], ['q'], ['e']]);
     expect([secondOf(TOWER), secondOf(FIST)]).toEqual(['e', 'q']);
   });
 
@@ -235,8 +235,9 @@ describe('what reaches the game', () => {
 
   it('is a volley and a wheel in the tower, under the names of its rules', () => {
     expect(hear(TOWER, ['KeyE', 'KeyR']).sample).toMatchObject({ volley: true, volleyHeld: true, wheel: true, cycleTarget: false, toggleAuto: false });
-    // Both are still empty there.
-    expect(hear(TOWER, ['KeyQ', 'KeyF']).sample).toMatchObject({ volley: false, wheel: false, cycleTarget: false, toggleAuto: false });
+    expect(hear(TOWER, ['KeyQ']).sample).toMatchObject({ thrust: true, volley: false, wheel: false, cycleTarget: false, toggleAuto: false });
+    // Nothing is on this one yet.
+    expect(Object.values(hear(TOWER, ['KeyF']).sample).some((value) => value === true)).toBe(false);
     expect(hear(TOWER, ['KeyZ', 'KeyT']).sample).toMatchObject({ cycleTarget: true, toggleAuto: true });
   });
 

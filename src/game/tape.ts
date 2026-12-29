@@ -14,7 +14,9 @@ import type { ArmsId, BiomeId, PlayerInput, RunOptions, Sim, SimDebug } from './
 
 /** Hands off. A key that is missing here is an error to the compiler, so none can be forgotten on the tape. */
 const nothing = (): PlayerInput => ({ moveX: 0, moveZ: 0, slash: false, dash: false, dashHeld: false, volley: false, volleyHeld: false, wheel: false, myriad: false, formation: false, cycleTarget: false, toggleAuto: false });
-type Key = Exclude<keyof PlayerInput, 'moveX' | 'moveZ' | 'preciseDash'>;
+/** What came later stands above the bits of all other keys, in the order in which it came, so that a tape from before still says the same. */
+const LATER = ['preciseDash', 'thrust'] as const;
+type Key = Exclude<keyof PlayerInput, 'moveX' | 'moveZ' | (typeof LATER)[number]>;
 const KEYS = Object.keys(nothing()).filter((key) => key !== 'moveX' && key !== 'moveZ') as Key[];
 
 /** The stick has this many steps each way. 70 of 99 is the root of a half to four digits, so walking slantwise loses nothing. */
@@ -147,9 +149,11 @@ export function recorded(sim: Sim): RecordedSim {
     step(input) {
       const x = restoring ? Math.round(input.moveX * STEPS) : stepsOf(input.moveX);
       const z = restoring ? Math.round(input.moveZ * STEPS) : stepsOf(input.moveZ);
-      // Append a flag above all legacy key bits. Historical tapes use live aim.
+      // Tapes from before `preciseDash` use live aim.
       steady.preciseDash = !!input.preciseDash && input.dash;
-      let keys = steady.preciseDash ? 1 << KEYS.length : 0;
+      steady.thrust = !!input.thrust;
+      let keys = 0;
+      for (let i = 0; i < LATER.length; i++) if (steady[LATER[i]]) keys |= 1 << (KEYS.length + i);
       for (let i = 0; i < KEYS.length; i++) {
         steady[KEYS[i]] = input[KEYS[i]];
         if (input[KEYS[i]]) keys |= 1 << i;
@@ -249,7 +253,7 @@ export function openTape(sim: Sim, bytes: Uint8Array, seed: number, observe?:(in
       }
       if (head & SEASON) sim.setBiome(BIOME_ORDER[reader.byte(BIOME_ORDER.length - 1)]);
       for (let i = 0; i < KEYS.length; i++) input[KEYS[i]] = ((head >> (2 + i)) & 1) === 1;
-      input.preciseDash = !!(head & (1 << (2 + KEYS.length)));
+      for (let i = 0; i < LATER.length; i++) input[LATER[i]] = ((head >> (2 + KEYS.length + i)) & 1) === 1;
       left = reader.number();
     }
     left--;

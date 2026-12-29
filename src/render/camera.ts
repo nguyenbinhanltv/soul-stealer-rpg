@@ -296,8 +296,8 @@ export class CameraRig {
     let leanZ = 0;
     const leaping = boss?.attack === 'leap' && (boss.anim === 'windup' || boss.anim === 'attack');
     if (sim.phase === 'playing') {
-      // One Flash is too fast to look ahead of.
-      const ahead = sim.player.action === 'issen' ? 0 : sim.player.action === 'ride' ? RIDE_AHEAD : 0.16;
+      // One Flash and Xuyên Vân are too fast to look ahead of.
+      const ahead = sim.player.action === 'issen' || sim.player.action === 'thrust' ? 0 : sim.player.action === 'ride' ? RIDE_AHEAD : 0.16;
       leanX = sim.player.vx * ahead;
       leanZ = sim.player.vz * ahead;
       const { myriad } = sim;

@@ -31,6 +31,12 @@ export default area({
   swordSkill: 'Phi Kiếm (flying blade)',
   fistSkill: 'Song Kình (twin strike)',
   sealSkill: 'Bày Trận (lay a circle)',
+  // And the others of a swordsman. `swordRing` is the key that two of them share.
+  thrust: 'Xuyên Vân (cloud piercer)',
+  swordWheel: 'Kiếm Luân (blade wheel)',
+  swordRain: 'Vạn Kiếm Quy Tông (ten thousand swords)',
+  swordRing: 'Kiếm Luân · Vạn Kiếm Quy Tông',
+  issen: 'Nhất Thiểm (one flash)',
   wheelWorld: hub.map,
   myriadWorld: hub.company,
   formationWorld: 'Interact',

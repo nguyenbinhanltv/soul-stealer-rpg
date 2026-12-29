@@ -23,6 +23,7 @@ import { createIceEffects } from './ice';
 import { createImpacts } from './impacts';
 import { createClosing, createKit, createOpening } from './kit';
 import { createIssen } from './issen';
+import { createLunge } from './lunge';
 import { createLightning } from './lightning';
 import { createLockOn } from './lockon';
 import { createLotuses } from './lotuses';
@@ -85,6 +86,7 @@ export function createVfxSystems(ctx: RenderContext) {
     createSevered(kit),
     createLastStroke(kit),
     createIssen(kit),
+    createLunge(kit),
     createMyriad(kit),
     createCounters(kit),
     createRelics(kit),

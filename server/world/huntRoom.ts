@@ -223,8 +223,8 @@ export class HuntRoom implements Challenge, Room {
     if (z.area === 'lake') z.iceUntil = Infinity;
     for (const p of z.people.values()) this.keep(p);
     this.bury();
-    // The usual rest was set right after the blow. The long one after the ring of a warden stays.
-    for (const m of this.spent) if ((m.pattern?.rest ?? 0) <= z.t) m.next = z.t + this.manner.rest;
+    // The usual rest was set right after the blow. The long one after the ring of a warden stays, and so does an opening.
+    for (const m of this.spent) if ((m.pattern?.rest ?? 0) <= z.t) m.next = z.t + Math.max(this.manner.rest, z.stances.open(m, z.t));
     this.spent.clear();
     this.smoulder();
     if (this.phase === 'walk') {

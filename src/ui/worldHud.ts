@@ -1,11 +1,14 @@
 import { equippedArt, wardReach } from '../world/arts';
+import { flags } from '../flags';
 import { terms } from '../world/bouts';
 import type { Hero } from '../world/build';
+import { lackOf } from '../world/crafts/craft';
 import { HZ, type Frame, type Pose } from '../world/protocol';
 import { freshBreath } from '../world/relics';
 import { distance, type Point } from '../world/shore';
 import { restOf, skillIn, slotsOf } from '../world/skills';
 import { threatened } from '../world/telegraph';
+import { looks } from './crafts';
 
 export function hostile(a: Pose, f: Frame) {
   return a.kind === 'ronin' ? !!f.duel?.opponents.includes(a.id) : a.kind !== 'dummy';
@@ -27,14 +30,25 @@ export function response(hero: Hero, f: Frame, p: Point) {
   return f.held ? 'Luyện đỡ' : f.still && (!f.guard || freshBreath(f)) ? 'Tĩnh Thủy' : f.guard ? 'Đỡ' : '';
 }
 
-/** The skills on screen in the order of their keys, with the ticks until each is ready. Thumbs have no room for the last one
- * before it can be used. */
-export const skillsShown = (f: Frame, self: Pose, touch: boolean) =>
-  slotsOf(self.calling).flatMap((slot) => {
-    const rest = restOf(f, self, slot),
-      whole = f.duel ? terms.rest : skillIn(self.calling, slot)!.move.cooldown;
-    return touch && slot === 'f' && rest ? [] : [{ slot, rest, ready: Math.max(0, 1 - rest / whole) }];
+/** What he has of all his skills. The keys of the old layout have no place for more than the first one. */
+export const craftOf = (f: Frame) => (flags.keys ? f.craft : undefined);
+/** The skills on screen in the order of their keys, with the ticks until each is ready, how far it is, and what it lacks besides.
+ * Thumbs have no room for the last one before it can be used. */
+export function skillsShown(f: Frame, self: Pose, touch: boolean, actors: readonly Pose[] = []) {
+  const { calling = 'sword' } = self,
+    craft = craftOf(f),
+    look = looks[calling],
+    has = { craft, ...(craft && look.around?.(f, self, actors)) };
+  return slotsOf(calling, craft).flatMap((slot) => {
+    const { id, move } = skillIn(calling, slot, craft)!,
+      rest = restOf(f, self, slot),
+      whole = f.duel ? terms.rest : move.cooldown,
+      lacks = craft && lackOf(calling, id, has),
+      usable = !rest && !lacks,
+      lit = !!craft && !!look.lit?.(id, craft, usable);
+    return touch && slot === 'f' && !usable ? [] : [{ slot, id, rest, lacks, lit, ready: lacks ? 0 : rest ? Math.max(0, 1 - rest / whole) : 1 }];
   });
+}
 
 /** A nearby foe is a reference, not a lock-on. Keep its identity through reordering and small distance changes.
  * Encounter mobs have stable m<number> ids in spawn order. Never reuse the shared shield as individual HP. */

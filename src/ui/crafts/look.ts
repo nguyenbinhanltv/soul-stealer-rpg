@@ -1,0 +1,24 @@
+import type { ComponentType } from 'react';
+import type { PlainKey, Say } from '../../i18n';
+import type { Slot } from '../../slots';
+import type { Needs, Reason, Seen } from '../../world/crafts/craft';
+import type { Frame, Pose } from '../../world/protocol';
+import type { IconName } from '../parts/icons';
+
+/** What the screen shows of the skills of one calling. */
+export interface Look {
+  /** By the name of the move: what it is called with room for a word on it, what it is called under a thumb, its sign, and what the
+   * page of techniques says of it. `takes`: what it needs if it has no rest. */
+  skills: Partial<Record<string, { name: PlainKey; short: PlainKey; icon: IconName; says: PlainKey; takes?: PlainKey }>>;
+  /** What a slot is called in the list of keys. */
+  slots: Partial<Record<Slot, PlainKey>>;
+  /** Why one of them did nothing, unless every calling knows that reason. */
+  reasons: Partial<Record<Reason, PlainKey>>;
+  /** What is around him that one of them needs. */
+  around?(f: Frame, self: Pose, actors: readonly Pose[]): Omit<Needs, 'craft'>;
+  /** It goes on right now, or can be used where that is rare. */
+  lit?(id: string, craft: Seen, usable: boolean): boolean;
+  /** What he gathers for the skill of a slot, round its button, and all of it for whoever cannot see that. */
+  gauges?: Partial<Record<Slot, ComponentType<{ craft: Seen }>>>;
+  Meters?: ComponentType<{ craft: Seen; t: Say }>;
+}

@@ -54,10 +54,6 @@
   align-items: end;
   gap: 5px;
 }
-/* Its two rings stand clear of the neighbours. */
-.tower .hub-keys .tower-wheel {
-  margin-inline: 7px;
-}
 .tower .hub-hex .icon:not(.icon--brushed) {
   width: 62%;
   height: 62%;
@@ -72,63 +68,12 @@
 .tower button[data-full='true'] .hub-hex {
   background: rgb(var(--soul));
 }
-.tower button[data-lit='true'] .hub-hex {
-  color: rgb(var(--ink));
-  background: var(--text);
-}
-.tower button[data-lit='true'] .hub-hex::before {
-  background: var(--text);
-}
 .tower button:is([data-volley='flying'], [data-volley='recalling']) .hub-hex .icon {
   rotate: 180deg;
 }
 /* His rings fill before it can turn, so the key does not step back until then. */
 .tower .touch .thumb--formation[data-ready] {
   opacity: 1;
-}
-/* At rest it is no brighter than the others. */
-.tower .tower-wheel .hub-hex[data-ready='false'],
-.tower .touch .thumb--formation[data-ready='false'] .thumb__disc {
-  background: rgb(var(--paper) / 0.5);
-}
-/* A word to a line, or the longer names would lie over the edges of the hexagon and over the rings. */
-.tower .touch .thumb__label {
-  z-index: var(--layer-hold);
-  width: min-content;
-  padding: 0;
-  background: none;
-  font-size: var(--type-1);
-  line-height: 1.05;
-  letter-spacing: -0.03em;
-  text-align: center;
-  white-space: normal;
-}
-/* The smallest keys, where `Returning` is the widest word. */
-@media (--side-tight) {
-  .tower .touch .thumb__label {
-    letter-spacing: -0.06em;
-  }
-}
-.tower .touch .thumb {
-  padding-bottom: calc(var(--thumb) * 0.07);
-}
-.tower .touch .thumb .icon {
-  width: calc(var(--thumb) * 0.34);
-  height: calc(var(--thumb) * 0.34);
-  min-height: 0;
-}
-.tower .touch .thumb .hub-cool {
-  top: 28%;
-  font-size: var(--type-4);
-}
-/* The same light as on the keys of a desk: this dash would be the cut. */
-.tower .touch .thumb:is(.thumb--cuts, .thumb--turning) {
-  color: rgb(var(--ink));
-  text-shadow: none;
-}
-.tower .touch .thumb:is(.thumb--cuts, .thumb--turning) .thumb__disc,
-.tower .touch .thumb:is(.thumb--cuts, .thumb--turning) .thumb__disc::before {
-  background: var(--text);
 }
 .tower .touch .thumb--slash .thumb__fill {
   background: rgb(var(--soul) / 0.3);
@@ -153,48 +98,6 @@
 .tower .thumb .lord .emblem {
   width: 14px;
   height: 14px;
-}
-
-.tower-rings {
-  position: absolute;
-  overflow: visible;
-  fill: none;
-  pointer-events: none;
-}
-.hub-keys .tower-rings {
-  top: calc(var(--hex) * -0.16);
-  left: calc(var(--hex) * -0.146);
-  width: calc(var(--hex) * 1.292);
-  height: calc(var(--hex) * 1.47);
-}
-.touch .thumb .tower-rings {
-  top: -7%;
-  left: -5%;
-  width: 110%;
-  height: 114%;
-}
-.tower-rings__bed {
-  stroke: rgb(var(--ink) / 0.8);
-  stroke-width: 4;
-}
-.tower-rings__fervor {
-  stroke: rgb(var(--paper) / 0.72);
-  stroke-width: 2.4;
-}
-.tower-rings__notch {
-  stroke: rgb(var(--paper));
-  stroke-width: 4.5;
-}
-.tower-rings__intent {
-  stroke: rgb(var(--soul));
-  stroke-width: 1.8;
-}
-.tower-rings[data-ready='true'] .tower-rings__fervor {
-  stroke: rgb(var(--bright));
-}
-.tower-rings[data-calls='true'] .tower-rings__intent {
-  stroke-width: 3;
-  filter: drop-shadow(0 0 3px rgb(var(--soul)));
 }
 
 .tower-call {

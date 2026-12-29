@@ -52,6 +52,7 @@ export default area({
   issen: 'One flash',
   last: 'The last stroke',
   wheel: 'Wheel',
+  thrust: 'Xuyên Vân',
   volley: 'Volley',
   release: 'Release',
   letGo: 'Let go',

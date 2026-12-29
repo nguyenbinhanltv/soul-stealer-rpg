@@ -89,6 +89,7 @@ export default area({
   formation: 'formation',
   toggleAuto: 'toggleAuto',
   cycleTarget: 'cycleTarget',
+  thrust: 'thrust',
   still: 'still',
   parry: 'parry',
 
