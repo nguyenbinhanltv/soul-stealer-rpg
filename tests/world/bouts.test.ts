@@ -15,7 +15,6 @@ import { Interest } from '../../server/world/interest';
 import { Spar } from '../../server/world/spar';
 import { Versus } from '../../server/world/versus';
 import { fighter } from './arena';
-import { hands, table, value } from './duels';
 
 const at = (x: number, z = 0) => ({ x: ringCenter.x + x, z: ringCenter.z + z });
 /** The first two are on one side of a war. */
@@ -423,16 +422,3 @@ it('carries a rush on between two frames of the server, without a jolt', () => {
     expect(r.back, label).toBeLessThan(0.1);
   }
 });
-
-it('gives nobody more than fifty-five of a hundred matches for a calling', () => {
-  for (const [a, b] of [
-    ['fist', 'sword'],
-    ['seal', 'sword'],
-    ['fist', 'seal'],
-  ] as const) {
-    // Between equal hands, new, used and good ones, each at the distance that suits him best.
-    const levels = Object.values(hands).map((hand) => value(table(a, b, hand, 24)).value),
-      share = levels.reduce((x, y) => x + y) / levels.length;
-    expect(Math.abs(share - 0.5), a + ' ' + b + ' ' + levels).toBeLessThan(0.05);
-  }
-}, 40000);

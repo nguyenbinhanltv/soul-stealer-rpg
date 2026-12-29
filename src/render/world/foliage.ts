@@ -50,7 +50,7 @@ export function createFoliage(ctx: RenderContext): SceneSystem {
     return mesh;
   };
 
-  const bark = stylize((assets.parts('trees', 'trunk_a')[0].material as MeshStandardMaterial).clone(), env, { rim: 0.35, detail: 0.6, snow: true });
+  const bark = stylize((assets.parts('trees', 'trunk_a')[0].material as MeshStandardMaterial).clone(), env, { rim: 0.35, detail: 0.6, grain: 'wood', snow: true });
   materials.push(bark);
   for (const { kind, places } of variants) plant(assets.parts('trees', `trunk_${kind}`)[0].geometry, bark, places, `trunk_${kind}`, 0.15);
 

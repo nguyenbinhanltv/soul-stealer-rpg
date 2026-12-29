@@ -24,11 +24,12 @@
 }
 .hud__top,
 .hud__bottom,
+.hud__fight,
 .touch {
   transition: opacity 320ms;
 }
 /* The keys under the thumbs still work: they let him go on at once. */
-[data-entrance='true'] :is(.hud__top, .hud__bottom, .touch) {
+[data-entrance='true'] :is(.hud__top, .hud__bottom, .hud__fight, .touch) {
   opacity: 0;
 }
 

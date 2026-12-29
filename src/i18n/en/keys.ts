@@ -27,6 +27,10 @@ export default area({
   toggleAuto: `${names.auto} on, off`,
 
   volleyWorld: names.blade,
+  // The skill that every class has had from the start, under its own name.
+  swordSkill: 'Phi Kiếm (flying blade)',
+  fistSkill: 'Song Kình (twin strike)',
+  sealSkill: 'Bày Trận (lay a circle)',
   wheelWorld: hub.map,
   myriadWorld: hub.company,
   formationWorld: 'Interact',

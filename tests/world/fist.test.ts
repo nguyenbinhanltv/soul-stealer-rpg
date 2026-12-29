@@ -14,7 +14,7 @@ import { solves } from '../../server/world/dojo';
 import { Interest } from '../../server/world/interest';
 import { beginHunt, directHunt } from '../../server/world/autoHunt';
 import { Region } from '../../server/world/region';
-import { against, field, fighter, mean } from './arena';
+import { camping, field, fighter, guarding, mean } from './arena';
 
 it('strikes within 2.4 metres and at its own pace', () => {
   for (const [calling, d, lands] of [
@@ -294,20 +294,26 @@ it('hunts by itself from arm’s length', () => {
   expect(z.settlements.flatMap((s) => Object.values(s.grants)).length).toBeGreaterThanOrEqual(4);
 });
 
-it.each([
+/** Grown or not, and under the rules that come with the four slots or not. */
+const both = [
   [false, false],
   [true, false],
   [false, true],
   [true, true],
-])('empties camps and beats the guardians about as fast as a swordsman, grown: %s, four slots: %s', (grown, four) => {
-  const r = against('fist', grown, four),
+];
+it.each(both)('empties camps about as fast as a swordsman, grown: %s, four slots: %s', (grown, four) => {
+  const x = camping('fist', grown, four);
+  if (process.env.HK_SHOW) writeFileSync(process.env.HK_SHOW + 'fist-camps' + grown + four, String(x));
+  expect(x).toBeGreaterThan(0.9);
+  expect(x).toBeLessThan(1.1);
+});
+it.each(both)('beats the guardians about as fast as a swordsman, grown: %s, four slots: %s', (grown, four) => {
+  const r = guarding('fist', grown, four),
     label = JSON.stringify(r);
   if (process.env.HK_SHOW) writeFileSync(process.env.HK_SHOW + 'fist' + grown + four, label);
-  for (const x of [r.camp, mean(r.ratios)]) {
-    expect(x, label).toBeGreaterThan(0.9);
-    expect(x, label).toBeLessThan(1.1);
-  }
-}, 30000);
+  expect(mean(r.ratios), label).toBeGreaterThan(0.9);
+  expect(mean(r.ratios), label).toBeLessThan(1.1);
+});
 
 it('comes back from a change of calling as it was', () => {
   const h = fighter('fist'),

@@ -6,6 +6,7 @@ import { UNDER } from '../worldQuality';
 import { Copies } from './copies';
 import { plane, tau } from './ground';
 import type { Lamps } from './lamps';
+import type { Rest } from './shade';
 import type { Surfaces } from './surfaces';
 
 /** Metres along the side of a tile, and from which on none is drawn. */
@@ -17,6 +18,8 @@ export class Land {
   readonly root = new T.Group();
   readonly cover = new WorldCover();
   readonly copies: Copies;
+  /** Where the ground gets less light than elsewhere, because something stands there. */
+  readonly rests: Rest[] = [];
   private readonly tiles = new Map<string, T.Group>();
   constructor(
     readonly surfaces: Surfaces,
@@ -48,10 +51,16 @@ export class Land {
   still<O extends T.Object3D>(obj: O, p: Point, y = 0, scale = 1, turn = 0): O {
     return this.copies.take(this.add(obj, p, y, scale, turn));
   }
+  /** The round of stone that is the middle of the Tower, smaller. */
+  dais(p: Point, size: number, y = 0) {
+    this.still(this.surfaces.prop('diorama', 'ground'), p, y, size);
+    this.rests.push([p.x, p.z, 8.8 * size, 0.7]);
+  }
   rock(p: Point, size: number, high = 1, material: T.Material = this.lake ? this.surfaces.snow : this.surfaces.granite) {
     const body = this.surfaces.wear(this.surfaces.prop('props', 'stone_peak'), material, true);
     this.still(body, p, -0.16 * size, size, this.rand() * tau);
     body.scale.y *= high;
+    this.rests.push([p.x, p.z, size * 0.95, 0.5]);
     if (size * high > 1.5) this.cover.add(body, size * 0.75, size * high);
   }
   /** The soft dark where something meets the ground. It faces up, so the mirror never sees it. */
@@ -73,6 +82,7 @@ export class Land {
       6.1 * size,
     );
     this.shade(p, 6 * size);
+    this.rests.push([p.x, p.z, 4.4 * size, 0.3], [p.x, p.z, 1.1 * size, 0.5]);
   }
   /** `watch` is the errand that lights it. The others are always lit. */
   lamp(p: Point, watch?: string) {
@@ -80,9 +90,10 @@ export class Land {
     cover.add(this.still(surfaces.prop('props', 'lantern_stone'), p), 0.85, 1.8);
     const light = this.still(surfaces.prop('props', 'lantern_light'), p);
     cover.add(light, 0.85, 1.8);
-    const glow = this.still(surfaces.shine(1), p, 1.26, 2.8);
+    const glow = this.still(surfaces.shine(1), p, 1.26, surfaces.halo);
     this.lamps.add({ point: p, light, glow, watch });
     this.shade(p, 2.3);
+    this.rests.push([p.x, p.z, 1, 0.34]);
   }
   update(p: Point, camera: T.Vector3, hidden: boolean) {
     this.cover.update(p, camera);

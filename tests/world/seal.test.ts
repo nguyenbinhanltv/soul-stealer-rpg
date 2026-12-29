@@ -11,7 +11,7 @@ import { orderOf, type Lesson } from '../../src/world/teaching';
 import { solves } from '../../server/world/dojo';
 import { Interest } from '../../server/world/interest';
 import { beginHunt, directHunt } from '../../server/world/autoHunt';
-import { against, field, fighter, mean } from './arena';
+import { camping, field, fighter, guarding, mean } from './arena';
 
 type Field = ReturnType<typeof field>;
 /** What everybody lost over so many ticks, blow by blow. */
@@ -260,20 +260,25 @@ it('hunts by itself without walking up to them', () => {
   expect(z.settlements.flatMap((s) => Object.values(s.grants)).length).toBeGreaterThanOrEqual(4);
 });
 
-it.each([
+/** Grown or not, and under the rules that come with the four slots or not. */
+const both = [
   [false, false],
   [true, false],
   [false, true],
   [true, true],
-])('empties camps and beats the guardians about as fast as a swordsman, grown: %s, four slots: %s', (grown, four) => {
-  const r = against('seal', grown, four),
+];
+it.each(both)('empties camps about as fast as a swordsman, grown: %s, four slots: %s', (grown, four) => {
+  const x = camping('seal', grown, four);
+  if (process.env.HK_SHOW) writeFileSync(process.env.HK_SHOW + 'seal-camps' + grown + four, String(x));
+  expect(x).toBeGreaterThan(0.9);
+  expect(x).toBeLessThan(1.1);
+});
+it.each(both)('beats the guardians about as fast as a swordsman, grown: %s, four slots: %s', (grown, four) => {
+  const r = guarding('seal', grown, four),
     label = JSON.stringify(r);
   if (process.env.HK_SHOW) writeFileSync(process.env.HK_SHOW + 'seal' + grown + four, label);
+  expect(mean(r.ratios), label).toBeGreaterThan(0.9);
   // With four slots a circle that is not closed yet is lost when she guards or is struck. This player guards every blow, also in
   // the middle of writing, which costs her eight percent against a guardian. Step 4d gives her the skills that make up for it.
-  const most = four ? 1.12 : 1.1;
-  for (const x of [r.camp, mean(r.ratios)]) {
-    expect(x, label).toBeGreaterThan(0.9);
-    expect(x, label).toBeLessThan(most);
-  }
-}, 30000);
+  expect(mean(r.ratios), label).toBeLessThan(four ? 1.12 : 1.1);
+});

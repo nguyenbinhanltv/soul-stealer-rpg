@@ -12,7 +12,6 @@ import { recorded, type RecordedSim } from '../src/game/tape';
 import type { PlayerInput } from '../src/game/types';
 import { Bot, IDLE } from './bot';
 
-const PATIENCE = 300_000;
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 const FOREVER = 1e9;
 
@@ -108,10 +107,9 @@ describe('the rules in one file', () => {
   });
 
   /** One simulation plays them all, after the title, a page of the book and a duel, as in a browser. The server begins afresh each time. */
-  it('come to the same end with whole runs, whatever was played before', () => {
+  describe('come to the same end with whole runs, whatever was played before', () => {
     const sim = recorded(createSim());
-    const notes: string[] = [];
-    for (let i = 0; i < 6; i++) {
+    it.each([0, 1, 2, 3, 4, 5])('run %i', (i) => {
       if (i % 3 === 1) {
         sim.show({ sort: 'foe', kind: 'toad' }, true);
         for (let tick = 0; tick < 300; tick++) sim.step(IDLE);
@@ -125,8 +123,7 @@ describe('the rules in one file', () => {
       const start = performance.now();
       expect(rules.replay(tape, 300 + i, FOREVER)).toEqual(outcome);
       const spent = performance.now() - start;
-      notes.push(`wave ${outcome.wave}, ${(outcome.time / 60).toFixed(1)} min: ${(spent / 1000).toFixed(2)} s to replay, tape ${tape.length} bytes, ${deflateRawSync(tape).length} deflated`);
-    }
-    console.log(notes.join('\n'));
-  }, PATIENCE);
+      console.log(`wave ${outcome.wave}, ${(outcome.time / 60).toFixed(1)} min: ${(spent / 1000).toFixed(2)} s to replay, tape ${tape.length} bytes, ${deflateRawSync(tape).length} deflated`);
+    });
+  });
 });

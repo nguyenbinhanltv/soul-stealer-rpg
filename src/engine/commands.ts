@@ -7,6 +7,7 @@
  */
 import { flags } from '../flags';
 import type { ModeId } from '../modes';
+import type { Calling } from '../world/callings';
 import { SLOTS, type Slot } from '../slots';
 import type { PadButton } from './gamepad';
 import { ACTIONS, canBind, keysOf, rebind, type Action, type KeyChoice } from './keys';
@@ -49,8 +50,8 @@ export const COMMANDS = Object.keys(TABLE) as Command[];
 const usual = (command: Command): Usual => TABLE[command];
 export const commandsIn = (ground: Ground): Command[] => COMMANDS.filter((command) => (usual(command).only ?? ground) === ground);
 
-/** Where he fights, and which of the four slots have a skill there. */
-export type Hand = { ground: Ground; slots: readonly Slot[] };
+/** Where he fights, which of the four slots have a skill there, and as what he fights, once that is known. */
+export type Hand = { ground: Ground; slots: readonly Slot[]; calling?: Calling };
 /** The tower has the blades on E and their wheel on R. */
 export const TOWER: Hand = { ground: 'tower', slots: ['e', 'r'] };
 /** Before anybody has a calling. */

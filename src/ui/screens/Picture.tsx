@@ -24,7 +24,7 @@ function useInscription(): Inscription {
   const season = useHud((s) => s.biome);
   const wave = useHud((s) => s.wave);
   const duel = useHud((s) => s.duel);
-  return { style, season, line: duel ? `A duel, ${PAGES[duel].meaning.toLowerCase()}` : `Wave ${wave}, ${BIOME_NAMES[season].meaning.toLowerCase()}` };
+  return { style, season, line: duel ? `A duel, ${PAGES[duel].meaning.toLowerCase()}` : `Floor ${wave}, ${BIOME_NAMES[season].meaning.toLowerCase()}` };
 }
 
 /** The seal and the words where they will be in the picture. */

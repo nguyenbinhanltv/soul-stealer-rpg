@@ -9,7 +9,7 @@ import { Foot } from '../parts/Confirm';
 import { Menu } from '../screens/Menu';
 import type { Group, Stop } from './way';
 
-export type Notice = { text: string; refused?: boolean; long?: boolean };
+export type Notice = { text: string; refused?: boolean };
 
 const LEAVE = ['Escape', 'ArrowUp', 'ArrowDown'];
 /** A field keeps its letters to itself. The keys that leave it or walk the page go on as if pressed beside it. */

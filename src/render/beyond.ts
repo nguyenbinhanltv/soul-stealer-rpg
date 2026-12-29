@@ -138,6 +138,20 @@ export function threatsOf(sim: Readonly<SimState>, share: number, beyond: (x: nu
   return found;
 }
 
+/** He is told of this many who are out of sight. */
+const NEAREST = 3;
+
+/** Which way the nearest of those lie whom he cannot see, in sixteenths of a turn clockwise from the top of the picture. */
+export function waysTo({ enemies, player }: Pick<Readonly<SimState>, 'enemies' | 'player'>, sight: Pick<Sight, 'isBeyond' | 'wayTo'>): number[] {
+  const hidden = enemies
+    // Nor is he told which of the foxes is real.
+    .filter(({ anim, attack, height, x, y, z }) => anim !== 'death' && !(anim === 'attack' && attack === 'maze') && sight.isBeyond(x, y + Math.min(height / 2, CHEST), z))
+    .map(({ height, x, y, z }) => ({ far: Math.hypot(x - player.x, z - player.z), way: sight.wayTo(x, y + Math.min(height / 2, CHEST), z) }))
+    .sort((a, b) => a.far - b.far)
+    .slice(0, NEAREST);
+  return [...new Set(hidden.map(({ way }) => (Math.round((way * 8) / Math.PI) + 16) % 16))];
+}
+
 /** How far from `from`, going along (dirX, dirY) on the screen, an arrow of this radius may go before it leaves the picture or gets under a panel. */
 export function reachOf(from: Point, dirX: number, dirY: number, width: number, height: number, radius: number, panels: readonly Panel[]): number {
   const towards = (at: number, dir: number, low: number, high: number) => (Math.abs(dir) < 1e-6 ? Infinity : ((dir > 0 ? high : low) - at) / dir);

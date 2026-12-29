@@ -1,173 +1,6 @@
 @import './screens.css';
-
-/* The compass, the thumb controls and the open book share the lake's paper, ink and warning settings. */
-.world .hub-sr {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  clip-path: inset(50%);
-  white-space: nowrap;
-  overflow: hidden;
-}
-.world .hud::before {
-  background:
-    linear-gradient(to bottom, rgb(var(--ink) / 0.57), transparent 15%, transparent 78%, rgb(var(--ink) / 0.68)),
-    radial-gradient(ellipse at 100% 0%, rgb(var(--ink) / 0.54), transparent 38%);
-}
 .world .hud[inert] {
   transition: none;
-}
-.world .hub-vital {
-  position: absolute;
-  left: calc(var(--edge) + var(--tools));
-  bottom: var(--south);
-  display: flex;
-  align-items: end;
-  gap: 5px;
-  width: max-content;
-  max-width: none;
-  font: 500 var(--type-3)/1.22 var(--body);
-  font-variant-numeric: lining-nums tabular-nums;
-}
-.world .hub-vital .rank__name {
-  display: block;
-  width: var(--coin);
-  height: var(--coin);
-  padding: 0;
-  margin: 0;
-  overflow: visible;
-}
-.world .hub-coin {
-  width: var(--coin);
-  height: var(--coin);
-  display: block;
-  filter: drop-shadow(0 2px 5px rgb(var(--ink)));
-}
-.world .hub-read {
-  width: var(--read);
-  padding-bottom: 5px;
-  filter: drop-shadow(0 1px 3px rgb(var(--ink)));
-}
-.world .hub-seals {
-  height: 23px;
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding-left: var(--space-3);
-  margin-bottom: 3px;
-}
-.world .hub-seals i {
-  display: grid;
-  place-items: center;
-  width: 16px;
-  height: 16px;
-  transform: rotate(45deg);
-  background: var(--shade);
-  border: 1px solid var(--text-faint);
-}
-.world .hub-seals .icon {
-  height: 15px;
-  width: 15px;
-  transform: rotate(-45deg);
-}
-.world .hub-seals :is(b, span) {
-  background: var(--shade);
-  padding: 2px 5px;
-  font-weight: 500;
-}
-.world .hub-seals b {
-  color: rgb(var(--danger-text));
-}
-.world .hub-health {
-  position: relative;
-  isolation: isolate;
-  background: rgb(var(--ink));
-  clip-path: polygon(0 0, 100% 0, 96% 100%, 0 100%);
-}
-.world .hub-health .meter {
-  height: 19px;
-  border-block: 1px solid var(--rule);
-}
-.world .hub-health strong {
-  position: absolute;
-  inset: 0 0 0 6px;
-  display: flex;
-  align-items: center;
-  color: rgb(var(--bright));
-  mix-blend-mode: difference;
-  text-shadow: none;
-  font-weight: 500;
-}
-.world [data-low='true'] .hub-health .meter__fill {
-  background: repeating-linear-gradient(-48deg, rgb(var(--danger) / 0.62) 0 4px, rgb(var(--danger) / 0.38) 4px 7px);
-}
-.world [data-low='true'] .hub-health strong {
-  mix-blend-mode: normal;
-  text-shadow: 0 1px 3px rgb(var(--ink));
-}
-.world .hub-poise {
-  height: 4px;
-  margin: 2px 4% 3px 0;
-  mask: repeating-linear-gradient(
-    to right,
-    rgb(var(--ink)) 0 calc(100% / 6 - 1px),
-    transparent calc(100% / 6 - 1px) calc(100% / 6)
-  );
-}
-.world .hub-growth {
-  height: 2px;
-  margin: var(--space-1) 4% 0 0;
-}
-.world .hub-growth .meter__fill {
-  background: rgb(var(--soul));
-}
-.world .hub-level {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  white-space: nowrap;
-  background: rgb(var(--ink) / 0.67);
-  margin-right: 4%;
-}
-.world .hub-level .rank__meaning {
-  font: inherit;
-  display: block;
-  flex: 0 1 auto;
-  max-width: 100%;
-}
-.world .hub-level span + span {
-  color: rgb(var(--soul));
-  flex-shrink: 0;
-}
-.world .hub-tools,
-.world .hub-trial {
-  position: absolute;
-  left: var(--edge);
-  bottom: var(--south);
-  display: flex;
-  flex-direction: column-reverse;
-  gap: var(--space-1);
-  align-items: end;
-  margin: 0;
-}
-.world .hub-tools button,
-.world .hub-trial button {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  justify-content: center;
-}
-.world :is(.hub-tools, .hub-trial) .icon {
-  width: 34px;
-  height: 34px;
-  padding: var(--space-3);
-  background: rgb(var(--ink) / 0.7);
-  border-radius: 50%;
-  border: 1px solid var(--rule);
-}
-.world :is(.hub-tools, .hub-trial) button:is(:hover, [aria-pressed='true']) .icon {
-  background: var(--text);
-  color: rgb(var(--ink));
 }
 .world .hub-tools .hub-invite {
   position: absolute;
@@ -176,92 +9,6 @@
   background: var(--shade);
   padding: var(--space-2) var(--space-4);
   width: max-content;
-}
-.world .key {
-  font: 500 var(--type-1)/1.2 var(--body);
-  color: var(--text);
-  border: 1px solid var(--text-faint);
-  background: rgb(var(--ink) / 0.67);
-  padding: 1px 4px;
-  min-width: 19px;
-  text-align: center;
-  border-radius: 3px;
-}
-.world .hub-keys {
-  position: absolute;
-  right: var(--east);
-  bottom: var(--south);
-  display: flex;
-  gap: 3px;
-  width: auto;
-}
-.world .hub-keys button {
-  display: grid;
-  justify-items: center;
-  gap: 5px;
-  position: relative;
-}
-.world .hub-key {
-  display: flex;
-  height: 20px;
-  align-items: center;
-}
-.world .hub-hex,
-.world .thumb__disc {
-  clip-path: var(--hexagon);
-  background: rgb(var(--paper) / 0.5);
-  isolation: isolate;
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-}
-.world .hub-hex {
-  position: relative;
-  width: var(--hex);
-  height: calc(var(--hex) * 1.15);
-}
-.world .hub-hex::before,
-.world .thumb__disc::before {
-  content: '';
-  position: absolute;
-  inset: 1.5px;
-  clip-path: var(--hexagon);
-  z-index: var(--layer-shade);
-  background:
-    repeating-linear-gradient(-32deg, transparent 0 5px, rgb(var(--paper) / 0.045) 5px 6px), rgb(var(--ink) / 0.94);
-}
-.world button:is(:hover, :focus-visible) .hub-hex,
-.world .thumb:active .thumb__disc,
-.world .hub-hex[data-ready='false'] {
-  background: var(--text);
-}
-.world button[aria-pressed='true'] .hub-hex {
-  color: rgb(var(--ink));
-  background: var(--text);
-}
-.world button[aria-pressed='true'] .hub-hex::before {
-  background: var(--text);
-}
-.world .hub-hex .icon {
-  width: 55%;
-  height: 55%;
-}
-.world [data-ready='false'] .icon {
-  opacity: 0.26;
-}
-.world .hub-cool {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  font: 500 var(--type-4)/1 var(--body);
-  color: rgb(var(--bright));
-  text-shadow: 0 1px 3px rgb(var(--ink));
-}
-@media (--small) {
-  .world .hub-cool {
-    font-size: var(--type-5);
-  }
 }
 /* Over the skills, where the last one ends. */
 .world .hub-refusal {
@@ -280,56 +27,6 @@
   background: var(--shade);
   pointer-events: none;
 }
-.world .hub-map,
-.world .hub-goal {
-  position: absolute;
-  right: var(--east);
-  top: var(--north);
-  width: auto;
-  margin: 0;
-  text-align: right;
-}
-.world .hub-map button {
-  display: grid;
-  justify-items: center;
-  min-height: 44px;
-  align-content: start;
-}
-.world .hub-map .wave__title .key-hint {
-  margin-right: var(--space-2);
-}
-.world .hub-map .wave__title {
-  display: block;
-  font: 500 var(--type-3)/21px var(--body);
-  max-width: max(120px, var(--map));
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  padding: 0 var(--space-4);
-  background: linear-gradient(90deg, transparent, var(--shade) 12% 88%, transparent);
-}
-.world .hub-compass {
-  width: var(--map);
-  height: var(--map);
-  border-radius: 50%;
-  border: 1px solid var(--rule);
-  background: radial-gradient(circle, rgb(var(--iron-4)), rgb(var(--iron-2)) 64%, rgb(var(--ink)) 100%);
-  box-shadow:
-    0 0 0 2px rgb(var(--iron-1)),
-    0 2px 9px rgb(var(--ink));
-}
-.world .hub-goal {
-  top: var(--goal);
-  display: flex;
-  flex-direction: column-reverse;
-  align-items: flex-end;
-  max-width: clamp(min(27vw, 220px), 24vw, 252px);
-  gap: var(--space-1);
-}
-.world .hub-goal::before {
-  display: none;
-}
-.world .hub-goal .rank__goal,
 .world .world-track {
   font: 500 var(--type-3)/1.42 var(--body);
   color: var(--text);
@@ -337,22 +34,6 @@
   padding: 3px 8px 3px 20px;
   background: linear-gradient(90deg, transparent, rgb(var(--ink) / 0.86) 12%);
   text-align: right;
-}
-.world .hub-goal .rank__goal {
-  position: relative;
-  border-right: 1px solid var(--rule);
-  padding-right: 28px;
-  text-wrap: balance;
-}
-.world .hub-goal .rank__goal::after {
-  content: '';
-  position: absolute;
-  right: 10px;
-  top: calc(50% - 4px);
-  width: 8px;
-  height: 8px;
-  transform: rotate(45deg);
-  border: 1px solid var(--text);
 }
 .world .hub-goal .world-track {
   display: flex;
@@ -371,60 +52,6 @@
 }
 .world .hub-goal .world-track:has(+ .rank__goal) + .rank__goal {
   pointer-events: none;
-}
-.world .hub-lesson,
-.world .boss,
-.world .hub-alert,
-.world .notes {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-  top: var(--north);
-  bottom: auto;
-  text-align: center;
-  margin: 0;
-  width: max-content;
-  max-width: 42%;
-  font: 500 var(--type-3)/1.4 var(--body);
-}
-/* The note says what a realm gave. The shorthand above has reset the figures. */
-.world .notes[data-stature] {
-  font-variant-numeric: lining-nums;
-}
-.world .boss {
-  width: min(36vw, 540px);
-  animation: none;
-}
-.world .boss[data-short='true'] {
-  width: min(23vw, 310px);
-}
-.world .boss .boss__name,
-.world .boss__line,
-.world .hub-lesson {
-  font: 500 var(--type-4)/1.32 var(--body);
-  padding: var(--space-1) var(--space-6);
-  white-space: normal;
-  color: var(--text);
-  background: linear-gradient(to right, transparent, var(--shade) 27% 73%, transparent);
-}
-.world .boss .meter--boss {
-  height: 7px;
-  clip-path: polygon(0 50%, 7% 0, 93% 0, 100% 50%, 93% 100%, 7% 100%);
-}
-.world .boss .meter__fill {
-  background: rgb(var(--danger));
-}
-.world .boss__health {
-  margin: 0;
-}
-.world .boss .boss__line {
-  display: block;
-  font-size: var(--type-3);
-  padding: 3px 10%;
-  margin: auto;
-}
-.world .boss__line:empty {
-  display: none;
 }
 .world .hub-team {
   position: absolute;
@@ -486,23 +113,7 @@
   color: rgb(var(--danger-text));
   padding: 7px 14px;
 }
-.world .hud .notes {
-  max-width: min(36vw, 410px);
-}
-.world .hud:has(.boss) .notes {
-  top: auto;
-  bottom: calc(var(--south) + 94px);
-}
-/* The nearby action can briefly return between two blows. Keep this strip below it. */
-.world[data-touch='false'] .hud:has(.boss) .notes {
-  bottom: var(--south);
-  max-width: min(29vw, 410px);
-}
 @media (--small) {
-  .world[data-touch='false'] .hud:has(.boss) .notes {
-    bottom: calc(var(--south) + 94px);
-    max-width: min(36vw, 410px);
-  }
   .world[data-touch='false'] .world-actions .button {
     font-size: var(--type-6);
   }
@@ -511,12 +122,6 @@
   background: none;
   border: 0;
   padding: var(--space-1) 0;
-}
-.world .hud .note {
-  margin: 0;
-  background: rgb(var(--ink) / 0.83);
-  padding: 5px 12px;
-  animation: none;
 }
 .world .world-actions {
   /* Never as low as the hexagons, however short the window is. */
@@ -533,47 +138,6 @@
 .world .world-actions .button::before {
   display: none;
 }
-
-/* The left thumb moves anywhere outside the controls. The portrait stays at the upper safe edge. */
-.ui.world[data-touch='true'] {
-  --stick: clamp(82px, 26vh, 116px);
-  --thumb: clamp(56px, 17vh, 80px);
-  --thumb-gap: 5px;
-}
-.world[data-touch='true'] .hub-vital {
-  bottom: auto;
-  top: var(--north);
-  align-items: center;
-}
-.world[data-touch='true'] .hub-read {
-  padding: 0;
-}
-.world[data-touch='true'] .hub-seals {
-  height: 18px;
-}
-.world[data-touch='true'] .hub-level {
-  font-size: var(--type-2);
-}
-.world[data-touch='true'] .hub-tools {
-  left: calc(var(--edge) + var(--stick) + 6px);
-  flex-direction: row;
-  gap: 0;
-}
-.world[data-touch='true'] .hub-tools button,
-.world .hub-trial button {
-  min-height: 44px;
-  min-width: 44px;
-}
-.world[data-touch='true'] .hub-tools .icon {
-  border-color: transparent;
-}
-.world[data-touch='true'] .hub-trial {
-  left: auto;
-  right: var(--east);
-  top: var(--north);
-  bottom: auto;
-  flex-direction: row;
-}
 .world[data-touch='true'] .hub-team {
   top: calc(var(--north) + max(var(--coin), 73px) + 3px);
   width: min(25vw, 185px);
@@ -584,50 +148,6 @@
   font-size: var(--type-1);
   gap: 0 var(--space-1);
   padding: 3px 6px;
-}
-.world[data-touch='true'] .touch__buttons {
-  bottom: var(--south);
-  right: var(--east);
-}
-.world .touch .thumb {
-  border-radius: 0;
-}
-.world .touch .thumb__disc {
-  border-radius: 0;
-  inset: 0 4%;
-  border: none;
-}
-.world .touch .thumb__fill {
-  background: rgb(var(--paper) / 0.09);
-}
-.world .touch .thumb__label {
-  font: 500 var(--type-2)/1.25 var(--body);
-  white-space: nowrap;
-  background: rgb(var(--ink) / 0.75);
-  padding-inline: 3px;
-}
-.world .touch .thumb .icon {
-  width: 40%;
-  height: 40%;
-  min-height: 24px;
-  align-self: end;
-}
-.world .touch .thumb .hub-cool {
-  top: 39%;
-}
-.world .stick[data-held='false'] .stick__base {
-  bottom: var(--south);
-  left: var(--edge);
-  opacity: 0.9;
-}
-.world .stick__knob {
-  inset: 29%;
-  border: 1px solid var(--text);
-  background: rgb(var(--ink) / 0.76);
-}
-.world[data-touch='true'] .hub-goal {
-  max-width: min(28vw, 224px);
-  gap: 0;
 }
 .world[data-touch='true'] .hub-goal .world-track {
   min-height: 44px;
@@ -640,15 +160,9 @@
   background: var(--shade);
   padding: var(--space-1);
 }
-.world[data-touch='true'] .hub-goal :is(.world-track, .rank__goal) {
+.world[data-touch='true'] .hub-goal .world-track {
   font-size: var(--type-2);
   line-height: 1.28;
-}
-.world[data-touch='true'] .hub-goal .rank__goal {
-  padding: 2px 22px 2px 12px;
-}
-.world[data-touch='true'] .hub-map .wave__title {
-  line-height: 19px;
 }
 .world[data-touch='true'] .hub-alert {
   top: calc(var(--north) + max(76px, var(--coin)));
@@ -666,72 +180,27 @@
   padding-inline: 9px;
   line-height: 1.1;
 }
-.world[data-touch='true'] .boss {
-  width: min(41vw, 440px);
-}
-.world[data-touch='true'] .boss__line {
-  font-size: var(--type-2);
-  padding: var(--space-1) var(--space-2);
-}
-.world[data-touch='true'] .hud:has(.boss) .notes {
-  top: auto;
-  bottom: var(--south);
-  left: 59%;
-  max-width: 36vw;
-}
 @media (--side) {
   .world[data-touch='true'] .hub-team {
     width: 23vw;
   }
   /* The third column of thumbs begins further to the left. */
-  .world[data-touch='true'][data-keys] .hud:has(.boss) .notes {
+  .world[data-touch='true'][data-keys] .hud:has(.boss) > .notes {
     left: 54%;
     max-width: 30vw;
   }
-  .world[data-touch='true'] .hub-map .wave__title {
-    max-width: 124px;
-  }
-  .world[data-touch='true'] .hub-goal {
-    max-height: calc(100vh - var(--goal) - var(--south) - 2 * var(--thumb) - 9px);
-  }
-  .world[data-touch='true'] .hub-goal .rank__goal {
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-    line-height: 16px;
-  }
 }
 @media (--side-tight) {
-  .ui.world[data-touch='true'] {
-    --stick: 80px;
-    --thumb: 54px;
-  }
   .world .touch .hub-refusal {
     bottom: 100%;
     padding-block: 0;
     font-size: var(--type-2);
   }
-  .world[data-touch='true'][data-keys] .hud:has(.boss) .notes {
+  .world[data-touch='true'][data-keys] .hud:has(.boss) > .notes {
     left: 57.5%;
     max-width: 22vw;
   }
-  .world[data-touch='true'] .boss,
-  .world[data-touch='true'] .hub-lesson,
-  .world[data-touch='true'] .hud .notes {
-    left: 56%;
-    max-width: 34%;
-  }
-  .world[data-touch='true'] .boss__name {
-    font-size: var(--type-3);
-  }
-  .world[data-touch='true'] .boss__line {
-    font-size: var(--type-1);
-  }
-  .world[data-touch='true'] .hub-goal {
-    max-width: 26vw;
-  }
-  .world[data-touch='true'] .hub-goal :is(.world-track, .rank__goal) {
+  .world[data-touch='true'] .hub-goal .world-track {
     font-size: var(--type-1);
   }
   .world[data-touch='true'] .hub-team {
@@ -748,36 +217,10 @@
   .world[data-touch='true'] .world-actions .button {
     font-size: var(--type-4);
   }
-  .world[data-touch='true'] .hud:has(.boss) .notes {
-    left: 63%;
-    max-width: 27vw;
-    font-size: var(--type-1);
-  }
 }
 @media (orientation: portrait) {
-  .ui.world[data-touch='true'] {
-    --stick: clamp(92px, 27vw, 114px);
-    --thumb: clamp(59px, 17vw, 78px);
-  }
-  .world[data-touch='true'] .hub-tools {
-    bottom: calc(var(--south) + var(--stick) + 9px);
-    left: var(--edge);
-    max-width: 46vw;
-    flex-wrap: wrap;
-  }
   .world[data-touch='true'] .hub-tools button:last-of-type:not(.hub-invite) {
     order: -1;
-  }
-  .world[data-touch='true'] .hub-lesson,
-  .world[data-touch='true'] .boss {
-    top: calc(var(--north) + 86px);
-    max-width: 52vw;
-    width: 52vw;
-    left: var(--edge);
-    transform: none;
-  }
-  .world[data-touch='true'] .hub-goal {
-    max-width: 42vw;
   }
   .world[data-touch='true'] .hub-team {
     width: 39vw;
@@ -800,14 +243,6 @@
     right: var(--east);
     top: calc(var(--north) + 202px);
   }
-  .world[data-touch='true'] .hud .notes,
-  .world[data-touch='true'] .hud:has(.boss) .notes {
-    bottom: auto;
-    top: calc(var(--north) + 80px);
-    left: var(--edge);
-    transform: none;
-    max-width: 47%;
-  }
   .world[data-touch='true'] .hud:has(.boss, .hub-team, .hub-alert) .notes {
     top: auto;
     bottom: calc(var(--south) + 2 * var(--thumb) + 68px);
@@ -828,9 +263,6 @@
   }
 }
 @media (--upright-tight) {
-  .world[data-touch='true'] .hub-tools {
-    max-width: 132px;
-  }
   .world[data-touch='true'] .hub-tools button:first-child {
     order: 2;
   }
@@ -839,20 +271,9 @@
     bottom: 100%;
     max-width: 132px;
   }
-  .world[data-touch='true'] .hub-map .wave__title {
-    max-width: 102px;
-  }
 }
 /* Too narrow for the readout beside the hexagons, so it stands above them, and the warning above it as ever. */
 @media (--upright) {
-  .world[data-touch='false'] .hub-keys {
-    right: 50%;
-    transform: translateX(50%);
-  }
-  .world[data-touch='false'] .hub-vital,
-  .world[data-touch='false'] .hub-tools {
-    bottom: 96px;
-  }
   .world[data-touch='false'] .hub-alert {
     bottom: 176px;
   }
@@ -863,7 +284,6 @@
     font-size: var(--type-5);
   }
 }
-
 .world .hub-page .world-confirm {
   max-height: 44dvh;
 }
@@ -1153,6 +573,10 @@
 .world .hub-sides tbody th {
   color: var(--text-soft);
 }
+/* The head row sets the widths. Two names of a button can stand in the middle. */
+.world .hub-sides thead td {
+  width: 42%;
+}
 .world .hub-sides thead :is(b, small) {
   display: block;
   overflow: hidden;
@@ -1182,6 +606,20 @@
   width: min(88vw, 400px);
   padding: var(--space-5) var(--space-6);
   background: linear-gradient(90deg, transparent, var(--shade) 16% 84%, transparent);
+}
+/* On a low screen there is room for what is fought with. What it is made of stands on the page. */
+@media (--side) {
+  .world .hub-facing {
+    top: calc(var(--north) + 58px);
+    padding-block: var(--space-2);
+  }
+  .world .hub-facing .hub-sides {
+    font-size: var(--type-2);
+    line-height: 1.2;
+  }
+  .world .hub-facing .hub-sides__might tr:not(:first-child) {
+    display: none;
+  }
 }
 .world .hub-rival {
   display: grid;
@@ -1311,21 +749,6 @@
     width: 44px;
   }
 }
-
-.world
-  :is(
-    .hub-key,
-    .hub-health strong,
-    .hub-level,
-    .hub-goal .world-track,
-    .hub-goal .rank__goal,
-    .boss__line,
-    .hub-cool,
-    .hub-seals,
-    .key
-  ) {
-  font-variant-numeric: lining-nums tabular-nums;
-}
 .world .hub-page .world-recipe {
   flex-wrap: wrap;
   row-gap: 5px;
@@ -1396,34 +819,10 @@
     padding-block: var(--space-5);
   }
 }
-@media (--side-tight), (--upright) {
-  .world .touch .thumb__label {
-    font-size: var(--type-1);
-  }
-}
-
-.world[data-touch='true'] .touch__buttons {
-  z-index: var(--layer-hold);
-}
-.world .touch .thumb__label {
-  pointer-events: none;
-}
-.world .touch .thumb .icon {
-  min-height: 26px;
-  width: 28px;
-  height: 28px;
-}
-.world .touch .thumb[data-ready='false'] .thumb__disc {
-  background: var(--text);
-}
-.world .hub-key .key-hint {
-  line-height: 1;
-}
 .world .hub-training .hub-hex .icon {
   width: 58%;
   height: 58%;
 }
-
 /* The two returning blades use the space of the sword badge on the preview shore. */
 .world .hub-seals .hub-blades,
 .world .hub-seals .hub-blade {
@@ -1448,22 +847,6 @@
 }
 .world[data-preview='true'] .hub-team button[data-danger='true'] {
   color: rgb(var(--danger-text));
-}
-
-/* A party warning follows the bottom edge of the actual heading. A second
-   line of boss advice or a smaller safe area must not push the note over it. */
-.world[data-touch] .hud:has(.boss) .boss > .notes {
-  position: absolute;
-  inset: calc(100% + 2px) auto auto 50%;
-  transform: translateX(-50%);
-  max-width: 100%;
-  margin: 0;
-  pointer-events: none;
-}
-.world[data-touch] .hud .boss > .notes .note {
-  line-height: 1.2;
-  padding: var(--space-1) 0;
-  text-wrap: balance;
 }
 
 /* A soul of a lord goes in: rings that close around the fighter, his new health and the way out of the scene. */

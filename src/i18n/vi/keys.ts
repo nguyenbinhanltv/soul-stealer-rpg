@@ -26,6 +26,9 @@ export default areaLike<typeof english>()({
   toggleAuto: 'Bật, tắt tự đánh',
 
   volleyWorld: names.blade,
+  swordSkill: names.blade,
+  fistSkill: 'Song Kình',
+  sealSkill: 'Bày Trận',
   wheelWorld: hub.map,
   myriadWorld: hub.company,
   formationWorld: 'Tương tác',

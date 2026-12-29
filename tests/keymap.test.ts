@@ -1,14 +1,22 @@
 /** One table of commands for every mode, and what he has chosen for himself carried into it. */
+import { createElement } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buttonsOf, changed, choose, codesOf, commandsIn, COMMANDS, groundOf, keymapOf, ownKey, readBinds, secondOf, TOWER, WORLD, type Binds, type Command, type Ground, type Hand } from '../src/engine/commands';
+import { handOf } from '../src/engine/hands';
 import { InputController, type InputHandlers } from '../src/engine/input';
 import { ACTIONS, ownKey as oldKey, rebind, type Action, type KeyChoice } from '../src/engine/keys';
+import { DEFAULTS, flags } from '../src/flags';
 import { load, speakers } from '../src/i18n';
+import type { Language } from '../src/i18n/language';
 import { MODES } from '../src/modes';
-import { tidings } from '../src/ui/habits';
+import { nameOf, tidings } from '../src/ui/habits';
+import { ControlList } from '../src/ui/parts/ControlList';
 import { hud, INITIAL_HUD } from '../src/ui/store';
+import { controlsIn } from '../src/ui/WorldEntry';
+import type { Calling } from '../src/world/callings';
 import { slotsOf } from '../src/world/skills';
 import { voice } from '../src/world/voice';
+import { stage } from './world/stage';
 
 const FIST: Hand = { ground: 'world', slots: slotsOf('fist') };
 const hands = { tower: TOWER, world: WORLD, fist: FIST };
@@ -280,31 +288,104 @@ describe('two offers at once on a gamepad', () => {
 });
 
 describe('the line about changed keys', () => {
+  let drawer: Map<string, string>;
   beforeAll(async () => void (await Promise.all([load('en'), load('vi')])));
   beforeEach(() => {
-    const drawer = new Map<string, string>();
+    drawer = new Map();
     vi.stubGlobal('localStorage', { getItem: (key: string) => drawer.get(key) ?? null, setItem: (key: string, value: string) => void drawer.set(key, value) });
     hud.set(INITIAL_HUD);
+    Object.assign(flags, { keys: true });
   });
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    Object.assign(flags, DEFAULTS);
+  });
+  /** What he is told, and that he has read it. */
+  const read = (language: Language, veteran = true, say?: (text: string) => string) => {
+    const news = tidings(veteran, say);
+    news?.read();
+    return news && news.line(speakers[language]);
+  };
 
   it('is said once in each mode, and once more for a gamepad', () => {
-    expect(tidings(speakers.en, true)).toBe('Next target Z · Auto attack T');
-    expect(tidings(speakers.en, true)).toBe('');
-    hud.set({ hand: FIST });
-    expect(tidings(speakers.vi, true, voice('fist'))).toBe('Song Kình Q · Bản đồ G · Đồng hành H · Quyền phổ B · Tự đánh T');
-    hud.set({ hand: { ground: 'world', slots: slotsOf('sword') }, pad: 'playstation' });
-    expect(tidings(speakers.en, true)).toBe('Map Create · Company Create · Arts Create');
-    expect(tidings(speakers.en, true)).toBe('');
+    expect(read('en')).toBe('Next target Z · Auto attack T');
+    expect(read('en')).toBeNull();
+    hud.set({ hand: handOf('fist') });
+    expect(read('vi', true, voice('fist'))).toBe('Song Kình Q · Bản đồ G · Đồng hành H · Quyền phổ B · Tự đánh T');
+    hud.set({ hand: handOf('sword'), pad: 'playstation' });
+    expect(tidings(true)!.title(speakers.en)).toBe('Buttons have changed');
+    expect(read('en')).toBe('Map Create · Company Create · Arts Create');
+    expect(read('en')).toBeNull();
+  });
+
+  it('comes again until he has had the time to read it', () => {
+    const news = tidings(true)!;
+    expect(tidings(true)).not.toBeNull();
+    expect([...drawer]).toEqual([]);
+    news.read();
+    expect(tidings(true)).toBeNull();
+    // Two that stood on the screen after one another are written down once.
+    news.read();
+    expect([...drawer.values()]).toEqual(['tower']);
   });
 
   it('names the key he has now, not the usual one', () => {
     hud.set({ settings: { ...INITIAL_HUD.settings, binds: { toggleAuto: 'KeyN' } } });
-    expect(tidings(speakers.en, true)).toBe('Next target Z · Auto attack N');
+    expect(read('en')).toBe('Next target Z · Auto attack N');
+  });
+
+  it('calls the skill of every calling by its own name', () => {
+    const names = (language: Language) => (['sword', 'fist', 'seal'] as const).map((calling) => speakers[language](nameOf(secondOf(handOf(calling)), handOf(calling)) as 'keys.fistSkill'));
+    expect(names('vi')).toEqual(['Phi kiếm', 'Song Kình', 'Bày Trận']);
+    expect(names('en')).toEqual(['Phi Kiếm (flying blade)', 'Song Kình (twin strike)', 'Bày Trận (lay a circle)']);
+    Object.assign(flags, DEFAULTS);
+    expect(names('en')).toEqual(['Flying blade', 'Flying blade', 'Flying blade']);
   });
 
   it('is never said to somebody who had no old keys to unlearn', () => {
-    expect(tidings(speakers.en, false)).toBe('');
-    expect(tidings(speakers.en, true)).toBe('');
+    expect(tidings(false)).toBeNull();
+    expect(tidings(true)).toBeNull();
+  });
+});
+
+describe('the list of keys in the open world', () => {
+  beforeAll(async () => void (await Promise.all([load('en'), load('vi')])));
+  beforeEach(() => void hud.set(INITIAL_HUD));
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    Object.assign(flags, DEFAULTS);
+  });
+  /** Every row as he reads it. */
+  async function rows(calling: Calling | undefined, touch: boolean, decided = true) {
+    const controls = controlsIn(calling ? voice(calling) : (text) => text, speakers.vi, decided);
+    const page = await stage(() => createElement(ControlList, { controls, touch, compact: true, hand: handOf(calling) }));
+    const list = page.each('DT').map((name) => [name, name.nextSibling].map((each) => each!.textContent).join(' '));
+    await page.leave();
+    return list;
+  }
+
+  it('has the skill of his class where it stands', async () => {
+    const before = await rows(undefined, false);
+    expect(before).toContain('Phi kiếm E');
+    Object.assign(flags, { keys: true });
+    expect(await rows('fist', false)).toContain('Song Kình Q');
+    expect(await rows('seal', false)).toContain('Bày Trận E');
+    // As long as nobody knows what he will fight as, it promises him no key.
+    expect((await rows(undefined, false, false)).join()).not.toMatch(/Phi kiếm|\b[QE]\b/);
+    Object.assign(flags, DEFAULTS);
+    expect(await rows(undefined, false)).toEqual(before);
+  });
+
+  it('says how to reach the pages with a gamepad and with a thumb', async () => {
+    hud.set({ pad: 'xbox' });
+    expect(await rows('sword', false)).toContain('Bản đồ Y');
+    Object.assign(flags, { keys: true });
+    const pads = await rows('sword', false);
+    expect(pads).toContain('Mở lại trang vừa xem View');
+    expect(pads.join()).not.toMatch(/Bản đồ|Kiếm phổ|Đồng hành/);
+    hud.set({ pad: null });
+    expect(await rows('sword', true)).toContain('Bản đồ Chạm vòng tròn phía trên');
+    Object.assign(flags, DEFAULTS);
+    expect((await rows('sword', true)).join()).not.toContain('Bản đồ');
   });
 });

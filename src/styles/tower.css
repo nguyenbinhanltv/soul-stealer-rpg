@@ -1,0 +1,564 @@
+@import './screens.css';
+/* What only the tower has over its fight: the ring of the floor, the rings round the wheel, the small fan and the call. The rest is in field.css. */
+
+.hud__fight {
+  position: absolute;
+  inset: 0;
+}
+
+/* --- Lower left ------------------------------------------------------------------ */
+
+/* The souls to the next blade have a word before them, so this is a little wider than on the lake. */
+.ui.tower[data-touch='false'] {
+  --read: clamp(138px, 100vw - 682px, clamp(164px, 21vh, 198px));
+}
+/* The caps of a pad have words on them. */
+.tower[data-pad][data-touch='false'] .hub-tools {
+  margin-left: calc(var(--space-6) * -1);
+}
+.tower .hub-level {
+  gap: var(--space-4);
+}
+.tower[data-touch='false'] .hub-level {
+  font-size: var(--type-2);
+}
+
+.tower .hub-seals i {
+  flex: none;
+  font-style: normal;
+}
+.tower .hub-seals {
+  font-size: var(--type-2);
+  white-space: nowrap;
+}
+.tower .hub-auto {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 100%;
+}
+.tower .hub-auto[aria-pressed='false'] {
+  color: var(--text-faint);
+}
+.tower .hub-auto[aria-pressed='false'] > span:not(.key-hint) {
+  text-decoration: line-through;
+}
+.tower .hub-seals .key-hint {
+  padding: 0;
+  background: none;
+}
+
+/* --- Lower right: the keys ---------------------------------------------------------- */
+
+.tower .hub-keys {
+  align-items: end;
+  gap: 5px;
+}
+/* Its two rings stand clear of the neighbours. */
+.tower .hub-keys .tower-wheel {
+  margin-inline: 7px;
+}
+.tower .hub-hex .icon:not(.icon--brushed) {
+  width: 62%;
+  height: 62%;
+}
+.hub-fill {
+  position: absolute;
+  inset: 0;
+  z-index: var(--layer-shade);
+  background: rgb(var(--soul) / 0.3);
+  transition: transform var(--pace-tick) linear;
+}
+.tower button[data-full='true'] .hub-hex {
+  background: rgb(var(--soul));
+}
+.tower button[data-lit='true'] .hub-hex {
+  color: rgb(var(--ink));
+  background: var(--text);
+}
+.tower button[data-lit='true'] .hub-hex::before {
+  background: var(--text);
+}
+.tower button:is([data-volley='flying'], [data-volley='recalling']) .hub-hex .icon {
+  rotate: 180deg;
+}
+/* His rings fill before it can turn, so the key does not step back until then. */
+.tower .touch .thumb--formation[data-ready] {
+  opacity: 1;
+}
+/* At rest it is no brighter than the others. */
+.tower .tower-wheel .hub-hex[data-ready='false'],
+.tower .touch .thumb--formation[data-ready='false'] .thumb__disc {
+  background: rgb(var(--paper) / 0.5);
+}
+/* A word to a line, or the longer names would lie over the edges of the hexagon and over the rings. */
+.tower .touch .thumb__label {
+  z-index: var(--layer-hold);
+  width: min-content;
+  padding: 0;
+  background: none;
+  font-size: var(--type-1);
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  text-align: center;
+  white-space: normal;
+}
+.tower .touch .thumb {
+  padding-bottom: calc(var(--thumb) * 0.07);
+}
+.tower .touch .thumb .icon {
+  width: calc(var(--thumb) * 0.34);
+  height: calc(var(--thumb) * 0.34);
+  min-height: 0;
+}
+.tower .touch .thumb .hub-cool {
+  top: 28%;
+  font-size: var(--type-4);
+}
+/* The same light as on the keys of a desk: this dash would be the cut. */
+.tower .touch .thumb:is(.thumb--cuts, .thumb--turning) {
+  color: rgb(var(--ink));
+  text-shadow: none;
+}
+.tower .touch .thumb:is(.thumb--cuts, .thumb--turning) .thumb__disc,
+.tower .touch .thumb:is(.thumb--cuts, .thumb--turning) .thumb__disc::before {
+  background: var(--text);
+}
+.tower .touch .thumb--slash .thumb__fill {
+  background: rgb(var(--soul) / 0.3);
+}
+/* The lords who come with the dash stand on its upper edge. */
+.tower .hub-keys .lords {
+  top: -24px;
+  bottom: auto;
+  left: 50%;
+  justify-content: center;
+  width: max-content;
+  transform: translateX(-50%);
+}
+.tower .thumb .lords {
+  top: -9px;
+}
+.tower .thumb .lord {
+  width: 20px;
+  height: 20px;
+  margin-top: 0;
+}
+.tower .thumb .lord .emblem {
+  width: 14px;
+  height: 14px;
+}
+
+.tower-rings {
+  position: absolute;
+  overflow: visible;
+  fill: none;
+  pointer-events: none;
+}
+.hub-keys .tower-rings {
+  top: calc(var(--hex) * -0.16);
+  left: calc(var(--hex) * -0.146);
+  width: calc(var(--hex) * 1.292);
+  height: calc(var(--hex) * 1.47);
+}
+.touch .thumb .tower-rings {
+  top: -7%;
+  left: -5%;
+  width: 110%;
+  height: 114%;
+}
+.tower-rings__bed {
+  stroke: rgb(var(--ink) / 0.8);
+  stroke-width: 4;
+}
+.tower-rings__fervor {
+  stroke: rgb(var(--paper) / 0.72);
+  stroke-width: 2.4;
+}
+.tower-rings__notch {
+  stroke: rgb(var(--paper));
+  stroke-width: 4.5;
+}
+.tower-rings__intent {
+  stroke: rgb(var(--soul));
+  stroke-width: 1.8;
+}
+.tower-rings[data-ready='true'] .tower-rings__fervor {
+  stroke: rgb(var(--bright));
+}
+.tower-rings[data-calls='true'] .tower-rings__intent {
+  stroke-width: 3;
+  filter: drop-shadow(0 0 3px rgb(var(--soul)));
+}
+
+.tower-call {
+  position: absolute;
+  right: var(--east);
+  bottom: calc(var(--south) + var(--hex) * 1.15 + 54px);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: var(--space-2) var(--space-6);
+  color: rgb(var(--soul));
+  background: linear-gradient(90deg, transparent, var(--shade) 14%);
+  font-size: var(--type-4);
+  white-space: nowrap;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity var(--pace-appear),
+    visibility var(--pace-appear);
+}
+.tower-call[data-ready='true'] {
+  opacity: 1;
+  visibility: visible;
+}
+.tower[data-touch='true'] .tower-call {
+  bottom: calc(var(--south) + 2 * var(--thumb) + var(--thumb-gap) + 8px);
+  z-index: var(--layer-hold);
+  min-height: 44px;
+  background: var(--shade);
+  border: 1px solid rgb(var(--soul));
+  font-size: var(--type-3);
+}
+
+/* --- Upper right: the ring of the floor ------------------------------------------------ */
+
+.tower .hub-map button {
+  min-width: 44px;
+}
+/* There is no name over the ring for it to stand before. */
+.tower .hub-map .key-hint {
+  position: absolute;
+  top: 0;
+  right: 100%;
+}
+.tower-ring {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  width: var(--map);
+  height: var(--map);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.tower-ring > svg:not(.icon) {
+  position: absolute;
+  inset: 0;
+  z-index: var(--layer-shade);
+  overflow: visible;
+  fill: none;
+  stroke: rgb(var(--paper) / 0.24);
+  stroke-width: 5;
+}
+.tower-ring circle {
+  fill: rgb(var(--ink) / 0.78);
+  stroke: var(--rule);
+  stroke-width: 1;
+}
+.tower-ring .tower-ring__done {
+  stroke: var(--text);
+  transition: stroke-dasharray var(--pace-move);
+}
+.tower-ring [data-lord='true'] {
+  stroke: rgb(var(--danger) / 0.55);
+}
+.tower-ring [data-lord='true'] .tower-ring__done {
+  stroke: rgb(var(--danger-text));
+}
+.tower-ring .tower-ring__way {
+  fill: rgb(var(--danger-text));
+  stroke: none;
+}
+.tower-ring .icon,
+.tower-ring b,
+.tower-ring small {
+  position: relative;
+}
+.tower-ring .icon {
+  width: calc(var(--map) * 0.14);
+  height: calc(var(--map) * 0.14);
+}
+.tower-ring b {
+  font-size: calc(var(--map) * 0.3);
+  line-height: 1;
+}
+.tower-ring b[data-long] {
+  font-size: calc(var(--map) * 0.2);
+  line-height: 1.4;
+}
+.tower-ring small {
+  min-height: 1.2em;
+  font-size: var(--type-2);
+  line-height: 1.2;
+}
+
+/* It is small here, so its lines stand closer together, where the ring is wide. */
+.tower[data-touch='true'] .tower-ring b {
+  line-height: 0.8;
+}
+.tower[data-touch='true'] .tower-ring small {
+  min-height: 1em;
+  margin-top: -1px;
+  font-size: var(--type-1);
+  line-height: 1;
+}
+
+/* What is said under it stands in the middle of it, and grows towards the fight. */
+.ui.tower {
+  --goal: calc(var(--north) + var(--map) + 6px);
+}
+.tower[data-touch] .tower-news {
+  flex-direction: column;
+  align-items: center;
+  min-width: var(--map);
+  max-width: min(28vw, 224px);
+  max-height: none;
+  gap: var(--space-1);
+  text-align: center;
+  font-size: var(--type-3);
+  line-height: 1.3;
+}
+.tower-news p,
+.tower-news button {
+  padding: 1px var(--space-6);
+  background: linear-gradient(90deg, transparent, var(--shade) 14% 86%, transparent);
+  text-wrap: balance;
+}
+.tower-news button {
+  min-height: 44px;
+}
+.tower-news b {
+  font-weight: 500;
+}
+.tower-news [data-omen] b {
+  color: rgb(var(--omen));
+}
+.tower-news [data-omen='levin'] b {
+  color: rgb(var(--levin));
+}
+.tower-news [data-omen='blood'] b {
+  color: rgb(var(--danger-text));
+}
+.tower-news [data-omen='eclipse'] b {
+  color: rgb(var(--eclipse));
+}
+.tower-news [data-lit='true'],
+.tower-news [data-omen='eclipse'][data-lit='true'] b {
+  color: rgb(var(--flame));
+}
+
+/* --- Upper middle: the lord, and the news ------------------------------------------------ */
+
+.tower .hub-foe {
+  position: relative;
+}
+.tower .boss .boss__name {
+  font: 500 var(--type-6)/1.25 var(--display);
+}
+/* The headline announces the name first; the bar settles in as it leaves. */
+.tower .boss {
+  animation: appear 700ms 1500ms backwards;
+}
+.boss__stages,
+.tower .boss__cracks {
+  position: absolute;
+  inset: auto 0 0;
+  height: 7px;
+}
+.boss__stages {
+  background: repeating-linear-gradient(
+    90deg,
+    transparent 0 calc(100% / var(--stages) - 1px),
+    rgb(var(--ink)) calc(100% / var(--stages) - 1px) calc(100% / var(--stages))
+  );
+}
+.tower .boss__phase {
+  gap: 7px;
+  margin-right: 8px;
+  vertical-align: 1px;
+}
+.tower .boss__line b {
+  font-weight: 500;
+  color: rgb(var(--danger-text));
+}
+.tower .boss__line .key-hint {
+  margin-left: 3px;
+}
+.tower .hud .note {
+  padding: 3px var(--space-9);
+  border: none;
+  background: linear-gradient(90deg, transparent, var(--shade) 16% 84%, transparent);
+  white-space: normal;
+  text-wrap: balance;
+  animation: appear var(--pace-appear);
+}
+.tower .note .note__title {
+  margin-right: 5px;
+  font-size: var(--type-4);
+  line-height: 1.3;
+}
+.tower .hud .hud__fight .notes {
+  max-width: min(44vw, 560px);
+}
+/* News stays at the upper edge while the bar of a beaten lord fades. */
+.tower.field[data-touch] .hud:has(.boss) .hud__fight > .notes {
+  top: calc(var(--north) + 78px);
+  bottom: auto;
+}
+/* On a phone the words over the lotuses reach up to the edge, so news stands under his portrait while he chooses. */
+@media (--side) {
+  .tower.field[data-touch='true'] .hud:has(.offer__label) .hud__fight > .notes {
+    top: calc(var(--north) + var(--coin) + 12px);
+    left: var(--edge);
+    max-width: min(20vw, 200px);
+    text-align: left;
+    transform: none;
+  }
+}
+
+/* There is nobody left to strike while he chooses, so on a phone these make room for the words beside the black lotus. */
+.tower .touch :is(.thumb--formation, .thumb--volley, .thumb--slash),
+.tower[data-touch='true'] .tower-fan {
+  transition:
+    opacity var(--pace-appear),
+    visibility var(--pace-appear);
+}
+.tower[data-touch='true']:has(.offer__label) .touch :is(.thumb--formation, .thumb--volley, .thumb--slash) {
+  opacity: 0;
+  visibility: hidden;
+}
+
+/* --- Lower middle: the fan ---------------------------------------------------------------- */
+
+.tower-fan {
+  --caption: 22px;
+  position: absolute;
+  bottom: var(--south);
+  left: 50%;
+  transform: translateX(-50%);
+}
+.tower-fan .fan {
+  --k: 0.7px;
+  margin: 0 0 var(--caption);
+}
+.tower-fan .fan__change {
+  bottom: calc(var(--caption) * -1);
+}
+.tower-fan .slot__tier {
+  display: none;
+}
+.tower-fan .slot {
+  bottom: calc(34 * var(--k));
+}
+.tower-fan .formation {
+  padding: 1px var(--space-5);
+  background: rgb(var(--ink) / 0.55);
+  color: var(--text);
+  font-size: var(--type-2);
+  line-height: 1.4;
+}
+.tower-fan .meter--bell {
+  bottom: -2px;
+}
+.tower[data-touch='true'] .tower-fan {
+  --caption: 19px;
+}
+.tower[data-touch='true'] .tower-fan .fan {
+  --k: 0.56px;
+}
+
+@media (--side-tight) {
+  .tower[data-touch='true'] .tower-news {
+    max-width: 22vw;
+  }
+  .tower[data-touch='true'] .tower-fan .fan {
+    --k: 0.46px;
+  }
+  .tower[data-touch='true'] .hud:has(.offer__label) .tower-news,
+  .tower[data-touch='true'] li .offer__meaning,
+  .tower[data-touch='true'] [data-omen] span {
+    display: none;
+  }
+  .tower[data-touch='true'] .hub-level {
+    gap: var(--space-2);
+    font-size: var(--type-1);
+  }
+}
+/* Hands take the whole width of a phone held upright, so it stands over the left one. */
+@media (--upright) {
+  .tower[data-touch='true'] .tower-fan {
+    bottom: calc(var(--south) + var(--stick) + 62px);
+    left: var(--edge);
+    transform: none;
+  }
+  .tower[data-touch='true'] .hud:has(.offer__label) .tower-fan {
+    opacity: 0;
+    visibility: hidden;
+  }
+  .tower[data-touch='true'] .tower-fan .fan {
+    --k: 0.5px;
+  }
+  .tower[data-touch='true'] .tower-news {
+    max-width: 42vw;
+  }
+  .tower.field[data-touch='true'] .hud .hud__fight .notes {
+    max-width: 52vw;
+  }
+  .tower.field[data-touch='true'] .hud:has(.offer__label) .hud__fight > .notes {
+    inset: auto var(--east) calc(var(--south) + var(--thumb) + var(--thumb-gap) + 4px) auto;
+    max-width: calc(2 * var(--thumb) + var(--thumb-gap));
+    transform: none;
+  }
+  .tower[data-touch='true'] .hub-level {
+    gap: var(--space-2);
+    font-size: var(--type-1);
+  }
+}
+
+@media (--upright-tight) {
+  .tower[data-touch='true'] .hud:has(.offer__label) .tower-news {
+    display: none;
+  }
+}
+
+/* --- What else may stand there --------------------------------------------------------------- */
+
+/* Below the bar of a lord and the news under it. */
+.tower-strikes {
+  position: absolute;
+  top: calc(var(--north) + 112px);
+  left: 50%;
+  padding: var(--space-2) var(--space-5);
+  background: var(--shade);
+  border-bottom: 1px solid rgb(var(--danger-text));
+  font-size: var(--type-3);
+  font-variant-numeric: lining-nums tabular-nums;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+.tower .practice-coaching {
+  bottom: calc(var(--south) + 112px);
+}
+/* The upper left is empty here. */
+.tower .perf {
+  top: var(--north);
+  right: auto;
+  left: var(--edge);
+  max-height: calc(100dvh - var(--north) - 120px);
+}
+.tower[data-touch='true'] .perf {
+  top: calc(var(--north) + var(--coin) + 8px);
+  max-height: calc(100dvh - var(--north) - var(--coin) - 136px);
+}
+/* The bar of a lord stands lower here. */
+@media (--upright) {
+  .tower-strikes {
+    top: calc(var(--north) + 216px);
+  }
+  .tower[data-touch='true'] .perf {
+    top: calc(var(--north) + 252px);
+    max-height: calc(100dvh - var(--north) - 500px);
+  }
+}

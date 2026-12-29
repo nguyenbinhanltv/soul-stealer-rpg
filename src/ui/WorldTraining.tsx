@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { flags } from '../flags';
+import { useT } from '../i18n/useT';
 import { current, familyName, level, resolveHero, thresholds, type Hero } from '../world/build';
 import { terms } from '../world/bouts';
 import { craftsmen, moves } from '../world/callings';
@@ -20,8 +21,10 @@ type Props = {
   self: Pose;
   page: Study;
   tab?: string;
-  open: (page: Study | 'journal' | 'forge' | 'realm' | 'party' | 'map' | 'help', tab?: string) => void;
+  open: (page: Study | 'journal' | 'forge' | 'realm' | 'party' | 'map' | 'help' | 'arena', tab?: string) => void;
   track: (pin: string) => void;
+  /** Both fight with the same numbers, whatever they wear. */
+  plain?: boolean;
 };
 const stars = [
   [6, 26],
@@ -36,7 +39,8 @@ const stars = [
   [94, 9],
 ];
 const number = (value: number) => value.toLocaleString('vi-VN', { maximumFractionDigits: 2 });
-export function Training({ hero, frame, self, page, tab, open, track }: Props) {
+export function Training({ hero, frame, self, page, tab, open, track, plain }: Props) {
+  const t = useT('world');
   const calling = self.calling ?? 'sword',
     v = voiceOf(hero),
     move = moves[calling],
@@ -97,14 +101,17 @@ export function Training({ hero, frame, self, page, tab, open, track }: Props) {
   const [selection, pick] = useState(active);
   const index = Math.min(selection, nodes.length - 1);
   const mark = nodes[index];
+  // Nobody changes their gear in the arena. What it is worth stands on the page of the match.
+  const gear = () => (frame.arena ? open('arena') : open('forge', 'Trang bị'));
   const orbs = [
     { label: rank ? 'Tu vi' : 'XP', value: xpText(hero.xp), go: () => open('traits') },
-    { label: 'HP tối đa', value: stats.max, go: () => open('forge', 'Trang bị') },
+    { label: 'HP tối đa', value: stats.max, go: gear },
     { label: v('Phi kiếm'), value: rest + ' s', go: () => open('skills', 'cast') },
-    { label: 'Lực', value: number(stats.power), go: () => open('forge', 'Trang bị') },
-    { label: 'Tốc', value: number(stats.tempo), go: () => open('forge', 'Trang bị') },
+    { label: 'Lực', value: number(stats.power), go: gear },
+    { label: 'Tốc', value: number(stats.tempo), go: gear },
     { label: 'Lướt', value: dash + ' s', go: () => open('skills', 'dash') },
   ];
+  const region = ['forge', 'map', 'party'];
   const nav = (
     [
       ['journal', 'Nhân vật', 'group'],
@@ -114,9 +121,10 @@ export function Training({ hero, frame, self, page, tab, open, track }: Props) {
       ['stats', 'Chỉ số'],
       ['map', 'Bản đồ', 'group'],
       ['party', 'Đồng hành', 'group'],
+      ['arena', t('glossary.arena'), 'group'],
       ['help', 'Trình đơn', 'group'],
     ] as const
-  ).filter(([, , group]) => !flags.hub || !group);
+  ).filter(([id, , group]) => (!flags.hub || !group) && (frame.arena ? !region.includes(id) : id !== 'arena'));
   return (
     <div className="hub-training">
       <nav role="group">
@@ -206,8 +214,8 @@ export function Training({ hero, frame, self, page, tab, open, track }: Props) {
             <Button primary onClick={() => open('stats')}>
               Xem chỉ số <Mark of="next" />
             </Button>
-            {rank && <Button onClick={() => open('realm')}>Võ cảnh</Button>}
-            {!frame.run && !frame.duel && !frame.practice && (
+            {rank && !frame.arena && <Button onClick={() => open('realm')}>Võ cảnh</Button>}
+            {!frame.run && !frame.duel && !frame.practice && !frame.arena && (
               <Button onClick={() => track(frame.area === 'shore' ? 'shrine' : 'ferry')}>
                 {frame.area === 'shore' ? 'Ghim Bia đá' : 'Ghim đường về bến'}
               </Button>
@@ -232,7 +240,7 @@ export function Training({ hero, frame, self, page, tab, open, track }: Props) {
           <p>{summary}</p>
           <p>
             Tư thế {number(stats.poise)} · Bộ {hero.active + 1}
-            {frame.duel ? ' · Trang bị ngoài tỉ thí' : ''}
+            {plain ? ' · Trang bị ngoài tỉ thí' : ''}
           </p>
         </>
       )}

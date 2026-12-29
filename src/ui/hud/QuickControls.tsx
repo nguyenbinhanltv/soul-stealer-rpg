@@ -12,7 +12,7 @@ function AutoSlashToggle({ onToggle, on }: { onToggle(): void; on: boolean }) {
   return (
     <button type="button" className="tool tool--auto" aria-label={label} aria-pressed={on} title={label} {...tap(onToggle)}>
       <ActionHint action="toggleAuto" />
-      <span className="tool__short">Auto</span>
+      <span className="tool__short">{t('controls.autoTouch')}</span>
       <span className="tool__long">{label}</span>
       <span className="tool__long tool__state">{t(on ? 'choices.true' : 'choices.false')}</span>
     </button>
@@ -34,7 +34,7 @@ export function QuickControls({ game }: { game: GameCommands }) {
   const autoSlash = useHud((s) => s.autoSlash);
   const onTrial = useHud((s) => s.onTrial);
   return (
-    <div className="quick" role="group" aria-label="Game controls">
+    <div className="quick" role="group" aria-label={t('fight.tools')}>
       <div className="quick__row">
         <AutoSlashToggle on={autoSlash} onToggle={() => game.toggleAuto()} />
         <PerformanceToggle onToggle={() => game.toggleDebug()} />

@@ -7,6 +7,7 @@ import { families, familyName, type Family, type Hero } from '../world/build';
 import { standing, trialTime } from '../world/community';
 import { remaining } from '../world/market';
 import { ringCenter, ringRadius, signed } from '../world/versus';
+import { enabled } from '../world/journey';
 import { distance } from '../world/shore';
 import { Button } from './parts/Button';
 import { Choice } from './parts/Choice';
@@ -157,7 +158,7 @@ export function WorldVersus({ hero: h, self, frame: f, send, track, hall: v, bus
           </p>
           {q?.arena ? (
             <p>
-              {t('arena.ring')} {t(even ? 'arena.evenText' : 'arena.ownText')}
+              {t('arena.ring')} {t(even ? 'arena.evenText' : 'arena.ownText')} {enabled(h, 'relics') && t('arena.relicsText')}
             </p>
           ) : (
             <p>
@@ -190,16 +191,18 @@ export function WorldVersus({ hero: h, self, frame: f, send, track, hall: v, bus
                 </>
               )}
               {q?.out && <p>Chờ {q.out} xác nhận</p>}
-              {q?.flag || q?.out || q?.from ? (
+              {(q?.flag || q?.out || q?.from) && (
                 <Button onClick={() => send('vs:leave')}>{q.flag ? 'Tắt cờ' : 'Hủy lời mời'}</Button>
-              ) : (
+              )}
+              {!(q?.out || q?.from || (q?.flag && !q.arena)) && (
                 <>
                   {q?.arena && <StrengthChoice value={even} onChange={equal} />}
-                  <Button onClick={() => send('vs:open:' + family + arms)}>Bật cờ · Tìm đối thủ</Button>
+                  {!q?.flag && <Button onClick={() => send('vs:open:' + family + arms)}>Bật cờ · Tìm đối thủ</Button>}
                   {q?.peers.map((p) => (
                     <div key={p.id} className="world-row">
                       <Button onClick={() => send('vs:invite:' + family + ':' + p.id + arms)}>Thách đấu {p.name}</Button>
                       {q.arena && <span>{might(p)}</span>}
+                      {p.flag && <span>{t('arena.flying', { kind: t(`arena.${p.flag}`) })}</span>}
                     </div>
                   ))}
                 </>

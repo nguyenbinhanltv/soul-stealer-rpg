@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import '../styles/world.css';
-import { WORLD } from '../engine/commands';
+import { handOf } from '../engine/hands';
 import { enterLandscape, leaveLandscape } from '../engine/landscape';
+import { flags } from '../flags';
+import type { Say } from '../i18n';
 import { useT } from '../i18n/useT';
 import { askSession, readSession, type CodeSet, type Session, type Traveler } from '../net/account';
 import type { Calling } from '../world/callings';
 import { xpText } from '../world/progression';
-import { greeting } from '../world/voice';
+import { greeting, voice } from '../world/voice';
 import { known } from '../world/protocol';
 import { eraseDays } from '../world/rules';
 import { AccountCodes } from './AccountCodes';
@@ -30,9 +32,18 @@ export const worldControls: readonly Control[] = [
   { action: 'Tự chém', does: ['toggleAuto'], pad: ['r3'] },
   { action: 'Trình đơn', keys: [['Esc']], pad: ['start'] },
 ];
-/** The same buttons in the words of whoever presses them. */
-export const controlsIn = (say: (text: string) => string): readonly Control[] =>
-  worldControls.map((c) => ({ ...c, action: say(c.action), touch: c.touch && say(c.touch) }));
+/** The same buttons in the words of whoever presses them. `decided`: it is known as what he fights, and so where his skill is. */
+export function controlsIn(say: (text: string) => string, t: Say, decided = true): readonly Control[] {
+  const list = worldControls
+    .filter(({ does }) => decided || does?.[0] !== 'second')
+    .map((c) => ({ ...c, action: say(c.action), touch: c.touch && say(c.touch) }));
+  if (!flags.keys) return list;
+  // The four skills have taken the buttons of the pages, and the thumb that the map had.
+  return [
+    ...list.map((c) => (c.does?.[0] === 'map' ? { ...c, touch: t('controls.mapTouch') } : c)),
+    { action: t('controls.lastPage'), pad: ['select'] },
+  ];
+}
 export const exit = () => {
   leaveLandscape();
   location.assign(location.pathname);
@@ -77,7 +88,10 @@ export default function WorldEntry({
   join,
   toggleSound,
   back = exit,
+  restoring = false,
 }: {
+  /** Opens on the field for a recovery code. */
+  restoring?: boolean;
   back?: () => void;
   toggleSound: () => void;
   touch: boolean;
@@ -90,7 +104,7 @@ export default function WorldEntry({
       new URLSearchParams(location.search).has('login') ? 'Đăng nhập chưa hoàn tất. Bạn có thể thử lại.' : '',
     ),
     [busy, setBusy] = useState(false);
-  const [restore, setRestore] = useState(false);
+  const [restore, setRestore] = useState(restoring);
   const [attempt, retry] = useState(0);
   const [parting, part] = useState(false);
   /** New recovery codes on the screen, and whether the way leads into the world from here. */
@@ -551,7 +565,16 @@ export default function WorldEntry({
           </button>
         )}
       </p>
-      <ControlList touch={touch} controls={worldControls} compact hand={WORLD} />
+      <ControlList
+        touch={touch}
+        controls={controlsIn(
+          flags.keys && account?.calling ? voice(account.calling) : (text) => text,
+          t,
+          !flags.keys || (!!account && (!account.callings?.length || !!account.name)),
+        )}
+        compact
+        hand={handOf(account?.calling)}
+      />
       <div className="title__tools">
         <button className="tool" aria-label={t('common.sound')} title={t('common.soundKey')} aria-pressed={sound} onClick={toggleSound}>
           <Icon name={sound ? 'sound' : 'silence'} />

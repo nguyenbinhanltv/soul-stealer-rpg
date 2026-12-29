@@ -19,9 +19,9 @@ import type { Rehearsal } from '../world/rehearsal';
 
 import { speak } from '../i18n';
 import { flags } from '../flags';
-import { slotsOf } from '../world/skills';
 import type { Slot } from '../slots';
 import { keymapOf, TOWER, WORLD } from './commands';
+import { handOf } from './hands';
 import { InputController } from './input';
 import { defaultQuality } from '../render/quality';
 import { hud } from '../ui/store';
@@ -131,9 +131,9 @@ export class WorldApp {
   }
   /** Every calling has its skills on keys of their own. */
   private take(calling?: Calling) {
-    const slots = slotsOf(calling);
-    if (hud.get().hand.slots === slots) return;
-    hud.set({ hand: { ground: 'world', slots } });
+    const hand = handOf(calling);
+    if (hud.get().hand === hand) return;
+    hud.set({ hand });
     this.bind();
   }
 
@@ -159,7 +159,8 @@ export class WorldApp {
         // Send the first press now. The next sample still owns the release.
         const f = this.link.frame;
         if (!f?.areaPreview || f.duel || f.dead || this.rehearsal || this.slashing || !this.link.connected) return;
-        if (this.sendControls(x, z, key.slash, performance.now())) this.slashing = true;
+        // It says nothing about the skills, so whatever is down there stays down.
+        if (this.sendControls(x, z, key.slash, performance.now(), this.holds())) this.slashing = true;
       },
       onDebug: () => {},
       // No picture is taken here, and nobody can give this key to anything else.
@@ -330,7 +331,15 @@ export class WorldApp {
       }
     }
   }
-  private sendControls(x: number, z: number, keys: number, now: number, held = 0) {
+  /** What the slots that this calling has come to, by one of the tables of the protocol. */
+  private bits(table: Record<Slot, number>, on: (slot: Slot) => boolean) {
+    return hud.get().hand.slots.reduce((sum, slot) => sum | (on(slot) ? table[slot] : 0), 0);
+  }
+  /** The skills that are still down. The older version of the protocol knows of no release. */
+  private holds() {
+    return this.link.frame?.rests ? this.bits(heldKeys, this.input.holding) : 0;
+  }
+  private sendControls(x: number, z: number, keys: number, now: number, held: number) {
     const data: Input = { x, z, keys, ...(held && { held }) };
     this.held = held;
     const seq = this.link.input(data);
@@ -357,20 +366,17 @@ export class WorldApp {
       this.input.poll(dt);
       if (this.input.enabled) {
         const sample = this.input.sample(),
-          { took, holding } = this.input;
+          { took } = this.input;
         if (took('interact')) this.shortcut('interact');
         else if (took('map')) this.shortcut('map');
         else if (took('party')) this.shortcut('party');
         else if (took('book')) this.shortcut('forge');
         if (this.input.enabled) {
           this.axes = pt(sample.moveX, sample.moveZ);
-          const { slots } = hud.get().hand,
-            bits = (table: Record<Slot, number>, on: (slot: Slot) => boolean) => slots.reduce((sum, slot) => sum | (on(slot) ? table[slot] : 0), 0),
-            // The older version of the protocol knows of no release.
-            held = frame?.rests ? bits(heldKeys, holding) : 0;
+          const held = this.holds();
           const keys =
             (sample.dash ? key.dash : 0) |
-            bits(slotKeys, took) |
+            this.bits(slotKeys, took) |
             (sample.toggleAuto ? key.auto : 0) |
             (sample.slash && !this.slashing ? key.slash : 0);
           this.slashing = sample.slash;

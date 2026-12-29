@@ -88,6 +88,28 @@ it('shows what waited at once after the warning, and keeps it when a note runs o
   notes.dispose();
 });
 
+it('brings back what is said only once, and takes it as read after its whole time', () => {
+  const seen: (string | undefined)[] = [];
+  const read = vi.fn();
+  const notes = new Notes((n) => seen.push(n?.text));
+  notes.add('Phím đã đổi', SAVED, read);
+  vi.advanceTimersByTime(2000);
+  notes.add('Đã lưu', SAVED);
+  vi.advanceTimersByTime(3500);
+  expect(seen).toEqual(['Phím đã đổi', 'Đã lưu', 'Phím đã đổi']);
+  vi.advanceTimersByTime(5900);
+  expect(read).not.toHaveBeenCalled();
+  vi.advanceTimersByTime(200);
+  expect(read).toHaveBeenCalledTimes(1);
+  expect(seen.at(-1)).toBeUndefined();
+  // A page that he opens takes it away before he has read it.
+  notes.add('Nút tay cầm đã đổi', SAVED, read);
+  notes.clear();
+  vi.advanceTimersByTime(9000);
+  expect(read).toHaveBeenCalledTimes(1);
+  notes.dispose();
+});
+
 const nothing = () => {};
 const hall: HallView = {
   ...{ at: 1.8e12, directory: [], guildPage: { page: 0, pages: 1, total: 0 }, look: firstLook, near: [], staff: false },
@@ -128,32 +150,31 @@ function hooks(page: Drawn) {
   );
   return called;
 }
-it('draws every page for a swordsman whose feature goes off or comes back while the page is open', () => {
+it.each([0, 20315, 120000])('draws every page for a swordsman of %i tu vi whose feature goes off or comes back while the page is open', (xp) => {
   const pages = [...Object.keys(chapters), 'relics'] as Page[];
   const failed: string[] = [];
   let kept = 0;
-  for (const xp of [0, 20315, 120000])
-    for (const away of [...features, 'all'] as const) {
-      const on = hero(xp),
-        off = structuredClone(on);
-      unlock(off, away === 'all' ? [] : features.filter((f) => f !== away), 0);
-      for (const page of pages)
-        for (const [area, view] of [['shore', hall], ['lake', undefined]] as const) {
-          const name = [xp, away, page, area].join(' ');
-          const [a, b] = [on, off].map((o) => WorldAdventure(scene(page, o, area, view)) as Drawn);
-          try {
-            expect(html(b).replace(/<[^>]+>/g, '').length, name).toBeGreaterThan(10);
-            // Another component starts afresh. The same one goes on with the state it has, in either direction.
-            if (typeof a.type !== 'function' || a.type !== b.type) continue;
-            expect(hooks(b), name).toEqual(hooks(a));
-            html(h(Kept, { first: a, then: b }));
-            html(h(Kept, { first: b, then: a }));
-            kept++;
-          } catch (e) {
-            failed.push(name + ': ' + (e as Error).message);
-          }
+  for (const away of [...features, 'all'] as const) {
+    const on = hero(xp),
+      off = structuredClone(on);
+    unlock(off, away === 'all' ? [] : features.filter((f) => f !== away), 0);
+    for (const page of pages)
+      for (const [area, view] of [['shore', hall], ['lake', undefined]] as const) {
+        const name = [xp, away, page, area].join(' ');
+        const [a, b] = [on, off].map((o) => WorldAdventure(scene(page, o, area, view)) as Drawn);
+        try {
+          expect(html(b).replace(/<[^>]+>/g, '').length, name).toBeGreaterThan(10);
+          // Another component starts afresh. The same one goes on with the state it has, in either direction.
+          if (typeof a.type !== 'function' || a.type !== b.type) continue;
+          expect(hooks(b), name).toEqual(hooks(a));
+          html(h(Kept, { first: a, then: b }));
+          html(h(Kept, { first: b, then: a }));
+          kept++;
+        } catch (e) {
+          failed.push(name + ': ' + (e as Error).message);
         }
-    }
+      }
+  }
   expect(failed).toEqual([]);
   expect(kept).toBeGreaterThan(500);
 }, 60_000);
