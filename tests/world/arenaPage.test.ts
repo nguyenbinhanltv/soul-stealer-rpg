@@ -196,8 +196,8 @@ it('keeps health and danger on the result of whoever is out in the open world ag
     ...{ last, me: 'a', hero: hero('An', 'sword'), touch: true, open: true, busy: false, level: 'used', called: false },
     ...{ send: nothing, close: nothing, exit: nothing, shift: nothing, ...change },
   } as Parameters<typeof Result>[0]));
-  expect(page({ safety: '40 / 100' })).toMatch(/<aside[^>]* aria-label="[^"]+">40 \/ 100<\/aside>/);
-  expect(page({ safety: false })).not.toContain('<aside');
+  expect(page({ safety: '40 / 100' })).toContain('<div class="result__safety">40 / 100</div>');
+  expect(page({ safety: false })).not.toContain('result__safety');
 });
 it('shows whose shadow others meet, and that it has no name unless he lends his', () => {
   const page = (o = hero('An', 'sword')) => shown({}, { hero: o, tab: 'shades' });

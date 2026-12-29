@@ -226,14 +226,14 @@ Before, a match was held on the open ice of the lake with a line around it. A fi
 
 | | High, 1280 × 720 | Low, 844 × 390 |
 | --- | ---: | ---: |
-| Warnings | 55.5 (29.2) → 56.0 (28.3) | 58.4 (31.1) → 56.3 (29.2) |
-| Fighters | 12.7 (8.0) → 17.5 (13.2) | 19.3 (14.1) → 21.5 (17.1) |
-| Of a fighter hardly to be told from the ground (less than 8) | 31.3 → 14.2% | 23.7 → 9.0% |
-| Rings under their feet | 36.9 (25.9) → 35.6 (25.0) | 35.7 (26.3) → 33.7 (25.9) |
-| With the flag `scenery`: warnings | 43.6 (19.0) → 55.3 (28.0) | 45.2 (17.8) → 55.8 (28.9) |
-| With the flag `scenery`: fighters | 23.4 (20.7) → 17.9 (14.0) | 25.2 (23.0) → 22.5 (19.5) |
+| Warnings | 55.5 (29.2) → 57.5 (28.9) | 58.4 (31.1) → 57.6 (29.9) |
+| Fighters | 12.7 (8.0) → 15.9 (13.0) | 19.3 (14.1) → 20.9 (16.9) |
+| Of a fighter hardly to be told from the ground (less than 8) | 31.3 → 12.4% | 23.7 → 10.1% |
+| Rings under their feet | 36.9 (25.9) → 36.0 (26.1) | 35.7 (26.3) → 34.4 (26.4) |
+| With the flag `scenery`: warnings | 43.6 (19.0) → 56.8 (28.6) | 45.2 (17.8) → 57.1 (29.6) |
+| With the flag `scenery`: fighters | 23.4 (20.7) → 16.5 (13.5) | 25.2 (23.0) → 22.1 (19.2) |
 
-With `scenery` the ice was so bright (lightness 45 against 27) that dark clothes stood out better on it and warnings worse. The haze did more than the light: at the density of the lake (0.024) the fighters came to 12.9, at 0.016 to 15.8 and at 0.010, which it is, to 17.5. A moon twice as strong over stone half as light changed them by less than 1.5.
+With `scenery` the ice was so bright (lightness 45 against 27) that dark clothes stood out better on it and warnings worse. The haze did more than the light, as it was measured while the stone still ended 0.9 metres inside the border: at the density of the lake (0.024) the fighters came to 12.9, at 0.016 to 15.8 and at 0.010, which it is, to 17.5. A moon twice as strong over stone half as light changed them by less than 1.5.
 
 | Draw calls of a match, most of six places | Low | Medium | High |
 | --- | ---: | ---: | ---: |

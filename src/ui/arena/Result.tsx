@@ -314,11 +314,7 @@ export function Result({ last, me, hero, counted, view, touch, open, busy, level
           <p role={said?.refused ? 'alert' : 'status'} data-refused={said?.refused}>
             {said?.text ?? (asked ? t(asked, { name }) : is === 'barred' && !last.home ? t('arena.notNow', { name }) : '')}
           </p>
-          {safety && (
-            <aside className="result__safety" aria-label={t('hub.state')}>
-              {safety}
-            </aside>
-          )}
+          {safety && <div className="result__safety">{safety}</div>}
         </footer>
       </Menu>
     </div>

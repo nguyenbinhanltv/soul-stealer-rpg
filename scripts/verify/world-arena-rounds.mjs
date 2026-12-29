@@ -96,7 +96,7 @@ const enter = async (name, hero, how, gear) => {
   p.button = (label) => p.page.getByRole('button', { name: label, exact: true });
   p.press = (label) => (how.touch ? p.button(label).tap() : p.button(label).click());
   p.order = (arg) => p.page.evaluate(([arg, version]) => window.__order(arg, version), [arg, p.hero.version]);
-  p.sees = (text) => p.page.getByText(text).first().waitFor();
+  p.sees = (text) => p.page.getByText(text).filter({ visible: true }).first().waitFor();
   /** The page of the arena, whether it is open already or not. */
   p.opens = async () => {
     if (await p.page.locator('.result').isVisible()) await p.press('Võ Đài');
@@ -122,6 +122,8 @@ const seek = async () => {
 };
 /** Nobody is matched while they rest, and that is over when the search is still young. */
 const rested = () => until(() => players.every((p) => !(p.hero.journey.record.protection > Date.now())), 'rest', 20000);
+/** Hardly anybody has a longer name, and the one on the phone has to read it. */
+const long = 'Nguyễn Hoàng Phúc';
 const rich = { xp: 6000, owned: ['reed', 'sun', 'mist'] };
 const ways = {
   /** Found by the search, decided by who has more health left when the time is up. */
@@ -160,6 +162,19 @@ const ways = {
     // The page has counted the blows of all of it, and nobody was out of reach meanwhile.
     for (const p of players) await p.sees('Đòn của bạn');
     for (const p of players) await fits(p, '.result');
+    // A window that fills the screen cannot be made smaller.
+    await b.page.evaluate(() => document.fullscreenElement && document.exitFullscreen());
+    for (const [width, height] of [[667, 375], [568, 320], [390, 844], [360, 640]]) {
+      await b.page.setViewportSize({ width, height });
+      await b.page.waitForTimeout(500);
+      await fits(b, '.result', true);
+      await b.shot(`rounds-lost-${width}`);
+      await b.page.getByRole('button', { name: 'Đòn của ' + long, exact: true }).tap();
+      await b.page.locator('.result__hits[data-foe]').waitFor();
+      await fits(b, '.result', true);
+      await b.page.getByRole('button', { name: 'Đòn của bạn', exact: true }).tap();
+    }
+    await b.page.setViewportSize({ width: small.width, height: small.height });
     // Nobody walks while he reads.
     const { x, z } = a.self;
     await a.page.keyboard.down('d');
@@ -171,6 +186,14 @@ const ways = {
     const [m] = await matches();
     assert.deepEqual([m.score, m.winner, m.rounds.length], [[2, 0], 0, 2]);
     assert.deepEqual(m.rounds.map((r) => r.sets), [[0, 0], [1, 2]]);
+    // Read and closed, it stays closed in a page that begins anew. The server still tells of it.
+    await b.press('Võ Đài');
+    b.frame = b.arena = undefined;
+    await b.page.reload();
+    await b.page.locator('form [data-to="arena"]').tap();
+    await until(() => b.frame?.arena && b.arena?.last, 'the arena after a reload', 30000);
+    await b.page.waitForTimeout(1500);
+    assert.equal(await b.page.locator('.result').count(), 0, 'The old result came up again');
   },
   /** One loses the connection in the second round and stays away. */
   async lost() {
@@ -209,10 +232,16 @@ const ways = {
     await a.press('Xác nhận bỏ cuộc');
     await over();
     await a.sees('Bạn đã rời trận.');
-    await b.sees('Vân đã rời trận.');
+    await b.sees(long + ' đã rời trận.');
     const all = await matches();
     assert.equal(all.length, count + 1);
     assert.equal(all.at(-1).forfeited, a.me);
+    // Both want another one and say so while they still rest. Their questions cross on the way.
+    await Promise.all(players.map((p) => p.page.locator('.result__next').getByRole('button', { name: /^Đấu lại/ })[p.how.touch ? 'tap' : 'click']()));
+    for (const p of players) await p.sees(/Đấu lại sau \d+/);
+    await begun();
+    await a.order('vs:leave');
+    await until(() => players.every((p) => !p.frame.duel), 'called off');
   },
   /** A friend asks out of the open world, and nobody touches anybody. Afterwards both are where they were. */
   async friend() {
@@ -238,7 +267,7 @@ const ways = {
     await b.page.waitForTimeout(700);
     await b.shot('rounds-asked-small');
     await b.press('Xem lời mời');
-    await b.sees('Vân mời giao đấu cân bằng');
+    await b.sees(long + ' mời giao đấu cân bằng');
     await b.shot('rounds-answer-small');
     await b.press('Nhận lời');
     await begun();
@@ -251,6 +280,13 @@ const ways = {
     assert.match(a.hero.journey.record.last[0].summary, /^Võ Đài · Cân bằng · Hòa · 0 – 0/);
     for (const p of players) await p.sees('Hòa 0–0');
     await a.page.waitForTimeout(700);
+    // They stand in the open world again, and whatever is there does not wait until they have read this.
+    for (const p of players) {
+      const watch = p.page.locator('.result .world-watch');
+      assert.ok(await watch.isVisible(), 'No health beside the result');
+      assert.match(await watch.innerText(), new RegExp(`${p.self.hp} / ${p.self.max}`));
+      await fits(p, '.result');
+    }
     await a.shot('rounds-home');
     await b.shot('rounds-home-small');
     // Read once and closed, it does not come up again after the next visit.
@@ -385,23 +421,42 @@ async function strike(a, b) {
   }
   assert.ok(foe().hp < hp, 'Never hit');
 }
-/** Nothing of it is cut off, and what is pressed is large enough for a finger. */
-async function fits(p, name) {
-  const faults = await p.page.evaluate((name) => {
+/** Nothing of it is cut off except a long name, no line lies on another one, and what is pressed is large enough for a
+ * finger. `scrolls`: the screen is so small that it may be longer than that. */
+async function fits(p, name, scrolls = false) {
+  const faults = await p.page.evaluate(([name, scrolls]) => {
     const page = document.querySelector(name),
-      wide = [...page.querySelectorAll('*')].filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== 'visible'),
-      outside = [...page.querySelectorAll('button, h2, h3, p, small')].filter((e) => {
+      seen = (r) => r.width > 0 && r.height > 0,
+      cut = (e) => ({ x: getComputedStyle(e).overflowX, ends: getComputedStyle(e).textOverflow }),
+      wide = [...page.querySelectorAll('*')].filter((e) => e.scrollWidth > e.clientWidth + 1 && cut(e).x !== 'visible' && cut(e).ends !== 'ellipsis'),
+      outside = [...page.querySelectorAll('button, h2, h3, p, small, td, th')].filter((e) => {
         const r = e.getBoundingClientRect();
-        return r.width && (r.left < 0 || r.right > innerWidth + 1 || r.top < 0 || r.bottom > innerHeight + 1);
+        return seen(r) && (r.left < 0 || r.right > innerWidth + 1 || (!scrolls && (r.top < 0 || r.bottom > innerHeight + 1)));
       }),
-      low = [...page.querySelectorAll('button')].filter((e) => e.getBoundingClientRect().height < 43);
-    return { wide, outside, low: matchMedia('(pointer: coarse)').matches ? low : [], scrolls: page.scrollHeight - page.clientHeight };
-  }, name).then((all) => Object.fromEntries(Object.entries(all).map(([k, v]) => [k, Array.isArray(v) ? v.length : v])));
-  assert.deepEqual(faults, { wide: 0, outside: 0, low: 0, scrolls: 0 }, name + ' for ' + p.name);
+      low = [...page.querySelectorAll('button')].map((e) => e.getBoundingClientRect()).filter((r) => seen(r) && r.height < 43);
+    const lines = [],
+      texts = document.createTreeWalker(page, NodeFilter.SHOW_TEXT);
+    while (texts.nextNode()) {
+      const range = document.createRange(),
+        box = texts.currentNode.parentElement.getBoundingClientRect();
+      range.selectNodeContents(texts.currentNode);
+      // The middle of a line, because the boxes of two lines may touch. What an ellipsis stands for is not seen.
+      for (const r of range.getClientRects())
+        if (seen(r) && seen(box)) lines.push({ top: r.top + r.height / 4, bottom: r.bottom - r.height / 4, left: r.left, right: Math.min(r.right, box.right), of: texts.currentNode });
+    }
+    const meet = (a, b) => a.of !== b.of && a.top < b.bottom && b.top < a.bottom && a.left < b.right - 1 && b.left < a.right - 1,
+      over = lines.flatMap((a, i) => lines.slice(i + 1).filter((b) => meet(a, b)).map((b) => a.of.data + ' / ' + b.of.data));
+    const says = (all) => all.map((e) => e.className ?? 'button');
+    return {
+      ...{ wide: says(wide), outside: says(outside), low: matchMedia('(pointer: coarse)').matches ? says(low) : [], over },
+      scrolls: scrolls ? 0 : page.scrollHeight - page.clientHeight,
+    };
+  }, [name, scrolls]);
+  assert.deepEqual(faults, { wide: [], outside: [], low: [], over: [], scrolls: 0 }, name + ' for ' + p.name + ' at ' + p.page.viewportSize().width);
 }
 let count = 0;
 try {
-  await enter('Vân', rich, { arena: true, prepare: orders });
+  await enter(long, rich, { arena: true, prepare: orders });
   await enter('Đông', { ...rich, calling: 'fist' }, small);
   for (const [name, run] of Object.entries(ways)) {
     if (only && !only.includes(name)) continue;
