@@ -48,11 +48,18 @@ const IDLE = {
 };
 
 /** Once per step: lowest just after each foot lands. */
-const twice = (low, high) => [[0.08, low], [0.33, high], [0.58, low], [0.83, high]];
+export const twice = (low, high) => [[0.08, low], [0.33, high], [0.58, low], [0.83, high]];
 /** Left and right strides pull opposite ways; the peak is when the left knee drives forward. */
-const swap = (center, reach, by = 0) => later(Array.from({ length: 8 }, (_, k) => [k / 8, center.map((c, i) => c + reach[i] * Math.cos(TAU * (k / 8 - 0.22)))]), by);
+export const swap = (center, reach, by = 0) => later(Array.from({ length: 8 }, (_, k) => [k / 8, center.map((c, i) => c + reach[i] * Math.cos(TAU * (k / 8 - 0.22)))]), by);
 /** The way of one foot: share of the cycle after contact, place of the ball, lift, pitch. */
-const steps = (path, x, yaw, by) => later(path.map(([t, back, lift, pitch]) => [t, [x * (lift > 0.1 ? 1.15 : 1), back, lift, yaw, pitch]]), by);
+export const steps = (path, x, yaw, by) => later(path.map(([t, back, lift, pitch]) => [t, [x * (lift > 0.1 ? 1.15 : 1), back, lift, yaw, pitch]]), by);
+
+/** One step from place to place between two frames: the foot is up before it goes anywhere, and over its new place before it comes down. */
+export function step(start, end, from, to, lift = 0.03) {
+  const on = ([share, up, pitch]) => from.map((v, i) => (i === 2 ? v + up * lift : v + (to[i] - v) * share + (i === 4 ? pitch : 0)));
+  const way = [[0.2, [0.03, 0.62, 8]], [0.5, [0.5, 1, 2]], [0.8, [0.97, 0.5, -5]]].map(([t, key]) => [start + t * (end - start), on(key)]);
+  return [[start, from], ...way, [end, to]];
+}
 
 // On the ground a foot moves back evenly, as fast as he runs. It lands and leaves at that speed too, or it would slide.
 const SPRINT = [
