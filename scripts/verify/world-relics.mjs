@@ -1,8 +1,10 @@
 /** What each robe and jade is worth in time, with the live rules: how many enemies somebody fells in the bamboo and how long
- * each lord stands, for all three callings and five ways to fight. Offline. The same dice for every set that is compared.
+ * each lord stands, for all three callings and six ways to fight. Offline. The same dice for every set that is compared.
  *
  * node scripts/verify/world-relics.mjs [--seeds=4] [--hunts=2] [--pairs=1|0] [--log=relics]
- * With twelve seeds or more every single lord is held to the limit as well, which takes about five minutes.
+ * Everybody is held to the limit against himself, with the same way to fight and nothing worn, in the bamboo, over all lords
+ * and before each of them. Few dice swing by some percent: there only what is beyond doubt counts. With twelve seeds or
+ * twelve hunts the mean itself has to stay below the limit.
  * --lords=3 --sets=shade,twin,shade+twin --seeds=64 looks closer at one fight, with every way for every set. */
 import { strict as assert } from 'node:assert';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -30,12 +32,13 @@ assert([seeds, hunts].every((n) => Number.isInteger(n) && n > 0 && n <= 100) && 
 const limit = 5;
 /** How somebody answers a blow: on the beat with the blade, or by dashing through it while he can. `slip` is how often he is
  * too late. `press` and `chase` dash behind every third cut, because the one after a dash is a third cut again. `press` keeps
- * the dash for that and guards. */
+ * the dash for that and guards. `sprint` guards and dashes along every longer stretch. */
 const ways = {
   guard: { slip: 0.15 },
   dodge: { slip: 0.15, dodge: true },
   press: { slip: 0.15, chase: true },
   chase: { slip: 0.15, dodge: true, chase: true },
+  sprint: { slip: 0.15, sprint: true },
   careless: { slip: 0.5 },
 };
 const minutes = 8;
@@ -45,6 +48,13 @@ function dice(seed) {
   return () => (state = (Math.imul(1664525, state) + 1013904223) >>> 0) / 2 ** 32;
 }
 const mean = (list) => list.reduce((a, b) => a + b, 0) / list.length;
+/** How many percent more there is in `a` than in `b`, which had the same dice, and how much of that is beyond doubt. */
+function gain(a, b) {
+  const each = a.map((x, i) => Math.log(x / b[i])),
+    middle = mean(each),
+    error = Math.sqrt(mean(each.map((x) => (x - middle) ** 2)) / Math.max(1, each.length - 1));
+  return { most: 100 * (mean(a) / mean(b) - 1), sure: 100 * (Math.exp(middle - 2 * error) - 1) };
+}
 
 async function measure(calling) {
   const loader = await createServer({
@@ -60,7 +70,7 @@ async function measure(calling) {
   ];
   const [
     { Encounter },
-    { Zone },
+    { Zone, dashFrom },
     { freshHero, recipes },
     { unlock, features },
     { covers, expeditions },
@@ -91,14 +101,15 @@ async function measure(calling) {
   function mind(way, random) {
     const seen = new Map(),
       spec = ways[way];
-    return (z, p, near, foe) => {
+    return (z, p, near, foe, goal) => {
       const due = near.filter((m) => m.warn > z.t && m.warn - z.t <= 6).sort((a, b) => a.warn - b.warn)[0];
       if (due) {
         const id = due.id + '/' + due.warn;
         if (!seen.has(id)) seen.set(id, random() < spec.slip);
         if (seen.get(id)) return { keys: key.cast };
+        // One robe gives a dash that only evades: whoever dodges takes it when the other one is not ready.
         const free = z.t >= Math.max(p.dash, p.endDash);
-        if (spec.dodge && free && p.cool <= z.t) return { keys: key.dash, to: due };
+        if (spec.dodge && (free ? p.cool <= z.t : z.t >= dashFrom(p))) return { keys: key.dash, to: due };
         if (z.t >= p.endDash) return { keys: key.slash };
         return { keys: 0 };
       }
@@ -110,6 +121,8 @@ async function measure(calling) {
         const done = p.hitAt < z.t && (p.combo === 3 || p.anim === 'parry_1' || z.t > p.comboUntil);
         if (done && z.t >= Math.max(p.dash, p.endDash)) return { keys: key.dash, to: foe };
       }
+      if (spec.sprint && goal && distance(p, goal) > 6 && z.t >= dashFrom(p) && !near.some((m) => m.warn > z.t && m.warn - z.t < 20))
+        return { keys: key.dash, to: goal };
       return { keys: z.t >= p.cast && p.until <= z.t + 20 ? key.cast : 0 };
     };
   }
@@ -160,7 +173,7 @@ async function measure(calling) {
         if (v.choice) room.choose(p, 'boat');
       }
       const goal = footing(v.ground ?? [], p, to, to === boss ? hold : 0.35, z.t);
-      const act = v.shield && stage === 2 && v.hint.startsWith('Chuông sáng') && !goal ? { keys: key.slash } : think(z, p, room.enemies, v.shield ? undefined : boss);
+      const act = v.shield && stage === 2 && v.hint.startsWith('Chuông sáng') && !goal ? { keys: key.slash } : think(z, p, room.enemies, v.shield ? undefined : boss, goal);
       p.lastInput = z.t;
       p.input = { ...steer(p, act.to ?? goal, 0.1), keys: v.shield && act.keys === key.cast ? 0 : act.keys };
       z.step();
@@ -189,13 +202,13 @@ async function measure(calling) {
         const near = [];
         for (const m of z.mobs.values()) if (m.kind !== 'dummy' && m.kind !== 'gate' && z.visible(m) && distance(p, m) < 13) near.push(m);
         near.sort((a, b) => distance(p, a) - distance(p, b));
-        const foe = near[0],
-          act = think(z, p, near, foe);
+        const foe = near[0];
         if (!foe) {
           const id = hunt({ camps: z.activeCamps.filter((i) => i < 6) }, p);
           if (id) camp = Number(id.slice(4));
           else if (distance(p, camps[camp]) < 4) camp = (camp + 1) % 6;
         }
+        const act = think(z, p, near, foe, foe ?? camps[camp]);
         // Nobody who only walks by has to hit first: the way of this bot is to strike whatever stands in his reach.
         const keys = act.keys === key.cast && !(foe && distance(p, foe) < moves[calling].cast) ? 0 : act.keys;
         p.lastInput = z.t;
@@ -218,8 +231,8 @@ async function measure(calling) {
     tries = Array.from({ length: seeds }, (_, i) => i);
   for (const way of Object.keys(ways)) {
     let base;
-    // Only the two quickest ways can break the limit with two pieces at once.
-    const usual = way === 'guard' || way === 'press' ? all : singles;
+    // Two pieces at once in the quickest ways, and in every way with the piece that adds a dash.
+    const usual = way === 'guard' || way === 'press' ? all : all.filter((s) => singles.includes(s) || s.robe === 'shade');
     for (const set of [{}, ...(asked.length ? all.filter((s) => asked.includes(named(s))) : usual)]) {
       const fights = stages.map((stage) => tries.map((i) => lord(set, way, stage, i + 1)));
       const roads = Array.from({ length: hunts }, (_, i) => forest(set, way, i + 1));
@@ -231,15 +244,19 @@ async function measure(calling) {
         stuck: fights.flat().filter((f) => !f.won).length,
         // How often he wins alone when nobody heals him.
         won: pairs.includes(set) ? [] : stages.map((stage) => tries.filter((i) => lord(set, way, stage, i + 1, true).won).length),
+        fights: fights.map((list) => list.map((f) => f.seconds)),
+        roads: roads.map((r) => r.perMinute),
         hunt: mean(roads.map((r) => r.perMinute)),
         falls: mean(roads.map((r) => r.falls)),
         blood: [mean(fights.flat().map((f) => f.blood)), mean(roads.map((r) => r.blood))],
       };
       base ??= row;
-      const total = (r) => r.lords.reduce((a, b) => a + b, 0);
-      row.lordFaster = 100 * (total(base) / total(row) - 1);
-      row.eachFaster = row.lords.map((s, i) => 100 * (base.lords[i] / s - 1));
-      row.huntFaster = 100 * (row.hunt / base.hunt - 1);
+      const total = (r) => tries.map((i) => r.fights.reduce((sum, list) => sum + list[i], 0)),
+        each = row.fights.map((list, i) => gain(base.fights[i], list)),
+        whole = gain(total(base), total(row)),
+        road = gain(row.roads, base.roads);
+      Object.assign(row, { lordFaster: whole.most, eachFaster: each.map((g) => g.most), huntFaster: road.most });
+      Object.assign(row, { sure: Math.max(whole.sure, road.sure, ...each.map((g) => g.sure)) });
       rows.push(row);
     }
   }
@@ -274,38 +291,30 @@ else {
     [...rows].sort((a, b) => b[what] - a[what]).slice(0, 12).map((r) => [r.calling, r.way, r.set, one(r[what]) + '%'].join(' '));
   console.log('Fastest at the lords:\n ' + top('lordFaster').join('\n '));
   console.log('Fastest in the bamboo:\n ' + top('huntFaster').join('\n '));
-  // Everybody may choose how to fight, so a set only makes somebody faster if his quickest way with it beats his quickest
-  // way without it.
-  const total = (r) => r.lords.reduce((a, b) => a + b, 0);
-  const quickest = (calling, set) => {
-    const mine = rows.filter((r) => r.calling === calling && r.set === set);
-    return {
-      lords: Math.min(...mine.map(total)),
-      each: stages.map((_, i) => Math.min(...mine.map((r) => r.lords[i]))),
-      hunt: Math.max(...mine.map((r) => r.hunt)),
-    };
-  };
-  const verdict = [];
-  for (const calling of ['sword', 'fist', 'seal']) {
-    const base = quickest(calling, 'none');
-    for (const set of new Set(rows.map((r) => r.set))) {
-      const now = quickest(calling, set);
-      verdict.push({
-        ...{ calling, set, lords: one(100 * (base.lords / now.lords - 1)), hunt: one(100 * (now.hunt / base.hunt - 1)) },
-        each: now.each.map((s, i) => one(100 * (base.each[i] / s - 1))),
-      });
-    }
+  const single = rows.flatMap((r) => r.eachFaster.map((much, i) => ({ much, says: [r.calling, r.way, r.set, 'lord', stages[i], one(much) + '%'].join(' ') })));
+  single.sort((a, b) => b.much - a.much);
+  console.log('Fastest at a single lord:\n ' + single.slice(0, 12).map((s) => s.says).join('\n '));
+  assert(rows.every((r) => !r.stuck), 'Some lord was never beaten');
+  for (const r of rows) {
+    const says = [r.calling, r.way, r.set, 'is faster by more than', limit, 'percent:', one(r.lordFaster), r.eachFaster.map(one), one(r.huntFaster)].join(' ');
+    assert(r.sure <= limit, says);
+    if (seeds >= 12) assert(Math.max(r.lordFaster, ...r.eachFaster) <= limit, says);
+    if (hunts >= 12) assert(r.huntFaster <= limit, says);
   }
+  // A piece may also make the quickest way quicker still, or another one the quickest.
+  const total = (r) => r.lords.reduce((a, b) => a + b, 0);
+  const verdict = ['sword', 'fist', 'seal'].flatMap((calling) => {
+    const mine = rows.filter((r) => r.calling === calling),
+      best = (set, of, pick) => pick(...mine.filter((r) => r.set === set).map(of));
+    return [...new Set(mine.map((r) => r.set))].map((set) => ({
+      ...{ calling, set },
+      lords: one(100 * (best('none', total, Math.min) / best(set, total, Math.min) - 1)),
+      hunt: one(100 * (best(set, (r) => r.hunt, Math.max) / best('none', (r) => r.hunt, Math.max) - 1)),
+    }));
+  });
   verdict.sort((a, b) => Math.max(b.lords, b.hunt) - Math.max(a.lords, a.hunt));
   console.log('Percent faster than the quickest way without anything, the fastest sets first');
-  console.table(verdict.slice(0, 16).map((v) => ({ ...v, each: v.each.join(' ') })));
-  const single = verdict.flatMap((v) => v.each.map((much, i) => ({ much, says: [v.calling, v.set, 'lord', stages[i], much + '%'].join(' ') })));
-  single.sort((a, b) => b.much - a.much);
-  console.log('Fastest against a single lord:\n ' + single.slice(0, 8).map((s) => s.says).join('\n '));
-  assert(rows.every((r) => !r.stuck), 'Some lord was never beaten');
-  for (const v of verdict)
-    assert(Math.max(v.lords, v.hunt) <= limit, [v.calling, v.set, 'is faster by more than', limit, 'percent:', v.lords, v.hunt].join(' '));
-  // One lord with a few dice swings by some percent, so only a long measurement settles him.
-  if (seeds >= 12) assert(single[0].much <= limit, single[0].says);
+  console.table(verdict.slice(0, 12));
+  for (const v of verdict) assert(Math.max(v.lords, v.hunt) <= limit, [v.calling, v.set, 'makes the quickest way too quick:', v.lords, v.hunt].join(' '));
   console.log('No treasure and no pair makes a lord or the bamboo faster by more than ' + limit + ' percent');
 }
