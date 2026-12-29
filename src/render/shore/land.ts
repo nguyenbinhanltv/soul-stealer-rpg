@@ -4,7 +4,7 @@ import { camps, distance, lakePlaces, origin, places, pt, winterCamps, type Poin
 import { ringCenter } from '../../world/versus';
 import { LAYER_REFLECT, type QualityLevel } from '../contracts';
 import { SIMPLER } from '../farShape';
-import type { Growth } from '../plants';
+import { DENSITY, type Growth } from '../plants';
 import { seasonAt } from '../season';
 import { WorldCover } from '../worldCover';
 import { UNDER } from '../worldQuality';
@@ -18,8 +18,6 @@ import type { Surfaces } from './surfaces';
 const TILE = 32,
   FAR = 66;
 
-/** Of what grows between the trees, the share that each level shows. All of them show the same ones first. */
-const DENSITY: Record<QualityLevel, number> = { high: 1, medium: 0.75, low: 0.5 };
 /** Metres around a place where there is fighting in which nothing may stand higher than a knee, and those by which a crown to the south of it still hides something. */
 const FIGHT = { near: 10, crown: 6 };
 

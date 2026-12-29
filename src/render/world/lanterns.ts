@@ -16,6 +16,7 @@ import {
 import type { SimState } from '../../game/types';
 import { LAYER_REFLECT, type FrameInfo, type RenderContext, type SceneSystem } from '../contracts';
 import { LANTERN_LIGHTS } from '../environment';
+import { coarser, drawPlainly, farShadow, recedes, receding } from '../farShape';
 import { SOUL_COLOR } from '../palette';
 import { stylize } from '../stylized';
 
@@ -23,6 +24,8 @@ const UP = new Vector3(0, 1, 0);
 /** What an eclipse leaves of an ordinary flame, and how much stronger the one that burns for the ronin is. */
 const GUTTERING = 0.1;
 const SOUL_FLAME = { power: 1.5, reach: 9 };
+/** Metres within which the corners of its stone become one where little of it is seen. */
+const COARSE = 0.11;
 /** Metres a flame's light carries. */
 export const REACH = 6.5;
 /** Mostly steady, with an occasional gutter, each flame on its own clock. */
@@ -79,7 +82,9 @@ export function createLanterns(ctx: RenderContext): SceneSystem {
     wet: true,
   });
   const lightMaterial = new MeshBasicMaterial({ toneMapped: false });
-  const stone = new InstancedMesh(stonePart.geometry, stoneMaterial, count);
+  // Its shadow and its picture in the water need less of it.
+  const plainer = env.air && receding(stonePart.geometry, coarser(stonePart.geometry, COARSE));
+  const stone = new InstancedMesh(plainer?.shape ?? stonePart.geometry, stoneMaterial, count);
   const light = new InstancedMesh(lightPart.geometry, lightMaterial, count);
   stone.name = 'lantern_stone';
   light.name = 'lantern_light';
@@ -124,6 +129,13 @@ export function createLanterns(ctx: RenderContext): SceneSystem {
     scene.add(mesh);
   }
 
+  if (plainer) {
+    recedes(stoneMaterial);
+    stone.customDepthMaterial = farShadow();
+    const { value: far } = env.season!.uniforms.uFar;
+    drawPlainly(stone, plainer.simple, (eye) => places.every((place) => place.position.distanceTo(eye) > far.y));
+  }
+
   const color = new Color();
   const flame = new Color();
   return {
@@ -156,6 +168,8 @@ export function createLanterns(ctx: RenderContext): SceneSystem {
         mesh.dispose();
       }
       haloGeometry.dispose();
+      plainer?.shape.dispose();
+      stone.customDepthMaterial?.dispose();
       for (const material of [stoneMaterial, lightMaterial, haloMaterial]) material.dispose();
       for (let i = 0; i < LANTERN_LIGHTS; i++) env.uniforms.uLightColor.value[i].setRGB(0, 0, 0);
     },

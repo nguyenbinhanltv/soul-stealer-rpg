@@ -101,8 +101,6 @@ export class Grass {
 const CELL = 8;
 /** What grows in the shelter of a trunk or a rock: how many, and how far around it. */
 const SHELTER = { most: 4, far: 1.35 };
-/** A tuft of the dock this high is one plant at its usual size, and its foot stands this much deeper in the bank, both in metres. */
-const BANK = { high: 0.3, sinks: 0.08 };
 const SHADES = [0xdcdcd8, 0xffffff, 0xf0ece4, 0xcdd0cb].map((c) => new T.Color(c));
 /** Metres from one thicket to the next, and how thick it has to be for anything to grow, for company, and for more of it. */
 const THICKET = { apart: 11, grows: 0.36, company: 0.52, crowd: 0.68 };
@@ -183,8 +181,8 @@ export class Meadow {
   private bank() {
     const { land, rand } = this,
       shape = (land.surfaces.context.assets.node('diorama', 'grass') as unknown as { geometry: T.BufferGeometry }).geometry;
-    for (const { at, high } of tuftsOf(shape))
-      this.put({ x: at.x, y: at.y + BANK.sinks, z: at.z, turn: rand() * tau, size: T.MathUtils.clamp(high / BANK.high, 0.7, 1.5), shade: rand() });
+    // Its own place is a little below the ground, see `Dock`, and so is that of a cell.
+    for (const { at, size } of tuftsOf(shape)) this.put({ x: at.x, y: at.y + 0.08, z: at.z, turn: rand() * tau, size, shade: rand() });
   }
   /** Once everything else is in its place. The order within a cell is that of chance, so any first part of it is spread evenly. */
   settle() {

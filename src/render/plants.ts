@@ -4,12 +4,14 @@
  * them has a colour that means something in a fight. On its vertices each carries how far it gives way to the wind (uv.x)
  * and which of its leaves moves when (uv.y), as stylize() wants it.
  */
-import { BufferAttribute, BufferGeometry, Color, Float32BufferAttribute, Matrix4, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, Color, Float32BufferAttribute, MathUtils, Matrix4, Vector3 } from 'three';
 import type { BiomeId } from '../game/types';
-import type { AssetLibrary, AssetName, RenderContext } from './contracts';
+import type { AssetLibrary, AssetName, QualityLevel, RenderContext } from './contracts';
 
 /** What covers the ground, no higher than a knee, and what stands up to the chest. */
 export type Growth = 'low' | 'tall';
+/** Of all that grows on the ground, the share that each level shows. All of them show the same ones first. */
+export const DENSITY: Record<QualityLevel, number> = { high: 1, medium: 0.75, low: 0.5 };
 
 const TAU = Math.PI * 2;
 const linear = (hex: number) => new Color(hex);
@@ -119,16 +121,17 @@ class Sketch {
     }
     return this;
   }
-  /** A model that is there already, in a colour of its own and with as much give as its height, or its file, says. */
-  model(shape: BufferGeometry, place: Matrix4, dye: (colour: Color, y: number) => void, gives: number): this {
+  /** A model that is there already, with as much give as its height, or its file, says. `dye` may move its corners, too. */
+  model(shape: BufferGeometry, place: Matrix4, dye: (colour: Color, corner: Vector3) => void, gives: number): this {
     const [position, normal, color, uv] = ['position', 'normal', 'color', 'uv'].map((name) => shape.getAttribute(name));
     const first = this.places.length / 3;
     for (let i = 0; i < position.count; i++) {
-      const { y } = at.fromBufferAttribute(position, i);
+      at.fromBufferAttribute(position, i);
       facing.fromBufferAttribute(normal, i).transformDirection(place);
       tint.fromBufferAttribute(color, i);
-      dye(tint, y);
-      this.corner(at.applyMatrix4(place), facing, tint, gives * (uv ? uv.getX(i) : Math.min(1, y * y)), uv ? uv.getY(i) : 0);
+      const bends = uv ? uv.getX(i) : Math.min(1, at.y * at.y);
+      dye(tint, at);
+      this.corner(at.applyMatrix4(place), facing, tint, gives * bends, uv ? uv.getY(i) : 0);
     }
     const { index } = shape;
     for (let i = 0; i < index!.count; i++) this.faces.push(first + index!.getX(i));
@@ -202,13 +205,13 @@ const TALL: Record<BiomeId, (s: Sketch, models: Models) => Sketch> = {
   /** Bamboo shoots, still in their sheaths, among the first long blades. */
   spring(s, models) {
     const shoot = shapeOf(models, 'grove', 'bamboo_shoot');
-    const green = (c: Color, y: number) => c.lerp(SPRING.blade, 0.25 + 0.3 * Math.min(1, y / 0.6));
+    const green = (c: Color, { y }: Vector3) => c.lerp(SPRING.blade, 0.25 + 0.3 * Math.min(1, y / 0.6));
     s.model(shoot, place(0, 0, 1.45), green, 0.12).model(shoot, place(0.24, 0.13, 0.95, 2.1), green, 0.12);
     return tuft(s, 8, (i, way) => ({ foot: near(way, 0.12), reach: s.any(0.18, 0.4), high: s.any(0.42, 0.72), droops: 0.5, wide: 0.05, colours: [SPRING.foot, i % 2 ? SPRING.blade : SPRING.young] }));
   },
   /** The reeds as they stand by the pond, at their greenest. */
   summer(s, models) {
-    const green = (c: Color, y: number) => c.lerp(y > 0.45 ? SUMMER.light : SUMMER.deep, 0.5);
+    const green = (c: Color, { y }: Vector3) => c.lerp(y > 0.45 ? SUMMER.light : SUMMER.deep, 0.5);
     s.model(shapeOf(models, 'props', 'reeds'), place(0, 0, 1), green, 1);
     return tuft(s, 6, (_, way) => ({ foot: near(way, 0.1), reach: s.any(0.3, 0.5), high: s.any(0.3, 0.5), droops: 1.1, wide: 0.1, widest: 0.4, steps: 3, colours: [SUMMER.foot, SUMMER.frond] }));
   },
@@ -243,6 +246,66 @@ const TALL: Record<BiomeId, (s: Sketch, models: Models) => Sketch> = {
   },
 };
 
+/** A stalk out of the water that has broken over and lets its head hang. */
+const broken = (s: Sketch, way: number, high: number, stalk: Color, head: Color) => {
+  const [x, z] = near(way, 0.05);
+  s.blade({ foot: [x, z], way, reach: 0.1, high, droops: 0.1, wide: 0.022, colours: [WINTER.bark, stalk], gives: 0.2 });
+  const [a, b] = near(way, 0.15);
+  s.blade({ foot: [a - x * 0.4, b - z * 0.4], from: high * 1.02, way: way + 0.3, reach: 0.17, high: -0.12, droops: -0.6, wide: 0.024, colours: [stalk, stalk], gives: 0.2 });
+  return s.blade({ foot: near(way + 0.12, 0.27), from: high * 1.02 - 0.12, way: way + 0.4, reach: 0.05, high: -0.14, droops: 0, wide: 0.13, widest: 0.45, colours: [stalk, head], gives: 0.2 });
+};
+const petals = (deep: Color, much: number) => (c: Color) => c.lerp(deep, much);
+const PETALS = { pink: linear(0xe7b7c6), white: linear(0xf2e6ea) };
+
+/** What a lotus sends up out of the water, by season. There are three kinds of each, for plants that stand side by side. */
+const LOTUS: Record<BiomeId, (s: Sketch, models: Models, kind: number) => Sketch> = {
+  /** A flower, or young leaves that are still rolled up. */
+  spring(s, models, kind) {
+    if (!kind) return s.model(shapeOf(models, 'props', 'lotus_flower'), place(0, 0, 1), () => {}, 0);
+    for (let i = 0; i < 1 + kind; i++)
+      s.blade({ foot: near(i * 2.4, 0.12 * i), way: i * 2.1, reach: 0.05, high: s.any(0.2, 0.36), droops: 0.1, wide: 0.06, widest: 0.66, colours: [SPRING.foot, SPRING.young], steps: 3, gives: 0.25 });
+    return s;
+  },
+  /** Flowers that have opened wide, and buds and a high leaf among them. */
+  summer(s, models, kind) {
+    if (kind < 2) return s.model(shapeOf(models, 'props', 'lotus_flower'), place(0, 0, kind ? 1.2 : 1.55), petals(kind ? PETALS.white : PETALS.pink, 0.35), 0);
+    s.blade({ way: 0.4, reach: 0.08, high: 0.46, droops: 0, wide: 0.02, colours: [SUMMER.foot, SUMMER.frond], steps: 1, gives: 0.25 });
+    for (const way of [0, 2.1, 4.2]) s.blade({ foot: near(0.4, 0.075), from: 0.43, way, reach: 0.02, high: 0.15, droops: 0, wide: 0.08, widest: 0.35, colours: [PETALS.pink, PETALS.white], gives: 0.2 });
+    return s;
+  },
+  /** Seed heads, and leaves that have let go. */
+  autumn(s, _, kind) {
+    if (kind === 2) return broken(s, 1.4, 0.3, AUTUMN.brown, AUTUMN.straw);
+    for (let i = 0; i <= kind; i++) {
+      const [x, z] = near(i * 2.6 + 0.5, 0.13 * i);
+      const high = s.any(0.32, 0.5);
+      s.blade({ foot: [x, z], way: i * 2.6, reach: 0.06, high, droops: 0, wide: 0.022, colours: [AUTUMN.foot, AUTUMN.brown], steps: 1, gives: 0.25 });
+      const [a, b] = near(i * 2.6, 0.06);
+      s.heap(x + a, high + 0.015, z + b, 0.075, 0.018, 7, AUTUMN.straw, AUTUMN.brown).heap(x + a, high + 0.012, z + b, 0.07, -0.1, 7, AUTUMN.foot, AUTUMN.brown);
+    }
+    return s;
+  },
+  /** What the frost has left standing in the ice. */
+  winter(s, _, kind) {
+    broken(s, kind * 2.1, s.any(0.24, 0.42), WINTER.twig, WINTER.straw);
+    return kind ? broken(s, kind * 2.1 + 2.4, s.any(0.16, 0.3), WINTER.twig, WINTER.bark) : s;
+  },
+};
+/** How large its leaves on the water are, and what becomes of them. In winter there are none. */
+const PADS: Partial<Record<BiomeId, { size: number; dye: (c: Color, corner: Vector3) => void }>> = {
+  spring: { size: 0.95, dye: (c) => c.lerp(SPRING.blade, 0.12) },
+  summer: { size: 1.22, dye: (c) => c.lerp(SUMMER.frond, 0.3) },
+  autumn: {
+    size: 0.9,
+    // They dry from the rim inwards, and roll up there.
+    dye(c, corner) {
+      const rim = Math.hypot(corner.x, corner.z) / 0.4;
+      c.lerp(rim > 0.6 ? AUTUMN.brown : AUTUMN.straw, Math.min(0.85, 0.35 + 0.5 * rim));
+      corner.y += 0.09 * Math.max(0, rim - 0.55) ** 2 * (1.4 + Math.sin(3 * Math.atan2(corner.x, corner.z)));
+    },
+  },
+};
+
 const SEEDS: Record<BiomeId, number> = { spring: 11, summer: 23, autumn: 37, winter: 53 };
 
 /** The shape of a plant in its season. Whoever asks owns it. */
@@ -251,11 +314,20 @@ export function plantOf(models: Models, season: BiomeId, growth: Growth): Buffer
   return (growth === 'low' ? LOW[season](sketch) : TALL[season](sketch, models)).done();
 }
 
+/** One of the three kinds of lotus that there are in a season, without its leaves on the water; and those, where it has any. */
+export const lotusOf = (models: Models, season: BiomeId, kind: number): BufferGeometry => LOTUS[season](new Sketch(SEEDS[season] * 3 + kind, 1), models, kind).done();
+export function padsOf(models: Models, season: BiomeId): BufferGeometry | undefined {
+  const pads = PADS[season];
+  return pads && new Sketch(1, 0).model(shapeOf(models, 'props', 'lotus_pad'), place(0, 0, pads.size), pads.dye, 0).done();
+}
+
 /** Metres that the top of a tall plant gives way to a wind of strength 1. */
 export const PLANT_WIND = 0.34;
 
-/** Where a model that holds a whole bank of grass has its tufts, and how high each of them is. */
-export function tuftsOf(grass: BufferGeometry): { at: Vector3; high: number }[] {
+/** A tuft of the model that is this high counts as a low plant at its own size, which then stands this much deeper in the bank, both in metres. */
+const TUFT = { high: 0.3, sinks: 0.08 };
+/** Where a model that holds a whole bank of grass has its tufts, and how large a low plant is that stands there instead. */
+export function tuftsOf(grass: BufferGeometry): { at: Vector3; size: number }[] {
   const position = grass.getAttribute('position');
   const { index } = grass;
   const tufts: { at: Vector3; high: number }[] = [];
@@ -268,7 +340,7 @@ export function tuftsOf(grass: BufferGeometry): { at: Vector3; high: number }[] 
     tuft.at.y = Math.min(tuft.at.y, foot.y);
     tuft.high = Math.max(tuft.high, position.getY(corners[2]) - tuft.at.y);
   }
-  return tufts;
+  return tufts.map(({ at, high }) => ({ at: at.setY(at.y - TUFT.sinks), size: MathUtils.clamp(high / TUFT.high, 0.7, 1.5) }));
 }
 
 /** From the shade within a crown to its edge against the sky. */
