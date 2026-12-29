@@ -8,7 +8,7 @@ import { digest, session } from '../../server/world/accounts';
 import { initial, type WorldStore } from '../../server/world/store';
 import { freshHero, type Area } from '../../src/world/build';
 import { unlock, features } from '../../src/world/journey';
-import { neutral, type Reply } from '../../src/world/protocol';
+import { heldKeys, key, neutral, slotKeys, type Reply } from '../../src/world/protocol';
 import { isolated } from './isolated';
 
 const hero = () => {
@@ -81,6 +81,32 @@ it('drops text the database cannot store before it reaches the queue', async () 
   p.act('hall:guild:find:Mưa Thu 🏮');
   expect(hall).toHaveBeenCalledTimes(2);
   expect(fail).not.toHaveBeenCalled();
+});
+
+it('takes the four slots and their release only from a page that was told of them', async () => {
+  const { game, inputs } = await open({ restore: async () => null, restoreGate: async () => null });
+  const former = freshHero('Bình');
+  unlock(former, features.filter((f) => f !== 'skills'), 0);
+  const said = [
+    { ...neutral(), keys: key.cast },
+    { ...neutral(), keys: slotKeys.q | slotKeys.f, held: heldKeys.q },
+    { ...neutral(), held: heldKeys.q },
+    // Let go of.
+    neutral(),
+    { ...neutral(), keys: 256 },
+    { ...neutral(), held: 16 },
+    { ...neutral(), held: -1 },
+    { ...neutral(), held: '1' },
+    { ...neutral(), held: null },
+  ];
+  const heard = (h: ReturnType<typeof hero>, id: string) => {
+    inputs.length = 0;
+    const p = connect(game, id, h);
+    for (const data of said) p.send({ op: 'input', data });
+    return inputs.map((m) => (m as { data: object }).data);
+  };
+  expect(heard(hero(), 'new')).toEqual(said.slice(0, 4));
+  expect(heard(former, 'old')).toEqual([said[0], said[3]]);
 });
 
 it('ends a socket that floods it, whatever the messages say, and never reads it again', async () => {

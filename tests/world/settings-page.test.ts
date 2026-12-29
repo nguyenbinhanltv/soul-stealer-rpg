@@ -22,14 +22,14 @@ it('takes over the language and the keys at once, and leaves the Tower alone', a
   vi.stubGlobal('localStorage', { getItem: (key: string) => kept.get(key) ?? null, setItem: (key: string, value: string) => void kept.set(key, value), removeItem: (key: string) => void kept.delete(key) });
   vi.stubGlobal('fetch', async (path: string, { method = 'GET' }: RequestInit = {}) => {
     asked.push(method + ' ' + path);
-    const choices = { language: { at: 5, value: 'vi' }, keys: { at: 5, value: { dash: 'KeyG' } } };
+    const choices = { language: { at: 5, value: 'vi' }, keys: { at: 5, value: { dash: 'KeyG' } }, binds: { at: 5, value: { q: 'KeyN' } } };
     return Response.json({ version: 3, profile: { ...blankProfile(), record: { wave: 9, points: 1, time: 1 } }, account: 'ab'.repeat(16), imports: [], choices, now: Date.now() });
   });
   hud.set({ settings: { ...settings, language: 'en' } });
   const app = new WorldApp(new EventTarget() as HTMLElement, () => {}, () => {}, () => {});
   try {
-    await vi.waitFor(() => expect(hud.get().settings).toMatchObject({ language: 'vi', keys: { dash: 'KeyG' } }), { timeout: 10_000 });
-    expect(readChosen()).toEqual({ language: 'vi', keys: { dash: 'KeyG' } });
+    await vi.waitFor(() => expect(hud.get().settings).toMatchObject({ language: 'vi', keys: { dash: 'KeyG' }, binds: { q: 'KeyN' } }), { timeout: 10_000 });
+    expect(readChosen()).toEqual({ language: 'vi', keys: { dash: 'KeyG' }, binds: { q: 'KeyN' } });
     expect(asked).toEqual(['GET /world/tower']);
     expect(kept.has('hon-kiem.record')).toBe(false);
   } finally {

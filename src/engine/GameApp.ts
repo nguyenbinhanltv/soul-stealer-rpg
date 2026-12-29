@@ -55,7 +55,8 @@ import { createVfxSystems } from '../render/vfx';
 import { createWorldSystems } from '../render/world';
 import { TowerLink, type TowerState } from '../net/tower';
 import { pointed, secondsLeft } from '../ui/format';
-import { Way, type Group as PageGroup } from '../ui/hub/way';
+import { tidings } from '../ui/habits';
+import { groupAt, Way, type Group as PageGroup } from '../ui/hub/way';
 import { Hints, notices, type Notice } from '../ui/notices';
 import { readPanels } from '../ui/panels';
 import { towerBook } from '../ui/towerPages';
@@ -64,6 +65,7 @@ import { readArms, writeArms } from './arms';
 import { enter, judge, readDuels, writeDuels } from './duels';
 import { ALWAYS, Feeling, LAST_OF_WAVE, type Feel } from './feel';
 import { InputController } from './input';
+import { keymapOf, TOWER } from './commands';
 import { readLayout } from './keys';
 import { SeasonChoice } from './seasonChoice';
 import { readChosen, settingsOf, SHARE, writeChosen, type Chosen, type Settings } from './settings';
@@ -221,6 +223,8 @@ export class GameApp implements GameCommands {
   private settings: Settings;
   /** He has turned auto-slash on or off while the fight stood still. The simulation hears of it with the next tick. */
   private turnsAuto = false;
+  /** What a duel begins with is said before there is anybody on the page to hear it, and only the last word of that is kept. */
+  private tells = false;
   private perfTime = 0;
   private perfFrames = 0;
   /** Milliseconds the page has been at work since the last sample. */
@@ -261,7 +265,10 @@ export class GameApp implements GameCommands {
       onDebug: () => this.toggleDebug(),
       onBiome: (index) => this.setBiome(BIOME_ORDER[index]),
       onSound: () => this.toggleSound(),
-      onDevice: (pad) => this.hud.set({ pad }),
+      onDevice: (pad) => {
+        this.hud.set({ pad });
+        if (pad && this.input.enabled) this.tellKeys();
+      },
       onPadPress: () => this.sound.wake(),
       onPadLost: () => this.pause(),
       onLook: (x, z, away, dt) => {
@@ -275,8 +282,9 @@ export class GameApp implements GameCommands {
       onGroup: (step) => {
         if (this.way.trail.length) this.go(() => this.way.turn(step));
       },
+      onPage: (page) => page !== 'party' && this.openGroup(page === 'book' ? 'arts' : 'map'),
     });
-    this.input.bind(this.settings.keys);
+    this.input.bind(keymapOf(this.settings, TOWER));
     const options = { signal: this.abort.signal };
     canvas.addEventListener(
       'webglcontextlost',
@@ -903,6 +911,14 @@ export class GameApp implements GameCommands {
     this.verdictLeft = 0;
     this.go(() => this.way.leave());
     this.hud.set({ screen: 'playing', sandboxOpen: false, practice, schoolResult: undefined, sample: null, banner: null, ladderOpen: false, settingsOpen: false, duel: this.sim.state.duel?.kind ?? null, onTrial: isDaily(this.sim.state.seed), duelTime: 0, verdict: null, entrance: false });
+    this.tells = true;
+  }
+
+  /** Whoever has played before hears which keys are no longer where they were, until he has had the time to read it. */
+  private tellKeys(): void {
+    if (!flags.keys || (!this.hud.get().pad && matchMedia('(pointer: coarse)').matches)) return;
+    const news = tidings(this.hud.get().best !== null);
+    if (news) this.announce(notices.keys(news));
   }
 
   pause(): void {
@@ -1042,6 +1058,20 @@ export class GameApp implements GameCommands {
     this.straight = true;
   }
 
+  /** Its key goes straight to a group, and a second time back to where he was. */
+  private openGroup(group: PageGroup): void {
+    if (!flags.hub) return;
+    const { trail } = this.way;
+    if (trail.length && groupAt(towerBook, trail) === group) return this.closeSettings();
+    const { paused } = this,
+      first = !trail.length;
+    if (first) this.pause();
+    // There is nothing to pause: he is not in a fight.
+    if (first && !this.paused) return;
+    this.enterGroup(group);
+    if (first && !paused) this.straight = true;
+  }
+
   private go(step: () => void): void {
     step();
     const { trail } = this.way;
@@ -1099,7 +1129,7 @@ export class GameApp implements GameCommands {
       this.tune();
       this.resized = true;
     }
-    if (settings.keys !== before.keys) this.input.bind(settings.keys);
+    if (settings.keys !== before.keys || settings.binds !== before.binds) this.input.bind(keymapOf(settings, TOWER));
     if (settings.autoSlash !== before.autoSlash) this.turnsAuto = this.sim.state.player.autoSlash !== settings.autoSlash;
     this.hud.set({ settings });
   }
@@ -1318,6 +1348,10 @@ export class GameApp implements GameCommands {
 
   private frame(dt: number, drawn = true): void {
     if (!this.ctx) return;
+    if (this.tells) {
+      this.tells = false;
+      this.tellKeys();
+    }
     this.time += dt;
     this.hitstopRest = Math.max(0, this.hitstopRest - dt);
 

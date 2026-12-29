@@ -19,6 +19,9 @@ export const DEFAULTS = {
   clips: false,
   /** The Tower on the account: what was reached there is on every device, and its runs bring ash to the open world. */
   tower: false,
+  /** Q, E, R and F are the four skills in every mode, and the open world has keys of its own for its pages. It belongs with
+   * the feature `skills` of the server, so that nobody has to change his habits twice. */
+  keys: false,
 } satisfies Record<string, boolean>;
 
 export type Flag = keyof typeof DEFAULTS;

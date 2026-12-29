@@ -229,7 +229,7 @@ describe('the profile of the Tower', () => {
 
 describe('the settings of an account', () => {
   const d = dice(11);
-  const values: Record<string, unknown[]> = { language: ['vi', 'en'], keys: [{ dash: 'KeyG' }, {}], shake: ['off', 'full'], looks: [true, false], largeText: [true, false] };
+  const values: Record<string, unknown[]> = { language: ['vi', 'en'], keys: [{ dash: 'KeyG' }, {}], binds: [{ q: 'KeyN', 'world.map': 'KeyU' }, {}], shake: ['off', 'full'], looks: [true, false], largeText: [true, false] };
   const some = (): Choices =>
     readChoices(
       Object.fromEntries(
@@ -265,7 +265,10 @@ describe('the settings of an account', () => {
     // The phone believes it is an hour later than it is.
     expect(readChoices({ shake: { at: 5_000_000, value: 'off' } }, 1_400_000, 3_600_000)).toEqual({ shake: { at: 1_400_000, value: 'off' } });
     expect(readChoices({ shake: { at: 9_000_000, value: 'off' } }, 1_400_000)).toEqual({ shake: { at: 1_400_000, value: 'off' } });
-    expect(readChoices({ shake: { at: 1, value: 'loud' }, looks: { at: 'now', value: true }, keys: { at: 1, value: 'KeyG' } })).toEqual({});
+    expect(readChoices({ shake: { at: 1, value: 'loud' }, looks: { at: 'now', value: true }, keys: { at: 1, value: 'KeyG' }, binds: { at: 1, value: ['KeyG'] } })).toEqual({});
+    // Two commands on one key would leave one of them without.
+    expect(readChoices({ binds: { at: 1, value: { q: 'KeyN', e: 'KeyN' } } })).toEqual({});
+    expect(readChoices({ binds: { at: 1, value: { r: 'KeyN', nonsense: 'KeyU', q: 'KeyP' } } })).toEqual({ binds: { at: 1, value: { r: 'KeyN' } } });
     expect(readChoices('x')).toEqual({});
     // Nobody knows when it was made, and that stays so however far the clocks are apart.
     expect(readChoices({ language: { at: 0, value: 'en' } }, 1_400_000, -3_600_000)).toEqual({ language: { at: 0, value: 'en' } });

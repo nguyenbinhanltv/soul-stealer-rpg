@@ -44,13 +44,24 @@ Mọi thứ nằm sau cờ `classes` trong `WORLD_FEATURES`, và cờ này cần
 - **Giao đấu có vài số riêng,** nằm ở `terms` trong `bouts.ts`: lướt 11 khung, bất tử 15 khung, hồi 3 giây, nút phi kiếm hồi 4 giây, thu đòn 19 khung. Đổi các số tương ứng trong `moves.ts` không làm đổi giao đấu. Hàm `warning` giữ luật báo trước ít nhất 40 khung cho mọi đòn gây sát thương.
 - **Khác với plan:** hiện lướt cắt được mọi chiêu ngay từ khung đầu, còn plan đề xuất từ khung 18 hoặc 24. Phi kiếm của Thế Giới Mở vẫn hồi 3,5 giây.
 
+### Bốn ô chiêu
+
+Cờ `skills` của máy chủ mở bốn ô Q, E, R, F. [`src/world/skills.ts`](../../src/world/skills.ts) cho biết ô nào của lớp nào có chiêu, đọc từ `button` trong `moves.ts`. Cả hai phía cùng dùng tệp này. Hiện mỗi lớp có một chiêu: Kiếm Sĩ E, Võ phu Q, Trận sư E. Ô trống không hiện và bấm vào không có gì xảy ra.
+
+- **Sự kiện của chiêu** ghi tên chiêu (`skill`), ai dùng (`who`) và nhịp bắt đầu (`began`). Sự kiện của trận có thêm số riêng của trận (`ring`) và bán kính (`radius`). Trang tìm trận theo số này, không theo chỗ đứng nữa.
+- **Chiêu bị ngắt** trước khung có tác dụng thì được trả nửa thời gian hồi, và phát sự kiện `broken`. Bày Trận bị ngắt trước khi vòng khép thì không có trận. Song Kình không bị ngắt khi còn thế. Phi Kiếm rời tay ngay nên không có lúc nào để ngắt.
+- **Bấm mà không ra chiêu** thì có lý do: `far` là không có địch trong tầm, `rest` là đang hồi, `circle` là chưa có trận. `refusal` trong `skills.ts` quyết định, trang hiện ngay rồi máy chủ xác nhận bằng `refused`. Bấm sớm trong khoảng `buffer` thì được nhớ, không phải từ chối.
+- **Giữ và thả:** gói `input` có thêm `held`. Trang gửi ngay khi thả tay. Chưa chiêu nào đọc trường này.
+- **Võ Đài** giữ bộ chiêu cũ cho tới bước Vf: không báo lý do, không có số trận.
+- **Cân bằng:** Trận sư mất trận khi đỡ, lướt hoặc trúng đòn lúc đang vẽ. Người chơi giả lập luôn đỡ nên hạ trùm chậm hơn khoảng 8% so với khi cờ tắt. `seal.test.ts` đo cả hai trường hợp.
+
 ### Thêm một chiêu
 
 | Bước | Nơi sửa | Việc |
 | ---: | --- | --- |
 | 1 | `src/world/moves.ts` | Thêm một mục dưới lớp đó. Tên mục là tên dáng gửi qua mạng. Ghi `phases(lấy đà, hiệu lực, thu đòn)`, `cancelFrom`, `buffer`, `cooldown`, `clip`, `marks`. Chỉ dùng một đoạn của clip thì ghi `part` (từ khung nào, tới khung nào, trong bao nhiêu khung), chân không tham gia thì ghi `aloft`. Giữ `planned: true` cho tới bước 7 |
 | 2 | `scripts/<model>/clips.mjs`, `scripts/assets/contract.json` | Dựng clip và ghi độ dài. Mọi mốc phải nằm trong clip |
-| 3 | `src/world/zone.ts`, `server/world/spar.ts` | Viết luật, số đọc từ bảng. `cancelFrom` lớn hơn 0 cần thêm luật chặn lướt, vì hiện chưa chiêu nào chặn |
+| 3 | `src/world/zone.ts` (`cast`), `src/world/skills.ts` (`refusal`), `server/world/spar.ts` | Viết luật, số đọc từ bảng. Chiêu cần có địch hoặc cần trận thì ghi vào `refusal`. `cancelFrom` lớn hơn 0 cần thêm luật chặn lướt, vì hiện chưa chiêu nào chặn |
 | 4 | `src/world/protocol.ts`, `src/world/wire.ts` | Chiêu phát loại sự kiện mới thì thêm tên vào `Effect` và vào **cuối** danh sách `kinds`, tối đa 32 loại. Thiếu trong `kinds` thì trang không vẽ gì, và tiếng bị phát sai |
 | 5 | `src/world/prediction.ts`, `src/world/telegraph.ts` | Dáng hiện ngay khi bấm, và dấu báo cho đối thủ |
 | 6 | `actors/manners.ts`, `worldActor.ts`, `stride` trong `callings.ts`, `worldEffects.ts`, `worldView.ts`, `worldCues.ts` | Thêm một dòng cho clip vào bảng của lớp: chuyển dáng trong bao lâu, chân có được chạy tiếp hay không, dáng nào thay khi chưa có clip. Sau đó là tốc độ đi, vệt và hạt, rung, tiếng. Khung phải khớp với `marks` trong bảng |

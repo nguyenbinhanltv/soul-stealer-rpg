@@ -6,10 +6,11 @@
  * chosen at the desk are both there afterwards.
  */
 import { ALLOWED, type Chosen, type Field, type Settings } from '../engine/settings';
+import { readBinds } from '../engine/commands';
 import { readKeys } from '../engine/keys';
 
 export const SHARED = [
-  'language', 'keys',
+  'language', 'keys', 'binds',
   'shake', 'flashes', 'looks', 'stops', 'impact', 'slowdown', 'warning', 'patterns', 'radar', 'largeText',
   'autoSlash', 'focusTarget',
 ] as const satisfies readonly (keyof Settings)[];
@@ -24,8 +25,11 @@ export type Choices = Partial<Record<Shared, Choice>>;
 export const isShared = (field: string): field is Shared => (SHARED as readonly string[]).includes(field);
 
 function valueOf(field: Shared, value: unknown): Settings[Shared] | undefined {
-  // In order, because a table gives them back in another one.
-  if (field === 'keys') return value !== null && typeof value === 'object' ? Object.fromEntries(Object.entries(readKeys(value)).sort()) : undefined;
+  if (field === 'keys' || field === 'binds') {
+    const keys = field === 'binds' ? readBinds(value) : value !== null && typeof value === 'object' ? readKeys(value) : undefined;
+    // In order, because a table gives them back in another one.
+    return keys && Object.fromEntries(Object.entries(keys).sort());
+  }
   return (ALLOWED[field as Field] as readonly unknown[]).includes(value) ? (value as Settings[Shared]) : undefined;
 }
 /** Down to what is known. `ahead` is how far the clock of whoever sent it is before ours, and nothing was set later than

@@ -1,6 +1,8 @@
 import { createServer, type IncomingMessage } from 'node:http';
 import { WebSocketServer } from 'ws';
-import { VERSION } from '../../src/world/protocol';
+import { callingOf } from '../../src/world/callings';
+import { spokenTo } from '../../src/world/journey';
+import { known } from '../../src/world/protocol';
 import { accountName, readCode, same, settling, summary, taken, type Holder } from './accounts';
 import type { Purpose, SignIn } from './identity';
 import { RuleError } from '../../src/world/rules';
@@ -52,6 +54,11 @@ export function answer({
     guesses = new Budget(100);
   const reads = new Slots(16);
   const leaving = async (token: string) => (await reads.run(() => store.lookup(token)))?.leaving ?? undefined;
+  /** The version of the protocol for whoever has just come in with this session. The page heard only of the one before. */
+  const tongue = async (token: string) => {
+    const a = await reads.run(() => store.lookup(token)).catch(() => undefined);
+    return a && spokenTo(a.hero);
+  };
   /** Whose account it is, once accounts of their own are open. */
   const holding = async (token: string) => (store.accounts && token ? await reads.run(() => store.account(token)) : undefined);
   /** What the page may know of it. Missing while the feature is off, null for somebody who is not signed in. */
@@ -210,7 +217,7 @@ export function answer({
             return reply({
               name: a ? a.hero.name : null,
               invite: !!invited,
-              v: VERSION,
+              v: a ? spokenTo(a.hero) : store.version,
               provider: signIn.label,
               account: own(me),
             });
@@ -224,7 +231,8 @@ export function answer({
           invite: !!invited,
           callings: store.callings,
           arena: store.arena(a ? a.id : undefined) || undefined,
-          v: VERSION,
+          v: a ? spokenTo(a.hero) : store.version,
+          calling: a && callingOf(a.hero) !== 'sword' ? callingOf(a.hero) : undefined,
           provider: signIn.label,
           pending,
           moved,
@@ -299,7 +307,7 @@ export function answer({
         if (data.undone) game.revoke(data.id, undefined, 'Account moved');
         setCookie(data.token);
         setLogin('');
-        return reply({ ok: true, leaving: data.leaving, account: own(data.account) });
+        return reply({ ok: true, v: await tongue(data.token), leaving: data.leaving, account: own(data.account) });
       }
       if (action === 'codes' && store.accounts) {
         const me = await holding(current);
@@ -412,7 +420,7 @@ export function answer({
         me = await holding(current);
       // The answer to the first try can be lost. An account keeps its session, so the second one finds the fighter made.
       if (here && me && action === undefined && typeof name === 'string' && here.hero.name === name.trim())
-        return reply({ name: here.hero.name, leaving: here.leaving ?? undefined });
+        return reply({ name: here.hero.name, v: spokenTo(here.hero), leaving: here.leaving ?? undefined });
       if (here) return reply({ error: 'Đã có nhân vật trên thiết bị này.' }, 409);
       if (guesses.spent('')) return reply({}, 429);
       if (action === 'restore') {
@@ -422,7 +430,7 @@ export function answer({
         if (!data) return wrong('Mã đã dùng, hết hạn hoặc không đúng.');
         game.revoke(data.id);
         setCookie(data.token);
-        return reply({ name: data.name, leaving: data.leaving });
+        return reply({ name: data.name, v: await tongue(data.token), leaving: data.leaving });
       }
       if (action !== undefined) return reply({}, 400);
       if (invited && invite !== invited) return wrong('Mã mời không đúng');
@@ -431,11 +439,11 @@ export function answer({
       if (calling !== undefined && !store.callings.includes(calling)) return reply({ error: 'Lớp này chưa mở' }, 400);
       if (me) {
         await store.enlist(current, name.trim(), calling);
-        return reply({ name: name.trim() });
+        return reply({ name: name.trim(), v: await tongue(current) });
       }
       const token = await store.create(name.trim(), again, calling);
       setCookie(token);
-      reply({ name: name.trim() });
+      reply({ name: name.trim(), v: await tongue(token) });
     } catch (e) {
       if (e instanceof RuleError) return reply({ error: e.message }, 409);
       reply({}, e instanceof SyntaxError ? 400 : 503);
@@ -444,13 +452,14 @@ export function answer({
   http.on('upgrade', async (req, socket, head) => {
     socket.on('error', () => socket.destroy());
     try {
-      const url = new URL(req.url ?? '/', origin);
+      const url = new URL(req.url ?? '/', origin),
+        version = Number(url.searchParams.get('v'));
       if (
         ending() ||
         !game.ready ||
         req.headers.origin !== origin ||
         url.pathname !== '/world/live' ||
-        url.searchParams.get('v') !== String(VERSION) ||
+        !known(version) ||
         !cookie(req)
       )
         return socket.destroy();
@@ -459,6 +468,8 @@ export function answer({
       if (ending() || !a || a.leaving || socket.destroyed) return socket.destroy();
       online.handleUpgrade(req, socket, head, (ws) => {
         ws.on('error', () => ws.terminate());
+        // A page that would understand only half of it is told so at once, instead of trying again and again.
+        if (version !== spokenTo(a.hero)) return game.outdated(ws);
         const { searchParams: asked } = url;
         game.join(ws, a, asked.has('take'), asked.get('resume') ?? '', asked.has('arena'));
       });

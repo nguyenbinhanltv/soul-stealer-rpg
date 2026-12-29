@@ -4,6 +4,7 @@ import type { Practice, PracticeStats } from '../engine/practice';
 import { useSyncExternalStore } from 'react';
 import type { Span } from '../../server/protocol';
 import type { DuelRecord, Verdict } from '../engine/duels';
+import { TOWER, type Hand } from '../engine/commands';
 import type { PadBrand } from '../engine/gamepad';
 import type { Downfall, Windup } from '../engine/ledger';
 import type { RunRecord } from '../engine/record';
@@ -43,13 +44,15 @@ export interface HudGift {
 export interface HudBanner {
   /** Changes with every new banner, so it can key an animation. */
   id: number;
-  kind: 'wave' | 'ordeal' | 'duel' | 'boss' | 'entrance' | 'zone' | 'rank' | 'blade' | 'merge' | 'phase' | 'wheel' | 'still' | 'edge' | 'elite' | 'offer' | 'blessing' | 'bond' | 'oath' | 'temper' | 'omen' | 'formation' | 'point' | 'counter' | 'relic' | 'issen' | 'iaido' | 'turned' | 'ride' | 'crane' | 'toll' | 'grove' | 'ferry' | 'army' | 'ice' | 'wind' | 'last' | 'guard' | 'myriad' | 'beyond';
+  kind: 'wave' | 'ordeal' | 'duel' | 'boss' | 'entrance' | 'zone' | 'rank' | 'blade' | 'merge' | 'phase' | 'wheel' | 'still' | 'edge' | 'elite' | 'offer' | 'blessing' | 'bond' | 'oath' | 'temper' | 'omen' | 'formation' | 'point' | 'counter' | 'relic' | 'issen' | 'iaido' | 'turned' | 'ride' | 'crane' | 'toll' | 'grove' | 'ferry' | 'army' | 'ice' | 'wind' | 'last' | 'guard' | 'myriad' | 'beyond' | 'keys';
   title: Told;
   sub: Told;
   /** What it warns of is there now, or will not last. All else can wait for its turn. */
   when?: 'now' | 'soon';
   /** He never had the time to read it, so it may be told again. */
   missed?(): void;
+  /** He has had the time to read it. */
+  read?(): void;
 }
 
 export interface PerfSample {
@@ -94,6 +97,8 @@ export interface HudState {
   error: string | null;
   /** The gamepad he plays with, if he does. */
   pad: PadBrand | null;
+  /** Where the keys count now, and which skills they have there. */
+  hand: Hand;
   /** How the last picture was painted, or this one is. */
   paint: PaintStyle;
   hp: number;
@@ -234,6 +239,7 @@ export const INITIAL_HUD: HudState = {
   progress: 0,
   error: null,
   pad: null,
+  hand: TOWER,
   paint: 'ink',
   hp: 1,
   mail: 0,

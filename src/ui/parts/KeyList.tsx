@@ -1,20 +1,12 @@
 /** The keys he fights with. He presses the one on the list, and then the one that he would rather have. */
 import { useEffect, useState } from 'react';
-import { ACTIONS, nameOfKey, ownKey, rebind, type Action } from '../../engine/keys';
-import type { PlainKey } from '../../i18n';
+import { choose, groundOf, keymapOf, ownKey, TOWER, WORLD, type Command } from '../../engine/commands';
+import { nameOfKey } from '../../engine/keys';
 import { useT } from '../../i18n/useT';
 import type { ModeId } from '../../modes';
+import { nameOf } from '../habits';
 import { useHud, type GameCommands } from '../store';
-import { Key } from './Button';
-
-/** In the open world some of them are the keys to other things. */
-const BEYOND: Partial<Record<Action, PlainKey>> = {
-  volley: 'keys.volleyWorld',
-  wheel: 'keys.wheelWorld',
-  myriad: 'keys.myriadWorld',
-  formation: 'keys.formationWorld',
-  cycleTarget: 'keys.cycleTargetWorld',
-};
+import { Key, useKeymap } from './Button';
 
 interface KeyListProps {
   mode: ModeId;
@@ -25,10 +17,13 @@ interface KeyListProps {
 
 export function KeyList({ mode, game, say = (text) => text }: KeyListProps) {
   const t = useT(mode);
-  const keys = useHud((s) => s.settings.keys);
-  const [asked, setAsked] = useState<Action | null>(null);
+  const settings = useHud((s) => s.settings);
+  const now = useHud((s) => s.hand);
+  const hand = now.ground === groundOf(mode) ? now : mode === 'tower' ? TOWER : WORLD;
+  const map = useKeymap(hand);
+  const [asked, setAsked] = useState<Command | null>(null);
   const [said, setSaid] = useState('');
-  const nameOf = (action: Action) => say(t((mode !== 'tower' && BEYOND[action]) || `keys.${action}`));
+  const called = (command: Command) => say(t(nameOf(command, hand)));
 
   useEffect(() => {
     if (!asked) return;
@@ -49,14 +44,16 @@ export function KeyList({ mode, game, say = (text) => text }: KeyListProps) {
         setSaid('');
         return;
       }
-      const bound = rebind(keys, asked, event.code);
+      const bound = choose(settings, hand, asked, event.code);
       if (!bound) {
         setSaid(t('keys.taken'));
         return;
       }
-      game.set({ keys: bound.choice });
+      game.set(bound.change);
       setAsked(null);
-      setSaid(bound.swapped ? t('keys.moved', { name: nameOf(bound.swapped), key: nameOfKey(ownKey(bound.choice, bound.swapped)) }) : '');
+      const { swapped } = bound;
+      // A slot that is still empty has moved out of the way without a word.
+      setSaid(swapped && map.offered.includes(swapped) ? t('keys.moved', { name: called(swapped), key: nameOfKey(ownKey(keymapOf({ ...settings, ...bound.change }, { ...hand }), swapped)) }) : '');
     };
     const leave = () => setAsked(null);
     window.addEventListener('keydown', hear, { capture: true });
@@ -65,7 +62,7 @@ export function KeyList({ mode, game, say = (text) => text }: KeyListProps) {
       window.removeEventListener('keydown', hear, { capture: true });
       window.removeEventListener('pointerdown', leave);
     };
-  }, [asked, keys, game, t]);
+  }, [asked, settings, hand, map, game, t]);
 
   return (
     <section className="settings__part keys__part">
@@ -74,11 +71,11 @@ export function KeyList({ mode, game, say = (text) => text }: KeyListProps) {
         {said || t('keys.how')}
       </p>
       <ul className="keys">
-        {ACTIONS.map((action) => (
-          <li key={action}>
-            <button type="button" className="keys__one" aria-pressed={asked === action} onClick={() => (setSaid(''), setAsked(action))}>
-              <span>{nameOf(action)}</span>
-              {asked === action ? <span className="keys__ask">{t('keys.ask')}</span> : <Key>{nameOfKey(ownKey(keys, action))}</Key>}
+        {map.offered.map((command) => (
+          <li key={command}>
+            <button type="button" className="keys__one" aria-pressed={asked === command} onClick={() => (setSaid(''), setAsked(command))}>
+              <span>{called(command)}</span>
+              {asked === command ? <span className="keys__ask">{t('keys.ask')}</span> : <Key>{nameOfKey(ownKey(map, command))}</Key>}
             </button>
           </li>
         ))}

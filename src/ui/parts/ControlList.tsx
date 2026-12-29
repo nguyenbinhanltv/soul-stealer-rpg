@@ -1,19 +1,20 @@
 /** How to play, with keys, with thumbs or with a gamepad. */
 import type { ReactNode } from 'react';
+import { buttonsOf, codesOf, type Asked, type Hand, type Keymap } from '../../engine/commands';
 import type { PadBrand } from '../../engine/gamepad';
-import { keysOf, nameOfKey, type Action, type KeyChoice } from '../../engine/keys';
+import { nameOfKey } from '../../engine/keys';
 import { flags } from '../../flags';
 import type { Say } from '../../i18n';
 import { useT } from '../../i18n/useT';
 import { useHud } from '../store';
-import { Key } from './Button';
+import { Key, useKeymap } from './Button';
 import { Icon, type IconName } from './icons';
 import { PadKey, type PadPart } from './PadKey';
 
 export interface Control {
   action: string;
   /** What it is in a fight, where he can choose the key for it. */
-  does?: readonly Action[];
+  does?: readonly Asked[];
   /** The button of the mouse that does the same. */
   mouse?: 'left' | 'right';
   /** Alternatives that are always the same; each is a set of keys. */
@@ -30,6 +31,11 @@ export interface Control {
   extra?: boolean;
 }
 
+const pages = (t: Say): readonly Control[] => [
+  { action: t('hub.arts'), does: ['book'], extra: true },
+  { action: t('hub.map'), does: ['map'], extra: true },
+  { action: t('controls.lastPage'), pad: ['select'], extra: true },
+];
 function towerControls(t: Say): readonly Control[] {
   // The button for it is a sign in the new layout, and a short word in the old one.
   const auto = t(flags.hub ? 'controls.auto' : 'controls.autoTouch');
@@ -37,15 +43,16 @@ function towerControls(t: Say): readonly Control[] {
     { action: t('controls.move'), does: ['up', 'left', 'down', 'right'], touch: t('controls.moveTouch'), pad: ['stick'] },
     { action: t('controls.dash'), does: ['dash'], touch: t('controls.dashTouch'), pad: ['south'] },
     { action: t('controls.ride'), does: ['dash'], touch: t('controls.rideTouch'), pad: ['south'], hold: true },
-    { action: t('controls.volley'), does: ['volley'], mouse: 'right', touch: t('controls.volleyTouch'), pad: ['r1', 'r2'] },
-    { action: t('controls.mark'), does: ['volley'], mouse: 'right', touch: t('controls.markTouch'), pad: ['r1', 'r2'], hold: true, extra: true },
-    { action: t('controls.wheel'), does: ['wheel'], touch: t('controls.wheelTouch'), pad: ['north'] },
+    { action: t('controls.volley'), does: ['e'], mouse: 'right', touch: t('controls.volleyTouch'), pad: ['r1', 'r2'] },
+    { action: t('controls.mark'), does: ['e'], mouse: 'right', touch: t('controls.markTouch'), pad: ['r1', 'r2'], hold: true, extra: true },
+    { action: t('controls.wheel'), does: ['r'], touch: t('controls.wheelTouch'), pad: ['north'] },
     { action: t('controls.myriad'), does: ['myriad'], touch: t('controls.myriadTouch'), pad: ['l2'] },
     { action: t('controls.formation'), does: ['formation'], touch: t('controls.formationTouch'), pad: ['east'] },
     { action: t('controls.target'), does: ['cycleTarget'], pad: ['l1'], extra: true },
     { action: t('controls.auto'), does: ['toggleAuto'], touch: auto, sign: flags.hub ? 'slash' : undefined, pad: ['r3'], extra: true },
     { action: t('controls.parry'), does: ['slash'], mouse: 'left', touch: t('controls.parryTouch'), pad: ['west'], extra: true },
     { action: t('controls.slash'), does: ['slash'], mouse: 'left', touch: t('controls.slashTouch', { auto }), pad: ['west'], extra: true },
+    ...(flags.keys && flags.hub ? pages(t) : []),
     { action: t('controls.season'), keys: [['1', '2', '3', '4']], extra: true },
     { action: t('controls.sound'), keys: [['M']], extra: true },
     { action: t('controls.performance'), keys: [['F3'], ['`']], extra: true },
@@ -56,10 +63,17 @@ function towerControls(t: Say): readonly Control[] {
 
 const ARROWS = 'ArrowUp,ArrowLeft,ArrowDown,ArrowRight';
 
+/** The buttons for it on a gamepad. The stick is always the same. */
+function partsOf({ does, pad }: Control, map: Keymap): readonly PadPart[] | undefined {
+  if (!flags.keys || !does || pad?.[0] === 'stick') return pad;
+  const parts = does.flatMap((each) => buttonsOf(map, each));
+  return parts.length ? parts : undefined;
+}
+
 /** The sets of keys for what he does in a fight: his own, and then the mouse or the second key. */
-function setsOf({ keys, does, mouse, hold }: Control, choice: KeyChoice, t: Say): readonly (readonly string[])[] {
+function setsOf({ keys, does, mouse, hold }: Control, map: Keymap, t: Say): readonly (readonly string[])[] {
   if (!does) return keys ?? [];
-  const [own, second] = [0, 1].map((i) => does.map((action) => keysOf(choice, action)[i]));
+  const [own, second] = [0, 1].map((i) => does.map((each) => codesOf(map, each)[i]));
   const name = (code: string) => (hold ? t('controls.holdKey', { key: nameOfKey(code) }) : nameOfKey(code));
   if (mouse) return [own.map(name), [t(`controls.${hold ? (mouse === 'left' ? 'holdLeft' : 'holdRight') : mouse}Mouse`)]];
   if (second.join() === ARROWS) return [own.map(name), [t('controls.arrows')]];
@@ -99,19 +113,22 @@ interface ControlListProps {
   touch: boolean;
   /** Only what a first run needs, one way to do each. */
   compact?: boolean;
+  /** Where it is about, if not where he fights now. */
+  hand?: Hand;
 }
 
-export function ControlList({ touch, controls, compact = false }: ControlListProps) {
+export function ControlList({ touch, controls, compact = false, hand }: ControlListProps) {
   // The open world brings its own list, but has always shared the words between the keys.
   const t = useT('tower');
   const brand = useHud((s) => s.pad);
-  const choice = useHud((s) => s.settings.keys);
-  const listed = (controls ?? towerControls(t)).filter((control) => !(compact && control.extra) && (brand ? control.pad : !touch || control.touch));
+  const map = useKeymap(hand);
+  const listed = (controls ?? towerControls(t)).filter((control) => !(compact && control.extra) && (brand ? partsOf(control, map) : touch ? control.touch : control.does ?? control.keys));
   return (
     <dl className={compact ? 'controls controls--compact' : 'controls'} aria-label={t('controls.list')}>
       {listed.map((control) => {
-        const { action, touch: gesture, sign, pad = [], hold = false } = control;
-        const sets = setsOf(control, choice, t);
+        const { action, touch: gesture, sign, hold = false } = control;
+        const pad = partsOf(control, map) ?? [];
+        const sets = setsOf(control, map, t);
         return (
           <div key={action} className="controls__row">
             <dt>{action}</dt>
