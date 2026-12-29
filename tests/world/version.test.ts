@@ -1,5 +1,5 @@
 /** Who is spoken to in which version of the protocol, and what a page hears that knows another one. */
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import WebSocket from 'ws';
 import { WorldStore } from '../../server/world/store';
 import { freshHero } from '../../src/world/build';
@@ -61,4 +61,40 @@ it.skipIf(!url).each([
       await t.close();
     }
   }, modes),
+  30000,
+);
+
+it.skipIf(!url)(
+  'tells whoever has just come in how they are spoken to, where only some are let into the four slots',
+  () =>
+    isolated(async (current, _, pg) => {
+      const t = await town(current(), { invite: 'lantern' });
+      try {
+        const [guest, owner, restored, signed, stranger] = Array.from({ length: 5 }, () => t.browser());
+        await guest.post(fighter);
+        const { code } = await guest.post({ action: 'issue' });
+        expect(await owner.signIn('lan', { name: 'Lan', invite: 'lantern', calling: 'fist' })).toMatchObject({ ok: true, v: VERSION });
+        const { rows } = await pg.query<{ id: string }>('SELECT id FROM world_character');
+        expect(rows).toHaveLength(2);
+        const preview: Set<string> = Reflect.get(current(), 'preview');
+        for (const { id } of rows) preview.add(id);
+
+        // Nobody knows yet who it will be. After the answer the page goes straight on into the world.
+        expect(await restored.read()).toMatchObject({ name: null, v: FORMER });
+        expect(await restored.post({ action: 'restore', code })).toMatchObject({ name: fighter.name, v: VERSION });
+        expect(await knock(t, restored, String(VERSION))).toEqual({ op: 'welcome' });
+        expect(await signed.signIn('lan')).toMatchObject({ ok: true, v: VERSION });
+        expect(await knock(t, signed, String(VERSION))).toEqual({ op: 'welcome' });
+        // The list of the keys goes by the class, and there is none outside the list of names.
+        expect(await signed.read()).toMatchObject({ name: 'Lan', calling: 'fist' });
+        expect(await restored.read()).not.toHaveProperty('calling');
+        expect(await stranger.post({ name: 'Vân', invite: 'lantern' })).toMatchObject({ name: 'Vân', v: FORMER });
+        expect(await knock(t, stranger, String(FORMER))).toEqual({ op: 'welcome' });
+        // Their places are written down as they go, and the tables must still be there for it.
+        await vi.waitFor(() => expect([...t.game.players.values()].filter((c) => c.ws)).toEqual([]));
+      } finally {
+        await t.close();
+      }
+    }, 'realm,classes,skills'),
+  30000,
 );

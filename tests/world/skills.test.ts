@@ -3,12 +3,14 @@ import { describe, expect, it } from 'vitest';
 import { Dojo } from '../../server/world/dojo';
 import { Interest } from '../../server/world/interest';
 import { SLOTS } from '../../src/slots';
+import { freshHero } from '../../src/world/build';
 import { array, callings, type Calling } from '../../src/world/callings';
 import { frameData } from '../../src/world/moves';
 import { LocalMotion } from '../../src/world/prediction';
 import { FORMER, HZ, heldKeys, key, mostKeys, neutral, slotKeys, unpack, VERSION, type Effect, type Frame, type Input, type Pose } from '../../src/world/protocol';
 import { homeOf, pressed, refusal, refusedFor, single, skillIn, slotsOf } from '../../src/world/skills';
-import { distance } from '../../src/world/shore';
+import { distance, places } from '../../src/world/shore';
+import { Zone } from '../../src/world/zone';
 import { features, unlock } from '../../src/world/journey';
 import { field, fighter } from './arena';
 
@@ -149,16 +151,30 @@ describe('a refusal', () => {
     expect(g.frame().rings).toEqual([g.z.rings[0].id]);
   });
 
-  it('comes to those who fight with a borrowed set as well', () => {
-    const g = ground('fist', 25),
-      seat = { p: g.p, interest: new Interest() } as ConstructorParameters<typeof Dojo>[1] extends Map<string, infer S> ? S : never;
-    Object.assign(g.p, g.z.mobs.get('dummy') ?? { x: 0, z: 0 }, { id: 'me', kind: 'ronin', hp: g.p.max, combat: 0 });
-    const dojo = new Dojo(g.z, new Map([['me', seat]]), () => {});
-    const dummy = [...g.z.mobs.values()].find((m) => m.kind === 'dummy');
-    if (!dummy) return;
-    dojo.start('me', '0');
-    expect(seat.p).not.toBe(g.p);
-    expect(seat.p.skilled).toBe(true);
+  it('comes to those who fight with a borrowed set as well, also after they have changed it', () => {
+    const lent = (choice: string, calling: Calling, four: boolean) => {
+      const h = freshHero('Lam', calling);
+      h.xp = 20315;
+      unlock(h, four ? [...features] : former, h.xp);
+      h.journey!.arts!.lessons.breath = 4;
+      const z = new Zone('shore', 'lent'),
+        own = z.join('me', h, places.dummy),
+        seat = { p: own, interest: new Interest() };
+      own.session = true;
+      const dojo = new Dojo(z, new Map([['me', seat]]), () => {});
+      dojo.start('me', choice);
+      expect(seat.p, choice).not.toBe(own);
+      return { dojo, seat };
+    };
+    for (const four of [true, false]) {
+      expect(lent('0', 'fist', four).seat.p.skilled).toBe(four);
+      const { dojo, seat } = lent('art:breath:4', 'sword', four);
+      expect(seat.p.skilled).toBe(four);
+      const { pair } = seat.p.hero.presets[0];
+      dojo.act('me', 'pair');
+      expect(seat.p.hero.presets[0].pair).not.toEqual(pair);
+      expect(seat.p.skilled).toBe(four);
+    }
   });
 });
 

@@ -17,6 +17,8 @@ export type Session = {
   name: string | null;
   invite: boolean;
   callings?: Calling[];
+  /** What the fighter here is, if not a swordsman. */
+  calling?: Calling;
   /** The arena is open. */
   arena?: boolean;
   provider?: string;
@@ -44,6 +46,8 @@ export type Session = {
 };
 export type Answer = {
   error?: string;
+  /** With whoever has just come in: the version in which the server speaks to this one. */
+  v?: number;
   /** Where the browser has to go before the server does it. */
   url?: string;
   name?: string | null;
@@ -74,5 +78,7 @@ export async function askSession(body: object, signal?: AbortSignal): Promise<{ 
     body: JSON.stringify(body),
     signal: any(12000, signal),
   });
-  return { ok: r.ok, status: r.status, data: await r.json() };
+  const data: Answer = await r.json();
+  if (r.ok && data.v) spoken = data.v;
+  return { ok: r.ok, status: r.status, data };
 }
