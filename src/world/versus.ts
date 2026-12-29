@@ -81,11 +81,11 @@ export type Corner = Rival & { numbers: { health: number; blow: number; heavy: n
 export type Pairing = { id: string; even?: true; sides: [Corner, Corner] };
 /** What stands around the fights of the arena. The server sends it when it has changed. */
 export type ArenaView = {
-  /** Who is free to be asked. */
-  peers: Rival[];
+  /** Who is free to be asked. `flag`: theirs is up. */
+  peers: (Rival & { flag?: 'own' | 'even' })[];
   from?: Rival & { even?: true };
   out?: { name: string; even?: true };
-  /** The own flag is up for whoever comes next, `even` with equal numbers. */
+  /** The own flag is up for the next one of the same kind, `even` with equal numbers. */
   flag?: 'own' | 'even';
   rooms: { on: number; limit: number };
   match?: Pairing;
@@ -120,7 +120,7 @@ export type ChallengeView = {
   away?: number;
   /** For the substitute of a war that is on: whether they stand ready and the seconds until the break. */
   sub?: { ready: boolean; left: number };
-  peers: (Peer & { might?: number })[];
+  peers: (Peer & { might?: number; flag?: 'own' | 'even' })[];
 };
 /** `where` is the feature that lets them in: the ring and the wars have one, the arena its own. */
 export function readyToFight(h: Hero, now: number, where: 'pvp' | 'arena' = 'pvp') {
@@ -155,7 +155,7 @@ export function battleReceipt(h: Hero, id: string, b: Match, now: number) {
     (quit ? 'Rút lui' : b.winner === null ? 'Hòa' : won ? 'Thắng' : 'Thua') +
     ' · ' +
     // A share means nothing without knowing whose it is, so in the arena what one has taken oneself comes first.
-    (b.arena ? b.score[side] + '% – ' + b.score[1 - side] + '%' : b.score.join(' – '));
+    (b.arena ? [b.score[side], b.score[1 - side]].map((n) => String(n).replace('.', ',') + '%') : b.score).join(' – ');
   book.protection = now + 15000;
   book.last.unshift({ id: b.id, opponent, ...(others.length && { others }), at: now, summary });
   book.last.length = Math.min(12, book.last.length);

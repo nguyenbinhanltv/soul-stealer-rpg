@@ -236,11 +236,10 @@ export class Arena implements Runtime {
     this.guests.delete(id);
     this.stirred = true;
   }
-  /** Brings somebody back to the ring. The gateway knows where they stood. */
-  private home(g: Guest) {
-    if (g.visiting) this.emit({ op: 'home', id: g.id });
-    // Should there be no room for them out there, they stay as a guest like any other.
-    g.visiting = false;
+  /** Brings somebody back to the ring. The gateway knows where they stood, and whether there is a way now. While there is
+   * none, because the world is being saved or their place is taken, they are a guest like any other and it is tried again. */
+  private home(g: Guest, again?: true) {
+    if (g.visiting) this.emit({ op: 'home', id: g.id, ...(again && { again }) });
   }
   private free(g?: Guest): g is Guest {
     return !!g && g.session && !g.room && !g.owed && readyToFight(g.hero, Date.now(), 'arena');
@@ -274,6 +273,8 @@ export class Arena implements Runtime {
     const { what, who, even, arms } = parseOrder(arg);
     requireRule(what !== 'war' && what !== 'sub', 'Tập hợp tại Bến Đèn');
     this.stirred = true;
+    // Whoever looks for another match in here is not taken out of it any more.
+    g.visiting = false;
     if (what === 'open') {
       const met = this.asking.meet(id, even ? 'even' : 'own', arms, this.t, (other) =>
         this.fits(g, this.guests.get(other), true, party),
@@ -367,15 +368,23 @@ export class Arena implements Runtime {
     if (!card) this.cards.set(g.hero, (card = rival(g.id, g.hero)));
     return card;
   }
+  /** The flag of this one, if it is up. It only ever meets another of the same kind. */
+  private flag(id: string) {
+    return this.asking.flags.get(id)?.key as ArenaView['flag'];
+  }
+  private shown(g: Guest) {
+    const flag = this.flag(g.id);
+    return flag ? { ...this.card(g), flag } : this.card(g);
+  }
   private view(g: Guest): ArenaView {
     const rooms = { on: this.taken, limit: this.boot.limit };
     if (g.room) return { peers: [], rooms, match: g.room.pairing };
     const offer = this.asking.offers.get(g.id),
       from = offer && this.guests.get(offer.from),
       out = this.asking.asked(g.id),
-      flag = this.asking.flags.get(g.id)?.key as ArenaView['flag'];
+      flag = this.flag(g.id);
     return {
-      peers: this.free(g) ? [...this.guests.values()].filter((b) => this.fits(g, b)).map((b) => this.card(b)) : [],
+      peers: this.free(g) ? [...this.guests.values()].filter((b) => this.fits(g, b)).map((b) => this.shown(b)) : [],
       ...(from && { from: { ...this.card(from), ...(offer.even && { even: true }) } }),
       ...(out && {
         out: { name: this.guests.get(out)!.hero.name, ...(this.asking.offers.get(out)!.even && { even: true }) },
@@ -400,7 +409,12 @@ export class Arena implements Runtime {
   private sweep() {
     const { t } = this;
     for (const [ticket, until] of this.booked) if (until <= t) this.booked.delete(ticket);
-    for (const [id, f] of this.asking.flags) if (f.until <= t || !this.free(this.guests.get(id))) this.lapse(id);
+    for (const [id, f] of this.asking.flags) {
+      const free = this.free(this.guests.get(id));
+      if (f.until > t && free) continue;
+      this.lapse(id);
+      if (free) this.tell(id, 'Cờ đã hạ · Chưa gặp đối thủ');
+    }
     for (const [id, o] of this.asking.offers) {
       const from = this.guests.get(o.from),
         to = this.guests.get(id);
@@ -422,6 +436,7 @@ export class Arena implements Runtime {
       if (!g.room) {
         g.hall.step();
         g.hall.settlements.length = 0;
+        if (this.t % HZ === 0 && !g.owed) this.home(g, true);
       }
     for (const room of [...this.rooms]) {
       const { bout } = room;

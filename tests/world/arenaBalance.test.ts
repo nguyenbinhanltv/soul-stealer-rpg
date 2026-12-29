@@ -40,8 +40,15 @@ function share([a, b, mine, theirs]: (typeof habits)[number], level: keyof typeo
 it('lets the worst pair of callings in the arena be no worse than it is', () => {
   expect(Math.abs(share(habits[1], 'new', 200) - 0.5)).toBeLessThan(0.06 + 0.06);
 }, 60000);
-// Only a rough look at the rest, about four of a hundred off, so that nobody waits for it. When it fails, or after the
-// numbers of a calling have changed, scripts/verify/world-duels.mjs tells how things stand in all nine.
+// The numbers of `arena` were chosen for this pair above all. With those of the ring a good seal wins two of three, and at
+// the distances above that is 35 of a hundred for the fist, with today's numbers 44. An average over the levels does not
+// show it, because there the fist of a new player makes up for it.
+it('does not let a good seal run away from a good fist again', () => {
+  expect(share(habits[2], 'good', 200)).toBeGreaterThan(0.4);
+}, 60000);
+// Only a rough look at the rest, about four of a hundred off, so that nobody waits for it. What one level loses and another
+// wins evens out here. When it fails, or after the numbers of a calling have changed, scripts/verify/world-duels.mjs tells
+// how things stand in all nine.
 it.each(habits.map((h) => [h[0], h[1], h] as const))('lets neither %s nor %s run away from the other', (_, __, habit) => {
   const levels = (['new', 'used', 'good'] as const).map((level) => share(habit, level, 48));
   expect(Math.abs(levels.reduce((x, y) => x + y) / 3 - 0.5), levels.join(' ')).toBeLessThan(0.12);

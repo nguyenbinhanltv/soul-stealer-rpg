@@ -125,7 +125,7 @@ function FoePage({ kind, game }: { kind: EnemyKind; game: GameCommands }) {
           <ArmsAhead />
         </>
       ) : (
-        <p className="record__advice">You have only heard of it. They say it comes from wave {FIRST_MET[kind]} on.</p>
+        <p className="record__advice">You have only heard of it. They say it comes from floor {FIRST_MET[kind]} on.</p>
       )}
     </>
   );

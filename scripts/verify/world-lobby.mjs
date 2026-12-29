@@ -1,0 +1,226 @@
+/** The lobby behind the switch `hub`: a guest, a character, an account and a server that is gone, each through the screens a
+ * player sees. Then what it says at every size. Needs the bundles of `build:world` and `build:world:web`. */
+import assert from 'node:assert/strict';
+import { setTimeout as wait } from 'node:timers/promises';
+import { launch } from './world-browser.mjs';
+import { startProvider } from './world-provider.mjs';
+
+const sizes = [
+  [320, 568],
+  [390, 844],
+  [430, 932],
+  [568, 320],
+  [640, 360],
+  [844, 390],
+  [932, 430],
+  [1100, 680],
+  [1280, 720],
+  [1440, 900],
+];
+const provider = await startProvider();
+let f, last;
+
+/** Everything on the lobby that is cut off, too small for a finger, or lies over something else. */
+const faults = () => {
+  const out = [];
+  const within = (selector) => [...document.querySelectorAll('.lobby :is(' + selector + ')')].map((e) => [e.textContent.slice(0, 30), e.getBoundingClientRect()]).filter(([, r]) => r.width);
+  const over = ([, x], [, y]) => Math.min(x.right, y.right) - Math.max(x.left, y.left) > 1 && Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top) > 1;
+  const side = document.querySelector('.lobby__side');
+  if (side.scrollHeight > side.clientHeight + 1) out.push('it scrolls by ' + (side.scrollHeight - side.clientHeight));
+  const parts = within('h1, .lobby__language, .lobby__who, .lobby__mode, .lobby__arms, .lobby__seasons, .lobby__about, .lobby__told, .lobby__acts > *, .lobby__groups button');
+  for (const [name, r] of parts) if (r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight) out.push(name + ' is off the screen');
+  for (const [i, part] of parts.entries()) for (const other of parts.slice(i + 1)) if (over(part, other)) out.push(part[0] + ' over ' + other[0]);
+  for (const [name, r] of within('button')) if (r.width < 43.5 || r.height < 43.5) out.push(name + ' is too small');
+  return out;
+};
+
+async function visit({ width = 1280, height = 720, touch = false, session, kept = {}, locale = 'vi-VN', still = false } = {}) {
+  const context = await f.browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch, locale, reducedMotion: still ? 'reduce' : 'no-preference' });
+  const page = await context.newPage();
+  page.setDefaultTimeout(40000);
+  const [errors, files] = [[], []];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('request', (r) => files.push(new URL(r.url()).pathname));
+  await page.addInitScript((kept) => Object.entries(kept).forEach(([key, value]) => localStorage.getItem(key) ?? localStorage.setItem(key, value)), kept);
+  if (session) await page.route('**/world/session', (route) => route.fulfill({ json: session }));
+  await page.goto(f.origin + '/?try=hub,languages');
+  await page.locator('.lobby .button--primary').waitFor();
+  const button = (name) => page.locator('.lobby').getByRole('button', { name, exact: true });
+  return (last = {
+    page,
+    context,
+    errors,
+    files,
+    button,
+    mode: (name) => page.locator('.lobby__modes').getByRole('button', { name: new RegExp('^' + name) }),
+    who: () => page.locator('.lobby__corner').innerText(),
+    primary: page.locator('.lobby .button--primary'),
+    focused: () => page.evaluate(() => document.activeElement?.className ?? ''),
+    shot: (name) => page.screenshot({ path: 'artifacts/world-play/lobby-' + name + '.jpg', quality: 92 }),
+  });
+}
+const inTheWorld = (page) => page.locator('.world .vitals').waitFor();
+
+try {
+  f = await launch({ features: 'all,account', provider: provider.settings });
+
+  // --- A guest, with a mouse and the keyboard ----------------------------------------------------------------------
+  const guest = await visit();
+  await guest.page.getByText('Khách', { exact: true }).waitFor();
+  assert.deepEqual(guest.files.filter((path) => /World|\/words-/.test(path)), [], 'The open world was loaded for nothing');
+  assert.match(await guest.mode('Võ Đài').innerText(), /Cần có nhân vật ở Thế Giới Mở/);
+  assert.equal(await guest.mode('Võ Đài').getAttribute('data-shut'), 'true', 'Open to somebody without a character');
+  assert.match(await guest.focused(), /button--primary/);
+  await guest.mode('Thế Giới Mở').click();
+  assert.deepEqual(guest.files.filter((path) => /World/.test(path)), []);
+  assert.match(await guest.mode('Thế Giới Mở').innerText(), /Đăng nhập để dùng nhân vật trên mọi máy/);
+  assert.equal(await guest.mode('Thế Giới Mở').getAttribute('data-shut'), null, 'Shut to somebody who may play as a guest');
+  await guest.shot('guest');
+  await guest.button('Dùng mã khôi phục').click();
+  await guest.page.locator('input[name=code]').waitFor();
+  await guest.page.keyboard.press('Escape');
+  await guest.page.locator('.lobby').waitFor();
+  await guest.mode('Thế Giới Mở').click();
+  await guest.button('Chơi không cần tài khoản').click();
+  await guest.page.getByRole('button', { name: /^Võ phu/ }).click();
+  await guest.page.locator('.button--primary').click();
+  await guest.page.locator('input[name=name]').fill('Mộc Lan');
+  await guest.page.locator('form .button--primary').click();
+  await inTheWorld(guest.page);
+
+  // --- The same browser again: a character without an account ------------------------------------------------------
+  await guest.page.goto(f.origin + '/');
+  await guest.page.getByText('Mộc Lan', { exact: true }).waitFor();
+  assert.equal(await guest.mode('Thế Giới Mở').getAttribute('aria-pressed'), 'true', 'It opens on the mode played last');
+  await guest.page.locator('.lobby__standing').waitFor();
+  assert.match(await guest.who(), /Đăng nhập để giữ nhân vật này/);
+  assert(guest.files.some((path) => /fist-[^/]*\.webp/.test(path)) && !guest.files.some((path) => /seal-[^/]*\.webp/.test(path)));
+  await guest.shot('own');
+  await guest.page.keyboard.press('Enter');
+  await inTheWorld(guest.page);
+
+  // --- They sign in, and it is theirs ------------------------------------------------------------------------------
+  await guest.page.goto(f.origin + '/');
+  await guest.page.locator('.lobby__link').click();
+  await guest.page.waitForURL(/world/);
+  await guest.page.locator('.world-entry').waitFor();
+  await guest.page.getByRole('button', { name: /^Xác nhận liên kết/ }).click();
+  await guest.page.locator('.world-codes li').first().waitFor();
+  await guest.page.getByRole('button', { name: 'Đã lưu, tiếp tục' }).click();
+  await guest.page.goto(f.origin + '/');
+  await guest.page.locator('button.lobby__who').waitFor();
+  assert.match(await guest.who(), /Mộc Lan\s+Võ phu, /);
+  assert.equal(await guest.page.locator('.lobby__link').count(), 0);
+  await guest.shot('account');
+
+  // --- Straight into the arena, and back to it the next time -------------------------------------------------------
+  await guest.mode('Võ Đài').click();
+  await guest.shot('arena');
+  await guest.primary.click();
+  await guest.page.getByText('Chưa có ai rảnh. Hãy bật cờ rồi chờ đối thủ.').waitFor();
+  await guest.page.goto(f.origin + '/');
+  await guest.page.locator('.lobby__mode[aria-pressed=true]', { hasText: 'Võ Đài' }).waitFor();
+
+  // --- An answer that comes after he has gone into the tower -------------------------------------------------------
+  let answered = 0;
+  const slowly = async (route) => {
+    if (route.request().method() !== 'POST') return route.continue();
+    await wait(4000);
+    await route.continue().catch(() => {});
+    answered++;
+  };
+  await guest.page.route('**/world/session', slowly);
+  await guest.mode('Thế Giới Mở').click();
+  await guest.primary.click();
+  await guest.mode('Tháp Vô Hạn').click();
+  await guest.primary.click();
+  await guest.page.locator('.hud .vitals').waitFor();
+  while (!answered) await wait(200);
+  await wait(1500);
+  assert(await guest.page.locator('.hud .vitals').isVisible(), 'The answer took him out of the tower');
+  assert.doesNotMatch(guest.page.url(), /world/);
+  await guest.page.unroute('**/world/session', slowly);
+
+  // --- A run that does not begin with the button of the tower ------------------------------------------------------
+  await guest.page.evaluate(() => localStorage.setItem('hk-world-mode', 'world'));
+  await guest.page.goto(f.origin + '/');
+  await guest.page.locator('.lobby__standing').waitFor();
+  await guest.page.locator('.lobby__groups').getByRole('button', { name: 'Ghi chép' }).click();
+  await guest.page.getByRole('button', { name: 'New offline run' }).click();
+  await guest.page.locator('.hud .vitals').waitFor();
+  await guest.page.locator('.lobby').waitFor({ state: 'detached' });
+  await guest.page.keyboard.press('Escape');
+  await guest.page.getByRole('button', { name: 'Back to title' }).click();
+  await guest.page.locator('.lobby:not([inert])').waitFor();
+  assert.equal(await guest.mode('Tháp Vô Hạn').getAttribute('aria-pressed'), 'true', 'The tower was played last');
+  await guest.mode('Thế Giới Mở').click();
+
+  // --- The server goes away ----------------------------------------------------------------------------------------
+  await guest.page.route('**/world/session', (route) => route.abort('internetdisconnected'));
+  await guest.primary.click();
+  await guest.page.getByText(/Tự thử lại sau \d+ giây/).waitFor();
+  assert.equal(await guest.mode('Thế Giới Mở').getAttribute('data-shut'), 'true');
+  await guest.shot('away');
+  await guest.context.setOffline(true);
+  await guest.mode('Tháp Vô Hạn').click();
+  assert.doesNotMatch(await guest.page.locator('.lobby__side').innerText(), /tài khoản/);
+  await guest.page.keyboard.press('Enter');
+  await guest.page.locator('.hud .vitals').waitFor();
+  assert.deepEqual(guest.errors, []);
+  await guest.context.close();
+  console.log('Guest, character, account, no server: OK');
+
+  // --- Every size --------------------------------------------------------------------------------------------------
+  const base = { v: 2, invite: false, callings: ['sword', 'fist', 'seal'], provider: 'Google', name: null, arena: true };
+  const fighter = { name: 'Huyền Sương', xp: 14860, area: 'shore', calling: 'sword', passed: 1 };
+  const people = {
+    own: { ...base, name: 'Huyền Sương', linked: true, account: { codes: 8 }, fighter },
+    guest: { ...base, account: null },
+    unlinked: { ...base, name: 'Huyền Sương', linked: false, account: null, fighter },
+    leaving: { ...base, name: 'Huyền Sương', linked: true, account: { codes: 8 }, fighter, leaving: Date.UTC(2027, 0, 20) },
+    closed: { ...base, closed: true },
+  };
+  // In English the names of the stages are the longest, and these two realms have the longest of them.
+  const early = { ...people.own, fighter: { ...fighter, xp: 500, passed: 0 } };
+  const visits = [...Object.entries(people).map(([name, session]) => [name, session, 'vi-VN']), ['early', early, 'en-GB'], ['guest', people.guest, 'en-GB']];
+  const arms = JSON.stringify(Object.fromEntries(['husk', 'wisp', 'kasa'].map((foe) => [foe, { time: 1, unscathed: true }])));
+  const kept = { 'hon-kiem.duels': arms, 'hon-kiem.record': JSON.stringify({ wave: 17, points: 4120, time: 900 }) };
+  for (const [name, session, locale] of visits) {
+    // Nothing moves there, so nothing has to be waited for either.
+    const seen = await visit({ session, kept, locale, still: true });
+    const modes = seen.page.locator('.lobby__mode');
+    await modes.nth(2).waitFor();
+    const presses = { tower: modes.nth(0), world: modes.nth(1), arena: modes.nth(2), company: seen.page.locator('.lobby__groups button').nth(3) };
+    for (const [width, height] of sizes) {
+      await seen.page.setViewportSize({ width, height });
+      for (const [press, button] of Object.entries(presses)) {
+        await button.click();
+        await wait(80);
+        assert.deepEqual(await seen.page.evaluate(faults), [], `${name} in ${locale}, ${press} at ${width}x${height}`);
+      }
+      if (name === 'own' || name === 'guest' || name === 'early') await seen.shot(`${name}-${locale.slice(0, 2)}-${width}`);
+    }
+    assert.deepEqual(seen.errors, []);
+    await seen.context.close();
+  }
+  console.log('Nothing is cut off or lies over anything at', sizes.length, 'sizes for', visits.map(([name, , locale]) => `${name} (${locale.slice(0, 2)})`).join(', '));
+
+  // --- Back from the arena, which the page only knows of once the server has answered --------------------------------
+  const back = await visit({ session: people.own, kept: { 'hk-world-mode': 'arena' } });
+  await back.page.locator('.lobby__mode[aria-pressed=true]', { hasText: 'Võ Đài' }).waitFor();
+  assert.match(await back.focused(), /button--primary/);
+  await back.context.close();
+  const without = await visit({ session: { ...people.own, arena: undefined }, kept: { 'hk-world-mode': 'arena' } });
+  await without.page.getByText('Huyền Sương', { exact: true }).first().waitFor();
+  assert.equal(await without.mode('Võ Đài').count(), 0, 'An arena that this server does not have');
+  await without.context.close();
+} catch (e) {
+  await last?.shot('stopped').catch(() => {});
+  throw e;
+} finally {
+  try {
+    await f?.stop();
+  } finally {
+    provider.close();
+  }
+}

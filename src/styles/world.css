@@ -49,18 +49,6 @@
   color: var(--text-soft);
   font-size: var(--type-2);
 }
-.world .hud__status {
-  position: relative;
-  isolation: isolate;
-}
-.world .hud__status::before {
-  content: '';
-  position: absolute;
-  inset: -30px -28px -25px -42px;
-  z-index: var(--layer-shade);
-  background: radial-gradient(ellipse at 33% 52%, rgb(var(--ink) / 0.56), transparent 73%);
-  pointer-events: none;
-}
 .world-track i {
   display: inline-block;
   font-style: normal;
@@ -129,7 +117,6 @@
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 7px;
-  margin-block: 5px;
 }
 .world-gate .boss__health > span {
   display: flex;
@@ -466,17 +453,10 @@
   }
 }
 
-/* Only buttons in the HUD capture touches. Let the rest of the left half reach the move stick. */
-.world[data-touch='true'] .hud:not([inert]) {
-  z-index: var(--layer-hold);
-}
 .world .world-message {
   z-index: var(--layer-warn);
 }
 
-.world .boss__line {
-  line-height: 1.45;
-}
 /* In portrait only. Stay below both names while the player turns the phone back. */
 .world .hud__top > .rotate-tip {
   position: static;
@@ -749,8 +729,6 @@
 }
 .world[data-touch='true'] .rank__name {
   min-width: 44px;
-  margin-bottom: -24px;
-  padding-bottom: var(--space-9);
 }
 .ui[data-touch='true'] .world-restore {
   margin-block: -8px;

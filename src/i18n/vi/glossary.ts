@@ -78,4 +78,5 @@ export default areaLike<typeof english>()({
   daily: 'Nhật Luyện',
   book: 'Vạn Hồn Lục',
   leaderboard: 'Bảng xếp hạng',
+  school: 'Kiếm Đường',
 });

@@ -18,6 +18,7 @@ import { Lake } from './lake';
 import { Lamps } from './lamps';
 import { Land } from './land';
 import { People } from './people';
+import { settleShade } from './shade';
 import { Surfaces } from './surfaces';
 import { Waters } from './waters';
 import { Grass, scatter } from './wilds';
@@ -61,16 +62,18 @@ export class Shore {
     readonly preview = false,
   ) {
     const lake = area === 'lake',
+      scenery = !!context.env.season,
       landmarks = Object.values(lake ? lakePlaces : places);
     this.surfaces = new Surfaces(context, glow);
     this.waters = new Waters(context, lake);
     const land = (this.land = new Land(this.surfaces, this.lamps, lake, rng(40)));
     this.root = land.root;
     this.root.add(this.waters.root);
-    this.texture = paint(area, winter);
+    this.texture = paint(area, winter, scenery);
     this.ground = stylize(new T.MeshStandardMaterial({ map: this.texture, roughness: 0.93 }), context.env, {
       rim: 0.18,
-      detail: 1.5,
+      detail: scenery ? 1 : 1.5,
+      grain: 'earth',
       lamp: 0.62,
       snow: lake,
     });
@@ -94,6 +97,7 @@ export class Shore {
     this.beacon = new Beacon(land);
     pitch(land);
     land.copies.settle();
+    if (scenery) settleShade(this.texture.image.getContext('2d')!, land.rests);
     context.selectReflection = (mirror) => {
       if (mirror) land.copies.reflect(mirror);
     };

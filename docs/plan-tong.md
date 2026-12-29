@@ -607,7 +607,7 @@ Rollback: mỗi bước một cờ. Tắt cờ Wb thì cảnh giới trở lại
 | Vc | **Hàng chờ, mời bạn, ba hiệp, đấu bóng, lựa chọn Cân bằng** | `server/world/versus.ts`, `tests/world/duels.ts` làm nền cho máy đấu | L |
 | Vd | **Điểm hạng, bảng hạng, chống gian lận, phần thưởng.** Schema v7, chỉ thêm bảng | `server/world/{store,erase,goods}.ts` | L |
 | Ve | **Giao diện:** trang Võ Đài, HUD hai thanh HP, trang kết quả. Xong trước khi mở cho người chơi | `src/ui/**`, `src/styles/hub.css` | L |
-| Vf | **Q, R, F vào Võ Đài** và chỉnh lại cân bằng, sau bước 4b–4d. Bước Vb để lại một trên chín ô ngoài 45–55%: Trận sư mới gặp Kiếm Sĩ mới 44%, và Võ phu mới gặp Trận sư mới nằm sát mép 55%. Đọc [điều đã rút ra](mmorpg/classes.md#cân-bằng-trong-võ-đài) trước khi tìm số | `src/world/bouts.ts`, `tests/world/bouts.test.ts` | L |
+| Vf | **Q, R, F vào Võ Đài** và chỉnh lại cân bằng, sau bước 4b–4d. Bước Vb để lại một trên chín ô ngoài 45–55%: Trận sư mới gặp Kiếm Sĩ mới 44%, và Võ phu mới gặp Trận sư mới nằm sát mép 55%. Đọc [điều đã rút ra](mmorpg/classes.md#cân-bằng-trong-võ-đài) trước khi tìm số | `src/world/bouts.ts`, `tests/world/bouts*.test.ts`, `tests/world/arenaBalance.test.ts` | L |
 
 - Trước bước Va, bạn và một người bạn nên đấu thử bản tỉ thí hiện có trên máy thử. Tài liệu chưa có số liệu nào từ trận giữa người thật.
 - Bước Vb giữ bài thử cũ cho hai nhân vật bằng chỉ số, rồi thêm bài thử cho từng mức chênh.
@@ -1347,7 +1347,7 @@ Một bước chỉ xong khi các ô liên quan được đánh dấu và có b�
 - [ ] Khung trang, sinh lực, ô chiêu, thanh trùm, thông báo, cài đặt, biểu tượng: mỗi thứ chỉ còn một bản, ba chế độ cùng dùng
 - [ ] Không còn mã màu và cỡ chữ viết cứng ngoài bộ nền. CI chặn trường hợp mới
 - [ ] Mỗi nhóm trang mở bằng cùng phím và ở cùng vị trí trong ba chế độ
-- [ ] HUD của Tháp khi đánh sóng tối đa 11% ở 1280×720 và 28% ở 667×375, đo bằng cùng cách với bảng ở mục 6.4. Bản mẫu đạt 10,9% khi đánh sóng; khi gặp trùm là 13,8%, mức trần cho lúc này chốt ở bước Hc
+- [ ] HUD của Tháp khi đánh sóng tối đa 11% ở 1280×720 và 28% ở 667×375, đo bằng cùng cách với bảng ở mục 6.4. Bản mẫu đạt 10,9% khi đánh sóng; khi gặp trùm là 13,8%, mức trần cho lúc này chốt ở bước Hc là 14% và 31%
 - [ ] Sảnh, HUD, năm nhóm trang và bản điện thoại ngang khớp bố cục bản mẫu đã duyệt
 - [ ] Mở sảnh và vào Tháp được khi không có mạng
 - [ ] Không có cụm HUD nào chồng nhau ở chín cỡ màn của Hub II. Nút cảm ứng từ 44 px
