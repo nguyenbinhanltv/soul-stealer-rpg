@@ -310,6 +310,12 @@ export default areaLike<typeof english>()({
   matchNeeds: 'Cần tài khoản đã liên kết, không trong lúc trao đổi',
   stillRests: 'Cần hết bảo hộ sau trận trước',
   setInBreak: 'Chỉ đổi bộ khi nghỉ giữa hiệp',
+  rankedOff: 'Đấu hạng chưa mở',
+  rankedNeeds: 'Cần {xp} tu vi để đấu hạng',
+  rankedReading: 'Đang đọc điểm hạng · Thử lại sau vài giây',
+  rankedClosed: 'Chưa có kỳ đấu nào đang mở nên chưa đấu hạng được',
+  rankedRests: 'Bạn đã bỏ trận đấu hạng · Tìm lại được sau {n} phút',
+  rankedSearch: 'Đấu hạng chỉ gặp đối thủ qua Tìm trận',
   // Whose fault it is, where two are told the same
   who: '{who}',
   duelNeeds: 'Cần tài khoản đã liên kết và hết bảo hộ',

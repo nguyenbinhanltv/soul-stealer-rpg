@@ -3,6 +3,7 @@ import { blocked, reachable } from '../../src/world/community';
 import type { Fighter } from '../../src/world/hits';
 import { enabled } from '../../src/world/journey';
 import { HZ, neutral, type Frame } from '../../src/world/protocol';
+import { cultivation, honour, type Standing } from '../../src/world/ranks';
 import {
   best,
   mayFight,
@@ -58,6 +59,10 @@ class Guest {
   wish?: { arms: Arms; level: Level };
   /** The result of the last match is still being written. */
   owed = false;
+  /** Whom they are in a party with, themselves among them. */
+  party: string[] = [];
+  /** Where they stand in the ranking. Unknown until the gateway has answered, and again after everything that changes it. */
+  standing?: Standing;
   /** What the page was told last about everything around the fights. */
   told = '';
   constructor(
@@ -177,6 +182,11 @@ export class Arena implements Runtime {
     else if (m.op === 'sync') g.interest.clear();
     else if (m.op === 'latency') g.latency = g.p.latency = m.ticks;
     else if (m.op === 'shade') this.conjure(g, m.shade);
+    else if (m.op === 'party') this.queue.joined(g.id, (g.party = m.party));
+    else if (m.op === 'standing') {
+      g.standing = m.standing;
+      this.stirred = true;
+    }
     else if (this.stopped || this.paused || !g.session) return;
     else if (m.op === 'input') {
       const { x, z, keys } = m.data;
@@ -206,6 +216,7 @@ export class Arena implements Runtime {
       const g = new Guest(seat, !!pact);
       this.guests.set(g.id, g);
       this.rest(g);
+      this.rank(g);
       return g;
     });
     this.stirred = true;
@@ -219,6 +230,22 @@ export class Arena implements Runtime {
       this.tell(g.id, say('tidings.matchOff'));
       this.home(g);
     }
+  }
+  /** Asks where they stand now. Until the answer is here they cannot look for a match for the place. */
+  private rank(g: Guest) {
+    g.standing = undefined;
+    if (enabled(g.hero, 'ranked') && g.hero.linked) this.emit({ op: 'standing', id: g.id });
+  }
+  /** Whether they may look for a match for the place. */
+  private admit(g: Guest) {
+    const { hero, standing } = g;
+    requireRule(enabled(hero, 'ranked'), 'refusals.rankedOff');
+    requireRule(hero.xp >= cultivation, say('refusals.rankedNeeds', { xp: cultivation }));
+    if (!standing) this.rank(g);
+    requireRule(standing, 'refusals.rankedReading');
+    requireRule(standing.term !== null, 'refusals.rankedClosed');
+    const rests = (standing.until ?? 0) - Date.now();
+    requireRule(rests <= 0, say('refusals.rankedRests', { n: Math.ceil(rests / 60_000) }));
   }
   /** Nothing of a match is left when it is over: a fresh body on a lake with nobody else on it. */
   private rest(g: Guest) {
@@ -268,8 +295,8 @@ export class Arena implements Runtime {
   private seeker(g?: Guest) {
     if (!g || !mayFight(g.hero, Date.now(), 'arena')) return;
     return {
-      // Everybody is alike until there is a ranking.
-      rating: 0,
+      // Whoever does not play for a place is alike.
+      rating: (this.queue.waits.get(g.id)?.ranked && g.standing?.rating) || 0,
       might: this.best(g),
       session: g.session,
       ready: this.fit(g) && (!g.room || !!g.room.terms.shade),
@@ -321,11 +348,13 @@ export class Arena implements Runtime {
     // Whoever looks for another match in here is not taken out of it any more.
     g.visiting = false;
     if (arg.startsWith('vs:shade:')) return this.challengeShadow(g, arg);
-    const { what, who, even, arms } = parseOrder(arg);
+    const { what, who, even, ranked, arms } = parseOrder(arg);
     requireRule(what !== 'war' && what !== 'sub', 'refusals.gatherAtDock');
+    requireRule(!ranked || what === 'open', 'refusals.rankedSearch');
     if (what === 'open') {
+      if (ranked) this.admit(g);
       this.asking.clear(id);
-      this.queue.seek(id, { arms, even, party }, this.t);
+      this.queue.seek(id, { arms, even, party, ...(ranked && { ranked }) }, this.t);
       return;
     }
       requireRule(this.free(g), 'refusals.stillRests');
@@ -351,7 +380,12 @@ export class Arena implements Runtime {
     const shadows = [a, b].filter((g) => g.room).length;
     requireRule(this.taken - shadows < this.boot.limit, 'refusals.arenasFull');
     for (const g of [a, b]) this.quit(g);
-    this.open([this.contestant(a, arms[0]), this.contestant(b, arms[1])], { ...(even && { even }), ...(waits && { waits }) });
+    const ranked = waits?.every((w) => w.ranked);
+    this.open([this.contestant(a, arms[0]), this.contestant(b, arms[1])], {
+      ...(even && { even }),
+      ...(ranked && { ranked }),
+      ...(waits && { waits }),
+    });
     for (const g of [a, b]) {
       this.asking.clear(g.id);
       this.queue.stop(g.id);
@@ -416,12 +450,22 @@ export class Arena implements Runtime {
   }
   private close(room: Room) {
     if (!this.rooms.delete(room)) return;
-    const { shade, waits } = room.terms,
+    const { shade, waits, ranked } = room.terms,
       match = shade ? undefined : room.result(),
-      last = room.outcome();
+      last = room.outcome(),
+      deserter = ranked && !match && !room.begun ? room.quitter : undefined;
     if (match) {
       this.writing.push(room.ids);
       this.emit({ op: 'result', at: clockMs(), match, ...(room.fought && { fought: true }) });
+    }
+    if (deserter) {
+      const g = this.guests.get(deserter);
+      if (g) g.standing = undefined;
+      const side = room.ids.indexOf(deserter);
+      this.emit({
+        ...{ op: 'desert', id: deserter, match: room.id, opponent: room.ids[1 - side] },
+        calling: room.pairing.sides[side].calling,
+      });
     }
     for (const [i, id] of room.ids.entries()) {
       const g = this.guests.get(id);
@@ -433,7 +477,7 @@ export class Arena implements Runtime {
       if (match || (shade && (last || room.quitter))) continue;
       // The other one was gone before it began. That costs nobody the time they have waited.
       if (waits && !room.begun && room.quitter !== id) {
-        this.queue.resume(id, waits[i]);
+        this.queue.resume(id, { ...waits[i], party: g.party });
         this.tell(id, say('tidings.otherLeft'));
         continue;
       }
@@ -449,14 +493,16 @@ export class Arena implements Runtime {
       const g = this.guests.get(id);
       if (!g?.owed) continue;
       g.owed = false;
+      if (g.last?.ranked) this.rank(g);
       this.home(g);
     }
     this.stirred = true;
   }
-  private card(g: Guest) {
+  private card(g: Guest): Rival {
     let card = this.cards.get(g.hero);
     if (!card) this.cards.set(g.hero, (card = rival(g.id, g.hero)));
-    return card;
+    const title = honour(g.standing);
+    return title ? { ...card, title } : card;
   }
   private best({ hero }: Guest) {
     let might = this.bests.get(hero);
@@ -472,6 +518,7 @@ export class Arena implements Runtime {
     return {
       since: wait.since,
       ...(wait.even && { even: true }),
+      ...(wait.ranked && { ranked: true }),
       might: this.best(g),
       reach: reach(wait, this.t),
       ...(other && {
@@ -499,7 +546,7 @@ export class Arena implements Runtime {
     const rooms = { on: this.taken, limit: this.boot.limit },
       search = this.search(g),
       others = this.queue.waits.size - (search ? 1 : 0),
-      about = { rooms, ...(search && { search }), ...(others && { others }) };
+      about = { rooms, ...(search && { search }), ...(others && { others }), ...(g.standing && { standing: g.standing }) };
     if (g.room) {
       const { pairing, rounds, sets, ids } = g.room;
       return { peers: [], ...about, match: { ...pairing, rounds, set: sets[ids.indexOf(g.id)] } };

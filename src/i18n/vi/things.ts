@@ -248,6 +248,7 @@ export default areaLike<typeof english>()({
   war: 'Giữ đèn',
   arena: 'Võ Đài',
   evenArena: 'Võ Đài · Cân bằng',
+  rankedArena: 'Võ Đài · Đấu hạng',
   won: 'Thắng',
   lost: 'Thua',
   drawn: 'Hòa',

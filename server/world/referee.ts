@@ -5,13 +5,18 @@ import type { Spar } from './spar';
 
 /** What somebody takes into a match, and on what kind of device. */
 export type Arms = { blade: Family; touch?: boolean };
-const order = /^vs:(open|war|sub|invite|accept):(slash|crush|pierce)(?::([a-f0-9-]{1,36}))?(?::(even))?(?::(touch|desk))?$/;
+const order = /^vs:(open|war|sub|invite|accept):(slash|crush|pierce)(?::([a-f0-9-]{1,36}))?(?::(even|ranked))?(?::(touch|desk))?$/;
 /** The words of a challenge are the same at the ring and in the arena. */
 export function parseOrder(arg: string) {
   const m = order.exec(arg);
   requireRule(m, 'refusals.chooseArms');
   const arms: Arms = { blade: m[2] as Family, touch: m[5] ? m[5] === 'touch' : undefined };
-  return { what: m[1] as 'open' | 'war' | 'sub' | 'invite' | 'accept', who: m[3], even: !!m[4], arms };
+  return {
+    what: m[1] as 'open' | 'war' | 'sub' | 'invite' | 'accept',
+    who: m[3],
+    ...{ even: m[4] === 'even', ranked: m[4] === 'ranked' },
+    arms,
+  };
 }
 
 const patience = 30 * HZ;

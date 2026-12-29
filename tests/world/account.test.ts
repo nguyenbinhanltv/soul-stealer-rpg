@@ -598,7 +598,7 @@ it.skipIf(!url)('fills the accounts of a database from before without touching a
     const rest = async () => {
       const all = await contents(pg);
       for (const t of own) delete all[t];
-      return { ...all, world_migration: all.world_migration.filter((r) => !/"version": [678]/.test(r)) };
+      return { ...all, world_migration: all.world_migration.filter((r) => !/"version": [6789]/.test(r)) };
     };
     // Once without the feature, once with it, and again and again: always the same.
     await reopen('all');

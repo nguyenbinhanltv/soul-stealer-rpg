@@ -215,4 +215,11 @@ export default area({
   matchGivenUp: '{contest} · {outcome} · Counts as lost',
   matchLeft: '{contest} · {outcome} · The opponent left',
   medal: '+1 medal',
+  // What a ranked match has changed, or why it has not
+  rated: 'Rating {from} → {to}',
+  unratedOften: 'Not ranked · These two have already played {most} ranked matches within 24 hours',
+  unratedSame: 'Not ranked · Both fighters are played by one person',
+  unratedUnlinked: 'Not ranked · One of the two has no account any more',
+  unratedClosed: 'Not ranked · No arena season is running',
+  arena: 'Arena · +{ash} ash',
 });

@@ -20,7 +20,7 @@ import { Spar } from './spar';
 
 /** One of the two. A player keeps the sets they came with, whatever changes out there. A shadow has only the one. */
 export type Contestant = { id: string; hero?: Hero; arms: Arms; auto: boolean; session: boolean; gear?: Fielded };
-type Terms = { even?: boolean; shade?: Level; waits?: [Wait, Wait]; areaPreview?: true };
+type Terms = { even?: boolean; ranked?: true; shade?: Level; waits?: [Wait, Wait]; areaPreview?: true };
 
 /** A match has its room from the count to the result. What both brought and how the rounds went belong to the room, and a
  * `Spar` is one round of it. */
@@ -56,7 +56,7 @@ export class Room {
     return this.sides[side].hero?.active ?? 0;
   }
   private enter(tick: number, begins?: number): [Spar, Pairing] {
-    const { even, shade, areaPreview } = this.terms,
+    const { even, ranked, shade, areaPreview } = this.terms,
       gear = this.sides.map((s, i) => s.gear ?? fielded(s.id, s.hero!, s.arms, even, this.worn[i])) as [Fielded, Fielded];
     // A shadow has no hero of its own. It goes by whatever its opponent knows.
     const falls = this.sides.every(({ hero }) => !hero || enabled(hero, 'falls'));
@@ -78,6 +78,7 @@ export class Room {
       {
         id: this.id,
         ...(even && { even }),
+        ...(ranked && { ranked }),
         ...(shade && { shade: true as const }),
         sides: [gear[0].corner, gear[1].corner],
       },
@@ -178,13 +179,14 @@ export class Room {
     const { rounds: done, bout } = this,
       last = bout.result;
     if (bout.aborted || !last) return;
-    const { even } = this.terms;
+    const { even, ranked } = this.terms;
     return {
       ...last,
       ...this.ending,
       arena: true,
       rounds: done,
       ...(even && { even }),
+      ...(ranked && { ranked }),
       might: this.might,
       duration: done.reduce((sum, r) => sum + r.duration, last.forfeited ? last.duration : 0),
     };

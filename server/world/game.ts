@@ -43,6 +43,8 @@ class Client {
   ws?: WebSocket;
   /** Whom this page was told last that it can ask for a match. */
   friends = '';
+  /** Whom the arena was told last that they are in a party with. */
+  band = '';
   goal = 'shrine';
   /** The party member this swordsman was last sent after. */
   ally = '';
@@ -127,7 +129,7 @@ class Client {
     this.epoch = randomUUID();
     this.seq = 0;
     this.skipping = false;
-    this.friends = '';
+    this.friends = this.band = '';
     const { hero, receipt, said } = this.account;
     this.send({ op: 'welcome', epoch: this.epoch, me: this.id, hero, receipt, ...(said && { said }), at: Date.now() });
     this.nonce = Date.now();
@@ -309,6 +311,14 @@ export class WorldGame {
     const me = { id, hero, party: this.parties.ids(id), here: true, arena: false, duel: false, engaged: false };
     return { might: strength(hero).total, friends: this.arena && admitted(hero) ? this.friends.view(me).friends : [] };
   }
+  /** Tells the arena whom somebody is in a party with, if that has changed. A party can still come about while both look for
+   * an opponent. */
+  private band(c: Client, party: string[]) {
+    const told = party.join();
+    if (told === c.band) return;
+    c.band = told;
+    this.arena?.send({ op: 'party', id: c.id, party });
+  }
   /** Tells everybody who of their friends they can ask, if that has changed. */
   private introduce() {
     if (!this.rooms) return;
@@ -420,11 +430,25 @@ export class WorldGame {
       }
       return;
     }
+    // Also of somebody who has gone altogether since then.
+    if (m.op === 'desert') {
+      const { id, match, opponent, calling } = m;
+      this.db
+        .desert(match, id, opponent, calling)
+        .then((standing) => port.send({ op: 'standing', id, standing }))
+        .catch(this.fail);
+      return;
+    }
     const c = this.players.get(m.id);
     if (!c || c.where !== area) return;
     if (m.op === 'notice') c.pass(m, m.refused);
     else if (m.op === 'arena') c.send({ op: 'arena', view: m.view });
     else if (m.op === 'home') this.move([c], this.exit(c), m.again);
+    else if (m.op === 'standing')
+      this.db
+        .standing(c.id)
+        .then((standing) => port.send({ op: 'standing', id: c.id, standing }))
+        .catch(this.fail);
     else if (m.op === 'shade')
       this.db
         .shade(c.id, c.account.hero)
@@ -607,6 +631,7 @@ export class WorldGame {
         client.send(msg);
         const call = heard(client, msg);
         if (call) this.port(client.where)?.send(call);
+        if (msg.op === 'team' && client.arena) this.band(client, msg.members.map((m) => m.id));
         if (client.ally && msg.op === 'team' && !msg.members.some((m) => m.id === client.ally)) {
           client.ally = '';
           this.port(client.where)?.send({ op: 'part', id });

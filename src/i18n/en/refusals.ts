@@ -311,6 +311,12 @@ export default area({
   matchNeeds: 'Link your account and finish any trade first.',
   stillRests: 'Wait until your protection from the last match ends.',
   setInBreak: 'You can only change sets between rounds.',
+  rankedOff: 'Ranked matches are not open.',
+  rankedNeeds: 'Ranked matches need {xp} cultivation.',
+  rankedReading: 'Your rating is being looked up. Try again in a few seconds.',
+  rankedClosed: 'No arena season is running, so there are no ranked matches.',
+  rankedRests: { one: 'You left a ranked match. You can search for one again in {n} minute.', other: 'You left a ranked match. You can search for one again in {n} minutes.' },
+  rankedSearch: 'Ranked opponents are only found by searching.',
   // Whose fault it is, where two are told the same
   who: '{who}',
   duelNeeds: 'Link your account and wait until your protection ends.',

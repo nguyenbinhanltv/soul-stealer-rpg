@@ -186,8 +186,9 @@ export class Versus {
       this.free(id, war),
       war ? 'refusals.gatherAtDock' : 'refusals.ringNeeds',
     );
-    const { what, who, even, arms } = parseOrder(arg),
+    const { what, who, even, ranked, arms } = parseOrder(arg),
       p = this.seats.get(id)!.p;
+    requireRule(!ranked, 'refusals.rankedSearch');
     if (waits) {
       const [match, side] = this.reserve(id) ?? [];
       requireRule(match && match.z.t < match.pause!.until, 'refusals.subTooLate');

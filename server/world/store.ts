@@ -7,6 +7,7 @@ import { Books, Reader, booksSchema, type Keep } from './books';
 import { askErase, clearJournals, erase, eraseSchema, forgetRest, keepHero, nextErasure } from './erase';
 import { hallSchema, transact, type HallRequest } from './hall';
 import { nearest, shadowOf } from './shadow';
+import { boardOf, judge, leave, rankSchema, standingOf, tidyRanks } from './ranked';
 import { leftToday } from './rewards';
 import {
   checkReceipt,
@@ -77,7 +78,8 @@ import {
 } from '../../src/world/build';
 import { origin, type Point } from '../../src/world/shore';
 import { FORMER, VERSION } from '../../src/world/protocol';
-import { detailOf, joined, readSaid, wordsOf, type Detail, type Saying, type Word } from '../../src/world/say';
+import type { BoardId } from '../../src/world/ranks';
+import { brings, detailOf, joined, readSaid, say, wordsOf, type Detail, type Saying, type Word } from '../../src/world/say';
 import type { Slot } from '../../src/slots';
 import type { GateState, Settlement, ZoneState } from '../../src/world/zone';
 
@@ -121,6 +123,10 @@ type Mutation = {
 /** `said` is missing for an order that an older release has carried out. */
 export type Receipt = { id: string; hero: Hero; message: string; said?: Saying[] };
 const over = 'gate.deviceOver';
+function prize(h: Hero, ash: number) {
+  h.ash += ash;
+  return brings(say('receipts.arena', { ash }), { ash });
+}
 /** An older release writes a receipt without data, and its sentence stands for it then. */
 const lastSaid = `(SELECT CASE WHEN r.message=c.receipt THEN r.detail->'said' END FROM world_receipt r
  WHERE r.character_id=c.id ORDER BY r.revision DESC LIMIT 1) AS said`;
@@ -137,9 +143,9 @@ export { digest } from './accounts';
 export const guestDays = 180;
 /** Every change to the tables adds to what is there: 1 the first tables, 2 the repeated try, 3 the first opening of a
  * feature to everybody, 4 the wait before a fighter is erased, 5 the daily look at the books, 6 accounts of their own, 7
- * what an account has of the Tower, 8 what a receipt says beside its sentence. A database shows the highest number it has
- * seen, also after a return to an earlier release. */
-export const schemaVersion = 8;
+ * what an account has of the Tower, 8 what a receipt says beside its sentence, 9 the places in the arena. A database shows
+ * the highest number it has seen, also after a return to an earlier release. */
+export const schemaVersion = 9;
 /** This one waits until accounts are open. Before it there has to be a backup outside the server, which only the owner can
  * set up (docs/mmorpg/operations.md), and a release must not take the step by itself. The later ones do not wait for it. */
 export const towerVersion = 7;
@@ -186,6 +192,9 @@ export class WorldStore {
   readonly accounts: boolean;
   /** `tower` as well: the Tower on the account, and what its runs are worth here. It needs `account`. */
   readonly tower: boolean;
+  /** `ranked` as well as the arena and `account`: matches for a place. It is a feature of the fighter like the others, so
+   * that it can be tried by some first, but it needs an account that nobody can lose. */
+  readonly ranks: boolean;
   /** Whether the tables for it are there: since accounts were open for the first time, whatever is switched off later. */
   private towers = false;
   private readonly preview: Set<string>;
@@ -214,7 +223,9 @@ export class WorldStore {
     const names = modes.split(',').map((s) => s.trim());
     this.accounts = names.includes('account');
     this.tower = this.accounts && names.includes('tower');
-    this.flags = requested(names.filter((s) => s !== 'account' && s !== 'tower').join(','));
+    const wanted = requested(names.filter((s) => s !== 'account' && s !== 'tower').join(','));
+    this.ranks = this.accounts && (['realm', 'arena', 'ranked'] as const).every((f) => wanted.includes(f));
+    this.flags = this.ranks ? wanted : wanted.filter((f) => f !== 'ranked');
     this.preview = new Set(
       preview
         .split(',')
@@ -243,6 +254,7 @@ export class WorldStore {
     await this.db.query(booksSchema);
     // Also with the feature off: whoever is erased has to be gone from here as well.
     await this.db.query(ownSchema);
+    await this.db.query(rankSchema);
     const {
       rows: [{ kept }],
     } = await this.db.query<{ kept: boolean }>("SELECT to_regclass('world_tower') IS NOT NULL AS kept");
@@ -347,6 +359,23 @@ export class WorldStore {
   /** Whether the arena is there for this one, or for somebody who has no fighter yet. */
   arena(id = '') {
     return ['realm', 'arena'].every((f) => this.flags.includes(f as Feature)) && (!this.preview.size || this.preview.has(id));
+  }
+  /** The same for the places in it. */
+  ranked(id = '') {
+    return this.ranks && this.arena(id);
+  }
+  standing(id: string) {
+    return this.run(() => standingOf(this.db, id));
+  }
+  /** Somebody has left a match for the place before it began. */
+  desert(match: string, id: string, opponent: string, calling: Calling) {
+    return this.run(async () => {
+      await leave(this.db, match, id, opponent, calling);
+      return standingOf(this.db, id);
+    });
+  }
+  ranking(board: BoardId, page: number | 'mine', me?: string) {
+    return this.run(() => boardOf(this.db, board, page, me));
   }
   /** The gear for somebody's shadow fight: that of the nearest in strength among some linked fighters who are picked by
    * chance. Beyond what every match shows of a fighter nothing leaves here, and the name only if its owner lends it. */
@@ -582,6 +611,7 @@ export class WorldStore {
       const next = (id = await this.run(async () => {
         await tidyAccounts(this.db);
         if (this.towers) await tidyTowers(this.db, this.signIn);
+        await tidyRanks(this.db);
         return nextErasure(this.db, this.signIn);
       }));
       if (next) console.log('World erasure', next, await this.run(() => erase(this.db, next, this.guilds(next))));
@@ -1035,15 +1065,21 @@ export class WorldStore {
     return this.run(async () => {
       for (const e of events)
         if (e.match && (await closeMatch(this.db, e.match))) {
-          const b = e.match;
-          for (const { id } of [...b.members, ...(b.subs ?? [])])
+          const b = e.match,
+            verdicts = this.ranks && b.ranked ? await judge(this.db, b) : undefined;
+          for (const { id } of [...b.members, ...(b.subs ?? [])]) {
+            const verdict = verdicts?.get(id),
+              ash = verdict?.ash;
             actions.push({
               id,
               source: 'battle/' + b.id,
               command: b.war ? 'war' : 'duel',
               version: null,
-              apply: (h) => battleReceipt(h, id, b, Date.now()),
+              apply: (h) => battleReceipt(h, id, b, Date.now(), verdict),
             });
+            // A line of its own, because the limit of the day goes by where the ash is from.
+            if (ash) actions.push({ id, source: 'arena/' + b.id, command: 'ranked', version: null, apply: (h) => prize(h, ash) });
+          }
         }
       return this.write(actions, positions, t, state, gate);
     });

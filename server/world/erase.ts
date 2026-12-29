@@ -7,6 +7,7 @@ import { digest, secret, settling, unsettled } from './accounts';
 import { keepTold, toldOf } from './guilds';
 import { dayOf as dayIn, type Guild } from '../../src/world/community';
 import type { HallData } from './hall';
+import { forgetRank } from './ranked';
 import { initial } from './store';
 
 /** What stands in a kept book in place of a name. */
@@ -231,6 +232,7 @@ export async function forgetRest(db: Client) {
   if (!left) return;
   await forgetName(db, await hall(db), goneBefore, left.owner);
   await emptyReceipts(db, left.owner);
+  await forgetRank(db, left.owner);
   await db.query("UPDATE world_character SET hero=jsonb_set(hero,'{name}',to_jsonb($2::text)) WHERE id=$1", [left.owner, gone]);
   await note(db, left.owner, 'forgotten');
 }
@@ -344,6 +346,7 @@ export async function erase(db: Client, id: string, guilds: boolean): Promise<'e
 
   // What was only theirs. The rest of the journal follows in `clearJournals`.
   await emptyReceipts(db, id);
+  await forgetRank(db, id);
   await db.query(
     'DELETE FROM world_account WHERE fighter=$1 OR (issuer,subject) IN (SELECT issuer,subject FROM world_identity WHERE owner=$1)',
     [id],
