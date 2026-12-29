@@ -1,10 +1,13 @@
 /** How to play, with keys, with thumbs or with a gamepad. */
+import type { ReactNode } from 'react';
 import type { PadBrand } from '../../engine/gamepad';
 import { keysOf, nameOfKey, type Action, type KeyChoice } from '../../engine/keys';
+import { flags } from '../../flags';
 import type { Say } from '../../i18n';
 import { useT } from '../../i18n/useT';
 import { useHud } from '../store';
 import { Key } from './Button';
+import { Icon, type IconName } from './icons';
 import { PadKey, type PadPart } from './PadKey';
 
 export interface Control {
@@ -17,6 +20,8 @@ export interface Control {
   keys?: readonly (readonly string[])[];
   /** The gesture or the button to press; left out where the screen already shows it. */
   touch?: string;
+  /** What is on that button, where it has no word. */
+  sign?: IconName;
   /** Alternatives on a gamepad; left out where it has none. */
   pad?: readonly PadPart[];
   /** It has to be held. */
@@ -25,25 +30,29 @@ export interface Control {
   extra?: boolean;
 }
 
-const towerControls = (t: Say): readonly Control[] => [
-  { action: t('controls.move'), does: ['up', 'left', 'down', 'right'], touch: t('controls.moveTouch'), pad: ['stick'] },
-  { action: t('controls.dash'), does: ['dash'], touch: t('controls.dashTouch'), pad: ['south'] },
-  { action: t('controls.ride'), does: ['dash'], touch: t('controls.rideTouch'), pad: ['south'], hold: true },
-  { action: t('controls.volley'), does: ['volley'], mouse: 'right', touch: t('controls.volleyTouch'), pad: ['r1', 'r2'] },
-  { action: t('controls.mark'), does: ['volley'], mouse: 'right', touch: t('controls.markTouch'), pad: ['r1', 'r2'], hold: true, extra: true },
-  { action: t('controls.wheel'), does: ['wheel'], touch: t('controls.wheelTouch'), pad: ['north'] },
-  { action: t('controls.myriad'), does: ['myriad'], touch: t('controls.myriadTouch'), pad: ['l2'] },
-  { action: t('controls.formation'), does: ['formation'], touch: t('controls.formationTouch'), pad: ['east'] },
-  { action: t('controls.target'), does: ['cycleTarget'], pad: ['l1'], extra: true },
-  { action: t('controls.auto'), does: ['toggleAuto'], touch: t('controls.autoTouch'), pad: ['r3'], extra: true },
-  { action: t('controls.parry'), does: ['slash'], mouse: 'left', touch: t('controls.parryTouch'), pad: ['west'], extra: true },
-  { action: t('controls.slash'), does: ['slash'], mouse: 'left', touch: t('controls.slashTouch'), pad: ['west'], extra: true },
-  { action: t('controls.season'), keys: [['1', '2', '3', '4']], extra: true },
-  { action: t('controls.sound'), keys: [['M']], extra: true },
-  { action: t('controls.performance'), keys: [['F3'], ['`']], extra: true },
-  { action: t('controls.paint'), keys: [['V']], extra: true },
-  { action: t('controls.pause'), keys: [['Esc'], ['P']], pad: ['start'] },
-];
+function towerControls(t: Say): readonly Control[] {
+  // The button for it is a sign in the new layout, and a short word in the old one.
+  const auto = t(flags.hub ? 'controls.auto' : 'controls.autoTouch');
+  return [
+    { action: t('controls.move'), does: ['up', 'left', 'down', 'right'], touch: t('controls.moveTouch'), pad: ['stick'] },
+    { action: t('controls.dash'), does: ['dash'], touch: t('controls.dashTouch'), pad: ['south'] },
+    { action: t('controls.ride'), does: ['dash'], touch: t('controls.rideTouch'), pad: ['south'], hold: true },
+    { action: t('controls.volley'), does: ['volley'], mouse: 'right', touch: t('controls.volleyTouch'), pad: ['r1', 'r2'] },
+    { action: t('controls.mark'), does: ['volley'], mouse: 'right', touch: t('controls.markTouch'), pad: ['r1', 'r2'], hold: true, extra: true },
+    { action: t('controls.wheel'), does: ['wheel'], touch: t('controls.wheelTouch'), pad: ['north'] },
+    { action: t('controls.myriad'), does: ['myriad'], touch: t('controls.myriadTouch'), pad: ['l2'] },
+    { action: t('controls.formation'), does: ['formation'], touch: t('controls.formationTouch'), pad: ['east'] },
+    { action: t('controls.target'), does: ['cycleTarget'], pad: ['l1'], extra: true },
+    { action: t('controls.auto'), does: ['toggleAuto'], touch: auto, sign: flags.hub ? 'slash' : undefined, pad: ['r3'], extra: true },
+    { action: t('controls.parry'), does: ['slash'], mouse: 'left', touch: t('controls.parryTouch'), pad: ['west'], extra: true },
+    { action: t('controls.slash'), does: ['slash'], mouse: 'left', touch: t('controls.slashTouch', { auto }), pad: ['west'], extra: true },
+    { action: t('controls.season'), keys: [['1', '2', '3', '4']], extra: true },
+    { action: t('controls.sound'), keys: [['M']], extra: true },
+    { action: t('controls.performance'), keys: [['F3'], ['`']], extra: true },
+    { action: t('controls.paint'), keys: [['V']], extra: true },
+    { action: t('controls.pause'), keys: [['Esc'], ['P']], pad: ['start'] },
+  ];
+}
 
 const ARROWS = 'ArrowUp,ArrowLeft,ArrowDown,ArrowRight';
 
@@ -78,6 +87,13 @@ function PadKeys({ brand, parts, hold, t }: { brand: PadBrand; parts: readonly P
   ));
 }
 
+const Gesture = ({ sign, children }: { sign?: IconName; children: ReactNode }) => (
+  <>
+    {sign && <Icon name={sign} />}
+    {children}
+  </>
+);
+
 interface ControlListProps {
   controls?: readonly Control[];
   touch: boolean;
@@ -94,12 +110,12 @@ export function ControlList({ touch, controls, compact = false }: ControlListPro
   return (
     <dl className={compact ? 'controls controls--compact' : 'controls'} aria-label={t('controls.list')}>
       {listed.map((control) => {
-        const { action, touch: gesture, pad = [], hold = false } = control;
+        const { action, touch: gesture, sign, pad = [], hold = false } = control;
         const sets = setsOf(control, choice, t);
         return (
           <div key={action} className="controls__row">
             <dt>{action}</dt>
-            <dd>{brand ? <PadKeys brand={brand} parts={compact ? pad.slice(0, 1) : pad} hold={hold} t={t} /> : touch ? gesture : <Keys sets={compact ? sets.slice(0, 1) : sets} t={t} />}</dd>
+            <dd>{brand ? <PadKeys brand={brand} parts={compact ? pad.slice(0, 1) : pad} hold={hold} t={t} /> : touch ? <Gesture sign={sign}>{gesture}</Gesture> : <Keys sets={compact ? sets.slice(0, 1) : sets} t={t} />}</dd>
           </div>
         );
       })}

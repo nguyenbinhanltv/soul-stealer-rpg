@@ -1,7 +1,8 @@
 import { fork } from 'node:child_process';
 import { RuleError } from '../../src/world/build';
 import { HZ } from '../../src/world/protocol';
-import { Region, type Question, type Instruction, type Boot, type RegionEvent } from './region';
+import { Arena, type ArenaBoot } from './arena';
+import { Region, type Question, type Instruction, type Boot, type RegionEvent, type Runtime } from './region';
 import type { Positions } from './store';
 import { Timing } from './timing';
 
@@ -9,6 +10,7 @@ type Stats = {
   pid: number;
   tick: number;
   population: number;
+  hunts?: number;
   tickP95: number;
   tickP99: number;
   cpu: number;
@@ -27,10 +29,15 @@ export type RegionPort = {
   dispose(): void;
   stats?: Stats;
 };
-export type OpenRegion = (boot: Boot, emit: (m: RegionEvent) => void, lost: () => void) => Promise<RegionPort>;
+type Opener<B> = (boot: B, emit: (m: RegionEvent) => void, lost: () => void) => Promise<RegionPort>;
+export type OpenRegion = Opener<Boot>;
+export type OpenArena = Opener<ArenaBoot>;
+type AnyBoot = Boot | ArenaBoot;
+const begin = (boot: AnyBoot, emit: (m: RegionEvent) => void): Runtime =>
+  boot.area === 'arena' ? new Arena(boot, emit) : new Region(boot, emit);
 export const unavailable = () => new RuleError('Vùng đang khôi phục, xin chờ');
 
-type Inbound = { op: 'boot'; boot: Boot } | { op: 'ask'; q: Question; id: number } | Instruction;
+type Inbound = { op: 'boot'; boot: AnyBoot } | { op: 'ask'; q: Question; id: number } | Instruction;
 type Outbound =
   | { op: 'ready' }
   | { op: 'answer'; id: number; error?: string; positions: Positions }
@@ -38,12 +45,12 @@ type Outbound =
   | RegionEvent;
 
 /** Use the same simulation in deterministic tests, with no wall clock or network. */
-export const localRegion: OpenRegion = async (boot, emit) => {
-  const region = new Region(boot, emit);
-  return { send: (m) => region.handle(m), ask: async (q) => region.ask(q), dispose: () => {} };
+export const localRegion: Opener<AnyBoot> = async (boot, emit) => {
+  const place = begin(boot, emit);
+  return { send: (m) => place.handle(m), ask: async (q) => place.ask(q), dispose: () => {} };
 };
 
-export const forkRegion: OpenRegion = (boot, emit, lost) =>
+export const forkRegion: Opener<AnyBoot> = (boot, emit, lost) =>
   new Promise((resolve, reject) => {
     const child = fork(process.argv[1], ['--region', boot.area], {
       env: { NODE_ENV: 'production' },
@@ -134,7 +141,7 @@ export const forkRegion: OpenRegion = (boot, emit, lost) =>
   });
 
 export function runRegion() {
-  let region: Region | undefined;
+  let region: Runtime | undefined;
   function send(msg: Outbound) {
     if (!process.connected) process.exit(0);
     process.send!(msg, (err: Error | null) => {
@@ -147,7 +154,7 @@ export function runRegion() {
   process.on('message', (m: Inbound) => {
     if (m.op === 'boot') {
       if (region || m.boot.area !== process.argv[3]) throw Error('Invalid region');
-      region = new Region(m.boot, send);
+      region = begin(m.boot, send);
       start(region);
       send({ op: 'ready' });
       return;
@@ -162,7 +169,7 @@ export function runRegion() {
       }
     } else region.handle(m);
   });
-  function start(runtime: Region) {
+  function start(runtime: Runtime) {
     const samples: number[] = [];
     const ticks = new Timing(),
       period = 1000 / HZ;
@@ -198,8 +205,9 @@ export function runRegion() {
       previous = process.cpuUsage();
       const stats: Stats = {
         pid: process.pid,
-        tick: runtime.zone.t,
-        population: runtime.zone.people.size,
+        tick: runtime.clock,
+        population: runtime.population,
+        hunts: runtime.hunts,
         tickP95: percentile(samples, 0.95),
         tickP99: percentile(samples, 0.99),
         duration: ticks.snapshot(),

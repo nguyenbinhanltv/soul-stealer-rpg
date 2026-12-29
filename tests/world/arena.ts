@@ -5,7 +5,7 @@ import { moves, type Calling } from '../../src/world/callings';
 import { freshHero, recipes, type Family, type Hero } from '../../src/world/build';
 import type { Fighter } from '../../src/world/hits';
 import { HZ, key, type Kind } from '../../src/world/protocol';
-import { camps, distance, offset, pt, type Point } from '../../src/world/shore';
+import { camps, distance, nearer, offset, pt, type Point } from '../../src/world/shore';
 import { Zone, type Mob } from '../../src/world/zone';
 import { Encounter } from '../../server/world/encounter';
 
@@ -45,7 +45,8 @@ export function field(h: Hero, ...at: [Kind, number, number][]) {
 function fight(z: Zone, p: Fighter, foe: Point | undefined, near = moves[p.calling].hold) {
   const d = foe ? distance(p, foe) : 0,
     walk = foe && d > near ? 1 / d : 0;
-  const due = [...z.mobs.values()].some((m) => z.visible(m) && m.warn > z.t && m.warn - z.t <= 6 && distance(m, p) < 13);
+  let due = false;
+  for (const m of z.mobs.values()) due ||= m.warn > z.t && m.warn - z.t <= 6 && z.visible(m) && nearer(m, p, 13);
   p.input = {
     x: walk * ((foe?.x ?? 0) - p.x),
     z: walk * ((foe?.z ?? 0) - p.z),
@@ -58,15 +59,16 @@ export function clear(calling: Calling, pair: [Family, Family], camp: number, fr
   const z = new Zone('shore', 'clear', preview),
     p = z.join('me', fighter(calling, pair, grown), offset(camps[camp], from, 10));
   for (let i = 0; i < 90 * HZ; i++) {
-    const foes = [...z.mobs.values()].filter((m) => m.kind !== 'dummy' && z.visible(m) && distance(m.home, camps[camp]) < 8);
+    let foe: Mob | undefined;
+    for (const m of z.mobs.values())
+      if (m.kind !== 'dummy' && nearer(m.home, camps[camp], 8) && z.visible(m) && (!foe || distance(m, p) < distance(foe, p))) foe = m;
     if (preview && p.dead) return 90;
-    if (i > HZ && !foes.length) {
+    if (i > HZ && !foe) {
       // A hidden pair still counts until we enter its clearing and fight it.
       if (!z.grounds || ![...z.mobs.values()].some(m => m.hp && z.grounds?.nests.get(m.id) === camp))
         return i / HZ;
     }
-    foes.sort((a, b) => distance(a, p) - distance(b, p));
-    fight(z, p, foes[0] ?? camps[camp]);
+    fight(z, p, foe ?? camps[camp]);
     z.step();
   }
   return 90;
@@ -110,10 +112,14 @@ export const pairs: [Family, Family][] = [
 ];
 export const mean = (a: number[]) => a.reduce((s, x) => s + x, 0) / a.length;
 
-/** How long somebody of this calling takes for camps and guardians, against a swordsman in the same gear. */
-export function against(calling: Calling, grown: boolean) {
+/** How long somebody of this calling takes for a camp, against a swordsman in the same gear. */
+export function camping(calling: Calling, grown: boolean) {
   const field = (c: Calling) =>
     mean(pairs.flatMap((pair) => [0, 1, 2, 3, 4, 5, 6, 7].flatMap((camp) => [0, 1, 2, 3, 4, 5].map((from) => clear(c, pair, camp, from, grown)))));
+  return field(calling) / field('sword');
+}
+/** And for each of the guardians. */
+export function guarding(calling: Calling, grown: boolean) {
   const boss = (c: Calling) =>
     [0, 1, 2, 3, 4].map((stage) =>
       mean(
@@ -125,5 +131,5 @@ export function against(calling: Calling, grown: boolean) {
       ),
     );
   const [mine, theirs] = [boss(calling), boss('sword')];
-  return { camp: field(calling) / field('sword'), ratios: mine.map((x, i) => x / theirs[i]), mine, theirs };
+  return { ratios: mine.map((x, i) => x / theirs[i]), mine, theirs };
 }

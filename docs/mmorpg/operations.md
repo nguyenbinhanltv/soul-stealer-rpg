@@ -87,6 +87,11 @@ Bài kiểm tra trình duyệt cần Chromium cho Playwright. Lệnh `pnpm verif
 | `node scripts/verify/world-storage.mjs` | Ghi 30 giao dịch mỗi giây trong 5 phút và phục hồi sang PostgreSQL thứ hai. Đặt `HK_OLD_WORLD` bằng đường dẫn bản dịch vụ trước để thử hạ phiên bản trên bản sao. |
 | `pnpm verify:world:response` | Tự dựng gói có đồng hồ đo riêng. Mặc định 200 đòn cho từng cặp RTT và độ dao động, tổng cộng 1.600 đòn. Thêm `--log=response-clock` để đặt tên bộ kết quả. |
 | `pnpm verify:world:balance` | Mô phỏng 60 chuyến, mỗi chuyến 20 phút, cho 1, 2 và 4 kiếm sĩ ở từng tuyến. Thêm `--sizes=1,2,4,8` để thử tám người cùng bãi. Báo cáo so thu nhập của các cặp xuất phát cùng cấp. Phần `projection` ước tính riêng tác động của tốc độ, mức đông và lượt cổng trượt lên tiền thưởng. |
+| `node scripts/verify/world-arena.mjs` | Hai trình duyệt thật đấu với nhau trong Võ Đài, mỗi bên trễ 150 ms cả đi lẫn về: vào từ màn vào game và từ Thế Giới Mở, mời, xem Lực chiến, đấu, mất mạng 4 giây rồi nối lại, kết quả, trở về chỗ cũ. Cần hai bản dựng ở hàng dưới. |
+| `node scripts/verify/world-duels.mjs` | Máy đấu giả lập đo ba lớp trong Võ Đài: tỉ lệ thắng khi ngang sức ở ba mức tay nghề, độ dài trận, và bên yếu hơn thắng bao nhiêu khi kém 5, 10 và 20% Lực chiến. Chia việc cho nhiều tiến trình, khoảng một phút, lâu hơn khi máy bận. In ra các ô ngang sức ngoài 45–55%, và báo lỗi vì chúng nếu có `--strict`. |
+| `node scripts/verify/world-hunts.mjs` | Máy đấu giả lập đi trọn ải săn ở ba cấp, ba lớp, tổ 1, 2 và 4. Báo lỗi khi một cấp cho tu vi mỗi giờ hơn cấp dưới quá 15%, khi vượt mức của phụ bản, khi quay đầu sớm lại lợi hơn, hoặc khi một mình không đi hết được. `--worn=ember,twin` mặc cặp áo và ngọc mạnh nhất, nên chạy cả hai lần. Khoảng một phút, lâu hơn khi máy bận. |
+| `node scripts/verify/world-hunt-load.mjs` | Đo một tiến trình vùng chở được bao nhiêu ải săn cùng lúc. Cần `pnpm build:world`. |
+| `node scripts/verify/world-hunt-rooms.mjs` | Hai trình duyệt, một máy tính và một điện thoại, đi ải săn: trang và cấp còn đóng, tìm người, xác nhận, năm chặng, thủ lĩnh, về bến. Rồi một chuyến nữa mất mạng ba giây, quay lại và rời ải. `--part=solo --grade=2 --small` chụp trọn một chuyến ải Cực trên điện thoại. Cần cả hai bản dựng của thế giới mở. |
 | `pnpm build:world && pnpm build:world:web` | Dựng hai bản dùng cho các lệnh đo trong trình duyệt bên dưới. |
 
 ```sh
@@ -109,7 +114,7 @@ HK_INVITED=1 HK_BROWSER=webkit node scripts/verify/world-layout.mjs
 
 Bộ thử trình duyệt chạy máy chủ cục bộ nhận biến này. Ví dụ `WORLD_AREA_PREVIEW=shore pnpm verify:world:profile --participants=4 --seconds=30 --log=areas-shore` ghi `areaPreview` đọc từ khung thật. Ở Quỷ Môn, với n người, p95 lệnh vẽ mỗi khung phải ≤ `110 + 4n` ở `medium` và ≤ `70 + ceil(2,5n)` ở `low`. Lượt ngắn cũng trả mã lỗi nếu vượt `drawBudget`. Từ 300 giây còn kiểm p95 thời gian khung 20/33,3 ms. [Căn cứ và giới hạn phép đo](tarae-plan.md#trước-và-sau).
 
-Các lần đo trình duyệt lưu ở `artifacts/world-play/`. Dùng tên báo cáo riêng cho mỗi lần thử. Tránh chạy thêm bài nặng khi đo thời gian. Trình duyệt mô phỏng cảm ứng trên máy tính chỉ kiểm tra bố cục và điều khiển. Vẫn cần đo trên điện thoại thật. Nếu Playwright chưa có WebKit, chạy `pnpm exec playwright install webkit` hoặc đặt `HK_WEBKIT` bằng đường dẫn đến tệp thực thi WebKit của Playwright đã cài.
+Các lần đo trình duyệt lưu ở `artifacts/world-play/`. Dùng tên báo cáo riêng cho mỗi lần thử. Tránh chạy thêm bài nặng khi đo thời gian. Trình duyệt mô phỏng cảm ứng trên máy tính chỉ kiểm tra bố cục và điều khiển. Vẫn cần đo trên điện thoại thật. Nếu Playwright chưa có WebKit, chạy `pnpm exec playwright install webkit` hoặc đặt `HK_WEBKIT` bằng đường dẫn đến tệp thực thi WebKit của Playwright đã cài. Đặt `HK_PORT` để trang dùng cổng đó và máy chủ thử dùng cổng kế tiếp, khi cổng mặc định đã có người dùng.
 
 **Đo độ trễ đỡ đòn.** Chạy trình duyệt và hai tiến trình vùng trên cùng máy. Công cụ dùng kênh điều khiển trình duyệt để ghép `performance.now()` với đồng hồ đơn điệu của máy chủ. Trước lúc thử và sau mỗi 20 đòn, lấy mẫu có thời gian khứ hồi thấp nhất trong chín mẫu. Lượt đo trượt nếu biên sai số ước tính `clockError` hoặc độ trôi lớn nhất `clockDrift` vượt 1 ms, hoặc có phản hồi trước khi va chạm. Độ trễ mô phỏng chỉ áp dụng cho WebSocket của trò chơi. Các mốc bổ sung chỉ có trong bản dựng đo.
 
@@ -172,12 +177,38 @@ Bản web mặc định và `pnpm dev` giữ chế độ sân hồ. Cờ `VITE_W
 | `WORLD_ORIGIN` | Origin công khai chính xác, gồm giao thức và cổng nếu khác mặc định. |
 | `WORLD_INVITE` | Mã mời khi tạo nhân vật. Bắt buộc khi origin không phải localhost hoặc 127.0.0.1. Đổi mã để ngừng nhận đăng ký bằng mã cũ. |
 | `WORLD_LIMIT` | Số chỗ mỗi vùng. Máy cục bộ mặc định 20. Manifest thử để 4. |
+| `WORLD_ARENA_LIMIT` | Số trận cùng lúc trong Võ Đài, mặc định 8. Chỉ có tác dụng khi `WORLD_FEATURES` có `arena`. Võ Đài nhận tối đa bốn người cho mỗi trận. |
+| `WORLD_HUNT_LIMIT` | Số ải săn cùng lúc trong tiến trình Bến Đèn, mặc định 12. Chỉ có tác dụng khi `WORLD_FEATURES` có `hunts`. Không tính phụ bản và Võ Đài. |
 | `WORLD_HOST`, `WORLD_PORT` | Địa chỉ lắng nghe. Container dùng 0.0.0.0 và 8092. |
 | `WORLD_ADDRESS_HEADER` | Tên header chứa địa chỉ thật của khách, do lớp ngoài cùng ghi đè. Bản K3s dùng `CF-Connecting-IP`. Bỏ trống thì lấy địa chỉ của kết nối. |
 
 Mỗi địa chỉ có 100 yêu cầu thay đổi và 600 lượt đọc hoặc mở kết nối trong một phút. Cả dịch vụ nhận tối đa 100 lần nhập sai mã mời, mã liên kết hoặc mã khôi phục mỗi phút, và 16 lượt đọc chờ kho cùng lúc. Địa chỉ IPv6 gộp theo /64. Chỉ đặt header mà khách không tự gửi được qua lớp ngoài. `X-Forwarded-For` và `X-Real-IP` không đạt điều này trên ingress hiện tại. Ai gọi thẳng vào ingress, không qua Cloudflare, vẫn tự ghi được `CF-Connecting-IP`.
 
 Ba biến đầu lấy từ Secret `hon-kiem-world` trong namespace thử. Không ghi giá trị thật vào Git. Giữ một replica với chiến lược Recreate. Một tiến trình điều phối giữ khóa PostgreSQL và kết nối trình duyệt. Bến Đèn và Băng Hồ chạy trong hai tiến trình con riêng, mỗi tiến trình mô phỏng 60 Hz. Khi tiến trình vùng dừng, dịch vụ nạp lại điểm lưu của vùng đó. Chuyển vùng giữ chỗ trước, tạo vé 15 giây rồi đổi chủ theo phiên bản cho cả nhóm trong một giao dịch. Khi mất phản hồi, dịch vụ đọc lại trạng thái vé trước khi gắn lại nhân vật. Mô hình này chưa hỗ trợ mở rộng ngang.
+
+### Võ Đài
+
+Cờ `arena` trong `WORLD_FEATURES` mở Võ Đài. Cờ đang tắt trên bản công khai. Cờ cần có `realm`, và người vào phải liên kết tài khoản. Có thêm `pvp` thì bãi tranh đèn ở Băng Hồ thành một lối vào nữa.
+
+- **Tiến trình riêng.** Võ Đài chạy trong tiến trình con thứ ba, cạnh Bến Đèn và Băng Hồ. Tắt cờ thì không có tiến trình này. Võ Đài dừng không làm hai vùng dừng, và `/readyz` không chờ nó. Nếu 5 giây sau nó vẫn chưa khởi động lại được thì cả dịch vụ thoát để chạy lại từ đầu, giống như với một vùng.
+- **Chỗ.** Vào Võ Đài thì trả chỗ ở vùng. Khi ra mà vùng đã đầy, người chơi ở lại Võ Đài và được báo. Chỗ đứng cũ được ghi vào database ngay lúc vào.
+- **Về bãi ở Băng Hồ.** Ai vào qua bãi thì tự được đưa về khi trận xong. Nếu lúc đó chưa về được, vì vùng đầy, đang lưu hoặc đang khôi phục, máy chủ báo một lần rồi thử lại mỗi giây. Ai đã tìm trận khác trong Võ Đài thì ở lại.
+- **Mang theo gì.** HP, chỗ đứng, hồi chiêu, hồn đang mang, phước và giờ của thú giữ nguyên khi trở về. Hồi chiêu và phước vẫn chạy theo đồng hồ trong lúc đấu. Tự săn, dẫn đường, Trấn Lộ và lượt thử ở trại thì dừng. Mất kết nối quá 30 giây thì mất hồn và phước, như khi rời thế giới. Bảng trong `tests/world/arenaRooms.test.ts` thử từng mục.
+- **Vào ra.** Đang giao tranh, bị quái đuổi, đã gục, đang trao đổi, trong hàng chờ phụ bản hoặc tập với bộ mượn thì không vào được. Mỗi người vào tối đa 6 lần một phút.
+- **Sau trận.** Quái không đánh trúng trong 10 giây sau khi trở về, chỉ một lần cho mỗi trận đã đấu thật, và hết ngay khi người đó ra đòn, ra chiêu hoặc làm một việc trong vùng.
+- **Khi dừng.** Máy chủ hoặc Võ Đài dừng giữa trận thì trận bị hủy, không ai thắng thua. Kết quả đã gửi đi trước đó vẫn được ghi, đúng một lần.
+- **Theo dõi.** `/metrics` có thêm `arena` (số người, thời gian tick, `limit`, `limited`) và `restarts.arena`.
+- **Rút lại.** Bỏ `arena` khỏi `WORLD_FEATURES` rồi khởi động lại. Bãi ở Băng Hồ trở về luật cũ với 300 HP. Kết quả đã ghi vẫn xem được. Không có thay đổi cấu trúc dữ liệu.
+
+### Ải săn
+
+Cờ `hunts` trong `WORLD_FEATURES` mở ải săn ba cấp, cần có `realm`. Cờ đang tắt trên bản công khai. Luật và số đo nằm ở [Nhịp cày](expansion-balance.md).
+
+- **Chỗ.** Ải săn chạy trong tiến trình Bến Đèn, kể cả ải trên Băng Hồ. Người trong ải vẫn giữ một chỗ của vùng. Đã đủ `WORLD_HUNT_LIMIT` hoặc vùng đang quá tải (`limited`) thì không mở thêm ải, người chơi được báo thử lại sau. Nếu chỗ cuối mất trong lúc một nhóm đang xác nhận thì cả nhóm được báo và có thêm 30 giây để bấm lại. Ải đang đi không bị ngắt. Phụ bản không bị tính vào.
+- **Sức chở.** Đo ngày 29/12/2026 trên i5-12400F, tổ bốn người ở cấp Cực đánh liên tục, thêm bốn người ngoài bãi. p95 của một tick: 2,9 ms với 12 ải, 5,3 ms với 24, 8,2 ms với 40, 11 ms với 56. Ngưỡng của vùng là 12 ms. Mặc định lấy khoảng một phần năm vì máy chủ thật chậm hơn và chưa đo trên đó.
+- **Khi dừng.** Máy chủ dừng giữa ải thì ải kết thúc, mọi người về Bến Đèn. Chặng đã xong đã được ghi, chặng dở không trả. Số của ải cũng đã ghi, nên ải sau vẫn khác.
+- **Theo dõi.** `/metrics` có thêm `hunts` (`on`, `limit`).
+- **Rút lại.** Bỏ `hunts` khỏi `WORLD_FEATURES` rồi khởi động lại. Tu vi, tro, nguyên liệu và sổ ải săn được giữ, mở lại thì đi tiếp. Không có thay đổi cấu trúc dữ liệu.
 
 ## Đo sức chứa
 

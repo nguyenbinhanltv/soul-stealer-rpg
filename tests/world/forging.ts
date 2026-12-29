@@ -1,11 +1,10 @@
-import { expect, it } from 'vitest';
 import { freshHero, recipes, type Hero } from '../../src/world/build';
 import { features, unlock } from '../../src/world/journey';
 import { lineOf, slotOf } from '../../src/world/workshop';
 import { HZ, key } from '../../src/world/protocol';
 import { camps, distance, offset, places } from '../../src/world/shore';
 import { threatened } from '../../src/world/telegraph';
-import { Zone } from '../../src/world/zone';
+import { Zone, type Mob } from '../../src/world/zone';
 
 type Gear = { level: number; line?: boolean };
 type Root = 'focus' | 'pursuit';
@@ -31,18 +30,26 @@ function clear(h: Hero, seed: number, lay: (z: Zone) => void, at: { x: number; z
   lay(z);
   const start = z.t;
   for (; z.t - start < 240 * HZ; ) {
-    const left = [...z.mobs.values()].filter((m) => m.hp > 0);
-    if (!left.length) return (z.t - start) / HZ;
+    // The nearest of them, and the nearest whose blow would reach him.
+    let prey: Mob | undefined,
+      blow: Mob | undefined,
+      d = Infinity,
+      near = Infinity;
+    for (const m of z.mobs.values()) {
+      if (m.hp <= 0) continue;
+      const far = distance(m, p);
+      if (far < d) [prey, d] = [m, far];
+      if (m.warn > z.t && far < near && threatened(m, p, m.target === p.id)) [blow, near] = [m, far];
+    }
+    if (!prey) return (z.t - start) / HZ;
     // Health is not what is compared, so nobody falls.
     p.hp = p.max;
-    const prey = left.sort((a, b) => distance(a, p) - distance(b, p))[0],
-      d = distance(p, prey),
-      blow = left.find((m) => m.warn > z.t && threatened(m, p, m.target === p.id)),
-      lead = blow ? blow.warn - z.t - 1 : -1;
+    const lead = blow ? blow.warn - z.t - 1 : -1;
     const read = blow && (blow.warn + seed) % 5 > 0;
     const far = d > 1.8 && !(lead >= 0 && lead < 12);
     p.input = {
-      ...{ x: far ? (prey.x - p.x) / d : 0, z: far ? (prey.z - p.z) / d : 0 },
+      x: far ? (prey.x - p.x) / d : 0,
+      z: far ? (prey.z - p.z) / d : 0,
       keys: read && lead === 4 ? key.slash : z.t >= p.cast ? key.cast : 0,
     };
     p.lastInput = p.lastActive = z.t;
@@ -61,28 +68,10 @@ const boss = (z: Zone) => void z.summon('u');
 const seeds = Array.from({ length: 21 }, (_, i) => i);
 const packs = (h: () => Hero) => middle(seeds.map((s) => clear(h(), s, pack, offset(camps[0], s * 0.3, 5.5))));
 const duel = (h: () => Hero) => middle(seeds.map((s) => clear(h(), s, boss, offset(places.boss, s * 0.3, 5.5))));
-
-const enough = { timeout: 30000 };
-it('shortens three packs by at most 12% and Thạch Vệ by at most 10% from +0 to +9, engraved or not', enough, () => {
-  for (const [root, sweep] of [
-    ['focus', false],
-    ['focus', true],
-    ['pursuit', false],
-    ['pursuit', true],
-  ] as const)
-    for (const weapon of ['sun', 'mist'] as const) {
-      const at = (gear: Gear) => () => hero(root, sweep, weapon, gear);
-      const [old, best, carved] = [{ level: 0 }, { level: 9 }, { level: 9, line: true }].map((g) => ({
-        packs: packs(at(g)),
-        boss: duel(at(g)),
-      }));
-      const name = root + ' ' + weapon + (sweep ? ' with the sweep' : '');
-      for (const gear of [best, carved]) {
-        expect(1 - gear.packs / old.packs, name + ', packs').toBeLessThanOrEqual(0.12);
-        expect(1 - gear.boss / old.boss, name + ', boss').toBeLessThanOrEqual(0.1);
-      }
-      // The scene does feel the level. Against one enemy the wider blade has nothing to win back what it gives up.
-      expect(best.boss, name).toBeLessThan(old.boss);
-      expect(carved.boss, name).toBeGreaterThanOrEqual(best.boss);
-    }
-});
+/** The seconds for three packs and for Thạch Vệ, each the middle one of twenty-one starts: with plain gear, at +9, and at +9
+ * engraved. */
+export const paces = (root: Root, sweep: boolean, weapon: 'sun' | 'mist') =>
+  [{ level: 0 }, { level: 9 }, { level: 9, line: true }].map((gear) => {
+    const h = () => hero(root, sweep, weapon, gear);
+    return { packs: packs(h), boss: duel(h) };
+  });

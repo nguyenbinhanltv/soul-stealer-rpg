@@ -16,6 +16,7 @@ import type { Road } from './road';
 import { changeCalling, wear } from './callings';
 import { requireRule } from './rules';
 import { meritCommand, newMerits, type Merits } from './merits';
+import { newHunts, type HuntBook } from './hunts';
 import { openRelics, relicCommand, type RelicBook } from './relics';
 import { distance, places, type Point } from './shore';
 import type { Area } from './build';
@@ -41,7 +42,9 @@ export const features = [
   'formations',
   'classes',
   'stature',
+  'arena',
   'relics',
+  'hunts',
   'falls',
 ] as const;
 export type Feature = (typeof features)[number];
@@ -79,6 +82,7 @@ export type Journey = {
   merits?: Merits;
   road?: Road;
   relics?: RelicBook;
+  hunts?: HuntBook;
 };
 export function unlock(h: Hero, flags: Feature[], inherited: number) {
   if (!flags.length && !h.journey) return;
@@ -94,15 +98,17 @@ export function unlock(h: Hero, flags: Feature[], inherited: number) {
   if (j.active) j.merits ??= newMerits();
   syncBench(h);
   if (enabled(h, 'story')) j.heritage ??= newHeritage();
-  if (['guild', 'market', 'pvp', 'teaching'].some((f) => flags.includes(f as Feature))) h.journey!.friends ??= newFriends();
+  if (['guild', 'market', 'pvp', 'arena', 'teaching'].some((f) => flags.includes(f as Feature)))
+    h.journey!.friends ??= newFriends();
   if (enabled(h, 'teaching')) h.journey!.school ??= newSchool();
-  if (enabled(h, 'pvp')) h.journey!.record ??= newRecord();
+  if (enabled(h, 'pvp') || enabled(h, 'arena')) h.journey!.record ??= newRecord();
   if (enabled(h, 'market')) h.journey!.wallet ??= purse();
   if (enabled(h, 'runs')) h.journey!.runs ??= newRuns();
   if (enabled(h, 'auto')) h.journey!.hunt ??= newLog();
   if (enabled(h, 'pets')) h.journey!.stable ??= newStable();
   if (enabled(h, 'arts')) h.journey!.arts ??= newArts();
   if (enabled(h, 'relics')) openRelics(h);
+  if (enabled(h, 'hunts')) h.journey!.hunts ??= newHunts();
 }
 /** The owning region supplies terrain and the trial switch at command time. */
 export type Site = Point & { area: Area; winter?: boolean; iceOpen?: boolean; areaPreview?: true };

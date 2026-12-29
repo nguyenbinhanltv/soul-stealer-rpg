@@ -8,7 +8,6 @@ import {
   type AnimationClip,
   type BufferGeometry,
   type Material,
-  type MeshStandardMaterial,
   type Object3D,
   type Scene,
 } from 'three';
@@ -43,7 +42,7 @@ import { dress, put, type Dress } from './worldRobes';
 
 /** Who is drawn for each calling. All of them share the ronin's joints. */
 export const figures = { sword: 'ronin', fist: 'vophu', seal: 'transu' } as const satisfies Record<Calling, AssetName>;
-type Figure = Exclude<(typeof figures)[Calling], 'ronin'>;
+export type Figure = Exclude<(typeof figures)[Calling], 'ronin'>;
 type Model = Exclude<Pose['kind'], 'dummy'> | Figure;
 /** What each of them fights with. The ronin's sword is part of him. */
 const weapons: Record<Figure, Record<Weapon, string>> = {
@@ -57,16 +56,15 @@ type Pattern = { shape: Shape; clips: AnimationClip[] };
 
 /** One copy of the arena geometry per species. Only the local swordsman needs the full cloth and stride solver. */
 export class WorldCast {
-  readonly env = new Environment('spring');
+  readonly env = new Environment('spring', true);
   private readonly patterns = new Map<Model, Pattern>();
   private readonly kits = new Map<keyof typeof manners, Kit>();
   /** Everybody moves as one does oneself. */
   footwork = flags.footwork;
   /** Whoever is not a swordsman moves like none. */
   ownClips = flags.clips;
-  private readonly held = new Map<string, { geometry: BufferGeometry; look: Look; material: Material }>();
-  /** The same weapons in the light of a jade. */
-  private readonly lit = new Map<string, MeshStandardMaterial>();
+  /** Weapons, and in `lit` the same ones in the light of a jade. */
+  private readonly held = new Map<string, { geometry: BufferGeometry; look: Look; material: Material; lit: Map<Jade, Material> }>();
   flash = 1;
   /** A weak machine: whatever is there only for its looks says less. */
   plain = false;
@@ -157,25 +155,39 @@ export class WorldCast {
     if (!held) {
       const parts = this.assets.parts(figure, name) as Part[];
       const { geometry, starts: _, ...look } = weld(parts, RONIN_RIMS, (parts[0] as unknown as SkinnedMesh).skeleton);
-      held = { geometry, look, material: weldedMaterial(this.env, look) };
+      held = { geometry, look, material: weldedMaterial(this.env, look), lit: new Map() };
       this.held.set(name, held);
     }
     if (!jade) return held;
-    let lit = this.lit.get(name + jade);
-    if (!lit) {
-      lit = weldedMaterial(this.env, held.look);
+    let material = held.lit.get(jade);
+    if (!material) {
+      const lit = weldedMaterial(this.env, held.look);
       put(dress(lit, true), undefined, jade);
-      this.lit.set(name + jade, lit);
+      held.lit.set(jade, (material = lit));
     }
-    return { geometry: held.geometry, material: lit };
+    return { geometry: held.geometry, material };
+  }
+
+  /** Forgets all that was made of the model of a calling. Nobody may be drawn with it any more. */
+  forget(figure: Figure) {
+    this.patterns.get(figure)?.shape.dispose();
+    this.patterns.delete(figure);
+    this.kits.delete(figure);
+    this.drop(Object.values(weapons[figure]));
+  }
+
+  private drop(weapons: Iterable<string>) {
+    for (const name of weapons) {
+      const held = this.held.get(name);
+      if (!held) continue;
+      held.geometry.dispose();
+      for (const material of [held.material, ...held.lit.values()]) material.dispose();
+      this.held.delete(name);
+    }
   }
 
   dispose() {
-    for (const { geometry, material } of this.held.values()) {
-      geometry.dispose();
-      material.dispose();
-    }
-    for (const material of this.lit.values()) material.dispose();
+    this.drop([...this.held.keys()]);
     for (const { shape } of this.patterns.values()) shape.dispose();
     this.env.dispose();
   }

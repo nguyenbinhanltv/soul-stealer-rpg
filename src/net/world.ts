@@ -31,6 +31,8 @@ export class WorldLink {
   private local?: (command: Intent, seq: number) => void;
   /** On stage the camera looks at all of them from the front. */
   staged = false;
+  /** Whether the way leads to the arena instead of the world. Afterwards it is where the last frame came from. */
+  arena = false;
   constructor(
     private receive: (msg: Reply) => void,
     private state: (s: string) => void,
@@ -64,6 +66,7 @@ export class WorldLink {
     url.searchParams.set('v', String(VERSION));
     if (take) url.searchParams.set('take', '1');
     if (this.epoch) url.searchParams.set('resume', this.epoch);
+    if (this.arena) url.searchParams.set('arena', '1');
     const ws = (this.socket = new WebSocket(url));
     ws.binaryType = 'arraybuffer';
     let last = performance.now();
@@ -159,6 +162,7 @@ export class WorldLink {
         Object.assign(a, { x: x / 100, z: z / 100, face: face / 100, hp, anim, until, warn, radius });
       }
       this.frame = msg;
+      this.arena = !!msg.arena;
       if (!this.actors.has(this.me)) this.send({ op: 'sync' });
     }
     this.receive(msg);

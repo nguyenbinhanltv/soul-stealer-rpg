@@ -555,7 +555,10 @@ const RANGED = new Set(['bolt', 'rush']);
 function total(items: readonly object[]): number {
   let sum = 0;
   for (const item of items) {
-    for (const value of Object.values(item)) if (typeof value === 'number') sum += value;
+    for (const key in item) {
+      const value = item[key as keyof typeof item] as unknown;
+      if (typeof value === 'number') sum += value;
+    }
   }
   return sum;
 }
@@ -752,6 +755,8 @@ export interface RunOptions {
   /** Stops after conquering this many zones or after this much time. */
   zones?: number;
   maxSeconds?: number;
+  /** Stops as soon as it is past this wave. */
+  waves?: number;
   /** Replaces the bot, for example to stand still. */
   decide?: (state: SimState) => PlayerInput;
   /** Checks the rules on every tick. On by default; without it a run is several times faster. */
@@ -787,7 +792,7 @@ export interface RunReport {
 const STUCK_AFTER = 90;
 
 export function playRun(options: RunOptions): RunReport {
-  const { seed, skill = SENSIBLE, zones = Infinity, maxSeconds = 1200, inspect = true, onTick } = options;
+  const { seed, skill = SENSIBLE, zones = Infinity, waves = Infinity, maxSeconds = 1200, inspect = true, onTick } = options;
   const sim = createSim();
   const { state } = sim;
   sim.startRun({ seed, biome: options.biome, arms: options.arms });
@@ -814,10 +819,8 @@ export function playRun(options: RunOptions): RunReport {
   let bossSince = 0;
   let progressAt = 0;
   let lastAttack = 'other';
-  while (state.phase === 'playing' && report.zones < zones && state.stats.time < maxSeconds) {
-    sim.step(decide(state));
-    const events = sim.drainEvents();
-    const where = state.wave.number;
+  /** A function of its own, because V8 throws the code of the long loop below away again and again when it leaves a short one inside it. */
+  const note = (events: readonly GameEvent[], where: number) => {
     for (const event of events) {
       if (event.type === 'enemyAttack') lastAttack = event.attack;
       else if (event.type === 'playerHit') report.damageTaken[where] = (report.damageTaken[where] ?? 0) + event.damage;
@@ -833,6 +836,12 @@ export function playRun(options: RunOptions): RunReport {
       const { type } = event;
       if (type === 'kill' || type === 'waveStart' || (type === 'hit' && event.enemyId === state.boss?.enemyId)) progressAt = state.stats.time;
     }
+  };
+  while (state.phase === 'playing' && report.zones < zones && state.wave.number <= waves && state.stats.time < maxSeconds) {
+    sim.step(decide(state));
+    const events = sim.drainEvents();
+    const where = state.wave.number;
+    note(events, where);
     onTick?.(sim, events);
     if (inspect) report.violation = findViolation(state);
     if (!report.violation && state.stats.time - progressAt > STUCK_AFTER) {
@@ -849,3 +858,6 @@ export function playRun(options: RunOptions): RunReport {
   report.rank = state.rank.index;
   return report;
 }
+
+/** Until V8 has compiled the rules, a run costs about twice as much. A file calls this outside of its tests, whose time is counted. */
+export const warmUp = () => void playRun({ seed: 1, maxSeconds: 120 });

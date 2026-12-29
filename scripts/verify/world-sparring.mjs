@@ -1,4 +1,4 @@
-/** Offline sensitivity check for the preview duels in areaCombat.test.ts. No players or server.
+/** Offline sensitivity check for the duels of tests/world/bouts-*.test.ts, in the preview. No players or server.
  * Keep the first 24 trials of every distance cell as the reference, then swap starting sides
  * at the same distances and repeat with non-overlapping seeds. Scores are model estimates.
  */

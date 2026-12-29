@@ -296,6 +296,25 @@ it('turns no joint further in one picture than their clips do when somebody is t
       }
 }, 30_000);
 
+it('lets a class that has left take its weapons along, those in the light of a jade too', async () => {
+  const cast = castOf(true, await assetsOf(...FIGHTERS)),
+    gone: string[] = [];
+  const drawn = (['reed', 'sun'] as const).flatMap((weapon) =>
+    ([undefined, 'drop', 'bell'] as const).map((jade) => ({ weapon, jade, ...cast.weapon('vophu', weapon, jade) })));
+  // Whoever wears the same draws with the same, and nobody else does.
+  expect(new Set(drawn.map(({ material }) => material)).size).toBe(6);
+  for (const { weapon, jade, material } of drawn) expect(cast.weapon('vophu', weapon, jade).material).toBe(material);
+  const stays = cast.weapon('transu', 'reed', 'drop').material;
+  stays.addEventListener('dispose', () => gone.push('transu'));
+  for (const { weapon, jade, material } of drawn) material.addEventListener('dispose', () => gone.push(weapon + (jade ?? '')));
+  cast.forget('vophu');
+  expect(gone.sort()).toEqual(['reed', 'reedbell', 'reeddrop', 'sun', 'sunbell', 'sundrop']);
+  // What is made for the next one of them does not hold on to the pictures of the model that went.
+  for (const { weapon, jade, material } of drawn) expect(cast.weapon('vophu', weapon, jade).material).not.toBe(material);
+  expect(cast.weapon('transu', 'reed', 'drop').material).toBe(stays);
+  cast.dispose();
+  expect(gone).toContain('transu');
+});
 it('gives everybody without a model of his own the way of the ronin', async () => {
   const cast = castOf(true, await assetsOf('ronin'));
   for (const calling of callings) {

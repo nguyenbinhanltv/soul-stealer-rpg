@@ -8,9 +8,11 @@ import { newPrint } from './vfx/inks';
 import type { WorldKit } from './worldKit';
 
 /** The colour of everything that shows an event: the light, the ring, the hit, the ash and the seal, for every calling and in
- * every area. An element has the same one everywhere, and only danger is warm. */
+ * every area. An element has the same one everywhere, and only danger is warm. What a rival does is hot. What lands on one is
+ * the end of a blow from the own side, and as cold as that. */
 export function inkFor(e: Pick<Effect, 'type' | 'family' | 'hostile' | 'hurt'>) {
-  if (e.hostile || e.hurt || e.type === 'bolt') return HOSTILE_COLOR;
+  const theirs = e.hostile ? e.type !== 'hit' && e.type !== 'fall' : e.hurt || e.type === 'bolt';
+  if (theirs) return HOSTILE_COLOR;
   return e.family ? FAMILY_COLORS[e.family] : e.type === 'hit' ? SLASH_COLOR : SOUL_COLOR;
 }
 

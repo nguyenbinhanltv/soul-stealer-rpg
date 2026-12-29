@@ -1,7 +1,8 @@
 /** Chooses what is on screen. It knows the game only through its commands and touch input. */
 import { flags } from '../flags';
-import type { Newcomer } from './WorldEntry';
-import type { KeyboardEvent, MouseEvent, ReactNode } from 'react';
+import { useT } from '../i18n/useT';
+import type { JoinWorld } from './WorldEntry';
+import { useEffect, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import { useLinger, useMediaQuery } from './hooks';
 import { Hud } from './hud/Hud';
 import { PerfPanel } from './hud/PerfPanel';
@@ -17,6 +18,7 @@ import { Settings } from './screens/Settings';
 import { Title } from './screens/Title';
 import { TowerHub } from './screens/TowerHub';
 import { Verdict } from './screens/Verdict';
+import { remember } from './remember';
 import { useHud, type GameCommands } from './store';
 import { TouchControls, type TouchInput } from './touch/TouchControls';
 
@@ -41,7 +43,8 @@ const PLAY_GUARDS = {
   onContextMenu: (event: MouseEvent) => event.preventDefault(),
 };
 
-export function Interface({ game, direct, joinWorld }: { game: PlayableGame | null; direct?: boolean; joinWorld?: (who?: Newcomer) => void }) {
+export function Interface({ game, direct, joinWorld }: { game: PlayableGame | null; direct?: boolean; joinWorld?: JoinWorld }) {
+  const t = useT('tower');
   const screen = useHud((s) => s.screen);
   const ladder = useHud((s) => s.ladderOpen);
   const settings = useHud((s) => s.settingsOpen);
@@ -55,9 +58,13 @@ export function Interface({ game, direct, joinWorld }: { game: PlayableGame | nu
   const touch = useMediaQuery('(pointer: coarse)') && !pad;
   const playing = screen === 'playing';
   const menu = { touch, open: true };
+  // The lobby opens on it the next time, whichever way the run began.
+  useEffect(() => {
+    if (playing && flags.hub) remember('mode', 'tower');
+  }, [playing]);
 
   return (
-    <div className="ui" data-touch={touch} data-pad={pad ?? undefined} data-ladder={ladder} data-settings={settings} data-warning={warning} data-entrance={entrance} {...(playing ? PLAY_GUARDS : {})}>
+    <div className={flags.hub ? 'ui field tower' : 'ui'} data-touch={touch} data-pad={pad ?? undefined} data-ladder={ladder} data-settings={settings} data-warning={warning} data-entrance={entrance} {...(playing ? PLAY_GUARDS : {})}>
       {game && (
         <>
           <Fading when={playing || screen === 'paused' || screen === 'dead' || screen === 'verdict'}>{() => <Hud game={game} active={playing} touch={touch} />}</Fading>
@@ -79,7 +86,7 @@ export function Interface({ game, direct, joinWorld }: { game: PlayableGame | nu
       {coaching && !awaits && <p className="practice-coaching">{coaching}</p>}
       {awaits && (
         <p className="awaits" role="status">
-          {preparing}
+          {preparing || t('fight.preparing')}
         </p>
       )}
       <Fading when={screen === 'loading'}>{() => <Loading />}</Fading>
