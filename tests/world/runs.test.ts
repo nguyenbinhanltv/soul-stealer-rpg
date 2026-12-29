@@ -24,6 +24,7 @@ import {
 } from '../../src/world/runs';
 import { distance, offset, origin, toward, type Point } from '../../src/world/shore';
 import { threatened } from '../../src/world/telegraph';
+import { lordKinds } from '../../src/world/lords';
 import { HZ, key, type Frame, type Input } from '../../src/world/protocol';
 import type { Fighter } from '../../src/world/hits';
 import { Encounter } from '../../server/world/encounter';
@@ -1615,7 +1616,7 @@ it('tells on the page what the floor does, what is missing, and locks the doors 
   };
   const buttons = (html: string) =>
     [...html.matchAll(/<button[^>]*class="button[^>]*>/g)].map(([tag]) => tag.includes('disabled'));
-  expect(Object.keys(omens)).toEqual(['ferryman', 'bell']);
+  expect(Object.keys(omens)).toEqual(['ferryman', 'bell', ...lordKinds]);
   for (let stage = 0; stage < 5; stage++) {
     const { kind, step } = spec(stage),
       text = omens[fightAt(kind, step)],

@@ -1,5 +1,5 @@
 /**
- * The robe, the jade and the souls of the five lords in the open world. The names and rules of the nine pieces are the
+ * The robe, the jade and the souls of the lords in the open world. The names and rules of the pieces are the
  * same in Vietnamese as in src/world/relics.ts, which the server says them from (tests/world/relics.test.ts).
  */
 import { area } from '../phrase';
@@ -28,6 +28,8 @@ export default area({
   twinRule: 'For a second and a half after a perfect parry no other blow can touch you.',
   bell: 'Ngọc Vọng Chuông (Echoing Bell Jade)',
   bellRule: 'For two seconds after you are hurt, hitting whoever did it returns a third of that health.',
+  tide: 'Ngọc Giao Long (Flood Dragon Jade)',
+  tideRule: 'Water cannot carry you off, and ice cannot make you slip.',
 
   none: 'Empty',
   worn: 'In use',

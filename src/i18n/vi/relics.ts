@@ -25,6 +25,8 @@ export default areaLike<typeof english>()({
   twinRule: 'Trong một giây rưỡi sau khi đỡ chuẩn, không đòn nào khác chạm được bạn.',
   bell: 'Ngọc Vọng Chuông',
   bellRule: 'Trong hai giây sau khi mất máu, đánh trúng kẻ gây ra là lấy lại một phần ba.',
+  tide: 'Ngọc Giao Long',
+  tideRule: 'Nước không cuốn được bạn và băng không làm bạn trượt chân.',
 
   none: 'Để trống',
   worn: 'Đang mang',

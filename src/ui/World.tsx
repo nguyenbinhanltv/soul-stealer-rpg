@@ -7,6 +7,7 @@ import { useT } from '../i18n/useT';
 import type { LoadedAssets } from '../render/assets';
 import { serverNow } from '../net/world';
 import { crowded, huntPrompt } from '../world/hunts';
+import { isLord } from '../world/lords';
 import { expeditions, readyPrompt } from '../world/runs';
 import { current, type Area, type Hero } from '../world/build';
 import { HZ, type Frame, type Pose, type Signal } from '../world/protocol';
@@ -847,7 +848,9 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
                             : run
                               ? run.kind === 'hunt'
                                 ? t('hunts.title')
-                                : expeditions[run.kind].name
+                                : isLord(run.kind)
+                                  ? t(`lords.${run.kind}Place`)
+                                  : expeditions[run.kind].name
                               : (placeName ?? (frame.area === 'shore' ? 'Bến Đèn' : 'Băng Hồ'))
                     }
                   >
@@ -999,7 +1002,7 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
                       : hunt
                         ? lordTip(t, hunt)
                       : run && run.kind !== 'hunt'
-                        ? v(run.hint)
+                        ? v(run.lord ? t(`lords.${run.lord.tip}`) : run.hint)
                         : guardian.kind !== 'warden'
                           ? null
                           : fieldHint(challenge)

@@ -57,12 +57,13 @@ import {
   within,
   type Point,
 } from './shore';
+import type { LordKind } from './lords';
 import { follow, guardAt, perfect } from './timing';
 import { threatened, windup } from './telegraph';
 import { beginMove, endMove, fellTo, fieldHP, type Pattern } from './warden';
 import { movable, Reactions, separate } from './reactions';
 
-type EnemyKind = 'husk' | 'wisp' | 'brute' | 'warden' | 'gate' | 'dummy';
+type EnemyKind = 'husk' | 'wisp' | 'brute' | 'warden' | 'gate' | 'dummy' | LordKind;
 export type Mob = Pose & {
   kind: EnemyKind;
   home: Point;
@@ -78,6 +79,10 @@ export type Mob = Pose & {
   credit: Record<string, Contribution>;
   circle?: { members: string[]; untouched: string[] };
   pattern?: Pattern;
+  /** Moved by the fight it belongs to, not by the field. */
+  led?: true;
+  /** Under water, or up in the air: nothing reaches it. */
+  away?: boolean;
   /** An ambush can spring only once per life. */
   awake?: boolean;
   /** A shortened timer still remembers the original defeat tick for reserves and rollback. */
@@ -214,8 +219,17 @@ export interface Challenge {
   strike(m: Mob): void;
   hurt?(id: string): void;
   damage(m: Mob, hits: Hit[]): number;
+  /** Blows that only this fight knows of, for a guard: when each reaches him, and from where. */
+  coming?(p: Fighter): (Point & { warn: number })[];
   view(): import('./runs').Outing;
 }
+/** A blow whose shape and weight its own fight knows. */
+export type Aimed = {
+  reaches(p: Fighter): boolean;
+  damage: number;
+  /** No guard turns it. */
+  firm?: true;
+};
 export class Zone {
   readonly reactions = new Reactions();
   private bufferedDash = new WeakMap<Fighter, { at: number; face: number }>();
@@ -526,7 +540,7 @@ export class Zone {
     return p.trip ? { run: p.trip.run, seconds: Math.floor((this.t - p.trip.start) / HZ) } : undefined;
   }
   private hit(m: Mob, p: Fighter, power: number, family?: Family, support = false, automatic = this.stamp(p), heavy = false) {
-    if (m.circle && !m.circle.members.includes(p.id)) return;
+    if (m.away || (m.circle && !m.circle.members.includes(p.id))) return;
     if (p.hero.journey?.active && m.kind !== 'dummy') {
       const camp = this.campOf(m);
       if (p.artState.since < 0 || p.artState.camp !== camp)
@@ -575,6 +589,7 @@ export class Zone {
       if (
         within(from, m, reach + (m.kind === 'gate' ? 1.6 : 0)) &&
         this.visible(m) &&
+        !m.away &&
         (!p.trip || m.id === p.trip.target) &&
         (m.kind !== 'dummy' || p.train > this.t) &&
         (!m.circle || m.circle.members.includes(p.id))
@@ -993,9 +1008,8 @@ export class Zone {
         if (moving) p.face = Math.atan2(x, z);
       }
       if (keys & key.slash) {
-        const threat = this.targets(p, 13)
-          .filter((m) => m.warn >= t && m.kind !== 'gate' && this.inBlow(m, p))
-          .sort((a, b) => a.warn - b.warn)[0];
+        const known = this.targets(p, 13).filter((m) => m.warn >= t && m.kind !== 'gate' && this.inBlow(m, p)),
+          threat = [...known, ...(this.challenge?.coming?.(p) ?? [])].sort((a, b) => a.warn - b.warn)[0];
         const start = threat ? guardAt(t, threat.warn, p.latency, p.free, p.lastSlash) : null;
         p.lastSlash = t;
         if (start !== null) {
@@ -1110,10 +1124,11 @@ export class Zone {
     p.nextBlessing = this.t + sec(4);
     this.emit('soul', m, 1, p, undefined, p.id);
   }
-  private strike(m: Mob) {
+  /** Lands on everybody it reaches. One that is `aimed` comes from the fight itself, which also says what follows. */
+  strike(m: Mob, aimed?: Aimed) {
     const t = this.t;
     for (const p of this.people.values()) {
-      if (!alive(p) || !this.inBlow(m, p) || (m.kind === 'dummy' ? p.train <= t : this.area === 'shore' && safe(p)))
+      if (!alive(p) || !(aimed ? aimed.reaches(p) : this.inBlow(m, p)) || (m.kind === 'dummy' ? p.train <= t : this.area === 'shore' && safe(p)))
         continue;
       // Not even a dodge or a guard gains anything while nothing can happen to him.
       if (p.truce > t) continue;
@@ -1140,7 +1155,7 @@ export class Zone {
         }
         continue;
       }
-      if (m.kind !== 'gate' && p.anim === 'guard' && t <= p.until) {
+      if (m.kind !== 'gate' && !aimed?.firm && p.anim === 'guard' && t <= p.until) {
         if (training) this.drill?.(p, true);
         const good = perfect(t - p.guard, p.focus);
         if (good) {
@@ -1174,8 +1189,9 @@ export class Zone {
         p.hp = Math.max(1, p.hp - 3);
         this.emit('hit', p, 3);
         this.drill?.(p, false);
-      } else this.hurt(p, ENEMIES[m.kind as Exclude<EnemyKind, 'dummy'>].damage, m);
+      } else this.hurt(p, aimed?.damage ?? ENEMIES[m.kind as Exclude<EnemyKind, 'dummy'>].damage, m);
     }
+    if (aimed) return;
     if (m.kind === 'brute' && this.area === 'lake' && this.winter && distance(m, lakePlaces.ice) < 5) {
       this.iceUntil = t + sec(90);
       this.emit('parry', lakePlaces.ice);
@@ -1238,6 +1254,7 @@ export class Zone {
     strikers.set(m.target, 1 + (strikers.get(m.target) ?? 0));
   }
   private enemyStep(m: Mob) {
+    if (m.led) return;
     const t = this.t;
     if (!m.hp) {
       if (!m.respawn || m.respawn > t) return;

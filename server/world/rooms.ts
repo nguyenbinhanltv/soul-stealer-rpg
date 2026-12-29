@@ -231,7 +231,7 @@ export class Rooms {
       return;
     }
     const m =
-      /^run:(kiln|palace):(0|1):(solo|party|seek):(lead|blade|cover):(vi|sign)$/.exec(arg) ??
+      /^run:(kiln|palace|dragon):(0|1):(solo|party|seek):(lead|blade|cover):(vi|sign)$/.exec(arg) ??
       /^run:(hunt):([012]):(solo|party|seek)$/.exec(arg);
     requireRule(m && this.z.area === 'shore', 'Hãy trở về Bến Đèn');
     const [, what, level, mode, role = 'blade', language = ''] = m as (string | undefined)[];

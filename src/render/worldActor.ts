@@ -17,6 +17,7 @@ import type { Weapon } from '../world/build';
 import { jadeOf, robeOf } from '../world/looks';
 import type { Jade } from '../world/relics';
 import type { Calling } from '../world/callings';
+import { isLord, type LordKind } from '../world/lords';
 import { moveOf } from '../world/moves';
 import { greetingClip, greetingTicks, HZ, type Pose } from '../world/protocol';
 import { Afterimages, type GhostStyle, SOUL_GHOSTS, WRITTEN_GHOSTS } from './actors/afterimages';
@@ -42,7 +43,7 @@ import { dress, put, type Dress } from './worldRobes';
 /** Who is drawn for each calling. All of them share the ronin's joints. */
 export const figures = { sword: 'ronin', fist: 'vophu', seal: 'transu' } as const satisfies Record<Calling, AssetName>;
 export type Figure = Exclude<(typeof figures)[Calling], 'ronin'>;
-type Model = Exclude<Pose['kind'], 'dummy'> | Figure;
+type Model = Exclude<Pose['kind'], 'dummy' | LordKind> | Figure;
 /** What each of them fights with. The ronin's sword is part of him. */
 const weapons: Record<Figure, Record<Weapon, string>> = {
   vophu: { reed: 'vophu_cloth', sun: 'vophu_sun', mist: 'vophu_mist' },
@@ -87,7 +88,8 @@ export class WorldCast {
 
   /** What somebody is drawn with. Until his own model is there, everybody looks like the ronin. */
   modelOf({ kind, calling }: Pick<Pose, 'kind' | 'calling'>): Model {
-    if (kind === 'dummy') return 'husk';
+    // A lord of the Tower is drawn by himself, see worldLords.ts.
+    if (kind === 'dummy' || isLord(kind)) return 'husk';
     const figure = kind === 'ronin' ? figures[calling ?? 'sword'] : kind;
     return this.assets.has(figure) ? figure : kind;
   }

@@ -1,8 +1,11 @@
 import { voiceOf } from '../world/voice';
 import { useState } from 'react';
 import { serverNow } from '../net/world';
+import type { Say } from '../i18n';
+import { isLord } from '../world/lords';
 import {
   allowed,
+  doorsOf,
   duties,
   expeditions,
   fightAt,
@@ -40,8 +43,17 @@ const Wish = ({ value, pick }: { value: Role; pick: (role: Role) => void }) => (
     }))}
   />
 );
+/** What is told of a fight. The lords of the Tower came after the dictionaries, so theirs stands there. */
+const nameOf = (t: Say, fight: Fight) => (isLord(fight) ? t(`lords.${fight}`) : fights[fight]);
+const placeOf = (t: Say, kind: Dungeon) => (isLord(kind) ? t(`lords.${kind}Place`) : expeditions[kind].name);
+const duty = (t: Say, fight: Fight, role: Role) =>
+  isLord(fight) ? t(`lords.${fight}_${role}`) : duties[fight][role];
+const peril = (t: Say, fight: Fight) => (isLord(fight) ? t(`lords.${fight}Peril`) : perils[fight]);
 /** What the floor does in this fight. Most of them leave it alone. */
-const Omen = ({ fight }: { fight: Fight }) => (omens[fight] ? <p>{omens[fight]}</p> : null);
+const Omen = ({ fight, t }: { fight: Fight; t: Say }) => {
+  const text = isLord(fight) ? t(`lords.${fight}Omen`) : omens[fight];
+  return text ? <p>{text}</p> : null;
+};
 const signals: Record<string, string> = { vi: 'Tiếng Việt', sign: 'Tín hiệu' };
 const prize = (kind: Dungeon, step: number, hard: boolean) => {
   const { xp, ash } = spoils(kind, step, hard);
@@ -73,13 +85,13 @@ export function WorldRuns({ hero: h, frame: f, self, track, send, open, busy }: 
     return (
       <>
         <p className="settings__label">
-          {run.boss} · {run.alive} người còn đứng
+          {nameOf(t, fightAt(run.kind, run.step))} · {run.alive} người còn đứng
         </p>
-        <p>{run.hint}</p>
-        <Omen fight={fightAt(run.kind, run.step)} />
+        <p>{run.lord ? t(`lords.${run.lord.tip}`) : run.hint}</p>
+        <Omen fight={fightAt(run.kind, run.step)} t={t} />
         {run.role && (
           <p>
-            {roles[run.role]} · {v(duties[fightAt(run.kind, run.step)][run.role])}
+            {roles[run.role]} · {v(duty(t, fightAt(run.kind, run.step), run.role))}
           </p>
         )}
         {asked === 'leave' ? (
@@ -93,7 +105,7 @@ export function WorldRuns({ hero: h, frame: f, self, track, send, open, busy }: 
             }}
             onCancel={() => ask('')}
           >
-            <p>Bỏ trận với {run.boss} và công của ải này. Điểm lưu gần nhất vẫn còn, đồng đội đánh tiếp được.</p>
+            <p>Bỏ trận với {nameOf(t, fightAt(run.kind, run.step))} và công của ải này. Điểm lưu gần nhất vẫn còn, đồng đội đánh tiếp được.</p>
           </Confirm>
         ) : (
           <Button disabled={busy} onClick={() => ask('leave')}>
@@ -107,7 +119,7 @@ export function WorldRuns({ hero: h, frame: f, self, track, send, open, busy }: 
     return (
       <>
         <p className="settings__label">
-          {expeditions[q.kind].name} · {q.hard ? 'Hiểm' : 'Truyện'} · Ải {q.step + 1}
+          {placeOf(t, q.kind)} · {q.hard ? 'Hiểm' : 'Truyện'} · Ải {q.step + 1}
         </p>
         <p>
           {q.waited !== undefined
@@ -131,9 +143,9 @@ export function WorldRuns({ hero: h, frame: f, self, track, send, open, busy }: 
           </p>
         ))}
         <Wish value={q.roles[q.mine]} pick={(k) => send('run:role:' + k)} />
-        <p>{v(duties[fightAt(q.kind, q.step)][q.roles[q.mine]])}</p>
-        <Omen fight={fightAt(q.kind, q.step)} />
-        {q.hard && <p>Hiểm · {perils[fightAt(q.kind, q.step)]}</p>}
+        <p>{v(duty(t, fightAt(q.kind, q.step), q.roles[q.mine]))}</p>
+        <Omen fight={fightAt(q.kind, q.step)} t={t} />
+        {q.hard && <p>Hiểm · {peril(t, fightAt(q.kind, q.step))}</p>}
         {!isNext(h, q, now) && <p>Bạn vào giúp. Thắng vẫn được trả công, tiến độ của bạn giữ nguyên.</p>}
         <p>Miễn phí. Thắng ải có công được {prize(q.kind, q.step, q.hard)} mỗi người.</p>
         {q.search
@@ -159,20 +171,20 @@ export function WorldRuns({ hero: h, frame: f, self, track, send, open, busy }: 
       <Choice<Dungeon>
         label="Phụ bản"
         className="choice--words"
-        options={(['kiln', 'palace'] as Dungeon[]).map((value) => ({
+        options={doorsOf(h).map((value) => ({
           value,
-          name: expeditions[value].name,
-          content: expeditions[value].name,
+          name: placeOf(t, value),
+          content: placeOf(t, value),
         }))}
         value={kind}
         onChange={select}
       />
       <p className="settings__label">
-        {fights[spec.fights[step]]} · Ải {step + 1}/{spec.fights.length}
+        {nameOf(t, spec.fights[step])} · Ải {step + 1}/{spec.fights.length}
       </p>
-      <p>{spec.fights.map((fight) => fights[fight]).join(' · ')}</p>
+      {spec.fights.length > 1 && <p>{spec.fights.map((fight) => nameOf(t, fight)).join(' · ')}</p>}
       <p>
-        1–4 người · {spec.minutes} phút · Miễn phí · {b.clears[kind]} lần vượt
+        1–4 người · {spec.minutes} phút · Miễn phí · {b.clears[kind] ?? 0} lần vượt
       </p>
       {saved ? (
         <p>
@@ -190,14 +202,14 @@ export function WorldRuns({ hero: h, frame: f, self, track, send, open, busy }: 
           onChange={mode}
         />
       )}
-      <Omen fight={fightAt(kind, step)} />
-      {!!hard && <p>Hiểm · {perils[fightAt(kind, step)]}</p>}
+      <Omen fight={fightAt(kind, step)} t={t} />
+      {!!hard && <p>Hiểm · {peril(t, fightAt(kind, step))}</p>}
       <p>
         Hạ từng thủ lĩnh để lưu {ticketHours} giờ. Giải thế, đỡ đòn hoặc {v('chém lõi')} đều đặn suốt trận để nhận{' '}
         {prize(kind, step, !!hard)} ở ải này.
       </p>
       {need ? (
-        <p className="world-unmet">{need} để mở cửa.</p>
+        <p className="world-unmet">{isLord(kind) ? t(`lords.${kind}Entry`) : need} để mở cửa.</p>
       ) : f.area !== 'shore' || distance(self, origin) >= 18 ? (
         <>
           <p className="world-unmet">Tập hợp tại Bến Đèn.</p>
@@ -239,7 +251,7 @@ export function WorldRuns({ hero: h, frame: f, self, track, send, open, busy }: 
               onCancel={() => ask('')}
             >
               <p>
-                Mất {step} ải đã vượt, đánh lại từ {fights[spec.fights[0]]} và chọn lại độ khó. Tu vi và tro đã nhận vẫn còn.
+                Mất {step} ải đã vượt, đánh lại từ {nameOf(t, spec.fights[0])} và chọn lại độ khó. Tu vi và tro đã nhận vẫn còn.
               </p>
             </Confirm>
           ) : (

@@ -1,39 +1,27 @@
 import { PLAYER } from '../../src/game/config';
-import type { Area } from '../../src/world/build';
 import {
-  again,
   boatMark,
   court,
   covers,
-  expeditions,
-  fightAt,
-  fights,
   flow,
   notice,
-  ticketHours,
-  type Fight,
   type Ground,
   type Rune,
+  type Fight,
   type RunView,
   type Ticket,
 } from '../../src/world/runs';
-import { answered, weight } from '../../src/world/progression';
 import { HZ } from '../../src/world/protocol';
 import { distance, offset, toward, type Point } from '../../src/world/shore';
 import { threatened } from '../../src/world/telegraph';
+import type { LordKind } from '../../src/world/lords';
 import type { Hit, Fighter } from '../../src/world/hits';
-import { Zone, type Mob, type Challenge } from '../../src/world/zone';
-import { Effort, idle, living } from './effort';
+import type { Mob, Zone } from '../../src/world/zone';
+import { idle, living } from './effort';
 import { fire, scorch } from './floor';
-import type { Ending, Room } from './rooms';
+import { Trial, type Stamina } from './trial';
 import { alternate } from './twins';
 
-export function chamber(t: number, id: string, areaPreview = false, area: Area = 'shore') {
-  const z = new Zone(area, id, areaPreview);
-  z.t = t;
-  z.mobs.clear();
-  return z;
-}
 const sigil = (label: string, x: number, z: number): Rune => ({ x: x + court.x, z: z + court.z, label, done: false });
 const inside = (p: Point, r: Point) => distance(p, r) <= 1.9;
 /** Seconds before the twins trade the shield. */
@@ -50,57 +38,25 @@ const toll = 2;
 const water = { reach: 6, width: 3, runs: HZ / 2 },
   ice = { reach: 2.4, lies: 4 * HZ, slip: 0.6, grip: 0.06 };
 const short = (n: number) => Math.round(n * 100) / 100;
+/** The five who are fought by their marks. The lords of the Tower have rooms of their own. */
+type Guarded = Exclude<Fight, LordKind>;
 /** Where each guardian stands apart from the others. */
-type Trait = {
+type Trait = Stamina & {
   /** Shields itself again at these shares of its health, with the marks in another place each time. */
   guards: number[];
-  /** Health against one fighter. Set with scripts/verify/world-dungeons.mjs, so that repeating a dungeon never outpaces a
-   * hunt. */
-  vigour: number;
-  /** What each companion adds to that. The bell parts a party, so its keeper takes a little less for it. */
-  company: number;
-  /** Health in the hard difficulty, in which each also has a rule of its own, `perils` in src/world/runs.ts. */
-  hardy: number;
 };
-const traits: Record<Fight, Trait> = {
+const traits: Record<Guarded, Trait> = {
   keeper: { guards: [2 / 3, 1 / 3], vigour: 5300, company: 0.9, hardy: 1.4 },
   shade: { guards: [2 / 3, 1 / 3], vigour: 6900, company: 0.9, hardy: 1.52 },
   ferryman: { guards: [2 / 3, 1 / 3], vigour: 5080, company: 0.9, hardy: 1.55 },
   twins: { guards: [], vigour: 3200, company: 0.9, hardy: 1.52 },
+  // The bell parts a party, so its keeper takes a little less for each of them.
   bell: { guards: [1 / 2], vigour: 7700, company: 0.86, hardy: 1.55 },
 };
-// Rooms have their own actors, projectiles and contribution ledger. The public shore never advances their enemies.
-export class Encounter implements Challenge, Room {
-  readonly zone: Zone;
-  readonly enemies: Mob[] = [];
-  readonly start: number;
-  readonly deadline: number;
-  readonly fight: Fight;
-  readonly boss: string;
-  private readonly effort: Effort;
+export class Encounter extends Trial {
+  declare readonly fight: Guarded;
   private marks: Rune[] = [];
-  private hits = new Map<string, number>();
-  private defended = new Set<string>();
   private shieldAt = new Map<string, number>();
-  hurt(id: string) {
-    this.hits.set(id, (this.hits.get(id) ?? 0) + 1);
-  }
-  get credit() {
-    return this.effort.credit;
-  }
-  proof() {
-    return Object.fromEntries(
-      this.earned().map((id) => [
-        id,
-        {
-          hits: this.hits.get(id) ?? 0,
-          ticks: this.zone.t - this.start,
-          solved: !!this.credit.get(id)?.solved,
-          defended: this.defended.has(id),
-        },
-      ]),
-    );
-  }
   /** Never more than a handful: each entry goes when its time is over. */
   private ground: Ground[] = [];
   private boat: Point = court;
@@ -112,7 +68,6 @@ export class Encounter implements Challenge, Room {
   private tolls = 0;
   /** Where everybody stood after the last tick and which way their feet were going. */
   private readonly feet = new Map<string, Point & { vx: number; vz: number }>();
-  private met = false;
   private opened = false;
   private switchAt = 0;
   private lights = 0;
@@ -122,29 +77,17 @@ export class Encounter implements Challenge, Room {
   private turn = 0;
   private state = '';
   private lastGuide = '';
-  ending?: string;
-  private paid: string[] = [];
   constructor(
-    readonly ticket: Ticket,
+    ticket: Ticket,
     t: number,
-    readonly guests: string[] = [],
+    guests: string[] = [],
     areaPreview = false,
   ) {
-    const z = (this.zone = chamber(t, ticket.id, areaPreview));
-    z.challenge = this;
-    const spec = expeditions[ticket.kind];
-    this.start = t;
-    this.effort = new Effort(z, t);
-    this.deadline = t + Math.floor((spec.minutes * 60 * HZ) / spec.fights.length);
-    this.fight = fightAt(ticket.kind, ticket.step);
-    this.boss = fights[this.fight];
-    const n = ticket.members.length,
-      { vigour, company, hardy } = traits[this.fight];
-    const share = 1 + company * (n - 1),
-      max = Math.round(vigour * share * (ticket.hard ? hardy : 1));
+    super(ticket, t, guests, areaPreview);
+    const max = this.stamina(traits[this.fight]);
     const twin = this.fight === 'twins';
     for (let i = 0; i < (twin ? 2 : 1); i++) {
-      const enemy = z.spawn(this.fight === 'keeper' || i === 1 ? 'brute' : 'warden', {
+      const enemy = this.zone.spawn(this.fight === 'keeper' || i === 1 ? 'brute' : 'warden', {
         x: court.x + (twin ? (i ? 4 : -4) : 0),
         z: court.z - 1.5,
       });
@@ -154,17 +97,6 @@ export class Encounter implements Challenge, Room {
       this.enemies.push(enemy);
     }
     this.reset();
-  }
-  /** Everybody has come in before the first tick. From then on the guardian is as strong as the realms he meets. */
-  private meet() {
-    this.met = true;
-    const party = [...this.zone.people.values()],
-      power = party.reduce((sum, p) => sum + weight(p.hero).power, 0) / party.length;
-    if (power) for (const m of this.enemies) m.max = m.hp = Math.round(m.max * (1 + (power * answered) / 100));
-  }
-  /** Also true for whoever is left when the companions have fallen or gone, so no fight waits for a second one. */
-  private get alone() {
-    return [...this.zone.people.values()].filter(living).length < 2;
   }
   private reset() {
     const sign = (this.ticket.seed + this.phase) % 2 ? 1 : -1;
@@ -176,7 +108,7 @@ export class Encounter implements Challenge, Room {
     const valves = turned
       ? [sigil('Van bắc', 0, -5), sigil('Van nam', 0, 5), sigil('Van đông', 6, 0)]
       : [sigil('Van tây', -5, 2), sigil('Van đông', 5, 2), sigil('Van bắc', 0, -5)];
-    const glyphs: Record<Fight, Rune[]> = {
+    const glyphs: Record<Guarded, Rune[]> = {
       keeper: hard ? pillars : [sigil('Trụ than', this.phase ? 4 * sign : 0, 3)],
       shade: valves.slice(0, hard ? 3 : 2),
       ferryman: [sigil(boatMark, -4 * sign, turned ? -3 : 4), sigil('Neo', 4 * sign, turned ? 3 : 0)],
@@ -201,7 +133,7 @@ export class Encounter implements Challenge, Room {
       this.berth = { ...this.marks[0] };
       this.moor(this.berth);
     }
-    const orders: Record<Fight, string> = {
+    const orders: Record<Guarded, string> = {
       keeper: hard ? 'Dụ cú nện trúng cả hai trụ' : 'Dụ cú nện trúng trụ than',
       // Said anew on every tick, see `valves`.
       shade: '',
@@ -297,6 +229,10 @@ export class Encounter implements Challenge, Room {
     p.x = to.x;
     p.z = to.z;
   }
+  /** Water takes everybody along who does not wear the jade of the flood dragon. */
+  private drift(p: Fighter, to: Point) {
+    if (p.worn.jade !== 'tide') this.carry(p, to);
+  }
   /** On ice the feet go on for a moment the way they went. */
   private slide(p: Fighter, icy: boolean) {
     const f = this.feet.get(p.id) ?? { x: p.x, z: p.z, vx: 0, vz: 0 },
@@ -327,10 +263,10 @@ export class Encounter implements Challenge, Room {
       for (const g of this.ground) {
         if (t < g.lands || !covers(g, p)) continue;
         if (g.kind === 'ice') icy = true;
-        else if (g.kind === 'water') this.carry(p, offset(p, g.face, (flow(g) * this.footing) / HZ));
+        else if (g.kind === 'water') this.drift(p, offset(p, g.face, (flow(g) * this.footing) / HZ));
         else if ((t - g.lands) % fire.every === 0 && scorch(this.zone, p)) this.hurt(p.id);
       }
-      if (this.fight === 'bell') this.slide(p, icy);
+      if (this.fight === 'bell') this.slide(p, icy && p.worn.jade !== 'tide');
     }
   }
   /** Who may close which valve changes when somebody falls, so this line is never stored. */
@@ -376,11 +312,10 @@ export class Encounter implements Challenge, Room {
     this.effort.record(p.id, true);
     this.expose();
   }
-  step(z: Zone) {
-    if (!this.met && z.people.size) this.meet();
+  protected override before(z: Zone) {
     if (this.fight === 'twins') alternate(this.enemies, z.t, this.ticket.members.length === 1);
-    for (const p of z.people.values()) if (distance(p, court) > 12) Object.assign(p, offset(court, toward(court, p), 12));
-    if (this.won) return;
+  }
+  protected play(z: Zone) {
     if (this.fight === 'ferryman' || this.fight === 'bell') this.underfoot();
     if (this.fight === 'twins' && this.opened && z.t >= this.switchAt) {
       this.turn = 1 - this.turn;
@@ -487,41 +422,6 @@ export class Encounter implements Challenge, Room {
       this.reset();
     }
     return dealt;
-  }
-  get won() {
-    return this.enemies.every((m) => m.hp <= 0);
-  }
-  get kind() {
-    return this.ticket.kind;
-  }
-  get members() {
-    return this.ticket.members;
-  }
-  door(i: number) {
-    return offset(court, (i - (this.members.length - 1) / 2) * 0.32, 6);
-  }
-  settle(late: boolean) {
-    if (!this.won || late) return;
-    this.paid = this.earned();
-    if (!this.paid.length) return;
-    return {
-      passage: {
-        ticket: { ...this.ticket, expires: Date.now() + ticketHours * 3600000 },
-        won: true,
-        earned: this.paid,
-        guests: this.guests,
-        ending: this.ending,
-        proof: this.proof(),
-      },
-    };
-  }
-  farewell(id: string, how: Ending) {
-    if (how === 'left' || this.paid.includes(id)) return '';
-    const why = { late: 'Hết giờ', fallen: 'Cả đội đã gục', won: 'Chưa đủ công' }[how];
-    return why + ' · ' + again(this.ticket, this.guests.includes(id));
-  }
-  earned() {
-    return this.effort.earned(this.ticket.members);
   }
   view(id = ''): RunView {
     const choice = this.asked(id),

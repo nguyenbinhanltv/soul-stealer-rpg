@@ -1,0 +1,470 @@
+import { randomUUID } from 'node:crypto';
+import { expect, it, vi } from 'vitest';
+import { Encounter } from '../../server/world/encounter';
+import { lordRooms } from '../../server/world/goals';
+import { LordRoom, type Doorway, type Script } from '../../server/world/lordRoom';
+import { Region, type RegionEvent } from '../../server/world/region';
+import { initial } from '../../server/world/store';
+import english from '../../src/i18n/en/lords';
+import vietnamese from '../../src/i18n/vi/lords';
+import { freshHero, strength } from '../../src/world/build';
+import { court, doorsOf, duties, expeditions, fights, omens, passage, perils, type Ground, type Passage, type Ticket } from '../../src/world/runs';
+import type { Fighter } from '../../src/world/hits';
+import { features, unlock } from '../../src/world/journey';
+import {
+  arrives,
+  front,
+  isLord,
+  lordKinds,
+  nextBlow,
+  strikes,
+  thick,
+  tips,
+  touches,
+  type LordKind,
+  type LordView,
+  type Plate,
+  type Stroke,
+} from '../../src/world/lords';
+import { HZ, key, type Frame } from '../../src/world/protocol';
+import { applyRelic, lordNumber, lordsOf, treasureOf } from '../../src/world/relics';
+import { distance, offset, origin, type Point } from '../../src/world/shore';
+import { careful } from './lordPlayer';
+
+// The server draws this number, and the same hands need the same ticks for it.
+vi.mock('node:crypto', async (load) => ({ ...(await load<typeof import('node:crypto')>()), randomInt: () => 4 }));
+function hero(without: readonly string[] = []) {
+  const h = freshHero('An');
+  unlock(h, features.filter((f) => !without.includes(f)), 0);
+  h.quests.push('warden', 'lake', 'kiln', 'palace', ...lordKinds);
+  return h;
+}
+const spec = (kind: LordKind, members = ['a'], hard = false, seed = 4): Ticket => ({
+  ...{ id: randomUUID(), seed, v: 1, kind, step: 0, hard, members },
+  expires: Date.now() + 86400000,
+});
+type Opened = { r: LordRoom; people: Fighter[] };
+function open(kind: LordKind, count = 1, hard = false, seed = 4): Opened {
+  const ids = Array.from({ length: count }, (_, i) => String(i)),
+    r = new lordRooms[kind](spec(kind, ids, hard, seed), 0);
+  return { r, people: ids.map((id, i) => r.zone.join(id, hero(), r.door(i))) };
+}
+type Told = { seen: Map<number, Stroke>; hurt: number };
+/** Everybody plays carefully until it is over, or until `stop` says so. */
+function play({ r, people }: Opened, stop?: (v: LordView) => boolean): Told {
+  const seen = new Map<number, Stroke>();
+  let hurt = 0;
+  while (!r.won && r.zone.t < r.deadline && people.some((p) => !p.dead)) {
+    for (const p of people) {
+      p.lastInput = r.zone.t;
+      p.input = careful(r, p);
+    }
+    r.zone.step();
+    for (const s of r.view().lord!.strokes) seen.set(s.id, s);
+    hurt += r.zone.events.filter((e) => e.type === 'hit' && e.hurt).length;
+    r.zone.events.length = 0;
+    if (stop?.(r.view().lord!)) break;
+  }
+  return { seen, hurt };
+}
+
+/** A room whose lord does nothing but the blows a test asks for. */
+class Bench extends LordRoom {
+  made?: Stroke;
+  constructor(
+    private readonly asks: Parameters<LordRoom['throw']>,
+    ...door: Doorway
+  ) {
+    super('dragon', offset(court, 0, 9), { vigour: 5000, company: 1, hardy: 1 }, 'dragonWater', ...door);
+  }
+  protected *life(): Script {
+    this.made = this.throw(...this.asks);
+    for (;;) yield;
+  }
+  override throw(...asks: Parameters<LordRoom['throw']>) {
+    return super.throw(...asks);
+  }
+}
+const lane: Plate = { shape: 'lane', x: 0, z: 22, face: 0, reach: 9, width: 2.4 };
+const fan: Plate = { shape: 'fan', x: 1, z: 27, face: 0.6, reach: 5, half: 0.7 };
+const band: Plate = { shape: 'band', x: 0, z: 27, face: -1, reach: 6.8, half: 1.2, width: 2.4 };
+const grid = (): Point[] => {
+  const all: Point[] = [];
+  for (let x = -12; x <= 12; x += 0.37) for (let z = 15; z <= 39; z += 0.37) all.push({ x, z });
+  return all;
+};
+const blow = (plate: Plate, more: Partial<Stroke> = {}): Stroke => ({ ...plate, id: 1, from: 0, lands: 60, ends: 60, ...more });
+
+it('meets whoever stands on a plate, along a lane, round a slice and along an arc with round ends', () => {
+  expect([touches(lane, { x: 1.19, z: 25 }), touches(lane, { x: 1.21, z: 25 })]).toEqual([true, false]);
+  expect([touches(lane, { x: 0, z: 21.9 }), touches(lane, { x: 0, z: 31.1 })]).toEqual([false, false]);
+  const at = (turn: number, far: number) => offset({ x: 1, z: 27 }, 0.6 + turn, far);
+  expect([touches(fan, at(0.69, 4.9)), touches(fan, at(0.71, 4.9)), touches(fan, at(0, 5.1))]).toEqual([true, false, false]);
+  const round = (turn: number, far: number) => offset(court, -1 + turn, far);
+  expect([touches(band, round(1.1, 5.7)), touches(band, round(-1.1, 7.9)), touches(band, round(0, 5.5))]).toEqual([true, true, false]);
+  // The middle of the ring and the other side of it are safe.
+  expect([touches(band, court), touches(band, round(Math.PI, 6.8))]).toEqual([false, false]);
+  // At both ends it is half as long as it is wide.
+  const end = round(1.2, 6.8);
+  expect([touches(band, offset(end, 0.2 + Math.PI / 2, 1.1)), touches(band, offset(end, 0.2 + Math.PI / 2, 1.3))]).toEqual([true, false]);
+});
+it('strikes with a front nobody who stands on the plate is spared by, and nobody beside it is met by', () => {
+  const runs: Stroke[] = [
+    blow({ ...lane, z: 15, reach: 24, width: 6 }, { run: 'on', ends: 210 }),
+    blow({ ...fan, reach: 11, half: 0.8 }, { run: 'left', ends: 100 }),
+    blow({ ...fan, reach: 11, half: 0.8 }, { run: 'right', ends: 100 }),
+    blow({ ...fan, reach: 5, half: 2.6 }, { run: 'in', ends: 150 }),
+  ];
+  for (const s of runs) {
+    let met = 0;
+    for (const p of grid()) {
+      let once = false;
+      for (let t = 0; t <= s.ends + 5; t++) once ||= strikes(s, p, t);
+      const t = arrives(s, p);
+      expect(once, [s.run, p.x, p.z].join(' ')).toBe(t !== undefined);
+      if (!touches(s, p)) expect(once).toBe(false);
+      // The very tip of what turns or closes is a hair's breadth, so only what is well inside has to be reached.
+      const inner = touches({ ...s, reach: s.reach - 0.3, half: (s.half ?? 0) - 0.12, width: (s.width ?? 0) - 0.2 }, p);
+      if (inner && distance(s, p) > 0.6) expect(once, [s.run, p.x, p.z].join(' ')).toBe(true);
+      if (once) met++;
+    }
+    expect(met).toBeGreaterThan(100);
+  }
+  // Which way it goes: out along the lane, inwards as a ring, to one side and to the other.
+  const [on, left, right, ring] = runs;
+  expect(front(on, 210)!.z).toBeGreaterThan(front(on, 60)!.z + 20);
+  expect([front(ring, 60)!.reach, front(ring, 150)!.reach, front(ring, 100)!.width]).toEqual([5, 0, thick]);
+  expect(front(left, 100)!.face).toBeGreaterThan(front(left, 60)!.face);
+  expect(front(right, 100)!.face).toBeLessThan(front(right, 60)!.face);
+  expect([front(on, 59), front(on, 211)]).toEqual([undefined, undefined]);
+});
+it('tells a guard of the first blow it can turn, and of water only whoever asks for all', () => {
+  const near = blow(lane, { id: 7 }),
+    water = blow(lane, { id: 8, lands: 40, ends: 40, firm: true }),
+    p = { x: 0, z: 25 };
+  expect(nextBlow([near, water], p, 0)).toMatchObject({ id: 7, warn: 60 });
+  expect(nextBlow([near, water], p, 0, true)).toMatchObject({ id: 8, warn: 40 });
+  expect(nextBlow([near, water], p, 50, true)).toMatchObject({ id: 7 });
+  expect([nextBlow([near], p, 61), nextBlow([near], { x: 9, z: 25 }, 0)]).toEqual([undefined, undefined]);
+});
+
+/** What the blow did to somebody at this place who presses `keys` so many ticks before it arrives. */
+function answer(asks: Parameters<LordRoom['throw']>, at: Point, keys = 0, before = 0, face?: number) {
+  const r = new Bench(asks, spec('dragon'), 0),
+    p = r.zone.join('a', hero(), at);
+  p.lightStep = false;
+  p.auto = false;
+  const full = p.hp;
+  for (let i = 0; i < 260; i++) {
+    const due = r.made && arrives(r.made, p);
+    p.lastInput = r.zone.t;
+    const now = due !== undefined && due - r.zone.t === before;
+    p.input = { x: 0, z: 0, keys: now ? keys : 0 };
+    if (now && face !== undefined) p.input = { x: Math.sin(face), z: Math.cos(face), keys };
+    r.zone.step();
+  }
+  return { lost: full - p.hp, r, p, solved: !!r.credit.get('a')?.solved, held: !!r.proof() && r['defended'].has('a') };
+}
+it('shows a blow for as long as those of the guardians, and hurts once and only where it was shown', () => {
+  expect(answer([lane, 16], { x: 0, z: 25 })).toMatchObject({ lost: 16, solved: false });
+  expect(answer([lane, 16], { x: 2, z: 25 })).toMatchObject({ lost: 0, solved: false });
+  const body = answer([lane, 16], { x: 0, z: 25 }).r.made!,
+    ground = answer([fan, 16, { firm: true }], { x: 0, z: 25 }).r.made!;
+  expect([body.lands - body.from, ground.lands - ground.from]).toEqual([40, 60]);
+  // One that runs meets everybody once, however long it takes to go by.
+  expect(answer([{ ...lane, z: 15, reach: 24 }, 16, { run: 'on', runs: 150, firm: true }], { x: 0, z: 25 }).lost).toBe(16);
+});
+it('is turned by a guard in time, unless it is water, bone or fire, and never finds whoever dashes', () => {
+  const at = { x: 0, z: 25 };
+  expect(answer([lane, 16], at, key.slash, 4)).toMatchObject({ lost: 0, solved: true, held: true });
+  expect(answer([lane, 16, { firm: true }], at, key.slash, 4)).toMatchObject({ lost: 16, solved: false });
+  const wall: Parameters<LordRoom['throw']> = [{ ...lane, z: 15, reach: 24, width: 14 }, 16, { run: 'on', runs: 150, firm: true }];
+  // Straight through the flood.
+  expect(answer(wall, at, key.dash, 6, Math.PI)).toMatchObject({ lost: 0, solved: true });
+});
+it('cannot be reached while it is away, and is no goal for anybody', () => {
+  const { r, people } = open('dragon');
+  const [p] = people,
+    lord = r.enemies[0];
+  while (!lord.away) r.zone.step();
+  Object.assign(p, offset(lord, 0, 1));
+  expect(r.zone['targets'](p, 13)).toEqual([]);
+  const full = lord.hp;
+  for (let i = 0; i < 40; i++) {
+    p.lastInput = r.zone.t;
+    p.input = { x: 0, z: 0, keys: i % 20 ? 0 : key.slash };
+    r.zone.step();
+  }
+  expect(lord.hp).toBe(full);
+});
+
+for (const kind of lordKinds)
+  for (const hard of [false, true])
+    it(['lets', kind, hard ? 'of the hard way' : '', 'be beaten without a scratch that could not be avoided, alone and by four'].join(' '), () => {
+      for (const count of [1, 4]) {
+        const opened = open(kind, count, hard),
+          { seen, hurt } = play(opened),
+          { r } = opened;
+        expect([r.won, count], 'after ' + r.zone.t / HZ).toEqual([true, count]);
+        expect(r.zone.t / HZ).toBeGreaterThan(60);
+        expect(r.earned()).toHaveLength(count);
+        expect(hurt).toBeLessThanOrEqual(hard ? 4 * count : 0);
+        // Whoever stands on a sign has all this time to leave it.
+        for (const s of seen.values()) expect(s.lands - s.from).toBeGreaterThanOrEqual(s.firm ? 60 : 40);
+      }
+    });
+it('ends when everybody has fallen and pays nobody', () => {
+  for (const kind of lordKinds) {
+    const { r, people } = open(kind, 2);
+    while (people.some((p) => !p.dead) && r.zone.t < r.deadline) r.zone.step();
+    expect([r.won, r.zone.t < r.deadline, r.earned()]).toEqual([false, true, []]);
+  }
+});
+
+// Giao Long
+it('shows by the wake where the dragon comes up, under one of them, and its tail under another', () => {
+  for (const count of [1, 3]) {
+    const opened = open('dragon', count);
+    let burst: Stroke[] = [];
+    play(opened, (v) => v.act === 'breach' && (burst = v.strokes).length === Math.min(2, count));
+    const { r, people } = opened,
+      lord = r.enemies[0];
+    expect(lord.away).toBe(true);
+    // Each of the two is under the feet of somebody.
+    for (const s of burst) expect(Math.min(...people.map((p) => distance(p, s)))).toBeLessThan(0.3);
+    expect(burst.every((s) => s.firm && s.shape === 'fan')).toBe(true);
+    const lands = burst[0].lands;
+    while (r.zone.t < lands) r.zone.step();
+    expect(distance(lord, burst[0])).toBeLessThan(1);
+    if (count > 1) expect(burst[1].lands - burst[0].lands).toBeGreaterThanOrEqual(30);
+    // It lies there for three seconds once it has come up.
+    let lies = 0;
+    while (r.view().lord!.act === 'breach') {
+      if (!lord.away) lies++;
+      r.zone.step();
+    }
+    expect(lies).toBeGreaterThan(3 * HZ);
+  }
+});
+it('leaves one gap in the flood that is wide enough, never where somebody waits, and on the hard way a second one elsewhere', () => {
+  for (const hard of [false, true])
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const opened = open('dragon', 1, hard, seed),
+        waves = new Map<number, Stroke[]>();
+      const { seen } = play(opened, (v) => v.act === 'art' && v.motion === 'recover');
+      for (const s of seen.values()) if (s.run === 'on') waves.set(s.lands, [...(waves.get(s.lands) ?? []), s]);
+      const walls = [...waves.values()].slice(0, hard ? 2 : 1);
+      expect(walls.map((w) => w.length)).toEqual(hard ? [2, 2] : [2]);
+      const gaps = walls.map((wall) => {
+        const across = wall[0].face + Math.PI / 2,
+          middle = offset(court, wall[0].face, -12),
+          dry: number[] = [];
+        for (let a = -11; a <= 11; a += 0.05) if (!wall.some((s) => touches(s, offset(offset(middle, across, a), wall[0].face, 12)))) dry.push(a);
+        // One piece of the floor and not two.
+        expect(dry.at(-1)! - dry[0]).toBeCloseTo((dry.length - 1) * 0.05);
+        expect(dry.length * 0.05).toBeGreaterThan(3.3);
+        return (dry[0] + dry.at(-1)!) / 2;
+      });
+      if (hard) expect(Math.abs(gaps[1] - gaps[0])).toBeGreaterThan(2.5);
+    }
+});
+
+it('leaves whoever wears the jade of the dragon where he stands in water, and does not let him slip on ice', () => {
+  const ground = (kind: 'water' | 'ice'): Ground => ({
+    ...{ kind, x: 0, z: 20, face: 0, reach: kind === 'water' ? 14 : 12, width: 6, lands: 0, ends: 9999 },
+  });
+  const moved = (kind: 'water' | 'ice', jade?: 'tide') => {
+    const r = new Encounter({ ...spec('dragon'), kind: 'palace', step: 2 }, 0),
+      h = hero();
+    h.journey!.relics!.won = [lordNumber.dragon];
+    if (jade) h.presets[0].jade = jade;
+    const p = r.zone.join('a', h, { x: 0, z: 23 });
+    p.auto = false;
+    r.enemies[0].next = Infinity;
+    r['ground'] = [ground(kind)];
+    // A few steps to the side, and then nothing more.
+    for (let i = 0; i < 40; i++) {
+      p.lastInput = r.zone.t;
+      p.input = { x: i < 20 ? 1 : 0, z: 0, keys: 0 };
+      r.zone.step();
+    }
+    return p;
+  };
+  const dry = moved('ice', 'tide');
+  expect(moved('water').z).toBeGreaterThan(23.5);
+  expect(moved('water', 'tide').z).toBe(23);
+  expect(moved('ice').x).toBeGreaterThan(dry.x + 0.1);
+  expect(dry.x).toBeCloseTo(moved('water', 'tide').x);
+});
+
+// The door, the prize and what is left of it when somebody goes.
+function room(ids = ['a', 'b'], without: readonly string[] = []) {
+  const events: RegionEvent[] = [];
+  const region = new Region({ area: 'shore', limit: ids.length + 1, saved: null }, (e) => events.push(e));
+  const seats = ids.map((id) => ({ ...{ id, hero: hero(without), receipt: '', place: initial() }, epoch: id, connected: true }));
+  region.handle({ op: 'join', seats });
+  const doAt = (id: string, arg: string, party?: string[]) =>
+    region.handle({ op: 'action', id, party, request: { op: 'action', epoch: id, seq: 1, version: 0, id: 'request', arg } });
+  return { region, events, doAt };
+}
+type World = ReturnType<typeof room>;
+const passages = (events: RegionEvent[]) =>
+  events.flatMap((e) => (e.op === 'persist' ? e.events.flatMap((s) => (s.passage ? [s.passage] : [])) : []));
+const won = (w: World) => passages(w.events).filter((p) => p.won);
+const notices = (w: World, id: string) => w.events.flatMap((e) => (e.op === 'notice' && e.id === id ? [e.message] : []));
+const inRun = (w: World, id: string) => w.region.rooms.view(id, {} as Frame).run;
+function enter(kind: LordKind, ids = ['a', 'b']) {
+  const w = room(ids);
+  w.doAt(ids[0], `run:${kind}:0:${ids.length > 1 ? 'party' : 'solo'}:lead:vi`, ids);
+  if (ids.length > 1) for (const id of ids) w.doAt(id, 'run:ready');
+  w.region.step();
+  w.region.handle({ op: 'settled' });
+  return w;
+}
+const at = (w: World, id = 'a') => w.region.rooms.zone(id).challenge as LordRoom | undefined;
+/** Everybody who is in his room plays carefully. */
+function go(w: World, ticks: number, seq = 1) {
+  for (let i = 0; i < ticks; i++) {
+    for (const id of ['a', 'b']) {
+      const r = at(w, id),
+        p = r?.zone.people.get(id);
+      if (r && p && !p.dead) w.region.handle({ op: 'input', id, seq: seq + i, data: careful(r, p) });
+    }
+    w.region.step();
+    w.region.handle({ op: 'settled' });
+  }
+}
+const finish = (w: World, from = 1) => {
+  for (let n = 0; !won(w).length && n < 360 * HZ; n++) go(w, 1, from + n);
+};
+it('is hidden behind its flag: no door, no word of its treasure, and nobody gets in', () => {
+  const shut = hero(['lords']);
+  expect(doorsOf(shut)).toEqual(['kiln', 'palace']);
+  expect(lordsOf(shut)).toEqual([0, 1, 2, 3, 4]);
+  expect(doorsOf(hero())).toEqual(['kiln', 'palace', ...lordKinds]);
+  expect(lordsOf(hero())).toEqual([0, 1, 2, 3, 4, ...lordKinds.map((kind) => lordNumber[kind])]);
+  for (const kind of lordKinds) {
+    const w = room(['a'], ['lords']);
+    w.doAt('a', `run:${kind}:0:solo:lead:vi`);
+    w.region.step();
+    expect([inRun(w, 'a'), passages(w.events).length]).toEqual([undefined, 0]);
+    // Whoever has not come that far reads what is missing.
+    const early = room(['a']);
+    early.region.zone.people.get('a')!.hero.quests = ['warden', 'lake', 'kiln'];
+    early.doAt('a', `run:${kind}:0:solo:lead:vi`);
+    early.region.step();
+    expect(inRun(early, 'a')).toBeUndefined();
+  }
+});
+it('gives its treasure and its soul for the first win, and nothing but tu vi and ash after it', () => {
+  for (const kind of lordKinds) {
+    const h = hero(),
+      piece = treasureOf(lordNumber[kind])!,
+      number = lordNumber[kind];
+    const win = (): Passage => {
+      const proof = { a: { ticks: 1, hits: 0, solved: true, defended: true } };
+      return { ticket: spec(kind), won: true, earned: ['a'], guests: [], proof };
+    };
+    const before = h.xp,
+      might = strength(h).total,
+      told = passage(h, 'a', win());
+    expect(told).toContain(fights[kind]);
+    const { relics } = h.journey!;
+    expect(relics!.won).toEqual([number]);
+    applyRelic(h, 'soul:' + number);
+    expect(relics!.taken).toEqual([number]);
+    expect(piece).toBeTruthy();
+    expect(h.xp - before).toBe(26);
+    // The soul is one per cent of health and nothing else is.
+    expect(strength(h).total - might).toBeGreaterThan(0);
+    expect(strength(h).total - might).toBeLessThan(20);
+    const again = strength(h).total;
+    passage(h, 'a', win());
+    expect([relics!.won, relics!.taken, strength(h).total]).toEqual([[number], [number], again]);
+    // There is no stage after it, so there is nothing to keep.
+    expect(h.journey!.runs!.tickets[kind]).toBeUndefined();
+  }
+});
+it('lets a party go in together, and goes on for whoever stays when the other leaves', () => {
+  for (const kind of lordKinds) {
+    const w = enter(kind);
+    expect(inRun(w, 'a')).toMatchObject({ kind, step: 0, boss: fights[kind], alive: 2 });
+    go(w, 15 * HZ);
+    w.doAt('b', 'run:leave');
+    expect(inRun(w, 'b')).toBeUndefined();
+    finish(w, 1 + 15 * HZ);
+    expect(won(w).map((e) => e.earned), notices(w, 'a').at(-1)).toEqual([['a']]);
+    expect(inRun(w, 'a')).toBeUndefined();
+  }
+});
+it('puts everybody back at the dock when all have fallen, with what they had', () => {
+  for (const kind of lordKinds) {
+    const w = enter(kind);
+    for (let i = 0; i < 300 * HZ && inRun(w, 'a'); i++) w.region.step();
+    expect(won(w)).toHaveLength(0);
+    for (const id of ['a', 'b']) {
+      expect(notices(w, id).at(-1)).toContain('Cả đội đã gục');
+      const p = w.region.zone.people.get(id)!;
+      expect([p.dead, p.hp, p.hero.xp]).toEqual([0, p.max, 0]);
+      expect(distance(p, origin)).toBeLessThan(6);
+    }
+    // And the door is open again.
+    w.doAt('a', `run:${kind}:0:solo:lead:vi`);
+    w.region.step();
+    expect(inRun(w, 'a')).toMatchObject({ kind });
+  }
+});
+it('waits half a minute for the last one whose line is cut, and closes when he does not come back', () => {
+  for (const [away, stays] of [[25, true], [35, false]] as const) {
+    const w = enter('dragon', ['a']);
+    go(w, 10 * HZ);
+    w.region.handle({ op: 'presence', id: 'a', epoch: 'a', connected: false });
+    for (let i = 0; i < away * HZ; i++) {
+      // Nobody is there to dodge. Only the wait is measured.
+      const p = at(w)?.zone.people.get('a');
+      if (p) p.hp = p.max;
+      w.region.step();
+    }
+    w.region.handle({ op: 'presence', id: 'a', epoch: 'a', connected: true });
+    w.region.step();
+    expect(!!inRun(w, 'a'), away + ' s').toBe(stays);
+    expect([w.region.rooms['rooms'].size, won(w).length]).toEqual([stays ? 1 : 0, 0]);
+  }
+});
+it('leaves nobody inside when the worker stops in the middle of a fight', () => {
+  for (const kind of lordKinds) {
+    const w = enter(kind, ['a']);
+    go(w, 12 * HZ);
+    w.region.handle({ op: 'presence', id: 'a', epoch: 'a', connected: false });
+    const last = w.events.filter((e) => e.op === 'persist').at(-1)!;
+    if (last.op !== 'persist') throw Error('nothing saved');
+    const h = structuredClone(at(w)!.zone.people.get('a')!.hero);
+    for (const e of passages(w.events)) passage(h, 'a', e);
+    const [, place] = last.positions.find(([id]) => id === 'a')!;
+    const region = new Region({ area: 'shore', limit: 4, saved: { t: last.tick, state: last.state } }, () => {});
+    region.handle({ op: 'join', seats: [{ id: 'a', hero: h, receipt: '', place, epoch: 'a', connected: true }] });
+    region.step();
+    expect(region.rooms.view('a', {} as Frame).run).toBeUndefined();
+    expect(region.zone.people.get('a')).toMatchObject({ dead: 0 });
+    expect([...region.zone.mobs.values()].some((m) => isLord(m.kind))).toBe(false);
+    expect([h.xp, h.journey!.relics!.won]).toEqual([0, []]);
+    region.handle({ op: 'settled' });
+    const arg = `run:${kind}:0:solo:lead:vi`;
+    region.handle({ op: 'action', id: 'a', request: { op: 'action', epoch: 'a', seq: 1, version: 0, id: 'again', arg } });
+    expect(region.rooms.view('a', {} as Frame).run).toMatchObject({ kind, boss: fights[kind] });
+  }
+});
+
+it('says on the page what the server says, and says everything in both languages', () => {
+  const words = vietnamese as Record<string, unknown>;
+  for (const [tip, text] of Object.entries(tips)) expect(words[tip], tip).toBe(text);
+  for (const kind of lordKinds) {
+    const said = ['', 'Place', 'Entry', '_lead', '_blade', '_cover', 'Peril', 'Omen'].map((what) => words[kind + what]);
+    const { lead, blade, cover } = duties[kind];
+    expect(said).toEqual([
+      ...[fights[kind], expeditions[kind].name, expeditions[kind].entry],
+      ...[lead, blade, cover, perils[kind], omens[kind]],
+    ]);
+  }
+  expect(Object.keys(english)).toEqual(Object.keys(vietnamese));
+});

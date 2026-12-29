@@ -48,6 +48,7 @@ import {
   type Relic,
   type Robe,
 } from '../../src/world/relics';
+import { lordKinds } from '../../src/world/lords';
 import { passage, type Dungeon, type Passage } from '../../src/world/runs';
 import { offset, places, pt } from '../../src/world/shore';
 import { add, work } from '../../src/world/workshop';
@@ -63,11 +64,12 @@ function hero(calling: Calling = 'sword', flags: readonly (typeof features)[numb
   unlock(h, [...flags], 0);
   return h;
 }
+const everyLord = Array.from({ length: lords }, (_, lord) => lord);
 /** Somebody who has beaten every lord and picked the whole first set. */
 function rich(calling: Calling = 'sword', worn: { robe?: Robe; jade?: Jade } = {}) {
   const h = hero(calling);
   h.quests.push('gate', 'kiln', 'palace', 'warden');
-  Object.assign(h.journey!.relics!, { won: [0, 1, 2, 3, 4], own: [...firstSet], forest: forestNeed });
+  Object.assign(h.journey!.relics!, { won: everyLord, own: [...firstSet], forest: forestNeed });
   Object.assign(h.presets[0], worn);
   return h;
 }
@@ -80,9 +82,9 @@ const win = (kind: Dungeon, step: number, id = 'a', guests: string[] = []): Pass
 
 it('has two places with one sentence for each piece, the same one on the page and in every receipt', () => {
   expect(Object.keys(robes)).toHaveLength(5);
-  expect(Object.keys(jades)).toHaveLength(4);
+  expect(Object.keys(jades)).toHaveLength(5);
   expect(firstSet.map((id) => relics[id].place).sort()).toEqual(['jade', 'jade', 'robe', 'robe']);
-  expect(Array.from({ length: lords }, (_, lord) => treasureOf(lord))).toEqual(['ember', 'shade', 'ferry', 'twin', 'bell']);
+  expect(everyLord.map(treasureOf)).toEqual(['ember', 'shade', 'ferry', 'twin', 'bell', 'tide']);
   for (const id of relicIds) {
     const { name, rule, takes } = relics[id];
     expect([vietnamese[id], vietnamese[`${id}Rule`]]).toEqual([name, rule]);
@@ -147,6 +149,8 @@ it('lets one person alone pick the whole first set, on either way of hunting and
   expect(deeds.every((d) => deedDone(h, d))).toBe(true);
   for (const id of ['cloud', 'drop', 'calm']) applyRelic(h, 'take:' + id);
   expect(picks(h)).toBe(0);
+  // The lords of the Tower come after these, each behind a door of his own.
+  for (const kind of lordKinds) passage(h, 'a', win(kind, 0));
   expect(owned(h).sort()).toEqual([...relicIds].sort());
   for (const id of firstSet) expect(() => applyRelic(h, 'take:' + id)).toThrow('Không chọn được món này');
   expect(() => applyRelic(h, 'take:ember')).toThrow('Không chọn được món này');
@@ -215,13 +219,13 @@ it('takes a soul in once, anywhere out of a fight, for one percent of health eac
       expect(resolveHero(h)).toMatchObject({ max: Math.round(max * (1 + (lord + 1) / 100)), power, poise, tempo });
       expect(() => journeyCommand(h, far, 'relic:soul:' + lord, 0)).toThrow('Đã hấp thụ hồn này');
     }
-    for (const bad of ['5', '-1', '', '1.0', '00', 'x']) expect(() => applyRelic(h, 'soul:' + bad)).toThrow('Chưa có hồn này');
+    for (const bad of [String(lords), '-1', '', '1.0', '00', 'x']) expect(() => applyRelic(h, 'soul:' + bad)).toThrow('Chưa có hồn này');
     // Another calling is still the same person.
     const next = callings.find((c) => c !== calling)!;
     changeCalling(h, next, 0);
     unlock(h, [...features], 0);
     expect(waitingSouls(h)).toEqual([]);
-    expect(resolveHero(h).max).toBe(Math.round(resolveHero(hero(next)).max * 1.05));
+    expect(resolveHero(h).max).toBe(Math.round(resolveHero(hero(next)).max * (1 + lords / 100)));
     const { parts } = strength(h);
     expect(parts.at(-1)).toMatchObject({ source: 'soul', power: 0, tempo: 0, poise: 0 });
   }
@@ -691,8 +695,8 @@ it('shows the card wherever gear changes, and the way to each piece on its page'
   const all = page(WorldRelics, h);
   for (const id of relicIds) expect(all).toContain(relics[id].name + '|');
   for (const id of relicIds) expect(all).toContain(relics[id].rule);
-  expect(all).toContain('Đã hấp thụ 1/5');
-  expect(all.match(/\|Hấp thụ\|/g)).toHaveLength(4);
+  expect(all).toContain('Đã hấp thụ 1/' + lords);
+  expect(all.match(/\|Hấp thụ\|/g)).toHaveLength(lords - 1);
   const poor = page(WorldRelics, hero());
   for (let lord = 0; lord < lords; lord++) expect(poor).toContain('Thắng ' + lordName(lord));
   expect(poor).not.toMatch(/\|(Hấp thụ|Mang vào|Chọn)\|/);
@@ -706,7 +710,7 @@ it('shows the card wherever gear changes, and the way to each piece on its page'
   h.journey!.bench!.waiting.push({ ...h.journey!.bench!.items[0], id: 'r9' });
   expect(page(WorldWorkshop, h)).toContain('Nhận vào kho');
   h.journey!.relics!.taken = [0, 1];
-  expect(page(Training, h, { page: 'stats' })).toContain('Hồn thủ lĩnh · Đã hấp thụ 2/5|+3 HP');
+  expect(page(Training, h, { page: 'stats' })).toContain('Hồn thủ lĩnh · Đã hấp thụ 2/' + lords + '|+3 HP');
 });
 it('plays the scene of a soul once, with the health before and after, and a way out of it', () => {
   const h = rich(),

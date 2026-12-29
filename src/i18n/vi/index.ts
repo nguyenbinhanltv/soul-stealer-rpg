@@ -14,6 +14,7 @@ import hub from './hub';
 import hunts from './hunts';
 import keys from './keys';
 import lobby from './lobby';
+import lords from './lords';
 import notices from './notices';
 import relics from './relics';
 import settings from './settings';
@@ -21,4 +22,4 @@ import title from './title';
 import world from './world';
 import worldSettings from './worldSettings';
 
-export default { account, arena, arms, choices, common, controls, fight, foes, gifts, glossary, hub, hunts, keys, lobby, notices, relics, settings, title, world, worldSettings } satisfies Record<keyof typeof english, unknown>;
+export default { account, arena, arms, choices, common, controls, fight, foes, gifts, glossary, hub, hunts, keys, lobby, lords, notices, relics, settings, title, world, worldSettings } satisfies Record<keyof typeof english, unknown>;

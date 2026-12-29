@@ -2,7 +2,7 @@ import type { Hero, Preset } from './build';
 import { enabled, type Site } from './journey';
 import { HZ, type Frame } from './protocol';
 import { requireRule } from './rules';
-import { expeditions, fightAt, fights, type Dungeon, type Fight } from './runs';
+import { doorsOf, expeditions, fightAt, fights, type Dungeon, type Fight } from './runs';
 import { distance, places } from './shore';
 
 /** What lies in the two places beside the weapon and the charm. None of these gives a number: each changes one rule of a
@@ -36,6 +36,12 @@ export const jades = {
     rule: 'Trong hai giây sau khi mất máu, đánh trúng kẻ gây ra là lấy lại một phần ba.',
     lord: 'bell',
   },
+  tide: {
+    place: 'jade',
+    name: 'Ngọc Giao Long',
+    rule: 'Nước không cuốn được bạn và băng không làm bạn trượt chân.',
+    lord: 'dragon',
+  },
 } as const satisfies Record<string, Piece>;
 export type Robe = keyof typeof robes;
 export type Jade = keyof typeof jades;
@@ -48,10 +54,15 @@ export const isRelic = (id: string): id is Relic => Object.hasOwn(relics, id);
 export const firstSet = relicIds.filter((id) => relics[id].lord === undefined);
 
 /** The number by which a saved book knows each lord. The books of everybody hold them, so none of these ever changes. */
-export const lordNumber: Record<Fight, number> = { keeper: 0, shade: 1, ferryman: 2, twins: 3, bell: 4 };
+export const lordNumber: Record<Fight, number> = { keeper: 0, shade: 1, ferryman: 2, twins: 3, bell: 4, dragon: 5 };
 /** Whom a number in a book means, if anybody. */
 export const lordOf = (lord: number) => (Object.keys(lordNumber) as Fight[]).find((fight) => lordNumber[fight] === lord);
 export const lords = Object.keys(lordNumber).length;
+/** Those behind the doors that somebody sees, and whoever was beaten before a door was shut again. */
+export const lordsOf = (h: Hero) => {
+  const seen: number[] = doorsOf(h).flatMap((kind) => expeditions[kind].fights.map((fight) => lordNumber[fight]));
+  return [...new Set([...seen, ...(h.journey?.relics?.won ?? [])])];
+};
 export function treasureOf(lord: number) {
   const fight = lordOf(lord);
   return relicIds.find((id) => fight && relics[id].lord === fight)!;

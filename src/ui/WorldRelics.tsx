@@ -10,7 +10,7 @@ import {
   lordName,
   lordNumber,
   lordOf,
-  lords,
+  lordsOf,
   owned,
   picks,
   relicIds,
@@ -30,7 +30,6 @@ import { Mark } from './parts/Mark';
 import { WorldCompare } from './WorldCompare';
 import type { AdventureProps } from './WorldAdventure';
 
-const treasures = relicIds.filter((id) => relics[id].lord !== undefined);
 const home = (lord: number) => Object.values(expeditions).find(({ fights }) => (fights as Fight[]).includes(lordOf(lord)!))!.name;
 
 /** The robe and the jade of the set in use, the first set to choose from, what the lords left and their souls. `tab` names
@@ -53,6 +52,7 @@ export function WorldRelics({ hero: h, frame, self, send, track, busy, tab }: Ad
     left = picks(h),
     souls = waitingSouls(h),
     taken = h.journey!.relics!.taken,
+    lords = lordsOf(h),
     told = /^lord:(\d)$/.exec(tab ?? '')?.[1],
     fresh = told && lordOf(+told) ? told : undefined;
   const offerFor = (command: string, name: string) => (
@@ -129,8 +129,8 @@ export function WorldRelics({ hero: h, frame, self, send, track, busy, tab }: Ad
       )}
       <h3 className="display">{t('relics.souls')}</h3>
       <p>{t('relics.soulsNote')}</p>
-      <p>{t('relics.count', { n: taken.length, all: lords })}</p>
-      {Array.from({ length: lords }, (_, lord) => lord).filter((lord) => String(lord) !== fresh).map(soul)}
+      <p>{t('relics.count', { n: taken.length, all: lords.length })}</p>
+      {lords.filter((lord) => String(lord) !== fresh).map(soul)}
       <h3 className="display">{t('relics.first')}</h3>
       <p>{t('relics.firstNote')}</p>
       {deeds.map((d) => (
@@ -142,12 +142,12 @@ export function WorldRelics({ hero: h, frame, self, send, track, busy, tab }: Ad
       {firstSet.map((id) => piece(id))}
       <h3 className="display">{t('relics.treasures')}</h3>
       <p>{t('relics.treasuresNote')}</p>
-      {treasures
-        .map((id) => [id, lordNumber[relics[id].lord!]] as const)
-        .filter(([, lord]) => String(lord) !== fresh)
-        .map(([id, lord]) => {
-          return piece(id, mine.includes(id) ? undefined : t('relics.beat', { lord: lordName(lord), place: home(lord) }));
-        })}
+      {relicIds
+        .map((id) => ({ id, lord: relics[id].lord && lordNumber[relics[id].lord] }))
+        .filter(({ lord }) => lord !== undefined && lords.includes(lord) && String(lord) !== fresh)
+        .map(({ id, lord }) =>
+          piece(id, mine.includes(id) ? undefined : t('relics.beat', { lord: lordName(lord!), place: home(lord!) })),
+        )}
       <p>{t('relics.bound')}</p>
     </>
   );

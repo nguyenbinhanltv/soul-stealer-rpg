@@ -23,7 +23,7 @@ import { covers, notice, type Ground, type Rune } from '../../src/world/runs';
 import { constrain, distance, offset, origin, toward, type Point } from '../../src/world/shore';
 import type { Challenge, Mob, Settlement, Zone } from '../../src/world/zone';
 import { Effort, idle, living } from './effort';
-import { chamber } from './encounter';
+import { chamber } from './trial';
 import { fire, scorch } from './floor';
 import type { Ending, Room } from './rooms';
 import { alternate } from './twins';

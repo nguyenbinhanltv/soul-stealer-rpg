@@ -4,6 +4,8 @@ import { requireRule } from './rules';
 import { animals, stable } from './animals';
 import type { Grade, HuntView } from './hunts';
 import { lordFell, pickOpened, picks } from './relics';
+import { enabled } from './journey';
+import { isLord, type LordView } from './lords';
 import { HZ } from './protocol';
 import { distance, toward, type Point } from './shore';
 /** Everybody who is fought behind these doors. What is told of one of them, here or on the server, hangs on this name and
@@ -14,20 +16,33 @@ export const fights = {
   ferryman: 'Người đưa đò',
   twins: 'Đôi hộ đăng',
   bell: 'Chủ chuông',
+  dragon: 'Giao Long',
 };
 export type Fight = keyof typeof fights;
-type Expedition = { name: string; need: string; entry: string; fights: Fight[]; minutes: number };
+type Expedition = { name: string; need: string; entry: string; fights: Fight[]; minutes: number; badge: string };
 export const expeditions = {
-  kiln: { name: 'Lò chìm', need: 'warden', entry: 'Đánh bại Thạch Vệ', fights: ['keeper', 'shade'], minutes: 12 },
+  kiln: { name: 'Lò chìm', need: 'warden', entry: 'Đánh bại Thạch Vệ', fights: ['keeper', 'shade'], minutes: 12, badge: 'Vân than' },
   palace: {
     name: 'Điện Vọng Chuông',
     need: 'kiln',
     entry: 'Vượt Lò chìm',
     fights: ['ferryman', 'twins', 'bell'],
     minutes: 30,
+    badge: 'Nét chuông',
+  },
+  // Each of the lords of the Tower holds one by himself, and so can come without the others. Its name is his kind.
+  dragon: {
+    name: 'Vực Giao Long',
+    need: 'palace',
+    entry: 'Vượt Điện Vọng Chuông',
+    fights: ['dragon'],
+    minutes: 10,
+    badge: 'Vảy rồng',
   },
 } satisfies Record<string, Expedition>;
 export type Dungeon = keyof typeof expeditions;
+/** The doors somebody sees. Those of the lords have a switch of their own. */
+export const doorsOf = (h: Hero) => (Object.keys(expeditions) as Dungeon[]).filter((kind) => !isLord(kind) || enabled(h, 'lords'));
 /** A ticket says how far somebody has come, and this who stands there. */
 export const fightAt = (kind: Dungeon, step: number): Fight => expeditions[kind].fights[step];
 export const readyPrompt = (kind: Dungeon) => expeditions[kind].name + ' · Mở Đồng hành để xác nhận';
@@ -52,7 +67,7 @@ export type Passage = {
   ending?: string;
   proof?: Record<string, BossEffort>;
 };
-export type RunBook = { tickets: Partial<Record<Dungeon, Ticket>>; clears: Record<Dungeon, number>; medals: string[] };
+export type RunBook = { tickets: Partial<Record<Dungeon, Ticket>>; clears: Partial<Record<Dungeon, number>>; medals: string[] };
 export const newRuns = (): RunBook => ({ tickets: {}, clears: { kiln: 0, palace: 0 }, medals: [] });
 export type LobbyView = Gathering & ({ kind: Dungeon; step: number; hard: boolean } | { kind: 'hunt'; grade: Grade });
 type Gathering = {
@@ -99,6 +114,11 @@ export const duties: Record<Fight, Record<Role, string>> = {
     blade: 'Dồn đòn khi lõi lộ, dừng khi khiên dựng lại.',
     cover: 'Đỡ hoặc né đòn chuông gần người đi ấn.',
   },
+  dragon: {
+    lead: 'Theo dõi vệt nước, gọi chỗ nó trồi lên và khe hở của lũ.',
+    blade: 'Bám sát đầu rồng, dồn đòn khi nó đuối sức.',
+    cover: 'Đứng gần đầu rồng, đỡ cú đớp cho cả đội.',
+  },
 };
 /** What the hard difficulty adds to each fight, besides health. */
 export const perils: Record<Fight, string> = {
@@ -107,12 +127,14 @@ export const perils: Record<Fight, string> = {
   ferryman: 'Thuyền trôi quanh sân, phải đuổi theo.',
   twins: 'Hai hộ đăng đổi khiên nhanh hơn.',
   bell: 'Khiên dựng lại thì đi ngược ba ấn.',
+  dragon: 'Lũ dâng hai đợt, khe đợt sau nằm chỗ khác.',
 };
 /** What the floor does, for whoever commands it. */
 export const omens: Partial<Record<Fight, string>> = {
   ferryman:
     'Nước chảy theo mũi tên trên sàn, cuốn chậm cả người lẫn thuyền. Cú nện không ai đỡ sẽ đánh thuyền về chỗ cũ.',
   bell: 'Cứ hai đòn, chuông gọi lại một thế. Nước đẩy lùi, lửa cháy trên sàn, băng làm trượt chân. Dấu hiện trước một giây.',
+  dragon: 'Rồng lặn thì không gì chạm tới. Vệt nước chỉ chỗ nó trồi lên. Lũ là bức tường nước có một khe hở.',
 };
 export type Rune = Point & { label: string; done: boolean };
 /** The mark that is led about, drawn as the boat itself. */
@@ -159,6 +181,8 @@ export type RunView = {
   /** Only in company. */
   role?: Role;
   choice?: boolean;
+  /** What the lord of the Tower who is fought here does. */
+  lord?: LordView;
 };
 /** A private room as its fighters see it. */
 export type Outing = RunView | HuntView;
@@ -172,6 +196,7 @@ const pay: Record<Fight, [story: number, hard: number]> = {
   ferryman: [20, 30],
   twins: [26, 38],
   bell: [26, 40],
+  dragon: [26, 40],
 };
 export const spoils = (kind: Dungeon, step: number, hard: boolean) => ({
   xp: pay[fightAt(kind, step)][+hard],
@@ -196,6 +221,7 @@ export function dropTicket(h: Hero, kind: Dungeon, now: number) {
 }
 export function allowed(h: Hero, kind: Dungeon) {
   if (!h.journey?.active || !h.journey.features.includes('runs') || !h.journey.runs) return 'Chưa mở phụ bản';
+  if (!doorsOf(h).includes(kind)) return 'Chưa mở phụ bản này';
   return h.quests.includes(expeditions[kind].need) ? '' : expeditions[kind].entry;
 }
 /** What was decided before the last guardian, for the chapter that asks again. Both choices stay open there. */
@@ -239,8 +265,8 @@ export function passage(h: Hero, id: string, e: Passage) {
   if (last && !guest) {
     delete b.tickets[t.kind];
     flag(h, t.kind);
-    b.clears[t.kind]++;
-    const badge = t.hard ? hardMedal(t.kind) : t.kind === 'kiln' ? 'Vân than' : 'Nét chuông';
+    b.clears[t.kind] = (b.clears[t.kind] ?? 0) + 1;
+    const badge = t.hard ? hardMedal(t.kind) : spec.badge;
     if (!b.medals.includes(badge)) b.medals.push(badge);
     if (e.ending) flag(h, 'run-' + e.ending);
   } else if (!guest) b.tickets[t.kind] = { ...structuredClone(t), step: t.step + 1 };
