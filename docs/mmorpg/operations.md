@@ -173,6 +173,7 @@ Bản web mặc định và `pnpm dev` giữ chế độ sân hồ. Cờ `VITE_W
 | `WORLD_INVITE` | Mã mời khi tạo nhân vật. Bắt buộc khi origin không phải localhost hoặc 127.0.0.1. Đổi mã để ngừng nhận đăng ký bằng mã cũ. |
 | `WORLD_LIMIT` | Số chỗ mỗi vùng. Máy cục bộ mặc định 20. Manifest thử để 4. |
 | `WORLD_HOST`, `WORLD_PORT` | Địa chỉ lắng nghe. Container dùng 0.0.0.0 và 8092. |
+| `WORLD_RECEIPT_KEYS` | Khóa công khai để kiểm tra [phiếu của Tháp](#thap). Để trống thì không nhận phiếu nào. |
 | `WORLD_ADDRESS_HEADER` | Tên header chứa địa chỉ thật của khách, do lớp ngoài cùng ghi đè. Bản K3s dùng `CF-Connecting-IP`. Bỏ trống thì lấy địa chỉ của kết nối. |
 
 Mỗi địa chỉ có 100 yêu cầu thay đổi và 600 lượt đọc hoặc mở kết nối trong một phút. Cả dịch vụ nhận tối đa 100 lần nhập sai mã mời, mã liên kết hoặc mã khôi phục mỗi phút, và 16 lượt đọc chờ kho cùng lúc. Địa chỉ IPv6 gộp theo /64. Chỉ đặt header mà khách không tự gửi được qua lớp ngoài. `X-Forwarded-For` và `X-Real-IP` không đạt điều này trên ingress hiện tại. Ai gọi thẳng vào ingress, không qua Cloudflare, vẫn tự ghi được `CF-Connecting-IP`.
@@ -240,12 +241,91 @@ Tính năng `account` cho người chơi đăng nhập mà chưa cần kiếm s�
 - Mỗi lần khởi động, bản mới tự khớp `world_account` theo `world_identity`: thêm người bản cũ vừa liên kết, xóa tài khoản và mã của người bản cũ vừa xóa. **Bản cũ không xóa các bảng mới.** Nếu ở hẳn với bản cũ thì xóa tay sau khi sao lưu, để không giữ danh tính của người đã xin xóa:
 
 ```sql
+DROP TABLE world_settings, world_tower_import, world_tower_link, world_tower;
 DROP TABLE world_account_access, world_account_code, world_account_device, world_account_ended, world_account_ousted, world_account;
 ```
 
 - Khi bật, mỗi lần mở trang sẽ gia hạn phiên thêm 30 ngày và cookie thêm 180 ngày, không cần bấm **Tiếp tục**. Tối đa mỗi giờ ghi một lần.
 - `GET /world/session` trả lời cả khi vùng đang nạp lại, kèm `closed: true`. Người chưa có cookie được trả lời mà không đọc CSDL. `account` là `null` khi chưa đăng nhập, có số mã còn lại khi đã đăng nhập. `fighter` có tên, cảnh, tu vi và vùng nếu có kiếm sĩ.
-- Người chưa có kiếm sĩ tự **Xóa tài khoản** ở màn hình vào thế giới, sau khi đăng nhập lại đúng tài khoản. Xóa ngay, không chờ 30 ngày, vì tài khoản đó chưa có gì để mất. Khi Tháp bắt đầu lưu dữ liệu vào tài khoản thì phải thêm thời gian chờ ở đây.
+- Người chưa có kiếm sĩ tự **Xóa tài khoản** ở màn hình vào thế giới, sau khi đăng nhập lại đúng tài khoản. Tài khoản chưa có dữ liệu Tháp thì xóa ngay, vì chưa có gì để mất. Có dữ liệu Tháp thì chờ **30 ngày** như kiếm sĩ, và người chơi giữ lại được ở cùng màn hình đó. Xem [Tháp trên tài khoản](#thap).
+
+<a id="thap"></a>
+### Tháp trên tài khoản
+
+Tính năng `tower` giữ tiến trình Tháp Vô Hạn và cài đặt theo tài khoản, và đổi lượt chơi Tháp thành tro cho kiếm sĩ. **Hiện đang tắt ở cả hai phía:** máy chủ cần `tower` trong `WORLD_FEATURES`, trang cần cờ `tower` trong `src/flags.ts`. Bật một phía thì chưa có gì thay đổi với người chơi.
+
+- `tower` cần `account`, thiếu thì coi như tắt. `all` không gồm cả hai, muốn đủ thì ghi `all,account,tower`.
+- Chơi Tháp không cần kiếm sĩ, không hỏi mã mời và không chiếm chỗ trong vùng. Khách, người mất mạng và người chưa bật vẫn chơi bằng dữ liệu trên máy như trước.
+- **Tro.** Mỗi tầng đã qua được 3 tro, theo `src/tower/rewards.ts`. Tháp và Võ Đài cùng chung mức **210 tro mỗi ngày** cho một kiếm sĩ. Ngày tính từ 0 giờ UTC theo đồng hồ CSDL. Không có tu vi, không có đồ. Tài khoản chưa có kiếm sĩ vẫn được giữ kỷ lục, và có bảy ngày để tạo kiếm sĩ rồi nhận tro.
+- **Không ai tự khai được thưởng.** Máy chủ bảng điểm chạy lại lượt chơi rồi ký phiếu. Trang mang phiếu sang thế giới mở. Hai máy chủ không gọi nhau. Phiếu ghi mã lượt, tài khoản, tầng, mùa và giờ, có hạn bảy ngày. Mỗi lượt chỉ vào sổ một lần, với nguồn `tower/<mã lượt>`.
+- Chỉ lượt do bảng điểm kiểm tra mới có phiếu, nên người chơi phải đặt tên trên bảng điểm. Lúc bảng điểm quá đông, lượt vẫn được tính điểm nhưng có thể không có phiếu.
+
+**CSDL lên phiên bản 7** ngay lần khởi động đầu, dù tắt hay bật. Bốn bảng mới, không sửa bảng cũ. Hai chỉ mục mới trên `world_receipt` mất khoảng 2 giây với một triệu biên nhận, đo trên máy ngày 29/12/2026.
+
+| Bảng | Giữ gì |
+| --- | --- |
+| `world_tower` | Mỗi tài khoản một dòng: kỷ lục, sách hồn, dấu quyết đấu, kiếm phái, bản dựng và số phiên bản. `proven` trong `profile` là lượt xa nhất đã có chữ ký. `closing` là lúc xóa, chỉ dùng cho tài khoản chưa có kiếm sĩ. |
+| `world_tower_link` | Tài khoản nào đi với người chơi nào trên bảng điểm, một đối một. Chỉ giữ bản băm. |
+| `world_tower_import` | Hồ sơ trước và sau mỗi lần nhập, để hoàn tác trong 30 ngày. Giữ 20 lần gần nhất, quá hạn tự xóa. |
+| `world_settings` | Ngôn ngữ, phím và trợ năng, kèm giờ đổi của từng mục. Bản mới nhất thắng. Đồ họa và âm lượng ở lại máy. |
+
+Cả bốn đều gắn với `world_account`, nên xóa kiếm sĩ hoặc tài khoản thì mất theo, kể cả khi bản cũ xóa. Bảng điểm có thêm bảng `proofs`, giữ kết quả từng lượt trong bảy ngày để ký lại khi cần. Bảng này không nằm trong tệp xuất bảng điểm.
+
+**Khóa.** Có hai nửa, ở hai Secret khác nhau:
+
+| Secret | Ai đọc | Dùng để |
+| --- | --- | --- |
+| `soul-stealer-rpg-receipt` | Bảng điểm, biến `RECEIPT_KEY` | Ký phiếu. **Bí mật.** |
+| `soul-stealer-rpg-world-receipts` | Thế giới mở, biến `WORLD_RECEIPT_KEYS` | Kiểm tra chữ ký. Không ký được gì. |
+
+```sh
+bash scripts/k3s.sh receipts new      # tạo khóa, hoặc đổi khóa theo lịch
+bash scripts/k3s.sh receipts leaked   # đổi khóa khi nghi bị lộ
+bash scripts/k3s.sh receipts off      # bỏ khóa, không ký và không nhận phiếu nữa
+```
+
+- Lệnh tự tạo cặp khóa Ed25519 trên máy này, gửi thẳng vào cụm, xóa tệp tạm và không in khóa ra. Không ai cần giữ bản sao: mất khóa thì tạo khóa mới. Không đưa khóa vào Git, chat hay phiếu công khai.
+- Mỗi lệnh khởi động lại cả thế giới mở lẫn trang. Người đang ở thế giới mở bị ngắt trong chốc lát, nên chọn lúc vắng.
+- `new` giữ thêm nửa công khai của khóa liền trước, nên phiếu đang trên đường vẫn được nhận. Người chơi không mất gì.
+- `GET /api/healthz` ghi tên tám ký tự của khóa đang ký ở trường `receipts`. Nhật ký lúc khởi động của thế giới mở có dòng `World receipts` với tên các khóa được tin. Tên không phải bí mật. Tên phía bảng điểm phải có trong danh sách phía thế giới mở.
+- Khóa hỏng không làm máy chủ dừng. Bảng điểm ghi `cannot sign, so there are no receipts`, thế giới mở ghi `World receipts closed`.
+- Khi tắt khóa, lượt chơi trong lúc đó không có tro, cũng không nhận bù được sau này.
+
+**Lộ khóa.** Ai có nửa bí mật thì tự viết được phiếu cho tài khoản của mình, nhiều nhất 210 tro mỗi ngày cho một kiếm sĩ và một kỷ lục giả trên hồ sơ của chính họ. Không đụng được tới đồng, đồ, tu vi, bảng điểm hay tài khoản khác.
+
+1. Chạy `receipts leaked` ngay. Mọi phiếu ký bằng khóa cũ bị từ chối. Trang của người chơi thật tự xin phiếu mới, nên họ không mất gì.
+2. Đối chiếu hai bên. Lệnh đầu in lượt đã vào sổ, lệnh sau in lượt bảng điểm đã kiểm tra trong bảy ngày qua, cùng dạng `tower/<mã lượt> <tầng>`. Lượt không có ở bảng điểm, hoặc khác số tầng, là phiếu giả.
+
+```sql
+SELECT source, split_part(command, ':', 2) FROM world_receipt WHERE source LIKE 'tower/%' AND at > now() - interval '6 days';
+```
+
+```sh
+kubectl -n indie-game-libraries exec deploy/soul-stealer-rpg -c board -- node -e 'const { DatabaseSync } = require("node:sqlite"); for (const { id, wave } of new DatabaseSync("/data/board.sqlite", { readOnly: true }).prepare("SELECT id, wave FROM proofs").all()) console.log("tower/" + id, wave)'
+```
+
+3. Không trừ tro bằng SQL, vì sổ sẽ lệch. Ghi lại rồi để chủ dự án quyết định.
+
+**Thứ tự mở.** Làm lần lượt, mỗi bước xong mới sang bước sau.
+
+1. **Sao lưu ra ngoài máy chủ phải chạy trước**, theo lịch, và đã phục hồi thử từ chính bản đó. Từ lúc mở, mất CSDL là mất phần Tháp mà máy của người chơi không còn giữ. Kho mã chưa có lịch này: quy trình chép bảng điểm hằng đêm không gồm CSDL thế giới mở.
+2. Đăng nhập Google và `account` đang mở và chạy ổn.
+3. `bash scripts/k3s.sh receipts new`.
+4. Thêm `tower` vào `WORLD_FEATURES` trong `deploy/k3s/app.yaml`, ví dụ `realm,classes,account,tower`, rồi phát hành. Người chơi chưa thấy gì.
+5. Tự thử trên trang thật bằng `?try=tower`: chơi một lượt rồi xem tro của kiếm sĩ tăng đúng số, đăng nhập trên máy thứ hai, đổi ngôn ngữ, xóa rồi giữ lại một tài khoản chưa có kiếm sĩ.
+6. Đợi một lượt đối soát ngày ghi `World books balanced`.
+7. Đổi `tower` thành `true` trong `src/flags.ts` rồi phát hành. Bước này cần màn hình nhập và xử lý trùng của bước 2d. Chưa có màn hình đó thì máy đã chơi Tháp từ trước sẽ đứng riêng, không tự gộp vào tài khoản.
+
+**Quay lại.** Từ nhẹ tới nặng:
+
+1. Đổi cờ `tower` trong `src/flags.ts` về `false` rồi phát hành. Tháp đọc dữ liệu trên máy như trước. Thứ đã về máy thì vẫn ở máy, thứ trên tài khoản nằm yên. Bật lại thì hai bên gộp tiếp.
+2. Bỏ `tower` khỏi `WORLD_FEATURES`. Máy chủ ngừng nhận và ngừng trả hồ sơ. Tro đã nhận vẫn đúng trong sổ. Tài khoản đang chờ xóa vẫn bị xóa đúng hạn.
+3. `scripts/k3s.sh rollback` về bản trước. **Không hạ phiên bản CSDL và không xóa bảng v7.** `pnpm verify:world:restore` mở CSDL phiên bản 7 bằng bản đang phát hành trong mỗi PR. Bản phiên bản 6 có ba chỗ khác:
+   - Nó không biết nguồn `tower/`, nên lượt đối soát ngày đầu tiên báo `ALERT World books differ`, với số biên nhận sai đúng bằng số lượt Tháp từ lần đối soát trước. Tiền, hàng và chợ không bị ảnh hưởng. Xem `refs` theo [cách xử lý báo động](#bao-dong): nếu mọi dòng đều là `tower/` thì đặt `settled=true`, lượt sau khớp lại.
+   - Nó xóa **ngay** tài khoản chưa có kiếm sĩ khi được yêu cầu, và mất luôn tiến trình Tháp của tài khoản đó. Khi ai đó lấy lại tài khoản cũ bằng mã, nó bỏ phần Tháp của tài khoản trống họ vừa đăng nhập, không gộp vào. Nếu quay lại lâu, tắt `account`.
+   - Tài khoản đang chờ xóa thì đứng yên. Lên lại bản mới sau hơn một ngày quá hạn thì được lùi thêm bảy ngày.
+
+**Xóa và phục hồi.** Người chưa có kiếm sĩ xin xóa thì `closing` ghi hạn 30 ngày, và mọi phiên còn sống được gia hạn để giữ lại kịp. Tạo kiếm sĩ cũng là giữ lại. Đăng nhập đang ẩn hoặc máy chủ nghỉ lâu thì lùi hạn như với kiếm sĩ. Phục hồi bản sao lưu cũ thì hồ sơ Tháp lùi về lúc sao lưu. Máy nào còn giữ phần mới sẽ thấy số phiên bản lùi lại và tự gộp phần đó vào, kể cả bản dựng. Tro nhận sau lúc sao lưu thì mất như mọi thứ khác của kiếm sĩ.
 
 <a id="google"></a>
 ### Mở đăng nhập bằng Google
@@ -346,6 +426,7 @@ Hết hạn, máy chủ tự xóa mỗi phút tối đa một kiếm sĩ. Nhật
 | Xóa hẳn | Còn lại |
 | --- | --- |
 | Liên kết Google, tài khoản, danh tính trước khi đổi chủ, phiên, thiết bị, mã khôi phục, nhật ký truy cập | UUID và ngày xóa |
+| Hồ sơ Tháp trên tài khoản, ảnh chụp các lần nhập, liên kết với bảng điểm, cài đặt theo tài khoản | Điểm trên bảng điểm và dữ liệu Tháp trên máy của người chơi |
 | Tu vi, kho, trang bị, truyện, thú, biên nhận riêng | Sổ chợ, sổ bang và kết quả trận, với tên thay bằng *Kiếm sĩ đã rời* |
 | Phiếu báo cáo nhắm vào người đó | Đồng còn trong ví ghi vào sổ như phí, để tổng ví vẫn khớp |
 
@@ -362,7 +443,7 @@ Hết hạn, máy chủ tự xóa mỗi phút tối đa một kiếm sĩ. Nhật
 - Báo cáo cũng so kho hiện tại của từng kiếm sĩ với biên nhận đầy đủ gần nhất (`unexplainedStock`). Khác 0 thì lệnh trả mã 1. Mỗi biên nhận còn được so với công thức và bảng giá riêng của sổ (`server/world/goods.ts`), nên một lệnh rèn tự ghi sai số vào biên nhận của mình cũng bị tìm ra. Báo cáo ghi từng loại hàng và tro: tồn đầu, vào, ra, đang giữ ở chợ, tồn cuối, lệch. Tồn đầu là lần đối soát khớp gần nhất. Ai đổi giá hoặc thêm một cách dùng hàng hay tro thì ghi thêm vào tệp đó.
 - Báo cáo đếm kiếm sĩ có áo, ngọc hoặc hồn thủ lĩnh không hợp luật (`wrongRelics`) và người có những thứ ấy khác với biên nhận gần nhất (`unexplainedRelics`). Khác 0 ở mục nào thì lệnh cũng trả mã 1. Sửa tay các thứ này trong CSDL sẽ làm báo động kêu.
 - **Đối soát hằng ngày.** Máy chủ thế giới tự đối soát mỗi ngày một lần, và một phút sau khi khởi động nếu lần trước đã quá một ngày hoặc còn lệch. Kết quả nằm trong bảng `world_audit` và một dòng nhật ký: `World books balanced` khi khớp, `ALERT World books differ` khi lệch, `World books not checked` khi không đọc được, lúc đó thử lại sau một giờ. Lần đầu tiên chỉ ghi tồn đầu kỳ. `/healthz` và `/metrics` có thêm trường `books` gồm `ok`, `at` và `late`, `late` là true khi quá hai ngày chưa có kết quả. Trường này không làm máy chủ bị coi là hỏng, vì khởi động lại không sửa được sổ. Hãy đặt báo động theo dòng `ALERT` hoặc `books.ok` là false. Người hỗ trợ thấy cùng kết quả ở Nhà đèn → Hỗ trợ. Tài khoản chỉ đọc cần thêm quyền `SELECT` trên bảng `world_audit`.
-- **Khi có báo động.** (1) Đặt `WORLD_MARKET_PAUSE` cho phần liên quan và giữ một bản sao lưu. (2) Xem biên nhận sai bằng `SELECT result->'refs' FROM world_audit ORDER BY id DESC LIMIT 1`, hoặc chạy `node scripts/verify/world-audit.mjs --refs`. Danh sách này chứa mã người chơi, không dán vào chat hay phiếu công khai. (3) So biên nhận với lệnh và công thức, sửa lỗi trong mã trước. (4) Khi đã rõ nguyên nhân và chấp nhận phần lệch, chạy `UPDATE world_audit SET settled=true WHERE id=<số đối soát>`. Lần đối soát sau lấy tồn cuối của dòng đó làm tồn đầu. Không sửa số dư bằng SQL. Lệch về đồng, ví âm hoặc thiếu biên nhận không bỏ qua được bằng cách này, vì luôn tính lại từ đầu.
+- <a id="bao-dong"></a>**Khi có báo động.** (1) Đặt `WORLD_MARKET_PAUSE` cho phần liên quan và giữ một bản sao lưu. (2) Xem biên nhận sai bằng `SELECT result->'refs' FROM world_audit ORDER BY id DESC LIMIT 1`, hoặc chạy `node scripts/verify/world-audit.mjs --refs`. Danh sách này chứa mã người chơi, không dán vào chat hay phiếu công khai. (3) So biên nhận với lệnh và công thức, sửa lỗi trong mã trước. (4) Khi đã rõ nguyên nhân và chấp nhận phần lệch, chạy `UPDATE world_audit SET settled=true WHERE id=<số đối soát>`. Lần đối soát sau lấy tồn cuối của dòng đó làm tồn đầu. Không sửa số dư bằng SQL. Lệch về đồng, ví âm hoặc thiếu biên nhận không bỏ qua được bằng cách này, vì luôn tính lại từ đầu.
 - Chạy `node scripts/verify/world-matches.mjs` với cùng DSN chỉ đọc để xem số trận, thời lượng trung vị, tỷ lệ thắng theo họ kiếm, cảm ứng so với máy tính và những cặp gặp nhau quá thường. Dưới 30 trận tính được, lệnh báo *chưa đủ số liệu*.
 - Phiếu báo cáo đã đóng nằm trong `world_hall_log`, trường `changes.closed`, gồm người báo, người bị báo, lý do và mã trận.
 - Đổi bất kỳ giá nào ở lò thì tăng `tariff` trong `src/world/workshop.ts` cùng lúc. Trang còn mở với bảng giá cũ sẽ báo *Giá vừa đổi, hãy xem lại*. Trang không gửi số được tính là bảng 1.
