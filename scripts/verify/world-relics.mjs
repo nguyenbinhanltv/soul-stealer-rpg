@@ -1,7 +1,8 @@
 /** What each robe and jade is worth in time, with the live rules: how many enemies somebody fells in the bamboo and how long
- * each lord stands, for all three callings and four ways to fight. Offline. The same dice for every set that is compared.
+ * each lord stands, for all three callings and five ways to fight. Offline. The same dice for every set that is compared.
  *
- * node scripts/verify/world-relics.mjs [--seeds=4] [--hunts=2] [--pairs=1|0] [--log=relics] */
+ * node scripts/verify/world-relics.mjs [--seeds=4] [--hunts=2] [--pairs=1|0] [--log=relics]
+ * With twelve seeds or more every single lord is held to the limit as well, which takes about five minutes. */
 import { strict as assert } from 'node:assert';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
@@ -22,10 +23,12 @@ assert([seeds, hunts].every((n) => Number.isInteger(n) && n > 0 && n <= 100) && 
 /** Percent that a treasure, or any pair, may make somebody faster. */
 const limit = 5;
 /** How somebody answers a blow: on the beat with the blade, or by dashing through it while he can. `slip` is how often he is
- * too late. `chase` dashes behind every third cut, because the one after a dash is a third cut again. */
+ * too late. `press` and `chase` dash behind every third cut, because the one after a dash is a third cut again. `press` keeps
+ * the dash for that and guards. */
 const ways = {
   guard: { slip: 0.15 },
   dodge: { slip: 0.15, dodge: true },
+  press: { slip: 0.15, chase: true },
   chase: { slip: 0.15, dodge: true, chase: true },
   careless: { slip: 0.5 },
 };
@@ -206,8 +209,8 @@ async function measure(calling) {
     tries = Array.from({ length: seeds }, (_, i) => i);
   for (const way of Object.keys(ways)) {
     let base;
-    // Only the two quicker ways can break the limit with two pieces at once.
-    for (const set of [{}, ...singles, ...(way === 'guard' || way === 'chase' ? pairs : [])]) {
+    // Only the two quickest ways can break the limit with two pieces at once.
+    for (const set of [{}, ...singles, ...(way === 'guard' || way === 'press' ? pairs : [])]) {
       const fights = [0, 1, 2, 3, 4].map((stage) => tries.map((i) => lord(set, way, stage, i + 1)));
       const roads = Array.from({ length: hunts }, (_, i) => forest(set, way, i + 1));
       const row = {
@@ -279,15 +282,20 @@ else {
       const now = quickest(calling, set);
       verdict.push({
         ...{ calling, set, lords: one(100 * (base.lords / now.lords - 1)), hunt: one(100 * (now.hunt / base.hunt - 1)) },
-        each: now.each.map((s, i) => one(100 * (base.each[i] / s - 1))).join(' '),
+        each: now.each.map((s, i) => one(100 * (base.each[i] / s - 1))),
       });
     }
   }
   verdict.sort((a, b) => Math.max(b.lords, b.hunt) - Math.max(a.lords, a.hunt));
   console.log('Percent faster than the quickest way without anything, the fastest sets first');
-  console.table(verdict.slice(0, 16));
+  console.table(verdict.slice(0, 16).map((v) => ({ ...v, each: v.each.join(' ') })));
+  const single = verdict.flatMap((v) => v.each.map((much, lord) => ({ much, says: [v.calling, v.set, 'lord', lord, much + '%'].join(' ') })));
+  single.sort((a, b) => b.much - a.much);
+  console.log('Fastest against a single lord:\n ' + single.slice(0, 8).map((s) => s.says).join('\n '));
   assert(rows.every((r) => !r.stuck), 'Some lord was never beaten');
   for (const v of verdict)
     assert(Math.max(v.lords, v.hunt) <= limit, [v.calling, v.set, 'is faster by more than', limit, 'percent:', v.lords, v.hunt].join(' '));
+  // One lord with a few dice swings by some percent, so only a long measurement settles him.
+  if (seeds >= 12) assert(single[0].much <= limit, single[0].says);
   console.log('No treasure and no pair makes a lord or the bamboo faster by more than ' + limit + ' percent');
 }
