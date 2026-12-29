@@ -3,6 +3,7 @@ import { SOUL_COLOR } from '../palette';
 import type { CutForm, GameEvent, SimState } from '../../game/types';
 import type { SceneSystem } from '../contracts';
 import type { Kit } from './kit';
+import { PIERCED, thrustNeedle } from './needles';
 import { COLORS, INK } from './shading';
 import type { SparkRecipe } from './sparks';
 import { SWINGS, shapeSwing, swingOf } from './swings';
@@ -20,10 +21,6 @@ const WAKE: SparkRecipe = {
   kind: 'spark', life: [0.22, 0.42], size: [0.035, 0.07], speed: [5, 11], spread: 0.12, lift: [-0.2, 0.8], scatter: 0.12, drag: 4, gravity: 3, glow: 2, cover: 0.4,
 };
 
-/** Pushed ahead of the point of a thrust. */
-const PIERCED: SparkRecipe = {
-  kind: 'spark', life: [0.16, 0.34], size: [0.04, 0.08], speed: [9, 20], spread: 0.1, lift: [-0.2, 0.7], scatter: 0.12, drag: 4.5, gravity: 3, glow: 2.2, cover: 0.45,
-};
 /** Water that a blade from below takes along. */
 const SCOOPED: SparkRecipe = {
   kind: 'drop', life: [0.4, 0.75], size: [0.03, 0.065], speed: [0.6, 2.6], spread: 0.5, lift: [4, 7.5], scatter: 0.25, drag: 0.7, gravity: 13, glow: 0.8, cover: 0.45,
@@ -100,37 +97,7 @@ export function createSlashes(kit: Kit): SceneSystem {
     const delay = e.duration * start;
     const dx = Math.sin(e.facing);
     const dz = Math.cos(e.facing);
-    for (let i = 0; i < 2; i++) {
-      const line = glints.add('cut', clock.now, i ? 0.2 : 0.34, dx * 0.7, 1, dz * 0.7, i ? 0.17 : 0.09);
-      line.born += delay;
-      line.follow = anchors.root;
-      line.to.set(dx * e.range, 1, dz * e.range);
-      line.tint.copy(SOUL_COLOR);
-      line.power = i ? 0.7 : 1.9;
-      line.cover = i ? 0.2 : 0.55;
-      line.pull = 0.6;
-    }
-    for (let i = 0; i < 3; i++) {
-      const along = e.range * (0.42 + 0.22 * i);
-      const ring = glints.add('ring', clock.now, 0.3 - 0.04 * i, dx * along, 1, dz * along, 0.56 - 0.13 * i);
-      ring.born += delay + e.duration * travel * (0.45 + 0.3 * i);
-      ring.follow = anchors.root;
-      ring.start = 0.08;
-      ring.line = 0.035;
-      ring.tint.copy(SOUL_COLOR);
-      ring.power = 0.9;
-      ring.cover = 0.2;
-    }
-    const x = e.x + dx * (e.range * 0.5 + 0.8);
-    const z = e.z + dz * (e.range * 0.5 + 0.8);
-    const wake = marks.add('wake', clock.now, 0.6, x, z, 0.42);
-    wake.born += delay;
-    wake.yaw = e.facing;
-    wake.length = e.range / 2;
-    wake.stroke = 0.14;
-    wake.tint.copy(SOUL_COLOR);
-    wake.power = 0.5;
-    wake.cover = 0.25;
+    thrustNeedle(glints, marks, clock.now, { x: e.x, y: 1, z: e.z, facing: e.facing, range: e.range, delay, travel: e.duration * travel, follow: anchors.root, tint: SOUL_COLOR, power: 1 });
     const when = e.duration * (start + travel);
     sparks.burst(PIERCED, e.burst ? 14 : 10, e.x + dx * 2.2, 1, e.z + dz * 2.2, dx, 0.02, dz, COLORS.soul, 1, when);
     sparks.burst(SPRAY, 8, e.x + dx * 2, 0.08, e.z + dz * 2, dx, 0.3, dz, COLORS.slash, 1, when);

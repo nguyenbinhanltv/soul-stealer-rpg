@@ -29,6 +29,8 @@ export interface GhostStyle {
 }
 
 export const SOUL_GHOSTS: GhostStyle = { count: 6, color: SOUL_COLOR, hot: new Color(1, 1, 1), ink: 0 };
+/** Whoever writes leaves himself behind in ink, with a little of the light of jade along its edges. */
+export const WRITTEN_GHOSTS: GhostStyle = { count: 6, color: new Color('#bfe6cf').multiplyScalar(0.35), hot: new Color('#bfe6cf'), ink: 0.92 };
 /** The rival leaves shapes cut out of the night, with embers along their edges. */
 export const INK_GHOSTS: GhostStyle = { count: 28, color: HOSTILE_COLOR, hot: new Color(1, 0.52, 0.17), ink: 0.85 };
 
@@ -113,6 +115,8 @@ function strengthOf({ age, life, waits }: Ghost): number {
 
 export class Afterimages {
   readonly group = new Group();
+  /** Of all there are, so many at a time: a weak machine draws each of them for itself. */
+  most = Infinity;
   private readonly geometry: BufferGeometry;
   private readonly ghosts: Ghost[];
   private readonly last = new Vector3();
@@ -209,7 +213,7 @@ export class Afterimages {
 
   private take(x: number, z: number, life: number, delay: number, waits: boolean): Ghost {
     const ghost = this.ghosts[this.next];
-    this.next = (this.next + 1) % this.ghosts.length;
+    this.next = (this.next + 1) % Math.min(this.most, this.ghosts.length);
     ghost.mesh.skeleton.boneTexture!.needsUpdate = true;
     ghost.mesh.boundingSphere!.center.set(x, 0.95, z);
     ghost.age = -delay;

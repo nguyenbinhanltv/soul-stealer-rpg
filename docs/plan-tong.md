@@ -1138,15 +1138,15 @@ Chiêu bị ngắt trước khung có tác dụng trả lại nửa hồi chiêu
 | Trận sư R | 3 | 28 | 16 | 2 lớp mặt trống |
 | Trận sư F: gió / sét / đá | 6 / 0 / 0 | 12 / **54** / 18 | 11 / 10 / 10 | – |
 
-- **Địa Chấn tốn quá nhiều dấu đất** vì mỗi răng cưa là hai nét. Hai Võ phu cùng dập là vượt trần. Vẽ cả vòng răng cưa bằng một dấu trong shader thì còn khoảng 5.
-- **Khai Trận hệ sét tốn quá nhiều nét sáng.** Hai người cùng bấm là vượt trần 72. Gộp nét mực và nét sáng thành một nét có viền mực thì còn khoảng 30, và người khác chỉ vẽ một nửa.
+- **Địa Chấn tốn quá nhiều dấu đất** vì mỗi răng cưa là hai nét. Hai Võ phu cùng dập là vượt trần. Vẽ cả vòng răng cưa bằng một dấu trong shader thì còn khoảng 5. Đã có: `marks.teeth`.
+- **Khai Trận hệ sét tốn quá nhiều nét sáng.** Hai người cùng bấm là vượt trần 72. Gộp nét mực và nét sáng thành một nét có viền mực thì còn khoảng 30, và người khác chỉ vẽ một nửa. Đã có: nét `brushed` và `WorldSeals.storm`, 9 tia là 27 nét, của người khác 15.
 - **Lượt vẽ gần chạm trần.** Bốn người ở Quỷ Môn đã đo 75 trên trần 80 ở mức thấp, 110 trên 126 ở mức vừa. Mỗi loại hiệu ứng mới tốn một lượt khi đang dùng. Tường, mặt trống và bóng kiếm tốn hai ở mức vừa và cao vì có ảnh phản chiếu. Phải đo lại bằng `verify:world` trước khi nhận từng chiêu.
 
 **Việc kỹ thuật**
 
-1. **Bộ hiệu ứng cho Thế Giới Mở** hiện thiếu: tường, mặt trống, mảnh vụn, bóng kiếm, đại kiếm, dấu mực, mặt vòng kiếm, sợi sáng của Nhất Thiểm và ba nét mực của phi kiếm. Làm theo thứ tự chiêu cần, không làm hết một lần.
-2. **Lớp mực và màu hệ mới đang nằm sau cờ `WORLD_AREA_PREVIEW`**, mặc định tắt. Phải tách hai thứ này khỏi cờ đó trước bước 4b.
-3. **Mặt trống** cần tham số "chỉ vẽ từ bán kính này trở ra" cho Đại Trận. Bản thử chỉ sửa một dòng shader.
+1. **Bộ hiệu ứng cho Thế Giới Mở** (xong ở 4a-2): `src/render/worldKit.ts` có tường, mặt trống, mảnh vụn, bóng kiếm, đại kiếm, dấu mực, mặt vòng kiếm, sợi sáng của Nhất Thiểm; `worldFlights.ts` có ba nét mực của phi kiếm. Chiêu mới lấy từ đó.
+2. **Lớp mực và màu hệ mới** (xong ở 4a-2) không còn phụ thuộc cờ `WORLD_AREA_PREVIEW`. Bảng màu là `inkFor` trong `worldInk.ts`.
+3. **Mặt trống** (xong ở 4a-2) có tham số `from`: chỉ vẽ từ phần bán kính này trở ra, cho Đại Trận.
 4. **Bộ phát clip** cần tham số "phát từ khung a đến khung b" cho Phi Kiếm và Kiếm Luân. Hiện nó luôn trải toàn clip lên thời gian của chiêu.
 5. **Clip chiêu mới: 10.** Võ phu bảy (`ward`, `ward_hold`, `ward_out`, `quake`, và ba clip `chain_*`), Trận sư ba (`shift`, `grand`, `unseal`). Kiếm Sĩ không cần. Bộ dựng dáng hiện có làm được bản tạm của cả mười mà không phải mở rộng.
 6. **Đăng ký clip** ở `roninMotion.ts` (kiểu, thời gian chuyển, nhóm có thời lượng, nhóm lặp, nhóm thân trên, bảng sải chân cho đi bộ và chạy nhanh), `worldActor.ts` (clip thay thế, clip lặp của người chơi khác, bóng lướt theo lớp), `callings.ts` (tốc độ đi khi ra chiêu) và `contract.json`.
@@ -1238,7 +1238,7 @@ Phần đã dùng chung: nút, ô chọn, đồng hồ đo, phông, màu gốc, 
 
 ### 6.6 Lỗi hình và tiếng có sẵn
 
-Tôi gặp những lỗi này khi dựng thử chiêu. Chúng nằm trong game hiện tại, chưa sửa. Bảy lỗi sửa ở bước 4a-2. Màu đòn của đối thủ sửa ở Va. Cái chuông sửa ở 5f.
+Tôi gặp những lỗi này khi dựng thử chiêu. **Bảy lỗi của bước 4a-2 đã sửa** (nhánh `feat/ground-for-effects`), số dòng trong bảng là của mã trước khi sửa. Màu đòn của đối thủ thuộc bước Va: vệt chém và phi kiếm của họ đã đỏ theo, vì cả game nay dùng chung một bảng màu, phần còn lại vẫn làm ở Va. Cái chuông sửa ở 5f.
 
 | Lỗi | Ở đâu | Cách sửa |
 |---|---|---|

@@ -6,14 +6,13 @@ import type { Effect } from '../../src/world/protocol';
 const hit: Effect = { type: 'hit', amount: 3, x: 0, z: 0 };
 const parry: Effect = { type: 'parry', x: 0, z: 0 };
 
-it('keeps the dynamic warning light for hurt and uses slash light for a confirmed hit', () => {
+it('keeps the dynamic warning light for hurt and uses slash light for a confirmed hit in every area', () => {
   try {
     for (const color of ['vermilion', 'yellow'] as const) {
       setWarning(color);
-      expect(flashColor(hit, true)).toBe(SLASH_COLOR);
-      expect(flashColor({ ...hit, hurt: true }, true)).toBe(HOSTILE_COLOR);
-      expect(flashColor(hit, false)).toBe(HOSTILE_COLOR);
-      expect(flashColor(parry, true)).toBe(SOUL_COLOR);
+      expect(flashColor(hit)).toBe(SLASH_COLOR);
+      expect(flashColor({ ...hit, hurt: true })).toBe(HOSTILE_COLOR);
+      expect(flashColor(parry)).toBe(SOUL_COLOR);
     }
   } finally {
     setWarning('vermilion');

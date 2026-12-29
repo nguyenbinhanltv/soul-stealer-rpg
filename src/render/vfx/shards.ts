@@ -146,7 +146,7 @@ export class Shards {
 
   /** Splinters, or blocks of the shape given, whose broken side glows for a while. */
   constructor(
-    private readonly ctx: RenderContext,
+    private readonly ctx: Pick<RenderContext, 'scene' | 'quality'>,
     uniforms: Record<string, IUniform>,
     block?: BufferGeometry,
   ) {

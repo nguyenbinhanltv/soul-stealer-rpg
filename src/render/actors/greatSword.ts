@@ -38,7 +38,7 @@ export class GreatSword {
   private readonly shadow: MeshDepthMaterial;
   private readonly down = new Vector3();
 
-  constructor({ assets, env, scene }: RenderContext) {
+  constructor({ assets, env, scene }: Pick<RenderContext, 'assets' | 'env' | 'scene'>) {
     const { places } = this.pieces;
     const { geometry, picture } = weld(assets.parts('onesword', 'blade_one') as Part[], BLADE_RIMS, undefined, BLADE_METALS);
     geometry.computeBoundingBox();

@@ -10,6 +10,8 @@ export const DEFAULTS = {
   hub: false,
   /** Longer words with more accents, to see what does not fit. It does nothing in a build. */
   pseudo: false,
+  /** In the open world everybody moves as one does oneself: legs and torso apart, and feet that stay on the ground. */
+  footwork: false,
 } satisfies Record<string, boolean>;
 
 export type Flag = keyof typeof DEFAULTS;

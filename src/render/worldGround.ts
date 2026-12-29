@@ -141,8 +141,8 @@ export class WorldGround {
       ),
       layout: { aPlace: 4, aSize: 4, aState: 4 },
       capacity: most,
-      // A warning lies above it, always.
-      order: ORDER.stroke,
+      // A warning lies above it, always, and nothing that a player leaves on the ground does.
+      order: ORDER.telegraph - 0.1,
     });
   }
   draw(ground: readonly Ground[], tick: number, time: number) {
