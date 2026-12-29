@@ -7,6 +7,7 @@ import { families, familyName, type Family, type Hero } from '../world/build';
 import { standing, trialTime } from '../world/community';
 import { remaining } from '../world/market';
 import { ringCenter, ringRadius, signed } from '../world/versus';
+import { enabled } from '../world/journey';
 import { distance } from '../world/shore';
 import { Button } from './parts/Button';
 import { Choice } from './parts/Choice';
@@ -157,7 +158,7 @@ export function WorldVersus({ hero: h, self, frame: f, send, track, hall: v, bus
           </p>
           {q?.arena ? (
             <p>
-              {t('arena.ring')} {t(even ? 'arena.evenText' : 'arena.ownText')}
+              {t('arena.ring')} {t(even ? 'arena.evenText' : 'arena.ownText')} {enabled(h, 'relics') && t('arena.relicsText')}
             </p>
           ) : (
             <p>

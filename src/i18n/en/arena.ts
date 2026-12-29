@@ -27,6 +27,7 @@ export default area({
   own: 'Your own',
   even: 'Equal',
   ownText: 'Health, power and speed are those of your fighter. Animals, blessings and single-use items do not count.',
+  relicsText: 'Robes and jades have no effect in a match either.',
   evenText: 'Both fight with the plain numbers of their class.',
   ring: `The match is held in the ${names.arena}. You come back here afterwards.`,
 

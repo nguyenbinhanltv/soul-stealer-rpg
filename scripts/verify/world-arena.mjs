@@ -10,12 +10,13 @@ const loader = await createServer({ configFile: false, server: { middlewareMode:
 const [{ freshHero, recipes }, { unlock, features }, { syncBench }] = await Promise.all(
   ['build', 'journey', 'workshop'].map((name) => loader.ssrLoadModule('/src/world/' + name + '.ts')),
 ).finally(() => loader.close());
-/** Somebody with strength from all six sources, so that the comparison is as long as it gets. */
+/** Somebody with strength from every source, so that the comparison is as long as it gets. */
 const grown = (name, calling, level) => {
   const h = freshHero(name);
   Object.assign(h, { linked: true, calling, xp: 108000, rootKnown: true, owned: Object.keys(recipes) });
   unlock(h, [...features], 0);
   h.journey.book.passed = 3;
+  Object.assign(h.journey.relics, { won: [0, 1, 2, 3, 4], taken: [0, 1, 2, 3, 4] });
   for (const p of h.presets) Object.assign(p, { weapon: 'sun', charm: 'pearl' });
   syncBench(h);
   for (const item of h.journey.bench.items) Object.assign(item, { level, lines: [item.id === 'sun' ? 'wide' : 'light', 'plain'] });
@@ -89,7 +90,7 @@ try {
   await a.press('Thách đấu Đông');
   await until(() => b.arena?.from, 'the question');
   assert.ok(b.arena.from.might > 1000);
-  assert.equal(b.arena.from.parts.length, 6);
+  assert.equal(b.arena.from.parts.length, 7);
   await b.sees('Vân mời giao đấu');
   await b.shot('arena-asked');
   await a.shot('arena-waits');

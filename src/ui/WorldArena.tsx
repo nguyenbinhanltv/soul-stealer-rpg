@@ -4,6 +4,7 @@ import { written } from '../i18n/phrase';
 import { useT } from '../i18n/useT';
 import { serverNow } from '../net/world';
 import type { Family, Source } from '../world/build';
+import { enabled } from '../world/journey';
 import { HZ } from '../world/protocol';
 import { readyToFight, rival, type ArenaView, type Corner, type Pairing, type Rival } from '../world/versus';
 import { useMediaQuery } from './hooks';
@@ -14,7 +15,7 @@ import type { AdventureProps } from './WorldAdventure';
 import { useHall } from './WorldCommunity';
 import { BladeChoice, Results, StrengthChoice } from './WorldVersus';
 
-const sources = ['realm', 'weapon', 'charm', 'forge', 'skills', 'line'] as const satisfies readonly Source[];
+const sources = ['realm', 'weapon', 'charm', 'forge', 'skills', 'line', 'soul'] as const satisfies readonly Source[];
 const named = {
   realm: 'glossary.realm',
   weapon: 'arena.weapon',
@@ -22,6 +23,7 @@ const named = {
   forge: 'arena.forge',
   skills: 'arena.skills',
   line: 'arena.line',
+  soul: 'relics.souls',
 } as const satisfies Record<Source, string>;
 const base = 1000;
 const count = (n: number) => written(languageOf('world'), n);
@@ -191,7 +193,9 @@ function Search({ hero, self, send, view }: Pick<Props, 'hero' | 'self' | 'send'
             <>
               {blade}
               <StrengthChoice value={even} onChange={equal} />
-              <p>{t(even ? 'arena.evenText' : 'arena.ownText')}</p>
+              <p>
+                {t(even ? 'arena.evenText' : 'arena.ownText')} {enabled(hero, 'relics') && t('arena.relicsText')}
+              </p>
               <Button primary onClick={() => send('vs:open:' + family + arms(even))}>
                 {t('arena.raise')}
               </Button>

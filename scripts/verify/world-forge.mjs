@@ -17,6 +17,13 @@ const [{ resolveHero, strength }] = await Promise.all(['/src/world/build.ts'].ma
   loader.close(),
 );
 const figure = (n) => n.toLocaleString('vi-VN', { maximumFractionDigits: 2 });
+/** As the card writes it, which hides no part of a change. */
+const exact = (n) => n.toLocaleString('vi-VN', { maximumFractionDigits: 4 });
+/** The numbers that the card of comparison can name. */
+const numbers = (h) => {
+  const { power, tempo, max, poise } = resolveHero(h);
+  return { 'Lực chiến': strength(h).total, Lực: power, Tốc: tempo, 'HP tối đa': max, 'Tư thế': poise };
+};
 const f = await launch({ features: 'all' });
 const db = f.db.connection;
 let p;
@@ -64,24 +71,30 @@ try {
     await btn('Cường hóa').tap();
   };
   const levels = () => Object.fromEntries(p.hero.journey.bench.items.map((i) => [i.id, i.level]));
-  /** Takes what is on offer. The preview has to name the numbers of the hero that comes back. */
+  /** Takes what is on offer. The card has to name every number that changes, as the hero that comes back has it, and what
+   * is given up. Says how many numbers there were. */
   const accept = async () => {
     const { version } = p.hero,
-      list = panel().locator('p').filter({ hasText: /^Sau · / });
+      was = numbers(p.hero),
+      card = panel().locator('.world-compare');
     await btn('Xác nhận').waitFor();
-    const after = (await list.count()) ? await list.innerText() : '';
+    const lines = await card.locator('p').allInnerTexts(),
+      told = lines.flatMap((line) => {
+        const [, label, value] = /^(Lực chiến|Lực|Tốc|HP tối đa|Tư thế)\s+\S+\s+(\S+) \(/.exec(line) ?? [];
+        return label ? [[label, value]] : [];
+      });
+    assert.equal(lines.filter((line) => /^(Mất|Không mất gì)/.test(line)).length, 1, 'The card does not say what is lost');
     await btn('Xác nhận').tap();
     await until(() => p.hero.version > version, 'No receipt · ' + p.messages.slice(-2), 6000);
-    const now = resolveHero(p.hero);
-    if (after)
-      assert.equal(
-        after,
-        `Sau · Lực ${figure(now.power)} · Tốc ${figure(now.tempo)} · ${now.max} HP · Lực chiến ${figure(strength(p.hero).total)}`,
-      );
-    await until(() => p.self.max === now.max, 'The server fights with another health');
+    const now = Object.entries(numbers(p.hero)).map(([label, n]) => [label, exact(n)]);
+    assert.deepEqual(
+      Object.fromEntries(told),
+      Object.fromEntries(now.filter(([label, n]) => n !== exact(was[label]))),
+    );
+    await until(() => p.self.max === resolveHero(p.hero).max, 'The server fights with another health');
     // The hall takes one change after another, not two at once.
     await wait(260);
-    return after;
+    return told.length;
   };
   const choose = (name) =>
     panel().getByRole('group', { name: 'Chọn món' }).getByRole('button').filter({ hasText: name }).tap();

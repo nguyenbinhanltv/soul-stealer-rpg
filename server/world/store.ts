@@ -94,10 +94,13 @@ type Mutation = {
 };
 export type Receipt = { id: string; hero: Hero; message: string };
 const over = 'Phiên trên thiết bị này đã kết thúc.';
-/** What the audit compares with the last receipt that holds the whole bench. */
+/** What the audit compares with the last receipt that holds the whole bench, and with the last one that holds the robes,
+ * the jades and the souls. */
 function holdings(h: Hero) {
-  const b = h.journey?.bench;
-  return b && JSON.stringify([b.items, b.waiting, b.supply, b.spent]);
+  const { bench: b, relics: r } = h.journey ?? {};
+  return b || r
+    ? JSON.stringify([b && [b.items, b.waiting, b.supply, b.spent], r && [r.won, r.taken, r.own]])
+    : undefined;
 }
 export { digest } from './accounts';
 /** How long a guest may stay away. The game is planned for a year, and a guest has nothing but this session. */
@@ -607,16 +610,18 @@ export class WorldStore {
       const issued = hero.journey?.bench?.issued;
       const message = apply(hero);
       syncBench(hero);
-      const bench = hero.journey?.bench;
+      const { bench, relics } = hero.journey ?? {};
       const holding = holdings(hero),
         moved = held.get(id) !== holding;
       held.set(id, holding);
       const inventory =
         bench && (moved || source.startsWith('cmd/') || source.startsWith('hunt/') || source.startsWith('hall/'))
-          ? structuredClone(bench)
+          ? structuredClone({ ...bench, relics })
           : bench && bench.issued !== issued
             ? { issued: bench.issued, spent: bench.spent }
-            : undefined;
+            : moved && relics
+              ? structuredClone({ relics })
+              : undefined;
       hero.version++;
       previous.set(key, { command, message });
       changes.set(id, { ...changes.get(id), id, hero, message });

@@ -333,6 +333,9 @@ const carried: [string, (p: Fighter, z: Zone) => void, (p: Fighter, z: Zone) => 
   ['blessing', (p, z) => (p.blessing = z.t + 90 * HZ), (p) => p.blessing, 'runs'],
   ['ward', (p, z) => (p.artState.ward = { ...meadow, until: z.t + 9e3, post: 'camp' }), (p) => p.artState.ward, 'gone'],
   ['open window after a dodge', (p, z) => (p.artState.chase = z.t + 90 * HZ), (p) => p.artState.chase, 'gone'],
+  ['still water', (p, z) => (p.still = z.t + 90 * HZ), (p) => p.still, 'gone'],
+  ['moment no blow lands, of a jade', (p, z) => (p.turned = z.t + 90 * HZ), (p) => p.turned, 'gone'],
+  ['health a jade would win back', (p, z) => (p.owed = { to: 'm', back: 9, until: z.t + 90 * HZ }), (p) => p.owed, 'gone'],
   ['kills towards a trial', (p) => (p.artState.kills = 3), (p) => p.artState.kills, 'gone'],
 ];
 it.each(Object.keys(visits))('takes nothing back and gives nothing for a visit %s', (kind) =>

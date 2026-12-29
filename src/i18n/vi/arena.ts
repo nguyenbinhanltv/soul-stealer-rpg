@@ -25,6 +25,7 @@ export default areaLike<typeof english>()({
   own: 'Sức thật',
   even: 'Cân bằng',
   ownText: 'HP, lực và tốc lấy từ nhân vật của bạn. Thú, phước và đồ dùng một lần không tính.',
+  relicsText: 'Áo và ngọc cũng không có tác dụng trong trận.',
   evenText: 'Cả hai dùng chỉ số chuẩn của lớp.',
   ring: `Trận diễn ra trong ${names.arena}. Đấu xong bạn trở lại đây.`,
 

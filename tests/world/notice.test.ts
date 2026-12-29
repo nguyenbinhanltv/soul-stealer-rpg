@@ -129,7 +129,7 @@ function hooks(page: Drawn) {
   return called;
 }
 it('draws every page for a swordsman whose feature goes off or comes back while the page is open', () => {
-  const pages = Object.keys(chapters) as Page[];
+  const pages = [...Object.keys(chapters), 'relics'] as Page[];
   const failed: string[] = [];
   let kept = 0;
   for (const xp of [0, 20315, 120000])
@@ -156,7 +156,7 @@ it('draws every page for a swordsman whose feature goes off or comes back while 
     }
   expect(failed).toEqual([]);
   expect(kept).toBeGreaterThan(500);
-});
+}, 60_000);
 it('notices a page that forgets a hook when its feature is away', () => {
   const Broken = ({ on }: { on: boolean }) => {
     useState(0);

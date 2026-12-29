@@ -71,6 +71,20 @@ it('shows the flags at the ring too once it leads into the arena', () => {
   // As it always was where there is no arena behind it.
   expect(ring({ flag: true, peers: [{ id: 'b', name: 'Liên' }] })).not.toContain('Thách đấu');
 });
+it('says that robes and jades do nothing in a match, where there are any, and counts the souls of the lords', () => {
+  expect(search({})).toContain('Áo và ngọc cũng không có tác dụng trong trận.');
+  const before = hero();
+  before.journey!.features = before.journey!.features.filter((f) => f !== 'relics');
+  const page = html(h(WorldArena, { hero: before, frame: frame(), self, send: nothing, busy: false, view: { peers: [], rooms: { on: 0, limit: 2 } } }));
+  expect(page).not.toContain('Áo và ngọc');
+  const plain = hero('Liên', 'seal'),
+    dressed = hero('Liên', 'seal');
+  Object.assign(dressed.presets[dressed.active], { robe: 'shade', jade: 'twin' });
+  expect(corner('b', dressed, 'slash', false)).toEqual(corner('b', plain, 'slash', false));
+  Object.assign(dressed.journey!.relics!, { won: [0, 1, 2, 3, 4], taken: [0, 1, 2, 3, 4] });
+  expect(rival('b', dressed).parts.map(([name]) => name)).toContain('soul');
+  expect(search({ peers: [rival('b', dressed)] })).toMatch(/Hồn thủ lĩnh \+\d/);
+});
 it('names the second button of both callings beside their numbers', () => {
   const sides = (a: Calling, b: Calling) =>
     text(html(h(Facing, { me: 'a', match: { id: 'm', sides: [corner('a', hero('An', a), 'slash', false), corner('b', hero('Liên', b), 'slash', false)] } })));

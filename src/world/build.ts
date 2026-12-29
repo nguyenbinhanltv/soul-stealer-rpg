@@ -3,6 +3,7 @@ import type { Journey } from './journey';
 import { requireRule } from './rules';
 import { craftOf, type Calling, type Shelf } from './callings';
 import { hasStature, weight } from './progression';
+import { forestKill, pickOpened, picks, soulShare, type Jade, type Robe } from './relics';
 export { requireRule, RuleError } from './rules';
 import { resolveBuild, starter, type Build, type Skill } from '../game/schoolBuild';
 
@@ -27,6 +28,9 @@ export type Preset = {
   charm: Build['charm'];
   spread: boolean;
   sweep: boolean;
+  /** Missing where nothing is worn. */
+  robe?: Robe;
+  jade?: Jade;
 };
 export const recipes = {
   link: [180, 36, 'Ô kỹ năng II', 'Phản đòn hồi 2 HP hoặc lướt hoàn 0,4 giây'],
@@ -105,9 +109,9 @@ export const current = (h: Hero) => h.presets[h.active];
 /** Either sword can unlock split targeting for the equipped pair. */
 export const canSpread = (h: Hero) => current(h).pair.some((family) => h.mastery[family] >= 240);
 /** Everything that makes a fighter stronger for good, in the order in which it is added up: first what gives points, then
- * what gives a share of them. Whatever comes later, a soul or a relic, gets its place here and is then counted, shown and
- * held by the ceiling like the others. */
-export const sources = ['weapon', 'charm', 'skills', 'line', 'forge', 'realm'] as const;
+ * what gives a share of them. Whatever comes later gets its place here and is then counted, shown and held by the ceiling
+ * like the others. Robes and jades are missing, because they give no number. */
+export const sources = ['weapon', 'charm', 'skills', 'line', 'forge', 'realm', 'soul'] as const;
 export type Source = (typeof sources)[number];
 /** One number for strength: a new fighter of any calling is 1,000. */
 export const might = (health: number, max: number, power: number) => Math.round(1000 * (max / health) * (power / 100));
@@ -133,11 +137,12 @@ export function resolveFrom(h: Hero, counted: readonly Source[]) {
   const gear = applied(h);
   const craft = craftOf(h);
   const forged = has('forge') ? gear : { weapon: 0, charm: 0 },
-    realm = has('realm') ? weight(h) : { power: 0, health: 0 };
+    realm = has('realm') ? weight(h) : { power: 0, health: 0 },
+    souls = has('soul') ? soulShare(h) : 1;
   let plain = stats.power * (1 + forged.weapon * 0.005);
   let power = plain * (1 + realm.power / 100);
   let max =
-    Math.round((craft.health + stats.health) * (1 + forged.charm * 0.01) * (1 + realm.health / 100)) -
+    Math.round((craft.health + stats.health) * (1 + forged.charm * 0.01) * (1 + realm.health / 100) * souls) -
     (gear.light && has('line') ? 5 : 0);
   if (on) {
     const over = Math.sqrt(((max / craft.health) * (power / 100)) / (ceiling / 1000));
@@ -208,6 +213,7 @@ export function grant(h: Hero, r: Reward, random = Math.random) {
     flag(h, name);
     return familyName[r.family] + ' · ' + (h.mastery[r.family] >= 960 ? 'Đã mở nét mực' : 'Đã qua bài luyện');
   }
+  const had = picks(h);
   if (r.kind === 'mob' && r.watch && h.quests.includes('bamboo') && !h.quests.includes('gate')) {
     const mark = 'watch-' + r.watch;
     const count = h.quests.filter((q) => q.startsWith(mark)).length;
@@ -223,6 +229,7 @@ export function grant(h: Hero, r: Reward, random = Math.random) {
   };
   const full = r.kind === 'gate' || r.kind === 'boss';
   const mob = r.kind === 'mob';
+  if (mob) forestKill(h, r.camp);
   if (mob) h.fragments = ((h.fragments ?? 0) + 1) % monstersPerCredit;
   const credit = mob && h.fragments === 0;
   const xp = full ? 60 : r.kind === 'late' ? 20 : 1;
@@ -266,7 +273,8 @@ export function grant(h: Hero, r: Reward, random = Math.random) {
     (h.journey?.active ? ' tu vi   ·   ' : ' XP   ·   ') +
     (ash ? '+' + ash + ' tro' : h.fragments + '/5 mảnh tro') +
     (h.seals > old ? '   ·   +' + (h.seals - old) + ' ấn' : '') +
-    imprint
+    imprint +
+    pickOpened(h, had)
   );
 }
 export function flag(h: Hero, key: string) {
