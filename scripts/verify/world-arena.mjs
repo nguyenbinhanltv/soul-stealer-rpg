@@ -45,7 +45,7 @@ try {
   };
   const a = await enter('Vân', { calling: 'fist', xp: 12000 }, { x: -71, z: 43 }, { arena: true });
   await people(0, 0, 1, 'Not straight into the arena');
-  await a.sees('Chưa có ai rảnh. Bật cờ để người vào sau gặp bạn.');
+  await a.sees('Người cùng bang hoặc cùng nhóm sẽ hiện ở đây khi họ trực tuyến.');
   await a.shot('arena-alone');
   const b = await enter('Đông', { calling: 'seal', xp: 4000 }, { x: -64, z: 40 }, { touch: true, width: 844, height: 390 });
   await people(0, 1, 1, 'Not at the lake');
@@ -58,7 +58,7 @@ try {
   await until(() => a.arena?.peers.length && b.arena?.peers.length, 'peers');
   await a.shot('arena-peers');
   await b.shot('arena-peers-small');
-  await a.press('Thách đấu Đông');
+  await a.press('Mời Đông');
   await until(() => b.arena?.from, 'the question');
   assert.ok(b.arena.from.might > 1000 && b.arena.from.parts.length);
   await b.sees('Vân mời giao đấu');
@@ -102,7 +102,7 @@ try {
       await a.shot('arena-fight');
       await b.shot('arena-fight-small');
     }
-    assert.ok(a.frame.tick - begun < 100 * 60, 'No end to it');
+    assert.ok(a.frame.tick - begun < 300 * 60, 'No end to it');
   }
   const seconds = Math.round((a.frame.tick - begun) / 60);
   await until(() => players.every((p) => p.hero.journey.record.last.length), 'record');
@@ -110,22 +110,21 @@ try {
   await b.shot('arena-lost-small');
   const [won] = a.hero.journey.record.last,
     [lost] = b.hero.journey.record.last;
-  assert.match(won.summary, /^Võ Đài · Thắng · 100% – \d+%/);
-  assert.match(lost.summary, /^Võ Đài · Thua · \d+% – 100%/);
+  assert.match(won.summary, /^Võ Đài · Thắng · 2 – [01]/);
+  assert.match(lost.summary, /^Võ Đài · Thua · [01] – 2/);
   const { rows } = await f.db.connection.query('SELECT detail FROM world_match');
   assert.equal(rows.length, 1);
   assert.deepEqual(rows[0].detail.might, sides.map((s) => s.might));
   assert.equal(rows[0].detail.arena, true);
 
-  // Equal strength, by the flags, once both have rested. One loses the connection for a while and is still in the match.
+  // Equal strength, by the search, which begins once both have rested. One loses the connection for a while and is still in
+  // the match.
   for (const p of players) {
-    await p.press('Tìm đối thủ');
-    await p.page.getByRole('button', { name: 'Cân bằng', exact: true }).waitFor({ timeout: 20000 });
     await p.press('Cân bằng');
     if (p === a) await a.shot('arena-even');
-    await p.press('Bật cờ');
+    await p.press('Tìm trận');
   }
-  await until(() => a.frame.duel && b.frame.duel, 'even match');
+  await until(() => a.frame.duel && b.frame.duel, 'even match', 25000);
   await a.page.locator('.hub-facing').waitFor();
   await a.shot('arena-count-even');
   assert.deepEqual([a.self.max, b.self.max], [200, 200]);
@@ -143,7 +142,6 @@ try {
   await a.press('Xác nhận bỏ cuộc');
   await until(() => players.every((p) => p.hero.journey.record.last.length === 2 && !p.frame.duel), 'second record');
   assert.match(a.hero.journey.record.last[0].summary, /^Võ Đài · Cân bằng · Rút lui/);
-  await b.press('Tìm đối thủ');
   await b.press('Kết quả');
   await b.shot('arena-results-small');
 

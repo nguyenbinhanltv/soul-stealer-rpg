@@ -7,8 +7,10 @@ import { until } from './world-fixture.mjs';
 
 const only = process.argv[2]?.split(',');
 const serverBundle = 'artifacts/world-arena/main.mjs';
-/** Seconds: a round, the pause before the next one, and when a search widens and offers a shadow. */
-const short = { round: 8, rest: 6, widens: 4, shade: 9 };
+/** Seconds: a round, the pause before the next one, when a search widens and offers a shadow, and how long somebody without
+ * a connection is waited for. */
+const short = { round: 8, rest: 6, widens: 4, shade: 9 },
+  patience = 10;
 await build({
   configFile: false,
   publicDir: false,
@@ -20,6 +22,7 @@ await build({
       transform(source, id) {
         // How soon a process counts as lost is not what this looks at, and a busy machine starts them slowly.
         if (id.endsWith('/server/world/host.ts')) return source.replace(/(now - heartbeat > )[\d_]+/, (_, limit) => limit + 30000);
+        if (id.endsWith('/server/world/referee.ts')) return source.replace(/(const patience = )\d+/, (_, name) => name + patience);
         if (!id.endsWith('/src/world/versus.ts')) return;
         return Object.entries(short).reduce((code, [name, seconds]) => {
           const all = new RegExp(`(export const (?:roundTimes|searching) = \\{[^}]*\\b${name}: )\\d+`);
@@ -160,7 +163,7 @@ const ways = {
     await b.page.evaluate(() => window.__cut());
     const cut = Date.now();
     await until(() => !a.frame.duel, 'patience', 45000);
-    assert.ok(Date.now() - cut > 9000, 'Not waited for');
+    assert.ok(Date.now() - cut > 1000 * (patience - 1), 'Not waited for');
     await a.sees('Thắng · Đông bỏ cuộc');
     await a.shot('rounds-lost-connection');
     await b.context.setOffline(false);
