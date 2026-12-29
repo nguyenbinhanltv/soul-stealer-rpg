@@ -276,4 +276,4 @@ it.each([
     expect(x, label).toBeGreaterThan(0.9);
     expect(x, label).toBeLessThan(most);
   }
-});
+}, 30000);

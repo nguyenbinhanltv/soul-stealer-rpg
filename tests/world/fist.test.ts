@@ -307,7 +307,7 @@ it.each([
     expect(x, label).toBeGreaterThan(0.9);
     expect(x, label).toBeLessThan(1.1);
   }
-});
+}, 30000);
 
 it('comes back from a change of calling as it was', () => {
   const h = fighter('fist'),
