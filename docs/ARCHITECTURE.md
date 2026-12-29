@@ -496,6 +496,18 @@ Whatever stands over a fight has one place in every mode: his face, health and p
 - Under two thumbs the stick listens to the whole left half. The buttons of the HUD lie above it.
 - `pnpm verify:web --part places` measures it at ten sizes: nothing on top of anything else, 44 pixels for a thumb, every button within reach, how fast the news comes up, and how much of the picture is covered. On a floor that is at most 11 % at 1280 by 720 and 28 % at 667 by 375, before a lord 14 % and 31 %.
 
+## Lords in the open world
+
+The dragon, the giant and the fox of the tower each hold a dungeon of the open world as well, for one to four people, behind the flag `lords`. None of the tower's rules run there: `src/game` is only drawn from.
+
+- `server/world/lordRoom.ts` is the room, `dragon.ts`, `giant.ts` and `fox.ts` beside it are what each of them does. That is one generator, `life`, in which every `yield` is a tick, so a blow reads from top to bottom as it is seen: `throw`, `show`, `wait`.
+- A blow is a `Stroke` (`src/world/lords.ts`): a plate (`fan`, `lane` or `band`), the tick on which it lands, and for one that runs (`on`, `in`, `left`, `right`) the tick on which it is over. `strikes` and `front` say whom it meets and when, `arrives` when it is upon somebody, `nextBlow` what a guard would turn. The room strikes with these, the page predicts a guard with them, warns with them, and `src/render/worldSigns.ts` draws the ground from them. `tests/world/lords.test.ts` compares the drawing with the blow point by point.
+- `throw` never lets a blow be shown shorter than `shown`: 40 ticks for one that can be guarded, 60 for one that cannot (`firm`: water, bone, fire).
+- A frame carries `run.lord` (`LordView`): what he does, since when, and the strokes that are on their way. A lord who cannot be reached is `away`.
+- The shadows of the fox are foxes like herself, with her name and her health. Only the page knows from the lowest number which of them to mirror in the water, so what tells her apart is seen and not written.
+- `src/render/worldLords.ts` fetches a lord's model and his code when his door is open on the page, and lets go of both a minute after the last one has left. `src/render/lords` dresses the bodies and effects of the tower in what the server says. Each `Show` makes up the little of `SimState` that the body reads, relative to the middle of the court.
+- `tests/world/lordPlayer.ts` plays him carefully from nothing but what everybody is shown. The tests, the balance and the pictures use these hands: `node scripts/verify/world-lords.mjs --lord=fox [--party] [--hard] [--level=low]` takes one picture of every blow and counts the draws.
+
 ## Beyond the edge
 
 `Sight` (`render/beyond.ts`) knows the picture as the camera has it. `isBeyond` says whether a place is outside of it or under a panel, and `wayTo` which way it lies from the ronin, also for whoever stands behind the camera: a straight line over the water stays one in the picture, so its direction follows from both ends without dividing by the depth.

@@ -21,7 +21,7 @@ const lordOf = (all) => all.filter((a) => isLord(a.kind)).sort((a, b) => a.id.sl
 /** Somebody who can take a few blows, so that every one of them is seen. */
 async function account(f, kind, name, x, calling = 'sword') {
   const quests = ['shrine', 'bridge', 'bamboo', 'gate', 'ferry', 'lake', 'warden', 'kiln', 'palace', ...lordKinds.slice(0, lordKinds.indexOf(kind))];
-  const made = await f.server.create(name, { x, z: 78, area: 'shore', auto: false }, quests);
+  const made = await f.server.create(name, { x, z: 78, area: 'shore' }, quests);
   await f.db.connection.query(
     "UPDATE world_character SET hero=jsonb_set(hero || $2::jsonb, '{journey,book,passed}', '3'::jsonb) WHERE id=$1",
     [made.id, JSON.stringify({ calling, xp: 50000 })],
