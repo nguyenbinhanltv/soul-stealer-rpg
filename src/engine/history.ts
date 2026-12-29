@@ -1,4 +1,5 @@
 import { readLarge, writeLarge } from '../storage/database';
+import type { Say } from '../i18n';
 import type { Outcome } from '../game/replay';
 import type { BladeArchetype, GameEvent } from '../game/types';
 import type { Downfall } from './ledger';
@@ -16,7 +17,7 @@ const KEY = 'hon-kiem.history.v1';
 const FAMILIES = ['slash', 'pierce', 'crush'] as const;
 export const blankMastery = () => ({ slash: 0, pierce: 0, crush: 0 });
 export type Mastery = ReturnType<typeof blankMastery>;
-export const titleFor = (hits: number) => hits >= 1000 ? '◆ Sword sage' : hits >= 250 ? '✦ Adept' : hits >= 50 ? '◇ Disciple' : 'Apprentice';
+export const titleFor = (t: Say, hits: number) => t(hits >= 1000 ? 'journal.title3' : hits >= 250 ? 'journal.title2' : hits >= 50 ? 'journal.title1' : 'journal.title0');
 
 export function train(mastery: Mastery, event: GameEvent) {
   if (event.type === 'hit' && event.damage > 0 && Object.hasOwn(mastery, event.source)) mastery[event.source as BladeArchetype]++;

@@ -5,16 +5,18 @@
  *   BOARD_FILE    the database; data/board.sqlite unless told otherwise. The rules of the last versions and a copy
  *                 of the database for each of the last days lie beside it
  *   RULES_FILE    the rules of this version, from `pnpm build`; dist/rules.js unless told otherwise
+ *   RECEIPT_KEY   signs what the open world pays for (receipt.ts); without it there are no receipts
  */
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { dirname, join } from 'node:path';
 import { createApi, type Desk } from './api.ts';
 import { Judge } from './judge.ts';
+import { Signer } from './receipt.ts';
 import { Shelf } from './shelf.ts';
 import { Store } from './store.ts';
 
-const { PORT = '8081', HOST = '127.0.0.1', BOARD_FILE = 'data/board.sqlite', RULES_FILE = 'dist/rules.js' } = process.env;
+const { PORT = '8081', HOST = '127.0.0.1', BOARD_FILE = 'data/board.sqlite', RULES_FILE = 'dist/rules.js', RECEIPT_KEY } = process.env;
 const FOLDER = dirname(BOARD_FILE);
 const HOUR = 3600_000;
 
@@ -24,7 +26,9 @@ function open(): Desk | null {
     const store = new Store(BOARD_FILE);
     const shelf = new Shelf(join(FOLDER, 'rules'));
     attempt(`read ${RULES_FILE}, so there are no tickets`, () => (shelf.own = shelf.put(readFileSync(RULES_FILE))));
-    return { store, judge: new Judge(store, shelf) };
+    let signer: Signer | null = null;
+    if (RECEIPT_KEY) attempt('sign, so there are no receipts', () => (signer = new Signer(RECEIPT_KEY)));
+    return { store, judge: new Judge(store, shelf), signer };
   } catch (error) {
     console.error(`cannot open ${BOARD_FILE}, so the board stays closed:`, error);
     return null;
@@ -42,7 +46,7 @@ function attempt(what: string, work: () => void): void {
 
 const desk = open();
 const server = createServer({ requestTimeout: 10_000, headersTimeout: 5_000 }, createApi(desk));
-server.listen(Number(PORT), HOST, () => console.log(`board ${desk ? 'open' : 'closed'} on ${HOST}:${PORT}, rules ${desk?.judge.shelf.own ?? 'missing'}`));
+server.listen(Number(PORT), HOST, () => console.log(`board ${desk ? 'open' : 'closed'} on ${HOST}:${PORT}, rules ${desk?.judge.shelf.own ?? 'missing'}, receipts ${desk?.signer?.name ?? 'none'}`));
 
 if (desk) {
   const { store, judge } = desk;

@@ -53,26 +53,31 @@ export function QualityChoice({ onChange }: { onChange(level: QualityLevel): voi
   return <Choice label={t('settings.quality')} className="choice--words" options={options} value={quality} onChange={onChange} />;
 }
 
-const PAINT_OPTIONS: readonly Option<PaintStyle>[] = [
-  { value: 'ink', name: 'Ink wash', content: 'Ink' },
-  { value: 'print', name: 'Woodblock print', content: 'Woodblock' },
-  { value: 'plain', name: 'As it is', content: 'As it is' },
-];
+const PAINTED = [
+  { value: 'ink', name: 'picture.inkLong', content: 'picture.ink' },
+  { value: 'print', name: 'picture.printLong', content: 'picture.print' },
+  { value: 'plain', name: 'picture.plain', content: 'picture.plain' },
+] as const satisfies readonly Option<PaintStyle>[];
 
 export function PaintChoice({ onChange }: { onChange(style: PaintStyle): void }) {
+  const t = useT('tower');
   const paint = useHud((s) => s.paint);
-  return <Choice label="Painted as" className="choice--words" options={PAINT_OPTIONS} value={paint} onChange={onChange} />;
+  const options = PAINTED.map(({ value, name, content }) => ({ value, name: t(name), content: t(content) }));
+  return <Choice label={t('picture.paintedAs')} className="choice--words" options={options} value={paint} onChange={onChange} />;
 }
 
-const SPAN_OPTIONS: readonly Option<Span>[] = [
-  { value: 'all', name: 'All time', content: 'All time' },
-  { value: 'week', name: 'This week', content: 'This week' },
-  { value: 'day', name: 'Trial of the day', content: 'Trial of the day' },
-];
+const SPANS = [
+  ['all', 'board.all'],
+  ['week', 'board.thisWeek'],
+  ['day', 'glossary.daily'],
+] as const;
 
-export function SpanChoice({ onChange }: { onChange(span: Span): void }) {
+/** `runs` leaves out the trial of the day, where that has a place of its own. */
+export function SpanChoice({ runs = false, onChange }: { runs?: boolean; onChange(span: Span): void }) {
+  const t = useT('tower');
   const span = useHud((s) => s.ladder.span);
-  return <Choice label="Period" className="choice--words" options={SPAN_OPTIONS} value={span} onChange={onChange} />;
+  const options: Option<Span>[] = SPANS.filter(([value]) => !runs || value !== 'day').map(([value, name]) => ({ value, name: t(name), content: t(name) }));
+  return <Choice label={t('board.period')} className="choice--words" options={options} value={span} onChange={onChange} />;
 }
 
 /** Its name, and what that means to whoever does not read Vietnamese. */

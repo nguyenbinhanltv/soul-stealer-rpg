@@ -1,39 +1,44 @@
 /** The last run on its way to the leaderboard: the name, then the place, or what went wrong. */
 import { useState } from 'react';
 import { NAME, type Standing } from '../../../server/protocol';
+import type { Say } from '../../i18n';
+import { useT } from '../../i18n/useT';
 import type { Entry } from '../../net/ladder';
-import { count, ordinal } from '../format';
+import { ordinalIn } from '../format';
 import { useHud, type GameCommands } from '../store';
 import { Button } from './Button';
 import { LineForm } from './LineForm';
-import { REFUSALS } from './refusals';
+import { refusalOf } from './refusals';
+import { GAP, Within } from './Within';
 
-function placing({ all, day, week }: Standing): string {
-  const { total } = day ?? all;
-  const among = total === 1 ? '1 player' : `${count(total)} players`;
-  if (day) return `${ordinal(day.place)} of ${among} in the trial of the day`;
-  return `${ordinal(all.place)} of ${among}, ${ordinal(week.place)} this week`;
+function placing(t: Say, { all, day, week }: Standing): string {
+  const { place, total } = day ?? all;
+  const at = { place: ordinalIn(t, place), among: t('board.players', { n: total }) };
+  return day ? t('board.placedDay', at) : t('board.placed', { ...at, week: ordinalIn(t, week.place) });
 }
 
 function News({ entry, name }: { entry: Entry; name: string }) {
+  const t = useT('tower');
   switch (entry.state) {
     case 'sending':
-      return 'Entering the leaderboard';
+      return t('board.sending');
     case 'checking':
-      return 'The leaderboard is playing your run again to check it';
+      return t('board.checking');
     case 'apart':
-      return 'The leaderboard was out of reach when this run began, so it does not count there.';
+      return t('board.apart');
     case 'refused':
-      return REFUSALS[entry.reason];
+      return refusalOf(t, entry.reason);
     case 'placed': {
       const { ahead } = entry.standing;
       return (
         <>
           <bdi className="signature__name display">{name}</bdi>
-          <span>{placing(entry.standing)}</span>
+          <span>{placing(t, entry.standing)}</span>
           {ahead && (
             <span className="signature__ahead">
-              Next to beat: <bdi>{ahead.name}</bdi>, floor {ahead.wave}, {count(ahead.points)} points
+              <Within line={t('board.next', { name: GAP, floor: ahead.wave, points: ahead.points })}>
+                <bdi>{ahead.name}</bdi>
+              </Within>
             </span>
           )}
         </>
@@ -45,6 +50,7 @@ function News({ entry, name }: { entry: Entry; name: string }) {
 }
 
 export function Signature({ game }: { game: GameCommands }) {
+  const t = useT('tower');
   const entry = useHud((s) => s.entry);
   const name = useHud((s) => s.playerName);
   const [renaming, setRenaming] = useState(false);
@@ -60,14 +66,14 @@ export function Signature({ game }: { game: GameCommands }) {
       <p className="signature__news" role="status">
         {!renaming && <News entry={entry} name={name} />}
       </p>
-      {asks && <LineForm label="Your name on the leaderboard" action="Enter it" initial={name} maxLength={NAME.longest * 2} onSubmit={sign} />}
+      {asks && <LineForm label={t('board.yourName')} action={t('board.enter')} initial={name} maxLength={NAME.longest * 2} onSubmit={sign} />}
       {entry.state === 'placed' && !renaming && (
         <button type="button" className="link" onClick={() => setRenaming(true)}>
-          Change name
+          {t('board.rename')}
         </button>
       )}
-      {entry.state === 'refused' && entry.again && !asks && <Button onClick={() => sign(name)}>Try again</Button>}
-      {entry.state === 'refused' && entry.reason === 'rules' && <Button onClick={() => location.reload()}>Load the new version</Button>}
+      {entry.state === 'refused' && entry.again && !asks && <Button onClick={() => sign(name)}>{t('board.again')}</Button>}
+      {entry.state === 'refused' && entry.reason === 'rules' && <Button onClick={() => location.reload()}>{t('title.update')}</Button>}
     </div>
   );
 }

@@ -98,7 +98,7 @@ function write(key: string, value: string | null): void {
 }
 
 /** The key that stands for this browser on the board. */
-function ownKey(): string {
+export function ownKey(): string {
   const known = read(PLAYER_KEY);
   if (isKey(known)) return known;
   // crypto.randomUUID exists only on secure pages, and a phone on the local network opens an insecure one.
@@ -136,6 +136,13 @@ function readUnsent(): Evidence | null {
   return null;
 }
 
+/** Somebody who can do something with a receipt for a run (src/net/tower.ts). While they do, the board plays each again. */
+export interface Receipts {
+  readonly wanted: boolean;
+  /** The board has counted it. */
+  earned(run: string): void;
+}
+
 /** A run and what became of it. */
 interface Attempt {
   /** Null if the board was out of reach when it began. */
@@ -155,7 +162,7 @@ export class Ladder {
   private asked = 0;
   private readonly timer?: ReturnType<typeof setInterval>;
 
-  constructor(private readonly hud: HudStore, prepareRuns = true) {
+  constructor(private readonly hud: HudStore, prepareRuns = true, private readonly receipts?: Receipts) {
     if (!prepareRuns) return;
     hud.set({ playerName: savedName() });
     void this.prepare('usual');
@@ -301,8 +308,10 @@ export class Ladder {
   private async handIn(evidence: Evidence, name: string, onCheck?: () => void): Promise<Standing> {
     const { run } = evidence;
     const forget = () => readUnsent()?.run === run && write(UNSENT_KEY, null);
+    // There is no receipt for a trial (server/store.ts).
+    const prove = !!this.receipts?.wanted && !isDailyRun(run);
     try {
-      let fate = await this.insist<Fate>('scores', { ...evidence, name } satisfies ScoreRequest);
+      let fate = await this.insist<Fate>('scores', { ...evidence, name, ...(prove && { prove }) } satisfies ScoreRequest);
       write(NAME_KEY, name);
       for (let pause = ASK_FIRST; fate.state === 'checking'; pause = Math.min(ASK_LAST, pause * 1.5)) {
         onCheck?.();
@@ -310,6 +319,7 @@ export class Ladder {
         fate = await this.insist<Fate>(`runs/${run}`);
       }
       forget();
+      if (prove) this.receipts?.earned(run);
       return fate;
     } catch (error) {
       // Later it would only be turned down again.

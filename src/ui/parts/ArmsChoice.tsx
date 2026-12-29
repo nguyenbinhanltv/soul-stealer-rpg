@@ -7,6 +7,7 @@ import { roman } from '../format';
 import { useHud } from '../store';
 import { BladeGlyph } from './BladeGlyph';
 import { tap } from './tap';
+import { GAP, Within } from './Within';
 
 function Rack({ id }: { id: ArmsId }) {
   const { blades } = ARMS[id];
@@ -48,21 +49,25 @@ export function ArmsChoice({ onChange }: { onChange(arms: ArmsId): void }) {
 
 /** For the pages where marks are earned: what the last `earned` of them have opened, or else how far it is to the next arms. */
 export function ArmsAhead({ earned = 0 }: { earned?: number }) {
+  const t = useT('tower');
   const marks = useHud((s) => marksIn(s.duels));
   const fresh = openWith(marks).filter((id) => ARMS[id].marks > marks - earned);
   if (fresh.length > 0) {
     return (
       <p className="record__advice arms__ahead" data-fresh>
-        From now on you may set out with <span lang="vi">{fresh.map((id) => ARMS[id].name).join(', ')}</span>. Choose on the title.
+        <Within line={t('record.opened', { arms: GAP })}>
+          <span lang="vi">{fresh.map((id) => ARMS[id].name).join(', ')}</span>
+        </Within>
       </p>
     );
   }
   const next = nextAfter(marks);
   if (!next) return null;
-  const left = ARMS[next].marks - marks;
   return (
     <p className="record__advice arms__ahead">
-      {left === 1 ? 'One more mark' : `${left} more marks`} from duels, and you may set out with <span lang="vi">{ARMS[next].name}</span>
+      <Within line={t('record.ahead', { n: ARMS[next].marks - marks, arms: GAP })}>
+        <span lang="vi">{ARMS[next].name}</span>
+      </Within>
     </p>
   );
 }

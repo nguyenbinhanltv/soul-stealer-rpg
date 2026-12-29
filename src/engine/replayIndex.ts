@@ -2,22 +2,27 @@ import {openTape} from '../game/tape';
 import type {createSim} from '../game/sim';
 import type {Ledger} from './ledger';
 
-import type { GameEvent,PlayerInput } from '../game/types';
-export interface Marker { tick:number; category:'Input'|'Technique'|'Damage'; text:string }
+import type { Bane,GameEvent,PlayerInput } from '../game/types';
 const actions = ['dash','slash','volley','wheel','myriad','formation','toggleAuto','cycleTarget','thrust'] as const;
+/** What happened, for the page to put into words. */
+type Happened =
+  | { category:'Input'; act:typeof actions[number] }
+  | { category:'Technique'; act:'still'|'parry'|'dash' }
+  | { category:'Damage'; damage:number; by:Bane };
+export type Marker = { tick:number } & Happened;
 export class ReplayIndex {
   marks:Marker[]=[];
   private through=-1;
   private held=0;
-  private mark(tick:number,category:Marker['category'],text:string) {
-    this.marks=[...this.marks.slice(-255),{tick,category,text}];
+  private mark(tick:number,happened:Happened) {
+    this.marks=[...this.marks.slice(-255),{tick,...happened}];
   }
   private read=(input:Readonly<PlayerInput>)=>{
     const tick=this.sim.state.tick;
     let bits=0;
     for(let i=0;i<actions.length;i++)if(input[actions[i]]){
       bits |= 1<<i;
-      if(tick>this.through && !(this.held & (1<<i))) this.mark(tick,'Input',actions[i]);
+      if(tick>this.through && !(this.held & (1<<i))) this.mark(tick,{category:'Input',act:actions[i]});
     }
     if(tick>this.through)this.held=bits;
   };
@@ -26,8 +31,8 @@ export class ReplayIndex {
     if(tick<=this.through)return;
     this.through=tick;
     for(const e of events){
-      if(e.type==='playerHit')this.mark(tick,'Damage','−'+e.damage+' HP · '+e.by);
-      if(e.type==='still'||e.type==='parry'||e.type==='dash')this.mark(tick,'Technique',e.type);
+      if(e.type==='playerHit')this.mark(tick,{category:'Damage',damage:e.damage,by:e.by});
+      if(e.type==='still'||e.type==='parry'||e.type==='dash')this.mark(tick,{category:'Technique',act:e.type});
     }
   }
   private keys=new Map<number,()=>void>();
