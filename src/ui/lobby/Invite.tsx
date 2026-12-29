@@ -63,8 +63,18 @@ export default function Invite({ back, ask, busy, message }: Props) {
           {t('common.back')}
         </Button>
       </header>
+      <p className="lobby__line" role="status">
+        {message || (away ? t('lobby.friendsAway') : !company ? t('lobby.askingFriends') : t(friends.length ? 'lobby.inviteText' : 'lobby.noMates'))}
+      </p>
       {friends.length > 0 && (
         <>
+          {/* Before the names, because the press on one of them asks at once. */}
+          <button type="button" className="lobby__even" aria-pressed={even} onClick={() => choose(!even)}>
+            <i className="lozenge" data-on={even} />
+            <span>
+              {t('arena.even')} <span className="lobby__line">{t('lobby.evenNote')}</span>
+            </span>
+          </button>
           <p className="lobby__label">{t('arena.friends')}</p>
           <ul>
             {friends.map((friend) => (
@@ -81,17 +91,6 @@ export default function Invite({ back, ask, busy, message }: Props) {
             ))}
           </ul>
         </>
-      )}
-      <p className="lobby__line" role="status">
-        {message || (away ? t('lobby.friendsAway') : !company ? t('lobby.askingFriends') : t(friends.length ? 'lobby.inviteText' : 'lobby.noMates'))}
-      </p>
-      {friends.length > 0 && (
-        <button type="button" className="lobby__even" aria-pressed={even} onClick={() => choose(!even)}>
-          <i className="lozenge" data-on={even} />
-          <span>
-            {t('arena.even')} <span className="lobby__line">{t('lobby.evenNote')}</span>
-          </span>
-        </button>
       )}
     </section>
   );

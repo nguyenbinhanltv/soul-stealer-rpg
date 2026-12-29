@@ -260,10 +260,13 @@
 
 .lobby__invite {
   display: grid;
+  /* No wider than its place, with the margin and however long a name is. */
+  --in: 28px;
+  grid-template-columns: minmax(0, 1fr);
   width: 416px;
-  max-width: 100%;
+  max-width: calc(100% - var(--in));
   gap: var(--within);
-  margin-left: 28px;
+  margin-left: var(--in);
   animation: appear var(--pace-appear) backwards;
 }
 .lobby__invite header {
@@ -276,6 +279,7 @@
   line-height: 1.1;
 }
 .lobby__invite header .button {
+  min-width: 60px;
   margin-right: calc(-1 * var(--space-5));
   color: var(--text);
   font-size: var(--type-5);
@@ -455,7 +459,7 @@
     max-width: 540px;
   }
   .lobby__invite {
-    margin-left: 18px;
+    --in: 18px;
   }
   .lobby__friend {
     font-size: var(--type-5);
@@ -553,7 +557,7 @@
     margin: 0;
   }
   .lobby__invite {
-    margin: 0;
+    --in: 0px;
     grid-column: 1 / -1;
   }
   .lobby__arms .choice {
