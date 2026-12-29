@@ -2,6 +2,7 @@
 import type { CSSProperties } from 'react';
 import { GUARD } from '../../game/config';
 import { useT } from '../../i18n/useT';
+import { calledOf } from '../screens/pages';
 import { useHud } from '../store';
 import { Emblem } from './Emblem';
 
@@ -31,7 +32,7 @@ export function Lords({ named = false }: { named?: boolean }) {
         <li key={kind} className="lord" data-next={kind === next}>
           <Emblem sign={kind} />
           <span className="sr-only">
-            {t(`foes.${kind}`)}
+            {calledOf(t, kind)}
             {kind === next && t(ready >= 1 ? 'fight.lordNext' : 'fight.lordRests')}
           </span>
         </li>

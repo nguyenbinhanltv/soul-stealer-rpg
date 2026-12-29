@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type pg from 'pg';
 import type { WorldStore } from '../../server/world/store';
+import type { Reader } from '../../server/receipt';
 import { isolated } from './isolated';
 import { town, type Browser } from './browsers';
 
@@ -9,15 +10,16 @@ export const fighter = { name: 'Miên', invite: 'lantern' };
 export type Town = Awaited<ReturnType<typeof town>>;
 export const lodge = (
   test: (t: Town, pg: pg.Client, store: () => WorldStore, reopen: (f?: string) => Promise<void>) => Promise<void>,
+  { features = 'all,account', receipts }: { features?: string; receipts?: Reader } = {},
 ) =>
   isolated(async (current, reopen, pg) => {
-    const t = await town(current(), { invite: 'lantern' });
+    const t = await town(current(), { invite: 'lantern', receipts });
     try {
       await test(t, pg, current, reopen);
     } finally {
       await t.close();
     }
-  }, 'all,account');
+  }, features);
 /** As if the account had changed hands that much earlier. Only the database knows. */
 export const earlier = async (pg: pg.Client, time: string) => {
   await pg.query('UPDATE world_account SET moved=moved-$1::interval', [time]);

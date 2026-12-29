@@ -4,11 +4,11 @@ import type { Outcome } from '../game/replay';
 const DAY = 86400000;
 const KEY = 'hon-kiem.challenges.v1';
 const goals = [
-  { target: 100, title: 'Defeat 100 enemies', count: (r: Outcome) => r.kills },
-  { target: 2, title: 'Overcome two lords', count: (r: Outcome) => r.details.bosses },
-  { target: 3, title: 'Reach floor three in three runs', count: (r: Outcome) => Number(r.wave >= 3) },
-  { target: 10, title: 'Survive ten minutes in total', count: (r: Outcome) => r.time / 60 },
-];
+  { target: 100, title: 'journal.goal0', count: (r: Outcome) => r.kills },
+  { target: 2, title: 'journal.goal1', count: (r: Outcome) => r.details.bosses },
+  { target: 3, title: 'journal.goal2', count: (r: Outcome) => Number(r.wave >= 3) },
+  { target: 10, title: 'journal.goal3', count: (r: Outcome) => r.time / 60 },
+] as const;
 const blank = () => ({runs:0,parries:0,bosses:0,wave:0,slash:0,pierce:0,crush:0});
 type Totals = ReturnType<typeof blank>;
 export function validTotals(t: Totals) {
@@ -20,7 +20,7 @@ export function validTotals(t: Totals) {
 export function favourite(t:Totals) {
   const keys = ['slash','pierce','crush'] as const;
   const best = keys.reduce((a,b)=>t[a]>=t[b]?a:b);
-  return t[best] ? best : '—';
+  return t[best] ? best : null;
 }
 interface Log {
   current: Totals;
@@ -30,6 +30,22 @@ interface Log {
   progress: number;
   days: number[];
   medals: number[];
+}
+
+const numbers = (v: unknown, most: number) => Array.isArray(v) ? v.filter(n => Number.isSafeInteger(n)).slice(-most) as number[] : [];
+/** The days he has played and the weeks he has won, all of them, and the log with others in their place. */
+export function played() {
+  try {
+    const {days,medals} = JSON.parse(localStorage.getItem(KEY) ?? '{}');
+    return {days:numbers(days,366),medals:numbers(medals,52)};
+  } catch { return {days:[],medals:[]}; }
+}
+export function withPlayed(days: number[], medals: number[], now = Date.now()): [string,string|null] {
+  const raw = localStorage.getItem(KEY);
+  if (!raw && !days.length && !medals.length) return [KEY,null];
+  let log = {};
+  try { log = JSON.parse(raw ?? '{}'); } catch { /* it begins anew */ }
+  return [KEY,JSON.stringify({ week: Math.floor((Math.floor(now / DAY) + 3) / 7), progress:0, ...log, days, medals })];
 }
 
 export function weekly(now = Date.now(), run?: Outcome, parries = 0,

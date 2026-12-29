@@ -3,6 +3,7 @@ import type { Client } from 'pg';
 import { requireRule, type Hero } from '../../src/world/build';
 import { profile } from '../../src/world/progression';
 import { withdrawOrders } from './guilds';
+import { askClose, joinTowers } from './tower';
 import type { LocationState } from './store';
 
 export const accountSchema = `
@@ -198,6 +199,8 @@ export type Holder = Identity & {
   former: boolean;
   /** It has been moved, that is over, and there is no code left for the next time. */
   due: boolean;
+  /** When the fighter will be erased, or the account itself if it has none. */
+  leaving: number | null;
   /** As in `Account`. */
   renewed?: boolean;
 };
@@ -208,7 +211,9 @@ const holderColumns = `a.id,a.issuer,a.subject,a.fighter,d.id AS device,
  (SELECT ${ms('max(created)')} FROM world_account_code c WHERE c.account=a.id AND NOT c.kept AND ${fresh('c')}) AS waiting,
  CASE WHEN ${lately('a')} THEN ${until('a')} END AS until, a.former_subject IS NOT NULL AS former,
  a.moved IS NOT NULL AND NOT ${lately('a')} AND NOT EXISTS
-  (SELECT 1 FROM world_account_code c WHERE c.account=a.id AND c.kept) AS due`;
+  (SELECT 1 FROM world_account_code c WHERE c.account=a.id AND c.kept) AS due,
+ CASE WHEN a.fighter IS NULL THEN (SELECT ${ms('t.closing')} FROM world_tower t WHERE t.account=a.id)
+  ELSE (SELECT ${ms('c.erase_at')} FROM world_character c WHERE c.id=a.fighter) END AS leaving`;
 export async function holder(db: Client, token: string) {
   const {
     rows: [found],
@@ -318,15 +323,25 @@ type Moving = Identity & { id: string; at: number | null };
 /** Gives an account to another identity, and ends every session of it. `former` can undo that for some days. */
 async function move(db: Client, account: Moving, to: Identity, former?: Identity) {
   const { id, at } = account;
-  // They may have signed in first and got a new account. Nothing hangs on one without a fighter but its sessions.
-  // Whoever adds something to an account has to bring the two together here.
+  // They may have signed in first and got a new account. On one without a fighter hang its sessions and what it has of the
+  // Tower. Whoever adds something to an account has to bring the two together here.
   await db.query(
     `INSERT INTO world_account_ended(session_hash,account,issuer,subject)
      SELECT d.session_hash,$3,a.issuer,a.subject FROM world_account_device d JOIN world_account a ON a.id=d.account
      WHERE a.issuer=$1 AND a.subject=$2 AND a.id<>$3 AND d.expires>now() ON CONFLICT(session_hash) DO NOTHING`,
     [to.issuer, to.subject, id],
   );
-  await db.query('DELETE FROM world_account WHERE issuer=$1 AND subject=$2 AND id<>$3', [to.issuer, to.subject, id]);
+  const {
+    rows: [other],
+  } = await db.query<{ id: string }>('SELECT id FROM world_account WHERE issuer=$1 AND subject=$2 AND id<>$3', [
+    to.issuer,
+    to.subject,
+    id,
+  ]);
+  if (other) {
+    await joinTowers(db, other.id, id);
+    await db.query('DELETE FROM world_account WHERE id=$1', [other.id]);
+  }
   await db.query(
     'UPDATE world_account SET issuer=$2,subject=$3,former_issuer=$4,former_subject=$5,moved=now() WHERE id=$1',
     [id, to.issuer, to.subject, former?.issuer, former?.subject],
@@ -497,12 +512,15 @@ export async function tidyAccounts(db: Client) {
 export const unsettled = async (db: Client, fighter: string) =>
   !!(await db.query(`SELECT 1 FROM world_account a WHERE fighter=$1 AND ${lately('a')}`, [fighter])).rowCount;
 /** Deletes an account that never had a fighter, with its sessions, codes and log. One with a fighter goes with them. It does
- * not matter who had to give it back: nothing is left in it that signing in would not make again. */
+ * not matter who had to give it back: nothing is left in it that signing in would not make again. Unless they have played
+ * the Tower, and then it waits as long as a fighter does. Answers when it will go. */
 export async function closeAccount(db: Client, token: string) {
   const me = await holder(db, token);
   requireRule(me && !me.fighter, 'Tài khoản vừa thay đổi. Hãy tải lại trang.');
   requireRule(!me.until, settling);
-  await db.query('DELETE FROM world_account WHERE id=$1', [me.id]);
+  const at = await askClose(db, me);
+  if (!at) await db.query('DELETE FROM world_account WHERE id=$1', [me.id]);
+  return at;
 }
 export type Login = {
   who: Identity;
