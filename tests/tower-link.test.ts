@@ -426,6 +426,24 @@ describe('two browsers of one account', () => {
     expect(readSchool()!.presets).toEqual([starter(), starter(), starter()]);
     expect(account.profile.school.presets).toEqual([]);
   });
+  it('give an account back what it had forgotten when it comes from an older copy', async () => {
+    const { account, a, b } = await two(red);
+    const copy = structuredClone({ version: account.version, profile: account.profile });
+    on(a.drawer);
+    played(join(gather()!, blue));
+    await a.go();
+    await b.go();
+    const all = account.profile;
+    expect(holds(all, blue)).toEqual([]);
+    expect(all.builds).toHaveLength(2);
+    Object.assign(account, copy);
+    for (const { go } of [b, a]) {
+      await go();
+      expect(account.profile).toEqual(all);
+      expect(gather()).toEqual(all);
+    }
+    expect(account.version).toBe(copy.version + 1);
+  });
   it('do not bring back what was taken back', async () => {
     const { account, a, b } = await two(red);
     const before = account.profile;

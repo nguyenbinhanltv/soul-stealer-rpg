@@ -55,7 +55,8 @@ export type TowerState =
       brought?: { wave: number; ash: number };
     };
 
-type Seen = { seen: TowerProfile; had: Lists };
+/** `version` is that of the account then. */
+type Seen = { seen: TowerProfile; had: Lists; version?: number };
 type Tie = Seen & { account: string };
 /** `idle`: the account has no fighter yet who could have the ash. */
 type Run = { run: string; at: number; account: string | null; idle?: boolean };
@@ -313,9 +314,12 @@ export class TowerLink {
   /** Tells the account what has been done here `since`, and puts here what it holds then. `last` is done to it at the end. */
   private async exchange(view: View, mine: TowerProfile, since: Seen, { aside = false, last = (all: TowerProfile) => all } = {}): Promise<void> {
     const waiting = memory().parked?.find(({ account }) => account === view.account);
-    const next = await this.insist(view, ({ profile: theirs }) => {
-      let all = catchUp(theirs, since, mine);
-      if (waiting) all = catchUp(all, waiting, readProfile(waiting.mine));
+    const next = await this.insist(view, ({ profile: theirs, version }) => {
+      // An account only goes on. This one has come back from a copy, so that nothing it lacks has been deleted by anybody.
+      const heard = (all: TowerProfile, from: Seen, there: TowerProfile) =>
+        version < (from.version ?? 0) ? join(all, there) : catchUp(all, from, there);
+      let all = heard(theirs, since, mine);
+      if (waiting) all = heard(all, waiting, readProfile(waiting.mine));
       all = last(all);
       return sameProfile(all, theirs) ? null : { action: 'save', profile: all };
     });
@@ -364,14 +368,14 @@ export class TowerLink {
       this.soon();
       return false;
     }
-    const { account, profile } = view;
+    const { account, profile, version } = view;
     const { tie } = memory();
     // The one from before may come back, and has not heard of everything yet.
     if (aside || (tie && tie.account !== account && unheard(tie, now))) this.putAside(now);
     const changed = fill(profile);
     this.left = gather() ?? profile;
     const had = listsOf(this.left);
-    remember(({ importing: _, ...m }) => ({ ...m, tie: { account, seen: profile, had } }));
+    remember(({ importing: _, ...m }) => ({ ...m, tie: { account, seen: profile, had, version } }));
     if (changed) this.here.adopted();
     this.show(view);
     return true;
