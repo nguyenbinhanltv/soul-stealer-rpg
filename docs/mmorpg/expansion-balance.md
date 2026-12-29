@@ -218,6 +218,32 @@ Hai món +9 cần ít nhất 73.200 XP nếu không tiêu tinh thạch vào vi�
 
 Chốt bảng thưởng theo phiên bản lúc lập run. Không lấy lại thưởng boss đã thắng cùng run. Theo dõi riêng người tạo run mới rồi bỏ sau ải đầu. Nếu ải đầu lặp lại vượt tuyến chuẩn trên 10%, điều chuyển một phần thưởng sang các ải sau cho run mới, giữ nguyên quyền đã hứa trong run đang chơi. Nếu đội thua quá thường xuyên, sửa dấu hiệu đòn hoặc đường quay lại trước khi tăng thưởng. Bảng đang dùng theo từng ải: Lò chìm 20 · 28 tu vi ở Truyện và 32 · 40 ở Hiểm, Điện Vọng Chuông 20 · 26 · 26 và 30 · 38 · 40. Mỗi ải cho 5 tro ở Truyện, 7 tro ở Hiểm. Trước đó mọi ải trả bằng nhau, nên bỏ điểm lưu để đánh lại ải đầu cho tới 1.309 tu vi/giờ. Nay không ải nào đứng riêng vượt 1.116, và `world-dungeons.mjs` kiểm từng ải.
 
+### Ải săn ba cấp
+
+Cờ `hunts` mở ải săn: phòng riêng cho 1–4 người trên bản đồ có sẵn. Luật nằm ở [hunts.ts](../../src/world/hunts.ts), phòng ở [huntRoom.ts](../../server/world/huntRoom.ts). Một ải có năm chặng: hai bãi quái, một biến cố, bãi thứ ba, thủ lĩnh. Máy chủ rút số của ải, sổ của nhân vật giữ số đó. Từ một số luôn ra cùng một ải: thứ tự bốn chỗ, loại quái ở từng bãi, biến cố (phục kích, giữ đèn, ba ấn) và thủ lĩnh (Thạch tướng, Tướng giữ chuông, Đôi quỷ canh, Chủ đèn ma). Ải mới khác ải trước ở cả bốn điểm. Tổ bốn người đến từ bốn ải khác nhau thì nhận ải ít trùng nhất.
+
+| Cấp | Mở từ | Quái làm gì | Trọn ải | Dấu săn |
+| --- | --- | --- | --- | ---: |
+| Thường | Đầu game | Hai loại một lúc, nghỉ 100 tick giữa hai đòn, bầy sau chỉ ra khi bầy trước đã hết. Thủ lĩnh gọi quái một lần | 35 tu vi, 8 tro | 1 |
+| Hiểm | Nội Kình (IV) | Ba loại một lúc, nghỉ 65 tick. **Luật mới:** con đầu đàn che cả bầy, đòn đánh vào con được che chỉ còn 35%. Có thêm Băng Hồ. Gọi quái hai lần | 42 tu vi, 9 tro | 2 |
+| Cực | Minh Tâm (VII) | Như Hiểm, nghỉ 45 tick, bầy cuối có Thạch Vệ dẫn. **Luật mới:** quái gục để lại lửa, báo trước một giây, làm mất máu nhưng không làm gục. Gọi quái ba lần | 49 tu vi, 10 tro | 4 |
+
+Máu quái chỉ tăng 1,3 · 1,4 · 1,5 lần và máu thủ lĩnh 1 · 1,1 · 1,2 lần qua ba cấp, phần còn lại của độ khó nằm ở cột giữa. Máu còn nhân theo lực cộng thêm của võ cảnh, nên qua cảnh không làm ải ngắn đi. Mỗi người thêm vào tổ làm bầy đông thêm 15% và máu cả bầy tăng 75%, thủ lĩnh tăng 90%.
+
+**Trả công.** Mỗi chặng trả ngay khi xong, thủ lĩnh giữ khoảng một nửa. Rời, gục, hết giờ, mất mạng quá 30 giây hoặc máy chủ dừng đều kết thúc như nhau: giữ phần đã trả, chặng dở không trả. Mỗi phần có một biên nhận riêng theo mã ải và số chặng, nên gửi lại không trả hai lần.
+
+**Nguyên liệu.** Khi có cờ `gear`, thủ lĩnh để lại một Đốt trúc hoặc Quặng. Trọn ải được dấu săn, cứ 8 dấu thành một Phôi, 32 dấu thành một Bản khắc. Người chỉ đánh Thường vẫn có đủ hai thứ đó, chậm hơn Cực bốn lần. Mọi thứ đều khóa, không vào chợ.
+
+**Đã đo** ngày 29/12/2026 bằng `node scripts/verify/world-hunts.mjs`: sáu số ải liền nhau có đủ mọi thủ lĩnh, biến cố và cả hai bản đồ, ba lớp, tổ 1, 2 và 4. Máy đấu đỡ đúng mọi đòn, nghỉ 8 giây giữa hai ải.
+
+| Tu vi/giờ | Thường | Hiểm | Cực |
+| --- | ---: | ---: | ---: |
+| Một mình | 820–931 | 911–992 | 984–1.078 |
+| Tổ hai | 873–973 | 949–1.051 | 1.022–1.102 |
+| Tổ bốn | 904–995 | 964–1.032 | 871–1.011 |
+
+So các ải đã thắng, cấp trên hơn cấp ngay dưới nhiều nhất 9,9%, giới hạn đặt ra là 15%. Không ô nào vượt 1.122, bằng mức của phụ bản. Quay đầu ở bất kỳ chặng nào cũng không lợi hơn đi hết. Khi cho máy đấu bỏ lỡ ba phần mười số lần đỡ mà không biết né, Thường còn thắng khoảng một nửa, Cực gần như thua hết: đó là chỗ cần tay nghề. Người thật chưa thử. Chạy lại lệnh trên khi đổi số trong `hunts.ts` hoặc `huntRoom.ts`, thêm `--miss=0.3 --novice` để xem người mới.
+
 <a id="automated"></a>
 ## 4. Tự săn có ích cho người bận
 

@@ -266,7 +266,8 @@ export const lampReach = 3.5;
 export const isTurn = (stage: number) => stage === turnStage;
 /** The packs of a place, whose order is that of the places without the turn. */
 export const placeOf = (stage: number) => (stage > turnStage ? stage - 1 : stage);
-/** How many hunts one process carries at once, unless WORLD_HUNT_LIMIT says otherwise. */
+/** How many hunts one process carries at once, unless WORLD_HUNT_LIMIT says otherwise. A fifth of what
+ * scripts/verify/world-hunt-load.mjs got into one, because the server is slower and the shore has to go on beside them. */
 export const huntLimit = 12;
 export const crowded = 'Các ải săn đều đang có người · Thử lại sau ít phút';
 export const huntPrompt = (grade: Grade) => 'Ải săn ' + grades[grade].name + ' · Mở trang Ải săn để xác nhận';
