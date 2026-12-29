@@ -24,6 +24,7 @@ export default area({
   streak: 'Streak · {days} days · {seals} weekly seals',
   days: 'M T W T F S S',
   weekText: 'Normal and daily runs only. A new challenge every Monday UTC. Personal progress stays on this device.',
+  weekKeptText: 'Normal and daily runs only. A new challenge every Monday UTC. Days and seals are on your account, the other numbers of the week on this device.',
 
   recap: 'Kiếm Phổ · Weekly recap',
   runs: '{runs} runs · Best floor {floor}',
