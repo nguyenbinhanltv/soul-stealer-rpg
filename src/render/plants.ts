@@ -165,7 +165,8 @@ const near = (way: number, far: number): readonly [number, number] => [Math.sin(
 
 const SPRING = { foot: linear(0x24352c), blade: linear(0x7f9d62), young: linear(0xa9bd7d), white: linear(0xe9e4ea), lilac: linear(0xc3aecb), heart: linear(0xcdb878) };
 const SUMMER = { foot: linear(0x14251a), frond: linear(0x3f6a35), light: linear(0x7f9a4c), deep: linear(0x2c4d33) };
-const AUTUMN = { foot: linear(0x2f281d), straw: linear(0xa48d58), pale: linear(0xc7b484), plume: linear(0xd9cfb9), brown: linear(0x5f4d33) };
+/** Greyer than straw is: the low sun of autumn takes most of its green and blue away, and in the colour of straw it would look like embers. */
+const AUTUMN = { foot: linear(0x2c2a20), straw: linear(0x959a74), pale: linear(0xb9bd9c), plume: linear(0xd3d6c6), brown: linear(0x5b5743) };
 const WINTER = { bark: linear(0x2b2724), twig: linear(0x5b5149), straw: linear(0x8d8470), snow: linear(0xe6eef4), shade: linear(0xa9bccb) };
 
 const LOW: Record<BiomeId, (s: Sketch) => Sketch> = {

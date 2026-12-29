@@ -6,6 +6,7 @@ import { Air, AIR_GLSL } from '../src/render/air';
 import type { Anchor, AssetLibrary, QualityLevel } from '../src/render/contracts';
 import { Environment } from '../src/render/environment';
 import { drawPlainly, fewerLeaves, receding, SIMPLER, type Receding } from '../src/render/farShape';
+import { PALETTES } from '../src/render/palette';
 import { DENSITY, leafOf, lotusOf, ochre, padsOf, plantOf } from '../src/render/plants';
 import { shadowCells } from '../src/render/world/cells';
 import { bedOf, thin } from '../src/render/world/garden';
@@ -220,21 +221,27 @@ describe('what grows', () => {
       { name: 'yellow', hue: 52, near: 9 },
       { name: 'soul', hue: 186, near: 22 },
     ];
-    const shapes: [string, T.BufferGeometry][] = BIOME_ORDER.flatMap((season) => Object.entries(kindsOf(season)).map(([name, shape]): [string, T.BufferGeometry] => [season + ' ' + name, shape]));
-    for (const kind of ['a', 'b']) shapes.push(['autumn crown ' + kind, ochre(shapeOf('trees', 'foliage_autumn_' + kind))]);
-    shapes.push(['autumn leaf', leafOf({ assets, env: new Environment('autumn', false, true) }, 'leaf_autumn')]);
-    const mistaken = (shape: T.BufferGeometry) => {
+    const shapes = BIOME_ORDER.flatMap((season) => Object.entries(kindsOf(season)).map(([name, shape]) => ({ season, name, shape })));
+    for (const kind of ['a', 'b']) shapes.push({ season: 'autumn', name: 'crown ' + kind, shape: ochre(shapeOf('trees', 'foliage_autumn_' + kind)) });
+    shapes.push({ season: 'autumn', name: 'leaf', shape: leafOf({ assets, env: new Environment('autumn', false, true) }, 'leaf_autumn') });
+    const mistaken = (shape: T.BufferGeometry, light?: T.Color) => {
       const colours = shape.getAttribute('color');
       const found = new Set<string>();
       for (let i = 0; i < colours.count; i++) {
-        colour.fromBufferAttribute(colours, i).getHSL(look, T.SRGBColorSpace);
+        colour.fromBufferAttribute(colours, i);
+        if (light) colour.multiply(light);
+        colour.getHSL(look, T.SRGBColorSpace);
         const value = look.l + look.s * Math.min(look.l, 1 - look.l);
         if (value < loud.value || 2 * (1 - look.l / value) < loud.full) continue;
         for (const { name, hue, near } of taken) if (Math.abs(((look.h * 360 - hue + 540) % 360) - 180) <= near) found.add(name);
       }
       return [...found];
     };
-    for (const [what, shape] of shapes) expect(mistaken(shape), what).toEqual([]);
+    for (const { season, name, shape } of shapes) {
+      expect(mistaken(shape), season + ' ' + name).toEqual([]);
+      // The low sun of autumn turns brown into red.
+      expect(mistaken(shape, PALETTES[season].key), `${season} ${name} in the sun`).not.toContain('vermilion');
+    }
     // The crowns as they come from their file would not pass, which is why they are painted over.
     expect(mistaken(shapeOf('trees', 'foliage_autumn_a'))).toEqual(['vermilion']);
   });
