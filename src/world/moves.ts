@@ -26,6 +26,8 @@ export type Marks = {
   /** The view is pushed so many metres his way, or only trembles. It moves between ticks, so its length is in seconds. */
   shake?: { at: number; seconds: number; push?: number };
 };
+/** A stretch of a clip, in its frames, and over how many of the move he goes through it. Then he stays as he is. */
+export type Part = { from: number; to: number; takes: number };
 export type Move = {
   /** Where it goes once every calling has four. Cuts and dashes have buttons of their own. */
   button?: 'q' | 'e' | 'r' | 'f';
@@ -45,6 +47,12 @@ export type Move = {
   /** What it takes besides the clock. */
   needs?: 'heat' | 'intent' | 'opening' | 'ward' | 'blows' | 'hit' | 'circle';
   clip: string;
+  /** What he shows of it, if that is not all of it from the first frame to the last over the whole move. */
+  part?: Part;
+  /** And what he shows when he lets go of a move that he holds. */
+  close?: Part;
+  /** The legs have no part in it. */
+  aloft?: true;
   marks: Marks;
   /** Frames until what it left on the ground strikes again. A circle goes on like that for as long as it lies. */
   echo?: number;
@@ -139,7 +147,7 @@ const dash: Dash = {
 const sword = {
   ...cuts(SLASH.duration, [[7, 13], [7, 13], [8, 14]]),
   dash,
-  /** Phi Kiếm. The blades leave at once and land when they get there. */
+  /** Phi Kiếm. The blades leave at once and land when they get there, so the clip begins where the hand is stretched out. */
   cast: {
     button: 'e',
     ...phases(0, 0, 18),
@@ -147,6 +155,7 @@ const sword = {
     buffer: patient,
     cooldown: 210,
     clip: 'cast',
+    part: { from: 10, to: 27, takes: 18 },
     marks: { hits: [0], sound: [{ at: 0, name: 'volley' }] },
   },
   /** Xuyên Vân: through everybody on 4.6 metres, from the first of its hits to the last. Sound still to be made: a small
@@ -177,6 +186,9 @@ const sword = {
     needs: 'heat',
     holds: [frames(WHEEL.shortest), frames(WHEEL.longest)],
     clip: 'cast',
+    part: { from: 0, to: 6, takes: 23 },
+    close: { from: 6, to: 27, takes: 21 },
+    aloft: true,
     marks: { hits: [0], trail: [0, 23], sound: [{ at: 0, name: 'wheel' }] },
     planned: true,
   },
