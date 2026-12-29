@@ -1,6 +1,7 @@
 import { equippedArt, wardReach } from '../world/arts';
 import type { Hero } from '../world/build';
 import { HZ, type Frame, type Pose } from '../world/protocol';
+import { freshBreath } from '../world/relics';
 import { distance, type Point } from '../world/shore';
 import { threatened } from '../world/telegraph';
 
@@ -20,7 +21,8 @@ export function response(hero: Hero, f: Frame, p: Point) {
   if (f.turn && art === 'body') return 'Tá Lực';
   if (f.chase && art === 'breath') return 'Đáp trả';
   if (f.ward && art === 'ward' && distance(f.ward, p) <= wardReach) return 'Trấn Lộ';
-  return f.held ? 'Luyện đỡ' : f.still ? 'Tĩnh Thủy' : f.guard ? 'Đỡ' : '';
+  // A breath that is only being kept gives way to the guard that is ready.
+  return f.held ? 'Luyện đỡ' : f.still && (!f.guard || freshBreath(f)) ? 'Tĩnh Thủy' : f.guard ? 'Đỡ' : '';
 }
 
 /** A nearby foe is a reference, not a lock-on. Keep its identity through reordering and small distance changes.

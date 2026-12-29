@@ -283,8 +283,9 @@ const parts = {
       e.click();
       e.click();
     };
-    if (q.frame.areaPreview) {
-      // On the preview shore the price opens a comparison, even when tapped twice.
+    // On the preview shore, or with a robe and a jade, the price opens a comparison, even when tapped twice.
+    const carded = q.frame.areaPreview || q.hero.journey.features.includes('relics');
+    if (carded) {
       await sunOffer.evaluate(twice);
       const card = q.page.getByRole('region', { name: 'So trang bị' });
       await card.waitFor({ timeout: 3000 });
@@ -300,7 +301,7 @@ const parts = {
       await q.shot('mobile-preview-return');
     }
     // Two taps faster than any answer, and the phone is turned before it comes.
-    await (q.frame.areaPreview ? button('Xác nhận') : sunOffer).evaluate(twice);
+    await (carded ? button('Xác nhận') : sunOffer).evaluate(twice);
     await q.page.setViewportSize({ width: 320, height: 568 });
     await until(() => q.hero.owned.includes('sun'), 'The purchase was lost when the phone was turned');
     await turn(568, 320);

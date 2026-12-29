@@ -347,7 +347,8 @@ export class WorldFists {
   }
 }
 
-/** A door has opened: rings climb around whoever went through, the ground answers, and light falls back as motes. */
+/** A door has opened, or with an amount a soul went in: rings climb around whoever it was, the ground answers, and light
+ * falls back as motes. */
 const motes: SparkRecipe = {
   kind: 'mote',
   life: [0.9, 1.9],
@@ -363,13 +364,13 @@ const motes: SparkRecipe = {
 };
 export function ascend(e: Effect, now: number, share: number, { lights, marks, sparks }: Pick<WorldKit, 'lights' | 'marks' | 'sparks'>, flash: number) {
   const power = share * (0.4 + 0.6 * flash),
-    moon = COLORS.slash;
+    hue = e.amount ? COLORS.soul : COLORS.slash;
   for (let i = 0; i < 4; i++) {
     const ring = lights.add('ring', now + 0.22 * i, 0.95, e.x, 0.25 + 0.55 * i, e.z, 1.25 - 0.2 * i);
     ring.start = 0.2;
     ring.line = 0.07;
     ring.stroke = 0.8;
-    ring.tint.copy(i % 2 ? COLORS.soul : moon);
+    ring.tint.copy(i % 2 ? COLORS.soul : hue);
     ring.power = 1.15 * power;
   }
   for (let i = 0; i < 6; i++) {
@@ -378,7 +379,7 @@ export function ascend(e: Effect, now: number, share: number, { lights, marks, s
       z = e.z + Math.cos(a) * 0.72,
       line = lights.add('comet', now + 0.12 + 0.06 * i, 0.9, x, 0.05, z, 0.1);
     line.to.set(e.x + Math.sin(a) * 0.3, 3.6, e.z + Math.cos(a) * 0.3);
-    line.tint.copy(i % 2 ? COLORS.soul : moon);
+    line.tint.copy(i % 2 ? COLORS.soul : hue);
     line.power = 1.2 * power;
   }
   for (const [delay, far] of [
@@ -388,13 +389,13 @@ export function ascend(e: Effect, now: number, share: number, { lights, marks, s
     const ground = marks.add('ring', now + delay, 1.2, e.x, e.z, far);
     ground.from = 0.4;
     ground.line = 0.14;
-    ground.tint.copy(moon);
+    ground.tint.copy(hue);
     ground.power = 0.9 * power;
     ground.cover = 0.3;
   }
   const star = lights.add('star', now + 0.75, 0.6, e.x, 1.5, e.z, 1.9);
-  star.tint.copy(moon);
+  star.tint.copy(hue);
   star.power = 2 * power;
   star.pull = 1;
-  for (let i = 0; i < 4; i++) sparks.burst(motes, share < 1 ? 5 : 14, e.x, 0.2 + 0.3 * i, e.z, 0, 1, 0, i % 2 ? COLORS.soul : moon, power, 0.2 * i, 0.3);
+  for (let i = 0; i < 4; i++) sparks.burst(motes, share < 1 ? 5 : 14, e.x, 0.2 + 0.3 * i, e.z, 0, 1, 0, i % 2 ? COLORS.soul : hue, power, 0.2 * i, 0.3);
 }

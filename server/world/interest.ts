@@ -169,7 +169,7 @@ export class Interest {
       chase: p.artState.chase >= t && (!zone.areaPreview || zone.canChase(p)) ? p.artState.chase - t + 1 : undefined,
       ...(zone.areaPreview && p.noTargetUntil > t && { noTarget: true as const }),
       ...(zone.areaPreview && p.rebated && p.cast > t && t - p.lastRebate < 45 && { refund: p.rebated }),
-      dash: Math.max(0, p.dash - t),
+      dash: Math.max(0, (p.spare ? p.endDash : p.dash) - t),
       cast: Math.max(0, p.cast - t),
       ...(zone.grounds && !zone.challenge && !zone.opposed && {
         ...(p.blessing > t && { blessing: Math.ceil((p.blessing - t) / HZ) }),

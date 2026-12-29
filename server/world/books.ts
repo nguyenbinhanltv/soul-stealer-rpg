@@ -54,6 +54,11 @@ type Entry = { order: string; owner: string | null; good: Good | null; n: number
 type Sums = Record<Kind, number>;
 const kinds: Kind[] = [...goods, 'stone', 'piece'];
 const sums = () => Object.fromEntries(kinds.map((k) => [k, 0])) as Sums;
+/** The five lords and the four pieces to pick from, once more and apart from src/world/relics.ts, as in goods.ts. */
+const lordList = "'[0,1,2,3,4]'",
+  firstList = `'["leaf","cloud","drop","calm"]'`;
+const twice = (list: string) =>
+  `jsonb_array_length(${list})<>(SELECT count(DISTINCT v) FROM jsonb_array_elements(${list}) v)`;
 const alive = "NOT EXISTS (SELECT 1 FROM world_access a WHERE a.owner=c.id AND a.kind='erased')";
 /** The last receipt of c that fits. */
 const newest = (what: string, also = '') =>
@@ -247,6 +252,20 @@ export async function checkWallets(db: Client, { opening = false, refs }: { open
       FROM world_character c CROSS JOIN LATERAL (SELECT c.hero#>'{journey,bench}' AS now,r.inventory AS last
         FROM world_receipt r WHERE r.character_id=c.id AND r.inventory?'items' ORDER BY revision DESC LIMIT 1) b
       WHERE c.hero?'journey' AND ${alive}`);
+    // A lord falls once, his soul is taken in once and each deed pays one pick. Nothing of it changes without a receipt.
+    const {
+      rows: [relics],
+    } = await db.query(`SELECT count(*) AS books,
+      count(*) FILTER (WHERE NOT (${lordList}::jsonb @> won AND won @> taken AND ${firstList}::jsonb @> own)
+       OR ${twice('won')} OR ${twice('taken')} OR ${twice('own')} OR jsonb_array_length(own)>deeds) AS wrong,
+      count(*) FILTER (WHERE (won,taken,own) IS DISTINCT FROM (coalesce(last->'won','[]'),coalesce(last->'taken','[]'),
+       coalesce(last->'own','[]'))) AS changed
+      FROM (SELECT r->'won' AS won,r->'taken' AS taken,r->'own' AS own,
+        ((r->>'forest')::int>=200)::int+(quests?'gate')::int+(quests?'kiln')::int+(quests?'palace')::int AS deeds,
+        (SELECT inventory->'relics' FROM world_receipt WHERE character_id=id AND inventory?'relics'
+         ORDER BY revision DESC LIMIT 1) AS last
+       FROM (SELECT c.id,c.hero#>'{journey,relics}' AS r,c.hero->'quests' AS quests FROM world_character c
+        WHERE c.hero#>'{journey,relics}' IS NOT NULL AND ${alive}) h) b`);
     const {
       rows: [latest],
     } = await db.query(`SELECT count(*) FILTER (WHERE r.ash<>(c.hero->>'ash')::int) AS changed,max(r.at)::text AS at
@@ -282,6 +301,8 @@ export async function checkWallets(db: Client, { opening = false, refs }: { open
       Number(inventory.invalid) > 0 ||
       Number(bench.changed) > 0 ||
       Number(latest.changed) > 0 ||
+      Number(relics.wrong) > 0 ||
+      Number(relics.changed) > 0 ||
       Number(log.broken) > 0 ||
       Number(sum.invalid) > 0 ||
       !even;
@@ -295,6 +316,9 @@ export async function checkWallets(db: Client, { opening = false, refs }: { open
       benches: Number(bench.compared),
       unexplainedStock: Number(bench.changed),
       unexplainedAsh: Number(latest.changed),
+      relicBooks: Number(relics.books),
+      wrongRelics: Number(relics.wrong),
+      unexplainedRelics: Number(relics.changed),
       index,
       negative: Number(sum.invalid),
       missing: Number(log.broken),
@@ -446,7 +470,11 @@ export class Books {
 }
 function seen({ id, at, ok, result }: Kept): BooksView {
   const { difference, wrongReceipts, unexplainedStock, unexplainedAsh, goods, ash } = result;
-  const others = ['negative', 'missing', 'conflicts', 'duplicateItems', 'negativeMaterials'] as const;
-  const other = others.reduce((n, k) => n + result[k], result.bookedRefunds === result.refunds ? 0 : 1);
+  const others = [
+    ...(['negative', 'missing', 'conflicts', 'duplicateItems', 'negativeMaterials'] as const),
+    ...(['wrongRelics', 'unexplainedRelics'] as const),
+  ];
+  // A look from an earlier release says nothing about what came later.
+  const other = others.reduce((n, k) => n + (result[k] ?? 0), result.bookedRefunds === result.refunds ? 0 : 1);
   return { id, at, ok, difference, wrongReceipts, unexplainedStock, unexplainedAsh, goods, ash, other };
 }

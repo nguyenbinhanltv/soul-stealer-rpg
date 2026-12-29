@@ -241,7 +241,7 @@ const sorted: [file: string, from: string, name: string, Sorted][] = [
     {
       open: all(
         self,
-        ...['merit:', 'memory:', 'pet:', 'art:', 'shop:', 'story:', 'class:', 'door:', 'lesson:'],
+        ...['merit:', 'memory:', 'pet:', 'art:', 'shop:', 'story:', 'class:', 'door:', 'lesson:', 'relic:'],
       ),
     },
   ],
