@@ -14,7 +14,7 @@ function wave(center, swell, phase = 0, beats = 1, steps = 8) {
 }
 
 /** Left foot ahead, weight low between both, fists before the chin and the ribs. */
-const BARE = {
+export const BARE = {
   hips: [0.004, 0.004, -0.115],
   hips_turn: [3, 0, -26],
   spine: [5, 0, -5],

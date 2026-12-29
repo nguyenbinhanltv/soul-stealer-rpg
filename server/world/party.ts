@@ -92,6 +92,7 @@ export class Parties {
       const a = this.roster.get(id)!.info();
       const b = this.roster.get(who)!.info();
       requireRule(b.online !== false, 'Kiếm sĩ đang mất kết nối');
+      requireRule(!a.arena && !b.arena, 'Rời Võ Đài rồi mời');
       requireRule(a.area === b.area && (distance(a, b) <= 64 || this.mates(id, who, now)), 'Đến gần nhau để mời');
       requireRule(
         members.every((i) => this.permits(i, who, true)),

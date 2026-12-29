@@ -134,7 +134,7 @@ const deeds = (calling: Calling, remote?: true): Effect[][] => {
   }
   for (const amount of [1, 2, 3]) list.push({ ...at, type: 'swing', amount }, { ...at, type: 'swing', amount, chained: true });
   for (const form of ['wide', 'narrow'] as const) list.push({ ...at, type: 'swing', amount: 3, form });
-  for (const type of ['dash', 'rush', 'hit', 'parry', 'heal', 'ascend', 'soul', 'death'] as const) list.push({ ...at, type, amount: type === 'hit' ? 4 : 0 }, { ...at, type, amount: 1 });
+  for (const type of ['dash', 'rush', 'hit', 'parry', 'heal', 'ascend', 'soul', 'death', 'broken'] as const) list.push({ ...at, type, amount: type === 'hit' ? 4 : 0 }, { ...at, type, amount: 1 });
   const alone = list.map((deed) => [deed]);
   if (calling !== 'seal') return alone;
   // A beat strikes who stands inside, and a circle that goes out leaves ash.
@@ -169,7 +169,8 @@ it('never colours what a player does like a danger, whatever he plays', () => {
     for (const family of [undefined, ...families]) {
       expect(warm(inkFor({ type, family }))).toBe(false);
       if (family) expect(inkFor({ type, family })).toBe(FAMILY_COLORS[family]);
-      expect(warm(inkFor({ type, family, hostile: true }))).toBe(true);
+      // What lands on a rival is the end of a blow from the own side.
+      expect(warm(inkFor({ type, family, hostile: true }))).toBe(type !== 'hit');
     }
   const { fx, scene, frame } = effects(),
     /** The one warm thing there is: what a fist kicks up is the sand it stands on. */
@@ -218,6 +219,36 @@ it('lets a circle of an array master cost one mark for its teeth', () => {
   expect(one).toBeLessThanOrEqual(10);
   expect(circles(2)).toBe(2 * one);
   expect(circles(1, true)).toBeLessThan(one + 1);
+  fx.dispose();
+});
+
+it('knows a circle by its number, wherever it lies, and draws it as wide as it is', () => {
+  const { fx, frame } = effects(),
+    { circles } = (fx as unknown as { seals: { circles: { ring?: number; x: number; radius: number; left: number }[] } }).seals,
+    of = { by: 'seal', family: 'slash', amount: 1 } as const,
+    seen = () => circles.map(({ ring, x, radius }) => [ring, x, radius]);
+  frame();
+  // Two of them on the same ground, one of them wide.
+  fx.receive(
+    [
+      { ...of, type: 'cast', x: 0, z: 0, to: pt(4, 0), ring: 7, radius: 3 },
+      { ...of, type: 'cast', x: 0, z: 0, to: pt(4, 0), ring: 8, radius: 5 },
+    ],
+    pt(0, 0),
+  );
+  frame();
+  expect(seen()).toEqual([[7, 4, 3], [8, 4, 5]]);
+  // One is pushed away, and burns where it is now.
+  fx.receive([{ ...of, type: 'pulse', x: 6, z: 0, ring: 7, radius: 3, amount: 4, chained: true }], pt(0, 0));
+  frame();
+  expect(seen()).toEqual([[7, 6, 3], [8, 4, 5]]);
+  fx.receive([{ type: 'fade', by: 'seal', x: 4, z: 0, ring: 8, radius: 5 }], pt(0, 0));
+  frame();
+  expect(seen()).toEqual([[7, 6, 3]]);
+  // Without numbers it is still the place that counts.
+  fx.receive([{ type: 'fade', by: 'seal', x: 6.1, z: 0 }], pt(0, 0));
+  frame();
+  expect(seen()).toEqual([]);
   fx.dispose();
 });
 

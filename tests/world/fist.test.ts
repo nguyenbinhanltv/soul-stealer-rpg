@@ -294,16 +294,23 @@ it('hunts by itself from arm’s length', () => {
   expect(z.settlements.flatMap((s) => Object.values(s.grants)).length).toBeGreaterThanOrEqual(4);
 });
 
-it.each([false, true])('empties camps about as fast as a swordsman, grown: %s', (grown) => {
-  const x = camping('fist', grown);
-  if (process.env.HK_SHOW) writeFileSync(process.env.HK_SHOW + 'fist-camps' + grown, String(x));
+/** Grown or not, and under the rules that come with the four slots or not. */
+const both = [
+  [false, false],
+  [true, false],
+  [false, true],
+  [true, true],
+];
+it.each(both)('empties camps about as fast as a swordsman, grown: %s, four slots: %s', (grown, four) => {
+  const x = camping('fist', grown, four);
+  if (process.env.HK_SHOW) writeFileSync(process.env.HK_SHOW + 'fist-camps' + grown + four, String(x));
   expect(x).toBeGreaterThan(0.9);
   expect(x).toBeLessThan(1.1);
 });
-it.each([false, true])('beats the guardians about as fast as a swordsman, grown: %s', (grown) => {
-  const r = guarding('fist', grown),
+it.each(both)('beats the guardians about as fast as a swordsman, grown: %s, four slots: %s', (grown, four) => {
+  const r = guarding('fist', grown, four),
     label = JSON.stringify(r);
-  if (process.env.HK_SHOW) writeFileSync(process.env.HK_SHOW + 'fist' + grown, label);
+  if (process.env.HK_SHOW) writeFileSync(process.env.HK_SHOW + 'fist' + grown + four, label);
   expect(mean(r.ratios), label).toBeGreaterThan(0.9);
   expect(mean(r.ratios), label).toBeLessThan(1.1);
 });

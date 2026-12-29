@@ -153,6 +153,7 @@ it('is told about every place of the game that changes ash', () => {
   expect(found).toEqual({
     'src/world/build.ts': 2,
     'src/world/heritage.ts': 1,
+    'src/world/hunts.ts': 1,
     'src/world/runs.ts': 1,
     'src/world/workshop.ts': 5,
     'server/world/guilds.ts': 1,

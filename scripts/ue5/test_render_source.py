@@ -54,7 +54,9 @@ class SharedRendererTests(unittest.TestCase):
                 ('stylized', 'env.air ? VERTEX_AIR : VERTEX_WIND', 'VERTEX_AIR'),
                 ('actors/grove', 'LEANS * (0.75', 'LEANS * (0.7'),
                 ('world/lanterns', 'env.air && plainerLantern', 'plainerLantern'),
-                ('environment', 'if (!scenery) return;', '')]:
+                ('environment', 'if (!scenery) return;', ''),
+                ('actors/player', '!bearing && flags.clips &&', '!bearing &&'),
+                ('actors/player', 'M_Hair: 0.6', 'M_Hair: 0.7')]:
             with self.subTest(name=name):
                 source = (stage.ROOT / 'src/render' / (name + '.ts')).read_text(encoding='utf-8')
                 known = pins[name]

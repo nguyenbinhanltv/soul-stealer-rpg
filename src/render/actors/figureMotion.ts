@@ -147,7 +147,7 @@ export class FigureMotion<S extends State = State> {
 
   constructor(
     private readonly body: Pick<Body, 'model' | 'part'>,
-    private readonly kit: Kit,
+    private kit: Kit,
     /** Feet that stand stay where they are. It takes update() to be told where he is. */
     grounded = false,
   ) {
@@ -196,10 +196,16 @@ export class FigureMotion<S extends State = State> {
     // The torso's rotation was stored without the hips in it, see detachedFromParent().
     this.waist.quaternion.premultiply(this.turn.copy(this.hips.quaternion).invert());
     this.stand();
-    if (ground) this.footing?.update(dt, ground, facing, this.way(legs).by === 'ground' ? 'goes' : this.way(legs).tumbles || (fast && !free && !act.roams) ? 'flies' : 'stands');
+    if (ground) this.footing?.update(dt, ground, facing, this.way(legs).by === 'ground' ? (legs === 'walk' ? 'walks' : 'goes') : this.way(legs).tumbles || (fast && !free && !act.roams) ? 'flies' : 'stands');
     else this.footing?.lift();
     this.lean(dt, vx, vz, facing);
     this.look(dt, act.gaze);
+  }
+
+  /** Takes in the clips of another kit for the same figure, which knows more than the one he began with. */
+  learn(kit: Kit): void {
+    this.kit = kit;
+    this.motion.learn(kit.layers);
   }
 
   has(clip: string): clip is S {

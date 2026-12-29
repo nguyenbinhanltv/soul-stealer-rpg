@@ -175,6 +175,33 @@ SCENERY = {
     ],
 }
 
+# How the ronin bears himself between his moves is seen on the web only, and there
+# only while the flag `clips` is on. Without it he turns as the desktop has him turn.
+BEARING = {
+    'actors/player': [
+        ("import { flags } from '../../flags';\n", ''),
+        ("import { Bearing, ROUND } from './bearing';\n", ''),
+        ("import { kitOf } from './figureMotion';\nimport { tower } from './manners';\n", ''),
+        ('  /** How he stands and goes between his moves. His clips for that come after the title, and only if they are to be seen. */\n'
+         '  let bearing: Bearing | undefined;\n  const learn = () => {\n'
+         "    motion.learn(kitOf(shape.bones().model, [...assets.clips('ronin'), ...assets.clips('bearing')], tower));\n"
+         '    bearing = new Bearing({ turns: true, sprints: false });\n  };\n'
+         '  /** Metres to whoever is nearest of those who are after him. */\n'
+         '  const foe = ({ enemies, player: { x, z } }: Readonly<SimState>) =>\n'
+         '    enemies.reduce((least, enemy) => (enemy.hp > 0 ? Math.min(least, Math.hypot(enemy.x - x, enemy.z - z)) : least), Infinity);\n', ''),
+        ('    if (bearing) {\n      act.gait = bearing.gait;\n'
+         "      if (act.clip === 'run') act.clip = bearing.gait;\n      if (act.clip === 'idle') act.clip = bearing.clip;\n"
+         "      if (act.clip === 'turn_l' || act.clip === 'turn_r') Object.assign(act, { progress: bearing.progress, duration: ROUND.seconds, again: bearing.begins });\n"
+         '    }\n', ''),
+        ("      if (!bearing && flags.clips && assets.has?.('bearing')) learn();\n      if (bearing) {\n"
+         "        const busy = sim.phase !== 'playing' || (player.action !== 'idle' && player.action !== 'run') || lift.aloft;\n"
+         "        const fights = sim.phase === 'playing' && ['slash', 'cast', 'guard', 'parry', 'issen', 'hurt'].includes(player.action);\n"
+         "        bearing.update(dt, { busy, fights, foe: foe(sim), safe: sim.phase !== 'playing', speed: Math.hypot(player.vx, player.vz) });\n"
+         '        facing = bearing.face(dt, facing, player.facing);\n      } else facing = dampAngle(', '      facing = dampAngle('),
+    ],
+}
+WEB = {**SCENERY, **BEARING}
+
 # The world extracts two drawing layers. Pin the complete new files AND the GLSL
 # consumed by UE from 09d97f4. The moving mote shader belongs only to the web,
 # and so do the glints drawn in ink: who does not ask for them gets the old shader.
@@ -210,8 +237,8 @@ def matches(name, text, original):
     if name == 'vfx/arcs' and all(text.count(new) == 1 for new, _ in LOW):
         for new, old in LOW:
             text = text.replace(new, old, 1)
-    if name in SCENERY:
-        return digest(undone(text, SCENERY[name])) == original
+    if name in WEB:
+        return digest(undone(text, WEB[name])) == original
     if name in CONTEXT:
         return digest(text.replace('ctx: ' + CONTEXT[name], 'ctx: RenderContext', 1)) == original
     if name == 'vfx/clear' and GROUND in text:

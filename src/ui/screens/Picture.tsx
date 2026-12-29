@@ -1,10 +1,11 @@
 /** Họa Quyển: the run waits, the camera goes wherever he likes, and the moment becomes a picture. */
 import { Fragment, useEffect, useRef, useState } from 'react';
-import { nameOfKey, ownKey } from '../../engine/keys';
+import { ownKey } from '../../engine/commands';
+import { nameOfKey } from '../../engine/keys';
 import { BIOME_NAMES } from '../../game/config';
 import { useT } from '../../i18n/useT';
 import { useFocusWhen } from '../hooks';
-import { Button, Key } from '../parts/Button';
+import { Button, Key, useKeymap } from '../parts/Button';
 import { PaintChoice } from '../parts/Choice';
 import { PadKey } from '../parts/PadKey';
 import { Turntable } from '../parts/Turntable';
@@ -23,7 +24,7 @@ function useInscription(): Inscription {
   const season = useHud((s) => s.biome);
   const wave = useHud((s) => s.wave);
   const duel = useHud((s) => s.duel);
-  return { style, season, line: duel ? `A duel, ${PAGES[duel].meaning.toLowerCase()}` : `Wave ${wave}, ${BIOME_NAMES[season].meaning.toLowerCase()}` };
+  return { style, season, line: duel ? `A duel, ${PAGES[duel].meaning.toLowerCase()}` : `Floor ${wave}, ${BIOME_NAMES[season].meaning.toLowerCase()}` };
 }
 
 /** The seal and the words where they will be in the picture. */
@@ -48,7 +49,7 @@ function Seal({ style, season, line }: Inscription) {
 
 function Hints({ touch }: { touch: boolean }) {
   const pad = useHud((s) => s.pad);
-  const keys = useHud((s) => s.settings.keys);
+  const keys = useKeymap();
   if (touch) return <p className="picture__hints">One finger turns, two come nearer and move along</p>;
   if (pad) {
     return (
@@ -73,7 +74,7 @@ function Hints({ touch }: { touch: boolean }) {
 export function Picture({ game, open, touch }: MenuScreenProps<GameCommands>) {
   const t = useT('tower');
   const save = useRef<HTMLButtonElement>(null);
-  const keys = useHud((s) => s.settings.keys);
+  const keys = useKeymap();
   const inscription = useInscription();
   const [saved, setSaved] = useState(false);
   useFocusWhen(open, save);

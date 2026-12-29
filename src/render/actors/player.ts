@@ -3,11 +3,15 @@ import { Color, MathUtils, Vector3 } from 'three';
 import { MADA, PLAYER } from '../../game/config';
 import { isPassing } from '../../game/issen';
 import type { CutForm, PlayerState, SimState } from '../../game/types';
+import { flags } from '../../flags';
 import type { PlayerAnchors, RenderContext, SceneSystem } from '../contracts';
 import { SOUL_COLOR } from '../palette';
 import { Afterimages, SOUL_GHOSTS } from './afterimages';
+import { Bearing, ROUND } from './bearing';
 import { Body, type Shape } from './body';
 import { drawnAge, DrawnClock } from './clock';
+import { kitOf } from './figureMotion';
+import { tower } from './manners';
 import { bankOf, Lift } from './mounted';
 import { HAT, Outfit } from './outfit';
 import { PARRIES, RoninMotion, SLASHES, THIRDS, type Act, type Clip } from './roninMotion';
@@ -105,6 +109,15 @@ export function createPlayer(ctx: RenderContext, shape: Shape): SceneSystem {
   let fallen = false;
   let sunk = 0;
   const lift = new Lift();
+  /** How he stands and goes between his moves. His clips for that come after the title, and only if they are to be seen. */
+  let bearing: Bearing | undefined;
+  const learn = () => {
+    motion.learn(kitOf(shape.bones().model, [...assets.clips('ronin'), ...assets.clips('bearing')], tower));
+    bearing = new Bearing({ turns: true, sprints: false });
+  };
+  /** Metres to whoever is nearest of those who are after him. */
+  const foe = ({ enemies, player: { x, z } }: Readonly<SimState>) =>
+    enemies.reduce((least, enemy) => (enemy.hp > 0 ? Math.min(least, Math.hypot(enemy.x - x, enemy.z - z)) : least), Infinity);
 
   const perform = (sim: Readonly<SimState>, alpha: number) => {
     const { player } = sim;
@@ -120,6 +133,12 @@ export function createPlayer(ctx: RenderContext, shape: Shape): SceneSystem {
     act.vx = player.vx;
     act.vz = player.vz;
     act.gaze = gazeOf(sim, at.x, at.z, facing);
+    if (bearing) {
+      act.gait = bearing.gait;
+      if (act.clip === 'run') act.clip = bearing.gait;
+      if (act.clip === 'idle') act.clip = bearing.clip;
+      if (act.clip === 'turn_l' || act.clip === 'turn_r') Object.assign(act, { progress: bearing.progress, duration: ROUND.seconds, again: bearing.begins });
+    }
     return act;
   };
 
@@ -151,7 +170,13 @@ export function createPlayer(ctx: RenderContext, shape: Shape): SceneSystem {
         if (risen) outfit.hang();
       }
       at.copy(next);
-      facing = dampAngle(facing, player.facing, TURN, dt);
+      if (!bearing && flags.clips && assets.has?.('bearing')) learn();
+      if (bearing) {
+        const busy = sim.phase !== 'playing' || (player.action !== 'idle' && player.action !== 'run') || lift.aloft;
+        const fights = sim.phase === 'playing' && ['slash', 'cast', 'guard', 'parry', 'issen', 'hurt'].includes(player.action);
+        bearing.update(dt, { busy, fights, foe: foe(sim), safe: sim.phase !== 'playing', speed: Math.hypot(player.vx, player.vz) });
+        facing = bearing.face(dt, facing, player.facing);
+      } else facing = dampAngle(facing, player.facing, TURN, dt);
       model.position.copy(at);
       const captor = player.heldBy === 0 ? undefined : sim.enemies.find(({ id }) => id === player.heldBy);
       const depth = captor ? MathUtils.lerp(SINKS.from, SINKS.to, Math.min(1, captor.animTime / MADA.holds)) : 0;

@@ -304,6 +304,8 @@ export class Dojo {
     p.castUntil = p.slashUntil = -1;
     a.parked = p;
     a.p = r.p;
+    // What is borrowed knows no feature, but the keys are his own.
+    a.p.skilled = p.skilled;
     a.interest.clear();
   }
   stop(id: string) {

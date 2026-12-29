@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { Vector3 } from 'three';
 import { animate } from '../ronin/build.mjs';
 import { fit, picture, sway, wear } from '../ronin/fit.mjs';
+import { vophuBearing } from './bearing.mjs';
 import { fistClips } from './clips.mjs';
 import { FISTS, fistsOf } from './fists.mjs';
 
@@ -107,6 +108,6 @@ export async function buildVophu(io) {
   const sheet = picture(figure, 'fists', here('fists.webp'));
   for (const material of doc.getRoot().listMaterials()) material.setBaseColorTexture(material === leather ? sheet : skin);
 
-  for (const [name, clip] of Object.entries(fistClips())) animate(doc, buffer, bones, name, clip);
+  for (const [name, clip] of Object.entries({ ...fistClips(), ...vophuBearing() })) animate(doc, buffer, bones, name, clip);
   return doc;
 }

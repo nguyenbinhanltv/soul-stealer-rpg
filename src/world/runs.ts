@@ -2,6 +2,7 @@ import { carryEcho, echoRun } from './heritage';
 import { flag, type Hero } from './build';
 import { requireRule } from './rules';
 import { animals, stable } from './animals';
+import type { Grade, HuntView } from './hunts';
 import { lordFell, pickOpened, picks } from './relics';
 import { HZ } from './protocol';
 import { distance, toward, type Point } from './shore';
@@ -40,10 +41,8 @@ export type Passage = {
 };
 export type RunBook = { tickets: Partial<Record<Dungeon, Ticket>>; clears: Record<Dungeon, number>; medals: string[] };
 export const newRuns = (): RunBook => ({ tickets: {}, clears: { kiln: 0, palace: 0 }, medals: [] });
-export type LobbyView = {
-  kind: Dungeon;
-  step: number;
-  hard: boolean;
+export type LobbyView = Gathering & ({ kind: Dungeon; step: number; hard: boolean } | { kind: 'hunt'; grade: Grade });
+type Gathering = {
   names: string[];
   ready: boolean[];
   left: number;
@@ -151,6 +150,8 @@ export type RunView = {
   role?: Role;
   choice?: boolean;
 };
+/** A private room as its fighters see it. */
+export type Outing = RunView | HuntView;
 export const hardMedal = (kind: Dungeon) => 'Vượt hiểm · ' + expeditions[kind].name;
 /** Tu vi for each guardian, first on the story and then on the hard difficulty. The first one falls fastest and can be
  * fought again and again by giving the checkpoint up, so part of its pay waits further in. Set with

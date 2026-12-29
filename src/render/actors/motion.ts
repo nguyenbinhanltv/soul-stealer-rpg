@@ -208,6 +208,14 @@ export class Motion {
     });
   }
 
+  /** Takes in clips that came later, in the same layers. The model may be in any pose, so none of them may move a bone that nothing moved before. */
+  learn(layers: readonly (readonly AnimationClip[])[]): void {
+    layers.forEach((clips, i) => {
+      const own = this.layers[i];
+      for (const clip of clips) if (!own.clips.has(clip.name)) own.clips.set(clip.name, clip);
+    });
+  }
+
   has(clip: string): boolean {
     return this.layers[0].clips.has(clip);
   }

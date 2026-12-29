@@ -31,7 +31,7 @@ export class People {
     }
   }
   update(hero: Hero | undefined, frame: Frame | undefined, away: boolean) {
-    this.company = away ? [] : met(hero, this.area, frame?.warden);
+    this.company = away || frame?.arena ? [] : met(hero, this.area, frame?.warden);
     for (const { who, body } of this.bodies) body.visible = this.company.includes(who);
   }
   dispose() {

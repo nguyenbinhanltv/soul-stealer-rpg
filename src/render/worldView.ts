@@ -4,6 +4,7 @@ import { heritage } from '../world/heritage';
 import { enabled } from '../world/journey';
 import { underWater } from '../world/relics';
 import { ringCenter, ringRadius } from '../world/versus';
+import { lampReach } from '../world/hunts';
 import { court } from '../world/runs';
 import { WorldCompanions } from './worldCompanions';
 import { figures, WorldActor, WorldCast, type Figure } from './worldActor';
@@ -26,6 +27,7 @@ import { Haze } from './haze';
 import { seasonAt } from './season';
 import { HAZE_DISTANCE } from './world/lights';
 import type { Settings } from '../engine/settings';
+import { flags } from '../flags';
 import { aimedFrom } from '../world/hub';
 import { signs } from '../world/signs';
 import { Warnings, bearing } from '../world/warnings';
@@ -52,12 +54,14 @@ import {
   offset,
   origin,
   places,
+  safe,
   toward,
   trees,
   underBamboo,
   type Point,
 } from '../world/shore';
 import type { LoadedAssets } from './assets';
+import type { AssetName } from './contracts';
 import { Glide } from './glide';
 import { radial, Shore } from './shore';
 
@@ -150,7 +154,8 @@ export class WorldView {
   private readonly predicted = this.motion.position;
   private lastArea = '';
   private readonly closed = new AbortController();
-  private readonly calledAt: Partial<Record<Figure, number>> = {};
+  private foes: Pose[] = [];
+  private readonly calledAt: Partial<Record<AssetName, number>> = {};
   /** When somebody was last about who is drawn with them. */
   private readonly metAt = new Map<Figure, number>();
   private readonly hands = [new T.Vector3(), new T.Vector3()] as const;
@@ -228,7 +233,7 @@ export class WorldView {
   ) {
     try {
       const small = assets.setSmall(settings.quality === 'low');
-      await assets.loadLate(signal, (f) => progress(f * 0.92), ['gate', 'brute', 'ferry', 'warden']);
+      await assets.loadLate(signal, (f) => progress(f * 0.92), ['gate', 'brute', 'ferry', 'warden', ...(flags.clips ? (['bearing'] as const) : [])]);
       await small;
       signal.throwIfAborted();
       return new WorldView(host, assets, settings);
@@ -343,11 +348,14 @@ export class WorldView {
   private call(a: Pose) {
     const figure = figures[a.calling ?? 'sword'];
     if (figure === 'ronin') return;
+    this.metAt.set(figure, performance.now());
+    this.fetch(figure);
+  }
+  private fetch(name: AssetName) {
     const now = performance.now();
-    this.metAt.set(figure, now);
-    if (this.assets.has(figure) || now - (this.calledAt[figure] ?? -Infinity) < 15000) return;
-    this.calledAt[figure] = now;
-    this.assets.loadLate(this.closed.signal, undefined, [figure]).catch(() => {});
+    if (this.assets.has(name) || now - (this.calledAt[name] ?? -Infinity) < 15000) return;
+    this.calledAt[name] = now;
+    this.assets.loadLate(this.closed.signal, undefined, [name]).catch(() => {});
   }
   /** Lets go of the models of callings that nobody here has had for a while. Whoever comes with one is drawn as the ronin
    * until it is back, as at the first time. */
@@ -447,6 +455,7 @@ export class WorldView {
         goes: own && link.frame ? this.motion.goes(link.frame, stick) : undefined,
         preview: own && a !== v.target,
         riding: !!animals?.[1],
+        ...(flags.clips && a.kind === 'ronin' && { ...this.mood(a, link), stick: own ? Math.hypot(stick.x, stick.z) : undefined }),
       },
     );
     // Bare feet leave dust and wind behind them. The other two leave ghosts, see WorldActor.
@@ -478,6 +487,14 @@ export class WorldView {
       warned: this.threats.covers(goal, 1.2),
     });
     if (hoof) this.effects.hoof(root.position, v.actor.body.model.rotation.y, hoof, !!this.map?.winter);
+  }
+  /** Whether somebody has a reason to be ready for a fight. In a match everybody has. */
+  private mood(a: Pose, { frame, staged }: WorldLink) {
+    if (staged) return {};
+    if (frame?.duel) return { foe: 0 };
+    let foe = Infinity;
+    for (const other of this.foes) foe = Math.min(foe, distance(a, other));
+    return { foe, safe: frame?.area === 'shore' && !frame.run && safe(a) };
   }
   /** Whether he is on the other side of a match. The region only says so of what somebody does. */
   private rival(frame: Frame | undefined, { id }: Pose) {
@@ -520,7 +537,8 @@ export class WorldView {
   }
   receive(frame: Frame, self: Pose) {
     this.stamp = performance.now();
-    const sceneId = frame.area + (frame.run?.boss ?? frame.duel?.id ?? (frame.practice?.scene ? frame.practice.id : ''));
+    const { run } = frame;
+    const sceneId = frame.area + ((run?.kind === 'hunt' ? run.kind + run.number : run?.boss) ?? frame.duel?.id ?? (frame.practice?.scene ? frame.practice.id : ''));
     const fresh = this.lastArea !== sceneId;
     if (fresh) {
       this.motion.reset();
@@ -561,7 +579,7 @@ export class WorldView {
         this.map?.splash(e, e.type === 'dash' || e.type === 'rush' ? 0.9 : 0.5);
       if (e.remote) continue;
       if (e.type === 'parry' && e.amount) this.guarded = self.face;
-      const word = answerText(e, frame.areaPreview);
+      const word = answerText(e, frame.areaPreview, frame.areaPreview || run?.kind === 'hunt');
       if (((e.type === 'hit' && e.amount) || e.type === 'heal' || word) && (e.type === 'shield' || distance(e, self) < 14))
         this.flashes.push({ ...e, age: 0, word });
       if (this.cast.flash && (e.type === 'parry' || e.type === 'hit' || e.type === 'cast'))
@@ -775,8 +793,9 @@ export class WorldView {
     const local = this.motion.advance(dt, time * 1000, input, frame, self);
     const p = this.predicted;
     const env = this.cast.env;
-    const season = frame.run
-      ? frame.run.kind === 'kiln'
+    const hall = frame.run?.kind === 'hunt' ? undefined : frame.run;
+    const season = hall
+      ? hall.kind === 'kiln'
         ? 'autumn'
         : 'winter'
       : area === 'lake'
@@ -796,7 +815,7 @@ export class WorldView {
       const focus = d.war ? court : (rival ?? ringCenter);
       this.look.x += T.MathUtils.clamp((focus.x - p.x) * 0.5, -4, 4);
       this.look.z += T.MathUtils.clamp((focus.z - p.z) * 0.5, -2, 2);
-    } else if (frame.run) {
+    } else if (hall) {
       this.look.x += Math.max(-2.2, Math.min(2.2, (court.x - p.x) * 0.37));
       this.look.z += Math.max(-3.2, Math.min(1.7, (court.z - p.z) * 0.56));
     }
@@ -810,7 +829,7 @@ export class WorldView {
     for (const k of ['pitch', 'distance', 'lift', 'fov'] as const)
       shot[k] = T.MathUtils.damp(shot[k], target[k], quiet ? 2 : 4, dt);
     if (link.staged) this.present(link);
-    const zoom = link.staged ? 1 : this.w < this.h ? 1.45 : frame.duel ? 1.23 : frame.run ? 1.14 : 1;
+    const zoom = link.staged ? 1 : this.w < this.h ? 1.45 : frame.duel ? 1.23 : hall ? 1.14 : 1;
     this.camera.position.set(
       this.eye.x,
       shot.lift + Math.sin(shot.pitch) * shot.distance * zoom,
@@ -866,6 +885,9 @@ export class WorldView {
       }
     }
     this.cast.relics ||= !!link.hero && enabled(link.hero, 'relics');
+    if (link.hero && enabled(link.hero, 'falls')) this.fetch('bearing');
+    if (this.cast.learned()) for (const { actor } of this.actors.values()) actor.learn();
+    if (flags.clips) this.foes = [...link.actors.values()].filter((a) => a.hp > 0 && a.kind !== 'ronin' && a.kind !== 'dummy');
     for (const a of link.actors.values()) {
       if (distance(p, a) > 40) continue;
       this.call(a);
@@ -951,14 +973,15 @@ export class WorldView {
         this.text('Đèn ' + (i + 1), x, y, color, 14, l.owner === null ? 'hollow' : 'full');
       }
     }
-    if (frame.run) this.ring(court, 12, ink + '66', 1.5);
+    const hunt = frame.run?.kind === 'hunt' ? frame.run : undefined;
+    if (frame.run && !hunt) this.ring(court, 12, ink + '66', 1.5);
     const runes = frame.run?.marks ?? frame.practice?.scene?.marks;
     if (runes) {
       for (const m of runes) {
         const color = m.done ? jade : '#f1cc88',
           [x, y] = this.project(m, 0.25);
-        this.ring(m, 1.9, color, m.done ? 1 : 2, !m.done);
-        if (this.placeLabel(x, y + 18, 90, 22)) this.text(m.label, x, y + 18, color, 14, m.done ? 'full' : 'hollow');
+        this.ring(m, hunt && !m.label ? lampReach : 1.9, color, m.done ? 1 : 2, !m.done);
+        if (m.label && this.placeLabel(x, y + 18, 90, 22)) this.text(m.label, x, y + 18, color, 14, m.done ? 'full' : 'hollow');
       }
     }
     if (frame.ward && self.calling !== 'seal') this.ring(frame.ward, 0.67, jade, 1.8);
@@ -992,12 +1015,15 @@ export class WorldView {
         break;
       }
     }
-    const onTrail = frame.areaPreview && area === 'shore' && !frame.run && !frame.duel;
-    let captain: [number, number] | undefined;
+    const onTrail = (hunt || (frame.areaPreview && area === 'shore' && !frame.run)) && !frame.duel;
+    /** Where the name of whoever covers the others stands. The two sentries share one. */
+    const titles = new Map<string, [number, number]>();
     for (const [id, a] of link.actors) {
       const range = distance(self, a);
       if (range > 23) continue;
-      if (a.kind === 'gate' || a.kind === 'warden') continue;
+      const leads = onTrail && (a.style === 'leader' || a.style === 'lord');
+      // The health of a gate or a warden stands at the top of the screen, unless he leads others.
+      if (a.kind === 'gate' || (a.kind === 'warden' && !leads)) continue;
       const rival = frame.duel?.opponents.includes(id);
       const ally = frame.duel ? a.kind === 'ronin' && !rival : link.companions.has(id);
       if (a.kind === 'ronin') {
@@ -1025,15 +1051,16 @@ export class WorldView {
             this.ring(offset(at, time * 0.35 + (i * tau) / n, 0.76), 0.06, color, 1);
         if (id === link.me) continue;
       }
-      const [x, y] = this.project(a, 2.2);
+      const [x, y] = this.project(a, a.kind === 'warden' ? 3 : 2.2);
       const other = a.kind === 'ronin';
       if (!other && onTrail) {
         // Reserve the pack's HP strips and warning glyphs before placing the one shared title.
-        if (a.style === 'leader' || a.style === 'covered' || frame.ambushes)
+        if (leads || a.style === 'covered' || frame.ambushes)
           this.occupied.push(new DOMRect(x - 24, y - (a.warn ? 36 : 3), 48, a.warn ? 42 : 10));
-        if (a.style === 'leader') {
-          captain = [x, y];
-          if (!a.warn) this.ring(a, 0.72, '#ffd48a', 2);
+        if (leads) {
+          const title = a.style === 'lord' ? a.name : 'Hộ Hồn';
+          if (!titles.has(title)) titles.set(title, [x, y]);
+          if (!a.warn) this.ring(a, a.kind === 'warden' ? 1 : 0.72, '#ffd48a', 2);
         } else if (a.style === 'covered' && !a.warn) this.ring(a, 0.56, silk, 1.5);
       }
       if ((other || a.kind === 'dummy') && !this.placeLabel(x, y, Math.max(48, a.name.length * 8), 28)) continue;
@@ -1049,7 +1076,7 @@ export class WorldView {
       if (a.kind !== 'dummy') {
         g.fillStyle = '#170d14cc';
         g.fillRect(x - 21, y, 42, 4);
-        g.fillStyle = onTrail && !other && a.style === 'leader' ? '#ffd48a' : rival ? red : ally ? jade : other ? silk : red;
+        g.fillStyle = leads && !other ? '#ffd48a' : rival ? red : ally ? jade : other ? silk : red;
         g.fillRect(x - 20, y + 1, (40 * a.hp) / a.max, 2);
       }
       const ticks = this.threats.active.get(id);
@@ -1060,16 +1087,15 @@ export class WorldView {
       }
     }
     if (onTrail) {
-      if (captain) {
-        const [x, y] = captain;
+      for (const [title, [x, y]] of titles) {
         for (const rise of [15, 40, 64, 88, 112]) {
-          if (this.placeLabel(x, y - rise, 90, 18)) {
-            this.text('Hộ Hồn', x, y - rise, '#ffd48a', 15, 'full');
+          if (this.placeLabel(x, y - rise, Math.max(90, title.length * 9), 18)) {
+            this.text(title, x, y - rise, '#ffd48a', 15, 'full');
             break;
           }
         }
       }
-      for (const b of boons) {
+      for (const b of hunt ? [] : boons) {
         const d = distance(self, b);
         if (d > 17) continue;
         this.ring(b, 2, jade, 1.5);

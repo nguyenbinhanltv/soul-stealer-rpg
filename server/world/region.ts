@@ -5,8 +5,10 @@ import { Escort } from './escort';
 import { Rooms } from './rooms';
 import { beginHunt, directHunt, stopHunt, watchHands } from './autoHunt';
 import { enabled, type Site } from '../../src/world/journey';
+import { SLOTS } from '../../src/slots';
 import { animals, callFor, onRoad } from '../../src/world/animals';
 import { dropTicket, type Dungeon } from '../../src/world/runs';
+import { huntLimit } from '../../src/world/hunts';
 import { placeWard } from '../../src/world/arts';
 import { follow, startFollow, startWalk, steer, type Walk } from '../../src/world/navigation';
 import { clockMs } from './timing';
@@ -16,21 +18,33 @@ import { equip, Zone, type GateState, type Settlement, type ZoneState } from '..
 import { bellRoad, boarding, distance, lakePlaces, origin, places, type Point } from '../../src/world/shore';
 import { greetingClip, greetingTicks, HZ, neutral, type Input, type Request, type Signal } from '../../src/world/protocol';
 import { gateRank, type Fighter } from '../../src/world/hits';
+import { truce } from '../../src/world/versus';
 import { Interest } from './interest';
 import { encodeFrame } from '../../src/world/wire';
+import type { Arms } from './referee';
 import type { Account, Checkpoint, Crossing, LocationState, Positions } from './store';
 
 export type Action = Extract<Request, { op: 'action' }>;
-export type Seat = Account & { epoch: string; connected: boolean };
+/** Somebody comes back from the arena to where they stood, with what a crossing would have let their companion keep, with
+ * the souls and the blessing they had, and with the truce that a match has earned them. */
+type Back = { ride?: Positions[number][2]; load?: Positions[number][3]; truce?: true };
+export type Seat = Account & { epoch: string; connected: boolean; back?: Back };
+/** Two who have agreed at the ring, on their way into a room of the arena. */
+export type Pact = { arms: [Arms, Arms]; even: boolean };
 export type Boot = {
   area: Area;
   saved: Checkpoint | null;
   legacy?: { t: number; state: GateState } | null;
   limit: number;
   areaPreview?: true;
+  /** The arena is open, so the ring only leads into it. */
+  arena?: true;
+  /** How many hunts may be under way at once in this process. */
+  hunts?: number;
 };
 export type Instruction =
-  | { op: 'join'; seats: Seat[]; ticket?: string }
+  /** `pact` only in the arena: these two begin at once, in the room kept under the ticket. */
+  | { op: 'join'; seats: Seat[]; ticket?: string; pact?: Pact }
   | { op: 'presence'; id: string; epoch: string; connected: boolean }
   | { op: 'update'; id: string; hero: Hero }
   | { op: 'input'; id: string; seq: number; data: Input }
@@ -47,11 +61,16 @@ export type Instruction =
 export type Question =
   | { op: 'freeze'; ids: string[]; ticket: string }
   | { op: 'stage'; trip: Crossing; accounts: Account[] }
+  /** Out of the region and into the arena, or out of the arena. There is no way back out of this but a new `join`. */
+  | { op: 'depart'; ids: string[] }
+  /** Keeps a room of the arena free for two who are on their way. */
+  | { op: 'book'; ticket: string }
   | { op: 'flush' };
 export type Update = {
   duel?: boolean;
   id: string;
-  place: LocationState;
+  /** Missing in the arena, which has no place in the world. */
+  place?: LocationState;
   max: number;
   epoch: string;
   payload?: string | Uint8Array;
@@ -68,6 +87,14 @@ export type RegionEvent =
       blocking: boolean;
     }
   | { op: 'notice'; id: string; message: string; refused?: true }
+  /** Two have agreed at the ring. */
+  | { op: 'pact'; ids: [string, string]; pact: Pact }
+  /** A match of the arena is over. Until it is written, neither of the two may go on. */
+  | { op: 'result'; at: number; match: import('../../src/world/versus').Match; fought?: true }
+  /** The arena has nothing more to do for somebody who came through the ring. `again`: they have been told already why there
+   * was no way back. */
+  | { op: 'home'; id: string; again?: true }
+  | { op: 'arena'; id: string; view: import('../../src/world/versus').ArenaView }
   | {
       op: 'command';
       id: string;
@@ -117,12 +144,23 @@ class Actor {
       readyAt: time(p.dead),
       auto: p.auto,
       until: { dash: time(p.dash), cast: time(p.cast), cool: time(p.cool), combat: time(p.combat) },
+      ...(Object.keys(p.rests).length && { rests: Object.fromEntries(Object.entries(p.rests).map(([slot, t]) => [slot, time(t)])) }),
     };
   }
 }
 
+/** What runs in a process of its own beside the gateway. */
+export interface Runtime {
+  readonly clock: number;
+  readonly population: number;
+  /** Hunts under way. Only a region has any. */
+  readonly hunts?: number;
+  handle(m: Instruction): void;
+  ask(q: Question): Positions;
+  step(): void;
+}
 /** A region alone advances its fighters, enemies and clocks. It cannot grant currency or write to the database. */
-export class Region {
+export class Region implements Runtime {
   readonly zone: Zone;
   readonly rooms: Rooms;
   readonly versus: Versus;
@@ -153,12 +191,23 @@ export class Region {
       this.actors,
       (id, message) => this.emit({ op: 'notice', id, message }),
       (id) => this.rooms.occupied(id),
+      boot.arena && ((ids, arms, even) => this.emit({ op: 'pact', ids, pact: { arms, even } })),
     );
-    this.rooms = new Rooms(this.zone, this.actors, (id, message) => this.emit({ op: 'notice', id, message }));
+    const notice = (id: string, message: string) => this.emit({ op: 'notice', id, message });
+    this.rooms = new Rooms(this.zone, this.actors, notice, boot.hunts ?? huntLimit);
     if (!saved && legacy && area === 'shore') {
       this.zone.t = legacy.t;
       this.zone.restoreGate(legacy.state);
     }
+  }
+  get clock() {
+    return this.zone.t;
+  }
+  get population() {
+    return this.zone.people.size;
+  }
+  get hunts() {
+    return this.rooms.hunting;
   }
   private join(seat: Seat, trip?: Crossing) {
     const { id, hero, place, connected, epoch } = seat,
@@ -167,8 +216,9 @@ export class Region {
     const p = z.join(id, hero, place);
     // Only a staged, newly owned seat can carry unfinished time. A change of
     // companion in transit, an ordinary login or a replay cannot grant it.
-    const ride = trip?.seats.find(([who, from]) => who === id && from.owner + 1 === place.owner)?.[2];
+    const ride = seat.back?.ride ?? trip?.seats.find(([who, from]) => who === id && from.owner + 1 === place.owner)?.[2];
     if (ride && animals(hero)?.pet === ride.pet) p.petTicks = ride.ticks;
+    if (seat.back?.truce) p.truce = z.t + truce;
     const a = new Actor(p, place.owner, epoch);
     this.actors.set(id, a);
     p.hp = Math.min(p.max, place.hp);
@@ -178,11 +228,14 @@ export class Region {
     const remaining = (until: number) => Math.max(0, Math.ceil(((until - now) * HZ) / 1000));
     if (p.hp <= 0) p.dead = z.t + Math.max(1, remaining(place.readyAt));
     for (const k of ['dash', 'cast', 'cool', 'combat'] as const) p[k] = z.t + remaining(place.until?.[k] ?? 0);
+    for (const slot of SLOTS) if (place.rests?.[slot]) p.rests[slot] = z.t + remaining(place.rests[slot]);
+    const { load } = seat.back ?? {};
+    if (load && !p.dead) Object.assign(p, { souls: load.souls, blessing: z.t + remaining(load.blessing) });
   }
   private checkpoint() {
     const z = this.zone;
     const events = z.settlements.splice(0);
-    const blocking = events.some((e) => !!e.gate || !!e.passage || !!e.match);
+    const blocking = events.some((e) => !!e.gate || !!e.passage || !!e.match || (!!e.trail && e.trail.stage === undefined));
     this.waiting ||= blocking;
     const positions: Positions = [];
     for (const [id, c] of this.actors) if (!c.frozen) positions.push([id, c.location(z)]);
@@ -228,7 +281,9 @@ export class Region {
       this.staged.set(trip.ticket, trip);
       return [];
     }
+    if (q.op === 'book') throw Error('No rooms here');
     const party = q.ids.map((id) => this.actors.get(id));
+    if (q.op === 'depart') return this.depart(party);
     requireRule(
       party.every(
         (c) =>
@@ -243,16 +298,51 @@ export class Region {
       'Cả nhóm cần đủ ba đèn, ở cạnh thuyền và ngoài giao tranh',
     );
     return party.map((member) => {
-      const c = member!;
-      stopHunt(z, c.p, 'Đổi vùng');
-      c.p.walk = undefined;
-      c.p.mounted = false;
-      c.frozen = q.ticket;
-      c.p.input = neutral();
-      z.remove(c.p.id);
-      const pet = animals(c.p.hero)?.pet;
-      const position: Positions[number] = [c.p.id, c.location(z)];
-      if (pet && c.p.petTicks > 0) position[2] = { pet, ticks: c.p.petTicks };
+      member!.frozen = q.ticket;
+      return this.lift(member!);
+    });
+  }
+  /** Takes somebody off the ground and tells where they stood, and how long their companion has been out. */
+  private lift(c: Actor): Positions[number] {
+    const { zone: z } = this,
+      { p } = c;
+    stopHunt(z, p, 'Đổi vùng');
+    p.walk = undefined;
+    p.mounted = false;
+    p.input = neutral();
+    z.remove(p.id);
+    const pet = animals(p.hero)?.pet;
+    const position: Positions[number] = [p.id, c.location(z)];
+    if (pet && p.petTicks > 0) position[2] = { pet, ticks: p.petTicks };
+    return position;
+  }
+  /** Into the arena. What is asked for is what any private fight asks for, wherever they stand. */
+  private depart(party: (Actor | undefined)[]) {
+    const { zone: z } = this;
+    for (const c of party) {
+      requireRule(c && c.p.session && !c.frozen, 'Đang sang vùng khác');
+      const { p } = c;
+      requireRule(!p.dead && p.hp > 0, 'Hãy hồi sinh trước');
+      requireRule(!this.versus.playing(p.id), 'Đang giao đấu');
+      requireRule(!this.rooms.occupied(p.id), 'Rời hàng chờ trước');
+      requireRule(!this.dojo.active(p.id) && !c.parked, 'Đang tập với bộ mượn');
+      requireRule(!p.hero.journey?.wallet?.deal, 'Kết thúc trao đổi trước');
+      // Whoever is still being chased has to shake it off on foot, like everybody else.
+      const chased = [...z.mobs.values()].some((m) => m.target === p.id && m.hp > 0);
+      requireRule(p.combat <= z.t && !chased, 'Hãy thoát giao tranh trước');
+    }
+    return party.map((member) => {
+      const c = member!,
+        { id } = c.p;
+      this.drills.stop(id);
+      this.versus.remove(id);
+      this.rooms.remove(id);
+      const position = this.lift(c),
+        { souls, blessing } = c.p;
+      // They stand where they stood, so they have not gone home with these.
+      if (souls || blessing > z.t)
+        position[3] = { souls, blessing: blessing > z.t ? Date.now() + Math.ceil(((blessing - z.t) * 1000) / HZ) : 0 };
+      this.actors.delete(id);
       return position;
     });
   }
@@ -277,7 +367,7 @@ export class Region {
       return;
     }
     if (m.op === 'limit') {
-      this.limited = m.value;
+      this.limited = this.rooms.pressed = m.value;
       return;
     }
     if (m.op === 'settled') {
@@ -349,7 +439,7 @@ export class Region {
           p.walk = undefined;
           stopHunt(z, p, 'Chơi tay');
         }
-        p.input = { x: d.x, z: d.z, keys: p.input.keys | d.keys };
+        p.input = { x: d.x, z: d.z, keys: p.input.keys | d.keys, ...(d.held && { held: d.held }) };
         p.lastInput = z.t;
         c.seq = m.seq;
       } else if (m.op === 'action' && m.request.epoch === c.epoch) {
@@ -378,6 +468,7 @@ export class Region {
     }
     stopHunt(z, p, 'Đã dừng');
     if (arg === 'halt') return;
+    if (!/^(walk|hall|vs):|^ride$/.test(arg)) p.truce = 0;
     if (arg === 'study:stop') return this.dojo.stop(p.id);
     if (arg === 'study:try') return this.dojo.take(p.id);
     if (arg.startsWith('study:do:')) return this.dojo.act(p.id, arg.slice(9));
@@ -659,6 +750,7 @@ export class Region {
                       c.seq,
                       this.limited,
                       early,
+                      enabled((c.parked ?? p).hero, 'skills'),
                     ),
                   ),
                 ),

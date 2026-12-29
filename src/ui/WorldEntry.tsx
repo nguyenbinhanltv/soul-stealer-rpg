@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import '../styles/world.css';
+import { handOf } from '../engine/hands';
 import { enterLandscape, leaveLandscape } from '../engine/landscape';
+import { flags } from '../flags';
+import type { Say } from '../i18n';
 import { useT } from '../i18n/useT';
 import { askSession, readSession, type CodeSet, type Session, type Traveler } from '../net/account';
 import type { Calling } from '../world/callings';
 import { xpText } from '../world/progression';
-import { greeting } from '../world/voice';
-import { VERSION } from '../world/protocol';
+import { greeting, voice } from '../world/voice';
+import { known } from '../world/protocol';
 import { eraseDays } from '../world/rules';
 import { AccountCodes } from './AccountCodes';
 import { moment, moved, settling, undo } from './accountText';
@@ -21,17 +24,26 @@ export const worldControls: readonly Control[] = [
   { action: 'Di chuyển', does: ['up', 'left', 'down', 'right'], touch: 'Kéo bên trái', pad: ['stick'] },
   { action: 'Chém và đỡ', does: ['slash'], mouse: 'left', touch: 'Chém', pad: ['west'] },
   { action: 'Lướt', does: ['dash'], touch: 'Lướt', pad: ['south'] },
-  { action: 'Phi kiếm', does: ['volley'], mouse: 'right', touch: 'Phi kiếm', pad: ['r1'] },
-  { action: 'Tương tác', does: ['formation'], touch: 'Chạm tên', pad: ['east'] },
-  { action: 'Bản đồ', does: ['wheel'], pad: ['north'] },
-  { action: 'Kiếm phổ', does: ['cycleTarget'], pad: ['l1'] },
-  { action: 'Đồng hành', does: ['myriad'], pad: ['l2'] },
+  { action: 'Phi kiếm', does: ['second'], mouse: 'right', touch: 'Phi kiếm', pad: ['r1'] },
+  { action: 'Tương tác', does: ['interact'], touch: 'Chạm tên', pad: ['east'] },
+  { action: 'Bản đồ', does: ['map'], pad: ['north'] },
+  { action: 'Kiếm phổ', does: ['book'], pad: ['l1'] },
+  { action: 'Đồng hành', does: ['party'], pad: ['l2'] },
   { action: 'Tự chém', does: ['toggleAuto'], pad: ['r3'] },
   { action: 'Trình đơn', keys: [['Esc']], pad: ['start'] },
 ];
-/** The same buttons in the words of whoever presses them. */
-export const controlsIn = (say: (text: string) => string): readonly Control[] =>
-  worldControls.map((c) => ({ ...c, action: say(c.action), touch: c.touch && say(c.touch) }));
+/** The same buttons in the words of whoever presses them. `decided`: it is known as what he fights, and so where his skill is. */
+export function controlsIn(say: (text: string) => string, t: Say, decided = true): readonly Control[] {
+  const list = worldControls
+    .filter(({ does }) => decided || does?.[0] !== 'second')
+    .map((c) => ({ ...c, action: say(c.action), touch: c.touch && say(c.touch) }));
+  if (!flags.keys) return list;
+  // The four skills have taken the buttons of the pages, and the thumb that the map had.
+  return [
+    ...list.map((c) => (c.does?.[0] === 'map' ? { ...c, touch: t('controls.mapTouch') } : c)),
+    { action: t('controls.lastPage'), pad: ['select'] },
+  ];
+}
 export const exit = () => {
   leaveLandscape();
   location.assign(location.pathname);
@@ -106,7 +118,7 @@ export default function WorldEntry({
     const controller = new AbortController();
     readSession(controller.signal)
       .then((data) => {
-        if (data.v !== VERSION || data.closed) throw Error();
+        if (!known(data.v) || data.closed) throw Error();
         if (controller.signal.aborted) return;
         setAccount(data);
         if (data.note) say(data.note);
@@ -240,6 +252,8 @@ export default function WorldEntry({
   async function enter(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!account || busy || posting.current) return;
+    const arena = (e.nativeEvent as SubmitEvent).submitter?.dataset.to === 'arena';
+    if (arena && !account.linked) return say(t('arena.unlinked'));
     if (newcomer) {
       void enterLandscape();
       return join(newcomer);
@@ -304,7 +318,7 @@ export default function WorldEntry({
     } finally {
       posting.current = null;
     }
-    join();
+    join(undefined, arena);
   }
   if (shown)
     return (
@@ -432,6 +446,11 @@ export default function WorldEntry({
             {!touch && act !== 'erase' && <KeyHint pad="start">Enter</KeyHint>}
           </button>
         )}
+        {account?.arena && account.name && !account.pending && !account.leaving && (
+          <button type="submit" className="button display" data-to="arena" disabled={busy}>
+            {t('glossary.arena')}
+          </button>
+        )}
         {account?.leaving && (
           <Button
             disabled={busy}
@@ -546,7 +565,16 @@ export default function WorldEntry({
           </button>
         )}
       </p>
-      <ControlList touch={touch} controls={worldControls} compact />
+      <ControlList
+        touch={touch}
+        controls={controlsIn(
+          flags.keys && account?.calling ? voice(account.calling) : (text) => text,
+          t,
+          !flags.keys || (!!account && (!account.callings?.length || !!account.name)),
+        )}
+        compact
+        hand={handOf(account?.calling)}
+      />
       <div className="title__tools">
         <button className="tool" aria-label={t('common.sound')} title={t('common.soundKey')} aria-pressed={sound} onClick={toggleSound}>
           <Icon name={sound ? 'sound' : 'silence'} />

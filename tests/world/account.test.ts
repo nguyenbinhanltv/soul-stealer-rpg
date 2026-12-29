@@ -70,14 +70,15 @@ it.skipIf(!url)('answers as before while the feature is closed, and only writes 
   lodge(
     async (t, pg) => {
       const b = t.browser();
-      expect(Object.keys(await b.read()).sort()).toEqual(['callings', 'invite', 'name', 'provider', 'status', 'v']);
+      // Everything else is open here, and the arena says so.
+      expect(Object.keys(await b.read()).sort()).toEqual(['arena', 'callings', 'invite', 'name', 'provider', 'status', 'v']);
       const back = await b.prove('signin', 'river');
       const { callings } = back;
-      expect(back).toEqual({ status: 200, name: null, invite: true, callings, v: VERSION, provider: 'Làng Trúc', pending: {} });
+      expect(back).toEqual({ status: 200, name: null, invite: true, callings, arena: true, v: VERSION, provider: 'Làng Trúc', pending: {} });
       expect(await b.post({ action: 'confirm' })).toEqual({ status: 403, error: 'Mã mời không đúng' });
-      expect(await b.post({ action: 'confirm', ...fighter })).toEqual({ status: 200, ok: true });
+      expect(await b.post({ action: 'confirm', ...fighter })).toEqual({ status: 200, ok: true, v: VERSION });
       const home = await b.read();
-      expect(Object.keys(home).sort()).toEqual(['callings', 'invite', 'linked', 'name', 'provider', 'status', 'v']);
+      expect(Object.keys(home).sort()).toEqual(['arena', 'callings', 'invite', 'linked', 'name', 'provider', 'status', 'v']);
       expect(await b.read('/world/journal')).not.toHaveProperty('account');
       // Unknown words, as they were.
       expect(await b.post({ action: 'codes' })).toMatchObject({ status: 409 });
@@ -117,10 +118,10 @@ it.skipIf(!url)('lets somebody in without an invitation, and asks for it with th
     expect((await b.post({ ...fighter, calling: 'nobody' })).status).toBe(400);
     expect(await count(pg, 'world_character')).toBe(0);
     const token = b.token;
-    expect(await b.post(fighter)).toEqual({ status: 200, name: 'Miên' });
+    expect(await b.post(fighter)).toEqual({ status: 200, name: 'Miên', v: VERSION });
     expect(b.token).toBe(token);
     // The reply can be lost on the way. Asking again makes no second one, and no other name either.
-    expect(await b.post(fighter)).toEqual({ status: 200, name: 'Miên' });
+    expect(await b.post(fighter)).toEqual({ status: 200, name: 'Miên', v: VERSION });
     expect((await b.post({ ...fighter, name: 'Khác' })).status).toBe(409);
     expect((await phone.post({ ...fighter, name: 'Khác' })).status).toBe(409);
     expect(await count(pg, 'world_character')).toBe(1);
@@ -169,7 +170,7 @@ it.skipIf(!url)('tells the title who is there without the open world, and at onc
 it.skipIf(!url)('leaves guests as they are, and gives them an account when they link one', () =>
   lodge(async (t, pg) => {
     const b = t.browser();
-    expect(await b.post(fighter)).toEqual({ status: 200, name: 'Miên' });
+    expect(await b.post(fighter)).toEqual({ status: 200, name: 'Miên', v: VERSION });
     expect(await b.read()).toMatchObject({ name: 'Miên', account: null });
     expect((await b.post({ action: 'codes' })).status).toBe(401);
     expect(await count(pg, 'world_account')).toBe(0);

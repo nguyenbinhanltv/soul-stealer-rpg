@@ -2,12 +2,18 @@
 import { execFileSync, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
+import { readFileSync } from 'node:fs';
 import { setTimeout as wait } from 'node:timers/promises';
 import { strict as assert } from 'node:assert';
 import pg from 'pg';
 import { WebSocket } from 'ws';
 import { decodeFrame } from '../../src/world/wire.ts';
 
+/** Every switch there is but these, for a check of what one of them replaces. */
+export const allBut = (...out) => {
+  const [, list] = /export const features = \[([^\]]+)\]/.exec(readFileSync('src/world/journey.ts', 'utf8'));
+  return [...list.matchAll(/'(\w+)'/g)].map(([, name]) => name).filter((name) => !out.includes(name)).join(',');
+};
 /** HK_FEATURES runs any check with the switches of the public server instead of its own. */
 const chosen = (options) => process.env.HK_FEATURES ?? options.features ?? '';
 export const docker = (...args) => execFileSync('docker', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();

@@ -34,7 +34,7 @@ function RunSummary() {
   return (
     <p className="paused__run display-italic">
       {onTrial && `${DAILY.meaning}: `}
-      Wave {wave}, {season}, <span className="display" lang="vi">
+      Floor {wave}, {season}, <span className="display" lang="vi">
         {rankAt(rank).name}
       </span>
     </p>

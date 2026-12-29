@@ -18,7 +18,7 @@ import { archive, blankMastery, journal, train, type Entry } from './history';
 import { rehearse, PracticeStats, type Practice } from './practice';
 import { Soundscape, type SoundLevel } from '../audio/Soundscape';
 import type { RunResult, Span } from '../../server/protocol';
-import { AEGIS, ARMY, BIOME_NAMES, BIOME_ORDER, BLADES, BLESSINGS, BLESSING_ORDER, BONDS, COUNTERS, CRANE, CRESCENT, DIPPER, DUEL, FERRY, FORMATIONS, FOX, GATE, GROVE, GUARD, IAIDO, ICE, INTENT, isBoss, isBossWave, isLord, ISSEN, LAST, LEVIN, MADA, MYRIAD, OATH, OATHS, OFFER, OMENS, ORDEAL, PARRY, POINT, RELICS, RIDE, RUSH, SHADE, SPIDER, STILL, TAM_THUC, TEMPER, TICK, TOAD, TOLL, TRUNG_LANG, VOLATILE, WHEEL, WIND } from '../game/config';
+import { BIOME_ORDER, BLESSING_ORDER, CRESCENT, DUEL, GROVE, isBoss, isBossWave, isLord, OFFER, PARRY, TICK } from '../game/config';
 import { bondOf, isBonded, wakenedBy } from '../game/bonds';
 import { isDaily } from '../game/daily';
 import { bellRested } from '../game/formation';
@@ -29,16 +29,16 @@ import { outcomeOf } from '../game/replay';
 import { createSim } from '../game/sim';
 import { recorded,openTape } from '../game/tape';
 import { answerTo } from '../game/wounds';
-import type { ArmsId, BiomeId, EliteTrait, EnemyKind, Exhibit, GameEvent, OfferState, PlayerInput } from '../game/types';
+import type { ArmsId, BiomeId, EnemyKind, Exhibit, GameEvent, OfferState, PlayerInput } from '../game/types';
 import { flags } from '../flags';
-import { speak } from '../i18n';
+import { speak, t } from '../i18n';
 import { Ladder } from '../net/ladder';
 import { createActorSystems } from '../render/actors';
 import { Flinch } from '../render/actors/flinch';
 import { LoadedAssets } from '../render/assets';
 import { AssetScheduler, family, groups } from './AssetScheduler';
 import { Latecomer } from '../render/late';
-import { Sight, threatsOf } from '../render/beyond';
+import { Sight, threatsOf, waysTo } from '../render/beyond';
 import { CameraRig } from '../render/camera';
 import { foxAnchors } from '../render/actors/tails';
 import type { FrameInfo, PlayerAnchors, QualityLevel, RenderContext, SceneSystem } from '../render/contracts';
@@ -53,16 +53,20 @@ import { Stage } from '../render/stage';
 import { Stillness } from '../render/stillness';
 import { createVfxSystems } from '../render/vfx';
 import { createWorldSystems } from '../render/world';
-import { count, rankAt, roman } from '../ui/format';
-import { Way, type Group as PageGroup } from '../ui/hub/way';
+import { pointed, secondsLeft } from '../ui/format';
+import { tidings } from '../ui/habits';
+import { groupAt, Way, type Group as PageGroup } from '../ui/hub/way';
+import { Hints, notices, type Notice } from '../ui/notices';
 import { readPanels } from '../ui/panels';
 import { towerBook } from '../ui/towerPages';
-import { PLEDGE, type FightSample, type GameCommands, type HudBanner, type HudState, type HudStore, type Screen } from '../ui/store';
+import { PLEDGE, type FightSample, type GameCommands, type HudState, type HudStore, type Screen } from '../ui/store';
 import { readArms, writeArms } from './arms';
 import { enter, judge, readDuels, writeDuels } from './duels';
 import { ALWAYS, Feeling, LAST_OF_WAVE, type Feel } from './feel';
 import { InputController } from './input';
+import { keymapOf, TOWER } from './commands';
 import { readLayout } from './keys';
+import { SeasonChoice } from './seasonChoice';
 import { readChosen, settingsOf, SHARE, writeChosen, type Chosen, type Settings } from './settings';
 import { Ledger, Recent, windupsOf } from './ledger';
 import { readRecord, surpasses, writeRecord, type RunRecord } from './record';
@@ -93,12 +97,6 @@ const PICTURE = { longest: 2560, pixels: 3.7e6 };
 const FLINCH = 0.2;
 /** What only tells how the fight stands. */
 const NOT_PAINTED = ['vfx.bars', 'vfx.numbers', 'vfx.lockon', 'vfx.pointing', 'vfx.beyond'];
-/** Name of each trait, and what to know about it. */
-const ELITES: Record<EliteTrait, readonly [string, string]> = {
-  aegis: [AEGIS.name, 'It shields the others: bring it down first'],
-  volatile: [VOLATILE.name, 'Its core bursts after death, and spares nobody'],
-  shade: [SHADE.name, 'It turns to smoke and comes out behind you'],
-};
 const IDLE: PlayerInput = { moveX: 0, moveZ: 0, slash: false, dash: false, dashHeld: false, volley: false, volleyHeld: false, wheel: false, myriad: false, formation: false, cycleTarget: false, toggleAuto: false };
 
 /** The old one if nothing in it has changed, so that nobody is told for nothing. */
@@ -107,6 +105,7 @@ const keep = <T extends object>(old: T | null, next: T): T => (old && (Object.ke
 export class GameApp implements GameCommands {
   private readonly core = createSim();
   readonly sim = recorded(this.core);
+  private readonly season = new SeasonChoice(this.sim);
   private offline = false;
   private defeat: { bytes: Uint8Array; seed: number; tick: number } | null = null;
   private restoring: { next: () => boolean; ticks: number } | null = null;
@@ -163,7 +162,7 @@ export class GameApp implements GameCommands {
   private readonly freeBatches: Presented[][] = Array.from({length:MAX_STEPS},()=>[]);
   private readonly feeling = new Feeling();
   /** What has been explained in this run. Once is enough. */
-  private readonly told = new Set<string>();
+  private readonly hints = new Hints();
   /** How often he has dashed in this run. */
   private dashes = 0;
   /** Claws raised against him, until he has heard what his sword can do about them. */
@@ -221,6 +220,8 @@ export class GameApp implements GameCommands {
   private settings: Settings;
   /** He has turned auto-slash on or off while the fight stood still. The simulation hears of it with the next tick. */
   private turnsAuto = false;
+  /** What a duel begins with is said before there is anybody on the page to hear it, and only the last word of that is kept. */
+  private tells = false;
   private perfTime = 0;
   private perfFrames = 0;
   /** Milliseconds the page has been at work since the last sample. */
@@ -261,7 +262,10 @@ export class GameApp implements GameCommands {
       onDebug: () => this.toggleDebug(),
       onBiome: (index) => this.setBiome(BIOME_ORDER[index]),
       onSound: () => this.toggleSound(),
-      onDevice: (pad) => this.hud.set({ pad }),
+      onDevice: (pad) => {
+        this.hud.set({ pad });
+        if (pad && this.input.enabled) this.tellKeys();
+      },
       onPadPress: () => this.sound.wake(),
       onPadLost: () => this.pause(),
       onLook: (x, z, away, dt) => {
@@ -275,8 +279,9 @@ export class GameApp implements GameCommands {
       onGroup: (step) => {
         if (this.way.trail.length) this.go(() => this.way.turn(step));
       },
+      onPage: (page) => page !== 'party' && this.openGroup(page === 'book' ? 'arts' : 'map'),
     });
-    this.input.bind(this.settings.keys);
+    this.input.bind(keymapOf(this.settings, TOWER));
     const options = { signal: this.abort.signal };
     canvas.addEventListener(
       'webglcontextlost',
@@ -395,6 +400,8 @@ export class GameApp implements GameCommands {
       this.hud.set({ screen: 'title', progress: 1 });
       this.startFrames();
       if (!this.prepareRuns) return;
+      // Without them he only stands and runs as he always has, so nobody waits for them or hears that they did not come.
+      if (flags.clips) void assets.loadLate(this.abort.signal, undefined, ['bearing']).catch(() => {});
       void this.loadLate(assets, async () => { await Promise.all([actors.loadBosses(), vfx.loadEffects()]); }).catch(error => {
         if (!this.disposed) this.hud.set({ screen:'error', error: String(error) });
       });
@@ -420,7 +427,7 @@ export class GameApp implements GameCommands {
         }, groups[pack]);
       } catch {
         if (signal.aborted) return;
-        this.hud.set({ preparing: 'Download paused · retrying in ' + pause + 's' });
+        this.hud.set({ preparing: t('fight.paused', { seconds: pause }) });
         await new Promise(resolve => setTimeout(resolve,pause*1000));
         pause = Math.min(30,pause*2);
         continue;
@@ -432,7 +439,7 @@ export class GameApp implements GameCommands {
         return;
       }
       pause = 2;
-      this.hud.set({preparing:'Preparing shaders…'});
+      this.hud.set({preparing:t('fight.shaders')});
       await this.prepareGroup(pack);
       if (signal.aborted) return;
       this.scheduler.ready.add(pack);
@@ -554,7 +561,7 @@ export class GameApp implements GameCommands {
       try {
         const bytes = Uint8Array.from(atob(saved.tape), c => c.charCodeAt(0));
         this.restoring = { next: this.sim.resumeTape(bytes, saved.seed), ticks: saved.ticks };
-        this.hud.set({ screen: 'replay', checkpointNote: 'Restoring wave ' + saved.wave });
+        this.hud.set({ screen: 'replay', checkpointNote: 'Restoring floor ' + saved.wave });
       } catch { this.failedRestore(); }
     } else {
       clearCheckpoint(this.slot);
@@ -568,6 +575,7 @@ export class GameApp implements GameCommands {
     const loss = this.defeat;
     if (!loss || ![3,5,10].includes(seconds) || this.lost || this.restoring ||
         !['dead','paused'].includes(this.hud.get().screen)) return;
+    this.season.forget();
     this.sim.toTitle();
     this.training = new PracticeStats();
     this.toBeat = null;
@@ -647,7 +655,7 @@ export class GameApp implements GameCommands {
       this.ghost={sim,run,next,finished:false};
       this.env.ghost=player;
       this.setOut({biome,wave:1,blade:'standard',safe:false});
-      this.announce('wave','Ghost Rival','Unranked · race your best recording');
+      this.announce(notices.ghost());
     } catch { this.toTitle(); }
   }
 
@@ -767,10 +775,10 @@ export class GameApp implements GameCommands {
     } else rehearse(this.sim, options);
     this.hud.set({stance:this.sim.state.stance,benchNote:undefined});
     this.setOut(options);
-    if (profile) this.announce('wave','Kiếm Đường','Unranked · slash just after a dash to finish');
+    if (profile) this.announce(notices.school());
     if(options.benchmark){
       this.sim.state.player.autoSlash=false;
-      this.announce('wave','Device benchmark','Automatic · 1,800 ticks · Pause for results');
+      this.announce(notices.benchmark());
     }
   }
 
@@ -836,7 +844,7 @@ export class GameApp implements GameCommands {
     if (this.sim.state.duel?.kind !== kind) this.presented.clear();
     this.sim.startDuel(kind, Math.floor(Math.random() * 2 ** 31));
     this.setOut();
-    if (!isBoss({ kind })) this.announce('duel', DUEL.name, `${count(DUEL.foes[kind].count)} at once, against the clock`);
+    if (!isBoss({ kind })) this.announce(notices.duel(DUEL.foes[kind].count));
   }
 
   /** Back to the page he was called from. */
@@ -851,6 +859,7 @@ export class GameApp implements GameCommands {
   /** Before the next run or duel. The tape begins with how he strikes, so that has to be settled first. */
   private clearUp(): void {
     this.endRun();
+    this.season.settle();
     this.offline = false;
     this.index=undefined;
     this.defeat = null;
@@ -873,7 +882,7 @@ export class GameApp implements GameCommands {
     this.paused = false;
     this.hitstop = 0;
     this.feeling.clear();
-    this.told.clear();
+    this.hints.clear();
     this.dashes = this.claws = this.volleys = this.trials = 0;
     this.slowLeft = 0;
     this.input.release();
@@ -881,6 +890,14 @@ export class GameApp implements GameCommands {
     this.verdictLeft = 0;
     this.go(() => this.way.leave());
     this.hud.set({ screen: 'playing', sandboxOpen: false, practice, schoolResult: undefined, sample: null, banner: null, ladderOpen: false, settingsOpen: false, duel: this.sim.state.duel?.kind ?? null, onTrial: isDaily(this.sim.state.seed), duelTime: 0, verdict: null, entrance: false });
+    this.tells = true;
+  }
+
+  /** Whoever has played before hears which keys are no longer where they were, until he has had the time to read it. */
+  private tellKeys(): void {
+    if (!flags.keys || (!this.hud.get().pad && matchMedia('(pointer: coarse)').matches)) return;
+    const news = tidings(this.hud.get().best !== null);
+    if (news) this.announce(notices.keys(news));
   }
 
   pause(): void {
@@ -975,6 +992,7 @@ export class GameApp implements GameCommands {
     this.input.enabled = false;
     this.verdictLeft = 0;
     this.sim.toTitle();
+    this.season.settle();
     this.meter.timing = this.hud.get().debug;
     this.training = null;
     this.ghost=undefined;
@@ -985,7 +1003,9 @@ export class GameApp implements GameCommands {
   }
 
   setBiome(biome: BiomeId): void {
-    if (!this.playback && !this.restoring) this.sim.setBiome(biome);
+    if (this.playback || this.restoring) return;
+    this.season.pick(biome);
+    this.hud.set({ biome: this.season.shown });
   }
 
   openSettings(): void {
@@ -1001,7 +1021,11 @@ export class GameApp implements GameCommands {
   }
 
   enterGroup(group: PageGroup): void {
+    const fighting = this.hud.get().screen === 'playing';
+    if (fighting) this.pause();
+    if (fighting && !this.paused) return;
     this.go(() => this.way.enter(group));
+    if (fighting) this.straight = true;
   }
 
   /** From the fight to the page that he had open last, and from there in one step back to the fight. */
@@ -1011,6 +1035,20 @@ export class GameApp implements GameCommands {
     if (!this.paused) return;
     this.go(() => this.way.again('character'));
     this.straight = true;
+  }
+
+  /** Its key goes straight to a group, and a second time back to where he was. */
+  private openGroup(group: PageGroup): void {
+    if (!flags.hub) return;
+    const { trail } = this.way;
+    if (trail.length && groupAt(towerBook, trail) === group) return this.closeSettings();
+    const { paused } = this,
+      first = !trail.length;
+    if (first) this.pause();
+    // There is nothing to pause: he is not in a fight.
+    if (first && !this.paused) return;
+    this.enterGroup(group);
+    if (first && !paused) this.straight = true;
   }
 
   private go(step: () => void): void {
@@ -1067,7 +1105,7 @@ export class GameApp implements GameCommands {
       this.tune();
       this.resized = true;
     }
-    if (settings.keys !== before.keys) this.input.bind(settings.keys);
+    if (settings.keys !== before.keys || settings.binds !== before.binds) this.input.bind(keymapOf(settings, TOWER));
     if (settings.autoSlash !== before.autoSlash) this.turnsAuto = this.sim.state.player.autoSlash !== settings.autoSlash;
     this.hud.set({ settings });
   }
@@ -1286,6 +1324,10 @@ export class GameApp implements GameCommands {
 
   private frame(dt: number, drawn = true): void {
     if (!this.ctx) return;
+    if (this.tells) {
+      this.tells = false;
+      this.tellKeys();
+    }
     this.time += dt;
     this.hitstopRest = Math.max(0, this.hitstopRest - dt);
 
@@ -1305,6 +1347,7 @@ export class GameApp implements GameCommands {
         this.accumulator += dt * (1 - 0.7 * MathUtils.smoothstep(this.slowLeft, 0, 0.5));
       }
       while (this.accumulator >= TICK && steps < MAX_STEPS && !this.held) {
+        this.season.settle();
         const input = this.nextInput();
         if (input.dash) this.training?.respond(this.sim.state.tick);
         this.training?.observe(this.sim.state.tick,this.sim.state.player,input.dash,input.slash);
@@ -1365,7 +1408,7 @@ export class GameApp implements GameCommands {
           continue;
         }
         const unseen = event.type === 'enemyWindup' && !this.rig.presenting && this.sight.isBeyond(event.x, 1, event.z);
-        if (unseen) this.explain('beyond', 'Sát Khí', 'An arrow at the edge: a blow is coming from there');
+        if (unseen) this.explain('beyond');
         if (event.type === 'parry') {
           if (this.training) this.training.parries++;
           else if (!this.offline && !state.duel) this.runParries++;
@@ -1432,146 +1475,141 @@ export class GameApp implements GameCommands {
     if (feel) this.feel(feel);
     switch (event.type) {
       case 'parry':
-        if (event.chain) this.announce('phase', 'Phản Kiếm Liên Hoàn', event.chain === 3 ? 'Double counter!' : event.chain + '/3 · Parry again within 4s');
+        if (event.chain) this.announce(notices.chain(event.chain));
         break;
       case 'counter':
-        this.explain('counter', COUNTERS[event.family].name, COUNTERS[event.family].rule);
+        this.explain(`${event.family}Counters`);
         break;
       case 'awaken':
-        this.explain('relic', RELICS[event.family].name, RELICS[event.family].rule);
+        this.explain(`${event.family}Awake`);
         break;
       case 'bladeReturn':
-        this.explain('formation', 'Kiếm Trận', 'Your blades know three formations');
+        this.explain('formations');
         break;
-      case 'formation': {
-        const { name, rule } = FORMATIONS[event.formation];
+      case 'formation':
         // Whoever has found them needs no telling.
-        this.told.add('Kiếm Trận');
-        this.announce('formation', name, rule);
+        this.hints.skip('formations');
+        this.announce(notices.formation(event.formation));
         break;
-      }
       case 'autoSlash':
         // The key and the button in the corner of the fight set it as well.
         if (event.enabled !== this.settings.autoSlash) this.set({ autoSlash: event.enabled });
         break;
       case 'toll':
         if (!event.full) break;
-        this.explain('toll', TOLL.name, 'All who hear it reel, and leave one more soul');
+        this.explain('tolled');
         this.stillness.begin(event.x, event.z);
         break;
       case 'bambooCut':
-        if (event.by === 'foe') this.explain('grove', GROVE.breaks.name, 'What a foe breaks falls on friend and foe: mind the glowing strip');
+        if (event.by === 'foe') this.explain('groveBreaks');
         break;
       case 'bambooSpring':
-        this.explain('grove', GROVE.spring.name, 'Dash past a stalk, and you may dash again at once');
+        this.explain('groveSpring');
         break;
       case 'ferryCome':
-        this.explain('ferry', FERRY.name, 'Cut its soul lanterns down before it is gone');
+        this.explain('ferry');
         break;
       case 'poleLift':
-        this.explain('ferry', FERRY.pole.name, 'His pole comes up inside the red ring: step out of it');
+        this.explain('ferryPole');
         break;
       case 'lampCut':
-        if (event.left === 0) this.explain('ferry', FERRY.freed.name, 'The ferryman bows, and some of your life comes back');
+        if (event.left === 0) this.explain('ferryFreed');
         break;
       case 'iceBreak':
-        this.explain('ice', ICE.name, 'The hole freezes over again, with whoever stands in it');
+        this.explain('ice');
         break;
       case 'iced':
-        this.explain('ice', ICE.frost.name, 'Fell it while it is sealed in: it bursts over the others');
+        this.explain('iceSeals');
         break;
       case 'windRise':
-        this.explain('wind', WIND.name, 'With the wind at your back you dash and throw further');
+        this.explain('wind');
         break;
       case 'whirl':
-        this.explain('wind', WIND.whirl.name, 'Cut a whirl of leaves, or dash through it: off it goes');
+        this.explain('whirl');
         break;
       case 'chilled':
-        this.explain('ice', ICE.chill.name, 'The ice has you by the feet: dash to break loose');
+        this.explain('iceHolds');
         break;
       case 'armyCome':
-        this.explain('army', ARMY.name, 'They tread on friend and foe: keep out of their way');
+        this.explain('army');
         break;
       case 'gongLift':
-        this.explain('army', ARMY.gong.name, 'When it sounds, stand still: only your swords may fly');
+        this.explain('armyGong');
         break;
       case 'gongSound':
         this.stillness.begin(event.x, event.z, 0.7);
         break;
       case 'armyRoused':
-        this.explain('army', ARMY.spear.name, 'They have seen you move: step out of every red ring');
+        this.explain('armySpear');
         break;
       case 'armyBow':
-        this.explain('army', ARMY.honours.name, 'You never stirred: the general bows, your sword intent grows');
+        this.explain('armyBows');
         break;
       case 'wheelReady':
-        this.explain('wheel', WHEEL.name, 'Fervor can turn the blades into a wheel');
+        this.explain('wheel');
         break;
       case 'enemySpawn':
-        if (event.trait) this.explain('elite', ...ELITES[event.trait]);
-        else if (event.kind === 'kasa') this.explain('elite', RUSH.name, 'Lure it into a stone lantern, and it reels');
-        else if (event.kind === 'toad') this.explain('elite', TOAD.name, 'It swallows loose souls. Fell it, and they come back');
-        else if (event.kind === 'spider') this.explain('elite', SPIDER.name, 'A breaker flies over her webs, and cracks her shell');
-        else if (event.kind === 'gate') this.explain('elite', GATE.name, 'Strike when its doors open, or smash them in');
+        if (event.trait) this.explain(event.trait);
+        else if (event.kind === 'kasa' || event.kind === 'toad' || event.kind === 'spider' || event.kind === 'gate') this.explain(event.kind);
         break;
       case 'snared':
-        this.explain('elite', SPIDER.web.name, 'Slash the web, and the blades it holds fly at the spider');
+        this.explain('web');
         break;
       case 'seized':
-        this.explain('elite', MADA.name, 'It has you by the legs: dash to tear free');
+        this.explain('mada');
         break;
       case 'drain':
         this.post.feedback.hurt = Math.max(this.post.feedback.hurt, 0.5);
         break;
       case 'dredge':
-        this.explain('counter', 'Phá Sơn', 'A breaker on the water throws ghosts out of it');
+        this.explain('dredge');
         break;
       case 'collide':
-        if (event.otherId) this.explain('counter', TRUNG_LANG.name, TRUNG_LANG.rule);
+        if (event.otherId) this.explain('crashed');
         break;
       case 'enemyWindup':
-        if (event.attack === 'claw' && ++this.claws === 5) this.explain('turned', PARRY.name, 'Slash as the ring closes, and the blow turns aside');
+        if (event.attack === 'claw' && ++this.claws >= 5) this.explain('turned');
         break;
       case 'edgeFull':
-        this.explain('edge', CRESCENT.name, 'The katana is full of souls: its third cut lets them fly');
+        this.explain('edge');
         break;
       case 'slash':
         if (!event.drawn) {
-          if (event.form !== 'fall') this.explain('iaido', TAM_THUC.name, TAM_THUC.rule);
+          if (event.form !== 'fall') this.explain('forms');
           break;
         }
-        this.explain('iaido', IAIDO.name, 'Stand still, out of reach, and your next cut is drawn');
+        this.explain('drawn');
         break;
       case 'boltTurned':
-        this.explain('turned', DIPPER.name, 'Slash as fire reaches you, and it flies back');
+        this.explain('fire');
         break;
       case 'still':
         this.stillness.begin(event.x, event.z);
-        this.explain('still', STILL.name, 'A dodge at the last moment stills the pond');
+        this.explain('still');
         break;
       case 'intentReady':
-        this.explain('myriad', INTENT.name, 'Your sword intent is full: call the ten thousand swords');
+        this.explain('intent');
         break;
       case 'myriad':
         this.stillness.begin(event.x, event.z);
-        this.announce('myriad', MYRIAD.name, MYRIAD.meaning);
+        this.announce(notices.myriad());
         break;
       case 'volleyLaunch':
-        if (event.count >= 2 && ++this.volleys === 4) this.explain('point', POINT.name, 'Hold the volley: every blade gets a foe of its own');
+        if (event.count >= 2 && ++this.volleys >= 4) this.explain('point');
         break;
       case 'mark':
         // He knows.
-        this.told.add(POINT.name);
+        this.hints.skip('point');
         break;
       case 'dash':
         // Told once he has the hang of dashing, and only if he has not found out by himself.
-        if (++this.dashes === 3) this.explain('ride', RIDE.name, 'Hold the dash: step on to a blade and ride it');
+        if (++this.dashes >= 3) this.explain('ride');
         break;
       case 'rideStart':
-        this.told.add(RIDE.name);
+        this.hints.skip('ride');
         break;
       case 'craneCome':
-        this.announce('crane', CRANE.name, 'A spirit crane has come to watch your back');
+        this.announce(notices.crane());
         break;
       case 'issen': {
         const lord = this.sim.state.enemies.find(({ id, kneels }) => kneels > 0 && event.enemyIds.includes(id));
@@ -1582,13 +1620,13 @@ export class GameApp implements GameCommands {
       }
       case 'kneel':
         this.stillness.begin(event.x, event.z);
-        this.explain('last', LAST.name, 'Its strength is spent: dash through it, once more');
+        this.explain('last');
         break;
       case 'lastStroke':
         this.stillness.soak(0.2);
         break;
       case 'guardRise':
-        this.explain('guard', GUARD[event.kind].name, GUARD[event.kind].meaning);
+        this.explain(`${event.kind}Serves`);
         break;
       case 'playerHit':
         if (this.training) this.training.hits++;
@@ -1607,85 +1645,71 @@ export class GameApp implements GameCommands {
         this.won = { unscathed: event.unscathed };
         break;
       case 'waveStart':
-        if (!event.boss) this.announce('wave', `Wave ${event.number}`, this.toBeat && event.number === this.toBeat.wave + 1 ? 'Farther than ever before' : this.setting);
+        if (!event.boss) this.announce(notices.floor(event.number, this.sim.state.biome, this.sim.state.omen?.id, event.number === (this.toBeat?.wave ?? NaN) + 1));
         break;
       case 'waveClear':
         // Heaven has the first word.
-        if (!this.sim.state.ordeal) this.explain('temper', TEMPER.name, 'Every wave you survive makes you stronger');
+        if (!this.sim.state.ordeal) this.explain('temper');
         // The end of a boss has a picture of its own.
         if (!isBossWave(event.number)) this.linger();
         break;
       case 'bossSpawn':
         this.present(event.enemyId);
-        this.announce(rig.presenting ? 'entrance' : 'boss', event.name, event.epithet);
+        this.announce(notices.lord(rig.presenting ? 'entrance' : 'boss', event.name, event.epithet));
         break;
       case 'mazeRise':
-        this.explain('phase', FOX.art.name, 'Strike the one the pond reflects');
+        this.explain('maze');
         break;
       case 'shadeCut':
-        this.explain('counter', 'Ảo Ảnh', 'Only a shadow, and it bursts: get out of the ring');
+        this.explain('shadow');
         break;
       case 'foxFound':
-        this.explain('counter', 'Phá Mê', 'Found: a tail goes out, and she lies open');
+        this.explain('found');
         break;
       case 'bossPhase':
-        if (this.sim.state.rival) this.announce('phase', 'It remembers everything', 'Its shadows strike with it');
-        else if (this.sim.state.dragon) this.announce('phase', 'The flood obeys it', 'Look for the gap in every wall of water');
-        else if (this.sim.state.giant) this.announce('phase', 'The graves open', 'Run for the gap before the bones close');
-        else if (this.sim.state.fox) this.announce('phase', 'The mask comes off', 'More of her in the mist, and still one reflection');
-        else this.announce('phase', 'The lantern burns red', 'Its strikes come faster');
+        this.announce(notices.rises(this.sim.state.rival ? 'rival' : this.sim.state.dragon ? 'dragon' : this.sim.state.giant ? 'giant' : this.sim.state.fox ? 'fox' : 'warden'));
         break;
-      case 'zoneClear': {
-        const omen = omenOf(this.sim.state.seed, event.number + 1);
-        this.announce('zone', `Wave ${event.number} conquered`, `${BIOME_NAMES[event.nextBiome].meaning} awaits${omen ? ` ${OMENS[omen].awaits}` : ''}`);
+      case 'zoneClear':
+        this.announce(notices.season(event.number, event.nextBiome, omenOf(this.sim.state.seed, event.number + 1)));
         this.saveBest();
         break;
-      }
       case 'ordeal':
-        this.announce('ordeal', ORDEAL.name, this.trials++ === 0 ? 'Heaven tries you. Dash clear, or slash as it falls' : `${event.bolts} bolts for ${rankAt(event.rank).name}`);
+        this.announce(notices.ordeal(this.trials++ === 0, event.bolts, event.rank));
         break;
       case 'boltCaught':
-        this.explain('counter', LEVIN.name, 'Your blades hold the bolt: their next blows are thunder');
+        this.explain('bolt');
         break;
       case 'ordealPassed':
-        if (event.flawless) this.announce('temper', 'Vượt Kiếp', event.caught === event.bolts ? 'You took every bolt: tempered once more' : 'Not a bolt has touched you: tempered once more');
+        if (event.flawless) this.announce(notices.passed(event.caught === event.bolts));
         break;
       case 'offer':
         // The last word is the one that is read.
-        if (event.oath) this.explain('oath', OATH.name, 'A black lotus gives and takes. You swear only once');
-        else this.explain('offer', 'Three lotuses open', 'Stand in one to take its blessing');
+        if (event.oath) this.explain('oath');
+        else this.explain('offer');
         break;
-      case 'sworn': {
-        const { name, gives, takes } = OATHS[event.oath];
-        this.announce('oath', name, `${gives}. ${takes}`);
+      case 'sworn':
+        this.announce(notices.sworn(event.oath));
         break;
-      }
-      case 'blessing': {
-        const { name, first, again } = BLESSINGS[event.blessing];
-        this.announce('blessing', event.level > 1 ? `${name} ${roman(event.level)}` : name, event.level > 1 ? again : first);
+      case 'blessing':
+        this.announce(notices.blessing(event.blessing, event.level));
         break;
-      }
-      case 'bond': {
-        const { name, effect } = BONDS[event.bond];
-        this.announce('bond', name, effect);
+      case 'bond':
+        this.announce(notices.bond(event.bond));
         break;
-      }
-      case 'rankUp': {
-        const { name, meaning } = rankAt(event.index);
-        this.announce('rank', name, meaning);
+      case 'rankUp':
+        this.announce(notices.rank(event.index));
         break;
-      }
       case 'bladeGained':
-        this.announce('blade', BLADES[event.archetype].name, `${BLADES[event.archetype].meaning} joins the fan`);
+        this.announce(notices.blade(event.archetype));
         break;
       case 'bladeMerged':
-        // With a full fan and no pair to merge, souls raise a single blade, which then names itself as consumed.
-        this.announce('merge', `${BLADES[event.archetype].name} ${roman(event.tier)}`, event.consumedId === event.bladeId ? 'Souls have tempered it' : 'Two blades became one');
+        // What souls raise by itself names itself as consumed.
+        this.announce(notices.forged(event.archetype, event.tier, event.consumedId === event.bladeId));
         break;
       case 'biome':
         this.env.setBiome(event.biome, event.x, event.z, event.passage, event.omen);
         if (event.passage) rig.behold(BEHOLD);
-        if (event.omen && event.omen !== this.hud.get().omen) this.announce('omen', OMENS[event.omen].name, OMENS[event.omen].rule);
+        if (event.omen && event.omen !== this.hud.get().omen) this.announce(notices.omen(event.omen));
         this.hud.set({ biome: event.biome, omen: event.omen });
         break;
       default:
@@ -1743,22 +1767,14 @@ export class GameApp implements GameCommands {
     return IDLE;
   }
 
-  private announce(kind: HudBanner['kind'], title: string, sub: string): void {
-    this.hud.set({ banner: { id: ++this.bannerId, kind, title, sub } });
+  private announce(notice: Notice): void {
+    this.hud.set({ banner: { id: ++this.bannerId, ...notice } });
   }
 
   /** Announces something that needs saying only once in a run. */
-  private explain(kind: HudBanner['kind'], title: string, sub: string): void {
-    if (this.told.has(title)) return;
-    this.told.add(title);
-    this.announce(kind, title, sub);
-  }
-
-  /** The season, and the omen that hangs over it. */
-  private get setting(): string {
-    const { biome, omen } = this.sim.state;
-    const { meaning } = BIOME_NAMES[biome];
-    return omen ? `${meaning}, ${OMENS[omen.id].meaning}` : meaning;
+  private explain(...hint: Parameters<Hints['give']>): void {
+    const notice = this.hints.give(...hint);
+    if (notice) this.announce(notice);
   }
 
   /** What the run has come to so far. */
@@ -1864,17 +1880,17 @@ export class GameApp implements GameCommands {
       this.ctx.panels = readPanels();
       this.rig.panels = this.ctx.panels;
     }
-    const { player, soul, volley, wheel, formation, wave, offer, blessings, rank, boss, blades, enemies, stats, biome, omen, intent, myriad, duel, toll, grove, guard, ordeal, laden } = this.sim.state;
+    const { player, soul, volley, wheel, formation, wave, offer, blessings, rank, boss, blades, enemies, stats, omen, intent, myriad, duel, toll, grove, guard, ordeal, laden } = this.sim.state;
     const host = boss && enemies.find(({ id }) => id === boss.enemyId);
     const drawing = boss && (host?.attack === 'art' || host?.attack === 'veil' || host?.attack === 'maze') && host.anim !== 'recover';
     const issen = isCutReady(player, enemies);
-    if (toll.charge >= 1 && enemies.length >= CROWD && !boss && !duel) this.explain('toll', TOLL.name, 'Strike the great bell: all who hear it reel');
+    if (toll.charge >= 1 && enemies.length >= CROWD && !boss && !duel) this.explain('toll');
     // Once it stands, and the call of the wave has been read.
-    if (grove.fades < 0 && grove.stalks.some(({ age, cut }) => cut < 0 && age > GROVE.grows + 1.5)) this.explain('grove', GROVE.name, 'Cut the bamboo, and it falls the way you strike');
+    if (grove.fades < 0 && grove.stalks.some(({ age, cut }) => cut < 0 && age > GROVE.grows + 1.5)) this.explain('grove');
     const last = (host?.kneels ?? 0) > 0;
     // Not in the moment in which he takes it: there is enough to be read then.
-    if (guard.lords.length > 0 && guard.restLeft === 0) this.explain('guard', GUARD.name, 'A fallen lord serves you now: One Flash calls it');
-    if (issen && !last) this.explain('issen', ISSEN.name, 'It reels, wide open: dash through it');
+    if (guard.lords.length > 0 && guard.restLeft === 0) this.explain('guard');
+    if (issen && !last) this.explain('issen');
     const current = this.hud.get();
     const sameBlades =
       current.blades.length === blades.length &&
@@ -1883,6 +1899,8 @@ export class GameApp implements GameCommands {
         return h.id === b.id && h.tier === b.tier && h.phase === b.phase;
       });
     const sameGifts = current.gifts.reduce((sum, { level }) => sum + level, 0) === BLESSING_ORDER.reduce((sum, id) => sum + blessings[id], 0);
+    // Only the ring of the new layout shows them.
+    const ways = flags.hub ? waysTo(this.sim.state, this.sight) : current.ways;
     const sameOffer = offer === this.offer;
     this.offer = offer;
     const patch: Partial<HudState> = {
@@ -1907,6 +1925,7 @@ export class GameApp implements GameCommands {
       held: player.heldBy !== 0,
       volley: volley.phase,
       volleyReady: volley.phase === 'cooldown' && volley.cooldown > 0 ? 1 - volley.cooldownLeft / volley.cooldown : 1,
+      volleyRest: volley.phase === 'cooldown' ? secondsLeft(volley.cooldownLeft) : 0,
       formation: formation.id,
       bell: bellRested(formation),
       blades: sameBlades ? current.blades : blades.map(({ id, archetype, tier, phase }) => ({ id, archetype, tier, phase })),
@@ -1914,6 +1933,7 @@ export class GameApp implements GameCommands {
       wave: wave.number,
       wavePhase: wave.phase,
       remaining: wave.remaining,
+      ways: ways.join() === current.ways.join() ? current.ways : ways,
       gate: enemies.some(({ kind, anim }) => kind === 'gate' && anim !== 'death'),
       offer: sameOffer ? current.offer : (offer?.lotuses.map(({ blessing, level }) => ({ blessing, level, bond: wakenedBy(blessings, blessing) })) ?? null),
       near: offer ? this.lotuses.findIndex((place) => place && Math.hypot(place.x - player.x, place.z - player.z) < OFFER.radius * 1.6) : -1,
@@ -1925,8 +1945,8 @@ export class GameApp implements GameCommands {
       rankFloor: rank.floor,
       rankNext: rank.next,
       power: lastingPower(rank) * (this.sim.state.school ? this.sim.state.school.stats.power / 100 : 1),
-      boss: boss && keep(current.boss, { kind: host && isLord(host.kind) ? host.kind : null, name: boss.name, epithet: boss.epithet, hp: boss.hp / boss.maxHp, phase: boss.phase, cracks: host?.wounds ?? 0, art: drawing ? boss.art : null }),
-      biome,
+      boss: boss && keep(current.boss, { kind: host && isLord(host.kind) ? host.kind : null, name: boss.name, epithet: boss.epithet, hp: boss.hp / boss.maxHp, phase: boss.phase, cracks: host?.wounds ?? 0, open: issen && host?.anim === 'stagger', art: drawing ? boss.art : null }),
+      biome: this.season.shown,
       omen: omen?.id ?? null,
       lit: omen?.lit ?? false,
       bolts: ordeal && ordeal.phase !== 'passes' ? ordeal.bolts - ordeal.fates.length : 0,
@@ -1938,14 +1958,14 @@ export class GameApp implements GameCommands {
     };
     if(this.settings.radar && !this.rig.presenting){
       patch.radar=threatsOf(this.sim.state,1,(x,y,z)=>this.sight.isBeyond(x,y,z))
-        .filter(t=>!t.faint).slice(0,3).map((t,i)=>{
-          const dir=Math.round(this.sight.wayTo(t.x,t.y,t.z)*4/Math.PI);
-          return (i+1)+' '+['↑','↗','→','↘','↓','↙','←','↖'][(8+dir)%8]+' '+(t.left>0?t.left.toFixed(1)+'s':'NOW');
+        .filter(blow=>!blow.faint).slice(0,3).map((blow,i)=>{
+          const dir=Math.round(this.sight.wayTo(blow.x,blow.y,blow.z)*4/Math.PI);
+          return (i+1)+' '+['↑','↗','→','↘','↓','↙','←','↖'][(8+dir)%8]+' '+(blow.left>0?t('fight.within',{left:pointed(t,blow.left.toFixed(1))}):t('fight.now'));
         }).join('   ·   ');
     }else patch.radar='';
     if(this.ghost){
       const delta=this.sim.state.rank.points-this.ghost.sim.state.rank.points;
-      patch.rivalDelta='Ghost '+(this.ghost.finished?'finished ':'')+'· '+(delta>=0?'+':'')+delta+' pts';
+      patch.rivalDelta=t(this.ghost.finished?'fight.ghostDone':'fight.ghost',{points:(delta>=0?'+':'')+delta});
     }
     patch.coaching = this.training?.feedback ?? "";
     if (current.debug) patch.fight = this.observe();

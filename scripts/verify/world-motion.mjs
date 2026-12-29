@@ -5,7 +5,8 @@
  * page does, 75 ms from the region either way. It takes about two minutes.
  * With --sheets it writes rows of pictures to artifacts/world-motion instead, the flag off above and on below:
  * --try clips turns other switches of src/flags.ts on for all of it.
- *   node scripts/verify/world-motion.mjs [--try clips] [--sheets strike,dash,skill,hurt,turn,tap,cut,stop,fall] [--callings sword,fist,seal] [--who p1,me] */
+ *   node scripts/verify/world-motion.mjs [--try clips]
+ *     [--sheets strike,dash,skill,hurt,turn,tap,cut,stop,fall,down,shaken,away,stroll,sprint,round] [--callings sword,fist,seal] [--who p1,me] */
 import { strict as assert } from 'node:assert';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
@@ -51,9 +52,11 @@ const degrees = (angle) => +((angle * 180) / Math.PI).toFixed(2);
 const broken = [];
 const limit = (what, value, most) => value <= most || broken.push(`${what}: ${value} instead of ${most}`);
 
+/** Out of town, because nobody sprints there. */
+const FIELD = { x: 0, z: 40 };
 /** Plays a script to the end and shows every picture of it to `look`. */
 function play(G, page, { fps, seconds, ...rest }, look) {
-  const stage = new Stage(G, page, rest);
+  const stage = new Stage(G, page, { home: FIELD, ...rest });
   for (let i = 0; i < seconds * fps; i++) if (stage.step(1 / fps)) look(stage);
   stage.close();
 }
@@ -110,7 +113,9 @@ function steady(G, assets, footwork) {
     const row = { changes, 'most cm': cm(Math.max(...all)) };
     rows[`stick at ${x}, ${fps} fps`] = row;
     if (!footwork) continue;
-    limit(`Changes of clip on the way, stick at ${x}, ${fps} fps`, changes, callings.length);
+    // With clips of his own for it he also begins to sprint once.
+    const sprints = values.try.split(',').includes('clips') && x === 1;
+    limit(`Changes of clip on the way, stick at ${x}, ${fps} fps`, changes, callings.length * (sprints ? 2 : 1));
     limit(`A foot slides, stick at ${x}, ${fps} fps, in cm`, row['most cm'], 2);
   }
   return rows;
@@ -137,7 +142,7 @@ function turning(G, assets, footwork) {
   return rows;
 }
 
-/** Twenty-two dashes and cuts, each another way, and then a rest over some breaths. */
+/** Twenty-two dashes and cuts, each another way, and then a rest over some breaths, once he no longer stands ready. */
 function facing(G, assets, footwork) {
   const rows = {};
   const { dash, slash } = G.key;
@@ -152,7 +157,7 @@ function facing(G, assets, footwork) {
       const [calm, spent] = [rest(), rest()];
       const page = new Blind(G, assets, footwork);
       let off;
-      const seconds = 14.4;
+      const seconds = 17;
       // He would have to wait for his dash. Here he need not.
       const turned = (zone, p) => (p.dash = Math.min(p.dash, zone.t + 6));
       const both = [spent, calm];
@@ -172,7 +177,7 @@ function facing(G, assets, footwork) {
   return rows;
 }
 
-const TICKS = { slash_1: 24, slash_2: 24, slash_3: 31, slash_3n: 31, slash_3w: 31, dash: 12, cast: 18, rush: 30, inscribe: 30, hurt: 18, guard: 15 };
+const TICKS = { slash_1: 24, slash_2: 24, slash_3: 31, slash_3n: 31, slash_3w: 31, dash: 12, cast: 18, rush: 30, inscribe: 30, hurt: 18, guard: 15, fall: 32, get_up: 40, stagger: 36 };
 const PACE = { run: 6.4, dash: 17, rush: 9 };
 /** Every state into every other: cut off early and late, and once more while the first change is still under way. Counts
  * by how much more a joint moves in the first picture than in the one before it and the one after it. */
@@ -204,25 +209,31 @@ function jumps(G, assets, footwork) {
         };
         const show = (anim) => Object.assign(a, { anim, until: tick + (TICKS[anim] ?? 0) });
         let round = 0;
+        const change = (from, to, share, then) => {
+          a.moving = round++ % 2 === 0;
+          show('idle');
+          wait(0.25);
+          show(from);
+          wait((share * (TICKS[from] ?? 24)) / 60);
+          const via = states[(round * 7) % states.length];
+          if (then) show(via), wait(then);
+          show(to);
+          picture();
+          picture();
+          const moved = (j, i) => seen[i][j].distanceTo(seen[i - 1][j]);
+          const more = joints.map((_, j) => moved(j, 2) - Math.max(moved(j, 1), moved(j, 3)));
+          const worst = more.indexOf(Math.max(...more));
+          all.push({ more: more[worst], what: `${joints[worst].name}: ${[from, ...(then ? [via] : []), to].join(' > ')}${a.moving ? ', moving' : ''}` });
+        };
         for (const from of states)
           for (const to of states)
-            for (const [share, then] of [[0.15, 0], [0.9, 0], [0.5, 0.04]]) {
-              if (from === to && !TICKS[from]) continue;
-              a.moving = round++ % 2 === 0;
-              show('idle');
-              wait(0.25);
-              show(from);
-              wait((share * (TICKS[from] ?? 24)) / 60);
-              const via = states[(round * 7) % states.length];
-              if (then) show(via), wait(then);
-              show(to);
-              picture();
-              picture();
-              const moved = (j, i) => seen[i][j].distanceTo(seen[i - 1][j]);
-              const more = joints.map((_, j) => moved(j, 2) - Math.max(moved(j, 1), moved(j, 3)));
-              const worst = more.indexOf(Math.max(...more));
-              all.push({ more: more[worst], what: `${joints[worst].name}: ${[from, ...(then ? [via] : []), to].join(' > ')}${a.moving ? ', moving' : ''}` });
-            }
+            for (const [share, then] of [[0.15, 0], [0.9, 0], [0.5, 0.04]]) if (from !== to || TICKS[from]) change(from, to, share, then);
+        // Anything can end in a fall or a stagger. A fall always ends in getting up, and that and a stagger in whatever comes next.
+        for (const from of states)
+          for (const down of ['fall', 'stagger']) for (const [share, then] of [[0.15, 0], [0.9, 0], [0.5, 0.04]]) change(from, down, share, then);
+        change('fall', 'get_up', 1, 0);
+        change('get_up', 'dash', 0.6, 0);
+        for (const from of ['get_up', 'stagger']) for (const to of states) change(from, to, 1, 0);
       }
       all.sort((a, b) => b.more - a.more);
       const jumped = all.map(({ more }) => more);
@@ -263,7 +274,7 @@ async function open(browser, { width, height, quality }) {
       const [{ WorldView }, { LoadedAssets }, { settingsOf }] = await Promise.all(['src/render/worldView', 'src/render/assets', 'src/engine/settings'].map((file) => load('/' + file + '.ts')));
       const never = new AbortController().signal;
       const assets = await LoadedAssets.load('/', () => {}, never);
-      await assets.loadLate(never, () => {}, ['vophu', 'transu']);
+      await assets.loadLate(never, () => {}, ['vophu', 'transu', 'bearing']);
       const settings = settingsOf({ quality, adaptive: false, looks: false, weather: false }, { quality, calm: false });
       const view = await WorldView.start(document.getElementById('host'), assets, never, () => {}, settings);
       const page = {
@@ -355,7 +366,7 @@ async function sheets(browser) {
     for (const who of values.who.split(','))
       for (const scene of asked) {
         const url = await page.evaluate(
-          ({ calling, scene, who }) => {
+          ({ calling, field, scene, who }) => {
             const { M, Stage, fresh, page, view } = window;
             const { dash, slash, cast } = M.key;
             const START = 0.6;
@@ -371,6 +382,12 @@ async function sheets(browser) {
               cut: (t) => (t < START + 0.05 ? { x: 1 } : { x: -1, keys: during(t, 0.13, 0.23) ? slash : 0 }),
               stop: (t) => (t < START + 0.1 ? { x: 1 } : {}),
               fall: () => ({}),
+              down: (t) => (t < START + 0.1 ? { x: 1 } : {}),
+              shaken: (t) => (t < START + 0.1 ? { x: 1 } : {}),
+              away: (t) => ({ x: 1, keys: during(t, 0.4, 2) && t % 0.1 < 0.05 ? dash : 0 }),
+              stroll: () => ({ x: 0.3 }),
+              sprint: () => ({ x: 1 }),
+              round: (t) => (t < 0.1 ? { x: 1 } : during(t, 0.1, 0.13) ? { x: -1 } : {}),
             };
             const [w, h, across, pictures] = [200, 220, 10, 30];
             const rows = Math.ceil(pictures / across);
@@ -384,7 +401,7 @@ async function sheets(browser) {
               const stage = new Stage(M, page, {
                 callings: [calling, calling],
                 script: scenes[scene],
-                home: { x: 0, z: 70 },
+                home: scene === 'sprint' ? field : { x: 0, z: 70 },
                 gap: 0,
                 setup(zone, { z }) {
                   if (scene !== 'skill') return;
@@ -392,17 +409,20 @@ async function sheets(browser) {
                   Object.assign(foe, { hp: 9999, max: 9999, next: zone.t + 9999 });
                 },
                 turned(zone, p, second) {
-                  const [blow, ticks] = { hurt: ['hurt', 18], fall: ['death', 480] }[scene] ?? [];
+                  const [blow, ticks] = { hurt: ['hurt', 18], fall: ['death', 480], down: ['fall'], away: ['fall'], shaken: ['stagger'] }[scene] ?? [];
                   if (!blow || second < START + 0.1 || struck.has(p.id)) return;
                   struck.add(p.id);
+                  if (!ticks) return zone.bringDown(p, blow);
                   if (scene === 'fall') Object.assign(p, { hp: 0, dead: zone.t + ticks });
                   zone.animate(p, blow, ticks);
                 },
               });
+              // A sprint only begins after a while.
+              const from = scene === 'sprint' ? 1.6 : START - 0.1;
               for (let i = 0, n = 0; n < pictures; i++) {
                 stage.step(1 / 60);
                 const seen = view.actors.get(who);
-                if (!seen || stage.second < START - 0.1 || i % 3) continue;
+                if (!seen || stage.second < from || i % 3) continue;
                 const { x, z } = seen.root.position;
                 camera.fov = 30;
                 camera.aspect = w / h;
@@ -439,7 +459,7 @@ async function sheets(browser) {
             }
             return sheet.toDataURL('image/png');
           },
-          { calling, scene, who },
+          { calling, field: FIELD, scene, who },
         );
         const file = `${out}/${scene}-${calling}-${who}.png`;
         writeFileSync(file, Buffer.from(url.split(',')[1], 'base64'));
@@ -461,7 +481,7 @@ try {
       ...drawn, WorldActor: 'src/render/worldActor', CORE: 'src/render/actors/manners',
       assetsOf: 'tests/figures', solesOf: 'tests/figures', Slides: 'tests/figures',
     });
-    const assets = await G.assetsOf('ronin', 'vophu', 'transu');
+    const assets = await G.assetsOf('ronin', 'vophu', 'transu', 'bearing');
     const report = {};
     for (const [name, measure] of Object.entries({ feet, steady, turning, facing, jumps })) {
       const [off, on] = [false, true].map((footwork) => measure(G, assets, footwork));

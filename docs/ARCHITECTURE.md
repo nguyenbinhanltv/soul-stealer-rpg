@@ -46,6 +46,8 @@ While the switch `languages` is off nobody can choose: the tower speaks English 
 
 On screen a wave of the tower is a floor (`Tầng`, `Floor`), and every fifth one a lord's floor (`Tầng trùm`). In the code, and in the texts that have not been moved yet, it is still a wave.
 
+What the rules call things is English, and stays in `src/game/config.ts`, because it counts towards their hash. The interface goes by the id instead: `t('foes.husk')`, `t('gifts.gale')`. `ui/lords.ts` finds the line for a lord by what the rules call it. News of a fight is made in `ui/notices.ts`: `GameApp` hands on what happened, and the words are only picked as they are drawn, so they change with the language in the middle of a run. `tests/hud-words.test.ts` holds the English lines against the rules.
+
 `tests/words.test.ts` counts the texts each file still says by itself and fails when a file gains any. `WORDS=write pnpm exec vitest run tests/words.test.ts` writes the numbers down again. Text in `src/game/config.ts` is part of the rules a run is held against, and the server says what is in `src/world`, so neither is counted yet.
 
 ## Switches
@@ -281,7 +283,7 @@ As soon as one of a pair has reached the level, its twin is always among the thr
 ## Leaderboard
 
 1. The page fetches a ticket before a run begins (`POST /api/runs`) and names the version of its rules. The ticket brings the seed.
-2. `src/game/tape.ts` wraps the simulation and writes down every input on its way in. `POST /api/scores` hands the result in, with the tape.
+2. `src/game/tape.ts` wraps the simulation and writes down every input on its way in. It has room for one change of season between two ticks, so `engine/seasonChoice.ts` keeps what he picks in a pause and hands on the last of it when the fight goes on. `POST /api/scores` hands the result in, with the tape.
 3. `server/limits.ts` turns down what no run could reach, among it a run longer than its ticket is old. `tests/board-runs.test.ts` sends whole bot runs through these limits, so a change of balance that breaks them shows up there.
 4. `server/judge.ts` replays the run in a thread of its own, with the rules it was played with, and refuses it if anything else comes out. The page asks until the place is there.
 5. `server/store.ts` keeps one line per player and board, for all time and for each week of the last year. A player is a random key in his browser, and only its SHA-256 is stored.
@@ -438,6 +440,17 @@ Browsers send no events for a gamepad. `PadReader` (`engine/gamepad.ts`) asks fo
 
 Which key does what is in `engine/keys.ts`: actions have a key of their own, which the player may choose, and second keys that yield to it. `rebind` swaps instead of refusing, so no action is ever without a key, and `InputController.bind` turns the choice into its map from codes to actions. Hints ask `ownKey` and `nameOfKey`, never a letter written down.
 
+### The same keys in every mode
+
+`engine/commands.ts` has the one table of what he can ask for, for the tower and the open world, with the key and the button of each. The rest of the game asks it (`keymapOf`, `codesOf`, `ownKey`, `buttonsOf`) and knows only its commands: `q`, `e`, `r` and `f` are the four skills, and the open world has `book`, `map`, `party` and `interact` instead of borrowing `cycleTarget`, `wheel`, `myriad` and `formation`.
+
+- The switch `keys` (`?try=keys`) brings the new layout. Without it the table answers with the keys of `keys.ts`, so every hint and every press is as before.
+- What somebody has chosen under the old names (`settings.keys`) is read and never written over. `carried` works it out for each hand, so his key for the one skill of every class follows that skill, whichever class he plays, and the usual keys make way for it. A choice made in the new layout is kept beside it, as `settings.binds`.
+- `ui/habits.ts` says in one line which keys have changed for him. The line comes with every start until it has stood long enough to be read, and then never again. Whoever has never played hears nothing.
+- `Hand` says where he fights, which slots have a skill there, and as which class. It is in the HUD store, so hints and buttons follow the class. `engine/hands.ts` has the one hand of each class.
+- A skill reports its release as well as its press, from a key, a button or a thumb (`InputController.holding`), and every message to the server says which are still down.
+- On a gamepad L1, R1, R2 and the upper button are Q, E, R and F, and Select opens the pages. On glass every skill has a place that never changes, F is only there while it can be used, and the map opens from the circle above.
+
 ## Settings
 
 `engine/settings.ts` keeps what the player has touched (`Chosen`), and `settingsOf` adds the rest from the device and the system each time. So a default can still change, and a laptop does not inherit the quality of a desk.
@@ -471,11 +484,25 @@ Behind the same switch, `src/ui/lobby` takes the place of the title. The tower, 
 - What the title offered by itself stands on the pages of its groups (`Links.tsx`): the sandbox under Arts, and the book of souls, the two leaderboards and the saved runs under Records. Settings, sound among them, are the group Menu, and there whoever plays with thumbs or a gamepad finds the list of controls. For a keyboard it is the list of keys.
 - `pnpm verify:web --part hub` walks the lobby of the tower. `node scripts/verify/world-lobby.mjs` walks a guest, a character, an account and a server that is gone, sends an answer late, and looks for overlaps at every size in both languages.
 
+## Over a fight
+
+Whatever stands over a fight has one place in every mode: his face, health and progress in the lower left, a hexagon for each thing he can do in the lower right, the circle in the upper right, the lord and the news in the upper middle.
+
+- `src/ui/parts` has one component for each: `Vital`, `Hex`, `Dial`, `LordBar`, `Notice`. They know no mode and no store. The open world fills them in `WorldHub.tsx`, the tower in `ui/hud` (`Self`, `Keys`, `Floor`, `Lord`, `Strip`), put together by `Fight`.
+- `src/styles/field.css` is the look they share and applies under `.field`. `tower.css` and `worldHub.css` only add what one mode has for itself.
+- In the tower this layout is behind the switch `hub`. With it off `Hud` shows `Corners`, the layout from before.
+- Fervor and sword intent are rings round the wheel. `Gauges` says both, and the edge of the sword, to whoever cannot see them.
+- News takes turns in one strip. `queue.ts` decides: a warning about this very moment and a new floor take the place at once, the rest waits its turn, and the news of his blades goes last. A hint that he had no time to read goes back to `notices.ts`, which tells it again the next time it applies. `boss`, `entrance` and `duel` are scenes over the whole picture and stay with the headline.
+- Under two thumbs the stick listens to the whole left half. The buttons of the HUD lie above it.
+- `pnpm verify:web --part places` measures it at ten sizes: nothing on top of anything else, 44 pixels for a thumb, every button within reach, how fast the news comes up, and how much of the picture is covered. On a floor that is at most 11 % at 1280 by 720 and 28 % at 667 by 375, before a lord 14 % and 31 %.
+
 ## Beyond the edge
 
 `Sight` (`render/beyond.ts`) knows the picture as the camera has it. `isBeyond` says whether a place is outside of it or under a panel, and `wayTo` which way it lies from the ronin, also for whoever stands behind the camera: a straight line over the water stays one in the picture, so its direction follows from both ends without dividing by the depth.
 
 `threatsOf` picks who gets an arrow: whoever winds up or strikes out there, a bolt under the name of its owner, and the last few of a wave. `reachOf` goes from the ronin towards the edge until it meets the frame or a panel, and `spread` turns arrows apart that would lie on each other. All three are plain functions. `vfx/beyond.ts` draws the outcome in one batch, straight on the screen.
+
+`waysTo` says the same more quietly for the rim of the circle in the tower: which way the nearest three lie whom he cannot see, in sixteenths of a turn.
 
 Where the interface lies is asked of the page itself (`ui/panels.ts`), about twice a second, and handed on as `RenderContext.panels`. A new panel that stays has to be named there.
 
@@ -547,13 +574,15 @@ Nothing is downloaded. `sounds.ts` builds each sound from the blocks in `dsp.ts`
 - `dress.mjs`: what hat and scabbard do. `sway.json`: chains of bones that hang and swing.
 - `vrma.mjs` writes the same clips as VRM animations, for the workshop.
 
-`scripts/vophu` and `scripts/transu` hold the other two. They stand on the same 33 bones and use the same `stance.mjs`, with all seventeen clips of their own. Nine of these (`BORROWED` in `src/render/worldActor.ts`) are behind the flag `clips`: while it is off, both take them from the ronin as before. The brushes of the array master hang on a bone of their own, `brush`. A clip can move such a bone with `loose`: when she falls, `drop.mjs` works out how the brush falls and comes to rest.
+`scripts/vophu` and `scripts/transu` hold the other two. They stand on the same 33 bones and use the same `stance.mjs`, with all twenty-five clips of their own. Nine of these (`BORROWED` in `src/render/worldActor.ts`) are behind the flag `clips`: while it is off, both take them from the ronin as before. The brushes of the array master hang on a bone of their own, `brush`. A clip can move such a bone with `loose`: when she falls, `drop.mjs` works out how the brush falls and comes to rest.
+
+How somebody bears himself between his moves is in the `bearing.mjs` of each of the three: a stance, a walk, a sprint, a turn to either side, a fall, the way up again and a stagger. The ronin's eight are a file of their own, `bearing.glb`, which is loaded after the title, and only by those who will see it. `actors/bearing.ts` chooses among the calm five by how near the nearest foe is, how fast he goes and for how long, and which way he is to look. They are seen with the flag `clips`, in the tower as well, where they change the picture and no rule. In town nobody sprints or stands ready, but whoever runs there is seen to run: at full speed a walk would have to take three steps in the time of one. The other three are shown whenever the region says that somebody falls, gets up or staggers, which it does only with its feature `falls` (`src/world/moves.ts` and `downs.ts`, described in `docs/mmorpg/classes.md`).
 
 In the game, `actors/motion.ts` blends one movement into the next. Into a loop the difference is eased away. Into an action every joint heads straight for the pose at the end of the blend, and `lead.ts` sees to it that the sword takes the shortest way there, not each joint by itself. `sway.ts` lets hair, hems and tassels swing, and `scarf.ts` draws the torn ends of the scarf over two simulated strips of cloth.
 
 Everybody with the ronin's 33 bones is moved by `actors/figureMotion.ts`, which knows no class: legs and torso play clips of their own, the hips turn where he goes, the gait follows the metres he covers, and he leans against a start and a stop. What it is to show is in `actors/manners.ts`, one table for the tower and one for each calling of the open world: how long a state takes to take over (`fade`, `after` for one pair of states), whether the clock, the ground or the action sets its pace, whether the legs may run under it (`over`), whether it throws him about so that no foot is held (`tumbles`), and what stands in for it until its clip is made (`instead`). A new clip needs a line there and nothing else in the renderer. `actors/footing.ts` leaves a foot that stands where it is and lets him take a step when it is left behind; the tower does without it and looks as it always did (`tests/figureMotion.test.ts` holds its poses). A clip can also be shown in part, from one frame to another over a given time: `part` in `src/world/moves.ts` says which.
 
-In the open world all of this is behind the flag `footwork` (`?try=footwork`). With it other players also go evenly between two words of the region (`glide.ts`), and one's own fighter turns with the stick instead of after the region has answered. `LocalMotion` in `src/world/prediction.ts` remembers which command turned him last, so he stays turned after the stick is let go, and a foretold blow goes the same way, until the region has heard of that command. It also tells the legs whether he is on his way: his speed in a single picture does not, because every word of the region puts him right by a few centimetres. Without it only one's own fighter has legs and torso apart, and all others play one clip with the whole body. Whoever is more than 16 metres away is moved 15 times a second, on every quality: closer by it would show. `node scripts/verify/world-motion.mjs` measures it with the flag off and on in about two minutes: how far feet slide, whether he runs on while the stick is held, whether he turns round in one go, where a body faces after twenty dashes and cuts, how far a joint jumps at a change of state, and what twelve fighters cost on `low`. With `--sheets strike,dash,skill,hurt,turn,tap,cut,stop,fall` it writes rows of pictures instead, and `--try clips` turns another flag on for all of it.
+In the open world all of this is behind the flag `footwork` (`?try=footwork`). With it other players also go evenly between two words of the region (`glide.ts`), and one's own fighter turns with the stick instead of after the region has answered. `LocalMotion` in `src/world/prediction.ts` remembers which command turned him last, so he stays turned after the stick is let go, and a foretold blow goes the same way, until the region has heard of that command. It also tells the legs whether he is on his way: his speed in a single picture does not, because every word of the region puts him right by a few centimetres. Without it only one's own fighter has legs and torso apart, and all others play one clip with the whole body. Whoever is more than 16 metres away is moved 15 times a second, on every quality: closer by it would show. `node scripts/verify/world-motion.mjs` measures it with the flag off and on in about two minutes: how far feet slide, whether he runs on while the stick is held, whether he turns round in one go, where a body faces after twenty dashes and cuts, how far a joint jumps at a change of state, and what twelve fighters cost on `low`. With `--sheets strike,dash,skill,hurt,turn,tap,cut,stop,fall,down,shaken,away,stroll,sprint,round` it writes rows of pictures instead, and `--try clips` turns another flag on for all of it.
 
 ## How models are packed
 
