@@ -4,6 +4,7 @@ import { freshHero, type Hero } from '../../src/world/build';
 import { eraseDays, requireRule } from '../../src/world/rules';
 import { readSaid, textOf, thing } from '../../src/world/say';
 import { digest, secret, settling, unsettled } from './accounts';
+import { leaveBoards } from './boards';
 import { keepTold, toldOf } from './guilds';
 import { dayOf as dayIn, type Guild } from '../../src/world/community';
 import type { HallData } from './hall';
@@ -230,6 +231,7 @@ export async function forgetRest(db: Client) {
   );
   if (!left) return;
   await forgetName(db, await hall(db), goneBefore, left.owner);
+  await leaveBoards(db, left.owner);
   await emptyReceipts(db, left.owner);
   await db.query("UPDATE world_character SET hero=jsonb_set(hero,'{name}',to_jsonb($2::text)) WHERE id=$1", [left.owner, gone]);
   await note(db, left.owner, 'forgotten');
@@ -341,6 +343,7 @@ export async function erase(db: Client, id: string, guilds: boolean): Promise<'e
       [chief.id],
     );
   await forgetName(db, data, hero.name, id);
+  await leaveBoards(db, id);
 
   // What was only theirs. The rest of the journal follows in `clearJournals`.
   await emptyReceipts(db, id);

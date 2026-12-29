@@ -1,5 +1,5 @@
 /** The leaderboard, over the title or the end screen. */
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { isOfTrials, PAGE, type Board, type BoardRow, type RunDetails, type Span } from '../../../server/protocol';
 import { BIOME_NAMES, BLADES, BLESSINGS, OMENS } from '../../game/config';
 import type { BiomeId, BladeArchetype, BladeTier, BlessingId, OmenId } from '../../game/types';
@@ -18,6 +18,8 @@ import { Menu, type MenuScreenProps } from './Menu';
 import { FAMILY } from './Record';
 
 const COLUMNS = 5;
+/** Whatever can fetch a board. */
+export type Shelf = Pick<GameCommands, 'openLadder' | 'extendLadder'>;
 
 /** The board may hold runs of a newer game than this page, with names that it has never heard. */
 const known = <T extends object>(table: T, name: string): name is Extract<keyof T, string> => Object.hasOwn(table, name);
@@ -122,7 +124,7 @@ function Row({ row, apart }: { row: BoardRow; apart?: () => void }) {
 /** What scrolls around the board: the list of the overlay, or the page of the hub. */
 const scrollerOf = (board: HTMLElement | null) => board?.closest<HTMLElement>('.ladder__list, .settings__list');
 
-function Ranking({ board, opened, busy, game }: { board: Board; opened: number; busy: boolean; game: GameCommands }) {
+function Ranking({ board, opened, busy, game }: { board: Board; opened: number; busy: boolean; game: Shelf }) {
   const t = useT('tower');
   const { rows, you, total, span } = board;
   const top = useRef<HTMLDivElement>(null);
@@ -193,7 +195,7 @@ const nobodyOn = (span: Span) => {
   return span === 'week' ? 'board.nobodyWeek' : 'board.nobodyThen';
 };
 
-export function Contents({ game }: { game: GameCommands }) {
+export function Contents({ game }: { game: Shelf }) {
   const t = useT('tower');
   const { span, state, board, opened } = useHud((s) => s.ladder);
   const failed = state === 'failed' && (
@@ -213,24 +215,39 @@ export function Contents({ game }: { game: GameCommands }) {
   return failed || <p className="ladder__note">{t(state === 'loading' ? 'carried.loading' : nobodyOn(span))}</p>;
 }
 
+type Way = { label: string; go?: () => void };
+/** One of several in a row, and the way to the next on either side, where there is one. */
+export function Turner({ label, back, on, children }: { label: string; back: Way; on: Way; children: ReactNode }) {
+  const step = ({ label, go }: Way, sign: string) => (
+    <button type="button" className="tool ladder__step" aria-label={label} title={label} disabled={!go} onClick={go}>
+      <span aria-hidden="true">{sign}</span>
+    </button>
+  );
+  return (
+    <div className="ladder__turns" role="group" aria-label={label}>
+      {step(back, '‹')}
+      <span aria-live="polite">{children}</span>
+      {step(on, '›')}
+    </div>
+  );
+}
+
 /** From one week, or one trial, to the next that has anybody on it. */
-export function Turns({ game }: { game: GameCommands }) {
+export function Turns({ game }: { game: Shelf }) {
   const t = useT('tower');
   const { span, board } = useHud((s) => s.ladder);
   if (span === 'all' || !board) return null;
   const shown = board.day ? dayThere(t, board.day) : board.week && weekThere(t, board.week);
   if (!shown) return null;
-  const step = (to: string | null, label: string, sign: string) => (
-    <button type="button" className="tool ladder__step" aria-label={label} title={label} disabled={!to} onClick={() => to && game.openLadder(to as Span)}>
-      <span aria-hidden="true">{sign}</span>
-    </button>
-  );
+  const way = (to: string | null, label: string): Way => ({ label, go: to ? () => game.openLadder(to as Span) : undefined });
   return (
-    <div className="ladder__turns" role="group" aria-label={t(board.day ? 'board.day' : 'board.week')}>
-      {step(board.earlier, t(board.day ? 'board.earlierTrial' : 'board.earlierWeek'), '‹')}
-      <span aria-live="polite">{shown}</span>
-      {step(board.later, t(board.day ? 'board.laterTrial' : 'board.laterWeek'), '›')}
-    </div>
+    <Turner
+      label={t(board.day ? 'board.day' : 'board.week')}
+      back={way(board.earlier, t(board.day ? 'board.earlierTrial' : 'board.earlierWeek'))}
+      on={way(board.later, t(board.day ? 'board.laterTrial' : 'board.laterWeek'))}
+    >
+      {shown}
+    </Turner>
   );
 }
 

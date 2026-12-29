@@ -3,6 +3,7 @@ import { solveLesson, validLesson } from '../../src/world/teaching';
 import { closeMatch } from './lanternWars';
 import { canLead, lead } from './guilds';
 import { battleReceipt } from '../../src/world/versus';
+import { Boards, boardsSchema, boardsVersion, cleared, look } from './boards';
 import { Books, Reader, booksSchema, type Keep } from './books';
 import { askErase, clearJournals, erase, eraseSchema, forgetRest, keepHero, nextErasure } from './erase';
 import { hallSchema, transact, type HallRequest } from './hall';
@@ -23,6 +24,7 @@ import {
 } from './tower';
 import type { Receipt as Run } from '../receipt';
 import { hunted } from '../../src/world/hunts';
+import type { Look } from '../../src/world/boards';
 import { passage } from '../../src/world/runs';
 import { huntCredit, journal, ordinary, recordHunt } from '../../src/world/expedition';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
@@ -199,6 +201,7 @@ export class WorldStore {
   private tail: Promise<unknown> = Promise.resolve();
   private readonly reader: Reader;
   readonly books: Books;
+  private readonly ranks: Boards;
   /** Whether a linked player can sign in. As long as not, none of them is erased. */
   signIn = true;
   /** The appointments of the guilds as of the last look into their book, which is seconds old at most. */
@@ -227,6 +230,7 @@ export class WorldStore {
     this.db.on('error', stop);
     this.reader = new Reader(url);
     this.books = new Books(this.reader.read);
+    this.ranks = new Boards(this.reader.read);
   }
   async open() {
     await this.db.connect();
@@ -245,6 +249,7 @@ export class WorldStore {
     await this.db.query(booksSchema);
     // Also with the feature off: whoever is erased has to be gone from here as well.
     await this.db.query(ownSchema);
+    await this.db.query(boardsSchema);
     const {
       rows: [{ kept }],
     } = await this.db.query<{ kept: boolean }>("SELECT to_regclass('world_tower') IS NOT NULL AS kept");
@@ -266,7 +271,7 @@ export class WorldStore {
       CREATE TABLE IF NOT EXISTS world_opening(
         feature text PRIMARY KEY, at timestamptz NOT NULL DEFAULT now());
       INSERT INTO world_migration(version) SELECT v FROM generate_series(1,${schemaVersion}) v
-        WHERE ${this.towers} OR v<>${towerVersion} ON CONFLICT DO NOTHING`);
+        WHERE ${this.towers} OR v<>${towerVersion} UNION SELECT ${boardsVersion} ON CONFLICT DO NOTHING`);
     if (this.flags.includes('realm')) {
       await this.db.query(
         `INSERT INTO world_realm_start(id,xp)
@@ -353,6 +358,13 @@ export class WorldStore {
   /** A rift is a place in the field, so it is there for everybody or not at all. */
   get rifts() {
     return !this.preview.size && ['realm', 'rift'].every((f) => this.flags.includes(f as Feature));
+  }
+  get boards() {
+    return ['realm', 'boards'].every((f) => this.flags.includes(f as Feature));
+  }
+  /** One of the boards, for whoever reads it. */
+  board(me: Account, of: Look) {
+    return this.run(() => look(this.db, me, of));
   }
   /** The gear for somebody's shadow fight: that of the nearest in strength among some linked fighters who are picked by
    * chance. Beyond what every match shows of a fighter nothing leaves here, and the name only if its owner lends it. */
@@ -591,11 +603,21 @@ export class WorldStore {
         return nextErasure(this.db, this.signIn);
       }));
       if (next) console.log('World erasure', next, await this.run(() => erase(this.db, next, this.guilds(next))));
+      if (next) this.ranks.forget(next);
       if (!this.closing && (await this.run(() => clearJournals(this.db)))) this.cleared = 0;
       // Last, so that somebody it fails for does not keep the rest from being done.
       if (!this.closing) await this.run(() => forgetRest(this.db));
     } catch (e) {
       console.error('World erasure failed', id ?? '', e instanceof Error ? e.message : 'database');
+    }
+  }
+  /** Nobody waits for the boards, and what could not be written is written a minute later. */
+  private async rank() {
+    if (!this.boards || this.closing) return;
+    try {
+      await this.ranks.tend((job) => this.run(() => job(this.db)));
+    } catch (e) {
+      if (!this.closing) console.error('World boards failed', e instanceof Error ? e.message : 'database');
     }
   }
   endDevice(token: string, id: string) {
@@ -724,7 +746,8 @@ export class WorldStore {
       }
     }
     const receipts: Receipt[] = [];
-    const ledger = [];
+    const ledger = [],
+      risen = new Map<string, number>();
     for (const { id, source, command, version, apply, when } of actions) {
       const hero = accounts.get(id)!;
       if (when && !when(hero)) continue;
@@ -738,6 +761,7 @@ export class WorldStore {
       }
       requireRule(version === null || hero.version === version, 'gate.balanceMoved');
       const issued = hero.journey?.bench?.issued;
+      const had = hero.xp;
       const note = apply(hero),
         message = wordsOf(note),
         detail = message && typeof note !== 'string' ? detailOf(note) : undefined;
@@ -759,6 +783,7 @@ export class WorldStore {
       previous.set(key, { command, ...told });
       changes.set(id, { ...changes.get(id), id, hero, message });
       const { version: revision, xp, ash } = hero;
+      if (xp !== had) risen.set(id, xp);
       ledger.push({ id, source, command, message, revision, xp, ash, inventory, detail });
       receipts.push({ id, hero: structuredClone(hero), ...told });
     }
@@ -783,6 +808,7 @@ export class WorldStore {
        FROM jsonb_to_recordset($2::jsonb) AS q(id uuid,place jsonb,hero jsonb,message text) WHERE c.id=q.id`,
       [JSON.stringify(ledger), JSON.stringify([...changes.values()]), state ?? null, t, gate ?? null],
     );
+    if (this.boards) for (const [id, xp] of risen) this.ranks.rose(id, xp);
     return receipts;
   }
   hall(req: HallRequest & { by?: string }) {
@@ -825,7 +851,7 @@ export class WorldStore {
   async maintain(live: import('./exchange').Presence = {}, fighting?: string[]) {
     if (Date.now() - this.cleared >= 60000) {
       this.cleared = Date.now();
-      await (this.clearing = this.clear());
+      await (this.clearing = this.clear().then(() => this.rank()));
     }
     if (this.closing) return [];
     this.books.tend(this.flags.includes('market'), this.keepLook);
@@ -1051,6 +1077,7 @@ export class WorldStore {
               apply: (h) => battleReceipt(h, id, b, Date.now()),
             });
         }
+      if (this.boards) for (const { passage } of events) if (passage) await cleared(this.db, passage);
       return this.write(actions, positions, t, state, gate);
     });
   }
