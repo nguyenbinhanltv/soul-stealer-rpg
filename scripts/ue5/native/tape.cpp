@@ -20,9 +20,11 @@ static bool Boundaries()
 {
     for (const Bytes& Data : std::vector<Bytes>{
         {}, {9, 0, 0}, {0, 2, 0}, {0, 0, 9}, {0, 0, 0, 1, 255, 255, 1},
-        {0, 0, 0, 2, 4, 1}, {0, 0, 0, 255, 255, 255, 255}, {0, 0, 0, 0, 128}})
+        {0, 0, 0, 2, 4, 1}, {0, 0, 0, 255, 255, 255, 255}, {0, 0, 0, 0, 128},
+        {128}, {128, 0, 0}, {128, 9, 0, 0}, {129, 0, 0, 0}, {255, 0, 0, 0}, {127, 0, 0, 0}})
         if (Read(Data) != TapeResult::Invalid) return false;
     if (Read({0, 1, 0, 0, 0, 0, 1}, 1) != TapeResult::End ||
+        Read({128, 0, 1, 0, 0, 0, 1}, 1) != TapeResult::End ||
         Read({0, 1, 0, 0, 2}, 1) != TapeResult::TooLong) return false;
     const auto Live = Input::Live(-1.1, 0.5, Slash | PreciseDash);
     if (Live.X != -99 || Live.Z != 49 || Live.Down(PreciseDash) || !Live.Down(Slash)) return false;
@@ -77,6 +79,9 @@ int main(int Argc, char** Argv)
             return 9;
         }
     }
-    if (Reader.Next(Step, [](int) {}) != TapeResult::End || Writer.Finish() != Data) return 10;
+    // What is written names the calling, whether the one that was read did or not.
+    Bytes Expected = Data;
+    if (Expected.front() < TapeOptions::Called) Expected.insert(Expected.begin(), TapeOptions::Called);
+    if (Reader.Next(Step, [](int) {}) != TapeResult::End || Writer.Finish() != Expected) return 10;
     std::cout << Ticks << " ticks, " << Random.Draws << " draws, " << Data.size() << " bytes\n";
 }
