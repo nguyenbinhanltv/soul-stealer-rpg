@@ -2,14 +2,15 @@ import { onRoad } from './animals';
 import { arena, bouts, palm, settles } from './bouts';
 import { PARRY, PLAYER } from '../game/config';
 import { lunge, moves, rush, stride } from './callings';
-import { combos, frameData, secondsOf } from './moves';
+import { combos, frameData, isDown, outOf, secondsOf } from './moves';
 import { blowOf, HZ, key, type Frame, type Input, type Pose } from './protocol';
 import { pressed, refusal, refusedFor, restOf, skillIn } from './skills';
 import { distance, move, offset, origin, toward, type Point } from './shore';
 import { threatened } from './telegraph';
 import { onFoot, WalkReplay } from './walkReplay';
 
-type Action = { seq: number; until: number; anim: string; face: number; expires: number };
+/** `away`: it gets him out of a fall or a stagger. */
+type Action = { seq: number; until: number; anim: string; face: number; expires: number; away: boolean };
 const leads = (anim?: string) => anim === 'dash' || anim === 'rush';
 const dashOf = ({ calling = 'sword' }: Pose) => frameData[calling].dash;
 /** The region takes a stick that is pushed less than this for one that is let go. */
@@ -114,6 +115,10 @@ export class LocalMotion {
       if (pending && (pending.seq <= f.ack || pending.expires <= now)) {
         if (leads(pending.anim) && self.anim !== pending.anim) this.dashEnd = 0;
         this.action = undefined;
+      } else if (isDown(self.anim) && !(pending && pending.away)) {
+        // Whatever he had begun, he is down. Only a dash that he began to get away goes on.
+        this.action = undefined;
+        this.dashEnd = 0;
       }
       const ahead = this.rushing(f, self, now) > 0 || (!!f.duel && self.anim === 'rush' && self.warn > 0),
         leading = ahead || (now < this.dashEnd && (leads(this.action?.anim) || leads(self.anim)));
@@ -175,6 +180,7 @@ export class LocalMotion {
         anim,
         face,
         until: tick + ticks,
+        away: isDown(self.anim),
         expires: now + Math.min(220, secondsOf(ticks) * 1000),
       };
     };
@@ -188,6 +194,7 @@ export class LocalMotion {
       const why = f.duel ? undefined : refusal(skill, { rest, foe: !!near, circle: !!f.rings });
       this.refused = { seq, until: now + (refusedFor * 1000) / HZ, why: why && [skill.slot, why] };
     }
+    if (tick < outOf(self)) return;
     if (keys & key.dash && !f.dash && self.anim !== 'dash' && now >= this.dashEnd) {
       const { total } = dashOf(self);
       begin('dash', total, turns(data) ? Math.atan2(x, z) : undefined);
@@ -195,7 +202,7 @@ export class LocalMotion {
       this.pace = PLAYER.dashSpeed;
       return;
     }
-    if (now < this.dashEnd || self.anim === 'dash' || this.action) return;
+    if (now < this.dashEnd || self.anim === 'dash' || this.action || (isDown(self.anim) && tick < self.until)) return;
     const calling = self.calling ?? 'sword',
       own = moves[calling],
       r = near ? distance(self, near) : Infinity;

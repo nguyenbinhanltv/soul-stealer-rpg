@@ -1024,7 +1024,7 @@ In đậm ở cột đầu là trạng thái còn thiếu ở cả ba lớp. **M
 | Trạng thái | Điều kiện |
 |---|---|
 | Thế chiến đấu | Có địch trong 12 m, hoặc trong 3 giây sau khi đánh |
-| Đi bộ | Cần điều khiển đẩy dưới 50%, hoặc trong phố khi không có địch |
+| Đi bộ | Cần điều khiển đẩy dưới 50%, hoặc đang bị làm chậm dưới 3 m/s. Trong phố vẫn chạy (chốt khi làm 3d): tốc độ ở đó là 6,4 m/s, dáng đi bộ sẽ phải bước nhanh gấp ba. Muốn đi bộ trong phố thì phải hạ tốc độ trước, đó là luật của server và chưa có bước nào làm |
 | Chạy nhanh | Chạy liền 1,5 giây ngoài chiến đấu. **Chỉ đổi dáng, tốc độ vẫn 6,4 m/s**, nên không đụng tới server |
 | Xoay tại chỗ | Đứng yên và đổi hướng trên 60° |
 

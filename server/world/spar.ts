@@ -1,8 +1,9 @@
 import { heavy, palm, settles, terms, uniform, vigor, type Numbers } from '../../src/world/bouts';
 import { freshHero, type Family } from '../../src/world/build';
-import { rush, type Calling } from '../../src/world/callings';
+import { craftsmen, rush, type Calling } from '../../src/world/callings';
+import { getUp, goDown } from '../../src/world/downs';
 import type { Fighter } from '../../src/world/hits';
-import { combos, second, warning } from '../../src/world/moves';
+import { combos, isDown, moveOf, outOf, posture, second, steadied, warning } from '../../src/world/moves';
 import { neutral, HZ, key } from '../../src/world/protocol';
 import { court } from '../../src/world/runs';
 import { homeOf, pressed } from '../../src/world/skills';
@@ -48,6 +49,8 @@ export type Entrant = {
   session: boolean;
   /** In a room of the arena. Without them he has what everybody of his calling has. */
   numbers?: Numbers;
+  /** Whether he knows falls and staggers. */
+  falls?: boolean;
 };
 const alive = (p: Fighter) => p.hp > 0 && !p.dead;
 export class Spar {
@@ -74,6 +77,8 @@ export class Spar {
   extra = false;
   /** A blow has reached somebody, even if only their guard. */
   private met = false;
+  /** Whether blows throw somebody down here, and break his posture: only as long as everybody in it knows that. */
+  private falls: boolean;
   constructor(
     readonly id: string,
     members: Entrant[],
@@ -84,6 +89,7 @@ export class Spar {
     const z = (this.z = new Zone(banner ? 'shore' : 'lake', id, areaPreview));
     z.mobs.clear();
     this.shares = members.every((a) => a.numbers);
+    this.falls = members.every((a) => a.falls);
     z.opposed = (viewer, actor) => {
       const a = this.fighters.get(viewer), b = this.fighters.get(actor);
       return !!a && !!b && a.side !== b.side;
@@ -107,6 +113,7 @@ export class Spar {
     p.auto = a.auto;
     p.session = a.session;
     p.calling = a.calling ?? 'sword';
+    if (this.falls) p.stats = { ...p.stats, poise: (p.poise = craftsmen[p.calling].poise) };
     // Seen, but worth nothing here.
     p.weapon = a.weapon ?? p.weapon;
     p.face = side ? -Math.PI / 2 : Math.PI / 2;
@@ -175,6 +182,8 @@ export class Spar {
     const k = this.starters.findIndex((f) => f.p.id === left) % 2;
     if (this.gone[side]) this.gone[side] = undefined;
     else this.take(left);
+    // The second half is about to begin, for both sides with the same rules.
+    if (!a.falls) this.falls = false;
     this.entered.push(this.enter(a, side, k));
     return true;
   }
@@ -271,7 +280,7 @@ export class Spar {
     for (const a of this.fighters.values()) {
       const { p } = a,
         k = this.starters.indexOf(a) % 2;
-      Object.assign(p, this.spawn(a.side, k), { hp: p.max, dead: 0, warn: 0, until: 0, endDash: 0, guard: 0 });
+      Object.assign(p, this.spawn(a.side, k), { hp: p.max, poise: p.stats.poise, dead: 0, warn: 0, until: 0, endDash: 0, guard: 0 });
       a.odd = 0;
       p.anim = 'idle';
       p.face = a.side ? -Math.PI / 2 : Math.PI / 2;
@@ -364,6 +373,7 @@ export class Spar {
       if (!this.banner || t < p.dead) return;
       Object.assign(p, this.spawn(a.side, 0));
       p.hp = p.max;
+      p.poise = p.stats.poise;
       a.odd = p.dead = 0;
       p.anim = 'idle';
       a.shield = t + 10 * HZ;
@@ -374,9 +384,11 @@ export class Spar {
     p.input.keys = 0;
     if (t < this.begins || this.resting) return;
     if (keys & key.auto) p.auto = !p.auto;
+    getUp(p, t);
+    if (t >= p.recoverAt) p.poise = Math.min(p.stats.poise, p.poise + posture.mends);
     const target = this.nearest(a);
     const length = Math.hypot(x, dz);
-    if (keys & key.dash && t >= p.dash) {
+    if (keys & key.dash && t >= Math.max(p.dash, outOf(p))) {
       a.joined = true;
       p.dash = t + terms.dash.cooldown;
       p.endDash = t + terms.dash.total;
@@ -392,7 +404,7 @@ export class Spar {
     if (t < p.endDash) {
       p.x += a.dash.x * 0.32;
       p.z += a.dash.z * 0.32;
-    } else if (length > 0.1 && !(p.warn && p.anim === 'rush')) {
+    } else if (length > 0.1 && !(p.warn && p.anim === 'rush') && !isDown(p.anim)) {
       const scale = (PLAYER.speed * (p.warn ? a.own.stride : 1)) / HZ / Math.max(length, 1);
       p.x += scale * x;
       p.z += scale * dz;
@@ -407,7 +419,7 @@ export class Spar {
     }
     if (t >= p.until) p.anim = length > 0.1 ? 'run' : 'idle';
     this.aim(a);
-    if (!target || t < p.endDash || !p.session || t - p.lastInput > 15) return;
+    if (!target || t < p.endDash || isDown(p.anim) || !p.session || t - p.lastInput > 15) return;
     if (keys & key.slash && t - p.lastSlash >= 25 && this.warned(a)) {
       a.joined = true;
       p.guard = t + 12;
@@ -437,6 +449,20 @@ export class Spar {
     this.aim(a);
     z.urgent.add(target.id);
   }
+  /** A blow has cost him so much of his posture, or thrown him down, away from there. */
+  private shake(b: Contender, sum: number, thrown?: Point) {
+    const { p } = b,
+      t = this.z.t,
+      braced = p.poise > 0;
+    p.poise = Math.max(0, p.poise - sum);
+    p.recoverAt = t + posture.rests;
+    if (t < p.steady || (!thrown && (!braced || p.poise))) return;
+    // What he was about to do does not happen.
+    if (b.cast && p.warn > t) p.cast -= terms.rest / 2;
+    p.warn = p.guard = 0;
+    goDown(p, thrown ? 'fall' : 'stagger', t, steadied.match);
+    if (thrown) p.face = toward(p, thrown);
+  }
   /** Whom this blow would have hit if he had not dashed out of it. */
   private evade({ p, own }: Contender) {
     if (own.refund && p.dash > this.z.t && p.immune > this.z.t) p.dash = Math.max(this.z.t, p.dash - own.refund);
@@ -463,7 +489,7 @@ export class Spar {
     if (this.result || this.aborted) return;
     for (const a of this.fighters.values()) this.prepare(a);
     if (t < this.begins || this.result || this.aborted || this.resting) return;
-    let damage: Map<Contender, { sum: number; by: Calling }> | undefined;
+    let damage: Map<Contender, { sum: number; by: Calling; from: Point; fells: boolean }> | undefined;
     for (const a of this.fighters.values()) {
       const { p, ring } = a;
       // Whoever turns to a guard or a dash gives up the circle he was drawing.
@@ -497,10 +523,13 @@ export class Spar {
           continue;
         }
         damage ??= new Map();
-        damage.set(b, { sum: (damage.get(b)?.sum ?? 0) + this.harm(a), by: p.calling });
+        // A move has one blow here, the last of it. If one of several at once throws him down, he falls away from that one.
+        const before = damage.get(b),
+          fells = !!moveOf(p)?.fells;
+        damage.set(b, { sum: (before?.sum ?? 0) + this.harm(a), by: p.calling, from: before?.fells ? before.from : p, fells: fells || !!before?.fells });
       }
     }
-    for (const [b, { sum, by }] of damage ?? []) {
+    for (const [b, { sum, by, from, fells }] of damage ?? []) {
       const { p } = b,
         before = p.hp;
       // Rounded, or what is left of a sum of fractions would keep somebody alive.
@@ -516,7 +545,7 @@ export class Spar {
         p.warn = 0;
         p.until = p.dead = t + 6 * HZ;
         z.emit('death', p);
-      }
+      } else if (this.falls) this.shake(b, sum, fells ? from : undefined);
     }
     if (!this.banner) {
       const [a, b] = this.starters;
