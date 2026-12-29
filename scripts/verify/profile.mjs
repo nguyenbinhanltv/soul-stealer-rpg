@@ -48,7 +48,8 @@ try {
       };
     } });
   }, visual ? 'high' : 'low');
-  await page.goto(server.resolvedUrls.local[0] + (process.env.HK_COMPACT ? '?automation&meshopt' : '?automation'));
+  const asked = [process.env.HK_COMPACT && 'meshopt', process.env.HK_TRY && `try=${process.env.HK_TRY}`].filter(Boolean);
+  await page.goto(server.resolvedUrls.local[0] + ['?automation', ...asked].join('&'));
   await page.waitForFunction(() => window.__HON_KIEM__?.app.complete || window.__HON_KIEM__?.hud.get().error, null, { timeout: 180000 });
   const load = await page.evaluate(({ visual, school }) => {
     const { app, sim, hud } = window.__HON_KIEM__;

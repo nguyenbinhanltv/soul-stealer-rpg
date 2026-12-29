@@ -4,6 +4,7 @@ import { WIND } from '../../game/config';
 import type { WhirlState } from '../../game/types';
 import type { RenderContext, SceneSystem } from '../contracts';
 import { SOUL_COLOR } from '../palette';
+import { leafOf } from '../plants';
 import { instanced, leafLight, lightLeaves, ROTATE, seeds, SHADE } from '../world/weather';
 
 const { damp, lerp } = MathUtils;
@@ -118,7 +119,7 @@ interface View {
 const DUST = new Color('#e2c7a2');
 
 export function createWhirls(ctx: RenderContext): SceneSystem {
-  const { assets, env, scene } = ctx;
+  const { env, scene } = ctx;
   const views: View[] = Array.from({ length: SLOTS }, () => ({ id: 0, x: 0, z: 0, here: 0, his: 0, turned: 0, leanX: 0, leanZ: 0, gone: -1 }));
   const own = { uPlace: { value: views.map(() => new Vector4()) }, uLean: { value: views.map(() => new Vector4()) }, uAmount: { value: 1 } };
   const lit = leafLight(env);
@@ -127,7 +128,7 @@ export function createWhirls(ctx: RenderContext): SceneSystem {
 
   const count = SLOTS * EACH;
   const leaves = new InstancedMesh(
-    instanced(assets.parts('trees', 'leaf_autumn')[0].geometry, { aSeed: seeds(count, 81), aSpin: seeds(count, 83), aSlot: slotsOf(count) }),
+    instanced(leafOf(ctx, 'leaf_autumn'), { aSeed: seeds(count, 81), aSpin: seeds(count, 83), aSlot: slotsOf(count) }),
     new ShaderMaterial({ vertexShader: LEAF_VERTEX, fragmentShader: SHADE, uniforms: Object.assign(UniformsUtils.merge([UniformsLib.fog, {}]), lit, own), fog: true, vertexColors: true, side: DoubleSide }),
     count,
   );

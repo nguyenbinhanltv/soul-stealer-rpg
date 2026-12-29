@@ -769,7 +769,7 @@ export class WorldView {
     haze.color.copy(palette.fog);
     haze.density = palette.fogDensity * Math.min(1, HAZE_DISTANCE / this.camera.position.distanceTo(this.eye));
     haze.mist = season!.mist;
-    season!.uniforms.uFine.value = this.context.quality.level === 'low' ? 0 : 1;
+    season!.drawAt(this.context.quality.level);
   }
   draw(link: WorldLink, dt: number, input: Point, goal: string) {
     if (this.w !== this.host.clientWidth || this.h !== this.host.clientHeight) this.resize();
@@ -802,6 +802,7 @@ export class WorldView {
         ? 'winter'
         : seasonAt(p.x, p.z, env.biome);
     if (env.biome !== season && !env.turning) env.setBiome(season, p.x, p.z, true);
+    if (env.air) env.air.still = this.calm.matches;
     env.update(dt);
     this.weather.update();
     const delta = 1 - Math.exp(-dt * 12);
