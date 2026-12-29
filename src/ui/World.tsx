@@ -1,5 +1,5 @@
 import { Activity, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { nextAtDock } from '../world/hub';
+import { within, nextAtDock } from '../world/hub';
 import { nameOfKey } from '../engine/keys';
 import { WorldApp } from '../engine/WorldApp';
 import { flags } from '../flags';
@@ -12,7 +12,9 @@ import { apart as gapOf } from '../world/versus';
 import { HZ, type Frame, type Pose, type Signal } from '../world/protocol';
 import { distance, marks, places, toward } from '../world/shore';
 import { useFocusWhen, useKeyboardInset, useLinger, useMediaQuery } from './hooks';
+import { Dial } from './parts/Dial';
 import { Icon } from './parts/icons';
+import { LordBar } from './parts/LordBar';
 import { BLOWS, Commands, Companions, Compass, Countdown, Readout, Watch } from './WorldHub';
 import { injury, incoming, targets, type Injury } from './worldHud';
 import { Training, type Study } from './WorldTraining';
@@ -21,6 +23,7 @@ import { ActionHint, Button, KeyHint } from './parts/Button';
 import { ControlList } from './parts/ControlList';
 import { Mark } from './parts/Mark';
 import { Meter } from './parts/Meter';
+import { Notice } from './parts/Notice';
 import { glance, Still } from './parts/Still';
 import { looming, LOOT, Notes, PARTY, REFUSED, SAVED } from './notes';
 import { isSaved, Pending } from './pending';
@@ -41,7 +44,6 @@ import { gateContribution } from '../world/gate';
 import { WorldArena, Facing } from './WorldArena';
 import { clock, nameIn, Pause, standing, tally, whole } from './WorldBout';
 import { WorldGate } from './WorldGate';
-import { Brush } from './parts/Brush';
 import { forPin, Forge, gateText, localActions, MapPanel, Party, type Team } from './WorldPanels';
 import { forms as lessons } from '../world/teaching';
 import { enabled } from '../world/journey';
@@ -51,7 +53,7 @@ import { voiceOf } from '../world/voice';
 import { chapters, WorldAdventure, type Page } from './WorldAdventure';
 import { WorldJournal } from './WorldJournal';
 import { SoulScene, takenBetween, wonBetween, type Taken } from './WorldRelics';
-import type { Notice } from './hub/Frame';
+import type { Notice as Said } from './hub/Frame';
 import { SettingsPage } from './hub/SettingsPage';
 import { groupAt, groupsIn, Way, type Book, type Stop } from './hub/way';
 import { Sheet } from './WorldSheet';
@@ -76,6 +78,13 @@ const book: Book<Panel> = {
   map: ['map', 'story', 'hunt', 'stable'],
   company: ['party', 'community', 'market', 'runs', 'versus'],
   records: ['merits', 'memories', 'teaching'],
+  menu: ['help', 'settings'],
+};
+/** What is left of it in the arena. A page that is about the region, or orders something there, stays outside. */
+const inside: Book<Panel> = {
+  character: ['journal', 'stats', 'traits'],
+  arts: ['skills'],
+  company: ['arena'],
   menu: ['help', 'settings'],
 };
 /** So many pages stay mounted on the way back, with their tabs and what was typed in them. */
@@ -133,13 +142,17 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
   const [progress, load] = useState(0);
   const [lost, graphics] = useState(false);
   const [status, setStatus] = useState(''),
-    [notice, tell] = useState<Notice>(),
+    [notice, tell] = useState<Said>(),
     [blocked, block] = useState('');
   const [pinned, setPin] = useState<{ area: Area; id: string }>(),
     [team, setTeam] = useState<Team>();
   const tabOf = useRef<(page: Panel) => string | undefined>(() => undefined);
-  const [way] = useState(() => new Way(book, (page) => tabOf.current(page)));
-  const [trail, turn] = useState(way.trail);
+  // The arena has a way of its own, so whoever leaves it finds the pages of the world as they were.
+  const [trails] = useState(() => {
+    const tab = (page: Panel) => tabOf.current(page);
+    return { world: new Way(book, tab), arena: new Way(inside, tab) };
+  });
+  const [trail, turn] = useState(trails.world.trail);
   const at = trail.at(-1),
     menu = at?.page ?? '';
   const { shown: pages, leaving } = useLinger(trail.length ? trail : null, LEAVING);
@@ -266,6 +279,10 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
   /** In the arena there is no way to go, nobody to talk to and nothing to pick up. */
   const apart = !!frame?.arena,
     search = fights?.search;
+  const way = apart ? trails.arena : trails.world,
+    chapter = apart ? inside : book;
+  /** Whatever asks for a page of the region in there gets the one of the arena. */
+  const reach = (page: Panel): Panel => (apart && !Object.values(inside).flat().includes(page) ? 'arena' : page);
   const area = apart ? undefined : frame?.area;
   const goal = pinned && pinned.area === area ? pinned.id : '';
   const sending = pending.current.sending(performance.now()),
@@ -288,8 +305,8 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
   const leave = () => go(() => way.leave()),
     back = () => go(() => way.back());
   /** The same page a second time closes it. */
-  const panel = (page: Panel) => (page === way.trail.at(-1)?.page ? leave() : go(() => way.show(page)));
-  const openPage = (page: Panel, tab?: string) => go(() => way.open(page, tab));
+  const panel = (page: Panel) => (reach(page) === way.trail.at(-1)?.page ? leave() : go(() => way.show(reach(page))));
+  const openPage = (page: Panel, tab?: string) => go(() => way.open(reach(page), tab));
   const fields = hero && frame && self ? { hero, frame, self, send, busy, sending } : null;
   const run = frame?.run,
     duel = frame?.duel,
@@ -309,7 +326,7 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
     // And in the arena before anything else is done.
     if (apart && !duel && fights?.last && !fights.last.home) go(() => way.show('arena'));
   }, [fights?.last?.id, !duel]);
-  const free = !run && !apart && !duel && !practice && !!frame && !frame.combat && !frame.dead && !frame.lobby;
+  const free = !apart && !run && !duel && !practice && !!frame && !frame.combat && !frame.dead && !frame.lobby;
   // What a lord left is shown once the fight is over and nothing else is being read.
   useEffect(() => {
     if (left === undefined || !free || menu || soul || !hero || !enabled(hero, 'relics')) return;
@@ -359,7 +376,7 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
     team &&
     team.members.length > 1 &&
     (team.members[0].id !== self?.id ||
-      team.members.some((m) => m.area !== frame?.area || m.online === false || (m.boat && m.boat !== 'ready')));
+      team.members.some((m) => !within(m, area) || m.online === false || (m.boat && m.boat !== 'ready')));
   function interact(arg: string) {
     if (arg === 'near' || arg === 'arena') return panel(arg);
     if (menu === 'near' && !Object.hasOwn(chapters, arg)) leave();
@@ -403,7 +420,7 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
       return errand === 'map' ? panel('map') : send(errand);
     if (taken && !menu && offered && self?.hp) interact(taken[0]);
     else if (k === 'select' && !menu && flags.hub) go(() => way.again(apart ? 'arena' : 'journal'));
-    if (k === 'map' || k === 'forge' || k === 'party') panel(apart ? 'arena' : k);
+    if (k === 'map' || k === 'forge' || k === 'party') panel(k);
   };
   /** A shadow is named on this page, in its language. */
   const called = (a: Pose) => {
@@ -423,7 +440,7 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
         : 'camp' + trip.camp
       : (!following && frame?.walking) || (manual ? goal : target);
   const dest =
-    friend && friend.area === area && friend.online !== false
+    friend && within(friend, area) && friend.online !== false
       ? { x: friend.x, z: friend.z, label: friend.name }
       : frame && self
         ? direction(frame, pinId, self)
@@ -515,7 +532,7 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
           </Button>
         )}
         {!run && enabled(hero, 'pvp') && <Button onClick={() => openPage('versus')}>Tranh đèn</Button>}
-        {!duel && !run && enabled(hero, 'arena') && (
+        {!duel && !run && !apart && enabled(hero, 'arena') && (
           <>
             <Button onClick={() => send('arena:enter')}>{t('arena.enter')}</Button>
             <Button onClick={() => openPage('arena')}>{t(friends?.from ? 'arena.answer' : 'arena.asking')}</Button>
@@ -548,7 +565,7 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
   const pageOf = ({ page, tab }: Stop<Panel>) => {
     if (!fields || !hero || !frame || !self || !game) return null;
     if (page === 'skills' || page === 'traits' || page === 'stats')
-      return <Training {...fields} page={page} tab={tab} open={openPage} track={track} />;
+      return <Training {...fields} page={page} tab={tab} open={openPage} track={track} plain={!!duel && (!apart || !!fights?.match?.even)} />;
     if (page === 'near')
       return nearby.length ? (
         nearby.map(([id, name]) => (
@@ -594,9 +611,9 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
                 <Button onClick={() => openPage('stats')}>Chỉ số</Button>
                 <Button onClick={() => openPage('skills')}>Võ kỹ</Button>
                 <Button onClick={() => openPage('traits')}>Mạch tu luyện</Button>
-                <Button onClick={() => openPage('forge')}>{v('Kiếm phổ')}</Button>
+                {!apart && <Button onClick={() => openPage('forge')}>{v('Kiếm phổ')}</Button>}
               </div>
-              {dest && !run && !duel && !practice && (
+              {dest && !run && !duel && !practice && !apart && (
                 <div className="world-row">
                   <span>
                     {manual ? 'Đã ghim' : v(task)} · {dest.label}
@@ -607,7 +624,7 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
                   )}
                 </div>
               )}
-              {martial && (
+              {martial && !apart && (
                 <div className="world-row">
                   <Button onClick={() => openPage('plan')}>Việc kế</Button>
                   <Button onClick={() => openPage('realm')}>Võ cảnh</Button>
@@ -627,7 +644,7 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
     if (page === 'party') {
       const member = team?.members.find((m) => m.id === tab);
       const present =
-        member && member.online !== false && member.area === frame.area && actors.find((a) => a.id === tab);
+        member && member.online !== false && within(member, area) && actors.find((a) => a.id === tab);
       return (
         <>
           {!duel && !run && (
@@ -747,16 +764,9 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
   // Keep the warning attached to the stationary boss bar, out of the lower combat area.
   const byWarden = guardian?.kind === 'warden' && !trying && !gate && !run && !duel;
   const announcement = notice && !modal && (
-    <div
-      className="notes"
-      key={notice.text}
-      role={notice.refused ? 'alert' : 'status'}
-      data-stature={(hero && hasStature(hero)) || undefined}
-    >
-      <div className="note" style={{ animationDuration: notice.refused ? '6s' : '3.5s' }}>
-        <span className={'note__sub' + (notice.refused ? ' world-alert' : '')}>{notice.text}</span>
-      </div>
-    </div>
+    <Notice key={notice.text} refused={notice.refused} stature={!!hero && hasStature(hero)}>
+      {notice.text}
+    </Notice>
   );
   const ready = !!fields;
   // Input must be active on the first visible HUD frame, including after a reconnect.
@@ -767,7 +777,7 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
     <main lang="vi">
       <div className="stage world-stage" ref={host} />
       <div
-        className="ui world"
+        className="ui world field"
         data-preview={frame?.areaPreview}
         data-large={frame?.areaPreview && large}
         data-touch={touch}
@@ -852,25 +862,26 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
                 <div className="hub-lesson">{craftsmen[choice!.calling!].name} · Đỡ khi vòng đỏ khép lại</div>
               ) : (
                 <>
-                  <nav className="quick hub-map" aria-label="Định hướng">
-                    <button aria-label={apart ? t('glossary.arena') : 'Bản đồ'} onClick={() => panel(apart ? 'arena' : 'map')}>
-                      <span className="wave__title">
-                        {practice
-                          ? v(practice.scene?.title ?? lessons[practice.step])
-                          : apart
-                            ? t('glossary.arena')
+                  <Dial
+                    label="Định hướng"
+                    opens={apart ? t('glossary.arena') : 'Bản đồ'}
+                    open={() => panel('map')}
+                    place={
+                      practice
+                        ? v(practice.scene?.title ?? lessons[practice.step])
+                        : apart
+                          ? t('glossary.arena')
                           : duel
                             ? duel.war
                               ? 'Giữ đèn'
                               : 'Tỉ thí'
                             : run
                               ? expeditions[run.kind].name
-                              : (placeName ?? (frame.area === 'shore' ? 'Bến Đèn' : 'Băng Hồ'))}{' '}
-                        <Mark of="full" />
-                      </span>
-                      {!folded && !apart && <Compass {...fields} actors={actors} dest={dest} ping={ping} team={team} />}
-                    </button>
-                  </nav>
+                              : (placeName ?? (frame.area === 'shore' ? 'Bến Đèn' : 'Băng Hồ'))
+                    }
+                  >
+                    {!folded && !apart && <Compass {...fields} actors={actors} dest={dest} ping={ping} team={team} />}
+                  </Dial>
                   <div className="hud__status hub-goal">
                     {practice ? (
                       <button className="wave__detail world-track" onClick={() => send('study:stop')}>
@@ -878,7 +889,7 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
                         <span>{practice.demo ? 'Thôi xem' : v('Trả kiếm')}</span>
                       </button>
                     ) : duel ? (
-                      <button className="wave__detail world-track" onClick={() => openPage(apart ? 'arena' : 'versus')}>
+                      <button className="wave__detail world-track" onClick={() => openPage('versus')}>
                         <span>
                           {duel.count
                             ? (duel.rest || pausing ? 'Nghỉ · ' : 'Chuẩn bị · ') + duel.count
@@ -988,19 +999,17 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
                 </>
               )}
               {!trying && guardian && !gate && (
-                <section className="boss" data-short={!run && !duel && guardian.kind !== 'warden'}>
-                  {foes.map((a) => (
-                    <div key={a.id} className="hub-foe" data-id={a.id}>
-                      <h2 className="boss__name" data-phase={a.kind === 'warden' ? challenge?.phase : undefined}>
-                        {a.kind === 'warden' && challenge?.phase ? (
-                          <><Brush />{a.name} · {challenge.phase === 1 ? 'I' : 'II'}</>
-                        ) : called(a)}
-                      </h2>
-                      <Meter label={called(a)} className="meter--boss" value={a.hp / a.max} text={String(a.hp)} trail />
-                    </div>
-                  ))}
-                  <p className="boss__line">
-                    {duel
+                <LordBar
+                  short={!run && !duel && guardian.kind !== 'warden'}
+                  foes={foes.map((a) => ({
+                    id: a.id,
+                    name: called(a),
+                    phase: a.kind === 'warden' ? challenge?.phase : undefined,
+                    hp: a.hp / a.max,
+                    text: String(a.hp),
+                  }))}
+                  line={
+                    duel
                       ? duel.count
                         ? 'Bắt đầu sau ' + duel.count + ' giây'
                         : duel.war
@@ -1010,10 +1019,11 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
                         ? v(run.hint)
                         : guardian.kind !== 'warden'
                           ? null
-                          : fieldHint(challenge)}
-                  </p>
+                          : fieldHint(challenge)
+                  }
+                >
                   {byWarden && announcement}
-                </section>
+                </LordBar>
               )}
               {frame.areaPreview && frame.area === 'shore' && (!guardian || gate) && !run && !duel && !practice && !trying && (
                 <WorldGate gate={frame.gate} self={self} v={v} unit={martial ? 'tu vi' : 'XP'} breaker={current(hero).pair.includes('crush')} />
@@ -1079,13 +1089,13 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
               )}
             </div>
             {soul && !modal && <SoulScene taken={soul} close={endScene} />}
-            {touch && <RotateTip vi hidden={modal || (strong && !frame.areaPreview)} />}
+            {touch && <RotateTip mode="world" hidden={modal || (strong && !frame.areaPreview)} />}
             {!modal && touch && (
               <div className="touch" key={String(portrait)}>
                 <Stick input={game.input} />
                 <div className="touch__buttons" role="group" aria-label="Tác chiến">
                   {!trying && (
-                    <TouchButton icon={apart ? 'party' : 'map'} className="thumb--formation" onPress={() => panel(apart ? 'arena' : 'map')}>
+                    <TouchButton icon={apart ? 'party' : 'map'} className="thumb--formation" onPress={() => panel('map')}>
                       {apart ? t('glossary.arena') : 'Bản đồ'}
                     </TouchButton>
                   )}
@@ -1139,7 +1149,7 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
                   }
                   title={v({ ...titles, help: t(apart ? 'glossary.arena' : 'glossary.world'), arena: t('glossary.arena'), settings: t('common.settings'), relics: t('relics.title'), map: frame.area === 'shore' ? 'Bến Đèn' : 'Băng Hồ' }[pages.at(-1)!.page])}
                   at={pages.at(-1)}
-                  groups={flags.hub ? { all: groupsIn(book), at: groupAt(book, pages), enter: (group) => go(() => way.enter(group)) } : undefined}
+                  groups={flags.hub ? { all: groupsIn(chapter), at: groupAt(chapter, pages), enter: (group) => go(() => way.enter(group)) } : undefined}
                   className={pages.at(-1)!.page === 'market' ? 'hub-market' : undefined}
                   close={back}
                   shift={game.shiftForSheet}

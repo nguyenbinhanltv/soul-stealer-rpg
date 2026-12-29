@@ -2,7 +2,7 @@ import { bouts, vigor, type Numbers } from '../../src/world/bouts';
 import type { Family } from '../../src/world/build';
 import type { Calling } from '../../src/world/callings';
 import { toward } from '../../src/world/shore';
-import { distances, Mind, type Hand } from '../../server/world/shadow';
+import { distances, hands, Mind, type Hand } from '../../server/world/shadow';
 import { Spar } from '../../server/world/spar';
 export { distances, hands, uneven, type Hand } from '../../server/world/shadow';
 
@@ -104,6 +104,12 @@ export function table(
       return chance(sum, squares, games);
     }),
   );
+}
+/** What a calling wins of a hundred matches against another one, between new, used and good hands that are equal, each at the
+ * distance that suits him best. */
+export function share(first: Calling, second: Calling, play = duel) {
+  const levels = Object.values(hands).map((hand) => value(table(first, second, hand, 24, play)).value);
+  return { levels, share: levels.reduce((x, y) => x + y) / levels.length };
 }
 /** What the first can be sure of when both choose their distance well. Fictitious play is near enough. */
 export function value(m: number[][]) {

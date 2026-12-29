@@ -2,7 +2,7 @@ import { PerspectiveCamera, Vector2, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { cueFor } from '../src/audio/cues';
 import { TICK } from '../src/game/config';
-import { LAST_FEW, MOST, reachOf, Sight, spread, threatsOf, type Panel } from '../src/render/beyond';
+import { LAST_FEW, MOST, reachOf, Sight, spread, threatsOf, waysTo, type Panel } from '../src/render/beyond';
 import { CameraRig } from '../src/render/camera';
 import type { PlayerAnchors } from '../src/render/contracts';
 import { Field } from './field';
@@ -60,6 +60,26 @@ describe('the edge of the picture', () => {
     const near = sight.wayTo(1, 1, 3);
     for (let far = 1; far <= 6; far += 0.25) expect(sight.wayTo(far, 1, far * 3)).toBeCloseTo(near, 5);
     expect(Math.abs(near)).toBeGreaterThan(Math.PI / 2);
+  });
+});
+
+describe('the marks on the ring of the floor', () => {
+  it('show where the nearest three are whom he cannot see, one for each way', () => {
+    const field = new Field();
+    const sight = sightOf(field, 1600, 900);
+    expect(waysTo(field.state, sight)).toEqual([]);
+    field.enemy('husk', 2, 0);
+    expect(waysTo(field.state, sight)).toEqual([]);
+    const east = field.enemy('husk', 15, 0);
+    field.enemy('husk', 16, 0);
+    field.enemy('husk', -17, 0);
+    field.enemy('husk', 0, -40);
+    expect(waysTo(field.state, sight)).toEqual([4, 12]);
+    // Nobody who is dead, and not which of the foxes is real.
+    east.anim = 'death';
+    expect(waysTo(field.state, sight)).toEqual([4, 12, 0]);
+    Object.assign(east, { anim: 'attack', attack: 'maze' });
+    expect(waysTo(field.state, sight)).toEqual([4, 12, 0]);
   });
 });
 

@@ -185,7 +185,7 @@ export type ChallengeView = {
   away?: number;
   /** For the substitute of a war that is on: whether they stand ready and the seconds until the break. */
   sub?: { ready: boolean; left: number };
-  peers: (Peer & { might?: number })[];
+  peers: (Peer & { might?: number; flag?: 'own' | 'even' })[];
 };
 /** A guild mate or somebody of the own party who is here, wherever that is. `busy`: in a match, or not free to have one. */
 export type Friend = Rival & { arena?: true; party?: true; busy?: true };
@@ -237,9 +237,7 @@ export function battleReceipt(h: Hero, id: string, b: Match, now: number) {
           ? 'Tính thua'
           : 'Đối thủ rút lui'
         : b.score[side] + ' – ' + b.score[1 - side]
-      : b.arena
-        ? b.score[side] + '% – ' + b.score[1 - side] + '%'
-        : b.score.join(' – '));
+      : (b.arena ? [b.score[side], b.score[1 - side]].map((n) => String(n).replace('.', ',') + '%') : b.score).join(' – '));
   book.protection = now + 15000;
   book.last.unshift({ id: b.id, opponent, ...(others.length && { others }), at: now, summary });
   book.last.length = Math.min(12, book.last.length);

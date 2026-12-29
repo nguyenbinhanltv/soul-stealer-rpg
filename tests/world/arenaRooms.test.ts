@@ -144,10 +144,13 @@ const carried: [string, (p: Fighter, z: Zone) => void, (p: Fighter, z: Zone) => 
   ['time of the companion', (p) => (p.petTicks = 777), (p) => p.petTicks, 'same'],
   ['hunt', (p, z) => (p.trip = { end: z.t + 900 * HZ, start: z.t, route: [0] } as Fighter['trip']), (p) => p.trip, 'gone'],
   ['way it is led', (p) => (p.walk = { target: 'shrine' } as Fighter['walk']), (p) => p.walk, 'gone'],
-  ['souls', (p) => (p.souls = 5), (p) => p.souls, 'gone'],
-  ['blessing', (p, z) => (p.blessing = z.t + 90 * HZ), (p) => p.blessing, 'gone'],
+  ['souls', (p) => (p.souls = 5), (p) => p.souls, 'same'],
+  ['blessing', (p, z) => (p.blessing = z.t + 90 * HZ), (p) => p.blessing, 'runs'],
   ['ward', (p, z) => (p.artState.ward = { ...meadow, until: z.t + 9e3, post: 'camp' }), (p) => p.artState.ward, 'gone'],
   ['open window after a dodge', (p, z) => (p.artState.chase = z.t + 90 * HZ), (p) => p.artState.chase, 'gone'],
+  ['still water', (p, z) => (p.still = z.t + 90 * HZ), (p) => p.still, 'gone'],
+  ['moment no blow lands, of a jade', (p, z) => (p.turned = z.t + 90 * HZ), (p) => p.turned, 'gone'],
+  ['health a jade would win back', (p, z) => (p.owed = { to: 'm', back: 9, until: z.t + 90 * HZ }), (p) => p.owed, 'gone'],
   ['kills towards a trial', (p) => (p.artState.kills = 3), (p) => p.artState.kills, 'gone'],
 ];
 it.each(Object.keys(visits))('takes nothing back and gives nothing for a visit %s', (kind) =>
@@ -359,10 +362,11 @@ it('keeps the party together, which can see where somebody is, but moves nobody 
     await a.act('team:invite-b');
     await b.act('team:accept');
     await b.act('arena:enter');
-    const team = a.replies.findLast((r) => r.op === 'team') as { members: { id: string; arena?: true }[] };
-    expect(team.members.map((m) => [m.id, m.arena])).toEqual([
-      ['a', undefined],
-      ['b', true],
+    const team = a.replies.findLast((r) => r.op === 'team') as { members: { id: string; arena?: true; boat?: string }[] };
+    // Beside a boat is only who can get on it.
+    expect(team.members.map((m) => [m.id, m.arena, !!m.boat])).toEqual([
+      ['a', undefined, true],
+      ['b', true, false],
     ]);
     await b.act('travel');
     expect(b.notes.at(-1)).toBe('Rời Võ Đài trước');
@@ -468,6 +472,40 @@ it('ends a round nobody has decided by the share of health that is left, and cal
     ]);
     expect(a.receipts).toEqual(['Võ Đài · Hòa · 0 – 0 · +1 huy hiệu']);
   }));
+it.each([
+  ['whoever has a hair more left', [50.9, 50.2], 0, [49.8, 49.1], [49, 49]],
+  ['nobody for the same', [50.5, 50.5], null, [49, 49], [49, 49]],
+] as const)('gives the round that ran out to %s, also when the whole points are alike', (_, left, winner, score, shown) =>
+  arenaTest({}, async (w) => {
+    const [a, b] = await agreed(w);
+    await warmed(w, a, b);
+    const match = w.parts.arena!.match('a')!;
+    ['a', 'b'].forEach((id, i) => {
+      const f = match.fighters.get(id)!,
+        exact = (left[i] * f.own.health) / 100;
+      f.p.hp = Math.ceil(exact);
+      f.odd = f.p.hp - exact;
+    });
+    match.end = w.parts.arena!.clock + 2;
+    await w.step(8);
+    expect(match.score).toEqual(shown);
+    expect(a.view!.match!.rounds).toMatchObject([{ winner, score }]);
+    expect(b.frame!.duel!.wins).toEqual(winner === null ? [0, 0] : [1, 0]);
+  }),
+);
+it('shows every whole point of the health that is lost', () =>
+  arenaTest({}, async (w) => {
+    await agreed(w);
+    await w.step(5 * HZ + 2);
+    const match = w.parts.arena!.match('a')!,
+      { p } = match.fighters.get('b')!;
+    expect(p.max).toBe(200);
+    for (let points = 1; points < 100; points++) {
+      p.hp = 200 - 2 * points;
+      await w.step(1);
+      expect(match.score[0]).toBe(points);
+    }
+  }));
 it('ends every match in exactly one way when the arena or the whole server stops', () =>
   arenaTest({ hold: true }, async (w) => {
     const [a, b] = await agreed(w);
@@ -523,6 +561,68 @@ it('makes the ring of Băng Hồ a door into the same rooms and brings both back
     expect(spectators.size).toBe(0);
     expect(distance(people.get('a')!, at(-3))).toBeLessThan(0.1);
     expect(w.parts.arena!.population).toBe(0);
+  }));
+/** Two who agree at the ring, fight and end it. */
+async function fromTheRing(w: World) {
+  const at = (x: number) => ({ area: 'lake' as const, x: ringCenter.x + x, z: ringCenter.z }),
+    pair = [w.join('a', { place: at(-3) }), w.join('b', { place: at(3) })] as const;
+  await w.step(8);
+  await pair[0].act('vs:invite:slash:b');
+  await pair[1].act('vs:accept:slash:a');
+  await warmed(w, ...pair);
+  return pair;
+}
+it('brings both back to the ring also when the world was being saved as their match ended', () =>
+  arenaTest({ hold: true }, async (w) => {
+    const [a, b] = await fromTheRing(w);
+    await a.act('vs:leave');
+    // The result takes longer than two seconds, so everything stands still until it is written.
+    Object.assign(w.game.db, { pending: 1, oldest: Date.now() - 2500 });
+    w.game.tick();
+    w.waiting.shift()!();
+    await flush();
+    expect(w.parts.arena!.population).toBe(2);
+    Object.assign(w.game.db, { pending: 0 });
+    w.game.tick();
+    await w.step(HZ + 8);
+    expect(w.parts.arena!.population).toBe(0);
+    expect([...w.parts.lake!.zone.people.keys()].sort()).toEqual(['a', 'b']);
+    for (const p of [a, b]) {
+      expect(p.frame!.arena).toBeUndefined();
+      expect(p.notes.filter((n) => n.includes('Đang lưu thế giới'))).toHaveLength(1);
+    }
+  }));
+it('keeps whoever finds no place at the ring until there is one, and says so once', () =>
+  arenaTest({ limit: 2 }, async (w) => {
+    const [a] = await fromTheRing(w),
+      place = { area: 'lake' as const, ...ringCenter };
+    const others = ['x', 'y'].map((id) => w.join(id, { place }));
+    await a.act('vs:leave');
+    await w.step(5 * HZ);
+    expect(w.parts.arena!.population).toBe(2);
+    expect(a.notes.filter((n) => n.includes('Vùng đã đầy'))).toHaveLength(1);
+    for (const p of others) p.drop();
+    w.clock.mockReturnValue(Date.now() + 31000);
+    for (const p of w.game.players.values()) if (p.ws) p.last = Date.now();
+    w.game.tick();
+    await w.step(HZ + 8);
+    expect([...w.parts.lake!.zone.people.keys()].sort()).toEqual(['a', 'b']);
+  }));
+it('leaves whoever looks for another match in there where they are', () =>
+  arenaTest({ limit: 2 }, async (w) => {
+    const [a] = await fromTheRing(w);
+    const others = ['x', 'y'].map((id) => w.join(id, { place: { area: 'lake' as const, ...ringCenter } }));
+    await a.act('vs:leave');
+    w.clock.mockReturnValue(Date.now() + 15000);
+    await w.step(HZ);
+    await a.act('vs:open:slash');
+    for (const p of others) p.drop();
+    w.clock.mockReturnValue(Date.now() + 31000);
+    for (const p of w.game.players.values()) if (p.ws) p.last = Date.now();
+    w.game.tick();
+    await w.step(2 * HZ);
+    expect([...w.parts.lake!.zone.people.keys()]).toEqual(['b']);
+    expect(a.view!.search).toBeDefined();
   }));
 it('stays as it was while the arena is closed', () =>
   arenaTest({ rooms: 0 }, async (w) => {
@@ -594,10 +694,26 @@ it('puts two searches together only if both want the same', () =>
     expect([a.view!.search, b.view!.search]).toMatchObject([{ even: true }, { reach: 5 }]);
     expect(b.view!.search!.even).toBeUndefined();
     expect(w.parts.arena!.match('a')).toBeUndefined();
+    // Whoever searches is still there to be asked, and sees who else is.
+    expect([a, c].map((p) => p.view!.peers.map((x) => x.id))).toEqual([['b', 'c'], ['a', 'b']]);
     await c.act('vs:open:crush:even:touch');
     await w.step(HZ / 2);
     expect(a.view!.match).toMatchObject({ even: true, sides: [{ id: 'a' }, { id: 'c' }] });
     expect(b.view!.search).toBeDefined();
+  }));
+it('goes on searching for whoever has met nobody for a minute, until they stop it themselves', () =>
+  arenaTest({}, async (w) => {
+    const a = w.join('a', { arena: true }),
+      b = w.join('b', { arena: true });
+    await w.step(4);
+    await a.act('vs:open:slash');
+    await b.act('vs:open:slash:even');
+    await b.act('vs:leave');
+    await w.step(60 * HZ + 4);
+    expect(a.view!.search).toBeDefined();
+    expect(b.view!.search).toBeUndefined();
+    expect(b.view!.peers).toMatchObject([{ id: 'a' }]);
+    for (const p of [a, b]) expect(p.notes.join()).not.toContain('dừng tìm');
   }));
 it('lets nobody do anything of the world in there, but always lets them name trouble', () =>
   arenaTest({}, async (w) => {

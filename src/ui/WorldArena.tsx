@@ -48,6 +48,7 @@ export function Sides({ mine, theirs, even }: { mine: Rival | Corner; theirs: Ri
           .filter((source) => worth(mine, source) || worth(theirs, source))
           .map((source): [string, string, string] => [t(named[source]), signed(worth(mine, source)), signed(worth(theirs, source))]),
       ];
+  const second = [...new Set([mine, theirs].map((who) => t(`arena.${who.calling}Second`)))].join(' · ');
   const settled: [string, string, string][] = [];
   if ('numbers' in mine && 'numbers' in theirs) {
     const a = mine.numbers,
@@ -56,7 +57,7 @@ export function Sides({ mine, theirs, even }: { mine: Rival | Corner; theirs: Ri
     settled.push(
       [t('glossary.health'), count(a.health), count(b.health)],
       [t('arena.blow'), count(a.blow), count(b.blow)],
-      [t('arena.heavy'), count(a.heavy), count(b.heavy)],
+      [second, count(a.heavy), count(b.heavy)],
       [t('arena.recovery'), seconds(a.recovery), seconds(b.recovery)],
     );
   }

@@ -24,9 +24,9 @@ import type { Fielded } from './shadow';
 import type { Account, Checkpoint, Crossing, LocationState, Positions } from './store';
 
 export type Action = Extract<Request, { op: 'action' }>;
-/** Somebody comes back from the arena to where they stood, with what a crossing would have let their companion keep, and
- * with the truce that a match has earned them. */
-type Back = { ride?: Positions[number][2]; truce?: true };
+/** Somebody comes back from the arena to where they stood, with what a crossing would have let their companion keep, with
+ * the souls and the blessing they had, and with the truce that a match has earned them. */
+type Back = { ride?: Positions[number][2]; load?: Positions[number][3]; truce?: true };
 export type Seat = Account & { epoch: string; connected: boolean; back?: Back };
 /** Two who have agreed at the ring or from afar, on their way into a room of the arena. `ids` in the order of the arms, if
  * one of them can be in there already. */
@@ -92,8 +92,9 @@ export type RegionEvent =
   | { op: 'pact'; ids: [string, string]; pact: Pact }
   /** A match of the arena is over. Until it is written, neither of the two may go on. */
   | { op: 'result'; at: number; match: import('../../src/world/versus').Match; fought?: true }
-  /** The arena has nothing more to do for somebody who came through the ring. */
-  | { op: 'home'; id: string }
+  /** The arena has nothing more to do for somebody who came through the ring. `again`: they have been told already why there
+   * was no way back. */
+  | { op: 'home'; id: string; again?: true }
   | { op: 'arena'; id: string; view: import('../../src/world/versus').ArenaView }
   /** Somebody in the arena wants to fight the shadow of a real fighter. */
   | { op: 'shade'; id: string }
@@ -223,6 +224,8 @@ export class Region implements Runtime {
     const remaining = (until: number) => Math.max(0, Math.ceil(((until - now) * HZ) / 1000));
     if (p.hp <= 0) p.dead = z.t + Math.max(1, remaining(place.readyAt));
     for (const k of ['dash', 'cast', 'cool', 'combat'] as const) p[k] = z.t + remaining(place.until?.[k] ?? 0);
+    const { load } = seat.back ?? {};
+    if (load && !p.dead) Object.assign(p, { souls: load.souls, blessing: z.t + remaining(load.blessing) });
   }
   private checkpoint() {
     const z = this.zone;
@@ -330,7 +333,11 @@ export class Region implements Runtime {
       this.drills.stop(id);
       this.versus.remove(id);
       this.rooms.remove(id);
-      const position = this.lift(c);
+      const position = this.lift(c),
+        { souls, blessing } = c.p;
+      // They stand where they stood, so they have not gone home with these.
+      if (souls || blessing > z.t)
+        position[3] = { souls, blessing: blessing > z.t ? Date.now() + Math.ceil(((blessing - z.t) * 1000) / HZ) : 0 };
       this.actors.delete(id);
       return position;
     });

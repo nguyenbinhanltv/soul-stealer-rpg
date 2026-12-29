@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { Say } from '../i18n';
 import { useT } from '../i18n/useT';
 import { strength, type Family, type Hero } from '../world/build';
+import { enabled } from '../world/journey';
 import { HZ } from '../world/protocol';
 import {
   apart,
@@ -168,7 +169,9 @@ export function ArmsChoice({ hero, arms, bring }: { hero: Hero; arms: Arms; brin
     <>
       <BladeChoice hero={hero} value={arms.blade} onChange={(blade) => bring({ ...arms, blade })} />
       <StrengthChoice value={arms.even} onChange={(even) => bring({ ...arms, even })} />
-      <p>{t(arms.even ? 'arena.evenText' : 'arena.ownText')}</p>
+      <p>
+        {t(arms.even ? 'arena.evenText' : 'arena.ownText')} {enabled(hero, 'relics') && t('arena.relicsText')}
+      </p>
     </>
   );
 }

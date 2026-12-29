@@ -4,7 +4,7 @@ import { callingOf } from '../../src/world/callings';
 import { blocked, social } from '../../src/world/community';
 import type { Fighter } from '../../src/world/hits';
 import { HZ, key, neutral } from '../../src/world/protocol';
-import { distance, offset, toward, type Point } from '../../src/world/shore';
+import { beyond, distance, offset, pt, toward } from '../../src/world/shore';
 import { drawnAt, threatened } from '../../src/world/telegraph';
 import { corner, ringRadius, wearing, type Corner, type Level } from '../../src/world/versus';
 import type { Arms } from './referee';
@@ -97,13 +97,10 @@ export class Mind {
             ? { at: foe.warn - 7 + Math.round(noise), what: 'dash' }
             : undefined;
     }
-    const alarmed = foe.warn > t && t - (foe.warn - 40) >= this.sees,
-      close = threatened(foe, p, true);
-    let to = 0,
-      go = false;
-    if (alarmed && close && !p.warn) {
+    const alarmed = foe.warn > t && t - (foe.warn - 40) >= this.sees;
+    let to = 0;
+    if (alarmed && !p.warn && threatened(foe, p, true)) {
       // Whoever sees it walks out, straight away from a blow and by the shortest way out of a line or a circle.
-      go = true;
       const heavy = foe.anim !== 'slash_1';
       if (heavy && foe.calling === 'seal') {
         const c = drawnAt(foe);
@@ -113,25 +110,27 @@ export class Mind {
     } else {
       const rests = p.cast - t > 0.6 * HZ,
         want = rests ? this.keeps : Math.min(this.keeps, own.far - this.waits - 0.5);
-      go = Math.abs(d - want) > 0.4;
-      to = d > want ? toward(p, foe) : toward(foe, p);
-      if (!go && roll() < 0.02) this.turn *= -1;
-      if (!go) {
-        go = true;
+      if (Math.abs(d - want) > 0.4) to = d > want ? toward(p, foe) : toward(foe, p);
+      else {
+        if (roll() < 0.02) this.turn *= -1;
         to = toward(p, foe) + (this.turn * Math.PI) / 2;
       }
     }
+    let x = Math.sin(to),
+      z = Math.cos(to);
     // Nobody walks into the rope: along it instead.
-    const next: Point = offset(p, to, 0.8);
-    if (distance(next, r.center) > ringRadius - 1) {
+    if (beyond(pt(p.x + x * 0.8, p.z + z * 0.8), r.center, ringRadius - 1)) {
       const out = toward(r.center, p),
         turn = Math.sin(to - out) >= 0 ? 1 : -1;
       to = out + turn * 1.75;
+      x = Math.sin(to);
+      z = Math.cos(to);
     }
-    if (go) Object.assign(p.input, { x: Math.sin(to), z: Math.cos(to) });
+    p.input.x = x;
+    p.input.z = z;
     if (this.plan && t >= this.plan.at) {
       if (this.plan.what === 'guard') p.input.keys = key.slash;
-      else if (close && t >= p.dash) {
+      else if (t >= p.dash && threatened(foe, p, true)) {
         p.input.keys = key.dash;
         if (distance(offset(p, to, 4), r.center) > ringRadius - 0.5) {
           const back = toward(p, r.center);

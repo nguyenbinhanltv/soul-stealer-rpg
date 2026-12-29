@@ -5,17 +5,21 @@ import { shadowCells } from './cells';
 import { DirectionalLight, Group, Matrix4, Mesh, MeshStandardMaterial, type BufferGeometry } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { LAYER_REFLECT, type RenderContext, type SceneSystem } from '../contracts';
+import type { Grain } from '../grain';
 import { stylize } from '../stylized';
 
+const GRAIN: Record<string, Grain> = { M_Stone: 'stone', M_Wood: 'wood' };
+/** What a part of a model is made of, by the name of its material. Bronze and leaves have no grain. */
+export const grainOf = (template: { name: string }): Grain | undefined => GRAIN[template.name];
 const SURFACES: Record<string, { rim: number; detail: number }> = {
   M_Stone: { rim: 0.3, detail: 0.75 },
   M_Wood: { rim: 0.35, detail: 0.5 },
   M_Leaf: { rim: 0.4, detail: 0 },
 };
 
-export function stageSurface(template: MeshStandardMaterial, env: RenderContext['env']) {
+export function stageSurface(template: MeshStandardMaterial, env: RenderContext['env'], grain = grainOf(template)) {
   const { rim, detail } = SURFACES[template.name] ?? { rim: 0.3, detail: 0.4 };
-  return stylize(template.clone(), env, { rim, detail, snow: true, wet: true });
+  return stylize(template.clone(), env, { rim, detail, grain, snow: true, wet: true });
 }
 
 export function createDiorama(ctx: RenderContext): SceneSystem {
@@ -37,7 +41,8 @@ export function createDiorama(ctx: RenderContext): SceneSystem {
     const template = o.material as MeshStandardMaterial;
     let material = materials.get(template.name);
     if (!material) {
-      material = stageSurface(template, env);
+      // Paving, rocks and banks are one body, so that they are one draw.
+      material = stageSurface(template, env, template.name === 'M_Stone' ? 'bank' : undefined);
       materials.set(template.name, material);
     }
     let parts = batches.get(material);

@@ -29,8 +29,9 @@ type Place = Area | 'arena';
 class Client {
   /** In the arena. The place in the world is the one they will come back to, and nobody keeps it free. */
   arena = false;
-  /** How long the companion had been out when they went in. */
+  /** How long the companion had been out when they went in, and the souls and the blessing they had. */
   ride?: Positions[number][2];
+  load?: Positions[number][3];
   /** They have fought in there and not been back since. It is worth one truce, however many matches it were. */
   truce = false;
   epoch: string = randomUUID();
@@ -407,7 +408,7 @@ export class WorldGame {
     if (!c || c.where !== area) return;
     if (m.op === 'notice') c.note(m.message, m.refused);
     else if (m.op === 'arena') c.send({ op: 'arena', view: m.view });
-    else if (m.op === 'home') this.move([c], this.exit(c));
+    else if (m.op === 'home') this.move([c], this.exit(c), m.again);
     else if (m.op === 'shade')
       this.db
         .shade(c.id, c.account.hero)
@@ -602,13 +603,17 @@ export class WorldGame {
         goal: client.goal,
         craft: standing(client.account.hero),
         online: !!client.ws,
-        boat: boarding(
-          client.account.place,
-          client.area,
-          client.account.hero.quests.includes('ferry'),
-          (client.account.place.until?.combat ?? 0) > Date.now(),
-        ),
-        ...(client.arena && { arena: true }),
+        // Whoever is in the arena stands beside no boat, wherever they will come back to.
+        ...(client.arena
+          ? { arena: true }
+          : {
+              boat: boarding(
+                client.account.place,
+                client.area,
+                client.account.hero.quests.includes('ferry'),
+                (client.account.place.until?.combat ?? 0) > Date.now(),
+              ),
+            }),
       }),
       locked: () => client.moving || client.duel,
     });
@@ -748,13 +753,14 @@ export class WorldGame {
     }
     this.introduce();
   }
-  /** While somebody is between two places, neither a crash nor the end of the server overtakes it. */
-  private move(party: Client[], trip: Promise<void>) {
+  /** While somebody is between two places, neither a crash nor the end of the server overtakes it. `quiet` is a way that is
+   * tried once more without anybody asking, so a refusal is no news. */
+  private move(party: Client[], trip: Promise<void>, quiet = false) {
     this.trips.add(trip);
     trip
       .catch((e) => {
         if (!(e instanceof RuleError)) return this.fail(e);
-        for (const c of party) c.note(e.message, true);
+        if (!quiet) for (const c of party) c.note(e.message, true);
       })
       .finally(() => this.trips.delete(trip));
   }
@@ -780,10 +786,11 @@ export class WorldGame {
       for (const area of from) {
         const ids = party.filter((c) => c.area === area).map((c) => c.id);
         const seats = await this.regions[area]!.ask({ op: 'depart', ids, named: !!pact });
-        for (const [id, place, ride] of seats) {
+        for (const [id, place, ride, load] of seats) {
           const c = this.players.get(id)!;
           c.account.place = place;
           c.ride = ride;
+          c.load = load;
           // Only a way that led somewhere counts. A refusal is no more than an answer to an order like any other.
           this.entered.take(id);
           gone.push(c);
@@ -829,9 +836,9 @@ export class WorldGame {
       this.reserved[area]--;
       c.moving = false;
     }
-    const back = { ride: c.ride, ...(c.truce && { truce: true as const }) };
+    const back = { ride: c.ride, load: c.load, ...(c.truce && { truce: true as const }) };
     this.regions[area]?.send({ op: 'join', seats: [{ ...c.seat(), back }] });
-    c.ride = undefined;
+    c.ride = c.load = undefined;
     c.truce = false;
     this.parties.update();
   }

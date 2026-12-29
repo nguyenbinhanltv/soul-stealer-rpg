@@ -246,11 +246,10 @@ export class Arena implements Runtime {
     this.guests.delete(id);
     this.stirred = true;
   }
-  /** Brings somebody back to the ring. The gateway knows where they stood. */
-  private home(g: Guest) {
-    if (g.visiting) this.emit({ op: 'home', id: g.id });
-    // Should there be no room for them out there, they stay as a guest like any other.
-    g.visiting = false;
+  /** Brings somebody back to the ring. The gateway knows where they stood, and whether there is a way now. While there is
+   * none, because the world is being saved or their place is taken, they are a guest like any other and it is tried again. */
+  private home(g: Guest, again?: true) {
+    if (g.visiting) this.emit({ op: 'home', id: g.id, ...(again && { again }) });
   }
   private free(g?: Guest): g is Guest {
     return !!g && !g.room && this.fit(g);
@@ -312,6 +311,8 @@ export class Arena implements Runtime {
     requireRule(!g.held, 'Đối thủ đang vào sàn');
     // Whoever still rests from the last match can look for the next one, and is not brought into it before that is over.
     requireRule(mayFight(g.hero, Date.now(), 'arena'), 'Cần tài khoản đã liên kết, không trong lúc trao đổi');
+    // Whoever looks for another match in here is not taken out of it any more.
+    g.visiting = false;
     if (arg.startsWith('vs:shade:')) return this.challengeShadow(g, arg);
     const { what, who, even, arms } = parseOrder(arg);
     requireRule(what !== 'war' && what !== 'sub', 'Tập hợp tại Bến Đèn');
@@ -543,6 +544,7 @@ export class Arena implements Runtime {
       if (!g.room) {
         g.hall.step();
         g.hall.settlements.length = 0;
+        if (this.t % HZ === 0 && !g.owed) this.home(g, true);
       }
     for (const room of [...this.rooms]) {
       // What is decided is out of the hands of the referee.

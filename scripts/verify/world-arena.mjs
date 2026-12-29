@@ -1,10 +1,27 @@
 /** Friend against friend in the arena, from asking to the result, with a round trip of 150 ms for both. One comes straight
  * from the entry and the other out of the world, and both go home afterwards. At last they meet at the ring by the lake. */
 import assert from 'node:assert/strict';
+import { createServer } from 'vite';
 import { launch } from './world-browser.mjs';
 import { until } from './world-fixture.mjs';
 
 const RTT = 150;
+const loader = await createServer({ configFile: false, server: { middlewareMode: true, watch: null, hmr: false }, optimizeDeps: { noDiscovery: true } });
+const [{ freshHero, recipes }, { unlock, features }, { syncBench }] = await Promise.all(
+  ['build', 'journey', 'workshop'].map((name) => loader.ssrLoadModule('/src/world/' + name + '.ts')),
+).finally(() => loader.close());
+/** Somebody with strength from every source, so that the comparison is as long as it gets. */
+const grown = (name, calling, level) => {
+  const h = freshHero(name);
+  Object.assign(h, { linked: true, calling, xp: 108000, rootKnown: true, owned: Object.keys(recipes) });
+  unlock(h, [...features], 0);
+  h.journey.book.passed = 3;
+  Object.assign(h.journey.relics, { won: [0, 1, 2, 3, 4], taken: [0, 1, 2, 3, 4] });
+  for (const p of h.presets) Object.assign(p, { weapon: 'sun', charm: 'pearl' });
+  syncBench(h);
+  for (const item of h.journey.bench.items) Object.assign(item, { level, lines: [item.id === 'sun' ? 'wide' : 'light', 'plain'] });
+  return h;
+};
 const f = await launch({ features: 'all', provider: { WORLD_ARENA_LIMIT: '2' } }),
   players = [];
 /** Holds back what the page sends and what it is sent, half of the round trip each, and keeps the order. */
@@ -20,6 +37,18 @@ const far = (page) =>
       }
     };
   }, RTT / 2);
+/** The comparison ends on the screen and lies under nothing that has to be read or pressed. */
+const clear = async (p) => {
+  const lies = await p.page.evaluate(() => {
+    const boxes = (names) => [...document.querySelectorAll(names)].map((e) => [e.className, e.getBoundingClientRect()]).filter(([, r]) => r.width);
+    const [[, box]] = boxes('.hub-facing');
+    const over = boxes('.notes, .world-actions, .hub-alert, .touch__buttons > *, .touch__stick, .hub-vital').filter(
+      ([, r]) => r.left < box.right && r.right > box.left && r.top < box.bottom && r.bottom > box.top,
+    );
+    return { box: box.toJSON(), high: innerHeight, over: over.map(([name, r]) => [name, r.toJSON()]) };
+  });
+  assert.ok(lies.box.top >= 0 && lies.box.bottom <= lies.high && !lies.over.length, JSON.stringify(lies));
+};
 /** Who is counted where. The processes report it now and then. */
 const people = (shore, lake, arena, message) =>
   until(async () => {
@@ -27,11 +56,11 @@ const people = (shore, lake, arena, message) =>
     return m.regions.shore.population === shore && m.regions.lake.population === lake && m.arena.population === arena;
   }, message);
 try {
-  const enter = async (name, hero, place, how) => {
+  const enter = async (name, calling, level, place, how) => {
     const acc = await f.server.create(name, { area: 'lake', auto: false, ...place }, ['lake', 'ferry']);
     await f.db.connection.query('UPDATE world_character SET hero=hero || $2::jsonb WHERE id=$1', [
       acc.id,
-      JSON.stringify({ linked: true, ...hero }),
+      JSON.stringify(grown(name, calling, level)),
     ]);
     const p = await f.play(acc, { prepare: far, ...how });
     p.page.setDefaultTimeout(8000);
@@ -43,11 +72,11 @@ try {
     players.push(p);
     return p;
   };
-  const a = await enter('Vân', { calling: 'fist', xp: 12000 }, { x: -71, z: 43 }, { arena: true });
+  const a = await enter('Vân', 'fist', 9, { x: -71, z: 43 }, { arena: true });
   await people(0, 0, 1, 'Not straight into the arena');
   await a.sees('Người cùng bang hoặc cùng nhóm sẽ hiện ở đây khi họ trực tuyến.');
   await a.shot('arena-alone');
-  const b = await enter('Đông', { calling: 'seal', xp: 4000 }, { x: -64, z: 40 }, { touch: true, width: 844, height: 390 });
+  const b = await enter('Đông', 'seal', 5, { x: -64, z: 40 }, { touch: true, width: 844, height: 390 });
   await people(0, 1, 1, 'Not at the lake');
   await b.press('Đồng hành');
   await b.press('Vào Võ Đài');
@@ -60,7 +89,8 @@ try {
   await b.shot('arena-peers-small');
   await a.press('Mời Đông');
   await until(() => b.arena?.from, 'the question');
-  assert.ok(b.arena.from.might > 1000 && b.arena.from.parts.length);
+  assert.ok(b.arena.from.might > 1000);
+  assert.equal(b.arena.from.parts.length, 7);
   await b.sees('Vân mời giao đấu');
   await b.shot('arena-asked');
   await a.shot('arena-waits');
@@ -69,6 +99,7 @@ try {
   await a.page.locator('.hub-facing').waitFor();
   await a.shot('arena-count');
   await b.shot('arena-count-small');
+  for (const p of players) await clear(p);
   // The server fights with the numbers that both have been shown.
   const { sides } = a.arena.match;
   for (const p of players) assert.equal(p.self.max, sides.find((s) => s.id === p.me).numbers.health);

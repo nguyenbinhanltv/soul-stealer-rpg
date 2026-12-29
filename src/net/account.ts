@@ -1,7 +1,16 @@
 import type { Calling } from '../world/callings';
 
 /** Who is at this browser, for any screen that wants to know. Nothing of the open world is loaded for it. */
-export type Traveler = { name: string; rank?: string; xp: number; area: string };
+export type Traveler = {
+  name: string;
+  rank?: string;
+  xp: number;
+  area: string;
+  /** Missing for whoever set out before there was a choice. They fight with the sword. */
+  calling?: Calling;
+  /** How many doors between the realms are behind them, where the server keeps realms. */
+  passed?: number;
+};
 /** An account that is signed in: how many recovery codes are left and when they were made. With `until` it has just been
  * recovered, and until then somebody else can still have it back: with a code, or as `former` by signing in as before.
  * With neither of the two it was taken back for good. `due`: that time is over, and there are no codes for the next one.
@@ -17,8 +26,6 @@ export type Session = {
   name: string | null;
   invite: boolean;
   callings?: Calling[];
-  /** The arena is open. */
-  arena?: boolean;
   provider?: string;
   linked?: boolean;
   /** `erase`, `codes` and `recover`: the owner has just been at the provider for this. `undo`: a recovery code took the
@@ -36,6 +43,8 @@ export type Session = {
   /** When this fighter will be erased, unless its owner keeps it before then. */
   leaving?: number;
   note?: string;
+  /** The arena is open. */
+  arena?: boolean;
   /** Missing while the server keeps accounts closed, null when nobody is signed in. A guest has no account. */
   account?: Held | null;
   fighter?: Traveler;

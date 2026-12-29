@@ -84,3 +84,100 @@ it('falls back to original files if compact models cannot decode', async () => {
   expect(files.some(f => f.includes('/assets/ronin.glb'))).toBe(true);
   library.dispose();
 });
+
+/** Every model has one picture. It says how large it is, and whether it is closed. */
+function mockPictures() {
+  mockFiles();
+  const bitmap = (width: number) => ({ width, height: width, close: vi.fn() }) as unknown as ImageBitmap;
+  vi.stubGlobal('createImageBitmap', async (_: unknown, { resizeWidth }: ImageBitmapOptions) => bitmap(resizeWidth ?? 2048));
+  vi.mocked(GLTFLoader.prototype.parseAsync).mockImplementation(async () => {
+    const it = model();
+    const map = new Texture(bitmap(2048));
+    map.userData.packed = new Blob();
+    const mesh = new Mesh(undefined, new MeshBasicMaterial({ map }));
+    mesh.name = 'body';
+    it.scene.add(mesh);
+    return it;
+  });
+}
+const pictureOf = (library: LoadedAssets, name: 'ronin' | 'brush' | 'vophu') => (library.parts(name, 'body')[0].material as unknown as MeshBasicMaterial).map!;
+const widthOf = (library: LoadedAssets, name: 'ronin' | 'brush' | 'vophu') => (pictureOf(library, name).image as ImageBitmap).width;
+
+it('has the pictures of the models at half their size, also of those that come later, and gives their size back', async () => {
+  mockPictures();
+  const { signal } = new AbortController();
+  const library = await LoadedAssets.load('/', () => {}, signal);
+  const whole = pictureOf(library, 'ronin').image as ImageBitmap;
+  const gone = vi.fn();
+  pictureOf(library, 'ronin').addEventListener('dispose', gone);
+  await library.setSmall(true);
+  await library.loadLate(signal, undefined, ['vophu']);
+  expect(widthOf(library, 'ronin')).toBe(1024);
+  expect(widthOf(library, 'vophu')).toBe(1024);
+  // The marks of the brush are seen large.
+  expect(widthOf(library, 'brush')).toBe(2048);
+  // The card has to make room of another size, and the old picture may not stay in memory.
+  expect(gone).toHaveBeenCalledTimes(1);
+  expect(whole.close).toHaveBeenCalledTimes(1);
+  await library.setSmall(false);
+  expect(widthOf(library, 'ronin')).toBe(2048);
+  // Who changes his mind before it is done gets what he wanted last.
+  await Promise.all([library.setSmall(true), library.setSmall(false)]);
+  expect(widthOf(library, 'vophu')).toBe(2048);
+  library.dispose();
+});
+
+it.each([
+  [true, 2048],
+  [false, 1024],
+])('has the right size of picture for a model that arrives while the level changes (small before: %s)', async (small, width) => {
+  mockPictures();
+  const { signal } = new AbortController();
+  const library = await LoadedAssets.load('/', () => {}, signal);
+  await library.setSmall(true);
+  // The first picture of the late model waits until the player has made up his mind.
+  let reached = () => {},
+    go = () => {};
+  const halving = new Promise<void>((ok) => (reached = ok)),
+    decided = new Promise<void>((ok) => (go = ok)),
+    decode = globalThis.createImageBitmap as unknown as (...what: unknown[]) => Promise<ImageBitmap>,
+    made: ImageBitmap[] = [];
+  let held = true;
+  vi.stubGlobal('createImageBitmap', async (...what: unknown[]) => {
+    if (held) {
+      held = false;
+      reached();
+      await decided;
+    }
+    const picture = await decode(...what);
+    made.push(picture);
+    return picture;
+  });
+  const late = library.loadLate(signal, undefined, ['vophu']);
+  await halving;
+  await library.setSmall(false);
+  if (!small) await library.setSmall(true);
+  go();
+  await late;
+  expect(widthOf(library, 'vophu')).toBe(width);
+  // Whatever is not shown is closed.
+  const kept = pictureOf(library, 'vophu').image;
+  expect(vi.mocked((kept as ImageBitmap).close)).not.toHaveBeenCalled();
+  library.dispose();
+  for (const picture of made) expect(picture.close).toHaveBeenCalled();
+});
+
+it('lets go of a model and fetches it again when it is asked for', async () => {
+  mockPictures();
+  const { signal } = new AbortController();
+  const library = await LoadedAssets.load('/', () => {}, signal);
+  await library.loadLate(signal, undefined, ['vophu']);
+  const { image } = pictureOf(library, 'vophu');
+  library.drop('vophu');
+  library.drop('vophu');
+  expect(library.has('vophu')).toBe(false);
+  expect((image as ImageBitmap).close).toHaveBeenCalledTimes(1);
+  await library.loadLate(signal, undefined, ['vophu']);
+  expect(library.has('vophu')).toBe(true);
+  library.dispose();
+});

@@ -33,8 +33,8 @@ export function Sandbox({ game, open, touch }: MenuScreenProps<GameCommands>) {
   const relic = setup.blade !== 'standard' && RELICS[setup.blade];
   const rows = [
     { label: 'Season', options: seasons, value: setup.biome, change: (id: string) => set({ ...setup, biome: id as Practice['biome'] }) },
-    { label: 'Starting wave', options: waves, value: String(setup.wave), change: (id: string) => set({ ...setup, wave: Number(id), pattern: undefined }) },
-    { label: 'Warden drill · wave 5', options: [option('none','Off'), option('cleave','Cleave'), option('leap','Leap'), option('barrage','Barrage')], value: setup.pattern ?? 'none', change: (id: string) => set({ ...setup, wave: id === 'none' ? setup.wave : 5, pattern: id === 'none' ? undefined : id as Practice['pattern'] }) },
+    { label: 'Starting floor', options: waves, value: String(setup.wave), change: (id: string) => set({ ...setup, wave: Number(id), pattern: undefined }) },
+    { label: 'Warden drill · floor 5', options: [option('none','Off'), option('cleave','Cleave'), option('leap','Leap'), option('barrage','Barrage')], value: setup.pattern ?? 'none', change: (id: string) => set({ ...setup, wave: id === 'none' ? setup.wave : 5, pattern: id === 'none' ? undefined : id as Practice['pattern'] }) },
     { label: 'Extra tier V blade', options: blades, value: setup.blade, change: (id: string) => set({ ...setup, blade: id as Practice['blade'] }) },
     { label: 'Dash direction', options: [option('live', 'When moving'), option('hold', 'When pressed')], value: setup.holdDash ? 'hold' : 'live', change: (id: string) => set({ ...setup, holdDash: id === 'hold' }) },
     { label: 'Benchmark', options: [option('normal', 'Frame time'), option('gpu', 'GPU timing')], value: setup.diagnostics ? 'gpu' : 'normal', change: (id: string) => set({ ...setup, diagnostics: id === 'gpu' }) },
@@ -49,7 +49,7 @@ export function Sandbox({ game, open, touch }: MenuScreenProps<GameCommands>) {
         <h2 id="practice-title" className="menu__title display">Sandbox</h2>
         <div className="settings__list" tabIndex={0}>
           <section className="settings__part">
-            <p className="settings__label">Practice without changing your records or rank. Every fifth wave brings a boss.</p>
+            <p className="settings__label">Practice without changing your records or rank. Every fifth floor brings a boss.</p>
             {school && <button type="button" className="school-link" onClick={() => {
               const title = document.getElementById('school-title');
               const control = title?.parentElement?.querySelector('summary') ?? title;
@@ -108,7 +108,7 @@ export function Sandbox({ game, open, touch }: MenuScreenProps<GameCommands>) {
           <section className="settings__part">
             <h3 className="menu__label">Device benchmark</h3>
             <p>Fixed movement and attacks for 1,800 ticks. Compare with the last run at this viewport and quality. Export from pause.</p>
-            <div className="settings__line">{[3,5,20].map(wave=><Button key={wave} onClick={()=>game.practice({wave,blade:'standard',biome:'spring',safe:true,diagnostics:true,benchmark:true})}>Wave {wave}</Button>)}</div>
+            <div className="settings__line">{[3,5,20].map(wave=><Button key={wave} onClick={()=>game.practice({wave,blade:'standard',biome:'spring',safe:true,diagnostics:true,benchmark:true})}>Floor {wave}</Button>)}</div>
           </section>
           <p className="settings__hint">Pause to export JSON. GPU timing may slow the game and needs browser support.</p>
         </div>
@@ -131,7 +131,7 @@ export function PracticeResult({ game }: { game: GameCommands }) {
   if (practice.school) return (
     <p className="practice-result">
       {result ? <>
-        {paused ? 'On exit' : 'Earned'} · +{result.gained} XP · Wave {result.wave} · {result.kills} kills
+        {paused ? 'On exit' : 'Earned'} · +{result.gained} XP · Floor {result.wave} · {result.kills} kills
         <br />{result.finishers} finishers · {result.cancels} cancels · {result.perfects} perfect defenses
         <br />{result.flanks} flank hits · {result.breaks} poise breaks
       </> : 'Progress could not be saved. Check local storage.'}

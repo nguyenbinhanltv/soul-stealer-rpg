@@ -25,7 +25,7 @@ export class Lake {
   private terrace(p: { x: number; z: number }) {
     const { land } = this,
       { surfaces, rand } = land;
-    land.still(surfaces.prop('diorama', 'ground'), p, 0, 0.88);
+    land.dais(p, 0.88);
     for (const side of [-1, 1]) {
       land.lamp(pt(p.x + side * 3.5, p.z - 4.5));
       land.lamp(pt(p.x + side * 4.6, p.z + 3.4));

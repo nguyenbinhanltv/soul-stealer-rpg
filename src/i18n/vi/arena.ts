@@ -15,13 +15,15 @@ export default areaLike<typeof english>()({
   asks: '{name} mời giao đấu',
   asksEven: '{name} mời giao đấu cân bằng',
   waits: 'Chờ {name} trả lời',
+  flying: 'Đang bật cờ {kind}',
   resting: 'Đấu tiếp được sau {seconds} giây',
   barred: 'Hiện chưa thể giao đấu.',
 
   strength: 'Sức đấu',
   own: 'Sức thật',
   even: 'Cân bằng',
-  ownText: 'Máu, lực và tốc lấy từ nhân vật của bạn. Thú, phúc và đồ dùng một lần không tính.',
+  ownText: 'HP, lực và tốc lấy từ nhân vật của bạn. Thú, phước và đồ dùng một lần không tính.',
+  relicsText: 'Áo và ngọc cũng không có tác dụng trong trận.',
   evenText: 'Cả hai dùng chỉ số chuẩn của lớp.',
   ring: `Trận diễn ra trong ${names.arena}. Đấu xong bạn trở lại đây.`,
 
@@ -82,7 +84,9 @@ export default areaLike<typeof english>()({
   skills: 'Kỹ năng',
   line: 'Nét khắc',
   blow: 'Đòn thường',
-  heavy: 'Chiêu lớn',
+  swordSecond: names.blade,
+  fistSecond: 'Song Kình',
+  sealSecond: 'Bày Trận',
   recovery: 'Thu đòn',
   seconds: '{n} giây',
 
