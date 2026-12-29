@@ -2,7 +2,8 @@
  * each lord stands, for all three callings and five ways to fight. Offline. The same dice for every set that is compared.
  *
  * node scripts/verify/world-relics.mjs [--seeds=4] [--hunts=2] [--pairs=1|0] [--log=relics]
- * With twelve seeds or more every single lord is held to the limit as well, which takes about five minutes. */
+ * With twelve seeds or more every single lord is held to the limit as well, which takes about five minutes.
+ * --lords=3 --sets=shade,twin,shade+twin --seeds=64 looks closer at one fight, with every way for every set. */
 import { strict as assert } from 'node:assert';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
@@ -14,11 +15,16 @@ const { values } = parseArgs({
     seeds: { type: 'string', default: '4' },
     hunts: { type: 'string', default: '2' },
     pairs: { type: 'string', default: '1' },
+    lords: { type: 'string', default: '0,1,2,3,4' },
+    sets: { type: 'string', default: '' },
     log: { type: 'string', default: 'relics' },
   },
 });
 const seeds = Number(values.seeds),
-  hunts = Number(values.hunts);
+  hunts = Number(values.hunts),
+  stages = values.lords.split(',').map(Number),
+  asked = values.sets.split(',').filter(Boolean);
+assert(stages.every((n) => n >= 0 && n < 5 && Number.isInteger(n)));
 assert([seeds, hunts].every((n) => Number.isInteger(n) && n > 0 && n <= 100) && /^[a-zA-Z0-9_-]+$/.test(values.log));
 /** Percent that a treasure, or any pair, may make somebody faster. */
 const limit = 5;
@@ -205,22 +211,26 @@ async function measure(calling) {
 
   const singles = [...Object.keys(robes).map((robe) => ({ robe })), ...Object.keys(jades).map((jade) => ({ jade }))],
     pairs = values.pairs === '1' ? Object.keys(robes).flatMap((robe) => Object.keys(jades).map((jade) => ({ robe, jade }))) : [];
+  const all = [...singles, ...pairs],
+    named = (set) => [set.robe, set.jade].filter(Boolean).join('+');
+  assert(asked.every((s) => all.some((set) => named(set) === s)), 'Unknown set');
   const rows = [],
     tries = Array.from({ length: seeds }, (_, i) => i);
   for (const way of Object.keys(ways)) {
     let base;
     // Only the two quickest ways can break the limit with two pieces at once.
-    for (const set of [{}, ...singles, ...(way === 'guard' || way === 'press' ? pairs : [])]) {
-      const fights = [0, 1, 2, 3, 4].map((stage) => tries.map((i) => lord(set, way, stage, i + 1)));
+    const usual = way === 'guard' || way === 'press' ? all : singles;
+    for (const set of [{}, ...(asked.length ? all.filter((s) => asked.includes(named(s))) : usual)]) {
+      const fights = stages.map((stage) => tries.map((i) => lord(set, way, stage, i + 1)));
       const roads = Array.from({ length: hunts }, (_, i) => forest(set, way, i + 1));
       const row = {
         calling,
         way,
-        set: [set.robe, set.jade].filter(Boolean).join('+') || 'none',
+        set: named(set) || 'none',
         lords: fights.map((list) => mean(list.map((f) => f.seconds))),
         stuck: fights.flat().filter((f) => !f.won).length,
         // How often he wins alone when nobody heals him.
-        won: pairs.includes(set) ? [] : [0, 1, 2, 3, 4].map((stage) => tries.filter((i) => lord(set, way, stage, i + 1, true).won).length),
+        won: pairs.includes(set) ? [] : stages.map((stage) => tries.filter((i) => lord(set, way, stage, i + 1, true).won).length),
         hunt: mean(roads.map((r) => r.perMinute)),
         falls: mean(roads.map((r) => r.falls)),
         blood: [mean(fights.flat().map((f) => f.blood)), mean(roads.map((r) => r.blood))],
@@ -271,7 +281,7 @@ else {
     const mine = rows.filter((r) => r.calling === calling && r.set === set);
     return {
       lords: Math.min(...mine.map(total)),
-      each: [0, 1, 2, 3, 4].map((i) => Math.min(...mine.map((r) => r.lords[i]))),
+      each: stages.map((_, i) => Math.min(...mine.map((r) => r.lords[i]))),
       hunt: Math.max(...mine.map((r) => r.hunt)),
     };
   };
@@ -289,7 +299,7 @@ else {
   verdict.sort((a, b) => Math.max(b.lords, b.hunt) - Math.max(a.lords, a.hunt));
   console.log('Percent faster than the quickest way without anything, the fastest sets first');
   console.table(verdict.slice(0, 16).map((v) => ({ ...v, each: v.each.join(' ') })));
-  const single = verdict.flatMap((v) => v.each.map((much, lord) => ({ much, says: [v.calling, v.set, 'lord', lord, much + '%'].join(' ') })));
+  const single = verdict.flatMap((v) => v.each.map((much, i) => ({ much, says: [v.calling, v.set, 'lord', stages[i], much + '%'].join(' ') })));
   single.sort((a, b) => b.much - a.much);
   console.log('Fastest against a single lord:\n ' + single.slice(0, 8).map((s) => s.says).join('\n '));
   assert(rows.every((r) => !r.stuck), 'Some lord was never beaten');
