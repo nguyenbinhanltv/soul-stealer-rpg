@@ -115,7 +115,7 @@ Số nằm ở [`crafts/fist.ts`](../../src/world/crafts/fist.ts), luật ở [`
 | Q | **Song Kình** như cũ, máy quay đẩy ở đòn hai | Hồi như cũ | Như cũ | Lao hết 5 m theo hướng đang lái, không lái thì theo hướng nhìn |
 | E | **Hộ Thể:** chặn mọi đòn từ nửa vòng trước mặt, đi 60% tốc độ | Hồi 10 giây | Lướt, ngã hoặc choáng nặng thì mất thế và mất nấc | Vẫn dựng |
 | E | **Phát Kình,** thay Hộ Thể khi đang dựng thế. Đủ ba nấc thì tự ra | Đang Hộ Thể | Trước khung 8 | Vẫn ra |
-| R | **Địa Chấn:** dập đất, nổ lần hai 90 khung sau ở đúng chỗ cũ, cả hai lần làm ngã | Vòng quanh nút đầy nhờ đòn trúng | Trước khung 24, mất nửa vòng. Sau đó lần nổ hai vẫn tới, trừ khi người dùng chết | Vẫn dập |
+| R | **Địa Chấn:** dập đất, nổ lần hai 90 khung sau ở đúng chỗ cũ, cả hai lần làm ngã địch nhỏ | Vòng quanh nút đầy nhờ đòn trúng | Trước khung 24, mất nửa vòng. Sau đó lần nổ hai vẫn tới, trừ khi người dùng chết | Vẫn dập |
 | F | **Liên Hoàn:** hai quyền thấp, rồi đòn kết theo chiêu vừa trúng, mang hệ của chiêu đó | Một chiêu vừa trúng trong 4 giây | Mất các nhịp sau, cửa sổ không mở lại | Vẫn ra theo hướng nhìn |
 
 | Vừa trúng bằng | Đòn kết | Chạm ai |
