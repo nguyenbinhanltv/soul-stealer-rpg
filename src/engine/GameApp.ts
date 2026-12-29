@@ -53,7 +53,7 @@ import { Stage } from '../render/stage';
 import { Stillness } from '../render/stillness';
 import { createVfxSystems } from '../render/vfx';
 import { createWorldSystems } from '../render/world';
-import { secondsLeft } from '../ui/format';
+import { pointed, secondsLeft } from '../ui/format';
 import { Way, type Group as PageGroup } from '../ui/hub/way';
 import { Hints, notices, type Notice } from '../ui/notices';
 import { readPanels } from '../ui/panels';
@@ -64,6 +64,7 @@ import { enter, judge, readDuels, writeDuels } from './duels';
 import { ALWAYS, Feeling, LAST_OF_WAVE, type Feel } from './feel';
 import { InputController } from './input';
 import { readLayout } from './keys';
+import { SeasonChoice } from './seasonChoice';
 import { readChosen, settingsOf, SHARE, writeChosen, type Chosen, type Settings } from './settings';
 import { Ledger, Recent, windupsOf } from './ledger';
 import { readRecord, surpasses, writeRecord, type RunRecord } from './record';
@@ -102,6 +103,7 @@ const keep = <T extends object>(old: T | null, next: T): T => (old && (Object.ke
 export class GameApp implements GameCommands {
   private readonly core = createSim();
   readonly sim = recorded(this.core);
+  private readonly season = new SeasonChoice(this.sim);
   private offline = false;
   private defeat: { bytes: Uint8Array; seed: number; tick: number } | null = null;
   private restoring: { next: () => boolean; ticks: number } | null = null;
@@ -563,6 +565,7 @@ export class GameApp implements GameCommands {
     const loss = this.defeat;
     if (!loss || ![3,5,10].includes(seconds) || this.lost || this.restoring ||
         !['dead','paused'].includes(this.hud.get().screen)) return;
+    this.season.forget();
     this.sim.toTitle();
     this.training = new PracticeStats();
     this.toBeat = null;
@@ -846,6 +849,7 @@ export class GameApp implements GameCommands {
   /** Before the next run or duel. The tape begins with how he strikes, so that has to be settled first. */
   private clearUp(): void {
     this.endRun();
+    this.season.settle();
     this.offline = false;
     this.index=undefined;
     this.defeat = null;
@@ -970,6 +974,7 @@ export class GameApp implements GameCommands {
     this.input.enabled = false;
     this.verdictLeft = 0;
     this.sim.toTitle();
+    this.season.settle();
     this.meter.timing = this.hud.get().debug;
     this.training = null;
     this.ghost=undefined;
@@ -980,7 +985,9 @@ export class GameApp implements GameCommands {
   }
 
   setBiome(biome: BiomeId): void {
-    if (!this.playback && !this.restoring) this.sim.setBiome(biome);
+    if (this.playback || this.restoring) return;
+    this.season.pick(biome);
+    this.hud.set({ biome: this.season.shown });
   }
 
   openSettings(): void {
@@ -1303,6 +1310,7 @@ export class GameApp implements GameCommands {
         this.accumulator += dt * (1 - 0.7 * MathUtils.smoothstep(this.slowLeft, 0, 0.5));
       }
       while (this.accumulator >= TICK && steps < MAX_STEPS && !this.held) {
+        this.season.settle();
         const input = this.nextInput();
         if (input.dash) this.training?.respond(this.sim.state.tick);
         this.training?.observe(this.sim.state.tick,this.sim.state.player,input.dash,input.slash);
@@ -1523,7 +1531,7 @@ export class GameApp implements GameCommands {
         if (event.otherId) this.explain('crashed');
         break;
       case 'enemyWindup':
-        if (event.attack === 'claw' && ++this.claws === 5) this.explain('turned');
+        if (event.attack === 'claw' && ++this.claws >= 5) this.explain('turned');
         break;
       case 'edgeFull':
         this.explain('edge');
@@ -1550,7 +1558,7 @@ export class GameApp implements GameCommands {
         this.announce(notices.myriad());
         break;
       case 'volleyLaunch':
-        if (event.count >= 2 && ++this.volleys === 4) this.explain('point');
+        if (event.count >= 2 && ++this.volleys >= 4) this.explain('point');
         break;
       case 'mark':
         // He knows.
@@ -1558,7 +1566,7 @@ export class GameApp implements GameCommands {
         break;
       case 'dash':
         // Told once he has the hang of dashing, and only if he has not found out by himself.
-        if (++this.dashes === 3) this.explain('ride');
+        if (++this.dashes >= 3) this.explain('ride');
         break;
       case 'rideStart':
         this.hints.skip('ride');
@@ -1835,7 +1843,7 @@ export class GameApp implements GameCommands {
       this.ctx.panels = readPanels();
       this.rig.panels = this.ctx.panels;
     }
-    const { player, soul, volley, wheel, formation, wave, offer, blessings, rank, boss, blades, enemies, stats, biome, omen, intent, myriad, duel, toll, grove, guard, ordeal, laden } = this.sim.state;
+    const { player, soul, volley, wheel, formation, wave, offer, blessings, rank, boss, blades, enemies, stats, omen, intent, myriad, duel, toll, grove, guard, ordeal, laden } = this.sim.state;
     const host = boss && enemies.find(({ id }) => id === boss.enemyId);
     const drawing = boss && (host?.attack === 'art' || host?.attack === 'veil' || host?.attack === 'maze') && host.anim !== 'recover';
     const issen = isCutReady(player, enemies);
@@ -1901,7 +1909,7 @@ export class GameApp implements GameCommands {
       rankNext: rank.next,
       power: lastingPower(rank) * (this.sim.state.school ? this.sim.state.school.stats.power / 100 : 1),
       boss: boss && keep(current.boss, { kind: host && isLord(host.kind) ? host.kind : null, name: boss.name, epithet: boss.epithet, hp: boss.hp / boss.maxHp, phase: boss.phase, cracks: host?.wounds ?? 0, open: issen && host?.anim === 'stagger', art: drawing ? boss.art : null }),
-      biome,
+      biome: this.season.shown,
       omen: omen?.id ?? null,
       lit: omen?.lit ?? false,
       bolts: ordeal && ordeal.phase !== 'passes' ? ordeal.bolts - ordeal.fates.length : 0,
@@ -1915,7 +1923,7 @@ export class GameApp implements GameCommands {
       patch.radar=threatsOf(this.sim.state,1,(x,y,z)=>this.sight.isBeyond(x,y,z))
         .filter(blow=>!blow.faint).slice(0,3).map((blow,i)=>{
           const dir=Math.round(this.sight.wayTo(blow.x,blow.y,blow.z)*4/Math.PI);
-          return (i+1)+' '+['↑','↗','→','↘','↓','↙','←','↖'][(8+dir)%8]+' '+(blow.left>0?blow.left.toFixed(1)+'s':t('fight.now'));
+          return (i+1)+' '+['↑','↗','→','↘','↓','↙','←','↖'][(8+dir)%8]+' '+(blow.left>0?t('fight.within',{left:pointed(t,blow.left.toFixed(1))}):t('fight.now'));
         }).join('   ·   ');
     }else patch.radar='';
     if(this.ghost){
