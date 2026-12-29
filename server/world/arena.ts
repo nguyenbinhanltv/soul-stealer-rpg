@@ -328,11 +328,12 @@ export class Arena implements Runtime {
       this.queue.seek(id, { arms, even, party }, this.t);
       return;
     }
-    requireRule(this.free(g), 'refusals.stillRests');
-    requireRule(!who || !party.includes(who), 'refusals.duelParty');
-    const other = who ? this.guests.get(who) : undefined;
-    requireRule(this.fits(g, other, what === 'accept'), 'refusals.duelOther');
-    if (what === 'accept') {
+      requireRule(this.free(g), 'refusals.stillRests');
+      requireRule(!who || !party.includes(who), 'refusals.duelParty');
+      const other = who ? this.guests.get(who) : undefined,
+        agreed = what === 'accept' || this.asking.crossed(id, who, even, this.t);
+      requireRule(this.fits(g, other, agreed), 'refusals.duelOther');
+      if (agreed) {
       const offer = this.asking.accept(id, other.id, this.t);
       this.start([other, g], [offer, arms], offer.even);
       return;

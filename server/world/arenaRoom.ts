@@ -192,6 +192,7 @@ export class Room {
   /** What both are shown of it afterwards. */
   outcome(): Outcome | undefined {
     if (this.bout.aborted || !this.bout.result) return;
-    return { ...this.pairing, ...this.ending, rounds: this.rounds };
+    const [a, b] = this.sides;
+    return { ...this.pairing, ...this.ending, rounds: this.rounds, blades: [a.arms.blade, b.arms.blade] };
   }
 }
