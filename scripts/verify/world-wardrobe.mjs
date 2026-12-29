@@ -133,7 +133,7 @@ const parts = {
       p.press = (label) => p.page.getByRole('button', { name: label, exact: true }).first().tap();
       /** The card is there and says in words what goes. */
       p.card = async (name, gone) => {
-        const lost = p.page.locator('.world-compare .world-alert', { hasText: gone }).first();
+        const lost = p.page.locator('.world-compare :is(.world-alert, [data-loss="true"])', { hasText: gone }).first();
         await lost.waitFor();
         await lost.scrollIntoViewIfNeeded();
         await wait(700);
@@ -172,7 +172,7 @@ const parts = {
     await writer.press('Dấu ghi công');
     await writer.page.getByText('Tự luyện', { exact: true }).tap();
     await writer.press('Đổi với bộ 1');
-    await writer.card('set', 'Ngọc Giọt Sương');
+    await writer.card('set', 'Không còn: Nhặt hồn');
     await writer.context.close();
 
     const turner = await enter('Lớp', { ...places.shrine }, (h) => {

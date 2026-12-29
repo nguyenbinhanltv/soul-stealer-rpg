@@ -93,7 +93,7 @@ Bài kiểm tra trình duyệt cần Chromium cho Playwright. Lệnh `pnpm verif
 pnpm verify:world:balance --features=realm,classes,stature --from=108000 --trips=20
 pnpm verify:world:dungeons --without=stature
 pnpm verify:world:dungeons --worn=ember,bell
-node scripts/verify/world-relics.mjs --seeds=16
+node scripts/verify/world-relics.mjs --seeds=16 --hunts=12
 node scripts/verify/world-wardrobe.mjs
 pnpm verify:world:builds
 pnpm verify:world:builds --without=stature

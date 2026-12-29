@@ -1,5 +1,5 @@
 /** What each robe and jade is worth in time, with the live rules: how many enemies somebody fells in the bamboo and how long
- * each lord stands, for all three callings and six ways to fight. Offline. The same dice for every set that is compared.
+ * each lord stands, for all three callings and seven ways to fight. Offline. The same dice for every set that is compared.
  *
  * node scripts/verify/world-relics.mjs [--seeds=4] [--hunts=2] [--pairs=1|0] [--log=relics]
  * Everybody is held to the limit against himself, with the same way to fight and nothing worn, in the bamboo, over all lords
@@ -32,12 +32,14 @@ assert([seeds, hunts].every((n) => Number.isInteger(n) && n > 0 && n <= 100) && 
 const limit = 5;
 /** How somebody answers a blow: on the beat with the blade, or by dashing through it while he can. `slip` is how often he is
  * too late. `press` and `chase` dash behind every third cut, because the one after a dash is a third cut again. `press` keeps
- * the dash for that and guards. `sprint` guards and dashes along every longer stretch. */
+ * the dash for that and guards. `rash` does as `chase` and is `late` with a dash as seldom, but guards badly. `sprint` guards
+ * and dashes along every longer stretch. */
 const ways = {
   guard: { slip: 0.15 },
   dodge: { slip: 0.15, dodge: true },
   press: { slip: 0.15, chase: true },
   chase: { slip: 0.15, dodge: true, chase: true },
+  rash: { slip: 0.5, late: 0.15, dodge: true, chase: true },
   sprint: { slip: 0.15, sprint: true },
   careless: { slip: 0.5 },
 };
@@ -105,11 +107,12 @@ async function measure(calling) {
       const due = near.filter((m) => m.warn > z.t && m.warn - z.t <= 6).sort((a, b) => a.warn - b.warn)[0];
       if (due) {
         const id = due.id + '/' + due.warn;
-        if (!seen.has(id)) seen.set(id, random() < spec.slip);
-        if (seen.get(id)) return { keys: key.cast };
         // One robe gives a dash that only evades: whoever dodges takes it when the other one is not ready.
-        const free = z.t >= Math.max(p.dash, p.endDash);
-        if (spec.dodge && (free ? p.cool <= z.t : z.t >= dashFrom(p))) return { keys: key.dash, to: due };
+        const free = z.t >= Math.max(p.dash, p.endDash),
+          dash = spec.dodge && (free ? p.cool <= z.t : z.t >= dashFrom(p));
+        if (!seen.has(id)) seen.set(id, random() < ((dash && spec.late) || spec.slip));
+        if (seen.get(id)) return { keys: key.cast };
+        if (dash) return { keys: key.dash, to: due };
         if (z.t >= p.endDash) return { keys: key.slash };
         return { keys: 0 };
       }
