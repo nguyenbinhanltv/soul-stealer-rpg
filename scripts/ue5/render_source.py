@@ -264,7 +264,7 @@ LAYERS = {
     # Only the formats of its buffers and when they are made have changed on the web, and that the scenery darkens the corners first.
     'post': ('01fb428d785b804e82cff8c0d188059bc20088b7f5ab2b59cf9880a9f5a95a4a',
              ('FINAL',), '3e2b5dc16074d0b6b8bb3cad25a4cf48affa04b464f13ea1fbe006b9270946e1'),
-    'vfx/glints': ('4d80d91dc4aa204081a36454cf30cfdcb285ab7e7fbffa20f36b53fd3b61ee42',
+    'vfx/glints': ('9ff0c7b53338b501bec15766ac6b3b2e74c2b47e1d2a6cadcf35cf7aac166aad',
                    ('VERTEX', 'FRAGMENT'), '12631b536f74cd3246da65a4a2fee5a1581463ceabaaa20e64dcddef2392603a'),
     'vfx/telegraphs': ('a0190460b4bf53350cd0cebb9192ef350d62d645536689da0b34aa0c8364db99',
                        ('FRAGMENT',), '36ca7bebf3567b10ebe6ee60785a93f7cc324f6e5db06d68ef402f175ae90f82'),
