@@ -76,14 +76,25 @@ try {
     await page.setViewportSize({width,height});
     await wait(450);
     await p.shot('hub-party-'+width);
+    // The party stands on the left between the player's own health and the stick. The stick rises from its place under
+    // the thumb, so the list may not touch it, and nothing else that is pressed or read may lie under the list.
     const positions = await page.evaluate(() => {
-      const group = document.querySelector('.hub-team').getBoundingClientRect();
-      const buttons = document.querySelector('.touch__buttons').getBoundingClientRect();
-      return {bottom:group.bottom, right:group.right, top:buttons.top, width:innerWidth,
-        combat:document.querySelectorAll('.touch__buttons button').length};
+      const box = (e) => e.getBoundingClientRect();
+      const group = box(document.querySelector('.hub-team'));
+      const others = ['.vitals', '.hub-tools', '.stick__base', '.touch__buttons', '.world-actions', '.hub-goal', '.hub-map'];
+      const on = (b) => Math.min(group.right, b.right) > Math.max(group.left, b.left)
+        && Math.min(group.bottom, b.bottom) > Math.max(group.top, b.top);
+      return {
+        missing: others.slice(0, 4).filter((q) => !document.querySelector('.world ' + q)),
+        covered: others.filter((q) => [...document.querySelectorAll('.world ' + q)].some((e) => on(box(e)))),
+        inside: group.left >= 0 && group.top >= 0 && group.right <= innerWidth && group.bottom <= innerHeight,
+        rows: [...document.querySelectorAll('.hub-team button')].map((e) => Math.round(box(e).height)),
+        combat: document.querySelectorAll('.touch__buttons button').length,
+      };
     });
-    assert(positions.bottom <= positions.top && positions.right <= positions.width, JSON.stringify(positions));
-    assert.equal(positions.combat,4);
+    assert.deepEqual({...positions, rows: positions.rows.filter((height) => height < 44)},
+      {missing:[], covered:[], inside:true, rows:[], combat:4}, 'The party list at ' + width + 'x' + height);
+    assert.equal(positions.rows.length,3);
     const contrast = await page.locator('.hub-team').evaluate(crewContrast);
     console.log('Crew text on white at', width, contrast);
     assert(Math.min(...Object.values(contrast)) >= 4.5, JSON.stringify(contrast));
