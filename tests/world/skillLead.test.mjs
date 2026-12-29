@@ -81,6 +81,8 @@ it.each(lines)('shows and sounds every stage it is sure of once, and leaves the 
     const [echoes, news] = [true, false].map((echo) => region.filter((e) => (e.told === 'echo') === echo).map((e) => names[e.amount]));
     expect(echoes, skill).toEqual(sure[skill]);
     expect(news, skill).toEqual(names.filter((name) => !sure[skill].includes(name)));
+    // The region sends a number, and the link says who that is.
+    expect(region.every((e) => e.actor === 'me'), skill).toBe(true);
     // What is heard is heard once.
     expect(region.filter((e) => e.told === 'echo').every(silent)).toBe(true);
     for (const e of ahead.filter((e) => !silent(e))) expect(worldCue(e).sound).toBeTruthy();

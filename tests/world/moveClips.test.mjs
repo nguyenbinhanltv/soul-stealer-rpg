@@ -91,6 +91,16 @@ it('goes through a part from the moment the move begins, and to its hit in time 
   // The whole clip over the whole move needs no parts.
   expect(stretches(pose('sword', 'slash_1', 0, 124), 100, 24)).toEqual([]);
   expect(stretches(pose('sword', 'run', 0, 0), 100, 38)).toEqual([]);
+  // The hand goes up, stays there for as long as the wheel turns, and lets it go at its end.
+  const [begins, closes] = [100, 100 + 420];
+  expect(stretches(pose('sword', 'wheel', 0, closes + 21), begins, 27)).toMatchObject([
+    { from: 0, to: 6, until: begins + 23 },
+    { from: 6, to: 6, until: closes },
+    { from: 6, to: 27, until: closes + 21 },
+  ]);
+  // After a cut it is back up sooner, and once it lets go it only does that.
+  expect(stretches(pose('sword', 'wheel', 0, closes + 21), 200, 27)[0].until - 200).toBeLessThan(12);
+  expect(stretches(pose('sword', 'wheel', 0, 320), 305, 27)).toMatchObject([{ from: 6, to: 27, until: 320 }]);
   // A bout warns for longer than the wind-up of the clip lasts: the blow still lands in the frame that shows it.
   expect(stretches(pose('sword', 'slash_1', 140, 156), 100, 24)).toEqual([
     { from: 0, to: 8, until: 140 },
