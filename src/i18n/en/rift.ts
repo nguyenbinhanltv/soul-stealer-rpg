@@ -12,5 +12,5 @@ export default area({
   foes: { one: '{n} more foe', other: '{n} more foes' },
   over: 'The rift has closed',
   won: { one: 'You got {n} reward', other: 'You got {n} rewards' },
-  none: 'Strike a foe in the next one for a share',
+  none: 'Help to fell a few foes in the next one for a share',
 });

@@ -1,13 +1,17 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it } from 'vitest';
 import { directHunt } from '../../server/world/autoHunt';
 import { Interest } from '../../server/world/interest';
 import { Region, type RegionEvent } from '../../server/world/region';
 import { initial } from '../../server/world/store';
+import { Atlas } from '../../src/ui/WorldAtlas';
+import { RiftLine } from '../../src/ui/WorldRift';
 import { freshHero, grant } from '../../src/world/build';
 import type { Fighter } from '../../src/world/hits';
 import { features, unlock } from '../../src/world/journey';
 import { HZ } from '../../src/world/protocol';
-import { every, lasts, needed, prizes, reserves, Rift } from '../../src/world/rift';
+import { due, every, lasts, needed, prizes, reserves, Rift } from '../../src/world/rift';
 import { say, spot, textOf } from '../../src/world/say';
 import { camps, distance, nearer, offset, places, winterCamps } from '../../src/world/shore';
 import { decodeFrame, encodeFrame } from '../../src/world/wire';
@@ -51,6 +55,16 @@ function strike({ z }: Pick<Field, 'z'>, m: Mob, power: number, ...by: Fighter[]
   }
   z['resolve'](m, z.hits.get(m)!);
   z.hits.delete(m);
+}
+/** The next foe that the rift itself has raised. */
+function raised(w: Field, besides?: Mob) {
+  const { began } = w.z.rift!.now!;
+  for (let i = 0; i < 10 * HZ; i++) {
+    const m = standing(w).find((m) => m.born >= began && m !== besides);
+    if (m) return m;
+    tick(w, ...w.all);
+  }
+  throw Error('Nobody stands up');
 }
 /** Fells so many foes that the rift has raised, each by all of `by`. */
 function fell(w: Field, n: number, ...by: Fighter[]) {
@@ -173,13 +187,17 @@ it('gives to all who had a hand in the bar, on their feet or not, and to nobody 
   const now = open(w),
     need = now.need;
   expect(need).toBe(needed(0, 5));
-  fell(w, 1, a, b, fallen, gone);
-  // Somebody whose sword goes out by itself has struck one too.
-  const auto = z.join('auto', freshHero('Lan'), offset(w.center, 1, 3)),
-    m = standing(w).find((m) => m.born >= now.began)!;
+  fell(w, 2, a, b, fallen, gone);
+  // Somebody whose sword goes out by itself has struck two as well.
+  const auto = z.join('auto', freshHero('Lan'), offset(w.center, 1, 3));
   auto.trip = { run: 'x', start: 0 } as unknown as Fighter['trip'];
-  strike(w, m, 1, auto);
-  fell(w, need - 2, a);
+  for (let n = 0; n < 2; n++) {
+    const m = raised(w);
+    strike(w, m, m.max / 2, auto);
+    strike(w, m, m.max, a);
+  }
+  expect([now.hands.auto, auto.souls]).toEqual([undefined, 0]);
+  fell(w, need - 5, a);
   Object.assign(fallen, { hp: 0, dead: z.t + 8 * HZ });
   w.all.splice(2, 1);
   z.remove(gone.id);
@@ -193,6 +211,71 @@ it('gives to all who had a hand in the bar, on their feet or not, and to nobody 
   expect(won(z).map(([id]) => id)).toEqual([a.id]);
   expect(z.rift!.view(z, b)).toMatchObject({ got: 1 });
 }, 20_000);
+it('gives no share of a foe for a scratch, but for a tenth of it or a blow turned aside, as in the open field', () => {
+  const w = field(6),
+    { z } = w,
+    [a, scratch, tenth, guard, old, renewed] = w.all,
+    now = open(w);
+  const each = (m: Mob) => {
+    z.hit(m, old, m.max / 3);
+    z.hit(m, renewed, m.max / 3, undefined, true);
+    strike(w, m, 1, tenth);
+    // Sixteen seconds go by for these two, and one of them comes back for a scratch.
+    for (const p of [old, renewed]) for (const c of [m.credit[p.id], ...m.credit[p.id].recent!]) c.last -= 16 * HZ;
+    z.hit(m, renewed, 1);
+    z.hit(m, scratch, 1);
+    z.hit(m, tenth, Math.ceil(m.max / 10) - 1);
+    z.hit(m, guard, 1, undefined, true);
+    strike(w, m, m.max, a);
+    expect(m.hp).toBe(0);
+  };
+  const first = raised(w);
+  each(first);
+  const paidFor = [a, tenth, guard].map((p) => p.id);
+  expect(Object.keys(now.hands).sort()).toEqual(paidFor);
+  // Whoever has no share of it does not reap either.
+  expect(w.all.map((p) => p.souls > 0)).toEqual([true, false, true, true, false, false]);
+  expect(paid(z)).toEqual([]);
+  // One that stood there before asks the same, for its own reward and for the bar.
+  each(standing(w).find((m) => m.born < now.began)!);
+  expect(paid(z).map(([id, r]) => [id, r.kind]).sort()).toEqual(paidFor.map((id) => [id, 'mob']));
+  expect(Object.values(now.hands).map((h) => h.foes)).toEqual([2, 2, 2]);
+  expect(now.felled).toBe(2);
+});
+it('pays for a share of a tenth of the foes of a bar, of two at most', () => {
+  expect([1, 2, 3, 4].map((people) => prizes.map((_, step) => due(needed(step, people))))).toEqual([[1, 1, 2, 2, 2], [2, 2, 2, 2, 2], [2, 2, 2, 2, 2], [2, 2, 2, 2, 2]]);
+  const w = field(3),
+    [a, one, two] = w.all,
+    { need } = open(w);
+  fell(w, 1, a, one, two);
+  fell(w, 1, a, two);
+  fell(w, need - 2, a);
+  expect(won(w.z).map(([id]) => id)).toEqual([a.id, two.id]);
+  expect(w.z.rift!.view(w.z, one)).toMatchObject({ step: 1, got: 0 });
+  // Nothing of it counts for the next one.
+  fell(w, 1, a, one);
+  expect(w.z.rift!.now!.hands[one.id].foes).toBe(1);
+});
+it('ends with the foe that fills its last bar, and pays nothing for the others that the same blow has struck', () => {
+  const w = field(1, 4, 'shore', true),
+    { z } = w,
+    [p] = w.all,
+    now = open(w);
+  Object.assign(now, { step: 4, need: needed(4, 1), felled: needed(4, 1) - 1, hands: { [p.id]: { foes: 1 } } });
+  const first = raised(w),
+    others = [raised(w, first), standing(w).find((m) => m.born < now.began)!];
+  z.settlements.length = z.events.length = 0;
+  Object.assign(p, w.center);
+  z.hit(first, p, 400);
+  z.hit(others[0], p, 400);
+  z.hit(others[1], p, 1);
+  for (const [m, hits] of z.hits) z['resolve'](m, hits);
+  expect(now.over).toBe(z.t);
+  expect(paid(z)).toEqual([['p0', expect.objectContaining({ kind: 'rift', prize: 4 })]]);
+  const fallen = z.events.filter((e) => e.type === 'death').map((e) => e.amount);
+  expect(new Set(fallen).size).toBe(fallen.length);
+  expect(others.map((m) => m.hp > 0)).toEqual([false, true]);
+});
 it('makes the bar longer for a crowd and stands up no more foes than a crowd finds there anyway', () => {
   const w = field(40),
     { z } = w,
@@ -212,7 +295,7 @@ it('makes the bar longer for a crowd and stands up no more foes than a crowd fin
     z.events.length = 0;
   }
   expect(most).toBeLessThanOrEqual(12);
-  // Everybody who struck anything has a part in it, and they stand up although there is no free spot.
+  // Everybody who has a share of two of them is paid, and they stand up although there is no free spot.
   fell(w, now.need, ...w.all);
   expect(won(z).length).toBeGreaterThanOrEqual(40);
   // The camps beside it are as ever.
@@ -320,6 +403,18 @@ it('is told to everybody in the field in one line, and shown on the page of whoe
   expect(seen.a).toMatchObject({ camp: 4, left: 59, step: 0, need: needed(0, 1), got: 0 });
   expect(seen.far).toEqual({ camp: 4, left: 59 });
   expect(r.zone.snapshot().rift).toMatchObject({ camp: 4, step: 0 });
+});
+it('stands on the map in place of the sign of its camp, and the line above names that camp', () => {
+  const see = (area: 'shore' | 'lake', left: number) => {
+    const self = { ...offset((area === 'shore' ? camps : winterCamps)[2], 0, 40), id: 'a', face: 0 },
+      frame = { area, camps: [0, 1, 2], winter: area === 'lake', iceOpen: true, rift: { camp: 2, left } };
+    const map = renderToStaticMarkup(createElement(Atlas, { frame, self, goal: '', actors: [], select() {} } as never)),
+      line = renderToStaticMarkup(createElement(RiftLine, { frame, self, hero: freshHero('An') } as never));
+    return { camps: map.split('M0 -4L4 0L0 4L-4 0Z').length - 1, rift: map.includes('--divine'), line: line.replace(/<svg.*?<\/svg>|<[^>]*>/g, '') };
+  };
+  expect(see('shore', 56)).toEqual({ camps: camps.length - 1, rift: true, line: 'Khe nứt · 56 giây · Bãi trúc 3 · 40 m' });
+  expect(see('lake', 56)).toEqual({ camps: 0, rift: true, line: 'Khe nứt · 56 giây · 40 m' });
+  expect(see('shore', 0)).toEqual({ camps: camps.length, rift: false, line: '' });
 });
 it('leaves no trace while it is off', () => {
   const { r, p, events, run } = region(false);

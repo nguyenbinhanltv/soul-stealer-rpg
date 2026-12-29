@@ -290,6 +290,8 @@ Cờ `rift` mở khe nứt ngoài bãi, cho ai đang ở đó, không cửa và 
 | Quái cho bốn người | 25 | 31 | 37 | 43 | 50 | 186 |
 | Thưởng mỗi người | 4 tu vi | 2 tro | 6 tu vi | 3 tro | 8 tu vi | 18 tu vi, 5 tro |
 
+Ai có công ở một phần mười số quái của thanh thì được trả, nhiều nhất là hai con. Có công ở một con nghĩa là gây ít nhất một phần mười máu của nó hoặc đỡ được đòn của nó trong 15 giây cuối, đúng như ngoài bãi (`Zone.earned`). Một nhát sượt không được gì. Chạy thử 60 giây với máy đấu ở 1, 2, 4, 6, 8 và 12 người thì ai cũng nhận mọi thanh đã đầy. Với 40 người, mỗi thanh trả cho 96% số người khi tất cả còn mới, 89% khi đòn mạnh gấp 1,8 lần; mỗi người lỡ nhiều nhất ba trong năm thanh.
+
 Mỗi người thêm vào làm thanh dài thêm 70%, tới bốn người. Con quái chỉ có mặt vì khe nứt thì không trả gì riêng. Quái có sẵn trong bãi vẫn trả như thường. Tự săn không gọi khe nứt, không tới đó và không được gì.
 
 **Đã đo** ngày 30/12/2026 bằng `node scripts/verify/world-balance.mjs --rifts`: 20 chuyến, mỗi chuyến 20 phút với hai khe nứt, không phải 60 chuyến như bảng gốc. Số trong bảng là trung bình tu vi mỗi giờ.

@@ -330,6 +330,12 @@
 .world-atlas__goal span:first-child {
   color: var(--text);
 }
+.world-atlas__rift svg {
+  width: 1.6em;
+  height: 1.6em;
+  margin-inline-end: var(--space-2);
+  vertical-align: -0.45em;
+}
 .world-atlas__key {
   text-align: center;
   font-size: var(--type-2);

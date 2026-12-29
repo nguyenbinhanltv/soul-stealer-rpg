@@ -3,6 +3,7 @@ import { useT } from '../i18n/useT';
 import type { Hero } from '../world/build';
 import type { Frame } from '../world/protocol';
 import { placeOf, prizes, prizeSaid, type RiftView } from '../world/rift';
+import { spot } from '../world/say';
 import { distance, type Point } from '../world/shore';
 import { Meter } from './parts/Meter';
 import { Mark } from './parts/Mark';
@@ -43,23 +44,35 @@ export function RiftStrip({ rift: r, hero }: { rift: Extract<RiftView, { step: n
   );
 }
 
-/** On the map: the line round it as on the ground. How long it lasts is said below, where no name stands in the way. */
+/** The line round it as on the ground, and the crack within. */
+const Sign = () => (
+  <g fill="none" stroke="rgb(var(--divine))" strokeLinejoin="round">
+    <circle r="12" fill="rgb(var(--ink))" strokeWidth="1.8" strokeDasharray="14 3" />
+    <path d="M-2.5 -9L2 -2.5 -2 1.5 2.5 9" strokeWidth="2.4" />
+  </g>
+);
+/** On the map, in place of the camp's own sign. How long it lasts is said above, where no name stands in the way. */
 export function RiftMark({ rift, area }: Pick<Frame, 'rift' | 'area'>) {
   if (!rift?.left) return null;
   const { x, z } = placeOf(area, rift.camp);
   return (
     <g transform={`translate(${x} ${z})`} pointerEvents="none">
-      <circle r="12" fill="none" stroke="currentColor" strokeWidth="1.6" strokeDasharray="14 3" />
-      <path d="M-2 -8L1.5 -2 -1.5 1 2 8" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+      <Sign />
     </g>
   );
 }
-export function RiftLine({ frame: { rift, area }, self }: { frame: Frame; self: Point }) {
-  const t = useT('world');
+/** The camps of the ice lake have no names, so the sign itself says what to look for on the map. */
+export function RiftLine({ frame: { rift, area }, self, hero }: { frame: Frame; self: Point; hero: Hero }) {
+  const t = useT('world'),
+    words = useWords(hero);
   if (!rift?.left) return null;
   return (
-    <p>
-      {t('rift.open', { n: rift.left })} · {Math.ceil(distance(self, placeOf(area, rift.camp)))} m
+    <p className="world-atlas__rift">
+      <svg viewBox="-14 -14 28 28" aria-hidden="true">
+        <Sign />
+      </svg>
+      {t('rift.open', { n: rift.left })}
+      {area === 'shore' && ' · ' + words(spot(area, 'camp' + rift.camp))} · {Math.ceil(distance(self, placeOf(area, rift.camp)))} m
     </p>
   );
 }

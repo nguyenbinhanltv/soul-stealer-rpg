@@ -12,5 +12,5 @@ export default areaLike<typeof english>()({
   foes: { other: 'Còn {n} quái' },
   over: 'Khe nứt đã khép',
   won: { other: 'Đã nhận {n} phần thưởng' },
-  none: 'Lần sau hãy đánh quái để có phần',
+  none: 'Lần sau hãy góp sức hạ vài con để có phần',
 });

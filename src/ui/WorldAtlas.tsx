@@ -157,12 +157,14 @@ export function Atlas({ frame: f, self, actors, goal, team, ping, job = [], sele
             <g className="world-atlas__point" key={id} data-mark={id} transform={shift(c)}>
               <title>{points[id].label + ' · ' + campStatus(f, i) + (f.areaPreview && trailHint(i) ? ' · ' + trailHint(i) : '')}</title>
               <circle r="10" fill="transparent" />
-              <path
-                d="M0 -4L4 0L0 4L-4 0Z"
-                fill={f.camps.includes(i) ? 'currentColor' : 'rgb(var(--ink))'}
-                stroke="currentColor"
-                strokeOpacity=".72"
-              />
+              {!(f.rift?.left && f.rift.camp === i) && (
+                <path
+                  d="M0 -4L4 0L0 4L-4 0Z"
+                  fill={f.camps.includes(i) ? 'currentColor' : 'rgb(var(--ink))'}
+                  stroke="currentColor"
+                  strokeOpacity=".72"
+                />
+              )}
             </g>
           );
         })}

@@ -252,7 +252,7 @@ export function MapPanel({
           )}
         </div>
       )}
-      <RiftLine {...{ frame, self }} />
+      <RiftLine {...{ frame, self, hero }} />
       <Atlas {...{ frame, self, goal, actors, select, team, ping, job }} />
       <Button onClick={fold} aria-pressed={folded}>
         {folded ? 'Hiện bản đồ nhỏ' : 'Thu bản đồ nhỏ'}

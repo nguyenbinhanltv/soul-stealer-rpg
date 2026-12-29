@@ -5,7 +5,7 @@ import type { Family, Hero, Reward } from './build';
 import type { Fighter } from './hits';
 import { HZ } from './protocol';
 import { brings, joined, say, spot, type Saying } from './say';
-import { camps, distance, nearer, winterCamps, within, type Point } from './shore';
+import { camps, distance, nearer, winterCamps, type Point } from './shore';
 import type { Mob, Zone } from './zone';
 
 const sec = (n: number) => n * HZ;
@@ -33,6 +33,9 @@ const each = 0.7,
 export const needed = (step: number, people: number) => Math.round(alone[step] * (1 + each * (Math.min(most, Math.max(1, people)) - 1)));
 /** Of the eight places that a crowd opens anyway, so many stand open. Nobody alone has to take all of them on. */
 export const reserves = (people: number) => Math.min(8, 2 * people);
+/** Of how many foes of a bar somebody needs a share to be paid with the others: a tenth, and never more than two, for in a
+ * crowd many have a hand in each. */
+export const due = (need: number) => Math.min(2, Math.ceil(need / 10));
 
 /** One that is open. It is saved with the region, and nothing is while there is none. */
 export type Open = {
@@ -41,8 +44,8 @@ export type Open = {
   step: number;
   felled: number;
   need: number;
-  /** Who had a hand in the foes of this bar, with the family of their last blow. */
-  hands: Record<string, Family | ''>;
+  /** Who has earned a share of how many foes of this bar, with the family of their last blow. */
+  hands: Record<string, { foes: number; family?: Family }>;
   /** How many prizes everybody has. */
   got: Record<string, number>;
   /** When it closed. */
@@ -136,8 +139,10 @@ export class Rift {
     let some = false;
     for (const [id, c] of Object.entries(m.credit)) {
       const p = z.people.get(id);
-      if (!p || c.automatic || c.last < t - sec(15) || p.lastActive < t - sec(15) || !within(p, m, about)) continue;
-      now.hands[id] = c.family ?? now.hands[id] ?? '';
+      if (!p || c.automatic || !z.earned(m, p, c)) continue;
+      const hand = (now.hands[id] ??= { foes: 0 });
+      hand.foes++;
+      hand.family = c.family ?? hand.family;
       some = true;
       if (raised) z.reap(m, p);
     }
@@ -145,13 +150,13 @@ export class Rift {
     if (some && ++now.felled >= now.need) this.pay(z, now);
     return raised;
   }
-  /** To all who had a hand in this bar and are still in the region, also on the ground. What they have stays theirs. */
+  /** To all who did enough for this bar and are still in the region, also on the ground. What they have stays theirs. */
   private pay(z: Zone, now: Open) {
     const grants: Record<string, Reward> = {},
       // The tick names it. A number would begin again after a release that does not know rifts, and that name is paid.
       source = z.epoch + '/' + z.area + '/rift/' + now.began + '/' + now.step;
-    for (const [id, family] of Object.entries(now.hands)) {
-      if (!z.people.has(id)) continue;
+    for (const [id, { foes, family }] of Object.entries(now.hands)) {
+      if (!z.people.has(id) || foes < due(now.need)) continue;
       grants[id] = { source, kind: 'rift', prize: now.step, ...(family && { family }) };
       now.got[id] = (now.got[id] ?? 0) + 1;
     }

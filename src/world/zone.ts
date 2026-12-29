@@ -1669,6 +1669,8 @@ export class Zone {
       }
       return;
     }
+    // The end of a rift has taken it back in this very tick, after the blow.
+    if (m.hp <= 0) return;
     const t = this.t,
       g = this.gate,
       start = g.end - sec(240);
@@ -1745,9 +1747,7 @@ export class Zone {
     if (this.rift?.fell(this, m)) return;
     for (const [id, c] of Object.entries(m.credit)) {
       const p = this.people.get(id);
-      if (!p || !eligible(p, m, t) || c.last < t - sec(15)) continue;
-      recentCredit(c, t);
-      if (!c.defended && c.damage < m.max * (boss ? 0.01 : 0.1)) continue;
+      if (!p || !this.earned(m, p, c)) continue;
       const watch =
         this.area === 'shore' && !boss
           ? distance(m.home, camps[6]) < 8
@@ -1794,6 +1794,14 @@ export class Zone {
       m.respawn = t + delay;
     }
     if (Object.keys(grants).length) this.settlements.push({ grants });
+  }
+  /** Whether what somebody has done to a fallen enemy of the field in the last fifteen seconds earns a share of it: a blow
+   * turned aside, or a tenth of its health, and of the great one a hundredth. */
+  earned(m: Mob, p: Fighter, c: Contribution) {
+    const { t } = this;
+    if (!eligible(p, m, t) || c.last < t - sec(15)) return false;
+    recentCredit(c, t);
+    return c.defended || c.damage >= m.max * (m.kind === 'warden' ? 0.01 : 0.1);
   }
   /** What a fallen enemy leaves to one of those who struck it, in the open field and in a room alike. */
   reap(m: Mob, p: Fighter) {

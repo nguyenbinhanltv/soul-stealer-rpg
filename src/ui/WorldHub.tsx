@@ -223,7 +223,7 @@ export function Compass({ frame: f, self, actors, team, ping, dest }: Group & { 
         <path
           transform={`translate(${rift.x} ${rift.z})`}
           fill="none"
-          stroke="currentColor"
+          stroke="rgb(var(--divine))"
           strokeWidth="1.3"
           strokeLinejoin="round"
           d="M-.8 -3.6L1 -.8 -1 .6 .8 3.6M-3.4 -1.6A3.8 3.8 0 0 0 -3.4 1.6M3.4 -1.6A3.8 3.8 0 0 1 3.4 1.6"
