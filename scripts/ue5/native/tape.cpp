@@ -24,7 +24,7 @@ static bool Boundaries()
         {128}, {128, 0, 0}, {128, 9, 0, 0}, {129, 0, 0, 0}, {255, 0, 0, 0}, {127, 0, 0, 0}})
         if (Read(Data) != TapeResult::Invalid) return false;
     if (Read({0, 1, 0, 0, 0, 0, 1}, 1) != TapeResult::End ||
-        Read({128, 0, 1, 0, 0, 0, 1}, 1) != TapeResult::End ||
+        Read({128, 0, 1, 0, 0, 0, 0, 1}, 1) != TapeResult::End ||
         Read({0, 1, 0, 0, 2}, 1) != TapeResult::TooLong) return false;
     const auto Live = Input::Live(-1.1, 0.5, Slash | PreciseDash);
     if (Live.X != -99 || Live.Z != 49 || Live.Down(PreciseDash) || !Live.Down(Slash)) return false;

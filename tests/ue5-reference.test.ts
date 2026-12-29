@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { it, vi } from 'vitest';
 import { bundleRules } from '../scripts/rules';
-import { outcomeOf } from '../src/game/replay';
+import { outcomeOf, replay } from '../src/game/replay';
 import { Rng } from '../src/game/rng';
 import { createSim } from '../src/game/sim';
 import { openTape, recorded } from '../src/game/tape';
@@ -131,3 +131,28 @@ it('reproduces the ordinary 09d97f4 tape at 60 Hz and checks the local Node scor
     rmSync(folder, { recursive: true, force: true });
   }
 }, 60_000);
+
+/** They are written by hand and compiled only where there is a C++ compiler. The web reader takes the same steps, so a tape that says
+ * something else than its author meant shows up here as well. */
+it('answers the short tapes of the native check as that expects its own reader to', () => {
+  const source = readFileSync('scripts/ue5/native/tape.cpp', 'utf8');
+  const [, broken] = /vector<Bytes>\{([\s\S]*?)\}\)\s*if \(Read\(Data\) != TapeResult::Invalid\)/.exec(source)!;
+  const rows = [...broken.matchAll(/\{([\d, ]*)\}/g)].map(([, bytes]) => ({ bytes, budget: '3600', answer: 'Invalid' }));
+  rows.push(...[...source.matchAll(/Read\(\{([\d, ]+)\}, (\d+)\) != TapeResult::(\w+)/g)].map(([, bytes, budget, answer]) => ({ bytes, budget, answer })));
+  const answers: Record<string, string> = { 'not a tape': 'Invalid', 'the tape is too long': 'TooLong' };
+  const counts: Record<string, number> = {};
+  for (const { bytes, budget, answer } of rows) {
+    const tape = Uint8Array.from(bytes.split(',').filter(Boolean), Number);
+    // The desktop build knows only the swordsman, and turns down callings that the web may have.
+    if (tape[0] > 128) continue;
+    let said = 'End';
+    try {
+      replay(tape, seed, Number(budget));
+    } catch (error) {
+      said = answers[(error as Error).message];
+    }
+    assert.equal(said, answer, `{${bytes}}`);
+    counts[answer] = (counts[answer] ?? 0) + 1;
+  }
+  assert.deepEqual(counts, { Invalid: 12, End: 2, TooLong: 1 });
+});
