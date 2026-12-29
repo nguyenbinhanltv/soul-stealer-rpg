@@ -183,7 +183,7 @@ Ba biến đầu lấy từ Secret `hon-kiem-world` trong namespace thử. Khôn
 
 Cờ `arena` trong `WORLD_FEATURES` mở Võ Đài. Cờ đang tắt trên bản công khai. Cờ cần có `realm`, và người vào phải liên kết tài khoản. Có thêm `pvp` thì bãi tranh đèn ở Băng Hồ thành một lối vào nữa.
 
-- **Tiến trình riêng.** Võ Đài chạy trong tiến trình con thứ ba, cạnh Bến Đèn và Băng Hồ. Tắt cờ thì không có tiến trình này. Võ Đài dừng không làm hai vùng dừng, và `/readyz` không chờ nó.
+- **Tiến trình riêng.** Võ Đài chạy trong tiến trình con thứ ba, cạnh Bến Đèn và Băng Hồ. Tắt cờ thì không có tiến trình này. Võ Đài dừng không làm hai vùng dừng, và `/readyz` không chờ nó. Nếu 5 giây sau nó vẫn chưa khởi động lại được thì cả dịch vụ thoát để chạy lại từ đầu, giống như với một vùng.
 - **Chỗ.** Vào Võ Đài thì trả chỗ ở vùng. Khi ra mà vùng đã đầy, người chơi ở lại Võ Đài và được báo. Chỗ đứng cũ được ghi vào database ngay lúc vào.
 - **Vào ra.** Đang giao tranh, bị quái đuổi, đã gục, đang trao đổi, trong hàng chờ phụ bản hoặc tập với bộ mượn thì không vào được. Mỗi người vào tối đa 6 lần một phút.
 - **Sau trận.** Quái không đánh trúng trong 10 giây sau khi trở về, chỉ một lần cho mỗi trận đã đấu thật, và hết ngay khi người đó ra đòn, ra chiêu hoặc làm một việc trong vùng.
