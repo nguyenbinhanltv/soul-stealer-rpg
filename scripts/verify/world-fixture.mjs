@@ -261,29 +261,33 @@ export async function serve(db, options = {}) {
   const { api, child, stop, bundle } = await (options.image ? runImage : runLocal)(db, options, origin);
   try {
     const metrics = () => fetch(api + '/metrics', { signal: AbortSignal.timeout(6000) }).then((r) => r.json());
-    const session = async (data, cookie) => {
+    // A crowd comes from many addresses. The server believes the header only if WORLD_ADDRESS_HEADER names it.
+    const session = async (data, cookie, from) => {
       const r = await fetch(api + '/world/session', {
         method: data ? 'POST' : 'GET',
-        headers: { origin, 'Content-Type': 'application/json', ...(cookie ? { cookie } : {}) },
+        headers: { origin, 'Content-Type': 'application/json', ...(cookie ? { cookie } : {}), ...(from && { 'x-from': from }) },
         body: data ? JSON.stringify(data) : undefined,
       });
       return { status: r.status, body: await r.json(), cookie: r.headers.get('set-cookie')?.split(';')[0] };
     };
-    const create = async (name, place = {}, quests = []) => {
-      const r = await session({ name, invite: options.invite });
+    const create = async (name, place = {}, quests = [], from) => {
+      const r = await session({ name, invite: options.invite }, undefined, from);
       assert.equal(r.status, 200);
       const { rows } = await db.connection.query(
         `UPDATE world_character SET place=place || $1::jsonb,hero=hero || $2::jsonb WHERE hero->>'name'=$3 RETURNING id`,
         [place, { quests }, name],
       );
       assert.equal(rows.length, 1);
-      return { cookie: r.cookie, id: rows[0].id, name };
+      return { cookie: r.cookie, id: rows[0].id, name, from };
     };
-    const connect = async ({ cookie }, receive = () => {}) => {
+    const connect = async ({ cookie, from }, receive = () => {}, { arena = false } = {}) => {
       const {
         body: { v },
-      } = await session(null, cookie);
-      const ws = new WebSocket(api.replace(/^http/, 'ws') + '/world/live?v=' + v, { origin, headers: { cookie } });
+      } = await session(null, cookie, from);
+      const ws = new WebSocket(api.replace(/^http/, 'ws') + '/world/live?v=' + v + (arena ? '&arena=1' : ''), {
+        origin,
+        headers: { cookie, ...(from && { 'x-from': from }) },
+      });
       let seq = 0;
       const bot = { ws, epochs: 0, frames: 0, up: 0, down: 0, receipts: 0 };
       ws.on('error', (e) => {

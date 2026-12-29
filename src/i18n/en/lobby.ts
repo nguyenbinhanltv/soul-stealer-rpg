@@ -59,6 +59,14 @@ export default area({
   arenaLinkText: 'Only a character with an account may fight here. Sign in once, and {name} is yours on every device.',
   enterArena: 'Enter the Arena',
   make: 'Make a character',
+  invite: 'Invite a friend',
+  inviteOne: 'Invite',
+  evenNote: 'both use standard stats',
+  inviteText: 'Pick somebody. You wait in the Arena, and they get your challenge.',
+  askingFriends: 'Looking who is online…',
+  /** A party ends soon after somebody leaves the world, so only the guild is promised here. */
+  noMates: 'Guild mates show up here while they are in the Open World or the Arena.',
+  friendsAway: 'Cannot see who is online. Trying again.',
 
   // When there is no way in
   retryIn: { one: 'Cannot reach the server. Trying again in {n} second.', other: 'Cannot reach the server. Trying again in {n} seconds.' },

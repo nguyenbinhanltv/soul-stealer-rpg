@@ -1,3 +1,4 @@
+import type { Friend } from '../world/versus';
 import type { Calling } from '../world/callings';
 
 /** Who is at this browser, for any screen that wants to know. Nothing of the open world is loaded for it. */
@@ -80,6 +81,13 @@ export async function readSession(signal?: AbortSignal): Promise<Session> {
   const session: Session = await r.json();
   spoken = session.v;
   return session;
+}
+/** Who of his friends is there to be asked for a match, and how strong he is himself beside them. */
+export type Company = { might: number; friends: Friend[] };
+export async function readFriends(signal?: AbortSignal): Promise<Company> {
+  const r = await fetch('/world/friends', { signal: any(8000, signal) });
+  if (!r.ok) throw Error('Friends unavailable');
+  return r.json();
 }
 export async function askSession(body: object, signal?: AbortSignal): Promise<{ ok: boolean; status: number; data: Answer }> {
   const r = await fetch('/world/session', {
