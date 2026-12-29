@@ -4,6 +4,7 @@ import { heritage } from '../world/heritage';
 import { enabled } from '../world/journey';
 import { underWater } from '../world/relics';
 import { ringCenter, ringRadius } from '../world/versus';
+import { lampReach } from '../world/hunts';
 import { court } from '../world/runs';
 import { WorldCompanions } from './worldCompanions';
 import { figures, WorldActor, WorldCast, type Figure } from './worldActor';
@@ -520,7 +521,8 @@ export class WorldView {
   }
   receive(frame: Frame, self: Pose) {
     this.stamp = performance.now();
-    const sceneId = frame.area + (frame.run?.boss ?? frame.duel?.id ?? (frame.practice?.scene ? frame.practice.id : ''));
+    const { run } = frame;
+    const sceneId = frame.area + ((run?.kind === 'hunt' ? run.kind + run.number : run?.boss) ?? frame.duel?.id ?? (frame.practice?.scene ? frame.practice.id : ''));
     const fresh = this.lastArea !== sceneId;
     if (fresh) {
       this.motion.reset();
@@ -561,7 +563,7 @@ export class WorldView {
         this.map?.splash(e, e.type === 'dash' || e.type === 'rush' ? 0.9 : 0.5);
       if (e.remote) continue;
       if (e.type === 'parry' && e.amount) this.guarded = self.face;
-      const word = answerText(e, frame.areaPreview);
+      const word = answerText(e, frame.areaPreview, frame.areaPreview || run?.kind === 'hunt');
       if (((e.type === 'hit' && e.amount) || e.type === 'heal' || word) && (e.type === 'shield' || distance(e, self) < 14))
         this.flashes.push({ ...e, age: 0, word });
       if (this.cast.flash && (e.type === 'parry' || e.type === 'hit' || e.type === 'cast'))
@@ -775,8 +777,9 @@ export class WorldView {
     const local = this.motion.advance(dt, time * 1000, input, frame, self);
     const p = this.predicted;
     const env = this.cast.env;
-    const season = frame.run
-      ? frame.run.kind === 'kiln'
+    const hall = frame.run?.kind === 'hunt' ? undefined : frame.run;
+    const season = hall
+      ? hall.kind === 'kiln'
         ? 'autumn'
         : 'winter'
       : area === 'lake'
@@ -795,7 +798,7 @@ export class WorldView {
       const focus = d.war ? court : (rival ?? ringCenter);
       this.look.x += T.MathUtils.clamp((focus.x - p.x) * 0.5, -4, 4);
       this.look.z += T.MathUtils.clamp((focus.z - p.z) * 0.5, -2, 2);
-    } else if (frame.run) {
+    } else if (hall) {
       this.look.x += Math.max(-2.2, Math.min(2.2, (court.x - p.x) * 0.37));
       this.look.z += Math.max(-3.2, Math.min(1.7, (court.z - p.z) * 0.56));
     }
@@ -809,7 +812,7 @@ export class WorldView {
     for (const k of ['pitch', 'distance', 'lift', 'fov'] as const)
       shot[k] = T.MathUtils.damp(shot[k], target[k], quiet ? 2 : 4, dt);
     if (link.staged) this.present(link);
-    const zoom = link.staged ? 1 : this.w < this.h ? 1.45 : frame.duel ? 1.23 : frame.run ? 1.14 : 1;
+    const zoom = link.staged ? 1 : this.w < this.h ? 1.45 : frame.duel ? 1.23 : hall ? 1.14 : 1;
     this.camera.position.set(
       this.eye.x,
       shot.lift + Math.sin(shot.pitch) * shot.distance * zoom,
@@ -950,14 +953,15 @@ export class WorldView {
         this.text('Đèn ' + (i + 1), x, y, color, 14, l.owner === null ? 'hollow' : 'full');
       }
     }
-    if (frame.run) this.ring(court, 12, ink + '66', 1.5);
+    const hunt = frame.run?.kind === 'hunt' ? frame.run : undefined;
+    if (frame.run && !hunt) this.ring(court, 12, ink + '66', 1.5);
     const runes = frame.run?.marks ?? frame.practice?.scene?.marks;
     if (runes) {
       for (const m of runes) {
         const color = m.done ? jade : '#f1cc88',
           [x, y] = this.project(m, 0.25);
-        this.ring(m, 1.9, color, m.done ? 1 : 2, !m.done);
-        if (this.placeLabel(x, y + 18, 90, 22)) this.text(m.label, x, y + 18, color, 14, m.done ? 'full' : 'hollow');
+        this.ring(m, hunt && !m.label ? lampReach : 1.9, color, m.done ? 1 : 2, !m.done);
+        if (m.label && this.placeLabel(x, y + 18, 90, 22)) this.text(m.label, x, y + 18, color, 14, m.done ? 'full' : 'hollow');
       }
     }
     if (frame.ward && self.calling !== 'seal') this.ring(frame.ward, 0.67, jade, 1.8);
@@ -991,12 +995,15 @@ export class WorldView {
         break;
       }
     }
-    const onTrail = frame.areaPreview && area === 'shore' && !frame.run && !frame.duel;
-    let captain: [number, number] | undefined;
+    const onTrail = (hunt || (frame.areaPreview && area === 'shore' && !frame.run)) && !frame.duel;
+    /** Where the name of whoever covers the others stands. The two sentries share one. */
+    const titles = new Map<string, [number, number]>();
     for (const [id, a] of link.actors) {
       const range = distance(self, a);
       if (range > 23) continue;
-      if (a.kind === 'gate' || a.kind === 'warden') continue;
+      const leads = onTrail && (a.style === 'leader' || a.style === 'lord');
+      // The health of a gate or a warden stands at the top of the screen, unless he leads others.
+      if (a.kind === 'gate' || (a.kind === 'warden' && !leads)) continue;
       const rival = frame.duel?.opponents.includes(id);
       const ally = frame.duel ? a.kind === 'ronin' && !rival : link.companions.has(id);
       if (a.kind === 'ronin') {
@@ -1024,15 +1031,16 @@ export class WorldView {
             this.ring(offset(at, time * 0.35 + (i * tau) / n, 0.76), 0.06, color, 1);
         if (id === link.me) continue;
       }
-      const [x, y] = this.project(a, 2.2);
+      const [x, y] = this.project(a, a.kind === 'warden' ? 3 : 2.2);
       const other = a.kind === 'ronin';
       if (!other && onTrail) {
         // Reserve the pack's HP strips and warning glyphs before placing the one shared title.
-        if (a.style === 'leader' || a.style === 'covered' || frame.ambushes)
+        if (leads || a.style === 'covered' || frame.ambushes)
           this.occupied.push(new DOMRect(x - 24, y - (a.warn ? 36 : 3), 48, a.warn ? 42 : 10));
-        if (a.style === 'leader') {
-          captain = [x, y];
-          if (!a.warn) this.ring(a, 0.72, '#ffd48a', 2);
+        if (leads) {
+          const title = a.style === 'lord' ? a.name : 'Hộ Hồn';
+          if (!titles.has(title)) titles.set(title, [x, y]);
+          if (!a.warn) this.ring(a, a.kind === 'warden' ? 1 : 0.72, '#ffd48a', 2);
         } else if (a.style === 'covered' && !a.warn) this.ring(a, 0.56, silk, 1.5);
       }
       if ((other || a.kind === 'dummy') && !this.placeLabel(x, y, Math.max(48, a.name.length * 8), 28)) continue;
@@ -1048,7 +1056,7 @@ export class WorldView {
       if (a.kind !== 'dummy') {
         g.fillStyle = '#170d14cc';
         g.fillRect(x - 21, y, 42, 4);
-        g.fillStyle = onTrail && !other && a.style === 'leader' ? '#ffd48a' : rival ? red : ally ? jade : other ? silk : red;
+        g.fillStyle = leads && !other ? '#ffd48a' : rival ? red : ally ? jade : other ? silk : red;
         g.fillRect(x - 20, y + 1, (40 * a.hp) / a.max, 2);
       }
       const ticks = this.threats.active.get(id);
@@ -1059,16 +1067,15 @@ export class WorldView {
       }
     }
     if (onTrail) {
-      if (captain) {
-        const [x, y] = captain;
+      for (const [title, [x, y]] of titles) {
         for (const rise of [15, 40, 64, 88, 112]) {
-          if (this.placeLabel(x, y - rise, 90, 18)) {
-            this.text('Hộ Hồn', x, y - rise, '#ffd48a', 15, 'full');
+          if (this.placeLabel(x, y - rise, Math.max(90, title.length * 9), 18)) {
+            this.text(title, x, y - rise, '#ffd48a', 15, 'full');
             break;
           }
         }
       }
-      for (const b of boons) {
+      for (const b of hunt ? [] : boons) {
         const d = distance(self, b);
         if (d > 17) continue;
         this.ring(b, 2, jade, 1.5);
