@@ -263,6 +263,8 @@ export default areaLike<typeof english>()({
 
   // Those without a fighter of their own
   gone: 'Nhân vật đã rời',
+  shade: 'Bóng',
+  shadeOf: 'Bóng · {name}',
   giang: 'Thầy Giang',
   ferryman: 'Người lái đò',
   ownForm: 'Bài tự ghép',

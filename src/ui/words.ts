@@ -8,7 +8,7 @@ import { lords } from '../world/hunts';
 import { enabled } from '../world/journey';
 import type { Frame, Pose } from '../world/protocol';
 import { RuleError } from '../world/rules';
-import { listed, numbered, readSaid, say, spot, textOf, thing, type Saying, type Word } from '../world/say';
+import { listed, numbered, readSaid, say, spot, textOf, thing, type Said, type Saying, type Word } from '../world/say';
 import { voiceOf } from '../world/voice';
 
 /** Whose words a page speaks. Before there were classes the book knew only the sword. */
@@ -87,9 +87,16 @@ const figures = new Map(
     say('dungeons.westGuard'),
   ].map((said) => [textOf(said), said]),
 );
+/** What a room calls somebody who has just gone, while the place is still kept. */
+export const DEPARTED = 'Đã rời';
+/** The shadow of the arena, `Bóng` or `Bóng · An`, whichever its fighter allows. */
+const shade = (name: string): Said => {
+  const [, whose] = name.split(' · ');
+  return whose ? say('things.shadeOf', { name: whose }) : thing('shade');
+};
 /** What somebody on the ground is called. A fighter goes by the name he has given himself. */
 export const nameOf = ({ id, kind, name }: Pick<Pose, 'id' | 'kind' | 'name'>): Word =>
-  (kind !== 'ronin' || id === 'lantern') ? (figures.get(name) ?? name) : name;
+  id === 'shade' ? shade(name) : kind !== 'ronin' || id === 'lantern' ? (figures.get(name) ?? name) : name;
 const ways = new Map<string, Saying>(callings.map((id) => [craftsmen[id].name, say(`glossary.${id}`)]));
 /** The way and the step of a companion, which the server names in one sentence: `Võ phu · Cảnh II`. */
 export function standingOf(text: string): Word {

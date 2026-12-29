@@ -26,7 +26,7 @@ import { Mark } from './parts/Mark';
 import type { AdventureProps } from './WorldAdventure';
 import { Atlas } from './WorldAtlas';
 import type { Team } from './WorldPanels';
-import { useLines, useWords } from './words';
+import { DEPARTED, useLines, useWords } from './words';
 
 const all: Grade[] = [0, 1, 2];
 export const huntOf = (f: Frame | undefined) => (f?.run?.kind === 'hunt' ? f.run : undefined);
@@ -145,7 +145,7 @@ function Gathering({ frame, send, busy, t, grade }: Props & { grade: Grade }) {
       {q.names.map((name, i) => (
         <p key={i}>
           <Mark of={q.ready[i] ? 'full' : 'hollow'} says={t(q.ready[i] ? 'hunts.ready' : 'hunts.notReady')} />{' '}
-          {[name, i === 0 && t('hunts.leader'), q.mine === i && t('hunts.you')].filter(Boolean).join(' · ')}
+          {[name === DEPARTED ? t('depths.left') : name, i === 0 && t('hunts.leader'), q.mine === i && t('hunts.you')].filter(Boolean).join(' · ')}
         </p>
       ))}
       {/* Half a minute is all there is for this, so it stands above whatever there is to read. */}

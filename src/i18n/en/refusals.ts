@@ -143,7 +143,7 @@ export default area({
   lineSame: 'The engraving is not open or does not change.',
   lineWrong: 'This engraving does not go on this piece.',
   linePrice: 'It takes an engraving or 30 ash.',
-  atTop: 'The piece is at Huyền (Mystic) already.',
+  atTop: 'The piece is Mystic already.',
   opensSlot: 'Open slot II.',
   learnEngraving: 'Learn engraving at the forge.',
   testAtDummy: 'Take the test of the forge at the dummy.',

@@ -23,5 +23,17 @@
   "src/ui/screens/Loading.tsx": 1,
   "src/ui/screens/Replay.tsx": 5,
   "src/ui/screens/Title.tsx": 2,
-  "src/ui/screens/pages.ts": 13
+  "src/ui/screens/pages.ts": 13,
+  "src/ui/words.ts": 1,
+  "src/world/agenda.ts": 2,
+  "src/world/arts.ts": 2,
+  "src/world/build.ts": 3,
+  "src/world/callings.ts": 4,
+  "src/world/community.ts": 3,
+  "src/world/heritage.ts": 7,
+  "src/world/hunts.ts": 17,
+  "src/world/realms.ts": 15,
+  "src/world/runs.ts": 10,
+  "src/world/story.ts": 4,
+  "src/world/voice.ts": 1
 }

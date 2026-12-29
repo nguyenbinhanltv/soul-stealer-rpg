@@ -20,6 +20,7 @@ import type { GameCommands } from '../src/ui/store';
 import { craftsmen } from '../src/world/callings';
 import { realms } from '../src/world/progression';
 import { voice } from '../src/world/voice';
+import { foreign } from './names';
 import { stage } from './world/stage';
 
 const en = { ...fetchedEnglish, ...englishOpenWorld, carried: englishCarried };
@@ -62,6 +63,14 @@ describe('the dictionaries', () => {
             expect(line, where).not.toMatch(/ {2}|\bBegin\b|sân hồ|kiếm tu|\bwaves?\b|đợt|auto-slash|tự chém/i);
           }
     expect(Object.keys(vietnamese.glossary)).toEqual(Object.keys(en.glossary));
+  });
+  it('leave nothing but names in Vietnamese on an English page', () => {
+    const left = Object.entries(books.en).flatMap(([area, lines]) =>
+      Object.entries(lines).flatMap(([key, phrase]) =>
+        (typeof phrase === 'string' ? [phrase] : Object.values(phrase as object)).flatMap((line) => foreign(line).map((word) => `${area}.${key}: ${word}`)),
+      ),
+    );
+    expect(left).toEqual([]);
   });
   it('have a name for every mode', () => {
     expect(MODES.map((mode) => [en.glossary[mode], vietnamese.glossary[mode]])).toEqual([

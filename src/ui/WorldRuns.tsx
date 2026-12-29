@@ -25,7 +25,7 @@ import { Confirm, useAsk } from './parts/Confirm';
 import { Mark } from './parts/Mark';
 import type { AdventureProps } from './WorldAdventure';
 import { Elsewhere } from './WorldHunts';
-import { useLines, useWords } from './words';
+import { DEPARTED, useLines, useWords } from './words';
 
 const jobs = {
   lead: 'depths.lead',
@@ -130,7 +130,7 @@ export function WorldRuns({ hero: h, frame: f, self, track, send, open, busy }: 
         )}
         {q.names.map((name, i) => (
           <p key={i}>
-            <Mark of={q.ready[i] ? 'full' : 'hollow'} says={t(q.ready[i] ? 'hunts.ready' : 'hunts.notReady')} /> {name} ·{' '}
+            <Mark of={q.ready[i] ? 'full' : 'hollow'} says={t(q.ready[i] ? 'hunts.ready' : 'hunts.notReady')} /> {name === DEPARTED ? t('depths.left') : name} ·{' '}
             {t(jobs[q.roles[i]])}
             {i === 0 && ' · ' + t('depths.leader')}
             {q.mine === i && ' · ' + t('depths.you')}

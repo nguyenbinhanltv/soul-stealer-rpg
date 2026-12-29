@@ -265,6 +265,8 @@ export default area({
 
   // Those without a fighter of their own
   gone: 'A fighter who left',
+  shade: 'Shadow',
+  shadeOf: 'Shadow · {name}',
   giang: 'Master Giang',
   ferryman: 'The ferryman',
   ownForm: 'Your own lesson',

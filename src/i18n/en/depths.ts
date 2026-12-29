@@ -44,6 +44,7 @@ export default area({
   apart: 'Others look for this stage under {language}. To meet them, leave the queue and change the language.',
   leader: 'Leader',
   you: 'You',
+  left: 'Left',
   helper: 'You come as a helper. You are paid for a win, and your own progress stays where it is.',
   payRule: 'Free. Everybody who did their share gets {pay} for a win.',
   seal: 'Go with this group',

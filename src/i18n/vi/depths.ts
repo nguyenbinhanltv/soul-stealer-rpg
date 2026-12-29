@@ -45,6 +45,7 @@ export default areaLike<typeof english>()({
   apart: 'Bên {language} cũng có người tìm ải này. Muốn gặp họ, rời hàng chờ rồi đổi ngôn ngữ.',
   leader: 'Trưởng nhóm',
   you: 'Bạn',
+  left: 'Đã rời',
   helper: 'Bạn vào giúp. Thắng vẫn được trả công, tiến độ của bạn giữ nguyên.',
   payRule: 'Miễn phí. Thắng ải có công được {pay} mỗi người.',
   seal: 'Chốt nhóm',
