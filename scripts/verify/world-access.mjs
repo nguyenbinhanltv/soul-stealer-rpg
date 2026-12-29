@@ -467,7 +467,8 @@ const parts = {
     });
     await small.page.evaluate(() => document.fullscreenElement && document.exitFullscreen());
     // The longest name there is room for, so his words are the longest that a party can send.
-    const mate = await f.server.connect(await create('Nguyễn Thượng Uyển', at(-0.9), strong), read);
+    // He calls from where Thạch Vệ does not see him: the blow is for the two who are measured.
+    const mate = await f.server.connect(await create('Nguyễn Thượng Uyển', offset(places.boss, Math.PI / 2, 30), strong), read);
     for (const p of [small, large]) {
       mate.act('team:invite-' + p.me);
       await until(() => p.team?.invite, 'No invitation');
@@ -503,34 +504,39 @@ const parts = {
     };
     const guards = [small, large].map(guard);
     const table = [];
-    const measure = async (p, sizes) => {
-      const walk = walker(p);
-      for (const [side, turn] of [['south', 0], ['east', Math.PI / 2], ['north', Math.PI], ['west', -Math.PI / 2]]) {
-        for (let near = false; !near; await wait(60)) {
-          const m = boss(p),
-            way = Math.atan2(p.self.x - m.x, p.self.z - m.z),
-            left = Math.atan2(Math.sin(turn - way), Math.cos(turn - way));
-          near = Math.abs(left) < 0.3;
-          await walk(near ? p.self : offset(m, way + Math.max(-0.7, Math.min(0.7, left)), 3.6), 0.4);
-        }
-        for (const [width, height] of sizes) {
-          await p.page.setViewportSize({ width, height });
-          await wait(500);
-          await p.page.evaluate(() => window.fresh());
-          await p.page.waitForFunction(() => window.cover.frames >= 20, null, { timeout: 30000 });
-          await p.page.waitForFunction(() => window.cover.now, null, { timeout: 30000 });
-          await p.shot('access-warning-' + side + '-' + width);
-          const { now, ...c } = await p.page.evaluate(() => window.cover);
-          table.push({ side, size: width + 'x' + height, ...c, clash: c.clash.join(' · ') });
-        }
+    const go = async ([p, walk], turn) => {
+      for (let near = false; !near; await wait(60)) {
+        const m = boss(p),
+          way = Math.atan2(p.self.x - m.x, p.self.z - m.z),
+          left = Math.atan2(Math.sin(turn - way), Math.cos(turn - way));
+        near = Math.abs(left) < 0.3;
+        await walk(near ? p.self : offset(m, way + Math.max(-0.7, Math.min(0.7, left)), 3.6), 0.4);
+      }
+    };
+    const measure = async ([p, , sizes], side) => {
+      for (const [width, height] of sizes) {
+        await p.page.setViewportSize({ width, height });
+        await wait(500);
+        await p.page.evaluate(() => window.fresh());
+        await p.page.waitForFunction(() => window.cover.frames >= 20, null, { timeout: 30000 });
+        await p.page.waitForFunction(() => window.cover.now, null, { timeout: 30000 });
+        await p.shot('access-warning-' + side + '-' + width);
+        const { now, ...c } = await p.page.evaluate(() => window.cover);
+        table.push({ side, size: width + 'x' + height, ...c, clash: c.clash.join(' · ') });
       }
     };
     try {
       const wide = ([w]) => w > 1000;
-      await Promise.all([
-        measure(small, approved.filter((s) => !wide(s))),
-        measure(large, approved.filter(wide)),
-      ]);
+      const both = [
+        [small, walker(small), approved.filter((s) => !wide(s))],
+        [large, walker(large), approved.filter(wide)],
+      ];
+      // They go round him together, so that every blow comes at whoever is measured. One that is meant for somebody across
+      // from him marks the ground behind Thạch Vệ, which on a small screen reaches up under his name.
+      for (const [side, turn] of [['south', 0], ['east', Math.PI / 2], ['north', Math.PI], ['west', -Math.PI / 2]]) {
+        await Promise.all(both.map((one) => go(one, turn)));
+        await Promise.all(both.map((one) => measure(one, side)));
+      }
       // A mark that is reached in the middle of a warning waits until the blow has fallen.
       quiet = true;
       const { page } = large;
@@ -539,7 +545,8 @@ const parts = {
       await wait(300);
       await until(() => page.evaluate(() => !document.querySelector('.world .note')), 'The notes never end');
       await page.evaluate((m) => ([window.told, window.due] = [[], m]), reach(181));
-      await until(() => page.evaluate(() => 'warned' in (window.told[0] ?? {})), 'The mark was never told', 6000);
+      // It is sent with the next sweep. Below half his health a quake and 3.3 seconds of rest come between two of them.
+      await until(() => page.evaluate(() => 'warned' in (window.told[0] ?? {})), 'The mark was never told', 20000);
       const [first] = await page.evaluate(() => window.told);
       assert.match(first.text, /^Đã tới /);
       assert.equal(first.warned, false, 'The mark was told in the middle of the warning');

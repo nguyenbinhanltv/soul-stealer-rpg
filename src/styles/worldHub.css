@@ -790,6 +790,13 @@
   }
 }
 @media (--upright-tight) {
+  /* A name takes the warning of a friend to a second line here, so its heading keeps closer to the readout above. */
+  .world[data-touch='true'] .boss {
+    top: calc(var(--north) + 78px);
+  }
+  .world[data-touch='true'] .boss__name {
+    font-size: var(--type-3);
+  }
   .world[data-touch='true'] .hub-tools {
     max-width: 132px;
   }
@@ -1426,6 +1433,17 @@
   line-height: 1.2;
   padding: var(--space-1) 0;
   text-wrap: balance;
+}
+/* On a phone the ground that is about to be hit begins right below, and so does the party. There a warning takes the
+   place of the advice for as long as it stands. */
+.world[data-touch='true'] .boss:has(> .notes .note) .boss__line {
+  display: none;
+}
+/* There is room beside the heading of a boss, and none below it. */
+@media (--side-tight) {
+  .world[data-touch='true'] .hud:has(.boss) .boss > .notes {
+    max-width: 42vw;
+  }
 }
 
 /* A soul of a lord goes in: rings that close around the fighter, his new health and the way out of the scene. */
