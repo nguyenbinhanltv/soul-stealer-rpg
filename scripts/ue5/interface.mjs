@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
-import { build } from 'vite';
+import { build, normalizePath } from 'vite';
 import react from '@vitejs/plugin-react';
 import { styles } from '../styles.ts';
 
@@ -20,7 +20,8 @@ const bundle = await build({
       if (id === 'virtual:rules') return '\0desktop:rules';
       // Keep the React screen and inscription. The native viewport owns the file.
       if (id === '../picture' && importer?.replaceAll('\\', '/').endsWith('/src/ui/screens/Picture.tsx')) {
-        return resolve('scripts/ue5/interface/print.ts');
+        // With the backslashes of Windows it would be another module than the one desktop.tsx answers to.
+        return normalizePath(resolve('scripts/ue5/interface/print.ts'));
       }
     },
     load(id) { if (id === '\0desktop:rules') return 'export const RULES=' + JSON.stringify(ref.rules); },

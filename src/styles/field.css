@@ -765,3 +765,38 @@
   padding: var(--space-1) 0;
   text-wrap: balance;
 }
+/* On a phone the party stands right below him, and the ground that is about to be hit reaches up behind his name. So there
+   a note takes the place of the name, and leaves what to do about him and his health where they are. */
+.field[data-touch='true'] .boss:has(> .notes) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.field[data-touch='true'] .boss:has(> .notes) > .hub-foe {
+  display: contents;
+}
+.field[data-touch='true'] .boss:has(> .notes) .boss__name {
+  grid-area: 1 / 1;
+  color: transparent;
+}
+.field[data-touch='true'] .boss:has(> .notes) .brush {
+  visibility: hidden;
+}
+.field[data-touch='true'] .boss:has(> .notes) .boss__line {
+  margin: 0;
+}
+.field[data-touch='true'] .hud:has(.boss) .boss > .notes {
+  position: static;
+  grid-area: 1 / 1;
+  place-self: end center;
+  z-index: 1;
+  transform: none;
+  width: max-content;
+  max-width: 44vw;
+}
+@media (orientation: portrait) {
+  /* A second line has room above. */
+  .field[data-touch='true'] .hud:has(.boss) .boss > .notes {
+    max-width: 100%;
+    margin-top: calc(-1 * var(--space-5));
+  }
+}

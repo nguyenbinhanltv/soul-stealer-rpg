@@ -1,12 +1,13 @@
 /** The open world for whoever plays it another way: with keys of his own, with a gamepad, with less motion. And what
- * may stand in front of the warning of Thạch Vệ. HK_PARTS picks some of `keys`, `pad`,
+ * may stand in front of the warning of Thạch Vệ. HK_PARTS picks some of `keys`, `pad`, `glass`,
  * `groups`, `calm` and `warning`. */
 import assert from 'node:assert/strict';
 import { setTimeout as wait } from 'node:timers/promises';
+import { orphaned } from './finger.mjs';
 import { approved, launch, watched } from './world-browser.mjs';
 import { until } from './world-fixture.mjs';
 import { read } from './world-bots.mjs';
-import { key } from '../../src/world/protocol.ts';
+import { key, slotKeys } from '../../src/world/protocol.ts';
 import { offset, places } from '../../src/world/shore.ts';
 
 const f = await launch({ features: 'all' }),
@@ -49,6 +50,10 @@ async function enter(guest, { prepare, on = f, ...options } = {}) {
 const names = (name) => ({ name, exact: true });
 const gone = (panel) => panel.waitFor({ state: 'detached', timeout: 4000 });
 const titled = (p, title) => p.panel.locator('.menu__title').getByText(title, { exact: true }).waitFor();
+/** A button is read once in every picture, so one that is let go before the next picture was never down. */
+const drawn = (page) => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+/** What the page asks for when he does it. The blades fly from the second of the four slots, wherever its key lies. */
+const bits = { ...key, cast: slotKeys.e };
 /** Everything a swordsman can do with one button, by what the server or the page makes of it. */
 const moves = (p) => ({
   slash: () => /^(slash_|guard)/.test(p.self.anim),
@@ -124,7 +129,7 @@ const parts = {
         const watch = acted && setInterval(() => (seen ||= acted()), 5);
         const asked = await press(own);
         clearInterval(watch);
-        assert.equal(asked, key[name], own + ' does not mean ' + name);
+        assert.equal(asked, bits[name], own + ' does not mean ' + name);
         if (acted) assert(seen, own + ' reaches the server, but he does not ' + name);
         await wait(900);
       }
@@ -224,9 +229,9 @@ const parts = {
       page.evaluate(([i, on]) => Object.assign(window.pad.buttons[i], { pressed: on, value: +on }), [button[name], on]);
     const press = async (name, after = 420) => {
       await hold(name, true);
-      await wait(90);
+      await Promise.all([wait(90), drawn(page)]);
       await hold(name, false);
-      await wait(after);
+      await Promise.all([wait(after), drawn(page)]);
     };
     const lean = (x, z) => page.evaluate((to) => window.pad.axes.splice(0, 2, ...to), [x, z]);
     const asks = async (name) => {
@@ -246,7 +251,7 @@ const parts = {
       const acted = moves(p)[move];
       let seen = !acted;
       const watch = setInterval(() => (seen ||= acted()), 5);
-      assert.equal(await asks(name), key[move], name + ' does not mean ' + move);
+      assert.equal(await asks(name), bits[move], name + ' does not mean ' + move);
       clearInterval(watch);
       assert(seen, name + ' reaches the server, but he does not ' + move);
       await wait(700);
@@ -387,7 +392,7 @@ const parts = {
     const press = async (i) => {
       for (const on of [true, false]) {
         await page.evaluate(([i, on]) => Object.assign(window.pad.buttons[i], { pressed: on, value: +on }), [i, on]);
-        await wait(120);
+        await Promise.all([wait(120), drawn(page)]);
       }
     };
     const [l1, r1, select, east] = [4, 5, 8, 1];
@@ -410,6 +415,23 @@ const parts = {
     await press(east);
     await gone(panel);
     console.log('The six groups keep their places, and the gamepad walks them and finds the last page again');
+  },
+
+  /** A phone in a gamepad: the button of the map answers at once and goes with the others while the thumb is still on it. */
+  async glass() {
+    const guest = await create('Khải Kính', { x: places.dummy.x, z: places.dummy.z + 1.5 });
+    const p = await enter(guest, { touch: true, width: 844, height: 390, prepare: gamepad });
+    const { page, panel } = p;
+    await page.evaluate(() => document.fullscreenElement && document.exitFullscreen());
+    const lean = (x) => page.evaluate((x) => void (window.pad.axes[2] = x), x);
+    const back = await orphaned(page, '.touch__buttons .thumb--formation', () => titled(p, 'Bến Đèn'), lean);
+    assert(back, 'The page is not laid out for the gamepad again');
+    await page.evaluate(() => Object.assign(window.pad.buttons[1], { pressed: true, value: 1 }));
+    await gone(panel);
+    await page.evaluate(() => Object.assign(window.pad.buttons[1], { pressed: false, value: 0 }));
+    assert.equal(await page.locator('.touch').count(), 0, 'The controls for the thumbs lie over the picture');
+    await p.shot('access-glass-844');
+    console.log('Whoever leaves the glass for the gamepad gets its layout, also when the button under his thumb has gone');
   },
 
   /** Whoever asked for less motion: words and pages fade in where they stand. */
@@ -466,8 +488,9 @@ const parts = {
       },
     });
     await small.page.evaluate(() => document.fullscreenElement && document.exitFullscreen());
-    // The longest name there is room for, so his words are the longest that a party can send.
-    const mate = await f.server.connect(await create('Nguyễn Thượng Uyển', at(-0.9), strong), read);
+    // The longest name there is room for, so his words are the longest that a party can send. At first he calls from where
+    // Thạch Vệ does not see him, and every blow is for the two who are measured.
+    const mate = await f.server.connect(await create('Nguyễn Thượng Uyển', offset(places.boss, Math.PI / 2, 30), strong), read);
     for (const p of [small, large]) {
       mate.act('team:invite-' + p.me);
       await until(() => p.team?.invite, 'No invitation');
@@ -486,6 +509,8 @@ const parts = {
     let over = false,
       quiet = false,
       called = 0;
+    /** Whom the blow that is coming is for: within 90 degrees of where he strikes. */
+    const meant = (m, { x, z }) => Math.cos(Math.atan2(x - m.x, z - m.z) - m.face) > 0;
     // Each of them turns the blows aside by himself, or the page would tell of his death instead.
     const guard = async (p) => {
       while (!over) {
@@ -496,41 +521,72 @@ const parts = {
           called = performance.now();
           mate.act('team:Nguy hiểm');
         }
-        if (left <= 3 || left > 8) continue;
+        // A press turns the blow aside up to 16 ticks before it falls. The earlier it comes, the later it may arrive.
+        if (left <= 3 || left > 14 || !meant(boss(p), p.self)) continue;
         await p.page.keyboard.press('KeyJ');
         await wait(420);
       }
     };
     const guards = [small, large].map(guard);
+    /** Where the friend stands: at this angle and nearer to Thạch Vệ than the others, so the blows are for him. */
+    let post,
+      cut = 0;
+    const friend = setInterval(() => {
+      const m = boss(mate),
+        own = mate.mePose;
+      if (post === undefined || !m || !own || !mate.frame) return;
+      const way = Math.atan2(own.x - m.x, own.z - m.z),
+        left = Math.atan2(Math.sin(post - way), Math.cos(post - way)),
+        to = offset(m, way + Math.max(-0.7, Math.min(0.7, left)), 2.6);
+      const [x, z] = [to.x - own.x, to.z - own.z],
+        far = Math.hypot(x, z),
+        due = m.warn - mate.frame.tick,
+        now = performance.now();
+      // He only turns them aside.
+      const cuts = now - cut > 450 && due > 3 && due < 14;
+      if (cuts) cut = now;
+      mate.send({ op: 'input', data: { ...(far > 0.4 ? { x: x / far, z: z / far } : { x: 0, z: 0 }), keys: cuts ? key.slash : 0 } });
+    }, 30);
+    // If he cut by himself as well, Thạch Vệ would fall before all of them are measured.
+    mate.send({ op: 'input', data: { x: 0, z: 0, keys: key.auto } });
+    await until(() => !mate.frame.auto, 'The friend goes on cutting by himself');
     const table = [];
-    const measure = async (p, sizes) => {
-      const walk = walker(p);
-      for (const [side, turn] of [['south', 0], ['east', Math.PI / 2], ['north', Math.PI], ['west', -Math.PI / 2]]) {
-        for (let near = false; !near; await wait(60)) {
-          const m = boss(p),
-            way = Math.atan2(p.self.x - m.x, p.self.z - m.z),
-            left = Math.atan2(Math.sin(turn - way), Math.cos(turn - way));
-          near = Math.abs(left) < 0.3;
-          await walk(near ? p.self : offset(m, way + Math.max(-0.7, Math.min(0.7, left)), 3.6), 0.4);
-        }
-        for (const [width, height] of sizes) {
-          await p.page.setViewportSize({ width, height });
-          await wait(500);
-          await p.page.evaluate(() => window.fresh());
-          await p.page.waitForFunction(() => window.cover.frames >= 20, null, { timeout: 30000 });
-          await p.page.waitForFunction(() => window.cover.now, null, { timeout: 30000 });
-          await p.shot('access-warning-' + side + '-' + width);
-          const { now, ...c } = await p.page.evaluate(() => window.cover);
-          table.push({ side, size: width + 'x' + height, ...c, clash: c.clash.join(' · ') });
-        }
+    const go = async ([p, walk], turn) => {
+      for (let near = false; !near; await wait(60)) {
+        const m = boss(p),
+          way = Math.atan2(p.self.x - m.x, p.self.z - m.z),
+          left = Math.atan2(Math.sin(turn - way), Math.cos(turn - way));
+        near = Math.abs(left) < 0.3;
+        await walk(near ? p.self : offset(m, way + Math.max(-0.7, Math.min(0.7, left)), 3.6), 0.4);
+      }
+    };
+    /** `whom`: the blow is for `him`, or for the `friend` across. */
+    const measure = async ([p, , sizes], side, whom) => {
+      for (const [width, height] of sizes) {
+        await p.page.setViewportSize({ width, height });
+        await wait(500);
+        await p.page.evaluate((whom) => window.fresh(whom), whom);
+        await p.page.waitForFunction(() => window.cover.frames >= 20, null, { timeout: 30000 });
+        await p.page.waitForFunction(() => window.cover.now, null, { timeout: 30000 });
+        await p.shot('access-warning-' + whom + '-' + side + '-' + width);
+        const { now, ...c } = await p.page.evaluate(() => window.cover);
+        table.push({ side, size: width + 'x' + height, ...c, clash: c.clash.join(' · ') });
       }
     };
     try {
       const wide = ([w]) => w > 1000;
-      await Promise.all([
-        measure(small, approved.filter((s) => !wide(s))),
-        measure(large, approved.filter(wide)),
-      ]);
+      const both = [
+        [small, walker(small), approved.filter((s) => !wide(s))],
+        [large, walker(large), approved.filter(wide)],
+      ];
+      // They go round him together, so that every blow comes at whoever is measured. Then the friend fights across from
+      // them, and what is meant for him marks the ground behind Thạch Vệ, which on a small screen reaches up under his name.
+      for (const whom of ['him', 'friend'])
+        for (const [side, turn] of [['south', 0], ['east', Math.PI / 2], ['north', Math.PI], ['west', -Math.PI / 2]]) {
+          if (whom === 'friend') post = turn + Math.PI;
+          await Promise.all(both.map((one) => go(one, turn)));
+          await Promise.all(both.map((one) => measure(one, side, whom)));
+        }
       // A mark that is reached in the middle of a warning waits until the blow has fallen.
       quiet = true;
       const { page } = large;
@@ -539,7 +595,8 @@ const parts = {
       await wait(300);
       await until(() => page.evaluate(() => !document.querySelector('.world .note')), 'The notes never end');
       await page.evaluate((m) => ([window.told, window.due] = [[], m]), reach(181));
-      await until(() => page.evaluate(() => 'warned' in (window.told[0] ?? {})), 'The mark was never told', 6000);
+      // It is sent with the next sweep. Below half his health a quake and 3.3 seconds of rest come between two of them.
+      await until(() => page.evaluate(() => 'warned' in (window.told[0] ?? {})), 'The mark was never told', 20000);
       const [first] = await page.evaluate(() => window.told);
       assert.match(first.text, /^Đã tới /);
       assert.equal(first.warned, false, 'The mark was told in the middle of the warning');
@@ -548,24 +605,30 @@ const parts = {
     } finally {
       console.table(table);
       over = true;
+      clearInterval(friend);
       await Promise.all(guards);
       mate.ws.terminate();
     }
-    assert.equal(table.length, 4 * approved.length);
-    for (const { side, size, ...c } of table) {
-      const where = ' at ' + size + ', he stands ' + side;
+    assert.equal(table.length, 2 * 4 * approved.length);
+    for (const { side, size, whom, ...c } of table) {
+      const where = ' at ' + size + ', he stands ' + side + ', and the blow is for ' + whom;
       assert.equal(c.hero, 0, 'The note covers the swordsman' + where);
       assert.equal(c.clash, '', 'One thing lies over another' + where);
       // Count the entire note rectangle, including transparent margins.
       assert.equal(c.box, false, 'The note hides what is under it' + where);
-      assert.equal(c.ground, 0, 'The note stands on ' + c.share + '% of the marked ground' + where);
+      assert.equal(c.mute, false, 'The note takes away what to do about the blow' + where);
+      // The longest name takes a second line on the narrowest phone. That stands above his name without a ground of its own,
+      // where the rim of what is meant for a friend may just be seen through it.
+      const most = whom === 'friend' && size === '320x568' ? 1 : 0;
+      assert(c.ground === 0 || c.share < most, 'The note stands on ' + c.share + '% of the marked ground that is free of his name' + where);
     }
     const { moved } = await large.page.evaluate(() => window.motions);
     assert.deepEqual(moved, [], 'These still move in a fight');
-    const share = Math.max(...table.map((c) => c.share));
+    const [share, named] = ['share', 'named'].map((what) => Math.max(...table.map((c) => c[what])));
     console.log(
-      'In ' + table.length + ' warnings of Thạch Vệ no note lies on him, on another part of the screen or, with a ' +
-        'ground of its own, on the marked ground. Letters stand on at most ' + share + '% of that. And a mark waits',
+      'In ' + table.length + ' warnings of Thạch Vệ, half of them for a friend across from him, no note lies on the swordsman, ' +
+        'on another part of the screen or on the marked ground. On a phone the name of Thạch Vệ covers up to ' + named +
+        '% of that, and a note takes its place. Letters of a second line stand on ' + share + '% more. And a mark waits',
     );
   },
 };
@@ -644,24 +707,31 @@ function covering() {
       if (this.url.includes('/world/live')) window.feed = (m) => handler.call(this, { data: JSON.stringify(m) });
     }
   };
+  /** What two boxes have in common. */
+  const meet = (a, b) => ({
+    ...{ left: Math.max(a.left, b.left), top: Math.max(a.top, b.top) },
+    ...{ right: Math.min(a.right, b.right), bottom: Math.min(a.bottom, b.bottom) },
+  });
+  // What holds another of them is not in its way, so what a boss tells of himself is named too.
   const parts =
-    '.hud__status, .boss, .quick, .note, .vitals, .hub-tools, .hub-team, .hub-keys, .hub-alert, .world-actions button, .touch__buttons, .rotate-tip';
+    '.hud__status, .boss, .boss .meter, .boss__line, .quick, .note, .vitals, .hub-tools, .hub-team, .hub-keys, .hub-alert, .world-actions button, .touch__buttons, .rotate-tip';
   const clashes = () => {
     const all = [...document.querySelectorAll('.world :is(' + parts + ')')].map((e) => [
       e.className.split(' ')[0] || e.tagName,
       e.getBoundingClientRect(),
+      e,
     ]);
-    return all.flatMap(([a, x], i) =>
-      all.slice(i + 1).flatMap(([b, y]) => {
-        const w = Math.min(x.right, y.right) - Math.max(x.left, y.left),
-          h = Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top);
-        return w > 3 && h > 3 ? [a + ' × ' + b + ' ' + Math.round(w) + '×' + Math.round(h)] : [];
+    return all.flatMap(([a, x, outer], i) =>
+      all.slice(i + 1).flatMap(([b, y, inner]) => {
+        const { left, top, right, bottom } = meet(x, y),
+          [w, h] = [right - left, bottom - top];
+        return w > 3 && h > 3 && !outer.contains(inner) ? [a + ' × ' + b + ' ' + Math.round(w) + '×' + Math.round(h)] : [];
       }),
     );
   };
   window.told = [];
-  window.fresh = () =>
-    (window.cover = { frames: 0, ground: 0, share: 0, hero: 0, note: '', box: false, clash: [], now: false });
+  window.fresh = (whom) =>
+    (window.cover = { whom, frames: 0, ground: 0, share: 0, named: 0, hero: 0, note: '', box: false, mute: false, clash: [], now: false });
   window.fresh();
   const look = () => {
     requestAnimationFrame(look);
@@ -687,16 +757,25 @@ function covering() {
     });
     const ground = [at(threat.x, threat.z), ...rim];
     const { x, z } = world.predicted;
+    const whom = Math.cos(Math.atan2(x - threat.x, z - threat.z) - threat.facing) > Math.cos(threat.halfAngle) ? 'him' : 'friend';
+    if (whom !== cover.whom) return;
+    // His name has a ground of its own, so a note in its place covers nothing more.
+    const name = document.querySelector('.world .boss__name').getBoundingClientRect(),
+      shared = meet(box, name),
+      free = cut(ground, box) - (shared.right > shared.left && shared.bottom > shared.top ? cut(ground, shared) : 0);
     const [[left, feet], [right], [, head]] = [at(x - 0.5, z), at(x + 0.5, z), at(x, z, 2)];
     const hero = [[left, head], [right, head], [right, feet], [left, feet]];
     cover.now = threat.time < threat.duration * 0.6;
     cover.frames++;
     cover.note = [box.left, box.top, box.width, box.height].map(Math.round).join(' ');
-    cover.ground = Math.max(cover.ground, Math.round(cut(ground, box)));
-    cover.share = Math.max(cover.share, Math.round((cut(ground, box) / area(ground)) * 1000) / 10);
+    cover.ground = Math.max(cover.ground, Math.round(free));
+    cover.share = Math.max(cover.share, Math.round((free / area(ground)) * 1000) / 10);
+    cover.named = Math.max(cover.named, Math.round((cut(ground, name) / area(ground)) * 1000) / 10);
     cover.hero = Math.max(cover.hero, Math.round(cut(hero, box)));
     const { backgroundImage, backgroundColor } = getComputedStyle(note);
     cover.box ||= backgroundImage !== 'none' || backgroundColor !== 'rgba(0, 0, 0, 0)';
+    const advice = document.querySelector('.world .boss__line');
+    cover.mute ||= !advice.textContent || !advice.checkVisibility({ opacityProperty: true, visibilityProperty: true });
     for (const c of clashes()) if (!cover.clash.includes(c)) cover.clash.push(c);
   };
   requestAnimationFrame(look);
@@ -706,17 +785,18 @@ const chosen = process.env.HK_PARTS?.split(',') ?? Object.keys(parts);
 const started = performance.now();
 try {
   const failed = [];
-  await Promise.all(
-    chosen.map(async (name) => {
-      try {
-        await parts[name]();
-        console.log('Done with ' + name + ' after ' + Math.round((performance.now() - started) / 1000) + ' s');
-      } catch (e) {
-        failed.push(name);
-        console.error('Part ' + name + ' failed', e);
-      }
-    }),
-  );
+  const play = async (name) => {
+    try {
+      await parts[name]();
+      console.log('Done with ' + name + ' after ' + Math.round((performance.now() - started) / 1000) + ' s');
+    } catch (e) {
+      failed.push(name);
+      console.error('Part ' + name + ' failed', e);
+    }
+  };
+  await Promise.all(chosen.filter((name) => name !== 'warning').map(play));
+  // Its two players have a quarter of a second to turn a blow aside. Beside four other windows they come too late and fall.
+  if (chosen.includes('warning')) await play('warning');
   if (failed.length)
     for (const p of players) {
       if (p.page.isClosed()) continue;
