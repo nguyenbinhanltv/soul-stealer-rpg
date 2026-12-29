@@ -137,14 +137,24 @@ try {
   await guest.page.goto(f.origin + '/');
   await guest.page.locator('.lobby__standing').waitFor();
   await guest.page.locator('.lobby__groups').getByRole('button', { name: 'Ghi chép' }).click();
-  await guest.page.getByRole('button', { name: 'New offline run' }).click();
+  await guest.page.locator('.page-tabs').getByRole('button', { name: 'Lượt chơi' }).click();
+  await guest.page.getByRole('button', { name: 'Lượt ngoại tuyến mới' }).click();
   await guest.page.locator('.hud .vitals').waitFor();
   await guest.page.locator('.lobby').waitFor({ state: 'detached' });
   await guest.page.keyboard.press('Escape');
-  await guest.page.getByRole('button', { name: 'Back to title' }).click();
+  await guest.page.locator('.page-ways').getByRole('button', { name: /^Về sảnh/ }).click();
   await guest.page.locator('.lobby:not([inert])').waitFor();
   assert.equal(await guest.mode('Tháp Vô Hạn').getAttribute('aria-pressed'), 'true', 'The tower was played last');
-  await guest.mode('Thế Giới Mở').click();
+
+  // --- From the pause of the tower to another mode -----------------------------------------------------------------
+  await guest.primary.click();
+  await guest.page.locator('.lobby').waitFor({ state: 'detached' });
+  await guest.page.keyboard.press('Escape');
+  await guest.page.locator('.page-ways').getByRole('button', { name: /^Thế Giới Mở/ }).waitFor();
+  await guest.shot('pause');
+  await guest.page.locator('.page-ways').getByRole('button', { name: /^Thế Giới Mở/ }).click();
+  await guest.page.locator('.lobby:not([inert])').waitFor();
+  assert.equal(await guest.mode('Thế Giới Mở').getAttribute('aria-pressed'), 'true', 'The lobby does not open on the mode he asked for');
 
   // --- The server goes away ----------------------------------------------------------------------------------------
   await guest.page.route('**/world/session', (route) => route.abort('internetdisconnected'));
