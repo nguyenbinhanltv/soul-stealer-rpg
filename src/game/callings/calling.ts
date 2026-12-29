@@ -1,0 +1,89 @@
+/**
+ * What the rules of the Tower have to know of whoever fights there. All that differs from one calling to another stands in its
+ * description, and they ask that and never which calling it is. Each has a file of its own beside this one, and none of those knows
+ * of another. A new one also needs its name in `CallingId` and in `CALLING_ORDER`.
+ *
+ * The same for everybody: how far he sees and dashes, what heals him, rank, floors, foes and lords. Nothing in a description may
+ * draw a random number before he does something of his own. So the same seed begins alike for all callings.
+ */
+import type { Slot } from '../../slots';
+import type { AttackId, BlessingId, CallingId, CutForm, PlayerInput, ProjectileState } from '../types';
+import type { World } from '../world';
+
+/** Metres it reaches and how wide it opens to both sides, in radians, or half the width of a straight strip. */
+export interface Arc {
+  readonly range: number;
+  readonly halfAngle: number;
+  readonly halfWidth: number;
+}
+
+/** One of the three blows, or what becomes of one. */
+export interface Blow extends Arc {
+  /** Seconds at an attack speed of 1, and the share of them after which it lands. */
+  readonly lasts: number;
+  readonly lands: number;
+  /** He begins it by himself as soon as the edge of somebody is this close, in metres. */
+  readonly reach: number;
+  /** Times the damage of a first blow. */
+  readonly damage: number;
+  readonly push: number;
+  readonly stagger: number;
+  /** What it takes from the posture of a lord, which breaks at 100. */
+  readonly poise: number;
+  /** It finds an opening in everybody. */
+  readonly sure: boolean;
+  /** It throws the light ones into the air. */
+  readonly lifts: boolean;
+  /** Metres per second along the blow with which he goes with it until it lands. 0: his own steps carry him. */
+  readonly stride: number;
+  /** Fire that comes this close to it flies back. */
+  readonly turns: Pick<Arc, 'range' | 'halfAngle'>;
+}
+
+/** What he does with those in his way while a skill carries him: cut them if he has the gift of the wind, as with a dash, pass
+ * between them, or slide round the heavy ones as at a walk. */
+export type Passage = 'cuts' | 'through' | 'round';
+
+/**
+ * One of the four keys. All of it is optional, and `player.ts` and `sim.ts` ask for it at these moments of every tick, in this order.
+ * Which key of the tape belongs to which slot is up to `heed`.
+ */
+export interface Skill {
+  /** Its key is down, or was a moment ago. R is asked first, then he may dash, and then come Q and E. */
+  readonly heed?: (w: World, input: PlayerInput) => void;
+  /** He is about to dash along this unit vector. True if that has become the skill. `aimed`: he steers. */
+  readonly dash?: (w: World, dirX: number, dirZ: number, aimed: boolean) => boolean;
+  /** Its blow may be due. */
+  readonly strike?: (w: World) => void;
+  /** Null unless it is this that carries him on this tick, and not his feet. */
+  readonly carry?: (w: World) => Passage | null;
+  /** He stands where this tick has brought him. */
+  readonly arrive?: (w: World) => void;
+  /** Everybody else has moved, and what it has set in motion goes on. E is asked first, then R, Q and F. */
+  readonly goOn?: (w: World) => void;
+}
+
+export interface Calling {
+  readonly id: CallingId;
+  /** At the start of a run, before his arms. */
+  readonly health: number;
+  /** Metres per second at a run. */
+  readonly speed: number;
+  /** What a first blow takes at the start of a run, how likely it finds an opening, and how much more it takes then. */
+  readonly strength: number;
+  readonly crit: { readonly chance: number; readonly harm: number };
+  readonly blows: readonly [Blow, Blow, Blow];
+  /** What his step makes of the third one. Left out, it is always the same. */
+  readonly forms?: Readonly<Record<CutForm, Blow>>;
+  /** The first blow after he has put his weapon away. Left out, he never does. */
+  readonly drawn?: Blow;
+  /** A third blow has landed. */
+  readonly ends?: (w: World, facing: number) => void;
+  readonly keys: Readonly<Record<Slot, Skill>>;
+  /** What the lotuses may offer him. A gift that others have as well stands at the same place in each list, and all lists are of the
+   * same length: then the same draws bring everybody the same ones. */
+  readonly gifts: readonly BlessingId[];
+  /** What a lord loses of his posture when his blow is answered, and when his fire comes back to him. For his own blows it stands
+   * there, and for his skills with the skill. */
+  readonly posture: { readonly answered: Readonly<Partial<Record<AttackId, number>>>; readonly fire: Readonly<Record<ProjectileState['kind'], number>> };
+}

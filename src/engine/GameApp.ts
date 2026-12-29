@@ -675,8 +675,8 @@ export class GameApp implements GameCommands {
       this.presented.clear();
       this.toBeat=null;
       this.training=new PracticeStats();
-      const {biome,arms,player}=sim.state;
-      this.sim.startRun({biome,arms,seed:run.seed});
+      const {biome,arms,calling,player}=sim.state;
+      this.sim.startRun({biome,arms,calling,seed:run.seed});
       this.sim.debug.setInvulnerable(false);
       this.ghost={sim,run,next,finished:false};
       this.env.ghost=player;

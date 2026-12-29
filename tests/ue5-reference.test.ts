@@ -32,8 +32,9 @@ function record() {
   return { tape, outcome: outcomeOf(sim.state) };
 }
 
-/** What the state has got since, for a skill that this run does not use. All the rest has to be the same to the last digit. */
-const SINCE = new Set(['thrust', 'thrustLeft', 'thrustBuffer']);
+/** What the state has got since: a skill that this run does not use, and the name of what he fights as. All the rest has to be the same
+ * to the last digit. */
+const SINCE = new Set(['thrust', 'thrustLeft', 'thrustBuffer', 'calling']);
 function serialize(key: string, value: unknown) {
   if (SINCE.has(key)) return undefined;
   if (value instanceof Map || value instanceof Set) return [...value];
@@ -97,8 +98,10 @@ it('reproduces the ordinary 09d97f4 tape at 60 Hz and checks the local Node scor
     const file = join(folder, 'rules.mjs');
     writeFileSync(file, code);
     const scorer = await import(/* @vite-ignore */ file);
-    const { tape, outcome } = record();
-    assert.deepEqual(tape, new Uint8Array(readFileSync('docs/ue5/ordinary-12345.tape')));
+    // Since then a tape also says, in front of everything else, what he fights as. The rest of it is byte for byte the same.
+    const { tape: written, outcome } = record(), tape = new Uint8Array(readFileSync('docs/ue5/ordinary-12345.tape'));
+    assert.deepEqual(written, Uint8Array.from([128, ...tape]));
+    assert.equal(outcome.details.calling, 'sword');
     const save = process.env.HK_UE5_CAPTURE === '1';
     const { lines, ...first } = trace(tape, save);
     for (let i = 1; i < 3; i++) {
@@ -106,7 +109,7 @@ it('reproduces the ordinary 09d97f4 tape at 60 Hz and checks the local Node scor
       assert.deepEqual(again, first, 'Replay ' + (i + 1));
     }
     assert.deepEqual(first.outcome, outcome);
-    assert.deepEqual(scorer.replay(tape, seed, ticks), outcome);
+    for (const one of [tape, written]) assert.deepEqual(scorer.replay(one, seed, ticks), outcome);
     assert.deepEqual(first.slashTicks, [247, 291, 315]);
     assert.deepEqual([outcome.wave, outcome.kills, outcome.points, outcome.time], [3, 77, 885, 60]);
     // The version that wrote the reference, and the one that plays it to the same end today. A new name here is a new version of the rules,
@@ -121,9 +124,9 @@ it('reproduces the ordinary 09d97f4 tape at 60 Hz and checks the local Node scor
       mkdirSync(dir, { recursive: true });
       writeFileSync(join(dir, 'ordinary.tape'), tape);
       writeFileSync(join(dir, 'ticks.ndjson'), lines.join(''));
-      writeFileSync(join(dir, 'ordinary.json'), JSON.stringify(result, null, 2) + '\n');
+      writeFileSync(join(dir, 'ordinary.json'), JSON.stringify(result, serialize, 2) + '\n');
     }
-    assert.deepEqual(result, JSON.parse(readFileSync('docs/ue5/ordinary-12345.json', 'utf8')));
+    assert.deepEqual(JSON.parse(JSON.stringify(result, serialize)), JSON.parse(readFileSync('docs/ue5/ordinary-12345.json', 'utf8')));
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }

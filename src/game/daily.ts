@@ -1,7 +1,7 @@
 /**
  * Nhật Luyện, the trial of the day: one run for everybody, dealt by the board. Its seed bears a mark, and with the mark
- * the seed decides everything he could otherwise choose: the season it begins in, his arms, and one omen that hangs
- * over it from the first wave to the last. So the board needs to know nothing about it but the seed.
+ * the seed decides everything he could otherwise choose but his calling: the season it begins in, his arms, and one omen
+ * that hangs over it from the first wave to the last. So the board needs to know nothing about it but the seed.
  */
 import { ARMS_ORDER, BIOME_ORDER, OMEN_ORDER } from './config';
 import { Math } from './exact';

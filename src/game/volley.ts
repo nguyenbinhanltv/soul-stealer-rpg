@@ -112,7 +112,7 @@ function advanceVolley(w: World): void {
   if (plan.called) heed(w);
   switch (volley.phase) {
     case 'ready':
-      if (w.state.school && !canLink(player)) break;
+      if (w.state.school && !canLink(w)) break;
       if (player.action === 'dash' || player.action === 'myriad' || isFlashing(player) || isThrusting(player)) break;
       if (wheelPressed && w.state.wheel.ready) raiseWheel(w);
       else if (pressed) launch(w);

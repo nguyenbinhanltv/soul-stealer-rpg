@@ -22,7 +22,10 @@ it('retains the original arena contact timings and result on every replay', () =
     expect(tick).toBe(reference.ticks);
     expect(sim.state.phase).toBe(reference.phase);
     expect(events).toEqual(reference.events);
-    expect(outcomeOf(sim.state)).toEqual(reference.outcome);
+    const { details: { calling, ...details }, ...result } = outcomeOf(sim.state);
+    expect({ ...result, details }).toEqual(reference.outcome);
+    // There was nobody else yet.
+    expect(calling).toBe('sword');
   }
 });
 
