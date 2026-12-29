@@ -157,8 +157,11 @@ Nằm sau cờ `arena`, đang tắt trên bản công khai. Cách bật, giới 
 | Thú, phước, đồ dùng một lần | Không mang vào |
 
 - **Trước trận:** hai bên thấy Lực chiến của nhau và từng phần tạo nên nó.
-- **Hết 120 giây:** so phần trăm HP còn lại.
-- **Cân bằng:** lời mời hoặc cờ có lựa chọn này thì cả hai dùng số của nhân vật mới.
+- **Ba hiệp:** ai thắng hai hiệp trước thì thắng trận. Mỗi hiệp tối đa 90 giây, hết giờ thì so phần trăm HP còn lại. Hiệp hòa không tính cho ai.
+- **Giữa hai hiệp:** nghỉ 8 giây, HP đầy lại, và mỗi bên được chọn bộ khác. Đối thủ chỉ biết khi hiệp mới bắt đầu.
+- **Mép sàn:** giữ người lại chứ không xử thua. Đứng sát mép không an toàn hơn: đòn nào trúng ở giữa sàn cũng trúng ở mép với cùng số HP, và lướt vào mép không thoát lâu hơn. Máy đấu luôn dựa mép thắng dưới 56% ở cả ba lớp (`tests/world/arenaRounds.test.ts`).
+- **Cân bằng:** lời mời hoặc lượt tìm trận có lựa chọn này thì cả hai dùng số của nhân vật mới.
+- **Đấu bóng:** máy điều khiển đồ của một người chơi khác, ở ba mức Mới, Quen, Giỏi. Không ghi kết quả. Khi tìm trận quá 60 giây mà chưa gặp ai, trang mời đấu bóng trong lúc chờ. Tìm được người thật thì trận với bóng dừng lại.
 
 Số của nhân vật mới, 200 HP:
 
@@ -188,7 +191,7 @@ Số của nhân vật mới, 200 HP:
 
 - **Chưa đạt:** Trận sư mới gặp Kiếm Sĩ mới còn 44%, ngoài khoảng 45–55%. Võ phu mới gặp Trận sư mới nằm sát mép trên, có lượt đo ra 55,5%. Hai ô này để bước Vf và 6a chỉnh, trước khi mở xếp hạng.
 - **Sai số:** cùng một ô chênh 1–3 điểm giữa các lượt đo.
-- **Trận dài:** người chơi giỏi đấu trung bình 101–113 giây, gần hết 120 giây. Bước Vc định mỗi hiệp tối đa 90 giây, nên nhiều hiệp giữa hai người giỏi sẽ phải phân định bằng phần trăm HP.
+- **Hiệp 90 giây:** bảng trên đo khi một trận dài tối đa 120 giây. Đo lại với hiệp 90 giây, 1.200 hiệp mỗi ô, thì tỉ lệ thắng vẫn trong 45–56%. Hiệp giữa hai người giỏi dài trung bình 83–89 giây, nên phần lớn được phân định bằng phần trăm HP.
 - **Bài thử:** `tests/world/arenaBalance.test.ts` giữ cho ô tệ nhất không tệ hơn, và chỉ nhìn sơ các ô còn lại. Sau khi đổi số, chạy lại lệnh đo. Thêm `--strict` thì lệnh báo lỗi khi còn ô ngoài 45–55%.
 
 Bên yếu hơn thắng bao nhiêu, khi hai người cùng lớp và cùng tay nghề. Phần chênh Lực chiến chia đều cho HP và lực, 3.000 trận mỗi ô:
