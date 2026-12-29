@@ -11,6 +11,7 @@ import {
   fightAt,
   fights,
   isNext,
+  nextDoor,
   omens,
   perils,
   roles,
@@ -66,9 +67,7 @@ export function WorldRuns({ hero: h, frame: f, self, track, send, open, near, bu
   const b = h.journey!.runs!,
     run = f.run?.kind === 'hunt' ? undefined : f.run,
     q = f.lobby?.kind === 'hunt' ? undefined : f.lobby;
-  const [kind, select] = useState<Dungeon>(
-    q?.kind ?? (h.quests.includes('kiln') && !h.quests.includes('palace') ? 'palace' : 'kiln'),
-  );
+  const [kind, select] = useState<Dungeon>(q?.kind ?? nextDoor(h) ?? 'kiln');
   const [difficulty, mode] = useState('0'),
     [role, prefer] = useState<Role>('blade'),
     [lang, speak] = useState('vi');
@@ -210,11 +209,14 @@ export function WorldRuns({ hero: h, frame: f, self, track, send, open, near, bu
       )}
       <Omen fight={fightAt(kind, step)} t={t} />
       {!!hard && <p>Hiểm · {peril(t, fightAt(kind, step))}</p>}
-      <p>
-        {spec.fights.length > 1 && t('lords.kept', { n: ticketHours }) + ' '}
-        Giải thế, đỡ đòn hoặc {v('chém lõi')} đều đặn suốt trận để nhận{' '}
-        {prize(kind, step, !!hard)} ở ải này.
-      </p>
+      {isLord(kind) ? (
+        <p>{t('lords.earn', spoils(kind, step, !!hard))}</p>
+      ) : (
+        <p>
+          {t('lords.kept', { n: ticketHours })} Giải thế, đỡ đòn hoặc {v('chém lõi')} đều đặn suốt trận để nhận{' '}
+          {prize(kind, step, !!hard)} ở ải này.
+        </p>
+      )}
       {need ? (
         <p className="world-unmet">{isLord(kind) ? t(`lords.${kind}Entry`) : need} để mở cửa.</p>
       ) : f.area !== 'shore' || distance(self, origin) >= 18 ? (

@@ -1,5 +1,5 @@
 import { HZ } from '../../src/world/protocol';
-import type { Stroke } from '../../src/world/lords';
+import type { Stroke, Tip } from '../../src/world/lords';
 import { court } from '../../src/world/runs';
 import { distance, offset, toward, type Point } from '../../src/world/shore';
 import type { Hit } from '../../src/world/hits';
@@ -34,6 +34,10 @@ export class FoxRoom extends LordRoom {
   /** Everybody who sits in the mist, she herself among them, until the last of them has leapt. */
   private dens: Den[] = [];
   private known = false;
+  /** When the mist last cleared. */
+  private cleared = 0;
+  /** Until when somebody has the fire of a shadow under his feet. */
+  private readonly burning = new Map<string, number>();
   constructor(...door: Doorway) {
     super('fox', offset(court, Math.PI, 7), stamina, 'foxCircles', ...door);
     this.lord.face = 0;
@@ -196,11 +200,12 @@ export class FoxRoom extends LordRoom {
       this.show('move', 'maze', maze.clears + seeks, 'foxHides');
       yield* this.wait(maze.clears);
       for (const { mob } of this.dens) mob.away = false;
-      for (let i = 0; i < seeks; i++) {
-        if (this.known) return yield* this.reels();
+      this.cleared = this.zone.t;
+      for (let i = 0; i < seeks && !this.known; i++) {
         for (const { mob } of this.dens) this.look(mob, this.nearest(mob));
         yield;
       }
+      if (this.known) return yield* this.reels();
     }
     yield* this.leaps();
     if (this.known) return yield* this.reels();
@@ -260,7 +265,7 @@ export class FoxRoom extends LordRoom {
       const from = { x: mob.x, z: mob.z },
         reach = this.toRim(from, mob.face, 10.5);
       den.leap = this.throw({ shape: 'lane', ...from, face: mob.face, reach, width: maze.width }, maze.harm, {
-        ...{ wait: maze.notice, heavy: 'fall' },
+        ...{ wait: maze.notice, heavy: 'fall', by: mob },
       });
       den.to = offset(from, mob.face, reach);
       Object.assign(mob, { anim: 'crouch', until: now + maze.notice });
@@ -291,15 +296,30 @@ export class FoxRoom extends LordRoom {
     this.dens = [];
     Object.assign(this.lord, { anim: 'idle', away: false });
   }
+  /** One of them that has not leapt yet, so that somebody still has to tell which it is. */
+  private unsure(m: Mob) {
+    return this.dens.find(({ mob, gone, leap }) => mob === m && !gone && !(leap && leap.lands <= this.zone.t));
+  }
+  veiled(m: Mob) {
+    return !!this.unsure(m);
+  }
+  /** Whether he has gone for this one. What has lain on the ground since before the mist cleared has not. */
+  private sought({ from, family }: Hit) {
+    return living(from) && !(family && this.zone.drawn(from.id).some((ring) => ring.began < this.cleared));
+  }
+  protected override tipOf(id = ''): Tip {
+    return (this.burning.get(id) ?? 0) > this.zone.t ? 'foxBurns' : super.tipOf();
+  }
   override damage(m: Mob, hits: Hit[]) {
-    const den = this.dens.find((d) => d.mob === m);
-    if (!den || den.gone) return m === this.lord ? super.damage(m, hits) : 0;
-    const by = hits.filter((h) => living(h.from));
+    const den = this.unsure(m);
+    // In the air a shadow is nothing to strike at, and whoever turns her own leap has wounded her but not found her.
+    if (!den) return m === this.lord ? super.damage(m, hits) : 0;
+    const by = hits.filter((h) => this.sought(h));
     if (m.away || !by.length) return 0;
     if (m === this.lord) {
       this.known = true;
       for (const { from } of by) this.solved(from.id);
-      return super.damage(m, hits);
+      return super.damage(m, by);
     }
     // Fire is all there is to a shadow, and it goes for whoever has cut it open, from however far.
     den.gone = true;
@@ -307,9 +327,9 @@ export class FoxRoom extends LordRoom {
     this.zone.mobs.delete(m.id);
     for (const p of new Set(by.map((h) => h.from))) {
       this.effort.record(p.id);
-      this.throw({ shape: 'fan', x: p.x, z: p.z, face: 0, reach: burst.reach }, burst.harm, { firm: true });
+      const { lands } = this.throw({ shape: 'fan', x: p.x, z: p.z, face: 0, reach: burst.reach }, burst.harm, { firm: true });
+      this.burning.set(p.id, lands);
     }
-    this.tip = 'foxBurns';
     return 0;
   }
 }

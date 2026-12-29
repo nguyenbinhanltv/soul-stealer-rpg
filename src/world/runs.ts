@@ -133,17 +133,17 @@ export const duties: Record<Fight, Record<Role, string>> = {
     cover: 'Đỡ hoặc né đòn chuông gần người đi ấn.',
   },
   dragon: {
-    lead: 'Theo dõi vệt nước, gọi chỗ nó trồi lên và khe hở của lũ.',
+    lead: 'Theo dõi vệt nước, báo chỗ nó trồi lên và khe hở của lũ.',
     blade: 'Bám sát đầu rồng, dồn đòn khi nó đuối sức.',
     cover: 'Đứng gần đầu rồng, đỡ cú đớp cho cả đội.',
   },
   giant: {
-    lead: 'Đứng xa hắn để dụ tay đánh xuống chỗ trống.',
+    lead: 'Đứng xa nó để dụ tay đánh xuống chỗ trống.',
     blade: 'Dồn đòn vào bàn tay vừa đánh, trước khi nó rút về.',
     cover: 'Đỡ bàn tay giáng và cánh tay quét cho cả đội.',
   },
   fox: {
-    lead: 'Nhìn mặt nước tìm con thật, gọi chỗ nó ngồi.',
+    lead: 'Nhìn mặt nước tìm con thật, báo chỗ nó ngồi.',
     blade: 'Dồn đòn khi nó choáng hoặc thở dốc.',
     cover: 'Đứng gần nó, đỡ cú vồ cho cả đội.',
   },
@@ -166,7 +166,7 @@ export const omens: Partial<Record<Fight, string>> = {
   bell: 'Cứ hai đòn, chuông gọi lại một thế. Nước đẩy lùi, lửa cháy trên sàn, băng làm trượt chân. Dấu hiện trước một giây.',
   dragon: 'Rồng lặn thì không gì chạm tới. Vệt nước chỉ chỗ nó trồi lên. Lũ là bức tường nước có một khe hở.',
   giant: 'Nó đứng yên một chỗ, không gì chạm tới. Chỉ bàn tay vừa đánh mới hở, cho tới khi rút về.',
-  fox: 'Tan vào sương, nó hiện ra thành nhiều con. Chỉ con thật soi bóng dưới nước. Chém nhầm thì lửa bùng dưới chân người chém.',
+  fox: 'Tan vào sương, nó hiện ra thành nhiều con, Tự đánh dừng lại. Chỉ con thật soi bóng dưới nước. Chém nhầm thì lửa bùng dưới chân người chém.',
 };
 export type Rune = Point & { label: string; done: boolean };
 /** The mark that is led about, drawn as the boat itself. */
@@ -260,6 +260,8 @@ export function allowed(h: Hero, kind: Dungeon) {
   if (!doorsOf(h).includes(kind)) return 'Chưa mở phụ bản này';
   return h.quests.includes(expeditions[kind].need) ? '' : expeditions[kind].entry;
 }
+/** The door that somebody has come to and has not been through yet. */
+export const nextDoor = (h: Hero) => doorsOf(h).find((kind) => !allowed(h, kind) && !h.quests.includes(kind));
 /** What was decided before the last guardian, for the chapter that asks again. Both choices stay open there. */
 export function vowed(h: Hero) {
   const boat = h.quests.includes('run-boat'),

@@ -30,12 +30,14 @@ export default area({
   fox_cover: 'Stay near her and parry the pounce for the others.',
   foxPeril: 'The mist comes down a second time in the maze, and they change places.',
   foxOmen:
-    'She fades into the mist and comes back several times over. Only the real one is mirrored in the water. Whoever cuts a shadow has its fire under his feet.',
+    'She fades into the mist and comes back several times over, and Auto attack stops. Only the real one is mirrored in the water. Whoever cuts a shadow has its fire under his feet.',
 
   /** While nothing reaches him, in the corner where the goal stands. */
   wait: 'Wait for an opening',
   /** At a door with more than one fight behind it. */
   kept: { one: 'Each lord who falls is kept for {n} hour.', other: 'Each lord who falls is kept for {n} hours.' },
+  /** What a fight pays, and what for. */
+  earn: 'Strike at every opening or parry, all through the fight, to earn {xp} cultivation · {ash} ash.',
   leave: 'You give up the fight with {boss} and what you earned in it.',
   leaveKept: 'Your last checkpoint stays, and your companions can fight on.',
   leaveOn: 'Your companions can fight on.',
@@ -73,7 +75,7 @@ export default area({
   foxFires: 'Her fires go where you stood. Keep moving!',
   foxOpen: 'She is out of breath. Strike!',
   foxVeils: 'She is about to fade into the mist.',
-  foxHides: 'Only the real one is mirrored in the water. Strike her!',
+  foxHides: 'Only the real one is mirrored in the water. Strike her yourself!',
   foxBurns: 'That was a shadow! Leave the fire under your feet.',
   foxLeaps: 'They leap at you one by one. Parry, or leave the red strip.',
   foxFound: 'That is the real one! She reels. Strike!',

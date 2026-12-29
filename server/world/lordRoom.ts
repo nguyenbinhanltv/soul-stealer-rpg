@@ -18,8 +18,10 @@ type How = Pick<Stroke, 'run' | 'firm'> & {
   runs?: number;
   /** What it does to whoever cannot stand up to it, as the slams and cleaves of the guardians do. */
   heavy?: Heavy;
+  /** Whose blow it is, and so who feels the answer to a guard. Without it the lord himself. */
+  by?: Mob;
 };
-type Dealt = { harm: number; heavy?: Heavy; meant: string[]; met: Set<string> };
+type Dealt = { by: Mob; harm: number; heavy?: Heavy; meant: string[]; met: Set<string> };
 
 export type Doorway = [ticket: Ticket, t: number, guests?: string[], areaPreview?: boolean];
 /** A lord of the Tower in a dungeon of his own. What he does is one script that is read tick by tick, and every blow in it
@@ -87,7 +89,7 @@ export abstract class LordRoom extends Trial {
   protected *wait(ticks: number): Script {
     for (let i = 0; i < ticks; i++) yield;
   }
-  protected throw(plate: Plate, harm: number, { wait = 0, runs = 0, run, firm, heavy }: How = {}) {
+  protected throw(plate: Plate, harm: number, { wait = 0, runs = 0, run, firm, heavy, by = this.lord }: How = {}) {
     const { t } = this.zone,
       lands = t + Math.max(wait, firm ? shown.ground : shown.body),
       s: Stroke = { ...plate, id: ++this.serial, from: t, lands, ends: lands + runs };
@@ -96,7 +98,7 @@ export abstract class LordRoom extends Trial {
     if (firm) s.firm = true;
     const { standing } = this;
     this.strokes.push(s);
-    this.dealt.set(s, { harm, heavy, meant: standing.filter((p) => touches(s, p)).map((p) => p.id), met: new Set() });
+    this.dealt.set(s, { by, harm, heavy, meant: standing.filter((p) => touches(s, p)).map((p) => p.id), met: new Set() });
     for (const p of standing) this.zone.urgent.add(p.id);
     return s;
   }
@@ -110,9 +112,9 @@ export abstract class LordRoom extends Trial {
     const { t } = this.zone;
     for (const s of this.strokes) {
       if (t < s.lands) continue;
-      const { harm, heavy, meant, met } = this.dealt.get(s)!,
+      const { by, harm, heavy, meant, met } = this.dealt.get(s)!,
         found: Fighter[] = [];
-      this.zone.strike(this.lord, {
+      this.zone.strike(by, {
         damage: harm,
         firm: s.firm,
         heavy,
@@ -156,13 +158,18 @@ export abstract class LordRoom extends Trial {
     }
     return Math.min(m.hp, damage);
   }
-  view(): RunView {
-    const { ticket, lord } = this;
+  /** What somebody reads about it. Most of the time all of them read the same. */
+  protected tipOf(_?: string): Tip {
+    return this.tip;
+  }
+  view(id?: string): RunView {
+    const { ticket, lord } = this,
+      tip = this.tipOf(id);
     return {
       kind: ticket.kind,
       boss: this.boss,
       step: ticket.step,
-      hint: tips[this.tip],
+      hint: tips[tip],
       seconds: Math.ceil(Math.max(0, this.deadline - this.zone.t) / HZ),
       marks: [],
       shield: !!lord.away,
@@ -173,7 +180,7 @@ export abstract class LordRoom extends Trial {
         since: this.since,
         until: this.until,
         strokes: this.strokes,
-        tip: this.tip,
+        tip,
         ...(lord.away && { away: true }),
         ...(this.roused && { roused: true }),
       },

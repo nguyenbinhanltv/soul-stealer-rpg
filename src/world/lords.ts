@@ -64,7 +64,7 @@ export const tips = {
   foxFires: 'Lửa bay tới chỗ bạn vừa đứng. Đi liên tục!',
   foxOpen: 'Nó thở dốc. Tấn công!',
   foxVeils: 'Nó sắp tan vào sương.',
-  foxHides: 'Chỉ con thật soi bóng dưới nước. Chém trúng nó!',
+  foxHides: 'Chỉ con thật soi bóng dưới nước. Tự tay chém nó!',
   foxBurns: 'Nhầm bóng! Rời vòng lửa dưới chân.',
   foxLeaps: 'Chúng lần lượt lao tới. Đỡ, hoặc rời dải đỏ.',
   foxFound: 'Đúng con thật! Nó choáng, tấn công!',

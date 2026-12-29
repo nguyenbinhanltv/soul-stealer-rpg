@@ -24,7 +24,7 @@ import { dares, focusTask, goalState, marksOf, merits, milestones, paths, trial,
 import { marketLock } from './market';
 import { doors, fought, grounds, profile, xpText } from './progression';
 import { nextRecipe } from './route';
-import { allowed, expeditions, fightAt, fights, hardMedal, ticketFor, type Dungeon } from './runs';
+import { allowed, doorsOf, expeditions, fightAt, fights, hardMedal, nextDoor, ticketFor, type Dungeon } from './runs';
 import type { Area } from './build';
 import { marks as landmarks } from './shore';
 import {
@@ -536,24 +536,24 @@ export function agenda(h: Hero, now: number): Step[] {
   }
 
   if (enabled(h, 'runs')) {
-    // Both halls told once, the same guardians wait in their hard form. One medal each, and never more power.
-    const hard = (['kiln', 'palace'] as Dungeon[]).find(
-      (k) => tier(h) >= 6 && !allowed(h, k) && !j.runs!.medals.includes(hardMedal(k)),
-    );
-    const kind = (['palace', 'kiln'] as Dungeon[]).find((k) => !allowed(h, k) && !h.quests.includes(k)) ?? hard;
-    const saved = (['kiln', 'palace'] as Dungeon[]).find((k) => ticketFor(h, k, now));
-    const pick = saved ?? kind;
+    // Every door gone through once, the same guardians wait in their hard form. One medal each, and never more power.
+    const doors = doorsOf(h),
+      hard = doors.find((k) => tier(h) >= 6 && !allowed(h, k) && !j.runs!.medals.includes(hardMedal(k))),
+      saved = doors.find((k) => ticketFor(h, k, now)),
+      pick = saved ?? nextDoor(h) ?? hard;
     // The chapter above already leads there.
     if (pick && !out.some((s) => s.kind === 'story' && s.page === 'runs')) {
       const ticket = ticketFor(h, pick, now),
-        step = ticket?.step ?? 0;
+        step = ticket?.step ?? 0,
+        boss = fights[fightAt(pick, step)],
+        all = expeditions[pick].fights.length;
       add({
         kind: 'run',
         title: expeditions[pick].name + ((ticket ? ticket.hard : h.quests.includes(pick)) ? ' · Hiểm' : ''),
         detail:
-          (saved ? 'Tiếp từ ải ' : 'Ải ') + (step + 1) + ' · ' + fights[fightAt(pick, step)] + ' · Lưu sau từng ải',
+          all > 1 ? (saved ? 'Tiếp từ ải ' : 'Ải ') + (step + 1) + ' · ' + boss + ' · Lưu sau từng ải' : boss + ' · Một trận',
         minutes: 5,
-        far: 5 * (expeditions[pick].fights.length - step),
+        far: 5 * (all - step),
         page: 'runs',
         pin: 'dock',
         until: ticket?.expires,

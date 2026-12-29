@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { createElement } from 'react';
 import { expect, it, vi } from 'vitest';
 import { Encounter } from '../../server/world/encounter';
+import type { FoxRoom } from '../../server/world/fox';
 import { lordRooms } from '../../server/world/goals';
 import { LordRoom, type Doorway, type Script } from '../../server/world/lordRoom';
 import { Region, type RegionEvent } from '../../server/world/region';
@@ -9,6 +10,7 @@ import { initial } from '../../server/world/store';
 import english from '../../src/i18n/en/lords';
 import vietnamese from '../../src/i18n/vi/lords';
 import { freshHero, strength } from '../../src/world/build';
+import { callings, type Calling } from '../../src/world/callings';
 import { court, rooted, doorsOf, duties, expeditions, fights, omens, passage, perils, type Ground, type Passage, type Ticket } from '../../src/world/runs';
 import type { Fighter } from '../../src/world/hits';
 import { features, unlock } from '../../src/world/journey';
@@ -29,7 +31,7 @@ import {
 } from '../../src/world/lords';
 import { HZ, key, type Frame } from '../../src/world/protocol';
 import { applyRelic, lordNumber, lordsOf, treasureOf } from '../../src/world/relics';
-import { distance, offset, origin, type Point } from '../../src/world/shore';
+import { distance, offset, origin, toward, type Point } from '../../src/world/shore';
 import { loud, Warnings } from '../../src/world/warnings';
 import { threatens } from '../../src/render/vfx/clear';
 import { signs, touches as onSign } from '../../src/render/worldSigns';
@@ -39,8 +41,8 @@ import { stage } from './stage';
 
 // The server draws this number, and the same hands need the same ticks for it.
 vi.mock('node:crypto', async (load) => ({ ...(await load<typeof import('node:crypto')>()), randomInt: () => 4 }));
-function hero(without: readonly string[] = []) {
-  const h = freshHero('An');
+function hero(without: readonly string[] = [], calling?: Calling) {
+  const h = freshHero('An', calling);
   unlock(h, features.filter((f) => !without.includes(f)), 0);
   h.quests.push('warden', 'lake', 'kiln', 'palace', ...lordKinds);
   return h;
@@ -50,20 +52,22 @@ const spec = (kind: LordKind, members = ['a'], hard = false, seed = 4): Ticket =
   expires: Date.now() + 86400000,
 });
 type Opened = { r: LordRoom; people: Fighter[] };
-function open(kind: LordKind, count = 1, hard = false, seed = 4): Opened {
+/** Whether somebody has found the fox in the maze. */
+const known = (r: LordRoom) => (r as FoxRoom)['known'];
+function open(kind: LordKind, count = 1, hard = false, seed = 4, calling?: Calling): Opened {
   const ids = Array.from({ length: count }, (_, i) => String(i)),
     r = new lordRooms[kind](spec(kind, ids, hard, seed), 0);
-  return { r, people: ids.map((id, i) => r.zone.join(id, hero(), r.door(i))) };
+  return { r, people: ids.map((id, i) => r.zone.join(id, hero([], calling), r.door(i))) };
 }
 type Told = { seen: Map<number, Stroke>; hurt: number };
 /** Everybody plays carefully until it is over, or until `stop` says so. */
-function play({ r, people }: Opened, stop?: (v: LordView) => boolean): Told {
+function play({ r, people }: Opened, stop?: (v: LordView) => boolean, blind = false): Told {
   const seen = new Map<number, Stroke>();
   let hurt = 0;
   while (!r.won && r.zone.t < r.deadline && people.some((p) => !p.dead)) {
     for (const p of people) {
       p.lastInput = r.zone.t;
-      p.input = careful(r, p);
+      p.input = careful(r, p, { blind });
     }
     r.zone.step();
     for (const s of r.view().lord!.strokes) seen.set(s.id, s);
@@ -322,6 +326,36 @@ it('brings the tail up under whoever stands apart from the head', () => {
   expect([a, b].map((p) => Math.min(distance(p, head), distance(p, tail)) < 0.3)).toEqual([true, true]);
   expect(distance(head, tail)).toBeGreaterThan(15);
 });
+it('lies on the strip that is shown when it rolls over, with the head and with everything that follows it', () => {
+  let rolls = 0;
+  for (const seed of [1, 2, 3]) {
+    const opened = open('dragon', 1, false, seed),
+      { r } = opened,
+      swum: Point[] = [];
+    let began = 0;
+    play(opened, (v) => {
+      if (v.act !== 'roll') return false;
+      const { x, z } = r.enemies[0];
+      if (v.motion === 'move') began = swum.push({ x, z }) === 1 ? r.zone.t : began;
+      if (v.motion !== 'windup' || !swum.length) return false;
+      const strip = v.strokes.find((s) => s.shape === 'band')!;
+      // It has come round by itself, and not because the time for it was over.
+      expect(v.since - began).toBeLessThan(280);
+      // The strip is a good sixteen metres long, and so is what it has just swum along it.
+      const length = 2 * strip.half! * strip.reach;
+      let back = 0;
+      for (let i = swum.length - 1; i > 0 && back < length; i--) {
+        expect(Math.abs(distance(swum[i], strip) - strip.reach), String(back)).toBeLessThan(0.4);
+        expect(touches(strip, swum[i])).toBe(true);
+        back += distance(swum[i], swum[i - 1]);
+      }
+      expect(back).toBeGreaterThanOrEqual(length);
+      swum.length = 0;
+      return ++rolls % 3 === 0;
+    });
+  }
+  expect(rolls).toBe(9);
+});
 it('leaves one gap in the flood that is wide enough, never where somebody waits, and on the hard way a second one elsewhere', () => {
   for (const hard of [false, true])
     for (const seed of [1, 2, 3, 4, 5]) {
@@ -526,7 +560,16 @@ it('burns whoever cuts a shadow, from however far, and lies open for whoever fin
   const fire = cut()!;
   expect([r.zone.mobs.has(near.id), real.hp, !!r.credit.get(p.id)?.solved]).toEqual([false, full, false]);
   // Right under him, and shown as long as whatever burns.
-  expect([distance(fire, p) < 0.4, fire.firm, fire.lands - fire.from, r.view().lord!.tip]).toEqual([true, true, 60, 'foxBurns']);
+  expect([distance(fire, p) < 0.4, fire.firm, fire.lands - fire.from]).toEqual([true, true, 60]);
+  // He reads that he has to get away, for as long as the fire is there. The others still have to find her.
+  const reads = (id?: string) => {
+    const { lord, hint } = r.view(id);
+    expect(hint).toBe(tips[lord!.tip]);
+    return lord!.tip;
+  };
+  expect([reads(p.id), reads('somebody'), reads()]).toEqual(['foxBurns', 'foxHides', 'foxHides']);
+  while (r.zone.t < fire.lands) r.zone.step();
+  expect(reads(p.id)).toBe('foxHides');
   Object.assign(p, offset(court, 0, 5), { hp: p.max, immune: 0 });
   r['damage'](far, [{ from: p, power: 40 }] as never);
   const second = r.view().lord!.strokes.at(-1)!;
@@ -567,6 +610,140 @@ it('has all of them leap one after the other when nobody has found her, and take
   // Nothing of it stays, and she is out of breath.
   expect([foxes(r).length, r.view().lord!.motion, r.enemies[0].away]).toEqual([1, 'recover', false]);
 });
+it('gives whoever guards the leap of a shadow nothing but his guard, and wounds her only through her own', () => {
+  const met = { shade: 0, own: 0, down: 0 };
+  for (const seed of [1, 2, 3, 4, 5, 6])
+    for (const guards of [true, false]) {
+      const opened = open('fox', 1, false, seed),
+        { r, people } = opened,
+        [p] = people,
+        [lord] = r.enemies;
+      until(opened, 'maze', 'attack');
+      Object.assign(p, { auto: false, immune: 0 });
+      while (r.view().lord!.motion === 'attack') {
+        const { strokes } = r.view().lord!,
+          blow = nextBlow(strokes, p, r.zone.t),
+          full = lord.hp;
+        p.lastInput = r.zone.t;
+        p.input = { x: 0, z: 0, keys: guards && blow && blow.warn - r.zone.t === 4 ? key.slash : 0 };
+        if (!guards) p.hp = p.max;
+        r.zone.step();
+        const now = strokes.find((s) => s.lands === r.zone.t);
+        if (!now) continue;
+        const from = foxes(r).find((m) => distance(m, now) < 0.1)!,
+          hers = from === lord;
+        // Whether he has turned it or it has thrown him down, he looks at the one that came.
+        if (guards) expect(p.anim).toBe('parry_1');
+        if (p.anim === 'parry_1' || p.anim === 'fall') expect(Math.cos(p.face - toward(p, now))).toBeCloseTo(1);
+        if (p.anim === 'fall') met.down++;
+        expect(lord.hp < full).toBe(guards && hers);
+        expect([known(r), r.view().lord!.act]).toEqual([false, 'maze']);
+        if (guards) met[hers ? 'own' : 'shade']++;
+      }
+      // Nobody has found her, so she is only out of breath, and no longer than that.
+      const v = r.view().lord!;
+      expect([v.act, v.motion, v.until - v.since]).toEqual(['maze', 'recover', 90]);
+    }
+  expect(met).toEqual({ shade: 12, own: 6, down: 6 });
+});
+it('lets nobody cut one of them in the maze who has not asked for it, whatever strikes for him', () => {
+  for (const calling of callings)
+    for (const seed of [1, 2, 3, 4]) {
+      const opened = open('fox', 1, false, seed, calling),
+        { r, people } = opened,
+        [p] = people;
+      cleared(opened);
+      expect([p.auto, foxes(r).length]).toEqual([true, 3]);
+      // Close to one of them, where it always strikes.
+      Object.assign(p, offset(foxes(r)[seed % 3], foxes(r)[seed % 3].face, 1.5), { immune: 0 });
+      while (r.view().lord!.motion === 'move') {
+        p.lastInput = p.lastActive = r.zone.t;
+        r.zone.step();
+        expect([foxes(r).length, known(r), p.anim.startsWith('slash')]).toEqual([3, false, false]);
+      }
+      // Once she lies there and pants it goes on by itself.
+      while (r.view().lord!.motion === 'attack') {
+        Object.assign(p, { hp: p.max, immune: r.zone.t + 9 });
+        r.zone.step();
+      }
+      const [lord] = r.enemies,
+        full = lord.hp;
+      Object.assign(p, offset(lord, lord.face, 1.5), { until: 0, hitAt: 0, free: 0 });
+      for (let i = 0; i < 80; i++) {
+        p.lastInput = p.lastActive = r.zone.t;
+        r.zone.step();
+      }
+      expect(lord.hp).toBeLessThan(full);
+    }
+});
+it('finds her with a circle drawn in the maze, and with none that has lain there from before', () => {
+  const opened = open('fox', 1, false, 4, 'seal'),
+    { r, people } = opened,
+    [p] = people;
+  p.auto = false;
+  until(opened, 'maze', 'windup');
+  const draw = () => {
+    p.lastInput = r.zone.t;
+    p.input = { x: 0, z: 0, keys: key.cast };
+    p.cast = p.until = 0;
+    r.zone.step();
+    return r.zone.drawn(p.id)[0];
+  };
+  const old = draw(),
+    { real, shades } = cleared(opened);
+  expect(r.zone.drawn(p.id)).toContain(old);
+  // Even where it burns right under them.
+  for (const m of [real, ...shades]) Object.assign(m, { x: old.x, z: old.z });
+  const beats = old.beat,
+    full = real.hp;
+  while (old.beat < beats + 2) r.zone.step();
+  expect([foxes(r).length, known(r), real.hp]).toEqual([3, false, full]);
+  Object.assign(p, offset(real, real.face, 4));
+  for (const m of shades) Object.assign(m, offset(real, Math.PI + real.face, 9));
+  const fresh = draw();
+  expect(distance(fresh, real)).toBeLessThan(fresh.radius);
+  while (!fresh.beat) r.zone.step();
+  r.zone.step();
+  expect([r.view().lord!.act, real.hp < full]).toEqual(['found', true]);
+});
+it('is found by a cut on any tick on which it is seen, the last one before the second mist as well', () => {
+  for (let n = 126; n <= 142; n++) {
+    const opened = open('fox', 1, true),
+      { r, people } = opened,
+      since = until(opened, 'maze', 'move').since;
+    while (r.zone.t < since + n) r.zone.step();
+    const [real] = foxes(r);
+    // The mist has come down again.
+    if (real.away) {
+      expect(n).toBeGreaterThan(139);
+      continue;
+    }
+    const at = { x: real.x, z: real.z },
+      hits = [{ from: people[0], power: 40 }] as never;
+    r['damage'](real, hits);
+    r.zone.step();
+    const v = r.view().lord!;
+    expect([v.act, v.motion, v.until - v.since, distance(at, real), real.away], String(n)).toEqual(['found', 'recover', 3 * HZ, 0, false]);
+  }
+});
+it('is worth looking at the water for: whoever guesses wins later, and has had fire under his feet', () => {
+  let looking = 0,
+    guessing = 0,
+    fires = 0;
+  for (const seed of [1, 2, 3]) {
+    const sees = open('fox', 1, false, seed),
+      guesses = open('fox', 1, false, seed);
+    play(sees);
+    const { seen } = play(guesses, undefined, true);
+    expect([sees.r.won, guesses.r.won]).toEqual([true, true]);
+    looking += sees.r.zone.t;
+    guessing += guesses.r.zone.t;
+    // Of all that she does only the leap out of the air and this are round.
+    fires += [...seen.values()].filter((s) => s.shape === 'fan' && s.firm).length;
+  }
+  expect(fires).toBeGreaterThan(6);
+  expect(guessing).toBeGreaterThan(looking * 1.1);
+}, 60_000);
 it('changes places in the mist once more on the hard way, and on that way only', () => {
   for (const hard of [false, true]) {
     const opened = open('fox', 1, hard),
@@ -690,6 +867,38 @@ it('leaves one HP to whoever wears the robe of bones, once, and again after full
   expect(hit(500)).toEqual([1, false]);
   expect(hit(500)).toEqual([0, true]);
 });
+it('carries the robe of bones over to where he goes next, so that no ferry and no stone gives him a second life', () => {
+  const w = room(['a']),
+    p = w.region.zone.people.get('a')!;
+  p.hero.quests.push('shrine');
+  const saved = () => {
+    for (let i = 0; i < 11 * HZ && !w.events.some((e) => e.op === 'persist'); i++) w.region.step();
+    const last = w.events.filter((e) => e.op === 'persist').at(-1)!;
+    w.events.length = 0;
+    w.region.handle({ op: 'settled' });
+    if (last.op !== 'persist') throw Error('nothing saved');
+    return last.positions.find(([id]) => id === 'a')![1];
+  };
+  Object.assign(p, offset(origin, 0, 30), { hp: 1, kept: true });
+  const place = JSON.parse(JSON.stringify(saved()));
+  expect(place).toMatchObject({ hp: 1, kept: true });
+  const next = new Region({ area: 'lake', limit: 4, saved: null }, () => {}),
+    seat = (at: object) => ({ id: 'a', hero: p.hero, receipt: '', place: { ...place, x: 0, z: 20, area: 'lake', ...at }, epoch: 'a', connected: true });
+  next.handle({ op: 'join', seats: [seat({})] });
+  next.step();
+  const there = next.zone.people.get('a')!;
+  expect([there.hp, there.kept]).toEqual([1, true]);
+  // Back in full health it is as good as new, here as there.
+  there.hp = there.max;
+  next.step();
+  expect(there.kept).toBe(false);
+  p.hp = p.max;
+  w.region.step();
+  expect(saved()).not.toHaveProperty('kept');
+  Object.assign(p, { kept: true, hp: 0, dead: w.region.zone.t });
+  expect(w.region.zone.respawn(p, true)).toBe(true);
+  expect([p.hp < p.max, p.kept]).toEqual([true, true]);
+});
 it('is hidden behind its flag: no door, no word of its treasure, and nobody gets in', () => {
   const shut = hero(['lords']);
   expect(doorsOf(shut)).toEqual(['kiln', 'palace']);
@@ -752,6 +961,9 @@ it('speaks of a checkpoint only at a door that keeps one, and shows the page whi
     expect(near).toHaveBeenLastCalledWith(kind);
     expect(seen.text()).toContain(vietnamese[`${kind}Omen`]);
     expect(seen.text()).not.toContain(kept);
+    // He has no stance to solve and no core.
+    expect(seen.text()).toContain('Đánh trúng lúc nó hở hoặc đỡ đòn đều đặn suốt trận để nhận 26 tu vi · 5 tro.');
+    expect(seen.text()).not.toContain('Giải thế');
   }
   run = inRun(enter('fox'), 'a');
   await seen.again();
@@ -763,6 +975,24 @@ it('speaks of a checkpoint only at a door that keeps one, and shows the page whi
   await seen.press('Rời ải');
   expect(seen.text()).toContain(stays);
   await seen.leave();
+  vi.unstubAllGlobals();
+});
+it('opens the page at the door that comes next, and at the first one when all have been gone through', async () => {
+  for (const [done, at] of [
+    [[], 'kiln'],
+    [['kiln'], 'palace'],
+    [['kiln', 'palace'], 'dragon'],
+    [['kiln', 'palace', 'dragon'], 'giant'],
+    [['kiln', 'palace', ...lordKinds], 'kiln'],
+  ] as const) {
+    const near = vi.fn(),
+      h = hero();
+    h.quests = ['warden', 'lake', ...done];
+    const props = { hero: h, self: { ...origin, id: 'a' }, frame: { area: 'shore' }, busy: false, send() {}, track() {}, near };
+    const seen = await stage(() => createElement(WorldRuns, props as never));
+    expect(near).toHaveBeenLastCalledWith(at);
+    await seen.leave();
+  }
   vi.unstubAllGlobals();
 });
 it('lets a party go in together, and goes on for whoever stays when the other leaves', () => {

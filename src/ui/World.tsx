@@ -7,7 +7,6 @@ import { useT } from '../i18n/useT';
 import type { LoadedAssets } from '../render/assets';
 import { serverNow } from '../net/world';
 import { crowded, huntPrompt } from '../world/hunts';
-import { isLord } from '../world/lords';
 import { expeditions, readyPrompt } from '../world/runs';
 import { current, presetCount, type Area, type Hero } from '../world/build';
 import { apart as gapOf } from '../world/versus';
@@ -937,9 +936,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
                             : run
                               ? run.kind === 'hunt'
                                 ? t('hunts.title')
-                                : isLord(run.kind)
-                                  ? t(`lords.${run.kind}Place`)
-                                  : expeditions[run.kind].name
+                                : expeditions[run.kind].name
                               : (placeName ?? (frame.area === 'shore' ? 'Bến Đèn' : 'Băng Hồ'))
                     }
                   >

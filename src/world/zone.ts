@@ -238,6 +238,8 @@ export interface Challenge {
   damage(m: Mob, hits: Hit[]): number;
   /** Blows that only this fight knows of, for a guard: when each reaches him, and from where. */
   coming?(p: Fighter): (Point & { warn: number })[];
+  /** Whether he may be another than he seems, so that only whoever asks for it strikes him. */
+  veiled?(m: Mob): boolean;
   view(): import('./runs').Outing;
 }
 /** A blow whose shape and weight its own fight knows. */
@@ -1103,11 +1105,12 @@ export class Zone {
         this.cast(p, skill);
       }
       if (p.until <= t && (p.slashUntil >= t || ((p.trip ? p.trip.target : p.auto) && p.session && t - p.lastInput <= 15))) {
-        const m = this.targets(p, moves[p.calling].start)[0];
-        if (m || p.slashUntil >= t) {
+        const asked = p.slashUntil >= t,
+          m = this.targets(p, moves[p.calling].start).find((m) => asked || !this.challenge?.veiled?.(m));
+        if (m || asked) {
           p.mounted = false;
           p.truce = 0;
-          p.handCut = p.slashUntil >= t;
+          p.handCut = asked;
           if (m) p.face = toward(p, m);
           p.branch = !p.slipped && p.slashUntil >= t && follow(t - p.endDash, p.stats.skills.includes('pursuit'));
           p.slashUntil = -1;
@@ -1799,6 +1802,8 @@ export class Zone {
     q.latency = p.latency;
     q.hp = shrine ? Math.ceil(q.max * 0.7) : q.max;
     q.immune = this.t + sec(3);
+    // At the stone he is not in full health yet.
+    q.kept = p.kept;
     Object.assign(p, q);
     return true;
   }

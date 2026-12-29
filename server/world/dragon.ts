@@ -9,7 +9,7 @@ const stamina = { vigour: 6000, company: 0.9, hardy: 1.5 };
 const swim = { ring: 6.8, pace: 6.2, turn: 3.4 };
 const bite = { near: 5, turns: 24, waits: 44, reach: 6.2, width: 2.3, harm: 16, lunge: 12, rests: 40 };
 /** The strip along its body once it has swum so far round, half of it in radians. */
-const roll = { pace: 8.5, half: 1.2, width: 2.4, harm: 16, rests: 50 };
+const roll = { pace: 8.5, half: 1.2, width: 2.4, harm: 16, rests: 50, most: 300 };
 const dive = { under: 100, pace: 8, turn: 4, reach: 3.1, tail: 2.4, apart: 5.6, later: 35, harm: 20, up: 40, leap: 4.2, rests: 200 };
 const flood = { at: 10.4, travels: 62, speed: 9.5, opening: 1.75, strays: [2.6, 4.6], widest: 7.5, harm: 16, apart: 80, rests: 40 };
 const angle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -50,9 +50,9 @@ export class DragonRoom extends LordRoom {
     lord.face = angle(lord.face + Math.max(-most, Math.min(most, off)));
     Object.assign(lord, offset(lord, lord.face, pace / HZ));
   }
-  /** Along its ring, a little ahead of where it is. */
-  private glide(pace: number) {
-    this.steer(offset(court, toward(court, this.lord) + this.way * 0.5, swim.ring), pace);
+  /** Along its ring. Whoever steers for a place ahead of him on a ring swims inside of it, so that place lies farther out. */
+  private glide(pace: number, ahead = 0.5) {
+    this.steer(offset(court, toward(court, this.lord) + this.way * ahead, swim.ring / Math.cos(ahead)), pace);
   }
   /** Goes round the way it already looks. */
   private turnsOut() {
@@ -101,8 +101,8 @@ export class DragonRoom extends LordRoom {
   private *rolls(): Script {
     const { lord } = this;
     this.turnsOut();
-    this.show('move', 'roll', 230, 'dragonCoils');
-    for (let round = 0, i = 0; round < 2 * roll.half + 0.15 && i < 230; i++) {
+    this.show('move', 'roll', roll.most, 'dragonCoils');
+    for (let round = 0, i = 0; round < 2 * roll.half + 0.15 && i < roll.most; i++) {
       const before = toward(court, lord);
       this.glide(roll.pace);
       if (Math.abs(distance(court, lord) - swim.ring) < 0.35) round += Math.abs(angle(toward(court, lord) - before));

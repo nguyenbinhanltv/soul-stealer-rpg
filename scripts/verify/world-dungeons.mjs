@@ -3,7 +3,8 @@
  * that robe and that jade on everybody and takes in all the souls. The lords of the Tower are measured for all three callings
  * and one to four people, the first two dungeons for a swordsman alone and four of them.
  * `--kinds=dragon,giant,fox` measures only these, and `--each` puts on every robe and every jade in turn, before those lords
- * and with four dice each: everybody of Quy Chân, alone and as four. */
+ * and with four dice each: everybody of Quy Chân, alone and as four. The bot knows the fox among her shadows, as somebody does
+ * who looks at the water. With `--blind` it guesses. */
 import { strict as assert } from 'node:assert';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
@@ -16,6 +17,7 @@ const { values } = parseArgs({
     worn: { type: 'string', default: '' },
     kinds: { type: 'string', default: '' },
     each: { type: 'boolean', default: false },
+    blind: { type: 'boolean', default: false },
   },
 });
 const loader = await createServer({
@@ -97,7 +99,7 @@ function duel(kind, { calling, mature, hard, size, seed, worn }) {
     for (const p of people)
       if (!p.dead) {
         p.lastInput = z.t;
-        p.input = careful(room, p);
+        p.input = careful(room, p, { blind: values.blind });
       }
     z.step();
     z.events.length = 0;
