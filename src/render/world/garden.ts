@@ -33,7 +33,7 @@ attribute vec4 aRoot; // where it grows, and for what floats a number of its own
 uniform vec4 uFront;
 uniform float uWaterLevel;
 uniform float uGrows; // 1 comes with the front, -1 goes, 0 is there
-uniform float uDrift; // seconds that the water has moved
+uniform float uDrift; // seconds that the wind has moved the water
 `;
 const GROW = /* glsl */ `
 {
@@ -123,7 +123,6 @@ export function thin({ shape, plants, whole, upTo }: Bed, level: QualityLevel): 
 
 export function createGarden(ctx: RenderContext): SceneSystem {
   const { env, scene, assets } = ctx;
-  const drift: IUniform<number> = { value: 0 };
   let level = ctx.quality.level;
   const beds = BIOME_ORDER.map((season) => {
     const bed = bedOf(assets, season);
@@ -131,7 +130,7 @@ export function createGarden(ctx: RenderContext): SceneSystem {
     const grows: IUniform<number> = { value: 0 };
     const planted = <M extends Material>(material: M) =>
       extendShader(material, 'garden', (shader) => {
-        Object.assign(shader.uniforms, { uFront: env.uniforms.uFront, uWaterLevel: env.uniforms.uWaterLevel, uGrows: grows, uDrift: drift });
+        Object.assign(shader.uniforms, { uFront: env.uniforms.uFront, uWaterLevel: env.uniforms.uWaterLevel, uGrows: grows, uDrift: env.air!.uniforms.uAirTime });
         addAfter(shader, 'vertexShader', '#include <common>', PARS);
         addAfter(shader, 'vertexShader', '#include <begin_vertex>', GROW);
       });
@@ -153,7 +152,6 @@ export function createGarden(ctx: RenderContext): SceneSystem {
     name: 'flora',
     update() {
       const changing = env.turning;
-      drift.value = env.air!.time;
       for (const { season, mesh, grows } of beds) {
         const comes = season === env.biome;
         mesh.visible = comes || (changing && season === env.previous);

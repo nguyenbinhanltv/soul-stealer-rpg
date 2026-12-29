@@ -5,7 +5,7 @@ import { distance, lakePlaces, origin, places, type Point } from '../../world/sh
 import type { QualitySettings } from '../contracts';
 import { stylize } from '../stylized';
 import type { PondContext } from '../world/water';
-import type { GuildWorks } from '../worldWorks';
+import { worksAt, type GuildWorks } from '../worldWorks';
 import { pitch } from './camps';
 import { Dock } from './dock';
 import { Ferry } from './ferry';
@@ -130,8 +130,10 @@ export class Shore {
     if (shore) {
       shore.dock.update(frame);
       shore.keepsakes.update(hero, time);
-      shore.finery.update(p, hero, lit, time);
-      shore.works.update(hero, distance(p, origin) < 48 && !away, time, env.uniforms.uWind.value.y);
+      const { air } = env,
+        { flag } = worksAt;
+      shore.finery.update(p, hero, lit, time, air);
+      shore.works.update(hero, distance(p, origin) < 48 && !away, time, air?.bendAt(flag.x, flag.z) ?? env.uniforms.uWind.value.y, air?.time);
     }
     this.lamps.update(p, hero?.quests ?? [], env, time);
     this.waters.tread(p);

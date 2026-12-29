@@ -14,6 +14,7 @@ const HELD = { x: 0.24, z: 0.14 };
 /** `bendAt`: how far a place gives way, 0.1 to 1.2, in shares of what the wind has. `phase` tells one leaf from the next. */
 export const AIR_GLSL = /* glsl */ `
 uniform vec4 uAir; // metres that the gusts have come, along x and z; and where the wind blows to, times its force
+uniform float uAirTime; // seconds that it has blown
 float bendAt(vec2 p, float phase) {
   vec2 q = (p - uAir.xy) * ${((2 * Math.PI) / REPEATS).toFixed(7)};
   float gust = 0.5 + 0.37 * sin(5.0 * q.x + 3.0 * q.y + 1.3 * sin(3.0 * q.y - 2.0 * q.x)) + 0.13 * sin(11.0 * q.x + 8.0 * q.y + sin(3.0 * q.x - 5.0 * q.y));
@@ -22,11 +23,13 @@ float bendAt(vec2 p, float phase) {
 `;
 
 export class Air {
-  readonly uniforms: { uAir: IUniform<Vector4> } = { uAir: { value: new Vector4(0, 0, HELD.x, HELD.z) } };
+  readonly uniforms: { uAir: IUniform<Vector4>; uAirTime: IUniform<number> } = { uAir: { value: new Vector4(0, 0, HELD.x, HELD.z) }, uAirTime: { value: 0 } };
   /** Nothing stirs, for whoever has asked for less motion. */
   still = false;
-  /** Seconds that it has blown, for cloth that is moved by the processor. */
-  time = 0;
+  /** Seconds that it has blown. Whatever flutters or drifts goes by this clock, and stops with it. */
+  get time(): number {
+    return this.uniforms.uAirTime.value;
+  }
 
   update(wind: Vector3, dt: number): void {
     const air = this.uniforms.uAir.value;
@@ -35,9 +38,14 @@ export class Air {
       air.w = HELD.z;
       return;
     }
-    this.time += dt;
+    this.uniforms.uAirTime.value += dt;
     const { euclideanModulo } = MathUtils;
     air.set(euclideanModulo(air.x + wind.x * PACE * dt, REPEATS), euclideanModulo(air.y + wind.z * PACE * dt, REPEATS), wind.x, wind.z);
+  }
+
+  /** How hard a cloth is blown about at a place: 1 on the whole, less between two gusts. */
+  flutterAt(x: number, z: number): number {
+    return 0.45 + 1.1 * this.bendAt(x, z);
   }
 
   /** The same as in the shaders. */

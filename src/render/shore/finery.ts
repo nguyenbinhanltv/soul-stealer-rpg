@@ -4,6 +4,7 @@ import { afloat } from '../../world/heritage';
 import { setUp } from '../../world/looks';
 import { wornFinery } from '../../world/market';
 import { distance, origin, pt, type Point } from '../../world/shore';
+import type { Air } from '../air';
 import { chimeHook, chimeOf, CraneBanner, frameOf } from '../worldFinery';
 import { Afloat } from './afloat';
 import { tau } from './ground';
@@ -12,6 +13,7 @@ import { place } from './miniature';
 
 /** On the edge of the dock, between the lamps on the right. */
 export const chimeAt = pt(4.6, 75.1);
+const bannerAt = pt(-4.4, 74.6);
 
 /** What a player has bought or had made for their own dock. */
 export class Finery {
@@ -36,7 +38,7 @@ export class Finery {
       this.border.add(stone);
       place(surfaces, this.lotus, 'flower', [1.2 * Math.sin(a), 0.06, 1.08 * Math.cos(a)], 1.48 + (i % 2) * 0.59, a);
     }
-    land.add(this.banner.root, pt(-4.4, 74.6), 0, 1, 0.24);
+    land.add(this.banner.root, bannerAt, 0, 1, 0.24);
     this.make(land);
     land.still(this.blossom, origin);
     for (let i = 0; i < 10; i++) {
@@ -65,19 +67,20 @@ export class Finery {
     land.cover.add(land.add(this.frame, pt(-4, 73)), 0.85, 1.8);
     land.cover.add(land.add(this.chime, chimeAt), 0.6, 2.1);
   }
-  update(p: Point, hero: Hero | undefined, lit: boolean, time: number) {
+  update(p: Point, hero: Hero | undefined, lit: boolean, time: number, air?: Air) {
+    const blows = air?.time ?? time;
     const near = distance(p, origin);
     this.border.visible = wornFinery(hero, 0);
     this.lotus.visible = wornFinery(hero, 1);
-    this.banner.update(wornFinery(hero, 3) && near <= 40, time);
+    this.banner.update(wornFinery(hero, 3) && near <= 40, blows, air?.flutterAt(bannerAt.x, bannerAt.z));
     this.blossom.visible = lit;
     this.frame.visible = setUp(hero, 'frame');
     this.chime.visible = setUp(hero, 'chime');
     if (this.chime.visible)
       this.chime.children[1].rotation.set(
-        0.045 * Math.sin(1.7 * time),
-        0.12 * Math.sin(0.6 * time),
-        0.075 * Math.sin(1.15 * time + 1),
+        0.045 * Math.sin(1.7 * blows),
+        0.12 * Math.sin(0.6 * blows),
+        0.075 * Math.sin(1.15 * blows + 1),
       );
     this.afloat.update(near < 48 ? afloat(hero) : 0, time);
   }

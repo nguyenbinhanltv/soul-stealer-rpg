@@ -40,16 +40,16 @@ export function trunksOf(assets: AssetLibrary): { material: MeshStandardMaterial
   const tint = new Color();
   const colour = new Color();
   return treesOf(assets).flatMap(({ kind, places }) => {
-    const { geometry, material } = assets.parts('trees', `trunk_${kind}`)[0];
+    const [part] = assets.parts('trees', `trunk_${kind}`);
     return places.map((place, i) => {
-      const shape = geometry.clone().applyMatrix4(standing(place, matrix));
+      const shape = part.geometry.clone().applyMatrix4(standing(place, matrix));
       const colours = shape.getAttribute('color');
       shadeOf(i, BARK, tint);
       for (let k = 0; k < colours.count; k++) {
         colour.fromBufferAttribute(colours, k).multiply(tint);
         colours.setXYZ(k, colour.r, colour.g, colour.b);
       }
-      return { material: material as MeshStandardMaterial, shape };
+      return { material: part.material as MeshStandardMaterial, shape };
     });
   });
 }

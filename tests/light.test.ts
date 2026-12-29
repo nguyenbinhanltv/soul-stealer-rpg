@@ -149,18 +149,21 @@ describe('scenery that is drawn as what it is', () => {
     };
 
     it('its rack gives the great bell wood and stone, and bronze has no grain', () => {
-      const assets = { parts: (_: string, node: string) => (node === 'bell_rack' ? parts('M_Stone', 'M_Wood', 'M_Bronze') : []), node: () => new T.Object3D() };
+      const assets = { parts: (_: string, node: string) => (node === 'bell_rack' ? parts('M_Stone', 'M_Wood', 'M_Bronze') : []), node: () => new T.Object3D(), anchors: () => [], instantiate: () => new T.Group() };
       const [plain, dressed] = [false, true].map((scenery) => {
         const ctx = stage(scenery, assets);
+        createDiorama(ctx);
+        const along = grainsOf(ctx);
         createGreatBell(ctx);
-        return grainsOf(ctx);
+        return { along: Object.keys(along), all: grainsOf(ctx) };
       });
-      expect(plain).toEqual({ M_Stone: [], M_Wood: [], M_Bronze: [] });
-      expect(dressed).toEqual({ M_Stone: ['stone'], M_Wood: ['wood'], M_Bronze: [] });
+      expect(plain).toEqual({ along: [], all: { M_Stone: [], M_Wood: [], M_Bronze: [] } });
+      // With the scenery its stone and its wood are drawn along with the stage: rock in a bank has the grain of stone.
+      expect(dressed).toEqual({ along: ['M_Stone', 'M_Wood'], all: { M_Stone: ['bank'], M_Wood: ['wood'], M_Bronze: [] } });
     });
 
     it('its banks are earth where they are painted so, in the same draw as the rocks', () => {
-      const ctx = stage(true, { instantiate: () => new T.Group().add(...parts('M_Stone', 'M_Wood', 'M_Stone', 'M_Leaf')) });
+      const ctx = stage(true, { instantiate: () => new T.Group().add(...parts('M_Stone', 'M_Wood', 'M_Stone', 'M_Leaf')), anchors: () => [], parts: () => [] });
       createDiorama(ctx);
       expect(grainsOf(ctx)).toEqual({ M_Stone: ['bank'], M_Wood: ['wood'], M_Leaf: [] });
       expect(ctx.scene.children[0].children).toHaveLength(3);
