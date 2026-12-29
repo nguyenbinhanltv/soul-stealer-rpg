@@ -585,8 +585,9 @@ export class WorldStore {
         return nextErasure(this.db, this.signIn);
       }));
       if (next) console.log('World erasure', next, await this.run(() => erase(this.db, next, this.guilds(next))));
-      if (!this.closing) await this.run(() => forgetRest(this.db));
       if (!this.closing && (await this.run(() => clearJournals(this.db)))) this.cleared = 0;
+      // Last, so that somebody it fails for does not keep the rest from being done.
+      if (!this.closing) await this.run(() => forgetRest(this.db));
     } catch (e) {
       console.error('World erasure failed', id ?? '', e instanceof Error ? e.message : 'database');
     }
