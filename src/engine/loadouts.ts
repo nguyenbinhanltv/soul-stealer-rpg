@@ -3,7 +3,8 @@ import type { Practice } from './practice';
 
 export const LIBRARY = 'hon-kiem.loadouts.v1';
 type Spec = Pick<Practice,'formation'|'blade'|'bond'>;
-export type Build = Spec & {name:string; attempts:number; best:number; parries:number};
+/** `called`: what it was called before two of the same name came together (src/tower/profile.ts). */
+export type Build = Spec & {name:string; called?:string; attempts:number; best:number; parries:number};
 export function validBuild(b: Build) {
   return b && typeof b.name === 'string' && b.name.length <= 28 && b.name.trim().length > 0 &&
     ['standard','crush','slash','pierce'].includes(b.blade) && typeof b.formation === 'string' &&

@@ -11,6 +11,7 @@ import { settingsOf, type Chosen, type Settings } from '../engine/settings';
 import { BLANK, type SoulRecord } from '../engine/souls';
 import type { ArmsId, Bane, BiomeId, BladeArchetype, BladePhase, BladeTier, BlessingId, BondId, DamageSource, EnemyKind, Exhibit, FormationId, LordKind, OathId, OmenId, VolleyState, WavePhase } from '../game/types';
 import type { BoardView, DailyTrial, Entry, Own } from '../net/ladder';
+import type { TowerLink, TowerState } from '../net/tower';
 import type { PassCosts } from '../render/meter';
 import type { PaintStyle } from '../render/painting';
 import type { Group, Stop } from './hub/way';
@@ -159,6 +160,8 @@ export interface HudState {
   time: number;
   /** The farthest run of this browser. */
   best: RunRecord | null;
+  /** How the saves of this browser stand to the account. */
+  tower: TowerState;
   /** Whom he has met and what he has forged, and the page of that record that is open. */
   souls: SoulRecord;
   page: Exhibit;
@@ -271,6 +274,7 @@ export const INITIAL_HUD: HudState = {
   bossKills: 0,
   time: 0,
   best: null,
+  tower: { state: 'off' },
   souls: BLANK,
   page: { sort: 'foe', kind: 'husk' },
   acting: false,
@@ -337,6 +341,8 @@ export function useHud<T>(select: (state: HudState) => T): T {
 
 /** What the interface can ask of the game. */
 export interface GameCommands {
+  /** For the screens that bring the Tower of this browser and that of the account together. Missing without the switch. */
+  readonly tower?: Pick<TowerLink, 'confirm' | 'decline' | 'guest' | 'confirmGuest' | 'undo' | 'choose' | 'sync'>;
   localRun(resume: boolean,previous?:boolean,slot?:number): void;
   raceGhost(run:import('../engine/history').Entry):void;
   watch(run: import('../engine/history').Entry): void;

@@ -103,9 +103,14 @@ export class Browser {
     const r = await this.fetch(path, body);
     return { status: r.status, ...(await r.json()) };
   }
-  /** What the account has of the Tower, after this order if there is one. */
-  tower(order?: object) {
-    return order ? this.post(order, '/world/tower') : this.read('/world/tower');
+  /** What the account has of the Tower, after this order if there is one. Like the page it gives the same order again while
+   * the database is too busy to answer, whatever became of the first. */
+  async tower(order?: object) {
+    for (let tries = 0; ; tries++) {
+      const answer = await (order ? this.post(order, '/world/tower') : this.read('/world/tower'));
+      if (answer.status !== 503 || answer.error || tries === 9) return answer;
+      await new Promise((done) => setTimeout(done, 1000));
+    }
   }
   /** Signs in there as `sub` and comes back to the page. */
   async visit(url: string, sub: string) {

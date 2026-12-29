@@ -12,6 +12,7 @@ import {
   keepAccount,
   paidBefore,
   payRun,
+  worthOf,
   prove,
   runCommand,
   tidyTowers,
@@ -462,14 +463,14 @@ export class WorldStore {
     });
   }
   /** Books a run that the board has signed, once and for one fighter. An account without one keeps what was proven, and the
-   * ash can be had until the receipt is too old. `paid` is there only for whoever got it this very time. */
+   * ash can be had until the receipt is too old. `paid` and `brought` are there only for whoever got it this very time. */
   redeemRun(token: string, signed: Run | null) {
     return this.run(async () => {
       const me = await holder(this.db, token);
       if (!me) return;
       const run = await checkReceipt(this.db, me, signed),
         id = me.fighter;
-      let paid: Receipt | undefined;
+      let paid: Receipt | undefined, brought: { wave: number; ash: number } | undefined;
       if (id) {
         const before = await paidBefore(this.db, run.run, id),
           left = await leftToday(this.db, id),
@@ -477,10 +478,10 @@ export class WorldStore {
         const [row] = await this.write([
           { id, source, command: runCommand(run), version: null, apply: (h) => payRun(h, run, left) },
         ]);
-        if (!before) paid = row;
+        if (!before) [paid, brought] = [row, { wave: run.wave, ash: worthOf(run, left) }];
       }
       await prove(this.db, me, run);
-      return { stale: false, paid, view: await towerView(this.db, me) };
+      return { stale: false, paid, brought, view: await towerView(this.db, me) };
     });
   }
   owner(who: Identity) {

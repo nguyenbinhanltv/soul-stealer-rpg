@@ -30,7 +30,7 @@ import { createSim } from '../game/sim';
 import { recorded,openTape } from '../game/tape';
 import { answerTo } from '../game/wounds';
 import type { ArmsId, BiomeId, EliteTrait, EnemyKind, Exhibit, GameEvent, OfferState, PlayerInput } from '../game/types';
-import { flags } from '../flags';
+import { accountTower, flags } from '../flags';
 import { speak } from '../i18n';
 import { Ladder } from '../net/ladder';
 import { createActorSystems } from '../render/actors';
@@ -53,6 +53,7 @@ import { Stage } from '../render/stage';
 import { Stillness } from '../render/stillness';
 import { createVfxSystems } from '../render/vfx';
 import { createWorldSystems } from '../render/world';
+import { TowerLink } from '../net/tower';
 import { count, rankAt, roman } from '../ui/format';
 import { Way, type Group as PageGroup } from '../ui/hub/way';
 import { readPanels } from '../ui/panels';
@@ -131,6 +132,8 @@ export class GameApp implements GameCommands {
   private readonly governor: Governor;
   readonly sound = new Soundscape();
   private readonly ladder: Ladder;
+  /** Only with the switch: the saves of this browser and the account they belong to. */
+  readonly tower?: TowerLink;
   private readonly abort = new AbortController();
   private readonly anchors: PlayerAnchors = {
     root: new Vector3(),
@@ -317,13 +320,30 @@ export class GameApp implements GameCommands {
     this.resize = new ResizeObserver(() => (this.resized = true));
     this.resize.observe(host);
     this.motion.addEventListener('change', () => this.applySettings(), options);
-    const duels = readDuels();
-    this.hud.set({ screen: 'loading', progress: 0, error: null, best: readRecord(), souls: readSouls(readRecord()), duels, arms: readArms(duels) });
+    this.hud.set({ screen: 'loading', progress: 0, error: null });
+    this.readSaves();
     this.applySettings();
-    this.ladder = new Ladder(this.hud, prepareRuns);
+    if (prepareRuns && accountTower) {
+      this.tower = new TowerLink({
+        idle: () => !this.disposed && this.sim.state.phase !== 'playing',
+        adopted: () => this.readSaves(),
+        chose: (chosen) => {
+          this.chosen = chosen;
+          this.applySettings();
+        },
+        tell: (tower) => this.hud.set({ tower }),
+      });
+    }
+    this.ladder = new Ladder(this.hud, prepareRuns, this.tower);
     if (new URLSearchParams(location.search).has('automation')) {
       Object.assign(window, { __HON_KIEM__: { app: this, sim: this.sim, hud: this.hud } });
     }
+  }
+
+  private readSaves(): void {
+    const best = readRecord();
+    const duels = readDuels();
+    this.hud.set({ best, souls: readSouls(best), duels, arms: readArms(duels) });
   }
 
   private readonly startup: Record<string, number> = {};
@@ -393,6 +413,7 @@ export class GameApp implements GameCommands {
       this.rig.snap();
       this.mark('title');
       this.hud.set({ screen: 'title', progress: 1 });
+      this.tower?.soon(0);
       this.startFrames();
       if (!this.prepareRuns) return;
       void this.loadLate(assets, async () => { await Promise.all([actors.loadBosses(), vfx.loadEffects()]); }).catch(error => {
@@ -1021,14 +1042,18 @@ export class GameApp implements GameCommands {
   }
 
   set(patch: Chosen): void {
-    this.chosen = { ...this.chosen, ...patch };
-    writeChosen(this.chosen);
-    this.applySettings();
+    this.choose({ ...this.chosen, ...patch });
   }
 
   resetSettings(): void {
-    this.chosen = {};
-    writeChosen(this.chosen);
+    this.choose({});
+  }
+
+  private choose(chosen: Chosen): void {
+    const before = this.chosen;
+    this.chosen = chosen;
+    writeChosen(chosen);
+    this.tower?.chose(before, chosen);
     this.applySettings();
   }
 
@@ -1798,6 +1823,7 @@ export class GameApp implements GameCommands {
   private runParries = 0;
   private lastTraining?: PracticeStats;
   private endRun(): void {
+    this.tower?.soon();
     if (this.hud.get().rush) return;
     const setup = this.hud.get().practice;
     if (this.training && setup) {
@@ -1835,6 +1861,7 @@ export class GameApp implements GameCommands {
   private settle(won: { unscathed: boolean } | null): void {
     const { duel } = this.sim.state;
     if (!duel) return;
+    this.tower?.soon();
     const { duels } = this.hud.get();
     const verdict = judge(duels, duel.kind, duel.time, won);
     const { rush } = this.hud.get();
@@ -2037,6 +2064,7 @@ export class GameApp implements GameCommands {
     this.resize.disconnect();
     this.input.dispose();
     this.ladder.dispose();
+    this.tower?.dispose();
     this.sound.dispose();
     for (const system of this.systems.reverse()) system.dispose();
     this.systems = [];

@@ -228,13 +228,14 @@ export async function paidBefore(db: Client, run: string, fighter: string) {
   requireRule(!paid || paid.id === fighter, 'Lượt này đã được nhận.');
   return !!paid;
 }
+/** What a run brings the fighter who may still get `left` today. */
+export const worthOf = (run: Receipt, left: number) => Math.min(ashFor(run), left);
 export const runCommand = ({ wave, season }: Receipt) => `tower:${wave}:${season}`;
 /** Ash and nothing else. A run that brings none any more is written down too, so that nobody keeps it for tomorrow. */
 export function payRun(h: Hero, run: Receipt, left: number): string {
-  const worth = ashFor(run),
-    ash = Math.min(worth, left);
+  const ash = worthOf(run, left);
   h.ash += ash;
-  return 'Tháp Vô Hạn · tầng ' + run.wave + (ash ? ' · +' + ash + ' tro' : worth ? ' · đã đủ ' + DAILY_ASH + ' tro hôm nay' : '');
+  return 'Tháp Vô Hạn · tầng ' + run.wave + (ash ? ' · +' + ash + ' tro' : ashFor(run) ? ' · đã đủ ' + DAILY_ASH + ' tro hôm nay' : '');
 }
 /** The farthest run that nobody has to take on trust. A trial of the day is nobody's farthest run. */
 export async function prove(db: Client, me: Holder, { run: ticket, wave, points, time, season, at }: Receipt): Promise<Kept> {

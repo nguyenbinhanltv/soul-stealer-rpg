@@ -264,8 +264,10 @@ describe.skipIf(!url)('a receipt', () => {
         [name, body, signature] = good.split('.');
       const better = Buffer.from(JSON.stringify({ ...JSON.parse(Buffer.from(body, 'base64url').toString()), wave: 60 })).toString('base64url');
       const strange = new Signer(receiptKeys().secret).write({ run: randomUUID(), player: playerMark('one'), account, ...run(12), kills: 1, season: seasonOf(Date.now()), at: Date.now() });
-      const wrong = [undefined, '', 7, `${name}.${better}.${signature}`, `${name}.${body}.`, strange];
+      const wrong = [undefined, '', 7, `${name}.${better}.${signature}`, `${name}.${body}.`, `${name}.${strange.split('.').slice(1).join('.')}`];
       for (const receipt of wrong) expect(await b.tower({ action: 'receipt', receipt })).toEqual({ status: 409, error: 'Phiếu này không đúng.' });
+      // With a key that is not known here it may only be too early, so the page is to come again.
+      expect(await b.tower({ action: 'receipt', receipt: strange })).toEqual({ status: 503, error: 'Chưa nhận được phiếu này. Hãy thử lại sau.' });
       expect(await other.tower({ action: 'receipt', receipt: good })).toEqual({ status: 409, error: 'Phiếu này thuộc tài khoản khác.' });
       expect(await b.tower({ action: 'receipt', receipt: signed(account, { at: Date.now() - RECEIPT_LASTS - 1000 }) })).toEqual({ status: 409, error: 'Phiếu này đã quá bảy ngày.' });
       expect((await b.tower({ action: 'receipt', receipt: signed(account, { at: Date.now() + 3600_000 }) })).status).toBe(409);
@@ -301,7 +303,10 @@ describe.skipIf(!url)('a receipt', () => {
       expect(await hand(30)).toBe(DAILY_ASH);
       expect(await hand(30)).toBe(DAILY_ASH);
       expect((await heroOf(store(), b)).ash).toBe(ash + DAILY_ASH);
-      expect((await journal(pg)).map((r) => r.message)).toEqual(['Tháp Vô Hạn · tầng 30 · +87 tro', 'Tháp Vô Hạn · tầng 30 · +23 tro', 'Tháp Vô Hạn · tầng 30 · đã đủ 210 tro hôm nay']);
+      const again = signed(account, run(30));
+      expect((await b.tower({ action: 'receipt', receipt: again })).brought).toEqual({ wave: 30, ash: 0 });
+      expect((await b.tower({ action: 'receipt', receipt: again })).brought).toBeUndefined();
+      expect((await journal(pg)).map((r) => r.message)).toEqual(['Tháp Vô Hạn · tầng 30 · +87 tro', 'Tháp Vô Hạn · tầng 30 · +23 tro', ...Array(2).fill('Tháp Vô Hạn · tầng 30 · đã đủ 210 tro hôm nay')]);
       expect(await checkWallets(pg)).toMatchObject({ unbalanced: false, rewardAsh: DAILY_ASH, richDays: 0 });
       await pg.query("UPDATE world_receipt SET at=at-interval '1 day'");
       expect((await b.tower()).today.paid).toBe(0);
@@ -545,11 +550,11 @@ it.skipIf(!url)('balances to the last bit of ash after five hundred runs, import
           });
       } else {
         const mine = someProfile(d);
-        const order = { action: kind, profile: mine, ...(kind === 'import' && { id: randomUUID() }) };
-        let answer = await device.tower({ ...order, version: who.seen[n], ...(kind === 'save' && { profile: join(who.has, mine) }) });
+        const what = { action: kind, profile: mine, ...(kind === 'import' && { id: randomUUID() }) };
+        let answer = await device.tower({ ...what, version: who.seen[n], ...(kind === 'save' && { profile: join(who.has, mine) }) });
         if (answer.stale) {
           const profile = kind === 'save' ? join(readProfile(answer.profile), mine) : mine;
-          answer = await device.tower({ ...order, version: answer.version, profile });
+          answer = await device.tower({ ...what, version: answer.version, profile });
         }
         expect(answer.status, JSON.stringify(answer.error)).toBe(200);
         who.seen[n] = answer.version;

@@ -198,7 +198,7 @@ function together(presets: Preset[]): Preset[] {
 }
 
 /** What a build is known by, whatever number it has got since. */
-const markOf = ({ name, called = name, blade, formation, bond }: NamedBuild) => JSON.stringify([called, blade, formation, bond ?? null]);
+export const markOf = ({ name, called = name, blade, formation, bond }: NamedBuild) => JSON.stringify([called, blade, formation, bond ?? null]);
 function cut(text: string, most: number): string {
   let short = '';
   for (const letter of text) {
@@ -255,6 +255,41 @@ export function grow(a: TowerProfile, b: TowerProfile): TowerProfile {
 export function join(a: TowerProfile, b: TowerProfile): TowerProfile {
   const grown = grow(a, b);
   return { ...grown, school: { ...grown.school, presets: together([...a.school.presets, ...b.school.presets]) }, builds: numbered([...a.builds, ...b.builds]) };
+}
+
+/** What a player puts together himself, and may take away again. */
+export interface Lists {
+  builds: NamedBuild[];
+  presets: Preset[];
+}
+export const listsOf = ({ builds, school }: TowerProfile): Lists => ({ builds, presets: school.presets });
+const withLists = (profile: TowerProfile, { builds, presets }: Lists): TowerProfile => ({ ...profile, builds: numbered(builds), school: { ...profile.school, presets: together(presets) } });
+
+/** `all` after the same has been taken away, changed and added there as between `had` and `now`. */
+function edited<T>(all: T[], had: T[], now: T[], keyOf: (it: T) => string): T[] {
+  const [before, after] = [had, now].map((list) => new Map(list.map((it) => [keyOf(it), it])));
+  const next = (it: T) => {
+    const key = keyOf(it);
+    const [old, own] = [before.get(key), after.get(key)];
+    if (!old) return [it];
+    return own ? [JSON.stringify(old) === JSON.stringify(own) ? it : own] : [];
+  };
+  return [...all.flatMap(next), ...now.filter((it) => !before.has(keyOf(it)))];
+}
+/**
+ * What the account should hold after a device has told what was done there since it last heard from the account. Then it
+ * held `seen`, and of the lists the device had `had`, which is less where it had no room. `mine` is what is there now, and
+ * `theirs` what the account holds by now.
+ *
+ * Two devices that know each other can also take something away. A build deleted on one of them is gone, and an import
+ * that was taken back does not return with the next device that has only slept meanwhile.
+ */
+export function catchUp(theirs: TowerProfile, { seen, had }: { seen: TowerProfile; had: Lists }, mine: TowerProfile): TowerProfile {
+  const grown = sameProfile(grow(seen, mine), seen) ? theirs : grow(theirs, mine);
+  return withLists(grown, {
+    builds: edited(theirs.builds, had.builds, mine.builds, markOf),
+    presets: edited(theirs.school.presets, had.presets, mine.school.presets, ({ build: it }) => keyOf(it)),
+  });
 }
 
 export const sameProfile = (a: TowerProfile, b: TowerProfile): boolean => JSON.stringify(a) === JSON.stringify(b);

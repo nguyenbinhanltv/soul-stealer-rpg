@@ -1,10 +1,47 @@
 import { describe, expect, it } from 'vitest';
 import { FORMATIONS } from '../src/game/config';
 import { starter, validBuild, type Build } from '../src/game/schoolBuild';
-import { blankProfile, grow, isBlank, join, KEPT, over, placed, readProfile, ROOM, sameProfile } from '../src/tower/profile';
+import { blankProfile, catchUp, grow, isBlank, join, KEPT, listsOf, over, placed, readProfile, ROOM, sameProfile } from '../src/tower/profile';
 import { ashFor, DAILY_ASH } from '../src/tower/rewards';
 import { choicesOf, newest, readChoices, SHARED, withChoices, type Choices } from '../src/tower/settings';
 import { dice, someProfile, holds } from './towers';
+
+describe('what a device tells an account that it knows', () => {
+  const d = dice(21);
+  const known = (profile: ReturnType<typeof someProfile>) => ({ seen: profile, had: listsOf(profile) });
+  const sets = Array.from({ length: 800 }, () => [someProfile(d), someProfile(d), someProfile(d)] as const);
+  it('is nothing if nothing was done there, whatever the account holds by now', () => {
+    for (const [theirs, seen] of sets) expect(catchUp(theirs, known(seen), seen)).toEqual(theirs);
+  });
+  it('is all of it if nobody else was there', () => {
+    for (const [seen, more] of sets) {
+      const mine = join(seen, more);
+      expect(catchUp(seen, known(seen), mine)).toEqual(mine);
+      // And told twice it is still the same.
+      expect(catchUp(mine, known(seen), mine)).toEqual(mine);
+    }
+  });
+  it('takes nothing away that somebody else has reached or saved meanwhile', () => {
+    for (const [seen, other, more] of sets) {
+      const [theirs, mine] = [join(seen, other), join(seen, more)];
+      const both = catchUp(theirs, known(seen), mine);
+      // Both may have gone on training one and the same build. Then the last of them says how far it is.
+      const alike = (a: typeof seen) => ({ ...a, builds: a.builds.map((it) => ({ ...it, attempts: 0, best: 0, parries: 0 })) });
+      expect(holds(both, alike(theirs))).toEqual([]);
+      expect(holds(both, mine)).toEqual([]);
+    }
+  });
+  it('takes away what was deleted there, and nothing else', () => {
+    for (const [seen, other] of sets) {
+      const theirs = join(seen, other);
+      const none = { ...seen, builds: [], school: { ...seen.school, presets: [] } };
+      const left = catchUp(theirs, known(seen), none);
+      expect(left.builds).toHaveLength(theirs.builds.length - seen.builds.length);
+      expect(left.school.presets).toHaveLength(theirs.school.presets.length - seen.school.presets.length);
+      expect({ ...left, builds: [], school: { ...left.school, presets: [] } }).toEqual({ ...theirs, builds: [], school: { ...theirs.school, presets: [] } });
+    }
+  });
+});
 
 describe('joining what two devices have of the Tower', () => {
   const d = dice(7);
@@ -151,5 +188,7 @@ describe('the settings of an account', () => {
     expect(readChoices({ shake: { at: 9_000_000, value: 'off' } }, 1_400_000)).toEqual({ shake: { at: 1_400_000, value: 'off' } });
     expect(readChoices({ shake: { at: 1, value: 'loud' }, looks: { at: 'now', value: true }, keys: { at: 1, value: 'KeyG' } })).toEqual({});
     expect(readChoices('x')).toEqual({});
+    // Nobody knows when it was made, and that stays so however far the clocks are apart.
+    expect(readChoices({ language: { at: 0, value: 'en' } }, 1_400_000, -3_600_000)).toEqual({ language: { at: 0, value: 'en' } });
   });
 });

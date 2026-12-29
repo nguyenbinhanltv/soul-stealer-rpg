@@ -3,6 +3,8 @@ import { FieldScore } from '../world/fieldScore';
 import { onFoot } from '../world/walkReplay';
 import { gateCue } from '../world/warnings';
 import type { GateInfo } from '../world/protocol';
+import { accountTower } from '../flags';
+import { TowerLink } from '../net/tower';
 import { WorldLink } from '../net/world';
 import { WorldView } from '../render/worldView';
 import type { LoadedAssets } from '../render/assets';
@@ -22,6 +24,9 @@ import { InputController } from './input';
 import { defaultQuality } from '../render/quality';
 import { hud } from '../ui/store';
 import { readChosen, settingsOf, writeChosen, type Chosen, type Settings } from './settings';
+
+const settled = (chosen: Chosen) =>
+  settingsOf(chosen, { quality: defaultQuality(), calm: matchMedia('(prefers-reduced-motion: reduce)').matches });
 
 export class WorldApp {
   private stop = new AbortController();
@@ -80,15 +85,24 @@ export class WorldApp {
   }
   /** Keeps what the player has changed, for the lake game too, and lets it take hold at once. */
   set(change: Chosen) {
-    writeChosen({ ...readChosen(), ...change });
+    this.keep({ ...readChosen(), ...change });
     this.apply({ ...hud.get().settings, ...change }, change.sound);
   }
   /** Takes back all that was ever set, in the tower too. */
   resetSettings() {
-    writeChosen({});
-    const settings = settingsOf({}, { quality: defaultQuality(), calm: matchMedia('(prefers-reduced-motion: reduce)').matches });
+    this.keep({});
+    const settings = settled({});
     this.apply(settings, settings.sound);
   }
+  private keep(chosen: Chosen) {
+    const before = readChosen();
+    writeChosen(chosen);
+    this.account?.chose(before, chosen);
+  }
+  /** Only with the switch: the account knows the language, the keys and what helps to see. */
+  private readonly account = accountTower
+    ? new TowerLink({ idle: () => true, adopted: () => undefined, chose: (chosen) => this.apply(settled(chosen)), tell: () => undefined }, false)
+    : null;
   /** `sound` only if he has set it: the speaker button may have silenced it meanwhile. */
   private apply(settings: Settings, sound?: Settings['sound']) {
     const before = hud.get().settings;
@@ -347,6 +361,7 @@ export class WorldApp {
     this.stop.abort();
     cancelAnimationFrame(this.frame);
     this.link.dispose();
+    this.account?.dispose();
     this.view?.dispose();
     this.sound.dispose();
   }

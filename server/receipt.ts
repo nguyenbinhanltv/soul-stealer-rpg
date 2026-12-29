@@ -81,6 +81,12 @@ export class Reader {
     return [...this.keys.keys()];
   }
 
+  /** Whether it goes by a key that is not known here, as while a key is being changed. */
+  stranger(text: unknown): boolean {
+    const name = typeof text === 'string' && /^[0-9a-f]{8}(?=\.)/.exec(text)?.[0];
+    return !!name && !this.keys.has(name);
+  }
+
   /** What it says, or null if no board of ours has said it. Whether it still counts is for the world to decide. */
   open(text: unknown): Receipt | null {
     if (typeof text !== 'string' || text.length > LONGEST) return null;

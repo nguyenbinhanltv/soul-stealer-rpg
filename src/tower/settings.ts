@@ -29,7 +29,8 @@ function valueOf(field: Shared, value: unknown): Settings[Shared] | undefined {
   return (ALLOWED[field as Field] as readonly unknown[]).includes(value) ? (value as Settings[Shared]) : undefined;
 }
 /** Down to what is known. `ahead` is how far the clock of whoever sent it is before ours, and nothing was set later than
- * `now`: a clock that runs fast would otherwise win for as long as it does. */
+ * `now`: a clock that runs fast would otherwise win for as long as it does. Nobody knows when a setting with 0 was made,
+ * and no clock changes that. */
 export function readChoices(value: unknown, now = Infinity, ahead = 0): Choices {
   const raw = (value !== null && typeof value === 'object' ? value : {}) as Partial<Record<string, Partial<Choice> | null>>;
   const choices: Choices = {};
@@ -38,7 +39,7 @@ export function readChoices(value: unknown, now = Infinity, ahead = 0): Choices 
     if (typeof at !== 'number' || !Number.isFinite(at)) continue;
     const known = given === undefined ? undefined : valueOf(field, given);
     if (given !== undefined && known === undefined) continue;
-    choices[field] = { at: Math.max(0, Math.min(now, Math.floor(at - ahead))), ...(known !== undefined && { value: known }) };
+    choices[field] = { at: at > 0 ? Math.max(0, Math.min(now, Math.floor(at - ahead))) : 0, ...(known !== undefined && { value: known }) };
   }
   return choices;
 }

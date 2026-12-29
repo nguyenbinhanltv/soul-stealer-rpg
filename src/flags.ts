@@ -14,6 +14,8 @@ export const DEFAULTS = {
   footwork: false,
   /** Võ phu and Trận sư guard, dash, call, fall and greet in ways of their own. Without it they do these as the ronin does. */
   clips: false,
+  /** The Tower on the account: what was reached there is on every device, and its runs bring ash to the open world. */
+  tower: false,
 } satisfies Record<string, boolean>;
 
 export type Flag = keyof typeof DEFAULTS;
@@ -40,3 +42,5 @@ function asked(): string {
 }
 
 export const flags: Readonly<Flags> = flagsFor(asked());
+/** Accounts are a matter of the open world, and a page without that has none. */
+export const accountTower = import.meta.env.VITE_WORLD === '1' && flags.tower;
