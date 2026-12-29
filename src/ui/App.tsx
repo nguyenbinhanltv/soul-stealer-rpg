@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, Suspense } from 'react';
 import type { GameApp } from '../engine/GameApp';
 import type { LoadedAssets } from '../render/assets';
-import type { JoinWorld, Newcomer } from './WorldEntry';
+import type { Call, JoinWorld, Newcomer } from './WorldEntry';
 import { flags } from '../flags';
 import { enter, t } from '../i18n';
 import { initSaves } from '../storage/database';
@@ -47,6 +47,7 @@ export function App() {
   const [worldAssets, playWorld] = useState<LoadedAssets | null>(null);
   const [newcomer, welcome] = useState<Newcomer>();
   const [arena, seek] = useState(false);
+  const [call, invite] = useState<Call>();
   const [direct] = useState(() => worldEnabled && new URLSearchParams(location.search).has('world'));
 
   useEffect(() => {
@@ -57,15 +58,16 @@ export function App() {
   }, [worldAssets, direct]);
 
   if (World && worldAssets) {
-    return <Suspense fallback={<div className="loading"><h1 className="loading__title display">Hồn Kiếm</h1></div>}><World {...{ assets: worldAssets, newcomer, arena }} /></Suspense>;
+    return <Suspense fallback={<div className="loading"><h1 className="loading__title display">Hồn Kiếm</h1></div>}><World {...{ assets: worldAssets, newcomer, arena, call }} /></Suspense>;
   }
-  const joinWorld: JoinWorld = (who, arena = false) => {
+  const joinWorld: JoinWorld = (who, arena = false, call) => {
     const assets = game?.takeAssets();
     if (!assets) return;
     history.replaceState(null, '', '?world');
     enter('world');
     welcome(who);
     seek(arena);
+    invite(call);
     playWorld(assets);
   };
   return (

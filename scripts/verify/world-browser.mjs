@@ -153,7 +153,8 @@ export async function launch({
           },
         ]);
       const page = await context.newPage();
-      const player = { page, context, slots: new Map(), messages: [], frames: 0, epochs: 0 };
+      // `lobby`: the page is the lobby for now, which asks for the runs of the tower. The world never does.
+      const player = { page, context, lobby, slots: new Map(), messages: [], frames: 0, epochs: 0 };
       page.setDefaultTimeout(45000);
       page.on('pageerror', (e) => {
         console.log('Page error', e.message);
@@ -166,7 +167,7 @@ export async function launch({
         }
       });
       page.on('request', (r) => {
-        if (r.url().includes('/api/') && (!lobby || r.url().includes('/scores'))) issues.push(r.url());
+        if (r.url().includes('/api/') && (!player.lobby || r.url().includes('/scores'))) issues.push(r.url());
       });
       page.on('websocket', (ws) =>
         ws.on('framereceived', ({ payload }) => {
@@ -180,6 +181,7 @@ export async function launch({
           }
           if (m.op === 'team') player.team = m;
           if (m.op === 'arena') player.arena = m.view;
+          if (m.op === 'friends') player.friends = m.view;
           if (m.op === 'notice' || m.op === 'hero') player.messages.push(m.message);
           if (m.op === 'hero') player.hero = m.hero;
           if (m.op !== 'frame') return;

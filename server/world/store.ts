@@ -6,6 +6,7 @@ import { battleReceipt } from '../../src/world/versus';
 import { Books, Reader, booksSchema, type Keep } from './books';
 import { askErase, clearJournals, erase, eraseSchema, keepHero, nextErasure } from './erase';
 import { hallSchema, transact, type HallRequest } from './hall';
+import { nearest, shadowOf } from './shadow';
 import { leftToday } from './rewards';
 import {
   checkReceipt,
@@ -336,6 +337,22 @@ export class WorldStore {
   /** Whether the arena is there for this one, or for somebody who has no fighter yet. */
   arena(id = '') {
     return ['realm', 'arena'].every((f) => this.flags.includes(f as Feature)) && (!this.preview.size || this.preview.has(id));
+  }
+  /** The gear for somebody's shadow fight: that of the nearest in strength among some linked fighters who are picked by
+   * chance. Beyond what every match shows of a fighter nothing leaves here, and the name only if its owner lends it. */
+  shade(id: string, hero: Hero) {
+    return this.run(async () => {
+      const { rows } = await this.db.query<{ id: string; hero: Hero; inherited: number }>(
+        `SELECT c.id,c.hero,s.xp AS inherited FROM (
+          (SELECT owner,0 AS turn FROM world_identity WHERE owner>=$1 ORDER BY owner LIMIT 24) UNION ALL
+          (SELECT owner,1 FROM world_identity WHERE owner<$1 ORDER BY owner LIMIT 24) ORDER BY turn,owner LIMIT 24) i
+         JOIN world_character c ON c.id=i.owner LEFT JOIN world_realm_start s ON s.id=c.id WHERE c.erase_at IS NULL`,
+        [randomUUID()],
+      );
+      for (const r of rows) this.prepare(r.id, r.hero, r.inherited ?? 0);
+      const found = nearest(id, hero, rows);
+      return found && shadowOf(found);
+    });
   }
   /** Which version of the protocol somebody will be spoken to in who has no fighter yet. The others: `spokenTo`. */
   get version() {
