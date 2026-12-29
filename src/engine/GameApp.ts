@@ -395,6 +395,8 @@ export class GameApp implements GameCommands {
       this.hud.set({ screen: 'title', progress: 1 });
       this.startFrames();
       if (!this.prepareRuns) return;
+      // Without them he only stands and runs as he always has, so nobody waits for them or hears that they did not come.
+      if (flags.clips) void assets.loadLate(this.abort.signal, undefined, ['bearing']).catch(() => {});
       void this.loadLate(assets, async () => { await Promise.all([actors.loadBosses(), vfx.loadEffects()]); }).catch(error => {
         if (!this.disposed) this.hud.set({ screen:'error', error: String(error) });
       });

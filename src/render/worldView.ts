@@ -22,6 +22,7 @@ import { moves } from '../world/callings';
 import { HZ } from '../world/protocol';
 import { arenaShots } from './camera';
 import type { Settings } from '../engine/settings';
+import { flags } from '../flags';
 import { aimedFrom } from '../world/hub';
 import { signs } from '../world/signs';
 import { Warnings, bearing } from '../world/warnings';
@@ -48,6 +49,7 @@ import {
   offset,
   origin,
   places,
+  safe,
   toward,
   trees,
   underBamboo,
@@ -143,6 +145,7 @@ export class WorldView {
   private readonly predicted = this.motion.position;
   private lastArea = '';
   private readonly closed = new AbortController();
+  private foes: Pose[] = [];
   private readonly calledAt: Partial<Record<AssetName, number>> = {};
   private readonly hands = [new T.Vector3(), new T.Vector3()] as const;
   /** Where he looked at his last clean block. */
@@ -215,7 +218,7 @@ export class WorldView {
     settings: Settings,
   ) {
     try {
-      await assets.loadLate(signal, (f) => progress(f * 0.92), ['gate', 'brute', 'ferry', 'warden']);
+      await assets.loadLate(signal, (f) => progress(f * 0.92), ['gate', 'brute', 'ferry', 'warden', ...(flags.clips ? (['bearing'] as const) : [])]);
       signal.throwIfAborted();
       return new WorldView(host, assets, settings);
     } catch (e) {
@@ -327,10 +330,12 @@ export class WorldView {
   }
   /** Fetches the models of the callings that are about. One that failed is asked for again later. */
   private call(a: Pose) {
-    const figure = figures[a.calling ?? 'sword'];
-    if (figure === 'ronin' || this.assets.has(figure) || performance.now() - (this.calledAt[figure] ?? -Infinity) < 15000) return;
-    this.calledAt[figure] = performance.now();
-    this.assets.loadLate(this.closed.signal, undefined, [figure]).catch(() => {});
+    this.fetch(figures[a.calling ?? 'sword']);
+  }
+  private fetch(name: AssetName) {
+    if (this.assets.has(name) || performance.now() - (this.calledAt[name] ?? -Infinity) < 15000) return;
+    this.calledAt[name] = performance.now();
+    this.assets.loadLate(this.closed.signal, undefined, [name]).catch(() => {});
   }
   /** Tá Lực: where the third blow goes while the player may still turn it, see `turn` in the frame. */
   private waiting(link: WorldLink, frame: Frame, self: Pose, input: Point) {
@@ -418,6 +423,8 @@ export class WorldView {
         goes: own && link.frame ? this.motion.goes(link.frame, stick) : undefined,
         preview: own && a !== v.target,
         riding: !!animals?.[1],
+        ...(this.cast.ownClips && a.kind === 'ronin' && this.mood(a, link)),
+        stick: own ? Math.hypot(stick.x, stick.z) : undefined,
       },
     );
     // Bare feet leave dust and wind behind them. The other two leave ghosts, see WorldActor.
@@ -449,6 +456,14 @@ export class WorldView {
       warned: this.threats.covers(goal, 1.2),
     });
     if (hoof) this.effects.hoof(root.position, v.actor.body.model.rotation.y, hoof, !!this.map?.winter);
+  }
+  /** Whether somebody has a reason to be ready for a fight. In a match everybody has. */
+  private mood(a: Pose, { frame, staged }: WorldLink) {
+    if (staged) return {};
+    if (frame?.duel) return { foe: 0 };
+    let foe = Infinity;
+    for (const other of this.foes) foe = Math.min(foe, distance(a, other));
+    return { foe, safe: frame?.area === 'shore' && !frame.run && safe(a) };
   }
   /** Whether he is on the other side of a match. The region only says so of what somebody does. */
   private rival(frame: Frame | undefined, { id }: Pose) {
@@ -834,6 +849,14 @@ export class WorldView {
       }
     }
     this.cast.relics ||= !!link.hero && enabled(link.hero, 'relics');
+    if (link.hero && enabled(link.hero, 'falls')) this.fetch('bearing');
+    if (this.cast.learned())
+      for (const [id, v] of this.actors)
+        if (v.actor.model === 'ronin') {
+          this.remove(v);
+          this.actors.delete(id);
+        }
+    if (this.cast.ownClips) this.foes = [...link.actors.values()].filter((a) => a.hp > 0 && a.kind !== 'ronin' && a.kind !== 'dummy');
     for (const a of link.actors.values()) {
       if (distance(p, a) > 40) continue;
       this.call(a);

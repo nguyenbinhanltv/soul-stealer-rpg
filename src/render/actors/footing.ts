@@ -16,12 +16,12 @@ const SOLE = [
 /** A sole this low is on the ground, in metres, and one that is lower than that has sunk in. */
 const TOUCH = 0.02;
 const GIVE = 0.01;
-/** How far a foot may be left behind, in metres and radians, before he takes a step: standing, and running. */
-const REACH = { stands: { way: 0.17, turn: 0.55 }, goes: { way: 0.3, turn: 0.9 } } as const;
+/** How far a foot may be left behind, in metres and radians, before he takes a step: standing, at a walk, and running. */
+const REACH = { stands: { way: 0.17, turn: 0.55 }, walks: { way: 0.3, turn: 0.9 }, goes: { way: 0.3, turn: 0.9 } } as const;
 /** Beyond this it goes at once, even if the other one is in the air. */
 const FAR = 1.8;
 /** Seconds a step takes, and how high it goes, in metres. */
-const STEP = { stands: { takes: 0.2, high: 0.07 }, goes: { takes: 0.12, high: 0.05 } } as const;
+const STEP = { stands: { takes: 0.2, high: 0.07 }, walks: { takes: 0.2, high: 0.05 }, goes: { takes: 0.12, high: 0.05 } } as const;
 /** And how far behind him a foot in the air may be, unless it was further off to begin with. */
 const TRAILS = 0.4;
 /** Once he has stood still this long he puts right whatever is further off than that. */
@@ -32,8 +32,8 @@ const DRIFT = 3;
 /** Share of its length to which a leg may be stretched. */
 const STRAIGHT = 0.9995;
 
-/** What the legs are doing: standing on both feet, walking or running, or neither, when nothing holds them. */
-export type Stance = 'stands' | 'goes' | 'flies';
+/** What the legs are doing: standing on both feet, walking, running, or neither, when nothing holds them. */
+export type Stance = 'stands' | 'walks' | 'goes' | 'flies';
 
 /** How high a step has lifted a foot by now, in metres. It is picked up quickly and put down gently. */
 const rise = ({ high, u }: { high: number; u: number }) => high * Math.sin(Math.PI * u ** 0.7);
@@ -206,9 +206,9 @@ export class Footing {
     const turn = Math.abs(foot.turn);
     foot.still = stance === 'stands' ? foot.still + dt : 0;
     const { [stance]: most } = REACH;
-    // Whoever stands does not wait until the leg is too short and drags the foot along.
+    // Whoever stands or sets off slowly does not wait until the leg is too short and drags the foot along.
     goal.set(ankle.x + foot.x * cos - foot.z * sin, ankle.y, ankle.z + foot.x * sin + foot.z * cos);
-    const short = stance === 'stands' && way > SETTLES.way && goal.distanceTo(hip) > (hip.distanceTo(knee) + knee.distanceTo(ankle)) * STRAIGHT;
+    const short = stance !== 'goes' && way > SETTLES.way && goal.distanceTo(hip) > (hip.distanceTo(knee) + knee.distanceTo(ankle)) * STRAIGHT;
     const far = Math.max(way / most.way, turn / most.turn);
     const settles = foot.still > SETTLES.after && (way > SETTLES.way || turn > SETTLES.turn);
     const other = this.feet.some((one) => one !== foot && one.step);
