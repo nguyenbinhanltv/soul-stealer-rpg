@@ -365,7 +365,7 @@ export function useHud<T>(select: (state: HudState) => T): T {
 export interface GameCommands {
   /** For the screens that bring the Tower of this browser and that of the account together, and `soon` for any that has
    * changed something of it. Missing without the switch. */
-  readonly tower?: Pick<TowerLink, 'confirm' | 'decline' | 'guest' | 'confirmGuest' | 'undo' | 'choose' | 'sync' | 'soon'>;
+  readonly tower?: Pick<TowerLink, 'unasked' | 'asked' | 'confirm' | 'decline' | 'guest' | 'confirmGuest' | 'undo' | 'choose' | 'sync' | 'soon'>;
   localRun(resume: boolean,previous?:boolean,slot?:number): void;
   raceGhost(run:import('../engine/history').Entry):void;
   watch(run: import('../engine/history').Entry): void;

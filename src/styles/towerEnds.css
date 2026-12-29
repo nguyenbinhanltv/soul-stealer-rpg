@@ -75,6 +75,12 @@
   font-size: var(--type-2);
 }
 
+.tower .fallen__brought:not(:empty) {
+  margin-top: var(--space-4);
+  color: var(--text-soft);
+  font-size: var(--type-2);
+}
+
 /* What it has come to, one figure beside the other, and under it what becomes of it. */
 .tower .fallen > .fallen__entry:empty {
   display: none;

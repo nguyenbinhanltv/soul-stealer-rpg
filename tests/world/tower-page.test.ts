@@ -24,9 +24,8 @@ import { receiptKeys } from '../receiptKeys';
 import { cutShort, otherwise, playUntil } from '../tapes';
 import { holds } from '../towers';
 import type { Browser } from './browsers';
-import { fighter, lodge, rows } from './household';
+import { fighter, lodge, rows, type Town } from './household';
 
-const own = globalThis.fetch;
 const { secret, known } = receiptKeys();
 const closing: (() => void)[] = [];
 afterEach(() => {
@@ -58,29 +57,35 @@ function play(ladder: Ladder, clock: { now: number }) {
   return result;
 }
 
+const own = globalThis.fetch;
+/** Whoever holds a device talks to the world with it, and plays on what it has saved. */
+function drawers(t: Town, base = '') {
+  let who: Browser;
+  vi.stubGlobal('fetch', (path: string, options: RequestInit = {}) => {
+    if (path.startsWith('/api/')) return own(base + path, options);
+    if (path.startsWith('/world/')) return own(t.api + path, { ...options, headers: { ...options.headers, origin: t.origin, cookie: who.cookie } });
+    return own(path, options);
+  });
+  /** A browser with a page that is open on it. */
+  return (browser: Browser) => {
+    const kept = new Map<string, string>();
+    const drawer = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) };
+    const it = { state: { state: 'off' } as TowerState };
+    const here = () => {
+      who = browser;
+      vi.stubGlobal('localStorage', drawer);
+    };
+    here();
+    const link = new TowerLink({ idle: () => true, adopted: () => undefined, chose: () => undefined, tell: (state) => (it.state = state) });
+    closing.push(() => link.dispose());
+    return Object.assign(it, { link, here });
+  };
+}
+
 it.skipIf(!process.env.WORLD_TEST_DB)('carries what was reached from one browser through the account to the next', () =>
   lodge(async (t, pg, store) => {
     const board = await openBoard();
-    let who: Browser;
-    vi.stubGlobal('fetch', (path: string, options: RequestInit = {}) => {
-      if (path.startsWith('/api/')) return own(board.base + path, options);
-      if (path.startsWith('/world/')) return own(t.api + path, { ...options, headers: { ...options.headers, origin: t.origin, cookie: who.cookie } });
-      return own(path, options);
-    });
-    /** A browser with a page that is open on it. */
-    const device = (browser: Browser) => {
-      const kept = new Map<string, string>();
-      const drawer = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) };
-      const it = { state: { state: 'off' } as TowerState };
-      const here = () => {
-        who = browser;
-        vi.stubGlobal('localStorage', drawer);
-      };
-      here();
-      const link = new TowerLink({ idle: () => true, adopted: () => undefined, chose: () => undefined, tell: (state) => (it.state = state) });
-      closing.push(() => link.dispose());
-      return Object.assign(it, { link, here });
-    };
+    const device = drawers(t, board.base);
 
     const a = t.browser('Mozilla/5.0 (Android) Chrome/140');
     const phone = device(a);
@@ -104,7 +109,7 @@ it.skipIf(!process.env.WORLD_TEST_DB)('carries what was reached from one browser
     expect(result.wave).toBeGreaterThan(1);
     await ladder.sign('Lan');
     expect(hud.get().entry).toMatchObject({ state: 'placed' });
-    await vi.waitFor(() => expect(phone.state).toMatchObject({ brought: { wave: result.wave, ash: ashFor(result) } }), { timeout: 30_000 });
+    await vi.waitFor(() => expect(phone.state).toMatchObject({ brought: [{ run: (hud.get().entry as { run: string }).run, wave: result.wave, ash: ashFor(result) }] }), { timeout: 30_000 });
     expect((await store().lookup(a.token))!.hero.ash).toBe(ash + ashFor(result));
     expect(await rows(pg, "SELECT command FROM world_receipt WHERE source LIKE 'tower/%'")).toHaveLength(1);
     expect(await checkWallets(pg)).toMatchObject({ unbalanced: false, rewardAsh: ashFor(result), richDays: 0 });
@@ -137,6 +142,38 @@ it.skipIf(!process.env.WORLD_TEST_DB)('carries what was reached from one browser
     expect(gather()).toMatchObject({ builds: [], days: [], duels: {} });
     expect((await store().lookup(b.token))!.hero.ash).toBe(ash + ashFor(result));
   }, { features: 'all,account,tower', receipts: new Reader(known) }), 180_000);
+
+it.skipIf(!process.env.WORLD_TEST_DB)('takes back only the last import, and tells a page that shows an older one', () =>
+  lodge(async (t) => {
+    const device = drawers(t);
+    const reached = (wave: number) => readProfile({ ...blankProfile(), record: { wave, points: wave * 100, time: wave * 40 } });
+    const bring = async (wave: number) => {
+      const browser = t.browser();
+      await browser.signIn('river');
+      const it = device(browser);
+      adopt(reached(wave));
+      await it.link.sync();
+      expect(it.state.state).toBe('offer');
+      await it.link.confirm();
+      return it;
+    };
+    const seen = (it: { state: TowerState }) => it.state as TowerState & { state: 'kept' };
+    const phone = await bring(7);
+    const [{ id }] = seen(phone).imports;
+    const desk = await bring(12);
+    phone.here();
+    expect(await phone.link.undo(id)).toBe(false);
+    expect(phone.state).toMatchObject({ state: 'kept', profile: { record: { wave: 12 } }, imports: [{ id: seen(desk).imports[0].id }, { id }] });
+    // The one that is now the last goes, and then its own.
+    expect(await phone.link.undo(seen(phone).imports[0].id)).toBe(true);
+    expect([gather()!.record?.wave, phone.link.guest]).toEqual([7, null]);
+    expect(await phone.link.undo(id)).toBe(true);
+    expect([gather()!.record, phone.link.guest?.record?.wave]).toEqual([null, 7]);
+    // The desk hears of it, and what it had brought is there to be added again.
+    desk.here();
+    await desk.link.sync();
+    expect([gather()!.record, desk.link.guest?.record?.wave]).toEqual([null, 12]);
+  }, { features: 'all,account,tower', receipts: new Reader(known) }), 120_000);
 
 it.skipIf(!process.env.WORLD_TEST_DB)('pays for a run, and nobody for the trial of the day, whatever is made of its tape', () =>
   lodge(async (t, pg, store) => {

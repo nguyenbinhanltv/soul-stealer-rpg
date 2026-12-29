@@ -184,6 +184,13 @@ it('asks for a proof as long as somebody wants receipts, and tells them of every
   expect([line.proofs, receipts.runs]).toEqual([[undefined], []]);
 
   receipts.wanted = true;
+  // Under another name it is the same run, and the end of it finds what that has brought.
+  await first.ladder.sign('Mai');
+  expect(first.hud.get().entry).toMatchObject({ state: 'placed', run: receipts.runs[0] });
+  await first.ladder.sign('Lan');
+  expect(receipts.runs).toEqual([receipts.runs[0], receipts.runs[0]]);
+  receipts.runs = [];
+  line.proofs = [];
   await first.ready();
   line.away = 1000;
   play(first.ladder, clock);
