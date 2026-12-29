@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { WebSocket } from 'ws';
 import { blocked } from '../../src/world/community';
 import type { FriendsView } from '../../src/world/versus';
-import { requireRule, resolveHero, RuleError, type Area, type Hero } from '../../src/world/build';
+import { requireRule, resolveHero, RuleError, strength, type Area, type Hero } from '../../src/world/build';
 import { boarding, marks, origin, distance } from '../../src/world/shore';
 import { type Reply, type Request } from '../../src/world/protocol';
 import { firstLook, parseLook } from '../../src/world/pages';
@@ -56,6 +56,8 @@ class Client {
   period = 0;
   moving = false;
   duel = false;
+  /** On a run, or waiting for one. */
+  engaged = false;
   skipping = false;
   max: number;
   /** What this swordsman takes along and is not saved yet with the session that chose it, and when it was saved last. */
@@ -256,7 +258,7 @@ export class WorldGame {
       if (c.where === place) {
         if (c.arena && c.duel) c.note('Trận đã hủy · Không tính kết quả');
         // Whatever match it held is gone, and the guild war of it has to end now.
-        c.duel = false;
+        c.duel = c.engaged = false;
         c.note(place === 'arena' ? 'Võ Đài đang khôi phục…' : 'Vùng đang khôi phục…');
       }
     // Settle any uncertain ownership before constructing the replacement's roster.
@@ -286,14 +288,19 @@ export class WorldGame {
   }
   private present(c?: Client): Present | undefined {
     if (!c || !admitted(c.account.hero)) return;
-    const { id, arena, duel, moving, ws } = c;
-    return { id, arena, duel, hero: c.account.hero, here: !!ws && !moving, party: this.parties.ids(id) };
+    const { id, arena, duel, engaged, moving, ws } = c;
+    return { id, arena, duel, engaged, hero: c.account.hero, here: !!ws && !moving, party: this.parties.ids(id) };
   }
   private *playing() {
     for (const c of this.players.values()) {
       const p = this.present(c);
       if (p) yield p;
     }
+  }
+  /** Whom somebody could ask who has no page of the world open. The lobby shows them. */
+  known({ id, hero }: Account) {
+    const me = { id, hero, party: this.parties.ids(id), here: true, arena: false, duel: false, engaged: false };
+    return { might: strength(hero).total, friends: this.arena && admitted(hero) ? this.friends.view(me).friends : [] };
   }
   /** Tells everybody who of their friends they can ask, if that has changed. */
   private introduce() {
@@ -384,6 +391,7 @@ export class WorldGame {
           c.max = u.max;
         }
         c.duel = !!u.duel;
+        c.engaged = !!u.engaged;
         const ws = c.ws;
         if (!ws || ws.readyState !== WebSocket.OPEN || !u.payload) continue;
         if (ws.bufferedAmount > 512 * 1024) {

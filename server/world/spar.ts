@@ -50,6 +50,8 @@ export type Entrant = {
   numbers?: Numbers;
 };
 const alive = (p: Fighter) => p.hp > 0 && !p.dead;
+/** So many metres of one tick of a dash the edge may take away before it has stopped it. */
+const slip = 0.1;
 export class Spar {
   readonly z: Zone;
   /** Who is on the field now. */
@@ -410,6 +412,9 @@ export class Spar {
         this.retire(p.id);
         return;
       }
+      // The rope stops a dash into it, and with it ends the moment in which nothing hits him. Otherwise whoever has it at his
+      // back would slip out of every blow and still stand where he can strike. Along it he dashes as anywhere else.
+      if (this.shares && t < p.endDash && distance(p, this.center) > ringRadius + slip) p.immune = Math.min(p.immune, t);
       Object.assign(p, offset(this.center, toward(this.center, p), ringRadius));
     }
     if (t >= p.until) p.anim = length > 0.1 ? 'run' : 'idle';

@@ -256,6 +256,76 @@
   background: rgb(var(--soul));
 }
 
+/* --- The friends, in the place of the modes --- */
+
+.lobby__invite {
+  display: grid;
+  width: 416px;
+  max-width: 100%;
+  gap: var(--within);
+  margin-left: 28px;
+  animation: appear var(--pace-appear) backwards;
+}
+.lobby__invite header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.lobby__invite h2 {
+  font-size: var(--letter-mode);
+  line-height: 1.1;
+}
+.lobby__invite header .button {
+  margin-right: calc(-1 * var(--space-5));
+  color: var(--text);
+  font-size: var(--type-5);
+}
+.lobby__invite ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lobby__invite li {
+  border-bottom: 1px solid var(--rule);
+}
+.lobby__invite :is(li button, .lobby__even) {
+  display: grid;
+  width: 100%;
+  min-height: 44px;
+  align-items: center;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--space-5);
+  padding: var(--space-3) var(--space-2) var(--space-3) 0;
+  text-align: left;
+  transition: color var(--pace-quick);
+}
+.lobby__invite li button:enabled:hover {
+  color: rgb(var(--bright));
+}
+.lobby__invite li button:disabled .lobby__friend {
+  color: var(--text-soft);
+}
+.lobby__invite .lozenge {
+  width: 9px;
+  height: 9px;
+  border-color: var(--text-faint);
+}
+.lobby__invite .lozenge[data-on='true'] {
+  border-color: rgb(var(--soul));
+  background: rgb(var(--soul));
+}
+.lobby__friend {
+  display: block;
+  overflow: hidden;
+  font-size: var(--type-6);
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lobby__even .lobby__line {
+  display: inline;
+}
+
 .lobby__acts {
   display: flex;
   flex-wrap: wrap;
@@ -384,6 +454,12 @@
   .lobby__box--tower {
     max-width: 540px;
   }
+  .lobby__invite {
+    margin-left: 18px;
+  }
+  .lobby__friend {
+    font-size: var(--type-5);
+  }
   /* The longest names of a stage stay on one line. */
   .lobby__box:has(.lobby__standing) {
     max-width: 540px;
@@ -475,6 +551,10 @@
   .lobby__box {
     align-content: start;
     margin: 0;
+  }
+  .lobby__invite {
+    margin: 0;
+    grid-column: 1 / -1;
   }
   .lobby__arms .choice {
     max-width: 100%;

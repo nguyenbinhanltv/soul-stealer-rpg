@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { shadowId, shadowOf } from '../../server/world/shadow';
+import type { Hero } from '../../src/world/build';
 import { newFriends } from '../../src/world/community';
 import { HZ, key } from '../../src/world/protocol';
 import { distance } from '../../src/world/shore';
-import { ringCenter, searching } from '../../src/world/versus';
+import { ringCenter, rival, searching } from '../../src/world/versus';
 import { isolated } from './isolated';
 import { arenaTest, change, falls, fighter, fights, warmed, type World } from './gateway';
 
@@ -238,6 +239,45 @@ it('goes on waiting while every room is taken', () =>
     expect(c.view!.match).toMatchObject({ sides: [{ id: 'c' }, { id: 'a' }] });
   }));
 
+it('keeps half of the rooms for two who want each other, however many fight shadows', () =>
+  arenaTest({}, async (w) => {
+    const [a, b, c, d] = inside(w, 'a', 'b', 'c', 'd');
+    await w.step(4);
+    await a.act('vs:shade:slash:new');
+    await seconds(w, 0.5);
+    expect(a.view!.match!.shade).toBe(true);
+    await b.act('vs:shade:slash:new');
+    await seconds(w, 0.5);
+    expect(b.notes.at(-1)).toBe('Các sàn dành cho bóng đều đang có trận · Thử lại sau ít phút');
+    expect(b.view!.match).toBeUndefined();
+    await c.act('vs:invite:slash:d');
+    await d.act('vs:accept:slash:c');
+    await w.step(4);
+    expect(c.view!.match).toMatchObject({ sides: [{ id: 'c' }, { id: 'd' }] });
+  }));
+it('names the twelve nearest in strength of a crowd, and nobody who is busy', () =>
+  arenaTest({ rooms: 6 }, async (w) => {
+    const ids = Array.from({ length: 20 }, (_, i) => 'a' + i);
+    // Each a little stronger than the one before.
+    for (const [i, id] of ids.entries()) w.heroes.set(id, Object.assign(fighter(id), { xp: 150 * i }));
+    const all = inside(w, ...ids);
+    await w.step(4);
+    const of = (i: number) => all[i].view!.peers;
+    expect(of(0)).toHaveLength(12);
+    for (const i of [0, 9, 19]) {
+      const mine = rival(ids[i], w.heroes.get(ids[i])!).might,
+        far = (id: string) => Math.abs(rival(id, w.heroes.get(id)!).might - mine),
+        listed = of(i).map((p) => p.id),
+        rest = ids.filter((id) => id !== ids[i] && !listed.includes(id));
+      expect(Math.max(...listed.map(far))).toBeLessThanOrEqual(Math.min(...rest.map(far)));
+    }
+    const { id } = of(0)[0];
+    await all[0].act('vs:invite:slash:' + id);
+    await all[ids.indexOf(id)].act('vs:accept:slash:a0');
+    await seconds(w, 1);
+    for (const p of all) expect(p.view!.peers.map((q) => q.id)).not.toContain(id);
+  }));
+
 it('offers the shadow of a real fighter after a minute, and goes on looking while it is fought', () =>
   arenaTest({}, async (w) => {
     const real = strong('Nguyễn Thật');
@@ -373,6 +413,62 @@ it('takes two friends out of two regions into one match with equal numbers, and 
     expect(w.parts.arena!.population).toBe(0);
     expect([...w.parts.shore!.zone.people.keys()]).toEqual(['a']);
     expect([...w.parts.lake!.zone.people.keys()]).toEqual(['b']);
+  }));
+it.each([0, 1, 2, 3])('tells whoever goes home how it went before they go, whichever tick the match ends with (%i)', (phase) =>
+  arenaTest({}, async (w) => {
+    for (const id of ['a', 'b']) w.heroes.set(id, guild(id));
+    const pair = [w.join('a'), w.join('b')],
+      [a, b] = pair;
+    await w.step(4);
+    await a.act('arena:ask:slash:b');
+    await b.act('arena:yes:slash:a');
+    await w.step(8);
+    await warmed(w, a, b);
+    await falls(w, 'b');
+    await fights(w, 'a');
+    while (w.parts.arena!.clock % 4 !== phase) await w.step();
+    w.parts.arena!.match('b')!.fighters.get('b')!.p.hp = 0;
+    // The database answers within the same tick.
+    for (let i = 0; i < 3 * HZ && w.parts.arena!.population; i++) await w.step();
+    expect(w.parts.arena!.population).toBe(0);
+    for (const p of pair) {
+      const news = p.replies.filter((r) => r.op === 'arena' || (r.op === 'notice' && r.message === 'Đã rời Võ Đài'));
+      expect(news.at(-1)!.op).toBe('notice');
+      expect(news.at(-2)).toMatchObject({ view: { last: { score: [2, 0], winner: 0, home: true } } });
+    }
+  }),
+);
+it('asks nobody who is on a run or waits for one, and lets nobody ask from there', () =>
+  arenaTest({}, async (w) => {
+    for (const id of ['a', 'b']) w.heroes.set(id, guild(id));
+    const [a, b] = [w.join('a'), w.join('b')];
+    await w.step(4);
+    await a.act('arena:ask:slash:b');
+    await told(w);
+    expect(b.friends!.from).toMatchObject({ id: 'a' });
+    const occupied = vi.spyOn(w.parts.shore!['rooms'], 'occupied').mockImplementation((id) => id === 'b');
+    await w.step(4);
+    await told(w);
+    expect([a.friends!.out, b.friends!.from]).toEqual([undefined, undefined]);
+    expect(a.friends!.friends).toMatchObject([{ id: 'b', busy: true }]);
+    await b.act('arena:ask:slash:a');
+    expect(b.notes.at(-1)).toBe('Rời hàng chờ trước');
+    occupied.mockRestore();
+    await w.step(4);
+    await told(w);
+    expect(a.friends!.friends[0].busy).toBeUndefined();
+  }));
+it('tells somebody whose page is not in the world whom they could ask, and how strong they are beside them', () =>
+  arenaTest({}, async (w) => {
+    for (const id of ['a', 'b']) w.heroes.set(id, guild(id));
+    w.join('b');
+    w.join('c');
+    await w.step(4);
+    const account = (hero: Hero) => ({ id: 'a', hero }) as Parameters<typeof w.game.known>[0];
+    expect(w.game.known(account(w.heroes.get('a')!))).toMatchObject({ might: 1000, friends: [{ id: 'b', might: 1000 }] });
+    expect(w.game.known(account({ ...guild('a'), linked: undefined })).friends).toEqual([]);
+    // Nothing of it stays: nobody sees them, and they are asked nothing.
+    expect(w.game.players.has('a')).toBe(false);
   }));
 it('meets a friend who is in the arena already, whichever of the two asks', () =>
   arenaTest({}, async (w) => {

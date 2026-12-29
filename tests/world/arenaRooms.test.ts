@@ -695,7 +695,7 @@ it('puts two searches together only if both want the same', () =>
     expect(b.view!.search!.even).toBeUndefined();
     expect(w.parts.arena!.match('a')).toBeUndefined();
     // Whoever searches is still there to be asked, and sees who else is.
-    expect([a, c].map((p) => p.view!.peers.map((x) => x.id))).toEqual([['b', 'c'], ['a', 'b']]);
+    expect([a, c].map((p) => p.view!.peers.map((x) => x.id).sort())).toEqual([['b', 'c'], ['a', 'b']]);
     await c.act('vs:open:crush:even:touch');
     await w.step(HZ / 2);
     expect(a.view!.match).toMatchObject({ even: true, sides: [{ id: 'a' }, { id: 'c' }] });

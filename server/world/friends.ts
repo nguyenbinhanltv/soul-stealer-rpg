@@ -14,6 +14,8 @@ export type Present = {
   here: boolean;
   arena: boolean;
   duel: boolean;
+  /** Is on a run, or waits for one to begin. */
+  engaged: boolean;
   party: string[];
 };
 export type Call = { ids: [string, string]; pact: Pact };
@@ -41,7 +43,7 @@ export class Friends {
     return a.party.includes(b.id) || (!!guild && guild === social(b.hero)?.guild?.id);
   }
   private free(p?: Present): p is Present {
-    return !!p && p.here && !p.duel && readyToFight(p.hero, Date.now(), 'arena');
+    return !!p && p.here && !p.duel && !p.engaged && readyToFight(p.hero, Date.now(), 'arena');
   }
   /** Everything that ends an invitation. */
   private stands(from: Present | undefined, to: Present | undefined): from is Present {
@@ -66,6 +68,7 @@ export class Friends {
       other = this.look(who);
     requireRule(readyToFight(me.hero, Date.now(), 'arena'), 'Cần tài khoản đã liên kết và hết bảo hộ');
     requireRule(!me.duel, 'Đang giao đấu');
+    requireRule(!me.engaged, 'Rời hàng chờ trước');
     if (what === 'yes') {
       const offer = this.asking.accept(me.id, who, t);
       requireRule(this.stands(other, me), 'Không thể giao đấu với người này');

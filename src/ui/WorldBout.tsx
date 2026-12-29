@@ -5,6 +5,7 @@ import { useT } from '../i18n/useT';
 import { numbersOf } from '../world/bouts';
 import { current, familyName, presetCount, type Hero } from '../world/build';
 import { wearing, type DuelView, type Outcome, type Pairing, type Rival, type Round, type Side } from '../world/versus';
+import { charmName, weaponName } from '../world/compare';
 import { voiceOf } from '../world/voice';
 import { Key } from './parts/Button';
 
@@ -47,18 +48,21 @@ export function Rounds({ rounds, side, name }: { rounds: Round[]; side: Side; na
 /** The own sets, for the round after this pause. */
 export function Sets({ hero, even, set, round, send }: { hero: Hero; even?: boolean; set: number; round: number; send: (s: string) => void }) {
   const t = useT('world'),
-    say = voiceOf(hero);
+    say = voiceOf(hero),
+    own = hero.presets.slice(0, presetCount(hero)).map((_, i) => wearing(hero, i)),
+    kinds = own.map((worn) => say(familyName[current(worn).pair[0]])),
+    // Said only where it tells two of them apart.
+    differ = new Set(kinds).size > 1;
   return (
     <div className="hub-sets" role="group" aria-label={t('arena.setFor', { n: round })}>
-      {hero.presets.slice(0, presetCount(hero)).map((_, i) => {
-        const worn = wearing(hero, i),
-          { health, power } = numbersOf(worn, even);
+      {own.map((worn, i) => {
+        const { health, power } = numbersOf(worn, even);
         return (
           <button key={i} type="button" className="hub-set" aria-pressed={i === set} onClick={() => send('vs:set:' + i)}>
             <b>
               {t('arena.set', { n: i + 1 })} <Key>{i + 1}</Key>
             </b>
-            <span>{say(familyName[current(worn).pair[0]])}</span>
+            <span>{[differ && kinds[i], say(weaponName(worn)), charmName(worn)].filter(Boolean).join(' · ')}</span>
             <small>{t('arena.setWith', { health: count(health), blow: count(Math.round(power * 10) / 10) })}</small>
           </button>
         );

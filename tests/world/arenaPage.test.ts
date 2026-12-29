@@ -2,6 +2,7 @@ import { createElement as h } from 'react';
 import { renderToStaticMarkup as html } from 'react-dom/server';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { Facing, WorldArena } from '../../src/ui/WorldArena';
+import { Ended, Sets } from '../../src/ui/WorldBout';
 import { Party, type Team } from '../../src/ui/WorldPanels';
 import { Training } from '../../src/ui/WorldTraining';
 import { WorldVersus } from '../../src/ui/WorldVersus';
@@ -10,7 +11,7 @@ import type { Calling } from '../../src/world/callings';
 import { features, unlock } from '../../src/world/journey';
 import type { Frame, Pose } from '../../src/world/protocol';
 import { places } from '../../src/world/shore';
-import { corner, newRecord, ringCenter, rival, type ArenaView } from '../../src/world/versus';
+import { corner, newRecord, ringCenter, rival, type ArenaView, type Corner } from '../../src/world/versus';
 
 // Asks the browser, which there is none of here.
 vi.mock('../../src/ui/hooks', async (original) => ({ ...(await original<object>()), useMediaQuery: () => false }));
@@ -54,6 +55,33 @@ it('searches instead of raising a flag, and keeps the list of who is there while
   expect(waiting).toContain('[Mời Liên]');
   expect(waiting).not.toContain('[Tìm trận]');
   expect(page + waiting).not.toContain('cờ');
+});
+it('says of somebody further away what the difference goes by and how long the question stands', () => {
+  const wide = { ...son, might: 1100, until: 600 + 14.5 * 60 };
+  const page = search({ search: { since: 0, might: 1000, reach: 10, wide } });
+  expect(page).toContain('Có người lệch 10%');
+  expect(page).toContain('Tính theo bộ mạnh nhất của hai bên.');
+  expect(page).toMatch(/Chỉ đấu khi cả hai cùng nhận\. · Còn 15 giây .*\[Nhận đấu\] \[Tìm tiếp\]/);
+  const taken = search({ search: { since: 0, might: 1000, reach: 10, wide: { ...wide, yes: true } } });
+  expect(taken).toContain('Bạn đã nhận, chờ Sơn · Còn 15 giây');
+  expect(taken).not.toContain('[Nhận đấu]');
+});
+it('names the weapon and the charm of each set between two rounds, and the kind of blade where it tells them apart', () => {
+  const rich = hero('An', 'sword');
+  Object.assign(rich, { xp: 6000 });
+  rich.presets[1].weapon = 'sun';
+  rich.presets[1].charm = 'coal';
+  const cards = () => text(html(h(Sets, { hero: rich, set: 0, round: 2, send: nothing })));
+  expect(cards()).toMatch(/\[Bộ 1 1 Kiếm trúc · Dây buộc HP [\d.]+ · Đòn [\d.,]+ \] \[Bộ 2 2 Nhật kiếm · Bùa lửa HP/);
+  rich.presets[1].pair = ['crush', 'slash'];
+  expect(cards()).toMatch(/Nguyệt Đao · Kiếm trúc · Dây buộc .*Phá Sơn · Nhật kiếm · Bùa lửa/);
+});
+it('says that somebody has left, whether he wanted to or lost the connection', () => {
+  const sides = [corner('a', hero(), 'slash', false), corner('b', hero('Liên', 'seal'), 'slash', false)] as [Corner, Corner];
+  const last = (forfeited: string) =>
+    text(html(h(Ended, { me: 'a', last: { id: 'm', sides, score: [0, 0], winner: forfeited === 'a' ? 1 : 0, forfeited, rounds: [] } })));
+  expect(last('b')).toContain('Thắng · Liên rời trận');
+  expect(last('a')).toContain('Thua · Bạn đã rời trận');
 });
 it('shows the flags at the ring too once it leads into the arena', () => {
   const ring = (challenge: Frame['challenge']) =>

@@ -3,7 +3,11 @@
  * No network, database or page. A number is off by one or two of a hundred from one seed to the next. With `--strict` it
  * fails as long as two equal callings are further from even than the plan wants.
  *
- * node scripts/verify/world-duels.mjs [--games=1200] [--gaps=400] [--jobs=8] [--seed=0] [--strict] */
+ * With `--edge` it measures something else: whether somebody who leans on the edge of the ring the whole match wins more often
+ * than the same player who gives no ground in the open. Standing still is worth something anywhere, because these players step
+ * back too much, so only the difference is owed to the edge. Each dashes in the way that serves him best there.
+ *
+ * node scripts/verify/world-duels.mjs [--games=1200] [--gaps=400] [--jobs=8] [--seed=0] [--strict] [--edge] */
 import { strict as assert } from 'node:assert';
 import { fork } from 'node:child_process';
 import { availableParallelism } from 'node:os';
@@ -21,14 +25,16 @@ const pairs = [
   gaps = [5, 10, 20],
   /** Matches at each pair of distances before it is known which of them matter, and in one errand of a process. */
   trial = 40,
-  errand = 20;
+  errand = 20,
+  /** Where somebody who gives no ground can dash. */
+  dashes = [undefined, 'away', 'aside', 'past'];
 
 const loader = await createServer({
   configFile: false,
   server: { middlewareMode: true, watch: null, hmr: false, ws: false },
   optimizeDeps: { noDiscovery: true },
 });
-const [{ chance, distances, fight, hands, uneven, value }, { numbers }, { craftsmen }] = await Promise.all(
+const [{ chance, dice, distances, fight, hands, uneven, value }, { numbers }, { craftsmen }] = await Promise.all(
   ['/tests/world/duels.ts', '/src/world/bouts.ts', '/src/world/callings.ts'].map((file) => loader.ssrLoadModule(file)),
 ).finally(() => loader.close());
 
@@ -57,8 +63,21 @@ function play({ pair, level, gap, cell, from, to }) {
   return sum;
 }
 
+/** The same for one who gives no ground. How near both like to be is chance here. */
+function stand({ pair, level, stays, dash, from, to }) {
+  const sum = { games: to - from, by: 0, squares: 0 };
+  for (let k = from; k < to; k++) {
+    const hand = { ...hands[level], keeps: distances[Math.floor(3 * dice(k)())], varies: uneven },
+      [mine, theirs] = pair.map((calling) => ({ calling, hand, numbers: numbers(calling) })),
+      { by } = fight([{ ...mine, ...(stays !== 'no' && { stays, dashes: dash }) }, theirs], 7919 * k + 13);
+    sum.by += by;
+    sum.squares += by * by;
+  }
+  return sum;
+}
+
 if (process.send) {
-  process.on('message', (job) => process.send(play(job)));
+  process.on('message', (job) => process.send((job.stays ? stand : play)(job)));
   process.send('ready');
 } else {
   const { values } = parseArgs({
@@ -67,6 +86,7 @@ if (process.send) {
       gaps: { type: 'string', default: '400' },
       seed: { type: 'string', default: '0' },
       strict: { type: 'boolean', default: false },
+      edge: { type: 'boolean', default: false },
       jobs: { type: 'string', default: String(Math.max(1, Math.min(10, availableParallelism() - 2))) },
     },
   });
@@ -132,15 +152,47 @@ if (process.send) {
     return { ...set, sure, wins: mean('wins'), seconds: mean('seconds') };
   }
 
-  const begun = Date.now();
+  const begun = Date.now(),
+    percent = (x) => (100 * x).toFixed(0).padStart(3) + '%';
+  if (values.edge) {
+    const often = async (set) => {
+      const sums = await Promise.all(
+        Array.from({ length: Math.ceil(games / errand) }, (_, i) =>
+          run({ ...set, from: seed + i * errand, to: seed + Math.min(games, (i + 1) * errand) }),
+        ),
+      );
+      const [by, squares, n] = ['by', 'squares', 'games'].map((k) => sums.reduce((s, one) => s + one[k], 0));
+      return chance(by, squares, n);
+    };
+    const rows = await Promise.all(
+      callings.flatMap((a) =>
+        callings.flatMap((b) =>
+          levels.map(async (level) => {
+            const [[plain], edge, open] = await Promise.all(
+              ['no', 'edge', 'open'].map((stays) =>
+                Promise.all((stays === 'no' ? [undefined] : dashes).map((dash) => often({ pair: [a, b], level, stays, dash }))),
+              ),
+            );
+            return { a, b, level, plain, edge, open, more: Math.max(...edge) - Math.max(plain, ...open) };
+          }),
+        ),
+      ),
+    );
+    for (const child of children) child.kill();
+    console.log('How often somebody wins who plays as always, leans on the edge, or gives no ground in the open (' + games + ' matches each)');
+    console.log('Dashes as always, away, aside, past the other one. Last: how much more the best at the edge wins than the best of the others.');
+    for (const r of rows)
+      console.log('  ' + (r.a + ' against ' + r.b + ', ' + r.level).padEnd(28) + percent(r.plain) + '   |' + r.edge.map(percent).join(' ') + '   |' + r.open.map(percent).join(' ') + '   ' + (r.more > 0 ? '+' : '') + (100 * r.more).toFixed(1));
+    console.log(((Date.now() - begun) / 1000).toFixed(0) + ' s with ' + jobs + ' processes');
+    process.exit(values.strict && rows.some((r) => r.more > 0.05) ? 1 : 0);
+  }
   const [even, uphill] = await Promise.all([
     Promise.all(pairs.flatMap((pair) => levels.map((level) => measure({ pair, level, gap: 0 }, games)))),
     Promise.all(gaps.flatMap((gap) => callings.flatMap((c) => levels.map((level) => measure({ pair: [c, c], level, gap }, tries))))),
   ]);
   for (const child of children) child.kill();
 
-  const percent = (x) => (100 * x).toFixed(0).padStart(3) + '%',
-    average = (list) => list.reduce((a, b) => a + b, 0) / list.length;
+  const average = (list) => list.reduce((a, b) => a + b, 0) / list.length;
   console.log('Equal strength: how often the first wins, and how long it takes (' + games + ' matches each)');
   console.log(' '.repeat(22) + levels.map((l) => l.padStart(5)).join('') + '   seconds');
   for (const pair of pairs) {

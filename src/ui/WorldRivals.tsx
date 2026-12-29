@@ -1,5 +1,5 @@
 /** Whom one can fight in the arena: a stranger that is searched for, a friend, or a shadow meanwhile. */
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Say } from '../i18n';
 import { useT } from '../i18n/useT';
 import { strength, type Family, type Hero } from '../world/build';
@@ -39,15 +39,18 @@ export function Searching({ search, others = 0, hero, tick, send }: { search: Se
     waited = Math.max(0, (tick - search.since) / HZ),
     [a, b] = span(search.might, search.reach).map(count),
     share = (seconds: number) => (100 * Math.min(shade, seconds)) / shade + '%';
+  // On a phone the button that begins it, and whatever else he has scrolled to, may lie far below the top of the page.
+  const part = useRef<HTMLElement>(null);
+  useEffect(() => part.current?.parentElement?.firstElementChild?.scrollIntoView?.({ block: 'start' }), [search.since, !!search.wide]);
   const range = search.reach === near ? t('arena.range', { a, b }) : t('arena.widened', { n: search.reach, a, b });
   return (
-    <section className="hub-search">
-      {search.wide && <Wide {...{ search, send }} wide={search.wide} />}
+    <section ref={part} className="hub-search">
+      {search.wide && <Wide {...{ search, tick, send }} wide={search.wide} />}
       <h3 className="display">
         {t('arena.searching')} <time>{clock(waited)}</time>
       </h3>
       <p>{search.even ? t('arena.anybody') : range}</p>
-      {!search.even && search.might > strength(hero).total && <p className="hub-search__soft">{t('arena.strongest')}</p>}
+      {!search.even && !search.wide && search.might > strength(hero).total && <p className="hub-search__soft">{t('arena.strongest')}</p>}
       <div className="hub-search__way" aria-hidden="true">
         <i style={{ width: share(waited) }} />
         <ol>
@@ -65,8 +68,10 @@ export function Searching({ search, others = 0, hero, tick, send }: { search: Se
     </section>
   );
 }
+/** Seconds until the question lapses. */
+export const remaining = ({ until }: Pick<NonNullable<Search['wide']>, 'until'>, tick: number) => Math.max(0, Math.ceil((until - tick) / HZ));
 /** Nobody is near, but this one is there. It takes both to say yes. */
-function Wide({ search, wide, send }: { search: Search; wide: NonNullable<Search['wide']>; send: Send }) {
+function Wide({ search, wide, tick, send }: { search: Search; wide: NonNullable<Search['wide']>; tick: number; send: Send }) {
   const t = useT('world'),
     { name, calling, might, yes } = wide;
   return (
@@ -75,7 +80,10 @@ function Wide({ search, wide, send }: { search: Search; wide: NonNullable<Search
       <p>
         {name} · {t(`glossary.${calling}`)} · {t('glossary.power')} {count(might)} · {beside(t, search.might, might)}
       </p>
-      <p>{yes ? t('arena.taken', { name }) : t('arena.bothAgree')}</p>
+      <p className="hub-search__soft">{t('arena.bothBest')}</p>
+      <p>
+        {yes ? t('arena.taken', { name }) : t('arena.bothAgree')} · {t('arena.lasts', { n: remaining(wide, tick) })}
+      </p>
       {!yes && (
         <div className="world-row">
           <Button primary onClick={() => send('vs:wide:yes')}>

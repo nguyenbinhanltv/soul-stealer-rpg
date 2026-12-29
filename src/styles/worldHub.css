@@ -653,7 +653,8 @@
 .world .hub-set {
   display: grid;
   gap: var(--space-1);
-  min-width: 112px;
+  width: 168px;
+  min-width: 0;
   min-height: 44px;
   padding: var(--space-3) var(--space-5);
   text-align: center;
@@ -668,6 +669,11 @@
 }
 .world .hub-set small {
   color: var(--text-soft);
+}
+.world .hub-set :is(span, small) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .world .hub-set[aria-pressed='true'] {
   border-bottom-color: rgb(var(--soul));
@@ -685,6 +691,11 @@
 }
 .world :is(.hub-search, .hub-offer, .hub-shade, .hub-ended) :is(h3, p) {
   margin: 0;
+}
+/* The line stands between two parts, not above the first. */
+.world :is(.hub-search, .hub-offer, .hub-shade, .hub-ended):first-child {
+  padding-top: 0;
+  border-top: 0;
 }
 .world .hub-search time {
   font-variant-numeric: tabular-nums;

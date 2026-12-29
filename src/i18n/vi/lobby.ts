@@ -54,6 +54,12 @@ export default areaLike<typeof english>()({
   arenaLinkText: 'Chỉ nhân vật có tài khoản mới được đấu. Đăng nhập một lần, {name} là của bạn trên mọi máy.',
   enterArena: `Vào ${names.arena}`,
   make: 'Tạo nhân vật',
+  invite: 'Mời bạn',
+  inviteOne: 'Mời',
+  evenNote: 'cả hai dùng chỉ số chuẩn',
+  inviteText: `Chọn một người. Bạn vào ${names.arena} chờ, và họ nhận được lời mời.`,
+  askingFriends: 'Đang xem ai trực tuyến…',
+  friendsAway: 'Chưa xem được ai trực tuyến. Đang thử lại.',
 
   retryIn: { other: 'Chưa nối được máy chủ. Tự thử lại sau {n} giây.' },
   servicedFor: { other: 'Máy chủ đang bảo trì. Tự thử lại sau {n} giây.' },

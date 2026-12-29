@@ -31,7 +31,10 @@ export type ArenaBoot = { area: 'arena'; limit: number; areaPreview?: true };
 const held = 15;
 /** Seconds between two shadows that one player asks for. Each is looked up in the database. */
 const conjures = 10;
+/** So many of those who are there are named to each other, the nearest in strength. */
+const listed = 12;
 const full = 'Các sàn đấu đều đang có trận · Thử lại sau ít phút',
+  shadowed = 'Các sàn dành cho bóng đều đang có trận · Thử lại sau ít phút',
   voided = 'Trận đã hủy · Không tính kết quả';
 const shadeOrder = /^vs:shade:(slash|crush|pierce):(new|used|good)(?::(touch|desk))?$/;
 
@@ -249,7 +252,11 @@ export class Arena implements Runtime {
   /** Brings somebody back to the ring. The gateway knows where they stood, and whether there is a way now. While there is
    * none, because the world is being saved or their place is taken, they are a guest like any other and it is tried again. */
   private home(g: Guest, again?: true) {
-    if (g.visiting) this.emit({ op: 'home', id: g.id, ...(again && { again }) });
+    if (!g.visiting) return;
+    // How the match went is told before they go. In here nobody can tell them any more, and the next round of news may come
+    // too late.
+    this.inform(g);
+    this.emit({ op: 'home', id: g.id, ...(again && { again }) });
   }
   private free(g?: Guest): g is Guest {
     return !!g && !g.room && this.fit(g);
@@ -275,7 +282,7 @@ export class Arena implements Runtime {
     room.retire(id);
     this.close(room);
   }
-  /** `asked` is for whoever has asked first or has a flag up. A closed door does not stop the answer to one's own request. */
+  /** `asked` is for whoever has asked first. A closed door does not stop the answer to one's own request. */
   private fits(a: Guest, b: Guest | undefined, asked = false, party: string[] = []): b is Guest {
     if (!b || a === b || party.includes(b.id) || !this.free(a) || !this.free(b)) return false;
     return asked ? !blocked(a.hero, a.id, b.hero, b.id) : reachable(a.hero, a.id, b.hero, b.id);
@@ -375,10 +382,16 @@ export class Arena implements Runtime {
     requireRule(m, 'Chọn họ kiếm');
     requireRule(!g.owed, 'Đang ghi kết quả, xin chờ');
     requireRule(this.taken < this.boot.limit, full);
+    requireRule(this.spare, shadowed);
     const wish = { arms: { blade: m[1] as Family, touch: m[3] ? m[3] === 'touch' : undefined }, level: m[2] as Level };
     if (g.shade) return this.fightShadow(g, g.shade, wish);
     requireRule(this.callShadow(g), 'Đợi vài giây rồi thử lại');
     g.wish = wish;
+  }
+  /** Whether there is a room for another shadow. Half of them stay for two who want to fight each other. */
+  private get spare() {
+    const shadows = [...this.rooms].filter((room) => room.terms.shade).length;
+    return this.taken < this.boot.limit && shadows < Math.ceil(this.boot.limit / 2);
   }
   private callShadow(g: Guest) {
     if (this.t - g.conjured < conjures * HZ) return false;
@@ -392,7 +405,7 @@ export class Arena implements Runtime {
     this.stirred = true;
     const { wish } = g;
     g.wish = undefined;
-    if (wish && !g.room && !g.held && !g.owed && this.taken < this.boot.limit) this.fightShadow(g, gear, wish);
+    if (wish && !g.room && !g.held && !g.owed && this.spare) this.fightShadow(g, gear, wish);
   }
   private fightShadow(g: Guest, gear: Fielded, { arms, level }: NonNullable<Guest['wish']>) {
     // The next one is somebody else's.
@@ -414,7 +427,7 @@ export class Arena implements Runtime {
       if (!g) continue;
       g.room = undefined;
       g.owed = !!match;
-      g.last = last && (g.visiting ? { ...last, home: true } : last);
+      g.last = last;
       this.rest(g);
       if (match || (shade && (last || room.quitter))) continue;
       // The other one was gone before it began. That costs nobody the time they have waited.
@@ -466,7 +479,22 @@ export class Arena implements Runtime {
       ...(shade && { shade: { name: shade.name, calling: shade.calling, might: shade.might } }),
     };
   }
-  private view(g: Guest): ArenaView {
+  /** Everybody who can be asked, the weakest first. */
+  private crowd() {
+    return [...this.guests.values()].filter((g) => this.free(g)).sort((a, b) => this.card(a).might - this.card(b).might);
+  }
+  /** The nearest to one of them, on either side. */
+  private peers(g: Guest, crowd: Guest[]) {
+    const at = crowd.indexOf(g),
+      near: Guest[] = [],
+      far = (i: number) => (crowd[i] ? Math.abs(this.card(crowd[i]).might - this.card(g).might) : Infinity);
+    for (let [low, high] = [at - 1, at + 1]; at >= 0 && near.length < listed && (crowd[low] || crowd[high]); ) {
+      const b = crowd[far(low) <= far(high) ? low-- : high++];
+      if (reachable(g.hero, g.id, b.hero, b.id)) near.push(b);
+    }
+    return near.map((b) => this.card(b));
+  }
+  private view(g: Guest, crowd: Guest[]): ArenaView {
     const rooms = { on: this.taken, limit: this.boot.limit },
       search = this.search(g),
       others = this.queue.waits.size - (search ? 1 : 0),
@@ -479,27 +507,29 @@ export class Arena implements Runtime {
       from = offer && this.guests.get(offer.from),
       out = this.asking.asked(g.id);
     return {
-      peers: this.free(g) ? [...this.guests.values()].filter((b) => this.fits(g, b)).map((b) => this.card(b)) : [],
+      peers: this.peers(g, crowd),
       ...(from && { from: { ...this.card(from), ...(offer.even && { even: true }) } }),
       ...(out && {
         out: { name: this.guests.get(out)!.hero.name, ...(this.asking.offers.get(out)!.even && { even: true }) },
       }),
       ...about,
-      ...(g.last && { last: g.last }),
+      ...(g.last && { last: { ...g.last, ...(g.visiting && { home: true as const }) } }),
     };
+  }
+  private inform(g: Guest, crowd = this.crowd()) {
+    if (!g.session) return;
+    const view = this.view(g, crowd),
+      told = JSON.stringify(view);
+    if (told === g.told) return;
+    g.told = told;
+    this.emit({ op: 'arena', id: g.id, view });
   }
   /** The clocks change who is free without anybody doing anything, so it is looked over once a second as well. */
   private announce() {
     if (!this.stirred && this.t % HZ) return;
     this.stirred = false;
-    for (const g of this.guests.values()) {
-      if (!g.session) continue;
-      const view = this.view(g),
-        told = JSON.stringify(view);
-      if (told === g.told) continue;
-      g.told = told;
-      this.emit({ op: 'arena', id: g.id, view });
-    }
+    const crowd = this.crowd();
+    for (const g of this.guests.values()) this.inform(g, crowd);
   }
   private sweep() {
     const { t } = this;

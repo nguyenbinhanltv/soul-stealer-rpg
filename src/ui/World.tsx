@@ -33,7 +33,7 @@ import { LoadingBar } from './screens/Loading';
 import { useHud } from './store';
 import { RotateTip } from './touch/RotateTip';
 import { Stick, TouchButton } from './touch/TouchControls';
-import { controlsIn, exit, type Newcomer } from './WorldEntry';
+import { controlsIn, exit, type Call, type Newcomer } from './WorldEntry';
 import { Choosing } from './WorldCalling';
 import { terms } from '../world/bouts';
 import { craftsmen, moves, type Calling } from '../world/callings';
@@ -43,6 +43,7 @@ import { attacks } from '../world/warden';
 import { gateContribution } from '../world/gate';
 import { WorldArena, Facing } from './WorldArena';
 import { clock, nameIn, Pause, standing, tally, whole } from './WorldBout';
+import { remaining } from './WorldRivals';
 import { WorldGate } from './WorldGate';
 import { forPin, Forge, gateText, localActions, MapPanel, Party, type Team } from './WorldPanels';
 import { forms as lessons } from '../world/teaching';
@@ -122,7 +123,7 @@ function fieldHint(state?: Extract<Frame['warden'], { count: number }>) {
 }
 
 
-export default function World({ assets, newcomer, arena = false }: { assets: LoadedAssets; newcomer?: Newcomer; arena?: boolean }) {
+export default function World({ assets, newcomer, arena = false, call }: { assets: LoadedAssets; newcomer?: Newcomer; arena?: boolean; call?: Call }) {
   const t = useT('world');
   /** Before there is a fighter: the cards, or one calling tried at a dummy. */
   const [choice, choose] = useState<{ calling?: Calling; trying?: boolean } | undefined>(newcomer && {});
@@ -166,8 +167,8 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
   const [fights, setFights] = useState<import('../world/versus').ArenaView>(),
     [friends, setFriends] = useState<import('../world/versus').FriendsView>(),
     [ended, setEnded] = useState<import('../world/versus').Outcome>();
-  /** The arena looked for an opponent when it was heard of last, and whether the connection was lost since. */
-  const seeking = useRef({ on: false, cut: false });
+  /** The arena looked for an opponent when it was heard of last, and what it had found. `cut`: the connection was lost since. */
+  const seeking = useRef({ on: false, cut: false, wide: false, shade: false });
   const [ping, setPing] = useState<Signal>();
   const signalTimer = useRef(0);
   const first = useRef<Visit | null>(null);
@@ -188,12 +189,15 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
         if (['hall', 'hero', 'notice', 'welcome', 'blocked'].includes(m.op)) pending.current.settle();
         if (m.op === 'hall') setHall(m.view);
         if (m.op === 'arena') {
-          const { on, cut } = seeking.current;
+          const { on, cut, wide, shade } = seeking.current,
+            { search, last } = m.view;
           // The arena itself was started again, and with it went every search.
-          if (on && cut && !m.view.search && !m.view.match) toast(t('arena.stopped'), REFUSED);
-          seeking.current = { on: !!m.view.search, cut: false };
-          if (m.view.match) setEnded(undefined);
-          else if (m.view.last?.home) setEnded(m.view.last);
+          if (on && cut && !search && !m.view.match) toast(t('arena.stopped'), REFUSED);
+          // Whatever the search brings is said once, for whoever has no page open.
+          if (search?.wide && !wide) toast(t('arena.apart', { n: gapOf(search.might, search.wide.might) }) + ' · ' + t('arena.bothAgree'), PARTY);
+          else if (search?.shade && !shade) toast(t('arena.meanwhile'), PARTY);
+          seeking.current = { on: !!search, cut: false, wide: !!search?.wide, shade: !!search?.shade };
+          setEnded(last?.home ? last : undefined);
           setFights(m.view);
         }
         if (m.op === 'friends') setFriends(m.view);
@@ -235,6 +239,8 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
             );
         }
         if (m.op === 'frame') {
+          // Whoever leaves the arena has ended the search himself.
+          if (!m.arena) seeking.current.on = false;
           injuryRef.current = injury(m, injuryRef.current);
           refresh((t) => t + 1);
         }
@@ -323,6 +329,19 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
     if (!apart && ended) go(() => way.show('arena'));
   }, [apart]);
   useEffect(() => {
+    // Read once, it is not brought up again.
+    if (menu === 'arena' && !apart) return () => setEnded(undefined);
+  }, [menu, apart]);
+  /** Whom to ask as soon as there is a way to. Somebody who did not get in right away has long done something else. */
+  const wanted = useRef(call && { ...call, until: performance.now() + 30000 });
+  useEffect(() => {
+    const { id, even, until } = wanted.current ?? {};
+    if (!id || !apart || !hero || status || stale) return;
+    wanted.current = undefined;
+    if (until! > performance.now())
+      send('arena:ask:' + current(hero).pair[0] + ':' + id + (even ? ':even' : '') + (touchDevice ? ':touch' : ':desk'));
+  }, [apart, !!hero, status, stale]);
+  useEffect(() => {
     // And in the arena before anything else is done.
     if (apart && !duel && fights?.last && !fights.last.home) go(() => way.show('arena'));
   }, [fights?.last?.id, !duel]);
@@ -352,6 +371,8 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
       : fields
         ? forPin(localActions(fields), manual ? goal : target, fields)
         : [];
+  /** Somebody waits for an answer in the arena: whoever has asked by name, or whom the search has found further away. */
+  const asked = fights?.from || friends?.from || (search?.wide && !search.wide.yes);
   const actions: [string, string][] = run?.choice
     ? [
         ['run:boat', 'Giữ thuyền'],
@@ -360,11 +381,11 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
     : practice
       ? (practice.scene?.acts ?? (practice.demo ? [['study:try', 'Tự thử']] : []))
       : apart && !duel
-        ? [['arena', t(fights?.from || friends?.from ? 'arena.answer' : search ? 'arena.searching' : 'arena.find')]]
-      : friends?.from && !duel && !frame?.combat
-        ? [['arena', t('arena.answer')]]
+        ? [['arena', t(asked ? 'arena.answer' : search?.shade ? 'arena.shade' : search ? 'arena.searching' : 'arena.find')]]
       : frame?.lobby
         ? [['runs', frame.lobby.search ? 'Đang tìm nhóm' : 'Xác nhận nhóm']]
+      : friends?.from && !duel && !frame?.combat
+        ? [['arena', t('arena.answer')]]
         : hero?.journey?.active && nearby.length > 1
           ? [['near', nearby[0][0] === 'train' ? 'Hình nhân' : nearby[0][1] + '…']]
           : nearby;
@@ -965,11 +986,11 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
                                   : 'Bên ' + (duel.side + 1) + ' · ' + duel.score.join(' – ')
                             : apart
                               ? search
-                                ? (search.wide ? t('arena.apart', { n: gapOf(search.might, search.wide.might) }) : t('arena.searching')) +
-                                  ' · ' +
-                                  clock((frame.tick - search.since) / HZ)
+                                ? search.wide
+                                  ? t('arena.apart', { n: gapOf(search.might, search.wide.might) }) + ' · ' + t('arena.lasts', { n: remaining(search.wide, frame.tick) })
+                                  : t('arena.searching') + ' · ' + clock((frame.tick - search.since) / HZ)
                                 : fights && t('arena.rooms', { on: fights.rooms.on, limit: fights.rooms.limit })
-                            : friends?.from
+                            : friends?.from && !run && !frame.lobby
                               ? t(friends.from.even ? 'arena.asksEven' : 'arena.asks', { name: friends.from.name })
                             : frame.challenge?.from
                               ? 'Có lời mời tỉ thí'

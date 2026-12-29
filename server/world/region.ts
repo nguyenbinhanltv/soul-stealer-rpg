@@ -69,6 +69,8 @@ export type Question =
   | { op: 'flush' };
 export type Update = {
   duel?: boolean;
+  /** On a run, or waiting for one. */
+  engaged?: boolean;
   id: string;
   /** Missing in the arena, which has no place in the world. */
   place?: LocationState;
@@ -732,6 +734,7 @@ export class Region implements Runtime {
         place: c.location(z, now),
         max: (c.parked ?? p).max,
         duel: this.versus.playing(id) || !!this.dojo.active(id) || undefined,
+        engaged: this.rooms.occupied(id) || undefined,
         payload: p.session
           ? encodeFrame(
               this.dojo.view(

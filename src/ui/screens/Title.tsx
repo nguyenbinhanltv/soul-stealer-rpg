@@ -55,10 +55,10 @@ export function Title({ game, open, touch, direct, joinWorld }: MenuScreenProps<
   const sandbox = useHud((s) => s.sandboxOpen);
   const join: JoinWorld | undefined =
     Entry && joinWorld
-      ? (who, arena) => {
+      ? (who, arena, call) => {
           // The lobby opens on it the next time.
           if (flags.hub) remember('mode', arena ? 'arena' : 'world');
-          joinWorld(who, arena);
+          joinWorld(who, arena, call);
         }
       : undefined;
   if (joining && Entry && join) {

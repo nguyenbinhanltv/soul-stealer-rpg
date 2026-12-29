@@ -1,7 +1,9 @@
 /** What the process of the arena carries: every room taken, as many people waiting as there is a place for, all of them over
  * real sockets against an isolated database. Before that the arena alone, without a clock or a network and with far more
  * matches, and the queue alone with far more people. The share of a processor and the usual time of a tick are what counts.
- * The slowest ticks grow as well while something else keeps the machine busy.
+ * The slowest ticks grow as well while something else keeps the machine busy. Not all of them do: the news about everybody
+ * goes out with some ticks and costs the more the more people there are, so the share is taken of all ticks together, and the
+ * longest are told as well. A tick may take 16 ms.
  *
  * node scripts/verify/world-arena-load.mjs [--rooms=4,8,16] [--seconds=30] [--alone=32,128] [--queue=50,200,800] [--log=name]
  * An empty list leaves that part out. */
@@ -171,13 +173,15 @@ function alone({ Arena, freshHero, unlock, features }, rooms) {
     (t % 4 ? usual : framed).push(took);
     fighting += arena.taken / (60 * 30 + 1);
   }
-  const [a, b] = [pct(usual, 0.5), pct(framed, 0.5)];
+  const all = [...usual, ...framed];
   return {
     ...{ rooms, people: ids.length, taken: round(fighting) },
-    usual: round(a),
-    framed: round(b),
+    usual: round(pct(usual, 0.5)),
+    framed: round(pct(framed, 0.5)),
     framed95: round(pct(framed, 0.95)),
-    share: round(((3 * a + b) / 4) * 0.06, 1000),
+    tick99: round(pct(all, 0.99)),
+    longest: round(Math.max(...all)),
+    share: round((all.reduce((sum, took) => sum + took, 0) / all.length) * 0.06, 1000),
     megabytes: round(sent / 45 / 1e6),
   };
 }

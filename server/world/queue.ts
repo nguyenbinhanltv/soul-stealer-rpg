@@ -12,6 +12,9 @@ export type Wait = {
   party: string[];
   /** Whom this one did not want, or who did not want them. Until the end of this search they are not brought together again. */
   refused: Set<string>;
+  /** Who has not answered in time, and until when nobody puts the same question again. It may have reached them while they
+   * were looking elsewhere. */
+  missed: Map<string, number>;
   /** Since when their connection is lost. */
   lost?: number;
 };
@@ -29,7 +32,9 @@ export type Seeker = {
 type Offer = { who: string; until: number; yes?: true };
 /** For so many seconds a search waits for a lost connection, and a question for its answer. */
 const patience = 10,
-  answers = 20;
+  answers = 20,
+  /** And for so many the two are left alone when one of them has not answered. */
+  silence = 30;
 /** By how many hundredths the stronger one may be ahead for somebody who has waited since then. */
 export const reach = ({ since }: Pick<Wait, 'since'>, t: number) =>
   t - since >= searching.widens * HZ ? searching.far : searching.near;
@@ -47,7 +52,7 @@ export class Queue {
   ) {}
   seek(id: string, wait: Pick<Wait, 'arms' | 'even' | 'party'>, t: number) {
     this.stop(id);
-    this.waits.set(id, { ...wait, since: t, refused: new Set() });
+    this.waits.set(id, { ...wait, since: t, refused: new Set(), missed: new Map() });
   }
   /** Goes on with a search whose match came to nothing, as if it had never been interrupted. */
   resume(id: string, wait: Wait) {
@@ -65,6 +70,12 @@ export class Queue {
   refuse(a: string, b: string) {
     this.waits.get(a)?.refused.add(b);
     this.waits.get(b)?.refused.add(a);
+    this.withdraw(a);
+  }
+  /** The question has run out. Nobody has said no, so later it is put once more, unless somebody nearer has come. */
+  private miss(a: string, b: string, t: number) {
+    this.waits.get(a)?.missed.set(b, t + silence * HZ);
+    this.waits.get(b)?.missed.set(a, t + silence * HZ);
     this.withdraw(a);
   }
   /** The answer to the question. It takes two to agree, and one to end it. */
@@ -102,7 +113,7 @@ export class Queue {
     for (const [id, { who, until }] of this.offers) {
       const both = [id, who].map((i) => this.look(i));
       if (!both.every((b) => b?.ready && !b.busy) || !this.suits(id, who)) this.withdraw(id);
-      else if (until <= t && !(this.offers.get(id)?.yes && this.offers.get(who)?.yes)) this.refuse(id, who);
+      else if (until <= t && !(this.offers.get(id)?.yes && this.offers.get(who)?.yes)) this.miss(id, who, t);
     }
     return gone;
   }
@@ -146,7 +157,7 @@ export class Queue {
       !s.busy && !taken.has(s.id) && !this.offers.has(s.id) && reach(s.wait, t) === searching.far;
     for (const [i, a] of seekers.entries()) {
       if (!asks(a)) continue;
-      const best = nearest(a, i + 1, asks);
+      const best = nearest(a, i + 1, (b) => asks(b) && (a.wait.missed.get(b.id) ?? 0) <= t);
       if (!best) continue;
       const until = t + answers * HZ;
       this.offers.set(a.id, { who: best.id, until }).set(best.id, { who: a.id, until });

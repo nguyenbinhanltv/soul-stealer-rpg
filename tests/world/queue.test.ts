@@ -95,24 +95,34 @@ it('asks two who are further apart only when both have waited, and needs the wor
   expect(look(seconds(22)).pairs).toEqual(['ab']);
   expect([...q.waits.keys()]).toEqual(['c']);
 });
-it('does not ask about the same one twice, whether they said no or nothing', () => {
+it('never asks again about whoever was refused, and only half a minute later about whoever has not answered', () => {
   const { q, seek, look } = queue({ a: 1000, b: 1300, c: 1500 });
   for (const id of 'abc') seek(id);
   look(seconds(20));
   q.answer('b', false);
   look(seconds(21));
   expect([...q.offers].map(([id, o]) => id + o.who)).toEqual(['ac', 'ca']);
-  // Twenty seconds without an answer are one as well.
+  // Twenty seconds without an answer, and somebody else has the next turn.
   look(seconds(42));
   expect([...q.offers].map(([id, o]) => id + o.who)).toEqual(['bc', 'cb']);
   look(seconds(63));
   expect(q.offers.size).toBe(0);
-  expect(look(seconds(100)).pairs).toEqual([]);
+  look(seconds(71));
   expect(q.offers.size).toBe(0);
+  look(seconds(72));
+  expect([...q.offers].map(([id, o]) => id + o.who)).toEqual(['ac', 'ca']);
+  // One who agrees and hears nothing has not been refused either.
+  q.answer('a', true);
+  look(seconds(93));
+  expect([...q.offers].map(([id, o]) => id + o.who)).toEqual(['bc', 'cb']);
+  for (let t = 114; t < 400; t += 5) {
+    expect(look(seconds(t)).pairs).toEqual([]);
+    expect(q.offers.get('a')?.who).not.toBe('b');
+  }
   // Somebody nearer comes, who needs no question.
   seek('b', seconds(100));
   seek('a', seconds(100));
-  expect(q.waits.get('a')!.refused.size).toBe(0);
+  expect(q.waits.get('a')!.refused.size + q.waits.get('a')!.missed.size).toBe(0);
 });
 it('forgets the question when somebody near turns up, or one of the two goes', () => {
   const { q, all, seek, look } = queue({ a: 1000, b: 1300, c: 1310 });

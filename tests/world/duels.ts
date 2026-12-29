@@ -1,7 +1,9 @@
 import { bouts, vigor, type Numbers } from '../../src/world/bouts';
 import type { Family } from '../../src/world/build';
 import type { Calling } from '../../src/world/callings';
-import { toward } from '../../src/world/shore';
+import type { Fighter } from '../../src/world/hits';
+import { key } from '../../src/world/protocol';
+import { toward, type Point } from '../../src/world/shore';
 import { distances, hands, Mind, type Hand } from '../../server/world/shadow';
 import { Spar } from '../../server/world/spar';
 export { distances, hands, uneven, type Hand } from '../../server/world/shadow';
@@ -22,9 +24,27 @@ export type Side = {
   hand: Hand;
   blade?: Family;
   numbers?: Numbers;
-  /** Leans on the edge the whole match and dashes into it. */
-  hugs?: boolean;
+  /** Gives no ground, and does nothing else otherwise than before: he leans on the edge the whole match, or stands still in
+   * the open wherever he happens to be. */
+  stays?: 'edge' | 'open';
+  /** Where he dashes meanwhile, if not where he always does: outwards over the edge or straight away from the other one, along
+   * the edge or to the side, or past him. */
+  dashes?: 'away' | 'aside' | 'past';
 };
+/** What he does with the stick when he gives no ground. */
+function stay({ stays, dashes }: Side, p: Fighter, foe: Fighter, center: Point) {
+  if (!stays) return;
+  const out = stays === 'edge' ? toward(center, p) : toward(foe, p),
+    go = (way: number, by = 1) => Object.assign(p.input, { x: by * Math.sin(way), z: by * Math.cos(way) });
+  if (p.input.keys & key.dash) {
+    if (dashes) go(dashes === 'past' ? toward(p, foe) : dashes === 'aside' ? out + Math.PI / 2 : out);
+  } else if (stays === 'open') go(0, 0);
+  else {
+    // Along the edge he still goes where he wants to.
+    p.input.x += 1.5 * Math.sin(out);
+    p.input.z += 1.5 * Math.cos(out);
+  }
+}
 /** One whole match: by how much life the first side wins, in points at the ring and in hundredths in the arena, and how long
  * they needed. */
 export function fight(
@@ -50,14 +70,7 @@ export function fight(
   for (const mind of minds) mind.loosen();
   while (!r.result && !r.aborted) {
     for (const mind of minds) mind.act(r);
-    sides.forEach((s, i) => {
-      if (!s.hugs) return;
-      const p = bodies[i],
-        out = toward(r.center, p);
-      // Along the edge he still goes where he wants to.
-      p.input.x += 1.5 * Math.sin(out);
-      p.input.z += 1.5 * Math.cos(out);
-    });
+    sides.forEach((s, i) => stay(s, bodies[i], bodies[1 - i], r.center));
     r.step();
     // Nobody looks at them here, and a long match would pile up thousands.
     r.z.events.length = 0;
