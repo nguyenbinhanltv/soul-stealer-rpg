@@ -271,8 +271,9 @@
 }
 .lobby__invite header {
   display: flex;
+  /* The way back stands beside the title. At the other end of the line it would lie over his swords on a phone. */
   align-items: center;
-  justify-content: space-between;
+  gap: var(--space-7);
 }
 .lobby__invite h2 {
   font-size: var(--letter-mode);
