@@ -1,0 +1,442 @@
+import { createServer, type IncomingMessage } from 'node:http';
+import { WebSocketServer } from 'ws';
+import { VERSION } from '../../src/world/protocol';
+import { accountName, readCode, same, settling, summary, taken, type Holder } from './accounts';
+import type { Purpose, SignIn } from './identity';
+import { RuleError } from '../../src/world/rules';
+import type { WorldGame } from './game';
+import { guestDays, type WorldStore } from './store';
+import { percentile } from './host';
+import { address as addressOf, Budget, Slots } from './limits';
+
+/** Everything the gateway answers over HTTP and the door for the sockets. It listens nowhere by itself. */
+export function answer({
+  store,
+  game,
+  signIn,
+  origin,
+  invite: invited,
+  header,
+  ending,
+}: {
+  store: WorldStore;
+  game: WorldGame;
+  signIn: SignIn;
+  origin: string;
+  invite?: string;
+  header?: string;
+  ending: () => boolean;
+}) {
+  const online = new WebSocketServer({ noServer: true, maxPayload: 1024, perMessageDeflate: false });
+  const cookie = (r: IncomingMessage) => r.headers.cookie?.match(/(?:^|; *)hk_world=([a-f0-9]{64})(?:;|$)/)?.[1] ?? '';
+  // Changes, then everything that asks who a cookie belongs to. A journal left open asks again after every reward.
+  const changes = new Budget(100),
+    visits = new Budget(600),
+    // Wrong invitations and codes count together, wherever they come from. Players who are already in are not held up.
+    guesses = new Budget(100);
+  const reads = new Slots(16);
+  const leaving = async (token: string) => (await reads.run(() => store.lookup(token)))?.leaving ?? undefined;
+  /** Whose account it is, once accounts of their own are open. */
+  const holding = async (token: string) => (store.accounts && token ? await reads.run(() => store.account(token)) : undefined);
+  /** What the page may know of it. Missing while the feature is off, null for somebody who is not signed in. */
+  const own = (me?: Holder) => {
+    if (!store.accounts) return;
+    if (!me) return null;
+    const { codes, made, waiting, until } = me;
+    return {
+      ...{ codes, made: made ?? undefined, waiting: waiting ?? undefined, until: until ?? undefined },
+      ...{ former: (until && me.former) || undefined, due: me.due || undefined },
+    };
+  };
+  let lastCpu = process.cpuUsage(),
+    lastTime = performance.now();
+  const http = createServer(async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Content-Type', 'application/json');
+    const reply = (value: unknown, status = 200) => {
+      res.statusCode = status;
+      res.end(JSON.stringify(value));
+    };
+    if (req.url === '/healthz') return reply({ ready: !ending(), books: store.books.health() }, ending() ? 503 : 200);
+    const ready = !ending() && game.ready;
+    if (req.url === '/readyz') return reply({ ready }, ready ? 200 : 503);
+    if (req.url === '/metrics') {
+      const regions = Object.fromEntries(Object.entries(game.regions).map(([area, r]) => [area, r.stats]));
+      const ready = Object.values(game.regions);
+      const usage = process.cpuUsage(lastCpu),
+        now = performance.now();
+      const cpu = (usage.user + usage.system) / 1000 / Math.max(1, now - lastTime);
+      lastCpu = process.cpuUsage();
+      lastTime = now;
+      return reply({
+        cpu,
+        limited: { shore: game.load.shore.limited, lake: game.load.lake.limited },
+        tickP95: Math.max(0, ...ready.map((r) => r.stats?.tickP95 ?? 0)),
+        tickP99: Math.max(0, ...ready.map((r) => r.stats?.tickP99 ?? 0)),
+        commitP95: percentile(store.latencies, 0.95),
+        frameP95: percentile(game.frameDelay, 0.95),
+        receipts: game.receiptDelay.snapshot(),
+        dispatch: game.dispatchDelay.snapshot(),
+        committed: store.committed,
+        regions,
+        restarts: game.restarts,
+        population: game.players.size,
+        pending: store.pending,
+        oldestMs: store.pending ? Math.max(0, Date.now() - store.oldest) : 0,
+        accepting: game.ready,
+        books: store.books.health(),
+        rss: process.memoryUsage.rss() + ready.reduce((sum, r) => sum + (r.stats?.rss ?? 0), 0),
+      });
+    }
+    // Who is there can be told while a region comes back. The title of the game asks, and it needs no region.
+    const asking = store.accounts && !ending() && req.method === 'GET' && req.url === '/world/session';
+    if (!ready && !asking) return reply({ error: 'Đang lưu thế giới, xin chờ.' }, 503);
+    const setCookie = (token: string) =>
+      res.setHeader(
+        'Set-Cookie',
+        'hk_world=' +
+          token +
+          '; Max-Age=' +
+          (token ? guestDays * 86400 : 0) +
+          '; Path=/world; HttpOnly; SameSite=Strict' +
+          (origin.startsWith('https:') ? '; Secure' : ''),
+      );
+    const wrong = (error: string) => {
+      guesses.take('');
+      return reply({ error }, 403);
+    };
+    const loginKey = req.headers.cookie?.match(/(?:^|; *)hk_login=([a-f0-9]{64})(?:;|$)/)?.[1] ?? '';
+    const setLogin = (key: string) =>
+      res.appendHeader(
+        'Set-Cookie',
+        'hk_login=' +
+          key +
+          '; Max-Age=' +
+          (key ? 600 : 0) +
+          '; Path=/world; HttpOnly; SameSite=Lax' +
+          (origin.startsWith('https:') ? '; Secure' : ''),
+      );
+    /** Sends them to the provider. They come back with a proof that belongs to this session and this purpose. */
+    const send = async (session: string, purpose: Purpose, error: string) => {
+      if (!signIn.label) return reply({ error }, 503);
+      signIn.discard(loginKey);
+      try {
+        const start = await signIn.begin(session, addressOf(req, header), purpose);
+        setLogin(start.key);
+        return reply({ url: start.url });
+      } catch {
+        return reply({ error }, 503);
+      }
+    };
+    try {
+      if (req.method === 'GET' && req.url?.startsWith('/world/identity/return?')) {
+        res.setHeader('Referrer-Policy', 'no-referrer');
+        let success = false;
+        try {
+          await signIn.complete(loginKey, new URL(req.url, origin));
+          success = true;
+        } catch {
+          /* keep the guest and discard token errors */
+        }
+        res.writeHead(303, { Location: success ? '/?world' : '/?world&login=retry' });
+        res.end();
+        return;
+      }
+      const from = addressOf(req, header);
+      if (req.method === 'GET' && !visits.take(from)) return reply({}, 429);
+      const book = req.method === 'GET' && /^\/world\/journal(?:\?before=(\d{1,15}))?$/.exec(req.url ?? '');
+      if (book) {
+        const journal = cookie(req) && (await reads.run(() => store.journal(cookie(req), book[1] ? Number(book[1]) : undefined)));
+        if (!journal) return reply({}, 401);
+        return reply({ ...journal, provider: signIn.label, account: own(await holding(cookie(req))) });
+      }
+      if (req.url !== '/world/session') return reply({}, 404);
+      if (req.method === 'GET') {
+        const token = cookie(req);
+        const a = token && (await reads.run(() => store.lookup(token)));
+        const me = await holding(token);
+        // The browser counts from the day it got the cookie, however often somebody comes back.
+        if ((a && a.renewed) || me?.renewed) setCookie(token);
+        const moved = store.accounts && token && !a ? await reads.run(() => store.moved(token)) : undefined;
+        const proof = signIn.proof(loginKey, token);
+        let pending, note;
+        if (proof?.purpose === 'erase') {
+          const target = await store.owner(proof.who);
+          if (a && !a.leaving && target?.id === a.id) pending = { erase: true, current: summary(a.hero, a.place) };
+          else if (!a && me && same(me, proof.who)) pending = { erase: true };
+          else {
+            signIn.discard(loginKey);
+            if (a ? !a.leaving : me) note = 'Bạn vừa chọn tài khoản khác. Chưa xóa gì.';
+          }
+        } else if (proof?.purpose === 'codes') {
+          if (me && same(me, proof.who)) pending = { codes: true };
+          else {
+            signIn.discard(loginKey);
+            if (me) note = 'Bạn vừa chọn tài khoản khác. Mã cũ vẫn giữ nguyên.';
+          }
+        } else if (proof?.purpose === 'recover') {
+          const target = await store.opens(proof.who);
+          if (!a && !target.id && !target.undo) pending = { recover: true };
+          else {
+            signIn.discard(loginKey);
+            if (!a) note = target.undo ? 'Tài khoản này không cần mã. Hãy chọn Đăng nhập để lấy lại.' : taken;
+          }
+        } else if (proof) {
+          const target = await store.opens(proof.who);
+          if (proof.expected !== undefined && (proof.expected !== target.id || proof.undo !== !!target.undo)) {
+            signIn.discard(loginKey);
+            return reply({
+              name: a ? a.hero.name : null,
+              invite: !!invited,
+              v: VERSION,
+              provider: signIn.label,
+              account: own(me),
+            });
+          }
+          proof.expected = target.id;
+          proof.undo = !!target.undo;
+          pending = { target: target.hero, current: a ? summary(a.hero, a.place) : undefined, undo: target.undo };
+        }
+        return reply({
+          name: a ? a.hero.name : null,
+          invite: !!invited,
+          callings: store.callings,
+          v: VERSION,
+          provider: signIn.label,
+          pending,
+          moved,
+          note,
+          leaving: (a && a.leaving) || undefined,
+          linked: a ? a.hero.linked : undefined,
+          account: own(me),
+          fighter: store.accounts && a ? summary(a.hero, a.place) : undefined,
+          closed: !ready || undefined,
+        });
+      }
+      if (
+        req.method !== 'POST' ||
+        req.headers.origin !== origin ||
+        !req.headers['content-type']?.startsWith('application/json')
+      )
+        return reply({}, 403);
+      if (!changes.take(from)) return reply({}, 429);
+      let raw = '';
+      for await (const chunk of req) {
+        raw += chunk;
+        if (raw.length > 512) return reply({}, 413);
+      }
+      const { name, invite, action, code, set, device, attempt, calling } = JSON.parse(raw) ?? {};
+      const again = typeof attempt === 'string' && /^[a-f0-9-]{36}$/.test(attempt) ? attempt : undefined;
+      const current = cookie(req);
+      if (action === 'signin' || action === 'link') {
+        if (!signIn.label) return reply({ error: 'Chưa cấu hình đăng nhập.' }, 503);
+        const active = current && (await reads.run(() => store.lookup(current)));
+        if (action === 'link' ? !active || active.device || active.leaving : !!active || (await holding(current)))
+          return reply({ error: 'Phiên vừa thay đổi. Hãy tải lại.' }, 409);
+        signIn.discard(loginKey);
+        try {
+          if (!active && current) setCookie('');
+          const start = await signIn.begin(active ? current : '', from);
+          setLogin(start.key);
+          return reply({ url: start.url });
+        } catch {
+          return reply({ error: 'Tạm thời không đăng nhập được. Kiếm sĩ khách vẫn dùng được.' }, 503);
+        }
+      }
+      if (action === 'discard') {
+        signIn.discard(loginKey);
+        setLogin('');
+        return reply({ ok: true });
+      }
+      if (action === 'confirm') {
+        const proof = signIn.proof(loginKey, current);
+        if (!proof || proof.purpose !== 'play' || proof.expected === undefined)
+          return reply({ error: 'Xác nhận đã hết hạn. Đăng nhập lại.' }, 409);
+        const label = accountName(req.headers['user-agent']);
+        const creating = !proof.expected && !current;
+        // Only a fighter takes an invitation, and whoever gives no name wants none yet.
+        if (creating && store.accounts && name === undefined) {
+          signIn.discard(loginKey);
+          const data = await store.signUp(proof.who, label, proof.undo);
+          if (data.fighter) game.revoke(data.fighter, undefined, 'Account moved');
+          setCookie(data.token);
+          setLogin('');
+          return reply({ ok: true, leaving: data.leaving, account: own(data.account) });
+        }
+        if (creating && guesses.spent('')) return reply({}, 429);
+        if (creating && invited && invite !== invited) return wrong('Mã mời không đúng');
+        if (creating && (typeof name !== 'string' || !/^([\p{L}\p{M}0-9 _-]){2,18}$/u.test(name.trim())))
+          return reply({ error: 'Tên cần 2–18 chữ hoặc số' }, 400);
+        if (creating && calling !== undefined && !store.callings.includes(calling)) return reply({ error: 'Lớp này chưa mở' }, 400);
+        signIn.discard(loginKey);
+        const data = await store.login(
+          { who: proof.who, current, expected: proof.expected, undo: proof.undo, label },
+          creating ? name.trim() : undefined,
+          calling,
+        );
+        if (data.prior) game.revoke(data.prior);
+        if (data.undone) game.revoke(data.id, undefined, 'Account moved');
+        setCookie(data.token);
+        setLogin('');
+        return reply({ ok: true, leaving: data.leaving, account: own(data.account) });
+      }
+      if (action === 'codes' && store.accounts) {
+        const me = await holding(current);
+        if (!me) return reply({ error: 'Phiên đã hết hạn. Hãy tải lại trang.' }, 401);
+        if (me.until) return reply({ error: settling }, 409);
+        const proof = signIn.proof(loginKey, current),
+          proven = proof?.purpose === 'codes' && same(me, proof.who);
+        // Whoever reads these can take the account over, so an open game alone does not show them.
+        if (!me.recent && !proven) return await send(current, 'codes', 'Tạm thời không đăng nhập được nên chưa tạo được mã.');
+        if (proven) {
+          signIn.discard(loginKey);
+          setLogin('');
+        }
+        const made = await store.codes(current);
+        return made ? reply(made) : reply({ error: 'Phiên đã hết hạn. Hãy tải lại trang.' }, 401);
+      }
+      if (action === 'saved' && store.accounts) {
+        const known = current && typeof set === 'string' && /^[a-f0-9-]{36}$/.test(set) && (await store.saved(current, set));
+        return known ? reply({ ok: true }) : reply({ error: 'Phiên đã hết hạn. Hãy tải lại trang.' }, 401);
+      }
+      if (action === 'void' && store.accounts) {
+        const known = current && (await store.void(current));
+        return known ? reply({ ok: true }) : reply({ error: 'Phiên đã hết hạn. Hãy tải lại trang.' }, 401);
+      }
+      if (action === 'recover' && store.accounts) {
+        if (current && (await reads.run(() => store.lookup(current))))
+          return reply({ error: 'Đã có nhân vật trên thiết bị này.' }, 409);
+        if (code === undefined) return await send(current, 'recover', 'Tạm thời không đăng nhập được. Mã vẫn dùng được sau.');
+        const proof = signIn.proof(loginKey, current);
+        if (proof?.purpose !== 'recover') return reply({ error: 'Xác nhận đã hết hạn. Đăng nhập lại.' }, 409);
+        if (guesses.spent('')) return reply({}, 429);
+        const value = readCode(code),
+          label = accountName(req.headers['user-agent']);
+        const data = value && (await store.recover({ who: proof.who, code: value, label, current }));
+        // The same words for a used code, an old one and one that never was.
+        if (!data) return wrong('Mã đã dùng, đã thay hoặc không đúng.');
+        signIn.discard(loginKey);
+        if (data.fighter) game.revoke(data.fighter, undefined, 'Account moved');
+        setCookie(data.token);
+        setLogin('');
+        return reply({ ok: true, leaving: data.leaving, account: own(data.account) });
+      }
+      if (action === 'erase' || action === 'keep') {
+        const a = current && (await reads.run(() => store.lookup(current)));
+        const me = a || action === 'keep' ? undefined : await holding(current);
+        if (me) {
+          // There is no fighter to wait for. Nothing is lost that signing in again does not bring back.
+          if (me.until) return reply({ error: settling }, 409);
+          const proof = signIn.proof(loginKey, current);
+          if (proof?.purpose !== 'erase' || !same(me, proof.who))
+            return await send(current, 'erase', 'Tạm thời không đăng nhập được nên chưa xóa được.');
+          await store.closeAccount(current);
+          signIn.discard(loginKey);
+          setCookie('');
+          setLogin('');
+          return reply({ out: true });
+        }
+        if (!a) return reply({ error: 'Phiên đã hết hạn. Hãy tải lại trang.' }, 401);
+        if (action === 'keep') {
+          await store.keep(a.id);
+          return reply({ name: a.hero.name });
+        }
+        if (a.device && !a.leaving) {
+          // An open game is not enough to delete a fighter with an account. Its owner goes through the provider once more.
+          // Google may only ask which account it is, not for the password, and the thirty days are there for that too.
+          const proof = signIn.proof(loginKey, current),
+            owner = proof?.purpose === 'erase' ? await store.owner(proof.who) : undefined;
+          if (owner?.id !== a.id) {
+            await store.erase(a.id, true);
+            return await send(current, 'erase', 'Tạm thời không đăng nhập được nên chưa xóa được.');
+          }
+        }
+        const at = await store.erase(a.id);
+        signIn.discard(loginKey);
+        setLogin('');
+        game.revoke(a.id);
+        return reply({ leaving: at });
+      }
+      if (action === 'revoke' && current && typeof device === 'string' && device) {
+        const removed = await store.endDevice(current, device);
+        if (!removed) return reply({ error: 'Thiết bị không còn phiên.' }, 409);
+        game.revoke(removed.id, removed.device);
+        if (removed.current) setCookie('');
+        return reply({ ok: true, out: removed.current });
+      }
+      if (action === 'issue' || action === 'cancel') {
+        const data = current && (await store.recovery(current, action === 'issue'));
+        return data ? reply(data) : reply({ error: 'Phiên đã hết hạn' }, 401);
+      }
+      if (action === 'logout' || action === 'continue') {
+        const logout = action === 'logout';
+        if (!logout && current && (await leaving(current))) return reply({ error: 'Kiếm sĩ đang chờ xóa.' }, 409);
+        const data = current && (await store.session(current, logout));
+        if (!data)
+          return reply(
+            { error: logout ? 'Hãy lưu mã khôi phục trước khi đăng xuất.' : 'Phiên đã hết hạn. Hãy tải lại trang.' },
+            401,
+          );
+        if (logout) game.revoke(data.id, data.device);
+        setCookie(logout ? '' : current);
+        return reply({ name: logout ? null : data.name });
+      }
+      const here = current && (await reads.run(() => store.lookup(current))),
+        me = await holding(current);
+      // The answer to the first try can be lost. An account keeps its session, so the second one finds the fighter made.
+      if (here && me && action === undefined && typeof name === 'string' && here.hero.name === name.trim())
+        return reply({ name: here.hero.name, leaving: here.leaving ?? undefined });
+      if (here) return reply({ error: 'Đã có nhân vật trên thiết bị này.' }, 409);
+      if (guesses.spent('')) return reply({}, 429);
+      if (action === 'restore') {
+        if (me) return reply({ error: 'Đăng xuất trước khi dùng mã của khách.' }, 409);
+        const value = typeof code === 'string' ? code.replace(/[\s-]/g, '').toLowerCase() : '';
+        const data = /^[a-f0-9]{32}$/.test(value) && (await store.redeem(value, again));
+        if (!data) return wrong('Mã đã dùng, hết hạn hoặc không đúng.');
+        game.revoke(data.id);
+        setCookie(data.token);
+        return reply({ name: data.name, leaving: data.leaving });
+      }
+      if (action !== undefined) return reply({}, 400);
+      if (invited && invite !== invited) return wrong('Mã mời không đúng');
+      if (typeof name !== 'string' || !/^([\p{L}\p{M}0-9 _-]){2,18}$/u.test(name.trim()))
+        return reply({ error: 'Tên cần 2–18 chữ hoặc số' }, 400);
+      if (calling !== undefined && !store.callings.includes(calling)) return reply({ error: 'Lớp này chưa mở' }, 400);
+      if (me) {
+        await store.enlist(current, name.trim(), calling);
+        return reply({ name: name.trim() });
+      }
+      const token = await store.create(name.trim(), again, calling);
+      setCookie(token);
+      reply({ name: name.trim() });
+    } catch (e) {
+      if (e instanceof RuleError) return reply({ error: e.message }, 409);
+      reply({}, e instanceof SyntaxError ? 400 : 503);
+    }
+  });
+  http.on('upgrade', async (req, socket, head) => {
+    socket.on('error', () => socket.destroy());
+    try {
+      const url = new URL(req.url ?? '/', origin);
+      if (
+        ending() ||
+        !game.ready ||
+        req.headers.origin !== origin ||
+        url.pathname !== '/world/live' ||
+        url.searchParams.get('v') !== String(VERSION) ||
+        !cookie(req)
+      )
+        return socket.destroy();
+      if (!visits.take(addressOf(req, header))) return socket.destroy();
+      const a = await reads.run(() => store.lookup(cookie(req)));
+      if (ending() || !a || a.leaving || socket.destroyed) return socket.destroy();
+      online.handleUpgrade(req, socket, head, (ws) => {
+        ws.on('error', () => ws.terminate());
+        game.join(ws, a, url.searchParams.has('take'), url.searchParams.get('resume') ?? '');
+      });
+    } catch {
+      socket.destroy();
+    }
+  });
+  return { http, online };
+}

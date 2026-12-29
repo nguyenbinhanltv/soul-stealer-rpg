@@ -1,5 +1,6 @@
 import { voiceOf } from '../world/voice';
 import { useEffect, useState } from 'react';
+import { useT } from '../i18n/useT';
 import {
   complaints,
   crests,
@@ -117,6 +118,7 @@ function Hours({ label, value = 0, busy, save }: HoursProps) {
 /** Lines of the history that show before somebody asks for the rest. */
 const recent = 8;
 export function WorldCommunity({ hero: h, hall: v, frame, send, self, track, busy, tab: first }: AdventureProps) {
+  const t = useT('world');
   const act = useHall(send);
   const directory = useDirectory(act, v?.look.find);
   const [tab, set] = useState(first ?? (frame.run ? 'Quanh đây' : 'Bang hội')),
@@ -283,7 +285,11 @@ export function WorldCommunity({ hero: h, hall: v, frame, send, self, track, bus
                 )}
                 {g.closing && (
                   <p className="world-unmet">
-                    Chờ giải tán · Còn {remaining(g.closing - v.at)}. Việc của bang tạm khóa.
+                    {g.closing > v.at ? (
+                      <>Chờ giải tán · Còn {remaining(g.closing - v.at)}. Việc của bang tạm khóa.</>
+                    ) : (
+                      t('account.guildWaits')
+                    )}
                   </p>
                 )}
                 <p className="settings__label">Bảng tin · {notices[g.message]}</p>

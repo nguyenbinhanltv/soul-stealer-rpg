@@ -1,5 +1,6 @@
 /** Vietnamese. */
 import type english from '../en';
+import account from './account';
 import arms from './arms';
 import choices from './choices';
 import common from './common';
@@ -12,4 +13,4 @@ import title from './title';
 import world from './world';
 import worldSettings from './worldSettings';
 
-export default { arms, choices, common, controls, glossary, hub, keys, settings, title, world, worldSettings } satisfies Record<keyof typeof english, unknown>;
+export default { account, arms, choices, common, controls, glossary, hub, keys, settings, title, world, worldSettings } satisfies Record<keyof typeof english, unknown>;
