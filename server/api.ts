@@ -104,8 +104,9 @@ export function createApi(desk: Desk | null, clock: () => number = Date.now) {
     if (!isPossible(result, elapsed)) throw new Refused('result');
     // Tickets from before the replays carry no rules, and their runs no tape. The last of them ends a day after that release.
     const counts = store.improves(player, result, now, claim.day);
-    // A receipt is worth a replay only while the judge has time. The run itself is never turned down for it.
-    const wanted = counts || (prove === true && !!signer && !store.crowded(player));
+    // A receipt is worth a replay only while the judge has time, and once a day for the trial. The run itself is never
+    // turned down for it.
+    const wanted = counts || (prove === true && !!signer && !store.provenOn(claim.day, player) && !store.crowded(player));
     if (claim.rules === null || !wanted) return store.record(run, player, name, result, now, claim.day);
     const evidence = { rules: claim.rules, tape: tapeOf(tape), longest: Math.ceil(elapsed + LENIENCE) };
     if (store.crowded(player)) throw new Refused('busy');

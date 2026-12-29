@@ -9,7 +9,7 @@ import { generateKeyPairSync } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApi } from '../server/api.ts';
 import { Judge } from '../server/judge.ts';
-import { PLAYER_HEADER, RECEIPT_LASTS, seasonOf, type Fate, type RunResult } from '../server/protocol.ts';
+import { PLAYER_HEADER, RECEIPT_LASTS, seasonOf, seedOf, type Fate, type RunResult } from '../server/protocol.ts';
 import { playerMark, Reader, Signer, type Receipt } from '../server/receipt.ts';
 import { Shelf } from '../server/shelf.ts';
 import { disguise, Store } from '../server/store.ts';
@@ -54,11 +54,16 @@ async function board(secret: string | null) {
     });
     return { status: response.status, answer: await response.json() };
   };
+  /** Every ticket of a day has the same trial, whoever asks for it. */
+  const ticket = async (daily = true, rules = shelf.own) => ((await call('runs', undefined, { rules, daily })).answer as { run: string }).run;
   /** Plays a run and waits for the judge. */
   const play = async (player: number, result: RunResult, more: object = { prove: true }, tape: object = result) => {
-    const { run } = (await call('runs', undefined, { rules: shelf.own })).answer as { run: string };
+    const run = await ticket(false);
     clock.now += HOUR;
-    let heard = await call('scores', player, { run, name: 'Player ' + player, ...result, tape: deflateRawSync(JSON.stringify(tape)).toString('base64'), ...more });
+    return handIn(run, player, result, more, tape);
+  };
+  const handIn = async (run: string, player: number, result: RunResult, more: object = { prove: true }, tape: object = result, level = 9) => {
+    let heard = await call('scores', player, { run, name: 'Player ' + player, ...result, tape: deflateRawSync(JSON.stringify(tape), { level }).toString('base64'), ...more });
     const asked = (heard.answer as Fate).state === 'checking';
     while ((heard.answer as Fate).state === 'checking') {
       await new Promise((done) => setTimeout(done, 10));
@@ -67,7 +72,7 @@ async function board(secret: string | null) {
     return { run, asked, status: heard.status };
   };
   const receipt = (run: string, player: number, account = ACCOUNT) => call(`receipts/${run}?account=${account}`, player);
-  return { store, clock, call, play, receipt };
+  return { store, shelf, clock, call, ticket, play, handIn, receipt };
 }
 
 describe('a receipt', () => {
@@ -77,7 +82,7 @@ describe('a receipt', () => {
     const { run } = await play(1, reached(12));
     const { status, answer } = await receipt(run, 1);
     expect(status).toBe(200);
-    expect(new Reader(known).open(answer.receipt)).toEqual({ run, player: playerMark(disguise(keyOf(1))), account: ACCOUNT, ...reached(12), season: 1, at: clock.now });
+    expect(new Reader(known).open(answer.receipt)).toEqual({ run, tape: expect.stringMatching(/^[0-9a-f]{64}$/), player: playerMark(disguise(keyOf(1))), account: ACCOUNT, ...reached(12), season: 1, at: clock.now });
     // Neither the key of the player nor what the board calls him is in it.
     const said = Buffer.from(answer.receipt.split('.')[1], 'base64url').toString();
     expect(said).not.toContain(keyOf(1));
@@ -153,8 +158,79 @@ describe('a receipt', () => {
   });
 });
 
+describe('a tape of the trial of the day', () => {
+  /** Another run of the same trial. */
+  const better = reached(14);
+  const signed = async (at: Awaited<ReturnType<typeof board>>, runs: [run: string, player: number][]) => {
+    const heard = [];
+    for (const [run, player] of runs) heard.push((await at.receipt(run, player)).status);
+    return heard;
+  };
+
+  it('proves one run, under however many tickets, however it is packed and whoever brings it', async () => {
+    const at = await board(receiptKeys().secret);
+    const { ticket, handIn, clock, shelf } = at;
+    const other = shelf.put(RULES + '\n// the next version');
+    const runs: [string, number][] = [[await ticket(), 1], [await ticket(), 1], [await ticket(), 2], [await ticket(true, other), 3]];
+    expect(new Set(runs.map(([run]) => seedOf(run))).size).toBe(1);
+    clock.now += HOUR;
+    for (const [i, [run, player]] of runs.entries()) expect((await handIn(run, player, reached(12), { prove: true }, reached(12), i % 2 ? 0 : 9)).status).toBe(200);
+    expect(await signed(at, runs)).toEqual([200, 409, 409, 409]);
+    // For the board of the day all of them count, as they always have.
+    expect((await at.call('scores?span=day', 2)).answer.you).toMatchObject({ wave: 12 });
+  });
+
+  it('proves one run also when all of them come at the same moment', async () => {
+    const at = await board(receiptKeys().secret);
+    const { ticket, handIn, clock } = at;
+    const runs: [string, number][] = [];
+    for (const player of [1, 1, 2, 2, 3]) runs.push([await ticket(), player]);
+    clock.now += HOUR;
+    await Promise.all(runs.map(([run, player], i) => handIn(run, player, reached(12), { prove: true }, reached(12), i % 2 ? 1 : 9)));
+    expect((await signed(at, runs)).filter((status) => status === 200)).toHaveLength(1);
+  });
+
+  it('is the only one of its player on that day, and he has another the next day', async () => {
+    const at = await board(receiptKeys().secret);
+    const { ticket, handIn, clock } = at;
+    const [first, second, theirs] = [await ticket(), await ticket(), await ticket()];
+    clock.now += HOUR;
+    await handIn(first, 1, reached(12));
+    // It is better, so the board of the day wants it played again all the same.
+    expect(await handIn(second, 1, better)).toMatchObject({ asked: true, status: 200 });
+    await handIn(theirs, 2, reached(9));
+    // This one changes nothing there, and nobody plays it again for a receipt.
+    const third = await ticket();
+    clock.now += HOUR;
+    expect(await handIn(third, 1, reached(5))).toMatchObject({ asked: false, status: 200 });
+    expect(await signed(at, [[first, 1], [second, 1], [third, 1], [theirs, 2]])).toEqual([200, 409, 409, 200]);
+    clock.now += 24 * HOUR;
+    const next = await ticket();
+    clock.now += HOUR;
+    await handIn(next, 1, reached(6));
+    expect(await signed(at, [[next, 1], [first, 1]])).toEqual([200, 200]);
+  });
+
+  it('proves nothing more after its player has gone, or has become one with another', async () => {
+    const at = await board(receiptKeys().secret);
+    const { ticket, handIn, clock, call } = at;
+    const [mine, his, again] = [await ticket(), await ticket(), await ticket()];
+    clock.now += HOUR;
+    await handIn(mine, 1, reached(12));
+    await handIn(his, 2, better);
+    const { code } = (await call('passes', 1, {})).answer as { code: string };
+    expect((await call('links', 2, { code })).status).toBe(200);
+    // One player has one of them on a day, and the one who gave the code keeps his.
+    expect(await signed(at, [[mine, 1], [his, 1], [mine, 2]])).toEqual([200, 409, 200]);
+    expect((await call('player', 1, undefined, 'DELETE')).status).toBe(200);
+    expect(await signed(at, [[mine, 1], [his, 2]])).toEqual([409, 409]);
+    await handIn(again, 1, reached(12));
+    expect(await signed(at, [[again, 1]])).toEqual([409]);
+  });
+});
+
 describe('the signature', () => {
-  const receipt: Receipt = { run: keyOf(9), player: playerMark('x'), account: ACCOUNT, ...reached(12), season: 1, at: MONDAY };
+  const receipt: Receipt = { run: keyOf(9), tape: 'cd'.repeat(32), player: playerMark('x'), account: ACCOUNT, ...reached(12), season: 1, at: MONDAY };
   const { secret, known } = receiptKeys();
   const signer = new Signer(secret);
   const reader = new Reader(known);
@@ -182,7 +258,7 @@ describe('the signature', () => {
     expect(new Reader().open(fresh)).toBeNull();
   });
   it('does not help something that is no receipt, or one of another calendar', () => {
-    const odd = [{ season: 2 }, { wave: 0 }, { wave: 1.5 }, { time: -1 }, { at: -1 }, { run: 'x' }, { player: 'x' }, { account: 'x' }, { points: undefined }];
+    const odd = [{ season: 2 }, { wave: 0 }, { wave: 1.5 }, { time: -1 }, { at: -1 }, { run: 'x' }, { tape: 'x' }, { tape: undefined }, { player: 'x' }, { account: 'x' }, { points: undefined }];
     for (const change of odd) expect(reader.open(signer.write({ ...receipt, ...change } as Receipt)), JSON.stringify(change)).toBeNull();
   });
   it('is made with an Ed25519 key only, and a wrong one is not told to anybody', () => {

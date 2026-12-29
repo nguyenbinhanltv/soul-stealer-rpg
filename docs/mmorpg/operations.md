@@ -258,7 +258,7 @@ Tính năng `account` cho người chơi đăng nhập mà chưa cần kiếm s�
 - Mỗi lần khởi động, bản mới tự khớp `world_account` theo `world_identity`: thêm người bản cũ vừa liên kết, xóa tài khoản và mã của người bản cũ vừa xóa. **Bản cũ không xóa các bảng mới.** Nếu ở hẳn với bản cũ thì xóa tay sau khi sao lưu, để không giữ danh tính của người đã xin xóa:
 
 ```sql
-DROP TABLE world_settings, world_tower_import, world_tower_link, world_tower;
+DROP TABLE world_settings, world_tower_run, world_tower_import, world_tower_link, world_tower;
 DROP TABLE world_account_access, world_account_code, world_account_device, world_account_ended, world_account_ousted, world_account;
 ```
 
@@ -274,19 +274,23 @@ Tính năng `tower` giữ tiến trình Tháp Vô Hạn và cài đặt theo tà
 - `tower` cần `account`, thiếu thì coi như tắt. `all` không gồm cả hai, muốn đủ thì ghi `all,account,tower`.
 - Chơi Tháp không cần kiếm sĩ, không hỏi mã mời và không chiếm chỗ trong vùng. Khách, người mất mạng và người chưa bật vẫn chơi bằng dữ liệu trên máy như trước.
 - **Tro.** Mỗi tầng đã qua được 3 tro, theo `src/tower/rewards.ts`. Tháp và Võ Đài cùng chung mức **210 tro mỗi ngày** cho một kiếm sĩ. Ngày tính từ 0 giờ UTC theo đồng hồ CSDL. Không có tu vi, không có đồ. Tài khoản chưa có kiếm sĩ vẫn được giữ kỷ lục, và có bảy ngày để tạo kiếm sĩ rồi nhận tro.
-- **Không ai tự khai được thưởng.** Máy chủ bảng điểm chạy lại lượt chơi rồi ký phiếu. Trang mang phiếu sang thế giới mở. Hai máy chủ không gọi nhau. Phiếu ghi mã lượt, tài khoản, tầng, mùa và giờ, có hạn bảy ngày. Mỗi lượt chỉ vào sổ một lần, với nguồn `tower/<mã lượt>`.
+- **Không ai tự khai được thưởng.** Máy chủ bảng điểm chạy lại lượt chơi rồi ký phiếu. Trang mang phiếu sang thế giới mở. Hai máy chủ không gọi nhau. Phiếu ghi mã lượt, dấu băng ghi, tài khoản, tầng, mùa và giờ, có hạn bảy ngày. Mỗi lượt chỉ vào sổ một lần, với nguồn `tower/<mã lượt>`.
+- **Một băng ghi chỉ có một phiếu.** Thử thách ngày giống nhau với mọi người, và ai cũng xin được nhiều vé. Vì vậy bảng điểm giữ dấu SHA-256 của băng ghi đã giải nén cùng hạt giống, và chỉ ký cho vé đầu tiên mang dấu đó, dù ai nộp. Mỗi người chơi có nhiều nhất một lượt thử thách ngày được ký trong một ngày, là lượt đầu tiên. Thế giới mở cũng giữ dấu này: phiếu của cùng băng ghi cho vé khác hoặc tài khoản khác bị từ chối, không có tro và không có kỷ lục. Bảng xếp hạng của ngày vẫn tính mọi lượt như trước. Dấu không nhận ra băng ghi đã bị sửa hay ghi lại theo cách khác, nên giới hạn mỗi ngày vẫn là chốt cuối.
 - Chỉ lượt do bảng điểm kiểm tra mới có phiếu, nên người chơi phải đặt tên trên bảng điểm. Lúc bảng điểm quá đông, lượt vẫn được tính điểm nhưng có thể không có phiếu.
 
-**CSDL lên phiên bản 7** ngay lần khởi động đầu, dù tắt hay bật. Bốn bảng mới, không sửa bảng cũ. Hai chỉ mục mới trên `world_receipt` mất khoảng 2 giây với một triệu biên nhận, đo trên máy ngày 29/12/2026.
+**CSDL lên phiên bản 7** ngay lần khởi động đầu, dù tắt hay bật. Năm bảng mới, không sửa bảng cũ. Hai chỉ mục mới trên `world_receipt` mất khoảng 2 giây với một triệu biên nhận, đo trên máy ngày 29/12/2026.
 
 | Bảng | Giữ gì |
 | --- | --- |
 | `world_tower` | Mỗi tài khoản một dòng: kỷ lục, sách hồn, dấu quyết đấu, kiếm phái, bản dựng và số phiên bản. `proven` trong `profile` là lượt xa nhất đã có chữ ký. `closing` là lúc xóa, chỉ dùng cho tài khoản chưa có kiếm sĩ. |
 | `world_tower_link` | Tài khoản nào đi với người chơi nào trên bảng điểm, một đối một. Chỉ giữ bản băm. |
+| `world_tower_run` | Dấu của mỗi băng ghi đã nhận phiếu, kèm mã lượt và tài khoản. Tự xóa sau tám ngày, khi phiếu đã hết hạn. |
 | `world_tower_import` | Hồ sơ trước và sau mỗi lần nhập, để hoàn tác trong 30 ngày. Giữ 20 lần gần nhất, quá hạn tự xóa. |
 | `world_settings` | Ngôn ngữ, phím và trợ năng, kèm giờ đổi của từng mục. Bản mới nhất thắng. Đồ họa và âm lượng ở lại máy. |
 
-Cả bốn đều gắn với `world_account`, nên xóa kiếm sĩ hoặc tài khoản thì mất theo, kể cả khi bản cũ xóa. Bảng điểm có thêm bảng `proofs`, giữ kết quả từng lượt trong bảy ngày để ký lại khi cần. Bảng này không nằm trong tệp xuất bảng điểm.
+Cả năm đều gắn với `world_account`, nên xóa kiếm sĩ hoặc tài khoản thì mất theo, kể cả khi bản cũ xóa. Bảng điểm có thêm bảng `proofs`, giữ kết quả từng lượt trong bảy ngày để ký lại khi cần. Bảng này không nằm trong tệp xuất bảng điểm. Khi người chơi xóa mình khỏi bảng điểm, dòng của họ ở đây mất tên và ở lại đủ bảy ngày, để cùng băng ghi không được ký lần nữa.
+
+Một tài khoản giữ nhiều nhất 48 bộ đã lưu và 12 bộ kiếm phái, mỗi máy 12 và 3. Bộ thứ 49 không vào tài khoản mà ở lại máy đã lưu nó, còn kỷ lục và mọi thứ khác vẫn đồng bộ. Chỉ khi hai tài khoản nhập làm một (dùng mã khôi phục) thì tài khoản mới tạm giữ nhiều hơn, và từ đó chỉ có thể bớt đi.
 
 **Khóa.** Có hai nửa, ở hai Secret khác nhau:
 

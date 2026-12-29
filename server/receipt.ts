@@ -15,6 +15,8 @@ import { isKey, seasonOf, type RunResult } from './protocol.ts';
 export interface Receipt extends RunResult {
   /** The ticket of the run. */
   run: string;
+  /** Stands for what was played. The same tape has the same one, whoever hands it in and under whatever ticket. */
+  tape: string;
   /** Who played it, under a name that says nothing to anybody but the two servers. */
   player: string;
   /** The account it is for, as the world calls it to the page. */
@@ -28,7 +30,7 @@ export interface Receipt extends RunResult {
 const MARK = 'hon-kiem receipt 1\n';
 const LONGEST = 1024;
 export const isAccount = (value: unknown): value is string => typeof value === 'string' && /^[0-9a-f]{32}$/.test(value);
-const isPlayer = (value: unknown): value is string => typeof value === 'string' && /^[0-9a-f]{64}$/.test(value);
+const isMark = (value: unknown): value is string => typeof value === 'string' && /^[0-9a-f]{64}$/.test(value);
 
 /** The world has no need to know what the board calls a player. */
 export const playerMark = (player: string) => createHash('sha256').update('receipt ' + player).digest('hex');
@@ -95,9 +97,9 @@ export class Reader {
     if (!key || !body || !signature || more !== undefined) return null;
     if (!verify(null, Buffer.from(MARK + `${name}.${body}`), key, Buffer.from(signature, 'base64url'))) return null;
     const receipt = JSON.parse(Buffer.from(body, 'base64url').toString()) as Receipt;
-    const { run, player, account, wave, points, kills, time, season, at } = receipt;
+    const { run, tape, player, account, wave, points, kills, time, season, at } = receipt;
     // Our own board has written it, but it may be a newer one that means something else by it.
-    const known = isKey(run) && isPlayer(player) && isAccount(account) && [wave, points, kills, season, at].every((n) => Number.isSafeInteger(n) && n >= 0) && wave > 0 && Number.isFinite(time) && time >= 0 && season === seasonOf(at);
-    return known ? { run, player, account, wave, points, kills, time, season, at } : null;
+    const known = isKey(run) && isMark(tape) && isMark(player) && isAccount(account) && [wave, points, kills, season, at].every((n) => Number.isSafeInteger(n) && n >= 0) && wave > 0 && Number.isFinite(time) && time >= 0 && season === seasonOf(at);
+    return known ? { run, tape, player, account, wave, points, kills, time, season, at } : null;
   }
 }

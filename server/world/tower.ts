@@ -14,7 +14,9 @@ import { leftToday, rewardSchema } from './rewards';
  *
  * `closing` is for an account without a fighter that is to be deleted. Before the Tower there was nothing in one to wait
  * for. `before` and `after` are the whole profile before and after an import, so that it can be taken back exactly. The
- * page makes up the `id` of one, so it is known within the account only. */
+ * page makes up the `id` of one, so it is known within the account only.
+ *
+ * `world_tower_run` says whose a tape is, for as long as there can be a receipt for it. */
 export const towerSchema = `
 CREATE TABLE IF NOT EXISTS world_tower(
   account uuid PRIMARY KEY REFERENCES world_account(id) ON DELETE CASCADE, version int NOT NULL CHECK(version>0),
@@ -24,6 +26,10 @@ CREATE INDEX IF NOT EXISTS world_tower_closing ON world_tower(closing) WHERE clo
 CREATE TABLE IF NOT EXISTS world_tower_link(
   account uuid PRIMARY KEY REFERENCES world_account(id) ON DELETE CASCADE, player text UNIQUE NOT NULL,
   linked timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS world_tower_run(
+  tape text PRIMARY KEY, run uuid NOT NULL, account uuid NOT NULL REFERENCES world_account(id) ON DELETE CASCADE,
+  at timestamptz NOT NULL
 );
 CREATE TABLE IF NOT EXISTS world_tower_import(
   account uuid NOT NULL REFERENCES world_account(id) ON DELETE CASCADE, id uuid NOT NULL, version int NOT NULL,
@@ -40,6 +46,7 @@ CREATE TABLE IF NOT EXISTS world_settings(
 export const importDays = 30;
 const pictures = 20;
 const waiting = 'Tài khoản đang chờ xóa.';
+const taken = 'Lượt này đã được nhận.';
 const ms = (at: string) => `floor(extract(epoch from ${at})*1000)::float8`;
 
 /** What the page and the board call this account. It leads nobody back to the one who signs in. */
@@ -187,9 +194,10 @@ export async function saveChoices(db: Client, me: Holder, sent: unknown, clock: 
     );
 }
 
-/** Whether the world pays for what a receipt says: it has to be for this account and not too old. The signature and the
- * season are proven already. Then the player of the board belongs to this account and to no other: the board has signed
- * that whoever holds their key asked for it. */
+/** Whether the world believes what a receipt says of this account: it has to be for it, not too old, and for a tape that
+ * nobody else has brought. The signature and the season are proven already. Whoever holds the key of a player gets a
+ * receipt from the board for any account, so the first one that comes with a tape has it, and a second gets nothing for
+ * it, neither ash nor a record. Then the player of the board belongs to this account and to no other. */
 export async function checkReceipt(db: Client, me: Holder, run: Receipt | null): Promise<Receipt> {
   requireRule(run, 'Phiếu này không đúng.');
   requireRule(run.account === accountMark(me.id), 'Phiếu này thuộc tài khoản khác.');
@@ -200,6 +208,16 @@ export async function checkReceipt(db: Client, me: Holder, run: Receipt | null):
   requireRule(clock.now - run.at < RECEIPT_LASTS, 'Phiếu này đã quá bảy ngày.');
   // The two servers have a clock each.
   requireRule(run.at - clock.now < 5 * 60_000, 'Phiếu này không đúng.');
+  await db.query(
+    'INSERT INTO world_tower_run(tape,run,account,at) VALUES ($1,$2,$3,to_timestamp($4/1000.0)) ON CONFLICT(tape) DO NOTHING',
+    [run.tape, run.run, me.id, run.at],
+  );
+  const { rowCount: own } = await db.query('SELECT 1 FROM world_tower_run WHERE tape=$1 AND run=$2 AND account=$3', [
+    run.tape,
+    run.run,
+    me.id,
+  ]);
+  requireRule(own, taken);
   const { rowCount: linked } = await db.query('SELECT 1 FROM world_tower_link WHERE account=$1 AND player=$2', [me.id, run.player]);
   if (!linked) {
     await db.query('DELETE FROM world_tower_link WHERE account=$1 OR player=$2', [me.id, run.player]);
@@ -216,7 +234,7 @@ export async function paidBefore(db: Client, run: string, fighter: string) {
     "SELECT character_id AS id FROM world_receipt WHERE source=$1 AND source LIKE 'tower/%'",
     ['tower/' + run],
   );
-  requireRule(!paid || paid.id === fighter, 'Lượt này đã được nhận.');
+  requireRule(!paid || paid.id === fighter, taken);
   return !!paid;
 }
 /** What a run brings the fighter who may still get `left` today. */
@@ -256,6 +274,7 @@ export async function joinTowers(db: Client, from: string, into: string) {
       'INSERT INTO world_settings(account,choices) VALUES ($1,$2) ON CONFLICT(account) DO UPDATE SET choices=excluded.choices,changed=now()',
       [into, choices],
     );
+  await db.query('UPDATE world_tower_run SET account=$2 WHERE account=$1', [from, into]);
   // One account has one player of the board. The one that stays keeps its own.
   await db.query(
     `UPDATE world_tower_link SET account=$2 WHERE account=$1 AND NOT EXISTS (SELECT 1 FROM world_tower_link WHERE account=$2)`,
@@ -284,10 +303,13 @@ export async function keepAccount(db: Client, me: Holder) {
   const { rowCount } = await db.query('UPDATE world_tower SET closing=NULL WHERE account=$1 AND closing IS NOT NULL', [me.id]);
   if (rowCount) await note(db, me, me.device, 'keep');
 }
-/** What the minute does: accounts whose wait is over go, and so do pictures that nobody can go back to. As with a fighter,
- * nobody loses anything while signing in is not possible, or right after the world has been away for days. */
+/** What the minute does: accounts whose wait is over go, and so do pictures that nobody can go back to and the marks of
+ * old tapes. As with a fighter, nobody loses anything while signing in is not possible, or right after the world has been
+ * away for days. */
 export async function tidyTowers(db: Client, signIn: boolean) {
   await db.query(`DELETE FROM world_tower_import WHERE at<=now()-interval '${importDays} days'`);
+  // No receipt is good for so long. The day more is for two clocks that are apart.
+  await db.query("DELETE FROM world_tower_run WHERE at<now()-$1*interval '1 millisecond'-interval '1 day'", [RECEIPT_LASTS]);
   // Whoever has made a fighter since wants to stay.
   await db.query(
     `UPDATE world_tower t SET closing=NULL FROM world_account a WHERE a.id=t.account AND t.closing IS NOT NULL AND a.fighter IS NOT NULL`,

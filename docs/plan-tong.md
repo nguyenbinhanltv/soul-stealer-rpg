@@ -480,6 +480,7 @@ Tay cầm không còn đủ nút cho từng bảng, vì phím chữ thập đang
 |---|---|
 | `world_tower` | Hồ sơ Tháp theo tài khoản: kỷ lục, sách hồn, dấu quyết đấu, kiếm phái, bản dựng, số phiên bản |
 | `world_tower_link` | Liên kết một-một giữa mã người chơi trên bảng điểm và tài khoản |
+| `world_tower_run` | Dấu băng ghi của các lượt đã nhận phiếu, để một băng ghi chỉ tính một lần |
 | `world_tower_import` | Ảnh chụp trước và sau mỗi lần nhập save, dùng để hoàn tác |
 | `world_settings` | Ngôn ngữ, phím, trợ năng theo tài khoản |
 

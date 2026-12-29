@@ -45,6 +45,7 @@ function checkFixture(tables) {
   const towers = ['world_tower', 'world_tower_import', 'world_settings'].map((name) => tables[name].map((row) => JSON.parse(row).account).sort());
   for (const owners of towers) assert.deepEqual(owners, accounts.map((a) => a.id).sort());
   assert.deepEqual(tables.world_tower_link.map((row) => JSON.parse(row).player).sort(), ['player of generated', 'player of tower']);
+  assert.deepEqual(tables.world_tower_run.map((row) => JSON.parse(row).tape).sort(), ['tape of generated', 'tape of tower']);
   return person.id;
 }
 
