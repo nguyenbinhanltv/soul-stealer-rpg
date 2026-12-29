@@ -2,6 +2,7 @@ import { onRoad } from './animals';
 import { arena, bouts, palm, settles } from './bouts';
 import { PARRY, PLAYER } from '../game/config';
 import { lunge, moves, rush, stride } from './callings';
+import { headed, isWay, opening, pace, pass, past, ways } from './crafts/sword';
 import { combos, frameData, isDown, outOf, secondsOf } from './moves';
 import { blowOf, HZ, key, type Frame, type Input, type Pose } from './protocol';
 import { pressed, refusal, refusedFor, restOf, skillIn } from './skills';
@@ -11,7 +12,8 @@ import { onFoot, WalkReplay } from './walkReplay';
 
 /** `away`: it gets him out of a fall or a stagger. */
 type Action = { seq: number; until: number; anim: string; face: number; expires: number; away: boolean };
-const leads = (anim?: string) => anim === 'dash' || anim === 'rush';
+/** Poses in which he is carried along, not by his feet. */
+const leads = (anim = '') => anim === 'dash' || anim === 'rush' || isWay(anim);
 const dashOf = ({ calling = 'sword' }: Pose) => frameData[calling].dash;
 /** The region takes a stick that is pushed less than this for one that is let go. */
 const turns = ({ x, z }: Point) => Math.hypot(x, z) > 0.1;
@@ -27,7 +29,8 @@ export class LocalMotion {
   private received = -Infinity;
   private previousSlash = 0;
   private comboEnd = 0;
-  /** How long a dash or a rush carries the fighter, and how fast. */
+  /** From when and until when a dash or a skill carries the fighter, and how fast. */
+  private dashStart = 0;
   private dashEnd = 0;
   private pace: number = PLAYER.dashSpeed;
   /** Number of the last command that took him off the animal. */
@@ -87,7 +90,7 @@ export class LocalMotion {
     this.turn = undefined;
     this.halt = 0;
     this.received = -Infinity;
-    this.dashEnd = this.comboEnd = this.previousSlash = 0;
+    this.dashStart = this.dashEnd = this.comboEnd = this.previousSlash = 0;
   }
 
   /** The server's tick by now, as well as the page can tell. */
@@ -146,6 +149,18 @@ export class LocalMotion {
     if (!a.hp || a.kind === 'ronin' || (a.kind === 'dummy' && !f.held)) return false;
     return !(a.kind === 'warden' && f.warden && 'joined' in f.warden && !f.warden.joined);
   }
+  /** Somebody whose stance is broken, near enough for Nhất Thiểm by the time the region hears of it. */
+  private opened(f: Frame, self: Pose, actors: readonly Pose[], late: number) {
+    const open = new Map(f.craft?.open);
+    return opening(self, actors, (a) => (open.get(a.id) ?? 0) > late);
+  }
+  /** One of the two skills that carry a swordsman. */
+  private carried(skill: keyof typeof ways, metres: number, now: number) {
+    const { from, to } = ways[skill];
+    this.dashStart = now + secondsOf(from - 1) * 1000;
+    this.dashEnd = now + secondsOf(to) * 1000;
+    this.pace = pace(skill, metres) * HZ;
+  }
   /** Whom a skill goes to, if anybody is within its reach. */
   private nearest(f: Frame, self: Pose, actors: readonly Pose[]) {
     let near: Pose | undefined,
@@ -170,7 +185,7 @@ export class LocalMotion {
       this.turn = { seq, face: Math.atan2(x, z), at };
       this.halt = 0;
     } else this.halt ||= seq;
-    const slot = pressed(keys, self.calling);
+    const slot = pressed(keys, self.calling, f.craft);
     if (!seq || !self.hp || f.dead || now - this.received > 150 || !(slot || keys & (key.slash | key.dash))) return;
     const tick = Math.round(this.tick(f, now));
     const begin = (anim: string, ticks: number, face = this.heading(f, self)) => {
@@ -186,18 +201,20 @@ export class LocalMotion {
     };
     const all = [...actors],
       near = this.nearest(f, self, all),
-      skill = slot && skillIn(self.calling, slot);
+      skill = slot && skillIn(self.calling, slot, f.craft),
+      open = skill?.id === 'issen' ? this.opened(f, self, all, at - f.tick) : undefined;
     let rest = slot ? restOf(f, self, slot) : 0;
     if (skill && f.rests) {
       // What will be left of it when the region hears of the press.
       rest = Math.max(0, rest - Math.round(at - f.tick));
-      const why = f.duel ? undefined : refusal(skill, { rest, foe: !!near, circle: !!f.rings });
+      const why = f.duel ? undefined : refusal(skill, { rest, foe: !!near, circle: !!f.rings, craft: f.craft, open: !!open }, self.calling);
       this.refused = { seq, until: now + (refusedFor * 1000) / HZ, why: why && [skill.slot, why] };
     }
     if (tick < outOf(self)) return;
     if (keys & key.dash && !f.dash && self.anim !== 'dash' && now >= this.dashEnd) {
       const { total } = dashOf(self);
       begin('dash', total, turns(data) ? Math.atan2(x, z) : undefined);
+      this.dashStart = now;
       this.dashEnd = now + secondsOf(total) * 1000;
       this.pace = PLAYER.dashSpeed;
       return;
@@ -221,11 +238,22 @@ export class LocalMotion {
     }
     if (alarm) begin('guard', Math.round(PARRY.holds * HZ), toward(self, alarm));
     else if (self.until <= tick) {
-      if (skill?.id === 'inscribe' && !rest && !f.duel) begin('inscribe', skill.move.total, near && toward(self, near));
+      if (skill && isWay(skill.id)) {
+        if (skill.id === 'issen' && !open) return;
+        if (rest) return;
+        const wish = turns(data) ? Math.atan2(x, z) : this.heading(f, self),
+          foes = all.filter((a) => this.minds(f, a));
+        const face = open ? toward(self, open) : headed(self, wish, turns(data), foes);
+        begin(skill.id, skill.move.total, face);
+        this.carried(skill.id, open ? past(self, open) : pass.length, now);
+      } else if (skill?.id === 'myriad') begin('myriad', skill.move.total);
+      else if (skill?.id === 'wheel' || (skill?.id === 'cast' && f.craft?.wheel)) return;
+      else if (skill?.id === 'inscribe' && !rest && !f.duel) begin('inscribe', skill.move.total, near && toward(self, near));
       else if (skill && !rest && near) {
         if (skill.id === 'rush') {
           const { face, speed } = lunge(this.position, near, near.kind === 'gate' ? 1.6 : 0);
           begin('rush', skill.move.total, face);
+          this.dashStart = now;
           this.dashEnd = now + rush.travel * 1000;
           this.pace = speed;
         } else begin('cast', skill.move.total);
@@ -255,7 +283,8 @@ export class LocalMotion {
       return { ...pose, anim: 'rush' };
     }
     if (now < this.dashEnd && leads(pose.anim)) {
-      move(this.position, Math.sin(pose.face), Math.cos(pose.face), this.pace * dt, f.area, f.winter, f.iceOpen);
+      if (now > this.dashStart)
+        move(this.position, Math.sin(pose.face), Math.cos(pose.face), this.pace * dt, f.area, f.winter, f.iceOpen);
     } else if (pose.anim !== 'dash') {
       // Whoever is about to strike in a match walks as slowly here as on the server.
       const slow =

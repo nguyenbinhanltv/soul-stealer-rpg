@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import { Spar } from '../../server/world/spar';
 import { cueFor } from '../../src/audio/cues';
 import { SOUNDS } from '../../src/audio/sounds';
-import { worldCue } from '../../src/audio/worldCues';
+import { silent, worldCue } from '../../src/audio/worldCues';
 import { ISSEN, MYRIAD, PLAYER, SLASH, WHEEL } from '../../src/game/config';
 import type { GameEvent } from '../../src/game/types';
 import { SWINGS } from '../../src/render/vfx/swings';
@@ -11,8 +11,9 @@ import { WorldFists } from '../../src/render/worldFists';
 import type { WorldKit } from '../../src/render/worldKit';
 import { WorldSeals } from '../../src/render/worldSeals';
 import { callings, type Calling } from '../../src/world/callings';
+import { stages } from '../../src/world/crafts/sword';
 import { combos, downs, frameData, moveOf, notice, outOf, second, steadied, warning, type Cut, type Live, type Move } from '../../src/world/moves';
-import { HZ, key, neutral, type Effect } from '../../src/world/protocol';
+import { HZ, key, neutral, slotKeys, type Effect } from '../../src/world/protocol';
 import { offset, pt } from '../../src/world/shore';
 import { dice } from './duels';
 import { field, fighter } from './arena';
@@ -68,6 +69,8 @@ it('has the numbers of the plan for falls, staggers and moves that are broken of
   // From which tick on he can dash out of it, by what is sent of him.
   const out = (anim: string, until: number) => outOf({ anim, until });
   expect([out('fall', 132), out('get_up', 172), out('stagger', 136), out('hurt', 118), out('idle', 0)]).toEqual([156, 156, 136, 0, 0]);
+  // And out of a skill, all of which began on 100. A hand on the wheel holds nobody.
+  expect([out('thrust', 131), out('issen', 131), out('myriad', 343), out('wheel', 541), out('cast', 118), out('slash_1', 124)]).toEqual([118, 126, 343, 0, 0, 0]);
 });
 
 it('keeps every window and every mark inside its move', () => {
@@ -121,7 +124,7 @@ it('agrees with the tower wherever both mean the same move', () => {
     const { sound, rate } = cueFor(event as GameEvent)!;
     return { name: sound, rate };
   };
-  expect(sword.thrust.marks.sound[0]).toMatchObject(cue({ type: 'slash', combo: 2, form: 'thrust' }));
+  expect(sword.thrust.marks.sound[1]).toMatchObject(cue({ type: 'slash', combo: 2, form: 'thrust' }));
   expect(sword.wheel.marks.sound[0]).toMatchObject({ name: cue({ type: 'wheelForm' }).name });
   expect(sword.issen.marks.sound).toMatchObject([cue({ type: 'issen' }), cue({ type: 'issenLand' })]);
   expect(sword.myriad.marks.sound).toMatchObject(['myriad', 'myriadRise', 'myriadGather', 'myriadFall'].map((type) => cue({ type })));
@@ -179,7 +182,6 @@ it('hears both blows of a rush, and a fist where his own hands land', () => {
 
 it('never hands out a move that is only planned', () => {
   expect(planned.map((x) => x.name)).toEqual([
-    ...['sword thrust', 'sword wheel', 'sword myriad', 'sword issen'],
     ...['fist ward', 'fist ward_out', 'fist quake', 'fist chain'],
     ...['seal shift', 'seal grand', 'seal unseal'],
   ]);
@@ -191,7 +193,7 @@ it('never hands out a move that is only planned', () => {
     expect(['slash_3', 'slash_3n', 'slash_3w'].map((anim) => moveOf({ calling, anim })?.clip)).toEqual(['slash_3', 'thrust', 'whirl']);
   expect(moveOf({ calling: 'fist', anim: 'idle' })).toBeUndefined();
   // @ts-expect-error A planned move does not fit where one is used.
-  const wrong: Live = frameData.sword.thrust;
+  const wrong: Live = frameData.fist.quake;
   expect(wrong.planned).toBe(true);
 });
 
@@ -201,15 +203,27 @@ it('is never seen in a planned move, however it is played', () => {
   for (const c of callings) {
     for (const [seed, sweep] of [false, true, undefined].entries()) {
       const roll = dice(seed + 1),
-        h = fighter(c, undefined, sweep !== undefined);
+        h = fighter(c, undefined, sweep !== undefined, true, sweep);
       h.presets[0].sweep = !!sweep;
-      const { p, mobs, tick } = field(h, ['brute', 0, 2], ['husk', 1, 3]);
+      const { z, p, mobs, tick } = field(h, ['brute', 0, 2], ['husk', 1, 3]);
+      // The great sword would take either of them at once.
+      for (const m of mobs) m.max = 9999;
       for (let i = 0; i < 1500; i++) {
         for (const m of mobs) m.hp = m.max;
         p.hp = p.max;
-        tick(Math.floor(roll() * 16) * +(roll() < 0.2), roll() - 0.5, roll() - 0.5);
+        // Every other time he has all there is for the great skills of a swordsman.
+        if (p.craft && i % 700 > 350) Object.assign(p.craft, { heat: 100, intent: i > 900 ? 100 : 0 });
+        tick(Math.floor(roll() * 256) * +(roll() < 0.2), roll() - 0.5, roll() - 0.5);
         seen[c].add(p.anim);
+        if (p.craft?.wheel) seen[c].add('wheel');
       }
+      // Somebody whose stance is broken stands there too seldom to be met by chance.
+      p.auto = false;
+      for (let i = 0; i < 800; i++) tick();
+      Object.assign(p, offset(mobs[0], 0, 2));
+      z.stances.wear(mobs[0], Infinity, false, z.t);
+      tick(slotKeys.f);
+      seen[c].add(p.anim);
     }
     const r = new Spar('m', ['a', 'b'].map((id) => ({ id, name: id, blade: 'slash', calling: c, auto: false, session: true })), 0),
       roll = dice(9);
@@ -230,14 +244,19 @@ it('is never seen in a planned move, however it is played', () => {
 /** What the zone does when a move is used, against what the table says about it. */
 it('is played as it is written: sounds, the push of the view and the first frame a dash can end it', () => {
   const start = (c: Calling, pose: string) => {
-    const f = field(fighter(c), ['brute', 0, 2]);
+    const f = field(fighter(c, undefined, false, true, true), ['brute', 0, 2]);
     Object.assign(f.mobs[0], { hp: 9999, max: 9999 });
+    // All that a skill needs.
+    f.p.craft!.intent = 100;
+    f.z.stances.wear(f.mobs[0], Infinity, false, f.z.t);
+    const { button } = moveOf({ calling: c, anim: pose })!;
     const combo = Number(pose[6]);
     if (pose.startsWith('slash')) Object.assign(f.p, { combo: combo - 1, comboUntil: Infinity });
-    return { ...f, press: () => f.tick(pose === 'dash' ? key.dash : combo ? key.slash : key.cast) };
+    return { ...f, press: () => f.tick(pose === 'dash' ? key.dash : combo ? key.slash : slotKeys[button!]) };
   };
   for (const { calling, pose, name, move } of live) {
-    if (move.clip === 'thrust' || move.clip === 'whirl') continue;
+    // A cut in another shape is the same one, and a wheel is seen in his hand alone: sword.test.ts.
+    if (pose === 'slash_3n' || pose === 'slash_3w' || move.aloft) continue;
     const { z, p, tick, press } = start(calling, pose);
     const heard: string[] = [];
     let pushed: number | undefined;
@@ -245,11 +264,13 @@ it('is played as it is written: sounds, the push of the view and the first frame
     expect([p.anim, p.until - z.t], name).toEqual([pose, move.total]);
     for (let i = 0; i <= move.total; i++) {
       if (i) tick();
-      for (const e of z.events.splice(0)) {
+      const told = z.effectsFor(p, undefined, new Map());
+      z.events.length = 0;
+      for (const e of told) {
         // worldView.ts pushes the view on the event of the third cut.
-        if (e.type === 'swing' && e.amount === 3) pushed = i;
+        if ((e.type === 'swing' && e.amount === 3) || (e.skill === 'thrust' && e.amount === stages.thrust.leaves)) pushed = i;
         // A flying blade is heard again when it lands, whenever that is.
-        if (e.type !== 'hit' && e.type !== 'fade') heard.push(i + ' ' + worldCue(e).sound + ' ' + worldCue(e).rate);
+        if (e.type !== 'hit' && e.type !== 'fade' && !silent(e)) heard.push(i + ' ' + worldCue(e).sound + ' ' + worldCue(e).rate);
       }
     }
     expect(move.marks.shake?.at, name).toBe(pushed);

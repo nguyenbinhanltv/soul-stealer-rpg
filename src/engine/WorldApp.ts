@@ -11,7 +11,7 @@ import { underWater } from '../world/relics';
 import { distance, pt, type Point } from '../world/shore';
 import { Soundscape } from '../audio/Soundscape';
 import type { Cue } from '../audio/cues';
-import { worldCue } from '../audio/worldCues';
+import { silent, worldCue } from '../audio/worldCues';
 import { profile } from '../world/progression';
 import { level } from '../world/build';
 import type { Calling } from '../world/callings';
@@ -309,15 +309,15 @@ export class WorldApp {
         local = !e.remote && d < 0.8;
       if (d > 12 || (e.remote && e.type === 'soul')) continue;
       // A circle is heard when it goes off. What it goes on burning is only seen.
-      if (e.type === 'pulse' && !e.chained) continue;
-      const { sound, rate } = worldCue(e, preview, self.calling);
+      if ((e.type === 'pulse' && !e.chained) || silent(e)) continue;
+      const { sound, rate, gain = 1 } = worldCue(e, preview, self.calling);
       if (seen.has(sound)) continue;
       seen.add(sound);
       this.sound.effect(
         {
           sound,
           x: e.x,
-          gain: local ? 1 : Math.max(0.12, 0.64 - d * 0.05) * (e.remote ? 0.34 * others : 1),
+          gain: gain * (local ? 1 : Math.max(0.12, 0.64 - d * 0.05) * (e.remote ? 0.34 * others : 1)),
           rate,
         },
         self.x,

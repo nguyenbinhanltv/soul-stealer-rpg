@@ -213,6 +213,8 @@ export class Arena implements Runtime {
     z.mobs.clear();
     z.t = this.t;
     g.p = z.join(g.id, g.hero, ringCenter);
+    // Here everybody has only the first skill of his calling, also while he waits.
+    g.p.craft = undefined;
     g.p.session = g.session;
     g.p.latency = g.latency;
     g.p.auto = g.auto;
@@ -222,7 +224,10 @@ export class Arena implements Runtime {
     if (g.hero.version > hero.version || (g.hero.version === hero.version && g.hero.linked === hero.linked)) return;
     g.hero = hero;
     // Whoever is fighting goes on with what they came with.
-    if (!g.room) equip(g.p, hero);
+    if (!g.room) {
+      equip(g.p, hero);
+      g.p.craft = undefined;
+    }
     this.stirred = true;
   }
   private remove(id: string) {

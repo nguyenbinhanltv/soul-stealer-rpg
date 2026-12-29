@@ -98,8 +98,9 @@ export function unpack(row: Compact): Pose {
   };
 }
 export type Effect = Point & {
-  /** `broken`, since version 3: a skill that came to nothing, because he was struck or did something else before it could. */
-  type: 'hit' | 'heal' | 'cast' | 'parry' | 'dash' | 'soul' | 'swing' | 'fall' | 'death' | 'bolt' | 'rush' | 'palm' | 'ascend' | 'pulse' | 'fade' | 'shield' | 'broken';
+  /** Since version 3, `broken`: a skill that came to nothing, because he was struck or did something else before it could. And `act`:
+   * how far one has come, by `amount`. What the stages are stands in the rules of its calling. */
+  type: 'hit' | 'heal' | 'cast' | 'parry' | 'dash' | 'soul' | 'swing' | 'fall' | 'death' | 'bolt' | 'rush' | 'palm' | 'ascend' | 'pulse' | 'fade' | 'shield' | 'broken' | 'act';
   to?: Point;
   amount?: number;
   family?: Family;
@@ -215,6 +216,8 @@ export type Frame = {
   rests?: Partial<Record<Slot, number>>;
   /** Since version 3: why the last press of a slot did nothing. */
   refused?: [slot: Slot, why: import('./skills').Reason];
+  /** Since version 3, and only for whoever has all the skills of his calling. */
+  craft?: import('./crafts/craft').Seen;
   /** Since version 3: the circles of this fighter that are on the ground. */
   rings?: number[];
   noTarget?: true;
