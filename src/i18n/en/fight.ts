@@ -40,6 +40,9 @@ export default area({
   bell: 'Bell',
   change: 'Change formation',
   formation: 'Change formation, now {name}',
+  stance: 'Change stance, now {name}',
+  stanceEdge: 'Edge',
+  stanceGuard: 'Guard',
 
   // What he can do right now
   slash: names.slash,
@@ -97,6 +100,7 @@ export default area({
   // What comes from beyond the edge, and whom he races
   strikes: 'Incoming strikes',
   now: 'NOW',
+  within: '{left}s',
   ghost: 'Ghost · {points} pts',
   ghostDone: 'Ghost finished · {points} pts',
 

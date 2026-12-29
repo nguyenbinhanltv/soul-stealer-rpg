@@ -44,6 +44,10 @@ export interface HudBanner {
   kind: 'wave' | 'ordeal' | 'duel' | 'boss' | 'entrance' | 'zone' | 'rank' | 'blade' | 'merge' | 'phase' | 'wheel' | 'still' | 'edge' | 'elite' | 'offer' | 'blessing' | 'bond' | 'oath' | 'temper' | 'omen' | 'formation' | 'point' | 'counter' | 'relic' | 'issen' | 'iaido' | 'turned' | 'ride' | 'crane' | 'toll' | 'grove' | 'ferry' | 'army' | 'ice' | 'wind' | 'last' | 'guard' | 'myriad' | 'beyond';
   title: Told;
   sub: Told;
+  /** What it warns of is there now, or will not last. All else can wait for its turn. */
+  when?: 'now' | 'soon';
+  /** He never had the time to read it, so it may be told again. */
+  missed?(): void;
 }
 
 export interface PerfSample {

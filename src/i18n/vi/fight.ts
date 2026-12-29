@@ -38,6 +38,9 @@ export default areaLike<typeof english>()({
   bell: 'Chuông',
   change: 'Đổi kiếm trận',
   formation: 'Đổi kiếm trận, đang dùng {name}',
+  stance: 'Đổi thế, đang ở {name}',
+  stanceEdge: 'Thế công',
+  stanceGuard: 'Thế thủ',
 
   slash: names.slash,
   dash: names.dash,
@@ -90,6 +93,7 @@ export default areaLike<typeof english>()({
 
   strikes: 'Đòn sắp tới',
   now: 'NGAY',
+  within: '{left} s',
   ghost: 'Bóng cũ · {points} điểm',
   ghostDone: 'Bóng cũ đã xong · {points} điểm',
 

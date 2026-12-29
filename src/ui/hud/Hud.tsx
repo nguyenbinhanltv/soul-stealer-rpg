@@ -35,6 +35,7 @@ function Radar(){
 
 /** The layout that the tower has had to itself. */
 function Corners({ game, active, touch, notes, dispatch }: HudProps & { notes: readonly HudBanner[]; dispatch: Dispatch<Action> }) {
+  const t = useT('tower');
   const rival = useHud(s=>s.rivalDelta);
   const stance = useHud(s=>s.practice?.arts ? s.stance : undefined);
   const duel = useHud((s) => s.duel);
@@ -62,7 +63,7 @@ function Corners({ game, active, touch, notes, dispatch }: HudProps & { notes: r
       </div>
       {active && rival && <div style={{position:'absolute',top:'32%',right:'4%',background:'#13262bdf',color:'#aee9ef',padding:'4px 8px'}}>{rival}</div>}
       {active && stance && <button type="button" className="button" style={{position:'absolute',right:'3%',top:'34%',pointerEvents:'auto',fontSize:'1rem',minWidth:'auto'}}
-        onClick={()=>game.changeStance()}>{stance} ⇄</button>}
+        aria-label={t('fight.stance', { name: t(`fight.stance${stance}`) })} onClick={()=>game.changeStance()}>{t(`fight.stance${stance}`)} ⇄</button>}
     </>
   );
 }
@@ -80,7 +81,7 @@ export function Hud({ game, active, touch }: HudProps) {
       <Offer game={game} />
       {/* In the new layout the headlines are scenes only. All else has its place in the strip. */}
       <Headline banner={flags.hub && headline && !SCENES.has(headline.kind) ? null : headline} dispatch={dispatch} />
-      {flags.hub ? <Fight game={game} touch={touch} /> : <Corners game={game} active={active} touch={touch} notes={notes} dispatch={dispatch} />}
+      {flags.hub ? <Fight game={game} active={active} touch={touch} /> : <Corners game={game} active={active} touch={touch} notes={notes} dispatch={dispatch} />}
       {active && <Radar/>}
       <Announcer banner={spoken} />
     </div>

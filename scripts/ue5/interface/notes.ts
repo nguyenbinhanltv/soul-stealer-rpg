@@ -35,10 +35,10 @@ export function signal(type: string, value = 0, tier = 0) {
     case 'wave': return show(notices.floor(value, hud.get().biome));
     case 'toll': return show(hints.give('toll'));
     case 'claw':
-      if (++claws === 5) show(hints.give('turned'));
+      if (++claws >= 5) show(hints.give('turned'));
       return;
     case 'volley':
-      if (++volleys === 4) show(hints.give('point'));
+      if (++volleys >= 4) show(hints.give('point'));
       return;
     case 'edge': return show(hints.give('edge'));
     case 'wheel': return show(hints.give('wheel'));

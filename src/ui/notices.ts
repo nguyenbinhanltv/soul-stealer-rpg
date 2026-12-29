@@ -20,11 +20,14 @@ const line =
   (t) =>
     t(key);
 
-/** What needs saying only once in a run: how it looks, and the name it goes under. The line below that has the same key. */
+/**
+ * What needs saying only once in a run: how it looks, the name it goes under, and how soon he has to know. The line below that
+ * has the same key. Whatever sets it off comes more than once, so what he had no time to read is told the next time.
+ */
 const HINTS = {
   temper: ['temper', TEMPER.name],
-  issen: ['issen', ISSEN.name],
-  last: ['last', LAST.name],
+  issen: ['issen', ISSEN.name, 'now'],
+  last: ['last', LAST.name, 'now'],
   turned: ['turned', PARRY.name],
   fire: ['turned', DIPPER.name],
   forms: ['iaido', TAM_THUC.name],
@@ -44,46 +47,46 @@ const HINTS = {
   pierceAwake: ['relic', RELICS.pierce.name],
   crushAwake: ['relic', RELICS.crush.name],
   dredge: ['counter', BLADES.crush.name],
-  beyond: ['beyond', line('notices.beyondName')],
-  toll: ['toll', TOLL.name],
+  beyond: ['beyond', line('notices.beyondName'), 'soon'],
+  toll: ['toll', TOLL.name, 'soon'],
   tolled: ['toll', TOLL.name],
   grove: ['grove', GROVE.name],
-  groveBreaks: ['grove', GROVE.breaks.name],
+  groveBreaks: ['grove', GROVE.breaks.name, 'soon'],
   groveSpring: ['grove', GROVE.spring.name],
-  ferry: ['ferry', FERRY.name],
-  ferryPole: ['ferry', FERRY.pole.name],
+  ferry: ['ferry', FERRY.name, 'soon'],
+  ferryPole: ['ferry', FERRY.pole.name, 'now'],
   ferryFreed: ['ferry', FERRY.freed.name],
-  ice: ['ice', ICE.name],
-  iceSeals: ['ice', ICE.frost.name],
-  iceHolds: ['ice', ICE.chill.name],
-  wind: ['wind', WIND.name],
-  whirl: ['wind', WIND.whirl.name],
-  army: ['army', ARMY.name],
-  armyGong: ['army', ARMY.gong.name],
-  armySpear: ['army', ARMY.spear.name],
+  ice: ['ice', ICE.name, 'soon'],
+  iceSeals: ['ice', ICE.frost.name, 'soon'],
+  iceHolds: ['ice', ICE.chill.name, 'now'],
+  wind: ['wind', WIND.name, 'soon'],
+  whirl: ['wind', WIND.whirl.name, 'soon'],
+  army: ['army', ARMY.name, 'soon'],
+  armyGong: ['army', ARMY.gong.name, 'now'],
+  armySpear: ['army', ARMY.spear.name, 'now'],
   armyBows: ['army', ARMY.honours.name],
-  aegis: ['elite', AEGIS.name],
-  volatile: ['elite', VOLATILE.name],
-  shade: ['elite', SHADE.name],
-  kasa: ['elite', RUSH.name],
-  toad: ['elite', TOAD.name],
-  spider: ['elite', SPIDER.name],
-  web: ['elite', SPIDER.web.name],
-  gate: ['elite', GATE.name],
-  mada: ['elite', MADA.name],
+  aegis: ['elite', AEGIS.name, 'soon'],
+  volatile: ['elite', VOLATILE.name, 'soon'],
+  shade: ['elite', SHADE.name, 'soon'],
+  kasa: ['elite', RUSH.name, 'soon'],
+  toad: ['elite', TOAD.name, 'soon'],
+  spider: ['elite', SPIDER.name, 'soon'],
+  web: ['elite', SPIDER.web.name, 'soon'],
+  gate: ['elite', GATE.name, 'soon'],
+  mada: ['elite', MADA.name, 'now'],
   guard: ['guard', GUARD.name],
-  wardenServes: ['guard', GUARD.warden.name],
-  rivalServes: ['guard', GUARD.rival.name],
-  dragonServes: ['guard', GUARD.dragon.name],
-  giantServes: ['guard', GUARD.giant.name],
-  foxServes: ['guard', GUARD.fox.name],
+  wardenServes: ['guard', GUARD.warden.name, 'soon'],
+  rivalServes: ['guard', GUARD.rival.name, 'soon'],
+  dragonServes: ['guard', GUARD.dragon.name, 'soon'],
+  giantServes: ['guard', GUARD.giant.name, 'soon'],
+  foxServes: ['guard', GUARD.fox.name, 'soon'],
   maze: ['phase', FOX.art.name],
-  shadow: ['counter', line('notices.shadowName')],
-  found: ['counter', line('notices.foundName')],
+  shadow: ['counter', line('notices.shadowName'), 'now'],
+  found: ['counter', line('notices.foundName'), 'now'],
   offer: ['offer', line('notices.offers')],
-  oath: ['oath', OATH.name],
-  bolt: ['counter', LEVIN.name],
-} satisfies Record<string, readonly [HudBanner['kind'], Told]>;
+  oath: ['oath', OATH.name, 'now'],
+  bolt: ['counter', LEVIN.name, 'soon'],
+} satisfies Record<string, readonly [HudBanner['kind'], Told, HudBanner['when']?]>;
 type Hint = keyof typeof HINTS;
 
 /** Hearing the bell teaches the same as being told to strike it. */
@@ -106,8 +109,8 @@ export class Hints {
   give(id: Hint): Notice | null {
     if (this.known.has(TOPIC[id] ?? id)) return null;
     this.skip(id);
-    const [kind, title] = HINTS[id];
-    return { kind, title, sub: line(`notices.${id}`) };
+    const [kind, title, when]: readonly [HudBanner['kind'], Told, HudBanner['when']?] = HINTS[id];
+    return { kind, title, sub: line(`notices.${id}`), when, missed: () => this.known.delete(TOPIC[id] ?? id) };
   }
 }
 

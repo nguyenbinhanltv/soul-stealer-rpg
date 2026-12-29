@@ -9,9 +9,16 @@ import { Lord } from './Lord';
 import { Self } from './Self';
 import { Strip, useNews } from './Strip';
 
-export function Fight({ game, touch }: { game: GameCommands & { readonly input: TouchInput }; touch: boolean }) {
+interface FightProps {
+  game: GameCommands & { readonly input: TouchInput };
+  /** False while a menu covers it. */
+  active: boolean;
+  touch: boolean;
+}
+
+export function Fight({ game, active, touch }: FightProps) {
   const t = useT('tower');
-  const news = useNews();
+  const news = useNews(active);
   return (
     <div className="hud__fight">
       <Lord>{news && <Strip key={news.id} banner={news} />}</Lord>

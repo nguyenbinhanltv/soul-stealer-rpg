@@ -122,12 +122,12 @@ function News() {
       {practice && <p>{t(practice.school ? 'notices.schoolName' : 'title.sandbox')}</p>}
       {omen && (
         <p data-omen={omen} data-lit={lit} title={t(`fight.${omen}Brief`)}>
-          <b lang="vi">{OMENS[omen].name}</b> {lit ? t('fight.lit') : gloss && <span>· {gloss}</span>}
+          <b lang="vi">{OMENS[omen].name}</b> {lit ? '· ' + t('fight.lit') : gloss && <span>· {gloss}</span>}
         </p>
       )}
       {laden > 0 && (
         <p data-omen="levin">
-          <b lang="vi">{LEVIN.name}</b> {t('fight.laden', { n: laden })}
+          <b lang="vi">{LEVIN.name}</b> · {t('fight.laden', { n: laden })}
         </p>
       )}
       {goal && <p>{goal}</p>}
@@ -154,8 +154,8 @@ export function Floor({ game }: { game: GameCommands }) {
         {duel ? <Match kind={duel} /> : <News />}
         {rival && <p>{rival}</p>}
         {stance && (
-          <button type="button" onClick={() => game.changeStance()}>
-            {stance} ⇄
+          <button type="button" aria-label={t('fight.stance', { name: t(`fight.stance${stance}`) })} onClick={() => game.changeStance()}>
+            {t(`fight.stance${stance}`)} ⇄
           </button>
         )}
       </div>
