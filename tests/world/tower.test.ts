@@ -47,10 +47,10 @@ async function pair(t: Town, sub = 'river') {
 /** What the board would have signed for a run of this account. */
 const signed = (account: string, more: Partial<Receipt> = {}) => {
   const { at = Date.now(), run: ticket = randomUUID() } = more;
-  return signer.write({ run: ticket, tape: tapeOf(ticket), player: playerMark('one'), account, ...run(12), kills: 90, season: seasonOf(at), at, ...more });
+  return signer.write({ run: ticket, mark: markFor(ticket), player: playerMark('one'), account, ...run(12), kills: 90, season: seasonOf(at), at, ...more });
 };
 /** Stands for what was played under this ticket. */
-const tapeOf = (ticket: string) => createHash('sha256').update(ticket).digest('hex');
+const markFor = (ticket: string) => createHash('sha256').update(ticket).digest('hex');
 const heroOf = async (store: WorldStore, b: Browser) => (await store.lookup(b.token))!.hero;
 const journal = (pg: pg.Client) => rows(pg, "SELECT source,message,ash,xp FROM world_receipt WHERE source LIKE 'tower/%' ORDER BY revision");
 
@@ -331,7 +331,7 @@ describe.skipIf(!url)('a receipt', () => {
       const good = signed(account),
         [name, body, signature] = good.split('.');
       const better = Buffer.from(JSON.stringify({ ...JSON.parse(Buffer.from(body, 'base64url').toString()), wave: 60 })).toString('base64url');
-      const strange = new Signer(receiptKeys().secret).write({ run: randomUUID(), tape: tapeOf('x'), player: playerMark('one'), account, ...run(12), kills: 1, season: seasonOf(Date.now()), at: Date.now() });
+      const strange = new Signer(receiptKeys().secret).write({ run: randomUUID(), mark: markFor('x'), player: playerMark('one'), account, ...run(12), kills: 1, season: seasonOf(Date.now()), at: Date.now() });
       const wrong = [undefined, '', 7, `${name}.${better}.${signature}`, `${name}.${body}.`, `${name}.${strange.split('.').slice(1).join('.')}`];
       for (const receipt of wrong) expect(await b.tower({ action: 'receipt', receipt })).toEqual({ status: 409, error: 'Phiếu này không đúng.' });
       // With a key that is not known here it may only be too early, so the page is to come again.
@@ -351,7 +351,7 @@ describe.skipIf(!url)('a receipt', () => {
       expect(await journal(pg)).toHaveLength(1);
     }), 60_000);
 
-  it('counts for the first who brings its tape, under whatever ticket, player or account', () =>
+  it('counts for the first who brings its run, under whatever ticket, player or account', () =>
     tower(async (t, pg, store) => {
       const [b, other, bare] = [t.browser(), t.browser(), t.browser()];
       await b.signIn('river', fighter);
@@ -359,16 +359,16 @@ describe.skipIf(!url)('a receipt', () => {
       await bare.signIn('hill');
       const [mine, theirs, last] = [(await b.tower()).account, (await other.tower()).account, (await bare.tower()).account];
       const daily = () => 'da1e0011' + randomUUID().slice(8);
-      const [ticket, tape] = [daily(), tapeOf('one day')];
-      const first = signed(mine, { run: ticket, tape });
+      const [ticket, mark] = [daily(), markFor('one day')];
+      const first = signed(mine, { run: ticket, mark });
       expect(await b.tower({ action: 'receipt', receipt: first })).toMatchObject({ status: 200, today: { paid: 33 } });
       const refused = { status: 409, error: 'Lượt này đã được nhận.' };
       // The same player under another ticket, another player, and another account with and without a fighter.
-      expect(await b.tower({ action: 'receipt', receipt: signed(mine, { run: daily(), tape }) })).toEqual(refused);
-      expect(await b.tower({ action: 'receipt', receipt: signed(mine, { run: daily(), tape, player: playerMark('two') }) })).toEqual(refused);
+      expect(await b.tower({ action: 'receipt', receipt: signed(mine, { run: daily(), mark }) })).toEqual(refused);
+      expect(await b.tower({ action: 'receipt', receipt: signed(mine, { run: daily(), mark, player: playerMark('two') }) })).toEqual(refused);
       for (const more of [{ run: ticket }, { run: daily() }, { run: randomUUID() }]) {
-        expect(await other.tower({ action: 'receipt', receipt: signed(theirs, { ...more, tape, player: playerMark('two') }) })).toEqual(refused);
-        expect(await bare.tower({ action: 'receipt', receipt: signed(last, { ...more, tape }) })).toEqual(refused);
+        expect(await other.tower({ action: 'receipt', receipt: signed(theirs, { ...more, mark, player: playerMark('two') }) })).toEqual(refused);
+        expect(await bare.tower({ action: 'receipt', receipt: signed(last, { ...more, mark }) })).toEqual(refused);
       }
       // They have neither the ash nor the record, and the player of the board stays with the first.
       expect((await heroOf(store(), other)).ash).toBe(0);
@@ -379,13 +379,13 @@ describe.skipIf(!url)('a receipt', () => {
       expect(await journal(pg)).toHaveLength(1);
     }), 60_000);
 
-  it('goes to one of two accounts that bring the same tape at the same moment', () =>
+  it('goes to one of two accounts that bring the same run at the same moment', () =>
     tower(async (t, pg) => {
       const people = [];
       for (const [i, sub] of ['river', 'brook', 'hill', 'lake'].entries()) {
         const b = t.browser();
         await b.signIn(sub, { ...fighter, name: 'Lam ' + sub });
-        people.push({ b, receipt: signed((await b.tower()).account, { tape: tapeOf('same'), player: playerMark('p' + i) }) });
+        people.push({ b, receipt: signed((await b.tower()).account, { mark: markFor('same'), player: playerMark('p' + i) }) });
       }
       const heard = await Promise.all(people.map(({ b, receipt }) => b.tower({ action: 'receipt', receipt })));
       expect(heard.map((it) => it.status).sort()).toEqual([200, 409, 409, 409]);
@@ -393,7 +393,7 @@ describe.skipIf(!url)('a receipt', () => {
       expect(await rows(pg, 'SELECT 1 FROM world_tower')).toHaveLength(1);
     }), 60_000);
 
-  it('is remembered by its tape for as long as somebody could bring it', () =>
+  it('is remembered by its run for as long as somebody could bring it', () =>
     tower(async (t, pg, store) => {
       const b = t.browser();
       await b.signIn('river');
@@ -518,7 +518,7 @@ describe.skipIf(!url)('an account with a Tower', () => {
       expect(both).toMatchObject({ account, choices: { language: { value: 'en' } }, held: expect.stringContaining('ba ngày'), imports: [{ later: false }] });
       expect(await rows(pg, 'SELECT player FROM world_tower_link')).toEqual([{ player: playerMark('one') }]);
       expect(await rows(pg, 'SELECT subject FROM world_account')).toEqual([{ subject: 'brook' }]);
-      // Both tapes have been brought, also the one of the account that is no more.
+      // Both runs have been brought, also the one of the account that is no more.
       expect(await rows(pg, 'SELECT DISTINCT account=(SELECT id FROM world_account) AS his,count(*)::int AS n FROM world_tower_run GROUP BY 1')).toEqual([{ his: true, n: 2 }]);
       // Nothing is written while somebody else can still have the account back.
       const [{ id }] = both.imports;

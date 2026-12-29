@@ -2,26 +2,25 @@
  * are, and nothing between them but the page. */
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { deflateRawSync } from 'node:zlib';
 import { afterEach, expect, it, vi } from 'vitest';
 import { bundleRules } from '../../scripts/rules.ts';
 import { createApi } from '../../server/api.ts';
 import { Judge } from '../../server/judge.ts';
+import { PLAYER_HEADER, seedOf, type Fate, type RunResult } from '../../server/protocol.ts';
 import { Reader, Signer } from '../../server/receipt.ts';
 import { Shelf } from '../../server/shelf.ts';
 import { Store } from '../../server/store.ts';
 import { checkWallets } from '../../server/world/books';
 import { FORMATIONS } from '../../src/game/config';
-import { outcomeOf } from '../../src/game/replay';
-import { createSim } from '../../src/game/sim';
-import { recorded } from '../../src/game/tape';
 import { Ladder } from '../../src/net/ladder';
 import { TowerLink, type TowerState } from '../../src/net/tower';
 import { adopt, gather } from '../../src/storage/tower';
 import { blankProfile, join, readProfile } from '../../src/tower/profile';
 import { ashFor } from '../../src/tower/rewards';
 import { HudStore } from '../../src/ui/store';
-import { Bot, IDLE, SENSIBLE } from '../bot';
 import { receiptKeys } from '../receiptKeys';
+import { otherwise, playUntil } from '../tapes';
 import { holds } from '../towers';
 import type { Browser } from './browsers';
 import { fighter, lodge, rows } from './household';
@@ -49,21 +48,12 @@ async function openBoard() {
     server.close();
     store.close();
   });
-  return { clock, base: `http://127.0.0.1:${(server.address() as AddressInfo).port}` };
+  return { clock, rules: shelf.own, base: `http://127.0.0.1:${(server.address() as AddressInfo).port}` };
 }
-/** Fights until the third wave and then puts up with everything. */
 function play(ladder: Ladder, clock: { now: number }) {
-  const seed = ladder.begin();
-  const sim = recorded(createSim());
-  sim.startRun({ seed, biome: 'winter' });
-  const bot = new Bot(seed, SENSIBLE);
-  while (sim.state.phase === 'playing') {
-    sim.step(sim.state.wave.number < 3 ? bot.decide(sim.state) : IDLE);
-    sim.drainEvents();
-  }
-  const { details: _, ...result } = outcomeOf(sim.state);
+  const { result, tape } = playUntil(3, ladder.begin());
   clock.now += result.time * 1000;
-  ladder.finish(result, sim.takeTape());
+  ladder.finish(result, tape);
   return result;
 }
 
@@ -145,4 +135,51 @@ it.skipIf(!process.env.WORLD_TEST_DB)('carries what was reached from one browser
     await desk.link.sync();
     expect(gather()).toMatchObject({ builds: [], days: [], duels: {} });
     expect((await store().lookup(b.token))!.hero.ash).toBe(ash + ashFor(result));
+  }, { features: 'all,account,tower', receipts: new Reader(known) }), 180_000);
+
+it.skipIf(!process.env.WORLD_TEST_DB)('pays once for a run of the trial of the day, however its tape is written and whoever brings it', () =>
+  lodge(async (t, pg, store) => {
+    const [one, two] = [t.browser(), t.browser()];
+    await one.signIn('river', fighter);
+    await two.signIn('brook', { ...fighter, name: 'Lam' });
+    const boards = [await openBoard(), await openBoard()];
+    const ask = async ({ base }: (typeof boards)[number], path: string, player: number, body?: object) => {
+      const headers = { 'Content-Type': 'application/json', [PLAYER_HEADER]: `00000000-0000-4000-8000-${String(player).padStart(12, '0')}` };
+      return (await own(`${base}/api/${path}`, { headers, ...(body && { method: 'POST', body: JSON.stringify(body) }) })).json();
+    };
+    const ticket = async (board: (typeof boards)[number], player: number): Promise<string> => (await ask(board, 'runs', player, { rules: board.rules, daily: true })).run;
+    /** Hands a run in to the board, and what that signs to the world. */
+    const bring = async (board: (typeof boards)[number], who: Browser, player: number, run: string, { result, tape }: { result: RunResult; tape: Uint8Array }) => {
+      let fate: Fate = await ask(board, 'scores', player, { run, name: 'Player ' + player, ...result, tape: deflateRawSync(tape).toString('base64'), prove: true });
+      while (fate.state === 'checking') {
+        await new Promise((done) => setTimeout(done, 20));
+        fate = await ask(board, 'runs/' + run, player);
+      }
+      expect(fate).toMatchObject({ state: 'placed' });
+      const { receipt } = await ask(board, `receipts/${run}?account=${(await who.tower()).account}`, player);
+      return receipt ? (await who.tower({ action: 'receipt', receipt })).status : 'not signed';
+    };
+    const ashOf = async (who: Browser) => (await store().lookup(who.token))!.hero.ash;
+    const had = [await ashOf(one), await ashOf(two)];
+
+    const [board, fresh] = boards;
+    const run = await ticket(board, 1),
+      seed = seedOf(run);
+    const his = playUntil(3, seed),
+      hers = playUntil(2, seed);
+    const tickets = [];
+    for (let player = 2; player <= 7; player++) tickets.push(await ticket(board, player));
+    const [again, also] = [await ticket(fresh, 8), await ticket(fresh, 9)];
+    for (const { clock } of boards) clock.now += 1800_000;
+    expect(await bring(board, one, 1, run, his)).toBe(200);
+    const ways = Object.values(otherwise(his.tape));
+    for (const [i, tape] of [his.tape, ...ways].entries()) expect(await bring(board, two, i + 2, tickets[i], { ...his, tape })).toBe('not signed');
+    // A board that has lost its memory signs it once more, and then the world knows it.
+    expect(await bring(fresh, two, 8, again, { ...his, tape: ways[0] })).toBe(409);
+    expect([await ashOf(one), await ashOf(two)]).toEqual([had[0] + ashFor(his.result), had[1]]);
+    // What she has played herself is hers.
+    expect(await bring(board, two, 7, tickets[5], hers)).toBe(200);
+    expect(await bring(fresh, one, 9, also, hers)).toBe(409);
+    expect([await ashOf(one), await ashOf(two)]).toEqual([had[0] + ashFor(his.result), had[1] + ashFor(hers.result)]);
+    expect(await rows(pg, "SELECT 1 FROM world_receipt WHERE source LIKE 'tower/%'")).toHaveLength(2);
   }, { features: 'all,account,tower', receipts: new Reader(known) }), 180_000);

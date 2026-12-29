@@ -26,8 +26,8 @@ try {
   const played = inflateRawSync(tape, { maxOutputLength: mostBytes });
   // Taken of what was played and not of what was sent: the same tape can be deflated in many ways. The rules are left
   // out, because whoever asks for a ticket says which ones he has, and could use the same tape once with each.
-  const mark = createHash('sha256').update(`${seed}\n`).update(played).digest('hex');
-  answer = { outcome: replay(played, seed, mostTicks), mark };
+  const print = createHash('sha256').update(`${seed}\n`).update(played).digest('hex');
+  answer = { outcome: replay(played, seed, mostTicks), print };
 } catch (error) {
   // The tape is to blame, not the server.
   answer = { doubt: error instanceof Error ? error.message : String(error) };

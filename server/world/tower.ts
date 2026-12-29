@@ -16,7 +16,7 @@ import { leftToday, rewardSchema } from './rewards';
  * for. `before` and `after` are the whole profile before and after an import, so that it can be taken back exactly. The
  * page makes up the `id` of one, so it is known within the account only.
  *
- * `world_tower_run` says whose a tape is, for as long as there can be a receipt for it. */
+ * `world_tower_run` says whose a run is, by its mark, for as long as there can be a receipt for it. */
 export const towerSchema = `
 CREATE TABLE IF NOT EXISTS world_tower(
   account uuid PRIMARY KEY REFERENCES world_account(id) ON DELETE CASCADE, version int NOT NULL CHECK(version>0),
@@ -28,7 +28,7 @@ CREATE TABLE IF NOT EXISTS world_tower_link(
   linked timestamptz NOT NULL DEFAULT now()
 );
 CREATE TABLE IF NOT EXISTS world_tower_run(
-  tape text PRIMARY KEY, run uuid NOT NULL, account uuid NOT NULL REFERENCES world_account(id) ON DELETE CASCADE,
+  mark text PRIMARY KEY, run uuid NOT NULL, account uuid NOT NULL REFERENCES world_account(id) ON DELETE CASCADE,
   at timestamptz NOT NULL
 );
 CREATE TABLE IF NOT EXISTS world_tower_import(
@@ -194,9 +194,9 @@ export async function saveChoices(db: Client, me: Holder, sent: unknown, clock: 
     );
 }
 
-/** Whether the world believes what a receipt says of this account: it has to be for it, not too old, and for a tape that
+/** Whether the world believes what a receipt says of this account: it has to be for it, not too old, and for a run that
  * nobody else has brought. The signature and the season are proven already. Whoever holds the key of a player gets a
- * receipt from the board for any account, so the first one that comes with a tape has it, and a second gets nothing for
+ * receipt from the board for any account, so the first one that comes with a run has it, and a second gets nothing for
  * it, neither ash nor a record. Then the player of the board belongs to this account and to no other. */
 export async function checkReceipt(db: Client, me: Holder, run: Receipt | null): Promise<Receipt> {
   requireRule(run, 'Phiếu này không đúng.');
@@ -209,11 +209,11 @@ export async function checkReceipt(db: Client, me: Holder, run: Receipt | null):
   // The two servers have a clock each.
   requireRule(run.at - clock.now < 5 * 60_000, 'Phiếu này không đúng.');
   await db.query(
-    'INSERT INTO world_tower_run(tape,run,account,at) VALUES ($1,$2,$3,to_timestamp($4/1000.0)) ON CONFLICT(tape) DO NOTHING',
-    [run.tape, run.run, me.id, run.at],
+    'INSERT INTO world_tower_run(mark,run,account,at) VALUES ($1,$2,$3,to_timestamp($4/1000.0)) ON CONFLICT(mark) DO NOTHING',
+    [run.mark, run.run, me.id, run.at],
   );
-  const { rowCount: own } = await db.query('SELECT 1 FROM world_tower_run WHERE tape=$1 AND run=$2 AND account=$3', [
-    run.tape,
+  const { rowCount: own } = await db.query('SELECT 1 FROM world_tower_run WHERE mark=$1 AND run=$2 AND account=$3', [
+    run.mark,
     run.run,
     me.id,
   ]);

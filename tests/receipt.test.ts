@@ -7,13 +7,16 @@ import { join } from 'node:path';
 import { deflateRawSync } from 'node:zlib';
 import { generateKeyPairSync } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { bundleRules } from '../scripts/rules.ts';
 import { createApi } from '../server/api.ts';
 import { Judge } from '../server/judge.ts';
 import { PLAYER_HEADER, RECEIPT_LASTS, seasonOf, seedOf, type Fate, type RunResult } from '../server/protocol.ts';
 import { playerMark, Reader, Signer, type Receipt } from '../server/receipt.ts';
 import { Shelf } from '../server/shelf.ts';
 import { disguise, Store } from '../server/store.ts';
+import { replay } from '../src/game/replay';
 import { receiptKeys } from './receiptKeys';
+import { otherwise, playUntil } from './tapes';
 
 const MONDAY = Date.UTC(2026, 11, 28, 12);
 const HOUR = 3600_000;
@@ -30,11 +33,11 @@ afterEach(() => {
   while (closing.length > 0) closing.pop()?.();
 });
 
-async function board(secret: string | null) {
+async function board(secret: string | null, rules = RULES) {
   const place = mkdtempSync(join(tmpdir(), 'receipt-'));
   const store = new Store(':memory:');
   const shelf = new Shelf(place);
-  shelf.own = shelf.put(RULES);
+  shelf.own = shelf.put(rules);
   const judge = new Judge(store, shelf);
   const clock = { now: MONDAY };
   const server = createServer(createApi({ store, judge, signer: secret ? new Signer(secret) : null }, () => clock.now));
@@ -63,7 +66,8 @@ async function board(secret: string | null) {
     return handIn(run, player, result, more, tape);
   };
   const handIn = async (run: string, player: number, result: RunResult, more: object = { prove: true }, tape: object = result, level = 9) => {
-    let heard = await call('scores', player, { run, name: 'Player ' + player, ...result, tape: deflateRawSync(JSON.stringify(tape), { level }).toString('base64'), ...more });
+    const played = tape instanceof Uint8Array ? tape : JSON.stringify(tape);
+    let heard = await call('scores', player, { run, name: 'Player ' + player, ...result, tape: deflateRawSync(played, { level }).toString('base64'), ...more });
     const asked = (heard.answer as Fate).state === 'checking';
     while ((heard.answer as Fate).state === 'checking') {
       await new Promise((done) => setTimeout(done, 10));
@@ -82,7 +86,7 @@ describe('a receipt', () => {
     const { run } = await play(1, reached(12));
     const { status, answer } = await receipt(run, 1);
     expect(status).toBe(200);
-    expect(new Reader(known).open(answer.receipt)).toEqual({ run, tape: expect.stringMatching(/^[0-9a-f]{64}$/), player: playerMark(disguise(keyOf(1))), account: ACCOUNT, ...reached(12), season: 1, at: clock.now });
+    expect(new Reader(known).open(answer.receipt)).toEqual({ run, mark: expect.stringMatching(/^[0-9a-f]{64}$/), player: playerMark(disguise(keyOf(1))), account: ACCOUNT, ...reached(12), season: 1, at: clock.now });
     // Neither the key of the player nor what the board calls him is in it.
     const said = Buffer.from(answer.receipt.split('.')[1], 'base64url').toString();
     expect(said).not.toContain(keyOf(1));
@@ -158,7 +162,7 @@ describe('a receipt', () => {
   });
 });
 
-describe('a tape of the trial of the day', () => {
+describe('a run of the trial of the day', () => {
   /** Another run of the same trial. */
   const better = reached(14);
   const signed = async (at: Awaited<ReturnType<typeof board>>, runs: [run: string, player: number][]) => {
@@ -167,20 +171,24 @@ describe('a tape of the trial of the day', () => {
     return heard;
   };
 
-  it('proves one run, under however many tickets, however it is packed and whoever brings it', async () => {
+  it('proves something once, under however many tickets, however it is packed and whoever brings it', async () => {
     const at = await board(receiptKeys().secret);
     const { ticket, handIn, clock, shelf } = at;
     const other = shelf.put(RULES + '\n// the next version');
+    // These make something else of the same tape.
+    const odd = shelf.put(RULES.replace('details:', 'kills: 361, details:'));
     const runs: [string, number][] = [[await ticket(), 1], [await ticket(), 1], [await ticket(), 2], [await ticket(true, other), 3]];
+    const last = await ticket(true, odd);
     expect(new Set(runs.map(([run]) => seedOf(run))).size).toBe(1);
     clock.now += HOUR;
     for (const [i, [run, player]] of runs.entries()) expect((await handIn(run, player, reached(12), { prove: true }, reached(12), i % 2 ? 0 : 9)).status).toBe(200);
-    expect(await signed(at, runs)).toEqual([200, 409, 409, 409]);
+    expect(await handIn(last, 4, { ...reached(12), kills: 361 }, { prove: true }, reached(12))).toMatchObject({ asked: true, status: 200 });
+    expect(await signed(at, [...runs, [last, 4]])).toEqual([200, 409, 409, 409, 409]);
     // For the board of the day all of them count, as they always have.
     expect((await at.call('scores?span=day', 2)).answer.you).toMatchObject({ wave: 12 });
   });
 
-  it('proves one run also when all of them come at the same moment', async () => {
+  it('proves something once also when all of them come at the same moment', async () => {
     const at = await board(receiptKeys().secret);
     const { ticket, handIn, clock } = at;
     const runs: [string, number][] = [];
@@ -188,6 +196,50 @@ describe('a tape of the trial of the day', () => {
     clock.now += HOUR;
     await Promise.all(runs.map(([run, player], i) => handIn(run, player, reached(12), { prove: true }, reached(12), i % 2 ? 1 : 9)));
     expect((await signed(at, runs)).filter((status) => status === 200)).toHaveLength(1);
+  });
+
+  it('is the same one however its tape is written, and another one is another', async () => {
+    const rules = (await bundleRules()).code;
+    const at = await board(receiptKeys().secret, rules);
+    const { ticket, handIn, clock, call } = at;
+    const run = await ticket(),
+      seed = seedOf(run);
+    const { result, tape } = playUntil(3, seed);
+    expect(result.wave).toBe(3);
+    const ways = Object.entries(otherwise(tape));
+    for (const [way, bytes] of ways) {
+      expect(Buffer.from(bytes).equals(tape), way).toBe(false);
+      expect(replay(bytes, seed, 60 * 60 * 60), way).toMatchObject(result);
+    }
+    const others: [string, number][] = [];
+    for (let player = 2; player <= ways.length + 2; player++) others.push([await ticket(), player]);
+    clock.now += HOUR;
+    expect((await handIn(run, 1, result, { prove: true }, tape)).status).toBe(200);
+    // The first of them is only packed in another way.
+    for (const [i, bytes] of [tape, ...ways.map(([, bytes]) => bytes)].entries()) {
+      const [theirs, player] = others[i];
+      expect(await handIn(theirs, player, result, { prove: true }, bytes, i ? 9 : 1)).toMatchObject({ asked: true, status: 200 });
+    }
+    expect(await signed(at, [[run, 1], ...others])).toEqual([200, 409, 409, 409, 409, 409]);
+    expect((await call('scores?span=day', 3)).answer.you).toMatchObject({ wave: 3 });
+
+    // Whoever plays it himself has a run of his own, also after he has come with that of somebody else.
+    const [own, once] = [await ticket(), playUntil(2, seed)];
+    clock.now += HOUR;
+    expect(once.result).not.toEqual(result);
+    await handIn(own, 2, once.result, { prove: true }, once.tape);
+    expect(await signed(at, [[own, 2], [run, 1]])).toEqual([200, 200]);
+  }, 60_000);
+
+  it('uses up nothing on the first floor, which brings nothing', async () => {
+    const at = await board(receiptKeys().secret);
+    const { ticket, handIn, clock } = at;
+    const [short, same, far] = [await ticket(), await ticket(), await ticket()];
+    clock.now += HOUR;
+    for (const [run, player] of [[short, 1], [same, 2]] as const) expect((await handIn(run, player, reached(1))).status).toBe(200);
+    await handIn(far, 1, reached(12));
+    expect(await signed(at, [[short, 1], [same, 2], [far, 1]])).toEqual([409, 409, 200]);
+    expect((await at.call('scores?span=day', 2)).answer.you).toMatchObject({ wave: 1 });
   });
 
   it('is the only one of its player on that day, and he has another the next day', async () => {
@@ -230,7 +282,7 @@ describe('a tape of the trial of the day', () => {
 });
 
 describe('the signature', () => {
-  const receipt: Receipt = { run: keyOf(9), tape: 'cd'.repeat(32), player: playerMark('x'), account: ACCOUNT, ...reached(12), season: 1, at: MONDAY };
+  const receipt: Receipt = { run: keyOf(9), mark: 'cd'.repeat(32), player: playerMark('x'), account: ACCOUNT, ...reached(12), season: 1, at: MONDAY };
   const { secret, known } = receiptKeys();
   const signer = new Signer(secret);
   const reader = new Reader(known);
@@ -258,7 +310,7 @@ describe('the signature', () => {
     expect(new Reader().open(fresh)).toBeNull();
   });
   it('does not help something that is no receipt, or one of another calendar', () => {
-    const odd = [{ season: 2 }, { wave: 0 }, { wave: 1.5 }, { time: -1 }, { at: -1 }, { run: 'x' }, { tape: 'x' }, { tape: undefined }, { player: 'x' }, { account: 'x' }, { points: undefined }];
+    const odd = [{ season: 2 }, { wave: 0 }, { wave: 1.5 }, { time: -1 }, { at: -1 }, { run: 'x' }, { mark: 'x' }, { mark: undefined }, { player: 'x' }, { account: 'x' }, { points: undefined }];
     for (const change of odd) expect(reader.open(signer.write({ ...receipt, ...change } as Receipt)), JSON.stringify(change)).toBeNull();
   });
   it('is made with an Ed25519 key only, and a wrong one is not told to anybody', () => {

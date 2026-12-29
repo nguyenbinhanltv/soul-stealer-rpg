@@ -123,7 +123,7 @@ async function seedTowers(sql, fighter) {
     [profile(3), profile(8)],
   );
   await sql("insert into world_tower_link(account,player) select id,'player of '||subject from world_account");
-  await sql("insert into world_tower_run(tape,run,account,at) select 'tape of '||subject,gen_random_uuid(),id,now() from world_account");
+  await sql("insert into world_tower_run(mark,run,account,at) select 'mark of '||subject,gen_random_uuid(),id,now() from world_account");
   await sql('insert into world_settings(account,choices) select id,$1 from world_account', [{ language: { at: 5, value: 'en' } }]);
   await sql(
     `insert into world_receipt(character_id,source,command,message,revision,xp,ash)
