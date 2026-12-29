@@ -46,6 +46,8 @@ const weapons: Record<Figure, Record<Weapon, string>> = {
   transu: { reed: 'transu_reed', sun: 'transu_sun', mist: 'transu_mist' },
 };
 const isFigure = (model: Model): model is Figure => model in weapons;
+/** What the two of them did as the ronin does before they had clips of their own, and still do without the flag `clips`. */
+export const BORROWED: readonly string[] = ['title', 'prowl', 'dash', 'cast', 'guard', 'parry_1', 'parry_2', 'hurt', 'death'];
 type Pattern = { shape: Shape; clips: AnimationClip[] };
 
 /** One copy of the arena geometry per species. Only the local swordsman needs the full cloth and stride solver. */
@@ -55,6 +57,8 @@ export class WorldCast {
   private readonly kits = new Map<keyof typeof manners, Kit>();
   /** Everybody moves as one does oneself. */
   footwork = flags.footwork;
+  /** Whoever is not a swordsman moves like none. */
+  ownClips = flags.clips;
   private readonly held = new Map<string, { geometry: BufferGeometry; material: Material }>();
   flash = 1;
   /** A weak machine: whatever is there only for its looks says less. */
@@ -91,11 +95,23 @@ export class WorldCast {
           : model === 'gate'
             ? new Shape(this.assets, model, GATE_RIMS)
             : shapeOf(this, model);
-      const clips = model === 'gate' ? [] : withoutRestTracks(this.assets.clips(model), shape.bones().model);
+      const clips = model === 'gate' ? [] : this.moving(model, shape.bones().model);
       pattern = { shape, clips };
       this.patterns.set(model, pattern);
     }
     return pattern;
+  }
+
+  clips(model: Exclude<Model, 'gate'>) {
+    const own = this.assets.clips(model);
+    if (this.ownClips || !isFigure(model)) return own;
+    const lent = ({ name }: AnimationClip) => BORROWED.includes(name);
+    return [...own.filter((clip) => !lent(clip)), ...this.assets.clips('ronin').filter(lent)];
+  }
+
+  /** Of these, what has to be played. A brush that fell from her hand lies on the ground until the next clip takes it up. */
+  moving(model: Exclude<Model, 'gate'>, bones: Object3D) {
+    return (this.ownClips && isFigure(model) ? withoutStillTracks : withoutRestTracks)(this.clips(model), bones);
   }
 
   /** How somebody moves, for all who look like him. */
@@ -103,7 +119,7 @@ export class WorldCast {
     let kit = this.kits.get(model);
     if (!kit) {
       const { model: bones } = this.pattern(model).shape.bones();
-      const clips = this.assets.clips(model);
+      const clips = this.clips(model);
       this.kits.set(model, (kit = kitOf(bones, clips, manners[model], withoutStillTracks(clips, bones))));
     }
     return kit;
@@ -198,6 +214,8 @@ export class WorldActor {
   private readonly figure?: FigureMotion;
   /** Or all of him in one clip. */
   private readonly motion?: Motion;
+  /** His greeting begins with its clip, and neither that nor his fall is stretched until he does something else. */
+  private readonly ownPace: boolean;
   private last = '';
   private until = -1;
   private elapsed = 0;
@@ -264,9 +282,10 @@ export class WorldActor {
     this.body = new Body(cast, shape);
     this.body.model.rotation.y = a.face;
     this.hp = a.hp;
+    this.ownPace = !!figure && cast.ownClips;
     if (figure) this.sway = new Sway(this.body);
     if (cast.footwork && (figure || model === 'ronin')) this.figure = new FigureMotion(this.body, cast.kit(figure ?? 'ronin'), true);
-    else if (own) this.figure = new RoninMotion(this.body, cast.assets.clips(figure ?? 'ronin'));
+    else if (own) this.figure = new RoninMotion(this.body, cast.clips(figure ?? 'ronin'), cast.moving(figure ?? 'ronin', this.body.model));
     else if (a.kind !== 'gate') this.motion = new Motion(this.body.model, [clips]);
     if (own) {
       const shade = new Shade(this.body);
@@ -373,10 +392,11 @@ export class WorldActor {
       if (distance > FAR && this.deferred < SELDOM && !changed && !alarm) return;
       this.restoreBow();
       const clip = clipOf(a, (name) => motion.has(name));
-      const loop = clip === 'move' || clip === 'idle' || clip === 'run';
+      const loop = clip === 'move' || clip === 'idle' || clip === 'run' || (this.ownPace && clip === greetingClip);
+      const falls = this.ownPace && clip === 'death';
       const seconds = motion.duration(clip);
-      if (changed) motion.play(clip, 0.09, 0, loop ? 0 : seconds / this.duration);
-      motion.seek(loop ? this.elapsed % seconds : seconds * progress);
+      if (changed) motion.play(clip, 0.09, 0, loop ? 0 : falls ? 1 : seconds / this.duration);
+      motion.seek(loop ? this.elapsed % seconds : falls ? Math.min(this.elapsed, seconds) : seconds * progress);
       motion.update(this.deferred);
       if (clip === greetingClip && !hostile) this.salute(tick);
       if (this.sway) {
@@ -417,6 +437,7 @@ export class WorldActor {
         part: stretch && [stretch.from, stretch.to],
         steady: true,
         again,
+        begins: this.ownPace && again && clip === greetingClip,
         vx: x * speed,
         vz: z * speed,
         gait: 'run',
