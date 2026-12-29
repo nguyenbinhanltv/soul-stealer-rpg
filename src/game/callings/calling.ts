@@ -46,20 +46,22 @@ export type Passage = 'cuts' | 'through' | 'round';
 
 /**
  * One of the four keys. All of it is optional, and `player.ts` and `sim.ts` ask for it at these moments of every tick, in this order.
- * Which key of the tape belongs to which slot is up to `heed`.
+ * Each moment asks the four in an order of its own, which stands with it. Whoever comes later finds what the earlier ones have done.
  */
 export interface Skill {
-  /** Its key is down, or was a moment ago. R is asked first, then he may dash, and then come Q and E. */
+  /** R, then he may dash, then F, Q, E. Asked on every tick, whether a key is down or not. The skill itself has to look which key of
+   * the tape is its own, whether that was pressed a moment ago (`volleyBuffer` and the like), and whether he is free to begin. */
   readonly heed?: (w: World, input: PlayerInput) => void;
-  /** He is about to dash along this unit vector. True if that has become the skill. `aimed`: he steers. */
+  /** Only F is asked. He is about to dash along this unit vector. True if that has become the skill. `aimed`: he steers. */
   readonly dash?: (w: World, dirX: number, dirZ: number, aimed: boolean) => boolean;
-  /** Its blow may be due. */
+  /** F, Q, E, R. Its blow may be due. */
   readonly strike?: (w: World) => void;
-  /** Null unless it is this that carries him on this tick, and not his feet. */
+  /** F, Q, E, R. Null unless it is this that carries him on this tick, and not his feet. After one that does, no other is asked, and
+   * none is while he dashes or rides a blade. */
   readonly carry?: (w: World) => Passage | null;
-  /** He stands where this tick has brought him. */
+  /** Q, E, R, F. He stands where this tick has brought him. */
   readonly arrive?: (w: World) => void;
-  /** Everybody else has moved, and what it has set in motion goes on. E is asked first, then R, Q and F. */
+  /** E, R, Q, F. Everybody else has moved, and what it has set in motion goes on. */
   readonly goOn?: (w: World) => void;
 }
 

@@ -3,15 +3,17 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { CALLINGS } from '../src/game/callings';
 import type { Blow, Calling } from '../src/game/callings/calling';
 import { sword } from '../src/game/callings/sword';
-import { ARMS, BIOME_ORDER, BLESSING_ORDER, CALLING_ORDER, FORMS, IAIDO, MAX_BLESSING, PARRY, PLAYER, SLASH, TICK } from '../src/game/config';
+import { ARMS, BIOME_ORDER, BLESSING_ORDER, CALLING_ORDER, DIPPER, FORMS, FOX, GIFTS, IAIDO, LEVIN, MAX_BLESSING, PARRY, PLAYER, SLASH, TICK } from '../src/game/config';
 import { DAILY_MARK, dailyTerms } from '../src/game/daily';
+import { fireBolt } from '../src/game/hazards';
 import { outcomeOf, replay } from '../src/game/replay';
 import { lordOf, omenOf } from '../src/game/signs';
 import { createSim } from '../src/game/sim';
 import { openTape, recorded } from '../src/game/tape';
 import type { BlessingId, PlayerInput } from '../src/game/types';
+import type { Enemy, World } from '../src/game/world';
 import { Bot } from './bot';
-import { Field } from './field';
+import { Field, only } from './field';
 
 afterEach(() => void (CALLINGS.sword = sword));
 
@@ -78,7 +80,7 @@ describe('the swordsman', () => {
     expect(Object.values(forms!).filter(({ lifts }) => lifts)).toEqual([forms!.rise]);
     expect(drawn).toMatchObject({ lasts: IAIDO.lasts, lands: IAIDO.hitAt, reach: IAIDO.trigger, range: IAIDO.range, damage: IAIDO.damage, poise: IAIDO.poise, sure: true, stride: 0 });
     expect(gifts).toEqual(BLESSING_ORDER);
-    expect(posture.answered).toEqual(PARRY.poise);
+    expect(posture).toEqual({ answered: PARRY.poise, fire: DIPPER.poise });
   });
 });
 
@@ -93,9 +95,27 @@ describe('the rules take from the description', () => {
     const field = new Field();
     field.run(1, { moveX: 1 });
     expect(field.state.player.vx).toBeCloseTo(4, 5);
-    field.run(0.4, { dash: true, moveX: 1 });
-    field.run(0.4, { moveX: 1 });
+    // And that with which he comes out of a dash, on a way without a lantern.
+    field.state.player.x = 0;
+    field.tap({ dash: true, moveX: 1 });
+    field.until(() => field.state.player.action !== 'dash', 1, { moveX: 1 });
     expect(field.state.player.vx).toBeCloseTo(4, 5);
+  });
+
+  it('his speed as he leaps off a blade', () => {
+    become({ speed: 4 });
+    const field = new Field();
+    field.sheathe();
+    field.arm(['slash', 3]);
+    const { player } = field.state;
+    Object.assign(player, { x: -8, z: 0 });
+    field.tap({ dash: true, dashHeld: true, moveX: 1 });
+    field.until(() => player.action === 'ride', 1, { dashHeld: true, moveX: 1 });
+    field.run(0.6, { dashHeld: true, moveX: 1 });
+    expect(player.vx).toBeGreaterThan(5);
+    field.tap({ moveX: 1 });
+    expect(player.action).not.toBe('ride');
+    expect(player.vx).toBeCloseTo(4, 5);
   });
 
   it('his three blows: how long, how far, how hard, and what becomes of whom they meet', () => {
@@ -132,11 +152,113 @@ describe('the rules take from the description', () => {
     expect(flew).toBe(2);
   });
 
-  it('whether he puts his weapon away at all', () => {
-    const calm = () => new Field().run(3).filter(({ type }) => type === 'sheathed').length;
-    expect(calm()).toBe(1);
+  it('how likely he finds an opening', () => {
+    const opened = (chance: number) => {
+      become({ drawn: undefined, crit: { chance, harm: 3 } });
+      return Array.from({ length: 12 }, (_, i) => {
+        const field = new Field({ seed: i + 1 });
+        field.dummy('husk', 0, 1.8).facing = Math.PI;
+        return only(field.until(() => field.state.player.slashLanded), 'hit').filter(({ crit }) => crit).length;
+      });
+    };
+    expect(new Set(opened(1))).toEqual(new Set([1]));
+    expect(new Set(opened(0))).toEqual(new Set([0]));
+  });
+
+  it('how far away he strikes at one of the foxes in the mist', () => {
+    const aimed = () => {
+      const field = new Field();
+      field.sheathe();
+      const fox = field.enemy('fox', 0, -6);
+      Object.assign(fox.mind!, { rest: 0, mazeRest: 0, flitRest: 1e6 });
+      field.until(() => !!field.state.fox!.maze);
+      Object.assign(fox.mind!, { rest: 1e6 });
+      field.run(FOX.maze.settles + TICK);
+      const [{ x, z }] = field.state.fox!.maze!.dens, out = Math.hypot(x, z), gap = 4;
+      Object.assign(field.state.player, { x: x * (1 - gap / out), z: z * (1 - gap / out), vx: 0, vz: 0, home: false });
+      const way = Math.atan2(x, z);
+      const [{ facing }] = only(field.tap({ slash: true, moveX: -Math.sin(way), moveZ: -Math.cos(way) }), 'slash');
+      return Math.cos(facing - way);
+    };
+    // Too far: he strikes where he steers, which is away from her.
+    expect(aimed()).toBeCloseTo(-1, 5);
+    become({ blows: [blow({ reach: 5 }), sword.blows[1], sword.blows[2]] });
+    expect(aimed()).toBeCloseTo(1, 5);
+  });
+
+  it('when he begins a blow, and whom it meets', () => {
+    const met = (change: Partial<Blow>) => {
+      become({ drawn: undefined, blows: [blow(change), sword.blows[1], sword.blows[2]] });
+      const field = new Field();
+      // He strikes at the nearer one, and the other stands beside that line.
+      const near = field.dummy('husk', 1.6, 2.4), other = field.dummy('husk', 0, 4);
+      const events = field.run(0.3);
+      return { began: only(events, 'slash').length, met: [near, other].map(({ id }) => only(events, 'hit').some(({ enemyId }) => enemyId === id)) };
+    };
+    expect(met({ reach: 1 })).toEqual({ began: 0, met: [false, false] });
+    expect(met({ reach: 4, range: 5 })).toEqual({ began: 1, met: [true, true] });
+    expect(met({ reach: 4, range: 5, halfAngle: 0.1 })).toEqual({ began: 1, met: [true, false] });
+    expect(met({ reach: 4, range: 5, halfWidth: 0.1 })).toEqual({ began: 1, met: [true, false] });
+  });
+
+  it('how it throws them, how long they reel, and the step that goes with it', () => {
+    const struck = (change: Partial<Blow>) => {
+      become({ drawn: undefined, blows: [blow(change), sword.blows[1], sword.blows[2]] });
+      const field = new Field();
+      const foe = field.dummy('husk', 0, 1.8);
+      foe.facing = Math.PI;
+      field.until(() => field.state.player.slashLanded);
+      const { anim, animDuration } = foe;
+      field.run(0.3);
+      return { anim, animDuration, thrown: foe.z - 1.8 };
+    };
+    const still = struck({ push: 0 }), thrown = struck({ push: 9, stagger: 1.7 });
+    expect(still).toMatchObject({ anim: 'hurt', thrown: 0 });
+    expect(thrown).toMatchObject({ anim: 'stagger', animDuration: 1.7 });
+    expect(thrown.thrown).toBeGreaterThan(0.5);
+
+    const stepped = (stride: number) => {
+      become({ drawn: undefined, blows: [blow({ stride, lasts: 0.4, lands: 0.5 }), sword.blows[1], sword.blows[2]] });
+      const field = new Field();
+      field.state.player.facing = 0;
+      field.run(0.2, { slash: true });
+      return field.state.player.z;
+    };
+    expect(stepped(0)).toBe(0);
+    expect(stepped(6)).toBeCloseTo(6 * 0.2, 0);
+  });
+
+  it('what follows upon the third one, and what his step makes of it', () => {
+    let ended = 0;
+    const far = (range: number) => blow({ range });
+    become({ drawn: undefined, ends: () => void ended++, forms: { fall: far(3), thrust: far(4), whirl: far(5), rise: far(6) } });
+    const strike = (combo: 0 | 1 | 2, input: Partial<PlayerInput>) => {
+      const field = new Field();
+      // Without a mark he strikes where he steers, and no step of his leads away from it.
+      field.dummy('brute', 0, 2);
+      Object.assign(field.state.player, { facing: 0, comboLeft: 1, nextCombo: combo });
+      const [{ range }] = only(field.tap({ slash: true, ...input }), 'slash');
+      field.until(() => field.state.player.slashLanded);
+      return range;
+    };
+    expect([strike(0, { moveX: 1 }), strike(1, { moveX: 1 }), ended]).toEqual([SLASH.range, SLASH.range, 0]);
+    expect([strike(2, {}), strike(2, { moveZ: 1 }), strike(2, { moveZ: -1 }), strike(2, { moveX: 1 }), ended]).toEqual([3, 4, 5, 6, 4]);
+  });
+
+  it('whether he puts his weapon away at all, and the blow with which he takes it out', () => {
+    const calm = () => {
+      const field = new Field();
+      const put = only(field.run(3), 'sheathed').length;
+      field.dummy('husk', 0, 6);
+      return { put, drawn: only(field.run(0.2), 'slash') };
+    };
+    expect(calm()).toEqual({ put: 1, drawn: [] });
+    become({ drawn: blow({ reach: 6, range: 7, lasts: 2 }) });
+    const { put, drawn } = calm();
+    expect(put).toBe(1);
+    expect(drawn).toMatchObject([{ drawn: true, range: 7, duration: 2 }]);
     become({ drawn: undefined });
-    expect(calm()).toBe(0);
+    expect(calm().put).toBe(0);
   });
 
   it('what his four keys do, at the moments that it names and in their order', () => {
@@ -157,6 +279,16 @@ describe('the rules take from the description', () => {
     ]);
   });
 
+  it('that a skill is asked on every tick, whether its key is down or not', () => {
+    let asked = 0;
+    const heed = () => void asked++;
+    become({ keys: { q: { heed }, e: { heed }, r: { heed }, f: { heed } } });
+    const field = new Field();
+    asked = 0;
+    field.run(10 * TICK);
+    expect(asked).toBe(40);
+  });
+
   it('that a skill carries him instead of his feet', () => {
     const carry: NonNullable<Calling['keys']['q']['carry']> = ({ state: { player } }) => {
       player.vx = 0;
@@ -170,20 +302,113 @@ describe('the rules take from the description', () => {
     expect(field.state.player.z).toBeCloseTo(4.5, 6);
   });
 
-  it('what a lord loses of his posture to a blow of his and to one that he answers', () => {
-    const shaken = (deal: (field: Field) => void) => {
+  /** Fire of this one that comes at him from there, and is with him in so many seconds. */
+  function shoot(field: Field, owner: { id: number }, seconds: number, kind: keyof typeof DIPPER.poise = 'wisp', angle = 0): void {
+    const { player, projectiles } = field.state;
+    const speed = 6, away = speed * seconds;
+    fireBolt({ state: field.state, lastId: 9e5 + projectiles.length } as World, owner, kind, player.x + Math.sin(angle) * away, 1.15, player.z + Math.cos(angle) * away, angle + Math.PI, speed, 0.28, 9);
+  }
+  const postureOf = ({ mind }: Enemy) => Math.round(mind!.poise);
+
+  it('what a lord loses of his posture to a blow of his', () => {
+    const shaken = () => {
       const field = new Field();
       const lord = field.dummy('warden', 0, 2.4);
       lord.facing = Math.PI;
-      const { mind } = lord;
-      mind!.poise = 0;
-      deal(field);
-      return Math.round(mind!.poise);
+      field.until(() => field.state.player.slashLanded);
+      return postureOf(lord);
     };
-    const strike = (field: Field) => void field.until(() => field.state.player.slashLanded);
-    expect(shaken(strike)).toBe(0);
+    expect(shaken()).toBe(0);
     become({ blows: [blow({ poise: 40 }), sword.blows[1], sword.blows[2]] });
-    expect(shaken(strike)).toBe(40);
+    expect(shaken()).toBe(40);
+  });
+
+  it('what a lord loses to a blow that he answers, and how hard the answer is', () => {
+    const answered = () => {
+      const field = new Field({ seed: 3 });
+      field.sheathe();
+      field.state.blades.length = 0;
+      const { player } = field.state;
+      Object.assign(player, { x: 0, z: 0, facing: 0, home: false });
+      const lord = Object.assign(field.enemy('warden', 0, 2.4), { hp: 1e7, maxHp: 1e7 });
+      field.until(() => player.threatId === lord.id && player.threatIn < 0.1 && lord.attack === 'cleave', 30);
+      const before = postureOf(lord), mul = player.damageMul;
+      const events = field.tap({ slash: true });
+      events.push(...field.until(() => player.action === 'parry', 1));
+      expect(only(events, 'parry')).toMatchObject([{ attack: 'cleave' }]);
+      return { posture: postureOf(lord) - before, damage: only(events, 'hit')[0].damage / mul };
+    };
+    const his = answered();
+    expect(his.posture).toBe(PARRY.poise.cleave);
+    expect(his.damage).toBeCloseTo(SLASH.damage * SLASH.critMul * PARRY.damage, 0);
+    become({ strength: 40, crit: { chance: 0, harm: 5 }, posture: { ...sword.posture, answered: { cleave: 17 } } });
+    const other = answered();
+    expect(other.posture).toBe(17);
+    expect(other.damage).toBeCloseTo(40 * 5 * PARRY.damage, 0);
+    // One that is not in his list costs a lord nothing.
+    become({ posture: { ...sword.posture, answered: {} } });
+    expect(answered().posture).toBe(0);
+  });
+
+  it('what a lord loses to his own fire when it comes back, and how hard that is', () => {
+    const returned = (kind: keyof typeof DIPPER.poise) => {
+      const field = new Field();
+      const lord = field.dummy('warden', 0, 7);
+      shoot(field, lord, 0.35, kind);
+      field.tap({ slash: true });
+      const mul = field.state.player.damageMul;
+      field.until(() => field.state.returned.length > 0);
+      const [{ damage, source }] = only(field.until(() => field.state.returned.length === 0), 'hit');
+      expect(source).toBe('turned');
+      return { posture: postureOf(lord), damage: damage / mul };
+    };
+    const his = returned('lantern');
+    expect(his.posture).toBe(DIPPER.poise.lantern);
+    expect(his.damage).toBeCloseTo(SLASH.damage * SLASH.critMul * DIPPER.damage.lantern, 0);
+    become({ strength: 40, crit: { chance: 0, harm: 5 }, posture: { ...sword.posture, fire: { wisp: 21, lantern: 32, skull: 43, foxfire: 54 } } });
+    const other = returned('lantern');
+    expect(other.posture).toBe(32);
+    expect(other.damage).toBeCloseTo(40 * 5 * DIPPER.damage.lantern, 0);
+    expect((['wisp', 'skull', 'foxfire'] as const).map((kind) => returned(kind).posture)).toEqual([21, 43, 54]);
+  });
+
+  it('which fire each of his blows turns', () => {
+    const narrow = blow({ turns: { range: 2.6, halfAngle: 0.2 } }), wide = blow({ turns: { range: 5, halfAngle: 1.3 } });
+    become({ drawn: undefined, forms: undefined, blows: [narrow, wide, narrow] });
+    const turned = (combo: 0 | 1 | 2) => {
+      const field = new Field();
+      const foe = field.dummy('husk', 0, 9);
+      Object.assign(field.state.player, { facing: 0, comboLeft: 1, nextCombo: combo });
+      // One in front of him, one from the side, and one that is still far away.
+      shoot(field, foe, 0.3);
+      shoot(field, foe, 0.36, 'wisp', 0.9);
+      shoot(field, foe, 0.8);
+      field.tap({ slash: true });
+      return only(field.until(() => field.state.player.slashLanded), 'boltTurned').map(({ count }) => count);
+    };
+    expect([turned(0), turned(1), turned(2)]).toEqual([[1], [3], [1]]);
+  });
+
+  it('how hard lightning is that comes out of his blow or out of his blades', () => {
+    become({ strength: 40, crit: { chance: 0, harm: 5 }, drawn: undefined, blows: [blow({ sure: true }), sword.blows[1], sword.blows[2]] });
+    const field = new Field();
+    field.sim.debug.bless('thunder');
+    const near = field.dummy('husk', 0, 1.8);
+    field.dummy('husk', 0, 5);
+    near.facing = Math.PI;
+    const mul = field.state.player.damageMul;
+    const [bolt] = only(field.until(() => field.state.player.slashLanded), 'hit').filter(({ source }) => source === 'thunder');
+    expect(bolt.damage / mul).toBeCloseTo(40 * 5 * GIFTS.thunder.share, 0);
+
+    const other = new Field();
+    other.sheathe();
+    other.arm(['slash', 1]);
+    other.dummy('husk', 0, 5);
+    other.state.laden = 1;
+    const calm = other.state.player.damageMul;
+    other.tap({ volley: true });
+    const [leap] = only(other.run(2), 'hit').filter(({ source }) => source === 'levin');
+    expect(leap.damage / calm).toBeCloseTo(40 * 5 * LEVIN.share, 0);
   });
 
   it('which gifts the lotuses may bring him', () => {

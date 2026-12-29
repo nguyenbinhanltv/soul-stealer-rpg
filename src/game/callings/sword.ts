@@ -1,4 +1,4 @@
-/** Kiếm tu, the swordsman: the katana, and the blades that fly for him. */
+/** Kiếm Sĩ, the swordsman: the katana, and the blades that fly for him. */
 import { BLESSING_ORDER, DIPPER, FORMS, IAIDO, PARRY, PLAYER, SLASH } from '../config';
 import { loose } from '../crescent';
 import { isFlashing, landIssen, pass, tryIssen } from '../issen';
