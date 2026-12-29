@@ -453,10 +453,6 @@
   }
 }
 
-/* Only buttons in the HUD capture touches. Let the rest of the left half reach the move stick. */
-.world[data-touch='true'] .hud:not([inert]) {
-  z-index: var(--layer-hold);
-}
 .world .world-message {
   z-index: var(--layer-warn);
 }

@@ -617,6 +617,8 @@
     font-size: var(--type-1);
   }
 }
+/* Only buttons in the HUD capture touches. Let the rest of the left half reach the move stick. */
+.field[data-touch='true'] .hud:not([inert]),
 .field[data-touch='true'] .touch__buttons {
   z-index: var(--layer-hold);
 }

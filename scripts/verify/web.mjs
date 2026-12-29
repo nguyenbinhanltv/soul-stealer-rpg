@@ -9,7 +9,7 @@
 //   pnpm verify:web                      checks dist/ (run pnpm build first)
 //   pnpm verify:web --url http://host    checks a running deployment
 //   pnpm verify:web --part speed --quality medium   fixes the graphics preset at startup and records title loads
-//   pnpm verify:web --part speed         plays only this part, or several with commas between them: fight, powers, formations, counters, relics, toads, spiders, ghosts, issen, iaido, forms, hurl, turning, parry, halves, bonds, oath, scars, gamepad, point, picture, toll, last, guard, myriad, gate, grove, ferry, ordeal, music, kills, ride, record, duel, crane, entrance, summer, beyond, siege, arms, daily, settings, keys, hub, late, boss, rival, dragon, giant, fox, omens, screens, ladder, speed or sharp
+//   pnpm verify:web --part speed         plays only this part, or several with commas between them: fight, powers, formations, counters, relics, toads, spiders, ghosts, issen, iaido, forms, hurl, turning, parry, halves, bonds, oath, scars, gamepad, point, picture, toll, last, guard, myriad, gate, grove, ferry, ordeal, music, kills, ride, record, duel, crane, entrance, summer, beyond, siege, arms, daily, settings, keys, hub, places, late, boss, rival, dragon, giant, fox, omens, screens, ladder, speed or sharp
 //   pnpm verify:web --against <build>    adds `sharp`, which fails if a scene takes 10 % longer than in the other build: a dist folder or an address
 //   pnpm verify:web --software           for machines without a graphics card: a small window, low quality, more patience, no verdict on speed
 //   pnpm verify:web --patience 4         waits four times as long for everything, on a machine that is busy with something else
@@ -5655,6 +5655,92 @@ async function playHub(game) {
   await dispose(game, 'the pages');
 }
 
+/** The screens that both hubs are measured at: windows, and phones in both hands. */
+const WINDOWS = [[1280, 720], [1440, 900], [1100, 680]];
+const PHONES = [[568, 320], [667, 375], [844, 390], [932, 430], [320, 568], [390, 844], [430, 932]];
+/** So many hundredths of the picture may lie under the interface: on a floor, and before a lord. */
+const COVERED = { '1280x720': [11, 14], '667x375': [28, 31] };
+
+/** What stands over a fight, in the places that every mode has for it, behind the switch `hub`, with everything there at once. */
+async function playPlaces(game) {
+  // Wakes the sound, which is to be given back as well.
+  await game.page.keyboard.press('Enter');
+  await game.until((_, api) => api.app.sound.mixer?.context.state === 'running');
+  const phone = await open({ phone: PHONES[0], tried: 'hub' });
+  for (const [{ page, until, shoot }, sizes, touch] of [[game, WINDOWS, false], [phone, PHONES, true]]) {
+    for (const lord of [false, true]) {
+      await page.evaluate((lord) => {
+        const { app, sim } = window.__HON_KIEM__;
+        app.frozen = false;
+        app.start();
+        sim.debug.setInvulnerable(true);
+        sim.debug.gotoWave(lord ? 20 : 18);
+        sim.debug.omen('eclipse');
+        for (const [archetype, tier] of [['slash', 5], ['pierce', 2], ['crush', 1], ['slash', 1], ['pierce', 5], ['crush', 2]]) sim.debug.grantBlade(archetype, tier);
+        for (const kind of ['warden', 'dragon', 'fox']) sim.debug.takeLord(kind);
+      }, lord);
+      await until((state, _, lord) => (lord ? state.boss : state.wave.phase === 'fighting' && state.wave.remaining > 0), lord);
+      // The headline goes before the bar of a lord comes.
+      if (lord) await page.waitForTimeout(4500 * PATIENCE);
+      await page.evaluate(() => {
+        const { app, sim: { state: { soul, intent, player, rank } } } = window.__HON_KIEM__;
+        app.frozen = true;
+        Object.assign(soul, { fervor: 0.9, need: 56, gauge: 48 });
+        Object.assign(intent, { charge: 1, ready: true });
+        Object.assign(player, { mail: 32, hp: player.maxHp * 0.8 });
+        rank.index = 7;
+      });
+      for (const size of sizes) {
+        const [width, height] = size;
+        const name = `${width}x${height}`;
+        await page.setViewportSize({ width, height });
+        await page.evaluate(() => {
+          const { hud } = window.__HON_KIEM__;
+          hud.set({ banner: null });
+          hud.set({ banner: { id: Math.random(), kind: 'omen', title: 'Nguyệt Thực', sub: 'One lantern burns for you. Fight in its light' } });
+        });
+        await page.waitForTimeout(700);
+        const { covered, faults } = await page.evaluate((touch) => {
+          const seen = (at) => {
+            for (let node = at; node; node = node.parentElement) {
+              const { visibility, opacity } = getComputedStyle(node);
+              if (visibility === 'hidden' || Number(opacity) < 0.05) return false;
+            }
+            return true;
+          };
+          const boxes = ['.hub-map button', '.tower-news > *', '.hub-tools button', '.vitals', '.hub-keys', '.tower-fan', '.tower-call', '.thumb', '.stick__base', '.boss', '.hud__fight > .notes', '.hub-foe ~ .notes']
+            .flatMap((selector) => [...document.querySelectorAll(selector)].filter(seen).map((node) => ({ selector, node, box: node.getBoundingClientRect() })))
+            .filter(({ box }) => box.width && box.height);
+          const faults = [];
+          boxes.forEach((a, i) => {
+            if (a.box.left < -1 || a.box.top < -1 || a.box.right > innerWidth + 1 || a.box.bottom > innerHeight + 1) faults.push(`${a.selector} leaves the screen`);
+            for (const b of boxes.slice(i + 1)) {
+              const [wide, high] = [Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left), Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top)];
+              if (wide > 1 && high > 1 && !a.node.contains(b.node) && !b.node.contains(a.node)) faults.push(`${a.selector} lies on ${b.selector}`);
+            }
+          });
+          for (const button of document.querySelectorAll('.hud button:not(:disabled), .touch button')) {
+            const { left, top, width, height } = button.getBoundingClientRect();
+            if (!width || !seen(button)) continue;
+            const what = button.className || button.ariaLabel;
+            if (touch && (width < 43.5 || height < 43.5)) faults.push(`${what} is only ${Math.round(width)} by ${Math.round(height)}`);
+            // The stick listens to the whole left half, and may take nothing from them.
+            if (!button.contains(document.elementFromPoint(left + width / 2, top + height / 2))) faults.push(`${what} cannot be pressed`);
+          }
+          let under = 0;
+          for (let y = 1; y < innerHeight; y += 2) for (let x = 1; x < innerWidth; x += 2) if (boxes.some(({ box }) => x > box.left && x < box.right && y > box.top && y < box.bottom)) under++;
+          return { covered: (400 * under) / innerWidth / innerHeight, faults };
+        }, touch);
+        const most = COVERED[name]?.[Number(lord)] ?? 100;
+        check(`${lord ? 'before a lord' : 'on a floor'} everything has its place at ${name}`, !faults.length && covered <= most, faults.slice(0, 4).join(', ') || `${covered.toFixed(1)} % covered${most < 100 ? ` of at most ${most}` : ''}`);
+        if (COVERED[name]) await shoot(`places-${lord ? 'lord' : 'floor'}-${name}`);
+      }
+    }
+  }
+  await phone.page.close();
+  await dispose(game, 'the places');
+}
+
 /** The models that come after the title: it stands without them, a fight that asks for one waits, and a broken line is tried again. */
 async function playLate(game) {
   const { page, until, shoot } = game;
@@ -5723,7 +5809,7 @@ async function part(name, play, { beside, ...options } = {}) {
   }
 }
 
-const queue = [['rival', playRival], ['dragon', playDragon], ['giant', playGiant], ['fox', playFox], ['boss', playBoss], ['beyond', playBeyond], ['siege', playSiege], ['arms', playArms], ['daily', playDaily], ['settings', playSettings], ['keys', playKeys], ['hub', playHub, { tried: 'hub' }], ['late', playLate], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['spiders', playSpiders], ['ghosts', playGhosts], ['issen', playIssen], ['iaido', playIaido], ['forms', playForms], ['hurl', playHurl], ['turning', playTurning], ['parry', playParry], ['halves', playHalves], ['bonds', playBonds], ['oath', playOath], ['scars', playScars], ['gamepad', playGamepad], ['point', playPoint], ['picture', playPicture], ['toll', playToll], ['last', playLast], ['guard', playGuard], ['myriad', playMyriad], ['gate', playGate], ['grove', playGrove], ['ferry', playFerry], ['army', playArmy], ['ice', playIce], ['wind', playWind], ['ordeal', playOrdeal], ['music', playMusic], ['kills', playKills], ['ride', playRide], ['record', playRecord], ['duel', playDuel], ['crane', playCrane], ['entrance', playEntrance], ['summer', playSummer], ['formations', playFormations], ['ladder', playLadder]];
+const queue = [['rival', playRival], ['dragon', playDragon], ['giant', playGiant], ['fox', playFox], ['boss', playBoss], ['beyond', playBeyond], ['siege', playSiege], ['arms', playArms], ['daily', playDaily], ['settings', playSettings], ['keys', playKeys], ['hub', playHub, { tried: 'hub' }], ['places', playPlaces, { tried: 'hub' }], ['late', playLate], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['spiders', playSpiders], ['ghosts', playGhosts], ['issen', playIssen], ['iaido', playIaido], ['forms', playForms], ['hurl', playHurl], ['turning', playTurning], ['parry', playParry], ['halves', playHalves], ['bonds', playBonds], ['oath', playOath], ['scars', playScars], ['gamepad', playGamepad], ['point', playPoint], ['picture', playPicture], ['toll', playToll], ['last', playLast], ['guard', playGuard], ['myriad', playMyriad], ['gate', playGate], ['grove', playGrove], ['ferry', playFerry], ['army', playArmy], ['ice', playIce], ['wind', playWind], ['ordeal', playOrdeal], ['music', playMusic], ['kills', playKills], ['ride', playRide], ['record', playRecord], ['duel', playDuel], ['crane', playCrane], ['entrance', playEntrance], ['summer', playSummer], ['formations', playFormations], ['ladder', playLadder]];
 const only = values.part?.split(',');
 const unknown = only?.filter((name) => ![...queue.map(([each]) => each), 'speed', 'sharp'].includes(name));
 if (unknown?.length) {

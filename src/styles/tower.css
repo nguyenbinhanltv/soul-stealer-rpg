@@ -12,6 +12,10 @@
 .ui.tower[data-touch='false'] {
   --read: clamp(138px, 100vw - 682px, clamp(164px, 21vh, 198px));
 }
+/* The caps of a pad have words on them. */
+.tower[data-pad][data-touch='false'] .hub-tools {
+  margin-left: calc(var(--space-6) * -1);
+}
 .tower .hub-level {
   gap: var(--space-4);
 }
@@ -429,11 +433,15 @@
 }
 
 @media (--side-tight) {
+  .tower[data-touch='true'] .tower-news {
+    max-width: 22vw;
+  }
   .tower[data-touch='true'] .tower-fan .fan {
     --k: 0.46px;
   }
   .tower[data-touch='true'] .hud:has(.offer__label) .tower-news,
-  .tower[data-touch='true'] li .offer__meaning {
+  .tower[data-touch='true'] li .offer__meaning,
+  .tower[data-touch='true'] [data-omen] span {
     display: none;
   }
   .tower[data-touch='true'] .hub-level {
