@@ -1,26 +1,25 @@
 import { randomUUID } from 'node:crypto';
 import { blocked, canHoldLamp, reachable, social } from '../../src/world/community';
-import { readyToFight, ringCenter, ringRadius, type Banner, type Side } from '../../src/world/versus';
+import { readyToFight, ringCenter, ringRadius, truce, type Banner, type Side } from '../../src/world/versus';
 import { HZ, neutral, type Frame } from '../../src/world/protocol';
 import { distance, origin, offset } from '../../src/world/shore';
-import { requireRule, type Family } from '../../src/world/build';
+import { requireRule, strength } from '../../src/world/build';
 import { enabled } from '../../src/world/journey';
 import type { Fighter } from '../../src/world/hits';
 import { clearArt, type Zone } from '../../src/world/zone';
+import { Challenges } from './challenges';
 import type { Interest } from './interest';
+import { parseOrder, referee, type Arms } from './referee';
 import { Spar, type Entrant } from './spar';
 type Seat = { p: Fighter; parked?: Fighter; interest: Interest; frozen: string };
-type Arms = { blade: Family; touch?: boolean };
-type Offer = Arms & { from: string; until: number };
-type Choice = Arms & { key: string; until: number };
 /** A substitute who stands ready at the dock. */
 type Bench = Arms & { match: Spar; side: Side };
 export class Versus {
   private fights = new Set<Spar>();
   private active = new Map<string, Spar>();
-  private offers = new Map<string, Offer>();
-  private flags = new Map<string, Choice>();
-  private last = new Map<string, number>();
+  private asking = new Challenges();
+  private flags = this.asking.flags;
+  private offers = this.asking.offers;
   private disconnects = new Map<string, number>();
   private bench = new Map<string, Bench>();
   constructor(
@@ -28,6 +27,8 @@ export class Versus {
     private seats: Map<string, Seat>,
     private tell: (id: string, note: string) => void,
     private busyElsewhere: (id: string) => boolean = () => false,
+    /** While the arena is open, two who have agreed at the ring go there and fight in a room of it. */
+    private door?: (ids: [string, string], arms: [Arms, Arms], even: boolean) => void,
   ) {}
   playing(id: string) {
     return this.active.has(id);
@@ -93,7 +94,7 @@ export class Versus {
     if (!p?.hero.journey?.record || !p.hero.journey.active || !p.hero.journey.features.includes('pvp')) return f;
     const invite = this.offers.get(id),
       name = invite && this.seats.get(invite.from)?.p.name;
-    const out = [...this.offers.entries()].find(([, o]) => o.from === id);
+    const out = this.asking.asked(id);
     const banner = p.hero.journey.record.banner,
       sub = this.reserve(id)?.[0];
     if (sub && sub.z.t < sub.pause!.until)
@@ -105,9 +106,10 @@ export class Versus {
       const missing = banner?.squads.flat().filter((i) => this.flags.get(i)?.key !== banner.id) ?? [],
         here = missing.filter((i) => this.seats.get(i)?.p.session);
       f.challenge = {
-        from: name && invite ? { id: invite.from, name } : undefined,
-        out: out ? this.seats.get(out[0])?.p.name : undefined,
+        from: name && invite ? { id: invite.from, name, ...this.brings(invite.from), ...(invite.even && { even: true }) } : undefined,
+        out: out && this.seats.get(out)?.p.name,
         flag: this.flags.has(id),
+        ...(this.door && { arena: true }),
         ready: banner ? banner.squads.flat().length - missing.length : undefined,
         waiting: banner ? here.map((i) => this.seats.get(i)!.p.name) : undefined,
         away: banner ? missing.length - here.length : undefined,
@@ -115,21 +117,29 @@ export class Versus {
           this.world.area === 'lake'
             ? [...this.seats.entries()]
                 .filter(([who, b]) => who !== id && this.free(who) && reachable(p.hero, id, b.p.hero, who))
-                .map(([id, c]) => ({ id, name: c.p.name }))
+                .map(([id, c]) => ({ id, name: c.p.name, ...this.brings(id), ...this.shows(id) }))
             : [],
       };
     }
     return f;
   }
+  /** In a room of the arena strength counts, so whoever is asked sees what they would stand against. */
+  private brings(id: string) {
+    const a = this.door && this.seats.get(id);
+    return a ? { might: strength(a.p.hero).total } : undefined;
+  }
+  /** The flag of whoever stands at the ring, by the names that the arena has for its two kinds. */
+  private shows(id: string): { flag?: 'own' | 'even' } | undefined {
+    const key = this.door && this.flags.get(id)?.key;
+    return key === 'open' ? { flag: 'own' } : key === 'even' ? { flag: key } : undefined;
+  }
   private clear(id: string) {
-    this.flags.delete(id);
-    this.offers.delete(id);
+    this.asking.clear(id);
     this.bench.delete(id);
-    for (const [i, o] of this.offers) if (o.from === id) this.offers.delete(i);
   }
   remove(id: string) {
     this.clear(id);
-    this.last.delete(id);
+    this.asking.forget(id);
     const duel = this.active.get(id);
     if (duel) this.lose(duel, id);
   }
@@ -175,11 +185,8 @@ export class Versus {
       this.free(id, war),
       war ? 'Tập hợp tại Bến Đèn' : 'Cần tài khoản đã liên kết, ở trong bãi, xuống thú và hết bảo hộ',
     );
-    const order = /^vs:(open|war|sub|invite|accept):(slash|crush|pierce)(?::([a-f0-9-]{1,36}))?(?::(touch|desk))?$/;
-    const m = order.exec(arg);
-    requireRule(m, 'Chọn họ kiếm');
-    const p = this.seats.get(id)!.p,
-      arms: Arms = { blade: m[2] as Family, touch: m[4] ? m[4] === 'touch' : undefined };
+    const { what, who, even, arms } = parseOrder(arg),
+      p = this.seats.get(id)!.p;
     if (waits) {
       const [match, side] = this.reserve(id) ?? [];
       requireRule(match && match.z.t < match.pause!.until, 'Trận chưa mở hoặc đã qua giờ thay người');
@@ -230,28 +237,22 @@ export class Versus {
         (open ? !blocked(p.hero, id, b.hero, who) : reachable(p.hero, id, b.hero, who))
       );
     };
-    if (m[1] === 'open') {
+    if (what === 'open') {
       this.clear(id);
-      const rival = [...this.flags.keys()].find((k) => this.flags.get(k)?.key === 'open' && compatible(k, true));
-      if (!rival) this.flags.set(id, { key: 'open', ...arms, until: t + 60 * HZ });
-      else this.start([id, rival], [arms, this.flags.get(rival)!]);
+      // Two flags meet only when both want equal numbers or neither does.
+      const key = even && this.door ? 'even' : 'open',
+        rival = this.asking.meet(id, key, arms, t, (other) => compatible(other, true));
+      if (rival) this.pair([id, rival[0]], [arms, rival[1]], key === 'even');
       return;
     }
-    const who = m[3];
     requireRule(!who || !party.includes(who), 'Cùng tổ không thể tỉ thí · Rời nhóm trước');
-    requireRule(who && who !== id && compatible(who, m[1] === 'accept'), 'Không thể giao đấu với người này');
-    if (m[1] === 'accept') {
-      const o = this.offers.get(id);
-      requireRule(o && o.from === who && o.until > t, 'Lời mời đã hết');
-      this.start([who, id], [o, arms]);
+    requireRule(who && who !== id && compatible(who, what === 'accept'), 'Không thể giao đấu với người này');
+    if (what === 'accept') {
+      const o = this.asking.accept(id, who, t);
+      this.pair([who, id], [o, arms], o.even);
     } else {
-      requireRule(
-        !this.offers.has(who) && t - (this.last.get(id) ?? -10000) >= 10 * HZ,
-        'Đã có lời mời hoặc cần chờ 10 giây',
-      );
-      this.clear(id);
-      this.offers.set(who, { from: id, until: t + 30 * HZ, ...arms });
-      this.last.set(id, t);
+      this.asking.invite(id, who, arms, even, t);
+      this.bench.delete(id);
       this.tell(who, p.name + ' mời tranh đèn · Mở Đồng hành');
     }
   }
@@ -259,6 +260,13 @@ export class Versus {
   private entrant(id: string, { blade, touch }: Arms): Entrant {
     const { name, calling, weapon, auto } = this.seats.get(id)!.p;
     return { id, name, blade, touch, calling, weapon, auto, session: true };
+  }
+  /** Two at the ring have agreed. */
+  private pair(ids: [string, string], [a, b]: [Arms, Arms], even: boolean) {
+    if (!this.door) return this.start(ids, [a, b]);
+    const bare = ({ blade, touch }: Arms) => ({ blade, touch });
+    this.door(ids, [bare(a), bare(b)], even);
+    for (const id of ids) this.clear(id);
   }
   private start(ids: string[], arms: Arms[], w?: Banner) {
     const match = new Spar(
@@ -304,7 +312,7 @@ export class Versus {
     const angle = side ? 1.57 : -1.57;
     if (home) Object.assign(p, offset(origin, angle, 2));
     else if (!r.banner) Object.assign(p, offset(ringCenter, angle, 14));
-    p.immune = this.world.t + 10 * HZ;
+    if (r.fought) p.truce = this.world.t + truce;
     p.input = neutral();
     p.hitAt = 0;
     p.slashUntil = p.castUntil = -1;
@@ -351,7 +359,8 @@ export class Versus {
     for (const r of this.fights) r.z.events.length = 0;
   }
   step() {
-    for (const [id, f] of this.flags) if (f.until <= this.world.t || !this.free(id, f.key !== 'open')) this.clear(id);
+    for (const [id, f] of this.flags)
+      if (f.until <= this.world.t || !this.free(id, !['open', 'even'].includes(f.key))) this.clear(id);
     for (const [id, o] of this.offers)
       if (
         o.until <= this.world.t ||
@@ -362,38 +371,20 @@ export class Versus {
         this.offers.delete(id);
     for (const [id, b] of this.bench) if (!this.onBench(id, b)) this.clear(id);
     for (const r of [...this.fights]) {
-      const ids = [...r.fighters.keys()];
-      let home = false;
-      // Look at both sides before adjudicating. When blocks arrive together there is no unique conceding player.
-      const blockers = ids.filter((id) => {
-        const h = this.seats.get(id)?.parked?.hero;
-        return h && social(h)?.blocks.some((p) => ids.includes(p.id));
-      });
-      if (blockers.length === 1) r.retire(blockers[0]);
-      else if (blockers.length > 1) r.aborted = true;
-      for (const id of ids) {
-        if (r.aborted || r.result) break;
-        const c = this.seats.get(id),
-          h = c?.parked?.hero;
-        if (!c || !h || !readyToFight(h, Date.now())) {
-          r.aborted = true;
-          // Switched off in the middle of the match.
-          home = !!h && !enabled(h, 'pvp');
-          break;
-        }
-        if (c.p.session) this.disconnects.delete(id);
-        else {
-          const start = this.disconnects.get(id) ?? this.world.t;
-          this.disconnects.set(id, start);
-          if (this.world.t - start >= 30 * HZ) {
-            this.lose(r, id);
-            break;
-          }
-        }
-      }
+      const { lost, unfit } = referee(
+        r,
+        (id) => {
+          const c = this.seats.get(id);
+          return c && { hero: c.parked?.hero, session: c.p.session };
+        },
+        this.disconnects,
+        (h) => readyToFight(h, Date.now()),
+      );
+      if (lost) this.lose(r, lost);
       r.step();
       for (const id of r.z.urgent) this.world.urgent.add(id);
-      if (r.aborted || r.result) this.finish(r, home);
+      // Switched off in the middle of the match.
+      if (r.aborted || r.result) this.finish(r, !!unfit && !enabled(unfit, 'pvp'));
       else if (r.resting) this.fill(r);
     }
   }

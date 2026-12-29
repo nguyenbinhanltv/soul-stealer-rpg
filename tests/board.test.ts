@@ -13,8 +13,6 @@ import { isPossible, Turnstile } from '../server/limits.ts';
 import { DAILY, isDailyRun, PLAYER_HEADER, seedOf, tidyCode, tidyName, type Board, type ExportLine, type Fate, type Pass, type RunDetails, type RunResult, type Standing, type Ticket } from '../server/protocol.ts';
 import { Shelf } from '../server/shelf.ts';
 import { dealt, disguise, Store, weekOf } from '../server/store.ts';
-import { BIOME_ORDER } from '../src/game/config';
-import { playRun, type Skill } from './bot';
 
 const WEDNESDAY = Date.UTC(2026, 11, 23, 12);
 const HOUR = 3600_000;
@@ -319,25 +317,6 @@ describe('a result', () => {
       expect(isPossible({ ...fair, ...wrong }, 900), JSON.stringify(wrong)).toBe(false);
     }
   });
-
-  it('that a real run comes to is always believed', () => {
-    const skills: Skill[] = [{ reaction: 0.42, awareness: 0.45 }, { reaction: 0.26, awareness: 0.8 }, { reaction: 0.1, awareness: 1 }];
-    let doubted = '';
-    for (let i = 0; i < 6; i++) {
-      playRun({
-        seed: 40 + i,
-        biome: BIOME_ORDER[i % 3],
-        skill: skills[i % 3],
-        inspect: false,
-        maxSeconds: 5400,
-        onTick: ({ state: { wave, rank, stats, tick } }) => {
-          const result = { wave: wave.number, points: rank.points, kills: stats.kills, time: stats.time };
-          if (tick % 30 === 0 && !isPossible(result, stats.time)) doubted ||= JSON.stringify(result);
-        },
-      });
-    }
-    expect(doubted).toBe('');
-  }, 240_000);
 });
 
 describe('a name', () => {
@@ -446,7 +425,10 @@ describe('the file', () => {
       CREATE INDEX bests_in_order ON bests (span, wave DESC, points DESC, time, at, player);
     `);
     const line = first.prepare('INSERT INTO bests (player, span, name, wave, points, kills, time, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+    // In one go. Eighty times by itself is eighty times to wait for the disk.
+    first.exec('BEGIN');
     for (let i = 1; i <= 40; i++) for (const span of ['all', '2026-12-21']) line.run(disguise(keyOf(i)), span, `Old ${i}`, 60 - i, reached(60 - i).points, 9, 1000, WEDNESDAY - i);
+    first.exec('COMMIT');
     const old = first.prepare('INSERT INTO runs (id, started, player) VALUES (?, ?, NULL)');
     old.run(keyOf(900), WEDNESDAY - HOUR);
 

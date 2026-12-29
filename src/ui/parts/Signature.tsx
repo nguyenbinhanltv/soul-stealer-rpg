@@ -33,7 +33,7 @@ function News({ entry, name }: { entry: Entry; name: string }) {
           <span>{placing(entry.standing)}</span>
           {ahead && (
             <span className="signature__ahead">
-              Next to beat: <bdi>{ahead.name}</bdi>, wave {ahead.wave}, {count(ahead.points)} points
+              Next to beat: <bdi>{ahead.name}</bdi>, floor {ahead.wave}, {count(ahead.points)} points
             </span>
           )}
         </>

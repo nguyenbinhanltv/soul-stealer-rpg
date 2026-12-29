@@ -2,10 +2,12 @@
 import { useEffect, useRef, useState, Suspense } from 'react';
 import type { GameApp } from '../engine/GameApp';
 import type { LoadedAssets } from '../render/assets';
-import type { Newcomer } from './WorldEntry';
+import type { JoinWorld, Newcomer } from './WorldEntry';
+import { flags } from '../flags';
 import { enter, t } from '../i18n';
 import { initSaves } from '../storage/database';
 import { Interface } from './Interface';
+import { askEarly } from './lobby/useSession';
 import { hud } from './store';
 import { worldPage } from './worldPage';
 
@@ -44,21 +46,26 @@ export function App() {
   const [game, setGame] = useState<GameApp | null>(null);
   const [worldAssets, playWorld] = useState<LoadedAssets | null>(null);
   const [newcomer, welcome] = useState<Newcomer>();
+  const [arena, seek] = useState(false);
   const [direct] = useState(() => worldEnabled && new URLSearchParams(location.search).has('world'));
 
+  useEffect(() => {
+    if (worldEnabled && flags.hub && !direct) askEarly();
+  }, [direct]);
   useEffect(() => {
     if (!worldAssets && host.current) return launch(host.current, !direct, setGame);
   }, [worldAssets, direct]);
 
   if (World && worldAssets) {
-    return <Suspense fallback={<div className="loading"><h1 className="loading__title display">Hồn Kiếm</h1></div>}><World assets={worldAssets} newcomer={newcomer} /></Suspense>;
+    return <Suspense fallback={<div className="loading"><h1 className="loading__title display">Hồn Kiếm</h1></div>}><World {...{ assets: worldAssets, newcomer, arena }} /></Suspense>;
   }
-  const joinWorld = (who?: Newcomer) => {
+  const joinWorld: JoinWorld = (who, arena = false) => {
     const assets = game?.takeAssets();
     if (!assets) return;
     history.replaceState(null, '', '?world');
     enter('world');
     welcome(who);
+    seek(arena);
     playWorld(assets);
   };
   return (

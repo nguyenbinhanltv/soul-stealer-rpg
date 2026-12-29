@@ -7,8 +7,14 @@ import type { QualityLevel } from './contracts';
 
 const MB = 2 ** 20;
 
-/** What a level may take, in bytes. More than that is a warning and stops nobody. docs/web-perf-report.md. */
+/** What a level may take, in bytes, in a window of `BUDGET_WINDOW`. More than that is a warning and stops nobody. docs/web-perf-report.md. */
 export const MEMORY_BUDGET: Readonly<Record<QualityLevel, number>> = { high: 450 * MB, medium: 280 * MB, low: 150 * MB };
+/** Width and height of the window that a budget is meant for, and the largest pixel ratio that the level draws. */
+export const BUDGET_WINDOW: Readonly<Record<QualityLevel, readonly [width: number, height: number, ratio: number]>> = {
+  high: [1920, 1080, 2],
+  medium: [1440, 900, 1.5],
+  low: [1280, 720, 1],
+};
 
 /** Bytes. What is drawn into, the shadow maps among it, counts as a target and not as a texture. */
 export interface MemoryReport {
@@ -16,17 +22,27 @@ export interface MemoryReport {
   targets: number;
   geometry: number;
   total: number;
+  /** Not bytes: how many the picture on the screen has. */
+  pixels: number;
 }
 
 export const megabytes = (bytes: number) => Math.round(bytes / MB);
 
-/** What is held next to what the level may take, in words: the inspector and the profile scripts say the same. */
-export function memoryNote(level: QualityLevel, total: number): string {
-  const over = total - MEMORY_BUDGET[level];
-  return over > 0 ? `${megabytes(total)} MB, ${Math.max(1, megabytes(over))} over budget` : `${megabytes(total)} of ${megabytes(MEMORY_BUDGET[level])} MB`;
+/** What the level may take here. In a window larger than its own, what is drawn into may be larger as well, and nothing else. */
+export function budgetFor(level: QualityLevel, { targets, pixels }: Pick<MemoryReport, 'targets' | 'pixels'>): number {
+  const [width, height, ratio] = BUDGET_WINDOW[level];
+  const own = width * height * ratio * ratio;
+  return MEMORY_BUDGET[level] + (pixels > own ? targets * (1 - own / pixels) : 0);
 }
 
-type Kind = Exclude<keyof MemoryReport, 'total'>;
+/** What is held next to what the level may take, in words: the inspector and the profile scripts say the same. */
+export function memoryNote(level: QualityLevel, held: Pick<MemoryReport, 'targets' | 'total' | 'pixels'>): string {
+  const budget = budgetFor(level, held);
+  const over = held.total - budget;
+  return over > 0 ? `${megabytes(held.total)} MB, ${Math.max(1, megabytes(over))} over budget` : `${megabytes(held.total)} of ${megabytes(budget)} MB`;
+}
+
+type Kind = Exclude<keyof MemoryReport, 'total' | 'pixels'>;
 type Sums = Record<Kind, number>;
 /** `sums` is where it was counted, and `parts` are the faces and levels of a texture that was given picture by picture. */
 type Held = { kind: Kind; bytes: number; readonly sums: Sums; parts?: Map<string, number> };
@@ -120,13 +136,16 @@ export class GpuMemory {
   report(): MemoryReport {
     const { textures, geometry } = this.sums;
     let { targets } = this.sums;
+    let pixels = 0;
     // The picture on the screen: one that is shown, one that is drawn, and what else the context was made with.
     for (const gl of this.contexts) {
       if (gl.isContextLost()) continue;
       const { depth, stencil } = gl.getContextAttributes() ?? {};
-      targets += gl.drawingBufferWidth * gl.drawingBufferHeight * (depth || stencil ? 12 : 8);
+      const shown = gl.drawingBufferWidth * gl.drawingBufferHeight;
+      targets += shown * (depth || stencil ? 12 : 8);
+      pixels += shown;
     }
-    return { textures, targets, geometry, total: textures + targets + geometry };
+    return { textures, targets, geometry, total: textures + targets + geometry, pixels };
   }
 
   /** With the context goes all that it held. The browser may collect it much later: that is taken off the old sums. */

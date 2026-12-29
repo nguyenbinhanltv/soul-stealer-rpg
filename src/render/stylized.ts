@@ -8,6 +8,7 @@
  */
 import { Color, MeshBasicMaterial, ShaderChunk, type IUniform, type MeshStandardMaterial } from 'three';
 import { LOCAL_LIGHTS, SEASON_GLSL, type Environment } from './environment';
+import { dress, type Grain } from './grain';
 
 /** Highest value a lit, non-emissive surface may reach. */
 export const LIT_LIMIT = 0.96;
@@ -19,6 +20,8 @@ export interface StylizeOptions {
   lamp?: number;
   /** World-space surface grain and bumps, for stone, wood and earth. Default 0. */
   detail?: number;
+  /** What that grain is of. Told apart only with the scenery of `env.season`. */
+  grain?: Grain;
   /** Collects snow on upward faces while the season has any. */
   snow?: boolean;
   /** Turns dark and glossy close to the water line. */
@@ -251,7 +254,7 @@ function inject(source: string, marker: string, code: string, where: 'after' | '
  * patch, so call this again on every clone; identical options share a program.
  */
 export function stylize<M extends MeshStandardMaterial>(material: M, env: Environment, options: StylizeOptions = {}): M {
-  const { rim = 0.5, lamp = 1, detail = 0, snow = false, wet = false, wind = 0, fx = false, turns = false, softNormals = false } = options;
+  const { rim = 0.5, lamp = 1, detail = 0, grain, snow = false, wet = false, wind = 0, fx = false, turns = false, softNormals = false } = options;
   const defines: Record<string, string> = { ...material.defines, ST_LIT_LIMIT: LIT_LIMIT.toFixed(3) };
   if (detail > 0) defines.ST_DETAIL = '';
   if (snow) defines.ST_SNOW = '';
@@ -260,6 +263,7 @@ export function stylize<M extends MeshStandardMaterial>(material: M, env: Enviro
   if (fx) defines.ST_FX = '';
   if (turns) defines.ST_TURN = '';
   if (softNormals) defines.ST_SOFT = '';
+  if (env.season && detail > 0 && grain) defines.ST_GRAIN = defines[`ST_${grain.toUpperCase()}`] = '';
   material.defines = defines;
 
   const controls: FxUniforms = {
@@ -298,9 +302,10 @@ export function stylize<M extends MeshStandardMaterial>(material: M, env: Enviro
     f = inject(f, LIGHT_LINE, FRAGMENT_LIGHT, 'replace');
     f = inject(f, '#include <color_pars_fragment>', centroid(ShaderChunk.color_pars_fragment), 'replace');
     shader.fragmentShader = f;
+    if (env.season) dress(shader);
   };
   // The strengths are uniforms, so only the feature set decides which program is used.
-  const key = `stylized:${Object.keys(defines).sort().join(',')}`;
+  const key = `stylized:${Object.keys(defines).sort().join(',')}${env.season ? ',sky' : ''}`;
   material.customProgramCacheKey = () => key;
   material.needsUpdate = true;
   return material;

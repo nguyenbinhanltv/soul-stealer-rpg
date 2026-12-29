@@ -1,11 +1,11 @@
-import { bouts, grave, palm, settles, terms } from '../../src/world/bouts';
+import { heavy, palm, settles, terms, uniform, vigor, type Numbers } from '../../src/world/bouts';
 import { freshHero, type Family } from '../../src/world/build';
 import { rush, type Calling } from '../../src/world/callings';
 import type { Fighter } from '../../src/world/hits';
 import { combos, second, warning } from '../../src/world/moves';
 import { neutral, HZ, key } from '../../src/world/protocol';
 import { court } from '../../src/world/runs';
-import { distance, offset, toward, type Point } from '../../src/world/shore';
+import { beyond, distance, offset, toward, type Point } from '../../src/world/shore';
 import {
   ringCenter,
   ringRadius,
@@ -30,6 +30,9 @@ type Contender = {
   dash: Point;
   lastHit: number;
   joined: boolean;
+  own: Numbers;
+  /** The part of a point he has lost already and still shows, because everybody is told whole ones. */
+  odd: number;
   /** Where the circle of an array master lies, and when it is taken off the ground. */
   ring?: Point & { gone: number };
 };
@@ -42,6 +45,8 @@ export type Entrant = {
   touch?: boolean;
   auto: boolean;
   session: boolean;
+  /** In a room of the arena. Without them he has what everybody of his calling has. */
+  numbers?: Numbers;
 };
 const alive = (p: Fighter) => p.hp > 0 && !p.dead;
 export class Spar {
@@ -60,10 +65,14 @@ export class Spar {
   readonly center: Point;
   readonly score: [number, number] = [0, 0];
   readonly objectives: [number, number] = [0, 0];
+  /** Both have a health of their own, so what counts is the share of it. */
+  private readonly shares: boolean;
   end: number;
   result?: Match;
   aborted = false;
   extra = false;
+  /** A blow has reached somebody, even if only their guard. */
+  private met = false;
   constructor(
     readonly id: string,
     members: Entrant[],
@@ -73,7 +82,8 @@ export class Spar {
   ) {
     const z = (this.z = new Zone(banner ? 'shore' : 'lake', id, areaPreview));
     z.mobs.clear();
-    if (areaPreview) z.opposed = (viewer, actor) => {
+    this.shares = members.every((a) => a.numbers);
+    z.opposed = (viewer, actor) => {
       const a = this.fighters.get(viewer), b = this.fighters.get(actor);
       return !!a && !!b && a.side !== b.side;
     };
@@ -91,7 +101,8 @@ export class Spar {
     const h = freshHero(a.name);
     h.presets[0].pair = [a.blade, 'slash'];
     const p = this.z.join(a.id, h, this.spawn(side, k));
-    p.hp = p.max = 300;
+    const own = a.numbers ?? uniform(a.calling ?? 'sword');
+    p.hp = p.max = own.health;
     p.auto = a.auto;
     p.session = a.session;
     p.calling = a.calling ?? 'sword';
@@ -109,9 +120,15 @@ export class Spar {
       dash: { x: 0, z: 0 },
       lastHit: 0,
       joined: false,
+      own,
+      odd: 0,
     };
     this.fighters.set(a.id, f);
     return f;
+  }
+  /** A match that was one: decided, or given up after the first blow had met somebody. Only that earns a truce. */
+  get fought() {
+    return !!this.result && (!this.result.forfeited || this.met);
   }
   get resting() {
     return !!this.pause && this.z.t > this.pause.from && this.z.t < this.pause.until;
@@ -194,6 +211,7 @@ export class Spar {
       lights: this.lights(),
       respawn: Math.max(0, Math.ceil((f.p.dead - t) / HZ)),
       rest: this.resting ? { gone: this.starters.find((a) => a.p.id === this.gone[f.side])?.p.name } : undefined,
+      ...(this.shares && { arena: true as const }),
     };
   }
   /** Before the count ends nothing is at stake. After that, whoever leaves gives the match to the other side,
@@ -205,6 +223,13 @@ export class Spar {
     }
     const a = this.fighters.get(id);
     if (a) this.finish(a.side === 0 ? 1 : 0, id);
+  }
+  /** What goes into the record. Where whole points would hide who was ahead, two more digits tell. */
+  private tally(decided: boolean): [number, number] {
+    const { score, shares } = this;
+    if (!shares || !decided || score[0] !== score[1]) return score;
+    const [mine, theirs] = this.starters.map((a) => Math.floor(1e4 * (1 - this.left(a))) / 100);
+    return [theirs, mine];
   }
   private finish(winner: Side | null, forfeited?: string) {
     if (this.aborted || this.result) return;
@@ -223,7 +248,7 @@ export class Spar {
         callings: members.map((a) => a.p.calling),
       }),
       touch: members.map((a) => a.touch ?? null),
-      score: this.score,
+      score: this.tally(winner !== null && !forfeited),
       winner,
       forfeited,
       ...(this.entered.length && {
@@ -246,6 +271,7 @@ export class Spar {
       const { p } = a,
         k = this.starters.indexOf(a) % 2;
       Object.assign(p, this.spawn(a.side, k), { hp: p.max, dead: 0, warn: 0, until: 0, endDash: 0, guard: 0 });
+      a.odd = 0;
       p.anim = 'idle';
       p.face = a.side ? -Math.PI / 2 : Math.PI / 2;
       this.fade(a);
@@ -273,7 +299,7 @@ export class Spar {
       { calling } = p,
       left = p.warn - this.z.t;
     if (!cast || calling === 'sword' || left < 0) return;
-    const { far } = bouts[calling],
+    const { far } = a.own,
       settle = settles[calling],
       // Whoever has left the match in the meantime is looked for where he was last.
       b = this.fighters.get(a.target)?.p;
@@ -308,6 +334,27 @@ export class Spar {
     Object.assign(p, offset(p, p.face, step));
     p.radius -= step;
   }
+  /** The nearest opponent who still stands. In a duel there is nothing to measure. */
+  private nearest({ p, side }: Contender) {
+    let best: Fighter | undefined;
+    for (const b of this.fighters.values())
+      if (b.side !== side && alive(b.p) && (!best || distance(p, b.p) < distance(p, best))) best = b.p;
+    return best;
+  }
+  /** Whether a blow at him is about to land, which is when a guard may begin. */
+  private warned({ p, side }: Contender) {
+    const { t } = this.z;
+    for (const b of this.fighters.values())
+      if (
+        b.side !== side &&
+        alive(b.p) &&
+        b.p.warn >= t &&
+        b.p.warn - t <= 12 &&
+        (b.target === p.id || (b.ring && threatened(b.p, p, true)))
+      )
+        return true;
+    return false;
+  }
   private prepare(a: Contender) {
     const { p } = a,
       { z } = this,
@@ -316,7 +363,7 @@ export class Spar {
       if (!this.banner || t < p.dead) return;
       Object.assign(p, this.spawn(a.side, 0));
       p.hp = p.max;
-      p.dead = 0;
+      a.odd = p.dead = 0;
       p.anim = 'idle';
       a.shield = t + 10 * HZ;
       p.input = neutral();
@@ -326,10 +373,7 @@ export class Spar {
     p.input.keys = 0;
     if (t < this.begins || this.resting) return;
     if (keys & key.auto) p.auto = !p.auto;
-    const foes = [...this.fighters.values()]
-      .filter((b) => b.side !== a.side && alive(b.p))
-      .sort((l, r) => distance(p, l.p) - distance(p, r.p));
-    const target = foes[0]?.p;
+    const target = this.nearest(a);
     const length = Math.hypot(x, dz);
     if (keys & key.dash && t >= p.dash) {
       a.joined = true;
@@ -348,12 +392,12 @@ export class Spar {
       p.x += a.dash.x * 0.32;
       p.z += a.dash.z * 0.32;
     } else if (length > 0.1 && !(p.warn && p.anim === 'rush')) {
-      const scale = (PLAYER.speed * (p.warn ? bouts[p.calling].stride : 1)) / HZ / Math.max(length, 1);
+      const scale = (PLAYER.speed * (p.warn ? a.own.stride : 1)) / HZ / Math.max(length, 1);
       p.x += scale * x;
       p.z += scale * dz;
       if (!p.warn) p.face = Math.atan2(x, dz);
     }
-    if (distance(p, this.center) > ringRadius) {
+    if (beyond(p, this.center, ringRadius)) {
       if (!this.banner) {
         this.retire(p.id);
         return;
@@ -363,11 +407,7 @@ export class Spar {
     if (t >= p.until) p.anim = length > 0.1 ? 'run' : 'idle';
     this.aim(a);
     if (!target || t < p.endDash || !p.session || t - p.lastInput > 15) return;
-    if (
-      keys & key.slash &&
-      foes.some((b) => (b.target === p.id || (b.ring && threatened(b.p, p, true))) && b.p.warn >= t && b.p.warn - t <= 12) &&
-      t - p.lastSlash >= 25
-    ) {
+    if (keys & key.slash && t - p.lastSlash >= 25 && this.warned(a)) {
       a.joined = true;
       p.guard = t + 12;
       p.lastSlash = t;
@@ -376,9 +416,9 @@ export class Spar {
       p.until = t + 15;
       return;
     }
-    if (p.warn || p.until > t) return;
+    if (p.warn || p.until > t || !(p.auto || keys & (key.slash | key.cast))) return;
     const d = distance(p, target),
-      own = bouts[p.calling],
+      { own } = a,
       cast = !!(keys & key.cast) && d <= own.far && t >= p.cast;
     if (!cast && ((!(keys & key.slash) && (!p.auto || d > own.auto)) || d > own.near)) return;
     a.joined = true;
@@ -387,39 +427,57 @@ export class Spar {
     a.cast = cast;
     p.radius = cast ? own.far : own.reach;
     p.warn = t + warning(cast ? second[p.calling] : combos[p.calling][0]);
-    p.until = p.warn + terms.recovery;
+    p.until = p.warn + own.recovery;
     p.face = toward(p, target);
     p.anim = cast ? 'cast' : 'slash_1';
     if (cast) p.cast = t + terms.rest;
     this.aim(a);
     z.urgent.add(target.id);
   }
+  /** Whom this blow would have hit if he had not dashed out of it. */
+  private evade({ p, own }: Contender) {
+    if (own.refund && p.dash > this.z.t && p.immune > this.z.t) p.dash = Math.max(this.z.t, p.dash - own.refund);
+  }
+  /** Whole points everywhere but in the arena, where a twentieth more strength has to be felt as a twentieth. */
+  private harm({ cast, blade, own }: Contender) {
+    const harm = cast ? heavy(own, blade) : own.power;
+    return this.shares ? harm : Math.round(harm);
+  }
+  private left({ p, odd, own }: Contender) {
+    return (p.hp - odd) / own.health;
+  }
+  /** The share of his health that somebody has lost, in whole points. It is a hundred only when none is left, and what a
+   * sum of fractions falls short of a point is made up for. */
+  private spent(a: Contender) {
+    return Math.floor(100 * (1 - this.left(a)) + 1e-6);
+  }
   step() {
     if (this.result || this.aborted) return;
     const { z } = this,
       t = ++z.t;
-    z.urgent.clear();
+    if (z.urgent.size) z.urgent.clear();
     if (t === this.pause?.until) this.resume();
     if (this.result || this.aborted) return;
     for (const a of this.fighters.values()) this.prepare(a);
     if (t < this.begins || this.result || this.aborted || this.resting) return;
-    const damage = new Map<Contender, { sum: number; by: Calling }>();
+    let damage: Map<Contender, { sum: number; by: Calling }> | undefined;
     for (const a of this.fighters.values()) {
       const { p, ring } = a;
       // Whoever turns to a guard or a dash gives up the circle he was drawing.
       if (ring && (t >= ring.gone || !alive(p) || (p.warn < t && t < ring.gone - 30))) this.fade(a);
       if (p.warn !== t || !alive(p)) continue;
-      const struck = [...this.fighters.values()].filter(
+      const near = [...this.fighters.values()].filter(
         (b) =>
           // A circle takes everybody inside.
           (a.ring ? b.side !== a.side : b.p.id === a.target) &&
           alive(b.p) &&
           b.shield <= t &&
-          b.p.immune <= t &&
           // In a war the edge holds a fighter in place, and rounding can leave them a hair outside it.
           (this.banner || distance(b.p, this.center) <= ringRadius) &&
           threatened(p, b.p, true),
       );
+      const struck = near.filter((b) => b.p.immune <= t);
+      for (const b of near) this.evade(b);
       p.warn = 0;
       if (a.ring)
         Object.assign(z.emit('pulse', a.ring, 0, undefined, a.blade, p.id), {
@@ -427,6 +485,7 @@ export class Spar {
           chained: true,
         });
       for (const b of struck) {
+        this.met = true;
         if (!a.cast) z.emit('swing', p, 1, b.p);
         else if (!a.ring) z.emit(p.calling === 'fist' ? 'palm' : 'cast', p, 1, b.p, a.blade);
         if (b.p.guard >= t) {
@@ -434,16 +493,20 @@ export class Spar {
           b.p.dash = t;
           continue;
         }
-        const power = a.cast ? Math.round(grave[a.blade] * bouts[p.calling].force) : bouts[p.calling].power;
-        damage.set(b, { sum: (damage.get(b)?.sum ?? 0) + power, by: p.calling });
+        damage ??= new Map();
+        damage.set(b, { sum: (damage.get(b)?.sum ?? 0) + this.harm(a), by: p.calling });
       }
     }
-    for (const [b, { sum, by }] of damage) {
-      const { p } = b;
-      p.hp = Math.max(0, p.hp - sum);
+    for (const [b, { sum, by }] of damage ?? []) {
+      const { p } = b,
+        before = p.hp;
+      // Rounded, or what is left of a sum of fractions would keep somebody alive.
+      const left = Math.max(0, Math.round((before - b.odd - sum) * 1000) / 1000);
+      p.hp = Math.ceil(left);
+      b.odd = p.hp - left;
       b.lastHit = t;
       // The event is his who is struck. It tells everybody else what struck him.
-      const hit = z.emit('hit', p, sum);
+      const hit = z.emit('hit', p, this.shares ? before - p.hp : sum);
       if (by !== 'sword') hit.by = by;
       if (!p.hp) {
         p.anim = 'death';
@@ -453,11 +516,15 @@ export class Spar {
       }
     }
     if (!this.banner) {
-      const a = [...this.fighters.values()];
-      this.score[0] = 300 - a[1].p.hp;
-      this.score[1] = 300 - a[0].p.hp;
-      if (t >= this.end || a.some((f) => !f.p.hp))
-        this.finish(this.score[0] === this.score[1] ? null : this.score[0] > this.score[1] ? 0 : 1);
+      const [a, b] = this.starters;
+      const lost = (f: Contender) => (this.shares ? this.spent(f) : vigor.even - f.p.hp);
+      this.score[0] = lost(b);
+      this.score[1] = lost(a);
+      if (t >= this.end || !a.p.hp || !b.p.hp) {
+        // Whole points can be alike where the health is not.
+        const ahead = this.left(a) - this.left(b);
+        this.finish(Math.abs(ahead) < 1e-9 ? null : ahead > 0 ? 0 : 1);
+      }
     } else {
       if (t > this.begins && t !== this.pause!.until && (t - this.begins) % (10 * HZ) === 0)
         for (const l of this.lights())

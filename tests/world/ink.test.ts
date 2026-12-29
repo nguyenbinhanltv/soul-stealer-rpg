@@ -5,7 +5,7 @@ import { Spar } from '../../server/world/spar';
 import { Interest } from '../../server/world/interest';
 import { decodeFrame, encodeFrame } from '../../src/world/wire';
 import { inkFor, shareFor } from '../../src/render/worldInk';
-import { FAMILY_COLORS, HOSTILE_COLOR, setWarning } from '../../src/render/palette';
+import { FAMILY_COLORS, HOSTILE_COLOR, setWarning, SLASH_COLOR } from '../../src/render/palette';
 import type { Effect } from '../../src/world/protocol';
 
 const swing: Effect = { type: 'swing', x: 0, z: 0, remote: true, family: 'slash' };
@@ -27,11 +27,11 @@ it('distinguishes identical strokes by side before sorting for the listener, eve
     const packed = encodeFrame(f);
     if (typeof packed === 'string') throw Error('missing binary frame');
     for (const row of [f,decodeFrame(packed)]) {
-      expect(row.events.map(e => !!e.hostile)).toEqual([false,preview,false]);
+      expect(row.events.map(e => !!e.hostile)).toEqual([false,true,false]);
       expect(row.events.every(e => e.remote)).toBe(true);
     }
     s.z.emit('pulse', {x: rival.x, z: rival.z}, 0, undefined, 'pierce', rival.id);
-    expect(!!s.z.effectsFor(me).at(-1)?.hostile).toBe(preview);
+    expect(s.z.effectsFor(me).at(-1)?.hostile).toBe(true);
   }
 });
 it('keeps an enemy strike, our own hit and the ground ring in all three modes', () => {
@@ -50,6 +50,9 @@ it('follows live warning tint first, then the blade family', () => {
     setWarning('yellow');
     expect(inkFor({...swing, hostile:true})).toBe(HOSTILE_COLOR);
     expect(inkFor({...swing, hurt:true})).toBe(HOSTILE_COLOR);
+    // A blow of one's own that lands on the rival stays cold, and one that lands on oneself does not.
+    expect(inkFor({...swing, type:'hit', family:undefined, hurt:true, hostile:true})).toBe(SLASH_COLOR);
+    expect(inkFor({...swing, type:'hit', family:undefined, hurt:true})).toBe(HOSTILE_COLOR);
     expect(inkFor(swing)).toBe(FAMILY_COLORS.slash);
     expect(inkFor({...swing, family:'pierce'})).toBe(FAMILY_COLORS.pierce);
   } finally { setWarning('vermilion'); }

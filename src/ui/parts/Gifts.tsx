@@ -3,19 +3,21 @@
  * names in the menus, and there with what twins have woken together. What he has
  * sworn comes last, in the colour of danger.
  */
-import { BLESSINGS, BOND, BOND_ORDER, BONDS, OATH, OATHS } from '../../game/config';
+import { BLESSINGS, BOND_ORDER, BONDS, OATH, OATHS } from '../../game/config';
+import { useT } from '../../i18n/useT';
 import { roman } from '../format';
 import { useHud } from '../store';
 import { Emblem } from './Emblem';
 
 export function Gifts({ named = false }: { named?: boolean }) {
+  const t = useT('tower');
   const gifts = useHud((s) => s.gifts);
   const oath = useHud((s) => s.oath);
   if (gifts.length === 0 && !oath) return null;
   const awake = BOND_ORDER.filter((id) => gifts.some(({ bond }) => bond === id));
   return (
     <>
-      <ul className={named ? 'gifts gifts--named' : 'gifts'} aria-label="Blessings">
+      <ul className={named ? 'gifts gifts--named' : 'gifts'} aria-label={t('gifts.list')}>
         {gifts.map(({ blessing, level, bond }) => (
           <li key={blessing} className="gift" data-bond={bond ? (BONDS[bond].pair[0] === blessing ? 'first' : 'second') : undefined}>
             <Emblem sign={blessing} />
@@ -39,17 +41,17 @@ export function Gifts({ named = false }: { named?: boolean }) {
           <span className="bonds__name display" lang="vi">
             {OATH.name}
           </span>
-          {OATHS[oath].gives}. <span className="oath__takes">{OATHS[oath].takes}.</span>
+          {t(`gifts.${oath}Gives`)}. <span className="oath__takes">{t(`gifts.${oath}Takes`)}.</span>
         </p>
       )}
       {named && awake.length > 0 && (
-        <ul className="bonds" aria-label={BOND.meaning}>
+        <ul className="bonds" aria-label={t('gifts.bonds')}>
           {awake.map((id) => (
             <li key={id}>
               <span className="bonds__name display" lang="vi">
                 {BONDS[id].name}
               </span>
-              {BONDS[id].effect}
+              {t(`gifts.${id}`)}
             </li>
           ))}
         </ul>

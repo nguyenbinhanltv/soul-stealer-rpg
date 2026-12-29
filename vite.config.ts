@@ -64,8 +64,18 @@ function board(): Plugin {
   };
 }
 
+/**
+ * vitest reads every imported name again from an object at each use, which costs a long simulation as much as its own work.
+ * V8 keeps the fields of an object that serves as a prototype in the fast form, so that is what every module is made here.
+ */
+const quickModules: Plugin = {
+  name: 'quick-modules',
+  enforce: 'post',
+  transform: (code, id) => (/\/(src|server|tests)\/.*\.tsx?$/.test(id) ? { code: `${code}\nObject.create(__vite_ssr_exports__);`, map: null } : null),
+};
+
 export default defineConfig({
-  plugins: [react(), board()],
+  plugins: [react(), board(), process.env.VITEST ? quickModules : null],
   css: styles,
   server: {
     proxy: process.env.WORLD_URL ? { '/world/': { target: process.env.WORLD_URL, ws: true } } : undefined,

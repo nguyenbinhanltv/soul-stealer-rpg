@@ -11,7 +11,7 @@ import { orderOf, type Lesson } from '../../src/world/teaching';
 import { solves } from '../../server/world/dojo';
 import { Interest } from '../../server/world/interest';
 import { beginHunt, directHunt } from '../../server/world/autoHunt';
-import { against, field, fighter, mean } from './arena';
+import { camping, field, fighter, guarding, mean } from './arena';
 
 type Field = ReturnType<typeof field>;
 /** What everybody lost over so many ticks, blow by blow. */
@@ -260,12 +260,16 @@ it('hunts by itself without walking up to them', () => {
   expect(z.settlements.flatMap((s) => Object.values(s.grants)).length).toBeGreaterThanOrEqual(4);
 });
 
-it.each([false, true])('empties camps and beats the guardians about as fast as a swordsman, grown: %s', (grown) => {
-  const r = against('seal', grown),
+it.each([false, true])('empties camps about as fast as a swordsman, grown: %s', (grown) => {
+  const x = camping('seal', grown);
+  if (process.env.HK_SHOW) writeFileSync(process.env.HK_SHOW + 'seal-camps' + grown, String(x));
+  expect(x).toBeGreaterThan(0.9);
+  expect(x).toBeLessThan(1.1);
+});
+it.each([false, true])('beats the guardians about as fast as a swordsman, grown: %s', (grown) => {
+  const r = guarding('seal', grown),
     label = JSON.stringify(r);
   if (process.env.HK_SHOW) writeFileSync(process.env.HK_SHOW + 'seal' + grown, label);
-  for (const x of [r.camp, mean(r.ratios)]) {
-    expect(x, label).toBeGreaterThan(0.9);
-    expect(x, label).toBeLessThan(1.1);
-  }
+  expect(mean(r.ratios), label).toBeGreaterThan(0.9);
+  expect(mean(r.ratios), label).toBeLessThan(1.1);
 });

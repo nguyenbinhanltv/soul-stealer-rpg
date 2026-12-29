@@ -242,7 +242,7 @@ Các mốc thử tính bằng đồng hồ máy khách. Khi yên, chơi 75 giây
 | Võ phu | Đã luyện | 2,61 | 75,01 | 93,37 | 75,44 | 124,02 | 103,53 |
 | Trận sư | Đã luyện | 2,82 | 72,37 | 92,30 | 75,50 | 111,81 | 103,72 |
 
-Kết quả sau PR 239. `duels.table` dùng 24 lần ở mỗi cặp cự ly 1,7 / 4,5 / 8,5 m cùng mức tay. `value` ước lượng lợi thế từ chênh điểm khi hai bên biết chọn khoảng cách. Đơn vị là % cho lớp đứng trước. Có 1.944 trận mô phỏng, không dùng tỉ lệ đếm thắng trực tiếp. Mục tiêu hiện tại của `bouts.test.ts` xét **trung bình ba mức** trong khoảng 45–55%. Hai ô ở từng mức riêng nằm ngoài khoảng.
+Kết quả sau PR 239. `duels.table` dùng 24 lần ở mỗi cặp cự ly 1,7 / 4,5 / 8,5 m cùng mức tay. `value` ước lượng lợi thế từ chênh điểm khi hai bên biết chọn khoảng cách. Đơn vị là % cho lớp đứng trước. Có 1.944 trận mô phỏng, không dùng tỉ lệ đếm thắng trực tiếp. Mục tiêu hiện tại của `bouts-*.test.ts` xét **trung bình ba mức** trong khoảng 45–55%. Hai ô ở từng mức riêng nằm ngoài khoảng.
 
 | Cặp | Mới | Quen | Giỏi | Trung bình |
 | --- | --- | --- | --- | --- |

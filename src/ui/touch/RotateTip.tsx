@@ -1,8 +1,11 @@
 import { useEffect, useState, useRef } from 'react';
+import { useT } from '../../i18n/useT';
+import type { ModeId } from '../../modes';
 import { useMediaQuery } from '../hooks';
 
 /** A short, non-interactive hint. No overlay or simulated canvas rotation. */
-export function RotateTip({ vi = false, hidden = false }) {
+export function RotateTip({ mode = 'tower', hidden = false }: { mode?: ModeId; hidden?: boolean }) {
+  const t = useT(mode);
   const portrait = useMediaQuery('(pointer: coarse) and (orientation: portrait) and (max-width: 600px)');
   const [visible, show] = useState(false);
   const seen = useRef(false);
@@ -27,12 +30,12 @@ export function RotateTip({ vi = false, hidden = false }) {
   }, [visible]);
   if (hidden || !portrait || !visible) return null;
   return (
-    <p className="rotate-tip" role="status" lang={vi ? 'vi' : 'en'}>
+    <p className="rotate-tip" role="status">
       <svg aria-hidden="true" viewBox="0 0 28 24" className="icon">
         <rect x="2" y="9" width="24" height="13" rx="2" />
         <path d="M22.5 15v1M5 6C8 .5 15 .5 19 5.5M15 5.5h4v-4" />
       </svg>
-      {vi ? 'Xoay ngang để chơi' : 'Rotate to landscape'}
+      {t('controls.rotate')}
     </p>
   );
 }

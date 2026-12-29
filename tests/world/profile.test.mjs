@@ -23,7 +23,7 @@ it.each([
 
 it('warns of too much graphics memory, and lets the profile pass', () => {
   const warn = vi.spyOn(console, 'warn').mockImplementation(() => {}),
-    held = (mb) => ({ textures: mb * 2 ** 20, targets: 0, geometry: 0, total: mb * 2 ** 20 });
+    held = (mb) => ({ textures: mb * 2 ** 20, targets: 0, geometry: 0, total: mb * 2 ** 20, pixels: 1280 * 720 });
   expect(graphics('medium', held(280))).toMatchObject({ total: 280, budget: 280, over: false });
   expect(warn).not.toHaveBeenCalled();
   expect(graphics('medium', held(300))).toMatchObject({ textures: 300, total: 300, over: true });

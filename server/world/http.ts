@@ -79,7 +79,7 @@ export function answer({
     if (req.url === '/readyz') return reply({ ready }, ready ? 200 : 503);
     if (req.url === '/metrics') {
       const regions = Object.fromEntries(Object.entries(game.regions).map(([area, r]) => [area, r.stats]));
-      const ready = Object.values(game.regions);
+      const ready = game.ports;
       const usage = process.cpuUsage(lastCpu),
         now = performance.now();
       const cpu = (usage.user + usage.system) / 1000 / Math.max(1, now - lastTime);
@@ -96,6 +96,7 @@ export function answer({
         dispatch: game.dispatchDelay.snapshot(),
         committed: store.committed,
         regions,
+        ...(game.rooms && { arena: { ...game.arena?.stats, limit: game.rooms.limit, limited: game.load.arena.limited } }),
         restarts: game.restarts,
         population: game.players.size,
         pending: store.pending,
@@ -221,6 +222,7 @@ export function answer({
           name: a ? a.hero.name : null,
           invite: !!invited,
           callings: store.callings,
+          arena: store.arena(a ? a.id : undefined) || undefined,
           v: VERSION,
           provider: signIn.label,
           pending,
@@ -456,7 +458,8 @@ export function answer({
       if (ending() || !a || a.leaving || socket.destroyed) return socket.destroy();
       online.handleUpgrade(req, socket, head, (ws) => {
         ws.on('error', () => ws.terminate());
-        game.join(ws, a, url.searchParams.has('take'), url.searchParams.get('resume') ?? '');
+        const { searchParams: asked } = url;
+        game.join(ws, a, asked.has('take'), asked.get('resume') ?? '', asked.has('arena'));
       });
     } catch {
       socket.destroy();

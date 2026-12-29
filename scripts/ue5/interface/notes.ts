@@ -1,66 +1,57 @@
-/** Presentation for native events. Keep the lifetimes, grouping, names and typography of Banners. */
-import { BIOME_NAMES, BLADES, BLESSINGS, BLESSING_ORDER, CRESCENT, DIPPER, FORMATIONS, FORMATION_ORDER, INTENT, LEVIN, MYRIAD, ORDEAL, PARRY, POINT, STILL, TEMPER, TOLL, WHEEL } from '../../../src/game/config';
-import { rankAt, roman } from '../../../src/ui/format';
-import { hud, type HudBanner } from '../../../src/ui/store';
+/** Tells of native events with the words, the lifetimes and the grouping that the web game has. */
+import { BLESSING_ORDER, FORMATION_ORDER } from '../../../src/game/config';
+import { Hints, notices, type Notice } from '../../../src/ui/notices';
+import { hud } from '../../../src/ui/store';
 
+const FAMILIES = ['slash', 'pierce', 'crush'] as const;
 let next = 0, claws = 0, volleys = 0, trials = 0;
-const told = new Set<string>();
+const hints = new Hints();
 export function resetHints() {
   claws = volleys = trials = 0;
-  told.clear();
+  hints.clear();
 }
-function show(kind: HudBanner['kind'], title: string, sub: string, once = false) {
-  if (once && told.has(title)) return;
-  if (once) told.add(title);
-  hud.set({ banner: { id: ++next, kind, title, sub } });
+function show(notice: Notice | null) {
+  if (notice) hud.set({ banner: { id: ++next, ...notice } });
 }
 
 export function signal(type: string, value = 0, tier = 0) {
   switch (type) {
-    case 'returned': return show('formation', 'Kiếm Trận', 'Your blades know three formations', true);
+    case 'returned': return show(hints.give('formations'));
     case 'formation': {
-      const layout = FORMATIONS[FORMATION_ORDER[value]];
+      const layout = FORMATION_ORDER[value];
       if (!layout) return;
-      told.add('Kiếm Trận');
-      return show('formation', layout.name, layout.rule);
+      hints.skip('formations');
+      return show(notices.formation(layout));
     }
-    case 'offer': return show('offer', 'Three lotuses open', 'Stand in one to take its blessing', true);
+    case 'offer': return show(hints.give('offer'));
     case 'blessing': {
-      const gift = BLESSINGS[BLESSING_ORDER[value]];
-      if (!gift) return;
-      return show('blessing', tier > 1 ? gift.name + ' ' + roman(tier) : gift.name, tier > 1 ? gift.again : gift.first);
+      const gift = BLESSING_ORDER[value];
+      return gift && show(notices.blessing(gift, tier));
     }
-    case 'temper': return show('temper', TEMPER.name, 'Every wave you survive makes you stronger', true);
-    case 'ordeal': return show('ordeal', ORDEAL.name, trials++ === 0 ?
-      'Heaven tries you. Dash clear, or slash as it falls' : value + ' bolts for ' + rankAt(tier).name);
-    case 'caught': return show('counter', LEVIN.name, 'Your blades hold the bolt: their next blows are thunder', true);
-    case 'passed': return show('temper', 'Vượt Kiếp', value === tier ?
-      'You took every bolt: tempered once more' : 'Not a bolt has touched you: tempered once more');
-    case 'wave': return show('wave', 'Wave ' + value, BIOME_NAMES[hud.get().biome].meaning);
-    case 'toll': return show('toll', TOLL.name, 'Strike the great bell: all who hear it reel', true);
+    case 'temper': return show(hints.give('temper'));
+    case 'ordeal': return show(notices.ordeal(trials++ === 0, value, tier));
+    case 'caught': return show(hints.give('bolt'));
+    case 'passed': return show(notices.passed(value === tier));
+    case 'wave': return show(notices.floor(value, hud.get().biome));
+    case 'toll': return show(hints.give('toll'));
     case 'claw':
-      if (++claws === 5) show('turned', PARRY.name, 'Slash as the ring closes, and the blow turns aside', true);
+      if (++claws >= 5) show(hints.give('turned'));
       return;
     case 'volley':
-      if (++volleys === 4) show('point', POINT.name, 'Hold the volley: every blade gets a foe of its own', true);
+      if (++volleys >= 4) show(hints.give('point'));
       return;
-    case 'edge': return show('edge', CRESCENT.name, 'The katana is full of souls: its third cut lets them fly', true);
-    case 'wheel': return show('wheel', WHEEL.name, 'Fervor can turn the blades into a wheel', true);
-    case 'still': return show('still', STILL.name, 'A dodge at the last moment stills the pond', true);
-    case 'turned': return show('turned', DIPPER.name, 'Slash as fire reaches you, and it flies back', true);
-    case 'myriad': return show('myriad', MYRIAD.name, MYRIAD.meaning);
-    case 'mark': told.add(POINT.name); return;
-    case 'intent': return show('myriad', INTENT.name, 'Your sword intent is full: call the ten thousand swords', true);
-    case 'rank': {
-      const { name, meaning } = rankAt(value);
-      return show('rank', name, meaning);
-    }
+    case 'edge': return show(hints.give('edge'));
+    case 'wheel': return show(hints.give('wheel'));
+    case 'still': return show(hints.give('still'));
+    case 'turned': return show(hints.give('fire'));
+    case 'myriad': return show(notices.myriad());
+    case 'mark': return hints.skip('point');
+    case 'intent': return show(hints.give('intent'));
+    case 'rank': return show(notices.rank(value));
     case 'merge':
     case 'blade': {
-      const blade = BLADES[(['slash', 'pierce', 'crush'] as const)[value]];
-      if (!blade) return;
-      if (type === 'merge') show('merge', blade.name + ' ' + roman(tier), 'Two blades became one');
-      else show('blade', blade.name, blade.meaning + ' joins the fan');
+      const family = FAMILIES[value];
+      if (family) show(type === 'merge' ? notices.forged(family, tier, false) : notices.blade(family));
     }
   }
 }

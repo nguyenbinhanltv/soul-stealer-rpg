@@ -38,10 +38,85 @@ LOW = [
     ('order: low ? ORDER.stroke : ORDER.arc,\n      reflect: !low,', 'order: ORDER.arc,\n      reflect: true,'),
 ]
 
+# What the web has of its own in the light: the scenery of the season, which is
+# there only while its flag is on, and the format of the map of shadows. Undone
+# place by place, every file must be the one the desktop was made from.
+SCENERY = {
+    'environment': [
+        ("import { flags } from '../flags';\n", ''),
+        ("import { SeasonLight } from './season';\n", ''),
+        ('  /** The light of the sky and the mist of the season, for the scenery that has them. */\n'
+         '  readonly season?: SeasonLight;\n', ''),
+        ('  /** `open`: nothing there mirrors the sky, as the map of the Tower does, so that share of its light is counted in. */\n'
+         '  constructor(biome: BiomeId, open = false, scenery = flags.scenery) {', '  constructor(biome: BiomeId) {'),
+        ('    if (!scenery) return;\n    this.season = new SeasonLight(biome, open);\n'
+         '    Object.assign(this.uniforms, this.season.uniforms);\n', ''),
+        ('    this.season?.turn(biome, omen);\n', ''),
+        ('      const come = MathUtils.smoothstep(this.blend, 0.04, 0.86);\n'
+         '      blendPalette(this.palette, this.before, this.after, come);\n      this.season?.blend(come);\n',
+         '      blendPalette(this.palette, this.before, this.after, MathUtils.smoothstep(this.blend, 0.04, 0.86));\n'),
+        ('    this.season?.update();\n', ''),
+    ],
+    'stylized': [
+        ("import { dress, type Grain } from './grain';\n", ''),
+        ('  /** What that grain is of. Told apart only with the scenery of `env.season`. */\n  grain?: Grain;\n', ''),
+        ('detail = 0, grain, snow', 'detail = 0, snow'),
+        ("  if (env.season && detail > 0 && grain) defines.ST_GRAIN = defines[`ST_${grain.toUpperCase()}`] = '';\n", ''),
+        ('    if (env.season) dress(shader);\n', ''),
+        ("${env.season ? ',sky' : ''}", ''),
+    ],
+    'world/diorama': [
+        ("import type { Grain } from '../grain';\n", ''),
+        ("const GRAIN: Record<string, Grain> = { M_Stone: 'stone', M_Wood: 'wood' };\n"
+         '/** What a part of a model is made of, by the name of its material. Bronze and leaves have no grain. */\n'
+         'export const grainOf = (template: { name: string }): Grain | undefined => GRAIN[template.name];\n', ''),
+        ("env: RenderContext['env'], grain = grainOf(template)) {", "env: RenderContext['env']) {"),
+        ('grain, snow', 'snow'),
+        ('      // Paving, rocks and banks are one body, so that they are one draw.\n'
+         "      material = stageSurface(template, env, template.name === 'M_Stone' ? 'bank' : undefined);\n",
+         '      material = stageSurface(template, env);\n'),
+    ],
+    'world/greatBell': [
+        ("import { grainOf } from './diorama';\n", ''),
+        ('    const source = part.material as MeshStandardMaterial;\n', ''),
+        ('stylize(source.clone()', 'stylize((part.material as MeshStandardMaterial).clone()'),
+        ('grain: grainOf(source), ', ''),
+    ],
+    'world/lanterns': [
+        ('export const REACH', 'const REACH'),
+        ('/** Mostly steady, with an occasional gutter, each flame on its own clock. */\nexport const flicker = (t: number) =>\n'
+         '  0.9 + 0.07 * Math.sin(t * 2.3) + 0.05 * Math.sin(t * 5.9 + 1.3) - 0.22 * Math.max(0, Math.sin(t * 0.31) * Math.sin(t * 1.13) - 0.72);\n', ''),
+        ("    grain: 'stone',\n", ''),
+        ('      for (let i = 0; i < count; i++) {\n        // The gust',
+         '      for (let i = 0; i < count; i++) {\n        // Mostly steady, with an occasional gutter, each flame on its own clock.\n'
+         '        const t = frame.time * 1.7 + i * 13.7;\n'
+         '        const flicker = 0.9 + 0.07 * Math.sin(t * 2.3) + 0.05 * Math.sin(t * 5.9 + 1.3)'
+         ' - 0.22 * Math.max(0, Math.sin(t * 0.31) * Math.sin(t * 1.13) - 0.72);\n        // The gust'),
+        ('flicker(frame.time * 1.7 + i * 13.7) *', 'flicker *'),
+    ],
+    'world/lights': [
+        ("import { Haze } from '../haze';\nimport { shadowTarget } from '../targets';\n", ''),
+        ('export const HAZE_DISTANCE', 'const HAZE_DISTANCE'),
+        ('  /** The mirror is drawn first and reads the map, so the card has to have it by then, though there is nothing in it yet. */\n'
+         '  const mapped = (size: number) => {\n    key.shadow.mapSize.setScalar(size);\n    const map = shadowTarget(size);\n'
+         '    ctx.renderer.initRenderTarget(map);\n    key.shadow.map = map;\n  };\n  mapped(ctx.quality.shadowSize);\n',
+         '  key.shadow.mapSize.setScalar(ctx.quality.shadowSize);\n'),
+        ('env.season ? new Haze() : new FogExp2', 'new FogExp2'),
+        ('      if (env.season) {\n        env.season.power = 1 - CLOUDED.fill * heaven + GLARE.fill * glare;\n'
+         "        env.season.uniforms.uFine.value = ctx.quality.level === 'low' ? 0 : 1;\n      }\n", ''),
+        ('      if (fog instanceof Haze) fog.mist = env.season!.mist;\n', ''),
+        ('      key.shadow.map?.dispose();\n      mapped(quality.shadowSize);\n',
+         '      key.shadow.mapSize.setScalar(quality.shadowSize);\n      key.shadow.map?.dispose();\n      key.shadow.map = null;\n'),
+    ],
+}
+
 # The world extracts two drawing layers. Pin the complete new files AND the GLSL
 # consumed by UE from 09d97f4. The moving mote shader belongs only to the web,
 # and so do the glints drawn in ink: who does not ask for them gets the old shader.
 LAYERS = {
+    # Only the formats of its buffers and when they are made have changed on the web.
+    'post': ('25a6750623dc789b2b985fecccb5f17834815775b3c53f507bf8688d4cce81c4',
+             ('FINAL',), '3e2b5dc16074d0b6b8bb3cad25a4cf48affa04b464f13ea1fbe006b9270946e1'),
     'vfx/glints': ('4d80d91dc4aa204081a36454cf30cfdcb285ab7e7fbffa20f36b53fd3b61ee42',
                    ('VERTEX', 'FRAGMENT'), '12631b536f74cd3246da65a4a2fee5a1581463ceabaaa20e64dcddef2392603a'),
     'vfx/telegraphs': ('a0190460b4bf53350cd0cebb9192ef350d62d645536689da0b34aa0c8364db99',
@@ -55,6 +130,14 @@ def digest(text):
     return hashlib.sha256(text.encode('utf-8')).hexdigest()
 
 
+def undone(text, changes):
+    for new, old in changes:
+        if text.count(new) != 1:
+            return text
+        text = text.replace(new, old, 1)
+    return text
+
+
 def matches(name, text, original):
     current = digest(text)
     if current == original:
@@ -62,6 +145,8 @@ def matches(name, text, original):
     if name == 'vfx/arcs' and all(text.count(new) == 1 for new, _ in LOW):
         for new, old in LOW:
             text = text.replace(new, old, 1)
+    if name in SCENERY:
+        return digest(undone(text, SCENERY[name])) == original
     if name in CONTEXT:
         return digest(text.replace('ctx: ' + CONTEXT[name], 'ctx: RenderContext', 1)) == original
     if name == 'vfx/clear' and GROUND in text:
