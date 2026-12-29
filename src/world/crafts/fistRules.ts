@@ -122,7 +122,7 @@ function follow(z: Zone, p: Adept) {
     z.spent(p);
     craft.chain = undefined;
   }
-  if (last && skill === 'chain_push') craft.driven = { ids: struck.map(({ id }) => id), from: here(p), until: z.t + chain.push.over };
+  if (last && skill === 'chain_push') craft.driven = { ids: struck.map(({ id }) => id), from: here(p), until: z.t + chain.push.over - 1 };
   z.act(p, skill, began, nth + 1, p, offset(p, p.face, last ? spans[skill] : blow.reach), family);
 }
 function drive(z: Zone, { craft }: Adept) {

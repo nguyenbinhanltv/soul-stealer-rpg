@@ -229,7 +229,7 @@ export const fresh = () => ({
   chain: undefined as { skill: Chain; began: number; family: Family } | undefined,
   /** What he has hit with last, for Liên Hoàn, and until when that counts. */
   link: undefined as { by: Opener; until: number; family: Family } | undefined,
-  /** Those he drives back, from where, and until when. */
+  /** Those he drives back, from where, and the last tick in which he does. */
   driven: undefined as { ids: string[]; from: Point; until: number } | undefined,
 });
 /** What his own page is told of it: for how many ticks the ward has stood and how many blows it has taken, and what he has hit

@@ -370,9 +370,9 @@ describe('in a match', () => {
     expect(Object.values(frameData).flatMap((moves) => Object.entries<Move>(moves)).filter(([, move]) => move.fells).map(([name, { fells, planned }]) => [name, fells, planned])).toEqual([
       ['wheel', 'close', undefined],
       ['myriad', 'last', undefined],
-      ['quake', 'all', true],
+      ['quake', 'all', undefined],
     ]);
-    // Those that are not only planned belong to the open world. Here a swordsman has none of them.
+    // All of them belong to the open world. Here neither a swordsman nor a fist fighter has any.
     expect(match(['sword', 'fist']).p.map((p) => p.craft)).toEqual([undefined, undefined]);
     lend('all');
     const off = match(['sword', 'fist'], false);
