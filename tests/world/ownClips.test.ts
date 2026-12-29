@@ -124,19 +124,21 @@ describe('the switch', () => {
   const named = (clips: readonly AnimationClip[], name: string) => clips.find((clip) => clip.name === name);
 
   it('is off, and both do these nine as the ronin does', () => {
-    expect(new WorldCast(assets, new Scene(), { flashes: 'full' } as Settings).ownClips).toBe(false);
+    // Putting a cast together takes far longer than asking it.
+    const [lent, theirs] = [new WorldCast(assets, new Scene(), { flashes: 'full' } as Settings), castOf(true)];
+    expect(lent.ownClips).toBe(false);
     for (const id of TWO) {
-      const [old, own] = [castOf(false).clips(id), castOf(true).clips(id)];
+      const [old, own] = [lent.clips(id), theirs.clips(id)];
       expect(old.map(({ name }) => name).sort(), id).toEqual(own.map(({ name }) => name).sort());
       for (const { name } of own) {
         expect(named(own, name), `${id} ${name}`).toBe(named(assets.clips(id), name));
         expect(named(old, name), `${id} ${name}`).toBe(named(assets.clips(BORROWED.includes(name) ? 'ronin' : id), name));
       }
       // Whatever the ronin moves in them, they have too.
-      const { model } = castOf(false).pattern(id).shape.bones();
-      for (const name of BORROWED) expect(named(castOf(false).moving(id, model), name)!.tracks.length, `${id} ${name}`).toBeGreaterThan(20);
+      const played = lent.moving(id, lent.pattern(id).shape.bones().model);
+      for (const name of BORROWED) expect(named(played, name)!.tracks.length, `${id} ${name}`).toBeGreaterThan(20);
     }
-    expect(castOf(true).clips('ronin')).toBe(assets.clips('ronin'));
+    expect(theirs.clips('ronin')).toBe(assets.clips('ronin'));
   });
 
   const poseOf = (calling: 'fist' | 'seal', more: Partial<Pose> = {}) =>
