@@ -24,6 +24,8 @@ const AGAIN = [30_000, 60_000, 120_000, 300_000, 600_000];
 const TRIES = 5;
 /** So many accounts that have been here are remembered with what they had not handed in. */
 const PARKED = 3;
+/** And so many that he has been shown an offer of. */
+const ASKED = 8;
 
 export type Offer = {
   here: TowerProfile;
@@ -54,7 +56,7 @@ export type TowerState =
       waiting: Lists | null;
       imports: TowerView['imports'];
       today?: TowerView['today'];
-      /** What the last run has brought to the open world. */
+      /** What the run that the board has counted last has brought to the open world, as soon as it is there. */
       brought?: { wave: number; ash: number };
     };
 
@@ -76,6 +78,8 @@ interface Memory {
   runs?: Run[];
   /** When a setting was last touched here, as long as the account has not heard of it. */
   touched?: Partial<Record<Shared, number>>;
+  /** Accounts whose offer he has been shown. */
+  asked?: string[];
 }
 
 /** Without storage it lasts for this visit. */
@@ -132,6 +136,11 @@ export class TowerLink {
   private tail: Promise<unknown> = Promise.resolve();
   private missed = 0;
   private brought?: View['brought'];
+  /** The run that the board has counted last. */
+  private latest?: string;
+  private told: TowerState = { state: 'off' };
+  /** Accounts whose offer he has been shown on this visit, should the storage have no room for that. */
+  private readonly heard = new Set<string>();
 
   /** `whole`: a page on which nobody plays the Tower sees to the settings only. */
   constructor(
@@ -169,9 +178,25 @@ export class TowerLink {
   /** The board has counted this run. */
   earned(run: string): void {
     const account = memory().tie?.account ?? null;
+    this.latest = run;
     this.brought = undefined;
+    // What the one before it has brought must not pass for what this one brings.
+    if (this.told.state === 'kept' && this.told.brought) this.tell({ ...this.told, brought: undefined });
     remember((m) => ({ ...m, runs: [...(m.runs ?? []).filter((it) => it.run !== run), { run, at: Date.now(), account }].slice(-50) }));
     this.soon(0);
+  }
+
+  /** Whether both sides wait for an answer of which he has not heard yet. They come up by themselves only that once. */
+  get unasked(): boolean {
+    const account = this.shown?.account;
+    return this.told.state === 'offer' && !!account && !this.heard.has(account) && !memory().asked?.includes(account);
+  }
+  /** He has both sides before him. */
+  asked(): void {
+    const { shown } = this;
+    if (!shown) return;
+    this.heard.add(shown.account);
+    remember((m) => ({ ...m, asked: [shown.account, ...(m.asked ?? []).filter((it) => it !== shown.account)].slice(0, ASKED) }));
   }
 
   /** Holds this browser against the account, there and back. */
@@ -245,6 +270,11 @@ export class TowerLink {
     });
   }
 
+  private tell(state: TowerState): void {
+    this.told = state;
+    this.here.tell(state);
+  }
+
   // --- One thing after the other ----------------------------------------------------
 
   private turn(job: () => Promise<void>): Promise<void> {
@@ -256,10 +286,10 @@ export class TowerLink {
         this.missed = 0;
       } catch (error) {
         if (this.abort.signal.aborted) return;
-        if (error instanceof Off) this.here.tell({ state: 'off' });
-        else if (error instanceof Refused) this.here.tell({ state: 'held', why: error.message });
+        if (error instanceof Off) this.tell({ state: 'off' });
+        else if (error instanceof Refused) this.tell({ state: 'held', why: error.message });
         else {
-          this.here.tell({ state: error instanceof Full ? 'full' : 'away' });
+          this.tell({ state: error instanceof Full ? 'full' : 'away' });
           this.later();
         }
       }
@@ -311,7 +341,7 @@ export class TowerLink {
     const { profile: there } = view;
     const both = join(there, here);
     this.shown = view;
-    this.here.tell({ state: 'offer', here, there, both: fitting(both, there), crowded: crowd(both), other });
+    this.tell({ state: 'offer', here, there, both: fitting(both, there), crowded: crowd(both), other });
   }
   /** Tells the account what has been done here `since`, and puts here what it holds then. `last` is done to it at the end. */
   private async exchange(view: View, mine: TowerProfile, since: Seen, { aside = false, last }: { aside?: boolean; last?: (all: TowerProfile) => TowerProfile } = {}): Promise<void> {
@@ -416,7 +446,7 @@ export class TowerLink {
     const { profile, imports, today } = view;
     const { all, ...lists } = this.lists(view);
     this.listed = all;
-    this.here.tell({ state: 'kept', profile, ...lists, imports, ...(today && { today }), ...(brought && { brought }) });
+    this.tell({ state: 'kept', profile, ...lists, imports, ...(today && { today }), ...(brought && { brought }) });
   }
 
   // --- Runs ------------------------------------------------------------------------------
@@ -433,6 +463,7 @@ export class TowerLink {
         // It counts for the record of the account, and for the fighter as soon as there is one.
         if (paid && !paid.today) remember((m) => ({ ...m, runs: m.runs?.map((it) => (it.run === run ? { ...it, idle: true } : it)) }));
         else keep((it) => it.run !== run);
+        if (paid && run !== this.latest) delete paid.brought;
         if (paid && !this.take(paid, this.left, { had: memory().tie?.had, copies: true })) this.show(paid);
       }
     } catch (error) {

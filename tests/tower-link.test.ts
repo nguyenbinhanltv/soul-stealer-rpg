@@ -281,6 +281,49 @@ describe('a browser and an account', () => {
     expect(holds(gather()!, red)).toEqual([]);
     expect(account.imports).toEqual([]);
   });
+  it('come up by themselves once for each account, and wait on their page after that', async () => {
+    played(red);
+    signIn().write(blue);
+    const it = open();
+    expect(it.link.unasked).toBe(false);
+    await it.link.sync();
+    expect(it.link.unasked).toBe(true);
+    it.link.asked();
+    expect(it.link.unasked).toBe(false);
+    // Nothing was answered, so both sides are still there, for the next visit as well.
+    const later = open();
+    await later.link.sync();
+    expect([later.state.state, later.link.unasked]).toEqual(['offer', false]);
+    signIn().write(blue);
+    await later.link.sync();
+    expect([later.state.state, later.link.unasked]).toEqual(['offer', true]);
+    page.room = 0;
+    later.link.asked();
+    expect(later.link.unasked).toBe(false);
+  });
+  it('believe nothing that somebody has written into the storage by hand', async () => {
+    const mine = played(red);
+    page.setItem('hon-kiem.record', JSON.stringify({ wave: 1e9, points: -5, time: 'x' }));
+    page.setItem('hon-kiem.souls', JSON.stringify({ foes: { husk: 40, nobody: 9, warden: -3 }, blades: { crush: 99 } }));
+    page.setItem('hon-kiem.duels', '{"warden":');
+    page.setItem(MANUAL, JSON.stringify([1e6, 'a', null, 3]));
+    page.setItem('hon-kiem.tower', '[broken');
+    const account = signIn();
+    account.write(blue);
+    const it = open();
+    await it.link.sync();
+    const { here, both } = it.state as TowerState & { state: 'offer' };
+    // What is offered is a profile like any other, which the server takes as it is.
+    expect(readProfile(here)).toEqual(here);
+    expect(readSent(here)).not.toBeNull();
+    expect(Object.keys(here.foes)).not.toContain('nobody');
+    expect(here.blades.crush).toBeLessThanOrEqual(5);
+    expect([here.school, here.builds]).toEqual([mine.school, mine.builds]);
+    await it.link.confirm();
+    expect(account.profile).toEqual(both);
+    expect(readProfile(account.profile)).toEqual(account.profile);
+    expect(holds(account.profile, blue)).toEqual([]);
+  });
   it('go by the account when he declines, and what was here is put aside', async () => {
     const mine = played(red);
     const account = signIn();
@@ -733,6 +776,32 @@ describe('a run that the board has counted', () => {
     it.link.earned(id);
     await it.link.sync();
     expect(account.today).toEqual({ paid: 12, most: 210 });
+  });
+  it('is not taken for the one before it', async () => {
+    const { it } = await fighter();
+    it.link.earned(reached(12));
+    await it.link.sync();
+    expect(it.state).toMatchObject({ brought: { wave: 12, ash: 12 } });
+    // The board is slow this time. What the first one has brought is said no more, and today stays.
+    line.board = 502;
+    const [second, third] = [reached(4), reached(6)];
+    it.link.earned(second);
+    expect(it.state).toMatchObject({ state: 'kept', today: { paid: 12, most: 210 } });
+    expect(it.state).not.toMatchObject({ brought: expect.anything() });
+    it.link.earned(third);
+    line.board = 200;
+    await it.link.sync();
+    expect(it.state).toMatchObject({ brought: { wave: 6, ash: 6 }, today: { paid: 22, most: 210 } });
+    // An older one is paid while the last one still waits for the board: that is not what the last one has brought.
+    it.link.earned(reached(3));
+    it.link.earned(reached(8));
+    line.meanwhile = (asked) => asked === 'receipt' && (line.board = 502);
+    await it.link.sync();
+    expect(it.state).toMatchObject({ today: { paid: 25, most: 210 } });
+    expect(it.state).not.toMatchObject({ brought: expect.anything() });
+    Object.assign(line, { meanwhile: null, board: 200 });
+    await it.link.sync();
+    expect(it.state).toMatchObject({ brought: { wave: 8, ash: 8 }, today: { paid: 33, most: 210 } });
   });
   it('waits while the board, the world or the key is away, and the Tower is kept all the same', async () => {
     const { account, it } = await fighter();
