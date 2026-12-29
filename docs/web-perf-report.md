@@ -74,7 +74,7 @@ Quỷ Môn with four fighters, two swords, a fist and an array master, who all u
 
 | | Low | Medium | High |
 | --- | ---: | ---: | ---: |
-| Draw calls, 95th percentile, before → after | 58 → 59 | 71 → 72 | 71 → 72 |
+| Draw calls, 95th percentile, before → after | 58 → 60 | 71 → 73 | 71 → 73 |
 | With the new pieces | 65 | 80 | 80 |
 | Ceiling of the plan for four, 70 + 2.5 n and 110 + 4 n | 80 | 126 | 126 |
 | Processor, 95th percentile in ms, before → after | 1.0 → 1.5 | 1.8 → 1.7 | 1.4 → 1.5 |

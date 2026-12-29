@@ -8,6 +8,7 @@ import { ORDER } from '../../src/render/vfx/shading';
 import type { PondContext } from '../../src/render/world/water';
 import { ghostsOf } from '../../src/render/worldActor';
 import { WorldEffects } from '../../src/render/worldEffects';
+import { DUST, Run } from '../../src/render/worldFists';
 import { WorldGround } from '../../src/render/worldGround';
 import { inkFor } from '../../src/render/worldInk';
 import { WorldKit } from '../../src/render/worldKit';
@@ -77,6 +78,19 @@ it('puts his marks on the ground under every warning, in every area', () => {
   expect(order('ground')[0]).toBeLessThan(ORDER.telegraph);
   // What a rival leaves there is a warning itself, but not above one with a clock.
   expect(hostile).toBe(order('ground')[0]);
+  // The wind of his circle goes round above the ground, but whoever stands in it has to see what is coming.
+  const sweeps = (rival?: true) => {
+    const { fx, scene, frame } = effects();
+    frame();
+    fx.receive([{ type: 'pulse', by: 'seal', ...pt(0, 3), family: 'slash', amount: 5, chained: true, ...(rival && { remote: true, hostile: true }) }], pt(0, 0));
+    for (let i = 0; i < 6; i++) frame();
+    const orders = scene.children.filter((o) => o.name === 'vfx.arcs' && o.visible).map((o) => o.renderOrder);
+    fx.dispose();
+    return orders;
+  };
+  expect(sweeps()).toEqual([ORDER.stroke]);
+  expect(ORDER.stroke).toBeLessThan(order('ground')[0]);
+  expect(sweeps(true)).toEqual([ORDER.arc]);
   kit.dispose();
   ground.dispose();
 });
@@ -109,8 +123,8 @@ it('lends the one great sword to a friend until he wants it himself', () => {
   fx.dispose();
 });
 
-/** Everything a calling can do or have done to it, that is not a danger. */
-const deeds = (calling: Calling, remote?: true): Effect[] => {
+/** Everything a calling can do or have done to it, that is not a danger. What needs something else first comes with it. */
+const deeds = (calling: Calling, remote?: true): Effect[][] => {
   const by = calling === 'sword' ? undefined : calling,
     at = { x: 0, z: 0, by, remote, to: pt(0, 3) },
     list: Effect[] = [];
@@ -120,8 +134,15 @@ const deeds = (calling: Calling, remote?: true): Effect[] => {
   }
   for (const amount of [1, 2, 3]) list.push({ ...at, type: 'swing', amount }, { ...at, type: 'swing', amount, chained: true });
   for (const form of ['wide', 'narrow'] as const) list.push({ ...at, type: 'swing', amount: 3, form });
-  for (const type of ['dash', 'rush', 'hit', 'parry', 'heal', 'ascend', 'fade', 'soul'] as const) list.push({ ...at, type, amount: type === 'hit' ? 4 : 0 }, { ...at, type, amount: 1 });
-  return list;
+  for (const type of ['dash', 'rush', 'hit', 'parry', 'heal', 'ascend', 'soul', 'death'] as const) list.push({ ...at, type, amount: type === 'hit' ? 4 : 0 }, { ...at, type, amount: 1 });
+  const alone = list.map((deed) => [deed]);
+  if (calling !== 'seal') return alone;
+  // A beat strikes who stands inside, and a circle that goes out leaves ash.
+  const circles = families.flatMap((family): Effect[][] => [
+    [{ type: 'hit', x: 0, z: 0, amount: 4, remote }, { ...at, type: 'pulse', family, amount: 5 }],
+    [{ type: 'fade', x: 0, z: 3, by, remote }, { ...at, type: 'cast', family, amount: 3 }],
+  ]);
+  return [...alone, ...circles];
 };
 /** Red, orange and amber belong to danger. */
 const warm = (c: Color) => {
@@ -129,11 +150,13 @@ const warm = (c: Color) => {
   return s > 0.25 && l > 0.02 && (h < 0.2 || h > 0.86);
 };
 
-/** The colour of every single thing in the last frame, a rung of a stroke like a mark on the ground. */
+/** The colour of every single thing in the last frame, a rung of a stroke like a mark on the ground, a grain of dust or ash. */
 function* tints(scene: Scene) {
   for (const { geometry, name, visible } of scene.children as Mesh[]) {
-    const tint = visible && geometry?.getAttribute('aTint');
-    if (!tint) continue;
+    if (!visible || !geometry || !name.startsWith('vfx.')) continue;
+    const tint = geometry.getAttribute('aTint') ?? geometry.getAttribute('aLook');
+    // Nothing is drawn that this test does not see.
+    expect(tint, name).toBeDefined();
     const { instanceCount } = geometry as unknown as { instanceCount?: number },
       { count: drawn } = geometry.drawRange,
       many = instanceCount ?? geometry.index!.getX(drawn - 1) + 1;
@@ -148,24 +171,31 @@ it('never colours what a player does like a danger, whatever he plays', () => {
       if (family) expect(inkFor({ type, family })).toBe(FAMILY_COLORS[family]);
       expect(warm(inkFor({ type, family, hostile: true }))).toBe(true);
     }
-  const { fx, scene, frame } = effects();
+  const { fx, scene, frame } = effects(),
+    /** The one warm thing there is: what a fist kicks up is the sand it stands on. */
+    sand = (c: Color) => Math.abs(c.r / c.b - DUST.r / DUST.b) + Math.abs(c.g / c.b - DUST.g / DUST.b) < 1e-3;
   frame();
   for (const calling of callings)
     for (const remote of [undefined, true] as const)
-      for (const deed of deeds(calling, remote)) {
+      for (const [deed, ...first] of deeds(calling, remote)) {
         fx.clear();
         frame();
-        fx.receive([deed], pt(0, 0));
-        const seen = new Set<string>();
+        fx.receive([...first, deed], pt(0, 0));
+        const seen = new Set<string>(),
+          run = new Run(),
+          at = new Vector3();
         for (let i = 0; i < 20; i++) {
+          // His own dash is known before the region says so.
+          if (deed.type === 'dash' && calling === 'fist') fx.dash(run, at.setZ(0.4 * i), 0, { remote });
           frame();
           for (const { name, tint } of tints(scene)) {
             if (tint.r + tint.g + tint.b > 0) seen.add(name);
-            expect(warm(tint), [calling, deed.type, deed.form, name, tint.getHexString()].join(' ')).toBe(false);
+            const dust = name === 'vfx.sparks' && sand(tint);
+            expect(warm(tint) && !dust, [calling, deed.type, deed.form, name, tint.getHexString()].join(' ')).toBe(false);
           }
         }
-        // His own dash is known before the region says so: see WorldEffects.dash.
-        const quiet = deed.type === 'dash' || deed.type === 'fade' || (remote && ['heal', 'soul'].includes(deed.type)) || (calling === 'sword' && ['rush', 'palm'].includes(deed.type));
+        // Ghosts are pictures of the figure itself: see WorldActor.
+        const quiet = (deed.type === 'dash' && calling !== 'fist') || (remote && ['heal', 'soul'].includes(deed.type)) || (calling === 'sword' && ['rush', 'palm'].includes(deed.type));
         if (!quiet) expect(seen.size, [calling, deed.type, remote].join(' ')).toBeGreaterThan(0);
       }
   fx.dispose();
@@ -199,6 +229,24 @@ const lines = (work: (seals: WorldSeals) => void) => {
   work(new WorldSeals({ arcs: pool, lights: pool, sparks: pool, marks: ground, dangers: ground } as unknown as WorldKit, { flash: 1 }));
   return kinds;
 };
+it('lets whoever is struck be seen through the star of a drum', () => {
+  const signs: { kind: string; power?: number; cover?: number }[] = [],
+    pool = {
+      add: (kind: string) => {
+        const sign = { kind, at: new Vector3(), to: new Vector3(), tint: new Color() };
+        signs.push(sign);
+        return sign;
+      },
+      burst() {},
+    },
+    seals = new WorldSeals({ lights: pool, sparks: pool } as unknown as WorldKit, { flash: 1 });
+  seals.strike({ type: 'swing', x: 0, z: 0, to: pt(0, 1.3), amount: 3 }, 0, 1);
+  seals.block({ type: 'parry', x: 0, z: 0, amount: 1 }, 0, 1);
+  const drums = signs.filter(({ kind }) => kind === 'drum');
+  expect(drums.length).toBe(2);
+  // Its ink hides as much as `cover`, and its light half as much as `power`.
+  for (const { power, cover } of drums) expect(Math.max(cover!, power! / 2)).toBeLessThanOrEqual(0.45);
+});
 it('draws lightning in lines that bring their own edge of ink, and half of it for others', () => {
   const storm = (share: number) => lines((seals) => seals.storm({ type: 'pulse', x: 0, z: 0 }, 9, 0, FAMILY_COLORS.pierce, 1, share));
   expect(storm(1)).toEqual(Array(27).fill('brushed'));
@@ -216,13 +264,14 @@ it('writes no sign that could be read as a letter', () => {
 it('leaves ghosts of light, wind or ink behind a dash, by calling', () => {
   expect(ghostsOf).toEqual({ sword: SOUL_GHOSTS, fist: undefined, seal: WRITTEN_GHOSTS });
   const { fx, scene, frame } = effects(),
-    runner = new Vector3();
+    runner = new Vector3(),
+    run = new Run();
   frame();
   frame();
-  fx.dash(runner, 0, false);
   // The wind goes with him and stays behind him.
   for (let i = 0; i < 9; i++) {
     runner.z += 0.3;
+    fx.dash(run, runner, 0, {});
     frame();
   }
   const lights = scene.children.find((o) => o.name === 'vfx.glints') as Mesh,

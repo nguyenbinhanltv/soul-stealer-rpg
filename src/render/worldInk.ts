@@ -15,7 +15,7 @@ export function inkFor(e: Pick<Effect, 'type' | 'family' | 'hostile' | 'hurt'>) 
 }
 
 /** How much is seen of what others do. A circle stays, whatever the setting is: it is somebody's ground. */
-export function shareFor(e: Effect, mode: Strength = 'full') {
+export function shareFor(e: Pick<Effect, 'remote' | 'hostile'> & Partial<Effect>, mode: Strength = 'full') {
   if (!e.remote || e.hostile) return 1;
   if (mode === 'full') return 0.32;
   if (e.by === 'seal' && (e.type === 'cast' || e.type === 'pulse' || e.type === 'fade')) return 0.28;

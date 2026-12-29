@@ -35,6 +35,8 @@ const SHADOWS = { left: 24, shown: 264 };
  * every frame is shown for him first. */
 export class WorldKit {
   readonly arcs: Arcs;
+  /** Wind that goes round close to the ground, beneath every warning like his marks. */
+  readonly gusts: Arcs;
   readonly lights: Glints;
   readonly sparks: Sparks;
   readonly ribbons: Ribbons;
@@ -75,6 +77,7 @@ export class WorldKit {
       }),
       brush = readBrush(assets);
     this.arcs = new Arcs(ctx, uniforms);
+    this.gusts = new Arcs(ctx, uniforms, true);
     this.lights = new Glints(ctx, uniforms, true);
     this.sparks = new Sparks(ctx, uniforms);
     this.ribbons = new Ribbons(ctx, uniforms);
@@ -92,7 +95,7 @@ export class WorldKit {
     // Its shaders are those of the swords that fly, but its picture takes 12 MB: they are only spent once somebody calls it.
     this.great.hide();
     this.particles = [this.sparks, this.splinters];
-    this.pools = [this.arcs, this.walls, this.marks, this.dangers, this.lights, this.faces, this.shadows];
+    this.pools = [this.arcs, this.gusts, this.walls, this.marks, this.dangers, this.lights, this.faces, this.shadows];
     this.streams = [this.ribbons, this.strokes, this.inks, this.sparks, this.splinters, this.discs, this.slits];
   }
 

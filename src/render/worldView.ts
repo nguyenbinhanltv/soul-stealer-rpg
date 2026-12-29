@@ -29,6 +29,7 @@ import { kick, SwingLead } from '../world/hand';
 import { answerText, flashColor, healthDrain } from './worldFeedback';
 import { WorldBlades } from './worldBlades';
 import { WorldEffects } from './worldEffects';
+import { Run } from './worldFists';
 import { WorldThreats } from './worldThreats';
 import type { WorldLink } from '../net/world';
 import { boons, trigger } from '../world/huntingGrounds';
@@ -63,8 +64,8 @@ type Avatar = {
   plain?: boolean;
   /** Not drawn yet since he came into sight. */
   fresh: boolean;
-  /** In a dash whose wind has been set off. */
-  dashes?: boolean;
+  /** How far his last dash has come, if he goes on bare feet. */
+  run?: Run;
   target: Pose;
   departed?: { pose: Pose; since: number; tick: number };
 };
@@ -409,9 +410,13 @@ export class WorldView {
       !!animals?.[1],
     );
     // Bare feet leave dust and wind behind them. The other two leave ghosts, see WorldActor.
-    const dashes = a.anim === 'dash' && a.calling === 'fist';
-    if (dashes && !v.dashes && distance(a, this.predicted) < 19) this.effects.dash(root.position, a.face, !own, this.allies(link.frame));
-    v.dashes = dashes;
+    if (a.calling === 'fist') {
+      const run = (v.run ??= new Run());
+      // Others are drawn a little behind where they are, and some of the way is still to come when their pose is over.
+      if (a.anim !== 'dash' && !(run.going && distance(goal, root.position) > 1)) run.rest();
+      else if (distance(a, this.predicted) < 19)
+        this.effects.dash(run, root.position, a.face, own ? {} : { remote: true, hostile: this.rival(link.frame, a) }, this.allies(link.frame));
+    }
     if (own && link.frame?.areaPreview && !link.frame.duel && !link.staged) {
       const stroke = this.hand.draw(a, goal, v.actor.progress, time * 1000);
       if (stroke) {
@@ -433,6 +438,10 @@ export class WorldView {
       warned: this.threats.covers(goal, 1.2),
     });
     if (hoof) this.effects.hoof(root.position, v.actor.body.model.rotation.y, hoof, !!this.map?.winter);
+  }
+  /** Whether he is on the other side of a match. The region only says so of what somebody does. */
+  private rival(frame: Frame | undefined, { id }: Pose) {
+    return frame?.duel?.opponents.includes(id) || undefined;
   }
   /** How much he wants to see of what others do. The choice is only there where the area can be tried. */
   private allies(frame: Frame | undefined) {

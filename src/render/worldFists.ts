@@ -1,7 +1,5 @@
 import { Color, Vector3 } from 'three';
-import { PLAYER } from '../game/config';
-import { frameData } from '../world/moves';
-import { HZ, type Effect } from '../world/protocol';
+import type { Effect } from '../world/protocol';
 import { distance, offset, toward, type Point } from '../world/shore';
 import { COLORS } from './vfx/shading';
 import type { SparkRecipe } from './vfx/sparks';
@@ -10,7 +8,7 @@ import type { WorldKit } from './worldKit';
 
 /** Pale beside the light of a blade: what a fist moves is mostly air and dust. */
 const AIR = new Color('#cbf8ff');
-const DUST = new Color('#cbb596');
+export const DUST = new Color('#cbb596');
 const puffs: SparkRecipe = {
   kind: 'puff',
   life: [0.35, 0.7],
@@ -27,9 +25,11 @@ const puffs: SparkRecipe = {
 /** From under feet that dash: more of it than a blow sends up. */
 const kicked: SparkRecipe = { ...puffs, life: [0.4, 0.8], size: [0.16, 0.34], cover: 0.5 };
 const still = { x: 0, z: 0 };
-const { dash } = frameData.fist;
-/** Metres. */
-const dashes = (PLAYER.dashSpeed * dash.total) / HZ;
+/** Metres of a dash from one cloud to the next. */
+const STEP = 0.8;
+/** Seconds for which the wind of a dash is seen, and for which the region may still answer it. */
+const WIND = 0.26;
+const ANSWER = 0.35;
 const chips: SparkRecipe = {
   kind: 'spark',
   life: [0.16, 0.36],
@@ -58,6 +58,43 @@ export type Stance = {
   /** Seconds left. */
   left: number;
 };
+
+/** The dash of one fighter, as far as he has really come. When the region answers late he is put back and seen to go the same
+ * way again, which is still one dash: a place he has just kicked dust up from is not counted twice. */
+export class Run {
+  /** Where the next cloud rises, once he is a step past it, and on which side. */
+  readonly spot = { x: 0, z: 0 };
+  side = 0.2;
+  /** From when on wind may be set off, and until when he may be put back to go the same way again. */
+  wind = 0;
+  private answer = -Infinity;
+  private face = 0;
+  going = false;
+
+  /** For every frame in which he dashes. */
+  go(at: Point, face: number, now: number) {
+    const turned = Math.cos(face - this.face) < 0.9;
+    if (this.going && !turned) return;
+    const again = !turned && now < this.answer && this.past(at) < 0;
+    if (!again) Object.assign(this.spot, { x: at.x, z: at.z });
+    this.wind = again ? Infinity : now;
+    this.going = true;
+    this.face = face;
+  }
+  /** Metres that he is past the spot, the way he goes. */
+  past(at: Point) {
+    return (at.x - this.spot.x) * Math.sin(this.face) + (at.z - this.spot.z) * Math.cos(this.face);
+  }
+  step(now: number) {
+    Object.assign(this.spot, offset(this.spot, this.face, STEP));
+    this.side = -this.side;
+    this.answer = now + ANSWER;
+  }
+  /** For every frame in which he does not. */
+  rest() {
+    this.going = false;
+  }
+}
 
 /** What a fist fighter does. Every blow has a shape of its own, so that colour only has to tell the three systems apart. */
 export class WorldFists {
@@ -200,15 +237,19 @@ export class WorldFists {
     }
   }
 
-  /** A dash. His body stays whole: what is seen of it is the wind past both shoulders and the dust from under his feet. */
-  dash(at: Vector3, face: number, now: number, share: number) {
+  /** A dash, for this frame. His body stays whole: what is seen of it is the wind past both shoulders and the dust from under
+   * his feet, which rises where he has been. */
+  dash(run: Run, at: Vector3, face: number, now: number, share: number) {
     const power = share * (0.5 + 0.5 * this.light.flash);
-    // The wind goes with him, so it is given as places beside him.
-    for (const side of [-0.32, 0.32])
-      this.streak('cut', now + 0.02, 0.26, beside(still, face, -0.15, side), beside(still, face, -2.3, side * 1.25), 0.1, AIR, 1.2 * power, 1.05, 0.8).follow = at;
-    for (let i = 0; i < 6; i++) {
-      const p = beside(at, face, (dashes * i) / 6, i % 2 ? 0.2 : -0.2);
-      this.kit.sparks.burst(kicked, share < 1 ? 1 : 3, p.x, 0.12, p.z, -Math.sin(face), 0.5, -Math.cos(face), DUST, share, (i * dash.total) / HZ / 6);
+    run.go(at, face, now);
+    for (; run.past(at) >= STEP; run.step(now)) {
+      const p = beside(run.spot, face, 0, run.side);
+      this.kit.sparks.burst(kicked, share < 1 ? 1 : 3, p.x, 0.12, p.z, -Math.sin(face), 0.5, -Math.cos(face), DUST, share);
+      if (now < run.wind) continue;
+      run.wind = now + WIND;
+      // The wind goes with him, so it is given as places beside him.
+      for (const side of [-0.32, 0.32])
+        this.streak('cut', now, WIND, beside(still, face, -0.15, side), beside(still, face, -2.3, side * 1.25), 0.1, AIR, 1.2 * power, 1.05, 0.8).follow = at;
     }
   }
 

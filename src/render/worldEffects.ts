@@ -13,7 +13,7 @@ import type { SparkRecipe } from './vfx/sparks';
 import { shapeSwing, swingOf } from './vfx/swings';
 import type { PondContext } from './world/water';
 import type { WorldBlades } from './worldBlades';
-import { ascend, WorldFists, type Stance } from './worldFists';
+import { ascend, WorldFists, type Run, type Stance } from './worldFists';
 import { WorldFlights } from './worldFlights';
 import { WorldInk, inkFor, shareFor } from './worldInk';
 import { WorldKit } from './worldKit';
@@ -79,12 +79,13 @@ export class WorldEffects {
   hoof(at: Point, facing: number, side: number, winter: boolean) {
     this.tracks.step(at, facing, side, winter, this.kit.now);
   }
-  /** Bare feet have begun to dash. The figure knows that before the region says so, and which way they go. */
-  dash(at: Vector3, face: number, remote: boolean, allies?: Strength) {
-    const share = shareFor({ type: 'dash', by: 'fist', x: at.x, z: at.z, remote }, allies);
+  /** Bare feet dash, asked for on every frame of it before draw(). The figure knows that before the region says so, and how
+   * far they have come. */
+  dash(run: Run, at: Vector3, face: number, whom: Pick<Effect, 'remote' | 'hostile'>, allies?: Strength) {
+    const share = shareFor(whom, allies);
     if (!share) return;
-    whose.own = !remote;
-    this.fists.dash(at, face, this.kit.now, share);
+    whose.own = !whom.remote || !!whom.hostile;
+    this.fists.dash(run, at, face, this.kit.now, share);
     whose.own = true;
   }
   /** `allies`: how much he wants to see of what others do. */

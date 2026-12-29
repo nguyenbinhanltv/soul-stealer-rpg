@@ -78,7 +78,7 @@ const TURNS = [false, true] as const;
 export class WorldSeals {
   readonly circles: Circle[] = [];
   constructor(
-    private readonly kit: Pick<WorldKit, 'arcs' | 'lights' | 'sparks' | 'marks' | 'dangers'>,
+    private readonly kit: Pick<WorldKit, 'arcs' | 'gusts' | 'lights' | 'sparks' | 'marks' | 'dangers'>,
     private readonly light: { readonly flash: number },
   ) {}
   /** What a rival leaves on the ground is a warning. Everything else lies beneath those. */
@@ -185,7 +185,8 @@ export class WorldSeals {
     }
     const n = e.amount === 3 ? 2 : e.amount === 2 ? 1 : 0,
       front = { x: e.to.x, z: e.to.z + 0.4 };
-    if (n === 2) this.sign('drum', now, 0.46, front, 0.95, 1.2 * power, 0.92 * share);
+    // It stands on somebody who may be about to strike, so he is seen through it.
+    if (n === 2) this.sign('drum', now, 0.4, front, 0.95, 0.6 * power, 0.4 * share);
     else {
       const [x, y, tx, ty] = STROKES[n];
       this.brush(now, 0.4, { x: front.x + x, z: front.z }, CHEST + y, { x: front.x + tx, z: front.z }, CHEST + ty, 0.2, power, share);
@@ -240,7 +241,7 @@ export class WorldSeals {
     if (family === 'slash') {
       // Phong Trận: wind that goes round, close above the ground.
       for (let i = 0; i < (opening ? 3 : 1); i++) {
-        const arc = this.kit.arcs.add(now + 0.04 * i, 0.24, 0.3);
+        const arc = (e.hostile ? this.kit.arcs : this.kit.gusts).add(now + 0.04 * i, 0.24, 0.3);
         arc.at.set(e.x, 0.35 + 0.4 * i, e.z);
         arc.facing = circle.beat * 2.3 + i * 2.1;
         arc.from = 0;

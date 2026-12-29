@@ -30,6 +30,14 @@ ORDER = """      aboveEffects = false,
       batch.mesh.renderOrder = aboveEffects ? ORDER.glint + 1 : ORDER.telegraph;
 """
 
+# Only the open world asks for wind beneath its warnings. Taking out these three
+# places must give the reviewed file again, byte for byte.
+LOW = [
+    ("  /** `low`: for wind close to the ground, which lies beneath the warnings and is not mirrored. */\n", ''),
+    (', low = false) {', ') {'),
+    ('order: low ? ORDER.stroke : ORDER.arc,\n      reflect: !low,', 'order: ORDER.arc,\n      reflect: true,'),
+]
+
 # The world extracts two drawing layers. Pin the complete new files AND the GLSL
 # consumed by UE from 09d97f4. The moving mote shader belongs only to the web,
 # and so do the glints drawn in ink: who does not ask for them gets the old shader.
@@ -51,6 +59,9 @@ def matches(name, text, original):
     current = digest(text)
     if current == original:
         return True
+    if name == 'vfx/arcs' and all(text.count(new) == 1 for new, _ in LOW):
+        for new, old in LOW:
+            text = text.replace(new, old, 1)
     if name in CONTEXT:
         return digest(text.replace('ctx: ' + CONTEXT[name], 'ctx: RenderContext', 1)) == original
     if name == 'vfx/clear' and GROUND in text:
