@@ -33,13 +33,16 @@ Bảng tính cho hai người cùng điểm hạng và đã qua năm trận đ�
 | Mây Trời | High Cloud | 1.500 |
 
 - **Tro:** thắng 20, hòa 15, thua 10. Tính chung với Tháp trong mức 210 tro mỗi ngày của một kiếm sĩ. Hết mức thì điểm hạng vẫn đổi. Không có tu vi, đồ hay thứ gì làm mạnh thêm. Ai rời trận không có tro, và trận chưa xong hiệp nào không có tro cho ai.
-- **Bảng hạng:** một bảng chung và một bảng cho mỗi lớp, mỗi trang 25 người. Dòng của mình luôn hiện. Bảng có trong trang Võ Đài và trong Ghi chép ở sảnh.
+- **Bảng hạng:** một bảng chung và một bảng cho mỗi lớp, mỗi trang 25 người. Dòng của mình luôn hiện. Mỗi người chỉ có một danh hiệu, tính theo điểm chung, nên bảng của lớp cũng ghi danh hiệu đó. Bảng có trong trang Võ Đài và trong Ghi chép ở sảnh.
 
 ## Chống gian lận
 
 - **Cùng một đối thủ** chỉ tính ba trận trong 24 giờ, kể cả khi người đó dùng nhân vật khác của cùng tài khoản. Các trận sau vẫn đấu được nhưng không đổi điểm, không có tro. Trang kết quả và danh sách trận ghi lý do.
 - **Cùng một người:** hai nhân vật từng dùng chung một trình duyệt thì trận không tính.
 - **Rời trận** là thua. Lần đầu trong 24 giờ phải chờ 2 phút mới tìm trận hạng tiếp được, lần hai 10 phút, từ lần ba 60 phút. Rời khi đang đếm ngược không đổi điểm nhưng cũng phải chờ, để không ai xem đối thủ rồi chọn. Đấu thường không bị khóa.
+- **Chặn đối thủ** giữa trận cũng là rời trận, kể cả khi đang đếm ngược. Người kia được tìm tiếp. Nếu cả hai chặn nhau cùng lúc thì không ai bị tính.
+- **Không làm gì suốt hiệp một** cũng là rời trận, dù mất kết nối hay chỉ đứng yên: thua, mất điểm và phải chờ. Đi một bước hoặc bấm một phím là đủ để hiệp đó được tính như thường. Trận thường vẫn theo luật cũ: bị hủy nếu có người chưa lướt, đỡ hay ra đòn.
+- **Không tìm được trận hạng ngay sau khi rời trận:** cho tới khi kết quả được ghi xong, máy chủ chưa nhận lệnh tìm trận hạng của cả hai người.
 - **Vào cùng nhóm khi cả hai đang tìm trận** thì Võ Đài biết ngay và không ghép họ với nhau.
 - **Nhường nhau cả ngày:** bài thử cho hai tài khoản mới nhường nhau 30 trận. Chỉ ba trận được tính: người thắng lên 1.080 điểm và có 60 tro, người thua xuống 920 điểm và có 30 tro. Hai người đã qua năm trận đầu thì được 1.044 và 956.
 - **Còn hở:** ai có nhiều tài khoản trên nhiều máy, mỗi tài khoản đủ 480 tu vi, vẫn lấy được ba trận từ mỗi tài khoản đó. Tro không quá 210 mỗi ngày, còn điểm thì chưa có mức chặn. `world-matches.mjs` liệt kê những cặp gặp nhau quá thường. Hai người vào cùng nhóm sau khi trận đã được ghép thì trận vẫn tính.
@@ -63,8 +66,9 @@ VALUES (1, '2027-03-01 00:00+07', '2027-03-01 00:00+07'::timestamptz + interval 
 ```
 
 - CSDL từ chối hai kỳ chồng lên nhau. Kỳ sau được phép bắt đầu đúng lúc kỳ trước kết thúc.
-- Không cần khởi động lại máy chủ. Người đang mở Võ Đài thấy kỳ mới khi vào lại hoặc sau trận kế tiếp.
-- **Kết thúc sớm:** `UPDATE world_rank_term SET ends=now() WHERE number=1`. Trận nào xong sau lúc đó thì không tính, và trang nói lý do.
+- Không cần khởi động lại máy chủ. Người đang ở trong Võ Đài thấy kỳ mới sau khoảng một phút.
+- **Đúng giờ kết thúc,** ai đang tìm trận hạng thì được dừng lại và báo lý do.
+- **Kết thúc sớm:** `UPDATE world_rank_term SET ends=now() WHERE number=1`. Khoảng một phút sau thì không tìm được trận hạng nữa. Trận nào xong sau lúc kết thúc thì không tính, và trang nói lý do.
 - Mở kỳ đầu tiên là xóa điểm chạy thử, không lấy lại được. Sao lưu trước.
 
 ## Dữ liệu
@@ -79,8 +83,8 @@ CSDL lên **phiên bản 9** ở lần khởi động đầu tiên sau khi phát
 
 - **Một trận tính đúng một lần.** Điểm, thành tích và tro được ghi trong cùng giao dịch với trận trong `world_match`. Trận đã có trong bảng đó thì không gì thay đổi nữa.
 - **Tro** vào sổ với nguồn `arena/<mã trận>`. Sổ đối soát và mức 210 tro mỗi ngày đọc từ đó, kể cả khi CSDL chưa có các bảng của Tháp.
-- **Trận bị hủy** vì máy chủ hoặc Võ Đài dừng thì không ghi gì.
-- **Xóa kiếm sĩ** thì mất dòng trên mọi bảng hạng và các trận của người đó. Đối thủ giữ nguyên điểm và dòng của mình, với tên *Nhân vật đã rời*. Nếu bản trước đã xóa kiếm sĩ trong lúc quay lại, bản mới tự dọn phần còn sót.
+- **Trận bị hủy** thì không ghi gì. Điều đó chỉ xảy ra khi máy chủ hoặc Võ Đài dừng, khi hỗ trợ khóa một trong hai người giữa trận, khi hai người chặn nhau cùng lúc, hoặc khi cả hai không làm gì suốt hiệp một.
+- **Xóa kiếm sĩ** thì mất dòng trên mọi bảng hạng và các trận của người đó. Đối thủ giữ nguyên điểm và dòng của mình, với tên *Nhân vật đã rời*. Nếu bản trước đã xóa kiếm sĩ trong lúc quay lại, bản mới tự dọn phần còn sót trong vài phút, dù bản trước đã ghi là dọn xong.
 - `GET /world/ranks?board=all|sword|fist|seal&page=<số>|mine` trả về một trang của bảng. Chỉ có tên, lớp và thành tích, không có mã nhân vật. Tắt cờ thì máy chủ trả 404.
 
 ## Mở và rút lại
@@ -97,7 +101,7 @@ CSDL lên **phiên bản 9** ở lần khởi động đầu tiên sau khi phát
 | --- | --- |
 | `tests/world/ranks.test.ts` | Hàm tính điểm, Lực chiến, tro, thời gian chờ, danh hiệu |
 | `tests/world/ranked.test.ts` | Cần `WORLD_TEST_DB`. Mười kết quả giống nhau cùng lúc, nhường nhau cả ngày, mức tro chung với Tháp trong cùng một phút, kỳ đấu, bảng hạng, xóa kiếm sĩ, tắt cờ |
-| `tests/world/rankedQueue.test.ts` | Ai được tìm, ghép theo điểm, rời trước trận, vào nhóm khi đang tìm |
+| `tests/world/rankedQueue.test.ts` | Ai được tìm, ghép theo điểm, rời hoặc chặn trước trận, không làm gì ở hiệp một, tìm lại ngay sau khi rời, hết kỳ khi đang tìm, vào nhóm khi đang tìm |
 | `tests/world/rankedPage.test.ts` | Các trang bằng hai ngôn ngữ |
 | `scripts/verify/world-ranked.mjs` | Hai trình duyệt thật, từ sảnh tới kết quả và bảng hạng |
 | `scripts/verify/world-restore.mjs` | Ba bảng còn nguyên sau khi phục hồi, và bản đang phát hành mở được CSDL phiên bản 9 |

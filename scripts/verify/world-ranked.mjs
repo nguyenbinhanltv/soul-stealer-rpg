@@ -214,11 +214,44 @@ try {
   }
   await b.page.setViewportSize({ width: small.width, height: small.height });
 
+  // --- The other one does nothing at all in the next one -------------------------------------------------------------
+  const again = async () => {
+    await until(() => [a, b].every((p) => !(p.hero.journey.record.protection > Date.now())), 'rest', 20000);
+    await seek(a);
+    await seek(b);
+    await until(() => a.frame.duel?.count && a.arena.match, 'another match', 20000);
+  };
+  await again();
+  await until(() => !a.frame.duel?.count, 'the first round', 20000);
+  await a.page.keyboard.press('Space', { delay: 80 });
+  await until(() => !a.frame.duel && a.arena.last && b.arena.last, 'the end', 60000);
+  await until(async () => (await matches()).length === 2, 'the match in the database');
+  const [, given] = await matches();
+  assert.deepEqual([given.forfeited, given.idle, given.rounds], [b.me, true, []]);
+  await until(() => a.arena.standing?.played === 9 && b.arena.standing?.until, 'the wait of whoever has done nothing');
+  for (const [p, texts] of [
+    [a, ['Đông did nothing in the first round. That counts as leaving.', 'Your title: River. No ash, because no round was fought to its end. A rematch is unranked.']],
+    [b, ['Bạn không làm gì suốt hiệp một, nên tính là rời trận.', 'Không có tro, vì bạn đã rời trận. Đấu lại là trận thường.']],
+  ]) {
+    for (const text of texts) await p.sees(text);
+    await p.both('idle', '.result');
+  }
+  await opens(b);
+  await b.sees(b.w.locked);
+  await b.shot2('idle-locked');
+  // A day later, and through the door once more, he may again.
+  await ask("UPDATE world_rank_match SET at=at-interval '25 hours' WHERE left_it");
+  await b.press('Rời Võ Đài');
+  await until(() => b.frame && !b.frame.arena, 'the way out', 20000);
+  if (!(await b.page.locator('.world-panel').isVisible())) await b.page.locator('.hub-map').click();
+  await b.press('Đồng hành');
+  await b.press('Vào Võ Đài');
+  await until(() => b.frame?.arena && b.arena?.standing && !b.arena.standing.until, 'the way back in', 20000);
+  await opens(b);
+  await b.press(b.w.kind);
+
   // --- One leaves the next one before it has begun, and has to wait ---------------------------------------------------
-  await until(() => [a, b].every((p) => !(p.hero.journey.record.protection > Date.now())), 'rest', 20000);
-  await seek(a);
-  await seek(b);
-  await until(() => a.frame.duel?.count && a.arena.match, 'another match', 20000);
+  await again();
   await a.page.keyboard.press('Escape');
   await a.press('This match');
   await a.press(a.w.leave);
@@ -234,7 +267,7 @@ try {
     first = await rest();
   await until(async () => (await rest()) !== first, 'the wait that runs down', 5000);
   await a.shot2('locked');
-  assert.equal((await matches()).length, 1);
+  assert.equal((await matches()).length, 2);
   await a.press(a.w.results);
   await a.shot2('record');
 
@@ -242,7 +275,7 @@ try {
   const books = await checkWallets(f.db.connection);
   assert.deepEqual([books.unbalanced, books.wrongReceipts], [false, 0]);
   const said = judge(await readMatches(f.db.connection));
-  assert.deepEqual([said.duels.matches, said.duels.medianSeconds], [1, 'chưa đủ số liệu']);
+  assert.deepEqual([said.duels.matches, said.duels.medianSeconds], [2, 'chưa đủ số liệu']);
   console.log(JSON.stringify({ books, duels: said.duels }));
 } catch (e) {
   if (last) console.log(last.name, last.messages.slice(-5), JSON.stringify(last.arena)?.slice(0, 600));
