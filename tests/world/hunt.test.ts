@@ -2,6 +2,7 @@ import { afterEach, it, expect, vi } from 'vitest';
 import { beginHunt, directHunt, huntView, stopHunt, watchHands } from '../../server/world/autoHunt';
 import { initial } from '../../server/world/store';
 import { Region } from '../../server/world/region';
+import { WorldApp } from '../../src/engine/WorldApp';
 import { pouchSize } from '../../src/world/build';
 import { budget, parseHunt, huntCredit, recordHunt } from '../../src/world/expedition';
 import { lot } from '../../src/world/workshop';
@@ -351,11 +352,10 @@ it('cancels on keys, loss of heartbeat or change of owner without resuming', () 
   region.handle({ op: 'presence', id: 'a', epoch: '2', connected: true });
   expect(p.trip).toBeUndefined();
 });
-it('ends a trip when a page is opened, and not when the window loses the focus or is hidden', async () => {
+it('ends a trip when a page is opened, and not when the window loses the focus or is hidden', () => {
   const page = Object.assign(new EventTarget(), { hidden: false });
   vi.stubGlobal('window', new EventTarget());
   vi.stubGlobal('document', page);
-  const { WorldApp } = await import('../../src/engine/WorldApp');
   const app = new WorldApp(
       new EventTarget() as HTMLElement,
       () => {},

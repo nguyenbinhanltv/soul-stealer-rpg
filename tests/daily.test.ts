@@ -79,11 +79,9 @@ describe('the run', () => {
     expect(tape && replay(tape, seed, ticks)).toMatchObject({ points, kills, details: { season: dailyTerms(seed).biome } });
   });
 
-  it('can be played by the rules, under every omen', () => {
-    for (const [i] of OMEN_ORDER.entries()) {
-      const report = playRun({ seed: seedWith(i * BIOME_ORDER.length), zones: 1, maxSeconds: 400 });
-      expect(report.violation).toBeNull();
-      expect(report.wave).toBeGreaterThanOrEqual(4);
-    }
+  it.each(OMEN_ORDER)('can be played by the rules under the omen %s', (omen) => {
+    const report = playRun({ seed: seedWith(OMEN_ORDER.indexOf(omen) * BIOME_ORDER.length), zones: 1, maxSeconds: 400 });
+    expect(report.violation).toBeNull();
+    expect(report.wave).toBeGreaterThanOrEqual(4);
   });
 });

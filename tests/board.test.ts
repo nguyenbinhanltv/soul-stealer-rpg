@@ -425,7 +425,10 @@ describe('the file', () => {
       CREATE INDEX bests_in_order ON bests (span, wave DESC, points DESC, time, at, player);
     `);
     const line = first.prepare('INSERT INTO bests (player, span, name, wave, points, kills, time, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+    // In one go. Eighty times by itself is eighty times to wait for the disk.
+    first.exec('BEGIN');
     for (let i = 1; i <= 40; i++) for (const span of ['all', '2026-12-21']) line.run(disguise(keyOf(i)), span, `Old ${i}`, 60 - i, reached(60 - i).points, 9, 1000, WEDNESDAY - i);
+    first.exec('COMMIT');
     const old = first.prepare('INSERT INTO runs (id, started, player) VALUES (?, ?, NULL)');
     old.run(keyOf(900), WEDNESDAY - HOUR);
 

@@ -79,12 +79,10 @@ describe('taking up a formation', () => {
     expect(path(true)).toEqual(path(false));
   });
 
-  it('leaves the rules of every tick whole, whichever he keeps', () => {
-    for (const [i, formation] of FORMATION_ORDER.entries()) {
-      const { violation, wave } = playRun({ seed: 40 + i, formation, maxSeconds: 200 });
-      expect(violation).toBeNull();
-      expect(wave).toBeGreaterThan(2);
-    }
+  it.each(FORMATION_ORDER)('leaves the rules of every tick whole when he keeps the %s', (formation) => {
+    const { violation, wave } = playRun({ seed: 40 + FORMATION_ORDER.indexOf(formation), formation, maxSeconds: 200 });
+    expect(violation).toBeNull();
+    expect(wave).toBeGreaterThan(2);
   });
 });
 

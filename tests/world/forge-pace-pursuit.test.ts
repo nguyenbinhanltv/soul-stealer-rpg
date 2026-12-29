@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { paces } from './forging';
 
 describe.each([{ sweep: false }, { sweep: true }])('from +0 to +9, engraved or not, with pursuit and the sweep $sweep', ({ sweep }) => {
-  it.each(['sun', 'mist'] as const)('%s shortens three packs by at most 12%% and Thạch Vệ by at most 10%%', (weapon) => {
+  it.each(['sun', 'mist'] as const)('%s shortens three packs by at most 12 of a hundred and Thạch Vệ by at most 10', (weapon) => {
     const [old, best, carved] = paces('pursuit', sweep, weapon);
     for (const gear of [best, carved]) {
       expect(1 - gear.packs / old.packs, 'packs').toBeLessThanOrEqual(0.12);
