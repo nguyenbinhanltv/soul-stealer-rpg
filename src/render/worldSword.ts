@@ -1,15 +1,15 @@
 import { Vector3, type PerspectiveCamera } from 'three';
 import { ISSEN, MYRIAD, WHEEL } from '../game/config';
 import type { Family } from '../world/build';
-import { felt, flash, myriad, pass, skills, stages, wheel } from '../world/crafts/sword';
+import { felt, flash, myriad, skills, stages, wheel } from '../world/crafts/sword';
 import { secondsOf, type Marks } from '../world/frames';
 import type { Effect, Kind } from '../world/protocol';
 import { distance, offset, toward, type Point } from '../world/shore';
 import { stance } from '../world/stances';
 import type { Environment } from './environment';
 import { longCut, type Strip } from './vfx/cuts';
+import { arrive, drawBack, leave, meet, type Lunge } from './vfx/lunge';
 import { clamp01, easeOut, hash, lerp, rand, smooth } from './vfx/math';
-import { PIERCED, thrustNeedle } from './vfx/needles';
 import { Pen } from './vfx/pens';
 import { whose } from './vfx/pool';
 import { COLORS, INK } from './vfx/shading';
@@ -174,7 +174,7 @@ export class WorldSword {
     if (skill === 'thrust' || skill === 'issen') {
       if (e.told === 'echo') return;
       if (!e.remote) this.feel(skill, stage, toward(e, e.to ?? e));
-      this[skill](stage, e, e.to ?? e, now, share);
+      this[skill](stage, e, e.to ?? e, share, now);
     } else if (skill === 'wheel') this.turn(stage, e, now, share);
     else if (skill === 'myriad') this.call(stage, e, now, share);
   }
@@ -184,57 +184,19 @@ export class WorldSword {
     if (rain && e.skill === 'myriad') rain.broken ??= now;
   }
 
-  /** Xuyên Vân: a breath drawn in, a needle that goes out ahead of him, and a thin line of ink where he has been. */
-  private thrust(stage: number, from: Point, to: Point, now: number, share: number) {
-    const { lights, marks, sparks } = this.kit,
-      { begins, leaves, meets, arrives } = stages.thrust,
+  /** Xuyên Vân, see vfx/lunge.ts. */
+  private thrust(stage: number, from: Point, to: Point, share: number) {
+    const { begins, leaves, meets, arrives } = stages.thrust,
       face = toward(from, to),
-      dx = Math.sin(face),
-      dz = Math.cos(face),
-      power = this.power(share);
-    if (stage === begins) {
-      const p = beside(from, face, -0.1, -0.34),
-        ring = lights.add('ring', now, secondsOf(pass.from), p.x, 1, p.z, 0.12);
-      ring.start = 0.55;
-      ring.line = 0.03;
-      ring.tint.copy(COLORS.soul);
-      ring.power = 1.2 * power;
-    } else if (stage === leaves) {
-      const { x, z } = from,
-        travel = secondsOf(pass.to - pass.from + 1);
-      thrustNeedle(lights, marks, now, { x, y: 1, z, facing: face, range: pass.length, delay: 0, travel, follow: null, tint: COLORS.soul, power });
-      const tip = offset(from, face, 2.2);
-      sparks.burst(PIERCED, share < 1 ? 3 : 10, tip.x, 1, tip.z, dx, 0.02, dz, COLORS.soul);
-      if (share === 1) sparks.burst(spray, 8, x, 0.05, z, -dx, 0.35, -dz, COLORS.slash);
-    } else if (stage === meets) {
-      // One line right across the way, never two that cross.
-      const a = beside(from, face, 0, -0.75),
-        b = beside(from, face, 0, 0.75),
-        line = lights.add('brushed', now, 0.22, a.x, CHEST, a.z, 0.1);
-      line.to.set(b.x, CHEST, b.z);
-      line.tint.copy(COLORS.slash);
-      line.power = 1.5 * power;
-      sparks.burst(blots, share < 1 ? 2 : 6, from.x, CHEST, from.z, dx, 0.25, dz, INK);
-      if (this.light.flash) sparks.burst(needles, share < 1 ? 1 : 5, from.x, CHEST, from.z, dx, 0.05, dz, COLORS.soul);
-    } else if (stage === arrives && distance(from, to) > 0.4) {
-      const far = distance(from, to),
-        middle = offset(from, face, far / 2),
-        line = lights.add('brushed', now, 0.5, from.x, 0.98, from.z, 0.1);
-      line.to.set(to.x, 0.98, to.z);
-      line.tint.copy(COLORS.soul);
-      line.power = 0.8 * power;
-      const scar = marks.add('wake', now, 0.6, middle.x, middle.z, 0.26);
-      scar.yaw = face;
-      scar.length = far / 2;
-      scar.stroke = 0.12;
-      scar.tint.copy(COLORS.soul);
-      scar.power = 0.4 * power;
-      scar.cover = 0.5 * share;
-    }
+      lunge: Lunge = { x: from.x, z: from.z, dirX: Math.sin(face), dirZ: Math.cos(face), power: this.power(share), share, sparkles: this.light.flash > 0 };
+    if (stage === begins) drawBack(this.strip, lunge);
+    else if (stage === leaves) leave(this.strip, lunge);
+    else if (stage === meets) meet(this.strip, lunge);
+    else if (stage === arrives) arrive(this.strip, lunge, distance(from, to));
   }
 
   /** Nhất Thiểm: a star at the mouth of the sheath, a hair of light, nothing at all, and then the cut that opens along all of it. */
-  private issen(stage: number, from: Point, to: Point, now: number, share: number) {
+  private issen(stage: number, from: Point, to: Point, share: number, now: number) {
     const { lights, marks, plain, sparks, walls } = this.kit,
       { begins, leaves, opens } = stages.issen,
       face = toward(from, to),

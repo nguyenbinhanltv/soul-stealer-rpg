@@ -114,6 +114,7 @@ export function createImpacts(kit: Kit): SceneSystem {
         break;
       case 'hurl':
       case 'issen':
+      case 'thrust':
       case 'parry':
       case 'heaven':
       case 'myriad':

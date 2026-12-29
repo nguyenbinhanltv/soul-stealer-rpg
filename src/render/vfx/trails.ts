@@ -2,6 +2,7 @@
 import { Color, Vector3 } from 'three';
 import { CRESCENT } from '../../game/config';
 import { isPassing } from '../../game/issen';
+import { isPiercing } from '../../game/thrust';
 import type { SceneSystem } from '../contracts';
 import type { Kit } from './kit';
 import { RIBBON } from './ribbons';
@@ -58,7 +59,7 @@ export function createTrails(kit: Kit): SceneSystem {
         edge.draw(ribbons, now, eye, edgeLook);
       } else edge.clear();
 
-      if (player.action === 'dash' || isPassing(player)) {
+      if (player.action === 'dash' || isPassing(player) || isPiercing(player)) {
         if (now - lastDash > 0.05) rush.clear();
         body.copy(anchors.root).setY(RUSH.height);
         rush.record(now, body, body);
