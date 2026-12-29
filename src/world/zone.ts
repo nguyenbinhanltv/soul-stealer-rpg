@@ -4,9 +4,10 @@ import { aim, equippedArt, wantsShown, wardReach, type Art } from './arts';
 import { nearestMark } from './navigation';
 import { breath, wornRelics } from './relics';
 import { applied } from './workshop';
-import { array, callingOf, leap, lunge, moves, rush, stride, stroke, type Calling } from './callings';
-import { gaitOf, lackOf } from './crafts/craft';
+import { array, burnt, callingOf, leap, lunge, moves, rush, stride, stroke, type Calling } from './callings';
+import { gaitOf, lackOf, type Ground } from './crafts/craft';
 import { ask, isAdept } from './crafts/rules';
+import { grand } from './crafts/seal';
 import { getUp, goDown } from './downs';
 import { combos, frameData, heavies, lordly, moveOf, outOf, paced, posture, second, steadied, type Heavy } from './moves';
 import { homeOf, pressed, refusal, refusedFor, skillIn, slotsOf, type Skill } from './skills';
@@ -102,7 +103,7 @@ type Missile = Point & {
   expires: number;
 };
 /** A circle of Bày Trận, with one or two systems in it. */
-type Ring = Point & {
+export type Ring = Point & {
   /** Its own number, by which a page knows it wherever it goes. */
   id: number;
   radius: number;
@@ -116,6 +117,10 @@ type Ring = Point & {
   beats: number;
   beat: number;
   next: number;
+  /** Until when it does not go out, because a skill of hers still needs it. */
+  held?: number;
+  /** Đại Trận has widened it, and it beats harder. */
+  grown?: true;
 };
 /** What an event has to say about the skill it belongs to. Only pages of version 3 are told. */
 type Origin = { skill: string; id: string; began: number; ring?: number; radius?: number };
@@ -562,10 +567,10 @@ export class Zone {
     return e;
   }
   /** Tells how far a skill has come, for all who can see it: `stage` counts from 0, as the file of its calling has it. */
-  act(p: Fighter, skill: string, began: number, stage: number, at: Point, to?: Point, family?: Family) {
+  act(p: Fighter, skill: string, began: number, stage: number, at: Point, to?: Point, family?: Family, ring?: Pick<Ring, 'id' | 'radius'>) {
     const e = this.emit('act', here(at), stage, to, family, p.id);
     if (p.calling !== 'sword') e.by = p.calling;
-    return this.of(p, skill, began, e);
+    return this.of(p, skill, began, e, ring);
   }
   rest(p: Fighter, slot: Slot, until: number) {
     if (slot === homeOf(p.calling)) p.cast = until;
@@ -575,7 +580,7 @@ export class Zone {
   refuse(p: Fighter, skill: Skill, foe: boolean) {
     if (!p.skilled || p.trip) return;
     const rest = readyAt(p, skill.slot) - this.t,
-      why = refusal(skill, { rest, foe, circle: this.drawn(p.id).length > 0, craft: p.craft }, p.calling);
+      why = refusal(skill, { rest, foe, circle: this.drawn(p.id).length > 0, craft: p.craft, place: { at: p, ground: this.ground(p) } }, p.calling);
     p.refused = why && { slot: skill.slot, why, until: this.t + refusedFor };
   }
   /** Something came in between before the skill did anything: nothing is left of it, and half of its rest is given back. */
@@ -759,6 +764,8 @@ export class Zone {
         }
     }
   }
+  /** Where he can walk. */
+  ground = (p: Fighter): Ground => [this.area, this.winter, this.iceOpen || p.hero.quests.includes('lake')];
   canChase(p: Fighter) {
     return this.targets(p, moves[p.calling].cast).some(m => m.id === p.artState.target);
   }
@@ -851,7 +858,7 @@ export class Zone {
     return { tier, power: BLADES[family].damage * (1 + (tier - 1) * 0.35) * (this.t < p.still ? 1.25 : 1) };
   }
   /** Takes circles off the ground. Somebody has one array at a time, which may be two circles. */
-  private lift(...gone: Ring[]) {
+  lift(...gone: Ring[]) {
     for (const r of gone) {
       const i = this.rings.indexOf(r);
       if (i < 0) continue;
@@ -906,7 +913,7 @@ export class Zone {
   private burn() {
     for (const r of [...this.rings]) {
       const p = this.people.get(r.owner);
-      if (!p || !alive(p) || (r.next === this.t && r.beat === r.beats)) {
+      if (!p || !alive(p) || (r.beat === r.beats && r.next <= this.t && (r.held ?? 0) < this.t)) {
         this.lift(r);
         continue;
       }
@@ -914,13 +921,13 @@ export class Zone {
       const inside = this.targets(p, r.radius, r);
       for (const { family, power } of r.systems) {
         // Whole points add up to the same sum, however many beats it is spread over.
-        const rest = array.whole - array.opening,
-          upTo = (n: number) => (n ? Math.round(power * (array.opening + (rest * (n - 1)) / (r.beats - 1))) : 0),
+        const upTo = (n: number) => Math.round(power * burnt(n, r.beats) * (r.grown ? grand.beats : 1)),
           amount = upTo(r.beat + 1) - upTo(r.beat);
         // Only the first beat breaks a spell or answers a dodge. A locked gate cracks about as often as under flying blades.
         for (const m of inside) {
-          const held = m.kind === 'gate' && r.beat % 4;
-          this.land(m, p, { ...r, family: held ? undefined : family, power: amount, reply: r.beat ? '' : r.reply }, !r.beat);
+          const held = m.kind === 'gate' && r.beat % array.cracks,
+            hit = this.land(m, p, { ...r, family: held ? undefined : family, power: amount, reply: r.beat ? '' : r.reply }, !r.beat);
+          if (hit && r.grown) hit.own = 'grand';
         }
         const e = this.of(p, 'inscribe', r.began, this.emit('pulse', r, r.beats - r.beat - 1, undefined, family, p.id), r);
         e.by = 'seal';

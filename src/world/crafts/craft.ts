@@ -4,19 +4,24 @@ import type { Slot } from '../../slots';
 import type { Calling } from '../callings';
 import type { Move } from '../frames';
 import type { Feature } from '../journey';
+import type { Area } from '../build';
+import type { Point } from '../shore';
 import * as fist from './fist';
 import * as seal from './seal';
 import * as sword from './sword';
 
-/** Why a skill does nothing. `blades`: they are busy in the wheel, and `held`: his arms are, behind a ward. */
-export type Reason = 'rest' | 'far' | 'blades' | 'held' | NonNullable<Move['needs']>;
+/** Why a skill does nothing. `blades`: they are busy in the wheel, and `held`: his arms are, behind a ward. Of a circle: `away`, it
+ * lies too far off, `shut`, there is no way to it, and `beats`, too few of them have struck anybody. */
+export type Reason = 'rest' | 'far' | 'blades' | 'held' | 'away' | 'shut' | 'beats' | NonNullable<Move['needs']>;
 /** All that somebody may have, whatever he fights as. Without the feature of his calling he has none of it. */
 export type Own = ReturnType<typeof sword.fresh> & ReturnType<typeof fist.fresh> & ReturnType<typeof seal.fresh>;
 export const fresh = (): Own => ({ ...sword.fresh(), ...fist.fresh(), ...seal.fresh() });
 /** And what his page is told of it. That it is told anything means that he has all his skills. */
 export type Seen = Partial<sword.Seen & fist.Seen & seal.Seen>;
-/** `open`: somebody whose stance is broken is near enough. */
-export type Needs = { craft?: Own | Seen; open?: boolean };
+/** Where one can walk: in this area, and over its water in winter if the ice bears him. */
+export type Ground = readonly [area: Area, winter: boolean, iceOpen: boolean];
+/** `open`: somebody whose stance is broken is near enough. `place`: where he stands. */
+export type Needs = { craft?: Own | Seen; open?: boolean; place?: { at: Point; ground: Ground } };
 
 export const tables = { sword, fist, seal } as const;
 /** Behind this a calling has more than the one skill it has always had. */

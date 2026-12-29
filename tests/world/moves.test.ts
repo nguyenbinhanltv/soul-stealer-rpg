@@ -140,7 +140,8 @@ it('shows every blow for 40 ticks or more in a match, and nothing that does no h
   expect(notice).toBe(40);
   for (const c of callings) expect([warning(combos[c][0]), warning(second[c]), warning(frameData[c].dash)]).toEqual([40, 40, 0]);
   expect(warning({ ...frameData.fist.quake, startup: 55 })).toBe(55);
-  expect(planned.filter(({ move }) => !warning(move)).map((x) => x.pose)).toEqual(['shift']);
+  // Whoever changes places with a circle does nobody harm.
+  expect(['shift', 'grand', 'unseal'].map((pose) => warning(moveOf({ calling: 'seal', anim: pose })!))).toEqual([0, 40, 40]);
   // The ward itself does nobody harm. Letting go of it does.
   expect([warning(frameData.fist.ward), warning(frameData.fist.ward_out)]).toEqual([0, 40]);
 });
@@ -186,7 +187,8 @@ it('hears both blows of a rush, and a fist where his own hands land', () => {
 });
 
 it('never hands out a move that is only planned', () => {
-  expect(planned.map((x) => x.name)).toEqual(['seal shift', 'seal grand', 'seal unseal']);
+  // Nothing is left on paper. The next one that is stays out of the game until it is built.
+  expect(planned.map((x) => x.name)).toEqual([]);
   for (const { calling, pose } of planned) expect(moveOf({ calling, anim: pose })).toBeUndefined();
   for (const { calling, pose, move } of live) expect(moveOf({ calling, anim: pose })).toBe(move);
   for (const { planned } of Object.values(combos).flat().concat(Object.values(second) as Cut[])) expect(planned).toBeUndefined();
@@ -195,8 +197,8 @@ it('never hands out a move that is only planned', () => {
     expect(['slash_3', 'slash_3n', 'slash_3w'].map((anim) => moveOf({ calling, anim })?.clip)).toEqual(['slash_3', 'thrust', 'whirl']);
   expect(moveOf({ calling: 'fist', anim: 'idle' })).toBeUndefined();
   // @ts-expect-error A planned move does not fit where one is used.
-  const wrong: Live = frameData.seal.grand;
-  expect(wrong.planned).toBe(true);
+  const wrong: Live = { ...frameData.seal.grand, planned: true };
+  expect(wrong).toHaveProperty('planned');
 });
 
 /** Whatever is pressed, on open ground and in a match, in every form a cut can take. */
@@ -213,12 +215,13 @@ it('is never seen in a planned move, however it is played', () => {
       for (let i = 0; i < 1500; i++) {
         for (const m of mobs) m.hp = m.max;
         p.hp = p.max;
-        // Every other time he has all there is for the great skills of a swordsman, and has just hit with one of a fist fighter's.
+        // Every other time he has all there is for the great skills of a swordsman and of a master of seals, and has just hit with
+        // one of a fist fighter's.
         const rich = p.craft && i % 700 > 350,
           keys = Math.floor(roll() * 256);
         if (rich) {
           const by = (['rush', 'ward_out', 'quake'] as const)[i % 3];
-          Object.assign(p.craft!, { heat: 100, blows: 100, intent: i > 900 ? 100 : 0, link: { by, until: z.t + 9, family: 'slash' } });
+          Object.assign(p.craft!, { heat: 100, blows: 100, charge: 100, intent: i > 900 ? 100 : 0, link: { by, until: z.t + 9, family: 'slash' } });
         }
         // Of several slots at once only the first one counts, so then they come one by one.
         tick((rich ? slotKeys[SLOTS[keys % 4]] : keys) * +(roll() < 0.2), roll() - 0.5, roll() - 0.5);
@@ -257,9 +260,15 @@ it('is played as it is written: sounds, the push of the view and the first frame
     const f = field(fighter(c, undefined, false, true, true), ['brute', 0, 2]);
     Object.assign(f.mobs[0], { hp: 9999, max: 9999 });
     // All that a skill needs.
-    Object.assign(f.p.craft!, { intent: 100, blows: 100, link: { by: { chain_push: 'ward_out', chain_whirl: 'quake' }[pose] ?? 'rush', until: Infinity, family: 'slash' } });
+    Object.assign(f.p.craft!, { intent: 100, blows: 100, charge: 100, link: { by: { chain_push: 'ward_out', chain_whirl: 'quake' }[pose] ?? 'rush', until: Infinity, family: 'slash' } });
     f.z.stances.wear(f.mobs[0], Infinity, false, f.z.t);
-    const { button } = moveOf({ calling: c, anim: pose })!;
+    const { button, needs } = moveOf({ calling: c, anim: pose })!;
+    // A circle that lies there and keeps still.
+    if (needs === 'circle') {
+      f.tick(slotKeys.e);
+      for (let i = 0; i < frameData.seal.inscribe.total; i++) f.tick();
+      f.z.rings[0].next = Infinity;
+    }
     // It has to stand before he can let go of it.
     if (pose === 'ward_out') {
       f.tick(slotKeys.e);
@@ -284,8 +293,8 @@ it('is played as it is written: sounds, the push of the view and the first frame
       const told = z.effectsFor(p, undefined, new Map());
       z.events.length = 0;
       for (const e of told) {
-        // worldView.ts pushes the view on the event of the third cut and of the second blow of a rush, and worldSword.ts and
-        // worldFists.ts on that stage of a skill. What a second burst does is no part of the move.
+        // worldView.ts pushes the view on the event of the third cut and of the second blow of a rush, and worldSword.ts,
+        // worldFists.ts and worldSealSkills.ts on that stage of a skill. What a second burst does is no part of the move.
         if ((e.type === 'swing' && e.amount === 3) || (e.type === 'palm' && e.chained) || (e.type === 'act' && tables[calling].felt(e.skill!, e.amount!))) pushed = i;
         // A flying blade is heard again when it lands, whenever that is.
         if (e.type !== 'hit' && e.type !== 'fade' && !silent(e)) heard.push(i + ' ' + worldCue(e).sound + ' ' + worldCue(e).rate);

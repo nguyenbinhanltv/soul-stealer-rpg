@@ -47,7 +47,7 @@ const loader = await createServer({
   optimizeDeps: { noDiscovery: true },
 });
 const modules = await Promise.all(
-  ['zone', 'protocol', 'build', 'shore', 'route', 'journey', 'progression', 'story', 'heritage', 'arts', 'callings', 'skills', 'crafts/craft', 'crafts/sword', 'crafts/fist'].map((part) =>
+  ['zone', 'protocol', 'build', 'shore', 'route', 'journey', 'progression', 'story', 'heritage', 'arts', 'callings', 'skills', 'crafts/craft', 'crafts/sword', 'crafts/fist', 'crafts/seal'].map((part) =>
     loader.ssrLoadModule('/src/world/' + part + '.ts'),
   ),
 ).finally(() => loader.close());
@@ -67,10 +67,12 @@ const [
   { lackOf, switchOf },
   { flash },
   { chain, out, quake, skills: { ward } },
+  { grand },
 ] = modules;
-/** When a careful player uses each of his skills: `near` counts whom he could meet so many metres around him, `far` is how far the
- * nearest one is, `lord` whether that of the gate is about, `coming` whether a blow falls in more than so many ticks, and `raised`
- * the ward he stands behind. The first that he can use and that is worth it now is the one he presses. */
+/** When a careful player uses each of his skills: `near` counts whom he could meet so many metres around him, or around a circle,
+ * `far` is how far the nearest one is, `lord` whether that of the gate is about, `coming` whether a blow falls in more than so many
+ * ticks, `raised` the ward he stands behind, `circles` those of hers that stand, and `again` the ticks until she can draw the next.
+ * The first that he can use and that is worth it now is the one he presses. */
 const habits = {
   sword: [
     ['f', () => true],
@@ -89,12 +91,24 @@ const habits = {
     ['r', ({ near, lord }) => near(quake.reach) > (lord ? 0 : 1)],
     ['q', ({ far }) => far < moves.fist.cast],
   ],
+  seal: [
+    // Whoever has come too close to her finds himself in the circle, and she is where it lay.
+    ['q', ({ circles, near, p }) => circles.some((c) => distance(p, c) > 5 && near(c.radius) > near(c.radius, c) && near(2.4) > 1)],
+    ['r', ({ circles, near, lord }) => circles.some((c) => c.left > 3 && near(grand.radius, c) > (lord ? 0 : 1))],
+    // Alone she wants it over with. In company, and against that lord, it is better left to burn until she can draw the next.
+    ['f', ({ circles, near, again, alone, lord }) => ((alone && !lord) || again < HZ) && circles.some((c) => near(c.radius, c) > 0)],
+    ['e', ({ coming }) => !coming(0)],
+  ],
 };
 function skillNow(z, p, enemies) {
   const open = enemies.some((m) => z.stances.open(m, z.t) && distance(p, m) < flash.reach),
     wall = p.craft.ward,
     has = {
-      near: (metres) => enemies.filter((m) => distance(p, m) < metres).length,
+      p,
+      near: (metres, around = p) => enemies.filter((m) => distance(around, m) < metres).length,
+      circles: p.craft.circles,
+      alone: z.people.size === 1,
+      again: p.cast - z.t,
       far: distance(p, enemies[0]),
       lord: enemies.some((m) => m.kind === 'gate'),
       coming: (ticks) => enemies.some((m) => m.warn > z.t + ticks && distance(p, m) < 3.4),
@@ -105,7 +119,7 @@ function skillNow(z, p, enemies) {
       wants = worth[id] ?? worth;
     // What needs nothing but a ward is there while the ward rests.
     if (id !== 'ward_out' && (slot === homeOf(p.calling) ? p.cast : (p.rests[slot] ?? 0)) > z.t) continue;
-    if (lackOf(p.calling, id, { craft: p.craft, open }) || !wants(has)) continue;
+    if (lackOf(p.calling, id, { craft: p.craft, open, place: { at: p, ground: z.ground(p) } }) || !wants(has)) continue;
     // A second press would let go of it.
     if (id === 'wheel' && p.craft.wheel) continue;
     return slotKeys[slot];

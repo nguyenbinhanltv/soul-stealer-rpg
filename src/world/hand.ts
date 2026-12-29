@@ -55,12 +55,14 @@ export class SwingLead {
  * them still counts, because it says that he really does it, but it is not drawn or heard again. */
 export class SkillLead {
   /** The last two, because the end of one can still be on its way to him when he begins the next. */
-  private uses: { lead: Lead; shown: Set<number> }[] = [];
+  private uses: { lead: Lead; shown: Set<string> }[] = [];
 
   reset() {
     this.uses = [];
   }
-  private first(lead: Lead, stage: number) {
+  private first(lead: Lead, { amount, ring, family }: Partial<Effect>) {
+    // Of a skill that is for several circles each has a word of its own, and of one that bursts each of its systems.
+    const stage = ring ? [amount, ring, family].join() : String(amount);
     let use = this.uses.find((u) => u.lead === lead);
     if (!use) this.uses = [...this.uses.slice(-1), (use = { lead, shown: new Set() })];
     return !use.shown.has(stage) && !!use.shown.add(stage);
@@ -69,19 +71,24 @@ export class SkillLead {
     return events.map((e) => {
       const known = e.type === 'act' && !e.remote && tables[e.by ?? 'sword'].led(e.skill ?? '')?.some(([stage]) => stage === e.amount),
         use = known && this.uses.find(({ lead }) => lead.sure && lead.skill === e.skill && lead.began === e.began);
-      return use && !this.first(use.lead, e.amount!) ? { ...e, told: 'echo' as const } : e;
+      return use && !this.first(use.lead, e) ? { ...e, told: 'echo' as const } : e;
     });
   }
   draw({ anim, calling = 'sword', hp }: Pose, lead: Lead | undefined, progress: number): Effect[] {
     const stages = hp && lead?.ahead && lead.skill === anim ? tables[calling].led(anim) : undefined;
     if (!lead || !stages) return [];
-    const frame = progress * moveOf({ calling, anim })!.total;
+    const frame = progress * moveOf({ calling, anim })!.total,
+      words = lead.words ?? [{ family: lead.family }];
     return stages
-      .filter(([stage, from]) => frame >= from && frame < from + LATE && this.first(lead, stage))
-      .map(([amount]) => ({
-        ...{ type: 'act', told: 'ahead', skill: anim, amount, by: calling === 'sword' ? undefined : calling, family: lead.family },
-        ...{ ...lead.from, to: lead.to },
-      }));
+      .filter(([, from]) => frame >= from && frame < from + LATE)
+      .flatMap(([amount]) =>
+        words.map((said): Effect => ({
+          ...{ type: 'act', told: 'ahead', skill: anim, amount, by: calling === 'sword' ? undefined : calling },
+          ...{ ...lead.from, to: lead.to },
+          ...said,
+        })),
+      )
+      .filter((e) => this.first(lead, e));
   }
 }
 
@@ -95,7 +102,7 @@ export function kick(age: number, shake: 'off' | 'soft' | 'full', looks: boolean
   return (shake === 'soft' ? soft : 1) * push * Math.sin(t * Math.PI) * (1 - t * t);
 }
 /** Metres that it goes up and down instead, after one that shakes the ground and pushes nowhere. */
-export function tremble(age: number, shake: 'off' | 'soft' | 'full', looks: boolean, { seconds, push }: Pick<Shake, 'seconds' | 'push'>) {
-  if (push || !looks || shake === 'off' || age < 0 || age >= seconds) return 0;
+export function tremble(age: number, shake: 'off' | 'soft' | 'full', looks: boolean, { seconds, push, back }: Pick<Shake, 'seconds' | 'push' | 'back'>) {
+  if (push || back || !looks || shake === 'off' || age < 0 || age >= seconds) return 0;
   return (shake === 'soft' ? soft : 1) * 0.055 * Math.sin(age * 76) * (1 - age / seconds) ** 2;
 }
