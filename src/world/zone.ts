@@ -1228,14 +1228,9 @@ export class Zone {
     p.nextBlessing = this.t + sec(4);
     this.emit('soul', m, 1, p, undefined, p.id);
   }
-  private answered(p: Fighter, m: Mob, how: 'guard' | 'dodge') {
-    ask('answered', this, p, how);
-    if (how !== 'guard' || !isAdept(p)) return;
-    const lord = this.lord(m);
-    this.stances.wear(m, lord ? stance.guard : Infinity, lord, this.t);
-  }
   private strike(m: Mob) {
     const t = this.t;
+    let turned = 0;
     for (const p of this.people.values()) {
       if (!alive(p) || !this.inBlow(m, p) || (m.kind === 'dummy' ? p.train <= t : this.area === 'shore' && safe(p)))
         continue;
@@ -1253,7 +1248,7 @@ export class Zone {
             p.riposteId = m.id + '/' + t;
             p.riposteAt = t;
           }
-          this.answered(p, m, 'dodge');
+          ask('answered', this, p, 'dodge');
           p.artState.target = m.id;
           p.artState.chase = t + sec(4);
           p.still = t + (p.worn.jade === 'calm' ? breath.kept : breath.lasts);
@@ -1278,7 +1273,8 @@ export class Zone {
           p.riposteId = m.id + '/' + t;
           p.riposteAt = t;
         }
-        if (good) this.answered(p, m, 'guard');
+        if (good) ask('answered', this, p, 'guard');
+        if (good && isAdept(p)) turned++;
         if (training && good) {
           p.lessonUntil = t + sec(4);
           this.record(p, 'temper', 'temper/' + t);
@@ -1321,6 +1317,9 @@ export class Zone {
       endMove(m.pattern, t);
       m.next = Math.max(m.next, m.pattern.rest);
     }
+    // Only now, or the end of its own blow would take the stagger from it again.
+    const lord = this.lord(m);
+    if (turned) this.stances.wear(m, lord ? turned * stance.guard : Infinity, lord, t);
   }
   /** Whether an enemy may go for somebody at all, near its own place. */
   private reaches(m: Mob, p: Fighter) {
@@ -1589,8 +1588,9 @@ export class Zone {
       const p = hit.from;
       if (!isAdept(p)) continue;
       ask('landed', this, p, m, hit);
-      // Better gear makes the blow no heavier.
-      this.stances.wear(m, (hit.power * 100) / Math.max(100, p.stats.power), this.lord(m), this.t);
+      // Better gear makes no blow heavier. That of a flying sword has none of it to begin with.
+      const geared = hit.family ? 100 : Math.max(100, p.stats.power);
+      this.stances.wear(m, (hit.power * 100) / geared, this.lord(m), this.t);
     }
   }
   private resolve(m: Mob, hits: Hit[]) {

@@ -488,7 +488,7 @@ export class WorldView {
         this.effects.dash(run, root.position, a.face, own ? {} : { remote: true, hostile: this.rival(link.frame, a) }, this.allies(link.frame));
     }
     if (own && link.frame?.craft && !link.frame.duel && !link.staged)
-      for (const e of this.skills.draw(a, this.motion.way, v.actor.progress, time * 1000)) this.leads(e, goal, link.frame);
+      for (const e of this.skills.draw(a, this.motion.lead, v.actor.progress)) this.leads(e, goal, link.frame);
     if (own && link.frame?.areaPreview && !link.frame.duel && !link.staged) {
       const stroke = this.hand.draw(a, goal, v.actor.progress, time * 1000);
       if (stroke) this.leads(stroke, goal, link.frame);
@@ -590,7 +590,7 @@ export class WorldView {
       }
       frame = { ...frame, events: this.hand.receive(frame.events, this.stamp) };
     }
-    if (frame.craft) frame = { ...frame, events: this.skills.receive(frame.events, this.stamp) };
+    if (frame.craft) frame = { ...frame, events: this.skills.receive(frame.events) };
     this.effects.receive(frame.events, self, this.allies(frame));
     for (const e of frame.events) {
       if (frame.areaPreview && e.type === 'death' && e.amount) {

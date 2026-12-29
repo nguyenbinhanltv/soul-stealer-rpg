@@ -7,34 +7,44 @@ import { SkillLead } from '../../src/world/hand';
 import { features, unlock } from '../../src/world/journey';
 import { moveOf } from '../../src/world/moves';
 import { LocalMotion } from '../../src/world/prediction';
-import { slotKeys } from '../../src/world/protocol';
+import { key, slotKeys } from '../../src/world/protocol';
 import { distance } from '../../src/world/shore';
 
 const M = await gather((file) => import(/* @vite-ignore */ new URL('../..' + file, import.meta.url).href), modules);
 vi.stubGlobal('window', new EventTarget());
 const HOME = { x: 0, z: 40 };
 const START = 0.5;
-/** One press of a skill at START with an enemy three metres away, the region `delay` milliseconds off. `meanwhile` is
- * asked on every tick of the region. */
-function play(skill, keys, delay, { open = false, foes = [[0, 3]], meanwhile = () => {} } = {}) {
+/** A press of `keys` at START with an enemy three metres away, the region `delay` milliseconds off. `presses` says in which seconds
+ * from then on he presses what instead, and `meanwhile` is asked on every tick of the region. */
+function play(skill, keys, delay, { open = false, foes = [[0, 3]], presses = [[0, keys]], jitter = 0, fps = 60, lots = 77, meanwhile = () => {} } = {}) {
   const motion = new LocalMotion(),
     lead = new SkillLead(),
     ways = [],
     ahead = [],
-    region = [];
-  let pose = '',
+    region = [],
+    // What is drawn and heard, wherever it comes from.
+    shown = [];
+  let last = { anim: '', until: 0, ahead: false },
     since = 0;
   const page = {
     receive(link, now) {
       motion.receive(link.frame, link.actors.get('me'), now);
-      region.push(...lead.receive(link.frame.events, now).filter((e) => e.type === 'act'));
+      const events = lead.receive(link.frame.events).filter((e) => e.type === 'act');
+      region.push(...events);
+      shown.push(...events.filter((e) => e.told !== 'echo'));
     },
     press: (seq, data, now, link) => motion.press(seq, data, now, link.frame, link.actors.get('me'), link.actors.values()),
     draw(link, dt, stick, now) {
-      const a = motion.advance(dt, now, stick, link.frame, link.actors.get('me')),
+      const self = link.actors.get('me'),
+        a = motion.advance(dt, now, stick, link.frame, self),
         move = moveOf(a);
-      if (a.anim !== pose) [pose, since] = [a.anim, now];
-      if (move) ahead.push(...lead.draw(a, motion.way, Math.min(1, ((now - since) * 0.06) / move.total), now));
+      // As WorldActor has it: what the region confirms goes on.
+      const goesOn = a.anim === last.anim && (a.until === last.until || (last.ahead && a === self));
+      if (!goesOn) since = now;
+      last = { anim: a.anim, until: a.until, ahead: a !== self };
+      const events = move ? lead.draw(a, motion.lead, Math.min(1, ((now - since) * 0.06) / move.total)) : [];
+      ahead.push(...events);
+      shown.push(...events);
       if (stage.second >= START) ways.push(distance(HOME, motion.position));
     },
   };
@@ -43,7 +53,8 @@ function play(skill, keys, delay, { open = false, foes = [[0, 3]], meanwhile = (
     callings: ['sword'],
     home: HOME,
     delay,
-    script: (t) => ({ keys: t >= START && t < START + 0.05 ? keys : 0 }),
+    jitter,
+    script: (t) => ({ keys: presses.find(([at]) => t >= START + at && t < START + at + 0.05)?.[1] ?? 0 }),
     setup: (zone) => (mobs = foes.map(([x, z]) => Object.assign(zone.spawn('husk', { x: HOME.x + x, z: HOME.z + z }), { hp: 1e6, max: 1e6 }))),
     turned(zone, p, second) {
       p.immune = zone.t + 9;
@@ -54,9 +65,10 @@ function play(skill, keys, delay, { open = false, foes = [[0, 3]], meanwhile = (
       meanwhile(zone, p, second - START);
     },
   });
-  while (stage.second < START + 5) stage.step(1 / 60);
+  stage.lots = lots;
+  while (stage.second < START + 5) stage.step(1 / fps);
   stage.close();
-  return { ahead, region, ways };
+  return { ahead, region, shown, ways };
 }
 
 const lines = [40, 100];
@@ -99,4 +111,40 @@ it('does not open a cut that never came', () => {
   // He is dead before the guard clicks home.
   const { ahead } = play('issen', slotKeys.f, 40, { open: true, meanwhile: (zone, p, t) => t > 0.2 && Object.assign(p, { hp: 0, dead: zone.t + 600 }) });
   expect(ahead.map((e) => e.amount)).not.toContain(stages.issen.opens);
+});
+
+/** What there is to see and hear of every use, against what the region did: each of its stages once, and where that was. */
+function matches({ region, shown }, skill, said) {
+  const names = Object.keys(stages[skill]),
+    uses = [...new Set(region.map((e) => e.began))];
+  for (const name of names) {
+    const did = region.filter((e) => names[e.amount] === name),
+      saw = shown.filter((e) => names[e.amount] === name);
+    expect(saw.length, said + ' ' + name).toBe(did.length);
+    for (const [i, e] of did.entries()) {
+      expect(distance(saw[i], e), said + ' ' + name).toBeLessThan(1);
+      if (e.to) expect(distance(saw[i].to, e.to), said + ' ' + name).toBeLessThan(1.5);
+    }
+  }
+  return uses.length;
+}
+
+it.each(lines)('shows a second cut within the same second like the first one, %i ms away', (ms) => {
+  // Somebody stands open for longer than one of them takes, and he presses again right after it.
+  const presses = [[0, slotKeys.f], [0.6 + ms / 1000, slotKeys.f]],
+    seen = play('issen', slotKeys.f, ms, { presses, meanwhile: ({ stances }) => (stances.open = () => 30) });
+  expect(matches(seen, 'issen', 'twice')).toBe(2);
+  expect(seen.shown.filter((e) => !silent(e))).toHaveLength(4);
+  // His page has not waited for either of them.
+  expect(seen.ahead.map((e) => e.amount)).toEqual([0, 1, 3, 0, 1, 3]);
+});
+
+it.each([['thrust', slotKeys.q], ['issen', slotKeys.f]])('shows a %s that waits for the end of a cut where he does it, however uneven the line is', (skill, keys) => {
+  for (const fps of [60, 144])
+    for (const [jitter, lots] of [[0, 77], [12, 5], [12, 901], [30, 77], [30, 5], [30, 901], [30, 4242]])
+      for (const at of [0.1, 0.2, 0.3]) {
+        const said = [fps, 'fps', jitter, 'ms', lots, at].join(' ');
+        const seen = play(skill, keys, 40, { presses: [[0, key.slash], [at, keys]], open: skill === 'issen', jitter, fps, lots });
+        expect(matches(seen, skill, said), said).toBe(1);
+      }
 });

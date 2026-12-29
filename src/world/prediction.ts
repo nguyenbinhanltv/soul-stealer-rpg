@@ -5,7 +5,7 @@ import { lunge, moves, rush, stride } from './callings';
 import { headed, isWay, myriad, opening, pace, pass, past, skills, ways } from './crafts/sword';
 import { combos, frameData, isDown, outOf, secondsOf } from './moves';
 import { blowOf, HZ, key, type Frame, type Input, type Pose } from './protocol';
-import { pressed, refusal, refusedFor, restOf, skillIn } from './skills';
+import { pressed, refusal, refusedFor, restOf, skillIn, type Skill } from './skills';
 import { distance, move, offset, origin, toward, type Point } from './shore';
 import { threatened } from './telegraph';
 import { ringCenter, ringRadius } from './versus';
@@ -13,6 +13,21 @@ import { onFoot, WalkReplay } from './walkReplay';
 
 /** `away`: it gets him out of a fall or a stagger. */
 type Action = { seq: number; until: number; anim: string; face: number; expires: number; away: boolean };
+/** One use of a skill that his own page has begun before the region said a word. */
+export type Lead = {
+  skill: string;
+  total: number;
+  /** Number of the press. */
+  seq: number;
+  /** The tick in which it begins in the region: as well as his page can tell, or once it is `sure` as the region has it. */
+  began: number;
+  sure: boolean;
+  /** What is seen of him is still that use. Otherwise the region has not begun it, or something has come in between. */
+  ahead: boolean;
+  /** From where to where it takes him. */
+  from: Point;
+  to: Point;
+};
 /** Milliseconds after which a move that the region does not confirm was none. */
 const ANSWER = 220;
 /** Poses in which he is carried along, not by his feet. */
@@ -36,8 +51,8 @@ export class LocalMotion {
   private dashStart = 0;
   private dashEnd = 0;
   private pace: number = PLAYER.dashSpeed;
-  /** From where to where the last skill goes, as far as his page can tell. */
-  way: { from: Point; to: Point } = { from: origin, to: origin };
+  /** The last skill that his page has begun by itself. One that waited in the region for the end of a cut is none of these. */
+  lead?: Lead;
   /** Number of the last command that took him off the animal. */
   private dismount = 0;
   /** He turns as soon as he is told to. Otherwise he waits until the region has turned him. */
@@ -90,7 +105,7 @@ export class LocalMotion {
 
   reset() {
     this.stopWalking();
-    this.action = this.refused = undefined;
+    this.action = this.refused = this.lead = undefined;
     this.dismount = 0;
     this.turn = undefined;
     this.halt = 0;
@@ -128,13 +143,14 @@ export class LocalMotion {
         this.action = undefined;
         this.dashEnd = 0;
       }
+      this.confirm(f, self);
       const ahead = this.rushing(f, self, now) > 0 || (!!f.duel && self.anim === 'rush' && self.warn > 0),
         leading = ahead || (now < this.dashEnd && (leads(this.action?.anim) || leads(self.anim))) || this.follows(f, self, now);
       const target = this.walk.target(f, self);
       const gap = distance(target, this.position);
       const weight = ahead
         ? 0
-        : gap > (leading ? Math.max(PLAYER.dashSpeed * secondsOf(dashOf(self).total), isWay(self.anim) ? distance(this.way.from, this.way.to) : 0) + 0.5 : 1.25)
+        : gap > (leading ? Math.max(PLAYER.dashSpeed * secondsOf(dashOf(self).total), this.lead?.ahead ? distance(this.lead.from, this.lead.to) : 0) + 0.5 : 1.25)
           ? 1
           : leading
             ? 0
@@ -149,6 +165,16 @@ export class LocalMotion {
     }
   }
 
+  /** Whether the region does what his page has begun, and since when. */
+  private confirm(f: Frame, self: Pose) {
+    const { lead } = this;
+    if (!lead) return;
+    const { total } = lead,
+      began = self.anim === lead.skill ? self.until - total : -Infinity;
+    // One that begins much sooner or later belongs to another press.
+    if (!lead.sure && lead.seq <= f.ack && Math.abs(began - lead.began) < total / 2) Object.assign(lead, { began, sure: true });
+    if (!this.action && began !== lead.began) lead.ahead = false;
+  }
   /** Whether he can be hit by this one, and hit it. */
   private minds(f: Frame, a: Pose) {
     if (!a.hp || a.kind === 'ronin' || (a.kind === 'dummy' && !f.held)) return false;
@@ -161,21 +187,16 @@ export class LocalMotion {
   }
   /** He has arrived already, and the region has him still on the same way. It would only pull him back. */
   private follows(f: Frame, self: Pose, now: number) {
-    if (!this.dashEnd || now > this.dashEnd + 500 || !isWay(self.anim)) return false;
+    if (!this.lead?.ahead || !this.dashEnd || now > this.dashEnd + 500 || !isWay(self.anim)) return false;
     return f.tick < self.until - skills[self.anim].total + ways[self.anim].to;
   }
   /** One of the two skills that carry a swordsman. */
-  private carried(skill: keyof typeof ways, face: number, metres: number, now: number) {
+  private carried(skill: keyof typeof ways, metres: number, now: number) {
     const { from, to } = ways[skill];
-    this.sets(face, metres);
     // Between two frames, so that the first and the last one count however the pictures fall.
     this.dashStart = now + secondsOf(from - 0.5) * 1000;
     this.dashEnd = now + secondsOf(to + 0.5) * 1000;
     this.pace = pace(skill, metres) * HZ;
-  }
-  private sets(face: number, metres: number) {
-    const from = { x: this.position.x, z: this.position.z };
-    this.way = { from, to: offset(from, face, metres) };
   }
   /** Whom a skill goes to, if anybody is within its reach. */
   private nearest(f: Frame, self: Pose, actors: readonly Pose[]) {
@@ -238,6 +259,12 @@ export class LocalMotion {
       return;
     }
     if (now < this.dashEnd || self.anim === 'dash' || this.action || (isDown(self.anim) && tick < self.until)) return;
+    /** His page goes ahead with it. */
+    const goesAhead = ({ id, move: { total } }: Skill, face: number, metres: number) => {
+      begin(id, total, face);
+      const from = { x: this.position.x, z: this.position.z };
+      this.lead = { skill: id, total, seq, began: Math.round(at), sure: false, ahead: true, from, to: offset(from, face, metres) };
+    };
     const calling = self.calling ?? 'sword',
       own = moves[calling],
       r = near ? distance(self, near) : Infinity;
@@ -261,13 +288,12 @@ export class LocalMotion {
         if (rest) return;
         const wish = turns(data) ? Math.atan2(x, z) : this.heading(f, self),
           foes = all.filter((a) => this.minds(f, a));
-        const face = open ? toward(self, open) : headed(self, wish, turns(data), foes);
-        begin(skill.id, skill.move.total, face);
-        this.carried(skill.id, face, open ? past(self, open) : pass.length, now);
-      } else if (skill?.id === 'myriad') {
-        begin('myriad', skill.move.total);
-        this.sets(self.face, myriad.ahead);
-      } else if (skill?.id === 'wheel' || (skill?.id === 'cast' && f.craft?.wheel)) return;
+        const face = open ? toward(self, open) : headed(self, wish, turns(data), foes),
+          metres = open ? past(self, open) : pass.length;
+        goesAhead(skill, face, metres);
+        this.carried(skill.id, metres, now);
+      } else if (skill?.id === 'myriad') goesAhead(skill, this.heading(f, self), myriad.ahead);
+      else if (skill?.id === 'wheel' || (skill?.id === 'cast' && f.craft?.wheel)) return;
       else if (skill?.id === 'inscribe' && !rest && !f.duel) begin('inscribe', skill.move.total, near && toward(self, near));
       else if (skill && !rest && near) {
         if (skill.id === 'rush') {

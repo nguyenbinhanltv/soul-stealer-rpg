@@ -7,6 +7,7 @@ import { HZ, key, slotKeys, type Effect, type Kind } from '../../src/world/proto
 import { distance, offset } from '../../src/world/shore';
 import { slotsOf } from '../../src/world/skills';
 import { stance } from '../../src/world/stances';
+import type { Mob } from '../../src/world/zone';
 import { field, fighter } from './arena';
 
 type Spot = [Kind, number, number];
@@ -444,24 +445,78 @@ describe('the stance of an enemy', () => {
     expect(ticks).toBeLessThan(5 * HZ);
   });
 
-  it('is whole again if he lets it rest, and breaks at once on a perfect guard', () => {
+  it('is whole again if he lets it rest', () => {
     const g = ground(['brute', 0, 2]);
     g.z.stances.wear(g.mob, stance.whole.brute - 1, false, g.z.t);
     g.run(stance.mends + 1);
     expect(g.z.stances.wear(g.mob, 2, false, g.z.t)).toBe(false);
-    const h = ground(['husk', 0, 2]);
-    h.z.mobs.get(h.mob.id)!.target = 'me';
-    const { z, p, mob } = h;
-    p.lastSlash = -1000;
-    Object.assign(mob, { warn: z.t + 4, radius: 2.65, face: Math.PI });
-    for (let i = 0; i < 5; i++) {
+  });
+
+  /** Strikes at him, and he guards it in the last moment. Nobody holds the enemy still any more. */
+  function answer({ p, z }: ReturnType<typeof ground>, mob: Mob) {
+    p.lastSlash = p.free = -1000;
+    Object.assign(mob, { target: 'me', warn: z.t + 4, radius: 3.5, face: Math.PI });
+    for (let i = 0; i < 4; i++) {
       p.input = { x: 0, z: 0, keys: i ? 0 : key.slash };
       p.lastInput = z.t;
       z.step();
     }
     expect(p.anim).toBe('parry_1');
-    expect(z.stances.open(mob, z.t)).toBeGreaterThan(50);
-    expect(p.craft!.intent).toBeGreaterThan(0);
+  }
+
+  it.each(['husk', 'brute', 'wisp'] as const)('breaks at once on a perfect guard, and a %s staggers for as long as it is open', (kind) => {
+    const g = ground([kind, 0, 2]),
+      { mob, p, z } = g;
+    Object.assign(mob, { hp: 9999, max: 9999 });
+    answer(g, mob);
+    const { small } = stance.open,
+      struck = z.t;
+    expect([z.stances.open(mob, z.t), p.craft!.intent > 0]).toEqual([small, true]);
+    // He steps back, and it neither follows him nor strikes again.
+    const at = { x: mob.x, z: mob.z };
+    for (; z.t < struck + small; z.step()) {
+      expect([mob.anim, mob.until, mob.warn, mob.x, mob.z]).toEqual(['stagger', struck + small, 0, at.x, at.z]);
+      p.input = { x: 0, z: -1, keys: 0 };
+      p.lastInput = z.t;
+    }
+    expect(mob.next).toBeGreaterThanOrEqual(struck + small);
+  });
+
+  it('gives way to a few perfect guards in a lord, who does not strike again before it is whole', () => {
+    const g = ground(['warden', 0, 2]),
+      { mob, z } = g;
+    Object.assign(mob, { hp: 9999, max: 9999 });
+    let guards = 0;
+    for (; !z.stances.open(mob, z.t) && guards < 9; guards++) answer(g, mob);
+    expect(guards).toBeGreaterThan(1);
+    const struck = z.t;
+    expect([z.stances.open(mob, z.t), mob.anim]).toEqual([stance.open.lord, 'cleave']);
+    for (; z.t < struck + stance.open.lord; z.step()) expect([mob.warn, mob.anim.endsWith('_windup')]).toEqual([0, false]);
+  });
+
+  it('wears down no slower under the flying swords and the wheel of somebody with better gear', () => {
+    /** What one use takes of it, by gear. */
+    const worn = (keys: number, power: number, heated = 0) => {
+      const g = ground(['brute', 0, 2]);
+      g.p.stats = { ...g.p.stats, power, plain: power };
+      g.craft.heat = heated;
+      Object.assign(g.mob, { hp: 1e6, max: 1e6 });
+      let sum = 0;
+      const { wear } = g.z.stances;
+      g.z.stances.wear = (m, much, ...rest) => ((sum += much), wear.call(g.z.stances, m, much, ...rest));
+      g.run(1, keys);
+      g.run(2 * HZ);
+      return sum;
+    };
+    for (const [keys, heated] of [[e], [r, heat.ready + 1]]) {
+      const bare = worn(keys, 100, heated);
+      expect(bare).toBeGreaterThan(20);
+      expect(worn(keys, 160, heated)).toBeCloseTo(bare, 5);
+    }
+    // A cut is stronger by just as much as its gear, and that is taken out again.
+    const cut = worn(q, 100);
+    expect(cut).toBeGreaterThan(5);
+    expect(Math.abs(worn(q, 160) - cut)).toBeLessThan(1);
   });
 
   it('is open for longer in a lord, who ends his blow and is not thrown down', () => {

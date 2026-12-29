@@ -8,6 +8,7 @@ import type { Family } from '../../src/world/build';
 import { flash, pass, skills, stages, wheel } from '../../src/world/crafts/sword';
 import { secondsOf } from '../../src/world/frames';
 import { SkillLead } from '../../src/world/hand';
+import type { Lead } from '../../src/world/prediction';
 import type { Effect, Pose } from '../../src/world/protocol';
 import { offset, pt } from '../../src/world/shore';
 import { count, stage, tints, warm } from './backdrop';
@@ -140,17 +141,20 @@ it('draws a skill when his own page shows it, and not once more when the region 
   for (const [anim, total] of [['thrust', skills.thrust.total], ['issen', skills.issen.total]] as const) {
     const s = stages[anim],
       ahead = new SkillLead(),
-      way = { from: pt(0, 0), to: pt(0, 4.6) },
+      way: Lead = { skill: anim, total, seq: 1, began: 0, sure: false, ahead: true, from: pt(0, 0), to: pt(0, 4.6) },
       says = (events: Effect[]) => lead.fx.receive(events, pt(0, 0)),
       act = (amount: number): Effect => ({ type: 'act', skill: anim, amount, began: 0, x: 0, z: 0, to: way.to, actor: 'me' }),
       lead = field(),
       told = field();
     for (let i = 0; i < 14; i++) {
-      says(ahead.draw(pose(anim), way, i / total, (i / 60) * 1000));
+      says(ahead.draw(pose(anim), way, i / total));
       // The region hears of it five frames later.
       const from = anim === 'thrust' ? pass.from : flash.from;
-      if (i === 5) says(ahead.receive([act(s.begins)], (i / 60) * 1000));
-      if (i === from + 5) says(ahead.receive([act(s.leaves)], (i / 60) * 1000));
+      if (i === 5) {
+        way.sure = true;
+        says(ahead.receive([act(s.begins)]));
+      }
+      if (i === from + 5) says(ahead.receive([act(s.leaves)]));
       if (i === 0) told.act(anim, s.begins, pt(0, 0), pt(0, 4.6));
       if (i === from) told.act(anim, s.leaves, pt(0, 0), pt(0, 4.6));
       lead.frame();
@@ -160,7 +164,7 @@ it('draws a skill when his own page shows it, and not once more when the region 
     }
     expect(lead.shaken.mock.calls.length).toBe(anim === 'thrust' ? 1 : 0);
     // Whom it meets is never foretold, and everything of Nhất Thiểm is known.
-    const later = Array.from({ length: total - 14 }, (_, i) => ahead.draw(pose(anim), way, (i + 14) / total, ((i + 14) / 60) * 1000)).flat();
+    const later = Array.from({ length: total - 14 }, (_, i) => ahead.draw(pose(anim), way, (i + 14) / total)).flat();
     expect(later.map((e) => e.amount)).toEqual(anim === 'issen' ? [stages.issen.opens] : []);
     for (const f of [lead, told]) f.fx.dispose();
   }
