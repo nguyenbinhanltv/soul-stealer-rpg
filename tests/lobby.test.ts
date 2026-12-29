@@ -314,7 +314,7 @@ describe('friends', () => {
 
   it('come and go while he looks, and he can go back', async () => {
     const page = await board([]);
-    expect(page.said()).toContain('Guild mates and party members show up here');
+    expect(page.said()).toContain('Guild mates show up here');
     page.now.friends = { might: 1000, friends: [friend] };
     await page.pass(8000);
     await page.pass(0);

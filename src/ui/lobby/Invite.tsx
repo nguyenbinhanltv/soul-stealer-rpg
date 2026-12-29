@@ -83,7 +83,7 @@ export default function Invite({ back, ask, busy, message }: Props) {
         </>
       )}
       <p className="lobby__line" role="status">
-        {message || (away ? t('lobby.friendsAway') : !company ? t('lobby.askingFriends') : t(friends.length ? 'lobby.inviteText' : 'arena.noFriends'))}
+        {message || (away ? t('lobby.friendsAway') : !company ? t('lobby.askingFriends') : t(friends.length ? 'lobby.inviteText' : 'lobby.noMates'))}
       </p>
       {friends.length > 0 && (
         <button type="button" className="lobby__even" aria-pressed={even} onClick={() => choose(!even)}>

@@ -61,9 +61,9 @@ it('says of somebody further away what the difference goes by and how long the q
   const page = search({ search: { since: 0, might: 1000, reach: 10, wide } });
   expect(page).toContain('Có người lệch 10%');
   expect(page).toContain('Tính theo bộ mạnh nhất của hai bên.');
-  expect(page).toMatch(/Chỉ đấu khi cả hai cùng nhận\. · Còn 15 giây .*\[Nhận đấu\] \[Tìm tiếp\]/);
+  expect(page).toMatch(/Còn 15 giây · Chỉ đấu khi cả hai cùng nhận\. .*\[Nhận đấu\] \[Tìm tiếp\]/);
   const taken = search({ search: { since: 0, might: 1000, reach: 10, wide: { ...wide, yes: true } } });
-  expect(taken).toContain('Bạn đã nhận, chờ Sơn · Còn 15 giây');
+  expect(taken).toContain('Còn 15 giây · Bạn đã nhận, chờ Sơn');
   expect(taken).not.toContain('[Nhận đấu]');
 });
 it('names the weapon and the charm of each set between two rounds, and the kind of blade where it tells them apart', () => {

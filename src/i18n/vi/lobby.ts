@@ -59,6 +59,7 @@ export default areaLike<typeof english>()({
   evenNote: 'cả hai dùng chỉ số chuẩn',
   inviteText: `Chọn một người. Bạn vào ${names.arena} chờ, và họ nhận được lời mời.`,
   askingFriends: 'Đang xem ai trực tuyến…',
+  noMates: `Người cùng bang sẽ hiện ở đây khi họ đang ở ${names.world} hoặc ${names.arena}.`,
   friendsAway: 'Chưa xem được ai trực tuyến. Đang thử lại.',
 
   retryIn: { other: 'Chưa nối được máy chủ. Tự thử lại sau {n} giây.' },

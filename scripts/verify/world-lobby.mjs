@@ -117,7 +117,7 @@ try {
   await guest.mode('Võ Đài').click();
   await guest.shot('arena');
   await guest.primary.click();
-  await guest.page.getByText('Chưa có ai rảnh. Hãy bật cờ rồi chờ đối thủ.').waitFor();
+  await guest.page.getByRole('button', { name: 'Tìm trận', exact: true }).waitFor();
   await guest.page.goto(f.origin + '/');
   await guest.page.locator('.lobby__mode[aria-pressed=true]', { hasText: 'Võ Đài' }).waitFor();
 

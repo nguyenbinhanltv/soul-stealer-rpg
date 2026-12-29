@@ -47,7 +47,7 @@ const f = await launch({ features: 'all', serverBundle, provider: { WORLD_ARENA_
 const orders = (page) =>
   page.addInitScript(() => {
     if (location.protocol === 'http:')
-      localStorage.setItem('hon-kiem.settings', JSON.stringify({ version: 1, chosen: { autoSlash: false } }));
+      localStorage.setItem('hon-kiem.settings', JSON.stringify({ version: 1, chosen: { autoSlash: false, language: 'vi' } }));
     const Native = window.WebSocket;
     let last, socket, more;
     window.WebSocket = class extends Native {
@@ -79,6 +79,12 @@ const enter = async (name, hero, how, gear) => {
   const acc = await f.server.create(name, { area: 'shore', auto: false }, ['lake', 'ferry']),
     ask = (text, ...values) => f.db.connection.query(text, [acc.id, ...values]);
   await ask('UPDATE world_character SET hero=hero || $2::jsonb WHERE id=$1', JSON.stringify({ linked: true, ...hero }));
+  // All of them are guild mates, who may ask each other wherever they are.
+  const joined = await ask(
+    "UPDATE world_character SET hero=jsonb_set(hero,'{journey,friends}',$2::jsonb || coalesce(hero#>'{journey,friends}','{}')) WHERE id=$1 AND hero ? 'journey'",
+    JSON.stringify({ blocks: [], muted: [], contact: [], reported: [], earned: [], quiet: false, lamps: 0, hunted: 0, guild: { id: 'check', rank: 0, since: 0 } }),
+  );
+  assert.equal(joined.rowCount, 1);
   if (gear)
     await ask("UPDATE world_character SET hero=jsonb_set(hero,'{presets,0}',hero#>'{presets,0}' || $2::jsonb) WHERE id=$1", JSON.stringify(gear));
   await f.db.connection.query('INSERT INTO world_identity(issuer,subject,owner) VALUES ($1,$2,$3)', ['test', name, acc.id]);
@@ -102,7 +108,11 @@ const begun = () => until(() => players.every((p) => p.frame.duel && p.arena?.ma
 const round = (n) => until(() => players[0].frame.duel?.round === n && !players[0].frame.duel.count, 'round ' + n, 30000);
 /** Whoever has not even dashed once in the first round has not taken part. */
 const stir = () => Promise.all(players.map((p) => p.page.keyboard.press('Space', { delay: 80 })));
-const over = () => until(() => players.every((p) => !p.frame.duel && p.arena?.last), 'the end', 45000);
+/** The page says how it went at once, and the database has it a moment later. */
+const over = async () => {
+  await until(() => players.every((p) => !p.frame.duel && p.arena?.last), 'the end', 45000);
+  await until(async () => (await matches()).length > count, 'the result in the database');
+};
 const seek = async () => {
   for (const p of players) await p.opens();
   for (const p of players) await p.press('Tìm trận');
@@ -164,7 +174,7 @@ const ways = {
     const cut = Date.now();
     await until(() => !a.frame.duel, 'patience', 45000);
     assert.ok(Date.now() - cut > 1000 * (patience - 1), 'Not waited for');
-    await a.sees('Thắng · Đông bỏ cuộc');
+    await a.sees('Thắng · Đông rời trận');
     await a.shot('rounds-lost-connection');
     await b.context.setOffline(false);
     await until(() => b.frame && !b.frame.duel && b.arena, 'back in the arena', 20000);
@@ -185,8 +195,8 @@ const ways = {
     await a.shot('rounds-give-up');
     await a.press('Xác nhận bỏ cuộc');
     await over();
-    await a.sees('Thua · Bạn đã bỏ cuộc');
-    await b.sees('Thắng · Vân bỏ cuộc');
+    await a.sees('Thua · Bạn đã rời trận');
+    await b.sees('Thắng · Vân rời trận');
     const all = await matches();
     assert.equal(all.length, count + 1);
     assert.equal(all.at(-1).forfeited, a.me);
@@ -230,6 +240,51 @@ const ways = {
     await a.page.waitForTimeout(700);
     await a.shot('rounds-home');
     await b.shot('rounds-home-small');
+    // Read once and closed, it does not come up again after the next visit.
+    for (const p of players) {
+      await p.page.keyboard.press('Escape');
+      await p.page.locator('.world-panel').waitFor({ state: 'detached' });
+    }
+    await a.order('arena:enter');
+    await until(() => a.frame?.arena && a.arena, 'arena');
+    await a.opens();
+    await a.press('Rời Võ Đài');
+    await until(() => !a.frame.arena && a.self, 'home');
+    await a.page.waitForTimeout(1200);
+    assert.equal(await a.page.getByText('Hòa 0 – 0').count(), 0, 'The old result came up again');
+    assert.equal(await a.page.getByText('Việc tìm trận đã dừng').count(), 0);
+  },
+  /** From the lobby: who is there, the press on a name, and both are in the match without having been in the world. */
+  async lobby() {
+    const [a, b] = players;
+    await rested();
+    a.lobby = true;
+    for (const lying of [false, true]) {
+      const { page } = a;
+      await page.setViewportSize(lying ? { width: 844, height: 390 } : { width: 1280, height: 720 });
+      await page.goto(f.origin + '/?try=hub,languages');
+      await page.locator('.lobby__modes').getByRole('button', { name: /^Võ Đài/ }).click();
+      await page.locator('.lobby').getByRole('button', { name: 'Mời bạn', exact: true }).click();
+      await page.locator('.lobby__invite li').filter({ hasText: 'Đông' }).waitFor();
+      await page.waitForTimeout(900);
+      await a.shot('rounds-lobby-invite' + (lying ? '-small' : ''));
+    }
+    await a.page.setViewportSize({ width: 1280, height: 720 });
+    await a.page.locator('.lobby__even').click();
+    a.frame = a.arena = undefined;
+    await a.page.locator('.lobby__invite li button').filter({ hasText: 'Đông' }).click();
+    await until(() => a.frame?.arena && a.friends?.out, 'the question', 60000);
+    a.lobby = false;
+    await a.sees('Chờ Đông trả lời');
+    await until(() => b.friends?.from, 'the invitation');
+    assert.equal(b.friends.from.even, true);
+    // The question stands on the page of the arena, if that is open already.
+    if (!(await b.button('Nhận lời').isVisible())) await b.press('Xem lời mời');
+    await b.press('Nhận lời');
+    await begun();
+    await a.shot('rounds-lobby-met');
+    await a.order('vs:leave');
+    await until(() => players.every((p) => p.frame && !p.frame.duel), 'called off');
   },
   /** Alone in the queue. The gear is that of the other one, whom nothing on the page names. */
   async shadow() {
@@ -240,7 +295,12 @@ const ways = {
     }
     await a.opens();
     await a.press('Tìm trận');
+    await a.page.keyboard.press('Escape');
     await until(() => a.arena.search?.shade, 'shadow', 20000);
+    // With no page open it is said, and the button leads there.
+    await a.sees('Trong lúc chờ, hãy đấu với một cái bóng');
+    await a.shot('rounds-shadow-hud');
+    await a.press('Đấu bóng');
     await a.page.waitForTimeout(1200);
     await a.shot('rounds-shadow-offer');
     assert.equal(a.arena.search.shade.name, '');
@@ -268,10 +328,18 @@ const ways = {
       await until(() => a.frame?.arena && a.arena, 'arena');
     }
     await seek();
+    await a.page.keyboard.press('Escape');
     await until(() => a.arena.search?.wide && c.arena.search?.wide, 'the offer', 20000);
+    await a.sees('Chỉ đấu khi cả hai cùng nhận');
+    await a.sees(/Có người lệch \d+% · Còn \d+ giây/);
+    await a.shot('rounds-wide-hud');
+    await a.press('Xem lời mời');
     await a.page.waitForTimeout(700);
     await a.shot('rounds-wide');
     await c.shot('rounds-wide-small');
+    // Whatever had been scrolled to, the question is in sight.
+    const offer = await c.page.locator('.hub-offer').boundingBox();
+    assert.ok(offer.y >= 0 && offer.y + 60 < 390, 'The question is out of sight');
     await a.press('Nhận đấu');
     await a.sees('Bạn đã nhận, chờ Tuyết');
     assert.ok(!a.frame.duel, 'One of them is enough');
@@ -291,10 +359,12 @@ async function strike(a, b) {
     hp = foe().hp;
   for (let i = 0; i < 60 && foe().hp === hp && a.frame.duel; i++) {
     const { x, z } = foe(),
-      [dx, dz] = [x - a.self.x, z - a.self.z];
-    if (Math.hypot(dx, dz) > 2) {
+      [dx, dz] = [x - a.self.x, z - a.self.z],
+      far = Math.hypot(dx, dz) - 2;
+    if (far > 0) {
       const key = Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 'd' : 'a') : dz > 0 ? 's' : 'w';
-      await a.page.keyboard.press(key, { delay: 60 });
+      // In one go where it is far: a round is short, and on a busy machine every press takes its time.
+      await a.page.keyboard.press(key, { delay: 60 + 100 * far });
     } else await a.page.keyboard.press('j', { delay: 40 });
   }
   assert.ok(foe().hp < hp, 'Never hit');

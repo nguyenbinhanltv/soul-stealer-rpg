@@ -159,7 +159,13 @@ Nằm sau cờ `arena`, đang tắt trên bản công khai. Cách bật, giới 
 - **Trước trận:** hai bên thấy Lực chiến của nhau và từng phần tạo nên nó.
 - **Ba hiệp:** ai thắng hai hiệp trước thì thắng trận. Mỗi hiệp tối đa 90 giây, hết giờ thì so phần trăm HP còn lại. Hiệp hòa không tính cho ai.
 - **Giữa hai hiệp:** nghỉ 8 giây, HP đầy lại, và mỗi bên được chọn bộ khác. Đối thủ chỉ biết khi hiệp mới bắt đầu.
-- **Mép sàn:** giữ người lại chứ không xử thua. Đứng sát mép không an toàn hơn: đòn nào trúng ở giữa sàn cũng trúng ở mép với cùng số HP, và lướt vào mép không thoát lâu hơn. Máy đấu luôn dựa mép thắng dưới 56% ở cả ba lớp (`tests/world/arenaRounds.test.ts`).
+- **Mép sàn:** giữ người lại chứ không xử thua. Đòn nào trúng ở giữa sàn cũng trúng ở mép với cùng số HP. Mép chặn cú lướt lao ra ngoài, và lúc không trúng đòn hết ngay ở đó. Lướt dọc theo mép vẫn như ở giữa sàn.
+
+  Đo bằng máy đấu ngày 29/12/2026, 400 trận mỗi ô (`node scripts/verify/world-duels.mjs --edge --games=400`). So người luôn dựa mép với chính người đó khi đánh như thường hoặc khi đứng yên giữa sàn, lấy cách tốt hơn. Sai số khoảng 5 điểm.
+
+  - Kiếm Sĩ dựa mép không hơn đứng yên giữa sàn: chênh tối đa 1 điểm trước mọi lớp. Kiếm Sĩ giỏi trước Kiếm Sĩ thắng 62%, bằng khi đứng yên. Đánh như thường thì 52%, vì máy đấu hay lùi quá nhiều.
+  - Ai cũng thua nhiều khi lướt vào mép: tay giỏi chỉ còn thắng 5 đến 30%.
+  - Võ phu dựa mép trước Trận sư vẫn hơn 8 đến 10 điểm. Các cặp còn lại từ kém 11 đến hơn 8 điểm.
 - **Cân bằng:** lời mời hoặc lượt tìm trận có lựa chọn này thì cả hai dùng số của nhân vật mới.
 - **Đấu bóng:** máy điều khiển đồ của một người chơi khác, ở ba mức Mới, Quen, Giỏi. Không ghi kết quả. Khi tìm trận quá 60 giây mà chưa gặp ai, trang mời đấu bóng trong lúc chờ. Tìm được người thật thì trận với bóng dừng lại.
 

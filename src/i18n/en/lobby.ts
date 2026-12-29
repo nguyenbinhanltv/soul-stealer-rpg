@@ -64,6 +64,8 @@ export default area({
   evenNote: 'both use standard stats',
   inviteText: 'Pick somebody. You wait in the Arena, and they get your challenge.',
   askingFriends: 'Looking who is online…',
+  /** A party ends soon after somebody leaves the world, so only the guild is promised here. */
+  noMates: 'Guild mates show up here while they are in the Open World or the Arena.',
   friendsAway: 'Cannot see who is online. Trying again.',
 
   // When there is no way in

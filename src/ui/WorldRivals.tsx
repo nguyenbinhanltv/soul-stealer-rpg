@@ -41,7 +41,8 @@ export function Searching({ search, others = 0, hero, tick, send }: { search: Se
     share = (seconds: number) => (100 * Math.min(shade, seconds)) / shade + '%';
   // On a phone the button that begins it, and whatever else he has scrolled to, may lie far below the top of the page.
   const part = useRef<HTMLElement>(null);
-  useEffect(() => part.current?.parentElement?.firstElementChild?.scrollIntoView?.({ block: 'start' }), [search.since, !!search.wide]);
+  // Newer browsers answer with a promise, which is nothing to clean up with.
+  useEffect(() => void part.current?.parentElement?.firstElementChild?.scrollIntoView({ block: 'start' }), [search.since, !!search.wide]);
   const range = search.reach === near ? t('arena.range', { a, b }) : t('arena.widened', { n: search.reach, a, b });
   return (
     <section ref={part} className="hub-search">
@@ -82,7 +83,7 @@ function Wide({ search, wide, tick, send }: { search: Search; wide: NonNullable<
       </p>
       <p className="hub-search__soft">{t('arena.bothBest')}</p>
       <p>
-        {yes ? t('arena.taken', { name }) : t('arena.bothAgree')} · {t('arena.lasts', { n: remaining(wide, tick) })}
+        {t('arena.lasts', { n: remaining(wide, tick) })} · {yes ? t('arena.taken', { name }) : t('arena.bothAgree')}
       </p>
       {!yes && (
         <div className="world-row">
