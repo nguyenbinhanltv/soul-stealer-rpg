@@ -542,7 +542,7 @@ export class Zone {
   }
   /** Lets the next dash come at once, whatever was still to be waited for. */
   private rested(p: Fighter, at = this.t) {
-    p.dash = Math.min(p.dash, at);
+    p.dash = at;
     p.unpaid = 0;
   }
   /** One blow has used the breath after a dodge up, where it does not run out by itself. */
