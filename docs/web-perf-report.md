@@ -120,6 +120,14 @@ The Tower on high was run three times with the build before and three times with
 
 **The dry grass of autumn** first had the colour of straw, and the low sun made it orange, close to embers. It is greyer now. On a walk on high, loud pixels of the hues next to the red of a warning were 1,467 before this step, 1,784 with the straw and 915 now, and loud orange ones 1,830, 9,953 and 8,268. A test looks at every plant in the sun of its season and fails if one comes near that red.
 
+**After the review**, joined with `main` at `5ee3786`. All numbers above are from before that.
+
+- Nothing grows any more in the water of the lake, where the rocks on its banks had dealt out 334 tufts on high and 159 on low. The golem of the ice pass is fought on open snow now: the seven trees of the camp next to him stood between him and the camera or close beside, and low plants have taken the place of those that are not on the floor of his fight. The shrine, the grove and the bridge, where a hunt has its stages, are kept free as well.
+- Those trees also shaded the ground under his warning, so the warning stands out less against it by the measure above, and more of it is seen. The first four pictures, one by one, high: 47.5, 50.6, 61.0, 55.4 → 42.8, 46.7, 58.6, 52.9, with 11 to 15% more pixels of it. Eight pictures on low: 47.6 → 45.1. That is still more than in any other season (38 to 44). Spring, summer and autumn and all of the Tower are as before to within 0.1.
+- The lotus flowers of the Tower were lit from below and looked brown. Their normals look up now, and in summer they are as bright as they were. Mean colour of the pixels of a flower on high, `398344f` → review → now: summer (166, 130, 115) → (130, 128, 92) → (172, 133, 128), spring (142, 95, 100) → (137, 97, 102) → (165, 110, 116).
+- With the flag off 108 pictures of the open world and 72 of the Tower are the same as those of `main` to within 1 of 255 at all three levels.
+- Draw calls of the Tower, flag off → on, 95th percentile, spring, summer, autumn, winter: low 104, 98, 104, 101 → 91, 83, 91, 90, high 150, 140, 142, 143 → 131, 118, 123, 127. In the open world the pass of the lake went from 51 to 42 on low and from 90 to 72 on high.
+
 ## Room for more picture, December 2026
 
 What stands still in the open world is now drawn by kind: all that has the same shape and the same material is one draw, however much of it is in view (`src/render/shore/copies.ts`). The rows are written again only when other pieces come into view. Triangles stay within 3.3% of what they were in every scene, and in most of them they are the same.
