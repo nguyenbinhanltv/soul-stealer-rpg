@@ -40,7 +40,7 @@ The times are from 29 December 2026, one script after the other, on a Windows de
 | Script | What it covers | Time |
 | --- | --- | --- |
 | `world-title.mjs` | From the menu of the Tower into the world and back, a failed request, and a finger on the entry page of a phone with a gamepad | 2 min |
-| `world-lobby.mjs` | The lobby (switch `hub`): guest, character, account, a server that is gone, every size in both languages | not measured |
+| `world-lobby.mjs` | The lobby (switch `hub`): guest, character, account, a server that is gone, every size in both languages | 3 min |
 | `world-layout.mjs` | Everything on the screen at the narrowest sizes, in play and with a page open | 2 min |
 | `world-pages.mjs` | Every page of the menu at every size: nothing clipped, covered or out of reach. Then going back, locks, refusals and long prices (`foot`) | 6 min |
 | `world-hub.mjs` | The frame of the pages with live data, and what a late answer does to it | 2 min |
@@ -69,6 +69,7 @@ The times are from 29 December 2026, one script after the other, on a Windows de
 | `world-boarding.mjs` | The ferry with a party, desktop and touch | 56 s |
 | `world-salute.mjs` | The salute at the dock, and who sees it | 57 s |
 | `world-warden.mjs` | A whole fight against Thạch Vệ | 2 min |
+| `world-hunt-rooms.mjs` | A hunt with two browsers, one of them a phone: the search, the five stages, the lord, a lost connection. `--part` takes one half, `--part=solo --grade=2` goes alone | 4 min |
 | `world-runs.mjs` | Dungeons: alone, in a public pair, asked to leave | 73 s |
 | `world-fights.mjs` | All five guardians of the dungeons by keyboard, nothing skipped. `HK_FIGHT=kiln:1` takes one, and needs 2 to 4 min for it | 3 min |
 | `world-fist.mjs` | The fist fighter: figure, moves, what others see | 68 s |
@@ -79,6 +80,7 @@ The times are from 29 December 2026, one script after the other, on a Windows de
 | `world-bouts.mjs` | Two callings in one ring: rush, circle, guard | 78 s |
 | `world-versus.mjs` | The ring as long as the arena is closed | 87 s |
 | `world-arena.mjs` | The arena from the invitation to the result, 150 ms away, with a lost connection | 2 min |
+| `world-arena-rounds.mjs` | Every way to find an opponent and every way a match can end, on a server with shorter rounds, which it builds | 5 min |
 | `world-switch.mjs` | Changing sets at the shrine, old heroes, features switched off | 54 s |
 | `world-tour.mjs` | Six scenes of a tour to look at. `--check` goes through them without a window | 2 min |
 
@@ -111,7 +113,7 @@ The times are from 29 December 2026, one script after the other, on a Windows de
 | `world-flashes.mjs` | Changes of brightness in a fight. No certificate | 2 min |
 | `world-feedback.mjs` | What answers a blow: words, sound and picture, also for four players | 57 s |
 | `world-motion.mjs` | Feet that slide, turning, stopping, with `footwork` off and on | 3 min |
-| `world-walk.mjs` | Letting go of the stick at any moment ends in the same place | 29 s |
+| `world-walk.mjs` | Letting go of the stick at any moment ends in the same place. A drag that the machine delayed is made again, and on a busy one it may still fail over a few centimetres | 34 s |
 | `world-trails.mjs` | Both trails through the bamboo: the leader, his covered pack, the way round, the blessing of the stone | 67 s |
 | `world-audio.mjs` | The sweep is heard among twenty players | 3 min |
 | `world-music.mjs` | The music through a bell, a death and a reconnection. With `--battle` in a fight, with `--off` outside the area preview | 68 s |
@@ -146,6 +148,7 @@ No browser and no database. They print tables.
 | `world-balance.mjs` | Income of 60 trips of 20 minutes for one, two and four players | 11 min |
 | `world-builds.mjs` | The three arts and their variants against each other | 3 min |
 | `world-dungeons.mjs` | Time and income of each guardian | 19 s |
+| `world-hunts.mjs` | Whole hunts in every grade, with each calling, alone and in a party: who gets through, and what an hour of them pays | 39 s |
 | `world-duels.mjs` | The callings against each other in the arena. With `--strict` an uneven pair is a failure | 2 min |
 | `world-relics.mjs` | What robes and jades are worth | 5 min |
 | `world-sparring.mjs` | The preview of a duel from both sides | 5 min |
@@ -159,6 +162,8 @@ No browser and no database. They print tables.
 | `world-restore.mjs` | Docker | Restoring characters into a new server. Runs in CI |
 | `world-storage.mjs` | Docker | The ledger under load, moved to a second server |
 | `world-limits.mjs` | Docker, hours | Capacity, through `world-load.mjs` on a fixed image |
+| `world-hunt-load.mjs` | nothing (53 s) | How many hunts one process carries |
+| `world-arena-load.mjs` | a quiet machine | How many matches and waiting people the process of the arena carries |
 | `world-load.mjs` | Docker only with `--image` | Many players on real sockets. `HK_POSTGRES` is enough for a trial |
 | `world-expansion.mjs` | a build in `artifacts/world-expansion` | Nineteen of the checks above in a row, `pnpm verify:world:expansion` |
 | `world-frames.mjs` | an older checkout | The frames of the server against those of that checkout |
