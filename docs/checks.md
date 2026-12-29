@@ -113,7 +113,7 @@ The times are from 29 December 2026, one script after the other, on a Windows de
 | `world-flashes.mjs` | Changes of brightness in a fight. No certificate | 2 min |
 | `world-feedback.mjs` | What answers a blow: words, sound and picture, also for four players | 57 s |
 | `world-motion.mjs` | Feet that slide, turning, stopping, with `footwork` off and on | 3 min |
-| `world-walk.mjs` | Letting go of the stick at any moment ends in the same place. A drag that the machine delayed is made again, and on a busy one it may still fail over a few centimetres | 34 s |
+| `world-walk.mjs` | Letting go of the stick at any moment ends in the same place. A drag during which the page or the region was late is made again. It still failed in 2 of 15 runs, at 16 and 17 cm where 15 are allowed, with both in time. Why is not known | 34 s |
 | `world-trails.mjs` | Both trails through the bamboo: the leader, his covered pack, the way round, the blessing of the stone | 67 s |
 | `world-audio.mjs` | The sweep is heard among twenty players | 3 min |
 | `world-music.mjs` | The music through a bell, a death and a reconnection. With `--battle` in a fight, with `--off` outside the area preview | 68 s |
