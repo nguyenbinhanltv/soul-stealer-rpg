@@ -308,7 +308,7 @@ kubectl -n indie-game-libraries exec deploy/soul-stealer-rpg -c board -- node -e
 
 **Thứ tự mở.** Làm lần lượt, mỗi bước xong mới sang bước sau.
 
-1. **Sao lưu ra ngoài máy chủ phải chạy trước**, theo lịch, và đã phục hồi thử từ chính bản đó. Từ lúc mở, mất CSDL là mất phần Tháp mà máy của người chơi không còn giữ. Kho mã chưa có lịch này: quy trình chép bảng điểm hằng đêm không gồm CSDL thế giới mở.
+1. **Sao lưu ra ngoài máy chủ phải chạy trước**, theo lịch, và đã phục hồi thử từ chính bản đó. Từ lúc mở, mất CSDL là mất phần Tháp mà máy của người chơi không còn giữ. Kho mã chưa có lịch này: quy trình chép bảng điểm hằng đêm không gồm CSDL thế giới mở. Bản phát hành đầu tiên có phần này đã nâng CSDL lên phiên bản 7 dù `tower` còn tắt, nên cần một bản sao lưu ngay trước lần đó.
 2. Đăng nhập Google và `account` đang mở và chạy ổn.
 3. `bash scripts/k3s.sh receipts new`.
 4. Thêm `tower` vào `WORLD_FEATURES` trong `deploy/k3s/app.yaml`, ví dụ `realm,classes,account,tower`, rồi phát hành. Người chơi chưa thấy gì.
@@ -321,7 +321,13 @@ kubectl -n indie-game-libraries exec deploy/soul-stealer-rpg -c board -- node -e
 1. Đổi cờ `tower` trong `src/flags.ts` về `false` rồi phát hành. Tháp đọc dữ liệu trên máy như trước. Thứ đã về máy thì vẫn ở máy, thứ trên tài khoản nằm yên. Bật lại thì hai bên gộp tiếp.
 2. Bỏ `tower` khỏi `WORLD_FEATURES`. Máy chủ ngừng nhận và ngừng trả hồ sơ. Tro đã nhận vẫn đúng trong sổ. Tài khoản đang chờ xóa vẫn bị xóa đúng hạn.
 3. `scripts/k3s.sh rollback` về bản trước. **Không hạ phiên bản CSDL và không xóa bảng v7.** `pnpm verify:world:restore` mở CSDL phiên bản 7 bằng bản đang phát hành trong mỗi PR. Bản phiên bản 6 có ba chỗ khác:
-   - Nó không biết nguồn `tower/`, nên lượt đối soát ngày đầu tiên báo `ALERT World books differ`, với số biên nhận sai đúng bằng số lượt Tháp từ lần đối soát trước. Tiền, hàng và chợ không bị ảnh hưởng. Xem `refs` theo [cách xử lý báo động](#bao-dong): nếu mọi dòng đều là `tower/` thì đặt `settled=true`, lượt sau khớp lại.
+   - Nó không biết nguồn `tower/`, nên lượt đối soát ngày đầu tiên báo `ALERT World books differ`, vì mọi lượt Tháp có tro từ lần đối soát trước đều thành biên nhận sai. Tiền, hàng và chợ không bị ảnh hưởng. Chạy câu dưới: `n` phải bằng `wrongReceipts` và `ash` phải bằng `ash.difference` trong dòng báo động. Khớp thì đặt `settled=true` theo [cách xử lý báo động](#bao-dong), lượt sau cân lại. Không khớp thì còn lỗi khác.
+
+```sql
+SELECT count(*) AS n, sum(substring(message from '\+([0-9]+) tro')::int) AS ash FROM world_receipt
+WHERE source LIKE 'tower/%' AND message ~ '\+[0-9]+ tro' AND at > (SELECT (result->>'until')::timestamptz FROM world_audit WHERE settled ORDER BY id DESC LIMIT 1);
+```
+
    - Nó xóa **ngay** tài khoản chưa có kiếm sĩ khi được yêu cầu, và mất luôn tiến trình Tháp của tài khoản đó. Khi ai đó lấy lại tài khoản cũ bằng mã, nó bỏ phần Tháp của tài khoản trống họ vừa đăng nhập, không gộp vào. Nếu quay lại lâu, tắt `account`.
    - Tài khoản đang chờ xóa thì đứng yên. Lên lại bản mới sau hơn một ngày quá hạn thì được lùi thêm bảy ngày.
 
