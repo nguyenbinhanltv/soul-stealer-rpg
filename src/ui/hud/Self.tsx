@@ -1,5 +1,6 @@
 /** Lower left, where every mode has it: the way to the pages, his face, his health and the souls to his next blade. */
 import type { ReactNode } from 'react';
+import { flags } from '../../flags';
 import { useT } from '../../i18n/useT';
 import { rankAt, rankIn } from '../format';
 import { ActionHint, KeyHint } from '../parts/Button';
@@ -35,7 +36,7 @@ function Tools({ game, touch }: SelfProps) {
   );
   const book = (
     <Tool key="book" label={t('hub.arts')} onPress={() => game.enterGroup('arts')}>
-      {pad && <KeyHint pad="select">{null}</KeyHint>}
+      {pad ? <KeyHint pad="select">{null}</KeyHint> : flags.keys && <ActionHint action="book" />}
       <Icon name="book" />
     </Tool>
   );
@@ -68,7 +69,7 @@ function Auto({ game, touch }: SelfProps) {
   return (
     <button type="button" className="hub-auto" aria-pressed={on} {...tap(() => game.toggleAuto())}>
       {sign}
-      <ActionHint action="toggleAuto" pad="r3" />
+      <ActionHint action="toggleAuto" />
     </button>
   );
 }

@@ -8,19 +8,24 @@ interface DialProps {
   label: string;
   opens: string;
   open(): void;
+  /** The key that does the same. */
+  hint?: ReactNode;
   /** Where he is, over the circle. */
   place?: ReactNode;
   children: ReactNode;
 }
 
-export function Dial({ label, opens, open, place, children }: DialProps) {
+export function Dial({ label, opens, open, hint, place, children }: DialProps) {
   return (
     <nav className="quick hub-map" aria-label={label}>
       <button aria-label={opens} {...tap(open)}>
-        {place && (
+        {place ? (
           <span className="wave__title">
+            {hint}
             {place} <Mark of="full" />
           </span>
+        ) : (
+          hint
         )}
         {children}
       </button>

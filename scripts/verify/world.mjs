@@ -8,7 +8,6 @@ import { strict as assert } from 'node:assert';
 import { chromium } from 'playwright';
 import pg from 'pg';
 import { WebSocket } from 'ws';
-import { VERSION } from '../../src/world/protocol.ts';
 
 const secret = randomBytes(32).toString('hex');
 const docker = (...args) => execFileSync('docker', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
@@ -77,10 +76,9 @@ async function load(count, duration, site) {
           [83 + Math.sin(i) * 2, -40 + Math.cos(i) * 2, site + ' ' + i],
         );
       }
-      const ws = new WebSocket('ws://127.0.0.1:8095/world/live?v=' + VERSION, {
-        origin,
-        headers: { cookie: r.headers.get('set-cookie').split(';')[0] },
-      });
+      const headers = { origin, cookie: r.headers.get('set-cookie').split(';')[0] },
+        { v } = await (await fetch(api + '/world/session', { headers })).json();
+      const ws = new WebSocket('ws://127.0.0.1:8095/world/live?v=' + v, { headers });
       sockets.push(ws);
       let epoch,
         seq = 0;

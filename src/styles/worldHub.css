@@ -10,6 +10,23 @@
   padding: var(--space-2) var(--space-4);
   width: max-content;
 }
+/* Over the skills, where the last one ends. */
+.world .hub-refusal {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + var(--space-2));
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: max-content;
+  margin: 0;
+  padding: var(--space-1) var(--space-4);
+  font: 500 var(--type-3)/1.4 var(--body);
+  font-variant-numeric: lining-nums tabular-nums;
+  color: var(--text);
+  background: var(--shade);
+  pointer-events: none;
+}
 .world .world-track {
   font: 500 var(--type-3)/1.42 var(--body);
   color: var(--text);
@@ -167,8 +184,22 @@
   .world[data-touch='true'] .hub-team {
     width: 23vw;
   }
+  /* The third column of thumbs begins further to the left. */
+  .world[data-touch='true'][data-keys] .hud:has(.boss) > .notes {
+    left: 54%;
+    max-width: 30vw;
+  }
 }
 @media (--side-tight) {
+  .world .touch .hub-refusal {
+    bottom: 100%;
+    padding-block: 0;
+    font-size: var(--type-2);
+  }
+  .world[data-touch='true'][data-keys] .hud:has(.boss) > .notes {
+    left: 57.5%;
+    max-width: 22vw;
+  }
   .world[data-touch='true'] .hub-goal .world-track {
     font-size: var(--type-1);
   }
@@ -225,6 +256,13 @@
     right: var(--east);
     bottom: calc(var(--south) + 2 * var(--thumb) + 13px);
     max-width: 44vw;
+  }
+  /* Room for the line that says why a skill did nothing. */
+  .world[data-touch='true'][data-keys] .world-actions {
+    bottom: calc(var(--south) + 2 * var(--thumb) + 40px);
+  }
+  .world[data-touch='true'][data-keys] .hud:has(.boss, .hub-team, .hub-alert) .notes {
+    bottom: calc(var(--south) + 2 * var(--thumb) + 95px);
   }
 }
 @media (--upright-tight) {

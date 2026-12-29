@@ -17,6 +17,9 @@ export const DEFAULTS = {
   scenery: false,
   /** Võ phu and Trận sư guard, dash, call, fall and greet in ways of their own. Without it they do these as the ronin does. */
   clips: false,
+  /** Q, E, R and F are the four skills in every mode, and the open world has keys of its own for its pages. It belongs with
+   * the feature `skills` of the server, so that nobody has to change his habits twice. */
+  keys: false,
 } satisfies Record<string, boolean>;
 
 export type Flag = keyof typeof DEFAULTS;

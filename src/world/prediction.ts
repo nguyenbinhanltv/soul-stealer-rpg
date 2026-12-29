@@ -2,8 +2,9 @@ import { onRoad } from './animals';
 import { arena, bouts, palm, settles } from './bouts';
 import { PARRY, PLAYER } from '../game/config';
 import { lunge, moves, rush, stride } from './callings';
-import { combos, frameData, second, secondsOf } from './moves';
+import { combos, frameData, secondsOf } from './moves';
 import { blowOf, HZ, key, type Frame, type Input, type Pose } from './protocol';
+import { pressed, refusal, refusedFor, restOf, skillIn } from './skills';
 import { distance, move, offset, origin, toward, type Point } from './shore';
 import { threatened } from './telegraph';
 import { ringCenter, ringRadius } from './versus';
@@ -37,6 +38,8 @@ export class LocalMotion {
   private turn?: { seq: number; face: number; at: number };
   /** The command that let go of the stick, or 0 while it is held. */
   private halt = 0;
+  /** What the region will say about the last press of a slot, until it has said it. */
+  private refused?: { seq: number; until: number; why: Frame['refused'] };
 
   /** Whether to draw him on the animal. Any command but a step takes him off, and his own page need not wait for the
    * region to say so. His way still counts as ridden until then, because the region carries him on as far. */
@@ -67,13 +70,19 @@ export class LocalMotion {
     return this.walk.pending;
   }
 
+  /** Why the last press of a slot did nothing. His own page knows before the region does, and the region has the last word. */
+  refusal(f: Frame, now: number): Frame['refused'] {
+    const { refused } = this;
+    return refused && refused.seq > f.ack && now < refused.until ? refused.why : f.refused;
+  }
+
   stopWalking() {
     this.walk.reset();
   }
 
   reset() {
     this.stopWalking();
-    this.action = undefined;
+    this.action = this.refused = undefined;
     this.dismount = 0;
     this.turn = undefined;
     this.halt = 0;
@@ -128,6 +137,25 @@ export class LocalMotion {
     }
   }
 
+  /** Whether he can be hit by this one, and hit it. */
+  private minds(f: Frame, a: Pose) {
+    if (!a.hp || a.kind === 'ronin' || (a.kind === 'dummy' && !f.held)) return false;
+    return !(a.kind === 'warden' && f.warden && 'joined' in f.warden && !f.warden.joined);
+  }
+  /** Whom a skill goes to, if anybody is within its reach. */
+  private nearest(f: Frame, self: Pose, actors: readonly Pose[]) {
+    let near: Pose | undefined,
+      r = Infinity;
+    for (const a of actors) {
+      const d = distance(self, a);
+      if (this.minds(f, a) && d < r && d <= moves[self.calling ?? 'sword'].cast + (a.kind === 'gate' ? 1.6 : 0)) {
+        near = a;
+        r = d;
+      }
+    }
+    return near;
+  }
+
   press(seq: number, data: Input, now: number, f: Frame, self: Pose, actors: Iterable<Pose>) {
     const { keys, x, z } = data;
     if (onFoot(f) && self.hp && now - this.received <= 150) this.walk.sent(seq, data);
@@ -138,7 +166,8 @@ export class LocalMotion {
       this.turn = { seq, face: Math.atan2(x, z), at };
       this.halt = 0;
     } else this.halt ||= seq;
-    if (!seq || !self.hp || f.dead || now - this.received > 150 || !(keys & (key.slash | key.cast | key.dash))) return;
+    const slot = pressed(keys, self.calling);
+    if (!seq || !self.hp || f.dead || now - this.received > 150 || !(slot || keys & (key.slash | key.dash))) return;
     const tick = Math.round(this.tick(f, now));
     const begin = (anim: string, ticks: number, face = this.heading(f, self)) => {
       this.turn = { seq, face, at };
@@ -150,6 +179,16 @@ export class LocalMotion {
         expires: now + Math.min(220, secondsOf(ticks) * 1000),
       };
     };
+    const all = [...actors],
+      near = this.nearest(f, self, all),
+      skill = slot && skillIn(self.calling, slot);
+    let rest = slot ? restOf(f, self, slot) : 0;
+    if (skill && f.rests) {
+      // What will be left of it when the region hears of the press.
+      rest = Math.max(0, rest - Math.round(at - f.tick));
+      const why = f.duel ? undefined : refusal(skill, { rest, foe: !!near, circle: !!f.rings });
+      this.refused = { seq, until: now + (refusedFor * 1000) / HZ, why: why && [skill.slot, why] };
+    }
     if (keys & key.dash && !f.dash && self.anim !== 'dash' && now >= this.dashEnd) {
       const { total } = dashOf(self);
       begin('dash', total, turns(data) ? Math.atan2(x, z) : undefined);
@@ -160,18 +199,10 @@ export class LocalMotion {
     if (now < this.dashEnd || self.anim === 'dash' || this.action) return;
     const calling = self.calling ?? 'sword',
       own = moves[calling],
-      { total } = second[calling];
-    let near: Pose | undefined,
-      r = Infinity,
-      alarm: Pose | undefined;
-    for (const a of actors) {
-      if (!a.hp || a.kind === 'ronin' || (a.kind === 'dummy' && !f.held)) continue;
-      if (a.kind === 'warden' && f.warden && 'joined' in f.warden && !f.warden.joined) continue;
-      const d = distance(self, a);
-      if (d < r && d <= own.cast + (a.kind === 'gate' ? 1.6 : 0)) {
-        near = a;
-        r = d;
-      }
+      r = near ? distance(self, near) : Infinity;
+    let alarm: Pose | undefined;
+    for (const a of all) {
+      if (!this.minds(f, a)) continue;
       if (
         keys & key.slash &&
         a.kind !== 'gate' &&
@@ -184,15 +215,14 @@ export class LocalMotion {
     }
     if (alarm) begin('guard', Math.round(PARRY.holds * HZ), toward(self, alarm));
     else if (self.until <= tick) {
-      if (keys & key.cast && !f.cast && calling === 'seal' && !f.duel)
-        begin('inscribe', total, near && toward(self, near));
-      else if (keys & key.cast && !f.cast && near) {
-        if (calling === 'fist') {
+      if (skill?.id === 'inscribe' && !rest && !f.duel) begin('inscribe', skill.move.total, near && toward(self, near));
+      else if (skill && !rest && near) {
+        if (skill.id === 'rush') {
           const { face, speed } = lunge(this.position, near, near.kind === 'gate' ? 1.6 : 0);
-          begin('rush', total, face);
+          begin('rush', skill.move.total, face);
           this.dashEnd = now + rush.travel * 1000;
           this.pace = speed;
-        } else begin('cast', total);
+        } else begin('cast', skill.move.total);
       } else if (keys & key.slash) {
         const combo = tick < this.comboEnd ? (this.previousSlash % 3) + 1 : 1;
         const lock = near && r <= own.start + (near.kind === 'gate' ? 1.6 : 0);

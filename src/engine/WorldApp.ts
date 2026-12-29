@@ -6,7 +6,7 @@ import type { GateInfo } from '../world/protocol';
 import { WorldLink } from '../net/world';
 import { WorldView } from '../render/worldView';
 import type { LoadedAssets } from '../render/assets';
-import { key, neutral, type Effect, type Pose, type Reply } from '../world/protocol';
+import { heldKeys, key, neutral, slotKeys, type Effect, type Input, type Pose, type Reply } from '../world/protocol';
 import { underWater } from '../world/relics';
 import { distance, pt, type Point } from '../world/shore';
 import { Soundscape } from '../audio/Soundscape';
@@ -18,6 +18,10 @@ import type { Calling } from '../world/callings';
 import type { Rehearsal } from '../world/rehearsal';
 
 import { speak } from '../i18n';
+import { flags } from '../flags';
+import type { Slot } from '../slots';
+import { keymapOf, TOWER, WORLD } from './commands';
+import { handOf } from './hands';
 import { InputController } from './input';
 import { defaultQuality } from '../render/quality';
 import { hud } from '../ui/store';
@@ -29,6 +33,8 @@ export class WorldApp {
   private frame = 0;
   readonly input: InputController;
   private slashing = false;
+  /** The slots that were down when he was last told of. */
+  private held = 0;
   private now = 0;
   private since = 0;
   private moving = false;
@@ -60,6 +66,7 @@ export class WorldApp {
   private release = () => {
     this.input.release();
     this.slashing = false;
+    this.held = 0;
     this.axes = pt(0, 0);
     this.moving = false;
     this.view?.motion.stopWalking();
@@ -100,7 +107,7 @@ export class WorldApp {
     }
     this.sound.setOutput(settings.output);
     this.sound.setVolumes(this.link.frame?.areaPreview ? settings.fieldMusic / 100 : 0, settings.effects / 100);
-    if (settings.keys !== before.keys) this.input.bind(settings.keys);
+    if (settings.keys !== before.keys || settings.binds !== before.binds) this.bind();
     this.input.precise = settings.precise;
     this.view?.set(settings);
   }
@@ -110,7 +117,25 @@ export class WorldApp {
   bladePhase(slot: number) {
     return this.view?.blades.phase(slot) ?? 'orbit';
   }
+  /** Why the last skill that was asked for did nothing. */
+  refusal() {
+    const { frame } = this.link;
+    return frame && this.view?.motion.refusal(frame, performance.now());
+  }
   goal = 'grove';
+  /** Two things are offered at once. */
+  offersTwo = false;
+  private bind() {
+    const { settings, hand } = hud.get();
+    this.input.bind(keymapOf(settings, hand));
+  }
+  /** Every calling has its skills on keys of their own. */
+  private take(calling?: Calling) {
+    const hand = handOf(calling);
+    if (hud.get().hand === hand) return;
+    hud.set({ hand });
+    this.bind();
+  }
 
   constructor(
     private host: HTMLElement,
@@ -134,22 +159,29 @@ export class WorldApp {
         // Send the first press now. The next sample still owns the release.
         const f = this.link.frame;
         if (!f?.areaPreview || f.duel || f.dead || this.rehearsal || this.slashing || !this.link.connected) return;
-        if (this.sendControls(x, z, key.slash, performance.now())) this.slashing = true;
+        // It says nothing about the skills, so whatever is down there stays down.
+        if (this.sendControls(x, z, key.slash, performance.now(), this.holds())) this.slashing = true;
       },
       onDebug: () => {},
       // No picture is taken here, and nobody can give this key to anything else.
       onPicture: () => shortcut('second'),
       onSelect: () => shortcut('select'),
+      onSecond: () => shortcut('second'),
+      offersTwo: () => flags.keys && this.offersTwo,
+      // Without the switch these come with the next sample, as they always have.
+      onPage: flags.keys ? (page) => shortcut(page === 'book' ? 'forge' : page) : undefined,
       onGroup: (step) => shortcut(step > 0 ? 'next' : 'previous'),
       onLook: () => {},
       onBiome: (set) => shortcut('set:' + set),
     });
-    this.input.bind(settings.keys);
+    hud.set({ hand: WORLD });
+    this.bind();
     this.input.precise = settings.precise;
     this.link = new WorldLink((msg) => {
       if (msg.op === 'frame' && !this.lost && !this.hidden) {
         const self = this.link.actors.get(this.link.me);
         if (self) {
+          this.take(self.calling);
           // Reserve the sound and particle budgets for this player's actions first.
           msg.events.sort((a, b) => Number(!!a.remote) - Number(!!b.remote) || distance(a, self) - distance(b, self));
           const audible = this.view?.receive(msg, self) ?? msg.events;
@@ -299,8 +331,17 @@ export class WorldApp {
       }
     }
   }
-  private sendControls(x: number, z: number, keys: number, now: number) {
-    const data = { x, z, keys };
+  /** What the slots that this calling has come to, by one of the tables of the protocol. */
+  private bits(table: Record<Slot, number>, on: (slot: Slot) => boolean) {
+    return hud.get().hand.slots.reduce((sum, slot) => sum | (on(slot) ? table[slot] : 0), 0);
+  }
+  /** The skills that are still down. The older version of the protocol knows of no release. */
+  private holds() {
+    return this.link.frame?.rests ? this.bits(heldKeys, this.input.holding) : 0;
+  }
+  private sendControls(x: number, z: number, keys: number, now: number, held: number) {
+    const data: Input = { x, z, keys, ...(held && { held }) };
+    this.held = held;
     const seq = this.link.input(data);
     const self = this.link.actors.get(this.link.me);
     if (seq) this.moving = !!(x || z);
@@ -324,21 +365,24 @@ export class WorldApp {
     if (this.link.me) {
       this.input.poll(dt);
       if (this.input.enabled) {
-        const sample = this.input.sample();
-        if (sample.formation) this.shortcut('interact');
-        else if (sample.wheel) this.shortcut('map');
-        else if (sample.myriad) this.shortcut('party');
-        else if (sample.cycleTarget) this.shortcut('forge');
+        const sample = this.input.sample(),
+          { took } = this.input;
+        if (took('interact')) this.shortcut('interact');
+        else if (took('map')) this.shortcut('map');
+        else if (took('party')) this.shortcut('party');
+        else if (took('book')) this.shortcut('forge');
         if (this.input.enabled) {
           this.axes = pt(sample.moveX, sample.moveZ);
+          const held = this.holds();
           const keys =
             (sample.dash ? key.dash : 0) |
-            (sample.volley ? key.cast : 0) |
+            this.bits(slotKeys, took) |
             (sample.toggleAuto ? key.auto : 0) |
             (sample.slash && !this.slashing ? key.slash : 0);
           this.slashing = sample.slash;
           const edge = frame && !this.rehearsal && onFoot(frame) && this.moving !== !!(this.axes.x || this.axes.z);
-          if (keys || edge || now - this.since >= 48) this.sendControls(this.axes.x, this.axes.z, keys, now);
+          // Letting go of a skill counts as much as the press.
+          if (keys || edge || held !== this.held || now - this.since >= 48) this.sendControls(this.axes.x, this.axes.z, keys, now, held);
         }
       }
     }
@@ -346,6 +390,7 @@ export class WorldApp {
   };
   dispose() {
     this.input.dispose();
+    hud.set({ hand: TOWER });
     this.stop.abort();
     cancelAnimationFrame(this.frame);
     this.link.dispose();

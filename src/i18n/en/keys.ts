@@ -9,6 +9,9 @@ export default area({
   ask: 'Press a key',
   taken: 'That key is taken. Choose another, or Esc to keep the old one.',
   moved: '{name} is on {key} now.',
+  // Said once, with the new keys behind it: "Keys have changed: Map G".
+  changed: 'Keys have changed',
+  changedPad: 'Buttons have changed',
 
   up: 'Forward',
   left: 'Left',
@@ -24,6 +27,10 @@ export default area({
   toggleAuto: `${names.auto} on, off`,
 
   volleyWorld: names.blade,
+  // The skill that every class has had from the start, under its own name.
+  swordSkill: 'Phi Kiếm (flying blade)',
+  fistSkill: 'Song Kình (twin strike)',
+  sealSkill: 'Bày Trận (lay a circle)',
   wheelWorld: hub.map,
   myriadWorld: hub.company,
   formationWorld: 'Interact',

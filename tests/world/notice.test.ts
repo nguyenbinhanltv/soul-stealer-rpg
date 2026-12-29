@@ -88,6 +88,28 @@ it('shows what waited at once after the warning, and keeps it when a note runs o
   notes.dispose();
 });
 
+it('brings back what is said only once, and takes it as read after its whole time', () => {
+  const seen: (string | undefined)[] = [];
+  const read = vi.fn();
+  const notes = new Notes((n) => seen.push(n?.text));
+  notes.add('Phím đã đổi', SAVED, read);
+  vi.advanceTimersByTime(2000);
+  notes.add('Đã lưu', SAVED);
+  vi.advanceTimersByTime(3500);
+  expect(seen).toEqual(['Phím đã đổi', 'Đã lưu', 'Phím đã đổi']);
+  vi.advanceTimersByTime(5900);
+  expect(read).not.toHaveBeenCalled();
+  vi.advanceTimersByTime(200);
+  expect(read).toHaveBeenCalledTimes(1);
+  expect(seen.at(-1)).toBeUndefined();
+  // A page that he opens takes it away before he has read it.
+  notes.add('Nút tay cầm đã đổi', SAVED, read);
+  notes.clear();
+  vi.advanceTimersByTime(9000);
+  expect(read).toHaveBeenCalledTimes(1);
+  notes.dispose();
+});
+
 const nothing = () => {};
 const hall: HallView = {
   ...{ at: 1.8e12, directory: [], guildPage: { page: 0, pages: 1, total: 0 }, look: firstLook, near: [], staff: false },

@@ -1,11 +1,11 @@
-import { enabled, journeyCommand } from '../../src/world/journey';
+import { enabled, journeyCommand, spokenTo } from '../../src/world/journey';
 import { randomUUID } from 'node:crypto';
 import { WebSocket } from 'ws';
 import { blocked } from '../../src/world/community';
 import type { FriendsView } from '../../src/world/versus';
 import { requireRule, resolveHero, RuleError, strength, type Area, type Hero } from '../../src/world/build';
 import { boarding, marks, origin, distance } from '../../src/world/shore';
-import { type Reply, type Request } from '../../src/world/protocol';
+import { mostKeys, type Reply, type Request } from '../../src/world/protocol';
 import { firstLook, parseLook } from '../../src/world/pages';
 import { later, parseRoad, type Road } from '../../src/world/road';
 import { standing } from '../../src/world/voice';
@@ -551,6 +551,11 @@ export class WorldGame {
       if (c.ws && moved !== undefined) this.revoke(c.id, undefined, moved ? 'Account moved' : undefined);
     }
   }
+  /** The page of this one speaks another version than the server does with this fighter. */
+  outdated(ws: WebSocket) {
+    send(ws, { op: 'blocked', message: 'Thế giới đã đổi phiên bản. Tải lại để tiếp tục.' });
+    ws.close(4002);
+  }
   /** `arena` asks for the arena instead of the world. Somebody new goes straight there and is in no region at all. */
   join(ws: WebSocket, account: Account, take: boolean, resume: string, arena = false) {
     const { id, place } = account;
@@ -666,7 +671,9 @@ export class WorldGame {
         if (data.op === 'sync') {
           if (++client.syncs <= 3) target.send({ op: 'sync', id });
         } else if (data.op === 'input') {
-          const d = data.data;
+          const d = data.data,
+            most = mostKeys(spokenTo(client.account.hero)),
+            { held = 0 } = d ?? {};
           if (
             !d ||
             !Number.isFinite(d.x) ||
@@ -675,10 +682,13 @@ export class WorldGame {
             Math.abs(d.z) > 1 ||
             !Number.isInteger(d.keys) ||
             d.keys < 0 ||
-            d.keys > 15
+            d.keys > most.keys ||
+            !Number.isInteger(held) ||
+            held < 0 ||
+            held > most.held
           )
             return;
-          target.send({ op: 'input', id, seq: data.seq, data: { x: d.x, z: d.z, keys: d.keys } });
+          target.send({ op: 'input', id, seq: data.seq, data: { x: d.x, z: d.z, keys: d.keys, ...(held && { held }) } });
         } else if (data.op === 'action') {
           if (
             typeof data.id !== 'string' ||

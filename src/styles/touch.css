@@ -68,6 +68,31 @@
 .thumb--formation {
   grid-area: formation;
 }
+/* As many as stand beside each other. The third column is empty as long as nothing is on Q or F. */
+.ui {
+  --thumbs: 2;
+}
+.ui:has(.thumb:is([data-slot='q'], [data-slot='f'])) {
+  --thumbs: 3;
+}
+/* Every skill has a place that never changes. An empty one leaves a gap, so that the thumb finds the others blindly. */
+.touch__buttons[data-slots] {
+  grid-template:
+    'q r e' var(--thumb)
+    'f dash slash' var(--thumb) / var(--thumb) var(--thumb) var(--thumb);
+}
+.touch__buttons .thumb[data-slot='q'] {
+  grid-area: q;
+}
+.touch__buttons .thumb[data-slot='e'] {
+  grid-area: e;
+}
+.touch__buttons .thumb[data-slot='r'] {
+  grid-area: r;
+}
+.touch__buttons .thumb[data-slot='f'] {
+  grid-area: f;
+}
 /* Of use only now and then, so it steps back until it is. */
 .thumb--formation[data-ready='false']:not(.thumb--turning) {
   opacity: 0.62;
@@ -150,7 +175,7 @@
 
 /* Hands cover both bottom corners. Health and blades stand beside them, which leaves the middle to the ronin. */
 .ui[data-touch='true'] .hud__bottom {
-  right: calc(var(--right) + 2 * var(--thumb) + var(--thumb-gap) + 16px);
+  right: calc(var(--right) + var(--thumbs) * (var(--thumb) + var(--thumb-gap)) - var(--thumb-gap) + 16px);
   left: calc(var(--left) + var(--stick) + 16px);
   grid-template: 'vitals arsenal' auto / minmax(0, min(300px, 26vw)) auto;
   justify-content: space-between;
