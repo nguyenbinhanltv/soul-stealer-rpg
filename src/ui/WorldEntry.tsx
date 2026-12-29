@@ -76,7 +76,10 @@ export default function WorldEntry({
   join,
   toggleSound,
   back = exit,
+  restoring = false,
 }: {
+  /** Opens on the field for a recovery code. */
+  restoring?: boolean;
   back?: () => void;
   toggleSound: () => void;
   touch: boolean;
@@ -89,7 +92,7 @@ export default function WorldEntry({
       new URLSearchParams(location.search).has('login') ? 'Đăng nhập chưa hoàn tất. Bạn có thể thử lại.' : '',
     ),
     [busy, setBusy] = useState(false);
-  const [restore, setRestore] = useState(false);
+  const [restore, setRestore] = useState(restoring);
   const [attempt, retry] = useState(0);
   const [parting, part] = useState(false);
   /** New recovery codes on the screen, and whether the way leads into the world from here. */

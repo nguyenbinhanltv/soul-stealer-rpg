@@ -3,9 +3,11 @@ import { useEffect, useRef, useState, Suspense } from 'react';
 import type { GameApp } from '../engine/GameApp';
 import type { LoadedAssets } from '../render/assets';
 import type { JoinWorld, Newcomer } from './WorldEntry';
+import { flags } from '../flags';
 import { enter, t } from '../i18n';
 import { initSaves } from '../storage/database';
 import { Interface } from './Interface';
+import { askEarly } from './lobby/useSession';
 import { hud } from './store';
 import { worldPage } from './worldPage';
 
@@ -48,11 +50,14 @@ export function App() {
   const [direct] = useState(() => worldEnabled && new URLSearchParams(location.search).has('world'));
 
   useEffect(() => {
+    if (worldEnabled && flags.hub && !direct) askEarly();
+  }, [direct]);
+  useEffect(() => {
     if (!worldAssets && host.current) return launch(host.current, !direct, setGame);
   }, [worldAssets, direct]);
 
   if (World && worldAssets) {
-    return <Suspense fallback={<div className="loading"><h1 className="loading__title display">Hồn Kiếm</h1></div>}><World assets={worldAssets} newcomer={newcomer} arena={arena} /></Suspense>;
+    return <Suspense fallback={<div className="loading"><h1 className="loading__title display">Hồn Kiếm</h1></div>}><World {...{ assets: worldAssets, newcomer, arena }} /></Suspense>;
   }
   const joinWorld: JoinWorld = (who, arena = false) => {
     const assets = game?.takeAssets();
