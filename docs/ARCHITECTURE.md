@@ -282,7 +282,7 @@ As soon as one of a pair has reached the level, its twin is always among the thr
 ## Leaderboard
 
 1. The page fetches a ticket before a run begins (`POST /api/runs`) and names the version of its rules. The ticket brings the seed.
-2. `src/game/tape.ts` wraps the simulation and writes down every input on its way in. `POST /api/scores` hands the result in, with the tape.
+2. `src/game/tape.ts` wraps the simulation and writes down every input on its way in. It has room for one change of season between two ticks, so `engine/seasonChoice.ts` keeps what he picks in a pause and hands on the last of it when the fight goes on. `POST /api/scores` hands the result in, with the tape.
 3. `server/limits.ts` turns down what no run could reach, among it a run longer than its ticket is old. `tests/board.test.ts` sends whole bot runs through these limits, so a change of balance that breaks them shows up there.
 4. `server/judge.ts` replays the run in a thread of its own, with the rules it was played with, and refuses it if anything else comes out. The page asks until the place is there.
 5. `server/store.ts` keeps one line per player and board, for all time and for each week of the last year. A player is a random key in his browser, and only its SHA-256 is stored.
@@ -468,9 +468,9 @@ Whatever stands over a fight has one place in every mode: his face, health and p
 - `src/styles/field.css` is the look they share and applies under `.field`. `tower.css` and `worldHub.css` only add what one mode has for itself.
 - In the tower this layout is behind the switch `hub`. With it off `Hud` shows `Corners`, the layout from before.
 - Fervor and sword intent are rings round the wheel. `Gauges` says both, and the edge of the sword, to whoever cannot see them.
-- News takes turns in one strip. `queue.ts` decides: a new floor goes first, and what could not be read comes again. `boss`, `entrance` and `duel` are scenes over the whole picture and stay with the headline.
+- News takes turns in one strip. `queue.ts` decides: a warning about this very moment and a new floor take the place at once, the rest waits its turn, and the news of his blades goes last. A hint that he had no time to read goes back to `notices.ts`, which tells it again the next time it applies. `boss`, `entrance` and `duel` are scenes over the whole picture and stay with the headline.
 - Under two thumbs the stick listens to the whole left half. The buttons of the HUD lie above it.
-- `pnpm verify:web --part places` measures it at ten sizes: nothing on top of anything else, 44 pixels for a thumb, every button within reach, and how much of the picture is covered. On a floor that is at most 11 % at 1280 by 720 and 28 % at 667 by 375, before a lord 14 % and 31 %.
+- `pnpm verify:web --part places` measures it at ten sizes: nothing on top of anything else, 44 pixels for a thumb, every button within reach, how fast the news comes up, and how much of the picture is covered. On a floor that is at most 11 % at 1280 by 720 and 28 % at 667 by 375, before a lord 14 % and 31 %.
 
 ## Beyond the edge
 

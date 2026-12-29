@@ -91,14 +91,38 @@
 .tower .touch .thumb--formation[data-ready='false'] .thumb__disc {
   background: rgb(var(--paper) / 0.5);
 }
+/* A word to a line, or the longer names would lie over the edges of the hexagon and over the rings. */
 .tower .touch .thumb__label {
   z-index: var(--layer-hold);
-  font-size: var(--type-1);
-}
-/* Its name is as wide as the hexagon, and the rings show behind it. */
-.tower .touch .thumb--formation .thumb__label {
+  width: min-content;
   padding: 0;
   background: none;
+  font-size: var(--type-1);
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  text-align: center;
+  white-space: normal;
+}
+.tower .touch .thumb {
+  padding-bottom: calc(var(--thumb) * 0.07);
+}
+.tower .touch .thumb .icon {
+  width: calc(var(--thumb) * 0.34);
+  height: calc(var(--thumb) * 0.34);
+  min-height: 0;
+}
+.tower .touch .thumb .hub-cool {
+  top: 28%;
+  font-size: var(--type-4);
+}
+/* The same light as on the keys of a desk: this dash would be the cut. */
+.tower .touch .thumb:is(.thumb--cuts, .thumb--turning) {
+  color: rgb(var(--ink));
+  text-shadow: none;
+}
+.tower .touch .thumb:is(.thumb--cuts, .thumb--turning) .thumb__disc,
+.tower .touch .thumb:is(.thumb--cuts, .thumb--turning) .thumb__disc::before {
+  background: var(--text);
 }
 .tower .touch .thumb--slash .thumb__fill {
   background: rgb(var(--soul) / 0.3);
@@ -264,8 +288,15 @@
   line-height: 1.2;
 }
 
+/* It is small here, so its lines stand closer together, where the ring is wide. */
+.tower[data-touch='true'] .tower-ring b {
+  line-height: 0.8;
+}
 .tower[data-touch='true'] .tower-ring small {
+  min-height: 1em;
+  margin-top: -1px;
   font-size: var(--type-1);
+  line-height: 1;
 }
 
 /* What is said under it stands in the middle of it, and grows towards the fight. */

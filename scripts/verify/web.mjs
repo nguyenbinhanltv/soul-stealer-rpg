@@ -5594,11 +5594,23 @@ async function playHub(game) {
       look();
     });
   await watchPause();
+  // The tape has room for one season between two ticks, so the run may only hear of the last one.
+  await page.evaluate(() => {
+    const { sim } = window.__HON_KIEM__;
+    const turn = sim.setBiome;
+    window.__TURNS__ = [];
+    sim.setBiome = (biome) => (window.__TURNS__.push(biome), turn(biome));
+  });
+  for (const season of ['Winter', 'Summer', 'Autumn']) await sheet.getByRole('button', { name: season }).click();
+  const chosen = await page.evaluate(() => ({ shown: document.querySelector('.hub-page .choice--icons [aria-pressed="true"]').ariaLabel, turns: window.__TURNS__.length }));
   await sheet.getByRole('button', { name: 'Resume', exact: true }).click();
   await until((_, api) => api.hud.get().screen === 'playing');
   check('one button leads straight back to the fight', !(await comesTo()).title);
   const flash = await page.evaluate(() => window.__SEEN__);
   check('and the pause that lay under the page does not flash over it', flash === 0, String(flash));
+  await until((state) => state.biome === 'autumn');
+  const turns = await page.evaluate(() => window.__TURNS__.join());
+  check('of the seasons that he tried in the pause the run takes up the last one', /Autumn/.test(chosen.shown) && chosen.turns === 0 && turns === 'autumn', `${chosen.shown}, then ${turns}`);
 
   // --- With a gamepad ------------------------------------------------------------------------------------
   const { press } = await plugIn(page);
@@ -5699,6 +5711,10 @@ async function playPlaces(game) {
           hud.set({ banner: null });
           hud.set({ banner: { id: Math.random(), kind: 'omen', title: 'Nguyệt Thực', sub: 'One lantern burns for you. Fight in its light' } });
         });
+        const slow = await page.evaluate(async () => {
+          await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+          return Math.max(0, ...document.querySelector('.hud .note').getAnimations().map(({ effect }) => effect.getComputedTiming().endTime));
+        });
         await page.waitForTimeout(700);
         const { covered, faults } = await page.evaluate((touch) => {
           const seen = (at) => {
@@ -5727,10 +5743,17 @@ async function playPlaces(game) {
             // The stick listens to the whole left half, and may take nothing from them.
             if (!button.contains(document.elementFromPoint(left + width / 2, top + height / 2))) faults.push(`${what} cannot be pressed`);
           }
+          for (const { node } of boxes.filter(({ selector }) => selector === '.thumb')) {
+            const [name, key] = ['.thumb__label', '.thumb__disc'].map((part) => node.querySelector(part).getBoundingClientRect());
+            if (name.left < key.left - 1 || name.right > key.right + 1) faults.push(`${node.textContent} is wider than its key`);
+          }
+          const { opacity } = getComputedStyle(document.querySelector('.hud .note'));
+          if (opacity !== '1') faults.push(`the news has an opacity of ${opacity}`);
           let under = 0;
           for (let y = 1; y < innerHeight; y += 2) for (let x = 1; x < innerWidth; x += 2) if (boxes.some(({ box }) => x > box.left && x < box.right && y > box.top && y < box.bottom)) under++;
           return { covered: (400 * under) / innerWidth / innerHeight, faults };
         }, touch);
+        if (slow > 300) faults.push(`the news takes ${slow} ms to come up`);
         const most = COVERED[name]?.[Number(lord)] ?? 100;
         check(`${lord ? 'before a lord' : 'on a floor'} everything has its place at ${name}`, !faults.length && covered <= most, faults.slice(0, 4).join(', ') || `${covered.toFixed(1)} % covered${most < 100 ? ` of at most ${most}` : ''}`);
         if (COVERED[name]) await shoot(`places-${lord ? 'lord' : 'floor'}-${name}`);

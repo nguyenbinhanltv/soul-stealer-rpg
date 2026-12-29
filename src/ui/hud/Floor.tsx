@@ -122,12 +122,14 @@ function News() {
       {practice && <p>{t(practice.school ? 'notices.schoolName' : 'title.sandbox')}</p>}
       {omen && (
         <p data-omen={omen} data-lit={lit} title={t(`fight.${omen}Brief`)}>
-          <b lang="vi">{OMENS[omen].name}</b> {lit ? '· ' + t('fight.lit') : gloss && <span>· {gloss}</span>}
+          <b lang="vi">{OMENS[omen].name}</b>
+          {(lit || gloss) && <span>{'\u00a0· ' + (lit ? t('fight.lit') : gloss)}</span>}
         </p>
       )}
       {laden > 0 && (
         <p data-omen="levin">
-          <b lang="vi">{LEVIN.name}</b> · {t('fight.laden', { n: laden })}
+          <b lang="vi">{LEVIN.name}</b>
+          {'\u00a0· ' + t('fight.laden', { n: laden })}
         </p>
       )}
       {goal && <p>{goal}</p>}

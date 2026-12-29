@@ -18,7 +18,8 @@ function Line({ epithet }: { epithet: string }) {
   if (art) {
     return (
       <span key={art.name} className="boss__art">
-        <b lang="vi">{art.name}</b> · {ofLord(t, art.meaning)}
+        <b lang="vi">{art.name}</b>
+        {'\u00a0· ' + ofLord(t, art.meaning)}
       </span>
     );
   }
