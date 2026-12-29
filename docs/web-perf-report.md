@@ -43,16 +43,35 @@ The time of a frame was taken turn about in one browser, with the card made to f
 | High, 1280 × 720: the same | 6.48, 4.52, 5.84, 6.38 | 5.71, 4.73, 5.36, 6.28 | −11.8 to +4.6% |
 | High, 1920 × 1080, ratio 2: camp, lake, gate | 7.01, 9.44, 8.46 | 6.63, 9.33, 7.94 | −6.2 to −1.2% |
 
-In the Tower whole frames moved by −9.2 to +5.3% on high and −6.9 to +11.2% on low. The +11.2% (autumn) came down to +5.9% and +1.1% with more rounds, and to −0.2% with the order of the two pages turned round. Drawing one standing frame 40 times over leaves the game's own work out: there low takes 0.01 to 0.10 ms more a frame, which is 2% of a whole one at most.
+In the Tower whole frames moved by −9.2 to +5.3% on high and −6.9 to +11.2% on low. The +11.2% (autumn) came down to +5.9% and +1.1% with more rounds, and to −0.2% with the order of the two pages turned round.
 
-How a warning on the ground stands out was measured on pictures of the same moment with and without it: the distance of its colour from the ground beside it (CIE Lab), four to eight pictures for each season.
+After that the mist, the snow and the banks of the Tower were changed, and the frames were taken again: one build with the flag off and on, each pair in both orders of the two pages, 7 to 16 rounds. The processor was fully busy with other work. Whole frames, flag off → on, in the first and in the second order:
+
+| | Low | High |
+| --- | ---: | ---: |
+| Tower: spring | +2.0, +4.8% | +8.7, +5.2% |
+| Tower: summer | +2.6, −1.7% | +2.4, +1.9% |
+| Tower: autumn | +2.6, +5.7% | +2.6, +6.6% |
+| Tower: winter | −3.0, +2.7% | +4.2, +0.7% |
+| Open world: dock | +6.0, −6.6% | +1.4, −3.8% |
+| Open world: camp | −3.8, +12.6% | +5.3, −2.6% |
+| Open world: four at the gate | +0.3, −0.8% | +4.6, +2.3% |
+| Open world: lake | +6.1, +10.4% | +2.1, +9.4% |
+
+The mean of the two orders is within 5% on low and 10% on high everywhere but at the lake on low. The lake on low, and the gate and the lake on high, were taken twice, and the table has the longer runs. The first ones, of 7 rounds, gave +16.3 and +14.7% for the lake on low and +14.4 and +6.9% for the gate on high. At the lake on low the same build measured against itself differs by 6.7%, and against `d667c90` the lake is 3.4 and 0.3% slower. So on this machine it is not shown that the lake on low stays under 5%. The clock of the graphics card alone puts the scenery at 0.01 to 0.05 ms a frame on low in the open world, −0.16 to +0.13 ms on low in the Tower, and −0.09 to +0.29 ms on high. Against `d667c90` it is up to 0.20 ms on low in the Tower.
+
+How a warning on the ground stands out was measured on pictures of the same moment with and without it: the distance of its colour from the ground beside it (CIE Lab). In the open world these are four to six pictures for each season, `d667c90` against the flag. In the Tower they are 9 to 16, one build with the flag off and on at exactly the same moments, and there no single warning loses more than 0.4. Medium is as high in the open world.
 
 | | Spring | Summer | Autumn | Winter |
 | --- | ---: | ---: | ---: | ---: |
-| Open world, high | 36.9 → 38.6 | 39.5 → 44.2 | 33.9 → 35.4 | 50.6 → 53.5 |
-| Open world, low | 36.6 → 38.4 | 38.9 → 43.4 | 33.8 → 34.9 | 47.2 → 47.7 |
-| Tower, high | 42.2 → 42.3 | 39.2 → 39.1 | 35.3 → 35.1 | 49.3 → 51.7 |
-| Tower, low | 43.1 → 43.2 | 38.9 → 38.9 | 36.9 → 36.7 | 52.3 → 52.7 |
+| Open world, high | 36.9 → 38.8 | 39.5 → 44.2 | 33.9 → 35.3 | 50.6 → 53.5 |
+| Open world, low | 36.6 → 38.5 | 38.9 → 43.5 | 33.8 → 34.9 | 47.2 → 47.5 |
+| Tower, high | 39.1 → 39.1 | 40.1 → 39.9 | 36.2 → 36.0 | 49.8 → 49.9 |
+| Tower, low | 39.9 → 40.1 | 40.1 → 40.1 | 35.9 → 35.7 | 51.0 → 51.2 |
+
+**The mist** changes the upper third of the picture by 4 to 18 of 255 on average in the open world and by 5 to 11 in the Tower, in every season and on low as on high. It changes the middle third by 1 to 3 and the lower third by nothing. Before, it was 1 to 4 in the upper third outside winter, which can hardly be seen.
+
+**The snow** flickered while the camera moved: over the same walk 2.07% of the pixels of the ground were single specks with the glints, 1.38% without them, and 1.40% with the flag off. The ground still changes more from one picture to the next than with the flag off, by 6.1 of 255 on average against 3.9, because the new snow has more contrast.
 
 ## Room for more picture, December 2026
 
