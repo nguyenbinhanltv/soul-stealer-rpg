@@ -12,6 +12,7 @@ import { combos, frameData, heavies, lordly, moveOf, outOf, paced, posture, seco
 import { homeOf, pressed, refusal, refusedFor, skillIn, slotsOf, type Skill } from './skills';
 import { enabled, wantsField, type FieldEvent } from './journey';
 import { Grounds, prayer, trigger } from './huntingGrounds';
+import type { Rift, RiftState } from './rift';
 import { AEGIS, BLADES, ENEMIES, PARRY, PLAYER, SLASH } from '../game/config';
 import { bladeTier, canSpread, current, resolveHero, type Area, type Family, type Hero, type Reward, type Weapon } from './build';
 import {
@@ -162,6 +163,7 @@ export type ZoneState = {
   stalks: Stalk[];
   mobs: Mob[];
   gate: GateState;
+  rift?: RiftState;
 };
 export const emptyGate = (): GateState => ({
   phase: 'ready',
@@ -309,6 +311,8 @@ export class Zone {
   private bossReady = 0;
   private warden?: Mob;
   readonly grounds?: Grounds;
+  /** Only in a region, and only while the feature is on. */
+  rift?: Rift;
   constructor(
     readonly area: Area,
     readonly epoch: string,
@@ -365,6 +369,7 @@ export class Zone {
       iceUntil: this.iceUntil,
       stalks: this.stalks,
       gate: this.gate,
+      ...(this.rift && { rift: this.rift.state }),
       mobs: [...this.mobs.values()].filter(
         (m) =>
           m.child ||
@@ -469,7 +474,7 @@ export class Zone {
   plain(m: Mob) {
     return this.visible(m) && !m.away && !this.challenge?.veiled?.(m);
   }
-  private openReserves(index: number, center: Point, count: number) {
+  openReserves(index: number, center: Point, count: number) {
     const current = this.busyCamps.get(index) ?? 0;
     if (count <= current) return;
     this.busyCamps.set(index, count);
@@ -507,6 +512,7 @@ export class Zone {
     const active = [...this.people.values()].filter((p) => p.session && alive(p) && p.lastActive >= this.t - sec(15));
     const sites = this.area === 'shore' ? camps : winterCamps;
     for (const [index, center] of sites.entries()) {
+      if (index === this.rift?.camp) continue;
       if (active.length < 6 || active.filter((p) => nearer(p, center, 16)).length < 6) {
         this.crowdedSince.delete(index);
         this.busyCamps.delete(index);
@@ -1406,11 +1412,13 @@ export class Zone {
     const t = this.t;
     if (!m.hp) {
       if (!m.respawn || m.respawn > t) return;
-      for (const p of this.people.values())
-        if (nearer(p, m.home, 2)) {
-          m.respawn += HZ;
-          return;
-        }
+      // In a rift they stand up between those who crowd there. They take two seconds for it, as ever.
+      if (!this.rift?.has(this, m))
+        for (const p of this.people.values())
+          if (nearer(p, m.home, 2)) {
+            m.respawn += HZ;
+            return;
+          }
       if (this.groveRespawn?.id === m.id) {
         Object.assign(m, this.groveRespawn);
         this.groveRespawn = undefined;
@@ -1734,6 +1742,7 @@ export class Zone {
           this.animate(other, 'stagger', sec(AEGIS.reel));
       }
     }
+    if (this.rift?.fell(this, m)) return;
     for (const [id, c] of Object.entries(m.credit)) {
       const p = this.people.get(id);
       if (!p || !eligible(p, m, t) || c.last < t - sec(15)) continue;
@@ -1870,6 +1879,7 @@ export class Zone {
     if (this.urgent.size) this.urgent.clear();
     this.t++;
     if (!this.challenge && this.t % HZ === 1) this.updateCamps();
+    this.rift?.step(this);
     if (this.hits.size) this.hits.clear();
     const { near, far } = this.beset;
     if (near.size) near.clear();

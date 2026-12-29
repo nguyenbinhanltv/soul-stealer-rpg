@@ -350,6 +350,10 @@ export class WorldStore {
   arena(id = '') {
     return ['realm', 'arena'].every((f) => this.flags.includes(f as Feature)) && (!this.preview.size || this.preview.has(id));
   }
+  /** A rift is a place in the field, so it is there for everybody or not at all. */
+  get rifts() {
+    return !this.preview.size && ['realm', 'rift'].every((f) => this.flags.includes(f as Feature));
+  }
   /** The gear for somebody's shadow fight: that of the nearest in strength among some linked fighters who are picked by
    * chance. Beyond what every match shows of a fighter nothing leaves here, and the name only if its owner lends it. */
   shade(id: string, hero: Hero) {

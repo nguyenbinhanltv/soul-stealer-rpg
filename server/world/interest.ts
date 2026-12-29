@@ -146,6 +146,7 @@ export class Interest {
       stable?.pet && !p.dead && p.combat <= t
         ? companionTip(p.hero, p, zone.area, zone.activeCamps, Date.now(), this.heard(p, zone))
         : undefined;
+    const rift = zone.rift?.view(zone, p);
     return {
       op: 'frame',
       tick: t,
@@ -170,6 +171,7 @@ export class Interest {
       poise: p.poise < p.stats.poise ? Math.round((100 * p.poise) / p.stats.poise) : undefined,
       aimed: aimed.length ? aimed : undefined,
       gate: zone.gateInfo(p.id),
+      ...(rift && { rift }),
       warden: zone.wardenInfo(p.id),
       auto: p.auto,
       walking: p.walk?.target,
