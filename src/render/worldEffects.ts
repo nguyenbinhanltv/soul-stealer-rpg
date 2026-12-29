@@ -69,19 +69,20 @@ export class WorldEffects {
   private readonly flights: WorldFlights;
   private readonly ink: WorldInk;
   private readonly stroke: InkStroke;
+  /** Where everybody is. The view says so once it knows. */
+  field = nobody;
   /** Whether his own finishing cut leaves a stroke of ink. */
   pure = false;
   constructor(
     private readonly ctx: PondContext,
     private readonly light: { readonly flash: number },
     blades: WorldBlades,
-    field = nobody,
   ) {
     const kit = (this.kit = new WorldKit(ctx));
     this.tracks = new WorldTracks(ctx.scene);
     this.fists = new WorldFists(kit, light);
     this.seals = new WorldSeals(kit, light);
-    this.sword = new WorldSword(kit, light, ctx, blades, field);
+    this.sword = new WorldSword(kit, light, ctx, blades, this);
     this.crafts = { sword: this.sword, fist: this.fists, seal: this.seals };
     this.flights = new WorldFlights(ctx, kit, blades);
     this.ink = new WorldInk(kit);

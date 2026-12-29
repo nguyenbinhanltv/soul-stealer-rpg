@@ -37,7 +37,7 @@ function field({ level, flash: light = 1, still = false }: Setting = {}) {
       shaken,
     },
     steel = { track: (family: Family, at: Vector3, _way: Vector3, phase?: string) => void real.push({ family, at: at.clone(), phase }) },
-    fx = new WorldEffects(ctx, { flash: light }, steel as unknown as ConstructorParameters<typeof WorldEffects>[2], known),
+    fx = new WorldEffects(ctx, { flash: light }, steel as unknown as ConstructorParameters<typeof WorldEffects>[2]),
     frame = (n = 1, dt = 1 / 60) => {
       for (let i = 0; i < n; i++) {
         real.length = 0;
@@ -47,6 +47,7 @@ function field({ level, flash: light = 1, still = false }: Setting = {}) {
     act = (skill: string, amount: number, at = pt(0, 0), to?: ReturnType<typeof pt>, remote?: true) =>
       fx.receive([{ type: 'act', skill, amount, began: 0, x: at.x, z: at.z, to, actor: remote ? 'mate' : 'me', remote }], pt(0, 0)),
     great = () => (fx.kit as unknown as { great: { calls: string[] } }).great.calls;
+  fx.field = known;
   frame(2);
   return { fx, scene, places, real, shaken, frame, act, great };
 }

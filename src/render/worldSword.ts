@@ -144,7 +144,7 @@ export class WorldSword {
     private readonly light: { readonly flash: number },
     private readonly ctx: { readonly camera: PerspectiveCamera; readonly env: Pick<Environment, 'flash'> },
     private readonly blades: Blades,
-    private readonly field: Field,
+    private readonly known: { readonly field: Field },
   ) {
     this.strip = { clock: kit, glints: kit.lights, marks: kit.marks, sparks: kit.sparks };
   }
@@ -175,7 +175,7 @@ export class WorldSword {
 
   private feel(skill: keyof typeof stages, stage: number, face = 0) {
     const shake = felt(skill, stage);
-    if (shake) this.field.shaken(shake, face);
+    if (shake) this.known.field.shaken(shake, face);
   }
 
   /** What the region says of a skill. */
@@ -401,13 +401,13 @@ export class WorldSword {
       over = w.flies ?? w.gone,
       here = over === undefined ? smooth(0, TURN.opens, age) : 1 - smooth(0, TURN.closes, now - over);
     // What has been thrown stays where he let go of it.
-    const him = w.flies === undefined ? this.field.where(w.id) : undefined;
+    const him = w.flies === undefined ? this.known.field.where(w.id) : undefined;
     if (him) at.set(him.x, 0, him.z);
     w.angle += lerp(TURN.from, WHEEL.spin, smooth(0, TURN.over, age)) * dt;
     if (here > 0) {
       const power = this.power(share) * here * (1 + 0.9 * Math.exp(-5 * age));
       faces.show(at.x, 0.052, at.z, WHEEL.radius * 0.82, 0, Math.PI / 2, still ? 0 : w.angle * TURN.drum, here, COLORS.soul, 0.2 * power, 0.1 * here * share);
-      const pair = w.own ? this.field.pair() : [];
+      const pair = w.own ? this.known.field.pair() : [];
       for (let i = 0; i < TURN.arms; i++) discs.wear(w.disc, i, pair[i % 2] ?? (i % 2 ? 'pierce' : 'slash'));
       discs.show(w.disc, at.x, at.z, 1, here, w.angle, TURN.arms, power / Math.max(0.01, share * here), share);
       if (over === undefined) this.sprinkle(w, here, dt);
@@ -429,7 +429,7 @@ export class WorldSword {
   private ride(w: Wheel, now: number, here: number) {
     const { at } = w,
       flown = w.flies === undefined ? 0 : (now - w.flies) / OUT,
-      pair = w.own ? this.field.pair() : [];
+      pair = w.own ? this.known.field.pair() : [];
     if (flown >= 1.5 || (w.gone !== undefined && here <= 0)) return;
     const far = flown ? lerp(WHEEL.radius, wheel.out - 1, easeOut(flown, 2)) : WHEEL.radius * here;
     // On their way out their points turn outwards.
@@ -568,7 +568,7 @@ export class WorldSword {
   /** Whoever stands under the rain now. */
   private find(r: Rain) {
     r.prey.length = 0;
-    for (const { kind, x, z } of this.field.foes())
+    for (const { kind, x, z } of this.known.field.foes())
       if (distance({ x, z }, r.goal) < myriad.reach) r.prey.push({ x, z, radius: kind === 'gate' ? 1.6 : kind === 'warden' ? 0.8 : 0.4 });
   }
   private great(r: Rain, since: number, now: number, dt: number) {
@@ -599,11 +599,11 @@ export class WorldSword {
 
   /** Whose stance is broken and for how many ticks more, asked for on every frame before draw(). `ready`: he may use it now. */
   opened(open: readonly (readonly [id: string, left: number])[], self: Point, ready: boolean, now: number) {
-    const foes = [...this.field.foes()];
+    const foes = [...this.known.field.foes()];
     let nearest: { at: Vector3; far: number } | undefined;
     for (const [id, left] of open) {
       const foe = foes.find((x) => x.id === id),
-        at = this.field.where(id);
+        at = this.known.field.where(id);
       if (!foe || !at || left <= 0) continue;
       let sign = this.signs.get(id);
       if (!sign) this.signs.set(id, (sign = { born: now, seen: now, at: new Vector3(), kind: foe.kind, left: 1, bright: DIM }));

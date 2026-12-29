@@ -198,7 +198,8 @@ export class WorldView {
     };
     this.blades = new WorldBlades(this.context);
     this.weather = createWeatherLayer(this.context, this.predicted, true);
-    this.effects = new WorldEffects(this.context, this.cast, this.blades, {
+    this.effects = new WorldEffects(this.context, this.cast, this.blades);
+    this.effects.field = {
       where: (id) => this.actors.get(id)?.root.position,
       foes: () => this.about.filter((a) => a.hp > 0 && a.kind !== 'ronin'),
       pair: () => this.paired,
@@ -207,7 +208,7 @@ export class WorldView {
         this.shake = shake;
         this.direction = face;
       },
-    });
+    };
     this.host.append(this.canvas.domElement, this.hud);
     this.scene.background = this.cast.env.palette.skyMid;
     if (this.cast.env.season) this.haze = new Haze();
