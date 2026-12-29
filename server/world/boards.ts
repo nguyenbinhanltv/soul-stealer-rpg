@@ -66,6 +66,28 @@ export async function leaveBoards(db: Client, id: string) {
   await db.query("DELETE FROM world_board_time WHERE party='{}'");
 }
 
+/** Those who were erased and still stand on a board, for the release before this one knows of none. */
+async function leftBehind(db: Client) {
+  const { rows } = await db.query<{ owner: string }>(
+    `SELECT DISTINCT owner FROM world_access WHERE kind='erased' AND (owner IN (SELECT owner FROM world_board_realm)
+     OR owner IN (SELECT unnest(party) FROM world_board_time) OR owner IN (SELECT unnest(party) FROM world_board_stage))`,
+  );
+  return rows.map((r) => r.owner);
+}
+/** What was taken back, or has changed again meanwhile, is not what the fighter has, and is passed over. */
+const put = (db: Client, rows: Risen[]) =>
+  db.query(
+    `INSERT INTO world_board_realm AS b(owner,xp,reached)
+     SELECT r.id,r.xp,to_timestamp(r.at/1000) FROM jsonb_to_recordset($1::jsonb) AS r(id uuid,xp int,at float8)
+     JOIN world_character c ON c.id=r.id AND (c.hero->>'xp')::int=r.xp WHERE r.xp>0
+     ON CONFLICT(owner) DO UPDATE SET xp=excluded.xp,reached=excluded.reached WHERE b.xp<>excluded.xp`,
+    [JSON.stringify(rows)],
+  );
+/** One order on the connection that saves. */
+type Run = (job: (db: Client) => Promise<unknown>) => Promise<unknown>;
+/** So many are looked through at once, and at most so many written in one order. Whatever else is saved goes in between. */
+const portion = 500;
+
 /** The boards are written once for each fight that is won and once a minute, and whoever reads them reads only that. */
 export class Boards {
   private readonly read: Read;
@@ -83,42 +105,40 @@ export class Boards {
   forget(id: string) {
     this.risen.delete(id);
   }
-  /** Looks through everybody only after a start, over a connection of its own. */
-  private missed() {
-    return this.read(async (db) => {
-      const { rows } = await db.query<Risen>(
-        `SELECT h.id,h.xp,${whole(`coalesce((SELECT min(r.at) FROM world_receipt r WHERE r.character_id=h.id AND r.xp=h.xp),h.created)`)} AS at
-         FROM (SELECT id,created,(hero->>'xp')::int AS xp FROM world_character) h
-         LEFT JOIN world_board_realm b ON b.owner=h.id WHERE h.xp>0 AND h.xp IS DISTINCT FROM b.xp`,
-      );
-      return rows;
-    });
-  }
-  async tend(run: (job: (db: Client) => Promise<void>) => Promise<void>) {
-    const missed = this.behind ? await this.missed() : [],
-      { risen } = this;
+  async tend(run: Run) {
+    const { risen } = this;
     this.risen = new Map();
-    // What has been written down since is newer than what was found.
-    const rows = [...missed.filter((r) => !risen.has(r.id) && !this.risen.has(r.id)), ...risen.values()];
     try {
       await run(async (db) => {
-        // What was taken back, or has changed again meanwhile, is not what the fighter has.
-        if (rows.length)
-          await db.query(
-            `INSERT INTO world_board_realm AS b(owner,xp,reached)
-             SELECT r.id,r.xp,to_timestamp(r.at/1000) FROM jsonb_to_recordset($1::jsonb) AS r(id uuid,xp int,at float8)
-             JOIN world_character c ON c.id=r.id AND (c.hero->>'xp')::int=r.xp WHERE r.xp>0
-             ON CONFLICT(owner) DO UPDATE SET xp=excluded.xp,reached=excluded.reached WHERE b.xp<>excluded.xp`,
-            [JSON.stringify(rows)],
-          );
+        if (risen.size) await put(db, [...risen.values()]);
         // The ticket has run out, so nobody will win the rest of it.
         await db.query(`DELETE FROM world_board_stage WHERE at<now()-interval '${2 * ticketHours} hours'`);
       });
-      this.behind = false;
     } catch (e) {
       this.risen = new Map([...risen, ...this.risen]);
       throw e;
     }
+    if (this.behind) await this.read((db) => this.catchUp(db, run));
+  }
+  /** Goes through everybody once after a start. It reads over a connection of its own, and what a portion has written stays
+   * when a later one fails, so the next try has less to do. */
+  private async catchUp(db: Client, run: Run) {
+    for (const id of await leftBehind(db)) await run((own) => leaveBoards(own, id));
+    for (let last = '00000000-0000-0000-0000-000000000000'; ; ) {
+      const { rows } = await db.query<Risen & { missed: boolean }>(
+        `SELECT h.id,h.xp,h.missed,
+          CASE WHEN h.missed THEN ${whole('coalesce((SELECT min(r.at) FROM world_receipt r WHERE r.character_id=h.id AND r.xp=h.xp),h.created)')} END AS at
+         FROM (SELECT c.id,c.created,c.xp,c.xp>0 AND c.xp IS DISTINCT FROM b.xp AS missed
+          FROM (SELECT id,created,(hero->>'xp')::int AS xp FROM world_character WHERE id>$1 ORDER BY id LIMIT ${portion}) c
+          LEFT JOIN world_board_realm b ON b.owner=c.id) h ORDER BY h.id`,
+        [last],
+      );
+      const missed = rows.filter((r) => r.missed);
+      if (missed.length) await run((own) => put(own, missed));
+      if (rows.length < portion) break;
+      last = rows.at(-1)!.id;
+    }
+    this.behind = false;
   }
 }
 

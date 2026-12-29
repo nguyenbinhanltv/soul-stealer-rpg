@@ -1,12 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { createElement as h } from 'react';
+import type { Client } from 'pg';
 import { afterEach, expect, it, vi } from 'vitest';
+import type { Boards } from '../../server/world/boards';
 import type { WorldStore } from '../../server/world/store';
 import { WorldBoards } from '../../src/ui/WorldBoards';
 import type { AdventureProps } from '../../src/ui/WorldAdventure';
 import { lookOf, nameOf, shown, type BoardView, type Look, type RealmLine, type TimeLine } from '../../src/world/boards';
 import { freshHero, type Hero } from '../../src/world/build';
-import { features, unlock } from '../../src/world/journey';
+import { features, unlock, type Feature } from '../../src/world/journey';
 import { doors } from '../../src/world/progression';
 import { HZ } from '../../src/world/protocol';
 import { expeditions, type Dungeon, type Passage } from '../../src/world/runs';
@@ -80,6 +82,35 @@ db('ranks everybody by tu vi, and those who are even by who had it first', () =>
     // Two who had it in the same moment share a place, and the next one comes after both.
     await pg.query("UPDATE world_board_realm SET reached='2026-01-01' WHERE owner=ANY($1)", [[binh.id, chi.id]]);
     expect((await realm(current(), dao)).rows.map((l) => l.place)).toEqual([1, 2, 2, 4]);
+  }),
+);
+
+db('looks through everybody in portions after a start, and keeps what is written when a later one fails', () =>
+  isolated(async (current, reopen, pg) => {
+    await pg.query(
+      `INSERT INTO world_character(id,session_key,hero,place)
+       SELECT gen_random_uuid(),'x'||n,jsonb_build_object('name','Người '||n,'xp',n,'ash',0),'{}' FROM generate_series(1,1201) n`,
+    );
+    await reopen();
+    const store = current(),
+      own = Reflect.get(store, 'db') as Client,
+      save = (Reflect.get(store, 'run') as (job: () => Promise<unknown>) => Promise<unknown>).bind(store);
+    /** How many stand on the board after each order. In between everybody else has a turn. */
+    const tend = async (fails = 0) => {
+      const after: number[] = [];
+      let orders = 0;
+      await (Reflect.get(store, 'ranks') as Boards)
+        .tend(async (job) => {
+          if (++orders === fails) throw Error('timeout');
+          await save(() => job(own));
+          after.push((await pg.query('SELECT count(*)::int AS n FROM world_board_realm')).rows[0].n);
+        })
+        .catch((e) => expect(e.message).toBe('timeout'));
+      return after;
+    };
+    expect(await tend(3)).toEqual([0, 500]);
+    expect(await tend()).toEqual([500, 1000, 1201]);
+    expect(await tend()).toEqual([1201]);
   }),
 );
 
@@ -178,7 +209,7 @@ db('gives no time to a dungeon that was not walked by the same people, or not fr
     await settle(current(), won('kiln', 0, old, [a], 10));
     await through(current(), 'dragon', [a], [5]);
     for (const t of ['world_board_stage', 'world_board_time', 'world_board_realm']) expect((await pg.query('SELECT 1 FROM ' + t)).rowCount, t).toBe(0);
-    await reopen();
+    await reopen('all');
     await settle(current(), won('kiln', 1, old, [a], 10));
     // Somebody left, somebody came, or a new ticket was drawn between the fights.
     const left = randomUUID(),
@@ -214,17 +245,21 @@ db('leaves the time of a party to the others, without the name of whoever is gon
     await minute(current());
     expect(await current().lookup(an.token)).toBeFalsy();
     for (const t of ['world_board_stage', 'world_board_time', 'world_board_realm']) expect(JSON.stringify((await pg.query('SELECT * FROM ' + t)).rows), t).not.toContain(an.id);
-    await reopen();
+    await reopen('all');
     await minute(current());
     expect((await realm(current(), binh)).rows.map((l) => l.name)).toEqual(['Bình', 'Chi', 'Đào']);
     expect(table(await times(current(), binh, 'fox', 3))).toEqual([[1, 'Bình Chi', 100], [2, 'Bình Đào', 110]]);
     expect((await times(current(), binh, 'fox', 1)).rows).toEqual([]);
-    // An older release does not know the boards. What it erased leaves them with the next start.
+    // An older release does not know the boards, and leaves the notes behind that this one does. Whoever it has erased is
+    // gone from them with the next start.
     await earn(current(), chi, 70);
+    await settle(current(), won('kiln', 0, randomUUID(), [chi.id], 10));
     await minute(current());
     await pg.query(`UPDATE world_character SET hero=hero||'{"xp":0}' WHERE id=$1`, [chi.id]);
-    await pg.query("INSERT INTO world_access(owner,kind) VALUES ($1,'erased')", [chi.id]);
+    await pg.query("INSERT INTO world_access(owner,kind) VALUES ($1,'erased'),($1,'forgotten')", [chi.id]);
+    await reopen('all');
     await minute(current());
+    for (const t of ['world_board_stage', 'world_board_time', 'world_board_realm']) expect(JSON.stringify((await pg.query('SELECT * FROM ' + t)).rows), t).not.toContain(chi.id);
     expect((await realm(current(), binh)).rows.map((l) => l.name)).toEqual(['Bình', 'Đào']);
     expect(table(await times(current(), binh, 'fox', 3))).toEqual([[1, 'Bình', 100], [2, 'Bình Đào', 110]]);
   }),
@@ -254,15 +289,15 @@ db('answers over HTTP whoever has a fighter here, and nobody while it is off', (
   }),
 );
 
-const reader = () => {
+const reader = (on: Feature[]) => {
   const hero = freshHero('An');
-  unlock(hero, [...features], 0);
+  unlock(hero, on, 0);
   hero.quests.push('kiln');
-  hero.journey!.runs!.clears.kiln = 2;
+  if (hero.journey!.runs) hero.journey!.runs.clears.kiln = 2;
   return hero;
 };
 /** The page, with a server that has these boards. */
-async function open(boards: Record<string, BoardView>) {
+async function open(boards: Record<string, BoardView>, on: Feature[] = [...features]) {
   const asked: string[] = [];
   vi.stubGlobal('fetch', async (url: string) => {
     const name = url.split('of=')[1];
@@ -270,7 +305,7 @@ async function open(boards: Record<string, BoardView>) {
     return boards[name] ? { ok: true, json: async () => boards[name] } : { ok: false, status: 503 };
   });
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
-  const props = { hero: reader() } as unknown as AdventureProps;
+  const props = { hero: reader(on) } as unknown as AdventureProps;
   const page = await stage(() => h(WorldBoards, props));
   return { page, asked, rows: () => page.each('TR').map((tr) => tr.childNodes.map((cell) => cell.textContent)) };
 }
@@ -292,7 +327,7 @@ it('draws the realm of each one, the own line below, and who else was in a party
   expect(rows().slice(1).map((r) => r.slice(0, 3))).toEqual([['1', 'Bình', 'Tụ Nguyên'], ['2', 'Chi', 'Khai Khiếu'], ['312', 'Anbạn', 'Cảm Khí']]);
   expect(page.text()).toContain('4.010 người chơi');
   await page.press('Phụ bản');
-  expect(page.text()).toContain('Chưa ai có thời gian ở đây');
+  expect(page.text()).toContain('Chưa có thành tích nào.');
   await page.press('3');
   expect(rows()[1]).toEqual(['1', 'Bình, Chi và 1 người khác', '1:20.5']);
   // Out of reach it says so, and a press asks again.
@@ -302,5 +337,12 @@ it('draws the realm of each one, the own line below, and who else was in a party
   expect(asked).toEqual(['realm', 'kiln-story-1', 'kiln-story-3', 'kiln-hard-3', 'kiln-hard-3']);
   // Without the hub there is no word of the Tower.
   expect(page.button('Tháp Vô Hạn')).toBeUndefined();
+  await page.leave();
+});
+it('has no board of the dungeons while they are closed', async () => {
+  const { page, asked } = await open({ realm: { of: 'realm', total: 0, rows: [] } }, ['realm', 'classes', 'boards']);
+  expect(page.text()).toContain('Chưa ai có tu vi.');
+  expect(page.button('Phụ bản')).toBeUndefined();
+  expect(asked).toEqual(['realm']);
   await page.leave();
 });

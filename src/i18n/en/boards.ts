@@ -4,11 +4,11 @@ import { area } from '../phrase';
 export default area({
   tabs: 'Boards',
   dungeons: 'Dungeons',
-  byRealm: 'By tu vi. Of two who have the same, the one who had it first stands higher. Written once a minute.',
-  byTime: 'The time in the fights, for the same people from the first one to the last. Clears from before the board have none.',
+  byRealm: 'Ranked by cultivation. On a tie, whoever got there first stands higher. Updated every minute.',
+  byTime: 'Only the time spent fighting counts, and the same party has to clear every fight. Clears from before this board have no time.',
 
   dungeon: 'Dungeon',
-  back: 'Dungeon before',
+  back: 'Previous dungeon',
   on: 'Next dungeon',
   mode: 'Difficulty',
   story: 'Story',
@@ -17,6 +17,6 @@ export default area({
   party: { one: '1 person', other: '{n} people' },
   more: 'and {n} more',
 
-  nobody: 'Nobody has a time here yet. The first clear leads.',
-  empty: 'Nobody has any tu vi yet.',
+  nobody: 'No times here yet. The first to clear it takes the lead.',
+  empty: 'Nobody has any cultivation yet.',
 });

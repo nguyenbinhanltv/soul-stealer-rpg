@@ -615,7 +615,10 @@ export class WorldStore {
   private async rank() {
     if (!this.boards || this.closing) return;
     try {
-      await this.ranks.tend((job) => this.run(() => job(this.db)));
+      await this.ranks.tend((job) => {
+        if (this.closing) throw Error('Closed');
+        return this.run(() => job(this.db));
+      });
     } catch (e) {
       if (!this.closing) console.error('World boards failed', e instanceof Error ? e.message : 'database');
     }

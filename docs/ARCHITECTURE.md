@@ -590,7 +590,7 @@ For one minute more foes stand up in one of the camps, and every one that falls 
 Who has the most cultivation, and which party was the fastest through each dungeon. They are behind the flag `boards`.
 
 - `src/world/boards.ts` says which boards there are (`Look`) and what a reader gets (`BoardView`). `server/world/boards.ts` has their three tables, whose version stands there alone (`boardsVersion`).
-- Nothing is ranked while somebody reads. `cleared` writes a time in the transaction that pays for the fight. `Boards` collects whose cultivation has changed and writes it down once a minute. After a start it looks once through everybody for what it has missed.
+- Nothing is ranked while somebody reads. `cleared` writes a time in the transaction that pays for the fight. `Boards` collects whose cultivation has changed and writes it down once a minute. After a start it looks once through everybody for what it has missed, five hundred at a time so that other orders go in between, and takes off whoever an older release has erased.
 - A place is the true one, so a reader sees a gap where somebody stands whom he has blocked, or who has blocked him.
 - `src/ui/WorldBoards.tsx` is the page, on the table and the tabs of the Tower's leaderboard. With the flag `hub` that leaderboard is one of its tabs. Another board needs a tab there and a `Look` of its own.
 

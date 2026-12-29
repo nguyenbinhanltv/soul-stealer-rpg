@@ -5,7 +5,7 @@ export default areaLike<typeof english>()({
   tabs: 'Các bảng',
   dungeons: 'Phụ bản',
   byRealm: 'Xếp theo tu vi. Bằng nhau thì ai đạt trước đứng trên. Bảng ghi lại mỗi phút.',
-  byTime: 'Tính thời gian giao đấu, khi vẫn những người đó đi từ trận đầu đến trận cuối. Lần vượt từ trước khi có bảng không có thời gian.',
+  byTime: 'Chỉ tính thời gian giao đấu, và cả nhóm phải đi cùng nhau từ trận đầu đến trận cuối. Những lần vượt trước khi có bảng không được tính.',
 
   dungeon: 'Phụ bản',
   back: 'Phụ bản trước',
@@ -17,6 +17,6 @@ export default areaLike<typeof english>()({
   party: { other: '{n} người' },
   more: 'và {n} người khác',
 
-  nobody: 'Chưa ai có thời gian ở đây. Lần vượt đầu tiên sẽ đứng đầu.',
+  nobody: 'Chưa có thành tích nào. Ai vượt qua đầu tiên sẽ đứng đầu.',
   empty: 'Chưa ai có tu vi.',
 });

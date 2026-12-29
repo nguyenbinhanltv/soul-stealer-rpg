@@ -6,6 +6,7 @@ import { useT } from '../i18n/useT';
 import { readBoard } from '../net/boards';
 import { Ladder } from '../net/ladder';
 import { nameOf, partyOf, type BoardView, type Look, type RealmLine, type TimeLine } from '../world/boards';
+import { enabled } from '../world/journey';
 import { progression } from '../world/progression';
 import { HZ } from '../world/protocol';
 import { doorSaid, doorsOf, type Dungeon } from '../world/runs';
@@ -197,10 +198,10 @@ export function WorldBoards({ hero, tab }: AdventureProps) {
   const t = useT('world');
   const [at] = useState<Stop<string>>({ id: 0, page: 'boards', top: 0, tab });
   // Each board has one line here. That of the ranked matches belongs before the Tower.
-  const tabs: Tab[] = [
-    ['realm', t('glossary.realm'), () => <Realms hero={hero} />],
-    ['dungeons', t('boards.dungeons'), () => <Times hero={hero} />],
-  ];
+  const tabs: Tab[] = [['realm', t('glossary.realm'), () => <Realms hero={hero} />]];
+  if (enabled(hero, 'runs')) tabs.push(['dungeons', t('boards.dungeons'), () => <Times hero={hero} />]);
   if (flags.hub) tabs.push(['tower', t('glossary.tower'), () => <Tower />]);
+  // Nothing to choose from, so there is no row for it.
+  if (tabs.length < 2) return <Realms hero={hero} />;
   return <Tabs at={at} label={t('boards.tabs')} tabs={tabs} />;
 }
