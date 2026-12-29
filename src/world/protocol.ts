@@ -121,6 +121,8 @@ export type Effect = Point & {
   began?: number;
   /** Who used it: his number among `slots`. Missing if he is out of sight. */
   who?: number;
+  /** Never sent: who that is. His page looks it up while the numbers still hold, which a new frame may hand out anew. */
+  actor?: string;
   /** Which circle on the ground, and how wide it is. */
   ring?: number;
   radius?: number;

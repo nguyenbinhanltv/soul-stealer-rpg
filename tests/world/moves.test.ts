@@ -11,7 +11,7 @@ import { WorldFists } from '../../src/render/worldFists';
 import type { WorldKit } from '../../src/render/worldKit';
 import { WorldSeals } from '../../src/render/worldSeals';
 import { callings, type Calling } from '../../src/world/callings';
-import { stages } from '../../src/world/crafts/sword';
+import { felt } from '../../src/world/crafts/sword';
 import { combos, downs, frameData, moveOf, notice, outOf, second, steadied, warning, type Cut, type Live, type Move } from '../../src/world/moves';
 import { HZ, key, neutral, slotKeys, type Effect } from '../../src/world/protocol';
 import { offset, pt } from '../../src/world/shore';
@@ -267,8 +267,8 @@ it('is played as it is written: sounds, the push of the view and the first frame
       const told = z.effectsFor(p, undefined, new Map());
       z.events.length = 0;
       for (const e of told) {
-        // worldView.ts pushes the view on the event of the third cut.
-        if ((e.type === 'swing' && e.amount === 3) || (e.skill === 'thrust' && e.amount === stages.thrust.leaves)) pushed = i;
+        // worldView.ts pushes the view on the event of the third cut, and worldSword.ts on that stage of a skill.
+        if ((e.type === 'swing' && e.amount === 3) || (e.type === 'act' && felt(e.skill as 'thrust', e.amount!))) pushed = i;
         // A flying blade is heard again when it lands, whenever that is.
         if (e.type !== 'hit' && e.type !== 'fade' && !silent(e)) heard.push(i + ' ' + worldCue(e).sound + ' ' + worldCue(e).rate);
       }

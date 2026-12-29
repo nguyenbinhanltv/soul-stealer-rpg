@@ -33,7 +33,9 @@ import { signs } from '../world/signs';
 import { Warnings, bearing } from '../world/warnings';
 import { setWarning, SOUL_COLOR, HOSTILE_COLOR } from './palette';
 import { fallen } from '../world/reactions';
-import { kick, SwingLead } from '../world/hand';
+import { kick, SwingLead, tremble } from '../world/hand';
+import { isWay } from '../world/crafts/sword';
+import { jolt, type Marks as MoveMarks } from '../world/moves';
 import { answerText, flashColor, healthDrain } from './worldFeedback';
 import { WorldBlades } from './worldBlades';
 import { WorldEffects } from './worldEffects';
@@ -104,8 +106,15 @@ const crestDots: Record<string, number> = { 'crest-slash': 2, 'crest-pierce': 3,
 export class WorldView {
   readonly hand = new SwingLead();
   onSwing?: (e: Effect, self: Point, winter: boolean) => void;
+  /** When the view was last shaken, how, and which way. */
   private impact = -Infinity;
+  private shake: NonNullable<MoveMarks['shake']> = { at: 0, ...jolt };
   private direction = 0;
+  /** How much further back it stands, for something that takes more room. */
+  private room = 0;
+  /** All who are there, and the two blades that fly around the player, for the effects. */
+  private about: Pose[] = [];
+  private paired: Family[] = [];
   private canvas = new T.WebGLRenderer({ antialias: false, alpha: false, depth: false, powerPreference: 'high-performance' });
   private scene = new T.Scene();
   private readonly cast: WorldCast;
@@ -189,7 +198,16 @@ export class WorldView {
     };
     this.blades = new WorldBlades(this.context);
     this.weather = createWeatherLayer(this.context, this.predicted, true);
-    this.effects = new WorldEffects(this.context, this.cast, this.blades);
+    this.effects = new WorldEffects(this.context, this.cast, this.blades, {
+      where: (id) => this.actors.get(id)?.root.position,
+      foes: () => this.about.filter((a) => a.hp > 0 && a.kind !== 'ronin'),
+      pair: () => this.paired,
+      shaken: (shake, face) => {
+        this.impact = performance.now() / 1000;
+        this.shake = shake;
+        this.direction = face;
+      },
+    });
     this.host.append(this.canvas.domElement, this.hud);
     this.scene.background = this.cast.env.palette.skyMid;
     if (this.cast.env.season) this.haze = new Haze();
@@ -466,6 +484,7 @@ export class WorldView {
       else if (distance(a, this.predicted) < 19)
         this.effects.dash(run, root.position, a.face, own ? {} : { remote: true, hostile: this.rival(link.frame, a) }, this.allies(link.frame));
     }
+    if (own && link.frame?.craft && !link.frame.duel) this.effects.lead(a, goal, v.actor.progress, this.motion.ahead(time * 1000));
     if (own && link.frame?.areaPreview && !link.frame.duel && !link.staged) {
       const stroke = this.hand.draw(a, goal, v.actor.progress, time * 1000);
       if (stroke) {
@@ -560,6 +579,7 @@ export class WorldView {
       const heavy = frame.events.find(e => e.type === 'swing' && !e.remote && e.amount === 3);
       if (heavy && frame.events.some(e => e.type === 'hit' && !e.remote && !e.hurt && e.amount)) {
         this.impact = this.stamp / 1000;
+        this.shake = { at: 0, ...jolt };
         this.direction = self.face;
       }
       frame = { ...frame, events: this.hand.receive(frame.events, this.stamp) };
@@ -575,7 +595,7 @@ export class WorldView {
           av.departed = { pose, since: this.stamp, tick: frame.tick };
         }
       }
-      if (['dash', 'rush', 'parry', 'hit'].includes(e.type))
+      if (['dash', 'rush', 'parry', 'hit'].includes(e.type) || (e.type === 'act' && e.amount))
         this.map?.splash(e, e.type === 'dash' || e.type === 'rush' ? 0.9 : 0.5);
       if (e.remote) continue;
       if (e.type === 'parry' && e.amount) this.guarded = self.face;
@@ -791,6 +811,8 @@ export class WorldView {
       this.scene.fog = this.haze ?? new T.FogExp2(area === 'lake' ? 0xb0dbe9 : 0x958696, 0.024);
     }
     const local = this.motion.advance(dt, time * 1000, input, frame, self);
+    this.about = [...link.actors.values()];
+    this.paired = link.hero ? this.swords(link.hero, frame, self) : [];
     const p = this.predicted;
     const env = this.cast.env;
     const hall = frame.run?.kind === 'hunt' ? undefined : frame.run;
@@ -828,17 +850,22 @@ export class WorldView {
     for (const k of ['pitch', 'distance', 'lift', 'fov'] as const)
       shot[k] = T.MathUtils.damp(shot[k], target[k], quiet ? 2 : 4, dt);
     if (link.staged) this.present(link);
-    const zoom = link.staged ? 1 : this.w < this.h ? 1.45 : frame.duel ? 1.23 : hall ? 1.14 : 1;
+    const still = this.calm.matches || !this.settings.looks;
+    this.room = T.MathUtils.damp(this.room, local.anim === 'myriad' && !still ? 0.18 : 0, 2.6, dt);
+    const zoom = (link.staged ? 1 : this.w < this.h ? 1.45 : frame.duel ? 1.23 : hall ? 1.14 : 1) * (1 + this.room);
     this.camera.position.set(
       this.eye.x,
       shot.lift + Math.sin(shot.pitch) * shot.distance * zoom,
       this.eye.z + Math.cos(shot.pitch) * shot.distance * zoom,
     );
-    const recoil = frame.areaPreview ? kick(time - this.impact, this.settings.shake, this.settings.looks) : 0;
+    const age = frame.areaPreview ? time - this.impact : -1;
+    const recoil = kick(age, this.settings.shake, !still, this.shake),
+      quake = tremble(age, this.settings.shake, !still, this.shake);
     const rx = Math.sin(this.direction) * recoil, rz = Math.cos(this.direction) * recoil;
     this.camera.position.x += rx;
+    this.camera.position.y += quake;
     this.camera.position.z += rz;
-    this.camera.lookAt(this.eye.x + rx, shot.lift, this.eye.z + rz);
+    this.camera.lookAt(this.eye.x + rx, shot.lift + quake, this.eye.z + rz);
     if (Math.abs(this.camera.fov - shot.fov) > 0.001) {
       this.camera.fov = shot.fov;
       this.camera.updateProjectionMatrix();
@@ -904,6 +931,10 @@ export class WorldView {
     this.threats.draw(link.actors.values(), frame, p, time - this.stamp / 1000, dt, time, this.settings.patterns);
     this.waiting(link, frame, self, input);
     if (frame.ward && self.calling === 'seal') this.effects.held(frame.ward);
+    if (frame.craft?.open && !frame.duel) {
+      const passed = Math.max(0, time - this.stamp / 1000) * HZ;
+      this.effects.opened(frame.craft.open.map(([id, left]) => [id, left - passed] as const), p, !isWay(local.anim));
+    }
     if (link.hero !== this.judged) this.pure = pureWorn((this.judged = link.hero));
     this.effects.pure = this.pure && !this.calm.matches;
     this.effects.draw(
@@ -917,7 +948,7 @@ export class WorldView {
         time,
         this.actors.get(link.me)?.root.position ?? p,
         local,
-        this.swords(link.hero, frame, self),
+        this.paired,
         frame.souls,
         link.actors.values(),
       );

@@ -11,10 +11,13 @@ import { COLORS, effectMaterial, ORDER } from './shading';
 const VERTEX = /* glsl */ `
 attribute vec4 aPlace; // x, z, presence, angle of the first blade
 attribute vec4 aTurn;  // number of blades, brightness, whose disc it is, size
+attribute float aShare; // how much of it is seen
 varying vec2 vAt;
 varying vec4 vPlace;
 varying vec4 vTurn;
+varying float vShare;
 void main() {
+  vShare = aShare;
   vAt = position.xy * 2.0 * ${WHEEL.draw.toFixed(2)};
   vPlace = aPlace;
   vTurn = aTurn;
@@ -26,6 +29,7 @@ const fragment = (brush: Brush, most: number) => /* glsl */ `
 varying vec2 vAt;
 varying vec4 vPlace;
 varying vec4 vTurn;
+varying float vShare;
 uniform float uNow;
 uniform vec3 uTint;
 uniform vec3 uBlades[${MAX_BLADES * most}];
@@ -77,6 +81,7 @@ void main() {
   float strand = pow(spread(flow), 5.0) * smoothstep(REACH, REACH + 0.5, l) * (1.0 - smoothstep(REACH + 0.8, DRAW, l));
   paint((uTint * (rim * 0.4 + strand * 0.1) * vTurn.y + INK * (rim * 0.4 + strand * 0.3)) * whole, saturate(rim * 0.6 + strand * 0.35) * whole);
   gl_FragColor += strokes * (1.0 - gl_FragColor.a);
+  gl_FragColor *= vShare;
 }
 `;
 
@@ -91,7 +96,7 @@ export class Discs {
       name: 'wheel',
       shape: new PlaneGeometry(1, 1),
       material: effectMaterial('wheel', { uNoise: uniforms.uNoise, uNow: uniforms.uNow, uTint: { value: COLORS.soul }, uBrush: brush.uniform, uBlades: { value: this.tints } }, VERTEX, fragment(brush, most)),
-      layout: { aPlace: 4, aTurn: 4 },
+      layout: { aPlace: 4, aTurn: 4, aShare: 1 },
       capacity: most,
       kept: 1,
       // Beneath the warnings, like all ink.
@@ -104,8 +109,8 @@ export class Discs {
     if (disc < this.most && slot < MAX_BLADES) this.tints[disc * MAX_BLADES + slot].copy(FAMILY_COLORS[family]);
   }
 
-  /** For this frame only. `size` is 1 for the wheel of the Tower, `angle` that of its first blade. */
-  show(disc: number, x: number, z: number, size: number, presence: number, angle: number, arms: number, power: number): void {
+  /** For this frame only. `size` is 1 for the wheel of the Tower, `angle` that of its first blade, `share` less than 1 for those of others. */
+  show(disc: number, x: number, z: number, size: number, presence: number, angle: number, arms: number, power: number, share = 1): void {
     if (disc >= this.most) return;
     const { data } = this.batch;
     let i = this.batch.next();
@@ -116,7 +121,8 @@ export class Discs {
     data[i++] = arms;
     data[i++] = power;
     data[i++] = disc;
-    data[i] = size;
+    data[i++] = size;
+    data[i] = share;
   }
 
   flush(): void {

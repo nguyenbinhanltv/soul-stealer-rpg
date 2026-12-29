@@ -17,6 +17,7 @@ import type { Weapon } from '../world/build';
 import { jadeOf, robeOf } from '../world/looks';
 import type { Jade } from '../world/relics';
 import type { Calling } from '../world/callings';
+import { isWay, skills, ways } from '../world/crafts/sword';
 import { moveOf } from '../world/moves';
 import { greetingClip, greetingTicks, HZ, type Pose } from '../world/protocol';
 import { Bearing, CALM, ROUND } from './actors/bearing';
@@ -214,6 +215,14 @@ export type Stretch = { from: number; to: number; until: number };
 export function stretches(a: Pick<Pose, 'calling' | 'anim' | 'until' | 'warn'>, tick: number, frames: number): Stretch[] {
   const move = moveOf(a);
   if (!move) return [];
+  if (move.holds && move.part && move.close) {
+    const { part, close } = move,
+      closes = a.until - close.takes,
+      // He takes it up at once again after a cut.
+      begins = closes - move.holds[1] > tick - part.takes / 2 ? part.takes : part.takes / 3,
+      last = { ...close, until: a.until };
+    return tick >= closes ? [last] : [{ ...part, until: tick + begins }, { from: part.to, to: part.to, until: closes }, last];
+  }
   const { from, to, takes } = move.part ?? { from: 0, to: frames, takes: move.total };
   const [hit] = move.marks.hits;
   if (hit !== undefined && a.warn > tick && a.until > a.warn) {
@@ -467,7 +476,7 @@ export class WorldActor {
       outfit?.update(dt, facing, 0);
       if (ghosts) {
         ghosts.most = this.cast.plain ? 2 : Infinity;
-        ghosts.update(dt, clip === 'dash' || a.anim === 'rush', model.parent!.position);
+        ghosts.update(dt, clip === 'dash' || a.anim === 'rush' || this.carried(a.anim), model.parent!.position);
       }
       const glow = Math.min(1, souls / 48);
       body.setGlow(SOUL_COLOR, 0.9 + glow * 2.3);
@@ -485,14 +494,16 @@ export class WorldActor {
       this.deferred += dt;
       if (distance > FAR && this.deferred < SELDOM && !changed && !turns && !alarm) return;
       this.restoreBow();
-      const usual = clipOf(a, (name) => motion.has(name));
+      // All of him is in one clip here, so his legs win over the hand that keeps a wheel up.
+      const walks = !!moveOf(a)?.holds;
+      const usual = walks ? (dt > 0 && moved / dt > 1 ? 'run' : 'idle') : clipOf(a, (name) => motion.has(name));
       const calm = bearing && !riding && (usual === 'idle' ? bearing.clip : usual === 'run' ? bearing.gait : undefined);
       const clip = calm && motion.has(calm) ? calm : usual;
       const round = clip === 'turn_l' || clip === 'turn_r';
       const loop = (!!calm && !round) || clip === 'move' || clip === 'idle' || clip === 'run' || (this.ownPace && clip === greetingClip);
       const falls = this.ownPace && clip === 'death';
       const seconds = motion.duration(clip);
-      if (changed || turns || (calm && clip !== this.shown)) motion.play(clip, calm ? 0.2 : 0.09, 0, loop ? 0 : falls ? 1 : seconds / (round ? ROUND.seconds : this.duration));
+      if (changed || turns || ((calm || walks) && clip !== this.shown)) motion.play(clip, calm ? 0.2 : 0.09, 0, loop ? 0 : falls ? 1 : seconds / (round ? ROUND.seconds : this.duration));
       this.shown = clip;
       motion.seek(loop ? this.elapsed % seconds : falls ? Math.min(this.elapsed, seconds) : seconds * (round ? bearing!.progress : progress));
       motion.update(this.deferred);
@@ -505,16 +516,27 @@ export class WorldActor {
     }
   }
 
+  /** One of the skills takes him along in this very picture. */
+  private carried(anim: string) {
+    if (!isWay(anim)) return false;
+    const { from, to } = ways[anim],
+      frame = this.progress * skills[anim].total;
+    return frame >= from && frame <= to + 1;
+  }
+
   /** Shows what he does, and how he gets on meanwhile. */
   private move(figure: FigureMotion, a: Pose, tick: number, changed: boolean, jump: boolean, riding: boolean, goes?: boolean) {
     const { footwork } = this.cast;
     const { bearing } = this;
     const { deferred: dt, walked: { x, z } } = this;
     const moved = Math.hypot(x, z);
-    const clip = riding ? 'idle' : footwork ? figure.shown(moveOf(a)?.clip ?? a.anim) : (clipOf(a, (name) => figure.has(name)) as State);
+    // What he does with one hand while he goes on walking leaves his legs alone, however he is moved.
+    const own = moveOf(a),
+      apart = footwork || !!own?.holds;
+    const clip = riding ? 'idle' : footwork ? figure.shown(own?.clip ?? a.anim) : (clipOf(a, (name) => figure.has(name)) as State);
     const dead = clip === 'death';
     if (changed) {
-      this.ahead = footwork && !riding ? stretches(a, tick, figure.secondsOf(clip) * HZ) : [];
+      this.ahead = apart && !riding ? stretches(a, tick, figure.secondsOf(clip) * HZ) : [];
       this.stretch = undefined;
     }
     const calm = !bearing || riding ? undefined : clip === 'idle' ? bearing.clip : clip === 'run' ? bearing.gait : undefined;
@@ -532,7 +554,7 @@ export class WorldActor {
         legs: null,
         roams,
         goes: footwork ? (goes ?? (roams ? clip === 'run' : undefined)) : undefined,
-        aloft: footwork && moveOf(a)?.aloft,
+        aloft: apart && own?.aloft,
         progress: dead ? Math.min(1, this.elapsed / duration) : round ? bearing!.progress : stretch ? Math.min(1, stretch.elapsed / stretch.seconds) : this.progress,
         duration,
         part: stretch && [stretch.from, stretch.to],

@@ -1,4 +1,5 @@
 import { moves } from './callings';
+import type { Marks } from './frames';
 import { combos, jolt } from './moves';
 import { blowOf, type Effect, type Pose } from './protocol';
 import { offset, type Point } from './shore';
@@ -45,8 +46,17 @@ export class SwingLead {
   }
 }
 
-export function kick(age: number, shake: 'off' | 'soft' | 'full', looks: boolean) {
-  if (!looks || shake === 'off' || age < 0 || age >= jolt.seconds) return 0;
-  const t = age / jolt.seconds;
-  return (shake === 'soft' ? 0.038 : jolt.push) * Math.sin(t * Math.PI) * (1 - t * t);
+type Shake = NonNullable<Marks['shake']>;
+/** What is left of it for whoever wants the view to move less. */
+const soft = 0.038 / jolt.push;
+/** Metres that the view goes his way after a blow. */
+export function kick(age: number, shake: 'off' | 'soft' | 'full', looks: boolean, { seconds, push = 0 }: Pick<Shake, 'seconds' | 'push'> = jolt) {
+  if (!looks || shake === 'off' || age < 0 || age >= seconds) return 0;
+  const t = age / seconds;
+  return (shake === 'soft' ? soft : 1) * push * Math.sin(t * Math.PI) * (1 - t * t);
+}
+/** Metres that it goes up and down instead, after one that shakes the ground and pushes nowhere. */
+export function tremble(age: number, shake: 'off' | 'soft' | 'full', looks: boolean, { seconds, push }: Pick<Shake, 'seconds' | 'push'>) {
+  if (push || !looks || shake === 'off' || age < 0 || age >= seconds) return 0;
+  return (shake === 'soft' ? soft : 1) * 0.055 * Math.sin(age * 76) * (1 - age / seconds) ** 2;
 }

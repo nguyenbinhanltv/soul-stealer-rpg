@@ -45,7 +45,7 @@ const chips: SparkRecipe = {
 };
 /** Height of the shoulders, from where blows go out level. */
 const CHEST = 1.24;
-const beside = (p: Point, face: number, far: number, side = 0) => offset(offset(p, face, far), face + Math.PI / 2, side);
+export const beside = (p: Point, face: number, far: number, side = 0) => offset(offset(p, face, far), face + Math.PI / 2, side);
 
 export type Stance = {
   hands: readonly Vector3[];
@@ -136,6 +136,9 @@ export class WorldFists {
     ring.power = power;
     return ring;
   }
+
+  /** What the region says of one of his skills, by its stage. None of them is there yet. */
+  act(_e: Effect, _now: number, _share: number) {}
 
   /** The three blows and the two shapes of the last one. */
   strike(e: Effect, now: number, share: number) {

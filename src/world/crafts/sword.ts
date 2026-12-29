@@ -53,7 +53,8 @@ export const skills = {
     close: { from: 6, to: 27, takes: 21 },
     fells: 'close',
     aloft: true,
-    marks: { hits: [0], trail: [0, 23], sound: [{ at: 0, name: 'wheel' }] },
+    // It is letting go of it that shakes the ground.
+    marks: { hits: [0], trail: [0, 23], sound: [{ at: 0, name: 'wheel' }], shake: { at: 0, seconds: 0.16 } },
   },
   /** Vạn Kiếm Quy Tông, when his intent is full: eight beats of rain, then all of them as one, which throws down whoever is
    * under it. */
@@ -77,6 +78,7 @@ export const skills = {
         { at: frames(MYRIAD.gathers), name: 'recall', rate: 0.6 },
         { at: frames(MYRIAD.falls), name: 'boom', rate: 0.6 },
       ],
+      shake: { at: frames(MYRIAD.falls), seconds: 0.32 },
     },
   },
   /** Nhất Thiểm. He is past them long before the guard clicks home and the cut opens. */
@@ -95,6 +97,7 @@ export const skills = {
       trail: [frames(ISSEN.draw), frames(ISSEN.draw + ISSEN.pass)],
       sparks: [frames(ISSEN.lands)],
       sound: [{ at: 0, name: 'heavySlash', rate: 1.6 }, { at: frames(ISSEN.lands), name: 'catch', rate: 1.7 }],
+      shake: { at: frames(ISSEN.lands), seconds: 0.15 },
     },
   },
 } satisfies Record<string, Move>;
@@ -127,6 +130,9 @@ const sounds: Record<keyof typeof stages, readonly (Heard | undefined)[]> = {
   myriad: [skills.myriad.marks.sound[0], skills.myriad.marks.sound[1], skills.myriad.marks.sound[2], undefined, skills.myriad.marks.sound[3]],
   issen: [skills.issen.marks.sound[0], undefined, undefined, skills.issen.marks.sound[1]],
 };
+/** The stage in which the view of whoever does it answers, as the table says. */
+const shaking: Record<keyof typeof stages, number> = { thrust: stages.thrust.leaves, wheel: stages.wheel.flies, myriad: stages.myriad.falls, issen: stages.issen.opens };
+export const felt = (skill: keyof typeof stages, stage: number) => (shaking[skill] === stage ? skills[skill].marks.shake : undefined);
 export const heard = (skill: string, stage = 0) => (skill in sounds ? sounds[skill as keyof typeof sounds][stage] : undefined);
 
 /** `power` of every beat and `out` of letting go, in shares of the blades that turn in it. They are the two of Phi Kiếm, so nothing

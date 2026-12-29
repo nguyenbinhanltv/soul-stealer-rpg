@@ -162,6 +162,10 @@ export class LocalMotion {
     this.dashEnd = now + secondsOf(to + 0.5) * 1000;
     this.pace = pace(skill, metres) * HZ;
   }
+  /** Metres that a skill still takes him, if one does. */
+  ahead(now: number) {
+    return now < this.dashEnd ? (this.pace * (this.dashEnd - Math.max(now, this.dashStart))) / 1000 : 0;
+  }
   /** Whom a skill goes to, if anybody is within its reach. */
   private nearest(f: Frame, self: Pose, actors: readonly Pose[]) {
     let near: Pose | undefined,
