@@ -33,6 +33,14 @@ jobs:
       - run: pnpm test
       - run: pnpm assets:check
       - run: pnpm build
+      # The desktop build takes its screens, texts, sounds, models and figures from the web, so any change here can break
+      # it. This is all of its checks that need no compiler. The others run in ue5-native.yml.
+      - name: Desktop build without a compiler
+        run: |
+          pnpm exec tsc -p scripts/ue5/interface/tsconfig.json
+          node scripts/ue5/interface.mjs
+          python3 -m unittest discover -s scripts/ue5
+          pnpm exec vitest run --config scripts/ue5/native/vitest.config.mjs bind.check drivers.check mix.check sfx.check
 
   # The deploy branch waits for every browser check, including the software WebGL run.
   play:
