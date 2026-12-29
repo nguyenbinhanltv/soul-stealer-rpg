@@ -6,6 +6,7 @@ import { ochre, plantOf, PLANT_WIND, type Growth } from '../plants';
 import { stylize } from '../stylized';
 import { UNDER } from '../worldQuality';
 import { stageSurface } from '../world/diorama';
+import { plainerLantern } from '../world/lanterns';
 import type { PondContext } from '../world/water';
 import { billboards } from './billboards';
 import { shade } from './shade';
@@ -120,7 +121,7 @@ export class Surfaces {
       o.material = material;
       o.receiveShadow = true;
       o.castShadow = a !== 'diorama' && a !== 'trees' && !n.startsWith('lotus');
-      if (this.context.env.air && (a === 'grove' || n.startsWith('foliage'))) o.geometry = this.grown(o.geometry as T.BufferGeometry, n);
+      if (this.context.env.air && (a === 'grove' || n === 'lantern_stone' || n.startsWith('foliage'))) o.geometry = this.grown(o.geometry as T.BufferGeometry, n);
     });
     return body;
   }
@@ -139,16 +140,17 @@ export class Surfaces {
     if (!shape) this.growths.set(name, (shape = plantOf(this.context.assets, season, growth)));
     return shape;
   }
-  /** Crowns get a simpler shape for far away, and those of autumn their colour. Bamboo bends along its whole length. */
+  /** Crowns and lanterns get a simpler shape for far away, and the crowns of autumn their colour. Bamboo bends along its whole length. */
   private grown(plain: T.BufferGeometry, n: string) {
     let shape = this.shades.get(plain);
     if (shape) return shape;
-    if (n.startsWith('foliage')) {
-      const leaves = n.includes('autumn') ? ochre(plain) : plain,
-        { shape: both, simple } = receding(leaves, fewerLeaves(leaves));
-      both.userData.simple = simple;
-      shape = both;
-    } else shape = bending(plain);
+    if (n === 'bamboo_stalk') shape = bending(plain);
+    else {
+      const near = n.includes('autumn') ? ochre(plain) : plain,
+        both = n === 'lantern_stone' ? plainerLantern(this.context.assets, near) : receding(near, fewerLeaves(near));
+      shape = both.shape;
+      shape.userData.simple = both.simple;
+    }
     this.shades.set(plain, shape);
     return shape;
   }
@@ -178,8 +180,10 @@ export class Surfaces {
       return n.startsWith('foliage')
         ? inStep(stylize(source.clone(), env, { wind: 0.14, rim: 0.3, softNormals: true }))
         : stylize(source.clone(), env, { rim: 0.35, detail: 0.6, grain: 'wood', snow: true });
-    if (n === 'lantern_stone')
-      return stylize(source.clone(), env, { rim: 0.4, lamp: 0.3, detail: 0.7, grain: 'stone', snow: true, wet: true });
+    if (n === 'lantern_stone') {
+      const stone = stylize(source.clone(), env, { rim: 0.4, lamp: 0.3, detail: 0.7, grain: 'stone', snow: true, wet: true });
+      return env.air ? recedes(stone) : stone;
+    }
     return stageSurface(source, env);
   }
   /** The same body in one material throughout. */

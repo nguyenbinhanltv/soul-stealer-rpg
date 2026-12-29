@@ -12,9 +12,10 @@ import {
   Quaternion,
   ShaderMaterial,
   Vector3,
+  type BufferGeometry,
 } from 'three';
 import type { SimState } from '../../game/types';
-import { LAYER_REFLECT, type FrameInfo, type RenderContext, type SceneSystem } from '../contracts';
+import { LAYER_REFLECT, type AssetLibrary, type FrameInfo, type RenderContext, type SceneSystem } from '../contracts';
 import { LANTERN_LIGHTS } from '../environment';
 import { coarser, drawPlainly, farShadow, recedes, receding } from '../farShape';
 import { SOUL_COLOR } from '../palette';
@@ -24,8 +25,13 @@ const UP = new Vector3(0, 1, 0);
 /** What an eclipse leaves of an ordinary flame, and how much stronger the one that burns for the ronin is. */
 const GUTTERING = 0.1;
 const SOUL_FLAME = { power: 1.5, reach: 9 };
-/** Metres within which the corners of its stone become one where little of it is seen. */
-const COARSE = 0.11;
+/** Metres within which the corners of its stone become one where little of it is seen. Around the flame they stay, or its window would lose the bars. */
+const COARSE = { stone: 0.08, window: 0.06 };
+export function plainerLantern(assets: AssetLibrary, stone: BufferGeometry) {
+  const flame = assets.parts('props', 'lantern_light')[0].geometry;
+  flame.computeBoundingBox();
+  return receding(stone, coarser(stone, COARSE.stone, flame.boundingBox!.clone().expandByScalar(COARSE.window)));
+}
 /** Metres a flame's light carries. */
 export const REACH = 6.5;
 /** Mostly steady, with an occasional gutter, each flame on its own clock. */
@@ -83,7 +89,7 @@ export function createLanterns(ctx: RenderContext): SceneSystem {
   });
   const lightMaterial = new MeshBasicMaterial({ toneMapped: false });
   // Its shadow and its picture in the water need less of it.
-  const plainer = env.air && receding(stonePart.geometry, coarser(stonePart.geometry, COARSE));
+  const plainer = env.air && plainerLantern(assets, stonePart.geometry);
   const stone = new InstancedMesh(plainer?.shape ?? stonePart.geometry, stoneMaterial, count);
   const light = new InstancedMesh(lightPart.geometry, lightMaterial, count);
   stone.name = 'lantern_stone';

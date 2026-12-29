@@ -3,7 +3,7 @@
  * shape to the other. The corners that the simpler one still needs come first in the index, so once all that is drawn has
  * got there, the rest is left out and the picture stays the same. Shadows and the mirror always have the simpler one.
  */
-import { BufferAttribute, BufferGeometry, MeshDepthMaterial, Vector3, type Material, type Mesh } from 'three';
+import { BufferAttribute, BufferGeometry, MeshDepthMaterial, Vector3, type Box3, type Material, type Mesh } from 'three';
 import type { QualityLevel } from './contracts';
 import { addAfter, extendShader } from './actors/patch';
 
@@ -68,13 +68,17 @@ export function fewerLeaves(shape: BufferGeometry): Float32Array {
   return far;
 }
 
-/** Where every corner of a solid body goes: all those within one cell of `size` metres meet in one place. */
-export function coarser(shape: BufferGeometry, size: number): Float32Array {
+/** Where every corner of a solid body goes: all those within one cell of `size` metres meet in one place, but for what lies in `keeps`. */
+export function coarser(shape: BufferGeometry, size: number, keeps?: Box3): Float32Array {
   const at = shape.getAttribute('position');
   const cells = new Map<string, number>();
   const far = new Float32Array(at.count * 3);
   for (let i = 0; i < at.count; i++) {
     corner.fromBufferAttribute(at, i);
+    if (keeps?.containsPoint(corner)) {
+      corner.toArray(far, i * 3);
+      continue;
+    }
     const cell = `${Math.round(corner.x / size)},${Math.round(corner.y / size)},${Math.round(corner.z / size)}`;
     if (!cells.has(cell)) cells.set(cell, i);
     corner.fromBufferAttribute(at, cells.get(cell)!).toArray(far, i * 3);

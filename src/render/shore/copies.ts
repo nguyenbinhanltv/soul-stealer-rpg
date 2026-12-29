@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { LAYER_REFLECT } from '../contracts';
-import { drawPlainly } from '../farShape';
+import { drawPlainly, farShadow } from '../farShape';
 
 type Leaf = T.Mesh | T.Sprite;
 
@@ -112,7 +112,7 @@ class Kind {
   /** Metres from the eye to the first of those. */
   nearest = 0;
   constructor(readonly first: Leaf) {}
-  build(material: T.Material, root: T.Object3D, far: () => number) {
+  build(material: T.Material, root: T.Object3D, far: () => number, shadow: () => T.Material) {
     const { geometry, castShadow, receiveShadow, renderOrder } = this.first,
       mirrored = this.pieces.filter((p) => p.mirrored);
     const row = (pieces: readonly Piece[]) => {
@@ -132,6 +132,7 @@ class Kind {
     }
     const { simple } = geometry.userData as { simple?: number };
     if (simple) drawPlainly(mesh, simple, () => this.nearest >= far());
+    if (simple && castShadow) mesh.customDepthMaterial = shadow();
     if (!mirrored.length) return;
     this.mirror = row(mirrored);
     if (simple) drawPlainly(this.mirror.mesh, simple, () => false);
@@ -178,6 +179,8 @@ export class Copies {
   private readonly homes = new Map<T.Object3D, Home>();
   private readonly kinds: Kind[] = [];
   private readonly shadowOnly: Piece[] = [];
+  /** Throws the shadow of whatever has a simpler shape. */
+  private shadow?: T.Material;
   /** `shared` gives the material that draws many of what this one draws one of. */
   constructor(
     private readonly root: T.Object3D,
@@ -208,7 +211,7 @@ export class Copies {
     this.taken.clear();
     for (const kind of kinds.values()) {
       if (kind.pieces.length < 2) continue;
-      kind.build(this.shared(kind.first.material as T.Material), this.root, () => this.far);
+      kind.build(this.shared(kind.first.material as T.Material), this.root, () => this.far, () => (this.shadow ??= farShadow()));
       for (const { leaf } of kind.pieces) leaf.removeFromParent();
       this.kinds.push(kind);
     }
@@ -291,6 +294,7 @@ export class Copies {
     return alone || !leaf.visible;
   }
   dispose() {
+    this.shadow?.dispose();
     for (const { view, mirror } of this.kinds)
       for (const row of [view, mirror]) {
         row?.mesh.removeFromParent();
