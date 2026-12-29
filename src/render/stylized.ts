@@ -7,6 +7,7 @@
  * meant to glow use glowMaterial() or their own HDR shader.
  */
 import { Color, MeshBasicMaterial, ShaderChunk, type IUniform, type MeshStandardMaterial } from 'three';
+import { AIR_GLSL } from './air';
 import { LOCAL_LIGHTS, SEASON_GLSL, type Environment } from './environment';
 import { dress, type Grain } from './grain';
 
@@ -86,6 +87,22 @@ const VERTEX_WIND = /* glsl */ `
   float stSway = sin(uTime * 1.5 + stPhase) * 0.6 + sin(uTime * 3.7 + stPhase * 2.3) * 0.25 + 0.35;
   transformed.xz += uWind.xz * (stSway * uv.x * uStWind);
   transformed.y -= abs(stSway) * uv.x * uStWind * 0.15 * length(uWind.xz);
+}
+#endif
+`;
+
+/** The same for the scenery that has a wind of its own, see air.ts: it passes from one plant to the next, whichever way each is turned. */
+const VERTEX_AIR = /* glsl */ `
+#ifdef ST_WIND
+{
+  mat4 stPlace = modelMatrix;
+  #ifdef USE_INSTANCING
+  stPlace = stPlace * instanceMatrix;
+  #endif
+  float stBend = uv.x * uStWind * bendAt((stPlace * vec4(transformed, 1.0)).xz, uv.y * 6.2832);
+  // Back into the plant, which is turned and has a size of its own.
+  transformed += (vec4(uAir.z, 0.0, uAir.w, 0.0) * stPlace).xyz * (stBend / length(stPlace[0].xyz));
+  transformed.y -= 0.15 * stBend * length(uAir.zw);
 }
 #endif
 `;
@@ -289,8 +306,8 @@ export function stylize<M extends MeshStandardMaterial>(material: M, env: Enviro
       uStTurn: turn,
     });
     let v = shader.vertexShader;
-    v = inject(v, '#include <common>', VERTEX_PARS, 'after');
-    v = inject(v, '#include <begin_vertex>', VERTEX_WIND, 'after');
+    v = inject(v, '#include <common>', env.air ? `${VERTEX_PARS}\n#ifdef ST_WIND\n${AIR_GLSL}\n#endif` : VERTEX_PARS, 'after');
+    v = inject(v, '#include <begin_vertex>', env.air ? VERTEX_AIR : VERTEX_WIND, 'after');
     v = inject(v, '#include <worldpos_vertex>', VERTEX_WORLD, 'after');
     v = inject(v, '#include <color_pars_vertex>', centroid(ShaderChunk.color_pars_vertex), 'replace');
     shader.vertexShader = v;

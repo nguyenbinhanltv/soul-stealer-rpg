@@ -11,6 +11,10 @@ import { SKY_LIGHT_GLSL } from './season';
 export const GRAINS = ['stone', 'wood', 'earth', 'bank'] as const;
 export type Grain = (typeof GRAINS)[number];
 
+const GRAIN: Record<string, Grain> = { M_Stone: 'stone', M_Wood: 'wood' };
+/** What a part of a model is made of, by the name of its material. Bronze and leaves have no grain. */
+export const grainOf = (template: { name: string }): Grain | undefined => GRAIN[template.name];
+
 const PARS = /* glsl */ `
 uniform float uFine; // 0 or 1: whether there is time for the finest layer
 ${SKY_LIGHT_GLSL}
