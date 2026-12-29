@@ -63,10 +63,11 @@ it('shows something else for these until their clips have come', async () => {
     for (const state of states) expect(figure.has(figure.shown(state)), id + ' ' + state).toBe(true);
     borrowed[id] = states.filter((state) => !figure.has(state)).map((state) => state + ' as ' + figure.shown(state));
     // What nobody has heard of does no harm.
-    expect(figure.shown('quake')).toBe('idle');
+    expect(figure.shown('somersault')).toBe('idle');
   }
   const coming = ['stance as idle', 'walk as run', 'sprint as run', 'turn_l as idle', 'turn_r as idle', 'fall as hurt', 'get_up as idle', 'stagger as hurt'];
-  expect(borrowed).toEqual({ ronin: [...coming, 'rush as thrust', 'inscribe as cast'], vophu: [], transu: [] });
+  const fists = ['ward as guard', 'ward_hold as guard', 'ward_out as thrust', 'quake as slash_3', 'chain_thrust as thrust', 'chain_push as thrust', 'chain_whirl as whirl'];
+  expect(borrowed).toEqual({ ronin: [...coming, 'rush as thrust', 'inscribe as cast', ...fists], vophu: [], transu: [] });
   const learned = moved(await learnedRigOf('ronin'), manners.ronin);
   for (const state of BEARING) expect(learned.shown(state)).toBe(state);
 });

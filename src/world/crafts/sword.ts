@@ -145,7 +145,8 @@ const sure: Partial<Record<string, readonly (readonly [stage: number, frame: num
 export const led = (skill: string) => sure[skill];
 /** The stage in which the view of whoever does it answers, as the table says. */
 const shaking: Record<keyof typeof stages, number> = { thrust: stages.thrust.leaves, wheel: stages.wheel.flies, myriad: stages.myriad.falls, issen: stages.issen.opens };
-export const felt = (skill: keyof typeof stages, stage: number) => (shaking[skill] === stage ? skills[skill].marks.shake : undefined);
+export const felt = (skill: string, stage: number) =>
+  skill in shaking && shaking[skill as keyof typeof shaking] === stage ? skills[skill as keyof typeof shaking].marks.shake : undefined;
 export const heard = (skill: string, stage = 0) => (skill in sounds ? sounds[skill as keyof typeof sounds][stage] : undefined);
 
 /** `power` of every beat and `out` of letting go, in shares of the blades that turn in it. They are the two of Phi Kiếm, so nothing
@@ -209,6 +210,9 @@ export function lacks(id: string, { craft, open }: Needs) {
   if (id === 'wheel' && !craft?.wheel && (craft?.heat ?? 0) < heat.ready) return 'heat';
   return id === 'issen' && !open ? 'opening' : undefined;
 }
+
+/** Nothing that he keeps up makes him slower. */
+export const gait = (_craft: object) => 1;
 
 /** Half of what he sees ahead of him counts as the way he steers. */
 const cone = 0.7;

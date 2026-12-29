@@ -8,6 +8,8 @@ const span = 10 * HZ;
 export const living = (p: Fighter) => p.session && !p.dead && p.hp > 0;
 /** Somebody left standing on a mark or in front of the guardian is waiting, not helping. */
 export const idle = (p: Fighter, t: number) => t - p.lastActive > 15 * HZ;
+/** Whether he has just turned a blow aside, with a guard or behind a ward. */
+export const turned = (p: Fighter, t: number) => p.until > t && (p.anim === 'ward_hit' || (p.anim === 'parry_1' && t - p.guard <= 22));
 type Work = { beats: Set<number>; last: number; solved: boolean };
 
 /** Who has done how much in one fight of a private room. */
@@ -27,13 +29,13 @@ export class Effort {
     w.solved ||= solved;
     this.credit.set(id, w);
   }
-  /** Those who have just met this blow in time, with a guard or by a dodge. It is written down for all of them. */
+  /** Those who have just met this blow in time, with a guard, behind a ward or by a dodge. It is written down for all of them. */
   met(m: Mob) {
     const { t, people } = this.zone,
       met: { id: string; guarded: boolean }[] = [];
     for (const p of people.values()) {
       if (!living(p)) continue;
-      const guarded = p.anim === 'parry_1' && p.until > t && t - p.guard <= 22;
+      const guarded = turned(p, t);
       const escaped = p.immune > t && p.endDash >= t - HZ / 4;
       if (!(guarded && threatened(m, p, true)) && !(escaped && (m.target === p.id || threatened(m, p, true)))) continue;
       this.record(p.id);

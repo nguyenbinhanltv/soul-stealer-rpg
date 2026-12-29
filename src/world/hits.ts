@@ -161,6 +161,8 @@ export type Hit = {
   support?: boolean;
   /** The skill it belongs to, if that is one of those behind `Fighter.craft`. */
   own?: string;
+  /** What he wears has a part in it, also where it is a blow of one of the three systems. */
+  geared?: true;
   /** The tick on which he has begun that skill. */
   began?: number;
 };

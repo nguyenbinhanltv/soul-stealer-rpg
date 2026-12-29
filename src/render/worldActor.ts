@@ -198,8 +198,12 @@ export class WorldCast {
   }
 }
 
-/** The ronin stands in for anybody whose model is still on its way, and has neither a rush nor a circle to draw. He may also be thrown down or shaken before he knows how to show it. */
-const instead: Partial<Record<string, State>> = { rush: 'thrust', inscribe: 'cast', fall: 'hurt', stagger: 'hurt' };
+/** The ronin stands in for anybody whose model is still on its way, and has none of what only his calling does. He may also be thrown down or shaken before he knows how to show it. */
+const instead: Partial<Record<string, State>> = {
+  ...{ rush: 'thrust', inscribe: 'cast', fall: 'hurt', stagger: 'hurt' },
+  ...{ ward: 'guard', ward_hold: 'guard', ward_hit: 'guard', ward_out: 'thrust', quake: 'slash_3' },
+  ...{ chain_thrust: 'thrust', chain_push: 'thrust', chain_whirl: 'whirl' },
+};
 export function clipOf(a: Pick<Pose, 'calling' | 'anim'>, has: (clip: string) => boolean) {
   const { anim } = a;
   if (anim === 'field_sweep') return 'cleave_windup';
@@ -497,7 +501,8 @@ export class WorldActor {
       if (distance > FAR && this.deferred < SELDOM && !changed && !turns && !alarm) return;
       this.restoreBow();
       // All of him is in one clip here, so his legs win over the hand that keeps a wheel up, until he stands.
-      const holds = !!moveOf(a)?.holds;
+      const own = moveOf(a),
+        holds = !!own?.holds;
       const usual = holds && dt > 0 && moved / dt > 1 ? 'run' : clipOf(a, (name) => motion.has(name));
       if (changed) {
         this.ahead = holds ? stretches(a, tick, motion.duration(usual) * HZ) : [];
@@ -508,7 +513,7 @@ export class WorldActor {
       const calm = bearing && !riding && (usual === 'idle' ? bearing.clip : usual === 'run' ? bearing.gait : undefined);
       const clip = calm && motion.has(calm) ? calm : usual;
       const round = clip === 'turn_l' || clip === 'turn_r';
-      const loop = (!!calm && !round) || clip === 'move' || clip === 'idle' || clip === 'run' || (this.ownPace && clip === greetingClip);
+      const loop = (!!calm && !round) || clip === 'move' || clip === 'idle' || clip === 'run' || (!!own?.loops && clip === own.clip) || (this.ownPace && clip === greetingClip);
       const falls = this.ownPace && clip === 'death';
       const seconds = motion.duration(clip);
       if (part) {

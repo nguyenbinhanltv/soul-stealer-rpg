@@ -43,7 +43,8 @@ export function skillsShown(f: Frame, self: Pose, touch: boolean, actors: readon
     has = { craft, ...(craft && look.around?.(f, self, actors)) };
   return slotsOf(calling, craft).flatMap((slot) => {
     const { id, move } = skillIn(calling, slot, craft)!,
-      rest = restOf(f, self, slot),
+      // What another skill of this slot rests for is not for him to wait for: a ward that stands can always be let go.
+      rest = !craft || move.cooldown ? restOf(f, self, slot) : 0,
       whole = f.duel ? terms.rest : move.cooldown,
       lacks = craft && lackOf(calling, id, has),
       usable = !rest && !lacks,

@@ -1,4 +1,5 @@
 import { PLAYER } from '../game/config';
+import { gaitOf } from './crafts/craft';
 import { HZ, type Frame, type Input, type Pose } from './protocol';
 import { move, type Point } from './shore';
 
@@ -55,7 +56,8 @@ export class WalkReplay {
       this.reset();
       return self;
     }
-    const at = { x: self.x, z: self.z };
+    const at = { x: self.x, z: self.z },
+      speed = (PLAYER.speed / HZ) * gaitOf(self.calling ?? 'sword', f.craft);
     let remaining = horizon;
     for (const step of this.steps) {
       // The region can send a snapshot between any two repeats of a held key.
@@ -69,7 +71,7 @@ export class WalkReplay {
       }
       // Use the same tick lengths and constraints as heroStep, including at a stone or ice edge.
       while (ticks > 0) {
-        move(at, step.x, step.z, PLAYER.speed * Math.min(ticks, 1) / HZ, f.area, f.winter, f.iceOpen);
+        move(at, step.x, step.z, speed * Math.min(ticks, 1), f.area, f.winter, f.iceOpen);
         ticks--;
       }
     }
