@@ -59,8 +59,8 @@ export class ArenaStage implements Place {
     for (let k = 0; k < 8; k++) land.lamp(offset(ringCenter, ((k + 0.5) * tau) / 8, FAR.lamps));
     this.raise();
     this.root.traverse((o) => {
-      // The soft dark on the ground faces up, so the mirror never sees it.
-      if (!(o instanceof T.Mesh) || o.material !== this.surfaces.shadow) o.layers.enable(LAYER_REFLECT);
+      // The soft dark on the ground faces up, so the mirror never sees it, and the ice is the mirror.
+      if (o.name !== 'ice' && !(o instanceof T.Mesh && o.material === this.surfaces.shadow)) o.layers.enable(LAYER_REFLECT);
     });
     land.copies.settle();
     context.selectReflection = (mirror) => {

@@ -2,7 +2,7 @@ import * as T from 'three';
 import { expect, it } from 'vitest';
 import { banner, frozen } from '../../src/render/arena/shapes';
 import { ArenaStage } from '../../src/render/arena/stage';
-import type { AssetName } from '../../src/render/contracts';
+import { LAYER_REFLECT, type AssetName } from '../../src/render/contracts';
 import { Environment } from '../../src/render/environment';
 import type { PondContext } from '../../src/render/world/water';
 import { distance, pt } from '../../src/world/shore';
@@ -55,6 +55,9 @@ it('puts nothing on the floor, and what is tall behind the fight', () => {
   });
   expect(standing.filter((name) => name === 'lantern_stone')).toHaveLength(8);
   expect(standing).toContain('bell_body');
+  // The ice draws what the mirror has seen, so it must not be in the mirror itself.
+  expect(made.root.getObjectByName('ice')!.layers.isEnabled(LAYER_REFLECT)).toBe(false);
+  expect(made.root.getObjectByName('bell_body')!.layers.isEnabled(LAYER_REFLECT)).toBe(true);
   // Its words belong to the Tower.
   expect(standing).not.toContain('bell_light');
   made.dispose();
