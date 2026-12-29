@@ -9,8 +9,8 @@ import { places } from '../../src/world/shore.ts';
 const only = process.argv.find((a) => a.startsWith('--part='))?.slice(7);
 
 const f = await launch({ features: 'all' });
-const robes = ['leaf', 'cloud', 'ember', 'shade', 'ferry'],
-  jades = ['drop', 'calm', 'twin', 'bell'];
+const robes = ['leaf', 'cloud', 'ember', 'shade', 'ferry', 'bone'],
+  jades = ['drop', 'calm', 'twin', 'bell', 'tide', 'veil'];
 const make = async (name, place, change) => {
   const guest = await f.server.create(name, place, ['warden']);
   const {
@@ -49,12 +49,12 @@ const parts = {
       for (const [i, robe] of robes.entries())
         others.push(
           await f.server.connect(
-            await make('Áo ' + calling.slice(0, 2) + i, { area, x: x + (i - 1.9) * 1.7, z: z - 1.2 - 1.2 * (i % 2) }, (h) => wear(h, calling, robe, jades[i])),
+            await make('Áo ' + calling.slice(0, 2) + i, { area, x: x + (i - 2.6) * 1.25, z: z - 1.2 - 1.2 * (i % 2) }, (h) => wear(h, calling, robe, jades[i])),
           ),
         );
       const p = await f.play(await make('An ' + calling.slice(0, 2), { area, x, z: z + 0.6 }, (h) => wear(h, calling)), { ...sizes[1280], prepare: watched });
       players.push(p);
-      await until(() => [...p.slots.values()].filter((a) => a.look && a.name.startsWith('Áo ' + calling.slice(0, 2))).length === 5, 'five others with a look');
+      await until(() => [...p.slots.values()].filter((a) => a.look && a.name.startsWith('Áo ' + calling.slice(0, 2))).length === robes.length, 'all others with a look');
       await wait(2500);
       await p.shot('wardrobe-' + calling);
       const models = await p.page.evaluate(() => {
