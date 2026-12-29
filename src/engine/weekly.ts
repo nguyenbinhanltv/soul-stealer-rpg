@@ -32,6 +32,22 @@ interface Log {
   medals: number[];
 }
 
+const numbers = (v: unknown, most: number) => Array.isArray(v) ? v.filter(n => Number.isSafeInteger(n)).slice(-most) as number[] : [];
+/** The days he has played and the weeks he has won, all of them, and the log with others in their place. */
+export function played() {
+  try {
+    const {days,medals} = JSON.parse(localStorage.getItem(KEY) ?? '{}');
+    return {days:numbers(days,366),medals:numbers(medals,52)};
+  } catch { return {days:[],medals:[]}; }
+}
+export function withPlayed(days: number[], medals: number[], now = Date.now()): [string,string|null] {
+  const raw = localStorage.getItem(KEY);
+  if (!raw && !days.length && !medals.length) return [KEY,null];
+  let log = {};
+  try { log = JSON.parse(raw ?? '{}'); } catch { /* it begins anew */ }
+  return [KEY,JSON.stringify({ week: Math.floor((Math.floor(now / DAY) + 3) / 7), progress:0, ...log, days, medals })];
+}
+
 export function weekly(now = Date.now(), run?: Outcome, parries = 0,
     hits = {slash:0,pierce:0,crush:0}, target?: number) {
   const day = Math.floor(now / DAY);

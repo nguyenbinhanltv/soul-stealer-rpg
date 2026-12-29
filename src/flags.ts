@@ -21,6 +21,8 @@ export const DEFAULTS = {
    * fetches bearing.glb. Being thrown down and shaken is not behind it: that is seen wherever the server has `falls`.
    */
   clips: false,
+  /** The Tower on the account: what was reached there is on every device, and its runs bring ash to the open world. */
+  tower: false,
   /** Q, E, R and F are the four skills in every mode, and the open world has keys of its own for its pages. It belongs with
    * the feature `skills` of the server, so that nobody has to change his habits twice. */
   keys: false,
@@ -50,3 +52,5 @@ function asked(): string {
 }
 
 export const flags: Readonly<Flags> = flagsFor(asked());
+/** Accounts are a matter of the open world, and a page without that has none. */
+export const accountTower = import.meta.env.VITE_WORLD === '1' && flags.tower;

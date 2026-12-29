@@ -74,7 +74,7 @@ const Rows = (props: SetupProps) => (
 );
 
 /** What the chosen build does, and where it is kept. */
-function Codex({ setup, set }: SetupProps) {
+function Codex({ game, setup, set }: SetupProps & { game: GameCommands }) {
   const t = useT('tower');
   const [message, notify] = useState('');
   const load = () => {
@@ -102,7 +102,7 @@ function Codex({ setup, set }: SetupProps) {
         <Button onClick={load}>{t('practice.load')}</Button>
       </div>
       <p role="status">{message}</p>
-      <Loadouts setup={setup} set={set} />
+      <Loadouts game={game} setup={setup} set={set} />
     </section>
   );
 }
@@ -218,7 +218,7 @@ export function SandboxParts({ game, setup, set, children }: SetupProps & { game
       </section>
       <Rows setup={setup} set={set} />
       {children}
-      <Codex setup={setup} set={set} />
+      <Codex game={game} setup={setup} set={set} />
       {school && <School game={game} biome={setup.biome} />}
       <Rushes game={game} />
       <Challenge game={game} setup={setup} />

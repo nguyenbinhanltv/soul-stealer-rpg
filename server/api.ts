@@ -3,7 +3,8 @@ import { once } from 'node:events';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Judge } from './judge.ts';
 import { isPossible, LENIENCE, Turnstile } from './limits.ts';
-import { isKey, isSpan, LONGEST_REQUEST, PLAYER_HEADER, tidyCode, tidyName, type Fate, type Refusal, type RunResult, type Ticket } from './protocol.ts';
+import { isKey, isSpan, LONGEST_REQUEST, PLAYER_HEADER, seasonOf, tidyCode, tidyName, type Fate, type Refusal, type RunResult, type Signed, type Ticket } from './protocol.ts';
+import { isAccount, playerMark, type Signer } from './receipt.ts';
 import { dayOf, lastsOf, type Store } from './store.ts';
 
 /** Everything but a tape. */
@@ -70,6 +71,8 @@ function tapeOf(raw: unknown): Buffer {
 export interface Desk {
   store: Store;
   judge: Judge;
+  /** Without it there are no receipts, and a run is played again only for the board. */
+  signer?: Signer | null;
 }
 
 /** Without a store every request is turned down, but turned down politely. */
@@ -79,9 +82,10 @@ export function createApi(desk: Desk | null, clock: () => number = Date.now) {
     if (!gate.pass(addressOf(request), clock())) throw new Refused('busy');
   };
 
-  /** Takes a run in. One that would change the board waits for the judge, any other has its answer at once. */
-  async function handIn({ store, judge }: Desk, request: IncomingMessage): Promise<Fate> {
-    const { run, name: given, wave, points, kills, time, tape } = await readJson(request, LONGEST_REQUEST);
+  /** Takes a run in. One that would change the board waits for the judge, and so does one that is to get a receipt. Any
+   * other has its answer at once. */
+  async function handIn({ store, judge, signer }: Desk, request: IncomingMessage): Promise<Fate> {
+    const { run, name: given, wave, points, kills, time, tape, prove } = await readJson(request, LONGEST_REQUEST);
     const key = keyOf(request);
     if (!key || !isKey(run)) throw new Refused('request');
     const name = tidyName(given);
@@ -99,7 +103,11 @@ export function createApi(desk: Desk | null, clock: () => number = Date.now) {
     const elapsed = (now - claim.started) / 1000;
     if (!isPossible(result, elapsed)) throw new Refused('result');
     // Tickets from before the replays carry no rules, and their runs no tape. The last of them ends a day after that release.
-    if (claim.rules === null || !store.improves(player, result, now, claim.day)) return store.record(run, player, name, result, now, claim.day);
+    const counts = store.improves(player, result, now, claim.day);
+    // A receipt is worth a replay only while the judge has time, and there is none for a trial. The run itself is never
+    // turned down for it.
+    const wanted = counts || (prove === true && !!signer && claim.day === null && !store.crowded(player));
+    if (claim.rules === null || !wanted) return store.record(run, player, name, result, now, claim.day);
     const evidence = { rules: claim.rules, tape: tapeOf(tape), longest: Math.ceil(elapsed + LENIENCE) };
     if (store.crowded(player)) throw new Refused('busy');
     store.queue(run, player, name, result, evidence, now, claim.day);
@@ -141,10 +149,20 @@ export function createApi(desk: Desk | null, clock: () => number = Date.now) {
       return fateOf(desk, ticket, player, claim.day);
     }
 
+    const proven = request.method === 'GET' && /^\/api\/receipts\/([^/]+)$/.exec(pathname)?.[1];
+    if (proven) {
+      const player = store.playerOf(own(gates.reads));
+      const account = searchParams.get('account');
+      if (!isKey(proven) || !isAccount(account)) throw new Refused('request');
+      const result = desk.signer && store.proofOf(proven, player, clock());
+      if (!desk.signer || !result) throw new Refused('ticket');
+      return { receipt: desk.signer.write({ run: proven, player: playerMark(player), account, ...result, season: seasonOf(result.at) }) } satisfies Signed;
+    }
+
     switch (`${request.method} ${pathname}`) {
       case 'GET /api/healthz':
         store.top('all', 1);
-        return { ok: true, rules: shelf.own, waiting: store.waiting() };
+        return { ok: true, rules: shelf.own, waiting: store.waiting(), receipts: desk.signer?.name ?? null };
 
       case 'POST /api/runs': {
         admit(gates.runs, request);

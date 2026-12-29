@@ -7,6 +7,7 @@ import {
 import { readSchool, writeSchool, type Profile } from '../../storage/school';
 import { useT } from '../../i18n/useT';
 import { pointed } from '../format';
+import { useSaved } from '../hooks';
 import type { GameCommands } from '../store';
 import { Button } from './Button';
 
@@ -15,7 +16,7 @@ const gear = Object.keys(GEAR) as Gear[];
 
 export function School({ game, biome }: { game: GameCommands; biome: Practice['biome'] }) {
   const t = useT('tower');
-  const [profile, setProfile] = useState(readSchool);
+  const [profile, setProfile] = useSaved(readSchool);
   const [failed, setFailed] = useState(false);
   const title = <h3 id="school-title" tabIndex={-1} className="menu__label">{t('school.title')}</h3>;
   if (!profile) return <section className="settings__part">
@@ -32,6 +33,7 @@ export function School({ game, biome }: { game: GameCommands; biome: Practice['b
     const ok = writeSchool(next, profile);
     setProfile(ok ? next : readSchool());
     setFailed(!ok);
+    if (ok) game.tower?.soon();
   };
   function equip(patch: Partial<Build>) {
     save({ presets: presets.map((p, i) => i === active ? { ...p, ...patch } : p) });
