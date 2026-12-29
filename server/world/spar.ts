@@ -338,8 +338,9 @@ export class Spar {
       p.immune = t + terms.dash.immune;
       p.warn = 0;
       p.until = p.endDash;
-      const angle = length > 0.1 ? Math.atan2(x, dz) : p.face;
-      a.dash = { x: Math.sin(angle), z: Math.cos(angle) };
+      // He looks where he goes, as everywhere else. His own page takes the way of a dash from that.
+      if (length > 0.1) p.face = Math.atan2(x, dz);
+      a.dash = { x: Math.sin(p.face), z: Math.cos(p.face) };
       p.anim = 'dash';
       z.emit('dash', p);
     }
@@ -402,7 +403,7 @@ export class Spar {
     if (this.result || this.aborted) return;
     for (const a of this.fighters.values()) this.prepare(a);
     if (t < this.begins || this.result || this.aborted || this.resting) return;
-    const damage = new Map<Contender, number>();
+    const damage = new Map<Contender, { sum: number; by: Calling }>();
     for (const a of this.fighters.values()) {
       const { p, ring } = a;
       // Whoever turns to a guard or a dash gives up the circle he was drawing.
@@ -433,17 +434,17 @@ export class Spar {
           b.p.dash = t;
           continue;
         }
-        damage.set(
-          b,
-          (damage.get(b) ?? 0) + (a.cast ? Math.round(grave[a.blade] * bouts[p.calling].force) : bouts[p.calling].power),
-        );
+        const power = a.cast ? Math.round(grave[a.blade] * bouts[p.calling].force) : bouts[p.calling].power;
+        damage.set(b, { sum: (damage.get(b)?.sum ?? 0) + power, by: p.calling });
       }
     }
-    for (const [b, d] of damage) {
+    for (const [b, { sum, by }] of damage) {
       const { p } = b;
-      p.hp = Math.max(0, p.hp - d);
+      p.hp = Math.max(0, p.hp - sum);
       b.lastHit = t;
-      z.emit('hit', p, d);
+      // The event is his who is struck. It tells everybody else what struck him.
+      const hit = z.emit('hit', p, sum);
+      if (by !== 'sword') hit.by = by;
       if (!p.hp) {
         p.anim = 'death';
         p.warn = 0;

@@ -4,7 +4,6 @@ import { renderToStaticMarkup as html } from 'react-dom/server';
 import { afterEach, expect, it, vi } from 'vitest';
 import { Region, type RegionEvent } from '../../server/world/region';
 import { initial } from '../../server/world/store';
-import { ALLOWED } from '../../src/engine/settings';
 import { keyboardInset } from '../../src/ui/hooks';
 import { Confirm, under } from '../../src/ui/parts/Confirm';
 import { Opening } from '../../src/ui/parts/Opening';
@@ -21,8 +20,9 @@ import { WorldMerits } from '../../src/ui/WorldMerits';
 import { Forge, forPin, localActions, Party } from '../../src/ui/WorldPanels';
 import { WorldStable } from '../../src/ui/WorldStable';
 import { WorldRealm } from '../../src/ui/WorldRealm';
-import { parts, WorldSettings } from '../../src/ui/WorldSettings';
-import { leaveField, Sheet } from '../../src/ui/WorldSheet';
+import { leaveField } from '../../src/ui/hub/Frame';
+import { SettingsPage } from '../../src/ui/hub/SettingsPage';
+import { Sheet } from '../../src/ui/WorldSheet';
 import { freshHero } from '../../src/world/build';
 import type { HallView } from '../../src/world/community';
 import { features, unlock } from '../../src/world/journey';
@@ -164,7 +164,7 @@ it('says a refusal as an alert and an answer as a status', () => {
     html(h(Sheet, { title: 'Chợ bến', touch: true, close: nothing, children: h('p', null, 'Lô'), ...props }));
   expect(sheet({ notice: { text: 'Đã mua' } })).toContain('<span role="status">Đã mua</span>');
   expect(sheet({ notice: { text: 'Thiếu đồng', refused: true } })).toContain(
-    '<span role="alert" class="world-alert">Thiếu đồng</span>',
+    '<span role="alert" class="hub-refused">Thiếu đồng</span>',
   );
   expect(sheet({ busy: true, notice: { text: 'Đã mua' } })).toContain('Đang gửi…');
   // Without a connection the page stays, but nothing in it can be used.
@@ -173,8 +173,8 @@ it('says a refusal as an alert and an answer as a status', () => {
   expect(waiting).toContain('Lô');
   expect(waiting).toMatch(/<section[^>]*inert=""/);
   // Start on a gamepad goes by this class, see tests/gamepad.test.ts.
-  expect(sheet({})).toContain('world-page');
-  expect(sheet({ close: undefined })).not.toContain('world-page');
+  expect(sheet({})).toContain('hub-page');
+  expect(sheet({ close: undefined })).not.toContain('hub-page');
 });
 
 it('starts the page of the party with those who are in it', () => {
@@ -342,16 +342,9 @@ it('says what a companion of this grade brings, and the bonded sword with the re
   expect(page).toMatch(/Bản mệnh · Kinh Lôi · Sở trường · Truy Ảnh · Tạm ngưng\. \S/);
 });
 
-it('offers only what the lake game can set as well', () => {
-  const fields = parts.flatMap(([, lines]) => lines.map(([field]) => field));
-  expect(new Set(fields).size).toBe(fields.length);
-  for (const field of ['quality', 'sound', 'warning', 'flashes', 'looks'] as const) expect(fields).toContain(field);
-  for (const field of fields) expect(ALLOWED[field].length).toBeGreaterThan(1);
-});
-
 it('calls each setting the same for the eye and for a screen reader', async () => {
   for (const calling of ['sword', 'fist', 'seal'] as const) {
-    const page = await stage(() => h(WorldSettings, { sound: 'full', set: nothing, say: voice(calling) }));
+    const page = await stage(() => h(SettingsPage, { mode: 'world', preview: true, touch: true, sound: 'full', game: { set: nothing }, say: voice(calling) }));
     const lines = page.each('P').filter((e) => e.attributes.class === 'settings__label');
     const told = page.each('DIV').flatMap((e) => (e.attributes.role === 'group' ? e.attributes['aria-label'] : []));
     expect(told).toEqual(lines.map((e) => e.firstChild!.textContent));

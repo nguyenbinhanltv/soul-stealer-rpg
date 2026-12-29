@@ -1,4 +1,5 @@
 /** Chooses what is on screen. It knows the game only through its commands and touch input. */
+import { flags } from '../flags';
 import type { Newcomer } from './WorldEntry';
 import type { KeyboardEvent, MouseEvent, ReactNode } from 'react';
 import { useLinger, useMediaQuery } from './hooks';
@@ -14,6 +15,7 @@ import { Picture } from './screens/Picture';
 import { Record } from './screens/Record';
 import { Settings } from './screens/Settings';
 import { Title } from './screens/Title';
+import { TowerHub } from './screens/TowerHub';
 import { Verdict } from './screens/Verdict';
 import { useHud, type GameCommands } from './store';
 import { TouchControls, type TouchInput } from './touch/TouchControls';
@@ -69,7 +71,9 @@ export function Interface({ game, direct, joinWorld }: { game: PlayableGame | nu
           <Fading when={screen === 'dead'}>{(open) => <Fallen {...menu} game={game} open={open} />}</Fading>
           <Fading when={screen === 'verdict'}>{(open) => <Verdict {...menu} game={game} open={open} />}</Fading>
           <Fading when={ladder}>{(open) => <Ladder {...menu} game={game} open={open} />}</Fading>
-          <Fading when={settings}>{(open) => <Settings {...menu} game={game} open={open} />}</Fading>
+          <Fading when={settings}>
+            {(open) => (flags.hub ? <TowerHub {...menu} game={game} open={open} linger={EXIT_MS} /> : <Settings {...menu} game={game} open={open} />)}
+          </Fading>
         </>
       )}
       {coaching && !awaits && <p className="practice-coaching">{coaching}</p>}

@@ -130,6 +130,7 @@ const game: GameCommands = {
   showSandbox: sandboxOpen => hud.set({ sandboxOpen }),
   openSettings: () => hud.set({ settingsOpen: true }),
   closeSettings: () => hud.set({ settingsOpen: false }),
+  enterGroup: unavailable,
   set: patch => apply({ ...chosen, ...patch }),
   resetSettings: () => apply({}),
   toggleSound: () => game.set({ sound: hud.get().settings.sound === 'off' ? audible : 'off' }),

@@ -1,5 +1,6 @@
 /** The open world for whoever plays it another way: with keys of his own, with a gamepad, with less motion. And what
- * may stand in front of the warning of Thạch Vệ. HK_PARTS picks some of `keys`, `pad`, `calm` and `warning`. */
+ * may stand in front of the warning of Thạch Vệ. HK_PARTS picks some of `keys`, `pad`,
+ * `groups`, `calm` and `warning`. */
 import assert from 'node:assert/strict';
 import { setTimeout as wait } from 'node:timers/promises';
 import { approved, launch, watched } from './world-browser.mjs';
@@ -29,9 +30,9 @@ const heard = (page, to) =>
       if (sent.op === 'input') to.push(sent.data);
     }),
   );
-async function enter(guest, { prepare, ...options } = {}) {
+async function enter(guest, { prepare, on = f, ...options } = {}) {
   const sent = [];
-  const p = await f.play(guest, {
+  const p = await on.play(guest, {
     ...options,
     prepare: async (page) => {
       heard(page, sent);
@@ -55,7 +56,8 @@ const moves = (p) => ({
 });
 
 const parts = {
-  /** Chosen in the settings of the lake game, which are the same here, and played with in the open world. */
+  /** Chosen in the settings of the lake game, which are the same here, and played with in the open world. Then changed
+   * and taken back on the page of the open world. */
   async keys() {
     const guest = await create('Khải Phím', { x: places.dummy.x, z: places.dummy.z + 1.5 });
     const p = await enter(guest, { lobby: true, width: 1100, height: 680 });
@@ -161,7 +163,52 @@ const parts = {
     await page.locator('form .button--primary').click();
     await arrived();
     await play();
-    console.log('Keys chosen in the settings act in the open world, the old ones do not, also after a reload');
+    await page.keyboard.press('Escape');
+    await titled(p, 'Thế Giới Mở');
+    await panel.getByRole('button', names('Cài đặt')).click();
+    await titled(p, 'Cài đặt');
+    const here = panel.locator('.keys__one');
+    const cap = (name) => here.filter({ hasText: new RegExp('^' + name) }).locator('.key').innerText();
+    const back = async () => {
+      await page.locator('.hub-return').click();
+      await gone(panel);
+    };
+    await here.filter({ hasText: /^Lướt/ }).click();
+    await page.keyboard.press('KeyB');
+    await page.locator('.keys__ask').waitFor({ state: 'detached' });
+    assert.equal(await cap('Lướt'), 'B');
+    await p.shot('access-keys-page-1100');
+    // What becomes of a key is said above the list, and he has to see it beside the last one too.
+    await page.setViewportSize({ width: 1280, height: 720 });
+    const lowest = here.filter({ hasText: /^Bật, tắt/ });
+    const inSight = async (words) => {
+      const said = panel.locator('.keys__said').getByText(words);
+      await said.waitFor();
+      const [text, list, row] = [await said.boundingBox(), await panel.locator('.settings__list').boundingBox(), await lowest.boundingBox()];
+      assert(text.y >= list.y - 1 && text.y + text.height <= row.y, 'Out of sight: ' + words);
+    };
+    await lowest.click();
+    await page.keyboard.press('KeyM');
+    await inSight('Phím này đã dùng cho việc khác');
+    await p.shot('access-keys-taken-1280');
+    await page.keyboard.press('KeyB');
+    await inSight('Lướt giờ ở phím E.');
+    await lowest.click();
+    await page.keyboard.press('KeyE');
+    await inSight('Lướt giờ ở phím B.');
+    await page.setViewportSize({ width: 1100, height: 680 });
+    await back();
+    assert.equal(await press('KeyG'), 0, 'G still dashes');
+    assert.equal(await press('KeyB'), key.dash, 'A key chosen in the open world does nothing there');
+    await page.keyboard.press('Escape');
+    await titled(p, 'Thế Giới Mở');
+    await panel.getByRole('button', names('Cài đặt')).click();
+    await panel.getByRole('button', names('Đặt lại tất cả')).click();
+    assert.deepEqual([await cap('Lướt'), await cap('Chém'), await cap('Đi lên')], ['Space', 'J', 'W']);
+    await back();
+    assert.equal(await press('KeyB'), 0, 'B still dashes');
+    assert.equal(await press('KeyJ'), key.slash, 'J does not cut again');
+    console.log('Keys chosen in either mode act in the open world, the old ones do not, also after a reload');
   },
 
   /** A gamepad reaches what the keys and the glass reach, and tells its own buttons. */
@@ -258,6 +305,111 @@ const parts = {
     await page.keyboard.press('KeyM');
     await until(async () => (await page.locator('.ui.world').getAttribute('data-pad')) === null, 'Still a gamepad');
     console.log('A gamepad walks, cuts, dashes, throws, opens each page, changes a setting and comes back');
+  },
+
+  /** Behind the switch `hub`: the six groups on every page, by hand and by gamepad. The fight goes on beside them. */
+  async groups() {
+    const options = {
+      width: 1280,
+      height: 720,
+      prepare: async (page) => {
+        await gamepad(page);
+        await page.addInitScript(() => location.protocol === 'http:' && sessionStorage.setItem('hon-kiem.try', 'hub'));
+      },
+    };
+    const inTurnOf = ['Nhân vật', 'Phổ', 'Bản đồ', 'Đồng hành', 'Ghi chép', 'Trình đơn'];
+    /** Neither they nor the way out may move from page to page, nor while something is said there. */
+    const keepTheirPlaces = async ({ page, panel }) => {
+      const row = panel.locator('.hub-groups button');
+      const places = (words) =>
+        page.evaluate((words) => {
+          const said = document.querySelector('.hub-said [role="status"]:not(.world-watch *)');
+          const before = said.textContent;
+          if (words) said.textContent = words;
+          const all = [...document.querySelectorAll('.hub-groups button, .hub-page .settings__foot button')];
+          const boxes = all.map((button) => ['x', 'y', 'width', 'height'].map((side) => Math.round(button.getBoundingClientRect()[side])).join());
+          said.textContent = before;
+          return boxes;
+        }, words);
+      const first = await places();
+      for (const name of inTurnOf) {
+        await row.getByText(name, { exact: true }).click();
+        await until(async () => (await panel.locator('.hub-groups [aria-current]').innerText()) === name, name + ' does not open');
+        for (const words of ['', 'Đang gửi…', 'Phải ở bến và không trong trận mới đổi được. '.repeat(3)])
+          assert.deepEqual(await places(words), first, 'The groups move on ' + name + ' · ' + words);
+        assert.equal(await page.evaluate(() => document.activeElement.textContent), name);
+      }
+      assert.equal(await panel.locator('.hub-groups[data-beyond]').count(), 0, 'Not all six fit on a desk');
+    };
+    // In the preview his health stands on every page as well.
+    const shore = await launch({ features: 'all', provider: { WORLD_AREA_PREVIEW: 'shore' } });
+    try {
+      const guest = await shore.server.create('Khải Bến', offset(places.dock, 6, 2), ['shrine', 'bridge']);
+      const p = await enter(guest, { ...options, on: shore });
+      await p.page.keyboard.press('Escape');
+      await titled(p, 'Thế Giới Mở');
+      await p.panel.locator('.hub-said .world-watch').waitFor();
+      await keepTheirPlaces(p);
+      // Larger letters take more room than there is. The open group stays in sight, and the row says that there are more.
+      await p.panel.getByRole('button', names('Cài đặt')).click();
+      await p.panel.getByRole('group', names('Chữ lớn')).getByRole('button').nth(1).click();
+      await p.panel.locator('.hub-groups[data-beyond="left"]').waitFor();
+      const cut = await p.panel.locator('.hub-groups').evaluate((row) => row.querySelector('[aria-current]').getBoundingClientRect().right - row.getBoundingClientRect().right);
+      assert(cut < 1, 'The open group is cut off by ' + cut);
+      await p.shot('access-groups-large-1280');
+      await p.context.close();
+    } finally {
+      await shore.stop();
+    }
+    const guest = await create('Khải Nhóm', { x: places.dummy.x, z: places.dummy.z + 6 });
+    const p = await enter(guest, options);
+    const { page, panel } = p;
+    const row = panel.locator('.hub-groups button');
+    const at = () => panel.locator('.hub-groups [aria-current]').innerText();
+    await page.keyboard.press('Escape');
+    await titled(p, 'Thế Giới Mở');
+    assert.deepEqual(await row.allInnerTexts(), inTurnOf);
+    // What stands in the row is not on the page as well.
+    assert.equal(await panel.getByRole('button', names('Bản đồ')).count(), 1);
+    await keepTheirPlaces(p);
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const [name, sides] of [['Nhân vật', 'right'], ['Trình đơn', 'left']]) {
+      await row.getByText(name, { exact: true }).click();
+      await panel.locator(`.hub-groups[data-beyond="${sides}"]`).waitFor();
+    }
+    await page.setViewportSize({ width: 1280, height: 720 });
+    // They stood side by side, so one step back is the fight.
+    const { frames } = p;
+    await wait(300);
+    assert(p.frames > frames, 'The fight stands still under the page');
+    await page.keyboard.press('Escape');
+    await gone(panel);
+    const press = async (i) => {
+      for (const on of [true, false]) {
+        await page.evaluate(([i, on]) => Object.assign(window.pad.buttons[i], { pressed: on, value: +on }), [i, on]);
+        await wait(120);
+      }
+    };
+    const [l1, r1, select, east] = [4, 5, 8, 1];
+    // A page that has just come up does not listen to the gamepad yet.
+    const openLast = async (name) => {
+      await press(select);
+      await until(async () => (await panel.count()) && (await at()) === name, 'Select does not open ' + name);
+      await wait(450);
+    };
+    await openLast('Trình đơn');
+    await press(r1);
+    await until(async () => (await at()) === 'Nhân vật', 'R1 does not go on to the first group');
+    await press(l1);
+    await press(l1);
+    await until(async () => (await at()) === 'Ghi chép', 'L1 does not go back');
+    await p.shot('access-groups-1280');
+    await press(east);
+    await gone(panel);
+    await openLast('Ghi chép');
+    await press(east);
+    await gone(panel);
+    console.log('The six groups keep their places, and the gamepad walks them and finds the last page again');
   },
 
   /** Whoever asked for less motion: words and pages fade in where they stand. */

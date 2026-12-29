@@ -44,6 +44,9 @@ class Knot {
   get isConnected(): boolean {
     return this.nodeName === 'HTML' || !!this.parentNode?.isConnected;
   }
+  get children(): Knot[] {
+    return this.childNodes.filter((n) => n.nodeType === 1);
+  }
   get textContent(): string {
     return this.nodeType === 3 ? this.nodeValue : this.childNodes.map((n) => n.textContent).join('');
   }
@@ -108,6 +111,7 @@ export async function stage(draw: () => ReactNode) {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   for (const name of ['addEventListener', 'removeEventListener']) vi.stubGlobal(name, () => {});
   for (const name of ['HTMLElement', 'HTMLInputElement', 'HTMLIFrameElement', 'Element']) vi.stubGlobal(name, class {});
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
   const root = new Knot(1, 'HTML'),
     body = root.appendChild(new Knot(1, 'BODY'));
   Object.assign(document, {

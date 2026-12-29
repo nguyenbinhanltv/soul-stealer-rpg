@@ -18,7 +18,16 @@ const hero = () => {
   return h;
 };
 /** A socket the test drives itself. Like the real one, it keeps delivering messages until it is really gone. */
-function connect(game: WorldGame, id: string, h = hero(), version = 0, expires?: number, resume = '', take = false) {
+function connect(
+  game: WorldGame,
+  id: string,
+  h = hero(),
+  version = 0,
+  expires?: number,
+  resume = '',
+  take = false,
+  session?: string,
+) {
   const socket = new EventEmitter(),
     replies: Reply[] = [];
   const ws = Object.assign(socket, {
@@ -30,7 +39,8 @@ function connect(game: WorldGame, id: string, h = hero(), version = 0, expires?:
     close: vi.fn(() => (ws.readyState = WebSocket.CLOSING)),
     terminate: vi.fn(() => (ws.readyState = WebSocket.CLOSED)),
   });
-  game.join(ws as unknown as WebSocket, { id, hero: h, place: initial(), receipt: '', expires }, take, resume);
+  const account = { id, hero: h, place: initial(), receipt: '', expires, session };
+  game.join(ws as unknown as WebSocket, account, take, resume);
   const { epoch = '' } = (replies.find((r) => r.op === 'welcome') ?? {}) as { epoch?: string };
   let seq = 0;
   return {
@@ -151,6 +161,55 @@ it.each([
     orders.forEach(p.act);
     release();
     expect([command.mock.calls.length, hall.mock.calls.length]).toEqual([2, 1]);
+  } finally {
+    now.mockRestore();
+  }
+});
+
+it('looks every ten seconds whether the sessions are still there, and puts out only who plays on with one that is not', async () => {
+  const asked: { sessions: string[]; answer: (over: { session: string; moved: boolean }[]) => void }[] = [];
+  const over = vi.fn((sessions: string[]) => new Promise((answer) => asked.push({ sessions, answer })));
+  const command = vi.fn(async (..._: unknown[]) => ({ id: 'A', hero: hero(), message: '' }));
+  const store = { restore: async () => null, restoreGate: async () => null, persist: async () => [], over, command };
+  const now = vi.spyOn(Date, 'now').mockReturnValue(1_800_000_000_000);
+  const later = (ms: number) => now.mockReturnValue(Date.now() + ms);
+  try {
+    const { game, fail } = await open({ ...store, maintain: async () => [] });
+    // Nobody is there, so nothing is asked.
+    later(20000);
+    game.tick();
+    expect(over).not.toHaveBeenCalled();
+    const enter = (id: string, session: string, take = false) => connect(game, id, hero(), 0, undefined, '', take, session);
+    const [a, b, c] = [enter('A', 'a1'), enter('B', 'b1'), enter('C', 'c1')];
+    a.act('preset-1');
+    expect(command.mock.calls.at(-1)!.at(-1)).toBe('a1');
+    later(9900);
+    game.tick();
+    expect(over).not.toHaveBeenCalled();
+    later(100);
+    game.tick();
+    game.tick();
+    expect(asked.map((q) => q.sessions)).toEqual([['a1', 'b1', 'c1']]);
+    // B comes back with another session while the database is asked. It counts only for the one that is over.
+    const again = enter('B', 'b2', true);
+    asked[0].answer([
+      { session: 'a1', moved: true },
+      { session: 'b1', moved: true },
+    ]);
+    await vi.waitFor(() => expect(a.ws.close).toHaveBeenCalledWith(4004, 'Account moved'));
+    for (const p of [again, c]) expect(p.ws.close).not.toHaveBeenCalled();
+    expect(b.ws.close).toHaveBeenCalledWith(4003, 'Another session');
+    const before = command.mock.calls.length;
+    a.act('preset-1');
+    expect(command).toHaveBeenCalledTimes(before);
+    // Whoever has gone is not asked for again.
+    later(10000);
+    game.tick();
+    expect(asked[1].sessions).toEqual(['b2', 'c1']);
+    asked[1].answer([{ session: 'c1', moved: false }]);
+    await vi.waitFor(() => expect(c.ws.close).toHaveBeenCalledWith(4004, 'Session ended'));
+    expect(again.ws.close).not.toHaveBeenCalled();
+    expect(fail).not.toHaveBeenCalled();
   } finally {
     now.mockRestore();
   }

@@ -121,7 +121,7 @@ function render(events, spring) {
   assert.equal(RATE, 44100);
   assert.equal(Object.keys(cues).length, spring ? 55 : 41);
   assert.equal(files.size, spring ? 32 : 20);
-  assert.equal(Object.values(effects).reduce((n, item) => n + item.count, 0), spring ? 1857933 : 639450);
+  assert.equal(Object.values(effects).reduce((n, item) => n + item.count, 0), spring ? 1828386 : 638568);
   if (process.env.HK_EFFECTS && spring === (process.env.HK_SPRING_EFFECTS === '1')) {
     const folder = resolve(process.env.HK_EFFECTS);
     assert(folder.startsWith(resolve(spring ? 'artifacts/ue5/u09' : 'artifacts/ue5/u06') + (process.platform === 'win32' ? '\\' : '/')));

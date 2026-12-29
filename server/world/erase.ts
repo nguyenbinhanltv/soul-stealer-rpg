@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Client } from 'pg';
 import { freshHero, type Hero } from '../../src/world/build';
 import { eraseDays, requireRule } from '../../src/world/rules';
-import { digest, secret } from './accounts';
+import { digest, secret, settling, unsettled } from './accounts';
 import type { Guild } from '../../src/world/community';
 import type { HallData } from './hall';
 import { initial } from './store';
@@ -115,6 +115,7 @@ const note = (db: Client, id: string, kind: 'erase' | 'keep' | 'erased') =>
 
 /** Starts the wait. With `dry` it only says what is in the way. */
 export async function askErase(db: Client, id: string, guilds: boolean, dry = false) {
+  requireRule(!(await unsettled(db, id)), settling);
   const data = await hall(db);
   const reason = ties(data, id, guilds);
   requireRule(!reason, reason);
@@ -285,6 +286,20 @@ export async function erase(db: Client, id: string, guilds: boolean): Promise<'e
     "UPDATE world_receipt SET message='',inventory=NULL,xp=0,ash=0 WHERE character_id=$1 AND source LIKE 'hall/%'",
     [id],
   );
+  await db.query(
+    'DELETE FROM world_account WHERE fighter=$1 OR (issuer,subject) IN (SELECT issuer,subject FROM world_identity WHERE owner=$1)',
+    [id],
+  );
+  await db.query(
+    `UPDATE world_account SET former_issuer=NULL,former_subject=NULL
+     WHERE (former_issuer,former_subject) IN (SELECT issuer,subject FROM world_identity WHERE owner=$1)`,
+    [id],
+  );
+  for (const table of ['world_account_ousted', 'world_account_ended'])
+    await db.query(
+      `DELETE FROM ${table} WHERE (issuer,subject) IN (SELECT issuer,subject FROM world_identity WHERE owner=$1)`,
+      [id],
+    );
   await db.query('DELETE FROM world_device WHERE owner=$1', [id]);
   await db.query('DELETE FROM world_identity WHERE owner=$1', [id]);
   await db.query('DELETE FROM world_access WHERE owner=$1', [id]);

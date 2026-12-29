@@ -50,6 +50,9 @@ const snapshot = async (db) => {
 };
 const run = (db, argv, input = undefined) =>
   execFileSync('docker', ['exec', ...(input ? ['-i'] : []), db.container, ...argv], { input, maxBuffer: 64 * 1024 * 1024 });
+/** What an account is made of. Neither release changes any of it by being started. */
+const parts = ['code', 'access', 'device', 'ended', 'ousted'];
+const accounts = ['world_identity', 'world_account', ...parts.map((k) => 'world_account_' + k)];
 const since = (start) => Math.round(performance.now() - start);
 const summary = {};
 let source, copy, server;
@@ -80,6 +83,21 @@ async function seed() {
     "insert into world_identity(issuer,subject,owner,created) values('example','generated',$1,now()-interval '5 days')",
     [player.id],
   );
+  await sql(
+    `insert into world_account(id,issuer,subject,fighter,created)
+     values(gen_random_uuid(),'example','generated',$1,now()-interval '5 days'),(gen_random_uuid(),'example','tower',null,now())`,
+    [player.id],
+  );
+  await sql(
+    "insert into world_account_code(hash,account,batch,kept) select 'disabled-'||subject,id,gen_random_uuid(),true from world_account",
+  );
+  // Somebody has just moved the second one with a code, and the wait after it is part of what a backup has to bring back.
+  await sql(
+    "update world_account set moved=now(),former_issuer='example',former_subject='before' where subject='tower'",
+  );
+  await sql("insert into world_account_ended(session_hash,account,issuer,subject) select 'disabled',id,'example','out' from world_account where subject='tower'");
+  await sql("insert into world_account_ousted(account,issuer,subject) select id,'example','out' from world_account where subject='tower'");
+  await sql("insert into world_account_access(account,kind) select id,'account' from world_account where fighter is null");
   await sql("UPDATE world_hall SET state=jsonb_set(state,'{exchange}',$1)", [{ issued: 50, fees: 0, deals: [], sales: [] }]);
   const actor = await server.connect(player);
   actor.act('hall:market:sell:bid:ore:2:20', 'restore-listing');
@@ -160,14 +178,16 @@ try {
     guest.ws.close();
     await stop();
     const opened = await snapshot(copy.connection);
-    for (const k of ['world_receipt', 'world_hall_log'])
-      assert.deepEqual(opened[k], before[k], 'Changed receipts in ' + k + ' with ' + features);
+    for (const k of ['world_receipt', 'world_hall_log', ...accounts])
+      assert.deepEqual(opened[k], before[k], 'Changed rows in ' + k + ' with ' + features);
     assert.deepEqual(await checkWallets(copy.connection), audit);
     summary.reopened.push(features || 'none');
     summary.rollback = baseline.commit.slice(0, 7);
   }
-  server = await serve(copy, { features: 'all' });
+  server = await serve(copy, { features: 'all,account' });
   const next = await server.connect(player);
+  const after = await snapshot(copy.connection);
+  for (const k of accounts) assert.deepEqual(after[k], before[k], 'Changed rows in ' + k);
   assert.equal(next.hero.journey.wallet.coins, 48);
   assert.equal(next.hero.journey.heritage.keeps.length, 2);
   assert.equal(next.hero.journey.school.best[0], 400);

@@ -826,103 +826,14 @@
   }
 }
 
-/* A modal still catches input on the visible stretch of shore. Only the live readout sits outside the list. */
-.world .world-page {
-  padding: 0;
-  display: grid;
-  justify-items: end;
-  grid-template: 100%/100%;
-  background: linear-gradient(to right, rgb(var(--ink) / 0.08), rgb(var(--ink) / 0.28));
-  animation: none;
-}
-.world .world-page .settings__sheet {
-  width: clamp(440px, 40vw, 760px);
-  max-height: none;
-  align-self: stretch;
-  position: relative;
-  padding: max(12px, env(safe-area-inset-top)) var(--east) max(12px, env(safe-area-inset-bottom)) var(--edge);
-  gap: var(--space-6);
-  grid-template: auto minmax(0, 1fr) auto auto / minmax(0, 1fr) auto;
-  background: rgb(var(--ink) / 0.965);
-  border-inline-start: 1px solid var(--rule);
-  box-shadow: -12px 0 32px rgb(var(--ink) / 0.24);
-}
-.world .world-page .world-panel__heading {
-  grid-area: 1/1;
-  align-self: center;
-  gap: var(--space-3) var(--space-6);
-}
-.world .world-page .menu__title {
-  font-size: var(--letter-sheet);
-  display: flex;
-  align-items: center;
-  gap: var(--space-6);
-}
-.world .world-page .menu__title::before {
-  content: '';
-  width: 0.36em;
-  height: 0.9em;
-  background: var(--text);
-  clip-path: polygon(15% 10%, 100% 0, 90% 100%, 0 90%);
-}
-.world .world-page .settings__foot {
-  grid-area: 1/2;
-  align-self: center;
-  justify-self: end;
-}
-.world .world-page .settings__foot .button {
-  border: 1px solid var(--text-faint);
-  padding-inline: var(--space-5);
-  font: 500 var(--type-3) var(--body);
-  min-height: 44px;
-}
-.world .world-page .settings__list {
-  grid-area: 2/1/3/-1;
-  min-height: 0;
-  min-width: 0;
-}
-.world .world-page .world-foot {
-  grid-area: 3/1/4/-1;
-}
-.world .world-page .world-confirm {
+.world .hub-page .world-confirm {
   max-height: 44dvh;
-}
-.world .hub-return {
-  grid-area: 4/1/5/-1;
-  font-weight: 500;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-6);
-  min-height: 44px;
-  background: linear-gradient(to right, transparent, rgb(var(--paper) / 0.07), transparent);
-}
-.world .hub-return::before {
-  content: '››';
-  font-size: calc(var(--type-3) * 1.5);
-}
-.world .hub-return:hover {
-  box-shadow: inset 0 0 0 1px var(--text-soft);
-}
-.world[data-danger] .hub-return {
-  background: linear-gradient(to right, transparent, rgb(var(--danger) / 0.35), transparent);
-  border-top: 1px solid currentColor;
-  color: rgb(var(--danger-text));
-}
-.world .hub-safety {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  --tools: 0px;
-}
-.world .world-page.hub-left {
-  justify-items: start;
 }
 .world[data-touch='false'] .hub-left .hub-safety :is(.hub-alert, .hub-vital) {
   left: auto;
   right: var(--east);
 }
-.world .world-page .world-row .button {
+.world .hub-page .world-row .button {
   font-size: var(--type-5);
 }
 .world .world-recipe[data-selected] {
@@ -976,21 +887,6 @@
 }
 .world .hub-compare [data-gain='false'] {
   color: rgb(var(--danger-text));
-}
-.world .world-page.hub-wide .settings__sheet {
-  width: 100%;
-  border: 0;
-  background: radial-gradient(ellipse at 50% 40%, rgb(var(--ink) / 0.66), rgb(var(--ink) / 0.96) 83%);
-}
-.world .hub-wide .hub-safety {
-  z-index: var(--layer-hold);
-}
-.world .hub-wide .settings__list {
-  border-top: 0;
-}
-.world .hub-wide .hub-return {
-  justify-self: end;
-  min-width: 155px;
 }
 .world .hub-training {
   display: grid;
@@ -1208,12 +1104,6 @@
   color: var(--text-soft);
 }
 @media (--small) {
-  .world .world-page .settings__sheet {
-    width: min(49vw, 500px);
-  }
-  .world .world-page .menu__title {
-    font-size: var(--type-8);
-  }
   /* A swap and a lesson keep their larger words where the screen is small. */
   .world .hub-swap b,
   .world .hub-training section .button {
@@ -1221,23 +1111,7 @@
   }
 }
 @media (--side) {
-  .world .world-page .settings__sheet {
-    padding-block: max(3px, env(safe-area-inset-top)) max(3px, env(safe-area-inset-bottom));
-    gap: var(--space-1) var(--space-5);
-  }
-  .world .world-page .menu__title {
-    font-size: var(--type-7);
-  }
-  .world .world-page .world-panel__heading {
-    gap: var(--space-1) var(--space-5);
-  }
-  .world .world-page .world-panel__heading > span {
-    font-size: var(--type-1);
-    max-height: 55px;
-    overflow-y: auto;
-    flex-basis: 110px;
-  }
-  .world .world-page .world-confirm {
+  .world .hub-page .world-confirm {
     max-height: 42dvh;
     gap: 3px;
   }
@@ -1250,16 +1124,7 @@
   }
 }
 @media (--side-tight), (orientation: portrait) {
-  .world .world-page:not(.hub-wide) .settings__sheet {
-    width: 100%;
-    background: rgb(var(--ink) / 0.93);
-  }
-  .world .world-page .hub-safety {
-    z-index: var(--layer-hold);
-    top: 0;
-    left: 0;
-  }
-  .world .world-page .hub-safety .hub-vital {
+  .world .hub-page .hub-safety .hub-vital {
     top: var(--north);
     bottom: auto;
     left: var(--edge);
@@ -1267,17 +1132,13 @@
     --coin: 54px;
     --read: 118px;
   }
-  .world .world-page .hub-safety .hub-alert {
+  .world .hub-page .hub-safety .hub-alert {
     left: calc(var(--edge) + 190px);
     right: auto;
     top: calc(var(--north) + 12px);
     bottom: auto;
     font-size: var(--type-1);
     padding: var(--space-2) var(--space-3);
-  }
-  .world .world-page .settings__sheet {
-    padding-top: calc(var(--north) + 75px);
-    gap: var(--space-2) var(--space-6);
   }
   .world .hub-training nav {
     gap: 0 var(--space-6);
@@ -1298,26 +1159,14 @@
   }
 }
 @media (--side) {
-  .world .world-page:not(.hub-wide) .settings__sheet {
-    width: 49%;
-    padding-top: max(3px, env(safe-area-inset-top));
-    background: rgb(var(--ink) / 0.965);
-  }
-  .world .world-page .hub-safety .hub-alert {
+  .world .hub-page .hub-safety .hub-alert {
     top: calc(var(--north) + 78px);
     bottom: auto;
     left: var(--edge);
   }
-  .world .world-page.hub-left .hub-safety :is(.hub-vital, .hub-alert) {
+  .world .hub-page.hub-left .hub-safety :is(.hub-vital, .hub-alert) {
     left: auto;
     right: var(--east);
-  }
-  .world .world-page .world-panel__heading {
-    overflow-y: auto;
-    max-height: 80px;
-  }
-  .world .hub-wide .settings__sheet {
-    padding-top: calc(var(--north) + 73px);
   }
   .world .hub-wide .hub-safety .hub-alert {
     top: calc(var(--north) + 12px);
@@ -1327,29 +1176,16 @@
     gap: 0 var(--space-6);
   }
 }
-/* Under a thumb the readout stands in the upper corner, so a page as wide as the screen begins below it. */
-.world[data-touch='true'] .hub-wide .settings__sheet {
-  padding-top: calc(var(--north) + 86px);
-}
 .world[data-touch='true'] .hub-wide .hub-safety .hub-alert {
   top: calc(var(--north) + 12px);
   left: calc(var(--edge) + 250px);
 }
 @media (--side-tight) {
-  .world .world-page .menu__title {
-    font-size: var(--type-8);
-  }
-  .world[data-touch='true'] .hub-wide .settings__sheet {
-    padding-top: calc(var(--north) + 73px);
-  }
   .world[data-touch='true'] .hub-wide .hub-safety .hub-alert {
     left: calc(var(--edge) + 215px);
   }
 }
 @media (--upright) {
-  .world[data-touch='true'] .hub-wide .settings__sheet {
-    padding-top: calc(var(--north) + 75px);
-  }
   .world[data-touch='true'] .hub-wide .hub-safety .hub-alert {
     left: calc(var(--edge) + 190px);
   }
@@ -1369,15 +1205,6 @@
     height: 44px;
     width: 44px;
   }
-  .world .world-page .menu__title {
-    font-size: var(--type-7);
-  }
-  .world .world-page .hub-return {
-    justify-self: stretch;
-  }
-}
-:root[data-keyboard] .world .world-page .settings__sheet {
-  padding-bottom: calc(var(--keyboard) + 5px);
 }
 
 .world
@@ -1394,33 +1221,25 @@
   ) {
   font-variant-numeric: lining-nums tabular-nums;
 }
-.world .world-page .settings__part {
-  grid-template-columns: minmax(0, 1fr);
-}
-.world .world-page .settings__part :is(button, input, summary) {
-  max-width: 100%;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-.world .world-page .world-recipe {
+.world .hub-page .world-recipe {
   flex-wrap: wrap;
   row-gap: 5px;
 }
-.world .world-page .world-confirm {
+.world .hub-page .world-confirm {
   max-height: 55dvh;
 }
-.world .world-page .world-confirm__price {
+.world .hub-page .world-confirm__price {
   line-height: 1.3;
 }
-.world .world-page .world-confirm p {
+.world .hub-page .world-confirm p {
   line-height: 1.35;
 }
 @media (--side) {
-  .world .world-page:is(.hub-market, :has(.world-confirm)) .settings__sheet {
+  .world .hub-page:is(.hub-market, :has(.world-confirm)) .settings__sheet {
     width: calc(100% - 184px - var(--edge));
     padding-inline: var(--space-5) var(--east);
   }
-  .world .world-page:is(.hub-market, :has(.world-confirm)) .hub-return {
+  .world .hub-page:is(.hub-market, :has(.world-confirm)) .hub-return {
     position: fixed;
     bottom: var(--south);
     left: var(--edge);
@@ -1428,34 +1247,34 @@
     background: var(--shade);
     grid-area: auto;
   }
-  .world .world-page:is(.hub-market, :has(.world-confirm)) .hub-safety :is(.hub-vital, .hub-alert) {
+  .world .hub-page:is(.hub-market, :has(.world-confirm)) .hub-safety :is(.hub-vital, .hub-alert) {
     right: auto;
     left: var(--edge);
     --coin: 52px;
     --read: 116px;
   }
   /* The way back lies in the lower corner, so the readout keeps to the upper one with a mouse too. */
-  .world .world-page:is(.hub-market, :has(.world-confirm)) .hub-safety .hub-vital {
+  .world .hub-page:is(.hub-market, :has(.world-confirm)) .hub-safety .hub-vital {
     top: var(--north);
     bottom: auto;
   }
-  .world .world-page:has(.world-confirm) {
+  .world .hub-page:has(.world-confirm) {
     justify-items: end;
   }
-  .world .world-page .world-confirm {
+  .world .hub-page .world-confirm {
     max-height: calc(100dvh - 185px);
     gap: var(--space-2);
   }
-  .world .world-page .world-confirm p {
+  .world .hub-page .world-confirm p {
     font-size: var(--type-2);
   }
-  .world .world-page .world-confirm .world-row {
+  .world .hub-page .world-confirm .world-row {
     column-gap: 18px;
   }
-  .world .world-page .world-confirm .button {
+  .world .hub-page .world-confirm .button {
     font-size: var(--type-4);
   }
-  .world .world-page .world-confirm .button--primary {
+  .world .hub-page .world-confirm .button--primary {
     padding-inline: var(--space-6);
   }
   .world .hub-market .settings__part {

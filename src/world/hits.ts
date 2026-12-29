@@ -22,7 +22,8 @@ export function actor(id: string, kind: Kind, pos: Point, hp: number): Pose {
   };
 }
 /** A blow of Song Kình still on its way. */
-type Palm = { at: number; family: Family; target: string; power: number; tier: number; reply: string; replyAt: number };
+/** `closes`: it is not the first blow of its rush. */
+type Palm = { at: number; closes: boolean; family: Family; target: string; power: number; tier: number; reply: string; replyAt: number };
 export const player = (id: string, h: Hero, pos: Point = origin) => {
   const stats = resolveHero(h);
   return {

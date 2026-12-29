@@ -1,5 +1,5 @@
 import type { Pose } from '../world/protocol';
-import type { Notice } from './WorldSheet';
+import type { Notice } from './hub/Frame';
 
 /** What was found, what is saved, what the party says, and what was refused. */
 export const LOOT = 0,

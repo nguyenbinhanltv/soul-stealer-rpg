@@ -85,7 +85,6 @@ try {
     };
     window.replay = mode => {
       view.settings = {...view.settings, allyFx:mode};
-      effect.setField(mode);
       effect.clear();
       const {x,z} = view.predicted, to = {x, z:z-2};
       effect.receive([
@@ -94,7 +93,7 @@ try {
         {type:'cast', x:x-3, z, remote:true, by:'seal', family:'slash', to},
         {type:'rush', x:x+1, z, remote:true, by:'fist', to},
         {type:'hit', x, z:z-2, amount:12},
-      ], {x,z});
+      ], {x,z}, mode);
     };
   });
   const fields = [];

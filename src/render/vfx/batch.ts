@@ -10,6 +10,7 @@ import {
   type ShaderMaterial,
 } from 'three';
 import { LAYER_REFLECT } from '../contracts';
+import { whose } from './pool';
 
 /** Attribute names and how many floats each takes per instance. */
 export type Layout = Readonly<Record<string, number>>;
@@ -21,6 +22,8 @@ export interface BatchOptions {
   material: ShaderMaterial;
   layout: Layout;
   capacity: number;
+  /** How many places at the end others leave to what is the player's own, a third if nothing is said. */
+  kept?: number;
   order: number;
   /** Also drawn in the pond. */
   reflect?: boolean;
@@ -79,10 +82,17 @@ class InstancedDraw {
 export class LiveBatch extends InstancedDraw {
   private readonly upload = { start: 0, count: 0 };
   private count = 0;
+  /** Up to here others may fill it. */
+  private readonly open: number;
+
+  constructor(scene: Scene, options: BatchOptions) {
+    super(scene, options);
+    this.open = options.capacity - (options.kept ?? Math.ceil(options.capacity / 3));
+  }
 
   /** Start of the next instance in `data`. Writes past the capacity fall outside the array and are dropped. */
   next(): number {
-    return this.count < this.capacity ? this.count++ * this.stride : this.data.length;
+    return this.count < (whose.own ? this.capacity : this.open) ? this.count++ * this.stride : this.data.length;
   }
 
   flush(): void {
@@ -100,7 +110,7 @@ export class LiveBatch extends InstancedDraw {
 
 /**
  * Written once per instance and animated by the shader from its birth time.
- * For particles by the hundred. New ones overwrite the oldest.
+ * For particles by the hundred. New ones overwrite the oldest, but nobody else's one that is his own.
  */
 export class RingBatch extends InstancedDraw {
   private readonly expiry: Float64Array | null;
@@ -110,14 +120,20 @@ export class RingBatch extends InstancedDraw {
   constructor(scene: Scene, options: BatchOptions) {
     super(scene, options);
     this.expiry = options.layout.aSlot ? new Float64Array(this.capacity) : null;
+    this.his = new Float64Array(this.capacity);
   }
   private head = 0;
   private fresh = 0;
   private lastDeath = -1;
+  /** When each of his own is over, and the time of the last picture. */
+  private readonly his: Float64Array;
+  private now = 0;
   /** Only this prefix can contain live particles before the ring wraps. */
   private written = 0;
 
   next(death: number): number {
+    if (!whose.own && this.his[this.head] > this.now) return this.data.length;
+    this.his[this.head] = whose.own ? death : 0;
     const at = this.head * this.stride;
     if (this.expiry) {
       this.expiry[this.head] = death;
@@ -137,6 +153,7 @@ export class RingBatch extends InstancedDraw {
   }
 
   flush(now: number): void {
+    this.now = now;
     const deaths = this.expiry;
     if (deaths) {
       if (now >= this.lastDeath || !this.written) {

@@ -2,11 +2,13 @@ import { Color, Vector3 } from 'three';
 import { expect, it } from 'vitest';
 import { Spar } from '../../server/world/spar';
 import { cueFor } from '../../src/audio/cues';
+import { SOUNDS } from '../../src/audio/sounds';
 import { worldCue } from '../../src/audio/worldCues';
 import { ISSEN, MYRIAD, PLAYER, SLASH, WHEEL } from '../../src/game/config';
 import type { GameEvent } from '../../src/game/types';
 import { SWINGS } from '../../src/render/vfx/swings';
 import { WorldFists } from '../../src/render/worldFists';
+import type { WorldKit } from '../../src/render/worldKit';
 import { WorldSeals } from '../../src/render/worldSeals';
 import { callings, type Calling } from '../../src/world/callings';
 import { combos, frameData, moveOf, notice, second, warning, type Cut, type Live, type Move } from '../../src/world/moves';
@@ -122,8 +124,44 @@ it('shows every blow for 40 ticks or more in a match, and nothing that does no h
   expect(warning(frameData.fist.ward_out)).toBe(40);
 });
 
-it('knows which planned moves have no sound at all yet', () => {
-  expect(planned.filter(({ move }) => !move.marks.sound).map((x) => x.name)).toEqual(['fist ward', 'fist ward_out', 'fist chain']);
+it('has a sound for every planned move', () => {
+  expect(planned.filter(({ move }) => !move.marks.sound).map((x) => x.name)).toEqual([]);
+});
+
+it('hears both blows of a rush, and a fist where his own hands land', () => {
+  const blow: Effect = { type: 'palm', x: 0, z: 0, by: 'fist' },
+    [, first, second] = frameData.fist.rush.marks.sound;
+  expect([worldCue(blow).sound, worldCue({ ...blow, chained: true }).sound]).toEqual([first.name, second.name]);
+  // Two of the same kind, or two that close together, would be one: that is how the second was lost.
+  expect(first.name).not.toBe(second.name);
+  for (const { name } of [first, second]) expect(SOUNDS[name].rest).toBeLessThan((second.at - first.at) / HZ);
+  const hit: Effect = { type: 'hit', x: 0, z: 0, amount: 3 };
+  expect(callings.map((c) => worldCue(hit, false, c).sound)).toEqual(['cut', 'fist', 'cut']);
+  expect([worldCue({ ...hit, hurt: true }, false, 'fist').sound, worldCue({ ...hit, remote: true }, false, 'fist').sound]).toEqual(['hurt', 'cut']);
+  // In a match a hit belongs to the one who takes it, so it says itself what struck him: nobody's fists cut there.
+  for (const calling of callings)
+    for (const press of [key.slash, key.cast]) {
+      const r = new Spar('m', [calling, 'seal'].map((c, i) => ({ id: 'ab'[i], name: '', blade: 'slash', calling: c as Calling, auto: false, session: true })), 0);
+      while (r.z.t < r.begins) r.step();
+      const [p, foe] = ['a', 'b'].map((id) => r.z.people.get(id)!),
+        hits = (who: typeof p) => r.z.effectsFor(who).filter((e) => e.type === 'hit').map((e) => worldCue(e, false, who.calling).sound);
+      Object.assign(foe, offset(p, p.face, 2.2));
+      for (let i = 0; i < 90 && foe.hp === foe.max; i++) {
+        r.z.events.length = 0;
+        for (const x of [p, foe]) Object.assign(x, { input: { ...neutral(), keys: x === p && !i ? press : 0 }, lastInput: r.z.t });
+        r.step();
+      }
+      expect([hits(p), hits(foe)], calling).toEqual([[calling === 'fist' ? 'fist' : 'cut'], ['hurt']]);
+    }
+  // And the region says which one it is.
+  const { p, z, mobs, tick } = field(fighter('fist'), ['brute', 0, 2]),
+    said: (boolean | undefined)[] = [];
+  Object.assign(mobs[0], { hp: 9999, max: 9999 });
+  for (let i = 0; i < frameData.fist.rush.total; i++) {
+    tick(i ? 0 : key.cast);
+    said.push(...z.events.splice(0).filter((e) => e.type === 'palm').map((e) => e.chained));
+  }
+  expect([said, p.palms]).toEqual([[undefined, true], []]);
 });
 
 it('never hands out a move that is only planned', () => {
@@ -227,8 +265,8 @@ function drawn(calling: 'fist' | 'seal', draws: Draws[]) {
       return thing();
     },
   };
-  const pools = [{ add: thing }, lights, { burst: () => sparks.push(at) }, { add: thing }, { flash: 1 }];
-  const hands = new { fist: WorldFists, seal: WorldSeals }[calling](...(pools as unknown as ConstructorParameters<typeof WorldFists>));
+  const kit = { arcs: { add: thing }, lights, sparks: { burst: () => sparks.push(at) }, marks: { add: thing }, dangers: { add: thing } };
+  const hands = new { fist: WorldFists, seal: WorldSeals }[calling](kit as unknown as WorldKit, { flash: 1 });
   for (const [frame, on, e] of draws) {
     at = frame;
     const event: Effect = { type: 'swing', x: 0, z: 0, to: pt(0, 3), family: 'crush', ...e };

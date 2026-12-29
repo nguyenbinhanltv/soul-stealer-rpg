@@ -6,7 +6,7 @@ import type { GateInfo } from '../world/protocol';
 import { WorldLink } from '../net/world';
 import { WorldView } from '../render/worldView';
 import type { LoadedAssets } from '../render/assets';
-import { key, neutral, type Effect, type Reply } from '../world/protocol';
+import { key, neutral, type Effect, type Pose, type Reply } from '../world/protocol';
 import { underWater } from '../world/relics';
 import { distance, pt, type Point } from '../world/shore';
 import { Soundscape } from '../audio/Soundscape';
@@ -19,8 +19,9 @@ import type { Rehearsal } from '../world/rehearsal';
 
 import { speak } from '../i18n';
 import { InputController } from './input';
+import { defaultQuality } from '../render/quality';
 import { hud } from '../ui/store';
-import { readChosen, writeChosen, type Chosen, type Settings } from './settings';
+import { readChosen, settingsOf, writeChosen, type Chosen, type Settings } from './settings';
 
 export class WorldApp {
   private stop = new AbortController();
@@ -80,15 +81,27 @@ export class WorldApp {
   /** Keeps what the player has changed, for the lake game too, and lets it take hold at once. */
   set(change: Chosen) {
     writeChosen({ ...readChosen(), ...change });
-    const settings: Settings = { ...hud.get().settings, ...change };
+    this.apply({ ...hud.get().settings, ...change }, change.sound);
+  }
+  /** Takes back all that was ever set, in the tower too. */
+  resetSettings() {
+    writeChosen({});
+    const settings = settingsOf({}, { quality: defaultQuality(), calm: matchMedia('(prefers-reduced-motion: reduce)').matches });
+    this.apply(settings, settings.sound);
+  }
+  /** `sound` only if he has set it: the speaker button may have silenced it meanwhile. */
+  private apply(settings: Settings, sound?: Settings['sound']) {
+    const before = hud.get().settings;
     hud.set({ settings });
-    if (change.language) speak(change.language).catch(() => undefined);
-    if (change.sound) {
-      if (change.sound !== 'off') this.audible = change.sound;
-      this.sound.setLevel(change.sound);
+    if (settings.language !== before.language) speak(settings.language).catch(() => undefined);
+    if (sound) {
+      if (sound !== 'off') this.audible = sound;
+      this.sound.setLevel(sound);
     }
     this.sound.setOutput(settings.output);
     this.sound.setVolumes(this.link.frame?.areaPreview ? settings.fieldMusic / 100 : 0, settings.effects / 100);
+    if (settings.keys !== before.keys) this.input.bind(settings.keys);
+    this.input.precise = settings.precise;
     this.view?.set(settings);
   }
   incoming(p: Point) {
@@ -126,7 +139,8 @@ export class WorldApp {
       onDebug: () => {},
       // No picture is taken here, and nobody can give this key to anything else.
       onPicture: () => shortcut('second'),
-      onSecond: () => shortcut('second'),
+      onSelect: () => shortcut('select'),
+      onGroup: (step) => shortcut(step > 0 ? 'next' : 'previous'),
       onLook: () => {},
       onBiome: () => {},
     });
@@ -242,7 +256,7 @@ export class WorldApp {
     }
     this.link.connect(take);
   }
-  private feedback(self: Point, events: Effect[], winter: boolean) {
+  private feedback(self: Point & Partial<Pick<Pose, 'calling'>>, events: Effect[], winter: boolean) {
     if (this.hidden || !events.length) return;
     const preview = this.link.frame?.areaPreview;
     const others = preview ? hud.get().settings.others / 100 : 1;
@@ -262,7 +276,7 @@ export class WorldApp {
       if (d > 12 || (e.remote && e.type === 'soul')) continue;
       // A circle is heard when it goes off. What it goes on burning is only seen.
       if (e.type === 'pulse' && !e.chained) continue;
-      const { sound, rate } = worldCue(e, preview);
+      const { sound, rate } = worldCue(e, preview, self.calling);
       if (seen.has(sound)) continue;
       seen.add(sound);
       this.sound.effect(
@@ -288,8 +302,8 @@ export class WorldApp {
     const seq = this.link.input(data);
     const self = this.link.actors.get(this.link.me);
     if (seq) this.moving = !!(x || z);
-    if (self && this.link.frame && (keys || (onFoot(this.link.frame) && !this.rehearsal)))
-      this.view?.motion.press(seq, data, performance.now(), this.link.frame, self, this.link.actors.values());
+    // Also those that press no key: the last of them says which way he faces.
+    if (self && this.link.frame) this.view?.motion.press(seq, data, performance.now(), this.link.frame, self, this.link.actors.values());
     this.since = now;
     return seq;
   }

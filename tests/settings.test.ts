@@ -4,7 +4,9 @@ import { Color } from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ALLOWED, type Field, readChosen, settingsOf, writeChosen } from '../src/engine/settings';
 import { BIOME_ORDER } from '../src/game/config';
+import { MODES } from '../src/modes';
 import { HOSTILE_COLOR, PALETTES, setWarning, SOUL_COLOR } from '../src/render/palette';
+import { PARTS, SETTINGS, settingsIn, wordsOf } from '../src/ui/hub/settings';
 
 const KEY = 'hon-kiem.settings';
 const DEVICE = { quality: 'medium', calm: false } as const;
@@ -81,6 +83,22 @@ describe('what is kept', () => {
   });
 });
 
+describe('a save from before there was one page for all modes', () => {
+  const chosen = { quality: 'low', autoSlash: false, fieldMusic: 25, allyFx: 'soft', largeText: true, shake: 'off', keys: { dash: 'KeyZ' } };
+
+  it('is read as it stands, whichever mode wrote it', () => {
+    drawer.set(KEY, JSON.stringify({ version: 1, chosen }));
+    expect(readChosen()).toEqual(chosen);
+    expect(settingsOf(readChosen(), DEVICE)).toMatchObject(chosen);
+  });
+
+  it('keeps what a mode does not show when that mode writes', () => {
+    drawer.set(KEY, JSON.stringify({ version: 1, chosen }));
+    writeChosen({ ...readChosen(), quality: 'high', keys: { dash: 'KeyZ', volley: 'KeyG' } });
+    expect(JSON.parse(drawer.get(KEY)!)).toEqual({ version: 1, chosen: { ...chosen, quality: 'high', keys: { dash: 'KeyZ', volley: 'KeyG' } } });
+  });
+});
+
 describe('less motion', () => {
   it('sets the defaults, and he has the last word', () => {
     const calm = { quality: 'high', calm: true } as const;
@@ -91,6 +109,47 @@ describe('less motion', () => {
 
   it('offers every default among the choices', () => {
     for (const calm of [true, false]) for (const [field, value] of Object.entries(settingsOf({}, { quality: 'high', calm }))) expect(field === 'keys' ? [value] : ALLOWED[field as Field], field).toContain(value);
+  });
+});
+
+describe('the page', () => {
+  const every = Object.keys(settingsOf({}, DEVICE)).sort();
+
+  it('has one entry for each setting: nothing is missing, and nothing is there twice', () => {
+    expect(Object.keys(SETTINGS).sort()).toEqual(every);
+    expect(Object.keys(ALLOWED).concat('keys').sort()).toEqual(every);
+    for (const mode of MODES) {
+      const fields = settingsIn(mode, true);
+      expect(new Set(fields).size, mode).toBe(fields.length);
+    }
+    expect([...new Set(MODES.flatMap((mode) => settingsIn(mode, true)))].sort()).toEqual(every);
+  });
+
+  it('puts every one under a heading, but for the language above them and the keys below', () => {
+    const loose = settingsIn('tower').filter((field) => !SETTINGS[field].part);
+    expect(loose).toEqual(['language', 'keys']);
+    for (const { part } of Object.values(SETTINGS)) if (part) expect(PARTS).toContain(part);
+  });
+
+  it('is in the tower what it has always been, in the same order', () => {
+    const under = (part: string) => settingsIn('tower').filter((field) => SETTINGS[field].part === part);
+    expect(under('fight')).toEqual(['autoSlash', 'stops', 'impact', 'slowdown', 'radar', 'precise', 'focusTarget', 'patterns', 'rumble', 'warning']);
+    expect(under('picture')).toEqual(['quality', 'temporal', 'distantLod', 'inkFlow', 'weather', 'iceLut', 'staticShadows', 'targetFps', 'adaptive', 'masterySilks', 'finisher', 'accents', 'shake', 'looks', 'flashes']);
+    expect(under('audio')).toEqual(['sound', 'output', 'music', 'effects']);
+  });
+
+  it('offers the open world what it goes by, and the arena the same', () => {
+    const always = ['language', 'precise', 'patterns', 'rumble', 'warning', 'quality', 'temporal', 'targetFps', 'adaptive', 'looks', 'flashes', 'sound', 'output', 'effects', 'keys'];
+    expect(settingsIn('world')).toEqual(always);
+    expect(settingsIn('world', true).filter((field) => !always.includes(field))).toEqual(['shake', 'allyFx', 'largeText', 'fieldMusic', 'others']);
+    for (const preview of [false, true]) expect(settingsIn('arena', preview)).toEqual(settingsIn('world', preview));
+  });
+
+  it('calls a setting by another name where it does something else', () => {
+    expect(wordsOf('effects', 'tower')).toEqual({ label: 'settings.effects' });
+    expect(wordsOf('effects', 'world')).toEqual({ label: 'worldSettings.effects' });
+    expect(wordsOf('looks', 'arena').hint).toBeUndefined();
+    expect(wordsOf('quality', 'world')).toEqual(wordsOf('quality', 'tower'));
   });
 });
 
