@@ -55,7 +55,7 @@ export interface InputHandlers {
   /** Whether two things are offered at once. On a gamepad the second is then taken by holding the button for the first. */
   offersTwo?(): boolean;
   onSecond?(): void;
-  /** Whether something is offered in a fight that a gamepad walks along with its cross or its stick, as if on a page. */
+  /** Whether something is offered in a fight that the cross of a gamepad goes through. The stick is left to walk. */
   choosing?(): boolean;
   /** On a page: the group of pages to the left or to the right. Or the next of what is offered in the fight. */
   onGroup?(step: -1 | 1): void;
@@ -276,8 +276,9 @@ export class InputController {
         else this.press(edge);
       }
       this.answer(dt);
-      const way = handlers.choosing?.() && pad.walk(dt);
-      if (way === 'ArrowLeft' || way === 'ArrowRight') handlers.onGroup?.(way === 'ArrowLeft' ? -1 : 1);
+      // Only what goes down now: whoever holds it, or runs at somebody with the stick, does not mean this.
+      const aside = handlers.choosing?.() ? Number(pad.pressed('right')) - Number(pad.pressed('left')) : 0;
+      if (aside) handlers.onGroup?.(aside < 0 ? -1 : 1);
       return;
     }
     this.asked = null;

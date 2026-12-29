@@ -10,7 +10,8 @@ type Seat = { who: Corner; name: string; pose?: Pose; won: number; even?: boolea
 function Half({ who, name, pose, won, even, foe }: Seat & { foe?: boolean }) {
   const t = useT('world'),
     hp = pose ? pose.hp / pose.max : 0,
-    share = count(Math.ceil(100 * hp)) + '%';
+    // Multiplied first: the other way round 110 of 200 come to a little more than 55, and are rounded up.
+    share = count(pose ? Math.ceil((100 * pose.hp) / pose.max) : 0) + '%';
   return (
     <div className="bout__side" data-foe={foe}>
       <p className="bout__name">

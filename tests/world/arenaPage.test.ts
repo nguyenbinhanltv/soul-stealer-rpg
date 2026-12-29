@@ -1,7 +1,8 @@
 import { createElement as h } from 'react';
 import { renderToStaticMarkup as html } from 'react-dom/server';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { Found } from '../../src/ui/arena/Pause';
+import { Found, Pause } from '../../src/ui/arena/Pause';
+import { useRematch } from '../../src/ui/arena/rematch';
 import { Result } from '../../src/ui/arena/Result';
 import { WorldArena } from '../../src/ui/WorldArena';
 import { Sets, setsOf } from '../../src/ui/WorldBout';
@@ -113,7 +114,7 @@ it('says that sets are alike instead of naming the same gear again and again', (
 });
 it('says that somebody has left, whether he wanted to or lost the connection', () => {
   const sides = [corner('a', hero(), 'slash', false), corner('b', hero('Liên', 'seal'), 'slash', false)] as [Corner, Corner];
-  const last = (forfeited: string) => result({ id: 'm', sides, score: [0, 0], winner: forfeited === 'a' ? 1 : 0, forfeited, rounds: [] });
+  const last = (forfeited: string) => result({ id: 'm', sides, score: [0, 0], winner: forfeited === 'a' ? 1 : 0, forfeited, rounds: [], blades: ['slash', 'slash'] });
   expect(last('b')).toContain('Thắng Liên đã rời trận.');
   expect(last('a')).toContain('Thua Bạn đã rời trận.');
 });
@@ -121,20 +122,22 @@ it('tells what decided a match, how its rounds went and who was stronger, and of
   const sides = [corner('a', hero('An', 'sword'), 'slash', false), corner('b', hero('Liên', 'seal'), 'slash', false)] as [Corner, Corner];
   sides[1].might = 1100;
   const view: ArenaView = { peers: [lien], rooms: { on: 0, limit: 2 } };
-  expect(result({ ...{ id: 'm', sides, score: [0, 0], winner: 0, forfeited: 'b', rounds: [] } }, { view: { ...view, from: lien } })).toMatch(/\[Nhận lời\].*Liên muốn đấu lại/);
-  const round = (score: [number, number], winner: 0 | 1, duration: number) => ({ ...{ score, winner, duration }, blades: ['slash', 'slash'] }) as unknown as Outcome['rounds'][number];
-  const last: Outcome = { id: 'm', sides, score: [2, 1], winner: 0, rounds: [round([100, 40], 0, 62), round([20, 35], 1, 90), round([100, 90], 0, 45)] };
+  expect(result({ ...{ id: 'm', sides, score: [0, 0], winner: 0, forfeited: 'b', rounds: [], blades: ['slash', 'slash'] } }, { view: { ...view, from: lien } })).toMatch(/\[Nhận lời\].*Liên muốn đấu lại/);
+  const round = (score: [number, number], winner: 0 | 1, duration: number) => ({ ...{ score, winner, duration }, sets: [0, 0], blades: ['slash', 'slash'], might: [1000, 1100] }) satisfies Outcome['rounds'][number];
+  const last: Outcome = { id: 'm', sides, score: [2, 1], winner: 0, blades: ['slash', 'slash'], rounds: [round([100, 40], 0, 62), round([20, 35], 1, 90), round([100, 90], 0, 45)] };
   const uncounted = result(last, { view });
   expect(uncounted).toContain('Thắng 2–1 Bạn hạ Liên ở hiệp 3 sau 0:45, còn 10% HP.');
   expect(uncounted).toMatch(/Hiệp 1 Thắng 1:02, bạn còn 60% .*Hiệp 2 Thua Hết giờ, kém 15% .*Hiệp 3 Thắng 0:45, bạn còn 10%/);
   expect(uncounted).toMatch(/Lực chiến của bạn 1\.000 .*Liên mạnh hơn 10% Trang này/);
-  expect(uncounted).toContain('không đếm được số đòn.');
+  // All it knows is that it has not seen everything: the connection may have held all the time.
+  expect(uncounted).toContain('Trang này không theo dõi trọn trận nên không có số đòn.');
   expect(uncounted).toMatch(/\[Đấu lại\] \[Tìm trận khác\] \[Võ Đài\] \[Về sảnh\]/);
   const none = { hit: 0, parried: 0, dodged: 0, damage: 0 };
   const counted = { id: 'm', mine: { plain: { hit: 9, parried: 3, dodged: 2, damage: 200 }, second: none }, theirs: { plain: none, second: { hit: 2, parried: 1, dodged: 5, damage: 80 } } };
   const all = result(last, { counted });
-  // Nobody asks somebody who is no longer there.
-  expect(all).toContain('Liên đã rời');
+  // Nobody asks somebody who cannot be asked, and nothing is made up about the reason.
+  expect(all).toContain('Hiện không mời được Liên');
+  expect(all).not.toContain('đã rời');
   expect(all).not.toContain('[Đấu lại]');
   expect(all).toContain('Bạn tránh được 6 trên 8 cú Bày Trận, đòn nặng nhất của Liên.');
   expect(all).toMatch(/Đòn của bạn 200 sát thương .*9 \/ 14 .*Liên đỡ 3, né 2 Đòn của Liên 80 sát thương .*2 \/ 8 Bạn đỡ 1, né 5/);
@@ -142,6 +145,59 @@ it('tells what decided a match, how its rounds went and who was stronger, and of
   const home = result({ ...last, even: true, home: true });
   expect(home).not.toContain('mạnh hơn');
   expect(home).toMatch(/\[Đóng\] $/);
+});
+const fallen = { winner: null, score: [100, 100], duration: 31, sets: [0, 0], blades: ['slash', 'slash'], might: [1000, 1000] } satisfies Outcome['rounds'][number];
+const pair = (): [Corner, Corner] => [corner('a', hero('An', 'sword'), 'slash', false), corner('b', hero('Liên', 'seal'), 'slash', false)];
+it('says that both fell instead of blaming the time', () => {
+  const late = { ...fallen, score: [40, 40] as [number, number], duration: 90 },
+    match = { id: 'm', sides: pair(), score: [0, 0] as [number, number] };
+  const after = result({ ...match, winner: null, blades: ['slash', 'slash'], rounds: [fallen, late] });
+  expect(after).toMatch(/Hiệp 1 Hòa Cả hai cùng ngã .*Hiệp 2 Hòa Hết giờ/);
+  const pause = (rounds: Outcome['rounds']) =>
+    text(html(h(Pause, { ...{ me: 'a', hero: hero('An', 'sword'), send: nothing, duel: { count: 5, round: 2 } as DuelView }, match: { ...match, set: 0, rounds } })));
+  expect(pause([fallen])).toContain('Cả hai cùng ngã');
+  expect(pause([fallen])).not.toContain('Hết giờ');
+  expect(pause([late])).toContain('Hết giờ');
+});
+it('compares both for each round once somebody has put on another set', () => {
+  const sides = pair();
+  sides[0].might = 1200;
+  sides[0].numbers.health += 20;
+  const rounds = [{ ...fallen }, { ...fallen, sets: [1, 0] as [number, number], might: [1200, 1000] as [number, number] }];
+  const page = result({ id: 'm', sides, score: [0, 0], winner: null, blades: ['slash', 'slash'], rounds });
+  expect(page).toMatch(/Lực chiến Bạn Liên Hiệp 1 1\.000 1\.000 .*Hiệp 2 1\.200 1\.000 yếu hơn bạn 20%/);
+  // What was true of the last round only is not said of every one of them.
+  expect(page).not.toContain('mỗi hiệp');
+  expect(result({ id: 'm', sides, score: [0, 0], winner: null, blades: ['slash', 'slash'], rounds: [rounds[1]] })).toMatch(/Bạn mạnh hơn 20% .*mỗi hiệp/);
+});
+it('asks for another match with the blade of the last one, also if no round of it was fought to its end', () => {
+  const orders: string[] = [];
+  const press = (view?: Partial<ArenaView>, change: Partial<Outcome> = {}) => {
+    const last: Outcome = { id: 'm', sides: pair(), score: [0, 0], winner: 0, forfeited: 'b', rounds: [], blades: ['pierce', 'crush'], ...change };
+    let go = nothing;
+    const Page = () => {
+      [, , go] = useRematch({
+        ...{ last, me: 'a', hero: hero('An', 'sword'), device: ':desk', level: 'used', send: (order) => orders.push(order) },
+        view: view && { peers: [lien], rooms: { on: 0, limit: 2 }, ...view },
+      });
+      return null;
+    };
+    html(h(Page));
+    go();
+    return orders.pop();
+  };
+  expect(press({})).toBe('vs:invite:pierce:b:desk');
+  expect(press({ from: lien })).toBe('vs:accept:pierce:b:desk');
+  expect(press({}, { shade: true })).toBe('vs:shade:pierce:used:desk');
+});
+it('keeps health and danger on the result of whoever is out in the open world again', () => {
+  const last: Outcome = { id: 'm', sides: pair(), score: [0, 0], winner: null, rounds: [fallen], blades: ['slash', 'slash'], home: true };
+  const page = (change: object) => html(h(Result, {
+    ...{ last, me: 'a', hero: hero('An', 'sword'), touch: true, open: true, busy: false, level: 'used', called: false },
+    ...{ send: nothing, close: nothing, exit: nothing, shift: nothing, ...change },
+  } as Parameters<typeof Result>[0]));
+  expect(page({ safety: '40 / 100' })).toMatch(/<aside[^>]* aria-label="[^"]+">40 \/ 100<\/aside>/);
+  expect(page({ safety: false })).not.toContain('<aside');
 });
 it('shows whose shadow others meet, and that it has no name unless he lends his', () => {
   const page = (o = hero('An', 'sword')) => shown({}, { hero: o, tab: 'shades' });

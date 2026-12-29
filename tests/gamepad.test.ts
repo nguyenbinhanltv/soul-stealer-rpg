@@ -209,7 +209,7 @@ describe('the shoulder buttons', () => {
     expect(input.sample()).toMatchObject({ volley: false, volleyHeld: false });
     input.dispose();
   });
-  it('leave the walk through what is offered in a fight to the cross and the stick, and only while it is', () => {
+  it('go through what is offered in a fight with the cross, once for each press and only while it is', () => {
     const pad = new FakePad();
     vi.stubGlobal('window', new EventTarget());
     vi.stubGlobal('navigator', { getGamepads: () => [pad] });
@@ -230,6 +230,39 @@ describe('the shoulder buttons', () => {
     offered = true;
     for (const button of ['right', 'left', 'up'] as const) tap(button);
     expect(onGroup.mock.calls).toEqual([[1], [-1]]);
+    // Whoever keeps it down has still chosen once.
+    pad.down.add('right');
+    for (let i = 0; i < 120; i++) input.poll(1 / 60);
+    expect(onGroup).toHaveBeenCalledTimes(3);
+    input.dispose();
+  });
+  it('choose nothing with the stick, whoever runs at the other one before, during and after the pause', () => {
+    const pad = new FakePad();
+    vi.stubGlobal('window', new EventTarget());
+    vi.stubGlobal('navigator', { getGamepads: () => [pad] });
+    const nothing = () => {},
+      onGroup = vi.fn();
+    let offered = false;
+    const handlers = { onPadPress: nothing, onDevice: nothing, onLook: nothing, onGroup, choosing: () => offered } as unknown as InputHandlers;
+    const input = new InputController(new EventTarget() as HTMLElement, handlers);
+    input.enabled = true;
+    const run = (seconds: number) => {
+      for (let i = 0; i < seconds * 60; i++) input.poll(1 / 60);
+    };
+    pad.axes[0] = 1;
+    run(1);
+    offered = true;
+    run(5);
+    // Let go in the middle of it, and pushed the other way at its very end.
+    pad.axes[0] = 0;
+    run(1);
+    pad.axes[0] = -1;
+    run(0.8);
+    offered = false;
+    run(1);
+    expect(onGroup).not.toHaveBeenCalled();
+    // He runs all the same.
+    expect(input.sample().moveX).toBe(-1);
     input.dispose();
   });
 });

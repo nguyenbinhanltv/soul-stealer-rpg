@@ -80,7 +80,7 @@ export function Pause({ match, duel, hero, me, send }: Props & { hero: Hero; sen
   const how = (r: Round, own: Side) => {
     const [mine, theirs] = leftIn(r, own),
       by = share(Math.abs(mine - theirs));
-    if (r.winner === null) return t('arena.timeEven');
+    if (r.winner === null) return t(timedOut(r) ? 'arena.timeEven' : 'arena.bothFell');
     if (r.winner === own) return timedOut(r) ? t('arena.timeYours', { n: by }) : t('arena.remained', { n: share(mine) });
     return timedOut(r) ? t('arena.timeTheirs', { n: by, name }) : t('arena.remains', { n: share(theirs), name });
   };

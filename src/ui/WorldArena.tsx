@@ -19,7 +19,7 @@ import type { AdventureProps } from './WorldAdventure';
 import { count, facing, Figures, nameIn, Rounds, Sets, sideOf, standing, tally } from './WorldBout';
 import { useHall } from './WorldCommunity';
 import { ArmsChoice, Blade, Counts, OwnShade, Rivals, Searching, Shade, useDevice, type Arms } from './WorldRivals';
-import { Results } from './WorldVersus';
+import { Matches } from './arena/Matches';
 
 const sources = ['realm', 'weapon', 'charm', 'forge', 'skills', 'line', 'soul'] as const satisfies readonly Source[];
 const named = {
@@ -149,7 +149,7 @@ export function WorldArena(props: Props) {
         onChange={turn}
       />
       {calls}
-      {tab === 'record' ? <Results {...{ hero, frame, chat, busy }} /> : barred || inside[tab]}
+      {tab === 'record' ? <Matches {...{ hero, frame, chat, busy }} /> : barred || inside[tab]}
       <Button onClick={() => send('arena:leave')}>{t('arena.leave')}</Button>
     </>
   );

@@ -139,6 +139,8 @@ export default area({
   timeYours: 'Time up, you were {n}% ahead',
   timeTheirs: 'Time up, {name} was {n}% ahead',
   timeEven: 'Time up with both on the same share of health',
+  // A round without a winner before the time was up.
+  bothFell: 'Both fell at once',
   setFor: 'Change your set for round {n}',
   set: 'Set {n}',
   setLike: 'Like set {n}',
@@ -186,11 +188,12 @@ export default area({
   heavier: 'basic strikes {n}% heavier',
   lighter: 'basic strikes {n}% lighter',
   // Each class strikes with a weight of its own, so two of them are measured by their own class.
-  heavierFor: '{n}% more power for the class',
-  lighterFor: '{n}% less power for the class',
+  heavierFor: 'power {n}% further above the base of the class',
+  lighterFor: 'power {n}% closer to the base of the class',
   gapAnd: '{a}, {b}.',
   gapBut: '{a}, but {b}.',
   gapOnly: '{a}.',
+  blows: 'Blows of the match',
   yourHits: 'Your blows',
   theirHits: "{name}'s blows",
   damage: '{n} damage',
@@ -198,14 +201,15 @@ export default area({
   hits: '{n} of {of} hit',
   theyStopped: '{name} parried {a}, dodged {b}',
   youStopped: 'You parried {a}, dodged {b}',
-  uncounted: 'This page was not connected for all of the match, so it could not count the blows.',
+  uncounted: 'This page did not follow all of the match, so there is no count of the blows.',
 
   // What comes next
   again: 'Rematch',
   againIn: 'Rematch in {seconds}',
   asked: 'Waiting for {name}, {seconds}',
   wants: '{name} wants a rematch',
-  gone: '{name} has left',
+  // They have left, are in another match or take no invitations. The page is not told which.
+  notNow: '{name} cannot be asked right now',
   another: 'Find another match',
   lobby: 'Back to the lobby',
 

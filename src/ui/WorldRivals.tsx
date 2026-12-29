@@ -102,7 +102,7 @@ function Wide({ search, wide, tick, send }: { search: Search; wide: NonNullable<
     </div>
   );
 }
-const beside = (t: Say, mine: number, theirs: number) =>
+export const beside = (t: Say, mine: number, theirs: number) =>
   mine === theirs ? t('arena.alike') : t(theirs > mine ? 'arena.stronger' : 'arena.weaker', { n: apart(mine, theirs) });
 
 type Bringing = { hero: Hero; arms: Arms; bring: (arms: Arms) => void };
@@ -114,10 +114,11 @@ const Asked = ({ about, children }: { about: string; children: ReactNode }) => (
   </div>
 );
 export function Blade({ hero, arms, bring }: Bringing) {
-  const t = useT('world');
+  const t = useT('world'),
+    label = t(`arena.${callingOf(hero)}Family`);
   return (
-    <Asked about={t(`arena.${callingOf(hero)}Family`)}>
-      <BladeChoice hero={hero} value={arms.blade} onChange={(blade) => bring({ ...arms, blade })} />
+    <Asked about={label}>
+      <BladeChoice hero={hero} label={label} value={arms.blade} onChange={(blade) => bring({ ...arms, blade })} />
     </Asked>
   );
 }

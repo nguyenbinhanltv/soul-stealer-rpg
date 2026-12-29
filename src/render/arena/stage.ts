@@ -22,9 +22,10 @@ export type Place = Pick<
   | 'arrange' | 'reflect' | 'onContextRestored' | 'dispose'
 >;
 
-/** How far the paved round of the Tower reaches as it was made. A broken ring of lower stones lies around it. */
-const PAVED = 5.8;
-const SIZE = (ringRadius + 0.35) / PAVED;
+/** How far the paved round of the Tower can be seen as it was made. The stones around it lie lower and go under the ice. */
+const PAVED = 5.18;
+/** Whoever is held at the border still has stone under both feet. */
+const SIZE = (ringRadius + 0.3) / PAVED;
 /** Metres from the middle. All of it is beyond the border, and what is tall stands behind the fight as the camera sees it. */
 const FAR = { lamps: 14.7, poles: 17, gate: 20, bell: 19.4 };
 /** Wet stone at night, darker than whatever is fought with on it. */

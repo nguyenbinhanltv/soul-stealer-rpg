@@ -46,6 +46,7 @@ import { attacks } from '../world/warden';
 import { gateContribution } from '../world/gate';
 import { Found, Pause } from './arena/Pause';
 import { Plate } from './arena/Plate';
+import { useRead } from './arena/read';
 import { Result } from './arena/Result';
 import { WorldArena } from './WorldArena';
 import { clock, nameIn, whole } from './WorldBout';
@@ -188,9 +189,9 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
   const [fights, setFights] = useState<import('../world/versus').ArenaView>(),
     [friends, setFriends] = useState<import('../world/versus').FriendsView>(),
     [ended, setEnded] = useState<import('../world/versus').Outcome>();
-  /** With what he goes into the next match, and the blows of the last one. `read` is the match whose result he has closed. */
+  /** With what he goes into the next match, and the blows of the last one. */
   const [arms, bring] = useArms(),
-    [read, finish] = useState('');
+    [read, finish] = useRead();
   const blows = useRef<Tally>(undefined);
   blows.current ??= new Tally();
   /** The arena looked for an opponent when it was heard of last, and what it had found. `cut`: the connection was lost since. */
@@ -579,6 +580,17 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
           : loss
             ? 'Trúng đòn'
             : '';
+  const alarm = alert && (
+    <div className="hub-alert" role="status">
+      <Mark of="full" />
+      {alert}
+    </div>
+  );
+  /** Health and where the danger is, for whoever reads something while the fight goes on. */
+  const watching = () =>
+    !!game && !!self && !!frame && !status && !stale && !frame.dead && (
+      <Watch self={self} threat={game.incoming(self)} combat={frame.combat} />
+    );
   const warned =
     !stale &&
     !!hero?.journey?.active &&
@@ -1172,12 +1184,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
               )}
               {fights?.match && duel && duel.count > 0 && !pausing && <Found match={fights.match} duel={duel} me={self.id} />}
               {fights?.match && duel && pausing && <Pause {...{ hero, duel, send }} match={fights.match} me={self.id} />}
-              {alert && !modal && (
-                <div className="hub-alert" role="status">
-                  <Mark of="full" />
-                  {alert}
-                </div>
-              )}
+              {!modal && alarm}
               {!byWarden && announcement}
               {trying && (
                 <div className="world-actions">
@@ -1212,6 +1219,14 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
                 level={arms.level}
                 notice={notice}
                 called={!!asked}
+                safety={
+                  !apart && (
+                    <>
+                      {watching()}
+                      {alarm}
+                    </>
+                  )
+                }
                 close={closeResult}
                 shift={game.shiftForSheet}
               />
@@ -1267,9 +1282,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
                 <Sheet
                   touch={touch}
                   open={!leaving}
-                  watch={frame.areaPreview && !status && !stale && !frame.dead && (
-                    <Watch self={self} threat={game.incoming(self)} combat={frame.combat} />
-                  )}
+                  watch={frame.areaPreview && watching()}
                   waiting={!!status || stale}
                   busy={busy}
                   notice={
@@ -1290,12 +1303,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
                   safety={
                     <>
                       <Readout {...fields} offline={offline} loss={loss} sheet />
-                      {alert && (
-                        <div className="hub-alert" role="status">
-                          <Mark of="full" />
-                          {alert}
-                        </div>
-                      )}
+                      {alarm}
                     </>
                   }
                   resume={leave}

@@ -10,6 +10,10 @@ export const timedOut = ({ score }: Pick<Round, 'score'>) => score.every((taken)
 /** Shares are whole, unless that would hide who was ahead. */
 export const share = (n: number) => (n >= 1 ? Math.round(n) : Number(n.toPrecision(1)));
 
+/** Whether somebody has put on another set between two rounds, and was another opponent from then on. */
+export const changed = ({ rounds, sides }: Pick<Outcome, 'rounds' | 'sides'>) =>
+  rounds.some((r) => r.sets.some((set, i) => set !== rounds[0].sets[i]) || r.might.some((might, i) => might !== sides[i].might));
+
 type Blow = 'plain' | 'second';
 export type Verdict =
   | { why: 'left'; mine: boolean }

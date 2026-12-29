@@ -244,9 +244,9 @@ export class WorldView {
     }
   }
   private inset = 0;
-  /** Keep the player in the middle of the uncovered scene without changing the field of view. */
   /** A match is over, and its result is read beside whoever has fought it. */
   lingers = false;
+  /** Keep the player in the middle of the uncovered scene without changing the field of view. */
   setSheetOffset(px: number) {
     if (this.inset === px) return;
     this.inset = px;

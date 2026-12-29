@@ -3,15 +3,17 @@ import { expect, it } from 'vitest';
 import { banner, frozen } from '../../src/render/arena/shapes';
 import { ArenaStage } from '../../src/render/arena/stage';
 import { LAYER_REFLECT, type AssetName } from '../../src/render/contracts';
-import { Environment } from '../../src/render/environment';
+import { Environment, WATER_LEVEL } from '../../src/render/environment';
 import type { PondContext } from '../../src/render/world/water';
-import { distance, pt } from '../../src/world/shore';
+import { distance, offset, pt } from '../../src/world/shore';
 import { ringCenter, ringRadius } from '../../src/world/versus';
+import { assetsOf } from '../figures';
 
 /** The stage without a graphics card: every prop is a box, named after what it stands for. */
-function stage() {
+function stage(floor?: T.Mesh) {
   const shapes = new Map<string, T.Mesh>(),
     node = (a: AssetName, n: string) => {
+      if (floor && n === 'ground') return floor;
       let mesh = shapes.get(a + n);
       if (!mesh) {
         const solid = new T.BoxGeometry(1, 2, 1).translate(0, 1, 0);
@@ -60,6 +62,29 @@ it('puts nothing on the floor, and what is tall behind the fight', () => {
   expect(made.root.getObjectByName('bell_body')!.layers.isEnabled(LAYER_REFLECT)).toBe(true);
   // Its words belong to the Tower.
   expect(standing).not.toContain('bell_light');
+  made.dispose();
+});
+
+it('ends where the border is: whoever is held there stands on stone, and ice begins right behind him', async () => {
+  const made = stage((await assetsOf('diorama')).node('diorama', 'ground') as T.Mesh);
+  made.root.updateMatrixWorld(true);
+  const floor = made.root.getObjectByName('ground')!,
+    down = new T.Raycaster(new T.Vector3(), new T.Vector3(0, -1, 0));
+  /** On which share of a circle stone can be seen above the ice. */
+  const paved = (far: number) => {
+    const steps = 120;
+    let seen = 0;
+    for (let k = 0; k < steps; k++) {
+      const { x, z } = offset(ringCenter, (k * 2 * Math.PI) / steps, far);
+      down.ray.origin.set(x, 5, z);
+      const [top] = down.intersectObject(floor);
+      if (top?.point.y > WATER_LEVEL) seen++;
+    }
+    return seen / steps;
+  };
+  expect(paved(ringRadius)).toBeGreaterThan(0.85);
+  expect(paved(ringRadius + 0.2)).toBeGreaterThan(0.8);
+  expect(paved(ringRadius + 0.6)).toBeLessThan(0.25);
   made.dispose();
 });
 

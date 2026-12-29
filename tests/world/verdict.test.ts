@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import type { Blows, Count, Counted } from '../../src/world/tally';
-import { advantage, leftIn, share, timedOut, verdictOf } from '../../src/world/verdict';
+import { advantage, changed, leftIn, share, timedOut, verdictOf } from '../../src/world/verdict';
 import type { Calling } from '../../src/world/callings';
 import { numbers } from '../../src/world/bouts';
 import type { Corner, Outcome, Round, Side } from '../../src/world/versus';
@@ -52,7 +52,19 @@ it('tells the share of health that was left, whole where that says enough', () =
   expect(leftIn(round(0, [100, 56]), 0)).toEqual([44, 0]);
   expect(leftIn(round(0, [100, 56]), 1)).toEqual([0, 44]);
   expect([timedOut(round(0, [100, 56])), timedOut(round(0, [60, 56], 90))]).toEqual([false, true]);
+  // Both have fallen in the same tick.
+  expect(timedOut(round(null, [100, 100]))).toBe(false);
   expect([share(17.4), share(0.314), share(0)]).toEqual([17, 0.3, 0]);
+});
+it('knows whether both were the same in every round', () => {
+  const sides = [{ might: 1000 }, { might: 1000 }] as [Corner, Corner],
+    first = round(0, [100, 0]);
+  const after = (more: Partial<Round>) => changed({ sides, rounds: [first, { ...first, ...more }] });
+  expect(changed({ sides, rounds: [] })).toBe(false);
+  expect(after({})).toBe(false);
+  // Another set can be as strong as the one before.
+  expect(after({ sets: [0, 2] })).toBe(true);
+  expect(after({ might: [1100, 1000] })).toBe(true);
 });
 it('compares what two callings strike with by what a new fighter of each has', () => {
   const who = (calling: Calling, health: number, times: number) =>
