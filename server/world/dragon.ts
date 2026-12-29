@@ -1,4 +1,3 @@
-import type { Fighter } from '../../src/world/hits';
 import { HZ } from '../../src/world/protocol';
 import { swell } from '../../src/world/lords';
 import { court } from '../../src/world/runs';
@@ -11,7 +10,7 @@ const swim = { ring: 6.8, pace: 6.2, turn: 3.4 };
 const bite = { near: 5, turns: 24, waits: 44, reach: 6.2, width: 2.3, harm: 16, lunge: 12, rests: 40 };
 /** The strip along its body once it has swum so far round, half of it in radians. */
 const roll = { pace: 8.5, half: 1.2, width: 2.4, harm: 16, rests: 50 };
-const dive = { under: 100, pace: 8, turn: 4, reach: 3.1, tail: 2.4, later: 35, harm: 20, up: 40, leap: 4.2, rests: 200 };
+const dive = { under: 100, pace: 8, turn: 4, reach: 3.1, tail: 2.4, apart: 5.6, later: 35, harm: 20, up: 40, leap: 4.2, rests: 200 };
 const flood = { at: 10.4, travels: 62, speed: 9.5, opening: 1.75, strays: [2.6, 4.6], widest: 7.5, harm: 16, apart: 80, rests: 40 };
 const angle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -142,18 +141,19 @@ export class DragonRoom extends LordRoom {
       yield;
     }
     const at = p ? { x: p.x, z: p.z } : { x: lord.x, z: lord.z },
-      other = p && this.farthest(p);
+      // It comes down a little farther on, or it would lie on its own neck.
+      ahead = distance(at, court) > 5 ? toward(at, court) : lord.face,
+      lands = offset(at, ahead, dive.leap);
     this.tip = 'dragonBursts';
     this.burst(at, dive.reach, HZ);
-    if (other) this.burst(other, dive.tail, HZ + dive.later);
+    if (this.standing.length > 1) this.burst(this.behind(at, lands), dive.tail, HZ + dive.later);
     for (let i = 0; i < HZ; i++) {
       Object.assign(lord, { x: lord.x + (at.x - lord.x) * 0.12, z: lord.z + (at.z - lord.z) * 0.12 });
       yield;
     }
     lord.away = false;
     this.show('attack', 'breach', dive.up, 'dragonSpent');
-    // It comes down a little farther on, or it would lie on its own neck.
-    lord.face = toward(lord, distance(lord, court) > 5 ? court : offset(lord, lord.face, 1));
+    lord.face = ahead;
     for (let i = 0; i < dive.up; i++) {
       Object.assign(lord, offset(lord, lord.face, dive.leap / dive.up));
       yield;
@@ -164,8 +164,13 @@ export class DragonRoom extends LordRoom {
   private burst({ x, z }: Point, reach: number, wait: number) {
     this.throw({ shape: 'fan', x, z, face: 0, reach }, dive.harm, { wait, firm: true });
   }
-  private farthest(from: Fighter): Fighter | undefined {
-    return this.standing.filter((p) => p !== from).sort((a, b) => distance(b, from) - distance(a, from))[0];
+  /** Where the tail comes up: under whoever stands apart, or behind it where nobody has to stand to reach the head. */
+  private behind(at: Point, lands: Point): Point {
+    const clear = (q: Point) => Math.min(distance(q, at), distance(q, lands)),
+      apart = this.standing.filter((p) => clear(p) > dive.apart).sort((a, b) => clear(b) - clear(a))[0];
+    if (apart) return apart;
+    const around = Array.from({ length: 12 }, (_, i) => offset(at, (i * Math.PI) / 6, dive.apart));
+    return around.filter((q) => distance(q, court) < 11).sort((a, b) => distance(b, lands) - distance(a, lands))[0];
   }
   /** To the edge, and from there one wall of water over the whole court with one gap. In the hard difficulty two. */
   private *floods(): Script {

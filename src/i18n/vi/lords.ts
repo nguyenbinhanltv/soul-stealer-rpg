@@ -3,7 +3,7 @@ import { areaLike } from '../phrase';
 
 export default areaLike<typeof english>()({
   dragon: 'Giao Long',
-  dragonPlace: 'Vực Giao Long',
+  dragonPlace: 'Vực Rồng',
   dragonEntry: 'Vượt Điện Vọng Chuông',
   dragon_lead: 'Theo dõi vệt nước, gọi chỗ nó trồi lên và khe hở của lũ.',
   dragon_blade: 'Bám sát đầu rồng, dồn đòn khi nó đuối sức.',

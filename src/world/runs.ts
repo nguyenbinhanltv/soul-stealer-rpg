@@ -32,7 +32,7 @@ export const expeditions = {
   },
   // Each of the lords of the Tower holds one by himself, and so can come without the others. Its name is his kind.
   dragon: {
-    name: 'Vực Giao Long',
+    name: 'Vực Rồng',
     need: 'palace',
     entry: 'Vượt Điện Vọng Chuông',
     fights: ['dragon'],

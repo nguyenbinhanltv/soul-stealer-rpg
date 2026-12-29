@@ -4,7 +4,7 @@ import { area } from '../phrase';
 
 export default area({
   dragon: 'Giao Long (Flood Dragon)',
-  dragonPlace: "Vực Giao Long (Dragon's Deep)",
+  dragonPlace: "Vực Rồng (Dragon's Deep)",
   dragonEntry: 'Clear Điện Vọng Chuông (Hall of the Echoing Bell)',
   dragon_lead: 'Follow the wake, call out where it comes up and where the gap in the flood is.',
   dragon_blade: 'Keep close to its head and strike with all you have when it is spent.',

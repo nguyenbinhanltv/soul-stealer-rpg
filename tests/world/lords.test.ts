@@ -286,21 +286,35 @@ it('shows by the wake where the dragon comes up, under one of them, and its tail
     const { r, people } = opened,
       lord = r.enemies[0];
     expect(lord.away).toBe(true);
-    // Each of the two is under the feet of somebody.
-    for (const s of burst) expect(Math.min(...people.map((p) => distance(p, s)))).toBeLessThan(0.3);
+    expect(Math.min(...people.map((p) => distance(p, burst[0])))).toBeLessThan(0.3);
     expect(burst.every((s) => s.firm && s.shape === 'fan')).toBe(true);
     const lands = burst[0].lands;
     while (r.zone.t < lands) r.zone.step();
     expect(distance(lord, burst[0])).toBeLessThan(1);
     if (count > 1) expect(burst[1].lands - burst[0].lands).toBeGreaterThanOrEqual(30);
-    // It lies there for three seconds once it has come up.
+    // It lies there for three seconds once it has come up, and nobody who strikes its head stands where the tail falls.
     let lies = 0;
     while (r.view().lord!.act === 'breach') {
       if (!lord.away) lies++;
       r.zone.step();
     }
     expect(lies).toBeGreaterThan(3 * HZ);
+    if (count > 1) expect(distance(lord, burst[1]) - burst[1].reach).toBeGreaterThan(3);
   }
+});
+it('brings the tail up under whoever stands apart from the head', () => {
+  const { r, people } = open('dragon', 2),
+    [a, b] = people;
+  for (let i = 0; r.view().lord!.strokes.length < 2 || r.view().lord!.act !== 'breach'; i++) {
+    expect(i).toBeLessThan(60 * HZ);
+    for (const p of people) p.hp = p.max;
+    Object.assign(a, offset(court, 0, 8));
+    Object.assign(b, offset(court, Math.PI, 8));
+    r.zone.step();
+  }
+  const [head, tail] = r.view().lord!.strokes;
+  expect([a, b].map((p) => Math.min(distance(p, head), distance(p, tail)) < 0.3)).toEqual([true, true]);
+  expect(distance(head, tail)).toBeGreaterThan(15);
 });
 it('leaves one gap in the flood that is wide enough, never where somebody waits, and on the hard way a second one elsewhere', () => {
   for (const hard of [false, true])
