@@ -1,5 +1,5 @@
 /** Picture.tsx draws its original inscription here. UE captures the viewport separately. */
-export { inscribe, type Inscription } from '../../../src/ui/picture';
+export { inscribe, lettersFor, type Inscription } from '../../../src/ui/picture';
 
 let next = 0;
 let pending: { ticket: number; timer: number; resolve: (ok: boolean) => void } | null = null;
