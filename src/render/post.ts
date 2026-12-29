@@ -23,6 +23,7 @@ import {
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import type { QualitySettings } from './contracts';
 import type { PassMeter } from './meter';
+import { Occlusion } from './occlusion';
 import { Painter, type PaintStyle } from './painting';
 import type { BiomePalette } from './palette';
 import { lightFormat, withoutSpareDepth } from './targets';
@@ -195,6 +196,9 @@ export class PostPipeline {
   private readonly size = new Vector2(1, 1);
   /** Only while a picture is being painted. */
   private painter: Painter | null = null;
+  /** The dark in the corners, once a level has had it. */
+  private occlusion: Occlusion | null = null;
+  private corners = false;
   private bloom: boolean;
   private samples: number;
 
@@ -205,6 +209,7 @@ export class PostPipeline {
   ) {
     this.bloom = quality.bloom;
     this.samples = quality.samples;
+    this.setCorners(quality);
     this.sceneTarget = this.createSceneTarget();
     this.createMips();
     const pass = (fragmentShader: string, uniforms: Record<string, { value: unknown }>, extra = {}) =>
@@ -257,6 +262,7 @@ export class PostPipeline {
       this.sceneTarget.dispose();
       this.sceneTarget = this.createSceneTarget();
     }
+    this.setCorners(quality);
   }
 
   /** Gets ready to paint, which takes the depth of the scene as well, or puts everything away again. */
@@ -272,6 +278,7 @@ export class PostPipeline {
   /** Size in device pixels. */
   setSize(width: number, height: number): void {
     this.size.set(Math.max(1, width), Math.max(1, height));
+    if (this.corners) this.occlusion!.setSize(this.size.x, this.size.y);
     if (this.format().type === this.sceneTarget.texture.type) this.sceneTarget.setSize(this.size.x, this.size.y);
     else {
       this.sceneTarget.dispose();
@@ -300,8 +307,10 @@ export class PostPipeline {
       renderer.setRenderTarget(target);
       asked.push(renderer.compileAsync(what, view));
     };
+    if (this.corners) this.occlusion!.over(scene, this.sceneTarget);
     ask(this.sceneTarget, scene, camera);
     const passes: [ShaderMaterial, WebGLRenderTarget | null][] = [[this.final, null]];
+    if (this.corners) passes.push(...this.occlusion!.passes);
     if (this.bloom) for (const pass of [this.prefilter, this.down, this.up]) passes.push([pass, this.mips[0]]);
     for (const [material, target] of passes) {
       quad.material = material;
@@ -379,6 +388,7 @@ export class PostPipeline {
     const painter = style === 'plain' ? null : this.painter;
     meter.begin('scene');
     this.aimAtScene();
+    if (this.corners) this.occlusion!.over(scene, this.sceneTarget);
     if (!renderer.autoClear) renderer.clear();
     renderer.render(scene, camera);
     meter.end();
@@ -419,10 +429,18 @@ export class PostPipeline {
 
   dispose(): void {
     this.painter?.dispose();
+    this.occlusion?.dispose();
     this.sceneTarget.dispose();
     for (const mip of this.mips) mip.dispose();
     for (const material of [this.prefilter, this.down, this.up, this.final]) material.dispose();
     this.quad.dispose();
+  }
+
+  /** Needs several samples, as it reads the picture while that is drawn on. */
+  private setCorners({ corners, samples }: QualitySettings): void {
+    this.corners = !!corners && samples > 0;
+    if (this.corners) (this.occlusion ??= new Occlusion(this.renderer)).setSize(this.size.x, this.size.y);
+    else this.occlusion?.rest();
   }
 
   private aimAtScene(): void {
