@@ -90,7 +90,7 @@ Cờ `stature` bật phần này, mặc định tắt. Khi tắt, mọi con số
 
 - **Theo cảnh đã vào, không theo tu vi.** Người có 40.000 tu vi nhưng chưa qua Mượn lực vẫn ở Thông Mạch và nhận +2% lực. Ba lớp nhận như nhau. Bảng nằm một chỗ, `weights` trong [progression.ts](../../src/world/progression.ts), máy chủ và giao diện cùng đọc.
 - **Lực chiến** = 1.000 × (HP tối đa ÷ HP gốc của lớp) × (lực ÷ 100), làm tròn. Nhân vật mới là 1.000 ở cả ba lớp. Hàm `strength` trong [build.ts](../../src/world/build.ts) tính số này cùng từng phần của nó, từ đúng lực và HP mà máy chủ dùng cho mỗi đòn. Tốc và Tư thế không nằm trong công thức, nên Vũ kiếm +0 không làm Lực chiến tăng.
-- **Trần 2.000 cho mọi nguồn cộng lại.** Đồ, rèn, kỹ năng, nét khắc và võ cảnh hiện có đạt cao nhất **1.786**: Trận sư ở Quy Chân, Nhật kiếm +9, Bùa lửa +9. Kiếm tu đạt 1.779, Võ phu 1.769. Thêm đủ năm [hồn thủ lĩnh](#relics) thì cao nhất là **1.877**, còn 123 cho nguồn về sau. Áo và ngọc không cho số nào. Nếu một nguồn mới vượt trần, HP và lực cùng bị thu lại cho vừa 2.000. [Bài kiểm](../../tests/world/stature.test.ts) đi qua mọi tổ hợp đồ và cảnh.
+- **Trần 2.000 cho mọi nguồn cộng lại.** Đồ, rèn, kỹ năng, nét khắc và võ cảnh hiện có đạt cao nhất **1.786**: Trận sư ở Quy Chân, Nhật kiếm +9, Bùa lửa +9. Kiếm tu đạt 1.779, Võ phu 1.769. Thêm đủ tám [hồn thủ lĩnh](#relics) thì cao nhất là **1.929**, còn 71 cho nguồn về sau. Khi chưa bật `lords` chỉ có năm hồn và cao nhất là 1.877. Áo và ngọc không cho số nào. Nếu một nguồn mới vượt trần, HP và lực cùng bị thu lại cho vừa 2.000. [Bài kiểm](../../tests/world/stature.test.ts) đi qua mọi tổ hợp đồ và cảnh.
 - **Đòn đánh là số nguyên.** Đòn khi chưa có phần của võ cảnh làm tròn như trước. Phần võ cảnh cộng thêm thường dưới 1 sát thương, nên số lẻ được giữ sang đòn sau của cùng người. Thiếu bước này, +1% đến +4% mất hẳn khi làm tròn. Nhờ vậy không đòn nào yếu hơn lúc tắt cờ, và một chuỗi đòn không yếu đi khi lên cảnh hoặc rèn thêm. [Bài kiểm](../../tests/world/stature.test.ts) thử mọi cảnh và mọi mức rèn vũ khí.
 - **Không đổi.** Chiêu ở nút thứ hai vốn không dùng lực, nên cũng không mạnh lên theo cảnh. Luật tỉ thí vẫn dùng chỉ số chuẩn.
 
@@ -134,6 +134,9 @@ Cờ `relics` bật phần này, mặc định tắt. Khi tắt, mọi con số 
 | Áo Đưa Đò | Người đưa đò | Ngoài bãi, mỗi lúc chỉ một con quái ra đòn vào bạn. |
 | Ngọc Song Đăng | Đôi hộ đăng | Trong một giây rưỡi sau khi đỡ chuẩn, không đòn nào khác chạm được bạn. |
 | Ngọc Vọng Chuông | Chủ chuông | Trong hai giây sau khi mất máu, đánh trúng kẻ gây ra là lấy lại một phần ba. |
+| Ngọc Giao Long | Giao Long, cần cờ `lords` | Nước không cuốn được bạn và băng không làm bạn trượt chân. |
+| Áo Vạn Cốt | Vạn Cốt, cần cờ `lords` | Đòn của quái đáng lẽ hạ bạn chỉ để bạn còn 1 HP, hồi đầy rồi mới được thêm lần nữa. |
+| Ngọc Hồ Ly | Cửu Vĩ Hồ, cần cờ `lords` | Ngoài bãi, bốn giây không đánh trúng ai thì bạn lướt là quái đang đuổi mất dấu bạn. |
 
 **Đo bằng bot ngày 29/12/2026**, `node scripts/verify/world-relics.mjs --seeds=16 --hunts=12`: ba lớp, bảy lối đánh, 16 trận với mỗi thủ lĩnh và 12 lượt săn trong rừng trúc cho mỗi bộ. Mỗi bộ so với chính lối đánh ấy khi không mặc gì. Tổng năm thủ lĩnh, từng thủ lĩnh và rừng trúc đều không được nhanh hơn 5%, vượt là lệnh báo lỗi. Cặp đo ở hai lối nhanh nhất, riêng cặp có Áo Bóng Lò đo ở cả bảy lối.
 
@@ -147,6 +150,34 @@ Cờ `relics` bật phần này, mặc định tắt. Khi tắt, mọi con số 
 `node scripts/verify/world-dungeons.mjs --worn=<áo>,<ngọc>` đo thu nhập phụ bản khi cả nhóm mặc cùng bộ và có đủ năm hồn. Cả 29 bộ, đơn và đôi, cho cao nhất 1.116 tu vi mỗi giờ, dưới mức 1.122 cho phép.
 
 Hai luật đã bỏ. Áo Đưa Đò từng cho đi nhanh khi đang đánh, nhóm bốn người đạt 1.132 ở Lò Than Chìm, quá mức. Áo Bóng Lò từng cho hai lần lướt trọn vẹn rồi bắt chờ gấp đôi hoặc gấp ba: ai vừa né vừa đuổi hạ thủ lĩnh nhanh hơn chính mình 9% tới 20%, vì trong lúc chờ họ phải đỡ, mà đỡ thì nhanh hơn né. Lần lướt thứ hai bây giờ không kéo dài thời gian chờ, không nối nhát ba và không cho Tĩnh Thủy.
+
+<a id="lords"></a>
+### Ba thủ lĩnh của Tháp
+
+Cờ `lords` mở thêm ba phụ bản, mỗi nơi một trận, cho 1–4 người. Mặc định tắt. Phòng ở [lordRoom.ts](../../server/world/lordRoom.ts), mỗi thủ lĩnh một tệp bên cạnh. Luật viết riêng cho máy chủ, luật và mã băm của Tháp không đổi.
+
+| Phụ bản | Mở khi | Bài học | Bản Hiểm thêm |
+| --- | --- | --- | --- |
+| Vực Rồng, **Giao Long** | Vượt Điện Vọng Chuông | Nhìn mặt nước. Vệt nước cho biết nó trồi lên ở đâu. Lũ là bức tường chỉ có một khe | Lũ dồn thêm đợt hai, khe hở nằm chỗ khác |
+| Đồi Xương, **Vạn Cốt** | Vượt Vực Rồng | Nó không rời chỗ. Chỉ bàn tay vừa đánh xuống mới đánh được | Bàn tay đang xòe khép lại thêm một lần |
+| Động Hồ Ly, **Cửu Vĩ Hồ** | Vượt Đồi Xương | Chỉ con thật soi bóng dưới nước. Đuôi nào sáng trước thì quất trước | Giữa mê trận sương phủ thêm lần nữa, chúng đổi chỗ |
+
+- **Mỗi đòn hiện trên sàn trước khi đánh:** 40 khung với đòn đỡ được, 60 khung với nước, xương và lửa, thứ không đỡ được. Hình vẽ, vùng trúng và lúc đỡ đọc từ một phép tính trong [lords.ts](../../src/world/lords.ts).
+- **Mê trận của Cửu Vĩ Hồ chỉ tính đòn có chủ ý.** Tự đánh dừng lại, vòng Bày Trận, Kiếm Luân và Vạn Kiếm Quy Tông bắt đầu từ trước lúc sương tan không tính. Tự tay đánh trúng con thật thì nó choáng 3 giây. Không ai tìm ra thì cả bầy lao tới, rồi nó chỉ thở dốc 1,5 giây. Đỡ cú lao của bóng không làm nó đau. Đỡ đúng cú lao của nó thì nó mất máu, nhưng không tính là đã tìm ra.
+- **Thắng lần đầu** được dị bảo và hồn của thủ lĩnh ấy. Từ đó về sau mỗi trận trả 26 tu vi, 5 tro, bản Hiểm 40 tu vi, 7 tro.
+
+**Đo bằng bot ngày 30/12/2026**, `node scripts/verify/world-dungeons.mjs`: ba lớp, 1 tới 4 người, đồ khởi đầu và đồ Quy Chân, mỗi ô bốn trận. Máy đấu né mọi đòn không đỡ được, đỡ mọi đòn còn lại, nghỉ 8 giây giữa hai trận. Trong mê trận nó biết ngay con thật, như người nhìn mặt nước. Dòng cuối là máy đấu chỉ đoán (`--blind`). Thắng hết mọi trận.
+
+| | Truyện, giây | Hiểm, giây | Tu vi mỗi giờ, cao nhất |
+| --- | ---: | ---: | ---: |
+| Giao Long | 119–184 | 179–270 | 770 |
+| Vạn Cốt | 134–196 | 181–253 | 762 |
+| Cửu Vĩ Hồ | 117–162 | 175–256 | 787 |
+| Cửu Vĩ Hồ, chỉ đoán | 120–184 | 184–302 | 750 |
+
+Mức cho phép là 1.122. Thêm `--each` thì đo lần lượt cả mười hai áo và ngọc: ở Vực Rồng cao nhất vẫn 770, ở Động Hồ Ly 783. Ở hai phụ bản cũ, mặc món mới vẫn cao nhất 1.116.
+
+Ngọc Hồ Ly từng làm mọi quái mất dấu mỗi khi lướt: Kiếm tu hay né săn nhanh hơn 7,2%, người vừa lướt vừa đuổi lại chậm đi tới 17% vì quái bỏ về chỗ. Luật thứ hai chỉ tính con chưa bị đánh, và đạt mức 5% cho tới khi Kiếm tu có bốn chiêu (`skills_sword`): khi đó lại nhanh hơn 7,2%. Luật bây giờ chờ người chơi bốn giây không đánh trúng ai, nên ngọc giúp người muốn thoát chứ không giúp người đang săn. Đo 24 lượt săn cho mỗi lối đánh của cả ba lớp: từ −0,1% tới 0,8%.
 
 <a id="forge"></a>
 ## 2. Giá rèn, phẩm chất và khả năng tự kiếm

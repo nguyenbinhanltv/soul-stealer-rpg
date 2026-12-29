@@ -24,7 +24,7 @@ import { chimeAt } from '../../src/render/shore';
 import { WorldEffects } from '../../src/render/worldEffects';
 import { labelScale, plainAnimal, shadowsAt } from '../../src/render/worldQuality';
 import { InkStroke } from '../../src/render/worldStroke';
-import { touches } from '../../src/render/worldThreats';
+import { touches } from '../../src/render/worldSigns';
 import { ORDER } from '../../src/render/vfx/shading';
 import { WorldTracks } from '../../src/render/worldTracks';
 import { GuildWorks, guildWorks, worksAt } from '../../src/render/worldWorks';

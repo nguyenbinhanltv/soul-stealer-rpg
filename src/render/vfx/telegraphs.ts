@@ -9,7 +9,9 @@ import type { Kit } from './kit';
 import { clamp01, hash } from './math';
 import { COLORS, effectMaterial, ORDER } from './shading';
 
-const SHAPES = { circle: 0, sector: 1, line: 2 } as const;
+/** The lords of the open world also strike along an arc, which nobody in the Tower does. Its radius is that of the middle line. */
+export type Sign = Omit<TelegraphState, 'shape'> & { shape: TelegraphState['shape'] | 'band' };
+const SHAPES = { circle: 0, sector: 1, line: 2, band: 3 } as const;
 const MAX_SHOWN = 28;
 const APPEAR = 0.14;
 /** Flash when the blow lands, and the quieter end when its owner was stopped first. */
@@ -31,8 +33,9 @@ varying vec4 vSize;
 varying vec4 vState;
 varying float vShape;
 void main() {
-  bool line = aPlace.w > 1.5;
-  vec2 half_ = line ? vec2(aSize.z * 0.5, aSize.x * 0.5) + ${MARGIN.toFixed(2)} : vec2(aSize.x + ${MARGIN.toFixed(2)});
+  bool line = aPlace.w > 1.5 && aPlace.w < 2.5;
+  float out_ = aSize.x + (aPlace.w > 2.5 ? aSize.z * 0.5 : 0.0);
+  vec2 half_ = line ? vec2(aSize.z * 0.5, aSize.x * 0.5) + ${MARGIN.toFixed(2)} : vec2(out_ + ${MARGIN.toFixed(2)});
   vec2 p = position.xy * 2.0 * half_ + vec2(0.0, line ? aSize.x * 0.5 : 0.0);
   float s = sin(aPlace.z);
   float c = cos(aPlace.z);
@@ -63,6 +66,12 @@ float slice(vec2 p, float half_, float r) {
   float side = length(p - edge * clamp(dot(p, edge), 0.0, r));
   return max(outer, side * sign(edge.y * p.x - edge.x * p.y));
 }
+/** Distance to the middle line of an arc that opens forward. */
+float arc(vec2 p, float half_, float r) {
+  vec2 edge = vec2(sin(half_), cos(half_));
+  p.x = abs(p.x);
+  return edge.y * p.x > edge.x * p.y ? length(p - edge * r) : abs(length(p) - r);
+}
 
 void main() {
   float r = vSize.x;
@@ -78,6 +87,11 @@ void main() {
   } else if (vShape < 1.5) {
     d = slice(vAt, vSize.y, r);
     front = length(vAt) - r * fill;
+  } else if (vShape > 2.5) {
+    // The fill grows out of the middle line and reaches both rims at once.
+    front = arc(vAt, vSize.y, r);
+    d = front - vSize.z * 0.5;
+    front -= vSize.z * 0.5 * fill;
   } else {
     vec2 q = abs(vAt - vec2(0.0, r * 0.5)) - vec2(vSize.z, r) * 0.5;
     d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0);
@@ -124,7 +138,7 @@ void main() {
 
   if (snap > 0.0) {
     // The blow: the shape blazes up and burns away from the middle, with a hot edge where it goes.
-    float burn = saturate(1.0 + d / (0.6 * r)) * 0.62 + cloud * 0.38;
+    float burn = saturate(1.0 + d / (0.6 * (vShape > 2.5 ? vSize.z : r))) * 0.62 + cloud * 0.38;
     float gone = snap * 1.2 - 0.06;
     float left_ = smoothstep(gone - 0.02, gone + 0.05, burn);
     float brand = exp(-max(burn - gone, 0.0) * 16.0) * left_ * smoothstep(0.0, 0.2, snap);
@@ -194,7 +208,7 @@ export function createTelegraphLayer(scene: Scene, noise: IUniform, snow: IUnifo
   });
   const views: View[] = Array.from({ length: MAX_SHOWN }, () => ({ pattern: 0, id: 0, seen: false, left: 0, ended: -1, landed: false, time: 0, fill: 0, shape: 0, x: 0, z: 0, facing: 0, radius: 1, halfAngle: 1, width: 1 }));
 
-  const viewOf = (t: TelegraphState): View | null => {
+  const viewOf = (t: Sign): View | null => {
     let free: View | null = null;
     for (const view of views) {
       if (view.id === t.id) return view;
@@ -212,7 +226,7 @@ export function createTelegraphLayer(scene: Scene, noise: IUniform, snow: IUnifo
       for (const view of views) view.id = 0;
     },
     draw(
-      list: readonly TelegraphState[],
+      list: readonly Sign[],
       player: { threatId: number; x: number; z: number },
       frame: { foeAlpha: number; simDt: number },
       now: number,

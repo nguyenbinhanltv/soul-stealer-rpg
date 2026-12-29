@@ -23,6 +23,7 @@ import { player } from '../../src/world/hits';
 import { features, unlock, type Feature } from '../../src/world/journey';
 import { answered, confirmDoor, doors, gift, profile, reached, realms, weight, weights } from '../../src/world/progression';
 import { HZ, key } from '../../src/world/protocol';
+import { lords } from '../../src/world/relics';
 import { offset, places, pt } from '../../src/world/shore';
 import { applied } from '../../src/world/workshop';
 import { equip, Zone } from '../../src/world/zone';
@@ -304,6 +305,18 @@ it('lets no gear, forge step, skill or realm of today come near the ceiling', ()
   expect(most).toBeLessThan(ceiling * 0.9);
   expect(most).toBe(strength(grown({ ...best, calling: 'seal' })).total);
 }, 60000);
+
+it('stays below the ceiling with the soul of every lord on top of the best there is', () => {
+  const totals = callings.map((calling) => {
+    const h = grown({ ...best, calling });
+    const taken = Array.from({ length: lords }, (_, lord) => lord);
+    Object.assign(h.journey!.relics!, { won: taken, taken });
+    return strength(h).total;
+  });
+  // The guard would hold a sum above it at exactly this number, so that being below is what has to be shown.
+  expect(Math.max(...totals)).toBeLessThan(ceiling - 20);
+  expect(Math.max(...totals)).toBeGreaterThan(1877);
+});
 
 it('holds a source that does not exist yet at the ceiling, in the blow as well as in the number', () => {
   for (const calling of callings) {

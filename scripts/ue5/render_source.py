@@ -257,6 +257,37 @@ THRUST = {
 WEB = {name: [change for layer in (THRUST, BEARING, SCENERY) for change in layer.get(name, [])]
        for name in {**THRUST, **BEARING, **SCENERY}}
 
+# The lords of the open world also strike along an arc, and nobody in the pond
+# does. The desktop is given these files without it, see `without_lords`.
+LORDS = {
+    'vfx/bolts': [("({ uniforms }: Pick<Kit, 'uniforms'>)", '({ uniforms }: Kit)')],
+    'vfx/clear': [
+        ('import type { SimState } from', 'import type { SimState, TelegraphState } from'),
+        ("import type { Sign } from './telegraphs';\n", ''),
+        ('x, z }: Sign, at:', 'x, z }: TelegraphState, at:'),
+        ("  if (shape === 'band') {\n    const round = Math.min(halfAngle, Math.atan2(aside, ahead));\n"
+         '    return Math.hypot(aside - radius * Math.sin(round), ahead - radius * Math.cos(round)) < width / 2 + ROOM;\n  }\n', ''),
+        ('telegraphs: readonly Sign[]', 'telegraphs: readonly TelegraphState[]'),
+    ],
+    'vfx/telegraphs': [
+        ('/** The lords of the open world also strike along an arc, which nobody in the Tower does. '
+         'Its radius is that of the middle line. */\n'
+         "export type Sign = Omit<TelegraphState, 'shape'> & { shape: TelegraphState['shape'] | 'band' };\n", ''),
+        ('line: 2, band: 3 }', 'line: 2 }'),
+        ('  bool line = aPlace.w > 1.5 && aPlace.w < 2.5;\n'
+         '  float out_ = aSize.x + (aPlace.w > 2.5 ? aSize.z * 0.5 : 0.0);\n', '  bool line = aPlace.w > 1.5;\n'),
+        ('vec2(out_ + ', 'vec2(aSize.x + '),
+        ('/** Distance to the middle line of an arc that opens forward. */\nfloat arc(vec2 p, float half_, float r) {\n'
+         '  vec2 edge = vec2(sin(half_), cos(half_));\n  p.x = abs(p.x);\n'
+         '  return edge.y * p.x > edge.x * p.y ? length(p - edge * r) : abs(length(p) - r);\n}\n', ''),
+        ('  } else if (vShape > 2.5) {\n    // The fill grows out of the middle line and reaches both rims at once.\n'
+         '    front = arc(vAt, vSize.y, r);\n    d = front - vSize.z * 0.5;\n    front -= vSize.z * 0.5 * fill;\n', ''),
+        ('(0.6 * (vShape > 2.5 ? vSize.z : r))', '(0.6 * r)'),
+        ('(t: Sign): View', '(t: TelegraphState): View'),
+        ('list: readonly Sign[]', 'list: readonly TelegraphState[]'),
+    ],
+}
+
 # The world extracts two drawing layers. Pin the complete new files AND the GLSL
 # consumed by UE from 09d97f4. The moving mote shader belongs only to the web,
 # and so do the glints drawn in ink: who does not ask for them gets the old shader.
@@ -285,7 +316,13 @@ def undone(text, changes):
     return text
 
 
+def without_lords(name, text):
+    """The file as the pond has it, without the arc of the lords."""
+    return undone(text, LORDS.get(name, []))
+
+
 def matches(name, text, original):
+    text = without_lords(name, text)
     current = digest(text)
     if current == original:
         return True

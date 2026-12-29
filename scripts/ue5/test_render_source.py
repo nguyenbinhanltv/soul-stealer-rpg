@@ -2,6 +2,7 @@ import unittest
 from unittest.mock import patch
 
 import coils
+import flame
 import grove
 import ink
 import light
@@ -71,6 +72,26 @@ class SharedRendererTests(unittest.TestCase):
                 self.assertTrue(any(render_source.matches(name, source, pin) for pin in known))
                 self.assertFalse(any(render_source.matches(name, changed, pin) for pin in known))
                 self.assertFalse(any(render_source.matches(name, source + '// drift', pin) for pin in known))
+
+    def test_the_arc_of_the_lords_does_not_reach_the_pond(self):
+        pins = {'vfx/telegraphs': ink.HASHES['telegraphs'], 'vfx/clear': ink.HASHES['clear'], 'vfx/bolts': flame.BOLTS}
+        for name, before, after in [
+                ('vfx/telegraphs', 'd = front - vSize.z * 0.5', 'd = front - vSize.z'),
+                ('vfx/telegraphs', 'vShape > 2.5 ? vSize.z : r', 'vShape > 1.5 ? vSize.z : r'),
+                ('vfx/telegraphs', 'vShape < 1.5', 'vShape < 2.5'),
+                ('vfx/telegraphs', 'line: 2, band: 3', 'line: 3, band: 2'),
+                ('vfx/clear', "shape === 'band'", "shape !== 'circle'"),
+                ('vfx/clear', 'distance > radius + ROOM', 'distance > radius'),
+                ('vfx/bolts', "Pick<Kit, 'uniforms'>", 'any')]:
+            with self.subTest(name=name, change=before):
+                source = (stage.ROOT / 'src/render' / (name + '.ts')).read_text(encoding='utf-8')
+                changed = source.replace(before, after)
+                self.assertNotEqual(source, changed)
+                self.assertTrue(render_source.matches(name, source, pins[name]))
+                self.assertFalse(render_source.matches(name, changed, pins[name]))
+                self.assertFalse(render_source.matches(name, source + '// drift', pins[name]))
+        for text in ink.source('telegraphs'), ink.source('clear'):
+            self.assertNotIn('band', text)
 
     def test_reviewing_another_wrapper_cannot_change_the_pond_fragment(self):
         name = 'vfx/telegraphs'

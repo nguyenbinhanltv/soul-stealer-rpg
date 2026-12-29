@@ -63,6 +63,9 @@ Cờ `falls` trong `WORLD_FEATURES` bật phần này, mặc định tắt. Khi 
   | Tướng giữ chuông (ải săn) | Quét rộng thì choáng nặng, Chấn địa thì ngã |
   | Đôi quỷ canh (ải săn) | Nhát chém gây choáng nặng, cú nện gây ngã |
   | Chủ đèn ma (ải săn) | Chỉ trúng đòn, vì đạn hồn không phải đòn nặng |
+  | Giao Long (cờ `lords`) | Trồi lên từ dưới nước, cả thân lẫn đuôi, thì ngã. Lăn thân thì choáng nặng. Cú đớp và cơn lũ chỉ trúng đòn |
+  | Vạn Cốt (cờ `lords`) | Vỗ hai tay thì ngã. Quét cánh tay thì choáng nặng. Tay giáng, tay đào, cú gặm và lồng xương chỉ trúng đòn |
+  | Cửu Vĩ Hồ (cờ `lords`) | Cú vồ và cú lao từ trong sương thì ngã. Đuôi quất thì choáng nặng. Lửa chỉ trúng đòn |
 
 - **Đang ngã hay choáng thì không đi, không đánh, không đỡ được.** Bấm sớm chém và phi kiếm vẫn được nhớ như thường. Bấm sớm lướt chỉ được nhớ khi vùng bật `WORLD_AREA_PREVIEW`, bản công khai đang tắt. Vì vậy nút Lướt đếm ngược tới đúng lúc lướt ra được (`dashIn`).
 - **Đứng dậy rồi thì miễn cả hai** trong 3 giây, ở Võ Đài là 6 giây. Đòn vẫn gây sát thương và trúng đòn nhẹ. `tests/world/downs.test.ts` cho đối thủ ra đòn ở mọi nhịp để thử giữ một người dưới đất.
