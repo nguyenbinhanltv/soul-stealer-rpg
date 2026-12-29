@@ -79,7 +79,7 @@ async function seed(path) {
     { id: 'local-waiting', level: 3, model: 'sun', revision: 1, guarded: true, lines: ['plain'], bound: true },
   ];
   h.journey.school.best[0] = 400;
-  if (!path) Object.assign(h.journey.relics, { won: [0, 1], taken: [1], forest: 7 });
+  if (!path || h.journey.relics) Object.assign(h.journey.relics, { won: [0, 1], taken: [1], forest: 7 });
   h.presets[0].robe = 'ember';
   await sql('update world_character set hero=$1 where id=$2', [h, player.id]);
   await sql(
