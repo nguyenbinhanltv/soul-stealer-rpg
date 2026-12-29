@@ -184,8 +184,10 @@ export function Lobby({ game, open, touch, join, entry }: LobbyProps) {
   const depart = (action: 'signin' | 'link') => () =>
     run(async () => {
       const { data } = await askSession({ action });
-      if (data.url) location.assign(data.url);
-      else say(data.error ?? t('lobby.refused'));
+      if (data.url) return location.assign(data.url);
+      // The tower has no place for it: nothing about an account is said there.
+      if (mode === 'tower') pick({ mode: 'world' });
+      say(data.error ?? t('lobby.refused'));
     });
   const ways: Ways = {
     ask,

@@ -197,6 +197,14 @@ describe('the open world', () => {
     expect(assign).toHaveBeenCalledWith('https://provider.test/');
   });
 
+  it('says there why nobody could sign in, also to whoever began at the tower', async () => {
+    const page = await lobby(guest);
+    page.post.data = { error: 'Too many tries' };
+    await page.press('Sign in to keep your progressSign in');
+    expect(page.mode('Open World')!.attributes['aria-pressed']).toBe('true');
+    expect(page.text(page.find('lobby__box')!)).toMatch(/Too many tries$/);
+  });
+
   it('says nothing about signing in while the server keeps accounts closed', async () => {
     const page = await lobby(session());
     expect(page.who()).toBe('');
