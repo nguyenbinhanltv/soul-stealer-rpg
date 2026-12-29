@@ -13,7 +13,9 @@
 
 **Database.** Every check of the open world makes a database of its own and drops it afterwards. It comes from Docker, or from the server that `HK_POSTGRES` names: `HK_POSTGRES=postgresql://postgres@127.0.0.1:5432/postgres node scripts/verify/world-hunt.mjs`. Only the scripts in the last table cannot do without Docker. `world-drain` and `world-pause` send signals that Windows does not have, and say so there.
 
-**Several at once.** Do not. Two checks want the same port (`HK_PORT` moves it, the server takes the next one), and on a machine that is busy with something else a region that gets no turn for five seconds is given up by the gateway: `World stopped on startup`, `No server` or a fight that ends in "Vùng đang khôi phục" then say nothing about the game. Run what failed once more by itself before you believe it.
+**Ports.** Without `HK_PORT` every check of the open world takes what is free, so two never want the same one. With it the page stands on that port and the server on the next one, and a check with two worlds takes four. Shells that name one need numbers that far apart.
+
+**Several at once.** Do not. On a machine that is busy with something else a region that gets no turn for five seconds is given up by the gateway: `World stopped on startup`, `No server` or a fight that ends in "Vùng đang khôi phục" then say nothing about the game. Run what failed once more by itself before you believe it.
 
 **Parts.** `HK_PARTS=foot,back node scripts/verify/world-pages.mjs` runs some parts of a long check, `pnpm verify:web --part boss,storm` the same for the lake. The head of each script names them.
 
@@ -45,7 +47,7 @@ The times are from 29 December 2026, one script after the other, on a Windows de
 | `world-area-hub.mjs` | The area page on one thumb, with a party of three | 65 s |
 | `world-compare.mjs` | `styles`: the pages next to those of the Tower. `released`: the screens next to the version in `origin/deploy`, which it builds. `fight`: the picture of a fight. What was changed on purpose since that release is listed too, so look at the pairs of pictures. `HK_RELEASED` names another commit | 7 min |
 | `world-mobile.mjs` | Turning the phone, the keyboard over a text field, touch controls | 2 min |
-| `world-access.mjs` | Own keys, gamepad only, less motion, and what may stand before the warning of Thạch Vệ (`warning`) | 2 min |
+| `world-access.mjs` | Own keys, gamepad only, a phone in a gamepad (`glass`), less motion, and what may stand before the warning of Thạch Vệ, whether it is for the player or for a friend across from him (`warning`) | 4 min |
 | `world-resume.mjs` | Reconnecting after 5 seconds and longer, after a lost welcome, and with a session that has run out | 2 min |
 | `world-account.mjs` | Own accounts: names, passwords, other devices, deletion | 6 min |
 | `world-identity.mjs` | Signing in with a provider, linking a guest, revoking a device | 71 s |
