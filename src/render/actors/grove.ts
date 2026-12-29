@@ -217,8 +217,10 @@ export function createGrove(ctx: RenderContext): SceneSystem {
   };
 
   const swing = (sway: Sway, { x, z }: Readonly<StalkState>, { player, enemies }: Readonly<SimState>, dt: number, time: number) => {
-    const wind = env.uniforms.uWind.value;
-    const gust = LEANS * (0.75 + 0.45 * Math.sin(time * 0.83 + sway.phase) + 0.2 * Math.sin(time * 2.1 + sway.phase * 3));
+    const { air } = env;
+    const wind = air ? { x: air.uniforms.uAir.value.z, z: air.uniforms.uAir.value.w } : env.uniforms.uWind.value;
+    // A grove gives way from one side to the other, as its gust runs through it.
+    const gust = air ? LEANS * 1.4 * air.bendAt(x, z) : LEANS * (0.75 + 0.45 * Math.sin(time * 0.83 + sway.phase) + 0.2 * Math.sin(time * 2.1 + sway.phase * 3));
     let toX = wind.x * gust;
     let toZ = wind.z * gust;
     const brush = (bodyX: number, bodyZ: number, radius: number) => {

@@ -20,6 +20,7 @@ import {
 import type { BiomeId } from '../../game/types';
 import type { RenderContext, SceneSystem } from '../contracts';
 import { SEASON_GLSL, WATER_LEVEL, type Environment } from '../environment';
+import { leafOf } from '../plants';
 import { LOCAL_LIGHT_GLSL } from '../stylized';
 
 interface Kind {
@@ -293,7 +294,7 @@ export function createWeather(ctx: RenderContext): SceneSystem {
 
 /** A moving view shares the same seasonal meshes and lighting. The pond's rings stay in the arena. */
 export function createWeatherLayer(ctx: Pick<RenderContext, 'env' | 'scene' | 'assets' | 'quality'>, center: Pick<Vector3,'x'|'z'>, field=false) {
-  const { env, scene, assets } = ctx;
+  const { env, scene } = ctx;
   const { palette } = env;
   const identity = new Matrix4();
   const shared: Record<string, IUniform> = {
@@ -308,7 +309,7 @@ export function createWeatherLayer(ctx: Pick<RenderContext, 'env' | 'scene' | 'a
   const addLayer = (kind: Kind, way: Way, salt: number) => {
     const count = kind[way];
     if (count === 0) return;
-    const source = assets.parts('trees', kind.node)[0].geometry;
+    const source = leafOf(ctx, kind.node);
     const geometry = instanced(source, { aSeed: seeds(count, salt), ...(way === 'floating' ? {} : { aSpin: seeds(count, salt + 5) }) });
     const turn: IUniform<number> = { value: 0 };
     const uniforms = UniformsUtils.merge([UniformsLib.fog, {}]);

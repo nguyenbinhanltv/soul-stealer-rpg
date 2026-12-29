@@ -2,12 +2,12 @@
  * Hồng Chung in its rack. It swings by its own weight after whatever hit it, and
  * the signs cut into the bronze fill with light, from the lip up, as it gathers its voice.
  */
-import { MathUtils, Mesh, ShaderMaterial, UniformsLib, UniformsUtils, type MeshStandardMaterial, type Object3D } from 'three';
+import { MathUtils, Matrix4, Mesh, ShaderMaterial, UniformsLib, UniformsUtils, type BufferGeometry, type MeshStandardMaterial, type Object3D } from 'three';
 import { TOLL } from '../../game/config';
-import { LAYER_REFLECT, type RenderContext, type SceneSystem } from '../contracts';
+import { LAYER_REFLECT, type AssetLibrary, type RenderContext, type SceneSystem } from '../contracts';
 import { SOUL_COLOR } from '../palette';
+import { grainOf } from '../grain';
 import { stylize } from '../stylized';
-import { grainOf } from './diorama';
 
 /** The way the rack looks: at the ronin on his dais, and past him at the eye. */
 export const BELL_YAW = -0.62;
@@ -60,6 +60,16 @@ void main() {
 }
 `;
 
+/** The stone and the wood of its rack, for whoever draws them along with others of their kind. */
+export function rackOf(assets: AssetLibrary): { material: MeshStandardMaterial; shape: BufferGeometry }[] {
+  const place = new Matrix4().makeRotationY(BELL_YAW).setPosition(TOLL.x, 0, TOLL.z);
+  return assets
+    .parts('bell', 'bell_rack')
+    .map((part) => ({ material: part.material as MeshStandardMaterial, shape: part.geometry }))
+    .filter(({ material }) => grainOf(material))
+    .map(({ material, shape }) => ({ material, shape: shape.clone().applyMatrix4(place) }));
+}
+
 export function createGreatBell(ctx: RenderContext): SceneSystem {
   const { env, scene, assets } = ctx;
   const own: { dispose(): void }[] = [];
@@ -79,7 +89,8 @@ export function createGreatBell(ctx: RenderContext): SceneSystem {
     return mesh;
   };
 
-  const rack = assets.parts('bell', 'bell_rack').map((part) => {
+  // With a wind of its own the scenery draws the rest of it, see `rackOf`.
+  const rack = assets.parts('bell', 'bell_rack').filter((part) => !env.air || !grainOf(part.material as MeshStandardMaterial)).map((part) => {
     const mesh = show(new Mesh(part.geometry, styled(part, 0.6)), true);
     mesh.name = 'bell_rack';
     mesh.updateMatrix();

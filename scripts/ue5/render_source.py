@@ -44,20 +44,33 @@ LOW = [
 SCENERY = {
     'environment': [
         ("import { flags } from '../flags';\n", ''),
+        ("import { Air } from './air';\n", ''),
         ("import { SeasonLight } from './season';\n", ''),
         ('  /** The light of the sky and the mist of the season, for the scenery that has them. */\n'
-         '  readonly season?: SeasonLight;\n', ''),
+         '  readonly season?: SeasonLight;\n'
+         '  /** The gusts that bend whatever grows there. */\n  readonly air?: Air;\n', ''),
         ('  /** `open`: nothing there mirrors the sky, as the map of the Tower does, so that share of its light is counted in. */\n'
          '  constructor(biome: BiomeId, open = false, scenery = flags.scenery) {', '  constructor(biome: BiomeId) {'),
-        ('    if (!scenery) return;\n    this.season = new SeasonLight(biome, open);\n'
-         '    Object.assign(this.uniforms, this.season.uniforms);\n', ''),
+        ('    if (!scenery) return;\n    this.season = new SeasonLight(biome, open);\n    this.air = new Air();\n'
+         '    Object.assign(this.uniforms, this.season.uniforms, this.air.uniforms);\n', ''),
         ('    this.season?.turn(biome, omen);\n', ''),
         ('      const come = MathUtils.smoothstep(this.blend, 0.04, 0.86);\n'
          '      blendPalette(this.palette, this.before, this.after, come);\n      this.season?.blend(come);\n',
          '      blendPalette(this.palette, this.before, this.after, MathUtils.smoothstep(this.blend, 0.04, 0.86));\n'),
         ('    this.season?.update();\n', ''),
+        ('    this.air?.update(u.uWind.value, dt * pace);\n', ''),
     ],
     'stylized': [
+        ("import { AIR_GLSL } from './air';\n", ''),
+        ('/** The same for the scenery that has a wind of its own, see air.ts: it passes from one plant to the next, whichever way each is turned. */\n'
+         'const VERTEX_AIR = /* glsl */ `\n#ifdef ST_WIND\n{\n  mat4 stPlace = modelMatrix;\n'
+         '  #ifdef USE_INSTANCING\n  stPlace = stPlace * instanceMatrix;\n  #endif\n'
+         '  float stBend = uv.x * uStWind * bendAt((stPlace * vec4(transformed, 1.0)).xz, uv.y * 6.2832);\n'
+         '  // Back into the plant, which is turned and has a size of its own.\n'
+         '  transformed += (vec4(uAir.z, 0.0, uAir.w, 0.0) * stPlace).xyz * (stBend / length(stPlace[0].xyz));\n'
+         '  transformed.y -= 0.15 * stBend * length(uAir.zw);\n}\n#endif\n`;\n\n', ''),
+        ('env.air ? `${VERTEX_PARS}\\n#ifdef ST_WIND\\n${AIR_GLSL}\\n#endif` : VERTEX_PARS', 'VERTEX_PARS'),
+        ('env.air ? VERTEX_AIR : VERTEX_WIND', 'VERTEX_WIND'),
         ("import { dress, type Grain } from './grain';\n", ''),
         ('  /** What that grain is of. Told apart only with the scenery of `env.season`. */\n  grain?: Grain;\n', ''),
         ('detail = 0, grain, snow', 'detail = 0, snow'),
@@ -65,11 +78,35 @@ SCENERY = {
         ('    if (env.season) dress(shader);\n', ''),
         ("${env.season ? ',sky' : ''}", ''),
     ],
+    'actors/grove': [
+        ('    const { air } = env;\n', ''),
+        ('air ? { x: air.uniforms.uAir.value.z, z: air.uniforms.uAir.value.w } : env.uniforms.uWind.value', 'env.uniforms.uWind.value'),
+        ('    // A grove gives way from one side to the other, as its gust runs through it.\n', ''),
+        ('air ? LEANS * 1.4 * air.bendAt(x, z) : LEANS', 'LEANS'),
+    ],
     'world/diorama': [
-        ("import type { Grain } from '../grain';\n", ''),
-        ("const GRAIN: Record<string, Grain> = { M_Stone: 'stone', M_Wood: 'wood' };\n"
-         '/** What a part of a model is made of, by the name of its material. Bronze and leaves have no grain. */\n'
-         'export const grainOf = (template: { name: string }): Grain | undefined => GRAIN[template.name];\n', ''),
+        ('DirectionalLight, Frustum, Group', 'DirectionalLight, Group'),
+        ("import { grainOf } from '../grain';\n", ''),
+        ("import { rackOf } from './greatBell';\nimport { trunksOf } from './foliage';\n", ''),
+        ('  const lens = new Matrix4();\n  const view = new Frustum();\n'
+         '  const take = (template: MeshStandardMaterial, part: BufferGeometry) => {\n',
+         "  const source = ctx.assets.instantiate('diorama');\n  source.updateMatrixWorld(true);\n  source.traverse((o) => {\n"
+         "    // The water sheet has its own system.\n    if (!(o instanceof Mesh) || o.name.startsWith('water')) return;\n"
+         '    const template = o.material as MeshStandardMaterial;\n'),
+        ('    parts.push(part);\n  };\n'
+         "  const source = ctx.assets.instantiate('diorama');\n  source.updateMatrixWorld(true);\n  source.traverse((o) => {\n"
+         '    // The water sheet has its own system, and so has the grass where each season has its own.\n'
+         "    if (!(o instanceof Mesh) || o.name.startsWith('water') || (env.air && o.name === 'grass')) return;\n", ''),
+        ('    take(o.material as MeshStandardMaterial, part);\n', '    parts.push(part);\n'),
+        ('  // What never moves and is of the same stone and wood goes along with it.\n  if (env.air)\n'
+         '    for (const { material, shape } of [...trunksOf(ctx.assets), ...rackOf(ctx.assets)]) {\n'
+         '      merged.push(shape);\n      take(material, shape);\n    }\n', ''),
+        ('shadowCells(geometry, !!env.air)', 'shadowCells(geometry)'),
+        ('shadowCells(low, !!env.air)', 'shadowCells(low)'),
+        (' else batch.whole();', ''),
+        ('      if (env.air) {\n        const { camera } = ctx;\n        camera.updateMatrixWorld();\n'
+         '        view.setFromProjectionMatrix(lens.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));\n'
+         '        for (const batch of cells) batch.look(view);\n      }\n', ''),
         ("env: RenderContext['env'], grain = grainOf(template)) {", "env: RenderContext['env']) {"),
         ('grain, snow', 'snow'),
         ('      // Paving, rocks and banks are one body, so that they are one draw.\n'
@@ -77,12 +114,40 @@ SCENERY = {
          '      material = stageSurface(template, env);\n'),
     ],
     'world/greatBell': [
-        ("import { grainOf } from './diorama';\n", ''),
+        ('MathUtils, Matrix4, Mesh', 'MathUtils, Mesh'),
+        ('type BufferGeometry, ', ''),
+        ('type AssetLibrary, ', ''),
+        ("import { grainOf } from '../grain';\n", ''),
+        ('/** The stone and the wood of its rack, for whoever draws them along with others of their kind. */\n'
+         'export function rackOf(assets: AssetLibrary): { material: MeshStandardMaterial; shape: BufferGeometry }[] {\n'
+         '  const place = new Matrix4().makeRotationY(BELL_YAW).setPosition(TOLL.x, 0, TOLL.z);\n  return assets\n'
+         "    .parts('bell', 'bell_rack')\n"
+         '    .map((part) => ({ material: part.material as MeshStandardMaterial, shape: part.geometry }))\n'
+         '    .filter(({ material }) => grainOf(material))\n'
+         '    .map(({ material, shape }) => ({ material, shape: shape.clone().applyMatrix4(place) }));\n}\n\n', ''),
+        ('  // With a wind of its own the scenery draws the rest of it, see `rackOf`.\n', ''),
+        ('.filter((part) => !env.air || !grainOf(part.material as MeshStandardMaterial))', ''),
         ('    const source = part.material as MeshStandardMaterial;\n', ''),
         ('stylize(source.clone()', 'stylize((part.material as MeshStandardMaterial).clone()'),
         ('grain: grainOf(source), ', ''),
     ],
     'world/lanterns': [
+        ('  type BufferGeometry,\n', ''),
+        ('type AssetLibrary, ', ''),
+        ("import { coarser, drawPlainly, farShadow, recedes, receding } from '../farShape';\n", ''),
+        ('/** Metres within which the corners of its stone become one where little of it is seen. '
+         'Around the flame they stay, or its window would lose the bars. */\n'
+         'const COARSE = { stone: 0.08, window: 0.06 };\n'
+         'export function plainerLantern(assets: AssetLibrary, stone: BufferGeometry) {\n'
+         "  const flame = assets.parts('props', 'lantern_light')[0].geometry;\n  flame.computeBoundingBox();\n"
+         '  return receding(stone, coarser(stone, COARSE.stone, flame.boundingBox!.clone().expandByScalar(COARSE.window)));\n}\n', ''),
+        ('  // Its shadow and its picture in the water need less of it.\n'
+         '  const plainer = env.air && plainerLantern(assets, stonePart.geometry);\n', ''),
+        ('plainer?.shape ?? stonePart.geometry', 'stonePart.geometry'),
+        ('  if (plainer) {\n    recedes(stoneMaterial);\n    stone.customDepthMaterial = farShadow();\n'
+         '    const { value: far } = env.season!.uniforms.uFar;\n'
+         '    drawPlainly(stone, plainer.simple, (eye) => places.every((place) => place.position.distanceTo(eye) > far.y));\n  }\n\n', ''),
+        ('      plainer?.shape.dispose();\n      stone.customDepthMaterial?.dispose();\n', ''),
         ('export const REACH', 'const REACH'),
         ('/** Mostly steady, with an occasional gutter, each flame on its own clock. */\nexport const flicker = (t: number) =>\n'
          '  0.9 + 0.07 * Math.sin(t * 2.3) + 0.05 * Math.sin(t * 5.9 + 1.3) - 0.22 * Math.max(0, Math.sin(t * 0.31) * Math.sin(t * 1.13) - 0.72);\n', ''),
@@ -103,7 +168,7 @@ SCENERY = {
          '  key.shadow.mapSize.setScalar(ctx.quality.shadowSize);\n'),
         ('env.season ? new Haze() : new FogExp2', 'new FogExp2'),
         ('      if (env.season) {\n        env.season.power = 1 - CLOUDED.fill * heaven + GLARE.fill * glare;\n'
-         "        env.season.uniforms.uFine.value = ctx.quality.level === 'low' ? 0 : 1;\n      }\n", ''),
+         '        env.season.drawAt(ctx.quality.level);\n      }\n', ''),
         ('      if (fog instanceof Haze) fog.mist = env.season!.mist;\n', ''),
         ('      key.shadow.map?.dispose();\n      mapped(quality.shadowSize);\n',
          '      key.shadow.mapSize.setScalar(quality.shadowSize);\n      key.shadow.map?.dispose();\n      key.shadow.map = null;\n'),
@@ -148,7 +213,7 @@ LAYERS = {
                    ('VERTEX', 'FRAGMENT'), '12631b536f74cd3246da65a4a2fee5a1581463ceabaaa20e64dcddef2392603a'),
     'vfx/telegraphs': ('a0190460b4bf53350cd0cebb9192ef350d62d645536689da0b34aa0c8364db99',
                        ('FRAGMENT',), '36ca7bebf3567b10ebe6ee60785a93f7cc324f6e5db06d68ef402f175ae90f82'),
-    'world/weather': ('124c10728cf047e4ff88f49167f72340d90d9edeb63d857f54cd94d0be749534',
+    'world/weather': ('53eeed4442ef9fc3727edc816b2cfc9a0e1a1a234e997bcae840b93869dcb2b3',
                       ('ROTATE', 'FALLING', 'FLOATING'), '591406dd1484766df8fda57173bd98c58167f9f1dcebdb76003c6a9dcf93eeb2'),
 }
 

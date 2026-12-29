@@ -3,6 +3,7 @@ import { DoubleSide, ShaderMaterial, type BufferGeometry, type Color, type IUnif
 import type { BiomeId } from '../../game/types';
 import type { RenderContext } from '../contracts';
 import { SOUL_COLOR } from '../palette';
+import { leafOf } from '../plants';
 import { LOCAL_LIGHT_GLSL } from '../stylized';
 import { RingBatch } from './batch';
 import { rand } from './math';
@@ -112,7 +113,7 @@ export class Debris {
     private readonly ctx: RenderContext,
     uniforms: Record<string, IUniform>,
   ) {
-    const make = (season: BiomeId) => flurry(ctx, season, ctx.assets.parts('trees', NODES[season].node)[0].geometry.clone(), uniforms, false, CAPACITY);
+    const make = (season: BiomeId) => flurry(ctx, season, leafOf(ctx, NODES[season].node).clone(), uniforms, false, CAPACITY);
     this.batches = { spring: make('spring'), summer: make('summer'), autumn: make('autumn'), winter: make('winter') };
   }
 
