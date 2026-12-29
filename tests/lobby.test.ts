@@ -9,7 +9,7 @@ import type { LobbyProps } from '../src/ui/lobby/Lobby';
 import { Title } from '../src/ui/screens/Title';
 import { TowerHub } from '../src/ui/screens/TowerHub';
 import { hud, INITIAL_HUD, type GameCommands } from '../src/ui/store';
-import { VERSION } from '../src/world/protocol';
+import { FORMER, VERSION } from '../src/world/protocol';
 import { stage } from './world/stage';
 
 const session = (more: Partial<Session> = {}) => ({ v: VERSION, invite: false, name: null, callings: ['sword', 'fist', 'seal'], provider: 'Google', ...more }) as Session;
@@ -326,6 +326,19 @@ describe('friends', () => {
     await page.press('Back');
     expect(page.find('lobby__invite')).toBeUndefined();
     expect(page.mode('Arena')!.attributes['aria-pressed']).toBe('true');
+  });
+});
+
+describe('the version', () => {
+  const shut = async (v: number) => {
+    const page = await lobby({ ...owner, arena: true, v });
+    return ['Open World', 'Arena'].map((name) => page.mode(name)!.attributes['data-shut']);
+  };
+  it.each([FORMER, VERSION])('%i is spoken here: the former one with everybody who has not been given the four skills', async (v) => {
+    expect(await shut(v)).toEqual([undefined, undefined]);
+  });
+  it('of a later server is not, and the page has to be loaded again', async () => {
+    expect(await shut(VERSION + 1)).toEqual(['true', 'true']);
   });
 });
 
