@@ -1,9 +1,9 @@
-import { Activity, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Activity, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { present, within, nextAtDock } from '../world/hub';
 import { nameOfKey } from '../engine/keys';
 import { WorldApp } from '../engine/WorldApp';
 import { flags } from '../flags';
-import { languageOf, type PlainKey } from '../i18n';
+import { languageOf, type PlainKey, type Say } from '../i18n';
 import { useT } from '../i18n/useT';
 import type { LoadedAssets } from '../render/assets';
 import { serverNow } from '../net/world';
@@ -60,7 +60,7 @@ import { enabled } from '../world/journey';
 import { hasStature, profile, reached } from '../world/progression';
 import { waitingSouls } from '../world/relics';
 import { joined, listed, readSaid, say, sign, thing, type Saying, type Word } from '../world/say';
-import { kept, nameOf, opening, placeIn, signIn, useLines, useWords, wordFrame, wordsNow } from './words';
+import { kept, linesNow, nameOf, opening, placeIn, signIn, useLines, useWords, wordFrame, wordsNow } from './words';
 import { chapters, WorldAdventure, type Page } from './WorldAdventure';
 import { WorldJournal } from './WorldJournal';
 import { HuntMap, huntOf, huntProgress, huntTask, lordTip, outingPage } from './WorldHunts';
@@ -139,6 +139,8 @@ function Arriving({ progress }: { progress: number }) {
   );
 }
 
+/** What somebody of the party calls. */
+const callOf = ({ text, said }: Signal): Word => kept(text, said && [said]);
 const dashReady = (f: Frame, self: Pose) =>
   Math.max(0, 1 - dashIn(f, self) / (f.duel ? terms : frameData[self.calling ?? 'sword']).dash.cooldown);
 function fieldHint(state?: Extract<Frame['warden'], { count: number }>): Saying {
@@ -172,7 +174,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
   const [progress, load] = useState(0);
   const [lost, graphics] = useState(false);
   const [status, setStatus] = useState<Word>(''),
-    [notice, tell] = useState<Said>(),
+    [note, tell] = useState<Said>(),
     [blocked, block] = useState<Word>('');
   const [pinned, setPin] = useState<{ area: Area; id: string }>(),
     [team, setTeam] = useState<Team>();
@@ -203,7 +205,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
   blows.current ??= new Tally();
   /** The arena looked for an opponent when it was heard of last, and what it had found. `cut`: the connection was lost since. */
   const seeking = useRef({ on: false, cut: false, wide: false, shade: false });
-  const [ping, setPing] = useState<Signal>();
+  const [heard, setPing] = useState<Signal>();
   const signalTimer = useRef(0);
   const first = useRef<Visit | null>(null);
   const known = useRef<Hero>(undefined);
@@ -216,9 +218,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
     let disposed = false;
     const read = (said: Word) => wordsNow(app.current?.link.hero)(said);
     const toast = (said: Word, weight: number) => {
-      const text = read(said);
-      notes.current!.add(text, weight);
-      return text;
+      notes.current!.add(read(said), weight, undefined, () => read(said));
     };
     const engine = new WorldApp(
       host.current!,
@@ -270,8 +270,8 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
         if (m.op === 'team') {
           setTeam(m);
           if (m.ping) {
-            const { text, said } = m.ping;
-            setPing({ ...m.ping, text: toast(kept(text, said && [said]), PARTY) });
+            setPing(m.ping);
+            toast(callOf(m.ping), PARTY);
             clearTimeout(signalTimer.current);
             signalTimer.current = window.setTimeout(() => setPing(undefined), 12000);
           } else
@@ -328,6 +328,8 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
   const { hero, frame, self, actors = [] } = live.current ?? {};
   const t = useLines(hero),
     v = useWords(hero);
+  const notice = note && { ...note, text: note.again?.() ?? note.text },
+    ping = useMemo(() => heard && { ...heard, text: v(callOf(heard)) }, [heard, v]);
   /** In the arena there is no way to go, nobody to talk to and nothing to pick up. */
   const apart = !!frame?.arena,
     search = fights?.search;
@@ -893,7 +895,9 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
   useEffect(() => {
     if (!flags.keys || !hero || !ready || choice || touch) return;
     const news = tidings(hero.xp > 0);
-    if (news) notes.current!.add(`${news.title(t)} · ${news.line(t)}`, SAVED, news.read);
+    if (!news) return;
+    const says = (t: Say) => `${news.title(t)} · ${news.line(t)}`;
+    notes.current!.add(says(t), SAVED, news.read, () => says(linesNow(hero)));
   }, [ready, !!choice, touch, !!pad]);
   return (
     <main lang={languageOf('world')}>

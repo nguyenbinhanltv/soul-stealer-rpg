@@ -18,7 +18,7 @@ export default area({
   fought: 'Matches',
   medals: 'Medals',
   asks: '{name} challenges you',
-  asksEven: '{name} challenges you with equal strength',
+  asksEven: '{name} challenges you · equal strength',
   waits: 'Waiting for {name}',
   flying: 'Flag up: {kind}',
   resting: 'You can fight again in {seconds} s',
