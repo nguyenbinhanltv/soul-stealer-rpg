@@ -3,42 +3,14 @@ import { describe, expect, it } from 'vitest';
 import { Interest } from '../../server/world/interest';
 import { fresh } from '../../src/world/crafts/craft';
 import { flash, full, heat, myriad, pass, skills, stages, wheel } from '../../src/world/crafts/sword';
-import { HZ, key, slotKeys, type Effect, type Kind } from '../../src/world/protocol';
-import { distance, offset } from '../../src/world/shore';
+import { HZ, key, slotKeys, type Effect } from '../../src/world/protocol';
+import { offset } from '../../src/world/shore';
 import { slotsOf } from '../../src/world/skills';
 import { stance } from '../../src/world/stances';
 import type { Mob } from '../../src/world/zone';
-import { field, fighter } from './arena';
+import { field, fighter, stand, type Spot } from './arena';
 
-type Spot = [Kind, number, number];
-type Told = Pick<Effect, 'type' | 'skill' | 'amount'> & { at: number };
-/** Somebody with all of his skills on open ground, and enemies who only stand there. */
-function ground(...foes: Spot[]) {
-  const f = field(fighter('sword', ['slash', 'crush'], false, true, true), ...foes),
-    { p, z, mobs } = f;
-  p.immune = 0;
-  p.face = 0;
-  const craft = p.craft!,
-    told: Told[] = [],
-    eyes = new Interest();
-  let began = 0;
-  const run = (ticks: number, keys = 0, x = 0, y = 0) => {
-    if (keys) began = z.t + 1;
-    for (let i = 0; i < ticks; i++) {
-      f.tick(i ? 0 : keys, x, y);
-      for (const { type, skill, amount } of z.effectsFor(p, undefined, new Map())) told.push({ type, skill, amount, at: z.t - began });
-      z.events.length = 0;
-    }
-  };
-  const hurt = (n = 5) => (z as unknown as { hurt(p: object, n: number): void }).hurt(p, n);
-  /** Its stance goes at once. */
-  const open = (m = mobs[0]) => z.stances.wear(m, 1e6, false, z.t);
-  const frame = () => eyes.frame(z, p, 0);
-  /** In which frames it got to which stage. */
-  const came = (skill: string) => told.filter((e) => e.type === 'act' && e.skill === skill).map((e) => [e.amount, e.at]);
-  const start = { x: p.x, z: p.z };
-  return { ...f, craft, run, hurt, open, frame, told, came, start, mob: mobs[0], gone: () => distance(start, p) };
-}
+const ground = (...foes: Spot[]) => stand('sword', ['slash', 'crush'], foes);
 const { q, r, f: finish, e } = slotKeys;
 
 it('has four slots with the feature, and one without it, whose page is told nothing new', () => {

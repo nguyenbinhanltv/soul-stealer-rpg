@@ -4,10 +4,11 @@ import { features, unlock } from '../../src/world/journey';
 import { moves, type Calling } from '../../src/world/callings';
 import { freshHero, recipes, type Family, type Hero } from '../../src/world/build';
 import type { Fighter } from '../../src/world/hits';
-import { HZ, key, type Kind } from '../../src/world/protocol';
+import { HZ, key, type Effect, type Kind } from '../../src/world/protocol';
 import { camps, distance, nearer, offset, pt, type Point } from '../../src/world/shore';
 import { Zone, type Mob } from '../../src/world/zone';
 import { Encounter } from '../../server/world/encounter';
+import { Interest } from '../../server/world/interest';
 
 /** What the tests of the callings share: open ground, a careful player, and how long one of each takes. `whole`: with all the
  * skills of his calling, and not only the first one. */
@@ -40,6 +41,36 @@ export function field(h: Hero, ...at: [Kind, number, number][]) {
   };
   z.activeCamps = [0];
   return { z, p, mobs, tick };
+}
+
+export type Spot = [Kind, number, number];
+type Told = Pick<Effect, 'type' | 'skill' | 'amount'> & { at: number };
+/** Somebody with all of his skills on open ground, and enemies who only stand there. */
+export function stand(calling: Calling, pair: [Family, Family], foes: Spot[]) {
+  const f = field(fighter(calling, pair, false, true, true), ...foes),
+    { p, z, mobs } = f;
+  p.immune = 0;
+  p.face = 0;
+  const craft = p.craft!,
+    told: Told[] = [],
+    eyes = new Interest();
+  let began = 0;
+  const run = (ticks: number, keys = 0, x = 0, y = 0) => {
+    if (keys) began = z.t + 1;
+    for (let i = 0; i < ticks; i++) {
+      f.tick(i ? 0 : keys, x, y);
+      for (const { type, skill, amount } of z.effectsFor(p, undefined, new Map())) told.push({ type, skill, amount, at: z.t - began });
+      z.events.length = 0;
+    }
+  };
+  const hurt = (n = 5) => (z as unknown as { hurt(p: object, n: number): void }).hurt(p, n);
+  /** Its stance goes at once. */
+  const open = (m = mobs[0]) => z.stances.wear(m, 1e6, false, z.t);
+  const frame = () => eyes.frame(z, p, 0);
+  /** In which frames it got to which stage. */
+  const came = (skill: string) => told.filter((e) => e.type === 'act' && e.skill === skill).map((e) => [e.amount, e.at]);
+  const start = { x: p.x, z: p.z };
+  return { ...f, craft, run, hurt, open, frame, told, came, start, mob: mobs[0], gone: () => distance(start, p) };
 }
 
 /** Press what a careful player would: walk up, guard the blow that is due, use the second button when it is ready. */

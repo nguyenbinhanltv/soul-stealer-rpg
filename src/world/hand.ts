@@ -78,7 +78,10 @@ export class SkillLead {
     const frame = progress * moveOf({ calling, anim })!.total;
     return stages
       .filter(([stage, from]) => frame >= from && frame < from + LATE && this.first(lead, stage))
-      .map(([amount]) => ({ type: 'act', told: 'ahead', skill: anim, amount, by: calling === 'sword' ? undefined : calling, ...lead.from, to: lead.to }));
+      .map(([amount]) => ({
+        ...{ type: 'act', told: 'ahead', skill: anim, amount, by: calling === 'sword' ? undefined : calling, family: lead.family },
+        ...{ ...lead.from, to: lead.to },
+      }));
   }
 }
 

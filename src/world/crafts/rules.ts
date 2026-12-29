@@ -21,6 +21,10 @@ export type Rules = {
   step?(z: Zone, p: Adept): void;
   /** Whether it is the move that takes him along on this tick, and not his feet. */
   carry?(z: Zone, p: Adept): boolean;
+  /** Whether his arms are too busy to cut or to guard. */
+  busy?(z: Zone, p: Adept): boolean;
+  /** Whether he stops this blow, which he has neither dodged nor guarded. */
+  wards?(z: Zone, p: Adept, m: Mob): boolean;
   /** What is left of a blow that hits him. */
   taken?(z: Zone, p: Adept, damage: number): number;
   /** Whether he goes on with what he does under a blow that would stop anybody else, even a heavy one. */

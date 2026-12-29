@@ -2,6 +2,7 @@ import { SLASH } from '../game/config';
 import type { Family, Hero, Preset } from './build';
 import { enabled } from './journey';
 import type { Art, Loadout } from './arts';
+import { ward as behind } from './crafts/fist';
 import type { Bench } from './workshop';
 import { frameData, isDown, second, secondsOf, type Move } from './moves';
 import { requireRule } from './rules';
@@ -68,6 +69,8 @@ export const lunge = (from: Point, to: Point, body = 0) => ({
   face: toward(from, to),
   speed: Math.min(rush.length, Math.max(0, distance(from, to) - rush.gap - body)) / rush.travel,
 });
+/** The whole of it with nobody there. Only whoever has all his skills may set off like that. */
+export const leap = (face: number) => ({ face, speed: rush.length / rush.travel });
 /** Nét phù: the third stroke runs along a line, `half` metres to either side, or bursts around whom it meets. */
 export const stroke = { half: 0.8, burst: 2.4, broad: 2.6 } as const;
 /** Bày Trận: a circle on the ground that goes off once and then burns whoever stands in it every second. An enemy coming
@@ -87,7 +90,11 @@ const rooted: ReadonlySet<string> = new Set(
   Object.values(frameData).flatMap((moves) => Object.entries<Move>(moves).flatMap(([anim, move]) => (move.rooted ? [anim] : []))),
 );
 /** How fast somebody walks while striking, and that he does not while he is down. */
-export const stride = (anim: string) => (isDown(anim) || rooted.has(anim) ? 0 : anim.startsWith('slash') || anim === 'rush' || anim === 'inscribe' ? 0.65 : 1);
+export function stride(anim: string) {
+  if (isDown(anim) || rooted.has(anim)) return 0;
+  if (anim === 'ward' || anim === 'ward_hold') return behind.walks;
+  return anim.startsWith('slash') || anim === 'rush' || anim === 'inscribe' ? 0.65 : 1;
+}
 
 /** Those a player may take. */
 export const opened: readonly Calling[] = callings;

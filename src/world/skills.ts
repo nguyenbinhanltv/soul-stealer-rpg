@@ -51,8 +51,8 @@ export const single = ({ x, z, keys }: Input): Input => {
 export const restOf = (f: Pick<Frame, 'cast' | 'rests'>, { calling }: Pick<Pose, 'calling'>, slot: Slot) =>
   f.rests ? (f.rests[slot] ?? 0) : slot === homeOf(calling) ? f.cast : 0;
 
-/** Those that go to an enemy and cannot leave without one. */
-const aimed: ReadonlySet<string> = new Set(['cast', 'rush']);
+/** Those that go to an enemy and cannot leave without one. With all his skills a fist fighter rushes on without. */
+const aimed = (id: string, craft?: Craft) => id === 'cast' || (id === 'rush' && !craft);
 /**
  * Why a skill does nothing when it is asked for now, the same on both sides. While its rest is almost over the press waits, and
  * right after its use another one is only the same finger once more.
@@ -66,7 +66,7 @@ export function refusal(
   if (move.needs === 'circle' && !has.circle) return 'circle';
   const lacks = lackOf(calling, id, has);
   if (lacks) return lacks;
-  return aimed.has(id) && !has.foe ? 'far' : undefined;
+  return aimed(id, has.craft) && !has.foe ? 'far' : undefined;
 }
 /** How long the page says so, in ticks. */
 export const refusedFor = 72;
