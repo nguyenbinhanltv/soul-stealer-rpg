@@ -48,7 +48,16 @@ On screen a wave of the tower is a floor (`Tầng`, `Floor`), and every fifth on
 
 What the rules call things is English, and stays in `src/game/config.ts`, because it counts towards their hash. The interface goes by the id instead: `t('foes.husk')`, `t('gifts.gale')`. `ui/lords.ts` finds the line for a lord by what the rules call it. News of a fight is made in `ui/notices.ts`: `GameApp` hands on what happened, and the words are only picked as they are drawn, so they change with the language in the middle of a run. `tests/hud-words.test.ts` holds the English lines against the rules.
 
-`tests/words.test.ts` counts the texts each file still says by itself and fails when a file gains any. `WORDS=write pnpm exec vitest run tests/words.test.ts` writes the numbers down again. Text in `src/game/config.ts` is part of the rules a run is held against, and the server says what is in `src/world`, so neither is counted yet.
+**The rules and the server of the open world speak in codes.** `src/world/say.ts` names a line of the dictionary and what goes into it: `say('receipts.opened', { what: thing('sun'), ash: 60 })`. That is a `Saying`, and a receipt, a refusal (`RuleError`), a note, a line on the canvas and a hint of a lesson all carry one.
+
+- **Who reads it:** `useWords(hero)` in a component and `wordsNow(hero)` in plain code, both in `src/ui/words.ts`. The page chooses the language and the class. The server never does.
+- **Names of people** go in as `{ id, name }`. They are never put into other words, and React escapes them. Erasing somebody finds them by the id.
+- **The sentence of before** goes along as `message`, in Vietnamese, beside `said`. A page from before the codes shows it, and a page of today shows it when it meets a code it does not know. Both are only added, so the version of the protocol stays. The sentence can go once no page from before the codes is served.
+- **Who may be named:** the areas in the book of `say.ts`, and nothing else. `tests/world/codes.test.ts` finds every code in the source and fails for one without words in both languages.
+
+**A class says some lines in its own words.** They stand beside the common line, as `cut_fist` and `cut_seal` beside `cut`, and `useWords` takes them by itself. The pages still hold most lines in Vietnamese. `voiceOf(hero)` in `src/world/voice.ts` finds those by the whole line, or by what stands between two points, and never looks inside one. So a line that is put together, such as `'Tập ' + name`, needs its pieces read first. `tests/world/voicePages.test.ts` draws every page for a fighter with fists and one with seals and fails when a sword is left.
+
+`tests/words.test.ts` counts the texts each file still says by itself and fails when a file gains any. `WORDS=write pnpm exec vitest run tests/words.test.ts` writes the numbers down again. Text in `src/game/config.ts` is part of the rules a run is held against, and the tables in `src/world` still hold what the pages of the open world say, so neither is counted yet.
 
 ## Switches
 

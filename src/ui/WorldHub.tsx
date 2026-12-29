@@ -46,6 +46,7 @@ export function Readout({
   sheet,
   bladePhase,
 }: Live & { bladePhase?: (slot: number) => BladePhase; loss?: number; offline: boolean; sheet?: boolean; open?: () => void }) {
+  const t = useT('world');
   const c = self.calling ?? 'sword',
     v = voiceOf(hero),
     martial = profile(hero),
@@ -112,7 +113,7 @@ export function Readout({
             ) : cue ? (
               <span>{cue}</span>
             ) : f.auto ? (
-              <i role="img" aria-label={v('Tự chém')}>
+              <i role="img" aria-label={t('glossary.auto')}>
                 <Icon name="wheel" />
               </i>
             ) : null)}
@@ -350,7 +351,6 @@ export function Commands({ hero, frame: f, self, touch, trying, invite, mute, re
       cool={<Countdown ticks={ticks} />}
     />
   );
-  const auto = v('Tự chém');
   const forge = v('Kiếm phổ');
   // Neither the map nor what belongs to the way is of any use in the arena.
   const outside = !trying && !f.arena;
@@ -359,7 +359,7 @@ export function Commands({ hero, frame: f, self, touch, trying, invite, mute, re
     <>
       {trying ? (
         <nav className="quick hub-trial">
-          {utility('toggleAuto', auto, <Icon name="wheel" />)}
+          {utility('toggleAuto', t('glossary.auto'), <Icon name="wheel" />)}
           {utility('mute', t('common.sound'), <Icon name={mute ? 'silence' : 'sound'} />)}
         </nav>
       ) : (
@@ -371,7 +371,7 @@ export function Commands({ hero, frame: f, self, touch, trying, invite, mute, re
             !f.practice &&
             utility(
               'toggleAuto',
-              auto,
+              t('glossary.auto'),
               <>
                 <Icon name="wheel" />
                 <span className="hub-sr">Auto</span>
@@ -391,7 +391,7 @@ export function Commands({ hero, frame: f, self, touch, trying, invite, mute, re
           {!flags.keys && outside && hex('map', 'Bản đồ', <Icon name="map" />, <ActionHint action="map" />)}
           {!trying &&
             !f.practice &&
-            hex('toggleAuto', auto, <Icon name="wheel" />, <ActionHint action="toggleAuto" />)}
+            hex('toggleAuto', t('glossary.auto'), <Icon name="wheel" />, <ActionHint action="toggleAuto" />)}
           {hex('slash', v('Chém') + ' / Đỡ', <Icon name={slash} brushed />, <ActionHint action="slash" />)}
           {flags.keys && dash}
           {skillsShown(f, self, touch).map(({ slot, rest }) =>

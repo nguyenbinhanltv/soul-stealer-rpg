@@ -6,6 +6,7 @@ import { profile } from './progression';
 import { distance, places } from './shore';
 import { requireRule } from './rules';
 import { joined, numbered, say, thing, type Saying } from './say';
+import { voiceOf } from './voice';
 
 /** The optional marks of expansion-balance.md. They follow the total tu vi, never wait for a door
  * and never change damage, health or speed. Everything can be finished alone. */
@@ -124,7 +125,7 @@ export function focusTask(h: Hero): [id: string, text: string] | undefined {
   const f = merits(h)?.focus;
   if (!f) return;
   const n = h.mastery[f],
-    name = familyName[f];
+    name = voiceOf(h)(familyName[f]);
   if (n >= 48 && !h.quests.includes('test-' + f)) return ['dummy', 'Thử ' + name + ' tại hình nhân'];
   if (n >= 960) return h.quests.includes('master-' + f) ? undefined : ['dummy', 'Mở nét mực ' + name + ' tại hình nhân'];
   const next = n < 48 ? 48 : n < 240 ? 240 : 960;
@@ -138,10 +139,11 @@ export function snapshot(h: Hero): Setup {
     kit: h.journey?.arts?.kits[h.active],
   });
 }
-export const setupText = (s: Setup) => {
+export const setupText = (h: Hero, s: Setup) => {
   const p = s.preset;
   const weapon = { reed: 'Kiếm trúc', sun: 'Nhật kiếm', mist: 'Vũ kiếm' }[p.weapon as string] ?? 'Kiếm trúc';
-  return [p.root === 'focus' ? 'Phản Kiếm' : 'Lướt Kiếm', weapon, p.pair.map((f) => familyName[f]).join(' và ')].join(' · ');
+  const v = voiceOf(h);
+  return [v(p.root === 'focus' ? 'Phản Kiếm' : 'Lướt Kiếm'), v(weapon), p.pair.map((f) => v(familyName[f])).join(' và ')].join(' · ');
 };
 /** Every part was owned when it was written down. Pieces melted since then fall back to the original of that model. */
 function wear(h: Hero, s: Setup) {

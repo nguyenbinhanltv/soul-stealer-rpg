@@ -7,7 +7,7 @@ import { requireRule } from './rules';
 import { numbered, say, thing, type Said, type Saying } from './say';
 
 export const forms = ['Đón kiếm', 'Qua bóng', 'Ba nhịp', 'Tam thức'];
-export const tasks = ['Đỡ chuẩn khi vòng đỏ khép', 'Lướt đúng nhịp rồi phóng kiếm', 'Đỡ chuẩn rồi tự chém đủ ba nhát'];
+export const tasks = ['Đỡ chuẩn khi vòng đỏ khép', 'Lướt đúng nhịp rồi phóng kiếm', 'Đỡ chuẩn rồi tự tay chém đủ ba nhát'];
 export const cues = [
   ['Chờ tới khi vành sáng vừa chạm viền ngoài mới chạm Chém.', 'Đừng giữ Chém, chỉ bấm một lần sát nhịp cuối.'],
   [
@@ -15,11 +15,10 @@ export const cues = [
     'Hãy lướt dọc mép đòn sắp nện. Phóng kiếm khi thấy Tĩnh Thủy.',
   ],
   [
-    'Đỡ chuẩn rồi tự chém đều tay ba lần. Nhát cuối phải chạm hình nhân.',
+    'Đỡ chuẩn rồi tự tay chém đều ba lần. Nhát cuối phải chạm hình nhân.',
     'Sau khi đỡ, đứng sát hình nhân. Bấm nhát tiếp ngay trước khi nhát trước dứt.',
   ],
 ];
-export const loan = 'Nguyệt Đao · Phá Sơn +0';
 /** How somebody solved a form, counted by the server in ticks. Never a recording of keys.
  * Guard and dash: before the blow lands. Far: tenths of a metre from the dummy when the dash starts.
  * Side: eighths of a turn from the dummy. Cast: after the dodge. Cuts: the pause before each of the three. */
@@ -63,8 +62,6 @@ export type School = {
 /** '201' for the last form first. Undefined unless each of the three is there once. */
 export const orderOf = (key: string) =>
   /^[0-2]{3}$/.test(key) && new Set(key).size === 3 ? [...key].map(Number) : undefined;
-export const named = (l: Pick<Lesson, 'form' | 'order'>) =>
-  l.order ? 'Bài tự ghép · ' + l.order.map((i) => forms[i]).join(', ') : forms[l.form];
 export const formSaid = (l: Pick<Lesson, 'form' | 'order'>): Saying => {
   if (!l.order) return numbered('form', l.form);
   const [first, second, third] = l.order.map((i) => numbered('form', i));

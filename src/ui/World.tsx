@@ -46,6 +46,7 @@ import { WorldArena, Facing, tally } from './WorldArena';
 import { WorldGate } from './WorldGate';
 import { forPin, Forge, gateText, localActions, MapPanel, Party, type Team } from './WorldPanels';
 import { forms as lessons } from '../world/teaching';
+import { callingOf } from '../world/callings';
 import { enabled } from '../world/journey';
 import { hasStature, profile, reached } from '../world/progression';
 import { waitingSouls } from '../world/relics';
@@ -586,7 +587,7 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
       return (
         <>
           <p>{t('worldSettings.shared')}</p>
-          <SettingsPage mode="world" game={game} touch={touch} preview={!!frame.areaPreview} sound={game.level} reset={() => game.resetSettings()} say={v} />
+          <SettingsPage mode="world" game={game} touch={touch} preview={!!frame.areaPreview} sound={game.level} reset={() => game.resetSettings()} calling={enabled(hero, 'classes') ? callingOf(hero) : undefined} />
         </>
       );
     if (page === 'arena') return apart ? <WorldArena {...fields} view={fights} /> : null;

@@ -30,7 +30,6 @@ import type { SaleView } from '../../src/world/market';
 import { doors } from '../../src/world/progression';
 import { HZ, type Frame, type Pose } from '../../src/world/protocol';
 import { places } from '../../src/world/shore';
-import { voice } from '../../src/world/voice';
 import { Zone } from '../../src/world/zone';
 import { stage } from './stage';
 
@@ -344,7 +343,7 @@ it('says what a companion of this grade brings, and the bonded sword with the re
 
 it('calls each setting the same for the eye and for a screen reader', async () => {
   for (const calling of ['sword', 'fist', 'seal'] as const) {
-    const page = await stage(() => h(SettingsPage, { mode: 'world', preview: true, touch: true, sound: 'full', game: { set: nothing }, say: voice(calling) }));
+    const page = await stage(() => h(SettingsPage, { mode: 'world', preview: true, touch: true, sound: 'full', game: { set: nothing }, calling }));
     const lines = page.each('P').filter((e) => e.attributes.class === 'settings__label');
     const told = page.each('DIV').flatMap((e) => (e.attributes.role === 'group' ? e.attributes['aria-label'] : []));
     expect(told).toEqual(lines.map((e) => e.firstChild!.textContent));

@@ -441,7 +441,7 @@ function Comparison({ hero, item }: { hero: Hero; item: Equipment }) {
           {sets[before.resonance]} <Mark of="next" /> {sets[after.resonance]}
         </p>
       )}
-      {!!lost.length && <p className="world-alert">Mất {v(lost.join(' · '))}</p>}
+      {!!lost.length && <p className="world-alert">Mất {lost.join(' · ')}</p>}
     </div>
   );
 }
@@ -837,7 +837,6 @@ export function Party({
   children?: ReactNode;
 }) {
   const group = team?.members ?? [],
-    v = useWords(hero),
     t = useT('world');
   const ferry = marks(area).ferry;
   const away = distance(self, ferry);
@@ -878,7 +877,7 @@ export function Party({
           </p>
         </>
       ) : (
-        <p>{v('Mời kiếm sĩ gần bạn.')} Mỗi người nhận phần thưởng dựa trên đóng góp riêng.</p>
+        <p>Mời nhân vật gần bạn. Mỗi người nhận phần thưởng dựa trên đóng góp riêng.</p>
       )}
       {group.length > 1 && away > boardingRadius && (sailing || area === 'lake' || hero.quests.includes('gate')) && (
         <div className="world-row choice choice--words">
@@ -946,7 +945,7 @@ export function Party({
       {children}
       <h3 className="display">Ở gần</h3>
       {!actors.some((a) => a.kind === 'ronin' && a.id !== self.id && !group.some((m) => m.id === a.id)) && (
-        <p>{v('Chưa có kiếm sĩ nào khác ở gần.')}</p>
+        <p>Chưa có nhân vật nào khác ở gần.</p>
       )}
       {actors
         .filter((a) => a.kind === 'ronin' && a.id !== self.id && !group.some((m) => m.id === a.id))

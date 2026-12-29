@@ -5,6 +5,7 @@ import arms from './arms';
 import choices from './choices';
 import common from './common';
 import controls from './controls';
+import craft from './craft';
 import dealings from './dealings';
 import fight from './fight';
 import foes from './foes';
@@ -28,4 +29,4 @@ import title from './title';
 import world from './world';
 import worldSettings from './worldSettings';
 
-export default { account, arena, arms, choices, common, controls, dealings, fight, foes, gate, gifts, glossary, hub, hunts, keys, lessons, lobby, notices, receipts, refusals, relics, settings, tales, things, tidings, title, world, worldSettings };
+export default { account, arena, arms, choices, common, controls, craft, dealings, fight, foes, gate, gifts, glossary, hub, hunts, keys, lessons, lobby, notices, receipts, refusals, relics, settings, tales, things, tidings, title, world, worldSettings };

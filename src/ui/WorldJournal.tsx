@@ -227,13 +227,13 @@ export function WorldJournal({
   );
   const farewell = (
     <>
-      <h3 className="display">{v('Xóa kiếm sĩ')}</h3>
+      <h3 className="display">Xóa nhân vật</h3>
       {held?.until ? (
         <p>{t('account.eraseLater', { until: moment(t, held.until) })}</p>
       ) : confirm === 'erase' ? (
         <Confirm
           label={journal?.devices ? 'Đăng nhập để xóa' : 'Xóa ' + hero.name}
-          cancel={v('Giữ kiếm sĩ')}
+          cancel="Giữ nhân vật"
           busy={busy}
           onConfirm={() => void action('erase')}
           onCancel={() => ask('')}
@@ -246,7 +246,7 @@ export function WorldJournal({
         </Confirm>
       ) : (
         <Button disabled={busy} onClick={() => ask('erase')}>
-          {v('Xóa kiếm sĩ')}
+          Xóa nhân vật
         </Button>
       )}
     </>
@@ -388,7 +388,7 @@ export function WorldJournal({
           </>
         ) : (
           <>
-            <h3 className="display">{v('Giữ lại kiếm sĩ')}</h3>
+            <h3 className="display">Giữ lại nhân vật</h3>
             {journal.provider && (
               <div className="world-recipe">
                 <p>
@@ -401,7 +401,7 @@ export function WorldJournal({
                     onConfirm={() => void action('link')}
                     onCancel={() => ask('')}
                   >
-                    <p>{v('Giữ nguyên kiếm sĩ và kho.')} Khi liên kết xong, mã khôi phục khách sẽ hết hiệu lực.</p>
+                    <p>Giữ nguyên nhân vật và kho. Khi liên kết xong, mã khôi phục khách sẽ hết hiệu lực.</p>
                   </Confirm>
                 ) : (
                   <Button onClick={() => ask('link')}>Liên kết tài khoản</Button>
@@ -409,11 +409,11 @@ export function WorldJournal({
               </div>
             )}
             <p>
-              Lưu mã ở nơi riêng tư để chơi trên thiết bị khác hoặc {v('lấy lại kiếm sĩ')} khi mất cookie. Ai có mã đều có thể
+              Lưu mã ở nơi riêng tư để chơi trên thiết bị khác hoặc lấy lại nhân vật khi mất cookie. Ai có mã đều có thể
               tiếp quản nhân vật.
             </p>
             <p>
-              Trình duyệt này tự nhớ {v('kiếm sĩ')} khách, kể cả khi bạn nghỉ tới 180 ngày. Nghỉ lâu hơn hoặc đổi trình duyệt
+              Trình duyệt này tự nhớ nhân vật khách, kể cả khi bạn nghỉ tới 180 ngày. Nghỉ lâu hơn hoặc đổi trình duyệt
               thì cần mã còn hạn{journal.provider ? ' hoặc tài khoản đã liên kết' : ''}.
             </p>
             {journal.expires && (
@@ -448,7 +448,7 @@ export function WorldJournal({
                     ? 'Tạo mã mới sẽ làm mã cũ hết hiệu lực.'
                     : confirm === 'cancel'
                       ? 'Sau khi hủy, bạn chỉ còn phiên hiện tại để vào lại.'
-                      : v('Bạn sẽ cần mã khôi phục để vào lại kiếm sĩ này.')}
+                      : 'Bạn sẽ cần mã khôi phục để vào lại nhân vật này.'}
                 </p>
               </Confirm>
             ) : (

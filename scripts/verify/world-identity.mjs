@@ -76,7 +76,7 @@ try {
   provider.down = 'all';
   const refused = await s.session({ action: 'link' }, left.cookie);
   assert.equal(refused.status, 503);
-  assert.match(refused.body.error, /Kiếm sĩ khách vẫn dùng được/);
+  assert.match(refused.body.error, /Nhân vật khách vẫn dùng được/);
   assert.equal(refused.cookie, undefined);
   assert.equal((await s.session({ action: 'signin' })).status, 503);
   provider.down = 'token';

@@ -4,6 +4,7 @@ import { ALLOWED, type Field, type Settings } from '../../engine/settings';
 import { flags } from '../../flags';
 import { useT } from '../../i18n/useT';
 import type { ModeId } from '../../modes';
+import type { Calling } from '../../world/callings';
 import { Button } from '../parts/Button';
 import { Choice } from '../parts/Choice';
 import { KeyList } from '../parts/KeyList';
@@ -13,15 +14,16 @@ import { PARTS, SETTINGS, settingsIn, wordsOf } from './settings';
 interface Shared {
   mode: ModeId;
   game: Pick<GameCommands, 'set'>;
-  /** Puts a name into the words of his class. */
-  say?: (text: string) => string;
+  /** Whose words the names are in, where his class has some of its own. */
+  calling?: Calling;
 }
 
-function Line({ field, mode, game, say = (text) => text, now }: Shared & { field: Field; now?: string }) {
+function Line({ field, mode, game, calling, now }: Shared & { field: Field; now?: string }) {
   const t = useT(mode);
   const value = useHud((s) => s.settings[field]);
   const words = wordsOf(field, mode);
-  const label = say(t(words.label));
+  // Nothing is said by a name that is not in the dictionary.
+  const label = (calling && (t as (key: string) => string)(words.label + '_' + calling)) || t(words.label);
   const allowed: readonly Settings[Field][] = ALLOWED[field];
   const nameOf = (each: Settings[Field]) => t(SETTINGS[field].choices?.[String(each)] ?? `choices.${each}`);
   return (

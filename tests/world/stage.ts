@@ -134,6 +134,7 @@ export async function stage(draw: () => ReactNode) {
     find,
     button,
     each: (name: string) => all(body).filter((n) => n.nodeName === name),
+    nodes: () => all(body),
     again,
     text: (inside: Knot = body) => inside.textContent,
     /** As a finger does it: a locked button takes nothing. */

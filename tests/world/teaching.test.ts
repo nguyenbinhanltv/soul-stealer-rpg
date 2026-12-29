@@ -7,8 +7,8 @@ import { key, neutral, HZ } from '../../src/world/protocol';
 import { Practice, Dojo, solves } from '../../server/world/dojo';
 import {
   canTeach,
+  formSaid,
   lessonFor,
-  named,
   orderOf,
   school,
   solveLesson,
@@ -586,7 +586,7 @@ it('keeps the letters of the release before, which know one digit and no order',
   act('a', 'invite:b:3:0');
   const { lesson } = hero('b').journey!.school!.received!;
   expect(Object.keys(lesson).sort()).toEqual(['beat', 'form', 'key', 'loan', 'tip', 'v']);
-  expect(named(lesson)).toBe('Tam thức');
+  expect(spoken(formSaid(lesson))).toBe('Tam thức');
   act('b', 'accept:a');
   learn('b', 'letter');
   act('b', 'reply:a');

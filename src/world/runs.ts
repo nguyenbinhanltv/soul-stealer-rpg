@@ -74,7 +74,7 @@ export const duties: Record<Role, string>[] = [
   },
   {
     lead: 'Chạm thuyền rồi dẫn nó tới neo.',
-    blade: 'Chờ sát neo, tự chém khi chuông sáng.',
+    blade: 'Chờ sát neo, tự tay chém khi chuông sáng.',
     cover: 'Giữ thủ lĩnh quay lưng về phía thuyền, hoặc đỡ cú nện.',
   },
   {

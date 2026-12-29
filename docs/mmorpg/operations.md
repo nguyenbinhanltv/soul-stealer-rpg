@@ -191,7 +191,7 @@ Ba biến đầu lấy từ Secret `hon-kiem-world` trong namespace thử. Khôn
 
 Cờ `skills` trong `WORLD_FEATURES` mở bốn ô chiêu. Cờ đang tắt trên bản công khai và cần có `realm`. Mở cùng lúc với cờ `keys` của trang (`src/flags.ts`), để người chơi chỉ phải đổi thói quen một lần.
 
-- **Hai phiên bản.** Ai có cờ thì nói giao thức 3, ai chưa có thì vẫn nói giao thức 2, giống từng byte như trước. `GET /world/session` và câu trả lời khi tạo, khôi phục hoặc xác nhận nhân vật đều có phiên bản của người đó trong `v`. Dùng được với `WORLD_PREVIEW_IDS`.
+- **Hai phiên bản.** Ai có cờ thì nói giao thức 3, ai chưa có thì vẫn nói giao thức 2, giống như trước. Cả hai chỉ thêm các trường mã câu (`said`, `found`, `fell`) cạnh câu tiếng Việt cũ, trang cũ bỏ qua chúng. `GET /world/session` và câu trả lời khi tạo, khôi phục hoặc xác nhận nhân vật đều có phiên bản của người đó trong `v`. Dùng được với `WORLD_PREVIEW_IDS`.
 - **Trang cũ.** Trang nối bằng phiên bản kia nhận câu "Thế giới đã đổi phiên bản. Tải lại để tiếp tục." và kết nối đóng với mã 4002. Vì vậy, bật hoặc tắt cờ thì ai đang mở trang đều phải tải lại một lần.
 - **Rút lại.** Bỏ `skills` rồi khởi động lại. Không có thay đổi cấu trúc dữ liệu.
 

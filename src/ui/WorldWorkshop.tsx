@@ -165,7 +165,7 @@ export function WorldWorkshop({
               <>
                 <p>Trước · {describe(h)}</p>
                 <p>Sau · {describe(copy)}</p>
-                {hasStature(h) && !!losses(h, copy).length && <p className="world-alert">Mất {v(losses(h, copy).join(' · '))}</p>}
+                {hasStature(h) && !!losses(h, copy).length && <p className="world-alert">Mất {losses(h, copy).join(' · ')}</p>}
               </>
             )}
             {offer.cmd.endsWith(':wide') && wideNote}

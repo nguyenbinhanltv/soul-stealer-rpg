@@ -1,0 +1,88 @@
+import { createElement as h } from 'react';
+import { afterEach, expect, it, vi } from 'vitest';
+import { chapters, WorldAdventure, type AdventureProps, type Page } from '../../src/ui/WorldAdventure';
+import { WorldCompare } from '../../src/ui/WorldCompare';
+import { Forge, localActions } from '../../src/ui/WorldPanels';
+import { agenda } from '../../src/world/agenda';
+import { families, freshHero, recipes, type Hero, type Recipe } from '../../src/world/build';
+import type { Calling } from '../../src/world/callings';
+import { features, unlock } from '../../src/world/journey';
+import { doors } from '../../src/world/progression';
+import type { Frame, Pose } from '../../src/world/protocol';
+import { progressHint, quest } from '../../src/world/route';
+import { places } from '../../src/world/shore';
+import { voiceOf } from '../../src/world/voice';
+import { stage } from './stage';
+
+afterEach(() => vi.unstubAllGlobals());
+const nothing = () => {};
+const sword = /kiếm|chém|phóng|nhát|lưỡi|nguyệt đao|kinh lôi|phá sơn|(?<!\p{L})họ(?!\p{L})/iu;
+/** What is said of a sword and meant so: the class itself, a thing of the story, and another word that is spelt the same. */
+const meant = [/Kiếm Sĩ/, /^Nhặt vỏ kiếm gỗ$/, /XP đã kiếm/];
+
+/** Somebody who has come this far on the way. `way` picks what lies beside it. */
+function fighter(calling: Calling, xp: number, way: 0 | 1): Hero {
+  const hero = freshHero('An', calling);
+  unlock(hero, [...features], 0);
+  const j = hero.journey!,
+    told = Math.min(6, Math.floor(xp / 5000)),
+    passed = Math.min(doors.length, Math.floor(xp / 12000));
+  Object.assign(hero, { xp, ash: way * 2000, rootKnown: way > 0 });
+  hero.owned = (Object.keys(recipes) as Recipe[]).slice(0, Math.floor(xp / 2500));
+  hero.quests = xp < 5000 ? [] : ['shrine', 'bridge', 'bamboo', 'gate', 'test-slash', way ? 'test-pierce' : 'test-crush'];
+  for (const f of families) hero.mastery[f] = Math.floor(xp / 60);
+  Object.assign(hero.presets[0], way ? { weapon: 'sun', root: 'pursuit', sweep: true } : { weapon: 'mist', third: true });
+  j.book.passed = passed;
+  for (const d of doors.slice(0, passed))
+    Object.assign(j.book.trials[d.id], { at: 1, steps: d.hints.map(() => 'lesson') });
+  j.story.choices = Array.from({ length: told }, () => way);
+  if (told > 3) j.story.oath = 'later';
+  j.story.pinned = way ? 'work3' : 'story';
+  if (way) {
+    j.merits!.focus = 'pierce';
+    j.arts!.kits[0] = { art: 'breath', alternate: false, bond: 'slash' };
+  }
+  return hero;
+}
+
+it('shows somebody who is no swordsman every page without a sword', async () => {
+  const left = new Set<string>();
+  let read = 0;
+  const hear = (text: string) => {
+    read++;
+    if (sword.test(text) && !meant.some((m) => m.test(text))) left.add(text);
+  };
+  for (const calling of ['fist', 'seal'] as const)
+    for (const [xp, way] of [[60, 0], [700, 1], [6500, 0], [13000, 1], [60000, 0], [130000, 1]] as const) {
+      const hero = fighter(calling, xp, way),
+        other = structuredClone(hero),
+        v = voiceOf(hero);
+      Object.assign(other.presets[0], { weapon: 'reed', root: 'focus', pair: ['pierce', 'crush'], sweep: !way, spread: true });
+      const self = { id: 'a', kind: 'ronin', calling, area: 'shore', ...places.dummy } as unknown as Pose;
+      const frame = {
+        ...{ tick: 600, area: 'shore', areaPreview: true, camps: [0, 1], skills: [], blades: [] },
+        gate: { phase: way ? 'fight' : 'ready', left: 0 },
+      } as unknown as Frame;
+      const props: AdventureProps = { hero, self, frame, send: nothing, track: nothing, open: nothing };
+      hear(progressHint(hero));
+      hear(v(quest(hero, frame, self, 0)[1]));
+      for (const [, name] of localActions(props)) hear(v(name));
+      for (const step of agenda(hero, 0)) [step.title, step.detail].map(v).forEach(hear);
+      const drawn = [
+        ...([...Object.keys(chapters), 'relics', 'hunts'] as Page[]).map((page) => () => h(WorldAdventure, { page, ...props })),
+        ...['Kiếm kỹ', 'Trang bị', 'Phi kiếm', 'Nét mực'].map((tab) => () => h(Forge, { ...props, open: nothing, tab, setTab: nothing })),
+        () => h(WorldCompare, { before: hero, after: other }),
+        () => h(WorldCompare, { before: other, after: hero }),
+      ];
+      for (const draw of drawn) {
+        vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: nothing, removeEventListener: nothing }));
+        const page = await stage(draw);
+        for (const node of page.nodes())
+          if (node.nodeType === 3) hear(node.nodeValue);
+          else for (const name of ['aria-label', 'title', 'placeholder']) hear(node.attributes[name] ?? '');
+        await page.leave();
+      }
+    }
+  expect([...left]).toEqual([]);
+  expect(read).toBeGreaterThan(5000);
+}, 30000);

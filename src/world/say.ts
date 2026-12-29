@@ -1,7 +1,9 @@
 /** What the rules and the server have to say. They never write a sentence: they name a line of the dictionary and what
  * goes into it, and whoever reads it chooses the language. The sentence that is sent and kept beside it is for pages,
  * servers and books from before the codes. Loaded by the daily look at the books as well, hence the names with `.ts`. */
+import type { Calling } from './callings.ts';
 import { tell, written, type Names, type Phrase } from '../i18n/phrase.ts';
+import craft from '../i18n/vi/craft.ts';
 import dealings from '../i18n/vi/dealings.ts';
 import gate from '../i18n/vi/gate.ts';
 import glossary from '../i18n/vi/glossary.ts';
@@ -14,7 +16,7 @@ import tales from '../i18n/vi/tales.ts';
 import things from '../i18n/vi/things.ts';
 import tidings from '../i18n/vi/tidings.ts';
 
-const book = { dealings, gate, glossary, hunts, lessons, receipts, refusals, relics, tales, things, tidings };
+const book = { craft, dealings, gate, glossary, hunts, lessons, receipts, refusals, relics, tales, things, tidings };
 type Book = typeof book;
 type Line = { [A in keyof Book]: `${A}.${keyof Book[A] & string}` }[keyof Book];
 /** `area.line`. The words of one class (`sun_fist`) are found by whoever reads, so nobody names them here. */
@@ -64,6 +66,17 @@ const phraseOf = (code: string): Phrase | undefined => {
   const lines: Record<string, Phrase> | undefined = Object.hasOwn(book, area) ? book[area] : undefined;
   return lines && Object.hasOwn(lines, line) ? lines[line] : undefined;
 };
+/** By what a line says for nobody in particular: what a class says in its place. */
+export function ownLines(): Map<string, Partial<Record<Calling, string>>> {
+  const found = new Map<string, Partial<Record<Calling, string>>>();
+  for (const lines of Object.values(book) as Record<string, Phrase>[])
+    for (const [key, own] of Object.entries(lines)) {
+      const [, line, calling] = /^(.+)_(sword|fist|seal)$/.exec(key) ?? [];
+      const plain = line && lines[line];
+      if (typeof plain === 'string' && typeof own === 'string') found.set(plain, { ...found.get(plain), [calling]: own });
+    }
+  return found;
+}
 /** Sums have always been written plainly, except for cultivation. */
 const plainly = (name: string, value: Param): string =>
   typeof value === 'number'

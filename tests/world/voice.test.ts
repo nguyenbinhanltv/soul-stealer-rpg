@@ -1,4 +1,7 @@
+import { globSync, readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
+import english from '../../src/i18n/en';
+import vietnamese from '../../src/i18n/vi';
 import lessons from '../../src/i18n/vi/lessons';
 import { blows, drills, errands, forms as schoolForms, master, narrow } from '../../src/world/arts';
 import { paths, reverse, roads } from '../../src/world/arts';
@@ -9,20 +12,25 @@ import { dares, setupText, verses } from '../../src/world/merits';
 import { doors, profile, realms } from '../../src/world/progression';
 import { drills as trials } from '../../src/world/realmTrials';
 import { duties } from '../../src/world/runs';
-import { cues, forms, loan, tasks } from '../../src/world/teaching';
-import { greeting, standing, voice, voiceOf } from '../../src/world/voice';
+import { cues, forms, tasks } from '../../src/world/teaching';
+import { ownLines } from '../../src/world/say';
+import { standing, voice, voiceOf } from '../../src/world/voice';
 import { engravings, gearNames } from '../../src/world/workshop';
 
 /** Every text inside, however deep. */
 const texts = (x: unknown): string[] =>
   typeof x === 'string' ? [x] : x && typeof x === 'object' ? Object.values(x).flatMap(texts) : [];
+/** What the pages hand to the voice as it stands there. */
+const onPages = globSync('src/{ui,render,world}/**/*.{ts,tsx}').flatMap((file) =>
+  [...readFileSync(file, 'utf8').matchAll(/\b(?:v|voiceOf\(\w+\)|voice\([^()]+\))\(\s*'([^']+)'/g)].map((m) => m[1]),
+);
 const book = texts([
   drills, reverse, schoolForms, familyName, recipes, dares, verses, doors.map((d) => [d.name, d.hints]),
-  trials, duties, cues, forms, loan, tasks, engravings, gearNames,
+  trials, duties, cues, forms, tasks, engravings, gearNames, onPages,
   blows, narrow, errands, roads, paths.map((a) => master(a).words),
-  ['Kiếm phổ', 'Kiếm kỹ', 'Phi kiếm', 'Chém', 'Tự chém', 'Chém / Đỡ', 'Phóng kiếm ngay', 'Đỡ khi đường kiếm khép lại'],
+  ['Kiếm phổ', 'Kiếm kỹ', 'Phi kiếm', 'Chém', 'Phóng kiếm ngay', 'Đỡ khi đường kiếm khép lại'],
   ['Hai họ kiếm mang theo', 'Kiếm II', 'Đưa họ bản mệnh vào cặp kiếm', 'Săn vân kiếm bên bờ tây', 'Phản Kiếm · Focus'],
-  ['Huy hiệu · Kiếm vô trần · Nhát kết để lại nét mực riêng', 'Giữ riêng hai kiếm sĩ.'],
+  ['Huy hiệu · Kiếm vô trần · Nhát kết để lại nét mực riêng'],
   ['Đeo món này rồi chọn Thử không trúng đòn tại hình nhân để nhận Kiếm vô trần và nét mực riêng.'],
 ]);
 const sword = /kiếm|chém|phóng|nhát|lưỡi|nguyệt đao|kinh lôi|phá sơn|(?<!\p{L})họ(?!\p{L})/iu;
@@ -31,9 +39,48 @@ test('nobody else is told to swing a sword', () => {
   expect(book.length).toBeGreaterThan(150);
   for (const calling of ['fist', 'seal'] as const)
     expect(book.map((line) => voice(calling)(line)).filter((line) => sword.test(line))).toEqual([]);
-  expect(voice('fist')('Đỡ chuẩn rồi phóng phi kiếm trong 4 giây.')).toBe('Đỡ chuẩn rồi tung Song Kình trong 4 giây.');
-  expect(voice('fist')('Một họ kiếm · Kiếm I và Kiếm II')).toBe('Một hệ quyền · Kình I và Kình II');
-  expect(voice('fist')('Kiếm thêm 20 tro ở Hồn Kiếm')).toBe('Kiếm thêm 20 tro ở Hồn Kiếm');
+  expect(onPages.length).toBeGreaterThan(30);
+  expect(voice('fist')('Lướt đúng nhịp rồi phóng kiếm')).toBe('Lướt đúng nhịp rồi tung Song Kình');
+  // A line of the book can hold points itself, or stand between two of a longer one.
+  expect(voice('fist')('Đủ nguyên liệu · Biến thể nhát ba · quét hoặc đâm')).toBe('Đủ nguyên liệu · Biến thể cú ba · quét hoặc đâm');
+});
+test('what a class says in its own words never speaks of the sword, in either language', () => {
+  const steel = /\b(swords?|blades?|slash(es)?|cuts?|throws?|thrown)\b/i;
+  const wrong: string[] = [];
+  let lines = 0;
+  for (const [book, held] of [[vietnamese, sword], [english, steel]] as const)
+    for (const [area, phrases] of Object.entries(book as unknown as Record<string, Record<string, unknown>>))
+      for (const [key, phrase] of Object.entries(phrases)) {
+        const [, plain, calling] = /^(.+)_(sword|fist|seal)$/.exec(key) ?? [];
+        if (!plain) continue;
+        lines++;
+        if (!(plain in phrases)) wrong.push(area + '.' + key + ' has no line it stands for');
+        if (calling !== 'sword') wrong.push(...texts(phrase).filter((line) => held.test(line)));
+      }
+  expect(wrong).toEqual([]);
+  expect(lines).toBeGreaterThan(800);
+});
+test('one line has one wording for a class, wherever it stands, and is not put into other words twice', () => {
+  const said = new Map<string, string>();
+  for (const [area, phrases] of Object.entries(vietnamese as unknown as Record<string, Record<string, unknown>>))
+    for (const [key, own] of Object.entries(phrases)) {
+      const [, plain, calling] = /^(.+)_(sword|fist|seal)$/.exec(key) ?? [];
+      if (!plain || typeof own !== 'string') continue;
+      const line = calling + ' ' + phrases[plain];
+      expect(said.get(line) ?? own, area + '.' + key).toBe(own);
+      said.set(line, own);
+    }
+  for (const own of ownLines().values())
+    for (const calling of callings) if (own[calling]) expect(voice(calling)(own[calling])).toBe(own[calling]);
+});
+test('no word inside a line is exchanged, so a name stays the name', () => {
+  for (const line of [
+    'Kiếm thêm 20 tro ở Hồn Kiếm',
+    'Phi kiếm Đen gia nhập',
+    'Chém Gió mời Nhật kiếm',
+    'Bang Kiếm phổ · Họ kiếm Trần · Lên 3 lượt chém',
+  ])
+    for (const calling of callings) expect(voice(calling)(line)).toBe(line);
 });
 test('the lessons in a borrowed set speak to the pupil who takes them', () => {
   const said: Record<string, string> = lessons,
@@ -65,18 +112,15 @@ test('without the choice every line stays as it was written', () => {
   unlock(h, ['realm'], 0);
   for (const line of book) expect(voiceOf(h)(line)).toBe(line);
   expect(standing(h)).toBeUndefined();
-  expect(greeting(false)('Tên kiếm sĩ')).toBe('Tên kiếm sĩ');
   unlock(h, ['realm', 'classes'], 0);
   expect(voiceOf(h)('Kiếm phổ')).toBe('Quyền phổ');
-  expect(voiceOf(h)(setupText({ preset: current(h) }))).toMatch(/^(Phản|Lướt) Quyền · Quấn vải · /);
-  expect(greeting(true)('Tên kiếm sĩ')).toBe('Tên nhân vật');
+  expect(setupText(h, { preset: current(h) })).toMatch(/^(Phản|Lướt) Quyền · Quấn vải · (Liên|Điểm|Băng) Kình và /);
 });
 test('calls the swordsman by the name of his class today, also where a receipt still has the first one', () => {
   for (const calling of callings) {
     const v = voice(calling);
     expect(v('Đang là Kiếm Sĩ')).toBe('Đang là Kiếm Sĩ');
     expect(v('Đã đổi lớp · Kiếm tu')).toBe('Đã đổi lớp · Kiếm Sĩ');
-    expect(v('Kiếm sĩ · hai kiếm sĩ')).toBe('Nhân vật · hai nhân vật');
   }
 });
 test('two ways of climbing compare by the number of the step', () => {

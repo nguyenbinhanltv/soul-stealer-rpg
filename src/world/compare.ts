@@ -4,6 +4,7 @@ import { callingOf, craftOf } from './callings';
 import { enabled } from './journey';
 import { hasStature } from './progression';
 import { applyRelic, relics, wornRelics, type Relic } from './relics';
+import { voiceOf } from './voice';
 import { engravings, gearNames, total, wideHelps, type Line, type Material } from './workshop';
 
 /** Any change of gear, made on a copy. */
@@ -82,24 +83,26 @@ export function compareGear(before: Hero, after: Hero) {
     if (b.resonance) effects.push('Ghép bộ ' + names[b.resonance]);
   }
   if (a.gear.wide !== b.gear.wide || (b.gear.wide && wideHelps(before) !== wideHelps(after))) {
-    effects.push(!b.gear.wide ? 'Gỡ Lưỡi rộng' : engravings.wide +
+    effects.push(!b.gear.wide ? 'Gỡ Lưỡi rộng' : voiceOf(before)(engravings.wide) +
       (wideHelps(after) ? ' khi quét' : ' · chưa có tác dụng, cần nhát quét Đột phá II'));
   }
   if (a.gear.light !== b.gear.light) effects.push(b.gear.light ? engravings.light : 'Gỡ Nhẹ chân');
   if (before.style !== after.style && !changes.length) effects.push('Chỉ đổi hình');
-  return { changes, effects, cost: gearCost(before, after) };
+  return { changes, effects: effects.map(voiceOf(before)), cost: gearCost(before, after) };
 }
 
-const tone = (line: Line) => 'nét ' + engravings[line].split(' · ')[0];
+const toneOf = (h: Hero) => (line: Line) => 'nét ' + voiceOf(h)(engravings[line].split(' · ')[0]);
 const stored = (h: Hero) => [...(h.journey?.bench?.items ?? []), ...(h.journey?.bench?.waiting ?? [])];
 /** Pieces that are gone for good and engravings that were taken off, worn or not. */
 function ruined(before: Hero, after: Hero) {
   const kept = new Map(stored(after).map((it) => [it.id, it])),
     off = new Set<Line>(),
+    v = voiceOf(before),
+    tone = toneOf(before),
     gone: string[] = [];
   for (const it of stored(before)) {
     const now = kept.get(it.id),
-      name = gearNames[it.model] + ' +' + it.level,
+      name = v(gearNames[it.model]) + ' +' + it.level,
       lines = it.lines.filter((line, i) => line !== 'plain' && now?.lines[i] !== line);
     if (!now) gone.push(name + (lines.length ? ' có ' + lines.map(tone).join(', ') : ''));
     else
@@ -122,7 +125,7 @@ export function losses(before: Hero, after: Hero) {
   if (a.resonance && a.resonance !== b.resonance) lost.push('bộ ' + names[a.resonance]);
   const pieces = enabled(after, 'relics') ? ruined(before, after) : undefined;
   for (const line of ['wide', 'light'] as const)
-    if (a.gear[line] && !b.gear[line] && !pieces?.off.has(line)) lost.push(tone(line));
+    if (a.gear[line] && !b.gear[line] && !pieces?.off.has(line)) lost.push(toneOf(before)(line));
   if (!pieces) return lost;
   lost.push(...pieces.gone);
   // Another class can be worth less with more of everything.
@@ -160,7 +163,8 @@ export function charmName(h: Hero) {
 export function gearLabel(h: Hero) {
   const { gear } = resolveHero(h);
   const rank = (n: number) => n ? ' +' + n : '';
+  const v = voiceOf(h);
   const { robe, jade } = wornRelics(h);
   const others = [robe, jade].flatMap((id) => (id ? [' · ' + relics[id].name] : [])).join('');
-  return 'Bộ ' + ['I', 'II', 'III'][h.active] + ' · ' + weaponName(h) + rank(gear.weapon) + ' · ' + charmName(h) + rank(gear.charm) + others;
+  return 'Bộ ' + ['I', 'II', 'III'][h.active] + ' · ' + v(weaponName(h)) + rank(gear.weapon) + ' · ' + v(charmName(h)) + rank(gear.charm) + others;
 }

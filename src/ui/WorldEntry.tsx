@@ -8,7 +8,7 @@ import { useT } from '../i18n/useT';
 import { answered, askSession, readSession, type CodeSet, type Session, type Traveler } from '../net/account';
 import type { Calling } from '../world/callings';
 import { xpText } from '../world/progression';
-import { greeting, voice } from '../world/voice';
+import { voice } from '../world/voice';
 import { known } from '../world/protocol';
 import { eraseDays } from '../world/rules';
 import { AccountCodes } from './AccountCodes';
@@ -29,7 +29,7 @@ export const worldControls: readonly Control[] = [
   { action: 'Bản đồ', does: ['map'], pad: ['north'] },
   { action: 'Kiếm phổ', does: ['book'], pad: ['l1'] },
   { action: 'Đồng hành', does: ['party'], pad: ['l2'] },
-  { action: 'Tự chém', does: ['toggleAuto'], pad: ['r3'] },
+  { action: 'Tự đánh', does: ['toggleAuto'], pad: ['r3'] },
   { action: 'Trình đơn', keys: [['Esc']], pad: ['start'] },
 ];
 /** The same buttons in the words of whoever presses them. `decided`: it is known as what he fights, and so where his skill is. */
@@ -203,7 +203,6 @@ export default function WorldEntry({
   const named = act === 'create' || (act === 'confirm' && signing && !opening);
   /** The second button, for everybody but an account without a fighter. */
   const other = pending ? 'discard' : account?.name ? 'link' : restore && held !== undefined ? 'recover' : 'signin';
-  const v = greeting(!!account?.callings?.length);
   function read() {
     setAccount(undefined);
     part(false);
@@ -371,12 +370,12 @@ export default function WorldEntry({
           ) : (
             <div className="world-entry__fields">
               <input
-                aria-label={v('Tên kiếm sĩ')}
+                aria-label="Tên nhân vật"
                 required
                 name="name"
                 minLength={2}
                 maxLength={18}
-                placeholder={v('Tên kiếm sĩ')}
+                placeholder="Tên nhân vật"
                 autoComplete="off"
               />
               {account?.invite && <input aria-label="Mã mời" placeholder="Mã mời" name="invite" type="password" required />}
@@ -423,7 +422,7 @@ export default function WorldEntry({
               </p>
             )}
             {pending.current && pending.target && (
-              <p>{v('Giữ riêng hai kiếm sĩ.')} Cần mã khôi phục khách để chuyển.</p>
+              <p>Giữ riêng hai nhân vật. Cần mã khôi phục khách để chuyển.</p>
             )}
           </div>
         )}
@@ -440,7 +439,7 @@ export default function WorldEntry({
                   confirm: pending?.undo
                     ? t('account.recover')
                     : pending?.target
-                      ? v('Chọn kiếm sĩ này')
+                      ? 'Chọn nhân vật này'
                       : account?.name
                         ? 'Xác nhận liên kết'
                         : opening
@@ -467,7 +466,7 @@ export default function WorldEntry({
               say('Đổi rồi thì chỉ còn mã khôi phục mới giữ lại được ' + account.name + '.');
             }}
           >
-            {parting ? 'Vẫn đổi' : v('Dùng kiếm sĩ khác')}
+            {parting ? 'Vẫn đổi' : 'Dùng nhân vật khác'}
           </Button>
         )}
         {held && !pending && !account.name ? (
@@ -488,7 +487,7 @@ export default function WorldEntry({
             <Button onClick={() => void accountAction(other)}>
               {pending?.erase
                 ? account?.name
-                  ? v('Giữ kiếm sĩ')
+                  ? 'Giữ nhân vật'
                   : t('account.stay')
                 : pending?.codes
                   ? t('account.later')
@@ -520,13 +519,13 @@ export default function WorldEntry({
               : closing
                 ? t('account.closing', { day: new Date(closing) })
                 : account?.name
-                  ? v('Kiếm sĩ') + ' · ' + account.name
+                  ? 'Nhân vật · ' + account.name
                   : held
                     ? t('account.bare', { provider })
                     : account
                       ? restore
                         ? 'Dùng mã sẽ kết thúc phiên cũ.'
-                        : v('Đã có kiếm sĩ?')
+                        : 'Đã có nhân vật?'
                       : 'Đang kết nối…')}
         {!account && message && (
           <button
@@ -570,7 +569,7 @@ export default function WorldEntry({
               setRestore(!restore);
             }}
           >
-            {restore ? v('Tạo kiếm sĩ') : 'Dùng mã khôi phục'}
+            {restore ? 'Tạo nhân vật' : 'Dùng mã khôi phục'}
           </button>
         )}
       </p>
