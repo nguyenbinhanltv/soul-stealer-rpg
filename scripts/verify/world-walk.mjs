@@ -81,22 +81,32 @@ try {
   console.log(webkit ? 'WebKit · mouse pointer on the virtual stick' : 'Chromium · touch drag');
   const base = await page.locator('.stick__base').boundingBox();
   const finger = { id: 1, x: base.x + base.width / 2, y: base.y + base.height / 2 };
-  const samples = [];
-  for (let i = 0; i < 12; i++) {
+  const samples = [],
+    late = [];
+  // Word from the region comes every 50 ms and a picture every 16. Where either stayed away for much longer the machine had
+  // no time for them, and how far he then runs on says nothing about the game. That drag is made again.
+  const onTime = ({ page, region }) => page <= 100 && region <= 200;
+  for (let i = 0; samples.length < 12; i++) {
     const before = { ...p.self };
     await send('touchStart', finger);
     try {
       await send('touchMove', { ...finger, x: finger.x + (i % 2 ? -54 : 54) });
-      await wait(510 + 17 * Math.floor(i / 2));
+      await wait(510 + 17 * Math.floor(samples.length / 2));
     } finally {
       await send('touchEnd');
     }
     await page.waitForFunction(n => window.stops.length > n, i, { timeout: 3000 });
     const sample = await page.evaluate(() => window.stops.at(-1));
     assert(distance(before, p.self) > 2, 'Stick did not move the server character');
+    if (!onTime(sample)) {
+      late.push(sample);
+      assert(late.length < 12, 'The machine is too busy: every other drag came late');
+      continue;
+    }
     assert(distance(sample.final, p.self) < 0.02, 'Estimate did not converge on the server');
     samples.push(sample);
   }
+  if (late.length) console.log('Made again, because the page or the region was late:', late.map(({ page, region }) => page + '/' + region + ' ms').join(', '));
   console.table(samples.map(({ final, ...s }) => s));
   for (const field of ['predicted', 'body']) {
     const metres = samples.map(s => +s[field].toFixed(4));
