@@ -67,8 +67,20 @@ SCENERY = {
     ],
     'world/diorama': [
         ("import type { Grain } from '../grain';\n", ''),
-        ("const GRAIN: Record<string, Grain> = { M_Stone: 'stone', M_Wood: 'wood' };\n", ''),
-        ('grain: GRAIN[template.name], ', ''),
+        ("const GRAIN: Record<string, Grain> = { M_Stone: 'stone', M_Wood: 'wood' };\n"
+         '/** What a part of a model is made of, by the name of its material. Bronze and leaves have no grain. */\n'
+         'export const grainOf = (template: { name: string }): Grain | undefined => GRAIN[template.name];\n', ''),
+        ("env: RenderContext['env'], grain = grainOf(template)) {", "env: RenderContext['env']) {"),
+        ('grain, snow', 'snow'),
+        ('      // Paving, rocks and banks are one body, so that they are one draw.\n'
+         "      material = stageSurface(template, env, template.name === 'M_Stone' ? 'bank' : undefined);\n",
+         '      material = stageSurface(template, env);\n'),
+    ],
+    'world/greatBell': [
+        ("import { grainOf } from './diorama';\n", ''),
+        ('    const source = part.material as MeshStandardMaterial;\n', ''),
+        ('stylize(source.clone()', 'stylize((part.material as MeshStandardMaterial).clone()'),
+        ('grain: grainOf(source), ', ''),
     ],
     'world/lanterns': [
         ('export const REACH', 'const REACH'),

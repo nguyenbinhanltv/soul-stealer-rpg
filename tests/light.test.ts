@@ -6,6 +6,9 @@ import { GRAINS } from '../src/render/grain';
 import { Haze } from '../src/render/haze';
 import { PALETTES } from '../src/render/palette';
 import { EARTH, lightTowards, seasonAt, SeasonLight, skyLightOf } from '../src/render/season';
+import type { RenderContext } from '../src/render/contracts';
+import { createDiorama } from '../src/render/world/diorama';
+import { createGreatBell } from '../src/render/world/greatBell';
 import { openness, settleShade, shade } from '../src/render/shore/shade';
 import { winding } from '../src/render/shore/waters';
 import { LIT_LIMIT, stylize, type StylizeOptions } from '../src/render/stylized';
@@ -124,6 +127,46 @@ describe('scenery that is drawn as what it is', () => {
     expect(built(env, { ...rock, detail: 0.4 }).key).toBe(keys[0]);
     expect(built(new Environment('spring', false, false), rock).key).not.toBe(keys[0]);
   });
+
+  describe('in the Tower', () => {
+    /** A model with one part for each of these materials. */
+    const parts = (...names: string[]) =>
+      names.map((name) => {
+        const mesh = new T.Mesh(new T.BoxGeometry(), new T.MeshStandardMaterial({ name }));
+        mesh.name = name;
+        return mesh;
+      });
+    const stage = (scenery: boolean, assets: object) =>
+      ({ env: new Environment('spring', false, scenery), scene: new T.Scene(), assets, quality: { level: 'high' } }) as unknown as RenderContext;
+    /** The grain of every material in it, by name. */
+    const grainsOf = ({ scene }: RenderContext) => {
+      const found: Record<string, string[]> = {};
+      scene.traverse((o) => {
+        if (o instanceof T.Mesh && o.material instanceof T.MeshStandardMaterial)
+          found[o.material.name] = GRAINS.filter((grain) => `ST_${grain.toUpperCase()}` in o.material.defines!);
+      });
+      return found;
+    };
+
+    it('its rack gives the great bell wood and stone, and bronze has no grain', () => {
+      const assets = { parts: (_: string, node: string) => (node === 'bell_rack' ? parts('M_Stone', 'M_Wood', 'M_Bronze') : []), node: () => new T.Object3D() };
+      const [plain, dressed] = [false, true].map((scenery) => {
+        const ctx = stage(scenery, assets);
+        createGreatBell(ctx);
+        return grainsOf(ctx);
+      });
+      expect(plain).toEqual({ M_Stone: [], M_Wood: [], M_Bronze: [] });
+      expect(dressed).toEqual({ M_Stone: ['stone'], M_Wood: ['wood'], M_Bronze: [] });
+    });
+
+    it('its banks are earth where they are painted so, in the same draw as the rocks', () => {
+      const ctx = stage(true, { instantiate: () => new T.Group().add(...parts('M_Stone', 'M_Wood', 'M_Stone', 'M_Leaf')) });
+      createDiorama(ctx);
+      expect(grainsOf(ctx)).toEqual({ M_Stone: ['bank'], M_Wood: ['wood'], M_Leaf: [] });
+      expect(ctx.scene.children[0].children).toHaveLength(3);
+      expect(built(ctx.env, { ...rock, grain: 'bank' }).code).toContain('vColor.b');
+    });
+  });
 });
 
 it('lets the haze lie on the ground in every shader that knows fog', () => {
@@ -136,6 +179,8 @@ it('lets the haze lie on the ground in every shader that knows fog', () => {
   expect(T.ShaderChunk.fog_vertex).toContain('vFogHeight =');
   expect(T.ShaderChunk.fog_fragment).toContain('vFogHeight');
   expect(T.ShaderChunk.fog_fragment).not.toContain('smoothstep( fogNear, fogFar');
+  // It begins behind what the camera looks at, whatever the season, so a fight stays out of it.
+  expect(T.ShaderChunk.fog_fragment).toContain('max( 0.0, vFogDepth - fogBegins )');
   // The other kind of fog, which is there without the flag, stays as it was.
   expect(T.ShaderChunk.fog_fragment).toContain('1.0 - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth )');
 });

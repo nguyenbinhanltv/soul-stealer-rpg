@@ -7,7 +7,7 @@ import type { BiomeId, OmenId } from '../game/types';
 import { paletteOf, type BiomePalette } from './palette';
 
 /** How thickly mist lies over the ground, as a multiple of the haze in the air. */
-const MIST: Record<BiomeId, number> = { spring: 1.4, summer: 1.2, autumn: 1.1, winter: 1.2 };
+const MIST: Record<BiomeId, number> = { spring: 4, summer: 2.6, autumn: 6, winter: 3 };
 
 /** The earth where nothing is built: what it is like everywhere, where it lies dark, where it lives, and where it is worn. */
 export const EARTH: Record<BiomeId, { base: string; dark: string; living: string; pale: string }> = {
