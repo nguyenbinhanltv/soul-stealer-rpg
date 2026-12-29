@@ -200,6 +200,7 @@ export class WorldApp {
       }
       receive(msg);
     }, state);
+    this.account?.soon(0);
   }
   async start(assets: LoadedAssets, progress: (p: number) => void, graphics: (lost: boolean) => void) {
     const signal = this.stop.signal;

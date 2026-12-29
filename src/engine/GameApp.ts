@@ -53,7 +53,7 @@ import { Stage } from '../render/stage';
 import { Stillness } from '../render/stillness';
 import { createVfxSystems } from '../render/vfx';
 import { createWorldSystems } from '../render/world';
-import { TowerLink } from '../net/tower';
+import { TowerLink, type TowerState } from '../net/tower';
 import { pointed, secondsLeft } from '../ui/format';
 import { Way, type Group as PageGroup } from '../ui/hub/way';
 import { Hints, notices, type Notice } from '../ui/notices';
@@ -320,16 +320,18 @@ export class GameApp implements GameCommands {
     this.hud.set({ screen: 'loading', progress: 0, error: null });
     this.readSaves();
     this.applySettings();
-    if (prepareRuns && accountTower) {
-      this.tower = new TowerLink({
+    if (accountTower) {
+      const here = {
         idle: () => !this.disposed && this.sim.state.phase !== 'playing',
         adopted: () => this.readSaves(),
-        chose: (chosen) => {
+        chose: (chosen: Chosen) => {
           this.chosen = chosen;
           this.applySettings();
         },
-        tell: (tower) => this.hud.set({ tower }),
-      });
+        tell: (tower: TowerState) => this.hud.set({ tower }),
+      };
+      // On the way into the open world only the settings are wanted.
+      this.tower = new TowerLink(here, prepareRuns);
     }
     this.ladder = new Ladder(this.hud, prepareRuns, this.tower);
     if (new URLSearchParams(location.search).has('automation')) {

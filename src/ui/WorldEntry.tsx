@@ -78,7 +78,10 @@ export default function WorldEntry({
   toggleSound,
   back = exit,
   restoring = false,
+  signed,
 }: {
+  /** Somebody with an account is here. */
+  signed?: () => void;
   /** Opens on the field for a recovery code. */
   restoring?: boolean;
   back?: () => void;
@@ -110,6 +113,7 @@ export default function WorldEntry({
         if (data.v !== VERSION || data.closed) throw Error();
         if (controller.signal.aborted) return;
         setAccount(data);
+        if (data.account) signed?.();
         if (data.note) say(data.note);
       })
       .catch(() => {
@@ -399,7 +403,7 @@ export default function WorldEntry({
               ) : (
                 <p>{t('account.closeWarning')}</p>
               ))}
-            {pending.erase && !account.name && accountTower && <p>{t('account.closeWait', { n: eraseDays })}</p>}
+            {pending.erase && held && accountTower && <p>{account.name ? t('account.closeToo') : t('account.closeWait', { n: eraseDays })}</p>}
             {pending.codes && <p>{held?.codes ? t('account.renewWarning', { n: held.codes }) : t('account.makeWarning')}</p>}
             {pending.recover && <p>{t('account.lostWarning', { provider })}</p>}
             {pending.target && (
