@@ -23,7 +23,7 @@ const TURNS: ReadonlySet<AttackId | null> = new Set<AttackId>(['claw', 'rush', '
 /** What threatens him is no foe, but comes out of the sky. */
 export const SKY = -1;
 /** Whatever else he is doing, it goes on. */
-const BUSY: ReadonlySet<PlayerAction> = new Set(['dash', 'ride', 'issen', 'myriad', 'hurt', 'dead']);
+const BUSY: ReadonlySet<PlayerAction> = new Set(['dash', 'ride', 'issen', 'thrust', 'myriad', 'hurt', 'dead']);
 
 /** Seconds until this enemy's blow is upon him, or Infinity if none is, or he can do nothing about it. */
 function dueIn(w: World, enemy: Enemy): number {

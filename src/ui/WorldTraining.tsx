@@ -5,13 +5,16 @@ import { current, familyName, level, resolveHero, thresholds, type Hero } from '
 import { terms } from '../world/bouts';
 import { craftsmen, moves } from '../world/callings';
 import { frameData, secondsOf } from '../world/moves';
+import { homeOf, skillIn, skillsOf } from '../world/skills';
 import { gift, hasStature, profile, realms, weights, xpText } from '../world/progression';
 import type { Frame, Pose } from '../world/protocol';
 import { voiceOf } from '../world/voice';
+import { looks } from './crafts';
 import { ActionHint, Button } from './parts/Button';
 import { Icon } from './parts/icons';
 import { Mark } from './parts/Mark';
 import { BLOWS } from './WorldHub';
+import { craftOf } from './worldHud';
 import { Might } from './WorldMight';
 
 export type Study = 'skills' | 'traits' | 'stats';
@@ -51,6 +54,18 @@ export function Training({ hero, frame, self, page, tab, open, track, plain }: P
   const stats = resolveHero(hero);
   const rest = number(frame.duel ? secondsOf(terms.rest) : move.rest),
     dash = number(secondsOf((frame.duel ? terms : frameData[calling]).dash.cooldown));
+  const craft = craftOf(frame),
+    look = looks[calling].skills,
+    home = skillIn(calling, homeOf(calling))!.id;
+  /** The one that everybody of a calling has from the start. */
+  const first = {
+    id: 'cast',
+    name: v('Phi kiếm'),
+    icon: <Icon name={cast} brushed />,
+    hint: <ActionHint action="second" />,
+    time: rest + ' giây',
+    text: t(look[home]!.says) + ' ' + (frame.duel ? [frame.duel.blade] : current(hero).pair).map((id) => v(familyName[id])).join(' · '),
+  };
   const skills = [
     {
       id: 'slash',
@@ -68,21 +83,15 @@ export function Training({ hero, frame, self, page, tab, open, track, plain }: P
       time: 'Đúng thời điểm',
       text: v('Chém khi vòng đỏ khép lại để đỡ đòn.'),
     },
-    {
-      id: 'cast',
-      name: v('Phi kiếm'),
-      icon: <Icon name={cast} brushed />,
-      hint: <ActionHint action="second" />,
-      time: rest + ' giây',
-      text:
-        {
-          sword: 'Phóng kiếm vào địch trong tầm.',
-          fist: 'Lao vào mục tiêu, đánh liên tiếp hai quyền.',
-          seal: 'Vẽ trận phía trước để đón địch. Có thể đặt trước khi địch đến.',
-        }[calling] +
-        ' ' +
-        (frame.duel ? [frame.duel.blade] : current(hero).pair).map((id) => v(familyName[id])).join(' · '),
-    },
+    ...(craft
+      ? skillsOf(calling, craft).map(({ id, slot, move: { cooldown } }) => {
+          const { name, short, icon, says, takes } = look[id]!,
+            own = { name: t(short), whole: t(name), hint: <ActionHint action={slot} /> };
+          return id === home
+            ? { ...first, ...own }
+            : { ...own, id, icon: <Icon name={icon} brushed />, time: takes ? t(takes) : t('world.resting', { n: secondsOf(cooldown) }), text: t(says) };
+        })
+      : [first]),
     {
       id: 'dash',
       name: 'Lướt',
@@ -93,7 +102,7 @@ export function Training({ hero, frame, self, page, tab, open, track, plain }: P
     },
   ];
   const [chosen, choose] = useState(tab ?? 'cast');
-  const skill = skills.find((s) => s.id === chosen) ?? skills[2];
+  const skill: { whole?: string } & (typeof skills)[number] = skills.find((s) => s.id === chosen) ?? first;
   const nodes = rank
     ? realms.map(([name, xp]) => ({ name: v(name), xp }))
     : thresholds.map((xp, i) => ({ name: 'Cấp ' + (i + 1), xp }));
@@ -142,7 +151,7 @@ export function Training({ hero, frame, self, page, tab, open, track, plain }: P
       </nav>
       {page === 'skills' ? (
         <>
-          <div className="hub-skills" role="group" aria-label={craftsmen[calling].name}>
+          <div className="hub-skills" data-many={skills.length > 4 || undefined} role="group" aria-label={craftsmen[calling].name}>
             {skills.map((s) => (
               <button key={s.id} aria-pressed={s === skill} onClick={() => choose(s.id)}>
                 {s.hint}
@@ -153,7 +162,7 @@ export function Training({ hero, frame, self, page, tab, open, track, plain }: P
             ))}
           </div>
           <section aria-live="polite">
-            <h3 className="display">{skill.name}</h3>
+            <h3 className="display">{skill.whole ?? skill.name}</h3>
             <p>{skill.text}</p>
             <Button primary onClick={() => open('traits')}>
               Mạch tu luyện <Mark of="next" />

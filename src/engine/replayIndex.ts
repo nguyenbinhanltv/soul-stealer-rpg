@@ -3,7 +3,7 @@ import type {createSim} from '../game/sim';
 import type {Ledger} from './ledger';
 
 import type { Bane,GameEvent,PlayerInput } from '../game/types';
-const actions = ['dash','slash','volley','wheel','myriad','formation','toggleAuto','cycleTarget'] as const;
+const actions = ['dash','slash','volley','wheel','myriad','formation','toggleAuto','cycleTarget','thrust'] as const;
 /** What happened, for the page to put into words. */
 type Happened =
   | { category:'Input'; act:typeof actions[number] }

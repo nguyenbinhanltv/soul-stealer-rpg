@@ -8,16 +8,17 @@ import type { Action } from './keys';
 const AXES = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] } as const;
 type Direction = keyof typeof AXES;
 /** The tower hears of its skills under the names they have in its rules, which a recorded run knows them by. */
-export type Edge = Exclude<Action | Command, Direction>;
+export type Edge = Exclude<Action | Command | 'thrust', Direction>;
 
 const isDirection = (work: Edge | Direction): work is Direction => work in AXES;
 
 /** What a command comes to. Nothing where its slot is empty. */
 function workOf(command: Command, ground: Ground): Edge | Direction | undefined {
   if (ground !== 'tower') return command;
+  if (command === 'q') return 'thrust';
   if (command === 'e') return 'volley';
   if (command === 'r') return 'wheel';
-  return command === 'q' || command === 'f' ? undefined : command;
+  return command === 'f' ? undefined : command;
 }
 const PAGES: ReadonlySet<Edge | Direction> = new Set<Command>(['book', 'map', 'party']);
 export type PageKey = 'book' | 'map' | 'party';
@@ -442,6 +443,7 @@ export class InputController {
     input.formation = this.edges.has('formation');
     input.cycleTarget = this.edges.has('cycleTarget');
     input.toggleAuto = this.edges.has('toggleAuto');
+    input.thrust = this.edges.has('thrust');
     [this.edges, this.taken] = [this.taken, this.edges];
     this.edges.clear();
     return input;

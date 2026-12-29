@@ -166,6 +166,7 @@ export class WorldLink {
         }
         Object.assign(a, { x: x / 100, z: z / 100, face: face / 100, hp, anim, until, warn, radius });
       }
+      for (const e of msg.events) if (e.who !== undefined) e.actor = this.slots.get(e.who);
       this.frame = msg;
       this.arena = !!msg.arena;
       if (!this.actors.has(this.me)) this.send({ op: 'sync' });

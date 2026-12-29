@@ -1,4 +1,5 @@
 /** What a frame costs, pass by pass, and what goes on in the fight. For whoever works on the game. */
+import { THRUST } from '../../game/config';
 import type { DamageSource } from '../../game/types';
 import { t } from '../../i18n';
 import { memoryNote } from '../../render/gpuMemory';
@@ -27,6 +28,7 @@ const SOURCES: Record<Exclude<DamageSource, 'sky' | 'army'>, string> = {
   parry: 'Answering blade',
   turned: 'Turned fire',
   hurl: 'Foes sent flying',
+  thrust: THRUST.name,
   issen: 'Nhất Thiểm',
   ride: 'Riding',
   crane: 'Crane',

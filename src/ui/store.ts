@@ -120,6 +120,9 @@ export interface HudState {
   autoSlash: boolean;
   /** 0..1, 1 = ready. */
   dash: number;
+  /** How far Xuyên Vân has rested, 0 to 1, and the seconds until then as in `volleyRest`. */
+  thrust: number;
+  thrustRest: number;
   /** Somebody stands open within reach, and a dash would cut them down. */
   issen: boolean;
   /** A lord on his knees waits for the last stroke. */
@@ -256,6 +259,8 @@ export const INITIAL_HUD: HudState = {
   calls: false,
   autoSlash: true,
   dash: 1,
+  thrust: 1,
+  thrustRest: 0,
   issen: false,
   last: false,
   lords: [],

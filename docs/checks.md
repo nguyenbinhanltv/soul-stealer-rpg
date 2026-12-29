@@ -108,6 +108,7 @@ The times are from 29 December 2026, one script after the other, on a Windows de
 | --- | --- | --- |
 | `world-scenes.mjs` | Pictures of ten places, to be looked at | 2 min |
 | `world-stones.mjs` | Scenery drawn piece by piece and in one draw gives the same picture | 84 s |
+| `world-skills.mjs` | The four skills of a calling: every key, the frames of each, what others see, what it costs to draw (`--cost`) | 34 s, 52 s with `--cost` |
 | `world-vfx.mjs` | The marked ground against the area the server hits | 2 min |
 | `world-field.mjs` | An incoming blow as three kinds of players see it | 85 s |
 | `world-flashes.mjs` | Changes of brightness in a fight. No certificate | 2 min |
@@ -152,6 +153,7 @@ No browser and no database. They print tables.
 | `world-duels.mjs` | The callings against each other in the arena. With `--strict` an uneven pair is a failure | 2 min |
 | `world-relics.mjs` | What robes and jades are worth | 5 min |
 | `world-sparring.mjs` | The preview of a duel from both sides | 5 min |
+| `rules-same.mjs` | Runs of the Tower written down with the rules of another checkout, played with those of this one: every state is the same, or it says where not. Only then does what players have saved go on working (`src/storage/compat.ts`) | 10 s for 6 minutes of play |
 | `world-years.mjs` | A year of playing as the game advises | 2 min |
 
 ## Only with something else
@@ -159,7 +161,7 @@ No browser and no database. They print tables.
 | Script | What it needs | What it covers |
 | --- | --- | --- |
 | `world.mjs` | Docker | `pnpm verify:world`: the world from an empty database to a backup and its restore. Runs in CI |
-| `world-restore.mjs` | Docker | Restoring characters into a new server. Runs in CI |
+| `world-restore.mjs` | Docker for the backup itself. With `HK_POSTGRES` the server copies instead, and the rest is the same (50 s) | What the released version has written, opened by this one and by the released one again; a backup, and its restore into a new server. Runs in CI. Run it after any new table or feature |
 | `world-storage.mjs` | Docker | The ledger under load, moved to a second server |
 | `world-limits.mjs` | Docker, hours | Capacity, through `world-load.mjs` on a fixed image |
 | `world-hunt-load.mjs` | nothing (53 s) | How many hunts one process carries |

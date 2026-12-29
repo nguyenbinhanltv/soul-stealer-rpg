@@ -320,11 +320,11 @@ it('offers the shadow of a real fighter after a minute, and goes on looking whil
     expect(JSON.stringify([a.view, a.replies, [...a.seen]])).not.toContain('Thật');
     expect(a.view!.search).toBeDefined();
     await fights(w, 'a');
-    // It does not stand where it was put. It decides by chance, and may be just passing there at any one moment.
+    // It walks and strikes. Where it is at one moment is chance, and that may be where it began.
+    const { p } = w.parts.arena!.match('a')!.fighters.get(shadowId)!;
     let farthest = 0;
     for (let i = 0; i < 12; i++) {
       await seconds(w, 0.25);
-      const { p } = w.parts.arena!.match('a')!.fighters.get(shadowId)!;
       farthest = Math.max(farthest, distance(p, { x: ringCenter.x + 4, z: ringCenter.z }));
     }
     expect(farthest).toBeGreaterThan(1);

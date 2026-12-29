@@ -12,6 +12,7 @@ import { isAlive, isHittable } from './enemies/common';
 import { dredge, tearFree } from './enemies/mada';
 import { Math } from './exact';
 import { clamp, countDown, EPSILON, length } from './math';
+import { isThrusting } from './thrust';
 import type { GameEvent } from './types';
 import { setAction } from './vitals';
 import { emit, findEnemy, numberOf, type Enemy, type World } from './world';
@@ -72,7 +73,7 @@ export const isAwed = (w: World) => w.state.myriad.active && w.state.myriad.time
 export function tryMyriad(w: World): boolean {
   const { player, intent, myriad } = w.state;
   if (w.state.school && (player.action === 'hurt' || player.action === 'slash')) return false;
-  if (!intent.ready || myriad.active || (player.action === 'issen' && !player.issen.landed)) return false;
+  if (!intent.ready || myriad.active || (player.action === 'issen' && !player.issen.landed) || isThrusting(player)) return false;
   tearFree(w);
   intent.charge = 0;
   intent.ready = false;

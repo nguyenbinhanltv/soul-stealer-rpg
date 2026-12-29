@@ -3,7 +3,7 @@ import type { Family, Hero, Preset } from './build';
 import { enabled } from './journey';
 import type { Art, Loadout } from './arts';
 import type { Bench } from './workshop';
-import { frameData, isDown, second, secondsOf } from './moves';
+import { frameData, isDown, second, secondsOf, type Move } from './moves';
 import { requireRule } from './rules';
 import { distance, toward, type Point } from './shore';
 
@@ -83,8 +83,11 @@ export const array = {
   beats: 8,
   warded: 12,
 } as const;
+const rooted: ReadonlySet<string> = new Set(
+  Object.values(frameData).flatMap((moves) => Object.entries<Move>(moves).flatMap(([anim, move]) => (move.rooted ? [anim] : []))),
+);
 /** How fast somebody walks while striking, and that he does not while he is down. */
-export const stride = (anim: string) => (isDown(anim) ? 0 : anim.startsWith('slash') || anim === 'rush' || anim === 'inscribe' ? 0.65 : 1);
+export const stride = (anim: string) => (isDown(anim) || rooted.has(anim) ? 0 : anim.startsWith('slash') || anim === 'rush' || anim === 'inscribe' ? 0.65 : 1);
 
 /** Those a player may take. */
 export const opened: readonly Calling[] = callings;

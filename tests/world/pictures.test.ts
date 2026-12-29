@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import type { AnimalRow } from '../../src/world/animals';
 import { freshHero, type Hero } from '../../src/world/build';
 import { crests, newFriends, projects } from '../../src/world/community';
+import { SkillLead } from '../../src/world/hand';
 import { features, unlock, type Feature } from '../../src/world/journey';
 import { distance, marks, offset, origin, places, pt, trails, type Point } from '../../src/world/shore';
 import type { Fighter } from '../../src/world/hits';
@@ -402,7 +403,7 @@ it('goes on drawing whoever had an animal when the last one in sight is gone', a
     me.mounted = !!mine.journey!.stable!.mount;
     friend.mounted = !!other.journey!.stable!.mount;
     const view = Object.assign(Object.create(WorldView.prototype), {
-      ...{ predicted: origin, stamp: 0, motion: { riding: () => true, facing: () => 0, goes() {} }, threats: { covers: () => false } },
+      ...{ predicted: origin, stamp: 0, motion: { riding: () => true, facing: () => 0, goes() {} }, skills: new SkillLead(), threats: { covers: () => false } },
       ...{ governor: { given: 0, scale: 1 }, context: { quality: { level: 'high' } }, effects: { hoof() {} } },
     });
     const draw = () => {
