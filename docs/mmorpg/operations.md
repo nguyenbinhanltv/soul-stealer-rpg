@@ -92,7 +92,10 @@ Bài kiểm tra trình duyệt cần Chromium cho Playwright. Lệnh `pnpm verif
 | `node scripts/verify/world-arena-load.mjs` | Sức chứa của tiến trình Võ Đài và của hàng chờ. Xem [Võ Đài](#võ-đài). |
 | `node scripts/verify/world-duels.mjs` | Máy đấu giả lập đo ba lớp trong Võ Đài: tỉ lệ thắng khi ngang sức ở ba mức tay nghề, độ dài trận, và bên yếu hơn thắng bao nhiêu khi kém 5, 10 và 20% Lực chiến. Chia việc cho nhiều tiến trình, khoảng một phút, lâu hơn khi máy bận. In ra các ô ngang sức ngoài 45–55%, và báo lỗi vì chúng nếu có `--strict`. Thêm `--edge` để so người dựa mép sàn với chính người đó ở giữa sàn, khoảng năm phút với `--games=400`. Thêm `--falls` để đo khi cờ `falls` bật. |
 | `node scripts/verify/world-hunts.mjs` | Máy đấu giả lập đi trọn ải săn ở ba cấp, ba lớp, tổ 1, 2 và 4. Báo lỗi khi một cấp cho tu vi mỗi giờ hơn cấp dưới quá 15%, khi vượt mức của phụ bản, khi quay đầu sớm lại lợi hơn, hoặc khi một mình không đi hết được. `--worn=ember,twin` mặc cặp áo và ngọc mạnh nhất, nên chạy cả hai lần. Khoảng một phút, lâu hơn khi máy bận. |
-| `node scripts/verify/world-hunt-load.mjs` | Đo một tiến trình vùng chở được bao nhiêu ải săn cùng lúc. Cần `pnpm build:world`. |
+| `node scripts/verify/world-hunt-load.mjs` | Đo một tiến trình vùng chở được bao nhiêu ải săn cùng lúc. Cần `pnpm build:world`. Thêm `--behind=fox` (hoặc `dragon`, `giant`, `kiln`, `palace`) để đo phòng của phụ bản đó, `--size=1` để đo phòng một người. |
+| `node scripts/verify/world-lords.mjs --lord=fox` | Đánh một thủ lĩnh của Tháp bằng trình duyệt, chụp từng đòn vào `artifacts/world-play/` và đếm số lần vẽ. Thêm `--party` cho bốn người, `--hard`, `--level=low`, `--seconds=400`. Cần bản dịch vụ và bản web đã dựng như trên. Trận chưa xong khi hết giờ thì lệnh báo lỗi, ảnh vẫn được giữ. |
+| `node scripts/verify/world-memory.mjs --lords=dragon,giant,fox` | Cân bộ nhớ đồ họa ở mức Thấp khi bốn người đánh từng thủ lĩnh, rồi xem mô hình có được trả lại không. Bỏ `--lords` thì đo cả Bến Đèn ở mọi mức. |
+| `node scripts/verify/world-dungeons.mjs --kinds=dragon,giant,fox` | Đo thời gian và thu nhập mỗi giờ của phụ bản với ba lớp, 1 tới 4 người. Thêm `--each` để đo lần lượt từng áo và ngọc. |
 | `node scripts/verify/world-hunt-rooms.mjs` | Hai trình duyệt, một máy tính và một điện thoại, đi ải săn: trang và cấp còn đóng, tìm người, xác nhận, năm chặng, thủ lĩnh, về bến. Rồi một chuyến nữa mất mạng ba giây, quay lại và rời ải. `--part=solo --grade=2 --small` chụp trọn một chuyến ải Cực trên điện thoại. Cần cả hai bản dựng của thế giới mở. |
 | `pnpm build:world && pnpm build:world:web` | Dựng hai bản dùng cho các lệnh đo trong trình duyệt bên dưới. |
 
@@ -246,6 +249,26 @@ Cờ `hunts` trong `WORLD_FEATURES` mở ải săn ba cấp, cần có `realm`. 
 - **Khi dừng.** Máy chủ dừng giữa ải thì ải kết thúc, mọi người về Bến Đèn. Chặng đã xong đã được ghi, chặng dở không trả. Số của ải cũng đã ghi, nên ải sau vẫn khác.
 - **Theo dõi.** `/metrics` có thêm `hunts` (`on`, `limit`).
 - **Rút lại.** Bỏ `hunts` khỏi `WORLD_FEATURES` rồi khởi động lại. Tu vi, tro, nguyên liệu và sổ ải săn được giữ, mở lại thì đi tiếp. Không có thay đổi cấu trúc dữ liệu.
+
+### Ba thủ lĩnh của Tháp
+
+Cờ `lords` trong `WORLD_FEATURES` mở phụ bản Vực Rồng, Đồi Xương và Động Hồ Ly. Cờ cần có `runs`, thêm `relics` thì mới có dị bảo và hồn. Cờ đang tắt trên bản công khai. Luật và số đo nằm ở [Nhịp cày](expansion-balance.md#lords).
+
+- **Chỗ.** Phòng chạy trong tiến trình Bến Đèn như hai phụ bản cũ. Người trong phòng vẫn giữ một chỗ của vùng.
+- **Sức chở.** Đo ngày 29/12/2026 trên i5-12400F, bản Hiểm, thêm bốn người ngoài bãi. Số trong bảng là p95 của một tick, ngưỡng của vùng là 12 ms:
+
+  | Phòng × người | Giao Long | Vạn Cốt | Cửu Vĩ Hồ | Điện Vọng Chuông | Ải săn |
+  | --- | ---: | ---: | ---: | ---: | ---: |
+  | 12 × 4 | 3,4 ms | 3,0 ms | 3,6 ms | 3,5 ms | 3,7 ms |
+  | 24 × 4 | 5,6 ms | 5,1 ms | 5,7 ms | 5,8 ms | 5,9 ms |
+  | 48 × 4 | – | – | 10,6 ms | – | – |
+  | 48 × 1 | – | – | 3,4 ms | – | 3,6 ms |
+  | 96 × 1 | – | – | 5,8 ms | – | 6,3 ms |
+
+  Chi phí theo số người, khoảng 0,05 ms mỗi người, không theo số phòng. `WORLD_LIMIT` đã giới hạn số người nên phòng thủ lĩnh không cần giới hạn riêng. Chưa đo trên máy chủ thật.
+- **Trang.** Mô hình của một thủ lĩnh chỉ được tải khi trang đang mở đúng cửa đó, và được trả lại một phút sau khi rời. Bốn người với một thủ lĩnh ở mức Thấp giữ 81 trong 150 MB.
+- **Khi dừng.** Máy chủ dừng giữa trận thì trận kết thúc, không trả công, mọi người về Bến Đèn. Ở đây chỉ có một trận nên không có điểm lưu. Mất kết nối quá 30 giây thì rời phòng, đồng đội đánh tiếp.
+- **Rút lại.** Bỏ `lords` khỏi `WORLD_FEATURES` rồi khởi động lại. Dị bảo và hồn đã nhận vẫn được giữ và vẫn có tác dụng khi còn cờ `relics`, chỉ ba cánh cửa đóng lại. Không có thay đổi cấu trúc dữ liệu. Nếu phải về bản dịch vụ trước khi có ba phụ bản này: bản cũ vẫn mở được nhân vật và bỏ qua áo ngọc nó không biết, nhưng phép kiểm sổ của nó sẽ báo sai số 5, 6, 7 trong danh sách thủ lĩnh đã thắng.
 
 ## Đo sức chứa
 
