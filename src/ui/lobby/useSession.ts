@@ -8,6 +8,14 @@ import type { Known } from './doors';
 const WAITS = [10, 20, 40, 60];
 /** What it was told last. Whoever comes back to the lobby finds it as it was until the next answer is here. */
 let last: Known = { reach: 'asking' };
+/** The first question, sent while the game is still loading. */
+let first: Promise<Session> | undefined;
+/** The lobby can then open with every mode in its place, and none comes in later above the button he is about to press. */
+export function askEarly() {
+  first = readSession();
+  // It may fail before there is a lobby to say so.
+  first.catch(() => {});
+}
 
 /** Nobody answered at all, or somebody did who cannot serve. */
 const unreachable = (error: unknown) => error instanceof TypeError || (error as Error).name === 'TimeoutError';
@@ -36,7 +44,9 @@ export function useSession(on: boolean): { known: Known; left?: number; ask(): v
       count(shut ? WAITS[Math.min(failures.current++, WAITS.length - 1)] : undefined);
       if (!shut) failures.current = 0;
     };
-    readSession(leaving.signal).then(
+    const asked = first ?? readSession(leaving.signal);
+    first = undefined;
+    asked.then(
       (session) => learn(told(session)),
       (error: unknown) => learn({ reach: unreachable(error) ? 'away' : 'closed', session: last.session }),
     );

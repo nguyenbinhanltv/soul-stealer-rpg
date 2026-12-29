@@ -8,10 +8,10 @@ export default areaLike<typeof english>()({
   modes: 'Chế độ',
 
   towerLine: 'Một mình chống từng tầng địch',
-  towerBest: 'Một mình chống từng tầng địch. Kỷ lục: tầng {floor}',
+  towerBest: 'Kỷ lục: tầng {floor}',
   worldLine: 'Bến Đèn, đi cùng người chơi khác',
   arenaLine: 'Một đấu một, bằng đồ của chính bạn',
-  worldGuest: 'Cần đăng nhập để giữ nhân vật',
+  worldGuest: 'Đăng nhập để dùng nhân vật trên mọi máy',
   arenaGuest: `Cần có nhân vật ở ${names.world}`,
   arenaUnlinked: 'Cần nhân vật đã liên kết tài khoản',
   needsNet: 'Cần có mạng để vào',
@@ -56,7 +56,7 @@ export default areaLike<typeof english>()({
   make: 'Tạo nhân vật',
 
   retryIn: { other: 'Chưa nối được máy chủ. Tự thử lại sau {n} giây.' },
-  servicedFor: { other: 'Máy chủ đang bảo trì. Tự hỏi lại sau {n} giây.' },
+  servicedFor: { other: 'Máy chủ đang bảo trì. Tự thử lại sau {n} giây.' },
   retrying: 'Đang thử lại…',
   retry: 'Thử lại',
   towerWorks: `${names.tower} vẫn chơi được.`,
@@ -67,11 +67,12 @@ export default areaLike<typeof english>()({
   refused: 'Máy chủ chưa trả lời. Thử lại nhé.',
 
   guest: 'Khách',
-  signInLong: 'Đăng nhập để giữ tiến trình',
   signInShort: 'Đăng nhập',
   keepLong: 'Đăng nhập để giữ nhân vật này',
   signedIn: 'Đã đăng nhập',
   nobody: 'Chưa có nhân vật',
+  worthALook: 'Xem lại tài khoản',
+  parting: 'Đang chờ xóa',
   offline: 'Không có mạng',
   unreached: 'Chưa nối được máy chủ',
   account: 'Tài khoản',
@@ -79,5 +80,5 @@ export default areaLike<typeof english>()({
   bookText: 'Những kẻ đã gặp, và quyết đấu với chúng',
   boardText: 'Những lượt hay nhất của mọi người',
   dailyText: 'Hôm nay ai cũng cùng mùa, cùng điềm, cùng kiếm',
-  sandboxText: 'Luyện tập, kiếm phái, viễn chinh và đấu trùm liên tiếp',
+  sandboxText: `Luyện tập, ${names.school}, viễn chinh và đấu trùm liên tiếp`,
 });

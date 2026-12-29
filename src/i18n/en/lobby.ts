@@ -9,11 +9,11 @@ export default area({
 
   // One line under each mode: what it is, or why it is shut
   towerLine: 'Alone against floor after floor',
-  towerBest: 'Alone against floor after floor. Best: floor {floor}',
+  towerBest: 'Best: floor {floor}',
   worldLine: 'Bến Đèn, among other players',
   arenaLine: 'One on one, with your own gear',
-  worldGuest: 'Sign in first, so your character is kept',
-  arenaGuest: `Needs a character from the ${names.world}`,
+  worldGuest: 'Sign in to have your character on every device',
+  arenaGuest: `Needs an ${names.world} character`,
   arenaUnlinked: 'Needs a character with an account',
   needsNet: 'Needs a connection',
   serviced: 'The server is being serviced',
@@ -63,8 +63,8 @@ export default area({
   // When there is no way in
   retryIn: { one: 'Cannot reach the server. Trying again in {n} second.', other: 'Cannot reach the server. Trying again in {n} seconds.' },
   servicedFor: {
-    one: 'The server is being serviced. Asking again in {n} second.',
-    other: 'The server is being serviced. Asking again in {n} seconds.',
+    one: 'The server is being serviced. Trying again in {n} second.',
+    other: 'The server is being serviced. Trying again in {n} seconds.',
   },
   retrying: 'Trying again…',
   retry: 'Try again',
@@ -77,11 +77,13 @@ export default area({
 
   // Who is here
   guest: 'Guest',
-  signInLong: 'Sign in to keep your progress',
   signInShort: 'Sign in',
   keepLong: 'Sign in to keep this character',
   signedIn: 'Signed in',
   nobody: 'No character yet',
+  /** Nothing that keeps him out. */
+  worthALook: 'Check your account',
+  parting: 'Waiting to be deleted',
   offline: 'Offline',
   unreached: 'Server out of reach',
   account: 'Account',
@@ -90,5 +92,5 @@ export default area({
   bookText: 'Whom you have met, and duels with them',
   boardText: 'The best runs of everybody',
   dailyText: 'The same season, omen and arms for everybody today',
-  sandboxText: 'Practice, sword school, expedition and boss rush',
+  sandboxText: `Practice, ${names.school}, expedition and boss rush`,
 });

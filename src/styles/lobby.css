@@ -384,6 +384,15 @@
   .lobby__box--tower {
     max-width: 540px;
   }
+  /* The longest names of a stage stay on one line. */
+  .lobby__box:has(.lobby__standing) {
+    max-width: 540px;
+  }
+  /* There is room for one of the two: why he was led here, unless something stands in the way. */
+  .lobby__box:not([data-barred]) > .lobby__about + .lobby__told,
+  .lobby__box[data-barred] > .lobby__about {
+    display: none;
+  }
   /* The seasons and the way in share a row, and the arms stand above both. */
   .lobby__box--tower {
     grid-template-columns: auto 1fr;
@@ -431,6 +440,9 @@
     min-height: 46px;
     padding: 0 18px 2px;
     font-size: var(--type-6);
+  }
+  .lobby .button--primary .key-hint {
+    display: none;
   }
 
   .lobby__groups > div {
@@ -553,6 +565,9 @@
 @media (--upright-tight) {
   .lobby {
     --between: 4px;
+  }
+  .lobby__line:has(.lobby__best) > .lobby__what {
+    display: none;
   }
   .lobby__arms .choice__option {
     padding: 0 7px;

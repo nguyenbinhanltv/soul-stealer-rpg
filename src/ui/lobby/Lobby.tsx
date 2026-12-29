@@ -3,25 +3,25 @@
  * second one goes in. The tower needs neither a network nor an account, and nothing here waits for either: the server is
  * only asked who is here, and of the other two modes nothing is loaded until somebody goes there.
  */
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { enterLandscape, leaveLandscape } from '../../engine/landscape';
 import { flags } from '../../flags';
 import type { Say } from '../../i18n';
 import { LANGUAGES } from '../../i18n/language';
 import { useT } from '../../i18n/useT';
 import { MODES, type ModeId } from '../../modes';
-import { askSession, type Session } from '../../net/account';
+import { askSession, type Answer, type Session } from '../../net/account';
 import { GROUPS, type Group } from '../hub/way';
 import { useFocusWhen } from '../hooks';
 import { Key } from '../parts/Button';
 import { Outdated } from '../parts/Outdated';
-import { recall, remember } from '../remember';
+import { recall } from '../remember';
 import { Menu, type MenuScreenProps } from '../screens/Menu';
 import { useHud, type GameCommands } from '../store';
 import type { JoinWorld } from '../WorldEntry';
 import { Coin } from './Coin';
 import { OnlineDetails, realmName, TowerDetails, type Ways } from './Details';
-import { arenaDoor, newcomerOf, stageOf, worldDoor, type Door, type Known } from './doors';
+import { arenaDoor, newcomerOf, stageOf, unsettled, worldDoor, worthALook, type Door, type Known } from './doors';
 import { useSession } from './useSession';
 
 /** The groups that a key opens from here, as the open world has them. */
@@ -40,8 +40,8 @@ const SHUT = {
   link: 'lobby.arenaUnlinked',
 } as const;
 
-/** Whoever has no character can make one on the way into the open world, but not on the way into the arena. */
-const isShut = (door: Door, arena: boolean) => door !== 'open' && door !== 'asking' && (arena || door !== 'make');
+/** Whoever has no character can make one on the way into the open world, with an account or without. Into the arena he cannot. */
+const isShut = (door: Door, arena: boolean) => door !== 'open' && door !== 'asking' && (arena || (door !== 'make' && door !== 'sign'));
 
 function lineOf(t: Say, door: Door, arena: boolean, session?: Session): string {
   if (door === 'look') return session?.leaving && session.name ? t('lobby.leaving', { name: session.name }) : t('lobby.attention');
@@ -67,6 +67,20 @@ function useKeys(open: boolean, primary: RefObject<HTMLButtonElement | null>, en
   }, [open, primary]);
 }
 
+/** Whether he has done anything since the lobby came up: a finger, a mouse, a key or a gamepad, which presses both. */
+function useUntouched(): RefObject<boolean> {
+  const untouched = useRef(true);
+  useEffect(() => {
+    const touch = () => void (untouched.current = false);
+    const kinds = ['pointerdown', 'keydown', 'click'];
+    for (const kind of kinds) window.addEventListener(kind, touch, { capture: true });
+    return () => {
+      for (const kind of kinds) window.removeEventListener(kind, touch, { capture: true });
+    };
+  }, []);
+  return untouched;
+}
+
 /** Who is here. Where the server keeps accounts closed, only the character of this browser is spoken of. */
 function Who({ t, known: { reach, session }, ways }: { t: Say; known: Known; ways: Ways }) {
   if (reach === 'away')
@@ -81,34 +95,42 @@ function Who({ t, known: { reach, session }, ways }: { t: Say; known: Known; way
         </div>
       </div>
     );
-  if (!session || (!session.name && session.account === undefined)) return null;
-  const { name, account, provider, fighter } = session;
+  if (!session) return null;
+  const { name, account, provider, fighter, leaving } = session;
   const at = fighter && stageOf(fighter);
-  if (account === null && provider)
+  const look = account !== undefined && (unsettled(session) || worthALook(session));
+  // A character that is to be deleted cannot be given to an account, and where nobody can sign in there is no button for it.
+  if (account === null && provider && !look)
     return (
       <div className="lobby__who">
         <Coin calling={fighter?.calling} />
         <div>
           <p className="lobby__self">{name ?? t('lobby.guest')}</p>
           <button type="button" className="lobby__link" onClick={name ? ways.link : ways.signIn}>
-            <span className="lobby__long">{t(name ? 'lobby.keepLong' : 'lobby.signInLong')}</span>
-            <span className="lobby__short">{t('lobby.signInShort')}</span>
+            {name && <span className="lobby__long">{t('lobby.keepLong')}</span>}
+            <span className={name ? 'lobby__short' : undefined}>{t('lobby.signInShort')}</span>
           </button>
         </div>
       </div>
     );
+  if (!name && !account && !look) return null;
   return (
     <button type="button" className="lobby__who" title={t('lobby.account')} onClick={() => ways.entry()}>
       {(fighter || !name) && <Coin calling={fighter?.calling} />}
       <span>
-        <span className="lobby__self">{name ?? t('lobby.signedIn')}</span>
-        {fighter && (
-          <span className="lobby__note">
-            {t(`glossary.${fighter.calling ?? 'sword'}`)}
-            {at && <span className="lobby__long">, {realmName(t, at)}</span>}
-          </span>
+        <span className="lobby__self">{name ?? t(account ? 'lobby.signedIn' : 'lobby.guest')}</span>
+        {look ? (
+          <span className="lobby__note">{t(leaving ? 'lobby.parting' : 'lobby.worthALook')}</span>
+        ) : name ? (
+          fighter && (
+            <span className="lobby__note">
+              {t(`glossary.${fighter.calling ?? 'sword'}`)}
+              {at && <span className="lobby__long">, {realmName(t, at)}</span>}
+            </span>
+          )
+        ) : (
+          <span className="lobby__note">{t('lobby.nobody')}</span>
         )}
-        {!name && <span className="lobby__note">{t('lobby.nobody')}</span>}
       </span>
     </button>
   );
@@ -143,13 +165,34 @@ export function Lobby({ game, open, touch, join, entry }: LobbyProps) {
   const [message, say] = useState('');
 
   const modes = MODES.filter((mode) => mode === 'tower' || (join && (mode === 'world' || session?.arena)));
-  // It opens on the mode played last. One that the server only tells of later does not push itself under his finger.
+  // It opens on the mode played last. The arena may only be known of once the server has answered, and then he is led
+  // back to it as long as he has touched nothing.
   const [picked, pick] = useState<{ mode: ModeId; company?: boolean }>(() => ({ mode: modes.find((each) => each === recall('mode')) ?? 'tower' }));
   const mode = modes.includes(picked.mode) ? picked.mode : 'tower';
+  const untouched = useUntouched();
+  const arenaIsOpen = modes.includes('arena');
+  useEffect(() => {
+    if (arenaIsOpen && untouched.current && recall('mode') === 'arena') pick({ mode: 'arena' });
+  }, [arenaIsOpen]);
   const doors: Record<ModeId, Door> = { tower: 'open', world: worldDoor(known), arena: arenaDoor(known) };
   const usable = open && !covered;
 
+  /** The question that the last press put to the server, while he waits for the answer. */
+  const waiting = useRef<AbortController>(null);
+  /** He has turned to something else. What the server says now must not lead him away from it. */
+  const drop = () => {
+    if (!waiting.current) return;
+    waiting.current.abort();
+    waiting.current = null;
+    setBusy(false);
+    leaveLandscape();
+  };
+  useEffect(() => void (usable || drop()), [usable]);
+  useEffect(() => drop, []);
+
   const choose = (next: ModeId, company = false) => {
+    untouched.current = false;
+    if (next !== mode) drop();
     say('');
     pick({ mode: next, company });
   };
@@ -166,29 +209,28 @@ export function Lobby({ game, open, touch, join, entry }: LobbyProps) {
   }, [picked, mode]);
   useKeys(usable, primary, enter);
 
-  const run = async (act: () => Promise<void>) => {
-    if (busy) return;
+  /** Why the last press did not lead on. The tower has no place for it: nothing about an account is said there. */
+  const refuse = (why = t('lobby.refused')) => {
+    if (mode === 'tower') pick({ mode: 'world' });
+    say(why);
+  };
+  /** Asks the server, and goes on with what it says if he is still waiting for it. */
+  const send = async (action: string, goOn: (ok: boolean, data: Answer) => void) => {
+    if (waiting.current) return;
+    const mine = (waiting.current = new AbortController());
     setBusy(true);
     say('');
-    try {
-      await act();
-    } catch {
-      leaveLandscape();
-      say(t('lobby.refused'));
-      ask();
-    } finally {
-      setBusy(false);
-    }
+    const answer = await askSession({ action }, mine.signal).catch(() => undefined);
+    if (mine.signal.aborted) return;
+    waiting.current = null;
+    setBusy(false);
+    if (answer) return goOn(answer.ok, answer.data);
+    leaveLandscape();
+    refuse();
+    ask();
   };
   /** To the provider, who sends them back to the entry. */
-  const depart = (action: 'signin' | 'link') => () =>
-    run(async () => {
-      const { data } = await askSession({ action });
-      if (data.url) return location.assign(data.url);
-      // The tower has no place for it: nothing about an account is said there.
-      if (mode === 'tower') pick({ mode: 'world' });
-      say(data.error ?? t('lobby.refused'));
-    });
+  const depart = (action: 'signin' | 'link') => () => send(action, (_, { url, error }) => (url ? location.assign(url) : refuse(error)));
   const ways: Ways = {
     ask,
     signIn: depart('signin'),
@@ -200,19 +242,27 @@ export function Lobby({ game, open, touch, join, entry }: LobbyProps) {
       void enterLandscape();
       join?.(newcomer);
     },
-    go: () =>
-      run(async () => {
-        void enterLandscape();
-        const { ok } = await askSession({ action: 'continue' });
+    go: () => {
+      if (waiting.current) return;
+      void enterLandscape();
+      void send('continue', (ok) => {
         if (ok) return join?.(undefined, mode === 'arena');
         // The session is over or something has happened to it. The entry knows what to say.
         leaveLandscape();
         entry?.();
-      }),
+      });
+    },
   };
 
-  const lines: Record<ModeId, string> = {
-    tower: best ? t('lobby.towerBest', { floor: best.wave }) : t('lobby.towerLine'),
+  const lines: Record<ModeId, ReactNode> = {
+    tower: best ? (
+      <>
+        <span className="lobby__what">{t('lobby.towerLine')}. </span>
+        <span className="lobby__best">{t('lobby.towerBest', { floor: best.wave })}</span>
+      </>
+    ) : (
+      t('lobby.towerLine')
+    ),
     world: lineOf(t, doors.world, false, session),
     arena: lineOf(t, doors.arena, true, session),
   };
@@ -250,7 +300,8 @@ export function Lobby({ game, open, touch, join, entry }: LobbyProps) {
             primary={primary}
             hint={hint}
             start={() => {
-              remember('mode', 'tower');
+              // Before the run turns the phone, so that this does not turn it back.
+              drop();
               game.start();
             }}
             daily={() => game.openLadder('day')}

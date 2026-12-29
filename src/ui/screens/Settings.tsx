@@ -5,10 +5,24 @@ import { useT } from '../../i18n/useT';
 import { SettingsPage } from '../hub/SettingsPage';
 import { useFocusWhen } from '../hooks';
 import { Button } from '../parts/Button';
+import { ControlList } from '../parts/ControlList';
 import { Journal } from '../parts/Journal';
 import { Profile } from '../parts/Profile';
 import { useHud, type GameCommands } from '../store';
 import { Menu, type MenuScreenProps } from './Menu';
+
+/** How to play with thumbs or a gamepad, for whom the keys further down are of no use. During a run the pause has it. */
+function Controls({ touch }: { touch: boolean }) {
+  const t = useT('tower');
+  const pad = useHud((s) => s.pad);
+  if (!touch && !pad) return null;
+  return (
+    <section className="settings__part">
+      <h3 className="menu__label">{t('controls.list')}</h3>
+      <ControlList touch={touch} />
+    </section>
+  );
+}
 
 /**
  * The page of settings as the tower has it. What is kept in this browser is only handed out between two runs, and with
@@ -18,6 +32,7 @@ export function TowerSettings({ game, touch, reset }: { game: GameCommands; touc
   const title = useHud((s) => s.screen === 'title');
   return (
     <SettingsPage mode="tower" game={game} touch={touch} reset={reset}>
+      {title && flags.hub && <Controls touch={touch} />}
       {title && !flags.hub && <Journal game={game} />}
       {title && <Profile />}
     </SettingsPage>

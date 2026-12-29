@@ -5672,6 +5672,14 @@ async function playHub(game) {
   await until((_, api) => api.hud.get().screen === 'playing');
 
   // --- On glass ------------------------------------------------------------------------------------------
+  await phone.page.locator('.lobby__groups button', { hasText: 'Menu' }).tap();
+  await phone.page.locator('.hub-page:not([inert]) .controls').scrollIntoViewIfNeeded();
+  await phone.page.waitForTimeout(500);
+  await phone.shoot('hub-controls');
+  const gestures = await phone.page.locator('.hub-page .controls').innerText();
+  check('before the first run a phone tells how to move, dash and throw the blades', /Drag on the left side/.test(gestures) && /Dash/.test(gestures) && /Volley/.test(gestures), gestures.replace(/\s+/g, ' ').slice(0, 120));
+  await phone.page.evaluate(() => window.__HON_KIEM__.app.closeSettings());
+  await phone.page.locator('.lobby:not([inert])').waitFor();
   await phone.begin();
   await phone.page.evaluate(() => (window.__HON_KIEM__.app.pause(), window.__HON_KIEM__.app.openSettings()));
   await phone.page.locator('.hub-page:not([inert])').waitFor();

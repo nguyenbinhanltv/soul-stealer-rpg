@@ -192,9 +192,10 @@ export function OnlineDetails({ door, known, arena = false, left, ways, busy, ab
   // Only a way that leads on is taken by the key.
   const leads = door === 'open' || door === 'make' || door === 'asking';
   const unreached = door === 'away' || door === 'closed';
+  const barred = unreached || door === 'old' || door === 'look';
   return (
-    <div className="lobby__box">
-      {about && <p>{about}</p>}
+    <div className="lobby__box" data-barred={barred || undefined}>
+      {about && <p className="lobby__about">{about}</p>}
       <div className="lobby__told">
         {typeof text === 'string' ? <p>{text}</p> : text}
         {note && <p className="lobby__note">{note}</p>}

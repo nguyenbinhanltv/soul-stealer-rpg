@@ -16,9 +16,12 @@ export type Known = { reach: Reach; session?: Session };
  * account. `look`: something about the account has to be settled, which the entry of the open world does. */
 export type Door = Exclude<Reach, 'here'> | 'open' | 'sign' | 'make' | 'link' | 'look';
 
-/** What only the entry of the open world can say or settle. */
-const unsettled = ({ name, pending, leaving, note, moved, account }: Session) =>
-  !!(pending || leaving || note || moved || account?.until || account?.due || (!name && account?.waiting));
+/** What only the entry of the open world can say or settle, before there is a way in. */
+export const unsettled = ({ name, pending, leaving, note, moved, account }: Session) =>
+  !!(pending || leaving || note || moved || (!name && (account?.until || account?.due || account?.waiting)));
+
+/** The account was just recovered, or has no codes for the next time. The entry says more, but it keeps no character out. */
+export const worthALook = ({ name, account }: Session) => !!(name && (account?.until || account?.due));
 
 export function worldDoor({ reach, session }: Known): Door {
   if (reach !== 'here' || !session) return reach === 'here' ? 'asking' : reach;
