@@ -13,6 +13,7 @@ import { Confirm } from './parts/Confirm';
 import { WorldCompare } from './WorldCompare';
 import { Mark } from './parts/Mark';
 import { useT } from '../i18n/useT';
+import { picks, waitingSouls } from '../world/relics';
 import {
   canGreet,
   craft,
@@ -471,7 +472,8 @@ export function Forge({
   const [offer, ask] = useState<{
     id: string; label: string; version: number; preview?: ReturnType<typeof previewCraft>; error?: string;
   }>();
-  const t = useT('world');
+  const t = useT('world'),
+    waiting = picks(h) + waitingSouls(h).length;
   /** Whether every change is shown on the card first. */
   const carded = frame.areaPreview || enabled(h, 'relics');
   const available = carded && ready && !frame.dead;
@@ -610,6 +612,7 @@ export function Forge({
           {enabled(h, 'gear') && enabled(h, 'jobs') && <Button onClick={() => open('professions')}>Sổ nghề</Button>}
         </div>
       )}
+      {waiting > 0 && <p>{t('relics.waiting', { n: waiting })}</p>}
       {tab === 'Kiếm kỹ' && (
         <>
           <h3 className="display">Chọn đường tu luyện</h3>

@@ -130,19 +130,19 @@ export function WorldWorkshop({
     </p>
   );
   if (offer && offer.rev === h.version && usable) {
-    const copy = structuredClone(h);
+    const copy = structuredClone(h),
+      next = copy.journey!.bench!;
     let result = '',
-      error = '';
+      error = '',
+      trial: Hero | undefined;
     try {
       result = work(copy, here, offer.cmd, now);
+      // A piece that arrives is shown as if it were put on, because that is what it is for.
+      const arrived = enabled(h, 'relics') && next.items.find((x) => !b.items.some((y) => y.id === x.id));
+      if (arrived) work((trial = structuredClone(copy)), here, 'equip:' + arrived.id + ':' + arrived.revision, now);
     } catch (e) {
       error = (e as Error).message;
     }
-    const next = copy.journey!.bench!;
-    // A piece that arrives is shown as if it were put on, because that is what it is for.
-    const arrived = enabled(h, 'relics') ? next.items.find((x) => !b.items.some((y) => y.id === x.id)) : undefined,
-      trial = arrived && structuredClone(copy);
-    if (trial) work(trial, here, 'equip:' + arrived.id + ':' + arrived.revision, now);
     const changes = names.filter((k) => total(b, k) !== total(next, k));
     const piece = /^decor:(\w+)/.exec(offer.cmd)?.[1] as Decor | undefined;
     return (

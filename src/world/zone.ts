@@ -2,7 +2,7 @@ import { animals, onRoad, waypoint } from './animals';
 import { rebate, rebateCap } from './resources';
 import { aim, equippedArt, wantsShown, wardReach, type Art } from './arts';
 import { nearestMark } from './navigation';
-import { wornRelics } from './relics';
+import { breath, wornRelics } from './relics';
 import { applied } from './workshop';
 import { array, callingOf, lunge, moves, rush, stride, stroke, type Calling } from './callings';
 import { combos, frameData, paced, second } from './moves';
@@ -165,8 +165,8 @@ const alive = (p: Fighter) => !p.dead && p.hp > 0;
 const strikes = (p: Point, angle: number, target: Point, arc: number) =>
   Math.cos(angle - toward(p, target)) >= Math.cos(arc);
 export const eligible = (f: Fighter, e: Point, t: number) => distance(f, e) <= 24 && f.lastActive >= t - sec(15);
-/** Longer than anybody keeps it: with one jade the breath after a dodge waits for a blow and not for the clock. */
-const untilUsed = 3600 * HZ;
+/** From when on he can dash again. */
+export const dashFrom = (p: Fighter) => (p.spare ? p.endDash : Math.max(p.endDash, p.dash));
 const freshTry = { hits: 0, since: -1, camp: -1, kills: 0 };
 /** Death, another set and every private fight end the ward, the open window and the camp being timed. */
 export function clearArt(p: Fighter) {
@@ -190,6 +190,7 @@ export function equip(p: Fighter, h: Hero) {
   p.stats = resolveHero(h);
   const { jade } = p.worn;
   p.worn = wornRelics(h);
+  if (p.worn.robe !== 'shade') p.spare = false;
   // A breath that waits for a blow stays with the jade that keeps it.
   if (jade === 'calm' && p.worn.jade !== jade) p.still = 0;
   p.poise = Math.max(0, p.stats.poise - exhausted);
@@ -539,11 +540,6 @@ export class Zone {
     const back = Math.min(p.max - p.hp, owed.back);
     p.hp += back;
     if (back) this.emit('heal', p, back);
-  }
-  /** Lets the next dash come at once, whatever was still to be waited for. */
-  private rested(p: Fighter, at = this.t) {
-    p.dash = at;
-    p.unpaid = 0;
   }
   /** One blow has used the breath after a dodge up, where it does not run out by itself. */
   private spent(p: Fighter) {
@@ -929,7 +925,7 @@ export class Zone {
     if (p.hitAt === t) this.cut(p);
     this.palms(p);
     const { dash } = frameData[p.calling],
-      ready = Math.max(p.endDash, p.dash);
+      ready = dashFrom(p);
     if (this.areaPreview && (keys & key.dash) && ready > t && ready - t <= dash.buffer)
       this.bufferedDash.set(p, { at: ready, face: moving ? Math.atan2(x, z) : p.face });
     const queued = this.areaPreview && this.bufferedDash.get(p);
@@ -938,14 +934,12 @@ export class Zone {
       if (moving) p.face = Math.atan2(x, z);
       else if (queued) p.face = queued.face;
       p.endDash = t + dash.total;
-      const rest = dash.cooldown - (p.lightStep && p.stats.gear.light ? sec(0.15) : 0),
-        second = p.unpaid > t;
-      p.dash = t + (second ? 3 : 1) * rest;
-      if (p.worn.robe === 'shade' && !second) {
-        p.unpaid = t + 3 * rest;
-        p.dash = p.endDash;
-      } else p.unpaid = 0;
-      p.lightStep = false;
+      p.slipped = p.dash > t;
+      p.spare = !p.slipped && p.worn.robe === 'shade';
+      if (!p.slipped) {
+        p.dash = t + dash.cooldown - (p.lightStep && p.stats.gear.light ? sec(0.15) : 0);
+        p.lightStep = false;
+      }
       p.immune = t + dash.immune;
       this.halt(p);
       p.guard = -1000;
@@ -953,7 +947,7 @@ export class Zone {
       this.emit('dash', p);
       if (this.area === 'shore')
         trees.forEach((b, i) => {
-          if (this.stalks[i].back <= t && distance(b, p) < 1.6) this.rested(p, p.endDash);
+          if (this.stalks[i].back <= t && distance(b, p) < 1.6) p.dash = p.endDash;
         });
     }
     if (t < p.endDash) {
@@ -1008,7 +1002,7 @@ export class Zone {
           p.mounted = false;
           p.handCut = p.slashUntil >= t;
           if (m) p.face = toward(p, m);
-          p.branch = p.slashUntil >= t && follow(t - p.endDash, p.stats.skills.includes('pursuit'));
+          p.branch = !p.slipped && p.slashUntil >= t && follow(t - p.endDash, p.stats.skills.includes('pursuit'));
           p.slashUntil = -1;
           p.combo = p.branch ? 3 : t < p.comboUntil ? (p.combo % 3) + 1 : 1;
           const art = p.combo === 3 && p.handCut && p.artState.turn >= t ? equippedArt(p.hero) : undefined;
@@ -1110,7 +1104,7 @@ export class Zone {
       if (!training) p.combat = t + sec(5);
       if (t < p.immune) {
         if (training) this.drill?.(p, true);
-        if (t - p.endDash + frameData[p.calling].dash.total <= sec(0.18) && p.cool <= t) {
+        if (!p.slipped && t - p.endDash + frameData[p.calling].dash.total <= sec(0.18) && p.cool <= t) {
           if (!training) {
             this.bless(p, m);
             this.record(p, 'dodge', 'dodge/' + m.id + '/' + t);
@@ -1119,9 +1113,9 @@ export class Zone {
           }
           p.artState.target = m.id;
           p.artState.chase = t + sec(4);
-          p.still = t + (p.worn.jade === 'calm' ? untilUsed : sec(1.7));
+          p.still = t + (p.worn.jade === 'calm' ? breath.kept : breath.lasts);
           p.cool = t + sec(6);
-          this.rested(p);
+          p.dash = t;
           p.lightStep = p.stats.gear.light;
           const dodge = this.emit('parry', p);
           if (this.areaPreview) dodge.evaded = true;
@@ -1152,7 +1146,7 @@ export class Zone {
           this.emit('heal', p, restored);
         }
         this.animate(p, 'parry_1', sec(0.34));
-        if (good && p.worn.robe === 'cloud') this.rested(p);
+        if (good && p.worn.robe === 'cloud') p.dash = t;
         if (good && p.worn.jade === 'twin') p.turned = t + sec(1.5);
         p.lastSlash = -1000;
         this.emit('parry', p, Number(good));
@@ -1562,7 +1556,7 @@ export class Zone {
       const drop = m.kind === 'wisp' ? 2 : 1;
       if (alive(p)) {
         p.souls += drop;
-        if (p.worn.jade === 'drop') this.rested(p);
+        if (p.worn.jade === 'drop') p.dash = this.t;
         p.hp = Math.min(p.max, p.hp + 2 * drop);
       }
       this.emit('soul', m, drop, p, undefined, p.id);

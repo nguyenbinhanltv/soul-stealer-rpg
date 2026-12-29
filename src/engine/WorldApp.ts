@@ -6,7 +6,8 @@ import type { GateInfo } from '../world/protocol';
 import { WorldLink } from '../net/world';
 import { WorldView } from '../render/worldView';
 import type { LoadedAssets } from '../render/assets';
-import { HZ, key, neutral, type Effect, type Reply } from '../world/protocol';
+import { key, neutral, type Effect, type Reply } from '../world/protocol';
+import { underWater } from '../world/relics';
 import { distance, pt, type Point } from '../world/shore';
 import { Soundscape } from '../audio/Soundscape';
 import type { Cue } from '../audio/cues';
@@ -302,9 +303,7 @@ export class WorldApp {
     if (frame?.areaPreview && !this.rehearsal) {
       const self = this.link.actors.get(this.link.me);
       const scene = self && this.link.connected && !this.blurred ? this.score.read(frame, self, now / 1000) : undefined;
-      // With one jade the breath lasts until the next blow. The music does not stay under water on the way there.
-      const held = frame.still > 0 && (!!frame.combat || frame.still < 2 * HZ);
-      this.sound.updateField(scene, hud.get().settings.fieldMusic / 100, held);
+      this.sound.updateField(scene, hud.get().settings.fieldMusic / 100, underWater(frame));
     } else this.sound.updateField();
     if (this.link.me) {
       this.input.poll(dt);

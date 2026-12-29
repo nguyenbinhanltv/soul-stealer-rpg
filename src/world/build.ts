@@ -3,7 +3,7 @@ import type { Journey } from './journey';
 import { requireRule } from './rules';
 import { craftOf, type Calling, type Shelf } from './callings';
 import { hasStature, weight } from './progression';
-import { forestKill, soulShare, type Jade, type Robe } from './relics';
+import { forestKill, pickOpened, picks, soulShare, type Jade, type Robe } from './relics';
 export { requireRule, RuleError } from './rules';
 import { resolveBuild, starter, type Build, type Skill } from '../game/schoolBuild';
 
@@ -213,6 +213,7 @@ export function grant(h: Hero, r: Reward, random = Math.random) {
     flag(h, name);
     return familyName[r.family] + ' · ' + (h.mastery[r.family] >= 960 ? 'Đã mở nét mực' : 'Đã qua bài luyện');
   }
+  const had = picks(h);
   if (r.kind === 'mob' && r.watch && h.quests.includes('bamboo') && !h.quests.includes('gate')) {
     const mark = 'watch-' + r.watch;
     const count = h.quests.filter((q) => q.startsWith(mark)).length;
@@ -272,7 +273,8 @@ export function grant(h: Hero, r: Reward, random = Math.random) {
     (h.journey?.active ? ' tu vi   ·   ' : ' XP   ·   ') +
     (ash ? '+' + ash + ' tro' : h.fragments + '/5 mảnh tro') +
     (h.seals > old ? '   ·   +' + (h.seals - old) + ' ấn' : '') +
-    imprint
+    imprint +
+    pickOpened(h, had)
   );
 }
 export function flag(h: Hero, key: string) {

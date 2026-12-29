@@ -51,8 +51,10 @@ export const player = (id: string, h: Hero, pos: Point = origin) => {
     latency: 0,
     dash: 0,
     endDash: -100,
-    /** Until when a second dash may follow the first and pays for both, with the robe that allows it. */
-    unpaid: 0,
+    /** Another dash may follow the last one before `dash`, with the robe that allows it. It gets him out of a blow and opens
+     * nothing: no third cut comes out of it and no breath after a dodge. `slipped` says that the last one was such a dash. */
+    spare: false,
+    slipped: false,
     /** Until when a perfect guard also turns every other blow, with the jade for it. A guard still counts as one. */
     turned: 0,
     /** Who drew blood last, how much of it a blow brings back and until when, with the jade that does so. */

@@ -2,6 +2,7 @@ import { SOLID } from '../ui/panels';
 import * as T from 'three';
 import { heritage } from '../world/heritage';
 import { enabled } from '../world/journey';
+import { underWater } from '../world/relics';
 import { ringCenter, ringRadius } from '../world/versus';
 import { court } from '../world/runs';
 import { WorldCompanions } from './worldCompanions';
@@ -846,7 +847,7 @@ export class WorldView {
     const feedback = this.pipeline.feedback;
     feedback.hurt = Math.max(0, feedback.hurt - 2 * dt);
     feedback.drain = T.MathUtils.damp(feedback.drain, healthDrain(self.hp, self.max, !!frame.dead, frame.areaPreview), 5, dt);
-    feedback.still = T.MathUtils.damp(feedback.still, frame?.still ? 0.45 : 0, 8, dt);
+    feedback.still = T.MathUtils.damp(feedback.still, underWater(frame) ? 0.45 : 0, 8, dt);
     this.pipeline.render(this.scene, this.camera, palette, time);
     const g = this.g;
     g.clearRect(0, 0, this.w, this.h);

@@ -1,25 +1,29 @@
 import { randomUUID } from 'node:crypto';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import english from '../../src/i18n/en/relics';
 import vietnamese from '../../src/i18n/vi/relics';
 import { Forge } from '../../src/ui/WorldPanels';
 import { WorldCompare } from '../../src/ui/WorldCompare';
+import { response } from '../../src/ui/worldHud';
+import { WorldMerits } from '../../src/ui/WorldMerits';
 import { SoulScene, takenBetween, wonBetween, WorldRelics } from '../../src/ui/WorldRelics';
 import { Training } from '../../src/ui/WorldTraining';
 import { WorldWorkshop } from '../../src/ui/WorldWorkshop';
 import { ceiling, craft, freshHero, grant, recipes, resolveHero, strength, type Hero } from '../../src/world/build';
 import { callings, changeCalling, type Calling } from '../../src/world/callings';
-import { changedRelics, compareGear, gearLabel, losses, previewCraft, previewRelic } from '../../src/world/compare';
+import { changedChoices, changedRelics, compareGear, gearLabel, losses, previewCraft, previewOf, previewRelic } from '../../src/world/compare';
 import { player, type Fighter } from '../../src/world/hits';
 import { features, journeyCommand, unlock } from '../../src/world/journey';
 import { jadeOf, lookOf, looks, robeOf } from '../../src/world/looks';
 import { frameData } from '../../src/world/moves';
+import { meritCommand } from '../../src/world/merits';
 import { doors, realms } from '../../src/world/progression';
-import { HZ, key } from '../../src/world/protocol';
+import { HZ, key, type Frame } from '../../src/world/protocol';
 import {
   applyRelic,
+  breath,
   deedDone,
   deeds,
   firstSet,
@@ -35,6 +39,7 @@ import {
   robes,
   soulName,
   treasureOf,
+  underWater,
   waitingSouls,
   wornRelics,
   type Jade,
@@ -43,8 +48,10 @@ import {
 } from '../../src/world/relics';
 import { passage, type Dungeon, type Passage } from '../../src/world/runs';
 import { offset, places, pt } from '../../src/world/shore';
+import { add, work } from '../../src/world/workshop';
 import { equip, Zone, type Mob } from '../../src/world/zone';
 import { isolated } from './isolated';
+import { stage as setUp } from './stage';
 
 const before = features.filter((f) => f !== 'relics');
 const forge = { ...places.forge, area: 'shore' as const };
@@ -75,8 +82,9 @@ it('has two places with one sentence for each piece, the same one on the page an
   expect(firstSet.map((id) => relics[id].place).sort()).toEqual(['jade', 'jade', 'robe', 'robe']);
   expect(Array.from({ length: lords }, (_, lord) => treasureOf(lord))).toEqual(['ember', 'shade', 'ferry', 'twin', 'bell']);
   for (const id of relicIds) {
-    const { name, rule } = relics[id];
+    const { name, rule, takes } = relics[id];
     expect([vietnamese[id], vietnamese[`${id}Rule`]]).toEqual([name, rule]);
+    if (takes) expect(vietnamese[`${id as 'calm'}Takes`]).toBe(takes);
     for (const said of [rule, english[`${id}Rule`]]) expect(said.match(/[.!?]/g), said).toEqual(['.']);
     expect(english[id]).toMatch(new RegExp('^' + name + ' \\([A-Z][\\w ]+\\)$'));
   }
@@ -338,25 +346,40 @@ for (const calling of callings) {
       expect(s.m.hp < hp, `${robe} after blow ${combo} with ${poise}`).toBe(lands);
     }
   });
-  it('Áo Bóng Lò pays for two dashes in a row with three times the wait · ' + calling, () => {
+  it('Áo Bóng Lò lets a second dash follow the first, and that one only evades · ' + calling, () => {
     const { total, cooldown } = frameData[calling].dash;
     /** On which ticks somebody dashes who presses all the time, or not before `wait` ticks after the first. */
     const dashes = (robe?: Robe, wait = 0) => {
       const s = at({ robe }),
         out: number[] = [];
-      for (let i = 0, end = s.p.endDash; i < 5 * cooldown + 2; i++) {
+      for (let i = 0, end = s.p.endDash; i < 3 * cooldown; i++) {
         s.step(i && i < wait ? 0 : key.dash);
         if (s.p.endDash !== end) out.push(i);
         end = s.p.endDash;
       }
       return out;
     };
-    expect(dashes()).toEqual([0, 1, 2, 3, 4, 5].map((n) => n * cooldown));
-    const round = total + 3 * cooldown;
-    expect(dashes('shade')).toEqual([0, total, round, round + total]);
-    // The second one waits for him, and costs the same whenever it comes. After the whole wait there are two again.
-    expect(dashes('shade', 2 * cooldown)).toEqual([0, 2 * cooldown, 5 * cooldown, 5 * cooldown + total].filter((i) => i < 5 * cooldown + 2));
-    expect(dashes('shade', 3 * cooldown).slice(0, 3)).toEqual([0, 3 * cooldown, 3 * cooldown + total]);
+    expect(dashes()).toEqual([0, cooldown, 2 * cooldown]);
+    // The second one puts nothing off: the next whole dash comes when it came before.
+    expect(dashes('shade')).toEqual([0, 1, 2].flatMap((n) => [n * cooldown, n * cooldown + total]));
+    // It waits for him until the next whole dash is there.
+    expect(dashes('shade', cooldown - 1).slice(0, 3)).toEqual([0, cooldown - 1, cooldown - 1 + total]);
+    // Both turn a blow aside. Only the first is followed by the breath after a dodge and by the cut out of a dash.
+    for (const nth of [1, 2]) {
+      const s = at({ robe: 'shade' });
+      for (let i = 1; i <= nth; i++) {
+        while (s.p.endDash > s.z.t) s.step();
+        Object.assign(s.m, offset(s.p, s.p.face, 2));
+        if (i === nth) threaten(s, 3, s.m);
+        s.step(key.dash);
+      }
+      while (s.m.warn) s.step();
+      s.m.next = Infinity;
+      expect([s.p.hp, s.p.still > s.z.t]).toEqual([100, nth === 1]);
+      while (s.p.endDash > s.z.t) s.step();
+      s.step(key.slash);
+      expect(s.p.branch).toBe(nth === 1);
+    }
   });
   it('Áo Đưa Đò lets the enemies of the field strike one by one · ' + calling, () => {
     const most = (robe: Robe | undefined, child: boolean) => {
@@ -488,7 +511,8 @@ it('never holds more life, poise or safety than the limits allow, with any robe 
         }
         expect(s.z.deaths).toBe(deaths);
         // A guard or a dodge on the beat gives one dash back at most every so often, as it did before.
-        expect(dashes, robe + ' ' + jade).toBeLessThan((seconds * HZ) / dash.cooldown + seconds / 2);
+        const most = (seconds * HZ) / dash.cooldown + seconds / 2;
+        expect(dashes, robe + ' ' + jade).toBeLessThan(robe === 'shade' ? 2 * most : most);
         expect(safe / (seconds * HZ)).toBeLessThan(0.75);
       }
 }, 30_000);
@@ -518,25 +542,114 @@ it('says on the card what every change takes away, in numbers, sets, engravings 
   unlock(h, [...features], 0);
   const wear = previewRelic(h, 'wear:ember');
   expect(changedRelics(wear.before, wear.after)).toEqual([{ place: 'robe', old: 'leaf', now: 'ember' }]);
-  expect(losses(wear.before, wear.after)).toEqual(['Áo Lá Trúc']);
+  expect(losses(wear.before, wear.after)).toEqual([]);
   expect(compareGear(wear.before, wear.after).changes).toEqual([]);
   const said = card(wear.before, wear.after);
   expect(said).toContain('|Áo Lá Trúc → Áo Giữ Than|');
   expect(said).toContain(relics.ember.rule);
   expect(said).toContain('Không còn: ' + relics.leaf.rule);
-  expect(said).toContain('Mất Áo Lá Trúc');
+  // A robe that is taken off is not gone. The card says which rule goes with it, and never that nothing does.
+  expect(said).not.toMatch(/Mất|Không mất gì/);
   expect(card(h, previewRelic(h, 'wear:drop').after)).toContain('Không mất gì.');
-  expect(card(h, previewRelic(h, 'off:robe').after)).toContain('Mất Áo Lá Trúc');
+  expect(card(h, previewRelic(h, 'off:robe').after)).toMatch(/\|Áo Lá Trúc → Để trống\|Không còn: [^|]+\|(?!.*Không mất gì)/);
+  // One jade takes something away by itself.
+  const calm = card(h, previewRelic(h, 'wear:calm').after);
+  expect(calm).toContain('|Không còn: Tĩnh Thủy tăng mọi đòn trong 1,7 giây.|');
+  expect(calm).not.toContain('Không mất gì');
   const blade = previewCraft(h, 'mist');
   expect(card(blade.before, blade.after)).toMatch(/Mất [\d,]+ lực · bộ Bình Minh/);
   // Another set has nothing in the two places yet.
   const set = previewCraft(h, 'preset-1');
-  expect(card(set.before, set.after)).toMatch(/Mất .*Áo Lá Trúc/);
+  expect(card(set.before, set.after)).toContain('Không còn: ' + relics.leaf.rule);
   const other = structuredClone(h);
   changeCalling(other, 'seal', 0);
-  expect(card(h, other)).toMatch(/Mất .*HP/);
+  expect(card(h, other)).toMatch(/Mất .*HP.* · lối đánh của Kiếm Sĩ/);
   // The preview has changed nothing.
   expect(wornRelics(h)).toEqual({ robe: 'leaf', jade: undefined });
+});
+it('never says that nothing is lost when a set only fights in another way, a piece is melted or a price is paid', () => {
+  const h = rich();
+  Object.assign(h, { xp: 60000, ash: 5000, rootKnown: true, owned: ['link', 'sun'] });
+  Object.assign(h.presets[0], { root: 'focus', pair: ['pierce', 'crush'], third: true, sweep: true });
+  Object.assign(h.presets[1], structuredClone(h.presets[0]), { root: 'pursuit', pair: ['pierce', 'slash'], third: false, sweep: false });
+  unlock(h, [...features], 0);
+  const set = previewCraft(h, 'preset-1');
+  expect(losses(set.before, set.after)).toEqual([]);
+  expect(changedChoices(set.before, set.after).map(({ of }) => of)).toEqual(['root', 'pair', 'third', 'sweep']);
+  const said = card(set.before, set.after);
+  expect(said).toContain('|Gốc kiếm| Phản Kiếm → Lướt Kiếm|');
+  expect(said).toContain('|Cặp kiếm| Kinh Lôi và Phá Sơn → Kinh Lôi và Nguyệt Đao|');
+  expect(said).toMatch(/\|Không còn: Phản Kiếm · Phá Sơn · Nhánh phụ · Quét\|/);
+  expect(said).not.toContain('Không mất gì');
+  // A melted piece is gone with everything that was put into it, worn or not.
+  const b = h.journey!.bench!;
+  b.items.push({ ...b.items[0], id: 'r9', level: 7, lines: ['wide', 'plain'] });
+  const bench = (command: string) => previewOf(h, (copy) => work(copy, forge, command, 0));
+  const melt = bench('melt:r9:' + b.items.at(-1)!.revision);
+  expect(card(melt.before, melt.after)).toMatch(/\|Mất Nhật kiếm \+7 có nét Lưỡi rộng\|/);
+  expect(card(melt.before, melt.after)).not.toContain('Không mất gì');
+  // What is only paid is said as a price.
+  add(b, 'blank', 5, true);
+  const made = bench('copy:r9:' + b.items.at(-1)!.revision);
+  expect(card(made.before, made.after)).toContain('Ngoài chi phí thì không mất gì.');
+});
+it('takes the card of a set away with whoever leaves the forge, and the page stays', async () => {
+  const h = rich('sword', { robe: 'leaf' });
+  Object.assign(h, { xp: 60000, rootKnown: true, owned: ['link', 'sun'] });
+  unlock(h, [...features], 0);
+  meritCommand(h, forge, 'spare:save', 0);
+  applyRelic(h, 'wear:ember');
+  let self: object = { ...places.forge, calling: 'sword' };
+  const frame = { area: 'shore', combat: false, dead: 0 };
+  const seen = await setUp(() =>
+    createElement(WorldMerits as never, { hero: h, frame, self, send() {}, open() {}, track() {} } as never),
+  );
+  await seen.press('Tự luyện');
+  await seen.press('Đổi với bộ 1');
+  expect(seen.text()).toMatch(/Áo Giữ Than\s+Áo Lá Trúc/);
+  self = { ...far, calling: 'sword' };
+  await seen.again();
+  expect(seen.button('Ghim lò rèn')).toBeTruthy();
+  expect(seen.text()).not.toContain('Áo Lá Trúc');
+  self = { ...places.forge, calling: 'sword' };
+  await seen.again();
+  // The question does not come back by itself.
+  expect(seen.button('Lưu bộ 1')).toBeTruthy();
+  await seen.leave();
+  vi.unstubAllGlobals();
+});
+it('tells whoever may pick a piece, once with the deed and at the forge until it is done', () => {
+  const h = hero();
+  h.quests.push('bamboo', 'warden');
+  const said = grant(h, { kind: 'gate', source: randomUUID() }, () => 0.9);
+  expect(said).toContain(' · Được chọn một áo hoặc ngọc');
+  expect(grant(h, { kind: 'gate', source: randomUUID() }, () => 0.9)).not.toContain('Được chọn');
+  const at = (tab: string) => page(Forge, h, { tab, setTab() {} });
+  expect(at('Trang bị')).toContain('|Áo và ngọc · 1 món đang chờ bạn.|');
+  applyRelic(h, 'take:leaf');
+  expect(at('Trang bị')).not.toContain('đang chờ bạn');
+  expect(passage(h, 'a', win('kiln', 1))).toMatch(/Hoàn tất .* · Được chọn một áo hoặc ngọc$/);
+  // Both the pick of the dungeon and the soul of its lord wait now.
+  expect(at('Kiếm kỹ')).toContain('|Áo và ngọc · 2 món đang chờ bạn.|');
+});
+it('keeps picture, music and guard clear while the breath only waits for its blow', () => {
+  const h = hero(),
+    self = { x: 0, z: 0 };
+  const seen = (still: number, combat: boolean, guard = true) => {
+    const f = { still, combat, guard } as unknown as Frame;
+    return [underWater(f), response(h, f, self)];
+  };
+  // The usual breath, from its beginning to its end, in a fight or out of it.
+  for (const combat of [true, false]) {
+    expect(seen(breath.lasts, combat)).toEqual([true, 'Tĩnh Thủy']);
+    expect(seen(1, combat)).toEqual([true, 'Tĩnh Thủy']);
+    expect(seen(0, combat)).toEqual([false, 'Đỡ']);
+    expect(seen(breath.kept, combat)).toEqual([true, 'Tĩnh Thủy']);
+  }
+  const later = breath.kept - 60 * HZ;
+  expect(seen(later, false)).toEqual([false, 'Đỡ']);
+  expect(seen(later, false, false)).toEqual([false, 'Tĩnh Thủy']);
+  expect(seen(later, true)).toEqual([true, 'Đỡ']);
 });
 it('shows the card wherever gear changes, and the way to each piece on its page', () => {
   const h = rich('fist', { robe: 'ferry' });
@@ -552,7 +665,7 @@ it('shows the card wherever gear changes, and the way to each piece on its page'
   expect(page(Forge, h, { tab: 'Trang bị', setTab() {} })).toContain('|Áo và ngọc|');
   const left = page(WorldRelics, h, { tab: 'lord:3' });
   expect(left).toContain('Đôi hộ đăng để lại cho bạn');
-  expect(left).toContain('|Ngọc · Chưa có → Ngọc Song Đăng|');
+  expect(left).toContain('|Ngọc · Để trống → Ngọc Song Đăng|');
   // A piece from the shelf of the forge comes with the card as well.
   Object.assign(h, { xp: 6000, owned: ['link', 'sun'] });
   unlock(h, [...features], 0);
@@ -591,7 +704,7 @@ it('cannot be melted, and the forge says why', () => {
   Object.assign(h, { xp: 6000, owned: ['link', 'sun'] });
   unlock(h, [...features], 0);
   for (const id of ['leaf', 'bell'])
-    expect(() => journeyCommand(h, forge, 'shop:melt:' + id + ':0@1', 0)).toThrow('Áo, ngọc và hồn thủ lĩnh không bán, gửi, trao đổi hay tháo ra được');
+    expect(() => journeyCommand(h, forge, 'shop:melt:' + id + ':0@1', 0)).toThrow('Áo, ngọc và hồn thủ lĩnh không bán, gửi, trao đổi hay tháo lấy phôi được');
   expect(isRelic('sun')).toBe(false);
 });
 

@@ -1,23 +1,29 @@
 import type { Hero, Preset } from './build';
 import { enabled, type Site } from './journey';
+import { HZ, type Frame } from './protocol';
 import { requireRule } from './rules';
 import { expeditions, stageOf, type Dungeon } from './runs';
 import { distance, places } from './shore';
 
 /** What lies in the two places beside the weapon and the charm. None of these gives a number: each changes one rule of a
- * fight, and `rule` says all of it. `lord` is whose treasure it is, in the order of the five fights. The others are the
- * first set, which everybody picks from. */
-type Piece = { place: 'robe' | 'jade'; name: string; rule: string; lord?: number };
+ * fight, and `rule` says all of it. `takes` is the part of the usual rule that goes with it, for the card. `lord` is whose
+ * treasure it is, in the order of the five fights. The others are the first set, which everybody picks from. */
+type Piece = { place: 'robe' | 'jade'; name: string; rule: string; takes?: string; lord?: number };
 export const robes = {
   leaf: { place: 'robe', name: 'Áo Lá Trúc', rule: 'Quái ngoài bãi chỉ để ý tới bạn sau khi bạn ra tay.' },
   cloud: { place: 'robe', name: 'Áo Mây Trôi', rule: 'Đỡ chuẩn xong là lướt lại được ngay.' },
-  ember: { place: 'robe', name: 'Áo Giữ Than', rule: 'Còn tư thế thì không nhát nào bị ngắt.', lord: 0 },
-  shade: { place: 'robe', name: 'Áo Bóng Lò', rule: 'Lướt được hai lần liền, rồi phải chờ gấp ba.', lord: 1 },
+  ember: { place: 'robe', name: 'Áo Giữ Than', rule: 'Còn tư thế thì không đòn nào của bạn bị ngắt.', lord: 0 },
+  shade: { place: 'robe', name: 'Áo Bóng Lò', rule: 'Lướt được hai lần liền, lần thứ hai chỉ để né.', lord: 1 },
   ferry: { place: 'robe', name: 'Áo Đưa Đò', rule: 'Ngoài bãi, mỗi lúc chỉ một con quái ra đòn vào bạn.', lord: 2 },
 } as const satisfies Record<string, Piece>;
 export const jades = {
   drop: { place: 'jade', name: 'Ngọc Giọt Sương', rule: 'Nhặt hồn là lướt lại được ngay.' },
-  calm: { place: 'jade', name: 'Ngọc Lặng', rule: 'Tĩnh Thủy không tự tắt, nhưng chỉ dùng được cho một đòn.' },
+  calm: {
+    place: 'jade',
+    name: 'Ngọc Lặng',
+    rule: 'Tĩnh Thủy không tự tắt, nhưng chỉ dùng được cho một đòn.',
+    takes: 'Tĩnh Thủy tăng mọi đòn trong 1,7 giây.',
+  },
   twin: {
     place: 'jade',
     name: 'Ngọc Song Đăng',
@@ -70,6 +76,9 @@ export const deedDone = (h: Hero, deed: Deed) =>
 export const picks = (h: Hero) =>
   Math.max(0, deeds.filter((d) => deedDone(h, d)).length - (book(h)?.own.length ?? firstSet.length));
 
+/** Said once a deed is done, when there were `had` picks before it. */
+export const pickOpened = (h: Hero, had: number) => (picks(h) > had ? ' · Được chọn một áo hoặc ngọc' : '');
+
 const beaten = (b: RelicBook, lord: number) => {
   if (b.won.includes(lord)) return false;
   b.won.push(lord);
@@ -114,7 +123,7 @@ export function wornRelics(h: Hero, set: Preset = h.presets[h.active]): { robe?:
 }
 /** Why none of this can be sold, sent, traded or melted. */
 export const boundReason = (h: Hero, id: string) =>
-  book(h) && (isRelic(id) || /^soul/.test(id)) ? 'Áo, ngọc và hồn thủ lĩnh không bán, gửi, trao đổi hay tháo ra được' : '';
+  book(h) && (isRelic(id) || /^soul/.test(id)) ? 'Áo, ngọc và hồn thủ lĩnh không bán, gửi, trao đổi hay tháo lấy phôi được' : '';
 
 /** The change itself, without asking where somebody stands, so that a page can show it first. */
 export function applyRelic(h: Hero, command: string) {
@@ -150,3 +159,12 @@ export function relicCommand(h: Hero, site: Site, command: string) {
   requireRule(command.startsWith('soul:') || (site.area === 'shore' && distance(site, places.forge) <= 12), 'Trở về lò rèn');
   return applyRelic(h, command);
 }
+
+/** How many ticks Tĩnh Thủy lasts, and with the jade that keeps it for a blow: longer than anybody waits for one. */
+export const breath = { lasts: Math.round(1.7 * HZ), kept: 3600 * HZ };
+type Breath = Pick<Frame, 'still' | 'combat'>;
+/** The moments right after the dodge, with that jade or without. */
+export const freshBreath = ({ still }: Breath) => still > 0 && (still <= breath.lasts || still > breath.kept - breath.lasts);
+/** Whether picture and music sink into still water. A breath that is only being kept does so in a fight and not on the way
+ * home. */
+export const underWater = (f: Breath) => freshBreath(f) || (f.still > 0 && !!f.combat);
