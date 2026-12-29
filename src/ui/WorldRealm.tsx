@@ -1,14 +1,15 @@
-import { voiceOf } from '../world/voice';
 import { useEffect, useState } from 'react';
-import { combatMarks, doors, fought, grounds, profile, realms, xpText, type Door } from '../world/progression';
+import { combatMarks, doors, fought, grounds, meterSaid, nextStage, profile, realms, xpText, type Door } from '../world/progression';
 import { drills, repeat, type Beat, type Round } from '../world/realmTrials';
 import { hunt } from '../world/route';
+import { say, thing } from '../world/say';
 import { distance, marks, places } from '../world/shore';
 import type { AdventureProps } from './WorldAdventure';
 import { Meter } from './parts/Meter';
 import { Button } from './parts/Button';
 import { Confirm } from './parts/Confirm';
 import { Mark } from './parts/Mark';
+import { useWords } from './words';
 
 type Say = (text: string) => string;
 /** One question at the dummy. The real lesson and its repetition look the same. */
@@ -74,7 +75,7 @@ export function placeOf(place?: string) {
 
 export function WorldRealm({ hero, self, frame, send, track, open, busy }: AdventureProps) {
   const now = profile(hero)!,
-    v = voiceOf(hero);
+    v = useWords(hero);
   const book = hero.journey!.book;
   const [picked, choose] = useState<number>();
   const [ask, confirm] = useState('');
@@ -107,27 +108,27 @@ export function WorldRealm({ hero, self, frame, send, track, open, busy }: Adven
         {hero.name} · {xpText(hero.xp)} tu vi
       </p>
       <h3 className="display">{v(now.title)}</h3>
-      <Meter label="Tu vi" value={now.ratio} text={now.meter} className="meter--thin" />
+      <Meter label="Tu vi" value={now.ratio} text={v(meterSaid(now))} className="meter--thin" />
       <p>
         {now.waiting
           ? 'Đã giữ ' + xpText(now.held) + ' tu vi vượt cửa. Vẫn tích tiếp khi đi săn.'
-          : now.meter + ' · Còn ' + xpText(now.remaining) + ' tới ' + v(now.next)}
+          : v(meterSaid(now)) + ' · Còn ' + xpText(now.remaining) + ' tới ' + v(nextStage(now))}
       </p>
       <p className="settings__label">
         {selected < book.passed ? 'Ôn lại' : 'Ải ' + (selected + 1) + ' / 3'} · {xpText(door.xp)} tu vi
       </p>
       <h3 className="display">
-        {v(door.name)} · {step}/{door.hints.length}
+        {v(thing(door.id))} · {step}/{door.hints.length}
       </h3>
       {ready ? (
         <p>Đã qua bài · {trial.steps.map((m) => (m === 'lesson' ? 'Hình nhân' : 'Thực chiến')).join(' · ')}</p>
       ) : (
-        <p>{v(door.hints[step])}</p>
+        <p>{v(say(door.hints[step]))}</p>
       )}
       <p className="settings__label">
         Thực chiến {proven.done}/{proven.need}
       </p>
-      {ready && form >= 0 && <p>{v(door.hints[form])}</p>}
+      {ready && form >= 0 && <p>{v(say(door.hints[form]))}</p>}
       {field && canAct && <Button onClick={() => track(field)}>Ghim {marks(frame.area)[field].label}</Button>}
       {trial.at && (
         <p>
@@ -186,7 +187,7 @@ export function WorldRealm({ hero, self, frame, send, track, open, busy }: Adven
       )}
       {step > 0 && canAct && shore && (
         <>
-          <h3 className="display">Ôn lại {v(door.name)}</h3>
+          <h3 className="display">Ôn lại {v(thing(door.id))}</h3>
           {atDummy ? (
             <Review key={door.id} door={door.id} passed={step} say={v} />
           ) : (
@@ -214,7 +215,7 @@ export function WorldRealm({ hero, self, frame, send, track, open, busy }: Adven
                     confirm('');
                   }}
                 >
-                  {v(d.name)}
+                  {v(thing(d.id))}
                 </Button>
               ),
           )}

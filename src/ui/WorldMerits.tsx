@@ -31,7 +31,7 @@ import {
   verses,
   type Path,
 } from '../world/merits';
-import { profile, xpText } from '../world/progression';
+import { meterSaid, profile, xpText } from '../world/progression';
 import { distance, places } from '../world/shore';
 import { Button } from './parts/Button';
 import { Choice } from './parts/Choice';
@@ -324,7 +324,7 @@ export function WorldMerits({ hero: h, frame, self, send, track, busy, sending }
             </p>
           ) : (
             <>
-              <Meter label="Dấu kế" className="meter--thin" value={rank.ratio} text={rank.meter} />
+              <Meter label="Dấu kế" className="meter--thin" value={rank.ratio} text={v(meterSaid(rank))} />
               <p>
                 Dấu {marks + 1} · còn {xpText(rank.remaining)} tu vi
               </p>

@@ -6,15 +6,15 @@ import { memberState, present, type Threat } from '../world/hub';
 import { actionTip, nextSoul } from '../world/resources';
 import { equippedArt } from '../world/arts';
 import { memo, useId, type ReactNode } from 'react';
-import { current, familyName, level, thresholds, type Hero } from '../world/build';
-import { craftsmen, type Calling } from '../world/callings';
-import { profile, xpText } from '../world/progression';
+import { current, level, thresholds, type Hero } from '../world/build';
+import type { Calling } from '../world/callings';
+import { meterSaid, profile, rankSaid } from '../world/progression';
 import { HZ, type Frame, type Pose, type Signal } from '../world/protocol';
 import { dashIn } from '../world/moves';
 import type { Slot } from '../slots';
 import { distance, marks, trails, type Point } from '../world/shore';
 import { restOf, type Reason } from '../world/skills';
-import { voiceOf } from '../world/voice';
+import { numbered, say, spot, thing } from '../world/say';
 import { LOW_HEALTH } from './hud/Vitals';
 import { ActionHint, KeyHint } from './parts/Button';
 import { Icon, type IconName } from './parts/icons';
@@ -24,6 +24,7 @@ import { Meter } from './parts/Meter';
 import { tap } from './parts/tap';
 import { Coin, Vital } from './parts/Vital';
 import { looks } from './crafts';
+import { number, opening, useLines, useWords } from './words';
 import { bearing, craftOf, hostile, response, skillsShown } from './worldHud';
 import type { Team } from './WorldPanels';
 import sword from './portraits/sword.png';
@@ -48,26 +49,28 @@ export function Readout({
   sheet,
   bladePhase,
 }: Live & { bladePhase?: (slot: number) => BladePhase; loss?: number; offline: boolean; sheet?: boolean; open?: () => void }) {
-  const t = useT('world');
+  const t = useLines(hero),
+    read = useWords(hero);
   const c = self.calling ?? 'sword',
-    v = voiceOf(hero),
     martial = profile(hero),
     n = level(hero.xp);
   const prev = thresholds[n - 1],
     next = thresholds[n];
-  const rank = v(martial?.name ?? 'Cấp ' + n),
-    title = hero.name + ' · ' + craftsmen[c].name + ' · ' + v(martial?.title ?? rank);
+  const rank = read(martial ? numbered('realm', martial.rank + 1) : say('plan.level', { n })),
+    title = hero.name + ' · ' + t(`glossary.${c}`) + ' · ' + read(rankSaid(hero));
   const souls = f.souls + (f.souls < 48 ? ' / ' + (Math.floor(f.souls / 12) + 1) * 12 : '');
-  const cue = (f.areaPreview && actionTip(f, equippedArt(hero)?.art)) || response(hero, f, self);
+  const tip = f.areaPreview && actionTip(f, equippedArt(hero)?.art),
+    answer = response(hero, f, self),
+    cue = tip ? read(tip) : answer && t(answer);
   const nextBlade = f.areaPreview && nextSoul(f.souls);
   const worn = f.duel
     ? [f.duel.blade]
     : f.practice
       ? (f.practice.scene?.pair ?? (['slash', 'crush'] as const))
       : current(hero).pair;
-  const info = worn.map((family) => v(familyName[family])).join(' · ');
+  const info = worn.map((family) => read(thing(family))).join(' · ');
   const resources = useId();
-  const hp = offline ? 'Mất kết nối' : self.hp + ' / ' + self.max;
+  const hp = offline ? t('field.cutOff') : self.hp + ' / ' + self.max;
   const coin = <Coin face={faces[c]} />;
   return (
     <Vital
@@ -80,13 +83,14 @@ export function Readout({
               className="rank__name"
               aria-describedby={resources}
               title={title}
-              aria-label={'Nhân vật · ' + title}
+              aria-label={t('hub.character') + ' · ' + title}
               {...tap(open)}
             >
               {coin}
             </button>
             <span className="hub-sr rank__power" id={resources}>
-              {xpText(hero.ash)} tro · {xpText(hero.seals)} ấn · {info} · {f.online} người
+              {t('field.goods', { ash: hero.ash, seals: hero.seals })} · {info} ·{' '}
+              {t('field.people', { n: f.online })}
             </span>
           </>
         ) : (
@@ -102,7 +106,7 @@ export function Readout({
                 {worn.map((family, i) => {
                   const phase = bladePhase(i);
                   const state = phase === 'orbit' ? 'home' : phase === 'recall' ? 'returning' : 'away';
-                  return <span key={family} className={'hub-blade slot--' + state} title={v(familyName[family])}>
+                  return <span key={family} className={'hub-blade slot--' + state} title={read(thing(family))}>
                     <Icon name="volley" />
                   </span>;
                 })}
@@ -121,19 +125,19 @@ export function Readout({
             ) : null)}
         </>
       }
-      health={{ label: 'Sinh lực', value: offline ? 0 : self.hp / self.max, text: hp }}
-      poise={{ label: 'Tư thế', value: (f.poise ?? 100) / 100, text: (f.poise ?? 100) + '%' }}
+      health={{ label: t('field.health'), value: offline ? 0 : self.hp / self.max, text: hp }}
+      poise={{ label: t('field.poise'), value: (f.poise ?? 100) / 100, text: (f.poise ?? 100) + '%' }}
       rank={<span className="rank__meaning">{rank}</span>}
       purse={
-        <span aria-label={f.duel ? info : souls + ' hồn'}>
+        <span aria-label={f.duel ? info : t('field.souls', { souls })}>
           {f.duel ? info : nextBlade ? (
-            <>{f.souls} <Mark of="next" says="tới" /> {nextBlade}</>
+            <>{f.souls} <Mark of="next" says={t('field.next')} /> {nextBlade}</>
           ) : souls}
         </span>
       }
       growth={{
-        label: martial ? 'Tu vi' : 'Kinh nghiệm',
-        text: martial?.meter ?? xpText(hero.xp) + ' XP',
+        label: martial ? t('glossary.cultivation') : t('field.experience'),
+        text: martial ? read(meterSaid(martial)) : number(hero.xp) + ' XP',
         value: martial?.ratio ?? (next ? (hero.xp - prev) / (next - prev) : 1),
       }}
     />
@@ -241,25 +245,26 @@ export function Compass({ frame: f, self, actors, team, ping, dest }: Group & { 
 }
 
 export function Companions({ frame: f, self, actors, team, ping, open }: Group & { open: (id: string) => void }) {
-  const t = useT('world');
+  const t = useT('world'),
+    read = useWords(undefined);
   const members = team?.members.filter((m) => m.id !== self.id);
   if (!members?.length) return null;
   return (
-    <nav className="hub-team" aria-label="Tổ đội">
+    <nav className="hub-team" aria-label={t('field.party')}>
       {members.map((m) => {
         const nearby = actors.find((a) => a.id === m.id);
         const who = present(m, f, nearby);
         const distant = !who.here;
         const state = f.areaPreview ? memberState(who, who.here ? f.area : undefined, self) : undefined;
-        const status = state ? state.detail :
+        const status = state ? read(state.detail) :
           m.online === false
-            ? 'Nối lại…'
+            ? t('field.connects')
             : distant
-              ? m.arena ? t('glossary.arena') : marks(m.area).dock.label
+              ? m.arena ? t('glossary.arena') : opening(read(spot(m.area, 'dock')))
               : !nearby
-                ? 'Chưa cập nhật'
+                ? t('field.notSeen')
                 : !nearby.hp
-                  ? 'Đã gục'
+                  ? t('field.slain')
                   : '';
         const here = ping?.from === m.id && ping.area === f.area && !distant && m.online !== false && !f.run && !f.duel;
         return (
@@ -271,13 +276,13 @@ export function Companions({ frame: f, self, actors, team, ping, open }: Group &
             title={m.name + (status ? ' · ' + status : '')}
           >
             <span>
-              {team?.members[0]?.id === m.id && <Mark of="full" says="Trưởng nhóm" />} {m.name}
+              {team?.members[0]?.id === m.id && <Mark of="full" says={t('hunts.leader')} />} {m.name}
             </span>
             <span>
               {here && <Mark of="hollow" says={ping.text + ' · ' + Math.ceil(distance(self, ping)) + ' m'} />}{' '}
               {state?.danger && state.sign + ' '}{status || (nearby && nearby.hp + '/' + nearby.max)}
             </span>
-            {state ? !m.arena && <Meter label={m.name} value={state.ratio} text={state.detail} /> : !status && nearby && (
+            {state ? !m.arena && <Meter label={m.name} value={state.ratio} text={status} /> : !status && nearby && (
               <Meter label={m.name} value={nearby.hp / nearby.max} text={nearby.hp + ' / ' + nearby.max} />
             )}
           </button>
@@ -287,7 +292,10 @@ export function Companions({ frame: f, self, actors, team, ping, open }: Group &
   );
 }
 
-export const Countdown = ({ ticks }: { ticks: number }) => <Cool seconds={ticks / HZ} says={(left) => 'Hồi ' + left + ' giây'} />;
+export function Countdown({ ticks }: { ticks: number }) {
+  const t = useT('world');
+  return <Cool seconds={ticks / HZ} says={(left) => t('field.readyIn', { left })} />;
+}
 
 /** Why the skill that he has just asked for did nothing, beside the skills. */
 export function Refusal({ frame: f, self, touch, refused }: Pick<Live, 'frame' | 'self'> & { touch: boolean; refused?: [Slot, Reason] }) {
@@ -315,15 +323,14 @@ type Controls = Live & {
   act: (key: 'help' | 'map' | 'party' | 'forge' | 'mute' | 'toggleAuto' | 'dash' | 'slash' | Slot) => void;
 };
 /** The sign and the name of a skill. As long as he has only the first one it goes by the name his class has always given it. */
-export function face(id: string, calling: Calling, craft: object | undefined, t: Say, say: (text: string) => string, length: 'name' | 'short' = 'name') {
+export function face(id: string, calling: Calling, craft: object | undefined, t: Say, length: 'name' | 'short' = 'name') {
   const skill = craft && looks[calling].skills[id];
-  return skill ? { icon: skill.icon, label: t(skill[length]) } : { icon: BLOWS[calling][1], label: say('Phi kiếm') };
+  return skill ? { icon: skill.icon, label: t(skill[length]) } : { icon: BLOWS[calling][1], label: t('craft.blades') };
 }
 
 export function Commands({ hero, frame: f, self, touch, trying, invite, mute, refused, actors, act }: Controls) {
-  const t = useT('world');
-  const v = voiceOf(hero),
-    c = self.calling ?? 'sword',
+  const t = useLines(hero);
+  const c = self.calling ?? 'sword',
     craft = craftOf(f),
     { gauges, Meters } = looks[c],
     [slash] = BLOWS[c];
@@ -364,10 +371,10 @@ export function Commands({ hero, frame: f, self, touch, trying, invite, mute, re
       cool={<Countdown ticks={ticks} />}
     />
   );
-  const forge = v('Kiếm phổ');
+  const forge = t('craft.book');
   // Neither the map nor what belongs to the way is of any use in the arena.
   const outside = !trying && !f.arena;
-  const dash = hex('dash', 'Lướt', <Icon name="dash" brushed />, <ActionHint action="dash" />, dashIn(f, self));
+  const dash = hex('dash', t('glossary.dash'), <Icon name="dash" brushed />, <ActionHint action="dash" />, dashIn(f, self));
   return (
     <>
       {trying ? (
@@ -376,10 +383,10 @@ export function Commands({ hero, frame: f, self, touch, trying, invite, mute, re
           {utility('mute', t('common.sound'), <Icon name={mute ? 'silence' : 'sound'} />)}
         </nav>
       ) : (
-        <nav className="hub-tools" aria-label="Tiện ích">
+        <nav className="hub-tools" aria-label={t('field.tools')}>
           {touch && outside && utility('forge', forge, <Icon name="book" />)}
-          {outside && utility('party', 'Đồng hành', <Icon name="party" />, !touch && <ActionHint action="party" />)}
-          {utility('help', 'Trình đơn', <Icon name="settings" />, !touch && <KeyHint pad="start">Esc</KeyHint>)}
+          {outside && utility('party', t('hub.company'), <Icon name="party" />, !touch && <ActionHint action="party" />)}
+          {utility('help', t('hub.menu'), <Icon name="settings" />, !touch && <KeyHint pad="start">Esc</KeyHint>)}
           {touch &&
             !f.practice &&
             utility(
@@ -399,16 +406,16 @@ export function Commands({ hero, frame: f, self, touch, trying, invite, mute, re
         </nav>
       )}
       {!touch && (
-        <nav className="arsenal hub-keys" aria-label="Điều khiển">
+        <nav className="arsenal hub-keys" aria-label={t('controls.list')}>
           {!flags.keys && outside && hex('forge', forge, <Icon name="book" />, <ActionHint action="book" />)}
-          {!flags.keys && outside && hex('map', 'Bản đồ', <Icon name="map" />, <ActionHint action="map" />)}
+          {!flags.keys && outside && hex('map', t('hub.map'), <Icon name="map" />, <ActionHint action="map" />)}
           {!trying &&
             !f.practice &&
             hex('toggleAuto', t('glossary.auto'), <Icon name="wheel" />, <ActionHint action="toggleAuto" />)}
-          {hex('slash', v('Chém') + ' / Đỡ', <Icon name={slash} brushed />, <ActionHint action="slash" />)}
+          {hex('slash', t('craft.cut') + ' / ' + t('glossary.parry'), <Icon name={slash} brushed />, <ActionHint action="slash" />)}
           {flags.keys && dash}
           {skillsShown(f, self, touch, actors).map(({ slot, id, rest, lacks, lit }) => {
-            const { icon, label } = face(id, c, craft, t, v),
+            const { icon, label } = face(id, c, craft, t),
               Rings = craft && gauges?.[slot];
             return hex(slot, label, <Icon name={icon} brushed />, <ActionHint action={slot} />, rest, {
               ready: !rest && !lacks,
@@ -431,17 +438,19 @@ export function Commands({ hero, frame: f, self, touch, trying, invite, mute, re
 
 /** Lives inside the modal, outside the inert controls. Its size stays fixed when a warning lands. */
 export function Watch({self, threat, combat}: {self: Pose; threat?: Threat; combat: boolean}) {
+  const t = useT('world'),
+    read = useWords(undefined);
   return (
-    <aside className="world-watch" aria-label="Trận đang tiếp diễn" data-danger={!!threat || self.hp < self.max * 0.3}>
+    <aside className="world-watch" aria-label={t('field.fightGoesOn')} data-danger={!!threat || self.hp < self.max * 0.3}>
       <b>{self.hp} / {self.max}</b>
       <span role="status">
         {threat ? (
           <>
             <i style={{display:'inline-block', transform:'rotate(' + (threat.direction.turn ?? 0) * 45 + 'deg)'}}>
-              <Mark of={threat.direction.turn === null ? 'full' : 'next'} says={threat.direction.name} />
-            </i> {threat.text}
+              <Mark of={threat.direction.turn === null ? 'full' : 'next'} says={read(threat.direction.name)} />
+            </i> {read(threat.said)}
           </>
-        ) : combat ? 'Giao tranh' : 'Đang chơi'}
+        ) : combat ? t('field.inFight') : t('field.playing')}
       </span>
       <em style={{width: Math.max(0, self.hp / self.max) * 100 + '%'}} />
     </aside>

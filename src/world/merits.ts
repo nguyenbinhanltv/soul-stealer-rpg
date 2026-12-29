@@ -121,15 +121,18 @@ export function goalState(h: Hero) {
   return { index: next - 1, current, done, need, ready: done >= need, open: false, at: goalMarks[next - 1] };
 }
 /** The next lesson of the pinned family, or nothing once its last one has been passed. */
-export function focusTask(h: Hero): [id: string, text: string] | undefined {
+export function focusTask(h: Hero): [id: string, said: Saying] | undefined {
   const f = merits(h)?.focus;
   if (!f) return;
   const n = h.mastery[f],
-    name = voiceOf(h)(familyName[f]);
-  if (n >= 48 && !h.quests.includes('test-' + f)) return ['dummy', 'Thử ' + name + ' tại hình nhân'];
-  if (n >= 960) return h.quests.includes('master-' + f) ? undefined : ['dummy', 'Mở nét mực ' + name + ' tại hình nhân'];
+    family = thing(f);
+  if (n >= 48 && !h.quests.includes('test-' + f)) return ['dummy', say('plan.familyTest', { family })];
+  if (n >= 960)
+    return h.quests.includes('master-' + f)
+      ? undefined
+      : ['dummy', say('plan.familyInk', { family })];
   const next = n < 48 ? 48 : n < 240 ? 240 : 960;
-  return ['', name + ' · còn ' + (next - n) + ' thông thạo tới ' + next];
+  return ['', say('plan.familyNext', { family, left: next - n, next })];
 }
 
 export function snapshot(h: Hero): Setup {

@@ -8,7 +8,7 @@ import { Zone } from '../../src/world/zone';
 import { campStatus, direction, hunt, nextRecipe, progressHint, quest } from '../../src/world/route';
 import { boarding, boardingRadius, camps, distance, lakePlaces, marks, places, origin, pt } from '../../src/world/shore';
 import { HZ, type Reply, type Signal } from '../../src/world/protocol';
-import { spoken } from './spoken';
+import { shown, spoken } from './spoken';
 
 function trip() {
   const h = freshHero('Liễu');
@@ -32,14 +32,14 @@ it('reports the first return in a cleared camp and waits if the player is on the
   };
   const down = step();
   expect(down.camps).not.toContain(index);
-  expect(campStatus(down, index)).toBe('Hồi sau khoảng 2 giây');
+  expect(shown(campStatus(down, index))).toBe('Hồi sau khoảng 2 giây');
   Object.assign(p, pack[0].home);
   expect(step(3).campWait?.[index]).toBe(1);
   expect(pack[0].hp).toBe(0);
   Object.assign(p, origin);
   const back = step(2);
   expect(back.campWait).toBeUndefined();
-  expect(campStatus(back, index)).toBe('Còn quái');
+  expect(shown(campStatus(back, index))).toBe('Còn quái');
 });
 
 it('keeps each stage of the first hunt and three-lantern trail pointed at a real landmark', () => {
@@ -47,7 +47,7 @@ it('keeps each stage of the first hunt and three-lantern trail pointed at a real
   const check = (id: string) => {
     const [key, title] = quest(h, f, p);
     expect(key).toBe(id);
-    expect(title.length).toBeGreaterThan(3);
+    expect(shown(title).length).toBeGreaterThan(3);
     expect(marks(f.area)[key]).toBeDefined();
   };
   check('shrine');
@@ -81,7 +81,7 @@ it('keeps each stage of the first hunt and three-lantern trail pointed at a real
   h.quests.push('ferry', 'lake');
   check('boss');
   h.quests.push('warden');
-  expect(progressHint(h)).toContain('300 XP');
+  expect(shown(progressHint(h))).toContain('300 XP');
   h.xp = 480;
   h.ash = 60;
   check('forge');
@@ -215,7 +215,7 @@ it('can lead to a much nearer camp returning on the way without waiting on its s
   expect(hunt(f, p)).toBe('camp5');
   f.areaPreview = true;
   expect(hunt(f, p)).toBe('camp0');
-  expect(quest(h, f, p)[1]).toContain('hồi');
+  expect(shown(quest(h, f, p)[1])).toContain('hồi');
   expect(hunt(f, camps[0])).toBe('camp5');
   f.campWait[0] = 30;
   expect(hunt(f, p)).toBe('camp5');
@@ -236,7 +236,7 @@ it('stays on an empty trail only if the next distant return is due by the time w
   expect(hunt(f, p)).toBe('');
   f.areaPreview = true;
   expect(hunt(f, p)).toBe('camp1');
-  expect(quest(h, f, p)[1]).toContain('12 giây');
+  expect(shown(quest(h, f, p)[1])).toContain('12 giây');
   expect(hunt(f, camps[0])).toBe('');
   f.camps = [5];
   expect(hunt(f, p)).toBe('camp5');

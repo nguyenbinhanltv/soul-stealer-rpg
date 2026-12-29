@@ -6,9 +6,9 @@ import { terms } from '../world/bouts';
 import { craftsmen, moves } from '../world/callings';
 import { frameData, secondsOf } from '../world/moves';
 import { homeOf, skillIn, skillsOf } from '../world/skills';
-import { gift, hasStature, profile, realms, weights, xpText } from '../world/progression';
+import { gift, hasStature, meterSaid, profile, realms, weights, xpText } from '../world/progression';
 import type { Frame, Pose } from '../world/protocol';
-import { voiceOf } from '../world/voice';
+import { useWords } from './words';
 import { looks } from './crafts';
 import { ActionHint, Button } from './parts/Button';
 import { Icon } from './parts/icons';
@@ -45,7 +45,7 @@ const number = (value: number) => value.toLocaleString('vi-VN', { maximumFractio
 export function Training({ hero, frame, self, page, tab, open, track, plain }: Props) {
   const t = useT('world');
   const calling = self.calling ?? 'sword',
-    v = voiceOf(hero),
+    v = useWords(hero),
     move = moves[calling],
     [blow, cast] = BLOWS[calling];
   const rank = profile(hero),
@@ -111,7 +111,7 @@ export function Training({ hero, frame, self, page, tab, open, track, plain }: P
   const index = Math.min(selection, nodes.length - 1);
   const mark = nodes[index];
   // Nobody changes their gear in the arena. What it is worth stands on the page of the match.
-  const gear = () => (frame.arena ? open('arena') : open('forge', 'Trang bị'));
+  const gear = () => (frame.arena ? open('arena') : open('forge', 'gear'));
   const orbs = [
     { label: rank ? 'Tu vi' : 'XP', value: xpText(hero.xp), go: () => open('traits') },
     { label: 'HP tối đa', value: stats.max, go: gear },
@@ -142,7 +142,7 @@ export function Training({ hero, frame, self, page, tab, open, track, plain }: P
             key={id}
             aria-pressed={page === id}
             onClick={() => {
-              if (page !== id) open(id, id === 'forge' ? 'Trang bị' : undefined);
+              if (page !== id) open(id, id === 'forge' ? 'gear' : undefined);
             }}
           >
             {name}
@@ -208,7 +208,7 @@ export function Training({ hero, frame, self, page, tab, open, track, plain }: P
             <h3 className="display">{mark.name}</h3>
             {index === active && rank && (
               <p>
-                {rank.period} · {rank.meter}
+                {rank.period} · {v(meterSaid(rank))}
               </p>
             )}
             <p>
@@ -219,7 +219,7 @@ export function Training({ hero, frame, self, page, tab, open, track, plain }: P
                   : 'Cần phá cảnh để qua mốc '}
               {xpText(mark.xp)} {unit}.
             </p>
-            {hasStature(hero) && index > 0 && <p>{gift(weights[index])}</p>}
+            {hasStature(hero) && index > 0 && <p>{v(gift(weights[index]))}</p>}
             <Button primary onClick={() => open('stats')}>
               Xem chỉ số <Mark of="next" />
             </Button>

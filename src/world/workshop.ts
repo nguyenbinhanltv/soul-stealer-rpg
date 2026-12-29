@@ -56,14 +56,10 @@ export const nodeTime = 5 * 60 * 1000;
 const nodeReach = 8;
 export const nodesAt = (p: Site) =>
   deposits.findIndex((d) => d.area === p.area && distance(p, marks(p.area)[d.id]) <= nodeReach);
-function restOf(b: Bench, i: number, now: number) {
+/** How long a point rests, or nothing once it can be used. */
+export function restOf(b: Bench, i: number, now: number) {
   const left = Math.ceil(((b.due[i] ?? 0) - now) / 1000);
   return left > 0 ? Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0') : '';
-}
-/** What the map and the job book say about a point that rests, or nothing once it can be used. */
-export function restLeft(b: Bench, i: number, now: number) {
-  const rest = restOf(b, i, now);
-  return rest && 'Còn ' + rest;
 }
 /** Whether the guide would lead there. Nobody works in a pass that has closed under their feet either: the next step
  * puts them on a bank, and that may be the wrong one. */
@@ -80,7 +76,7 @@ export function pinnedPoints(b: Bench | undefined, area: Site['area'], now: numb
   if (b?.pin === undefined) return [];
   if (b.pin === 2) return area === 'shore' ? [{ id: 'forge', left: '' }] : [];
   return deposits.flatMap((d, i) =>
-    d.area === area && d.job === b.pin ? [{ id: d.id, left: restLeft(b, i, now).replace('Còn ', '') }] : [],
+    d.area === area && d.job === b.pin ? [{ id: d.id, left: restOf(b, i, now) }] : [],
   );
 }
 export const gearNames = { sun: 'Nhật kiếm', mist: 'Vũ kiếm', pearl: 'Ngọc trai', coal: 'Bùa lửa' } as const;

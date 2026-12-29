@@ -251,10 +251,7 @@ export const proven = (b: Arts, a: Art) =>
       b.kits.some((k) => k.art === a) ||
       Object.values(b.studies).some((s) => s.art === a);
 /** What counts as using it, told while it is being tried. */
-export const errands: Partial<Record<Art, string>> = {
-  body: 'Ra bãi, đỡ chuẩn một đòn rồi lái nhát ba trúng quái. Xong thì về lò để lưu.',
-  ward: 'Đặt dấu ở một cọc ngoài bãi, rồi phóng một lượt chia hai quái. Xong thì về lò để lưu.',
-};
+export const errands: Partial<Record<Art, PlainCode>> = { body: 'craft.errandBody', ward: 'craft.errandWard' };
 /** The art that is being tried in the set in use. One of another calling waits for that calling to come back. */
 export const tried = (h: Hero) => {
   const t = h.journey?.arts?.trial;

@@ -2,15 +2,24 @@ import { expect, it } from 'vitest';
 import { freshHero, type Hero } from '../../src/world/build';
 import { merits, trialState } from '../../src/world/merits';
 import { features, unlock } from '../../src/world/journey';
-import { finished } from '../../src/world/deeds';
-import { afield, agenda, practiceAt, rideable, sitting } from '../../src/world/agenda';
-import { quest } from '../../src/world/route';
+import { finished as reached } from '../../src/world/deeds';
+import { afield, agenda as plan, practiceAt, rideable, sitting as visit } from '../../src/world/agenda';
+import { quest as task } from '../../src/world/route';
 import { marks, places } from '../../src/world/shore';
 import { drills as artDrills, equippedArt, reason, titles, walkArt } from '../../src/world/arts';
 import { deposits } from '../../src/world/workshop';
 import { hardMedal } from '../../src/world/runs';
 import { grade, onRoad, waypoint } from '../../src/world/animals';
 import type { Frame } from '../../src/world/protocol';
+import { readOut, shown } from './spoken';
+
+const agenda = (...args: Parameters<typeof plan>) => readOut(plan(...args));
+const sitting = (...args: Parameters<typeof visit>) => readOut(visit(...args));
+const finished = (...args: Parameters<typeof reached>) => reached(...args).map((said) => shown(said));
+const quest = (...args: Parameters<typeof task>) => {
+  const [pin, said] = task(...args);
+  return [pin, shown(said)] as const;
+};
 /** Without callings every specialty is open to every fighter. */
 const shared = features.filter((f) => f !== 'classes');
 

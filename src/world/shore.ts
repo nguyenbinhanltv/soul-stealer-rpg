@@ -38,8 +38,8 @@ export const lakePlaces = {
 export function bellRoad(area: Area, p: Point, quests: readonly string[]) {
   if (area !== 'lake' || !quests.includes('lake')) return;
   const { dock, shrine } = lakePlaces;
-  if (distance(p, shrine) <= 4) return { action: 'bell-dock', target: dock };
-  if (distance(p, dock) <= 4) return { action: 'bell-shrine', target: shrine };
+  if (distance(p, shrine) <= 4) return { action: 'bell-dock', to: 'dock' } as const;
+  if (distance(p, dock) <= 4) return { action: 'bell-shrine', to: 'shrine' } as const;
 }
 
 export const camps = [

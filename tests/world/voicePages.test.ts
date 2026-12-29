@@ -11,7 +11,8 @@ import { doors } from '../../src/world/progression';
 import type { Frame, Pose } from '../../src/world/protocol';
 import { progressHint, quest } from '../../src/world/route';
 import { places } from '../../src/world/shore';
-import { voiceOf } from '../../src/world/voice';
+import type { Word } from '../../src/world/say';
+import { shown } from './spoken';
 import { stage } from './stage';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -56,7 +57,7 @@ it('shows somebody who is no swordsman every page without a sword', async () => 
     for (const [xp, way] of [[60, 0], [700, 1], [6500, 0], [13000, 1], [60000, 0], [130000, 1]] as const) {
       const hero = fighter(calling, xp, way),
         other = structuredClone(hero),
-        v = voiceOf(hero);
+        v = (said: Word) => shown(said, hero);
       Object.assign(other.presets[0], { weapon: 'reed', root: 'focus', pair: ['pierce', 'crush'], sweep: !way, spread: true });
       const self = { id: 'a', kind: 'ronin', calling, area: 'shore', ...places.dummy } as unknown as Pose;
       const frame = {
@@ -64,13 +65,13 @@ it('shows somebody who is no swordsman every page without a sword', async () => 
         gate: { phase: way ? 'fight' : 'ready', left: 0 },
       } as unknown as Frame;
       const props: AdventureProps = { hero, self, frame, send: nothing, track: nothing, open: nothing };
-      hear(progressHint(hero));
+      hear(v(progressHint(hero)));
       hear(v(quest(hero, frame, self, 0)[1]));
       for (const [, name] of localActions(props)) hear(v(name));
-      for (const step of agenda(hero, 0)) [step.title, step.detail].map(v).forEach(hear);
+      for (const step of agenda(hero, 0)) [step.title, step.detail].forEach((said) => hear(v(said)));
       const drawn = [
-        ...([...Object.keys(chapters), 'relics', 'hunts'] as Page[]).map((page) => () => h(WorldAdventure, { page, ...props })),
-        ...['Kiếm kỹ', 'Trang bị', 'Phi kiếm', 'Nét mực'].map((tab) => () => h(Forge, { ...props, open: nothing, tab, setTab: nothing })),
+        ...(Object.keys(chapters) as Page[]).map((page) => () => h(WorldAdventure, { page, ...props })),
+        ...['skills', 'gear', 'blades', 'ink'].map((tab) => () => h(Forge, { ...props, open: nothing, tab, setTab: nothing })),
         () => h(WorldCompare, { before: hero, after: other }),
         () => h(WorldCompare, { before: other, after: hero }),
       ];

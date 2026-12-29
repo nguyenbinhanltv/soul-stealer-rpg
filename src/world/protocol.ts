@@ -262,12 +262,3 @@ export type Reply =
   | { op: 'team'; members: Member[]; invite?: { name: string; id: string }; ping?: Signal }
   | { op: 'ping'; nonce: number }
   | ({ op: 'blocked' } & Spoken);
-export const label: Record<Kind, string> = {
-  husk: 'Xác đuối',
-  brute: 'Thạch quỷ',
-  wisp: 'Ma đèn',
-  gate: 'Quỷ Môn',
-  warden: 'Thạch Vệ',
-  dummy: 'Hình nhân',
-  ronin: 'Kiếm sĩ',
-};

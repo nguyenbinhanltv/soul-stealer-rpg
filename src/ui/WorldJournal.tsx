@@ -1,4 +1,3 @@
-import { voiceOf } from '../world/voice';
 import { extend } from '../world/pages';
 import { visitHunt } from './visit';
 import { profile, xpText } from '../world/progression';
@@ -16,7 +15,7 @@ import { Button } from './parts/Button';
 import { Choice } from './parts/Choice';
 import { Confirm, useAsk } from './parts/Confirm';
 import { Mark } from './parts/Mark';
-import type { Saying } from '../world/say';
+import { listed, thing, type Saying } from '../world/say';
 import { kept, useWords } from './words';
 
 const unread = 'Chưa tải được nhật ký.';
@@ -64,7 +63,7 @@ export function WorldJournal({
 }) {
   const t = useT('world');
   const words = useWords(hero),
-    v = voiceOf(hero),
+    v = useWords(hero),
     rank = profile(hero),
     start = first && profile(first.hero)?.title;
   const progress = useMemo(() => shortPlan ? visitHunt(first, hero) : undefined, [shortPlan, first, hero]);
@@ -305,16 +304,16 @@ export function WorldJournal({
                 {v(start)} <Mark of="next" says="lên" /> {v(rank.title)}
               </p>
             )}
-            {progress && <p>{progress.label}</p>}
+            {progress && <p>{v(progress.label)}</p>}
             {done.length > 0 && (
               <p>
-                Đã xong · {done.slice(-named).join(' · ')}
+                Đã xong · {v(done.slice(-named).flatMap(listed))}
                 {done.length > named && ' · và ' + (done.length - named) + ' việc khác'}
               </p>
             )}
             {rank?.waiting && (
               <p>
-                Đã đủ tu vi · Mở Võ cảnh để qua ải {v(rank.door.name)}.
+                Đã đủ tu vi · Mở Võ cảnh để qua ải {v(thing(rank.door.id))}.
                 {rank.held > 0 && ' Đã giữ ' + xpText(rank.held) + ' tu vi cho cảnh sau.'}
               </p>
             )}

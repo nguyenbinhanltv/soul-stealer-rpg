@@ -14,21 +14,15 @@ export const realms = [
 ] as const;
 export const periods = ['Sơ kỳ', 'Trung kỳ', 'Hậu kỳ'];
 export const doors = [
-  { id: 'bamboo', name: 'Mượn lực', xp: realms[3][1], hints: ['Dẫn cú nện hoặc chặt tre trúng quái ở Bãi trúc 6.'] },
-  {
-    id: 'rhythm',
-    name: 'Giữ nhịp',
-    xp: realms[6][1],
-    hints: ['Đỡ chuẩn hoặc né đúng rồi phóng kiếm trúng trong 4 giây.', 'Lặp lại sau một đòn khác. Có thể để chuyến sau.'],
-  },
+  { id: 'bamboo', xp: realms[3][1], hints: ['craft.bambooHint'] },
+  { id: 'rhythm', xp: realms[6][1], hints: ['craft.answerHint', 'plan.formAgain'] },
   {
     id: 'return',
-    name: 'Trả kiếm',
     xp: realms[9][1],
     hints: [
-      'Dẫn Thạch quỷ nện tre trúng quái rồi thoát đường tre đổ.',
-      'Đỡ chuẩn hoặc né đúng rồi phóng kiếm trúng trong 4 giây.',
-      'Đưa đèn qua lối băng hoặc cầu đá rồi đến Miếu cổ.',
+      'plan.formTree',
+      'craft.answerHint',
+      'plan.formLamp',
     ],
   },
 ] as const;
@@ -51,6 +45,7 @@ export type RealmBook = {
   /** Forms done in the open after the dummy had already passed them. They only mark, and never open a door. */
   field?: Partial<Record<Door, number[]>>;
 };
+
 export const xpText = (xp: number) => xp.toLocaleString('vi-VN');
 export function newBook(inherited = 0): RealmBook {
   const trial = (): Trial => ({ steps: [], stage: 0 });
@@ -92,7 +87,6 @@ export function progression(xp: number, passed: number) {
     earned,
     ratio: earned / span,
     remaining: span - earned,
-    meter: waiting ? 'Đủ tu vi' : xpText(earned) + ' / ' + xpText(span),
-    next: final ? 'dấu ghi công' : steps[index + 1].name === s.name ? periods[s.phase + 1] : steps[index + 1].name,
+
   };
 }

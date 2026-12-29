@@ -950,7 +950,7 @@ it('shows the last three copies members have put up, and takes one away with its
     act('a', 'guild:invite:' + id);
     act(id, 'guild:join:' + g.id);
   }
-  const what = memories.map(([name]) => name);
+  const what = memories;
   const shown = () => friends('d').guild!.shown?.map((e) => e.name + ' ' + e.what);
   ids.forEach((id, i) => (people.get(id)!.hero.journey!.heritage!.display = i));
   for (const id of ids) {
@@ -1165,7 +1165,7 @@ it.skipIf(!process.env.WORLD_TEST_DB)(
       for (const field of ['lights', 'dye'])
         await admin.query('update world_character set hero=hero#-$1', [['journey', 'friends', 'guild', field]]);
       await reopen();
-      const shown = [{ id: a.id, name: 'Nguyệt', what: memories[0][0] }];
+      const shown = [{ id: a.id, name: 'Nguyệt', what: memories[0] }];
       expect((await copies())[0]).toEqual({ ...before[0], shown });
     }),
 );

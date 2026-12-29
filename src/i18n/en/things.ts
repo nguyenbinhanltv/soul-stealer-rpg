@@ -76,6 +76,9 @@ export default area({
   form1: 'Qua Bóng (Through the Shadow)',
   form2: 'Ba Nhịp (Three Beats)',
   form3: 'Tam Thức (Three Forms)',
+  slash_sword: 'Nguyệt Đao (Moon Sabre)',
+  pierce_sword: 'Kinh Lôi (Thunder Sword)',
+  crush_sword: 'Phá Sơn (Mountain Breaker)',
 
   // The realms, which qi cultivation climbs under names of its own
   realm1: 'Initiate',
@@ -266,4 +269,12 @@ export default area({
   ferryman: 'The ferryman',
   ownForm: 'Your own lesson',
   ownForms: 'Your own lesson · {first}, {second}, {third}',
+
+  // The figures on the ground
+  husk: 'Drowned Husk',
+  brute: 'Thạch Quỷ (Stone Demon)',
+  wisp: 'Lantern Wisp',
+  dummy: 'Dummy',
+  ronin: 'Swordsman',
+  bearer: 'Lantern bearer',
 });

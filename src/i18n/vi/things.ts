@@ -74,6 +74,9 @@ export default areaLike<typeof english>()({
   form1: 'Qua bóng',
   form2: 'Ba nhịp',
   form3: 'Tam thức',
+  slash_sword: 'Nguyệt Đao',
+  pierce_sword: 'Kinh Lôi',
+  crush_sword: 'Phá Sơn',
 
   // The realms, which qi cultivation climbs under names of its own
   realm1: 'Nhập Môn',
@@ -264,4 +267,12 @@ export default areaLike<typeof english>()({
   ferryman: 'Người lái đò',
   ownForm: 'Bài tự ghép',
   ownForms: 'Bài tự ghép · {first}, {second}, {third}',
+
+  // The figures on the ground
+  husk: 'Xác đuối',
+  brute: 'Thạch quỷ',
+  wisp: 'Ma đèn',
+  dummy: 'Hình nhân',
+  ronin: 'Kiếm sĩ',
+  bearer: 'Người đưa đèn',
 });

@@ -1,6 +1,6 @@
 import { canTry, engravings, lineOf, untested, type Slot } from '../world/workshop';
 import type { Hero } from '../world/build';
-import { voiceOf } from '../world/voice';
+import { say, type Saying } from '../world/say';
 
 /** The engraving somebody wants to feel before paying for it. The forge asks and the dummy offers. Nothing keeps it
  * longer than this page. */
@@ -12,10 +12,10 @@ export const engravingName = (slot: Slot) => engravings[lineOf(slot)].split(' ·
 
 /** What the dummy offers for the forge: the engraving that was chosen there, and the test of a +9 piece. */
 export function drills(h: Hero) {
-  const first: [string, string][] = [],
-    last: [string, string][] = [];
+  const first: [string, Saying][] = [],
+    last: [string, Saying][] = [];
   if (wish && canTry(h, wish))
-    first.push(['train:' + wish + ':' + lineOf(wish), 'Thử ' + voiceOf(h)(engravingName(wish))]);
-  if (untested(h).length) last.push(['train:pure', 'Thử không trúng đòn']);
+    first.push(['train:' + wish + ':' + lineOf(wish), say('field.tryEngraving', { engraving: engravingName(wish) })]);
+  if (untested(h).length) last.push(['train:pure', say('field.tryUnhurt')]);
   return { first, last };
 }

@@ -7,7 +7,7 @@ import { places } from '../../src/world/shore';
 import { shelvedBy, usedBy } from '../../src/world/workshop';
 import { equip } from '../../src/world/zone';
 import { player } from '../../src/world/hits';
-import { spoken } from './spoken';
+import { shown, spoken } from './spoken';
 
 // What a realm is worth is measured in stature.test.ts. Here only the calling changes a number.
 const day = 24 * 60 * 60 * 1000,
@@ -136,17 +136,17 @@ it('tells at the end of a trip what was learnt on it, not what another calling k
   expect(back.mastery.slash).toBe(240);
   expect(finished(fist, back)).toEqual([]);
   fist.mastery.pierce = 240;
-  expect(finished(h, fist)).toEqual(['Điểm Kình 240 điểm']);
+  expect(finished(h, fist).map((said) => shown(said))).toEqual(['Điểm Kình 240 điểm']);
   // Learnt first and changed after that, in the words of the calling it was learnt in.
   const later = structuredClone(fist);
   changeCalling(later, 'seal', 3);
-  expect(finished(h, later)).toEqual(['Điểm Kình 240 điểm']);
+  expect(finished(h, later).map((said) => shown(said))).toEqual(['Điểm Kình 240 điểm']);
   const sword = structuredClone(h);
   sword.mastery.pierce = 48;
   for (const to of ['fist', 'seal'] as const) {
     const changed = structuredClone(sword);
     changeCalling(changed, to, 1);
-    expect(finished(h, changed), to).toEqual(['Kinh Lôi 48 điểm']);
+    expect(finished(h, changed).map((said) => shown(said)), to).toEqual(['Kinh Lôi 48 điểm']);
   }
 });
 it('rations changes from 480 on, but not the first one of an older fighter', () => {

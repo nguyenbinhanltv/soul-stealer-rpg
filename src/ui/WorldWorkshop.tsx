@@ -1,5 +1,5 @@
 import { callingOf, craftsmen } from '../world/callings';
-import type { Word } from '../world/say';
+import { say, type Word } from '../world/say';
 import { useWords, whyNot } from './words';
 import { Fragment, useEffect, useState } from 'react';
 import {
@@ -21,7 +21,7 @@ import {
   patternPrice,
   patterns,
   quality,
-  restLeft,
+  restOf,
   shelvedBy,
   slotOf,
   stock,
@@ -89,11 +89,11 @@ export function WorldWorkshop({
   const sword = callingOf(h) === 'sword';
   const shown = (k: Decor) => (k === 'mold' && !sword ? 'Chỉ hiện trên kiếm +9 của ' + craftsmen.sword.name + '.' : decorations[k]);
   const on = enabled(h, 'jobs');
-  const [tab, setTab] = useState(first === 'Vật liệu' ? first : jobsFirst && on ? 'Nghề' : 'Rèn');
+  const [tab, setTab] = useState(first === 'materials' ? 'Vật liệu' : jobsFirst && on ? 'Nghề' : 'Rèn');
   const [chosen, choose] = useState(b.refs[h.active].weapon?.id ?? '');
   const [offer, ask] = useState<Offer>();
   const [count, size] = useState('1');
-  const [selected, select] = useState(jobs.includes(first) ? first : jobs[b.pin ?? 0]);
+  const [selected, select] = useState(jobs[first.startsWith('trade') ? +first.slice(5) : (b.pin ?? 0)]);
   const [wrong, tryAgain] = useState(false);
   const idx = jobs.indexOf(selected);
   const can = canWork(h),
@@ -431,7 +431,7 @@ export function WorldWorkshop({
                 <div key={i} className="world-row">
                   <p>
                     {marks(d.area)[d.id].label} · {d.area === 'lake' ? 'Băng Hồ' : 'Bến Đèn'} ·{' '}
-                    {restLeft(b, i, now) || 'Đến lượt'}
+                    {restOf(b, i, now) ? v(say('field.timeLeft', { time: restOf(b, i, now) })) : 'Đến lượt'}
                     {h.journey!.wallet?.job && i >= orderPoints && ' · Chưa tính vào đơn thợ'}
                   </p>
                   {can && node === i && !frame.combat ? (

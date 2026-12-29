@@ -202,12 +202,12 @@ export function allowed(h: Hero, kind: Dungeon): Saying | undefined {
   if (!h.quests.includes(expeditions[kind].need)) return say(expeditions[kind].entry);
 }
 /** What was decided before the last guardian, for the chapter that asks again. Both choices stay open there. */
-export function vowed(h: Hero) {
+export function vowed(h: Hero): Saying | undefined {
   const boat = h.quests.includes('run-boat'),
     bell = h.quests.includes('run-bell');
-  if (!boat && !bell) return '';
-  const deed = boat && bell ? 'từng giữ thuyền, cũng từng phá chuông' : boat ? 'đã giữ thuyền' : 'đã phá chuông';
-  return 'Trong Điện Vọng Chuông, con ' + deed + '.';
+  if (boat && bell) return say('chronicle.savedBoth');
+  if (boat) return say('chronicle.savedBoat');
+  if (bell) return say('chronicle.brokeBell');
 }
 /** Where somebody stands after a stage that was not won for them. */
 export const again = (t: Pick<Ticket, 'step'>, guest = false) =>

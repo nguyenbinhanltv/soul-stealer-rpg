@@ -8,7 +8,7 @@ import { useT } from '../i18n/useT';
 import { answered, askSession, readSession, type CodeSet, type Session, type Traveler } from '../net/account';
 import type { Calling } from '../world/callings';
 import { xpText } from '../world/progression';
-import { voice } from '../world/voice';
+import { linesFor } from './words';
 import { known } from '../world/protocol';
 import { eraseDays } from '../world/rules';
 import { AccountCodes } from './AccountCodes';
@@ -20,23 +20,21 @@ import { Icon } from './parts/icons';
 import { Menu } from './screens/Menu';
 import { useHud } from './store';
 
-export const worldControls: readonly Control[] = [
-  { action: 'Di chuyển', does: ['up', 'left', 'down', 'right'], touch: 'Kéo bên trái', pad: ['stick'] },
-  { action: 'Chém và đỡ', does: ['slash'], mouse: 'left', touch: 'Chém', pad: ['west'] },
-  { action: 'Lướt', does: ['dash'], touch: 'Lướt', pad: ['south'] },
-  { action: 'Phi kiếm', does: ['second'], mouse: 'right', touch: 'Phi kiếm', pad: ['r1'] },
-  { action: 'Tương tác', does: ['interact'], touch: 'Chạm tên', pad: ['east'] },
-  { action: 'Bản đồ', does: ['map'], pad: ['north'] },
-  { action: 'Kiếm phổ', does: ['book'], pad: ['l1'] },
-  { action: 'Đồng hành', does: ['party'], pad: ['l2'] },
-  { action: 'Tự đánh', does: ['toggleAuto'], pad: ['r3'] },
-  { action: 'Trình đơn', keys: [['Esc']], pad: ['start'] },
-];
-/** The same buttons in the words of whoever presses them. `decided`: it is known as what he fights, and so where his skill is. */
-export function controlsIn(say: (text: string) => string, t: Say, decided = true): readonly Control[] {
-  const list = worldControls
-    .filter(({ does }) => decided || does?.[0] !== 'second')
-    .map((c) => ({ ...c, action: say(c.action), touch: c.touch && say(c.touch) }));
+/** The buttons in the words of whoever presses them. `decided`: it is known as what he fights, and so where his skill is. */
+export function controlsIn(t: Say, decided = true): readonly Control[] {
+  const all: readonly Control[] = [
+    { action: t('controls.move'), does: ['up', 'left', 'down', 'right'], touch: t('controls.moveTouch'), pad: ['stick'] },
+    { action: t('craft.cutAndParry'), does: ['slash'], mouse: 'left', touch: t('craft.cut'), pad: ['west'] },
+    { action: t('glossary.dash'), does: ['dash'], touch: t('glossary.dash'), pad: ['south'] },
+    { action: t('craft.blades'), does: ['second'], mouse: 'right', touch: t('craft.blades'), pad: ['r1'] },
+    { action: t('keys.formationWorld'), does: ['interact'], touch: t('field.tapName'), pad: ['east'] },
+    { action: t('hub.map'), does: ['map'], pad: ['north'] },
+    { action: t('craft.book'), does: ['book'], pad: ['l1'] },
+    { action: t('hub.company'), does: ['party'], pad: ['l2'] },
+    { action: t('glossary.auto'), does: ['toggleAuto'], pad: ['r3'] },
+    { action: t('hub.menu'), keys: [['Esc']], pad: ['start'] },
+  ];
+  const list = all.filter(({ does }) => decided || does?.[0] !== 'second');
   if (!flags.keys) return list;
   // The four skills have taken the buttons of the pages, and the thumb that the map had.
   return [
@@ -576,10 +574,10 @@ export default function WorldEntry({
         )}
       </p>
       <ControlList
+        mode="world"
         touch={touch}
         controls={controlsIn(
-          flags.keys && account?.calling ? voice(account.calling) : (text) => text,
-          t,
+          linesFor(t, flags.keys ? account?.calling : undefined),
           !flags.keys || (!!account && (!account.callings?.length || !!account.name)),
         )}
         compact

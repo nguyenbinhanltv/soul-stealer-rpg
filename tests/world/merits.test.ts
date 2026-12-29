@@ -20,7 +20,7 @@ import { places } from '../../src/world/shore';
 import { quest } from '../../src/world/route';
 import type { Frame } from '../../src/world/protocol';
 import { isolated } from './isolated';
-import { spoken } from './spoken';
+import { shown, spoken } from './spoken';
 
 const forge = { ...places.forge, area: 'shore' as const };
 const away = { ...places.shrine, area: 'shore' as const };
@@ -60,12 +60,13 @@ it('leads the HUD to the pinned family until its last lesson is done', () => {
   h.mastery.pierce = 47;
   run(h, 'focus:pierce', away);
   const f = { area: 'shore', camps: [1], gate: { phase: 'rest' }, combat: false } as unknown as Frame;
-  expect(quest(h, f, places.dock)).toEqual(['camp1', 'Kinh Lôi · còn 1 thông thạo tới 48']);
+  const [pin, task] = quest(h, f, places.dock);
+  expect([pin, shown(task)]).toEqual(['camp1', 'Kinh Lôi · còn 1 thông thạo tới 48']);
   h.mastery.pierce = 48;
   expect(quest(h, f, places.dock)[0]).toBe('dummy');
   h.quests.push('test-pierce', 'master-pierce');
   h.mastery.pierce = 960;
-  expect(quest(h, f, places.dock)[1]).not.toMatch(/Kinh Lôi/);
+  expect(shown(quest(h, f, places.dock)[1])).not.toMatch(/Kinh Lôi/);
 });
 
 it('swaps a spare set at the forge without adding a slot, a piece or any strength', () => {

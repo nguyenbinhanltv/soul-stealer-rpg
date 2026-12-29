@@ -52,13 +52,16 @@ const formsOf = (language: Language): Forms =>
     day: new Intl.DateTimeFormat(LOCALES[language], { day: 'numeric', month: 'long', year: 'numeric' }),
   });
 
-/** 12,345 or 12.345, 21 December 2026 or 21 tháng 12, 2026, and 21 – 27 December 2026. */
-export function written(language: Language, value: Value): string {
+/** 12,345 or 12.345, 21 December 2026 or 21 tháng 12, 2026, and 21 – 27 December 2026. `digits`: how many may stand behind the
+ * decimal point, if not three. */
+export function written(language: Language, value: Value, digits?: number): string {
   if (typeof value === 'string') return value;
   const { number, day } = formsOf(language);
-  if (typeof value === 'number') return number.format(value);
+  if (typeof value === 'number') return digits === undefined ? number.format(value) : value.toLocaleString(LOCALES[language], { maximumFractionDigits: digits });
   return value instanceof Date ? day.format(value) : day.formatRange(...value);
 }
+/** For whoever writes a day or an hour in a form of its own. */
+export const localeOf = (language: Language): string => LOCALES[language];
 
 export function tell(language: Language, phrase: Phrase, filling: Readonly<Record<string, Value>> = {}): string {
   const line = typeof phrase === 'string' ? phrase : ((formsOf(language).plural.select(filling.n as number) === 'one' && phrase.one) || phrase.other);

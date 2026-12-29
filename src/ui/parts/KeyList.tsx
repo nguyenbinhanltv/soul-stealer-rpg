@@ -11,11 +11,9 @@ import { Key, useKeymap } from './Button';
 interface KeyListProps {
   mode: ModeId;
   game: Pick<GameCommands, 'set'>;
-  /** Puts a name into the words of his class. */
-  say?: (text: string) => string;
 }
 
-export function KeyList({ mode, game, say = (text) => text }: KeyListProps) {
+export function KeyList({ mode, game }: KeyListProps) {
   const t = useT(mode);
   const settings = useHud((s) => s.settings);
   const now = useHud((s) => s.hand);
@@ -23,7 +21,7 @@ export function KeyList({ mode, game, say = (text) => text }: KeyListProps) {
   const map = useKeymap(hand);
   const [asked, setAsked] = useState<Command | null>(null);
   const [said, setSaid] = useState('');
-  const called = (command: Command) => say(t(nameOf(command, hand)));
+  const called = (command: Command) => t(nameOf(command, hand));
 
   useEffect(() => {
     if (!asked) return;

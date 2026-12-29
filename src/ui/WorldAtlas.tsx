@@ -5,7 +5,10 @@ import { camps, distance, marks, stones, trails, type Point } from '../world/sho
 import type { Frame, Pose, Reply, Signal } from '../world/protocol';
 import type { Area } from '../world/build';
 import { present } from '../world/hub';
+import { useT } from '../i18n/useT';
+import { joined, spot, thing } from '../world/say';
 import { Strokes, type IconName } from './parts/icons';
+import { opening, placeIn, useWords } from './words';
 
 type Props = {
   frame: Frame;
@@ -110,6 +113,8 @@ export function nearest(points: Record<string, Point>, at: Point, reach: number)
 }
 
 export function Atlas({ frame: f, self, actors, goal, team, ping, job = [], select }: Props) {
+  const t = useT('world'),
+    read = useWords(undefined);
   const lake = f.area === 'lake';
   const points = marks(f.area);
   /** On a hunt nothing here can be chosen. The map tells where it goes next and who of the party is there. */
@@ -137,7 +142,7 @@ export function Atlas({ frame: f, self, actors, goal, team, ping, job = [], sele
       className="world-atlas"
       viewBox="-162 -119 324 232"
       role="img"
-      aria-label={lake ? 'Bản đồ Băng Hồ' : 'Bản đồ Bến Đèn'}
+      aria-label={t('field.mapOf', { place: read(thing(f.area)) })}
       data-still={!!hunt || undefined}
       onClick={hunt ? undefined : touch}
     >
@@ -154,7 +159,7 @@ export function Atlas({ frame: f, self, actors, goal, team, ping, job = [], sele
           const id = 'camp' + i;
           return (
             <g className="world-atlas__point" key={id} data-mark={id} transform={shift(c)}>
-              <title>{points[id].label + ' · ' + campStatus(f, i) + (f.areaPreview && trailHint(i) ? ' · ' + trailHint(i) : '')}</title>
+              <title>{opening(read(joined(spot(f.area, id), campStatus(f, i), f.areaPreview && trailHint(i))))}</title>
               <circle r="10" fill="transparent" />
               <path
                 d="M0 -4L4 0L0 4L-4 0Z"
@@ -167,7 +172,7 @@ export function Atlas({ frame: f, self, actors, goal, team, ping, job = [], sele
         })}
       {!lake && !hunt && f.areaPreview && boons.map((b, i) => (
         <g key={i} transform={shift(b)} stroke="currentColor" fill="none" pointerEvents="none">
-          <title>Bia phước</title>
+          <title>{t('field.boon')}</title>
           <path d="M-3 3H3M-2 3V-2L0 -4L2 -2V3M-2 0H2" strokeWidth="1.1" />
         </g>
       ))}
@@ -188,14 +193,17 @@ export function Atlas({ frame: f, self, actors, goal, team, ping, job = [], sele
               <Strokes name={id as IconName} />
             </g>
             <text x={x} y={y} textAnchor={anchor}>
-              {b.label}
+              {opening(placeIn(read, f.area, id))}
             </text>
           </g>
         );
       })}
       {job.map(({ id, left }) => (
         <g className="world-atlas__point" key={id} data-job={id} data-mark={id} transform={shift(points[id])}>
-          <title>{points[id].label + (id === 'forge' ? '' : left ? ' · Còn ' + left : ' · Thu được')}</title>
+          <title>
+            {opening(placeIn(read, f.area, id)) +
+              (id === 'forge' ? '' : ' · ' + (left ? t('field.timeLeft', { time: left }) : t('field.canGather')))}
+          </title>
           <path
             d="M7 -3V-14L16 -11L7 -8"
             fill={left ? 'rgb(var(--ink))' : 'currentColor'}
@@ -205,7 +213,7 @@ export function Atlas({ frame: f, self, actors, goal, team, ping, job = [], sele
           />
           {/* The forge has no sign of its own on the map. */}
           <text x="18" y="-7">
-            {left || (id === 'forge' && points.forge.label)}
+            {left || (id === 'forge' && opening(placeIn(read, f.area, id)))}
           </text>
         </g>
       ))}

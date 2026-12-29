@@ -3,14 +3,14 @@ import { charmName, figure, given, weaponName } from '../world/compare';
 import { ahead, gift, profile, realms, weight } from '../world/progression';
 import { lords } from '../world/relics';
 import { applied } from '../world/workshop';
-import { voiceOf } from '../world/voice';
+import { useWords } from './words';
 import { useT } from '../i18n/useT';
 
 /** One number for strength and where it comes from. Every figure is what the server fights with, or the difference that a
  * source makes to it. */
 export function Might({ hero }: { hero: Hero }) {
   const t = useT('world'),
-    v = voiceOf(hero),
+    v = useWords(hero),
     { total, health, parts } = strength(hero),
     { resonance } = resolveHero(hero),
     gear = applied(hero),
@@ -54,7 +54,7 @@ export function Might({ hero }: { hero: Hero }) {
       </table>
       {next && (
         <p>
-          {rank.waiting ? 'Phá cảnh' : 'Cảnh sau'} · {gift(next, weight(hero))}
+          {rank.waiting ? 'Phá cảnh' : 'Cảnh sau'} · {v(gift(next, weight(hero)))}
         </p>
       )}
       {parts.some((p) => p.tempo || p.poise) && <p>Tốc và Tư thế không tính vào Lực chiến.</p>}

@@ -1,4 +1,4 @@
-import { useWords } from './words';
+import { useLines, useWords } from './words';
 import { useState } from 'react';
 import {
   artOn,
@@ -44,6 +44,7 @@ export function WorldArts({ hero: h, frame, self, send, track, open, busy }: Adv
     n = tier(h),
     using = equippedArt(h),
     own = ownPaths(h),
+    t = useLines(h),
     v = useWords(h);
   // Whoever comes to the forge without an art is there for what thợ Lâm teaches.
   const [picked, pick] = useState<Art>(
@@ -313,7 +314,7 @@ export function WorldArts({ hero: h, frame, self, send, track, open, busy }: Adv
           ) : ready ? (
             trying === a && <p>Đã dùng {titles[a]} ngoài đường. Về lò rèn để lưu vào bộ.</p>
           ) : trying === a ? (
-            <p className="world-unmet">{v(errands[a]!)}</p>
+            <p className="world-unmet">{t(errands[a]!)}</p>
           ) : (
             <p>Lần đầu, mang {titles[a]} đi thử một chuyến rồi mới lưu vào bộ.</p>
           )}

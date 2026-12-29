@@ -22,7 +22,6 @@ const callings: Calling[] = ['sword', 'fist', 'seal'];
 const self = { id: 'me', kind: 'ronin', x: 0, z: 0, hp: 9, calling: 'sword' } as Pose;
 const foe = { id: 'm1', kind: 'husk', x: 0, z: 3, hp: 9 } as Pose;
 const frame = (craft?: Seen, rests: Frame['rests'] = {}) => ({ tick: 9, cast: 0, rests, craft }) as Frame;
-const plain = (text: string) => text;
 
 beforeAll(async () => void (await Promise.all([load('en'), load('vi')])));
 beforeEach(() => void Object.assign(flags, { keys: true }));
@@ -51,16 +50,16 @@ describe('the buttons of a swordsman', () => {
 
   it('are one for each slot, in the order of the keys', () => {
     expect(shown(frame({ heat: 100, intent: 0 })).map(({ slot, id }) => slot + ' ' + id)).toEqual(['q thrust', 'e cast', 'r wheel', 'f issen']);
-    const { icon, label } = face('thrust', 'sword', {}, speakers.vi, plain);
+    const { icon, label } = face('thrust', 'sword', {}, speakers.vi);
     expect([icon, label]).toEqual(['pierce', 'Xuyên Vân']);
-    expect(face('myriad', 'sword', {}, speakers.en, plain).label).toBe('Vạn Kiếm Quy Tông (ten thousand swords)');
-    expect(face('myriad', 'sword', {}, speakers.en, plain, 'short').label).toBe('Vạn Kiếm');
+    expect(face('myriad', 'sword', {}, speakers.en).label).toBe('Vạn Kiếm Quy Tông (ten thousand swords)');
+    expect(face('myriad', 'sword', {}, speakers.en, 'short').label).toBe('Vạn Kiếm');
   });
 
   it('are the old one as long as he has nothing else, or his page has the old keys', () => {
     const old = [{ slot: 'e', id: 'cast' }];
     expect(shown(frame())).toMatchObject(old);
-    expect(face('cast', 'sword', undefined, speakers.vi, plain)).toEqual({ icon: 'volley', label: 'Phi kiếm' });
+    expect(face('cast', 'sword', undefined, speakers.vi)).toEqual({ icon: 'volley', label: 'Phi kiếm' });
     Object.assign(flags, DEFAULTS);
     const all = frame({ heat: 100, intent: 100 });
     expect(craftOf(all)).toBeUndefined();

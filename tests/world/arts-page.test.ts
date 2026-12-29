@@ -10,6 +10,7 @@ import { features, unlock, type Feature } from '../../src/world/journey';
 import type { Frame, Pose } from '../../src/world/protocol';
 import { places } from '../../src/world/shore';
 import { voice } from '../../src/world/voice';
+import { shown } from './spoken';
 
 const nothing = () => {};
 /** While no calling can be taken, one hero may learn all three arts. */
@@ -86,9 +87,9 @@ it('teaches the ward at the forge in the words of thợ Lâm, and the others onl
 });
 it('shows the way to thợ Lâm at the forge until the ward is learnt, and opens there on it', () => {
   const look = (hero: Hero, at = places.forge) =>
-    localActions({ hero, frame: { area: 'shore' } as Frame, self: { ...at, id: 'a' } as unknown as Pose }).filter(
-      ([id]) => id === 'arts',
-    );
+    localActions({ hero, frame: { area: 'shore' } as Frame, self: { ...at, id: 'a' } as unknown as Pose })
+      .filter(([id]) => id === 'arts')
+      .map(([id, said]) => [id, shown(said)]);
   expect(look(pupil())).toEqual([['arts', 'Học Trấn Lộ']]);
   expect(look(pupil(), places.dummy)).toEqual([['arts', 'Luyện sở trường']]);
   expect(look(pupil((h) => learn(h, 'ward')))).toEqual([]);

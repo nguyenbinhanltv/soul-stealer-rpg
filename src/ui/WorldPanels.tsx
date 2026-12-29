@@ -1,7 +1,7 @@
 import { trailHint } from '../world/huntingGrounds';
 import { animals, onRoad } from '../world/animals';
 import { artOn, equippedArt, ownPaths, reason, tier, titles as artNames, trained, wardActions } from '../world/arts';
-import { canWork, deposits, nodesAt, pinnedPoints, restLeft, stock } from '../world/workshop';
+import { canWork, deposits, nodesAt, pinnedPoints, restOf } from '../world/workshop';
 import { drills } from './trial';
 import { serverNow } from '../net/world';
 import type { Page } from './WorldAdventure';
@@ -12,7 +12,7 @@ import { figure, previewCraft, gearCost, losses } from '../world/compare';
 import { Confirm } from './parts/Confirm';
 import { WorldCompare } from './WorldCompare';
 import { Mark } from './parts/Mark';
-import { t as said } from '../i18n';
+import type { PlainKey } from '../i18n';
 import { useT } from '../i18n/useT';
 import { picks, waitingSouls } from '../world/relics';
 import {
@@ -42,12 +42,15 @@ import { bellRoad, boardingRadius, bruteCamp, camps, distance, marks, places } f
 import { campStatus, hunt, progressHint, quest, wardenStatus } from '../world/route';
 import type { Frame, Pose, Reply, Signal } from '../world/protocol';
 
+const visitor = (chapter: number) => say(`chronicle.visitor${chapter}` as 'chronicle.visitor0');
 type Props = { hero: Hero; frame: Frame; self: Pose; send: (s: string) => void };
 export type Team = Extract<Reply, { op: 'team' }>;
 
 import { enabled } from '../world/journey';
 import { hasStature, profile, xpText } from '../world/progression';
-import { useWords, whyNot, wordsNow } from './words';
+import { joined, say, spot, thing, type Said, type Saying } from '../world/say';
+import { GAP, Within } from './parts/Within';
+import { opening, placeIn, useLines, useWords, whyNot } from './words';
 import { within } from '../world/hub';
 import { journal, meet, storyGoal, storyPin } from '../world/story';
 /** What is done at a landmark, for whoever has pinned it. */
@@ -63,7 +66,7 @@ const purpose: Record<string, string[]> = {
   contest: ['versus'],
 };
 /** At the pin its errand comes first and stands on the button. The rest keeps its order. */
-export function forPin(list: [string, string][], pin: string, { hero: h, frame, self }: Omit<Props, 'send'>) {
+export function forPin(list: [string, Saying][], pin: string, { hero: h, frame, self }: Omit<Props, 'send'>) {
   const place = marks(frame.area)[pin];
   if (!place || distance(self, place) > 18) return list;
   const wanted =
@@ -73,83 +76,88 @@ export function forPin(list: [string, string][], pin: string, { hero: h, frame, 
   return wanted ? [wanted, ...list.filter((a) => a !== wanted)] : list;
 }
 export function localActions({ hero: h, frame: f, self: p }: Omit<Props, 'send'>) {
-  const list: [string, string][] = [];
+  const list: [string, Saying][] = [];
   // A point that rests says for how long, behind everything that can be done now.
-  let resting: [string, string] | undefined;
-  const near = (id: string, r = 6) => distance(p, marks(f.area)[id]) < r,
-    v = wordsNow(h);
+  let resting: [string, Saying] | undefined;
+  const near = (id: string, r = 6) => distance(p, marks(f.area)[id]) < r;
   if (f.area === 'shore') {
-    if (near('forge', 12)) list.push(['open', 'Lò rèn']);
-    if (enabled(h, 'market') && near('dock', 14) && h.linked) list.push(['market', 'Chợ bến']);
-    if (enabled(h, 'runs') && near('dock', 18) && h.quests.includes('warden')) list.push(['runs', 'Vào phụ bản']);
-    if (enabled(h, 'hunts') && near('dock', 18)) list.push(['hunts', said('hunts.title')]);
-    if (near('dummy', 3)) list.unshift(['train', 'Luyện đỡ đòn']);
+    if (near('forge', 12)) list.push(['open', thing('shore-forge')]);
+    if (enabled(h, 'market') && near('dock', 14) && h.linked) list.push(['market', say('field.market')]);
+    if (enabled(h, 'runs') && near('dock', 18) && h.quests.includes('warden')) list.push(['runs', say('field.intoDungeon')]);
+    if (enabled(h, 'hunts') && near('dock', 18)) list.push(['hunts', say('hunts.title')]);
+    if (near('dummy', 3)) list.unshift(['train', say('field.practiseParrying')]);
     const rank = profile(h);
-    if (rank && near('dummy', 3)) list.splice(1, 0, ['realm', 'Tập phá cảnh']);
+    if (rank && near('dummy', 3)) list.splice(1, 0, ['realm', say('field.practiseDoor')]);
     if (enabled(h, 'gear') && near('dummy', 3)) {
       const { first, last } = drills(h);
       list.unshift(...first);
       list.push(...last);
     }
-    if (enabled(h, 'teaching') && near('dummy', 3)) list.push(['teaching', v('Mượn kiếm')]);
+    if (enabled(h, 'teaching') && near('dummy', 3)) list.push(['teaching', say('craft.borrow')]);
     if (near('shrine', 8)) {
-      if (rank?.waiting) list.push(['realm', 'Phá cảnh']);
-      if (!h.quests.includes('shrine')) list.push(['shrine', 'Thắp bia hồi sinh']);
-      if (h.xp >= 40 && !h.rootKnown) list.push(['open', v('Chọn nhánh kiếm')]);
-      if (enabled(h, 'classes')) list.push(['calling', 'Đổi lớp']);
+      if (rank?.waiting) list.push(['realm', say('glossary.breakthrough')]);
+      if (!h.quests.includes('shrine')) list.push(['shrine', say('plan.lightTablet')]);
+      if (h.xp >= 40 && !h.rootKnown) list.push(['open', say('craft.chooseBranch')]);
+      if (enabled(h, 'classes')) list.push(['calling', say('field.changeCalling')]);
     }
     if (near('bridge'))
-      list.push(h.quests.includes('bridge') ? ['bridge-home', 'Qua cầu về bến'] : ['bridge', 'Hạ cầu trúc']);
+      list.push(h.quests.includes('bridge') ? ['bridge-home', say('field.bridgeHome')] : ['bridge', say('plan.lowerBridge')]);
     if (near('grove') && h.quests.includes('bridge') && !h.quests.includes('bamboo'))
-      list.push(['bamboo', 'Nhặt đèn trúc']);
+      list.push(['bamboo', say('field.takeLamp')]);
     if (near('ferry', 4) && h.quests.includes('gate') && !h.quests.includes('ferry'))
-      list.push(['ferry', 'Cắt đèn thuyền']);
-    if (near('boss') && h.quests.includes('lake') && !f.warden) list.push(['summon', 'Gọi Thạch Vệ']);
-  } else if (near('shrine') && !h.quests.includes('lake')) list.push(['lake', 'Gióng chuông']);
+      list.push(['ferry', say('plan.cutLamp')]);
+    if (near('boss') && h.quests.includes('lake') && !f.warden) list.push(['summon', say('plan.callWarden')]);
+  } else if (near('shrine') && !h.quests.includes('lake')) list.push(['lake', say('plan.ringBell')]);
   if (enabled(h, 'story')) {
     const site = { ...p, area: f.area };
     const goal = storyGoal(h);
-    const npc = journal.find((a) => meet(a.stop, site));
-    if (npc || (goal && meet(goal, site))) list.push(['story', npc?.visitor ?? 'Theo đuổi']);
+    const npc = journal.findIndex((a) => meet(a.stop, site));
+    if (npc >= 0) list.push(['story', visitor(npc)]);
+    else if (goal && meet(goal, site)) list.push(['story', say('field.story')]);
   }
   if (enabled(h, 'arts') && tier(h) >= 4) {
-    if (f.area === 'shore' && near('dummy', 3)) list.push(['arts', 'Luyện sở trường']);
+    if (f.area === 'shore' && near('dummy', 3)) list.push(['arts', say('field.practiseArt')]);
     const unlearnt = artOn(h, 'ward') && ownPaths(h).includes('ward') && !trained(h.journey!.arts!, 'ward');
-    if (f.area === 'shore' && near('forge', 12) && unlearnt) list.push(['arts', 'Học Trấn Lộ']);
+    if (f.area === 'shore' && near('forge', 12) && unlearnt) list.push(['arts', say('field.learnWard', { art: thing('ward') })]);
     const post = Object.keys(marks(f.area)).find((id) => near(id));
-    if (post) for (const [id, name] of wardActions(h, post)) list.push([id, v(name)]);
+    if (post) list.push(...wardActions(h, post));
   }
   if (enabled(h, 'gear') && canWork(h)) {
-    if (f.area === 'shore' && near('forge', 12)) list.push(['workshop', 'Cường hóa']);
+    if (f.area === 'shore' && near('forge', 12)) list.push(['workshop', say('field.workshop')]);
     if (enabled(h, 'jobs')) {
       const node = nodesAt({ ...p, area: f.area });
       if (node !== -1) {
-        const rest = restLeft(h.journey!.bench!, node, serverNow()),
-          name = stock[deposits[node].job ? 'ore' : 'reed'];
-        const entry: [string, string] = ['path:shop:gather:' + node, rest ? name + ' · ' + rest : 'Thu ' + name];
-        if (rest) resting = entry;
+        const time = restOf(h.journey!.bench!, node, serverNow()),
+          good = thing(deposits[node].job ? 'ore' : 'reed');
+        const entry: [string, Saying] = [
+          'path:shop:gather:' + node,
+          time
+            ? say('field.goodRests', { good, time })
+            : say('field.gatherGood', { good }),
+        ];
+        if (time) resting = entry;
         else list.push(entry);
       }
-      if (f.area === 'shore' && near('forge', 12)) list.push(['professions', 'Sổ nghề']);
+      if (f.area === 'shore' && near('forge', 12)) list.push(['professions', say('field.professions')]);
     }
   }
   if (enabled(h, 'pvp') && f.area === 'lake' && near('contest', 12))
-    list.unshift(['versus', f.challenge?.from ? 'Nhận lời mời' : 'Tranh đèn']);
+    list.unshift(['versus', f.challenge?.from ? say('field.takeInvitation') : thing('duel')]);
   const herd = animals(h);
-  if (herd?.mount && onRoad(p, f.area, f.winter)) list.push(['ride', f.riding ? 'Xuống thú' : 'Lên thú']);
-  if (herd && (f.area === 'shore' ? near('bridge') || near('ferry') : near('shrine'))) list.push(['stable', 'Thú']);
+  if (herd?.mount && onRoad(p, f.area, f.winter)) list.push(['ride', f.riding ? say('field.dismount') : say('field.mount')]);
+  if (herd && (f.area === 'shore' ? near('bridge') || near('ferry') : near('shrine'))) list.push(['stable', say('field.stable')]);
   const road = bellRoad(f.area, p, h.quests);
-  if (road) list.push([road.action, 'Lối tắt · ' + road.target.label]);
+  if (road) list.push([road.action, say('field.shortcut', { place: spot(f.area, road.to) })]);
   if (distance(p, marks(f.area).ferry) <= boardingRadius && h.quests.includes('ferry'))
-    list.push(['travel', f.area === 'lake' ? 'Về bến' : 'Sang Băng Hồ']);
+    list.push(['travel', f.area === 'lake' ? thing('callBack') : say('field.toLake')]);
   if (resting) list.push(resting);
   return list;
 }
-export const gateText = (f: Frame) => {
+export const gateText = (f: Frame): Said => {
   const result = f.areaPreview && f.gate.phase === 'rest' && f.gate.result;
-  const state = result ? (result === 'won' ? 'Đã phá cổng' : 'Cổng còn trụ') :
-    ({ ready: 'Sẵn sàng', calling: 'Tập hợp', fight: 'Giao tranh', rest: 'Hồi cổng' })[f.gate.phase];
-  return state + (f.gate.left ? ' · ' + f.gate.left + 's' : '');
+  const state = result ? (result === 'won' ? 'gateBroken' : 'gateStands') :
+    ({ ready: 'gateReady', calling: 'gateCalls', fight: 'inFight', rest: 'gateRests' } as const)[f.gate.phase];
+  return joined(say(`field.${state}`), !!f.gate.left && say('field.secondsLeft', { seconds: f.gate.left }));
 };
 export function MapPanel({
   hero,
@@ -177,7 +185,10 @@ export function MapPanel({
   open: (page: Page) => void;
   go: (id: string) => void;
 }) {
-  const v = useWords(hero);
+  const t = useLines(hero),
+    v = useWords(hero),
+    placeOf = (id: string) => placeIn(v, frame.area, id),
+    unit = t(hero.journey?.active ? 'plan.cultivation' : 'plan.experience');
   const camp = frame.area === 'shore' ? hunt(frame, self) : '';
   const walking = enabled(hero, 'routes') && goal && Object.hasOwn(marks(frame.area), goal);
   const { area, winter, iceOpen } = frame;
@@ -188,6 +199,7 @@ export function MapPanel({
     [walking, x, z, goal, area, winter, iceOpen],
   );
   const job = enabled(hero, 'jobs') ? pinnedPoints(hero.journey!.bench, area, serverNow()) : [];
+  const rests = (time: string) => time && ' · ' + t('field.timeLeft', { time });
   const len = path.reduce((sum, p, i) => sum + distance(p, i ? path[i - 1] : self), 0);
   const atWarden =
     frame.area === 'shore' &&
@@ -197,37 +209,37 @@ export function MapPanel({
     <>
       <p className="world-atlas__goal">
         <span>
-          {pinned ? 'Đã ghim · ' + marks(frame.area)[goal]?.label : v(quest(hero, frame, self, serverNow())[1])}
+          {pinned ? t('field.pinned') + ' · ' + (marks(frame.area)[goal] && opening(placeOf(goal))) : v(quest(hero, frame, self, serverNow())[1])}
         </span>
         <span>
           {frame.area === 'shore'
             ? atWarden
-              ? 'Thạch Vệ · ' + wardenStatus(frame.warden)
-              : 'Quỷ Môn · ' + gateText(frame)
+              ? v([thing('warden'), wardenStatus(frame.warden)])
+              : v(joined(thing('gate'), gateText(frame)))
             : frame.winter
               ? frame.iceOpen
-                ? 'Khe băng đã mở'
-                : 'Khe băng đã đóng'
-              : 'Cầu đá · lối đông'}
+                ? t('field.iceOpen')
+                : t('field.iceShut')
+              : t('field.stoneBridge')}
         </span>
       </p>
-      {enabled(hero, 'auto') && <Button onClick={() => open('hunt')}>Tự săn</Button>}
+      {enabled(hero, 'auto') && <Button onClick={() => open('hunt')}>{t('receipts.trip')}</Button>}
       {frame.areaPreview && goal && !enabled(hero, 'routes') && (
-        <p>Chọn điểm đến rồi tự đi theo mũi tên. Dẫn đường tự động chưa mở.</p>
+        <p>{t('field.walkYourself')}</p>
       )}
       {walking && (
         <div className="world-row">
           {frame.combat ? (
-            <p className="world-unmet">Hãy thoát giao tranh trước khi đi.</p>
+            <p className="world-unmet">{t('field.leaveFight')}</p>
           ) : !path.length ? (
-            <p className="world-unmet">Đường chưa thông · Kiểm tra cầu và khe băng</p>
+            <p className="world-unmet">{t('field.noWay')}</p>
           ) : len < 1 ? (
-            <p>Đã đến nơi</p>
+            <p>{t('field.beenThere')}</p>
           ) : (
             <>
-              <Button onClick={() => go(goal)}>Đi tới {marks(frame.area)[goal].label}</Button>
+              <Button onClick={() => go(goal)}>{t('field.goTo', { place: placeOf(goal) })}</Button>
               <p>
-                {Math.ceil(len)} m · Khoảng {Math.ceil(len / PLAYER.speed)} giây · Chạm hướng đi để dừng
+                {t('field.wayLong', { metres: Math.ceil(len), seconds: Math.ceil(len / PLAYER.speed) })}
               </p>
             </>
           )}
@@ -236,15 +248,15 @@ export function MapPanel({
       {enabled(hero, 'gear') && enabled(hero, 'jobs') && hero.journey?.bench?.pin !== undefined && (
         <div className="world-row choice choice--words">
           {hero.journey.bench.pin === 2 ? (
-            <Button onClick={() => select(frame.area === 'shore' ? 'forge' : 'ferry')}>Tới lò rèn</Button>
+            <Button onClick={() => select(frame.area === 'shore' ? 'forge' : 'ferry')}>{t('field.toForge')}</Button>
           ) : (
             deposits.map(
               (d, i) =>
                 d.area === frame.area &&
                 d.job === hero.journey!.bench!.pin && (
                   <button key={i} className="choice__option" onClick={() => select(d.id)}>
-                    {d.job ? 'Quặng' : 'Trúc'} · {marks(d.area)[d.id].label}{' '}
-                    {restLeft(hero.journey!.bench!, i, serverNow()).replace('Còn', '· Còn')}
+                    {d.job ? t('things.ore') : t('field.bambooWork')} · {opening(placeOf(d.id))}
+                    {rests(restOf(hero.journey!.bench!, i, serverNow()))}
                   </button>
                 ),
             )
@@ -253,20 +265,20 @@ export function MapPanel({
       )}
       <Atlas {...{ frame, self, goal, actors, select, team, ping, job }} />
       <Button onClick={fold} aria-pressed={folded}>
-        {folded ? 'Hiện bản đồ nhỏ' : 'Thu bản đồ nhỏ'}
+        {folded ? t('field.showMap') : t('field.hideMap')}
       </Button>
       <p className="world-atlas__key">
-        <Mark of="dot" /> Bạn{'\u2003'}
+        <Mark of="dot" /> {t('hunts.you')}{'\u2003'}
         {frame.area === 'shore' && (
           <>
-            <Mark of="full" /> Còn quái{'\u2003'}
-            <Mark of="hollow" /> Đang hồi{'\u2003'}
+            <Mark of="full" /> {t('plan.campAwake')}{'\u2003'}
+            <Mark of="hollow" /> {t('plan.campRests')}{'\u2003'}
           </>
         )}
-        {job.length > 0 && <>Cờ · Nghề đã ghim{'\u2003'}</>}
+        {job.length > 0 && <>{t('field.flagJob')}{'\u2003'}</>}
         {team && team.members.length > 1 && (
           <span>
-            <Mark of="hollow" /> Đồng đội
+            <Mark of="hollow" /> {t('hunts.mates')}
           </span>
         )}
       </p>
@@ -275,18 +287,18 @@ export function MapPanel({
           {ping.text} · {Math.ceil(distance(self, ping))} m
         </p>
       )}
-      <div role="group" aria-label="Chỉ đường" className="world-row choice choice--words">
+      <div role="group" aria-label={t('field.wayfinding')} className="world-row choice choice--words">
         <button className="choice__option" aria-pressed={!pinned} onClick={() => select('')}>
-          Theo nhiệm vụ
+          {t('field.byTask')}
         </button>
         {camp && (
           <button className="choice__option" onClick={() => select(camp)}>
-            Bãi gần nhất · {Math.round(distance(marks('shore')[camp], self))} m
+            {t('field.nearestCamp')} · {Math.round(distance(marks('shore')[camp], self))} m
           </button>
         )}
         {pinned && (
           <button className="choice__option" onClick={() => select('')}>
-            Gỡ ghim
+            {t('field.unpin')}
           </button>
         )}
       </div>
@@ -299,67 +311,66 @@ export function MapPanel({
           )
           .map(([k, p]) => (
             <button className="choice__option" key={k} onClick={() => select(k)} aria-pressed={goal === k}>
-              {p.label} · {Math.round(distance(p, self))} m{k === 'gate' && atWarden && ' · ' + gateText(frame)}
-              {k === 'boss' && (hero.quests.includes('lake') || frame.warden) && ' · ' + wardenStatus(frame.warden)}
+              {opening(placeOf(k))} · {Math.round(distance(p, self))} m{k === 'gate' && atWarden && ' · ' + v(gateText(frame))}
+              {k === 'boss' && (hero.quests.includes('lake') || frame.warden) && ' · ' + v(wardenStatus(frame.warden))}
             </button>
           ))}
       </div>
       {frame.area === 'shore' && (
         <details className="world-camps">
           <summary>
-            Chọn bãi săn · {frame.camps.length}/{camps.length} bãi còn quái
+            {t('field.chooseCamp', { n: frame.camps.length, all: camps.length })}
           </summary>
           {camps.map((p, index) => {
-            const id = 'camp' + index;
+            const id = 'camp' + index,
+              hint = frame.areaPreview && trailHint(index);
             return (
               <button type="button" key={id} aria-pressed={goal === id} onClick={() => select(id)}>
                 <span>
-                  {marks('shore')[id].label} · {Math.round(distance(p, self))} m
+                  {opening(placeOf(id))} · {Math.round(distance(p, self))} m
                 </span>
-                <span>{frame.areaPreview && trailHint(index) && <>{trailHint(index)} · </>}{campStatus(frame, index)}</span>
+                <span>{v(joined(hint, campStatus(frame, index)))}</span>
               </button>
             );
           })}
         </details>
       )}
-      <h3 className="display">Đường săn</h3>
+      <h3 className="display">{t('field.groundsTitle')}</h3>
       {frame.areaPreview && frame.area === 'shore' && (
         <p>
-          Hạ Hộ Hồn hoặc kéo quái ra hơn 4,8 m để phá che chở. Vòng ngoài nét đứt để tránh phục kích.
-          Ở Bãi trúc 2 và Bờ chuông 3, rẽ tới bia phước, đứng yên một giây ngoài giao tranh. Trong 50 giây,
-          đỡ hoặc né chuẩn đòn quái bãi cho thêm 1 hồn mỗi 4 giây.
+          {t('field.groundRules')}
         </p>
       )}
       {frame.area === 'shore' && hero.quests.includes('lake') && (
         <p>
           {frame.areaPreview && hero.quests.includes('warden-clean-v2')
-            ? 'Đã hạ Thạch Vệ hai pha không trúng đòn.'
+            ? t('field.wardenClean2')
             : hero.quests.includes('warden-clean')
-              ? 'Đã lập thành tích hạ Thạch Vệ không trúng đòn.'
-              : 'Thử thách Thạch Vệ · Góp công từ lúc gọi, ở trong sân và hạ Thạch Vệ mà không mất máu.'}
+              ? t('field.wardenClean')
+              : t('field.wardenDare')}
         </p>
       )}
       {frame.area === 'shore' && hero.quests.includes('bamboo') && !hero.quests.includes('gate') && (
         <p>
-          Đi một mình có thể giữ hai đèn thay cho phá cổng. Hạ quái quanh đèn ở hai bãi phía đông. Bãi dưới{' '}
-          {hero.quests.filter((q) => q.startsWith('watch-east')).length}/4 · bãi trên{' '}
-          {hero.quests.filter((q) => q.startsWith('watch-north')).length}/4.
+          {t('field.twoLamps', {
+            low: hero.quests.filter((q) => q.startsWith('watch-east')).length,
+            high: hero.quests.filter((q) => q.startsWith('watch-north')).length,
+          })}
         </p>
       )}
       {frame.area === 'lake' ? (
         <p>
           {hero.quests.includes('lake') &&
-            'Đã mở lối tắt hai chiều. Đến sát Miếu cổ hoặc Bến tuyết để đi khi đã thoát giao tranh. '}
-          Mùa đông, dẫn quái cầm chùy vào vòng ở khe băng và lướt tránh cú nện. Đường mở trong 90 giây. Mùa khác, qua
-          cầu đá phía đông.
+            t('field.lakeShortcut') + ' '}
+          {t('field.lakeWays')}
         </p>
       ) : (
         <p>
-          {v('Ở Trúc Lâm, chặt tre đè quái.')} Tại Bãi trúc {bruteCamp + 1}, Thạch quỷ cũng có thể xô tre. Lướt ngang để
-          tránh dải sọc. Sang đông bắc, đánh Quỷ Môn khi mở hoặc dùng {v('Phá Sơn')} phá khóa. Đóng góp trong ba nhịp 10
-          giây khác nhau để nhận 60 {hero.journey?.active ? 'tu vi' : 'XP'} và 12 tro. Một hoặc hai nhịp nhận 20{' '}
-          {hero.journey?.active ? 'tu vi' : 'XP'} và 4 tro. Dấu <Mark of="done" says="đã ghi" /> cho biết đã ghi công
-          trong nhịp này. Góp công trong 45 giây cuối để được chia thưởng.
+          {t('craft.bambooFalls')}{' '}
+          {t('field.gateRules', { camp: bruteCamp + 1, crush: v(thing('crush')), unit })}{' '}
+          <Within line={t('field.shareRules', { mark: GAP })}>
+            <Mark of="done" says={t('field.shareNotedLow')} />
+          </Within>
         </p>
       )}
     </>
@@ -445,6 +456,14 @@ function Comparison({ hero, item }: { hero: Hero; item: Equipment }) {
     </div>
   );
 }
+/** The parts of the book of skills, in this order. */
+const tabs = {
+  skills: 'craft.skills',
+  gear: 'loadout.gear',
+  blades: 'craft.blades',
+  ink: 'loadout.ink',
+  store: 'loadout.store',
+} as const satisfies Record<string, PlainKey>;
 export function Forge({
   hero: h,
   self,
@@ -475,7 +494,7 @@ export function Forge({
   const [offer, ask] = useState<{
     id: string; label: string; version: number; preview?: ReturnType<typeof previewCraft>; error?: string;
   }>();
-  const t = useT('world'),
+  const t = useLines(h),
     waiting = picks(h) + waitingSouls(h).length;
   /** Whether every change is shown on the card first. */
   const carded = frame.areaPreview || enabled(h, 'relics');
@@ -599,24 +618,24 @@ export function Forge({
       <Choice
         className="choice--words"
         label={v('Kiếm phổ')}
-        options={['Kiếm kỹ', 'Trang bị', 'Phi kiếm', 'Nét mực', 'Kho bến'].map((value) => ({
+        options={Object.entries(tabs).map(([value, name]) => ({
           value,
-          name: v(value),
-          content: v(value),
+          name: t(name),
+          content: t(name),
         }))}
         value={tab}
         onChange={setTab}
       />
-      {(enabled(h, 'gear') || enabled(h, 'relics') || (enabled(h, 'arts') && tab === 'Kiếm kỹ')) && (
+      {(enabled(h, 'gear') || enabled(h, 'relics') || (enabled(h, 'arts') && tab === 'skills')) && (
         <div className="world-row">
-          {enabled(h, 'arts') && tab === 'Kiếm kỹ' && <Button onClick={() => open('arts')}>Sở trường</Button>}
+          {enabled(h, 'arts') && tab === 'skills' && <Button onClick={() => open('arts')}>Sở trường</Button>}
           {enabled(h, 'gear') && <Button onClick={() => open('workshop')}>Cường hóa</Button>}
           {enabled(h, 'relics') && <Button onClick={() => open('relics')}>{t('relics.title')}</Button>}
           {enabled(h, 'gear') && enabled(h, 'jobs') && <Button onClick={() => open('professions')}>Sổ nghề</Button>}
         </div>
       )}
       {waiting > 0 && <p>{t('relics.waiting', { n: waiting })}</p>}
-      {tab === 'Kiếm kỹ' && (
+      {tab === 'skills' && (
         <>
           <h3 className="display">Chọn đường tu luyện</h3>
           <div role="group" className="world-row choice choice--words">
@@ -652,7 +671,7 @@ export function Forge({
           </div>
         </>
       )}
-      {tab === 'Trang bị' && (
+      {tab === 'gear' && (
         <>
           <h3 className="display">
             {st.resonance === 'Dawn' ? 'Bình Minh' : st.resonance === 'Mist' ? 'Sương Mai' : 'Chưa cộng hưởng'}
@@ -667,7 +686,7 @@ export function Forge({
           </p>
         </>
       )}
-      {tab === 'Phi kiếm' && (
+      {tab === 'blades' && (
         <>
           <h3 className="display">{v('Hai họ kiếm mang theo')}</h3>
           {p.pair.map((equipped, slot) => {
@@ -723,7 +742,7 @@ export function Forge({
           </div>
         </>
       )}
-      {tab === 'Kho bến' && (
+      {tab === 'store' && (
         <>
           <h3 className="display">
             {v('Vân kiếm')} · {bag.pouch.length}/{pouchSize}
@@ -767,7 +786,7 @@ export function Forge({
           )}
         </>
       )}
-      {tab === 'Nét mực' && (
+      {tab === 'ink' && (
         <>
           <p>
             Mỗi 5 quái nhận 1 tro. Thử ấn sau mỗi 12 phần thưởng ({h.remainder}/12) hoặc khi nhận đủ thưởng cổng. Lượt

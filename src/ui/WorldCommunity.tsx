@@ -139,7 +139,7 @@ export function WorldCommunity({ hero: h, hall: v, frame, send, self, track, bus
     blanks = h.journey!.bench ? lot(h.journey!.bench, 'blank').bound : 0,
     full = !!own && standing(own, v!.at) > 0,
     /** The keepsake at his own dock, while the guild shows another one of his or none. */
-    gift = shelf !== undefined && own?.display !== memories[shelf][0] && enabled(h, 'home') ? memories[shelf][0] : '',
+    gift = shelf !== undefined && own?.display !== memories[shelf] && enabled(h, 'home') ? memories[shelf] : '',
     lights = g?.lights ?? 0,
     price: number | undefined = lightPrices[lights];
   const here = atDock(frame, self) && !frame.combat && !frame.dead,

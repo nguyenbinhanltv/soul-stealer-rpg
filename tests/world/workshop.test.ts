@@ -17,7 +17,7 @@ import {
   nodesAt,
   patternPrice,
   pinnedPoints,
-  restLeft,
+  restOf,
   stock,
   tariff,
   syncBench,
@@ -41,7 +41,7 @@ import { WorldStore, initial } from '../../server/world/store';
 import { isolated } from './isolated';
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
-import { spoken } from './spoken';
+import { readOut, shown, spoken } from './spoken';
 const forge = { ...places.forge, area: 'shore' as const };
 function seed(h: Hero, xp = 73200) {
   h.xp = xp;
@@ -454,13 +454,13 @@ it('gives both gathering jobs two points in each region, each found alone in bot
   const { h, b } = setup();
   work(h, { ...lakePlaces.ice, area: 'lake' }, 'gather:8', 1000);
   expect(total(b, 'reed')).toBe(1);
-  expect([restLeft(b, 8, 1000), restLeft(b, 8, 55500), restLeft(b, 8, 300001), restLeft(b, 8, 301000)]).toEqual([
-    'Còn 5:00',
-    'Còn 4:06',
-    'Còn 0:01',
+  expect([restOf(b, 8, 1000), restOf(b, 8, 55500), restOf(b, 8, 300001), restOf(b, 8, 301000)]).toEqual([
+    '5:00',
+    '4:06',
+    '0:01',
     '',
   ]);
-  expect(restLeft(b, 9, 1000)).toBe('');
+  expect(restOf(b, 9, 1000)).toBe('');
 });
 it('gathers nothing while fallen, in a fight or out of reach', () => {
   const { h, b } = setup();
@@ -541,12 +541,13 @@ const seen = (at: { x: number; z: number }, area = 'shore') => {
 };
 it('says at the point itself how long it rests, behind what can be done there now', () => {
   const { h, b } = setup();
-  const last = (at = seen(places.shrine)) => localActions({ hero: h, ...at }).at(-1);
+  const offers = () => localActions({ hero: h, ...seen(places.shrine) }).map(([id, said]) => [id, shown(said)]);
   const gather = 'path:shop:gather:5';
-  expect(localActions({ hero: h, ...seen(places.shrine) })).toContainEqual([gather, 'Thu Quặng']);
+  expect(offers()).toContainEqual([gather, 'Thu Quặng']);
   b.due[5] = Date.now() + 125000;
-  expect(last()![0]).toBe(gather);
-  expect(last()![1]).toMatch(/^Quặng · Còn 2:0\d$/);
+  const [id, words] = offers().at(-1)!;
+  expect(id).toBe(gather);
+  expect(words).toMatch(/^Quặng · Còn 2:0\d$/);
   expect(() => work(h, { ...places.shrine, area: 'shore' }, 'gather:5', b.due[5] - 65000)).toThrow(
     'Chưa đến lượt thu tiếp · Còn 1:05',
   );
@@ -685,7 +686,7 @@ it('opens from the plan where the piece it names can be set up, or made', () => 
     renderToStaticMarkup(
       createElement(WorldWorkshop, { hero: h, ...seen(places.forge), jobsFirst: true, tab } as never),
     );
-  const step = () => agenda(h, 1).find((s) => s.kind === 'decor')!;
+  const step = () => readOut(agenda(h, 1)).find((s) => s.kind === 'decor')!;
   add(b, 'chime', 1, true);
   expect(step()).toMatchObject({ title: 'Bày ' + stock.chime, page: 'professions' });
   expect(page(step().tab)).toContain('Bày · Dùng 1 ' + stock.chime);
@@ -698,7 +699,7 @@ it('opens from the plan where the piece it names can be set up, or made', () => 
   // The step of a trade opens that trade, and a page opened from elsewhere starts as before.
   delete b.pin;
   b.grades = [3, 1, 3];
-  const job = agenda(h, 1).find((s) => s.kind === 'job')!;
+  const job = readOut(agenda(h, 1)).find((s) => s.kind === 'job')!;
   expect(job.title).toBe('Thợ mỏ · Bậc 3');
   expect(page(job.tab)).toContain('Thợ mỏ · Bậc 2</h3>');
   expect(page()).toContain('Tiều phu · Bậc 4</h3>');

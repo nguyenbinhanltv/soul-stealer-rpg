@@ -34,7 +34,7 @@ import { Parties } from '../../server/world/party';
 import { mutation, Region, type RegionEvent } from '../../server/world/region';
 import { initial } from '../../server/world/store';
 import { isolated } from './isolated';
-import { spoken } from './spoken';
+import { shown, spoken } from './spoken';
 
 // A first try gets a seed of its own. Here it is always the one of `spec`, so the same hands need the same ticks.
 vi.mock('node:crypto', async (load) => ({ ...(await load<typeof import('node:crypto')>()), randomInt: () => 4 }));
@@ -660,11 +660,11 @@ it('gives the companion on the way one trip for each stage won, and remembers th
   passage(h, 'a', { ticket: spec(4), won: false, earned: [] });
   passage(h, 'a', { ticket: spec(4), won: true, earned: ['b'] });
   expect(barn.trips).toEqual({ bird: 0, fox: 1 });
-  expect(vowed(h)).toBe('');
+  expect(vowed(h)).toBeUndefined();
   win(2, { ending: 'boat' });
-  expect(vowed(h)).toBe('Trong Điện Vọng Chuông, con đã giữ thuyền.');
+  expect(shown(vowed(h))).toBe('Trong Điện Vọng Chuông, con đã giữ thuyền.');
   win(2, { ending: 'bell' });
-  expect(vowed(h)).toContain('cũng từng phá chuông');
+  expect(shown(vowed(h))).toContain('cũng từng phá chuông');
 });
 it('never shortens a companion’s checkpoint to the one of the leader', () => {
   const { region, events, doAt } = room();

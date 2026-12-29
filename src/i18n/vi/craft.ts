@@ -398,4 +398,7 @@ export default areaLike<typeof english>()({
   bellBright: 'Chuông sáng · Đứng sát neo và chém',
   bellBright_fist: 'Chuông sáng · Đứng sát neo và đấm',
   bellBright_seal: 'Chuông sáng · Đứng sát neo và vẽ phù',
+
+  // The page itself
+  handBack: 'Trả kiếm',
 });

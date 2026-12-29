@@ -312,11 +312,11 @@ export function guildAction(tx: Hall, cmd: string): Said {
   if (op === 'exhibit') {
     requireRule(tx.here(id) && !g.closing && enabled(h, 'home'), 'dealings.exhibitAtDock');
     const picked = display(h);
-    requireRule(picked !== undefined && me.display !== memories[picked][0], 'dealings.exhibitOther');
+    requireRule(picked !== undefined && me.display !== memories[picked], 'dealings.exhibitOther');
     // Every change reaches the hero of each member.
     requireRule((me.shown ?? 0) <= now - 600000, 'dealings.exhibitWait');
     shelve(tx, g, () => {
-      me.display = memories[picked][0];
+      me.display = memories[picked];
       me.shown = now;
     });
     return entry(g, say('dealings.exhibited', { who: who(me), memory: numbered('memory', picked) }), now);

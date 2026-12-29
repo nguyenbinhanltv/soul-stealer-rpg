@@ -400,4 +400,7 @@ export default area({
   bellBright: 'The bell shines · Stay close to the anchor and slash',
   bellBright_fist: 'The bell shines · Stay close to the anchor and punch',
   bellBright_seal: 'The bell shines · Stay close to the anchor and draw',
+
+  // The page itself
+  handBack: 'Give the sword back',
 });

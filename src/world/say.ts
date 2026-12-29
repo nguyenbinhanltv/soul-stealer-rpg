@@ -18,7 +18,15 @@ import things from '../i18n/vi/things.ts';
 import tidings from '../i18n/vi/tidings.ts';
 
 const book = { craft, dealings, dungeons, gate, glossary, hunts, lessons, receipts, refusals, relics, story, things, tidings };
-type Book = typeof book;
+/** What plans and tables say to the page alone goes by codes as well. The server never sends one of them, so their words
+ * are not loaded here: whoever reads them has the dictionary. */
+type Pages = {
+  arena: typeof import('../i18n/vi/arena.ts').default;
+  chronicle: typeof import('../i18n/vi/chronicle.ts').default;
+  field: typeof import('../i18n/vi/field.ts').default;
+  plan: typeof import('../i18n/vi/plan.ts').default;
+};
+type Book = typeof book & Pages;
 type Line = { [A in keyof Book]: `${A}.${keyof Book[A] & string}` }[keyof Book];
 /** `area.line`. The words of one class (`sun_fist`) are found by whoever reads, so nobody names them here. */
 export type Code = Exclude<Line, `${string}_${'sword' | 'fist' | 'seal'}`>;
@@ -63,7 +71,7 @@ export const listed = (said: Said): readonly Saying[] => ('code' in said ? [said
 export const joined = (...said: (Said | false | undefined)[]): Saying[] => said.flatMap((s) => (s ? listed(s) : []));
 
 const phraseOf = (code: string): Phrase | undefined => {
-  const [area, line] = code.split('.') as [keyof Book, string];
+  const [area, line] = code.split('.') as [keyof typeof book, string];
   const lines: Record<string, Phrase> | undefined = Object.hasOwn(book, area) ? book[area] : undefined;
   return lines && Object.hasOwn(lines, line) ? lines[line] : undefined;
 };

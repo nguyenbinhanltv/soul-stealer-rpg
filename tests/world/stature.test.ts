@@ -118,7 +118,7 @@ it('says in one line what a new realm gave, and nothing more while it stays', ()
   expect(spoken(reached(h, step))).toBe('Đã tới Luyện Cốt · Trung kỳ');
   for (const x of [h, after]) unlock(x, before, 0);
   expect(spoken(reached(h, after))).toBe('Đã tới Thông Mạch · Sơ kỳ');
-  expect(gift(weights[9])).toBe('+9% lực, +13,5% HP tối đa');
+  expect(spoken(gift(weights[9]))).toBe('+9% lực, +13,5% HP tối đa');
 });
 
 it('changes no number, no blow and no page while the switch is off or a hero has no journey', () => {
@@ -400,7 +400,7 @@ it('compares gear by Lực chiến and names what is lost', () => {
   const table = (hero: Hero) =>
     text(
       renderToStaticMarkup(
-        createElement(Forge, { hero, frame, self: places.forge, send() {}, open() {}, tab: 'Trang bị', setTab() {} } as never),
+        createElement(Forge, { hero, frame, self: places.forge, send() {}, open() {}, tab: 'gear', setTab() {} } as never),
       ),
     );
   expect(table(h)).toContain('Lực chiến|' + number(a) + '|' + number(b) + '|−' + number(a - b));

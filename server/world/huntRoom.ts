@@ -3,7 +3,6 @@ import type { Hit, Fighter } from '../../src/world/hits';
 import {
   isTurn,
   lampReach,
-  lords,
   lordStage,
   manners,
   minutes,
@@ -27,7 +26,7 @@ import { chamber } from './encounter';
 import { fire, scorch } from './floor';
 import type { Ending, Room } from './rooms';
 import { alternate } from './twins';
-import { joined, say } from '../../src/world/say';
+import { joined, say, textOf } from '../../src/world/say';
 
 /** Health of each enemy alone against one fighter, and of each lord. Set with scripts/verify/world-hunts.mjs. */
 const vigour: Record<Foe, number> = { husk: 66, wisp: 50, brute: 220, warden: 240 };
@@ -175,7 +174,7 @@ export class HuntRoom implements Challenge, Room {
     this.lord = kinds.map((kind, i) => {
       const m = this.zone.spawn(kind, kinds.length > 1 ? offset(goal, i * Math.PI, 3) : goal, true);
       m.max = m.hp = max;
-      m.name = lords[lord];
+      m.name = textOf(say(`hunts.${lord}`));
       m.next = this.zone.t + HZ;
       if (lord === 'bell') m.pattern = { entrants: n, phase: 1, sweeps: 0, move: 'fan', rest: 0 };
       return m;

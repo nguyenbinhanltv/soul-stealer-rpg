@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it, vi } from 'vitest';
 import english from '../../src/i18n/en/relics';
 import vietnamese from '../../src/i18n/vi/relics';
+import { speakers } from '../../src/i18n';
 import { Forge } from '../../src/ui/WorldPanels';
 import { WorldCompare } from '../../src/ui/WorldCompare';
 import { response } from '../../src/ui/worldHud';
@@ -107,7 +108,7 @@ it('opens nothing and changes no number, page or blow while the feature is off, 
     for (const command of ['relic:soul:0', 'relic:take:leaf', 'relic:wear:ember'])
       expect(() => journeyCommand(asleep, forge, command, 0)).toThrow('Thao tác không hợp lệ');
     for (const h of [plain, asleep]) {
-      for (const tab of ['Kiếm kỹ', 'Trang bị']) expect(page(Forge, h, { tab, setTab() {} })).not.toContain('Áo và ngọc');
+      for (const tab of ['skills', 'gear']) expect(page(Forge, h, { tab, setTab() {} })).not.toContain('Áo và ngọc');
       expect(page(Training, h, { page: 'stats' })).not.toContain('Hồn thủ lĩnh');
       h.ash = 500;
       h.xp = 500;
@@ -639,19 +640,20 @@ it('tells whoever may pick a piece, once with the deed and at the forge until it
   expect(spoken(said)).toContain(' · Được chọn một áo hoặc ngọc');
   expect(grant(h, { kind: 'gate', source: randomUUID() }, () => 0.9)).not.toContain('Được chọn');
   const at = (tab: string) => page(Forge, h, { tab, setTab() {} });
-  expect(at('Trang bị')).toContain('|Áo và ngọc · 1 món đang chờ bạn.|');
+  expect(at('gear')).toContain('|Áo và ngọc · 1 món đang chờ bạn.|');
   applyRelic(h, 'take:leaf');
-  expect(at('Trang bị')).not.toContain('đang chờ bạn');
+  expect(at('gear')).not.toContain('đang chờ bạn');
   expect(spoken(passage(h, 'a', win('kiln', 1)))).toMatch(/Hoàn tất .* · Được chọn một áo hoặc ngọc$/);
   // Both the pick of the dungeon and the soul of its lord wait now.
-  expect(at('Kiếm kỹ')).toContain('|Áo và ngọc · 2 món đang chờ bạn.|');
+  expect(at('skills')).toContain('|Áo và ngọc · 2 món đang chờ bạn.|');
 });
 it('keeps picture, music and guard clear while the breath only waits for its blow', () => {
   const h = hero(),
     self = { x: 0, z: 0 };
   const seen = (still: number, combat: boolean, guard = true) => {
     const f = { still, combat, guard } as unknown as Frame;
-    return [underWater(f), response(h, f, self)];
+    const word = response(h, f, self);
+    return [underWater(f), word && speakers.vi(word)];
   };
   // The usual breath, from its beginning to its end, in a fight or out of it.
   for (const combat of [true, false]) {
@@ -676,7 +678,7 @@ it('shows the card wherever gear changes, and the way to each piece on its page'
   const poor = page(WorldRelics, hero());
   for (let lord = 0; lord < lords; lord++) expect(poor).toContain('Thắng ' + lordName(lord));
   expect(poor).not.toMatch(/\|(Hấp thụ|Mang vào|Chọn)\|/);
-  expect(page(Forge, h, { tab: 'Trang bị', setTab() {} })).toContain('|Áo và ngọc|');
+  expect(page(Forge, h, { tab: 'gear', setTab() {} })).toContain('|Áo và ngọc|');
   const left = page(WorldRelics, h, { tab: 'lord:3' });
   expect(left).toContain('Đôi hộ đăng để lại cho bạn');
   expect(left).toContain('|Ngọc · Để trống → Ngọc Song Đăng|');

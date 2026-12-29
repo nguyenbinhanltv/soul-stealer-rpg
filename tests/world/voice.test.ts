@@ -11,7 +11,7 @@ import { current, familyName, freshHero, recipes } from '../../src/world/build';
 import { callings } from '../../src/world/callings';
 import { unlock } from '../../src/world/journey';
 import { dares, setupText, verses } from '../../src/world/merits';
-import { doors, profile, realms } from '../../src/world/progression';
+import { profile, realms } from '../../src/world/progression';
 import { drills as trials } from '../../src/world/realmTrials';
 import { duties } from '../../src/world/runs';
 import { cues, forms, tasks } from '../../src/world/teaching';
@@ -29,7 +29,7 @@ const onPages = globSync('src/{ui,render,world}/**/*.{ts,tsx}').flatMap((file) =
   [...readFileSync(file, 'utf8').matchAll(/\b(?:v|voiceOf\(\w+\)|voice\([^()]+\))\(\s*'([^']+)'/g)].map((m) => m[1]),
 );
 const book = texts([
-  drills, reverse, schoolForms, familyName, recipes, dares, verses, doors.map((d) => [d.name, d.hints]),
+  drills, reverse, schoolForms, familyName, recipes, dares, verses,
   trials, duties, cues, forms, tasks, engravings, gearNames, onPages,
   blows, narrow, errands, roads, paths.map((a) => master(a).words),
   ['Kiếm phổ', 'Kiếm kỹ', 'Phi kiếm', 'Chém', 'Phóng kiếm ngay', 'Đỡ khi đường kiếm khép lại'],

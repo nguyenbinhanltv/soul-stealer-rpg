@@ -1,13 +1,17 @@
 /** Vietnamese, for the open world alone. */
 import type english from '../en/openWorld';
+import chronicle from './chronicle';
 import craft from './craft';
 import dealings from './dealings';
 import dungeons from './dungeons';
+import field from './field';
 import lessons from './lessons';
+import loadout from './loadout';
+import plan from './plan';
 import receipts from './receipts';
 import refusals from './refusals';
 import story from './story';
 import things from './things';
 import tidings from './tidings';
 
-export default { craft, dealings, dungeons, lessons, receipts, refusals, story, things, tidings } satisfies Record<keyof typeof english, unknown>;
+export default { chronicle, craft, dealings, dungeons, field, lessons, loadout, plan, receipts, refusals, story, things, tidings } satisfies Record<keyof typeof english, unknown>;
