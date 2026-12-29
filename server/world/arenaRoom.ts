@@ -70,6 +70,7 @@ export class Room {
       areaPreview,
       begins,
     );
+    bout.strict = !!ranked;
     if (shade) {
       const [foe, own] = this.ids.map((id) => bout.z.people.get(id)!);
       this.mind = new Mind(own, foe, gear[1].numbers, handOf(shade, Math.random), Math.random);
@@ -174,11 +175,11 @@ export class Room {
   get fought() {
     return this.rounds.length > 0 || this.bout.fought;
   }
-  private get ending(): Pick<Match, 'score' | 'winner' | 'forfeited'> {
+  private get ending(): Pick<Match, 'score' | 'winner' | 'forfeited' | 'idle'> {
     const { wins } = this,
       forfeited = this.bout.result?.forfeited ?? (this.decided ? undefined : this.quitter);
     const winner = forfeited ? ((1 - this.ids.indexOf(forfeited)) as Side) : wins[0] === wins[1] ? null : wins[0] > wins[1] ? 0 : 1;
-    return { score: [...wins], winner, ...(forfeited && { forfeited }) };
+    return { score: [...wins], winner, ...(forfeited && { forfeited }), ...(this.bout.result?.idle && { idle: true }) };
   }
   /** What is written down, once the last round is over. */
   result(): Match | undefined {

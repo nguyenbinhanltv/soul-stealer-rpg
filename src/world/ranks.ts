@@ -131,7 +131,7 @@ export type Verdict = {
   /** One of the matches that count double. */
   early?: true;
 };
-type Place = { rating: number; played: number };
+export type Place = { rating: number; played: number };
 /** Where somebody stands, as the server tells them. */
 export type Standing = Place & {
   /** 0 before the first term: a trial, whose points are wiped when that begins. Null between two terms. */
@@ -146,6 +146,8 @@ export type Standing = Place & {
   /** The points at the end of the last term, for whoever had a title then. */
   former?: number;
 };
+/** Whether matches count at this moment. A page or the arena can still hold what was true before the end. */
+export const running = ({ term, ends }: Pick<Standing, 'term' | 'ends'>, now: number) => term !== null && !(ends && ends <= now);
 /** Nobody has a title before it is known what they can do. */
 export const placed = ({ played }: Pick<Place, 'played'>) => played >= early.matches;
 /** What stands beside the name and around the portrait: the title of now, or the one that was brought from the last term. */
@@ -154,8 +156,8 @@ export function honour(s?: Pick<Standing, 'rating' | 'played' | 'former'>): Titl
   if (placed(s)) return titleAt(s.rating);
   return s.former === undefined ? undefined : titleAt(s.former);
 }
-/** One line of a board. Others are only a name. */
-export type BoardLine = Place & { place: number; name: string; calling: Calling; won: number; drawn: number; you?: true };
+/** One line of a board. Others are only a name. The title is that of the general board, whichever this is. */
+export type BoardLine = Place & { place: number; name: string; calling: Calling; title?: Title; won: number; drawn: number; you?: true };
 export type RankBoard = {
   board: BoardId;
   /** Which term the points belong to, also when it has ended. */

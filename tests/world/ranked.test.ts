@@ -113,7 +113,7 @@ describe.skipIf(!url)('a match for the place', () => {
       const now = await store().standing(a.id);
       expect(now).toMatchObject({ rating: 1058, played: 2, own: { sword: { rating: 1032, played: 1 }, seal: { rating: 1029, played: 1 } } });
       expect((await store().ranking('fist', 0, a.id)).rows.map((r) => r.name)).toEqual(['Sương']);
-      expect((await store().ranking('seal', 0, a.id)).you).toMatchObject({ place: 1, rating: 1029, calling: 'sword' });
+      expect((await store().ranking('seal', 0, a.id)).you).toMatchObject({ place: 1, rating: 1029, calling: 'seal' });
     }, all));
 
   it('is lost by whoever leaves it, who gets no ash and is kept from the next one for longer each time', () =>
@@ -411,14 +411,36 @@ describe.skipIf(!url)('the board', () => {
       expect(await books(pg)).toMatchObject({ unbalanced: false });
     }, all));
 
-  it('is cleared of somebody whom an earlier release has erased', () =>
+  // The second one has the codes already and marks what it has done as finished, but knows nothing of the places.
+  it.each([[['erased']], [['erased', 'forgotten']]])('is cleared of somebody whom an earlier release has erased, with the notes %j', (notes) =>
     isolated(async (store, _, pg) => {
       const [a, b] = [await linked(store(), 'Miên'), await linked(store(), 'Sương')];
       await write(store(), match(a, b));
-      await pg.query("INSERT INTO world_access(owner,kind) VALUES ($1,'erased')", [b.id]);
+      const kept = (await last(store(), a)).ranked;
+      await pg.query('INSERT INTO world_access(owner,kind) SELECT $1,unnest($2::text[])', [b.id, notes]);
       Reflect.set(store(), 'cleared', 0);
       await store().maintain();
       expect((await store().ranking('all', 0, a.id)).rows.map((r) => r.name)).toEqual(['Miên']);
+      expect(await count(pg, 'world_rank_match WHERE fighter=$1 OR opposed IS NOT NULL', [b.id])).toBe(0);
+      expect((await last(store(), a)).ranked).toEqual(kept);
+      expect(await points(store(), a)).toEqual([1032]);
+    }, all));
+
+  it('shows the one title that somebody has on the board of a class too, and only that class', () =>
+    isolated(async (store, _, pg) => {
+      const [a, b] = [await linked(store(), 'Miên'), await linked(store(), 'Sương')];
+      for (let i = 0; i < perOpponent; i++) await write(store(), match(a, b));
+      const place = (board: string, rating: number, played: number) =>
+        pg.query('UPDATE world_rank SET rating=$2,played=$3 WHERE fighter=$1 AND board=$4', [a.id, rating, played, board]);
+      await place('all', 1205, 9);
+      await place('sword', 1190, 7);
+      // He plays another class by now.
+      await pg.query(`UPDATE world_character SET hero=jsonb_set(hero,'{calling}','"fist"') WHERE id=$1`, [a.id]);
+      const [general, sword] = [await store().ranking('all', 0, b.id), await store().ranking('sword', 0, b.id)];
+      expect(general.rows[0]).toMatchObject({ name: 'Miên', calling: 'fist', title: 'falls', rating: 1205 });
+      expect(sword.rows[0]).toMatchObject({ name: 'Miên', calling: 'sword', title: 'falls', rating: 1190 });
+      // Whoever has not played enough has none on either.
+      expect([general.you!.title, sword.you!.title]).toEqual([undefined, undefined]);
     }, all));
 });
 

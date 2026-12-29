@@ -13,6 +13,7 @@ import { Menu } from '../screens/Menu';
 import type { Notice } from '../hub/Frame';
 import { clock, count, sideOf } from '../WorldBout';
 import { beside, useDevice } from '../WorldRivals';
+import { kept, useWords } from '../words';
 import { RankChange, rankedOrder, verdictOn } from './Ranked';
 import { useRematch } from './rematch';
 
@@ -25,12 +26,15 @@ const kind = (t: Say, { shade, even, ranked }: Outcome, name: string) =>
 function recorded({ journey }: Hero, { id }: Outcome) {
   const { last, pairs } = journey!.record!,
     entry = last.find((m) => m.id === id);
-  return { summary: entry?.summary, medal: !!entry && pairs.some((p) => p.at === entry.at) };
+  return { entry, medal: !!entry && pairs.some((p) => p.at === entry.at) };
 }
 /** The one plain fact that decided it. */
 function why(t: Say, last: Outcome, side: Side, me: string, name: string, counted?: Counted): string {
   const v = verdictOf(last, side, me, counted);
-  if (v.why === 'left') return v.mine ? t('arena.whyYouLeft') : t('arena.whyTheyLeft', { name });
+  if (v.why === 'left') {
+    if (last.idle) return v.mine ? t('ranked.whyYouIdle') : t('ranked.whyTheyIdle', { name });
+    return v.mine ? t('arena.whyYouLeft') : t('arena.whyTheyLeft', { name });
+  }
   if (v.why === 'even') return t(v.each ? 'arena.whyEven' : 'arena.whyNobody');
   if ('round' in v) {
     const { mine, round: n, left } = v,
@@ -225,9 +229,11 @@ export function Result({ last, me, hero, counted, view, touch, open, busy, level
     name = last.shade ? t('arena.shadow') : foe.name,
     wins = { mine: last.score[side], theirs: last.score[1 - side] },
     about = { last, side, name };
-  const { summary, medal } = recorded(hero, last),
+  const words = useWords(hero),
+    { entry, medal } = recorded(hero, last),
     ash = verdictOn(hero, last)?.ash,
-    told = [summary, ash && t('receipts.arena', { ash })],
+    // As it is told on this page, which is not the sentence that is kept beside it.
+    told = [entry && words(kept(entry.summary, entry.said && [entry.said])), ash && t('receipts.arena', { ash })],
     said = told.some((text) => text && notice?.text.startsWith(text)) ? undefined : notice;
   const [rematch, blade, press] = useRematch({ last, me, hero, view, device, level, send });
   useLayoutEffect(() => {
@@ -309,7 +315,14 @@ export function Result({ last, me, hero, counted, view, touch, open, busy, level
                 )
               )}
               {!view?.search && (
-                <Button primary={is === 'barred'} hint={is === 'barred' ? hint : undefined} sending={busy} onClick={search}>
+                <Button
+                  primary={is === 'barred'}
+                  hint={is === 'barred' ? hint : undefined}
+                  sending={busy}
+                  // The next one for the place goes by the points after this one.
+                  disabled={last.ranked && !view?.standing}
+                  onClick={search}
+                >
                   {t('arena.another')}
                 </Button>
               )}

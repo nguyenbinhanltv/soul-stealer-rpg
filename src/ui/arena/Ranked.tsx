@@ -8,7 +8,7 @@ import { DAILY_ASH } from '../../tower/rewards';
 import type { Family, Hero } from '../../world/build';
 import { callingOf } from '../../world/callings';
 import { enabled } from '../../world/journey';
-import { ahead, ashFor, cultivation, early, honour, perOpponent, placed, rating, titleAt, type Standing, type Verdict } from '../../world/ranks';
+import { ahead, ashFor, cultivation, early, honour, perOpponent, placed, rating, running, titleAt, type Standing, type Verdict } from '../../world/ranks';
 import type { ArenaView, Outcome } from '../../world/versus';
 import { clock, count, Figures } from '../WorldBout';
 import { Button } from '../parts/Button';
@@ -37,13 +37,14 @@ export function KindChoice({ hero, ranked, choose }: { hero: Hero; ranked?: bool
 function hurdle(t: Say, hero: Hero, standing: Standing | undefined, now: number): string | undefined {
   if (hero.xp < cultivation) return t('ranked.needs', { xp: cultivation, n: hero.xp });
   if (!standing) return t('ranked.reading');
-  if (standing.term === null) return t('ranked.closed');
+  if (!running(standing, now)) return t('ranked.closed');
   if (standing.until && standing.until > now) return t('ranked.rests', { time: clock(Math.ceil((standing.until - now) / 1000)) });
 }
 /** What the points belong to, and how long they last. */
-function term(t: Say, { term: n, ends }: Standing) {
+function term(t: Say, { term: n, ends }: Standing, now: number) {
   if (n === 0) return t('ranked.trial', { first: rating.first });
-  return n && ends ? t('ranked.season', { n, date: new Date(ends) }) : undefined;
+  if (!n || !ends) return;
+  return ends > now ? t('ranked.season', { n, date: new Date(ends) }) : t('ranked.over', { n });
 }
 function Place({ hero, standing }: { hero: Hero; standing: Standing }) {
   const t = useT('world'),
@@ -77,8 +78,9 @@ type SeekProps = { hero: Hero; view: ArenaView; device: string; blade: Family; s
 /** Before the search. `children` is the choice of the blade. */
 export function RankedSeek({ hero, view: { standing }, device, blade, send, children }: SeekProps) {
   const t = useT('world'),
-    why = hurdle(t, hero, standing, serverNow()),
-    runs = standing && term(t, standing);
+    now = serverNow(),
+    why = hurdle(t, hero, standing, now),
+    runs = standing && term(t, standing, now);
   const { won, drawn, lost } = ashFor;
   return (
     <>

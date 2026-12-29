@@ -51,6 +51,8 @@ export type Match = {
   score: [number, number];
   winner: Side | null;
   forfeited?: string;
+  /** That one has not left, but done nothing in the whole of the first round. */
+  idle?: true;
   /** Who came in during the break of a war. */
   subs?: (Peer & { side: Side; calling?: Calling })[];
   /** Who was gone before the break without coming back. */
@@ -120,7 +122,7 @@ export type Corner = Rival & { numbers: { health: number; blow: number; heavy: n
 export type Pairing = { id: string; even?: true; ranked?: true; shade?: true; sides: [Corner, Corner] };
 /** How a match ended, for the two who fought it. */
 export type Outcome = Pairing &
-  Pick<Match, 'score' | 'winner' | 'forfeited'> & {
+  Pick<Match, 'score' | 'winner' | 'forfeited' | 'idle'> & {
     rounds: Round[];
     /** With which blades both came, also if no round was fought to its end. */
     blades: [Family, Family];

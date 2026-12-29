@@ -232,7 +232,6 @@ export async function forgetRest(db: Client) {
   if (!left) return;
   await forgetName(db, await hall(db), goneBefore, left.owner);
   await emptyReceipts(db, left.owner);
-  await forgetRank(db, left.owner);
   await db.query("UPDATE world_character SET hero=jsonb_set(hero,'{name}',to_jsonb($2::text)) WHERE id=$1", [left.owner, gone]);
   await note(db, left.owner, 'forgotten');
 }

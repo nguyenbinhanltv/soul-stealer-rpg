@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useT } from '../../i18n/useT';
 import type { ModeId } from '../../modes';
 import { readRanks } from '../../net/account';
-import { boardPage, boards, placed, rating, titleAt, type BoardId, type BoardLine, type RankBoard } from '../../world/ranks';
+import { boardPage, boards, rating, type BoardId, type BoardLine, type RankBoard } from '../../world/ranks';
 import { countIn } from '../format';
 import { Button } from '../parts/Button';
 import { Choice } from '../parts/Choice';
@@ -14,8 +14,7 @@ type Page = number | 'mine';
 
 function Line({ line, mode, apart }: { line: BoardLine; mode: ModeId; apart?: () => void }) {
   const t = useT(mode),
-    { place, name, calling, played, won, drawn, you } = line,
-    title = placed(line) ? titleAt(line.rating) : undefined;
+    { place, name, calling, title, played, won, drawn, you } = line;
   return (
     <tr data-you={you} onClick={apart}>
       <td className="ranks__place display">{countIn(t, place)}</td>

@@ -1,17 +1,20 @@
 /** What the page says about playing for a place: before a match, during it, after it, and on the boards. */
 import { createElement as h, type ReactElement } from 'react';
 import { renderToStaticMarkup as html } from 'react-dom/server';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Lines } from '../../src/ui/arena/Board';
 import { Found } from '../../src/ui/arena/Pause';
 import { Result } from '../../src/ui/arena/Result';
 import { Coin } from '../../src/ui/lobby/Coin';
 import { WorldArena } from '../../src/ui/WorldArena';
+import { flags } from '../../src/flags';
+import { speak, speakers } from '../../src/i18n';
+import { reader } from '../../src/ui/words';
 import { freshHero } from '../../src/world/build';
 import { features, unlock } from '../../src/world/journey';
 import type { Frame, Pose } from '../../src/world/protocol';
 import { titles, type BoardLine, type RankBoard, type Standing, type Verdict } from '../../src/world/ranks';
-import { corner, newRecord, type ArenaView, type DuelView, type Outcome } from '../../src/world/versus';
+import { battleReceipt, corner, newRecord, type ArenaView, type DuelView, type Outcome } from '../../src/world/versus';
 
 // Asks the browser, which there is none of here.
 vi.mock('../../src/ui/hooks', async (original) => ({ ...(await original<object>()), useMediaQuery: () => false }));
@@ -90,6 +93,11 @@ it('says why no search can begin, and takes no press for it', () => {
   expect(why({})).toContain('Đang đọc điểm hạng của bạn');
   expect(why({ standing: standing({ until: now + 95_000 }) })).toContain('Tìm lại được sau 1:35');
   expect(why({ standing: standing({ term: null }) })).toContain('Chưa có kỳ đấu nào đang mở');
+  // The page knows when the term ends, and does not wait for the server to say so.
+  const over = why({ standing: standing({ term: 2, ends: now }) });
+  expect(over).toContain('Chưa có kỳ đấu nào đang mở');
+  expect(over).toContain('Kỳ đấu 2 đã kết thúc');
+  expect(over).not.toContain('Kỳ đấu 2, đến');
   expect(page({ standing: standing({ until: now - 1 }) })).toContain('[Tìm trận đấu hạng]');
   expect(page({ standing: standing(), search: { since: 0, might: 1000, reach: 5, ranked: true } })).toContain('Đang tìm trận đấu hạng 0:10');
 });
@@ -108,26 +116,74 @@ it('tells before the match that it counts and against which title, and what leav
 
 const round = { winner: 0, score: [100, 40], duration: 62, sets: [0, 0], blades: ['slash', 'slash'], might: [1000, 1000] } satisfies Outcome['rounds'][number];
 const last = (): Outcome => ({ id: 'm', ranked: true, sides: sides(), score: [2, 0], winner: 0, blades: ['slash', 'slash'], rounds: [round, round] });
-const after = (verdict?: Verdict, place = standing()) =>
+const after = (verdict?: Verdict, place: Standing | undefined = standing(), more: Partial<Parameters<typeof Result>[0]> = {}) =>
   read(
     h(Result, {
       ...{ last: last(), me: 'a', hero: hero('An', { verdict }), touch: true, open: true, busy: false, level: 'used', called: false },
       ...{ view: { peers: [], rooms: { on: 0, limit: 2 }, standing: place }, send: nothing, close: nothing, exit: nothing, shift: nothing },
+      ...more,
     }),
   );
 it('shows after a match what it has changed', () => {
   const text = after({ from: 1090, to: 1104, own: { calling: 'sword', from: 1040, to: 1050 }, ash: 20 }, standing({ rating: 1104 }));
   expect(text).toContain('Võ Đài, đấu hạng');
   expect(text).toMatch(/Điểm hạng 1\.104 \+14 Riêng Kiếm Sĩ 1\.050 \+10/);
-  expect(text).toContain('Danh hiệu của bạn: Dòng Sông +20 tro. Đấu lại là trận thường.');
+  expect(text).toContain('Danh hiệu của bạn: Dòng Sông. +20 tro. Đấu lại là trận thường.');
   // The same title as before is no news.
   expect(after({ from: 1010, to: 1024, ash: 20 }, standing())).not.toContain('Danh hiệu');
   // The first one comes with the fifth match, wherever that leads.
-  expect(after({ from: 1010, to: 1024, ash: 5, early: true }, standing({ played: 5 }))).toContain('Danh hiệu của bạn: Khe Suối +5 tro. Tính gấp đôi.');
+  expect(after({ from: 1010, to: 1024, ash: 5, early: true }, standing({ played: 5 }))).toContain('Danh hiệu của bạn: Khe Suối. +5 tro. Tính gấp đôi.');
   expect(after({ from: 1010, to: 1024, ash: 5, early: true }, standing({ played: 4 }))).not.toContain('Danh hiệu');
   expect(after({ from: 1024, to: 1010, bare: 'full' })).toMatch(/1\.010 −14 Không thêm tro, vì hôm nay bạn đã nhận đủ\./);
   expect(after({ from: 1024, to: 1024, ash: 15 })).toContain('1.024 ±0');
   expect(after()).toContain('Đang ghi điểm hạng');
+});
+it('takes no press for the next one before it is known where somebody stands after this one', () => {
+  const waiting = after(undefined, undefined, { view: { peers: [], rooms: { on: 0, limit: 2 } } });
+  expect(waiting).toContain('[off: Tìm trận khác]');
+  expect(after({ from: 1010, to: 1024, ash: 20 })).toContain('[Tìm trận khác]');
+});
+it('tells both when one of them has done nothing in the first round', () => {
+  const idle = (who: string, verdict: Verdict) =>
+    after(verdict, standing(), { last: { ...last(), rounds: [], score: [0, 0], winner: who === 'a' ? 1 : 0, forfeited: who, idle: true } });
+  expect(idle('b', { from: 1000, to: 1016, bare: 'short' })).toContain('Liên không làm gì suốt hiệp một, nên tính là rời trận.');
+  expect(idle('a', { from: 1000, to: 984, bare: 'left' })).toContain('Bạn không làm gì suốt hiệp một, nên tính là rời trận.');
+});
+describe('in English', () => {
+  beforeEach(async () => {
+    vi.stubGlobal('document', { documentElement: { lang: 'vi' } });
+    Object.assign(flags, { languages: true });
+    await speak('en');
+  });
+  afterEach(() => {
+    Object.assign(flags, { languages: false });
+    vi.unstubAllGlobals();
+  });
+  /** The page after the server has written this match down, with what the server says about it at that moment. */
+  function told(verdict: Verdict) {
+    const h = hero(),
+      { id, rounds, score, winner } = last();
+    h.journey!.record!.last = [];
+    const said = battleReceipt(
+      h,
+      'a',
+      {
+        ...{ id, rounds, score, winner, war: false, members: [{ id: 'a', name: 'An' }, { id: 'b', name: 'Liên' }] },
+        ...{ duration: 124, objectives: [0, 0], arena: true, ranked: true },
+      },
+      now,
+      verdict,
+    );
+    return { text: after(undefined, standing(), { hero: h, notice: { text: reader(speakers.en, h)(said) } }), said: reader(speakers.en, h)(said) };
+  }
+  it('gives the reason once, and ends every sentence', () => {
+    const { text, said } = told({ why: 'often', from: 1010, to: 1010 });
+    expect(said).toContain('Did not count · These two have already played 3 ranked matches within 24 hours');
+    expect(text).toContain('Your rating stays the same. You two have already played 3 ranked matches within 24 hours.');
+    expect(text).not.toContain('Did not count');
+    expect(told({ from: 1010, to: 1024, bare: 'full' }).text).not.toContain('Rating 1,010 → 1,024');
+    expect(after({ from: 1090, to: 1104, ash: 20 }, standing({ rating: 1104 }))).toContain('Your title: River. +20 ash. A rematch is unranked.');
+  });
 });
 it('gives the reason on the own page when a match has not counted', () => {
   const why = (reason: Verdict['why']) => after({ why: reason, from: 1010, to: 1010 });
@@ -144,11 +200,11 @@ it('keeps what it has changed, or the reason, in the list of the last matches', 
   expect(listed({ why: 'often', from: 1104, to: 1104 })).toContain('Điểm hạng của bạn giữ nguyên. Hai người đã đấu hạng đủ 3 trận trong 24 giờ.');
 });
 
-const line = (place: number, more: Partial<BoardLine> = {}): BoardLine => ({ place, name: 'Người ' + place, calling: 'fist', rating: 1500 - place, played: 9, won: 5, drawn: 1, ...more });
+const line = (place: number, more: Partial<BoardLine> = {}): BoardLine => ({ place, name: 'Người ' + place, calling: 'fist', title: 'sea', rating: 1500 - place, played: 9, won: 5, drawn: 1, ...more });
 const board = (from: number, n: number, more: Partial<RankBoard> = {}): RankBoard => ({ board: 'all', term: 0, total: 62, rows: Array.from({ length: n }, (_, i) => line(from + i)), ...more });
 it('lists a page of a board with the own line below it, and leads to the pages around it', () => {
   const show = (b: RankBoard, mode: 'world' | 'tower' = 'world') => read(h(Lines, { board: b, mode, busy: false, to: nothing }));
-  const you = line(48, { name: 'An', calling: 'sword', rating: 990, played: 3, won: 1, drawn: 0, you: true });
+  const you = line(48, { name: 'An', calling: 'sword', rating: 990, played: 3, won: 1, drawn: 0, title: undefined, you: true });
   const first = show(board(1, 25, { you }));
   expect(first).toMatch(/1 Người 1 Võ phu Biển Cả 5–1–3 1\.499/);
   expect(first).toMatch(/48 An bạn Kiếm Sĩ 1–0–2 990/);

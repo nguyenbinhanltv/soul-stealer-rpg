@@ -1,11 +1,12 @@
 /** The search for a match that counts for the place, in the arena as it runs: who may, whom they meet, and what the
  * gateway hears of it. */
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type { Hero } from '../../src/world/build';
 import { features } from '../../src/world/journey';
-import { HZ } from '../../src/world/protocol';
+import { HZ, key } from '../../src/world/protocol';
 import { cultivation, type Standing } from '../../src/world/ranks';
-import { arenaTest, falls, fighter, warmed, type World } from './gateway';
+import { roundTimes } from '../../src/world/versus';
+import { arenaTest, change, falls, fighter, fights, warmed, type World } from './gateway';
 
 const grown = (id: string, more?: (h: Hero) => void) => {
   const h = fighter(id);
@@ -25,6 +26,19 @@ async function inside(w: World, places: Record<string, Standing | undefined>) {
 }
 const seconds = (w: World, n: number) => w.step(n * HZ);
 const seek = 'vs:open:slash:ranked:desk';
+type Page = Awaited<ReturnType<typeof inside>>[number];
+/** Two who are brought together and stand in the count. */
+async function paired(w: World, ...others: string[]) {
+  const people = await inside(w, Object.fromEntries(['a', 'b', ...others].map((id) => [id, standing(1000)])));
+  for (const p of people.slice(0, 2)) await p.act(seek);
+  await seconds(w, 1);
+  expect(people[0].view!.match!.sides.map((s) => s.id)).toEqual(['a', 'b']);
+  return people;
+}
+const block = (w: World, id: string, who: string) => change(w, id, (h) => h.journey!.friends!.blocks.push({ id: who, name: who }));
+/** What the database will say of somebody who has left a match. */
+const locked = (w: World, id: string, minutes = 2) => w.ranks.standings.set(id, standing(968, { until: Date.now() + minutes * 60_000, costs: 10 }));
+const at = (w: World, id: string) => w.parts.arena!.match(id)!.fighters.get(id)!;
 
 it('is open to a linked fighter with enough cultivation, and says to everybody else what is missing', () =>
   arenaTest({}, async (w) => {
@@ -202,3 +216,201 @@ it('takes a question back when the two of it have joined a party meanwhile', () 
     await seconds(w, 1);
     expect(a.view!.match).toBeUndefined();
   }));
+
+it('counts a block in the count like leaving, and puts only the other one back into the search', () =>
+  arenaTest({}, async (w) => {
+    const [a, b] = await paired(w);
+    locked(w, 'b');
+    block(w, 'b', 'a');
+    await w.step(8);
+    expect(w.ranks.left).toEqual(['b']);
+    expect(w.matches).toEqual([]);
+    expect(a.view!.search).toMatchObject({ ranked: true });
+    expect(b.view!.search).toBeUndefined();
+    expect(b.view!.match).toBeUndefined();
+    await b.act(seek);
+    expect(b.notes.at(-1)).toBe('Bạn đã bỏ trận đấu hạng · Tìm lại được sau 2 phút');
+  }));
+
+it('holds it against nobody when both block each other in the same moment', () =>
+  arenaTest({}, async (w) => {
+    const [a, b] = await paired(w);
+    block(w, 'a', 'b');
+    block(w, 'b', 'a');
+    await seconds(w, 3);
+    expect(w.ranks.left).toEqual([]);
+    expect(w.matches).toEqual([]);
+    // Both look for somebody else.
+    expect([a, b].map((p) => [!!p.view!.search, p.view!.match])).toEqual([[true, undefined], [true, undefined]]);
+  }));
+
+describe('a first round in which one of the two does nothing', () => {
+  /** One of them fights, and the other one has no automatic attack that would do it for him. */
+  async function alone(w: World) {
+    const [a, b] = await paired(w);
+    at(w, 'b').p.auto = false;
+    a.hold(0.6, 0, key.slash);
+    await seconds(w, 6);
+    expect([at(w, 'a').joined, at(w, 'b').joined]).toEqual([true, false]);
+    return [a, b];
+  }
+  const given = { ranked: true, winner: 0, forfeited: 'b', idle: true, rounds: [] };
+  async function counted(w: World, a: Page, b: Page) {
+    expect(w.matches).toMatchObject([given]);
+    expect([a, b].map((p) => p.view!.last)).toMatchObject([given, given]);
+    // The line that keeps him from the next one comes with the match, and not a second time.
+    expect(w.ranks.left).toEqual([]);
+    await b.act(seek);
+    expect(b.notes.at(-1)).toBe('Bạn đã bỏ trận đấu hạng · Tìm lại được sau 2 phút');
+  }
+  it('is a match that he has given up, when he is felled', () =>
+    arenaTest({}, async (w) => {
+      const [a, b] = await alone(w);
+      locked(w, 'b');
+      at(w, 'b').p.hp = 0;
+      await seconds(w, 1);
+      await counted(w, a, b);
+    }));
+  it('and when the time is up', () =>
+    arenaTest({}, async (w) => {
+      const [a, b] = await alone(w);
+      a.hold(0, 0);
+      locked(w, 'b', 3.5);
+      await seconds(w, roundTimes.round);
+      expect(a.view!.match).toBeUndefined();
+      await counted(w, a, b);
+    }));
+  it('and when he has lost his connection in the count', () =>
+    arenaTest({}, async (w) => {
+      const [a, b] = await paired(w);
+      b.drop();
+      a.hold(0.6, 0, key.slash);
+      await seconds(w, 7);
+      at(w, 'b').p.hp = 0;
+      await seconds(w, 1);
+      expect(w.matches).toMatchObject([given]);
+      expect(a.view!.last).toMatchObject(given);
+    }));
+  it('is no match when neither has done anything', () =>
+    arenaTest({}, async (w) => {
+      const [a, b] = await paired(w);
+      for (const id of ['a', 'b']) at(w, id).p.auto = false;
+      await seconds(w, roundTimes.count + roundTimes.round + 1);
+      expect([a, b].map((p) => [p.view!.match, p.view!.last])).toEqual([[undefined, undefined], [undefined, undefined]]);
+      expect([w.matches, w.ranks.left]).toEqual([[], []]);
+    }));
+  it('counts as lost like any other when he has only walked about, or the other one could win by staying out of reach', () =>
+    arenaTest({}, async (w) => {
+      const [, b] = await alone(w);
+      b.hold(0.3, 0.1);
+      await seconds(w, 1);
+      at(w, 'b').p.hp = 0;
+      await seconds(w, 1);
+      expect(w.matches).toEqual([]);
+      const { match } = b.view!;
+      expect(match!.rounds).toMatchObject([{ winner: 0 }]);
+    }));
+  it('is still no match where nothing is at stake', () =>
+    arenaTest({}, async (w) => {
+      const [a, b] = await inside(w, { a: undefined, b: undefined });
+      for (const p of [a, b]) await p.act('vs:open:slash');
+      await seconds(w, 1);
+      at(w, 'b').p.auto = false;
+      a.hold(0.6, 0, key.slash);
+      await seconds(w, 6);
+      at(w, 'b').p.hp = 0;
+      await seconds(w, 1);
+      expect(w.matches).toEqual([]);
+      expect(a.view!.last).toBeUndefined();
+    }));
+});
+
+describe('the wait after a match that was left', () => {
+  /** b has lost a round and goes. Where he stands from then on is what the database will say once the match is written. */
+  async function losing(w: World) {
+    const people = await paired(w, 'c');
+    await warmed(w, people[0], people[1]);
+    await falls(w, 'b');
+    await fights(w, 'b');
+    locked(w, 'b', 60);
+    return people;
+  }
+  async function kept(w: World, b: Page, c: Page) {
+    expect(b.view!.search).toBeUndefined();
+    expect(b.view!.standing!.until).toBeGreaterThan(Date.now());
+    await c.act(seek);
+    await seconds(w, 20);
+    expect([b, c].map((p) => p.view!.match)).toEqual([undefined, undefined]);
+  }
+  it('holds when the next search is asked for in the same breath', () =>
+    arenaTest({ rooms: 4 }, async (w) => {
+      const [, b, c] = await losing(w);
+      for (const [i, arg] of ['vs:leave', seek].entries()) b.send({ op: 'action', version: 0, id: 'x' + i, arg });
+      await seconds(w, 1);
+      expect(w.matches).toMatchObject([{ forfeited: 'b' }]);
+      expect(b.notes.at(-1)).toBe('Đang đọc điểm hạng · Thử lại sau vài giây');
+      await kept(w, b, c);
+    }));
+  it('holds while the result is still on its way to the database, for however long', () =>
+    arenaTest({ rooms: 4, hold: true }, async (w) => {
+      const [, b, c] = await losing(w);
+      await b.act('vs:leave');
+      // Whatever is asked now is answered with what was true before the match, and is not taken.
+      w.ranks.standings.set('b', standing(1000));
+      for (let i = 0; i < 3; i++) {
+        await b.act(seek);
+        await seconds(w, 1);
+        expect([b.view!.search, b.view!.standing]).toEqual([undefined, undefined]);
+      }
+      locked(w, 'b', 60);
+      w.waiting.splice(0).forEach((go) => go());
+      await seconds(w, 1);
+      await kept(w, b, c);
+    }));
+  it('ends a search that began before it was known', () =>
+    arenaTest({ rooms: 4 }, async (w) => {
+      const [b, c] = await inside(w, { b: standing(1000), c: standing(1000) });
+      await b.act(seek);
+      locked(w, 'b');
+      w.parts.arena!.handle({ op: 'standing', id: 'b', standing: w.ranks.standings.get('b')! });
+      await seconds(w, 1);
+      expect(b.notes.at(-1)).toBe('Bạn đã bỏ trận đấu hạng · Tìm lại được sau 2 phút');
+      await kept(w, b, c);
+    }));
+});
+
+describe('the end of a term', () => {
+  const closed = 'Chưa có kỳ đấu nào đang mở nên chưa đấu hạng được';
+  it('stops whoever is still searching, and all of them hear of the next one by themselves', () =>
+    arenaTest({ rooms: 4 }, async (w) => {
+      const ends = Date.now() + 10_000,
+        term = { term: 2, ends };
+      const [a, b] = await inside(w, { a: standing(1000, term), b: standing(1400, term) });
+      await a.act(seek);
+      await seconds(w, 3);
+      expect(a.view!.search).toMatchObject({ ranked: true });
+      for (const id of ['a', 'b']) w.ranks.standings.set(id, standing(1000, { term: null }));
+      await seconds(w, 8);
+      expect(a.view!.search).toBeUndefined();
+      expect(a.notes.at(-1)).toBe(closed);
+      expect([a, b].map((p) => p.view!.standing!.term)).toEqual([null, null]);
+      await b.act(seek);
+      expect(b.notes.at(-1)).toBe(closed);
+      for (const id of ['a', 'b']) w.ranks.standings.set(id, standing(1000, { term: 3, ends: ends + 1e9 }));
+      await seconds(w, 62);
+      expect([a, b].map((p) => p.view!.standing!.term)).toEqual([3, 3]);
+      await b.act(seek);
+      await w.step(8);
+      expect(b.view!.search).toMatchObject({ ranked: true });
+    }));
+  it('is known after a minute when somebody has moved it forward in the database', () =>
+    arenaTest({}, async (w) => {
+      const [a] = await inside(w, { a: standing(1000, { term: 2, ends: Date.now() + 1e9 }) });
+      await a.act(seek);
+      w.ranks.standings.set('a', standing(1000, { term: null }));
+      await seconds(w, 62);
+      expect(a.view!.search).toBeUndefined();
+      expect(a.view!.standing!.term).toBeNull();
+      expect(a.notes.at(-1)).toBe(closed);
+    }));
+});

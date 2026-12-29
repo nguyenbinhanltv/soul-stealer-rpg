@@ -217,9 +217,9 @@ export default area({
   medal: '+1 medal',
   // What a ranked match has changed, or why it has not
   rated: 'Rating {from} → {to}',
-  unratedOften: 'Not ranked · These two have already played {most} ranked matches within 24 hours',
-  unratedSame: 'Not ranked · Both fighters are played by one person',
-  unratedUnlinked: 'Not ranked · One of the two has no account any more',
-  unratedClosed: 'Not ranked · No arena season is running',
+  unratedOften: 'Did not count · These two have already played {most} ranked matches within 24 hours',
+  unratedSame: 'Did not count · Both fighters are played by one person',
+  unratedUnlinked: 'Did not count · One of the two has no account any more',
+  unratedClosed: 'Did not count · No arena season is running',
   arena: 'Arena · +{ash} ash',
 });

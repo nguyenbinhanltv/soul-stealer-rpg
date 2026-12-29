@@ -20,23 +20,23 @@ export function parseOrder(arg: string) {
 }
 
 const patience = 30 * HZ;
-/** Everything outside the fight that can end a match, looked at before each of its ticks. A block ends it for whoever
- * blocks, and for nobody if both do. Somebody who may no longer fight voids it. Whoever is without a connection for thirty
- * seconds is returned as lost. `away` keeps since when. */
+/** Everything outside the fight that can end a match, looked at before each of its ticks. Whoever blocks the other one gives
+ * it up and is returned as `blocker`. If both do, nobody has. Somebody who may no longer fight voids it. Whoever is without
+ * a connection for thirty seconds is returned as lost. `away` keeps since when. */
 export function referee(
   r: Spar,
   look: (id: string) => { hero?: Hero; session: boolean } | undefined,
   away: Map<string, number>,
   may: (h: Hero) => boolean,
-): { lost?: string; unfit?: Hero } {
+): { lost?: string; blocker?: string; unfit?: Hero } {
   const ids = [...r.fighters.keys()];
   // Look at both sides before adjudicating. When blocks arrive together there is no unique conceding player.
   const blockers = ids.filter((id) => {
     const h = look(id)?.hero;
     return h && social(h)?.blocks.some((p) => ids.includes(p.id));
   });
-  if (blockers.length === 1) r.retire(blockers[0]);
-  else if (blockers.length > 1) r.aborted = true;
+  if (blockers.length === 1) return { blocker: blockers[0] };
+  if (blockers.length > 1) r.aborted = true;
   for (const id of ids) {
     if (r.aborted || r.result) break;
     const c = look(id);

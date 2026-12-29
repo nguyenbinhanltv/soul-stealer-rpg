@@ -13,9 +13,11 @@ import {
   rating,
   remembered,
   scoreOf,
+  titleAt,
   worthOf,
   type BoardId,
   type BoardLine,
+  type Place,
   type RankBoard,
   type Standing,
   type Verdict,
@@ -218,13 +220,17 @@ export async function leave(db: Client, match: string, id: string, opponent: str
   ]);
 }
 
-type Line = Omit<BoardLine, 'you' | 'calling'> & { fighter: string; calling: Calling | null };
-const line = ({ fighter, calling, ...rest }: Line, me?: string): BoardLine => ({
+type Line = Omit<BoardLine, 'you' | 'calling' | 'title'> & { fighter: string; calling: Calling | null; overall: Place | null };
+/** Everybody has one title, that of the general board, and on the board of a calling everybody is of that one. */
+const line = ({ fighter, calling, overall, ...rest }: Line, board: BoardId, me?: string): BoardLine => ({
   ...rest,
-  calling: calling ?? 'sword',
+  calling: board === 'all' ? (calling ?? 'sword') : board,
+  ...(overall && placed(overall) && { title: titleAt(overall.rating) }),
   ...(fighter === me && { you: true as const }),
 });
-const columns = `r.fighter,r.rating,r.played,r.won,r.drawn,c.hero->>'name' AS name,c.hero->>'calling' AS calling`;
+const columns = `r.fighter,r.rating,r.played,r.won,r.drawn,c.hero->>'name' AS name,c.hero->>'calling' AS calling,
+  (SELECT jsonb_build_object('rating',a.rating,'played',a.played) FROM world_rank a
+   WHERE a.fighter=r.fighter AND a.term=r.term AND a.board='all') AS overall`;
 /** One page of a board, and the own line wherever that is. After a term its board stays until the next one begins. `page`
  * counts from 0, and `mine` is the one that the own line is on. */
 export async function boardOf(db: Client, board: BoardId, page: number | 'mine', me?: string): Promise<RankBoard> {
@@ -252,14 +258,21 @@ export async function boardOf(db: Client, board: BoardId, page: number | 'mine',
   return {
     ...{ board, term: number, total },
     ...(term?.ends && { ends: term.ends }),
-    rows: rows.map((r) => line(r, me)),
-    ...(own && { you: line(own, me) }),
+    rows: rows.map((r) => line(r, board, me)),
+    ...(own && { you: line(own, board, me) }),
   };
 }
 
-/** The points of the trial end with it. */
-export const tidyRanks = (db: Client) =>
-  db.query('DELETE FROM world_rank WHERE term=0 AND EXISTS (SELECT 1 FROM world_rank_term WHERE begins<=now())');
+/** The points of the trial end with it. A release from before these tables does not know of them when it erases somebody, and
+ * marks them as finished all the same, so whoever is erased and still in here is taken out now. */
+export async function tidyRanks(db: Client) {
+  await db.query('DELETE FROM world_rank WHERE term=0 AND EXISTS (SELECT 1 FROM world_rank_term WHERE begins<=now())');
+  const { rows } = await db.query<{ owner: string }>(
+    `SELECT DISTINCT owner FROM world_access a WHERE kind='erased' AND (EXISTS (SELECT 1 FROM world_rank WHERE fighter=a.owner)
+      OR EXISTS (SELECT 1 FROM world_rank_match WHERE fighter=a.owner)) LIMIT 20`,
+  );
+  for (const { owner } of rows) await forgetRank(db, owner);
+}
 /** Whoever is erased stands on no board. The others keep their own lines, with a number that leads to nobody. */
 export async function forgetRank(db: Client, id: string) {
   await db.query('DELETE FROM world_rank WHERE fighter=$1', [id]);
