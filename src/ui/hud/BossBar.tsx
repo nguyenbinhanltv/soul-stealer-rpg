@@ -1,6 +1,8 @@
 /** The boss at the top of the screen: name, epithet, health and phase. */
+import { useT } from '../../i18n/useT';
 import { percent } from '../format';
 import { useLinger } from '../hooks';
+import { ofLord } from '../lords';
 import { Meter } from '../parts/Meter';
 import { useHud } from '../store';
 
@@ -8,8 +10,9 @@ import { useHud } from '../store';
 const FAREWELL_MS = 1600;
 
 function BossHealth({ name }: { name: string }) {
+  const t = useT('tower');
   const hp = useHud((s) => s.boss?.hp ?? 0);
-  return <Meter label={`${name} health`} value={hp} text={percent(hp)} className="meter--boss" trail />;
+  return <Meter label={t('fight.bossHealth', { name })} value={hp} text={percent(hp)} className="meter--boss" trail />;
 }
 
 /** Where the bar splits, one crack after another, in the units of `.boss__cracks`. The later ones branch off those before. */
@@ -40,6 +43,7 @@ function Cracks() {
 }
 
 export function BossBar() {
+  const t = useT('tower');
   const name = useLinger(useHud((s) => s.boss?.name ?? null), FAREWELL_MS);
   const epithet = useLinger(useHud((s) => s.boss?.epithet ?? null), FAREWELL_MS);
   const art = useHud((s) => s.boss?.art ?? null);
@@ -47,7 +51,7 @@ export function BossBar() {
   if (!name.shown) return null;
 
   return (
-    <section className="boss" aria-label="Boss" data-phase={phase.shown} data-leaving={name.leaving}>
+    <section className="boss" aria-label={t('fight.boss')} data-phase={phase.shown} data-leaving={name.leaving}>
       <h2 className="boss__name display" lang="vi">
         {name.shown}
       </h2>
@@ -59,13 +63,13 @@ export function BossBar() {
         {art ? (
           <span key={art.name} className="boss__epithet boss__art display-italic">
             <span lang="vi">{art.name}</span>{' '}
-            <span className="boss__meaning">{art.meaning}</span>
+            <span className="boss__meaning">{ofLord(t, art.meaning)}</span>
           </span>
         ) : (
-          <span className="boss__epithet display-italic">{epithet.shown}</span>
+          <span className="boss__epithet display-italic">{ofLord(t, epithet.shown ?? '')}</span>
         )}
         <span className="boss__phase">
-          <span className="sr-only">Phase {phase.shown} of 2</span>
+          <span className="sr-only">{t('fight.phase', { phase: phase.shown ?? 1 })}</span>
           <i className="lozenge" data-on="true" />
           <i className="lozenge" data-on={phase.shown === 2} />
         </span>

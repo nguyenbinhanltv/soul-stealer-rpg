@@ -1,4 +1,5 @@
 import { BONDS, FORMATIONS, PARRY, TICK } from '../game/config';
+import { t } from '../i18n';
 import type { BondId, FormationId, PlayerState, BiomeId, BladeArchetype, Sim } from '../game/types';
 
 export interface Practice {
@@ -105,11 +106,11 @@ export class PracticeStats {
     this.attempts++;
     this.expiry = tick + 90;
     const ms = Math.round(Math.abs(lead) * 1000);
-    if (player.heldBy || ['dash','ride','issen','myriad','hurt','dead'].includes(player.action)) this.feedback = 'Action locked';
-    else if (since < PARRY.calm) this.feedback = 'Repeated press · wait ' + Math.ceil((PARRY.calm - since) * 1000) + ' ms';
-    else if (lead <= 0) this.feedback = ms + ' ms late';
-    else if (lead >= PARRY.notice) this.feedback = Math.round((lead - PARRY.notice) * 1000) + ' ms early';
-    else this.feedback = 'In window · ' + ms + ' ms before impact';
+    if (player.heldBy || ['dash','ride','issen','myriad','hurt','dead'].includes(player.action)) this.feedback = t('fight.locked');
+    else if (since < PARRY.calm) this.feedback = t('fight.repeated', { ms: Math.ceil((PARRY.calm - since) * 1000) });
+    else if (lead <= 0) this.feedback = t('fight.late', { ms });
+    else if (lead >= PARRY.notice) this.feedback = t('fight.early', { ms: Math.round((lead - PARRY.notice) * 1000) });
+    else this.feedback = t('fight.inWindow', { ms });
   }
   private lostMs = 0;
 

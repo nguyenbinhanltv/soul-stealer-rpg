@@ -4,6 +4,8 @@
  * the latest banner, so the lanes keep a note from cutting a headline short.
  */
 import { useEffect, useReducer, type Dispatch } from 'react';
+import { useT } from '../../i18n/useT';
+import { inWords } from '../notices';
 import { Brush } from '../parts/Brush';
 import { hud, type HudBanner } from '../store';
 
@@ -83,6 +85,7 @@ interface BannerProps {
 
 function Banner({ banner, className, dispatch }: BannerProps) {
   const { id, kind, title, sub } = banner;
+  const t = useT('tower');
   const hold = HOLD_MS[kind];
   useEffect(() => {
     const timer = setTimeout(() => dispatch({ type: 'expire', id }), hold);
@@ -92,9 +95,9 @@ function Banner({ banner, className, dispatch }: BannerProps) {
     <div className={className} data-kind={kind} style={{ animationDuration: `${hold}ms` }}>
       {BRUSHED.has(kind) && <Brush />}
       <p className={`${className}__title display`} lang={VIETNAMESE.has(kind) ? 'vi' : undefined}>
-        {title}
+        {inWords(t, title)}
       </p>
-      <p className={className === 'headline' ? 'headline__sub display-italic' : 'note__sub'}>{sub}</p>
+      <p className={className === 'headline' ? 'headline__sub display-italic' : 'note__sub'}>{inWords(t, sub)}</p>
     </div>
   );
 }
@@ -119,11 +122,12 @@ export function Notes({ banners, dispatch }: { banners: readonly HudBanner[]; di
 
 /** The spoken version, for screen readers. */
 export function Announcer({ banner }: { banner: HudBanner | null }) {
+  const t = useT('tower');
   return (
     <div className="sr-only" role="status">
       {banner && (
         <p key={banner.id}>
-          {banner.title}. {banner.sub}.
+          {inWords(t, banner.title)}. {inWords(t, banner.sub)}.
         </p>
       )}
     </div>

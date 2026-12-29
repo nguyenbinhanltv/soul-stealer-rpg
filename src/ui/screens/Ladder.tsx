@@ -151,7 +151,7 @@ function Ranking({ board, opened, busy, game }: { board: Board; opened: number; 
               <span className="sr-only">Place</span>
             </th>
             <th scope="col">Name</th>
-            <th scope="col">Wave</th>
+            <th scope="col">Floor</th>
             <th scope="col">Points</th>
             <th scope="col" className="ladder__time">
               Time

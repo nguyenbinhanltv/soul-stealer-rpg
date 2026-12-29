@@ -30,7 +30,7 @@ function WaveReached() {
   const farthest = !surpasses(best ?? { wave: 0, points: 0, time: 0 }, { wave, points, time });
   return (
     <div className="fallen__result">
-      <p className="fallen__wave display">Wave {wave}</p>
+      <p className="fallen__wave display">Floor {wave}</p>
       <p className="fallen__best">{drill ? 'Rehearsal · Unranked' : offline ? 'Offline' : practice?.school ? 'Sword School · Unranked' : practice ? 'Sandbox' : onTrial ? DAILY.meaning : farthest || !best ? 'Your farthest run' : `Your farthest run: wave ${best.wave}, ${count(best.points)} points`}</p>
       <p className="fallen__rank">
         <span className="display" lang="vi">

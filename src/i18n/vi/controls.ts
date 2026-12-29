@@ -41,4 +41,5 @@ export default areaLike<typeof english>()({
   performance: 'Hiệu năng',
   paint: 'Vẽ lại khoảnh khắc này',
   pause: 'Tạm dừng',
+  rotate: 'Xoay ngang để chơi',
 });

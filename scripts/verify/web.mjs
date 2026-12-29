@@ -3345,7 +3345,7 @@ async function playLadder(game) {
     debug.setInvulnerable(true);
     debug.gotoWave(44);
   });
-  await page.locator('.wave__title', { hasText: 'Wave 44' }).waitFor();
+  await page.locator('.wave__title', { hasText: 'Floor 44' }).waitFor();
   const strength = await page.evaluate(async () => {
     const { sim } = window.__HON_KIEM__;
     const husk = () => {

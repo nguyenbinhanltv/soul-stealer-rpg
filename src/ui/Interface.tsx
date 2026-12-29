@@ -1,5 +1,6 @@
 /** Chooses what is on screen. It knows the game only through its commands and touch input. */
 import { flags } from '../flags';
+import { useT } from '../i18n/useT';
 import type { Newcomer } from './WorldEntry';
 import type { KeyboardEvent, MouseEvent, ReactNode } from 'react';
 import { useLinger, useMediaQuery } from './hooks';
@@ -42,6 +43,7 @@ const PLAY_GUARDS = {
 };
 
 export function Interface({ game, direct, joinWorld }: { game: PlayableGame | null; direct?: boolean; joinWorld?: (who?: Newcomer) => void }) {
+  const t = useT('tower');
   const screen = useHud((s) => s.screen);
   const ladder = useHud((s) => s.ladderOpen);
   const settings = useHud((s) => s.settingsOpen);
@@ -79,7 +81,7 @@ export function Interface({ game, direct, joinWorld }: { game: PlayableGame | nu
       {coaching && !awaits && <p className="practice-coaching">{coaching}</p>}
       {awaits && (
         <p className="awaits" role="status">
-          {preparing}
+          {preparing || t('fight.preparing')}
         </p>
       )}
       <Fading when={screen === 'loading'}>{() => <Loading />}</Fading>

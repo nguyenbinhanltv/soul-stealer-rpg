@@ -1,0 +1,47 @@
+/** The blessings by their id in the rules, the bonds that two of them wake, and the oaths. Their names stay Vietnamese. */
+import { area } from '../phrase';
+
+export default area({
+  list: 'Blessings',
+  bonds: 'Twin lotuses',
+
+  gale: 'Wind step',
+  galeFirst: 'Your dash cuts everyone in its way',
+  galeAgain: 'Your dash cuts deeper and is ready sooner',
+  thunder: 'Thunder seal',
+  thunderFirst: 'Critical cuts leap on to another enemy',
+  thunderAgain: 'Lightning leaps to one enemy more',
+  moons: 'Three moons',
+  moonsFirst: 'Two lesser crescents fly beside the great one',
+  moonsAgain: 'The lesser crescents cut deeper',
+  mirror: 'Clear mirror',
+  mirrorFirst: 'Still water lasts longer and returns sooner',
+  mirrorAgain: 'Still water lasts longer and returns sooner',
+  ember: 'Soul fire',
+  emberFirst: 'Fervor rises faster and burns out more slowly',
+  emberAgain: 'Fervor rises faster and burns out more slowly',
+  lotus: 'Blood lotus',
+  lotusFirst: 'Souls heal you almost twice as much',
+  lotusAgain: 'Souls heal you even more',
+  swords: 'Sword command',
+  swordsFirst: 'Flying blades cut deeper and are ready sooner',
+  swordsAgain: 'Flying blades cut deeper and are ready sooner',
+  bones: 'Iron bones',
+  bonesFirst: 'More health, and every blow hurts less',
+  bonesAgain: 'More health, and every blow hurts less',
+
+  storm: 'Your dash calls lightning down on the first it cuts',
+  moonlit: 'Your blades fly out with the crescent, at no cost',
+  tide: 'Still water stirs your fervor and keeps it alight',
+  mail: 'Healing beyond full health becomes armour',
+
+  soulless: 'Severed soul',
+  soullessGives: 'Every blow cuts far deeper',
+  soullessTakes: 'Souls hardly heal you',
+  frail: 'Life held lightly',
+  frailGives: 'Cuts, dash and blades come sooner',
+  frailTakes: 'A third of your health is gone',
+  hunted: 'Call of demons',
+  huntedGives: 'Souls count twice for your blades',
+  huntedTakes: 'Foes are quicker and hit harder',
+});

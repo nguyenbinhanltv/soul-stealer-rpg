@@ -1,8 +1,9 @@
 /** Thumb controls: a joystick wherever the left thumb lands, and buttons under the right one. */
 import { useEffect, useState, type PointerEvent, type ReactNode } from 'react';
 import type { InputController } from '../../engine/input';
-import { ISSEN, WHEEL } from '../../game/config';
-import { VOLLEY_LABEL } from '../hud/Arsenal';
+import { WHEEL } from '../../game/config';
+import { useT } from '../../i18n/useT';
+import { VOLLEYS } from '../hud/Arsenal';
 import { Icon, type IconName } from '../parts/icons';
 import { Lords } from '../parts/Lords';
 import { RotateTip } from './RotateTip';
@@ -89,6 +90,7 @@ export function TouchButton({ icon, glyph, children, className, ready = 1, onPre
 
 /** Held on to, it takes him on to a blade; then it shows how long that will carry him. */
 function DashButton({ input }: { input: TouchInput }) {
+  const t = useT('tower');
   useEffect(() => () => input.setDash(false), [input]);
   const rides = useHud((s) => s.ride > 0);
   const ready = useHud((s) => (s.ride > 0 ? Math.min(0.99, s.ride) : s.dash));
@@ -96,36 +98,39 @@ function DashButton({ input }: { input: TouchInput }) {
   const cuts = useHud((s) => s.issen || s.held);
   return (
     <TouchButton icon={cuts && !held ? 'slash' : 'dash'} className={cuts ? 'thumb--dash thumb--cuts' : 'thumb--dash'} ready={ready} onPress={() => input.setDash(true)} onRelease={() => input.setDash(false)} onTap={() => input.press('dash')} crest={<Lords />}>
-      {held ? 'Tear free' : cuts ? ISSEN.meaning : rides ? 'Riding' : 'Dash'}
+      {t(held ? 'fight.tear' : cuts ? 'fight.issen' : rides ? 'fight.riding' : 'fight.dash')}
     </TouchButton>
   );
 }
 
 /** Held on to, it marks a foe for every blade. */
 function VolleyButton({ input }: { input: TouchInput }) {
+  const t = useT('tower');
   useEffect(() => () => input.setVolley(false), [input]);
   const phase = useHud((s) => s.volley);
   const ready = useHud((s) => s.volleyReady);
   return (
     <TouchButton icon="volley" className={`thumb--volley thumb--${phase}`} ready={ready} onPress={() => input.setVolley(true)} onRelease={() => input.setVolley(false)} onTap={() => input.press('volley')}>
-      {VOLLEY_LABEL[phase]}
+      {t(VOLLEYS[phase])}
     </TouchButton>
   );
 }
 
 /** Fills with fervor, up to where the wheel can be formed; while it turns, it shows the fervor left. */
 function WheelButton({ input }: { input: TouchInput }) {
+  const t = useT('tower');
   const turning = useHud((s) => s.volley === 'wheel');
   const fill = useHud((s) => (s.volley === 'wheel' ? s.fervor : s.wheelReady ? 1 : Math.min(0.99, s.fervor / WHEEL.ready)));
   return (
     <TouchButton icon="wheel" className={turning ? 'thumb--formation thumb--turning' : 'thumb--formation'} ready={fill} onPress={() => input.press('wheel')}>
-      Wheel
+      {t('fight.wheel')}
     </TouchButton>
   );
 }
 
 /** Also there while he slashes by himself: fire only flies back if he is told when. */
 function SlashButton({ input }: { input: TouchInput }) {
+  const t = useT('tower');
   useEffect(() => () => input.setSlash(false), [input]);
   const tap = () => {
     input.setSlash(true);
@@ -133,18 +138,19 @@ function SlashButton({ input }: { input: TouchInput }) {
   };
   return (
     <TouchButton icon="slash" className="thumb--slash" onPress={() => input.setSlash(true)} onRelease={() => input.setSlash(false)} onTap={tap}>
-      Slash
+      {t('fight.slash')}
     </TouchButton>
   );
 }
 
 export function TouchControls({ input }: { input: TouchInput }) {
+  const t = useT('tower');
   const portrait = useMediaQuery('(orientation: portrait)');
   return (
     <div className="touch" key={String(portrait)}>
       <RotateTip />
       <Stick input={input} />
-      <div className="touch__buttons" role="group" aria-label="Actions">
+      <div className="touch__buttons" role="group" aria-label={t('fight.actions')}>
         <WheelButton input={input} />
         <SlashButton input={input} />
         <VolleyButton input={input} />

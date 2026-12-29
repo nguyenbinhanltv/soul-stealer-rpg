@@ -14,6 +14,7 @@ import type { BoardView, DailyTrial, Entry, Own } from '../net/ladder';
 import type { PassCosts } from '../render/meter';
 import type { PaintStyle } from '../render/painting';
 import type { Group, Stop } from './hub/way';
+import type { Told } from './notices';
 import type { TowerPage } from './towerPages';
 
 /** `dead` is the end of a run, `verdict` that of a duel, `picture` a run that waits while he paints. */
@@ -41,8 +42,8 @@ export interface HudBanner {
   /** Changes with every new banner, so it can key an animation. */
   id: number;
   kind: 'wave' | 'ordeal' | 'duel' | 'boss' | 'entrance' | 'zone' | 'rank' | 'blade' | 'merge' | 'phase' | 'wheel' | 'still' | 'edge' | 'elite' | 'offer' | 'blessing' | 'bond' | 'oath' | 'temper' | 'omen' | 'formation' | 'point' | 'counter' | 'relic' | 'issen' | 'iaido' | 'turned' | 'ride' | 'crane' | 'toll' | 'grove' | 'ferry' | 'army' | 'ice' | 'wind' | 'last' | 'guard' | 'myriad' | 'beyond';
-  title: string;
-  sub: string;
+  title: Told;
+  sub: Told;
 }
 
 export interface PerfSample {
@@ -300,7 +301,7 @@ export const INITIAL_HUD: HudState = {
   checkpointNote: '',
   replay: null,
   coaching: '',
-  preparing: 'Preparing encounter…',
+  preparing: '',
   settings: settingsOf({}, { quality: 'high', calm: false }),
   settingsOpen: false,
   trail: [],

@@ -968,7 +968,7 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
                 </div>
               )}
             </div>
-            {touch && <RotateTip vi hidden={modal || (strong && !frame.areaPreview)} />}
+            {touch && <RotateTip mode="world" hidden={modal || (strong && !frame.areaPreview)} />}
             {!modal && touch && (
               <div className="touch" key={String(portrait)}>
                 <Stick input={game.input} />

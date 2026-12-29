@@ -1,5 +1,6 @@
 /** Everything on screen during a run. It stays mounted under the menus and only fades. */
 import { useRef } from 'react';
+import { useT } from '../../i18n/useT';
 import { useFocusWhen } from '../hooks';
 import { useHud, type GameCommands } from '../store';
 import { Arsenal } from './Arsenal';
@@ -21,11 +22,13 @@ interface HudProps {
 }
 
 function Radar(){
+  const t = useT('tower');
   const text=useHud(s=>s.radar);
-  return text?<div aria-label="Incoming strikes" style={{position:'absolute',top:'25%',left:'50%',transform:'translateX(-50%)',fontVariantNumeric:'tabular-nums',pointerEvents:'none',background:'#130f0ed9',padding:'3px 9px',borderBottom:'1px solid #ce755e',whiteSpace:'nowrap',color:'#fff2ca'}}>{text}</div>:null;
+  return text?<div aria-label={t('fight.strikes')} style={{position:'absolute',top:'25%',left:'50%',transform:'translateX(-50%)',fontVariantNumeric:'tabular-nums',pointerEvents:'none',background:'#130f0ed9',padding:'3px 9px',borderBottom:'1px solid #ce755e',whiteSpace:'nowrap',color:'#fff2ca'}}>{text}</div>:null;
 }
 
 export function Hud({ game, active, touch }: HudProps) {
+  const t = useT('tower');
   const root = useRef<HTMLDivElement>(null);
   const rival = useHud(s=>s.rivalDelta);
   const stance = useHud(s=>s.practice?.arts ? s.stance : undefined);
@@ -35,7 +38,7 @@ export function Hud({ game, active, touch }: HudProps) {
   useFocusWhen(active, root);
 
   return (
-    <div ref={root} className="hud" role="region" aria-label="Run" tabIndex={-1} inert={!active}>
+    <div ref={root} className="hud" role="region" aria-label={t('fight.screen')} tabIndex={-1} inert={!active}>
       <div className="bars" aria-hidden="true" />
       <Offer game={game} />
       <Headline banner={headline} dispatch={dispatch} />

@@ -41,4 +41,5 @@ export default area({
   performance: 'Performance',
   paint: 'Paint this moment',
   pause: 'Pause',
+  rotate: 'Rotate to landscape',
 });

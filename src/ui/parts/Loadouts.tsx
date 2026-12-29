@@ -12,7 +12,7 @@ export function Loadouts({setup, set}: {setup:Practice;set:(value:Practice)=>voi
   }
   return <details onToggle={e => { if (e.currentTarget.open) refresh(library()); }}>
     <summary>Loadout library · up to 12 builds</summary>
-    <p className="settings__hint">Compare practice bests across all waves. Replacing a name resets its results.</p>
+    <p className="settings__hint">Compare practice bests across all floors. Replacing a name resets its results.</p>
     <Button onClick={() => {
       const name = prompt('Name this build (28 characters)')?.trim().slice(0,28);
       if (name && (!rows.some(row => row.name === name) || confirm('Replace this build?'))) change(() => saveNamed(name,setup));
