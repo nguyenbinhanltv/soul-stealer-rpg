@@ -1949,7 +1949,7 @@ export class GameApp implements GameCommands {
         triangles: render.triangles,
         geometries: memory.geometries,
         textures: memory.textures,
-        gpuMemory: this.memory.report().total,
+        gpuMemory: this.memory.report(),
         programs: programs?.length ?? 0,
         dpr: Math.round(this.renderer.getPixelRatio() * 100) / 100,
         passes,

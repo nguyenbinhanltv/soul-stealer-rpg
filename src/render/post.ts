@@ -3,7 +3,6 @@ import {
   AdditiveBlending,
   Color,
   DepthTexture,
-  HalfFloatType,
   InstancedMesh,
   Light,
   LinearFilter,
@@ -26,6 +25,7 @@ import type { QualitySettings } from './contracts';
 import type { PassMeter } from './meter';
 import { Painter, type PaintStyle } from './painting';
 import type { BiomePalette } from './palette';
+import { lightFormat, withoutSpareDepth } from './targets';
 
 /** Used for a single picture, see `castOnce`. */
 const LAYER_CHOSEN = 31;
@@ -206,11 +206,7 @@ export class PostPipeline {
     this.bloom = quality.bloom;
     this.samples = quality.samples;
     this.sceneTarget = this.createSceneTarget();
-    for (let i = 0; i < MIPS; i++) {
-      const target = new WebGLRenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter });
-      target.texture.name = `bloom.${i}`;
-      this.mips.push(target);
-    }
+    this.createMips();
     const pass = (fragmentShader: string, uniforms: Record<string, { value: unknown }>, extra = {}) =>
       new ShaderMaterial({ vertexShader: VERTEX, fragmentShader, uniforms, blending: NoBlending, depthTest: false, depthWrite: false, toneMapped: false, ...extra });
     const sampling = () => ({ tInput: { value: null }, uTexel: { value: new Vector2() } });
@@ -276,7 +272,12 @@ export class PostPipeline {
   /** Size in device pixels. */
   setSize(width: number, height: number): void {
     this.size.set(Math.max(1, width), Math.max(1, height));
-    this.sceneTarget.setSize(this.size.x, this.size.y);
+    if (this.format().type === this.sceneTarget.texture.type) this.sceneTarget.setSize(this.size.x, this.size.y);
+    else {
+      this.sceneTarget.dispose();
+      this.sceneTarget = this.createSceneTarget();
+      this.createMips();
+    }
     this.painter?.target.setSize(this.size.x, this.size.y);
     let w = this.size.x;
     let h = this.size.y;
@@ -295,6 +296,7 @@ export class PostPipeline {
     const { renderer, quad } = this;
     const asked: Promise<unknown>[] = [];
     const ask = (target: WebGLRenderTarget | null, what: Object3D, view: Camera) => {
+      if (target === this.sceneTarget) withoutSpareDepth(renderer, target);
       renderer.setRenderTarget(target);
       asked.push(renderer.compileAsync(what, view));
     };
@@ -316,7 +318,7 @@ export class PostPipeline {
   compileEncounters(scene: Scene, camera: Camera, encounters: Object3D): Promise<Object3D> {
     const { renderer } = this;
     const target = renderer.getRenderTarget();
-    renderer.setRenderTarget(this.sceneTarget);
+    this.aimAtScene();
     try {
       return renderer.compileAsync(encounters, camera, scene);
     } finally {
@@ -359,7 +361,7 @@ export class PostPipeline {
     for (const it of hidden) it.visible = true;
     const { mask } = camera.layers;
     camera.layers.set(LAYER_CHOSEN);
-    renderer.setRenderTarget(this.sceneTarget);
+    this.aimAtScene();
     renderer.render(scene, camera);
     renderer.setRenderTarget(null);
     camera.layers.mask = mask;
@@ -376,7 +378,7 @@ export class PostPipeline {
     const { renderer, meter } = this;
     const painter = style === 'plain' ? null : this.painter;
     meter.begin('scene');
-    renderer.setRenderTarget(this.sceneTarget);
+    this.aimAtScene();
     if (!renderer.autoClear) renderer.clear();
     renderer.render(scene, camera);
     meter.end();
@@ -423,11 +425,30 @@ export class PostPipeline {
     this.quad.dispose();
   }
 
+  private aimAtScene(): void {
+    withoutSpareDepth(this.renderer, this.sceneTarget);
+    this.renderer.setRenderTarget(this.sceneTarget);
+  }
+
+  private format() {
+    return lightFormat(this.renderer, this.size.x, this.size.y, this.samples);
+  }
+
   private createSceneTarget(): WebGLRenderTarget {
-    const target = new WebGLRenderTarget(this.size.x, this.size.y, { type: HalfFloatType, samples: this.samples });
+    const target = new WebGLRenderTarget(this.size.x, this.size.y, { ...this.format(), samples: this.samples });
     target.texture.name = 'scene.hdr';
     if (this.painter) target.depthTexture = new DepthTexture(this.size.x, this.size.y);
     return target;
+  }
+
+  private createMips(): void {
+    for (const mip of this.mips) mip.dispose();
+    this.mips.length = 0;
+    for (let i = 0; i < MIPS; i++) {
+      const target = new WebGLRenderTarget(1, 1, { ...this.format(), depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter });
+      target.texture.name = `bloom.${i}`;
+      this.mips.push(target);
+    }
   }
 
   private applyBloomDefine(): void {

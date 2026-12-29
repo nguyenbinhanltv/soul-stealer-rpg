@@ -1,11 +1,11 @@
 """Translate the original horizon, moon, clouds and mountain ridges into a UE material."""
 import argparse
-import hashlib
 import os
 from pathlib import Path
 import re
 import shutil
 
+import render_source
 import stage
 
 DEST = stage.ROOT / 'unreal/HonKiem/Content/PondSky'
@@ -18,7 +18,7 @@ HASHES = {
 
 def source(key):
     text = (stage.ROOT / 'src/render' / (key + '.ts')).read_text(encoding='utf-8')
-    if hashlib.sha256(text.encode()).hexdigest() != HASHES[key]:
+    if not render_source.matches(key, text, HASHES[key]):
         raise ValueError(key + ': changed since 09d97f4')
     return text
 

@@ -1,6 +1,7 @@
 /** The estimate adds up what a page asks the graphics card for. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { GpuMemory, MEMORY_BUDGET, memoryNote, textureBytes } from '../src/render/gpuMemory';
+import { BUDGET_WINDOW, GpuMemory, MEMORY_BUDGET, memoryNote, textureBytes } from '../src/render/gpuMemory';
+import { QUALITY } from '../src/render/quality';
 
 const RGBA8 = 0x8058,
   RGBA16F = 0x881a,
@@ -114,9 +115,10 @@ describe('GPU memory', () => {
     const depth = bind(gl.RENDERBUFFER_BINDING);
     gl.renderbufferStorageMultisample(gl.RENDERBUFFER, 4, DEPTH24, 10, 10);
     expect(sums().targets).toBe(800 + 1600);
-    const { textures, targets, geometry, total } = memory.report();
+    const { textures, targets, geometry, total, pixels } = memory.report();
     // The picture on the screen is there twice.
     expect(targets).toBe(2400 + 100 * 50 * 8);
+    expect(pixels).toBe(100 * 50);
     expect(total).toBe(textures + targets + geometry);
     gl.deleteRenderbuffer(depth as WebGLRenderbuffer);
     gl.deleteTexture(map);
@@ -158,9 +160,19 @@ describe('GPU memory', () => {
 
   it('puts what is held next to the budget of the level, and says how much is too much', () => {
     const MB = 2 ** 20;
+    const held = (total: number, targets = 0, pixels = 1280 * 720) => ({ total: total * MB, targets: targets * MB, pixels });
     expect(MEMORY_BUDGET).toEqual({ high: 450 * MB, medium: 280 * MB, low: 150 * MB });
-    expect(memoryNote('low', 150 * MB)).toBe('150 of 150 MB');
-    expect(memoryNote('low', 150 * MB + 1)).toBe('150 MB, 1 over budget');
-    expect(memoryNote('high', 500 * MB)).toBe('500 MB, 50 over budget');
+    expect(memoryNote('low', held(150))).toBe('150 of 150 MB');
+    expect(memoryNote('low', held(150 + 2 ** -20))).toBe('150 MB, 1 over budget');
+    expect(memoryNote('high', held(500))).toBe('500 MB, 50 over budget');
+    // Four times the window of the level: of 80 MB that are drawn into, 60 are only there because of it.
+    expect(memoryNote('low', held(210, 80, 2560 * 1440))).toBe('210 of 210 MB');
+    expect(memoryNote('low', held(211, 80, 2560 * 1440))).toBe('211 MB, 1 over budget');
+    // Fewer pixels than the budget is meant for give nothing back.
+    expect(memoryNote('high', held(450, 80, 10))).toBe('450 of 450 MB');
+  });
+
+  it('means the budget of each level for a window with as many pixels to its own as the level draws', () => {
+    for (const level of ['high', 'medium', 'low'] as const) expect(BUDGET_WINDOW[level][2]).toBe(QUALITY[level].maxDpr);
   });
 });

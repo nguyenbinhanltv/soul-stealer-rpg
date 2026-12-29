@@ -1,5 +1,6 @@
-import { DepthTexture, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, UnsignedIntType, WebGLRenderTarget, type DirectionalLight, type Group } from 'three';
+import { Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, type DirectionalLight, type Group, type WebGLRenderTarget } from 'three';
 import type { RenderContext } from '../contracts';
+import { depthTarget } from '../targets';
 
 // The diorama is the first caster group. Snapshot its depth before the animated
 // casters are visited. On a stationary light, seed that same PCF map instead.
@@ -54,8 +55,7 @@ export function cacheDiorama(ctx: RenderContext, group: Group, key: DirectionalL
         stable = 0;
       } else stable++;
       if (!target && stable >= 2) {
-        const { width, height } = shadow.map;
-        target = new WebGLRenderTarget(width,height, { depthTexture:new DepthTexture(width,height,UnsignedIntType) });
+        target = depthTarget(shadow.map.width);
         ctx.renderer.initRenderTarget(target);
       }
       begin.visible = valid;

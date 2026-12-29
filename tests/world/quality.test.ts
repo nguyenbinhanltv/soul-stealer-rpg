@@ -12,7 +12,7 @@ afterEach(() => vi.unstubAllGlobals());
 /** The view without a graphics card: only what the quality of the picture goes through is real. */
 async function view(level: 'low' | 'medium' | 'high' = 'medium') {
   const { WorldView } = await import('../../src/render/worldView');
-  const seen = { ratio: 0, quality: [] as object[], size: [0, 0], mirror: 0, label: [0, 0] };
+  const seen = { ratio: 0, quality: [] as object[], size: [0, 0], mirror: 0, label: [0, 0], small: [] as boolean[] };
   const v = Object.assign(Object.create(WorldView.prototype), {
     settings: settingsOf({ quality: level, adaptive: true, targetFps: 60 }, { quality: level, calm: false }),
     governor: new Governor(stepsOf(level)),
@@ -22,6 +22,7 @@ async function view(level: 'low' | 'medium' | 'high' = 'medium') {
     h: 400,
     cpuMs: 0,
     cast: { set() {} },
+    assets: { setSmall: async (small: boolean) => void seen.small.push(small) },
     canvas: { setPixelRatio: (n: number) => (seen.ratio = n) },
     pipeline: {
       feedback: {},
@@ -98,8 +99,36 @@ test('a level chosen in the world starts afresh, and any other setting leaves th
   expect([v.governor.scale, v.governor.given]).toEqual([1, 0]);
   expect(seen.ratio).toBe(QUALITY.low.maxDpr);
   expect(v.context.quality).toEqual(settingsFor('low', 3));
+  expect(seen.small).toEqual([true]);
   // Low has no steps to take, so only the resolution may give way.
   play(6, 25);
   expect(v.governor.given).toBe(0);
   expect(v.governor.scale).toBeLessThan(1);
+});
+
+test('the model of a calling is let go of a minute after the last who has it has gone', async () => {
+  const { v } = await view();
+  const gone: string[] = [],
+    had = new Set(['vophu', 'transu']);
+  Object.assign(v, {
+    metAt: new Map([
+      ['vophu', 0],
+      ['transu', 50_000],
+    ]),
+    calledAt: { vophu: 0, transu: 0 },
+    actors: new Map([['far', { actor: { model: 'vophu' } }]]),
+    assets: { has: (figure: string) => had.has(figure), drop: (figure: string) => had.delete(figure) },
+    cast: { forget: (figure: string) => gone.push(figure) },
+  });
+  v.letGo(59_000);
+  // One who stands too far away to be drawn anew still wears it.
+  v.letGo(61_000);
+  expect(gone).toEqual([]);
+  v.actors.clear();
+  v.letGo(61_000);
+  expect([gone, [...had]]).toEqual([['vophu'], ['transu']]);
+  // The next one is asked for at once.
+  expect(v.calledAt).toEqual({ transu: 0 });
+  v.letGo(200_000);
+  expect(gone).toEqual(['vophu', 'transu']);
 });

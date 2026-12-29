@@ -24,7 +24,10 @@ const UP = new Vector3(0, 1, 0);
 const GUTTERING = 0.1;
 const SOUL_FLAME = { power: 1.5, reach: 9 };
 /** Metres a flame's light carries. */
-const REACH = 6.5;
+export const REACH = 6.5;
+/** Mostly steady, with an occasional gutter, each flame on its own clock. */
+export const flicker = (t: number) =>
+  0.9 + 0.07 * Math.sin(t * 2.3) + 0.05 * Math.sin(t * 5.9 + 1.3) - 0.22 * Math.max(0, Math.sin(t * 0.31) * Math.sin(t * 1.13) - 0.72);
 
 const HALO_VERTEX = /* glsl */ `
 attribute vec4 aHalo;
@@ -71,6 +74,7 @@ export function createLanterns(ctx: RenderContext): SceneSystem {
     // The flame sits inside its own stone, which would otherwise wash out.
     lamp: 0.3,
     detail: 0.7,
+    grain: 'stone',
     snow: true,
     wet: true,
   });
@@ -129,14 +133,11 @@ export function createLanterns(ctx: RenderContext): SceneSystem {
       const burning = sim.omen?.lantern ?? -1;
       const ordinary = MathUtils.lerp(lanternIntensity, GUTTERING, eclipse);
       for (let i = 0; i < count; i++) {
-        // Mostly steady, with an occasional gutter, each flame on its own clock.
-        const t = frame.time * 1.7 + i * 13.7;
-        const flicker = 0.9 + 0.07 * Math.sin(t * 2.3) + 0.05 * Math.sin(t * 5.9 + 1.3) - 0.22 * Math.max(0, Math.sin(t * 0.31) * Math.sin(t * 1.13) - 0.72);
         // The gust of a new season nearly blows it out.
         const { x, z } = places[i].position;
         const soul = MathUtils.damp(soulData.getX(i), i === burning ? 1 : 0, i === burning ? 3 : 5, frame.dt);
         soulData.setX(i, soul);
-        const power = flicker * MathUtils.lerp(ordinary, SOUL_FLAME.power, soul) * (1 - 0.8 * env.gustAt(x, z));
+        const power = flicker(frame.time * 1.7 + i * 13.7) * MathUtils.lerp(ordinary, SOUL_FLAME.power, soul) * (1 - 0.8 * env.gustAt(x, z));
         flame.copy(lantern).lerp(SOUL_COLOR, soul);
         light.setColorAt(i, color.copy(flame).multiplyScalar(3.1 * power));
         haloData.setW(i, power);
