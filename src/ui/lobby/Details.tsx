@@ -12,6 +12,7 @@ import { SeasonSwitch } from '../parts/Choice';
 import { Meter } from '../parts/Meter';
 import { tap } from '../parts/tap';
 import { useHud, type GameCommands } from '../store';
+import type { Call } from '../WorldEntry';
 import { stageOf, type Door, type Known, type Stage } from './doors';
 import { LAST_REALM, realmName } from './realm';
 
@@ -100,8 +101,10 @@ function Standing({ t, who }: { t: Say; who: Traveler }) {
 
 /** What can be done about the way in, by whoever draws the lobby. */
 export interface Ways {
-  /** Straight in, with the character of this browser. */
-  go(): void;
+  /** Straight in, with the character of this browser. In the arena it can ask a friend at once. */
+  go(call?: Call): void;
+  /** To the friends who can be asked, where there is an arena to meet them in. */
+  invite?(): void;
   make(): void;
   signIn(): void;
   link(): void;
@@ -161,7 +164,8 @@ function toldAt(t: Say, door: Door, arena: boolean, session: Session | undefined
     case 'open':
       return {
         text: arena ? t('lobby.arenaText') : fighter ? <Standing t={t} who={fighter} /> : t('lobby.goesOn', { name: name ?? '' }),
-        main: [enter, ways.go],
+        main: [enter, () => ways.go()],
+        others: arena && ways.invite ? [[t('lobby.invite'), ways.invite]] : undefined,
       };
   }
 }

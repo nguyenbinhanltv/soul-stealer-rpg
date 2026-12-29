@@ -51,8 +51,10 @@ export const exit = () => {
 
 /** Somebody without a fighter, on the way to choose a calling. */
 export type Newcomer = { callings: Calling[]; invite: boolean; confirm: boolean };
-/** Leaves the entry, for the world or straight for the arena. */
-export type JoinWorld = (who?: Newcomer, arena?: boolean) => void;
+/** A friend who was picked before there was a way to ask them. */
+export type Call = { id: string; even: boolean };
+/** Leaves the entry, for the world or straight for the arena. In there `call` is asked for a match. */
+export type JoinWorld = (who?: Newcomer, arena?: boolean, call?: Call) => void;
 const tryKey = 'hk-world-try';
 let lastTry = '';
 /** Making or restoring a fighter keeps one name until it has worked, also across a reload. When only the reply was

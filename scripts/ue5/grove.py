@@ -1,13 +1,13 @@
 """Import the Trúc Lâm GLB and preserve its web cut, bend and emissive functions."""
 import argparse
 import csv
-import hashlib
 import json
 import os
 from pathlib import Path
 import shutil
 
 import ink
+import render_source
 import stage
 
 DEST = stage.ROOT / 'unreal/HonKiem/Content/PondGrove'
@@ -28,7 +28,7 @@ def recipe():
 
 def shaders():
     code = (stage.ROOT / 'src/render/actors/grove.ts').read_text(encoding='utf-8')
-    if hashlib.sha256(code.encode()).hexdigest() != ACTOR:
+    if not render_source.matches('actors/grove', code, ACTOR):
         raise ValueError('grove shader changed')
 
     def block(name):
