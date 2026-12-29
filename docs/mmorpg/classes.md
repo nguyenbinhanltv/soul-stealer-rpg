@@ -57,7 +57,7 @@ Cờ `falls` trong `WORLD_FEATURES` bật phần này, mặc định tắt. Khi 
 - **Đứng dậy rồi thì miễn cả hai** trong 3 giây, ở Võ Đài là 6 giây. Đòn vẫn gây sát thương và trúng đòn nhẹ. `tests/world/downs.test.ts` cho đối thủ ra đòn ở mọi nhịp để thử giữ một người dưới đất.
 - **Còn Tư thế thì không ngã** khi đang vung nhát ba hoặc đang Song Kình, giống luật với mọi đòn khác.
 - **Trận chưa khép** (trước khung 24 của Bày Trận) thì mất, trả lại nửa hồi chiêu. Kiếm đã rời tay vẫn bay.
-- **Trong Võ Đài** cờ này cũng mở Tư thế: mỗi đòn trúng trừ bằng sát thương, hồi lại như ngoài đồng. Chưa chiêu nào đang mở làm ngã người, nên hiện chỉ có choáng vì vỡ Tư thế. Trận đấu bật luật khi mọi người trong trận đều có cờ.
+- **Trong Võ Đài** cờ này cũng mở Tư thế: mỗi đòn trúng trừ bằng sát thương, hồi lại như ngoài đồng. Đã về 0 thì phải hồi lại rồi mới vỡ được lần nữa. Chưa chiêu nào đang mở làm ngã người, nên hiện chỉ có choáng vì vỡ Tư thế. Trận đấu bật luật khi mọi người trong trận đều có cờ.
 - **Trang tự đoán trước** đọc cùng bảng: khi máy chủ báo ngã, trang bỏ mọi dáng đang đoán và chỉ cho lướt đúng khung.
 
 ### Thêm một chiêu
