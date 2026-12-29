@@ -38,7 +38,7 @@ import { HOSTILE_COLOR, SOUL_COLOR } from './palette';
 
 /** Who is drawn for each calling. All of them share the ronin's joints. */
 export const figures = { sword: 'ronin', fist: 'vophu', seal: 'transu' } as const satisfies Record<Calling, AssetName>;
-type Figure = Exclude<(typeof figures)[Calling], 'ronin'>;
+export type Figure = Exclude<(typeof figures)[Calling], 'ronin'>;
 type Model = Exclude<Pose['kind'], 'dummy'> | Figure;
 /** What each of them fights with. The ronin's sword is part of him. */
 const weapons: Record<Figure, Record<Weapon, string>> = {
@@ -122,11 +122,25 @@ export class WorldCast {
     return held;
   }
 
-  dispose() {
-    for (const { geometry, material } of this.held.values()) {
-      geometry.dispose();
-      material.dispose();
+  /** Forgets all that was made of the model of a calling. Nobody may be drawn with it any more. */
+  forget(figure: Figure) {
+    this.patterns.get(figure)?.shape.dispose();
+    this.patterns.delete(figure);
+    this.kits.delete(figure);
+    this.drop(Object.values(weapons[figure]));
+  }
+
+  private drop(weapons: Iterable<string>) {
+    for (const name of weapons) {
+      const held = this.held.get(name);
+      held?.geometry.dispose();
+      held?.material.dispose();
+      this.held.delete(name);
     }
+  }
+
+  dispose() {
+    this.drop([...this.held.keys()]);
     for (const { shape } of this.patterns.values()) shape.dispose();
     this.env.dispose();
   }

@@ -1,6 +1,7 @@
 /** Key light with a shadow map that follows the ronin, sky fill, and fog. */
 import { DirectionalLight, FogExp2, HemisphereLight, Object3D, Vector3 } from 'three';
 import { LAYER_REFLECT, type RenderContext, type SceneSystem } from '../contracts';
+import { shadowTarget } from '../targets';
 
 const REACH = 15;
 const DISTANCE = 34;
@@ -16,6 +17,7 @@ export function createLights(ctx: RenderContext): SceneSystem {
   const key = new DirectionalLight(env.palette.key, env.palette.keyIntensity);
   key.castShadow = true;
   key.shadow.mapSize.setScalar(ctx.quality.shadowSize);
+  key.shadow.map = shadowTarget(ctx.quality.shadowSize);
   key.shadow.bias = -0.0004;
   key.shadow.normalBias = 0.035;
   key.shadow.radius = 2.2;
@@ -66,7 +68,7 @@ export function createLights(ctx: RenderContext): SceneSystem {
       if (key.shadow.mapSize.x === quality.shadowSize) return;
       key.shadow.mapSize.setScalar(quality.shadowSize);
       key.shadow.map?.dispose();
-      key.shadow.map = null;
+      key.shadow.map = shadowTarget(quality.shadowSize);
     },
     dispose() {
       scene.remove(key, target, fill);

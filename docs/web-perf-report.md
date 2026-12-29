@@ -1,5 +1,31 @@
 # Hồn Kiếm web performance
 
+## Room on the graphics card, December 2026
+
+A budget of memory now belongs to a window: 150 MB on low at 1280 × 720, 280 on medium at 1440 × 900 and 450 on high at 1920 × 1080, each with as many pixels to one of the window's as the level draws (1, 1.5 and 2). In a larger window only what is drawn into may grow. The figures stand in `render/gpuMemory.ts`, and `world-memory.mjs` fails where the open world is over them.
+
+What gave the room, none of it to be seen:
+
+- The canvas of the open world has no depth of its own any more, which nothing used: 4 bytes a pixel. The picture before it that is drawn with several samples lost a second one that three makes and nobody reads: 4 more.
+- Light is packed into 4 bytes a pixel instead of 8 from 2.5 million pixels on, with all of its samples and in the glow as well. At 1920 × 1080 and pixel ratio 2 the picture moves by 0.6 of 255 on average.
+- A shadow map keeps one byte of colour a pixel beside its depth instead of four.
+- On low the figures, the blades, the fists and the great sword of the open world have pictures of half their size, made by the browser in 10 ms each from what was loaded anyway. At 844 × 390 no pixel moves by more than 22 of 255, and even at 1920 × 1080 the two cannot be told apart.
+- Whoever leaves takes the model of his calling along: a minute after the last fist fighter or array master has gone it is let go of, which gives 52 MB back above low. The next one is drawn as the ronin until his own is loaded again, as the first one always was.
+
+The open world is measured at the dock with all three classes about and the great sword called, the Tower in winter with everything loaded. "Before" had no great sword in it, which is another 12 MB.
+
+| Window, pixel ratio | Drawn into, open world | Open world, before → after | Tower, before → after | Budget |
+| --- | ---: | ---: | ---: | ---: |
+| Low, 844 × 390 | 7 | 132 → 70 | 92 → 82 | 150 |
+| **Low, 1280 × 720** | 20 | 147 → 83 | 105 → 95 | 150 |
+| Low, 1920 × 1080 | 45 | 177 → 107 | 130 → 120 | 175 |
+| Medium, 1280 × 720 | 50 | 189 → 190 | 138 → 121 | 280 |
+| Medium, 1920 × 1080 | 99 | 246 → 239 | 191 → 169 | 280 |
+| **Medium, 1440 × 900, ratio 2 (drawn at 1.5)** | 98 | 288 → 238 | 230 → 168 | 280 |
+| High, 1280 × 720 | 82 | 225 → 222 | 175 → 152 | 450 |
+| High, 1920 × 1080 | 159 | 312 → 299 | 256 → 229 | 450 |
+| **High, 1920 × 1080, ratio 2** | 281 | 586 → 421 | 507 → 351 | 450 |
+
 ## Room for more picture, December 2026
 
 What stands still in the open world is now drawn by kind: all that has the same shape and the same material is one draw, however much of it is in view (`src/render/shore/copies.ts`). The rows are written again only when other pieces come into view. Triangles stay within 3.3% of what they were in every scene, and in most of them they are the same.
@@ -62,7 +88,7 @@ What is drawn into grows with the window, so the room in that table is not there
 | High, 1440 × 900, ratio 2 | 301 | 425 | 358 | 450 |
 | High, 1920 × 1080, ratio 2 | 462 | **586** | **507** | 450 |
 
-So nothing can be added on low, and little on medium, until something shrinks: the figures of the other classes, which take 50 MB at every level, or what is drawn into. The budgets are a proposal of the plan and name no window. Either they get one, or the levels have to come down to them. `world-profile.mjs` and `world-hub-profile.mjs` open windows of 1440 × 900 at most, at pixel ratio 1, and without the other classes, so that they warn of none of this.
+So nothing could be added on low, and little on medium, until something shrank: the figures of the other classes, which take 50 MB at every level, or what is drawn into. The step above did both, and gave each budget its window. `world-profile.mjs` and `world-hub-profile.mjs` open windows of 1440 × 900 at most, at pixel ratio 1, and without the other classes, so that they warn of none of this.
 
 The Tower draws 98–105 times on low and 140–151 times on medium and high, before and after.
 

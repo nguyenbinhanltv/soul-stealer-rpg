@@ -4,13 +4,14 @@ import { heritage } from '../world/heritage';
 import { ringCenter, ringRadius } from '../world/versus';
 import { court } from '../world/runs';
 import { WorldCompanions } from './worldCompanions';
-import { figures, WorldActor, WorldCast } from './worldActor';
+import { figures, WorldActor, WorldCast, type Figure } from './worldActor';
 import { Governor, pressure, settingsFor, stepsOf } from './quality';
 import { FieldShadows, labelScale, plainAnimal, shadowsAt } from './worldQuality';
 import { Marks } from './worldFinery';
 import { pureWorn } from '../world/looks';
 import { PostPipeline } from './post';
 import { GpuMemory } from './gpuMemory';
+import { shadowTarget } from './targets';
 import { PassMeter } from './meter';
 import type { PondContext } from './world/water';
 import { createWeatherLayer } from './world/weather';
@@ -52,7 +53,6 @@ import {
   type Point,
 } from '../world/shore';
 import type { LoadedAssets } from './assets';
-import type { AssetName } from './contracts';
 import { Glide } from './glide';
 import { radial, Shore } from './shore';
 
@@ -72,6 +72,8 @@ type Avatar = {
   target: Pose;
   departed?: { pose: Pose; since: number; tick: number };
 };
+/** Milliseconds that the model of a calling is kept after the last of them has gone. */
+const LINGER = 60_000;
 const stageShot = { distance: 8.4, pitch: 0.17, lift: 1.05, fov: 32 };
 const ink = '#e9e6df',
   silk = '#dddcd5',
@@ -95,7 +97,7 @@ export class WorldView {
   onSwing?: (e: Effect, self: Point, winter: boolean) => void;
   private impact = -Infinity;
   private direction = 0;
-  private canvas = new T.WebGLRenderer({ antialias: false, alpha: false, powerPreference: 'high-performance' });
+  private canvas = new T.WebGLRenderer({ antialias: false, alpha: false, depth: false, powerPreference: 'high-performance' });
   private scene = new T.Scene();
   private readonly cast: WorldCast;
   private readonly governor: Governor;
@@ -141,7 +143,9 @@ export class WorldView {
   private readonly predicted = this.motion.position;
   private lastArea = '';
   private readonly closed = new AbortController();
-  private readonly calledAt: Partial<Record<AssetName, number>> = {};
+  private readonly calledAt: Partial<Record<Figure, number>> = {};
+  /** When somebody was last about who is drawn with them. */
+  private readonly metAt = new Map<Figure, number>();
   private readonly hands = [new T.Vector3(), new T.Vector3()] as const;
   /** Where he looked at his last clean block. */
   private guarded = 0;
@@ -182,6 +186,7 @@ export class WorldView {
     this.canvas.shadowMap.enabled = true;
     this.canvas.shadowMap.type = T.PCFShadowMap;
     Object.assign(this.light.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20, far: 62 });
+    this.light.shadow.camera.updateProjectionMatrix();
     this.light.shadow.normalBias = 0.028;
     this.resize();
     if (new URLSearchParams(location.search).has('automation'))
@@ -200,6 +205,7 @@ export class WorldView {
     if ((['quality', 'adaptive', 'targetFps'] as const).every((k) => settings[k] === before[k])) return;
     this.governor.reset(stepsOf(settings.quality));
     this.resolution();
+    void this.assets.setSmall(settings.quality === 'low').catch(() => {});
   }
   /** For the browser checks, see `Shore.seen`. */
   seen() {
@@ -213,7 +219,9 @@ export class WorldView {
     settings: Settings,
   ) {
     try {
+      const small = assets.setSmall(settings.quality === 'low');
       await assets.loadLate(signal, (f) => progress(f * 0.92), ['gate', 'brute', 'ferry', 'warden']);
+      await small;
       signal.throwIfAborted();
       return new WorldView(host, assets, settings);
     } catch (e) {
@@ -302,7 +310,7 @@ export class WorldView {
     this.light.castShadow = size > 0;
     if (size !== shadow.mapSize.x || !size) {
       shadow.map?.dispose();
-      shadow.map = null;
+      shadow.map = size ? shadowTarget(size) : null;
       if (size) shadow.mapSize.set(size, size);
     }
     const scale = labelScale(devicePixelRatio, ratio);
@@ -326,9 +334,24 @@ export class WorldView {
   /** Fetches the models of the callings that are about. One that failed is asked for again later. */
   private call(a: Pose) {
     const figure = figures[a.calling ?? 'sword'];
-    if (figure === 'ronin' || this.assets.has(figure) || performance.now() - (this.calledAt[figure] ?? -Infinity) < 15000) return;
-    this.calledAt[figure] = performance.now();
+    if (figure === 'ronin') return;
+    const now = performance.now();
+    this.metAt.set(figure, now);
+    if (this.assets.has(figure) || now - (this.calledAt[figure] ?? -Infinity) < 15000) return;
+    this.calledAt[figure] = now;
     this.assets.loadLate(this.closed.signal, undefined, [figure]).catch(() => {});
+  }
+  /** Lets go of the models of callings that nobody here has had for a while. Whoever comes with one is drawn as the ronin
+   * until it is back, as at the first time. */
+  private letGo(now: number) {
+    for (const [figure, met] of this.metAt) {
+      if (now - met < LINGER || !this.assets.has(figure)) continue;
+      if ([...this.actors.values()].some(({ actor }) => actor.model === figure)) continue;
+      this.cast.forget(figure);
+      this.assets.drop(figure);
+      this.metAt.delete(figure);
+      delete this.calledAt[figure];
+    }
   }
   /** Tá Lực: where the third blow goes while the player may still turn it, see `turn` in the frame. */
   private waiting(link: WorldLink, frame: Frame, self: Pose, input: Point) {
@@ -843,6 +866,7 @@ export class WorldView {
       v.target = a;
       this.play(v, a === self ? local : a, dt, a === self, link, time, input);
     }
+    this.letGo(begun);
     this.shadows.draw(this.actors.values(), !this.map.apart, this.actors.size);
     this.threats.draw(link.actors.values(), frame, p, time - this.stamp / 1000, dt, time, this.settings.patterns);
     this.waiting(link, frame, self, input);

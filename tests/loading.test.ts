@@ -84,3 +84,60 @@ it('falls back to original files if compact models cannot decode', async () => {
   expect(files.some(f => f.includes('/assets/ronin.glb'))).toBe(true);
   library.dispose();
 });
+
+/** Every model has one picture. It says how large it is, and whether it is closed. */
+function mockPictures() {
+  mockFiles();
+  const bitmap = (width: number) => ({ width, height: width, close: vi.fn() }) as unknown as ImageBitmap;
+  vi.stubGlobal('createImageBitmap', async (_: unknown, { resizeWidth }: ImageBitmapOptions) => bitmap(resizeWidth ?? 2048));
+  vi.mocked(GLTFLoader.prototype.parseAsync).mockImplementation(async () => {
+    const it = model();
+    const map = new Texture(bitmap(2048));
+    map.userData.packed = new Blob();
+    const mesh = new Mesh(undefined, new MeshBasicMaterial({ map }));
+    mesh.name = 'body';
+    it.scene.add(mesh);
+    return it;
+  });
+}
+const pictureOf = (library: LoadedAssets, name: 'ronin' | 'brush' | 'vophu') => (library.parts(name, 'body')[0].material as unknown as MeshBasicMaterial).map!;
+const widthOf = (library: LoadedAssets, name: 'ronin' | 'brush' | 'vophu') => (pictureOf(library, name).image as ImageBitmap).width;
+
+it('has the pictures of the models at half their size, also of those that come later, and gives their size back', async () => {
+  mockPictures();
+  const { signal } = new AbortController();
+  const library = await LoadedAssets.load('/', () => {}, signal);
+  const whole = pictureOf(library, 'ronin').image as ImageBitmap;
+  const gone = vi.fn();
+  pictureOf(library, 'ronin').addEventListener('dispose', gone);
+  await library.setSmall(true);
+  await library.loadLate(signal, undefined, ['vophu']);
+  expect(widthOf(library, 'ronin')).toBe(1024);
+  expect(widthOf(library, 'vophu')).toBe(1024);
+  // The marks of the brush are seen large.
+  expect(widthOf(library, 'brush')).toBe(2048);
+  // The card has to make room of another size, and the old picture may not stay in memory.
+  expect(gone).toHaveBeenCalledTimes(1);
+  expect(whole.close).toHaveBeenCalledTimes(1);
+  await library.setSmall(false);
+  expect(widthOf(library, 'ronin')).toBe(2048);
+  // Who changes his mind before it is done gets what he wanted last.
+  await Promise.all([library.setSmall(true), library.setSmall(false)]);
+  expect(widthOf(library, 'vophu')).toBe(2048);
+  library.dispose();
+});
+
+it('lets go of a model and fetches it again when it is asked for', async () => {
+  mockPictures();
+  const { signal } = new AbortController();
+  const library = await LoadedAssets.load('/', () => {}, signal);
+  await library.loadLate(signal, undefined, ['vophu']);
+  const { image } = pictureOf(library, 'vophu');
+  library.drop('vophu');
+  library.drop('vophu');
+  expect(library.has('vophu')).toBe(false);
+  expect((image as ImageBitmap).close).toHaveBeenCalledTimes(1);
+  await library.loadLate(signal, undefined, ['vophu']);
+  expect(library.has('vophu')).toBe(true);
+  library.dispose();
+});

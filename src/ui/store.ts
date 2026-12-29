@@ -11,6 +11,7 @@ import { settingsOf, type Chosen, type Settings } from '../engine/settings';
 import { BLANK, type SoulRecord } from '../engine/souls';
 import type { ArmsId, Bane, BiomeId, BladeArchetype, BladePhase, BladeTier, BlessingId, BondId, DamageSource, EnemyKind, Exhibit, FormationId, LordKind, OathId, OmenId, VolleyState, WavePhase } from '../game/types';
 import type { BoardView, DailyTrial, Entry, Own } from '../net/ladder';
+import type { MemoryReport } from '../render/gpuMemory';
 import type { PassCosts } from '../render/meter';
 import type { PaintStyle } from '../render/painting';
 import type { Group, Stop } from './hub/way';
@@ -57,7 +58,7 @@ export interface PerfSample {
   geometries: number;
   textures: number;
   /** Bytes that the graphics card is asked to hold. */
-  gpuMemory: number;
+  gpuMemory: MemoryReport;
   programs: number;
   dpr: number;
   passes: PassCosts | null;
@@ -292,7 +293,7 @@ export const INITIAL_HUD: HudState = {
   banner: null,
   downfall: null,
   debug: false,
-  perf: { fps: 0, frameMs: 0, scriptMs: 0, calls: 0, triangles: 0, geometries: 0, textures: 0, gpuMemory: 0, programs: 0, dpr: 1, passes: null },
+  perf: { fps: 0, frameMs: 0, scriptMs: 0, calls: 0, triangles: 0, geometries: 0, textures: 0, gpuMemory: { textures: 0, targets: 0, geometry: 0, total: 0, pixels: 0 }, programs: 0, dpr: 1, passes: null },
   fight: null,
   awaits: false,
   rewindReady: false, drill: 0,
