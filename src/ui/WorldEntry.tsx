@@ -240,6 +240,8 @@ export default function WorldEntry({
   async function enter(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!account || busy || posting.current) return;
+    const arena = (e.nativeEvent as SubmitEvent).submitter?.dataset.to === 'arena';
+    if (arena && !account.linked) return say(t('arena.unlinked'));
     if (newcomer) {
       void enterLandscape();
       return join(newcomer);
@@ -304,7 +306,7 @@ export default function WorldEntry({
     } finally {
       posting.current = null;
     }
-    join();
+    join(undefined, arena);
   }
   if (shown)
     return (
@@ -430,6 +432,11 @@ export default function WorldEntry({
                   create: 'Vào thế giới',
                 }[act]}
             {!touch && act !== 'erase' && <KeyHint pad="start">Enter</KeyHint>}
+          </button>
+        )}
+        {account?.arena && account.name && !account.pending && !account.leaving && (
+          <button type="submit" className="button display" data-to="arena" disabled={busy}>
+            {t('glossary.arena')}
           </button>
         )}
         {account?.leaving && (

@@ -169,7 +169,8 @@ it('never colours what a player does like a danger, whatever he plays', () => {
     for (const family of [undefined, ...families]) {
       expect(warm(inkFor({ type, family }))).toBe(false);
       if (family) expect(inkFor({ type, family })).toBe(FAMILY_COLORS[family]);
-      expect(warm(inkFor({ type, family, hostile: true }))).toBe(true);
+      // What lands on a rival is the end of a blow from the own side.
+      expect(warm(inkFor({ type, family, hostile: true }))).toBe(type !== 'hit');
     }
   const { fx, scene, frame } = effects(),
     /** The one warm thing there is: what a fist kicks up is the sand it stands on. */

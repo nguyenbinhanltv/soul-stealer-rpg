@@ -1,6 +1,6 @@
 import type { BladePhase } from '../game/types';
 import { useT } from '../i18n/useT';
-import { memberState, type Threat } from '../world/hub';
+import { memberState, within, type Threat } from '../world/hub';
 import { actionTip, nextSoul } from '../world/resources';
 import { equippedArt } from '../world/arts';
 import { memo, useId, type ReactNode } from 'react';
@@ -232,19 +232,20 @@ export function Compass({ frame: f, self, actors, team, ping, dest }: Group & { 
 }
 
 export function Companions({ frame: f, self, actors, team, ping, open }: Group & { open: (id: string) => void }) {
+  const t = useT('world');
   const members = team?.members.filter((m) => m.id !== self.id);
   if (!members?.length) return null;
   return (
     <nav className="hub-team" aria-label="Tổ đội">
       {members.map((m) => {
         const nearby = actors.find((a) => a.id === m.id);
-        const distant = m.area !== f.area;
+        const distant = !within(m, f.area);
         const state = f.areaPreview ? memberState(m, f.area, self) : undefined;
         const status = state ? state.detail :
           m.online === false
             ? 'Nối lại…'
             : distant
-              ? marks(m.area).dock.label
+              ? m.arena ? t('glossary.arena') : marks(m.area).dock.label
               : !nearby
                 ? 'Chưa cập nhật'
                 : !nearby.hp
@@ -266,7 +267,7 @@ export function Companions({ frame: f, self, actors, team, ping, open }: Group &
               {here && <Mark of="hollow" says={ping.text + ' · ' + Math.ceil(distance(self, ping)) + ' m'} />}{' '}
               {state?.danger && state.sign + ' '}{status || (nearby && nearby.hp + '/' + nearby.max)}
             </span>
-            {state ? <Meter label={m.name} value={state.ratio} text={state.detail} /> : !status && nearby && (
+            {state ? !m.arena && <Meter label={m.name} value={state.ratio} text={state.detail} /> : !status && nearby && (
               <Meter label={m.name} value={nearby.hp / nearby.max} text={nearby.hp + ' / ' + nearby.max} />
             )}
           </button>
@@ -327,6 +328,8 @@ export function Commands({ hero, frame: f, self, touch, trying, invite, mute, ac
   );
   const auto = v('Tự chém');
   const forge = v('Kiếm phổ');
+  // Neither the map nor what belongs to the way is of any use in the arena.
+  const outside = !trying && !f.arena;
   return (
     <>
       {trying ? (
@@ -336,8 +339,8 @@ export function Commands({ hero, frame: f, self, touch, trying, invite, mute, ac
         </nav>
       ) : (
         <nav className="hub-tools" aria-label="Tiện ích">
-          {touch && utility('forge', forge, <Icon name="book" />)}
-          {utility('party', 'Đồng hành', <Icon name="party" />, !touch && <ActionHint action="myriad" pad="l2" />)}
+          {touch && outside && utility('forge', forge, <Icon name="book" />)}
+          {outside && utility('party', 'Đồng hành', <Icon name="party" />, !touch && <ActionHint action="myriad" pad="l2" />)}
           {utility('help', 'Trình đơn', <Icon name="settings" />, !touch && <KeyHint pad="start">Esc</KeyHint>)}
           {touch &&
             !f.practice &&
@@ -358,8 +361,8 @@ export function Commands({ hero, frame: f, self, touch, trying, invite, mute, ac
       )}
       {!touch && (
         <nav className="arsenal hub-keys" aria-label="Điều khiển">
-          {!trying && hex('forge', forge, <Icon name="book" />, <ActionHint action="cycleTarget" pad="l1" />)}
-          {!trying && hex('map', 'Bản đồ', <Icon name="map" />, <ActionHint action="wheel" pad="north" />)}
+          {outside && hex('forge', forge, <Icon name="book" />, <ActionHint action="cycleTarget" pad="l1" />)}
+          {outside && hex('map', 'Bản đồ', <Icon name="map" />, <ActionHint action="wheel" pad="north" />)}
           {!trying &&
             !f.practice &&
             hex('toggleAuto', auto, <Icon name="wheel" />, <ActionHint action="toggleAuto" pad="r3" />)}

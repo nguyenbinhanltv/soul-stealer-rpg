@@ -70,14 +70,15 @@ it.skipIf(!url)('answers as before while the feature is closed, and only writes 
   lodge(
     async (t, pg) => {
       const b = t.browser();
-      expect(Object.keys(await b.read()).sort()).toEqual(['callings', 'invite', 'name', 'provider', 'status', 'v']);
+      // Everything else is open here, and the arena says so.
+      expect(Object.keys(await b.read()).sort()).toEqual(['arena', 'callings', 'invite', 'name', 'provider', 'status', 'v']);
       const back = await b.prove('signin', 'river');
       const { callings } = back;
-      expect(back).toEqual({ status: 200, name: null, invite: true, callings, v: VERSION, provider: 'Làng Trúc', pending: {} });
+      expect(back).toEqual({ status: 200, name: null, invite: true, callings, arena: true, v: VERSION, provider: 'Làng Trúc', pending: {} });
       expect(await b.post({ action: 'confirm' })).toEqual({ status: 403, error: 'Mã mời không đúng' });
       expect(await b.post({ action: 'confirm', ...fighter })).toEqual({ status: 200, ok: true });
       const home = await b.read();
-      expect(Object.keys(home).sort()).toEqual(['callings', 'invite', 'linked', 'name', 'provider', 'status', 'v']);
+      expect(Object.keys(home).sort()).toEqual(['arena', 'callings', 'invite', 'linked', 'name', 'provider', 'status', 'v']);
       expect(await b.read('/world/journal')).not.toHaveProperty('account');
       // Unknown words, as they were.
       expect(await b.post({ action: 'codes' })).toMatchObject({ status: 409 });

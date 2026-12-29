@@ -1,0 +1,61 @@
+import type english from '../en/arena';
+import { areaLike } from '../phrase';
+import names from './glossary';
+
+export default areaLike<typeof english>()({
+  enter: `Vào ${names.arena}`,
+  leave: `Rời ${names.arena}`,
+  unlinked: `Liên kết tài khoản để vào ${names.arena}.`,
+  find: 'Tìm đối thủ',
+  answer: 'Xem lời mời',
+  search: 'Tìm trận',
+  record: 'Kết quả',
+
+  nobody: 'Chưa có ai rảnh. Hãy bật cờ rồi chờ đối thủ.',
+  rooms: '{on}/{limit} sàn đang đấu',
+  asks: '{name} mời giao đấu',
+  asksEven: '{name} mời giao đấu cân bằng',
+  waits: 'Chờ {name} trả lời',
+  flagged: 'Cờ {kind} đã bật. Ai bật cờ cùng loại sẽ vào trận với bạn.',
+  flying: 'Đang bật cờ {kind}',
+  resting: 'Đấu tiếp được sau {seconds} giây',
+  barred: 'Hiện chưa thể giao đấu.',
+
+  strength: 'Sức đấu',
+  own: 'Sức thật',
+  even: 'Cân bằng',
+  ownText: 'HP, lực và tốc lấy từ nhân vật của bạn. Thú, phước và đồ dùng một lần không tính.',
+  relicsText: 'Áo và ngọc cũng không có tác dụng trong trận.',
+  evenText: 'Cả hai dùng chỉ số chuẩn của lớp.',
+  ring: `Trận diễn ra trong ${names.arena}. Đấu xong bạn trở lại đây.`,
+
+  raise: 'Bật cờ',
+  lower: 'Hạ cờ',
+  challenge: 'Thách đấu',
+  accept: 'Nhận lời',
+  decline: 'Từ chối',
+  withdraw: 'Rút lời mời',
+
+  you: 'Bạn',
+  base: 'Gốc của lớp',
+  forge: 'Cường hóa',
+  weapon: 'Vũ khí',
+  charm: 'Bùa',
+  skills: 'Kỹ năng',
+  line: 'Nét khắc',
+  blow: 'Đòn thường',
+  swordSecond: names.blade,
+  fistSecond: 'Song Kình',
+  sealSecond: 'Bày Trận',
+  recovery: 'Thu đòn',
+  seconds: '{n} giây',
+
+  begins: 'Vào trận sau {seconds} giây',
+  tally: 'Gây {mine}% · Chịu {theirs}%',
+  over: 'Hết giờ, ai còn tỉ lệ HP cao hơn sẽ thắng. Ra khỏi vòng là bỏ cuộc.',
+  call: 'Hủy trận',
+  concede: 'Bỏ cuộc',
+  concedeAsk: 'Trận này tính là thua.',
+  concedeSure: 'Xác nhận bỏ cuộc',
+  goOn: 'Đánh tiếp',
+});

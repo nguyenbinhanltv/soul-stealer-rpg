@@ -112,7 +112,7 @@ Cảm Khí, Dẫn Khí, Khai Khiếu, Tụ Nguyên, Ngưng Phách, Ngự Vật, 
 
 ## Giao đấu khác lớp
 
-Mọi lớp vào được đấu tay đôi, cờ PvP và chiến bang. Ai cũng có 300 HP. Trang bị, võ cảnh và sở trường không cộng lực, như trước.
+Mọi lớp vào được đấu tay đôi, cờ PvP và chiến bang. Ai cũng có 300 HP. Trang bị, võ cảnh và sở trường không cộng lực, như trước. Phần này nói về bãi ở Băng Hồ khi cờ `arena` tắt, và về chiến bang. Trận trong [Võ Đài](#võ-đài) có số liệu riêng.
 
 | | Võ phu | Kiếm Sĩ | Trận sư |
 | --- | --- | --- | --- |
@@ -141,3 +141,69 @@ Số liệu ở trên do máy tìm: người chơi giả lập trong `tests/worl
 - **Chưa đạt ở từng mức:** Võ phu giỏi thắng Kiếm Sĩ giỏi 60%, Trận sư giỏi thắng Võ phu giỏi 57%.
 - **Chưa đo:** người thật, trận hai người mỗi bên trong chiến bang, hai bên khác tay nghề. Trận sư có thể mạnh hơn trong chiến bang vì vòng trúng nhiều người.
 - **Trước khi bật cờ:** nên cho người thật đấu thử rồi chỉnh lại `bouts.ts`.
+
+## Võ Đài
+
+Nằm sau cờ `arena`, đang tắt trên bản công khai. Cách bật, giới hạn và cách rút lại ở [operations.md](operations.md#võ-đài). Mỗi người đấu bằng sức của chính mình, theo hàm `numbers` trong [`src/world/bouts.ts`](../../src/world/bouts.ts). Máy chủ, trang và máy đấu giả lập cùng gọi hàm này.
+
+| Từ Thế Giới Mở | Trong trận |
+| --- | --- |
+| HP tối đa | 200 × HP nhân vật ÷ HP gốc của lớp |
+| Lực | Sức đòn của lớp × lực ÷ 100 |
+| Tốc | Rút ngắn phần thu đòn, 19 khung ở tốc 100. Phần báo trước vẫn là 40 khung |
+| Cảnh giới | Đã nằm trong HP và lực, không cộng thêm lần nữa |
+| Nét Lưỡi rộng | Mọi đòn thường xa hơn 3% và nhẹ hơn 2% |
+| Nét Nhẹ chân | Lướt thoát một đòn thì được trả lại 9 khung hồi lướt |
+| Thú, phước, đồ dùng một lần | Không mang vào |
+
+- **Trước trận:** hai bên thấy Lực chiến của nhau và từng phần tạo nên nó.
+- **Hết 120 giây:** so phần trăm HP còn lại.
+- **Cân bằng:** lời mời hoặc cờ có lựa chọn này thì cả hai dùng số của nhân vật mới.
+
+Số của nhân vật mới, 200 HP:
+
+| | Võ phu | Kiếm Sĩ | Trận sư |
+| --- | --- | --- | --- |
+| Đòn thường | 16 HP, tầm 2,3 m | 10 HP, tầm 3,1 m | 8,5 HP, tầm 4,4 m |
+| Bấm đánh được từ | 3 m | 3,7 m | 5,1 m |
+| Nút phi kiếm | Lao tới đích trong 8,5 m | Phóng kiếm, tầm 9,5 m | Vòng 3 m, đặt trong 7,25 m |
+| HP mất vì nút phi kiếm | 23,8, 25,9 hoặc 29,2 | 22, 24 hoặc 27 | 22,2, 24,2 hoặc 27,3 |
+| Tốc độ đi khi đang ra đòn | 50% | 25% | 25% |
+
+### Cân bằng trong Võ Đài
+
+Đo bằng `node scripts/verify/world-duels.mjs`, giữa hai nhân vật mới. Đây vẫn là người chơi giả lập, chưa có trận nào giữa người thật. Tỉ lệ là phần thắng của bên thứ nhất. Cột "Số cũ" đo bằng cùng cách, với số liệu của bãi Băng Hồ ở 200 HP, 1.800 trận mỗi ô. Cột "Số đang dùng" gộp ba lượt với ba bộ hạt giống khác nhau, 4.500 trận mỗi ô.
+
+| Bên thứ nhất gặp bên thứ hai | Tay nghề | Số cũ | Số đang dùng | Một trận dài |
+| --- | --- | ---: | ---: | ---: |
+| Võ phu gặp Kiếm Sĩ | Mới | 46% | 47% | 34 giây |
+| | Quen | 48% | 47% | 56 giây |
+| | Giỏi | 45% | 47% | 101 giây |
+| Trận sư gặp Kiếm Sĩ | Mới | 56% | **44%** | 42 giây |
+| | Quen | 54% | 48% | 68 giây |
+| | Giỏi | 52% | 48% | 113 giây |
+| Võ phu gặp Trận sư | Mới | 55% | 55% | 35 giây |
+| | Quen | 46% | 53% | 59 giây |
+| | Giỏi | **36%** | 47% | 101 giây |
+
+- **Chưa đạt:** Trận sư mới gặp Kiếm Sĩ mới còn 44%, ngoài khoảng 45–55%. Võ phu mới gặp Trận sư mới nằm sát mép trên, có lượt đo ra 55,5%. Hai ô này để bước Vf và 6a chỉnh, trước khi mở xếp hạng.
+- **Sai số:** cùng một ô chênh 1–3 điểm giữa các lượt đo.
+- **Trận dài:** người chơi giỏi đấu trung bình 101–113 giây, gần hết 120 giây. Bước Vc định mỗi hiệp tối đa 90 giây, nên nhiều hiệp giữa hai người giỏi sẽ phải phân định bằng phần trăm HP.
+- **Bài thử:** `tests/world/arenaBalance.test.ts` giữ chặt hai ô: Trận sư mới gặp Kiếm Sĩ mới, ô tệ nhất hiện nay, và Võ phu giỏi gặp Trận sư giỏi, ô mà bộ số này đã sửa. Các cặp còn lại chỉ được nhìn sơ, lấy trung bình ba mức tay nghề, nên bài thử không thấy khi một mức lên và một mức xuống. Sau khi đổi số, chạy lại lệnh đo. Thêm `--strict` thì lệnh báo lỗi khi còn ô ngoài 45–55%.
+
+Bên yếu hơn thắng bao nhiêu, khi hai người cùng lớp và cùng tay nghề. Phần chênh Lực chiến chia đều cho HP và lực, 3.000 trận mỗi ô:
+
+| Kém Lực chiến | Võ phu | Kiếm Sĩ | Trận sư | Chung |
+| ---: | ---: | ---: | ---: | ---: |
+| 5% | 48% | 39% | 41% | 43% |
+| 10% | 49% | 37% | 37% | 41% |
+| 20% | 25% | 30% | 27% | 27% |
+
+- **Tay nghề càng cao thì chênh lệch càng nhẹ.** Kém 20%, người mới thắng 18%, người quen 30%, người giỏi 35%.
+- **Võ phu gặp Võ phu:** chênh tới 10% gần như không đổi gì, vì Song Kình vẫn cần chín lần trúng để hạ đối thủ ở cả hai bên. Tới 20% thì bên mạnh cần tám, bên yếu cần mười.
+
+Điều rút ra khi tìm số, để bước Vf khỏi làm lại:
+
+- **Máy đấu quá đều tay thì kết quả không đáng tin.** Võ phu mới gặp Trận sư mới, đổi `stride` của Võ phu từ 0,40 sang 0,41 làm một cự ly nhảy từ 70% xuống 39%. Người thật không thể nhận ra thay đổi nhỏ như vậy.
+- **Vì thế người chơi giả lập của Võ Đài có thêm `varies`.** Phản xạ, cự ly và lúc bấm lệch nhau một chút sau mỗi đòn. Thiếu nó, hai người cùng lớp bấm nút phi kiếm cùng một khung suốt trận, lướt qua nhau và hòa 0–0. Các con số đo trước khi có đủ `varies` không so được với bảng trên.
+- **Võ phu gặp Trận sư dốc theo tay nghề:** người mới thì Võ phu lợi, người giỏi thì Trận sư lợi. Giảm lực Song Kình làm dốc thoải hơn nhưng Võ phu yếu đi. Thu ngắn tầm đặt trận thì kéo Võ phu lên gần đều ở mọi tay nghề. Kết hợp cả hai từng cho cặp này 52, 50 và 46%, nhưng khi đó Kiếm Sĩ thắng cả hai lớp kia. Phải chỉnh cả ba lớp cùng lúc. Các số trong mục này đo trước khi `varies` có phần lệch lúc bấm, nên chỉ dùng để biết hướng.

@@ -705,6 +705,7 @@ export class Zone {
       return;
     }
     p.noTargetUntil = -1;
+    p.truce = 0;
     p.rebated = 0;
     p.cast = this.t + own.cooldown;
     if (draws) this.animate(p, 'inscribe', own.total);
@@ -1013,6 +1014,7 @@ export class Zone {
         const m = this.targets(p, moves[p.calling].start)[0];
         if (m || p.slashUntil >= t) {
           p.mounted = false;
+          p.truce = 0;
           p.handCut = p.slashUntil >= t;
           if (m) p.face = toward(p, m);
           p.branch = !p.slipped && p.slashUntil >= t && follow(t - p.endDash, p.stats.skills.includes('pursuit'));
@@ -1064,7 +1066,7 @@ export class Zone {
     }
   }
   private hurt(p: Fighter, damage: number, cause?: Mob) {
-    if (p.immune > this.t || !alive(p)) return;
+    if (p.immune > this.t || p.truce > this.t || !alive(p)) return;
     if (p.turned > this.t) return void this.emit('parry', p, 0);
     p.mounted = false;
     const taken = Math.min(p.hp, damage);
@@ -1112,6 +1114,8 @@ export class Zone {
     for (const p of this.people.values()) {
       if (!alive(p) || !this.inBlow(m, p) || (m.kind === 'dummy' ? p.train <= t : this.area === 'shore' && safe(p)))
         continue;
+      // Not even a dodge or a guard gains anything while nothing can happen to him.
+      if (p.truce > t) continue;
       const training = m.kind === 'dummy';
       p.mounted = false;
       if (!training) p.combat = t + sec(5);

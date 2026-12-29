@@ -1,5 +1,6 @@
 /** English. Every other dictionary is measured by this one. `carried` is not in it, because the page carries that itself. */
 import account from './account';
+import arena from './arena';
 import arms from './arms';
 import choices from './choices';
 import common from './common';
@@ -18,4 +19,4 @@ import title from './title';
 import world from './world';
 import worldSettings from './worldSettings';
 
-export default { account, arms, choices, common, controls, fight, foes, gifts, glossary, hub, keys, lobby, notices, relics, settings, title, world, worldSettings };
+export default { account, arena, arms, choices, common, controls, fight, foes, gifts, glossary, hub, keys, lobby, notices, relics, settings, title, world, worldSettings };

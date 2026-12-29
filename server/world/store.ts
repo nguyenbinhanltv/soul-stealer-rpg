@@ -68,8 +68,9 @@ export type LocationState = Point & {
   until?: Partial<Record<'dash' | 'cast' | 'cool' | 'combat', number>>;
   auto?: boolean;
 };
-/** The optional third value travels on a ferry ticket only. It is never part of a saved location. */
-export type Positions = [string, LocationState, { pet: Pet; ticks: number }?][];
+/** The optional third value travels on a ferry ticket and into the arena, the fourth into the arena only: the souls that are
+ * carried and until when a blessing holds. They are never part of a saved location. */
+export type Positions = [string, LocationState, { pet: Pet; ticks: number }?, { souls: number; blessing: number }?][];
 export type Checkpoint = { t: number; state: ZoneState };
 export type Crossing = { ticket: string; from: Area; to: Area; expires: number; seats: Positions };
 export const initial = (): LocationState => ({ ...origin, hp: 120, area: 'shore', owner: 1, readyAt: 0 });
@@ -290,6 +291,10 @@ export class WorldStore {
       [key, digest(token)],
     );
     return account;
+  }
+  /** Whether the arena is there for this one, or for somebody who has no fighter yet. */
+  arena(id = '') {
+    return ['realm', 'arena'].every((f) => this.flags.includes(f as Feature)) && (!this.preview.size || this.preview.has(id));
   }
   /** What somebody new may be. Empty while there is no choice for everybody. */
   get callings(): readonly Calling[] {

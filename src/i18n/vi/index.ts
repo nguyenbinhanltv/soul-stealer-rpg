@@ -1,6 +1,7 @@
 /** Vietnamese. */
 import type english from '../en';
 import account from './account';
+import arena from './arena';
 import arms from './arms';
 import choices from './choices';
 import common from './common';
@@ -19,4 +20,4 @@ import title from './title';
 import world from './world';
 import worldSettings from './worldSettings';
 
-export default { account, arms, choices, common, controls, fight, foes, gifts, glossary, hub, keys, lobby, notices, relics, settings, title, world, worldSettings } satisfies Record<keyof typeof english, unknown>;
+export default { account, arena, arms, choices, common, controls, fight, foes, gifts, glossary, hub, keys, lobby, notices, relics, settings, title, world, worldSettings } satisfies Record<keyof typeof english, unknown>;
