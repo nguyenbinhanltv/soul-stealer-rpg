@@ -1194,7 +1194,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
                     {v('Chém')}
                   </TouchButton>
                   {skillsShown(frame, self, true, actors).map(({ slot, id, rest, lacks, ready, lit }) => {
-                    const { icon, label } = face(id, calling, craft, t, v, 'short'),
+                    const { icon, label } = face(id, calling, craft, t, v, 'short', lacks && slot),
                       Rings = craft && looks[calling].gauges?.[slot];
                     return (
                       <SkillButton

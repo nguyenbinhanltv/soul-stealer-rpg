@@ -1,7 +1,7 @@
 /** Every icon of the game: lines on a 24-unit grid, drawn in the current text colour. */
 import type { BiomeId } from '../../game/types';
 
-export type IconName = BiomeId | 'map' | 'party' | 'pause' | 'performance' | 'slash' | 'dash' | 'volley' | 'fist' | 'rush' | 'brush' | 'array' | 'wheel' | 'sound' | 'silence' | 'settings' | 'book' | 'guard' | 'pierce' | 'whirl' | 'rain' | 'flash' | Landmark;
+export type IconName = BiomeId | 'map' | 'party' | 'pause' | 'performance' | 'slash' | 'dash' | 'volley' | 'fist' | 'rush' | 'brush' | 'array' | 'wheel' | 'sound' | 'silence' | 'settings' | 'book' | 'guard' | 'pierce' | 'whirl' | 'rain' | 'flash' | 'ward' | 'release' | 'quake' | 'chain' | 'drive' | 'push' | 'spin' | Landmark;
 /** Places with a name on the map of the open world. */
 type Landmark = 'dock' | 'ferry' | 'shrine' | 'gate' | 'boss' | 'bridge' | 'grove' | 'crossing' | 'ice';
 
@@ -30,6 +30,17 @@ export const DRAWINGS: Record<IconName, Drawing> = {
   fist: { path: 'M5 12V8.500A2 2 0 0 1 9 8.500V11M9 8.300V7A2 2 0 0 1 13 7V10.800M13 8A2 2 0 0 1 17 8V11.500M17 9.800A1.800 1.800 0 0 1 20.600 9.800V14C20.600 18 17.500 20.500 13 20.500C8 20.500 5 17.500 5 13V12C8 10.700 12.500 10.900 13.500 13C13.500 14.800 11.500 15.300 9 15' },
   // Two blows, one after the other.
   rush: { path: 'M3 8H13M9.500 4.500L13 8L9.500 11.500M9 16H20.500M17 12.500L20.500 16L17 19.500' },
+  // Both forearms, crossed.
+  ward: { path: 'M12 2.500L20 5.500V11.500C20 16.500 16.500 20 12 21.500C7.500 20 4 16.500 4 11.500V5.500ZM4.500 6L17.800 17.500M19.500 6L6.200 17.500' },
+  // And all that they have stopped goes out again.
+  release: { path: 'M4 20.500Q12 14.500 20 20.500M12 14V3M8 7L12 3L16 7M7 13L4.500 9M17 13L19.500 9' },
+  // Down into the ground, which breaks.
+  quake: { path: 'M12 2V11.500M8 7.500L12 11.500L16 7.500M2.500 14H21.500M12 14L9.500 17.500L11.500 21.500M6.500 14L4 18.500M17 14L20 18.500' },
+  // One blow after another, and the three that may end them: through everybody, against everybody, and round.
+  chain: { path: 'M6.500 8A4 4 0 1 0 6.510 8M12 8A4 4 0 1 0 12.010 8M17.500 8A4 4 0 1 0 17.510 8' },
+  drive: { path: 'M2.500 12H21.500M17 7.500L21.500 12L17 16.500M6.500 8.500Q4.500 12 6.500 15.500M11.500 6Q8.500 12 11.500 18' },
+  push: { path: 'M3 8H12M8.500 4.500L12 8L8.500 11.500M3 16H12M8.500 12.500L12 16L8.500 19.500M16 3Q21.500 12 16 21' },
+  spin: { path: 'M3.500 5.500Q12 1.500 20.500 5.500Q12 9.500 3.500 5.500M5.500 10.500Q12 14 18.500 10.500M8 15Q12 17.500 16 15M10.500 19.500Q12 20.500 14 19.500' },
   // A brush and the stroke that it leaves.
   brush: { path: 'M20.500 3.500L11.500 12.500M13 14L10 11C7.500 11.500 6.500 14 5.500 18.500C10 17.500 12.500 16.500 13 14M3.500 21C9 19.800 14 20 20.500 21', brushed: 'M3 19.2Q4.8 12.6 9 13.2L11.4 15Q10.8 19.2 3 19.2ZM8.4 12L16.8 2.4L20.4 3L19.8 5.4L12 14.4ZM1.8 21.6Q16.2 18 19.8 10.8Q19.8 17.4 1.8 21.6Z' },
   // A ring drawn on the ground, with a sign in it.

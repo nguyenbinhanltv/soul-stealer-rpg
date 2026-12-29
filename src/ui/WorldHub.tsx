@@ -313,9 +313,10 @@ type Controls = Live & {
   actors: readonly Pose[];
   act: (key: 'help' | 'map' | 'party' | 'forge' | 'mute' | 'toggleAuto' | 'dash' | 'slash' | Slot) => void;
 };
-/** The sign and the name of a skill. As long as he has only the first one it goes by the name his class has always given it. */
-export function face(id: string, calling: Calling, craft: object | undefined, t: Say, say: (text: string) => string, length: 'name' | 'short' = 'name') {
-  const skill = craft && looks[calling].skills[id];
+/** The sign and the name of a skill. As long as he has only the first one it goes by the name his class has always given it.
+ * `waits`: the slot of one that lacks something. */
+export function face(id: string, calling: Calling, craft: object | undefined, t: Say, say: (text: string) => string, length: 'name' | 'short' = 'name', waits?: Slot) {
+  const skill = craft && ((waits && looks[calling].waits?.[waits]) ?? looks[calling].skills[id]);
   return skill ? { icon: skill.icon, label: t(skill[length]) } : { icon: BLOWS[calling][1], label: say('Phi kiếm') };
 }
 
@@ -408,7 +409,7 @@ export function Commands({ hero, frame: f, self, touch, trying, invite, mute, re
           {hex('slash', v('Chém') + ' / Đỡ', <Icon name={slash} brushed />, <ActionHint action="slash" />)}
           {flags.keys && dash}
           {skillsShown(f, self, touch, actors).map(({ slot, id, rest, lacks, lit }) => {
-            const { icon, label } = face(id, c, craft, t, v),
+            const { icon, label } = face(id, c, craft, t, v, 'name', lacks && slot),
               Rings = craft && gauges?.[slot];
             return hex(slot, label, <Icon name={icon} brushed />, <ActionHint action={slot} />, rest, {
               ready: !rest && !lacks,
