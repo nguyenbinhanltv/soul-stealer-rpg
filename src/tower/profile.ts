@@ -1,0 +1,276 @@
+/**
+ * What somebody has reached in the Tower, as their account keeps it, and how two of these become one. The world server
+ * and the page share this file, so that a preview shows exactly what the server is going to write.
+ *
+ * Joining takes the better or the more of everything. It never takes anything away, the order does not matter, and doing
+ * it twice changes nothing: tests/tower-profile.test.ts holds it to that. So a device that has been away for a month, a
+ * reply that got lost and two devices at once all come to the same end.
+ *
+ * None of it counts outside the Tower. What the open world gets out of a run comes with a receipt (server/receipt.ts).
+ */
+import { BLADES, BONDS, ENEMIES, FORMATIONS, MAX_TIER } from '../game/config';
+import { SKILLS, starter, validBuild, type Build, type Skill } from '../game/schoolBuild';
+import type { BladeArchetype, BondId, EnemyKind, FormationId } from '../game/types';
+
+/** How far a run came. */
+export interface Reach {
+  wave: number;
+  points: number;
+  /** Seconds. */
+  time: number;
+}
+/** One that the board has played again. `at` in milliseconds. */
+export interface Proven extends Reach {
+  season: number;
+  at: number;
+}
+/** A build that he has named. When two that differ have the same name, one of them gets a number, and `called` is what it
+ * was called before. */
+export interface NamedBuild {
+  name: string;
+  called?: string;
+  blade: BladeArchetype | 'standard';
+  formation: FormationId;
+  bond?: BondId;
+  attempts: number;
+  best: number;
+  parries: number;
+}
+/** A build of the sword school and the place it had. One that was never touched is not kept. */
+export interface Preset {
+  slot: number;
+  build: Build;
+}
+type Best = { time: number; flawless: boolean };
+type Duel = { time: number; unscathed: boolean };
+
+export interface TowerProfile {
+  /** The farthest run, as his devices tell it. It goes on no board. */
+  record: Reach | null;
+  /** The farthest one that was proven. Only the server writes it, whatever a page may send. */
+  proven: Proven | null;
+  rushes: Partial<Record<RushMode, Best>>;
+  foes: Partial<Record<EnemyKind, number>>;
+  blades: Record<BladeArchetype, number>;
+  duels: Partial<Record<EnemyKind, Duel>>;
+  /** `xp` belongs to the sword school of the Tower. It is never turned into anything of the open world. */
+  school: { xp: number; bestWave: number; presets: Preset[] };
+  builds: NamedBuild[];
+  /** The four paths of the manual. */
+  manual: number[];
+  /** The days he has played and the weeks whose goal he has reached, counted from 1970. */
+  days: number[];
+  medals: number[];
+}
+
+const RUSHES = ['expedition', 'classic', 'attrition', 'glass'] as const;
+export type RushMode = (typeof RUSHES)[number];
+/** How far each path of the manual goes. */
+const PATHS = [12, 8, 15, 1];
+const DAYS = 366;
+const MEDALS = 52;
+const SLOTS = 3;
+const MOST_XP = 10_000_000;
+/** What a device has room for. An account keeps more until the player has said which ones to keep. */
+export const ROOM = { builds: 12, presets: SLOTS } as const;
+/** And no more than this, unless two accounts have become one. */
+export const KEPT = { builds: 48, presets: 12 } as const;
+const LONGEST_NAME = 28;
+
+const FOES = Object.keys(ENEMIES).sort() as EnemyKind[];
+const FAMILIES = Object.keys(BLADES).sort() as BladeArchetype[];
+/** He sets out with one of each of these. */
+const FIRST: Partial<Record<BladeArchetype, number>> = { slash: 1, pierce: 1 };
+
+type Bag = Record<string, unknown>;
+const bag = (value: unknown): Bag => (value !== null && typeof value === 'object' && !Array.isArray(value) ? (value as Bag) : {});
+const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
+const whole = (value: unknown, most = 1e9): value is number => Number.isSafeInteger(value) && (value as number) >= 0 && (value as number) <= most;
+const seconds = (value: unknown): value is number => typeof value === 'number' && value > 0 && value <= 1e7;
+const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
+/** One entry for each name for which there is something. The names stay in order, so equal profiles read the same. */
+function each<K extends string, V>(names: readonly K[], of: (name: K) => V | undefined): Partial<Record<K, V>> {
+  const found: Partial<Record<K, V>> = {};
+  for (const name of names) {
+    const value = of(name);
+    if (value !== undefined) found[name] = value;
+  }
+  return found;
+}
+
+// --- Reading ---------------------------------------------------------------------
+
+function reach(value: unknown): Reach | null {
+  const { wave, points, time } = bag(value);
+  return whole(wave, 10_000) && wave > 0 && whole(points) && typeof time === 'number' && time >= 0 && time <= 1e7 ? { wave, points, time } : null;
+}
+function proven(value: unknown): Proven | null {
+  const run = reach(value);
+  const { season, at } = bag(value);
+  return run && whole(season, 10_000) && whole(at, 1e14) ? { ...run, season, at } : null;
+}
+/** The skills in the order of the catalogue, so that the same build always looks the same. */
+function build(value: unknown, xp: number): Build | null {
+  const given = value as Build;
+  if (!validBuild(given, xp)) return null;
+  const { skills, augment, weapon, charm } = given;
+  return { skills: (Object.keys(SKILLS) as Skill[]).filter((skill) => skills.includes(skill)), augment, weapon, charm };
+}
+const isName = (value: unknown): value is string => typeof value === 'string' && value.trim() !== '' && value.length <= LONGEST_NAME;
+function named(value: unknown): NamedBuild[] {
+  const { name, called, blade, formation, bond, attempts, best, parries } = bag(value);
+  const known =
+    isName(name) &&
+    (called === undefined || isName(called)) &&
+    (blade === 'standard' || Object.hasOwn(BLADES, String(blade))) &&
+    Object.hasOwn(FORMATIONS, String(formation)) &&
+    (bond === undefined || bond === null || Object.hasOwn(BONDS, String(bond))) &&
+    whole(attempts) && whole(best) && whole(parries);
+  if (!known) return [];
+  return [{ name, ...(called !== undefined && called !== name && { called }), blade: blade as NamedBuild['blade'], formation: formation as FormationId, ...(bond ? { bond: bond as BondId } : {}), attempts, best, parries }];
+}
+const numbers = (value: unknown, most: number) => [...new Set(list(value).filter((n) => whole(n, 1e6)))].sort((a, b) => a - b).slice(-most);
+
+/** Whatever somebody sends or a table holds, down to what the Tower knows. A kind of foe that only a newer version knows
+ * is left out here, but the server joins, and so it is not forgotten. */
+export function readProfile(value: unknown): TowerProfile {
+  const raw = bag(value);
+  const [foes, blades, duels, rushes, school] = [raw.foes, raw.blades, raw.duels, raw.rushes, raw.school].map(bag);
+  const xp = whole(school.xp, MOST_XP) ? school.xp : 0;
+  const manual = list(raw.manual);
+  return {
+    record: reach(raw.record),
+    proven: proven(raw.proven),
+    rushes: each(RUSHES, (mode) => {
+      const { time, flawless } = bag(rushes[mode]);
+      return seconds(time) ? { time, flawless: flawless === true } : undefined;
+    }),
+    foes: each(FOES, (kind) => (whole(foes[kind]) ? (foes[kind] as number) : undefined)),
+    blades: Object.fromEntries(
+      FAMILIES.map((family) => [family, Math.max(FIRST[family] ?? 0, whole(blades[family]) ? Math.min(MAX_TIER, blades[family] as number) : 0)]),
+    ) as TowerProfile['blades'],
+    duels: each(FOES, (kind) => {
+      const { time, unscathed } = bag(duels[kind]);
+      return seconds(time) ? { time, unscathed: unscathed === true } : undefined;
+    }),
+    school: {
+      xp,
+      bestWave: whole(school.bestWave, 10_000) ? school.bestWave : 0,
+      presets: together(
+        list(school.presets).flatMap((entry) => {
+          const { slot, build: given } = bag(entry);
+          const fits = whole(slot, SLOTS - 1) && build(given, xp);
+          return fits ? [{ slot: slot as number, build: fits }] : [];
+        }),
+      ),
+    },
+    builds: numbered(list(raw.builds).flatMap(named)),
+    manual: PATHS.map((most, i) => (whole(manual[i]) ? Math.min(most, manual[i] as number) : 0)),
+    days: numbers(raw.days, DAYS),
+    medals: numbers(raw.medals, MEDALS),
+  };
+}
+export const blankProfile = (): TowerProfile => readProfile({});
+
+// --- Joining ---------------------------------------------------------------------
+
+/** The wave counts first, then points, then who was quicker. */
+export const farther = (a: Reach, b: Reach): boolean => a.wave - b.wave > 0 || (a.wave === b.wave && (a.points > b.points || (a.points === b.points && a.time < b.time)));
+const best = <R extends Reach>(a: R | null, b: R | null): R | null => (!a || (b && farther(b, a)) ? b : a);
+/** Of two that came equally far the one that was there first. */
+const first = (a: Proven | null, b: Proven | null) => {
+  const [one, other] = [best(a, b), best(b, a)];
+  return one && other && (one.at < other.at || (one.at === other.at && one.season <= other.season)) ? one : other;
+};
+
+const keyOf = ({ skills, augment, weapon, charm }: Build) => [skills.join('+'), augment, weapon, charm].join('/');
+const untouched = keyOf(starter());
+/** Every build once, at the first of the places it had. */
+function together(presets: Preset[]): Preset[] {
+  const found = new Map<string, Preset>();
+  for (const preset of presets) {
+    const key = keyOf(preset.build);
+    const known = found.get(key);
+    if (key !== untouched && (!known || preset.slot < known.slot)) found.set(key, preset);
+  }
+  return [...found].sort(([a, p], [b, q]) => p.slot - q.slot || byText(a, b)).map(([, preset]) => preset);
+}
+
+/** What a build is known by, whatever number it has got since. */
+const markOf = ({ name, called = name, blade, formation, bond }: NamedBuild) => JSON.stringify([called, blade, formation, bond ?? null]);
+function cut(text: string, most: number): string {
+  let short = '';
+  for (const letter of text) {
+    if (short.length + letter.length > most) break;
+    short += letter;
+  }
+  return short.trimEnd();
+}
+/** Every build once, with the better of what was reached with it. Of those that share a name all but one get a number. */
+function numbered(builds: NamedBuild[]): NamedBuild[] {
+  const found = new Map<string, NamedBuild>();
+  for (const it of builds) {
+    const mark = markOf(it),
+      known = found.get(mark);
+    found.set(mark, known ? { ...known, attempts: Math.max(known.attempts, it.attempts), best: Math.max(known.best, it.best), parries: Math.max(known.parries, it.parries) } : it);
+  }
+  const all = [...found].sort(([a], [b]) => byText(a, b)).map(([, it]) => it);
+  const names = new Set(all.map(({ name, called = name }) => called)),
+    given = new Set<string>();
+  return all.map(({ name, called = name, ...it }) => {
+    if (!given.has(called)) {
+      given.add(called);
+      return { name: called, ...it };
+    }
+    for (let n = 2; ; n++) {
+      const next = cut(called, LONGEST_NAME - ` (${n})`.length) + ` (${n})`;
+      if (names.has(next)) continue;
+      names.add(next);
+      return { name: next, called, ...it };
+    }
+  });
+}
+
+const more = <K extends string, V>(names: readonly K[], a: Partial<Record<K, V>>, b: Partial<Record<K, V>>, both: (a: V, b: V) => V) =>
+  each(names, (name) => (a[name] === undefined ? b[name] : b[name] === undefined ? a[name] : both(a[name] as V, b[name] as V)));
+
+/** What only ever grows. Of the builds, the first keeps its own. */
+export function grow(a: TowerProfile, b: TowerProfile): TowerProfile {
+  return {
+    record: best(a.record, b.record),
+    proven: first(a.proven, b.proven),
+    rushes: more(RUSHES, a.rushes, b.rushes, (x, y) => ({ time: Math.min(x.time, y.time), flawless: x.flawless || y.flawless })),
+    foes: more(FOES, a.foes, b.foes, Math.max),
+    blades: Object.fromEntries(FAMILIES.map((family) => [family, Math.max(a.blades[family], b.blades[family])])) as TowerProfile['blades'],
+    duels: more(FOES, a.duels, b.duels, (x, y) => ({ time: Math.min(x.time, y.time), unscathed: x.unscathed || y.unscathed })),
+    school: { xp: Math.max(a.school.xp, b.school.xp), bestWave: Math.max(a.school.bestWave, b.school.bestWave), presets: a.school.presets },
+    builds: a.builds,
+    manual: a.manual.map((n, i) => Math.max(n, b.manual[i])),
+    days: numbers([...a.days, ...b.days], DAYS),
+    medals: numbers([...a.medals, ...b.medals], MEDALS),
+  };
+}
+/** The two of them as one. */
+export function join(a: TowerProfile, b: TowerProfile): TowerProfile {
+  const grown = grow(a, b);
+  return { ...grown, school: { ...grown.school, presets: together([...a.school.presets, ...b.school.presets]) }, builds: numbered([...a.builds, ...b.builds]) };
+}
+
+export const sameProfile = (a: TowerProfile, b: TowerProfile): boolean => JSON.stringify(a) === JSON.stringify(b);
+export const isBlank = (profile: TowerProfile): boolean => sameProfile(profile, blankProfile());
+/** How many more it holds than a device has room for. The player says which ones stay. */
+export const over = ({ builds, school }: TowerProfile) => ({
+  builds: Math.max(0, builds.length - ROOM.builds),
+  presets: Math.max(0, school.presets.length - ROOM.presets),
+});
+/** Where the builds of the school go on a device: each to its own place, or else to the first that is free. */
+export function placed(presets: readonly Preset[]): Build[] {
+  const places: (Build | undefined)[] = Array.from({ length: SLOTS });
+  const later: Build[] = [];
+  for (const { slot, build: it } of presets) {
+    if (places[slot]) later.push(it);
+    else places[slot] = it;
+  }
+  return places.map((it) => it ?? later.shift() ?? starter());
+}
