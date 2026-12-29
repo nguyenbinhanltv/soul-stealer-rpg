@@ -20,9 +20,13 @@ try {
   const dock = await f.play(await f.server.create('Liên',origin),phone);
   const spot = places.gate;
   const account = await f.server.create('Bình',{x:spot.x,z:spot.z-21.5,auto:false},['shrine','bridge','bamboo']);
-  // At level one the bot needs nearly the whole four minutes alone and sometimes fails. What is asked here is what the gate shows
-  // and pays, so where it is to open, he comes with the strength of a year. How hard it is, world-balance.mjs measures.
-  if (!losing) await f.db.connection.query('UPDATE world_character SET hero=hero || $1::jsonb WHERE id=$2',[{xp:108000},account.id]);
+  // A beginner takes nearly all of the four minutes alone and now and then fails, which world-balance.mjs measures. What is
+  // asked here is what the gate shows and pays, so where it is to open he comes as the swordsman of world-fights.mjs.
+  if (!losing) await f.db.connection.query(
+    `UPDATE world_character SET hero=jsonb_set(jsonb_set(hero||$1::jsonb,'{owned}',hero->'owned'||'["link","focus","sun","coal"]'),
+     '{presets,0}',hero->'presets'->0||'{"root":"focus","weapon":"sun","charm":"coal"}') WHERE id=$2`,
+    [{xp:108000,rootKnown:true,mastery:{slash:960,pierce:960,crush:960}},account.id],
+  );
   bot = await f.server.connect(account,read);
   timer = setInterval(() => {
     const gate = bot.frame?.gate;
