@@ -437,6 +437,16 @@ Browsers send no events for a gamepad. `PadReader` (`engine/gamepad.ts`) asks fo
 
 Which key does what is in `engine/keys.ts`: actions have a key of their own, which the player may choose, and second keys that yield to it. `rebind` swaps instead of refusing, so no action is ever without a key, and `InputController.bind` turns the choice into its map from codes to actions. Hints ask `ownKey` and `nameOfKey`, never a letter written down.
 
+### The same keys in every mode
+
+`engine/commands.ts` has the one table of what he can ask for, for the tower and the open world, with the key and the button of each. The rest of the game asks it (`keymapOf`, `codesOf`, `ownKey`, `buttonsOf`) and knows only its commands: `q`, `e`, `r` and `f` are the four skills, and the open world has `book`, `map`, `party` and `interact` instead of borrowing `cycleTarget`, `wheel`, `myriad` and `formation`.
+
+- The switch `keys` (`?try=keys`) brings the new layout. Without it the table answers with the keys of `keys.ts`, so every hint and every press is as before.
+- `carry` turns what somebody has chosen under the old names into the new ones, for each mode by itself, and the usual keys make way for it. The old choice (`settings.keys`) is read and never written over. A choice made in the new layout is kept beside it, as `settings.binds`.
+- `ui/habits.ts` says once, in one line, which keys have changed for him. Whoever has never played hears nothing.
+- `Hand` says where he fights and which slots have a skill there. It is in the HUD store, so hints and buttons follow the class.
+- On a gamepad L1, R1, R2 and the upper button are Q, E, R and F, and Select opens the pages. On glass every skill has a place that never changes, F is only there while it can be used, and the map opens from the circle above.
+
 ## Settings
 
 `engine/settings.ts` keeps what the player has touched (`Chosen`), and `settingsOf` adds the rest from the device and the system each time. So a default can still change, and a laptop does not inherit the quality of a desk.
