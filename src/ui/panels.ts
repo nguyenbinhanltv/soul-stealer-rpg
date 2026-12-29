@@ -17,6 +17,9 @@ export const SOLID = [
   '.note',
   '.vitals',
   '.arsenal',
+  '.hud__fight .hub-keys',
+  '.tower-news > *',
+  '.tower-fan',
   '.touch__buttons',
   '.stick__base',
 ].join();

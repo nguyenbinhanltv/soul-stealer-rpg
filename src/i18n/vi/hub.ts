@@ -17,5 +17,4 @@ export default areaLike<typeof english>()({
   state: 'Tình trạng trong trận',
   checking: 'Đang đối chiếu…',
   sending: 'Đang gửi…',
-  soon: 'Trang này chưa có gì.',
 });

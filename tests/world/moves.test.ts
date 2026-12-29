@@ -11,7 +11,7 @@ import { WorldFists } from '../../src/render/worldFists';
 import type { WorldKit } from '../../src/render/worldKit';
 import { WorldSeals } from '../../src/render/worldSeals';
 import { callings, type Calling } from '../../src/world/callings';
-import { combos, frameData, moveOf, notice, second, warning, type Cut, type Live, type Move } from '../../src/world/moves';
+import { combos, downs, frameData, moveOf, notice, outOf, second, steadied, warning, type Cut, type Live, type Move } from '../../src/world/moves';
 import { HZ, key, neutral, type Effect } from '../../src/world/protocol';
 import { offset, pt } from '../../src/world/shore';
 import { dice } from './duels';
@@ -55,6 +55,19 @@ it('has the numbers of the plan for every move', () => {
     grand: [32, 6, 22, 60, 46, 0],
     unseal: [14, 4, 16, 34, 22, 0],
   });
+});
+
+it('has the numbers of the plan for falls, staggers and moves that are broken off', () => {
+  expect(downs).toEqual({ fall: { total: 32, touches: 18 }, get_up: { total: 40, out: 24 }, stagger: { total: 36, out: 36 } });
+  expect(steadied).toEqual({ open: 180, match: 360 });
+  expect(table.flatMap(({ name, move }) => (move.sure === undefined ? [] : [name + ' ' + move.sure]))).toEqual(['sword thrust 8', 'sword myriad 45', 'sword issen 4']);
+  for (const { name, move } of table) {
+    if (move.sure !== undefined) expect(move.sure, name).toBeLessThan(move.startup);
+    if (move.fells) expect(move.marks.hits.length, name).toBeGreaterThan(0);
+  }
+  // From which tick on he can dash out of it, by what is sent of him.
+  const out = (anim: string, until: number) => outOf({ anim, until });
+  expect([out('fall', 132), out('get_up', 172), out('stagger', 136), out('hurt', 118), out('idle', 0)]).toEqual([156, 156, 136, 0, 0]);
 });
 
 it('keeps every window and every mark inside its move', () => {

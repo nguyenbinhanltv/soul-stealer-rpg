@@ -9,7 +9,7 @@
 //   pnpm verify:web                      checks dist/ (run pnpm build first)
 //   pnpm verify:web --url http://host    checks a running deployment
 //   pnpm verify:web --part speed --quality medium   fixes the graphics preset at startup and records title loads
-//   pnpm verify:web --part speed         plays only this part, or several with commas between them: fight, powers, formations, counters, relics, toads, spiders, ghosts, issen, iaido, forms, hurl, turning, parry, halves, bonds, oath, scars, gamepad, point, picture, toll, last, guard, myriad, gate, grove, ferry, ordeal, music, kills, ride, record, duel, crane, entrance, summer, beyond, siege, arms, daily, settings, keys, hub, late, boss, rival, dragon, giant, fox, omens, screens, ladder, speed or sharp
+//   pnpm verify:web --part speed         plays only this part, or several with commas between them: fight, powers, formations, counters, relics, toads, spiders, ghosts, issen, iaido, forms, hurl, turning, parry, halves, bonds, oath, scars, gamepad, point, picture, toll, last, guard, myriad, gate, grove, ferry, ordeal, music, kills, ride, record, duel, crane, entrance, summer, beyond, siege, arms, daily, settings, keys, hub, places, late, boss, rival, dragon, giant, fox, omens, screens, ladder, speed or sharp
 //   pnpm verify:web --against <build>    adds `sharp`, which fails if a scene takes 10 % longer than in the other build: a dist folder or an address
 //   pnpm verify:web --software           for machines without a graphics card: a small window, low quality, more patience, no verdict on speed
 //   pnpm verify:web --patience 4         waits four times as long for everything, on a machine that is busy with something else
@@ -2614,7 +2614,7 @@ async function playRecord(game) {
   await page.waitForTimeout(2600);
   await shoot('record-unknown');
   const rumour = await page.locator('.record__page').textContent();
-  check('whoever he has not met is a drawing in ink, and does not show what it does', /wave 5/.test(rumour) && (await page.getByRole('button', { name: /show what it does/i }).count()) === 0);
+  check('whoever he has not met is a drawing in ink, and does not show what it does', /floor 5/.test(rumour) && (await page.getByRole('button', { name: /show what it does/i }).count()) === 0);
   await turnTo('Moon sabre V');
   await until((state) => state.enemies.length === 0 && state.blades.length === 1 && state.blades[0].tier === 5);
   await page.waitForTimeout(2200);
@@ -3373,7 +3373,7 @@ async function playLadder(game) {
     debug.setInvulnerable(true);
     debug.gotoWave(44);
   });
-  await page.locator('.wave__title', { hasText: 'Wave 44' }).waitFor();
+  await page.locator('.wave__title', { hasText: 'Floor 44' }).waitFor();
   const strength = await page.evaluate(async () => {
     const { sim } = window.__HON_KIEM__;
     const husk = () => {
@@ -5573,38 +5573,90 @@ async function playHub(game) {
   await shoot('hub-lobby');
   check('the lobby has the tower alone, asks no server who is here, and Enter goes in', met.modes.length === 1 && met.groups === 'Character,Arts,Map,Records,Menu' && /^Enter the Tower/.test(met.focus) && !met.asked, JSON.stringify(met));
   const opened = [];
-  for (const [key, title] of [['b', 'Arts'], ['g', 'Map'], ['Escape', 'Settings']]) {
+  for (const [key, title] of [['b', 'Arts'], ['g', 'Map'], ['Escape', 'Menu']]) {
     await page.keyboard.press(key);
     opened.push((await comesTo(title)).title);
     await page.keyboard.press('Escape');
     opened.push((await comesTo()).screen);
   }
-  check('its keys open the groups, and Escape leads back', opened.join() === 'Arts,title,Map,title,Settings,title', opened.join());
-  /** What the title offered by itself: the page it stands on, and what tells that it is open. */
+  check('its keys open the groups, and Escape leads back', opened.join() === 'Arts,title,Map,title,Menu,title', opened.join());
+  /** What the title offered by itself: the group it stands in, its name there, and what shows that it is open. */
   const places = [
-    ['Records', 'Book of souls', (hud) => hud.screen === 'record'],
-    ['Records', 'Leaderboard', (hud) => hud.ladderOpen],
-    ['Records', 'Trial of the day', (hud) => hud.ladderOpen],
-    ['Arts', 'Sandbox', (hud) => hud.sandboxOpen],
+    ['Records', 'Book of souls', '.page-entries button'],
+    ['Records', 'Leaderboard', '.page-board .choice--words'],
+    ['Records', 'Trial of the day', '.page-board .daily'],
+    ['Records', 'Runs', '[aria-label="Save Vault"]'],
+    ['Menu', 'Sandbox', '.sandbox__code'],
+    ['Menu', 'Settings', '.keys'],
   ];
   const reached = [];
-  for (const [group, name, open] of places) {
+  for (const [group, name, shows] of places) {
     await lobby.getByRole('button', { name: group }).click();
     await comesTo(group);
-    await page.locator('.lobby-links button', { hasText: name }).click();
-    await until((_, api) => !api.hud.get().settingsOpen);
-    await page.waitForTimeout(500);
-    if (open(await page.evaluate(() => window.__HON_KIEM__.hud.get()))) reached.push(name);
-    await page.keyboard.press('Escape');
+    await sheet.locator('.settings__list').getByRole('button', { name }).first().click();
+    await sheet.locator(shows).first().waitFor();
+    reached.push(name);
+    await page.evaluate(() => window.__HON_KIEM__.app.toTitle());
     await page.locator('.lobby:not([inert])').waitFor();
   }
   check('all that the title offered by itself is on one of the pages', reached.length === places.length, reached.join());
 
+  // --- What an entry of the book opens to ------------------------------------------------------------------
+  const line = (name) => sheet.locator('.page-entry', { hasText: name });
+  const told = () => sheet.locator('.page-told').count();
+  await page.evaluate(() => {
+    const { hud } = window.__HON_KIEM__;
+    hud.set({ souls: { ...hud.get().souls, foes: { ...hud.get().souls.foes, husk: 40, dragon: 1 } } });
+  });
+  await lobby.getByRole('button', { name: 'Records' }).click();
+  await comesTo('Records');
+  const lines = [];
+  for (const name of ['Giao Long', 'Giao Long', 'Giao Long', 'Thủy Thi']) {
+    await line(name).click();
+    lines.push(await told());
+  }
+  await sheet.locator('.page-tier').first().click();
+  lines.push(await told());
+  await sheet.getByRole('button', { name: 'Runs', exact: true }).click();
+  await sheet.getByRole('button', { name: 'Book of souls', exact: true }).click();
+  await line('Giao Long').click();
+  await page.keyboard.press('Escape');
+  const survived = (await comesTo()).screen;
+  check('an entry of the book closes, gives way to another and goes with its page, and the game is still there', lines.join() === '1,0,1,1,1' && survived === 'title', `${lines.join()}, then ${survived}`);
+  await lobby.getByRole('button', { name: 'Records' }).click();
+  await comesTo('Records');
+  await line('Giao Long').click();
+  await sheet.getByRole('button', { name: 'See it up close' }).click();
+  await until((state, api) => api.hud.get().screen === 'record' && state.phase === 'gallery' && api.hud.get().page.kind === 'dragon');
+  await page.waitForTimeout(1200);
+  await shoot('hub-close');
+  await page.keyboard.press('Escape');
+  const returned = await comesTo('Records');
+  check('a foe stands up close in the book of the pond, and the way back leads to its entry', returned.screen === 'title' && (await line('Giao Long').getAttribute('aria-expanded')) === 'true', JSON.stringify(returned));
+  await page.keyboard.press('Escape');
+  await comesTo();
+
+  // --- The board, which others write on as well ------------------------------------------------------------
+  let fetched = 0;
+  const heard = (request) => void (fetched += Number(/\/api\/scores/.test(request.url())));
+  page.on('request', heard);
+  for (let i = 0; i < 2; i++) {
+    await lobby.getByRole('button', { name: 'Records' }).click();
+    await comesTo('Records');
+    await sheet.getByRole('button', { name: 'Leaderboard', exact: true }).click();
+    await sheet.locator('.page-board').waitFor();
+    await until((_, api) => api.hud.get().ladder.state === 'ready');
+    await page.keyboard.press('Escape');
+    await comesTo();
+  }
+  page.off('request', heard);
+  check('the board is asked for once each time it opens', fetched === 2, `${fetched} requests`);
+
   // --- Over the title ------------------------------------------------------------------------------------
   await lobby.getByRole('button', { name: 'Menu' }).click();
-  const above = await comesTo('Settings');
+  const above = await comesTo('Menu');
   const groups = await sheet.locator('.hub-groups button').allTextContents();
-  check('over the title the settings stand in the frame, with no fight to go back to', above.group === 'Menu' && above.inside && !above.stopped && !above.resume, JSON.stringify(above));
+  check('over the title the menu stands in the frame, with no fight to go back to', above.group === 'Menu' && above.inside && !above.stopped && !above.resume, JSON.stringify(above));
   check('its groups stand in their order, without company', groups.join() === 'Character,Arts,Map,Records,Menu', groups.join());
   await page.keyboard.press('Tab');
   const ring = await page.evaluate(() => {
@@ -5614,13 +5666,25 @@ async function playHub(game) {
     return { name: on.textContent, whole: outlineStyle === 'solid' && button.top - out >= row.top && button.bottom + out <= row.bottom && button.left - out >= row.left };
   });
   check('the ring around the group that has the focus is not cut off', ring.name === 'Character' && ring.whole, JSON.stringify(ring));
-  const strayed = [];
-  for (let i = 0; i < 90; i++) {
-    await page.keyboard.press('Tab');
-    const { inside, focus } = await seen();
-    if (!inside) strayed.push(focus);
-  }
-  check('the focus stays on the page, however often Tab is pressed', strayed.length === 0, strayed.slice(0, 3).join(' / '));
+  /** What takes the focus outside of the page while Tab is pressed so often. */
+  const strays = async (presses) => {
+    const strayed = [];
+    for (let i = 0; i < presses; i++) {
+      await page.keyboard.press('Tab');
+      const { inside, focus } = await seen();
+      if (!inside) strayed.push((await page.evaluate(() => document.activeElement === document.body)) ? 'the window' : focus);
+    }
+    return strayed;
+  };
+  // After the last button of a short page comes the window, and then the first one again.
+  const under = (await strays(40)).filter((name) => name !== 'the window');
+  check('nothing that lies under the page takes the focus, however often Tab is pressed', under.length === 0, under.slice(0, 3).join(' / '));
+  await sheet.getByRole('button', { name: /^Settings/ }).click();
+  await comesTo('Settings');
+  const strayed = await strays(90);
+  check('on the settings the focus stays on the page', strayed.length === 0, strayed.slice(0, 3).join(' / '));
+  await page.keyboard.press('Escape');
+  await comesTo('Menu');
   await page.keyboard.press('Escape');
   const left = await comesTo();
   check('Escape leads back to the title, to the button he came from', left.screen === 'title' && /Menu$/.test(left.focus), JSON.stringify(left));
@@ -5631,7 +5695,11 @@ async function playHub(game) {
   await until((state) => state.phase === 'playing');
   await page.evaluate(() => window.__HON_KIEM__.sim.debug.setInvulnerable(true));
   await page.keyboard.press('Escape');
-  await page.locator('.paused').getByRole('button', { name: 'Settings', exact: true }).click();
+  const pause = await comesTo('Menu');
+  await shoot('hub-pause');
+  const ways = await sheet.locator('.page-ways__name').allTextContents();
+  check('the pause is the menu in the same frame, with every way out of the run', pause.screen === 'paused' && pause.stopped && pause.resume && ways.join() === 'Settings,Paint this moment,Restart,Sandbox,Back to the lobby', ways.join());
+  await sheet.getByRole('button', { name: /^Settings/ }).click();
   const paused = await comesTo('Settings');
   const time = () => page.evaluate(() => window.__HON_KIEM__.sim.state.time);
   const before = await time();
@@ -5643,16 +5711,23 @@ async function playHub(game) {
   check('another group opens in the same frame, and the focus stays on its name', empty.group === 'Records' && empty.focus === 'Records', JSON.stringify(empty));
   await page.keyboard.press('Escape');
   const level = await comesTo();
-  check('Escape goes back one level, to the pause', level.screen === 'paused', JSON.stringify(level));
-  await page.locator('.paused').getByRole('button', { name: 'Settings', exact: true }).click();
+  check('under a group there is only the fight, and Escape leads back to it', level.screen === 'playing', JSON.stringify(level));
+  await page.keyboard.press('Escape');
+  await comesTo('Menu');
+  await sheet.getByRole('button', { name: /^Settings/ }).click();
   await comesTo('Settings');
-  /** The most that is seen of the pause while a page closes over it. */
+  await page.keyboard.press('Escape');
+  const back = await comesTo('Menu');
+  check('from the settings it goes back one level, to the pause', back.screen === 'paused' && /^Settings/.test(back.focus), JSON.stringify(back));
+  await sheet.getByRole('button', { name: /^Settings/ }).click();
+  await comesTo('Settings');
+  /** The most that is seen of the old pause while a page closes. */
   const watchPause = () =>
     page.evaluate(() => {
       window.__SEEN__ = 0;
       const look = () => {
         let left = document.querySelector('.paused');
-        let seen = left && getComputedStyle(left).visibility !== 'hidden' ? 1 : 0;
+        let seen = Number(!!left && getComputedStyle(left).visibility !== 'hidden');
         for (; left; left = left.parentElement) seen *= Number(getComputedStyle(left).opacity);
         window.__SEEN__ = Math.max(window.__SEEN__, seen);
         if (document.querySelector('.hub-page')) requestAnimationFrame(look);
@@ -5660,11 +5735,23 @@ async function playHub(game) {
       look();
     });
   await watchPause();
+  // The tape has room for one season between two ticks, so the run may only hear of the last one.
+  await page.evaluate(() => {
+    const { sim } = window.__HON_KIEM__;
+    const turn = sim.setBiome;
+    window.__TURNS__ = [];
+    sim.setBiome = (biome) => (window.__TURNS__.push(biome), turn(biome));
+  });
+  for (const season of ['Winter', 'Summer', 'Autumn']) await sheet.getByRole('button', { name: season }).click();
+  const chosen = await page.evaluate(() => ({ shown: document.querySelector('.hub-page .choice--icons [aria-pressed="true"]').ariaLabel, turns: window.__TURNS__.length }));
   await sheet.getByRole('button', { name: 'Resume', exact: true }).click();
   await until((_, api) => api.hud.get().screen === 'playing');
   check('one button leads straight back to the fight', !(await comesTo()).title);
   const flash = await page.evaluate(() => window.__SEEN__);
-  check('and the pause that lay under the page does not flash over it', flash === 0, String(flash));
+  check('and the pause without a frame does not flash up', flash === 0, String(flash));
+  await until((state) => state.biome === 'autumn');
+  const turns = await page.evaluate(() => window.__TURNS__.join());
+  check('of the seasons that he tried in the pause the run takes up the last one', /Autumn/.test(chosen.shown) && chosen.turns === 0 && turns === 'autumn', `${chosen.shown}, then ${turns}`);
 
   // --- With a gamepad ------------------------------------------------------------------------------------
   const { press } = await plugIn(page);
@@ -5688,6 +5775,9 @@ async function playHub(game) {
   await press('select');
   await comesTo('Records');
   await press('r1');
+  await comesTo('Menu');
+  await sheet.getByRole('button', { name: /^Settings/ }).focus();
+  await press('south');
   await comesTo('Settings');
   await sheet.locator('.keys__one', { hasText: 'Dash' }).focus();
   await press('south');
@@ -5697,7 +5787,10 @@ async function playHub(game) {
   const { focus } = await seen();
   check('a gamepad leaves a row that waits for a key without choosing one', waiting === 1 && keys === '{}' && /^Volley/.test(focus) && !(await sheet.locator('.keys__ask').count()), `${keys} ${focus}`);
   await press('start');
+  const closed = await comesTo('Menu');
+  await press('start');
   await until((_, api) => api.hud.get().screen === 'playing');
+  check('Start closes the settings, and then the pause', closed.screen === 'paused');
 
   // --- On glass ------------------------------------------------------------------------------------------
   await phone.page.locator('.lobby__groups button', { hasText: 'Menu' }).tap();
@@ -5729,6 +5822,103 @@ async function playHub(game) {
   check('and a tap changes the group and leads back to the fight', true);
   await phone.page.close();
   await dispose(game, 'the pages');
+}
+
+/** The screens that both hubs are measured at: windows, and phones in both hands. */
+const WINDOWS = [[1280, 720], [1440, 900], [1100, 680]];
+const PHONES = [[568, 320], [667, 375], [844, 390], [932, 430], [320, 568], [390, 844], [430, 932]];
+/** So many hundredths of the picture may lie under the interface: on a floor, and before a lord. */
+const COVERED = { '1280x720': [11, 14], '667x375': [28, 31] };
+
+/** What stands over a fight, in the places that every mode has for it, behind the switch `hub`, with everything there at once. */
+async function playPlaces(game) {
+  // Wakes the sound, which is to be given back as well.
+  await game.page.keyboard.press('Enter');
+  await game.until((_, api) => api.app.sound.mixer?.context.state === 'running');
+  const phone = await open({ phone: PHONES[0], tried: 'hub' });
+  for (const [{ page, until, shoot }, sizes, touch] of [[game, WINDOWS, false], [phone, PHONES, true]]) {
+    for (const lord of [false, true]) {
+      await page.evaluate((lord) => {
+        const { app, sim } = window.__HON_KIEM__;
+        app.frozen = false;
+        app.start();
+        sim.debug.setInvulnerable(true);
+        sim.debug.gotoWave(lord ? 20 : 18);
+        sim.debug.omen('eclipse');
+        for (const [archetype, tier] of [['slash', 5], ['pierce', 2], ['crush', 1], ['slash', 1], ['pierce', 5], ['crush', 2]]) sim.debug.grantBlade(archetype, tier);
+        for (const kind of ['warden', 'dragon', 'fox']) sim.debug.takeLord(kind);
+      }, lord);
+      await until((state, _, lord) => (lord ? state.boss : state.wave.phase === 'fighting' && state.wave.remaining > 0), lord);
+      // The headline goes before the bar of a lord comes.
+      if (lord) await page.waitForTimeout(4500 * PATIENCE);
+      await page.evaluate(() => {
+        const { app, sim: { state: { soul, intent, player, rank } } } = window.__HON_KIEM__;
+        app.frozen = true;
+        Object.assign(soul, { fervor: 0.9, need: 56, gauge: 48 });
+        Object.assign(intent, { charge: 1, ready: true });
+        Object.assign(player, { mail: 32, hp: player.maxHp * 0.8 });
+        rank.index = 7;
+      });
+      for (const size of sizes) {
+        const [width, height] = size;
+        const name = `${width}x${height}`;
+        await page.setViewportSize({ width, height });
+        await page.evaluate(() => {
+          const { hud } = window.__HON_KIEM__;
+          hud.set({ banner: null });
+          hud.set({ banner: { id: Math.random(), kind: 'omen', title: 'Nguyệt Thực', sub: 'One lantern burns for you. Fight in its light' } });
+        });
+        const slow = await page.evaluate(async () => {
+          await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+          return Math.max(0, ...document.querySelector('.hud .note').getAnimations().map(({ effect }) => effect.getComputedTiming().endTime));
+        });
+        await page.waitForTimeout(700);
+        const { covered, faults } = await page.evaluate((touch) => {
+          const seen = (at) => {
+            for (let node = at; node; node = node.parentElement) {
+              const { visibility, opacity } = getComputedStyle(node);
+              if (visibility === 'hidden' || Number(opacity) < 0.05) return false;
+            }
+            return true;
+          };
+          const boxes = ['.hub-map button', '.tower-news > *', '.hub-tools button', '.vitals', '.hub-keys', '.tower-fan', '.tower-call', '.thumb', '.stick__base', '.boss', '.hud__fight > .notes', '.hub-foe ~ .notes']
+            .flatMap((selector) => [...document.querySelectorAll(selector)].filter(seen).map((node) => ({ selector, node, box: node.getBoundingClientRect() })))
+            .filter(({ box }) => box.width && box.height);
+          const faults = [];
+          boxes.forEach((a, i) => {
+            if (a.box.left < -1 || a.box.top < -1 || a.box.right > innerWidth + 1 || a.box.bottom > innerHeight + 1) faults.push(`${a.selector} leaves the screen`);
+            for (const b of boxes.slice(i + 1)) {
+              const [wide, high] = [Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left), Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top)];
+              if (wide > 1 && high > 1 && !a.node.contains(b.node) && !b.node.contains(a.node)) faults.push(`${a.selector} lies on ${b.selector}`);
+            }
+          });
+          for (const button of document.querySelectorAll('.hud button:not(:disabled), .touch button')) {
+            const { left, top, width, height } = button.getBoundingClientRect();
+            if (!width || !seen(button)) continue;
+            const what = button.className || button.ariaLabel;
+            if (touch && (width < 43.5 || height < 43.5)) faults.push(`${what} is only ${Math.round(width)} by ${Math.round(height)}`);
+            // The stick listens to the whole left half, and may take nothing from them.
+            if (!button.contains(document.elementFromPoint(left + width / 2, top + height / 2))) faults.push(`${what} cannot be pressed`);
+          }
+          for (const { node } of boxes.filter(({ selector }) => selector === '.thumb')) {
+            const [name, key] = ['.thumb__label', '.thumb__disc'].map((part) => node.querySelector(part).getBoundingClientRect());
+            if (name.left < key.left - 1 || name.right > key.right + 1) faults.push(`${node.textContent} is wider than its key`);
+          }
+          const { opacity } = getComputedStyle(document.querySelector('.hud .note'));
+          if (opacity !== '1') faults.push(`the news has an opacity of ${opacity}`);
+          let under = 0;
+          for (let y = 1; y < innerHeight; y += 2) for (let x = 1; x < innerWidth; x += 2) if (boxes.some(({ box }) => x > box.left && x < box.right && y > box.top && y < box.bottom)) under++;
+          return { covered: (400 * under) / innerWidth / innerHeight, faults };
+        }, touch);
+        if (slow > 300) faults.push(`the news takes ${slow} ms to come up`);
+        const most = COVERED[name]?.[Number(lord)] ?? 100;
+        check(`${lord ? 'before a lord' : 'on a floor'} everything has its place at ${name}`, !faults.length && covered <= most, faults.slice(0, 4).join(', ') || `${covered.toFixed(1)} % covered${most < 100 ? ` of at most ${most}` : ''}`);
+        if (COVERED[name]) await shoot(`places-${lord ? 'lord' : 'floor'}-${name}`);
+      }
+    }
+  }
+  await phone.page.close();
+  await dispose(game, 'the places');
 }
 
 /** The models that come after the title: it stands without them, a fight that asks for one waits, and a broken line is tried again. */
@@ -5799,7 +5989,7 @@ async function part(name, play, { beside, ...options } = {}) {
   }
 }
 
-const queue = [['rival', playRival], ['dragon', playDragon], ['giant', playGiant], ['fox', playFox], ['boss', playBoss], ['beyond', playBeyond], ['siege', playSiege], ['arms', playArms], ['daily', playDaily], ['settings', playSettings], ['keys', playKeys], ['hub', playHub, { tried: 'hub' }], ['late', playLate], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['spiders', playSpiders], ['ghosts', playGhosts], ['issen', playIssen], ['iaido', playIaido], ['forms', playForms], ['hurl', playHurl], ['turning', playTurning], ['parry', playParry], ['halves', playHalves], ['bonds', playBonds], ['oath', playOath], ['scars', playScars], ['gamepad', playGamepad], ['point', playPoint], ['picture', playPicture], ['toll', playToll], ['last', playLast], ['guard', playGuard], ['myriad', playMyriad], ['gate', playGate], ['grove', playGrove], ['ferry', playFerry], ['army', playArmy], ['ice', playIce], ['wind', playWind], ['ordeal', playOrdeal], ['music', playMusic], ['kills', playKills], ['ride', playRide], ['record', playRecord], ['duel', playDuel], ['crane', playCrane], ['entrance', playEntrance], ['summer', playSummer], ['formations', playFormations], ['ladder', playLadder]];
+const queue = [['rival', playRival], ['dragon', playDragon], ['giant', playGiant], ['fox', playFox], ['boss', playBoss], ['beyond', playBeyond], ['siege', playSiege], ['arms', playArms], ['daily', playDaily], ['settings', playSettings], ['keys', playKeys], ['hub', playHub, { tried: 'hub' }], ['places', playPlaces, { tried: 'hub' }], ['late', playLate], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['spiders', playSpiders], ['ghosts', playGhosts], ['issen', playIssen], ['iaido', playIaido], ['forms', playForms], ['hurl', playHurl], ['turning', playTurning], ['parry', playParry], ['halves', playHalves], ['bonds', playBonds], ['oath', playOath], ['scars', playScars], ['gamepad', playGamepad], ['point', playPoint], ['picture', playPicture], ['toll', playToll], ['last', playLast], ['guard', playGuard], ['myriad', playMyriad], ['gate', playGate], ['grove', playGrove], ['ferry', playFerry], ['army', playArmy], ['ice', playIce], ['wind', playWind], ['ordeal', playOrdeal], ['music', playMusic], ['kills', playKills], ['ride', playRide], ['record', playRecord], ['duel', playDuel], ['crane', playCrane], ['entrance', playEntrance], ['summer', playSummer], ['formations', playFormations], ['ladder', playLadder]];
 const only = values.part?.split(',');
 const unknown = only?.filter((name) => ![...queue.map(([each]) => each), 'speed', 'sharp'].includes(name));
 if (unknown?.length) {

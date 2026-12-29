@@ -13,8 +13,19 @@ export const DEFAULTS = {
   pseudo: false,
   /** In the open world everybody moves as one does oneself: legs and torso apart, and feet that stay on the ground. */
   footwork: false,
-  /** Võ phu and Trận sư guard, dash, call, fall and greet in ways of their own. Without it they do these as the ronin does. */
+  /** Light from the sky of the season, mist on the ground, and stone, wood, earth and snow that are drawn as such. */
+  scenery: false,
+  /**
+   * Võ phu and Trận sư guard, dash, call, die and greet in ways of their own. Without it they do these as the ronin does.
+   * All three stand ready near a foe, walk, sprint and turn on the spot, the ronin in the Tower as well, for which the page
+   * fetches bearing.glb. Being thrown down and shaken is not behind it: that is seen wherever the server has `falls`.
+   */
   clips: false,
+  /** The Tower on the account: what was reached there is on every device, and its runs bring ash to the open world. */
+  tower: false,
+  /** Q, E, R and F are the four skills in every mode, and the open world has keys of its own for its pages. It belongs with
+   * the feature `skills` of the server, so that nobody has to change his habits twice. */
+  keys: false,
 } satisfies Record<string, boolean>;
 
 export type Flag = keyof typeof DEFAULTS;
@@ -41,3 +52,5 @@ function asked(): string {
 }
 
 export const flags: Readonly<Flags> = flagsFor(asked());
+/** Accounts are a matter of the open world, and a page without that has none. */
+export const accountTower = import.meta.env.VITE_WORLD === '1' && flags.tower;

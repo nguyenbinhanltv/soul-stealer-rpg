@@ -8,6 +8,7 @@ import { WorldVersus } from './WorldVersus';
 import { WorldMarket } from './WorldMarket';
 import { WorldCommunity } from './WorldCommunity';
 import { WorldRuns } from './WorldRuns';
+import { WorldHunts } from './WorldHunts';
 import { WorldHunt } from './WorldHunt';
 import { WorldStable } from './WorldStable';
 import { WorldArts } from './WorldArts';
@@ -39,7 +40,7 @@ export const chapters = {
   professions: 'Sổ nghề',
 };
 /** The newer pages take their names from the dictionaries. */
-export type Page = keyof typeof chapters | 'relics';
+export type Page = keyof typeof chapters | 'relics' | 'hunts';
 /** Pages that read what is only there while a feature is on. It can go off while the page is open. */
 const needs: Partial<Record<Page, Feature>> = {
   plan: 'realm',
@@ -48,6 +49,7 @@ const needs: Partial<Record<Page, Feature>> = {
   calling: 'classes',
   stable: 'pets',
   relics: 'relics',
+  hunts: 'hunts',
 };
 export type AdventureProps = {
   hero: Hero;
@@ -70,7 +72,7 @@ function Closed({ page, open }: { page: Page } & Pick<AdventureProps, 'open'>) {
   const t = useT('world');
   return (
     <>
-      <p className="world-unmet">{page === 'relics' ? t('relics.title') : chapters[page]} đang tạm nghỉ. Những gì đã có vẫn được giữ.</p>
+      <p className="world-unmet">{page === 'relics' || page === 'hunts' ? t(`${page}.title`) : chapters[page]} đang tạm nghỉ. Những gì đã có vẫn được giữ.</p>
       <Button onClick={() => open('map')}>Mở bản đồ</Button>
     </>
   );
@@ -96,5 +98,6 @@ export function WorldAdventure({ page, ...args }: AdventureProps & { page: Page 
   if (page === 'realm') return <WorldRealm {...args} />;
   if (page === 'calling') return <WorldChange {...args} />;
   if (page === 'relics') return <WorldRelics {...args} />;
+  if (page === 'hunts' && args.hero.journey?.hunts) return <WorldHunts {...args} />;
   return closed;
 }

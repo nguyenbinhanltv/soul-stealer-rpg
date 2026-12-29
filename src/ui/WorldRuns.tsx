@@ -22,6 +22,8 @@ import { Choice } from './parts/Choice';
 import { Confirm, useAsk } from './parts/Confirm';
 import { Mark } from './parts/Mark';
 import type { AdventureProps } from './WorldAdventure';
+import { useT } from '../i18n/useT';
+import { Elsewhere } from './WorldHunts';
 
 const Wish = ({ value, pick }: { value: Role; pick: (role: Role) => void }) => (
   <Choice<Role>
@@ -45,10 +47,13 @@ const prize = (kind: Dungeon, step: number, hard: boolean) => {
 };
 const clock = (s: number) => (s < 60 ? s + ' giây' : Math.floor(s / 60) + ' phút ' + (s % 60) + ' giây');
 export function WorldRuns({ hero: h, frame: f, self, track, send, open, busy }: AdventureProps) {
-  const v = voiceOf(h);
-  const b = h.journey!.runs!;
+  const v = voiceOf(h),
+    t = useT('world');
+  const b = h.journey!.runs!,
+    run = f.run?.kind === 'hunt' ? undefined : f.run,
+    q = f.lobby?.kind === 'hunt' ? undefined : f.lobby;
   const [kind, select] = useState<Dungeon>(
-    f.lobby?.kind ?? (h.quests.includes('kiln') && !h.quests.includes('palace') ? 'palace' : 'kiln'),
+    q?.kind ?? (h.quests.includes('kiln') && !h.quests.includes('palace') ? 'palace' : 'kiln'),
   );
   const [difficulty, mode] = useState('0'),
     [role, prefer] = useState<Role>('blade'),
@@ -57,22 +62,22 @@ export function WorldRuns({ hero: h, frame: f, self, track, send, open, busy }: 
     saved = ticketFor(h, kind, now),
     step = saved?.step ?? 0,
     hard = saved ? Number(saved.hard) : Number(difficulty);
-  const spec = expeditions[kind],
-    q = f.lobby;
+  const spec = expeditions[kind];
   // The checkpoint, or the fight that would be left. Whatever changes takes the question back.
-  const [asked, ask, sent] = useAsk(f, (what) => (what === 'leave' ? f.run?.boss : [what, step]), busy);
+  const [asked, ask, sent] = useAsk(f, (what) => (what === 'leave' ? run?.boss : [what, step]), busy);
   const enter = (how: string) => send(['run', kind, hard, how, role, lang].join(':'));
-  if (f.run)
+  if ((f.run ?? f.lobby)?.kind === 'hunt') return <Elsewhere say={t('hunts.elsewhere')} t={t} open={() => open('hunts')} />;
+  if (run)
     return (
       <>
         <p className="settings__label">
-          {f.run.boss} · {f.run.alive} người còn đứng
+          {run.boss} · {run.alive} người còn đứng
         </p>
-        <p>{f.run.hint}</p>
-        <Omen stage={stageOf(f.run.kind, f.run.step)} />
-        {f.run.role && (
+        <p>{run.hint}</p>
+        <Omen stage={stageOf(run.kind, run.step)} />
+        {run.role && (
           <p>
-            {roles[f.run.role]} · {v(duties[stageOf(f.run.kind, f.run.step)][f.run.role])}
+            {roles[run.role]} · {v(duties[stageOf(run.kind, run.step)][run.role])}
           </p>
         )}
         {asked === 'leave' ? (
@@ -86,14 +91,14 @@ export function WorldRuns({ hero: h, frame: f, self, track, send, open, busy }: 
             }}
             onCancel={() => ask('')}
           >
-            <p>Bỏ trận với {f.run.boss} và công của ải này. Điểm lưu gần nhất vẫn còn, đồng đội đánh tiếp được.</p>
+            <p>Bỏ trận với {run.boss} và công của ải này. Điểm lưu gần nhất vẫn còn, đồng đội đánh tiếp được.</p>
           </Confirm>
         ) : (
           <Button disabled={busy} onClick={() => ask('leave')}>
             Rời ải
           </Button>
         )}
-        {f.run.role && h.journey!.friends && <Button onClick={() => open('community')}>Chặn hoặc báo cáo</Button>}
+        {run.role && h.journey!.friends && <Button onClick={() => open('community')}>Chặn hoặc báo cáo</Button>}
       </>
     );
   if (q)

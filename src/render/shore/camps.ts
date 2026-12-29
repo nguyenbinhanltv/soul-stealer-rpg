@@ -3,11 +3,11 @@ import type { Land } from './land';
 
 /** The camps of the hunting trail, among trees. */
 export function pitch(land: Land) {
-  const { surfaces, rand, lake } = land;
+  const { rand, lake } = land;
   for (const [i, c] of (lake ? winterCamps : camps).entries()) {
     if (!lake && (i === 6 || i === 7)) {
       // Each successful watch lights one of the lanterns on the player's own trail.
-      land.still(surfaces.prop('diorama', 'ground'), c, -0.025, 0.57);
+      land.dais(c, 0.57, -0.025);
       for (let j = 0; j < 4; j++)
         land.lamp(offset(c, Math.PI * (0.75 + j / 2), 4.65), 'watch-' + (i === 6 ? 'east' : 'north') + j);
       for (const side of [-1, 1]) {

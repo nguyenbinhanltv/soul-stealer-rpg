@@ -27,8 +27,8 @@ function released() {
     // Keep the reference build out of subsequent test discovery, including colocated tests in src/.
     const paths = ['server', 'src', 'scripts', 'package.json', 'tsconfig.json', ':!*.test.*'];
     const files = execFileSync('git', ['archive', commit, '--', ...paths], { maxBuffer: 256 * 1024 * 1024 });
-    execFileSync('tar', ['-x', '-C', dir], { input: files });
-    if (!existsSync(dir + '/node_modules')) symlinkSync(resolve('node_modules'), dir + '/node_modules');
+    execFileSync('tar', ['-x'], { cwd: dir, input: files });
+    if (!existsSync(dir + '/node_modules')) symlinkSync(resolve('node_modules'), dir + '/node_modules', 'junction');
     execFileSync(process.execPath, ['scripts/world-build.mjs'], { cwd: dir, stdio: ['ignore', 'ignore', 'inherit'] });
   }
   return { commit, main };
@@ -53,6 +53,8 @@ const run = (db, argv, input = undefined) =>
 /** What an account is made of. Neither release changes any of it by being started. */
 const parts = ['code', 'access', 'device', 'ended', 'ousted'];
 const accounts = ['world_identity', 'world_account', ...parts.map((k) => 'world_account_' + k)];
+/** What it has of the Tower, which the released version may not know at all. */
+const towers = ['world_tower', 'world_tower_link', 'world_tower_run', 'world_tower_import', 'world_settings'];
 const since = (start) => Math.round(performance.now() - start);
 const summary = {};
 let source, copy, server;
@@ -61,8 +63,9 @@ const stop = async () => {
   server = undefined;
   await previous?.stop();
 };
-async function seed() {
-  server = await serve(source, { features: 'all' });
+/** Somebody who has a bit of everything, made by this version or by the one at `path`. */
+async function seed(path) {
+  server = await serve(source, { features: path ? 'all' : 'all,account,tower', path });
   const player = await server.create('Gió', {}, ['shrine', 'lake', 'ferry', 'warden']);
   const sql = (q, args = []) => source.connection.query(q, args);
   const h = (await sql('select hero from world_character where id=$1', [player.id])).rows[0].hero;
@@ -76,7 +79,7 @@ async function seed() {
     { id: 'local-waiting', level: 3, model: 'sun', revision: 1, guarded: true, lines: ['plain'], bound: true },
   ];
   h.journey.school.best[0] = 400;
-  Object.assign(h.journey.relics, { won: [0, 1], taken: [1], forest: 7 });
+  if (!path || h.journey.relics) Object.assign(h.journey.relics, { won: [0, 1], taken: [1], forest: 7 });
   h.presets[0].robe = 'ember';
   await sql('update world_character set hero=$1 where id=$2', [h, player.id]);
   await sql(
@@ -104,11 +107,103 @@ async function seed() {
   await until(() => actor.hero.journey.wallet.coins === 48, 'listing not committed');
   actor.ws.close();
   await stop();
+  if (!path) await seedTowers(sql, player.id);
   return player;
+}
+/** One account with a fighter and one without. Each has a Tower, an import to take back, a player of the board and settings,
+ * and a run of the first one has brought its ash. */
+async function seedTowers(sql, fighter) {
+  const profile = (wave) => ({ record: { wave, points: wave * 100, time: 90 }, days: [20000] });
+  await sql(
+    "insert into world_tower(account,version,profile,closing) select id,2,$1,case when fighter is null then now()+interval '9 days' end from world_account",
+    [profile(8)],
+  );
+  await sql(
+    'insert into world_tower_import(id,account,version,before,after) select gen_random_uuid(),id,2,$1,$2 from world_account',
+    [profile(3), profile(8)],
+  );
+  await sql("insert into world_tower_link(account,player) select id,'player of '||subject from world_account");
+  await sql('insert into world_tower_run(run,account,at) select gen_random_uuid(),id,now() from world_account');
+  await sql('insert into world_settings(account,choices) select id,$1 from world_account', [{ language: { at: 5, value: 'en' } }]);
+  await sql(
+    `insert into world_receipt(character_id,source,command,message,revision,xp,ash)
+     select id,'tower/seed','tower:8:0','Tháp Vô Hạn · tầng 8 · +21 tro',(hero->>'version')::int+1,(hero->>'xp')::int,(hero->>'ash')::int+21
+     from world_character where id=$1`,
+    [fighter],
+  );
+  await sql(
+    "update world_character set hero=hero||jsonb_build_object('ash',(hero->>'ash')::int+21,'version',(hero->>'version')::int+1) where id=$1",
+    [fighter],
+  );
+}
+/** A copy as a backup makes it, and nothing left of the source. Without Docker the server copies by itself: that shows
+ * everything but the backup, so CI has to have been there too. */
+async function carry() {
+  if (source.copy) {
+    const other = await source.copy();
+    await source.dispose();
+    source = undefined;
+    return other;
+  }
+  const start = performance.now();
+  const dump = run(source, ['pg_dump', '--no-owner', '--no-acl', '-U', 'postgres', '-Fc', 'postgres']);
+  summary.backupMs = since(start);
+  summary.bytes = dump.byteLength;
+  await source.dispose();
+  source = undefined;
+  const other = await temporaryDatabase();
+  const options = ['--exit-on-error', '--single-transaction', '--no-owner', '--no-privileges', '-U', 'postgres', '-d', 'postgres'];
+  run(other, ['pg_restore', ...options], dump);
+  dump.fill(0);
+  return other;
+}
+const same = (now, was, but = []) => {
+  for (const [k, v] of Object.entries(was))
+    if (!but.includes(k)) assert.ok(JSON.stringify(now[k]) === JSON.stringify(v), 'Changed records in ' + k);
+};
+/** The world goes on while a server is open, and every stop writes down when that was. The state itself has to stay. */
+const still = (tables) => {
+  const quiet = (row) => JSON.stringify({ ...JSON.parse(row), tick: 0, at: '' });
+  return { ...tables, world_gate: tables.world_gate.map(quiet), world_region: tables.world_region.map(quiet) };
+};
+/** The way there: a copy of what the released version has written, opened by this one, and then by the released one once
+ * more. Nobody and nothing is lost on it, and only tables are added. */
+async function forward() {
+  source = await temporaryDatabase();
+  await seed(baseline.main);
+  const was = still(await snapshot(source.connection));
+  const books = await checkWallets(source.connection);
+  copy = await carry();
+  // What a start writes down by itself.
+  const own = ['world_migration', 'world_audit'];
+  // As long as accounts are closed a release alone does not take the step to the Tower. It waits for a backup.
+  if (!towers.some((k) => k in was)) {
+    server = await serve(copy, { features: 'all' });
+    await stop();
+    const waiting = still(await snapshot(copy.connection));
+    assert.deepEqual(towers.filter((k) => k in waiting), []);
+    assert(!waiting.world_migration.some((row) => JSON.parse(row).version === 7));
+    same(waiting, was, own);
+    summary.waits = true;
+  }
+  server = await serve(copy, { features: 'all,account,tower' });
+  await stop();
+  const now = still(await snapshot(copy.connection));
+  same(now, was, own);
+  summary.version = [was, now].map((t) => Math.max(...t.world_migration.map((row) => JSON.parse(row).version)));
+  summary.added = Object.keys(now).filter((k) => !(k in was));
+  assert.deepEqual(await checkWallets(copy.connection), books);
+  server = await serve(copy, { path: baseline.main, features: 'all' });
+  await stop();
+  same(still(await snapshot(copy.connection)), now, own);
+  assert.deepEqual(await checkWallets(copy.connection), books);
+  await copy.dispose();
+  copy = undefined;
 }
 try {
   const [mode, file, expected] = process.argv.slice(2);
   assert(!mode || mode === '--from-fixture' || mode === '--export-fixture', 'Unknown recovery mode');
+  if (baseline && !mode) await forward();
   const startSource = performance.now();
   source = await temporaryDatabase();
   const imported = mode === '--from-fixture';
@@ -127,35 +222,12 @@ try {
   if (!imported && (mode === '--export-fixture' || process.env.GITHUB_EVENT_NAME === 'pull_request'))
     await exportFixture(source.connection, before);
   const start = performance.now();
-  const dump = run(source, ['pg_dump', '--no-owner', '--no-acl', '-U', 'postgres', '-Fc', 'postgres']);
-  summary.backupMs = since(start);
-  summary.bytes = dump.byteLength;
-  await source.dispose();
-  source = undefined;
-  const ready = performance.now();
-  copy = await temporaryDatabase();
-  run(
-    copy,
-    [
-      'pg_restore',
-      '--exit-on-error',
-      '--single-transaction',
-      '--no-owner',
-      '--no-privileges',
-      '-U',
-      'postgres',
-      '-d',
-      'postgres',
-    ],
-    dump,
-  );
-  dump.fill(0);
+  copy = await carry();
   const restored = await snapshot(copy.connection);
   assert.deepEqual(Object.keys(restored), Object.keys(before));
-  for (const [k, v] of Object.entries(before))
-    assert.ok(JSON.stringify(restored[k]) === JSON.stringify(v), 'Changed records in ' + k);
+  same(restored, before);
   summary.tables = Object.keys(before).length;
-  summary.restoreAndCompareMs = since(ready);
+  summary.carryAndCompareMs = since(start);
   const check = await checkWallets(copy.connection);
   assert.deepEqual(check, audit);
   summary.rollback = false;
@@ -178,16 +250,16 @@ try {
     guest.ws.close();
     await stop();
     const opened = await snapshot(copy.connection);
-    for (const k of ['world_receipt', 'world_hall_log', ...accounts])
+    for (const k of ['world_receipt', 'world_hall_log', ...accounts, ...towers])
       assert.deepEqual(opened[k], before[k], 'Changed rows in ' + k + ' with ' + features);
     assert.deepEqual(await checkWallets(copy.connection), audit);
     summary.reopened.push(features || 'none');
     summary.rollback = baseline.commit.slice(0, 7);
   }
-  server = await serve(copy, { features: 'all,account' });
+  server = await serve(copy, { features: 'all,account,tower' });
   const next = await server.connect(player);
   const after = await snapshot(copy.connection);
-  for (const k of accounts) assert.deepEqual(after[k], before[k], 'Changed rows in ' + k);
+  for (const k of [...accounts, ...towers]) assert.deepEqual(after[k], before[k], 'Changed rows in ' + k);
   assert.equal(next.hero.journey.wallet.coins, 48);
   assert.equal(next.hero.journey.heritage.keeps.length, 2);
   assert.equal(next.hero.journey.school.best[0], 400);
@@ -217,7 +289,7 @@ try {
   summary.totalMs = since(start);
   if (imported) summary.endToEndMs = since(startSource);
   console.log(imported ? 'Transferred fixture verified, local dump and rollback complete' :
-    'Clean source destroyed, restored on a fresh container on the same host', summary);
+    'Clean source destroyed, its ' + (process.env.HK_POSTGRES ? 'copy' : 'dump') + ' opened by this version and the released one', summary);
 } finally {
   try {
     await stop();

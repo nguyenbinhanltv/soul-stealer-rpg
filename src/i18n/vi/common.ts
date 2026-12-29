@@ -7,4 +7,9 @@ export default areaLike<typeof english>()({
   sound: 'Âm thanh',
   soundKey: 'Âm thanh (M)',
   back: 'Quay lại',
+  stick: 'Cần trái',
+  number: '{n}',
+  day: '{day}',
+  week: '{week}',
+  point: ',',
 });

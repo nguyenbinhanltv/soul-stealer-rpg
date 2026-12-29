@@ -117,7 +117,7 @@ export class Versus {
           this.world.area === 'lake'
             ? [...this.seats.entries()]
                 .filter(([who, b]) => who !== id && this.free(who) && reachable(p.hero, id, b.p.hero, who))
-                .map(([id, c]) => ({ id, name: c.p.name, ...this.brings(id) }))
+                .map(([id, c]) => ({ id, name: c.p.name, ...this.brings(id), ...this.shows(id) }))
             : [],
       };
     }
@@ -127,6 +127,11 @@ export class Versus {
   private brings(id: string) {
     const a = this.door && this.seats.get(id);
     return a ? { might: strength(a.p.hero).total } : undefined;
+  }
+  /** The flag of whoever stands at the ring, by the names that the arena has for its two kinds. */
+  private shows(id: string): { flag?: 'own' | 'even' } | undefined {
+    const key = this.door && this.flags.get(id)?.key;
+    return key === 'open' ? { flag: 'own' } : key === 'even' ? { flag: key } : undefined;
   }
   private clear(id: string) {
     this.asking.clear(id);
@@ -253,8 +258,8 @@ export class Versus {
   }
   /** Somebody of the world on the way into a match. */
   private entrant(id: string, { blade, touch }: Arms): Entrant {
-    const { name, calling, weapon, auto } = this.seats.get(id)!.p;
-    return { id, name, blade, touch, calling, weapon, auto, session: true };
+    const { name, calling, weapon, auto, hero } = this.seats.get(id)!.p;
+    return { id, name, blade, touch, calling, weapon, auto, session: true, falls: enabled(hero, 'falls') };
   }
   /** Two at the ring have agreed. */
   private pair(ids: [string, string], [a, b]: [Arms, Arms], even: boolean) {

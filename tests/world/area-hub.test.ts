@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { BoxGeometry, Frustum, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, OrthographicCamera } from 'three';
 import { Copies } from '../../src/render/shore/copies';
-import { memberState, nextAtDock, aimedFrom } from '../../src/world/hub';
+import { memberState, nextAtDock, aimedFrom, within } from '../../src/world/hub';
 import { origin } from '../../src/world/shore';
 import { freshHero } from '../../src/world/build';
 import type { Member } from '../../src/world/protocol';
@@ -17,6 +17,9 @@ it('uses the party feed when an actor is far, across the lake, disconnected or f
   expect(memberState({...member,x:78},'shore',origin)).toMatchObject({sign:'!',detail:'Xa · 29%'});
   expect(memberState({...member,area:'lake'},'shore',origin).detail).toContain('Hồ');
   expect(memberState({...member,online:false,hp:0},'shore',origin)).toMatchObject({detail:'Mất mạng', danger:false});
+  // Whoever is in the arena still has their place in the region written down, but is not there.
+  expect(memberState({...member,arena:true},'shore',origin)).toMatchObject({sign:'',detail:'Võ Đài',danger:false});
+  expect([within(member,'shore'), within(member,'lake'), within({...member,arena:true},'shore')]).toEqual([true,false,false]);
 });
 it('offers one way to the actual next stop without assuming that route assistance is enabled', () => {
   const z = new Zone('shore','a',true);

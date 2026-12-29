@@ -5,18 +5,18 @@ import { moves, type Calling } from '../../src/world/callings';
 import { freshHero, recipes, type Family, type Hero } from '../../src/world/build';
 import type { Fighter } from '../../src/world/hits';
 import { HZ, key, type Kind } from '../../src/world/protocol';
-import { camps, distance, offset, pt, type Point } from '../../src/world/shore';
+import { camps, distance, nearer, offset, pt, type Point } from '../../src/world/shore';
 import { Zone, type Mob } from '../../src/world/zone';
 import { Encounter } from '../../server/world/encounter';
 
 /** What the tests of the callings share: open ground, a careful player, and how long one of each takes. */
-export function fighter(calling: Calling, pair?: [Family, Family], grown = false) {
+export function fighter(calling: Calling, pair?: [Family, Family], grown = false, four = true) {
   const h = freshHero('Lam', calling);
   if (grown) {
     Object.assign(h, { xp: 108000, rootKnown: true, owned: Object.keys(recipes) });
     Object.assign(h.presets[0], { root: 'focus', weapon: 'sun', charm: 'coal' });
   }
-  unlock(h, [...features], 0);
+  unlock(h, features.filter((f) => four || f !== 'skills'), 0);
   // Every calling has a mastery of its own, so it is given once that is told apart.
   if (grown) h.mastery = { slash: 960, pierce: 960, crush: 960 };
   if (pair) h.presets[0].pair = pair;
@@ -45,7 +45,8 @@ export function field(h: Hero, ...at: [Kind, number, number][]) {
 function fight(z: Zone, p: Fighter, foe: Point | undefined, near = moves[p.calling].hold) {
   const d = foe ? distance(p, foe) : 0,
     walk = foe && d > near ? 1 / d : 0;
-  const due = [...z.mobs.values()].some((m) => z.visible(m) && m.warn > z.t && m.warn - z.t <= 6 && distance(m, p) < 13);
+  let due = false;
+  for (const m of z.mobs.values()) due ||= m.warn > z.t && m.warn - z.t <= 6 && z.visible(m) && nearer(m, p, 13);
   p.input = {
     x: walk * ((foe?.x ?? 0) - p.x),
     z: walk * ((foe?.z ?? 0) - p.z),
@@ -54,24 +55,25 @@ function fight(z: Zone, p: Fighter, foe: Point | undefined, near = moves[p.calli
   p.lastInput = z.t;
 }
 /** Seconds to empty a camp, from ten metres outside it. */
-export function clear(calling: Calling, pair: [Family, Family], camp: number, from: number, grown: boolean, preview = false) {
+export function clear(calling: Calling, pair: [Family, Family], camp: number, from: number, grown: boolean, preview = false, four = true) {
   const z = new Zone('shore', 'clear', preview),
-    p = z.join('me', fighter(calling, pair, grown), offset(camps[camp], from, 10));
+    p = z.join('me', fighter(calling, pair, grown, four), offset(camps[camp], from, 10));
   for (let i = 0; i < 90 * HZ; i++) {
-    const foes = [...z.mobs.values()].filter((m) => m.kind !== 'dummy' && z.visible(m) && distance(m.home, camps[camp]) < 8);
+    let foe: Mob | undefined;
+    for (const m of z.mobs.values())
+      if (m.kind !== 'dummy' && nearer(m.home, camps[camp], 8) && z.visible(m) && (!foe || distance(m, p) < distance(foe, p))) foe = m;
     if (preview && p.dead) return 90;
-    if (i > HZ && !foes.length) {
+    if (i > HZ && !foe) {
       // A hidden pair still counts until we enter its clearing and fight it.
       if (!z.grounds || ![...z.mobs.values()].some(m => m.hp && z.grounds?.nests.get(m.id) === camp))
         return i / HZ;
     }
-    foes.sort((a, b) => distance(a, p) - distance(b, p));
-    fight(z, p, foes[0] ?? camps[camp]);
+    fight(z, p, foe ?? camps[camp]);
     z.step();
   }
   return 90;
 }
-export function guardian(calling: Calling, pair: [Family, Family], stage: number, grown: boolean, preview = false) {
+export function guardian(calling: Calling, pair: [Family, Family], stage: number, grown: boolean, preview = false, four = true) {
   const r = new Encounter(
     {
       id: randomUUID(),
@@ -88,7 +90,7 @@ export function guardian(calling: Calling, pair: [Family, Family], stage: number
     preview,
   );
   const z = r.zone,
-    p = z.join('me', fighter(calling, pair, grown), { x: 0, z: 33 });
+    p = z.join('me', fighter(calling, pair, grown, four), { x: 0, z: 33 });
   while (z.t < 240 * HZ && !r.won && !p.dead) {
     const v = r.view(),
       boss = r.enemies.find((e) => e.hp > 0 && v.hint.includes(e.name)) ?? r.enemies.find((e) => e.hp > 0)!;
@@ -110,20 +112,25 @@ export const pairs: [Family, Family][] = [
 ];
 export const mean = (a: number[]) => a.reduce((s, x) => s + x, 0) / a.length;
 
-/** How long somebody of this calling takes for camps and guardians, against a swordsman in the same gear. */
-export function against(calling: Calling, grown: boolean) {
+/** How long somebody of this calling takes for a camp, against a swordsman in the same gear. `four`: under the rules that come
+ * with the four slots. */
+export function camping(calling: Calling, grown: boolean, four: boolean) {
   const field = (c: Calling) =>
-    mean(pairs.flatMap((pair) => [0, 1, 2, 3, 4, 5, 6, 7].flatMap((camp) => [0, 1, 2, 3, 4, 5].map((from) => clear(c, pair, camp, from, grown)))));
+    mean(pairs.flatMap((pair) => [0, 1, 2, 3, 4, 5, 6, 7].flatMap((camp) => [0, 1, 2, 3, 4, 5].map((from) => clear(c, pair, camp, from, grown, false, four)))));
+  return field(calling) / field('sword');
+}
+/** And for each of the guardians. */
+export function guarding(calling: Calling, grown: boolean, four: boolean) {
   const boss = (c: Calling) =>
     [0, 1, 2, 3, 4].map((stage) =>
       mean(
         pairs.map((pair) => {
-          const { won, seconds } = guardian(c, pair, stage, grown);
+          const { won, seconds } = guardian(c, pair, stage, grown, false, four);
           expect(won, c + ' ' + stage + ' ' + pair).toBe(true);
           return seconds;
         }),
       ),
     );
   const [mine, theirs] = [boss(calling), boss('sword')];
-  return { camp: field(calling) / field('sword'), ratios: mine.map((x, i) => x / theirs[i]), mine, theirs };
+  return { ratios: mine.map((x, i) => x / theirs[i]), mine, theirs };
 }

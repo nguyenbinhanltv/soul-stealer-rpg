@@ -30,6 +30,7 @@ Hồn Kiếm is split into layers that only depend downwards. Each can be worked
 - In Blender: Z up, characters face -Y, and their left hand is on +X. The exporter converts, so in the game they face +Z.
 - The walkable surface is y = 0. The pond surface is `WATER_LEVEL` (-0.06), so stepping off a slab reads as walking on water.
 - The arena is a circle of radius 15 around the origin. The camera looks from +Z towards -Z.
+- vitest runs test files side by side, and the tests of one file one after another, so a simulation of several seconds gets a file of its own. In its loop it looks at the enemies without building a list on every tick. `quickModules` in `vite.config.ts` halves what the rest of it costs.
 
 ## Words
 
@@ -44,6 +45,8 @@ Whatever the player reads belongs in `src/i18n/en/<area>.ts` and `src/i18n/vi/<a
 While the switch `languages` is off nobody can choose: the tower speaks English and the open world Vietnamese, which is why every call names its mode. With it on, `Settings.language` holds everywhere, for texts that are in the dictionaries.
 
 On screen a wave of the tower is a floor (`Tầng`, `Floor`), and every fifth one a lord's floor (`Tầng trùm`). In the code, and in the texts that have not been moved yet, it is still a wave.
+
+What the rules call things is English, and stays in `src/game/config.ts`, because it counts towards their hash. The interface goes by the id instead: `t('foes.husk')`, `t('gifts.gale')`. `ui/lords.ts` finds the line for a lord by what the rules call it. News of a fight is made in `ui/notices.ts`: `GameApp` hands on what happened, and the words are only picked as they are drawn, so they change with the language in the middle of a run. `tests/hud-words.test.ts` holds the English lines against the rules.
 
 `tests/words.test.ts` counts the texts each file still says by itself and fails when a file gains any. `WORDS=write pnpm exec vitest run tests/words.test.ts` writes the numbers down again. Text in `src/game/config.ts` is part of the rules a run is held against, and the server says what is in `src/world`, so neither is counted yet.
 
@@ -280,8 +283,8 @@ As soon as one of a pair has reached the level, its twin is always among the thr
 ## Leaderboard
 
 1. The page fetches a ticket before a run begins (`POST /api/runs`) and names the version of its rules. The ticket brings the seed.
-2. `src/game/tape.ts` wraps the simulation and writes down every input on its way in. `POST /api/scores` hands the result in, with the tape.
-3. `server/limits.ts` turns down what no run could reach, among it a run longer than its ticket is old. `tests/board.test.ts` sends whole bot runs through these limits, so a change of balance that breaks them shows up there.
+2. `src/game/tape.ts` wraps the simulation and writes down every input on its way in. It has room for one change of season between two ticks, so `engine/seasonChoice.ts` keeps what he picks in a pause and hands on the last of it when the fight goes on. `POST /api/scores` hands the result in, with the tape.
+3. `server/limits.ts` turns down what no run could reach, among it a run longer than its ticket is old. `tests/board-runs.test.ts` sends whole bot runs through these limits, so a change of balance that breaks them shows up there.
 4. `server/judge.ts` replays the run in a thread of its own, with the rules it was played with, and refuses it if anything else comes out. The page asks until the place is there.
 5. `server/store.ts` keeps one line per player and board, for all time and for each week of the last year. A player is a random key in his browser, and only its SHA-256 is stored.
 
@@ -437,6 +440,17 @@ Browsers send no events for a gamepad. `PadReader` (`engine/gamepad.ts`) asks fo
 
 Which key does what is in `engine/keys.ts`: actions have a key of their own, which the player may choose, and second keys that yield to it. `rebind` swaps instead of refusing, so no action is ever without a key, and `InputController.bind` turns the choice into its map from codes to actions. Hints ask `ownKey` and `nameOfKey`, never a letter written down.
 
+### The same keys in every mode
+
+`engine/commands.ts` has the one table of what he can ask for, for the tower and the open world, with the key and the button of each. The rest of the game asks it (`keymapOf`, `codesOf`, `ownKey`, `buttonsOf`) and knows only its commands: `q`, `e`, `r` and `f` are the four skills, and the open world has `book`, `map`, `party` and `interact` instead of borrowing `cycleTarget`, `wheel`, `myriad` and `formation`.
+
+- The switch `keys` (`?try=keys`) brings the new layout. Without it the table answers with the keys of `keys.ts`, so every hint and every press is as before.
+- What somebody has chosen under the old names (`settings.keys`) is read and never written over. `carried` works it out for each hand, so his key for the one skill of every class follows that skill, whichever class he plays, and the usual keys make way for it. A choice made in the new layout is kept beside it, as `settings.binds`.
+- `ui/habits.ts` says in one line which keys have changed for him. The line comes with every start until it has stood long enough to be read, and then never again. Whoever has never played hears nothing.
+- `Hand` says where he fights, which slots have a skill there, and as which class. It is in the HUD store, so hints and buttons follow the class. `engine/hands.ts` has the one hand of each class.
+- A skill reports its release as well as its press, from a key, a button or a thumb (`InputController.holding`), and every message to the server says which are still down.
+- On a gamepad L1, R1, R2 and the upper button are Q, E, R and F, and Select opens the pages. On glass every skill has a place that never changes, F is only there while it can be used, and the map opens from the circle above.
+
 ## Settings
 
 `engine/settings.ts` keeps what the player has touched (`Chosen`), and `settingsOf` adds the rest from the device and the system each time. So a default can still change, and a laptop does not inherit the quality of a desk.
@@ -458,6 +472,31 @@ Every page that lies over a fight stands in one frame, `Frame` in `src/ui/hub`, 
 - Styles for the frame are in `src/styles/page.css`. What a mode adds goes by the names it hands over as `className`.
 - In the tower the frame is behind the switch `hub`, and so are the row of groups and the gamepad's ways to it in the open world. `pnpm verify:web --part hub` and the part `groups` of `world-access.mjs` walk it.
 
+### The pages of the tower
+
+With the switch `hub` the pause is a page like the others: `pause` shows `menu`, and one step back from the last page is the fight. `TowerHub` puts each page of `src/ui/tower` into the frame and tells it its `Place`: over the title, over a run that waits, or over the end of one. What would begin something else, a duel, a replay or the trial of the day, is only offered where no run waits.
+
+| Before | With `hub` |
+| --- | --- |
+| Title: start, first season, start blades, farthest run | Lobby; season and blades also under Map and Arts |
+| Title: list of controls | Menu |
+| Title: book of souls | Records, tab `book`; its scene with the figure (`Record`) opens from an entry |
+| Title: leaderboard, daily trial | Records, tabs `board` and `daily` |
+| Leaderboard: own line, saved runs, week, seals, mastery | Records, tabs `board`, `runs` and `feats` |
+| Title: sandbox, with the sword school, rushes, challenge and measuring | Menu, page `practice`; the school also under Arts |
+| Title and pause: settings | Menu, page `settings`; sound, auto attack and language on the menu itself |
+| Pause: resume | The button of the frame, and Escape |
+| Pause: start again, paint, back to the book, to the title | Menu |
+| Pause: what run it is, checkpoint, result of a practice | Menu, at its top |
+| Pause: blessings, lords who serve him | Character |
+| Pause: counters | Arts |
+| End of a run, verdict, replay, picture, the choice of a blessing | The same screens, dressed by `towerEnds.css` |
+
+- What a run has shown of its way stands in `HudState.course`: `walked` (`engine/course.ts`) adds a leg for each zone. `wayOf` and `gatesOf` (`ui/tower/course.ts`) make the map of it, and say nothing that he cannot know: a lord has a name once he has risen or can be nobody else, and never before he has been met in some run.
+- A formation chosen on the page Arts goes through `setFormation`, which presses the key for it once the fight goes on. So it is on the tape like any other change.
+- The texts are in `pages.ts` of both languages. Names, advice and tales come from the areas that had them already. Where the pages want other English than the title and the pause had, it is in `en/hubLines.ts` and counts only with the switch, so without it not a word changes.
+- The leaderboard is asked for each time its tab opens, because others write on it too. The menu offers the arena only if the server has told the lobby that it is open.
+
 ### The lobby
 
 Behind the same switch, `src/ui/lobby` takes the place of the title. The tower, the open world and the arena stand one under the other, the first press shows what belongs to a mode, and the second goes in. It opens on the mode played last, which any run of the tower sets as well. The arena is only known once the server has answered: whoever fought there last is led back to it then, unless he has touched something before.
@@ -467,8 +506,20 @@ Behind the same switch, `src/ui/lobby` takes the place of the title. The tower, 
 - A press that asks the server is dropped as soon as he turns to another mode, another page or the tower, so that a late answer cannot take him out of a run.
 - Nothing of the open world is loaded before somebody goes there. The realm and the class come with the session, and the small portrait is the only picture fetched for them.
 - The arena is listed once the server says in the session that it is open.
-- What the title offered by itself stands on the pages of its groups (`Links.tsx`): the sandbox under Arts, and the book of souls, the two leaderboards and the saved runs under Records. Settings, sound among them, are the group Menu, and there whoever plays with thumbs or a gamepad finds the list of controls. For a keyboard it is the list of keys.
+- What the title offered by itself stands on the pages of its groups, see the table above.
 - `pnpm verify:web --part hub` walks the lobby of the tower. `node scripts/verify/world-lobby.mjs` walks a guest, a character, an account and a server that is gone, sends an answer late, and looks for overlaps at every size in both languages.
+
+## Over a fight
+
+Whatever stands over a fight has one place in every mode: his face, health and progress in the lower left, a hexagon for each thing he can do in the lower right, the circle in the upper right, the lord and the news in the upper middle.
+
+- `src/ui/parts` has one component for each: `Vital`, `Hex`, `Dial`, `LordBar`, `Notice`. They know no mode and no store. The open world fills them in `WorldHub.tsx`, the tower in `ui/hud` (`Self`, `Keys`, `Floor`, `Lord`, `Strip`), put together by `Fight`.
+- `src/styles/field.css` is the look they share and applies under `.field`. `tower.css` and `worldHub.css` only add what one mode has for itself.
+- In the tower this layout is behind the switch `hub`. With it off `Hud` shows `Corners`, the layout from before.
+- Fervor and sword intent are rings round the wheel. `Gauges` says both, and the edge of the sword, to whoever cannot see them.
+- News takes turns in one strip. `queue.ts` decides: a warning about this very moment and a new floor take the place at once, the rest waits its turn, and the news of his blades goes last. A hint that he had no time to read goes back to `notices.ts`, which tells it again the next time it applies. `boss`, `entrance` and `duel` are scenes over the whole picture and stay with the headline.
+- Under two thumbs the stick listens to the whole left half. The buttons of the HUD lie above it.
+- `pnpm verify:web --part places` measures it at ten sizes: nothing on top of anything else, 44 pixels for a thumb, every button within reach, how fast the news comes up, and how much of the picture is covered. On a floor that is at most 11 % at 1280 by 720 and 28 % at 667 by 375, before a lord 14 % and 31 %.
 
 ## Beyond the edge
 
@@ -476,11 +527,17 @@ Behind the same switch, `src/ui/lobby` takes the place of the title. The tower, 
 
 `threatsOf` picks who gets an arrow: whoever winds up or strikes out there, a bolt under the name of its owner, and the last few of a wave. `reachOf` goes from the ronin towards the edge until it meets the frame or a panel, and `spread` turns arrows apart that would lie on each other. All three are plain functions. `vfx/beyond.ts` draws the outcome in one batch, straight on the screen.
 
+`waysTo` says the same more quietly for the rim of the circle in the tower: which way the nearest three lie whom he cannot see, in sixteenths of a turn.
+
 Where the interface lies is asked of the page itself (`ui/panels.ts`), about twice a second, and handed on as `RenderContext.panels`. A new panel that stays has to be named there.
 
 ## Look
 
 - Lit materials go through `stylize()` in `src/render/stylized.ts`: rim light, stone grain, wet edges, snow cover, hit flash, dissolve.
+- What a season looks like is said once for both modes: its colours in `palette.ts`, and what follows from them in `season.ts`. That is the light from the whole sky as nine colours (spherical harmonics, reckoned once a season), the mist on the ground, the earth, and where a season begins in the open world (`seasonAt`). `Environment.season` holds what there is of it at the moment and is there only with the flag `scenery` (`?try=scenery`). Without it every shader is the one it was before.
+- With that flag `grain.ts` goes over what `stylize()` has made: `dress` puts the light of the sky in the place of the hemisphere light and draws stone in dry strokes, wood in fibres, damp earth with a darker rim, and snow combed by the wind. Which of them a material is follows from its name (`grainOf` in `world/diorama.ts`). The banks of the Tower are rock and soil in one mesh, so `bank` tells them apart by the colour of the vertices and by the slope, and leaves the paved arena alone. The snow has no glints: single bright pixels flicker as soon as the camera moves. All of it comes from the one noise texture and stays under the limit of 0.96. The finest layer ends between 20 and 42 metres and is left out on low (`uFine`). On level ground the light of the sky is the plain one still, so a warning reads there as before. In the open world the share is added that the Tower gets from its map of the sky.
+- `Haze` (`haze.ts`) is fog that also knows height. The mist on the ground begins behind the point the camera looks at, so it lies in the upper third of the picture and never over the fight. How much of it a season has is `MIST` in `season.ts`. three has two numbers for its linear fog, which nothing here uses, and they carry density and mist into every shader. Its chunks are changed when the first `Haze` is made, so never without the flag.
+- The set of the open world gets its shade when it is built (`shore/shade.ts`): rocks, ice and painted bodies on their corners, and the ground, which is a single flat picture, in that picture (`settleShade`).
 - Bloom is selective by construction. `stylize()` caps lit surfaces at 0.96, and the bloom pass keeps only what is above 1. Only emissive materials and effect shaders can glow.
 - Colour means something: cold cyan is the player and souls, hot vermilion is danger, and the season owns everything else.
 - The interface of every mode reads one set of tokens. `src/styles/base.css` holds the colours, eight type sizes, spacing, speeds and layers, `src/styles/hub.css` the measures of the hub, and `src/styles/screens.css` the five kinds of screen, which `scripts/styles.ts` writes out when the page is built. `tests/styles.test.ts` counts what each other file still writes by hand, and those numbers may only fall.
@@ -538,13 +595,15 @@ Nothing is downloaded. `sounds.ts` builds each sound from the blocks in `dsp.ts`
 - `dress.mjs`: what hat and scabbard do. `sway.json`: chains of bones that hang and swing.
 - `vrma.mjs` writes the same clips as VRM animations, for the workshop.
 
-`scripts/vophu` and `scripts/transu` hold the other two. They stand on the same 33 bones and use the same `stance.mjs`, with all seventeen clips of their own. Nine of these (`BORROWED` in `src/render/worldActor.ts`) are behind the flag `clips`: while it is off, both take them from the ronin as before. The brushes of the array master hang on a bone of their own, `brush`. A clip can move such a bone with `loose`: when she falls, `drop.mjs` works out how the brush falls and comes to rest.
+`scripts/vophu` and `scripts/transu` hold the other two. They stand on the same 33 bones and use the same `stance.mjs`, with all twenty-five clips of their own. Nine of these (`BORROWED` in `src/render/worldActor.ts`) are behind the flag `clips`: while it is off, both take them from the ronin as before. The brushes of the array master hang on a bone of their own, `brush`. A clip can move such a bone with `loose`: when she falls, `drop.mjs` works out how the brush falls and comes to rest.
+
+How somebody bears himself between his moves is in the `bearing.mjs` of each of the three: a stance, a walk, a sprint, a turn to either side, a fall, the way up again and a stagger. The ronin's eight are a file of their own, `bearing.glb`, which is loaded after the title, and only by those who will see it. `actors/bearing.ts` chooses among the calm five by how near the nearest foe is, how fast he goes and for how long, and which way he is to look. They are seen with the flag `clips`, in the tower as well, where they change the picture and no rule. In town nobody sprints or stands ready, but whoever runs there is seen to run: at full speed a walk would have to take three steps in the time of one. The other three are shown whenever the region says that somebody falls, gets up or staggers, which it does only with its feature `falls` (`src/world/moves.ts` and `downs.ts`, described in `docs/mmorpg/classes.md`).
 
 In the game, `actors/motion.ts` blends one movement into the next. Into a loop the difference is eased away. Into an action every joint heads straight for the pose at the end of the blend, and `lead.ts` sees to it that the sword takes the shortest way there, not each joint by itself. `sway.ts` lets hair, hems and tassels swing, and `scarf.ts` draws the torn ends of the scarf over two simulated strips of cloth.
 
 Everybody with the ronin's 33 bones is moved by `actors/figureMotion.ts`, which knows no class: legs and torso play clips of their own, the hips turn where he goes, the gait follows the metres he covers, and he leans against a start and a stop. What it is to show is in `actors/manners.ts`, one table for the tower and one for each calling of the open world: how long a state takes to take over (`fade`, `after` for one pair of states), whether the clock, the ground or the action sets its pace, whether the legs may run under it (`over`), whether it throws him about so that no foot is held (`tumbles`), and what stands in for it until its clip is made (`instead`). A new clip needs a line there and nothing else in the renderer. `actors/footing.ts` leaves a foot that stands where it is and lets him take a step when it is left behind; the tower does without it and looks as it always did (`tests/figureMotion.test.ts` holds its poses). A clip can also be shown in part, from one frame to another over a given time: `part` in `src/world/moves.ts` says which.
 
-In the open world all of this is behind the flag `footwork` (`?try=footwork`). With it other players also go evenly between two words of the region (`glide.ts`), and one's own fighter turns with the stick instead of after the region has answered. `LocalMotion` in `src/world/prediction.ts` remembers which command turned him last, so he stays turned after the stick is let go, and a foretold blow goes the same way, until the region has heard of that command. It also tells the legs whether he is on his way: his speed in a single picture does not, because every word of the region puts him right by a few centimetres. Without it only one's own fighter has legs and torso apart, and all others play one clip with the whole body. Whoever is more than 16 metres away is moved 15 times a second, on every quality: closer by it would show. `node scripts/verify/world-motion.mjs` measures it with the flag off and on in about two minutes: how far feet slide, whether he runs on while the stick is held, whether he turns round in one go, where a body faces after twenty dashes and cuts, how far a joint jumps at a change of state, and what twelve fighters cost on `low`. With `--sheets strike,dash,skill,hurt,turn,tap,cut,stop,fall` it writes rows of pictures instead, and `--try clips` turns another flag on for all of it.
+In the open world all of this is behind the flag `footwork` (`?try=footwork`). With it other players also go evenly between two words of the region (`glide.ts`), and one's own fighter turns with the stick instead of after the region has answered. `LocalMotion` in `src/world/prediction.ts` remembers which command turned him last, so he stays turned after the stick is let go, and a foretold blow goes the same way, until the region has heard of that command. It also tells the legs whether he is on his way: his speed in a single picture does not, because every word of the region puts him right by a few centimetres. Without it only one's own fighter has legs and torso apart, and all others play one clip with the whole body. Whoever is more than 16 metres away is moved 15 times a second, on every quality: closer by it would show. `node scripts/verify/world-motion.mjs` measures it with the flag off and on in about two minutes: how far feet slide, whether he runs on while the stick is held, whether he turns round in one go, where a body faces after twenty dashes and cuts, how far a joint jumps at a change of state, and what twelve fighters cost on `low`. With `--sheets strike,dash,skill,hurt,turn,tap,cut,stop,fall,down,shaken,away,stroll,sprint,round` it writes rows of pictures instead, and `--try clips` turns another flag on for all of it.
 
 ## How models are packed
 
@@ -573,7 +632,7 @@ F3 opens a panel for whoever works on the game (`ui/hud/PerfPanel.tsx`). What is
 
 - **Passes** (`render/meter.ts`): draw calls and triangles of the reflection, the shadows, the scene, the bloom and the grading. They always add up to what the renderer counts. Whoever adds a pass encloses it in `begin` and `end` and gives it a name in `PASSES`. The brush of a picture counts as grading.
 - **Time on the graphics card** is measured only while the panel is open. A card works on several passes at once, so a clock for each of them counts the same moment more than once. Instead one frame in six is timed by a single clock, which starts once the card is idle and stops after another pass every time; what a pass costs is the difference. Waiting for the card holds up that frame, so frame rates are to be read with the panel closed, as `verify:web` does. The figures include whatever other programs have the card do meanwhile. Browsers without `EXT_disjoint_timer_query_webgl2` show a dash.
-- **GPU memory** (`render/gpuMemory.ts`): what the page has asked the graphics card to hold, next to what the quality level may take: 450 MB on high, 280 on medium, 150 on low. More than that is a warning and stops nobody. Browsers do not tell how much it is, so the calls that make textures, targets and buffers are listened to and their sizes added up. A driver may round up. The open world has no inspector; `world-profile.mjs`, `world-hub-profile.mjs` and `profile.mjs` write the same figures for both games. How much it is depends on the size of the window: `world-memory.mjs` goes through them, and `docs/web-perf-report.md` has the table.
+- **GPU memory** (`render/gpuMemory.ts`): what the page has asked the graphics card to hold, next to what the quality level may take: 450 MB on high in a window of 1920 × 1080, 280 on medium at 1440 × 900, 150 on low at 1280 × 720, each with as many pixels to one of the window's as the level draws. In a larger window only what is drawn into may grow (`budgetFor`). More than that is a warning and stops nobody. Browsers do not tell how much it is, so the calls that make textures, targets and buffers are listened to and their sizes added up. A driver may round up. The open world has no inspector; `world-profile.mjs`, `world-hub-profile.mjs` and `profile.mjs` write the same figures for both games. How much it is depends on the size of the window: `world-memory.mjs` goes through them and fails above the budget, and `docs/web-perf-report.md` has the table. `render/targets.ts` keeps what is drawn into small: light in half the room where there are many pixels, no depth that nobody reads, shadow maps with next to no colour. In the open world the pictures of the models are half as wide and as high on low (`LoadedAssets.setSmall`), and the model of a calling is let go of a minute after the last who has it has gone (`WorldView.letGo`).
 - **The fight** (`engine/ledger.ts`): hit-stop, attacks being wound up, damage a second by source over the last five seconds, and the harm done to the ronin by whom. It listens to the events, as the sound does.
 
 `playerHit` and `drain` name in `by` whom the harm comes from: a kind of enemy, a bursting `core`, the `sky`, falling `bamboo`, the pole of the `ferry` or the `army` of the night. Bolts, rings and walls of water count for whoever sent them. A blow counts for what gets through armour and mail, so one that the petals take whole counts for nobody. The screen after a fall reads the same ledger. None of it reaches back into the rules, so it changes nothing about how a run is replayed.

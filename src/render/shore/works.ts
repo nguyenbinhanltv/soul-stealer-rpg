@@ -12,7 +12,7 @@ export function raise(land: Land, preview: boolean) {
   const cloth = (map: T.Texture) =>
     stylize(new T.MeshStandardMaterial({ map, side: T.DoubleSide, roughness: 0.95 }), env, { rim: 0.2 });
   const lantern = surfaces.prop('ferry', 'ferry_lamp'),
-    works = new GuildWorks(lantern, surfaces.painted, cloth, surfaces.flame, surfaces.lamp);
+    works = new GuildWorks(lantern, surfaces.painted, cloth, surfaces.flame, surfaces.lamp, surfaces.finish);
   cover.add(land.add(works.lanterns, worksAt.lanterns), 1.6, 2.4);
   cover.add(land.add(works.flag, worksAt.flag, 0.15), 1.4, 2.4);
   cover.add(land.add(works.stele, worksAt.stele, 0.15, 1, -0.1), 0.9, 1.75);

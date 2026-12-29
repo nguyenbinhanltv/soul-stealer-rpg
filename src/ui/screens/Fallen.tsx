@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { surpasses } from '../../engine/record';
-import { DAILY } from '../../game/config';
-import { clock, count, percent, rankAt, times } from '../format';
+import { flags } from '../../flags';
 import { useT } from '../../i18n/useT';
+import { clock, countIn, percent, pointed, rankAt, rankIn, times } from '../format';
 import { useFocusWhen } from '../hooks';
 import { Button } from '../parts/Button';
 import { Gifts } from '../parts/Gifts';
@@ -11,32 +11,40 @@ import { Signature } from '../parts/Signature';
 import { useHud, type GameCommands } from '../store';
 import { PracticeResult } from './Sandbox';
 import { Menu, type MenuScreenProps } from './Menu';
-import { nameOf } from './pages';
+import { calledOf } from './pages';
 
 /** The last blow often lands mid-mash, so the buttons wait until the result has been seen. */
 const ARM_MS = 1100;
 
 function WaveReached() {
+  const t = useT('tower');
   const wave = useHud((s) => s.wave);
   const points = useHud((s) => s.rankPoints);
   const time = useHud((s) => s.time);
   const best = useHud((s) => s.best);
-  const { name, meaning } = rankAt(useHud((s) => s.rank));
+  const rank = useHud((s) => s.rank);
   const drill = useHud(s => s.drill);
   const offline = useHud(s => s.offline);
   const practice = useHud((s) => s.practice);
   const onTrial = useHud((s) => s.onTrial);
   // The record already includes this run.
-  const farthest = !surpasses(best ?? { wave: 0, points: 0, time: 0 }, { wave, points, time });
+  const farthest = !best || !surpasses(best, { wave, points, time });
+  const told = () => {
+    if (drill) return t('run.rehearsal');
+    if (offline) return t('run.offline');
+    if (practice) return t(practice.school ? 'run.school' : 'run.sandbox');
+    if (onTrial) return t('glossary.daily');
+    return farthest ? t('run.farthest') : t('run.farthestWas', { floor: best.wave, points: best.points });
+  };
   return (
     <div className="fallen__result">
-      <p className="fallen__wave display">Wave {wave}</p>
-      <p className="fallen__best">{drill ? 'Rehearsal · Unranked' : offline ? 'Offline' : practice?.school ? 'Sword School · Unranked' : practice ? 'Sandbox' : onTrial ? DAILY.meaning : farthest || !best ? 'Your farthest run' : `Your farthest run: wave ${best.wave}, ${count(best.points)} points`}</p>
+      <p className="fallen__wave display">{t('run.reached', { floor: wave })}</p>
+      <p className="fallen__best">{told()}</p>
       <p className="fallen__rank">
         <span className="display" lang="vi">
-          {name}
+          {rankAt(rank).name}
         </span>{' '}
-        <span className="display-italic">{meaning}</span>
+        <span className="display-italic">{rankIn(t, rank)}</span>
       </p>
       <Gifts named />
       <Lords named />
@@ -45,24 +53,25 @@ function WaveReached() {
 }
 
 function RunFigures() {
+  const t = useT('tower');
   const points = useHud((s) => s.rankPoints);
   const time = useHud((s) => clock(s.time));
-  const power = useHud((s) => times(s.power));
+  const power = useHud((s) => pointed(t, times(s.power)));
   const kills = useHud((s) => s.kills);
   const bosses = useHud((s) => s.bossKills);
   const downfall = useHud((s) => s.downfall);
   const figures = [
-    ['Points', count(points)],
-    ['Time', time],
-    ['Enemies defeated', count(kills)],
-    ['Bosses defeated', count(bosses)],
-    ['Power', power],
+    [t('run.points'), countIn(t, points)],
+    [t('run.time'), time],
+    [t('run.kills'), countIn(t, kills)],
+    [t('run.bosses'), countIn(t, bosses)],
+    [t('run.power'), power],
   ];
   if (downfall) {
     const { by, worst, share } = downfall;
-    figures.push(['Felled by', nameOf(by)]);
+    figures.push([t('run.felledBy'), calledOf(t, by)]);
     // Nobody needs to be told twice.
-    if (share < 1) figures.push(['Hurt most by', `${nameOf(worst)}, ${percent(share)}`]);
+    if (share < 1) figures.push([t('run.hurtBy'), t('run.hurtShare', { foe: calledOf(t, worst), share: percent(share) })]);
   }
   return (
     <dl className="fallen__figures">
@@ -76,7 +85,7 @@ function RunFigures() {
   );
 }
 
-export function Fallen({ game, open }: MenuScreenProps<GameCommands>) {
+export function Fallen({ game, open, touch }: MenuScreenProps<GameCommands>) {
   const t = useT('tower');
   const root = useRef<HTMLElement>(null);
   const again = useRef<HTMLButtonElement>(null);
@@ -86,7 +95,7 @@ export function Fallen({ game, open }: MenuScreenProps<GameCommands>) {
     return () => clearTimeout(timer);
   }, []);
   const ready = useHud(s => s.rewindReady);
-  const covered = useHud((s) => s.ladderOpen);
+  const covered = useHud((s) => s.ladderOpen || s.settingsOpen);
   const drill = useHud(s => s.drill);
   const offline = useHud(s => s.offline);
   const practice = useHud((s) => s.practice);
@@ -97,23 +106,23 @@ export function Fallen({ game, open }: MenuScreenProps<GameCommands>) {
   return (
     <Menu ref={root} className="fallen" labelledBy="fallen-title" open={open && !covered} modal>
       <h2 id="fallen-title" className="menu__title display">
-        You have fallen
+        {t('run.fallen')}
       </h2>
       <WaveReached />
       <RunFigures />
       <div className="fallen__entry" inert={!armed}>
-        {drill ? 'Rehearsal · no score' : offline ? 'Offline run ended' : practice ? <PracticeResult game={game} /> : <Signature game={game} />}
+        {drill ? t('run.rehearsalOver') : offline ? t('run.offlineOver') : practice ? <PracticeResult game={game} /> : <Signature game={game} />}
       </div>
       <div className="menu__actions" inert={!armed}>
-        {ready && <div className="fallen__others" aria-label="Unranked rehearsal">
-          {[3,5,10].map(sec => <Button key={sec} onClick={() => game.rewind(sec)}>Rewind {sec}s</Button>)}
+        {ready && <div className="fallen__others" aria-label={t('run.rewinds')}>
+          {[3,5,10].map(sec => <Button key={sec} onClick={() => game.rewind(sec)}>{t('run.rewind', { seconds: sec })}</Button>)}
         </div>}
-        <Button ref={again} primary onClick={() => game.again()}>
-          {drill ? 'Repeat rehearsal' : 'Rise again'}
+        <Button ref={again} primary hint={flags.hub && !touch ? 'Enter' : undefined} onClick={() => game.again()}>
+          {t(drill ? 'run.rehearseAgain' : 'run.again')}
         </Button>
         <div className="fallen__others">
           {!drill && !offline && !practice && <Button onClick={() => game.openLadder(onTrial ? 'day' : 'all')}>{t('glossary.leaderboard')}</Button>}
-          <Button onClick={() => game.toTitle()}>Back to title</Button>
+          <Button onClick={() => game.toTitle()}>{t(flags.hub ? 'pages.toLobby' : 'run.toTitle')}</Button>
         </div>
       </div>
     </Menu>

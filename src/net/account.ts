@@ -14,8 +14,9 @@ export type Traveler = {
 /** An account that is signed in: how many recovery codes are left and when they were made. With `until` it has just been
  * recovered, and until then somebody else can still have it back: with a code, or as `former` by signing in as before.
  * With neither of the two it was taken back for good. `due`: that time is over, and there are no codes for the next one.
- * `waiting` is when a set was made that nobody has said to have kept. It works for an hour. */
-export type Held = { codes: number; made?: number; waiting?: number; until?: number; former?: boolean; due?: boolean };
+ * `waiting` is when a set was made that nobody has said to have kept. It works for an hour. `leaving`: without a fighter,
+ * the account will be deleted then, unless its owner keeps it. */
+export type Held = { leaving?: number; codes: number; made?: number; waiting?: number; until?: number; former?: boolean; due?: boolean };
 /** What is left to do for somebody whose account changed hands: sign in again, because it came `back`; sign in as the
  * `former` holder or type another code; only type a `code`; or ask the `operator`, who finds it by `ref`. */
 export type Moved = { at: number; until: number; way: 'back' | 'former' | 'code' | 'operator'; ref?: string };
@@ -26,6 +27,8 @@ export type Session = {
   name: string | null;
   invite: boolean;
   callings?: Calling[];
+  /** What the fighter here is, if not a swordsman. */
+  calling?: Calling;
   provider?: string;
   linked?: boolean;
   /** `erase`, `codes` and `recover`: the owner has just been at the provider for this. `undo`: a recovery code took the
@@ -53,6 +56,8 @@ export type Session = {
 };
 export type Answer = {
   error?: string;
+  /** With whoever has just come in: the version in which the server speaks to this one. */
+  v?: number;
   /** Where the browser has to go before the server does it. */
   url?: string;
   name?: string | null;
@@ -66,10 +71,15 @@ export type Answer = {
 const any = (limit: number, signal?: AbortSignal) =>
   signal ? AbortSignal.any([signal, AbortSignal.timeout(limit)]) : AbortSignal.timeout(limit);
 
+let spoken = 0;
+/** The version of the protocol in which the server speaks to this fighter, as far as it has been asked. */
+export const versionSpoken = () => spoken;
 export async function readSession(signal?: AbortSignal): Promise<Session> {
   const r = await fetch('/world/session', { signal: any(8000, signal) });
   if (!r.ok) throw Error('Session unavailable');
-  return r.json();
+  const session: Session = await r.json();
+  spoken = session.v;
+  return session;
 }
 export async function askSession(body: object, signal?: AbortSignal): Promise<{ ok: boolean; status: number; data: Answer }> {
   const r = await fetch('/world/session', {
@@ -78,5 +88,7 @@ export async function askSession(body: object, signal?: AbortSignal): Promise<{ 
     body: JSON.stringify(body),
     signal: any(12000, signal),
   });
-  return { ok: r.ok, status: r.status, data: await r.json() };
+  const data: Answer = await r.json();
+  if (r.ok && data.v) spoken = data.v;
+  return { ok: r.ok, status: r.status, data };
 }

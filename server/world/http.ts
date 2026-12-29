@@ -1,6 +1,8 @@
 import { createServer, type IncomingMessage } from 'node:http';
 import { WebSocketServer } from 'ws';
-import { VERSION } from '../../src/world/protocol';
+import { callingOf } from '../../src/world/callings';
+import { spokenTo } from '../../src/world/journey';
+import { known } from '../../src/world/protocol';
 import { accountName, readCode, same, settling, summary, taken, type Holder } from './accounts';
 import type { Purpose, SignIn } from './identity';
 import { RuleError } from '../../src/world/rules';
@@ -8,6 +10,19 @@ import type { WorldGame } from './game';
 import { guestDays, type WorldStore } from './store';
 import { percentile } from './host';
 import { address as addressOf, Budget, Slots } from './limits';
+import { Reader } from '../receipt';
+import { answerTower, longestOrder } from './towerRoute';
+
+/** The body of an order, or null if it is longer than `most` bytes. */
+async function bodyOf(req: IncomingMessage, most: number) {
+  const parts: Buffer[] = [];
+  let length = 0;
+  for await (const part of req) {
+    parts.push(part);
+    if ((length += part.length) > most) return null;
+  }
+  return Buffer.concat(parts).toString();
+}
 
 /** Everything the gateway answers over HTTP and the door for the sockets. It listens nowhere by itself. */
 export function answer({
@@ -17,6 +32,7 @@ export function answer({
   origin,
   invite: invited,
   header,
+  receipts = new Reader(),
   ending,
 }: {
   store: WorldStore;
@@ -25,6 +41,8 @@ export function answer({
   origin: string;
   invite?: string;
   header?: string;
+  /** Knows whose runs of the Tower to believe. */
+  receipts?: Reader;
   ending: () => boolean;
 }) {
   const online = new WebSocketServer({ noServer: true, maxPayload: 1024, perMessageDeflate: false });
@@ -36,16 +54,22 @@ export function answer({
     guesses = new Budget(100);
   const reads = new Slots(16);
   const leaving = async (token: string) => (await reads.run(() => store.lookup(token)))?.leaving ?? undefined;
+  /** The version of the protocol for whoever has just come in with this session. The page heard only of the one before. */
+  const tongue = async (token: string) => {
+    const a = await reads.run(() => store.lookup(token)).catch(() => undefined);
+    return a && spokenTo(a.hero);
+  };
   /** Whose account it is, once accounts of their own are open. */
   const holding = async (token: string) => (store.accounts && token ? await reads.run(() => store.account(token)) : undefined);
   /** What the page may know of it. Missing while the feature is off, null for somebody who is not signed in. */
   const own = (me?: Holder) => {
     if (!store.accounts) return;
     if (!me) return null;
-    const { codes, made, waiting, until } = me;
+    const { codes, made, waiting, until, fighter, leaving } = me;
     return {
       ...{ codes, made: made ?? undefined, waiting: waiting ?? undefined, until: until ?? undefined },
       ...{ former: (until && me.former) || undefined, due: me.due || undefined },
+      leaving: (!fighter && leaving) || undefined,
     };
   };
   let lastCpu = process.cpuUsage(),
@@ -80,6 +104,7 @@ export function answer({
         committed: store.committed,
         regions,
         ...(game.rooms && { arena: { ...game.arena?.stats, limit: game.rooms.limit, limited: game.load.arena.limited } }),
+        ...(game.hunts && { hunts: { on: game.regions.shore?.stats?.hunts ?? 0, limit: game.hunts } }),
         restarts: game.restarts,
         population: game.players.size,
         pending: store.pending,
@@ -89,8 +114,10 @@ export function answer({
         rss: process.memoryUsage.rss() + ready.reduce((sum, r) => sum + (r.stats?.rss ?? 0), 0),
       });
     }
-    // Who is there can be told while a region comes back. The title of the game asks, and it needs no region.
-    const asking = store.accounts && !ending() && req.method === 'GET' && req.url === '/world/session';
+    // Who is there can be told while a region comes back. The title of the game asks, and it needs no region. Nor does
+    // the Tower.
+    const tower = store.tower && req.url === '/world/tower';
+    const asking = store.accounts && !ending() && (tower || (req.method === 'GET' && req.url === '/world/session'));
     if (!ready && !asking) return reply({ error: 'Đang lưu thế giới, xin chờ.' }, 503);
     const setCookie = (token: string) =>
       res.setHeader(
@@ -151,7 +178,8 @@ export function answer({
         if (!journal) return reply({}, 401);
         return reply({ ...journal, provider: signIn.label, account: own(await holding(cookie(req))) });
       }
-      if (req.url !== '/world/session') return reply({}, 404);
+      if (tower && req.method === 'GET') return reply(...(await reads.run(() => answerTower({ store, game, receipts }, cookie(req)))));
+      if (!tower && req.url !== '/world/session') return reply({}, 404);
       if (req.method === 'GET') {
         const token = cookie(req);
         const a = token && (await reads.run(() => store.lookup(token)));
@@ -164,10 +192,10 @@ export function answer({
         if (proof?.purpose === 'erase') {
           const target = await store.owner(proof.who);
           if (a && !a.leaving && target?.id === a.id) pending = { erase: true, current: summary(a.hero, a.place) };
-          else if (!a && me && same(me, proof.who)) pending = { erase: true };
+          else if (!a && me && !me.leaving && same(me, proof.who)) pending = { erase: true };
           else {
             signIn.discard(loginKey);
-            if (a ? !a.leaving : me) note = 'Bạn vừa chọn tài khoản khác. Chưa xóa gì.';
+            if (a ? !a.leaving : me && !me.leaving) note = 'Bạn vừa chọn tài khoản khác. Chưa xóa gì.';
           }
         } else if (proof?.purpose === 'codes') {
           if (me && same(me, proof.who)) pending = { codes: true };
@@ -189,7 +217,7 @@ export function answer({
             return reply({
               name: a ? a.hero.name : null,
               invite: !!invited,
-              v: VERSION,
+              v: a ? spokenTo(a.hero) : store.version,
               provider: signIn.label,
               account: own(me),
             });
@@ -203,7 +231,8 @@ export function answer({
           invite: !!invited,
           callings: store.callings,
           arena: store.arena(a ? a.id : undefined) || undefined,
-          v: VERSION,
+          v: a ? spokenTo(a.hero) : store.version,
+          calling: a && callingOf(a.hero) !== 'sword' ? callingOf(a.hero) : undefined,
           provider: signIn.label,
           pending,
           moved,
@@ -222,11 +251,9 @@ export function answer({
       )
         return reply({}, 403);
       if (!changes.take(from)) return reply({}, 429);
-      let raw = '';
-      for await (const chunk of req) {
-        raw += chunk;
-        if (raw.length > 512) return reply({}, 413);
-      }
+      const raw = await bodyOf(req, tower ? longestOrder : 512);
+      if (raw === null) return reply({}, 413);
+      if (tower) return reply(...(await reads.run(() => answerTower({ store, game, receipts }, cookie(req), JSON.parse(raw)))));
       const { name, invite, action, code, set, device, attempt, calling } = JSON.parse(raw) ?? {};
       const again = typeof attempt === 'string' && /^[a-f0-9-]{36}$/.test(attempt) ? attempt : undefined;
       const current = cookie(req);
@@ -280,7 +307,7 @@ export function answer({
         if (data.undone) game.revoke(data.id, undefined, 'Account moved');
         setCookie(data.token);
         setLogin('');
-        return reply({ ok: true, leaving: data.leaving, account: own(data.account) });
+        return reply({ ok: true, v: await tongue(data.token), leaving: data.leaving, account: own(data.account) });
       }
       if (action === 'codes' && store.accounts) {
         const me = await holding(current);
@@ -325,17 +352,23 @@ export function answer({
       }
       if (action === 'erase' || action === 'keep') {
         const a = current && (await reads.run(() => store.lookup(current)));
-        const me = a || action === 'keep' ? undefined : await holding(current);
-        if (me) {
-          // There is no fighter to wait for. Nothing is lost that signing in again does not bring back.
+        const me = a ? undefined : await holding(current);
+        if (me?.leaving && action === 'keep') {
+          await store.keepAccount(current);
+          return reply({ ok: true, account: own({ ...me, leaving: null }) });
+        }
+        if (me && action === 'erase') {
+          if (me.leaving) return reply({ leaving: me.leaving });
           if (me.until) return reply({ error: settling }, 409);
           const proof = signIn.proof(loginKey, current);
           if (proof?.purpose !== 'erase' || !same(me, proof.who))
             return await send(current, 'erase', 'Tạm thời không đăng nhập được nên chưa xóa được.');
-          await store.closeAccount(current);
+          // Without a fighter and without the Tower there is nothing to wait for. Signing in again brings it all back.
+          const at = await store.closeAccount(current);
           signIn.discard(loginKey);
-          setCookie('');
           setLogin('');
+          if (at) return reply({ leaving: at });
+          setCookie('');
           return reply({ out: true });
         }
         if (!a) return reply({ error: 'Phiên đã hết hạn. Hãy tải lại trang.' }, 401);
@@ -387,7 +420,7 @@ export function answer({
         me = await holding(current);
       // The answer to the first try can be lost. An account keeps its session, so the second one finds the fighter made.
       if (here && me && action === undefined && typeof name === 'string' && here.hero.name === name.trim())
-        return reply({ name: here.hero.name, leaving: here.leaving ?? undefined });
+        return reply({ name: here.hero.name, v: spokenTo(here.hero), leaving: here.leaving ?? undefined });
       if (here) return reply({ error: 'Đã có nhân vật trên thiết bị này.' }, 409);
       if (guesses.spent('')) return reply({}, 429);
       if (action === 'restore') {
@@ -397,7 +430,7 @@ export function answer({
         if (!data) return wrong('Mã đã dùng, hết hạn hoặc không đúng.');
         game.revoke(data.id);
         setCookie(data.token);
-        return reply({ name: data.name, leaving: data.leaving });
+        return reply({ name: data.name, v: await tongue(data.token), leaving: data.leaving });
       }
       if (action !== undefined) return reply({}, 400);
       if (invited && invite !== invited) return wrong('Mã mời không đúng');
@@ -406,11 +439,11 @@ export function answer({
       if (calling !== undefined && !store.callings.includes(calling)) return reply({ error: 'Lớp này chưa mở' }, 400);
       if (me) {
         await store.enlist(current, name.trim(), calling);
-        return reply({ name: name.trim() });
+        return reply({ name: name.trim(), v: await tongue(current) });
       }
       const token = await store.create(name.trim(), again, calling);
       setCookie(token);
-      reply({ name: name.trim() });
+      reply({ name: name.trim(), v: await tongue(token) });
     } catch (e) {
       if (e instanceof RuleError) return reply({ error: e.message }, 409);
       reply({}, e instanceof SyntaxError ? 400 : 503);
@@ -419,13 +452,14 @@ export function answer({
   http.on('upgrade', async (req, socket, head) => {
     socket.on('error', () => socket.destroy());
     try {
-      const url = new URL(req.url ?? '/', origin);
+      const url = new URL(req.url ?? '/', origin),
+        version = Number(url.searchParams.get('v'));
       if (
         ending() ||
         !game.ready ||
         req.headers.origin !== origin ||
         url.pathname !== '/world/live' ||
-        url.searchParams.get('v') !== String(VERSION) ||
+        !known(version) ||
         !cookie(req)
       )
         return socket.destroy();
@@ -434,6 +468,8 @@ export function answer({
       if (ending() || !a || a.leaving || socket.destroyed) return socket.destroy();
       online.handleUpgrade(req, socket, head, (ws) => {
         ws.on('error', () => ws.terminate());
+        // A page that would understand only half of it is told so at once, instead of trying again and again.
+        if (version !== spokenTo(a.hero)) return game.outdated(ws);
         const { searchParams: asked } = url;
         game.join(ws, a, asked.has('take'), asked.get('resume') ?? '', asked.has('arena'));
       });

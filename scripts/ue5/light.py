@@ -34,7 +34,7 @@ DIORAMA = {'8234eef4f9a71b0139d2971e9be175f8edbda2216914c45e19338b5c8d3c5617',
 
 def verify():
     source = (ROOT / 'src/render/world/diorama.ts').read_text(encoding='utf-8')
-    if render_source.digest(source) not in DIORAMA:
+    if not any(render_source.matches('world/diorama', source, digest) for digest in DIORAMA):
         raise ValueError('web lighting changed in world/diorama')
     for name, digest in PINS.items():
         text = (ROOT / 'src/render' / (name + '.ts')).read_text(encoding='utf-8')

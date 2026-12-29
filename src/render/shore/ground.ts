@@ -1,5 +1,6 @@
 import * as T from 'three';
 import type { Area } from '../../world/build';
+import { EARTH, seasonAt } from '../season';
 import { camps, lakePlaces, trails, winterCamps, type Point } from '../../world/shore';
 
 export const tau = Math.PI * 2;
@@ -9,8 +10,32 @@ export function rng(seed: number) {
 /** Metres that the painting covers from edge to edge. */
 export const EXTENT = 2048 / 6;
 
-/** The earth of an area with its roads, seen from above. */
-export function paint(area: Area, winter: boolean) {
+/** Broad washes in the colours of whatever season a place has. Where two of them meet they run into each other. */
+function wash(g: CanvasRenderingContext2D, lake: boolean, rand: () => number) {
+  const at = (x: number, z: number) => EARTH[lake ? 'winter' : seasonAt(x, z)];
+  // The base by strips, as no gradient knows the two borders.
+  for (let x = -180; x < 180; x += 4)
+    for (let z = -180; z < 180; z += 4) {
+      g.fillStyle = at(x + 2, z + 2).base;
+      g.fillRect(x, z, 4.2, 4.2);
+    }
+  for (let i = 0; i < 12000; i++) {
+    const x = rand() * 344 - 172,
+      z = rand() * 344 - 172,
+      r = 1.5 + rand() * rand() * 15,
+      { dark, living, pale, base } = at(x + rand() * 14 - 7, z + rand() * 14 - 7),
+      color = [dark, living, base, living, pale, dark, base][i % 7],
+      soft = g.createRadialGradient(x, z, 0, x, z, r);
+    soft.addColorStop(0, color + '4c');
+    soft.addColorStop(0.6, color + '30');
+    soft.addColorStop(1, color + '00');
+    g.fillStyle = soft;
+    g.fillRect(x - r, z - r, 2 * r, 2 * r);
+  }
+}
+
+/** The earth of an area with its roads, seen from above. `scenery`: in the colours of the seasons, with its grain left to the shader. */
+export function paint(area: Area, winter: boolean, scenery = false) {
   const lake = area === 'lake',
     rand = rng(138);
   const canvas = document.createElement('canvas');
@@ -18,9 +43,10 @@ export function paint(area: Area, winter: boolean) {
   const g = canvas.getContext('2d')!;
   g.scale(6, 6);
   g.translate(1024 / 6, 1024 / 6);
+  if (scenery) wash(g, lake, rand);
   g.fillStyle = lake ? '#607e88' : '#324b45';
-  g.fillRect(-180, -180, 360, 360);
-  for (let i = 0; i < 12000; i++) {
+  if (!scenery) g.fillRect(-180, -180, 360, 360);
+  for (let i = 0; i < 12000 && !scenery; i++) {
     const x = rand() * 344 - 172,
       z = rand() * 344 - 172,
       r = 1 + rand() * 13;
@@ -62,7 +88,7 @@ export function paint(area: Area, winter: boolean) {
       g.fillRect(22 + rand() * 20, 65 + rand() * 34, rand() * 2, 0.07);
     }
   }
-  for (let i = 0; i < 95000; i++) {
+  for (let i = 0; i < 95000 && !scenery; i++) {
     g.fillStyle = i % 3 ? '#141e2d44' : '#e8dab540';
     g.fillRect(rand() * 338 - 169, rand() * 250 - 125, 0.05 + rand() * 0.45, 0.05 + rand() * 0.12);
   }

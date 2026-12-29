@@ -2,7 +2,7 @@ import { bouts, vigor, type Numbers } from '../../src/world/bouts';
 import type { Family } from '../../src/world/build';
 import type { Calling } from '../../src/world/callings';
 import { HZ, key, neutral } from '../../src/world/protocol';
-import { distance, offset, toward, type Point } from '../../src/world/shore';
+import { beyond, distance, offset, pt, toward } from '../../src/world/shore';
 import { threatened, drawnAt } from '../../src/world/telegraph';
 import { ringRadius } from '../../src/world/versus';
 import { Spar } from '../../server/world/spar';
@@ -85,14 +85,20 @@ export function fight(
   minds.forEach(loosen);
   while (!r.result && !r.aborted) {
     const t = r.z.t + 1;
-    for (const [i, a] of minds.entries()) {
-      const { p, hand } = a,
+    if (t <= r.begins) {
+      for (const { p } of minds) Object.assign(p, { input: neutral(), lastInput: r.z.t });
+      r.step();
+      continue;
+    }
+    // Both think before either of them moves.
+    const d = distance(minds[0].p, minds[1].p);
+    for (let i = 0; i < 2; i++) {
+      const a = minds[i],
+        { p, hand } = a,
         foe = minds[1 - i].p,
-        own = a.numbers ?? bouts[a.calling],
-        d = distance(p, foe);
+        own = a.numbers ?? bouts[a.calling];
       p.input = neutral();
       p.lastInput = r.z.t;
-      if (t <= r.begins) continue;
       if (foe.warn > t && foe.warn !== a.seen) {
         a.seen = foe.warn;
         a.sees = about(hand.sees, hand);
@@ -105,13 +111,10 @@ export function fight(
               ? { at: foe.warn - 7 + Math.round(noise), what: 'dash' }
               : undefined;
       }
-      const alarmed = foe.warn > t && t - (foe.warn - 40) >= a.sees,
-        close = threatened(foe, p, true);
-      let to = 0,
-        go = false;
-      if (alarmed && close && !p.warn) {
+      const alarmed = foe.warn > t && t - (foe.warn - 40) >= a.sees;
+      let to = 0;
+      if (alarmed && !p.warn && threatened(foe, p, true)) {
         // Whoever sees it walks out, straight away from a blow and by the shortest way out of a line or a circle.
-        go = true;
         const heavy = foe.anim !== 'slash_1';
         if (heavy && foe.calling === 'seal') {
           const c = drawnAt(foe);
@@ -121,25 +124,27 @@ export function fight(
       } else {
         const rests = p.cast - t > 0.6 * HZ,
           want = rests ? a.keeps : Math.min(a.keeps, own.far - a.waits - 0.5);
-        go = Math.abs(d - want) > 0.4;
-        to = d > want ? toward(p, foe) : toward(foe, p);
-        if (!go && roll() < 0.02) a.turn *= -1;
-        if (!go) {
-          go = true;
+        if (Math.abs(d - want) > 0.4) to = d > want ? toward(p, foe) : toward(foe, p);
+        else {
+          if (roll() < 0.02) a.turn *= -1;
           to = toward(p, foe) + (a.turn * Math.PI) / 2;
         }
       }
+      let x = Math.sin(to),
+        z = Math.cos(to);
       // Nobody walks out of the ring by mistake: along the rope instead.
-      const next: Point = offset(p, to, 0.8);
-      if (distance(next, r.center) > ringRadius - 1) {
+      if (beyond(pt(p.x + x * 0.8, p.z + z * 0.8), r.center, ringRadius - 1)) {
         const out = toward(r.center, p),
           turn = Math.sin(to - out) >= 0 ? 1 : -1;
         to = out + turn * 1.75;
+        x = Math.sin(to);
+        z = Math.cos(to);
       }
-      if (go) Object.assign(p.input, { x: Math.sin(to), z: Math.cos(to) });
+      p.input.x = x;
+      p.input.z = z;
       if (a.plan && t >= a.plan.at) {
         if (a.plan.what === 'guard') p.input.keys = key.slash;
-        else if (close && t >= p.dash) {
+        else if (t >= p.dash && threatened(foe, p, true)) {
           p.input.keys = key.dash;
           if (distance(offset(p, to, 4), r.center) > ringRadius - 0.5) {
             const back = toward(p, r.center);
@@ -215,6 +220,12 @@ export function table(
       return chance(sum, squares, games);
     }),
   );
+}
+/** What a calling wins of a hundred matches against another one, between new, used and good hands that are equal, each at the
+ * distance that suits him best. */
+export function share(first: Calling, second: Calling, play = duel) {
+  const levels = Object.values(hands).map((hand) => value(table(first, second, hand, 24, play)).value);
+  return { levels, share: levels.reduce((x, y) => x + y) / levels.length };
 }
 /** What the first can be sure of when both choose their distance well. Fictitious play is near enough. */
 export function value(m: number[][]) {

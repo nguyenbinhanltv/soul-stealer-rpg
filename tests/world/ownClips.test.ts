@@ -2,6 +2,7 @@
 import { AnimationMixer, Group, Line3, Ray, Scene, Sphere, Triangle, Vector3, type AnimationClip, type SkinnedMesh } from 'three';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Settings } from '../../src/engine/settings';
+import { CALM } from '../../src/render/actors/bearing';
 import { feetOf, strideOf } from '../../src/render/actors/stride';
 import { BORROWED, WorldActor, WorldCast } from '../../src/render/worldActor';
 import { greetingClip, greetingTicks, type Pose } from '../../src/world/protocol';
@@ -170,8 +171,11 @@ describe('the switch', () => {
     expect(lent.ownClips).toBe(false);
     for (const id of TWO) {
       const [old, own] = [lent.clips(id), theirs.clips(id)];
-      expect(old.map(({ name }) => name).sort(), id).toEqual(own.map(({ name }) => name).sort());
-      for (const { name } of own) {
+      // How they stand and go between their moves goes by the same switch, and nobody else does it in their place.
+      const both = own.filter(({ name }) => !CALM.includes(name));
+      expect(own.length - both.length, id).toBe(CALM.length);
+      expect(old.map(({ name }) => name).sort(), id).toEqual(both.map(({ name }) => name).sort());
+      for (const { name } of both) {
         expect(named(own, name), `${id} ${name}`).toBe(named(assets.clips(id), name));
         expect(named(old, name), `${id} ${name}`).toBe(named(assets.clips(BORROWED.includes(name) ? 'ronin' : id), name));
       }
@@ -179,7 +183,7 @@ describe('the switch', () => {
       const played = lent.moving(id, lent.pattern(id).shape.bones().model);
       for (const name of BORROWED) expect(named(played, name)!.tracks.length, `${id} ${name}`).toBeGreaterThan(20);
     }
-    expect(theirs.clips('ronin')).toBe(assets.clips('ronin'));
+    expect(theirs.clips('ronin')).toEqual(assets.clips('ronin'));
   });
 
   const poseOf = (calling: 'fist' | 'seal', more: Partial<Pose> = {}) =>

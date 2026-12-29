@@ -14,8 +14,10 @@ import { combatMarks, confirmDoor, doors, fought, newBook, proof, type Door, typ
 import { answerTrial } from './realmTrials';
 import type { Road } from './road';
 import { changeCalling, wear } from './callings';
+import { FORMER, VERSION } from './protocol';
 import { requireRule } from './rules';
 import { meritCommand, newMerits, type Merits } from './merits';
+import { newHunts, type HuntBook } from './hunts';
 import { openRelics, relicCommand, type RelicBook } from './relics';
 import { distance, places, type Point } from './shore';
 import type { Area } from './build';
@@ -43,6 +45,9 @@ export const features = [
   'stature',
   'arena',
   'relics',
+  'hunts',
+  'skills',
+  'falls',
 ] as const;
 export type Feature = (typeof features)[number];
 /** 'arts' alone is all three of its parts, and one of the parts brings 'arts' with it. */
@@ -60,6 +65,8 @@ export function requested(modes: string): Feature[] {
   return withArts([...new Set([...on, ...parts])]);
 }
 export const enabled = (hero: Hero, flag: Feature) => !!hero.journey?.active && hero.journey.features.includes(flag);
+/** Which version of the protocol his page has to know. */
+export const spokenTo = (hero: Hero) => (enabled(hero, 'skills') ? VERSION : FORMER);
 export type Journey = {
   schema: 1;
   features: Feature[];
@@ -79,6 +86,7 @@ export type Journey = {
   merits?: Merits;
   road?: Road;
   relics?: RelicBook;
+  hunts?: HuntBook;
 };
 export function unlock(h: Hero, flags: Feature[], inherited: number) {
   if (!flags.length && !h.journey) return;
@@ -104,6 +112,7 @@ export function unlock(h: Hero, flags: Feature[], inherited: number) {
   if (enabled(h, 'pets')) h.journey!.stable ??= newStable();
   if (enabled(h, 'arts')) h.journey!.arts ??= newArts();
   if (enabled(h, 'relics')) openRelics(h);
+  if (enabled(h, 'hunts')) h.journey!.hunts ??= newHunts();
 }
 /** The owning region supplies terrain and the trial switch at command time. */
 export type Site = Point & { area: Area; winter?: boolean; iceOpen?: boolean; areaPreview?: true };

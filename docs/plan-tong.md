@@ -232,7 +232,7 @@ Ba lớp vẫn vào trận với cùng HP gốc như hiện nay, rồi mới nh�
 | **Chiêu** | Cùng một phím làm việc khác nhau | Một bộ Q/E/R/F và một bảng frame data. Mỗi chế độ chỉ có bảng sát thương riêng |
 | **Giao diện** | Hai bộ HUD, hai ngôn ngữ | Một sảnh ba thẻ, một khung HUD, sáu nhóm trang ở cùng vị trí (Phase H) |
 | **Tiến trình** | XP kiếm phái, tu vi, kỷ lục nằm rời | Ba thang riêng là Tầng, Võ cảnh, Hạng, hiện trên **một trang hồ sơ** |
-| **Tiền** | Tro, tinh thạch, vật liệu, đồng chợ | Không thêm loại tiền mới. Tháp và Võ Đài chỉ trả **tro**, dưới **một trần chung mỗi ngày** |
+| **Tiền** | Tro, tinh thạch, vật liệu, đồng chợ | Không thêm loại tiền mới. Tháp và Võ Đài chỉ trả **tro**, dưới **một trần chung mỗi ngày**. **Thử thách ngày không trả tro**: mọi người chơi cùng một hạt giống, nên băng ghi của người này nộp được cho người khác, và sửa đoạn cuối là thành lượt khác |
 | **Mục tiêu** | Tháp có mục tiêu tuần, Thế Giới Mở có "Việc kế" | Một danh sách ba **việc trong ngày**, việc nào cũng có cách hoàn thành ở cả ba chế độ |
 | **Mùa** | Bảng tuần của Tháp | Một lịch mùa 8 tuần cho Tháp và Võ Đài. Thế Giới Mở **không bao giờ** xóa tiến trình |
 | **Tên gọi** | Kiếm Sĩ, Kiếm tu, ronin; Phá cảnh, Đột phá; sân hồ, pond | Một bảng thuật ngữ trong từ điển i18n, mỗi khái niệm một tên |
@@ -480,6 +480,7 @@ Tay cầm không còn đủ nút cho từng bảng, vì phím chữ thập đang
 |---|---|
 | `world_tower` | Hồ sơ Tháp theo tài khoản: kỷ lục, sách hồn, dấu quyết đấu, kiếm phái, bản dựng, số phiên bản |
 | `world_tower_link` | Liên kết một-một giữa mã người chơi trên bảng điểm và tài khoản |
+| `world_tower_run` | Lượt nào thuộc tài khoản nào, để một lượt chỉ tính cho một tài khoản |
 | `world_tower_import` | Ảnh chụp trước và sau mỗi lần nhập save, dùng để hoàn tác |
 | `world_settings` | Ngôn ngữ, phím, trợ năng theo tài khoản |
 
@@ -607,7 +608,7 @@ Rollback: mỗi bước một cờ. Tắt cờ Wb thì cảnh giới trở lại
 | Vc | **Hàng chờ, mời bạn, ba hiệp, đấu bóng, lựa chọn Cân bằng** | `server/world/versus.ts`, `tests/world/duels.ts` làm nền cho máy đấu | L |
 | Vd | **Điểm hạng, bảng hạng, chống gian lận, phần thưởng.** Schema v7, chỉ thêm bảng | `server/world/{store,erase,goods}.ts` | L |
 | Ve | **Giao diện:** trang Võ Đài, HUD hai thanh HP, trang kết quả. Xong trước khi mở cho người chơi | `src/ui/**`, `src/styles/hub.css` | L |
-| Vf | **Q, R, F vào Võ Đài** và chỉnh lại cân bằng, sau bước 4b–4d. Bước Vb để lại một trên chín ô ngoài 45–55%: Trận sư mới gặp Kiếm Sĩ mới 44%, và Võ phu mới gặp Trận sư mới nằm sát mép 55%. Đọc [điều đã rút ra](mmorpg/classes.md#cân-bằng-trong-võ-đài) trước khi tìm số | `src/world/bouts.ts`, `tests/world/bouts.test.ts` | L |
+| Vf | **Q, R, F vào Võ Đài** và chỉnh lại cân bằng, sau bước 4b–4d. Bước Vb để lại một trên chín ô ngoài 45–55%: Trận sư mới gặp Kiếm Sĩ mới 44%, và Võ phu mới gặp Trận sư mới nằm sát mép 55%. Đọc [điều đã rút ra](mmorpg/classes.md#cân-bằng-trong-võ-đài) trước khi tìm số | `src/world/bouts.ts`, `tests/world/bouts*.test.ts`, `tests/world/arenaBalance.test.ts` | L |
 
 - Trước bước Va, bạn và một người bạn nên đấu thử bản tỉ thí hiện có trên máy thử. Tài liệu chưa có số liệu nào từ trận giữa người thật.
 - Bước Vb giữ bài thử cũ cho hai nhân vật bằng chỉ số, rồi thêm bài thử cho từng mức chênh.
@@ -1023,7 +1024,7 @@ In đậm ở cột đầu là trạng thái còn thiếu ở cả ba lớp. **M
 | Trạng thái | Điều kiện |
 |---|---|
 | Thế chiến đấu | Có địch trong 12 m, hoặc trong 3 giây sau khi đánh |
-| Đi bộ | Cần điều khiển đẩy dưới 50%, hoặc trong phố khi không có địch |
+| Đi bộ | Cần điều khiển đẩy dưới 50%, hoặc đang bị làm chậm dưới 3 m/s. Trong phố vẫn chạy (chốt khi làm 3d): tốc độ ở đó là 6,4 m/s, dáng đi bộ sẽ phải bước nhanh gấp ba. Muốn đi bộ trong phố thì phải hạ tốc độ trước, đó là luật của server và chưa có bước nào làm |
 | Chạy nhanh | Chạy liền 1,5 giây ngoài chiến đấu. **Chỉ đổi dáng, tốc độ vẫn 6,4 m/s**, nên không đụng tới server |
 | Xoay tại chỗ | Đứng yên và đổi hướng trên 60° |
 
@@ -1347,7 +1348,7 @@ Một bước chỉ xong khi các ô liên quan được đánh dấu và có b�
 - [ ] Khung trang, sinh lực, ô chiêu, thanh trùm, thông báo, cài đặt, biểu tượng: mỗi thứ chỉ còn một bản, ba chế độ cùng dùng
 - [ ] Không còn mã màu và cỡ chữ viết cứng ngoài bộ nền. CI chặn trường hợp mới
 - [ ] Mỗi nhóm trang mở bằng cùng phím và ở cùng vị trí trong ba chế độ
-- [ ] HUD của Tháp khi đánh sóng tối đa 11% ở 1280×720 và 28% ở 667×375, đo bằng cùng cách với bảng ở mục 6.4. Bản mẫu đạt 10,9% khi đánh sóng; khi gặp trùm là 13,8%, mức trần cho lúc này chốt ở bước Hc
+- [ ] HUD của Tháp khi đánh sóng tối đa 11% ở 1280×720 và 28% ở 667×375, đo bằng cùng cách với bảng ở mục 6.4. Bản mẫu đạt 10,9% khi đánh sóng; khi gặp trùm là 13,8%, mức trần cho lúc này chốt ở bước Hc là 14% và 31%
 - [ ] Sảnh, HUD, năm nhóm trang và bản điện thoại ngang khớp bố cục bản mẫu đã duyệt
 - [ ] Mở sảnh và vào Tháp được khi không có mạng
 - [ ] Không có cụm HUD nào chồng nhau ở chín cỡ màn của Hub II. Nút cảm ứng từ 44 px

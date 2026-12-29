@@ -1,31 +1,33 @@
 /** Keyboard, mouse, gamepad and on-screen controls, merged into one PlayerInput per tick. */
 import type { PlayerInput } from '../game/types';
 import { browserPads, PadReader, type PadBrand, type PadButton } from './gamepad';
-import { ACTIONS, keysOf, type Action, type KeyChoice } from './keys';
+import { keymapOf, secondOf, TOWER, type Command, type Ground, type Keymap } from './commands';
+import type { Action } from './keys';
 
 /** Directions are held, everything else is pressed. */
 const AXES = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] } as const;
 type Direction = keyof typeof AXES;
-type Edge = Exclude<Action, Direction>;
+/** The tower hears of its skills under the names they have in its rules, which a recorded run knows them by. */
+export type Edge = Exclude<Action | Command, Direction>;
 
-const isDirection = (action: Action): action is Direction => action in AXES;
+const isDirection = (work: Edge | Direction): work is Direction => work in AXES;
 
-const EDGE_BUTTONS: Partial<Record<PadButton, Edge>> = {
-  west: 'slash',
-  south: 'dash',
-  r1: 'volley',
-  r2: 'volley',
-  north: 'wheel',
-  l2: 'myriad',
-  east: 'formation',
-  l1: 'cycleTarget',
-  r3: 'toggleAuto',
-};
+/** What a command comes to. Nothing where its slot is empty. */
+function workOf(command: Command, ground: Ground): Edge | Direction | undefined {
+  if (ground !== 'tower') return command;
+  if (command === 'e') return 'volley';
+  if (command === 'r') return 'wheel';
+  return command === 'q' || command === 'f' ? undefined : command;
+}
+const PAGES: ReadonlySet<Edge | Direction> = new Set<Command>(['book', 'map', 'party']);
+export type PageKey = 'book' | 'map' | 'party';
 
 /** Seconds a new menu does not listen to a gamepad. */
 const PAUSE = 0.35;
 /** Milliseconds after the last finger was lifted until the page may move. Its click, and a second tap by whoever is impatient, come sooner. */
 const SETTLES = 350;
+/** Seconds after which a button that is still down means the second of two offers. */
+const LONG = 0.4;
 
 /** Bits of `event.buttons`. */
 const LEFT = 1;
@@ -50,6 +52,11 @@ export interface InputHandlers {
   onPicture(): void;
   /** In the fight: the page that was open last, or in the open world the second of two things that are offered at once. */
   onSelect?(): void;
+  /** The key of a page, where that is not an input of the game itself. It is heard on a page too. */
+  onPage?(page: PageKey): void;
+  /** Whether two things are offered at once. On a gamepad the second is then taken by holding the button for the first. */
+  offersTwo?(): boolean;
+  onSecond?(): void;
   /** On a page: the group of pages to the left or to the right. */
   onGroup?(step: -1 | 1): void;
 }
@@ -86,9 +93,15 @@ export class InputController {
   enabled = false;
 
   /** What every key does, by its code. */
-  private readonly actions = new Map<string, Action>();
+  private readonly actions = new Map<string, Edge | Direction>();
+  /** And every button of the gamepad. */
+  private readonly buttons = new Map<PadButton, Edge>();
+  /** What the right button of the mouse does. */
+  private second: Edge = 'volley';
   private readonly held = new Set<string>();
-  private readonly edges = new Set<Edge>();
+  private edges = new Set<Edge>();
+  /** Those of the last sample. */
+  private taken = new Set<Edge>();
   private readonly stick = { x: 0, z: 0 };
   private pointerSlash = false;
   /** Mouse buttons that are down, as in `event.buttons`. */
@@ -98,6 +111,10 @@ export class InputController {
   private touchSlash = false;
   private touchDash = false;
   private touchVolley = false;
+  /** The skills with a finger on them. */
+  private readonly touched = new Set<Edge>();
+  /** The button that may mean either of two offers, and the seconds until it means the second one. */
+  private asked: { button: PadButton; left: number } | null = null;
   /** The right button went down in the fight. */
   private pointerVolley = false;
   private readonly pad = new PadReader(browserPads);
@@ -117,7 +134,7 @@ export class InputController {
     surface: HTMLElement,
     private readonly handlers: InputHandlers,
   ) {
-    this.bind({});
+    this.bind(keymapOf({ keys: {} }, TOWER));
     const options = { signal: this.abort.signal };
     window.addEventListener(
       'keydown',
@@ -143,8 +160,11 @@ export class InputController {
           handlers.onPicture();
           return;
         }
-        if (!this.enabled) return;
         const action = this.actions.get(event.code);
+        if (!this.enabled) {
+          if (action && PAGES.has(action) && !event.repeat) handlers.onPage?.(action as PageKey);
+          return;
+        }
         if (action) event.preventDefault();
         if (event.repeat) return;
         this.held.add(event.code);
@@ -194,7 +214,7 @@ export class InputController {
       }
       if (pressed & RIGHT) {
         this.pointerVolley = true;
-        this.press('volley');
+        this.press(this.second);
       }
     };
     // On the window, and so after `press`: a button may be let go anywhere.
@@ -210,13 +230,22 @@ export class InputController {
   }
 
   /** Goes by the keys the player has chosen. */
-  bind(choice: KeyChoice): void {
+  bind({ hand, keys, pads }: Keymap): void {
     this.actions.clear();
-    for (const action of ACTIONS) for (const code of keysOf(choice, action)) this.actions.set(code, action);
+    this.buttons.clear();
+    for (const [command, codes] of keys) {
+      const work = workOf(command, hand.ground);
+      if (work) for (const code of codes) this.actions.set(code, work);
+    }
+    for (const [button, command] of Object.entries(pads) as [PadButton, Command][]) {
+      const work = workOf(command, hand.ground);
+      if (work && !isDirection(work)) this.buttons.set(button, work);
+    }
+    this.second = workOf(secondOf(hand), hand.ground) as Edge;
     this.release();
   }
 
-  private holds(action: Action): boolean {
+  private holds(action: Edge | Direction): boolean {
     for (const code of this.held) if (this.actions.get(code) === action) return true;
     return false;
   }
@@ -226,6 +255,19 @@ export class InputController {
     if (down) this.press('volley');
     this.touchVolley = down && this.enabled;
   }
+
+  /** The same for a skill in one of the four slots of the open world. */
+  setSkill(slot: Edge, down: boolean): void {
+    if (down) this.press(slot);
+    if (down && this.enabled) this.touched.add(slot);
+    else this.touched.delete(slot);
+  }
+
+  /** Whether the last sample had this in it. */
+  took = (edge: Edge): boolean => this.taken.has(edge);
+
+  /** Whether it is still down, on whatever he plays with. */
+  holding = (edge: Edge): boolean => this.touched.has(edge) || (this.pointerVolley && edge === this.second) || this.holds(edge) || this.keeps(edge);
 
   /** Once a frame. In the menus the gamepad speaks for the keyboard, so every screen understands it. */
   poll(dt: number): void {
@@ -245,11 +287,17 @@ export class InputController {
     if (this.enabled) {
       if (pad.pressed('start')) handlers.onPause();
       if (pad.pressed('select')) handlers.onSelect?.();
-      for (const [button, edge] of Object.entries(EDGE_BUTTONS) as [PadButton, Edge][]) if (pad.pressed(button)) this.press(edge);
+      for (const [button, edge] of this.buttons) {
+        if (!pad.pressed(button)) continue;
+        if (edge === 'interact' && handlers.offersTwo?.()) this.asked = { button, left: LONG };
+        else this.press(edge);
+      }
+      this.answer(dt);
       return;
     }
+    this.asked = null;
     // What closes a menu must not dash as well.
-    for (const button of Object.keys(EDGE_BUTTONS) as PadButton[]) if (pad.held(button)) this.carried.add(button);
+    for (const button of this.buttons.keys()) if (pad.held(button)) this.carried.add(button);
     const away = Number(pad.held('l2')) - Number(pad.held('r2'));
     if (pad.lookX !== 0 || pad.lookZ !== 0 || away !== 0) handlers.onLook(pad.lookX, pad.lookZ, away, dt);
     const step = pad.walk(dt);
@@ -275,8 +323,21 @@ export class InputController {
     else if (this.fingers) navigator.vibrate?.(Math.round(12 + 48 * Math.min(1, strength)));
   }
 
-  private keeps(button: PadButton): boolean {
-    return this.pad.held(button) && !this.carried.has(button);
+  /** The first of two offers once the button is let go, the second one if it stays down. */
+  private answer(dt: number): void {
+    const { asked } = this;
+    if (!asked) return;
+    asked.left -= dt;
+    const over = !this.pad.held(asked.button);
+    if (!over && asked.left > 0) return;
+    this.asked = null;
+    if (over) this.press('interact');
+    else this.handlers.onSecond?.();
+  }
+
+  private keeps(edge: Edge): boolean {
+    for (const [button, each] of this.buttons) if (each === edge && this.pad.held(button) && !this.carried.has(button)) return true;
+    return false;
   }
 
   private turnTo(device: PadBrand | null): void {
@@ -308,6 +369,10 @@ export class InputController {
   /** On-screen buttons. */
   press(edge: Edge): void {
     if (!this.enabled) return;
+    if (this.handlers.onPage && PAGES.has(edge)) {
+      this.handlers.onPage(edge as PageKey);
+      return;
+    }
     if (!this.precise) {
       if (edge === 'slash' && !this.edges.size && this.handlers.onSlash) {
         this.direction();
@@ -359,17 +424,18 @@ export class InputController {
     const input = out ?? {} as PlayerInput;
     input.moveX = x;
     input.moveZ = z;
-    input.slash = press !== null && (this.edges.has('slash') || ((this.pointerSlash || this.touchSlash || this.holds('slash') || this.keeps('west'))));
+    input.slash = press !== null && (this.edges.has('slash') || ((this.pointerSlash || this.touchSlash || this.holds('slash') || this.keeps('slash'))));
     input.preciseDash = this.precise && this.edges.has('dash');
     input.dash = this.edges.has('dash');
-    input.dashHeld = this.touchDash || this.keeps('south') || this.holds('dash');
+    input.dashHeld = this.touchDash || this.keeps('dash') || this.holds('dash');
     input.volley = this.edges.has('volley');
-    input.volleyHeld = this.touchVolley || this.pointerVolley || this.keeps('r1') || this.keeps('r2') || this.holds('volley');
+    input.volleyHeld = this.touchVolley || this.pointerVolley || this.keeps('volley') || this.holds('volley');
     input.wheel = this.edges.has('wheel');
     input.myriad = this.edges.has('myriad');
     input.formation = this.edges.has('formation');
     input.cycleTarget = this.edges.has('cycleTarget');
     input.toggleAuto = this.edges.has('toggleAuto');
+    [this.edges, this.taken] = [this.taken, this.edges];
     this.edges.clear();
     return input;
   }
@@ -379,6 +445,9 @@ export class InputController {
     this.held.clear();
     this.queue.clear();
     this.edges.clear();
+    this.taken.clear();
+    this.touched.clear();
+    this.asked = null;
     this.pointerSlash = false;
     this.touchSlash = false;
     this.touchDash = false;

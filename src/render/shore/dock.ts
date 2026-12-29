@@ -34,7 +34,7 @@ export class Dock {
     const { land } = this,
       { surfaces, rand } = land,
       large = p === places.gate || p === places.boss;
-    land.still(surfaces.prop('diorama', 'ground'), p, 0, large ? 0.85 : 0.49);
+    land.dais(p, large ? 0.85 : 0.49);
     for (const side of [-1, 1]) {
       land.lamp(pt(p.x + side * (large ? 5 : 3), p.z - (large ? 4 : 2.5)));
       land.tree(pt(p.x + side * (large ? 8.3 : 5.4), p.z - 6.7), 1.3);

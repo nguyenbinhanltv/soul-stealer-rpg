@@ -5,8 +5,10 @@ import { Escort } from './escort';
 import { Rooms } from './rooms';
 import { beginHunt, directHunt, stopHunt, watchHands } from './autoHunt';
 import { enabled, type Site } from '../../src/world/journey';
+import { SLOTS } from '../../src/slots';
 import { animals, callFor, onRoad } from '../../src/world/animals';
 import { dropTicket, type Dungeon } from '../../src/world/runs';
+import { huntLimit } from '../../src/world/hunts';
 import { placeWard } from '../../src/world/arts';
 import { follow, startFollow, startWalk, steer, type Walk } from '../../src/world/navigation';
 import { clockMs } from './timing';
@@ -23,9 +25,9 @@ import type { Arms } from './referee';
 import type { Account, Checkpoint, Crossing, LocationState, Positions } from './store';
 
 export type Action = Extract<Request, { op: 'action' }>;
-/** Somebody comes back from the arena to where they stood, with what a crossing would have let their companion keep, and
- * with the truce that a match has earned them. */
-type Back = { ride?: Positions[number][2]; truce?: true };
+/** Somebody comes back from the arena to where they stood, with what a crossing would have let their companion keep, with
+ * the souls and the blessing they had, and with the truce that a match has earned them. */
+type Back = { ride?: Positions[number][2]; load?: Positions[number][3]; truce?: true };
 export type Seat = Account & { epoch: string; connected: boolean; back?: Back };
 /** Two who have agreed at the ring, on their way into a room of the arena. */
 export type Pact = { arms: [Arms, Arms]; even: boolean };
@@ -37,6 +39,8 @@ export type Boot = {
   areaPreview?: true;
   /** The arena is open, so the ring only leads into it. */
   arena?: true;
+  /** How many hunts may be under way at once in this process. */
+  hunts?: number;
 };
 export type Instruction =
   /** `pact` only in the arena: these two begin at once, in the room kept under the ticket. */
@@ -87,8 +91,9 @@ export type RegionEvent =
   | { op: 'pact'; ids: [string, string]; pact: Pact }
   /** A match of the arena is over. Until it is written, neither of the two may go on. */
   | { op: 'result'; at: number; match: import('../../src/world/versus').Match; fought?: true }
-  /** The arena has nothing more to do for somebody who came through the ring. */
-  | { op: 'home'; id: string }
+  /** The arena has nothing more to do for somebody who came through the ring. `again`: they have been told already why there
+   * was no way back. */
+  | { op: 'home'; id: string; again?: true }
   | { op: 'arena'; id: string; view: import('../../src/world/versus').ArenaView }
   | {
       op: 'command';
@@ -139,6 +144,7 @@ class Actor {
       readyAt: time(p.dead),
       auto: p.auto,
       until: { dash: time(p.dash), cast: time(p.cast), cool: time(p.cool), combat: time(p.combat) },
+      ...(Object.keys(p.rests).length && { rests: Object.fromEntries(Object.entries(p.rests).map(([slot, t]) => [slot, time(t)])) }),
     };
   }
 }
@@ -147,6 +153,8 @@ class Actor {
 export interface Runtime {
   readonly clock: number;
   readonly population: number;
+  /** Hunts under way. Only a region has any. */
+  readonly hunts?: number;
   handle(m: Instruction): void;
   ask(q: Question): Positions;
   step(): void;
@@ -185,7 +193,8 @@ export class Region implements Runtime {
       (id) => this.rooms.occupied(id),
       boot.arena && ((ids, arms, even) => this.emit({ op: 'pact', ids, pact: { arms, even } })),
     );
-    this.rooms = new Rooms(this.zone, this.actors, (id, message) => this.emit({ op: 'notice', id, message }));
+    const notice = (id: string, message: string) => this.emit({ op: 'notice', id, message });
+    this.rooms = new Rooms(this.zone, this.actors, notice, boot.hunts ?? huntLimit);
     if (!saved && legacy && area === 'shore') {
       this.zone.t = legacy.t;
       this.zone.restoreGate(legacy.state);
@@ -196,6 +205,9 @@ export class Region implements Runtime {
   }
   get population() {
     return this.zone.people.size;
+  }
+  get hunts() {
+    return this.rooms.hunting;
   }
   private join(seat: Seat, trip?: Crossing) {
     const { id, hero, place, connected, epoch } = seat,
@@ -216,11 +228,14 @@ export class Region implements Runtime {
     const remaining = (until: number) => Math.max(0, Math.ceil(((until - now) * HZ) / 1000));
     if (p.hp <= 0) p.dead = z.t + Math.max(1, remaining(place.readyAt));
     for (const k of ['dash', 'cast', 'cool', 'combat'] as const) p[k] = z.t + remaining(place.until?.[k] ?? 0);
+    for (const slot of SLOTS) if (place.rests?.[slot]) p.rests[slot] = z.t + remaining(place.rests[slot]);
+    const { load } = seat.back ?? {};
+    if (load && !p.dead) Object.assign(p, { souls: load.souls, blessing: z.t + remaining(load.blessing) });
   }
   private checkpoint() {
     const z = this.zone;
     const events = z.settlements.splice(0);
-    const blocking = events.some((e) => !!e.gate || !!e.passage || !!e.match);
+    const blocking = events.some((e) => !!e.gate || !!e.passage || !!e.match || (!!e.trail && e.trail.stage === undefined));
     this.waiting ||= blocking;
     const positions: Positions = [];
     for (const [id, c] of this.actors) if (!c.frozen) positions.push([id, c.location(z)]);
@@ -322,7 +337,11 @@ export class Region implements Runtime {
       this.drills.stop(id);
       this.versus.remove(id);
       this.rooms.remove(id);
-      const position = this.lift(c);
+      const position = this.lift(c),
+        { souls, blessing } = c.p;
+      // They stand where they stood, so they have not gone home with these.
+      if (souls || blessing > z.t)
+        position[3] = { souls, blessing: blessing > z.t ? Date.now() + Math.ceil(((blessing - z.t) * 1000) / HZ) : 0 };
       this.actors.delete(id);
       return position;
     });
@@ -348,7 +367,7 @@ export class Region implements Runtime {
       return;
     }
     if (m.op === 'limit') {
-      this.limited = m.value;
+      this.limited = this.rooms.pressed = m.value;
       return;
     }
     if (m.op === 'settled') {
@@ -420,7 +439,7 @@ export class Region implements Runtime {
           p.walk = undefined;
           stopHunt(z, p, 'Chơi tay');
         }
-        p.input = { x: d.x, z: d.z, keys: p.input.keys | d.keys };
+        p.input = { x: d.x, z: d.z, keys: p.input.keys | d.keys, ...(d.held && { held: d.held }) };
         p.lastInput = z.t;
         c.seq = m.seq;
       } else if (m.op === 'action' && m.request.epoch === c.epoch) {
@@ -731,6 +750,7 @@ export class Region implements Runtime {
                       c.seq,
                       this.limited,
                       early,
+                      enabled((c.parked ?? p).hero, 'skills'),
                     ),
                   ),
                 ),

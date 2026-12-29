@@ -1,6 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { leaveLandscape } from '../engine/landscape';
 import { useT } from '../i18n/useT';
+import { askSession } from '../net/account';
 import { craftsmen, type Calling } from '../world/callings';
 import { Button, KeyHint } from './parts/Button';
 import { Menu } from './screens/Menu';
@@ -37,19 +38,13 @@ export function Choosing({
     setBusy(true);
     say('');
     try {
-      const response = await fetch('/world/session', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ...Object.fromEntries(new FormData(e.currentTarget)),
-          calling,
-          action: newcomer.confirm ? 'confirm' : undefined,
-          attempt: tryId(),
-        }),
-        signal: AbortSignal.timeout(12000),
+      const { ok, data } = await askSession({
+        ...Object.fromEntries(new FormData(e.currentTarget)),
+        calling,
+        action: newcomer.confirm ? 'confirm' : undefined,
+        attempt: tryId(),
       });
-      const data = await response.json();
-      if (response.ok) {
+      if (ok) {
         endTry();
         return enter();
       }

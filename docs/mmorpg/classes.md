@@ -44,13 +44,51 @@ Mọi thứ nằm sau cờ `classes` trong `WORLD_FEATURES`, và cờ này cần
 - **Giao đấu có vài số riêng,** nằm ở `terms` trong `bouts.ts`: lướt 11 khung, bất tử 15 khung, hồi 3 giây, nút phi kiếm hồi 4 giây, thu đòn 19 khung. Đổi các số tương ứng trong `moves.ts` không làm đổi giao đấu. Hàm `warning` giữ luật báo trước ít nhất 40 khung cho mọi đòn gây sát thương.
 - **Khác với plan:** hiện lướt cắt được mọi chiêu ngay từ khung đầu, còn plan đề xuất từ khung 18 hoặc 24. Phi kiếm của Thế Giới Mở vẫn hồi 3,5 giây.
 
+### Ngã và choáng nặng
+
+Cờ `falls` trong `WORLD_FEATURES` bật phần này, mặc định tắt. Khi tắt, mọi đòn chỉ gây trúng đòn như trước. Mọi số nằm ở cuối `moves.ts` (`downs`, `posture`, `steadied`, `heavies`, `lordly`), cách xử lý ở [`downs.ts`](../../src/world/downs.ts), dùng chung cho Thế Giới Mở và Võ Đài. Tháp không có luật này.
+
+| | Do đâu | Kéo dài | Khi nào bất tử | Lướt ra được từ |
+| --- | --- | --- | --- | --- |
+| **Ngã** | Chấn địa của Thạch Vệ ngoài đồng, cú nện của trùm phụ bản và thủ lĩnh ải săn. Sau này thêm Địa Chấn, đại kiếm của Vạn Kiếm, vòng phóng của Kiếm Luân (`fells`) | 32 khung ngã, rồi 40 khung đứng dậy | Từ khung 18 của ngã tới khi đứng hẳn | Khung 24 của đứng dậy. Khi đó chỉ còn bất tử của cú lướt |
+| **Choáng nặng** | Quét rộng của Thạch Vệ ngoài đồng, cú quét của Quỷ Môn, nhát chém của trùm phụ bản và thủ lĩnh ải săn, hoặc đòn vừa làm Tư thế về 0 | 36 khung | Như sau mọi đòn trúng | Hết choáng |
+
+- **Thạch Vệ ngoài đồng chỉ quét rộng và chấn địa khi vùng bật `WORLD_AREA_PREVIEW`.** Bản công khai để trống biến này, nên ở đó ông chỉ có nhát chém thường, không làm ai ngã. Khi ấy ngoài đồng chỉ còn choáng nặng, do Quỷ Môn hoặc do vỡ Tư thế.
+- **Ở phụ bản và ải săn chỉ trùm mới có đòn nặng.** Quái thường cùng loại, kể cả con Hộ Hồn dẫn đàn, chỉ gây trúng đòn. Phòng nào có trùm thì trả lời qua `chief` của `Challenge`.
+
+  | Trùm | Đòn thường gây |
+  | --- | --- |
+  | Thợ giữ than, Hộ đăng đông (phụ bản), Thạch tướng (ải săn) | Ngã |
+  | Bóng lò, Người đưa đò, Hộ đăng tây, Chủ chuông (phụ bản) | Choáng nặng |
+  | Tướng giữ chuông (ải săn) | Quét rộng thì choáng nặng, Chấn địa thì ngã |
+  | Đôi quỷ canh (ải săn) | Nhát chém gây choáng nặng, cú nện gây ngã |
+  | Chủ đèn ma (ải săn) | Chỉ trúng đòn, vì đạn hồn không phải đòn nặng |
+
+- **Đang ngã hay choáng thì không đi, không đánh, không đỡ được.** Bấm sớm chém và phi kiếm vẫn được nhớ như thường. Bấm sớm lướt chỉ được nhớ khi vùng bật `WORLD_AREA_PREVIEW`, bản công khai đang tắt. Vì vậy nút Lướt đếm ngược tới đúng lúc lướt ra được (`dashIn`).
+- **Đứng dậy rồi thì miễn cả hai** trong 3 giây, ở Võ Đài là 6 giây. Đòn vẫn gây sát thương và trúng đòn nhẹ. `tests/world/downs.test.ts` cho đối thủ ra đòn ở mọi nhịp để thử giữ một người dưới đất.
+- **Còn Tư thế thì không ngã** khi đang vung nhát ba hoặc đang Song Kình, giống luật với mọi đòn khác.
+- **Trận chưa khép** (trước khung 24 của Bày Trận) thì mất, trả lại nửa hồi chiêu, dù cờ `skills` bật hay tắt. Kiếm đã rời tay vẫn bay.
+- **Trong Võ Đài** cờ này cũng mở Tư thế: mỗi đòn trúng trừ bằng sát thương, hồi lại như ngoài đồng. Đã về 0 thì phải hồi lại rồi mới vỡ được lần nữa. Chưa chiêu nào đang mở làm ngã người, nên hiện chỉ có choáng vì vỡ Tư thế. Trận đấu bật luật khi mọi người trong trận đều có cờ, ở phòng Võ Đài, ở sàn Băng Hồ và trong chiến bang. Người thay vào giữa hiệp mà chưa có cờ thì hiệp hai tắt luật cho cả hai đội.
+- **Trang tự đoán trước** đọc cùng bảng: khi máy chủ báo ngã, trang bỏ mọi dáng đang đoán và chỉ cho lướt đúng khung.
+
+### Bốn ô chiêu
+
+Cờ `skills` của máy chủ mở bốn ô Q, E, R, F. [`src/world/skills.ts`](../../src/world/skills.ts) cho biết ô nào của lớp nào có chiêu, đọc từ `button` trong `moves.ts`. Cả hai phía cùng dùng tệp này. Hiện mỗi lớp có một chiêu: Kiếm Sĩ E, Võ phu Q, Trận sư E. Ô trống không hiện và bấm vào không có gì xảy ra.
+
+- **Sự kiện của chiêu** ghi tên chiêu (`skill`), ai dùng (`who`) và nhịp bắt đầu (`began`). Sự kiện của trận có thêm số riêng của trận (`ring`) và bán kính (`radius`). Trang tìm trận theo số này, không theo chỗ đứng nữa.
+- **Chiêu bị ngắt** trước khung có tác dụng thì được trả nửa thời gian hồi, và phát sự kiện `broken`. Bày Trận bị ngắt trước khi vòng khép thì không có trận. Song Kình không bị ngắt khi còn thế. Phi Kiếm rời tay ngay nên không có lúc nào để ngắt.
+- **Bấm mà không ra chiêu** thì có lý do: `far` là không có địch trong tầm, `rest` là đang hồi, `circle` là chưa có trận. `refusal` trong `skills.ts` quyết định, trang hiện ngay rồi máy chủ xác nhận bằng `refused`. Bấm sớm trong khoảng `buffer` thì được nhớ, không phải từ chối.
+- **Giữ và thả:** gói `input` có thêm `held`. Trang gửi ngay khi thả tay. Chưa chiêu nào đọc trường này.
+- **Võ Đài** giữ bộ chiêu cũ cho tới bước Vf: không báo lý do, không có số trận.
+- **Cân bằng:** Trận sư mất trận khi đỡ, lướt hoặc trúng đòn lúc đang vẽ. Người chơi giả lập luôn đỡ nên hạ trùm chậm hơn khoảng 8% so với khi cờ tắt. `seal.test.ts` đo cả hai trường hợp.
+
 ### Thêm một chiêu
 
 | Bước | Nơi sửa | Việc |
 | ---: | --- | --- |
-| 1 | `src/world/moves.ts` | Thêm một mục dưới lớp đó. Tên mục là tên dáng gửi qua mạng. Ghi `phases(lấy đà, hiệu lực, thu đòn)`, `cancelFrom`, `buffer`, `cooldown`, `clip`, `marks`. Chỉ dùng một đoạn của clip thì ghi `part` (từ khung nào, tới khung nào, trong bao nhiêu khung), chân không tham gia thì ghi `aloft`. Giữ `planned: true` cho tới bước 7 |
+| 1 | `src/world/moves.ts` | Thêm một mục dưới lớp đó. Tên mục là tên dáng gửi qua mạng. Ghi `phases(lấy đà, hiệu lực, thu đòn)`, `cancelFrom`, `buffer`, `cooldown`, `clip`, `marks`. Chỉ dùng một đoạn của clip thì ghi `part` (từ khung nào, tới khung nào, trong bao nhiêu khung), chân không tham gia thì ghi `aloft`. Làm ngã người thì ghi `fells`. Bị ngắt mà từ một khung khác `startup` đã chắc có tác dụng thì ghi `sure`. Giữ `planned: true` cho tới bước 7 |
 | 2 | `scripts/<model>/clips.mjs`, `scripts/assets/contract.json` | Dựng clip và ghi độ dài. Mọi mốc phải nằm trong clip |
-| 3 | `src/world/zone.ts`, `server/world/spar.ts` | Viết luật, số đọc từ bảng. `cancelFrom` lớn hơn 0 cần thêm luật chặn lướt, vì hiện chưa chiêu nào chặn |
+| 3 | `src/world/zone.ts` (`cast`), `src/world/skills.ts` (`refusal`), `server/world/spar.ts` | Viết luật, số đọc từ bảng. Chiêu cần có địch hoặc cần trận thì ghi vào `refusal`. `cancelFrom` lớn hơn 0 cần thêm luật chặn lướt, vì hiện chưa chiêu nào chặn |
 | 4 | `src/world/protocol.ts`, `src/world/wire.ts` | Chiêu phát loại sự kiện mới thì thêm tên vào `Effect` và vào **cuối** danh sách `kinds`, tối đa 32 loại. Thiếu trong `kinds` thì trang không vẽ gì, và tiếng bị phát sai |
 | 5 | `src/world/prediction.ts`, `src/world/telegraph.ts` | Dáng hiện ngay khi bấm, và dấu báo cho đối thủ |
 | 6 | `actors/manners.ts`, `worldActor.ts`, `stride` trong `callings.ts`, `worldEffects.ts`, `worldView.ts`, `worldCues.ts` | Thêm một dòng cho clip vào bảng của lớp: chuyển dáng trong bao lâu, chân có được chạy tiếp hay không, dáng nào thay khi chưa có clip. Sau đó là tốc độ đi, vệt và hạt, rung, tiếng. Khung phải khớp với `marks` trong bảng |
@@ -87,6 +125,7 @@ Cảm Khí, Dẫn Khí, Khai Khiếu, Tụ Nguyên, Ngưng Phách, Ngự Vật, 
 
 - **Nguồn:** `scripts/vophu/figure.glb` và `figure.webp`. [`scripts/vophu/build.mjs`](../../scripts/vophu/build.mjs) đặt hình lên khớp của kiếm sĩ rồi ghi `public/assets/vophu.glb`. Dựng lại bằng `node scripts/assets/build.mjs --only vophu`.
 - **Hoạt ảnh:** cả mười bảy đoạn nằm trong [`scripts/vophu/clips.mjs`](../../scripts/vophu/clips.mjs). Tám đoạn đang mở: đứng, chạy, ba cú đấm, thế đâm, thế quét và Song Kình. Chín đoạn sau cờ `clips` (`?try=clips`): vận chiêu, lướt, đỡ, hai thế gạt, trúng đòn, đi rình, gục và Thi lễ. Khi cờ tắt, chín đoạn đó lấy từ kiếm sĩ.
+- **Tám đoạn nền** nằm trong [`scripts/vophu/bearing.mjs`](../../scripts/vophu/bearing.mjs): thế chiến đấu, đi bộ, chạy nhanh, xoay hai bên sau cờ `clips`; ngã, đứng dậy, choáng nặng hiện khi máy chủ bật `falls`.
 - **Ba bộ quyền:** Quấn vải, Nhật quyền, Vũ quyền. Người chơi thấy bộ đang đeo của chính mình và của người khác.
 - **Tải:** chỉ tải khi có một Võ phu ở gần, theo danh sách `ON_CALL` trong [`src/render/late.ts`](../../src/render/late.ts). Trong lúc chờ, người đó hiện bằng hình kiếm sĩ. Sân hồ không tải model này.
 - **Thử bằng trình duyệt:** `pnpm build:world && pnpm build:world:web && node scripts/verify/world-fist.mjs`.
@@ -105,7 +144,7 @@ Cảm Khí, Dẫn Khí, Khai Khiếu, Tụ Nguyên, Ngưng Phách, Ngự Vật, 
 
 - **Nguồn:** `scripts/transu/figure.glb` và `figure.webp`. [`scripts/transu/build.mjs`](../../scripts/transu/build.mjs) dùng chung các bước với Võ phu trong [`scripts/ronin/fit.mjs`](../../scripts/ronin/fit.mjs). Dựng lại bằng `node scripts/assets/build.mjs --only transu`.
 - **Ba cây bút:** Bút trúc, Nhật bút, Vũ bút, tiện bằng mã trong [`scripts/transu/brushes.mjs`](../../scripts/transu/brushes.mjs).
-- **Hoạt ảnh:** cả mười bảy đoạn nằm trong [`scripts/transu/clips.mjs`](../../scripts/transu/clips.mjs). Tám đoạn đang mở: đứng, chạy, ba nét, thế đâm, thế quét và Bày Trận. Chín đoạn sau cờ `clips`, giống Võ phu. Khi gục, bút rời tay: [`drop.mjs`](../../scripts/transu/drop.mjs) tính đường rơi, và bút có khớp riêng tên `brush`.
+- **Hoạt ảnh:** cả mười bảy đoạn nằm trong [`scripts/transu/clips.mjs`](../../scripts/transu/clips.mjs). Tám đoạn đang mở: đứng, chạy, ba nét, thế đâm, thế quét và Bày Trận. Chín đoạn sau cờ `clips`, giống Võ phu. Khi gục, bút rời tay: [`drop.mjs`](../../scripts/transu/drop.mjs) tính đường rơi, và bút có khớp riêng tên `brush`. Tám đoạn nền, như của Võ phu, nằm trong [`scripts/transu/bearing.mjs`](../../scripts/transu/bearing.mjs).
 - **Vải:** tà trước đi theo hai đùi. Tà sau, dải giấy phía sau và đuôi tóc mới đung đưa.
 - **Tải:** chỉ tải khi có một Trận sư ở gần, như Võ phu.
 - **Thử bằng trình duyệt:** `pnpm build:world && pnpm build:world:web && node scripts/verify/world-seal.mjs`.
@@ -125,7 +164,7 @@ Mọi lớp vào được đấu tay đôi, cờ PvP và chiến bang. Ai cũng 
 - **Song Kình:** bám theo đích cho tới 12 nhịp cuối, rồi lao thẳng. Sau lúc đó đi bộ không kịp thoát, phải đỡ hoặc lướt.
 - **Bày Trận:** vòng bám theo đích cho tới 26 nhịp cuối, rồi nằm yên. Đi bộ cũng không kịp ra khỏi vòng. Vòng chỉ nổ một nhịp và trúng mọi địch đứng trong. Trận sư đỡ hoặc lướt trước khi vòng nổ thì vòng tan.
 - **Kết quả trận:** có thêm trường `callings` khi có người không phải Kiếm Sĩ. Trận giữa hai Kiếm Sĩ ghi như cũ.
-- **Số liệu:** [`src/world/bouts.ts`](../../src/world/bouts.ts), tách khỏi số liệu đánh quái. Bài thử: `tests/world/bouts.test.ts` và `node scripts/verify/world-bouts.mjs`.
+- **Số liệu:** [`src/world/bouts.ts`](../../src/world/bouts.ts), tách khỏi số liệu đánh quái. Bài thử: `tests/world/bouts.test.ts` (luật), `tests/world/bouts-{fist,seal,both}.test.ts` (cân bằng từng cặp) và `node scripts/verify/world-bouts.mjs`.
 
 ### Cân bằng
 
@@ -189,7 +228,7 @@ Số của nhân vật mới, 200 HP:
 - **Chưa đạt:** Trận sư mới gặp Kiếm Sĩ mới còn 44%, ngoài khoảng 45–55%. Võ phu mới gặp Trận sư mới nằm sát mép trên, có lượt đo ra 55,5%. Hai ô này để bước Vf và 6a chỉnh, trước khi mở xếp hạng.
 - **Sai số:** cùng một ô chênh 1–3 điểm giữa các lượt đo.
 - **Trận dài:** người chơi giỏi đấu trung bình 101–113 giây, gần hết 120 giây. Bước Vc định mỗi hiệp tối đa 90 giây, nên nhiều hiệp giữa hai người giỏi sẽ phải phân định bằng phần trăm HP.
-- **Bài thử:** `tests/world/arenaBalance.test.ts` giữ cho ô tệ nhất không tệ hơn, và chỉ nhìn sơ các ô còn lại. Sau khi đổi số, chạy lại lệnh đo. Thêm `--strict` thì lệnh báo lỗi khi còn ô ngoài 45–55%.
+- **Bài thử:** `tests/world/arenaBalance.test.ts` giữ chặt hai ô: Trận sư mới gặp Kiếm Sĩ mới, ô tệ nhất hiện nay, và Võ phu giỏi gặp Trận sư giỏi, ô mà bộ số này đã sửa. Các cặp còn lại chỉ được nhìn sơ, lấy trung bình ba mức tay nghề, nên bài thử không thấy khi một mức lên và một mức xuống. Sau khi đổi số, chạy lại lệnh đo. Thêm `--strict` thì lệnh báo lỗi khi còn ô ngoài 45–55%.
 
 Bên yếu hơn thắng bao nhiêu, khi hai người cùng lớp và cùng tay nghề. Phần chênh Lực chiến chia đều cho HP và lực, 3.000 trận mỗi ô:
 

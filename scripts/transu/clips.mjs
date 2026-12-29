@@ -15,7 +15,7 @@ function wave(center, swell, phase = 0, beats = 1, steps = 8) {
 }
 
 /** She stands tall and a little aside, the brush up before her shoulder, two fingers of the left hand before her heart. */
-const POISED = {
+export const POISED = {
   hips: [0.004, 0.012, -0.05],
   hips_turn: [2, 0, -22],
   spine: [2, 0, -3],

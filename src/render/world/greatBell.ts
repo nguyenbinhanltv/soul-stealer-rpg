@@ -7,6 +7,7 @@ import { TOLL } from '../../game/config';
 import { LAYER_REFLECT, type RenderContext, type SceneSystem } from '../contracts';
 import { SOUL_COLOR } from '../palette';
 import { stylize } from '../stylized';
+import { grainOf } from './diorama';
 
 /** The way the rack looks: at the ronin on his dais, and past him at the eye. */
 export const BELL_YAW = -0.62;
@@ -63,7 +64,8 @@ export function createGreatBell(ctx: RenderContext): SceneSystem {
   const { env, scene, assets } = ctx;
   const own: { dispose(): void }[] = [];
   const styled = (part: Mesh, detail: number) => {
-    const material = stylize((part.material as MeshStandardMaterial).clone(), env, { rim: 0.45, lamp: 0.8, detail, snow: true, wet: true });
+    const source = part.material as MeshStandardMaterial;
+    const material = stylize(source.clone(), env, { rim: 0.45, lamp: 0.8, detail, grain: grainOf(source), snow: true, wet: true });
     own.push(material);
     return material;
   };

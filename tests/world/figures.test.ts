@@ -1,9 +1,10 @@
 /** Everybody in the open world, as a page draws him: its own fighter at once, all others from what the region says of them. */
-import { Group, Quaternion, Scene, Vector3 } from 'three';
+import { Bone, Group, Quaternion, Scene, Vector3, type AnimationClip } from 'three';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { boneOf } from '../../src/render/actors/clips';
 import { Glide } from '../../src/render/glide';
 import type { Settings } from '../../src/engine/settings';
-import { figures, WorldActor, WorldCast } from '../../src/render/worldActor';
+import { clipOf, figures, WorldActor, WorldCast } from '../../src/render/worldActor';
 import { callings, type Calling } from '../../src/world/callings';
 import { frameData } from '../../src/world/moves';
 import type { Pose } from '../../src/world/protocol';
@@ -16,9 +17,10 @@ function castOf(footwork: boolean, assets: Awaited<ReturnType<typeof assetsOf>>,
   return cast;
 }
 let [now, before, theirs]: WorldCast[] = [];
+let assets: Awaited<ReturnType<typeof assetsOf>>;
 beforeAll(async () => {
   vi.stubGlobal('window', new EventTarget());
-  const assets = await assetsOf(...FIGHTERS);
+  assets = await assetsOf(...FIGHTERS, 'bearing');
   now = castOf(true, assets);
   before = castOf(false, assets);
   theirs = castOf(true, assets, true);
@@ -114,6 +116,32 @@ describe('feet on the ground', () => {
         }
   });
 
+  it('stay there too at a walk, at a sprint and in a turn on the spot', () => {
+    const bearing: Record<string, readonly Leg[]> = {
+      'a slow walk': [{ from: 0.2, heading: 0.3, speed: 1.3, anim: 'run' }],
+      'a quick walk': [{ from: 0.2, heading: 0.3, speed: 2.6, anim: 'run' }],
+      'a sprint': [{ from: 0.2, heading: 0.3, speed: 6.4, anim: 'run' }],
+      turns: [1.4, -1.6, 3, 0.4].map((heading, i): Leg => ({ from: 0.5 + 0.8 * i, heading, speed: 0, anim: 'idle' })),
+      'a stop after a sprint, and a turn': [
+        { from: 0.2, heading: 0, speed: 6.4, anim: 'run' },
+        { from: 2.4, heading: 0, speed: 0, anim: 'idle' },
+        { from: 3, heading: 2.4, speed: 0, anim: 'idle' },
+      ],
+    };
+    for (const calling of callings)
+      for (const own of [true, false])
+        for (const [way, legs] of Object.entries(bearing)) {
+          const { slides } = follow(theirs, calling, own, 60, legs, 4);
+          expect(Math.max(0, ...slides), `${way} of the ${calling}, ${own ? 'oneself' : 'another'}`).toBeLessThan(0.02);
+        }
+    // On a fast screen a first step out of the stance leaves the other foot far behind.
+    for (const calling of callings)
+      for (const speed of [1, 1.6]) {
+        const { slides } = follow(theirs, calling, true, 144, [{ from: 0.2, heading: 0, speed, anim: 'run' }], 1.6);
+        expect(Math.max(0, ...slides), `${calling} at ${speed} m/s`).toBeLessThan(0.02);
+      }
+  }, 30_000);
+
   it('slide as they always did while the flag is off', () => {
     const { slides } = follow(before, 'fist', false, 60, ways['striking on the run'], 2.6);
     expect(Math.max(...slides)).toBeGreaterThan(0.1);
@@ -144,7 +172,8 @@ it('faces where he should after twenty dashes and cuts, and holds himself straig
   const TWO_DEGREES = 0.035;
   for (const [cast, calling] of [now, theirs].flatMap((cast) => callings.map((calling) => [cast, calling] as const))) {
     const calm = heldBy(cast, calling, [], 3);
-    const spent = heldBy(cast, calling, legs, 10.5);
+    // For three seconds after the last blow he stands ready, if he has the clip for that, and then as he always does.
+    const spent = heldBy(cast, calling, legs, 13.5);
     expect(Math.abs(between(heading, spent.facing)), calling).toBeLessThan(0.01);
     expect(Math.abs(spent.hips - calm.hips), 'hips of the ' + calling).toBeLessThan(TWO_DEGREES);
     expect(Math.abs(spent.chest - calm.chest), 'chest of the ' + calling).toBeLessThan(TWO_DEGREES);
@@ -236,11 +265,120 @@ describe('the marks of a move', () => {
   });
 });
 
+it('turns no joint further in one picture than their clips do when somebody is thrown down, shaken, or gets away', () => {
+  // What he does, for how many ticks, how fast he goes meanwhile, and how long it was to last.
+  const chain: (readonly [anim: string, ticks: number, speed?: number, lasts?: number])[] = [
+    ...([['idle', 40], ['run', 30, 6.4], ['slash_1', 10, 2, 20], ['fall', 32], ['get_up', 40], ['run', 20, 6.4], ['stagger', 36]] as const),
+    ...([['idle', 10], ['fall', 32], ['get_up', 24], ['dash', 12, 17], ['run', 10, 6.4], ['hurt', 18, 3], ['fall', 32], ['get_up', 40]] as const),
+    ...([['idle', 30], ['stagger', 36], ['slash_2', 12, 0, 20], ['stagger', 36], ['run', 120, 6.4], ['fall', 32], ['get_up', 40], ['idle', 40]] as const),
+  ];
+  for (const footwork of [true, false])
+    for (const calling of callings)
+      for (const own of [true, false]) {
+        const { actor, root } = placed(castOf(footwork, assets, true), calling, own);
+        const joints: Bone[] = [];
+        // Hair and cloth hang, and go as fast as they like.
+        actor.body.model.traverse((o) => o instanceof Bone && !/lock|tail|tassel|scarf|sash|hem|skirt|coat|sleeve/.test(o.name) && joints.push(o));
+        const last = joints.map(() => new Quaternion());
+        const a = poseOf(calling);
+        let tick = 0;
+        for (const [anim, ticks, speed = 0, lasts = ticks] of chain) {
+          Object.assign(a, { anim, until: ticks === lasts && ['idle', 'run'].includes(anim) ? 0 : tick + lasts });
+          for (let k = 0; k < ticks; k++, tick++) {
+            root.position.z = a.z += speed / 60;
+            actor.pose(a, 1 / 60, tick, 0, speed / 60, 0, 4, { foe: 5 });
+            const turned = joints.map((bone, i) => (bone.quaternion.angleTo(last[i]) * 180) / Math.PI);
+            const most = Math.max(...turned);
+            // From here to the older poses it goes as it always did.
+            if (tick > 40 && ['fall', 'get_up', 'stagger', 'idle'].includes(anim)) expect(most, `${joints[turned.indexOf(most)].name} of the ${calling} in frame ${k} of ${anim}`).toBeLessThan(68);
+            joints.forEach((bone, i) => last[i].copy(bone.quaternion));
+          }
+        }
+      }
+}, 30_000);
+
+it('lets a class that has left take its weapons along, those in the light of a jade too', async () => {
+  const cast = castOf(true, await assetsOf(...FIGHTERS)),
+    gone: string[] = [];
+  const drawn = (['reed', 'sun'] as const).flatMap((weapon) =>
+    ([undefined, 'drop', 'bell'] as const).map((jade) => ({ weapon, jade, ...cast.weapon('vophu', weapon, jade) })));
+  // Whoever wears the same draws with the same, and nobody else does.
+  expect(new Set(drawn.map(({ material }) => material)).size).toBe(6);
+  for (const { weapon, jade, material } of drawn) expect(cast.weapon('vophu', weapon, jade).material).toBe(material);
+  const stays = cast.weapon('transu', 'reed', 'drop').material;
+  stays.addEventListener('dispose', () => gone.push('transu'));
+  for (const { weapon, jade, material } of drawn) material.addEventListener('dispose', () => gone.push(weapon + (jade ?? '')));
+  cast.forget('vophu');
+  expect(gone.sort()).toEqual(['reed', 'reedbell', 'reeddrop', 'sun', 'sunbell', 'sundrop']);
+  // What is made for the next one of them does not hold on to the pictures of the model that went.
+  for (const { weapon, jade, material } of drawn) expect(cast.weapon('vophu', weapon, jade).material).not.toBe(material);
+  expect(cast.weapon('transu', 'reed', 'drop').material).toBe(stays);
+  cast.dispose();
+  expect(gone).toContain('transu');
+});
 it('gives everybody without a model of his own the way of the ronin', async () => {
   const cast = castOf(true, await assetsOf('ronin'));
   for (const calling of callings) {
     expect(figures[calling]).toBeDefined();
     const { actor } = placed(cast, calling);
     for (const anim of ['rush', 'inscribe', 'stance', 'sprint', 'stagger', 'something new']) expect(() => actor.pose(poseOf(calling, { anim, until: 20 }), 1 / 60, 1, 0, 0, 0, 4)).not.toThrow();
+  }
+});
+
+it('teaches the ronin to fall as soon as his last clips have come, whatever else he is to show', () => {
+  let come = false;
+  const cast = castOf(true, { ...assets, has: (name) => assets.has(name) && (come || name !== 'bearing') });
+  const known = () => cast.clips('ronin').map(({ name }) => name);
+  expect(clipOf({ calling: 'sword', anim: 'fall' }, (clip) => known().includes(clip))).toBe('hurt');
+  expect(cast.learned()).toBe(false);
+  come = true;
+  expect(cast.learned()).toBe(true);
+  expect(cast.learned()).toBe(false);
+  expect(known()).toEqual(expect.arrayContaining(['fall', 'get_up', 'stagger']));
+  expect(known()).not.toContain('stance');
+  expect(clipOf({ calling: 'sword', anim: 'fall' }, (clip) => known().includes(clip))).toBe('fall');
+});
+
+it('lets whoever is there already learn them, in the body he has', () => {
+  for (const footwork of [true, false])
+    for (const own of [true, false]) {
+      let come = false,
+        gone = 0;
+      const cast = castOf(footwork, { ...assets, has: (name) => assets.has(name) && (come || name !== 'bearing') });
+      const { actor, root } = placed(cast, 'sword', own),
+        { geometry, material } = actor.body.mesh,
+        label = `footwork ${footwork}, own ${own}`;
+      geometry.addEventListener('dispose', () => gone++);
+      const lies = (from: number) => {
+        for (let tick = from; tick < from + 20; tick++) actor.pose(poseOf('sword'), 1 / 60, tick, 0, 0, 0, 4);
+        for (let tick = from + 20; tick <= from + 52; tick++) actor.pose(poseOf('sword', { anim: 'fall', until: from + 52 }), 1 / 60, tick, 0, 0, 0, 4);
+        root.updateMatrixWorld(true);
+        return actor.body.part('hips').getWorldPosition(new Vector3()).y < 0.45;
+      };
+      expect(lies(0), label).toBe(false);
+      come = true;
+      cast.learned();
+      actor.learn();
+      expect(lies(100), label).toBe(true);
+      expect(actor.body.mesh.geometry).toBe(geometry);
+      expect(actor.body.mesh.material).toBe(material);
+      // Whoever comes later is drawn with the same body, and it leaves with the page.
+      expect(placed(cast, 'sword').actor.body.mesh.geometry).toBe(geometry);
+      expect(gone).toBe(0);
+      actor.dispose();
+      cast.dispose();
+      expect(gone, label).toBe(1);
+    }
+});
+it('has clips to learn that move only what was moved before, or a joint would stay where they left it', () => {
+  const known = castOf(true, { ...assets, has: (name) => assets.has(name) && name !== 'bearing' });
+  const bonesOf = (clips: readonly AnimationClip[]) => new Set(clips.flatMap(({ tracks }) => tracks.map(boneOf)));
+  for (const all of [castOf(true, assets), castOf(true, assets, true)]) {
+    const before = bonesOf(known.pattern('ronin').clips);
+    expect([...bonesOf(all.pattern('ronin').clips)].filter((bone) => !before.has(bone))).toEqual([]);
+    all.kit('ronin').layers.forEach((layer, i) => {
+      const had = bonesOf(known.kit('ronin').layers[i]);
+      expect([...bonesOf(layer)].filter((bone) => !had.has(bone))).toEqual([]);
+    });
   }
 });

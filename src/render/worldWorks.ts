@@ -120,17 +120,18 @@ export class GuildWorks {
   private readonly dye: T.MeshStandardMaterial;
   private readonly fire: T.Mesh;
   private crest = -1;
-  /** `lantern` is the one that hangs on the ferry, `solid` draws what carries its colour on its vertices. */
+  /** `lantern` is the one that hangs on the ferry, `solid` draws what carries its colour on its vertices, and `finish` goes over each of those once. */
   constructor(
     lantern: T.Object3D,
     solid: T.MeshStandardMaterial,
     cloth: (map: T.Texture) => T.MeshStandardMaterial,
     private readonly flame: T.MeshBasicMaterial,
     private readonly lamp: T.SpriteMaterial,
+    finish: <G extends T.BufferGeometry>(shape: G) => G = (shape) => shape,
   ) {
     [this.lanterns, this.flag, this.stele].forEach((work, i) => (work.name = projects[i]));
     const stand = (model: Model) => {
-      const mesh = new T.Mesh(model.build(), solid);
+      const mesh = new T.Mesh(finish(model.build()), solid);
       mesh.castShadow = mesh.receiveShadow = true;
       this.own.push(mesh.geometry);
       return mesh;
@@ -152,7 +153,7 @@ export class GuildWorks {
     };
     this.posts = stand(rack(false));
     this.lanterns.add(this.posts);
-    this.frames = [this.posts.geometry, rack(true).build()];
+    this.frames = [this.posts.geometry, finish(rack(true).build())];
     this.own.push(this.frames[1]);
     const row = [-0.6, -0.2, 0.2, 0.6],
       // The lamps of the work itself, then the others from the middle outwards.

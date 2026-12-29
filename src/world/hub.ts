@@ -1,10 +1,24 @@
 import type { Area, Hero } from './build';
 import { enabled } from './journey';
-import type { Frame, Member } from './protocol';
+import type { Frame, Member, Pose } from './protocol';
 import { distance, marks, origin, type Point } from './shore';
 
-export function memberState(m: Member, area: Area, self: Point) {
+/** Whether somebody of the group is on this side of the water. Whoever is in the arena stands in no region. */
+export const within = (m: Member, area?: Area) => m.area === area && !m.arena;
+
+/** A companion as they are here. The party only tells of the body, which waits at the dock while its owner is in a room, so
+ * in there nothing counts but who is seen. */
+export function present(m: Member, f: Pick<Frame, 'area' | 'run'>, seen?: Pose): Member & { here: boolean } {
+  if (!f.run) return { ...m, here: within(m, f.area) };
+  if (!seen) return { ...m, here: false };
+  const { x, z, hp, max } = seen;
+  return { ...m, x, z, hp, max, area: f.area, here: true };
+}
+/** `area` is where the player stands, or nothing if the companion cannot be reached from there. */
+export function memberState(m: Member, area: Area | undefined, self: Point) {
   if (m.online === false) return { sign: '…', detail: 'Mất mạng', danger: false, ratio: 0 };
+  // Their health in there is the business of the match.
+  if (m.arena) return { sign: '', detail: 'Võ Đài', danger: false, ratio: 0 };
   if (m.hp <= 0) return { sign: '×', detail: 'Gục', danger: true, ratio: 0 };
   const ratio = Math.min(1, m.hp / Math.max(1, m.max));
   const danger = ratio < 0.3;

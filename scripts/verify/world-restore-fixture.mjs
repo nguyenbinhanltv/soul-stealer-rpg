@@ -41,6 +41,10 @@ function checkFixture(tables) {
   assert.deepEqual(accounts.map((a) => a.former_subject).sort(), ['before', null]);
   assert.deepEqual(tables.world_account_ended.map((row) => JSON.parse(row).session_hash), ['disabled']);
   assert.deepEqual(tables.world_account_ousted.map((row) => JSON.parse(row).subject), ['out']);
+  // Both have a Tower that was made up here, and the player of the board is no digest of anybody.
+  const towers = ['world_tower', 'world_tower_run', 'world_tower_import', 'world_settings'].map((name) => tables[name].map((row) => JSON.parse(row).account).sort());
+  for (const owners of towers) assert.deepEqual(owners, accounts.map((a) => a.id).sort());
+  assert.deepEqual(tables.world_tower_link.map((row) => JSON.parse(row).player).sort(), ['player of generated', 'player of tower']);
   return person.id;
 }
 
@@ -68,7 +72,7 @@ export async function importFixture(target, snapshot, file, expected) {
   assert.equal(data.format, format);
   const id = checkFixture(data.tables);
   // Only use a schema created here. All identifiers come from that schema or the two constants above.
-  const bootstrap = await serve(target, { features: 'all' });
+  const bootstrap = await serve(target, { features: 'all,account,tower' });
   await bootstrap.stop();
   const db = target.connection;
   const names = Object.keys(await snapshot(db));

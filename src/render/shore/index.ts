@@ -3,6 +3,7 @@ import type { Area, Hero } from '../../world/build';
 import type { Frame } from '../../world/protocol';
 import { distance, lakePlaces, origin, places, type Point } from '../../world/shore';
 import type { QualitySettings } from '../contracts';
+import { Beacon } from './beacon';
 import { stylize } from '../stylized';
 import type { PondContext } from '../world/water';
 import type { GuildWorks } from '../worldWorks';
@@ -17,6 +18,7 @@ import { Lake } from './lake';
 import { Lamps } from './lamps';
 import { Land } from './land';
 import { People } from './people';
+import { settleShade } from './shade';
 import { Surfaces } from './surfaces';
 import { Waters } from './waters';
 import { Grass, scatter } from './wilds';
@@ -48,6 +50,7 @@ export class Shore {
   private readonly lake?: Lake;
   private readonly people: People;
   private readonly ferry: Ferry;
+  private readonly beacon: Beacon;
   private readonly view = new T.Frustum();
   private readonly lens = new T.Matrix4();
   private elapsed = 0;
@@ -59,16 +62,18 @@ export class Shore {
     readonly preview = false,
   ) {
     const lake = area === 'lake',
+      scenery = !!context.env.season,
       landmarks = Object.values(lake ? lakePlaces : places);
     this.surfaces = new Surfaces(context, glow);
     this.waters = new Waters(context, lake);
     const land = (this.land = new Land(this.surfaces, this.lamps, lake, rng(40)));
     this.root = land.root;
     this.root.add(this.waters.root);
-    this.texture = paint(area, winter);
+    this.texture = paint(area, winter, scenery);
     this.ground = stylize(new T.MeshStandardMaterial({ map: this.texture, roughness: 0.93 }), context.env, {
       rim: 0.18,
-      detail: 1.5,
+      detail: scenery ? 1 : 1.5,
+      grain: 'earth',
       lamp: 0.62,
       snow: lake,
     });
@@ -89,8 +94,10 @@ export class Shore {
       };
     this.people = new People(land, area);
     this.ferry = new Ferry(land, lake ? lakePlaces.ferry : places.ferry);
+    this.beacon = new Beacon(land);
     pitch(land);
     land.copies.settle();
+    if (scenery) settleShade(this.texture.image.getContext('2d')!, land.rests);
     context.selectReflection = (mirror) => {
       if (mirror) land.copies.reflect(mirror);
     };
@@ -120,6 +127,7 @@ export class Shore {
     this.land.update(p, camera, away);
     this.people.update(hero, frame, away);
     this.ferry.update(time);
+    this.beacon.update(frame);
     lake?.update(frame, hero);
     if (shore) {
       shore.dock.update(frame);

@@ -5,7 +5,9 @@ import { nearestMark } from './navigation';
 import { breath, wornRelics } from './relics';
 import { applied } from './workshop';
 import { array, callingOf, lunge, moves, rush, stride, stroke, type Calling } from './callings';
-import { combos, frameData, paced, second } from './moves';
+import { getUp, goDown } from './downs';
+import { combos, frameData, heavies, lordly, outOf, paced, posture, second, steadied, type Heavy } from './moves';
+import { homeOf, pressed, refusal, refusedFor, skillIn, slotsOf, type Skill } from './skills';
 import { enabled, wantsField, type FieldEvent } from './journey';
 import { Grounds, prayer, trigger } from './huntingGrounds';
 import { AEGIS, BLADES, ENEMIES, PARRY, PLAYER, SLASH } from '../game/config';
@@ -45,6 +47,7 @@ import {
   fallLength,
   lakePlaces,
   move,
+  nearer,
   offset,
   origin,
   places,
@@ -53,12 +56,14 @@ import {
   trees,
   underBamboo,
   winterCamps,
+  within,
   type Point,
 } from './shore';
+import type { Slot } from '../slots';
 import { follow, guardAt, perfect } from './timing';
 import { threatened, windup } from './telegraph';
 import { beginMove, endMove, fellTo, fieldHP, type Pattern } from './warden';
-import { Reactions, separate } from './reactions';
+import { movable, Reactions, separate } from './reactions';
 
 type EnemyKind = 'husk' | 'wisp' | 'brute' | 'warden' | 'gate' | 'dummy';
 export type Mob = Pose & {
@@ -94,6 +99,10 @@ type Missile = Point & {
 };
 /** A circle of Bày Trận, with one or two systems in it. */
 type Ring = Point & {
+  /** Its own number, by which a page knows it wherever it goes. */
+  id: number;
+  radius: number;
+  began: number;
   automatic?: import('./expedition').Stamp;
   reply?: string;
   replyAt?: number;
@@ -104,6 +113,8 @@ type Ring = Point & {
   beat: number;
   next: number;
 };
+/** What an event has to say about the skill it belongs to. Only pages of version 3 are told. */
+type Origin = { skill: string; id: string; began: number; ring?: number; radius?: number };
 type Blow = Pick<Missile, 'automatic' | 'reply' | 'replyAt' | 'power'> & { family?: Family };
 export type Grants = Record<string, Reward>;
 export type GateState = {
@@ -128,6 +139,7 @@ export type Settlement = {
   match?: import('./versus').Match;
   passage?: import('./runs').Passage;
   hunt?: import('./expedition').HuntEvent;
+  trail?: import('./hunts').HuntPart;
   field?: FieldEvent[];
   grants: Grants;
   gate?: GateState;
@@ -165,8 +177,19 @@ const alive = (p: Fighter) => !p.dead && p.hp > 0;
 const strikes = (p: Point, angle: number, target: Point, arc: number) =>
   Math.cos(angle - toward(p, target)) >= Math.cos(arc);
 export const eligible = (f: Fighter, e: Point, t: number) => distance(f, e) <= 24 && f.lastActive >= t - sec(15);
+/** An idle enemy looks around on every sixth tick, each on its own: the number in its id, modulo six. */
+const turnOf = (id: string) => {
+  let n = 0;
+  for (let i = 1; i < id.length; i++) n = (n * 10 + id.charCodeAt(i) - 48) % 6;
+  return n;
+};
 /** From when on he can dash again. */
-export const dashFrom = (p: Fighter) => (p.spare ? p.endDash : Math.max(p.endDash, p.dash));
+export const dashFrom = (p: Fighter) => Math.max(p.endDash, p.spare ? 0 : p.dash, outOf(p));
+/** When the skill in this slot is ready again. */
+const readyAt = (p: Fighter, slot: Slot) => (slot === homeOf(p.calling) ? p.cast : (p.rests[slot] ?? 0));
+/** Ticks until then, of every skill that still rests. */
+export const restsOf = (p: Fighter, t: number): Partial<Record<Slot, number>> =>
+  Object.fromEntries(slotsOf(p.calling).flatMap((slot) => (readyAt(p, slot) > t ? [[slot, readyAt(p, slot) - t]] : [])));
 const freshTry = { hits: 0, since: -1, camp: -1, kills: 0 };
 /** Death, another set and every private fight end the ward, the open window and the camp being timed. */
 export function clearArt(p: Fighter) {
@@ -184,6 +207,7 @@ export function equip(p: Fighter, h: Hero) {
     clearArt(p);
   p.hero = h;
   p.calling = callingOf(h);
+  p.skilled = enabled(h, 'skills');
   p.weapon = current(h).weapon as Weapon;
   if (!applied(h).light) p.lightStep = false;
   const exhausted = p.stats.poise - p.poise;
@@ -203,9 +227,11 @@ export function equip(p: Fighter, h: Hero) {
 export interface Challenge {
   step(zone: Zone): void;
   strike(m: Mob): void;
+  /** Whether he is who the others here follow, so that his usual blows are heavy ones. */
+  chief(m: Mob): boolean;
   hurt?(id: string): void;
   damage(m: Mob, hits: Hit[]): number;
-  view(): import('./runs').RunView;
+  view(): import('./runs').Outing;
 }
 export class Zone {
   readonly reactions = new Reactions();
@@ -228,11 +254,13 @@ export class Zone {
   /** Set only in a match. Ordinary field combat has no sides. */
   opposed?: (viewer: string, actor: string) => boolean;
   private readonly audience = new WeakMap<Effect, string | Map<string, number>>();
+  private readonly origins = new WeakMap<Effect, Origin>();
   readonly settlements: Settlement[] = [];
   spectators = new Map<string, Fighter>();
   readonly stalks: Stalk[] = [];
   readonly flying: Missile[] = [];
   readonly rings: Ring[] = [];
+  private lastRing = 0;
   readonly hits = new Map<Mob, Hit[]>();
   gate = emptyGate();
   deaths = 0;
@@ -247,7 +275,8 @@ export class Zone {
   private serial = 0;
   private readonly crowdedSince = new Map<number, number>();
   private readonly busyCamps = new Map<number, number>();
-  private standing = new Map<string, number>();
+  /** How many already strike at somebody, up close and from afar. */
+  private readonly beset = { near: new Map<string, number>(), far: new Map<string, number>() };
   private groveRespawn?: Mob;
   private bossReady = 0;
   private warden?: Mob;
@@ -437,7 +466,7 @@ export class Zone {
     // Separate hunting parties can empty both ends at once. Someone at
     // the dock, offline, idle or on auto-hunt must not speed up the field.
     for (const p of this.people.values()) {
-      if (p.session && alive(p) && !p.home && !p.trip && p.lastActive >= this.t - sec(15) && distance(p, m.home) > 24)
+      if (p.session && alive(p) && !p.home && !p.trip && p.lastActive >= this.t - sec(15) && !within(p, m.home, 24))
         return base - sec(5);
     }
     return base;
@@ -446,7 +475,7 @@ export class Zone {
     const active = [...this.people.values()].filter((p) => p.session && alive(p) && p.lastActive >= this.t - sec(15));
     const sites = this.area === 'shore' ? camps : winterCamps;
     for (const [index, center] of sites.entries()) {
-      if (active.length < 6 || active.filter((p) => distance(p, center) < 16).length < 6) {
+      if (active.length < 6 || active.filter((p) => nearer(p, center, 16)).length < 6) {
         this.crowdedSince.delete(index);
         this.busyCamps.delete(index);
         continue;
@@ -468,7 +497,7 @@ export class Zone {
     const wait = camps.map((center, index) => {
       let first = Infinity;
       for (const m of this.mobs.values()) {
-        if (m.child || distance(center, m.home) >= 8) continue;
+        if (m.child || !nearer(center, m.home, 8)) continue;
         if (this.visible(m) || (m.hp && this.grounds?.waiting(m))) {
           this.activeCamps.push(index);
           return 0;
@@ -493,12 +522,19 @@ export class Zone {
     this.events.push(e);
     return e;
   }
-  effectsFor(p: Fighter, after?: Effect) {
+  /** `slots`, for a page of version 3: the numbers of those it can see. */
+  effectsFor(p: Fighter, after?: Effect, slots?: ReadonlyMap<string, number>) {
     const events: Effect[] = [];
     for (let i = after ? this.events.indexOf(after) + 1 : 0; i < this.events.length; i++) {
-      const e = this.events[i];
-      if (distance(p, e) >= 35) continue;
-      const owner = this.audience.get(e);
+      let e = this.events[i];
+      if (distance(p, e) >= 35 || (e.type === 'broken' && !slots)) continue;
+      const owner = this.audience.get(e),
+        from = slots && this.origins.get(e);
+      if (from) {
+        const { id, ...rest } = from,
+          who = slots.get(id);
+        e = { ...e, ...rest, ...(who !== undefined && { who }) };
+      }
       if (!owner || owner === p.id) events.push(e);
       else if (typeof owner !== 'string' && owner.has(p.id)) events.push({ ...e, amount: owner.get(p.id) });
       else if (e.type !== 'shield') {
@@ -511,6 +547,32 @@ export class Zone {
   private animate(p: Pose, anim: string, duration: number) {
     p.anim = anim;
     p.until = this.t + duration;
+  }
+  /** Says which skill of whom an event belongs to. */
+  private of(p: Pick<Fighter, 'id'>, skill: string, began: number, e: Effect, ring?: Pick<Ring, 'id' | 'radius'>) {
+    this.origins.set(e, { skill, id: p.id, began, ...(ring && { ring: ring.id, radius: ring.radius }) });
+    return e;
+  }
+  private rest(p: Fighter, slot: Slot, until: number) {
+    if (slot === homeOf(p.calling)) p.cast = until;
+    else p.rests[slot] = until;
+  }
+  /** Tells him why his press does nothing, if there is a reason he can see. */
+  private refuse(p: Fighter, skill: Skill, foe: boolean) {
+    if (!p.skilled || p.trip) return;
+    const rest = readyAt(p, skill.slot) - this.t,
+      why = refusal(skill, { rest, foe, circle: this.drawn(p.id).length > 0 });
+    p.refused = why && { slot: skill.slot, why, until: this.t + refusedFor };
+  }
+  /** Something came in between before the skill did anything: nothing is left of it, and half of its rest is given back. */
+  private breakOff(p: Fighter) {
+    const { doing } = p;
+    p.doing = undefined;
+    if (!doing || doing.until <= this.t) return;
+    const { skill, slot, began } = doing;
+    this.rest(p, slot, Math.max(this.t, readyAt(p, slot) - (skillIn(p.calling, slot)?.move.cooldown ?? 0) / 2));
+    this.lift(...this.drawn(p.id).filter((r) => r.began === began));
+    this.of(p, skill, began, this.emit('broken', p));
   }
   private stamp(p: Fighter) {
     return p.trip ? { run: p.trip.run, seconds: Math.floor((this.t - p.trip.start) / HZ) } : undefined;
@@ -557,19 +619,20 @@ export class Zone {
     return Math.round(plain) + more;
   }
   private campOf(m: Mob) {
-    return this.area === 'shore' ? camps.findIndex((c) => distance(c, m.home) < 8) : -1;
+    return this.area === 'shore' ? camps.findIndex((c) => nearer(c, m.home, 8)) : -1;
   }
   private targets(p: Fighter, reach: number, from: Point = p) {
     const nearby: Mob[] = [];
     for (const m of this.mobs.values())
       if (
+        within(from, m, reach + (m.kind === 'gate' ? 1.6 : 0)) &&
         this.visible(m) &&
         (!p.trip || m.id === p.trip.target) &&
-        distance(from, m) <= reach + (m.kind === 'gate' ? 1.6 : 0) &&
         (m.kind !== 'dummy' || p.train > this.t) &&
         (!m.circle || m.circle.members.includes(p.id))
       )
         nearby.push(m);
+    if (nearby.length < 2) return nearby;
     return nearby.sort((a, b) => distance(a, from) - distance(b, from) || a.id.localeCompare(b.id));
   }
   /** The shape of the blow under way. */
@@ -652,8 +715,9 @@ export class Zone {
     stalk.back = this.t + sec(45);
   }
   private bamboo() {
-    this.stalks.forEach((s, i) => {
-      if (s.lands !== this.t) return;
+    for (let i = 0; i < this.stalks.length; i++) {
+      const s = this.stalks[i];
+      if (s.lands !== this.t) continue;
       const b = trees[i],
         end = offset(b, s.angle, fallLength),
         owner = this.people.get(s.owner);
@@ -678,25 +742,28 @@ export class Zone {
           f.combat = this.t + sec(5);
           this.hurt(f, 15);
         }
-    });
+    }
   }
   canChase(p: Fighter) {
     return this.targets(p, moves[p.calling].cast).some(m => m.id === p.artState.target);
   }
-  private cast(p: Fighter) {
-    const own = second[p.calling],
+  private cast(p: Fighter, skill: Skill) {
+    const own = skill.move,
       targets = this.targets(p, moves[p.calling].cast),
       lunges = p.calling === 'fist',
       draws = p.calling === 'seal';
     // A circle may be drawn before anybody comes.
     if (!targets.length && !draws) {
       if (this.areaPreview && !p.trip) p.noTargetUntil = this.t + sec(1.2);
+      this.refuse(p, skill, false);
       return;
     }
     p.noTargetUntil = -1;
+    p.refused = undefined;
     p.truce = 0;
     p.rebated = 0;
-    p.cast = this.t + own.cooldown;
+    this.rest(p, skill.slot, this.t + own.cooldown);
+    if (p.skilled && own.startup) p.doing = { skill: skill.id, slot: skill.slot, began: this.t, until: this.t + own.startup };
     if (draws) this.animate(p, 'inscribe', own.total);
     else if (!lunges) this.animate(p, 'cast', own.total);
     const preset = current(p.hero);
@@ -725,19 +792,19 @@ export class Zone {
       // Everybody has moved already on this tick, but the page sets off at once.
       this.carry(p);
       this.animate(p, 'rush', own.total);
-      this.emit('rush', p, undefined, offset(p, face, speed * rush.travel));
+      this.of(p, skill.id, this.t, this.emit('rush', p, undefined, offset(p, face, speed * rush.travel)));
     }
     if (draws) {
       p.mounted = false;
       if (selected[0]) p.face = toward(p, selected[0]);
-      return this.inscribe(p, selected, reply);
+      return this.inscribe(p, skill, selected, reply);
     }
     if (!lunges) this.onVolley?.(p, selected);
     preset.pair.forEach((family, i) => {
       const m = selected[i];
       const { tier, power } = this.charge(p, family, i);
       if (lunges) {
-        p.palms.push({ at: this.t + own.marks.hits[i], closes: i > 0, family, target: m.id, power, tier, reply, replyAt: p.riposteAt });
+        p.palms.push({ at: this.t + own.marks.hits[i], began: this.t, closes: i > 0, family, target: m.id, power, tier, reply, replyAt: p.riposteAt });
         return;
       }
       this.flying.push({
@@ -751,7 +818,7 @@ export class Zone {
         expires: this.t + sec(1),
         power,
       });
-      this.emit('cast', p, tier, m, family);
+      this.of(p, skill.id, this.t, this.emit('cast', p, tier, m, family));
     });
     this.spent(p);
   }
@@ -766,13 +833,14 @@ export class Zone {
       const i = this.rings.indexOf(r);
       if (i < 0) continue;
       this.rings.splice(i, 1);
-      this.emit('fade', r, undefined, undefined, r.systems[0].family, r.owner).by = 'seal';
+      this.of({ id: r.owner }, 'inscribe', r.began, this.emit('fade', r, undefined, undefined, r.systems[0].family, r.owner), r).by = 'seal';
     }
   }
-  private drawn(id: string) {
+  /** The circles of somebody that are on the ground. */
+  drawn(id: string) {
     return this.rings.filter((r) => r.owner === id);
   }
-  private inscribe(p: Fighter, foes: Mob[], reply: string) {
+  private inscribe(p: Fighter, { id: skill, move }: Skill, foes: Mob[], reply: string) {
     this.lift(...this.drawn(p.id));
     const spot = (m?: Mob) => {
       if (!m) return offset(p, p.face, array.ahead);
@@ -783,9 +851,13 @@ export class Zone {
     const { ward } = p.artState;
     const at = [spot(foes[0]), spot(foes[1] ?? foes[0])],
       apart = foes[1] && foes[1] !== foes[0];
+    const { radius } = array,
+      began = this.t,
+      ids = [0, apart ? 1 : 0].map((i) => ((this.lastRing + i) % 65535) + 1);
+    this.lastRing = ids[1];
     const systems = current(p.hero).pair.map((family, i) => {
       const { tier, power } = this.charge(p, family, i);
-      this.emit('cast', p, tier, at[i], family);
+      this.of(p, skill, began, this.emit('cast', p, tier, at[i], family), { id: ids[i], radius });
       return { family, power };
     });
     this.spent(p);
@@ -794,11 +866,14 @@ export class Zone {
         equippedArt(p.hero)?.art === 'ward' && ward && ward.until > this.t && distance(at[i], ward) <= wardReach;
       this.rings.push({
         ...at[i],
+        id: ids[i],
+        radius,
+        began,
         owner: p.id,
         systems: s,
         beats: warded ? array.warded : array.beats,
         beat: 0,
-        next: this.t + frameData.seal.inscribe.startup,
+        next: this.t + move.startup,
         automatic: this.stamp(p),
         reply,
         replyAt: p.riposteAt,
@@ -813,7 +888,7 @@ export class Zone {
         continue;
       }
       if (r.next !== this.t) continue;
-      const inside = this.targets(p, array.radius, r);
+      const inside = this.targets(p, r.radius, r);
       for (const { family, power } of r.systems) {
         // Whole points add up to the same sum, however many beats it is spread over.
         const rest = array.whole - array.opening,
@@ -824,7 +899,7 @@ export class Zone {
           const held = m.kind === 'gate' && r.beat % 4;
           this.land(m, p, { ...r, family: held ? undefined : family, power: amount, reply: r.beat ? '' : r.reply }, !r.beat);
         }
-        const e = this.emit('pulse', r, r.beats - r.beat - 1, undefined, family, p.id);
+        const e = this.of(p, 'inscribe', r.began, this.emit('pulse', r, r.beats - r.beat - 1, undefined, family, p.id), r);
         e.by = 'seal';
         if (!r.beat) e.chained = true;
       }
@@ -865,6 +940,7 @@ export class Zone {
     move(p, Math.sin(a), Math.cos(a), rushSpeed / HZ, this.area, this.winter, open);
   }
   private halt(p: Fighter) {
+    this.breakOff(p);
     p.hitAt = 0;
     p.rushEnd = -1;
     p.palms = [];
@@ -880,7 +956,7 @@ export class Zone {
         p.face = toward(p, m);
         this.land(m, p, { ...b, automatic: this.stamp(p) });
       }
-      const e = this.emit('palm', p, b.tier, m ?? offset(p, p.face, rush.gap), b.family);
+      const e = this.of(p, 'rush', b.began, this.emit('palm', p, b.tier, m ?? offset(p, p.face, rush.gap), b.family));
       if (b.closes) e.chained = true;
     }
     p.palms = p.palms.filter((b) => b.at > this.t);
@@ -889,9 +965,10 @@ export class Zone {
     const t = this.t;
     if (this.areaPreview && (!alive(p) || !p.session || t - p.lastInput > 15)) this.bufferedDash.delete(p);
     if (!alive(p)) return;
+    getUp(p, t);
     if (p.artState.since >= 0 && t > p.combat + 5 * HZ && t - p.artState.since > 5 * HZ)
       Object.assign(p.artState, freshTry);
-    if (t >= p.recoverAt && p.poise < p.stats.poise) p.poise = Math.min(p.stats.poise, p.poise + 0.5);
+    if (t >= p.recoverAt && p.poise < p.stats.poise) p.poise = Math.min(p.stats.poise, p.poise + posture.mends);
     if (t - p.lastInput > 15 || !p.session) p.input = neutral();
     const { x, z, keys } = p.input;
     const stable = animals(p.hero);
@@ -915,7 +992,7 @@ export class Zone {
     p.input.keys = 0;
     const moving = Math.hypot(x, z) > 0.1;
     if (p.anim === greetingClip && (moving || keys)) p.until = t;
-    if (keys & (key.slash | key.dash | key.cast)) p.lastActive = t;
+    if (keys & (key.slash | key.dash) || pressed(keys, p.calling)) p.lastActive = t;
     if (!moving) p.intentX = p.intentZ = 0;
     else if (Math.hypot(x - p.intentX, z - p.intentZ) > 0.25) {
       p.intentX = x;
@@ -924,7 +1001,13 @@ export class Zone {
     }
     if (keys & key.auto) p.auto = !p.auto;
     if (keys & key.slash) p.slashUntil = t + combos[p.calling][0].buffer;
-    if (keys & key.cast) p.castUntil = t + second[p.calling].buffer;
+    const slot = pressed(keys, p.calling);
+    if (slot) {
+      const skill = skillIn(p.calling, slot)!;
+      p.asked = keys & key.cast ? undefined : slot;
+      p.castUntil = t + skill.move.buffer;
+      if (readyAt(p, slot) > t) this.refuse(p, skill, true);
+    }
     if (p.hitAt === t) this.cut(p);
     this.palms(p);
     const { dash } = frameData[p.calling],
@@ -950,7 +1033,7 @@ export class Zone {
       this.emit('dash', p);
       if (this.area === 'shore')
         trees.forEach((b, i) => {
-          if (this.stalks[i].back <= t && distance(b, p) < 1.6) p.dash = p.endDash;
+          if (this.stalks[i].back <= t && nearer(b, p, 1.6)) p.dash = p.endDash;
         });
     }
     if (t < p.endDash) {
@@ -995,9 +1078,10 @@ export class Zone {
           return;
         }
       }
-      if (p.castUntil >= t && t >= p.cast && p.until <= t) {
+      const skill = p.castUntil >= t && p.until <= t ? skillIn(p.calling, p.asked ?? homeOf(p.calling)) : undefined;
+      if (skill && t >= readyAt(p, skill.slot)) {
         p.castUntil = -1;
-        this.cast(p);
+        this.cast(p, skill);
       }
       if (p.until <= t && (p.slashUntil >= t || ((p.trip ? p.trip.target : p.auto) && p.session && t - p.lastInput <= 15))) {
         const m = this.targets(p, moves[p.calling].start)[0];
@@ -1054,18 +1138,35 @@ export class Zone {
       if (alive(p) && this.inBlow(m, p) && (m.kind !== 'dummy' || p.train > this.t)) this.urgent.add(p.id);
     }
   }
+  /** What a blow does that he cannot stand up to: a heavy one of a boss, or any that has just broken his posture. */
+  private heavy(p: Fighter, broken: boolean, cause?: Mob): Heavy | undefined {
+    if (!enabled(p.hero, 'falls') || p.steady > this.t) return;
+    const what = cause && (heavies[cause.kind === 'gate' ? 'gate' : cause.anim] ?? (this.challenge?.chief(cause) && lordly[cause.anim]));
+    return what || (broken ? 'stagger' : undefined);
+  }
+  private bringDown(p: Fighter, what: Heavy, cause?: Mob) {
+    goDown(p, what, this.t, steadied.open);
+    // He goes over backwards, away from whoever it was.
+    if (what === 'fall' && cause) p.face = toward(p, cause);
+    // A circle he has not closed yet is none.
+    const begun = this.drawn(p.id).filter((r) => !r.beat && r.next > this.t);
+    if (!begun.length) return;
+    this.lift(...begun);
+    p.cast -= second[p.calling].cooldown / 2;
+  }
   private hurt(p: Fighter, damage: number, cause?: Mob) {
     if (p.immune > this.t || p.truce > this.t || !alive(p)) return;
     if (p.turned > this.t) return void this.emit('parry', p, 0);
     p.mounted = false;
-    const taken = Math.min(p.hp, damage);
+    const taken = Math.min(p.hp, damage),
+      braced = p.poise > 0;
     if (p.artState.since >= 0) p.artState.hits++;
     const circle = this.warden?.circle;
     if (circle?.untouched.includes(p.id)) circle.untouched = circle.untouched.filter((id) => id !== p.id);
     this.challenge?.hurt?.(p.id);
     p.hp -= taken;
     p.poise = Math.max(0, p.poise - taken);
-    p.recoverAt = this.t + 75;
+    p.recoverAt = this.t + posture.rests;
     p.immune = this.t + sec(PLAYER.hurtInvuln);
     this.emit('hit', p, taken);
     if (p.worn.jade === 'bell' && cause) p.owed = { to: cause.id, back: Math.ceil(taken / 3), until: this.t + sec(2) };
@@ -1076,8 +1177,12 @@ export class Zone {
       this.halt(p);
       p.comboUntil = 0;
       p.slashUntil = -1;
-      this.animate(p, 'hurt', sec(0.3));
-      p.free = p.until;
+      const heavy = this.heavy(p, braced && !p.poise, cause);
+      if (heavy) this.bringDown(p, heavy, cause);
+      else {
+        this.animate(p, 'hurt', sec(0.3));
+        p.free = p.until;
+      }
     }
     if (!p.hp) {
       clearArt(p);
@@ -1184,6 +1289,29 @@ export class Zone {
       m.next = Math.max(m.next, m.pattern.rest);
     }
   }
+  /** Whether an enemy may go for somebody at all, near its own place. */
+  private reaches(m: Mob, p: Fighter) {
+    return (
+      nearer(p, m.home, m.kind === 'warden' ? 24 : 23) &&
+      alive(p) &&
+      (!m.circle || m.circle.members.includes(p.id)) &&
+      (m.kind === 'dummy' ? p.train > this.t : this.area === 'lake' || !safe(p))
+    );
+  }
+  /** The nearest it has noticed, and sooner whoever has just struck it. */
+  private prey(m: Mob) {
+    const sight = m.kind === 'warden' || m.child ? 22 : 10;
+    let best: Fighter | undefined,
+      least = Infinity;
+    for (const p of this.people.values()) {
+      if (!this.reaches(m, p) || !((nearer(m, p, sight) && this.notices(m, p)) || p.id === m.target || m.credit[p.id])) continue;
+      const score = distance(p, m) - (m.credit[p.id]?.last > this.t - sec(4) ? 6 : 0);
+      if (score >= least) continue;
+      best = p;
+      least = score;
+    }
+    return best;
+  }
   /** What roams the field, of which two robes speak. The gate, the guardian and the dummy are no such thing. */
   private roams(m: Mob) {
     return !m.child && m.kind !== 'warden' && m.kind !== 'dummy' && !this.challenge;
@@ -1193,18 +1321,24 @@ export class Zone {
   }
   /** Three may strike at the same fighter from near and two from afar, and only one of all who comes in the robe of the ferry. */
   private waits(m: Mob, p: Fighter) {
-    const [near, far] = ['m', 'r'].map((from) => this.standing.get(p.id + from) ?? 0);
+    const near = this.beset.near.get(p.id) ?? 0,
+      far = this.beset.far.get(p.id) ?? 0;
     if (p.worn.robe === 'ferry' && this.roams(m)) return near + far >= 1;
     return m.kind === 'wisp' ? far >= 2 : near >= 3;
+  }
+  private count(m: Mob) {
+    const strikers = m.kind === 'wisp' ? this.beset.far : this.beset.near;
+    strikers.set(m.target, 1 + (strikers.get(m.target) ?? 0));
   }
   private enemyStep(m: Mob) {
     const t = this.t;
     if (!m.hp) {
       if (!m.respawn || m.respawn > t) return;
-      if ([...this.people.values()].some((p) => distance(p, m.home) < 2)) {
-        m.respawn += HZ;
-        return;
-      }
+      for (const p of this.people.values())
+        if (nearer(p, m.home, 2)) {
+          m.respawn += HZ;
+          return;
+        }
       if (this.groveRespawn?.id === m.id) {
         Object.assign(m, this.groveRespawn);
         this.groveRespawn = undefined;
@@ -1234,6 +1368,9 @@ export class Zone {
       }
       return;
     }
+    const training = m.kind === 'dummy';
+    // Distant idle enemies need awareness updates, but not a per-tick search for targets.
+    if (!m.target && !m.warn && m.anim === 'idle' && m.hp === m.max && !training && (t + turnOf(m.id)) % 6) return;
     if (!this.visible(m) || m.kind === 'gate') return;
     if (m.warn) {
       if (t >= m.warn) this.strike(m);
@@ -1245,22 +1382,10 @@ export class Zone {
       m.anim = 'idle';
       return;
     }
-    const training = m.kind === 'dummy';
-    // Distant idle enemies need awareness updates, but not a per-tick search for targets.
-    if (!m.target && m.anim === 'idle' && m.hp === m.max && !training && (t + Number(m.id.slice(1))) % 6 !== 0) return;
-    const options = [...this.people.values()].filter(
-      (p) =>
-        alive(p) &&
-        (!m.circle || m.circle.members.includes(p.id)) &&
-        (training ? p.train > t : this.area === 'lake' || !safe(p)) &&
-        distance(p, m.home) < (m.kind === 'warden' ? 24 : 23),
-    );
-    let target = options.find((p) => p.id === m.target);
+    let target = m.target ? this.people.get(m.target) : undefined;
+    if (target && !this.reaches(m, target)) target = undefined;
     if (!target || t >= m.lock) {
-      const score = (p: Fighter) => distance(p, m) - (m.credit[p.id]?.last > t - sec(4) ? 6 : 0);
-      target = options
-        .filter((p) => (this.notices(m, p) && distance(m, p) < (m.kind === 'warden' || m.child ? 22 : 10)) || p.id === m.target || m.credit[p.id])
-        .sort((a, b) => score(a) - score(b))[0];
+      target = this.prey(m);
       m.target = target?.id ?? '';
       m.lock = t + 60;
     }
@@ -1269,7 +1394,7 @@ export class Zone {
         m.hp = m.max;
         m.credit = {};
       }
-      if (distance(m, m.home) > 0.2) {
+      if (!within(m, m.home, 0.2)) {
         m.face = toward(m, m.home);
         Object.assign(m, offset(m, m.face, 5 / HZ));
         m.anim = 'move';
@@ -1286,8 +1411,7 @@ export class Zone {
       m.anim = 'move';
     } else if (t >= m.next) {
       if (this.waits(m, target)) return;
-      const from = m.target + (ranged ? 'r' : 'm');
-      this.standing.set(from, 1 + (this.standing.get(from) ?? 0));
+      this.count(m);
       const attack = m.pattern && beginMove(m.pattern, m.hp, m.max);
       if (attack) m.radius = attack.radius;
       m.warn = t + (attack?.ticks ?? windup(m.kind));
@@ -1380,14 +1504,14 @@ export class Zone {
       delete g.shares;
       delete g.result;
     }
-    if (
-      g.phase === 'ready' &&
-      [...this.people.values()].some((p) => !p.trip && alive(p) && distance(p, places.gate) <= 22)
-    ) {
-      g.phase = 'calling';
-      g.id = this.epoch + '/gate/' + t;
-      g.end = t + sec(this.areaPreview ? 30 : 15);
-    }
+    if (g.phase === 'ready')
+      for (const p of this.people.values())
+        if (!p.trip && alive(p) && within(p, places.gate, 22)) {
+          g.phase = 'calling';
+          g.id = this.epoch + '/gate/' + t;
+          g.end = t + sec(this.areaPreview ? 30 : 15);
+          break;
+        }
     if (g.phase === 'calling' && t >= g.end) {
       g.phase = 'fight';
       g.end = t + sec(240);
@@ -1559,13 +1683,7 @@ export class Zone {
         grants[id].untouched = true;
         if (m.pattern) grants[id].cleanVersion = 2;
       }
-      const drop = m.kind === 'wisp' ? 2 : 1;
-      if (alive(p)) {
-        p.souls += drop;
-        if (p.worn.jade === 'drop') p.dash = this.t;
-        p.hp = Math.min(p.max, p.hp + 2 * drop);
-      }
-      this.emit('soul', m, drop, p, undefined, p.id);
+      this.reap(m, p);
     }
     if (boss) {
       this.mobs.delete(m.id);
@@ -1578,10 +1696,26 @@ export class Zone {
     }
     if (Object.keys(grants).length) this.settlements.push({ grants });
   }
+  /** What a fallen enemy leaves to one of those who struck it, in the open field and in a room alike. */
+  reap(m: Mob, p: Fighter) {
+    const drop = m.kind === 'wisp' ? 2 : 1;
+    if (alive(p)) {
+      p.souls += drop;
+      if (p.worn.jade === 'drop') p.dash = this.t;
+      p.hp = Math.min(p.max, p.hp + 2 * drop);
+    }
+    this.emit('soul', m, drop, p, undefined, p.id);
+  }
   /** Hold seats for people already fighting. Vacancies go to the closest living swordsmen. */
   private gather(m: Mob, summoner?: string) {
     const inside = (p?: Fighter): p is Fighter => !!p && alive(p) && p.session && distance(p, m.home) < 24;
     const old = m.circle;
+    // On most ticks nobody comes or goes.
+    if (old?.members.every((id) => inside(this.people.get(id)))) {
+      let more = false;
+      if (old.members.length < wardenLimit) for (const p of this.people.values()) more ||= inside(p) && !old.members.includes(p.id);
+      if (!more) return;
+    }
     const members = old?.members.filter((id) => inside(this.people.get(id))) ?? [];
     if (members.length < wardenLimit) {
       const next = [...this.people.values()].filter((p) => inside(p) && !members.includes(p.id));
@@ -1634,12 +1768,19 @@ export class Zone {
     Object.assign(p, q);
     return true;
   }
+  /** Whether there is anybody to push aside. */
+  private get jostled() {
+    for (const m of this.mobs.values()) if (m.target && movable(m)) return true;
+    return false;
+  }
   step() {
-    this.urgent.clear();
+    if (this.urgent.size) this.urgent.clear();
     this.t++;
     if (!this.challenge && this.t % HZ === 1) this.updateCamps();
-    this.hits.clear();
-    this.standing.clear();
+    if (this.hits.size) this.hits.clear();
+    const { near, far } = this.beset;
+    if (near.size) near.clear();
+    if (far.size) far.clear();
     if (!this.challenge && this.area === 'shore') {
       if (this.warden) this.gather(this.warden);
       this.gateStep();
@@ -1651,15 +1792,12 @@ export class Zone {
     }
     this.challenge?.step(this);
     for (const m of this.mobs.values())
-      if (m.warn && m.target) {
-        const k = m.target + (m.kind === 'wisp' ? 'r' : 'm');
-        this.standing.set(k, 1 + (this.standing.get(k) ?? 0));
-      }
+      if (m.warn && m.target) this.count(m);
     for (const m of this.mobs.values()) this.enemyStep(m);
     this.missiles();
     this.burn();
     for (const [m, hits] of this.hits) this.resolve(m, hits);
-    if (this.areaPreview && !this.challenge)
+    if (this.areaPreview && !this.challenge && this.jostled)
       separate([...this.mobs.values()], [...this.people.values()].filter(alive).sort((a,b) => a.id.localeCompare(b.id)), this.area, this.winter, this.iceOpen);
   }
 }

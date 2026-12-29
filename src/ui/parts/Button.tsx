@@ -1,6 +1,7 @@
 import type { KeyboardEvent, ReactNode, Ref } from 'react';
+import { buttonsOf, keymapOf, ownKey, type Asked, type Hand, type Keymap } from '../../engine/commands';
 import type { PadButton } from '../../engine/gamepad';
-import { nameOfKey, ownKey, type Action } from '../../engine/keys';
+import { nameOfKey } from '../../engine/keys';
 import { useHud } from '../store';
 import { PadKey } from './PadKey';
 
@@ -46,8 +47,13 @@ export function KeyHint({ children, pad }: { children: ReactNode; pad: PadButton
   );
 }
 
-/** The same for something he does in a fight, with the key he has chosen for it. */
-export function ActionHint({ action, pad }: { action: Action; pad: PadButton }) {
-  const keys = useHud((s) => s.settings.keys);
-  return <KeyHint pad={pad}>{nameOfKey(ownKey(keys, action))}</KeyHint>;
+/** The keys as he has them, where he fights now or somewhere else. */
+export const useKeymap = (hand?: Hand): Keymap => useHud((s) => keymapOf(s.settings, hand ?? s.hand));
+
+/** The same for something he does in a fight, with the key he has chosen for it. Not every command has a button of its own. */
+export function ActionHint({ action }: { action: Asked }) {
+  const map = useKeymap();
+  const brand = useHud((s) => s.pad);
+  const [button] = buttonsOf(map, action);
+  return brand && !button ? null : <KeyHint pad={button}>{nameOfKey(ownKey(map, action))}</KeyHint>;
 }

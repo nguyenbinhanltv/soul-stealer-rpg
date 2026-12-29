@@ -3,8 +3,9 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { isOfTrials, PAGE, type Board, type BoardRow, type RunDetails, type Span } from '../../../server/protocol';
 import { BIOME_NAMES, BLADES, BLESSINGS, OMENS } from '../../game/config';
 import type { BiomeId, BladeArchetype, BladeTier, BlessingId, OmenId } from '../../game/types';
-import { clock, count, day, dayThere, roman, week } from '../format';
+import type { Say } from '../../i18n';
 import { useT } from '../../i18n/useT';
+import { clock, countIn, dayIn, dayThere, roman, weekThere } from '../format';
 import { useFocusWhen } from '../hooks';
 import { BladeGlyph } from '../parts/BladeGlyph';
 import { Button } from '../parts/Button';
@@ -14,30 +15,32 @@ import { Emblem } from '../parts/Emblem';
 import { OwnLine } from '../parts/OwnLine';
 import { useHud, type GameCommands } from '../store';
 import { Menu, type MenuScreenProps } from './Menu';
+import { FAMILY } from './Record';
 
 const COLUMNS = 5;
 
 /** The board may hold runs of a newer game than this page, with names that it has never heard. */
 const known = <T extends object>(table: T, name: string): name is Extract<keyof T, string> => Object.hasOwn(table, name);
 
-function seasonOf({ season, omen }: RunDetails): string {
-  const name = known(BIOME_NAMES, season) ? BIOME_NAMES[season as BiomeId].meaning : season;
-  return omen && known(OMENS, omen) ? `${name}, ${OMENS[omen as OmenId].meaning}` : name;
+function seasonOf(t: Say, { season, omen }: RunDetails): string {
+  const name = known(BIOME_NAMES, season) ? t(`glossary.${season as BiomeId}`) : season;
+  return omen && known(OMENS, omen) ? t('board.seasonUnder', { season: name, omen: t(`fight.${omen as OmenId}`) }) : name;
 }
 
 /** With what he fell: his blades, then his blessings. */
 function Kit({ blades, blessings }: RunDetails) {
+  const t = useT('tower');
   const gifts = Object.entries(blessings).filter(([id]) => known(BLESSINGS, id)) as [BlessingId, number][];
   return (
     <>
       {blades.length > 0 && (
-        <ul className="ladder__blades" aria-label="Blades">
+        <ul className="ladder__blades" aria-label={t('fight.blades')}>
           {blades.map(([family, tier], i) => {
             if (!known(BLADES, family)) return null;
             return (
               <li key={i}>
                 <BladeGlyph archetype={family as BladeArchetype} tier={tier as BladeTier} />
-                <span className="sr-only">{BLADES[family as BladeArchetype].meaning}, tier </span>
+                <span className="sr-only">{t('board.bladeTier', { blade: t(FAMILY[family as BladeArchetype]) })} </span>
                 <span className="display">{roman(tier)}</span>
               </li>
             );
@@ -45,7 +48,7 @@ function Kit({ blades, blessings }: RunDetails) {
         </ul>
       )}
       {gifts.length > 0 && (
-        <ul className="gifts gifts--named" aria-label="Blessings">
+        <ul className="gifts gifts--named" aria-label={t('board.blessings')}>
           {gifts.map(([id, level]) => (
             <li key={id} className="gift">
               <Emblem sign={id} />
@@ -62,12 +65,13 @@ function Kit({ blades, blessings }: RunDetails) {
 }
 
 function Details({ row: { at, kills, time, details } }: { row: BoardRow }) {
+  const t = useT('tower');
   const facts: [string, string][] = [
-    ['Fell on', day(at)],
-    ['Time', clock(time)],
-    ['Enemies', count(kills)],
+    [t('board.fellOn'), dayIn(t, at)],
+    [t('board.time'), clock(time)],
+    [t('board.enemies'), countIn(t, kills)],
   ];
-  if (details) facts.push(['Bosses', count(details.bosses)], ['Season', seasonOf(details)]);
+  if (details) facts.push([t('board.bosses'), countIn(t, details.bosses)], [t('glossary.season'), seasonOf(t, details)]);
   return (
     <div className="ladder__details">
       <dl className="ladder__facts">
@@ -78,29 +82,30 @@ function Details({ row: { at, kills, time, details } }: { row: BoardRow }) {
           </div>
         ))}
       </dl>
-      {details ? <Kit {...details} /> : <p className="menu__label">Entered before the leaderboard checked runs.</p>}
+      {details ? <Kit {...details} /> : <p className="menu__label">{t('board.unchecked')}</p>}
     </div>
   );
 }
 
 /** A line, which opens to show what the run was like. `apart` is the player's own, below a list that he is not in. */
 function Row({ row, apart }: { row: BoardRow; apart?: () => void }) {
+  const t = useT('tower');
   const [open, setOpen] = useState(false);
   const details = useId();
   return (
     <>
       <tr className={row.you ? 'ladder__row ladder__row--you' : 'ladder__row'} data-open={open} onClick={apart ?? (() => setOpen(!open))}>
-        <td className="ladder__place display">{count(row.place)}</td>
+        <td className="ladder__place display">{countIn(t, row.place)}</td>
         <th scope="row" className="ladder__name">
           {/* The click goes on to the line, which is the larger target. */}
           <button type="button" className="ladder__open" aria-expanded={apart ? undefined : open} aria-controls={open ? details : undefined}>
             <bdi>{row.name}</bdi>
-            {row.you && <span className="ladder__you">you</span>}
-            {apart && <span className="sr-only">, show my place</span>}
+            {row.you && <span className="ladder__you">{t('board.you')}</span>}
+            {apart && <span className="sr-only">{t('board.showMine')}</span>}
           </button>
         </th>
         <td className="ladder__wave display">{row.wave}</td>
-        <td>{count(row.points)}</td>
+        <td>{countIn(t, row.points)}</td>
         <td className="ladder__time">{clock(row.time)}</td>
       </tr>
       {open && (
@@ -114,33 +119,41 @@ function Row({ row, apart }: { row: BoardRow; apart?: () => void }) {
   );
 }
 
+/** What scrolls around the board: the list of the overlay, or the page of the hub. */
+const scrollerOf = (board: HTMLElement | null) => board?.closest<HTMLElement>('.ladder__list, .settings__list');
+
 function Ranking({ board, opened, busy, game }: { board: Board; opened: number; busy: boolean; game: GameCommands }) {
+  const t = useT('tower');
   const { rows, you, total, span } = board;
   const top = useRef<HTMLDivElement>(null);
+  const begun = useRef(opened);
   const [first, last] = [rows[0].place, rows[rows.length - 1].place];
   /** How far the list went on below what was in sight, before it grew upwards. */
   const rest = useRef<{ first: number; below: number } | null>(null);
 
   // Straight to the player's own line, wherever it is in the list.
   useEffect(() => {
-    const list = top.current?.parentElement;
-    const own = list?.querySelector<HTMLElement>('tbody .ladder__row--you');
-    if (list) list.scrollTop = own ? own.offsetTop - (list.clientHeight - own.offsetHeight) / 2 : 0;
+    const list = scrollerOf(top.current);
+    const own = top.current?.querySelector<HTMLElement>('tbody .ladder__row--you');
+    // A page has more than the board on it, so there it only comes when he has asked for it. Otherwise it begins with the first.
+    if (list?.matches('.settings__list')) {
+      if (opened !== begun.current && first > 1) own?.scrollIntoView({ block: 'center' });
+    } else if (list) list.scrollTop = own ? own.offsetTop - (list.clientHeight - own.offsetHeight) / 2 : 0;
   }, [opened]);
 
   // What was in sight stays there when others come in above it.
   useLayoutEffect(() => {
-    const list = top.current?.parentElement;
+    const list = scrollerOf(top.current);
     if (list && rest.current && first < rest.current.first) list.scrollTop = list.scrollHeight - rest.current.below;
     rest.current = null;
   }, [first]);
   const before = () => {
-    const list = top.current?.parentElement;
+    const list = scrollerOf(top.current);
     if (list) rest.current = { first, below: list.scrollHeight - list.scrollTop };
     game.extendLadder('before');
   };
 
-  const range = (from: number, to: number) => `Show places ${count(from)} to ${count(to)}`;
+  const range = (from: number, to: number) => t('board.range', { from, to });
   return (
     <div ref={top} aria-busy={busy}>
       {first > 1 && <Button onClick={before}>{range(Math.max(1, first - PAGE), first - 1)}</Button>}
@@ -148,13 +161,13 @@ function Ranking({ board, opened, busy, game }: { board: Board; opened: number; 
         <thead>
           <tr>
             <th scope="col">
-              <span className="sr-only">Place</span>
+              <span className="sr-only">{t('board.place')}</span>
             </th>
-            <th scope="col">Name</th>
-            <th scope="col">Wave</th>
-            <th scope="col">Points</th>
+            <th scope="col">{t('board.name')}</th>
+            <th scope="col">{t('glossary.floor')}</th>
+            <th scope="col">{t('board.points')}</th>
             <th scope="col" className="ladder__time">
-              Time
+              {t('board.time')}
             </th>
           </tr>
         </thead>
@@ -174,18 +187,19 @@ function Ranking({ board, opened, busy, game }: { board: Board; opened: number; 
   );
 }
 
-const NOBODY = (span: Span) => {
-  if (span === 'all') return 'Nobody is on the board yet. The first run leads.';
-  if (isOfTrials(span)) return span === 'day' ? 'Nobody has taken this trial yet. The first one leads.' : 'Nobody took the trial that day.';
-  return span === 'week' ? 'Nobody has fallen this week. The first run leads.' : 'Nobody fell in that week.';
+const nobodyOn = (span: Span) => {
+  if (span === 'all') return 'board.nobody';
+  if (isOfTrials(span)) return span === 'day' ? 'board.nobodyDay' : 'board.nobodyThatDay';
+  return span === 'week' ? 'board.nobodyWeek' : 'board.nobodyThen';
 };
 
-function Contents({ game }: { game: GameCommands }) {
+export function Contents({ game }: { game: GameCommands }) {
+  const t = useT('tower');
   const { span, state, board, opened } = useHud((s) => s.ladder);
   const failed = state === 'failed' && (
     <div className="ladder__note">
-      <p>The leaderboard cannot be reached.</p>
-      <Button onClick={() => game.openLadder(span)}>Try again</Button>
+      <p>{t('board.away')}</p>
+      <Button onClick={() => game.openLadder(span)}>{t('board.again')}</Button>
     </div>
   );
   if (board && board.rows.length > 0) {
@@ -196,26 +210,26 @@ function Contents({ game }: { game: GameCommands }) {
       </>
     );
   }
-  return failed || <p className="ladder__note">{state === 'loading' ? 'Loading' : NOBODY(span)}</p>;
+  return failed || <p className="ladder__note">{t(state === 'loading' ? 'carried.loading' : nobodyOn(span))}</p>;
 }
 
 /** From one week, or one trial, to the next that has anybody on it. */
-function Turns({ game }: { game: GameCommands }) {
+export function Turns({ game }: { game: GameCommands }) {
+  const t = useT('tower');
   const { span, board } = useHud((s) => s.ladder);
   if (span === 'all' || !board) return null;
-  const shown = board.day ? dayThere(board.day) : board.week && week(board.week);
+  const shown = board.day ? dayThere(t, board.day) : board.week && weekThere(t, board.week);
   if (!shown) return null;
-  const what = board.day ? 'trial' : 'week';
   const step = (to: string | null, label: string, sign: string) => (
     <button type="button" className="tool ladder__step" aria-label={label} title={label} disabled={!to} onClick={() => to && game.openLadder(to as Span)}>
       <span aria-hidden="true">{sign}</span>
     </button>
   );
   return (
-    <div className="ladder__turns" role="group" aria-label={board.day ? 'Day' : 'Week'}>
-      {step(board.earlier, `Earlier ${what}`, '‹')}
+    <div className="ladder__turns" role="group" aria-label={t(board.day ? 'board.day' : 'board.week')}>
+      {step(board.earlier, t(board.day ? 'board.earlierTrial' : 'board.earlierWeek'), '‹')}
       <span aria-live="polite">{shown}</span>
-      {step(board.later, `Later ${what}`, '›')}
+      {step(board.later, t(board.day ? 'board.laterTrial' : 'board.laterWeek'), '›')}
     </div>
   );
 }
@@ -247,13 +261,13 @@ export function Ladder({ game, open, touch }: MenuScreenProps<GameCommands>) {
       <div className="ladder__sheet">
         <header className="ladder__head">
           <h2 id="ladder-title" className="menu__title display">
-            {own ? 'Your line' : t('glossary.leaderboard')}
+            {t(own ? 'board.own' : 'glossary.leaderboard')}
           </h2>
           {!own && (
             <>
               <SpanChoice onChange={(span) => game.openLadder(span)} />
               <Turns game={game} />
-              <p className="ladder__total menu__label">{total > 0 && (total === 1 ? '1 player' : `${count(total)} players`)}</p>
+              <p className="ladder__total menu__label">{total > 0 && t('board.players', { n: total })}</p>
               {span === 'day' && <DailyTrial game={game} />}
             </>
           )}
@@ -265,7 +279,7 @@ export function Ladder({ game, open, touch }: MenuScreenProps<GameCommands>) {
           <Button ref={close} primary hint={touch ? undefined : 'Esc'} onClick={() => (own ? turn(false) : game.closeLadder())}>
             {t('common.back')}
           </Button>
-          {!own && <Button onClick={() => turn(true)}>Your line</Button>}
+          {!own && <Button onClick={() => turn(true)}>{t('board.own')}</Button>}
         </div>
       </div>
     </Menu>

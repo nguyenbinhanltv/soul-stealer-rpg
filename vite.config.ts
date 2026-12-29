@@ -8,6 +8,7 @@ import { bundleRules } from './scripts/rules.ts';
 import { styles } from './scripts/styles.ts';
 import { createApi } from './server/api.ts';
 import { Judge } from './server/judge.ts';
+import { Signer } from './server/receipt.ts';
 import { Shelf } from './server/shelf.ts';
 
 /** The headers nginx sends in production, so `vite preview` and the browser check run under the same policy. */
@@ -26,7 +27,7 @@ const RULES = 'virtual:rules';
  * And it gives `vite` and `vite preview` a leaderboard of their own, kept in .data/ unless BOARD_FILE names another place.
  */
 function board(): Plugin {
-  const { VITEST, BOARD_FILE = '.data/board.sqlite' } = process.env;
+  const { VITEST, BOARD_FILE = '.data/board.sqlite', RECEIPT_KEY } = process.env;
   let shelf: Shelf | null = null;
 
   const mount = async ({ middlewares }: { middlewares: Connect.Server }, rules?: string) => {
@@ -36,7 +37,7 @@ function board(): Plugin {
     shelf = own;
     // node:sqlite came with Node 22.13. Without it the game plays on and says that the board is closed.
     const store = await import('./server/store.ts').then(({ Store }) => new Store(BOARD_FILE)).catch(() => null);
-    const answer = createApi(store && { store, judge: new Judge(store, own) });
+    const answer = createApi(store && { store, judge: new Judge(store, own), signer: RECEIPT_KEY ? new Signer(RECEIPT_KEY) : null });
     middlewares.use((request, response, next) => (request.url?.startsWith('/api/') ? void answer(request, response) : next()));
   };
   return {
@@ -63,8 +64,18 @@ function board(): Plugin {
   };
 }
 
+/**
+ * vitest reads every imported name again from an object at each use, which costs a long simulation as much as its own work.
+ * V8 keeps the fields of an object that serves as a prototype in the fast form, so that is what every module is made here.
+ */
+const quickModules: Plugin = {
+  name: 'quick-modules',
+  enforce: 'post',
+  transform: (code, id) => (/\/(src|server|tests)\/.*\.tsx?$/.test(id) ? { code: `${code}\nObject.create(__vite_ssr_exports__);`, map: null } : null),
+};
+
 export default defineConfig({
-  plugins: [react(), board()],
+  plugins: [react(), board(), process.env.VITEST ? quickModules : null],
   css: styles,
   server: {
     proxy: process.env.WORLD_URL ? { '/world/': { target: process.env.WORLD_URL, ws: true } } : undefined,

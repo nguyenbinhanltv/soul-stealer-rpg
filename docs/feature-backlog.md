@@ -697,7 +697,7 @@ Offline runs, practice and replays never grant ranked results. Weekly progress a
 - `server/` is the board: Node and SQLite, no packages, a second container in the same pod. It turns down results no run could reach. Without it the game plays on.
 - Over 100 bot runs the wave of death now lies between 14 and 33, median 20, and the worst single wave takes 21 % of them. Before, 95 of 100 fell at the bosses of waves 10, 15 and 20.
 - The best score saved in the browser under the old rules is not carried over; the farthest wave is kept instead.
-- Plan, limits and what comes next: [endless-plan.md](endless-plan.md). Tests in `tests/waves.test.ts`, `runs.test.ts`, `skill.test.ts` and `board.test.ts`.
+- Plan, limits and what comes next: [endless-plan.md](endless-plan.md). Tests in `tests/waves.test.ts`, `runs.test.ts`, `skill.test.ts`, `board.test.ts` and `board-runs.test.ts`.
 
 ### 2026-12-23: a paper umbrella that charges
 

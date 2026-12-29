@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import '../styles/world.css';
+import { handOf } from '../engine/hands';
 import { enterLandscape, leaveLandscape } from '../engine/landscape';
+import { accountTower, flags } from '../flags';
+import type { Say } from '../i18n';
 import { useT } from '../i18n/useT';
 import { askSession, readSession, type CodeSet, type Session, type Traveler } from '../net/account';
 import type { Calling } from '../world/callings';
 import { xpText } from '../world/progression';
-import { greeting } from '../world/voice';
-import { VERSION } from '../world/protocol';
+import { greeting, voice } from '../world/voice';
+import { known } from '../world/protocol';
 import { eraseDays } from '../world/rules';
 import { AccountCodes } from './AccountCodes';
 import { moment, moved, settling, undo } from './accountText';
@@ -21,17 +24,26 @@ export const worldControls: readonly Control[] = [
   { action: 'Di chuyển', does: ['up', 'left', 'down', 'right'], touch: 'Kéo bên trái', pad: ['stick'] },
   { action: 'Chém và đỡ', does: ['slash'], mouse: 'left', touch: 'Chém', pad: ['west'] },
   { action: 'Lướt', does: ['dash'], touch: 'Lướt', pad: ['south'] },
-  { action: 'Phi kiếm', does: ['volley'], mouse: 'right', touch: 'Phi kiếm', pad: ['r1'] },
-  { action: 'Tương tác', does: ['formation'], touch: 'Chạm tên', pad: ['east'] },
-  { action: 'Bản đồ', does: ['wheel'], pad: ['north'] },
-  { action: 'Kiếm phổ', does: ['cycleTarget'], pad: ['l1'] },
-  { action: 'Đồng hành', does: ['myriad'], pad: ['l2'] },
+  { action: 'Phi kiếm', does: ['second'], mouse: 'right', touch: 'Phi kiếm', pad: ['r1'] },
+  { action: 'Tương tác', does: ['interact'], touch: 'Chạm tên', pad: ['east'] },
+  { action: 'Bản đồ', does: ['map'], pad: ['north'] },
+  { action: 'Kiếm phổ', does: ['book'], pad: ['l1'] },
+  { action: 'Đồng hành', does: ['party'], pad: ['l2'] },
   { action: 'Tự chém', does: ['toggleAuto'], pad: ['r3'] },
   { action: 'Trình đơn', keys: [['Esc']], pad: ['start'] },
 ];
-/** The same buttons in the words of whoever presses them. */
-export const controlsIn = (say: (text: string) => string): readonly Control[] =>
-  worldControls.map((c) => ({ ...c, action: say(c.action), touch: c.touch && say(c.touch) }));
+/** The same buttons in the words of whoever presses them. `decided`: it is known as what he fights, and so where his skill is. */
+export function controlsIn(say: (text: string) => string, t: Say, decided = true): readonly Control[] {
+  const list = worldControls
+    .filter(({ does }) => decided || does?.[0] !== 'second')
+    .map((c) => ({ ...c, action: say(c.action), touch: c.touch && say(c.touch) }));
+  if (!flags.keys) return list;
+  // The four skills have taken the buttons of the pages, and the thumb that the map had.
+  return [
+    ...list.map((c) => (c.does?.[0] === 'map' ? { ...c, touch: t('controls.mapTouch') } : c)),
+    { action: t('controls.lastPage'), pad: ['select'] },
+  ];
+}
 export const exit = () => {
   leaveLandscape();
   location.assign(location.pathname);
@@ -77,7 +89,10 @@ export default function WorldEntry({
   toggleSound,
   back = exit,
   restoring = false,
+  signed,
 }: {
+  /** Somebody with an account is here. */
+  signed?: () => void;
   /** Opens on the field for a recovery code. */
   restoring?: boolean;
   back?: () => void;
@@ -106,9 +121,10 @@ export default function WorldEntry({
     const controller = new AbortController();
     readSession(controller.signal)
       .then((data) => {
-        if (data.v !== VERSION || data.closed) throw Error();
+        if (!known(data.v) || data.closed) throw Error();
         if (controller.signal.aborted) return;
         setAccount(data);
+        if (data.account) signed?.();
         if (data.note) say(data.note);
       })
       .catch(() => {
@@ -158,8 +174,10 @@ export default function WorldEntry({
             : account.moved && !restore
               ? moved(t, provider, account.moved)
               : '';
+  /** When an account without a fighter will be deleted. */
+  const closing = account?.name ? undefined : held?.leaving;
   const newcomer: Newcomer | undefined =
-    account?.callings?.length && !account.name && !restore && !renewing && (!pending || (signing && !opening))
+    account?.callings?.length && !account.name && !closing && !restore && !renewing && (!pending || (signing && !opening))
       ? { callings: account.callings, invite: account.invite, confirm: signing }
       : undefined;
   /** What Enter and the first button do. */
@@ -173,7 +191,7 @@ export default function WorldEntry({
           ? 'codes'
           : pending?.recover
             ? 'recover'
-            : account.leaving
+            : account.leaving || (closing && !pending)
               ? 'keep'
               : pending
                 ? 'confirm'
@@ -281,7 +299,7 @@ export default function WorldEntry({
         const n = data.account?.codes;
         return stayed(n === undefined ? t('account.recovered') : t('account.recoveredLeft', { n }));
       }
-      if (act === 'keep') return stayed('Đã giữ lại ' + data.name + '.');
+      if (act === 'keep') return stayed(data.name ? 'Đã giữ lại ' + data.name + '.' : t('account.stays'));
       // Somebody who has just signed in and has no codes gets them now, when nobody asks for the provider again.
       if (act === 'confirm' && data.account?.codes === 0 && !data.account.until) {
         const { codes, set } = (await askSession({ action: 'codes' }).catch(() => undefined))?.data ?? {};
@@ -396,6 +414,7 @@ export default function WorldEntry({
               ) : (
                 <p>{t('account.closeWarning')}</p>
               ))}
+            {pending.erase && held && accountTower && <p>{account.name ? t('account.closeToo') : t('account.closeWait', { n: eraseDays })}</p>}
             {pending.codes && <p>{held?.codes ? t('account.renewWarning', { n: held.codes }) : t('account.makeWarning')}</p>}
             {pending.recover && <p>{t('account.lostWarning', { provider })}</p>}
             {pending.target && (
@@ -417,7 +436,7 @@ export default function WorldEntry({
                   erase: account?.name ? 'Xóa ' + account.name : t('account.close'),
                   codes: held?.codes ? t('account.renew') : t('account.make'),
                   recover: t('account.recover'),
-                  keep: 'Giữ lại ' + account?.name,
+                  keep: closing ? t('account.stay') : 'Giữ lại ' + account?.name,
                   confirm: pending?.undo
                     ? t('account.recover')
                     : pending?.target
@@ -452,7 +471,7 @@ export default function WorldEntry({
           </Button>
         )}
         {held && !pending && !account.name ? (
-          !held.until && (
+          !held.until && !closing && (
             <Button
               disabled={busy}
               onClick={() => {
@@ -498,15 +517,17 @@ export default function WorldEntry({
             ? account.name + ' sẽ bị xóa ngày ' + new Date(account.leaving).toLocaleDateString('vi-VN') + '.'
             : pending
               ? 'Xác nhận với ' + provider
-              : account?.name
-                ? v('Kiếm sĩ') + ' · ' + account.name
-                : held
-                  ? t('account.bare', { provider })
-                  : account
-                  ? restore
-                    ? 'Dùng mã sẽ kết thúc phiên cũ.'
-                    : v('Đã có kiếm sĩ?')
-                  : 'Đang kết nối…')}
+              : closing
+                ? t('account.closing', { day: new Date(closing) })
+                : account?.name
+                  ? v('Kiếm sĩ') + ' · ' + account.name
+                  : held
+                    ? t('account.bare', { provider })
+                    : account
+                      ? restore
+                        ? 'Dùng mã sẽ kết thúc phiên cũ.'
+                        : v('Đã có kiếm sĩ?')
+                      : 'Đang kết nối…')}
         {!account && message && (
           <button
             type="button"
@@ -529,7 +550,7 @@ export default function WorldEntry({
             {account.name ? t('account.make') : t('account.logout')}
           </button>
         )}
-        {held && !pending && !renewing && !account.name && !held.until && (
+        {held && !pending && !renewing && !account.name && !held.until && !closing && (
           <>
             <button type="button" disabled={busy} className="world-restore" onClick={() => void accountAction('recover')}>
               {t('account.recoverOld')}
@@ -553,7 +574,16 @@ export default function WorldEntry({
           </button>
         )}
       </p>
-      <ControlList touch={touch} controls={worldControls} compact />
+      <ControlList
+        touch={touch}
+        controls={controlsIn(
+          flags.keys && account?.calling ? voice(account.calling) : (text) => text,
+          t,
+          !flags.keys || (!!account && (!account.callings?.length || !!account.name)),
+        )}
+        compact
+        hand={handOf(account?.calling)}
+      />
       <div className="title__tools">
         <button className="tool" aria-label={t('common.sound')} title={t('common.soundKey')} aria-pressed={sound} onClick={toggleSound}>
           <Icon name={sound ? 'sound' : 'silence'} />

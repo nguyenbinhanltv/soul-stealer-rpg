@@ -1,14 +1,25 @@
 import type { Area, Hero, Family, Weapon } from './build';
 import type { Calling } from './callings';
 import type { boarding, Point } from './shore';
-export const VERSION = 2;
+import type { Slot } from '../slots';
+/** The newest one. It has four skills, tells whose each event is, and gives every circle a number. */
+export const VERSION = 3;
+/** One button for all skills. Whoever has not been given the feature `skills` is still spoken to like this. */
+export const FORMER = 2;
+export const known = (v: unknown): v is number => v === VERSION || v === FORMER;
 export const HZ = 60;
 export const wardenLimit = 20;
 /** A quiet two-second bow, layered on the existing ronin title stance. */
 export const greetingClip = 'title';
 export const greetingTicks = 2 * HZ;
 export const key = { slash: 1, dash: 2, cast: 4, auto: 8 } as const;
-export type Input = { x: number; z: number; keys: number };
+/** Since version 3, beside those above: each slot when it is pressed. */
+export const slotKeys = { q: 16, e: 32, r: 64, f: 128 } as const satisfies Record<Slot, number>;
+/** `held`, since version 3: the slots that are down now, in the bits of `heldKeys`. A skill is let go when its bit is gone. */
+export type Input = { x: number; z: number; keys: number; held?: number };
+export const heldKeys = { q: 1, e: 2, r: 4, f: 8 } as const satisfies Record<Slot, number>;
+/** The highest values that make sense. */
+export const mostKeys = (v: number) => (v === FORMER ? { keys: 15, held: 0 } : { keys: 255, held: 15 });
 export const neutral = (): Input => ({ x: 0, z: 0, keys: 0 });
 export type Intent =
   | { op: 'input'; data: Input }
@@ -87,7 +98,8 @@ export function unpack(row: Compact): Pose {
   };
 }
 export type Effect = Point & {
-  type: 'hit' | 'heal' | 'cast' | 'parry' | 'dash' | 'soul' | 'swing' | 'fall' | 'death' | 'bolt' | 'rush' | 'palm' | 'ascend' | 'pulse' | 'fade' | 'shield';
+  /** `broken`, since version 3: a skill that came to nothing, because he was struck or did something else before it could. */
+  type: 'hit' | 'heal' | 'cast' | 'parry' | 'dash' | 'soul' | 'swing' | 'fall' | 'death' | 'bolt' | 'rush' | 'palm' | 'ascend' | 'pulse' | 'fade' | 'shield' | 'broken';
   to?: Point;
   amount?: number;
   family?: Family;
@@ -103,6 +115,14 @@ export type Effect = Point & {
   remote?: boolean;
   hostile?: true;
   hurt?: boolean;
+  /** Since version 3, of everything that belongs to a skill: which one, and the tick in which it began. */
+  skill?: string;
+  began?: number;
+  /** Who used it: his number among `slots`. Missing if he is out of sight. */
+  who?: number;
+  /** Which circle on the ground, and how wide it is. */
+  ring?: number;
+  radius?: number;
 };
 export type Member = Point & {
   id: string;
@@ -163,7 +183,7 @@ export type Frame = {
   duel?: import('./versus').DuelView;
   challenge?: import('./versus').ChallengeView;
   lobby?: import('./runs').LobbyView;
-  run?: import('./runs').RunView;
+  run?: import('./runs').Outing;
   trip?: import('./expedition').HuntView;
   winter: boolean;
   iceOpen: boolean;
@@ -191,6 +211,12 @@ export type Frame = {
   trees: TreeState[];
   dash: number;
   cast: number;
+  /** Since version 3: ticks until each skill is ready again, without those that are. */
+  rests?: Partial<Record<Slot, number>>;
+  /** Since version 3: why the last press of a slot did nothing. */
+  refused?: [slot: Slot, why: import('./skills').Reason];
+  /** Since version 3: the circles of this fighter that are on the ground. */
+  rings?: number[];
   noTarget?: true;
   refund?: number;
   guard: boolean;

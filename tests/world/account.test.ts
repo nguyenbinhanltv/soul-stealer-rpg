@@ -70,14 +70,15 @@ it.skipIf(!url)('answers as before while the feature is closed, and only writes 
   lodge(
     async (t, pg) => {
       const b = t.browser();
-      expect(Object.keys(await b.read()).sort()).toEqual(['callings', 'invite', 'name', 'provider', 'status', 'v']);
+      // Everything else is open here, and the arena says so.
+      expect(Object.keys(await b.read()).sort()).toEqual(['arena', 'callings', 'invite', 'name', 'provider', 'status', 'v']);
       const back = await b.prove('signin', 'river');
       const { callings } = back;
-      expect(back).toEqual({ status: 200, name: null, invite: true, callings, v: VERSION, provider: 'Làng Trúc', pending: {} });
+      expect(back).toEqual({ status: 200, name: null, invite: true, callings, arena: true, v: VERSION, provider: 'Làng Trúc', pending: {} });
       expect(await b.post({ action: 'confirm' })).toEqual({ status: 403, error: 'Mã mời không đúng' });
-      expect(await b.post({ action: 'confirm', ...fighter })).toEqual({ status: 200, ok: true });
+      expect(await b.post({ action: 'confirm', ...fighter })).toEqual({ status: 200, ok: true, v: VERSION });
       const home = await b.read();
-      expect(Object.keys(home).sort()).toEqual(['callings', 'invite', 'linked', 'name', 'provider', 'status', 'v']);
+      expect(Object.keys(home).sort()).toEqual(['arena', 'callings', 'invite', 'linked', 'name', 'provider', 'status', 'v']);
       expect(await b.read('/world/journal')).not.toHaveProperty('account');
       // Unknown words, as they were.
       expect(await b.post({ action: 'codes' })).toMatchObject({ status: 409 });
@@ -117,10 +118,10 @@ it.skipIf(!url)('lets somebody in without an invitation, and asks for it with th
     expect((await b.post({ ...fighter, calling: 'nobody' })).status).toBe(400);
     expect(await count(pg, 'world_character')).toBe(0);
     const token = b.token;
-    expect(await b.post(fighter)).toEqual({ status: 200, name: 'Miên' });
+    expect(await b.post(fighter)).toEqual({ status: 200, name: 'Miên', v: VERSION });
     expect(b.token).toBe(token);
     // The reply can be lost on the way. Asking again makes no second one, and no other name either.
-    expect(await b.post(fighter)).toEqual({ status: 200, name: 'Miên' });
+    expect(await b.post(fighter)).toEqual({ status: 200, name: 'Miên', v: VERSION });
     expect((await b.post({ ...fighter, name: 'Khác' })).status).toBe(409);
     expect((await phone.post({ ...fighter, name: 'Khác' })).status).toBe(409);
     expect(await count(pg, 'world_character')).toBe(1);
@@ -169,7 +170,7 @@ it.skipIf(!url)('tells the title who is there without the open world, and at onc
 it.skipIf(!url)('leaves guests as they are, and gives them an account when they link one', () =>
   lodge(async (t, pg) => {
     const b = t.browser();
-    expect(await b.post(fighter)).toEqual({ status: 200, name: 'Miên' });
+    expect(await b.post(fighter)).toEqual({ status: 200, name: 'Miên', v: VERSION });
     expect(await b.read()).toMatchObject({ name: 'Miên', account: null });
     expect((await b.post({ action: 'codes' })).status).toBe(401);
     expect(await count(pg, 'world_account')).toBe(0);
@@ -578,7 +579,9 @@ const former = {
     await pg.query('DELETE FROM world_access WHERE owner=$1', [id]);
   },
 };
-const own = [...['access', 'code', 'device', 'ended', 'ousted'].map((k) => 'world_account_' + k), 'world_account'];
+/** What came after them hangs on the accounts too. */
+const tower = ['world_tower', 'world_tower_link', 'world_tower_run', 'world_tower_import', 'world_settings'];
+const own = [...tower, ...['access', 'code', 'device', 'ended', 'ousted'].map((k) => 'world_account_' + k), 'world_account'];
 it.skipIf(!url)('fills the accounts of a database from before without touching anything else', () =>
   isolated(async (current, reopen, pg) => {
     const guest = await current().create('Khách'),
@@ -589,13 +592,13 @@ it.skipIf(!url)('fills the accounts of a database from before without touching a
     await former.link(pg, 'brook', ids[1], 'b'.repeat(64));
     await former.login(pg, ids[1], 'c'.repeat(64));
     await pg.query("UPDATE world_identity SET created=now()-interval '40 days' WHERE subject='river'");
-    for (const t of own) await pg.query('DROP TABLE ' + t);
+    for (const t of own) await pg.query('DROP TABLE IF EXISTS ' + t);
     await pg.query('DELETE FROM world_migration WHERE version>5');
     const before = await contents(pg);
     const rest = async () => {
       const all = await contents(pg);
       for (const t of own) delete all[t];
-      return { ...all, world_migration: all.world_migration.filter((r) => !r.includes('"version": 6')) };
+      return { ...all, world_migration: all.world_migration.filter((r) => !/"version": [67]/.test(r)) };
     };
     // Once without the feature, once with it, and again and again: always the same.
     await reopen('all');

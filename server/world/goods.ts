@@ -45,6 +45,8 @@ const prices: Record<string, number> = {
 };
 const lamps = [120, 240, 360, 480];
 const names: Record<string, Good> = { Quặng: 'ore', 'Đốt trúc': 'reed' };
+/** What the lord of a hunt may leave. */
+const spoils: Record<string, Good> = { ...names, Phôi: 'blank', 'Bản khắc': 'inscription' };
 const nothing = (): Flow => ({ goods: {}, ash: 0 });
 
 type Carved = { id: string; lines: string[]; carved?: number[] };
@@ -120,7 +122,11 @@ export function flow(source: string, command: string, message: string, owner: st
   } else if (from === 'hunt') {
     const good = names[/^(.+?) · \+1 khóa$/.exec(message)?.[1] ?? ''];
     return { goods: good ? { [good]: 1 } : {}, ash: 0 };
-  } else if (from === 'drop' || from === 'room')
-    return { goods: {}, ash: Number(/\+([\d.]+) tro/.exec(message)?.[1].replaceAll('.', '') ?? 0) };
+  } else if (from === 'drop' || from === 'room' || from === 'trail' || from === 'tower' || from === 'arena') {
+    const goods: Flow['goods'] = {};
+    if (from === 'trail')
+      for (const [, name] of message.matchAll(/ · ([^·]+) \+1 khóa/g)) if (spoils[name]) goods[spoils[name]] = 1;
+    return { goods, ash: Number(/\+([\d.]+) tro/.exec(message)?.[1].replaceAll('.', '') ?? 0) };
+  }
   return nothing();
 }

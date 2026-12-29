@@ -5,10 +5,31 @@ import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import type { Anchor, AssetLibrary, AssetName } from './contracts';
 import { LATE_MODELS, ON_CALL } from './late';
 
-const NAMES: readonly AssetName[] = ['ronin', 'vophu', 'transu', 'blades', 'onesword', 'brush', 'husk', 'wisp', 'kasa', 'toad', 'spider', 'mada', 'brute', 'gate', 'warden', 'dragon', 'giant', 'fox', 'army', 'ice', 'crane', 'bell', 'grove', 'ferry', 'diorama', 'props', 'trees'];
+const NAMES: readonly AssetName[] = ['ronin', 'bearing', 'vophu', 'transu', 'blades', 'onesword', 'brush', 'husk', 'wisp', 'kasa', 'toad', 'spider', 'mada', 'brute', 'gate', 'warden', 'dragon', 'giant', 'fox', 'army', 'ice', 'crane', 'bell', 'grove', 'ferry', 'diorama', 'props', 'trees'];
 
 /** Seconds without a single byte before loading gives up. */
 const STALL = 30;
+
+/** As they are: transparency may hold something else, such as how brightly a place shines. */
+const AS_IS = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' } as const;
+
+/** Half as wide and as high, which is a quarter of the memory. A browser that cannot do it keeps the whole one. */
+async function halved(whole: ImageBitmap): Promise<ImageBitmap> {
+  try {
+    const half = await createImageBitmap(whole, { ...AS_IS, resizeWidth: whole.width >> 1, resizeHeight: whole.height >> 1, resizeQuality: 'medium' });
+    whole.close();
+    return half;
+  } catch {
+    return whole;
+  }
+}
+
+/** The picture of a texture at its own size again, or at half of it, from the bytes that it came in. */
+const sized = (texture: Texture, small: boolean) =>
+  createImageBitmap(texture.userData.packed as Blob, AS_IS).then((whole) => (small ? halved(whole) : whole));
+
+/** The marks of the brush are cut out of their picture one by one and seen large, all others from afar. */
+const seenLarge = (asset: AssetName) => asset === 'brush';
 
 /**
  * Decodes the pictures inside a model straight from its bytes. The loader's own way
@@ -20,8 +41,10 @@ const pictures = (parser: GLTFParser): GLTFLoaderPlugin => ({
     const { images, textures } = parser.json;
     const { bufferView, mimeType } = images[textures[index].extensions.EXT_texture_webp.source];
     const bytes = (await parser.getDependency('bufferView', bufferView)) as ArrayBuffer;
-    // As they are: transparency may hold something else, such as how brightly a place shines.
-    const texture = new Texture(await createImageBitmap(new Blob([bytes], { type: mimeType }), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }));
+    const packed = new Blob([bytes], { type: mimeType });
+    const texture = new Texture(await createImageBitmap(packed, AS_IS));
+    // So that it can have its own size again after it was made smaller.
+    texture.userData.packed = packed;
     texture.flipY = false;
     texture.minFilter = LinearMipmapLinearFilter;
     // Patterns stay legible where the eye grazes them, such as on the slopes of a hat.
@@ -57,10 +80,30 @@ interface Manifest {
 
 type Report = (fraction: number) => void;
 
+function partsOf(models: readonly GLTF[]) {
+  const geometries = new Set<BufferGeometry>();
+  const materials = new Set<Material>();
+  for (const { scene } of models) {
+    scene.traverse((o) => {
+      if (!(o instanceof Mesh)) return;
+      geometries.add(o.geometry);
+      for (const m of Array.isArray(o.material) ? o.material : [o.material]) materials.add(m);
+    });
+  }
+  return { geometries, materials };
+}
+
+function texturesOf(models: readonly GLTF[]): Set<Texture> {
+  const textures = new Set<Texture>();
+  for (const m of partsOf(models).materials) for (const value of Object.values(m)) if (value instanceof Texture) textures.add(value);
+  return textures;
+}
+
 export class LoadedAssets implements AssetLibrary {
   private disposed = false;
   private readonly gltfs = new Map<AssetName, GLTF>();
   private readonly loader = new GLTFLoader().register(pictures);
+  private small = false;
 
   private constructor(
     private readonly baseUrl: string,
@@ -153,6 +196,7 @@ export class LoadedAssets implements AssetLibrary {
           if (size !== bytes) throw new Error(`${file} is incomplete. Reload to retry.`);
           const start = performance.now();
           const model = await loader.parseAsync(buffer.buffer, '');
+          if (!seenLarge(name)) await this.fit(model);
           performance.measure('hk.parse.' + name, { start });
           // An in-flight decoder can finish after the library was torn down.
           if (this.disposed || signal.aborted) this.release([model]);
@@ -163,6 +207,46 @@ export class LoadedAssets implements AssetLibrary {
       }),
     );
     if (signal.aborted) throw signal.reason;
+  }
+
+  /** Gives a new model the pictures that are wanted. `setSmall` does not know of it yet, and may be called meanwhile. */
+  private async fit(model: GLTF): Promise<void> {
+    for (let small = false; small !== this.small; ) {
+      small = this.small;
+      await Promise.all(
+        [...texturesOf([model])].map(async (texture) => {
+          const image = texture.image as ImageBitmap;
+          texture.image = small ? await halved(image) : await sized(texture, false);
+          if (!small) image.close();
+        }),
+      );
+    }
+  }
+
+  /** Pictures at half their size, or at their own again. Whoever draws them holds the same textures as before. */
+  async setSmall(small: boolean): Promise<void> {
+    if (small === this.small) return;
+    this.small = small;
+    const textures = texturesOf([...this.gltfs].filter(([name]) => !seenLarge(name)).map(([, model]) => model));
+    await Promise.all(
+      [...textures].map(async (texture) => {
+        const next = await sized(texture, small);
+        // Somebody may have changed his mind, or left.
+        if (this.disposed || this.small !== small) return next.close();
+        texture.dispose();
+        (texture.image as ImageBitmap).close();
+        texture.image = next;
+        texture.needsUpdate = true;
+      }),
+    );
+  }
+
+  /** Lets go of a model that nobody draws any more. It has to be loaded again before somebody does. */
+  drop(asset: AssetName): void {
+    const model = this.gltfs.get(asset);
+    if (!model) return;
+    this.gltfs.delete(asset);
+    this.release([model]);
   }
 
   has(asset: AssetName): boolean {
@@ -213,22 +297,13 @@ export class LoadedAssets implements AssetLibrary {
 
   dispose(): void {
     this.disposed = true;
-    this.release(this.gltfs.values());
+    this.release([...this.gltfs.values()]);
     this.gltfs.clear();
   }
 
-  private release(models: Iterable<GLTF>): void {
-    const geometries = new Set<BufferGeometry>();
-    const materials = new Set<Material>();
-    for (const { scene } of models) {
-      scene.traverse((o) => {
-        if (!(o instanceof Mesh)) return;
-        geometries.add(o.geometry);
-        for (const m of Array.isArray(o.material) ? o.material : [o.material]) materials.add(m);
-      });
-    }
-    const textures = new Set<Texture>();
-    for (const m of materials) for (const value of Object.values(m)) if (value instanceof Texture) textures.add(value);
+  private release(models: readonly GLTF[]): void {
+    const { geometries, materials } = partsOf(models);
+    const textures = texturesOf(models);
     for (const g of geometries) g.dispose();
     for (const m of materials) m.dispose();
     for (const t of textures) {
