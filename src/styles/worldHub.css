@@ -261,6 +261,9 @@
   .world[data-touch='true'][data-keys] .world-actions {
     bottom: calc(var(--south) + 2 * var(--thumb) + 40px);
   }
+  .world[data-touch='true'][data-keys] .hud:has(.boss, .hub-team, .hub-alert) .notes {
+    bottom: calc(var(--south) + 2 * var(--thumb) + 95px);
+  }
 }
 @media (--upright-tight) {
   .world[data-touch='true'] .hub-tools button:first-child {
