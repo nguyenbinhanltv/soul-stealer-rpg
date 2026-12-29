@@ -10,7 +10,7 @@ export const within = (m: Member, area?: Area) => m.area === area && !m.arena;
  * in there nothing counts but who is seen. */
 export function present(m: Member, f: Pick<Frame, 'area' | 'run'>, seen?: Pose): Member & { here: boolean } {
   if (!f.run) return { ...m, here: within(m, f.area) };
-  if (!seen || m.online === false) return { ...m, here: false };
+  if (!seen) return { ...m, here: false };
   const { x, z, hp, max } = seen;
   return { ...m, x, z, hp, max, area: f.area, here: true };
 }
