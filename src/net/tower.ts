@@ -11,7 +11,7 @@ import { RECEIPT_LASTS, PLAYER_HEADER, type Signed } from '../../server/protocol
 import type { TowerView } from '../../server/world/tower';
 import { readChosen, writeChosen, type Chosen } from '../engine/settings';
 import { adopt, gather } from '../storage/tower';
-import { alone, catchUp, crowded, fitting, isBlank, isEmpty, join, listsOf, over, readProfile, sameProfile, shared, withLists, type Lists, type Stay, type TowerProfile } from '../tower/profile';
+import { alone, catchUp, crowded, fitting, grow, isBlank, isEmpty, join, listsOf, over, readProfile, sameProfile, shared, withLists, type Lists, type Stay, type TowerProfile } from '../tower/profile';
 import { choicesOf, newest, readChoices, sameChoices, SHARED, withChoices, type Shared } from '../tower/settings';
 import { ownKey } from './ladder';
 import type { Saying } from '../world/say';
@@ -25,6 +25,10 @@ const AGAIN = [30_000, 60_000, 120_000, 300_000, 600_000];
 const TRIES = 5;
 /** So many accounts that have been here are remembered with what they had not handed in. */
 const PARKED = 3;
+/** And so many that he has been shown an offer of. */
+const ASKED = 8;
+/** Runs of this visit of which it is remembered what they have brought. Only the one that ended last is ever asked for. */
+const LATELY = 8;
 
 export type Offer = {
   here: TowerProfile;
@@ -55,13 +59,18 @@ export type TowerState =
       waiting: Lists | null;
       imports: TowerView['imports'];
       today?: TowerView['today'];
-      /** What the last run has brought to the open world. */
-      brought?: { wave: number; ash: number };
+      /** What the runs of this visit have brought to the open world, each as soon as it is there. */
+      brought?: readonly Brought[];
     };
+/** `run` is the ticket it was played with (`Entry` in ladder.ts). They are not counted in the order they were played in. */
+type Brought = { run: string; wave: number; ash: number };
 
 /** `version` is that of the account then. */
 type Seen = { seen: TowerProfile; had: Lists; version?: number };
 type Tie = Seen & { account: string };
+/** The account that has taken in what a guest had. `by` is the import that did it, for as long as it stands. Without it he
+ * has taken that back, or there was no room for all of it. */
+type Into = { account: string; by?: { id: string; until: number } };
 /** `idle`: the account has no fighter yet who could have the ash. */
 type Run = { run: string; at: number; account: string | null; idle?: boolean };
 interface Memory {
@@ -71,12 +80,16 @@ interface Memory {
   parked?: (Tie & { mine: TowerProfile })[];
   /** What was here before it first went into an account, or gave way to one. */
   guest?: TowerProfile;
-  /** An import whose answer has not come yet, and the account it is for. */
-  importing?: { id: string; account: string };
+  /** Where that has gone since. Nothing as long as it has been in no account. */
+  into?: Into;
+  /** An import whose answer has not come yet, the account it is for, and whether it is of what a guest had. */
+  importing?: { id: string; account: string; guest: boolean };
   /** Runs that the board may have played again. */
   runs?: Run[];
   /** When a setting was last touched here, as long as the account has not heard of it. */
   touched?: Partial<Record<Shared, number>>;
+  /** Accounts whose offer he has been shown. */
+  asked?: string[];
 }
 
 /** Without storage it lasts for this visit. */
@@ -114,7 +127,7 @@ class Refused extends Error {
 }
 class Full extends Error {}
 
-type View = TowerView & { stale?: boolean; brought?: { wave: number; ash: number } };
+type View = TowerView & { stale?: boolean; brought?: Omit<Brought, 'run'> };
 async function call(url: string, options: RequestInit, signal: AbortSignal): Promise<[status: number, answer: any]> {
   try {
     const response = await fetch(url, { cache: 'no-store', ...options, signal: AbortSignal.any([signal, AbortSignal.timeout(PATIENCE)]) });
@@ -139,7 +152,10 @@ export class TowerLink {
   private timer?: ReturnType<typeof setTimeout>;
   private tail: Promise<unknown> = Promise.resolve();
   private missed = 0;
-  private brought?: View['brought'];
+  private brought: Brought[] = [];
+  private told: TowerState = { state: 'off' };
+  /** Accounts whose offer he has been shown on this visit, should the storage have no room for that. */
+  private readonly heard = new Set<string>();
 
   /** `whole`: a page on which nobody plays the Tower sees to the settings only. */
   constructor(
@@ -176,10 +192,24 @@ export class TowerLink {
   }
   /** The board has counted this run. */
   earned(run: string): void {
+    // He has handed the same one in again, under another name, and it is paid for.
+    if (this.brought.some((it) => it.run === run)) return;
     const account = memory().tie?.account ?? null;
-    this.brought = undefined;
     remember((m) => ({ ...m, runs: [...(m.runs ?? []).filter((it) => it.run !== run), { run, at: Date.now(), account }].slice(-50) }));
     this.soon(0);
+  }
+
+  /** Whether both sides wait for an answer of which he has not heard yet. They come up by themselves only that once. */
+  get unasked(): boolean {
+    const account = this.shown?.account;
+    return this.told.state === 'offer' && !!account && !this.heard.has(account) && !memory().asked?.includes(account);
+  }
+  /** He has both sides before him. */
+  asked(): void {
+    const { shown } = this;
+    if (!shown) return;
+    this.heard.add(shown.account);
+    remember((m) => ({ ...m, asked: [shown.account, ...(m.asked ?? []).filter((it) => it !== shown.account)].slice(0, ASKED) }));
   }
 
   /** Holds this browser against the account, there and back. */
@@ -202,19 +232,20 @@ export class TowerLink {
   confirm(): Promise<void> {
     return this.turn(async () => {
       const mine = gather();
-      if (mine) await this.bring(mine);
+      if (mine) await this.bring(mine, await this.look());
     });
   }
   /** The same for what had to give way, or was taken back. */
   confirmGuest(): Promise<void> {
     return this.turn(async () => {
-      const { guest } = memory();
-      if (guest) await this.bring(readProfile(guest));
+      const view = await this.look();
+      const guest = guestOf(view.account);
+      if (guest) await this.bring(guest, view, true);
     });
   }
+  /** What was here before anybody signed in, for the account that is shown: he has declined it, or taken it back. */
   get guest(): TowerProfile | null {
-    const { guest } = memory();
-    return guest ? readProfile(guest) : null;
+    return this.shown ? guestOf(this.shown.account) : null;
   }
 
   /** The account as it is, without what is here. That is put aside. */
@@ -226,7 +257,8 @@ export class TowerLink {
     });
   }
 
-  /** Takes an import back. False if something else has been written meanwhile, and then nothing has happened. */
+  /** Takes an import back. False if something else has been written meanwhile, or its days are over, and then nothing has
+   * happened. */
   async undo(id: string): Promise<boolean> {
     let done = false;
     await this.turn(async () => {
@@ -235,7 +267,11 @@ export class TowerLink {
       const { version } = this.shown ?? (await this.look());
       // What was reached here meanwhile goes to the account first, and then he can look at it again.
       if (!mine || (tie && untaken(tie, mine))) return this.keepUp(await this.look());
-      const view = await this.ask({ action: 'undo', id, version });
+      const view = await this.ask({ action: 'undo', id, version }).catch((error) => {
+        if (!(error instanceof Refused)) throw error;
+        // It is not the last one any more. That is no fault of the account, which would say so when it is looked at.
+      });
+      if (!view) return this.keepUp(await this.look());
       done = !view.stale;
       if (done) this.take(view, mine, { had: tie?.account === view.account ? tie.had : undefined });
       else await this.keepUp(view);
@@ -253,6 +289,11 @@ export class TowerLink {
     });
   }
 
+  private tell(state: TowerState): void {
+    this.told = state;
+    this.here.tell(state);
+  }
+
   // --- One thing after the other ----------------------------------------------------
 
   private turn(job: () => Promise<void>): Promise<void> {
@@ -264,10 +305,10 @@ export class TowerLink {
         this.missed = 0;
       } catch (error) {
         if (this.abort.signal.aborted) return;
-        if (error instanceof Off) this.here.tell({ state: 'off' });
-        else if (error instanceof Refused) this.here.tell({ state: 'held', why: error.message, ...(error.said && { said: error.said }) });
+        if (error instanceof Off) this.tell({ state: 'off' });
+        else if (error instanceof Refused) this.tell({ state: 'held', why: error.message, ...(error.said && { said: error.said }) });
         else {
-          this.here.tell({ state: error instanceof Full ? 'full' : 'away' });
+          this.tell({ state: error instanceof Full ? 'full' : 'away' });
           this.later();
         }
       }
@@ -319,7 +360,7 @@ export class TowerLink {
     const { profile: there } = view;
     const both = join(there, here);
     this.shown = view;
-    this.here.tell({ state: 'offer', here, there, both: fitting(both, there), crowded: crowd(both), other });
+    this.tell({ state: 'offer', here, there, both: fitting(both, there), crowded: crowd(both), other });
   }
   /** Tells the account what has been done here `since`, and puts here what it holds then. `last` is done to it at the end. */
   private async exchange(view: View, mine: TowerProfile, since: Seen, { aside = false, last }: { aside?: boolean; last?: (all: TowerProfile) => TowerProfile } = {}): Promise<void> {
@@ -354,12 +395,14 @@ export class TowerLink {
     const { tie } = memory();
     if (mine && tie?.account === view.account && this.here.idle()) await this.exchange(view, mine, tie, { last });
   }
-  private async bring(mine: TowerProfile): Promise<void> {
-    let view = await this.look();
+  private async bring(mine: TowerProfile, view: View, ofGuest = false): Promise<void> {
     if (!this.here.idle()) return;
     const bringAs = async (id: string) => {
       // What belongs to an account is safe there, and would take the place of what a guest has.
-      remember((m) => ({ ...m, importing: { id, account: view.account }, guest: m.tie ? m.guest : mine }));
+      remember((m) => {
+        const guest = ofGuest || !m.tie;
+        return { ...m, importing: { id, account: view.account, guest }, guest: guest ? mine : m.guest };
+      });
       view = await this.insist(view, () => ({ action: 'import', id, profile: mine }));
     };
     const { importing } = memory();
@@ -396,14 +439,14 @@ export class TowerLink {
     // The one from before may come back, and has not heard of everything yet.
     if (aside || (tie && tie.account !== account && unheard(tie, now))) this.putAside(now);
     const changed = fill(profile, stay);
-    this.left = gather() ?? profile;
+    const left = (this.left = gather() ?? profile);
     // What the account does not hold is not known to it, and goes on being offered.
-    const next = { account, seen: profile, had: shared(listsOf(this.left), listsOf(profile)), version };
-    remember(({ importing: _, ...m }) => ({ ...m, tie: next }));
+    const next = { account, seen: profile, had: shared(listsOf(left), listsOf(profile)), version };
+    remember(({ importing, ...m }) => ({ ...m, tie: next, into: whereTo({ ...m, importing }, view, listsOf(left)) }));
     if (changed) this.here.adopted();
     this.show(view);
     // He had two of a build that was changed or deleted elsewhere, and the one that is left is news to the account.
-    if (!isEmpty(alone(listsOf(this.left), next.had)) && untaken(next, this.left)) this.soon();
+    if (!isEmpty(alone(listsOf(left), next.had)) && untaken(next, left)) this.soon();
     return true;
   }
   /** What he can choose from. */
@@ -419,12 +462,11 @@ export class TowerLink {
   }
   private show(view: View): void {
     this.shown = view;
-    this.brought = view.brought ?? this.brought;
     const { brought } = this;
     const { profile, imports, today } = view;
     const { all, ...lists } = this.lists(view);
     this.listed = all;
-    this.here.tell({ state: 'kept', profile, ...lists, imports, ...(today && { today }), ...(brought && { brought }) });
+    this.tell({ state: 'kept', profile, ...lists, imports, ...(today && { today }), ...(brought.length > 0 && { brought }) });
   }
 
   // --- Runs ------------------------------------------------------------------------------
@@ -441,6 +483,7 @@ export class TowerLink {
         // It counts for the record of the account, and for the fighter as soon as there is one.
         if (paid && !paid.today) remember((m) => ({ ...m, runs: m.runs?.map((it) => (it.run === run ? { ...it, idle: true } : it)) }));
         else keep((it) => it.run !== run);
+        if (paid?.brought) this.brought = [...this.brought, { run, ...paid.brought }].slice(-LATELY);
         if (paid && !this.take(paid, this.left, { had: memory().tie?.had, copies: true })) this.show(paid);
       }
     } catch (error) {
@@ -485,6 +528,28 @@ export class TowerLink {
   }
 }
 
+/** What this account may be offered of a guest: something that no account has had yet, or that has been in this one. */
+function guestOf(account: string): TowerProfile | null {
+  const { guest, into } = memory();
+  return guest && (!into || (into.account === account && !into.by)) ? readProfile(guest) : null;
+}
+/** Where a guest's things are, now that the account is as `view` says and has `left` these builds here. */
+function whereTo({ guest, importing, into }: Memory, { account, profile, imports, now }: View, left: Lists): Into | undefined {
+  if (!guest) return;
+  const all = readProfile(guest);
+  const grown = sameProfile(grow(profile, all), profile);
+  if (importing?.guest && importing.account === account) {
+    const by = imports.find(({ id }) => id === importing.id);
+    // What the account has no room for may wait here among the builds. If it is in neither place it has not gone in yet.
+    if (grown && isEmpty(alone(listsOf(all), both(listsOf(profile), left)))) return { account, by: { id: importing.id, until: by?.until ?? 0 } };
+    if (by) return { account };
+  }
+  // It may have been taken back on another device too. What only grows cannot be missing for any other reason, but a build
+  // may have been deleted, and that is not put aside.
+  const by = into?.account === account ? into.by : undefined;
+  const stands = by && (imports.some(({ id }) => id === by.id) || (grown && now >= by.until));
+  return by && !stands ? { account } : into;
+}
 /** A device that has nothing to tell. */
 const untold = (mine: TowerProfile): Seen => ({ seen: mine, had: listsOf(mine) });
 /** Whether there is something here that the account has not heard of, and whether there is something that it would take. */

@@ -1,51 +1,268 @@
 /** What the pages of the tower share with the screens under them: the arrow keys, his own keys, and the way out of both. */
 import { act, createElement as h } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { load } from '../src/i18n';
+import { DEFAULTS, flags } from '../src/flags';
+import { load, speak } from '../src/i18n';
+import type { Language } from '../src/i18n/language';
 import { KeyList } from '../src/ui/parts/KeyList';
+import { Fallen } from '../src/ui/screens/Fallen';
 import { Menu } from '../src/ui/screens/Menu';
-import { Paused } from '../src/ui/screens/Paused';
 import { TowerHub } from '../src/ui/screens/TowerHub';
+import { blankProfile } from '../src/tower/profile';
 import { hud, INITIAL_HUD, useHud, type GameCommands, type HudState } from '../src/ui/store';
+import type { TowerPage } from '../src/ui/towerPages';
 import { stage } from './world/stage';
 
 beforeAll(async () => void (await load('en')));
 beforeEach(() => hud.set(INITIAL_HUD));
 afterEach(() => vi.unstubAllGlobals());
 
-const game = new Proxy({}, { get: () => () => {} }) as GameCommands;
+/** Nobody is signed in, and nothing here asks for a server. */
+const tower = { guest: null, unasked: false, asked() {}, soon() {}, sync: async () => {} };
+const game = new Proxy({}, { get: (_, name) => (name === 'tower' ? tower : () => {}) }) as GameCommands;
 
-describe('straight from a page to the fight', () => {
-  const trail = [{ id: 1, page: 'settings' as const, top: 0 }];
-  /** Both stay a moment longer than they are open, as in `Interface.tsx`. */
-  function Screens() {
-    const [pause, pages] = [useHud((s) => s.screen === 'paused'), useHud((s) => s.settingsOpen)];
-    return [
-      h(Paused, { key: 1, game, open: pause, touch: false }),
-      h('div', { key: 2 }, h(TowerHub, { game, open: pages, touch: false, linger: 700 })),
-    ];
-  }
+/** A run that has something of everything. */
+const RICH: Partial<HudState> = {
+  wave: 13,
+  biome: 'spring',
+  omen: 'storm',
+  gifts: [
+    { blessing: 'gale', level: 2, bond: null },
+    { blessing: 'thunder', level: 1, bond: null },
+  ],
+  lords: ['warden', 'dragon'],
+  blades: [
+    { id: 1, archetype: 'slash', tier: 5, phase: 'orbit' },
+    { id: 2, archetype: 'pierce', tier: 2, phase: 'orbit' },
+  ],
+  course: [
+    { season: 'autumn', omen: null, lord: 'warden' },
+    { season: 'winter', omen: null, lord: 'dragon' },
+    { season: 'spring', omen: 'storm', lord: null },
+  ],
+  souls: { foes: { husk: 40, warden: 3, dragon: 1 }, blades: { slash: 5, pierce: 2, crush: 1 } },
+  best: { wave: 14, points: 5200, time: 640 },
+};
+
+describe('the pages over a fight that stands still', () => {
+  const at = (page: TowerPage): HudState['trail'] => [{ id: 1, page, top: 0 }];
   const to = (patch: Partial<HudState>) => act(async () => hud.set(patch));
+  const Pages = () => h(TowerHub, { game, open: useHud((s) => s.settingsOpen), touch: false, linger: 700 });
 
-  it('shows the page as it was until it is gone, and nothing of the pause under it', async () => {
-    const page = await stage(() => h(Screens));
-    await to({ screen: 'paused', settingsOpen: true, trail });
+  it('stay as they were until they are gone', async () => {
+    const page = await stage(() => h(Pages));
+    await to({ screen: 'paused', settingsOpen: true, trail: at('settings') });
     const said = () => page.text(page.find('hub-page')!);
     const before = said();
     expect(before).toMatch(/^SettingsFight paused.*Resume$/);
     await to({ screen: 'playing', settingsOpen: false, trail: [] });
     expect(said()).toBe(before);
-    expect(page.find('paused--unseen')).toBeDefined();
     await page.leave();
   });
 
-  it('lets a pause that he came back to fade out as before', async () => {
-    const page = await stage(() => h(Screens));
-    await to({ screen: 'paused', settingsOpen: true, trail });
-    await to({ settingsOpen: false, trail: [] });
-    await to({ screen: 'playing' });
-    expect(page.find('paused')).toBeDefined();
-    expect(page.find('paused--unseen')).toBeUndefined();
+  it('have the pause among them, with all that could be done from there', async () => {
+    const page = await stage(() => h(Pages));
+    const rows = () => page.each('LI').map((row) => page.text(row));
+    await to({ screen: 'paused', settingsOpen: true, trail: at('menu'), wave: 7 });
+    expect(page.text()).toContain('Fight paused');
+    expect(page.text(page.find('page-run'))).toMatch(/^Floor 7/);
+    for (const name of ['Settings', 'Paint this moment', 'Restart', 'Sandbox', 'Back to the lobby']) expect(rows().some((row) => row.startsWith(name)), name).toBe(true);
+    await to({ duel: 'dragon' });
+    expect(rows().some((row) => row.startsWith('Back to the book'))).toBe(true);
+    // How his saves stand to an account is there as well, once there is one.
+    const saves = () => rows().find((row) => row.startsWith('Tower progress'));
+    expect(saves()).toBeUndefined();
+    await to({ tower: { state: 'away' } });
+    expect(saves()).toContain('Nothing is lost');
+    // Over the lobby there is no run to end.
+    await to({ screen: 'title', duel: null });
+    expect(rows().some((row) => /^(Restart|Paint|Back)/.test(row))).toBe(false);
+    expect(saves()).toBeDefined();
+    await to({ tower: { state: 'off' } });
+    await page.leave();
+  });
+
+  it.each(['en', 'vi'] as const)('say everything in %s, wherever they lie', async (language) => {
+    const inLanguage = async (to: Language) => {
+      vi.stubGlobal('document', { documentElement: {} });
+      await speak(to);
+    };
+    Object.assign(flags, { languages: true });
+    await inLanguage(language);
+    const all: TowerPage[] = ['character', 'arts', 'map', 'records', 'menu', 'settings', 'practice', 'saves'];
+    for (const screen of ['title', 'paused', 'dead'] as const)
+      for (const name of all) {
+        const page = await stage(() => h(Pages));
+        await to({ ...RICH, screen, settingsOpen: true, trail: at(name) });
+        const tabs = page.find('page-tabs');
+        for (const tab of tabs ? page.each('BUTTON').filter((one) => tabs.contains(one)).map((one) => page.text(one)) : ['']) {
+          if (tab) await page.press(tab);
+          const text = page.text();
+          expect(text, `${screen} ${name} ${tab}`).not.toMatch(/undefined|NaN|\[object|\{\w+\}/);
+          // The path of a line that nobody has written stands where the line should.
+          expect(text, `${screen} ${name} ${tab}`).not.toMatch(/\b(?:pages|run|fight|hub|glossary|gifts|notices|tales)\.\w/);
+        }
+        await page.leave();
+        vi.unstubAllGlobals();
+      }
+    await inLanguage('en');
+    Object.assign(flags, DEFAULTS);
+  });
+});
+
+describe('the book on its page', () => {
+  it('opens one line at a time, and lets him begin something only in the lobby', async () => {
+    const duel = vi.fn();
+    const page = await stage(() => h(TowerHub, { game: { duel } as unknown as GameCommands, open: true, touch: false, linger: 0 }));
+    const show = (screen: HudState['screen']) => act(async () => hud.set({ ...RICH, screen, settingsOpen: true, trail: [{ id: 1, page: 'records', top: 0 }] }));
+    await show('title');
+    const line = () => page.each('BUTTON').find((one) => page.text(one).startsWith('Giao Long'))!;
+    await page.press(page.text(line()));
+    expect(line().attributes['aria-expanded']).toBe('true');
+    expect(page.find('page-told')).toBeDefined();
+    await page.press('Cross swords');
+    expect(duel).toHaveBeenCalledWith('dragon');
+    await show('paused');
+    expect(page.find('page-told')).toBeDefined();
+    expect(page.button('Cross swords')).toBeUndefined();
+    await page.leave();
+  });
+});
+
+describe('what an entry opens to', () => {
+  it('goes away without taking the page with it, however he leaves it', async () => {
+    const Pages = () => h(TowerHub, { game, open: useHud((s) => s.settingsOpen), touch: false, linger: 0 });
+    const page = await stage(() => h(Pages));
+    const show = (patch: Partial<HudState>) => act(async () => hud.set(patch));
+    const press = (name: string) => page.press(page.text(page.each('BUTTON').find((one) => page.text(one).startsWith(name))!));
+    await show({ ...RICH, screen: 'title', settingsOpen: true, trail: [{ id: 1, page: 'records', top: 0 }] });
+    // The same line again, another line, a blade, another tab, another group, and the fight.
+    await press('Giao Long');
+    await press('Giao Long');
+    expect(page.find('page-told')).toBeUndefined();
+    await press('Giao Long');
+    await press('Thạch Đăng Vệ');
+    expect(page.each('DIV').filter((one) => one.attributes.class === 'page-told')).toHaveLength(1);
+    await press('V');
+    await press('Runs');
+    await press('Book of souls');
+    await press('Giao Long');
+    await show({ trail: [{ id: 2, page: 'map', top: 0 }] });
+    await show({ trail: [{ id: 3, page: 'records', top: 0 }] });
+    await press('Giao Long');
+    await show({ screen: 'playing', settingsOpen: false, trail: [] });
+    // It fades out first.
+    await act(() => new Promise<void>((done) => setTimeout(done, 20)));
+    expect(page.find('hub-page')).toBeUndefined();
+    await page.leave();
+  });
+});
+
+describe('the leaderboard on its page', () => {
+  it('is fetched whenever its tab opens, whatever it showed before', async () => {
+    const openLadder = vi.fn();
+    const page = await stage(() => h(TowerHub, { game: { openLadder, putAway() {} } as unknown as GameCommands, open: true, touch: false, linger: 0 }));
+    const show = (id: number) => act(async () => hud.set({ screen: 'title', settingsOpen: true, trail: [{ id, page: 'records', top: 0 }], ladder: { span: 'all', state: 'ready', board: null, opened: 3 } }));
+    await show(1);
+    await page.press('Leaderboard');
+    await page.press('Runs');
+    await page.press('Leaderboard');
+    await show(2);
+    await page.press('Leaderboard');
+    await page.press('Trial of the day');
+    expect(openLadder.mock.calls).toEqual([['all'], ['all'], ['all'], ['day']]);
+    await page.leave();
+  });
+});
+
+describe('the words of the pages', () => {
+  const open = async (at: TowerPage, patch: Partial<HudState>) => {
+    const page = await stage(() => h(TowerHub, { game, open: true, touch: false, linger: 0 }));
+    await act(async () => hud.set({ ...RICH, screen: 'paused', settingsOpen: true, trail: [{ id: 1, page: at, top: 0 }], ...patch }));
+    return page;
+  };
+  /** The same page or screen in Vietnamese. */
+  const inVietnamese = async (draw: () => Promise<Awaited<ReturnType<typeof stage>>>) => {
+    Object.assign(flags, { languages: true });
+    vi.stubGlobal('document', { documentElement: {} });
+    await speak('vi');
+    const page = await draw();
+    const text = page.text();
+    await page.leave();
+    vi.stubGlobal('document', { documentElement: {} });
+    await speak('en');
+    Object.assign(flags, DEFAULTS);
+    return text;
+  };
+
+  it('say what another go leads back to', async () => {
+    const again = async (patch: Partial<HudState>) => {
+      const page = await open('menu', patch);
+      const row = page.each('LI').map((one) => page.text(one)).find((text) => /^(Restart|Repeat)/.test(text));
+      await page.leave();
+      hud.set(INITIAL_HUD);
+      return row;
+    };
+    const practice = { biome: 'spring', wave: 5, blade: 'standard', safe: true } as const;
+    expect(await again({})).toBe('RestartThis run ends here, and a new one begins on its first floor');
+    expect(await again({ drill: 5 })).toBe('Repeat rehearsalBack to the same moment');
+    expect(await again({ practice })).toBe('RestartThe same practice once more, from its beginning');
+    expect(await again({ practice, rivalDelta: '+20' })).toBe('RestartThe same race once more, from its first floor');
+    expect(await again({ duel: 'dragon' })).toBe('RestartThe same foe once more');
+  });
+
+  it('say in English what the names of omens and lords mean', async () => {
+    const page = await open('map', { ...RICH, omen: 'eclipse', course: [...RICH.course!.slice(0, 2), { season: 'spring', omen: 'eclipse', lord: null }], souls: { ...RICH.souls!, foes: { warden: 3, dragon: 1, giant: 1 } } });
+    const text = page.text();
+    for (const said of ['Nguyệt Thực (Eclipse)', 'Nguyệt Thực Eclipse', 'Giao LongFlood dragon', 'Vạn Cốt (Ten thousand bones)']) expect(text).toContain(said);
+    await page.leave();
+    const rush = await open('map', { duel: 'toad', rush: { mode: 'classic', gate: 0, hp: 1, total: 0, splits: [] } as unknown as HudState['rush'] });
+    expect(rush.text()).toContain('Giao Long (Flood dragon)');
+    await rush.leave();
+    const vietnamese = await inVietnamese(() => open('map', { omen: 'eclipse' }));
+    expect(vietnamese).toContain('Giao Long');
+    expect(vietnamese).not.toMatch(/\(|Eclipse/);
+  });
+
+  it('name the lords who serve him, and the art of each', async () => {
+    const page = await open('character', {});
+    expect(page.text()).toContain('Thạch Đăng Vệ Lantern wardenKhai Sơn Opens the mountain');
+    await page.leave();
+    expect(await inVietnamese(() => open('character', {}))).toContain('Thạch Đăng Vệ Khai Sơn Bổ đôi núi');
+  });
+
+  it('call a foe by one name in Vietnamese, wherever it stands alone', async () => {
+    const arts = await inVietnamese(() => open('arts', {}));
+    expect(arts).toContain('Khắc: Thủy Thi, Thiềm Thừ, Ma Da, Vạn Cốt');
+    hud.set({ screen: 'dead', settingsOpen: false, trail: [], downfall: { by: 'kasa', worst: 'husk', share: 0.63 } });
+    const end = () => stage(() => h(Fallen, { game, open: true, touch: false }));
+    expect(await inVietnamese(end)).toMatch(/Ngã bởiÔ QuỷTrúng đòn nhiều nhất từThủy Thi, 63%/);
+    // In English it is what the name means, as ever.
+    const page = await end();
+    expect(page.text()).toMatch(/Felled byPaper umbrellaHurt most byDrowned husk, 63%/);
+    await page.leave();
+  });
+
+  it('say where the best times of the rushes are: here, or on the account', async () => {
+    const practice = (tower: HudState['tower']) => async () => open('practice', { tower });
+    const [off, kept] = [{ state: 'off' }, { state: 'kept', profile: blankProfile(), crowded: null, waiting: null, imports: [] }] as HudState['tower'][];
+    expect(await inVietnamese(practice(off))).toMatch(/dấu vẹn toàn lưu trên máy này\..*Thời gian lưu trên máy này\./s);
+    const there = await inVietnamese(practice(kept));
+    expect(there).toMatch(/dấu vẹn toàn lưu trên tài khoản\..*Thời gian tốt nhất lưu trên tài khoản\./s);
+    expect(there).not.toContain('trên máy này.');
+    const page = await practice(kept)();
+    expect(page.text()).not.toMatch(/stay on this device|Local time/);
+    await page.leave();
+  });
+
+  it('call the days of a week by names that can be read', async () => {
+    const week = async () => {
+      const page = await open('records', { trail: [{ id: 1, page: 'records', tab: 'feats', top: 0 }] });
+      return page;
+    };
+    expect(await inVietnamese(week)).toMatch(/[○●] T2 [○●] T3 [○●] T4 [○●] T5 [○●] T6 [○●] T7 [○●] CN/);
+    const page = await week();
+    expect(page.text(page.find('week')!)).toMatch(/^[○●] M [○●] T [○●] W [○●] T [○●] F [○●] S [○●] S$/);
     await page.leave();
   });
 });

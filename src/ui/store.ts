@@ -9,6 +9,7 @@ import type { PadBrand } from '../engine/gamepad';
 import type { Downfall, Windup } from '../engine/ledger';
 import type { RunRecord } from '../engine/record';
 import { settingsOf, type Chosen, type Settings } from '../engine/settings';
+import type { Leg } from '../engine/course';
 import { BLANK, type SoulRecord } from '../engine/souls';
 import type { ArmsId, Bane, BiomeId, BladeArchetype, BladePhase, BladeTier, BlessingId, BondId, DamageSource, EnemyKind, Exhibit, FormationId, LordKind, OathId, OmenId, VolleyState, WavePhase } from '../game/types';
 import type { BoardView, DailyTrial, Entry, Own } from '../net/ladder';
@@ -94,7 +95,7 @@ export interface HudState {
   sample: ReturnType<PracticeStats['summary']> | null;
   /** 0..1 while loading. */
   progress: number;
-  error: string | null;
+  error: Told | null;
   /** The gamepad he plays with, if he does. */
   pad: PadBrand | null;
   /** Where the keys count now, and which skills they have there. */
@@ -143,6 +144,8 @@ export interface HudState {
   answer: BladeArchetype | null;
   wave: number;
   wavePhase: WavePhase;
+  /** What the run has shown him of its way, zone by zone. Only the map asks for it, so it needs the switch `hub`. */
+  course: readonly Leg[];
   remaining: number;
   /** Which way those lie whom he cannot see, in sixteenths of a turn clockwise from the top of the screen. */
   ways: readonly number[];
@@ -217,11 +220,11 @@ export interface HudState {
   rewindReady: boolean;
   drill: number;
   offline: boolean;
-  checkpointNote: string;
+  checkpointNote: Told;
   replay: { marks:import('../engine/replayIndex').Marker[]; tick: number; length: number; rate: number; seeking: boolean } | null;
   rivalDelta?:string;
   radar?:string;
-  benchNote?: string;
+  benchNote?: Told;
   coaching: string;
   preparing: string;
   settings: Settings;
@@ -269,6 +272,7 @@ export const INITIAL_HUD: HudState = {
   answer: null,
   wave: 1,
   wavePhase: 'intermission',
+  course: [],
   remaining: 0,
   ways: [],
   gate: false,
@@ -361,7 +365,7 @@ export function useHud<T>(select: (state: HudState) => T): T {
 export interface GameCommands {
   /** For the screens that bring the Tower of this browser and that of the account together, and `soon` for any that has
    * changed something of it. Missing without the switch. */
-  readonly tower?: Pick<TowerLink, 'confirm' | 'decline' | 'guest' | 'confirmGuest' | 'undo' | 'choose' | 'sync' | 'soon'>;
+  readonly tower?: Pick<TowerLink, 'unasked' | 'asked' | 'confirm' | 'decline' | 'guest' | 'confirmGuest' | 'undo' | 'choose' | 'sync' | 'soon'>;
   localRun(resume: boolean,previous?:boolean,slot?:number): void;
   raceGhost(run:import('../engine/history').Entry):void;
   watch(run: import('../engine/history').Entry): void;
@@ -384,6 +388,8 @@ export interface GameCommands {
   openSettings(): void;
   /** One page back, where one was opened from another. */
   closeSettings(): void;
+  /** Opens a page in front of the one that is there, at one of its tabs. It stops the fight and needs the switch `hub`. */
+  openPage(page: TowerPage, tab?: string): void;
   /** Goes to the first page of a group. From the fight that stops it, and one step back leads to it again. */
   enterGroup(group: Group): void;
   /** What he sets stays set, until he takes all of it back. */
@@ -392,13 +398,15 @@ export interface GameCommands {
   toggleSound(): void;
   toggleAuto(): void;
   changeFormation(): void;
+  /** The formation he goes on with, chosen while the fight stands still. */
+  setFormation(formation: FormationId): void;
   /** The ten thousand swords. */
   callSwords(): void;
   toggleDebug(): void;
   /** Enters the last run in the leaderboard. */
   sign(name: string): void;
-  /** The Record of Ten Thousand Souls: opens it, turns to a page, lets the foe on it show what it can do, and closes it. */
-  openRecord(): void;
+  /** The Record of Ten Thousand Souls: opens it, where he left it or at a page, turns to a page, lets the foe on it show what it can do, and closes it. */
+  openRecord(page?: Exhibit): void;
   readPage(page: Exhibit): void;
   perform(on: boolean): void;
   closeRecord(): void;

@@ -5,8 +5,8 @@ import dealings from './dealings';
 import lessons from './lessons';
 import receipts from './receipts';
 import refusals from './refusals';
-import tales from './tales';
+import story from './story';
 import things from './things';
 import tidings from './tidings';
 
-export default { craft, dealings, lessons, receipts, refusals, tales, things, tidings } satisfies Record<keyof typeof english, unknown>;
+export default { craft, dealings, lessons, receipts, refusals, story, things, tidings } satisfies Record<keyof typeof english, unknown>;

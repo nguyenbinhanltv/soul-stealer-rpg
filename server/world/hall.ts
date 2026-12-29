@@ -92,7 +92,7 @@ const hour = 3600000;
  * are not in the list, because the market has a lock of its own that starts with the same moment. */
 const staysOpen = new Set([
   // One's own peace, and a call for help. A block can be lifted, and the lesson that ends with it shared again.
-  ...['safe:quiet', 'safe:mute', 'safe:unmute', 'safe:block', 'safe:unblock', 'safe:report'],
+  ...['safe:quiet', 'safe:shade', 'safe:mute', 'safe:unmute', 'safe:block', 'safe:unblock', 'safe:report'],
   ...['review:claim', 'review:missing'],
   // A lesson is a copy. Whoever teaches it still has it.
   ...['teach:invite', 'teach:accept', 'teach:reply', 'teach:remove'],
@@ -232,6 +232,11 @@ export class Hall {
     if (op === 'quiet') {
       s.quiet = !s.quiet;
       return say(s.quiet ? 'dealings.invitesClosed' : 'dealings.invitesOpen');
+    }
+    if (op === 'shade') {
+      if (s.shade) delete s.shade;
+      else s.shade = true;
+      return say(s.shade ? 'dealings.shadowNamed' : 'dealings.shadowNameless');
     }
     if (op === 'unblock') {
       s.blocks = s.blocks.filter((p) => p.id !== who);

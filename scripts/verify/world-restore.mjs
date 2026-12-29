@@ -168,11 +168,27 @@ const same = (now, was, but = []) => {
   for (const [k, v] of Object.entries(was))
     if (!but.includes(k)) assert.ok(JSON.stringify(filled(now[k])) === JSON.stringify(filled(v)), 'Changed records in ' + k);
 };
+/** The world goes on while a server is open, and every stop writes down when that was. The state itself has to stay. */
+const still = (tables) => {
+  const quiet = (row) => JSON.stringify({ ...JSON.parse(row), tick: 0, at: '' });
+  return { ...tables, world_gate: tables.world_gate.map(quiet), world_region: tables.world_region.map(quiet) };
+};
+/** Since when each feature is open. A release may bring new ones; those there were keep their day. */
+const sinceThen = (tables, was) => ({ ...tables, world_opening: tables.world_opening.filter((row) => was.world_opening.includes(row)) });
 /** Where the rows of the journal lie. A row that was written anew has moved. */
 const lying = async (db) => (await db.query('select ctid::text as at from world_receipt order by character_id,revision')).rows.map((r) => r.at);
 const receiptsOf = async (db) => {
   const { rows } = await db.query("select source,message,to_jsonb(r)->'detail' as detail from world_receipt r where source like 'hall/%' order by revision");
-  return rows.map((r) => [r.message, !!r.detail]);
+  return rows.map((r) => r.message + (r.detail ? ' (data)' : ''));
+};
+/** Releases from before the codes write a sentence alone. */
+const coded = (commit) => {
+  try {
+    git('cat-file', '-e', commit + ':src/world/say.ts');
+    return true;
+  } catch {
+    return false;
+  }
 };
 let trades = 0;
 /** One listing put up or taken back by whichever release `path` names. */
@@ -192,7 +208,7 @@ async function trade(db, player, path, cmd) {
 async function forward({ commit, main }) {
   source = await temporaryDatabase();
   const player = await seed(main);
-  const was = await snapshot(source.connection);
+  const was = still(await snapshot(source.connection));
   const books = await checkWallets(source.connection);
   copy = await carry();
   const lay = await lying(copy.connection);
@@ -202,33 +218,33 @@ async function forward({ commit, main }) {
   if (!towers.some((k) => k in was)) {
     server = await serve(copy, { features: 'all' });
     await stop();
-    const still = await snapshot(copy.connection);
-    assert.deepEqual(towers.filter((k) => k in still), []);
-    const versions = still.world_migration.map((row) => JSON.parse(row).version);
+    const waiting = still(await snapshot(copy.connection));
+    assert.deepEqual(towers.filter((k) => k in waiting), []);
+    const versions = waiting.world_migration.map((row) => JSON.parse(row).version);
     assert(!versions.includes(7) && versions.includes(8));
-    same(still, was, own);
+    same(sinceThen(waiting, was), was, own);
     summary.waits = true;
   }
   server = await serve(copy, { features: 'all,account,tower' });
   await stop();
-  const now = await snapshot(copy.connection);
-  same(now, was, own);
+  const now = still(await snapshot(copy.connection));
+  same(sinceThen(now, was), was, own);
   assert.deepEqual(await lying(copy.connection), lay, 'The journal was written anew');
   const way = { version: [was, now].map((t) => Math.max(...t.world_migration.map((row) => JSON.parse(row).version))) };
   way.added = Object.keys(now).filter((k) => !(k in was));
   assert.deepEqual(await checkWallets(copy.connection), books);
   server = await serve(copy, { path: main, features: 'all' });
   await stop();
-  same(await snapshot(copy.connection), now, own);
+  same(still(await snapshot(copy.connection)), now, own);
   assert.deepEqual(await checkWallets(copy.connection), books);
-  // Both releases write into the same journal, one after the other. Each reads what the other one left.
-  const before = await receiptsOf(copy.connection);
-  assert.deepEqual(before.map(([, coded]) => coded), [false]);
+  // Both releases write into the same journal, one after the other. Each reads what the other one left. This one always
+  // keeps the data beside the sentence. The released one does as well, unless it is from before the codes.
   await trade(copy, player);
   await trade(copy, player, main, 'sell:bid:ore:1:20');
   await trade(copy, player);
-  way.journal = (await receiptsOf(copy.connection)).map(([message, coded]) => message + (coded ? ' (data)' : ''));
-  assert.deepEqual(way.journal, ['Đã giữ lô trong 24 giờ', 'Đã hoàn lô hàng (data)', 'Đã giữ lô trong 24 giờ', 'Đã hoàn lô hàng (data)']);
+  way.journal = await receiptsOf(copy.connection);
+  const [kept, returned] = ['Đã giữ lô trong 24 giờ' + (coded(commit) ? ' (data)' : ''), 'Đã hoàn lô hàng (data)'];
+  assert.deepEqual(way.journal, [kept, returned, kept, returned]);
   const mixed = await checkWallets(copy.connection);
   assert.deepEqual([mixed.unbalanced, mixed.wrongReceipts, mixed.difference], [false, 0, 0]);
   (summary.forward ??= {})[commit.slice(0, 7)] = JSON.stringify(way);

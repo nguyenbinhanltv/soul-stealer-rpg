@@ -1,0 +1,662 @@
+/* What stands in the pages of the tower (`ui/tower`). The frame around it is the one in `page.css`. */
+
+.tower-page .menu__label {
+  color: var(--text);
+  font-family: var(--body);
+  font-style: normal;
+  font-weight: 500;
+}
+.tower-page ul,
+.tower-page ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tower-page .settings__part details {
+  padding-block: 0;
+}
+.tower-page strong,
+.tower-page b {
+  font-weight: 500;
+}
+/* What can be pressed has a hairline under it, and what is chosen a full one. */
+.tower-page .settings__part .button:not(.button--primary) {
+  font-size: var(--type-5);
+}
+.tower-page .settings__part .button:not(.button--primary, [aria-pressed='false'])::after {
+  opacity: 0.4;
+  transform: none;
+}
+.tower-page .settings__part .button:not(.button--primary):is(:hover, :focus-visible, [aria-pressed='true'])::after {
+  opacity: 1;
+  transform: none;
+}
+.tower-page .button[aria-pressed='true'] {
+  color: var(--text);
+}
+.page-soft {
+  color: var(--text-soft);
+  font-size: var(--type-2);
+}
+
+/* A day of the week with its mark. */
+.tower-page .week {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-7);
+}
+
+/* What can be done from here, each with a line on what comes of it. */
+.page-ways button {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: var(--space-5) 0;
+  border-bottom: 1px solid var(--rule);
+  text-align: left;
+}
+.page-ways li:last-child button {
+  border-bottom: 0;
+}
+.page-ways__name {
+  display: block;
+  font-size: var(--type-5);
+  line-height: 1.2;
+}
+.page-ways__text {
+  color: var(--text-soft);
+  font-size: var(--type-2);
+}
+.page-ways button:hover .page-ways__name {
+  color: rgb(var(--bright));
+}
+
+/* Which run it is, in one line. */
+.ui .hub-page .settings__part > .page-run,
+.page-run {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-6);
+  color: var(--text-soft);
+  line-height: 1.4;
+}
+.page-run > span::first-letter {
+  text-transform: uppercase;
+}
+.page-run__at {
+  color: var(--text);
+  font-size: var(--type-7);
+}
+.page-rank {
+  display: grid;
+  gap: var(--space-4);
+}
+.page-figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: var(--space-5) var(--space-8);
+  margin: 0;
+}
+.page-figures dt {
+  color: var(--text-faint);
+  font-size: var(--type-2);
+}
+.page-figures dd {
+  margin: 0;
+  font-size: var(--type-6);
+  line-height: 1.25;
+}
+
+/* A blessing, the oath, a lord who serves: its sign, its name, and what it does. */
+.page-gifts {
+  display: grid;
+  gap: var(--space-7);
+}
+.page-gift {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  gap: var(--space-6);
+  align-items: start;
+}
+.page-gift .emblem {
+  width: 40px;
+  height: 40px;
+}
+.page-gift p {
+  line-height: 1.45;
+}
+.page-gift__name {
+  color: var(--text);
+  font-size: var(--type-5);
+}
+.ui .hub-page .settings__part > .page-gift__name {
+  color: var(--text);
+  line-height: 1.3;
+}
+.page-gift__name .page-soft {
+  margin-left: var(--space-2);
+}
+.page-gift__bond b {
+  color: rgb(var(--soul));
+  font-weight: 500;
+}
+
+/* Six places for blades. The one he looks at stands on a line. */
+.page-fan {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+.page-fan__slot {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: end;
+  gap: var(--space-2);
+  height: 92px;
+  padding-block: var(--space-4);
+  border: 1px solid var(--rule);
+  color: var(--text-soft);
+}
+.page-fan__slot .glyph {
+  height: 48px;
+}
+.page-fan__slot[data-empty] {
+  border-style: dashed;
+}
+.page-fan__slot[aria-pressed='true'] {
+  border-color: var(--text);
+  background: rgb(var(--paper) / 0.07);
+  color: var(--text);
+}
+.page-fan__slot[data-awake='true'] {
+  color: rgb(var(--divine));
+}
+.page-blade {
+  display: grid;
+  gap: var(--space-2);
+}
+.page-blade__relic {
+  color: rgb(var(--divine));
+}
+
+/* The way up: a season a row, its floors as lozenges, and the lord at the end of them. */
+.page-season {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: var(--space-6);
+  padding-block: var(--space-6);
+  border-bottom: 1px solid var(--rule);
+}
+.page-season:last-child {
+  border-bottom: 0;
+}
+.page-season > .icon {
+  width: 26px;
+  height: 26px;
+  color: var(--text-soft);
+}
+.page-season[data-state='here'] > .icon {
+  color: rgb(var(--soul));
+}
+.page-season > div {
+  display: grid;
+  gap: var(--space-2) var(--space-7);
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.page-season > div > :not(.page-season__name, .page-floors) {
+  grid-column: 1 / -1;
+}
+.page-season__name {
+  font-size: var(--type-5);
+  line-height: 1.3;
+}
+.page-season[data-state='behind'] .page-season__name {
+  color: var(--text-soft);
+}
+.page-season__lord {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  font-size: var(--type-5);
+}
+.page-season__lord .emblem {
+  width: 24px;
+  height: 24px;
+}
+.page-floors {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+.page-floors .lozenge {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin: 0;
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--text-faint);
+}
+.page-floors .lozenge:last-child {
+  width: 11px;
+  height: 11px;
+  margin-inline: 1px 4px;
+}
+.page-floors .lozenge[data-floor='done'] {
+  background: var(--text);
+  box-shadow: none;
+}
+.page-floors .lozenge[data-floor='now'] {
+  background: rgb(var(--soul));
+  box-shadow: 0 0 0 2px rgb(var(--soul) / 0.4);
+}
+.page-gate {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-6);
+  padding-block: var(--space-4);
+  border-bottom: 1px solid var(--rule);
+}
+.page-gate__who {
+  flex: 1;
+  font-size: var(--type-5);
+}
+.page-gate .lozenge {
+  align-self: center;
+}
+.page-gate[data-state='behind'] .lozenge {
+  background: var(--text);
+}
+.page-gate[data-state='here'] .lozenge {
+  background: rgb(var(--soul));
+}
+.page-gate[data-state='ahead'] .page-gate__who {
+  color: var(--text-soft);
+}
+
+/* The book of souls: a line each, and under the open one what there is to say. */
+.page-entry,
+.page-family {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-5);
+  width: 100%;
+  min-height: 44px;
+  text-align: left;
+}
+.page-entry {
+  align-items: center;
+  border-bottom: 1px solid var(--rule);
+}
+.page-entry__name {
+  font-size: var(--type-5);
+  line-height: 1.3;
+}
+.page-entry .page-soft {
+  flex: 1;
+}
+.page-entry[data-known='false'] {
+  color: var(--text-faint);
+}
+.page-entry[data-known='false'] .page-soft {
+  color: inherit;
+}
+.page-entry[aria-expanded='true'] {
+  border-bottom-color: transparent;
+}
+.page-entry:hover .page-entry__name {
+  color: rgb(var(--bright));
+}
+.page-family {
+  align-items: center;
+}
+.page-family .glyph {
+  width: 12px;
+  height: 34px;
+}
+.page-family .page-entry__name {
+  flex: 1;
+}
+.page-tier {
+  min-width: 44px;
+  min-height: 44px;
+  color: var(--text-soft);
+  font-size: var(--type-5);
+}
+.page-tier[data-known='false'] {
+  color: var(--text-faint);
+}
+.page-tier[data-awake='true'] {
+  color: rgb(var(--divine));
+}
+.page-tier[aria-expanded='true'] {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 6px;
+}
+.page-told {
+  padding: 0 0 var(--space-7) var(--space-6);
+  margin-block: var(--space-3) var(--space-5);
+  border-inline-start: 1px solid var(--text-faint);
+  scroll-margin-block: 96px var(--space-5);
+}
+.tower-page .record__service {
+  display: block;
+}
+.tower-page .record__tale,
+.tower-page .record__advice {
+  font-size: var(--type-3);
+  line-height: 1.6;
+}
+.tower-page .record__advice--divine b,
+.tower-page .record__facts dd {
+  font-size: var(--type-5);
+}
+.tower-page .record__facts {
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-9);
+  margin: var(--space-6) 0;
+  padding-top: var(--space-6);
+}
+.tower-page .record__facts .record__prey {
+  font-size: var(--type-3);
+}
+.page-told .settings__line {
+  justify-content: flex-start;
+}
+
+/* The marks are little squares on their corners, which stand out of their boxes. */
+.page-entry .record__tally {
+  margin-inline-end: var(--space-1);
+}
+
+/* What he types into, wherever it stands. */
+.tower-page .sandbox__code {
+  min-height: 44px;
+  padding: 0 var(--space-1);
+  border: 0;
+  border-bottom: 1px solid var(--text-faint);
+  border-radius: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+}
+.tower-page .school-link {
+  justify-self: start;
+  text-align: left;
+}
+
+/* The leaderboard. The page scrolls, so its board does not. */
+.tower-page .ladder__table {
+  font-size: var(--type-3);
+}
+.tower-page .ladder__table thead th {
+  /* Under the tabs. */
+  top: 44px;
+  background: rgb(var(--ink));
+  font-size: var(--type-2);
+}
+.tower-page .ladder__table :is(th, td) {
+  padding: var(--space-4) var(--space-5);
+}
+.tower-page .ladder__table :is(th, td):first-child {
+  padding-inline-start: 0;
+}
+.tower-page .ladder__table .ladder__more > td {
+  padding: var(--space-2) var(--space-5) var(--space-7);
+}
+.tower-page .ladder__place {
+  min-width: 32px;
+  font-size: var(--type-4);
+}
+.tower-page .ladder__wave {
+  font-size: var(--type-5);
+}
+.tower-page .ladder__you,
+.tower-page .own__kept,
+.tower-page .link {
+  font-size: var(--type-2);
+}
+.tower-page .ladder__turns,
+.tower-page .ladder__note,
+.tower-page .own,
+.tower-page .daily,
+.tower-page .signature__news {
+  font-size: var(--type-3);
+}
+.tower-page .ladder__turns {
+  flex-wrap: wrap;
+}
+.tower-page .ladder__step {
+  min-width: 44px;
+  height: 44px;
+  font-size: var(--type-6);
+}
+.tower-page .ladder__blades .glyph {
+  height: 40px;
+}
+.tower-page .daily__about,
+.tower-page .daily__meaning,
+.tower-page .daily__terms dt {
+  display: block;
+}
+.tower-page .daily__meaning,
+.tower-page .daily__terms dt {
+  color: var(--text-soft);
+  font-size: var(--type-2);
+}
+.tower-page .daily__terms dd {
+  font-size: var(--type-5);
+}
+.tower-page .own {
+  max-width: none;
+  padding-inline: 0;
+}
+.tower-page .own__title {
+  font-size: var(--type-5);
+}
+.tower-page .own__code {
+  font-size: var(--type-8);
+}
+.tower-page .line__field {
+  font-size: var(--type-6);
+}
+
+/* The tabs of a page stay while it scrolls under them, and under them the head of a board. */
+.page-tabs {
+  position: sticky;
+  z-index: var(--layer-warn);
+  top: 0;
+  background: rgb(var(--ink));
+}
+.tower-page .page-tabs .choice {
+  margin-inline-start: calc(-1 * var(--space-3));
+  gap: 0;
+}
+.tower-page .page-tabs .choice__option {
+  min-height: 44px;
+  padding-inline: var(--space-3);
+}
+.tower-page .page-tabs .choice__option::after {
+  inset-inline: var(--space-3);
+}
+/* What was made for the pause and the title keeps no distance of its own here. */
+.tower-page .counters,
+.tower-page .arms,
+.tower-page .arms__ahead {
+  margin-top: 0;
+}
+.tower-page .arms {
+  max-width: none;
+  margin-bottom: 0;
+}
+.tower-page .arms__rack {
+  justify-content: flex-start;
+  margin-inline-start: calc(-1 * var(--space-5));
+}
+.tower-page .arms__told {
+  text-align: left;
+}
+.tower-page .arms__name {
+  font-size: var(--type-5);
+}
+.tower-page :is(.arms__what, .arms__blade) {
+  font-size: var(--type-2);
+}
+.tower-page .counters dl {
+  margin-bottom: 0;
+}
+.tower-page .counters :is(.display, b) {
+  font-size: var(--type-2);
+}
+.tower-page .counters .counters__name {
+  font-size: var(--type-4);
+}
+
+/* --- What he has reached, here and on his account (`SavesPage`) --- */
+
+.saves-said:empty {
+  display: none;
+}
+.saves-said {
+  padding-bottom: var(--space-6);
+}
+/* Three columns of the same width, and the last one in the light: that is what comes of it. */
+.saves-sides {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.saves-sides :is(th, td) {
+  padding: var(--space-4) var(--space-4) var(--space-4) 0;
+  border-bottom: 1px solid var(--rule);
+  font-weight: 400;
+  text-align: left;
+  vertical-align: baseline;
+}
+.saves-sides :is(th, td):last-child {
+  padding-right: 0;
+}
+.saves-sides tbody tr:last-child :is(th, td) {
+  border-bottom: 0;
+}
+.saves-sides th {
+  color: var(--text-soft);
+  font-size: var(--type-2);
+  line-height: 1.35;
+}
+.saves-sides thead :is(th, td):first-child {
+  width: 31%;
+}
+.saves-sides td {
+  color: var(--text-soft);
+  font-size: var(--type-4);
+  line-height: 1.25;
+}
+.saves-sides :is(thead th, td):last-child {
+  color: var(--text);
+}
+.saves-sides .display,
+.saves-sides small {
+  display: block;
+}
+.saves-sides small {
+  color: var(--text-soft);
+  font-size: var(--type-1);
+}
+.saves-notes p {
+  color: var(--text-soft);
+}
+
+/* A question, or the answers to both sides, under the list. The styles of the open world, which has them too, may not be
+   here yet. */
+.tower-page .world-confirm {
+  display: grid;
+  gap: var(--space-4);
+}
+.tower-page .world-confirm p {
+  color: var(--text-soft);
+  line-height: 1.45;
+}
+.tower-page .world-asked {
+  display: block;
+  min-height: 44px;
+}
+.saves-answers,
+.tower-page .world-confirm .world-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-9);
+}
+.tower-page .hub-foot .button {
+  font-size: var(--type-5);
+}
+
+/* Builds of which not all can stay. */
+.saves-pick {
+  display: grid;
+  gap: var(--space-3);
+}
+.saves-pick__count {
+  color: var(--text-soft);
+  font-size: var(--type-2);
+}
+.saves-pick button {
+  display: flex;
+  width: 100%;
+  min-height: 44px;
+  align-items: baseline;
+  gap: var(--space-6);
+  padding: var(--space-4) 0;
+  border-bottom: 1px solid var(--rule);
+  text-align: left;
+}
+.saves-pick button:disabled {
+  opacity: 0.55;
+}
+.saves-pick .lozenge {
+  flex: none;
+  /* Its corner stands out on the left, where the list would cut it off. */
+  margin-left: var(--space-1);
+  transform: translateY(-1px) rotate(45deg);
+}
+.saves-pick .display {
+  display: block;
+  color: var(--text);
+  font-size: var(--type-4);
+  line-height: 1.25;
+}
+.saves-pick small {
+  color: var(--text-soft);
+  font-size: var(--type-2);
+}
+.saves-imports li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--space-8);
+  padding-block: var(--space-4);
+  border-bottom: 1px solid var(--rule);
+}
+.saves-imports li:last-child {
+  border-bottom: 0;
+}
+
+/* The character of the open world, on the page of the tower's own. */
+.page-who {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+}
+.page-who__name {
+  font-size: var(--type-6);
+  line-height: 1.2;
+}
+/* What became of the last answer stands above all of it, and nothing has to make room for it as long as there is none. */
+.ui .hub-page .saves-said + .settings__part {
+  padding-top: 0;
+}

@@ -22,7 +22,7 @@ const english = { ...sharedEnglish, ...englishOpenWorld };
 const vietnamese = { ...sharedVietnamese, ...vietnameseOpenWorld };
 const books = { vi: vietnamese as Record<string, Lines>, en: english as Record<string, Lines> };
 /** What the rules and the server may name. */
-const spokenOf = ['dealings', 'gate', 'glossary', 'hunts', 'lessons', 'receipts', 'refusals', 'relics', 'tales', 'things', 'tidings'];
+const spokenOf = ['dealings', 'gate', 'glossary', 'hunts', 'lessons', 'receipts', 'refusals', 'relics', 'story', 'things', 'tidings'];
 const sources = ['server/world', 'src/world', 'src/net'].flatMap((dir) =>
   readdirSync(dir).filter((name) => name.endsWith('.ts')).map((name) => dir + '/' + name),
 );

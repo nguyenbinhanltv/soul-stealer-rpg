@@ -1,0 +1,60 @@
+import type english from '../en/school';
+import { areaLike } from '../phrase';
+import names from './glossary';
+
+export default areaLike<typeof english>()({
+  title: names.school,
+  broken: 'Không đọc được hồ sơ, hoặc hồ sơ thuộc bản trò chơi mới hơn. Dữ liệu đã lưu vẫn còn nguyên.',
+  about: 'Không tính hạng · Bắt đầu từ tầng một của mùa đã chọn, với kiếm mang theo. Chém ở cuối cú lướt để ra đòn kết. Sau khi đánh trúng, lướt hoặc phóng kiếm để ngắt đòn sớm.',
+  earning: 'Mỗi địch hạ được cho 1 XP, mỗi lần thủ chuẩn cho 2 XP, mỗi trùm cho thêm 5 XP. Tối đa 100 XP một lượt, lưu khi ngã xuống, chơi lại hoặc về sảnh.',
+  mastery: 'Thành thạo {rank} · {xp} XP',
+  nextPoint: '· Điểm kế tiếp ở {xp}',
+  best: 'Tầng xa nhất {floor}',
+  last: 'Lượt trước · Tầng {floor} · +{xp} XP · hạ {kills} · {perfects} lần thủ chuẩn · {finishers} đòn kết',
+
+  gear: { other: 'Kỹ năng và trang bị · Bộ {preset} · còn {n} điểm' },
+  presets: 'Các bộ của Kiếm Đường',
+  preset: 'Bộ {preset}',
+  respec: 'Học lại từ đầu',
+  rules: 'Mỗi kỹ năng một điểm. Bỏ kỹ năng gốc sẽ trả lại điểm của cả nhánh. Mỗi bộ tự lưu.',
+  requires: '· Cần {skill}',
+
+  pursuit: 'Truy Kích',
+  pursuitRule: 'Đòn kết sau cú lướt giữ được thêm 6 nhịp.',
+  flow: 'Lưu Thủy',
+  flowRule: 'Đòn kết trúng đích trả lại 0,4 giây hồi lướt.',
+  anchor: 'Trụ Vững',
+  anchorRule: `Thêm 12 thế và 6 ${names.health}.`,
+  bulwark: 'Thành Lũy',
+  bulwarkRule: 'Không bị ngắt đòn cả khi vung nhát thứ hai.',
+  focus: 'Định Tâm',
+  focusRule: 'Đỡ chuẩn một đòn, đòn kế tiếp được rộng thêm hai nhịp.',
+  riposte: 'Phản Kích',
+  riposteRule: `Đỡ chuẩn hồi 2 ${names.health}.`,
+
+  finisher: 'Đòn kết sau cú lướt',
+  finisherShut: '· Học Truy Kích để đổi',
+  plain: 'Theo hướng đi',
+  cyclone: 'Xoáy · quét quanh mình',
+  lunge: 'Lao tới · đâm thẳng',
+
+  weapon: 'Vũ khí',
+  charm: 'Bùa',
+  reed: 'Sậy · cân bằng',
+  sun: 'Nắng · +8 sức mạnh',
+  mist: 'Mưa · +8 tốc đánh',
+  cord: 'Dây bện · cân bằng',
+  coal: 'Than · +6% sức mạnh',
+  pearl: `Ngọc trai · +14 ${names.health}`,
+  Dawn: 'Bình Minh',
+  Mist: 'Sương Mù',
+  needs: '· Thành thạo {rank}',
+
+  ink: 'Nét mực và vòng đỡ · {state}',
+  DawnSet: 'Bộ Bình Minh · sức mạnh +10%',
+  MistSet: 'Bộ Sương Mù · tốc đánh +8% · thế +10%',
+  noSet: 'Mang hai món cùng bộ để cộng hưởng',
+  stats: `Sức mạnh kiếm {power}% · Tốc đánh {tempo}% · +{health} ${names.health} · {poise} thế`,
+  failed: 'Chưa lưu được. Kiểm tra bộ nhớ của trình duyệt, hoặc thay đổi ở một thẻ khác.',
+  enter: `Vào ${names.school}`,
+});

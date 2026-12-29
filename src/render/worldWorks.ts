@@ -302,7 +302,8 @@ export class GuildWorks {
       if (copy.visible) copy.geometry = this.models[lent[i].k] ??= keepsake(lent[i].k);
     });
   }
-  update(h: Hero | undefined, near: boolean, time: number, gust: number) {
+  /** `blows` is the clock that its flag flutters by. */
+  update(h: Hero | undefined, near: boolean, time: number, gust: number, blows = time) {
     const { done, crest, lights, shade, lent } = guildWorks(h);
     this.shelf.visible = done > 0 && lent.length > 0;
     if (lent.length !== this.lent.length || lent.some((e, i) => e.k !== this.lent[i].k || e.name !== this.lent[i].name))
@@ -330,10 +331,10 @@ export class GuildWorks {
     for (let i = 0; i < p.count; i++) {
       const free = p.getX(i) / 1.12,
         row = Math.floor(i / 11);
-      const swell = Math.sin(free * 6.9 - time * 4.6 + row * 0.35),
+      const swell = Math.sin(free * 6.9 - blows * 4.6 + row * 0.35),
         sag = free * free * (0.12 - 0.05 * gust);
       p.setZ(i, free * (0.12 + (0.1 + 0.07 * gust) * swell));
-      p.setY(i, 0.37 - row * 0.148 - sag + 0.02 * free * Math.sin(time * 3.1 + free * 5));
+      p.setY(i, 0.37 - row * 0.148 - sag + 0.02 * free * Math.sin(blows * 3.1 + free * 5));
     }
     p.needsUpdate = true;
     this.cloth.computeVertexNormals();

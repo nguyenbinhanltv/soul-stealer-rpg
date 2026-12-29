@@ -3,6 +3,7 @@ import { Color, MathUtils, Vector2, Vector3, Vector4, type DataTexture, type IUn
 import { flags } from '../flags';
 import { ICE } from '../game/config';
 import type { BiomeId, OmenId } from '../game/types';
+import { Air } from './air';
 import { createNoiseTexture } from './noise';
 import { copyPalette, paletteOf, PALETTES, type BiomePalette } from './palette';
 import { SeasonLight } from './season';
@@ -153,6 +154,8 @@ export class Environment {
   adaptiveMirror = false;
   /** The light of the sky and the mist of the season, for the scenery that has them. */
   readonly season?: SeasonLight;
+  /** The gusts that bend whatever grows there. */
+  readonly air?: Air;
   /** The wind of autumn: its direction on the ground times its force. Set by whatever draws it. */
   readonly gale = new Vector2();
   private pace = CHANGE;
@@ -186,7 +189,8 @@ export class Environment {
     };
     if (!scenery) return;
     this.season = new SeasonLight(biome, open);
-    Object.assign(this.uniforms, this.season.uniforms);
+    this.air = new Air();
+    Object.assign(this.uniforms, this.season.uniforms, this.air.uniforms);
   }
 
   /** Lights the surroundings for a moment. Strength 1 is a lantern, 3 a heavy blow. */
@@ -271,6 +275,7 @@ export class Environment {
     const force = Math.min(1, gale.length());
     u.uWind.value.set(strength * 0.86 * (1 - force) + gale.x * GALE_WIND, Math.max(gust, force), strength * 0.51 * (1 - force) + gale.y * GALE_WIND);
     u.uBlown.value.addScaledVector(gale, BLOWN * dt * pace);
+    this.air?.update(u.uWind.value, dt * pace);
     for (let i = 0; i < FLASH_LIGHTS; i++) {
       const f = this.flashes[i];
       f.left = Math.max(0, f.left - dt);

@@ -18,11 +18,12 @@ import { equip, Zone, type GateState, type Settlement, type ZoneState } from '..
 import { bellRoad, boarding, distance, lakePlaces, origin, places, type Point } from '../../src/world/shore';
 import { greetingClip, greetingTicks, HZ, neutral, type Input, type Request, type Signal, type Spoken } from '../../src/world/protocol';
 import { gateRank, type Fighter } from '../../src/world/hits';
-import { type PlainCode, type Said, type Saying, say, spoken, spot } from '../../src/world/say';
+import { joined, type PlainCode, type Said, type Saying, say, spoken, spot } from '../../src/world/say';
 import { truce } from '../../src/world/versus';
 import { Interest } from './interest';
 import { encodeFrame } from '../../src/world/wire';
 import type { Arms } from './referee';
+import type { Fielded } from './shadow';
 import type { Account, Checkpoint, Crossing, LocationState, Positions } from './store';
 
 export type Action = Extract<Request, { op: 'action' }>;
@@ -30,8 +31,9 @@ export type Action = Extract<Request, { op: 'action' }>;
  * the souls and the blessing they had, and with the truce that a match has earned them. */
 type Back = { ride?: Positions[number][2]; load?: Positions[number][3]; truce?: true };
 export type Seat = Account & { epoch: string; connected: boolean; back?: Back };
-/** Two who have agreed at the ring, on their way into a room of the arena. */
-export type Pact = { arms: [Arms, Arms]; even: boolean };
+/** Two who have agreed at the ring or from afar, on their way into a room of the arena. `ids` in the order of the arms, if
+ * one of them can be in there already. */
+export type Pact = { arms: [Arms, Arms]; even: boolean; ids?: [string, string] };
 export type Boot = {
   area: Area;
   saved: Checkpoint | null;
@@ -58,17 +60,22 @@ export type Instruction =
   | { op: 'release'; ticket: string; committed: boolean }
   | { op: 'pause'; value: boolean }
   | { op: 'limit'; value: boolean }
+  /** The gear that was asked for. Without any there is nobody else. */
+  | { op: 'shade'; id: string; shade?: Fielded }
   | { op: 'settled' };
 export type Question =
   | { op: 'freeze'; ids: string[]; ticket: string }
   | { op: 'stage'; trip: Crossing; accounts: Account[] }
-  /** Out of the region and into the arena, or out of the arena. There is no way back out of this but a new `join`. */
-  | { op: 'depart'; ids: string[] }
-  /** Keeps a room of the arena free for two who are on their way. */
-  | { op: 'book'; ticket: string }
+  /** Out of the region and into the arena, or out of the arena. There is no way back out of this but a new `join`. `named`:
+   * a refusal says whose fault it is, because it is read by somebody else as well. */
+  | { op: 'depart'; ids: string[]; named?: boolean }
+  /** Keeps a room of the arena free for two, and those of them who are in there already for nobody else. */
+  | { op: 'book'; ticket: string; ids?: string[] }
   | { op: 'flush' };
 export type Update = {
   duel?: boolean;
+  /** On a run, or waiting for one. */
+  engaged?: boolean;
   id: string;
   /** Missing in the arena, which has no place in the world. */
   place?: LocationState;
@@ -96,6 +103,8 @@ export type RegionEvent =
    * was no way back. */
   | { op: 'home'; id: string; again?: true }
   | { op: 'arena'; id: string; view: import('../../src/world/versus').ArenaView }
+  /** Somebody in the arena wants to fight the shadow of a real fighter. */
+  | { op: 'shade'; id: string }
   | {
       op: 'command';
       id: string;
@@ -284,7 +293,7 @@ export class Region implements Runtime {
     }
     if (q.op === 'book') throw Error('No rooms here');
     const party = q.ids.map((id) => this.actors.get(id));
-    if (q.op === 'depart') return this.depart(party);
+    if (q.op === 'depart') return this.depart(party, q.named);
     requireRule(
       party.every(
         (c) =>
@@ -318,19 +327,21 @@ export class Region implements Runtime {
     return position;
   }
   /** Into the arena. What is asked for is what any private fight asks for, wherever they stand. */
-  private depart(party: (Actor | undefined)[]) {
+  private depart(party: (Actor | undefined)[], named = false) {
     const { zone: z } = this;
     for (const c of party) {
       requireRule(c && c.p.session && !c.frozen, 'refusals.crossing');
-      const { p } = c;
-      requireRule(!p.dead && p.hp > 0, 'refusals.riseFirst');
-      requireRule(!this.versus.playing(p.id), 'refusals.fighting');
-      requireRule(!this.rooms.occupied(p.id), 'refusals.leaveQueue');
-      requireRule(!this.dojo.active(p.id) && !c.parked, 'refusals.borrowedSet');
-      requireRule(!p.hero.journey?.wallet?.deal, 'refusals.endDeal');
+      const { p } = c,
+        // Both of two who have agreed are told what holds one of them back, so it has to be said whom.
+        ask = (ok: boolean, why: PlainCode) => requireRule(ok, named ? joined(say('refusals.who', { who: p.name }), say(why)) : why);
+      ask(!p.dead && p.hp > 0, 'refusals.riseFirst');
+      ask(!this.versus.playing(p.id), 'refusals.fighting');
+      ask(!this.rooms.occupied(p.id), 'refusals.leaveQueue');
+      ask(!this.dojo.active(p.id) && !c.parked, 'refusals.borrowedSet');
+      ask(!p.hero.journey?.wallet?.deal, 'refusals.endDeal');
       // Whoever is still being chased has to shake it off on foot, like everybody else.
       const chased = [...z.mobs.values()].some((m) => m.target === p.id && m.hp > 0);
-      requireRule(p.combat <= z.t && !chased, 'refusals.leaveFight');
+      ask(p.combat <= z.t && !chased, 'refusals.leaveFight');
     }
     return party.map((member) => {
       const c = member!,
@@ -734,6 +745,7 @@ export class Region implements Runtime {
         place: c.location(z, now),
         max: (c.parked ?? p).max,
         duel: this.versus.playing(id) || !!this.dojo.active(id) || undefined,
+        engaged: this.rooms.occupied(id) || undefined,
         payload: p.session
           ? encodeFrame(
               this.dojo.view(

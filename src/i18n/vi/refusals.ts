@@ -302,7 +302,16 @@ export default areaLike<typeof english>()({
 
   // A match against others
   arenasFull: 'Các sàn đấu đều đang có trận · Thử lại sau ít phút',
+  shadowsFull: 'Các sàn dành cho bóng đều đang có trận · Thử lại sau ít phút',
+  shadowWaits: 'Đợi vài giây rồi thử lại',
   resultPending: 'Đang ghi kết quả, xin chờ',
+  otherOnTheWay: 'Đối thủ đang vào sàn',
+  offerOver: 'Lời mời đã hết',
+  matchNeeds: 'Cần tài khoản đã liên kết, không trong lúc trao đổi',
+  stillRests: 'Cần hết bảo hộ sau trận trước',
+  setInBreak: 'Chỉ đổi bộ khi nghỉ giữa hiệp',
+  // Whose fault it is, where two are told the same
+  who: '{who}',
   duelNeeds: 'Cần tài khoản đã liên kết và hết bảo hộ',
   ringNeeds: 'Cần tài khoản đã liên kết, ở trong bãi, xuống thú và hết bảo hộ',
   duelParty: 'Cùng tổ không thể tỉ thí · Rời nhóm trước',

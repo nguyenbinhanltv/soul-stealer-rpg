@@ -102,6 +102,8 @@ export default area({
   // Peace, reports and support
   invitesClosed: 'Invitations closed',
   invitesOpen: 'Invitations open',
+  shadowNamed: 'Your shadow carries your name',
+  shadowNameless: 'Your shadow carries no name',
   unblocked: 'No longer blocked',
   blocked: 'Blocked',
   unmuted: 'Signals on',

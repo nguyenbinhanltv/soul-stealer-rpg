@@ -18,12 +18,13 @@ interface Shared {
   calling?: Calling;
 }
 
-function Line({ field, mode, game, calling, now }: Shared & { field: Field; now?: string }) {
+/** `name` is for a line that stands without the heading of its part. */
+export function Line({ field, mode, game, calling, now, name }: Shared & { field: Field; now?: string; name?: string }) {
   const t = useT(mode);
   const value = useHud((s) => s.settings[field]);
   const words = wordsOf(field, mode);
   // Nothing is said by a name that is not in the dictionary.
-  const label = (calling && (t as (key: string) => string)(words.label + '_' + calling)) || t(words.label);
+  const label = name ?? ((calling && (t as (key: string) => string)(words.label + '_' + calling)) || t(words.label));
   const allowed: readonly Settings[Field][] = ALLOWED[field];
   const nameOf = (each: Settings[Field]) => t(SETTINGS[field].choices?.[String(each)] ?? `choices.${each}`);
   return (

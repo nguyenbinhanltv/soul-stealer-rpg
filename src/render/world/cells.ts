@@ -1,8 +1,13 @@
-import { Box3, BufferAttribute, type BufferGeometry, type Frustum, Vector3 } from 'three';
+import { Box3, BufferAttribute, type BufferGeometry, Frustum, Vector3 } from 'three';
+
+/** Metres around the picture within which a cell has to be ready, and within which the ones that are written may lie. */
+const NEAR = 0.4;
+const ROOM = 3.5;
 
 /** Keep the original triangle order for colour. The next two ranges serve shadows and the pond.
- * Static positions are world-space. Each box includes whole triangles across cell edges. */
-export function shadowCells(geometry: BufferGeometry) {
+ * Static positions are world-space. Each box includes whole triangles across cell edges.
+ * `chooses`: a last range holds what the camera sees, for whoever calls `look`. */
+export function shadowCells(geometry: BufferGeometry, chooses = false) {
   const source = geometry.index!;
   const positions = geometry.getAttribute('position');
   const cells = new Map<number, { bounds: Box3; indices: number[]; visible: boolean; id: number }>();
@@ -25,13 +30,36 @@ export function shadowCells(geometry: BufferGeometry) {
   }
   const blocks = [...cells.values()].map(({ bounds, indices, visible }) =>
     ({ bounds: bounds.expandByScalar(0.05), indices: Uint32Array.from(indices), visible }));
-  const data = source.array instanceof Uint32Array ? new Uint32Array(source.count * 3) : new Uint16Array(source.count * 3);
+  const ranges = chooses ? 4 : 3;
+  const data = source.array instanceof Uint32Array ? new Uint32Array(source.count * ranges) : new Uint16Array(source.count * ranges);
   data.set(source.array);
   data.set(source.array, source.count);
   const index = new BufferAttribute(data, 1);
   const reflect = new Uint8Array(blocks.length);
   const offset = source.count * 2;
   let mirrorCount = 0;
+  const kept = new Uint8Array(blocks.length);
+  const wide = new Frustum();
+  const around = (view: Frustum, metres: number) => {
+    wide.copy(view);
+    for (const plane of wide.planes) plane.constant += metres;
+    return wide;
+  };
+  let seen: number | undefined;
+  /** Writes a range with those cells alone. */
+  const write = (from: number, cells: Uint8Array) => {
+    let written = 0;
+    // Preserve source order for coplanar stone and ink details.
+    for (let i = 0; i < memberships.length; i++) if (cells[memberships[i]]) {
+      const start = 3 * i;
+      for (let j = 0; j < 3; j++) data[from + written++] = source.array[start + j];
+    }
+    if (written) {
+      index.addUpdateRange(from, written);
+      index.needsUpdate = true;
+    }
+    return written;
+  };
   geometry.setIndex(index);
   geometry.setDrawRange(0, source.count);
   let count = source.count;
@@ -56,7 +84,7 @@ export function shadowCells(geometry: BufferGeometry) {
       }
     },
     mirror(view: Frustum | null) {
-      if (!view) { geometry.setDrawRange(0, source.count); return; }
+      if (!view) { this.colour(); return; }
       let dirty = false;
       for (let i = 0; i < blocks.length; i++) {
         const visible = Number(view.intersectsBox(blocks[i].bounds));
@@ -64,20 +92,34 @@ export function shadowCells(geometry: BufferGeometry) {
         reflect[i] = visible;
       }
       if (dirty) {
-        mirrorCount = 0;
-        // Preserve source order for coplanar stone and ink details.
-        for (let i = 0; i < memberships.length; i++) if (reflect[memberships[i]]) {
-          const start = 3 * i;
-          for (let j = 0; j < 3; j++) data[offset + mirrorCount++] = source.array[start + j];
-        }
-        if (mirrorCount) {
-          index.addUpdateRange(offset, mirrorCount);
-          index.needsUpdate = true;
-        }
+        mirrorCount = write(offset, reflect);
       }
       geometry.setDrawRange(offset, mirrorCount);
     },
+    /** Chooses for the camera. Most steps of it bring nothing new into the picture, and then nothing is written. */
+    look(view: Frustum) {
+      let stale = seen === undefined;
+      around(view, NEAR);
+      for (let i = 0; i < blocks.length && !stale; i++) stale = !kept[i] && wide.intersectsBox(blocks[i].bounds);
+      if (!stale) {
+        // After a long look at everything most of it is of no use.
+        let all = 0, spare = 0;
+        around(view, 2 * ROOM);
+        for (let i = 0; i < blocks.length; i++) if (kept[i]) {
+          all++;
+          if (!wide.intersectsBox(blocks[i].bounds)) spare++;
+        }
+        stale = spare * 4 > all;
+      }
+      if (stale) {
+        around(view, ROOM);
+        blocks.forEach(({ bounds }, i) => { kept[i] = Number(wide.intersectsBox(bounds)); });
+        seen = write(source.count * 3, kept);
+      }
+      this.colour();
+    },
     shadow() { geometry.setDrawRange(source.count, count); },
-    colour() { geometry.setDrawRange(0, source.count); },
+    colour() { if (seen === undefined) this.whole(); else geometry.setDrawRange(source.count * 3, seen); },
+    whole() { geometry.setDrawRange(0, source.count); },
   };
 }

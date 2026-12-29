@@ -10,6 +10,7 @@ export interface Inscription {
   line: string;
 }
 
+const GAME = 'Hồn Kiếm';
 const CINNABAR = '#b3341d';
 const PAPER = '#ece4d2';
 const INK = '#15161a';
@@ -18,6 +19,12 @@ const INK = '#15161a';
 const SEAL = { size: 0.074, margin: 0.062 };
 const NAME = 0.044;
 const LINE = 0.0235;
+
+/** Fetches the letters it is written with. Should they not come, the device has others. */
+export async function lettersFor(line: string): Promise<void> {
+  const { fonts } = document;
+  await Promise.all([fonts.load('500 20px "Hon Kiem Display"', GAME), fonts.load('italic 500 20px "Hon Kiem Display"', line)]).catch(() => {});
+}
 
 /** Writes it into the lower right corner of a sheet that is `width` by `height`. */
 export function inscribe(context: CanvasRenderingContext2D, width: number, height: number, { style, season, line }: Inscription): void {
@@ -81,7 +88,7 @@ export function inscribe(context: CanvasRenderingContext2D, width: number, heigh
   context.textBaseline = 'alphabetic';
   const words = x - size * 0.24;
   context.font = `500 ${NAME * measure}px "Hon Kiem Display", Georgia, serif`;
-  context.fillText('Hồn Kiếm', words, y + size * 0.5);
+  context.fillText(GAME, words, y + size * 0.5);
   context.font = `italic 500 ${LINE * measure}px "Hon Kiem Display", Georgia, serif`;
   context.fillText(line, words, y + size * 0.88);
   context.restore();

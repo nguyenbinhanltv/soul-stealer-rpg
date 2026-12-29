@@ -1,7 +1,13 @@
 import type { Say } from '../i18n';
+import type { Gear } from '../game/schoolBuild';
+import type { Friend } from '../world/versus';
 import type { Calling } from '../world/callings';
 import type { Saying } from '../world/say';
 
+/** A piece that is worn, and how far it has been reinforced. */
+export type Worn = { model: Gear; level: number };
+/** What a fighter has on them in the open world. Without `coins` the server has no market, and without `might` it counts none. */
+export type Carried = { weapon: Worn; charm: Worn; ash: number; coins?: number; might?: number };
 /** Who is at this browser, for any screen that wants to know. Nothing of the open world is loaded for it. */
 export type Traveler = {
   name: string;
@@ -12,6 +18,8 @@ export type Traveler = {
   calling?: Calling;
   /** How many doors between the realms are behind them, where the server keeps realms. */
   passed?: number;
+  /** Only where the server keeps the Tower on the account. */
+  carried?: Carried;
 };
 /** An account that is signed in: how many recovery codes are left and when they were made. With `until` it has just been
  * recovered, and until then somebody else can still have it back: with a code, or as `former` by signing in as before.
@@ -92,6 +100,13 @@ export async function readSession(signal?: AbortSignal): Promise<Session> {
   const session: Session = await r.json();
   spoken = session.v;
   return session;
+}
+/** Who of his friends is there to be asked for a match, and how strong he is himself beside them. */
+export type Company = { might: number; friends: Friend[] };
+export async function readFriends(signal?: AbortSignal): Promise<Company> {
+  const r = await fetch('/world/friends', { signal: any(8000, signal) });
+  if (!r.ok) throw Error('Friends unavailable');
+  return r.json();
 }
 export async function askSession(body: object, signal?: AbortSignal): Promise<{ ok: boolean; status: number; data: Answer }> {
   const r = await fetch('/world/session', {

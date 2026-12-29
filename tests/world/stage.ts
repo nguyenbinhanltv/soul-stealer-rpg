@@ -94,7 +94,10 @@ class Knot {
   focus() {
     Object.assign(globalThis.document, { activeElement: this });
   }
-  scrollIntoView() {}
+  /** Browsers answer with a promise, so an effect must not hand it on. */
+  scrollIntoView() {
+    return Promise.resolve();
+  }
   addEventListener() {}
   removeEventListener() {}
 }

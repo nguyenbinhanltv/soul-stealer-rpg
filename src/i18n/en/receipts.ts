@@ -212,5 +212,7 @@ export default area({
   towerBare: 'Infinite Tower · floor {floor}',
   match: '{contest} · {outcome} · {mine} – {theirs}',
   matchShare: '{contest} · {outcome} · {mine}% – {theirs}%',
+  matchGivenUp: '{contest} · {outcome} · Counts as lost',
+  matchLeft: '{contest} · {outcome} · The opponent left',
   medal: '+1 medal',
 });

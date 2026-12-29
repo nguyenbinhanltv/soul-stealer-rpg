@@ -1,5 +1,5 @@
 /** What only shows in the next frames, or not at all. Everything else is answered once it is saved or refused. */
-const LIVE = /^(goal|walk|run(?!:drop:)|vs|study|team|trip|ward):|^hall:read(:|$)/;
+const LIVE = /^(goal|walk|run(?!:drop:)|vs|study|team|trip|ward|arena:(ask|yes)):|^arena:no$|^hall:read(:|$)/;
 const MOVES = /^(halt|salute|revive|stone|ride|train(:[a-z:]+)?|travel|summon|bridge-home|bell-dock|bell-shrine)$/;
 export const isSaved = (command: string) => !LIVE.test(command) && !MOVES.test(command);
 

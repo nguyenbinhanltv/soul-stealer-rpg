@@ -210,5 +210,7 @@ export default areaLike<typeof english>()({
   towerBare: 'Tháp Vô Hạn · tầng {floor}',
   match: '{contest} · {outcome} · {mine} – {theirs}',
   matchShare: '{contest} · {outcome} · {mine}% – {theirs}%',
+  matchGivenUp: '{contest} · {outcome} · Tính thua',
+  matchLeft: '{contest} · {outcome} · Đối thủ rút lui',
   medal: '+1 huy hiệu',
 });

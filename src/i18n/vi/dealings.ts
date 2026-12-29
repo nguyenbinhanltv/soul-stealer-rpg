@@ -101,6 +101,8 @@ export default areaLike<typeof english>()({
   // Peace, reports and support
   invitesClosed: 'Đã đóng lời mời',
   invitesOpen: 'Đã mở lời mời',
+  shadowNamed: 'Bóng của bạn mang tên bạn',
+  shadowNameless: 'Bóng của bạn không mang tên',
   unblocked: 'Đã bỏ chặn',
   blocked: 'Đã chặn liên hệ',
   unmuted: 'Đã bật tín hiệu',

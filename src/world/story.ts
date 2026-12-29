@@ -307,7 +307,7 @@ export function ending(s: Story) {
     ][s.choices[0] * 2 + s.choices[5]]
   );
 }
-const told = (line: string) => say(`tales.${line}` as PlainCode);
+const told = (line: string) => say(`story.${line}` as PlainCode);
 export function tale(h: Hero, p: Site, arg: string): Said {
   const s = h.journey!.story;
   const pin = /^pin:(story|work[0-3]|side[0-5]|off)$/.exec(arg);

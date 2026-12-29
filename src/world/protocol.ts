@@ -248,6 +248,7 @@ export type Reply =
   | { op: 'welcome'; me: string; epoch: string; hero: Hero; receipt: string; said?: Saying[]; at?: number }
   | { op: 'hall'; view: import('./community').HallView }
   | { op: 'arena'; view: import('./versus').ArenaView }
+  | { op: 'friends'; view: import('./versus').FriendsView }
   | ({ op: 'hero'; hero: Hero } & Spoken)
   | ({ op: 'notice'; refused?: true } & Spoken)
   | { op: 'saving'; active: boolean }

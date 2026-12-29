@@ -249,7 +249,7 @@ export default area({
   duel: 'Lantern duel',
   war: 'Lantern war',
   arena: 'Arena',
-  evenArena: 'Arena · even numbers',
+  evenArena: 'Arena · equal strength',
   won: 'won',
   lost: 'lost',
   drawn: 'drawn',

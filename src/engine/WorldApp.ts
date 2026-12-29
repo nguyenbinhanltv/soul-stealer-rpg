@@ -186,7 +186,7 @@ export class WorldApp {
       onPage: flags.keys ? (page) => shortcut(page === 'book' ? 'forge' : page) : undefined,
       onGroup: (step) => shortcut(step > 0 ? 'next' : 'previous'),
       onLook: () => {},
-      onBiome: () => {},
+      onBiome: (set) => shortcut('set:' + set),
     });
     hud.set({ hand: WORLD });
     this.bind();

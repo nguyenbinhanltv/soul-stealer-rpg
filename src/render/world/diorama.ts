@@ -2,15 +2,14 @@
 import { clustered } from './distanceLod';
 import { cacheDiorama } from './shadowCache';
 import { shadowCells } from './cells';
-import { DirectionalLight, Group, Matrix4, Mesh, MeshStandardMaterial, type BufferGeometry } from 'three';
+import { DirectionalLight, Frustum, Group, Matrix4, Mesh, MeshStandardMaterial, type BufferGeometry } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { LAYER_REFLECT, type RenderContext, type SceneSystem } from '../contracts';
-import type { Grain } from '../grain';
+import { grainOf } from '../grain';
 import { stylize } from '../stylized';
+import { rackOf } from './greatBell';
+import { trunksOf } from './foliage';
 
-const GRAIN: Record<string, Grain> = { M_Stone: 'stone', M_Wood: 'wood' };
-/** What a part of a model is made of, by the name of its material. Bronze and leaves have no grain. */
-export const grainOf = (template: { name: string }): Grain | undefined => GRAIN[template.name];
 const SURFACES: Record<string, { rim: number; detail: number }> = {
   M_Stone: { rim: 0.3, detail: 0.75 },
   M_Wood: { rim: 0.35, detail: 0.5 },
@@ -33,12 +32,9 @@ export function createDiorama(ctx: RenderContext): SceneSystem {
   const levels:((on:boolean)=>boolean)[]=[];
   const cells: ReturnType<typeof shadowCells>[] = [];
   const identity = new Matrix4();
-  const source = ctx.assets.instantiate('diorama');
-  source.updateMatrixWorld(true);
-  source.traverse((o) => {
-    // The water sheet has its own system.
-    if (!(o instanceof Mesh) || o.name.startsWith('water')) return;
-    const template = o.material as MeshStandardMaterial;
+  const lens = new Matrix4();
+  const view = new Frustum();
+  const take = (template: MeshStandardMaterial, part: BufferGeometry) => {
     let material = materials.get(template.name);
     if (!material) {
       // Paving, rocks and banks are one body, so that they are one draw.
@@ -50,25 +46,38 @@ export function createDiorama(ctx: RenderContext): SceneSystem {
       parts = [];
       batches.set(material, parts);
     }
+    parts.push(part);
+  };
+  const source = ctx.assets.instantiate('diorama');
+  source.updateMatrixWorld(true);
+  source.traverse((o) => {
+    // The water sheet has its own system, and so has the grass where each season has its own.
+    if (!(o instanceof Mesh) || o.name.startsWith('water') || (env.air && o.name === 'grass')) return;
     // Leave quantized normals untouched on the already world-space exports.
     const part = o.matrixWorld.equals(identity) ? o.geometry : o.geometry.clone().applyMatrix4(o.matrixWorld);
     if (part !== o.geometry) merged.push(part);
-    parts.push(part);
+    take(o.material as MeshStandardMaterial, part);
   });
+  // What never moves and is of the same stone and wood goes along with it.
+  if (env.air)
+    for (const { material, shape } of [...trunksOf(ctx.assets), ...rackOf(ctx.assets)]) {
+      merged.push(shape);
+      take(material, shape);
+    }
   for (const [material, parts] of batches) {
     const geometry = parts.length === 1 ? parts[0] : mergeGeometries(parts);
     if (parts.length > 1) merged.push(geometry);
     const mesh = new Mesh(geometry, material);
     mesh.name = `diorama.${material.name}`;
     if (light && parts.length > 1 && geometry.index && geometry.index.count > 30_000) {
-      const full = shadowCells(geometry);
+      const full = shadowCells(geometry, !!env.air);
       let batch=full;
       const index=cells.push(full)-1;
       let low:BufferGeometry|undefined, reduced:typeof full|undefined;
       levels.push(on=>{
         if(on && !low){
           low=clustered(geometry,600,16) ?? geometry;
-          if(low!==geometry){merged.push(low);reduced=shadowCells(low);}
+          if(low!==geometry){merged.push(low);reduced=shadowCells(low, !!env.air);}
         }
         const next=on && reduced ? reduced : full;
         if(next===batch)return false;
@@ -76,7 +85,7 @@ export function createDiorama(ctx: RenderContext): SceneSystem {
         mesh.geometry=on?low!:geometry;
         return true;
       });
-      mesh.onBeforeShadow = () => { if (ctx.quality.level !== 'high') batch.shadow(); };
+      mesh.onBeforeShadow = () => { if (ctx.quality.level !== 'high') batch.shadow(); else batch.whole(); };
       mesh.onAfterShadow = ()=>batch.colour();
     }
     mesh.castShadow = true;
@@ -96,6 +105,12 @@ export function createDiorama(ctx: RenderContext): SceneSystem {
     beforeRender() {
       const far=env.distantLod && ctx.quality.level!=='high' && ctx.anchors.root.lengthSq()<64;
       for(const choose of levels)if(choose(far))cache?.reset();
+      if (env.air) {
+        const { camera } = ctx;
+        camera.updateMatrixWorld();
+        view.setFromProjectionMatrix(lens.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+        for (const batch of cells) batch.look(view);
+      }
       if (!light || ctx.quality.level === 'high') { cache?.reset(); return; }
       light.updateMatrixWorld();
       light.target.updateMatrixWorld();

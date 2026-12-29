@@ -1,7 +1,10 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import type { Client } from 'pg';
-import { requireRule, type Hero } from '../../src/world/build';
-import { profile } from '../../src/world/progression';
+import type { Carried } from '../../src/net/account';
+import { current, requireRule, strength, type Hero } from '../../src/world/build';
+import { enabled } from '../../src/world/journey';
+import { hasStature, profile } from '../../src/world/progression';
+import { applied } from '../../src/world/workshop';
 import { withdrawOrders } from './guilds';
 import { askClose, joinTowers } from './tower';
 import type { LocationState } from './store';
@@ -145,6 +148,18 @@ export const summary = (h: Hero, p: LocationState) => ({
   calling: h.calling,
   passed: h.journey?.active ? h.journey.book.passed : undefined,
 });
+/** What this fighter has on them, for the lobby and the pages of the Tower, which only show it. */
+export function carried(h: Hero): Carried {
+  const { weapon, charm } = current(h),
+    levels = applied(h);
+  return {
+    weapon: { model: weapon, level: levels.weapon },
+    charm: { model: charm, level: levels.charm },
+    ash: h.ash,
+    ...(enabled(h, 'market') && { coins: h.journey?.wallet?.coins ?? 0 }),
+    ...(hasStature(h) && { might: strength(h).total }),
+  };
+}
 export async function identityOwner(db: Client, who: Identity) {
   const {
     rows: [found],

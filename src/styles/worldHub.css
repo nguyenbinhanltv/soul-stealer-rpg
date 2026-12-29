@@ -639,6 +639,163 @@
 .world .hub-rival .button {
   justify-self: start;
 }
+.world .hub-facing__found {
+  margin: 0 0 var(--space-2);
+  text-align: center;
+  color: var(--text-soft);
+}
+.world .hub-facing__found b {
+  display: block;
+  color: var(--text);
+  font-size: var(--type-6);
+}
+@media (--side) {
+  .world .hub-facing__found span {
+    display: none;
+  }
+}
+/* Between two rounds: how the last one went, when the next one begins, and what to wear in it. */
+.world .hub-pause {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--north) + 74px);
+  transform: translateX(-50%);
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  width: max-content;
+  max-width: min(88vw, 560px);
+  padding: var(--space-5) var(--space-9);
+  text-align: center;
+  background: linear-gradient(90deg, transparent, var(--shade) 16% 84%, transparent);
+}
+.world .hub-pause :is(h2, p) {
+  margin: 0;
+}
+.world .hub-pause h2 {
+  font-size: var(--type-7);
+  line-height: 1.2;
+}
+.world .hub-pause p {
+  color: var(--text-soft);
+}
+.world .hub-pause .hub-pause__next {
+  color: var(--text);
+  font-size: var(--type-4);
+}
+.world .hub-sets {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-4);
+}
+.world .hub-set {
+  display: grid;
+  gap: var(--space-1);
+  width: 168px;
+  min-width: 0;
+  min-height: 44px;
+  padding: var(--space-3) var(--space-5);
+  text-align: center;
+  color: var(--text);
+  background: rgb(var(--ink) / 0.5);
+  border: 1px solid var(--rule);
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+}
+.world .hub-set b {
+  font-size: var(--type-4);
+}
+.world .hub-set small {
+  color: var(--text-soft);
+}
+.world .hub-set :is(span, small) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.world .hub-set[aria-pressed='true'] {
+  border-bottom-color: rgb(var(--soul));
+}
+.world[data-touch='true'] .hub-set .key {
+  display: none;
+}
+/* The search: how long it has been going on, on the way to what it does next. */
+.world :is(.hub-search, .hub-offer, .hub-shade, .hub-ended) {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-4);
+  padding-block: var(--space-5);
+  border-top: 1px solid var(--rule);
+}
+.world :is(.hub-search, .hub-offer, .hub-shade, .hub-ended) :is(h3, p) {
+  margin: 0;
+}
+/* The line stands between two parts, not above the first. */
+.world :is(.hub-search, .hub-offer, .hub-shade, .hub-ended):first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+.world .hub-search time {
+  font-variant-numeric: tabular-nums;
+}
+.world .hub-search__soft {
+  color: var(--text-soft);
+}
+.world .hub-search__way {
+  position: relative;
+  width: 100%;
+  padding-top: var(--space-4);
+  border-top: 2px solid var(--rule);
+}
+.world .hub-search__way i {
+  position: absolute;
+  left: 0;
+  top: -2px;
+  height: 2px;
+  background: rgb(var(--soul));
+}
+.world .hub-search__way ol {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-faint);
+  font-size: var(--type-2);
+}
+.world .hub-search__way li[style] {
+  position: absolute;
+  transform: translateX(-20%);
+}
+.world .hub-search__way li[data-on='true'] {
+  color: var(--text);
+}
+.world .hub-offer {
+  width: 100%;
+}
+.world .hub-search .hub-offer {
+  padding-top: 0;
+  border-top: 0;
+  border-bottom: 1px solid var(--rule);
+}
+.world .hub-rounds {
+  display: grid;
+  gap: var(--space-1);
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.world .hub-rounds li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 var(--space-7);
+}
+.world .hub-rounds small {
+  color: var(--text-soft);
+}
 .world .hub-might [data-gain='true'] {
   color: rgb(var(--companion));
 }

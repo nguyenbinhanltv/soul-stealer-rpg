@@ -303,7 +303,16 @@ export default area({
 
   // A match against others
   arenasFull: 'Every ring is taken. Try again in a few minutes.',
+  shadowsFull: 'Every ring for shadows is taken. Try again in a few minutes.',
+  shadowWaits: 'Wait a few seconds, then try again.',
   resultPending: 'The result is being written down. Please wait.',
+  otherOnTheWay: 'Your opponent is on the way to the ring.',
+  offerOver: 'The invitation has run out.',
+  matchNeeds: 'Link your account and finish any trade first.',
+  stillRests: 'Wait until your protection from the last match ends.',
+  setInBreak: 'You can only change sets between rounds.',
+  // Whose fault it is, where two are told the same
+  who: '{who}',
   duelNeeds: 'Link your account and wait until your protection ends.',
   ringNeeds: 'Link your account, stand in the ring, dismount and wait until your protection ends.',
   duelParty: 'Members of one party cannot duel. Leave the party first.',

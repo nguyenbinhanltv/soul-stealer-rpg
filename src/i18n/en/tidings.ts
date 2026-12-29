@@ -72,7 +72,11 @@ export default area({
   // Matches
   matchOff: 'Match cancelled · No result',
   challenged: '{who} asks you for a match',
-  challengedEven: '{who} asks you for a match · Even numbers',
+  challengedEven: '{who} asks you for a match · Equal strength',
+  friendAsks: '{who} asks you for a match in the Arena',
+  friendAsksEven: '{who} asks you for a match in the Arena · Equal strength',
+  otherLeft: 'Your opponent is gone · Still searching',
+  seekStopped: 'The search has ended',
   duelAsked: '{who} asks you for a lantern duel · Open Companions',
   flagDown: 'Your flag is down · No opponent came',
   warShort: 'One of your side is missing · The substitute comes in at the break',
