@@ -2586,7 +2586,7 @@ async function playRecord(game) {
   await page.waitForTimeout(2600);
   await shoot('record-unknown');
   const rumour = await page.locator('.record__page').textContent();
-  check('whoever he has not met is a drawing in ink, and does not show what it does', /wave 5/.test(rumour) && (await page.getByRole('button', { name: /show what it does/i }).count()) === 0);
+  check('whoever he has not met is a drawing in ink, and does not show what it does', /floor 5/.test(rumour) && (await page.getByRole('button', { name: /show what it does/i }).count()) === 0);
   await turnTo('Moon sabre V');
   await until((state) => state.enemies.length === 0 && state.blades.length === 1 && state.blades[0].tier === 5);
   await page.waitForTimeout(2200);

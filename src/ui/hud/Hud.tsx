@@ -28,7 +28,9 @@ interface HudProps {
 function Radar(){
   const t = useT('tower');
   const text=useHud(s=>s.radar);
-  return text?<div aria-label={t('fight.strikes')} style={{position:'absolute',top:'25%',left:'50%',transform:'translateX(-50%)',fontVariantNumeric:'tabular-nums',pointerEvents:'none',background:'#130f0ed9',padding:'3px 9px',borderBottom:'1px solid #ce755e',whiteSpace:'nowrap',color:'#fff2ca'}}>{text}</div>:null;
+  if (!text) return null;
+  if (flags.hub) return <p className="tower-strikes" aria-label={t('fight.strikes')}>{text}</p>;
+  return <div aria-label={t('fight.strikes')} style={{position:'absolute',top:'25%',left:'50%',transform:'translateX(-50%)',fontVariantNumeric:'tabular-nums',pointerEvents:'none',background:'#130f0ed9',padding:'3px 9px',borderBottom:'1px solid #ce755e',whiteSpace:'nowrap',color:'#fff2ca'}}>{text}</div>;
 }
 
 /** The layout that the tower has had to itself. */

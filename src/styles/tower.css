@@ -488,11 +488,29 @@
 
 /* --- What else may stand there --------------------------------------------------------------- */
 
+/* Below the bar of a lord and the news under it. */
+.tower-strikes {
+  position: absolute;
+  top: calc(var(--north) + 112px);
+  left: 50%;
+  padding: var(--space-2) var(--space-5);
+  background: var(--shade);
+  border-bottom: 1px solid rgb(var(--danger-text));
+  font-size: var(--type-3);
+  font-variant-numeric: lining-nums tabular-nums;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
 .tower .practice-coaching {
   bottom: calc(var(--south) + 112px);
 }
+/* The upper left is empty here. */
 .tower .perf {
   top: var(--north);
-  right: calc(var(--east) + var(--map) + 16px);
-  max-height: calc(100dvh - var(--north) - 110px);
+  right: auto;
+  left: var(--edge);
+  max-height: calc(100dvh - var(--north) - 120px);
+}
+.tower[data-touch='true'] .perf {
+  top: calc(var(--north) + var(--coin) + 8px);
 }
