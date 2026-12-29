@@ -6,6 +6,8 @@ import { unpack } from '../../src/world/protocol.ts';
 import { distance, origin } from '../../src/world/shore.ts';
 
 const image = process.env.HK_WORLD_IMAGE;
+// Windows ends the server at once, without the last save that is asked for here.
+assert(image || process.platform !== 'win32', 'Needs the stop signal of Linux or macOS');
 const options = { image, invite: randomBytes(16).toString('hex') };
 const db = await temporaryDatabase({ withServer: !!image });
 const sockets = [];
@@ -35,9 +37,9 @@ try {
     hero.send({ op: 'input', data: { x: 1, z: 0, keys: 0 } });
     return distance(hero.pos, origin) > 3;
   });
-  hero.send({ op: 'input', data: { x: 0, z: 0, keys: 0 } });
-  const ack = hero.frame.ack;
-  await until(() => hero.frame.ack > ack, 'No final stop input');
+  // One answer more could be the answer to a step before it.
+  const stop = hero.send({ op: 'input', data: { x: 0, z: 0, keys: 0 } });
+  await until(() => hero.frame.ack >= stop, 'No final stop input');
   const pos = { ...hero.pos };
   const before = performance.now();
   for (const b of sockets) b.ws.pause();

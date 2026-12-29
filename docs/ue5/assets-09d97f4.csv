@@ -1,6 +1,6 @@
 ﻿ID,Tệp,Byte,Tam giác,Draw web tham chiếu,Khớp,Clip,Lỗi,Cảnh báo,Vị trí,Node cha,TRS hoặc ma trận riêng của cha,Kênh animation nhắm vào cha,SHA-256
 army,army.glb,468800,16184,30,0,0,0,,,,,,27e4bd83490be0519f532fb05c80a512e234c422a0d62c14e19229ee5108e88d
-bell,bell.glb,222688,7310,5,0,0,0,,,,,,f833af65a1532367e671c0050c8a1a6b8254c6c445a666ab0214ed810dbcec18
+bell,bell.glb,227804,7472,5,0,0,0,,,,,,e57247dad1b8fd3f827a16d230d553cbd62cbd69eb40c213beda3fbcdd1f37d5
 blades,blades.glb,1483568,30073,41,0,0,0,,,,,,b446afb29a5a66a81dcfb24d0bf330b55da24aa3dd5ec33b32ce3abc998016a9
 brush,brush.glb,216320,2,1,0,0,0,,,,,,1d49e1dc49400ead7069d02b9cb1e290eba49821d7fe93a21fadf8a586128983
 brute,brute.glb,447744,8520,3,29,8,0,NODE_SKINNED_MESH_NON_ROOT,/nodes/29,brute_rig,Không khai báo,0,42b5752fb9ed8eb15e78e2695b33054a43f102a0309821985cb6215320662de7

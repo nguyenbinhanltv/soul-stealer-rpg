@@ -100,32 +100,33 @@ float furrow(float along, float reach, float off, float wide, float seed, float 
   return (1.0 - smoothstep(w - px, w + px, abs(off))) * step(along * 0.5 + 0.5, there) * step(0.004, w);
 }
 
+/** How deep the ground is cut here. It has one way out: Direct3D takes a function that returns from within its branches for one that may return nothing. */
 float carved(vec2 p) {
   float seed = vSize.w;
   float wide = vSize.z;
+  float deep = 0.0;
   if (vState.x < 0.5) {
     float along = p.y / vSize.x;
     // Nobody cuts along a ruler; and a second, thinner line runs beside the first for a while.
     float bend = (seed - 0.5) * 0.09 * vSize.x * (1.0 - along * along);
     float main_ = furrow(along, vSize.x, p.x - bend, wide, seed, vState.z);
-    return max(main_, furrow(along * 1.7 + 0.25, vSize.x * 0.6, p.x - bend - wide * 2.6, wide * 0.4, seed + 0.31, vState.z));
-  }
-  if (vState.x < 1.5) {
+    deep = max(main_, furrow(along * 1.7 + 0.25, vSize.x * 0.6, p.x - bend - wide * 2.6, wide * 0.4, seed + 0.31, vState.z));
+  } else if (vState.x < 1.5) {
     float along = atan(p.x, p.y) / vSize.y;
-    if (abs(along) > 1.0) return 0.0;
-    return furrow(along, vSize.x * vSize.y, length(p) - vSize.x * (1.0 + 0.012 * sin(along * 5.0 + seed * 6.28)), wide, seed, vState.z);
-  }
-  if (vState.x < 2.5) {
+    if (abs(along) <= 1.0) deep = furrow(along, vSize.x * vSize.y, length(p) - vSize.x * (1.0 + 0.012 * sin(along * 5.0 + seed * 6.28)), wide, seed, vState.z);
+  } else if (vState.x < 2.5) {
     float line = max(cracks(p, vSize.x, wide, 8.0, 0.0, seed), cracks(p, vSize.x * 0.8, wide * 0.5, 15.0, 0.28, seed + 0.37));
     float pit = 1.0 - smoothstep(0.10, 0.14, length(p) / vSize.x + (texture2D(uNoise, p * 0.5 + seed).r - 0.5) * 0.14);
-    return max(line, pit);
+    deep = max(line, pit);
+  } else if (vState.x < 3.5) {
+    deep = max(cracks(p, vSize.x, wide, 5.0, 0.0, seed), cracks(p, vSize.x * 0.9, wide * 0.55, 13.0, 0.16, seed + 0.61));
+  } else {
+    // Drawn with the brush, and mirrored for every other one. It runs from the point outwards.
+    vec4 place = ${vein};
+    vec2 at = vec2(p.y / vSize.x * 0.5 + 0.5, 0.5 + (seed < 0.5 ? 1.0 : -1.0) * p.x / vSize.x * 0.5 * (place.z - place.x) / (place.w - place.y) / ${tall.toFixed(3)});
+    if (at.y >= 0.0 && at.y <= 1.0 && at.x >= 0.0 && at.x <= vState.z) deep = smoothstep(0.25, 0.6, textureLod(uBrush, mix(place.xy, place.zw, at), 0.0).r);
   }
-  if (vState.x < 3.5) return max(cracks(p, vSize.x, wide, 5.0, 0.0, seed), cracks(p, vSize.x * 0.9, wide * 0.55, 13.0, 0.16, seed + 0.61));
-  // Drawn with the brush, and mirrored for every other one. It runs from the point outwards.
-  vec4 place = ${vein};
-  vec2 at = vec2(p.y / vSize.x * 0.5 + 0.5, 0.5 + (seed < 0.5 ? 1.0 : -1.0) * p.x / vSize.x * 0.5 * (place.z - place.x) / (place.w - place.y) / ${tall.toFixed(3)});
-  if (at.y < 0.0 || at.y > 1.0 || at.x < 0.0 || at.x > vState.z) return 0.0;
-  return smoothstep(0.25, 0.6, textureLod(uBrush, mix(place.xy, place.zw, at), 0.0).r);
+  return deep;
 }
 
 void main() {

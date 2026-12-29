@@ -44,8 +44,8 @@ const vec3 PAPER = vec3(0.925, 0.893, 0.812);
 const vec3 INK = vec3(0.055, 0.06, 0.075);
 
 float lumaOf(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
-/** As bright as it looks. */
-vec3 seen(vec2 p) { return sqrt(clamp(texture2D(tPicture, p).rgb, 0.0, 1.0)); }
+/** As bright as it looks. The picture has one size only, and Direct3D warns of a loop that would look for another. */
+vec3 seen(vec2 p) { return sqrt(clamp(textureLod(tPicture, p, 0.0).rgb, 0.0, 1.0)); }
 /** The noise hugs its middle; this spreads it over 0 to 1. */
 float spread(float n) { return clamp((n - 0.27) * 2.2, 0.0, 1.0); }
 
