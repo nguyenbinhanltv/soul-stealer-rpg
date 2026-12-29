@@ -220,6 +220,8 @@ export class GameApp implements GameCommands {
   private settings: Settings;
   /** He has turned auto-slash on or off while the fight stood still. The simulation hears of it with the next tick. */
   private turnsAuto = false;
+  /** What a duel begins with is said before there is anybody on the page to hear it, and only the last word of that is kept. */
+  private tells = false;
   private perfTime = 0;
   private perfFrames = 0;
   /** Milliseconds the page has been at work since the last sample. */
@@ -886,7 +888,7 @@ export class GameApp implements GameCommands {
     this.verdictLeft = 0;
     this.go(() => this.way.leave());
     this.hud.set({ screen: 'playing', sandboxOpen: false, practice, schoolResult: undefined, sample: null, banner: null, ladderOpen: false, settingsOpen: false, duel: this.sim.state.duel?.kind ?? null, onTrial: isDaily(this.sim.state.seed), duelTime: 0, verdict: null, entrance: false });
-    this.tellKeys();
+    this.tells = true;
   }
 
   /** Whoever has played before hears which keys are no longer where they were, until he has had the time to read it. */
@@ -1319,6 +1321,10 @@ export class GameApp implements GameCommands {
 
   private frame(dt: number, drawn = true): void {
     if (!this.ctx) return;
+    if (this.tells) {
+      this.tells = false;
+      this.tellKeys();
+    }
     this.time += dt;
     this.hitstopRest = Math.max(0, this.hitstopRest - dt);
 

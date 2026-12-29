@@ -1,10 +1,12 @@
 /** The one place for news over a fight, and the numbers beside it. */
+import { createElement as h } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GLANCE_MS, NOTHING, queued, READ_MS, reel, SCENES, staysFor, type News, type Queue } from '../src/ui/hud/queue';
-import { HOLD_MS } from '../src/ui/hud/Banners';
+import { HOLD_MS, Notes } from '../src/ui/hud/Banners';
 import { secondsLeft } from '../src/ui/format';
 import { Hints, notices, type Notice } from '../src/ui/notices';
 import type { HudBanner } from '../src/ui/store';
+import { stage } from './world/stage';
 
 let ids = 0;
 const news = (kind: HudBanner['kind'], more: Partial<HudBanner> = {}): HudBanner => ({ id: ++ids, kind, title: kind, sub: '', ...more });
@@ -136,6 +138,22 @@ describe('the news in turn', () => {
     expect(whole).not.toHaveBeenCalled();
     vi.advanceTimersByTime(20_000);
     expect(whole).toHaveBeenCalledTimes(1);
+  });
+
+  it('counts the same in the old layout, where newer notes push it out', async () => {
+    const note = news('keys', { read: vi.fn() });
+    const page = await stage(() => h(Notes, { banners: [note], dispatch: vi.fn() }));
+    vi.advanceTimersByTime(4000);
+    expect(note.read).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(3000);
+    expect(note.read).toHaveBeenCalledTimes(1);
+    await page.leave();
+    const short = news('keys', { read: vi.fn() });
+    const gone = await stage(() => h(Notes, { banners: [short], dispatch: vi.fn() }));
+    vi.advanceTimersByTime(4000);
+    await gone.leave();
+    vi.advanceTimersByTime(20_000);
+    expect(short.read).not.toHaveBeenCalled();
   });
 
   /** What the bot was told in the first minute of a run, as it happened. */

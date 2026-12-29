@@ -8,6 +8,7 @@ import { useT } from '../../i18n/useT';
 import { inWords } from '../notices';
 import { Brush } from '../parts/Brush';
 import { hud, type HudBanner } from '../store';
+import { needs } from './queue';
 
 type Kind = HudBanner['kind'];
 
@@ -84,16 +85,19 @@ interface BannerProps {
 }
 
 function Banner({ banner, className, dispatch }: BannerProps) {
-  const { id, kind, title, sub, read } = banner;
+  const { id, kind, title, sub } = banner;
   const t = useT('tower');
   const hold = HOLD_MS[kind];
   useEffect(() => {
-    const timer = setTimeout(() => {
-      read?.();
-      dispatch({ type: 'expire', id });
-    }, hold);
+    const timer = setTimeout(() => dispatch({ type: 'expire', id }), hold);
     return () => clearTimeout(timer);
-  }, [dispatch, id, hold, read]);
+  }, [dispatch, id, hold]);
+  // Newer notes can push it out before its time is over.
+  useEffect(() => {
+    if (!banner.read) return;
+    const timer = setTimeout(banner.read, needs(banner));
+    return () => clearTimeout(timer);
+  }, [banner]);
   return (
     <div className={className} data-kind={kind} style={{ animationDuration: `${hold}ms` }}>
       {BRUSHED.has(kind) && <Brush />}

@@ -17,7 +17,7 @@ const ROUTINE: ReadonlySet<Kind> = new Set<Kind>(['blade', 'merge', 'formation',
 export const READ_MS = 3000;
 export const GLANCE_MS = 1800;
 /** A whole list of keys takes longer. */
-const needs = ({ kind }: HudBanner) => (kind === 'keys' ? 2 * READ_MS : READ_MS);
+export const needs = ({ kind }: HudBanner) => (kind === 'keys' ? 2 * READ_MS : READ_MS);
 
 /** What matters more comes sooner. */
 const NOW = 3;
