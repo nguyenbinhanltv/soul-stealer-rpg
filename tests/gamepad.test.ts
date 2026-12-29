@@ -209,6 +209,29 @@ describe('the shoulder buttons', () => {
     expect(input.sample()).toMatchObject({ volley: false, volleyHeld: false });
     input.dispose();
   });
+  it('leave the walk through what is offered in a fight to the cross and the stick, and only while it is', () => {
+    const pad = new FakePad();
+    vi.stubGlobal('window', new EventTarget());
+    vi.stubGlobal('navigator', { getGamepads: () => [pad] });
+    const nothing = () => {},
+      onGroup = vi.fn();
+    let offered = false;
+    const handlers = { onPadPress: nothing, onDevice: nothing, onLook: nothing, onGroup, choosing: () => offered } as unknown as InputHandlers;
+    const input = new InputController(new EventTarget() as HTMLElement, handlers);
+    input.enabled = true;
+    const tap = (button: 'left' | 'right' | 'up') => {
+      pad.down.add(button);
+      for (let i = 0; i < 3; i++) input.poll(1 / 60);
+      pad.down.delete(button);
+      input.poll(1 / 60);
+    };
+    tap('right');
+    expect(onGroup).not.toHaveBeenCalled();
+    offered = true;
+    for (const button of ['right', 'left', 'up'] as const) tap(button);
+    expect(onGroup.mock.calls).toEqual([[1], [-1]]);
+    input.dispose();
+  });
 });
 
 describe('the select button', () => {

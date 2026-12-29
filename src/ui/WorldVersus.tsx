@@ -4,6 +4,7 @@ import { languageOf } from '../i18n';
 import { written } from '../i18n/phrase';
 import { useT } from '../i18n/useT';
 import { families, familyName, type Family, type Hero } from '../world/build';
+import { callingOf } from '../world/callings';
 import { standing, trialTime } from '../world/community';
 import { remaining } from '../world/market';
 import { ringCenter, ringRadius, signed } from '../world/versus';
@@ -21,10 +22,11 @@ import type { AdventureProps } from './WorldAdventure';
 const tabs = ['Tỉ thí', 'Chiến bang', 'Kết quả'];
 type Chosen<T> = { value: T; onChange: (value: T) => void };
 export function BladeChoice({ hero, value, onChange }: Chosen<Family> & { hero: Hero }) {
-  const say = voiceOf(hero);
+  const t = useT('world'),
+    say = voiceOf(hero);
   return (
     <Choice<Family>
-      label={say('Họ kiếm')}
+      label={t(`arena.${callingOf(hero)}Family`)}
       className="choice--words"
       options={families.map((family) => ({ value: family, name: say(familyName[family]), content: say(familyName[family]) }))}
       value={value}
@@ -350,6 +352,7 @@ export function WorldVersus({ hero: h, self, frame: f, send, track, hall: v, bus
   );
 }
 
+const when = (at: number) => new Date(at).toLocaleString(languageOf('world'), { day: 'numeric', month: 'numeric', hour: 'numeric', minute: '2-digit' });
 /** The last matches, and whom to block or report over one of them. */
 export function Results({
   hero,
@@ -357,33 +360,35 @@ export function Results({
   chat,
   busy,
 }: Pick<AdventureProps, 'hero' | 'frame' | 'busy'> & { chat: (order: string) => void }) {
-  const { last } = hero.journey!.record!,
+  const t = useT('world'),
+    { last } = hero.journey!.record!,
     blocks = hero.journey!.friends?.blocks ?? [];
   const [asked, ask, sent] = useAsk(frame, undefined, busy);
+  if (!last.length) return <p className="hub-soft">{t('arena.noMatches')}</p>;
   return (
-    <>
-      {!last.length && <p>Chưa có trận nào.</p>}
+    <ul className="hub-matches">
       {last.map((m) => (
-        <div key={m.id}>
-          <p>
-            {m.summary} · {m.id.slice(0, 8)}
-          </p>
+        <li key={m.id}>
+          <p>{m.summary}</p>
+          <small>
+            {when(m.at)}, {t('arena.matchId', { id: m.id.slice(0, 8) })}
+          </small>
           {[m.opponent, ...(m.others ?? [])].map((p) => (
             <div key={p.id}>
               <div className="world-row">
-                <span>{p.name}</span>
+                <b>{p.name}</b>
                 {blocks.some((b) => b.id === p.id) ? (
-                  <span className="settings__label">Đã chặn</span>
+                  <span className="hub-soft">{t('arena.blocked')}</span>
                 ) : (
                   <Button disabled={busy} onClick={() => chat('safe:block:' + p.id)}>
-                    Chặn
+                    {t('arena.block')}
                   </Button>
                 )}
-                {asked !== m.id + p.id && <Button onClick={() => ask(m.id + p.id)}>Báo cáo trận</Button>}
+                {asked !== m.id + p.id && <Button onClick={() => ask(m.id + p.id)}>{t('arena.report')}</Button>}
               </div>
               {asked === m.id + p.id && (
                 <Confirm
-                  label="Xác nhận báo gian lận"
+                  label={t('arena.reportSure')}
                   busy={busy}
                   onConfirm={() => {
                     sent();
@@ -391,13 +396,13 @@ export function Results({
                   }}
                   onCancel={() => ask('')}
                 >
-                  <p>Phiếu về {p.name} kèm mã trận sẽ tới người hỗ trợ. {p.name} không biết ai báo.</p>
+                  <p>{t('arena.reportAsk', { name: p.name })}</p>
                 </Confirm>
               )}
             </div>
           ))}
-        </div>
+        </li>
       ))}
-    </>
+    </ul>
   );
 }

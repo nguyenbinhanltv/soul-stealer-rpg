@@ -63,7 +63,7 @@ import {
 import type { LoadedAssets } from './assets';
 import type { AssetName } from './contracts';
 import { Glide } from './glide';
-import { AIR, ArenaStage, type Place } from './arena/stage';
+import { AIR, ArenaStage, ENDED, type Place } from './arena/stage';
 import { radial, Shore } from './shore';
 
 type Avatar = {
@@ -245,6 +245,8 @@ export class WorldView {
   }
   private inset = 0;
   /** Keep the player in the middle of the uncovered scene without changing the field of view. */
+  /** A match is over, and its result is read beside whoever has fought it. */
+  lingers = false;
   setSheetOffset(px: number) {
     if (this.inset === px) return;
     this.inset = px;
@@ -832,11 +834,13 @@ export class WorldView {
     for (const actor of link.actors.values())
       if ((actor.kind === 'warden' || actor.kind === 'gate') && distance(actor, p) < 14)
         target = actor.kind === 'gate' ? arenaShots.gate : arenaShots.boss;
+    if (this.lingers) target = ENDED;
     const shot = this.shot;
     for (const k of ['pitch', 'distance', 'lift', 'fov'] as const)
       shot[k] = T.MathUtils.damp(shot[k], target[k], quiet ? 2 : 4, dt);
     if (link.staged) this.present(link);
-    const zoom = link.staged ? 1 : this.w < this.h ? 1.45 : frame.duel ? 1.23 : hall ? 1.14 : 1;
+    // Both stand eight metres apart when a round begins, and on an upright phone both have to be seen.
+    const zoom = link.staged ? 1 : this.w < this.h ? (arena && frame.duel ? 2.25 : 1.45) : frame.duel ? 1.23 : hall ? 1.14 : 1;
     this.camera.position.set(
       this.eye.x,
       shot.lift + Math.sin(shot.pitch) * shot.distance * zoom,

@@ -592,6 +592,10 @@
 .world .hub-sides thead small {
   color: var(--text-soft);
 }
+.world .hub-sides thead th:first-child b,
+.world .hub-shade[data-own] h3 {
+  color: rgb(var(--soul));
+}
 .world .hub-sides thead th:last-child b {
   color: rgb(var(--danger-text));
 }
@@ -601,145 +605,112 @@
 .world .hub-sides__might tr:first-child {
   font-size: var(--type-4);
 }
-.world .hub-facing {
-  position: absolute;
-  left: 50%;
-  top: calc(var(--north) + 74px);
-  transform: translateX(-50%);
-  width: min(88vw, 400px);
-  padding: var(--space-5) var(--space-6);
-  background: linear-gradient(90deg, transparent, var(--shade) 16% 84%, transparent);
-}
-/* On a low screen there is room for what is fought with. What it is made of stands on the page. */
-@media (--side) {
-  .world .hub-facing {
-    top: calc(var(--north) + 58px);
-    padding-block: var(--space-2);
-  }
-  .world .hub-facing .hub-sides {
-    font-size: var(--type-2);
-    line-height: 1.2;
-  }
-  .world .hub-facing .hub-sides__might tr:not(:first-child) {
-    display: none;
-  }
+/* Whom he can ask, one to a line. */
+.world :is(.hub-rivals, .hub-matches) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 .world .hub-rival {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: baseline;
-  gap: var(--space-1) var(--space-7);
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0 var(--space-8);
   border-top: 1px solid var(--rule);
-  padding-block: var(--space-4);
+  padding-block: var(--space-2);
 }
-.world .hub-rival small {
-  grid-column: 1/-1;
-  color: var(--text-soft);
-}
-.world .hub-rival .button {
-  justify-self: start;
-}
-.world .hub-facing__found {
-  margin: 0 0 var(--space-2);
-  text-align: center;
-  color: var(--text-soft);
-}
-.world .hub-facing__found b {
+.world .hub-rival b {
   display: block;
-  color: var(--text);
-  font-size: var(--type-6);
-}
-@media (--side) {
-  .world .hub-facing__found span {
-    display: none;
-  }
-}
-/* Between two rounds: how the last one went, when the next one begins, and what to wear in it. */
-.world .hub-pause {
-  position: absolute;
-  left: 50%;
-  top: calc(var(--north) + 74px);
-  transform: translateX(-50%);
-  display: grid;
-  justify-items: center;
-  gap: var(--space-2);
-  width: max-content;
-  max-width: min(88vw, 560px);
-  padding: var(--space-5) var(--space-9);
-  text-align: center;
-  background: linear-gradient(90deg, transparent, var(--shade) 16% 84%, transparent);
-}
-.world .hub-pause :is(h2, p) {
-  margin: 0;
-}
-.world .hub-pause h2 {
-  font-size: var(--type-7);
-  line-height: 1.2;
-}
-.world .hub-pause p {
-  color: var(--text-soft);
-}
-.world .hub-pause .hub-pause__next {
-  color: var(--text);
-  font-size: var(--type-4);
-}
-.world .hub-sets {
-  display: flex;
-  justify-content: center;
-  gap: var(--space-4);
-}
-.world .hub-set {
-  display: grid;
-  gap: var(--space-1);
-  width: 168px;
-  min-width: 0;
-  min-height: 44px;
-  padding: var(--space-3) var(--space-5);
-  text-align: center;
-  color: var(--text);
-  background: rgb(var(--ink) / 0.5);
-  border: 1px solid var(--rule);
-  border-bottom: 2px solid transparent;
-  cursor: pointer;
-}
-.world .hub-set b {
-  font-size: var(--type-4);
-}
-.world .hub-set small {
-  color: var(--text-soft);
-}
-.world .hub-set :is(span, small) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font: inherit;
+  font-size: var(--type-4);
 }
-.world .hub-set[aria-pressed='true'] {
-  border-bottom-color: rgb(var(--soul));
+.world .hub-rival small {
+  display: block;
+  color: var(--text-soft);
+  font-size: var(--type-2);
+  line-height: 1.35;
 }
-.world[data-touch='true'] .hub-set .key {
-  display: none;
+.world .hub-rival > .display {
+  font-size: var(--type-5);
+}
+.world .hub-matches li {
+  border-top: 1px solid var(--rule);
+  padding-block: var(--space-4);
+}
+.world .hub-matches li > p {
+  margin: 0;
+}
+.world .hub-matches small {
+  color: var(--text-soft);
+  font-size: var(--type-2);
+}
+.world .hub-matches b {
+  flex: 1 1 auto;
+  font-weight: inherit;
+}
+.world .hub-soft {
+  color: var(--text-soft);
+}
+/* A few numbers beside each other. */
+.world .hub-figures {
+  display: flex;
+  gap: var(--space-9) 44px;
+  margin: 0;
+}
+.world .hub-figures dt {
+  color: var(--text-soft);
+  font-size: var(--type-2);
+}
+.world .hub-figures dd {
+  margin: 0;
+  font-size: var(--type-7);
+  font-variant-numeric: lining-nums tabular-nums;
+  line-height: 1.15;
+}
+/* A choice, and at its left what it is about. */
+.world .hub-arms {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  align-items: center;
+}
+.world .hub-arms > span {
+  color: var(--text-soft);
+  font-size: var(--type-2);
 }
 /* The search: how long it has been going on, on the way to what it does next. */
-.world :is(.hub-search, .hub-offer, .hub-shade, .hub-ended) {
+.world :is(.hub-search, .hub-offer, .hub-shade) {
   display: grid;
   justify-items: start;
   gap: var(--space-4);
   padding-block: var(--space-5);
   border-top: 1px solid var(--rule);
 }
-.world :is(.hub-search, .hub-offer, .hub-shade, .hub-ended) :is(h3, p) {
+.world :is(.hub-search, .hub-offer, .hub-shade) :is(h3, p) {
   margin: 0;
 }
 /* The line stands between two parts, not above the first. */
-.world :is(.hub-search, .hub-offer, .hub-shade, .hub-ended):first-child {
+.world :is(.hub-search, .hub-offer, .hub-shade):first-child {
   padding-top: 0;
   border-top: 0;
 }
-.world .hub-search time {
-  font-variant-numeric: tabular-nums;
+.world .hub-search > h3 {
+  display: flex;
+  align-items: baseline;
+  width: 100%;
 }
-.world .hub-search__soft {
-  color: var(--text-soft);
+.world .hub-search > .button {
+  min-height: 44px;
+  padding: 0 var(--space-9);
+  background: rgb(var(--paper) / 0.08);
+  box-shadow: inset 0 -2px rgb(var(--paper) / 0.5);
+}
+.world .hub-search time {
+  margin-left: auto;
+  color: rgb(var(--soul));
+  font-variant-numeric: lining-nums tabular-nums;
 }
 .world .hub-search__way {
   position: relative;

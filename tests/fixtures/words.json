@@ -39,7 +39,7 @@
   "src/ui/WorldStory.tsx": 36,
   "src/ui/WorldTeaching.tsx": 85,
   "src/ui/WorldTraining.tsx": 47,
-  "src/ui/WorldVersus.tsx": 90,
+  "src/ui/WorldVersus.tsx": 81,
   "src/ui/WorldWorkshop.tsx": 128,
   "src/ui/hud/Inspector.tsx": 58,
   "src/ui/parts/Dock.tsx": 4,

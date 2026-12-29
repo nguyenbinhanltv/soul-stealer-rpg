@@ -6,6 +6,7 @@ import { offset, pt, type Point } from '../../world/shore';
 import { LAYER_REFLECT, type QualitySettings } from '../contracts';
 import { WATER_LEVEL } from '../environment';
 import type { Shore } from '../shore';
+import type { Shot } from '../shot';
 import { rng, tau } from '../shore/ground';
 import { Lamps } from '../shore/lamps';
 import { Land } from '../shore/land';
@@ -30,6 +31,8 @@ const FAR = { lamps: 14.7, poles: 17, gate: 20, bell: 19.4 };
 const STONE = 0x9aa7ba;
 /** The haze there, per metre. In the air of the lake the dark of the stone and of the clothes becomes the same grey. */
 export const AIR = 0.01;
+/** From where one looks at whoever has just fought here: near and low, with the gate and the bell behind him. */
+export const ENDED: Shot = { distance: 11, pitch: 0.24, yaw: 0, lift: 1.7, aside: 0, fov: 32 };
 
 export class ArenaStage implements Place {
   readonly root: T.Group;

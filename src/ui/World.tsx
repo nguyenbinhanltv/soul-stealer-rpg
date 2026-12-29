@@ -11,6 +11,7 @@ import { expeditions, readyPrompt } from '../world/runs';
 import { current, presetCount, type Area, type Hero } from '../world/build';
 import { apart as gapOf } from '../world/versus';
 import { HZ, type Frame, type Pose, type Signal } from '../world/protocol';
+import { Tally } from '../world/tally';
 import { distance, marks, places, toward } from '../world/shore';
 import { useFocusWhen, useKeyboardInset, useLinger, useMediaQuery } from './hooks';
 import { Dial } from './parts/Dial';
@@ -43,9 +44,12 @@ import { dashIn, frameData } from '../world/moves';
 import { direction, quest, wardenStatus } from '../world/route';
 import { attacks } from '../world/warden';
 import { gateContribution } from '../world/gate';
-import { WorldArena, Facing } from './WorldArena';
-import { clock, nameIn, Pause, standing, tally, whole } from './WorldBout';
-import { remaining } from './WorldRivals';
+import { Found, Pause } from './arena/Pause';
+import { Plate } from './arena/Plate';
+import { Result } from './arena/Result';
+import { WorldArena } from './WorldArena';
+import { clock, nameIn, whole } from './WorldBout';
+import { remaining, useArms } from './WorldRivals';
 import { WorldGate } from './WorldGate';
 import { forPin, Forge, gateText, localActions, MapPanel, Party, type Team } from './WorldPanels';
 import { forms as lessons } from '../world/teaching';
@@ -63,6 +67,7 @@ import { groupAt, groupsIn, Way, type Book, type Stop } from './hub/way';
 import { Sheet } from './WorldSheet';
 import '../styles/world.css';
 import '../styles/worldHub.css';
+import '../styles/arena.css';
 
 type Panel = Page | Study | 'near' | 'map' | 'party' | 'forge' | 'help' | 'journal' | 'settings' | 'arena';
 const titles = {
@@ -183,6 +188,11 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
   const [fights, setFights] = useState<import('../world/versus').ArenaView>(),
     [friends, setFriends] = useState<import('../world/versus').FriendsView>(),
     [ended, setEnded] = useState<import('../world/versus').Outcome>();
+  /** With what he goes into the next match, and the blows of the last one. `read` is the match whose result he has closed. */
+  const [arms, bring] = useArms(),
+    [read, finish] = useState('');
+  const blows = useRef<Tally>(undefined);
+  blows.current ??= new Tally();
   /** The arena looked for an opponent when it was heard of last, and what it had found. `cut`: the connection was lost since. */
   const seeking = useRef({ on: false, cut: false, wide: false, shade: false });
   const [ping, setPing] = useState<Signal>();
@@ -223,6 +233,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
           focusId.current = undefined;
           setTeam(undefined);
           setPing(undefined);
+          blows.current!.miss();
           setFights(undefined);
           setFriends(undefined);
           seeking.current.cut = true;
@@ -257,6 +268,8 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
         if (m.op === 'frame') {
           // Whoever leaves the arena has ended the search himself.
           if (!m.arena) seeking.current.on = false;
+          const { actors, me } = engine.link;
+          blows.current!.take(m, actors.get(me), actors.get(m.duel?.opponents[0] ?? ''));
           injuryRef.current = injury(m, injuryRef.current);
           refresh((t) => t + 1);
         }
@@ -335,22 +348,21 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
   const run = frame?.run,
     duel = frame?.duel,
     practice = frame?.practice;
+  /** How the last match went, until he has read it. Whoever came for this one only reads it back where they were. */
+  const last = apart ? (fights?.last?.home ? undefined : fights?.last) : ended,
+    result = duel || last?.id === read ? undefined : last;
   useLayoutEffect(() => {
     if (hunt) for (const text of [huntPrompt(hunt.grade), crowded]) notes.current!.dismiss(voiceOf(hero)(text));
     else if (frame?.areaPreview && run && run.kind !== 'hunt') notes.current!.dismiss(voiceOf(hero)(readyPrompt(run.kind)));
     if (run || duel || practice) leave();
+    // Who has asked whom is settled.
+    if (apart && duel) notes.current!.clear();
   }, [run?.kind === 'hunt' ? run.number : run?.boss, duel?.id, practice?.id]);
   useLayoutEffect(() => {
     // Whoever comes from the ring is in the middle of a match and goes back by themselves.
-    if (apart && !duel) go(() => way.show('arena'));
+    if (apart && !duel && !result) go(() => way.show('arena'));
     else leave();
-    // How the one match went for which somebody came is read back where they were.
-    if (!apart && ended) go(() => way.show('arena'));
   }, [apart]);
-  useEffect(() => {
-    // Read once, it is not brought up again.
-    if (menu === 'arena' && !apart) return () => setEnded(undefined);
-  }, [menu, apart]);
   /** Whom to ask as soon as there is a way to. Somebody who did not get in right away has long done something else. */
   const wanted = useRef(call && { ...call, until: performance.now() + 30000 });
   useEffect(() => {
@@ -361,9 +373,15 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
       send('arena:ask:' + current(hero).pair[0] + ':' + id + (even ? ':even' : '') + (touchDevice ? ':touch' : ':desk'));
   }, [apart, !!hero, status, stale]);
   useEffect(() => {
-    // And in the arena before anything else is done.
-    if (apart && !duel && fights?.last && !fights.last.home) go(() => way.show('arena'));
-  }, [fights?.last?.id, !duel]);
+    // The page he may have open is about the match that is over now.
+    if (result) leave();
+  }, [result?.id]);
+  /** Read once, it is not brought up again. In the arena its page is what comes next. */
+  const closeResult = () => {
+    finish(result!.id);
+    setEnded(undefined);
+    if (apart) go(() => way.show('arena'));
+  };
   const free = !apart && !run && !duel && !practice && !!frame && !frame.combat && !frame.dead && !frame.lobby;
   // What a lord left is shown once the fight is over and nothing else is being read.
   useEffect(() => {
@@ -453,6 +471,13 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
       return;
     }
     if (k === 'Escape' && soul) return endScene();
+    if (k === 'Escape' && result && !menu) return closeResult();
+    if (pausing && !menu && (k === 'next' || k === 'previous')) {
+      const own = fights?.match?.set ?? 0,
+        all = presetCount(hero!);
+      if (all > 1) send('vs:set:' + ((own + (k === 'next' ? 1 : all - 1)) % all));
+      return;
+    }
     if (k === 'Escape') return menu ? back() : panel('help');
     if (menu && flags.hub && (k === 'next' || k === 'previous')) return go(() => way.turn(k === 'next' ? 1 : -1));
     // On a gamepad the second one is taken by holding the first, so its button is free for the pages.
@@ -523,7 +548,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
     // Others may have traded meanwhile. The books are read again without leaving their page.
     if (!stale && menu && hall) game?.link.action('hall:read');
   }, [stale]);
-  useFocusWhen(!menu && !!fields, root);
+  useFocusWhen(!menu && !result && !!fields, root);
   const v = voiceOf(hero),
     calling = self?.calling ?? 'sword';
   const [blow, cast] = BLOWS[calling];
@@ -564,7 +589,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
   const challenge = frame?.warden && 'count' in frame.warden ? frame.warden : undefined;
   const waiting =
     frame?.warden && 'wait' in frame.warden && (pinId === 'boss' || (self && distance(self, places.boss) < 12));
-  const modal = (!!choice && !trying) || !!menu || !!frame?.dead || lost || !!blocked || !!status || stale;
+  const modal = (!!choice && !trying) || !!menu || !!result || !!frame?.dead || lost || !!blocked || !!status || stale;
   const ways = hero && frame && (
     <>
       <div className="world-row">
@@ -602,7 +627,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
   };
   // Everything a page is drawn from. What is missing here still follows within a second.
   const seen = [
-    ...[at?.id, hero, hall, team, ping, fights, friends, ended, actors.length, at?.tab, game?.mute, goal, pinId],
+    ...[at?.id, hero, hall, team, ping, fights, friends, arms, actors.length, at?.tab, game?.mute, goal, pinId],
     ...[status, lost, stale, sending, touch, game?.level, folded],
     frame && glance(frame),
     nearby.join(),
@@ -641,7 +666,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
           <SettingsPage mode="world" game={game} touch={touch} preview={!!frame.areaPreview} sound={game.level} reset={() => game.resetSettings()} say={v} />
         </>
       );
-    if (page === 'arena') return <WorldArena {...fields} view={fights} friends={friends} last={fights?.last ?? ended} />;
+    if (page === 'arena') return <WorldArena {...fields} view={fights} friends={friends} arms={arms} bring={bring} />;
     if (page === 'journal')
       return (
         <WorldJournal
@@ -821,6 +846,12 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
   }, [game, modal, ready]);
   const two = !!second && offered && !menu;
   useLayoutEffect(() => {
+    if (game) game.choosing = pausing;
+  }, [game, pausing]);
+  useLayoutEffect(() => {
+    if (game) game.lingers = apart && !!result;
+  }, [game, apart && !!result]);
+  useLayoutEffect(() => {
     if (game) game.offersTwo = two;
   }, [game, two]);
   useEffect(() => {
@@ -917,6 +948,8 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
               )}
               {trying ? (
                 <div className="hub-lesson">{craftsmen[choice!.calling!].name} · Đỡ khi vòng đỏ khép lại</div>
+              ) : apart && duel ? (
+                fights?.match && <Plate match={fights.match} duel={duel} self={self} foe={actors.find((a) => a.id === duel.opponents[0])} />
               ) : (
                 <>
                   <Dial
@@ -952,10 +985,10 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
                       <button className="wave__detail world-track" onClick={() => openPage('versus')}>
                         <span>
                           {duel.count
-                            ? (duel.rest || pausing ? 'Nghỉ · ' : 'Chuẩn bị · ') + duel.count
+                            ? (duel.rest ? 'Nghỉ · ' : 'Chuẩn bị · ') + duel.count
                             : Math.floor(duel.left / 60) + '′' + String(duel.left % 60).padStart(2, '0')}
                         </span>
-                        <span>{duel.count && !duel.rest && !pausing ? 'Hủy' : 'Rút'}</span>
+                        <span>{duel.count && !duel.rest ? 'Hủy' : 'Rút'}</span>
                       </button>
                     ) : hunt && dest ? (
                       <button className="wave__detail world-track" onClick={() => openPage('hunts')}>
@@ -1034,11 +1067,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
                               ? 'Hồi sinh sau ' + duel.respawn + ' giây'
                               : duel.protection
                                 ? 'Bảo hộ · ' + duel.protection + ' giây'
-                                : apart
-                                  ? [t('arena.standing', standing(duel)), ...(duel.count ? [] : [t('arena.tally', tally(duel))])]
-                                      .map(whole)
-                                      .join('\u00a0· ')
-                                  : 'Bên ' + (duel.side + 1) + ' · ' + duel.score.join(' – ')
+                                : 'Bên ' + (duel.side + 1) + ' · ' + duel.score.join(' – ')
                             : apart
                               ? search
                                 ? search.wide
@@ -1078,7 +1107,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
                   </div>
                 </>
               )}
-              {!trying && guardian && !gate && (
+              {!trying && guardian && !gate && !(apart && duel) && (
                 <LordBar
                   short={!run && !duel && guardian.kind !== 'warden'}
                   foes={foes.map((a) => ({
@@ -1141,7 +1170,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
                   </p>
                 </section>
               )}
-              {fights?.match && duel && duel.count > 0 && !pausing && <Facing match={fights.match} me={self.id} />}
+              {fights?.match && duel && duel.count > 0 && !pausing && <Found match={fights.match} duel={duel} me={self.id} />}
               {fights?.match && duel && pausing && <Pause {...{ hero, duel, send }} match={fights.match} me={self.id} />}
               {alert && !modal && (
                 <div className="hub-alert" role="status">
@@ -1171,6 +1200,22 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
               )}
             </div>
             {soul && !modal && <SoulScene taken={soul} close={endScene} />}
+            {result && (
+              <Result
+                key={result.id}
+                {...{ hero, touch, busy, send, exit }}
+                last={result}
+                me={self.id}
+                counted={blows.current.of(result.id)}
+                view={apart ? fights : undefined}
+                open={!menu && !status && !stale && !frame.dead}
+                level={arms.level}
+                notice={notice}
+                called={!!asked}
+                close={closeResult}
+                shift={game.shiftForSheet}
+              />
+            )}
             {touch && <RotateTip mode="world" hidden={modal || (strong && !frame.areaPreview)} />}
             {!modal && touch && (
               <div className="touch" key={String(portrait)}>

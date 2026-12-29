@@ -1,0 +1,579 @@
+/*
+ * A match in the arena: who fights whom above it, what is said between the rounds, and how it ended. His own things are
+ * ivory and cold blue, those of the other one vermilion, on the pages of both. In the middle of the screen both of them
+ * stand, so nothing of this lies there.
+ */
+@import './screens.css';
+
+.world {
+  /* The plate and what stands under it. */
+  --plate: min(760px, 100vw - 2 * var(--rim));
+  --clock: 92px;
+  --under-plate: calc(var(--north) + 118px);
+}
+.world .bout {
+  position: absolute;
+  top: var(--north);
+  left: 50%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--clock) minmax(0, 1fr);
+  gap: 14px;
+  width: var(--plate);
+  padding: 5px 62px var(--space-4);
+  background: linear-gradient(90deg, transparent, rgb(var(--ink) / 0.86) 14% 86%, transparent);
+  transform: translateX(-50%);
+  font: 500 var(--type-2)/1.35 var(--body);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.world .bout p {
+  margin: 0;
+}
+.world .bout :is(.bout__name, .bout__line) {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-5);
+}
+.world .bout [data-foe] :is(.bout__name, .bout__line) {
+  flex-direction: row-reverse;
+}
+.world .bout__name b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--type-6);
+  font-weight: inherit;
+  line-height: 1.2;
+}
+.world .bout__name span {
+  font-size: var(--type-4);
+}
+.world .bout__line {
+  color: var(--text-soft);
+  white-space: nowrap;
+}
+.world .bout__line i:not(.lozenge) {
+  font-style: normal;
+}
+/* Both bars grow out of the clock, and are pointed where they end. */
+.world .bout__bar {
+  height: 11px;
+  margin: 3px 0 5px;
+  background: rgb(var(--ink) / 0.8);
+  clip-path: polygon(0 0, 96% 0, 100% 50%, 96% 100%, 0 100%);
+}
+.world .bout__side:not([data-foe]) .bout__bar {
+  transform: scaleX(-1);
+}
+.world .bout [data-foe] .meter__fill {
+  background: rgb(var(--danger));
+}
+.world .bout__won {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  gap: 9px;
+  padding-inline: 3px;
+  color: rgb(var(--soul));
+}
+.world .bout [data-foe] .bout__won {
+  flex-direction: row;
+  color: rgb(var(--danger-text));
+}
+.world .bout__won .lozenge {
+  width: 10px;
+  height: 10px;
+}
+.world .bout__clock {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  color: var(--text-soft);
+  white-space: nowrap;
+}
+.world .bout__clock time {
+  color: var(--text);
+  font-size: var(--letter-clock);
+  line-height: 1;
+}
+
+/* What is said while nobody can strike. */
+.world .bout-banner {
+  position: absolute;
+  top: var(--under-plate);
+  left: 50%;
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  width: max-content;
+  max-width: calc(100vw - 2 * var(--rim));
+  padding: 10px 90px 14px;
+  background: linear-gradient(90deg, transparent, var(--shade) 16% 84%, transparent);
+  transform: translateX(-50%);
+  text-align: center;
+  font: 500 var(--type-3)/1.4 var(--body);
+  font-variant-numeric: lining-nums tabular-nums;
+  animation: appear var(--pace-move) backwards;
+}
+.world .bout-banner :is(h2, p) {
+  margin: 0;
+}
+.world .bout-banner h2 {
+  font-size: var(--letter-round);
+  line-height: 1.12;
+}
+.world .bout-banner p {
+  color: var(--text-soft);
+}
+.world .bout-banner .bout-banner__next {
+  color: rgb(var(--soul));
+  font-size: var(--type-4);
+}
+
+/* The sets for the next round, and what both fight with. */
+.world :is(.bout-sets, .bout-gear, .bout-sets__alike) {
+  position: absolute;
+  bottom: var(--south);
+  left: 50%;
+  width: 530px;
+  margin: 0;
+  transform: translateX(-50%);
+  font: 500 var(--type-2)/1.4 var(--body);
+  font-variant-numeric: lining-nums tabular-nums;
+  animation: appear var(--pace-move) backwards;
+}
+.world .bout-sets__alike {
+  width: max-content;
+  max-width: 530px;
+  padding: var(--space-4) var(--space-7);
+  background: var(--shade);
+}
+.world .bout-sets {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+}
+.world .bout-sets > p {
+  margin: 0;
+  padding: var(--space-1) var(--space-5);
+  background: var(--shade);
+}
+.world .bout-sets__all {
+  display: flex;
+  gap: var(--space-2);
+  width: 100%;
+}
+.world .bout-set {
+  display: grid;
+  flex: 1 1 0;
+  align-content: start;
+  gap: var(--space-1);
+  min-width: 0;
+  min-height: 86px;
+  padding: 8px 12px 10px;
+  background: var(--shade);
+  color: var(--text);
+  text-align: left;
+  transition: background var(--pace-quick);
+}
+.world .bout-set:hover,
+.world .bout-set[aria-pressed='true'] {
+  background: linear-gradient(rgb(var(--paper) / 0.1), rgb(var(--paper) / 0.1)), var(--shade);
+}
+.world .bout-set[aria-pressed='true'] {
+  box-shadow: inset 0 -2px rgb(var(--paper));
+}
+.world .bout-set b {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: var(--type-6);
+  font-weight: inherit;
+  line-height: 1.2;
+}
+.world .bout-set span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.world .bout-set small {
+  color: var(--text-soft);
+  font-size: inherit;
+}
+.world:is([data-touch='true'], [data-pad]) .bout-set .key {
+  display: none;
+}
+.world .bout-gear {
+  padding: var(--space-4) var(--space-6);
+  background: var(--shade);
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.world .bout-gear :is(th, td) {
+  padding: 3px var(--space-4);
+  font-weight: inherit;
+  text-align: right;
+}
+.world .bout-gear td {
+  white-space: nowrap;
+}
+.world .bout-gear thead th {
+  color: var(--text-soft);
+}
+.world .bout-gear tbody th {
+  max-width: 130px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+.world .bout-gear tbody th {
+  color: rgb(var(--soul));
+}
+.world .bout-gear [data-foe] th {
+  color: rgb(var(--danger-text));
+}
+/* What is said in passing keeps clear of all this. */
+.world .hud:has(.bout) > .notes {
+  top: auto;
+  bottom: var(--south);
+}
+.world .hud:has(.bout):has(.bout-sets, .bout-gear, .bout-sets__alike) > .notes {
+  bottom: calc(var(--south) + 132px);
+}
+
+@media (--small) {
+  .world {
+    --clock: 48px;
+    --under-plate: calc(var(--north) + 62px);
+  }
+  .world .bout {
+    gap: var(--space-5);
+    padding: 3px var(--space-5) var(--space-3);
+    background: linear-gradient(90deg, transparent, rgb(var(--ink) / 0.86) 6% 94%, transparent);
+  }
+  .world .bout__name b {
+    font-size: var(--type-4);
+  }
+  .world .bout__name span {
+    font-size: var(--type-3);
+  }
+  .world .bout__bar {
+    height: 8px;
+    margin: 1px 0 3px;
+  }
+  .world .bout__line {
+    font-size: var(--type-1);
+  }
+  /* The number says enough. */
+  .world .bout__line i:not(.lozenge) {
+    display: none;
+  }
+  .world .bout__won .lozenge {
+    width: 8px;
+    height: 8px;
+  }
+  .world .bout-banner {
+    gap: 0;
+    padding: 3px 60px 5px;
+    font-size: var(--type-2);
+  }
+  .world .bout-banner .bout-banner__next {
+    font-size: var(--type-3);
+  }
+  .world :is(.bout-sets, .bout-gear) {
+    font-size: var(--type-1);
+  }
+  .world .bout-set {
+    min-height: 72px;
+    padding: 4px 8px 6px;
+    gap: 0;
+  }
+  .world .bout-set b {
+    font-size: var(--type-4);
+  }
+}
+/* Beside the coin above, and between the two thumbs below. */
+@media (--side) {
+  .world .bout {
+    left: calc(50% + var(--coin) / 2 + var(--read) / 2);
+    width: min(412px, 100vw - 2 * var(--rim) - var(--coin) - var(--read) - 24px);
+  }
+  .world .bout-banner {
+    left: 50%;
+  }
+  .world[data-touch='true'] :is(.bout-sets, .bout-gear, .bout-sets__alike) {
+    left: calc(var(--edge) + var(--stick) + 88px);
+    right: calc(var(--east) + 2 * var(--thumb) + var(--thumb-gap) + 12px);
+    width: auto;
+    transform: none;
+  }
+}
+@media (--upright) {
+  .world {
+    --under-plate: calc(var(--north) + 146px);
+  }
+  .world .bout {
+    top: calc(var(--north) + 80px);
+  }
+  .world :is(.bout-sets, .bout-gear, .bout-sets__alike) {
+    width: calc(100vw - 2 * var(--rim));
+  }
+  .world .bout-gear {
+    padding-inline: var(--space-3);
+  }
+  .world .bout-gear :is(th, td) {
+    padding-inline: var(--space-2);
+  }
+  .world .bout-set span {
+    -webkit-line-clamp: 3;
+  }
+  .world[data-touch='true'] :is(.bout-sets, .bout-gear, .bout-sets__alike) {
+    bottom: calc(var(--south) + 2 * var(--thumb) + var(--thumb-gap) + 16px);
+  }
+}
+
+/* How it ended. One column at the left, and he himself beside it. */
+.world .result {
+  --margin: 26px;
+  display: grid;
+  grid-template: 'main' auto 'more' minmax(0, 1fr) 'next' auto / minmax(0, 700px);
+  gap: 14px;
+  padding-left: max(56px, env(safe-area-inset-left));
+  overflow-y: auto;
+  background:
+    linear-gradient(90deg, rgb(var(--ink) / 0.95), rgb(var(--ink) / 0.9) 47%, rgb(var(--ink) / 0.34) 66%, rgb(var(--ink) / 0.1)),
+    linear-gradient(0deg, rgb(var(--ink) / 0.7), transparent 30%);
+  font: 500 var(--type-3)/1.45 var(--body);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.world .result :is(h2, h3, p, ol) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.world .result small,
+.world .result__soft {
+  color: var(--text-soft);
+  font-size: var(--type-2);
+}
+.world .result__main {
+  grid-area: main;
+  display: grid;
+  gap: 14px;
+}
+.world .result__title {
+  font-size: var(--letter-end);
+  line-height: 1.05;
+}
+.world .result header p {
+  font-size: var(--type-4);
+}
+.world .result__more {
+  grid-area: more;
+  display: grid;
+  align-content: start;
+  gap: 14px;
+}
+.world :is(.result__rounds, .result__might, .result__blows) {
+  padding-top: var(--space-6);
+  border-top: 1px solid rgb(var(--paper) / 0.16);
+}
+.world .result__rounds {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-7);
+  border-top: 1px solid rgb(var(--paper) / 0.16);
+  padding-top: var(--space-6);
+}
+.world .result__rounds li {
+  display: grid;
+  align-content: start;
+}
+.world .result__rounds span {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--text-soft);
+  font-size: var(--type-2);
+}
+.world .result__rounds .lozenge {
+  width: 9px;
+  height: 9px;
+  margin-left: 2px;
+  background: currentColor;
+}
+.world .result__rounds [data-won='true'] .lozenge {
+  color: rgb(var(--soul));
+}
+.world .result__rounds [data-won='false'] .lozenge {
+  color: rgb(var(--danger-text));
+}
+.world .result__rounds b {
+  font-size: var(--type-6);
+  font-weight: inherit;
+  line-height: 1.25;
+}
+.world .result__might {
+  display: flex;
+  gap: 30px;
+}
+.world .result__might p:not(.result__gap) {
+  flex: none;
+  color: var(--text-soft);
+  font-size: var(--type-2);
+}
+.world .result__might p b.display {
+  display: block;
+  color: var(--text);
+  font-size: var(--type-8);
+  font-weight: inherit;
+  line-height: 1.2;
+}
+.world .result__gap {
+  display: grid;
+  align-content: center;
+}
+.world .result__gap b {
+  font-weight: inherit;
+}
+.world .result__gap span {
+  color: var(--text-soft);
+}
+.world .result__blows {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 40px;
+}
+.world .result__hits {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: start;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-5);
+}
+.world .result__hits h3 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--type-5);
+  font-weight: inherit;
+}
+.world .result__hits p {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 106px minmax(0, 1fr) 52px;
+  align-items: center;
+  gap: var(--space-5);
+}
+.world .result__hits p span:last-child {
+  text-align: right;
+}
+.world .result__hits .meter {
+  height: 4px;
+  background: rgb(var(--paper) / 0.22);
+  box-shadow: none;
+}
+.world .result__hits[data-foe] .meter__fill {
+  background: rgb(var(--danger));
+}
+.world .result__stopped {
+  grid-column: 1 / -1;
+}
+.world .result__next {
+  grid-area: next;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-9);
+}
+.world .result__next .button:not(.button--primary) {
+  font-size: var(--type-5);
+}
+.world .result__next p {
+  flex-basis: 100%;
+  min-height: 1.45em;
+  color: var(--text-soft);
+}
+.world .result__next [data-refused='true'] {
+  color: rgb(var(--danger-text));
+}
+/* It has been asked, and a second press takes that back. */
+.world .result__waits {
+  min-height: 54px;
+  padding: 0 var(--space-9);
+  background: rgb(var(--paper) / 0.08);
+  box-shadow: inset 0 -2px rgb(var(--soul));
+  color: rgb(var(--soul));
+  font-size: var(--type-6);
+}
+@media (--small) {
+  .world .result {
+    --margin: 14px;
+    grid-template: 'main' auto 'more' 1fr 'next' auto / minmax(0, 1fr);
+    gap: var(--space-5);
+    padding-left: max(20px, env(safe-area-inset-left));
+    padding-right: max(20px, env(safe-area-inset-right));
+    background: rgb(var(--ink) / 0.84);
+    line-height: 1.38;
+  }
+  .world :is(.result__main, .result__more) {
+    gap: var(--space-5);
+  }
+  .world .result small,
+  .world .result :is(.result__rounds span, .result__might p:not(.result__gap), .result__soft) {
+    font-size: var(--type-1);
+  }
+  .world .result header p {
+    font-size: var(--type-3);
+  }
+  .world .result__rounds {
+    gap: var(--space-5);
+    padding-top: var(--space-4);
+  }
+  .world .result__rounds b {
+    font-size: var(--type-5);
+  }
+  .world .result__might {
+    gap: var(--space-7);
+    padding-top: var(--space-4);
+  }
+  .world .result__blows {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-5);
+    padding-top: var(--space-4);
+  }
+  .world .result__hits p {
+    grid-template-columns: 96px minmax(0, 1fr) 52px;
+  }
+  .world .result__next {
+    gap: 0 var(--space-7);
+  }
+  .world .result__next .button:not(.button--primary) {
+    font-size: var(--type-4);
+  }
+  .world :is(.result__next .button--primary, .result__waits) {
+    min-height: 46px;
+    font-size: var(--type-6);
+  }
+}
+/* Two columns, and what comes next under both. */
+@media (--side) {
+  .world .result {
+    grid-template: 'main more' minmax(0, 1fr) 'next next' auto / minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--space-4) 34px;
+  }
+  .world .result__main {
+    align-content: start;
+    gap: var(--space-7);
+  }
+  .world .result__more > :first-child {
+    padding-top: 0;
+    border-top: 0;
+  }
+  .world .result__next p {
+    flex-basis: auto;
+    margin-left: auto;
+  }
+}
