@@ -73,6 +73,53 @@ How a warning on the ground stands out was measured on pictures of the same mome
 
 **The snow** flickered while the camera moved: over the same walk 2.07% of the pixels of the ground were single specks with the glints, 1.38% without them, and 1.40% with the flag off. The ground still changes more from one picture to the next than with the flag off, by 6.1 of 255 on average against 3.9, because the new snow has more contrast.
 
+## Plants and wind of the scenery, December 2026
+
+This too is behind the flag `scenery`, off by default. With it off the Tower (48 pictures) and the open world (72 pictures) are the same as before to within 1 of 255 at all three levels. Below, "before" is `398344f` with `?try=scenery`, and "after" the same with this step, unless a line says that the flag itself was turned off and on.
+
+**What is drawn.** In the Tower the trunks of the trees and the rack of the bell go along with the rest of the stone and wood, and what is out of sight is left out by cell. The four seasons have plants of their own, and still less is drawn than before. 95th percentile, spring, summer, autumn and winter:
+
+| Tower | Draw calls before | After | Triangles before, thousands | After |
+| --- | ---: | ---: | ---: | ---: |
+| Low | 98, 101, 111, 107 | 85, 86, 98, 96 | 1,020, 870, 1,088, 946 | 792, 726, 830, 780 |
+| Medium | 138, 144, 152, 151 | 119, 123, 133, 135 | | |
+| High | 138, 144, 152, 151 | 119, 123, 133, 135 | 1,485, 1,251, 1,530, 1,384 | 1,273, 1,182, 1,260, 1,188 |
+
+- `budgets.mjs` with the flag off → on: 130.3 → 111.3 draw calls and 1.300 → 1.101 million triangles on high, 94.5 → 81.6 and 865 → 676 thousand on low. The estimate of GPU memory grows by 5 MB (105 → 110 and 84 → 89), and there are 142 programs instead of 137.
+- In 35 fixed scenes of the open world draw calls move by −1 to +1 on low and −4 to +3 on high, and in 20 on medium by −3 to +2. The most triangles saved are 50 thousand on low, 82 on medium and 72 on high. The most added are 3 thousand on low and 12 on high.
+- `world-profile.mjs`, four players, flag off → on, two runs: 48, 49 → 48, 47 of 62 draw calls on low, 61, 59 → 58, 60 of 96 on medium. Twenty players: 83 → 63 of 102 and 103 → 95 of 160. That script does not know high.
+- `world-memory.mjs`: no window is over its budget, and off and on are the same to within 1 MB.
+- No file is added. The code of the Tower grows by 8 kB packed.
+
+**Time.** The set of the open world takes longer to build, once, while it loads. A test that builds it without the graphics card needed 113 ms with the flag off and 270 with it on. A quarter of that went into looking for corners that lie together and for trails nearby. Both are faster now, with the same shapes to the last corner. Taken in turns, four times each, the flag cost 2.0 to 2.8 times the time without it before that change, and 1.7 to 2.0 times after it.
+
+Frames were taken in turns in one browser, with the card made to finish every one: flag off, on, off, on, and `398344f`. The machine was busy with other work. "Itself" is the same build with the same flag against itself.
+
+| | Flag off → on | Against `398344f` | Itself, at most |
+| --- | ---: | ---: | ---: |
+| Tower, low | −2.9 to +4.6% | −6.2 to −0.9% | 6.2% |
+| Tower, high | −6.8 to −0.6% | −11.7 to −6.4% | 5.5% |
+| Open world, low: dock, camp, four at the gate | +1.1 to +6.6% | −3.3 to +1.8% | 4.5% |
+| Open world, low: lake, three runs | +2.4 to +14.1% | −1.9 to +5.3% | 4.4% |
+| Open world, low: lake, two more with 10.6 to 11.5 of 12 cores in use | −17.3 to +1.3% | −7.8 to +10.3% | 12.6% |
+| Open world, high: camp | +1.7, +6.5% | −1.0, −0.6% | 4.1% |
+| Open world, high: lake, three runs | +0.4 to +12.4% | −3.3 to +6.7% | 7.6% |
+
+So it is **still not shown that the lake on low stays under 5%** of the flag off, as it was not after the step before. There it is about 0.2 ms of 3, most of it from the light and the materials. In the real game with four players (`world-profile.mjs`, two runs) the 95th percentile on low was 23.1 and 20.7 ms with the flag on and 23.0 and 23.4 with it off, under the 33.3 of the plan. On medium it was 18.9 and 21.3 ms with it on and 18.7 and 22.3 with it off, where the plan allows 20: one run of two was over, both ways.
+
+**A warning on the ground** stands out as much as before. Measured as above, on four to eight pictures for each season:
+
+| | Spring | Summer | Autumn | Winter |
+| --- | ---: | ---: | ---: | ---: |
+| Open world, high | 38.8 → 38.7 | 44.2 → 44.2 | 35.2 → 38.6 | 53.5 → 53.6 |
+| Open world, low | 38.5 → 38.5 | 43.5 → 43.5 | 34.9 → 37.9 | 47.5 → 47.6 |
+| Tower, high | 42.2 → 42.2 | 39.2 → 39.2 | 35.0 → 35.0 | 49.4 → 49.4 |
+| Tower, low | 43.1 → 43.1 | 38.8 → 38.8 | 36.7 → 36.7 | 52.5 → 52.4 |
+
+The Tower on high was run three times with the build before and three times with the one after. The fight falls out in one of two ways there: the build before gave 51.4, 49.4 and 51.4 for winter, the one after 49.4 each time. The table compares the runs with the same fight. In spring no single picture of the open world loses more than 0.1.
+
+**The dry grass of autumn** first had the colour of straw, and the low sun made it orange, close to embers. It is greyer now. On a walk on high, loud pixels of the hues next to the red of a warning were 1,467 before this step, 1,784 with the straw and 915 now, and loud orange ones 1,830, 9,953 and 8,268. A test looks at every plant in the sun of its season and fails if one comes near that red.
+
 ## Room for more picture, December 2026
 
 What stands still in the open world is now drawn by kind: all that has the same shape and the same material is one draw, however much of it is in view (`src/render/shore/copies.ts`). The rows are written again only when other pieces come into view. Triangles stay within 3.3% of what they were in every scene, and in most of them they are the same.
