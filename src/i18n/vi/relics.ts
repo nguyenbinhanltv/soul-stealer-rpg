@@ -30,7 +30,7 @@ export default areaLike<typeof english>()({
   tide: 'Ngọc Giao Long',
   tideRule: 'Nước không cuốn được bạn và băng không làm bạn trượt chân.',
   veil: 'Ngọc Hồ Ly',
-  veilRule: 'Ngoài bãi, bạn lướt là quái đang đuổi mà bạn chưa đánh trúng mất dấu bạn.',
+  veilRule: 'Ngoài bãi, bốn giây không đánh trúng ai thì bạn lướt là quái đang đuổi mất dấu bạn.',
 
   none: 'Để trống',
   worn: 'Đang mang',

@@ -290,6 +290,8 @@ export class Zone {
   readonly hits = new Map<Mob, Hit[]>();
   /** Who has slipped away from a foe with the jade of the fox. It does not see them until they have struck it. */
   private readonly lost = new WeakMap<Mob, Set<string>>();
+  /** When somebody last struck a foe of the field. */
+  private readonly struck = new WeakMap<Fighter, number>();
   gate = emptyGate();
   deaths = 0;
   t = 0;
@@ -1381,11 +1383,13 @@ export class Zone {
   private roams(m: Mob) {
     return !m.child && m.kind !== 'warden' && m.kind !== 'dummy' && !this.challenge;
   }
-  /** Whatever runs after him and has not been struck by him has nobody to go after any more. Who is about to strike him keeps
-   * him in sight, so that nobody is rid of a foe by stepping out of its blow. */
+  /** Whatever runs after him has nobody to go after any more, once he has let everybody be for a while: it helps whoever wants
+   * to get away, and gives whoever hunts no foe less at his back. Who is about to strike him keeps him in sight, so that nobody
+   * is rid of a foe by stepping out of its blow. */
   private slipAway(p: Fighter) {
+    if (this.t - (this.struck.get(p) ?? -Infinity) < sec(4)) return;
     for (const m of this.mobs.values())
-      if (m.target === p.id && !m.warn && !m.credit[p.id] && this.roams(m)) this.lost.set(m, (this.lost.get(m) ?? new Set()).add(p.id));
+      if (m.target === p.id && !m.warn && this.roams(m)) this.lost.set(m, (this.lost.get(m) ?? new Set()).add(p.id));
   }
   private notices(m: Mob, p: Fighter) {
     return p.worn.robe !== 'leaf' || p.combat > this.t || !this.roams(m);
@@ -1667,6 +1671,7 @@ export class Zone {
     for (const hit of hits) {
       const p = hit.from;
       p.combat = t + sec(5);
+      this.struck.set(p, t);
       this.lost.get(m)?.delete(p.id);
       if (m.kind === 'gate') {
         const open = this.open;

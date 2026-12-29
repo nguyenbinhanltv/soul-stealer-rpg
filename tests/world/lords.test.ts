@@ -1178,11 +1178,16 @@ it('tells everybody in his own language what to do, and calls the shadows what i
   for (const kind of lordKinds) {
     const opened = open(kind, 2, true),
       { r } = opened,
-      told = new Set<string>();
+      told = new Set<string>(),
+      looked = new Set<string>();
     let most = 0;
     play(opened, () => {
       const { hint, said } = r.view('0'),
-        { hint: asked, foes } = said!;
+        { hint: asked, foes } = said!,
+        now = JSON.stringify([hint, said, [...r.zone.mobs.keys()]]);
+      // Most ticks say what the one before has said.
+      if (looked.has(now)) return false;
+      looked.add(now);
       expect(readSaid(asked)).toBe(asked);
       expect(hint).toBe(textOf(asked));
       expect(read(asked)).toBe(lines[asked[0].code.split('.')[1]]);

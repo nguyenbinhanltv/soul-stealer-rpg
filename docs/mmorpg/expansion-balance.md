@@ -136,7 +136,7 @@ Cờ `relics` bật phần này, mặc định tắt. Khi tắt, mọi con số 
 | Ngọc Vọng Chuông | Chủ chuông | Trong hai giây sau khi mất máu, đánh trúng kẻ gây ra là lấy lại một phần ba. |
 | Ngọc Giao Long | Giao Long, cần cờ `lords` | Nước không cuốn được bạn và băng không làm bạn trượt chân. |
 | Áo Vạn Cốt | Vạn Cốt, cần cờ `lords` | Đòn của quái đáng lẽ hạ bạn chỉ để bạn còn 1 HP, hồi đầy rồi mới được thêm lần nữa. |
-| Ngọc Hồ Ly | Cửu Vĩ Hồ, cần cờ `lords` | Ngoài bãi, bạn lướt là quái đang đuổi mà bạn chưa đánh trúng mất dấu bạn. |
+| Ngọc Hồ Ly | Cửu Vĩ Hồ, cần cờ `lords` | Ngoài bãi, bốn giây không đánh trúng ai thì bạn lướt là quái đang đuổi mất dấu bạn. |
 
 **Đo bằng bot ngày 29/12/2026**, `node scripts/verify/world-relics.mjs --seeds=16 --hunts=12`: ba lớp, bảy lối đánh, 16 trận với mỗi thủ lĩnh và 12 lượt săn trong rừng trúc cho mỗi bộ. Mỗi bộ so với chính lối đánh ấy khi không mặc gì. Tổng năm thủ lĩnh, từng thủ lĩnh và rừng trúc đều không được nhanh hơn 5%, vượt là lệnh báo lỗi. Cặp đo ở hai lối nhanh nhất, riêng cặp có Áo Bóng Lò đo ở cả bảy lối.
 
@@ -177,7 +177,7 @@ Cờ `lords` mở thêm ba phụ bản, mỗi nơi một trận, cho 1–4 ngư�
 
 Mức cho phép là 1.122. Thêm `--each` thì đo lần lượt cả mười hai áo và ngọc: ở Vực Rồng cao nhất vẫn 770, ở Động Hồ Ly 783. Ở hai phụ bản cũ, mặc món mới vẫn cao nhất 1.116.
 
-Ngọc Hồ Ly từng làm mọi quái mất dấu mỗi khi lướt: Kiếm tu hay né săn nhanh hơn 7,2%, người vừa lướt vừa đuổi lại chậm đi tới 17% vì quái bỏ về chỗ. Luật bây giờ chỉ tính con đang chạy theo mà chưa bị đánh. Đo 24 lượt săn cho mỗi lối đánh: từ −1,2% tới 4,8%, dưới mức 5%.
+Ngọc Hồ Ly từng làm mọi quái mất dấu mỗi khi lướt: Kiếm tu hay né săn nhanh hơn 7,2%, người vừa lướt vừa đuổi lại chậm đi tới 17% vì quái bỏ về chỗ. Luật thứ hai chỉ tính con chưa bị đánh, và đạt mức 5% cho tới khi Kiếm tu có bốn chiêu (`skills_sword`): khi đó lại nhanh hơn 7,2%. Luật bây giờ chờ người chơi bốn giây không đánh trúng ai, nên ngọc giúp người muốn thoát chứ không giúp người đang săn. Đo 24 lượt săn cho mỗi lối đánh của cả ba lớp: từ −0,1% tới 0,8%.
 
 <a id="forge"></a>
 ## 2. Giá rèn, phẩm chất và khả năng tự kiếm
