@@ -494,18 +494,30 @@ export class WorldActor {
       this.deferred += dt;
       if (distance > FAR && this.deferred < SELDOM && !changed && !turns && !alarm) return;
       this.restoreBow();
-      // All of him is in one clip here, so his legs win over the hand that keeps a wheel up.
-      const walks = !!moveOf(a)?.holds;
-      const usual = walks ? (dt > 0 && moved / dt > 1 ? 'run' : 'idle') : clipOf(a, (name) => motion.has(name));
+      // All of him is in one clip here, so his legs win over the hand that keeps a wheel up, until he stands.
+      const holds = !!moveOf(a)?.holds;
+      const usual = holds && dt > 0 && moved / dt > 1 ? 'run' : clipOf(a, (name) => motion.has(name));
+      if (changed) {
+        this.ahead = holds ? stretches(a, tick, motion.duration(usual) * HZ) : [];
+        this.stretch = undefined;
+      }
+      const next = this.goOn(this.deferred, tick);
+      const part = usual === 'run' ? undefined : this.stretch;
       const calm = bearing && !riding && (usual === 'idle' ? bearing.clip : usual === 'run' ? bearing.gait : undefined);
       const clip = calm && motion.has(calm) ? calm : usual;
       const round = clip === 'turn_l' || clip === 'turn_r';
       const loop = (!!calm && !round) || clip === 'move' || clip === 'idle' || clip === 'run' || (this.ownPace && clip === greetingClip);
       const falls = this.ownPace && clip === 'death';
       const seconds = motion.duration(clip);
-      if (changed || turns || ((calm || walks) && clip !== this.shown)) motion.play(clip, calm ? 0.2 : 0.09, 0, loop ? 0 : falls ? 1 : seconds / (round ? ROUND.seconds : this.duration));
+      if (part) {
+        const { from, to } = part;
+        if (next || clip !== this.shown) motion.play(clip, 0.09, 0, (to - from) / HZ / part.seconds, { from: from / HZ, to: to / HZ });
+        motion.seek((from + (to - from) * Math.min(1, part.elapsed / part.seconds)) / HZ);
+      } else {
+        if (changed || turns || ((calm || holds) && clip !== this.shown)) motion.play(clip, calm ? 0.2 : 0.09, 0, loop ? 0 : falls ? 1 : seconds / (round ? ROUND.seconds : this.duration));
+        motion.seek(loop ? this.elapsed % seconds : falls ? Math.min(this.elapsed, seconds) : seconds * (round ? bearing!.progress : progress));
+      }
       this.shown = clip;
-      motion.seek(loop ? this.elapsed % seconds : falls ? Math.min(this.elapsed, seconds) : seconds * (round ? bearing!.progress : progress));
       motion.update(this.deferred);
       if (clip === greetingClip && !hostile) this.salute(tick);
       if (this.sway) {

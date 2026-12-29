@@ -91,3 +91,5 @@ export const lacks = (_id: string, _has: Needs): Reason | undefined => undefined
 export const heard = (_skill: string, _stage = 0): Heard | undefined => undefined;
 /** The stages of a skill that his own page shows without waiting for the region, and in which frame. */
 export const led = (_skill: string): readonly (readonly [stage: number, frame: number])[] | undefined => undefined;
+/** What there is to see of him while he has nothing else to do, and until when. */
+export const handOf = (_seen: Seen, _tick: number): { anim: string; until: number } | undefined => undefined;

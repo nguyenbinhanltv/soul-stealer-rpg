@@ -34,6 +34,7 @@ import { Warnings, bearing } from '../world/warnings';
 import { setWarning, SOUL_COLOR, HOSTILE_COLOR } from './palette';
 import { fallen } from '../world/reactions';
 import { kick, SkillLead, SwingLead, tremble } from '../world/hand';
+import { tables } from '../world/crafts/craft';
 import { isWay } from '../world/crafts/sword';
 import { jolt, type Marks as MoveMarks } from '../world/moves';
 import { answerText, flashColor, healthDrain } from './worldFeedback';
@@ -446,6 +447,12 @@ export class WorldView {
     a.companions?.dispose();
     a.actor.dispose();
   }
+  /** What is seen of him. His own page knows from `craft` what his hand does while he has nothing else to do, and goes on moving
+   * him by the pose he is really in. Of the others the region says so, see Interest. */
+  private handed(a: Pose, { craft, duel, tick }: Frame): Pose {
+    const hand = craft && !duel && (a.anim === 'idle' || a.anim === 'run') && tables[a.calling ?? 'sword'].handOf(craft, tick);
+    return hand ? { ...a, ...hand } : a;
+  }
   private play(v: Avatar, a: Pose, dt: number, own: boolean, link: WorldLink, time: number, stick: Point) {
     const goal = own ? this.predicted : a;
     const root = v.root;
@@ -464,7 +471,7 @@ export class WorldView {
     // His own strike takes him off at once. The region says so a moment later.
     if (own && animals?.[1] && !this.motion.riding(link.frame!)) animals = [a.id, null, animals[2], 0, animals[4]];
     v.actor.pose(
-      a,
+      own && link.frame ? this.handed(a, link.frame) : a,
       dt,
       tick,
       dx,
@@ -866,7 +873,8 @@ export class WorldView {
       shot.lift + Math.sin(shot.pitch) * shot.distance * zoom,
       this.eye.z + Math.cos(shot.pitch) * shot.distance * zoom,
     );
-    const age = frame.areaPreview ? time - this.impact : -1;
+    // Whatever may shake it says so itself: a third cut only where the area is tried, a skill wherever he has it.
+    const age = time - this.impact;
     const recoil = kick(age, this.settings.shake, !still, this.shake),
       quake = tremble(age, this.settings.shake, !still, this.shake);
     const rx = Math.sin(this.direction) * recoil, rz = Math.cos(this.direction) * recoil;

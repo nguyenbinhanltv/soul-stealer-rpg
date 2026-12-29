@@ -7,8 +7,9 @@ import type { IconName } from '../parts/icons';
 
 /** What the screen shows of the skills of one calling. */
 export interface Look {
-  /** By the name of the move: what it is called with room for a word on it, what it is called under a thumb, and its sign. */
-  skills: Partial<Record<string, { name: PlainKey; short: PlainKey; icon: IconName }>>;
+  /** By the name of the move: what it is called with room for a word on it, what it is called under a thumb, its sign, and what the
+   * page of techniques says of it. `takes`: what it needs if it has no rest. */
+  skills: Partial<Record<string, { name: PlainKey; short: PlainKey; icon: IconName; says: PlainKey; takes?: PlainKey }>>;
   /** What a slot is called in the list of keys. */
   slots: Partial<Record<Slot, PlainKey>>;
   /** Why one of them did nothing, unless every calling knows that reason. */

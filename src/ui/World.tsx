@@ -1193,7 +1193,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
                   >
                     {v('Chém')}
                   </TouchButton>
-                  {skillsShown(frame, self, true, actors).map(({ slot, id, rest, ready, lit }) => {
+                  {skillsShown(frame, self, true, actors).map(({ slot, id, rest, lacks, ready, lit }) => {
                     const { icon, label } = face(id, calling, craft, t, v, 'short'),
                       Rings = craft && looks[calling].gauges?.[slot];
                     return (
@@ -1205,6 +1205,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
                         glyph={<Icon name={icon} brushed />}
                         className={'thumb--volley' + (lit ? ' thumb--lit' : '')}
                         ready={ready}
+                        lacks={!!lacks}
                         crest={
                           <>
                             {Rings && <Rings craft={craft} />}

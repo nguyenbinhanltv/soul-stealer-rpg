@@ -26,11 +26,11 @@ function Meters({ craft, t }: { craft: Seen; t: Say }) {
 /** What a swordsman sees of his skills. */
 export const sword: Look = {
   skills: {
-    cast: { name: 'keys.swordSkill', short: 'world.cast', icon: 'volley' },
-    thrust: { name: 'keys.thrust', short: 'world.thrust', icon: 'pierce' },
-    wheel: { name: 'keys.swordWheel', short: 'world.wheel', icon: 'whirl' },
-    myriad: { name: 'keys.swordRain', short: 'world.myriad', icon: 'rain' },
-    issen: { name: 'keys.issen', short: 'world.issen', icon: 'flash' },
+    cast: { name: 'keys.swordSkill', short: 'world.cast', icon: 'volley', says: 'world.saysCast' },
+    thrust: { name: 'keys.thrust', short: 'world.thrust', icon: 'pierce', says: 'world.saysThrust' },
+    wheel: { name: 'keys.swordWheel', short: 'world.wheel', icon: 'whirl', says: 'world.saysWheel', takes: 'world.takesHeat' },
+    myriad: { name: 'keys.swordRain', short: 'world.myriad', icon: 'rain', says: 'world.saysMyriad', takes: 'world.takesIntent' },
+    issen: { name: 'keys.issen', short: 'world.issen', icon: 'flash', says: 'world.saysIssen', takes: 'world.takesOpening' },
   },
   // Both of them stand on R.
   slots: { q: 'keys.thrust', e: 'keys.swordSkill', r: 'keys.swordRing', f: 'keys.issen' },

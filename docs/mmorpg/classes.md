@@ -90,14 +90,17 @@ Số nằm ở [`crafts/sword.ts`](../../src/world/crafts/sword.ts), luật ở 
 | --- | --- | --- | --- | --- |
 | Q | **Xuyên Vân:** lao 4,6 m xuyên mọi kẻ trên đường | Hồi 5,5 giây | Trước khung 8, trả nửa hồi chiêu. Từ khung 8 đi hết đường, không bất tử | Đi theo hướng đang lái, không lái thì theo hướng nhìn |
 | E | **Phi Kiếm** như cũ | Hồi như cũ. Không phóng được khi Kiếm Luân đang xoay | Kiếm đã rời tay thì vẫn bay | Ô mờ |
-| R | **Kiếm Luân:** kiếm xoay quanh người, bấm lần hai để phóng | 40 nhiệt. Nhiệt đến từ đòn trúng, hết trận thì nguội | Đòn nhẹ không ngắt. Ngã hoặc choáng nặng thì tan, không phóng | Vẫn mở |
+| R | **Kiếm Luân:** kiếm xoay quanh người, bấm lần hai để phóng | 50 nhiệt. Nhiệt đến từ đòn trúng, hết trận thì nguội | Đòn nhẹ không ngắt. Ngã hoặc choáng nặng thì tan, không phóng | Vẫn mở |
 | R | **Vạn Kiếm Quy Tông,** thay Kiếm Luân khi kiếm ý đầy | 100 kiếm ý, từ đỡ, né, hạ quái, Nhất Thiểm | Trước khung 45, mất nửa kiếm ý. Sau đó đòn vào giảm nửa | Vẫn gọi, trước mặt 4 m |
 | F | **Nhất Thiểm:** lướt qua kẻ đang sơ hở, 11 khung sau vết chém mới mở | Có kẻ **sơ hở** trong tầm | Không. Bất tử khung 4 đến 11 | Ô mờ. Cảm ứng thì ẩn hẳn |
 
-- **Sơ hở** ([`stances.ts`](../../src/world/stances.ts)): đánh đủ thì tư thế quái vỡ, hở 60 khung, trùm 90 khung, rồi 6 giây không vỡ nữa. Đỡ chuẩn thì vỡ ngay, trừ trùm.
+- **Sơ hở** ([`stances.ts`](../../src/world/stances.ts)): đánh đủ thì tư thế quái vỡ, hở 60 khung, trùm 90 khung, rồi 6 giây không vỡ nữa. Đỡ chuẩn thì vỡ ngay, trừ trùm. Quái nhỏ choáng suốt lúc hở. Trùm đánh nốt đòn đang ra rồi đứng yên cho tới khi hết hở, cả trong ải săn. Lực của trang bị không làm tư thế vỡ nhanh hơn hay chậm hơn.
 - **Quật ngã** dùng `goDown` của bước 3c: vòng phóng của Kiếm Luân và thanh kiếm lớn cuối Vạn Kiếm.
 - **Đang cưỡi thú** mà bấm chiêu thì xuống thú và ra chiêu trong cùng một lần bấm.
-- **Trang vẽ trước** những nhịp nó tự biết chắc (`led`). Ai bị trúng và lúc thanh kiếm lớn rơi thì chờ máy chủ.
+- **Trang vẽ trước** những nhịp nó tự biết chắc (`led`). Ai bị trúng và lúc thanh kiếm lớn rơi thì chờ máy chủ. Trang nhận ra tin của máy chủ theo nhịp bắt đầu (`began`), nên mỗi lần dùng chiêu được vẽ và nghe đúng một lần.
+- **Tay mở và thả Kiếm Luân:** trang của mình đọc từ `craft` (`handOf`), người khác thì máy chủ gửi dáng `wheel`. Chân vẫn đi như thường. Người khác vẽ bằng một clip cho cả thân khi tắt cờ `footwork`, nên lúc họ chạy thì không thấy tay.
+- **Máy quay** đáp lại chiêu theo `shake` trong bảng, ở mọi vùng. Nhát chém thứ ba thì vẫn chỉ khi vùng bật `WORLD_AREA_PREVIEW`.
+- **Nút:** đang hồi thì viền sáng và có số giây. Còn thiếu thứ khác (nhiệt, địch sơ hở, kiếm) thì viền thường và ký hiệu mờ. Trang Võ kỹ liệt kê đủ các chiêu với phím, thời gian hồi hoặc điều kiện, và một lời giải thích.
 - **Cân bằng:** `node scripts/verify/world-balance.mjs --skills=sword --trips=60` cho người chơi giả lập đi săn 20 phút, một chiêu rồi bốn chiêu, cùng trang bị và cùng hạt ngẫu nhiên. Tu vi hoặc tro mỗi giờ tăng quá 8% là lỗi.
 - **Xem hình:** `node scripts/verify/world-skills.mjs` ghi các khung chính của từng chiêu vào `artifacts/world-skills`. Thêm `--cost` để đo lượt vẽ của bốn người cùng lớp ở Quỷ Môn.
 
@@ -109,10 +112,10 @@ Mỗi lớp có tệp riêng, tệp chung chỉ nối chúng lại. Làm chiêu 
 
 | Việc | Tệp của lớp | Nơi nối |
 | --- | --- | --- |
-| Bảng chiêu, điều kiện, tiếng, nhịp trang tự vẽ | `src/world/crafts/<lớp>.ts` | `crafts/craft.ts` |
+| Bảng chiêu, điều kiện, tiếng, nhịp trang tự vẽ, dáng tay khi rảnh | `src/world/crafts/<lớp>.ts` | `crafts/craft.ts` |
 | Luật ở máy chủ | `src/world/crafts/<lớp>Rules.ts` | `crafts/rules.ts` |
 | Hình | `src/render/world{Sword,Fists,Seals}.ts`, có `act`, `broken`, `draw`, `clear` | `crafts` trong `worldEffects.ts` |
-| Tên, ký hiệu, vòng đo quanh nút | `src/ui/crafts/<lớp>` | `src/ui/crafts/index.ts` |
+| Tên, ký hiệu, lời giải thích, vòng đo quanh nút | `src/ui/crafts/<lớp>` | `src/ui/crafts/index.ts` |
 | Cảnh để chụp và đo | `scripts/verify/skills/<lớp>.mjs` | `world-skills.mjs --calling` |
 
 ### Thêm một chiêu
@@ -125,7 +128,7 @@ Mỗi lớp có tệp riêng, tệp chung chỉ nối chúng lại. Làm chiêu 
 | 4 | `src/world/protocol.ts`, `src/world/wire.ts` | Thường không cần: `z.act` báo chiêu đang ở nhịp nào bằng sự kiện `act`. Chiêu phát loại sự kiện mới thì thêm tên vào `Effect` và vào **cuối** danh sách `kinds`, tối đa 32 loại. Thiếu trong `kinds` thì trang không vẽ gì, và tiếng bị phát sai |
 | 5 | `led` trong bảng của lớp, `src/world/prediction.ts`, `src/world/telegraph.ts` | Nhịp nào trang vẽ trước, dáng hiện ngay khi bấm, và dấu báo cho đối thủ |
 | 6 | `actors/manners.ts`, `worldActor.ts`, `stride` trong `callings.ts`, tệp hình của lớp | Thêm một dòng cho clip vào bảng của lớp: chuyển dáng trong bao lâu, chân có được chạy tiếp hay không, dáng nào thay khi chưa có clip. Sau đó là tốc độ đi, vệt và hạt. Rung và tiếng đọc từ `marks`. Khung phải khớp với `marks` trong bảng |
-| 7 | `src/world/crafts/<lớp>.ts`, `src/ui/crafts/<lớp>` | Bỏ `planned`, đặt tên và ký hiệu cho nút |
+| 7 | `src/world/crafts/<lớp>.ts`, `src/ui/crafts/<lớp>` | Bỏ `planned`, đặt tên và ký hiệu cho nút, viết lời giải thích cho trang Võ kỹ (`says`) và điều kiện nếu chiêu không có hồi (`takes`) |
 | 8 | `tests/world/{moves,moveTimings,wire}.test.ts`, `tests/world/moveClips.test.mjs` | Thêm số của chiêu mới và loại sự kiện mới. Số của chiêu cũ không được đổi |
 
 ## Trên bản công khai

@@ -349,7 +349,7 @@ export function Commands({ hero, frame: f, self, touch, trying, invite, mute, re
     icon: ReactNode,
     hint: ReactNode,
     ticks = 0,
-    { ready = !ticks, ...more }: { ready?: boolean; rings?: ReactNode; 'data-lit'?: boolean } = {},
+    { ready = !ticks, ...more }: { ready?: boolean; lacks?: boolean; rings?: ReactNode; 'data-lit'?: boolean } = {},
   ) => (
     <Hex
       key={id}
@@ -412,6 +412,7 @@ export function Commands({ hero, frame: f, self, touch, trying, invite, mute, re
               Rings = craft && gauges?.[slot];
             return hex(slot, label, <Icon name={icon} brushed />, <ActionHint action={slot} />, rest, {
               ready: !rest && !lacks,
+              lacks: !!lacks,
               ...(craft && { rings: Rings && <Rings craft={craft} />, 'data-lit': lit }),
             });
           })}

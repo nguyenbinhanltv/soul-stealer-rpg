@@ -1,4 +1,5 @@
 /** The buttons of the four skills in the open world: one for each slot that he has, with its own name and sign. */
+import { createElement } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { handOf } from '../../src/engine/hands';
 import { secondOf } from '../../src/engine/commands';
@@ -6,12 +7,16 @@ import { DEFAULTS, flags } from '../../src/flags';
 import { load, speakers } from '../../src/i18n';
 import { looks } from '../../src/ui/crafts';
 import { nameOf } from '../../src/ui/habits';
-import { face } from '../../src/ui/WorldHub';
+import { Commands, face } from '../../src/ui/WorldHub';
 import { craftOf, skillsShown } from '../../src/ui/worldHud';
+import { Training } from '../../src/ui/WorldTraining';
+import { TouchButton } from '../../src/ui/touch/TouchControls';
+import { freshHero } from '../../src/world/build';
 import type { Calling } from '../../src/world/callings';
 import type { Seen } from '../../src/world/crafts/craft';
 import type { Frame, Pose } from '../../src/world/protocol';
 import { homeOf, skillsOf, slotsOf } from '../../src/world/skills';
+import { stage } from './stage';
 
 const callings: Calling[] = ['sword', 'fist', 'seal'];
 const self = { id: 'me', kind: 'ronin', x: 0, z: 0, hp: 9, calling: 'sword' } as Pose;
@@ -88,6 +93,61 @@ describe('the buttons of a swordsman', () => {
     expect(q!.ready).toBeGreaterThan(0);
     expect(q!.ready).toBeLessThan(1);
     expect(e).toMatchObject({ rest: 0, ready: 1 });
+  });
+});
+
+describe('a button that cannot be used', () => {
+  const draw = async (craft?: Seen, rests?: Frame['rests']) => {
+    const f = { ...frame(craft, rests), area: 'shore' } as Frame;
+    const { body, each } = await stage(() => createElement(Commands, { hero: freshHero('An'), frame: f, self, touch: false, trying: false, mute: false, actors: [foe], act() {} } as never));
+    expect(body.textContent).toContain('Xuyên Vân');
+    return each('SPAN')
+      .map(({ attributes: a }) => (a.class !== 'hub-hex' ? '' : a['data-ready'] === 'true' ? 'ready' : a['data-lacks'] ? 'lacks' : 'rests'))
+      .filter(Boolean)
+      .slice(-4);
+  };
+  it('shines while it rests, and not while something else is missing', async () => {
+    expect(await draw({ heat: 0, intent: 0 }, { q: 90 })).toEqual(['rests', 'ready', 'lacks', 'lacks']);
+    expect(await draw({ heat: 60, intent: 0, wheel: 40, open: [['m1', 30]] })).toEqual(['ready', 'lacks', 'ready', 'ready']);
+  });
+  it('says so under a thumb too', async () => {
+    const thumb = async (more: object) => (await stage(() => createElement(TouchButton, { icon: 'whirl', className: '', children: '', onPress() {}, ...more } as never))).each('BUTTON')[0]!.attributes;
+    expect(await thumb({ ready: 0, lacks: true })).toHaveProperty('data-lacks');
+    expect(await thumb({ ready: 0.4 })).not.toHaveProperty('data-lacks');
+  });
+});
+
+describe('the page of techniques', () => {
+  /** What stands in the list, and what is told of one of them. */
+  const page = async (craft?: Seen, calling: Calling = 'sword', tab?: string) => {
+    const { each, find, text } = await stage(() =>
+      createElement(Training, { hero: freshHero('An', calling), frame: { ...frame(craft), area: 'shore' }, self: { ...self, calling }, page: 'skills', tab, open() {}, track() {} } as never),
+    );
+    return { names: each('B').map(text), list: text(find('hub-skills')), chosen: text(each('SECTION')[0]) };
+  };
+  it('lists every skill that he has, with what it takes', async () => {
+    const { names, list } = await page({ heat: 0, intent: 0 });
+    expect(names).toEqual(['Chém', 'Đỡ đòn', 'Xuyên Vân', 'Phi kiếm', 'Kiếm Luân', 'Vạn Kiếm Quy Tông', 'Nhất Thiểm', 'Lướt']);
+    for (const says of ['5,5 giây', '3,5 giây', 'Đủ Nhiệt', 'Đầy Kiếm Ý', 'Địch sơ hở']) expect(list).toContain(says);
+  });
+  it('tells where heat, intent and an opening come from', async () => {
+    const told = async (tab: string) => (await page({ heat: 0, intent: 0 }, 'sword', tab)).chosen;
+    expect(await told('wheel')).toMatch(/Đòn trúng làm tăng Nhiệt.*bấm lần nữa để phóng/);
+    expect(await told('myriad')).toMatch(/làm tăng Kiếm Ý/);
+    expect(await told('issen')).toMatch(/đỡ đúng lúc làm địch sơ hở/);
+    expect(await told('cast')).toMatch(/Phóng kiếm vào địch trong tầm\. Nguyệt Đao · Phá Sơn/);
+  });
+  it('is the old one without them, or with the old keys', async () => {
+    const old = ['Chém', 'Đỡ đòn', 'Phi kiếm', 'Lướt'];
+    expect(await page()).toMatchObject({ names: old, chosen: expect.stringMatching(/Phóng kiếm vào địch trong tầm\. Nguyệt Đao · Phá Sơn/) });
+    Object.assign(flags, DEFAULTS);
+    expect((await page({ heat: 0, intent: 0 })).names).toEqual(old);
+  });
+  it('says of every skill of every calling what it takes', async () => {
+    for (const calling of callings)
+      for (const { id, move } of skillsOf(calling, {})) expect(!!looks[calling].skills[id]!.takes, id).toBe(!move.cooldown);
+    expect((await page(undefined, 'fist')).chosen).toContain('Lao vào mục tiêu, đánh liên tiếp hai quyền.');
+    expect((await page(undefined, 'seal')).chosen).toContain('Vẽ trận phía trước để đón địch. Có thể đặt trước khi địch đến.');
   });
 });
 

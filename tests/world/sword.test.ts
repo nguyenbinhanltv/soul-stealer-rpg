@@ -541,15 +541,19 @@ it('begins with nothing after another set of skills, and keeps what he has throu
   expect(g.p.craft).toBeUndefined();
 });
 
-it('has no skill that does as much as the ordinary cuts when he uses nothing else', () => {
-  const dealt = (keys: number, ...foes: Spot[]) => {
+it('has no skill that does half as much as the ordinary cuts when he uses nothing else, with all that it needs', () => {
+  type Ground = ReturnType<typeof ground>;
+  const dealt = (keys: number, foes: Spot[], each: (g: Ground) => void = () => {}) => {
     const g = ground(...foes),
       { mobs, p, start, z } = g;
+    // All that he can have gathered. Without cuts there is no more of it.
+    Object.assign(g.craft, { heat: full, intent: full });
     let sum = 0;
     for (let i = 0; i < 40 * HZ; i++) {
       for (const m of mobs) m.hp = m.max = 1e6;
       // Whoever goes through them turns round and comes again.
       if (p.until <= z.t) Object.assign(p, start, { face: 0 });
+      each(g);
       g.tick(keys);
       for (const m of mobs) sum += 1e6 - m.hp;
     }
@@ -557,8 +561,14 @@ it('has no skill that does as much as the ordinary cuts when he uses nothing els
   };
   const alone: Spot[] = [['brute', 0, 2]],
     crowd: Spot[] = [...alone, ['brute', 1.4, 1.8], ['brute', -1.4, 1.8]];
+  /** Its stance is broken again as soon as it can be. */
+  const broken = ({ mob, z }: Ground) => void z.stances.wear(mob, 1e6, false, z.t);
   for (const foes of [alone, crowd]) {
-    const cuts = dealt(key.slash, ...foes);
-    for (const keys of [q, e, r, finish]) expect(dealt(keys, ...foes)).toBeLessThan(cuts / 2);
+    const cuts = dealt(key.slash, foes);
+    for (const [keys, each] of [[q], [e], [r], [finish, broken]] as const) {
+      const much = dealt(keys, foes, each);
+      expect(much).toBeGreaterThan(100);
+      expect(much).toBeLessThan(cuts / 2);
+    }
   }
 });

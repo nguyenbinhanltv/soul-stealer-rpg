@@ -248,6 +248,13 @@
 .field .hub-keys .gauge ~ .hub-hex[data-ready='false'] {
   background: rgb(var(--paper) / 0.5);
 }
+/* Only a rest shines and is counted. One that lacks something else keeps still, and its sign steps back. */
+.field .hub-hex[data-lacks] {
+  background: rgb(var(--paper) / 0.5);
+}
+.field [data-lacks] .icon {
+  opacity: 0.5;
+}
 .gauge {
   position: absolute;
   overflow: visible;
@@ -692,6 +699,9 @@
   background: var(--text);
 }
 .field .touch .thumb[data-ready='false']:has(.gauge) .thumb__disc {
+  background: rgb(var(--paper) / 0.5);
+}
+.field .touch .thumb[data-lacks] .thumb__disc {
   background: rgb(var(--paper) / 0.5);
 }
 /* The names of skills are long: a word to a line, or they would lie over the edges of the hexagon and over the rings. */

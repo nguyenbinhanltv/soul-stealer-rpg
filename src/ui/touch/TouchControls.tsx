@@ -60,6 +60,8 @@ interface TouchButtonProps {
   className: string;
   /** 0..1; the disc fills as it recovers. */
   ready?: number;
+  /** No clock runs for it: something else is missing. */
+  lacks?: boolean;
   /** Something else that rises in it, 0 to 1. */
   fill?: number;
   onPress(): void;
@@ -72,12 +74,13 @@ interface TouchButtonProps {
   slot?: Slot;
 }
 
-export function TouchButton({ icon, glyph, children, className, ready = 1, fill = ready, onPress, onRelease, onTap = onPress, crest, slot }: TouchButtonProps) {
+export function TouchButton({ icon, glyph, children, className, ready = 1, lacks = false, fill = ready, onPress, onRelease, onTap = onPress, crest, slot }: TouchButtonProps) {
   return (
     <button
       type="button"
       className={`thumb ${className}`}
       data-ready={ready >= 1}
+      data-lacks={lacks || undefined}
       data-slot={flags.keys ? slot : undefined}
       {...hold(onPress, onRelease, onTap)}
     >
