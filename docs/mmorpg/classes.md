@@ -200,11 +200,12 @@ Nằm sau cờ `arena`, đang tắt trên bản công khai. Cách bật, giới 
 - **Giữa hai hiệp:** nghỉ 8 giây, HP đầy lại, và mỗi bên được chọn bộ khác. Đối thủ chỉ biết khi hiệp mới bắt đầu.
 - **Mép sàn:** giữ người lại chứ không xử thua. Đòn nào trúng ở giữa sàn cũng trúng ở mép với cùng số HP. Mép chặn cú lướt lao ra ngoài, và lúc không trúng đòn hết ngay ở đó. Lướt dọc theo mép vẫn như ở giữa sàn.
 
-  Đo bằng máy đấu ngày 29/12/2026, 400 trận mỗi ô (`node scripts/verify/world-duels.mjs --edge --games=400`). So người luôn dựa mép với chính người đó khi đánh như thường hoặc khi đứng yên giữa sàn, lấy cách tốt hơn. Sai số khoảng 5 điểm. Các số này đo khi cờ `falls` tắt, chưa đo lại khi bật.
+  Đo bằng máy đấu ngày 29/12/2026, 400 trận mỗi ô (`node scripts/verify/world-duels.mjs --edge --games=400`). So người luôn dựa mép với chính người đó ở giữa sàn, theo cách nào thắng nhiều nhất: đánh như thường, đứng yên, hoặc dựa y như vậy vào một vạch không chặn ai. Sai số khoảng 5 điểm.
 
-  - Kiếm Sĩ dựa mép không hơn đứng yên giữa sàn: chênh tối đa 1 điểm trước mọi lớp. Kiếm Sĩ giỏi trước Kiếm Sĩ thắng 62%, bằng khi đứng yên. Đánh như thường thì 52%, vì máy đấu hay lùi quá nhiều.
+  - Kiếm Sĩ dựa mép không hơn ở giữa sàn: chênh tối đa 1 điểm trước mọi lớp. Kiếm Sĩ giỏi trước Kiếm Sĩ thắng 62%, bằng khi đứng yên. Đánh như thường thì 52%, vì máy đấu hay lùi quá nhiều.
   - Ai cũng thua nhiều khi lướt vào mép: tay giỏi chỉ còn thắng 5 đến 30%.
-  - Võ phu dựa mép trước Trận sư vẫn hơn 8 đến 10 điểm. Các cặp còn lại từ kém 11 đến hơn 8 điểm.
+  - Võ phu dựa mép trước Trận sư vẫn hơn 5 đến 6 điểm ở cả ba mức tay nghề. Các cặp còn lại từ kém 11 đến hơn 8 điểm.
+  - Bật cờ `falls` thì gần như vậy: Kiếm Sĩ hơn tối đa 4 điểm, Võ phu trước Trận sư hơn 5 đến 7 điểm, lướt vào mép còn thắng 4 đến 30%.
 - **Cân bằng:** lời mời hoặc lượt tìm trận có lựa chọn này thì cả hai dùng số của nhân vật mới.
 - **Đấu bóng:** máy điều khiển đồ của một người chơi khác, ở ba mức Mới, Quen, Giỏi. Không ghi kết quả. Khi tìm trận quá 60 giây mà chưa gặp ai, trang mời đấu bóng trong lúc chờ. Tìm được người thật thì trận với bóng dừng lại.
 

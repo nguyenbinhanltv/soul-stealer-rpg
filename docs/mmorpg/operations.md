@@ -90,7 +90,7 @@ Bài kiểm tra trình duyệt cần Chromium cho Playwright. Lệnh `pnpm verif
 | `node scripts/verify/world-arena.mjs` | Hai trình duyệt thật đấu với nhau trong Võ Đài, mỗi bên trễ 150 ms cả đi lẫn về: vào từ màn vào game và từ Thế Giới Mở, mời, xem Lực chiến, đấu, mất mạng 4 giây rồi nối lại, kết quả, trở về chỗ cũ. Cần hai bản dựng ở hàng dưới. |
 | `node scripts/verify/world-arena-rounds.mjs` | Hai trình duyệt thật đi từ trang Võ Đài tới kết quả theo mọi cách: tìm trận, mời bạn từ Thế Giới Mở và từ sảnh, đấu bóng, người lệch quá 10%, mất mạng ở hiệp hai, bỏ cuộc, hết giờ và hòa. Bài tự dựng một bản máy chủ có hiệp 8 giây để chạy xong trong khoảng bốn phút. Thêm tên để chạy vài cách, ví dụ `lost,shadow`. Cần bản dựng web ở hàng dưới. |
 | `node scripts/verify/world-arena-load.mjs` | Sức chứa của tiến trình Võ Đài và của hàng chờ. Xem [Võ Đài](#võ-đài). |
-| `node scripts/verify/world-duels.mjs` | Máy đấu giả lập đo ba lớp trong Võ Đài: tỉ lệ thắng khi ngang sức ở ba mức tay nghề, độ dài trận, và bên yếu hơn thắng bao nhiêu khi kém 5, 10 và 20% Lực chiến. Chia việc cho nhiều tiến trình, khoảng một phút, lâu hơn khi máy bận. In ra các ô ngang sức ngoài 45–55%, và báo lỗi vì chúng nếu có `--strict`. Thêm `--edge` để so người dựa mép sàn với người đánh như thường và người đứng yên giữa sàn, khoảng năm phút với `--games=400`. |
+| `node scripts/verify/world-duels.mjs` | Máy đấu giả lập đo ba lớp trong Võ Đài: tỉ lệ thắng khi ngang sức ở ba mức tay nghề, độ dài trận, và bên yếu hơn thắng bao nhiêu khi kém 5, 10 và 20% Lực chiến. Chia việc cho nhiều tiến trình, khoảng một phút, lâu hơn khi máy bận. In ra các ô ngang sức ngoài 45–55%, và báo lỗi vì chúng nếu có `--strict`. Thêm `--edge` để so người dựa mép sàn với chính người đó ở giữa sàn, khoảng năm phút với `--games=400`. Thêm `--falls` để đo khi cờ `falls` bật. |
 | `node scripts/verify/world-hunts.mjs` | Máy đấu giả lập đi trọn ải săn ở ba cấp, ba lớp, tổ 1, 2 và 4. Báo lỗi khi một cấp cho tu vi mỗi giờ hơn cấp dưới quá 15%, khi vượt mức của phụ bản, khi quay đầu sớm lại lợi hơn, hoặc khi một mình không đi hết được. `--worn=ember,twin` mặc cặp áo và ngọc mạnh nhất, nên chạy cả hai lần. Khoảng một phút, lâu hơn khi máy bận. |
 | `node scripts/verify/world-hunt-load.mjs` | Đo một tiến trình vùng chở được bao nhiêu ải săn cùng lúc. Cần `pnpm build:world`. |
 | `node scripts/verify/world-hunt-rooms.mjs` | Hai trình duyệt, một máy tính và một điện thoại, đi ải săn: trang và cấp còn đóng, tìm người, xác nhận, năm chặng, thủ lĩnh, về bến. Rồi một chuyến nữa mất mạng ba giây, quay lại và rời ải. `--part=solo --grade=2 --small` chụp trọn một chuyến ải Cực trên điện thoại. Cần cả hai bản dựng của thế giới mở. |
@@ -213,27 +213,27 @@ Cờ `arena` trong `WORLD_FEATURES` mở Võ Đài. Cờ đang tắt trên bản
 - **Mất mạng trong trận.** Sau 30 giây không nối lại thì thua.
 - **Đấu bóng.** Máy chủ lấy đồ của một nhân vật khác có Lực chiến gần nhất, chọn trong tối đa 24 người ngẫu nhiên. Bóng không có tên, trừ khi chủ của nó đã cho mượn tên ở trang Riêng tư. Trận với bóng không ghi gì vào database, và chỉ được chiếm tối đa một nửa số sàn.
 - **Theo dõi.** `/metrics` có thêm `arena` (số người, thời gian tick, `limit`, `limited`) và `restarts.arena`.
-- **Sức chứa.** Đo ngày 29/12/2026 trên i5-12400F, trong lúc các việc khác chiếm hết CPU của máy. Cần đo lại trên máy thử ở bước 0b.
+- **Sức chứa.** Đo ngày 29/12/2026 trên i5-12400F. Số in đậm đo lúc máy còn rảnh một phần, số còn lại lúc CPU của máy đã kín. Cần đo lại trên máy thử ở bước 0b.
 
   Qua kết nối thật, mỗi lượt 30 giây:
 
-  | Trận | Người chờ | Một nhân CPU | Tick mỗi giây, từng lượt |
-  | ---: | ---: | ---: | ---: |
-  | 16 | 32 | 5–6% | 59, 59, 59 |
-  | 32 | 64 | 6–13% | 59, 10, 17 |
-  | 64 | 128 | 14% | 28 |
+  | Trận | Người chờ | Một nhân CPU | P95 một tick, từng lượt | Tick mỗi giây ở giây gần chậm nhất, từng lượt |
+  | ---: | ---: | ---: | ---: | ---: |
+  | 16 | 32 | 3–6% | 31, 27, 10, **3** ms | 59, 59, 59, **59** |
+  | 32 | 64 | 6–13% | 27, 41, 21, **5**, **9**, **7** ms | 59, 10, 17, **59**, **39**, **46** |
+  | 64 | 128 | 14–17% | 49, **9**, **23** ms | 28, **23**, **14** |
 
-  Võ Đài giữ được 16 trận cả ba lượt. Với 32 trận nó giữ được một lượt và hụt hai lượt. Trong hai lượt hụt, công cụ tạo tải cũng trễ 0,6–0,8 giây, nên chưa rõ lỗi ở Võ Đài hay ở máy đang bận. Vì vậy chưa có con số nào trên 16 trận được coi là chắc chắn.
+  Đủ nhịp là 60. Võ Đài giữ nhịp với 16 trận ở cả bốn lượt, với 32 trận ở hai trong sáu lượt, với 64 trận thì chưa lượt nào. Lúc máy rảnh hơn, P95 với 32 trận nằm dưới ngưỡng 12 ms, nhưng tiến trình vẫn có lúc đứng hơn nửa giây và phải bỏ tick. Chưa rõ do Võ Đài hay do máy: chỉ mô phỏng thì tick lâu nhất với 64 trận là 5 ms. Vì vậy chưa có con số nào trên 16 trận được coi là chắc chắn. Mặc định là 8.
 
   Chỉ mô phỏng, không gửi đi:
 
   | Trận | Người chờ | Một nhân CPU | Tick có gửi khung hình | P99 mọi tick |
   | ---: | ---: | ---: | ---: | ---: |
-  | 32 | 64 | 6% | 1,5 ms | 5 ms |
-  | 64 | 128 | 9% | 3,4 ms | 9 ms |
-  | 128 | 256 | 24% | 8,2 ms | 24 ms |
+  | 32 | 64 | 3% | 1,4 ms | 3 ms |
+  | 64 | 128 | 4% | 1,8 ms | 3 ms |
+  | 128 | 256 | 11% | 4,7 ms | 9 ms |
 
-  Phần CPU ở bảng dưới tính trên mọi tick, kể cả tick báo danh sách người chờ. Tick lâu nhất lên tới 350 ms trên máy đang bận. Mỗi lần ghép trận với 200 người chờ mất dưới 1 ms, với 800 người mất 9–12 ms. Mỗi người tải xuống khoảng 12 KB mỗi giây.
+  Phần CPU ở bảng dưới tính trên mọi tick, kể cả tick báo danh sách người chờ. Trên máy đã kín CPU, các số này gấp khoảng hai lần. Mỗi lần ghép trận với 200 người chờ mất dưới 1 ms, với 800 người mất 6–12 ms. Mỗi người tải xuống khoảng 12 KB mỗi giây.
 - **Rút lại.** Bỏ `arena` khỏi `WORLD_FEATURES` rồi khởi động lại. Bãi ở Băng Hồ trở về luật cũ với 300 HP. Kết quả đã ghi vẫn xem được. Không có thay đổi cấu trúc dữ liệu.
 
 ### Ải săn

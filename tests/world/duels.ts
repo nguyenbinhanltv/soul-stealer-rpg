@@ -3,7 +3,8 @@ import type { Family } from '../../src/world/build';
 import type { Calling } from '../../src/world/callings';
 import type { Fighter } from '../../src/world/hits';
 import { key } from '../../src/world/protocol';
-import { toward, type Point } from '../../src/world/shore';
+import { distance, toward, type Point } from '../../src/world/shore';
+import { ringRadius } from '../../src/world/versus';
 import { distances, hands, Mind, type Hand } from '../../server/world/shadow';
 import { Spar } from '../../server/world/spar';
 export { distances, hands, uneven, type Hand } from '../../server/world/shadow';
@@ -24,17 +25,21 @@ export type Side = {
   hand: Hand;
   blade?: Family;
   numbers?: Numbers;
-  /** Gives no ground, and does nothing else otherwise than before: he leans on the edge the whole match, or stands still in
-   * the open wherever he happens to be. */
-  stays?: 'edge' | 'open';
+  /** Knows the rules for falls. They hold only where both do. */
+  falls?: boolean;
+  /** Gives no ground, and does nothing else otherwise than before: he leans on the edge the whole match, does the very same at
+   * a line in the open where nothing holds him, or stands still wherever he happens to be. */
+  stays?: 'edge' | 'line' | 'open';
   /** Where he dashes meanwhile, if not where he always does: outwards over the edge or straight away from the other one, along
    * the edge or to the side, or past him. */
   dashes?: 'away' | 'aside' | 'past';
 };
+/** The line in the open: as far from the edge that a dash over it ends before the edge. */
+const line = ringRadius - 5;
 /** What he does with the stick when he gives no ground. */
 function stay({ stays, dashes }: Side, p: Fighter, foe: Fighter, center: Point) {
   if (!stays) return;
-  const out = stays === 'edge' ? toward(center, p) : toward(foe, p),
+  const out = stays === 'open' ? toward(foe, p) : toward(center, p),
     go = (way: number, by = 1) => Object.assign(p.input, { x: by * Math.sin(way), z: by * Math.cos(way) });
   if (p.input.keys & key.dash) {
     if (dashes) go(dashes === 'past' ? toward(p, foe) : dashes === 'aside' ? out + Math.PI / 2 : out);
@@ -43,6 +48,14 @@ function stay({ stays, dashes }: Side, p: Fighter, foe: Fighter, center: Point) 
     // Along the edge he still goes where he wants to.
     p.input.x += 1.5 * Math.sin(out);
     p.input.z += 1.5 * Math.cos(out);
+    if (stays === 'edge' || distance(center, p) < line) return;
+    // The edge would take from him whatever leads over it. Here he does so himself, and comes back if he is beyond.
+    const { x, z } = p.input,
+      way = Math.atan2(x, z),
+      by = Math.min(1, Math.hypot(x, z)),
+      back = distance(center, p) > line + 0.2 ? -0.8 : 0,
+      along = by * Math.sin(way - out);
+    Object.assign(p.input, { x: back * Math.sin(out) + along * Math.cos(out), z: back * Math.cos(out) - along * Math.sin(out) });
   }
 }
 /** One whole match: by how much life the first side wins, in points at the ring and in hundredths in the arena, and how long
@@ -63,6 +76,7 @@ export function fight(
       auto: false,
       session: true,
       numbers: s.numbers,
+      falls: s.falls,
     })),
   );
   const bodies = names.map((id) => r.z.people.get(id)!);

@@ -114,8 +114,10 @@ async function stage(rooms) {
       tick50: round(last.duration.p50),
       tick95: round(last.duration.p95),
       tick99: round(last.duration.p99),
+      longest: round(last.duration.max),
+      // The second that was nearly the worst, and the ticks thrown away because the process stood still for half a second.
       rate: round(pct(of((m) => m.arena.rate), 0.05)),
-      missed: last.missed,
+      missed: last.missed - samples[0].arena.missed,
       dispatch95: round(samples.at(-1).dispatch.p95),
       rss: Math.round(last.rss / 1048576),
       frames: round(Math.min(...bots.map((b) => b.frames)) / passed),
@@ -232,9 +234,9 @@ for (const rows of [queues(code), halls.map((rooms) => alone(code, rooms))]) {
 const stages = [];
 for (const rooms of ladder) {
   const row = await stage(rooms);
-  row.fits = row.cpu95 <= most.cpu && row.tick95 <= most.tick;
+  row.fits = row.cpu95 <= most.cpu && row.tick95 <= most.tick && !row.missed;
   keep(row);
   stages.push(row);
   console.log(JSON.stringify(row));
 }
-if (stages.length) console.table(stages, ['rooms', 'people', 'waiting', 'cpu50', 'cpu95', 'tick95', 'rate', 'gateway50', 'rss', 'down', 'fits']);
+if (stages.length) console.table(stages, ['rooms', 'people', 'waiting', 'cpu50', 'cpu95', 'tick95', 'longest', 'rate', 'missed', 'gateway50', 'rss', 'down', 'fits']);

@@ -79,7 +79,6 @@ export default area({
   party: 'in your party',
   ask: 'Invite {name}',
   asking: 'Invite a friend',
-  challenge: 'Challenge',
   accept: 'Accept',
   decline: 'Decline',
   withdraw: 'Withdraw',
@@ -101,11 +100,9 @@ export default area({
   seconds: '{n} s',
 
   // The match
-  begins: 'Begins in {seconds} s',
   found: 'Opponent found',
   byItself: 'It begins by itself.',
   tally: 'Dealt {mine}% · Took {theirs}%',
-  round: 'Round {n}',
   standing: 'Round {n} · {mine} – {theirs}',
   next: 'Round {n} in {seconds}',
   roundYours: 'You win round {n}',
