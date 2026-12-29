@@ -1,6 +1,11 @@
 import * as T from 'three';
-import { distance, origin, pt, type Point } from '../../world/shore';
-import { LAYER_REFLECT } from '../contracts';
+import type { BiomeId } from '../../game/types';
+import { camps, distance, lakePlaces, nearer, offset, origin, places, pt, winterCamps, type Point } from '../../world/shore';
+import { ringCenter } from '../../world/versus';
+import { LAYER_REFLECT, type QualityLevel } from '../contracts';
+import { SIMPLER } from '../farShape';
+import { DENSITY, type Growth } from '../plants';
+import { seasonAt } from '../season';
 import { WorldCover } from '../worldCover';
 import { UNDER } from '../worldQuality';
 import { Copies } from './copies';
@@ -13,6 +18,37 @@ import type { Surfaces } from './surfaces';
 const TILE = 32,
   FAR = 66;
 
+/**
+ * Metres around the middle of a fight where nothing grows, so that a warning lies on bare ground; those in which nothing may stand
+ * higher than a knee; and those by which a crown to the south of it still hides something.
+ */
+const FIGHT = { floor: 7, near: 10, crown: 6 };
+/** Metres to either side of a trail that are trodden down. */
+const TRODDEN = 1.7;
+/** Whether somebody who follows a trail walks over it. */
+const onTrail = (p: Point, ways: readonly (readonly Point[])[]) =>
+  ways.some((way) =>
+    way.some((b, i) => {
+      if (!i) return false;
+      const a = way[i - 1];
+      // Nearly all of them are nowhere near.
+      if (p.x < Math.min(a.x, b.x) - TRODDEN || p.x > Math.max(a.x, b.x) + TRODDEN || p.z < Math.min(a.z, b.z) - TRODDEN || p.z > Math.max(a.z, b.z) + TRODDEN) return false;
+      const dx = b.x - a.x,
+        dz = b.z - a.z,
+        t = T.MathUtils.clamp(((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz), 0, 1);
+      return Math.hypot(p.x - a.x - dx * t, p.z - a.z - dz * t) < TRODDEN;
+    }),
+  );
+/**
+ * The middle of every fight that has a place of its own. A hunt has stages at the shrine, in the grove and at the bridge. Its turn
+ * waits somewhere on the way and is not among them, or the first camps would lose their trees.
+ */
+const FIGHTS: Record<'shore' | 'lake', readonly Point[]> = {
+  shore: [...camps, places.shrine, places.grove, places.bridge, places.gate, places.boss, ringCenter],
+  // The last one is where the golem of the ice pass stands, see `Zone`.
+  lake: [...winterCamps, lakePlaces.contest, offset(lakePlaces.ice, 0, 6)],
+};
+
 /** Where scenery is put down. It stands in tiles that come and go with the distance. */
 export class Land {
   readonly root = new T.Group();
@@ -21,13 +57,46 @@ export class Land {
   /** Where the ground gets less light than elsewhere, because something stands there. */
   readonly rests: Rest[] = [];
   private readonly tiles = new Map<string, T.Group>();
+  readonly fights: readonly Point[];
+  private grown = 0;
   constructor(
     readonly surfaces: Surfaces,
     readonly lamps: Lamps,
     readonly lake: boolean,
     readonly rand: () => number,
+    /** The trails that lead through it. */
+    private readonly ways: readonly (readonly Point[])[] = [],
   ) {
     this.copies = new Copies(this.root, surfaces.shared);
+    this.fights = FIGHTS[lake ? 'lake' : 'shore'];
+  }
+  /** Whether what grows here has a wind and a season of its own. */
+  get wild() {
+    return !!this.surfaces.context.env.air;
+  }
+  season(p: Point): BiomeId {
+    return this.lake ? 'winter' : seasonAt(p.x, p.z);
+  }
+  /** Whether people walk or fight right here, so that nothing grows. */
+  isTrodden(p: Point) {
+    return onTrail(p, this.ways) || this.fights.some((c) => nearer(p, c, FIGHT.floor));
+  }
+  /** Whether something of this height would stand in one of these fights, or between it and the camera, which looks from the south. */
+  private hides(p: Point, crown: number, fights = this.fights) {
+    return fights.some((c) => Math.abs(p.x - c.x) < FIGHT.near && p.z > c.z - FIGHT.near && p.z < c.z + FIGHT.near + crown);
+  }
+  /** Something that grows between the trees. Around a fight it stays low. */
+  plant(p: Point, growth: Growth, size: number, turn: number) {
+    if (this.isTrodden(p)) return;
+    const body = this.surfaces.plant(this.season(p), growth === 'tall' && this.hides(p, 0) ? 'low' : growth);
+    body.userData.rank = (this.grown++ * 0.618034) % 1;
+    this.still(body, p, -0.13, size, turn);
+  }
+  /** How much of all that there is time for, and from where on it may be simpler. */
+  drawAt(level: QualityLevel) {
+    if (!this.wild) return;
+    this.copies.share = DENSITY[level];
+    this.copies.far = SIMPLER[level][1];
   }
   add<O extends T.Object3D>(obj: O, p: Point, y = 0, scale = 1, turn = 0): O {
     const ix = Math.floor(p.x / TILE),
@@ -70,10 +139,12 @@ export class Land {
     spot.renderOrder = UNDER.shade;
     spot.layers.disable(LAYER_REFLECT);
   }
-  tree(p: Point, size: number) {
+  /** `spares`: the fights that it must not stand in the way of. Where it would, something low grows instead. */
+  tree(p: Point, size: number, spares: readonly Point[] = []) {
     const { surfaces, cover } = this;
     const v = this.rand() > 0.45 ? 'a' : 'b',
       turn = this.rand() * tau;
+    if (this.wild && this.hides(p, FIGHT.crown, spares)) return this.plant(p, 'low', size, turn);
     const season = this.lake ? 'winter' : p.x < -30 ? 'summer' : p.z < 20 ? 'autumn' : 'spring';
     cover.add(this.still(surfaces.prop('trees', 'trunk_' + v), p, 0, size, turn), 1.7 * size, 5.6 * size);
     cover.add(

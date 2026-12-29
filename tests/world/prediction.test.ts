@@ -5,7 +5,8 @@ import { actor } from '../../src/world/hits';
 import { features, unlock } from '../../src/world/journey';
 import { LocalMotion } from '../../src/world/prediction';
 import { HZ, key, neutral, unpack, type Frame, type Input, type Pose } from '../../src/world/protocol';
-import { distance, lakePlaces, origin, pt, type Point } from '../../src/world/shore';
+import { distance, lakePlaces, offset, origin, pt, type Point } from '../../src/world/shore';
+import { ringCenter, ringRadius } from '../../src/world/versus';
 import { Zone } from '../../src/world/zone';
 
 function atLake() {
@@ -72,6 +73,23 @@ it('respects the closed ice, the action cooldown and the edge of the world even 
   expect(see(1020)).toBe(p);
   motion.advance(0.1, 1030, pt(1, 0), f, p);
   expect(motion.position.x).toBe(154);
+});
+
+it('stops at the edge of the ring in the arena, walking and dashing, where the server stops him too', () => {
+  for (const arena of [true, undefined]) {
+    const { p, f, motion, press } = atLake();
+    f.duel = { arena } as Frame['duel'];
+    Object.assign(p, offset(ringCenter, 2, ringRadius - 0.5));
+    motion.receive(f, p, 1000);
+    for (let i = 0; i < 6; i++) motion.advance(1 / 60, 1001 + 16 * i, pt(Math.sin(2), Math.cos(2)), f, p);
+    p.face = 2;
+    press(key.dash);
+    for (let i = 0; i < 3; i++) motion.advance(1 / 60, 1100 + 16 * i, pt(0, 0), f, p);
+    const far = distance(motion.position, ringCenter);
+    if (arena) expect(far).toBeCloseTo(ringRadius, 9);
+    // At the ring of Băng Hồ he steps over it, and has given up.
+    else expect(far).toBeGreaterThan(ringRadius + 0.1);
+  }
 });
 
 it('previews a guard only for an incoming attack on this player, without granting healing, hits or rewards', () => {

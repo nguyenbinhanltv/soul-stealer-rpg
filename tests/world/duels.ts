@@ -1,34 +1,14 @@
 import { bouts, vigor, type Numbers } from '../../src/world/bouts';
 import type { Family } from '../../src/world/build';
 import type { Calling } from '../../src/world/callings';
-import { HZ, key, neutral } from '../../src/world/protocol';
-import { beyond, distance, offset, pt, toward } from '../../src/world/shore';
-import { threatened, drawnAt } from '../../src/world/telegraph';
+import type { Fighter } from '../../src/world/hits';
+import { key } from '../../src/world/protocol';
+import { distance, toward, type Point } from '../../src/world/shore';
 import { ringRadius } from '../../src/world/versus';
+import { distances, hands, Mind, type Hand } from '../../server/world/shadow';
 import { Spar } from '../../server/world/spar';
+export { distances, hands, uneven, type Hand } from '../../server/world/shadow';
 
-/** How somebody plays. Every number is a guess at people, so only how the callings compare means anything. */
-export type Hand = {
-  /** Ticks until he acts on what he sees. */
-  sees: number;
-  /** How often he answers a blow with a guard or a dash, and by how many ticks his guard is off. */
-  guards: number;
-  dashes: number;
-  off: number;
-  /** Metres he likes to keep while his second button rests. */
-  keeps: number;
-  /** How uneven he is. By this share he reacts sooner or later to each blow and keeps more or less distance after each of his
-   * own. Up to four times that share of a metre he comes nearer than he must before he presses a button, and of his own
-   * reaction he is late to notice that the second one has rested. Without it he is a clock, and two clocks fall into step:
-   * then a hundredth in the table of a calling, which nobody would notice, decides who wins, and two of the same calling press
-   * the same button in the same tick, pass each other every time and end at nothing to nothing. */
-  varies?: number;
-};
-export const hands = {
-  new: { sees: 24, guards: 0.12, dashes: 0.1, off: 7 },
-  used: { sees: 17, guards: 0.3, dashes: 0.2, off: 4 },
-  good: { sees: 13, guards: 0.45, dashes: 0.3, off: 2.5 },
-};
 /** The same numbers for the same seed. */
 export function dice(seed: number) {
   let s = seed >>> 0;
@@ -40,7 +20,44 @@ export function dice(seed: number) {
   };
 }
 /** With `numbers` it is a match of the arena, where both have to bring some. Without them it is one at the old ring. */
-export type Side = { calling: Calling; hand: Hand; blade?: Family; numbers?: Numbers };
+export type Side = {
+  calling: Calling;
+  hand: Hand;
+  blade?: Family;
+  numbers?: Numbers;
+  /** Knows the rules for falls. They hold only where both do. */
+  falls?: boolean;
+  /** Gives no ground, and does nothing else otherwise than before: he leans on the edge the whole match, does the very same at
+   * a line in the open where nothing holds him, or stands still wherever he happens to be. */
+  stays?: 'edge' | 'line' | 'open';
+  /** Where he dashes meanwhile, if not where he always does: outwards over the edge or straight away from the other one, along
+   * the edge or to the side, or past him. */
+  dashes?: 'away' | 'aside' | 'past';
+};
+/** The line in the open: as far from the edge that a dash over it ends before the edge. */
+const line = ringRadius - 5;
+/** What he does with the stick when he gives no ground. */
+function stay({ stays, dashes }: Side, p: Fighter, foe: Fighter, center: Point) {
+  if (!stays) return;
+  const out = stays === 'open' ? toward(foe, p) : toward(center, p),
+    go = (way: number, by = 1) => Object.assign(p.input, { x: by * Math.sin(way), z: by * Math.cos(way) });
+  if (p.input.keys & key.dash) {
+    if (dashes) go(dashes === 'past' ? toward(p, foe) : dashes === 'aside' ? out + Math.PI / 2 : out);
+  } else if (stays === 'open') go(0, 0);
+  else {
+    // Along the edge he still goes where he wants to.
+    p.input.x += 1.5 * Math.sin(out);
+    p.input.z += 1.5 * Math.cos(out);
+    if (stays === 'edge' || distance(center, p) < line) return;
+    // The edge would take from him whatever leads over it. Here he does so himself, and comes back if he is beyond.
+    const { x, z } = p.input,
+      way = Math.atan2(x, z),
+      by = Math.min(1, Math.hypot(x, z)),
+      back = distance(center, p) > line + 0.2 ? -0.8 : 0,
+      along = by * Math.sin(way - out);
+    Object.assign(p.input, { x: back * Math.sin(out) + along * Math.cos(out), z: back * Math.cos(out) - along * Math.sin(out) });
+  }
+}
 /** One whole match: by how much life the first side wins, in points at the ring and in hundredths in the arena, and how long
  * they needed. */
 export function fight(
@@ -59,118 +76,15 @@ export function fight(
       auto: false,
       session: true,
       numbers: s.numbers,
+      falls: s.falls,
     })),
   );
-  const minds = names.map((id, i) => ({
-    p: r.z.people.get(id)!,
-    ...sides[i],
-    seen: 0,
-    plan: undefined as { at: number; what: 'guard' | 'dash' } | undefined,
-    turn: roll() < 0.5 ? 1 : -1,
-    ready: 0,
-    sees: sides[i].hand.sees,
-    keeps: sides[i].hand.keeps,
-    waits: 0,
-    late: 0,
-  }));
-  /** The old matches are played with the same dice as ever, so nothing is rolled for a clock. */
-  const about = (n: number, { varies }: Hand) => (varies ? n * (1 + varies * (2 * roll() - 1)) : n);
-  const loosen = (a: (typeof minds)[0]) => {
-    const { hand } = a;
-    if (!hand.varies) return;
-    a.keeps = about(hand.keeps, hand);
-    a.waits = 4 * hand.varies * roll();
-    a.late = Math.round(4 * hand.varies * roll() * hand.sees);
-  };
-  minds.forEach(loosen);
+  const bodies = names.map((id) => r.z.people.get(id)!);
+  const minds = sides.map((s, i) => new Mind(bodies[i], bodies[1 - i], s.numbers ?? bouts[s.calling], s.hand, roll));
+  for (const mind of minds) mind.loosen();
   while (!r.result && !r.aborted) {
-    const t = r.z.t + 1;
-    if (t <= r.begins) {
-      for (const { p } of minds) Object.assign(p, { input: neutral(), lastInput: r.z.t });
-      r.step();
-      continue;
-    }
-    // Both think before either of them moves.
-    const d = distance(minds[0].p, minds[1].p);
-    for (let i = 0; i < 2; i++) {
-      const a = minds[i],
-        { p, hand } = a,
-        foe = minds[1 - i].p,
-        own = a.numbers ?? bouts[a.calling];
-      p.input = neutral();
-      p.lastInput = r.z.t;
-      if (foe.warn > t && foe.warn !== a.seen) {
-        a.seen = foe.warn;
-        a.sees = about(hand.sees, hand);
-        const x = roll(),
-          noise = (roll() + roll() + roll() - 1.5) * 1.6 * hand.off;
-        a.plan =
-          x < hand.guards
-            ? { at: foe.warn - 6 + Math.round(noise), what: 'guard' }
-            : x < hand.guards + hand.dashes
-              ? { at: foe.warn - 7 + Math.round(noise), what: 'dash' }
-              : undefined;
-      }
-      const alarmed = foe.warn > t && t - (foe.warn - 40) >= a.sees;
-      let to = 0;
-      if (alarmed && !p.warn && threatened(foe, p, true)) {
-        // Whoever sees it walks out, straight away from a blow and by the shortest way out of a line or a circle.
-        const heavy = foe.anim !== 'slash_1';
-        if (heavy && foe.calling === 'seal') {
-          const c = drawnAt(foe);
-          to = distance(c, p) > 0.1 ? toward(c, p) : toward(foe, p) + a.turn;
-        } else if (heavy && foe.calling === 'fist') to = foe.face + (a.turn * Math.PI) / 2;
-        else to = toward(foe, p);
-      } else {
-        const rests = p.cast - t > 0.6 * HZ,
-          want = rests ? a.keeps : Math.min(a.keeps, own.far - a.waits - 0.5);
-        if (Math.abs(d - want) > 0.4) to = d > want ? toward(p, foe) : toward(foe, p);
-        else {
-          if (roll() < 0.02) a.turn *= -1;
-          to = toward(p, foe) + (a.turn * Math.PI) / 2;
-        }
-      }
-      let x = Math.sin(to),
-        z = Math.cos(to);
-      // Nobody walks out of the ring by mistake: along the rope instead.
-      if (beyond(pt(p.x + x * 0.8, p.z + z * 0.8), r.center, ringRadius - 1)) {
-        const out = toward(r.center, p),
-          turn = Math.sin(to - out) >= 0 ? 1 : -1;
-        to = out + turn * 1.75;
-        x = Math.sin(to);
-        z = Math.cos(to);
-      }
-      p.input.x = x;
-      p.input.z = z;
-      if (a.plan && t >= a.plan.at) {
-        if (a.plan.what === 'guard') p.input.keys = key.slash;
-        else if (t >= p.dash && threatened(foe, p, true)) {
-          p.input.keys = key.dash;
-          if (distance(offset(p, to, 4), r.center) > ringRadius - 0.5) {
-            const back = toward(p, r.center);
-            Object.assign(p.input, { x: Math.sin(back), z: Math.cos(back) });
-          }
-        }
-        a.plan = undefined;
-        continue;
-      }
-      if (p.warn || p.until > t || a.plan) continue;
-      // The button of a blow is also the one of a guard. Only those who meant to guard get one.
-      if (foe.warn >= t && foe.warn - t <= 13) continue;
-      // Out of a blow he needs a moment to begin his own.
-      if (t < a.ready) continue;
-      const pause = () => {
-        a.ready = t + Math.round(4 + roll() * hand.sees);
-        loosen(a);
-      };
-      if (t >= p.cast + a.late && d <= own.far - a.waits - 0.3) {
-        p.input.keys = key.cast;
-        pause();
-      } else if (d <= own.near - a.waits / 4 - 0.6) {
-        p.input.keys = key.slash;
-        pause();
-      }
-    }
+    for (const mind of minds) mind.act(r);
+    sides.forEach((s, i) => stay(s, bodies[i], bodies[1 - i], r.center));
     r.step();
     // Nobody looks at them here, and a long match would pile up thousands.
     r.z.events.length = 0;
@@ -189,9 +103,6 @@ export function chance(sum: number, squares: number, games: number) {
   const mean = sum / games;
   return odds(mean / Math.sqrt(Math.max(1, squares / games - mean * mean)));
 }
-export const distances = [1.7, 4.5, 8.5];
-/** How uneven the players of the arena are, see `Hand`. */
-export const uneven = 0.25;
 /** How often the first calling wins at every pair of distances, with the same hands on both sides. `bring` gives each its
  * numbers of the arena. */
 export function table(

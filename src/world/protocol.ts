@@ -247,6 +247,7 @@ export type Reply =
   | { op: 'welcome'; me: string; epoch: string; hero: Hero; receipt: string; at?: number }
   | { op: 'hall'; view: import('./community').HallView }
   | { op: 'arena'; view: import('./versus').ArenaView }
+  | { op: 'friends'; view: import('./versus').FriendsView }
   | { op: 'hero'; hero: Hero; message: string }
   | { op: 'notice'; message: string; refused?: true }
   | { op: 'saving'; active: boolean }

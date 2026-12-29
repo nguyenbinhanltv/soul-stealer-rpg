@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { LAYER_REFLECT } from '../contracts';
+import { drawPlainly, farShadow } from '../farShape';
 
 type Leaf = T.Mesh | T.Sprite;
 
@@ -18,11 +19,19 @@ interface Piece {
   readonly places: Float32Array;
   readonly tints?: Float32Array;
   readonly mirrored: boolean;
+  /** Set for what may be left out where there is no time for all of it: from which share on it is there. A patch has something at every share. */
+  readonly rank?: number;
   /** It stands in its home again and is drawn by itself. */
   alone: boolean;
 }
 
-const size = (pieces: readonly Piece[]) => pieces.reduce((sum, p) => sum + p.places.length / 16, 0);
+/** How many of a piece there are when only this share of what may be left out is shown. The first ones are the same at every share. */
+const held = ({ places, rank }: Piece, share: number) => {
+  const all = places.length / 16;
+  if (rank === undefined) return all;
+  return all > 1 ? Math.ceil(all * share) : rank < share ? 1 : 0;
+};
+const size = (pieces: readonly Piece[], share = 1) => pieces.reduce((sum, p) => sum + held(p, share), 0);
 const same = (a: readonly Piece[], b: readonly Piece[]) => {
   if (a.length !== b.length) return false;
   for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
@@ -36,6 +45,7 @@ class Row {
   wanted: Piece[] = [];
   count = 0;
   private held: Piece[] = [];
+  private share = 1;
   constructor(
     geometry: T.BufferGeometry,
     material: T.Material,
@@ -50,18 +60,21 @@ class Row {
     mesh.boundingSphere = new T.Sphere();
     mesh.visible = false;
   }
-  write() {
+  write(share: number) {
     const { mesh, wanted } = this;
-    if (same(wanted, this.held)) return;
+    if (share === this.share && same(wanted, this.held)) return;
+    this.share = share;
     [this.held, this.wanted] = [wanted, this.held];
-    const count = (this.count = size(wanted));
+    const count = (this.count = size(wanted, share));
     this.hold(count);
     const { instanceMatrix, instanceColor } = mesh;
     let at = 0;
-    for (const { places, tints } of wanted) {
-      instanceMatrix.array.set(places, at * 16);
-      if (tints) instanceColor!.array.set(tints, at * 3);
-      at += places.length / 16;
+    for (const piece of wanted) {
+      const { places, tints } = piece,
+        n = held(piece, share);
+      instanceMatrix.array.set(n * 16 < places.length ? places.subarray(0, n * 16) : places, at * 16);
+      if (tints) instanceColor!.array.set(n * 3 < tints.length ? tints.subarray(0, n * 3) : tints, at * 3);
+      at += n;
     }
     for (const attribute of [instanceMatrix, instanceColor]) {
       if (!attribute) continue;
@@ -92,12 +105,20 @@ class Row {
 /** All pieces of one shape and one material. The mirror looks from elsewhere, so it has a row of its own. */
 class Kind {
   readonly pieces: Piece[] = [];
+  /** Those whose home is shown, in the same order. */
+  near: Piece[] = [];
   view!: Row;
   mirror?: Row;
   /** How many of the row the camera sees. After them come those that only throw a shadow into the picture. */
   seen = 0;
-  constructor(readonly first: Leaf) {}
-  build(material: T.Material, root: T.Object3D) {
+  /** Metres from the eye to the first that it sees, if the shape has a simpler one. */
+  nearest = 0;
+  /** How much of the index the simpler shape needs, see `farShape.ts`. */
+  readonly simple?: number;
+  constructor(readonly first: Leaf) {
+    this.simple = first.geometry.userData.simple;
+  }
+  build(material: T.Material, root: T.Object3D, far: () => number, shadow: () => T.Material) {
     const { geometry, castShadow, receiveShadow, renderOrder } = this.first,
       mirrored = this.pieces.filter((p) => p.mirrored);
     const row = (pieces: readonly Piece[]) => {
@@ -115,8 +136,12 @@ class Kind {
       mesh.onBeforeShadow = () => (mesh.count = this.view.count);
       mesh.onBeforeRender = () => (mesh.count = this.seen);
     }
+    const { simple } = this;
+    if (simple) drawPlainly(mesh, simple, () => this.nearest >= far());
+    if (simple && castShadow) mesh.customDepthMaterial = shadow();
     if (!mirrored.length) return;
     this.mirror = row(mirrored);
+    if (simple) drawPlainly(this.mirror.mesh, simple, () => false);
     this.mirror.mesh.layers.set(LAYER_REFLECT);
   }
 }
@@ -151,11 +176,17 @@ export function joined(parts: readonly Leaf[], body: T.Object3D, shared: (materi
  */
 export class Copies {
   apart = false;
+  /** Of whatever may be left out, the share that is there. */
+  share = 1;
+  /** Metres from the eye at which everything has its simpler shape. */
+  far = Infinity;
   private readonly taken = new Set<T.Object3D>();
   private readonly loose = new Set<T.Object3D>();
   private readonly homes = new Map<T.Object3D, Home>();
   private readonly kinds: Kind[] = [];
   private readonly shadowOnly: Piece[] = [];
+  /** Throws the shadow of whatever has a simpler shape. */
+  private shadow?: T.Material;
   /** `shared` gives the material that draws many of what this one draws one of. */
   constructor(
     private readonly root: T.Object3D,
@@ -186,7 +217,7 @@ export class Copies {
     this.taken.clear();
     for (const kind of kinds.values()) {
       if (kind.pieces.length < 2) continue;
-      kind.build(this.shared(kind.first.material as T.Material), this.root);
+      kind.build(this.shared(kind.first.material as T.Material), this.root, () => this.far, () => (this.shadow ??= farShadow()));
       for (const { leaf } of kind.pieces) leaf.removeFromParent();
       this.kinds.push(kind);
     }
@@ -221,36 +252,47 @@ export class Copies {
       places,
       tints: patch?.instanceColor ? (patch.instanceColor.array.slice(0, patch.count * 3) as Float32Array) : undefined,
       mirrored: leaf.layers.isEnabled(LAYER_REFLECT),
+      rank: (leaf.userData as { rank?: number }).rank,
       alone: false,
     };
   }
-  /** Puts together what the camera sees, and what the light sees if it throws shadows. */
-  show(camera: T.Frustum, light?: T.Frustum) {
-    for (const home of this.homes.values()) home.shown = shown(home.node);
-    const { shadowOnly } = this;
+  /** Puts together what the camera sees, and what the light sees if it throws shadows. `eye` is where the camera is. */
+  show(camera: T.Frustum, light?: T.Frustum, eye?: T.Vector3) {
+    let changed = false;
+    for (const home of this.homes.values()) {
+      const now = shown(home.node);
+      changed ||= now !== home.shown;
+      home.shown = now;
+    }
+    if (changed) for (const kind of this.kinds) kind.near = kind.pieces.filter((p) => p.home.shown);
+    const { shadowOnly, share } = this;
     for (const kind of this.kinds) {
       const { view } = kind,
-        sun = view.mesh.castShadow ? light : undefined;
+        sun = view.mesh.castShadow ? light : undefined,
+        from = kind.simple ? eye : undefined;
       view.wanted.length = shadowOnly.length = 0;
-      for (const piece of kind.pieces) {
-        if (!piece.home.shown || this.single(piece)) continue;
-        if (camera.intersectsSphere(piece.bounds)) view.wanted.push(piece);
-        else if (sun?.intersectsSphere(piece.bounds)) shadowOnly.push(piece);
+      kind.nearest = Infinity;
+      for (const piece of kind.near) {
+        if (this.single(piece)) continue;
+        if (camera.intersectsSphere(piece.bounds)) {
+          view.wanted.push(piece);
+          if (from) kind.nearest = Math.min(kind.nearest, Math.hypot(piece.places[12] - from.x, piece.places[13] - from.y, piece.places[14] - from.z));
+        } else if (sun?.intersectsSphere(piece.bounds)) shadowOnly.push(piece);
       }
-      if (view.mesh.castShadow) kind.seen = size(view.wanted);
+      if (view.mesh.castShadow) kind.seen = size(view.wanted, share);
       for (const piece of shadowOnly) view.wanted.push(piece);
-      view.write();
+      view.write(share);
     }
   }
   /** Puts together what is seen in the water, after `show` and before the mirror is drawn. */
   reflect(mirror: T.Frustum) {
-    for (const { pieces, mirror: row } of this.kinds) {
+    for (const { near, mirror: row } of this.kinds) {
       if (!row) continue;
       row.wanted.length = 0;
-      for (const p of pieces)
-        if (p.mirrored && p.home.shown && !p.alone && p.leaf.visible && mirror.intersectsSphere(p.bounds))
+      for (const p of near)
+        if (p.mirrored && !p.alone && p.leaf.visible && mirror.intersectsSphere(p.bounds))
           row.wanted.push(p);
-      row.write();
+      row.write(this.share);
     }
   }
   /** Whether a piece is none of the copies in this frame: hidden, or on its own. */
@@ -265,6 +307,7 @@ export class Copies {
     return alone || !leaf.visible;
   }
   dispose() {
+    this.shadow?.dispose();
     for (const { view, mirror } of this.kinds)
       for (const row of [view, mirror]) {
         row?.mesh.removeFromParent();

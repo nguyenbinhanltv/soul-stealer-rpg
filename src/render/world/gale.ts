@@ -5,6 +5,7 @@
 import { Color, DoubleSide, InstancedMesh, MathUtils, Matrix4, PlaneGeometry, ShaderMaterial, UniformsLib, UniformsUtils, Vector2 } from 'three';
 import { WIND } from '../../game/config';
 import type { RenderContext, SceneSystem } from '../contracts';
+import { leafOf } from '../plants';
 import { instanced, leafLight, lightLeaves, ROTATE, seeds, SHADE } from './weather';
 
 const LEAVES = 1500;
@@ -101,7 +102,7 @@ void main() {
 const PALE = new Color('#f4ece0');
 
 export function createGale(ctx: RenderContext): SceneSystem {
-  const { assets, env, scene } = ctx;
+  const { env, scene } = ctx;
   const own = { uWay: { value: new Vector2(1, 0) }, uReach: { value: new Vector2(-LONG, -LONG) }, uRun: { value: 0 }, uForce: { value: 0 }, uAmount: { value: 1 } };
   const lit = leafLight(env);
   const leafMaterial = new ShaderMaterial({
@@ -112,7 +113,7 @@ export function createGale(ctx: RenderContext): SceneSystem {
     vertexColors: true,
     side: DoubleSide,
   });
-  const leaves = new InstancedMesh(instanced(assets.parts('trees', 'leaf_autumn')[0].geometry, { aSeed: seeds(LEAVES, 61), aSpin: seeds(LEAVES, 67) }), leafMaterial, LEAVES);
+  const leaves = new InstancedMesh(instanced(leafOf(ctx, 'leaf_autumn'), { aSeed: seeds(LEAVES, 61), aSpin: seeds(LEAVES, 67) }), leafMaterial, LEAVES);
   const tint = new Color();
   const threadMaterial = new ShaderMaterial({
     vertexShader: THREAD_VERTEX,

@@ -1,12 +1,12 @@
 import * as T from 'three';
 import type { Area, Hero } from '../../world/build';
 import type { Frame } from '../../world/protocol';
-import { distance, lakePlaces, origin, places, type Point } from '../../world/shore';
+import { distance, lakePlaces, origin, places, trails, type Point } from '../../world/shore';
 import type { QualitySettings } from '../contracts';
 import { Beacon } from './beacon';
 import { stylize } from '../stylized';
 import type { PondContext } from '../world/water';
-import type { GuildWorks } from '../worldWorks';
+import { worksAt, type GuildWorks } from '../worldWorks';
 import { pitch } from './camps';
 import { Dock } from './dock';
 import { Ferry } from './ferry';
@@ -21,7 +21,7 @@ import { People } from './people';
 import { settleShade } from './shade';
 import { Surfaces } from './surfaces';
 import { Waters } from './waters';
-import { Grass, scatter } from './wilds';
+import { Grass, Meadow, scatter } from './wilds';
 import { raise } from './works';
 
 export { chimeAt } from './finery';
@@ -45,7 +45,7 @@ export class Shore {
   private readonly waters: Waters;
   private readonly lamps = new Lamps();
   private readonly land: Land;
-  private readonly grass: Grass;
+  private readonly grass?: Grass;
   private readonly shore?: ShoreOnly;
   private readonly lake?: Lake;
   private readonly people: People;
@@ -66,7 +66,7 @@ export class Shore {
       landmarks = Object.values(lake ? lakePlaces : places);
     this.surfaces = new Surfaces(context, glow);
     this.waters = new Waters(context, lake);
-    const land = (this.land = new Land(this.surfaces, this.lamps, lake, rng(40)));
+    const land = (this.land = new Land(this.surfaces, this.lamps, lake, rng(40), trails(area, winter)));
     this.root = land.root;
     this.root.add(this.waters.root);
     this.texture = paint(area, winter, scenery);
@@ -82,7 +82,8 @@ export class Shore {
     ground.receiveShadow = true;
     this.root.add(ground);
     scatter(land, landmarks);
-    this.grass = new Grass(land, landmarks);
+    const meadow = scenery ? new Meadow(land, landmarks) : undefined;
+    if (!meadow) this.grass = new Grass(land, landmarks);
     if (lake) this.lake = new Lake(land, winter);
     else
       this.shore = {
@@ -96,6 +97,7 @@ export class Shore {
     this.ferry = new Ferry(land, lake ? lakePlaces.ferry : places.ferry);
     this.beacon = new Beacon(land);
     pitch(land);
+    meadow?.settle();
     land.copies.settle();
     if (scenery) settleShade(this.texture.image.getContext('2d')!, land.rests);
     context.selectReflection = (mirror) => {
@@ -132,8 +134,10 @@ export class Shore {
     if (shore) {
       shore.dock.update(frame);
       shore.keepsakes.update(hero, time);
-      shore.finery.update(p, hero, lit, time);
-      shore.works.update(hero, distance(p, origin) < 48 && !away, time, env.uniforms.uWind.value.y);
+      const { air } = env,
+        { flag } = worksAt;
+      shore.finery.update(p, hero, lit, time, air);
+      shore.works.update(hero, distance(p, origin) < 48 && !away, time, air?.bendAt(flag.x, flag.z) ?? env.uniforms.uWind.value.y, air?.time);
     }
     this.lamps.update(p, hero?.quests ?? [], env, time);
     this.waters.tread(p);
@@ -163,13 +167,14 @@ export class Shore {
   /** Lays out what this frame needs of the scenery. Comes after everything has moved, and before `reflect`. */
   arrange(camera: T.Camera, sun: T.DirectionalLight) {
     const { copies } = this.land;
+    this.land.drawAt(this.context.quality.level);
     this.view.setFromProjectionMatrix(this.lens.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     if (sun.castShadow) {
       sun.updateMatrixWorld();
       sun.target.updateMatrixWorld();
       sun.shadow.updateMatrices(sun);
     }
-    copies.show(this.view, sun.castShadow ? sun.shadow.getFrustum() : undefined);
+    copies.show(this.view, sun.castShadow ? sun.shadow.getFrustum() : undefined, camera.position);
   }
   reflect(p: Point, dt: number) {
     this.waters.reflect(p, dt);
@@ -179,7 +184,7 @@ export class Shore {
     this.root.removeFromParent();
     this.land.dispose();
     this.waters.dispose();
-    this.grass.dispose();
+    this.grass?.dispose();
     this.people.dispose();
     this.ferry.dispose();
     if (this.shore) {

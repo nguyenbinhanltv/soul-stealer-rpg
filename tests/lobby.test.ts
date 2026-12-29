@@ -3,13 +3,13 @@ import { act, createElement as h } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULTS, flags } from '../src/flags';
 import { load } from '../src/i18n';
-import type { Session } from '../src/net/account';
+import type { Company, Session } from '../src/net/account';
 import { arenaDoor, newcomerOf, stageOf, worldDoor, worthALook, type Known } from '../src/ui/lobby/doors';
 import type { LobbyProps } from '../src/ui/lobby/Lobby';
 import { Title } from '../src/ui/screens/Title';
 import { TowerHub } from '../src/ui/screens/TowerHub';
 import { hud, INITIAL_HUD, type GameCommands } from '../src/ui/store';
-import { VERSION } from '../src/world/protocol';
+import { FORMER, VERSION } from '../src/world/protocol';
 import { stage } from './world/stage';
 
 const session = (more: Partial<Session> = {}) => ({ v: VERSION, invite: false, name: null, callings: ['sword', 'fist', 'seal'], provider: 'Google', ...more }) as Session;
@@ -81,10 +81,11 @@ async function lobby(reply: Reply, { world = true, touch = false, ...patch }: { 
   hud.set(patch);
   const asked: string[] = [];
   const sent: unknown[] = [];
-  const now = { reply };
+  const now = { reply, friends: undefined as Company | undefined };
   /** `line`: what the answer waits for. `torn`: something answers that is not the server. */
   const post = { ok: true, status: 200, data: {} as object, line: undefined as Promise<void> | undefined, torn: false };
-  vi.stubGlobal('fetch', async (_: string, { body }: RequestInit = {}) => {
+  vi.stubGlobal('fetch', async (path: string, { body }: RequestInit = {}) => {
+    if (path === '/world/friends') return { ok: !!now.friends, status: now.friends ? 200 : 503, json: async () => now.friends };
     sent.push(body ? JSON.parse(String(body)) : 'who');
     if (now.reply === 'off') throw new TypeError('Failed to fetch');
     if (typeof now.reply === 'number') return { ok: false, status: now.reply };
@@ -281,6 +282,63 @@ describe('the open world', () => {
     await page.press('HCompany');
     expect(page.mode('Open World')!.attributes['aria-pressed']).toBe('true');
     expect(page.text(page.find('lobby__box')!)).toContain('Your party, friends and guild');
+  });
+});
+
+describe('friends', () => {
+  const friend = { id: 'b', name: 'Liên', calling: 'seal', might: 1100, parts: [] } as Company['friends'][0];
+  const board = async (friends?: Company['friends']) => {
+    vi.stubEnv('VITE_WORLD', '1');
+    const page = await lobby({ ...owner, arena: true });
+    page.now.friends = friends && { might: 1000, friends };
+    await page.choose('Arena');
+    await page.press('Invite a friend');
+    // The page is fetched, and then the friends.
+    for (let i = 0; i < 100 && !page.find('lobby__invite'); i++) await act(async () => vi.dynamicImportSettled());
+    await page.pass(0);
+    return { ...page, said: () => page.text(page.find('lobby__invite')!) };
+  };
+  afterEach(() => void vi.unstubAllEnvs());
+
+  it('can be asked from here: the press goes into the arena and takes along whom to ask', async () => {
+    const page = await board([friend, { ...friend, id: 'c', name: 'Sơn', busy: true }]);
+    expect(page.find('lobby__modes')).toBeUndefined();
+    expect(page.said()).toContain('LiênSeal Master, 1,100, 10% stronger than youInvite');
+    const [, busy] = page.each('LI').map((row) => row.children[0] as unknown as { attributes: Record<string, string>; disabled?: boolean });
+    expect('disabled' in busy.attributes || busy.disabled).toBeTruthy();
+    await page.press('Equal both use standard stats');
+    await page.press('LiênSeal Master, 1,100, 10% stronger than youInvite');
+    expect(page.sent).toEqual(['who', { action: 'continue' }]);
+    expect(page.join).toHaveBeenCalledExactlyOnceWith(undefined, true, { id: 'b', even: true });
+  });
+
+  it('come and go while he looks, and he can go back', async () => {
+    const page = await board([]);
+    expect(page.said()).toContain('Guild mates show up here');
+    page.now.friends = { might: 1000, friends: [friend] };
+    await page.pass(8000);
+    await page.pass(0);
+    expect(page.said()).toContain('Liên');
+    page.now.friends = undefined;
+    await page.pass(8000);
+    await page.pass(0);
+    expect(page.said()).toContain('Cannot see who is online');
+    await page.press('Back');
+    expect(page.find('lobby__invite')).toBeUndefined();
+    expect(page.mode('Arena')!.attributes['aria-pressed']).toBe('true');
+  });
+});
+
+describe('the version', () => {
+  const shut = async (v: number) => {
+    const page = await lobby({ ...owner, arena: true, v });
+    return ['Open World', 'Arena'].map((name) => page.mode(name)!.attributes['data-shut']);
+  };
+  it.each([FORMER, VERSION])('%i is spoken here: the former one with everybody who has not been given the four skills', async (v) => {
+    expect(await shut(v)).toEqual([undefined, undefined]);
+  });
+  it('of a later server is not, and the page has to be loaded again', async () => {
+    expect(await shut(VERSION + 1)).toEqual(['true', 'true']);
   });
 });
 

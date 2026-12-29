@@ -178,6 +178,12 @@ export function answer({
         if (!journal) return reply({}, 401);
         return reply({ ...journal, provider: signIn.label, account: own(await holding(cookie(req))) });
       }
+      // Whom one could ask for a match, for a page that is not in the world yet.
+      if (req.method === 'GET' && req.url === '/world/friends') {
+        const a = cookie(req) && (await reads.run(() => store.lookup(cookie(req))));
+        if (!a || a.leaving) return reply({}, 401);
+        return reply(game.known(a));
+      }
       if (tower && req.method === 'GET') return reply(...(await reads.run(() => answerTower({ store, game, receipts }, cookie(req)))));
       if (!tower && req.url !== '/world/session') return reply({}, 404);
       if (req.method === 'GET') {

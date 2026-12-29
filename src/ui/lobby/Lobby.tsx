@@ -3,7 +3,7 @@
  * second one goes in. The tower needs neither a network nor an account, and nothing here waits for either: the server is
  * only asked who is here, and of the other two modes nothing is loaded until somebody goes there.
  */
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { Suspense, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { enterLandscape, leaveLandscape } from '../../engine/landscape';
 import { flags } from '../../flags';
 import type { Say } from '../../i18n';
@@ -18,11 +18,15 @@ import { Outdated } from '../parts/Outdated';
 import { recall } from '../remember';
 import { Menu, type MenuScreenProps } from '../screens/Menu';
 import { useHud, type GameCommands } from '../store';
-import type { JoinWorld } from '../WorldEntry';
+import type { Call, JoinWorld } from '../WorldEntry';
+import { worldPage } from '../worldPage';
 import { Coin } from './Coin';
 import { OnlineDetails, realmName, TowerDetails, type Ways } from './Details';
 import { arenaDoor, newcomerOf, stageOf, unsettled, worldDoor, worthALook, type Door, type Known } from './doors';
 import { useSession } from './useSession';
+
+/** It weighs two characters against each other, which nothing else in here does. */
+const Invite = import.meta.env.VITE_WORLD === '1' ? worldPage(() => import('./Invite')) : null;
 
 /** The groups that a key opens from here, as the open world has them. */
 const KEYS: Partial<Record<Group, { code: string; cap: string }>> = {
@@ -167,7 +171,7 @@ export function Lobby({ game, open, touch, join, entry }: LobbyProps) {
   const modes = MODES.filter((mode) => mode === 'tower' || (join && (mode === 'world' || session?.arena)));
   // It opens on the mode played last. The arena may only be known of once the server has answered, and then he is led
   // back to it as long as he has touched nothing.
-  const [picked, pick] = useState<{ mode: ModeId; company?: boolean }>(() => ({ mode: modes.find((each) => each === recall('mode')) ?? 'tower' }));
+  const [picked, pick] = useState<{ mode: ModeId; company?: boolean; inviting?: boolean }>(() => ({ mode: modes.find((each) => each === recall('mode')) ?? 'tower' }));
   const mode = modes.includes(picked.mode) ? picked.mode : 'tower';
   const untouched = useUntouched();
   const arenaIsOpen = modes.includes('arena');
@@ -176,6 +180,7 @@ export function Lobby({ game, open, touch, join, entry }: LobbyProps) {
   }, [arenaIsOpen]);
   const doors: Record<ModeId, Door> = { tower: 'open', world: worldDoor(known), arena: arenaDoor(known) };
   const usable = open && !covered;
+  const inviting = !!Invite && !!picked.inviting && mode === 'arena' && doors.arena === 'open';
 
   /** The question that the last press put to the server, while he waits for the answer. */
   const waiting = useRef<AbortController>(null);
@@ -207,7 +212,12 @@ export function Lobby({ game, open, touch, join, entry }: LobbyProps) {
     primary.current?.focus({ preventScroll: true });
     primary.current?.scrollIntoView({ block: 'nearest' });
   }, [picked, mode]);
-  useKeys(usable, primary, enter);
+  const back = () => {
+    drop();
+    say('');
+    pick({ mode: 'arena' });
+  };
+  useKeys(usable, primary, (group) => (inviting && group === 'menu' ? back() : enter(group)));
 
   /** Why the last press did not lead on. The tower has no place for it: nothing about an account is said there. */
   const refuse = (why = t('lobby.refused')) => {
@@ -242,11 +252,12 @@ export function Lobby({ game, open, touch, join, entry }: LobbyProps) {
       void enterLandscape();
       join?.(newcomer);
     },
-    go: () => {
+    invite: Invite ? () => pick({ mode: 'arena', inviting: true }) : undefined,
+    go: (call?: Call) => {
       if (waiting.current) return;
       void enterLandscape();
       void send('continue', (ok) => {
-        if (ok) return join?.(undefined, mode === 'arena');
+        if (ok) return join?.(undefined, mode === 'arena', ...(call ? [call] : []));
         // The session is over or something has happened to it. The entry knows what to say.
         leaveLandscape();
         entry?.();
@@ -281,45 +292,53 @@ export function Lobby({ game, open, touch, join, entry }: LobbyProps) {
         <Outdated className="lobby__outdated" />
       </div>
       <div className="lobby__side">
-        <ul className="lobby__modes" aria-label={t('lobby.modes')}>
-          {modes.map((id) => (
-            <li key={id}>
-              <button type="button" className="lobby__mode" aria-pressed={id === mode} data-shut={isShut(doors[id], id === 'arena') || undefined} onClick={() => choose(id)}>
-                <i className="lozenge" data-on={id === mode} />
-                <span>
-                  <span className="lobby__title display">{t(`glossary.${id}`)}</span>
-                  <span className="lobby__line">{lines[id]}</span>
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-        {mode === 'tower' ? (
-          <TowerDetails
-            game={game}
-            primary={primary}
-            hint={hint}
-            start={() => {
-              // Before the run turns the phone, so that this does not turn it back.
-              drop();
-              game.start();
-            }}
-            daily={() => game.openLadder('day')}
-          />
+        {inviting ? (
+          <Suspense fallback={null}>
+            <Invite back={back} ask={(call) => ways.go(call)} busy={busy} message={message} />
+          </Suspense>
         ) : (
-          <OnlineDetails
-            key={mode}
-            door={doors[mode]}
-            known={known}
-            arena={mode === 'arena'}
-            left={left}
-            ways={ways}
-            busy={busy}
-            about={picked.company ? t('lobby.company') : undefined}
-            message={message}
-            primary={primary}
-            hint={hint}
-          />
+          <>
+            <ul className="lobby__modes" aria-label={t('lobby.modes')}>
+              {modes.map((id) => (
+                <li key={id}>
+                  <button type="button" className="lobby__mode" aria-pressed={id === mode} data-shut={isShut(doors[id], id === 'arena') || undefined} onClick={() => choose(id)}>
+                    <i className="lozenge" data-on={id === mode} />
+                    <span>
+                      <span className="lobby__title display">{t(`glossary.${id}`)}</span>
+                      <span className="lobby__line">{lines[id]}</span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            {mode === 'tower' ? (
+              <TowerDetails
+                game={game}
+                primary={primary}
+                hint={hint}
+                start={() => {
+                  // Before the run turns the phone, so that this does not turn it back.
+                  drop();
+                  game.start();
+                }}
+                daily={() => game.openLadder('day')}
+              />
+            ) : (
+              <OnlineDetails
+                key={mode}
+                door={doors[mode]}
+                known={known}
+                arena={mode === 'arena'}
+                left={left}
+                ways={ways}
+                busy={busy}
+                about={picked.company ? t('lobby.company') : undefined}
+                message={message}
+                primary={primary}
+                hint={hint}
+              />
+            )}
+          </>
         )}
       </div>
       <nav className="lobby__groups" aria-label={t('hub.groups')}>

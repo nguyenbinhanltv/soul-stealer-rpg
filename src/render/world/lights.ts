@@ -56,7 +56,7 @@ export function createLights(ctx: RenderContext): SceneSystem {
       fill.intensity = palette.hemiIntensity * (1 - CLOUDED.fill * heaven + GLARE.fill * glare);
       if (env.season) {
         env.season.power = 1 - CLOUDED.fill * heaven + GLARE.fill * glare;
-        env.season.uniforms.uFine.value = ctx.quality.level === 'low' ? 0 : 1;
+        env.season.drawAt(ctx.quality.level);
       }
       fog.color.copy(palette.fog).multiplyScalar(1 - CLOUDED.haze * heaven);
       fog.density = palette.fogDensity * Math.min(1, HAZE_DISTANCE / ctx.camera.position.distanceTo(anchors.root));

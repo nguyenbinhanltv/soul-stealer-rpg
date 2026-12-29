@@ -1,208 +1,23 @@
-import { EventEmitter } from 'node:events';
 import { expect, it, vi } from 'vitest';
-import { WebSocket } from 'ws';
-import { Arena } from '../../server/world/arena';
-import { WorldGame } from '../../server/world/game';
-import { Region } from '../../server/world/region';
-import { initial, type LocationState, type Positions, type Receipt, type WorldStore } from '../../server/world/store';
 import { arena as table, numbers, vigor } from '../../src/world/bouts';
-import { freshHero, resolveHero, type Hero } from '../../src/world/build';
+import { freshHero, resolveHero } from '../../src/world/build';
 import { newStable } from '../../src/world/animals';
-import { features, unlock, type Feature } from '../../src/world/journey';
-import { HZ, key, neutral, type Frame, type Input, type Reply } from '../../src/world/protocol';
+import { features } from '../../src/world/journey';
+import { HZ, key, neutral } from '../../src/world/protocol';
 import { budget, journal } from '../../src/world/expedition';
 import { camps, distance, origin, places } from '../../src/world/shore';
-import { battleReceipt, ringCenter, truce, type ArenaView, type Match } from '../../src/world/versus';
+import { battleReceipt, ringCenter, truce, type Match } from '../../src/world/versus';
 import { player, type Fighter } from '../../src/world/hits';
-import type { Settlement, Zone } from '../../src/world/zone';
-import { decodeFrame } from '../../src/world/wire';
+import type { Zone } from '../../src/world/zone';
+import { agreed, arenaTest, fighter, fights, flush, warmed, type World } from './gateway';
 import { isolated } from './isolated';
 
-const flush = async () => {
-  for (let i = 0; i < 12; i++) await Promise.resolve();
-};
-const fighter = (id: string, flags: readonly Feature[] = features): Hero => {
-  const h = freshHero(id);
-  h.linked = true;
-  h.quests.push('lake');
-  unlock(h, [...flags], 0);
-  return h;
-};
-/** The gateway with everything beside it in one process, a database of heroes in memory, and a clock of the test's own. */
-async function world({ limit = 4, rooms = 2, hold = false } = {}) {
-  const start = 1_800_000_000_000,
-    clock = vi.spyOn(Date, 'now').mockReturnValue(start);
-  const parts: { arena?: Arena; shore?: Region; lake?: Region } = {},
-    lose: Partial<Record<'arena' | 'shore' | 'lake', () => void>> = {},
-    heroes = new Map<string, Hero>(),
-    matches: Match[] = [],
-    saved: Positions = [],
-    waiting: (() => void)[] = [],
-    fail = vi.fn();
-  const store = {
-    restore: async () => null,
-    restoreGate: async () => null,
-    save: async (p: Positions) => void saved.push(...p),
-    keepRoad: async () => {},
-    close: async () => {},
-    persist: async (events: Settlement[]) => {
-      const rows: Receipt[] = [];
-      for (const { match } of events) {
-        if (!match || matches.some((m) => m.id === match.id)) continue;
-        if (hold) await new Promise<void>((go) => waiting.push(go));
-        matches.push(match);
-        for (const { id } of match.members) {
-          const h = structuredClone(heroes.get(id)!);
-          const message = battleReceipt(h, id, match, Date.now());
-          h.version++;
-          heroes.set(id, h);
-          rows.push({ id, hero: h, message });
-        }
-      }
-      return rows;
-    },
-  };
-  const game = new WorldGame(
-    store as unknown as WorldStore,
-    fail,
-    limit,
-    async (boot, emit, lost) => {
-      const r = (parts[boot.area] = new Region(boot, emit));
-      r.zone.mobs.clear();
-      lose[boot.area] = lost;
-      return { send: (m) => r.handle(m), ask: async (q) => r.ask(q), dispose: () => {} };
-    },
-    '',
-    rooms
-      ? {
-          limit: rooms,
-          start: async (boot, emit, lost) => {
-            const a = (parts.arena = new Arena(boot, emit));
-            lose.arena = lost;
-            return { send: (m) => a.handle(m), ask: async (q) => a.ask(q), dispose: () => {} };
-          },
-        }
-      : undefined,
-  );
-  await game.open();
-  const people: { drive: () => void }[] = [];
-  const join = (
-    id: string,
-    { hero = fighter(id), place = {} as Partial<LocationState>, arena = false, resume = '', take = false } = {},
-  ) => {
-    if (!heroes.has(id)) heroes.set(id, hero);
-    const replies: Reply[] = [],
-      socket = new EventEmitter();
-    let seq = 0,
-      input: Input | undefined;
-    const me = {
-      epoch: '',
-      frame: undefined as Frame | undefined,
-      /** Everybody this page was ever told about since it was last welcomed. */
-      seen: new Set<string>(),
-      view: undefined as ArenaView | undefined,
-      replies,
-      get in() {
-        return !!me.epoch;
-      },
-      get notes() {
-        return replies.flatMap((r) => (r.op === 'notice' ? [r.message] : r.op === 'blocked' ? [r.message] : []));
-      },
-      get receipts() {
-        return replies.flatMap((r) => (r.op === 'hero' && r.message ? [r.message] : []));
-      },
-      ws: undefined as unknown as WebSocket & { close: ReturnType<typeof vi.fn> },
-      send: (m: object) => socket.emit('message', JSON.stringify({ epoch: me.epoch, seq: ++seq, ...m })),
-      act: async (arg: string) => {
-        // Three commands a second are allowed, and time only passes here when the test says so.
-        clock.mockReturnValue(Date.now() + 1000);
-        me.send({ op: 'action', version: 0, id: 'k' + seq, arg });
-        await flush();
-      },
-      hold: (x: number, z: number, keys = 0) => (input = { x, z, keys }),
-      drive: () => {
-        if (input && ws.readyState === WebSocket.OPEN) me.send({ op: 'input', data: input });
-      },
-      drop: () => {
-        ws.readyState = WebSocket.CLOSED;
-        socket.emit('close');
-      },
-    };
-    const ws = Object.assign(socket, {
-      readyState: WebSocket.OPEN as number,
-      bufferedAmount: 0,
-      close: vi.fn(() => (ws.readyState = WebSocket.CLOSING)),
-      terminate: vi.fn(() => (ws.readyState = WebSocket.CLOSED)),
-      send: (m: string | Uint8Array) => {
-        const r = typeof m === 'string' ? (JSON.parse(m) as Reply) : decodeFrame(m);
-        if (r.op === 'frame') {
-          me.frame = r;
-          for (const [who] of r.actors) me.seen.add(who);
-          return;
-        }
-        if (r.op === 'welcome') {
-          me.epoch = r.epoch;
-          me.seen.clear();
-          seq = 0;
-        }
-        if (r.op === 'arena') me.view = r.view;
-        replies.push(r);
-      },
-    });
-    me.ws = ws as unknown as typeof me.ws;
-    const account = { id, hero: heroes.get(id)!, place: { ...initial(), ...place }, receipt: '' };
-    game.join(ws as unknown as WebSocket, account, take, resume, arena);
-    people.push(me);
-    return me;
-  };
-  /** So many ticks of everything, with what the gateway does in between. */
-  const step = async (n = 1) => {
-    for (let i = 0; i < n; i++) {
-      if (i % 20 === 0) for (const p of people) p.drive();
-      clock.mockReturnValue(Date.now() + 1000 / HZ);
-      for (const part of [parts.shore, parts.lake, parts.arena]) part?.step();
-      if (i % 8 === 0) await flush();
-    }
-    await flush();
-  };
-  return { game, parts, lose, heroes, matches, saved, waiting, fail, clock, join, step, start };
-}
-type World = Awaited<ReturnType<typeof world>>;
 const freshPlayer = () => player('none', freshHero('none'));
 const withFox = (id: string) => {
   const h = fighter(id);
   h.journey!.stable = { ...newStable(), owned: ['fox'], pet: 'fox' };
   return h;
 };
-async function arenaTest(options: Parameters<typeof world>[0], test: (w: World) => Promise<void>) {
-  const w = await world(options);
-  try {
-    await test(w);
-    expect(w.fail).not.toHaveBeenCalled();
-  } finally {
-    w.clock.mockRestore();
-  }
-}
-/** Two who came straight from their session and have agreed. */
-async function agreed(w: World, tail = '', [a, b] = ['a', 'b']) {
-  const pair = [w.join(a, { arena: true }), w.join(b, { arena: true })] as const;
-  await w.step(4);
-  await pair[0].act('vs:invite:slash:' + b + tail);
-  await pair[1].act('vs:accept:crush:' + a);
-  return pair;
-}
-/** Both have moved and hit once, so the match counts. */
-async function warmed(w: World, a: { hold: Function }, b: { hold: Function }) {
-  a.hold(0, 0.2);
-  b.hold(0, 0.2);
-  await w.step(5 * HZ + 30);
-  a.hold(0, 0, key.cast);
-  b.hold(0, 0, key.cast);
-  await w.step(20);
-  a.hold(0, 0);
-  b.hold(0, 0);
-}
-
 it('goes straight from the session into a match, with no place in any region', () =>
   arenaTest({ limit: 1 }, async (w) => {
     expect(w.join('x').in).toBe(true);
@@ -582,18 +397,18 @@ it('pays a match once, protects both, and lets neither of them on before it is w
     expect(a.frame!.duel).toBeUndefined();
     await a.act('arena:leave');
     expect(a.notes.at(-1)).toContain('Đang ghi kết quả');
-    await a.act('vs:open:slash');
+    await a.act('vs:invite:slash:b');
     expect(a.notes.at(-1)).toContain('hết bảo hộ');
     w.waiting.shift()!();
     await w.step(8);
     expect(w.matches).toHaveLength(1);
     expect(w.matches[0]).toMatchObject({ winner: 0, forfeited: 'b', arena: true, might: [1000, 1000] });
-    expect(a.receipts).toEqual([expect.stringMatching(/^Võ Đài · Thắng · \d+% – \d+%$/)]);
-    expect(b.receipts).toEqual([expect.stringMatching(/^Võ Đài · Rút lui/)]);
+    expect(a.receipts).toEqual(['Võ Đài · Thắng · Đối thủ rút lui']);
+    expect(b.receipts).toEqual(['Võ Đài · Rút lui · Tính thua']);
     const { record } = w.heroes.get('a')!.journey!;
     expect(record!.protection).toBeGreaterThan(Date.now());
     // Protection holds here as well, and nobody protected is offered to anybody.
-    await a.act('vs:open:slash');
+    await a.act('vs:invite:slash:b');
     expect(a.notes.at(-1)).toContain('hết bảo hộ');
     expect(a.view!.peers).toEqual([]);
     w.clock.mockReturnValue(Date.now() + 15000);
@@ -644,26 +459,32 @@ it('calls the match void and pays nobody when both block in the same tick, and o
     await w.step(4);
     expect(w.matches).toMatchObject([{ winner: 1, forfeited: 'c' }]);
   }));
-it('ends a match nobody has decided by the share of health that is left, and calls equal shares a draw', () =>
+it('ends a round nobody has decided by the share of health that is left, and calls equal shares a draw', () =>
   arenaTest({}, async (w) => {
     const strong = fighter('a');
     Object.assign(strong, { xp: 108000 });
     w.heroes.set('a', strong);
     const [a, b] = await agreed(w);
     await warmed(w, a, b);
-    const { fighters, score } = w.parts.arena!.match('a')!,
-      [x, y] = ['a', 'b'].map((id) => fighters.get(id)!);
-    for (const f of [x, y]) Object.assign(f.p, { hp: f.p.max / 2 });
-    w.parts.arena!.match('a')!.end = w.parts.arena!.clock + 2;
-    await w.step(8);
-    expect(score).toEqual([50, 50]);
-    expect(w.matches).toMatchObject([{ winner: null, score: [50, 50] }]);
-    expect(a.receipts[0]).toContain('Hòa · 50% – 50%');
+    for (let round = 1; round <= 3; round++) {
+      const match = await fights(w, 'a');
+      for (const f of match.fighters.values()) Object.assign(f.p, { hp: f.p.max / 2 });
+      match.end = w.parts.arena!.clock + 2;
+      await w.step(8);
+      expect(match.score).toEqual([50, 50]);
+      expect(w.matches).toEqual([]);
+      expect(a.view!.match!.rounds).toHaveLength(round);
+    }
+    await w.step(2 * HZ);
+    expect(w.matches).toMatchObject([
+      { winner: null, score: [0, 0], rounds: Array(3).fill({ winner: null, score: [50, 50] }) },
+    ]);
+    expect(a.receipts).toEqual(['Võ Đài · Hòa · 0 – 0 · +1 huy hiệu']);
   }));
 it.each([
-  ['whoever has a hair more left', [50.9, 50.2], 0, [49.8, 49.1], [49, 49], 'Thắng · 49,8% – 49,1%'],
-  ['nobody for the same', [50.5, 50.5], null, [49, 49], [49, 49], 'Hòa · 49% – 49%'],
-] as const)('gives the match that ran out to %s, also when the whole points are alike', (_, left, winner, score, shown, told) =>
+  ['whoever has a hair more left', [50.9, 50.2], 0, [49.8, 49.1], [49, 49]],
+  ['nobody for the same', [50.5, 50.5], null, [49, 49], [49, 49]],
+] as const)('gives the round that ran out to %s, also when the whole points are alike', (_, left, winner, score, shown) =>
   arenaTest({}, async (w) => {
     const [a, b] = await agreed(w);
     await warmed(w, a, b);
@@ -677,9 +498,8 @@ it.each([
     match.end = w.parts.arena!.clock + 2;
     await w.step(8);
     expect(match.score).toEqual(shown);
-    expect(w.matches).toMatchObject([{ winner, score }]);
-    expect(a.receipts[0]).toContain(told);
-    expect(b.receipts[0]).toContain(winner === null ? 'Hòa' : 'Thua · 49,1% – 49,8%');
+    expect(a.view!.match!.rounds).toMatchObject([{ winner, score }]);
+    expect(b.frame!.duel!.wins).toEqual(winner === null ? [0, 0] : [1, 0]);
   }),
 );
 it('shows every whole point of the health that is lost', () =>
@@ -811,7 +631,7 @@ it('leaves whoever looks for another match in there where they are', () =>
     w.game.tick();
     await w.step(2 * HZ);
     expect([...w.parts.lake!.zone.people.keys()]).toEqual(['b']);
-    expect(a.view!.flag).toBe('own');
+    expect(a.view!.search).toBeDefined();
   }));
 it('stays as it was while the arena is closed', () =>
   arenaTest({ rooms: 0 }, async (w) => {
@@ -873,25 +693,24 @@ it('takes the same numbers for both where equal ones were asked for', () =>
     const { fighters } = w.parts.arena!.match('a')!;
     expect(fighters.get('a')!.own).toEqual(fighters.get('b')!.own);
   }));
-it('puts two flags together only if both want the same', () =>
+it('puts two searches together only if both want the same', () =>
   arenaTest({}, async (w) => {
     const [a, b, c] = ['a', 'b', 'c'].map((id) => w.join(id, { arena: true }));
     await w.step(4);
     await a.act('vs:open:slash:even');
     await b.act('vs:open:slash');
     await w.step(4);
-    expect([a.view!.flag, b.view!.flag]).toEqual(['even', 'own']);
+    expect([a.view!.search, b.view!.search]).toMatchObject([{ even: true }, { reach: 5 }]);
+    expect(b.view!.search!.even).toBeUndefined();
     expect(w.parts.arena!.match('a')).toBeUndefined();
-    // Everybody sees whose flag is up and of which kind, also while the own one is.
-    const flags = (p: typeof a) => p.view!.peers.map((x) => [x.id, x.flag]);
-    expect(flags(c)).toEqual([['a', 'even'], ['b', 'own']]);
-    expect(flags(a)).toEqual([['b', 'own'], ['c', undefined]]);
+    // Whoever searches is still there to be asked, and sees who else is.
+    expect([a, c].map((p) => p.view!.peers.map((x) => x.id).sort())).toEqual([['b', 'c'], ['a', 'b']]);
     await c.act('vs:open:crush:even:touch');
-    await w.step(4);
-    expect(a.view!.match).toMatchObject({ even: true, sides: [{ id: 'c' }, { id: 'a' }] });
-    expect(b.view!.flag).toBe('own');
+    await w.step(HZ / 2);
+    expect(a.view!.match).toMatchObject({ even: true, sides: [{ id: 'a' }, { id: 'c' }] });
+    expect(b.view!.search).toBeDefined();
   }));
-it('tells whoever has met nobody for a minute that the flag is down', () =>
+it('goes on searching for whoever has met nobody for a minute, until they stop it themselves', () =>
   arenaTest({}, async (w) => {
     const a = w.join('a', { arena: true }),
       b = w.join('b', { arena: true });
@@ -900,12 +719,10 @@ it('tells whoever has met nobody for a minute that the flag is down', () =>
     await b.act('vs:open:slash:even');
     await b.act('vs:leave');
     await w.step(60 * HZ + 4);
-    expect(a.view!.flag).toBeUndefined();
+    expect(a.view!.search).toBeDefined();
+    expect(b.view!.search).toBeUndefined();
     expect(b.view!.peers).toMatchObject([{ id: 'a' }]);
-    expect(b.view!.peers[0].flag).toBeUndefined();
-    expect(a.notes.filter((n) => n.includes('Cờ đã hạ'))).toHaveLength(1);
-    // Whoever takes it down knows.
-    expect(b.notes.join()).not.toContain('Cờ đã hạ');
+    for (const p of [a, b]) expect(p.notes.join()).not.toContain('dừng tìm');
   }));
 it('lets nobody do anything of the world in there, but always lets them name trouble', () =>
   arenaTest({}, async (w) => {

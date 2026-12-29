@@ -1139,6 +1139,7 @@ export class GameApp implements GameCommands {
     this.env.distantLod = settings.distantLod;
     this.env.inkFlow = settings.inkFlow;
     this.env.weather = settings.weather;
+    if (this.env.air) this.env.air.still = this.motion.matches;
     this.env.iceLut = settings.iceLut;
     this.env.staticShadows = settings.staticShadows;
     this.env.adaptiveMirror = settings.adaptive;
