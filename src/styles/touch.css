@@ -68,11 +68,11 @@
 .thumb--formation {
   grid-area: formation;
 }
-/* As many as stand beside each other. */
+/* As many as stand beside each other. The third column is empty as long as nothing is on Q or F. */
 .ui {
   --thumbs: 2;
 }
-.ui:has(.touch__buttons[data-slots]) {
+.ui:has(.thumb:is([data-slot='q'], [data-slot='f'])) {
   --thumbs: 3;
 }
 /* Every skill has a place that never changes. An empty one leaves a gap, so that the thumb finds the others blindly. */
