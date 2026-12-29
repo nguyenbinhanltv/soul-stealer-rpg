@@ -8,7 +8,7 @@ import { lords } from '../world/hunts';
 import { enabled } from '../world/journey';
 import type { Frame, Pose } from '../world/protocol';
 import { RuleError } from '../world/rules';
-import { listed, numbered, readSaid, say, spot, textOf, thing, type Said, type Saying, type Word } from '../world/say';
+import { listed, numbered, readSaid, say, sign, spot, textOf, thing, type Said, type Saying, type Word } from '../world/say';
 import { voiceOf } from '../world/voice';
 
 /** Whose words a page speaks. Before there were classes the book knew only the sword. */
@@ -77,6 +77,8 @@ export const moments = (at: number | string) =>
 export const opening = (text: string) => text.charAt(0).toLocaleUpperCase(locale()) + text.slice(1);
 /** A place by the name that `marks` has for it, in the middle of a sentence. */
 export const placeIn = (read: (said: Word) => string, area: Area, id: string) => read(spot(area, id));
+/** The same on a map, where there is little room. The camps have only one name. */
+export const signIn = (read: (said: Word) => string, area: Area, id: string) => read(id.startsWith('camp') ? spot(area, id) : sign(`${area}-${id}`));
 /** The figures of the server, by the names it calls them. */
 const figures = new Map(
   [

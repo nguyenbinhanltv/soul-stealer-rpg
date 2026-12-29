@@ -21,6 +21,10 @@ export default areaLike<typeof english>()({
   blades: 'Phi kiếm',
   blades_fist: 'Song Kình',
   blades_seal: 'Bày Trận',
+  // On a round key, where one word fits
+  bladesKey: 'Phi kiếm',
+  bladesKey_fist: 'Song Kình',
+  bladesKey_seal: 'Bày Trận',
   useBlades: 'Dùng phi kiếm',
   useBlades_fist: 'Dùng Song Kình',
   useBlades_seal: 'Dùng Bày Trận',

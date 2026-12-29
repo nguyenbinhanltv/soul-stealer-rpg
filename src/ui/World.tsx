@@ -59,8 +59,8 @@ import { callingOf } from '../world/callings';
 import { enabled } from '../world/journey';
 import { hasStature, profile, reached } from '../world/progression';
 import { waitingSouls } from '../world/relics';
-import { joined, listed, numbered, readSaid, say, thing, type Saying, type Word } from '../world/say';
-import { kept, nameOf, opening, placeIn, useLines, useWords, wordFrame, wordsNow } from './words';
+import { joined, listed, readSaid, say, sign, thing, type Saying, type Word } from '../world/say';
+import { kept, nameOf, opening, placeIn, signIn, useLines, useWords, wordFrame, wordsNow } from './words';
 import { chapters, WorldAdventure, type Page } from './WorldAdventure';
 import { WorldJournal } from './WorldJournal';
 import { HuntMap, huntOf, huntProgress, huntTask, lordTip, outingPage } from './WorldHunts';
@@ -441,7 +441,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
       : friends?.from && !duel && !frame?.combat
         ? [['arena', t('arena.answer')]]
         : hero?.journey?.active && nearby.length > 1
-          ? [['near', nearby[0][0] === 'train' ? say('field.atDummy') : v(nearby[0][1]) + '…']]
+          ? [['near', nearby[0][0] === 'train' ? say('field.atDummy') : opening(v(nearby[0][1])) + '…']]
           : nearby;
   // A dungeon and the teacher's demonstration ask their one question in the middle of a fight.
   const offered = !frame?.combat || !!run || !!practice?.demo || !!practice?.scene;
@@ -996,7 +996,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
                     hint={flags.keys && !touch && !apart && <ActionHint action="map" />}
                     place={
                       practice
-                        ? practice.scene?.title ?? v(numbered('form', practice.step))
+                        ? practice.scene?.title ?? v(sign('form' + practice.step))
                         : apart
                           ? t('glossary.arena')
                           : duel
@@ -1006,9 +1006,9 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
                             : run
                               ? run.kind === 'hunt'
                                 ? t('hunts.title')
-                                : t(`things.${run.kind}`)
+                                : v(sign(run.kind))
                               : by
-                                ? opening(placeOf(frame.area, by))
+                                ? signIn(v, frame.area, by)
                                 : t(`things.${frame.area}`)
                     }
                   >

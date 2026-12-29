@@ -125,6 +125,16 @@
   background: rgb(var(--ink) / 0.67);
   margin-right: 4%;
 }
+/* A long realm reaches past the bar above it. What then does not fit beside it falls into a second line, out of sight. */
+.world .hub-level {
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  width: max-content;
+  min-width: 96%;
+  max-width: calc(1.5 * var(--read));
+  max-height: 1.22em;
+  overflow: hidden;
+}
 .field .hub-level .rank__meaning {
   font: inherit;
   display: block;
@@ -331,7 +341,7 @@
 .field .hub-map .wave__title {
   display: block;
   font: 500 var(--type-3)/21px var(--body);
-  max-width: max(120px, var(--map));
+  max-width: max(190px, var(--map));
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -341,7 +351,9 @@
 .field .hub-map .key-hint {
   margin-right: var(--space-2);
 }
+/* A name that is wider than the map grows to the left and leaves the map where it is. */
 .field .hub-compass {
+  justify-self: end;
   width: var(--map);
   height: var(--map);
   border-radius: 50%;
@@ -523,6 +535,12 @@
   background: rgb(var(--ink) / 0.75);
   padding-inline: 3px;
 }
+/* A name that is much wider than its key goes on in a second line. */
+.world .touch .thumb__label {
+  max-width: calc(1.2 * var(--thumb));
+  white-space: normal;
+  text-align: center;
+}
 .field .touch .thumb .icon {
   width: 40%;
   height: 40%;
@@ -571,7 +589,7 @@
 }
 @media (--side) {
   .field[data-touch='true'] .hub-map .wave__title {
-    max-width: 124px;
+    max-width: 160px;
   }
   .field[data-touch='true'] .hub-goal {
     max-height: calc(100vh - var(--goal) - var(--south) - 2 * var(--thumb) - 9px);
@@ -653,7 +671,7 @@
     max-width: 132px;
   }
   .field[data-touch='true'] .hub-map .wave__title {
-    max-width: 102px;
+    max-width: calc(100vw - 2 * var(--rim) - var(--coin) - var(--read) - 16px);
   }
 }
 /* Too narrow for the readout beside the hexagons, so it stands above them, and the warning above it as ever. */

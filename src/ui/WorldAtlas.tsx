@@ -8,7 +8,7 @@ import { present } from '../world/hub';
 import { useT } from '../i18n/useT';
 import { joined, spot, thing } from '../world/say';
 import { Strokes, type IconName } from './parts/icons';
-import { opening, placeIn, useWords } from './words';
+import { opening, placeIn, signIn, useWords } from './words';
 
 type Props = {
   frame: Frame;
@@ -193,7 +193,7 @@ export function Atlas({ frame: f, self, actors, goal, team, ping, job = [], sele
               <Strokes name={id as IconName} />
             </g>
             <text x={x} y={y} textAnchor={anchor}>
-              {opening(placeIn(read, f.area, id))}
+              {signIn(read, f.area, id)}
             </text>
           </g>
         );
@@ -213,7 +213,7 @@ export function Atlas({ frame: f, self, actors, goal, team, ping, job = [], sele
           />
           {/* The forge has no sign of its own on the map. */}
           <text x="18" y="-7">
-            {left || (id === 'forge' && opening(placeIn(read, f.area, id)))}
+            {left || (id === 'forge' && signIn(read, f.area, id))}
           </text>
         </g>
       ))}

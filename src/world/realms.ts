@@ -46,7 +46,6 @@ export type RealmBook = {
   field?: Partial<Record<Door, number[]>>;
 };
 
-export const xpText = (xp: number) => xp.toLocaleString('vi-VN');
 export function newBook(inherited = 0): RealmBook {
   const trial = (): Trial => ({ steps: [], stage: 0 });
   return {

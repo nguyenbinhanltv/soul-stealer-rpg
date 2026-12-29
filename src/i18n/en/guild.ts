@@ -17,7 +17,7 @@ export default area({
   badName: 'A name that is out of place',
 
   // The lantern house
-  findName: 'Find a guild by name',
+  findName: 'Find a guild',
   find: 'Find',
   showAll: 'Show all',
   span: '{part}, {hours} h',
@@ -35,7 +35,7 @@ export default area({
   needsAccount: 'Link an account in the Journal, under Recovery, to ask a guild to take you. To found one, ring the bell at the lake and come back to Bến Đèn.',
   none: 'No guild found.',
   found: 'Found a guild at Bến Đèn',
-  name: 'Name of the guild',
+  name: 'Guild name',
   emblem: 'Emblem',
   bellFirst: 'Ring the bell at Miếu cổ (the Old Shrine), then come back to the dock.',
   foundAtDock: 'You found a guild at Bến Đèn.',

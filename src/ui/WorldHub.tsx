@@ -325,7 +325,7 @@ type Controls = Live & {
 /** The sign and the name of a skill. As long as he has only the first one it goes by the name his class has always given it. */
 export function face(id: string, calling: Calling, craft: object | undefined, t: Say, length: 'name' | 'short' = 'name') {
   const skill = craft && looks[calling].skills[id];
-  return skill ? { icon: skill.icon, label: t(skill[length]) } : { icon: BLOWS[calling][1], label: t('craft.blades') };
+  return skill ? { icon: skill.icon, label: t(skill[length]) } : { icon: BLOWS[calling][1], label: t(length === 'short' ? 'craft.bladesKey' : 'craft.blades') };
 }
 
 export function Commands({ hero, frame: f, self, touch, trying, invite, mute, refused, actors, act }: Controls) {

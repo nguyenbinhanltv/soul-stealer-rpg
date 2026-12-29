@@ -17,7 +17,7 @@ import type { Fighter } from '../../src/world/hits';
 import { HZ, neutral, type Effect } from '../../src/world/protocol';
 import { bruteCamp, camps, offset, places, pt, toward } from '../../src/world/shore';
 import { requireRule } from '../../src/world/rules';
-import { say, textOf, thing, type Saying } from '../../src/world/say';
+import { say, sign, textOf, thing, type Saying } from '../../src/world/say';
 import { threatened } from '../../src/world/telegraph';
 import type { Mob } from '../../src/world/zone';
 import {
@@ -58,7 +58,7 @@ function turned(pupil: Pupil, art: Art) {
 
 /** The sweep keeps the direction of the guard, so both have to stand on the same side before the blow falls. */
 class Fixed extends Duel {
-  title = say('lessons.bridgeTitle', { art: thing('body') });
+  title = say('lessons.bridgeTitle', { art: sign('body') });
   override lane = bridge;
   override gain = { reverse: true as const };
   private open = 0;
@@ -97,7 +97,7 @@ class Fixed extends Duel {
 }
 /** The first sword stays with whoever is close, the second goes for the one who struck. It takes two of them. */
 class Either extends Duel {
-  title = say('lessons.bridgeTitle', { art: thing('breath') });
+  title = say('lessons.bridgeTitle', { art: sign('breath') });
   override lane = bridge;
   override gain = { reverse: true as const };
   private open = 0;
@@ -138,7 +138,7 @@ class Either extends Duel {
 }
 /** They wait at one end, too far for the swords from the post. Only the ward at that end reaches them. */
 class Ends extends Post {
-  title = say('lessons.bridgeTitle', { art: thing('ward') });
+  title = say('lessons.bridgeTitle', { art: sign('ward') });
   override lane = bridge;
   override gain = { reverse: true as const };
   private side: 'north' | 'south';

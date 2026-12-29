@@ -70,6 +70,8 @@ export type Thing = PlainCode extends infer K ? (K extends `things.${infer L}` ?
 export const thing = (id: Thing): Saying => ({ code: `things.${id}` });
 /** A place, by the name that `marks` has for it. */
 export const spot = (area: string, mark: string): Saying => thing(`${area}-${mark}` as Thing);
+/** The name of a place or a thing where it stands alone on a map: without an article, and without what a name means. */
+export const sign = (id: string): Saying => thing(`sign-${id}` as Thing);
 /** The same for what is numbered, such as the ranks of the way. */
 export const numbered = (kind: Series, n: number): Saying => thing(`${kind}${n}` as Thing);
 type Series =
