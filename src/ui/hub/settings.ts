@@ -3,6 +3,7 @@
  * shows the same page (`SettingsPage.tsx`) with what applies to it. What a setting may be is in `engine/settings.ts`.
  */
 import type { Settings } from '../../engine/settings';
+import { flags } from '../../flags';
 import type { PlainKey } from '../../i18n';
 import type { ModeId } from '../../modes';
 
@@ -50,7 +51,8 @@ export const SETTINGS: { readonly [F in Setting]: Entry } = {
   inkFlow: { part: 'picture', modes: TOWER, label: 'settings.inkFlow', hint: 'settings.inkFlowHint' },
   weather: { part: 'picture', modes: TOWER, label: 'settings.weather', hint: 'settings.weatherHint' },
   iceLut: { part: 'picture', modes: TOWER, label: 'settings.iceLut', hint: 'settings.iceLutHint' },
-  staticShadows: { part: 'picture', modes: TOWER, label: 'settings.staticShadows', hint: 'settings.staticShadowsHint' },
+  // The scenery always keeps them, in a way of its own.
+  staticShadows: { part: 'picture', modes: flags.scenery ? [] : TOWER, label: 'settings.staticShadows', hint: 'settings.staticShadowsHint' },
   targetFps: { part: 'picture', modes: ALL, label: 'settings.targetFps', hint: 'settings.targetFpsHint' },
   adaptive: { part: 'picture', modes: ALL, label: 'settings.adaptive', hint: 'settings.adaptiveHint' },
   masterySilks: { part: 'picture', modes: TOWER, label: 'settings.masterySilks', hint: 'settings.masterySilksHint' },

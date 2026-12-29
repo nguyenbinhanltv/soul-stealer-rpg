@@ -2,33 +2,40 @@
  * What a run can have come to at most. The judge replays every run that counts (judge.ts); this turns down what no
  * run could reach before that costs anything. tests/board-runs.test.ts sends whole bot runs through it.
  */
-import type { RunResult } from './protocol.ts';
+import type { Calling, RunResult } from './protocol.ts';
 
 const HIGHEST_WAVE = 500;
 /** Three hours of play. Nobody lives that long, and somebody has to pay for the replay. */
 export const MOST_TICKS = 3 * 3600 * 60;
 /** What a tape of that length can come to, unpacked: a restless thumb changes it with every tick. */
 export const MOST_BYTES = MOST_TICKS * 6;
-/** Seconds that even the quickest wave takes, from one start to the next. */
-const QUICKEST_WAVE = 12;
 /** Clocks and slow connections. */
 export const LENIENCE = 10;
 /** Every wave survived is worth this times its number: see WAVE_POINTS in src/game/waves.ts. */
 const WAVE_POINTS = 25;
 
-/** Everyone who can rise in the waves up to this one, with those the wardens call. */
-const mostKills = (wave: number) => 90 * wave + 60;
 const forSurviving = (wave: number) => (WAVE_POINTS * wave * (wave - 1)) / 2;
-/** Points for the fallen, on top. */
-const mostForKills = (wave: number) => 1500 * wave + 1000;
+
+interface Limits {
+  /** Seconds that even the quickest wave takes, from one start to the next. */
+  quickestWave: number;
+  /** Everyone who can rise in the waves up to this one, with those the wardens call. */
+  mostKills: (wave: number) => number;
+  /** Points for the fallen, on top. */
+  mostForKills: (wave: number) => number;
+}
+const LIMITS: Record<Calling, Limits> = {
+  sword: { quickestWave: 12, mostKills: (wave) => 90 * wave + 60, mostForKills: (wave) => 1500 * wave + 1000 },
+};
 
 /** `elapsed`: seconds since the run was given its ticket. */
-export function isPossible({ wave, points, kills, time }: RunResult, elapsed: number): boolean {
+export function isPossible({ wave, points, kills, time }: RunResult, elapsed: number, calling: Calling): boolean {
+  const { quickestWave, mostKills, mostForKills } = LIMITS[calling];
   if (![wave, points, kills].every(Number.isSafeInteger) || !Number.isFinite(time)) return false;
   if (wave < 1 || wave > HIGHEST_WAVE || kills < 0 || kills > mostKills(wave)) return false;
   const earned = points - forSurviving(wave);
   if (earned < 0 || earned > mostForKills(wave)) return false;
-  return time >= (wave - 1) * QUICKEST_WAVE && time <= elapsed + LENIENCE;
+  return time >= (wave - 1) * quickestWave && time <= elapsed + LENIENCE;
 }
 
 /** Counts what one address asks for. Kept in memory and forgotten when the time is up. */

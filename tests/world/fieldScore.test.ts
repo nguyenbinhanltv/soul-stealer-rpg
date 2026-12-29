@@ -89,9 +89,13 @@ it('restarts once on a new dungeon door, forgets an old session and stays quiet 
   expect(hear(3)?.mood).toBe('boss');
   frame.run.alive = 0;
   expect(hear(4)).toBeUndefined();
+  // A lord of the Tower brings the theme he has there, and its second part once he is roused.
+  Object.assign(frame.run, { kind: 'dragon', alive: 1, lord: { strokes: [], roused: true } });
+  expect(hear(5)).toBeUndefined();
+  expect(hear(6)).toMatchObject({ mood: 'boss', lord: 'dragon', late: true });
   delete frame.run;
   score.reset();
-  expect(hear(5)?.mood).toBe('calm');
+  expect(hear(7)?.mood).toBe('calm');
 });
 
 it('can enter, unmute and resume play on a browser without Web Audio', async () => {

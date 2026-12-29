@@ -17,9 +17,10 @@ export type Outcome = RunResult & { details: RunDetails };
 type Answer = { outcome: Outcome } | { doubt: string };
 
 /** What the replay came to, if that is not what was claimed. */
-function difference(claim: RunResult, outcome: RunResult): string | null {
-  const parts = (['wave', 'points', 'kills', 'time'] as const).filter((key) => claim[key] !== outcome[key]);
-  return parts.length === 0 ? null : parts.map((key) => `${key} ${claim[key]}, replayed ${outcome[key]}`).join('; ');
+function difference(claim: Trial, { details, ...outcome }: Outcome): string | null {
+  const said = { ...claim, calling: claim.calling ?? 'sword' }, was = { ...outcome, calling: details.calling ?? 'sword' };
+  const parts = (['wave', 'points', 'kills', 'time', 'calling'] as const).filter((key) => said[key] !== was[key]);
+  return parts.length === 0 ? null : parts.map((key) => `${key} ${said[key]}, replayed ${was[key]}`).join('; ');
 }
 
 export class Judge {

@@ -160,6 +160,7 @@ export default areaLike<typeof english>()({
 
   // Dungeons and hunts
   runsClosed: 'Chưa mở phụ bản',
+  runClosed: 'Chưa mở phụ bản này',
   beatWarden: 'Đánh bại Thạch Vệ',
   passKiln: 'Vượt Lò chìm',
   huntsClosed: 'Chưa mở ải săn',

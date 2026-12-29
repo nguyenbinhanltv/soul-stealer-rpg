@@ -6,6 +6,7 @@ import { DirectionalLight, Frustum, Group, Matrix4, Mesh, MeshStandardMaterial, 
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { LAYER_REFLECT, type RenderContext, type SceneSystem } from '../contracts';
 import { grainOf } from '../grain';
+import { LAYER_KEPT } from '../keptShadow';
 import { stylize } from '../stylized';
 import { rackOf } from './greatBell';
 import { trunksOf } from './foliage';
@@ -85,7 +86,7 @@ export function createDiorama(ctx: RenderContext): SceneSystem {
         mesh.geometry=on?low!:geometry;
         return true;
       });
-      mesh.onBeforeShadow = () => { if (ctx.quality.level !== 'high') batch.shadow(); else batch.whole(); };
+      mesh.onBeforeShadow = (_renderer, _object, _camera, light) => { if (ctx.quality.level !== 'high' && !light.layers.isEnabled(LAYER_KEPT)) batch.shadow(); else batch.whole(); };
       mesh.onAfterShadow = ()=>batch.colour();
     }
     mesh.castShadow = true;
@@ -94,8 +95,10 @@ export function createDiorama(ctx: RenderContext): SceneSystem {
     mesh.matrixAutoUpdate = false;
     mesh.updateMatrix();
     group.add(mesh);
+    env.kept?.hold(mesh);
   }
-  const cache = light && cacheDiorama(ctx,group,light);
+  // Where the shadow of the whole set is kept, there is nothing left for it to do.
+  const cache = light && !env.kept ? cacheDiorama(ctx,group,light) : undefined;
   scene.add(group);
   ctx.selectReflection = view => { for (const batch of cells) batch.mirror(view); };
 
@@ -111,7 +114,7 @@ export function createDiorama(ctx: RenderContext): SceneSystem {
         view.setFromProjectionMatrix(lens.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
         for (const batch of cells) batch.look(view);
       }
-      if (!light || ctx.quality.level === 'high') { cache?.reset(); return; }
+      if (!light || ctx.quality.level === 'high' || env.kept?.covers) { cache?.reset(); return; }
       light.updateMatrixWorld();
       light.target.updateMatrixWorld();
       light.shadow.updateMatrices(light);

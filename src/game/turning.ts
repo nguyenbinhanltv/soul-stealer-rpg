@@ -3,9 +3,9 @@
  * cut changes sides, and flies back to whoever spat it.
  */
 import { blankReturn, combatPool, releaseReturn, releaseShot } from './combatPool';
-import { landsAt } from './iaido';
+import { callingOf, landsAt } from './callings';
 import { strikeEnemy } from './combat';
-import { ARENA, DIPPER, SLASH, TICK } from './config';
+import { ARENA, DIPPER, TICK } from './config';
 import { isHittable } from './enemies/common';
 import { Math } from './exact';
 import { EPSILON, length, turnBetween, turnTowards } from './math';
@@ -61,6 +61,7 @@ function culprit(w: World, bolt: Projectile): Enemy | null {
 /** Sends back every bolt within the sweep of his cut. */
 export function turnBolts(w: World, facing: number, range: number, halfAngle: number): void {
   const { player, projectiles, returned } = w.state;
+  const { strength, crit } = callingOf(w);
   let count = 0;
   let perfect = false;
   let sumX = 0;
@@ -77,9 +78,9 @@ export function turnBolts(w: World, facing: number, range: number, halfAngle: nu
     const angle = foe ? Math.atan2(foe.x - bolt.x, foe.z - bolt.z) : Math.atan2(dx, dz);
     const { kind, x, y, z, radius } = bolt;
     const precise = w.state.school && player.action === 'slash' &&
-      player.actionTime >= landsAt(player) - EPSILON && player.actionTime <= landsAt(player) + 2*TICK && arrival(w,bolt) <= .16;
+      player.actionTime >= landsAt(w) - EPSILON && player.actionTime <= landsAt(w) + 2*TICK && arrival(w,bolt) <= .16;
     if (precise) perfect = true;
-    const damage = SLASH.damage * SLASH.critMul * DIPPER.damage[kind] * player.damageMul * (precise ? 1.4 : 1);
+    const damage = strength * crit.harm * DIPPER.damage[kind] * player.damageMul * (precise ? 1.4 : 1);
     const back = combatPool(w).returns.pop() ?? blankReturn();
     back.id = nextId(w);
     back.kind = kind;
@@ -141,7 +142,7 @@ function fly(w: World, bolt: ReturnedBolt): boolean {
 
 /** A wisp is nothing but fire, and goes out in its own. */
 function burn(w: World, enemy: Enemy, { kind, damage, vx, vz }: ReturnedBolt): void {
-  const { push, stagger, poise } = DIPPER;
+  const { push, stagger } = DIPPER;
   const deadly = enemy.kind === 'wisp' ? enemy.maxHp * (enemy.trait ? DIPPER.snuffs.elite : DIPPER.snuffs.plain) : 0;
-  strikeEnemy(w, enemy, { damage: Math.max(damage, deadly), dirX: vx, dirZ: vz, push, stagger, poise: poise[kind], crit: true, source: 'turned' });
+  strikeEnemy(w, enemy, { damage: Math.max(damage, deadly), dirX: vx, dirZ: vz, push, stagger, poise: callingOf(w).posture.fire[kind], crit: true, source: 'turned' });
 }

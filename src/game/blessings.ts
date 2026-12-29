@@ -7,7 +7,8 @@
  * two gifts wake together in bonds.ts, and the black lotus in oaths.ts.
  */
 import { isMissed, wakenedBy } from './bonds';
-import { BLESSING_ORDER, GIFTS, INTERMISSION, MAX_BLESSING, OFFER, TICK } from './config';
+import { callingOf } from './callings';
+import { GIFTS, INTERMISSION, MAX_BLESSING, OFFER, TICK } from './config';
 import { Math } from './exact';
 import { clamp, length } from './math';
 import { pledge, updatePledge } from './oaths';
@@ -27,7 +28,7 @@ const LOTUSES = 3;
 function draw(w: World): BlessingId[] {
   const { blessings, oath } = w.state;
   // Whoever has sworn away what souls heal is not offered more of it.
-  const open = BLESSING_ORDER.filter((id) => blessings[id] < MAX_BLESSING && !(id === 'lotus' && oath === 'soulless'));
+  const open = callingOf(w).gifts.filter((id) => blessings[id] < MAX_BLESSING && !(id === 'lotus' && oath === 'soulless'));
   const drawn: BlessingId[] = [];
   while (drawn.length < LOTUSES && open.length > 0) drawn.push(...open.splice(w.rng.int(open.length), 1));
   const missed = open.filter((id) => isMissed(blessings, id));

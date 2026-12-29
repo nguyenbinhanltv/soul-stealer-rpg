@@ -162,6 +162,7 @@ class Actor {
       owner: this.owner,
       readyAt: time(p.dead),
       auto: p.auto,
+      ...(p.kept && { kept: true }),
       until: { dash: time(p.dash), cast: time(p.cast), cool: time(p.cool), combat: time(p.combat) },
       ...(Object.keys(p.rests).length && { rests: Object.fromEntries(Object.entries(p.rests).map(([slot, t]) => [slot, time(t)])) }),
     };
@@ -243,6 +244,7 @@ export class Region implements Runtime {
     p.hp = Math.min(p.max, place.hp);
     p.session = connected;
     p.auto = place.auto ?? true;
+    p.kept = !!place.kept;
     const now = Date.now();
     const remaining = (until: number) => Math.max(0, Math.ceil(((until - now) * HZ) / 1000));
     if (p.hp <= 0) p.dead = z.t + Math.max(1, remaining(place.readyAt));

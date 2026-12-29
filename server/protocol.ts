@@ -6,6 +6,11 @@ type DayOfYear = `${number}-${number}-${number}`;
 export const isSpan = (value: unknown): value is Span => typeof value === 'string' && /^(all|week|day|(day-)?\d{4}-\d\d-\d\d)$/.test(value);
 export const isOfTrials = (span: Span): boolean => span.startsWith('day');
 
+/** What somebody can fight as, by the names that the rules give them (CALLING_ORDER in src/game/config.ts). */
+export const CALLINGS = ['sword'] as const;
+export type Calling = (typeof CALLINGS)[number];
+export const isCalling = (value: unknown): value is Calling => (CALLINGS as readonly unknown[]).includes(value);
+
 /** What a run came to. */
 export interface RunResult {
   /** The wave he fell in. */
@@ -21,6 +26,8 @@ export interface RunResult {
  * not know every one of them.
  */
 export interface RunDetails {
+  /** What he fought as. Rules from before there was a choice do not say it: he was the swordsman. */
+  calling?: string;
   season: string;
   omen: string | null;
   bosses: number;
@@ -59,6 +66,8 @@ export interface ScoreRequest extends RunResult {
   name: string;
   /** What the run was played with (src/game/tape.ts), deflated, in base64. */
   tape: string;
+  /** What he fought as. The tape has to bear it out. The swordsman if it is left out, as by pages from before there was a choice. */
+  calling?: string;
   /** He wants a receipt for it, so it is played again even if it changes nothing on the board. */
   prove?: boolean;
 }
@@ -115,9 +124,14 @@ export interface BoardRow extends RunResult {
   you: boolean;
 }
 
-/** `GET /api/scores?span=…&from=…`. `from` is a place, or `me`. */
+/**
+ * `GET /api/scores?span=…&from=…&calling=…`. `from` is a place, or `me`. Without a calling it is the board of everybody, on which
+ * each has the best of all his runs, and with one the same board for those of that calling only.
+ */
 export interface Board {
   span: Span;
+  /** Null on the board of everybody, and left out by a server from before there was any other. */
+  calling?: Calling | null;
   /** The Monday it began on. Null for all time. */
   week: string | null;
   /** The day of the trial. Null for all others, and left out by a board from before there were any. */
@@ -150,6 +164,7 @@ export interface Named {
 export interface ExportLine extends RunResult {
   /** A number made up for this export, and with it a hash that only the player himself can recognise. */
   owner: string;
+  /** As in the database: store.ts. */
   span: string;
   name: string;
   at: number;

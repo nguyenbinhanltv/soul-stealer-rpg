@@ -161,6 +161,7 @@ export default area({
 
   // Dungeons and hunts
   runsClosed: 'The dungeons are not open yet.',
+  runClosed: 'This dungeon is not open yet.',
   beatWarden: 'Defeat Thạch Vệ (Stone Guard).',
   passKiln: 'Get through the Sunken Kiln.',
   huntsClosed: 'The hunts are not open yet.',

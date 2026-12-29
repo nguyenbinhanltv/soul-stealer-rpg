@@ -1,6 +1,6 @@
 /** Tuning values shared by the simulation, the views and the HUD. */
 import { Math } from './exact';
-import type { ArmsId, BiomeId, BladeArchetype, BladeTier, BlessingId, BondId, CutForm, EnemyKind, FormationId, LordKind, OathId, OmenId } from './types';
+import type { ArmsId, BiomeId, BladeArchetype, BladeTier, BlessingId, BondId, CallingId, CutForm, EnemyKind, FormationId, LordKind, OathId, OmenId } from './types';
 
 export const TICK = 1 / 60;
 
@@ -794,6 +794,9 @@ export const ARMS: Record<ArmsId, ArmsSpec> = {
   trinity: { name: 'Tam Tài', meaning: 'Heaven, earth and man', gives: 'A blade of every family', takes: '15 less health', marks: 14, blades: [['slash', 1], ['pierce', 1], ['crush', 1]], health: -15, intent: 0 },
   empty: { name: 'Vô Kiếm', meaning: 'No sword', gives: 'Full sword intent: ten thousand swords await your call', takes: 'No blade of your own', marks: 21, blades: [], health: 0, intent: 1 },
 };
+
+/** Their places stand on the tapes, so a new one comes at the end. */
+export const CALLING_ORDER: readonly CallingId[] = ['sword'];
 
 export const OATHS: Record<OathId, OathSpec> = {
   soulless: { name: 'Tuyệt Hồn', meaning: 'Severed soul', gives: 'Every blow cuts far deeper', takes: 'Souls hardly heal you' },

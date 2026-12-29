@@ -1,5 +1,6 @@
 /** How an enemy loses its stance to those who have all their skills, and shows an opening then. */
 import { getUp, goDown } from './downs';
+import { isLord } from './lords';
 import { HZ } from './protocol';
 import type { Mob } from './zone';
 
@@ -40,7 +41,7 @@ export class Stances {
     if (t - s.last > stance.mends) s.worn = 0;
     s.last = t;
     s.worn += much;
-    if (s.worn < stance.whole[lord ? 'lord' : m.kind]) return false;
+    if (s.worn < stance.whole[lord || isLord(m.kind) ? 'lord' : m.kind]) return false;
     s.worn = 0;
     s.open = t + stance.open[lord ? 'lord' : 'small'];
     s.calm = s.open + stance.calm;

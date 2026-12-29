@@ -4,6 +4,7 @@ import { flags } from '../flags';
 import { ICE } from '../game/config';
 import type { BiomeId, OmenId } from '../game/types';
 import { Air } from './air';
+import { KeptShadow } from './keptShadow';
 import { createNoiseTexture } from './noise';
 import { copyPalette, paletteOf, PALETTES, type BiomePalette } from './palette';
 import { SeasonLight } from './season';
@@ -156,6 +157,8 @@ export class Environment {
   readonly season?: SeasonLight;
   /** The gusts that bend whatever grows there. */
   readonly air?: Air;
+  /** The shadow of its set, for the scenery that keeps one. */
+  readonly kept?: KeptShadow;
   /** The wind of autumn: its direction on the ground times its force. Set by whatever draws it. */
   readonly gale = new Vector2();
   private pace = CHANGE;
@@ -190,7 +193,8 @@ export class Environment {
     if (!scenery) return;
     this.season = new SeasonLight(biome, open);
     this.air = new Air();
-    Object.assign(this.uniforms, this.season.uniforms, this.air.uniforms);
+    this.kept = new KeptShadow();
+    Object.assign(this.uniforms, this.season.uniforms, this.air.uniforms, this.kept.uniforms);
   }
 
   /** Lights the surroundings for a moment. Strength 1 is a lantern, 3 a heavy blow. */
@@ -297,6 +301,7 @@ export class Environment {
   }
 
   dispose(): void {
+    this.kept?.dispose();
     this.uniforms.uNoise.value.dispose();
   }
 }

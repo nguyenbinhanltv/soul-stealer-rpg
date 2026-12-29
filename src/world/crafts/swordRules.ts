@@ -20,7 +20,7 @@ const resolve = (p: Adept, much: number) => (p.craft.intent = upTo(p.craft.inten
 function strike(z: Zone, p: Adept, own: string, m: Mob, cuts: number, heavy = false) {
   const blow = (power: number) => ((SLASH.damage * cuts * power) / 100) * (p.still > z.t ? 1.25 : 1),
     hit = z.hit(m, p, z.weighed(p, blow(p.stats.power), blow(p.stats.plain)), undefined, false, undefined, heavy);
-  if (hit) hit.own = own;
+  if (hit) Object.assign(hit, { own, began: (p.craft.way ?? p.craft.rain)?.began });
 }
 /** He begins, and until `sure` it can still come to nothing. He gets out of it neither by a guard nor by a dash before its time. */
 function begin(z: Zone, p: Adept, { id, slot, move: own }: Skill) {
@@ -103,7 +103,8 @@ function blades(z: Zone, p: Adept, foes: Mob[], share: number, each: readonly nu
   for (const m of foes)
     for (const i of each) {
       const hit = z.land(m, p, { family: pair[i], power: z.charge(p, pair[i], i).power * share }, false);
-      if (hit) hit.own = 'wheel';
+      // Letting go of it is a blow of its own.
+      if (hit) Object.assign(hit, { own: 'wheel', began: p.craft.wheel?.began });
     }
 }
 function turnWheel(z: Zone, p: Adept) {
@@ -158,7 +159,7 @@ function rainDown(z: Zone, p: Adept) {
     foe = z.mobs.get(rain.foe);
   // His intent is spent as soon as nothing can take this from him any more.
   if (at === skills.myriad.sure) p.craft.intent = 0;
-  if (at <= myriad.settles && foe && z.visible(foe) && distance(p, foe) < 15) rain.at = here(foe);
+  if (at <= myriad.settles && foe && z.plain(foe) && distance(p, foe) < 15) rain.at = here(foe);
   const stage = turns.get(at);
   if (stage) z.act(p, 'myriad', rain.began, stage, p, rain.at);
   const beat = beats.indexOf(at);
@@ -207,7 +208,7 @@ export const sword: Rules = {
         face = headed(p, steers ? Math.atan2(x, ahead) : p.face, steers, z.targets(p, pass.length + 1));
       return setOff(z, p, skill, 'thrust', face, pass.length);
     }
-    const foe = skill.id === 'issen' ? opening(p, z.targets(p, flash.reach), (m) => z.stances.open(m, z.t) > 0) : undefined;
+    const foe = skill.id === 'issen' ? opening(p, z.targets(p, flash.reach), (m) => z.plain(m) && z.stances.open(m, z.t) > 0) : undefined;
     if (foe) return setOff(z, p, skill, 'issen', toward(p, foe), past(p, foe), foe.id);
     if (skill.id === 'wheel' && craft.heat >= heat.ready) return openWheel(z, p);
     if (skill.id === 'myriad') return callAll(z, p, skill);
@@ -265,7 +266,7 @@ export const sword: Rules = {
       open: [string, number][] = [];
     for (const m of z.mobs.values()) {
       const left = z.stances.open(m, z.t);
-      if (left && z.visible(m) && distance(p, m) < 24) open.push([m.id, left]);
+      if (left && z.plain(m) && distance(p, m) < 24) open.push([m.id, left]);
     }
     return {
       heat: Math.floor(craft.heat),

@@ -14,7 +14,7 @@ import { LocalMotion } from '../../src/world/prediction';
 import { HZ, key, neutral, pack, unpack, type Frame, type Input, type Kind, type Pose } from '../../src/world/protocol';
 import { camps, distance, offset, places, pt, toward, type Point } from '../../src/world/shore';
 import { ringCenter, type Banner } from '../../src/world/versus';
-import { expeditions, stageOf, type Dungeon } from '../../src/world/runs';
+import { expeditions, fights, type Dungeon } from '../../src/world/runs';
 import { dashFrom, emptyGate, Zone, type Mob } from '../../src/world/zone';
 import { fighter } from './arena';
 import { dice } from './duels';
@@ -92,13 +92,13 @@ describe('in the open', () => {
       }
       return [...found].sort();
     };
-    const all = (['kiln', 'palace'] as const).flatMap((kind) => expeditions[kind].bosses.map((name, step) => [name, stageOf(kind, step), seen(kind, step)]));
+    const all = (['kiln', 'palace'] as const).flatMap((kind) => expeditions[kind].fights.map((fight, step) => [fights[fight], seen(kind, step)]));
     expect(all).toEqual([
-      ['Thợ giữ than', 0, ['fall']],
-      ['Bóng lò', 1, ['stagger']],
-      ['Người đưa đò', 2, ['stagger']],
-      ['Đôi hộ đăng', 3, ['fall', 'stagger']],
-      ['Chủ chuông', 4, ['stagger']],
+      ['Thợ giữ than', ['fall']],
+      ['Bóng lò', ['stagger']],
+      ['Người đưa đò', ['stagger']],
+      ['Đôi hộ đăng', ['fall', 'stagger']],
+      ['Chủ chuông', ['stagger']],
     ]);
   });
 
