@@ -20,6 +20,9 @@ import { equippedArt } from '../world/arts';
 import { moves } from '../world/callings';
 import { HZ } from '../world/protocol';
 import { arenaShots } from './camera';
+import { Haze } from './haze';
+import { seasonAt } from './season';
+import { HAZE_DISTANCE } from './world/lights';
 import type { Settings } from '../engine/settings';
 import { aimedFrom } from '../world/hub';
 import { signs } from '../world/signs';
@@ -106,6 +109,8 @@ export class WorldView {
   private readonly meter = new PassMeter(this.canvas);
   private readonly context: PondContext;
   private readonly skyLight = new T.HemisphereLight();
+  /** The air of the season, for the scenery that has one. */
+  private readonly haze?: Haze;
   private lastHp = 0;
   private readonly effects: WorldEffects;
   readonly blades: WorldBlades;
@@ -180,7 +185,8 @@ export class WorldView {
     this.effects = new WorldEffects(this.context, this.cast, this.blades);
     this.host.append(this.canvas.domElement, this.hud);
     this.scene.background = this.cast.env.palette.skyMid;
-    this.scene.fog = new T.FogExp2(0x9c8b96, 0.029);
+    if (this.cast.env.season) this.haze = new Haze();
+    this.scene.fog = this.haze ?? new T.FogExp2(0x9c8b96, 0.029);
     this.scene.add(this.skyLight, this.light, this.light.target);
     this.light.position.set(9, 18, -8);
     this.canvas.shadowMap.enabled = true;
@@ -737,6 +743,14 @@ export class WorldView {
     });
     g.globalAlpha = 1;
   }
+  /** The same haze over the same ground as in the Tower. */
+  private breathe(haze: Haze) {
+    const { palette, season } = this.cast.env;
+    haze.color.copy(palette.fog);
+    haze.density = palette.fogDensity * Math.min(1, HAZE_DISTANCE / this.camera.position.distanceTo(this.eye));
+    haze.mist = season!.mist;
+    season!.uniforms.uFine.value = this.context.quality.level === 'low' ? 0 : 1;
+  }
   draw(link: WorldLink, dt: number, input: Point, goal: string) {
     if (this.w !== this.host.clientWidth || this.h !== this.host.clientHeight) this.resize();
     const begun = performance.now(),
@@ -754,25 +768,18 @@ export class WorldView {
       this.map?.dispose();
       this.map = new Shore(this.context, area, winter, this.glow, frame.areaPreview);
       this.scene.add(this.map.root);
-      this.scene.fog = new T.FogExp2(area === 'lake' ? 0xb0dbe9 : 0x958696, 0.024);
+      this.scene.fog = this.haze ?? new T.FogExp2(area === 'lake' ? 0xb0dbe9 : 0x958696, 0.024);
     }
     const local = this.motion.advance(dt, time * 1000, input, frame, self);
     const p = this.predicted;
     const env = this.cast.env;
-    // Keep a short border between seasons, so pacing across a path never restarts a transition.
-    const west = p.x < (env.biome === 'summer' ? -24 : -32);
-    const north = p.z < (env.biome === 'autumn' ? 24 : 16);
     const season = frame.run
       ? frame.run.kind === 'kiln'
         ? 'autumn'
         : 'winter'
       : area === 'lake'
         ? 'winter'
-        : west
-          ? 'summer'
-          : north
-            ? 'autumn'
-            : 'spring';
+        : seasonAt(p.x, p.z, env.biome);
     if (env.biome !== season && !env.turning) env.setBiome(season, p.x, p.z, true);
     env.update(dt);
     this.weather.update();
@@ -818,7 +825,8 @@ export class WorldView {
     this.camera.updateMatrixWorld();
     this.map.update(p, frame, dt, !!link.hero?.owned.includes('shrine'), this.camera.position, link.hero);
     const palette = this.cast.env.palette;
-    if (this.scene.fog) {
+    if (this.haze) this.breathe(this.haze);
+    else if (this.scene.fog) {
       if (frame.areaPreview) this.scene.fog.color.copy(palette.fog);
       else this.scene.fog.color.setHex(area === 'lake' ? 0xb0dbe9 : 0x958696);
     }

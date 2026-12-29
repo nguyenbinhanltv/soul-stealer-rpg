@@ -1,6 +1,7 @@
 /** Key light with a shadow map that follows the ronin, sky fill, and fog. */
 import { DirectionalLight, FogExp2, HemisphereLight, Object3D, Vector3 } from 'three';
 import { LAYER_REFLECT, type RenderContext, type SceneSystem } from '../contracts';
+import { Haze } from '../haze';
 import { shadowTarget } from '../targets';
 
 const REACH = 15;
@@ -10,7 +11,7 @@ const GLARE = { key: 1.1, fill: 1.5 };
 /** What the clouds of an ordeal take from both, and from the haze. */
 const CLOUDED = { key: 0.62, fill: 0.34, haze: 0.45 };
 /** The haze is mixed for a camera this far away. One that must stand further back looks through thinner haze. */
-const HAZE_DISTANCE = 19;
+export const HAZE_DISTANCE = 19;
 
 export function createLights(ctx: RenderContext): SceneSystem {
   const { scene, env, anchors } = ctx;
@@ -28,7 +29,7 @@ export function createLights(ctx: RenderContext): SceneSystem {
   const fill = new HemisphereLight(env.palette.hemiSky, env.palette.hemiGround, env.palette.hemiIntensity);
   key.layers.enable(LAYER_REFLECT);
   fill.layers.enable(LAYER_REFLECT);
-  const fog = new FogExp2(env.palette.fog, env.palette.fogDensity);
+  const fog = env.season ? new Haze() : new FogExp2(env.palette.fog, env.palette.fogDensity);
   scene.fog = fog;
   scene.add(key, target, fill);
 
@@ -47,8 +48,13 @@ export function createLights(ctx: RenderContext): SceneSystem {
       fill.color.copy(palette.hemiSky);
       fill.groundColor.copy(palette.hemiGround);
       fill.intensity = palette.hemiIntensity * (1 - CLOUDED.fill * heaven + GLARE.fill * glare);
+      if (env.season) {
+        env.season.power = 1 - CLOUDED.fill * heaven + GLARE.fill * glare;
+        env.season.uniforms.uFine.value = ctx.quality.level === 'low' ? 0 : 1;
+      }
       fog.color.copy(palette.fog).multiplyScalar(1 - CLOUDED.haze * heaven);
       fog.density = palette.fogDensity * Math.min(1, HAZE_DISTANCE / ctx.camera.position.distanceTo(anchors.root));
+      if (fog instanceof Haze) fog.mist = env.season!.mist;
 
       // Move the shadow frustum in whole texels, so edges do not crawl as it follows.
       const direction = palette.keyDirection;

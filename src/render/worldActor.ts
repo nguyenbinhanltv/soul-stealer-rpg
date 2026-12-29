@@ -50,7 +50,7 @@ type Pattern = { shape: Shape; clips: AnimationClip[] };
 
 /** One copy of the arena geometry per species. Only the local swordsman needs the full cloth and stride solver. */
 export class WorldCast {
-  readonly env = new Environment('spring');
+  readonly env = new Environment('spring', true);
   private readonly patterns = new Map<Model, Pattern>();
   private readonly kits = new Map<keyof typeof manners, Kit>();
   /** Everybody moves as one does oneself. */

@@ -12,6 +12,8 @@ export const DEFAULTS = {
   pseudo: false,
   /** In the open world everybody moves as one does oneself: legs and torso apart, and feet that stay on the ground. */
   footwork: false,
+  /** Light from the sky of the season, mist on the ground, and stone, wood, earth and snow that are drawn as such. */
+  scenery: false,
 } satisfies Record<string, boolean>;
 
 export type Flag = keyof typeof DEFAULTS;

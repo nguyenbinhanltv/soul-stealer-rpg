@@ -5,8 +5,10 @@ import { shadowCells } from './cells';
 import { DirectionalLight, Group, Matrix4, Mesh, MeshStandardMaterial, type BufferGeometry } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { LAYER_REFLECT, type RenderContext, type SceneSystem } from '../contracts';
+import type { Grain } from '../grain';
 import { stylize } from '../stylized';
 
+const GRAIN: Record<string, Grain> = { M_Stone: 'stone', M_Wood: 'wood' };
 const SURFACES: Record<string, { rim: number; detail: number }> = {
   M_Stone: { rim: 0.3, detail: 0.75 },
   M_Wood: { rim: 0.35, detail: 0.5 },
@@ -15,7 +17,7 @@ const SURFACES: Record<string, { rim: number; detail: number }> = {
 
 export function stageSurface(template: MeshStandardMaterial, env: RenderContext['env']) {
   const { rim, detail } = SURFACES[template.name] ?? { rim: 0.3, detail: 0.4 };
-  return stylize(template.clone(), env, { rim, detail, snow: true, wet: true });
+  return stylize(template.clone(), env, { rim, detail, grain: GRAIN[template.name], snow: true, wet: true });
 }
 
 export function createDiorama(ctx: RenderContext): SceneSystem {
