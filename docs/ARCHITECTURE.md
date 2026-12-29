@@ -39,7 +39,7 @@ Whatever the player reads belongs in `src/i18n/en/<area>.ts` and `src/i18n/vi/<a
 - **In a component:** `const t = useT('tower')`, then `t('title.best', { floor, points })`. It draws again when the language changes.
 - **In plain code:** `t(key, …)` from `src/i18n`, which goes by the mode being played.
 - **How many:** a line of the form `{ one: '{n} mark', other: '{n} marks' }` picks its form by `n`. Numbers and dates are written as the language writes them.
-- **Loading:** each language is a file of its own, fetched when it is first needed. `main.tsx` asks for the first one, and for the other if it cannot be had. What is on the page is drawn again when a dictionary arrives. `worldPage` waits for the one of the open world.
+- **Loading:** each language is a file of its own, fetched when it is first needed. What only the open world says is a second one (`openWorld.ts`), which nobody loads for the tower. A new area goes into `index.ts`, or there if the open world alone names it. `main.tsx` asks for the first one, and for the other if it cannot be had. What is on the page is drawn again when a dictionary arrives. `worldPage` waits for the one of the open world.
 - **Without a dictionary:** the lines of `carried.ts` are in the page itself, in both languages. What is said while the game loads belongs there, and what is said about a failure, because the dictionary may be what could not be fetched.
 
 While the switch `languages` is off nobody can choose: the tower speaks English and the open world Vietnamese, which is why every call names its mode. With it on, `Settings.language` holds everywhere, for texts that are in the dictionaries.

@@ -1,11 +1,14 @@
-import { readdirSync, readFileSync } from 'node:fs';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
 import { parseSync } from 'vite';
 import { Region, type RegionEvent } from '../../server/world/region';
 import { initial } from '../../server/world/store';
-import { load, speakers } from '../../src/i18n';
-import english from '../../src/i18n/en';
-import vietnamese from '../../src/i18n/vi';
+import { speakers } from '../../src/i18n';
+import sharedEnglish from '../../src/i18n/en';
+import englishOpenWorld from '../../src/i18n/en/openWorld';
+import sharedVietnamese from '../../src/i18n/vi';
+import vietnameseOpenWorld from '../../src/i18n/vi/openWorld';
 import { answered } from '../../src/net/account';
 import { kept, reader, wordFrame } from '../../src/ui/words';
 import { freshHero } from '../../src/world/build';
@@ -14,8 +17,9 @@ import type { Frame } from '../../src/world/protocol';
 import { say, spot, spoken, textOf, thing } from '../../src/world/say';
 import { marks, places } from '../../src/world/shore';
 
-beforeAll(async () => void (await Promise.all([load('vi'), load('en')])));
 type Lines = Record<string, string | { one?: string; other: string }>;
+const english = { ...sharedEnglish, ...englishOpenWorld };
+const vietnamese = { ...sharedVietnamese, ...vietnameseOpenWorld };
 const books = { vi: vietnamese as Record<string, Lines>, en: english as Record<string, Lines> };
 /** What the rules and the server may name. */
 const spokenOf = ['dealings', 'gate', 'glossary', 'hunts', 'lessons', 'receipts', 'refusals', 'relics', 'tales', 'things', 'tidings'];
@@ -26,6 +30,7 @@ const sources = ['server/world', 'src/world', 'src/net'].flatMap((dir) =>
  * and plans of the pages. */
 const unspoken = /\/(encounter|huntRoom|goals|handover|agenda|deeds|story)\.ts$/;
 type Node = { type: string; start: number; [part: string]: unknown };
+type Import = { type: string; source?: { value: string }; specifiers?: { importKind?: string }[]; importKind?: string; exportKind?: string };
 /** Every node of a source with the one around it. */
 function* walk(node: unknown, around?: Node): Generator<[Node, Node | undefined]> {
   if (Array.isArray(node)) for (const n of node) yield* walk(n, around);
@@ -145,4 +150,19 @@ describe('a page and a server of two versions', () => {
     wordFrame(before, reader(speakers.en, hero));
     expect(before).toMatchObject({ petHint: 'Chim đèn', fallen: 'Cào', practice: { scene: { title: 'Đỡ và trả', marks: [{ label: 'Chỗ đứng' }], acts: [['study:try', 'Tự thử']] } } });
   });
+});
+it('the first page does not carry the sentences of the open world', () => {
+  const reached = new Map<string, string>([['src/main.tsx', '']]);
+  for (const [file] of reached)
+    for (const { type, source, specifiers, importKind, exportKind } of read(file).tree.body as unknown as Import[]) {
+      const at = /^(Import|ExportNamed|ExportAll)Declaration$/.test(type) && source?.value.startsWith('.') && join(file, '..', source.value);
+      // Types are gone before anything is loaded, and what is fetched later is not read here.
+      if (!at || [importKind, exportKind].includes('type') || (specifiers?.length && specifiers.every((s) => s.importKind === 'type'))) continue;
+      const found = ['', '.ts', '.tsx', '/index.ts', '/index.tsx'].map((end) => (at + end).replaceAll('\\', '/')).find((name) => /\.tsx?$/.test(name) && existsSync(name));
+      if (found && !reached.has(found)) reached.set(found, file);
+    }
+  const way: string[] = [];
+  for (let at = reached.has('src/world/say.ts') ? 'src/world/say.ts' : ''; at; at = reached.get(at)!) way.push(at);
+  expect(way).toEqual([]);
+  expect(reached.size).toBeGreaterThan(100);
 });

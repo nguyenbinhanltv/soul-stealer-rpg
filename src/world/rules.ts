@@ -14,12 +14,12 @@ export class RuleError extends Error {
     this.said = said;
   }
 }
-/** `why` may come out of a function that finds nothing wrong, and then `ok` holds. */
 /** What the entry answers to an order that it does not carry out. */
 export function refusal(why: Why) {
   const { message: error, said } = spoken(typeof why === 'string' ? say(why) : why);
   return { error, said };
 }
+/** `why` may come out of a function that finds nothing wrong, and then `ok` holds. */
 export function requireRule(ok: unknown, why: Why | undefined): asserts ok {
   if (!ok) throw new RuleError(why ?? 'refusals.unknown');
 }

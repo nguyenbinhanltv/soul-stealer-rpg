@@ -5,12 +5,14 @@ import { ARMS, BIOME_NAMES, BLADES, DAILY, FORMATIONS, INTENT, MYRIAD, RANKS, RE
 import { enter, languageOf, load, ready, speak, subscribe, t } from '../src/i18n';
 import fetchedEnglish from '../src/i18n/en';
 import englishCarried from '../src/i18n/en/carried';
+import englishOpenWorld from '../src/i18n/en/openWorld';
 import { browserLanguage, LANGUAGES } from '../src/i18n/language';
 import { type Area, tell } from '../src/i18n/phrase';
 import { stretch, stretched } from '../src/i18n/pseudo';
 import { useT } from '../src/i18n/useT';
 import fetchedVietnamese from '../src/i18n/vi';
 import vietnameseCarried from '../src/i18n/vi/carried';
+import vietnameseOpenWorld from '../src/i18n/vi/openWorld';
 import { MODES } from '../src/modes';
 import { Title } from '../src/ui/screens/Title';
 import type { GameCommands } from '../src/ui/store';
@@ -19,8 +21,8 @@ import { realms } from '../src/world/progression';
 import { voice } from '../src/world/voice';
 import { stage } from './world/stage';
 
-const en = { ...fetchedEnglish, carried: englishCarried };
-const vietnamese = { ...fetchedVietnamese, carried: vietnameseCarried };
+const en = { ...fetchedEnglish, ...englishOpenWorld, carried: englishCarried };
+const vietnamese = { ...fetchedVietnamese, ...vietnameseOpenWorld, carried: vietnameseCarried };
 const books: Record<'en' | 'vi', Record<string, Area>> = { en, vi: vietnamese };
 const allow = (languages: boolean) => Object.assign(flags, { languages });
 const page = { documentElement: { lang: 'en' } };
@@ -224,6 +226,15 @@ describe('a page whose dictionaries have not come', () => {
     const after = speakers.en;
     await load('vi');
     expect(speakers.en).toBe(after);
+  });
+  it('leaves what only the open world says until somebody goes there, and has it from then on in every language', async () => {
+    const { languageOf, ready, speak, speakers } = await fresh(true);
+    await speak('en');
+    expect([speakers.en('common.settings'), speakers.en('things.reed')]).toEqual(['Settings', '']);
+    await ready('world');
+    expect([languageOf('world'), speakers.en('things.reed')]).toEqual(['en', en.things.reed]);
+    await speak('vi');
+    expect(speakers.vi('things.reed')).toBe(vietnamese.things.reed);
   });
   it('is at once in the language that is wanted, for it has no other yet', async () => {
     const { languageOf, speak } = await fresh(true);

@@ -1,7 +1,9 @@
 import { globSync, readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import english from '../../src/i18n/en';
-import vietnamese from '../../src/i18n/vi';
+import sharedEnglish from '../../src/i18n/en';
+import englishOpenWorld from '../../src/i18n/en/openWorld';
+import sharedVietnamese from '../../src/i18n/vi';
+import vietnameseOpenWorld from '../../src/i18n/vi/openWorld';
 import lessons from '../../src/i18n/vi/lessons';
 import { blows, drills, errands, forms as schoolForms, master, narrow } from '../../src/world/arts';
 import { paths, reverse, roads } from '../../src/world/arts';
@@ -17,6 +19,8 @@ import { ownLines } from '../../src/world/say';
 import { standing, voice, voiceOf } from '../../src/world/voice';
 import { engravings, gearNames } from '../../src/world/workshop';
 
+const english = { ...sharedEnglish, ...englishOpenWorld };
+const vietnamese = { ...sharedVietnamese, ...vietnameseOpenWorld };
 /** Every text inside, however deep. */
 const texts = (x: unknown): string[] =>
   typeof x === 'string' ? [x] : x && typeof x === 'object' ? Object.values(x).flatMap(texts) : [];
