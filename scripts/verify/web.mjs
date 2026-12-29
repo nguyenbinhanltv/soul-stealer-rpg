@@ -5556,7 +5556,7 @@ async function playHub(game) {
   const places = [
     ['Records', 'Book of souls', '.page-entries button'],
     ['Records', 'Leaderboard', '.page-board .choice--words'],
-    ['Records', 'Daily trial', '.page-board .daily'],
+    ['Records', 'Trial of the day', '.page-board .daily'],
     ['Records', 'Runs', '[aria-label="Save Vault"]'],
     ['Menu', 'Sandbox', '.sandbox__code'],
     ['Menu', 'Settings', '.keys'],
@@ -5572,6 +5572,57 @@ async function playHub(game) {
     await page.locator('.lobby:not([inert])').waitFor();
   }
   check('all that the title offered by itself is on one of the pages', reached.length === places.length, reached.join());
+
+  // --- What an entry of the book opens to ------------------------------------------------------------------
+  const line = (name) => sheet.locator('.page-entry', { hasText: name });
+  const told = () => sheet.locator('.page-told').count();
+  await page.evaluate(() => {
+    const { hud } = window.__HON_KIEM__;
+    hud.set({ souls: { ...hud.get().souls, foes: { ...hud.get().souls.foes, husk: 40, dragon: 1 } } });
+  });
+  await lobby.getByRole('button', { name: 'Records' }).click();
+  await comesTo('Records');
+  const lines = [];
+  for (const name of ['Giao Long', 'Giao Long', 'Giao Long', 'Thủy Thi']) {
+    await line(name).click();
+    lines.push(await told());
+  }
+  await sheet.locator('.page-tier').first().click();
+  lines.push(await told());
+  await sheet.getByRole('button', { name: 'Runs', exact: true }).click();
+  await sheet.getByRole('button', { name: 'Book of souls', exact: true }).click();
+  await line('Giao Long').click();
+  await page.keyboard.press('Escape');
+  const survived = (await comesTo()).screen;
+  check('an entry of the book closes, gives way to another and goes with its page, and the game is still there', lines.join() === '1,0,1,1,1' && survived === 'title', `${lines.join()}, then ${survived}`);
+  await lobby.getByRole('button', { name: 'Records' }).click();
+  await comesTo('Records');
+  await line('Giao Long').click();
+  await sheet.getByRole('button', { name: 'See it up close' }).click();
+  await until((state, api) => api.hud.get().screen === 'record' && state.phase === 'gallery' && api.hud.get().page.kind === 'dragon');
+  await page.waitForTimeout(1200);
+  await shoot('hub-close');
+  await page.keyboard.press('Escape');
+  const returned = await comesTo('Records');
+  check('a foe stands up close in the book of the pond, and the way back leads to its entry', returned.screen === 'title' && (await line('Giao Long').getAttribute('aria-expanded')) === 'true', JSON.stringify(returned));
+  await page.keyboard.press('Escape');
+  await comesTo();
+
+  // --- The board, which others write on as well ------------------------------------------------------------
+  let fetched = 0;
+  const heard = (request) => void (fetched += Number(/\/api\/scores/.test(request.url())));
+  page.on('request', heard);
+  for (let i = 0; i < 2; i++) {
+    await lobby.getByRole('button', { name: 'Records' }).click();
+    await comesTo('Records');
+    await sheet.getByRole('button', { name: 'Leaderboard', exact: true }).click();
+    await sheet.locator('.page-board').waitFor();
+    await until((_, api) => api.hud.get().ladder.state === 'ready');
+    await page.keyboard.press('Escape');
+    await comesTo();
+  }
+  page.off('request', heard);
+  check('the board is asked for once each time it opens', fetched === 2, `${fetched} requests`);
 
   // --- Over the title ------------------------------------------------------------------------------------
   await lobby.getByRole('button', { name: 'Menu' }).click();

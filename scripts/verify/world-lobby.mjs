@@ -151,6 +151,7 @@ try {
   await guest.page.locator('.lobby').waitFor({ state: 'detached' });
   await guest.page.keyboard.press('Escape');
   await guest.page.locator('.page-ways').getByRole('button', { name: /^Thế Giới Mở/ }).waitFor();
+  assert.equal(await guest.page.locator('.page-ways').getByRole('button', { name: /^Võ Đài/ }).count(), 0, 'The pause leads to an arena that this server does not have');
   await guest.shot('pause');
   await guest.page.locator('.page-ways').getByRole('button', { name: /^Thế Giới Mở/ }).click();
   await guest.page.locator('.lobby:not([inert])').waitFor();
@@ -210,6 +211,16 @@ try {
   const back = await visit({ session: people.own, kept: { 'hk-world-mode': 'arena' } });
   await back.page.locator('.lobby__mode[aria-pressed=true]', { hasText: 'Võ Đài' }).waitFor();
   assert.match(await back.focused(), /button--primary/);
+
+  // --- And into it from the pause of the tower -----------------------------------------------------------------------
+  await back.mode('Tháp Vô Hạn').click();
+  await back.primary.click();
+  await back.page.locator('.lobby').waitFor({ state: 'detached' });
+  await back.page.keyboard.press('Escape');
+  await back.page.locator('.page-ways').getByRole('button', { name: /^Võ Đài/ }).click();
+  await back.page.locator('.lobby:not([inert])').waitFor();
+  assert.equal(await back.mode('Võ Đài').getAttribute('aria-pressed'), 'true', 'The lobby does not open on the arena');
+  assert.deepEqual(back.errors, []);
   await back.context.close();
 } catch (e) {
   await last?.shot('stopped').catch(() => {});
