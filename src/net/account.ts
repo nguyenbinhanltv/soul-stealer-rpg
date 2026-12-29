@@ -1,5 +1,10 @@
+import type { Gear } from '../game/schoolBuild';
 import type { Calling } from '../world/callings';
 
+/** A piece that is worn, and how far it has been reinforced. */
+export type Worn = { model: Gear; level: number };
+/** What a fighter has on them in the open world. Without `coins` the server has no market, and without `might` it counts none. */
+export type Carried = { weapon: Worn; charm: Worn; ash: number; coins?: number; might?: number };
 /** Who is at this browser, for any screen that wants to know. Nothing of the open world is loaded for it. */
 export type Traveler = {
   name: string;
@@ -10,6 +15,8 @@ export type Traveler = {
   calling?: Calling;
   /** How many doors between the realms are behind them, where the server keeps realms. */
   passed?: number;
+  /** Only where the server keeps the Tower on the account. */
+  carried?: Carried;
 };
 /** An account that is signed in: how many recovery codes are left and when they were made. With `until` it has just been
  * recovered, and until then somebody else can still have it back: with a code, or as `former` by signing in as before.
