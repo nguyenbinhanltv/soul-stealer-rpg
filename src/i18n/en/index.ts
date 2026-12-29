@@ -8,9 +8,10 @@ import controls from './controls';
 import glossary from './glossary';
 import hub from './hub';
 import keys from './keys';
+import relics from './relics';
 import settings from './settings';
 import title from './title';
 import world from './world';
 import worldSettings from './worldSettings';
 
-export default { account, arena, arms, choices, common, controls, glossary, hub, keys, settings, title, world, worldSettings };
+export default { account, arena, arms, choices, common, controls, glossary, hub, keys, relics, settings, title, world, worldSettings };

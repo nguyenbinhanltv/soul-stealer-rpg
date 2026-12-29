@@ -3,6 +3,7 @@ import { held } from './books';
 import { asked } from './parcels';
 import type { Hall, HallRequest } from './hall';
 import { blocked, contact } from '../../src/world/community';
+import type { Hero } from '../../src/world/build';
 import { requireRule } from '../../src/world/rules';
 import {
   day,
@@ -19,6 +20,7 @@ import {
   type MarketView,
 } from '../../src/world/market';
 import { lot, stock, add, deposits } from '../../src/world/workshop';
+import { boundReason } from '../../src/world/relics';
 import { distance, type Point } from '../../src/world/shore';
 import { cut, firstLook, saleRows } from '../../src/world/pages';
 
@@ -49,9 +51,9 @@ const integer = (raw: string, min: number, max: number) => {
   requireRule(/^(0|[1-9][0-9]{0,6})$/.test(raw) && +raw >= min && +raw <= max, 'Số lượng hoặc giá ngoài giới hạn');
   return +raw;
 };
-function item(raw: string, q: string): Line {
+function item(h: Hero, raw: string, q: string): Line {
   const good = raw as Good;
-  requireRule(goods.includes(good), 'Không được chuyển loại vật phẩm này');
+  requireRule(goods.includes(good), boundReason(h, raw) || 'Không được chuyển loại vật phẩm này');
   return { good, n: integer(q, 1, 99) };
 }
 /** `lines` are the goods that arrive with it. */
@@ -323,7 +325,7 @@ function deal(tx: Hall, x: Exchange, args: string[]) {
     gift.fee = 0;
   });
   if (op === 'add') {
-    const line = item(k, n);
+    const line = item(tx.get(id), k, n);
     requireRule(o.lines.length < 6 && !o.lines.some((l) => l.good === line.good), 'Tối đa sáu dòng khác loại');
     move(tx, id, line, -1);
     o.lines.push(line);
@@ -415,7 +417,7 @@ export function exchange(tx: Hall, cmd: string) {
     requireRule(!paused.has('sell'), 'Tạm ngừng đăng tin');
     requireRule(a === 'bid' || a === 'buy', 'Chọn cách bán');
     requireRule(x.sales.filter((l) => l.seller.id === id).length < 5, 'Đang có năm tin');
-    const line = item(b, c),
+    const line = item(tx.get(id), b, c),
       price = integer(d, 2, 1000000);
     requireRule(w.coins >= 2, 'Không đủ phí đăng');
     move(tx, id, line, -1);

@@ -17,6 +17,8 @@ import { WorldRealm } from './WorldRealm';
 import { WorldChange } from './WorldChange';
 import { WorldMerits } from './WorldMerits';
 import { WorldPlan } from './WorldPlan';
+import { WorldRelics } from './WorldRelics';
+import { useT } from '../i18n/useT';
 import { Button } from './parts/Button';
 export const chapters = {
   plan: 'Việc kế',
@@ -36,7 +38,8 @@ export const chapters = {
   workshop: 'Cường hóa',
   professions: 'Sổ nghề',
 };
-export type Page = keyof typeof chapters;
+/** The newer pages take their names from the dictionaries. */
+export type Page = keyof typeof chapters | 'relics';
 /** Pages that read what is only there while a feature is on. It can go off while the page is open. */
 const needs: Partial<Record<Page, Feature>> = {
   plan: 'realm',
@@ -44,6 +47,7 @@ const needs: Partial<Record<Page, Feature>> = {
   realm: 'realm',
   calling: 'classes',
   stable: 'pets',
+  relics: 'relics',
 };
 export type AdventureProps = {
   hero: Hero;
@@ -61,15 +65,19 @@ export type AdventureProps = {
   /** Where the page starts when it was not opened from its own list. */
   tab?: string;
 };
-export function WorldAdventure({ page, ...args }: AdventureProps & { page: Page }) {
-  const need = needs[page];
-  // Closed for now, or not there yet for this swordsman. What was reached in it is kept.
-  const closed = (
+/** Closed for now, or not there yet for this swordsman. What was reached in it is kept. */
+function Closed({ page, open }: { page: Page } & Pick<AdventureProps, 'open'>) {
+  const t = useT('world');
+  return (
     <>
-      <p className="world-unmet">{chapters[page]} đang tạm nghỉ. Những gì đã có vẫn được giữ.</p>
-      <Button onClick={() => args.open('map')}>Mở bản đồ</Button>
+      <p className="world-unmet">{page === 'relics' ? t('relics.title') : chapters[page]} đang tạm nghỉ. Những gì đã có vẫn được giữ.</p>
+      <Button onClick={() => open('map')}>Mở bản đồ</Button>
     </>
   );
+}
+export function WorldAdventure({ page, ...args }: AdventureProps & { page: Page }) {
+  const need = needs[page],
+    closed = <Closed page={page} open={args.open} />;
   if (need && !enabled(args.hero, need)) return closed;
   if ((page === 'workshop' || page === 'professions') && args.hero.journey?.bench)
     return <WorldWorkshop {...args} jobsFirst={page === 'professions'} />;
@@ -87,5 +95,6 @@ export function WorldAdventure({ page, ...args }: AdventureProps & { page: Page 
   if (page === 'story') return <WorldStory {...args} />;
   if (page === 'realm') return <WorldRealm {...args} />;
   if (page === 'calling') return <WorldChange {...args} />;
+  if (page === 'relics') return <WorldRelics {...args} />;
   return closed;
 }

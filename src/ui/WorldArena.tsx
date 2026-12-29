@@ -14,7 +14,7 @@ import type { AdventureProps } from './WorldAdventure';
 import { useHall } from './WorldCommunity';
 import { BladeChoice, Results, StrengthChoice } from './WorldVersus';
 
-const sources = ['realm', 'weapon', 'charm', 'forge', 'skills', 'line'] as const satisfies readonly Source[];
+const sources = ['realm', 'weapon', 'charm', 'forge', 'skills', 'line', 'soul'] as const satisfies readonly Source[];
 const named = {
   realm: 'glossary.realm',
   weapon: 'arena.weapon',
@@ -22,6 +22,7 @@ const named = {
   forge: 'arena.forge',
   skills: 'arena.skills',
   line: 'arena.line',
+  soul: 'relics.souls',
 } as const satisfies Record<Source, string>;
 const base = 1000;
 const count = (n: number) => written(languageOf('world'), n);

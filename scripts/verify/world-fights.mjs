@@ -185,7 +185,15 @@ async function lane({ guest, kind, from, to }) {
     const row = { kind, step: step + 1, boss, seconds, low, phases };
     report.push(row);
     console.log(JSON.stringify(row));
+    // What he left for the first victory is shown as soon as the fight is behind.
+    const lord = step + (kind === 'kiln' ? 0 : 2),
+      left = p.page.getByRole('heading', { name: boss + ' để lại cho bạn', exact: true });
+    assert(p.hero.journey.relics.won.includes(lord) && !before.journey.relics.won.includes(lord));
+    await left.waitFor();
     await wait(700);
+    await p.shot('fight-' + kind + '-' + step + '-left');
+    await keys.press('Escape');
+    await left.waitFor({ state: 'detached' });
   }
   await p.shot('fight-' + kind + '-home-' + to);
 }
@@ -198,7 +206,7 @@ try {
   for (const entry of entries) ready.push(await prepare(...entry));
   await Promise.all(ready.map(lane));
   writeFileSync('artifacts/world-play/fights.json', JSON.stringify(report, null, 1));
-  if (!some) console.log('Five guardians beaten with the keyboard, each reward and saved door settled once');
+  if (!some) console.log('Five guardians beaten with the keyboard, each reward, treasure and saved door settled once');
 } catch (e) {
   for (const p of lanes) {
     console.log(p.messages.slice(-5), p.frame?.run, p.self && { x: p.self.x, z: p.self.z, hp: p.self.hp });

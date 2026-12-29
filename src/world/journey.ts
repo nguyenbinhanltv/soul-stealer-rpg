@@ -16,6 +16,7 @@ import type { Road } from './road';
 import { changeCalling, wear } from './callings';
 import { requireRule } from './rules';
 import { meritCommand, newMerits, type Merits } from './merits';
+import { openRelics, relicCommand, type RelicBook } from './relics';
 import { distance, places, type Point } from './shore';
 import type { Area } from './build';
 
@@ -41,6 +42,7 @@ export const features = [
   'classes',
   'stature',
   'arena',
+  'relics',
 ] as const;
 export type Feature = (typeof features)[number];
 /** 'arts' alone is all three of its parts, and one of the parts brings 'arts' with it. */
@@ -76,6 +78,7 @@ export type Journey = {
   heritage?: Heritage;
   merits?: Merits;
   road?: Road;
+  relics?: RelicBook;
 };
 export function unlock(h: Hero, flags: Feature[], inherited: number) {
   if (!flags.length && !h.journey) return;
@@ -100,6 +103,7 @@ export function unlock(h: Hero, flags: Feature[], inherited: number) {
   if (enabled(h, 'auto')) h.journey!.hunt ??= newLog();
   if (enabled(h, 'pets')) h.journey!.stable ??= newStable();
   if (enabled(h, 'arts')) h.journey!.arts ??= newArts();
+  if (enabled(h, 'relics')) openRelics(h);
 }
 /** The owning region supplies terrain and the trial switch at command time. */
 export type Site = Point & { area: Area; winter?: boolean; iceOpen?: boolean; areaPreview?: true };
@@ -215,6 +219,7 @@ export function journeyCommand(hero: Hero, site: Site, command: string, now: num
   if (enabled(hero, 'arts') && command.startsWith('art:')) return walkArt(hero, site, command.slice(4));
   if (enabled(hero, 'gear') && command.startsWith('shop:')) return work(hero, site, checkPrices(command.slice(5)), now);
   if (enabled(hero, 'story') && command.startsWith('story:')) return tale(hero, site, command.slice(6));
+  if (enabled(hero, 'relics') && command.startsWith('relic:')) return relicCommand(hero, site, command.slice(6));
   if (command.startsWith('class:')) {
     requireRule(near(places.shrine, 8), 'Đến bia đá để đổi lớp');
     return changeCalling(hero, command.slice(6), now);

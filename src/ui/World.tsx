@@ -44,9 +44,11 @@ import { forPin, Forge, gateText, localActions, MapPanel, Party, type Team } fro
 import { forms as lessons } from '../world/teaching';
 import { enabled } from '../world/journey';
 import { hasStature, profile, reached } from '../world/progression';
+import { waitingSouls } from '../world/relics';
 import { voiceOf } from '../world/voice';
 import { chapters, WorldAdventure, type Page } from './WorldAdventure';
 import { WorldJournal } from './WorldJournal';
+import { SoulScene, takenBetween, wonBetween, type Taken } from './WorldRelics';
 import type { Notice } from './hub/Frame';
 import { SettingsPage } from './hub/SettingsPage';
 import { groupAt, groupsIn, Way, type Book, type Stop } from './hub/way';
@@ -68,7 +70,7 @@ const titles = {
 /** Where each page stands. What is offered at a place (`near`) belongs to that place and to no group. */
 const book: Book<Panel> = {
   character: ['journal', 'stats', 'traits', 'plan', 'realm', 'calling'],
-  arts: ['forge', 'skills', 'arts', 'workshop', 'professions'],
+  arts: ['forge', 'skills', 'arts', 'workshop', 'relics', 'professions'],
   map: ['map', 'story', 'hunt', 'stable'],
   company: ['party', 'community', 'market', 'runs', 'versus'],
   records: ['merits', 'memories', 'teaching'],
@@ -151,6 +153,9 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
   const signalTimer = useRef(0);
   const first = useRef<Visit | null>(null);
   const known = useRef<Hero>(undefined);
+  /** The lord whose treasure has not been shown yet, and the soul that is being taken in. */
+  const [left, receive] = useState<number>(),
+    [soul, absorb] = useState<Taken>();
   useEffect(watchVisit, []);
   useKeyboardInset();
   useEffect(() => {
@@ -178,7 +183,11 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
         }
         if (m.op === 'hero') toast(m.message, asked ? SAVED : LOOT);
         if (m.op === 'hero' || (m.op === 'welcome' && m.epoch)) {
-          const mark = reached(known.current, m.hero);
+          const mark = reached(known.current, m.hero),
+            lord = wonBetween(known.current, m.hero),
+            taken = takenBetween(known.current, m.hero);
+          if (lord !== undefined) receive(lord);
+          if (taken) absorb(taken);
           known.current = m.hero;
           if (mark) toast(mark, SAVED);
         }
@@ -276,6 +285,23 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
     if (apart && !duel) go(() => way.show('arena'));
     else leave();
   }, [apart]);
+  const free = !run && !apart && !duel && !practice && !!frame && !frame.combat && !frame.dead && !frame.lobby;
+  // What a lord left is shown once the fight is over and nothing else is being read.
+  useEffect(() => {
+    if (left === undefined || !free || menu || soul || !hero || !enabled(hero, 'relics')) return;
+    receive(undefined);
+    openPage('relics', 'lord:' + left);
+  }, [left, free, menu, soul]);
+  useEffect(() => {
+    if (soul) leave();
+  }, [soul]);
+  const endScene = () => {
+    absorb(undefined);
+    if (free && hero && waitingSouls(hero).length) openPage('relics');
+  };
+  useEffect(() => {
+    if (soul && !free) absorb(undefined);
+  }, [soul, free]);
   const [target, task] = fields && !apart ? quest(fields.hero, fields.frame, fields.self, serverNow()) : ['', ''];
   const manual = frame && Object.hasOwn(marks(frame.area), goal);
   const errand = !choice && !apart && hero && frame && self && nextAtDock(hero, frame, self, target, !!manual);
@@ -338,6 +364,7 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
       refresh((t) => t + 1);
       return;
     }
+    if (k === 'Escape' && soul) return endScene();
     if (k === 'Escape') return menu ? back() : panel('help');
     if (menu && flags.hub && (k === 'next' || k === 'previous')) return go(() => way.turn(k === 'next' ? 1 : -1));
     const taken = k === 'interact' ? actions[0] : k === 'second' || k === 'select' ? second : undefined;
@@ -989,7 +1016,7 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
                   </button>
                 </div>
               )}
-              {!trying && !!actions.length && offered && self.hp > 0 && (
+              {!trying && !soul && !!actions.length && offered && self.hp > 0 && (
                 <div className="world-actions">
                   {actions.map(([id, name], i) => (
                     <button className="button display" key={id} onClick={() => interact(id)}>
@@ -1001,6 +1028,7 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
                 </div>
               )}
             </div>
+            {soul && !modal && <SoulScene taken={soul} close={endScene} />}
             {touch && <RotateTip vi hidden={modal || (strong && !frame.areaPreview)} />}
             {!modal && touch && (
               <div className="touch" key={String(portrait)}>
@@ -1059,7 +1087,7 @@ export default function World({ assets, newcomer, arena = false }: { assets: Loa
                         ? undefined
                         : notice
                   }
-                  title={v({ ...titles, help: t(apart ? 'glossary.arena' : 'glossary.world'), arena: t('glossary.arena'), settings: t('common.settings'), map: frame.area === 'shore' ? 'Bến Đèn' : 'Băng Hồ' }[pages.at(-1)!.page])}
+                  title={v({ ...titles, help: t(apart ? 'glossary.arena' : 'glossary.world'), arena: t('glossary.arena'), settings: t('common.settings'), relics: t('relics.title'), map: frame.area === 'shore' ? 'Bến Đèn' : 'Băng Hồ' }[pages.at(-1)!.page])}
                   at={pages.at(-1)}
                   groups={flags.hub ? { all: groupsIn(book), at: groupAt(book, pages), enter: (group) => go(() => way.enter(group)) } : undefined}
                   className={pages.at(-1)!.page === 'market' ? 'hub-market' : undefined}
