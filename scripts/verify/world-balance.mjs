@@ -47,10 +47,10 @@ const loader = await createServer({
   optimizeDeps: { noDiscovery: true },
 });
 const modules = await Promise.all(
-  ['zone', 'protocol', 'build', 'shore', 'route', 'journey', 'progression', 'story', 'heritage', 'arts', 'callings', 'skills', 'crafts/craft', 'crafts/sword'].map((part) =>
+  ['zone', 'protocol', 'build', 'shore', 'route', 'journey', 'progression', 'story', 'heritage', 'arts', 'callings', 'skills', 'crafts/craft', 'crafts/sword', '../ui/words', '../i18n/index'].map((part) =>
     loader.ssrLoadModule('/src/world/' + part + '.ts'),
   ),
-).finally(() => loader.close());
+);
 const [
   { Zone, equip },
   { HZ, key, slotKeys },
@@ -66,7 +66,12 @@ const [
   { skillIn },
   { lackOf, switchOf },
   { flash },
+  { reader },
+  { speakers, loadOpenWorld },
 ] = modules;
+// What the page of a Vietnamese player says of a goal.
+await loadOpenWorld('vi');
+await loader.close();
 /** When a careful player uses each of his skills: `near` counts whom he could meet so many metres around him, `far` is how far the
  * nearest one is. The first that he can use and that is worth it now is the one he presses. */
 const habits = {
@@ -450,14 +455,15 @@ function run(route, size, seconds = tripSeconds, expanded = false, calling, skil
       assert(row.gate + row.late <= 1);
       if (expanded) {
         const reached = profile(hero);
-        const next = storyGoal(hero)?.text;
+        const goal = storyGoal(hero),
+          next = goal && reader(speakers.vi, hero)(goal.said);
         assert.ok(next && reached && hero.rootKnown, 'No clear next step');
         const copy = structuredClone(hero);
         unlock(copy, [], 0);
         assert.equal(profile(copy), undefined);
         unlock(copy, journeys, 0);
         assert.equal(profile(copy).title, reached.title);
-        assert.equal(storyGoal(copy)?.text, next);
+        assert.deepEqual(storyGoal(copy), goal);
         assert.deepEqual(copy.owned, hero.owned);
         Object.assign(row, { realm: reached.title, next, remaining: reached.remaining });
       }
