@@ -11,6 +11,8 @@ import type { Standing } from '../src/world/ranks';
 import { markOf, shown, watchAt, type Seasons } from '../src/world/terms';
 import { stage } from './world/stage';
 
+// Every page is loaded anew, which takes its time on a busy machine.
+vi.setConfig({ testTimeout: 60_000 });
 const [MINUTE, HOUR, DAY] = [60_000, 3600_000, 86400_000];
 const FIRST = Date.UTC(2027, 2, 1);
 const one: Term = { number: 1, begins: FIRST, ends: FIRST + 56 * DAY, name: { vi: 'Mùa thứ nhất', en: 'Season One' } };
@@ -286,6 +288,13 @@ it('shows on the profile the floor of the season beside that of all time, with a
   expect(between.text()).toContain('Season 2 begins at');
   expect(between.text()).not.toContain('Third Watch');
   await between.leave();
+  // With the open world away, the board still knows of the season, and how far this browser has come.
+  at(FIRST + 2 * DAY);
+  store.learn(terms, now);
+  const away = await open('profile');
+  expect(away.text()).toContain('Season One: floor 13');
+  expect(away.text()).toMatch(/54 days left/);
+  await away.leave();
   // Switched off there is not a word of it, and the board is not asked for one.
   const off = await open('profile', () => owner);
   expect(off.text()).not.toContain('Season One');

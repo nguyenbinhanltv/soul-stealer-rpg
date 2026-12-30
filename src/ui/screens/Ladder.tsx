@@ -291,12 +291,14 @@ function Seasons({ game, board: { term, calendar, earlier, later }, note }: { ga
   const way = (to: string | null, label: string): Way => ({ label, go: to ? () => game.openLadder(to as Span) : undefined });
   return (
     <>
-      {shown && (
-        <Turner label={t('seasons.span')} back={way(earlier, t('seasons.earlier'))} on={way(later, t('seasons.later'))}>
-          {seasonName(t, 'tower', shown)}
-        </Turner>
-      )}
-      <SeasonNote mode="tower" calendar={calendar} term={term} />
+      <div className="season-head">
+        {shown && (
+          <Turner label={t('seasons.span')} back={way(earlier, t('seasons.earlier'))} on={way(later, t('seasons.later'))}>
+            {seasonName(t, 'tower', shown)}
+          </Turner>
+        )}
+        <SeasonNote mode="tower" calendar={calendar} term={term} />
+      </div>
       {note}
     </>
   );

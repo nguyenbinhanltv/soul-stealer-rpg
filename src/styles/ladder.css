@@ -49,9 +49,18 @@
 .ladder__step:disabled {
   opacity: 0.3;
 }
-/* When the season ends, or the next one begins. The boards of the arena and the profile say it too. */
-.season-note {
+/* Which season it is, and when it ends or the next one begins. The boards of the arena and the profile say it too. */
+.season-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   width: 100%;
+  gap: var(--space-2) var(--space-6);
+}
+.season-head .season-note {
+  flex: 1 1 16em;
+}
+.season-note {
   margin: 0;
   color: var(--text-soft);
   font-size: var(--type-3);

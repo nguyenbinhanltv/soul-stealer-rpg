@@ -82,8 +82,8 @@ export function Ladders({ mode, who }: { mode: ModeId; who?: Climber }) {
   const here = useMemo(() => farthestOf([last, ...Object.values(readRecords())]), [last]);
   const { known, left, ask } = useSession(outside);
   const floors = floorsOf(t, farthest(mode, here, known.session?.tower)),
-    season = useSeason(mode, known.session);
-  if (season) {
+    season = useSeason(mode, known);
+  if (season?.term) {
     const { term, floor } = season,
       called = seasonName(t, mode, term);
     floors.beside = floor ? t('seasons.floor', { season: called, floor }) : t('seasons.noFloor', { season: called });
@@ -128,14 +128,14 @@ export function Ladders({ mode, who }: { mode: ModeId; who?: Climber }) {
   // Until the account has answered, the open world cannot say whose floor it is.
   const unknown = accountTower && mode !== 'tower' && !session && known.reach !== 'here' ? known.reach : undefined;
   // Where the seasons are not shown, only the arena says what its points belong to.
-  const runs = known.reach === 'here' && !session?.season && standing && termIn(t, mode, standing, Date.now());
+  const runs = known.reach === 'here' && !season && standing && termIn(t, mode, standing, Date.now());
   return (
     <div className="ladders">
       <Rungs name={t('glossary.floor')} rung={unknown ? shut(unknown) : floors} />
       <Rungs name={t('glossary.realm')} rung={realms()} />
       <Rungs name={t('ladders.rank')} rung={ranks()} />
       {runs && <p className="settings__hint ladders__season">{runs}</p>}
-      {session?.season && <Season mode={mode} session={session} ask={ask} />}
+      {season && <Season mode={mode} calendar={season.calendar} session={session} ask={ask} />}
     </div>
   );
 }

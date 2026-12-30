@@ -31,12 +31,17 @@ function waves(count: number, radius: number, apart = false): string {
     return `M${at(radius, middle - half)}A${swell} ${swell} 0 0 1 ${at(radius, middle + half)}`;
   }).join('');
 }
-/** The night is a ring in five parts, of which so many are lit, the first of them from the top on. */
+/** The night is a ring in five parts, of which so many are lit, the first of them from the top on. Each is two lines wide, and
+ * the outer one the longer. */
 const night = (lit: number) =>
-  Array.from({ length: lit }, (_, i) => {
-    const from = ((i + 0.08) * 2 * Math.PI) / 5, to = ((i + 0.92) * 2 * Math.PI) / 5;
-    return `M${at(46, from)}A46 46 0 0 1 ${at(46, to)}`;
-  }).join('');
+  Array.from({ length: lit }, (_, i) =>
+    [[51, 0.06], [46.5, 0.16]].map(([radius, gap]) => {
+      const [from, to] = [i + gap, i + 1 - gap].map((part) => (part * 2 * Math.PI) / 5);
+      return `M${at(radius, from)}A${radius} ${radius} 0 0 1 ${at(radius, to)}`;
+    }),
+  )
+    .flat()
+    .join('');
 /** The part of the frame that grows: four waves apart, then eight, a closed ring of them, and a second one within. */
 const FRAMES: Record<Title | Watch, string> = {
   rain: '',

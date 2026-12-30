@@ -94,7 +94,7 @@ function Term({ board: { term, ends, calendar }, mode, turn }: { board: RankBoar
     at = begun.findIndex(({ number }) => number === term);
   const way = (label: string, to?: Season) => ({ label, go: to && (() => turn(to.number)) });
   return (
-    <div className="ranks__term">
+    <div className="season-head">
       {at < 0 ? (
         <p className="ranks__note">{t('ranked.trial', { first: rating.first })}</p>
       ) : (

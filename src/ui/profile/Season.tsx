@@ -1,6 +1,6 @@
 /** The season on the profile: how far he has come in it, how long it still lasts, and what those before have left him. */
 import { useEffect, useState } from 'react';
-import { latestAt, termAfter, type Term } from '../../../server/terms';
+import { latestAt, termAfter, type Calendar, type Term } from '../../../server/terms';
 import type { Board } from '../../../server/protocol';
 import { useT } from '../../i18n/useT';
 import type { ModeId } from '../../modes';
@@ -10,16 +10,17 @@ import { belongsTo } from '../../net/tower';
 import { markOf, watchAt, watches, type Honour, type Seasons } from '../../world/terms';
 import { titled } from '../arena/standing';
 import { GuestNote } from '../boards/GuestNote';
+import type { Known } from '../lobby/doors';
 import { Button } from '../parts/Button';
 import { Crest } from '../parts/Crest';
 import { seasonName, SeasonNote, useTime } from '../parts/Season';
 
 /** The season that runs, or the last one, and the farthest floor in it. The account knows of the runs that were proven for
  * it, and the board of every one from this browser, also without an account. In the open world those only count if they
- * belong to the same one. */
-export function useSeason(mode: ModeId, session?: Session): { term: Term; floor: number } | undefined {
+ * belong to the same one. While the open world is away, the board still knows when the seasons are. */
+export function useSeason(mode: ModeId, { reach, session }: Known): { calendar: Calendar; term?: Term; floor: number } | undefined {
   const { season, tower } = session ?? {};
-  const on = !!season;
+  const on = !!season || reach === 'away' || reach === 'closed';
   const [board, show] = useState<Board>();
   useEffect(() => {
     if (!on) return;
@@ -28,11 +29,11 @@ export function useSeason(mode: ModeId, session?: Session): { term: Term; floor:
     readSeason(leaving.signal).then((next) => leaving.signal.aborted || show(next), () => {});
     return () => leaving.abort();
   }, [on]);
-  const now = useTime(season), term = season && latestAt(season.terms, now);
-  if (!term) return;
-  const own = mode === 'tower' || !tower || belongsTo(tower.account);
-  const floors = [season.best?.term === term.number && season.best.wave, own && board?.term === term.number && board.you?.wave];
-  return { term, floor: Math.max(0, ...floors.map((floor) => floor || 0)) };
+  const calendar = season ?? board?.calendar, now = useTime(calendar);
+  if (!calendar?.terms.length) return;
+  const term = latestAt(calendar.terms, now), own = mode === 'tower' || !tower || belongsTo(tower.account);
+  const floors = [season?.best?.term === term?.number && season?.best?.wave, own && board?.term === term?.number && board?.you?.wave];
+  return { calendar, term, floor: Math.max(0, ...floors.map((floor) => floor || 0)) };
 }
 
 /** What he gets for the Tower if it ended now. Only what is proven for the account counts for that. */
@@ -79,21 +80,18 @@ function Honours({ mode, season: { honours, worn, terms }, ask }: { mode: ModeId
   );
 }
 
-export function Season({ mode, session, ask }: { mode: ModeId; session: Session; ask(): void }) {
-  const t = useT(mode);
-  const { season, account } = session;
-  const now = useTime(season);
-  if (!season?.terms.length) return null;
-  const latest = latestAt(season.terms, now), runs = !!latest && now < latest.ends, tower = season.bring.includes('tower'),
-    reached = season.best?.term === latest?.number ? season.best?.wave : 0;
-  const title = latest ?? termAfter(season.terms, now)!;
+export function Season({ mode, calendar, session, ask }: { mode: ModeId; calendar: Calendar; session?: Session; ask(): void }) {
+  const t = useT(mode), now = useTime(calendar);
+  const { season, account } = session ?? {};
+  const latest = latestAt(calendar.terms, now), called = latest ?? termAfter(calendar.terms, now);
+  const runs = !!latest && now < latest.ends, reached = season?.best?.term === latest?.number ? season?.best?.wave : 0;
   return (
     <section className="ladders__one ladders__season">
-      <h3 className="menu__label">{seasonName(t, mode, title)}</h3>
-      <SeasonNote mode={mode} calendar={season} term={latest?.number} />
-      {tower && account && runs && <Ahead mode={mode} floor={reached ?? 0} />}
+      {called && <h3 className="menu__label">{seasonName(t, mode, called)}</h3>}
+      <SeasonNote mode={mode} calendar={calendar} term={latest?.number} />
+      {runs && account && season?.bring.includes('tower') && <Ahead mode={mode} floor={reached ?? 0} />}
       <GuestNote mode={mode} session={session} />
-      <Honours mode={mode} season={season} ask={ask} />
+      {season && <Honours mode={mode} season={season} ask={ask} />}
     </section>
   );
 }

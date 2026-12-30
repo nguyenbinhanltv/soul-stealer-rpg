@@ -43,6 +43,9 @@
   color: rgb(var(--soul));
   font-size: var(--type-4);
 }
+.ladders__season h3:not(:first-child) {
+  margin-top: var(--space-5);
+}
 .honours {
   display: grid;
   gap: var(--space-3);
