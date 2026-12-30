@@ -41,7 +41,18 @@ function Arms({ onChange }: { onChange: GameCommands['setArms'] }) {
   );
 }
 
-export function TowerDetails({ game, primary, hint, start, daily }: { game: GameCommands; primary: Primary; hint?: string; start(): void; daily(): void }) {
+interface TowerProps {
+  game: GameCommands;
+  primary: Primary;
+  hint?: string;
+  start(): void;
+  daily(): void;
+  /** Back to the gate that he has come by, if he has. */
+  back?(): void;
+  busy: boolean;
+}
+
+export function TowerDetails({ game, primary, hint, start, daily, back, busy }: TowerProps) {
   const t = useT('tower');
   return (
     <div className="lobby__box lobby__box--tower">
@@ -59,6 +70,13 @@ export function TowerDetails({ game, primary, hint, start, daily }: { game: Game
             {t('glossary.daily')} <small>{t('lobby.dailyNote')}</small>
           </span>
         </Button>
+        {back && (
+          <Button sending={busy} onClick={back}>
+            <span>
+              {t('towerGate.back')} <small>{t('towerGate.backNote')}</small>
+            </span>
+          </Button>
+        )}
       </div>
     </div>
   );

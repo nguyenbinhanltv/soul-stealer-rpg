@@ -583,6 +583,15 @@
   }
 }
 @media (--side) {
+  /* Whoever came by the gate has a third way. It stands under the others and not on the ronin, unless there are arms to choose:
+     then the row is lower down, with no room under it, and passes only his feet. */
+  .lobby__box--tower:not(:has(.lobby__arms)) > .lobby__acts:has(> :nth-child(3)) {
+    max-width: 240px;
+  }
+  .lobby__box--tower:has(.lobby__acts > :nth-child(3)) {
+    max-width: 640px;
+    align-items: start;
+  }
   .lobby__box:has(.lobby__carried) {
     max-width: none;
     grid-template-columns: auto minmax(0, 1fr);
@@ -777,6 +786,9 @@
   }
   .lobby__line:has(.lobby__best) > .lobby__what {
     display: none;
+  }
+  .lobby__acts:has(> :nth-child(3)) .button:not(.button--primary) {
+    font-size: var(--type-4);
   }
   .lobby__arms .choice__option {
     padding: 0 7px;

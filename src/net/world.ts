@@ -132,6 +132,8 @@ export class WorldLink {
       this.saving = msg.active;
       this.state(this.saving ? 'Đang lưu thế giới…' : '');
     }
+    // What the server closes now stays closed.
+    if (msg.op === 'tower') this.dispose();
     if (msg.op === 'blocked') {
       clearTimeout(this.timer);
       this.ready = false;

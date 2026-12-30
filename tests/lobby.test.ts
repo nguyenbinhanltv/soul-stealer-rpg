@@ -76,8 +76,10 @@ describe('the way on', () => {
 });
 
 type Reply = Session | 'off' | number;
+/** Whether he has come to the Tower by the gate at Bến Đèn, and has chosen in there to go back. */
+type Gate = 'came' | 'leaving';
 /** Draws the lobby over a server that answers like this. What the game was asked to do is in `asked`, what the server was in `sent`. */
-async function lobby(reply: Reply, { world = true, touch = false, ...patch }: { world?: boolean; touch?: boolean } & Partial<typeof INITIAL_HUD> = {}) {
+async function lobby(reply: Reply, { world = true, touch = false, passed, ...patch }: { world?: boolean; touch?: boolean; passed?: Gate } & Partial<typeof INITIAL_HUD> = {}) {
   hud.set(patch);
   const asked: string[] = [];
   const sent: unknown[] = [];
@@ -108,6 +110,9 @@ async function lobby(reply: Reply, { world = true, touch = false, ...patch }: { 
   Object.assign(switches.flags, flags);
   fresh.hud.set({ ...hud.get() });
   await words.load('en');
+  const door = await import('../src/ui/towerGate');
+  if (passed) door.comeByGate(true);
+  if (passed === 'leaving') door.leaveByGate(game);
   const open = { now: true };
   const page = await stage(() => h(Lobby, { game, open: open.now, touch, ...(world ? { join, entry } : {}) }));
   const mode = (name: string) => page.each('BUTTON').find((b) => (b.attributes.class ?? '') === 'lobby__mode' && b.textContent!.startsWith(name));
@@ -156,6 +161,46 @@ describe('the tower', () => {
   it('shows no choice of arms before there is one', async () => {
     const page = await lobby('off');
     expect(page.find('lobby__arms')).toBeUndefined();
+  });
+});
+
+describe('the gate at Bến Đèn', () => {
+  it('is spoken of only to whoever has come by it, and takes nothing from the way into the Tower', async () => {
+    const usual = await lobby(owner);
+    expect(usual.text(usual.find('lobby__box')!)).not.toContain('Bến Đèn');
+    vi.resetModules();
+    const page = await lobby(owner, { passed: 'came' });
+    expect(page.text(page.find('lobby__box')!)).toContain('Back to Bến Đèn where you stood');
+    await page.press('Enter the TowerEnter');
+    expect(page.asked).toEqual(['start']);
+    expect(page.sent).toEqual(['who']);
+    expect(page.join).not.toHaveBeenCalled();
+  });
+
+  it('leads back with one press, into the open world and not into the arena', async () => {
+    const page = await lobby({ ...owner, arena: true }, { passed: 'came' });
+    await page.press('Back to Bến Đèn where you stood');
+    expect(page.sent).toEqual(['who', { action: 'continue' }]);
+    expect(page.join).toHaveBeenCalledExactlyOnceWith(undefined, false);
+  });
+
+  it('is gone through by itself, once, for whoever has chosen so in the Tower', async () => {
+    const page = await lobby(owner, { passed: 'leaving' });
+    await page.pass(10);
+    expect(page.asked).toEqual(['toTitle']);
+    expect(page.sent).toEqual(['who', { action: 'continue' }]);
+    expect(page.join).toHaveBeenCalledExactlyOnceWith(undefined, false);
+  });
+
+  it.each(['off', 503, { ...owner, leaving: 1 }] as Reply[])('leads to the card of the open world while there is no way in (%s)', async (reply) => {
+    const page = await lobby(reply, { passed: 'leaving' });
+    await page.pass(10);
+    expect(page.join).not.toHaveBeenCalled();
+    expect(page.mode('Open World')!.attributes['aria-pressed']).toBe('true');
+    // From here on it is his choice again.
+    page.now.reply = owner;
+    await page.pass(60000);
+    expect(page.sent).not.toContainEqual({ action: 'continue' });
   });
 });
 

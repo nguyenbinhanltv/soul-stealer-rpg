@@ -1,4 +1,6 @@
+import { t } from '../i18n';
 import { SOLID } from '../ui/panels';
+import { gateIsOpen } from '../ui/worldTower';
 import * as T from 'three';
 import { heritage } from '../world/heritage';
 import { enabled } from '../world/journey';
@@ -66,6 +68,7 @@ import {
   places,
   safe,
   toward,
+  towerDoor,
   trees,
   underBamboo,
   type Point,
@@ -1259,7 +1262,9 @@ export class WorldView {
         }
       }
     }
-    for (const [id, b] of arena ? [] : Object.entries(marks(area))) {
+    const named: [string, Point & { label: string }][] = arena ? [] : Object.entries(marks(area));
+    if (!arena && area === 'shore' && !frame.run && !frame.duel && link.hero && gateIsOpen(link.hero)) named.push(['tower', { ...towerDoor, label: t('glossary.tower') }]);
+    for (const [id, b] of named) {
       const d = distance(self, b);
       if (
         d > 16 ||

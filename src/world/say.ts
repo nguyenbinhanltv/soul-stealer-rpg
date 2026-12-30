@@ -19,8 +19,9 @@ import story from '../i18n/vi/story.ts';
 import tasks from '../i18n/vi/tasks.ts';
 import things from '../i18n/vi/things.ts';
 import tidings from '../i18n/vi/tidings.ts';
+import towerGate from '../i18n/vi/towerGate.ts';
 
-const book = { craft, dealings, dungeons, gate, glossary, hunts, lessons, lords, receipts, refusals, relics, rift, story, tasks, things, tidings };
+const book = { craft, dealings, dungeons, gate, glossary, hunts, lessons, lords, receipts, refusals, relics, rift, story, tasks, things, tidings, towerGate };
 type Book = typeof book;
 type Line = { [A in keyof Book]: `${A}.${keyof Book[A] & string}` }[keyof Book];
 /** `area.line`. The words of one class (`sun_fist`) are found by whoever reads, so nobody names them here. */

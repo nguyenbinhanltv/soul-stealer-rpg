@@ -39,7 +39,7 @@ import { routeTo } from '../world/navigation';
 import { PLAYER } from '../game/config';
 import { Atlas } from './WorldAtlas';
 import { RiftLine } from './WorldRift';
-import { bellRoad, boardingRadius, bruteCamp, camps, distance, marks, places } from '../world/shore';
+import { atTower, bellRoad, boardingRadius, bruteCamp, camps, distance, marks, places } from '../world/shore';
 import { campStatus, hunt, progressHint, quest, wardenStatus } from '../world/route';
 import type { Frame, Pose, Reply, Signal } from '../world/protocol';
 
@@ -49,6 +49,7 @@ export type Team = Extract<Reply, { op: 'team' }>;
 import { enabled } from '../world/journey';
 import { hasStature, profile, xpText } from '../world/progression';
 import { useWords, whyNot, wordsNow } from './words';
+import { gateIsOpen } from './worldTower';
 import { within } from '../world/hub';
 import { journal, meet, storyGoal, storyPin } from '../world/story';
 /** What is done at a landmark, for whoever has pinned it. */
@@ -134,6 +135,7 @@ export function localActions({ hero: h, frame: f, self: p }: Omit<Props, 'send'>
       if (f.area === 'shore' && near('forge', 12)) list.push(['professions', 'Sổ nghề']);
     }
   }
+  if (gateIsOpen(h) && atTower(p, f.area)) list.unshift(['tower:enter', said('towerGate.enter')]);
   if (enabled(h, 'pvp') && f.area === 'lake' && near('contest', 12))
     list.unshift(['versus', f.challenge?.from ? 'Nhận lời mời' : 'Tranh đèn']);
   const herd = animals(h);

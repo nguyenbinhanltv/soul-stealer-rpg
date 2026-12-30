@@ -31,12 +31,14 @@ import { glance, Still } from './parts/Still';
 import { tidings } from './habits';
 import { looming, LOOT, Notes, PARTY, REFUSED, SAVED } from './notes';
 import { isSaved, Pending } from './pending';
+import { remember } from './remember';
 import { carry, heldLength, pinOf, settle } from './road';
 import { begin, watchVisit, type Visit } from './visit';
 import { LoadingBar } from './screens/Loading';
 import { useHud } from './store';
 import { RotateTip } from './touch/RotateTip';
 import { SkillButton, Stick, TouchButton } from './touch/TouchControls';
+import { comeByGate } from './towerGate';
 import { controlsIn, exit, type Call, type Newcomer } from './WorldEntry';
 import { Choosing } from './WorldCalling';
 import { terms } from '../world/bouts';
@@ -239,6 +241,11 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
         }
         if (m.op === 'friends') setFriends(m.view);
         if (m.op === 'blocked') block(kept(m.message, m.said));
+        if (m.op === 'tower') {
+          comeByGate(true);
+          remember('mode', 'tower');
+          exit();
+        }
         if (m.op === 'welcome') {
           injuryRef.current = undefined;
           focusId.current = undefined;
