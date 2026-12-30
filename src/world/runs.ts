@@ -62,7 +62,8 @@ export const expeditions = {
 } satisfies Record<string, Expedition>;
 export type Dungeon = keyof typeof expeditions;
 /** The doors somebody sees. Those of the lords have a switch of their own. */
-export const doorsOf = (h: Hero) => (Object.keys(expeditions) as Dungeon[]).filter((kind) => !isLord(kind) || enabled(h, 'lords'));
+export const doorsOf = (h: Hero) =>
+  enabled(h, 'runs') ? (Object.keys(expeditions) as Dungeon[]).filter((kind) => !isLord(kind) || enabled(h, 'lords')) : [];
 /** A ticket says how far somebody has come, and this who stands there. */
 export const fightAt = (kind: Dungeon, step: number): Fight => expeditions[kind].fights[step];
 /** What a door is called. `things.fox` is the one of the bamboo forest. */

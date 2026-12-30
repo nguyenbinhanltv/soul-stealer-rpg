@@ -21,7 +21,7 @@ import {
   type Search,
 } from '../world/versus';
 import { clock, count } from './WorldBout';
-import { BladeChoice, StrengthChoice } from './WorldVersus';
+import { BladeChoice, Counted, StrengthChoice } from './WorldVersus';
 import { Lend } from './WorldLend';
 import { useMediaQuery } from './hooks';
 import { useWords } from './words';
@@ -207,7 +207,7 @@ export function Rivals({ hero, view, friends, arms, send }: { hero: Hero; view?:
     <>
       <section>
         <h3 className="display">{t('arena.friends')}</h3>
-        {known.length ? <ul className="hub-rivals">{known.map((p) => row(p, 'arena:ask:'))}</ul> : <p className="hub-soft">{t('arena.noFriends')}</p>}
+        {known.length ? <ul className="hub-rivals">{known.map((p) => row(p, 'arena:ask:'))}</ul> : <p className="hub-soft">{t(enabled(hero, 'guild') ? 'arena.noFriends' : 'arena.noCompany')}</p>}
       </section>
       {others.length > 0 && (
         <section>
@@ -220,12 +220,11 @@ export function Rivals({ hero, view, friends, arms, send }: { hero: Hero; view?:
 }
 
 export const useArms = () => useState<Arms>({ blade: 'slash', even: false, level: 'used' });
-/** What counts in the next match, as he has chosen. */
+/** The same for the next match, as he has chosen. */
 export function Counts({ hero, arms }: Omit<Bringing, 'bring'>) {
-  const t = useT('world');
   return (
     <p className="hub-soft">
-      {t(arms.even ? 'arena.evenText' : 'arena.ownText')} {enabled(hero, 'relics') && t('arena.relicsText')}
+      <Counted hero={hero} even={arms.even} />
     </p>
   );
 }

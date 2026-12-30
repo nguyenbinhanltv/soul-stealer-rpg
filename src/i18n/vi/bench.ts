@@ -80,6 +80,7 @@ export default areaLike<typeof english>()({
   blanks: '{n} phôi',
   delivered: '{n} đơn đã giao',
   seat: 'Trải lên yên khi cưỡi thú. Ai ở gần cũng thấy.',
+  seatWaits: 'Chỉ hiện khi cưỡi thú. Thú chưa mở.',
   chime: 'Treo ở bến. Chỉ bạn thấy.',
   frame: 'Bọc cây đèn cạnh lò rèn. Chỉ bạn thấy.',
   mold: 'Hiện trên vũ khí +9. Ai ở gần cũng thấy.',

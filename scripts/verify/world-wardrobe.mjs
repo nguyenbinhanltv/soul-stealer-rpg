@@ -38,6 +38,14 @@ const near = async (p, name, distance) => {
   await wait(700);
   await p.shot(name);
 };
+/** To the smith. With little open he is the only one there, and otherwise the first of a list. */
+const smith = async ({ page }) => {
+  const several = page.getByRole('button', { name: 'Lò rèn…', exact: true }),
+    alone = page.getByRole('button', { name: 'Lò rèn', exact: true });
+  await several.or(alone).first().waitFor();
+  if (await several.count()) await several.first().click();
+  await alone.first().click();
+};
 const players = [];
 const sizes = { 1280: { width: 1280, height: 720 }, 844: { width: 844, height: 390, touch: true } };
 const parts = {
@@ -89,8 +97,7 @@ const parts = {
         await p.shot('relics-' + name + '-' + width);
       };
       await wait(1500);
-      await p.page.getByRole('button', { name: 'Lò rèn…' }).first().click();
-      await press('Lò rèn');
+      await smith(p);
       await shot('forge');
       await press('Áo và ngọc');
       await shot('page');
@@ -147,8 +154,9 @@ const parts = {
       h.owned = ['sun', 'coal'];
       h.presets[h.active].charm = 'coal';
     });
-    await buyer.press('Lò rèn…');
-    await buyer.press('Lò rèn');
+    await smith(buyer);
+    // She has chosen no branch yet, so the book opens there.
+    await buyer.press('Trang bị');
     await buyer.page.locator('.world-recipe', { hasText: 'Vũ kiếm' }).getByRole('button').tap();
     await buyer.card('buy', 'Mất');
     await buyer.context.close();

@@ -47,6 +47,16 @@ export function StrengthChoice({ value, onChange }: Chosen<boolean>) {
     />
   );
 }
+/** What counts in a match and what does not, of the things there are by now. */
+export function Counted({ hero, even }: { hero: Hero; even: boolean }) {
+  const t = useT('world');
+  return (
+    <>
+      {t(even ? 'arena.evenText' : 'arena.ownText')} {!even && enabled(hero, 'pets') && t('arena.petsText')}{' '}
+      {enabled(hero, 'relics') && t('arena.relicsText')}
+    </>
+  );
+}
 export function WorldVersus({ hero: h, self, frame: f, send, track, hall: v, busy, tab: first = '' }: AdventureProps) {
   const d = f.duel,
     q = f.challenge,
@@ -160,7 +170,7 @@ export function WorldVersus({ hero: h, self, frame: f, send, track, hall: v, bus
           </p>
           {q?.arena ? (
             <p>
-              {t('arena.ring')} {t(even ? 'arena.evenText' : 'arena.ownText')} {enabled(h, 'relics') && t('arena.relicsText')}
+              {t('arena.ring')} <Counted hero={h} even={even} />
             </p>
           ) : (
             <p>

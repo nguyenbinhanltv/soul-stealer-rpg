@@ -90,13 +90,13 @@ try {
       await go('back to ' + label, spot, undefined, { reach: 1.2 });
       await until(() => !p.frame.combat, 'Still fighting before ' + label, 18000);
     }
-    await page.locator('.world-actions').getByRole('button', { name: button }).click({ timeout: 4500 });
+    await p.use(button, { ms: 4500 });
     await until(ok, 'Could not ' + label, 6000);
     record(label);
   }
   record('dock');
   await keys.press('q');
-  await page.getByRole('button', { name: '36 tro', exact: true }).click();
+  await p.pay(page.getByRole('button', { name: '36 tro', exact: true }));
   await until(() => p.hero.owned.includes('link'));
   await keys.press('Escape');
   await go('bridge', places.bridge);

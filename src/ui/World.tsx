@@ -45,7 +45,7 @@ import { Choosing } from './WorldCalling';
 import { terms } from '../world/bouts';
 import type { Calling } from '../world/callings';
 import { dashIn, frameData } from '../world/moves';
-import { direction, firstOnWay, quest, wardenStatus } from '../world/route';
+import { direction, firstOnWay, leaf, quest, wardenStatus } from '../world/route';
 import { attacks } from '../world/warden';
 import { gateContribution } from '../world/gate';
 import { Found, Pause } from './arena/Pause';
@@ -360,7 +360,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
     refresh((t) => t + 1);
   };
   tabOf.current = (page) =>
-    page === 'forge' ? forgeTab.current || (hero?.journey?.active && !atStone ? 'gear' : 'skills') : undefined;
+    page === 'forge' ? forgeTab.current || (hero?.journey?.active && !atStone ? leaf(hero) : 'skills') : undefined;
   function go(step: () => void) {
     step();
     if (way.trail.length) notes.current!.clear();
@@ -438,6 +438,13 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
         : [];
   /** Somebody waits for an answer in the arena: whoever has asked by name, or whom the search has found further away. */
   const asked = fights?.from || friends?.from || (search?.wide && !search.wide.yes);
+  const gathering =
+    team &&
+    team.members.length > 1 &&
+    (team.members[0].id !== self?.id ||
+      team.members.some((m) => !within(m, area) || m.online === false || (m.boat && m.boat !== 'ready')));
+  /** What stands on the button of something that can be done here. The boat waits until the whole party is at it. */
+  const doing = ([id, name]: [string, Word]) => (id === 'travel' && gathering ? t('field.gather') : opening(v(name)));
   const actions: [string, Word][] = run?.choice
     ? [
         ['run:boat', say('field.guardBoat')],
@@ -452,17 +459,12 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
       : friends?.from && !duel && !frame?.combat
         ? [['arena', t('arena.answer')]]
         : hero?.journey?.active && nearby.length > 1
-          ? [['near', nearby[0][0] === 'train' ? say('field.atDummy') : opening(v(nearby[0][1])) + '…']]
+          ? [['near', nearby[0][0] === 'train' ? say('field.atDummy') : doing(nearby[0]) + '…']]
           : nearby;
   // A dungeon and the teacher's demonstration ask their one question in the middle of a fight.
   const offered = !frame?.combat || !!run || !!practice?.demo || !!practice?.scene;
   // Where the realm is open, two stand side by side only in a scene and on a run, with no time to look for the other.
   const second = hero?.journey?.active ? actions[1] : undefined;
-  const gathering =
-    team &&
-    team.members.length > 1 &&
-    (team.members[0].id !== self?.id ||
-      team.members.some((m) => !within(m, area) || m.online === false || (m.boat && m.boat !== 'ready')));
   function interact(arg: string) {
     if (arg === 'near' || arg === 'arena') return panel(arg);
     if (menu === 'near' && !Object.hasOwn(chapters, arg)) leave();
@@ -690,9 +692,9 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
       return <Training {...fields} page={page} tab={tab} open={openPage} track={track} plain={!!duel && (!apart || !!fights?.match?.even)} />;
     if (page === 'near')
       return nearby.length ? (
-        nearby.map(([id, name]) => (
-          <Button key={id} onClick={() => interact(id)}>
-            {opening(v(name))}
+        nearby.map((action) => (
+          <Button key={action[0]} onClick={() => interact(action[0])}>
+            {doing(action)}
           </Button>
         ))
       ) : (
@@ -833,7 +835,9 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
           ping={ping}
           pinned={!!manual}
           go={(id) => {
-            track(id);
+            // Where the task leads anyway he pins nothing, or the pin would hold him there after the task has moved on.
+            if (id === target) leave();
+            else track(id);
             send('walk:' + id);
           }}
           select={(id) => track(id === goal ? '' : id)}
@@ -1256,9 +1260,9 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
               )}
               {!trying && !soul && !!actions.length && offered && self.hp > 0 && (
                 <div className="world-actions">
-                  {actions.map(([id, name], i) => (
-                    <button className="button display" key={id} onClick={() => interact(id)}>
-                      {id === 'travel' && gathering ? t('field.gather') : opening(v(name))}
+                  {actions.map((action, i) => (
+                    <button className="button display" key={action[0]} onClick={() => interact(action[0])}>
+                      {doing(action)}
                       {i === 0 && !touch && !errand && <ActionHint action="interact" />}
                       {i === 1 && second && !touch && <SecondHint />}
                     </button>

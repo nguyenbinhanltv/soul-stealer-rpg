@@ -8,6 +8,7 @@ import { availableParallelism } from 'node:os';
 import { parseArgs } from 'node:util';
 import { isMainThread, parentPort, Worker } from 'node:worker_threads';
 import { createServer } from 'vite';
+import { given } from './world-sets.mjs';
 
 const { values } = parseArgs({ options: {
   seeds: { type: 'string', default: '101' },
@@ -27,11 +28,11 @@ const files = ['zone', 'build', 'journey', 'arts', 'protocol', 'shore', 'telegra
 const parts = await Promise.all(
   [...files.map((f) => '/src/world/' + f), '/server/world/scenes'].map((f) => loader.ssrLoadModule(f + '.ts')),
 ).finally(() => loader.close());
-const [{ Zone }, { freshHero, recipes }, { unlock, features }, arts, { HZ, key }, shore] = parts;
+const [{ Zone }, { freshHero, recipes }, { unlock, features, requested }, arts, { HZ, key }, shore] = parts;
 const [{ threatened }, { follow }, { doors }, { Lantern }] = parts.slice(6);
 const { camps, distance, lakePlaces, offset, places, pt, toward, trees, underBamboo } = shore;
 // The three arts are compared in one pair of hands, so nobody has chosen a calling here.
-const chosen = features.filter((f) => !values.without.split(',').includes(f));
+const chosen = given({ features, requested }).filter((f) => !values.without.split(',').includes(f));
 const shared = chosen.filter((f) => f !== 'classes');
 
 const limit = 240 * HZ;

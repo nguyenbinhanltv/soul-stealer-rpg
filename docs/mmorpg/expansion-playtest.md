@@ -116,6 +116,93 @@ Tất cả chạy trên Chromium hoặc WebKit của máy tính, màn hình cả
 
 `world-pages` qua hết 20 cỡ màn giả lập trên mã ngày 28/12. `world-weak` giữ 60 khung hình mỗi giây khi làm chậm bộ xử lý 4 và 6 lần, cả khi tắt lẫn bật phần mở rộng. Chậm 20 lần thì còn 24–60. Phép đo này không làm chậm chip đồ họa và không nói gì về máy nóng lên.
 
+<a id="tung-nhom"></a>
+## Máy chơi thử từng nhóm trước khi mở
+
+**Đây là chương trình, không phải người.** Ngày 30 và 31/12/2026, trên một máy Windows có card đồ họa, Chromium không cửa sổ, lúc máy đang bận việc khác. Chương trình không do dự, không đọc nhầm và không chán. Nó cho biết đường có thông, chữ có đủ và nút có dẫn tới thứ đang đóng hay không. Nó không cho biết ai có muốn đi con đường đó.
+
+Mỗi nhóm được thử với đúng bộ cờ ở mục [Mở nhóm](operations.md#mo-nhom), không phải với mọi cờ.
+
+**Người mới gặp nhóm này lúc nào.** Mục Việc kế được đọc ở từng mốc tu vi, với bộ cờ của nhóm so với bộ của nhóm trước.
+
+| Nhóm | Dòng đầu tiên trong Việc kế | Từ tu vi |
+| --- | --- | ---: |
+| Truyện và dẫn đường | I · Bấc đèn không tắt | 0 |
+| Truyền dạy, bến nhà, lời truyền | Tự giải Đón kiếm, ở hình nhân | 180 |
+| Phụ bản | V · Lời thề của đá, rồi Điện Vọng Chuông | 700 |
+| Sở trường | Học Luyện khí, Đưa đèn qua trúc | 12.600 |
+| Thú và tự săn | Cáo trúc | 260 |
+| Ải săn, ba thủ lĩnh, khe nứt... | Vực Rồng | 2.500 |
+
+Ải săn, tự săn, khe nứt, bảng, việc trong ngày và cổng Tháp không có dòng nào trong Việc kế. Người chơi chỉ gặp chúng ở nút tại Bến, ở trang Đồng hành, ở bản đồ và ở sảnh.
+
+**Chương I bằng tay, từ một kiếm sĩ mới** (`world-tale.mjs`). Chỉ đi theo dòng chỉ đường trên màn hình và bấm nút của nơi tới. Số giây tính từ lúc vào thế giới, lượt nhanh nhất và lượt lâu nhất.
+
+| Mốc | 1280×720, tiếng Việt | 844×390, tiếng Anh |
+| --- | ---: | ---: |
+| Nhận chuyện của Bà Tầm | 2 | 2 |
+| Thắp bia đá | 14–15 | 14–15 |
+| Tới bãi trúc 6 | 28–29 | 29 |
+| Đủ một cây tre trúng quái và ba bấc | 33–331 | 33–323 |
+| Về tới Bến | 64–363 | 63–362 |
+| Trả lời xong, hết chương | 64–363 | 65–364 |
+| Số lần gục | 0–1 | 0–1 |
+
+Bốn lượt tiếng Việt và ba lượt tiếng Anh, hết chương sau 64, 65, 67, 223, 242, 363 và 364 giây. Mọi khác biệt nằm ở cây tre phải đổ trúng quái. Cây đầu trúng thì xong bãi trong 5 giây. Cây đầu trượt thì cả bãi bị hạ trước khi có cây khác để chém, rồi phải đứng chờ khoảng 70 giây cho quái về. Lượt được ghi kỹ nhất trượt hai lần liền và chờ hai lần như thế. Hai lượt lâu nhất còn gục một lần. Người thật có thể gặp đúng chuyện này trong mười phút đầu. Chưa đổi con số nào, vì thời gian nghỉ của bãi và sức quái thuộc bước cân bằng.
+
+**Mọi trang mở được** (`world-reach.mjs`). Chương trình bấm lần lượt các nút của mọi trang và mục con, trừ nút rời thế giới. Mỗi người còn từ 2 tới 11 nút thấy mà không bấm lại được, vì việc trước đó đã đổi trang: nơi đã ghim rồi, hoặc đang chờ nhóm vào phụ bản. Người mới có 0 tu vi, người giữa đường 9.000, người đi xa 60.000.
+
+| Nhóm | Ai | Số trang, máy tính tiếng Việt | Số trang, điện thoại tiếng Anh |
+| --- | --- | ---: | ---: |
+| Nền | mới / giữa đường | 20 / 21 | 20 / 21 |
+| Truyện | mới / giữa đường | 23 / 23 | 23 / 23 |
+| Truyền dạy | mới / giữa đường | 24 / 24 | 24 / 24 |
+| Phụ bản | giữa đường / đi xa | 25 / 25 | 25 / 25 |
+| Sở trường | giữa đường / đi xa | 26 / 26 | 26 / 26 |
+| Thú | giữa đường / đi xa | 28 / 28 | 28 / 28 |
+| Ải săn | mới / giữa đường / đi xa | 30 / 30 / 30 | 30 / 30 / 30 |
+
+Không nút nào dẫn tới trang đang nghỉ, không dòng nào nói về bang, chợ hay tranh đèn, không chữ nào bị cắt, bản tiếng Anh không sót chữ Việt ngoài tên riêng.
+
+Lượt đầu chỉ dò ba thứ đó. Ngày 31/12 chương trình dò thêm phụ bản, sở trường, thú, tự săn và ải săn ở những nhóm chưa mở chúng, trên nền và truyện ở cả hai cỡ, trên truyền dạy, phụ bản và sở trường ở máy tính bằng tiếng Việt. Nó tìm ra câu về thú ở trang Võ Đài. Bản tiếng Anh của ba nhóm sau chưa được dò với danh sách từ mới.
+
+**Bài của từng nhóm với bộ cờ của nó** (`world-open.mjs`)
+
+| Nhóm | Bài | Kết quả |
+| --- | --- | --- |
+| Nền | `journey` 524 giây, `path` 317, `wardrobe` 99, `calling` 52, `loadout` 33, `guide` 13 | đạt |
+| Truyện | `gate` 221, `boarding` 39, `switch` 24, `visit` 20 | đạt |
+| Truyền dạy | `heritage` 39, `teaching` 30 | đạt |
+| Phụ bản | `fights` 215, `runs` 32, `recovery` 21, `dungeons` 12 | đạt |
+| Sở trường | `depth` 186, `arts` 92 | đạt |
+| Sở trường | `builds` 123 | **chưa đạt** ở nét Lưỡi rộng (E12), chờ chủ dự án quyết |
+| Thú | `pets` 61, `hunt` 41 | đạt |
+| Ải săn | `tower-gate` 426, `ladders` 397, `dungeons` 272, `hunt-rooms` 215, `lords` 183, `rift` 171, `boards` 51, `hunts` 39 | đạt |
+| Ải săn | `years` 68 | **chưa đạt**: nhịp 10 phút có 25 buổi liền không có mốc mới, giới hạn 14. Mã trên `main` và bộ `all` cho cùng con số |
+
+**Những gì hỏng khi chỉ mở một phần, đã sửa**
+
+- Truyện dẫn tới chương V và VI trong khi phụ bản còn đóng. Giờ truyện nghỉ và trang nói lý do.
+- Hồi tưởng, công của áo ngọc và khuôn vân đòi việc chỉ làm được trong phụ bản. Giờ chúng chờ tới khi phụ bản mở.
+- Bảng xếp hạng có mục Võ cảnh chỉ để nói máy chủ chưa mở. Giờ không có mục ấy.
+- Trang Võ Đài, trang xóa kiếm sĩ và trang Hồi tưởng nhắc tới bang và chợ. Giờ chỉ nhắc khi hai thứ đó mở.
+- Lời nhắn bảo mở Ô II, còn lò rèn lại mở ở mục Trang bị. Giờ sách mở đúng trang có việc kế tiếp, kể cả khi món kế tiếp là mực.
+- Khi còn chờ bạn, nút ở thuyền ghi Sang Băng Hồ nhưng lại mở trang nhóm. Giờ ghi Tập hợp nhóm.
+- Hồi tưởng có mục Kỷ lục về Chủ chuông trong khi phụ bản còn đóng. Giờ mục ấy đợi phụ bản.
+- Bà Tầm đứng trước tâm bến gần năm mét. Ai đi đường về và dừng ngay cạnh bà lại thấy nút Thợ Lâm. Giờ đứng quanh bà trong ba mét là gặp bà, kể cả phía lò rèn, và người mà truyện đang chờ luôn được gọi trước.
+- Ở Bến, nút đầu tiên của người mới là Lò rèn, nơi họ chưa làm được gì. Giờ là Bà Tầm cho tới khi họ theo truyện.
+- Yên thêu được bày làm đồ trang trí trong khi thú còn đóng. Giờ nó đợi thú. Ai học nghề hoặc đã có một cái thì thấy dòng ghi thú chưa mở.
+- Trang Võ Đài nói thú không tính trong trận khi chưa ai có thú. Giờ chỉ nói sau khi thú mở.
+
+**Đường về và bản sao lưu.** `world-back.mjs` mở, đóng rồi mở lại từng nhóm với mười ba kiếm sĩ đang dở việc: cả bảy nhóm đạt. Trong đó có hai người giữa một trận Võ Đài. Hai tài khoản có mã khôi phục và hồ sơ Tháp, một có kiếm sĩ và một chưa, giữ nguyên mọi dòng sau khi đóng nền rồi mở lại. Mỗi người thử lại nội dung đã đóng ngay tại chỗ vừa dùng nó, và máy chủ phải từ chối bằng đúng câu của việc đó. Để thử chính bài này, một bản sao cố ý không đóng nhóm nào: nó báo sai ở cả mười ba người. Chỉ nền thêm bảng và chỉ mục, sáu nhóm kia không đổi gì trong CSDL. `world-restore.mjs` chép dữ liệu qua lại với bản `1e6b7e83` và mở lại bằng ba bộ cờ: không lệch một dòng nào.
+
+**Chưa biết**
+
+- Người thật có hiểu vì sao truyện dừng ở chương V trong lúc nhóm 3 chưa mở hay không.
+- Có ai nhận ra ải săn, khe nứt và việc trong ngày khi Việc kế không nhắc tới chúng hay không.
+- iPhone và Android thật, tay cầm, mạng di động. Điện thoại ở đây là cửa sổ cảm ứng giả lập.
+- Chương II tới VI chưa được chơi bằng tay từ đầu tới cuối. Từng khúc của chúng có bài riêng (`journey`, `path`, `gate`, `boarding`, `fights`), bắt đầu từ kiếm sĩ dựng sẵn.
+
 <a id="cau-hoi"></a>
 ## Câu hỏi còn thiếu trong phiếu thử
 

@@ -4,7 +4,7 @@ import { resolveHero, type Hero } from '../world/build';
 import { previewRelic } from '../world/compare';
 import {
   deedDone,
-  deeds,
+  deedsOf,
   firstSet,
   forestNeed,
   lordNumber,
@@ -132,21 +132,29 @@ export function WorldRelics({ hero: h, frame, self, send, track, busy, tab }: Ad
           {soul(+fresh)}
         </>
       )}
-      <h3 className="display">{t('relics.souls')}</h3>
-      <p>{t('relics.soulsNote')}</p>
-      <p>{t('relics.count', { n: taken.length, all: lords.length })}</p>
-      {lords.filter((lord) => String(lord) !== fresh).map(soul)}
+      {lords.length > 0 && (
+        <>
+          <h3 className="display">{t('relics.souls')}</h3>
+          <p>{t('relics.soulsNote')}</p>
+          <p>{t('relics.count', { n: taken.length, all: lords.length })}</p>
+          {lords.filter((lord) => String(lord) !== fresh).map(soul)}
+        </>
+      )}
       <h3 className="display">{t('relics.first')}</h3>
       <p>{t('relics.firstNote')}</p>
-      {deeds.map((d) => (
+      {deedsOf(h).map((d) => (
         <p key={d}>
           <Mark of={deedDone(h, d) ? 'done' : 'hollow'} says={deedDone(h, d) ? t('relics.done') : undefined} /> {deed(d)}
         </p>
       ))}
       {left > 0 && <p>{t('relics.picks', { n: left })}</p>}
       {firstSet.map((id) => piece(id))}
-      <h3 className="display">{t('relics.treasures')}</h3>
-      <p>{t('relics.treasuresNote')}</p>
+      {lords.length > 0 && (
+        <>
+          <h3 className="display">{t('relics.treasures')}</h3>
+          <p>{t('relics.treasuresNote')}</p>
+        </>
+      )}
       {relicIds
         .map((id) => ({ id, lord: relics[id].lord && lordNumber[relics[id].lord] }))
         .filter(({ lord }) => lord !== undefined && lords.includes(lord) && String(lord) !== fresh)
