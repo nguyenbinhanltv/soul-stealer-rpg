@@ -304,15 +304,15 @@ const both = [
 it.each(both)('empties camps about as fast as a swordsman, grown: %s, four slots: %s', (grown, four) => {
   const x = camping('fist', grown, four);
   if (process.env.HK_SHOW) writeFileSync(process.env.HK_SHOW + 'fist-camps' + grown + four, String(x));
-  expect(x).toBeGreaterThan(0.9);
-  expect(x).toBeLessThan(1.1);
+  expect(x).toBeGreaterThan(0.93);
+  expect(x).toBeLessThan(1);
 });
 it.each(both)('beats the guardians about as fast as a swordsman, grown: %s, four slots: %s', (grown, four) => {
   const r = guarding('fist', grown, four),
     label = JSON.stringify(r);
   if (process.env.HK_SHOW) writeFileSync(process.env.HK_SHOW + 'fist' + grown + four, label);
   expect(mean(r.ratios), label).toBeGreaterThan(0.9);
-  expect(mean(r.ratios), label).toBeLessThan(1.1);
+  expect(mean(r.ratios), label).toBeLessThan(1.08);
 });
 
 it('comes back from a change of calling as it was', () => {

@@ -253,7 +253,7 @@ Bảng trên đo với luật cũ: tầm quét +8%, sát thương quét −5% �
 
 **Lệnh kiểm trọn bộ** (`node scripts/verify/world-builds.mjs`, 101 hạt giống) nay đạt ở cấu hình mặc định và `--preview`. Với `--without=stature` thì vẫn đỏ, không phải vì Lưỡi rộng mà vì **Nhẹ chân**: người chủ yếu đỡ đòn mất thêm 1,0 điểm máu ở bãi đông, `--preview --without=stature` thì 1,1, trong khi giới hạn là 1. Trước ngày 30/12 con số cũng là 1,1, nhưng lệnh dừng ở Lưỡi rộng nên không ai thấy. Nguyên nhân: không có `stature` thì HP thấp hơn nên 5 HP là phần lớn hơn của thanh máu, và từ khi có bốn chiêu thì một lượt dọn bãi đông mất nhiều máu hơn.
 
-**Đề xuất, chưa làm:** Nhẹ chân đổi 4 HP thay vì 5. Đo cả bốn cấu hình: mất thêm 0,7–0,9 điểm ở bãi đông, 0,6–1,0 ở Thạch Vệ, đều dưới giới hạn. Mức 5 HP là quyết định ngày 28/12 ([bàn giao](handoff.md)), nên chờ chủ dự án.
+**Đề xuất, chưa làm:** Nhẹ chân đổi 4 HP thay vì 5. Đo cả bốn cấu hình: mất thêm 0,6–0,9 điểm ở bãi đông, 0,6–1,0 ở Thạch Vệ, đều dưới giới hạn. Mức 5 HP là quyết định ngày 28/12 ([bàn giao](handoff.md)), nên chờ chủ dự án.
 
 **Tận dụng đồ cũ.** Bộ cơ bản cũ vẫn giữ đủ chỉ số ở +0. Món phụ cùng loại cần ba phôi và 90 tro sau khi sở hữu công thức. Tháo đồ dự phòng trả một phôi khóa nếu đã dùng ít nhất ba phôi, không trả nguyên liệu cao cấp. Đổi 10 tinh thạch dư lấy một phôi khóa sau khi đã có một món +9. Hiển thị cảnh báo chi phí cơ hội, không tự đổi. Không có vòng tháo rồi rèn tạo lãi hoặc cho điểm nghề vượt nguyên liệu đã thực tiêu.
 

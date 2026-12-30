@@ -156,7 +156,7 @@ No browser and no database. They print tables.
 | Script | What it covers | Time |
 | --- | --- | --- |
 | `world-quick.mjs` | The tests of the open world that belong to the first plan | 35 s |
-| `world-balance.mjs` | Income of 60 trips of 20 minutes for one, two and four players. `--rifts` opens a rift every ten minutes | 11 min |
+| `world-balance.mjs` | Income of 60 trips of 20 minutes for one, two and four players. `--rifts` opens a rift every ten minutes. `--classes` compares the three callings, `--skilled` with all four skills, and fails when one of them earns over 10% less, alone or as two | 11 min |
 | `world-builds.mjs` | The three arts and their variants against each other | 3 min |
 | `world-dungeons.mjs` | Time and income of each guardian. `--kinds=fox --blind` lets the bot guess in the maze | 19 s, and 3 min for the three lords |
 | `world-hunts.mjs` | Whole hunts in every grade, with each calling, alone and in a party: who gets through, and what an hour of them pays | 39 s |

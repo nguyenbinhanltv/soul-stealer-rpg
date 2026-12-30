@@ -632,6 +632,13 @@ if (values.classes) {
       writeFileSync('artifacts/world-play/' + values.log + '.json', JSON.stringify(reports, null, 2));
     }
   }
+  // Four of one calling are not held to it yet: whoever strikes from afar or everybody at once has a hand in far more of what falls.
+  for (const { summary: { route, size, comparisons } } of reports) {
+    const each = Object.values(comparisons).map((c) => c.xpHour),
+      behind = round(100 * (1 - Math.min(...each) / Math.max(...each)));
+    console.log(route, size, 'the lowest calling is', behind + '% behind the highest');
+    if (trips >= 60 && size < 4) assert(behind <= 10, `One calling earns ${behind}% less than another, and 10% is the most`);
+  }
 } else if (values.skills) {
   const calling = values.skills;
   assert(habits[calling], 'Nobody knows yet when to use the skills of ' + calling);
