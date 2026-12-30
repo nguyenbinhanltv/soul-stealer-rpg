@@ -54,7 +54,7 @@ Mỗi mùa để lại nhiều nhất hai danh hiệu, một của Tháp và m�
 
 Của Võ Đài là danh hiệu cao nhất đã giữ trong mùa, tính từ trận hạng thứ năm, theo [bảng ở trang đấu hạng](ranked.md#luật).
 
-- **Cần tài khoản, và chỉ tính các lượt chơi sau khi đăng nhập.** Lượt của khách vẫn lên bảng, nhưng **đăng nhập sau đó cũng không đem lượt cũ vào danh hiệu**: phiếu ghi tài khoản lúc lượt được chơi, và lượt của khách không có phiếu. Trang nói điều này với khách, chỉ trong lúc một mùa đang chạy và chỉ ở nơi có thể đăng nhập. Khi bảng ghi tầng cao hơn tầng của tài khoản, Hồ sơ nói rõ tài khoản đang ở tầng nào.
+- **Cần tài khoản, và chỉ tính các lượt chơi sau khi đăng nhập.** Lượt của khách vẫn lên bảng, nhưng **đăng nhập sau đó cũng không đem lượt cũ vào danh hiệu**: trang chỉ giữ lại một lượt để đổi phiếu khi trình duyệt đã biết một tài khoản lúc gửi lượt (`wanted` trong `src/net/tower.ts`). Riêng trình duyệt đã nối với một tài khoản rồi đăng xuất thì vẫn giữ, và lượt vào tài khoản đó nếu đăng nhập lại trong bảy ngày. Trang nói điều này với khách, chỉ trong lúc một mùa đang chạy và chỉ ở nơi có thể đăng nhập. Khi bảng ghi tầng cao hơn tầng của tài khoản, Hồ sơ nói rõ tài khoản đang ở tầng nào.
 - **Chỉ lượt có phiếu mới tính** cho danh hiệu của Tháp, vì thế giới mở không hỏi bảng xếp hạng ai là ai. Danh hiệu của Tháp vì vậy cần cả tính năng `tower`.
 - **Trao khi người đó ghé lại** sau lúc hết mùa. Hỏi bao nhiêu lần, từ bao nhiêu máy cũng chỉ có một.
 - **Chỉ lên, không xuống.** Phiếu có hạn bảy ngày, nên một phiếu tới muộn còn có thể nâng danh hiệu của mùa vừa hết.
