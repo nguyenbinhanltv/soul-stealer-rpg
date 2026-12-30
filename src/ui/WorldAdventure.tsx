@@ -20,6 +20,7 @@ import { WorldChange } from './WorldChange';
 import { WorldMerits } from './WorldMerits';
 import { WorldPlan } from './WorldPlan';
 import { WorldRelics } from './WorldRelics';
+import { WorldBoards } from './WorldBoards';
 import { useT } from '../i18n/useT';
 import { Button } from './parts/Button';
 export const chapters = {
@@ -41,7 +42,8 @@ export const chapters = {
   professions: 'Sổ nghề',
 };
 /** The newer pages take their names from the dictionaries. */
-export type Page = keyof typeof chapters | 'relics' | 'hunts';
+const newer = { relics: 'relics.title', hunts: 'hunts.title', boards: 'glossary.leaderboard' } as const;
+export type Page = keyof typeof chapters | keyof typeof newer;
 /** Pages that read what is only there while a feature is on. It can go off while the page is open. */
 const needs: Partial<Record<Page, Feature>> = {
   plan: 'realm',
@@ -51,6 +53,7 @@ const needs: Partial<Record<Page, Feature>> = {
   stable: 'pets',
   relics: 'relics',
   hunts: 'hunts',
+  boards: 'boards',
 };
 export type AdventureProps = {
   hero: Hero;
@@ -75,11 +78,13 @@ function Closed({ page, open }: { page: Page } & Pick<AdventureProps, 'open'>) {
   const t = useT('world');
   return (
     <>
-      <p className="world-unmet">{page === 'relics' || page === 'hunts' ? t(`${page}.title`) : chapters[page]} đang tạm nghỉ. Những gì đã có vẫn được giữ.</p>
+      <p className="world-unmet">{page in newer ? t(newer[page as keyof typeof newer]) : chapters[page as keyof typeof chapters]} đang tạm nghỉ. Những gì đã có vẫn được giữ.</p>
       <Button onClick={() => open('map')}>Mở bản đồ</Button>
     </>
   );
 }
+/** The way to them from the pages that have been there longer. */
+export const Boards = ({ open }: Pick<AdventureProps, 'open'>) => <Button onClick={() => open('boards')}>{useT('world')(newer.boards)}</Button>;
 export function WorldAdventure({ page, ...args }: AdventureProps & { page: Page }) {
   const need = needs[page],
     closed = <Closed page={page} open={args.open} />;
@@ -87,7 +92,13 @@ export function WorldAdventure({ page, ...args }: AdventureProps & { page: Page 
   if ((page === 'workshop' || page === 'professions') && args.hero.journey?.bench)
     return <WorldWorkshop {...args} jobsFirst={page === 'professions'} />;
   if (page === 'plan') return <WorldPlan {...args} />;
-  if (page === 'merits' && args.hero.journey?.merits) return <WorldMerits {...args} />;
+  if (page === 'merits' && args.hero.journey?.merits)
+    return (
+      <>
+        {enabled(args.hero, 'boards') && <Boards open={args.open} />}
+        <WorldMerits {...args} />
+      </>
+    );
   if (page === 'memories' && heritage(args.hero)) return <WorldHeritage {...args} />;
   if (page === 'teaching') return <WorldTeaching {...args} />;
   if (page === 'versus' && args.hero.journey?.record) return <WorldVersus {...args} />;
@@ -102,5 +113,6 @@ export function WorldAdventure({ page, ...args }: AdventureProps & { page: Page 
   if (page === 'calling') return <WorldChange {...args} />;
   if (page === 'relics') return <WorldRelics {...args} />;
   if (page === 'hunts' && args.hero.journey?.hunts) return <WorldHunts {...args} />;
+  if (page === 'boards') return <WorldBoards {...args} />;
   return closed;
 }

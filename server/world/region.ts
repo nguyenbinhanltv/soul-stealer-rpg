@@ -9,6 +9,7 @@ import { SLOTS } from '../../src/slots';
 import { animals, callFor, onRoad } from '../../src/world/animals';
 import { dropTicket, type Dungeon } from '../../src/world/runs';
 import { huntLimit } from '../../src/world/hunts';
+import { opens, Rift } from '../../src/world/rift';
 import { placeWard } from '../../src/world/arts';
 import { follow, startFollow, startWalk, steer, type Walk } from '../../src/world/navigation';
 import { clockMs } from './timing';
@@ -44,6 +45,8 @@ export type Boot = {
   arena?: true;
   /** How many hunts may be under way at once in this process. */
   hunts?: number;
+  /** Rifts open in its field. */
+  rift?: true;
 };
 export type Instruction =
   /** `pact` only in the arena: these two begin at once, in the room kept under the ticket. */
@@ -195,6 +198,7 @@ export class Region implements Runtime {
     const { saved, area, legacy, areaPreview } = boot;
     this.limit = boot.limit;
     this.zone = saved ? Zone.resume(saved.state, saved.t, areaPreview) : new Zone(area, randomUUID(), areaPreview);
+    if (boot.rift) this.zone.rift = Rift.from(this.zone.t, saved?.state.rift);
     const notice = (id: string, said: Said) => this.tell(id, said);
     this.dojo = new Dojo(this.zone, this.actors, notice);
     this.drills = new Drills(this.zone, notice);
@@ -653,6 +657,12 @@ export class Region implements Runtime {
     const c = this.actors.get(id);
     return c && !c.frozen && c.p.session ? (c.parked ?? c.p) : undefined;
   }
+  /** To everybody who is in the field, and nobody who is in a fight or a room of his own. */
+  private announce(said: Saying) {
+    for (const [id, c] of this.actors)
+      if (c.p.session && !c.frozen && !c.parked && !this.dojo.active(id) && !this.versus.playing(id) && !this.rooms.occupied(id))
+        this.tell(id, said);
+  }
   private halt(p: Fighter, said: Saying) {
     p.walk = undefined;
     p.input = neutral();
@@ -702,11 +712,13 @@ export class Region implements Runtime {
     }
     const previous = z.gate,
       { phase, layer } = previous,
-      deaths = z.deaths;
+      deaths = z.deaths,
+      rift = z.rift?.camp;
     for (const p of z.people.values())
       if (p.trip) directHunt(z, p);
       else if (p.walk) this.direct(p);
     z.step();
+    if (z.rift?.camp !== undefined && rift === undefined) this.announce(opens(z.area, z.rift.camp));
     this.rooms.step();
     this.versus.step();
     if (z.area === 'shore' && this.tickCount % HZ === 0) {

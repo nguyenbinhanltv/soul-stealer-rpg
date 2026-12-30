@@ -6,6 +6,7 @@ import type { Frame, Pose, Reply, Signal } from '../world/protocol';
 import type { Area } from '../world/build';
 import { present } from '../world/hub';
 import { Strokes, type IconName } from './parts/icons';
+import { RiftMark } from './WorldRift';
 
 type Props = {
   frame: Frame;
@@ -156,12 +157,14 @@ export function Atlas({ frame: f, self, actors, goal, team, ping, job = [], sele
             <g className="world-atlas__point" key={id} data-mark={id} transform={shift(c)}>
               <title>{points[id].label + ' · ' + campStatus(f, i) + (f.areaPreview && trailHint(i) ? ' · ' + trailHint(i) : '')}</title>
               <circle r="10" fill="transparent" />
-              <path
-                d="M0 -4L4 0L0 4L-4 0Z"
-                fill={f.camps.includes(i) ? 'currentColor' : 'rgb(var(--ink))'}
-                stroke="currentColor"
-                strokeOpacity=".72"
-              />
+              {!(f.rift?.left && f.rift.camp === i) && (
+                <path
+                  d="M0 -4L4 0L0 4L-4 0Z"
+                  fill={f.camps.includes(i) ? 'currentColor' : 'rgb(var(--ink))'}
+                  stroke="currentColor"
+                  strokeOpacity=".72"
+                />
+              )}
             </g>
           );
         })}
@@ -171,6 +174,7 @@ export function Atlas({ frame: f, self, actors, goal, team, ping, job = [], sele
           <path d="M-3 3H3M-2 3V-2L0 -4L2 -2V3M-2 0H2" strokeWidth="1.1" />
         </g>
       ))}
+      {!hunt && <RiftMark rift={f.rift} area={f.area} />}
       {shown.map(([id, b]) => {
         const [x, y, anchor] = labels[id];
         return (

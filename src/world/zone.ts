@@ -13,6 +13,7 @@ import { combos, frameData, heavies, lordly, moveOf, outOf, paced, posture, seco
 import { homeOf, pressed, refusal, refusedFor, skillIn, slotsOf, type Skill } from './skills';
 import { enabled, wantsField, type FieldEvent } from './journey';
 import { Grounds, prayer, trigger } from './huntingGrounds';
+import type { Open, Rift } from './rift';
 import { AEGIS, BLADES, ENEMIES, PARRY, PLAYER, SLASH } from '../game/config';
 import { bladeTier, canSpread, current, resolveHero, type Area, type Family, type Hero, type Reward, type Weapon } from './build';
 import {
@@ -167,6 +168,7 @@ export type ZoneState = {
   stalks: Stalk[];
   mobs: Mob[];
   gate: GateState;
+  rift?: Open;
 };
 export const emptyGate = (): GateState => ({
   phase: 'ready',
@@ -316,6 +318,8 @@ export class Zone {
   private bossReady = 0;
   private warden?: Mob;
   readonly grounds?: Grounds;
+  /** Only in a region, and only while the feature is on. */
+  rift?: Rift;
   constructor(
     readonly area: Area,
     readonly epoch: string,
@@ -372,6 +376,7 @@ export class Zone {
       iceUntil: this.iceUntil,
       stalks: this.stalks,
       gate: this.gate,
+      ...(this.rift?.now && { rift: this.rift.now }),
       mobs: [...this.mobs.values()].filter(
         (m) =>
           m.child ||
@@ -476,7 +481,7 @@ export class Zone {
   plain(m: Mob) {
     return this.visible(m) && !m.away && !this.challenge?.veiled?.(m);
   }
-  private openReserves(index: number, center: Point, count: number) {
+  openReserves(index: number, center: Point, count: number) {
     const current = this.busyCamps.get(index) ?? 0;
     if (count <= current) return;
     this.busyCamps.set(index, count);
@@ -514,6 +519,7 @@ export class Zone {
     const active = [...this.people.values()].filter((p) => p.session && alive(p) && p.lastActive >= this.t - sec(15));
     const sites = this.area === 'shore' ? camps : winterCamps;
     for (const [index, center] of sites.entries()) {
+      if (index === this.rift?.camp) continue;
       if (active.length < 6 || active.filter((p) => nearer(p, center, 16)).length < 6) {
         this.crowdedSince.delete(index);
         this.busyCamps.delete(index);
@@ -1423,11 +1429,13 @@ export class Zone {
     const t = this.t;
     if (!m.hp) {
       if (!m.respawn || m.respawn > t) return;
-      for (const p of this.people.values())
-        if (nearer(p, m.home, 2)) {
-          m.respawn += HZ;
-          return;
-        }
+      // In a rift they stand up between those who crowd there. They take two seconds for it, as ever.
+      if (!this.rift?.has(this, m))
+        for (const p of this.people.values())
+          if (nearer(p, m.home, 2)) {
+            m.respawn += HZ;
+            return;
+          }
       if (this.groveRespawn?.id === m.id) {
         Object.assign(m, this.groveRespawn);
         this.groveRespawn = undefined;
@@ -1678,6 +1686,8 @@ export class Zone {
       }
       return;
     }
+    // The end of a rift has taken it back in this very tick, after the blow.
+    if (m.hp <= 0) return;
     const t = this.t,
       g = this.gate,
       start = g.end - sec(240);
@@ -1752,11 +1762,10 @@ export class Zone {
           this.animate(other, 'stagger', sec(AEGIS.reel));
       }
     }
+    if (this.rift?.fell(this, m)) return;
     for (const [id, c] of Object.entries(m.credit)) {
       const p = this.people.get(id);
-      if (!p || !eligible(p, m, t) || c.last < t - sec(15)) continue;
-      recentCredit(c, t);
-      if (!c.defended && c.damage < m.max * (boss ? 0.01 : 0.1)) continue;
+      if (!p || !this.earned(m, p, c)) continue;
       const watch =
         this.area === 'shore' && !boss
           ? distance(m.home, camps[6]) < 8
@@ -1803,6 +1812,14 @@ export class Zone {
       m.respawn = t + delay;
     }
     if (Object.keys(grants).length) this.settlements.push({ grants });
+  }
+  /** Whether what somebody has done to a fallen enemy of the field in the last fifteen seconds earns a share of it: a blow
+   * turned aside, or a tenth of its health, and of the great one a hundredth. */
+  earned(m: Mob, p: Fighter, c: Contribution) {
+    const { t } = this;
+    if (!eligible(p, m, t) || c.last < t - sec(15)) return false;
+    recentCredit(c, t);
+    return c.defended || c.damage >= m.max * (m.kind === 'warden' ? 0.01 : 0.1);
   }
   /** What a fallen enemy leaves to one of those who struck it, in the open field and in a room alike. */
   reap(m: Mob, p: Fighter) {
@@ -1888,6 +1905,7 @@ export class Zone {
     if (this.urgent.size) this.urgent.clear();
     this.t++;
     if (!this.challenge && this.t % HZ === 1) this.updateCamps();
+    this.rift?.step(this);
     if (this.hits.size) this.hits.clear();
     const { near, far } = this.beset;
     if (near.size) near.clear();

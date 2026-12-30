@@ -36,11 +36,13 @@ export async function launch({
   provider,
   /** Of the page. The server then takes the one after it. Without one, both take what is free. */
   port: chosen = named(),
+  /** A database that already holds something. It is dropped at the end like one of its own. */
+  database,
 } = {}) {
   const webImage = process.env.HK_WORLD_WEB_IMAGE;
   const image = webImage ? process.env.HK_WORLD_IMAGE : undefined;
   if (webImage) assert(image && !serverBundle, 'Pass both images and use an uninstrumented browser test');
-  const db = await temporaryDatabase({ withServer: !!image });
+  const db = database ?? (await temporaryDatabase({ withServer: !!image }));
   let web, server, browser, nginx;
   const issues = [];
   const stop = async () => {
@@ -153,7 +155,8 @@ export async function launch({
           },
         ]);
       const page = await context.newPage();
-      // `lobby`: the page is the lobby for now, which asks for the runs of the tower. The world never does.
+      // `lobby`: the page is the lobby for now, which asks for the runs of the tower. The world never does, but for the
+      // leaderboard on its page of the boards (`board`).
       const player = { page, context, lobby, slots: new Map(), messages: [], frames: 0, epochs: 0 };
       page.setDefaultTimeout(45000);
       page.on('pageerror', (e) => {
@@ -167,7 +170,7 @@ export async function launch({
         }
       });
       page.on('request', (r) => {
-        if (r.url().includes('/api/') && (!player.lobby || r.url().includes('/scores'))) issues.push(r.url());
+        if (r.url().includes('/api/') && !player.board && (!player.lobby || r.url().includes('/scores'))) issues.push(r.url());
       });
       page.on('websocket', (ws) =>
         ws.on('framereceived', ({ payload }) => {
