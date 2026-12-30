@@ -254,7 +254,7 @@ spec:
             - { name: WORLD_LIMIT, value: "4" }
             # Open to everybody: the three classes, the ten realms they need, accounts, which are signed in to without a
             # fighter, and what the Tower keeps on them. The page has a switch of its own for that (src/flags.ts).
-            - { name: WORLD_FEATURES, value: "realm,classes,account,tower" }
+            - { name: WORLD_FEATURES, value: "realm,classes,account,tower,gear,jobs,stature" }
             # Sign-in stays hidden until somebody has stored the client: scripts/k3s.sh google <file>
             - { name: WORLD_OIDC_ISSUER, value: "https://accounts.google.com" }
             - { name: WORLD_OIDC_LABEL, value: Google }
