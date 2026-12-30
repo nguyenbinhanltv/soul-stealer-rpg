@@ -16,7 +16,7 @@ import { isSitting } from '../src/game/maze';
 import { SKY } from '../src/game/parry';
 import { Rng } from '../src/game/rng';
 import { createSim } from '../src/game/sim';
-import type { ArmsId, BillowState, BiomeId, BladePhase, BlessingId, CallingId, DenState, EnemyState, FormationId, GameEvent, LotusState, PlayerInput, Sim, SimState, TelegraphState } from '../src/game/types';
+import type { ArmsId, BillowState, BiomeId, BladePhase, BlessingId, CallingId, DenState, EnemyState, FormationId, GameEvent, LotusState, OathId, PlayerInput, Sim, SimState, TelegraphState } from '../src/game/types';
 import type { Shockwave } from '../src/game/world';
 
 export const IDLE: PlayerInput = {
@@ -988,6 +988,8 @@ export interface RunOptions {
   biome?: BiomeId;
   arms?: ArmsId;
   calling?: CallingId;
+  /** What it has sworn before it sets out. */
+  vows?: readonly OathId[];
   skill?: Skill;
   /** The formation the bot keeps. */
   formation?: FormationId;
@@ -1036,7 +1038,7 @@ export function playRun(options: RunOptions): RunReport {
   const { seed, skill = SENSIBLE, zones = Infinity, waves = Infinity, maxSeconds = 1200, inspect = true, onTick } = options;
   const sim = createSim();
   const { state } = sim;
-  sim.startRun({ seed, biome: options.biome, arms: options.arms, calling: options.calling });
+  sim.startRun({ seed, biome: options.biome, arms: options.arms, calling: options.calling, vows: options.vows });
   const bot = botFor(options.calling, seed, skill, options.formation);
   bot.favourite = options.favourite;
   const decide = options.decide ?? ((s: SimState) => bot.decide(s));

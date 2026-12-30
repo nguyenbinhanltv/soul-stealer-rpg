@@ -10,6 +10,7 @@ import { isAwake } from './relics';
 import { mercy } from './signs';
 import type { BladeArchetype, BladeTier } from './types';
 import { healPlayer } from './vitals';
+import { burden, isSworn } from './vows';
 import { emit, type Blade, type World } from './world';
 
 /** The full gauge is shown for a beat before the blade appears. */
@@ -31,11 +32,10 @@ export function devour(w: World, x: number, y: number, z: number, souls: number)
   emit(w, { type: 'devour', x, y, z, value: souls });
   w.state.soul.devoured += souls;
   stir(w, souls);
-  const { oath, blessings } = w.state;
-  const left = oath === 'soulless' ? SWORN.soulless.heal : 1;
-  healPlayer(w, souls * (SOUL.healPerSoul + GIFTS.lotus.heal * blessings.lotus) * left * mercy(w));
+  const { blessings } = w.state;
+  healPlayer(w, souls * (SOUL.healPerSoul + GIFTS.lotus.heal * blessings.lotus) * burden(w, 'soulless', 'heal') * mercy(w));
   if (callingOf(w).blades) whet(w, souls);
-  feed(w, souls * (oath === 'hunted' ? SWORN.hunted.souls : 1));
+  feed(w, souls * (isSworn(w, 'hunted') ? SWORN.hunted.souls : 1));
 }
 
 function feed(w: World, souls: number): void {

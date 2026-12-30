@@ -29,7 +29,7 @@ import { advanceWarnings, updateHazards } from './hazards';
 import { updateLock } from './lock';
 import { countDown } from './math';
 import { advanceOmen, seekLight } from './omens';
-import { swear } from './oaths';
+import { swear, takeUp } from './oaths';
 import { advanceOrdeal, beginOrdeal } from './ordeal';
 import { freeOrbs, updateOrbs } from './orbs';
 import { restInPeace, updatePlayer } from './player';
@@ -44,6 +44,7 @@ import { updateToll } from './toll';
 import { updateReturned } from './turning';
 import type { BladeArchetype, BladeTier, CallingId, EnemyKind, Exhibit, GameEvent, OathId, PlayerInput, RunOptions, Sim } from './types';
 import { setAction, wearMail } from './vitals';
+import { vowsIn } from './vows';
 import { beginVigil, keepVigil, updateBlades } from './volley';
 import { changeSeason, startWave, updateWaves } from './waves';
 import { weighFervor } from './wheel';
@@ -363,6 +364,7 @@ function reset(w: World, seed: number, blades: BladeSet, calling: CallingId = 's
   Object.assign(state.blessings, createBlessings());
   state.arms = 'pair';
   state.oath = null;
+  state.vows = [];
   state.laden = 0;
   Object.assign(state.rank, { index: 0, points: 0, floor: 0, next: rankFrom(1), tempered: 0 });
   Object.assign(state.stats, { time: 0, kills: 0, bossKills: 0, merges: 0, damageDealt: 0, damageTaken: 0 });
@@ -385,7 +387,7 @@ function show(w: World, page: Exhibit, acting: boolean): void {
 
 function startRun(w: World, options: RunOptions = {}): void {
   const { state } = w;
-  const { seed = state.seed + 1, calling = 'sword' } = options;
+  const { seed = state.seed + 1, calling = 'sword', vows = [] } = options;
   const { arms: chosen = 'pair', biome = state.biome } = isDaily(seed) ? dailyTerms(seed) : options;
   // Whoever has no blades has no arms to choose from either.
   const armed = CALLINGS[calling].blades;
@@ -395,6 +397,8 @@ function startRun(w: World, options: RunOptions = {}): void {
   state.arms = arms;
   state.player.maxHp += health;
   state.player.hp = state.player.maxHp;
+  if (!isDaily(seed)) state.vows = vowsIn(vows);
+  for (const id of state.vows) takeUp(w, id);
   Object.assign(state.intent, { charge: intent, ready: intent >= 1 });
   state.phase = 'playing';
   state.wave.timer = FIRST_INTERMISSION;

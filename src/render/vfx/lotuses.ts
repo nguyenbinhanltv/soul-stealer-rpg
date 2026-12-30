@@ -512,7 +512,7 @@ export function createLotuses(kit: Kit): SceneSystem {
       owed += MOTES * dt;
       const sheds = Math.floor(owed);
       owed -= sheds;
-      embers = sim.oath && sim.phase === 'playing' ? embers + EMBERS * dt : 0;
+      embers = (sim.oath || sim.vows.length) && sim.phase === 'playing' ? embers + EMBERS * dt : 0;
       for (; embers >= 1; embers--) sparks.burst(SMOULDER, 1, anchors.back.x, anchors.back.y, anchors.back.z, 0, 0.5, 0, COLORS.hostile);
       right.setFromMatrixColumn(camera.matrixWorld, 0);
       for (const bloom of blooms) {

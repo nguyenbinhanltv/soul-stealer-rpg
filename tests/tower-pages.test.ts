@@ -1,6 +1,7 @@
 /** What the pages of the tower share with the screens under them: the arrow keys, his own keys, and the way out of both. */
 import { act, createElement as h } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Span } from '../server/protocol';
 import { HANDS, type Hand } from '../src/engine/commands';
 import { DEFAULTS, flags } from '../src/flags';
 import { load, speak } from '../src/i18n';
@@ -11,10 +12,11 @@ import { KeyList } from '../src/ui/parts/KeyList';
 import { Fallen } from '../src/ui/screens/Fallen';
 import { Menu } from '../src/ui/screens/Menu';
 import { TowerHub } from '../src/ui/screens/TowerHub';
+import { Way } from '../src/ui/hub/way';
 import { blankProfile } from '../src/tower/profile';
 import { hud, INITIAL_HUD, useHud, type GameCommands, type HudState } from '../src/ui/store';
 import { comeByGate, isLeaving } from '../src/ui/towerGate';
-import type { TowerPage } from '../src/ui/towerPages';
+import { towerBook, type TowerPage } from '../src/ui/towerPages';
 import { stage } from './world/stage';
 
 beforeAll(async () => void (await load('en')));
@@ -205,6 +207,37 @@ describe('the leaderboard on its page', () => {
     await page.press('Leaderboard');
     await page.press('Trial of the day');
     expect(openLadder.mock.calls).toEqual([['all'], ['all'], ['all'], ['day']]);
+    await page.leave();
+  });
+
+  it('begins with the one that he has come for, once, and then again with that of all', async () => {
+    // It stays the one that was shown last, whatever opens the page the next time.
+    const openLadder = vi.fn((span: Span) => hud.set({ ladder: { span, calling: null, state: 'ready', board: null, opened: 3 } }));
+    const page = await stage(() => h(TowerHub, { game: { openLadder, putAway() {} } as unknown as GameCommands, open: true, touch: false, linger: 0 }));
+    const way = new Way<TowerPage>(towerBook);
+    const go = async (step: () => void) => {
+      step();
+      await act(async () => hud.set({ screen: 'title', settingsOpen: way.trail.length > 0, trail: way.trail }));
+      await act(() => new Promise<void>((done) => setTimeout(done, 20)));
+    };
+    const asked = () => openLadder.mock.calls.splice(0).flat();
+    await go(() => way.open('records', 'board', 'sworn-2'));
+    expect(asked()).toEqual(['sworn-2']);
+    await page.press('Runs');
+    await page.press('Leaderboard');
+    expect(asked()).toEqual(['all']);
+    await go(() => way.leave());
+    await go(() => way.open('records', 'board', 'sworn-1'));
+    await go(() => way.leave());
+    await go(() => way.open('records', 'board', 'all'));
+    expect(asked()).toEqual(['sworn-1', 'all']);
+    // As he left it, and by its group.
+    await go(() => way.open('records', 'board', 'sworn-3'));
+    await go(() => way.leave());
+    await go(() => way.again('character'));
+    await go(() => way.enter('records'));
+    await page.press('Leaderboard');
+    expect(asked()).toEqual(['sworn-3', 'all', 'all']);
     await page.leave();
   });
 });

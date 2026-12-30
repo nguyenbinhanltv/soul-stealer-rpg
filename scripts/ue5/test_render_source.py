@@ -104,6 +104,7 @@ class SharedRendererTests(unittest.TestCase):
                 ('emblems', '  gather:', '  bones:'),
                 ('vfx/lotuses', '...OATH_ORDER])]', '])]'),
                 ('vfx/lotuses', 'const CLOSED = 0.1', 'const CLOSED = 0.2'),
+                ('vfx/lotuses', '|| sim.vows.length)', '|| sim.gifts.length)'),
                 ('vfx/numbers', "'thrust', 'turned'", "'thrust', 'flight', 'turned'"),
                 ('vfx/numbers', '? FACE : BLADE_FACE', '? BLADE_FACE : FACE')]:
             with self.subTest(name=name, change=before):

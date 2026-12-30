@@ -764,6 +764,7 @@ export const OATH = {
   /** At least this many seconds are left afterwards to choose one of the others. */
   leaves: 7,
 } as const;
+/** Their places stand on the tapes, so a new one comes at the end. */
 export const OATH_ORDER: readonly OathId[] = ['soulless', 'frail', 'hunted'];
 
 export interface OathSpec {
@@ -808,11 +809,16 @@ export const OATHS: Record<OathId, OathSpec> = {
   hunted: { name: 'Chiêu Ma', meaning: 'Call of demons', gives: 'Souls count twice for your blades', takes: 'Foes are quicker and hit harder' },
 };
 
-/** What the oaths do, in numbers. */
+/**
+ * What the oaths do, in numbers. Sworn to a black lotus each is a fair trade, and whoever swears one goes about as far as without
+ * it. `vowed` is what it takes instead when it has held from the first wave on (vows.ts): it gives the same, and is to make every
+ * run harder (scripts/verify/tower-balance.mjs --vows). `heal` is for what souls heal, `mend` for all that heals, and `growth` for
+ * whatever health he gains on the way.
+ */
 export const SWORN = {
-  soulless: { damage: 1.45, heal: 0.35 },
-  frail: { health: 0.67, attackSpeed: 1.2, cooldown: 0.72 },
-  hunted: { haste: 1.2, wounds: 1.2, souls: 2 },
+  soulless: { damage: 1.45, heal: 0.35, mend: 1, vowed: { heal: 0.05, mend: 0.4 } },
+  frail: { health: 0.67, growth: 1, attackSpeed: 1.2, cooldown: 0.72, vowed: { health: 0.5, growth: 0.5 } },
+  hunted: { haste: 1.2, wounds: 1.2, souls: 2, vowed: { haste: 1.4, wounds: 2.2 } },
 } as const;
 
 /** Song Liên: every gift has a twin. Once both have reached this level they wake a bond. */

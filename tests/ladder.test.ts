@@ -12,7 +12,7 @@ import { isDaily } from '../src/game/daily';
 import { outcomeOf } from '../src/game/replay';
 import { createSim } from '../src/game/sim';
 import { recorded } from '../src/game/tape';
-import type { CallingId } from '../src/game/types';
+import type { CallingId, OathId } from '../src/game/types';
 import { Ladder, type Receipts } from '../src/net/ladder';
 import { HudStore } from '../src/ui/store';
 import { IDLE } from './bot';
@@ -94,10 +94,10 @@ function visit(receipts?: Receipts) {
 }
 
 /** He stands still until he falls. */
-function play(ladder: Ladder, clock: { now: number }, seed?: number, calling: CallingId = 'sword') {
-  seed ??= ladder.begin(calling);
+function play(ladder: Ladder, clock: { now: number }, seed?: number, calling: CallingId = 'sword', vows: readonly OathId[] = []) {
+  seed ??= ladder.begin(calling, vows.length > 0);
   const sim = recorded(createSim());
-  sim.startRun({ seed, biome: 'winter', calling });
+  sim.startRun({ seed, biome: 'winter', calling, vows });
   while (sim.state.phase === 'playing') {
     sim.step(IDLE);
     sim.drainEvents();
@@ -152,6 +152,84 @@ it('hands in the runs of whoever he plays as, and shows the board of one calling
   expect(hud.get().ladder.board).toMatchObject({ calling: 'sword', total: 0, rows: [] });
   await ladder.load('week', 1, null);
   expect([hud.get().ladder.board?.calling, shown()?.length]).toEqual([null, 1]);
+});
+
+it('hands in a run of Tầng Kiếp as such, and shows the board of as many rules', async () => {
+  const { clock } = await openBoard();
+  const { hud, ladder, ready } = visit();
+  await ready();
+  expect(hud.get().takesSworn).toBe(true);
+  play(ladder, clock, undefined, 'fist', ['frail', 'hunted']);
+  await ladder.sign('Kiếm Khách');
+  expect(line.callings).toEqual(['fist-frail-hunted']);
+  expect(hud.get().entry).toMatchObject({ state: 'placed', standing: { sworn: { rules: 2, place: 1, total: 1 }, all: { total: 0 } } });
+  await ladder.load('sworn-2', 1, 'fist');
+  expect(hud.get().ladder).toMatchObject({ span: 'sworn-2', calling: null, board: { rows: [{ name: 'Kiếm Khách', details: { calling: 'fist', vows: ['frail', 'hunted'] } }] } });
+  await ladder.load('all');
+  expect(hud.get().ladder.board?.rows).toEqual([]);
+});
+
+describe('a board from before Tầng Kiếp', () => {
+  /** It has no word of them, and what it does not know is no calling to it. */
+  const older = (hides = true) => {
+    const { fetch } = globalThis;
+    vi.stubGlobal('fetch', async (path: string, options?: RequestInit) => {
+      const said = options?.body ? JSON.parse(String(options.body)) : {};
+      if (said.calling?.includes('-') || path.includes('sworn')) return Response.json({ error: 'request' }, { status: 400 });
+      const answer = await fetch(path, options);
+      if (!hides || !/\/(runs|scores)/.test(path) || !answer.ok) return answer;
+      const { vows, ...rest } = await answer.json();
+      return Response.json(rest, answer);
+    });
+  };
+
+  it('is not asked about them, keeps its ticket for a usual run, and shows the board of everybody instead', async () => {
+    const { clock } = await openBoard();
+    older();
+    const { hud, ladder, ready } = visit();
+    await ready();
+    expect(hud.get()).toMatchObject({ takesSworn: false, taken: ['sword', 'fist', 'seal'] });
+    line.asked = [];
+    play(ladder, clock, undefined, 'sword', ['frail']);
+    expect([hud.get().entry, line.asked]).toEqual([{ state: 'untaken', sworn: true }, []]);
+    await ladder.load('sworn-1');
+    expect(hud.get().ladder).toMatchObject({ span: 'all', state: 'ready' });
+    play(ladder, clock);
+    await ladder.sign('Kiếm Khách');
+    expect(hud.get().entry).toMatchObject({ state: 'placed', standing: { all: { place: 1 } } });
+  });
+
+  it('may be back while such a run goes on, and then says the same', async () => {
+    const { clock } = await openBoard();
+    const { hud, ladder, ready } = visit();
+    await ready();
+    older(false);
+    play(ladder, clock, undefined, 'sword', ['frail']);
+    await ladder.sign('Kiếm Khách');
+    expect(hud.get().entry).toEqual({ state: 'untaken', sworn: true });
+    expect(localStorage.getItem('hon-kiem.unsent')).toBeNull();
+  });
+});
+
+it('hears of a board without the sworn even where it is given no ticket, because that board has other rules', async () => {
+  const { clock, shelf } = await openBoard();
+  vi.spyOn(shelf, 'use').mockReturnValue(null as never);
+  const fetch = globalThis.fetch;
+  vi.stubGlobal('fetch', async (path: string, options?: RequestInit) => {
+    const answer = await fetch(path, options);
+    if (!path.includes('/scores?') || !answer.ok) return answer;
+    const { vows, ...rest } = await answer.json();
+    return Response.json(rest, answer);
+  });
+  const { hud, ladder, until } = visit();
+  await until(({ outdated }) => outdated);
+  expect(hud.get().takesSworn).toBeNull();
+  const seed = ladder.begin('sword', true);
+  await until(({ takesSworn }) => takesSworn === false);
+  play(ladder, clock, seed, 'sword', ['frail']);
+  expect(hud.get().entry).toEqual({ state: 'untaken', sworn: true });
+  await ladder.load('sworn-1');
+  expect(hud.get().ladder).toMatchObject({ span: 'all', state: 'ready' });
 });
 
 describe('a board from before there was a choice', () => {

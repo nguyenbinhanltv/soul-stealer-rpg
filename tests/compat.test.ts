@@ -17,12 +17,13 @@ import { Bot } from './bot';
 
 /** The version that the players had until Xuyên Vân came, the one after it, whose runs did not say what somebody fights as, and the
  * last one that knew nobody but the swordsman, the one that knew the fist fighter but not the master of seals, and the one before
- * the three were brought to the same height. */
+ * the three were brought to the same height, and the last one without the rules of Tầng Kiếp. */
 const BEFORE = '89316244f358ac4d';
 const UNCALLED = '9c36874c0c1a41bb';
 const ALONE = '84c39c1f8b024c87';
 const TWO = '35b9a53319686d38';
 const UNEVEN = 'd5badad1fdf97854';
+const UNVOWED = 'f3ea2280a1eac9da';
 
 beforeEach(() => {
   const kept = new Map<string, string>();
@@ -40,10 +41,12 @@ it('knows the name of the rules, so that nobody gives them a new one without a t
 }, 60_000);
 
 it('takes what the versions before have saved, and nothing it does not know', () => {
-  const before = [UNEVEN, TWO, ALONE, UNCALLED, BEFORE, '94cc84aa8d26f7fe', 'dde75c490a95143d'];
+  const before = [UNVOWED, UNEVEN, TWO, ALONE, UNCALLED, BEFORE, '94cc84aa8d26f7fe', 'dde75c490a95143d'];
   for (const name of [TODAY, ...before]) expect(compatible(name, TODAY)).toBe(true);
-  // The two others hit as hard as they do since today, so what they have saved goes with the same rules alone.
-  for (const calling of ['fist', 'seal']) for (const name of [TODAY, ...before]) expect(compatible(name, TODAY, calling)).toBe(name === TODAY);
+  // The two others hit as hard as they do since the version before, so what they have saved goes no further back.
+  for (const calling of ['fist', 'seal']) for (const name of [TODAY, ...before]) expect(compatible(name, TODAY, calling)).toBe(name === TODAY || name === UNVOWED);
+  // Tầng Kiếp is weighed anew from version to version, whoever swears.
+  for (const calling of CALLING_ORDER) for (const name of [TODAY, ...before]) expect(compatible(name, TODAY, calling, ['frail'])).toBe(name === TODAY);
   expect(compatible('0123456789abcdef', TODAY)).toBe(false);
   // A page from before does not know the skill or the callings, and must not play a tape that has them.
   for (const name of before) expect(compatible(TODAY, name)).toBe(false);
@@ -68,7 +71,7 @@ it('goes on with a run that the version before has left unfinished', () => {
 });
 
 /** What the state has got since those versions. All the rest has to be the same to the last digit. */
-const SINCE = new Set(['calling', 'thrust', 'thrustLeft', 'thrustBuffer', 'aftershock', 'twinforce', 'gather', 'eye']);
+const SINCE = new Set(['calling', 'thrust', 'thrustLeft', 'thrustBuffer', 'aftershock', 'twinforce', 'gather', 'eye', 'vows']);
 const print = (state: SimState) =>
   createHash('sha256')
     .update(
@@ -97,7 +100,7 @@ it('opens a file with a run of the fist fighter from before, and leaves that run
   expect(compatible(run.rules, TODAY, 'fist')).toBe(false);
 });
 
-it.each([BEFORE, UNCALLED, ALONE, UNEVEN])('opens a file that %s has written of the swordsman, and goes on from there to the same end', async (name) => {
+it.each([BEFORE, UNCALLED, ALONE, UNEVEN, UNVOWED])('opens a file that %s has written of the swordsman, and goes on from there to the same end', async (name) => {
   const kept = keptBy(name);
   await importProfile(kept.file, TODAY);
   const saved = checkpoint(TODAY)!;

@@ -4,7 +4,7 @@
  */
 import { Worker } from 'node:worker_threads';
 import { MOST_BYTES, MOST_TICKS } from './limits.ts';
-import { seedOf, type RunDetails, type RunResult } from './protocol.ts';
+import { seedOf, selfOf, type RunDetails, type RunResult } from './protocol.ts';
 import type { Shelf } from './shelf.ts';
 import type { Store, Trial } from './store.ts';
 
@@ -18,7 +18,7 @@ type Answer = { outcome: Outcome } | { doubt: string };
 
 /** What the replay came to, if that is not what was claimed. */
 function difference(claim: Trial, { details, ...outcome }: Outcome): string | null {
-  const said = { ...claim, calling: claim.calling ?? 'sword' }, was = { ...outcome, calling: details.calling ?? 'sword' };
+  const said = { ...claim, calling: claim.calling ?? 'sword' }, was = { ...outcome, calling: selfOf(details.calling ?? 'sword', details.vows) };
   const parts = (['wave', 'points', 'kills', 'time', 'calling'] as const).filter((key) => said[key] !== was[key]);
   return parts.length === 0 ? null : parts.map((key) => `${key} ${said[key]}, replayed ${was[key]}`).join('; ');
 }

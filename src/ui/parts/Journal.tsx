@@ -16,6 +16,7 @@ import { fighting, voiced } from '../voice';
 import { Button } from './Button';
 import { CallingSign } from './CallingSign';
 import { SwordOnly } from './SwordOnly';
+import { vowNames } from './vows';
 
 interface Commands {
   game: GameCommands;
@@ -67,6 +68,7 @@ export function Offline({ game }: Commands) {
             {/* It goes on as whom it was begun, whoever is chosen now. */}
             {flags.tower_classes && <CallingSign of={saved.calling} says />}
             {t('journal.goOn', { floor: saved.wave })}
+            {!!saved.vows?.length && `, ${t('glossary.vowed')}`}
           </Button>
         )}
       </div>
@@ -176,7 +178,7 @@ export function Mastery() {
   );
 }
 
-const playable = (run: Entry) => compatible(run.rules, RULES, run.details.calling);
+const playable = (run: Entry) => compatible(run.rules, RULES, run.details.calling, run.details.vows);
 
 /** The last ten runs, to be read, watched and raced. That begins from the title, so `free` says whether he is there. */
 export function Runs({ game, free = true }: Commands & { free?: boolean }) {
@@ -194,6 +196,7 @@ export function Runs({ game, free = true }: Commands & { free?: boolean }) {
             {flags.tower_classes && <CallingSign of={fighting(run.details.calling)} says />}
             {t('journal.run', { floor: run.wave, points: run.points, day: dayIn(t, run.at) })}
           </summary>
+          {!!run.details.vows?.length && <p className="oath__takes">{`${t('glossary.vowed')}: ${vowNames(run.details.vows)}`}</p>}
           <p>{t('journal.figures', { seconds: run.time, kills: run.kills, taken: Math.round(run.taken) })}</p>
           <p>{run.downfall ? t('journal.fell', { by: t(`short.${run.downfall.by}`), worst: t(`short.${run.downfall.worst}`) }) : t('journal.retired')}</p>
           <p>{run.details.blades.map(([family, tier]) => `${t(`short.${family}`)} ${tier}`).join(' · ')}</p>

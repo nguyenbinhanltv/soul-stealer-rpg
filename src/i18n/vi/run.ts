@@ -6,6 +6,7 @@ export default areaLike<typeof english>()({
   paused: 'Tạm dừng',
   at: 'Tầng {floor}, {season},',
   trialAt: `${names.daily}: tầng {floor}, {season},`,
+  vowedAt: `${names.vowed}, {rules}: tầng {floor}, {season},`,
   duelWith: 'Quyết đấu:',
   resume: 'Tiếp tục',
   restart: 'Chơi lại từ đầu',

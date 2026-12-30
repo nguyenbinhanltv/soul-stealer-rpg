@@ -1,0 +1,170 @@
+/* Tầng Kiếp: the way to it, and the sheet on which he swears. What a rule takes, and what is sworn, has the colour of danger. */
+
+.vows-button small {
+  color: var(--text-soft);
+  font-family: var(--body);
+  font-size: var(--type-3);
+}
+/* Also in a low window, where the others on the title are made brighter (small.css). */
+:is(.lobby__seasons, .title__start) .vows-button.button[data-shut]:not(.button--primary) {
+  color: var(--text-soft);
+}
+:is(.lobby__seasons, .title__start) .vows-button.button[data-sworn]:not(.button--primary),
+.vows-button[data-sworn] small {
+  color: rgb(var(--danger-text));
+}
+/* In the lobby it stands in the row of the seasons. The way back to the gate is there as well, and says less then. */
+.lobby__box--tower:has(.vows-button + .button) {
+  max-width: 690px;
+}
+.lobby__seasons .vows-button + .button small {
+  display: none;
+}
+
+/* The browser takes some of a phone for itself. Then it scrolls, so that the way in is never out of reach. */
+.vows {
+  overflow: hidden auto;
+}
+.vows__sheet {
+  display: grid;
+  width: min(860px, 100%);
+  align-self: center;
+  gap: var(--space-7);
+}
+.vows__sheet > p {
+  margin: 0;
+}
+.vows__rules {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-5);
+}
+.vows__rule {
+  display: grid;
+  align-content: start;
+  padding: var(--space-6) var(--space-7);
+  gap: var(--space-2) var(--space-5);
+  border: 1px solid rgb(var(--paper) / 0.25);
+  color: var(--text);
+  font-size: var(--type-3);
+  text-align: left;
+  transition:
+    border-color var(--pace-quick),
+    background var(--pace-quick);
+}
+.vows__rule .emblem {
+  width: 34px;
+  height: 34px;
+  color: var(--text-soft);
+}
+.vows__name {
+  font-size: var(--type-6);
+  line-height: 1.2;
+}
+.vows__meaning,
+.vows__counts {
+  color: var(--text-soft);
+}
+.vows__rule:hover:enabled {
+  border-color: rgb(var(--paper) / 0.6);
+}
+.vows__rule[aria-pressed='true'] {
+  border-color: rgb(var(--danger));
+  background: rgb(var(--danger) / 0.14);
+}
+.vows__rule[aria-pressed='true'] .emblem {
+  color: rgb(var(--danger-text));
+}
+.vows__rule:disabled {
+  opacity: 0.55;
+}
+.vows__acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4) var(--space-9);
+}
+
+/* A low window has the sign beside the name, and all three rules, what counts and the way in without scrolling. */
+@media (--small) {
+  .vows__sheet {
+    gap: var(--space-5);
+  }
+  .vows__rule {
+    grid-template-columns: auto minmax(0, 1fr);
+    padding: var(--space-4) var(--space-5);
+  }
+  .vows__rule .emblem {
+    width: 26px;
+    height: 26px;
+  }
+  .vows__rule > span:not(.vows__name) {
+    grid-column: span 2;
+  }
+  .vows__name {
+    align-self: center;
+    font-size: var(--type-5);
+  }
+}
+/* The other notes of the lobby are gone there. How this one opens, or what is sworn, has to be said all the same. */
+@media (--small) {
+  .lobby__seasons .vows-button small {
+    font-size: var(--type-2);
+  }
+  /* Only its colour says so beside the way back to the gate, which leaves no room for more. */
+  .lobby__seasons .vows-button:last-child:is([data-shut], [data-sworn]) small {
+    display: inline;
+  }
+}
+/* There both have room in the row only in small letters and two lines, and on the very smallest not even so. */
+@media (--upright-tight), (--side-tight) {
+  .lobby__seasons:has(.vows-button + .button) {
+    flex-wrap: wrap;
+    column-gap: var(--space-2);
+  }
+  .lobby__calling ~ .lobby__seasons:has(.vows-button + .button) > .button {
+    max-width: max-content;
+    flex: 1 44px;
+    font-size: var(--type-3);
+  }
+}
+/* Under the arms there is no room for two rows. In the one that is left it comes last, so that the way in stays clear of the ronin. */
+@media (--side) {
+  .lobby__box--tower:has(.lobby__arms):has(.vows-button) {
+    max-width: none;
+    grid-template-columns: repeat(5, auto) 1fr;
+    column-gap: 18px;
+  }
+  .lobby__box--tower:has(.vows-button) > .lobby__arms {
+    grid-column: 1 / -1;
+  }
+  .lobby__arms ~ :is(.lobby__seasons:has(.vows-button), .lobby__seasons:has(.vows-button) ~ .lobby__acts) {
+    display: contents;
+  }
+  .lobby__arms ~ .lobby__seasons:has(.vows-button) > .choice {
+    margin-left: -10px;
+  }
+  .lobby__arms ~ .lobby__seasons > .vows-button {
+    order: 1;
+  }
+}
+/* Where all of it stands beside the modes there is room for both rows. */
+@media (--side-tight) {
+  .lobby__box--tower:has(.lobby__arms):has(.vows-button) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lobby__arms ~ :is(.lobby__seasons:has(.vows-button), .lobby__seasons:has(.vows-button) ~ .lobby__acts) {
+    display: flex;
+  }
+  .lobby__arms ~ .lobby__seasons:has(.vows-button) > .choice {
+    margin-left: 0;
+  }
+  .lobby__arms ~ .lobby__seasons > .vows-button {
+    order: 0;
+  }
+}
+@media (--upright) {
+  .vows__rules {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

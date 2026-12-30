@@ -5,6 +5,7 @@ export default area({
   paused: 'Paused',
   at: 'Floor {floor}, {season},',
   trialAt: 'Trial of the day: Floor {floor}, {season},',
+  vowedAt: 'Tribulation, {rules}: Floor {floor}, {season},',
   duelWith: 'Crossing swords:',
   resume: 'Resume',
   restart: 'Restart',

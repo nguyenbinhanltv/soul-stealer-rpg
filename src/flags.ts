@@ -31,6 +31,9 @@ export const DEFAULTS = {
   feel: false,
   /** Whom he sets out as in the Tower. It only hides the choice: the rules know every calling with it or without. */
   tower_classes: true,
+  /** Tầng Kiếp: whoever has come far enough may swear one to three hard rules before he sets out in the Tower, and the board has boards of
+   * its own for that. It hides the choice and those boards: the rules, the tapes and the server know it with it or without. */
+  ordeal: false,
 } satisfies Record<string, boolean>;
 
 export type Flag = keyof typeof DEFAULTS;
