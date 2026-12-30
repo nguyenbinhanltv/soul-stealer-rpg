@@ -25,7 +25,9 @@ export const SEAL = {
     looks: 10,
     beats: 8,
     every: 60,
-    /** A beat takes hold of so many, lords first and then those next to the middle. A floor has many more foes than a camp. */
+    /** A beat takes hold of so many, lords first and then those next to the middle, and Tụ Linh draws no more than those. A floor has many
+     * more foes than a camp, yet the bot (32 runs of 1100 s) never had more than eight in one circle, and six in one beat of a thousand:
+     * with 6, 12 or no limit it gets just as far, with 3 a floor less. */
     most: 6,
     /** A gate that is shut cracks under every fourth one. */
     cracks: 4,
