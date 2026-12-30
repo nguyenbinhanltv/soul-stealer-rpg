@@ -24,6 +24,8 @@ const { values } = parseArgs({
     features: { type: 'string', default: '' },
     // Tu vi with which every hero of the routes begins.
     from: { type: 'string', default: '0' },
+    // A rift every ten minutes, two in a trip. Whoever is near one stays until it closes.
+    rifts: { type: 'boolean' },
   },
 });
 assert(['paired', 'roam', 'trails'].includes(values.routes));
@@ -47,7 +49,7 @@ const loader = await createServer({
   optimizeDeps: { noDiscovery: true },
 });
 const modules = await Promise.all(
-  ['zone', 'protocol', 'build', 'shore', 'route', 'journey', 'progression', 'story', 'heritage', 'arts', 'callings', 'skills', 'crafts/craft', 'crafts/sword', 'crafts/fist'].map((part) =>
+  ['zone', 'protocol', 'build', 'shore', 'route', 'journey', 'progression', 'story', 'heritage', 'arts', 'callings', 'skills', 'crafts/craft', 'crafts/sword', 'crafts/fist', 'rift'].map((part) =>
     loader.ssrLoadModule('/src/world/' + part + '.ts'),
   ),
 ).finally(() => loader.close());
@@ -67,6 +69,7 @@ const [
   { lackOf, switchOf },
   { flash },
   { chain, out, quake, skills: { ward } },
+  { Rift, prizes },
 ] = modules;
 /** When a careful player uses each of his skills: `near` counts whom he could meet so many metres around him, `far` is how far the
  * nearest one is, `lord` whether that of the gate is about, `coming` whether a blow falls in more than so many ticks, and `raised`
@@ -343,6 +346,7 @@ function run(route, size, seconds = tripSeconds, expanded = false, calling, skil
   const rows = [];
   for (let trip = 1; trip <= (values.goals ? 1 : trips); trip++) {
     const z = new Zone('shore', route + '/' + trip, !!values.preview);
+    if (values.rifts) z.rift = new Rift(5 * 60 * HZ);
     const players = heroes.map((saved, index) => {
       const seed = 1234 + index * 701 + trip * 13411;
       // Reset every trial to the same milestone. Keep equipment, level, mastery,
@@ -381,6 +385,7 @@ function run(route, size, seconds = tripSeconds, expanded = false, calling, skil
         mobs: 0,
         gate: 0,
         late: 0,
+        ...(values.rifts && { rift: 0, riftXp: 0, riftAsh: 0, riftSeconds: [] }),
         deaths: 0,
         spent: 0,
         purchases: [],
@@ -423,6 +428,8 @@ function run(route, size, seconds = tripSeconds, expanded = false, calling, skil
         for (const b of players) measure(b, z);
       }
       z.events.length = 0;
+      const rift = z.rift?.now;
+      if (rift?.over === z.t) for (const { row } of players) row.riftSeconds.push(round((z.t - rift.began) / HZ));
       if (z.gate.phase === 'calling' && !gateAt) gateAt = z.t;
       if (z.gate.phase === 'rest' && !fought) {
         fought = true;
@@ -446,6 +453,12 @@ function run(route, size, seconds = tripSeconds, expanded = false, calling, skil
             row.mobs++;
             if (values.breakdown) row.kills[phase]++;
           } else if (reward.kind === 'gate' || reward.kind === 'late') row[reward.kind]++;
+          else if (reward.kind === 'rift') {
+            const { xp = 0, ash = 0 } = prizes[reward.prize];
+            row.rift++;
+            row.riftXp += xp;
+            row.riftAsh += ash;
+          }
           if (chosen.length) hero.journey.book.passed = doors.filter((d) => hero.xp >= d.xp).length;
           for (const climb = climbs[row.index]; climb.length <= progression(hero.xp, doors.length).rank; )
             climb.push(round((trip - 1) * seconds + z.t / HZ));
@@ -467,8 +480,9 @@ function run(route, size, seconds = tripSeconds, expanded = false, calling, skil
         for (const phase of Object.keys(row.seconds)) row.seconds[phase] = round(row.seconds[phase] / HZ);
       }
       const ash = hero.ash - row.balance + row.spent;
-      assert.equal(xp, row.mobs + 60 * row.gate + 20 * row.late);
-      assert(ash >= Math.floor(row.mobs / monstersPerCredit) + 12 * row.gate + 4 * row.late);
+      const { riftXp = 0, riftAsh = 0 } = row;
+      assert.equal(xp, row.mobs + 60 * row.gate + 20 * row.late + riftXp);
+      assert(ash >= Math.floor(row.mobs / monstersPerCredit) + 12 * row.gate + 4 * row.late + riftAsh);
       assert(row.gate + row.late <= 1);
       if (expanded) {
         const reached = profile(hero);
@@ -496,6 +510,8 @@ function run(route, size, seconds = tripSeconds, expanded = false, calling, skil
   return rows;
 }
 
+/** How many trips brought how much of something. */
+const tally = (list) => list.reduce((all, n) => ({ ...all, [n]: (all[n] ?? 0) + 1 }), {});
 function report(rows) {
   // Campaigns carry progress between outings. Count only a hero's first
   // purchase, including earlier trips on which they came home empty-handed.
@@ -529,6 +545,10 @@ function report(rows) {
     count: rows.length,
     xpHour: median(rows.map((r) => r.xp * 3)),
     ashHour: median(rows.map((r) => r.ash * 3)),
+    // Middle values of so few come in steps, so a small change is seen in the mean alone.
+    meanXpHour: round(mean(rows.map((r) => r.xp * 3))),
+    meanAshHour: round(mean(rows.map((r) => r.ash * 3))),
+    ...(values.rifts && { rifts: tally(rows.map((r) => r.rift)), riftSeconds: median(rows.flatMap((r) => r.riftSeconds)) }),
     deaths: pick('deaths'),
     rootAt: pick('root', 1),
     readyAt: pick('linkReady', 1),
@@ -580,7 +600,7 @@ if (values.classes) {
         rows[calling] = trials;
         comparisons[calling] = {
           ...(values.breakdown && { breakdown: breakdown(trials), paired: paired(trials, rows.sword) }),
-          xpHour: result.xpHour, ashHour: result.ashHour, deaths: result.deaths, gates: result.gate,
+          xpHour: result.xpHour, ashHour: result.ashHour, meanXpHour: result.meanXpHour, ...(values.rifts && { rifts: result.rifts, riftSeconds: result.riftSeconds }), deaths: result.deaths, gates: result.gate,
           missedReturn: result.missedReturn, xpVsSword: round(100 * (result.xpHour / (comparisons.sword?.xpHour ?? result.xpHour) - 1)),
         };
       }

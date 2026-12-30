@@ -352,7 +352,7 @@ export async function checkWallets(db: Client, { opening = false, refs }: { open
 }
 export type Audit = Awaited<ReturnType<typeof checkWallets>>;
 
-type Read = <T>(job: (db: Client) => Promise<T>) => Promise<T>;
+export type Read = <T>(job: (db: Client) => Promise<T>) => Promise<T>;
 /** Reads on a connection of its own that lives only as long as the job, so that nothing which saves waits for it. */
 export class Reader {
   /** How to stop each job that still reads. One promise for all of them would keep every answer until the end. */

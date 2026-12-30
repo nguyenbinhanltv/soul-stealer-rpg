@@ -15,6 +15,7 @@ import type { Fighter } from '../../src/world/hits';
 import { requireRule } from '../../src/world/rules';
 import { startWalk, steer } from '../../src/world/navigation';
 import { HZ, key, neutral } from '../../src/world/protocol';
+import { edge } from '../../src/world/rift';
 import { camps, distance, nearer, places, within, type Point } from '../../src/world/shore';
 import type { Mob, Zone } from '../../src/world/zone';
 
@@ -181,8 +182,11 @@ export function directHunt(z: Zone, p: Fighter) {
       towards(p, m, true);
       return;
     }
+  // A rift pays it nothing, so its camp is left out. It steps back from one that opens around it and waits.
+  const rift = z.rift?.camp;
   if (q.retry > t) {
     q.waits++;
+    if (rift !== undefined && nearer(p, camps[rift], edge + 6)) towards(p, camps[rift], true);
     return;
   }
   let changed = false,
@@ -198,6 +202,7 @@ export function directHunt(z: Zone, p: Fighter) {
     for (const m of z.mobs.values()) if (within(m.home, center, 8) && kept(m, p, t)) theirs++;
     for (const m of z.mobs.values()) {
       if (
+        i === rift ||
         !within(m.home, center, 8) ||
         !z.visible(m) ||
         m.child ||
@@ -241,6 +246,8 @@ export function directHunt(z: Zone, p: Fighter) {
     if (!q.empty) changed = true;
   }
   if (changed) q.passed += q.route.length;
+  // Nobody is sent home for a minute of it.
+  if (rift !== undefined && q.route.includes(rift)) q.empty = 0;
   q.empty ||= t + 1;
   q.retry = t + HZ / 2;
   if (t + 1 - q.empty >= 30 * HZ) home(q, left ? yielded : 'tidings.haltEmpty');

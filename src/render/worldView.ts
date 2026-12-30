@@ -26,6 +26,7 @@ import { HZ } from '../world/protocol';
 import { arenaShots, colossus, frameBoth, MAZE_SHARE } from './camera';
 import type { Shot } from './shot';
 import { Haze } from './haze';
+import { WorldRift } from './worldRift';
 import type { KeptShadow } from './keptShadow';
 import { seasonAt } from './season';
 import { HAZE_DISTANCE } from './world/lights';
@@ -150,6 +151,7 @@ export class WorldView {
   private threats = new WorldThreats(this.scene);
   readonly lords: WorldLords;
   private readonly marks = new Marks(this.scene);
+  private readonly rift: WorldRift;
   private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
   /** The hero whose pieces were last looked at for the stroke of ink. */
   private judged?: WorldLink['hero'];
@@ -220,6 +222,7 @@ export class WorldView {
     this.weather = createWeatherLayer(this.context, this.predicted, true);
     this.effects = new WorldEffects(this.context, this.cast, this.blades);
     this.lords = new WorldLords(this.context, this.effects.kit, assets, this.closed.signal);
+    this.rift = new WorldRift(this.scene, this.cast.env.uniforms.uNoise);
     this.effects.field = {
       where: (id) => this.actors.get(id || this.mine)?.root.position,
       face: (id) => this.actors.get(id || this.mine)?.actor.body.model.rotation.y,
@@ -885,6 +888,8 @@ export class WorldView {
         : seasonAt(p.x, p.z, env.biome);
     if (env.biome !== season && !env.turning) env.setBiome(season, p.x, p.z, true);
     if (env.air) env.air.still = this.calm.matches;
+    const lit = this.rift.draw(frame, p, dt, this.calm.matches);
+    if (env.season) env.season.power = lit;
     // Nobody walks into the arena, so its night is there at once.
     env.update(arena && env.turning ? 60 : dt);
     this.weather.update();
@@ -966,11 +971,12 @@ export class WorldView {
       if (frame.areaPreview || arena) this.scene.fog.color.copy(palette.fog);
       else this.scene.fog.color.setHex(area === 'lake' ? 0xb0dbe9 : 0x958696);
     }
+    this.scene.fog?.color.multiplyScalar(lit);
     this.skyLight.color.copy(palette.hemiSky);
     this.skyLight.groundColor.copy(palette.hemiGround);
-    this.skyLight.intensity = palette.hemiIntensity;
+    this.skyLight.intensity = palette.hemiIntensity * lit;
     this.light.color.copy(palette.key);
-    this.light.intensity = palette.keyIntensity;
+    this.light.intensity = palette.keyIntensity * lit;
     this.light.position.copy(palette.keyDirection).multiplyScalar(24);
     this.light.position.x += p.x;
     this.light.position.z += p.z;
@@ -1294,6 +1300,7 @@ export class WorldView {
     this.blades.dispose();
     this.threats.dispose();
     this.marks.dispose();
+    this.rift.dispose();
     for (const av of this.actors.values()) this.remove(av);
     this.map?.dispose();
     this.cast.dispose();

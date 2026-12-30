@@ -593,6 +593,23 @@ The dragon, the giant and the fox of the tower each hold a dungeon of the open w
 - `src/render/worldLords.ts` fetches a lord's model and his code when his door is open on the page, and lets go of both a minute after the last one has left. One that is on its way is not asked for again, and is given back if nobody stands at that door when it comes. `src/render/lords` dresses the bodies and effects of the tower in what the server says. Each `Show` makes up the little of `SimState` that the body reads, relative to the middle of the court.
 - `tests/world/lordPlayer.ts` plays him carefully from what everybody is shown. In the maze of the fox it knows her by her number, as somebody does who looks at the water. With `blind` it goes for any one of them, and `world-dungeons.mjs --blind` measures that. The tests, the balance and the pictures use these hands: `node scripts/verify/world-lords.mjs --lord=fox [--party] [--hard] [--level=low]` takes one picture of every blow and counts the draws.
 
+## The rift in the open field
+
+For one minute more foes stand up in one of the camps, and every one that falls fills a bar whose next reward is shown. It is behind the flag `rift`.
+
+- `src/world/rift.ts` holds the rules. A region has at most one (`Zone.rift`) and steps it. A foe counts for whoever would be paid for it in the field (`Zone.earned`), and a bar pays whoever has a share of a tenth of its foes, of two at most. It opens the places that a crowd at the camp opens anyway, so a frame is as long as before. It is saved with the region while it is open, and each reward has a receipt of its own, named by the tick at which the rift began.
+- `Frame.rift` (`RiftView`) says where it is and how long it lasts. Only whoever is near, or has a share already, is told how the bar stands.
+- `src/render/worldRift.ts` draws the golden line and takes a quarter of the light, `src/ui/WorldRift.tsx` the bar at the top, the line above the map and the mark on it.
+
+## The boards of the open world
+
+Who has the most cultivation, and which party was the fastest through each dungeon. They are behind the flag `boards`.
+
+- `src/world/boards.ts` says which boards there are (`Look`) and what a reader gets (`BoardView`). `server/world/boards.ts` has their three tables, whose version stands there alone (`boardsVersion`).
+- Nothing is ranked while somebody reads. `cleared` writes a time in the transaction that pays for the fight. `Boards` collects whose cultivation has changed and writes it down once a minute. After a start it looks once through everybody for what it has missed, five hundred at a time so that other orders go in between, and takes off whoever an older release has erased.
+- A place is the true one, so a reader sees a gap where somebody stands whom he has blocked, or who has blocked him.
+- `src/ui/WorldBoards.tsx` is the page, on the table and the tabs of the Tower's leaderboard. With the flag `hub` that leaderboard is one of its tabs. Another board needs a tab there and a `Look` of its own.
+
 ## Beyond the edge
 
 `Sight` (`render/beyond.ts`) knows the picture as the camera has it. `isBeyond` says whether a place is outside of it or under a panel, and `wayTo` which way it lies from the ronin, also for whoever stands behind the camera: a straight line over the water stays one in the picture, so its direction follows from both ends without dividing by the depth.

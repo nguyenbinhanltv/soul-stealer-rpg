@@ -112,13 +112,15 @@
 }
 
 /* Keep the three seals distinct from a full ivory meter, even in grayscale. */
-.world-gate .boss__health {
+.world-gate .boss__health,
+.world-rift .boss__health {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 7px;
 }
-.world-gate .boss__health > span {
+.world-gate .boss__health > span,
+.world-rift .boss__health > span {
   display: flex;
   gap: var(--space-2);
   padding: 2px 3px;
@@ -143,9 +145,15 @@
   font-size: 1.15em;
 }
 @media (--side) {
-  .world .world-gate .boss__line {
+  .world .world-gate .boss__line,
+  .world .world-rift .boss__line {
     line-height: 1.22;
   }
+}
+/* What fills here is a reward, and no foe that has to fall. */
+.field .world-rift .boss__health .meter__fill {
+  background: rgb(var(--paper));
+  transition: transform 180ms var(--ease-out);
 }
 
 .world .boss__name[data-phase] {
@@ -321,6 +329,12 @@
 }
 .world-atlas__goal span:first-child {
   color: var(--text);
+}
+.world-atlas__rift svg {
+  width: 1.6em;
+  height: 1.6em;
+  margin-inline-end: var(--space-2);
+  vertical-align: -0.45em;
 }
 .world-atlas__key {
   text-align: center;
