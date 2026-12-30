@@ -54,6 +54,8 @@ export default areaLike<typeof english>()({
   feats: 'Rèn luyện',
   foes: 'Địch',
   upClose: 'Xem tận mắt',
+  asSword: `Ở đây bạn luôn đấu bằng ${names.sword}.`,
+  ofSword: `Chỉ dành cho ${names.sword}.`,
   readOnly: 'Ở đây chỉ xem được. Muốn bắt đầu cái mới, hãy về sảnh.',
   readOwn: 'Về bảng xếp hạng',
 

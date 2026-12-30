@@ -11,6 +11,7 @@ import { BladeGlyph } from '../parts/BladeGlyph';
 import { Choice } from '../parts/Choice';
 import { Counters } from '../parts/Counters';
 import { School } from '../parts/School';
+import { SwordOnly } from '../parts/SwordOnly';
 import { FAMILY, preyOf } from '../screens/Record';
 import { looks } from '../crafts';
 import type { Look } from '../crafts/look';
@@ -173,6 +174,7 @@ function SchoolTab({ game, place }: { game: GameCommands; place: Place }) {
   return (
     <>
       {place === 'run' && <p className="settings__hint">{t('pages.ends')}</p>}
+      <SwordOnly fight />
       <School game={game} biome={biome} />
     </>
   );

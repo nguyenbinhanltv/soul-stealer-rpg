@@ -3,7 +3,7 @@ import type { Hero } from '../../src/world/build';
 import { eraseDays, requireRule } from '../../src/world/rules';
 import { type Saying, brings, say, textOf } from '../../src/world/say';
 import { ashFor, DAILY_ASH } from '../../src/tower/rewards';
-import { blankProfile, fitting, grow, join, listsOf, readProfile, sameProfile, withLists, type Reach, type Sent, type TowerProfile } from '../../src/tower/profile';
+import { blankProfile, farthestOf, fitting, grow, join, listsOf, OTHERS, readProfile, sameProfile, withLists, type Climb, type Farthest, type Proven, type Sent, type TowerProfile } from '../../src/tower/profile';
 import { newest, readChoices, sameChoices, type Choices } from '../../src/tower/settings';
 import { isDailyRun, RECEIPT_LASTS } from '../protocol.ts';
 import type { Receipt } from '../receipt.ts';
@@ -76,10 +76,14 @@ async function load(db: Client, account: string): Promise<Kept> {
   } = await db.query<{ version: number; profile: unknown }>('SELECT version,profile FROM world_tower WHERE account=$1', [account]);
   return row ? { version: row.version, profile: readProfile(row.profile) } : { version: 0, profile: blankProfile() };
 }
-/** The farthest run of an account alone, for a page that asks for nothing else. */
-export async function farthest(db: Client, account: string): Promise<Reach | null> {
-  const { rows } = await db.query<{ record: unknown }>("SELECT profile->'record' AS record FROM world_tower WHERE account=$1", [account]);
-  return readProfile(rows[0]).record;
+/** The farthest run of an account alone, and as whom, for a page that asks for nothing else. */
+export async function farthest(db: Client, account: string): Promise<Farthest | null> {
+  const { rows } = await db.query<{ record: unknown; callings: unknown }>(
+    "SELECT profile->'record' AS record,profile->'callings' AS callings FROM world_tower WHERE account=$1",
+    [account],
+  );
+  const { record, callings } = readProfile(rows[0]);
+  return farthestOf({ sword: record, fist: callings.fist?.record, seal: callings.seal?.record });
 }
 async function keep(db: Client, account: string, was: Kept, profile: TowerProfile): Promise<Kept> {
   if (sameProfile(was.profile, profile)) return was;
@@ -176,9 +180,9 @@ export async function undoImport(db: Client, me: Holder, id: string, version: nu
   // The answer to the first try was lost.
   if (last.undone) return { stale: false, kept: was };
   if (was.version !== version) return { stale: true, kept: was };
-  const before = readProfile(last.before),
-    { proven } = was.profile;
-  const next = proven ? grow(before, { ...blankProfile(), proven, record: { wave: proven.wave, points: proven.points, time: proven.time } }) : before;
+  const { proven, callings } = was.profile;
+  const others = OTHERS.flatMap((id) => (callings[id]?.proven ? [[id, provenBy(callings[id].proven)] as const] : []));
+  const next = grow(readProfile(last.before), { ...blankProfile(), ...(proven && provenBy(proven)), callings: Object.fromEntries(others) });
   await db.query('UPDATE world_tower_import SET undone=now(),after=$3 WHERE account=$1 AND id=$2', [me.id, id, was.profile]);
   return { stale: false, kept: await keep(db, me.id, was, next) };
 }
@@ -254,11 +258,14 @@ export function payRun(h: Hero, run: Receipt, left: number): Saying {
   if (ash) return brings(say('receipts.tower', { floor, ash }), { ash });
   return ashFor(run) ? say('receipts.towerFull', { floor, most: DAILY_ASH }) : say('receipts.towerBare', { floor });
 }
-/** The farthest run that nobody has to take on trust. */
-export async function prove(db: Client, me: Holder, { wave, points, time, season, at }: Receipt): Promise<Kept> {
-  const was = await load(db, me.id);
-  const run = { ...blankProfile(), record: { wave, points, time }, proven: { wave, points, time, season, at } };
-  return keep(db, me.id, was, grow(was.profile, run));
+/** What a run that was proven says of how far he has come. */
+const provenBy = ({ wave, points, time, season, at }: Proven): Climb => ({ record: { wave, points, time }, proven: { wave, points, time, season, at } });
+/** The farthest run that nobody has to take on trust, for what he fought as. */
+export async function prove(db: Client, me: Holder, run: Receipt): Promise<Kept> {
+  const was = await load(db, me.id),
+    { calling = 'sword' } = run;
+  const climb = provenBy(run);
+  return keep(db, me.id, was, grow(was.profile, { ...blankProfile(), ...(calling === 'sword' ? climb : { callings: { [calling]: climb } }) }));
 }
 
 /** Brings together what two accounts have, before the first of them is gone. It can be taken back like an import: with a

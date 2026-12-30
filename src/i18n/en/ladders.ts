@@ -12,6 +12,7 @@ export default area({
   floorAt: 'Floor {floor}',
   noFloor: 'No run yet',
   bestRun: '{points} points in {time}',
+  bestRunAs: '{run}, as a {name}',
   firstLord: 'The first lord waits on floor {floor}.',
   nextLord: { one: 'The next lord waits on floor {floor}, {n} floor further up.', other: 'The next lord waits on floor {floor}, {n} floors further up.' },
   towerWay: 'Way to the next lord',

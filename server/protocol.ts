@@ -7,7 +7,7 @@ export const isSpan = (value: unknown): value is Span => typeof value === 'strin
 export const isOfTrials = (span: Span): boolean => span.startsWith('day');
 
 /** What somebody can fight as, by the names that the rules give them (CALLING_ORDER in src/game/config.ts). */
-export const CALLINGS = ['sword'] as const;
+export const CALLINGS = ['sword', 'fist', 'seal'] as const;
 export type Calling = (typeof CALLINGS)[number];
 export const isCalling = (value: unknown): value is Calling => (CALLINGS as readonly unknown[]).includes(value);
 
@@ -48,6 +48,10 @@ export interface Ticket {
   /** Of a trial only: its day, UTC, and the seconds until the next one. */
   day?: string;
   lasts?: number;
+  /** Whose runs the board counts. One from before it said so takes the swordsman's alone. */
+  callings?: string[];
+  /** The rules that the server came with. Whoever is not the swordsman has to play by them (`isLevel` in limits.ts). */
+  rules?: string;
 }
 
 /** The board deals the seed of a run with its ticket, so nobody can hand in a run with a seed of his own, or that of another. */
@@ -109,9 +113,11 @@ export interface Standing {
   day?: Place;
   /** On the board of the trial after a trial. */
   ahead: Rival | null;
+  /** The same places among those of the calling he played it with. Left out by a board from before there were any. */
+  own?: { calling: Calling; all: Place; week: Place; day?: Place };
 }
 
-/** What has become of a run that was handed in. While it is `checking`, `GET /api/runs/<ticket>` tells more. */
+/** What has become of a run that was handed in. While it is `checking`, `GET /api/runs/<ticket>?calling=…` tells more. */
 export type Fate = { state: 'checking' } | Standing;
 
 export interface BoardRow extends RunResult {
@@ -139,6 +145,8 @@ export interface Board {
   /** The weeks, or the trials, before and after it that have anybody on them. */
   earlier: string | null;
   later: string | null;
+  /** Those that have a board of their own. Left out by a server from before it said so. */
+  callings?: string[];
   total: number;
   /** Up to `PAGE` of them, one place after the other. */
   rows: BoardRow[];

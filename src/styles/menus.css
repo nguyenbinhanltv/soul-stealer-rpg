@@ -193,9 +193,45 @@
   flex: none;
   white-space: nowrap;
 }
+/* It hangs over the picture as it does in the lobby: whatever has to be in sight below has no room to make for something so rare. */
 .title__outdated {
-  max-width: 320px;
+  position: absolute;
+  top: calc(var(--top) + 52px);
+  right: var(--right);
+  width: min(320px, 40vw);
+  padding: 8px 10px;
+  background: rgb(var(--ink) / 0.6);
   color: var(--text-soft);
+}
+/* The smallest phones have room for what to do about it, and not for why. */
+@media (--side-tight) {
+  .title__outdated {
+    width: auto;
+    padding: 0 10px;
+  }
+  .title__outdated span {
+    display: none;
+  }
+}
+/* Upright, what to do about it stands beside the name of the game, and why with the buttons, where the window is high enough. */
+@media (--upright) {
+  .title__outdated {
+    display: contents;
+  }
+  .title__outdated span {
+    overflow: hidden;
+    width: 100%;
+    max-height: clamp(0px, (100vh - 700px) * 20, 60px);
+  }
+  .title__outdated .link {
+    position: absolute;
+    top: calc(var(--top) + 52px);
+    right: var(--right);
+    width: 100px;
+    min-height: 44px;
+    line-height: 1.25;
+    text-align: right;
+  }
 }
 .title .choice--season {
   grid-area: season;
@@ -321,6 +357,13 @@
     margin: 20px 0 28px;
   }
 }
+/* With the choice of a calling there is one row more, for which a low window makes room. */
+.title__start:where(:has(.title__calling)) {
+  margin: clamp(20px, 100vh - 800px, 30px) 0 clamp(28px, 100vh - 792px, 48px);
+}
+:where(.title:has(.title__calling)) .title__name {
+  font-size: var(--letter-title);
+}
 /* Beside the arms there is no room for the controls. Whoever has marks from duels knows them, and the pause menu has them all. */
 @media (min-width: 1001px), (min-width: 621px) and (orientation: landscape) {
   .title:has(.arms) {
@@ -334,6 +377,11 @@
   }
   .title .arms {
     margin-bottom: 0;
+  }
+  /* What stands to the right is wider for the swordsman, by his arms or by the keys he needs. It may not move what somebody is about to
+     press, so everybody gets the room that is left for him. */
+  .title__start:where(:has(.title__calling)) {
+    max-width: clamp(420px, 100vw - 2 * var(--margin) - 452px, 800px);
   }
 }
 /* Three columns of them need 900 pixels next to the seasons. */

@@ -32,6 +32,12 @@
 [data-entrance='true'] :is(.hud__top, .hud__bottom, .hud__fight, .touch) {
   opacity: 0;
 }
+/* On a phone on its side the name stands where his health is, which comes back once it has gone. */
+@media (--side) {
+  [data-entrance='false'] .hud__bottom {
+    transition-delay: 450ms;
+  }
+}
 
 .headline[data-kind='entrance'] {
   position: fixed;

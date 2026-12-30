@@ -1,4 +1,5 @@
 import type { GameEvent } from '../game/types';
+import { isStopped } from './stopped';
 
 export const MANUAL = 'hon-kiem.manual.v1';
 /** How often each of the four has to be shown: parries, perfect dodges, changes of formation, a lord felled without a scratch. */
@@ -18,8 +19,8 @@ export class Lesson {
   counts = [0,0,0,0];
   clean = false;
   observe(event: GameEvent) {
+    if (isStopped(event)) this.counts[0]++;
     switch(event.type) {
-      case 'parry': this.counts[0]++; break;
       case 'still': this.counts[1]++; break;
       case 'formation': this.counts[2]++; break;
       case 'bossSpawn': this.clean=true; break;

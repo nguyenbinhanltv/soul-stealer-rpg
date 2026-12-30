@@ -1,4 +1,6 @@
 /** Nhật Luyện, the trial of the day, above its board: what it is played with, and the way into it. */
+import { carriesBlades } from '../../engine/calling';
+import { flags } from '../../flags';
 import { ARMS, BIOME_NAMES, OMENS } from '../../game/config';
 import { dailyTerms } from '../../game/daily';
 import { useT } from '../../i18n/useT';
@@ -12,13 +14,14 @@ export function DailyTrial({ game, free = true }: { game: GameCommands; free?: b
   const t = useT('tower');
   const daily = useHud((s) => s.daily);
   const outdated = useHud((s) => s.outdated);
+  const calling = useHud((s) => s.calling);
   if (outdated) return <Outdated className="daily" />;
   if (!daily) return null;
   const { arms, biome, omen } = dailyTerms(daily.seed);
   const terms = [
     [t('glossary.season'), BIOME_NAMES[biome].name, t(`glossary.${biome}`)],
     [t('board.omen'), OMENS[omen].name, t(`fight.${omen}`)],
-    [t('board.arms'), ARMS[arms].name, t(`arms.${arms}Meaning`)],
+    ...(carriesBlades(calling) ? [[t('board.arms'), ARMS[arms].name, t(`arms.${arms}Meaning`)] as const] : []),
   ] as const;
   return (
     <section className="daily" aria-label={t('board.trialName')}>
@@ -36,6 +39,7 @@ export function DailyTrial({ game, free = true }: { game: GameCommands; free?: b
           </div>
         ))}
       </dl>
+      {free && flags.tower_classes && <p className="daily__about">{t('board.trialAs', { name: t(`glossary.${calling}`) })}</p>}
       {free && <Button onClick={() => game.startDaily()}>{t('board.take')}</Button>}
     </section>
   );

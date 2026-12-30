@@ -189,7 +189,7 @@ export interface HudState {
   kills: number;
   bossKills: number;
   time: number;
-  /** The farthest run of this browser. */
+  /** The farthest run of this browser, as whom he plays or sets out as next. */
   best: RunRecord | null;
   /** How the saves of this browser stand to the account. */
   tower: TowerState;
@@ -222,6 +222,10 @@ export interface HudState {
   own: Own;
   /** The page is older than the leaderboard, so its runs no longer count. */
   outdated: boolean;
+  /** Whose runs the leaderboard counts, once it has said so. */
+  taken: readonly CallingId[] | null;
+  /** The board plays by newer rules than this page, and counts only the swordsman's runs by the old ones. */
+  renewed: boolean;
   banner: HudBanner | null;
   /** What brought him down in the last run. */
   downfall: Downfall | null;
@@ -330,12 +334,14 @@ export const INITIAL_HUD: HudState = {
   verdict: null,
   playerName: '',
   entry: { state: 'none' },
-  ladder: { span: 'all', state: 'loading', board: null, opened: 0 },
+  ladder: { span: 'all', calling: null, state: 'loading', board: null, opened: 0 },
   ladderOpen: false,
   daily: null,
   onTrial: false,
   own: { state: 'idle' },
   outdated: false,
+  taken: null,
+  renewed: false,
   banner: null,
   downfall: null,
   debug: false,
@@ -409,6 +415,8 @@ export interface GameCommands {
   setArms(arms: ArmsId): void;
   /** Whom he sets out as from now on. On the title he then stands there himself. */
   setCalling(calling: CallingId): void;
+  /** What his fighter in the open world is. He sets out as that, unless he has chosen another since the page was opened. */
+  ownCalling(calling: CallingId): void;
   openSettings(): void;
   /** One page back, where one was opened from another. */
   closeSettings(): void;
@@ -453,6 +461,8 @@ export interface GameCommands {
   approachPage(factor: number): void;
   /** Opens a board, at a place or around the player, and makes the stretch that is open longer. */
   openLadder(span: Span, from?: number | 'me'): void;
+  /** The same board among those of one calling, or among everybody. */
+  turnLadder(calling: CallingId | null): void;
   extendLadder(where: 'before' | 'after'): void;
   closeLadder(): void;
   /** His own line: another name, a code for another device, the code of another device, and off the board. */

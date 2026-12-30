@@ -12,6 +12,7 @@ beforeEach(() => {
   vi.resetModules();
   vi.stubEnv('VITE_WORLD', '1');
   vi.stubGlobal('localStorage', undefined);
+  vi.stubGlobal('location', { search: '?try=tower_classes' });
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
 });
 afterEach(() => {
@@ -49,14 +50,24 @@ async function open(which: 'profile' | 'world' | 'boards', session: Session | un
   await Promise.all([load('en'), load('vi'), loadOpenWorld('en')]);
   hud.set({ best });
   const page = await stage(() => (which === 'boards' ? h(LobbyBoards, { tower: () => 'The board of the Tower' }) : h(Ladders, which === 'world' ? { mode: 'world', who: owner.fighter } : { mode: 'tower' })));
-  await act(async () => void (await new Promise((done) => setTimeout(done, 20))));
+  // What a page fetches of itself takes longer than that the first time.
+  const settle = () =>
+    act(async () => {
+      await new Promise((done) => setTimeout(done, 20));
+      await vi.dynamicImportSettled();
+    });
+  await settle();
+  const press = async (name: string) => {
+    await page.press(name);
+    await settle();
+  };
   const part = (name: string) => page.text(page.each('SECTION').find((one) => page.text(one).startsWith(name))!);
-  return { page, asked, part };
+  return { page, press, asked, part };
 }
 
 it('shows floor, realm and rank side by side, each with the way to the next', async () => {
   const { page, part } = await open('profile', owner);
-  expect(part('Floor')).toBe('FloorFloor 145,200 points in 10:40The next lord waits on floor 15, 1 floor further up.');
+  expect(part('Floor')).toBe('FloorFloor 145,200 points in 10:40, as a SwordsmanThe next lord waits on floor 15, 1 floor further up.');
   expect(part('Realm')).toBe('RealmGathered Essence, middle stage14,860 cultivationNext: Gathered Essence, late stage1,140 cultivation to go');
   expect(part('Rank')).toBe('Rank Brook1,093 points after 7 matches7 points to River');
   // Whoever has come to a lord goes on to the next one.
@@ -87,10 +98,10 @@ it('says in its own part why a ladder is missing, and shows the others', async (
 it('shows in the open world the floor of the account, and what lies in the browser only if it is of the same one', async () => {
   vi.stubGlobal('location', { search: '?try=languages,tower' });
   const signedIn = { ...owner, tower: { account: 'mine', record: { wave: 14, points: 5200, time: 640 } } } as Session;
-  const seen = async (which: 'profile' | 'world', session: Session | undefined, best: Reach | null, tied?: string) => {
+  const seen = async (which: 'profile' | 'world', session: Session | undefined, best: Reach | null, tied?: string, others = '') => {
     vi.resetModules();
     const kept = JSON.stringify({ ...(tied && { tie: { account: tied, seen: {}, had: { builds: [], presets: [] } } }) });
-    vi.stubGlobal('localStorage', { getItem: (key: string) => (key === 'hon-kiem.tower' ? kept : null), setItem() {} });
+    vi.stubGlobal('localStorage', { getItem: (key: string) => (key === 'hon-kiem.tower' ? kept : key === 'hon-kiem.records' ? others : null), setItem() {} });
     const { page, part } = await open(which, session, best);
     const floor = part('Floor');
     await page.leave();
@@ -114,33 +125,43 @@ it('shows in the open world the floor of the account, and what lies in the brows
   expect(await seen('profile', signedIn, twenty)).toContain('Floor 20');
   expect(await seen('profile', signedIn, null)).toContain('Floor 14');
   expect(await seen('profile', undefined, twenty)).toContain('Floor 20');
+  // It does not matter as whom he came the farthest.
+  const asFist = JSON.stringify({ fist: { wave: 23, points: 8000, time: 1100 } });
+  expect(await seen('profile', undefined, twenty, undefined, asFist)).toContain('Floor 23');
+  expect(await seen('world', signedIn, twenty, 'mine', asFist)).toContain('Floor 23');
+  expect(await seen('world', signedIn, twenty, 'other', asFist)).toContain('Floor 14');
+  // It says of whom, once there is a choice. A server from before there was one means the swordsman.
+  vi.stubGlobal('location', { search: '?try=languages,tower,tower_classes' });
+  expect(await seen('profile', undefined, twenty, undefined, asFist)).toContain('Floor 238,000 points in 18:20, as a Brawler');
+  expect(await seen('world', signedIn, null)).toContain('5,200 points in 10:40, as a Swordsman');
+  const asSeal = { ...signedIn, tower: { account: 'mine', record: { wave: 17, points: 6100, time: 700, calling: 'seal' } } } as Session;
+  expect(await seen('world', asSeal, null)).toContain('Floor 176,100 points in 11:40, as a Seal Master');
 });
 
 it('has a tab for each mode on one page of boards, and asks for a board only when it is opened', async () => {
-  const { page, asked } = await open('boards', owner);
+  const { page, press, asked } = await open('boards', owner);
   expect(page.each('BUTTON').map((b) => page.text(b))).toEqual(['Infinite Tower', 'Realm', 'Dungeons', 'Arena']);
   expect(page.text()).toContain('The board of the Tower');
   expect(asked).toEqual(['/world/session']);
-  await page.press('Realm');
   // It is fetched only now.
-  for (let tries = 0; tries < 100 && !page.text().includes('Bình'); tries++) await act(async () => void (await new Promise((done) => setTimeout(done, 20))));
+  await press('Realm');
   // In the words of his own class, as on his profile.
   expect(page.text()).toContain('1BìnhGathered Essence14,860');
-  await page.press('Arena');
+  await press('Arena');
   expect(page.text()).toContain('Đông');
   await page.leave();
 });
 
 it('keeps the board of the Tower while there is no server, and names the dungeons only where they have boards', async () => {
-  const { page } = await open('boards', undefined);
+  const { page, press } = await open('boards', undefined);
   expect(page.text()).toContain('The board of the Tower');
-  await page.press('Realm');
+  await press('Realm');
   expect(page.text()).toContain('Cannot reach the server.');
   await page.leave();
   vi.resetModules();
   const closed = await open('boards', { ...owner, boards: undefined });
   expect(closed.page.button('Dungeons')).toBeUndefined();
-  await closed.page.press('Realm');
+  await closed.press('Realm');
   expect(closed.page.text()).toContain('The server has not opened this board yet.');
   await closed.page.leave();
 });

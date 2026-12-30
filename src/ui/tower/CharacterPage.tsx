@@ -19,17 +19,17 @@ import { Figures } from './Figures';
 import type { Place } from './place';
 
 function Rank() {
-  const t = useT('tower');
+  const t = useVoice();
   const index = useHud((s) => s.rank);
   const points = useHud((s) => s.rankPoints);
   const floor = useHud((s) => s.rankFloor);
   const next = useHud((s) => s.rankNext);
-  const goal = t('fight.rankGoal', { points: Math.round(next - points), rank: rankAt(index + 1).name });
+  const goal = t('fight.rankGoal', { points: Math.round(next - points), rank: rankAt(t, index + 1) });
   return (
     <div className="page-rank">
       <p className="page-run">
         <span className="page-run__at display" lang="vi">
-          {rankAt(index).name}
+          {rankAt(t, index)}
         </span>
         <span>{rankIn(t, index)}</span>
       </p>
@@ -187,7 +187,8 @@ function Lasting() {
         <Figures
           rows={[
             [t('pages.souls'), share(met, KINDS.length)],
-            [t('pages.forged'), share(forged, FAMILIES.length * MAX_TIER)],
+            // Whoever carries no blades does not lack any.
+            ...(arms ? ([[t('pages.forged'), share(forged, FAMILIES.length * MAX_TIER)]] as const) : []),
             [t('pages.marks'), share(marks, 3 * KINDS.length)],
             ...(arms ? ([[t('title.arms'), ARMS[arms].name]] as const) : []),
           ]}

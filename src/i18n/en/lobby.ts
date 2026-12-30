@@ -22,6 +22,10 @@ export default area({
   leaving: '{name} is waiting to be deleted',
 
   // The tower
+  ownCalling: '{name}, like your fighter',
+  swordPlays: 'Souls circle you as flying swords, while you slash, parry and dash.',
+  fistPlays: 'No blade: one blow opens the next, and raised arms stop even a boss.',
+  sealPlays: 'Keep away: lure them into the circle you have drawn, then burst it.',
   startWith: 'Start with',
   firstSeason: 'First season',
   enterTower: 'Enter the Tower',

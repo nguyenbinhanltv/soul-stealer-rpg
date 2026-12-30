@@ -9,10 +9,11 @@ import { deflateRawSync } from 'node:zlib';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApi } from '../server/api.ts';
 import { Judge } from '../server/judge.ts';
-import { isPossible, Turnstile } from '../server/limits.ts';
+import { isLevel, isPossible, Turnstile } from '../server/limits.ts';
 import { DAILY, isDailyRun, PLAYER_HEADER, seedOf, tidyCode, tidyName, type Board, type Calling, type ExportLine, type Fate, type Pass, type RunDetails, type RunResult, type Standing, type Ticket } from '../server/protocol.ts';
 import { Shelf } from '../server/shelf.ts';
 import { dealt, disguise, Store, weekOf } from '../server/store.ts';
+import { SAME, TODAY } from '../src/storage/compat';
 
 const WEDNESDAY = Date.UTC(2026, 11, 23, 12);
 const HOUR = 3600_000;
@@ -88,11 +89,11 @@ async function open(store: Store | null = new Store(':memory:'), { shelf = new S
   /** Hands a run in. Unless the test says otherwise, the tape bears the player out. */
   const enter = (player: number, run: string, result: RunResult, name = `Player ${player}`, tape: unknown = result) => call('scores', { player, body: { run, name, ...result, tape: taped(tape) } });
   /** Waits until the judge has spoken. */
-  const heard = async (player: number, run: string, first: { status: number; answer: unknown }) => {
+  const heard = async (player: number, run: string, first: { status: number; answer: unknown }, calling?: Calling) => {
     let last = first;
     for (let tries = 0; (last.answer as Fate).state === 'checking' && tries < 3000; tries++) {
       await new Promise((done) => setTimeout(done, 10));
-      last = await call(`runs/${run}`, { player, headers: { 'X-Real-IP': `10.0.${tries >> 8}.${tries & 255}` } });
+      last = await call(`runs/${run}${calling ? `?calling=${calling}` : ''}`, { player, headers: { 'X-Real-IP': `10.0.${tries >> 8}.${tries & 255}` } });
     }
     return last;
   };
@@ -384,8 +385,7 @@ describe('the server', () => {
 });
 
 describe('the board of a calling', () => {
-  /** The server knows only the swordsman so far, but the file keeps whatever the rules on the shelf say. */
-  const fist = 'fist' as Calling;
+  const fist: Calling = 'fist';
   const lines = (store: Store, span: string) => store.top(span, 9).map(({ name, wave }) => [name, wave]);
   /** A run that has been replayed. */
   function count(store: Store, player: string, calling: Calling, result: RunResult, at: number, day: string | null = null) {
@@ -412,7 +412,8 @@ describe('the board of a calling', () => {
     expect(await of('2026-12-21')).toMatchObject({ week: '2026-12-21', earlier: null, later: '2026-12-28' });
     expect(await of('day')).toMatchObject({ day: '2026-12-30', earlier: null, later: null });
     expect((await of('all', 1, '&from=2')).rows).toMatchObject([{ place: 2, name: 'Player 2', wave: 7 }]);
-    for (const calling of ['fist', '', 'all', 'sword:all']) expect(await call(`scores?span=all&calling=${calling}`), calling).toEqual({ status: 400, answer: { error: 'request' } });
+    expect((await call('scores?span=all&calling=seal')).answer).toMatchObject({ calling: 'seal', total: 0, rows: [] });
+    for (const calling of ['archer', '', 'all', 'sword:all']) expect(await call(`scores?span=all&calling=${calling}`), calling).toEqual({ status: 400, answer: { error: 'request' } });
   });
 
   it('has the best run of each as that, and that of everybody the best of them all', () => {
@@ -464,11 +465,40 @@ describe('the board of a calling', () => {
     };
     expect(await hand('sword', 'fist')).toEqual({ status: 422, answer: { error: 'result' } });
     expect(store.doubts().map(({ doubt }) => doubt)).toEqual(['calling sword, replayed fist']);
-    for (const said of ['fist', '', null, 7, ['sword']]) expect(await hand(said, 'sword'), String(said)).toEqual({ status: 400, answer: { error: 'request' } });
+    for (const said of ['archer', '', null, 7, ['sword']]) expect(await hand(said, 'sword'), String(said)).toEqual({ status: 400, answer: { error: 'request' } });
+    // One that only the rules know, or that the page has not told of.
+    expect(await hand(undefined, 'fist')).toEqual({ status: 422, answer: { error: 'result' } });
     // A page from before says nothing, and neither do its rules.
     expect((await hand(undefined)).status).toBe(200);
     expect(lines(store, 'sword:all')).toEqual([['Player 1', 9]]);
     expect((await hand('sword', 'sword')).status).toBe(200);
+  });
+
+  it('takes the runs of every calling, says so with each ticket, and tells the place among all and among his own', async () => {
+    const { clock, call, heard, ticket, trial } = await open();
+    const hand = async (player: number, wave: number, calling?: Calling) => {
+      const run = await ticket();
+      clock.now += HOUR;
+      const body = { run, name: `Player ${player}`, ...reached(wave), ...(calling && { calling }), tape: taped({ ...reached(wave), calling }) };
+      const first = await call('scores', { player, body });
+      return { run, ...(await heard(player, run, first, calling)) };
+    };
+    expect((await trial()).callings).toEqual(['sword', 'fist', 'seal']);
+    await hand(1, 12, 'sword');
+    await hand(2, 9, 'seal');
+    await hand(3, 7, 'fist');
+    expect((await hand(4, 8, 'fist')).answer).toMatchObject({ state: 'placed', all: { place: 3, total: 4 }, own: { calling: 'fist', all: { place: 1, total: 2 }, week: { place: 1, total: 2 } } });
+    // A page from before there was a choice says nothing of a calling, and hears nothing of one.
+    const old = await hand(5, 5);
+    expect(old.answer).toMatchObject({ state: 'placed', all: { place: 5, total: 5 } });
+    expect(old.answer).not.toHaveProperty('own');
+    const board = async (calling: string) => ((await call(`scores?span=all${calling}`)).answer as Board).rows.map(({ name }) => name);
+    expect([await board(''), await board('&calling=sword'), await board('&calling=fist'), await board('&calling=seal')]).toEqual([
+      ['Player 1', 'Player 2', 'Player 4', 'Player 3', 'Player 5'],
+      ['Player 1', 'Player 5'],
+      ['Player 4', 'Player 3'],
+      ['Player 2'],
+    ]);
   });
 
   it('is filled with what the version before it has left, which goes on with the file as before', () => {
@@ -530,6 +560,106 @@ describe('the board of a calling', () => {
     store.close();
     old.close();
   }, 30_000);
+});
+
+describe('whoever is not the swordsman', () => {
+  /** One file and one folder of rules, as the servers of one release after the other have them. */
+  function house() {
+    const [file, place] = [join(folder(), 'board.sqlite'), join(folder(), 'rules')];
+    let now = WEDNESDAY;
+    let here: Awaited<ReturnType<typeof open>> | undefined;
+    /** Another server takes over, with the rules of this version. All of them come to the same here, which nobody can know. */
+    const release = async (version: number) => {
+      if (here) now = here.clock.now;
+      here?.close();
+      const shelf = new Shelf(place);
+      shelf.own = shelf.put(`${rulesOf()}\n// ${version}`);
+      return (here = await open(new Store(file), { shelf, now }));
+    };
+    const hand = async (player: number, run: string, calling: Calling, wave = 9) => {
+      const { call, heard } = here!;
+      const body = { run, name: `Player ${player}`, ...reached(wave), calling, tape: taped({ ...reached(wave), calling }) };
+      const { status, answer } = await heard(player, run, await call('scores', { player, body }), calling);
+      return status === 200 ? (answer as Standing).state : (answer as { error: string }).error;
+    };
+    const names = async (more = '') => ((await here!.call(`scores?span=all${more}`)).answer as Board).rows.map(({ name }) => name);
+    return { release, hand, names };
+  }
+
+  it('plays by the rules of the server, or was in the middle of his run when they came', async () => {
+    const { release, hand, names } = house();
+    const first = await release(1),
+      old = first.shelf.own!;
+    const [across, late] = [await first.ticket(), await first.ticket()];
+    first.clock.now += HOUR;
+    const second = await release(2);
+    // The old rules give out tickets as before, however often somebody asks, and that changes nothing.
+    const asked: string[] = [];
+    for (let i = 0; i < 10; i++) {
+      asked.push(await second.ticket(old));
+      second.clock.now += 60_000;
+    }
+    second.clock.now += HOUR;
+    for (const run of [asked[0], asked[9]]) expect(await hand(1, run, 'seal')).toBe('rules');
+    expect(await hand(1, asked[4], 'fist')).toBe('rules');
+    expect([await names(), await names('&calling=seal'), await names('&calling=fist')]).toEqual([[], [], []]);
+    expect(await hand(2, across, 'seal')).toBe('placed');
+    // Nor does a restart change anything.
+    const again = await release(2);
+    expect(await hand(1, asked[1], 'seal')).toBe('rules');
+    expect(await hand(1, await again.ticket(old), 'seal')).toBe('rules');
+    expect(await hand(3, late, 'fist')).toBe('placed');
+    expect((await names()).sort()).toEqual(['Player 2', 'Player 3']);
+    // By the rules of today he is welcome, and the swordsman is by those of any day.
+    expect(await hand(4, asked[2], 'sword', 12)).toBe('placed');
+    expect(await names('&calling=sword')).toEqual(['Player 4']);
+  }, 30_000);
+
+  it('is told with the ticket by which rules the server plays, and counts by them', async () => {
+    const { release, hand, names } = house();
+    const old = (await release(1)).shelf.own!;
+    const { call, shelf, clock } = await release(1);
+    expect(shelf.own).toBe(old);
+    const { run, rules } = (await call('runs', { body: { rules: old } })).answer as Ticket;
+    clock.now += HOUR;
+    expect([rules, await hand(1, run, 'seal'), await names('&calling=seal')]).toEqual([old, 'placed', ['Player 1']]);
+    const next = await release(2);
+    expect(((await next.call('runs', { body: { rules: old } })).answer as Ticket).rules).toBe(next.shelf.own);
+  }, 30_000);
+
+  it('goes on with a run of a release that was taken back', async () => {
+    const { release, hand } = house();
+    await release(1);
+    const newer = await release(2);
+    const run = await newer.ticket();
+    newer.clock.now += 60_000;
+    const back = await release(1);
+    const late = await back.ticket(newer.shelf.own);
+    back.clock.now += HOUR;
+    expect([await hand(1, run, 'fist'), await hand(2, late, 'fist')]).toEqual(['placed', 'rules']);
+  }, 30_000);
+
+  it('cannot ask for older rules just before a release and be let in with them after it', async () => {
+    const { release, hand, names } = house();
+    const old = (await release(1)).shelf.own!;
+    const second = await release(2);
+    const [sly, fair] = [await second.ticket(old), await second.ticket()];
+    second.clock.now += HOUR;
+    await release(3);
+    expect([await hand(1, sly, 'seal'), await hand(2, fair, 'seal'), await hand(3, sly, 'sword')]).toEqual(['rules', 'placed', 'placed']);
+    expect(await names('&calling=seal')).toEqual(['Player 2']);
+  }, 30_000);
+
+  it('is the only one who is asked for them: the swordsman comes to the same by all that are kept', () => {
+    expect(SAME.size).toBeGreaterThan(6);
+    for (const rules of SAME) {
+      // From a server that came with these, with others, or that did not say.
+      const tickets = [rules, 'another', null].map((own) => ({ rules, own }));
+      expect(tickets.map((ticket) => isLevel('sword', ticket, TODAY)), rules).toEqual([true, true, true]);
+      for (const calling of ['fist', 'seal'] as const) expect(tickets.map((ticket) => isLevel(calling, ticket, TODAY)), rules).toEqual([true, false, false]);
+    }
+    expect(isLevel('fist', { rules: null, own: null }, TODAY)).toBe(false);
+  });
 });
 
 describe('the file', () => {

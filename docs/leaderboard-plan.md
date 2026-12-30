@@ -125,7 +125,7 @@ A tape may take 1 MB on the way, which is about two hours of a restless thumb. E
 |---|---|
 | Made-up scores | the replay |
 | Someone else's tape | another ticket has another seed |
-| Easier rules from an old version | only what is on the shelf, a week at most |
+| Easier rules from an old version | only what is on the shelf, a week at most, and for anybody but the swordsman only what the server came with |
 | Keeping the server busy | per address 30 results in 10 minutes; at most 3 waiting per player and 32 MB in all; three hours of play per run; short runs first; one thread, low priority, three minutes |
 | A tape that unpacks without end | a limit on what it may unpack to, in the worker |
 | Guessing a code | 31⁸ codes, ten minutes, ten tries per address |

@@ -91,6 +91,7 @@ export default area({
   cycleTarget: 'cycleTarget',
   thrust: 'thrust',
   still: 'still',
+  ward: 'blow stopped with Hộ Thể',
   parry: 'parry',
   // The keys of a brawler, who has other skills on them, and one more
   slash_fist: 'punch',

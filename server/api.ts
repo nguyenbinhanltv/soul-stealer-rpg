@@ -2,8 +2,8 @@
 import { once } from 'node:events';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Judge } from './judge.ts';
-import { isPossible, LENIENCE, Turnstile } from './limits.ts';
-import { isCalling, isKey, isSpan, LONGEST_REQUEST, PLAYER_HEADER, seasonOf, tidyCode, tidyName, type Fate, type Refusal, type RunResult, type Signed, type Ticket } from './protocol.ts';
+import { isLevel, isPossible, LENIENCE, Turnstile } from './limits.ts';
+import { CALLINGS, isCalling, isKey, isSpan, LONGEST_REQUEST, PLAYER_HEADER, seasonOf, tidyCode, tidyName, type Calling, type Fate, type Refusal, type RunResult, type Signed, type Ticket } from './protocol.ts';
 import { isAccount, playerMark, type Signer } from './receipt.ts';
 import { dayOf, lastsOf, type Store } from './store.ts';
 
@@ -85,8 +85,8 @@ export function createApi(desk: Desk | null, clock: () => number = Date.now) {
   /** Takes a run in. One that would change the board waits for the judge, and so does one that is to get a receipt. Any
    * other has its answer at once. */
   async function handIn({ store, judge, signer }: Desk, request: IncomingMessage): Promise<Fate> {
-    const { run, name: given, wave, points, kills, time, tape, calling = 'sword', prove } = await readJson(request, LONGEST_REQUEST);
-    const key = keyOf(request);
+    const { run, name: given, wave, points, kills, time, tape, calling: said, prove } = await readJson(request, LONGEST_REQUEST);
+    const key = keyOf(request), calling = said === undefined ? 'sword' : said;
     if (!key || !isKey(run) || !isCalling(calling)) throw new Refused('request');
     const name = tidyName(given);
     if (!name) throw new Refused('name');
@@ -97,8 +97,9 @@ export function createApi(desk: Desk | null, clock: () => number = Date.now) {
     if (claim.state === 'counted') {
       // His browser may not have heard the first answer.
       store.rename(player, name);
-      return fateOf({ store, judge }, run, player, claim.day);
+      return fateOf({ store, judge }, run, player, claim.day, said === undefined ? null : calling);
     }
+    if (!isLevel(calling, claim, ownRules(judge))) throw new Refused('rules');
     const result = { wave, points, kills, time } as RunResult;
     const elapsed = (now - claim.started) / 1000;
     if (!isPossible(result, elapsed, calling)) throw new Refused('result');
@@ -107,7 +108,10 @@ export function createApi(desk: Desk | null, clock: () => number = Date.now) {
     // A receipt is worth a replay only while the judge has time, and there is none for a trial. The run itself is never
     // turned down for it.
     const wanted = counts || (prove === true && !!signer && claim.day === null && !store.crowded(player));
-    if (claim.rules === null || !wanted) return store.record(run, player, name, result, now, claim.day, calling);
+    if (claim.rules === null || !wanted) {
+      store.record(run, player, name, result, now, claim.day, calling);
+      return fateOf({ store, judge }, run, player, claim.day, said === undefined ? null : calling);
+    }
     const evidence = { rules: claim.rules, tape: tapeOf(tape), longest: Math.ceil(elapsed + LENIENCE) };
     if (store.crowded(player)) throw new Refused('busy');
     store.queue(run, player, name, result, evidence, now, claim.day, calling);
@@ -115,18 +119,27 @@ export function createApi(desk: Desk | null, clock: () => number = Date.now) {
     return { state: 'checking' };
   }
 
-  function fateOf({ store, judge }: Desk, run: string, player: string, day: string | null): Fate {
-    const fate = store.fate(run, player, clock(), day);
+  /** Without a calling, as a page from before there was a choice asks, it says nothing of his place among his own. */
+  function fateOf({ store, judge }: Desk, run: string, player: string, day: string | null, calling: Calling | null): Fate {
+    const fate = store.fate(run, player, clock(), day, calling);
     if (fate === 'result') throw new Refused('result');
     // It may have been left behind by a server that has gone since.
     if (fate.state === 'checking') judge.wake();
     return fate;
   }
 
-  function deal(store: Store, rules: string, daily: boolean): Ticket {
+  /** The rules this server came with. */
+  function ownRules({ shelf: { own } }: Judge): string {
+    // This is the server's own fault, not that of an old page.
+    if (!own) throw new Refused('down');
+    return own;
+  }
+
+  function deal(store: Store, rules: string, daily: boolean, own: string): Ticket {
     const now = clock();
-    const run = store.begin(now, rules, daily);
-    return daily ? { run, day: dayOf(now), lasts: lastsOf(now) } : { run };
+    const run = store.begin(now, rules, daily, own);
+    const deal = { run, callings: [...CALLINGS], rules: own };
+    return daily ? { ...deal, day: dayOf(now), lasts: lastsOf(now) } : deal;
   }
 
   async function answer(request: IncomingMessage): Promise<unknown> {
@@ -146,7 +159,8 @@ export function createApi(desk: Desk | null, clock: () => number = Date.now) {
       const player = store.playerOf(own(gates.reads));
       const claim = isKey(ticket) && store.claim(ticket, player, clock());
       if (!claim || claim.state !== 'counted') throw new Refused('ticket');
-      return fateOf(desk, ticket, player, claim.day);
+      const calling = searchParams.get('calling');
+      return fateOf(desk, ticket, player, claim.day, isCalling(calling) ? calling : null);
     }
 
     const proven = request.method === 'GET' && /^\/api\/receipts\/([^/]+)$/.exec(pathname)?.[1];
@@ -167,10 +181,9 @@ export function createApi(desk: Desk | null, clock: () => number = Date.now) {
       case 'POST /api/runs': {
         admit(gates.runs, request);
         const { rules, daily } = await readJson(request);
-        // This is the server's own fault, not that of an old page.
-        if (!shelf.own) throw new Refused('down');
+        const own = ownRules(judge);
         if (typeof rules !== 'string' || !shelf.use(rules, clock())) throw new Refused('rules');
-        return deal(store, rules, daily === true);
+        return deal(store, rules, daily === true, own);
       }
 
       case 'POST /api/scores':

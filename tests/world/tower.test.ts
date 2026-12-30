@@ -13,7 +13,7 @@ import { towerVersion, type WorldStore } from '../../server/world/store';
 import { RECEIPT_LASTS, seasonOf } from '../../server/protocol';
 import { playerMark, Reader, Signer, type Receipt } from '../../server/receipt';
 import { BONDS, ENEMIES, FORMATIONS } from '../../src/game/config';
-import { blankProfile, join, KEPT, readProfile, type TowerProfile } from '../../src/tower/profile';
+import { blankProfile, join, KEPT, readProfile, readSent, type TowerProfile } from '../../src/tower/profile';
 import { ashFor, DAILY_ASH } from '../../src/tower/rewards';
 import { SHARED } from '../../src/tower/settings';
 import { strength } from '../../src/world/build';
@@ -150,7 +150,7 @@ describe.skipIf(!url)('the Tower on the account', () => {
       expect((await b.read()).tower).toEqual({ account, record: null });
       await a.tower({ action: 'save', version: 0, profile: red });
       expect(red.record).not.toBeNull();
-      expect((await b.read()).tower).toEqual({ account, record: red.record });
+      expect((await b.read()).tower).toEqual({ account, record: { ...red.record, calling: 'sword' } });
       await guest.post({ ...fighter });
       expect(await guest.read()).not.toHaveProperty('tower');
     });
@@ -220,6 +220,22 @@ describe.skipIf(!url)('the Tower on the account', () => {
       for (const order of [{ action: 'save' }, { action: 'import', id: randomUUID() }])
         expect(await b.tower({ ...order, version, profile: { ...profile, proven: forged } })).toMatchObject({ status: 200, version, profile });
       expect(await kept()).toEqual(profile.proven);
+    }), 60_000);
+
+  it('keeps the farthest run of each calling, and proves each by its own receipts', () =>
+    tower(async (t) => {
+      const [a] = await pair(t);
+      const mine = some({ record: run(9), callings: { fist: { record: run(14) } } });
+      const forged = { ...mine, callings: { ...mine.callings, seal: { record: null, proven: { ...run(500), season: 1, at: 5 } } } };
+      expect((await a.tower({ action: 'save', version: 0, profile: forged })).profile).toEqual(mine);
+      const { account } = await a.tower();
+      const prove = async (calling: Receipt['calling'], wave: number) => (await a.tower({ action: 'receipt', receipt: signed(account, { ...run(wave), calling }) })).profile;
+      expect((await prove('fist', 12)).callings).toMatchObject({ fist: { record: run(14), proven: run(12) } });
+      expect((await a.read()).tower).toEqual({ account, record: { ...run(14), calling: 'fist' } });
+      const both = await prove('seal', 10);
+      expect(both).toMatchObject({ record: run(9), proven: null, callings: { fist: { record: run(14), proven: run(12) }, seal: { record: run(10), proven: run(10) } } });
+      // A board from before there was a choice says nothing, and means the swordsman.
+      expect(await prove(undefined, 11)).toMatchObject({ record: run(11), proven: run(11), callings: both.callings });
     }), 60_000);
 
   it('keeps names of the game only, and never a list that looks like one', () =>
@@ -789,7 +805,7 @@ it.skipIf(!url)('balances to the last bit of ash after five hundred runs, import
         }
         expect(answer.status, JSON.stringify(answer.error)).toBe(200);
         who.seen[n] = answer.version;
-        expect(holds(readProfile(answer.profile), { ...mine, proven: null })).toEqual([]);
+        expect(holds(readProfile(answer.profile), readSent(mine)!)).toEqual([]);
         who.has = readProfile(answer.profile);
       }
     }

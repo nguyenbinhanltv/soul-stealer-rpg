@@ -45,7 +45,7 @@ function fight(seed: number, seconds: number, wave = 6): GameEvent[] {
   const bot = new SealBot(seed);
   return Array.from({ length: seconds * 60 }, () => field.tap(bot.decide(field.state))).flat();
 }
-const played = fight(5, 120);
+const played = fight(6, 120);
 const acts = only(played, 'act');
 
 describe('her keys and her buttons', () => {

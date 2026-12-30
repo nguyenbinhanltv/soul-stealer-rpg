@@ -5,7 +5,7 @@ import { KINDS } from '../../../engine/souls';
 import { BLADES, MAX_TIER } from '../../../game/config';
 import type { Say } from '../../../i18n';
 import type { TowerState } from '../../../net/tower';
-import { blankProfile, farther, ROOM, type Lists, type Reach, type RushMode, type TowerProfile } from '../../../tower/profile';
+import { blankProfile, farther, OTHERS, ROOM, type Climb, type Lists, type Reach, type RushMode, type TowerProfile } from '../../../tower/profile';
 import { clock, countIn } from '../../format';
 
 /** What stands in one place, and in small letters what else there is to say of it. Null where there is nothing. */
@@ -39,6 +39,13 @@ function table(t: Say): [id: string, name: string, of: (profile: TowerProfile) =
   return [
     ['record', t('pages.bestRun'), ({ record }) => reach(record)],
     ['proven', t('saves.proven'), ({ proven }) => reach(proven)],
+    ...OTHERS.flatMap((id): ReturnType<typeof table> => {
+      const named = (what: string) => t('saves.ofCalling', { what, name: t(`glossary.${id}`) });
+      return [
+        ['record-' + id, named(t('pages.bestRun')), ({ callings }) => reach(callings[id]?.record ?? null)],
+        ['proven-' + id, named(t('saves.proven')), ({ callings }) => reach(callings[id]?.proven ?? null)],
+      ];
+    }),
     ['souls', t('pages.souls'), ({ foes }) => share(Object.keys(foes).length, KINDS.length)],
     ['kills', t('run.kills'), ({ foes }) => count(sum(Object.values(foes)))],
     ['forged', t('pages.forged'), (profile) => (forged(profile) > FIRST ? share(forged(profile), Object.keys(BLADES).length * MAX_TIER) : null)],
@@ -60,8 +67,9 @@ export const linesOf = (t: Say, sides: readonly TowerProfile[]): Line[] =>
     .map(([id, name, of]) => ({ id, name, cells: sides.map(of) }))
     .filter(({ cells }) => cells.some(Boolean));
 
-/** Whether the farthest run is one that only his devices tell of. It stands on no board. */
-export const unproven = ({ record, proven }: TowerProfile): boolean => !!record && (!proven || farther(record, proven));
+/** Whether the farthest run, as whomever, is one that only his devices tell of. It stands on no board. */
+export const unproven = (profile: TowerProfile): boolean =>
+  [profile, ...Object.values(profile.callings)].some(({ record, proven }: Climb) => !!record && (!proven || farther(record, proven)));
 
 /** The builds that have got a number, because another one has the same name. */
 export const renamed = (both: TowerProfile, ...sides: TowerProfile[]): string[] => {

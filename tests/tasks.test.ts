@@ -43,7 +43,12 @@ async function open(what: 'page' | 'line' | 'recap' | 'week', ...answers: (TaskV
     week: () => h(Week),
   };
   const page = await stage(pages[what]);
-  const settle = () => act(async () => void (await new Promise((done) => setTimeout(done, 20))));
+  // What a page fetches of itself takes longer than that the first time.
+  const settle = () =>
+    act(async () => {
+      await new Promise((done) => setTimeout(done, 20));
+      await vi.dynamicImportSettled();
+    });
   await settle();
   const press = async (name: string) => {
     await page.press(name);
