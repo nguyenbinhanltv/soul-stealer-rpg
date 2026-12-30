@@ -179,6 +179,7 @@ export const fist: Rules = {
     } else if (isChain(id)) {
       const { family } = craft.link!;
       begin(z, p, skill);
+      if (!z.notice) p.free = z.t + chain.guards;
       turnTo(z, p, id);
       // Broken off or not, it takes another hit to open it again.
       craft.link = undefined;

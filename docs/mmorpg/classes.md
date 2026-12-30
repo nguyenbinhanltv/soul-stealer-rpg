@@ -137,7 +137,7 @@ Số nằm ở [`crafts/fist.ts`](../../src/world/crafts/fist.ts), luật ở [`
 | E | **Hộ Thể:** chặn mọi đòn từ nửa vòng trước mặt, đi 60% tốc độ | Hồi 10 giây | Lướt, ngã hoặc choáng nặng thì mất thế và mất nấc | Vẫn dựng |
 | E | **Phát Kình,** thay Hộ Thể khi đang dựng thế. Đủ ba nấc thì tự ra | Đang Hộ Thể | Trước khung 8 | Vẫn ra |
 | R | **Địa Chấn:** dập đất, nổ lần hai 90 khung sau ở đúng chỗ cũ, cả hai lần làm ngã địch nhỏ | Vòng quanh nút đầy nhờ đòn trúng | Trước khung 24, mất nửa vòng. Sau đó lần nổ hai vẫn tới, trừ khi người dùng chết | Vẫn dập |
-| F | **Liên Hoàn:** hai quyền thấp, rồi đòn kết theo chiêu vừa trúng, mang hệ của chiêu đó | Một chiêu vừa trúng trong 4 giây | Mất các nhịp sau, cửa sổ không mở lại | Vẫn ra theo hướng nhìn |
+| F | **Liên Hoàn:** hai quyền thấp, rồi đòn kết theo chiêu vừa trúng, mang hệ của chiêu đó | Một chiêu vừa trúng trong 4 giây | Mất các nhịp sau, cửa sổ không mở lại. Ở Thế Giới Mở, từ khung 19 đỡ được và bỏ đòn kết | Vẫn ra theo hướng nhìn |
 
 | Vừa trúng bằng | Đòn kết | Chạm ai |
 | --- | --- | --- |
@@ -153,7 +153,18 @@ Số nằm ở [`crafts/fist.ts`](../../src/world/crafts/fist.ts), luật ở [`
 - **Mỗi nửa giây** máy chủ nhắc lại Hộ Thể còn đứng, cho người vừa tới gần. Trang tự khép thế nếu quá hai lần không nghe gì.
 - **Màu:** gió `#cbf8ff` và bụi. Màu hệ chỉ ở nắm đấm, vạch nấc, vết nứt, răng cưa và viền đòn kết. Tường bụi màu xám để không lẫn với màu cảnh báo.
 - **Không có tiếng gốc mới:** mọi tiếng là tiếng có sẵn đổi tông, vì cả game chỉ được dùng 60 giây âm thanh.
-- **Cân bằng:** `node scripts/verify/world-balance.mjs --skills=fist --trips=60`. So với chỉ dùng Song Kình, tu vi và tro mỗi giờ từ −3,6% (rừng, nhóm bốn) đến +2,8% (rừng, một mình). Máy chơi giả lập đỡ chuẩn mọi đòn, nên Hộ Thể không lợi cho nó bằng cho người thật. Dựng thế và dập đất mỗi khi có thể thì nhóm bốn đi săn chậm hơn 16%, vì quái chết trước khi đòn ra.
+- **Đỡ sau quyền thứ hai** (`chain.guards`, từ ngày 30/12/2026, chỉ ở Thế Giới Mở). Trước đây đang Liên Hoàn thì 40 khung không đỡ được. Trong khoảng 100 đòn quái ra mỗi chuyến qua cổng, 75 đòn rơi vào lúc đó: Võ phu mất 1.015 HP mỗi chuyến thay vì 156 khi chỉ có Song Kình, và trung vị là hai lần gục. Nay từ khung 19, ngay sau quyền thấp thứ hai, bấm đỡ là thoát ra và mất đòn kết. Lướt vẫn phải chờ `cancelFrom`. Không khung nào của chiêu đổi, trong trận đấu không có gì đổi.
+
+  | 60 chuyến qua cổng, một mình | Trước | Sau |
+  | --- | ---: | ---: |
+  | Số lần gục, trung vị một chuyến | 2 | 0 |
+  | Tu vi mỗi giờ | 984 | 1.008 |
+  | So với chỉ dùng Song Kình | −1,8% | +1,5% |
+
+  Đã thử: chỉ nhận nửa sát thương khi đang Liên Hoàn (còn 1 lần gục), không ai ngắt được (còn 2). Đỡ được từ khung 10 hoặc 18 thì không gục, mất khoảng 510 và 521 HP mỗi chuyến. Từ khung 24 thì mất 743 HP và ở rừng có 3 lần gục trong 60 chuyến. Từ khung 26, đúng lúc đòn kết trúng, thì trung vị ở cổng lại là 2 lần gục. Chọn 19 vì hai quyền thấp vẫn đánh trọn và không ai gục trong 120 chuyến.
+
+  Cái giá nằm ở nhóm đông. Máy chơi giả lập đỡ mọi đòn đỡ được, nên trong nhóm nó bỏ đòn kết cả khi không nguy hiểm: nhóm bốn toàn Võ phu trước đây chỉ kém 1–3% so với một chiêu, nay kém 9–13%. Người thật được chọn giữa đỡ và đánh nốt. Đòn kết mất đi đắt như vậy vì cách chia thưởng trong nhóm.
+- **Cân bằng:** `node scripts/verify/world-balance.mjs --skills=fist --trips=60`. So với chỉ dùng Song Kình, 60 chuyến: đi một mình tu vi mỗi giờ +2,5% (rừng) và +1,5% (cổng), nhóm hai −5,4% và −3,1%, nhóm bốn toàn Võ phu −13,2% và −8,7%. Máy chơi giả lập đỡ chuẩn mọi đòn, nên Hộ Thể không lợi cho nó bằng cho người thật. Dựng thế và dập đất mỗi khi có thể thì nhóm bốn đi săn chậm hơn 16%, vì quái chết trước khi đòn ra.
 - **Xem hình:** `node scripts/verify/world-skills.mjs --calling fist`. Bốn Võ phu ở Quỷ Môn dùng nhiều nhất 52 lượt vẽ trên `low` (trần 62) và 70 trên `medium` (trần 96).
 
 ### Bốn chiêu của Trận sư

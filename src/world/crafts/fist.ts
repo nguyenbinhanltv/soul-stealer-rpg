@@ -155,6 +155,9 @@ export const more = 0.35;
 /** Liên Hoàn: for how many ticks after a hit it can be used, its two low blows, and the three ways it ends. */
 export const chain = {
   window: 240,
+  /** From this frame on, right after the second low blow, a guard gets him out of it in the open, and the last blow is lost. A
+   * dash has to wait for `cancelFrom` there too. In a match he is bound as long as it takes. */
+  guards: 19,
   blow: { reach: 2.6, half: 0.9, power: 0.4 },
   /** Through everybody on a line, so many metres to either side of it. */
   thrust: { reach: 4, half: 0.6, power: 1.25 },
@@ -167,6 +170,9 @@ const endings = { rush: 'chain_thrust', ward_out: 'chain_push', quake: 'chain_wh
 export type Opener = keyof typeof endings;
 export type Chain = (typeof endings)[Opener];
 export const isChain = (id: string): id is Chain => id.startsWith('chain_');
+/** He is in one of them, and far enough to guard. */
+export const guardsOut = ({ anim, until }: { anim: string; until: number }, tick: number) =>
+  isChain(anim) && tick >= until - skills[anim].total + chain.guards;
 /** How far each of them is drawn, and how far off he looks for somebody to face. */
 export const spans: Record<Chain, number> = { chain_thrust: chain.thrust.reach, chain_push: chain.push.reach, chain_whirl: chain.whirl.reach };
 

@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { Interest } from '../../server/world/interest';
 import { freshHero } from '../../src/world/build';
+import { chain, skills } from '../../src/world/crafts/fist';
 import { actor } from '../../src/world/hits';
 import { features, unlock } from '../../src/world/journey';
 import { LocalMotion } from '../../src/world/prediction';
@@ -105,6 +106,21 @@ it('previews a guard only for an incoming attack on this player, without grantin
   motion.receive({ ...f, ack: 1 }, p, 1100);
   motion.press(2, { ...neutral(), keys: key.slash }, 1101, { ...f, aimed: [] }, p, [foe]);
   expect(see(1116).anim).toBe('slash_1');
+});
+
+it('previews a guard out of a chain as soon as the server lets him, and not in a match', () => {
+  const { total } = skills.chain_thrust;
+  for (const [at, duel, seen] of [[chain.guards - 1, false, 'chain_thrust'], [chain.guards, false, 'guard'], [chain.guards, true, 'chain_thrust']] as const) {
+    const { p, f, motion, see } = atLake();
+    const foe = actor('m1', 'wisp', pt(origin.x, origin.z - 5), 20);
+    foe.warn = f.tick + 8;
+    f.aimed = [foe.id];
+    if (duel) f.duel = {} as Frame['duel'];
+    Object.assign(p, { calling: 'fist', anim: 'chain_thrust', until: f.tick - at + total });
+    motion.receive(f, p, 1000);
+    motion.press(1, { ...neutral(), keys: key.slash }, 1000, f, p, [foe]);
+    expect(see(1016).anim, at + ' ' + duel).toBe(seen);
+  }
 });
 
 it('ignores a stale action after a reconnect, death or failed socket send', () => {
