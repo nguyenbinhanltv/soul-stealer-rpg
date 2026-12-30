@@ -9,6 +9,8 @@ export interface Feel {
   shake?: number;
   /** A direction on the ground, and how far the view is pushed along it, in metres. */
   kick?: readonly [x: number, z: number, metres: number];
+  /** A share of its distance that the view goes back, and for how many seconds. */
+  back?: readonly [share: number, seconds: number];
   /** Seconds for which time stands still. */
   stop?: number;
   /** Of two stops in short order only the first one counts, unless the second weighs more. */
@@ -25,7 +27,7 @@ export const ALWAYS = 2;
 const HEFT: Record<EnemyKind, number> = { husk: 1, wisp: 0.8, toad: 1, spider: 1.2, mada: 1, kasa: 1.2, brute: 2.2, gate: 0, warden: 0, rival: 0, dragon: 0, giant: 0, fox: 0 };
 const ELITE = 0.8;
 /** What he does with his own hands, as opposed to his flying blades. */
-const BY_HAND: ReadonlySet<DamageSource> = new Set<DamageSource>(['katana', 'thrust', 'issen', 'parry', 'hurl', 'turned', 'crescent', 'rush', 'burst', 'quake', 'chain']);
+const BY_HAND: ReadonlySet<DamageSource> = new Set<DamageSource>(['katana', 'thrust', 'issen', 'parry', 'hurl', 'turned', 'crescent', 'rush', 'burst', 'quake', 'chain', 'grand', 'unseal']);
 /** So many who fall within so many seconds are one great blow. */
 export const REAPED = { count: 3, within: 0.25 };
 /** For so long time crawls after the last of a wave. */

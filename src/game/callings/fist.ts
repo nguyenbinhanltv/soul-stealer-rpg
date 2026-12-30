@@ -1,6 +1,6 @@
 /** Võ phu, the fist fighter: two fists, and the wind that their hits gather. */
 import { DIPPER, FORMS, SLASH, TICK } from '../config';
-import { bearBlow, bears, breakOff, burst, closeIn, deepen, follow, forsake, freshFist, goOn, halt, inward, isRooted, isStanding, layPalms, leap, meet, stopsBlow, stopsFoe, strikeGround, tend, tryChain, tryQuake, tryRush, tryWard } from '../fist';
+import { bearBlow, bears, breakOff, burst, closeIn, deepen, follow, forsake, freshFist, goOn, halt, inward, isRooted, isStanding, layPalms, leap, meet, standFast, stopsBlow, stopsFoe, strikeGround, tend, tryChain, tryQuake, tryRush, tryWard } from '../fist';
 import { ANSWERED, FIST } from '../fistTable';
 import type { Blow, Calling } from './calling';
 
@@ -39,6 +39,7 @@ export const fist: Calling = {
   blows: [punch(0), punch(1), third],
   forms,
   meets: meet,
+  hears: standFast,
   keys: {
     /** Song Kình. */
     q: { heed: tryRush, strike: layPalms, carry: (w) => (leap(w) ? 'through' : null), arrive: halt },

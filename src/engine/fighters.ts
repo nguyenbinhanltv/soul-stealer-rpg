@@ -2,14 +2,17 @@
  * What the page is told of the skills of whoever fights in the Tower, in the words of the open world, so that both show them with the
  * same signs, rings and reasons (src/ui/crafts). Each calling has an entry of its own. The swordsman has none: his bars are older.
  */
+import { kneelingLord } from '../game/blows';
 // Before fist.ts: the two know each other, and only this way round is each there when the other needs it.
 import '../game/callings';
-import { kneelingLord, rushRests, wardRests } from '../game/fist';
+import { rushRests, wardRests } from '../game/fist';
 import { FIST } from '../game/fistTable';
+import { drawRests, lackOf as lacksIn, shiftRests, strokesOf } from '../game/seal';
 import type { CallingId, SimState } from '../game/types';
 import type { Slot } from '../slots';
 import { lackOf, type Reason, type Seen } from '../world/crafts/craft';
 import { felt, skills, stages } from '../world/crafts/fist';
+import * as seal from '../world/crafts/seal';
 import type { Marks } from '../world/frames';
 import { skillIn } from '../world/skills';
 import { HANDS } from './commands';
@@ -20,6 +23,8 @@ type Rest = readonly [left: number, whole: number];
 interface Fighter {
   craft(state: Readonly<SimState>): Seen | null;
   rests: Partial<Record<Slot, (state: Readonly<SimState>) => Rest>>;
+  /** What a skill lacks, where the ground and the foes of the pond have a say in it. Without this it is what the craft says. */
+  lacks?(state: Readonly<SimState>, id: string): Reason | null;
   /** A lord on his knees is within reach of the skill that ends him. */
   ends(state: Readonly<SimState>): boolean;
   /** What one of his skills does to the camera and the clock. */
@@ -40,6 +45,18 @@ function driven({ skill, stage, count, facing, x, z, toX, toZ }: Act): Feel | nu
   return { kick: along(facing, count ? push : push / 2), ...(count && { shake: 0.2, stop: 0.05 }) };
 }
 
+/**
+ * Of the skills of the master of seals only two shake the ground: the wide circle, from which the view steps back, and the one that
+ * bursts, by as much as was left of it. A circle that beats is felt by those in it.
+ */
+function written({ skill, stage, count, circle }: Act): Feel | null {
+  const shake: Marks['shake'] | undefined = seal.isWork(skill) ? seal.felt(skill, stage) : undefined;
+  if (!shake) return null;
+  const { back, seconds } = shake;
+  const left = (circle?.left ?? seal.unseal.strokes) / seal.unseal.strokes;
+  return { shake: back ? 0.4 : 0.14 + 0.2 * left, ...(back && { back: [back, seconds] }), ...(count && { stop: 0.06 }) };
+}
+
 const FIGHTERS: Partial<Record<CallingId, Fighter>> = {
   fist: {
     craft(state) {
@@ -57,6 +74,20 @@ const FIGHTERS: Partial<Record<CallingId, Fighter>> = {
     },
     ends: (state) => !!kneelingLord({ state }),
     feels: driven,
+  },
+  seal: {
+    craft({ seal }) {
+      if (!seal) return null;
+      const { charge, circle } = seal;
+      return { charge, circles: circle ? [{ id: circle.id, x: circle.x, z: circle.z, radius: circle.radius, left: strokesOf(circle), of: [circle.family] }] : [] };
+    },
+    rests: {
+      q: (state) => [state.seal?.shiftLeft ?? 0, shiftRests({ state })],
+      e: (state) => [state.seal?.drawLeft ?? 0, drawRests({ state })],
+    },
+    lacks: (state, id) => (id === 'inscribe' ? null : lacksIn({ state }, id as 'shift' | 'grand' | 'unseal')),
+    ends: (state) => !!kneelingLord({ state }),
+    feels: written,
   },
 };
 
@@ -80,7 +111,7 @@ export function skillsIn(state: Readonly<SimState>, craft: Seen | null): readonl
   return HANDS[calling].slots.map((slot) => {
     const { id } = skillIn(calling, slot, craft)!;
     const [rest, whole] = fighter.rests[slot]?.(state) ?? [0, 1];
-    const lacks = lackOf(calling, id, { craft });
+    const lacks = fighter.lacks ? (fighter.lacks(state, id) ?? undefined) : lackOf(calling, id, { craft });
     return { slot, id, rest, ready: lacks ? 0 : 1 - Math.min(1, rest / whole), lacks };
   });
 }

@@ -70,6 +70,13 @@ export default area({
   soulsFor_fist: 'Souls towards your next Nội Lực',
   lordNext_fist: ', comes with the next Liên Hoàn',
   kneels_fist: 'Beaten down. Liên Hoàn ends it',
+  // A master of seals
+  force_seal: 'Pháp Lực',
+  ronin_seal: names.seal,
+  slash_seal: 'Draw',
+  soulsFor_seal: 'Souls towards your next Pháp Lực',
+  lordNext_seal: ', comes with the next Khai Trận',
+  kneels_seal: 'Beaten down. Khai Trận ends it',
   // His bare fists do not let the lightning go.
   laden_fist: { one: '1 skill hit left', other: '{n} skill hits left' },
 

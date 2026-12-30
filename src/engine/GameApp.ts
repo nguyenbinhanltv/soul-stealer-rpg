@@ -23,6 +23,7 @@ import { BIOME_ORDER, CRESCENT, DUEL, GROVE, isBoss, isBossWave, isLord, OFFER, 
 import { bondOf, isBonded, wakenedBy } from '../game/bonds';
 import { isDaily } from '../game/daily';
 import { CALLINGS } from '../game/callings';
+import { STAGES } from '../game/sealTable';
 import { bellRested } from '../game/formation';
 import { isCutReady } from '../game/issen';
 import { lastingPower } from '../game/progression';
@@ -1613,6 +1614,7 @@ export class GameApp implements GameCommands {
         break;
       case 'act':
         if (event.skill === 'rush' && event.stage && event.count) this.explain('follows');
+        if (event.skill === 'inscribe' && event.stage === STAGES.inscribe.closes) this.explain('burns');
         break;
       case 'blowsFull':
         this.explain('blows');
@@ -1863,9 +1865,10 @@ export class GameApp implements GameCommands {
     }
   }
 
-  private feel({ shake, kick, stop, weight = 0, crawl = 0 }: Feel): void {
+  private feel({ shake, kick, back, stop, weight = 0, crawl = 0 }: Feel): void {
     if (shake) this.rig.shake(shake);
     if (kick) this.rig.kick(...kick);
+    if (back) this.rig.recede(...back);
     if (stop) this.freeze(stop, weight);
     if (this.settings.stops && this.settings.slowdown) this.slowLeft = Math.max(this.slowLeft, crawl);
   }
@@ -2122,7 +2125,7 @@ export class GameApp implements GameCommands {
     if (craft || current.craft) {
       patch.craft = alike(current.craft, craft);
       patch.skills = alike(current.skills, skillsIn(this.sim.state, craft));
-      patch.force = this.sim.state.fist?.force ?? 0;
+      patch.force = (this.sim.state.fist ?? this.sim.state.seal)?.force ?? 0;
       // Meanwhile it may have come after all.
       if (current.refused && (this.refusedLeft <= 0 || !patch.skills.some(({ slot, ready }) => slot === current.refused![0] && ready < 1))) patch.refused = null;
     }

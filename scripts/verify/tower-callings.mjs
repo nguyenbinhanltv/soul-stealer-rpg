@@ -1,10 +1,11 @@
-/** Võ phu in the Tower: what opens for him, his keys, a fight with each of the five lords, and runs that the server plays again.
+/** Whoever fights in the Tower without a sword: what opens for him, his keys, a fight with each of the five lords, and runs that the server plays again.
  * Needs a build (`pnpm build`).
- *   node scripts/verify/tower-fist.mjs [--parts open,lost,keys,lords,tapes] [--lords rival,fox] [--size 1280x720] [--season spring] [--lang en] [--quality high]
- *     [--try hub,keys] [--runs 12] [--seconds 60] [--calling fist] [--port 4396]
- * `open` compares what the page fetches for each calling, `lost` holds back a file of his, `lords` leaves pictures in artifacts/tower-fist.
+ *   node scripts/verify/tower-callings.mjs [--calling fist] [--parts open,lost,keys,lords,tapes] [--lords rival,fox] [--size 1280x720] [--season spring] [--lang en] [--quality high]
+ *     [--try hub,keys] [--runs 12] [--seconds 60] [--minutes 30] [--port 4396]
+ * `open` compares what the page fetches for each calling, `lost` holds back a file of his, `lords` leaves pictures in artifacts/tower-<calling>.
  * `tapes` sets out on so many runs from the title, in an empty browser and again in one that has everything a player can have, and gives
- * each to server/trial.js. */
+ * each to server/trial.js. `long`, only if it is asked for, is a fight of `--minutes 30` in which nothing may grow, for her with a circle
+ * that always burns. */
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -19,18 +20,20 @@ const LORDS = ['warden', 'rival', 'dragon', 'giant', 'fox'];
 const { values } = parseArgs({
   options: {
     parts: { type: 'string', default: 'open,lost,keys,lords,tapes' }, lords: { type: 'string', default: LORDS.join() }, size: { type: 'string', default: '1280x720' }, season: { type: 'string', default: 'spring' }, lang: { type: 'string', default: 'en' },
-    quality: { type: 'string', default: 'high' }, try: { type: 'string', default: '' }, runs: { type: 'string', default: '12' }, seconds: { type: 'string', default: '60' }, calling: { type: 'string', default: 'fist' }, port: { type: 'string', default: '4396' },
+    quality: { type: 'string', default: 'high' }, try: { type: 'string', default: '' }, runs: { type: 'string', default: '12' }, seconds: { type: 'string', default: '60' }, minutes: { type: 'string', default: '30' }, calling: { type: 'string', default: 'fist' }, port: { type: 'string', default: '4396' },
   },
 });
 const parts = values.parts.split(','),
   [width, height] = values.size.split('x').map(Number),
   touch = height < 500,
   { calling, season } = values,
-  out = 'artifacts/tower-fist';
+  out = 'artifacts/tower-' + calling;
 /** What the title may weigh, as in budgets.mjs. */
 const PAYLOAD = 13750000;
 /** The models that only one calling is drawn with, see src/render/late.ts. */
-const OWN = { sword: ['ronin', 'onesword'], fist: ['vophu'] };
+const OWN = { sword: ['ronin', 'onesword'], fist: ['vophu'], seal: ['transu'] };
+/** What the buttons on the title call them. */
+const NAMED = { sword: /^(Swordsman|Kiếm Sĩ)$/i, fist: /^(Brawler|Võ phu)$/i, seal: /^(Seal Master|Trận sư)$/i };
 mkdirSync(out, { recursive: true });
 
 /** The players made of code are not part of the game, so they are brought along. */
@@ -45,7 +48,7 @@ const [{ output }] = [
         resolveId: (id) => (id.endsWith(entry) ? '\0' + entry : null),
         load: (id) =>
           id === '\0' + entry
-            ? `export { Bot, FistBot } from '${resolve('tests/bot.ts').replaceAll('\\', '/')}'; export { outcomeOf } from '${resolve('src/game/replay.ts').replaceAll('\\', '/')}'; export { lordOf } from '${resolve('src/game/signs.ts').replaceAll('\\', '/')}';`
+            ? `export { botFor } from '${resolve('tests/bot.ts').replaceAll('\\', '/')}'; export { outcomeOf } from '${resolve('src/game/replay.ts').replaceAll('\\', '/')}'; export { lordOf } from '${resolve('src/game/signs.ts').replaceAll('\\', '/')}';`
             : null,
       },
     ],
@@ -137,7 +140,7 @@ async function lost() {
   for (const [name, kept, missing, says] of [['chosen', {}, code, /reload the page|tải lại trang/i], ['code', chosen, code, /reload the page|tải lại trang/i], ['model', chosen, model, /retrying|thử lại/]]) {
     const page = await open(kept, missing);
     const choose = async (id) => {
-      const button = page.getByRole('button', { name: id === 'sword' ? /^(Swordsman|Kiếm Sĩ)$/i : /^(Brawler|Võ phu)$/i }).first();
+      const button = page.getByRole('button', { name: NAMED[id] }).first();
       await (touch ? button.tap() : button.click());
       await page.waitForFunction((id) => window.__HON_KIEM__.sim.state.calling === id, id);
     };
@@ -160,11 +163,56 @@ async function lost() {
   for (const line of troubles.splice(told)) assert.match(line, /^Failed to load resource: .*404/);
 }
 
+/** All that each of them can press, and what the rules say to it. */
+const PRESSED = {
+  async fist(page, press, refused) {
+    await press('KeyF', ['f hit']);
+    await press('KeyQ', ['rush0', 'rush1', 'rush2']);
+    await press('KeyF', ['chain_thrust0', 'chain_thrust3']);
+    await press('KeyE', ['ward0', 'ward1']);
+    await page.keyboard.press('KeyR');
+    await page.waitForFunction(() => window.told.includes('r held'));
+    await page.keyboard.press('KeyE');
+    await page.waitForFunction(() => window.told.includes('ward_out1'));
+    await press('KeyF', ['chain_push0', 'chain_push3']);
+    await page.evaluate(() => (window.__HON_KIEM__.sim.state.fist.blows = 0));
+    await press('KeyR', ['r blows']);
+    await refused();
+    await page.evaluate(() => (window.__HON_KIEM__.sim.state.fist.blows = 100));
+    await press('KeyR', ['quake0', 'quake1']);
+    await shot(page, 'keys');
+    await press('KeyF', ['chain_whirl0', 'chain_whirl3']);
+  },
+  async seal(page, press, refused) {
+    await press('KeyF', ['f circle']);
+    await press('KeyE', ['inscribe0', 'inscribe1', 'inscribe2']);
+    await press('KeyQ', ['shift0', 'shift1', 'shift2']);
+    await press('KeyR', ['r beats']);
+    await refused();
+    await page.evaluate(() => (window.__HON_KIEM__.sim.state.seal.charge = 100));
+    await press('KeyR', ['grand0', 'grand3', 'grand4', 'grand5']);
+    await shot(page, 'keys');
+    await press('KeyF', ['unseal0', 'unseal1', 'unseal2']);
+    assert.equal(await page.evaluate(() => window.__HON_KIEM__.sim.state.seal.circle), null);
+    // Too far away from her, with what the slot says of it.
+    await page.evaluate(() => (window.__HON_KIEM__.sim.state.seal.drawLeft = 0));
+    await press('KeyE', ['inscribe1']);
+    await page.evaluate(() => {
+      const { player, seal } = window.__HON_KIEM__.sim.state;
+      Object.assign(player, { x: 6.6, z: 0, px: 6.6, pz: 0 });
+      Object.assign(seal.circle, { x: -6.6, z: 0 });
+      seal.shiftLeft = 0;
+    });
+    await press('KeyQ', ['q away']);
+    await page.waitForTimeout(150);
+    await shot(page, 'away');
+  },
+};
 /** From the choice on the title into a run, with the real keys. */
 async function keys() {
   const page = await open();
   await complete(page);
-  const chosen = page.getByRole('button', { name: /^(Brawler|Võ phu)$/ }).first();
+  const chosen = page.getByRole('button', { name: NAMED[calling] }).first();
   await (touch ? chosen.tap() : chosen.click());
   await page.waitForFunction((id) => window.__HON_KIEM__.sim.state.calling === id && !window.__HON_KIEM__.hud.get().awaits, calling);
   // The blades of the one who stood there before need a moment to go.
@@ -200,25 +248,12 @@ async function keys() {
     await page.keyboard.press(key);
     await page.waitForFunction((all) => all.every((one) => window.told.includes(one)), wanted, { timeout: 5000 }).catch(async () => assert.fail(`${key} gave ${await page.evaluate(() => window.told)} and not ${wanted}`));
   };
-  await press('KeyF', ['f hit']);
-  await press('KeyQ', ['rush0', 'rush1', 'rush2']);
-  await press('KeyF', ['chain_thrust0', 'chain_thrust3']);
-  await press('KeyE', ['ward0', 'ward1']);
-  await page.keyboard.press('KeyR');
-  await page.waitForFunction(() => window.told.includes('r held'));
-  await page.keyboard.press('KeyE');
-  await page.waitForFunction(() => window.told.includes('ward_out1'));
-  await press('KeyF', ['chain_push0', 'chain_push3']);
-  await page.evaluate(() => (window.__HON_KIEM__.sim.state.fist.blows = 0));
-  await press('KeyR', ['r blows']);
-  await page.waitForTimeout(150);
-  await shot(page, 'refused');
-  // A press is kept for a moment, in case it becomes possible.
-  await page.waitForTimeout(400);
-  await page.evaluate(() => (window.__HON_KIEM__.sim.state.fist.blows = 100));
-  await press('KeyR', ['quake0', 'quake1']);
-  await shot(page, 'keys');
-  await press('KeyF', ['chain_whirl0', 'chain_whirl3']);
+  await PRESSED[calling](page, press, async () => {
+    await page.waitForTimeout(150);
+    await shot(page, 'refused');
+    // A press is kept for a moment, in case it becomes possible.
+    await page.waitForTimeout(400);
+  });
   await page.evaluate(() => (window.told.length = 0));
   await page.keyboard.down('KeyJ');
   await page.waitForFunction(() => window.__HON_KIEM__.sim.state.player.combo === 2 && window.__HON_KIEM__.sim.state.player.action === 'slash');
@@ -226,6 +261,8 @@ async function keys() {
   await page.context().close();
 }
 
+/** How far each of his skills has come when a picture is taken of it, with a lord so many metres away. */
+const PICTURED = { sword: { within: 5 }, fist: { within: 5, ward: [2, 3, 4], quake: [1] }, seal: { within: 9, inscribe: [1], shift: [2], grand: [5], unseal: [2] } };
 /** Each of the lords, met on his own floor and fought by a player made of code. Only the pictures are drawn. */
 async function lords() {
   const page = await open({ 'hon-kiem.calling': calling });
@@ -233,7 +270,7 @@ async function lords() {
   const rows = {};
   for (const kind of values.lords.split(',')) {
     await page.evaluate(
-      ({ biome, calling, kind }) => {
+      ({ biome, calling, kind, pictured }) => {
         const { app, sim } = window.__HON_KIEM__;
         const floor = kind === 'warden' ? 5 : 10;
         let seed = 1;
@@ -241,7 +278,7 @@ async function lords() {
         app.start();
         sim.startRun({ seed, biome, calling });
         sim.debug.gotoWave(floor);
-        const bot = new window.Players[calling === 'sword' ? 'Bot' : 'FistBot'](seed);
+        const bot = window.Players.botFor(calling, seed);
         const near = (s, reach) => s.enemies.find((e) => e.kind === kind && Math.hypot(e.x - s.player.x, e.z - s.player.z) - e.radius < reach);
         app.nextInput = () => {
           const { enemies, player } = sim.state;
@@ -262,13 +299,13 @@ async function lords() {
         window.seen = new Set();
         const once = (name) => (window.seen.has(name) ? null : (window.seen.add(name), name));
         window.moments = {
-          act: (e, s) => (near(s, 5) && (e.skill === 'ward' && e.stage >= 2 && e.stage <= 4 ? once('ward') : e.skill === 'quake' && e.stage === 1 ? once('quake') : null)) || null,
+          act: (e, s) => (near(s, pictured.within) && pictured[e.skill]?.includes(e.stage) ? once(e.skill) : null),
           kneel: () => once('kneel'),
           lastStroke: () => once('last'),
           thrustLeave: () => once('skill'),
         };
       },
-      { biome: season, calling, kind },
+      { biome: season, calling, kind, pictured: PICTURED[calling] },
     );
     // The page has to go for the models of a lord that nobody has asked for yet.
     await page.evaluate(async () => {
@@ -344,7 +381,7 @@ async function tapes() {
           const { app, sim } = window.__HON_KIEM__;
           cancelAnimationFrame(app.raf);
           app.tick = () => {};
-          const { Bot, FistBot, outcomeOf } = window.Players;
+          const { botFor, outcomeOf } = window.Players;
           const seasons = ['spring', 'summer', 'autumn', 'winter'];
           const { arms, best, duels, souls } = app.hud.get();
           const kept = { arms, floor: best?.wave ?? 0, duels: Object.keys(duels).length, foes: Object.keys(souls.foes).length };
@@ -356,7 +393,7 @@ async function tapes() {
             app.ladder.begin = () => seed;
             sim.setBiome(seasons[i % 4]);
             app.start();
-            const bot = new (calling === 'sword' ? Bot : FistBot)(seed, undefined);
+            const bot = botFor(calling, seed);
             const from = performance.now();
             let ticks = 0;
             while (ticks++ < seconds * 60 && sim.state.phase === 'playing') {
@@ -390,9 +427,78 @@ async function tapes() {
   console.log(`${runs} runs of ${calling}, ${(floors / runs).toFixed(1)} floors each: the same for a new browser and one with everything, and the same on the server. ${fresh.ms.toFixed(3)} ms a tick with the player made of code, ${Math.round((Date.now() - began) / 1000)} s`);
 }
 
+/** Half an hour on the floors after the first lord, and what that costs in the first part of it and in the last. */
+async function long() {
+  const PARTS = 6;
+  const page = await open({ 'hon-kiem.calling': calling });
+  await complete(page);
+  const cdp = await page.context().newCDPSession(page);
+  await page.evaluate((calling) => {
+    const { app, sim } = window.__HON_KIEM__;
+    cancelAnimationFrame(app.raf);
+    app.tick = () => {};
+    app.start();
+    sim.debug.setInvulnerable(true);
+    sim.debug.gotoWave(6);
+    const bot = window.Players.botFor(calling, 7);
+    window.burns = 0;
+    app.nextInput = () => {
+      const { seal, wave } = sim.state;
+      if (wave.number > 14) sim.debug.gotoWave(6);
+      const input = bot.decide(sim.state);
+      if (!seal) return input;
+      if (seal.circle) window.burns++;
+      // The next one is drawn before the last beat of this one, and never waits.
+      const wanted = !seal.drawing && (!seal.circle || seal.circle.beat >= 7);
+      if (wanted) seal.drawLeft = 0;
+      return { ...input, volley: wanted, chain: input.chain && sim.state.enemies.some((e) => e.kneels > 0) };
+    };
+    const step = sim.step.bind(sim);
+    window.spent = 0;
+    sim.step = (input) => {
+      const from = performance.now();
+      step(input);
+      window.spent += performance.now() - from;
+    };
+  }, calling);
+  const rows = [];
+  const ticks = Math.round((Number(values.minutes) * 60 * 60) / PARTS);
+  for (let part = 0; part <= PARTS; part++) {
+    // The first stretch only warms it up.
+    const row = await page.evaluate(
+      async (ticks) => {
+        const { app, sim } = window.__HON_KIEM__;
+        const from = performance.now(),
+          first = sim.state.tick;
+        window.spent = window.burns = 0;
+        for (let i = 1; sim.state.tick - first < ticks; i++) {
+          app.frame(1 / 60, i % 30 === 0);
+          if (i % 600 === 0) await new Promise((go) => setTimeout(go));
+          if (sim.state.phase !== 'playing') throw new Error('The run is over');
+        }
+        const { geometries, textures } = app.renderer.info.memory;
+        return { floor: sim.state.wave.number, tick: +(window.spent / ticks).toFixed(4), frame: +((performance.now() - from) / ticks).toFixed(3), burns: Math.round((100 * window.burns) / ticks), geometries, textures, graphics: app.memory.report().total };
+      },
+      part ? ticks : 3600 * 2,
+    );
+    await cdp.send('HeapProfiler.collectGarbage');
+    const { usedSize } = await cdp.send('Runtime.getHeapUsage');
+    rows.push({ minutes: +(((part * ticks) / 3600 + 2).toFixed(1)), ...row, graphics: +(row.graphics / 1e6).toFixed(1), heap: +(usedSize / 1e6).toFixed(1) });
+  }
+  console.table(rows);
+  // By half of the time whatever is made for the first lord or relic of a kind is there. The swordsman's comes to the same.
+  const early = rows[PARTS / 2],
+    late = rows.at(-1);
+  if (calling === 'seal') assert.ok(rows.every(({ burns }) => burns > 85), 'Her circle was gone for too long');
+  assert.ok(late.heap - early.heap < 2, `The page has grown by ${late.heap - early.heap} MB`);
+  assert.ok(late.graphics <= early.graphics * 1.03, 'The graphics card holds more and more');
+  assert.ok(late.tick < early.tick * 1.5, 'A tick takes longer and longer');
+  await page.context().close();
+}
+
 try {
   browser = await chromium.launch({ executablePath: process.env.CHROMIUM, args: ['--enable-gpu', '--ignore-gpu-blocklist'] });
-  const all = { open: opens, lost, keys, lords, tapes };
+  const all = { open: opens, lost, keys, lords, tapes, long };
   for (const part of parts) {
     const from = Date.now();
     await all[part]();

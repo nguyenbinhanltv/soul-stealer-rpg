@@ -1,5 +1,5 @@
 /** The name of the rules of this version (scripts/rules.ts). A test holds it against what comes out of src/game. */
-export const TODAY = '35b9a53319686d38';
+export const TODAY = 'd5badad1fdf97854';
 
 /**
  * Rules from before whose tapes come to the same with those of today, to the last digit. An unfinished run, a replay in the
@@ -18,6 +18,8 @@ const SAME: ReadonlySet<string> = new Set([
   '9c36874c0c1a41bb',
   // From before the fist fighter. Whatever they have written is the swordsman's, and for him nothing has changed.
   '84c39c1f8b024c87',
+  // From before the master of seals. Nothing has changed for the two who were there.
+  '35b9a53319686d38',
 ]);
 
 export const compatible = (saved: string, rules: string): boolean => saved === rules || (SAME.has(saved) && rules.length === 16);

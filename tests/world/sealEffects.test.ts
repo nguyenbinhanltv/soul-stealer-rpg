@@ -1,5 +1,6 @@
 import { Mesh, Vector3, type Color, type Scene } from 'three';
 import { afterEach, expect, it, vi } from 'vitest';
+import { stepBack } from '../../src/render/recoil';
 import { whose } from '../../src/render/vfx/pool';
 import { WorldEffects } from '../../src/render/worldEffects';
 import type { WorldSeals } from '../../src/render/worldSeals';
@@ -7,7 +8,7 @@ import type { Field } from '../../src/render/worldSword';
 import type { Family } from '../../src/world/build';
 import { array } from '../../src/world/callings';
 import { glide, grand, led, skills, stages, strokesOf, type Work } from '../../src/world/crafts/seal';
-import { stepBack } from '../../src/world/hand';
+import { shareOf } from '../../src/world/hand';
 import type { Effect } from '../../src/world/protocol';
 import { pt } from '../../src/world/shore';
 import { count, stage, tints, warm } from './backdrop';
@@ -435,11 +436,11 @@ it('keeps the drum still for eyes that bear no motion, and leaves out the stars 
 
 it('steps back with the view as Đại Trận opens, half as far or not at all for those who want it so', () => {
   const { shake } = skills.grand.marks,
-    far = (how: 'off' | 'soft' | 'full', looks = true) => Math.max(...Array.from({ length: 40 }, (_, i) => stepBack(i / 60, how, looks, shake)));
+    far = (how: 'off' | 'soft' | 'full', looks = true) => Math.max(...Array.from({ length: 40 }, (_, i) => stepBack(i / 60, shareOf(how, looks), shake)));
   expect(far('full')).toBeCloseTo(shake.back, 2);
   expect(far('soft')).toBeGreaterThan(0.3 * shake.back);
   expect(far('soft')).toBeLessThan(0.6 * shake.back);
-  expect([far('off'), far('full', false), stepBack(shake.seconds, 'full', true, shake)]).toEqual([0, 0, 0]);
+  expect([far('off'), far('full', false), stepBack(shake.seconds, 1, shake)]).toEqual([0, 0, 0]);
   const f = field();
   play(f, 'grand');
   play(f, 'unseal');

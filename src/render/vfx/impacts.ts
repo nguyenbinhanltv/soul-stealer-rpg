@@ -116,6 +116,14 @@ export function createImpacts(kit: Kit): SceneSystem {
         // The shape of the blow is drawn by worldFists.ts and worldFistSkills.ts.
         blunt(e, 1);
         break;
+      case 'grand':
+      case 'unseal':
+        // Their shape is drawn by worldSealSkills.ts, and a beat of a circle by worldSeals.ts.
+        blunt(e, 0.8);
+        break;
+      case 'circle':
+        spill(e, 0.5);
+        break;
       case 'slash':
         // Its stroke, and the feathers that come loose, are written in sweeps.ts.
         cut(e, 0.8, 0.055, false, 0.7);

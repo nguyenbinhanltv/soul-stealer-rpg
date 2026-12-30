@@ -98,6 +98,11 @@ export default area({
   volley_fist: 'Hộ Thể',
   wheel_fist: 'Địa Chấn',
   chain: 'Liên Hoàn',
+  slash_seal: 'draw',
+  thrust_seal: 'Di Trận',
+  volley_seal: 'Bày Trận',
+  wheel_seal: 'Đại Trận',
+  chain_seal: 'Khai Trận',
 
   // What the game says about a run that is kept, or gone through again
   restoring: 'Restoring floor {floor}',

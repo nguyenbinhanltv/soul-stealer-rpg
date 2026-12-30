@@ -95,12 +95,13 @@ class SharedRendererTests(unittest.TestCase):
         for text in ink.source('telegraphs'), ink.source('clear'):
             self.assertNotIn('band', text)
 
-    def test_the_second_calling_of_the_tower_does_not_reach_the_pond(self):
+    def test_the_other_callings_of_the_tower_do_not_reach_the_pond(self):
         pins = {'palette': light.PINS['palette'], 'emblems': lotus.EMBLEMS, 'vfx/lotuses': lotus.LOTUS, 'vfx/numbers': digits.NUMBERS}
         for name, before, after in [
                 ('palette', "aftershock: c('#6fd6e8')", "aftershock: c('#6fd6e9')"),
                 ('palette', "bones: c('#9fd8d0')", "bones: c('#9fd8d1')"),
                 ('emblems', '  twinforce:', '  bones:'),
+                ('emblems', '  gather:', '  bones:'),
                 ('vfx/lotuses', '...OATH_ORDER])]', '])]'),
                 ('vfx/lotuses', 'const CLOSED = 0.1', 'const CLOSED = 0.2'),
                 ('vfx/numbers', "'thrust', 'turned'", "'thrust', 'flight', 'turned'"),

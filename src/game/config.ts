@@ -744,6 +744,8 @@ export const BLESSINGS: Record<BlessingId, BlessingSpec> = {
   bones: { name: 'Thiết Cốt', meaning: 'Iron bones', first: 'More health, and every blow hurts less', again: 'More health, and every blow hurts less' },
   aftershock: { name: 'Dư Chấn', meaning: 'Aftershock', first: 'The ground answers Địa Chấn once more', again: 'The ground answers yet another time' },
   twinforce: { name: 'Hồi Kình', meaning: 'Returning force', first: 'Song Kình is ready again at once when it fells a foe', again: 'Song Kình comes sooner as well' },
+  gather: { name: 'Tụ Linh', meaning: 'Drawn to the middle', first: 'Every beat of your circle draws enemies to its middle', again: 'Your circle draws them in harder' },
+  eye: { name: 'Trận Nhãn', meaning: 'Eye of the circle', first: 'Inside your circle you are faster, and blows hurt less', again: 'Inside your circle you are faster still, and harder to hurt' },
 };
 
 /** Huyết Thệ: from some wave on a black lotus may open at his back. What it holds makes him stronger and costs him something, for the rest of the run. */
@@ -798,7 +800,7 @@ export const ARMS: Record<ArmsId, ArmsSpec> = {
 };
 
 /** Their places stand on the tapes, so a new one comes at the end. */
-export const CALLING_ORDER: readonly CallingId[] = ['sword', 'fist'];
+export const CALLING_ORDER: readonly CallingId[] = ['sword', 'fist', 'seal'];
 
 export const OATHS: Record<OathId, OathSpec> = {
   soulless: { name: 'Tuyệt Hồn', meaning: 'Severed soul', gives: 'Every blow cuts far deeper', takes: 'Souls hardly heal you' },
@@ -831,6 +833,7 @@ export const BONDS: Record<BondId, BondSpec> = {
   tide: { name: 'Thủy Hỏa', meaning: 'Water and fire', pair: ['mirror', 'ember'], effect: 'Still water stirs your fervor and keeps it alight' },
   mail: { name: 'Liên Giáp', meaning: 'Lotus mail', pair: ['lotus', 'bones'], effect: 'Healing beyond full health becomes armour' },
   upheaval: { name: 'Chấn Kình', meaning: 'Quaking force', pair: ['aftershock', 'twinforce'], effect: 'The second palm breaks the ground as well, at no cost' },
+  crossing: { name: 'Song Trận', meaning: 'Twin circles', pair: ['gather', 'eye'], effect: 'Di Trận makes your circle strike at both ends, at no cost' },
 };
 
 /** What the bonds do, in numbers. */
@@ -843,6 +846,7 @@ export const BOUND = {
   mail: { share: 1, most: 0.25, wears: 0.015 },
   /** Times the damage of a first blow, and metres. */
   upheaval: { power: 1.6, reach: 2.1 },
+  crossing: { power: 3 },
 } as const;
 
 /** What each level of a gift adds. Shares are of the value without it. */
@@ -862,6 +866,10 @@ export const GIFTS = {
   aftershock: { more: 1, every: 45, share: 0.8 },
   /** The share that the cooldown of Song Kình loses with each level after the first. */
   twinforce: { haste: 0.16 },
+  /** How hard a beat draws something as light as a husk, in metres per second. */
+  gather: { pull: 4 },
+  /** The share by which she is faster within her circle, and the share of a blow that she does not feel there. */
+  eye: { haste: 0.12, armour: 0.1 },
 } as const;
 
 export const SOUL = {

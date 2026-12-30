@@ -16,7 +16,7 @@ export const ON_CALL: readonly AssetName[] = ['vophu', 'transu', 'bearing'];
  * What only one calling of the Tower is drawn with. Whoever begins as somebody else does without it until it is asked for. The flying
  * swords are nobody's own: they stand around a duel, and the faces of the drum come in their file.
  */
-export const OWN_MODELS: Readonly<Record<CallingId, readonly AssetName[]>> = { sword: ['ronin', 'onesword'], fist: ['vophu'] };
+export const OWN_MODELS: Readonly<Record<CallingId, readonly AssetName[]>> = { sword: ['ronin', 'onesword'], fist: ['vophu'], seal: ['transu'] };
 export const isCalling = (name: string): name is CallingId => name in OWN_MODELS;
 
 const LATE_KINDS: ReadonlySet<EnemyKind> = new Set<EnemyKind>(['kasa', 'brute', 'toad', 'spider', 'mada', 'gate', 'warden', 'dragon', 'giant', 'fox']);
