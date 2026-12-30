@@ -43,10 +43,14 @@ const residue: SparkRecipe = {
   ...sparks, kind: 'blot', life: [0.28, 0.54], speed: [0.2, 1.6], size: [0.035, 0.09],
   scatter: 0.4, lift: [0.35, 0.9], gravity: 2.5, glow: 0, cover: 0.78,
 };
-/** What somebody throws up who falls flat on the ground. */
-const thrown: SparkRecipe = { ...puffs, life: [0.4, 0.8], size: [0.16, 0.36], speed: [0.9, 2.4], spread: 0.95, scatter: 0.4, cover: 0.58 };
+/** What somebody throws up who falls flat on the ground. It is lit like the ground, so its whole colour gives no light of its own. */
+const thrown: SparkRecipe = {
+  ...puffs, life: [0.6, 1.05], size: [0.3, 0.55], speed: [1.4, 3.2], spread: 1, lift: [0.15, 0.45],
+  scatter: 0.55, drag: 2.4, gravity: -0.05, glow: 1, cover: 0.62,
+};
 const SNOW = new Color('#dfe8ee');
-const EARTH = new Color('#d6cdbd');
+/** Paler than any paving, or it is not seen there. */
+const EARTH = new Color('#efe6d3');
 const ash: SparkRecipe = { ...residue, kind: 'mote', gravity: -0.8, size: [0.01, 0.03], glow: 0.32 };
 /** How far a cut is drawn. The line to `to` is as long as the blow of the one who strikes. */
 const reachOf = (e: Point, to: Point) => (SLASH.range * distance(e, to)) / (moves.sword.reach - 0.2);
@@ -152,7 +156,8 @@ export class WorldEffects {
   /** Somebody who was thrown down lies there now. */
   thud({ x, z }: Point, winter: boolean, share = 1) {
     const tint = winter ? SNOW : EARTH;
-    this.kit.sparks.burst(thrown, share < 1 ? 5 : 13, x, 0.08, z, 0, 0.35, 0, tint, share);
+    // A cloud thins out towards the ground, so it begins a hand above it.
+    this.kit.sparks.burst(thrown, share < 1 ? 7 : 16, x, 0.3, z, 0, 0.35, 0, tint, share);
     const ring = this.kit.marks.add('ring', this.kit.now, 0.4, x, z, 0.95);
     ring.from = 0.35;
     ring.line = 0.16;

@@ -220,9 +220,10 @@ Nhẹ chân không có lợi cho người chủ yếu đỡ đòn, dù theo nhá
 | `--preview`, mọi tính năng hiện có, 101 hạt giống | nhanh hơn 0,59% ±0,37 | nhanh hơn 0,44% ±0,37 | đạt |
 | Như trên, 400 hạt giống | nhanh hơn 0,38% ±0,18 | nhanh hơn 0,34% ±0,18 | |
 | `--preview --without=stature`, 101 hạt giống | nhanh hơn 0,35% ±0,35 | nhanh hơn 0,18% ±0,35 | **chưa đạt** ở Lướt Kiếm |
+| Như trên, 400 hạt giống | nhanh hơn 0,24% ±0,18 | nhanh hơn 0,19% ±0,18 | |
 | Tắt thêm bốn cờ `skills`, 400 hạt giống | nhanh hơn 0,04% ±0,16 | nhanh hơn 0,09% ±0,15 | |
 
-Lợi thế nhỏ hơn biên sai số của 101 hạt giống, nên kết quả của bài kiểm đổi theo tính năng đang bật. Khi tắt vùng thử, bộ mặc định cũng không đạt nữa từ khi có bốn chiêu: chậm hơn 0,2% ±0,3 ở Phản Kiếm, còn tắt bốn cờ `skills` thì đạt. Bảng đầu mục đo trước khi có bốn chiêu. Giữ +8% tầm quét và −5% sát thương ở mọi cấu hình theo quyết định ngày 28/12, giữ nguyên bài kiểm.
+**Còn mở, chờ chủ dự án quyết.** Lợi thế thật chỉ khoảng 0,2–0,4%, còn 101 hạt giống cho biên ±0,35, nên bài kiểm lúc đạt lúc không tùy tính năng đang bật. Các số khác của vùng thử không sửa được việc này: đã thử 16 bộ (khoảng cách giữa các quái 0,4–1,3 m, khoảng cách quái với người 1,0–1,9 m, thời gian choáng 5–24 khung, thời gian giữa hai lần choáng). Quái cách người 1,2 hoặc 1,4 m trông như đủ ở 200 hạt giống, nhưng 1,3 m đo với 400 hạt giống chỉ nhanh hơn 0,25% và 0,13%, không hơn số đang dùng. Ba lối ra: chạy bài kiểm này với 400 hạt giống, cho Lưỡi rộng mạnh hơn, hoặc nhận rằng ở bãi đông nét này gần như không đổi gì. Khi tắt vùng thử, bộ mặc định cũng không đạt nữa từ khi có bốn chiêu: chậm hơn 0,2% ±0,3 ở Phản Kiếm, còn tắt bốn cờ `skills` thì đạt. Bảng đầu mục đo trước khi có bốn chiêu. Giữ +8% tầm quét và −5% sát thương ở mọi cấu hình theo quyết định ngày 28/12, giữ nguyên bài kiểm.
 
 **Tận dụng đồ cũ.** Bộ cơ bản cũ vẫn giữ đủ chỉ số ở +0. Món phụ cùng loại cần ba phôi và 90 tro sau khi sở hữu công thức. Tháo đồ dự phòng trả một phôi khóa nếu đã dùng ít nhất ba phôi, không trả nguyên liệu cao cấp. Đổi 10 tinh thạch dư lấy một phôi khóa sau khi đã có một món +9. Hiển thị cảnh báo chi phí cơ hội, không tự đổi. Không có vòng tháo rồi rèn tạo lãi hoặc cho điểm nghề vượt nguyên liệu đã thực tiêu.
 

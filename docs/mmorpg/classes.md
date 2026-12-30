@@ -81,9 +81,11 @@ Cờ `falls` trong `WORLD_FEATURES` bật phần này, mặc định tắt. Khi 
 
 Cờ `feel` của trang (`?try=feel`), mặc định tắt. Máy chủ không biết gì về cờ này: bật hay tắt thì ai trúng, lúc nào và đứng ở đâu đều như nhau, `tests/world/feel.test.ts` giữ điều đó. Số nằm ở `feel` cạnh từng chiêu trong bảng, cách tính ở [`src/world/feel.ts`](../../src/world/feel.ts), phần vẽ ở [`worldFeel.ts`](../../src/render/worldFeel.ts) và [`worldTraces.ts`](../../src/render/worldTraces.ts).
 
-- **Giữ dáng, không dừng đồng hồ:** người đánh và người trúng giữ dáng từ khung trúng, `holds` ghi mỗi nhịp mấy khung. Nhẹ 2–3, vừa 4–5, nặng 6–8. Ngay sau đó họ diễn nhanh hơn cho kịp. Chân vẫn đi, chỗ đứng không đổi.
+- **Giữ dáng, không dừng đồng hồ:** người đánh và người trúng giữ dáng từ khung trúng, `holds` ghi mỗi nhịp mấy khung. Nhẹ 2–3, vừa 4–5, nặng 6–8. Ngay sau đó người đánh diễn nhanh hơn cho kịp. Người trúng thì ngả ra với tốc độ như thường, vì dồn vào phần còn lại thì xương quay tới 109° trong một khung. Chân vẫn đi, chỗ đứng không đổi.
 - **Ai sắp ra đòn thì không giữ dáng,** để dấu báo không trễ. Trên trang của người bị đánh, chính người đó không giữ dáng và màn hình không rung thêm.
 - **Vệt đậm nhất đúng khung trúng,** lệch tối đa một khung. Vệt của ba nhát ra trước 4 khung (`TRACE`). Máy chủ báo trúng sớm hay muộn hơn thì vệt dời theo, nhát bị ngắt thì vệt biến mất. Các chiêu của bốn ô giữ vệt cũ, vì plan chỉ đòi điều này ở đòn nhẹ.
+- **Mỗi nhát chỉ hiện và nghe một lần,** dù máy chậm, mạng giật hay trễ 460 ms cả đi lẫn về. Máy chủ báo trúng trước khi trang vẽ tới thì vệt ra ngay lúc đó.
+- **Trong trận,** máy chủ báo đòn trước khi trúng ít nhất 40 khung. Lấy đà, vệt, tiếng vung và giữ dáng đều theo khung đã báo. Đòn trang mới đoán thì chưa có vệt và chưa có tiếng.
 - **Tiếng:** tiếng vung ở đầu lấy đà (`swing`), tiếng chạm cùng lúc máy chủ báo trúng. Nhát ba của mình trúng ai đó thì thêm một lớp trầm (`low`).
 - **Máy quay** chỉ đáp lại đòn của mình: đòn vừa đẩy nhẹ (`push`), đòn nặng rung ngắn theo `shake`. Mức rung nhẹ lấy 45%. Tắt rung hoặc xin giảm chuyển động thì không có gì.
 - **Nhát ba có hai dạng khác** từ Đột phá II. Khi bật cờ, trang đọc dạng đó từ nhân vật (`formOf`) để vệt và dáng đúng ngay từ đầu.

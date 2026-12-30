@@ -119,6 +119,7 @@ The times are from 29 December 2026, one script after the other, on a Windows de
 | `world-field.mjs` | An incoming blow as three kinds of players see it | 85 s |
 | `world-flashes.mjs` | Changes of brightness in a fight. No certificate | 2 min |
 | `world-feedback.mjs` | What answers a blow: words, sound and picture, also for four players | 57 s |
+| `world-feel.mjs` | The same blow with the page flag `feel` off and on, picture by picture, from the sources. Fails if the region or anybody's place differs. Prints where its trace is brightest, how long both keep their pose, what is heard and how far the view goes, and puts a sheet of each blow into `artifacts/world-feel`, to be looked at. `--calling sword,fist,seal`, `--moves cuts,narrow,wide,skills` or the name of a skill, `--who own,other`, `--foe husk`, `--size 844x390`, `--set shake=soft` for the settings, `--still` for less motion, `--whole` for the whole view, `--port 5900` | TIME |
 | `world-motion.mjs` | Feet that slide, turning, stopping, with `footwork` off and on | 3 min |
 | `world-walk.mjs` | Letting go of the stick at any moment ends in the same place. A drag during which the page or the region was late is made again. On a busy machine about one run in ten still fails with both in time, mostly at 22 cm where 15 are allowed: that is one step of the server, 50 ms, by which his word came late | 34 s |
 | `world-trails.mjs` | Both trails through the bamboo: the leader, his covered pack, the way round, the blessing of the stone | 67 s |

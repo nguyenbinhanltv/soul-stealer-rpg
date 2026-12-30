@@ -156,7 +156,10 @@ export class WorldFeel {
     // The word on this one can only have come if it has landed by now.
     if (cut && !ahead && a.until - tick <= move.total - move.startup) {
       const nth = this.early.findIndex(({ e }) => alike(e, { ...swung(a, at), remote: !own }));
-      if (nth >= 0) use.told = use.echoed = !!this.early.splice(nth, 1);
+      if (nth >= 0) {
+        this.early.splice(nth, 1);
+        use.told = use.echoed = true;
+      }
     }
     if (ahead) this.mine = { use, name, at: now };
     else if (own) {
@@ -235,7 +238,10 @@ export class WorldFeel {
         return use && !use.echoed && use.cut === e.amount && alike({ ...swung(b, b), remote: e.remote }, e);
       }),
       use = by && this.uses.get(by.id);
-    if (!use) return !this.early.push({ e, at: now });
+    if (!use) {
+      this.early.push({ e, at: now });
+      return false;
+    }
     use.echoed = true;
     if (!use.trace && !use.over) {
       use.trace = e;
