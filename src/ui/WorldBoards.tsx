@@ -20,7 +20,7 @@ function Tower() {
   const [shelf, fetch] = useState<Shelf>();
   useEffect(() => {
     const ladder = new Ladder(hud, false);
-    fetch({ openLadder: (span, from) => void ladder.load(span, from), extendLadder: (where) => void ladder.extend(where) });
+    fetch({ openLadder: (span, from) => void ladder.load(span, from), extendLadder: (where) => void ladder.extend(where), turnLadder: (calling) => void ladder.load(hud.get().ladder.span, 1, calling) });
     void ladder.load('all');
     return () => ladder.dispose();
   }, []);

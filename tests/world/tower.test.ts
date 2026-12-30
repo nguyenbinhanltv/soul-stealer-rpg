@@ -222,6 +222,21 @@ describe.skipIf(!url)('the Tower on the account', () => {
       expect(await kept()).toEqual(profile.proven);
     }), 60_000);
 
+  it('keeps the farthest run of each calling, and proves each by its own receipts', () =>
+    tower(async (t) => {
+      const [a] = await pair(t);
+      const mine = some({ record: run(9), callings: { fist: { record: run(14) } } });
+      const forged = { ...mine, callings: { ...mine.callings, seal: { record: null, proven: { ...run(500), season: 1, at: 5 } } } };
+      expect((await a.tower({ action: 'save', version: 0, profile: forged })).profile).toEqual(mine);
+      const { account } = await a.tower();
+      const prove = async (calling: Receipt['calling'], wave: number) => (await a.tower({ action: 'receipt', receipt: signed(account, { ...run(wave), calling }) })).profile;
+      expect((await prove('fist', 12)).callings).toMatchObject({ fist: { record: run(14), proven: run(12) } });
+      const both = await prove('seal', 10);
+      expect(both).toMatchObject({ record: run(9), proven: null, callings: { fist: { record: run(14), proven: run(12) }, seal: { record: run(10), proven: run(10) } } });
+      // A board from before there was a choice says nothing, and means the swordsman.
+      expect(await prove(undefined, 11)).toMatchObject({ record: run(11), proven: run(11), callings: both.callings });
+    }), 60_000);
+
   it('keeps names of the game only, and never a list that looks like one', () =>
     tower(async (t, pg) => {
       const [a] = await pair(t);

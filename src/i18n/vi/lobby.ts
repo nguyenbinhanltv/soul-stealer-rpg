@@ -20,6 +20,10 @@ export default areaLike<typeof english>()({
   attention: 'Tài khoản có việc cần xem trước',
   leaving: '{name} đang chờ xóa',
 
+  ownCalling: '{name}, giống nhân vật của bạn',
+  plays_sword: 'Hồn hóa thành phi kiếm bay quanh, còn bạn chém, đỡ và lướt.',
+  plays_fist: 'Tay không áp sát: đòn này mở đòn kia, thủ thế chặn được cả đòn của trùm.',
+  plays_seal: 'Giữ khoảng cách: dụ địch vào trận đã vẽ, rồi cho trận nổ.',
   startWith: 'Khởi đầu bằng',
   firstSeason: 'Mùa mở đầu',
   enterTower: 'Vào Tháp',

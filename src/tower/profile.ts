@@ -8,9 +8,9 @@
  *
  * None of it counts outside the Tower. What the open world gets out of a run comes with a receipt (server/receipt.ts).
  */
-import { BLADES, BONDS, ENEMIES, FORMATIONS, MAX_TIER } from '../game/config';
+import { BLADES, BONDS, CALLING_ORDER, ENEMIES, FORMATIONS, MAX_TIER } from '../game/config';
 import { SKILLS, starter, validBuild, type Build, type Skill } from '../game/schoolBuild';
-import type { BladeArchetype, BondId, EnemyKind, FormationId } from '../game/types';
+import type { BladeArchetype, BondId, CallingId, EnemyKind, FormationId } from '../game/types';
 
 /** How far a run came. */
 export interface Reach {
@@ -24,6 +24,10 @@ export interface Proven extends Reach {
   season: number;
   at: number;
 }
+/** Everybody but the swordsman, who was alone before there was a choice. */
+export type Other = Exclude<CallingId, 'sword'>;
+/** How far he came as one of them. */
+export type Climb = Pick<TowerProfile, 'record' | 'proven'>;
 /** A build that he has named. When two that differ have the same name, one of them gets a number, and `called` is what it
  * was called before. */
 export interface NamedBuild {
@@ -45,10 +49,12 @@ type Best = { time: number; flawless: boolean };
 type Duel = { time: number; unscathed: boolean };
 
 export interface TowerProfile {
-  /** The farthest run, as his devices tell it. It goes on no board. */
+  /** The farthest run of the swordsman, as his devices tell it. It goes on no board. */
   record: Reach | null;
   /** The farthest one that was proven. Only the server writes it, whatever a page may send. */
   proven: Proven | null;
+  /** The same of whoever else he has played as. A server from before there was a choice leaves it out. */
+  callings: Partial<Record<Other, Climb>>;
   rushes: Partial<Record<RushMode, Best>>;
   foes: Partial<Record<EnemyKind, number>>;
   blades: Record<BladeArchetype, number>;
@@ -77,6 +83,7 @@ export const ROOM = { builds: 12, presets: SLOTS } as const;
 export const KEPT = { builds: 48, presets: 12 } as const;
 const LONGEST_NAME = 28;
 
+export const OTHERS = CALLING_ORDER.filter((id): id is Other => id !== 'sword');
 const FOES = Object.keys(ENEMIES).sort() as EnemyKind[];
 const FAMILIES = Object.keys(BLADES).sort() as BladeArchetype[];
 /** He sets out with one of each of these. */
@@ -110,6 +117,8 @@ function proven(value: unknown): Proven | null {
   const { season, at } = bag(value);
   return run && whole(season, 10_000) && whole(at, 1e14) ? { ...run, season, at } : null;
 }
+/** Nothing is kept of whoever has not played as them. */
+const climbed = (record: Reach | null, proven: Proven | null): Climb | undefined => (record || proven ? { record, proven } : undefined);
 /** The skills in the order of the catalogue, so that the same build always looks the same. */
 function build(value: unknown, xp: number): Build | null {
   const given = value as Build;
@@ -134,12 +143,16 @@ const numbers = (value: unknown, most: number) => [...new Set(list(value).filter
  * out here, but the server joins, and so it is not forgotten. What a page sends is for `readSent`. */
 export function readProfile(value: unknown): TowerProfile {
   const raw = bag(value);
-  const [foes, blades, duels, rushes, school] = [raw.foes, raw.blades, raw.duels, raw.rushes, raw.school].map(bag);
+  const [foes, blades, duels, rushes, school, callings] = [raw.foes, raw.blades, raw.duels, raw.rushes, raw.school, raw.callings].map(bag);
   const xp = whole(school.xp, MOST_XP) ? school.xp : 0;
   const manual = list(raw.manual);
   return {
     record: reach(raw.record),
     proven: proven(raw.proven),
+    callings: each(OTHERS, (id) => {
+      const own = bag(callings[id]);
+      return climbed(reach(own.record), proven(own.proven));
+    }),
     rushes: each(RUSHES, (mode) => {
       const { time, flawless } = bag(rushes[mode]);
       return seconds(time) ? { time, flawless: flawless === true } : undefined;
@@ -173,6 +186,8 @@ export const blankProfile = (): TowerProfile => readProfile({});
 
 /** What a page says about itself. That a run was proven is nothing it can say. */
 export type Sent = TowerProfile & { proven: null };
+/** The same profile without a word about that. */
+const unproven = (profile: TowerProfile): Sent => ({ ...profile, proven: null, callings: each(OTHERS, (id) => climbed(profile.callings[id]?.record ?? null, null)) });
 /** The longest lists that are looked at. No page sends more days or weeks than it reads, and an account with more builds
  * than this has come out of five. */
 const LONGEST = { builds: 4 * KEPT.builds, presets: 4 * KEPT.presets, days: DAYS, medals: MEDALS } as const;
@@ -180,10 +195,10 @@ const within = (value: unknown, most: number) => Array.isArray(value) && value.l
 /** What a page sends, without `proven`, or null if it cannot be a profile. The builds that it leaves out are gone from the
  * account, so it has to have said something about them. */
 export function readSent(value: unknown): Sent | null {
-  const { builds, school, days = [], medals = [], proven: _, ...more } = bag(value);
+  const { builds, school, days = [], medals = [], ...more } = bag(value);
   const { presets } = bag(school);
   if (!within(builds, LONGEST.builds) || !within(presets, LONGEST.presets) || !within(days, LONGEST.days) || !within(medals, LONGEST.medals)) return null;
-  return { ...readProfile({ ...more, builds, school, days, medals }), proven: null };
+  return unproven(readProfile({ ...more, builds, school, days, medals }));
 }
 
 // --- Joining ---------------------------------------------------------------------
@@ -251,11 +266,12 @@ function numbered(builds: NamedBuild[]): NamedBuild[] {
 const more = <K extends string, V>(names: readonly K[], a: Partial<Record<K, V>>, b: Partial<Record<K, V>>, both: (a: V, b: V) => V) =>
   each(names, (name) => (a[name] === undefined ? b[name] : b[name] === undefined ? a[name] : both(a[name] as V, b[name] as V)));
 
+const higher = (a: Climb, b: Climb): Climb => ({ record: best(a.record, b.record), proven: first(a.proven, b.proven) });
 /** What only ever grows. Of the builds, the first keeps its own. */
 export function grow(a: TowerProfile, b: TowerProfile): TowerProfile {
   return {
-    record: best(a.record, b.record),
-    proven: first(a.proven, b.proven),
+    ...higher(a, b),
+    callings: more(OTHERS, a.callings, b.callings, higher),
     rushes: more(RUSHES, a.rushes, b.rushes, (x, y) => ({ time: Math.min(x.time, y.time), flawless: x.flawless || y.flawless })),
     foes: more(FOES, a.foes, b.foes, Math.max),
     blades: Object.fromEntries(FAMILIES.map((family) => [family, Math.max(a.blades[family], b.blades[family])])) as TowerProfile['blades'],

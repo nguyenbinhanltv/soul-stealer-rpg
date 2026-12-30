@@ -3,7 +3,7 @@ import type { Hero } from '../../src/world/build';
 import { eraseDays, requireRule } from '../../src/world/rules';
 import { type Saying, brings, say, textOf } from '../../src/world/say';
 import { ashFor, DAILY_ASH } from '../../src/tower/rewards';
-import { blankProfile, fitting, grow, join, listsOf, readProfile, sameProfile, withLists, type Reach, type Sent, type TowerProfile } from '../../src/tower/profile';
+import { blankProfile, fitting, grow, join, listsOf, OTHERS, readProfile, sameProfile, withLists, type Climb, type Proven, type Reach, type Sent, type TowerProfile } from '../../src/tower/profile';
 import { newest, readChoices, sameChoices, type Choices } from '../../src/tower/settings';
 import { isDailyRun, RECEIPT_LASTS } from '../protocol.ts';
 import type { Receipt } from '../receipt.ts';
@@ -176,9 +176,9 @@ export async function undoImport(db: Client, me: Holder, id: string, version: nu
   // The answer to the first try was lost.
   if (last.undone) return { stale: false, kept: was };
   if (was.version !== version) return { stale: true, kept: was };
-  const before = readProfile(last.before),
-    { proven } = was.profile;
-  const next = proven ? grow(before, { ...blankProfile(), proven, record: { wave: proven.wave, points: proven.points, time: proven.time } }) : before;
+  const { proven, callings } = was.profile;
+  const others = OTHERS.flatMap((id) => (callings[id]?.proven ? [[id, provenBy(callings[id].proven)] as const] : []));
+  const next = grow(readProfile(last.before), { ...blankProfile(), ...(proven && provenBy(proven)), callings: Object.fromEntries(others) });
   await db.query('UPDATE world_tower_import SET undone=now(),after=$3 WHERE account=$1 AND id=$2', [me.id, id, was.profile]);
   return { stale: false, kept: await keep(db, me.id, was, next) };
 }
@@ -254,11 +254,14 @@ export function payRun(h: Hero, run: Receipt, left: number): Saying {
   if (ash) return brings(say('receipts.tower', { floor, ash }), { ash });
   return ashFor(run) ? say('receipts.towerFull', { floor, most: DAILY_ASH }) : say('receipts.towerBare', { floor });
 }
-/** The farthest run that nobody has to take on trust. */
-export async function prove(db: Client, me: Holder, { wave, points, time, season, at }: Receipt): Promise<Kept> {
-  const was = await load(db, me.id);
-  const run = { ...blankProfile(), record: { wave, points, time }, proven: { wave, points, time, season, at } };
-  return keep(db, me.id, was, grow(was.profile, run));
+/** What a run that was proven says of how far he has come. */
+const provenBy = ({ wave, points, time, season, at }: Proven): Climb => ({ record: { wave, points, time }, proven: { wave, points, time, season, at } });
+/** The farthest run that nobody has to take on trust, for what he fought as. */
+export async function prove(db: Client, me: Holder, run: Receipt): Promise<Kept> {
+  const was = await load(db, me.id),
+    { calling = 'sword' } = run;
+  const climb = provenBy(run);
+  return keep(db, me.id, was, grow(was.profile, { ...blankProfile(), ...(calling === 'sword' ? climb : { callings: { [calling]: climb } }) }));
 }
 
 /** Brings together what two accounts have, before the first of them is gone. It can be taken back like an import: with a

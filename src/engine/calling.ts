@@ -4,8 +4,6 @@ import { CALLINGS } from '../game/callings';
 import { CALLING_ORDER } from '../game/config';
 import type { CallingId } from '../game/types';
 
-/** The board of today knows the swordsman alone (server/protocol.ts), and so does the record of the farthest run. */
-export const isTaken = (calling: CallingId): boolean => calling === 'sword';
 /** Only then has he arms to choose from. */
 export const carriesBlades = (calling: CallingId): boolean => CALLINGS[calling].blades;
 const KEPT = 'hon-kiem.calling';

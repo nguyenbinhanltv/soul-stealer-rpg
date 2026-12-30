@@ -93,7 +93,7 @@ describe('a receipt', () => {
     const { run } = await play(1, reached(12));
     const { status, answer } = await receipt(run, 1);
     expect(status).toBe(200);
-    expect(new Reader(known).open(answer.receipt)).toEqual({ run, player: playerMark(disguise(keyOf(1))), account: ACCOUNT, ...reached(12), season: 1, at: clock.now });
+    expect(new Reader(known).open(answer.receipt)).toEqual({ run, player: playerMark(disguise(keyOf(1))), account: ACCOUNT, ...reached(12), calling: 'sword', season: 1, at: clock.now });
     // Neither the key of the player nor what the board calls him is in it.
     const said = Buffer.from(answer.receipt.split('.')[1], 'base64url').toString();
     expect(said).not.toContain(keyOf(1));
@@ -219,13 +219,17 @@ describe('a tape of somebody else', () => {
 });
 
 describe('the signature', () => {
-  const receipt: Receipt = { run: keyOf(9), player: playerMark('x'), account: ACCOUNT, ...reached(12), season: 1, at: MONDAY };
+  const receipt: Receipt = { run: keyOf(9), player: playerMark('x'), account: ACCOUNT, ...reached(12), calling: 'fist', season: 1, at: MONDAY };
   const { secret, known } = receiptKeys();
   const signer = new Signer(secret);
   const reader = new Reader(known);
   it('holds for what was signed and for nothing else', () => {
     const text = signer.write(receipt);
     expect(reader.open(text)).toEqual(receipt);
+    // Whoever signed it before there was a choice meant the swordsman.
+    const { calling, ...before } = receipt;
+    expect(reader.open(signer.write(before))).toEqual({ ...before, calling: 'sword' });
+    expect(reader.open(signer.write({ ...receipt, calling: 'archer' as typeof calling }))).toBeNull();
     const [name, body, signature] = text.split('.');
     const better = Buffer.from(JSON.stringify({ ...receipt, wave: 60 })).toString('base64url');
     const wrong = [`${name}.${better}.${signature}`, `${name}.${body}`, `${name}.${body}.`, `${name}.${body}.${signature}.x`, `${name}.${body}.${signature.slice(1)}`, `00000000.${body}.${signature}`, `.${body}.${signature}`, '', 'x'.repeat(5000), null, 7, { receipt: text }];

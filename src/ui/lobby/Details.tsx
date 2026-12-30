@@ -4,6 +4,7 @@ import { marksIn, openWith } from '../../engine/arms';
 import { carriesBlades } from '../../engine/calling';
 import { accountTower } from '../../flags';
 import { ARMS } from '../../game/config';
+import type { CallingId } from '../../game/types';
 import type { Say } from '../../i18n';
 import { useT } from '../../i18n/useT';
 import type { Session, Traveler } from '../../net/account';
@@ -52,14 +53,16 @@ interface TowerProps {
   /** Back to the gate that he has come by, if he has. */
   back?(): void;
   busy: boolean;
+  /** What his fighter in the open world is, if he has one. */
+  own?: CallingId;
 }
 
-export function TowerDetails({ game, primary, hint, start, daily, back, busy }: TowerProps) {
+export function TowerDetails({ game, primary, hint, start, daily, back, busy, own }: TowerProps) {
   const t = useT('tower');
   const armed = useHud((s) => carriesBlades(s.calling));
   return (
     <div className="lobby__box lobby__box--tower">
-      <CallingChoice game={game} className="lobby__calling" />
+      <CallingChoice game={game} className="lobby__calling" own={own} />
       {armed && <Arms onChange={(arms) => game.setArms(arms)} />}
       <div className="lobby__seasons">
         <span className="lobby__label">{t('lobby.firstSeason')}</span>

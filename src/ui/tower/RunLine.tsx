@@ -35,7 +35,7 @@ export function RunLine() {
     <p className="page-run">
       <span className="page-run__at display">{t('run.reached', { floor })}</span>
       <span>{omen ? t('board.seasonUnder', { season: t(`glossary.${season}`), omen: t(`fight.${omen}`) }) : t(`glossary.${season}`)}</span>
-      <span lang="vi">{rankAt(rank).name}</span>
+      <span lang="vi">{rankAt(t, rank)}</span>
       {kind && <span>{t(kind)}</span>}
     </p>
   );

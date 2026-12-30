@@ -180,7 +180,8 @@ describe('the saves of this browser', () => {
     const d = dice(7);
     for (let i = 0; i < 100; i++) {
       on(new Drawer());
-      const profile = { ...someProfile(d), proven: null };
+      // What a page tells of itself: nothing of it is proven.
+      const profile = readSent(someProfile(d))!;
       adopt(profile);
       const back = gather()!;
       // A record tells of foes that he must have met, and every build has a place of its own.
@@ -425,6 +426,35 @@ it('loses nothing wherever the network goes while the two are joined', async () 
   const steps = await all(null);
   expect(steps).toBeGreaterThan(2);
   for (let at = 1; at <= steps; at++) for (const heard of [false, true]) await all({ at, heard });
+});
+
+describe('what he has reached as somebody else', () => {
+  const mine = some({ record: run(9), callings: { fist: { record: run(14) } } });
+  it('goes with the account, and the farthest of each stays', async () => {
+    signIn().write(some({ callings: { fist: { record: run(11), proven: { ...run(11), season: 1, at: 5 } }, seal: { record: run(6) } } }));
+    played(mine);
+    const it = open();
+    await it.link.sync();
+    await it.link.confirm();
+    for (const { callings } of [gather()!, line.account!.profile]) expect(callings).toMatchObject({ fist: { record: run(14) }, seal: { record: run(6) } });
+    expect(kept(it).profile.callings.fist?.proven).toMatchObject(run(11));
+  });
+  it('is not lost on a server that knows only the swordsman', async () => {
+    const account = signIn();
+    const { view } = account;
+    // It forgets what it does not know, and answers without it.
+    account.view = () => {
+      const { profile: { callings, ...rest }, ...more } = view.call(account);
+      return { ...more, profile: rest as TowerProfile };
+    };
+    played(mine);
+    const it = open();
+    await it.link.sync();
+    await it.link.confirm();
+    account.write(some({ record: run(9), foes: { husk: 3 } }));
+    await it.link.sync();
+    expect(gather()).toMatchObject({ record: run(9), foes: { husk: 3 }, callings: { fist: { record: run(14) } } });
+  });
 });
 
 describe('two browsers of one account', () => {
