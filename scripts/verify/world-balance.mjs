@@ -12,6 +12,8 @@ const { values } = parseArgs({
     classes: { type: 'boolean' },
     // The calling whose hunts are run with one skill and then with all four, with the same gear and the same seeds.
     skills: { type: 'string' },
+    // The callings beside each other, and every one with all four skills of his.
+    skilled: { type: 'boolean' },
     breakdown: { type: 'boolean' },
     spacing: { type: 'boolean' },
     timing: { type: 'boolean' },
@@ -32,7 +34,7 @@ assert(['paired', 'roam', 'trails'].includes(values.routes));
 assert(['win', 'miss', 'loss', 'cross'].includes(values.scenario));
 assert(!values.classes || (!values.goals && values.scenario === 'win'));
 assert(!values.skills || (!values.goals && !values.classes && !values.features && values.scenario === 'win'));
-assert(!(values.spacing || values.timing) || values.classes);
+assert(!(values.spacing || values.timing || values.skilled) || values.classes);
 assert(values.scenario === 'win' || (values.preview && !values.goals));
 const scenario = values.scenario;
 const trips = Number(values.trips),
@@ -615,7 +617,7 @@ if (values.classes) {
       const rows = {};
       const comparisons = {};
       for (const calling of ['sword', 'fist', 'seal']) {
-        const trials = run(route, size, tripSeconds, false, calling);
+        const trials = run(route, size, tripSeconds, false, calling, !!values.skilled);
         const result = report(trials);
         rows[calling] = trials;
         comparisons[calling] = {
@@ -624,7 +626,7 @@ if (values.classes) {
           missedReturn: result.missedReturn, xpVsSword: round(100 * (result.xpHour / (comparisons.sword?.xpHour ?? result.xpHour) - 1)),
         };
       }
-      const summary = { route, size, trips, preview: !!values.preview, spacing: !!values.spacing, timing: !!values.timing, comparisons };
+      const summary = { route, size, trips, preview: !!values.preview, spacing: !!values.spacing, timing: !!values.timing, skilled: !!values.skilled, comparisons };
       console.log(JSON.stringify(summary));
       reports.push({ summary, rows });
       writeFileSync('artifacts/world-play/' + values.log + '.json', JSON.stringify(reports, null, 2));
