@@ -161,7 +161,7 @@ No browser and no database. They print tables.
 | `world-dungeons.mjs` | Time and income of each guardian. `--kinds=fox --blind` lets the bot guess in the maze | 19 s, and 3 min for the three lords |
 | `world-hunts.mjs` | Whole hunts in every grade, with each calling, alone and in a party: who gets through, and what an hour of them pays | 39 s |
 | `world-duels.mjs` | The callings against each other in the arena. With `--strict` an uneven pair is a failure | 2 min |
-| `world-relics.mjs` | What robes and jades are worth | 5 min |
+| `world-relics.mjs` | What robes and jades are worth. The run that judges is `--seeds=12 --hunts=24 --pairs=0`: whoever comes out above the limit before one lord fights again with 192 other seeds | 5 min, 50 min for the run that judges |
 | `world-sparring.mjs` | The preview of a duel from both sides | 5 min |
 | `rules-same.mjs` | Runs of the Tower written down with the rules of another checkout, played with those of this one: every state is the same, or it says where not. Only then does what players have saved go on working (`src/storage/compat.ts`) | 10 s for 6 minutes of play |
 | `world-years.mjs` | A year of playing as the game advises | 2 min |

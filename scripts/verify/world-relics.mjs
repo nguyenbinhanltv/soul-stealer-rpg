@@ -5,7 +5,8 @@
  * Everybody is held to the limit against himself, with the same way to fight and nothing worn, in the bamboo, over all lords
  * and before each of them. Few dice swing by some percent: there only what is beyond doubt counts, and one alone says nothing.
  * With twelve seeds or twelve hunts the mean itself has to stay below the limit. Before one lord twelve still swing by three
- * percent, so whoever comes out above it there fights four times as often, and that is what counts.
+ * percent and more, and there are over a thousand such means, so some are above it by luck. Whoever is fights sixteen times as
+ * often with other dice, and only that counts. Four times was too few: 48 seeds once said 6%, and 600 said 2%.
  * --lords=3 --sets=shade,twin,shade+twin --seeds=64 looks closer at one fight, with every way for every set. The lords of
  * the Tower are 5 to 7. */
 import { strict as assert } from 'node:assert';
@@ -270,7 +271,7 @@ async function measure(calling) {
   assert(asked.every((s) => all.some((set) => named(set) === s)), 'Unknown set');
   const rows = [],
     tries = Array.from({ length: seeds }, (_, i) => i),
-    more = Array.from({ length: 4 * seeds }, (_, i) => i + 1);
+    more = Array.from({ length: 16 * seeds }, (_, i) => seeds + i + 1);
   for (const way of Object.keys(ways)) {
     let base;
     // Two pieces at once in the quickest ways, and in every way with the piece that adds a dash.
@@ -342,7 +343,7 @@ else {
   single.sort((a, b) => b.much - a.much);
   console.log('Fastest at a single lord:\n ' + single.slice(0, 12).map((s) => s.says).join('\n '));
   for (const r of rows)
-    r.again.forEach((was, i) => was && console.log(r.calling, r.way, r.set, 'lord', stages[i], 'looked', one(was) + '%, and with', 4 * seeds, 'seeds it is', one(r.eachFaster[i]) + '%'));
+    r.again.forEach((was, i) => was && console.log(r.calling, r.way, r.set, 'lord', stages[i], 'looked', one(was) + '%, and with', 16 * seeds, 'others it is', one(r.eachFaster[i]) + '%'));
   assert(rows.every((r) => !r.stuck), 'Some lord was never beaten');
   for (const r of rows) {
     const says = [r.calling, r.way, r.set, 'is faster by more than', limit, 'percent:', one(r.lordFaster), r.eachFaster.map(one), one(r.huntFaster)].join(' ');
