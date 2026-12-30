@@ -17,6 +17,7 @@ import hub from './hub';
 import hunts from './hunts';
 import journal from './journal';
 import keys from './keys';
+import ladders from './ladders';
 import lobby from './lobby';
 import notices from './notices';
 import pages from './pages';
@@ -53,6 +54,7 @@ export default {
   hunts,
   journal,
   keys,
+  ladders,
   lobby,
   notices,
   pages,

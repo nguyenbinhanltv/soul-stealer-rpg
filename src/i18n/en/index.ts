@@ -18,6 +18,7 @@ import hubLines from './hubLines';
 import hunts from './hunts';
 import journal from './journal';
 import keys from './keys';
+import ladders from './ladders';
 import lobby from './lobby';
 import notices from './notices';
 import pages from './pages';
@@ -54,6 +55,7 @@ const english = {
   hunts,
   journal,
   keys,
+  ladders,
   lobby,
   notices,
   pages,

@@ -3,6 +3,7 @@ import { WebSocketServer } from 'ws';
 import { callingOf } from '../../src/world/callings';
 import { lookOf } from '../../src/world/boards';
 import { enabled, spokenTo } from '../../src/world/journey';
+import { doorsOf } from '../../src/world/runs';
 import { known } from '../../src/world/protocol';
 import { boards, type BoardId } from '../../src/world/ranks';
 import { accountName, carried, readCode, same, settling, summary, taken, type Holder } from './accounts';
@@ -257,6 +258,7 @@ export function answer({
           callings: store.callings,
           arena: store.arena(a ? a.id : undefined) || undefined,
           ranked: a && !a.leaving && store.ranked(a.id) ? await store.standing(a.id) : undefined,
+          boards: a && enabled(a.hero, 'boards') ? (enabled(a.hero, 'runs') ? doorsOf(a.hero) : []) : undefined,
           v: a ? spokenTo(a.hero) : store.version,
           calling: a && callingOf(a.hero) !== 'sword' ? callingOf(a.hero) : undefined,
           provider: signIn.label,

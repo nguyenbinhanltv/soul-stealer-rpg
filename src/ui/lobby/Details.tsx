@@ -14,7 +14,7 @@ import { tap } from '../parts/tap';
 import { useHud, type GameCommands } from '../store';
 import type { Call } from '../WorldEntry';
 import { stageOf, type Door, type Known, type Stage } from './doors';
-import { LAST_REALM, realmName } from './realm';
+import { nextOf, realmName } from './realm';
 
 /** The one button that goes on. The lobby keeps hold of it, for the key that presses it from anywhere. */
 type Primary = Ref<HTMLButtonElement>;
@@ -64,16 +64,13 @@ export function TowerDetails({ game, primary, hint, start, daily }: { game: Game
   );
 }
 
-/** What comes after the stage he is at. The last realm has none, and there he gathers marks. */
-function Next({ t, at }: { t: Say; at: Stage }) {
-  const { rank, phase, waiting, final, remaining } = at;
-  const further = phase < 2 ? { rank, phase: phase + 1 } : { rank: rank + 1, phase: 0 };
-  const name = waiting ? t('glossary.breakthrough') : final ? t('lobby.merit') : realmName(t, { ...at, ...further, final: further.rank === LAST_REALM });
+function Next({ t, at, who }: { t: Say; at: Stage; who: Traveler }) {
+  const [name, takes] = nextOf(t, at, who.calling);
   return (
     <div>
       <p className="lobby__label">{t('lobby.next')}</p>
       <p className="lobby__next display">{name}</p>
-      <p className="lobby__note">{waiting ? t('lobby.atDoor') : t('lobby.untilNext', { left: remaining })}</p>
+      <p className="lobby__note">{takes}</p>
     </div>
   );
 }
@@ -89,12 +86,12 @@ function Standing({ t, who }: { t: Say; who: Traveler }) {
         </p>
         {at && (
           <>
-            <p className="lobby__realm">{realmName(t, at)}</p>
-            <Meter label={t('glossary.cultivation')} value={at.ratio} text={realmName(t, at)} />
+            <p className="lobby__realm">{realmName(t, at, who.calling)}</p>
+            <Meter label={t('glossary.cultivation')} value={at.ratio} text={realmName(t, at, who.calling)} />
           </>
         )}
       </div>
-      {at && <Next t={t} at={at} />}
+      {at && <Next t={t} at={at} who={who} />}
     </div>
   );
 }

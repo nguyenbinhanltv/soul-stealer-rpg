@@ -21,7 +21,6 @@ export default areaLike<typeof english>()({
   lords: 'Trùm theo bạn',
   fresh: 'Mỗi lượt đều bắt đầu lại. Bậc, phi kiếm và phước lành phải giành trên đường lên.',
   bestRun: 'Lượt xa nhất',
-  noRun: 'Chưa có lượt nào',
   souls: 'Địch đã gặp',
   forged: 'Phi kiếm đã rèn',
   marks: 'Dấu quyết đấu',

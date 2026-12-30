@@ -3,6 +3,7 @@ import type { Gear } from '../game/schoolBuild';
 import type { Friend } from '../world/versus';
 import type { Calling } from '../world/callings';
 import type { RankBoard, BoardId, Standing } from '../world/ranks';
+import type { Dungeon } from '../world/runs';
 import type { Saying } from '../world/say';
 
 /** A piece that is worn, and how far it has been reinforced. */
@@ -63,6 +64,8 @@ export type Session = {
   arena?: boolean;
   /** Where the fighter here stands in it. Missing while there is no playing for a place. */
   ranked?: Standing;
+  /** The boards of the open world are open, and beside that of the realms there is one for each of these dungeons. */
+  boards?: Dungeon[];
   /** Missing while the server keeps accounts closed, null when nobody is signed in. A guest has no account. */
   account?: Held | null;
   fighter?: Traveler;

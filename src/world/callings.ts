@@ -106,6 +106,8 @@ export const opened: readonly Calling[] = callings;
 
 /** With the switch off everybody fights as a swordsman, and the choice waits for it to come back. */
 export const callingOf = (h: Hero): Calling => (enabled(h, 'classes') ? (h.calling ?? 'sword') : 'sword');
+/** The same for whoever only tells of it. Nothing while there is no choice and nobody has made one. */
+export const chosen = (h: Hero): Calling | undefined => h.calling ?? (enabled(h, 'classes') ? 'sword' : undefined);
 export const craftOf = (h: Hero) => craftsmen[callingOf(h)];
 export const callingSaid = (calling: Calling): Saying => say(`glossary.${calling}`);
 const owners: Record<Art, Calling> = { body: 'fist', breath: 'sword', ward: 'seal' };

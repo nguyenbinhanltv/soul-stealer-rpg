@@ -10,6 +10,7 @@ import { useSession } from '../lobby/useSession';
 import { Character } from '../parts/Carried';
 import { Emblem } from '../parts/Emblem';
 import { Meter } from '../parts/Meter';
+import { Ladders } from '../profile/Ladders';
 import { meaningOf, PAGES } from '../screens/pages';
 import { useHud, type HudGift } from '../store';
 import { Figures } from './Figures';
@@ -169,7 +170,6 @@ function Servants() {
 /** Between two runs he has nothing yet, so here stands what stays from one to the next. */
 function Lasting() {
   const t = useT('tower');
-  const best = useHud((s) => s.best);
   const marks = useHud((s) => marksIn(s.duels));
   const met = useHud((s) => Object.keys(s.souls.foes).length);
   const forged = useHud((s) => FAMILIES.reduce((sum, family) => sum + s.souls.blades[family], 0));
@@ -178,16 +178,12 @@ function Lasting() {
   return (
     <>
       <section className="settings__part">
-        <p className="page-run">
-          <span className="page-run__at display">{best ? t('run.reached', { floor: best.wave }) : t('pages.noRun')}</span>
-          {best && <span>{t('pages.bestRun')}</span>}
-        </p>
+        <Ladders mode="tower" />
         <p>{t('pages.fresh')}</p>
       </section>
       <section className="settings__part">
         <Figures
           rows={[
-            ...(best ? ([[t('run.points'), countIn(t, best.points)], [t('run.time'), clock(best.time)]] as const) : []),
             [t('pages.souls'), share(met, KINDS.length)],
             [t('pages.forged'), share(forged, FAMILIES.length * MAX_TIER)],
             [t('pages.marks'), share(marks, 3 * KINDS.length)],

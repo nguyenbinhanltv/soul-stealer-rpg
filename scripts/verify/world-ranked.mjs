@@ -15,11 +15,11 @@ const f = await launch({ features: 'all,account', serverBundle, provider: provid
   ask = (text, ...values) => f.db.connection.query(text, values);
 const words = {
   vi: {
-    arena: 'Võ Đài', tower: 'Tháp Vô Hạn', records: 'Ghi chép', board: 'Bảng hạng', kind: 'Đấu hạng', seek: 'Tìm trận đấu hạng', searching: /Đang tìm trận đấu hạng/,
+    arena: 'Võ Đài', tower: 'Tháp Vô Hạn', records: 'Ghi chép', boards: 'Bảng xếp hạng', board: 'Bảng hạng', kind: 'Đấu hạng', seek: 'Tìm trận đấu hạng', searching: /Đang tìm trận đấu hạng/,
     title: 'Khe Suối', fist: 'Võ phu', mine: /Xem hạng của tôi/, before: 'Hạng 26 đến 50', rated: 'Điểm hạng', leave: 'Hủy trận', locked: /Tìm lại được sau/, results: 'Kết quả', found: 'Trận đấu hạng. Tự bắt đầu, không cần bấm.',
   },
   en: {
-    arena: 'Arena', tower: 'Infinite Tower', records: 'Records', board: 'Board', kind: 'Ranked', seek: 'Find a ranked match', searching: /Searching for a ranked match/,
+    arena: 'Arena', tower: 'Infinite Tower', records: 'Records', boards: 'Leaderboard', board: 'Board', kind: 'Ranked', seek: 'Find a ranked match', searching: /Searching for a ranked match/,
     title: 'Brook', fist: 'Brawler', mine: /Show my place/, before: 'Places 26 to 50', rated: 'Rating', leave: 'Call it off', locked: /You can search again in/, results: 'Results', found: 'Ranked match. It begins by itself.',
   },
 };
@@ -131,6 +131,7 @@ try {
   await a.page.setViewportSize({ width: 1280, height: 720 });
   assert.match(await a.page.locator('.lobby__who').innerText(), new RegExp(a.w.title));
   await a.page.locator('.lobby__groups').getByRole('button', { name: a.w.records }).click();
+  await a.page.locator('.page-tabs').getByRole('button', { name: a.w.boards, exact: true }).click();
   await a.page.locator('.page-tabs').getByRole('button', { name: a.w.arena, exact: true }).click();
   await a.page.locator('.ranks__table').waitFor();
   await fits(a, '.tower-page');

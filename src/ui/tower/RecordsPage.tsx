@@ -2,9 +2,8 @@
 import { useEffect, useState } from 'react';
 import { isOfTrials } from '../../../server/protocol';
 import { useT } from '../../i18n/useT';
-import { ArenaBoard } from '../arena/Board';
+import { LobbyBoards } from '../boards/LobbyBoards';
 import type { Stop } from '../hub/way';
-import { ranksWereOpen } from '../lobby/useSession';
 import { Button } from '../parts/Button';
 import { SpanChoice } from '../parts/Choice';
 import { DailyTrial } from '../parts/DailyTrial';
@@ -90,23 +89,12 @@ const Feats = () => (
   </>
 );
 
-const arena = (name: string): Tab => [
-  'arena',
-  name,
-  () => (
-    <section className="settings__part">
-      <ArenaBoard mode="tower" />
-    </section>
-  ),
-];
-
 export function RecordsPage({ at, game, place }: TabProps & { at: Stop<string> }) {
   const t = useT('tower');
   const tabs: Tab[] = [
     ['book', t('glossary.book'), () => <BookTab game={game} place={place} />],
-    ['board', t('glossary.leaderboard'), () => <Board key="board" game={game} place={place} trials={false} />],
+    ['board', t('glossary.leaderboard'), () => <LobbyBoards tower={() => <Board key="board" game={game} place={place} trials={false} />} />],
     ['daily', t('pages.trial'), () => <Board key="daily" game={game} place={place} trials />],
-    ...(ranksWereOpen() ? [arena(t('glossary.arena'))] : []),
     ['runs', t('pages.runs'), () => <RunsTab game={game} place={place} />],
     ['feats', t('pages.feats'), () => <Feats />],
   ];

@@ -133,7 +133,7 @@ function Who({ t, known: { reach, session }, ways }: { t: Say; known: Known; way
           fighter && (
             <span className="lobby__note">
               {t(`glossary.${fighter.calling ?? 'sword'}`)}
-              {at && <span className="lobby__long">, {realmName(t, at)}</span>}
+              {at && <span className="lobby__long">, {realmName(t, at, fighter.calling)}</span>}
               {title && <span className="lobby__long">, {t(`ranked.${title}`)}</span>}
             </span>
           )

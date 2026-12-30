@@ -1,0 +1,116 @@
+/**
+ * Hồ sơ: the three ladders of one player side by side, Tầng, Võ cảnh and Hạng, each with how far he is and what comes
+ * next. The lobby, the open world and the arena show this one. What a mode or its server cannot say is said in its own
+ * part, and the others go on.
+ */
+import type { ReactNode } from 'react';
+import { WAVES_PER_ZONE } from '../../game/config';
+import { useT } from '../../i18n/useT';
+import type { ModeId } from '../../modes';
+import type { Traveler } from '../../net/account';
+import { standingIn, termIn } from '../arena/standing';
+import { Shut, whyNot, type Why } from '../boards/Shut';
+import { clock, countIn } from '../format';
+import { stageOf } from '../lobby/doors';
+import { nextOf, realmName } from '../lobby/realm';
+import { useSession } from '../lobby/useSession';
+import { Crest } from '../parts/Crest';
+import { Meter } from '../parts/Meter';
+import { useHud } from '../store';
+import '../../styles/ladders.css';
+
+const outside = import.meta.env.VITE_WORLD === '1';
+/** Who climbs, as far as the ladder of the realms goes. */
+export type Climber = Pick<Traveler, 'xp' | 'passed' | 'calling'>;
+
+/** One ladder: where he is, how far the next rung is, and a line about it. */
+type Rung = { at: ReactNode; about?: string; way: string; ratio: number; next: string; then?: string };
+
+function Rungs({ name, rung }: { name: string; rung: Rung | ReactNode }) {
+  const one = rung && typeof rung === 'object' && 'ratio' in rung ? (rung as Rung) : undefined;
+  return (
+    <section className="ladders__one">
+      <h3 className="menu__label">{name}</h3>
+      {one ? (
+        <>
+          <p className="ladders__at display">{one.at}</p>
+          <p className="ladders__about">{one.about}</p>
+          <Meter label={one.way} value={one.ratio} text={one.next} className="meter--thin" />
+          <p className="ladders__next">{one.next}</p>
+          {one.then && <p className="ladders__about">{one.then}</p>}
+        </>
+      ) : (
+        (rung as ReactNode)
+      )}
+    </section>
+  );
+}
+
+function useFloors(mode: ModeId): Rung {
+  const t = useT(mode);
+  const best = useHud((s) => s.best);
+  const floor = best?.wave ?? 0,
+    behind = Math.floor(floor / WAVES_PER_ZONE) * WAVES_PER_ZONE,
+    lord = behind + WAVES_PER_ZONE;
+  return {
+    at: best ? t('ladders.floorAt', { floor }) : t('ladders.noFloor'),
+    about: best ? t('ladders.bestRun', { points: countIn(t, best.points), time: clock(best.time) }) : undefined,
+    way: t('ladders.towerWay'),
+    ratio: (floor - behind) / WAVES_PER_ZONE,
+    next: best ? t('ladders.nextLord', { floor: lord, n: lord - floor }) : t('ladders.firstLord', { floor: lord }),
+  };
+}
+
+/** `who`: the fighter as the open world has him this moment, where that is what is being played. */
+export function Ladders({ mode, who }: { mode: ModeId; who?: Climber }) {
+  const t = useT(mode);
+  const floors = useFloors(mode);
+  const { known, left, ask } = useSession(outside);
+  if (!outside) return <Rungs name={t('glossary.floor')} rung={floors} />;
+  const { session } = known,
+    shut = (why: Why) => <Shut mode={mode} why={why} left={left} ask={ask} />;
+
+  const climber = who ?? session?.fighter,
+    stage = climber && stageOf(climber);
+  const realms = (): Rung | ReactNode => {
+    const why = who ? (stage ? undefined : 'noRealms') : whyNot(known, 'noRealms', () => !!stage);
+    if (why || !stage) return shut(why ?? 'noRealms');
+    const [name, takes] = nextOf(t, stage, climber.calling);
+    return {
+      at: realmName(t, stage, climber.calling),
+      about: t('ladders.cultivated', { n: climber.xp }),
+      way: t('glossary.cultivation'),
+      ratio: stage.ratio,
+      next: t('ladders.nextRealm', { realm: name }),
+      then: takes,
+    };
+  };
+
+  const standing = session?.ranked;
+  const ranks = (): Rung | ReactNode => {
+    const why = whyNot(known, 'noRanks', () => !!standing);
+    if (why || !standing) return shut(why ?? 'noRanks');
+    const { title, name, next, ratio } = standingIn(t, standing);
+    return {
+      at: (
+        <>
+          {title && <Crest title={title} />} {name}
+        </>
+      ),
+      about: t('ladders.rated', { points: countIn(t, standing.rating), n: standing.played }),
+      way: t('ranked.rating'),
+      ratio,
+      next,
+    };
+  };
+  // The season of all three will have its name and its end here. So far only the arena counts in terms.
+  const season = known.reach === 'here' && standing && termIn(t, standing, Date.now());
+  return (
+    <div className="ladders">
+      <Rungs name={t('glossary.floor')} rung={floors} />
+      <Rungs name={t('glossary.realm')} rung={realms()} />
+      <Rungs name={t('ladders.rank')} rung={ranks()} />
+      {season && <p className="settings__hint ladders__season">{season}</p>}
+    </div>
+  );
+}
