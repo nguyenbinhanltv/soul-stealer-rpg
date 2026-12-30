@@ -4,7 +4,7 @@ import { ARMS, BLADES, FORMATION_ORDER, FORMATIONS, MAX_BLADES, MAX_TIER, RELICS
 import { marksIn, openWith } from '../../engine/arms';
 import { useT } from '../../i18n/useT';
 import { schoolEnabled } from '../../storage/school';
-import { glossOf, roman } from '../format';
+import { glossOf, halvesOf, roman } from '../format';
 import type { Stop } from '../hub/way';
 import { ArmsAhead, ArmsChoice } from '../parts/ArmsChoice';
 import { BladeGlyph } from '../parts/BladeGlyph';
@@ -123,15 +123,23 @@ function Skills({ look: { skills } }: { look: Look }) {
     <section className="settings__part">
       <h3 className="menu__label">{t('fight.skills')}</h3>
       <ul className="page-gifts">
-        {Object.entries(skills).map(([id, skill]) => (
-          <li key={id} className="page-gift">
-            <Icon name={skill!.icon} brushed />
-            <div>
-              <p className="page-gift__name">{t(skill!.name)}</p>
-              <p>{t(skill!.says)}</p>
-            </div>
-          </li>
-        ))}
+        {Object.entries(skills).map(([id, skill]) => {
+          const [name, meaning] = halvesOf(t(skill!.name));
+          return (
+            <li key={id} className="page-gift">
+              <Icon name={skill!.icon} brushed />
+              <div>
+                <p className="page-gift__name">
+                  <span className="display" lang="vi">
+                    {name}
+                  </span>{' '}
+                  <span className="page-soft">{meaning}</span>
+                </p>
+                <p>{t(skill!.says)}</p>
+              </div>
+            </li>
+          );
+        })}
       </ul>
     </section>
   );

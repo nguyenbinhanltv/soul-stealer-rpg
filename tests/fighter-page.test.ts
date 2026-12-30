@@ -4,21 +4,26 @@ import { isTaken, readCalling, writeCalling } from '../src/engine/calling';
 import { HANDS, codesOf, keymapOf, TOWER } from '../src/engine/commands';
 import { canEnd, craftIn, isResting, skillsIn } from '../src/engine/fighters';
 import { InputController, type InputHandlers } from '../src/engine/input';
+import { ReplayIndex } from '../src/engine/replayIndex';
 import { DEFAULTS, flags } from '../src/flags';
 import { CALLINGS } from '../src/game/callings';
-import { BONDS, CALLING_ORDER, OATH_ORDER, TICK } from '../src/game/config';
+import { BONDS, CALLING_ORDER, LEVIN, OATH_ORDER, TICK } from '../src/game/config';
 import { FIST } from '../src/game/fistTable';
 import { isDaily } from '../src/game/daily';
+import { createSim } from '../src/game/sim';
+import { recorded } from '../src/game/tape';
 import type { BondId } from '../src/game/types';
 import { load, speakers } from '../src/i18n';
 import english from '../src/i18n/en';
 import vietnamese from '../src/i18n/vi';
 import { Ladder } from '../src/net/ladder';
+import { halvesOf } from '../src/ui/format';
 import { Hints, inWords } from '../src/ui/notices';
 import { looks } from '../src/ui/crafts';
 import { HudStore } from '../src/ui/store';
-import { voiced } from '../src/ui/voice';
-import { Field } from './field';
+import { fighting, voiced } from '../src/ui/voice';
+import { IDLE } from './bot';
+import { Field, only } from './field';
 
 /** What a browser keeps between two visits. */
 class Drawer {
@@ -142,7 +147,7 @@ describe('his words', () => {
     const t = voiced(speakers.en, 'fist');
     const hints = new Hints();
     hints.clear('fist');
-    const blade = /blade|sword|thrust|volley|parry|reeling|Nhất Thiểm|Phản Kiếm/i;
+    const blade = /blade|sword|thrust|volley|parry|reeling|Nhất Thiểm|Kiếm/i;
     for (const id of ['turned', 'forms', 'fire', 'last', 'guard', 'bolt', 'wind', 'whirl', 'grove', 'ferry', 'dredge', 'spider', 'web', 'armyGong', 'armyBows', 'follows', 'blows'] as const) {
       const notice = hints.give(id)!;
       const says = [notice.title, notice.sub].map((line) => inWords(t, line)).join(' ');
@@ -165,6 +170,48 @@ describe('his words', () => {
         expect(t(line), line).not.toBe('');
         expect(t(line), line).not.toMatch(cut);
       }
+    }
+  });
+
+  it('send the lightning that he has caught out with what really carries it', () => {
+    const field = ring();
+    field.dummy('husk', 0, 1.5);
+    field.state.laden = 3;
+    expect(only(field.run(1.5, { slash: true }), 'hit').length).toBeGreaterThan(0);
+    expect(field.state.laden).toBe(3);
+    field.tap({ thrust: true });
+    field.run(1);
+    expect(field.state.laden).toBeLessThan(3);
+    for (const [locale, skills] of [['en', /skill/], ['vi', /chiêu/]] as const) {
+      const t = voiced(speakers[locale], 'fist');
+      for (const line of [t('notices.bolt'), t('fight.laden', { n: 1 }), t('fight.laden', { n: 3 })]) expect(line).toMatch(skills);
+      expect(speakers[locale]('fight.laden', { n: 3 })).not.toMatch(skills);
+      expect([t('notices.levinName'), speakers[locale]('notices.levinName')]).toEqual(['Lôi Quyền', LEVIN.name]);
+    }
+  });
+
+  it('name every skill he has asked for when his run is gone through again', () => {
+    const sim = recorded(createSim());
+    sim.startRun({ seed: 7, calling: 'fist' });
+    const asked = ['thrust', 'volley', 'wheel', 'chain', 'slash'] as const;
+    for (const key of asked) for (let i = 0; i < 20; i++) sim.step({ ...IDLE, [key]: i === 0 });
+    const core = createSim(),
+      index = new ReplayIndex(core, sim.takeTape()!, 7);
+    while (index.next()) index.events(core.drainEvents());
+    const marks = index.marks.filter(({ category }) => category === 'Input').map((mark) => ('act' in mark ? mark.act : ''));
+    expect(marks).toEqual(asked);
+    const words = (locale: 'en' | 'vi') => asked.map((act) => voiced(speakers[locale], fighting(core.state.calling))(`run.${act}`));
+    expect(words('en')).toEqual(['Song Kình', 'Hộ Thể', 'Địa Chấn', 'Liên Hoàn', 'strike']);
+    expect(words('vi')).toEqual(['Song Kình', 'Hộ Thể', 'Địa Chấn', 'Liên Hoàn', 'đánh']);
+    expect(speakers.vi('run.thrust')).toBe('Xuyên Vân');
+  });
+
+  it('come apart into a name and what it means', () => {
+    expect(halvesOf('Song Kình (twin strike)')).toEqual(['Song Kình', 'twin strike']);
+    expect(halvesOf('Song Kình')).toEqual(['Song Kình', '']);
+    for (const face of Object.values(looks.fist.skills)) {
+      expect(halvesOf(speakers.en(face!.name)).every(Boolean), face!.name).toBe(true);
+      expect(halvesOf(speakers.vi(face!.name))[1], face!.name).toBe('');
     }
   });
 });
