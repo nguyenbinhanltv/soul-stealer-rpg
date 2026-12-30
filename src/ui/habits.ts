@@ -7,7 +7,6 @@ import type { Slot } from '../slots';
 import { looks } from './crafts';
 import { padName } from './parts/PadKey';
 import { hud } from './store';
-import { fighting, voiced } from './voice';
 
 const TOWER: Partial<Record<Command, PlainKey>> = { q: 'keys.thrust', e: 'keys.volley', r: 'keys.wheel', book: 'hub.arts', map: 'hub.map' };
 const WORLD: Partial<Record<Command, PlainKey>> = {
@@ -24,10 +23,10 @@ export function nameOf(command: Command, hand: Hand): PlainKey {
   if (skill) return skill;
   if (hand.ground === 'world' && command === secondOf(hand)) return flags.keys && hand.calling ? `keys.${hand.calling}Skill` : 'keys.volleyWorld';
   if (hand.ground === 'world' && command === 'book' && hand.calling && hand.calling !== 'sword') return `keys.cycleTargetWorld_${hand.calling}`;
+  // His blow has the name that stands on its button, in either mode.
+  if (command === 'slash' && hand.calling && hand.calling !== 'sword') return `keys.slash_${hand.calling}`;
   return (hand.ground === 'tower' ? TOWER : WORLD)[command] ?? (`keys.${command}` as PlainKey);
 }
-/** The same in the words of whoever has a hand of his own in the Tower. */
-export const called = (t: Say, command: Command, hand: Hand): string => (hand.ground === 'tower' ? voiced(t, fighting(hand.calling)) : t)(nameOf(command, hand));
 
 const KEPT = 'hon-kiem.keys';
 const known = (): string[] => (localStorage.getItem(KEPT) ?? '').split(' ').filter(Boolean);
@@ -66,7 +65,7 @@ export function tidings(veteran: boolean): Tidings | null {
     line: (t) =>
       others
         .map((command) => {
-          const name = command === 'toggleAuto' ? t('glossary.auto') : called(t, command, hand);
+          const name = t(command === 'toggleAuto' ? 'glossary.auto' : nameOf(command, hand));
           // What has no button of its own is found on the page that Select opens.
           return `${name} ${pad ? padName(pad, buttonsOf(map, command)[0] ?? 'select') : nameOfKey(ownKey(map, command))}`;
         })
