@@ -193,7 +193,8 @@ export class Ladder {
       throw new Refused('down');
     }
     const answer = (await response.json().catch(() => ({ error: 'down' }))) as T & { error?: Refusal };
-    if (!response.ok) throw new Refused(answer.error ?? 'down');
+    // Something on the way may answer in the place of the board, and with a page.
+    if (!response.ok || answer.error) throw new Refused(answer.error ?? 'down');
     return answer;
   }
 

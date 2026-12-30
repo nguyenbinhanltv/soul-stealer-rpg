@@ -294,6 +294,15 @@ it('turns the pages of a long board without a gap, and finds the player in it', 
   expect([hud.get().ladder.state, rows().length]).toEqual(['failed', PAGE]);
 });
 
+it('takes a page that something else sends in the place of the board for no board', async () => {
+  await openBoard();
+  const { hud, ladder, ready } = visit();
+  await ready();
+  vi.stubGlobal('fetch', async () => new Response('<!doctype html><title>Sign in to this network</title>', { headers: { 'Content-Type': 'text/html' } }));
+  await ladder.load('all');
+  expect(hud.get().ladder).toMatchObject({ state: 'failed', board: null });
+});
+
 it('gives a line another name, shares it with a second device, and takes it off', async () => {
   const { clock, store } = await openBoard();
   const phone = visit();
