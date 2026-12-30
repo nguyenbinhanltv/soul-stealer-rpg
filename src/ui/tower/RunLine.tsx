@@ -17,7 +17,7 @@ export function RunLine() {
   const kind = useHud((s) => {
     if (s.offline) return 'run.offline';
     if (s.drill || s.practice) return s.practice?.school ? 'run.school' : s.drill ? 'run.rehearsal' : 'run.sandbox';
-    return s.onTrial ? 'glossary.daily' : null;
+    return s.onTrial ? 'glossary.daily' : s.sworn.length ? 'glossary.vowed' : null;
   });
   if (duel) {
     const { name } = PAGES[duel];

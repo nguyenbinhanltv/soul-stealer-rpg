@@ -183,7 +183,7 @@ export function Lobby({ game, open, touch, join, entry }: LobbyProps) {
   const t = useT('tower');
   const best = useHud((s) => s.best);
   const pad = useHud((s) => s.pad);
-  const covered = useHud((s) => s.ladderOpen || s.settingsOpen);
+  const covered = useHud((s) => s.ladderOpen || s.vowsShown || s.settingsOpen);
   const primary = useRef<HTMLButtonElement>(null);
   const { known, left, ask } = useSession(!!join);
   const { session } = known;

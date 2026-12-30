@@ -130,7 +130,7 @@ const game: GameCommands = {
   toTitle: () => send('title'),
   setBiome: biome => send('season', biome),
   setArms: unavailable,
-  setCalling: unavailable, ownCalling: unavailable, turnLadder: unavailable,
+  setCalling: unavailable, ownCalling: unavailable, showVows: unavailable, swear: unavailable, turnLadder: unavailable,
   showSandbox: sandboxOpen => hud.set({ sandboxOpen }),
   openSettings: () => hud.set({ settingsOpen: true }),
   closeSettings: () => hud.set({ settingsOpen: false }),

@@ -110,6 +110,8 @@ export default area({
   autumn: 'Autumn',
   winter: 'Winter',
   daily: 'Trial of the day',
+  // The Tower with one to three hard rules, sworn before he sets out
+  vowed: 'Tribulation',
   book: 'Book of souls',
   leaderboard: 'Leaderboard',
   school: 'Sword School',

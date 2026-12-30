@@ -18,6 +18,7 @@ import { Settings } from './screens/Settings';
 import { Title } from './screens/Title';
 import { TowerHub } from './screens/TowerHub';
 import { Verdict } from './screens/Verdict';
+import { Vows } from './screens/Vows';
 import { remember } from './remember';
 import { useHud, type GameCommands } from './store';
 import { TouchControls, type TouchInput } from './touch/TouchControls';
@@ -47,6 +48,7 @@ export function Interface({ game, direct, joinWorld }: { game: PlayableGame | nu
   const t = useT('tower');
   const screen = useHud((s) => s.screen);
   const ladder = useHud((s) => s.ladderOpen);
+  const vows = useHud((s) => s.vowsShown);
   const settings = useHud((s) => s.settingsOpen);
   const coaching = useHud(s => s.practice && s.screen === 'playing' ? s.coaching : '');
   const preparing = useHud(s => s.preparing);
@@ -64,7 +66,7 @@ export function Interface({ game, direct, joinWorld }: { game: PlayableGame | nu
   }, [playing]);
 
   return (
-    <div className={flags.hub ? 'ui field tower' : 'ui'} data-touch={touch} data-pad={pad ?? undefined} data-ladder={ladder} data-settings={settings} data-warning={warning} data-entrance={entrance} {...(playing ? PLAY_GUARDS : {})}>
+    <div className={flags.hub ? 'ui field tower' : 'ui'} data-touch={touch} data-pad={pad ?? undefined} data-ladder={ladder || vows} data-settings={settings} data-warning={warning} data-entrance={entrance} {...(playing ? PLAY_GUARDS : {})}>
       {game && (
         <>
           <Fading when={playing || screen === 'paused' || screen === 'dead' || screen === 'verdict'}>{() => <Hud game={game} active={playing} touch={touch} />}</Fading>
@@ -79,6 +81,7 @@ export function Interface({ game, direct, joinWorld }: { game: PlayableGame | nu
           <Fading when={screen === 'dead'}>{(open) => <Fallen {...menu} game={game} open={open} />}</Fading>
           <Fading when={screen === 'verdict'}>{(open) => <Verdict {...menu} game={game} open={open} />}</Fading>
           <Fading when={ladder}>{(open) => <Ladder {...menu} game={game} open={open} />}</Fading>
+          <Fading when={vows}>{(open) => <Vows {...menu} game={game} open={open} />}</Fading>
           <Fading when={settings}>
             {(open) => (flags.hub ? <TowerHub {...menu} game={game} open={open} linger={EXIT_MS} /> : <Settings {...menu} game={game} open={open} />)}
           </Fading>

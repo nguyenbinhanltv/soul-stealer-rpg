@@ -14,7 +14,9 @@ export function Gifts({ named = false }: { named?: boolean }) {
   const t = useVoice();
   const gifts = useHud((s) => s.gifts);
   const oath = useHud((s) => s.oath);
-  if (gifts.length === 0 && !oath) return null;
+  const vows = useHud((s) => s.sworn);
+  const sworn = oath ? [...vows, oath] : vows;
+  if (gifts.length === 0 && !sworn.length) return null;
   const awake = [...new Set(gifts.flatMap(({ bond }): BondId[] => (bond ? [bond] : [])))];
   return (
     <>
@@ -28,15 +30,21 @@ export function Gifts({ named = false }: { named?: boolean }) {
             <span className="gift__level display">{roman(level)}</span>
           </li>
         ))}
-        {oath && (
-          <li className="gift gift--oath">
-            <Emblem sign={oath} />
+        {sworn.map((id) => (
+          <li key={id} className="gift gift--oath">
+            <Emblem sign={id} />
             <span className={named ? 'gift__name display' : 'sr-only'} lang="vi">
-              {OATHS[oath].name}
+              {OATHS[id].name}
             </span>
           </li>
-        )}
+        ))}
       </ul>
+      {named && !!vows.length && (
+        <p className="oath">
+          <span className="bonds__name display">{t('glossary.vowed')}</span>
+          <span className="oath__takes">{vows.map((id) => `${t(`gifts.${id}Vowed`)}.`).join(' ')}</span>
+        </p>
+      )}
       {named && oath && (
         <p className="oath">
           <span className="bonds__name display" lang="vi">

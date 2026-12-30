@@ -13,7 +13,8 @@ import { LineForm } from './LineForm';
 import { refusalOf } from './refusals';
 import { GAP, Within } from './Within';
 
-function placing(t: Say, { all, day, week }: Standing): string {
+function placing(t: Say, { all, day, week, sworn }: Standing): string {
+  if (sworn) return t('board.placedVowed', { place: ordinalIn(t, sworn.place), among: t('board.players', { n: sworn.total }), rules: t('vows.rules', { n: sworn.rules }) });
   const { place, total } = day ?? all;
   const at = { place: ordinalIn(t, place), among: t('board.players', { n: total }) };
   return day ? t('board.placedDay', at) : t('board.placed', { ...at, week: ordinalIn(t, week.place) });
@@ -36,7 +37,7 @@ function News({ entry, name }: { entry: Entry; name: string }) {
     case 'apart':
       return t('board.apart');
     case 'untaken':
-      return t('board.untaken', { name: t(`glossary.${calling}`) });
+      return entry.sworn ? t('board.untakenVowed') : t('board.untaken', { name: t(`glossary.${calling}`) });
     case 'refused':
       return refusalOf(t, entry.reason);
     case 'placed': {

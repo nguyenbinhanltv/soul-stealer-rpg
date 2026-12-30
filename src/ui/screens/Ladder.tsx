@@ -1,6 +1,6 @@
 /** The leaderboard, over the title or the end screen. */
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { isOfTerms, isOfTrials, PAGE, type Board, type BoardRow, type RunDetails, type Span } from '../../../server/protocol';
+import { isOfTerms, isOfTrials, isOfVows, PAGE, VOWS, type Board, type BoardRow, type RunDetails, type Span } from '../../../server/protocol';
 import { termAt } from '../../../server/terms';
 import { flags } from '../../flags';
 import { BIOME_NAMES, BLADES, BLESSINGS, CALLING_ORDER, OMENS } from '../../game/config';
@@ -17,6 +17,7 @@ import { DailyTrial } from '../parts/DailyTrial';
 import { Emblem } from '../parts/Emblem';
 import { OwnLine } from '../parts/OwnLine';
 import { seasonName, SeasonNote, useTime } from '../parts/Season';
+import { vowNames } from '../parts/vows';
 import { useHud, type GameCommands } from '../store';
 import { Menu, type MenuScreenProps } from './Menu';
 import { FAMILY } from './Record';
@@ -82,6 +83,7 @@ function Details({ row }: { row: BoardRow }) {
     [t('board.enemies'), countIn(t, kills)],
     ...(calling ? [[t('glossary.calling'), t(`glossary.${calling}`)] as [string, string]] : []),
   ];
+  if (details?.vows?.length) facts.push([t('glossary.vowed'), vowNames(details.vows)]);
   if (details) facts.push([t('board.bosses'), countIn(t, details.bosses)], [t('glossary.season'), seasonOf(t, details)]);
   return (
     <div className="ladder__details">
@@ -211,11 +213,24 @@ const nobodyOn = (span: Span, board: Board | null) => {
   return span === 'week' ? 'board.nobodyWeek' : 'board.nobodyThen';
 };
 
+/** How many of the rules of Tầng Kiếp they had sworn whose board it is. */
+function Rules({ game }: { game: Shelf }) {
+  const t = useT('tower');
+  const span = useHud((s) => s.ladder.span);
+  const options = VOWS.map((_, i) => {
+    const name = t('vows.rules', { n: i + 1 });
+    return { value: `sworn-${i + 1}` as Span, name, content: name };
+  });
+  return <Choice label={t('glossary.vowed')} className="choice--words choice--callings ladder__callings" options={options} value={span} onChange={(to) => game.openLadder(to)} />;
+}
+
 /** Whose board it is: that of everybody, or of one calling. A server that keeps no others has nothing to choose from. */
 function Callings({ game }: { game: Shelf }) {
   const t = useT('tower');
   const taken = useHud((s) => s.taken);
   const calling = useHud((s) => s.ladder.calling);
+  const vowed = useHud((s) => isOfVows(s.ladder.span));
+  if (vowed) return <Rules game={game} />;
   if (!flags.tower_classes || !taken || taken.length < 2) return null;
   const everybody = t('board.everybody');
   const options = taken.map((value) => {
@@ -264,7 +279,7 @@ function Listed({ game }: { game: Shelf }) {
       </>
     );
   }
-  return failed || <p className="ladder__note">{t(state === 'loading' ? 'carried.loading' : nobodyOn(span, board))}</p>;
+  return failed || <p className="ladder__note">{state === 'loading' ? t('carried.loading') : isOfVows(span) ? t('board.nobodyVowed', { rules: t('vows.rules', { n: +span.slice(-1) }) }) : t(nobodyOn(span, board))}</p>;
 }
 
 type Way = { label: string; go?: () => void };

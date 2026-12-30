@@ -14,6 +14,7 @@ import { CallingChoice } from '../parts/CallingChoice';
 import { SeasonSwitch } from '../parts/Choice';
 import { Meter } from '../parts/Meter';
 import { tap } from '../parts/tap';
+import { VowsButton } from '../parts/VowsButton';
 import { useHud, type GameCommands } from '../store';
 import type { Call } from '../WorldEntry';
 import { stageOf, type Door, type Known, type Stage } from './doors';
@@ -95,6 +96,7 @@ export function TowerDetails({ game, primary, hint, start, daily, back, busy, ow
             {t('glossary.daily')} <small>{t('lobby.dailyNote')}</small>
           </span>
         </Button>
+        <VowsButton game={game} />
       </div>
     </div>
   );

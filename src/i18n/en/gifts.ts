@@ -62,14 +62,18 @@ export default area({
   soullessGives_fist: 'Every blow lands far harder',
   soullessGives_seal: 'Every hit lands far harder',
   soullessTakes: 'Souls hardly heal you',
+  // What it takes when it holds from the first floor on
+  soullessVowed: 'Souls do not heal you, and all else heals less',
   frail: 'Life held lightly',
   frailGives: 'Cuts, dash and blades come sooner',
   frailGives_fist: 'Blows, dash and skills come sooner',
   frailGives_seal: 'Strokes, dash and skills come sooner',
   frailTakes: 'A third of your health is gone',
+  frailVowed: 'Half your health is gone, and it grows half as fast',
   hunted: 'Call of demons',
   huntedGives: 'Souls count twice for your blades',
   huntedGives_fist: 'Souls count twice for your Nội Lực',
   huntedGives_seal: 'Souls count twice for your Pháp Lực',
   huntedTakes: 'Foes are quicker and hit harder',
+  huntedVowed: 'Foes are far quicker and hit twice as hard',
 });
