@@ -102,7 +102,7 @@ async function fight(calling) {
 
 /** Two find each other, and one of them reads on in another language while they fight. */
 async function match() {
-  const both = [await enter('An', 'sword', {}, true), await enter('Hoang Thanh', 'fist', {}, true)],
+  const both = [await enter('Binh', 'sword', {}, true), await enter('Hoang Thanh', 'fist', {}, true)],
     [a] = both;
   for (const { page, panel } of both) {
     if (!(await panel.count())) await page.locator('.hub-map').click();

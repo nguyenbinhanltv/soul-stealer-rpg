@@ -617,6 +617,15 @@
   min-width: 230px;
   font-size: var(--type-4);
 }
+/* In a match the readout may have a second line, and on an upright phone the two of it stand right under the readout. */
+.world[data-touch='true'] .hud:has(.bout) .hub-alert {
+  top: calc(var(--north) + max(88px, var(--coin)));
+}
+@media (orientation: portrait) {
+  .world[data-touch='true'] .hud:has(.bout) .hub-alert {
+    top: calc(var(--north) + 140px);
+  }
+}
 .world .result__safety .hub-alert {
   position: static;
 }
