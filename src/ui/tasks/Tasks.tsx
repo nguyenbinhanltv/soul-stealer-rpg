@@ -8,7 +8,6 @@ import { isDone, pack, taskAsh, waiting, type Extra, type Task, type TaskKind, t
 import { Button } from '../parts/Button';
 import { Meter } from '../parts/Meter';
 import { useTasks } from './useTasks';
-import '../../styles/tasks.css';
 
 /** What counts in each mode. Some ways of the open world are there only with a feature of their own. */
 const WAYS = {

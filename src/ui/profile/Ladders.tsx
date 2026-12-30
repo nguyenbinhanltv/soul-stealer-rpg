@@ -21,7 +21,6 @@ import { useSession } from '../lobby/useSession';
 import { Crest } from '../parts/Crest';
 import { Meter } from '../parts/Meter';
 import { useHud } from '../store';
-import '../../styles/ladders.css';
 
 const outside = import.meta.env.VITE_WORLD === '1';
 /** Who climbs, as far as the ladder of the realms goes. */

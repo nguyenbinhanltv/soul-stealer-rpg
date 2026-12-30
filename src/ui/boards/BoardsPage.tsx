@@ -5,7 +5,6 @@ import { useT } from '../../i18n/useT';
 import type { ModeId } from '../../modes';
 import type { Stop } from '../hub/way';
 import { Tabs, type Tab } from '../tower/Tabs';
-import '../../styles/boards.css';
 
 const NAMES = { tower: 'glossary.tower', realm: 'glossary.realm', dungeons: 'ladders.dungeons', arena: 'glossary.arena' } as const;
 export type BoardId = keyof typeof NAMES;
