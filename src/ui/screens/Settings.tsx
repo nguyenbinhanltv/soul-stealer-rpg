@@ -10,12 +10,13 @@ import { ControlList } from '../parts/ControlList';
 import { Journal } from '../parts/Journal';
 import { Profile } from '../parts/Profile';
 import { useHud, type GameCommands } from '../store';
+import { placeOf, type Place } from '../tower/place';
 import { Menu, type MenuScreenProps } from './Menu';
 
 /** What the new layout has no button for in the fight: the season he plays in, and the panel with the figures of the machine. */
-function Moved({ game }: { game: GameCommands }) {
+function Moved({ game, place }: { game: GameCommands; place: Place }) {
   const t = useT('tower');
-  const inRun = useHud((s) => s.screen === 'paused' && !s.onTrial);
+  const inRun = useHud((s) => !s.onTrial) && place === 'run';
   const measured = useHud((s) => s.debug);
   return (
     <section className="settings__part">
@@ -59,11 +60,11 @@ function Controls({ touch }: { touch: boolean }) {
  * The page of settings as the tower has it. What is kept in this browser is only handed out between two runs, and with
  * the lobby the runs that are kept stand among the records.
  */
-export function TowerSettings({ game, touch, reset }: { game: GameCommands; touch: boolean; reset?: () => void }) {
-  const title = useHud((s) => s.screen === 'title');
+export function TowerSettings({ game, touch, place, reset }: { game: GameCommands; touch: boolean; place: Place; reset?: () => void }) {
+  const title = place === 'title';
   return (
     <SettingsPage mode="tower" game={game} touch={touch} reset={reset}>
-      {flags.hub && <Moved game={game} />}
+      {flags.hub && <Moved game={game} place={place} />}
       {title && flags.hub && <Controls touch={touch} />}
       {title && !flags.hub && <Journal game={game} />}
       {title && <Profile />}
@@ -74,6 +75,7 @@ export function TowerSettings({ game, touch, reset }: { game: GameCommands; touc
 export function Settings({ game, open, touch }: MenuScreenProps<GameCommands>) {
   const t = useT('tower');
   const back = useRef<HTMLButtonElement>(null);
+  const place = placeOf(useHud((s) => s.screen));
   useFocusWhen(open, back);
   return (
     <Menu className="settings" labelledBy="settings-title" open={open} modal>
@@ -82,7 +84,7 @@ export function Settings({ game, open, touch }: MenuScreenProps<GameCommands>) {
           {t('common.settings')}
         </h2>
         <div className="settings__list" tabIndex={0} role="region" aria-labelledby="settings-title">
-          <TowerSettings game={game} touch={touch} />
+          <TowerSettings game={game} touch={touch} place={place} />
         </div>
         <div className="settings__foot">
           <Button ref={back} primary hint={touch ? undefined : 'Esc'} onClick={() => game.closeSettings()}>

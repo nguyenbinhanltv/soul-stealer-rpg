@@ -51,14 +51,16 @@ describe('the pages over a fight that stands still', () => {
   const Pages = () => h(TowerHub, { game, open: useHud((s) => s.settingsOpen), touch: false, linger: 700 });
 
   it('stay as they were until they are gone', async () => {
+    Object.assign(flags, { hub: true });
     const page = await stage(() => h(Pages));
     await to({ screen: 'paused', settingsOpen: true, trail: at('settings') });
     const said = () => page.text(page.find('hub-page')!);
     const before = said();
-    expect(before).toMatch(/^SettingsFight paused.*Resume$/);
+    expect(before).toMatch(/^SettingsFight paused.*Season.*Resume$/);
     await to({ screen: 'playing', settingsOpen: false, trail: [] });
     expect(said()).toBe(before);
     await page.leave();
+    Object.assign(flags, DEFAULTS);
   });
 
   it('have the pause among them, with all that could be done from there', async () => {
