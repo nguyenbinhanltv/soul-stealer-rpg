@@ -20,7 +20,6 @@ export default area({
   softened: '{figure} beyond the limit counts for less',
   setBroken: 'Breaks the set {set}',
   setMade: 'Completes the set {set}',
-  whileSweeping: '{line} while you sweep',
   lightLost: 'Takes off Light Feet',
   goneWithTwo: '{gear} with {line} and {other}',
   goneWith: '{gear} with {line}',

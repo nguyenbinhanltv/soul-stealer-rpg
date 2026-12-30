@@ -99,6 +99,14 @@ it('does not spend when one ash short and includes inactive engraving conditions
   expect(effectsOf(diff).join(' ')).toContain('chưa có tác dụng');
   work(h, { ...places.forge, area:'shore' }, cmd, 200);
   expect(resolveHero(next)).toEqual(resolveHero(h));
+  // Its own words name the sweep, so nothing stands behind them once he has one.
+  const [plain, wide] = [h, next].map((x) => structuredClone(x));
+  plain.journey!.bench!.items.find((x) => x.model === 'sun')!.lines[0] = 'plain';
+  for (const x of [plain, wide]) {
+    x.owned.push('form');
+    x.presets[x.active].sweep = true;
+  }
+  expect(effectsOf(compareGear(plain, wide))).toEqual([shown(say('craft.wideGives'))]);
 });
 it('shows equipment to neighbours on a preview shore only and immediately clears a shortened row', () => {
   for (const on of [true, false]) {
