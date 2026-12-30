@@ -291,7 +291,12 @@ async function bookHasRoom(size) {
   const page = await open({ way: wayOf(size), place: 'title', size, kept: RICH });
   const tops = {};
   for (const calling of ['sword', 'fist']) {
-    await page.evaluate((id) => window.__HON_KIEM__.app.setCalling(id), calling);
+    // In the book the foes have the pond, so he chooses outside.
+    await page.evaluate((id) => {
+      const { app, hud } = window.__HON_KIEM__;
+      if (hud.get().screen === 'record') app.closeRecord();
+      app.setCalling(id);
+    }, calling);
     await stands(page, calling);
     for (const kind of FOES) {
       await page.evaluate((kind) => {
