@@ -31,7 +31,7 @@ import { outcomeOf } from '../game/replay';
 import { createSim } from '../game/sim';
 import { recorded,openTape } from '../game/tape';
 import { answerTo } from '../game/wounds';
-import type { ArmsId, BiomeId, CallingId, EnemyKind, Exhibit, FormationId, GameEvent, OfferState, PlayerInput } from '../game/types';
+import type { ArmsId, BiomeId, CallingId, EnemyKind, Exhibit, FormationId, GameEvent, OfferState, PlayerInput, RunOptions } from '../game/types';
 import { accountTower, flags } from '../flags';
 import { speak, t } from '../i18n';
 import { Ladder } from '../net/ladder';
@@ -67,7 +67,7 @@ import { PLEDGE, type FightSample, type GameCommands, type HudState, type HudSto
 import type { Slot } from '../slots';
 import type { Reason } from '../world/crafts/craft';
 import { readArms, writeArms } from './arms';
-import { isTaken, readCalling, writeCalling } from './calling';
+import { carriesBlades, isTaken, readCalling, writeCalling } from './calling';
 import { enter, judge, readDuels, writeDuels } from './duels';
 import { ALWAYS, Feeling, LAST_OF_WAVE, type Feel } from './feel';
 import { canEnd, craftIn, isResting, skillsIn } from './fighters';
@@ -405,13 +405,12 @@ export class GameApp implements GameCommands {
       let reported = -1;
       const layout = readLayout().then(() => this.mark('layout'));
       const audio = this.sound.prepare().then(() => this.mark('audio'), error => ({ error }));
-      const assets = await LoadedAssets.load(import.meta.env.BASE_URL, (progress) => {
+      const assets = await this.bring((progress) => {
           const percent = Math.floor(progress * 100);
           if (percent !== reported) this.hud.set({ progress: percent / 100 });
           reported = percent;
-        }, this.abort.signal, this.opened);
+        });
       this.mark('models');
-      await fetchCalling(this.opened);
       if (this.disposed) {
         assets.dispose();
         return;
@@ -453,9 +452,24 @@ export class GameApp implements GameCommands {
     }
   }
 
+  /** All that comes before the title. If something is missing of somebody whom he chose another day, that must not keep the Tower
+   * shut: it opens as for the swordsman and asks for the other as if he had just been chosen. */
+  private async bring(report: (progress: number) => void): Promise<LoadedAssets> {
+    const { signal } = this.abort;
+    const load = (calling: CallingId) => LoadedAssets.load(import.meta.env.BASE_URL, report, signal, calling);
+    try {
+      await fetchCalling(this.opened);
+      return await load(this.opened);
+    } catch (error) {
+      if (signal.aborted || this.opened === 'sword') throw error;
+      this.scheduler = new AssetScheduler('sword');
+      return load('sword');
+    }
+  }
+
   /** Whose models come with the title. Everybody else's wait until they are asked for. */
   private readonly opened: CallingId;
-  private readonly scheduler: AssetScheduler;
+  private scheduler: AssetScheduler;
   /** The code for those who are met later in a run, and whether it has come. */
   private encounters: Promise<boolean> | null = null;
   private fetching = false;
@@ -476,14 +490,18 @@ export class GameApp implements GameCommands {
     while (!signal.aborted) {
       const pack = this.scheduler.next(this.sim.state);
       if (!pack) break;
+      let hint = t('fight.paused', { seconds: pause });
       try {
         await assets.loadLate(signal, fraction => {
           const preparing = t(isCalling(pack) ? `glossary.${pack}` : `short.${pack}`) + ' · ' + Math.floor(fraction * 100) + '%';
           if (this.hud.get().preparing !== preparing) this.hud.set({ preparing });
         }, groups[pack]);
+        // A page from before the last release asks for code that is gone, and only another page helps.
+        hint = t('carried.staleHint');
+        if (isCalling(pack)) await fetchCalling(pack);
       } catch {
         if (signal.aborted) return;
-        this.hud.set({ preparing: t('fight.paused', { seconds: pause }) });
+        this.hud.set({ preparing: hint });
         await new Promise(resolve => setTimeout(resolve,pause*1000));
         pause = Math.min(30,pause*2);
         continue;
@@ -494,7 +512,6 @@ export class GameApp implements GameCommands {
         this.hud.set({screen:'error', error:line('carried.noEncounter')});
         return;
       }
-      if (isCalling(pack)) await fetchCalling(pack);
       if (signal.aborted) return;
       pause = 2;
       this.hud.set({preparing:t('fight.shaders')});
@@ -583,11 +600,17 @@ export class GameApp implements GameCommands {
   start(): void {
     if (!this.ctx || this.lost) return;
     this.clearUp();
-    const { best, arms, calling } = this.hud.get();
+    const { best, calling } = this.hud.get();
     this.toBeat = isTaken(calling) ? best : null;
     this.presented.clear();
-    this.sim.startRun({ seed: this.ladder.begin(isTaken(calling)), biome: this.sim.state.biome, arms, calling });
+    this.sim.startRun({ seed: this.ladder.begin(isTaken(calling)), biome: this.sim.state.biome, ...this.chosenSelf() });
     this.setOut();
+  }
+
+  /** As whom he sets out, and with what. Whoever has no blades has no arms either, and the tape of his run says nothing of them. */
+  private chosenSelf(): Pick<RunOptions, 'arms' | 'calling'> {
+    const { arms, calling } = this.hud.get();
+    return carriesBlades(calling) ? { arms, calling } : { calling };
   }
 
   /** The trial brings its own season and arms, and it is nobody's farthest run: the board of the day is the only one it counts for. */
@@ -627,8 +650,7 @@ export class GameApp implements GameCommands {
       } catch { this.failedRestore(); }
     } else {
       clearCheckpoint(this.slot);
-      const { arms, calling } = this.hud.get();
-      this.sim.startRun({ seed: Math.floor(Math.random() * 2 ** 31), biome: this.sim.state.biome, arms, calling });
+      this.sim.startRun({ seed: Math.floor(Math.random() * 2 ** 31), biome: this.sim.state.biome, ...this.chosenSelf() });
       this.setOut();
     }
   }
