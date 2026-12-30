@@ -38,7 +38,7 @@ import { signs } from '../world/signs';
 import { Warnings, bearing } from '../world/warnings';
 import { setWarning, SOUL_COLOR, HOSTILE_COLOR } from './palette';
 import { fallen } from '../world/reactions';
-import { kick, SkillLead, SwingLead, tremble } from '../world/hand';
+import { kick, SkillLead, stepBack, SwingLead, tremble } from '../world/hand';
 import { tables } from '../world/crafts/craft';
 import { skills as fists } from '../world/crafts/fist';
 import { isWay } from '../world/crafts/sword';
@@ -190,6 +190,7 @@ export class WorldView {
   /** When somebody was last about who is drawn with them. */
   private readonly metAt = new Map<Figure, number>();
   private readonly hands = [new T.Vector3(), new T.Vector3()] as const;
+  private readonly tip = new T.Vector3();
   /** Where he looked at his last clean block. */
   private guarded = 0;
   private guards: DOMRect[] = [];
@@ -228,6 +229,7 @@ export class WorldView {
       face: (id) => this.actors.get(id || this.mine)?.actor.body.model.rotation.y,
       foes: () => this.about.filter((a) => a.hp > 0 && a.kind !== 'ronin'),
       hands: (id) => this.handsOf(id || this.mine),
+      tip: (id) => this.actors.get(id || this.mine)?.actor.body.part('socket_blade_tip').getWorldPosition(this.tip),
       pair: () => this.paired,
       systems: () => this.fightsWith,
       shaken: (shake, face) => {
@@ -939,16 +941,17 @@ export class WorldView {
     if (link.staged) this.present(link);
     const still = this.calm.matches || !this.settings.looks;
     this.room = T.MathUtils.damp(this.room, local.anim === 'myriad' && !still ? 0.18 : 0, 2.6, dt);
+    // Whatever may shake it says so itself: a third cut only where the area is tried, a skill wherever he has it.
+    const age = time - this.impact;
     // Both stand eight metres apart when a round begins, and on an upright phone both have to be seen.
     const zoom =
-      (link.staged ? 1 : this.w < this.h ? (arena && frame.duel ? 2.25 : 1.45) : frame.duel ? 1.23 : hall && hall.kind !== 'giant' ? 1.14 : 1) * (1 + this.room);
+      (link.staged ? 1 : this.w < this.h ? (arena && frame.duel ? 2.25 : 1.45) : frame.duel ? 1.23 : hall && hall.kind !== 'giant' ? 1.14 : 1) *
+      (1 + this.room + stepBack(age, this.settings.shake, !still, this.shake));
     this.camera.position.set(
       this.eye.x,
       shot.lift + Math.sin(shot.pitch) * shot.distance * zoom,
       this.eye.z + Math.cos(shot.pitch) * shot.distance * zoom,
     );
-    // Whatever may shake it says so itself: a third cut only where the area is tried, a skill wherever he has it.
-    const age = time - this.impact;
     const recoil = kick(age, this.settings.shake, !still, this.shake),
       quake = tremble(age, this.settings.shake, !still, this.shake);
     const rx = Math.sin(this.direction) * recoil, rz = Math.cos(this.direction) * recoil;

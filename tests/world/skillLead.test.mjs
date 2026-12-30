@@ -1,9 +1,10 @@
-/** What the page of a swordsman or a fist fighter shows before the region has said a word, over a line that takes its time. */
+/** What the page of a player shows before the region has said a word, over a line that takes its time. */
 import { expect, it, vi } from 'vitest';
 import { gather, modules, Stage } from '../../scripts/verify/world-motion-stage.mjs';
 import { silent, worldCue } from '../../src/audio/worldCues';
 import { tables } from '../../src/world/crafts/craft';
 import { chain, full as whole, lastsFor, skills as fists, stages as steps } from '../../src/world/crafts/fist';
+import { full as beats, glide, skills as works, stages as marks } from '../../src/world/crafts/seal';
 import { flash, full, pass, skills, stages } from '../../src/world/crafts/sword';
 import { PLAYER } from '../../src/game/config';
 import { SkillLead } from '../../src/world/hand';
@@ -211,6 +212,101 @@ it('does not open what a fist fighter was kept from', () => {
   const amounts = (skill, keys, after) => play(skill, keys, 40, { calling: 'fist', meanwhile: dies(after) }).ahead.map((e) => e.amount);
   expect(amounts('quake', slotKeys.r, 0.2)).not.toContain(steps.quake.strikes);
   expect(amounts('chain_thrust', slotKeys.f, 0.2)).not.toContain(steps.chain_thrust.ends);
+});
+
+/** A master of seals whose circles stand at these places from here, with all she needs. */
+const seals = (places = [[0, 5]], one = false, more = () => {}) => ({
+  calling: 'seal',
+  meanwhile(zone, p, t) {
+    if (t < 0 && !zone.rings.length)
+      places.forEach(([x, z], i) =>
+        zone.rings.push({
+          ...{ x: HOME.x + x, z: HOME.z + z, id: 40 + i, owner: 'me', radius: 3, began: zone.t, beats: 8, beat: 2, next: zone.t + 1e6 },
+          systems: [{ family: 'slash', power: 20 }, { family: 'crush', power: 34 }].slice(one ? i : 0, one ? i + 1 : 2),
+        }),
+      );
+    if (t < 0.05) p.craft.charge = beats;
+    more(zone, p, t);
+  },
+});
+const written = [['shift', slotKeys.q], ['grand', slotKeys.r], ['unseal', slotKeys.f]];
+/** Every word of the region on a skill, by its stage, its circle and its system, and the same of what his page has shown. */
+const told = (list, skill) => list.filter((e) => e.skill === skill).map((e) => [Object.keys(marks[skill])[e.amount], e.ring, e.family].join(' ')).sort();
+
+it.each(lines.flatMap((ms) => written.map(([skill, keys]) => [skill, ms, keys])))('shows and sounds every stage of %s for each circle once, %i ms away', (skill, ms, keys) => {
+  for (const [places, one, words] of [[[[0, 5]], false, skill === 'unseal' ? 2 : 1], [[[0, 5], [1, -4]], true, skill === 'shift' ? 1 : 2]]) {
+    const { ahead, region, shown } = play(skill, keys, ms, seals(places, one)),
+      echoes = region.filter((e) => e.told === 'echo');
+    // She is sure of all of them.
+    expect(told(ahead, skill)).toHaveLength(words * Object.keys(marks[skill]).length);
+    expect(told(ahead, skill)).toEqual(told(echoes, skill));
+    expect(told(shown, skill)).toEqual(told(ahead, skill));
+    expect(region).toHaveLength(echoes.length);
+    expect(echoes.every(silent)).toBe(true);
+    for (const e of ahead) {
+      const theirs = echoes.find((r) => r.amount === e.amount && r.ring === e.ring && r.family === e.family);
+      expect(theirs).toMatchObject({ actor: 'me', by: 'seal' });
+      expect(distance(e, theirs)).toBeLessThan(0.1);
+      expect(distance(e.to, theirs.to)).toBeLessThan(0.1);
+      if (skill !== 'grand' || theirs.amount !== marks.grand.strikes) expect(e.radius).toBe(theirs.radius);
+    }
+  }
+});
+
+it.each(lines)('carries her through the ink to where the circle was, and never back, %i ms away', (ms) => {
+  for (const [x, z] of [[0, 5], [6, 8], [-11, 2]]) {
+    const { ways } = play('shift', slotKeys.q, ms, { ...seals([[x, z]]), foes: [[0, 30]] }),
+      far = Math.hypot(x, z);
+    expect(ways[glide.from - 1]).toBeCloseTo(0, 1);
+    expect(ways[glide.to + 2]).toBeCloseTo(far, 1);
+    let most = 0;
+    for (const d of ways) {
+      expect(d).toBeGreaterThan(most - 0.05);
+      most = Math.max(most, d);
+    }
+    expect(ways.at(-1)).toBeCloseTo(far, 1);
+  }
+});
+
+it.each(lines)('shows a second use of a skill for a circle within the same second like the first one, %i ms away', (ms) => {
+  for (const [skill, keys] of written) {
+    const wait = works[skill].total / 60 + (2 * ms) / 1000 + 0.05,
+      again = (zone, p) => {
+        p.craft.charge = beats;
+        p.rests = {};
+      },
+      seen = play(skill, keys, ms, { ...seals([[0, 5]], false, again), presses: [[0, keys], [wait, keys]] });
+    // The circle is gone with the first of these.
+    const uses = skill === 'unseal' ? 1 : 2;
+    expect(new Set(seen.region.map((e) => e.began)).size, skill).toBe(uses);
+    expect(told(seen.shown, skill), skill).toEqual(told(seen.region, skill));
+    expect(told(seen.ahead, skill), skill).toEqual(told(seen.region, skill));
+  }
+});
+
+it.each(written)('shows a %s that waits for the end of a stroke where she does it', (skill, keys) => {
+  for (const [jitter, lots] of [[0, 77], [12, 5], [30, 77], [30, 901]])
+    for (const at of [0.1, 0.2, 0.3]) {
+      const said = [jitter, 'ms', lots, at].join(' '),
+        seen = play(skill, keys, 40, { ...seals(), presses: [[0, key.slash], [at, keys]], jitter, lots });
+      expect(told(seen.shown, skill), said).toEqual(told(seen.region, skill));
+      expect(seen.region.length, said).toBeGreaterThan(0);
+    }
+});
+
+it('shows neither a new place nor a burst that she was kept from, and stays where she is', () => {
+  // Struck so many frames after she has begun.
+  const struck = (skill, keys, after) =>
+      play(skill, keys, 40, seals([[0, 5]], false, (zone, p) => {
+        if (p.anim !== skill || p.until - zone.t !== works[skill].total - after) return;
+        zone.breakOff(p);
+        zone.animate(p, 'hurt', 18);
+      })),
+    names = ({ ahead }, skill) => ahead.map((e) => Object.keys(marks[skill])[e.amount]);
+  expect(names(struck('grand', slotKeys.r, 20), 'grand')).not.toContain('strikes');
+  expect(names(struck('unseal', slotKeys.f, 5), 'unseal')).not.toContain('bursts');
+  const { ways } = struck('shift', slotKeys.q, 3);
+  expect(ways.at(-1)).toBeCloseTo(0, 1);
 });
 
 it('walks behind a ward as slowly on his page as in the region, which pulls him back no more than for a cut', () => {

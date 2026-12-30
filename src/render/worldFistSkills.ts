@@ -14,10 +14,10 @@ import type { Field } from './worldSword';
 
 /** The dust that stands up around a blow into the ground, and the stones that fly out of it. */
 const GREY = new Color('#9fa6a6');
-const STONE = new Color('#6d706c');
+export const STONE = new Color('#6d706c');
 /** What rolls out behind the wall: broader than what feet kick up, and as low as the wall. */
 const clouds: SparkRecipe = { ...puffs, life: [0.4, 0.75], size: [0.2, 0.36], speed: [3, 4.4], spread: 0.1, lift: [0, 0.3], scatter: 0.12, drag: 3.4, glow: 1.6, cover: 0.55 };
-const stones: ShardRecipe = { life: [0.5, 0.9], size: [0.035, 0.085], stretch: [1, 1.7], speed: [1.6, 4.4], spread: 0.55, lift: [1.6, 3.8], scatter: 0.5, gravity: 13, tumble: true, glow: 0 };
+export const stones: ShardRecipe = { life: [0.5, 0.9], size: [0.035, 0.085], stretch: [1, 1.7], speed: [1.6, 4.4], spread: 0.55, lift: [1.6, 3.8], scatter: 0.5, gravity: 13, tumble: true, glow: 0 };
 
 const TAU = Math.PI * 2;
 const still = { x: 0, z: 0 };

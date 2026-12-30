@@ -279,6 +279,11 @@ it.each(both)('beats the guardians about as fast as a swordsman, grown: %s, four
   if (process.env.HK_SHOW) writeFileSync(process.env.HK_SHOW + 'seal' + grown + four, label);
   expect(mean(r.ratios), label).toBeGreaterThan(0.9);
   // With four slots a circle that is not closed yet is lost when she guards or is struck. This player guards every blow, also in
-  // the middle of writing, which costs her eight percent against a guardian. Step 4d gives her the skills that make up for it.
+  // the middle of writing, which costs her eight percent against a guardian.
   expect(mean(r.ratios), label).toBeLessThan(four ? 1.12 : 1.1);
+  if (!four) return;
+  // Her other skills, used between two blows of theirs, make up for a part of it.
+  const all = guarding('seal', grown, true, true);
+  expect(mean(all.ratios), JSON.stringify(all)).toBeLessThan(mean(r.ratios) - 0.02);
+  expect(mean(all.ratios), JSON.stringify(all)).toBeGreaterThan(0.9);
 });

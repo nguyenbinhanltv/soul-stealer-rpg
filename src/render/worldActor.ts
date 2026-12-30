@@ -17,6 +17,7 @@ import type { Weapon } from '../world/build';
 import { jadeOf, robeOf } from '../world/looks';
 import type { Jade } from '../world/relics';
 import type { Calling } from '../world/callings';
+import { glide, skills as seals } from '../world/crafts/seal';
 import { isWay, skills, ways } from '../world/crafts/sword';
 import { isLord, type LordKind } from '../world/lords';
 import { moveOf } from '../world/moves';
@@ -203,6 +204,7 @@ const instead: Partial<Record<string, State>> = {
   ...{ rush: 'thrust', inscribe: 'cast', fall: 'hurt', stagger: 'hurt' },
   ...{ ward: 'guard', ward_hold: 'guard', ward_hit: 'guard', ward_out: 'thrust', quake: 'slash_3' },
   ...{ chain_thrust: 'thrust', chain_push: 'thrust', chain_whirl: 'whirl' },
+  ...{ shift: 'dash', grand: 'cast', unseal: 'cast' },
 };
 export function clipOf(a: Pick<Pose, 'calling' | 'anim'>, has: (clip: string) => boolean) {
   const { anim } = a;
@@ -537,9 +539,10 @@ export class WorldActor {
 
   /** One of the skills takes him along in this very picture. */
   private carried(anim: string) {
-    if (!isWay(anim)) return false;
-    const { from, to } = ways[anim],
-      frame = this.progress * skills[anim].total;
+    const seal = anim === 'shift';
+    if (!seal && !isWay(anim)) return false;
+    const { from, to } = seal ? glide : ways[anim],
+      frame = this.progress * (seal ? seals[anim] : skills[anim]).total;
     return frame >= from && frame <= to + 1;
   }
 

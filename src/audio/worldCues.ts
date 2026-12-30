@@ -6,7 +6,7 @@ import type { Cue } from './cues';
 
 /** What a move is heard by at this event. A circle has one sound for the beginning and one for the blow, a rush one for each of
  * its two blows: they come so close together that the same one would not be played twice. */
-function struck({ type, by = 'sword', amount = 1, chained, skill = '' }: Effect): Heard | undefined {
+function struck({ type, by = 'sword', amount = 1, chained, skill = '', family }: Effect): Heard | undefined {
   const { sword, fist, seal } = frameData;
   switch (type) {
     case 'swing':
@@ -22,7 +22,7 @@ function struck({ type, by = 'sword', amount = 1, chained, skill = '' }: Effect)
     case 'pulse':
       return seal.inscribe.marks.sound[1];
     case 'act':
-      return tables[by].heard(skill, amount);
+      return tables[by].heard(skill, amount, family);
   }
 }
 

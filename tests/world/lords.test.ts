@@ -710,6 +710,50 @@ it('finds her with a circle drawn in the maze, and with none that has lain there
   r.zone.step();
   expect([r.view().lord!.act, real.hp < full]).toEqual(['found', true]);
 });
+it('finds her with a skill that a master of seals uses on an old circle once the mist has cleared, and with none that she has begun before', () => {
+  for (const [keys, startup] of [[slotKeys.r, 32], [slotKeys.f, 14]] as const)
+    for (const late of [false, true]) {
+      const opened = open('fox', 1, false, 4, 'seal'),
+        { r, people } = opened,
+        [p] = people,
+        press = (keys: number) => {
+          p.lastInput = r.zone.t;
+          p.input = { x: 0, z: 0, keys };
+          p.cast = p.until = 0;
+          p.immune = 1e9;
+          r.zone.step();
+        };
+      p.auto = false;
+      const clears = until(opened, 'maze', 'windup').until + 40;
+      press(slotKeys.e);
+      const [ring] = r.zone.drawn(p.id);
+      while (!ring.beat) r.zone.step();
+      // It does not beat by itself any more.
+      ring.next = Infinity;
+      p.craft!.charge = 100;
+      if (!late) {
+        // It has its effect just after that.
+        while (r.zone.t < clears - startup + 4) r.zone.step();
+        press(keys);
+        expect([p.anim, foxes(r).every((m) => m.away)]).toEqual([keys === slotKeys.r ? 'grand' : 'unseal', true]);
+      }
+      const [real] = r.enemies,
+        full = real.hp,
+        under = () => foxes(r).forEach((m) => Object.assign(m, m === real ? { x: ring.x, z: ring.z } : offset(ring, 1, 9)));
+      if (late) {
+        cleared(opened);
+        under();
+        press(keys);
+      }
+      for (let i = 0; i < startup + 2; i++) {
+        under();
+        r.zone.step();
+      }
+      expect(r.zone.t).toBeGreaterThan(clears);
+      expect(r.zone.rings.map(({ grown }) => !!grown)).toEqual(keys === slotKeys.r ? [true] : []);
+      expect([known(r), real.hp < full], [keys, late].join(' ')).toEqual([late, late]);
+    }
+});
 describe('with all skills of a swordsman', () => {
   /** He stands in the mist, and she is about to vanish. */
   const veiled = () => {

@@ -67,7 +67,8 @@ it('shows something else for these until their clips have come', async () => {
   }
   const coming = ['stance as idle', 'walk as run', 'sprint as run', 'turn_l as idle', 'turn_r as idle', 'fall as hurt', 'get_up as idle', 'stagger as hurt'];
   const fists = ['ward as guard', 'ward_hold as guard', 'ward_out as thrust', 'quake as slash_3', 'chain_thrust as thrust', 'chain_push as thrust', 'chain_whirl as whirl'];
-  expect(borrowed).toEqual({ ronin: [...coming, 'rush as thrust', 'inscribe as cast', ...fists], vophu: [], transu: [] });
+  const seals = ['shift as dash', 'grand as cast', 'unseal as cast'];
+  expect(borrowed).toEqual({ ronin: [...coming, 'rush as thrust', 'inscribe as cast', ...fists, ...seals], vophu: [], transu: [] });
   const learned = moved(await learnedRigOf('ronin'), manners.ronin);
   for (const state of BEARING) expect(learned.shown(state)).toBe(state);
 });

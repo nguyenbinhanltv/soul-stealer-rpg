@@ -45,6 +45,10 @@ export default area({
   chainThrust: 'Xuyên Tâm (heart piercer)',
   chainPush: 'Đẩy Sơn (mountain push)',
   chainWhirl: 'Toàn Phong (whirlwind)',
+  // Those of a master of seals.
+  shift: 'Di Trận (circle swap)',
+  grand: 'Đại Trận (great circle)',
+  unseal: 'Khai Trận (circle burst)',
   wheelWorld: hub.map,
   myriadWorld: hub.company,
   formationWorld: 'Interact',
