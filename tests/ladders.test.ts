@@ -129,6 +129,12 @@ it('shows in the open world the floor of the account, and what lies in the brows
   expect(await seen('profile', undefined, twenty, undefined, asFist)).toContain('Floor 23');
   expect(await seen('world', signedIn, twenty, 'mine', asFist)).toContain('Floor 23');
   expect(await seen('world', signedIn, twenty, 'other', asFist)).toContain('Floor 14');
+  // It says of whom, once there is a choice. A server from before there was one means the swordsman.
+  vi.stubGlobal('location', { search: '?try=languages,tower,tower_classes' });
+  expect(await seen('profile', undefined, twenty, undefined, asFist)).toContain('Floor 238,000 points in 18:20, as a Brawler');
+  expect(await seen('world', signedIn, null)).toContain('5,200 points in 10:40, as a Swordsman');
+  const asSeal = { ...signedIn, tower: { account: 'mine', record: { wave: 17, points: 6100, time: 700, calling: 'seal' } } } as Session;
+  expect(await seen('world', asSeal, null)).toContain('Floor 176,100 points in 11:40, as a Seal Master');
 });
 
 it('has a tab for each mode on one page of boards, and asks for a board only when it is opened', async () => {

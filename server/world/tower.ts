@@ -3,7 +3,7 @@ import type { Hero } from '../../src/world/build';
 import { eraseDays, requireRule } from '../../src/world/rules';
 import { type Saying, brings, say, textOf } from '../../src/world/say';
 import { ashFor, DAILY_ASH } from '../../src/tower/rewards';
-import { blankProfile, farthestOf, fitting, grow, join, listsOf, OTHERS, readProfile, sameProfile, withLists, type Climb, type Proven, type Reach, type Sent, type TowerProfile } from '../../src/tower/profile';
+import { blankProfile, farthestOf, fitting, grow, join, listsOf, OTHERS, readProfile, sameProfile, withLists, type Climb, type Farthest, type Proven, type Sent, type TowerProfile } from '../../src/tower/profile';
 import { newest, readChoices, sameChoices, type Choices } from '../../src/tower/settings';
 import { isDailyRun, RECEIPT_LASTS } from '../protocol.ts';
 import type { Receipt } from '../receipt.ts';
@@ -76,14 +76,14 @@ async function load(db: Client, account: string): Promise<Kept> {
   } = await db.query<{ version: number; profile: unknown }>('SELECT version,profile FROM world_tower WHERE account=$1', [account]);
   return row ? { version: row.version, profile: readProfile(row.profile) } : { version: 0, profile: blankProfile() };
 }
-/** The farthest run of an account alone, as whomever, for a page that asks for nothing else. */
-export async function farthest(db: Client, account: string): Promise<Reach | null> {
+/** The farthest run of an account alone, and as whom, for a page that asks for nothing else. */
+export async function farthest(db: Client, account: string): Promise<Farthest | null> {
   const { rows } = await db.query<{ record: unknown; callings: unknown }>(
     "SELECT profile->'record' AS record,profile->'callings' AS callings FROM world_tower WHERE account=$1",
     [account],
   );
   const { record, callings } = readProfile(rows[0]);
-  return farthestOf([record, ...Object.values(callings).map((as) => as.record)]);
+  return farthestOf({ sword: record, fist: callings.fist?.record, seal: callings.seal?.record });
 }
 async function keep(db: Client, account: string, was: Kept, profile: TowerProfile): Promise<Kept> {
   if (sameProfile(was.profile, profile)) return was;
