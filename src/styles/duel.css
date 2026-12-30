@@ -64,6 +64,12 @@
   gap: 0 26px;
   margin-bottom: 14px;
 }
+/* As whom he fights them stands right below, in the lower end of the target. */
+.record__acts + .settings__hint {
+  margin: -18px 0 14px;
+  font-size: var(--type-2);
+  line-height: 18px;
+}
 .record__tally {
   display: inline-flex;
   align-self: center;
@@ -93,6 +99,9 @@
     gap: 14px;
     margin-bottom: 0;
   }
+  .record__acts + .settings__hint {
+    margin-top: -14px;
+  }
   .record__acts .button {
     font-size: 17px;
     white-space: nowrap;
@@ -113,5 +122,12 @@
   }
   .record .laurels {
     display: none;
+  }
+  /* Nothing follows it here, and the page is no higher than it is for the swordsman. */
+  .record__acts:has(+ .settings__hint) {
+    margin-bottom: 0;
+  }
+  .record__acts + .settings__hint {
+    margin: -14px 0 -4px;
   }
 }

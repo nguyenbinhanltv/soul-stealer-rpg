@@ -60,6 +60,8 @@ const accounts = ['world_identity', 'world_account', ...parts.map((k) => 'world_
 const towers = ['world_tower', 'world_tower_link', 'world_tower_run', 'world_tower_import', 'world_settings'];
 /** Playing for a place in the arena, which it may not know either. */
 const ranks = ['world_rank', 'world_rank_match', 'world_rank_term'];
+/** What the seasons have left with somebody. */
+const terms = ['world_term_climb', 'world_term_honour'];
 const since = (start) => Math.round(performance.now() - start);
 const summary = {};
 let source, copy, server;
@@ -115,6 +117,7 @@ async function seed(path) {
   if (!path) {
     await seedTowers(sql, player.id);
     await seedRanks(sql, player.id);
+    await seedTerms(sql, player.id);
     await seedTask(sql, player.id);
   }
   return player;
@@ -143,6 +146,19 @@ async function seedRanks(sql, fighter) {
   );
   await sql(
     "update world_character set hero=hero||jsonb_build_object('ash',(hero->>'ash')::int+20,'version',(hero->>'version')::int+1) where id=$1",
+    [fighter],
+  );
+}
+/** The first season has a name and has left a title, which is shown. In the second one somebody has climbed. */
+async function seedTerms(sql, fighter) {
+  await sql(`update world_rank_term set name='{"vi":"Mùa thứ nhất","en":"Season One"}' where number=1`);
+  await sql(
+    `insert into world_term_climb(account,term,calling,wave,points,time,at)
+     select id,term,calling,wave,wave*100,90.5,now() from world_account,(values (1,'sword',21),(2,'fist',13)) v(term,calling,wave) where fighter=$1`,
+    [fighter],
+  );
+  await sql(
+    `insert into world_term_honour(account,term,mode,title,reached,worn) select id,1,'tower','watch3',21,true from world_account where fighter=$1`,
     [fighter],
   );
 }
@@ -348,19 +364,21 @@ try {
     guest.ws.close();
     await stop();
     const opened = await snapshot(copy.connection);
-    for (const k of ['world_receipt', 'world_hall_log', ...accounts, ...towers, ...ranks])
+    for (const k of ['world_receipt', 'world_hall_log', ...accounts, ...towers, ...ranks, ...terms])
       assert.deepEqual(opened[k], before[k], 'Changed rows in ' + k + ' with ' + features);
     assert.deepEqual(await checkWallets(copy.connection), audit);
     summary.reopened.push(features || 'none');
     summary.rollback = baseline.commit.slice(0, 7);
   }
-  server = await serve(copy, { features: 'all,account,tower' });
+  server = await serve(copy, { features: 'all,account,tower,season' });
   const next = await server.connect(player);
   const after = await snapshot(copy.connection);
-  for (const k of [...accounts, ...towers, ...ranks]) assert.deepEqual(after[k], before[k], 'Changed rows in ' + k);
+  for (const k of [...accounts, ...towers, ...ranks, ...terms]) assert.deepEqual(after[k], before[k], 'Changed rows in ' + k);
   // Where they stand is read from what came back, and both limits still know of the matches.
   const place = await (await fetch(server.api + '/world/ranks?board=all&page=mine', { headers: { Cookie: player.cookie } })).json();
   assert.deepEqual([place.term, place.total, place.you.place, place.you.rating], [2, 1, 1, 1032]);
+  const { terms: seasons } = await (await fetch(server.api + '/world/terms')).json();
+  assert.deepEqual(seasons.map(({ number, name }) => [number, name?.vi]), [[1, 'Mùa thứ nhất'], [2, undefined]]);
   assert.equal(next.hero.journey.wallet.coins, 48);
   assert.equal(next.hero.journey.heritage.keeps.length, 2);
   assert.equal(next.hero.journey.school.best[0], 400);

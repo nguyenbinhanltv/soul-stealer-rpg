@@ -1,7 +1,7 @@
 /** One table of commands for every mode, and what he has chosen for himself carried into it. */
 import { createElement } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { buttonsOf, changed, choose, codesOf, commandsIn, COMMANDS, groundOf, keymapOf, ownKey, readBinds, secondOf, TOWER, WORLD, type Binds, type Command, type Ground, type Hand } from '../src/engine/commands';
+import { buttonsOf, changed, choose, codesOf, commandsIn, COMMANDS, groundOf, HANDS, keymapOf, ownKey, readBinds, secondOf, TOWER, WORLD, type Binds, type Command, type Ground, type Hand } from '../src/engine/commands';
 import { handOf } from '../src/engine/hands';
 import { InputController, type InputHandlers } from '../src/engine/input';
 import { ACTIONS, ownKey as oldKey, rebind, type Action, type KeyChoice } from '../src/engine/keys';
@@ -132,7 +132,19 @@ describe('what he has chosen', () => {
     const old = { keys: { volley: 'KeyU' } as KeyChoice };
     const rush = { ...old, ...choose(old, FIST, 'q', 'KeyQ', true)!.change };
     expect([ownKey(fresh(rush, FIST), 'q'), ownKey(fresh(rush, WORLD), 'e')]).toEqual(['KeyQ', 'KeyU']);
-    expect(choose(rush, FIST, 'q', 'KeyU', true)!.change).toEqual({ binds: {} });
+    // The Tower goes with it, for all who may fight there.
+    const keysOf = (chosen: typeof old) => (['sword', 'fist', 'seal'] as const).map((calling) => (['q', 'e'] as const).map((slot) => ownKey(fresh(chosen, HANDS[calling]), slot)).join(' '));
+    for (const tower_classes of [false, true]) {
+      Object.assign(flags, { tower_classes });
+      expect(keysOf({ ...old, ...choose(old, FIST, 'q', 'KeyQ', true)!.change })).toEqual(['KeyQ KeyU', 'KeyQ KeyE', 'KeyQ KeyU']);
+      const { change } = choose(rush, FIST, 'q', 'KeyU', true)!;
+      expect(change).toEqual({ binds: {} });
+      expect(keysOf({ ...old, ...change })).toEqual(['KeyQ KeyU', 'KeyU KeyE', 'KeyQ KeyU']);
+      // What he has chosen for the Tower alone stays there.
+      const both = { ...old, ...choose(old, TOWER, 'q', 'KeyN', true)!.change };
+      expect(keysOf({ ...both, ...choose(both, FIST, 'q', 'KeyU', true)!.change })).toEqual(['KeyN KeyU', 'KeyN KeyE', 'KeyN KeyU']);
+    }
+    Object.assign(flags, DEFAULTS);
   });
 
   it('is not lost to him because a swordsman takes the key of a slot that is empty for him', () => {

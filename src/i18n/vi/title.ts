@@ -7,5 +7,6 @@ export default areaLike<typeof english>()({
   sandbox: 'Sân tập',
   arms: 'Kiếm mang theo',
   outdated: 'Trò chơi đã có bản mới từ lúc bạn mở trang này. Lượt chơi không còn vào bảng xếp hạng.',
+  renewed: 'Trò chơi đã có bản mới. Hãy tải bản mới để lượt chơi của {name} được vào bảng xếp hạng.',
   update: 'Tải bản mới',
 });

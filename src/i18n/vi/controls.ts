@@ -39,7 +39,7 @@ export default areaLike<typeof english>()({
   slashTouch: `Tắt {auto}, giữ ${names.slash}`,
   dash_fist: 'Lướt xuyên đòn',
   parry_fist: 'Tự tay đánh, hất cả lửa về',
-  parryTouch_fist: `Tắt ${names.auto}, giữ Đánh`,
+  parryTouch_fist: `Tắt ${names.auto}, giữ Đấm`,
   dash_seal: 'Lướt xuyên đòn',
   parry_seal: 'Tự tay vẽ phù, hất cả lửa về',
   parryTouch_seal: `Tắt ${names.auto}, giữ Vẽ phù`,

@@ -314,7 +314,7 @@ export default areaLike<typeof english>()({
   rankedOff: 'Đấu hạng chưa mở',
   rankedNeeds: 'Cần {xp} tu vi để đấu hạng',
   rankedReading: 'Đang đọc điểm hạng · Thử lại sau vài giây',
-  rankedClosed: 'Chưa có kỳ đấu nào đang mở nên chưa đấu hạng được',
+  rankedClosed: 'Chưa có mùa nào đang mở nên chưa đấu hạng được',
   rankedRests: 'Bạn đã bỏ trận đấu hạng · Tìm lại được sau {n} phút',
   rankedSearch: 'Đấu hạng chỉ gặp đối thủ qua Tìm trận',
   // Whose fault it is, where two are told the same

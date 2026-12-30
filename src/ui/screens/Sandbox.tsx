@@ -15,6 +15,7 @@ import { Button } from '../parts/Button';
 import { Choice } from '../parts/Choice';
 import { Loadouts } from '../parts/Loadouts';
 import { School } from '../parts/School';
+import { SwordOnly } from '../parts/SwordOnly';
 import { useHud, type GameCommands } from '../store';
 import { Menu, type MenuScreenProps } from './Menu';
 
@@ -215,6 +216,7 @@ export function SandboxParts({ game, setup, set, children }: SetupProps & { game
     <>
       <section className="settings__part">
         <p className="settings__label">{t('practice.about')}</p>
+        <SwordOnly fight />
         {school && (
           <button type="button" className="school-link" onClick={toSchool}>
             {t('practice.toSchool')}

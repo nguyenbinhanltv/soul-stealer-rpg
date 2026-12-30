@@ -49,6 +49,22 @@
 .ladder__step:disabled {
   opacity: 0.3;
 }
+/* Which season it is, and when it ends or the next one begins. The boards of the arena and the profile say it too. */
+.season-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  width: 100%;
+  gap: var(--space-2) var(--space-6);
+}
+.season-head .season-note {
+  flex: 1 1 16em;
+}
+.season-note {
+  margin: 0;
+  color: var(--text-soft);
+  font-size: var(--type-3);
+}
 /* The trial of the day, between the head and its board. */
 .daily {
   display: flex;
@@ -385,7 +401,7 @@
 }
 /* With the terms of the trial above it, the list needs the room of the heading. */
 @media (max-height: 439px) {
-  .ladder__head:has(.daily) .menu__title {
+  .ladder__head:has(.daily, .ladder__callings) .menu__title {
     position: absolute;
     overflow: hidden;
     width: 1px;

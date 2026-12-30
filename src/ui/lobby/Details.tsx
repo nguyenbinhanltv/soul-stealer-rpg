@@ -1,9 +1,10 @@
 /** What belongs to the mode that is chosen: what he sets out with, where he stands, or why there is no way in. */
-import type { ReactNode, Ref } from 'react';
+import { useEffect, useRef, type ReactNode, type Ref } from 'react';
 import { marksIn, openWith } from '../../engine/arms';
 import { carriesBlades } from '../../engine/calling';
 import { accountTower } from '../../flags';
 import { ARMS } from '../../game/config';
+import type { CallingId } from '../../game/types';
 import type { Say } from '../../i18n';
 import { useT } from '../../i18n/useT';
 import type { Session, Traveler } from '../../net/account';
@@ -26,6 +27,9 @@ function Arms({ onChange }: { onChange: GameCommands['setArms'] }) {
   const marks = useHud((s) => marksIn(s.duels));
   const arms = useHud((s) => s.arms);
   const open = openWith(marks);
+  const chosen = useRef<HTMLButtonElement>(null);
+  // On a small phone they stand in a row that slides.
+  useEffect(() => void chosen.current?.scrollIntoView({ block: 'nearest', inline: 'center' }), [arms]);
   // Before the first marks from duels there is nothing to choose.
   if (open.length < 2) return null;
   return (
@@ -33,7 +37,15 @@ function Arms({ onChange }: { onChange: GameCommands['setArms'] }) {
       <p className="lobby__label">{t('lobby.startWith')}</p>
       <div role="group" aria-label={t('title.arms')} className="choice">
         {open.map((id) => (
-          <button key={id} type="button" className="choice__option display" aria-label={`${ARMS[id].name}, ${t(`arms.${id}Meaning`)}`} aria-pressed={id === arms} {...tap(() => onChange(id))}>
+          <button
+            key={id}
+            ref={id === arms ? chosen : undefined}
+            type="button"
+            className="choice__option display"
+            aria-label={`${ARMS[id].name}, ${t(`arms.${id}Meaning`)}`}
+            aria-pressed={id === arms}
+            {...tap(() => onChange(id))}
+          >
             <span lang="vi">{ARMS[id].name}</span>
           </button>
         ))}
@@ -52,18 +64,27 @@ interface TowerProps {
   /** Back to the gate that he has come by, if he has. */
   back?(): void;
   busy: boolean;
+  /** What his fighter in the open world is, if he has one. */
+  own?: CallingId;
 }
 
-export function TowerDetails({ game, primary, hint, start, daily, back, busy }: TowerProps) {
+export function TowerDetails({ game, primary, hint, start, daily, back, busy, own }: TowerProps) {
   const t = useT('tower');
   const armed = useHud((s) => carriesBlades(s.calling));
   return (
     <div className="lobby__box lobby__box--tower">
-      <CallingChoice game={game} className="lobby__calling" />
+      <CallingChoice game={game} className="lobby__calling" own={own} />
       {armed && <Arms onChange={(arms) => game.setArms(arms)} />}
       <div className="lobby__seasons">
         <span className="lobby__label">{t('lobby.firstSeason')}</span>
         <SeasonSwitch onChange={(biome) => game.setBiome(biome)} />
+        {back && (
+          <Button sending={busy} onClick={back}>
+            <span>
+              {t('towerGate.back')} <small>{t('towerGate.backNote')}</small>
+            </span>
+          </Button>
+        )}
       </div>
       <div className="lobby__acts" role="group">
         <Button ref={primary} primary hint={hint} onClick={start}>
@@ -74,13 +95,6 @@ export function TowerDetails({ game, primary, hint, start, daily, back, busy }: 
             {t('glossary.daily')} <small>{t('lobby.dailyNote')}</small>
           </span>
         </Button>
-        {back && (
-          <Button sending={busy} onClick={back}>
-            <span>
-              {t('towerGate.back')} <small>{t('towerGate.backNote')}</small>
-            </span>
-          </Button>
-        )}
       </div>
     </div>
   );

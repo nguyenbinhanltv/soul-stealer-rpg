@@ -23,7 +23,7 @@ export function checkpoint(rules: string, previous=false,slot=0): Checkpoint | n
   try {
     const data = JSON.parse((previous?previousSave(KEY):readLarge(KEY)) ?? 'null');
     const calling = data && callingIn(data);
-    if (calling && compatible(data.rules,rules) && Number.isSafeInteger(data.seed) && data.seed >= 0 && data.seed < 2 ** 31 &&
+    if (calling && compatible(data.rules,rules,calling) && Number.isSafeInteger(data.seed) && data.seed >= 0 && data.seed < 2 ** 31 &&
         Number.isSafeInteger(data.ticks) && data.ticks > 0 && data.ticks <= 216000 &&
         Number.isSafeInteger(data.wave) && data.wave > 0 && typeof data.tape === 'string' && data.tape.length <= 1000000) return { ...data, calling };
   } catch { /* missing or corrupt checkpoint */ }

@@ -77,6 +77,8 @@ spec:
             - name: RECEIPT_KEY
               valueFrom:
                 secretKeyRef: { name: soul-stealer-rpg-receipt, key: RECEIPT_KEY, optional: true }
+            # It asks there when the seasons are. As long as WORLD_FEATURES below has no `season`, there are none.
+            - { name: WORLD_URL, value: "http://soul-stealer-rpg-world:8092" }
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

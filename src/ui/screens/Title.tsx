@@ -101,8 +101,9 @@ function Face({ game, open, touch, showEntry }: MenuScreenProps<GameCommands> & 
         <Button onClick={() => game.openLadder('all')}>{t('glossary.leaderboard')}</Button>
         <Button onClick={() => game.openRecord()}>{t('glossary.book')}</Button>
         <Button onClick={() => game.openLadder('day')}>{t('glossary.daily')}</Button>
-        <CallingChoice game={game} className="title__calling" />
         <BestRun />
+        {/* The rows stand on the seasons, so this one stays where it is, whatever changes with the choice above it. */}
+        <CallingChoice game={game} className="title__calling" />
         <Outdated className="title__outdated" />
       </div>
       {armed && <ArmsChoice onChange={(arms) => game.setArms(arms)} />}

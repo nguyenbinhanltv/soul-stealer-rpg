@@ -88,6 +88,7 @@ export default areaLike<typeof english>()({
   cycleTarget: 'đổi mục tiêu',
   thrust: 'Xuyên Vân',
   still: 'né sát nút',
+  ward: 'chặn đòn bằng Hộ Thể',
   parry: 'đỡ đòn',
   slash_fist: 'đấm',
   thrust_fist: 'Song Kình',

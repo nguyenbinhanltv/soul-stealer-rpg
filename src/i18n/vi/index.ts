@@ -30,6 +30,7 @@ import relics from './relics';
 import run from './run';
 import saves from './saves';
 import school from './school';
+import seasons from './seasons';
 import settings from './settings';
 import short from './short';
 import tales from './tales';
@@ -69,6 +70,7 @@ export default {
   run,
   saves,
   school,
+  seasons,
   settings,
   short,
   tales,

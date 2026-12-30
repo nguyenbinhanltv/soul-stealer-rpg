@@ -66,7 +66,7 @@ it('is open to a linked fighter with enough cultivation, and says to everybody e
       'Cần 480 tu vi để đấu hạng',
       'Đấu hạng chưa mở',
       'Bạn đã bỏ trận đấu hạng · Tìm lại được sau 10 phút',
-      'Chưa có kỳ đấu nào đang mở nên chưa đấu hạng được',
+      'Chưa có mùa nào đang mở nên chưa đấu hạng được',
     ]);
     expect([fresh, off, left, between].map((p) => p.view!.search)).toEqual([undefined, undefined, undefined, undefined]);
     // All of them can still fight like before.
@@ -380,7 +380,7 @@ describe('the wait after a match that was left', () => {
 });
 
 describe('the end of a term', () => {
-  const closed = 'Chưa có kỳ đấu nào đang mở nên chưa đấu hạng được';
+  const closed = 'Chưa có mùa nào đang mở nên chưa đấu hạng được';
   it('stops whoever is still searching, and all of them hear of the next one by themselves', () =>
     arenaTest({ rooms: 4 }, async (w) => {
       const ends = Date.now() + 10_000,

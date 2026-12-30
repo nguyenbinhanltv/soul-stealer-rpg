@@ -7,13 +7,14 @@ import WebSocket from 'ws';
 import { accountMark, importDays } from '../../server/world/tower';
 import { boardsVersion } from '../../server/world/boards';
 import { tasksVersion } from '../../server/world/tasks';
+import { termsVersion } from '../../server/world/terms';
 import { checkWallets } from '../../server/world/books';
 import { longestOrder } from '../../server/world/towerRoute';
 import { towerVersion, type WorldStore } from '../../server/world/store';
-import { RECEIPT_LASTS, seasonOf } from '../../server/protocol';
+import { RECEIPT_LASTS, stampOf } from '../../server/protocol';
 import { playerMark, Reader, Signer, type Receipt } from '../../server/receipt';
 import { BONDS, ENEMIES, FORMATIONS } from '../../src/game/config';
-import { blankProfile, join, KEPT, readProfile, type TowerProfile } from '../../src/tower/profile';
+import { blankProfile, join, KEPT, readProfile, readSent, type TowerProfile } from '../../src/tower/profile';
 import { ashFor, DAILY_ASH } from '../../src/tower/rewards';
 import { SHARED } from '../../src/tower/settings';
 import { strength } from '../../src/world/build';
@@ -50,7 +51,7 @@ async function pair(t: Town, sub = 'river') {
 /** What the board would have signed for a run of this account. */
 const signed = (account: string, more: Partial<Receipt> = {}) => {
   const at = more.at ?? Date.now();
-  return signer.write({ run: runId(), player: playerMark('one'), account, ...run(12), kills: 90, season: seasonOf(at), at, ...more });
+  return signer.write({ run: runId(), player: playerMark('one'), account, ...run(12), kills: 90, season: stampOf(at), at, ...more });
 };
 const heroOf = async (store: WorldStore, b: Browser) => (await store.lookup(b.token))!.hero;
 const journal = (pg: pg.Client) => rows(pg, "SELECT source,message,ash,xp FROM world_receipt WHERE source LIKE 'tower/%' ORDER BY revision");
@@ -150,7 +151,7 @@ describe.skipIf(!url)('the Tower on the account', () => {
       expect((await b.read()).tower).toEqual({ account, record: null });
       await a.tower({ action: 'save', version: 0, profile: red });
       expect(red.record).not.toBeNull();
-      expect((await b.read()).tower).toEqual({ account, record: red.record });
+      expect((await b.read()).tower).toEqual({ account, record: { ...red.record, calling: 'sword' } });
       await guest.post({ ...fighter });
       expect(await guest.read()).not.toHaveProperty('tower');
     });
@@ -220,6 +221,22 @@ describe.skipIf(!url)('the Tower on the account', () => {
       for (const order of [{ action: 'save' }, { action: 'import', id: randomUUID() }])
         expect(await b.tower({ ...order, version, profile: { ...profile, proven: forged } })).toMatchObject({ status: 200, version, profile });
       expect(await kept()).toEqual(profile.proven);
+    }), 60_000);
+
+  it('keeps the farthest run of each calling, and proves each by its own receipts', () =>
+    tower(async (t) => {
+      const [a] = await pair(t);
+      const mine = some({ record: run(9), callings: { fist: { record: run(14) } } });
+      const forged = { ...mine, callings: { ...mine.callings, seal: { record: null, proven: { ...run(500), season: 1, at: 5 } } } };
+      expect((await a.tower({ action: 'save', version: 0, profile: forged })).profile).toEqual(mine);
+      const { account } = await a.tower();
+      const prove = async (calling: Receipt['calling'], wave: number) => (await a.tower({ action: 'receipt', receipt: signed(account, { ...run(wave), calling }) })).profile;
+      expect((await prove('fist', 12)).callings).toMatchObject({ fist: { record: run(14), proven: run(12) } });
+      expect((await a.read()).tower).toEqual({ account, record: { ...run(14), calling: 'fist' } });
+      const both = await prove('seal', 10);
+      expect(both).toMatchObject({ record: run(9), proven: null, callings: { fist: { record: run(14), proven: run(12) }, seal: { record: run(10), proven: run(10) } } });
+      // A board from before there was a choice says nothing, and means the swordsman.
+      expect(await prove(undefined, 11)).toMatchObject({ record: run(11), proven: run(11), callings: both.callings });
     }), 60_000);
 
   it('keeps names of the game only, and never a list that looks like one', () =>
@@ -412,7 +429,7 @@ describe.skipIf(!url)('a receipt', () => {
       const good = signed(account),
         [name, body, signature] = good.split('.');
       const better = Buffer.from(JSON.stringify({ ...JSON.parse(Buffer.from(body, 'base64url').toString()), wave: 60 })).toString('base64url');
-      const strange = new Signer(receiptKeys().secret).write({ run: runId(), player: playerMark('one'), account, ...run(12), kills: 1, season: seasonOf(Date.now()), at: Date.now() });
+      const strange = new Signer(receiptKeys().secret).write({ run: runId(), player: playerMark('one'), account, ...run(12), kills: 1, season: stampOf(Date.now()), at: Date.now() });
       const wrong = [undefined, '', 7, `${name}.${better}.${signature}`, `${name}.${body}.`, `${name}.${strange.split('.').slice(1).join('.')}`];
       for (const receipt of wrong) expect(await b.tower({ action: 'receipt', receipt })).toEqual({ status: 409, error: 'Phiếu này không đúng.', said: [{ code: 'gate.runWrong' }] });
       // With a key that is not known here it may only be too early, so the page is to come again.
@@ -736,7 +753,7 @@ it.skipIf(!url)('comes into a database of version 6 without touching anything th
     }
     expect((await store().lookup(guest))!.hero.name).toBe('Khách');
     expect((await store().towerOf(owner.token))!.view.version).toBe(0);
-    expect((await rows(pg, 'SELECT version AS v FROM world_migration ORDER BY 1')).map((r) => r.v)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, boardsVersion, tasksVersion]);
+    expect((await rows(pg, 'SELECT version AS v FROM world_migration ORDER BY 1')).map((r) => r.v)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, boardsVersion, tasksVersion, termsVersion]);
   }), 60_000);
 
 it.skipIf(!url)('balances to the last bit of ash after five hundred runs, imports and orders in any order', () =>
@@ -789,7 +806,7 @@ it.skipIf(!url)('balances to the last bit of ash after five hundred runs, import
         }
         expect(answer.status, JSON.stringify(answer.error)).toBe(200);
         who.seen[n] = answer.version;
-        expect(holds(readProfile(answer.profile), { ...mine, proven: null })).toEqual([]);
+        expect(holds(readProfile(answer.profile), readSent(mine)!)).toEqual([]);
         who.has = readProfile(answer.profile);
       }
     }

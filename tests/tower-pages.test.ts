@@ -198,7 +198,7 @@ describe('the leaderboard on its page', () => {
   it('is fetched whenever its tab opens, whatever it showed before', async () => {
     const openLadder = vi.fn();
     const page = await stage(() => h(TowerHub, { game: { openLadder, putAway() {} } as unknown as GameCommands, open: true, touch: false, linger: 0 }));
-    const show = (id: number) => act(async () => hud.set({ screen: 'title', settingsOpen: true, trail: [{ id, page: 'records', top: 0 }], ladder: { span: 'all', state: 'ready', board: null, opened: 3 } }));
+    const show = (id: number) => act(async () => hud.set({ screen: 'title', settingsOpen: true, trail: [{ id, page: 'records', top: 0 }], ladder: { span: 'all', calling: null, state: 'ready', board: null, opened: 3 } }));
     await show(1);
     await page.press('Leaderboard');
     await page.press('Runs');

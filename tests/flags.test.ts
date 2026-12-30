@@ -22,9 +22,11 @@ async function open(search: string, storage: unknown) {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('switches', () => {
-  it('are off until their default says otherwise, which it may for those whose list in docs/checks.md is done', () => {
+  it('are off until they are ready for everybody', () => {
     expect(flagsFor('')).toEqual(DEFAULTS);
-    expect(OPEN.filter((name) => !['languages', 'hub'].includes(name))).toEqual([]);
+    // Whoever opens one for everybody writes it down here first. It may be shut again without a word.
+    const ready = ['tower_classes', 'languages', 'hub'];
+    expect(OPEN.filter((name) => !ready.includes(name))).toEqual([]);
   });
   it('are turned on by name, and a name that nothing has is let go', () => {
     expect(flagsFor('scenery')).toEqual({ ...DEFAULTS, scenery: true });

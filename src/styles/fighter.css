@@ -72,17 +72,107 @@
   text-align: center;
 }
 
+/* The sign of a calling: in the choice among them, and beside whoever stands on the board. */
+.calling-sign .icon {
+  display: inline-block;
+  width: 1.15em;
+  height: 1.15em;
+  vertical-align: -0.2em;
+}
+:is(.choice--callings, .ladder__name, details > summary, .button) .calling-sign {
+  margin-right: var(--space-2);
+}
+.ladder__name .calling-sign {
+  color: var(--text-soft);
+}
+.choice--callings {
+  flex-wrap: wrap;
+}
+.settings__list .ladder__callings {
+  margin-top: var(--space-2);
+}
+/* On a phone they are one row more over the list, so the head gives up what the list can do without, down to its own name. */
+@media (--side), (--upright) {
+  .ladder__head:has(.ladder__callings) {
+    row-gap: 0;
+  }
+  .ladder__head .ladder__callings {
+    flex-wrap: nowrap;
+    overflow: auto hidden;
+    max-width: calc(100% + 10px);
+    scrollbar-width: none;
+  }
+  .ladder__head .ladder__callings .choice__option {
+    flex: none;
+    white-space: nowrap;
+  }
+}
+@media (--side-tight), (--upright-tight) {
+  .ladder__callings ~ .ladder__total {
+    display: none;
+  }
+  .ladder__head .ladder__callings {
+    --aside: clamp(2px, 2.2vw - 4px, 5px);
+    margin-left: calc(-1 * var(--aside));
+  }
+  .ladder__head .ladder__callings .choice__option {
+    padding: 0 var(--aside);
+    font-size: var(--type-2);
+  }
+  .ladder__head .ladder__callings .choice__option::after {
+    right: var(--aside);
+    left: var(--aside);
+  }
+  .ladder__head .ladder__callings .calling-sign {
+    display: none;
+  }
+}
+
 /* Whom he sets out as. */
 :is(.title__calling, .lobby__calling) p {
   margin: var(--space-2) 0 0;
   color: var(--text-soft);
   font-size: var(--type-2);
 }
-:is(.title__calling, .lobby__calling) p:empty {
+/* Until he is there it tells how far he is, in the room of how he plays, so that nothing moves. */
+.calling__says {
+  display: grid;
+}
+.calling__says > span {
+  grid-area: 1 / 1;
+}
+.calling__says:has(.calling__comes) > :first-child {
+  visibility: hidden;
+}
+.ui:has(.menu:not([inert]) .calling__comes) .awaits {
   display: none;
+}
+/* A row of its own, so that he finds the names where they were, whatever stands around them. */
+.title__calling {
+  flex: 1 0 100%;
+}
+/* The swordsman has a row more of controls. Where they stand below the choice the others leave room for it, so that nothing moves. */
+@media (orientation: portrait) {
+  .title:has(.title__calling) .controls {
+    align-content: start;
+    min-height: 220px;
+  }
+  .ui[data-touch='true'] .title:has(.title__calling) .controls {
+    min-height: 192px;
+  }
+  .title__calling .calling__says {
+    min-height: 2lh;
+  }
+  /* Beside the arms there is no room for the controls here either. */
+  .title:has(.title__calling):has(.arms) .controls {
+    display: none;
+  }
 }
 /* On its side a phone has room for it only over the ronin, clear of the name on the left and the tools on the right. */
 @media (--side) {
+  .title:has(.title__calling) .title__outdated {
+    top: calc(var(--top) + 100px);
+  }
   .title__calling {
     position: absolute;
     top: var(--top);
@@ -90,17 +180,177 @@
     padding: 0 var(--space-5) var(--space-3);
     background: rgb(var(--ink) / 0.5);
   }
+  /* As wide as the three beside each other are in English. The smallest phones have less between the name and the tools. */
+  .title:has(.title__calling) .title__start .title__calling p {
+    max-width: min(306px, 100vw - 96vh);
+  }
+  /* The name always has two rows, since one would reach under it, and is no wider than that leaves room for. */
+  .title:has(.title__calling) .title__name {
+    font-size: var(--letter-title);
+  }
+  .title:has(.title__calling):has(.arms) .title__name span {
+    display: block;
+  }
+}
+@media (--side-tight) {
+  .title:has(.title__calling) .title__outdated {
+    top: calc(var(--top) + 52px);
+  }
+  .title__calling {
+    padding: 0 var(--space-3) var(--space-2);
+  }
+  .title__calling .choice {
+    flex-wrap: nowrap;
+  }
+}
+/* The title never scrolls, so on a low phone that is held upright its name and the rows under it make room for the seasons, which
+   stand below the arms however low it is. */
+@media (--upright) {
+  .title:has(.title__calling):has(.arms) {
+    grid-template:
+      'head' auto
+      '.' 1fr
+      'start' auto
+      'arms' auto
+      'season' auto
+      'controls' auto / minmax(0, 420px);
+  }
+  .title:has(.title__calling) .title__name {
+    font-size: var(--letter-title);
+  }
+  .title:has(.title__calling) .title__sub {
+    overflow: hidden;
+    max-height: clamp(0px, (100vh - 600px) * 20, 40px);
+  }
   .title__start .title__calling p {
     max-width: none;
+    margin-top: 0;
   }
-  .lobby__box--tower > .lobby__calling {
-    display: flex;
-    /* Over the whole box, which has one column on the smallest phones. */
-    grid-column: 1 / -1;
-    align-items: center;
-    gap: var(--space-6);
+  .title__start:has(.title__calling) {
+    row-gap: clamp(0px, 4.5vh - 26px, 12px);
   }
-  .lobby__calling p {
-    margin: 0;
+  .title:has(.title__calling) .arms__what {
+    overflow: hidden;
+    max-height: clamp(0px, (100vh - 680px) * 20, 40px);
+  }
+}
+@media (--upright-tight) {
+  .title__calling .choice {
+    flex-wrap: nowrap;
+  }
+}
+@media (--upright-tight), (--side-tight) {
+  .title__calling .calling-sign {
+    display: none;
+  }
+}
+/* In the lobby three modes stand over it, and the way in must not be pushed off the page. So what is chosen here stands closer
+   together, and in a low window more so. */
+.lobby__box:has(> .lobby__calling) {
+  gap: clamp(2px, 4.5vh - 26px, 14px) var(--space-6);
+}
+.lobby__box--tower > .lobby__calling {
+  grid-column: 1 / -1;
+}
+.lobby__calling .choice__option {
+  min-height: 44px;
+}
+/* How he plays stands right under his name, in the lower end of the target. */
+.lobby__box--tower .lobby__calling .choice--words .choice__option::after {
+  bottom: 9px;
+}
+.lobby__calling p {
+  margin-top: calc(-1 * var(--space-4));
+}
+/* What the arms are is said beside their label, and in a low window not at all: it is in the names of the buttons as well. */
+.lobby__calling ~ .lobby__arms {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0 var(--space-6);
+}
+.lobby__calling ~ .lobby__arms p:not(.lobby__label) {
+  overflow: hidden;
+  max-height: clamp(0px, (100vh - 680px) * 20, 40px);
+}
+.lobby__calling ~ .lobby__arms .lobby__label {
+  align-self: center;
+  white-space: nowrap;
+}
+.lobby__calling ~ .lobby__arms .choice {
+  grid-row: 2;
+  grid-column: 1 / -1;
+  margin-bottom: 0;
+}
+@media (--small) {
+  .lobby__box:has(> .lobby__calling) {
+    row-gap: var(--space-1);
+  }
+  .lobby__calling ~ .lobby__arms {
+    display: block;
+  }
+}
+@media (--upright-tight), (--side-tight) {
+  .lobby__calling .choice {
+    flex-wrap: nowrap;
+    gap: 0;
+    margin-left: calc(-1 * var(--space-3));
+  }
+  .lobby__calling .choice__option {
+    padding: 0 var(--space-3);
+    white-space: nowrap;
+  }
+  .lobby__box--tower .lobby__calling .choice--words .choice__option::after {
+    right: var(--space-3);
+    left: var(--space-3);
+  }
+  /* One row, and it slides. The last name that is in sight is cut, which shows that there are more. */
+  .lobby__calling ~ .lobby__arms .choice {
+    width: auto;
+    max-width: none;
+    flex-wrap: nowrap;
+    overflow: auto hidden;
+    scrollbar-width: none;
+  }
+  .lobby__calling ~ .lobby__arms .choice__option {
+    flex: none;
+  }
+  .lobby__calling ~ .lobby__seasons .button {
+    line-height: 1.1;
+  }
+}
+/* On the narrowest the way in, the trial and the way back still share their rows. */
+@media (--upright-tight) {
+  .lobby__calling .calling-sign {
+    display: none;
+  }
+  .lobby__box:has(> .lobby__calling) {
+    row-gap: 0;
+    margin-right: calc(-1 * var(--space-6));
+  }
+  .lobby__calling ~ .lobby__seasons {
+    gap: var(--space-2);
+  }
+  .lobby__calling ~ .lobby__seasons .button {
+    font-size: var(--type-3);
+  }
+  .lobby__calling ~ .lobby__acts {
+    gap: 0 var(--space-3);
+  }
+  .lobby__calling ~ .lobby__acts .button--primary {
+    padding: 0 clamp(10px, 8vw - 16px, 18px) 2px;
+    font-size: var(--type-5);
+  }
+  .lobby__calling ~ .lobby__acts .button:not(.button--primary) {
+    font-size: var(--type-4);
+  }
+}
+/* There all five kinds of arms have to stand in one row, or the way in is pushed off the page. */
+@media (--side-tight) {
+  .lobby__calling ~ .lobby__arms .choice__option {
+    padding: 0 var(--space-3);
+  }
+  .lobby__calling ~ .lobby__arms .choice {
+    max-width: calc(100% + var(--space-3) + var(--space-6));
+    margin-left: calc(-1 * var(--space-3));
   }
 }

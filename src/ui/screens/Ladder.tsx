@@ -1,28 +1,35 @@
 /** The leaderboard, over the title or the end screen. */
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { isOfTrials, PAGE, type Board, type BoardRow, type RunDetails, type Span } from '../../../server/protocol';
-import { BIOME_NAMES, BLADES, BLESSINGS, OMENS } from '../../game/config';
-import type { BiomeId, BladeArchetype, BladeTier, BlessingId, OmenId } from '../../game/types';
+import { isOfTerms, isOfTrials, PAGE, type Board, type BoardRow, type RunDetails, type Span } from '../../../server/protocol';
+import { termAt } from '../../../server/terms';
+import { flags } from '../../flags';
+import { BIOME_NAMES, BLADES, BLESSINGS, CALLING_ORDER, OMENS } from '../../game/config';
+import type { BiomeId, BladeArchetype, BladeTier, BlessingId, CallingId, OmenId } from '../../game/types';
 import type { Say } from '../../i18n';
 import { useT } from '../../i18n/useT';
 import { clock, countIn, dayIn, dayThere, roman, weekThere } from '../format';
 import { useFocusWhen } from '../hooks';
 import { BladeGlyph } from '../parts/BladeGlyph';
 import { Button } from '../parts/Button';
-import { SpanChoice } from '../parts/Choice';
+import { CallingSign } from '../parts/CallingSign';
+import { Choice, SpanChoice } from '../parts/Choice';
 import { DailyTrial } from '../parts/DailyTrial';
 import { Emblem } from '../parts/Emblem';
 import { OwnLine } from '../parts/OwnLine';
+import { seasonName, SeasonNote, useTime } from '../parts/Season';
 import { useHud, type GameCommands } from '../store';
 import { Menu, type MenuScreenProps } from './Menu';
 import { FAMILY } from './Record';
 
 const COLUMNS = 5;
 /** Whatever can fetch a board. */
-export type Shelf = Pick<GameCommands, 'openLadder' | 'extendLadder'>;
+export type Shelf = Pick<GameCommands, 'openLadder' | 'extendLadder' | 'turnLadder'>;
 
 /** The board may hold runs of a newer game than this page, with names that it has never heard. */
 const known = <T extends object>(table: T, name: string): name is Extract<keyof T, string> => Object.hasOwn(table, name);
+
+/** What he fell as. Lines that say nothing of it are the swordsman's, who was alone before there was a choice. */
+const calledIn = ({ details }: BoardRow): CallingId | undefined => (flags.tower_classes ? CALLING_ORDER.find((id) => id === (details?.calling ?? 'sword')) : undefined);
 
 function seasonOf(t: Say, { season, omen }: RunDetails): string {
   const name = known(BIOME_NAMES, season) ? t(`glossary.${season as BiomeId}`) : season;
@@ -66,12 +73,14 @@ function Kit({ blades, blessings }: RunDetails) {
   );
 }
 
-function Details({ row: { at, kills, time, details } }: { row: BoardRow }) {
+function Details({ row }: { row: BoardRow }) {
   const t = useT('tower');
+  const { at, kills, time, details } = row, calling = calledIn(row);
   const facts: [string, string][] = [
     [t('board.fellOn'), dayIn(t, at)],
     [t('board.time'), clock(time)],
     [t('board.enemies'), countIn(t, kills)],
+    ...(calling ? [[t('glossary.calling'), t(`glossary.${calling}`)] as [string, string]] : []),
   ];
   if (details) facts.push([t('board.bosses'), countIn(t, details.bosses)], [t('glossary.season'), seasonOf(t, details)]);
   return (
@@ -94,6 +103,7 @@ function Row({ row, apart }: { row: BoardRow; apart?: () => void }) {
   const t = useT('tower');
   const [open, setOpen] = useState(false);
   const details = useId();
+  const calling = calledIn(row);
   return (
     <>
       <tr className={row.you ? 'ladder__row ladder__row--you' : 'ladder__row'} data-open={open} onClick={apart ?? (() => setOpen(!open))}>
@@ -101,6 +111,7 @@ function Row({ row, apart }: { row: BoardRow; apart?: () => void }) {
         <th scope="row" className="ladder__name">
           {/* The click goes on to the line, which is the larger target. */}
           <button type="button" className="ladder__open" aria-expanded={apart ? undefined : open} aria-controls={open ? details : undefined}>
+            {calling && <CallingSign of={calling} says />}
             <bdi>{row.name}</bdi>
             {row.you && <span className="ladder__you">{t('board.you')}</span>}
             {apart && <span className="sr-only">{t('board.showMine')}</span>}
@@ -189,13 +200,54 @@ function Ranking({ board, opened, busy, game }: { board: Board; opened: number; 
   );
 }
 
-const nobodyOn = (span: Span) => {
+const nobodyOn = (span: Span, board: Board | null) => {
   if (span === 'all') return 'board.nobody';
+  if (isOfTerms(span)) {
+    if (!board?.term) return 'seasons.noneYet';
+    const { terms, now } = board.calendar ?? { terms: [], now: 0 };
+    return termAt(terms, now)?.number === board.term ? 'seasons.nobody' : 'seasons.nobodyThen';
+  }
   if (isOfTrials(span)) return span === 'day' ? 'board.nobodyDay' : 'board.nobodyThatDay';
   return span === 'week' ? 'board.nobodyWeek' : 'board.nobodyThen';
 };
 
-export function Contents({ game }: { game: Shelf }) {
+/** Whose board it is: that of everybody, or of one calling. A server that keeps no others has nothing to choose from. */
+function Callings({ game }: { game: Shelf }) {
+  const t = useT('tower');
+  const taken = useHud((s) => s.taken);
+  const calling = useHud((s) => s.ladder.calling);
+  if (!flags.tower_classes || !taken || taken.length < 2) return null;
+  const everybody = t('board.everybody');
+  const options = taken.map((value) => {
+    const name = t(`glossary.${value}`);
+    const content = (
+      <>
+        <CallingSign of={value} />
+        {name}
+      </>
+    );
+    return { value: value as CallingId | 'all', name, content };
+  });
+  return (
+    <Choice
+      label={t('glossary.calling')}
+      className="choice--words choice--callings ladder__callings"
+      options={[{ value: 'all', name: everybody, content: everybody }, ...options]}
+      value={calling ?? 'all'}
+      onChange={(id) => game.turnLadder(id === 'all' ? null : id)}
+    />
+  );
+}
+
+/** For a page that begins at its top. */
+export const Contents = ({ game }: { game: Shelf }) => (
+  <>
+    <Callings game={game} />
+    <Listed game={game} />
+  </>
+);
+
+function Listed({ game }: { game: Shelf }) {
   const t = useT('tower');
   const { span, state, board, opened } = useHud((s) => s.ladder);
   const failed = state === 'failed' && (
@@ -207,12 +259,12 @@ export function Contents({ game }: { game: Shelf }) {
   if (board && board.rows.length > 0) {
     return (
       <>
-        <Ranking key={board.span} board={board} opened={opened} busy={state === 'loading'} game={game} />
+        <Ranking key={`${board.span} ${board.calling ?? ''}`} board={board} opened={opened} busy={state === 'loading'} game={game} />
         {failed}
       </>
     );
   }
-  return failed || <p className="ladder__note">{t(state === 'loading' ? 'carried.loading' : nobodyOn(span))}</p>;
+  return failed || <p className="ladder__note">{t(state === 'loading' ? 'carried.loading' : nobodyOn(span, board))}</p>;
 }
 
 type Way = { label: string; go?: () => void };
@@ -232,11 +284,34 @@ export function Turner({ label, back, on, children }: { label: string; back: Way
   );
 }
 
-/** From one week, or one trial, to the next that has anybody on it. */
-export function Turns({ game }: { game: Shelf }) {
+/** From one season to the next, and how long the one that is shown still lasts. `note` is for the one that runs. */
+function Seasons({ game, board: { term, calendar, earlier, later }, note }: { game: Shelf; board: Board; note?: ReactNode }) {
+  const t = useT('tower'),
+    now = useTime(calendar);
+  if (!calendar) return null;
+  const shown = calendar.terms.find(({ number }) => number === term);
+  const way = (to: string | null, label: string): Way => ({ label, go: to ? () => game.openLadder(to as Span) : undefined });
+  return (
+    <>
+      <div className="season-head">
+        {shown && (
+          <Turner label={t('seasons.span')} back={way(earlier, t('seasons.earlier'))} on={way(later, t('seasons.later'))}>
+            {seasonName(t, 'tower', shown)}
+          </Turner>
+        )}
+        <SeasonNote mode="tower" calendar={calendar} term={term} />
+      </div>
+      {shown && shown === termAt(calendar.terms, now) && note}
+    </>
+  );
+}
+
+/** From one week, or one trial, to the next that has anybody on it. `note` stands with the season that runs. */
+export function Turns({ game, note }: { game: Shelf; note?: ReactNode }) {
   const t = useT('tower');
   const { span, board } = useHud((s) => s.ladder);
   if (span === 'all' || !board) return null;
+  if (isOfTerms(span)) return <Seasons game={game} board={board} note={note} />;
   const shown = board.day ? dayThere(t, board.day) : board.week && weekThere(t, board.week);
   if (!shown) return null;
   const way = (to: string | null, label: string): Way => ({ label, go: to ? () => game.openLadder(to as Span) : undefined });
@@ -283,6 +358,8 @@ export function Ladder({ game, open, touch }: MenuScreenProps<GameCommands>) {
           {!own && (
             <>
               <SpanChoice onChange={(span) => game.openLadder(span)} />
+              {/* Not in the list, which opens on his own line, however far down that is. */}
+              <Callings game={game} />
               <Turns game={game} />
               <p className="ladder__total menu__label">{total > 0 && t('board.players', { n: total })}</p>
               {span === 'day' && <DailyTrial game={game} />}
@@ -290,7 +367,7 @@ export function Ladder({ game, open, touch }: MenuScreenProps<GameCommands>) {
           )}
         </header>
         <div className="ladder__list" tabIndex={0} role="region" aria-labelledby="ladder-title">
-          {own ? <OwnLine game={game} /> : <Contents game={game} />}
+          {own ? <OwnLine game={game} /> : <Listed game={game} />}
         </div>
         <div className="ladder__foot">
           <Button ref={close} primary hint={touch ? undefined : 'Esc'} onClick={() => (own ? turn(false) : game.closeLadder())}>

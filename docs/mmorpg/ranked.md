@@ -47,29 +47,20 @@ Bảng tính cho hai người cùng điểm hạng và đã qua năm trận đ�
 - **Nhường nhau cả ngày:** bài thử cho hai tài khoản mới nhường nhau 30 trận. Chỉ ba trận được tính: người thắng lên 1.080 điểm và có 60 tro, người thua xuống 920 điểm và có 30 tro. Hai người đã qua năm trận đầu thì được 1.044 và 956.
 - **Còn hở:** ai có nhiều tài khoản trên nhiều máy, mỗi tài khoản đủ 480 tu vi, vẫn lấy được ba trận từ mỗi tài khoản đó. Tro không quá 210 mỗi ngày, còn điểm thì chưa có mức chặn. `world-matches.mjs` liệt kê những cặp gặp nhau quá thường. Hai người vào cùng nhóm sau khi trận đã được ghép thì trận vẫn tính.
 
-## Kỳ đấu
+## Mùa
 
-Một kỳ dài tám tuần. Số, ngày bắt đầu và ngày kết thúc nằm trong bảng `world_rank_term`, không nằm trong mã. Máy chủ không tự mở kỳ nào. Trong mã, kỳ đấu tên là `term`, vì `season` đã là mùa của cảnh vật.
+Đấu hạng theo cùng một lịch mùa với Tháp Vô Hạn, tám tuần mỗi mùa. Trận nào tính cho mùa nào, đồng hồ, bảng đã đóng và danh hiệu để lại đều được ghi ở [trang về mùa](seasons.md). Ở đây chỉ có phần của điểm hạng:
 
 | Lúc nào | Điểm hạng |
 | --- | --- |
-| Chưa có kỳ nào | Chạy thử, ghi vào kỳ số 0. Trang nói rõ điều này |
-| Kỳ đầu tiên bắt đầu | Điểm chạy thử bị xóa trong vòng một phút, ai cũng về 1.000 |
-| Giữa hai kỳ | Không tìm được trận hạng. Bảng của kỳ vừa xong vẫn xem được |
-| Kỳ sau bắt đầu | Ai cũng về 1.000. Danh hiệu cuối kỳ trước được giữ cho tới khi đấu đủ năm trận |
+| Chưa có mùa nào | Chạy thử, ghi vào mùa số 0. Trang nói rõ điều này |
+| Mùa đầu tiên bắt đầu | Điểm chạy thử bị xóa trong vòng một phút, ai cũng về 1.000 |
+| Giữa hai mùa | Không tìm được trận hạng. Bảng của mùa vừa xong vẫn xem được |
+| Mùa sau bắt đầu | Ai cũng về 1.000. Danh hiệu cuối mùa trước được giữ cho tới khi đấu đủ năm trận |
 
-Mở một kỳ (bước 6c), bằng tài khoản được ghi vào CSDL:
-
-```sql
-INSERT INTO world_rank_term(number, begins, ends)
-VALUES (1, '2027-03-01 00:00+07', '2027-03-01 00:00+07'::timestamptz + interval '56 days');
-```
-
-- CSDL từ chối hai kỳ chồng lên nhau. Kỳ sau được phép bắt đầu đúng lúc kỳ trước kết thúc.
-- Không cần khởi động lại máy chủ. Người đang ở trong Võ Đài thấy kỳ mới sau khoảng một phút.
-- **Đúng giờ kết thúc,** ai đang tìm trận hạng thì được dừng lại và báo lý do.
-- **Kết thúc sớm:** `UPDATE world_rank_term SET ends=now() WHERE number=1`. Khoảng một phút sau thì không tìm được trận hạng nữa. Trận nào xong sau lúc kết thúc thì không tính, và trang nói lý do.
-- Mở kỳ đầu tiên là xóa điểm chạy thử, không lấy lại được. Sao lưu trước.
+- **Mở, dời và kết thúc một mùa** bằng [một lệnh](operations.md#mua). Không cần khởi động lại máy chủ. Người đang ở trong Võ Đài thấy mùa mới sau khoảng một phút.
+- **Đúng giờ kết thúc,** ai đang tìm trận hạng thì được dừng lại và báo lý do. Trận xong sau lúc đó mà mùa sau chưa bắt đầu thì không đổi điểm, và trang nói lý do.
+- Mở mùa đầu tiên là xóa điểm chạy thử, không lấy lại được. Lệnh nói trước có bao nhiêu người bị xóa điểm. Sao lưu trước.
 
 ## Dữ liệu
 
@@ -77,31 +68,31 @@ CSDL lên **phiên bản 9** ở lần khởi động đầu tiên sau khi phát
 
 | Bảng | Giữ gì |
 | --- | --- |
-| `world_rank_term` | Các kỳ đấu, do người vận hành ghi |
-| `world_rank` | Mỗi kiếm sĩ một dòng cho mỗi kỳ và mỗi bảng: điểm, số trận, số trận thắng, số trận hòa |
+| `world_rank_term` | Lịch mùa, do lệnh của người vận hành ghi. Phiên bản 12 thêm cột tên |
+| `world_rank` | Mỗi kiếm sĩ một dòng cho mỗi mùa và mỗi bảng: điểm, số trận, số trận thắng, số trận hòa |
 | `world_rank_match` | Mỗi bên của mỗi trận hạng một dòng: điểm trước và sau, lý do không tính, ai rời trận |
 
 - **Một trận tính đúng một lần.** Điểm, thành tích và tro được ghi trong cùng giao dịch với trận trong `world_match`. Trận đã có trong bảng đó thì không gì thay đổi nữa.
 - **Tro** vào sổ với nguồn `arena/<mã trận>`. Sổ đối soát và mức 210 tro mỗi ngày đọc từ đó, kể cả khi CSDL chưa có các bảng của Tháp.
 - **Trận bị hủy** thì không ghi gì. Điều đó chỉ xảy ra khi máy chủ hoặc Võ Đài dừng, khi hỗ trợ khóa một trong hai người giữa trận, khi hai người chặn nhau cùng lúc, hoặc khi cả hai không làm gì suốt hiệp một.
 - **Xóa kiếm sĩ** thì mất dòng trên mọi bảng hạng và các trận của người đó. Đối thủ giữ nguyên điểm và dòng của mình, với tên *Nhân vật đã rời*. Nếu bản trước đã xóa kiếm sĩ trong lúc quay lại, bản mới tự dọn phần còn sót trong vài phút, dù bản trước đã ghi là dọn xong.
-- `GET /world/ranks?board=all|sword|fist|seal&page=<số>|mine` trả về một trang của bảng. Chỉ có tên, lớp và thành tích, không có mã nhân vật. Tắt cờ thì máy chủ trả 404.
+- `GET /world/ranks?board=all|sword|fist|seal&page=<số>|mine` trả về một trang của bảng. Có cờ `season` thì thêm `&term=<số>` để xem một mùa trước. Chỉ có tên, lớp và thành tích, không có mã nhân vật. Tắt cờ thì máy chủ trả 404.
 
 ## Mở và rút lại
 
 1. Kiểm tra bằng `node scripts/verify/world-ranked.mjs`. Lệnh cần bản dựng web, xem [operations.md](operations.md).
 2. Thêm `ranked` vào `WORLD_FEATURES`, cùng với `realm`, `account` và `arena`. Thiếu một trong ba thì `ranked` không bật. Giá trị `all` không gồm `account`, nên cũng không có đấu hạng, muốn đủ thì ghi `all,account`.
-3. Khởi động lại. Điểm được ghi vào phần chạy thử cho tới khi có kỳ đầu tiên.
+3. Khởi động lại. Điểm được ghi vào phần chạy thử cho tới khi có mùa đầu tiên.
 
-**Rút lại:** bỏ `ranked` rồi khởi động lại. Từ lúc đó ai cũng đấu trận thường như trước. Điểm, danh hiệu và kỳ đấu ở lại CSDL, mở lại thì đi tiếp. Kỳ đấu vẫn chạy theo lịch trong lúc tắt, nên nếu tắt lâu thì dời `ends`.
+**Rút lại:** bỏ `ranked` rồi khởi động lại. Từ lúc đó ai cũng đấu trận thường như trước. Điểm, danh hiệu và lịch mùa ở lại CSDL, mở lại thì đi tiếp. Mùa vẫn chạy theo lịch trong lúc tắt, và nếu dời lúc kết thúc thì bảng của Tháp cũng dời theo.
 
 ## Bài thử
 
 | Lệnh | Thử gì |
 | --- | --- |
 | `tests/world/ranks.test.ts` | Hàm tính điểm, Lực chiến, tro, thời gian chờ, danh hiệu |
-| `tests/world/ranked.test.ts` | Cần `WORLD_TEST_DB`. Mười kết quả giống nhau cùng lúc, nhường nhau cả ngày, mức tro chung với Tháp trong cùng một phút, kỳ đấu, bảng hạng, xóa kiếm sĩ, tắt cờ |
-| `tests/world/rankedQueue.test.ts` | Ai được tìm, ghép theo điểm, rời hoặc chặn trước trận, không làm gì ở hiệp một, tìm lại ngay sau khi rời, hết kỳ khi đang tìm, vào nhóm khi đang tìm |
+| `tests/world/ranked.test.ts` | Cần `WORLD_TEST_DB`. Mười kết quả giống nhau cùng lúc, nhường nhau cả ngày, mức tro chung với Tháp trong cùng một phút, đổi mùa, bảng hạng, xóa kiếm sĩ, tắt cờ |
+| `tests/world/rankedQueue.test.ts` | Ai được tìm, ghép theo điểm, rời hoặc chặn trước trận, không làm gì ở hiệp một, tìm lại ngay sau khi rời, hết mùa khi đang tìm, vào nhóm khi đang tìm |
 | `tests/world/rankedPage.test.ts` | Các trang bằng hai ngôn ngữ |
 | `scripts/verify/world-ranked.mjs` | Hai trình duyệt thật, từ sảnh tới kết quả và bảng hạng |
 | `scripts/verify/world-restore.mjs` | Ba bảng còn nguyên sau khi phục hồi, và bản đang phát hành mở được CSDL phiên bản 9 |

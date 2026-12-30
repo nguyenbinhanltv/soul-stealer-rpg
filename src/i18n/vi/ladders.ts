@@ -11,6 +11,7 @@ export default areaLike<typeof english>()({
   floorAt: 'Tầng {floor}',
   noFloor: 'Chưa có lượt nào',
   bestRun: '{points} điểm trong {time}',
+  bestRunAs: '{run}, bằng {name}',
   firstLord: 'Trùm đầu tiên đợi ở tầng {floor}.',
   nextLord: { other: 'Trùm kế tiếp đợi ở tầng {floor}, còn {n} tầng nữa.' },
   towerWay: 'Đường tới trùm kế tiếp',
