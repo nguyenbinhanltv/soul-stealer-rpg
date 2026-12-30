@@ -95,11 +95,12 @@ const parts = {
       for (const [word, letter] of [['Lướt', 'G'], ['Phi kiếm', 'F'], ['Chém / Đỡ', 'H']])
         assert(said.includes(letter + ' ' + word) || said.includes(word + ' ' + letter), word + ' in ' + said);
     };
-    /** What this key asks the server for within half a second. */
+    /** What this key asks the server for. Beside three other pages the answer can take longer than half a second. */
     const press = async (code) => {
       sent.length = 0;
       await page.keyboard.press(code, { delay: 60 });
       await wait(500);
+      for (let i = 0; i < 15 && !sent.some(({ keys }) => keys); i++) await wait(100);
       return sent.reduce((all, { keys }) => all | keys, 0);
     };
     /** How far north holding it leads. */
