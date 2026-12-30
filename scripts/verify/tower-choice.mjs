@@ -103,6 +103,12 @@ const state = (page) =>
     return { entry, best, fights: sim.state.calling, wave: sim.state.wave.number };
   });
 const until = (page, test, given) => page.waitForFunction(test, given, { timeout: 60000 });
+/** Whoever was chosen stands there. That he is still on his way the game says with the next frame. */
+async function stands(page, calling) {
+  await until(page, (id) => window.__HON_KIEM__.sim.state.calling === id, calling);
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  await until(page, () => !window.__HON_KIEM__.hud.get().awaits);
+}
 const named = (within, name) => within.getByRole('button', { name, exact: typeof name === 'string' }).first();
 
 /** Some steps and blows of a real hand, and what has come of them. */
@@ -212,7 +218,7 @@ async function titleHasRoom(size) {
     const first = {};
     for (const calling of Object.keys(WORDS.en).slice(0, 3)) {
       await page.evaluate((id) => window.__HON_KIEM__.app.setCalling(id), calling);
-      await until(page, (id) => window.__HON_KIEM__.hud.get().calling === id && !window.__HON_KIEM__.hud.get().awaits, calling);
+      await stands(page, calling);
       for (const notice of ['none', 'renewed', 'outdated']) {
         await page.evaluate((notice) => window.__HON_KIEM__.hud.set({ renewed: notice === 'renewed', outdated: notice === 'outdated' }), notice);
         await page.waitForTimeout(400);
@@ -286,7 +292,7 @@ async function bookHasRoom(size) {
   const tops = {};
   for (const calling of ['sword', 'fist']) {
     await page.evaluate((id) => window.__HON_KIEM__.app.setCalling(id), calling);
-    await until(page, () => !window.__HON_KIEM__.hud.get().awaits);
+    await stands(page, calling);
     for (const kind of FOES) {
       await page.evaluate((kind) => {
         const { app } = window.__HON_KIEM__;
@@ -334,7 +340,7 @@ async function walkThrough(calling, way, lang, place) {
   // --- Choosing: one press, and a line that says how he plays ---
   const lobby = page.locator(PLACES[place].page);
   if (calling !== 'sword') await hands.press(named(lobby, says[calling]));
-  await until(page, (id) => window.__HON_KIEM__.sim.state.calling === id && !window.__HON_KIEM__.hud.get().awaits, calling);
+  await stands(page, calling);
   const line = await lobby.locator(`${PLACES[place].how} [role=status]`).innerText();
   assert.ok(line.length > 20 && line.length < 140, line);
   await page.waitForTimeout(700);
@@ -411,7 +417,7 @@ async function trial() {
       const page = await open({ way: 'touch', lang });
       const lobby = page.locator('.lobby');
       if (calling !== 'sword') await named(lobby, says[calling]).tap();
-      await until(page, (id) => window.__HON_KIEM__.sim.state.calling === id && !window.__HON_KIEM__.hud.get().awaits, calling);
+      await stands(page, calling);
       await named(lobby, says.trial).tap();
       const take = named(page.locator('.daily'), says.take);
       await take.waitFor();
