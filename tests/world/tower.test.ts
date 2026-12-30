@@ -13,7 +13,7 @@ import { towerVersion, type WorldStore } from '../../server/world/store';
 import { RECEIPT_LASTS, seasonOf } from '../../server/protocol';
 import { playerMark, Reader, Signer, type Receipt } from '../../server/receipt';
 import { BONDS, ENEMIES, FORMATIONS } from '../../src/game/config';
-import { blankProfile, join, KEPT, readProfile, type TowerProfile } from '../../src/tower/profile';
+import { blankProfile, join, KEPT, readProfile, readSent, type TowerProfile } from '../../src/tower/profile';
 import { ashFor, DAILY_ASH } from '../../src/tower/rewards';
 import { SHARED } from '../../src/tower/settings';
 import { strength } from '../../src/world/build';
@@ -805,7 +805,7 @@ it.skipIf(!url)('balances to the last bit of ash after five hundred runs, import
         }
         expect(answer.status, JSON.stringify(answer.error)).toBe(200);
         who.seen[n] = answer.version;
-        expect(holds(readProfile(answer.profile), { ...mine, proven: null })).toEqual([]);
+        expect(holds(readProfile(answer.profile), readSent(mine)!)).toEqual([]);
         who.has = readProfile(answer.profile);
       }
     }
