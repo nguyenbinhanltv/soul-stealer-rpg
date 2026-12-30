@@ -19,6 +19,7 @@ import { Outdated } from '../parts/Outdated';
 import { recall } from '../remember';
 import { Menu, type MenuScreenProps } from '../screens/Menu';
 import { useHud, type GameCommands } from '../store';
+import { TasksLine } from '../tasks/TasksLine';
 import { wants } from '../tower/saves/sides';
 import type { Call, JoinWorld } from '../WorldEntry';
 import { worldPage } from '../worldPage';
@@ -315,6 +316,7 @@ export function Lobby({ game, open, touch, join, entry }: LobbyProps) {
         {join && <Who t={t} known={known} ways={ways} />}
         <Outdated className="lobby__outdated" />
         <Saves t={t} open={() => game.openPage('saves')} />
+        {session?.tasks && usable && <TasksLine open={() => game.openPage('records', 'feats')} />}
       </div>
       <div className="lobby__side">
         {inviting ? (

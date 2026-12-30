@@ -4,6 +4,7 @@ import { closeMatch } from './lanternWars';
 import { canLead, lead } from './guilds';
 import { battleReceipt } from '../../src/world/versus';
 import { Boards, boardsSchema, boardsVersion, cleared, look } from './boards';
+import { payments, tasksOf, tasksSchema, tasksVersion } from './tasks';
 import { Books, Reader, booksSchema, type Keep } from './books';
 import { askErase, clearJournals, erase, eraseSchema, forgetRest, keepHero, nextErasure } from './erase';
 import { hallSchema, transact, type HallRequest } from './hall';
@@ -266,12 +267,11 @@ export class WorldStore {
       rows: [{ kept }],
     } = await this.db.query<{ kept: boolean }>("SELECT to_regclass('world_tower') IS NOT NULL AS kept");
     this.towers = this.accounts || kept;
-    if (this.towers) {
-      // Two of its indexes are on the journal, which may be long the first time.
-      await this.db.query('SET statement_timeout=0');
-      await this.db.query(towerSchema);
-      await this.db.query('SET statement_timeout=5000');
-    }
+    // Some of these indexes are on the journal, which may be long the first time.
+    await this.db.query('SET statement_timeout=0');
+    if (this.towers) await this.db.query(towerSchema);
+    await this.db.query(tasksSchema);
+    await this.db.query('SET statement_timeout=5000');
     await align(this.db);
     // Snapshot the whole cohort before opening the listener, including dormant heroes. Whoever came after the realm had
     // opened to everybody starts at its beginning, also when an older release made them.
@@ -283,7 +283,7 @@ export class WorldStore {
       CREATE TABLE IF NOT EXISTS world_opening(
         feature text PRIMARY KEY, at timestamptz NOT NULL DEFAULT now());
       INSERT INTO world_migration(version) SELECT v FROM generate_series(1,${schemaVersion}) v
-        WHERE ${this.towers} OR v<>${towerVersion} UNION SELECT ${boardsVersion} ON CONFLICT DO NOTHING`);
+        WHERE ${this.towers} OR v<>${towerVersion} UNION VALUES (${boardsVersion}),(${tasksVersion}) ON CONFLICT DO NOTHING`);
     if (this.flags.includes('realm')) {
       await this.db.query(
         `INSERT INTO world_realm_start(id,xp)
@@ -394,6 +394,15 @@ export class WorldStore {
   /** One of the boards, for whoever reads it. */
   board(me: Account, of: Look) {
     return this.run(() => look(this.db, me, of));
+  }
+  /** The tasks of the day of this fighter. `pay`: what is done is booked first, and no more often however often he asks. */
+  tasks(id: string, pay = false) {
+    return this.run(async () => {
+      const now = await tasksOf(this.db, id);
+      if (!pay) return { ...now, paid: [] };
+      const paid = await this.write(payments(now).map((one) => ({ id, version: null, ...one })));
+      return { ...(paid.length ? await tasksOf(this.db, id) : now), paid };
+    });
   }
   /** The gear for somebody's shadow fight: that of the nearest in strength among some linked fighters who are picked by
    * chance. Beyond what every match shows of a fighter nothing leaves here, and the name only if its owner lends it. */

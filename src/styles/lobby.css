@@ -103,7 +103,8 @@
 .lobby__short {
   display: none;
 }
-/* What his saves wait for. It hangs there as well, and a page that is out of date is seen to first. */
+/* What his saves wait for, or the tasks of the day. It hangs there as well, one line at a time, and a page that is out of
+ * date is seen to first. */
 .lobby__saves {
   position: absolute;
   top: calc(100% + var(--space-3));
@@ -111,7 +112,7 @@
   margin: 0;
   text-align: right;
 }
-.lobby__outdated ~ .lobby__saves {
+:is(.lobby__outdated, .lobby__saves) ~ .lobby__saves {
   display: none;
 }
 /* It hangs over the picture, so that nothing has to make room for something so rare. */

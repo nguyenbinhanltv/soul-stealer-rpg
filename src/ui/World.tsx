@@ -91,7 +91,7 @@ const book: Book<Panel> = {
   arts: ['forge', 'skills', 'arts', 'workshop', 'relics', 'professions'],
   map: ['map', 'story', 'hunt', 'stable'],
   company: ['party', 'community', 'market', 'runs', 'hunts', 'versus'],
-  records: ['merits', 'memories', 'teaching', 'boards'],
+  records: ['merits', 'memories', 'teaching', 'boards', 'tasks'],
   menu: ['help', 'settings'],
 };
 /** What is left of it in the arena. A page that is about the region, or orders something there, stays outside. */
@@ -99,7 +99,7 @@ const inside: Book<Panel> = {
   character: ['journal', 'profile', 'stats', 'traits'],
   arts: ['skills'],
   company: ['arena'],
-  records: ['boards'],
+  records: ['boards', 'tasks'],
   menu: ['help', 'settings'],
 };
 /** So many pages stay mounted on the way back, with their tabs and what was typed in them. */
@@ -1328,7 +1328,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
                         ? undefined
                         : notice
                   }
-                  title={v({ ...titles, help: t(apart ? 'glossary.arena' : 'glossary.world'), arena: t('glossary.arena'), settings: t('common.settings'), relics: t('relics.title'), hunts: t('hunts.title'), boards: t('glossary.leaderboard'), profile: t('ladders.title'), map: frame.area === 'shore' ? 'Bến Đèn' : 'Băng Hồ' }[pages.at(-1)!.page])}
+                  title={v({ ...titles, help: t(apart ? 'glossary.arena' : 'glossary.world'), arena: t('glossary.arena'), settings: t('common.settings'), relics: t('relics.title'), hunts: t('hunts.title'), boards: t('glossary.leaderboard'), profile: t('ladders.title'), tasks: t('tasks.title'), map: frame.area === 'shore' ? 'Bến Đèn' : 'Băng Hồ' }[pages.at(-1)!.page])}
                   at={pages.at(-1)}
                   groups={flags.hub ? { all: groupsIn(chapter), at: groupAt(chapter, pages), enter: (group) => go(() => way.enter(group)) } : undefined}
                   className={pages.at(-1)!.page === 'market' ? 'hub-market' : undefined}

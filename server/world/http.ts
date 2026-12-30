@@ -4,6 +4,8 @@ import { callingOf } from '../../src/world/callings';
 import { lookOf } from '../../src/world/boards';
 import { enabled, spokenTo } from '../../src/world/journey';
 import { doorsOf } from '../../src/world/runs';
+import type { TaskView } from '../../src/world/tasks';
+import { MODES } from '../../src/modes';
 import { known } from '../../src/world/protocol';
 import { boards, type BoardId } from '../../src/world/ranks';
 import { accountName, carried, readCode, same, settling, summary, taken, type Holder } from './accounts';
@@ -204,8 +206,20 @@ export function answer({
         if (!a || a.leaving) return reply({}, 401);
         return enabled(a.hero, 'boards') ? reply(await reads.run(() => store.board(a, board))) : reply({}, 404);
       }
+      // Whoever fetches what the tasks of the day have brought gets the same answer, only later.
+      const tasks = req.url === '/world/tasks';
+      const answerTasks = async (pay: boolean) => {
+        const a = cookie(req) && (await reads.run(() => store.lookup(cookie(req))));
+        if (!a || a.leaving) return reply({}, 401);
+        if (!enabled(a.hero, 'daily_tasks')) return reply({}, 404);
+        const { paid, day: _, ...view } = await reads.run(() => store.tasks(a.id, pay));
+        for (const receipt of paid) game.apply(receipt);
+        const modes = MODES.filter((mode) => mode === 'world' || (mode === 'tower' ? store.tower && a.hero.linked : store.arena(a.id)));
+        return reply({ ...view, modes } satisfies TaskView);
+      };
+      if (tasks && req.method === 'GET') return answerTasks(false);
       if (tower && req.method === 'GET') return reply(...(await reads.run(() => answerTower({ store, game, receipts }, cookie(req)))));
-      if (!tower && req.url !== '/world/session') return reply({}, 404);
+      if (!tower && !tasks && req.url !== '/world/session') return reply({}, 404);
       if (req.method === 'GET') {
         const token = cookie(req);
         const a = token && (await reads.run(() => store.lookup(token)));
@@ -258,7 +272,8 @@ export function answer({
           callings: store.callings,
           arena: store.arena(a ? a.id : undefined) || undefined,
           ranked: a && !a.leaving && store.ranked(a.id) ? await store.standing(a.id) : undefined,
-          boards: a && enabled(a.hero, 'boards') ? (enabled(a.hero, 'runs') ? doorsOf(a.hero) : []) : undefined,
+          boards: store.accounts && a && enabled(a.hero, 'boards') ? (enabled(a.hero, 'runs') ? doorsOf(a.hero) : []) : undefined,
+          tasks: (store.accounts && a && !a.leaving && enabled(a.hero, 'daily_tasks')) || undefined,
           v: a ? spokenTo(a.hero) : store.version,
           calling: a && callingOf(a.hero) !== 'sword' ? callingOf(a.hero) : undefined,
           provider: signIn.label,
@@ -282,6 +297,7 @@ export function answer({
       const raw = await bodyOf(req, tower ? longestOrder : 512);
       if (raw === null) return reply({}, 413);
       if (tower) return reply(...(await reads.run(() => answerTower({ store, game, receipts }, cookie(req), JSON.parse(raw)))));
+      if (tasks) return answerTasks(true);
       const { name, invite, action, code, set, device, attempt, calling } = JSON.parse(raw) ?? {};
       const again = typeof attempt === 'string' && /^[a-f0-9-]{36}$/.test(attempt) ? attempt : undefined;
       const current = cookie(req);

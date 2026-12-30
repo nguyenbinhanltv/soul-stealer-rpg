@@ -24,6 +24,7 @@ import { WorldBoards } from './WorldBoards';
 import { flags } from '../flags';
 import { chosen } from '../world/callings';
 import { Ladders } from './profile/Ladders';
+import { Tasks } from './tasks/Tasks';
 import { useT } from '../i18n/useT';
 import { Button } from './parts/Button';
 export const chapters = {
@@ -45,7 +46,7 @@ export const chapters = {
   professions: 'Sổ nghề',
 };
 /** The newer pages take their names from the dictionaries. */
-const newer = { relics: 'relics.title', hunts: 'hunts.title', boards: 'glossary.leaderboard', profile: 'ladders.title' } as const;
+const newer = { relics: 'relics.title', hunts: 'hunts.title', boards: 'glossary.leaderboard', profile: 'ladders.title', tasks: 'tasks.title' } as const;
 export type Page = keyof typeof chapters | keyof typeof newer;
 /** Pages that read what is only there while a feature is on. It can go off while the page is open. */
 const needs: Partial<Record<Page, Feature>> = {
@@ -56,6 +57,7 @@ const needs: Partial<Record<Page, Feature>> = {
   stable: 'pets',
   relics: 'relics',
   hunts: 'hunts',
+  tasks: 'daily_tasks',
 };
 export type AdventureProps = {
   hero: Hero;
@@ -94,6 +96,7 @@ export function Boards({ hero, open }: Pick<AdventureProps, 'hero' | 'open'>) {
     <>
       {flags.hub && <Button onClick={() => open('profile')}>{t(newer.profile)}</Button>}
       {boardsOpen(hero) && <Button onClick={() => open('boards')}>{t(newer.boards)}</Button>}
+      {enabled(hero, 'daily_tasks') && <Button onClick={() => open('tasks')}>{t(newer.tasks)}</Button>}
     </>
   );
 }
@@ -130,6 +133,7 @@ export function WorldAdventure({ page, ...args }: AdventureProps & { page: Page 
   if (page === 'story') return <WorldStory {...args} />;
   if (page === 'realm') return <WorldRealm {...args} />;
   if (page === 'calling') return <WorldChange {...args} />;
+  if (page === 'tasks') return <Tasks mode="world" />;
   if (page === 'relics') return <WorldRelics {...args} />;
   if (page === 'hunts' && args.hero.journey?.hunts) return <WorldHunts {...args} />;
   return closed;

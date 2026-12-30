@@ -11,8 +11,8 @@ const sizes = [
   ['phone', { width: 844, height: 390, touch: true }],
 ];
 const words = {
-  vi: { records: 'Ghi chép', character: 'Nhân vật', boards: 'Bảng xếp hạng', profile: 'Hồ sơ', tower: 'Tháp Vô Hạn', realm: 'Võ cảnh', dungeons: 'Phụ bản', arena: 'Võ Đài', enter: 'Vào Võ Đài', noFighter: 'Cần có nhân vật ở Thế Giới Mở.', away: /Chưa nối được máy chủ/ },
-  en: { records: 'Records', character: 'Character', boards: 'Leaderboard', profile: 'Profile', tower: 'Infinite Tower', realm: 'Realm', dungeons: 'Dungeons', arena: 'Arena', enter: 'Enter the Arena', noFighter: 'This needs a character in the Open World.', away: /Cannot reach the server/ },
+  vi: { records: 'Ghi chép', character: 'Nhân vật', boards: 'Bảng xếp hạng', profile: 'Hồ sơ', tower: 'Tháp Vô Hạn', realm: 'Võ cảnh', dungeons: 'Phụ bản', arena: 'Võ Đài', enter: 'Vào Võ Đài', tasks: 'Việc trong ngày', training: 'Rèn luyện', waits: /^\d+ tro chờ nhận$/, take: /^Nhận \d+ tro$/, taken: 'Đã nhận', noFighter: 'Cần có nhân vật ở Thế Giới Mở.', away: /Chưa nối được máy chủ/ },
+  en: { records: 'Records', character: 'Character', boards: 'Leaderboard', profile: 'Profile', tower: 'Infinite Tower', realm: 'Realm', dungeons: 'Dungeons', arena: 'Arena', enter: 'Enter the Arena', tasks: 'Tasks of the day', training: 'Training', waits: /^\d+ ash to collect$/, take: /^Collect \d+ ash$/, taken: 'Collected', noFighter: 'This needs a character in the Open World.', away: /Cannot reach the server/ },
 };
 const only = process.argv.includes('--language') ? [process.argv[process.argv.indexOf('--language') + 1]] : ['vi', 'en'];
 
@@ -38,6 +38,16 @@ for (const language of only)
     await ask("INSERT INTO world_device(id,owner,session_hash,label) SELECT gen_random_uuid(),id,session_key,'Web' FROM world_character WHERE id=$1", acc.id);
     await ask('UPDATE world_character SET session_key=gen_random_uuid()::text WHERE id=$1', acc.id);
     await ask("INSERT INTO world_rank(fighter,term,board,rating,played,won,drawn) VALUES ($1,0,'all',1093,7,4,1)", acc.id);
+    // Two runs of today: whatever the day asks for, something of it is done.
+    for (const wave of [12, 4]) {
+      await ask(
+        `INSERT INTO world_receipt(character_id,source,command,message,revision,xp,ash) SELECT id,'tower/'||gen_random_uuid(),'tower:'||$2::int||':0','Tháp',
+          (hero->>'version')::int+1,(hero->>'xp')::int,(hero->>'ash')::int FROM world_character WHERE id=$1`,
+        acc.id,
+        wave,
+      );
+      await ask("UPDATE world_character SET hero=hero||jsonb_build_object('version',(hero->>'version')::int+1) WHERE id=$1", acc.id);
+    }
     await ask("INSERT INTO world_board_time(kind,hard,people,who,party,ticks,at) VALUES ('kiln',false,1,$1,$2,15300,now())", acc.id, [acc.id]);
   }
 await before.stop();
@@ -126,12 +136,21 @@ try {
   for (const language of only)
     for (const size of sizes) {
       const p = await visit(language, size);
+      await p.page.locator('.lobby__saves').getByText(p.w.waits).waitFor();
+      await p.shot(`ladders-lobby-${language}-${size[0]}`);
       await p.press(p.w.character, '.lobby');
       await p.page.locator('.ladders__one .meter').nth(2).waitFor();
       await p.picture('lobby-profile');
       await p.press(p.w.records);
       await p.press(p.w.boards);
       await boards(p, 'lobby');
+      // The tasks of the day. What they brought is fetched once and then says so everywhere.
+      await p.press(p.w.training);
+      await p.page.locator('.tasks__one').nth(2).waitFor();
+      await p.picture('lobby-tasks');
+      await p.press(p.w.take);
+      await p.sees(p.w.taken);
+      await p.picture('lobby-tasks-taken');
       // The open world, with the same two pages.
       await p.page.goto(f.origin + '/?world');
       await p.page.locator('form .button--primary').click();
@@ -143,6 +162,10 @@ try {
       await p.press(p.w.records);
       await p.press(p.w.boards);
       await boards(p, 'world');
+      await p.press(p.w.character);
+      await p.press(p.w.tasks);
+      await p.sees(p.w.taken);
+      await p.picture('world-tasks');
       // And in the arena, where the group of records has nothing else.
       await p.page.goto(f.origin + '/?world');
       await p.page.locator('form [data-to="arena"]').click();
@@ -154,6 +177,9 @@ try {
       await p.page.locator('.hub-page .ranks__table').waitFor();
       await p.picture('arena-boards');
       await p.press(p.w.character);
+      await p.press(p.w.tasks);
+      await p.sees(p.w.taken);
+      await p.press(p.w.character);
       await p.press(p.w.profile);
       await p.page.locator('.ladders__one .meter').nth(2).waitFor();
       await p.context.close();
@@ -162,7 +188,7 @@ try {
     // Nobody is signed in, the server has none of it, and there is no server.
     for (const [name, how] of [
       ['nobody', { signedIn: false }],
-      ['closed', { features: ({ boards, ranked, ...rest }) => ({ ...rest, fighter: { ...rest.fighter, passed: undefined } }) }],
+      ['closed', { features: ({ boards, ranked, tasks, ...rest }) => ({ ...rest, fighter: { ...rest.fighter, passed: undefined } }) }],
       ['away', { off: true }],
     ]) {
       const p = await visit(language, sizes[0], how);

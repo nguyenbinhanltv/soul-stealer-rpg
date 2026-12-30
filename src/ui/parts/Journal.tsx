@@ -63,8 +63,9 @@ export function Offline({ game }: Commands) {
   );
 }
 
-/** The challenge of the week, and after it how the week went. They share what is kept of it. */
-export function Week() {
+/** The challenge of the week, and after it how the week went. They share what is kept of it. Without `goals` only the
+ * latter: where there are tasks of the day, they are the only ones. */
+export function Week({ goals = true }: { goals?: boolean }) {
   const t = useT('tower');
   const [week, refresh] = useState(() => weekly());
   const { current, previous, goal, target } = week;
@@ -73,22 +74,26 @@ export function Week() {
   const than = (now: number, last: number) => (previous.runs ? ` (${now > last ? '+' : ''}${countIn(t, now - last)})` : '');
   return (
     <>
-      <h3 className="menu__label">{t('journal.week')}</h3>
-      <p>{t('journal.progress', { goal: t(week.earned ? 'journal.complete' : goal.title), now: Math.floor(week.progress), target: goal.target })}</p>
-      <p>{t('journal.streak', { days: week.streak, seals: week.medals.length })}</p>
-      <p className="week">
-        {t('journal.days')
-          .split(' ')
-          .map((day, i) => (
-            <Fragment key={i}>
-              {i > 0 && ' '}
-              <span>
-                {week.days[i] ? '●' : '○'} {day}
-              </span>
-            </Fragment>
-          ))}
-      </p>
-      <p className="settings__hint">{t(kept ? 'journal.weekKeptText' : 'journal.weekText')}</p>
+      {goals && (
+        <>
+          <h3 className="menu__label">{t('journal.week')}</h3>
+          <p>{t('journal.progress', { goal: t(week.earned ? 'journal.complete' : goal.title), now: Math.floor(week.progress), target: goal.target })}</p>
+          <p>{t('journal.streak', { days: week.streak, seals: week.medals.length })}</p>
+          <p className="week">
+            {t('journal.days')
+              .split(' ')
+              .map((day, i) => (
+                <Fragment key={i}>
+                  {i > 0 && ' '}
+                  <span>
+                    {week.days[i] ? '●' : '○'} {day}
+                  </span>
+                </Fragment>
+              ))}
+          </p>
+          <p className="settings__hint">{t(kept ? 'journal.weekKeptText' : 'journal.weekText')}</p>
+        </>
+      )}
       <h3 className="menu__label">{t('journal.recap')}</h3>
       <p>
         {t('journal.runs', { runs: current.runs, floor: current.wave })}
@@ -102,17 +107,21 @@ export function Week() {
       </p>
       <p>{t('journal.favourite', { blade: blade ? t(`short.${blade}`) : '—' })}</p>
       <p className="settings__hint">{t(previous.runs ? 'journal.compared' : 'journal.uncompared')}</p>
-      <p>
-        {current.parries >= target && '◆ '}
-        {t('journal.parryGoal', { now: current.parries, target })}
-      </p>
-      <div className="settings__line" role="group" aria-label={t('journal.setGoal')}>
-        {GOALS.map((each) => (
-          <Button key={each} aria-pressed={each === target} onClick={() => refresh(weekly(Date.now(), undefined, 0, undefined, each))}>
-            {each}
-          </Button>
-        ))}
-      </div>
+      {goals && (
+        <>
+          <p>
+            {current.parries >= target && '◆ '}
+            {t('journal.parryGoal', { now: current.parries, target })}
+          </p>
+          <div className="settings__line" role="group" aria-label={t('journal.setGoal')}>
+            {GOALS.map((each) => (
+              <Button key={each} aria-pressed={each === target} onClick={() => refresh(weekly(Date.now(), undefined, 0, undefined, each))}>
+                {each}
+              </Button>
+            ))}
+          </div>
+        </>
+      )}
       {!week.saved && <p role="status">{t('journal.unsaved')}</p>}
     </>
   );
