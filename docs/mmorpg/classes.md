@@ -72,7 +72,7 @@ Cờ `falls` trong `WORLD_FEATURES` bật phần này, mặc định tắt. Khi 
 - **Đứng dậy rồi thì miễn cả hai** trong 3 giây, ở Võ Đài là 6 giây. Đòn vẫn gây sát thương và trúng đòn nhẹ. `tests/world/downs.test.ts` cho đối thủ ra đòn ở mọi nhịp để thử giữ một người dưới đất.
 - **Còn Tư thế thì không ngã** khi đang vung nhát ba hoặc đang Song Kình, giống luật với mọi đòn khác.
 - **Trận chưa khép** (trước khung 24 của Bày Trận) thì mất, trả lại nửa hồi chiêu, dù cờ `skills` bật hay tắt. Kiếm đã rời tay vẫn bay.
-- **Trong Võ Đài** cờ này cũng mở Tư thế: mỗi đòn trúng trừ bằng sát thương, hồi lại như ngoài đồng. Đã về 0 thì phải hồi lại rồi mới vỡ được lần nữa. Chưa chiêu nào đang mở làm ngã người, nên hiện chỉ có choáng vì vỡ Tư thế. Trận đấu bật luật khi mọi người trong trận đều có cờ, ở phòng Võ Đài, ở sàn Băng Hồ và trong chiến bang. Người thay vào giữa hiệp mà chưa có cờ thì hiệp hai tắt luật cho cả hai đội.
+- **Trong Võ Đài** cờ này cũng mở Tư thế: mỗi đòn trúng trừ bằng sát thương, hồi lại như ngoài đồng. Đã về 0 thì phải hồi lại rồi mới vỡ được lần nữa. Khi tắt cờ `arena_skills` thì không chiêu nào làm ngã người, chỉ có choáng vì vỡ Tư thế. Trận đấu bật luật khi mọi người trong trận đều có cờ, ở phòng Võ Đài, ở sàn Băng Hồ và trong chiến bang. Người thay vào giữa hiệp mà chưa có cờ thì hiệp hai tắt luật cho cả hai đội.
 - **Chạm đất** ở khung 18 (`downs.fall.touches`): một lớp bụi thấp quanh người và một tiếng trầm (`thud`). Trên tuyết thì bụi trắng. Người khác và quái nhỏ thì ít bụi và nhỏ tiếng hơn. Bụi gần như không phát sáng, để không ai nhầm với dấu báo đòn.
 - **Quái nhỏ bị quật ngã thì nằm xuống,** không còn đứng ở dáng trúng đòn. Chúng không có clip ngã riêng: trang chạy clip gục của chúng tới lúc nằm xuống (`LYING` trong `worldActor.ts`), giữ ở đó, rồi chạy ngược lại để đứng dậy.
 - **Trang tự đoán trước** đọc cùng bảng: khi máy chủ báo ngã, trang bỏ mọi dáng đang đoán và chỉ cho lướt đúng khung.
@@ -100,12 +100,12 @@ Cờ `skills` của máy chủ mở bốn ô Q, E, R, F. Mỗi lớp còn cần 
 - **Chiêu bị ngắt** trước khung có tác dụng thì được trả nửa thời gian hồi, và phát sự kiện `broken`. Bày Trận bị ngắt trước khi vòng khép thì không có trận. Song Kình không bị ngắt khi còn thế. Phi Kiếm rời tay ngay nên không có lúc nào để ngắt.
 - **Bấm mà không ra chiêu** thì có lý do: `far` là không có địch trong tầm, `rest` là đang hồi, `circle` là chưa có trận. `refusal` trong `skills.ts` quyết định, trang hiện ngay rồi máy chủ xác nhận bằng `refused`. Bấm sớm trong khoảng `buffer` thì được nhớ, không phải từ chối. Bốn chiêu của Kiếm Sĩ thêm `heat` (nhiệt chưa đủ), `intent`, `opening` (chưa ai sơ hở) và `blades` (kiếm đang xoay trong Kiếm Luân). Của Võ phu thêm `blows` (chưa đủ đòn trúng), `hit` (chưa chiêu nào trúng), `ward` (chưa dựng thế) và `held` (hai tay đang dựng Hộ Thể). Của Trận sư thêm `beats` (trận chưa đánh trúng đủ), `away` (trận cách quá 12 m) và `shut` (không có đường tới trận).
 - **Giữ và thả:** gói `input` có thêm `held`. Trang gửi ngay khi thả tay. Chưa chiêu nào đọc trường này.
-- **Võ Đài** giữ bộ chiêu cũ cho tới bước Vf: không báo lý do, không có số trận.
+- **Võ Đài** giữ bộ chiêu cũ, không báo lý do và không có số trận, khi tắt cờ [`arena_skills`](#bốn-chiêu-trong-võ-đài).
 - **Cân bằng:** Trận sư mất trận khi đỡ, lướt hoặc trúng đòn lúc đang vẽ. Người chơi giả lập luôn đỡ nên hạ trùm chậm hơn khoảng 10% khi chỉ có cờ `skills`. Có thêm `skills_seal` thì còn khoảng 6%. `seal.test.ts` đo cả hai trường hợp.
 
 ### Bốn chiêu của Kiếm Sĩ
 
-Số nằm ở [`crafts/sword.ts`](../../src/world/crafts/sword.ts), luật ở [`crafts/swordRules.ts`](../../src/world/crafts/swordRules.ts), hình ở [`worldSword.ts`](../../src/render/worldSword.ts). Tắt `skills_sword` thì không có gì đổi. Võ Đài chưa dùng (bước Vf).
+Số nằm ở [`crafts/sword.ts`](../../src/world/crafts/sword.ts), luật ở [`crafts/swordRules.ts`](../../src/world/crafts/swordRules.ts), hình ở [`worldSword.ts`](../../src/render/worldSword.ts). Tắt `skills_sword` thì không có gì đổi. Trong Võ Đài chỉ dùng khi có thêm cờ `arena_skills`, xem [bốn chiêu trong Võ Đài](#bốn-chiêu-trong-võ-đài).
 
 | Ô | Chiêu | Cần | Bị ngắt | Không có ai trong tầm |
 | --- | --- | --- | --- | --- |
@@ -129,7 +129,7 @@ Số nằm ở [`crafts/sword.ts`](../../src/world/crafts/sword.ts), luật ở 
 
 ### Bốn chiêu của Võ phu
 
-Số nằm ở [`crafts/fist.ts`](../../src/world/crafts/fist.ts), luật ở [`crafts/fistRules.ts`](../../src/world/crafts/fistRules.ts), hình ở [`worldFistSkills.ts`](../../src/render/worldFistSkills.ts), Song Kình vẫn ở [`worldFists.ts`](../../src/render/worldFists.ts). Tắt `skills_fist` thì không có gì đổi. Võ Đài chưa dùng (bước Vf).
+Số nằm ở [`crafts/fist.ts`](../../src/world/crafts/fist.ts), luật ở [`crafts/fistRules.ts`](../../src/world/crafts/fistRules.ts), hình ở [`worldFistSkills.ts`](../../src/render/worldFistSkills.ts), Song Kình vẫn ở [`worldFists.ts`](../../src/render/worldFists.ts). Tắt `skills_fist` thì không có gì đổi. Trong Võ Đài chỉ dùng khi có thêm cờ `arena_skills`, xem [bốn chiêu trong Võ Đài](#bốn-chiêu-trong-võ-đài).
 
 | Ô | Chiêu | Cần | Bị ngắt | Không có ai trong tầm |
 | --- | --- | --- | --- | --- |
@@ -158,7 +158,7 @@ Số nằm ở [`crafts/fist.ts`](../../src/world/crafts/fist.ts), luật ở [`
 
 ### Bốn chiêu của Trận sư
 
-Số nằm ở [`crafts/seal.ts`](../../src/world/crafts/seal.ts), luật ở [`crafts/sealRules.ts`](../../src/world/crafts/sealRules.ts), hình ở [`worldSealSkills.ts`](../../src/render/worldSealSkills.ts), vòng trận vẫn ở [`worldSeals.ts`](../../src/render/worldSeals.ts). Tắt `skills_seal` thì không có gì đổi. Võ Đài chưa dùng (bước Vf).
+Số nằm ở [`crafts/seal.ts`](../../src/world/crafts/seal.ts), luật ở [`crafts/sealRules.ts`](../../src/world/crafts/sealRules.ts), hình ở [`worldSealSkills.ts`](../../src/render/worldSealSkills.ts), vòng trận vẫn ở [`worldSeals.ts`](../../src/render/worldSeals.ts). Tắt `skills_seal` thì không có gì đổi. Trong Võ Đài chỉ dùng khi có thêm cờ `arena_skills`, xem [bốn chiêu trong Võ Đài](#bốn-chiêu-trong-võ-đài).
 
 | Ô | Chiêu | Cần | Bị ngắt | Không có ai trong tầm |
 | --- | --- | --- | --- | --- |
@@ -330,7 +330,47 @@ Số của nhân vật mới, 200 HP:
 | HP mất vì nút phi kiếm | 23,8, 25,9 hoặc 29,2 | 22, 24 hoặc 27 | 22,2, 24,2 hoặc 27,3 |
 | Tốc độ đi khi đang ra đòn | 50% | 25% | 25% |
 
+### Bốn chiêu trong Võ Đài
+
+Nằm sau cờ `arena_skills`. Trận dùng luật này khi **cả hai** đều có `arena_skills`, `skills`, `falls` và cờ chiêu của lớp mình. Thiếu một cờ thì cả trận giữ bộ một chiêu, số liệu và kết quả y như trước. Bốn ô, tên chiêu, thứ cần có, hồi chiêu và sự kiện đều lấy từ bảng của lớp. Sàn đấu là [`Ring`](../../server/world/ring.ts), một `Zone` mà quái được thay bằng đối thủ, nên không có bộ luật thứ hai.
+
+Mỗi đòn gây sát thương được giữ lại ít nhất **40 khung** trước khi đánh. Trong lúc đó sàn hiện đúng vùng sẽ trúng, màu cảnh báo, đầy dần tới khung trúng:
+
+| Đòn | Hình trên sàn |
+| --- | --- |
+| Đòn thường, bung thế Hộ Thể, Đẩy Sơn | Hình quạt trước mặt |
+| Xuyên Vân | Dải thẳng 4,6 m |
+| Phi Kiếm | Vạch hẹp tới người bị nhắm. Kiếm bay theo người đó |
+| Kiếm Luân | Vòng tròn 3,5 m, báo một lần khi mở. Bấm lần hai thì báo lại vòng phóng kiếm, 40 khung |
+| Nhất Thiểm | Dải theo đường lướt, báo trước 45 khung |
+| Song Kình | Dải 5 m, thêm vòng nhỏ ở cuối đường |
+| Địa Chấn | Vòng 2,7 m, rồi vòng 3,7 m cho dư chấn |
+| Xuyên Tâm, Toàn Phong | Quạt cho hai nhát đầu, dải hoặc vòng cho nhát cuối |
+| Bày Trận, từng nhịp trận, Khai Trận | Vòng 3 m, hoặc 5 m khi đã thành Đại Trận |
+| Đại Trận | Vòng 3 m và vành từ 3 m ra 5 m |
+
+- **Chỉ có hình trên sàn** báo đòn trong trận này. Ở trên hình lúc đòn trúng thì trúng, đứng ngoài thì không. Đỡ và lướt vẫn như cũ.
+- **Khác Thế Giới Mở:** R của Kiếm Sĩ luôn là Kiếm Luân. Hộ Thể đứng 1,5 giây, dù đã đỡ mấy đòn. Di Trận không đổi chỗ với trận nằm ngoài sàn và không đưa ai ra ngoài mép. Nhất Thiểm chỉ lướt tới người vừa bị đỡ một đòn đánh bằng thân mình, không tính Phi Kiếm, Kiếm Luân hay nhịp trận.
+- **Ngã và choáng** theo [luật chung](#ngã-và-choáng-nặng). Đứng dậy rồi thì miễn 6 giây, nên hai người chỉ tìm cách giữ nhau cũng không giữ được lâu hơn một lần ngã.
+- **Mỗi hiệp mới** ai cũng hết hồi chiêu, và nhiệt, đòn dồn, vòng trận về 0.
+- **Mỗi khung** hai người thay nhau được tính trước. Trước đây người đứng đầu danh sách luôn được tính trước, nên một đòn chạy theo đường có thể trúng hoặc trượt tùy ai là bên thứ nhất. Có ô chênh tới 15 điểm chỉ vì đổi bên. Khi tắt cờ thì thứ tự vẫn như cũ.
+- **Bị ngắt** trong lúc còn giữ đòn, do lướt, đỡ hoặc trúng đòn nặng, thì được trả nửa hồi chiêu.
+
+Số của nhân vật mới, 200 HP, nằm trong bảng `skilled` của [`bouts.ts`](../../src/world/bouts.ts):
+
+| | Võ phu | Kiếm Sĩ | Trận sư |
+| --- | --- | --- | --- |
+| Đòn thường | 11,75 HP, tầm 2,3 m | 9,75 HP, tầm 3 m | 11 HP, tầm 4,2 m |
+| Bấm đánh được từ | 3 m | 3,6 m | 4,9 m |
+| Chiêu gốc của lớp | Song Kình, trong 9,25 m | Phi Kiếm, tầm 8,75 m | Bày Trận, đặt trong 7,5 m |
+| HP mất vì chiêu gốc | 25,1, 27,4 hoặc 30,8 | 17,8, 19,4 hoặc 21,9 | 18,5, 20,2 hoặc 22,7 |
+| HP mất vì chiêu khác, khi bảng của lớp ghi 1 nhát | 4,7 | 5,4 | 4,4 |
+| Đòn trúng nạp cho chiêu R, so với ngoài đồng | 3,5 lần | 2,25 lần | 4 lần |
+| Tốc độ đi khi đang ra đòn | 50% | 25% | 25% |
+
 ### Cân bằng trong Võ Đài
+
+Mục này nói về bộ một chiêu, khi tắt cờ `arena_skills`. Bộ bốn chiêu có [bảng riêng ở dưới](#cân-bằng-khi-có-đủ-bốn-chiêu).
 
 Đo bằng `node scripts/verify/world-duels.mjs`, giữa hai nhân vật mới. Đây vẫn là người chơi giả lập, chưa có trận nào giữa người thật. Tỉ lệ là phần thắng của bên thứ nhất. Cột "Số cũ" đo bằng cùng cách, với số liệu của bãi Băng Hồ ở 200 HP, 1.800 trận mỗi ô. Cột "Số đang dùng" gộp ba lượt với ba bộ hạt giống khác nhau, 4.500 trận mỗi ô.
 
@@ -346,7 +386,7 @@ Số của nhân vật mới, 200 HP:
 | | Quen | 46% | 53% | 59 giây |
 | | Giỏi | **36%** | 47% | 101 giây |
 
-- **Chưa đạt:** Trận sư mới gặp Kiếm Sĩ mới còn 44%, ngoài khoảng 45–55%. Võ phu mới gặp Trận sư mới nằm sát mép trên, có lượt đo ra 55,5%. Hai ô này để bước Vf và 6a chỉnh, trước khi mở xếp hạng.
+- **Chưa đạt:** Trận sư mới gặp Kiếm Sĩ mới còn 44%, ngoài khoảng 45–55%. Võ phu mới gặp Trận sư mới nằm sát mép trên, có lượt đo ra 55,5%. Bước Vf giữ nguyên bộ số này. Bật cờ `arena_skills` thì cả chín ô đều đạt.
 - **Sai số:** cùng một ô chênh 1–3 điểm giữa các lượt đo.
 - **Hiệp 90 giây:** bảng trên đo khi một trận dài tối đa 120 giây. Đo lại với hiệp 90 giây, 1.200 hiệp mỗi ô, thì tỉ lệ thắng vẫn trong 45–56%. Hiệp giữa hai người giỏi dài trung bình 83–89 giây, nên phần lớn được phân định bằng phần trăm HP.
 - **Bài thử:** `tests/world/arenaBalance.test.ts` giữ chặt hai ô: Trận sư mới gặp Kiếm Sĩ mới, ô tệ nhất hiện nay, và Võ phu giỏi gặp Trận sư giỏi, ô mà bộ số này đã sửa. Các cặp còn lại chỉ được nhìn sơ, lấy trung bình ba mức tay nghề, nên bài thử không thấy khi một mức lên và một mức xuống. Sau khi đổi số, chạy lại lệnh đo. Thêm `--strict` thì lệnh báo lỗi khi còn ô ngoài 45–55%.
@@ -362,8 +402,39 @@ Bên yếu hơn thắng bao nhiêu, khi hai người cùng lớp và cùng tay n
 - **Tay nghề càng cao thì chênh lệch càng nhẹ.** Kém 20%, người mới thắng 18%, người quen 30%, người giỏi 35%.
 - **Võ phu gặp Võ phu:** chênh tới 10% gần như không đổi gì, vì Song Kình vẫn cần chín lần trúng để hạ đối thủ ở cả hai bên. Tới 20% thì bên mạnh cần tám, bên yếu cần mười.
 
-Điều rút ra khi tìm số, để bước Vf khỏi làm lại:
+Điều rút ra khi tìm bộ số này:
 
 - **Máy đấu quá đều tay thì kết quả không đáng tin.** Võ phu mới gặp Trận sư mới, đổi `stride` của Võ phu từ 0,40 sang 0,41 làm một cự ly nhảy từ 70% xuống 39%. Người thật không thể nhận ra thay đổi nhỏ như vậy.
 - **Vì thế người chơi giả lập của Võ Đài có thêm `varies`.** Phản xạ, cự ly và lúc bấm lệch nhau một chút sau mỗi đòn. Thiếu nó, hai người cùng lớp bấm nút phi kiếm cùng một khung suốt trận, lướt qua nhau và hòa 0–0. Các con số đo trước khi có đủ `varies` không so được với bảng trên.
 - **Võ phu gặp Trận sư dốc theo tay nghề:** người mới thì Võ phu lợi, người giỏi thì Trận sư lợi. Giảm lực Song Kình làm dốc thoải hơn nhưng Võ phu yếu đi. Thu ngắn tầm đặt trận thì kéo Võ phu lên gần đều ở mọi tay nghề. Kết hợp cả hai từng cho cặp này 52, 50 và 46%, nhưng khi đó Kiếm Sĩ thắng cả hai lớp kia. Phải chỉnh cả ba lớp cùng lúc. Các số trong mục này đo trước khi `varies` có phần lệch lúc bấm, nên chỉ dùng để biết hướng.
+
+### Cân bằng khi có đủ bốn chiêu
+
+Đo ngày 30/12/2026 bằng `node scripts/verify/world-duels.mjs --skills --games=4500 --gaps=2000 --strict`, cũng giữa hai nhân vật mới và cũng là người chơi giả lập. Họ biết cả bốn phím, và mỗi tay nghề nhận ra hình trên sàn nhanh chậm khác nhau.
+
+| Bên thứ nhất gặp bên thứ hai | Mới | Quen | Giỏi | Một trận dài |
+| --- | ---: | ---: | ---: | --- |
+| Võ phu gặp Kiếm Sĩ | 53% | 51% | 47% | 34, 56 và 86 giây |
+| Trận sư gặp Kiếm Sĩ | 49% | 49% | 50% | 39, 72 và 88 giây |
+| Võ phu gặp Trận sư | 51% | 53% | 49% | 30, 58 và 87 giây |
+
+Bên yếu hơn thắng bao nhiêu, khi hai người cùng lớp và cùng tay nghề, 2.000 trận mỗi ô, trung bình ba mức tay nghề:
+
+| Kém Lực chiến | Võ phu | Kiếm Sĩ | Trận sư | Chung |
+| ---: | ---: | ---: | ---: | ---: |
+| 5% | 44% | 43% | 40% | 42% |
+| 10% | 39% | 40% | 32% | 37% |
+| 20% | 30% | 35% | 20% | 28% |
+
+- **Đạt:** cả chín ô trong 45–55%. Kém 10% thì ô thấp nhất là Trận sư mới gặp Trận sư mới, bên yếu thắng 26%, vẫn trên mức 25%.
+- **Sát mép:** Võ phu mới gặp Trận sư mới xong trong 30 giây, đúng mức ngắn nhất cho phép.
+- **Sai số:** 1–2 điểm ở 4.500 trận. Cùng một bộ số, ô Trận sư giỏi gặp Kiếm Sĩ giỏi từng đo ra 50% với 1.200 trận, rồi 55, 53 và 54% với 4.500 trận.
+- **Bài thử:** ba bài có đủ bốn chiêu trong `tests/world/arenaBalance.test.ts` cho mỗi cặp đấu 100 trận ở từng tay nghề. Chúng chỉ thấy lệch từ 17 điểm ở một ô, hoặc 9 điểm khi tính chung ba ô. Sau khi đổi số thì chạy lại lệnh đo.
+
+Điều rút ra khi tìm số:
+
+- **Tìm bằng 300–400 trận mỗi ô là không đủ.** Mỗi cự ly chỉ còn khoảng 40 trận, sai số 5 điểm che hết tác dụng của một bước chỉnh. Từ 1.200 trận trở lên thì kết quả thay đổi đều đặn theo từng số.
+- **Đổi mọi số một lúc, rồi mới suy ra từng số.** 24 bộ số quanh bộ đang có, mỗi bộ đẩy một nửa trong 18 số lên và nửa kia xuống, cho biết mỗi số kéo chín ô đi đâu. Từ đó tính ra bộ kế tiếp, đo, rồi tính lại.
+- **Kéo mạnh và đều:** lực chiêu gốc (`force`), lực chiêu khác (`art`) và tốc độ nạp chiêu R (`gathers`). Kiếm Luân có sớm hơn thì người giỏi lợi nhiều hơn người mới.
+- **Làm thoải dốc theo tay nghề:** `near` của Võ phu cho cặp Võ phu gặp Kiếm Sĩ, `force` của Trận sư cho cặp Võ phu gặp Trận sư.
+- **Mỗi bên thích một cự ly.** Võ phu tìm cách đứng xa Kiếm Sĩ, còn Kiếm Sĩ muốn sát lại. Trận sư giữ cự ly vừa. Một ô chỉ đo ở một cự ly thì nói sai về cả cặp.

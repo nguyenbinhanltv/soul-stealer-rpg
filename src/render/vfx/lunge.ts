@@ -1,4 +1,5 @@
 /** Xuyên Vân: a breath drawn in, a needle that goes out ahead of him, one line across everybody he meets, and a thin one where he has been. */
+import type { Color } from 'three';
 import type { GameEvent } from '../../game/types';
 import { THRUST, TICK } from '../../game/config';
 import type { SceneSystem } from '../contracts';
@@ -27,44 +28,46 @@ export interface Lunge {
   power: number;
   share: number;
   sparkles: boolean;
+  /** The light and the water, if not those of the player's own side. */
+  hue?: { readonly soul: Color; readonly slash: Color };
 }
 
-export function drawBack({ clock, glints }: Strip, { x, z, dirX, dirZ, power }: Lunge): void {
+export function drawBack({ clock, glints }: Strip, { x, z, dirX, dirZ, power, hue = COLORS }: Lunge): void {
   const ring = glints.add('ring', clock.now, THRUST.leaves, x - dirX * HIP.back - dirZ * HIP.right, 1, z - dirZ * HIP.back + dirX * HIP.right, 0.12);
   ring.start = 0.55;
   ring.line = 0.03;
-  ring.tint.copy(COLORS.soul);
+  ring.tint.copy(hue.soul);
   ring.power = 1.2 * power;
 }
 
-export function leave({ clock, glints, marks, sparks }: Strip, { x, z, dirX, dirZ, power, share }: Lunge): void {
-  thrustNeedle(glints, marks, clock.now, { x, y: 1, z, facing: Math.atan2(dirX, dirZ), range: THRUST.length, delay: 0, travel: THRUST.arrives - THRUST.leaves + TICK, follow: null, tint: COLORS.soul, power });
-  sparks.burst(PIERCED, share < 1 ? 3 : 10, x + dirX * 2.2, 1, z + dirZ * 2.2, dirX, 0.02, dirZ, COLORS.soul);
-  if (share === 1) sparks.burst(SPRAY, 8, x, 0.05, z, -dirX, 0.35, -dirZ, COLORS.slash);
+export function leave({ clock, glints, marks, sparks }: Strip, { x, z, dirX, dirZ, power, share, hue = COLORS }: Lunge): void {
+  thrustNeedle(glints, marks, clock.now, { x, y: 1, z, facing: Math.atan2(dirX, dirZ), range: THRUST.length, delay: 0, travel: THRUST.arrives - THRUST.leaves + TICK, follow: null, tint: hue.soul, power });
+  sparks.burst(PIERCED, share < 1 ? 3 : 10, x + dirX * 2.2, 1, z + dirZ * 2.2, dirX, 0.02, dirZ, hue.soul);
+  if (share === 1) sparks.burst(SPRAY, 8, x, 0.05, z, -dirX, 0.35, -dirZ, hue.slash);
 }
 
 /** One line right across the way, never two that cross. */
-export function meet({ clock, glints, sparks }: Strip, { x, z, dirX, dirZ, power, share, sparkles }: Lunge): void {
+export function meet({ clock, glints, sparks }: Strip, { x, z, dirX, dirZ, power, share, sparkles, hue = COLORS }: Lunge): void {
   const line = glints.add('brushed', clock.now, 0.22, x - dirZ * 0.75, CHEST, z + dirX * 0.75, 0.1);
   line.to.set(x + dirZ * 0.75, CHEST, z - dirX * 0.75);
-  line.tint.copy(COLORS.slash);
+  line.tint.copy(hue.slash);
   line.power = 1.5 * power;
   sparks.burst(BLOTS, share < 1 ? 2 : 6, x, CHEST, z, dirX, 0.25, dirZ, INK);
-  if (sparkles) sparks.burst(NEEDLES, share < 1 ? 1 : 5, x, CHEST, z, dirX, 0.05, dirZ, COLORS.soul);
+  if (sparkles) sparks.burst(NEEDLES, share < 1 ? 1 : 5, x, CHEST, z, dirX, 0.05, dirZ, hue.soul);
 }
 
 /** `far`: metres that he has really gone. */
-export function arrive({ clock, glints, marks }: Strip, { x, z, dirX, dirZ, power, share }: Lunge, far: number): void {
+export function arrive({ clock, glints, marks }: Strip, { x, z, dirX, dirZ, power, share, hue = COLORS }: Lunge, far: number): void {
   if (far <= 0.4) return;
   const line = glints.add('brushed', clock.now, 0.5, x, LEFT, z, 0.1);
   line.to.set(x + dirX * far, LEFT, z + dirZ * far);
-  line.tint.copy(COLORS.soul);
+  line.tint.copy(hue.soul);
   line.power = 0.8 * power;
   const scar = marks.add('wake', clock.now, 0.6, x + (dirX * far) / 2, z + (dirZ * far) / 2, 0.26);
   scar.yaw = Math.atan2(dirX, dirZ);
   scar.length = far / 2;
   scar.stroke = 0.12;
-  scar.tint.copy(COLORS.soul);
+  scar.tint.copy(hue.soul);
   scar.power = 0.4 * power;
   scar.cover = 0.5 * share;
 }

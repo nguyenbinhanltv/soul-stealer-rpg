@@ -1,24 +1,23 @@
 import { onRoad } from './animals';
-import { arena, bouts, palm, settles } from './bouts';
+import { arena, bouts, guardTicks, palm, settles, skilled, terms } from './bouts';
 import { PARRY, PLAYER } from '../game/config';
 import type { Family } from './build';
 import type { Form } from './feel';
 import { leap, lunge, moves, rush, stride } from './callings';
-import { gaitOf, lackOf, type Needs } from './crafts/craft';
+import { gaitOf, groundOf, lackOf, type Needs } from './crafts/craft';
 import { behind, faced, isChain, looks, out, skills as fists, spans } from './crafts/fist';
 import { between, chosen, glide, isWork, landing, turned, words, type Work } from './crafts/seal';
 import { headed, isWay, myriad, opening, pace, pass, past, ways } from './crafts/sword';
-import { combos, frameData, isDown, moveOf, outOf, secondsOf } from './moves';
+import { combos, frameData, isDown, moveOf, outOf, second, secondsOf, warning } from './moves';
 import { blowOf, HZ, key, type Effect, type Frame, type Input, type Pose } from './protocol';
-import { pressed, refusal, refusedFor, restOf, skillIn, type Skill } from './skills';
-import { constrain, distance, move, offset, origin, toward, type Point } from './shore';
+import { heldFor, homeOf, pressed, refusal, refusedFor, restOf, skillIn, strikesAt, type Skill } from './skills';
+import { constrain, distance, move, offset, origin, ringCenter, ringRadius, toward, type Point } from './shore';
 import { nextBlow, strokesIn } from './lords';
 import { threatened } from './telegraph';
-import { ringCenter, ringRadius } from './versus';
 import { onFoot, WalkReplay } from './walkReplay';
 
-/** `away`: it gets him out of a fall or a stagger. */
-type Action = { seq: number; until: number; anim: string; face: number; expires: number; away: boolean };
+/** `away`: it gets him out of a fall or a stagger. `warn`: when it strikes, if he has to wind up for it in a match. */
+type Action = { seq: number; until: number; anim: string; face: number; expires: number; away: boolean; warn?: number };
 /** One use of a skill that his own page has begun before the region said a word. */
 export type Lead = {
   skill: string;
@@ -45,6 +44,16 @@ const wayOf = (anim: string) => (anim === 'shift' ? glide : isWay(anim) ? ways[a
 /** Poses in which he is carried along, not by his feet. */
 const leads = (anim = '') => anim === 'dash' || anim === 'rush' || !!wayOf(anim);
 const dashOf = ({ calling = 'sword' }: Pose) => frameData[calling].dash;
+/** What he fights with in a match. */
+const rowOf = ({ duel }: Frame, { calling = 'sword' }: Pose) => duel && (duel.strokes ? skilled : duel.arena ? arena : bouts)[calling];
+/** One of the skills beside the first one of his calling, and how many ticks it is from its beginning in a match, which it has
+ * behind it if they are less than none. Until then he is only seen to wind up for it. */
+function ahead(f: Frame, a: Pose, tick: number) {
+  const move = moveOf(a),
+    { calling = 'sword', anim: id } = a;
+  if (!f.duel?.strokes || !move?.button || move === second[calling] || a.warn <= tick) return;
+  return a.warn - tick - strikesAt({ id, move });
+}
 /** The region takes a stick that is pushed less than this for one that is let go. */
 const turns = ({ x, z }: Point) => Math.hypot(x, z) > 0.1;
 
@@ -63,6 +72,8 @@ export class LocalMotion {
   private dashStart = 0;
   private dashEnd = 0;
   private pace: number = PLAYER.dashSpeed;
+  /** When the skill began that has carried him last in a match. */
+  private gone = 0;
   /** Where she changes places with a circle: she ends there to the point, whatever lies on her way. */
   private through?: Lead;
   /** The last skill that his page has begun by itself. One that waited in the region for the end of a cut is none of these. */
@@ -160,6 +171,7 @@ export class LocalMotion {
         this.dashEnd = 0;
       }
       this.confirm(f, self);
+      this.goesWith(f, self, now);
       const ahead = this.rushing(f, self, now) > 0 || (!!f.duel && self.anim === 'rush' && self.warn > 0),
         leading = ahead || (now < this.dashEnd && (leads(this.action?.anim) || leads(self.anim))) || this.follows(f, self, now);
       const target = this.walk.target(f, self);
@@ -191,9 +203,22 @@ export class LocalMotion {
     if (!lead.sure && lead.seq <= f.ack && Math.abs(began - lead.began) < total / 2) Object.assign(lead, { began, sure: true });
     if (!this.action && began !== lead.began) lead.ahead = false;
   }
+  /** In a match the region has long said when a skill will take him along, so his page goes with it in the same tick. */
+  private goesWith(f: Frame, self: Pose, now: number) {
+    const { anim, until, radius } = self;
+    if (!f.duel?.strokes || this.action || !isWay(anim)) return;
+    const began = until - moveOf(self)!.total,
+      passed = this.tick(f, now) - began,
+      { from, to } = ways[anim];
+    if (passed < 0 || passed > to || this.gone === began) return;
+    this.gone = began;
+    this.carried({ from: from - passed, to: to - passed }, now);
+    this.pace = pace(anim, anim === 'issen' ? radius : pass.length) * HZ;
+  }
   /** Whether he can be hit by this one, and hit it. */
   private minds(f: Frame, a: Pose) {
-    if (!a.hp || a.kind === 'ronin' || (a.kind === 'dummy' && !f.held)) return false;
+    if (a.kind === 'ronin') return a.hp > 0 && !!f.duel?.strokes && f.duel.opponents.includes(a.id);
+    if (!a.hp || (a.kind === 'dummy' && !f.held)) return false;
     return !(a.kind === 'warden' && f.warden && 'joined' in f.warden && !f.warden.joined);
   }
   /** Somebody whose stance is broken, near enough for Nhất Thiểm by the time the region hears of it. */
@@ -204,8 +229,9 @@ export class LocalMotion {
   /** He has arrived already, and the region has him still on the same way. It would only pull him back. */
   private follows(f: Frame, self: Pose, now: number) {
     const way = wayOf(self.anim);
-    if (!this.lead?.ahead || !this.dashEnd || now > this.dashEnd + 500 || !way) return false;
-    return f.tick < self.until - moveOf(self)!.total + way.to;
+    if (!this.dashEnd || now > this.dashEnd + 500 || !way) return false;
+    const began = self.until - moveOf(self)!.total;
+    return (!!this.lead?.ahead || this.gone === began) && f.tick < began + way.to;
   }
   /** Whether a fist fighter begins this one as soon as the region hears of it, on tick `at`. */
   private ready(f: Frame, self: Pose, { id }: Skill, tick: number, at: number) {
@@ -257,15 +283,16 @@ export class LocalMotion {
     const slot = pressed(keys, self.calling, f.craft);
     if (!seq || !self.hp || f.dead || now - this.received > 150 || !(slot || keys & (key.slash | key.dash))) return;
     const tick = Math.round(this.tick(f, now));
-    const begin = (anim: string, ticks: number, face = this.heading(f, self)) => {
+    const begin = (anim: string, ticks: number, face = this.heading(f, self), held?: number) => {
       this.turn = { seq, face, at };
       this.action = {
         seq,
         anim,
         face,
-        until: tick + ticks,
+        until: (held ? Math.round(at) : tick) + ticks,
         away: isDown(self.anim),
         expires: now + Math.min(waits, secondsOf(ticks) * 1000),
+        ...(held && { warn: Math.round(at) + held }),
       };
     };
     const all = [...actors],
@@ -274,17 +301,25 @@ export class LocalMotion {
       // A skill lasts longer than anything else, and over a bad line also longer than the region is waited for.
       waits = skill && f.craft ? Math.min(500, Math.max(ANSWER, 120 + secondsOf(2 * (f.transit ?? 0)) * 1000)) : ANSWER,
       open = skill?.id === 'issen' ? this.opened(f, self, all, at - f.tick) : undefined,
-      place: Needs['place'] = { at: this.position, ground: [f.area, f.winter, f.iceOpen] };
+      place: Needs['place'] = { at: this.position, ground: groundOf(f) },
+      // In a match with all skills.
+      row = f.duel?.strokes && rowOf(f, self),
+      winds = !!row && (ahead(f, self, tick) ?? 0) > 0;
     // Letting go of something has no rest of its own.
     let rest = slot && skill?.id !== 'ward_out' ? restOf(f, self, slot) : 0;
     if (skill && f.rests) {
       // What will be left of it when the region hears of the press.
       rest = Math.max(0, rest - Math.round(at - f.tick));
-      const why = f.duel ? undefined : refusal(skill, { rest, foe: !!near, circle: !!f.rings, craft: f.craft, open: !!open, place }, self.calling);
+      const foe = !!near && (!row || distance(self, near) <= row.far),
+        lacks = f.duel && !row ? undefined : refusal(skill, { rest, foe, circle: !!f.rings, craft: f.craft, open: !!open, place }, self.calling),
+        // There a rush goes for nobody else either.
+        why = lacks ?? (row && !rest && !foe && skill.slot === homeOf(self.calling) ? 'far' : undefined);
       this.refused = { seq, until: now + (refusedFor * 1000) / HZ, why: why && [skill.slot, why] };
+      if (row && why) return;
     }
-    if (tick < outOf(self) && skill?.id !== 'ward_out') return;
-    if (keys & key.dash && !f.dash && self.anim !== 'dash' && now >= this.dashEnd) {
+    const stuck = !winds && tick < outOf(self);
+    if (stuck && skill?.id !== 'ward_out' && !(row && keys & key.slash)) return;
+    if (keys & key.dash && !(row && stuck) && !f.dash && self.anim !== 'dash' && now >= this.dashEnd) {
       const { total } = dashOf(self);
       begin('dash', total, turns(data) ? Math.atan2(x, z) : undefined);
       this.dashStart = now;
@@ -304,6 +339,22 @@ export class LocalMotion {
     const calling = self.calling ?? 'sword',
       own = moves[calling],
       r = near ? distance(self, near) : Infinity;
+    if (row) {
+      const next = keys & key.slash ? nextBlow(strokesIn(f), self, at) : undefined;
+      if (next && next.warn - at <= guardTicks) return begin('guard', guardTicks + 3);
+      const held = skill ? heldFor(skill) : warning(combos[calling][0]);
+      if (held) {
+        // He is seen to wind up at once, and strikes when the region says so.
+        const may = skill && skill.id in fists ? this.ready(f, self, skill, tick, at) : self.until <= tick;
+        if (!near || rest || !may || (f.craft!.wheel && skill && skill.id !== 'thrust')) return;
+        if (!skill && !(keys & key.slash && r <= row.near)) return;
+        const { id, move } = skill ?? { id: 'slash_1', move: combos[calling][0] },
+          first = !skill || move === second[calling] ? undefined : strikesAt({ id, move: skill.move });
+        const after = first === undefined ? terms.recovery : id === 'wheel' ? 0 : move.total - first;
+        // The first skill of a calling has a pose of its own until then.
+        return begin(skill?.slot === homeOf(calling) ? 'cast' : id, held + after, toward(self, near), held);
+      }
+    }
     let alarm: (Point & { warn: number }) | undefined;
     for (const a of all) {
       if (!this.minds(f, a)) continue;
@@ -318,7 +369,7 @@ export class LocalMotion {
         alarm = a;
     }
     // The lord of a dungeon shows his blows on the floor.
-    const blow = keys & key.slash ? nextBlow(strokesIn(f.run), self, tick) : undefined;
+    const blow = keys & key.slash ? nextBlow(strokesIn(f), self, tick) : undefined;
     if (blow && blow.warn - tick <= PARRY.notice * HZ && (!alarm || alarm.warn > blow.warn)) alarm = blow;
     if (skill && skill.id in fists && skill.id !== 'rush') {
       if (rest || !this.ready(f, self, skill, tick, at)) return;
@@ -367,7 +418,7 @@ export class LocalMotion {
   private work(id: Work, f: Frame, wish: number, now: number, begin: (face: number) => Lead) {
     const { x, z } = this.position,
       from = { x, z },
-      ground = [f.area, f.winter, f.iceOpen] as const,
+      ground = groundOf(f),
       circles = chosen(id, from, wish, f.craft!.circles!, ground),
       lead = begin(turned(from, wish, circles));
     if (id === 'shift') {
@@ -380,7 +431,8 @@ export class LocalMotion {
 
   advance(dt: number, now: number, axes: Point, f: Frame, self: Pose) {
     if (this.action && this.action.expires <= now) this.action = undefined;
-    const pose = this.action ? { ...self, anim: this.action.anim, face: this.action.face, until: this.action.until } : self;
+    const { action } = this,
+      pose = action ? { ...self, anim: action.anim, face: action.face, until: action.until, warn: action.warn ?? self.warn } : self;
     if (now - this.received > 150 || !self.hp || f.dead) {
       this.walk.reset();
       return self;
@@ -401,10 +453,9 @@ export class LocalMotion {
         move(this.position, Math.sin(pose.face), Math.cos(pose.face), this.pace * dt, f.area, f.winter, f.iceOpen);
     } else if (pose.anim !== 'dash') {
       // Whoever is about to strike in a match walks as slowly here as on the server.
-      const slow =
-        f.duel && self.warn > this.tick(f, now)
-          ? (f.duel.arena ? arena : bouts)[self.calling ?? 'sword'].stride
-          : Math.min(stride(pose.anim), gaitOf(self.calling ?? 'sword', f.craft));
+      const tick = this.tick(f, now),
+        gait = gaitOf(self.calling ?? 'sword', f.craft),
+        slow = f.duel && pose.warn > tick && (ahead(f, pose, tick) ?? 1) > 0 ? Math.min(rowOf(f, self)!.stride, gait) : Math.min(stride(pose.anim), gait);
       move(
         this.position,
         axes.x,

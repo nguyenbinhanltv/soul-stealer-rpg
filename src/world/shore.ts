@@ -33,6 +33,9 @@ export const lakePlaces = {
   crossing: pt(30, -15),
   shrine: pt(0, -78),
 };
+/** The ring in which every match is fought, in the arena as well. */
+export const ringRadius = 12;
+export const ringCenter = { x: -71, z: 43 };
 
 /** A return route inside the lake. The ferry still owns all inter-region travel. */
 export function bellRoad(area: Area, p: Point, quests: readonly string[]) {

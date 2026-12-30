@@ -32,7 +32,7 @@ varying vec4 vTurn;
 varying float vShare;
 uniform float uNow;
 uniform float uStream;
-uniform vec3 uTint;
+uniform vec3 uRims[${most}];
 uniform vec3 uBlades[${MAX_BLADES * most}];
 ${inkGlsl(brush)}
 ${marksGlsl(brush, ['split', 'torn', 'wet'])}
@@ -80,7 +80,7 @@ void main() {
   float wind = a + 1.9 * log(max(l, 0.1)) + uNow * 0.9;
   float flow = texture2D(uNoise, vec2(wind / TURN * 8.0, l * 0.085 + uNow * 0.42)).r;
   float strand = uStream * pow(spread(flow), 5.0) * smoothstep(REACH, REACH + 0.5, l) * (1.0 - smoothstep(REACH + 0.8, DRAW, l));
-  paint((uTint * (rim * 0.4 + strand * 0.1) * vTurn.y + INK * (rim * 0.4 + strand * 0.3)) * whole, saturate(rim * 0.6 + strand * 0.35) * whole);
+  paint((uRims[int(vTurn.z + 0.5)] * (rim * 0.4 + strand * 0.1) * vTurn.y + INK * (rim * 0.4 + strand * 0.3)) * whole, saturate(rim * 0.6 + strand * 0.35) * whole);
   gl_FragColor += strokes * (1.0 - gl_FragColor.a);
   gl_FragColor *= vShare;
 }
@@ -89,15 +89,17 @@ void main() {
 export class Discs {
   private readonly batch: LiveBatch;
   private readonly tints: Color[];
+  private readonly rims: Color[];
 
   /** `most`: how many wheels may turn at a time. Each has a place of its own for the colours of its blades. `stream`: how much is
    * seen of the water that runs inwards, which is less on dry land. */
   constructor(ctx: Pick<RenderContext, 'scene'>, uniforms: Record<string, IUniform>, brush: Brush, private readonly most: number, stream = 1) {
     this.tints = Array.from({ length: MAX_BLADES * most }, () => new Color());
+    this.rims = Array.from({ length: most }, () => new Color());
     this.batch = new LiveBatch(ctx.scene, {
       name: 'wheel',
       shape: new PlaneGeometry(1, 1),
-      material: effectMaterial('wheel', { uNoise: uniforms.uNoise, uNow: uniforms.uNow, uTint: { value: COLORS.soul }, uStream: { value: stream }, uBrush: brush.uniform, uBlades: { value: this.tints } }, VERTEX, fragment(brush, most)),
+      material: effectMaterial('wheel', { uNoise: uniforms.uNoise, uNow: uniforms.uNow, uRims: { value: this.rims }, uStream: { value: stream }, uBrush: brush.uniform, uBlades: { value: this.tints } }, VERTEX, fragment(brush, most)),
       layout: { aPlace: 4, aTurn: 4, aShare: 1 },
       capacity: most,
       kept: 1,
@@ -106,14 +108,15 @@ export class Discs {
     });
   }
 
-  /** Which family the blade in this place of the wheel belongs to. */
-  wear(disc: number, slot: number, family: BladeArchetype): void {
-    if (disc < this.most && slot < MAX_BLADES) this.tints[disc * MAX_BLADES + slot].copy(FAMILY_COLORS[family]);
+  /** Which family the blade in this place of the wheel belongs to, or its colour. */
+  wear(disc: number, slot: number, tint: BladeArchetype | Color): void {
+    if (disc < this.most && slot < MAX_BLADES) this.tints[disc * MAX_BLADES + slot].copy(typeof tint === 'string' ? FAMILY_COLORS[tint] : tint);
   }
 
   /** For this frame only. `size` is 1 for the wheel of the Tower, `angle` that of its first blade, `share` less than 1 for those of others. */
-  show(disc: number, x: number, z: number, size: number, presence: number, angle: number, arms: number, power: number, share = 1): void {
+  show(disc: number, x: number, z: number, size: number, presence: number, angle: number, arms: number, power: number, share = 1, rim: Color = COLORS.soul): void {
     if (disc >= this.most) return;
+    this.rims[disc].copy(rim);
     const { data } = this.batch;
     let i = this.batch.next();
     data[i++] = x;
