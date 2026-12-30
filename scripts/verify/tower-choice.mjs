@@ -1,7 +1,8 @@
 /** Each calling of the Tower from the choice in the lobby to the board and the replay (switch `tower_classes`), with the keyboard, a gamepad
  * and a finger, in both languages. Needs a build (`pnpm build`).
- *   node scripts/verify/tower-choice.mjs [--callings sword,fist,seal] [--ways keyboard,gamepad,touch] [--langs en,vi] [--parts walk,first] [--port 4394]
- * `walk` is all of that, one browser of its own for each. `first` measures how long it takes from the choice to the first floor on a slow
+ *   node scripts/verify/tower-choice.mjs [--callings sword,fist,seal] [--ways keyboard,gamepad,touch] [--langs en,vi] [--parts walk,trial,first] [--port 4394]
+ * `walk` is all of that, one browser of its own for each. `trial` is the trial of the day with each: the same for all three, and a board of the
+ * day for each beside that of everybody. `first` measures how long it takes from the choice to the first floor on a slow
  * line, and that the page says how far the download is. Pictures are left in artifacts/tower-choice.
  * The board is one in memory, and its clock is put forward by whatever a fight has left out. */
 import assert from 'node:assert/strict';
@@ -13,15 +14,15 @@ import { preview } from 'vite';
 const { values } = parseArgs({
   options: {
     callings: { type: 'string', default: 'sword,fist,seal' }, ways: { type: 'string', default: 'keyboard,gamepad,touch' }, langs: { type: 'string', default: 'en,vi' },
-    parts: { type: 'string', default: 'walk,first' }, port: { type: 'string', default: '4394' },
+    parts: { type: 'string', default: 'walk,trial,first' }, port: { type: 'string', default: '4394' },
   },
 });
 const [callings, ways, langs, parts] = [values.callings, values.ways, values.langs, values.parts].map((list) => list.split(','));
 const out = 'artifacts/tower-choice';
 mkdirSync(out, { recursive: true });
 const WORDS = {
-  en: { sword: 'Swordsman', fist: 'Brawler', seal: 'Seal Master', enter: /^Enter the Tower/, board: 'Leaderboard', watch: 'Watch replay' },
-  vi: { sword: 'Kiếm Sĩ', fist: 'Võ phu', seal: 'Trận sư', enter: /^Vào Tháp/, board: 'Bảng xếp hạng', watch: 'Xem lại lượt này' },
+  en: { sword: 'Swordsman', fist: 'Brawler', seal: 'Seal Master', enter: /^Enter the Tower/, trial: /^Trial of the day/, take: 'Take the trial', all: 'Everybody', board: 'Leaderboard', watch: 'Watch replay' },
+  vi: { sword: 'Kiếm Sĩ', fist: 'Võ phu', seal: 'Trận sư', enter: /^Vào Tháp/, trial: /^Nhật Luyện/, take: 'Vào thử thách', all: 'Tất cả', board: 'Bảng xếp hạng', watch: 'Xem lại lượt này' },
 };
 const SIZE = { keyboard: [1280, 720], gamepad: [1280, 720], touch: [844, 390] };
 /** Bytes a second and milliseconds of a telephone on a poor day. */
@@ -237,6 +238,59 @@ async function walk() {
   console.table(rows);
 }
 
+/** The trial of the day, taken by all three on one day: what they meet is the same, and each has a board of the day of its own. */
+async function trial() {
+  const rows = [];
+  for (const lang of langs) {
+    const says = WORDS[lang];
+    for (const calling of callings) {
+      const page = await open({ way: 'touch', lang });
+      const lobby = page.locator('.lobby');
+      if (calling !== 'sword') await named(lobby, says[calling]).tap();
+      await until(page, (id) => window.__HON_KIEM__.sim.state.calling === id && !window.__HON_KIEM__.hud.get().awaits, calling);
+      await named(lobby, says.trial).tap();
+      const take = named(page.locator('.daily'), says.take);
+      await take.waitFor();
+      await page.waitForTimeout(500);
+      await page.screenshot({ path: `${out}/trial-1-terms-${calling}-${lang}.png` });
+      await take.scrollIntoViewIfNeeded();
+      await take.tap();
+      await until(page, () => window.__HON_KIEM__.hud.get().screen === 'playing' && window.__HON_KIEM__.sim.state.tick > 10);
+      const met = await page.evaluate(() => {
+        const { hud, sim } = window.__HON_KIEM__;
+        return { trial: hud.get().onTrial, seed: hud.get().daily.seed, calling: sim.state.calling, biome: sim.state.biome, omen: sim.state.omen?.id ?? null };
+      });
+      assert.ok(met.trial);
+      assert.equal(met.calling, calling);
+      await falls(page);
+      await page.waitForTimeout(1300);
+      const menu = page.locator('.fallen');
+      await menu.locator('.line__field').fill(`Day ${says[calling].slice(0, 4)} ${lang}`);
+      await menu.locator('.line button').tap();
+      await until(page, () => ['placed', 'refused'].includes(window.__HON_KIEM__.hud.get().entry.state));
+      assert.equal((await state(page)).entry.state, 'placed');
+      await named(menu, says.board).tap();
+      await page.locator('.ladder__row--you').first().waitFor();
+      const signs = () => page.locator('.ladder__row .calling-sign').evaluateAll((all) => all.map((sign) => sign.dataset.of));
+      const everybody = await signs();
+      await page.waitForTimeout(400);
+      await page.screenshot({ path: `${out}/trial-2-board-${calling}-${lang}.png` });
+      await named(page.locator('.ladder__callings'), says[calling]).tap();
+      await until(page, (id) => window.__HON_KIEM__.hud.get().ladder.board?.calling === id, calling);
+      const own = await signs();
+      assert.ok(own.length && own.every((of) => of === calling), `${own}`);
+      const span = await page.evaluate(() => window.__HON_KIEM__.hud.get().ladder.span);
+      await page.waitForTimeout(400);
+      await page.screenshot({ path: `${out}/trial-3-own-board-${calling}-${lang}.png` });
+      rows.push({ calling, lang, seed: met.seed, biome: met.biome, omen: met.omen, span, everybody: everybody.length, own: own.length });
+      await page.context().close();
+    }
+  }
+  console.table(rows);
+  assert.equal(new Set(rows.map(({ seed, biome, omen }) => `${seed} ${biome} ${omen}`)).size, 1, 'Not the same trial for all');
+  assert.equal(rows.at(-1).everybody, rows.length);
+}
+
 /** From the choice to the first floor on a poor line, once the title is there and everything for the swordsman with it. */
 async function first() {
   const rows = [];
@@ -276,7 +330,7 @@ async function first() {
 
 try {
   browser = await chromium.launch({ executablePath: process.env.CHROMIUM, args: ['--enable-gpu', '--ignore-gpu-blocklist'] });
-  const all = { walk, first };
+  const all = { walk, trial, first };
   for (const part of parts) {
     const from = now();
     await all[part]();
