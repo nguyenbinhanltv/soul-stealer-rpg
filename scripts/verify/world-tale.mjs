@@ -141,9 +141,12 @@ try {
   await record('camp');
   const mine = trees.slice(bruteCamp * 3, bruteCamp * 3 + 3),
     late = performance.now() + 360000;
+  let heard = '';
   while (!story().trees || story().reeds < 3) {
     assert(performance.now() < late, 'The bamboo asks too much: ' + JSON.stringify([story().trees, story().reeds]));
     await rise();
+    const now = JSON.stringify({ felled: story().trees, wicks: story().reeds, down: p.frame.trees.map((t) => t.index), foes: foes().map((a) => a.kind), falls });
+    if (process.env.HK_TELL && now !== heard) console.log(seconds(), 'hp', p.self.hp, (heard = now));
     const tree = !story().trees && mine.sort((a, b) => distance(a, p.self) - distance(b, p.self))[0];
     if (distance(p.self, camps[bruteCamp]) > 11) await follow('the camp again', () => distance(p.self, camps[bruteCamp]) < 9, 240000);
     else if (!(await fight(tree))) await steer(camps[bruteCamp], 3);

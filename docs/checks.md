@@ -45,7 +45,7 @@ The rest of the open world opens in groups: `ground`, `story`, `people`, `runs`,
 | `world-open.mjs <group…>` | Runs the checks of a group with exactly the switches it will have. `--only=visit,gate` takes some of them, `--print` shows the switches. A check that passes only with everything open has found a fault | 1 to 20 min for each group |
 | `world-back.mjs` | Opens every group, puts eleven fighters in the middle of it, takes it back and opens it again: nothing lost from the books, nobody held, what is closed is refused. A group's name takes that one | 90 s |
 | `world-reach.mjs` | Everything that can be opened from the screen, button by button, for somebody new, somebody in the middle and somebody who has been everywhere: no way to a page that rests, no word of a closed feature, nothing cut, no Vietnamese in English. It names the buttons that it saw and could not press again. `--group=story`, `--language=en`, `--size=844x390`, `--who=new`. Pictures | 3 to 7 min |
-| `world-tale.mjs` | Somebody new plays the first chapter by hand, from the dock to the last camp and back, only by the line on the screen. `--language=en`, `--size=844x390`. Pictures | 1 to 6 min, for a stalk cut in vain needs 45 s to grow again |
+| `world-tale.mjs` | Somebody new plays the first chapter by hand, from the dock to the last camp and back, only by the line on the screen. `--language=en`, `--size=844x390`. Pictures | 1 to 6 min: where the first stalk falls on nobody he waits 70 s for the camp each time. `HK_TELL=1` tells how it goes |
 
 ## Open world: the way in and the screens
 
