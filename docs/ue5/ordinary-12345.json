@@ -2,7 +2,7 @@
   "revision": "09d97f40b903b91ea73883817802f3e9f656b5d9",
   "rules": "89316244f358ac4d",
   "rulesSha256": "89316244f358ac4d2075bbcb475ee6cf1c84197df76a07391b445863047bff09",
-  "rulesToday": "35b9a53319686d38",
+  "rulesToday": "d5badad1fdf97854",
   "seed": 12345,
   "biome": "spring",
   "arms": "pair",
@@ -11,7 +11,7 @@
   "ticks": 3600,
   "tapeBytes": 7269,
   "tapeSha256": "4a4c4552d8927959a749f15523443735f0179e3d8c2d97c64fd58e84a31d9116",
-  "traceSha256": "35d946c190b1c4de942cff438173a7b5a17f368c4b67430c6e31dbbdabcdf2da",
+  "traceSha256": "1c5c06f37d13959ce59344b27bb2e31a7592f77dfd4fa14988f9af4564bef882",
   "outcome": {
     "wave": 3,
     "points": 885,

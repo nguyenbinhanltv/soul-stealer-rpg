@@ -2,24 +2,22 @@
  * What the four skills of the fist fighter do. Nothing flies for him. His hits gather a wind that pays for Địa Chấn, every hit with a
  * skill opens Liên Hoàn for a while, and souls make him stronger where others get a blade. All numbers are in fistTable.ts.
  */
+import { inArc, kneelingLord, strike } from './blows';
 import { isBonded } from './bonds';
 import { callingOf } from './callings';
 import type { Arc } from './callings/calling';
-import { strikeEnemy } from './combat';
 import { BOUND, GIFTS, isBoss, LAST, SWORN, TICK } from './config';
 import { holdOut, shakePoise } from './enemies/boss';
 import { isHittable } from './enemies/common';
 import { isBarred } from './enemies/gate';
 import { dredge } from './enemies/mada';
 import { Math } from './exact';
-import { FIST, LAST_BLOW, STAGES, type Force } from './fistTable';
-import { toss, within } from './forms';
+import { FIST, LAST_BLOW, STAGES } from './fistTable';
+import type { Force } from './force';
 import { countDown, EPSILON, length, turnBetween } from './math';
-import { isStill } from './still';
 import { sweepPlace } from './sweep';
-import { callLightning } from './thunder';
 import { turnBolts } from './turning';
-import type { BladeArchetype, ChainId, EnemyState, FistSkill, FistState, Opener, PlayerInput, PlayerState, Refusal, SimState } from './types';
+import type { BladeArchetype, ChainId, FistSkill, FistState, Opener, PlayerInput, PlayerState, Refusal, SimState } from './types';
 import { healPlayer, setAction } from './vitals';
 import { emit, findEnemy, type Enemy, type World } from './world';
 
@@ -38,7 +36,7 @@ const frameOf = ({ actionTime }: Readonly<PlayerState>) => Math.round(actionTime
 export const isRushing = (player: Readonly<PlayerState>) => player.action === 'rush' && frameOf(player) < FIST.rush.hits[0];
 const isChain = (action: string): action is ChainId => action in FIST.chain.ends;
 /** The last blow of Liên Hoàn has met somebody. */
-export const hasEnded = ({ skill, stage, count }: { skill: FistSkill; stage: number; count: number }) => isChain(skill) && stage === LAST_BLOW && count > 0;
+export const hasEnded = ({ skill, stage, count }: { skill: string; stage: number; count: number }) => isChain(skill) && stage === LAST_BLOW && count > 0;
 
 /** A dash has to wait until the skill has done its work. */
 export function isRooted(w: World): boolean {
@@ -96,42 +94,7 @@ function turnTo(w: World, input: PlayerInput, prey: { x: number; z: number } | n
   if (prey) player.slashFacing = Math.atan2(prey.x - player.x, prey.z - player.z);
   else player.slashFacing = steers(input) ? Math.atan2(input.moveX, input.moveZ) : player.facing;
 }
-/** A lord on his knees whom Liên Hoàn would reach. */
-export function kneelingLord<E extends EnemyState>({ state: { player, enemies } }: { state: Pick<SimState, 'player'> & { enemies: readonly E[] } }): E | null {
-  return enemies.find((enemy) => enemy.kneels > 0 && length(enemy.x - player.x, enemy.z - player.z) - enemy.radius <= LAST.reach) ?? null;
-}
-
 // --- Blows ------------------------------------------------------------------------------
-
-/** Whom a blow finds: everybody in an arc before him, or only that one. */
-function inArc(w: World, x: number, z: number, facing: number, arc: Arc, last = false): Enemy[] {
-  return w.state.enemies.filter((enemy) => {
-    if (!isHittable(enemy) && !(last && enemy.kneels > 0)) return false;
-    const dx = enemy.x - x;
-    const dz = enemy.z - z;
-    return within(arc, length(dx, dz), turnBetween(facing, Math.atan2(dx, dz)), enemy.radius);
-  });
-}
-
-/** Lands the same blow on all of them, away from (x, z), and returns how many have felt it. */
-function strike(w: World, foes: readonly Enemy[], blow: Force, x: number, z: number): number {
-  const { player, blessings } = w.state;
-  const { strength, crit } = callingOf(w);
-  const chance = crit.chance + GIFTS.thunder.crit * blessings.thunder;
-  const opened: Enemy[] = [];
-  let count = 0;
-  for (const enemy of foes) {
-    const open = w.rng.chance(chance) || isStill(w) || enemy.kneels > 0;
-    const damage = strength * blow.power * player.damageMul * (open ? crit.harm : 1);
-    const { push, stagger, poise, source, family, last } = blow;
-    if (!strikeEnemy(w, enemy, { damage, dirX: enemy.x - x, dirZ: enemy.z - z, push, stagger, poise, crit: open, source, family, last })) continue;
-    count++;
-    if (blow.lifts) toss(w, enemy);
-    if (open) opened.push(enemy);
-  }
-  callLightning(w, opened);
-  return count;
-}
 
 /** What hits are worth: so much for the first of them, and a share of it for each of the others. */
 function gather(w: World, fist: FistState, each: number, count = 1): void {

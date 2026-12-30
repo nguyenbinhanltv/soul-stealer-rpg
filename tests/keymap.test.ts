@@ -335,6 +335,11 @@ describe('the line about changed keys', () => {
     expect(read('en')).toBe('Next target Z · Auto attack N');
   });
 
+  it('calls the blow of every calling what stands on its button', () => {
+    for (const calling of ['sword', 'fist', 'seal'] as const)
+      for (const language of ['vi', 'en'] as const) expect(speakers[language](nameOf('slash', handOf(calling)))).toBe(linesFor(speakers[language], calling)('craft.cut'));
+  });
+
   it('calls the skill of every calling by its own name', () => {
     const names = (language: Language) => (['sword', 'fist', 'seal'] as const).map((calling) => speakers[language](nameOf(secondOf(handOf(calling)), handOf(calling)) as 'keys.fistSkill'));
     expect(names('vi')).toEqual(['Phi kiếm', 'Song Kình', 'Bày Trận']);

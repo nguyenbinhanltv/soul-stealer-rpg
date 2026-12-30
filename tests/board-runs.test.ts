@@ -7,9 +7,9 @@ import { playRun, type Skill } from './bot';
 
 const SKILLS: Skill[] = [{ reaction: 0.42, awareness: 0.45 }, { reaction: 0.26, awareness: 0.8 }, { reaction: 0.1, awareness: 1 }];
 
-it('knows the callings of the rules by their names, but takes nothing of a fist fighter yet, and the names do for a board', () => {
-  expect(CALLINGS).toEqual(CALLING_ORDER.filter((id) => id !== 'fist'));
-  expect(isCalling('fist')).toBe(false);
+it('knows the callings of the rules by their names, but takes nothing of a fist fighter or a master of seals yet, and the names do for a board', () => {
+  expect(CALLINGS).toEqual(CALLING_ORDER.filter((id) => id !== 'fist' && id !== 'seal'));
+  expect([isCalling('fist'), isCalling('seal')]).toEqual([false, false]);
   // They stand before a colon in store.ts, and a server from before there were any must not take them for a week or a day.
   for (const name of CALLINGS) expect(name).toMatch(/^(?!day)[a-z]+$/);
 });

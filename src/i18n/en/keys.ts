@@ -23,6 +23,8 @@ export default area({
   myriad: names.myriad,
   formation: names.formation,
   slash: names.slash,
+  slash_fist: 'Punch',
+  slash_seal: 'Draw',
   cycleTarget: 'Next target',
   toggleAuto: `${names.auto} on, off`,
 

@@ -23,7 +23,7 @@ const FIGURES: readonly [label: string, read: (perf: PerfSample) => string][] = 
 const PASS_NAMES: Record<PassName, string> = { mirror: 'Reflection', shadow: 'Shadows', scene: 'Scene', bloom: 'Bloom', grade: 'Grading' };
 const PASSES = Object.keys(PASS_NAMES) as PassName[];
 
-type Named = 'sky' | 'army' | 'rush' | 'burst' | 'quake' | 'chain';
+type Named = 'sky' | 'army' | 'rush' | 'burst' | 'quake' | 'chain' | 'circle' | 'grand' | 'unseal';
 const SOURCES: Record<Exclude<DamageSource, Named>, string> = {
   katana: 'Katana',
   parry: 'Answering blade',

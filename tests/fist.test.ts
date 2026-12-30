@@ -405,7 +405,8 @@ describe('every gift and every oath', () => {
         if (wrong) expect.fail(`${chosen.join(' ')} ${oath ?? ''}: ${wrong}`);
       }
     }
-  });
+    // As many fights as hers in seal.test.ts, and as long on a machine that is busy.
+  }, 120_000);
 });
 
 describe('a tape of his', () => {

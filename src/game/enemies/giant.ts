@@ -46,7 +46,7 @@ const ENCORES: Record<Choice, number> = { palm: 1, dig: 2, sweep: 1, clap: 0, gn
 const RETURNS = 26;
 const LIFTED = 3;
 /** Closer than this to his spine there is no room for anybody. */
-const SPINE = 1.3;
+export const SPINE = 1.3;
 /** Where the enemy is during a sweep: that part of the arm which is closest to the ronin, but never so far in or out. */
 const ALONG = [3, 1.2];
 /** How thick the arm is, in metres to either side. */

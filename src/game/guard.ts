@@ -15,6 +15,7 @@ import { toss, within } from './forms';
 import { shatterBolts } from './hazards';
 import { countDown, EPSILON, length, lerp, smoothstep, turnBetween, turnTowards } from './math';
 import { powerOf } from './progression';
+import { hasBurst } from './seal';
 import { strikeBell } from './toll';
 import type { GuardianState, LordKind } from './types';
 import { emit, findEnemy, type Enemy, type World } from './world';
@@ -100,7 +101,7 @@ function listen(w: World, from: number): void {
   for (let i = from, end = w.events.length; i < end; i++) {
     const event = w.events[i];
     if (event.type === 'issenLand') calls ||= event.count > 0;
-    else if (event.type === 'act') calls ||= hasEnded(event);
+    else if (event.type === 'act') calls ||= hasEnded(event) || hasBurst(event);
     if (event.type !== 'lastStroke' || !isLord(event.kind)) continue;
     const first = !w.state.guard.lords.includes(event.kind);
     takeLord(w, event.kind);

@@ -94,6 +94,11 @@ export default areaLike<typeof english>()({
   volley_fist: 'Hộ Thể',
   wheel_fist: 'Địa Chấn',
   chain: 'Liên Hoàn',
+  slash_seal: 'vẽ phù',
+  thrust_seal: 'Di Trận',
+  volley_seal: 'Bày Trận',
+  wheel_seal: 'Đại Trận',
+  chain_seal: 'Khai Trận',
 
   restoring: 'Đang dựng lại tầng {floor}',
   rewinding: 'Đang lùi lại…',

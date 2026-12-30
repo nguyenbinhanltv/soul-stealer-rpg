@@ -60,6 +60,7 @@ export const TOWER: Hand = { ground: 'tower', slots: ['q', 'e', 'r'] };
 export const HANDS: Readonly<Record<CallingId, Hand>> = {
   sword: TOWER,
   fist: { ground: 'tower', slots: ['q', 'e', 'r', 'f'], calling: 'fist', home: 'q', none: ['myriad', 'formation'] },
+  seal: { ground: 'tower', slots: ['q', 'e', 'r', 'f'], calling: 'seal', home: 'e', none: ['myriad', 'formation'] },
 };
 /** Before anybody has a calling. */
 export const WORLD: Hand = { ground: 'world', slots: ['e'] };
