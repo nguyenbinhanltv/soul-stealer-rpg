@@ -111,6 +111,7 @@ The times are from 29 December 2026, one script after the other, on a Windows de
 | --- | --- | --- |
 | `world-scenes.mjs` | Pictures of ten places, to be looked at | 2 min |
 | `world-stones.mjs` | Scenery drawn piece by piece and in one draw gives the same picture | 84 s |
+| `world-arena-skills.mjs` | The sign of every blow in a match with all four skills, and the blow, as the one it is meant for sees it or as his own page shows it to whoever strikes (`--who own`) | 1 min |
 | `world-skills.mjs` | The four skills of a calling: every key, the frames of each, what others see, what it costs to draw (`--cost`) | 34 s, 52 s with `--cost` |
 | `world-vfx.mjs` | The marked ground against the area the server hits | 2 min |
 | `world-field.mjs` | An incoming blow as three kinds of players see it | 85 s |
