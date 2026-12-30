@@ -1,5 +1,5 @@
 /** The name of the rules of this version (scripts/rules.ts). A test holds it against what comes out of src/game. */
-export const TODAY = 'd5badad1fdf97854';
+export const TODAY = '90d57090593fb7cf';
 
 /**
  * Rules from before with which a tape of the swordsman comes to the same as with those of today, to the last digit. An unfinished
@@ -23,6 +23,8 @@ const SAME: ReadonlySet<string> = new Set([
   '84c39c1f8b024c87',
   // From before the master of seals.
   '35b9a53319686d38',
+  // From before the two others were brought to the height of the swordsman.
+  'd5badad1fdf97854',
 ]);
 
 /** `calling`: what the run was played as. Whatever does not say it is the swordsman's. */

@@ -24,12 +24,13 @@ interface Limits {
   /** Points for the fallen, on top. */
   mostForKills: (wave: number) => number;
 }
-/** The same souls rise for each of them, so only the pace may differ. */
+/** The same souls rise for each of them, so only the pace may differ. In 96 bot runs of each, a third of them by one that never hesitates,
+ * the quickest came to 14.8, 21.4 and 17.8 seconds a wave, and nobody to more than 0.7 of what the fallen may be worth. */
 const kills = { mostKills: (wave: number) => 90 * wave + 60, mostForKills: (wave: number) => 1500 * wave + 1000 };
 const LIMITS: Record<Calling, Limits> = {
   sword: { quickestWave: 12, ...kills },
-  fist: { quickestWave: 12, ...kills },
-  seal: { quickestWave: 12, ...kills },
+  fist: { quickestWave: 16, ...kills },
+  seal: { quickestWave: 14, ...kills },
 };
 
 /** `elapsed`: seconds since the run was given its ticket. */
