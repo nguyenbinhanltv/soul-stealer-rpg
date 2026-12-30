@@ -269,6 +269,8 @@ CALLINGS = {
         ("import { CALLINGS } from '../../game/callings';\nimport { CALLING_ORDER, OATH_ORDER, OFFER }", 'import { BLESSING_ORDER, OATH_ORDER, OFFER }'),
         ('/** What any calling can be offered, those of the swordsman first. */\n', ''),
         ('[...new Set<GiftId>([...CALLING_ORDER.flatMap((id) => CALLINGS[id].gifts), ...OATH_ORDER])]', '[...BLESSING_ORDER, ...OATH_ORDER]'),
+        # Nobody swears there before he sets out.
+        ('(sim.oath || sim.vows.length) && sim.phase', 'sim.oath && sim.phase'),
     ],
     'vfx/numbers': [
         ('import type { DamageSource, GameEvent }', 'import type { GameEvent }'),

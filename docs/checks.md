@@ -189,7 +189,7 @@ No browser and no database. They print tables.
 | an expert | 28 (28.5) | 27 (27.0) | 28 (28.4) | 3.7% |
 | an expert, `--from=20000` | 28 (27.8) | 27 (26.9) | 28 (28.3) | 3.7% |
 
-**Tầng Kiếp, 30 December 2026**, rules `f77cb00f3e4ee464`, `--vows --runs=16 --grades=2`: the floor in the middle for an expert, over all the runs with as many rules, and the average. Without what the rules take from the first floor on (`vowed` in `SWORN`) they made nobody's run harder.
+**Tầng Kiếp, 30 December 2026**, rules `8e16d7ad11f40890`, `--vows --runs=16 --grades=2`: the floor in the middle for an expert, over all the runs with as many rules, and the average. Without what the rules take from the first floor on (`vowed` in `SWORN`) they made nobody's run harder.
 
 | | Kiếm Sĩ | Võ phu | Trận sư |
 | --- | --- | --- | --- |

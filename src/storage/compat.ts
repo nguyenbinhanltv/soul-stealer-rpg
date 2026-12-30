@@ -1,5 +1,5 @@
 /** The name of the rules of this version (scripts/rules.ts). A test holds it against what comes out of src/game. */
-export const TODAY = 'f77cb00f3e4ee464';
+export const TODAY = '8e16d7ad11f40890';
 
 /**
  * Rules from before with which a tape of the swordsman comes to the same as with those of today, to the last digit. An unfinished

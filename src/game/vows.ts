@@ -4,6 +4,7 @@
  * add one of those that are left. So whatever an oath does asks here whether it holds, and all numbers are in `SWORN`.
  */
 import { OATH_ORDER, SWORN } from './config';
+import { Math } from './exact';
 import type { OathId, SimState } from './types';
 import type { World } from './world';
 
