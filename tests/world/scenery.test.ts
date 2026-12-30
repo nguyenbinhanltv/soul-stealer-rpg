@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { afterEach, expect, it, vi } from 'vitest';
-import { LAYER_REFLECT, type AssetName } from '../../src/render/contracts';
+import { LAYER_REFLECT, type AssetLibrary, type AssetName } from '../../src/render/contracts';
 import { Environment } from '../../src/render/environment';
 import { KeptShadow, LAYER_KEPT } from '../../src/render/keptShadow';
 import { billboards } from '../../src/render/shore/billboards';
@@ -17,6 +17,7 @@ import { WorldCover } from '../../src/render/worldCover';
 import { UNDER } from '../../src/render/worldQuality';
 import type { Frame } from '../../src/world/protocol';
 import { origin, places, pt, trees, type Point } from '../../src/world/shore';
+import { assetsOf } from '../figures';
 
 afterEach(() => vi.unstubAllGlobals());
 const stone = new T.MeshStandardMaterial(),
@@ -227,7 +228,7 @@ it('still speaks the language of the shaders it changes', () => {
   expect(shader.vertexShader).not.toContain('modelViewMatrix');
   lamp.color.set(0x123456);
   expect(many.color.getHex()).toBe(0x123456);
-  // The leaves of all trees sway as one, as they did when each tree was drawn by itself.
+  // The leaves of all trees sway as one, as they did when each tree was drawn by itself. With the scenery a gust goes over them.
   const { surfaces } = land();
   const leaves = (surfaces.prop('trees', 'foliage_autumn_a') as T.Mesh).material as T.Material;
   const standard = T.ShaderLib.standard,
@@ -237,11 +238,12 @@ it('still speaks the language of the shaders it changes', () => {
   expect(leaves.customProgramCacheKey()).toMatch(/^stylized:.*in step$/);
 });
 
-/** Ground without a graphics card: every prop is a box with the material its file would bring. */
-function land() {
+/** Ground without a graphics card: every prop is a box with the material its file would bring, or with the switch `scenery` what is in
+ * its file, as crowns and lanterns are then worked on. */
+function land(library?: AssetLibrary) {
   const shapes = new Map<string, T.Mesh>(),
     leaf = new Map<string, T.MeshStandardMaterial>();
-  const node = (a: AssetName, n: string) => {
+  const node = library?.node ?? ((a: AssetName, n: string) => {
     let mesh = shapes.get(a + n);
     if (!mesh) {
       const kind = a + (n.startsWith('foliage') ? 'leaf' : n);
@@ -249,8 +251,8 @@ function land() {
       shapes.set(a + n, (mesh = new T.Mesh(new T.BoxGeometry(1, 2, 1).translate(0, 1, 0), leaf.get(kind))));
     }
     return mesh;
-  };
-  const context = { env: new Environment('spring'), assets: { node, instantiate: () => new T.Group() } };
+  });
+  const context = { env: new Environment('spring', false, !!library), assets: { ...library, node, instantiate: () => new T.Group() } };
   const surfaces = new Surfaces(context as unknown as PondContext, new T.Texture());
   return { surfaces, land: new Land(surfaces, new Lamps(), false, rng(40)) };
 }
@@ -273,8 +275,8 @@ function look(at: Point, scenery: Land) {
   });
   return drawn;
 }
-it('takes a handful of draws for all that stands around each place, near or far', () => {
-  const { land: scenery } = land();
+it.each([false, true])('takes a handful of draws for all that stands around each place, near or far, with the switch scenery %s', async (open) => {
+  const { land: scenery } = land(open ? await assetsOf('diorama', 'props', 'trees', 'grove') : undefined);
   const landmarks = Object.values(places);
   scatter(scenery, landmarks);
   new Grass(scenery, landmarks);

@@ -331,6 +331,18 @@ describe('the line about changed keys', () => {
     expect(read('en')).toBeNull();
   });
 
+  it('says to a thumb where the buttons went, once in each mode', () => {
+    const line = (language: Language) => tidings(true, true)!.line(speakers[language]);
+    expect([line('vi'), line('en')]).toEqual(['Chém ở góc dưới, Lướt ngay bên trái', 'Cut is in the lower corner, dash to its left']);
+    tidings(true, true)!.read();
+    expect(tidings(true, true)).toBeNull();
+    hud.set({ hand: handOf('seal') });
+    expect(line('vi')).toBe('Chém ở góc dưới, Lướt ngay bên trái · chạm vòng tròn phía trên để mở bản đồ');
+    // With a gamepad in the other hand it is about that one.
+    hud.set({ pad: 'xbox' });
+    expect(tidings(true, true)!.title(speakers.en)).toBe('Buttons have changed');
+  });
+
   it('comes again until he has had the time to read it', () => {
     const news = tidings(true)!;
     expect(tidings(true)).not.toBeNull();
@@ -356,7 +368,7 @@ describe('the line about changed keys', () => {
     const names = (language: Language) => (['sword', 'fist', 'seal'] as const).map((calling) => speakers[language](nameOf(secondOf(handOf(calling)), handOf(calling)) as 'keys.fistSkill'));
     expect(names('vi')).toEqual(['Phi kiếm', 'Song Kình', 'Bày Trận']);
     expect(names('en')).toEqual(['Phi Kiếm (flying blade)', 'Song Kình (twin strike)', 'Bày Trận (lay a circle)']);
-    Object.assign(flags, DEFAULTS);
+    Object.assign(flags, { keys: false });
     expect(names('en')).toEqual(['Flying blade', 'Flying blade', 'Flying blade']);
   });
 
@@ -368,7 +380,10 @@ describe('the line about changed keys', () => {
 
 describe('the list of keys in the open world', () => {
   beforeAll(async () => void (await Promise.all([load('en'), load('vi')])));
-  beforeEach(() => void hud.set(INITIAL_HUD));
+  beforeEach(() => {
+    hud.set(INITIAL_HUD);
+    Object.assign(flags, { keys: false });
+  });
   afterEach(() => {
     vi.unstubAllGlobals();
     Object.assign(flags, DEFAULTS);
@@ -390,7 +405,7 @@ describe('the list of keys in the open world', () => {
     expect(await rows('seal', false)).toContain('Bày Trận E');
     // As long as nobody knows what he will fight as, it promises him no key.
     expect((await rows(undefined, false, false)).join()).not.toMatch(/Phi kiếm|\b[QE]\b/);
-    Object.assign(flags, DEFAULTS);
+    Object.assign(flags, { keys: false });
     expect(await rows(undefined, false)).toEqual(before);
   });
 
@@ -403,7 +418,7 @@ describe('the list of keys in the open world', () => {
     expect(pads.join()).not.toMatch(/Bản đồ|Kiếm phổ|Đồng hành/);
     hud.set({ pad: null });
     expect(await rows('sword', true)).toContain('Bản đồ Chạm vòng tròn phía trên');
-    Object.assign(flags, DEFAULTS);
+    Object.assign(flags, { keys: false });
     expect((await rows('sword', true)).join()).not.toContain('Bản đồ');
   });
 });

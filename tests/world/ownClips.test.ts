@@ -2,6 +2,7 @@
 import { AnimationMixer, Group, Line3, Ray, Scene, Sphere, Triangle, Vector3, type AnimationClip, type SkinnedMesh } from 'three';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Settings } from '../../src/engine/settings';
+import { flags } from '../../src/flags';
 import { CALM } from '../../src/render/actors/bearing';
 import { feetOf, strideOf } from '../../src/render/actors/stride';
 import { BORROWED, WorldActor, WorldCast } from '../../src/render/worldActor';
@@ -165,10 +166,11 @@ describe('the switch', () => {
   };
   const named = (clips: readonly AnimationClip[], name: string) => clips.find((clip) => clip.name === name);
 
-  it('is off, and both do these nine as the ronin does', () => {
+  it('while it is shut has both do these nine as the ronin does', () => {
     // Putting a cast together takes far longer than asking it.
     const [lent, theirs] = [new WorldCast(assets, new Scene(), { flashes: 'full' } as Settings), castOf(true)];
-    expect(lent.ownClips).toBe(false);
+    expect(lent.ownClips).toBe(flags.clips);
+    lent.ownClips = false;
     for (const id of TWO) {
       const [old, own] = [lent.clips(id), theirs.clips(id)];
       // How they stand and go between their moves goes by the same switch, and nobody else does it in their place.

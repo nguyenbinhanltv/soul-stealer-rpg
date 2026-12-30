@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { Color } from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ALLOWED, type Field, readChosen, settingsOf, writeChosen } from '../src/engine/settings';
+import { flags } from '../src/flags';
 import { BIOME_ORDER } from '../src/game/config';
 import { MODES } from '../src/modes';
 import { HOSTILE_COLOR, PALETTES, setWarning, SOUL_COLOR } from '../src/render/palette';
@@ -114,6 +115,8 @@ describe('less motion', () => {
 
 describe('the page', () => {
   const every = Object.keys(settingsOf({}, DEVICE)).sort();
+  /** The scenery keeps the shadow of all that stands still by itself, so there is nothing left to choose. */
+  const offered = (field: string) => !flags.scenery || field !== 'staticShadows';
 
   it('has one entry for each setting: nothing is missing, and nothing is there twice', () => {
     expect(Object.keys(SETTINGS).sort()).toEqual(every);
@@ -122,7 +125,7 @@ describe('the page', () => {
       const fields = settingsIn(mode, true);
       expect(new Set(fields).size, mode).toBe(fields.length);
     }
-    expect([...new Set(MODES.flatMap((mode) => settingsIn(mode, true)))].sort()).toEqual(every);
+    expect([...new Set(MODES.flatMap((mode) => settingsIn(mode, true)))].sort()).toEqual(every.filter(offered));
   });
 
   it('puts every one under a heading, but for the language above them and the keys below', () => {
@@ -134,7 +137,7 @@ describe('the page', () => {
   it('is in the tower what it has always been, in the same order', () => {
     const under = (part: string) => settingsIn('tower').filter((field) => SETTINGS[field].part === part);
     expect(under('fight')).toEqual(['autoSlash', 'stops', 'impact', 'slowdown', 'radar', 'precise', 'focusTarget', 'patterns', 'rumble', 'warning']);
-    expect(under('picture')).toEqual(['quality', 'temporal', 'distantLod', 'inkFlow', 'weather', 'iceLut', 'staticShadows', 'targetFps', 'adaptive', 'masterySilks', 'finisher', 'accents', 'shake', 'looks', 'flashes']);
+    expect(under('picture')).toEqual(['quality', 'temporal', 'distantLod', 'inkFlow', 'weather', 'iceLut', 'staticShadows', 'targetFps', 'adaptive', 'masterySilks', 'finisher', 'accents', 'shake', 'looks', 'flashes'].filter(offered));
     expect(under('audio')).toEqual(['sound', 'output', 'music', 'effects']);
   });
 

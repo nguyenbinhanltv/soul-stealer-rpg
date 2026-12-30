@@ -52,11 +52,14 @@ export interface Tidings {
   /** Only then does it never come again: when he has had the time to read it. */
   read(): void;
 }
-/** Told once for the keys and once for a gamepad, in each mode. Nothing if there is nothing to say. */
-export function tidings(veteran: boolean): Tidings | null {
+/** Told once for the keys, once for a gamepad and once for the thumbs, in each mode. Nothing if there is nothing to say. */
+export function tidings(veteran: boolean, thumbs = false): Tidings | null {
   const { settings, hand, pad } = hud.get(),
-    what = hand.ground + (pad ? '.pad' : '');
+    what = hand.ground + (pad ? '.pad' : thumbs ? '.touch' : '');
   if (!first(what, veteran)) return null;
+  const read = () => learn(what);
+  // Under the thumbs every button says what it is, so it is enough to know where those two went.
+  if (thumbs && !pad) return { title: (t) => t('keys.changedTouch'), line: (t) => [t('keys.touch'), ...(hand.ground === 'world' ? [t('keys.touchMap')] : [])].join(' · '), read };
   const map = keymapOf(settings, hand, true),
     others = changed(settings, hand, !!pad);
   if (!others.length) return null;
@@ -70,6 +73,6 @@ export function tidings(veteran: boolean): Tidings | null {
           return `${name} ${pad ? padName(pad, buttonsOf(map, command)[0] ?? 'select') : nameOfKey(ownKey(map, command))}`;
         })
         .join(' · '),
-    read: () => learn(what),
+    read,
   };
 }

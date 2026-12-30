@@ -16,19 +16,19 @@ function play(governor: Governor, seconds: number, frame: (state: State, time: n
 
 describe('a quality level', () => {
   it('takes half of the samples where the pixels are fine', () => {
-    expect(settingsFor('high', 1)).toEqual(QUALITY.high);
+    expect(settingsFor('high', 1, 0, false)).toEqual(QUALITY.high);
     expect(settingsFor('high', 1.25).samples).toBe(4);
     expect(settingsFor('high', 1.5).samples).toBe(2);
     expect(settingsFor('high', 3).samples).toBe(2);
     expect(settingsFor('medium', 1).samples).toBe(2);
     expect(settingsFor('medium', 3).samples).toBe(2);
     // It is drawn at a ratio of 1 on every screen.
-    expect(settingsFor('low', 3)).toEqual(QUALITY.low);
+    expect(settingsFor('low', 3, 0, false)).toEqual(QUALITY.low);
   });
 
   it('loses smooth edges first and the sharpness of the mirror second', () => {
     for (const dpr of [1, 2]) {
-      const [whole, first, second] = [0, 1, 2].map((given) => settingsFor('high', dpr, given));
+      const [whole, first, second] = [0, 1, 2].map((given) => settingsFor('high', dpr, given, false));
       expect(first.samples).toBeLessThan(whole.samples);
       expect(first.reflection).toBe(whole.reflection);
       expect(second.samples).toBe(first.samples);
@@ -36,8 +36,8 @@ describe('a quality level', () => {
       // Never so far that the pond needs another shader.
       expect(second.reflection).toBeGreaterThan(0);
     }
-    expect(stepsOf('high')).toBe(2);
-    expect(stepsOf('low')).toBe(0);
+    expect(stepsOf('high', false)).toBe(2);
+    expect(stepsOf('low', false)).toBe(0);
   });
 
   it('gives the scenery dark corners on high alone and a shadow that is kept everywhere, and lets go of the corners before all else', () => {

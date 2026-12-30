@@ -403,12 +403,12 @@ it('goes on drawing whoever had an animal when the last one in sight is gone', a
     me.mounted = !!mine.journey!.stable!.mount;
     friend.mounted = !!other.journey!.stable!.mount;
     const view = Object.assign(Object.create(WorldView.prototype), {
-      ...{ predicted: origin, stamp: 0, motion: { riding: () => true, facing: () => 0, goes() {} }, skills: new SkillLead(), threats: { covers: () => false } },
+      ...{ predicted: origin, stamp: 0, foes: [], motion: { riding: () => true, facing: () => 0, goes() {} }, skills: new SkillLead(), threats: { covers: () => false } },
       ...{ governor: { given: 0, scale: 1 }, context: { quality: { level: 'high' } }, effects: { hoof() {} } },
     });
     const draw = () => {
       link.frame = decodeFrame(encodeFrame(interest.frame(z, me, 1)) as Uint8Array);
-      for (const [i, v] of avatars.entries()) view.play(v, [me, friend][i], 1 / 60, !i, link, 0);
+      for (const [i, v] of avatars.entries()) view.play(v, [me, friend][i], 1 / 60, !i, link, 0, { x: 0, z: 0 });
     };
     draw();
     const seen = avatars.find((v) => v.companions)!;
