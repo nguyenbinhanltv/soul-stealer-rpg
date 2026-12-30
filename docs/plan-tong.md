@@ -1492,7 +1492,7 @@ Plan này không xóa tài liệu nào của repo. Chỗ nào luật khác nhau 
 | Mã | Còn thiếu | Làm ở |
 |---|---|---|
 | E02 | Sao lưu ngoài máy chủ | Việc của bạn, trước 2b |
-| E12 | Bãi đông chưa đạt khi bật vùng thử | 3e, trước khi mở cảm giác đòn mới |
+| E12 | Bãi đông đạt khi bật vùng thử với mọi tính năng, chưa đạt khi tắt `stature`. Tắt vùng thử cũng chưa đạt từ khi có bốn chiêu | 3e đã rút lực đẩy của nhát thứ ba. Lợi thế nhỏ hơn biên của 101 hạt giống, cần chủ dự án quyết |
 | E08, E18, E21, E26, E32, V04 | Cần người chơi thật hoặc máy thật | 6b |
 | E23, E24, E31 | Người trực, kiểm duyệt, nơi nhận báo động | Trước khi mở bang và chợ ở Wa-2 |
 | E33 | Đo sức chứa, sao lưu ngoài máy chủ | 0b |

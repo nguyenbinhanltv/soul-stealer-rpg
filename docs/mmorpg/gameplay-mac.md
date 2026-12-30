@@ -20,7 +20,7 @@ Sau khi [#244](https://github.com/nguyenbinhanltv/soul-stealer-rpg/pull/244) và
 - Bốn người ở Quỷ Môn, mức thấp, 844×390, 30 giây trên M4. Khi tắt vùng, gom các cụm đá cùng ô giảm lệnh vẽ p95 từ 85 xuống 75 (trần 80). Khung hình p95 17,4 ms, trung bình 60 FPS. Mức vừa 110/126. Đá che người vẫn có vật liệu mờ riêng. So hai cách vẽ tại cùng thời điểm trên máy thử ở 568×320 và 844×390 cho thấy sai khác nhỏ ở viền đá. Chưa đo điện thoại thật.
 - WebKit 26.0 và Playwright 1.55.1 tương ứng qua `mobile` và `hub` khi bật `shore`. Bản 2413 và 2405 trên macOS 15.1 dừng ở chỗ cuộn với ô nhập liệu, tái hiện cả trên trang chỉ có một ô nhập. Chỉ dùng trình duyệt cũ trong thư mục thử riêng. Không thay gói của dự án.
 
-- **Còn mở ở vùng thử.** `pnpm verify:world:builds` qua khi tắt vùng. Với `--preview`, khắc Lưỡi rộng khiến Bãi đông chậm hơn 0,35% ±0,32% ở Phản Kiếm và 0,30% ±0,33% ở Lướt Kiếm (2.424 cặp mỗi lối, 101 hạt giống, biên bằng hai sai số chuẩn). Bài kiểm yêu cầu nhanh hơn sau khi tính cả biên nên vẫn báo lỗi. Theo quyết định ngày 28/12, giữ +8% tầm quét và −5% sát thương ở mọi nơi, giữ nguyên ngưỡng kiểm. Chưa mở vùng thử hoặc cờ trang bị cho người chơi công khai.
+- **Còn mở ở vùng thử.** `pnpm verify:world:builds` qua khi tắt vùng. Với `--preview`, khắc Lưỡi rộng khiến Bãi đông chậm hơn 0,35% ±0,32% ở Phản Kiếm và 0,30% ±0,33% ở Lướt Kiếm (2.424 cặp mỗi lối, 101 hạt giống, biên bằng hai sai số chuẩn). Bài kiểm yêu cầu nhanh hơn sau khi tính cả biên nên vẫn báo lỗi. Bước 3e đã rút lực đẩy của nhát thứ ba, [số đo mới](expansion-balance.md) đạt khi bật mọi tính năng. Theo quyết định ngày 28/12, giữ +8% tầm quét và −5% sát thương ở mọi nơi, giữ nguyên ngưỡng kiểm. Chưa mở vùng thử hoặc cờ trang bị cho người chơi công khai.
 
 ## Mốc đã chốt
 
