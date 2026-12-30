@@ -540,7 +540,7 @@ export class WorldActor {
       outfit?.update(dt, facing, 0);
       if (ghosts) {
         ghosts.most = this.cast.plain ? 2 : Infinity;
-        ghosts.update(dt, clip === 'dash' || a.anim === 'rush' || this.carried(a.anim), model.parent!.position);
+        ghosts.update(dt, clip === 'dash' || a.anim === 'rush' || this.carried(a, tick), model.parent!.position);
       }
       const glow = Math.min(1, souls / 48);
       body.setGlow(SOUL_COLOR, 0.9 + glow * 2.3);
@@ -603,12 +603,12 @@ export class WorldActor {
     return move && this.late ? this.late / move.total : 0;
   }
 
-  /** One of the skills takes him along in this very picture. */
-  private carried(anim: string) {
+  /** One of the skills takes him along in this very picture. In a match he winds up for it before its first frame. */
+  private carried({ anim, until }: Pose, tick: number) {
     const seal = anim === 'shift';
     if (!seal && !isWay(anim)) return false;
     const { from, to } = seal ? glide : ways[anim],
-      frame = this.progress * (seal ? seals[anim] : skills[anim]).total;
+      frame = (seal ? seals[anim] : skills[anim]).total - (until - tick);
     return frame >= from && frame <= to + 1;
   }
 

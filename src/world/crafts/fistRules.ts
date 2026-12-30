@@ -4,11 +4,12 @@ import { driveOff } from '../reactions';
 import { distance, offset, toward } from '../shore';
 import type { Skill } from '../skills';
 import type { Mob, Zone } from '../zone';
-import { along, begin, here, strike } from './common';
+import { along, begin, here, sign, strike, strip } from './common';
+import { shown, type Stroke } from '../lords';
 import type { Adept, Rules } from './rules';
 import {
   beat, behind, chain, faced, familyOf, full, gains, handOf, isChain, lacks, lastsFor, looks, more, out, quake, skills, spans, stages, ward,
-  type Chain,
+  type Chain, type Seen,
 } from './fist';
 
 const systemOf = (p: Adept, skill: string) => familyOf(skill, current(p.hero).pair);
@@ -33,6 +34,11 @@ function raise(z: Zone, p: Adept, skill: Skill) {
   p.craft.ward = { began: z.t, notches: 0, over: false };
   tell(z, p, stages.ward.begins);
 }
+/** For how many ticks it has stood, what it has taken, and in a match how long it does in all. */
+function standing(z: Zone, { began, notches }: NonNullable<Adept['craft']['ward']>): NonNullable<Seen['ward']> {
+  const since = z.t - began + 1;
+  return z.notice ? [since, notches, lastsFor(notches, true)] : [since, notches];
+}
 /** It is gone, with all it has taken. */
 function lose(z: Zone, p: Adept) {
   if (!p.craft.ward) return;
@@ -55,8 +61,9 @@ function hold(z: Zone, p: Adept) {
   if (!raised) return;
   const at = z.t - raised.began,
     stands = at - skills.ward.startup;
-  if (p.anim === 'dash' || p.mounted || at >= lastsFor(raised.notches)) lose(z, p);
-  else if (raised.over && mayLetGo(z, p)) letGo(z, p);
+  // In a match he has to wind up for letting go of it, and it stands until then.
+  if (p.anim === 'dash' || p.mounted || (at >= lastsFor(raised.notches, !!z.notice) && !(z.notice && raised.over))) lose(z, p);
+  else if (raised.over && !z.notice && mayLetGo(z, p)) letGo(z, p);
   else if (stands >= 0 && stands % beat === 0) tell(z, p, stands ? stages.ward.still + raised.notches : stages.ward.stands);
 }
 /** All that the ward has taken goes out in front of him. */
@@ -136,6 +143,20 @@ function drive(z: Zone, { craft }: Adept) {
   if (z.t >= driven.until) craft.driven = undefined;
 }
 
+/** Where the ward, a chain or the ground will strike that begins, or has begun, on that tick. */
+function told(z: Zone, p: Adept, id: string, began: number, notches = 0): Stroke[] {
+  const from = { ...here(p), face: p.face },
+    fan = (reach: number, half: number) => ({ shape: 'fan' as const, ...from, reach, half });
+  if (id === 'ward_out') return sign(z, 0, fan(out.reach[notches], out.half[notches]), began + skills.ward_out.startup);
+  if (id === 'quake') return sign(z, 1, fan(quake.reach, Math.PI), began + falls);
+  if (!isChain(id)) return [];
+  const [first, second, last] = hits.map((at) => began + at),
+    pressed = first - z.notice,
+    end = id === 'chain_thrust' ? strip(p, p.face, chain.thrust.reach, chain.thrust.half)
+      : id === 'chain_push' ? fan(chain.push.reach, chain.push.half) : fan(chain.whirl.reach, Math.PI);
+  return [...sign(z, 2, fan(chain.blow.reach, chain.blow.half), z.t <= first ? first : second, { from: pressed }), ...sign(z, 3, end, last, { from: pressed })];
+}
+
 export const fist: Rules = {
   press(z, p, skill) {
     const raised = p.craft.ward;
@@ -186,14 +207,16 @@ export const fist: Rules = {
     tell(z, p, stages.ward.stands + raised.notches);
     return true;
   },
-  broken(_z, p, skill) {
+  broken(z, p, skill) {
     const { craft } = p;
     if (skill === 'ward') craft.ward = undefined;
     if (skill === 'ward_out') craft.out = undefined;
     if (skill === 'quake') {
-      craft.quakes.pop();
+      // One that he only winds up is not there yet, and an older one still answers.
+      if (craft.quakes.some(({ began }) => z.t - began < falls)) craft.quakes.pop();
       craft.blows /= 2;
     }
+    if (z.notice && isChain(skill)) craft.link = undefined;
   },
   down(z, p) {
     const { craft } = p;
@@ -206,26 +229,41 @@ export const fist: Rules = {
     craft.link = craft.driven = undefined;
     craft.blows = 0;
   },
+  left(_z, { craft }) {
+    craft.ward = craft.out = craft.chain = craft.driven = undefined;
+    craft.quakes = [];
+  },
   landed(z, p, _m, { family, own }) {
     const { craft } = p,
       by = own === 'ward_out' || own === 'quake' ? own : !own && family ? 'rush' : undefined;
     if (by) craft.link = { by, until: z.t + chain.window, family: family! };
     // The ground does not feed itself.
     if (own === 'quake') return;
-    const much = own || family ? gains.skill : p.combo === 3 ? gains.last : gains.cut;
+    const much = (own || family ? gains.skill : p.combo === 3 ? gains.last : gains.cut) * z.gathers(p);
     craft.blows = Math.min(full, craft.blows + much * (craft.dealt === z.t ? more : 1));
     craft.dealt = z.t;
+  },
+  signs(z, p, held) {
+    const { ward: raised, out: going, chain: linked, quakes } = p.craft,
+      doing = going ? { skill: 'ward_out', ...going } : (linked ?? held);
+    return [
+      ...(doing ? told(z, p, doing.skill, doing.began, going?.notches ?? raised?.notches) : []),
+      ...quakes.flatMap(({ began, at }) => {
+        const circle = (reach: number) => ({ shape: 'fan' as const, ...at, face: 0, reach });
+        return z.t <= began + falls ? sign(z, 1, circle(quake.reach), began + falls) : sign(z, 4, circle(quake.again), began + falls + echo, { from: began + falls + echo - shown.ground });
+      }),
+    ];
   },
   seen(z, { craft }) {
     const { blows, link, ward: raised } = craft;
     return {
       blows: Math.floor(blows),
-      ...(raised && { ward: [z.t - raised.began + 1, raised.notches] as const }),
+      ...(raised && { ward: standing(z, raised) }),
       ...(link && link.until > z.t && { link: [link.by, link.until - z.t, link.family] as const }),
     };
   },
   pose(z, p) {
     const raised = p.craft.ward;
-    return raised && (p.anim === 'idle' || p.anim === 'run') ? handOf({ ward: [z.t - raised.began + 1, raised.notches] }, z.t) : undefined;
+    return raised && (p.anim === 'idle' || p.anim === 'run') ? handOf({ ward: standing(z, raised) }, z.t) : undefined;
   },
 };

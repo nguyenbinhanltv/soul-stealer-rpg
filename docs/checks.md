@@ -88,7 +88,7 @@ The times are from 29 December 2026, one script after the other, on a Windows de
 | `world-realms.mjs` | The trial of a realm, a second try, its page at six sizes | 45 s |
 | `world-bouts.mjs` | Two callings in one ring: rush, circle, guard | 78 s |
 | `world-versus.mjs` | The ring as long as the arena is closed | 87 s |
-| `world-arena.mjs` | The arena from the invitation to the result, 150 ms away, with a lost connection | 2 min |
+| `world-arena.mjs` | The arena from the invitation to the result, 150 ms away, with a lost connection, one of the two with the flag `keys` and the whole row of skills | 2 min |
 | `world-arena-rounds.mjs` | Every way to find an opponent and every way a match can end, on a server with shorter rounds, which it builds | 5 min |
 | `world-ranked.mjs` | Playing for a place: the frame in the lobby, the search, the result, a match in which one does nothing, one that is left, the boards, the books afterwards. Builds a server with shorter rounds | 3 min |
 | `world-switch.mjs` | Changing sets at the shrine, old heroes, features switched off | 54 s |
@@ -118,6 +118,7 @@ The times are from 29 December 2026, one script after the other, on a Windows de
 | --- | --- | --- |
 | `world-scenes.mjs` | Pictures of ten places, to be looked at | 2 min |
 | `world-stones.mjs` | Scenery drawn piece by piece and in one draw gives the same picture | 84 s |
+| `world-arena-skills.mjs` | The sign of every blow in a match with all four skills, and the blow, as the one it is meant for sees it or as his own page shows it to whoever strikes (`--who own`) | 1 min |
 | `world-skills.mjs` | The four skills of a calling: every key, the frames of each, what others see, what it costs to draw (`--cost`) | 34 s, 52 s with `--cost` |
 | `world-vfx.mjs` | The marked ground against the area the server hits | 2 min |
 | `world-field.mjs` | An incoming blow as three kinds of players see it | 85 s |

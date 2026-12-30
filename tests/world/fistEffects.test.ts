@@ -156,6 +156,24 @@ it('has no wall of dust, no stones and no gust on a weak machine, and the same s
   }
 }, 60_000);
 
+it('is hot in all that a rival strikes with, dust and stones aside', () => {
+  for (const skill of all.filter((name) => name !== 'ward')) {
+    const f = field();
+    let seen = 0;
+    for (let i = 0; i < 240; i++) {
+      tell(f, skill, i, true, { hostile: true });
+      f.frame();
+      for (const { name, tint } of tints(f.scene))
+        if (['vfx.arcs', 'vfx.marks', 'vfx.glints'].includes(name)) {
+          seen++;
+          // Grey is the dust along the ground.
+          expect(tint.b - tint.r, [skill, i, name].join(' ')).toBeLessThan(0.04);
+        }
+    }
+    expect(seen, skill).toBeGreaterThan(0);
+    f.fx.dispose();
+  }
+});
 it('has nothing warm in it but dust, own or of others', () => {
   for (const remote of [false, true])
     for (const skill of all) {

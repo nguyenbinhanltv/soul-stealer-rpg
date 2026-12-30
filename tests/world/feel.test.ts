@@ -11,6 +11,7 @@ import { WorldEffects } from '../../src/render/worldEffects';
 import { Falls, WorldFeel, type Told } from '../../src/render/worldFeel';
 import { shine, Traces } from '../../src/render/worldTraces';
 import { Pool } from '../../src/render/vfx/pool';
+import { numbers, withArts } from '../../src/world/bouts';
 import { current, freshHero, type Hero } from '../../src/world/build';
 import { callings, type Calling } from '../../src/world/callings';
 import { aimOf, Blow, feltIn, formOf, heldBy, reaches, within } from '../../src/world/feel';
@@ -518,8 +519,9 @@ describe('over any line', () => {
 
 describe('in a match', () => {
   /** Both strike in turn. What the region says, and what the page makes of it. */
-  const bout = (calling: Calling, delay: number) => {
-    const spar = new Spar('s', ['me', 'p1'].map((id) => ({ id, name: id, blade: 'slash', auto: false, session: 'of ' + id, calling, falls: true })) as never, 0),
+  const bout = (calling: Calling, delay: number, arts = false) => {
+    const skilled = arts && { arts, numbers: withArts(numbers(calling), calling) },
+      spar = new Spar('s', ['me', 'p1'].map((id) => ({ id, name: id, blade: 'slash', auto: false, session: 'of ' + id, calling, falls: true, ...skilled })) as never, 0),
       { z } = spar,
       [mine, theirs] = [...z.people.values()],
       link = new WorldLink(() => {}, () => {}),
@@ -590,8 +592,9 @@ describe('in a match', () => {
     link.dispose();
     return { ...n, lands, holds };
   };
-  it.each([['sword', 30], ['fist', 30], ['seal', 30], ['sword', 75]] as const)('%s, %d ms: a blow is swung once, for the time that it is announced for, and held as the table says', { timeout: 60_000 }, (calling, delay) => {
-    const { region, swings, traces, lands, holds } = bout(calling, delay);
+  // With all skills his own page has him wind up at once, before the region has said when he strikes.
+  it.each([['sword', 30], ['fist', 30], ['seal', 30], ['sword', 75], ['sword', 30, true], ['fist', 30, true], ['seal', 30, true], ['sword', 75, true]] as const)('%s, %d ms: a blow is swung once, for the time that it is announced for, and held as the table says', { timeout: 60_000 }, (calling, delay, arts?: true) => {
+    const { region, swings, traces, lands, holds } = bout(calling, delay, arts);
     expect(region[0]).toBeGreaterThan(2);
     expect(region[1]).toBeGreaterThan(2);
     // Not at the press as well, and not again when the region has struck.

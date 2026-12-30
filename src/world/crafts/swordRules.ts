@@ -8,13 +8,14 @@ import { drawIn } from '../reactions';
 import { distance, move, offset, toward } from '../shore';
 import type { Skill } from '../skills';
 import type { Mob, Zone } from '../zone';
-import { along, begin, here, strike } from './common';
+import { along, begin, here, sign, strike, strip } from './common';
 import type { Adept, Rules } from './rules';
 import { flash, full, handOf, headed, heat, intent, myriad, opening, pace, pass, past, skills, stages, ways, wheel } from './sword';
 
 const upTo = (n: number) => Math.min(full, Math.max(0, n));
-const warm = (p: Adept, much: number) => (p.craft.heat = upTo(p.craft.heat + much));
-const resolve = (p: Adept, much: number) => (p.craft.intent = upTo(p.craft.intent + much));
+const warm = (z: Zone, p: Adept, much: number) => (p.craft.heat = upTo(p.craft.heat + much * z.gathers(p)));
+/** In a match R is always the wheel, so nobody comes to his full intent there. */
+const resolve = (z: Zone, p: Adept, much: number) => void (z.notice || (p.craft.intent = upTo(p.craft.intent + much)));
 
 function setOff(z: Zone, p: Adept, skill: Skill, id: keyof typeof ways, face: number, metres: number, foe = '') {
   begin(z, p, skill);
@@ -52,7 +53,7 @@ function opens(z: Zone, p: Adept) {
   if (way?.skill !== 'issen' || z.t - way.began !== skills.issen.startup) return;
   const struck = along(z, p, way.from, p, flash.half);
   for (const m of struck) strike(z, p, 'issen', way.began, m, flash.power * (m.id === way.foe ? 1 : flash.share), { heavy: m.id === way.foe });
-  if (struck.length) resolve(p, intent.gains.issen);
+  if (struck.length) resolve(z, p, intent.gains.issen);
   z.spent(p);
   z.act(p, 'issen', way.began, stages.issen.opens, way.from, p);
 }
@@ -91,18 +92,20 @@ function turnWheel(z: Zone, p: Adept) {
     // Whoever comes near later has to see it as well.
     if (at % (wheel.beat * 3) === 0) z.act(p, 'wheel', turning.began, stages.wheel.turns, p);
   }
-  if (at >= skills.wheel.holds[1] || ((turning.over || craft.heat <= 0) && at >= skills.wheel.holds[0])) letGo(z, p);
+  if (turning.flies || at >= skills.wheel.holds[1] || ((turning.over || craft.heat <= 0) && at >= skills.wheel.holds[0])) letGo(z, p);
 }
-/** Every blade flies out, and whoever stands within reach is thrown down. */
+/** Every blade flies out, and whoever stands within reach is thrown down. In a match it turns on until everybody has seen that. */
 function letGo(z: Zone, p: Adept) {
   const { craft } = p,
     turning = craft.wheel!;
+  turning.flies ??= z.t + z.notice;
+  if (z.t < turning.flies) return;
   craft.wheel = undefined;
   craft.closed = z.t + skills.wheel.close.takes;
   const struck = z.targets(p, wheel.out);
   blades(z, p, struck, wheel.close, [0, 1]);
   for (const m of struck) z.topple(m);
-  if (struck.length) resolve(p, intent.gains.wheel * Math.min(3, struck.length));
+  if (struck.length) resolve(z, p, intent.gains.wheel * Math.min(3, struck.length));
   z.act(p, 'wheel', turning.began, stages.wheel.flies, p);
 }
 
@@ -154,6 +157,21 @@ const hand = (z: Zone, { craft: { wheel: turning, closed } }: Adept) => ({
   ...(!turning && closed > z.t && { closing: closed - z.t }),
 });
 
+/** Where one of his skills will strike that begins, or has begun, on that tick. */
+function told(z: Zone, p: Adept, id: string, began: number) {
+  const { way } = p.craft,
+    from = way?.from ?? p,
+    face = way?.face ?? p.face,
+    lane = (metres: number, half: number) => strip(from, face, metres, half);
+  if (id === 'wheel') return sign(z, 0, { shape: 'fan', ...here(from), face, reach: wheel.reach }, began + wheel.beat);
+  if (id === 'thrust') return sign(z, 2, lane(pass.length, pass.half), began + skills.thrust.startup, { ends: began + pass.to, run: 'on' });
+  // While he winds up, whoever is open may step back out of reach and in again. The lane stays: he strikes if the other one is there
+  // when he sets off.
+  const foe = way ? undefined : z.targets(p, Infinity).find((m) => z.openFor(m) > 0),
+    metres = way ? way.speed * (flash.to - flash.from + 1) : foe && Math.min(past(p, foe), flash.reach + flash.beyond);
+  return id === 'issen' && metres ? sign(z, 3, lane(metres, flash.half), began + skills.issen.startup, { from: began + skills.issen.startup - flash.notice }) : [];
+}
+
 export const sword: Rules = {
   press(z, p, { id }) {
     const { craft } = p;
@@ -177,7 +195,7 @@ export const sword: Rules = {
         face = headed(p, steers ? Math.atan2(x, ahead) : p.face, steers, z.targets(p, pass.length + 1));
       return setOff(z, p, skill, 'thrust', face, pass.length);
     }
-    const foe = skill.id === 'issen' ? opening(p, z.targets(p, flash.reach), (m) => z.plain(m) && z.stances.open(m, z.t) > 0) : undefined;
+    const foe = skill.id === 'issen' ? opening(p, z.targets(p, flash.reach), (m) => z.openFor(m) > 0) : undefined;
     if (foe) return setOff(z, p, skill, 'issen', toward(p, foe), past(p, foe), foe.id);
     if (skill.id === 'wheel' && craft.heat >= heat.ready) return openWheel(z, p);
     if (skill.id === 'myriad') return callAll(z, p, skill);
@@ -189,7 +207,7 @@ export const sword: Rules = {
     turnWheel(z, p);
     opens(z, p);
     rainDown(z, p);
-    if (p.combat <= z.t && !craft.wheel) warm(p, -heat.cools);
+    if (p.combat <= z.t && !craft.wheel) craft.heat = upTo(craft.heat - heat.cools);
   },
   carry: go,
   taken: (z, p, damage) => {
@@ -215,6 +233,10 @@ export const sword: Rules = {
     craft.way = craft.rain = craft.wheel = undefined;
     if (p.dead) craft.heat = craft.intent = 0;
   },
+  left(_z, { craft }) {
+    craft.way = craft.rain = craft.wheel = undefined;
+    craft.closed = 0;
+  },
   landed(z, p, _m, hit) {
     const { craft } = p,
       { gains } = heat,
@@ -222,21 +244,32 @@ export const sword: Rules = {
     // A wheel does not feed itself.
     if (hit.own === 'wheel') return;
     const much = hit.own ? gains.skill : family ? gains.blade : p.combo === 3 ? gains.last : gains.cut;
-    warm(p, much * (craft.warmed === z.t ? heat.more : 1));
+    warm(z, p, much * (craft.warmed === z.t ? heat.more : 1));
     craft.warmed = z.t;
   },
-  answered(_z, p, how) {
-    warm(p, heat.gains.answer);
-    resolve(p, intent.gains[how]);
+  answered(z, p, how) {
+    warm(z, p, heat.gains.answer);
+    resolve(z, p, intent.gains[how]);
   },
-  felled: (_z, p, lord) => void resolve(p, lord ? intent.gains.lord : intent.gains.kill),
+  felled: (z, p, lord) => resolve(z, p, lord ? intent.gains.lord : intent.gains.kill),
+  signs(z, p, held) {
+    const { way, wheel: turning } = p.craft,
+      id = way?.skill ?? held?.skill,
+      began = way?.began ?? held?.began ?? 0;
+    if (turning) {
+      const { began: opened, flies } = turning,
+        first = opened + wheel.beat;
+      return [
+        ...(z.t < first ? sign(z, 0, { shape: 'fan', ...here(p), face: p.face, reach: wheel.reach }, first) : []),
+        ...(flies ? sign(z, 1, { shape: 'fan', ...here(p), face: p.face, reach: wheel.out }, flies) : []),
+        ...(id && id !== 'wheel' ? told(z, p, id, began) : []),
+      ];
+    }
+    return id ? told(z, p, id, began) : [];
+  },
   seen(z, p) {
     const { craft } = p,
-      open: [string, number][] = [];
-    for (const m of z.mobs.values()) {
-      const left = z.stances.open(m, z.t);
-      if (left && z.plain(m) && distance(p, m) < 24) open.push([m.id, left]);
-    }
+      open = z.opened(p);
     return {
       heat: Math.floor(craft.heat),
       intent: Math.floor(craft.intent),

@@ -8,7 +8,7 @@ import { HZ, type Frame, type Pose } from '../world/protocol';
 import { freshBreath } from '../world/relics';
 import type { PlainCode } from '../world/say';
 import { distance, type Point } from '../world/shore';
-import { restOf, skillIn, slotsOf } from '../world/skills';
+import { homeOf, restOf, skillIn, slotsOf } from '../world/skills';
 import { threatened } from '../world/telegraph';
 import { looks } from './crafts';
 
@@ -19,8 +19,8 @@ export function hostile(a: Pose, f: Frame) {
 /** This is an indication of danger, never a promise of a hit. Only wisp missiles have a target in the protocol. */
 export function incoming(actors: Pose[], f: Frame, self: Pose) {
   return (
-    !!nextBlow(strokesIn(f.run), self, f.tick, true) ||
-    actors.some((a) => a.hp > 0 && a.warn > f.tick && hostile(a, f) && threatened(a, self, !!f.aimed?.includes(a.id)))
+    !!nextBlow(strokesIn(f), self, f.tick, true) ||
+    (!f.duel?.strokes && actors.some((a) => a.hp > 0 && a.warn > f.tick && hostile(a, f) && threatened(a, self, !!f.aimed?.includes(a.id))))
   );
 }
 
@@ -39,7 +39,7 @@ export function response(hero: Hero, f: Frame, p: Point): PlainCode | undefined 
 /** What he has of all his skills. The keys of the old layout have no place for more than the first one. */
 export const craftOf = (f: Frame) => (flags.keys ? f.craft : undefined);
 /** The skills on screen in the order of their keys, with the ticks until each is ready, how far it is, and what it lacks besides.
- * Thumbs have no room for the last one before it can be used. */
+ * Thumbs have no room for the last one before it can be used, and before a round the sets for it lie there. */
 export function skillsShown(f: Frame, self: Pose, touch: boolean, actors: readonly Pose[] = []) {
   const { calling = 'sword' } = self,
     craft = craftOf(f),
@@ -49,11 +49,11 @@ export function skillsShown(f: Frame, self: Pose, touch: boolean, actors: readon
     const { id, move } = skillIn(calling, slot, craft)!,
       // What another skill of this slot rests for is not for him to wait for: a ward that stands can always be let go.
       rest = !craft || move.cooldown ? restOf(f, self, slot) : 0,
-      whole = f.duel ? terms.rest : move.cooldown,
+      whole = f.duel && slot === homeOf(calling) ? terms.rest : move.cooldown,
       lacks = craft && lackOf(calling, id, has),
       usable = !rest && !lacks,
       lit = !!craft && !!look.lit?.(id, craft, usable);
-    return touch && slot === 'f' && !usable ? [] : [{ slot, id, rest, lacks, lit, ready: lacks ? 0 : rest ? Math.max(0, 1 - rest / whole) : 1 }];
+    return touch && slot === 'f' && (!usable || f.duel?.count) ? [] : [{ slot, id, rest, lacks, lit, ready: lacks ? 0 : rest ? Math.max(0, 1 - rest / whole) : 1 }];
   });
 }
 

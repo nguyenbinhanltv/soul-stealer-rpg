@@ -127,6 +127,8 @@ export type Ring = Point & {
   held?: number;
   /** Đại Trận has widened it, and it beats harder. */
   grown?: true;
+  /** In a match: which of the two numbers its signs have, so that the one she draws next is not taken for it. */
+  turn?: 0 | 1;
 };
 /** What an event has to say about the skill it belongs to. Only pages of version 3 are told. */
 type Origin = { skill: string; id: string; began: number; ring?: number; radius?: number };
@@ -202,7 +204,7 @@ const turnOf = (id: string) => {
 /** From when on he can dash again. */
 export const dashFrom = (p: Fighter) => Math.max(p.endDash, p.spare ? 0 : p.dash, outOf(p));
 /** When the skill in this slot is ready again. */
-const readyAt = (p: Fighter, slot: Slot) => (slot === homeOf(p.calling) ? p.cast : (p.rests[slot] ?? 0));
+export const readyAt = (p: Fighter, slot: Slot) => (slot === homeOf(p.calling) ? p.cast : (p.rests[slot] ?? 0));
 /** Ticks until then, of every skill that still rests. */
 export const restsOf = (p: Fighter, t: number): Partial<Record<Slot, number>> =>
   Object.fromEntries(slotsOf(p.calling, p.craft).flatMap((slot) => (readyAt(p, slot) > t ? [[slot, readyAt(p, slot) - t]] : [])));
@@ -284,6 +286,8 @@ export class Zone {
   readonly events: Effect[] = [];
   /** Recipients who should not wait up to three extra ticks for the normal snapshot. */
   readonly urgent = new Set<string>();
+  /** Set only in a match, where nobody is struck by surprise: for so many ticks a blow is shown that nobody's wind-up tells of. */
+  readonly notice: number = 0;
   /** Set only in a match. Ordinary field combat has no sides. */
   opposed?: (viewer: string, actor: string) => boolean;
   private readonly audience = new WeakMap<Effect, string | Map<string, number>>();
@@ -362,6 +366,11 @@ export class Zone {
     return p;
   }
   remove(id: string) {
+    const p = this.people.get(id);
+    if (p) {
+      ask('left', this, p);
+      p.doing = undefined;
+    }
     this.people.delete(id);
     this.flying.splice(0, this.flying.length, ...this.flying.filter((m) => m.owner !== id));
     this.lift(...this.drawn(id));
@@ -615,13 +624,17 @@ export class Zone {
       why = refusal(skill, { rest, foe, circle: this.drawn(p.id).length > 0, craft: p.craft, place: { at: p, ground: this.ground(p) } }, p.calling);
     p.refused = why && { slot: skill.slot, why, until: this.t + refusedFor };
   }
+  /** Ticks from one use of a skill to the next. */
+  protected cooldown(p: Fighter, skill: string) {
+    return moveOf({ calling: p.calling, anim: skill })?.cooldown ?? 0;
+  }
   /** Something came in between before the skill did anything: nothing is left of it, and half of its rest is given back. */
-  private breakOff(p: Fighter) {
+  protected breakOff(p: Fighter) {
     const { doing } = p;
     p.doing = undefined;
     if (!doing || doing.until <= this.t) return;
     const { skill, slot, began } = doing;
-    this.rest(p, slot, Math.max(this.t, readyAt(p, slot) - (moveOf({ calling: p.calling, anim: skill })?.cooldown ?? 0) / 2));
+    this.rest(p, slot, Math.max(this.t, readyAt(p, slot) - this.cooldown(p, skill) / 2));
     ask('broken', this, p, skill);
     this.lift(...this.drawn(p.id).filter((r) => r.began === began));
     this.of(p, skill, began, this.emit('broken', p));
@@ -659,6 +672,28 @@ export class Zone {
   /** One blow has used the breath after a dodge up, where it does not run out by itself. */
   spent(p: Fighter) {
     if (p.worn.jade === 'calm') p.still = Math.min(p.still, this.t);
+  }
+  /** So many first cuts at once. A breath kept after a dodge makes them stronger, as it does a cut. */
+  cuts(p: Fighter, n: number) {
+    const blow = (power: number) => ((SLASH.damage * n * power) / 100) * (p.still > this.t ? 1.25 : 1);
+    return this.weighed(p, blow(p.stats.power), blow(p.stats.plain));
+  }
+  /** What a blow of his is worth for his own skills, against one in the open. */
+  gathers(_p: Fighter) {
+    return 1;
+  }
+  /** For how many ticks more Nhất Thiểm finds an opening here. */
+  openFor(m: Mob) {
+    return this.plain(m) ? this.stances.open(m, this.t) : 0;
+  }
+  /** Everybody near him of whom that is so. */
+  opened(p: Fighter) {
+    const open: [id: string, left: number][] = [];
+    for (const m of this.mobs.values()) {
+      const left = this.stances.open(m, this.t);
+      if (left && this.plain(m) && distance(p, m) < 24) open.push([m.id, left]);
+    }
+    return open;
   }
   /** A realm is worth less than one point of most blows, and rounding would swallow it. So the blow without its share is
    * rounded as ever, and what is left over of the share waits for the next one. Many of them together are worth what the
@@ -899,6 +934,12 @@ export class Zone {
       this.of({ id: r.owner }, 'inscribe', r.began, this.emit('fade', r, undefined, undefined, r.systems[0].family, r.owner), r).by = 'seal';
     }
   }
+  /** The numbers of so many new circles. Those of one alone are the same for both of its systems. */
+  protected numbered(n: 1 | 2) {
+    const ids = [0, n - 1].map((i) => ((this.lastRing + i) % 65535) + 1);
+    this.lastRing = ids[1];
+    return ids;
+  }
   /** The circles of somebody that are on the ground. */
   drawn(id: string) {
     return this.rings.filter((r) => r.owner === id);
@@ -916,8 +957,7 @@ export class Zone {
       apart = foes[1] && foes[1] !== foes[0];
     const { radius } = array,
       began = this.t,
-      ids = [0, apart ? 1 : 0].map((i) => ((this.lastRing + i) % 65535) + 1);
-    this.lastRing = ids[1];
+      ids = this.numbered(apart ? 2 : 1);
     const systems = current(p.hero).pair.map((family, i) => {
       const { tier, power } = this.charge(p, family, i);
       this.of(p, skill, began, this.emit('cast', p, tier, at[i], family), { id: ids[i], radius });
@@ -943,7 +983,11 @@ export class Zone {
       });
     }
   }
-  private burn() {
+  /** What a circle takes is dealt out in whole points. */
+  protected whole(n: number) {
+    return Math.round(n);
+  }
+  protected burn() {
     for (const r of [...this.rings]) {
       const p = this.people.get(r.owner);
       if (!p || !alive(p) || (r.beat === r.beats && r.next <= this.t && (r.held ?? 0) < this.t)) {
@@ -955,7 +999,7 @@ export class Zone {
       const inside = this.targets(p, r.radius, r);
       for (const { family, power } of r.systems) {
         // Whole points add up to the same sum, however many beats it is spread over.
-        const upTo = (n: number) => Math.round(power * burnt(n, r.beats) * (r.grown ? grand.beats : 1)),
+        const upTo = (n: number) => this.whole(power * burnt(n, r.beats) * (r.grown ? grand.beats : 1)),
           amount = upTo(r.beat + 1) - upTo(r.beat);
         // Only the first beat breaks a spell or answers a dodge. A locked gate cracks about as often as under flying blades.
         for (const m of inside) {
