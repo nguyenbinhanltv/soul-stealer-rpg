@@ -9,7 +9,7 @@ import { enabled } from '../world/journey';
 import type { Frame, Pose } from '../world/protocol';
 import { RuleError } from '../world/rules';
 import { listed, numbered, readSaid, say, sign, spot, textOf, thing, type Said, type Saying, type Word } from '../world/say';
-import { voiceOf } from '../world/voice';
+import { voice } from '../world/voice';
 
 /** Whose words a page speaks. Before there were classes the book knew only the sword. */
 const readerOf = (hero: Hero | undefined) => (hero && enabled(hero, 'classes') ? callingOf(hero) : undefined);
@@ -20,20 +20,23 @@ export function linesFor(tell: Say, calling: Calling | undefined): Say {
   const find = tell as (key: string, filling?: Readonly<Record<string, unknown>>) => string;
   return ((key: string, filling?: Readonly<Record<string, unknown>>) => find(key + '_' + calling, filling) || find(key, filling)) as Say;
 }
-/** Reads out what the rules and the server have to say, in the language of the page and in the words of the class of whoever
- * reads it. A name that somebody was given goes in as it is, and React escapes the whole of it. */
-export function reader(tell: Say, hero: Hero | undefined): (said: Word) => string {
+type Read = (said: Word) => string;
+/** Reads out what the rules and the server have to say, in the language of the page and in the words of a class. A name that
+ * somebody was given goes in as it is, and React escapes the whole of it. */
+function readerFor(tell: Say, calling: Calling | undefined): Read {
   // Whatever a server of another version names, one of these is there: the line of the class, the line or the sentence.
-  const find = linesFor(tell, readerOf(hero)) as (key: string, filling: Record<string, string | number>) => string;
+  const find = linesFor(tell, calling) as (key: string, filling: Record<string, string | number>) => string;
   const line = (said: Saying): string => {
     const filling = Object.fromEntries(
       Object.entries(said.params ?? {}).map(([name, p]) => [name, typeof p !== 'object' ? p : 'code' in p ? line(p) : p.name]),
     );
     return find(said.code, filling) || textOf(said);
   };
-  const voice = voiceOf(hero);
-  return (said) => (typeof said === 'string' ? voice(said) : listed(said).map(line).join(' · '));
+  const own = calling && voice(calling);
+  return (said) => (typeof said !== 'string' ? listed(said).map(line).join(' · ') : own ? own(said) : said);
 }
+/** The same for a fighter, who reads the words of his class. */
+export const reader = (tell: Say, hero: Hero | undefined): Read => readerFor(tell, readerOf(hero));
 /** What is kept or sent with its data and, for pages from before the codes, as a sentence. The data may come from a release
  * that knows more lines than this page. */
 export const kept = (message: string, said: unknown): Word => readSaid(said) ?? message;
@@ -54,7 +57,12 @@ export function wordFrame(f: Frame, read: (said: Word) => string): void {
   scene.marks = scene.marks.map((m, i) => ({ ...m, label: read(kept(m.label, said && [said.marks[i]])) }));
   scene.acts = scene.acts.map(([id, name], i) => [id, read(kept(name, said && [said.acts[i]]))]);
 }
-export const useWords = (hero: Hero | undefined) => reader(useT('world'), hero);
+/** It stays the same reader until the language or the class changes, so what is made with it can be kept. */
+export function useWords(hero: Hero | undefined): Read {
+  const tell = useT('world'),
+    calling = readerOf(hero);
+  return useMemo(() => readerFor(tell, calling), [tell, calling]);
+}
 /** The lines that a page says by itself, in the words of the class of whoever opened it. */
 export function useLines(hero: Hero | undefined): Say {
   const tell = useT('world'),
@@ -96,9 +104,12 @@ const shade = (name: string): Said => {
   const [, whose] = name.split(' · ');
   return whose ? say('things.shadeOf', { name: whose }) : thing('shade');
 };
-/** What somebody on the ground is called. A fighter goes by the name he has given himself. */
-export const nameOf = ({ id, kind, name }: Pick<Pose, 'id' | 'kind' | 'name'>): Word =>
-  id === 'shade' ? shade(name) : kind !== 'ronin' || id === 'lantern' ? (figures.get(name) ?? name) : name;
+/** What somebody on the ground is called. A fighter goes by the name he has given himself, letter by letter, also when it
+ * happens to be a line of the book: `Minh Tâm` is a realm and a given name. */
+export function nameOf({ id, kind, name }: Pick<Pose, 'id' | 'kind' | 'name'>, read: Read): string {
+  const said = id === 'shade' ? shade(name) : kind !== 'ronin' || id === 'lantern' ? figures.get(name) : undefined;
+  return said ? read(said) : name;
+}
 const ways = new Map<string, Saying>(callings.map((id) => [craftsmen[id].name, say(`glossary.${id}`)]));
 /** The way and the step of a companion, which the server names in one sentence: `Võ phu · Cảnh II`. */
 export function standingOf(text: string): Word {

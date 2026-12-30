@@ -1127,7 +1127,7 @@ export class WorldView {
       }
       const [x, y] = this.project(a, a.kind === 'warden' ? 3 : 2.2);
       const other = a.kind === 'ronin',
-        name = read(nameOf(a));
+        name = nameOf(a, read);
       if (!other && onTrail) {
         // Reserve the pack's HP strips and warning glyphs before placing the one shared title.
         if (leads || a.style === 'covered' || frame.ambushes)
