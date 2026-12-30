@@ -25,7 +25,7 @@ export const ALWAYS = 2;
 const HEFT: Record<EnemyKind, number> = { husk: 1, wisp: 0.8, toad: 1, spider: 1.2, mada: 1, kasa: 1.2, brute: 2.2, gate: 0, warden: 0, rival: 0, dragon: 0, giant: 0, fox: 0 };
 const ELITE = 0.8;
 /** What he does with his own hands, as opposed to his flying blades. */
-const BY_HAND: ReadonlySet<DamageSource> = new Set<DamageSource>(['katana', 'thrust', 'issen', 'parry', 'hurl', 'turned', 'crescent']);
+const BY_HAND: ReadonlySet<DamageSource> = new Set<DamageSource>(['katana', 'thrust', 'issen', 'parry', 'hurl', 'turned', 'crescent', 'rush', 'burst', 'quake', 'chain']);
 /** So many who fall within so many seconds are one great blow. */
 export const REAPED = { count: 3, within: 0.25 };
 /** For so long time crawls after the last of a wave. */
@@ -34,7 +34,10 @@ export const LAST_OF_WAVE = 0.72;
 /** Seconds for which somebody has only just fallen. */
 const MOMENT = 0.1;
 
-const along = (heading: number, metres: number) => [Math.sin(heading), Math.cos(heading), metres] as const;
+export const along = (heading: number, metres: number) => [Math.sin(heading), Math.cos(heading), metres] as const;
+
+/** What a skill of the open world does that somebody has here as well. */
+export type Act = Extract<GameEvent, { type: 'act' }>;
 
 /** Remembers just enough to know how somebody fell, and how many with him. */
 export class Feeling {
@@ -42,6 +45,9 @@ export class Feeling {
   private readonly falls: number[] = [];
   private blow: { enemyId: number; source: DamageSource; dirX: number; dirZ: number } | null = null;
   private last: { x: number; z: number; at: number } | null = null;
+
+  /** `acted`: how the skills of whoever plays feel (fighters.ts). The swordsman has none of that kind. */
+  constructor(private readonly acted: (act: Act) => Feel | null = () => null) {}
 
   /** Where somebody has fallen this very moment. */
   get grave(): Readonly<{ x: number; z: number }> | null {
@@ -62,6 +68,8 @@ export class Feeling {
 
   of(event: GameEvent): Feel | null {
     switch (event.type) {
+      case 'act':
+        return this.acted(event);
       case 'hit': {
         this.blow = event;
         if (event.technique && !event.warded) {

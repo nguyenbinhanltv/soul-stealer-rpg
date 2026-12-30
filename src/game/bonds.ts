@@ -4,15 +4,17 @@
  *
  * Which bonds are awake is never stored: the levels in `state.blessings` say it.
  */
-import { BOND, BOND_ORDER, BONDS } from './config';
+import { BOND, BONDS } from './config';
 import type { BlessingId, BondId } from './types';
+
+const ALL = Object.keys(BONDS) as BondId[];
 
 type Levels = Readonly<Record<BlessingId, number>>;
 
 export const isBonded = (levels: Levels, id: BondId) => BONDS[id].pair.every((blessing) => levels[blessing] >= BOND.level);
 
 export function bondOf(blessing: BlessingId): BondId {
-  return BOND_ORDER.find((id) => BONDS[id].pair.includes(blessing))!;
+  return ALL.find((id) => BONDS[id].pair.includes(blessing))!;
 }
 
 export function twinOf(blessing: BlessingId): BlessingId {

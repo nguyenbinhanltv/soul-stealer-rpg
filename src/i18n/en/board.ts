@@ -41,6 +41,8 @@ export default area({
   // The last run on its way there
   sending: 'Entering the leaderboard',
   checking: 'The leaderboard is playing your run again to check it',
+  // Whoever is no swordsman has no place on it yet. Said before his run begins, and when it is over
+  untaken: 'The leaderboard does not count runs as a {name} yet.',
   apart: 'The leaderboard was out of reach when this run began, so it does not count there.',
   placed: '{place} of {among}, {week} this week',
   placedDay: '{place} of {among} in the trial of the day',

@@ -70,6 +70,7 @@ export function watchBlades(w: World): void {
 
 /** The key goes down. Returns whether he raises his sword against a blow instead of striking one. */
 export function tryGuard(w: World): boolean {
+  if (callingOf(w).shield) return false;
   const { player, phase } = w.state;
   const deliberate = player.restless === 0;
   player.restless = PARRY.calm;
@@ -85,10 +86,12 @@ export function tryGuard(w: World): boolean {
 /** In still water blows take their time. He waits for them. */
 export const keepsGuard = (w: World) => comingBlow(w, PARRY.notice) !== null || boltIn(w) < PARRY.notice;
 
-/** A blow is about to land. Returns whether his sword is in its way. */
+/** A blow is about to land. Returns whether his sword is in its way, or whatever else he holds up. */
 import { answer } from './arts';
 export function turnsAside(w: World, enemy: Enemy): boolean {
   const { player, phase } = w.state;
+  const { shield } = callingOf(w);
+  if (shield) return phase === 'playing' && shield.stopsFoe(w, enemy);
   const { attack } = enemy;
   // One that has just been turned leaves the sword where it can take the next.
   const ready = player.action === 'guard' || (player.action === 'parry' && player.actionTime < PARRY.holds);

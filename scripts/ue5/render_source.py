@@ -253,9 +253,33 @@ THRUST = {
         (" || e.source === 'thrust'", ''),
     ],
 }
+# The fist fighter of the Tower. The desktop has the swordsman alone, who is never
+# offered the two gifts of the other and strikes with none of his skills.
+CALLINGS = {
+    'emblems': [
+        ("  aftershock: 'M4.500 10.500A9 9 0 0 1 19.500 10.500M8 12.500A5 5 0 0 1 16 12.500M2.500 17H8L10 14.500L13 20.500L15 17H21.500',\n"
+         "  twinforce: 'M5 9.500A7.500 7.500 0 0 1 18.500 8M18.800 4V8.300H14.500M19 14.500A7.500 7.500 0 0 1 5.500 16M5.200 20V15.700H9.500M12 10A2 2 0 1 0 12 14A2 2 0 1 0 12 10Z',\n", ''),
+    ],
+    'palette': [
+        ("  aftershock: c('#6fd6e8'),\n  twinforce: c('#a8c8ff'),\n", ''),
+    ],
+    'vfx/lotuses': [
+        ("import { CALLINGS } from '../../game/callings';\nimport { CALLING_ORDER, OATH_ORDER, OFFER }", 'import { BLESSING_ORDER, OATH_ORDER, OFFER }'),
+        ('/** What any calling can be offered, those of the swordsman first. */\n', ''),
+        ('[...new Set<GiftId>([...CALLING_ORDER.flatMap((id) => CALLINGS[id].gifts), ...OATH_ORDER])]', '[...BLESSING_ORDER, ...OATH_ORDER]'),
+    ],
+    'vfx/numbers': [
+        ('import type { DamageSource, GameEvent }', 'import type { GameEvent }'),
+        ('/** What he strikes himself, unlike what flies for him. */\n'
+         "const HANDS: ReadonlySet<DamageSource> = new Set<DamageSource>(['katana', 'thrust', 'turned', 'parry', 'issen', "
+         "'crescent', 'rush', 'burst', 'quake', 'chain']);\n", ''),
+        ('HANDS.has(e.source)', "e.source === 'katana' || e.source === 'thrust' || e.source === 'turned' || e.source === 'parry' "
+         "|| e.source === 'issen' || e.source === 'crescent'"),
+    ],
+}
 # What came last is taken out first.
-WEB = {name: [change for layer in (THRUST, BEARING, SCENERY) for change in layer.get(name, [])]
-       for name in {**THRUST, **BEARING, **SCENERY}}
+WEB = {name: [change for layer in (CALLINGS, THRUST, BEARING, SCENERY) for change in layer.get(name, [])]
+       for name in {**CALLINGS, **THRUST, **BEARING, **SCENERY}}
 
 # The lords of the open world also strike along an arc, and nobody in the pond
 # does. The desktop is given these files without it, see `without_lords`.

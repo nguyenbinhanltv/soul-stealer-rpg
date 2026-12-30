@@ -10,6 +10,7 @@ import { partOf, strikeEnemy } from './combat';
 import { ARENA, GUARD, isBoss, isLord, TICK, TOLL } from './config';
 import { isHittable } from './enemies/common';
 import { Math } from './exact';
+import { hasEnded } from './fist';
 import { toss, within } from './forms';
 import { shatterBolts } from './hazards';
 import { countDown, EPSILON, length, lerp, smoothstep, turnBetween, turnTowards } from './math';
@@ -99,6 +100,7 @@ function listen(w: World, from: number): void {
   for (let i = from, end = w.events.length; i < end; i++) {
     const event = w.events[i];
     if (event.type === 'issenLand') calls ||= event.count > 0;
+    else if (event.type === 'act') calls ||= hasEnded(event);
     if (event.type !== 'lastStroke' || !isLord(event.kind)) continue;
     const first = !w.state.guard.lords.includes(event.kind);
     takeLord(w, event.kind);

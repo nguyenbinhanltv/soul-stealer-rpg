@@ -1,6 +1,7 @@
 /** What the pages of the tower share with the screens under them: the arrow keys, his own keys, and the way out of both. */
 import { act, createElement as h } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { HANDS } from '../src/engine/commands';
 import { DEFAULTS, flags } from '../src/flags';
 import { load, speak } from '../src/i18n';
 import type { Language } from '../src/i18n/language';
@@ -229,6 +230,21 @@ describe('the words of the pages', () => {
     expect(page.text()).toContain('Thạch Đăng Vệ Lantern wardenKhai Sơn Opens the mountain');
     await page.leave();
     expect(await inVietnamese(() => open('character', {}))).toContain('Thạch Đăng Vệ Khai Sơn Bổ đôi núi');
+  });
+
+  it('set the names of his skills like those of the blades: the name itself, and what it means beside it', async () => {
+    const named = (page: Awaited<ReturnType<typeof open>>) =>
+      page.each('P').filter((one) => one.attributes.class === 'page-gift__name').map((one) => {
+        const [name, meaning] = one.children;
+        return [name.attributes.lang, name.attributes.class, page.text(name), meaning.attributes.class, page.text(meaning)];
+      });
+    const page = await open('arts', { hand: HANDS.fist });
+    expect(named(page)).toHaveLength(7);
+    expect(named(page)[0]).toEqual(['vi', 'display', 'Song Kình', 'page-soft', 'twin strike']);
+    await page.leave();
+    const vietnamese = await inVietnamese(() => open('arts', { hand: HANDS.fist }));
+    expect(vietnamese).toContain('Song Kình');
+    expect(vietnamese).not.toMatch(/twin strike|\(/);
   });
 
   it('call a foe by one name in Vietnamese, wherever it stands alone', async () => {

@@ -7,7 +7,9 @@ import { takeBlow } from './formation';
 import { length } from './math';
 import { addFervor } from './progression';
 import { honourDodge } from './still';
-import { breakThrust, isDrawing, isPiercing } from './thrust';
+import { callingOf } from './callings';
+import { isUnderWay } from './passing';
+import { breakThrust, isDrawing } from './thrust';
 import type { Bane, PlayerAction } from './types';
 import { emit, type Player, type World } from './world';
 
@@ -69,14 +71,14 @@ export function strikePlayer(w: World, by: Bane, damage: number, dirX: number, d
   const size = length(dirX, dirZ);
   const nx = size > 0 ? dirX / size : -Math.sin(player.facing);
   const nz = size > 0 ? dirZ / size : -Math.cos(player.facing);
-  if (takeBlow(w, nx, nz)) return false;
+  if (takeBlow(w, nx, nz) || callingOf(w).shield?.stops(w, nx, nz)) return false;
   const spares = mercy ? 1 : 0;
-  const taken = lose(w, damage, spares);
+  const taken = lose(w, damage * (callingOf(w).bears?.(w) ?? 1), spares);
   player.invulnLeft = PLAYER.hurtInvuln;
   // The petals have taken all of it, and he does not even break his stride.
   if (taken === 0 && player.hp > spares) return false;
-  const held = absorb(w.state, taken) || isPiercing(player);
-  const push = isPiercing(player) ? 0 : held ? HURT_PUSH * .25 : HURT_PUSH;
+  const held = absorb(w.state, taken) || isUnderWay(player);
+  const push = isUnderWay(player) ? 0 : held ? HURT_PUSH * .25 : HURT_PUSH;
   player.pushX = nx * push;
   player.pushZ = nz * push;
   emit(w, { type: 'playerHit', by, damage: taken, dirX: nx, dirZ: nz });
@@ -86,7 +88,7 @@ export function strikePlayer(w: World, by: Bane, damage: number, dirX: number, d
       w.state.school.graceUntil = w.state.school.followUntil = -1;
       player.comboLeft = 0;
     }
-    breakThrust(player);
+    callingOf(w).breaks?.(w);
     setAction(player, 'hurt', HURT_TIME);
   }
   return true;
@@ -96,14 +98,14 @@ export function strikePlayer(w: World, by: Bane, damage: number, dirX: number, d
 export function seizePlayer(w: World, enemyId: number, dirX: number, dirZ: number): boolean {
   const { player, phase } = w.state;
   // No hands reach up to the blade he rides.
-  if ((phase !== 'playing' && phase !== 'gallery') || player.heldBy !== 0 || player.action === 'ride' || isPiercing(player)) return false;
+  if ((phase !== 'playing' && phase !== 'gallery') || player.heldBy !== 0 || player.action === 'ride' || isUnderWay(player)) return false;
   if (player.dodgeLeft > 0) {
     dodge(w);
     return false;
   }
   if (player.invulnLeft > 0 || w.invulnerable) return false;
   const size = Math.max(1e-6, length(dirX, dirZ));
-  if (takeBlow(w, dirX / size, dirZ / size)) return false;
+  if (takeBlow(w, dirX / size, dirZ / size) || callingOf(w).shield?.stops(w, dirX / size, dirZ / size)) return false;
   if (isDrawing(player)) {
     breakThrust(player);
     setAction(player, 'idle');
@@ -153,6 +155,7 @@ function fall(w: World): void {
   // He can only fall once the great sword is down. What is left of the gesture goes with him.
   state.myriad.active = false;
   state.offer = null;
+  callingOf(w).falls?.(w);
   setAction(state.player, 'dead');
   emit(w, { type: 'playerDeath' });
 }

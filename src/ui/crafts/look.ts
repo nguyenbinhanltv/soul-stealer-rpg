@@ -1,4 +1,5 @@
 import type { ComponentType } from 'react';
+import type { BladeArchetype } from '../../game/types';
 import type { PlainKey, Say } from '../../i18n';
 import type { Slot } from '../../slots';
 import type { Needs, Reason, Seen } from '../../world/crafts/craft';
@@ -23,4 +24,10 @@ export interface Look {
   /** What he gathers for the skill of a slot, round its button, and all of it for whoever cannot see that. */
   gauges?: Partial<Record<Slot, ComponentType<{ craft: Seen }>>>;
   Meters?: ComponentType<{ craft: Seen; t: Say }>;
+  /** The outer of these rings as a share, where there is only room for a bar. */
+  shares?: Partial<Record<Slot, (craft: Seen) => number | undefined>>;
+  /** In the Tower: what of it undoes the foes of each family of blades. */
+  undoes?: Record<BladeArchetype, readonly PlainKey[]>;
+  /** The slot of the skill that ends a lord on his knees in the Tower, where that is not the dash. */
+  ends?: Slot;
 }

@@ -13,6 +13,7 @@ import { Lords } from '../parts/Lords';
 import { Meter } from '../parts/Meter';
 import { tap } from '../parts/tap';
 import { useHud, type GameCommands, type HudBlade, type HudState } from '../store';
+import { SkillBars, useLook } from './Skills';
 
 interface ArsenalProps {
   game: GameCommands;
@@ -148,8 +149,8 @@ function Ability({ label, action, ready, className }: AbilityProps) {
   );
 }
 
-/** What the dash comes to right now. */
-export const dashOf = ({ held, last, issen, ride }: HudState): PlainKey => (held ? 'fight.tear' : last ? 'fight.last' : issen ? 'fight.issen' : ride > 0 ? 'fight.riding' : 'fight.dash');
+/** What the dash comes to right now. A lord on his knees may be waiting for another key than this one. */
+export const dashOf = ({ held, last, issen, ride }: HudState): PlainKey => (held ? 'fight.tear' : last && issen ? 'fight.last' : issen ? 'fight.issen' : ride > 0 ? 'fight.riding' : 'fight.dash');
 
 function Dash() {
   const t = useT('tower');
@@ -205,6 +206,16 @@ function CallPrompt({ game, touch }: ArsenalProps) {
 
 export function Arsenal({ game, touch }: ArsenalProps) {
   const t = useT('tower');
+  const look = useLook();
+  if (look) {
+    return (
+      <section className="arsenal arsenal--skills" aria-label={t('fight.skills')}>
+        {!touch && <Dash />}
+        {!touch && <Lords />}
+        {!touch && <SkillBars />}
+      </section>
+    );
+  }
   return (
     <section className="arsenal" aria-label={t('fight.blades')}>
       {!touch && <Dash />}

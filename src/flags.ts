@@ -26,6 +26,8 @@ export const DEFAULTS = {
   /** Q, E, R and F are the four skills in every mode, and the open world has keys of its own for its pages. It belongs with
    * the feature `skills` of the server, so that nobody has to change his habits twice. */
   keys: false,
+  /** Whom he sets out as in the Tower. It only hides the choice: the rules know every calling with it or without. */
+  tower_classes: false,
 } satisfies Record<string, boolean>;
 
 export type Flag = keyof typeof DEFAULTS;

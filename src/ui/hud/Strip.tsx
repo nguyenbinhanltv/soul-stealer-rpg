@@ -1,6 +1,6 @@
 /** The one place for news of the fight. */
 import { useEffect, useRef, useState } from 'react';
-import { useT } from '../../i18n/useT';
+import { useVoice } from '../voice';
 import { inWords } from '../notices';
 import { Notice } from '../parts/Notice';
 import { hud, type HudBanner } from '../store';
@@ -33,7 +33,7 @@ export function useNews(active: boolean): HudBanner | null {
 
 /** The announcer reads it out, so this is for the eye only. */
 export function Strip({ banner: { kind, title, sub } }: { banner: HudBanner }) {
-  const t = useT('tower');
+  const t = useVoice();
   return (
     <Notice title={inWords(t, title)} named={VIETNAMESE.has(kind)} silent>
       {inWords(t, sub)}

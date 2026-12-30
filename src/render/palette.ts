@@ -265,6 +265,8 @@ export const BLESSING_COLORS: Record<BlessingId, Color> = {
   lotus: c('#d08cff'),
   swords: c('#5ff0ff'),
   bones: c('#9fd8d0'),
+  aftershock: c('#6fd6e8'),
+  twinforce: c('#a8c8ff'),
 };
 
 /** Lightning belongs to nobody, so it is neither cold nor warm. */

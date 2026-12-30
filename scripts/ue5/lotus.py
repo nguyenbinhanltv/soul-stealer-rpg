@@ -1,6 +1,5 @@
 """Build the first offer from the pinned Three.js mesh, Canvas marks and GLSL."""
 import argparse
-import hashlib
 import json
 import os
 from pathlib import Path
@@ -10,10 +9,12 @@ import subprocess
 import coils
 import ink
 import mirror
+import render_source
 import stage
 
 DEST = stage.ROOT / 'unreal/HonKiem/Content/PondLotus'
 LOTUS = '24daa262e28a006fe684336ae7d603eeb86574a73382a2d87e2774206a1df170'
+EMBLEMS = '652a2e2909aaea2c0a45da7414805e19c6986145dfc5a7a313ad9384f7d980dc'
 SHAPE = '5e0c4fbc319754f5539a9f8761b5a45d27e0981a66e89a1ca2530cc6642b6b5c'
 SIGNS = ['gale', 'thunder', 'moons', 'swords', 'mirror', 'ember', 'lotus', 'bones', 'soulless', 'frail', 'hunted']
 
@@ -22,11 +23,11 @@ def validate():
     coils.shader('growths', SHAPE)
     coils.shader('lotuses', LOTUS)
     for path, digest in (
-        ('emblems.ts', '652a2e2909aaea2c0a45da7414805e19c6986145dfc5a7a313ad9384f7d980dc'),
+        ('emblems.ts', EMBLEMS),
         ('render/palette.ts', 'bb86709fb5949fffd685356959817cb8eaa7a90b626f47ea4c434966a925f4f3'),
     ):
         text = (stage.ROOT / 'src' / path).read_text(encoding='utf-8')
-        if hashlib.sha256(text.encode()).hexdigest() != digest:
+        if not render_source.matches(path.removeprefix('render/').removesuffix('.ts'), text, digest):
             raise ValueError('changed ' + path)
 
 

@@ -3,18 +3,19 @@
  * names in the menus, and there with what twins have woken together. What he has
  * sworn comes last, in the colour of danger.
  */
-import { BLESSINGS, BOND_ORDER, BONDS, OATH, OATHS } from '../../game/config';
-import { useT } from '../../i18n/useT';
+import { BLESSINGS, BONDS, OATH, OATHS } from '../../game/config';
+import type { BondId } from '../../game/types';
 import { roman } from '../format';
 import { useHud } from '../store';
+import { useVoice } from '../voice';
 import { Emblem } from './Emblem';
 
 export function Gifts({ named = false }: { named?: boolean }) {
-  const t = useT('tower');
+  const t = useVoice();
   const gifts = useHud((s) => s.gifts);
   const oath = useHud((s) => s.oath);
   if (gifts.length === 0 && !oath) return null;
-  const awake = BOND_ORDER.filter((id) => gifts.some(({ bond }) => bond === id));
+  const awake = [...new Set(gifts.flatMap(({ bond }): BondId[] => (bond ? [bond] : [])))];
   return (
     <>
       <ul className={named ? 'gifts gifts--named' : 'gifts'} aria-label={t('gifts.list')}>

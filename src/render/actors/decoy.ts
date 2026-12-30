@@ -1,25 +1,38 @@
-import { CylinderGeometry, Mesh, MeshBasicMaterial } from 'three';
+import { CylinderGeometry, Mesh, MeshBasicMaterial, type BufferGeometry } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { cuts } from '../bladed';
 import type { RenderContext, SceneSystem } from '../contracts';
 
-export function silhouette(color: number) {
-  const parts = [
+/** A coat, a hat and a sword; or a bare head and two arms that are held up, for whoever has neither. */
+function outline(armed: boolean) {
+  const parts = armed ? [
     new CylinderGeometry(.21,.43,1.3,8).translate(0,.68,0),
     new CylinderGeometry(.04,.56,.27,12).translate(0,1.41,0),
     new CylinderGeometry(.018,.03,1.5,4).rotateX(1.24).translate(.3,.9,.68),
+  ] : [
+    new CylinderGeometry(.27,.36,1.3,8).translate(0,.68,0),
+    new CylinderGeometry(.13,.11,.27,8).translate(0,1.5,.04),
+    ...[-1, 1].map((side) => new CylinderGeometry(.06,.08,.5,5).rotateX(1).translate(.2 * side,1.24,.3)),
   ];
-  const mesh = new Mesh(mergeGeometries(parts), new MeshBasicMaterial({color,transparent:true,depthWrite:false}));
+  const whole = mergeGeometries(parts);
   for (const part of parts) part.dispose();
+  return whole;
+}
+export function silhouette(color: number) {
+  const mesh = new Mesh(outline(true), new MeshBasicMaterial({color,transparent:true,depthWrite:false}));
   mesh.visible = false;
   return mesh;
 }
 
 export function createDecoy({scene,env}: RenderContext): SceneSystem {
   const echo = silhouette(0x2e6270);
+  const armed = echo.geometry;
+  let bare: BufferGeometry | null = null;
   scene.add(echo);
   return {
     name:'afterimage',
-    update(_, {decoy, tick}) {
+    update(_, {calling, decoy, tick}) {
+      if (decoy || env.ghost) echo.geometry = cuts({calling}) ? armed : (bare ??= outline(false));
       if(env.ghost) {
         echo.visible=true;
         echo.material.color.setHex(0x86efec);
@@ -37,7 +50,8 @@ export function createDecoy({scene,env}: RenderContext): SceneSystem {
     },
     dispose() {
       echo.removeFromParent();
-      echo.geometry.dispose();
+      armed.dispose();
+      bare?.dispose();
       echo.material.dispose();
     }
   };

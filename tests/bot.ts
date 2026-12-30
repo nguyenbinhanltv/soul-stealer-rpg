@@ -4,7 +4,9 @@
  * tests use it to check the rules on thousands of ticks and to judge balance.
  */
 import { isBonded } from '../src/game/bonds';
-import { ARENA, ARMY, BELL, BOUND, CRESCENT, DRAGON, ELITE, FERRY, FOX, GATE, GIANT, GIFTS, GROVE, ICE, LANTERNS, MAX_BLADES, MAX_BLESSING, LEVIN, MYRIAD, OBSTACLES, ORDEAL, OFFER, PARRY, PLAYER, POINT, RIVAL, SLASH, SPIDER, STILL, TICK, TOAD, TOLL, WIND } from '../src/game/config';
+import { CALLINGS } from '../src/game/callings';
+import { ARENA, ARMY, BELL, BOUND, CRESCENT, DRAGON, ELITE, FERRY, FOX, GATE, GIANT, GIFTS, GROVE, ICE, LANTERNS, LAST, MAX_BLADES, MAX_BLESSING, LEVIN, MYRIAD, OBSTACLES, ORDEAL, OFFER, PARRY, PLAYER, POINT, RIVAL, SLASH, SPIDER, STILL, TICK, TOAD, TOLL, WIND } from '../src/game/config';
+import { FIST } from '../src/game/fistTable';
 import { beforeBillow, besideGap } from '../src/game/hazards';
 import { isSunken } from '../src/game/enemies/common';
 import { isBarred } from '../src/game/enemies/gate';
@@ -29,6 +31,7 @@ export const IDLE: PlayerInput = {
   formation: false,
   cycleTarget: false,
   thrust: false,
+  chain: false,
   toggleAuto: false,
 };
 
@@ -67,14 +70,14 @@ const isUp = (enemy: EnemyState) => enemy.anim !== 'death' && enemy.anim !== 'sp
 const LANE = 2;
 
 export class Bot {
-  private readonly rng: Rng;
-  private readonly skill: Skill;
+  protected readonly rng: Rng;
+  protected readonly skill: Skill;
   private readonly formation: FormationId;
   private readonly threats = new Map<number, Threat>();
   private readonly nerve = new Map<number, boolean>();
   /** Seconds before a blow at which it will strike, or less than nothing once it has. */
   private readonly moments = new Map<number, number>();
-  private readonly input: PlayerInput = { ...IDLE };
+  protected readonly input: PlayerInput = { ...IDLE };
   private circling: 1 | -1 = 1;
   private circleLeft = 0;
   private volleyWait = 0;
@@ -85,7 +88,7 @@ export class Bot {
   /** Whether it swears when it is asked. */
   private daring = false;
   /** Whom it has seen reel, and when it will have made up its mind to dash at them. */
-  private opening: Threat & { id: number } = { id: 0, heeded: false, from: 0 };
+  protected opening: Threat & { id: number } = { id: 0, heeded: false, from: 0 };
   private readLeft = 0;
   /** The ghost that has him, and when it will have found out what to do about it. */
   private grip = { id: 0, from: 0 };
@@ -169,7 +172,7 @@ export class Bot {
     return threat.heeded && state.time >= threat.from;
   }
 
-  private steer(x: number, z: number): void {
+  protected steer(x: number, z: number): void {
     const size = Math.hypot(x, z);
     this.input.moveX = size > 0 ? x / size : 0;
     this.input.moveZ = size > 0 ? z / size : 0;
@@ -190,6 +193,11 @@ export class Bot {
     if (near(goal) > SLASH.triggerRange * 0.9) this.steer(goal.x - player.x, goal.z - player.z);
     else this.input.slash = true;
     return true;
+  }
+
+  /** How far it stays from whoever is nearest. Inside the wheel the thick of it is the place to be. */
+  protected keeps({ volley }: SimState, wounded: boolean, crowd: number): number {
+    return volley.phase === 'wheel' ? 0.8 : wounded || crowd >= 4 ? 4 : SLASH.triggerRange * 0.75;
   }
 
   /** Stays at the edge of slashing range of the nearest enemy and circles it. */
@@ -226,9 +234,7 @@ export class Bot {
     }
     const dx = (nearest.x - player.x) / (gap + nearest.radius);
     const dz = (nearest.z - player.z) / (gap + nearest.radius);
-    const wounded = player.hp < player.maxHp * 0.35;
-    // Inside the wheel the thick of it is the place to be.
-    const wanted = state.volley.phase === 'wheel' ? 0.8 : wounded || crowd >= 4 ? 4 : SLASH.triggerRange * 0.75;
+    const wanted = this.keeps(state, player.hp < player.maxHp * 0.35, crowd);
     const inwards = Math.max(-1, Math.min(1, (gap - wanted) * 0.8));
     // Near the rim, drift back to the middle rather than being pinned.
     const rim = Math.hypot(player.x, player.z) / ARENA.radius;
@@ -244,7 +250,7 @@ export class Bot {
   }
 
   /** Goes for whoever reels, if it sees that in time. */
-  private pounce({ enemies, player, time }: SimState): void {
+  protected pounce({ enemies, player, time }: SimState): void {
     const prey = enemies.find((enemy) => isBare(enemy) && isWithinFlash(player, enemy));
     if (!prey) {
       this.opening.id = 0;
@@ -286,7 +292,7 @@ export class Bot {
   }
 
   /** Holds on to a dash that leads out of a crowd, or while it is hurt, and lets go once somebody stands ahead of the blade. */
-  private mount({ player, enemies, time }: SimState): void {
+  protected mount({ player, enemies, time }: SimState): void {
     const { input } = this;
     if (input.dash && player.dashCooldownLeft === 0) {
       const near = enemies.filter((enemy) => isUp(enemy) && Math.hypot(enemy.x - player.x, enemy.z - player.z) < 4.5).length;
@@ -307,7 +313,7 @@ export class Bot {
   }
 
   /** The ten thousand swords are for a boss, a crowd, or the last moment. */
-  private call({ intent, player, enemies, boss }: SimState): void {
+  protected call({ intent, player, enemies, boss }: SimState): void {
     if (!intent.ready) {
       this.callWait = this.rng.range(0.3, 1.2) + this.skill.reaction * 4;
       return;
@@ -384,7 +390,7 @@ export class Bot {
   }
 
   /** Of the fire it sees, it meets some with its sword. The others it dodges. */
-  private duels(pattern: number): boolean {
+  protected duels(pattern: number): boolean {
     let duels = this.nerve.get(pattern);
     if (duels === undefined) this.nerve.set(pattern, (duels = this.rng.chance(this.skill.awareness * NERVE)));
     return duels;
@@ -406,7 +412,7 @@ export class Bot {
     else this.leave(state, warning);
   }
 
-  private canMeet({ enemies, omen, ordeal, player }: SimState, { ownerId }: TelegraphState): boolean {
+  protected canMeet({ enemies, omen, ordeal, player }: SimState, { ownerId }: TelegraphState): boolean {
     if (ordeal) return true;
     // In the thick of it nobody waits for a bolt out of a storm.
     if (omen?.id === 'storm' && ownerId === omen.ownerId) return !enemies.some(({ anim, x, z }) => anim !== 'death' && Math.hypot(x - player.x, z - player.z) < 7);
@@ -415,7 +421,7 @@ export class Bot {
   }
 
   /** Stands its ground and strikes once as the blow lands, more or less. */
-  private meet({ enemies, player }: SimState, { id, ownerId }: TelegraphState): void {
+  protected meet({ enemies, player }: SimState, { id, ownerId }: TelegraphState): void {
     if (player.threatId !== (enemies.some((enemy) => enemy.id === ownerId) ? ownerId : SKY)) return;
     let moment = this.moments.get(id);
     if (moment === undefined) this.moments.set(id, (moment = PARRY.notice / 2 + this.skill.reaction * this.rng.range(-0.7, 0.7)));
@@ -519,7 +525,7 @@ export class Bot {
   }
 
   /** Sends the blades out when there is something to hit, and calls them back once they have struck. */
-  private command(state: SimState): void {
+  protected command(state: SimState): void {
     const { volley, blades, formation, lockId } = state;
     this.volleyWait -= TICK;
     this.pointLeft -= TICK;
@@ -546,6 +552,105 @@ export class Bot {
   }
 }
 
+/** Whether its edge is within so many metres of him. */
+const near = ({ player }: SimState, { x, z, radius }: EnemyState, reach: number) => Math.hypot(x - player.x, z - player.z) - radius <= reach;
+
+/** The same person with the fists: raises both arms where the swordsman would answer a blow, and keeps the ground for a crowd or a lord. */
+export class FistBot extends Bot {
+  private rushWait = 0;
+  private chainWait = 0;
+  private quakeWait = 0;
+  /** With so many blows in his arms he lets go. */
+  private patience = 1;
+
+  override decide(state: SimState): PlayerInput {
+    const input = super.decide(state);
+    if (state.fist?.ward) this.stand(state);
+    return input;
+  }
+
+  /** Behind his arms he looks at whoever is next to strike, and does not run. */
+  private stand(state: SimState): void {
+    const { ward } = state.fist!;
+    const { player, enemies, telegraphs } = state;
+    const foes = enemies.filter(isUp);
+    const threat = foes.find(({ id }) => telegraphs.some(({ ownerId }) => ownerId === id)) ?? foes.sort((a, b) => Math.hypot(a.x - player.x, a.z - player.z) - Math.hypot(b.x - player.x, b.z - player.z))[0];
+    Object.assign(this.input, { dash: false, dashHeld: false, slash: false, volley: false });
+    if (!threat) return;
+    this.steer(threat.x - player.x, threat.z - player.z);
+    const { notches, age } = ward!;
+    if (age > 14 && notches >= this.patience && near(state, threat, FIST.out.reach[notches])) this.input.volley = true;
+  }
+
+  /** Only a lord on his knees lies open to him. */
+  protected override pounce({ enemies, player, time }: SimState): void {
+    const lord = enemies.find((enemy) => enemy.kneels > 0 && isWithinFlash(player, enemy));
+    if (!lord) {
+      this.opening.id = 0;
+      return;
+    }
+    if (this.opening.id !== lord.id) this.opening = { id: lord.id, heeded: this.rng.chance(this.skill.awareness), from: time + this.skill.reaction * this.rng.range(0.9, 1.8) };
+    if (this.opening.heeded && time >= this.opening.from && Math.hypot(lord.x - player.x, lord.z - player.z) < LAST.reach) this.input.chain = true;
+  }
+
+  /** The arms go up in time, more or less. Without them he strikes or leaves like anybody else. */
+  protected override meet(state: SimState, warning: TelegraphState): void {
+    const { player, fist } = state;
+    if (!fist || fist.ward || fist.wardLeft > 0) return;
+    const left = warning.duration - warning.time;
+    if (left > 0.32 + this.skill.reaction * this.rng.range(0, 0.6)) return;
+    const owner = state.enemies.find(({ id }) => id === warning.ownerId);
+    if (owner) this.steer(owner.x - player.x, owner.z - player.z);
+    this.input.volley = true;
+    this.patience = state.boss ? 1 : 1 + this.rng.int(3);
+  }
+
+  /** Nothing strikes for him from afar, so he has to go in again. */
+  protected override keeps(_: SimState, wounded: boolean, crowd: number): number {
+    return crowd >= (wounded ? 3 : 6) ? 4 : SLASH.triggerRange * 0.75;
+  }
+
+  /** His arms stop whatever comes from one side, a slam as well as a claw. */
+  protected override canMeet(state: SimState, warning: TelegraphState): boolean {
+    return (this.mayRaise(state) && state.enemies.some(({ id }) => id === warning.ownerId)) || super.canMeet(state, warning);
+  }
+  private readonly mayRaise = ({ fist }: SimState) => !!fist && (!!fist.ward || fist.wardLeft === 0);
+
+  protected override mount(): void {
+    this.input.dashHeld = false;
+  }
+  protected override call(): void {}
+
+  protected override command(state: SimState): void {
+    const { fist } = state;
+    if (!fist || fist.ward) return;
+    const { input } = this;
+    const within = (reach: number) => state.enemies.filter((enemy) => isUp(enemy) && near(state, enemy, reach));
+    const lord = within(FIST.quake.reach).some(({ id }) => id === state.boss?.enemyId);
+    if (fist.blows < FIST.full) this.quakeWait = this.skill.reaction * this.rng.range(1, 3);
+    else if (lord || within(FIST.quake.reach).length >= 3) {
+      this.quakeWait -= TICK;
+      if (this.quakeWait <= 0) input.wheel = true;
+    }
+    if (!fist.link) this.chainWait = this.skill.reaction * this.rng.range(0.4, 1.4);
+    else if (within(2.4).length > 0) {
+      this.chainWait -= TICK;
+      if (this.chainWait <= 0) input.chain = true;
+    }
+    if (fist.rushLeft > 0) this.rushWait = this.rng.range(0.1, 0.9);
+    else if (within(FIST.rush.looks).length > 0) {
+      this.rushWait -= TICK;
+      // He goes for the one he sees, and does not steer away from it.
+      if (this.rushWait <= 0) input.thrust = true;
+    }
+    // In the thick of it the arms go up as well.
+    if (within(2.4).length >= 5 && this.rng.chance(this.skill.awareness * TICK * 2)) input.volley = true;
+  }
+}
+
+/** Whoever plays this calling. */
+export const botFor = (calling: CallingId | undefined, seed: number, skill?: Skill, formation?: FormationId): Bot => (calling === 'fist' ? new FistBot(seed, skill, formation) : new Bot(seed, skill, formation));
+
 // --- Rules that hold on every tick ------------------------------------------------
 
 const LIMITS = { enemies: 30, orbs: 140, projectiles: 140, returned: 40, telegraphs: 24, shockwaves: 24, billows: 5, crescents: 9, cores: 8, moons: 3, ridges: 2, stalks: 15 };
@@ -566,7 +671,7 @@ function total(items: readonly object[]): number {
 
 function totalOf(state: SimState): number {
   const { player, soul, intent, myriad, volley, wheel, formation, wave, stats, rank, blades, enemies, orbs, projectiles, returned, telegraphs, shockwaves, billows, crescents, cores, moons, ridges } = state;
-  const single = total([player, soul, intent, myriad, volley, wheel, formation, wave, stats, rank]);
+  const single = total([player, soul, intent, myriad, volley, wheel, formation, wave, stats, rank, state.fist ?? {}]) + total(state.fist?.quakes ?? []);
   return single + total(blades) + total(enemies) + total(orbs) + total(projectiles) + total(returned) + total(telegraphs) + total(shockwaves) + total((shockwaves as Shockwave[]).flatMap(({ blow }) => blow ?? [])) + total(billows) + total(crescents) + total(cores) + total(moons) + total(ridges) + total(state.rival?.blades ?? []);
 }
 
@@ -600,7 +705,17 @@ export function findViolation(state: SimState): string | null {
   if (myriad.active && (state.phase !== 'playing' || !between(myriad.time, 0, MYRIAD.ends) || !within(myriad.x, myriad.z, ARENA.radius))) return `the swords are called at ${myriad.time} s, ${myriad.x}, ${myriad.z}, while the run is ${state.phase}`;
   if (!Number.isInteger(wave.number) || !(wave.number >= 1) || !(wave.remaining >= 0) || !(wave.timer >= 0)) return `wave ${wave.number} with ${wave.remaining} left`;
   if (!between(rank.points, rank.floor, rank.next - 1)) return `rank ${rank.index} with ${rank.points} points`;
-  if (!between(blades.length, 1, MAX_BLADES)) return `${blades.length} blades`;
+  const armed = CALLINGS[state.calling].blades;
+  if (!between(blades.length, armed ? 1 : 0, armed ? MAX_BLADES : 0)) return `${blades.length} blades`;
+  if ((state.calling === 'fist') !== !!state.fist) return `a ${state.calling} with ${JSON.stringify(state.fist)}`;
+  if (state.fist) {
+    const { blows, force, link, quakes, rushLeft, ward, wardLeft, way } = state.fist;
+    if (!between(blows, 0, FIST.full) || !Number.isInteger(force) || force < 0) return `a wind of ${blows} and a force of ${force}`;
+    if (!between(rushLeft, 0, FIST.rush.rests * TICK) || !between(wardLeft, 0, FIST.ward.rests * TICK)) return `his palms rest for ${rushLeft} s and his arms for ${wardLeft} s`;
+    if (link && !between(link.left, 1, FIST.chain.window)) return `Liên Hoàn can follow for ${link.left} ticks`;
+    if (ward && (player.action !== 'ward' || !between(ward.notches, 0, FIST.ward.most) || !between(ward.age, 0, FIST.ward.stands + FIST.ward.longest))) return `${JSON.stringify(ward)} while he is in ${player.action}`;
+    if (quakes.length > 6 || !between(way, 0, LAST.reach)) return `${quakes.length} quakes, and ${way} m to go`;
+  }
   if (volley.phase === 'ready' && state.phase === 'playing' && blades.some(({ phase }) => !AT_REST.has(phase))) return 'a volley is ready while blades are out';
   if (blades.filter(({ phase }) => phase === 'ride').length !== (player.action === 'ride' ? 1 : 0)) return `he is in ${player.action} while the blades are in ${blades.map(({ phase }) => phase).join()}`;
   if (!between(formation.restLeft, 0, BELL.rest)) return `the bell rests for ${formation.restLeft} s`;
@@ -798,7 +913,7 @@ export function playRun(options: RunOptions): RunReport {
   const sim = createSim();
   const { state } = sim;
   sim.startRun({ seed, biome: options.biome, arms: options.arms, calling: options.calling });
-  const bot = new Bot(seed, skill, options.formation);
+  const bot = botFor(options.calling, seed, skill, options.formation);
   const decide = options.decide ?? ((s: SimState) => bot.decide(s));
   const report: RunReport = {
     seed,
@@ -856,7 +971,7 @@ export function playRun(options: RunOptions): RunReport {
   report.wave = state.wave.number;
   report.merges = state.stats.merges;
   report.blades = state.blades.length;
-  report.bestTier = Math.max(...state.blades.map((blade) => blade.tier));
+  report.bestTier = Math.max(0, ...state.blades.map((blade) => blade.tier));
   report.rank = state.rank.index;
   return report;
 }
