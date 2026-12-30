@@ -206,6 +206,7 @@ export type Frame = {
   events: Effect[];
   aimed?: string[];
   gate: GateInfo;
+  rift?: import('./rift').RiftView;
   /** Missing at rest with the bell ready. No identities are sent outside interest range. */
   warden?: { wait: number } | {
     count: number;

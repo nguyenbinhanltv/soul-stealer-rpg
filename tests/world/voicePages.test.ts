@@ -69,7 +69,7 @@ it('shows somebody who is no swordsman every page without a sword', async () => 
       for (const [, name] of localActions(props)) hear(v(name));
       for (const step of agenda(hero, 0)) [step.title, step.detail].map(v).forEach(hear);
       const drawn = [
-        ...([...Object.keys(chapters), 'relics', 'hunts'] as Page[]).map((page) => () => h(WorldAdventure, { page, ...props })),
+        ...([...Object.keys(chapters), 'relics', 'hunts', 'boards'] as Page[]).map((page) => () => h(WorldAdventure, { page, ...props })),
         ...['Kiếm kỹ', 'Trang bị', 'Phi kiếm', 'Nét mực'].map((tab) => () => h(Forge, { ...props, open: nothing, tab, setTab: nothing })),
         () => h(WorldCompare, { before: hero, after: other }),
         () => h(WorldCompare, { before: other, after: hero }),

@@ -38,6 +38,7 @@ import {
 import { routeTo } from '../world/navigation';
 import { PLAYER } from '../game/config';
 import { Atlas } from './WorldAtlas';
+import { RiftLine } from './WorldRift';
 import { bellRoad, boardingRadius, bruteCamp, camps, distance, marks, places } from '../world/shore';
 import { campStatus, hunt, progressHint, quest, wardenStatus } from '../world/route';
 import type { Frame, Pose, Reply, Signal } from '../world/protocol';
@@ -251,6 +252,7 @@ export function MapPanel({
           )}
         </div>
       )}
+      <RiftLine {...{ frame, self, hero }} />
       <Atlas {...{ frame, self, goal, actors, select, team, ping, job }} />
       <Button onClick={fold} aria-pressed={folded}>
         {folded ? 'Hiện bản đồ nhỏ' : 'Thu bản đồ nhỏ'}

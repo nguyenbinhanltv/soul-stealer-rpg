@@ -4,6 +4,7 @@ import { freshHero, type Hero } from '../../src/world/build';
 import { eraseDays, requireRule } from '../../src/world/rules';
 import { readSaid, textOf, thing } from '../../src/world/say';
 import { digest, secret, settling, unsettled } from './accounts';
+import { leaveBoards } from './boards';
 import { keepTold, toldOf } from './guilds';
 import { dayOf as dayIn, type Guild } from '../../src/world/community';
 import type { HallData } from './hall';
@@ -342,6 +343,7 @@ export async function erase(db: Client, id: string, guilds: boolean): Promise<'e
       [chief.id],
     );
   await forgetName(db, data, hero.name, id);
+  await leaveBoards(db, id);
 
   // What was only theirs. The rest of the journal follows in `clearJournals`.
   await emptyReceipts(db, id);

@@ -1,7 +1,8 @@
 import { createServer, type IncomingMessage } from 'node:http';
 import { WebSocketServer } from 'ws';
 import { callingOf } from '../../src/world/callings';
-import { spokenTo } from '../../src/world/journey';
+import { lookOf } from '../../src/world/boards';
+import { enabled, spokenTo } from '../../src/world/journey';
 import { known } from '../../src/world/protocol';
 import { boards, type BoardId } from '../../src/world/ranks';
 import { accountName, carried, readCode, same, settling, summary, taken, type Holder } from './accounts';
@@ -188,13 +189,19 @@ export function answer({
         return reply(game.known(a));
       }
       // The board of the arena, a page at a time, with the own line for whoever has one.
-      const board = req.method === 'GET' && boardRoute.exec(req.url ?? '');
-      if (board) {
+      const ranks = req.method === 'GET' && boardRoute.exec(req.url ?? '');
+      if (ranks) {
         const a = cookie(req) && (await reads.run(() => store.lookup(cookie(req))));
         if (!a || a.leaving) return reply({}, 401);
         if (!store.ranked(a.id)) return reply({}, 404);
-        const page = board[2] === 'mine' ? 'mine' : Number(board[2]);
-        return reply(await reads.run(() => store.ranking(board[1] as BoardId, page, a.id)));
+        const page = ranks[2] === 'mine' ? 'mine' : Number(ranks[2]);
+        return reply(await reads.run(() => store.ranking(ranks[1] as BoardId, page, a.id)));
+      }
+      const board = store.boards && req.method === 'GET' && lookOf(/^\/world\/boards\?of=([a-z0-9-]{1,20})$/.exec(req.url ?? '')?.[1] ?? '');
+      if (board) {
+        const a = cookie(req) && (await reads.run(() => store.lookup(cookie(req))));
+        if (!a || a.leaving) return reply({}, 401);
+        return enabled(a.hero, 'boards') ? reply(await reads.run(() => store.board(a, board))) : reply({}, 404);
       }
       if (tower && req.method === 'GET') return reply(...(await reads.run(() => answerTower({ store, game, receipts }, cookie(req)))));
       if (!tower && req.url !== '/world/session') return reply({}, 404);

@@ -232,6 +232,7 @@ export class WorldGame {
         ...(this.preview.includes(area) && { areaPreview: true }),
         ...(this.rooms && { arena: true }),
         ...(this.hunts && { hunts: this.hunts }),
+        ...(this.db.rifts && { rift: true as const }),
       },
       (event) => this.receive(area, event),
       () => {

@@ -72,6 +72,8 @@ The times are from 29 December 2026, one script after the other, on a Windows de
 | `world-hunt-rooms.mjs` | A hunt with two browsers, one of them a phone: the search, the five stages, the lord, a lost connection. `--part` takes one half, `--part=solo --grade=2` goes alone | 4 min |
 | `world-runs.mjs` | Dungeons: alone, in a public pair, asked to leave | 73 s |
 | `world-lords.mjs` | One of the three lords from the door to the reward, a picture of every blow, and what is drawn meanwhile. `--lord=dragon`, `giant` or `fox`, `--hard`, `--party`, `--small`, `--level=low` | 3 to 4 min |
+| `world-rift.mjs` | A rift from its first second to its last with a computer and a phone, on the shore and on the ice lake: the bar against the ledger, and pictures. `--area=shore`, `--lang=en` | 3 min |
+| `world-boards.mjs` | The page of the boards on a computer and on a phone, in both languages, with 70 people on it: everybody by cultivation, the times of a dungeon, the tab of the Tower. Fails when a line runs out to the side. Pictures | 1 min |
 | `world-fights.mjs` | All five guardians of the dungeons by keyboard, nothing skipped. `HK_FIGHT=kiln:1` takes one, and needs 2 to 4 min for it | 3 min |
 | `world-fist.mjs` | The fist fighter: figure, moves, what others see | 68 s |
 | `world-seal.mjs` | The array master, the same way | 35 s |
@@ -148,7 +150,7 @@ No browser and no database. They print tables.
 | Script | What it covers | Time |
 | --- | --- | --- |
 | `world-quick.mjs` | The tests of the open world that belong to the first plan | 35 s |
-| `world-balance.mjs` | Income of 60 trips of 20 minutes for one, two and four players | 11 min |
+| `world-balance.mjs` | Income of 60 trips of 20 minutes for one, two and four players. `--rifts` opens a rift every ten minutes | 11 min |
 | `world-builds.mjs` | The three arts and their variants against each other | 3 min |
 | `world-dungeons.mjs` | Time and income of each guardian. `--kinds=fox --blind` lets the bot guess in the maze | 19 s, and 3 min for the three lords |
 | `world-hunts.mjs` | Whole hunts in every grade, with each calling, alone and in a party: who gets through, and what an hour of them pays | 39 s |
