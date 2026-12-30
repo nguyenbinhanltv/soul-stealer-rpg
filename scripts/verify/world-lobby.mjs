@@ -28,7 +28,7 @@ const faults = () => {
   const side = document.querySelector('.lobby__side');
   if (side.scrollHeight > side.clientHeight + 1) out.push('it scrolls by ' + (side.scrollHeight - side.clientHeight));
   if (side.scrollWidth > side.clientWidth + 1) out.push('it is wider than its place by ' + (side.scrollWidth - side.clientWidth));
-  const parts = within('h1, .lobby__language, .lobby__who, .lobby__mode, .lobby__arms, .lobby__seasons, .lobby__about, .lobby__told, .lobby__acts > *, .lobby__groups button, .lobby__invite header > *, .lobby__invite > p, .lobby__even, .lobby__invite li:first-child');
+  const parts = within('h1, .lobby__language, .lobby__who, .lobby__mode, .lobby__calling, .lobby__arms, .lobby__seasons, .lobby__about, .lobby__told, .lobby__acts > *, .lobby__groups button, .lobby__invite header > *, .lobby__invite > p, .lobby__even, .lobby__invite li:first-child');
   for (const [name, r] of parts) if (r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight) out.push(name + ' is off the screen');
   for (const [i, part] of parts.entries()) for (const other of parts.slice(i + 1)) if (over(part, other)) out.push(part[0] + ' over ' + other[0]);
   for (const [name, r] of within('button')) if (r.width < 43.5 || r.height < 43.5) out.push(name + ' is too small');

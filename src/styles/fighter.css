@@ -114,12 +114,104 @@
   .title__start .title__calling p {
     max-width: 306px;
   }
-  .lobby__box--tower > .lobby__calling {
-    /* Over the whole box, which has one column on the smallest phones. */
-    grid-column: 1 / -1;
+}
+/* In the lobby three modes stand over it, and the way in must not be pushed off the page. So what is chosen here stands closer
+   together, and in a low window more so. */
+.lobby__box:has(> .lobby__calling) {
+  gap: clamp(2px, 4.5vh - 26px, 14px) var(--space-6);
+}
+.lobby__box--tower > .lobby__calling {
+  grid-column: 1 / -1;
+}
+.lobby__calling .choice__option {
+  min-height: 44px;
+}
+/* How he plays stands right under his name, in the lower end of the target. */
+.lobby__box--tower .lobby__calling .choice--words .choice__option::after {
+  bottom: 9px;
+}
+.lobby__calling p {
+  margin-top: calc(-1 * var(--space-4));
+}
+/* What the arms are is said beside their label, and in a low window not at all: it is in the names of the buttons as well. */
+.lobby__calling ~ .lobby__arms {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0 var(--space-6);
+}
+.lobby__calling ~ .lobby__arms p {
+  overflow: hidden;
+  max-height: clamp(0px, (100vh - 680px) * 20, 40px);
+}
+.lobby__calling ~ .lobby__arms .lobby__label {
+  align-self: center;
+  white-space: nowrap;
+}
+.lobby__calling ~ .lobby__arms .choice {
+  grid-row: 2;
+  grid-column: 1 / -1;
+  margin-bottom: 0;
+}
+@media (--small) {
+  .lobby__box:has(> .lobby__calling) {
+    row-gap: var(--space-1);
   }
-  .lobby__calling p {
-    margin: 0;
+  .lobby__calling ~ .lobby__arms {
+    display: block;
+  }
+}
+@media (--upright-tight), (--side-tight) {
+  .lobby__calling .choice {
+    flex-wrap: nowrap;
+    gap: 0;
+    margin-left: calc(-1 * var(--space-3));
+  }
+  .lobby__calling .choice__option {
+    padding: 0 var(--space-3);
+    white-space: nowrap;
+  }
+  .lobby__box--tower .lobby__calling .choice--words .choice__option::after {
+    right: var(--space-3);
+    left: var(--space-3);
+  }
+  /* One row, and it slides. The last name that is in sight is cut, which shows that there are more. */
+  .lobby__calling ~ .lobby__arms .choice {
+    width: auto;
+    max-width: none;
+    flex-wrap: nowrap;
+    overflow: auto hidden;
+    scrollbar-width: none;
+  }
+  .lobby__calling ~ .lobby__arms .choice__option {
+    flex: none;
+  }
+  .lobby__calling ~ .lobby__seasons .button {
+    line-height: 1.1;
+  }
+}
+/* On the narrowest the way in, the trial and the way back still share their rows. */
+@media (--upright-tight) {
+  .lobby__calling .calling-sign {
+    display: none;
+  }
+  .lobby__box:has(> .lobby__calling) {
+    margin-right: calc(-1 * var(--space-6));
+  }
+  .lobby__calling ~ .lobby__seasons {
+    gap: var(--space-2);
+  }
+  .lobby__calling ~ .lobby__seasons .button {
+    font-size: var(--type-3);
+  }
+  .lobby__calling ~ .lobby__acts {
+    gap: 0 var(--space-3);
+  }
+  .lobby__calling ~ .lobby__acts .button--primary {
+    padding: 0 clamp(10px, 8vw - 16px, 18px) 2px;
+    font-size: var(--type-5);
+  }
+  .lobby__calling ~ .lobby__acts .button:not(.button--primary) {
+    font-size: var(--type-4);
   }
 }
 /* There all five kinds of arms have to stand in one row, or the way in is pushed off the page. */
