@@ -368,7 +368,7 @@ function live(name, seed) {
         once('Tự giải ' + itemOf('form', form));
       }
     } else if (step.kind === 'run')
-      return dungeon(step.title.startsWith('Lò chìm') ? 'kiln' : 'palace', left, step.title.endsWith('Hiểm'));
+      return dungeon(Object.keys(runs.expeditions).find((k) => step.title.startsWith(read(runs.doorSaid(k)))), left, step.title.endsWith('Hiểm'));
     else if (step.kind === 'pet') {
       const s = j.stable;
       const want = ['fox', 'horse', 'bird', 'deer'].find((k) => !s.owned.includes(k) && step.title === nameOf(k));

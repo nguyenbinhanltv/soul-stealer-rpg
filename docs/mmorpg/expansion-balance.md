@@ -164,7 +164,9 @@ Ba món từng vượt 5% khi có ngã và bốn chiêu. Đổi lúc luật có 
 - Ngọc Song Đăng giảm máu mất trước thủ lĩnh của người đỡ tốt từ 24 xuống 18–19 mỗi phút, và thắng Đôi hộ đăng 12 trong 12 trận thay vì 4 tới 9.
 - Ngọc Vọng Chuông giúp nhiều nhất về máu: người đỡ tốt mất 12 tới 15 thay vì 24 máu mỗi phút trước thủ lĩnh. Đỡ tốt mà không mặc gì vẫn thắng 88 tới 93 trong 96 trận, nên không món nào là bắt buộc.
 
-Lượt trước đó, ngày 29/12/2026 với một chiêu (`--seeds=16 --hunts=12`), là lượt cuối đo cả cặp áo và ngọc. Cặp nhanh nhất là Võ phu với Ngọc Song Đăng ở Đôi hộ đăng, 2,8%, áo nào cũng vậy. Áo Bóng Lò không làm ai nhanh hơn chính mình quá 1,8% ở một thủ lĩnh hay 1,7% trong rừng trúc. Người lướt giỏi mà đỡ kém mất ít máu hơn 2% tới 12% trước thủ lĩnh và 16% tới 46% trong rừng trúc. Người đỡ giỏi không được gì thêm.
+Cặp áo và ngọc với bốn chiêu: ngày 31/12/2026, lệnh không thêm tham số (4 trận mỗi thủ lĩnh, 2 lượt săn) đạt. Ít lượt như vậy thì chỉ phần chắc chắn vượt 5% mới bị tính, nên nó chỉ loại được cặp mạnh hơn hẳn.
+
+Lượt trước đó, ngày 29/12/2026 với một chiêu (`--seeds=16 --hunts=12`), đo cả cặp áo và ngọc. Cặp nhanh nhất là Võ phu với Ngọc Song Đăng ở Đôi hộ đăng, 2,8%, áo nào cũng vậy. Áo Bóng Lò không làm ai nhanh hơn chính mình quá 1,8% ở một thủ lĩnh hay 1,7% trong rừng trúc. Người lướt giỏi mà đỡ kém mất ít máu hơn 2% tới 12% trước thủ lĩnh và 16% tới 46% trong rừng trúc. Người đỡ giỏi không được gì thêm.
 
 `node scripts/verify/world-dungeons.mjs --worn=<áo>,<ngọc>` đo thu nhập phụ bản khi cả nhóm mặc cùng bộ và có đủ năm hồn. Cả 29 bộ, đơn và đôi, cho cao nhất 1.116 tu vi mỗi giờ, dưới mức 1.122 cho phép.
 
@@ -436,6 +438,7 @@ Máy i5-12400F, 12 luồng, node v24.22.3. "Trước" là bản `773afe0f`, "sau
 | Tầng trung vị của ba lớp trong Tháp cách nhau tối đa 10% | | Người mới 7,1%, người khá 0%, người giỏi 3,7% | Trên `main` `50a3fc63`: `tower-balance.mjs --runs=192 --from=80000`, riêng người giỏi `--runs=768` |
 | Tro của Tháp và Võ Đài cộng lại tối đa 210 mỗi ngày | 210 | 210 | `DAILY_ASH` trong `src/tower/rewards.ts`, máy chủ cắt phần vượt. `tests/world/books.test.ts` |
 | 300 giây đánh liên tục: 95% khung hình tối đa 20 ms ở mức vừa, 33,3 ms ở mức thấp. Bộ nhớ không phình sau 30 phút | | Mức thấp đạt cả ba chế độ, 19,4–22,7 ms. Mức vừa đạt khi máy còn rảnh một nửa: 17,9 ở Thế Giới Mở, 17,8 ở Võ Đài, 18,5 ở Tháp. **Vượt khi việc khác chiếm hơn 70% máy**, tới 36,3 ms. Từ phút 5 tới phút 30 trang giữ thêm 0,6 MB ở Võ Đài và 1,6 MB ở Thế Giới Mở | [Số đo từng lượt](../web-perf-report.md) |
+| Người chơi theo “Việc kế” không quá 14, 13, 7, 6 buổi liền mà không có gì mới, khi chơi 10, 20, 40, 60 phút mỗi ngày | 28, 9, 5, 4 | 10, 10, 5, 4 | `world-years.mjs`, 5 hạt giống mỗi nhịp, 365 ngày. Máy đấu trong lệnh này không biết cửa của ba thủ lĩnh Tháp nên cứ vào lại Điện Vọng Chuông. Sửa lệnh, không đổi luật chơi |
 | Áo, ngọc không làm ai nhanh hơn 5% | 10,2% | 4,4% trước một thủ lĩnh, 3,1% trong rừng trúc | `world-relics.mjs`, xem [mục áo và ngọc](#relics) |
 
 - **Tháp, người giỏi:** 192 lượt đầu cho 12,0%, vì tầng trung vị của Võ phu rơi vào 25. Thêm 576 lượt nữa thì thành 27, 28 và 28. Trung bình Võ phu thấp hơn Kiếm Sĩ 6%. Không số nào của Tháp bị đổi ở đây.
