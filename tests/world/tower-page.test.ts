@@ -41,6 +41,9 @@ async function openBoard() {
   shelf.own = shelf.put((await bundleRules()).code);
   const judge = new Judge(store, shelf);
   const server = createServer(createApi({ store, judge, signer: new Signer(secret) }, () => clock.now));
+  // The runs are played in this very process. On a slow machine that takes longer than an idle connection is kept, and the
+  // next request would go out on one that is just being closed.
+  server.keepAliveTimeout = 0;
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
   closing.push(() => {
     judge.close();
