@@ -18,13 +18,13 @@ import { restOf, type Reason } from '../world/skills';
 import { voiceOf } from '../world/voice';
 import { LOW_HEALTH } from './hud/Vitals';
 import { ActionHint, KeyHint } from './parts/Button';
-import { Icon, type IconName } from './parts/icons';
+import { Icon } from './parts/icons';
 import { Cool, Hex } from './parts/Hex';
 import { Mark } from './parts/Mark';
 import { Meter } from './parts/Meter';
 import { tap } from './parts/tap';
 import { Coin, Vital } from './parts/Vital';
-import { looks } from './crafts';
+import { BLOWS, looks } from './crafts';
 import { bearing, craftOf, hostile, response, skillsShown } from './worldHud';
 import type { Team } from './WorldPanels';
 import sword from './portraits/sword.png';
@@ -32,11 +32,6 @@ import fist from './portraits/fist.png';
 import seal from './portraits/seal.png';
 
 const faces = { sword, fist, seal };
-export const BLOWS = {
-  sword: ['slash', 'volley'],
-  fist: ['fist', 'rush'],
-  seal: ['brush', 'array'],
-} as const satisfies Record<Calling, readonly IconName[]>;
 
 type Live = { hero: Hero; frame: Frame; self: Pose };
 export function Readout({

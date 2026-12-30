@@ -4,6 +4,7 @@
  * burns the fervor away, and every soul devoured meanwhile keeps it turning.
  */
 import { isHome, moveTo, pointAt, setBladePhase, settleRoll } from './blade';
+import { callingOf } from './callings';
 import { damageOf, strikeEnemy } from './combat';
 import { TICK, WHEEL } from './config';
 import { isAlive, isAloft, isHeavy } from './enemies/common';
@@ -40,6 +41,7 @@ const PUSH_DECAY = share(9);
 
 /** A chance once taken up lapses only well below the point where it arose, so it does not flicker. */
 export function weighFervor(w: World): void {
+  if (!callingOf(w).blades) return;
   const { soul, volley, wheel } = w.state;
   const before = wheel.ready;
   wheel.ready = volley.phase !== 'wheel' && soul.fervor >= (before ? WHEEL.lapses : WHEEL.ready);

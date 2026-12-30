@@ -12,7 +12,7 @@ import { cutBySteel } from './grove';
 import { covers, erase, paint } from './hazards';
 import { countDown, EPSILON, length, turnBetween } from './math';
 import { releaseSouls } from './orbs';
-import { isPiercing } from './thrust';
+import { isUnderWay } from './passing';
 import { healPlayer, strikePlayer } from './vitals';
 import { emit, nextId, type Ferry, type World } from './world';
 
@@ -200,7 +200,7 @@ function shove(ferry: Ferry, body: { x: number; z: number; vx: number; vz: numbe
 
 function clearTheWay(w: World, ferry: Ferry): void {
   const { enemies, player } = w.state;
-  if (player.action !== 'dash' && player.action !== 'issen' && player.action !== 'ride' && !isPiercing(player)) shove(ferry, player, PLAYER.radius);
+  if (player.action !== 'dash' && player.action !== 'issen' && player.action !== 'ride' && !isUnderWay(player)) shove(ferry, player, PLAYER.radius);
   for (const enemy of enemies) if (enemy.anim !== 'death' && Math.abs(enemy.y) < OVER_IT) shove(ferry, enemy, enemy.radius);
 }
 

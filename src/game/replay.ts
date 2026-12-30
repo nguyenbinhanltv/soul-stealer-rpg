@@ -20,6 +20,8 @@ export interface RunDetails {
   /** His blades in the end, the best first. */
   blades: [BladeArchetype, BladeTier][];
   blessings: Partial<Record<BlessingId, number>>;
+  /** Nội Lực, for whoever has that instead of blades. */
+  force?: number;
 }
 
 export interface Outcome {
@@ -32,7 +34,7 @@ export interface Outcome {
 }
 
 /** What a run has come to so far. Points and kills are whole numbers. */
-export function outcomeOf({ wave, rank, stats, calling, biome, omen, blades, blessings }: SimState): Outcome {
+export function outcomeOf({ wave, rank, stats, calling, biome, omen, blades, blessings, fist }: SimState): Outcome {
   return {
     wave: wave.number,
     points: rank.points,
@@ -45,6 +47,7 @@ export function outcomeOf({ wave, rank, stats, calling, biome, omen, blades, ble
       bosses: stats.bossKills,
       blades: blades.map(({ archetype, tier }): [BladeArchetype, BladeTier] => [archetype, tier]).sort(([, a], [, b]) => b - a),
       blessings: Object.fromEntries(Object.entries(blessings).filter(([, level]) => level > 0)),
+      ...(fist && { force: fist.force }),
     },
   };
 }

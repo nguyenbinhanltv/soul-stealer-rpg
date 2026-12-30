@@ -33,10 +33,13 @@ export default {
     lotus: `Huyết Liên (${gifts.lotus})`,
     swords: `Ngự Kiếm (${gifts.swords})`,
     bones: `Thiết Cốt (${gifts.bones})`,
+    aftershock: `Dư Chấn (${gifts.aftershock})`,
+    twinforce: `Hồi Kình (${gifts.twinforce})`,
     storm: 'Phong Lôi (Wind and thunder)',
     moonlit: 'Nguyệt Kiếm (Moonlit blades)',
     tide: 'Thủy Hỏa (Water and fire)',
     mail: 'Liên Giáp (Lotus mail)',
+    upheaval: 'Chấn Kình (Quaking force)',
 
     husk: foes.husk,
     wisp: foes.wisp,

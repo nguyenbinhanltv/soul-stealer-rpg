@@ -1,0 +1,169 @@
+/** What the page makes of a run of the fist fighter: what is fetched for him and when, and what is heard, felt and seen of blows without a blade. */
+import { Scene } from 'three';
+import { describe, expect, it, vi } from 'vitest';
+import { cueFor } from '../src/audio/cues';
+import { SOUNDS } from '../src/audio/sounds';
+import { AssetScheduler, family, groups } from '../src/engine/AssetScheduler';
+import { Feeling } from '../src/engine/feel';
+import { CALLING_ORDER } from '../src/game/config';
+import { createSim } from '../src/game/sim';
+import { lordOf } from '../src/game/signs';
+import type { CallingId, GameEvent, LordKind, SimState } from '../src/game/types';
+import { openingOf } from '../src/render/assets';
+import { cuts } from '../src/render/callings';
+import type { FrameInfo, RenderContext } from '../src/render/contracts';
+import { LATE_MODELS, Latecomer, OWN_MODELS } from '../src/render/late';
+import { Severed } from '../src/render/severed';
+import { heard, skills } from '../src/world/crafts/fist';
+import type { Heard } from '../src/world/frames';
+import { FistBot } from './bot';
+import { Field, only } from './field';
+
+/** Everything that happens in so many seconds of his, played by a bot. */
+function fight(seed: number, seconds: number, wave = 6): GameEvent[] {
+  const field = new Field({ seed, waves: true });
+  field.sim.startRun({ seed, calling: 'fist' });
+  field.sim.debug.gotoWave(wave);
+  field.sim.debug.setInvulnerable(true);
+  const bot = new FistBot(seed);
+  return Array.from({ length: seconds * 60 }, () => field.tap(bot.decide(field.state))).flat();
+}
+const played = fight(5, 90);
+const slash: GameEvent = { type: 'slash', x: 1, z: 0, facing: 0, combo: 0, form: 'fall', range: 3, halfAngle: 1, duration: 0.3, burst: false, drawn: false };
+
+describe('what is fetched for him', () => {
+  it('every calling opens with its own models and nobody else\'s', () => {
+    for (const calling of CALLING_ORDER) {
+      const opening = openingOf(calling);
+      for (const other of CALLING_ORDER) for (const model of OWN_MODELS[other]) expect(opening.includes(model), `${calling} ${model}`).toBe(other === calling);
+      for (const model of LATE_MODELS) expect(opening).not.toContain(model);
+    }
+    // Nothing else tells them apart.
+    const common = CALLING_ORDER.map((id) => openingOf(id).filter((name) => !OWN_MODELS[id].includes(name)).sort());
+    for (const all of common) expect(all).toEqual(common[0]);
+  });
+
+  /** A run on its way to such a lord. The first is the same for everybody, so this is the second. */
+  const SECOND = 6;
+  const before = (calling: CallingId, kind: LordKind) => {
+    const seed = Array.from({ length: 60 }, (_, i) => i + 1).find((n) => lordOf(n, SECOND) === kind)!;
+    const sim = createSim();
+    sim.startRun({ seed, calling });
+    sim.state.wave.number = SECOND;
+    return sim;
+  };
+  /** All that is fetched if nobody asks for anything. */
+  const unasked = (opened: CallingId, { state }: { state: Readonly<SimState> }) => {
+    const plan = new AssetScheduler(opened);
+    const all: string[] = [];
+    for (let pack = plan.next(state); pack; pack = plan.next(state)) {
+      all.push(pack);
+      plan.ready.add(pack);
+    }
+    return all;
+  };
+
+  it('the ronin comes for the fist fighter only if his reflection is the next lord, and the fist fighter never comes for the ronin', () => {
+    expect(unasked('sword', before('sword', 'dragon'))).toEqual(['lords', 'crowd', 'field']);
+    expect(unasked('sword', before('sword', 'rival'))).not.toContain('fist');
+    expect(unasked('fist', before('fist', 'dragon'))).toEqual(['lords', 'crowd', 'field']);
+    expect(unasked('fist', before('fist', 'rival'))[0]).toBe('sword');
+  });
+
+  it('a fight waits for whoever plays, and for a rival or his soul', () => {
+    const sim = before('fist', 'dragon');
+    const plan = new AssetScheduler('sword');
+    expect(plan.needed(sim.state)).toBe('fist');
+    plan.ready.add('fist');
+    expect(plan.needed(sim.state)).toBeUndefined();
+    const alone = new AssetScheduler('fist');
+    sim.debug.spawn('rival', 3, 3);
+    expect(alone.needed(sim.state)).toBe('sword');
+    alone.ready.add('sword');
+    expect(alone.needed(sim.state)).toBeUndefined();
+  });
+
+  it('what is drawn of him alone waits for his own models', () => {
+    for (const name of ['fist figure', 'fist effects']) expect(groups[family(name) as keyof typeof groups]).toBe(OWN_MODELS.fist);
+    for (const name of ['sword figure', 'sword rival', 'sword myriad', 'guardian rival']) expect(groups[family(name) as keyof typeof groups]).toBe(OWN_MODELS.sword);
+  });
+
+  it('and is hidden and told nothing while somebody else plays', () => {
+    const inner = { name: 'inner', onEvent: vi.fn(), update: vi.fn(), dispose: vi.fn() };
+    const scene = new Scene();
+    const system = new Latecomer({ scene } as unknown as RenderContext, 'fist effects', () => inner, 'fist').open();
+    const as = (calling: CallingId) => ({ calling }) as SimState;
+    system.onEvent(slash, as('sword'));
+    system.update({} as FrameInfo, as('sword'));
+    expect(scene.children[0].visible).toBe(false);
+    expect(inner.onEvent).not.toHaveBeenCalled();
+    expect(inner.update).not.toHaveBeenCalled();
+    system.onEvent(slash, as('fist'));
+    system.update({} as FrameInfo, as('fist'));
+    expect(scene.children[0].visible).toBe(true);
+    expect(inner.onEvent).toHaveBeenCalledOnce();
+    expect(inner.update).toHaveBeenCalledOnce();
+  });
+});
+
+describe('what is heard of him', () => {
+  const acts = only(played, 'act');
+
+  it('every skill sounds as in the open world, at the same moments', () => {
+    expect(new Set(acts.map(({ skill }) => skill)).size).toBeGreaterThan(4);
+    for (const act of acts) {
+      const wanted: Heard | null | undefined = act.skill === 'rush' ? skills.rush.marks.sound[act.stage] : heard(act.skill, act.stage);
+      expect(cueFor(act, false, true), `${act.skill} ${act.stage}`).toEqual(wanted ? { sound: wanted.name, rate: wanted.rate, gain: wanted.gain, x: act.x } : null);
+    }
+  });
+
+  it('a fist meets a body where a blade would cut it, and the ground he strikes is heard once', () => {
+    const [hit] = only(played, 'hit').filter(({ source, crit }) => source === 'katana' && !crit);
+    expect(cueFor(hit, false, true)).toMatchObject({ sound: 'fist' });
+    expect(cueFor(hit)).not.toMatchObject({ sound: 'fist' });
+    const ground = { type: 'groundImpact', x: 0, z: 0, radius: 3, hostile: false } as unknown as GameEvent;
+    expect(cueFor(ground, false, true)).toBeNull();
+    expect(cueFor({ ...ground, hostile: true } as GameEvent, false, true)).toMatchObject({ sound: 'boom' });
+  });
+
+  it('a whole fight of his has only known sounds at sane pitches', () => {
+    for (const event of played) {
+      const cue = cueFor(event, false, true);
+      if (!cue) continue;
+      expect(SOUNDS).toHaveProperty(cue.sound);
+      expect(cue.rate ?? 1).toBeGreaterThan(0.4);
+      expect(cue.rate ?? 1).toBeLessThan(2.6);
+    }
+  });
+});
+
+describe('what is felt and seen of him', () => {
+  it('his great blows push the view the way they go, harder if they meet somebody', () => {
+    const push = (count: number) => new Feeling().of({ type: 'act', skill: 'rush', stage: 2, x: 0, z: 0, toX: 0, toZ: 2, facing: 0, family: 'crush', count })!;
+    expect(push(1).kick!.slice(0, 2)).toEqual([0, 1]);
+    expect(push(1).kick![2]).toBeGreaterThan(push(0).kick![2]);
+    expect(push(1).stop).toBeGreaterThan(0);
+    expect(push(0).stop).toBeUndefined();
+  });
+
+  it('every number is one the camera and the clock can take', () => {
+    const feeling = new Feeling();
+    for (const event of played) {
+      const feel = feeling.of(event);
+      for (const value of [feel?.shake ?? 0, feel?.stop ?? 0, ...(feel?.kick ?? [])]) expect(Number.isFinite(value)).toBe(true);
+      expect(feel?.shake ?? 0).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it('nobody falls in two under his hands, but does so by the lord who serves him', () => {
+    expect([cuts({ calling: 'sword' }), cuts({ calling: 'fist' })]).toEqual([true, false]);
+    const severed = new Severed();
+    const under = played.filter((event) => severed.read(event, true));
+    expect(only(played, 'kill').length).toBeGreaterThan(10);
+    expect(under).toHaveLength(0);
+    const hit = only(played, 'hit')[0];
+    const kill = { type: 'kill', enemyId: hit.enemyId, kind: 'husk', x: 0, y: 1, z: 0, trait: null } as GameEvent;
+    severed.read({ ...hit, source: 'guard' }, true);
+    expect(severed.read(kill, true)).not.toBeNull();
+  });
+});

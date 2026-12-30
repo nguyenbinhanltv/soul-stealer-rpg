@@ -60,6 +60,13 @@ export default areaLike<typeof english>()({
   lordNext: ', ra tay cùng Nhất Thiểm kế tiếp',
   lordRests: ', đang nghỉ',
 
+  force: 'Nội Lực',
+  ronin_fist: names.fist,
+  slash_fist: 'Đánh',
+  soulsFor_fist: 'Hồn tới Nội Lực kế tiếp',
+  lordNext_fist: ', ra tay cùng Liên Hoàn kế tiếp',
+  kneels_fist: 'Đã quỵ. Liên Hoàn kết liễu nó',
+
   floor: 'Tầng {floor}',
   floorOf: 'Bản đồ. Tầng {floor}, {season}',
   lordShort: 'trùm',

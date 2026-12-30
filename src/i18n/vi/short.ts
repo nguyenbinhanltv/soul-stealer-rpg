@@ -20,10 +20,13 @@ export default areaLike<typeof english>()({
   lotus: 'Huyết Liên',
   swords: 'Ngự Kiếm',
   bones: 'Thiết Cốt',
+  aftershock: 'Dư Chấn',
+  twinforce: 'Hồi Kình',
   storm: 'Phong Lôi',
   moonlit: 'Nguyệt Kiếm',
   tide: 'Thủy Hỏa',
   mail: 'Liên Giáp',
+  upheaval: 'Chấn Kình',
 
   husk: 'Thủy Thi',
   wisp: 'Ma Trơi',
@@ -43,6 +46,11 @@ export default areaLike<typeof english>()({
   bamboo: 'trúc đổ',
   ferry: 'lái đò',
   army: 'âm binh',
+
+  rush: 'Song Kình',
+  burst: 'Hộ Thể',
+  quake: 'Địa Chấn',
+  chain: 'Liên Hoàn',
 
   cleave: 'bổ hai nhát',
   leap: 'nhảy bổ',

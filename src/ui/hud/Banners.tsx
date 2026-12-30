@@ -4,7 +4,7 @@
  * the latest banner, so the lanes keep a note from cutting a headline short.
  */
 import { useEffect, useReducer, type Dispatch } from 'react';
-import { useT } from '../../i18n/useT';
+import { useVoice } from '../voice';
 import { inWords } from '../notices';
 import { Brush } from '../parts/Brush';
 import { hud, type HudBanner } from '../store';
@@ -86,7 +86,7 @@ interface BannerProps {
 
 function Banner({ banner, className, dispatch }: BannerProps) {
   const { id, kind, title, sub } = banner;
-  const t = useT('tower');
+  const t = useVoice();
   const hold = HOLD_MS[kind];
   useEffect(() => {
     const timer = setTimeout(() => dispatch({ type: 'expire', id }), hold);
@@ -129,7 +129,7 @@ export function Notes({ banners, dispatch }: { banners: readonly HudBanner[]; di
 
 /** The spoken version, for screen readers. */
 export function Announcer({ banner }: { banner: HudBanner | null }) {
-  const t = useT('tower');
+  const t = useVoice();
   return (
     <div className="sr-only" role="status">
       {banner && (
