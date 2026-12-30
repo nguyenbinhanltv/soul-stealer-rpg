@@ -1,6 +1,8 @@
 /** The rest of the open world opens one group after the other. What is written down for whoever turns the switch, what the
  * checks run with and what somebody finds who has only these switches are one and the same. */
 import { readFileSync } from 'node:fs';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error The scripts that check the running game are plain JavaScript.
 import * as sets from '../../scripts/verify/world-sets.mjs';
@@ -11,7 +13,12 @@ import type { Frame } from '../../src/world/protocol';
 import { deedsOf, lordsOf } from '../../src/world/relics';
 import { leaf, nextRecipe, quest } from '../../src/world/route';
 import { doorsOf } from '../../src/world/runs';
+import { thing } from '../../src/world/say';
+import { places } from '../../src/world/shore';
 import { barred, journal, storyGoal, storyPin } from '../../src/world/story';
+import { add } from '../../src/world/workshop';
+import { Forge } from '../../src/ui/WorldPanels';
+import { WorldWorkshop } from '../../src/ui/WorldWorkshop';
 import { readOut, shown } from './spoken';
 
 const { closed, groups, setOf } = sets as { closed: string[]; groups: string[]; setOf(group: string): string };
@@ -51,6 +58,7 @@ function* road(on: Feature[]) {
       yield h;
     }
 }
+const atForge = { self: { ...places.forge }, frame: { area: 'shore', combat: false, dead: 0 } };
 const everywhere = ['shore', 'lake'].map((area) => ({ area, camps: [0], gate: { phase: 'rest' }, combat: false }) as unknown as Frame);
 
 describe.each(groups)('with %s open', (group) => {
@@ -124,18 +132,49 @@ it('asks for no dungeon and shows no lord while there is no door to them', () =>
 });
 it('opens the book at what the line above it tells of', () => {
   const h = freshHero('An');
+  unlock(h, requested(setOf('ground')), 0);
   expect(leaf(h)).toBe('skills');
   h.rootKnown = true;
+  /** The pages of the book on which that recipe stands. */
+  const holds = (name: string) =>
+    ['skills', 'gear', 'blades', 'store', 'ink'].filter((tab) =>
+      renderToStaticMarkup(createElement(Forge, { hero: h, ...atForge, send() {}, open() {}, tab, setTab() {} } as never)).includes(`<b>${name}</b>`),
+    );
   for (const [recipe, page] of [
     ['link', 'skills'],
     ['sun', 'gear'],
     ['coal', 'gear'],
     ['anchor', 'skills'],
     ['form', 'skills'],
-    ['ink', 'gear'],
+    ['ink', 'ink'],
   ] as const) {
     expect([nextRecipe(h), leaf(h)]).toEqual([recipe, page]);
+    expect(holds(shown(thing(recipe), h))).toEqual([page]);
     h.owned.push(recipe);
   }
   expect(leaf(h)).toBe('gear');
+});
+it('offers no saddle before there is anything to ride, and says that one waits to whoever has made it', () => {
+  const page = (group: string, own = false) => {
+    const h = freshHero('An');
+    Object.assign(h, { xp: 9000, owned: ['link', 'sun', 'coal'] });
+    unlock(h, requested(setOf(group)), 0);
+    if (own) add(h.journey!.bench!, 'seat', 1, true);
+    return (['materials', 'trade0'] as const).map((tab) =>
+      renderToStaticMarkup(createElement(WorldWorkshop, { hero: h, ...atForge, track() {}, send() {}, jobsFirst: tab === 'trade0', tab } as never)),
+    );
+  };
+  const waits = 'Chỉ hiện khi cưỡi thú. Thú chưa mở.';
+  for (const group of groups.slice(0, groups.indexOf('pets'))) {
+    const [ornaments, trade] = page(group);
+    expect(ornaments).toContain('Chuông gió');
+    expect(ornaments).not.toContain('Yên thêu');
+    // Whoever learns the trade sees it there, with what is missing for it.
+    expect(trade).toMatch(/Yên thêu.*Chỉ hiện khi cưỡi thú\. Thú chưa mở\./);
+    expect(page(group, true)[0]).toContain(waits);
+  }
+  for (const html of page('pets')) {
+    expect(html).toContain('Yên thêu');
+    expect(html).not.toContain(waits);
+  }
 });

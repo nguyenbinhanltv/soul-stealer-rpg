@@ -94,7 +94,10 @@ export function WorldWorkshop({
     );
   // The marks are drawn on the blade, so nobody sees them on a hand wrap or a brush.
   const sword = callingOf(h) === 'sword';
-  const shown = (k: Decor) => (k === 'mold' && !sword ? t('bench.moldSword', { calling: t('glossary.sword') }) : t(`bench.${k}`));
+  /** Of no use to anybody as long as there is nothing to ride. */
+  const waits = (k: Material) => k === 'seat' && !enabled(h, 'pets');
+  const shown = (k: Decor) =>
+    waits(k) ? t('bench.seatWaits') : k === 'mold' && !sword ? t('bench.moldSword', { calling: t('glossary.sword') }) : t(`bench.${k}`);
   const on = enabled(h, 'jobs');
   const [tab, setTab] = useState<Part>(first === 'materials' ? first : jobsFirst && on ? 'jobs' : 'forge');
   const [chosen, choose] = useState(b.refs[h.active].weapon?.id ?? '');
@@ -493,6 +496,7 @@ export function WorldWorkshop({
                       : t('bench.fromCamps'))}
               </p>
               {i > grade && <p className="world-unmet">{t('bench.needsGrade', { n: i + 1 })}</p>}
+              {waits(id) && <p>{t('bench.seatWaits')}</p>}
               {i <= grade &&
                 usable &&
                 !!Object.keys(cost).length &&
@@ -527,6 +531,7 @@ export function WorldWorkshop({
               {decorations.map((k) => {
                 const made = techniques.findIndex(({ id }) => id === k),
                   set = b.decor?.[k];
+                if (waits(k) && set === undefined && !total(b, k)) return null;
                 return (
                   <div className="world-recipe" key={k}>
                     <p>
