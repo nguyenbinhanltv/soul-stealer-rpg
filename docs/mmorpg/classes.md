@@ -155,9 +155,11 @@ Số nằm ở [`crafts/seal.ts`](../../src/world/crafts/seal.ts), luật ở [`
 - **Di Trận không đi qua** băng kín và nước. Chỗ ra bị đá chắn thì lệch sang bên, miễn còn trong vòng trận.
 - **Lực** của Đại Trận và Khai Trận tính từ lực lúc bày trận. Sức làm vỡ tư thế không đổi theo trang bị. Khai Trận chỉ phá khóa Quỷ Môn nếu một trong các nhịp nó gom phá được.
 - **Trang vẽ trước** mọi nhịp của ba chiêu, cả lúc trận đổi chỗ, nở và nổ. Máy chủ không xác nhận trong 0,6 giây, hoặc báo `broken`, thì trận trở lại như cũ. Ai bị trúng thì chờ máy chủ.
+- **Trong mê trận của Cửu Vĩ Hồ** (cờ `lords`), Đại Trận và Khai Trận bấm sau khi sương tan được tính là đòn tự ra, kể cả với trận đặt từ trước. Bấm trước khi sương tan, hoặc nhịp của trận đặt từ trước, thì không tính.
+- **Lặng trước khi nổ:** vành thứ hai của Đại Trận ra hết ở khung 24, băng hoa văn mở xong ở khung 28, rồi không gì động cho tới khung 32.
 - **Màu:** mực, ngọc và màu hệ của trận. Không chiêu nào tô kín vòng: Đại Trận chỉ vẽ mặt trống ở vành từ 3 m tới 5 m, dưới mọi dấu cảnh báo.
 - **Không có tiếng gốc mới,** như Võ phu.
-- **Cân bằng và xem hình:** như Kiếm Sĩ, với `--skills=seal` và `--calling seal`. `node scripts/verify/world-seal.mjs` chơi thử ba chiêu qua máy chủ thật, có người thứ hai đứng nhìn.
+- **Cân bằng và xem hình:** như Kiếm Sĩ, với `--skills=seal` và `--calling seal`. Hai cảnh `shift_wide` và `unseal_wide` chụp Di Trận và Khai Trận với trận đã nở 5 m. `node scripts/verify/world-seal.mjs` chơi thử ba chiêu qua máy chủ thật, có người thứ hai đứng nhìn.
 
 ### Chỗ dành cho từng lớp
 
@@ -177,7 +179,7 @@ Mỗi lớp có tệp riêng, tệp chung chỉ nối chúng lại. Làm chiêu 
 | ---: | --- | --- |
 | 1 | `src/world/crafts/<lớp>.ts` | Thêm một mục vào `skills`. Tên mục là tên dáng gửi qua mạng. Ghi `phases(lấy đà, hiệu lực, thu đòn)`, `cancelFrom`, `buffer`, `cooldown`, `clip`, `marks`. Chỉ dùng một đoạn của clip thì ghi `part` (từ khung nào, tới khung nào, trong bao nhiêu khung), chân không tham gia thì ghi `aloft`. Làm ngã người thì ghi `fells`. Bị ngắt mà từ một khung khác `startup` đã chắc có tác dụng thì ghi `sure`. Giữ `planned: true` cho tới bước 7 |
 | 2 | `scripts/<model>/clips.mjs`, `scripts/assets/contract.json` | Dựng clip và ghi độ dài. Mọi mốc phải nằm trong clip |
-| 3 | `src/world/crafts/<lớp>Rules.ts`, `lacks` trong bảng của lớp | Viết luật, số đọc từ bảng. Mỗi mục của `Rules` đều tùy chọn. Chiêu còn thiếu gì thì `lacks` trả về lý do. Chặn lướt tới `cancelFrom` thì đặt `p.free`, như `begin` trong `swordRules.ts` |
+| 3 | `src/world/crafts/<lớp>Rules.ts`, `lacks` trong bảng của lớp | Viết luật, số đọc từ bảng. Mỗi mục của `Rules` đều tùy chọn. Chiêu còn thiếu gì thì `lacks` trả về lý do. Chặn lướt tới `cancelFrom` thì đặt `p.free`, như `begin` trong `crafts/common.ts`. Buổi tập, cõi hay trận đấu có thể đưa người chơi ra khỏi vùng giữa chiêu rồi trả về sau nhiều giây, nên `step` phải bỏ những gì còn dở, như trong `sealRules.ts` |
 | 4 | `src/world/protocol.ts`, `src/world/wire.ts` | Thường không cần: `z.act` báo chiêu đang ở nhịp nào bằng sự kiện `act`. Chiêu phát loại sự kiện mới thì thêm tên vào `Effect` và vào **cuối** danh sách `kinds`, tối đa 32 loại. Thiếu trong `kinds` thì trang không vẽ gì, và tiếng bị phát sai |
 | 5 | `led` trong bảng của lớp, `src/world/prediction.ts`, `src/world/telegraph.ts` | Nhịp nào trang vẽ trước, dáng hiện ngay khi bấm, và dấu báo cho đối thủ |
 | 6 | `actors/manners.ts`, `worldActor.ts`, `stride` trong `callings.ts`, tệp hình của lớp | Thêm một dòng cho clip vào bảng của lớp: chuyển dáng trong bao lâu, chân có được chạy tiếp hay không, dáng nào thay khi chưa có clip. Sau đó là tốc độ đi, vệt và hạt. Rung và tiếng đọc từ `marks`. Khung phải khớp với `marks` trong bảng |
