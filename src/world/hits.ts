@@ -64,10 +64,12 @@ export const player = (id: string, h: Hero, pos: Point = origin) => {
      * nothing: no third cut comes out of it and no breath after a dodge. `slipped` says that the last one was such a dash. */
     spare: false,
     slipped: false,
-    /** Until when a perfect guard also turns every other blow, with the jade for it. A guard still counts as one. */
+    /** Until when no other blow takes health after a perfect guard, with the jade for it. It still breaks off what he does. */
     turned: 0,
     /** The robe of bones has kept him on his feet, and does so again once he has been in full health. */
     kept: false,
+    /** From when on the robe of the embers may once more carry a cut through a blow. */
+    glows: 0,
     /** Who drew blood last, how much of it a blow brings back and until when, with the jade that does so. */
     owed: undefined as { to: string; back: number; until: number } | undefined,
     cast: 0,

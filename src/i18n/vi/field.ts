@@ -249,6 +249,7 @@ export default areaLike<typeof english>()({
   shielded: 'KHIÊN',
   dodged: 'NÉ',
   parried: 'ĐỠ',
+  spared: 'KHÔNG MẤT MÁU',
   struckBack: 'PHẢN KIẾM',
   struckBack_fist: 'PHẢN QUYỀN',
   struckBack_seal: 'PHẢN PHÙ',

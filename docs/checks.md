@@ -171,12 +171,12 @@ No browser and no database. They print tables.
 | Script | What it covers | Time |
 | --- | --- | --- |
 | `world-quick.mjs` | The tests of the open world that belong to the first plan | 35 s |
-| `world-balance.mjs` | Income of 60 trips of 20 minutes for one, two and four players. `--rifts` opens a rift every ten minutes | 11 min |
+| `world-balance.mjs` | Income of 60 trips of 20 minutes for one, two and four players. `--rifts` opens a rift every ten minutes. `--classes` compares the three callings, `--skilled` with all four skills, and fails when one of them earns over 10% less, alone or as two | 11 min |
 | `world-builds.mjs` | The three arts and their variants against each other | 3 min |
 | `world-dungeons.mjs` | Time and income of each guardian. `--kinds=fox --blind` lets the bot guess in the maze | 19 s, and 3 min for the three lords |
 | `world-hunts.mjs` | Whole hunts in every grade, with each calling, alone and in a party: who gets through, and what an hour of them pays | 39 s |
 | `world-duels.mjs` | The callings against each other in the arena. With `--strict` an uneven pair is a failure | 2 min |
-| `world-relics.mjs` | What robes and jades are worth | 5 min |
+| `world-relics.mjs` | What robes and jades are worth. The run that judges is `--seeds=12 --hunts=24 --pairs=0`: whoever comes out above the limit before one lord fights again with 192 other seeds | 5 min, 50 min for the run that judges |
 | `world-sparring.mjs` | The preview of a duel from both sides | 5 min |
 | `rules-same.mjs` | Runs of the Tower written down with the rules of another checkout, played with those of this one: every state is the same, or it says where not. Only then does what players have saved go on working (`src/storage/compat.ts`) | 10 s for 6 minutes of play |
 | `tower-balance.mjs` | How far the bot gets in the Tower with each calling at three grades of skill, on the same seeds. The middle floors of a grade may lie 10% apart. `--gifts` asks instead whether a gift is taken always or never by the better half of the runs, `--vows` whether Tầng Kiếp is harder with every rule more and leads beyond floor 5 with all three, `--set` tries other numbers. What it said last is below | 8 min for `--runs=192`, 7 min for `--gifts --runs=32` |

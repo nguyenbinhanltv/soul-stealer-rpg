@@ -875,6 +875,9 @@ export class WorldView {
         this.text(e.word, cx, baseline, ink, 16);
       } else if (e.type === 'parry') {
         this.text(e.word, x, y - 32, ink, 16);
+      } else if (e.type === 'hit' && e.word) {
+        // It follows a perfect guard, whose own word still stands over him.
+        this.text(e.word, x, y + 24 - t * 40, ink, 16);
       } else if (e.type === 'hit' || e.type === 'heal') {
         this.text(
           (e.type === 'heal' ? '+' : '−') + e.amount,

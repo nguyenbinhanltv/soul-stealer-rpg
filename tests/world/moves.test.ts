@@ -56,7 +56,7 @@ it('has the numbers of the plan for every move', () => {
   expect(rows('seal')).toEqual({
     ...cuts([8, 0, 16, 24, 0, 0], [11, 0, 20, 31, 0, 0]),
     dash,
-    inscribe: [24, 0, 6, 30, 0, 480],
+    inscribe: [24, 0, 6, 30, 0, 420],
     shift: [8, 8, 12, 28, 18, 360],
     grand: [32, 6, 22, 60, 46, 0],
     unseal: [14, 4, 16, 34, 22, 0],

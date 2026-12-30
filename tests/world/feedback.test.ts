@@ -31,6 +31,11 @@ it('keeps guard, counter, ice and dodge distinct and localizes the answer to eac
   expect(answerText(speakers.vi, { ...parry, type: 'shield' }, false)).toBe('');
   expect(answerText(speakers.vi, { ...parry, type: 'shield' }, false, true)).toBe('KHIÊN');
   expect(answerText(speakers.en, { ...parry, evaded: true }, true)).toBe('DODGE');
+  // Struck without losing health is no parry, and any other hit shows its number instead.
+  for (const preview of [false, true]) {
+    expect(answerText(speakers.vi, { ...hit, hurt: true, amount: 0 }, preview)).toBe('KHÔNG MẤT MÁU');
+    for (const other of [hit, { ...hit, hurt: true }, { ...hit, amount: 0 }]) expect(answerText(speakers.vi, other, preview)).toBe('');
+  }
 });
 
 it('drains color continuously below 30% of current max HP and retains the existing death treatment', () => {

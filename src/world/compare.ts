@@ -103,7 +103,7 @@ export function compareGear(before: Hero, after: Hero) {
       !b.gear.wide
         ? say('craft.wideLost')
         : wideHelps(after)
-          ? say('loadout.whileSweeping', { line: gives })
+          ? gives
           : [gives, say('craft.wideIdle')],
     );
   }

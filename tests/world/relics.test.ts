@@ -27,6 +27,7 @@ import {
   breath,
   deedDone,
   deeds,
+  embers,
   firstSet,
   forestNeed,
   isRelic,
@@ -400,7 +401,7 @@ for (const calling of callings) {
       expect(s.p.dash <= s.z.t).toBe(free);
     }
   });
-  it('Áo Giữ Than lets every blow land under a blow while there is poise left, and none without · ' + calling, () => {
+  it('Áo Giữ Than lets a blow land under a blow while there is poise left, once in half a minute · ' + calling, () => {
     for (const [robe, combo, poise, lands] of [
       [undefined, 2, 30, true],
       [undefined, 1, 30, false],
@@ -419,6 +420,26 @@ for (const calling of callings) {
       for (let i = 0; i < HZ; i++) s.step();
       expect(s.m.hp < hp, `${robe} after blow ${combo} with ${poise}`).toBe(lands);
     }
+    const s = at({ robe: 'ember' });
+    s.m.hp = s.m.max = 10000;
+    /** Whether his cut lands although he is struck in it. */
+    const through = (combo: number) => {
+      while (s.p.until > s.z.t) s.step();
+      Object.assign(s.p, { combo, comboUntil: s.z.t + 60, hp: 100 });
+      s.step(key.slash);
+      s.p.poise = 30;
+      const { hp } = s.m;
+      hurt(s, 5);
+      for (let i = 0; i < HZ; i++) s.step();
+      return s.m.hp < hp;
+    };
+    // The third cut never needed the robe, and leaves it as it is.
+    expect([through(2), s.p.glows]).toEqual([true, 0]);
+    const began = s.z.t;
+    expect([through(0), through(1), through(2)]).toEqual([true, false, true]);
+    expect(s.p.glows - began).toBeGreaterThanOrEqual(embers);
+    while (s.z.t < s.p.glows) s.step();
+    expect([through(1), through(0)]).toEqual([true, false]);
   });
   it('Áo Bóng Lò lets a second dash follow the first, and that one only evades · ' + calling, () => {
     const { total, cooldown } = frameData[calling].dash;
@@ -455,7 +476,7 @@ for (const calling of callings) {
       expect(s.p.branch).toBe(nth === 1);
     }
   });
-  it('Áo Đưa Đò lets the enemies of the field strike one by one · ' + calling, () => {
+  it('Áo Đưa Đò lets no more than two enemies of the field strike at a time · ' + calling, () => {
     const most = (robe: Robe | undefined, child: boolean) => {
       const s = at({ robe }),
         crowd = [0.8, 1.7, 2.6, 3.5].map((turn, i) => s.z.spawn(i === 3 ? 'wisp' : 'husk', offset(s.p, turn, i === 3 ? 6 : 1.6), child)),
@@ -474,7 +495,7 @@ for (const calling of callings) {
       return together;
     };
     expect(most(undefined, false)).toBeGreaterThan(2);
-    expect(most('ferry', false)).toBe(1);
+    expect(most('ferry', false)).toBe(2);
     // The gate sends its children all together.
     expect(most('ferry', true)).toBeGreaterThan(2);
   });
@@ -522,7 +543,7 @@ for (const calling of callings) {
       expect(s.p.still).toBeLessThanOrEqual(s.z.t);
     }
   });
-  it('Ngọc Song Đăng turns every other blow for a second and a half after a perfect guard · ' + calling, () => {
+  it('Ngọc Song Đăng keeps his health, though not his blow, for a second and a half after a perfect guard · ' + calling, () => {
     for (const [jade, safe] of [[undefined, false], ['twin', true]] as const) {
       const s = at({ jade }),
         other = s.z.spawn('husk', offset(s.p, 0.6, 1.5));
@@ -532,13 +553,22 @@ for (const calling of callings) {
       if (!safe) continue;
       // Nothing of this makes a guard count for less, and a late one is no beginning.
       s.m.next = other.next = Infinity;
-      while (s.p.until > s.z.t) s.step();
+      expect(s.p.anim).toBe('hurt');
+      while (Math.max(s.p.until, s.p.immune) > s.z.t) s.step();
       guard(s);
       expect(s.p.anim).toBe('parry_1');
       for (const [wait, hurts] of [[1.4 * HZ, false], [0.2 * HZ, true]] as const) {
         for (let i = 0; i < wait; i++) s.step();
+        Object.assign(s.p, { combo: 0, comboUntil: 0 });
+        s.step(key.slash);
+        expect(s.p.anim).toMatch(/^slash_1/);
+        const { poise } = s.p;
+        s.z.events.length = 0;
         hurt(s, 5);
-        expect(s.p.hp < hp).toBe(hurts);
+        expect([s.p.hp < hp, s.p.poise < poise, s.p.anim]).toEqual([hurts, hurts, 'hurt']);
+        // He is told of a hit, and never of a guard that he did not raise.
+        expect(s.z.events.map((e) => [e.type, e.hurt, e.amount])).toEqual([['hit', true, hurts ? 5 : 0]]);
+        while (s.p.until > s.z.t) s.step();
       }
     }
   });

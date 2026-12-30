@@ -3,8 +3,10 @@
  *
  * node scripts/verify/world-relics.mjs [--seeds=4] [--hunts=2] [--pairs=1|0] [--log=relics]
  * Everybody is held to the limit against himself, with the same way to fight and nothing worn, in the bamboo, over all lords
- * and before each of them. Few dice swing by some percent: there only what is beyond doubt counts. With twelve seeds or
- * twelve hunts the mean itself has to stay below the limit.
+ * and before each of them. Few dice swing by some percent: there only what is beyond doubt counts, and one alone says nothing.
+ * With twelve seeds or twelve hunts the mean itself has to stay below the limit. Before one lord twelve still swing by three
+ * percent and more, and there are over a thousand such means, so some are above it by luck. Whoever is fights sixteen times as
+ * often with other dice, and only that counts. Four times was too few: 48 seeds once said 6%, and 600 said 2%.
  * --lords=3 --sets=shade,twin,shade+twin --seeds=64 looks closer at one fight, with every way for every set. The lords of
  * the Tower are 5 to 7. */
 import { strict as assert } from 'node:assert';
@@ -55,7 +57,7 @@ const mean = (list) => list.reduce((a, b) => a + b, 0) / list.length;
 function gain(a, b) {
   const each = a.map((x, i) => Math.log(x / b[i])),
     middle = mean(each),
-    error = Math.sqrt(mean(each.map((x) => (x - middle) ** 2)) / Math.max(1, each.length - 1));
+    error = each.length < 2 ? Infinity : Math.sqrt(mean(each.map((x) => (x - middle) ** 2)) / (each.length - 1));
   return { most: 100 * (mean(a) / mean(b) - 1), sure: 100 * (Math.exp(middle - 2 * error) - 1) };
 }
 
@@ -268,7 +270,8 @@ async function measure(calling) {
     named = (set) => [set.robe, set.jade].filter(Boolean).join('+');
   assert(asked.every((s) => all.some((set) => named(set) === s)), 'Unknown set');
   const rows = [],
-    tries = Array.from({ length: seeds }, (_, i) => i);
+    tries = Array.from({ length: seeds }, (_, i) => i),
+    more = Array.from({ length: 16 * seeds }, (_, i) => seeds + i + 1);
   for (const way of Object.keys(ways)) {
     let base;
     // Two pieces at once in the quickest ways, and in every way with the piece that adds a dash.
@@ -292,10 +295,15 @@ async function measure(calling) {
       };
       base ??= row;
       const total = (r) => tries.map((i) => r.fights.reduce((sum, list) => sum + list[i], 0)),
-        each = row.fights.map((list, i) => gain(base.fights[i], list)),
+        each = row.fights.map((list, i) => {
+          const found = gain(base.fights[i], list);
+          if (seeds < 12 || found.most <= limit) return found;
+          const often = (worn) => more.map((seed) => lord(worn, way, stages[i], seed).seconds);
+          return { ...gain(often({}), often(set)), was: found.most };
+        }),
         whole = gain(total(base), total(row)),
         road = gain(row.roads, base.roads);
-      Object.assign(row, { lordFaster: whole.most, eachFaster: each.map((g) => g.most), huntFaster: road.most });
+      Object.assign(row, { lordFaster: whole.most, eachFaster: each.map((g) => g.most), huntFaster: road.most, again: each.map((g) => g.was) });
       Object.assign(row, { sure: Math.max(whole.sure, road.sure, ...each.map((g) => g.sure)) });
       rows.push(row);
     }
@@ -334,6 +342,8 @@ else {
   const single = rows.flatMap((r) => r.eachFaster.map((much, i) => ({ much, says: [r.calling, r.way, r.set, 'lord', stages[i], one(much) + '%'].join(' ') })));
   single.sort((a, b) => b.much - a.much);
   console.log('Fastest at a single lord:\n ' + single.slice(0, 12).map((s) => s.says).join('\n '));
+  for (const r of rows)
+    r.again.forEach((was, i) => was && console.log(r.calling, r.way, r.set, 'lord', stages[i], 'looked', one(was) + '%, and with', 16 * seeds, 'others it is', one(r.eachFaster[i]) + '%'));
   assert(rows.every((r) => !r.stuck), 'Some lord was never beaten');
   for (const r of rows) {
     const says = [r.calling, r.way, r.set, 'is faster by more than', limit, 'percent:', one(r.lordFaster), r.eachFaster.map(one), one(r.huntFaster)].join(' ');

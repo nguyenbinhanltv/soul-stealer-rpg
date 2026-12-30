@@ -52,6 +52,7 @@ export default area({
   saysWard_fist: 'Crosses your arms, and you can walk behind them. They stop every blow from the front, and shake a lord whose blow meets them. Each one they stop adds a notch and holds the ward longer. With three notches it goes off by itself. A dash or a fall loses it.',
   saysWardOut: 'Press again while Hộ Thể stands to throw everything it has stopped at the foes ahead. The more notches, the farther and harder.',
   saysQuake: 'Blows that land fill the ring round the button. Once it is full you strike the ground and floor the smaller foes around you. A moment later the same spot bursts again, wider.',
+  saysChainGuard: 'You can guard right after the second blow and skip the last.',
   saysChainThrust: 'For 4 seconds after Song Kình lands: two low blows, then one fist through every foe in line.',
   saysChainPush: 'For 4 seconds after Phát Kình lands: two low blows, then both palms push the smaller foes ahead back.',
   saysChainWhirl: 'For 4 seconds after Địa Chấn lands: two low blows, then one full turn that hits every foe around you.',

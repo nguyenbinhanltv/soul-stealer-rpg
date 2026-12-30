@@ -121,7 +121,7 @@ it('waits as long for the next dash and the next second button', () => {
   expect(each(waits)).toEqual({
     sword: { cast: 210, dash: 51, way: 12, immune: 18 },
     fist: { cast: 210, dash: 51, way: 12, immune: 18 },
-    seal: { cast: 480, dash: 51, way: 12, immune: 18 },
+    seal: { cast: 420, dash: 51, way: 12, immune: 18 },
   });
   expect(waits('fist', true).dash).toBe(42);
 });

@@ -2,6 +2,8 @@
 
 **28/12/2026 · [PR #243](https://github.com/nguyenbinhanltv/soul-stealer-rpg/pull/243).** T00–T13 đã có mã. [Bàn giao gameplay](gameplay-mac.md) thuộc [PR #242](https://github.com/nguyenbinhanltv/soul-stealer-rpg/pull/242) đến `9d079a5`. Phần riêng của #243 gồm công cụ kiểm thử, ảnh và tài liệu sau mốc đó. Giữ `WORLD_FEATURES=realm,classes` và không đặt `WORLD_AREA_PREVIEW` trên bản công khai. Điện thoại chỉ chơi ngang. Màn dọc dùng để thử lời nhắc xoay và khả năng tiếp tục đúng trận khi quay lại ngang.
 
+**Từ 30/12/2026** Bày Trận hồi 7 giây nên Trận sư giữ cự ly ở tuyến Chuông còn kém 7,71%, và Lưỡi rộng đạt ở Bãi đông. Bốn ô ngoài dải đã đo lại với mẫu lớn hơn, có đề xuất. Xem [Thu nhập ở Thế Giới Mở](classes.md#thu-nhập-ở-thế-giới-mở) và [các giới hạn](expansion-balance.md#các-giới-hạn-đo-lại-ngày-30122026). Phần dưới là lúc bàn giao.
+
 **Điểm cần xem trước khi mở rộng.** Trận sư ở tuyến Chuông khi giữ cự ly còn lệch −10,57% tu vi/giờ. Mẫu đấu lớn hơn có bốn trong chín ô theo trình độ ngoài dải 45–55%. Lưỡi rộng giữ +8% ở mọi nơi theo quyết định ngày 28/12, bài dọn Bãi đông khi bật vùng vẫn chưa đạt. Xem [kết quả trên Mac](#kiểm-trên-mac-sau-khi-nhận-bản-tích-hợp). Chưa có người chơi thật thử nhận biết lớp hay lời cảnh báo.
 
 **Chuyển sang Mac.** Đọc [lệnh chạy và lời nhắn cho phiên mới](tarae-mac.md). Lấy đúng nhánh, chạy `pnpm install --frozen-lockfile` rồi `node scripts/verify/world-quick.mjs`. Dùng `open docs/mmorpg/tarae-review/index.html` để xem 18 cặp ảnh, kể cả khi chưa dựng game. Bộ [11 cặp ở T01](tarae-review/t01.html) cũng nằm trong Git.

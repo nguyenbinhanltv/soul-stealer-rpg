@@ -248,6 +248,7 @@ export default area({
   shielded: 'SHIELD',
   dodged: 'DODGE',
   parried: 'PARRY',
+  spared: 'NO HEALTH LOST',
   struckBack: 'PHẢN KIẾM',
   struckBack_fist: 'PHẢN QUYỀN',
   struckBack_seal: 'PHẢN PHÙ',

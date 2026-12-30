@@ -225,9 +225,9 @@ describe('a button that cannot be used', () => {
 
 describe('the page of techniques', () => {
   /** What stands in the list, and what is told of one of them. */
-  const page = async (craft?: Seen, calling: Calling = 'sword', tab?: string) => {
+  const page = async (craft?: Seen, calling: Calling = 'sword', tab?: string, where: Partial<Frame> = {}) => {
     const { each, find, text } = await stage(() =>
-      createElement(Training, { hero: freshHero('An', calling), frame: { ...frame(craft), area: 'shore' }, self: { ...self, calling }, page: 'skills', tab, open() {}, track() {} } as never),
+      createElement(Training, { hero: freshHero('An', calling), frame: { ...frame(craft), area: 'shore', ...where }, self: { ...self, calling }, page: 'skills', tab, open() {}, track() {} } as never),
     );
     return { names: each('B').map(text), list: text(find('hub-skills')), chosen: text(each('SECTION')[0]) };
   };
@@ -256,10 +256,18 @@ describe('the page of techniques', () => {
     expect(speakers.en('world.saysChainPush')).toContain(`For ${secondsOf(chain.window)} seconds`);
     expect((await page(undefined, 'fist')).names).toHaveLength(4);
   });
+  it('says that a guard leads out of Liên Hoàn only where it does', async () => {
+    const duel = { terms: 'duel', blade: 'blades' } as unknown as Frame['duel'];
+    for (const id of ['chain_thrust', 'chain_push', 'chain_whirl']) {
+      const told = async (where?: Partial<Frame>) => (await page({ blows: 0 }, 'fist', id, where)).chosen;
+      expect(await told(), id).toContain('Sau quyền thứ hai có thể đỡ ngay');
+      for (const where of [{ duel }, { duel, arena: true }, { arena: true }] as const) expect(await told(where), id).not.toMatch(/đỡ/);
+    }
+  });
   it('lists those of a master of seals', async () => {
     const { names, list } = await page({ charge: 0 }, 'seal');
     expect(names).toEqual(['Chém', 'Đỡ đòn', 'Di Trận', 'Bày Trận', 'Đại Trận', 'Khai Trận', 'Lướt']);
-    for (const says of ['6 giây', '8 giây', 'Đủ đòn trúng', 'Có trận ở gần']) expect(list).toContain(says);
+    for (const says of ['6 giây', '7 giây', 'Đủ đòn trúng', 'Có trận ở gần']) expect(list).toContain(says);
     const told = async (tab: string) => (await page({ charge: 0 }, 'seal', tab)).chosen;
     // As far and as wide as the rules have it.
     expect(await told('shift')).toMatch(new RegExp(`^Di Trận.*không quá ${reach} m`));

@@ -21,7 +21,6 @@ export default areaLike<typeof english>()({
   softened: '{figure} đã giảm phần vượt ngưỡng',
   setBroken: 'Vỡ bộ {set}',
   setMade: 'Ghép bộ {set}',
-  whileSweeping: '{line} khi quét',
   lightLost: 'Gỡ Nhẹ chân',
   goneWithTwo: '{gear} có nét {line}, nét {other}',
   goneWith: '{gear} có nét {line}',

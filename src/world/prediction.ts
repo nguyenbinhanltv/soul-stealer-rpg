@@ -5,7 +5,7 @@ import type { Family } from './build';
 import type { Form } from './feel';
 import { leap, lunge, moves, rush, stride } from './callings';
 import { gaitOf, groundOf, lackOf, type Needs } from './crafts/craft';
-import { behind, faced, isChain, looks, out, skills as fists, spans } from './crafts/fist';
+import { behind, faced, guardsOut, isChain, looks, out, skills as fists, spans } from './crafts/fist';
 import { between, chosen, glide, isWork, landing, turned, words, type Work } from './crafts/seal';
 import { headed, isWay, myriad, opening, pace, pass, past, ways } from './crafts/sword';
 import { combos, frameData, isDown, moveOf, outOf, second, secondsOf, warning } from './moves';
@@ -318,8 +318,9 @@ export class LocalMotion {
       if (row && why) return;
     }
     const stuck = !winds && tick < outOf(self);
-    if (stuck && skill?.id !== 'ward_out' && !(row && keys & key.slash)) return;
-    if (keys & key.dash && !(row && stuck) && !f.dash && self.anim !== 'dash' && now >= this.dashEnd) {
+    const guards = !f.duel && !skill && !!(keys & key.slash) && guardsOut(self, tick);
+    if (stuck && skill?.id !== 'ward_out' && !(row && keys & key.slash) && !guards) return;
+    if (keys & key.dash && !((row || guards) && stuck) && !f.dash && self.anim !== 'dash' && now >= this.dashEnd) {
       const { total } = dashOf(self);
       begin('dash', total, turns(data) ? Math.atan2(x, z) : undefined);
       this.dashStart = now;
