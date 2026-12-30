@@ -15,6 +15,8 @@ import type { Arms } from './referee';
 import type { Ring } from './ring';
 import type { Entrant, Spar } from './spar';
 
+/** What he will do about a blow, and in which tick. */
+type Plan = { at: number; what: 'guard' | 'dash' | 'ward' };
 /** How somebody plays. Every number is a guess at people, so only how the callings compare means anything. */
 export type Hand = {
   /** Ticks until he acts on what he sees. */
@@ -52,9 +54,10 @@ export const handOf = (level: Level, roll: () => number): Hand => ({
  * the callings were found with are played by two of these, see tests/world/duels.ts. */
 export class Mind {
   private seen = 0;
-  private plan?: { at: number; what: 'guard' | 'dash' | 'ward' };
-  /** What he has made up his mind about, by the tick in which it strikes: from when on he acts on it. */
-  private readonly noted = new Map<number, number>();
+  private plan?: Plan;
+  /** Every blow that he has seen where all skills are allowed, by the tick in which it strikes: from when on he acts on it, and
+   * what he will do if it finds him. */
+  private readonly noted = new Map<number, { from: number; plan?: Plan }>();
   /** Since when he could see that the other one is open. */
   private opening = 0;
   /** The wheel of the other one that he has seen last, and from when on he wants nothing but to get out of it. */
@@ -97,15 +100,15 @@ export class Mind {
     return out + (Math.sin(to - out) >= 0 ? 1.75 : -1.75);
   }
   /** What he does against a blow that he sees coming, if anything. Nobody guards or dashes to the tick. */
-  private answer(lands: number) {
+  private answer(lands: number): Plan | undefined {
     const { hand, roll } = this,
       x = roll(),
       noise = Math.round((roll() + roll() + roll() - 1.5) * 1.6 * hand.off);
-    if (x < hand.guards) return { at: lands - 6 + noise, what: 'guard' as const };
-    if (x < hand.guards + hand.dashes) return { at: lands - 7 + noise, what: 'dash' as const };
+    if (x < hand.guards) return { at: lands - 6 + noise, what: 'guard' };
+    if (x < hand.guards + hand.dashes) return { at: lands - 7 + noise, what: 'dash' };
     // A ward needs less of an eye for the moment than a guard, so he reaches for it as often again.
     const stands = this.p.calling === 'fist' && (this.p.rests.e ?? 0) <= lands - 30 && x < 2 * hand.guards + hand.dashes;
-    return stands ? { at: lands - 22 + noise, what: 'ward' as const } : undefined;
+    return stands ? { at: lands - 22 + noise, what: 'ward' } : undefined;
   }
   /** Whether he is in the wheel of the other one and wants to be out of it. Not everybody thinks of that. */
   private caught(t: number, d: number) {
@@ -213,14 +216,15 @@ export class Mind {
     const { p, foe, hand, roll, noted } = this,
       coming = r.coming(r.fighters.get(p.id)!),
       craft = p.craft!;
-    for (const { lands, from } of coming) {
-      if (noted.has(lands)) continue;
-      noted.set(lands, from + this.about(hand.sees));
-      this.plan ??= this.answer(lands);
-    }
-    if (noted.size > 40) for (const lands of noted.keys()) if (lands < t) noted.delete(lands);
-    const seen = coming.filter((s) => t >= noted.get(s.lands)!),
-      at = seen.filter((s) => touches(s, p)).sort((a, b) => a.lands - b.lands)[0],
+    for (const { lands, from } of coming) if (!noted.has(lands)) noted.set(lands, { from: from + this.about(hand.sees), plan: this.answer(lands) });
+    // One that runs over the ground is still seen after it has struck.
+    if (noted.size > 40) for (const lands of noted.keys()) if (lands < t - 2 * HZ) noted.delete(lands);
+    const seen = coming.filter((s) => t >= noted.get(s.lands)!.from),
+      finds = coming.filter((s) => touches(s, p)).sort((a, b) => a.lands - b.lands),
+      at = finds.find((s) => seen.includes(s)),
+      // He thinks of the first one that finds him. One that goes past him needs no answer.
+      due = finds.map((s) => noted.get(s.lands)!).find(({ plan }) => plan),
+      plan = due?.plan,
       raised = craft.ward;
     let to: number, still = false;
     if (at && !p.warn && !raised) to = this.outOf(at);
@@ -238,21 +242,18 @@ export class Mind {
     }
     to = this.within(r, to);
     if (!still) Object.assign(p.input, { x: Math.sin(to), z: Math.cos(to) });
-    const caught = this.caught(t, d),
-      { plan } = this;
+    const caught = this.caught(t, d);
     if (caught && t >= p.dash && !p.warn && d <= wheel.reach) {
-      this.plan = undefined;
       p.input.keys = key.dash;
       return;
     }
     if (plan && t >= plan.at) {
-      this.plan = undefined;
-      const hits = !!nextBlow(coming, p, t);
-      if (plan.what === 'guard' && !raised) p.input.keys = key.slash;
+      due!.plan = undefined;
+      if (plan.what === 'guard') p.input.keys = raised ? 0 : key.slash;
       else if (plan.what === 'ward') {
         // It stops what comes from where he looks.
-        if (hits && !p.warn) Object.assign(p.input, { x: Math.sin(toward(p, foe)), z: Math.cos(toward(p, foe)), keys: slotKeys.e });
-      } else if (t >= p.dash && hits) {
+        if (!p.warn) Object.assign(p.input, { x: Math.sin(toward(p, foe)), z: Math.cos(toward(p, foe)), keys: slotKeys.e });
+      } else if (t >= p.dash) {
         p.input.keys = key.dash;
         if (distance(offset(p, to, 4), r.center) > ringRadius - 0.5) to = toward(p, r.center);
         Object.assign(p.input, { x: Math.sin(to), z: Math.cos(to) });
