@@ -110,16 +110,24 @@
     padding: 0 var(--space-5) var(--space-3);
     background: rgb(var(--ink) / 0.5);
   }
+  /* As wide as the three beside each other are in English, which is as much as the smallest phone has. */
   .title__start .title__calling p {
-    max-width: none;
+    max-width: 306px;
   }
   .lobby__box--tower > .lobby__calling {
-    display: flex;
-    grid-column: span 2;
-    align-items: center;
-    gap: var(--space-6);
+    grid-column: 1 / -1;
   }
   .lobby__calling p {
     margin: 0;
+  }
+}
+/* There all five kinds of arms have to stand in one row, or the way in is pushed off the page. */
+@media (--side-tight) {
+  .lobby__calling ~ .lobby__arms .choice__option {
+    padding: 0 var(--space-3);
+  }
+  .lobby__calling ~ .lobby__arms .choice {
+    max-width: calc(100% + var(--space-3) + var(--space-6));
+    margin-left: calc(-1 * var(--space-3));
   }
 }
