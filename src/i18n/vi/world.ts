@@ -3,7 +3,7 @@ import { areaLike } from '../phrase';
 import names from './glossary';
 
 export default areaLike<typeof english>()({
-  leave: `Về ${names.tower}`,
+  leave: 'Về sảnh',
   entry: `${names.world} · Bến Đèn`,
 
   noFoe: 'Không có địch trong tầm',

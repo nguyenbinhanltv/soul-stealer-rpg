@@ -13,6 +13,7 @@ import type run from './run';
 import type school from './school';
 import type short from './short';
 import tales from './tales';
+import type world from './world';
 
 export default {
   short: linesLike<typeof short>()({
@@ -83,5 +84,8 @@ export default {
   }),
   school: linesLike<typeof school>()({
     earning: 'Earn 1 XP per kill, 2 per perfect defense and 5 extra per boss. Up to 100 XP per run, saved on defeat, retry or return to the lobby.',
+  }),
+  world: linesLike<typeof world>()({
+    leave: 'Back to the lobby',
   }),
 } as const;

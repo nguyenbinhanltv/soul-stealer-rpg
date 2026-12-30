@@ -273,7 +273,7 @@ const parts = {
     };
     await press('start');
     await titled(p, 'Thế Giới Mở');
-    await walkTo('down', ['Cài đặt', 'Riêng tư', 'Về Tháp Vô Hạn']);
+    await walkTo('down', ['Cài đặt', 'Riêng tư', 'Về sảnh']);
     await walkTo('left', ['Cài đặt'], 4);
     await press('south');
     await titled(p, 'Cài đặt');

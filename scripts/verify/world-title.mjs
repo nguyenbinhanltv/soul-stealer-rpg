@@ -98,7 +98,7 @@ try {
     heap.push(row.jsMiB);
     assert.deepEqual(models.repeats, []);
     await page.keyboard.press('Escape');
-    await page.getByRole('button', { name: 'Về Tháp Vô Hạn', exact: true }).click();
+    await page.getByRole('button', { name: 'Về sảnh', exact: true }).click();
     await original().waitFor();
     assert.equal(await page.locator('.world-stage').count(), 0);
   }
