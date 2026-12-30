@@ -1,5 +1,6 @@
+import type { Say } from '../i18n';
+import { linesFor } from '../ui/words';
 import type { Effect } from '../world/protocol';
-import { voice } from '../world/voice';
 import { HOSTILE_COLOR, SLASH_COLOR, SOUL_COLOR } from './palette';
 
 /** The light that an event throws on whoever stands around. Only what hurts him is warm. */
@@ -8,11 +9,11 @@ export function flashColor(e: Effect) {
   return e.hurt ? HOSTILE_COLOR : SLASH_COLOR;
 }
 
-export function answerText(e: Effect, preview = false, led = preview) {
-  if (e.type === 'shield') return led ? 'KHIÊN' : '';
+export function answerText(t: Say, e: Effect, preview = false, led = preview) {
+  if (e.type === 'shield') return led ? t('field.shielded') : '';
   if (e.type !== 'parry') return '';
-  if (preview && e.amount === undefined) return e.evaded ? 'NÉ' : '';
-  return e.amount ? voice(e.by ?? 'sword')('Phản Kiếm').toLocaleUpperCase('vi') : 'ĐỠ';
+  if (preview && e.amount === undefined) return e.evaded ? t('field.dodged') : '';
+  return e.amount ? linesFor(t, e.by)('field.struckBack') : t('field.parried');
 }
 
 /** Match the pond's low-health treatment, leaving HUD and warning labels at full color. */

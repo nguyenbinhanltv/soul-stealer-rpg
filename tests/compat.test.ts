@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { bundleRules } from '../scripts/rules';
 import { checkpoint, saveCheckpoint } from '../src/engine/checkpoint';
 import { journal } from '../src/engine/history';
+import { CALLING_ORDER } from '../src/game/config';
 import { outcomeOf, replay, type Outcome } from '../src/game/replay';
 import { createSim } from '../src/game/sim';
 import { openTape, recorded } from '../src/game/tape';
@@ -14,9 +15,12 @@ import { slots } from '../src/storage/database';
 import { importProfile, portable } from '../src/storage/portable';
 import { Bot } from './bot';
 
-/** The version that the players had until Xuyên Vân came, and the one after it, whose runs did not say what somebody fights as. */
+/** The version that the players had until Xuyên Vân came, the one after it, whose runs did not say what somebody fights as, and the
+ * last one that knew nobody but the swordsman, and the one that knew the fist fighter but not the master of seals. */
 const BEFORE = '89316244f358ac4d';
 const UNCALLED = '9c36874c0c1a41bb';
+const ALONE = '84c39c1f8b024c87';
+const TWO = '35b9a53319686d38';
 
 beforeEach(() => {
   const kept = new Map<string, string>();
@@ -34,10 +38,10 @@ it('knows the name of the rules, so that nobody gives them a new one without a t
 }, 60_000);
 
 it('takes what the versions before have saved, and nothing it does not know', () => {
-  for (const name of [TODAY, UNCALLED, BEFORE, '94cc84aa8d26f7fe', 'dde75c490a95143d']) expect(compatible(name, TODAY)).toBe(true);
+  for (const name of [TODAY, TWO, ALONE, UNCALLED, BEFORE, '94cc84aa8d26f7fe', 'dde75c490a95143d']) expect(compatible(name, TODAY)).toBe(true);
   expect(compatible('0123456789abcdef', TODAY)).toBe(false);
-  // A page from before knows neither the skill nor the callings, and must not play a tape that has them.
-  for (const name of [BEFORE, UNCALLED]) expect(compatible(TODAY, name)).toBe(false);
+  // A page from before does not know the skill or the callings, and must not play a tape that has them.
+  for (const name of [BEFORE, UNCALLED, ALONE, TWO]) expect(compatible(TODAY, name)).toBe(false);
 });
 
 it('goes on with a run that the version before has left unfinished', () => {
@@ -59,7 +63,7 @@ it('goes on with a run that the version before has left unfinished', () => {
 });
 
 /** What the state has got since those versions. All the rest has to be the same to the last digit. */
-const SINCE = new Set(['calling', 'thrust', 'thrustLeft', 'thrustBuffer']);
+const SINCE = new Set(['calling', 'thrust', 'thrustLeft', 'thrustBuffer', 'aftershock', 'twinforce', 'gather', 'eye']);
 const print = (state: SimState) =>
   createHash('sha256')
     .update(
@@ -78,11 +82,16 @@ const bytesOf = (tape: string) => Uint8Array.from(atob(tape), (c) => c.charCodeA
  */
 type Kept = { rules: string; saved: { ticks: number; state: string }; end: { ticks: number; state: string; outcome: Outcome }; file: string };
 
-it.each([BEFORE, UNCALLED])('opens a file that %s has written, and goes on from there to the same end', async (name) => {
+it.each([
+  [BEFORE, 'sword'],
+  [UNCALLED, 'sword'],
+  [ALONE, 'sword'],
+  [TWO, 'fist'],
+])('opens a file that %s has written of the %s, and goes on from there to the same end', async (name, calling) => {
   const kept = JSON.parse(readFileSync(new URL(`./fixtures/kept/${name}.json`, import.meta.url), 'utf8')) as Kept;
   await importProfile(kept.file, TODAY);
   const saved = checkpoint(TODAY)!;
-  expect(saved).toMatchObject({ rules: name, ticks: kept.saved.ticks, calling: 'sword' });
+  expect(saved).toMatchObject({ rules: name, ticks: kept.saved.ticks, calling });
 
   const sim = recorded(createSim());
   const next = sim.resumeTape(bytesOf(saved.tape), saved.seed);
@@ -90,7 +99,7 @@ it.each([BEFORE, UNCALLED])('opens a file that %s has written, and goes on from 
   expect([sim.state.tick, print(sim.state)]).toEqual([kept.saved.ticks, kept.saved.state]);
 
   const [run] = journal().entries;
-  expect(run).toMatchObject({ rules: name, wave: kept.end.outcome.wave, details: { calling: 'sword' } });
+  expect(run).toMatchObject({ rules: name, wave: kept.end.outcome.wave, details: { calling } });
   expect(replay(bytesOf(run.tape!), run.seed, run.ticks)).toMatchObject(kept.end.outcome);
   // The rest of it, by the same hand. The recorder rounds the stick towards the middle, so it has to be pushed a hair further.
   const hair = 1 + 1e-9;
@@ -106,7 +115,7 @@ it.each([BEFORE, UNCALLED])('opens a file that %s has written, and goes on from 
   // What is written down from here on says whose it is, and is a run of today.
   const tape = sim.takeTape()!;
   expect(replay(tape, run.seed, run.ticks)).toEqual(outcomeOf(sim.state));
-  expect(() => replay(Uint8Array.from([tape[0] + 1, ...tape.slice(1)]), run.seed, run.ticks)).toThrow('not a tape');
+  expect(() => replay(Uint8Array.from([128 + CALLING_ORDER.length, ...tape.slice(1)]), run.seed, run.ticks)).toThrow('not a tape');
 });
 
 it('keeps what he fights as with an unfinished run, and opens none of somebody it does not know', async () => {

@@ -1,5 +1,6 @@
 /** Soul fervor and Conquest Rank: what makes the ronin stronger as a run goes on. */
 import { isBonded } from './bonds';
+import { callingOf } from './callings';
 import { GIFTS, ORDEAL, PLAYER, RANK_BONUS, rankFrom, RANKS, RESONANCE, SLASH, SOUL, SWORN, TEMPER, TICK, VOLLEY } from './config';
 import { Math } from './exact';
 import { clamp, lerp } from './math';
@@ -33,18 +34,18 @@ export const lastingPower = ({ index, tempered }: Pick<RankState, 'index' | 'tem
 export const powerOf = (w: World) => (w.glass ? 1.5 : 1) * (1 + w.state.soul.fervor * SOUL.damage) * lastingPower(w.state.rank) * guidance(w) * (w.state.oath === 'soulless' ? SWORN.soulless.damage : 1);
 
 /** How much stronger the katana is for the blades in the fan. The two a run starts with count for nothing. */
-function resonanceOf(w: World): number {
+export function resonanceOf(w: World): number {
   let tiers = 0;
   for (const blade of w.state.blades) tiers += blade.tier;
   return 1 + RESONANCE * Math.max(0, tiers - 2);
 }
 
-/** Brings the katana's multipliers up to date. */
+/** Brings the multipliers of his own blows up to date. */
 export function refreshMultipliers(w: World): void {
   const { player, soul, oath } = w.state;
   const burst = !player.autoSlash;
-  player.attackSpeed = (1 + soul.fervor * SOUL.attackSpeed) * (burst ? SLASH.burstSpeed : 1) * (oath === 'frail' ? SWORN.frail.attackSpeed : 1);
-  player.damageMul = powerOf(w) * resonanceOf(w) * (burst ? SLASH.burstDamage : 1);
+  player.attackSpeed = (1 + soul.fervor * SOUL.attackSpeed) * (burst ? SLASH.burstSpeed : 1) * (oath === 'frail' ? SWORN.frail.attackSpeed : 1) * (callingOf(w).haste?.(w) ?? 1);
+  player.damageMul = powerOf(w) * callingOf(w).souls.power(w) * (burst ? SLASH.burstDamage : 1);
   const school = w.state.school;
   if (school) {
     player.damageMul *= school.stats.power / 100;

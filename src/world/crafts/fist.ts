@@ -23,6 +23,7 @@ const link = <C extends string>(clip: C, ends: Omit<Heard, 'at'>) => ({
     sound: [{ at: 10, name: 'dash', rate: 1.5, gain: 0.7 }, { at: 18, name: 'dash', rate: 1.3, gain: 0.7 }, { at: 26, ...ends }] satisfies Heard[],
     shake: { ...jolt, at: 26, push: 0.14 },
   },
+  feel: { holds: [3, 3, 7], swing: { at: 0, name: 'slash' as const, rate: 1.1 } },
 });
 
 export const skills = {
@@ -41,6 +42,7 @@ export const skills = {
       sound: [{ at: 0, name: 'dash' }, { at: 12, name: 'fist' }, { at: 22, name: 'stomp' }],
       shake: { at: 22, seconds: secondsOf(8), push: 0.14 },
     },
+    feel: { holds: [4, 4] },
   },
   /** Hộ Thể. He may walk behind it, let go at any time with a second press, and lets go by himself after three blows. Each of
    * them adds to the time it lasts alone. When he falls or staggers it is gone, with all it has taken. */
@@ -89,6 +91,7 @@ export const skills = {
     clip: 'ward_out',
     rooted: true,
     marks: { hits: [8], trail: [8, 24], sparks: [8], sound: [{ at: 8, name: 'stomp', rate: 0.85 }], shake: { ...jolt, at: 8, push: 0.1 } },
+    feel: { holds: [5], swing: { at: 0, name: 'slash', rate: 0.7 } },
   },
   /** Địa Chấn. The ground answers once more when he is long gone, or lies there himself, after four beats of a far drum that
    * come closer and closer. */
@@ -115,6 +118,7 @@ export const skills = {
       sound: [{ at: 0, name: 'recall', rate: 0.75, gain: 0.8 }, { at: 24, name: 'boom' }],
       shake: { at: 24, seconds: secondsOf(8) },
     },
+    feel: { holds: [7] },
   },
   /** Liên Hoàn. What he has just hit with decides which of the three it is: Xuyên Tâm after Song Kình, Đẩy Sơn after Hộ Thể and
    * Toàn Phong after Địa Chấn. */

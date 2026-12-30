@@ -107,6 +107,35 @@ it('keeps a search over a reload and in a second tab, and never makes two of it'
     expect(c.view!.search).toBeDefined();
     expect(w.parts.arena!.taken).toBe(1);
   }));
+it('says of a match whether the search has made it, and nothing of one that was left in the count', () =>
+  arenaTest({}, async (w) => {
+    const [a, b, c, d] = inside(w, 'a', 'b', 'c', 'd');
+    await w.step(4);
+    const seek = async () => {
+      await a.act('vs:open:slash');
+      await b.act('vs:open:slash');
+      await seconds(w, 1);
+      expect(a.view!.match).toBeDefined();
+    };
+    await seek();
+    await b.act('vs:leave');
+    await w.step(8);
+    expect(w.matches).toEqual([]);
+    // The one who has stayed goes on searching.
+    await a.act('vs:leave');
+    await seek();
+    await c.act('vs:invite:slash:d');
+    await d.act('vs:invite:slash:c');
+    await warmed(w, a, b);
+    await warmed(w, c, d);
+    await b.act('vs:leave');
+    await d.act('vs:leave');
+    await w.step(8);
+    expect(w.matches.map((m) => [m.members[0].id, m.paired, m.rounds])).toEqual([
+      ['a', true, []],
+      ['c', undefined, []],
+    ]);
+  }));
 it('matches nobody without a connection and forgets them after ten seconds', () =>
   arenaTest({}, async (w) => {
     const [a, b] = inside(w, 'a', 'b');

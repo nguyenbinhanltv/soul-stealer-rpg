@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import type { Client } from 'pg';
 import type { Carried } from '../../src/net/account';
 import { current, requireRule, strength, type Hero } from '../../src/world/build';
+import { chosen } from '../../src/world/callings';
 import { enabled } from '../../src/world/journey';
 import { hasStature, profile } from '../../src/world/progression';
 import { applied } from '../../src/world/workshop';
@@ -145,7 +146,7 @@ export const summary = (h: Hero, p: LocationState) => ({
   rank: profile(h)?.title,
   xp: h.xp,
   area: p.area,
-  calling: h.calling,
+  calling: chosen(h),
   passed: h.journey?.active ? h.journey.book.passed : undefined,
 });
 /** What this fighter has on them, for the lobby and the pages of the Tower, which only show it. */

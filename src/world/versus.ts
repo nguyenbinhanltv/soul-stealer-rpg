@@ -5,6 +5,7 @@ import { callingOf, type Calling } from './callings';
 import type { Peer } from './community';
 import type { Stroke } from './lords';
 import { HZ } from './protocol';
+import { perOpponent, type Standing, type Title, type Verdict } from './ranks';
 import type { Point } from './shore';
 export type Side = 0 | 1;
 export type Banner = {
@@ -51,6 +52,8 @@ export type Match = {
   score: [number, number];
   winner: Side | null;
   forfeited?: string;
+  /** That one has not left, but done nothing in the whole of the first round. */
+  idle?: true;
   /** Who came in during the break of a war. */
   subs?: (Peer & { side: Side; calling?: Calling })[];
   /** Who was gone before the break without coming back. */
@@ -64,13 +67,27 @@ export type Match = {
   rounds?: Round[];
   /** Both asked for equal numbers. */
   even?: true;
+  /** Both have found each other in the search for a match that counts for their place. */
+  ranked?: true;
+  /** The search has brought these two together. Missing in older records, and between two of whom one has invited the
+   * other. */
+  paired?: true;
   might?: [number, number];
 };
 export type RecordBook = {
   count: number;
   medals: number;
   /** `others` are the further opponents of a war. */
-  last: { id: string; opponent: Peer; others?: Peer[]; at: number; summary: string; said?: Saying }[];
+  last: {
+    id: string;
+    opponent: Peer;
+    others?: Peer[];
+    at: number;
+    summary: string;
+    said?: Saying;
+    /** What a match for the place has changed, or why it has not. */
+    ranked?: Verdict;
+  }[];
   pairs: { id: string; at: number }[];
   protection: number;
   banner?: Banner;
@@ -102,7 +119,7 @@ export type DuelView = {
   strokes?: Stroke[];
 };
 /** Somebody in the arena as others see them before they fight: how strong, and what makes it up. */
-export type Rival = Peer & { calling: Calling; might: number; parts: [Source, number][] };
+export type Rival = Peer & { calling: Calling; might: number; parts: [Source, number][]; title?: Title };
 /** One side of a match. `numbers` are what the match itself goes by. */
 export type Corner = Rival & {
   numbers: { health: number; blow: number; heavy: number; recovery: number };
@@ -111,10 +128,10 @@ export type Corner = Rival & {
 };
 /** `shade`: the second side is a shadow, which the server plays with the gear of a real fighter. It has a name only if that
  * one lends it. */
-export type Pairing = { id: string; even?: true; shade?: true; sides: [Corner, Corner] };
+export type Pairing = { id: string; even?: true; ranked?: true; shade?: true; sides: [Corner, Corner] };
 /** How a match ended, for the two who fought it. */
 export type Outcome = Pairing &
-  Pick<Match, 'score' | 'winner' | 'forfeited'> & {
+  Pick<Match, 'score' | 'winner' | 'forfeited' | 'idle'> & {
     rounds: Round[];
     /** With which blades both came, also if no round was fought to its end. */
     blades: [Family, Family];
@@ -136,11 +153,15 @@ export type ArenaView = {
   match?: Pairing & { rounds: Round[]; set: number };
   /** The last match, until the next one begins. */
   last?: Outcome;
+  /** Where somebody stands who may play for a place. Missing until the server has looked it up. */
+  standing?: Standing;
 };
 export type Search = {
   since: number;
   /** Both with the plain numbers of their calling. Then it does not matter how strong anybody is. */
   even?: true;
+  /** For a place, and so only among those who want that too. */
+  ranked?: true;
   /** What the search goes by: that of the strongest of the own sets, because sets can be changed between two rounds. */
   might: number;
   /** By how many hundredths the stronger of two may be ahead. */
@@ -223,7 +244,14 @@ export function mayFight(h: Hero, now: number, where: 'pvp' | 'arena') {
 }
 /** Ticks for which enemies cannot touch somebody who comes back from a match. */
 export const truce = 10 * HZ;
-export function battleReceipt(h: Hero, id: string, b: Match, now: number): Saying[] {
+/** The words of a match that was for the place. */
+function judged({ why, from, to }: Verdict): Saying {
+  if (!why) return say('receipts.rated', { from, to });
+  if (why === 'often') return say('receipts.unratedOften', { most: perOpponent });
+  return say(why === 'same' ? 'receipts.unratedSame' : why === 'unlinked' ? 'receipts.unratedUnlinked' : 'receipts.unratedClosed');
+}
+/** `verdict` is what the match has done to the place of this one, if it was fought for that. */
+export function battleReceipt(h: Hero, id: string, b: Match, now: number, verdict?: Verdict): Saying[] {
   const book = h.journey?.record;
   if (!book) return [];
   const i = b.members.findIndex((m) => m.id === id),
@@ -235,7 +263,7 @@ export function battleReceipt(h: Hero, id: string, b: Match, now: number): Sayin
   const [opponent, ...others] = met.map(({ id, name }) => ({ id, name }));
   const won = b.winner === side,
     quit = b.forfeited === id || !!b.lost?.includes(id);
-  const contest = thing(b.war ? 'war' : !b.arena ? 'duel' : b.even ? 'evenArena' : 'arena'),
+  const contest = thing(b.war ? 'war' : !b.arena ? 'duel' : b.even ? 'evenArena' : verdict ? 'rankedArena' : 'arena'),
     outcome = thing(quit ? 'withdrew' : b.winner === null ? 'drawn' : won ? 'won' : 'lost'),
     [mine, theirs] = [b.score[side], b.score[1 - side]];
   // In the arena what is one's own comes first: the rounds, or in a match that had only one the share that was taken. How
@@ -248,16 +276,20 @@ export function battleReceipt(h: Hero, id: string, b: Match, now: number): Sayin
         ? say(quit ? 'receipts.matchGivenUp' : 'receipts.matchLeft', { contest, outcome })
         : say('receipts.match', { contest, outcome, mine, theirs });
   book.protection = now + 15000;
-  book.last.unshift({ id: b.id, opponent, ...(others.length && { others }), at: now, summary: textOf(said), said });
+  book.last.unshift({
+    ...{ id: b.id, opponent, ...(others.length && { others }), at: now, summary: textOf(said), said },
+    ...(verdict && { ranked: verdict }),
+  });
   book.last.length = Math.min(12, book.last.length);
   book.pairs = book.pairs.filter((p) => p.at > now - 86400000);
   if (b.war) delete book.banner;
-  if (b.war ? quit : b.forfeited) return [said];
+  const all = verdict ? [said, judged(verdict)] : [said];
+  if (b.war ? quit : b.forfeited) return all;
   book.count++;
   // One medal a day for each opponent. A war needs a new face among its two, and a lamp that somebody held.
   const fresh = met.filter((m) => !book.pairs.some((p) => p.id === m.id));
-  if (!fresh.length || (b.war && !(b.score[0] + b.score[1]))) return [said];
+  if (!fresh.length || (b.war && !(b.score[0] + b.score[1]))) return all;
   book.pairs.push(...fresh.map((m) => ({ id: m.id, at: now })));
   book.medals++;
-  return [said, say('receipts.medal')];
+  return [...all, say('receipts.medal')];
 }

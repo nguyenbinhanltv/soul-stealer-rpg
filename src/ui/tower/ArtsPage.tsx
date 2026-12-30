@@ -4,7 +4,7 @@ import { ARMS, BLADES, FORMATION_ORDER, FORMATIONS, MAX_BLADES, MAX_TIER, RELICS
 import { marksIn, openWith } from '../../engine/arms';
 import { useT } from '../../i18n/useT';
 import { schoolEnabled } from '../../storage/school';
-import { glossOf, roman } from '../format';
+import { glossOf, halvesOf, roman } from '../format';
 import type { Stop } from '../hub/way';
 import { ArmsAhead, ArmsChoice } from '../parts/ArmsChoice';
 import { BladeGlyph } from '../parts/BladeGlyph';
@@ -12,7 +12,11 @@ import { Choice } from '../parts/Choice';
 import { Counters } from '../parts/Counters';
 import { School } from '../parts/School';
 import { FAMILY, preyOf } from '../screens/Record';
+import { looks } from '../crafts';
+import type { Look } from '../crafts/look';
+import { Icon } from '../parts/icons';
 import { useHud, type GameCommands, type HudBlade } from '../store';
+import { useVoice } from '../voice';
 import type { Place } from './place';
 import { Tabs, type Tab } from './Tabs';
 
@@ -112,6 +116,35 @@ function Arms({ game }: { game: GameCommands }) {
   );
 }
 
+/** What whoever has no blades fights with instead, as the page of techniques in the open world tells it. */
+function Skills({ look: { skills } }: { look: Look }) {
+  const t = useVoice();
+  return (
+    <section className="settings__part">
+      <h3 className="menu__label">{t('fight.skills')}</h3>
+      <ul className="page-gifts">
+        {Object.entries(skills).map(([id, skill]) => {
+          const [name, meaning] = halvesOf(t(skill!.name));
+          return (
+            <li key={id} className="page-gift">
+              <Icon name={skill!.icon} brushed />
+              <div>
+                <p className="page-gift__name">
+                  <span className="display" lang="vi">
+                    {name}
+                  </span>{' '}
+                  <span className="page-soft">{meaning}</span>
+                </p>
+                <p>{t(skill!.says)}</p>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
 function Carried({ game, place }: { game: GameCommands; place: Place }) {
   return (
     <>
@@ -124,6 +157,15 @@ function Carried({ game, place }: { game: GameCommands; place: Place }) {
     </>
   );
 }
+
+const Techniques = ({ look }: { look: Look }) => (
+  <>
+    <Skills look={look} />
+    <section className="settings__part">
+      <Counters />
+    </section>
+  </>
+);
 
 function SchoolTab({ game, place }: { game: GameCommands; place: Place }) {
   const t = useT('tower');
@@ -138,7 +180,8 @@ function SchoolTab({ game, place }: { game: GameCommands; place: Place }) {
 
 export function ArtsPage({ at, game, place }: { at: Stop<string>; game: GameCommands; place: Place }) {
   const t = useT('tower');
-  const blades: Tab = ['blades', t('pages.blades'), () => <Carried game={game} place={place} />];
+  const look = useHud((s) => s.hand.calling && looks[s.hand.calling]);
+  const blades: Tab = look ? ['blades', t('fight.skills'), () => <Techniques look={look} />] : ['blades', t('pages.blades'), () => <Carried game={game} place={place} />];
   if (!schoolEnabled()) return blades[2]();
   return <Tabs at={at} label={t('hub.arts')} tabs={[blades, ['school', t('glossary.school'), () => <SchoolTab game={game} place={place} />]]} />;
 }

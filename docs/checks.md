@@ -32,8 +32,9 @@ The times are from 29 December 2026, one script after the other, on a Windows de
 | `rush.mjs` | The rush through its ten gates: times, a clear, a restart, a defeat | 37 s |
 | `school.mjs` | The sword school, its drills and its inspector | 73 s |
 | `third.mjs` | Build codes, stances, variants of the rush, an expedition and the ghost of an earlier run | 42 s |
+| `tower-callings.mjs` | Võ phu in the Tower, and Trận sư with `--calling seal` (switch `tower_classes`): what each calling fetches, what happens while a file of theirs is missing, their keys, each of the five lords, and runs that set out from the title of an empty browser and of one that has everything, and that `server/trial.js` plays again. `--parts tapes --runs 200 --seconds 300` takes 3 min, `--parts long` is half an hour of fighting in which neither memory nor the time for a tick may grow, for her with a circle that always burns, and takes 3 min, `--size 844x390 --season winter --lang vi --quality low` is a phone, `--try hub,keys` the new layout | 108 s |
 | `profile.mjs visual` | Pictures of fixed moments against `signatures.json`, and memory after 6 rounds (`HK_REGRESSION=check HK_SOAK=6`) | 63 s |
-| `profile.mjs timing` | Loading and frame times, for `budgets.mjs` and `compare-profiles.mjs`. See [web-perf-report](web-perf-report.md) | 39 s |
+| `profile.mjs timing` | Loading and frame times, for `budgets.mjs` and `compare-profiles.mjs`. `HK_CALLING=fist HK_TRY=tower_classes` measures the fist fighter. See [web-perf-report](web-perf-report.md) | 39 s |
 
 ## Open world: the way in and the screens
 
@@ -43,6 +44,7 @@ The times are from 29 December 2026, one script after the other, on a Windows de
 | `world-lobby.mjs` | The lobby (switch `hub`): guest, character, account, a server that is gone, every size in both languages | 3 min |
 | `world-layout.mjs` | Everything on the screen at the narrowest sizes, in play and with a page open | 2 min |
 | `world-pages.mjs` | Every page of the menu at every size: nothing clipped, covered or out of reach. Then going back, locks, refusals and long prices (`foot`) | 6 min |
+| `world-words.mjs` | The open world in English (switch `languages`): a fight, every page and tab with each calling, a match of two in the arena, a change of language in the middle of the fight and of the round. No Vietnamese word but names, nothing cut (`HK_CALLINGS`, `HK_SIZE`) | 8 min |
 | `world-hub.mjs` | The frame of the pages with live data, and what a late answer does to it | 2 min |
 | `world-area-hub.mjs` | The area page on one thumb, with a party of three | 65 s |
 | `world-compare.mjs` | `styles`: the pages next to those of the Tower. `released`: the screens next to the version in `origin/deploy`, which it builds. `fight`: the picture of a fight. What was changed on purpose since that release is listed too, so look at the pairs of pictures. `HK_RELEASED` names another commit | 7 min |
@@ -74,6 +76,8 @@ The times are from 29 December 2026, one script after the other, on a Windows de
 | `world-lords.mjs` | One of the three lords from the door to the reward, a picture of every blow, and what is drawn meanwhile. `--lord=dragon`, `giant` or `fox`, `--hard`, `--party`, `--small`, `--level=low` | 3 to 4 min |
 | `world-rift.mjs` | A rift from its first second to its last with a computer and a phone, on the shore and on the ice lake: the bar against the ledger, and pictures. `--area=shore`, `--lang=en` | 3 min |
 | `world-boards.mjs` | The page of the boards on a computer and on a phone, in both languages, with 70 people on it: everybody by cultivation, the times of a dungeon, the tab of the Tower. Fails when a line runs out to the side. Pictures | 1 min |
+| `world-ladders.mjs` | The profile, the page of all boards and the tasks of the day, from the lobby, the open world and the arena, on a computer and on a phone. Also a lobby without a character, without the features and without a server. `--language vi` takes one. Pictures | 2 min for each language |
+| `world-tower-gate.mjs` | The gate to the Tower at Bến Đèn: there, and back to the same spot from the lobby, from a run and from a fall, with nobody left in the region meanwhile, then with the gate closed. `--language vi` takes one. Pictures | up to 6 min for each language |
 | `world-fights.mjs` | All five guardians of the dungeons by keyboard, nothing skipped. `HK_FIGHT=kiln:1` takes one, and needs 2 to 4 min for it | 3 min |
 | `world-fist.mjs` | The fist fighter: figure, moves, what others see | 68 s |
 | `world-seal.mjs` | The array master, the same way | 35 s |
@@ -84,6 +88,7 @@ The times are from 29 December 2026, one script after the other, on a Windows de
 | `world-versus.mjs` | The ring as long as the arena is closed | 87 s |
 | `world-arena.mjs` | The arena from the invitation to the result, 150 ms away, with a lost connection | 2 min |
 | `world-arena-rounds.mjs` | Every way to find an opponent and every way a match can end, on a server with shorter rounds, which it builds | 5 min |
+| `world-ranked.mjs` | Playing for a place: the frame in the lobby, the search, the result, a match in which one does nothing, one that is left, the boards, the books afterwards. Builds a server with shorter rounds | 3 min |
 | `world-switch.mjs` | Changing sets at the shrine, old heroes, features switched off | 54 s |
 | `world-tour.mjs` | Six scenes of a tour to look at. `--check` goes through them without a window | 2 min |
 
@@ -117,6 +122,7 @@ The times are from 29 December 2026, one script after the other, on a Windows de
 | `world-field.mjs` | An incoming blow as three kinds of players see it | 85 s |
 | `world-flashes.mjs` | Changes of brightness in a fight. No certificate | 2 min |
 | `world-feedback.mjs` | What answers a blow: words, sound and picture, also for four players | 57 s |
+| `world-feel.mjs` | The same blow with the page flag `feel` off and on, picture by picture, from the sources. Fails if the region or anybody's place differs. Prints where its trace is brightest, how long both keep their pose, what is heard and how far the view goes, and puts a sheet of each blow into `artifacts/world-feel`, to be looked at. `--calling sword,fist,seal`, `--moves cuts,narrow,wide,skills` or the name of a skill, `--who own,other`, `--foe husk`, `--size 844x390`, `--set shake=soft` for the settings, `--still` for less motion, `--whole` for the whole view, `--port 5900` | 60 s |
 | `world-motion.mjs` | Feet that slide, turning, stopping, with `footwork` off and on | 3 min |
 | `world-walk.mjs` | Letting go of the stick at any moment ends in the same place. A drag during which the page or the region was late is made again. On a busy machine about one run in ten still fails with both in time, mostly at 22 cm where 15 are allowed: that is one step of the server, 50 ms, by which his word came late | 34 s |
 | `world-trails.mjs` | Both trails through the bamboo: the leader, his covered pack, the way round, the blessing of the stone | 67 s |

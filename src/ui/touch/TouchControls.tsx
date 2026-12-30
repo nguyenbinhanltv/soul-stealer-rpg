@@ -7,15 +7,17 @@ import { useT } from '../../i18n/useT';
 import type { Slot } from '../../slots';
 import { VOLLEYS } from '../hud/Arsenal';
 import { Rings, ThrustRest, VolleyRest } from '../hud/Keys';
+import { SkillThumbs, useBlow, useLook } from '../hud/Skills';
 import { Icon, type IconName } from '../parts/icons';
 import { Lords } from '../parts/Lords';
 import { hold } from '../parts/tap';
 import { RotateTip } from './RotateTip';
 import { useMediaQuery } from '../hooks';
 import { useHud } from '../store';
+import { useVoice } from '../voice';
 import { follow, tilt, type Grip } from './stick';
 
-export type TouchInput = Pick<InputController, 'setStick' | 'press' | 'setSlash' | 'setDash' | 'setVolley'>;
+export type TouchInput = Pick<InputController, 'setStick' | 'press' | 'setSlash' | 'setDash' | 'setVolley' | 'setSkill'>;
 
 /** One swing, for assistive technology that can click but not hold. */
 const TAP_SLASH_MS = 400;
@@ -70,18 +72,19 @@ interface TouchButtonProps {
   onTap?(): void;
   /** Sits on the rim of the disc. */
   crest?: ReactNode;
-  /** Where it stands among the four skills, with the switch `keys`. */
+  /** Where it stands among the four skills. Without the switch `keys` most hands have no places for them yet. */
   slot?: Slot;
+  placed?: boolean;
 }
 
-export function TouchButton({ icon, glyph, children, className, ready = 1, lacks = false, fill = ready, onPress, onRelease, onTap = onPress, crest, slot }: TouchButtonProps) {
+export function TouchButton({ icon, glyph, children, className, ready = 1, lacks = false, fill = ready, onPress, onRelease, onTap = onPress, crest, slot, placed = flags.keys }: TouchButtonProps) {
   return (
     <button
       type="button"
       className={`thumb ${className}`}
       data-ready={ready >= 1}
       data-lacks={lacks || undefined}
-      data-slot={flags.keys ? slot : undefined}
+      data-slot={placed ? slot : undefined}
       {...hold(onPress, onRelease, onTap)}
     >
       <span className="thumb__disc">
@@ -156,15 +159,16 @@ function WheelButton({ input }: { input: TouchInput }) {
 
 /** Also there while he slashes by himself: fire only flies back if he is told when. */
 function SlashButton({ input }: { input: TouchInput }) {
-  const t = useT('tower');
+  const t = useVoice();
   useEffect(() => () => input.setSlash(false), [input]);
+  const blow = useBlow();
   const edge = useHud((s) => s.edge);
   const tap = () => {
     input.setSlash(true);
     setTimeout(() => input.setSlash(false), TAP_SLASH_MS);
   };
   return (
-    <TouchButton icon="slash" glyph={glyph('slash')} className="thumb--slash" fill={flags.hub ? edge : 1} onPress={() => input.setSlash(true)} onRelease={() => input.setSlash(false)} onTap={tap}>
+    <TouchButton icon={blow} glyph={glyph(blow)} className="thumb--slash" fill={flags.hub ? edge : 1} onPress={() => input.setSlash(true)} onRelease={() => input.setSlash(false)} onTap={tap}>
       {t('fight.slash')}
     </TouchButton>
   );
@@ -173,15 +177,17 @@ function SlashButton({ input }: { input: TouchInput }) {
 export function TouchControls({ input }: { input: TouchInput }) {
   const t = useT('tower');
   const portrait = useMediaQuery('(orientation: portrait)');
+  const look = useLook();
   return (
     <div className="touch" key={String(portrait)}>
       <RotateTip />
       <Stick input={input} />
-      <div className="touch__buttons" data-slots={flags.keys || undefined} data-named={flags.hub || undefined} role="group" aria-label={t('fight.actions')}>
-        <WheelButton input={input} />
+      <div className="touch__buttons" data-slots={flags.keys || !!look || undefined} data-named={flags.hub || undefined} role="group" aria-label={t('fight.actions')}>
+        {!look && <WheelButton input={input} />}
         <SlashButton input={input} />
-        <VolleyButton input={input} />
-        {flags.keys && <ThrustButton input={input} />}
+        {!look && <VolleyButton input={input} />}
+        {!look && flags.keys && <ThrustButton input={input} />}
+        {look && <SkillThumbs input={input} brushed={flags.hub} />}
         <DashButton input={input} />
       </div>
     </div>

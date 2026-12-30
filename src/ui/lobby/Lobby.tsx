@@ -11,6 +11,7 @@ import { LANGUAGES } from '../../i18n/language';
 import { useT } from '../../i18n/useT';
 import { MODES, type ModeId } from '../../modes';
 import { answered, askSession, type Answer, type Session } from '../../net/account';
+import { honour } from '../../world/ranks';
 import { GROUPS, type Group } from '../hub/way';
 import { useFocusWhen } from '../hooks';
 import { Key } from '../parts/Button';
@@ -18,6 +19,8 @@ import { Outdated } from '../parts/Outdated';
 import { recall } from '../remember';
 import { Menu, type MenuScreenProps } from '../screens/Menu';
 import { useHud, type GameCommands } from '../store';
+import { TasksLine } from '../tasks/TasksLine';
+import { cameByGate, hasLeft, isLeaving } from '../towerGate';
 import { wants } from '../tower/saves/sides';
 import type { Call, JoinWorld } from '../WorldEntry';
 import { worldPage } from '../worldPage';
@@ -92,7 +95,7 @@ function Who({ t, known: { reach, session }, ways }: { t: Say; known: Known; way
   if (reach === 'away')
     return (
       <div className="lobby__who">
-        <Coin calling={session?.fighter?.calling} />
+        <Coin calling={session?.fighter?.calling} title={honour(session?.ranked)} />
         <div>
           <p className="lobby__self">{t(navigator.onLine ? 'lobby.unreached' : 'lobby.offline')}</p>
           <button type="button" className="lobby__link" onClick={ways.ask}>
@@ -103,7 +106,8 @@ function Who({ t, known: { reach, session }, ways }: { t: Say; known: Known; way
     );
   if (!session) return null;
   const { name, account, provider, fighter, leaving } = session;
-  const at = fighter && stageOf(fighter);
+  const at = fighter && stageOf(fighter),
+    title = honour(session.ranked);
   const look = account !== undefined && (unsettled(session) || worthALook(session));
   // A character that is to be deleted cannot be given to an account, and where nobody can sign in there is no button for it.
   if (account === null && provider && !look)
@@ -122,7 +126,7 @@ function Who({ t, known: { reach, session }, ways }: { t: Say; known: Known; way
   if (!name && !account && !look) return null;
   return (
     <button type="button" className="lobby__who" title={t('lobby.account')} onClick={() => ways.entry()}>
-      {(fighter || !name) && <Coin calling={fighter?.calling} />}
+      {(fighter || !name) && <Coin calling={fighter?.calling} title={title} />}
       <span>
         <span className="lobby__self">{name ?? t(account ? 'lobby.signedIn' : 'lobby.guest')}</span>
         {look ? (
@@ -132,6 +136,7 @@ function Who({ t, known: { reach, session }, ways }: { t: Say; known: Known; way
             <span className="lobby__note">
               {t(`glossary.${fighter.calling ?? 'sword'}`)}
               {at && <span className="lobby__long">, {realmName(t, at)}</span>}
+              {title && <span className="lobby__long">, {t(`ranked.${title}`)}</span>}
             </span>
           )
         ) : (
@@ -286,6 +291,18 @@ export function Lobby({ game, open, touch, join, entry }: LobbyProps) {
     },
   };
 
+  /** Back to Bến Đèn, for whoever has come by its gate. If there is no way in now, its card says why. */
+  const home = () => (doors.world === 'open' ? ways.go() : choose('world'));
+  // He has said so in the middle of the Tower already. The lobby has only to know first who he is.
+  useEffect(() => {
+    if (!usable || !isLeaving() || doors.world === 'asking') return;
+    const go = setTimeout(() => {
+      hasLeft();
+      home();
+    });
+    return () => clearTimeout(go);
+  }, [usable, doors.world]);
+
   const lines: Record<ModeId, ReactNode> = {
     tower: best ? (
       <>
@@ -312,6 +329,7 @@ export function Lobby({ game, open, touch, join, entry }: LobbyProps) {
         {join && <Who t={t} known={known} ways={ways} />}
         <Outdated className="lobby__outdated" />
         <Saves t={t} open={() => game.openPage('saves')} />
+        {session?.tasks && usable && <TasksLine open={() => game.openPage('records', 'feats')} />}
       </div>
       <div className="lobby__side">
         {inviting ? (
@@ -344,6 +362,8 @@ export function Lobby({ game, open, touch, join, entry }: LobbyProps) {
                   game.start();
                 }}
                 daily={() => game.openLadder('day')}
+                back={join && cameByGate() ? home : undefined}
+                busy={busy}
               />
             ) : (
               <OnlineDetails

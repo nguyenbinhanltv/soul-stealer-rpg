@@ -64,7 +64,7 @@ db('ranks everybody by tu vi, and those who are even by who had it first', () =>
     expect((await realm(current(), an)).rows.map((l) => !!l.you)).toEqual([false, false, true]);
 
     // What a transaction took back never was.
-    (Reflect.get(current(), 'ranks') as { rose(id: string, xp: number): void }).rose(dao.id, 9999);
+    (Reflect.get(current(), 'ladders') as { rose(id: string, xp: number): void }).rose(dao.id, 9999);
     await minute(current());
     expect((await realm(current(), dao)).total).toBe(3);
 
@@ -99,7 +99,7 @@ db('looks through everybody in portions after a start, and keeps what is written
     const tend = async (fails = 0) => {
       const after: number[] = [];
       let orders = 0;
-      await (Reflect.get(store, 'ranks') as Boards)
+      await (Reflect.get(store, 'ladders') as Boards)
         .tend(async (job) => {
           if (++orders === fails) throw Error('timeout');
           await save(() => job(own));
@@ -305,7 +305,7 @@ async function open(boards: Record<string, BoardView>, on: Feature[] = [...featu
     return boards[name] ? { ok: true, json: async () => boards[name] } : { ok: false, status: 503 };
   });
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
-  const props = { hero: reader(on) } as unknown as AdventureProps;
+  const props = { hero: reader(on), frame: {} } as unknown as AdventureProps;
   const page = await stage(() => h(WorldBoards, props));
   return { page, asked, rows: () => page.each('TR').map((tr) => tr.childNodes.map((cell) => cell.textContent)) };
 }

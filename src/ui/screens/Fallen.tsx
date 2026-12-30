@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { isTaken } from '../../engine/calling';
 import { surpasses } from '../../engine/record';
 import { flags } from '../../flags';
 import { useT } from '../../i18n/useT';
@@ -10,6 +11,7 @@ import { Gifts } from '../parts/Gifts';
 import { Lords } from '../parts/Lords';
 import { Signature } from '../parts/Signature';
 import { useHud, type GameCommands } from '../store';
+import { cameByGate, leaveByGate } from '../towerGate';
 import { PracticeResult } from './Sandbox';
 import { Menu, type MenuScreenProps } from './Menu';
 import { calledOf } from './pages';
@@ -28,6 +30,7 @@ function WaveReached() {
   const offline = useHud(s => s.offline);
   const practice = useHud((s) => s.practice);
   const onTrial = useHud((s) => s.onTrial);
+  const calling = useHud((s) => s.calling);
   // The record already includes this run.
   const farthest = !best || !surpasses(best, { wave, points, time });
   const told = () => {
@@ -35,6 +38,8 @@ function WaveReached() {
     if (offline) return t('run.offline');
     if (practice) return t(practice.school ? 'run.school' : 'run.sandbox');
     if (onTrial) return t('glossary.daily');
+    // Nobody else has a farthest run yet.
+    if (!isTaken(calling)) return t(`glossary.${calling}`);
     return farthest ? t('run.farthest') : t('run.farthestWas', { floor: best.wave, points: best.points });
   };
   return (
@@ -128,6 +133,7 @@ export function Fallen({ game, open, touch }: MenuScreenProps<GameCommands>) {
         </Button>
         <div className="fallen__others">
           {!drill && !offline && !practice && <Button onClick={() => game.openLadder(onTrial ? 'day' : 'all')}>{t('glossary.leaderboard')}</Button>}
+          {cameByGate() && <Button onClick={() => leaveByGate(game)}>{t('towerGate.back')}</Button>}
           <Button onClick={() => game.toTitle()}>{t(flags.hub ? 'pages.toLobby' : 'run.toTitle')}</Button>
         </div>
       </div>

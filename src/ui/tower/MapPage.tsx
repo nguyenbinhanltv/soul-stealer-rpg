@@ -12,6 +12,7 @@ import { FAMILY } from '../screens/Record';
 import { rushOf } from '../screens/Verdict';
 import { meaningOf, nameOf, PAGES } from '../screens/pages';
 import { useHud, type GameCommands } from '../store';
+import { useVoice } from '../voice';
 import { gatesOf, wayOf, type Gate, type Stretch } from './course';
 import type { Place } from './place';
 
@@ -97,7 +98,7 @@ function NextLord({ stretch }: { stretch: Stretch }) {
 }
 
 function Omen() {
-  const t = useT('tower');
+  const t = useVoice();
   const omen = useHud((s) => s.omen);
   if (!omen) return null;
   return (

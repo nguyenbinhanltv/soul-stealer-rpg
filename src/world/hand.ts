@@ -9,6 +9,15 @@ import { offset, type Point } from './shore';
 /** So many frames late a stage may still be shown. A slow machine leaves some out. */
 const LATE = 8;
 
+/** What the region will say of the cut somebody is in, once it has been struck. */
+export function swung({ anim, calling, face }: Pick<Pose, 'anim' | 'calling' | 'face'>, at: Point): Effect {
+  const by = calling ?? 'sword',
+    form = anim === 'slash_3n' ? 'narrow' : anim === 'slash_3w' ? 'wide' : undefined,
+    style = moves[by],
+    reach = form === 'narrow' ? style.thrust : form === 'wide' ? style.wide : style.reach;
+  return { type: 'swing', amount: blowOf(anim), x: at.x, z: at.z, to: offset(at, face, reach - 0.2), form, by: by === 'sword' ? undefined : by };
+}
+
 /** Only a dry swing is predicted. The three strokes are further apart than this echo window. */
 export class SwingLead {
   private last = new Map<string, number>();
@@ -40,13 +49,7 @@ export class SwingLead {
     const by = a.calling ?? 'sword';
     if (progress < combos[by][0].lands || pose === this.pose) return;
     this.pose = pose;
-    const form = a.anim === 'slash_3n' ? 'narrow' : a.anim === 'slash_3w' ? 'wide' : undefined;
-    const style = moves[by];
-    const reach = form === 'narrow' ? style.thrust : form === 'wide' ? style.wide : style.reach;
-    const e: Effect = {
-      type: 'swing', amount: combo, x: at.x, z: at.z, to: offset(at, a.face, reach - 0.2),
-      form, by: by === 'sword' ? undefined : by,
-    };
+    const e = swung(a, at);
     if (this.first(e, now)) return e;
   }
 }
@@ -95,18 +98,13 @@ export class SkillLead {
 type Shake = NonNullable<Marks['shake']>;
 /** What is left of it for whoever wants the view to move less. */
 const soft = 0.038 / jolt.push;
+/** How much of a step back he wants to see (render/recoil.ts). */
+export const shareOf = (shake: 'off' | 'soft' | 'full', looks: boolean) => (!looks || shake === 'off' ? 0 : shake === 'soft' ? soft : 1);
 /** Metres that the view goes his way after a blow. */
 export function kick(age: number, shake: 'off' | 'soft' | 'full', looks: boolean, { seconds, push = 0 }: Pick<Shake, 'seconds' | 'push'> = jolt) {
   if (!looks || shake === 'off' || age < 0 || age >= seconds) return 0;
   const t = age / seconds;
   return (shake === 'soft' ? soft : 1) * push * Math.sin(t * Math.PI) * (1 - t * t);
-}
-/** The share of its distance that it goes back instead, quickly, and comes forward again. */
-export function stepBack(age: number, shake: 'off' | 'soft' | 'full', looks: boolean, { seconds, back = 0 }: Pick<Shake, 'seconds' | 'back'>) {
-  if (!back || !looks || shake === 'off' || age < 0 || age >= seconds) return 0;
-  const t = age / seconds,
-    out = Math.min(1, t * 4);
-  return (shake === 'soft' ? soft : 1) * back * out * (2 - out) * (1 - Math.max(0, (t - 0.25) / 0.75) ** 2) ** 2;
 }
 /** Metres that it goes up and down instead, after one that shakes the ground and pushes nowhere. */
 export function tremble(age: number, shake: 'off' | 'soft' | 'full', looks: boolean, { seconds, push, back }: Pick<Shake, 'seconds' | 'push' | 'back'>) {

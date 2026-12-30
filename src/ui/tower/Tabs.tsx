@@ -5,8 +5,11 @@ import type { Stop } from '../hub/way';
 
 export type Tab = readonly [id: string, name: string, show: () => ReactNode];
 
-export function Tabs({ at, label, tabs }: { at: Stop<string>; label: string; tabs: readonly Tab[] }) {
-  const [tab, turn] = useState(tabs.some(([id]) => id === at.tab) ? at.tab! : tabs[0][0]);
+/** `first`: where it opens, if it was never left and nobody asked for another. */
+export function Tabs({ at, label, tabs, first }: { at: Stop<string>; label: string; tabs: readonly Tab[]; first?: string }) {
+  const [chosen, turn] = useState(at.tab ?? first);
+  // One of them may close while it is open.
+  const tab = tabs.some(([id]) => id === chosen) ? chosen! : tabs[0][0];
   const row = useRef<HTMLDivElement>(null);
   const to = (id: string) => {
     at.tab = id;

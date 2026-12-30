@@ -5,6 +5,8 @@ import { useT } from '../../i18n/useT';
 import { clamp01, percent } from '../format';
 import { Meter } from '../parts/Meter';
 import { useHud } from '../store';
+import { useVoice } from '../voice';
+import { useLook } from './Skills';
 
 /** The scene starts to lose its colour at the same point. */
 export const LOW_HEALTH = 0.3;
@@ -38,7 +40,7 @@ function HealthBar({ hp, max, mail = 0 }: { hp: number; max: number; mail?: numb
 const BLADE = 'M21.500 8.800C43 7.600 64 5.800 82 2';
 
 function Souls() {
-  const t = useT('tower');
+  const t = useVoice();
   const gauge = useHud((s) => Math.floor(s.gauge));
   const need = useHud((s) => s.need);
   return (
@@ -102,16 +104,28 @@ function SwordGauge({label,value:intent,ready:calls=false}:{label:string;value:n
   );
 }
 
+/** Nội Lực or Pháp Lực, for whoever grows stronger himself where others get a blade. */
+export function Force() {
+  const t = useVoice();
+  const force = useHud((s) => s.force);
+  return (
+    <p className="force" lang="vi">
+      {t('fight.force')} <b className="display">{force}</b>
+    </p>
+  );
+}
+
 export function Vitals() {
-  const t = useT('tower');
+  const t = useVoice();
+  const look = useLook();
   return (
     <section className="vitals" aria-label={t('fight.ronin')}>
       <Health />
       <div className="souls">
         <Souls />
-        <Edge />
+        {!look && <Edge />}
         <Fervor />
-        <Intent />
+        {look ? <Force /> : <Intent />}
       </div>
     </section>
   );

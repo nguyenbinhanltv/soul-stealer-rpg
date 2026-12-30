@@ -43,15 +43,15 @@ export class Severed {
   /** The lord who serves him, and was called last. */
   private lord: LordKind = 'warden';
 
-  /** Every event has to pass through here, in order. Returns the cut if this one is a body falling in two. */
-  read(event: GameEvent): Cut | null {
+  /** Every event has to pass through here, in order. Returns the cut if this one is a body falling in two. `bare`: he has no blade himself, though a lord who serves him may have. */
+  read(event: GameEvent, bare = false): Cut | null {
     if (event.type === 'guardRise') this.lord = event.kind;
-    else if (event.type === 'slash') this.roll = event.drawn ? DRAWN : event.combo === 2 ? THIRD[event.form] : KATANA[event.combo];
+    else if (event.type === 'slash') this.roll = bare ? null : event.drawn ? DRAWN : event.combo === 2 ? THIRD[event.form] : KATANA[event.combo];
     else if (event.type === 'hit') {
       this.struck = event.enemyId;
       this.source = event.source;
       this.front = Math.atan2(event.dirX, event.dirZ);
-    } else if (event.type === 'lastStroke' && !UNDIVIDED.has(event.kind)) {
+    } else if (event.type === 'lastStroke' && !bare && !UNDIVIDED.has(event.kind)) {
       const { enemyId, kind, x, y, z, dirX, dirZ } = event;
       return { enemyId, kind, x, y, z, front: Math.atan2(dirX, dirZ), roll: LAST };
     } else if (event.type === 'kill' && event.enemyId === this.struck && !WHOLE.has(event.kind)) {

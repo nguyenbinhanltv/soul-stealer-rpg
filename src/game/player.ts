@@ -5,17 +5,17 @@ import { constrain } from './arena';
 import { isWatched } from './army';
 import { isBonded } from './bonds';
 import { blowOf, callingOf, landsAt } from './callings';
-import type { Passage } from './callings/calling';
+import type { Arc, Passage } from './callings/calling';
 import { strikeEnemy } from './combat';
-import { DIPPER, GIFTS, ICE, PLAYER, TICK, TOLL, WIND } from './config';
+import { DIPPER, GIFTS, ICE, PLAYER, TICK, WIND } from './config';
 import { isAlive, isAloft, isHeavy, isHittable } from './enemies/common';
 import { isBarred } from './enemies/gate';
 import { captorOf, holdFast, tearFree } from './enemies/mada';
 import { Math } from './exact';
 import { changeFormation, swiftness } from './formation';
 import { formOf, strideIn, toss, within } from './forms';
-import { cutLamps, lampInReach } from './ferry';
-import { cutStalks, stalkInReach } from './grove';
+import { lampInReach } from './ferry';
+import { stalkInReach } from './grove';
 import { bringHome, tendSword } from './iaido';
 import { coldPace, isOnIce } from './ice';
 import { BUFFER, GRACE, carryCombo, dashWindow, canStartSlash } from './actionTimeline';
@@ -24,14 +24,14 @@ import { keepsGuard, tryGuard, watchBlades } from './parry';
 import { refreshMultipliers } from './progression';
 import { isRiding, ride, stepOn } from './ride';
 import { isStill } from './still';
+import { sweepPlace } from './sweep';
 import { callDown, callLightning } from './thunder';
-import { strikeBell } from './toll';
 import { comingFire, turnBolts } from './turning';
 import type { PlayerInput } from './types';
 import { setAction } from './vitals';
-import { cutDens, denInReach } from './maze';
-import { cutWebs, silkPace, webInReach } from './webs';
-import { cutWhirls, dashIn, paceIn, whirlInReach } from './wind';
+import { denInReach } from './maze';
+import { silkPace, webInReach } from './webs';
+import { dashIn, paceIn, whirlInReach } from './wind';
 import { emit, findEnemy, type Enemy, type Player, type World } from './world';
 
 /** A key pressed this much too early still counts. */
@@ -39,7 +39,7 @@ import { emit, findEnemy, type Enemy, type Player, type World } from './world';
 /** The combo goes on if the next slash starts within this pause. */
 const COMBO_PAUSE = 0.55;
 /** Share of the running speed left during each action. */
-const PACE = { idle: 1, run: 1, sheathe: 1, dash: 1, ride: 1, issen: 0.6, thrust: 0, myriad: 0, slash: 0.5, guard: 0.3, parry: 0.3, bear: 0.15, cast: 0.5, point: 0.6, recall: 1, hurt: 0.5, dead: 0 } as const;
+const PACE = { idle: 1, run: 1, sheathe: 1, dash: 1, ride: 1, issen: 0.6, thrust: 0, myriad: 0, slash: 0.5, guard: 0.3, parry: 0.3, bear: 0.15, cast: 0.5, point: 0.6, recall: 1, hurt: 0.5, dead: 0, rush: 0.65, ward: 0.6, ward_out: 0, quake: 0, chain_thrust: 0, chain_push: 0, chain_whirl: 0, shift: 0, inscribe: 0.65, grand: 0, unseal: 0 } as const;
 const TURN = { run: share(17), slash: share(32), maxRun: 0.3, maxSlash: 0.6 };
 /** Standing still, he steps into a slash until this close. */
 const STEP_IN = { gap: 1, speed: 1.8 };
@@ -58,7 +58,7 @@ export function updatePlayer(w: World, input: PlayerInput): void {
   coolDown(player);
   if (school && combo > 0 && player.comboLeft === 0) school.graceUntil = tick + GRACE - 1;
   if (input.toggleAuto) toggleAuto(w);
-  if (input.formation) changeFormation(w);
+  if (input.formation && callingOf(w).blades) changeFormation(w);
   if (input.dash) {
     player.dashBuffer = BUFFER;
     w.bufferedAim = input.preciseDash || school ? combatPool(w).aim : w.dashAim;
@@ -265,9 +265,29 @@ function trySlash(w: World, input: PlayerInput): boolean {
   return true;
 }
 
+/** The first one in the way of such a blow, and everybody so many metres round him. Those who stand behind him do not feel it. */
+function firstOf(w: World, arc: Arc, bursts: number): Enemy[] {
+  const { player, enemies } = w.state;
+  let first: Enemy | null = null;
+  let closest = Infinity;
+  for (const enemy of enemies) {
+    if (!isHittable(enemy)) continue;
+    const dx = enemy.x - player.x;
+    const dz = enemy.z - player.z;
+    const gap = length(dx, dz) - enemy.radius;
+    if (gap >= closest || !within(arc, gap + enemy.radius, turnBetween(player.slashFacing, Math.atan2(dx, dz)), enemy.radius)) continue;
+    first = enemy;
+    closest = gap;
+  }
+  if (!first) return [];
+  const { x, z } = first;
+  const others = bursts > 0 ? enemies.filter((enemy) => enemy !== first && isHittable(enemy) && length(enemy.x - x, enemy.z - z) - enemy.radius <= bursts) : [];
+  return [first, ...others];
+}
+
 function landSlash(w: World): void {
   const { player, enemies, blessings } = w.state;
-  const { strength, crit: openings, ends } = callingOf(w);
+  const { strength, crit: openings, ends, meets } = callingOf(w);
   const own = blowOf(w);
   const { push, stagger, poise } = own;
   const { contact } = w.state;
@@ -281,16 +301,18 @@ function landSlash(w: World): void {
   const opening = openings.chance + GIFTS.thunder.crit * blessings.thunder;
   const { opened, blow } = combatPool(w);
   let accented = false;
-  let connected = false;
+  let struck = 0;
   player.slashLanded = true;
   if (w.state.school?.branch) w.state.school.finishers++;
+  const met = own.bursts === undefined ? null : firstOf(w, own, own.bursts);
+  const at = met?.[0] && { x: met[0].x, z: met[0].z };
   for (const enemy of enemies) {
     if (!isHittable(enemy)) continue;
     const dirX = enemy.x - player.x;
     const dirZ = enemy.z - player.z;
     const distance = length(dirX, dirZ);
     const aside = turnBetween(player.slashFacing, Math.atan2(dirX, dirZ));
-    if (!within(own, distance, aside, enemy.radius)) continue;
+    if (met ? !met.includes(enemy) : !within(own, distance, aside, enemy.radius)) continue;
     // In still water he sees every opening.
     const crit = w.rng.chance(opening) || own.sure || isStill(w);
     const stance = w.state.stance === 'Edge' ? 1.25 : w.state.stance === 'Guard' ? .85 : 1;
@@ -309,27 +331,20 @@ function landSlash(w: World): void {
     blow.poise = poise + side*5;
     blow.crit = crit;
     if (strikeEnemy(w, enemy, blow)) {
-      connected = true;
+      struck++;
       if (own.lifts) toss(w, enemy);
     }
     if (crit) opened.push(enemy);
   }
   const sheet = w.state.school;
-  if (connected && sheet?.branch && sheet.skills.includes('flow')) {
+  if (struck && sheet?.branch && sheet.skills.includes('flow')) {
     player.dashCooldownLeft = Math.max(0, player.dashCooldownLeft - .4);
   }
   callLightning(w, opened);
   opened.length = 0;
+  meets?.(w, struck, at);
   if (player.combo === 2) ends?.(w, player.slashFacing);
-  const bellX = TOLL.x - player.x;
-  const bellZ = TOLL.z - player.z;
-  const aside = turnBetween(player.slashFacing, Math.atan2(bellX, bellZ));
-  if (within(own, length(bellX, bellZ), aside, TOLL.radius)) strikeBell(w, 'cut', bellX, bellZ);
-  cutStalks(w, player.slashFacing, own);
-  cutLamps(w, player.slashFacing, own);
-  cutWebs(w, player.slashFacing, own);
-  cutDens(w, player.slashFacing, own);
-  cutWhirls(w, player.slashFacing, own);
+  sweepPlace(w, player.slashFacing, own);
 }
 
 function deflect(w: World): void {
@@ -351,6 +366,16 @@ function turn(w: World, input: PlayerInput): void {
     }
     case 'guard':
     case 'parry':
+    case 'rush':
+    case 'ward_out':
+    case 'quake':
+    case 'chain_thrust':
+    case 'chain_push':
+    case 'chain_whirl':
+    case 'shift':
+    case 'inscribe':
+    case 'grand':
+    case 'unseal':
       player.facing = turnTowards(player.facing, player.slashFacing, TURN.slash, TURN.maxSlash);
       return;
     case 'dash':
@@ -462,7 +487,7 @@ function steer(w: World, player: Player, input: PlayerInput): void {
     const speed = callingOf(w).speed * PACE[player.action] * swiftness(w) * silkPace(w) * coldPace(w) * paceIn(w.state, input.moveX, input.moveZ);
     goalX = input.moveX * speed;
     goalZ = input.moveZ * speed;
-  } else if (player.action === 'slash' && !player.slashLanded) {
+  } else if (player.action === 'slash' && !player.slashLanded && !callingOf(w).far) {
     const foe = findEnemy(w, player.slashTarget);
     if (foe && length(foe.x - player.x, foe.z - player.z) - foe.radius > STEP_IN.gap) {
       goalX = Math.sin(player.slashFacing) * STEP_IN.speed;

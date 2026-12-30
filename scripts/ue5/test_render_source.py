@@ -2,10 +2,12 @@ import unittest
 from unittest.mock import patch
 
 import coils
+import digits
 import flame
 import grove
 import ink
 import light
+import lotus
 import render_source
 import sky
 import stage
@@ -92,6 +94,26 @@ class SharedRendererTests(unittest.TestCase):
                 self.assertFalse(render_source.matches(name, source + '// drift', pins[name]))
         for text in ink.source('telegraphs'), ink.source('clear'):
             self.assertNotIn('band', text)
+
+    def test_the_other_callings_of_the_tower_do_not_reach_the_pond(self):
+        pins = {'palette': light.PINS['palette'], 'emblems': lotus.EMBLEMS, 'vfx/lotuses': lotus.LOTUS, 'vfx/numbers': digits.NUMBERS}
+        for name, before, after in [
+                ('palette', "aftershock: c('#6fd6e8')", "aftershock: c('#6fd6e9')"),
+                ('palette', "bones: c('#9fd8d0')", "bones: c('#9fd8d1')"),
+                ('emblems', '  twinforce:', '  bones:'),
+                ('emblems', '  gather:', '  bones:'),
+                ('vfx/lotuses', '...OATH_ORDER])]', '])]'),
+                ('vfx/lotuses', 'const CLOSED = 0.1', 'const CLOSED = 0.2'),
+                ('vfx/numbers', "'thrust', 'turned'", "'thrust', 'flight', 'turned'"),
+                ('vfx/numbers', '? FACE : BLADE_FACE', '? BLADE_FACE : FACE')]:
+            with self.subTest(name=name, change=before):
+                path = 'src/emblems.ts' if name == 'emblems' else 'src/render/' + name + '.ts'
+                source = (stage.ROOT / path).read_text(encoding='utf-8')
+                changed = source.replace(before, after)
+                self.assertNotEqual(source, changed)
+                self.assertTrue(render_source.matches(name, source, pins[name]))
+                self.assertFalse(render_source.matches(name, changed, pins[name]))
+                self.assertFalse(render_source.matches(name, source + '// drift', pins[name]))
 
     def test_reviewing_another_wrapper_cannot_change_the_pond_fragment(self):
         name = 'vfx/telegraphs'

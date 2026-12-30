@@ -20,7 +20,7 @@ import type { Calling } from '../world/callings';
 import { glide, skills as seals } from '../world/crafts/seal';
 import { isWay, skills, ways } from '../world/crafts/sword';
 import { isLord, type LordKind } from '../world/lords';
-import { moveOf } from '../world/moves';
+import { downs, moveOf } from '../world/moves';
 import { greetingClip, greetingTicks, HZ, type Pose } from '../world/protocol';
 import { Bearing, CALM, ROUND } from './actors/bearing';
 import { Afterimages, type GhostStyle, SOUL_GHOSTS, WRITTEN_GHOSTS } from './actors/afterimages';
@@ -206,12 +206,28 @@ const instead: Partial<Record<string, State>> = {
   ...{ chain_thrust: 'thrust', chain_push: 'thrust', chain_whirl: 'whirl' },
   ...{ shift: 'dash', grand: 'cast', unseal: 'cast' },
 };
-export function clipOf(a: Pick<Pose, 'calling' | 'anim'>, has: (clip: string) => boolean) {
+export function clipOf(a: Pick<Pose, 'calling' | 'anim'> & { kind?: Pose['kind'] }, has: (clip: string) => boolean) {
   const { anim } = a;
+  if (lies(a)) return 'death';
   if (anim === 'field_sweep') return 'cleave_windup';
   if (anim === 'field_quake') return 'art_windup';
   const clip = moveOf(a)?.clip ?? anim;
   return has(clip) ? clip : (instead[anim] ?? 'idle');
+}
+
+/** The small foes have no clip for being thrown down, but they lie there at the end of their death, from which share of it on. They
+ * go through it as far as that, and the same way back when they get up. */
+const LYING: Partial<Record<Pose['kind'], number>> = { husk: 0.6, wisp: 0.56 };
+export const lies = ({ kind, anim }: { kind?: Pose['kind']; anim: string }) => (kind && (anim === 'fall' || anim === 'get_up') ? LYING[kind] : undefined);
+/** The same as `stretches`, for one of them. */
+export function lying({ anim, until }: Pick<Pose, 'anim' | 'until'>, down: number, frames: number): Stretch[] {
+  const flat = down * frames,
+    { total, touches } = downs.fall;
+  if (anim === 'get_up') return [{ from: flat, to: 0, until }];
+  return [
+    { from: 0, to: flat, until: until - total + touches },
+    { from: flat, to: flat, until },
+  ];
 }
 
 /** A stretch of a clip, in its frames, and the tick by which he has gone through it. */
@@ -255,6 +271,9 @@ const SELDOM = 1 / 15;
 /** Whoever does one of these is not in a fight for it. */
 const PEACEFUL: readonly string[] = ['dash', 'death', greetingClip];
 
+/** Short poses that somebody is thrown into by a blow, and that nobody misses the end of. */
+const FLINCHES: readonly string[] = ['hurt', 'stagger'];
+
 const tilt = new Quaternion();
 const across = new Vector3(1, 0, 0);
 /** What a dash leaves of him in the air, by his calling: light, nothing, or ink. */
@@ -268,6 +287,11 @@ export type How = {
   /** What is shown is ahead of the region. */
   preview?: boolean;
   riding?: boolean;
+  /** With the flag `feel`: how many frames of his move he is seen ahead of it, or behind, once so much of its `seconds` has passed.
+   * `begins`: it is a new one. */
+  late?: (progress: number, seconds: number, begins: boolean) => number;
+  /** And whether he keeps the pose he is in, because he has just been struck. */
+  still?: boolean;
   /** Metres to the nearest foe, whether nobody can harm him here, and how far his own stick is pushed. */
   foe?: number;
   safe?: boolean;
@@ -304,7 +328,17 @@ export class WorldActor {
   private readonly walked = new Vector3();
   /** Where he is in the clip, if he does not simply go through all of it, and what comes after that. */
   private stretch?: Stretch & { seconds: number; elapsed: number };
+  private late = 0;
+  /** Seconds for which he has just kept the pose he was struck in, and by how many he is still behind for it. */
+  private held = 0;
+  private behind = 0;
+  /** How much of his move his page had shown when the region announced it, if it has just done so. */
+  private shownBy?: number;
+  /** With the flag `feel` a blow that is announced in a match lands in his picture when it does in the region, however he is moved. */
+  private feels = false;
   private ahead: Stretch[] = [];
+  /** With the flag `feel` he is not blended into a part that goes on where the last one ended, or he would move through the hit that he is held in. */
+  private follows = false;
   private bow?: { bone: Object3D; base: Quaternion; angle: number }[];
   private posed = false;
   private weapon?: SkinnedMesh;
@@ -413,14 +447,17 @@ export class WorldActor {
     dz: number,
     souls: number,
     distance: number,
-    { face = a.face, goes, preview = false, riding = false, foe = Infinity, safe, stick }: How = {},
+    { face = a.face, goes, preview = false, riding = false, late, still, foe = Infinity, safe, stick }: How = {},
   ) {
     const { bearing, body, figure, local, motion } = this;
     const model = body.model;
     if (a.kind === 'ronin') this.clothe(a.look ?? 0);
     if (isFigure(this.model)) this.wear(this.model, a.weapon ?? 'reed', !!local, jadeOf(a.look ?? 0));
     // Keep the clip playing when the authoritative action confirms the same local wind-up.
-    const confirmed = this.preview && !preview && this.last === a.anim;
+    const known = this.preview && !preview && this.last === a.anim;
+    // With the flag `feel` he winds up for as long as the region says, from where his page has taken him to.
+    const winds = known && !!late && a.warn > tick;
+    const confirmed = known && !winds;
     const changed = a.anim !== this.last || (!confirmed && a.until !== this.until);
     if (confirmed) this.until = a.until;
     this.preview = preview;
@@ -447,14 +484,33 @@ export class WorldActor {
       body.setGlow(HOSTILE_COLOR, a.warn > tick ? 4.5 : 1.1 + this.open);
       return;
     }
+    // Whatever he does next begins as soon as he lets go of the pose he was struck in, and is blended in from there.
+    if (still && this.last) {
+      this.held += dt;
+      return;
+    }
+    const { held } = this,
+      lay = lies({ kind: a.kind, anim: this.last });
+    this.held = 0;
+    this.shownBy = winds ? this.progress : undefined;
     if (changed) {
+      // He flinches at the pace he would have had, and does not come to the end of it. All else he goes through in what is left.
+      const flinches = held && FLINCHES.includes(a.anim);
+      this.behind = flinches ? held : 0;
       this.elapsed = 0;
-      this.duration = Math.max(1 / HZ, (a.until - tick) / HZ);
+      this.duration = Math.max(1 / HZ, (a.until - tick) / HZ + this.behind);
       this.last = a.anim;
       this.until = a.until;
-    } else this.elapsed += dt;
-    const progress = Math.min(1, Math.max(this.elapsed, this.duration - (a.until - tick) / HZ) / this.duration);
+    } else {
+      this.elapsed += dt;
+      if (held) this.behind += held;
+      // At twice the speed he is in step again after as long as he was held.
+      else if (!FLINCHES.includes(a.anim)) this.behind = Math.max(0, this.behind - dt);
+    }
+    const progress = Math.min(1, Math.max(this.elapsed, this.duration - this.behind - (a.until - tick) / HZ) / this.duration);
     this.progress = progress;
+    this.late = late?.(progress, this.duration, changed) ?? 0;
+    this.feels = !!late;
     if (figure) {
       this.deferred += dt;
       this.walked.x += dx;
@@ -484,7 +540,7 @@ export class WorldActor {
       outfit?.update(dt, facing, 0);
       if (ghosts) {
         ghosts.most = this.cast.plain ? 2 : Infinity;
-        ghosts.update(dt, clip === 'dash' || a.anim === 'rush' || this.carried(a.anim), model.parent!.position);
+        ghosts.update(dt, clip === 'dash' || a.anim === 'rush' || this.carried(a, tick), model.parent!.position);
       }
       const glow = Math.min(1, souls / 48);
       body.setGlow(SOUL_COLOR, 0.9 + glow * 2.3);
@@ -507,7 +563,11 @@ export class WorldActor {
         holds = !!own?.holds;
       const usual = holds && dt > 0 && moved / dt > 1 ? 'run' : clipOf(a, (name) => motion.has(name));
       if (changed) {
-        this.ahead = holds ? stretches(a, tick, motion.duration(usual) * HZ) : [];
+        const frames = motion.duration(usual) * HZ,
+          down = usual === 'death' ? lies(a) : undefined;
+        this.ahead = holds || (this.feels && own && a.warn > tick) ? this.onwards(stretches(a, tick, frames), frames) : down ? lying(a, down, frames) : [];
+        // Whoever dies where he lies does not stand up for it.
+        if (lay && a.anim === 'death') this.ahead = [{ from: lay * frames, to: frames, until: a.until }];
         this.stretch = undefined;
       }
       const next = this.goOn(this.deferred, tick);
@@ -520,11 +580,12 @@ export class WorldActor {
       const seconds = motion.duration(clip);
       if (part) {
         const { from, to } = part;
-        if (next || clip !== this.shown) motion.play(clip, 0.09, 0, (to - from) / HZ / part.seconds, { from: from / HZ, to: to / HZ });
+        if (next || clip !== this.shown)
+          motion.play(clip, 0.09, 0, Math.max(0, to - from) / HZ / part.seconds, { from: Math.min(from, to) / HZ, to: Math.max(from, to) / HZ });
         motion.seek((from + (to - from) * Math.min(1, part.elapsed / part.seconds)) / HZ);
       } else {
         if (changed || turns || ((calm || holds) && clip !== this.shown)) motion.play(clip, calm ? 0.2 : 0.09, 0, loop ? 0 : falls ? 1 : seconds / (round ? ROUND.seconds : this.duration));
-        motion.seek(loop ? this.elapsed % seconds : falls ? Math.min(this.elapsed, seconds) : seconds * (round ? bearing!.progress : progress));
+        motion.seek(loop ? this.elapsed % seconds : falls ? Math.min(this.elapsed, seconds) : seconds * (round ? bearing!.progress : progress + this.share(own)));
       }
       this.shown = clip;
       motion.update(this.deferred);
@@ -537,12 +598,17 @@ export class WorldActor {
     }
   }
 
-  /** One of the skills takes him along in this very picture. */
-  private carried(anim: string) {
+  /** How much of his move he is seen ahead of it. */
+  private share(move: ReturnType<typeof moveOf>) {
+    return move && this.late ? this.late / move.total : 0;
+  }
+
+  /** One of the skills takes him along in this very picture. In a match he winds up for it before its first frame. */
+  private carried({ anim, until }: Pose, tick: number) {
     const seal = anim === 'shift';
     if (!seal && !isWay(anim)) return false;
     const { from, to } = seal ? glide : ways[anim],
-      frame = this.progress * (seal ? seals[anim] : skills[anim]).total;
+      frame = (seal ? seals[anim] : skills[anim]).total - (until - tick);
     return frame >= from && frame <= to + 1;
   }
 
@@ -558,13 +624,19 @@ export class WorldActor {
     const clip = riding ? 'idle' : footwork ? figure.shown(own?.clip ?? a.anim) : (clipOf(a, (name) => figure.has(name)) as State);
     const dead = clip === 'death';
     if (changed) {
-      this.ahead = apart && !riding ? stretches(a, tick, figure.secondsOf(clip) * HZ) : [];
+      const frames = figure.secondsOf(clip) * HZ;
+      this.ahead = (apart || (this.feels && a.warn > tick)) && !riding ? this.onwards(stretches(a, tick, frames), frames) : [];
       this.stretch = undefined;
     }
     const calm = !bearing || riding ? undefined : clip === 'idle' ? bearing.clip : clip === 'run' ? bearing.gait : undefined;
     const round = calm === 'turn_l' || calm === 'turn_r';
     const again = this.goOn(dt, tick) || changed || (round && bearing!.begins);
     const { stretch } = this;
+    const share = this.share(own);
+    // The part of a clip counts in its own frames. Just before he hits he is up to a frame ahead of the end of his wind-up.
+    const inPart = stretch && share ? (share * figure.secondsOf(clip) * HZ) / (stretch.to - stretch.from || 1) : 0,
+      room = this.feels && a.warn > tick && this.ahead.length ? 1 : 0,
+      seen = stretch && room ? (stretch.to - stretch.from) / (stretch.to - stretch.from + room) : 1;
     const duration = dead ? figure.secondsOf('death') : round ? ROUND.seconds : (stretch?.seconds ?? this.duration);
     const speed = jump || dt <= 0 || (riding && footwork) ? 0 : Math.min(1 / dt, 10 / Math.max(0.0001, moved));
     const facing = this.body.model.rotation.y;
@@ -577,11 +649,12 @@ export class WorldActor {
         roams,
         goes: footwork ? (goes ?? (roams ? clip === 'run' : undefined)) : undefined,
         aloft: apart && own?.aloft,
-        progress: dead ? Math.min(1, this.elapsed / duration) : round ? bearing!.progress : stretch ? Math.min(1, stretch.elapsed / stretch.seconds) : this.progress,
+        progress: dead ? Math.min(1, this.elapsed / duration) : round ? bearing!.progress : stretch ? Math.min(1, (stretch.elapsed / stretch.seconds + inPart) * seen) : this.progress + share,
         duration,
-        part: stretch && [stretch.from, stretch.to],
+        part: stretch && [stretch.from, stretch.to + room],
         steady: true,
         again,
+        follows: this.follows,
         begins: this.ownPace && again && clip === greetingClip,
         vx: x * speed,
         vz: z * speed,
@@ -595,13 +668,26 @@ export class WorldActor {
     return { clip, facing };
   }
 
+  /** What his page has shown of a move is not shown again when the region announces it, but he keeps half of the wind-up for the time until it lands. */
+  private onwards(parts: Stretch[], frames: number): Stretch[] {
+    const { shownBy, stretch } = this,
+      [first, ...rest] = parts;
+    if (shownBy === undefined || !first) return parts;
+    const at = stretch ? stretch.from + (stretch.to - stretch.from) * Math.min(1, stretch.elapsed / stretch.seconds) : shownBy * frames;
+    return [{ ...first, from: Math.min((first.from + first.to) / 2, Math.max(first.from, at)) }, ...rest];
+  }
+
   /** Goes through the parts of a clip one after the other. True when a new one begins. */
   private goOn(dt: number, tick: number) {
     const { ahead, stretch } = this;
-    if (stretch) stretch.elapsed = Math.max(stretch.elapsed + dt, stretch.seconds - (stretch.until - tick) / HZ);
-    if (!ahead.length || (stretch && tick < stretch.until)) return false;
+    this.follows = false;
+    if (stretch) stretch.elapsed = Math.max(stretch.elapsed + dt, stretch.seconds - this.behind - (stretch.until - tick) / HZ);
+    // With the flag `feel` the hit is in the picture that is nearest to it, and what comes after it has begun with it.
+    if (!ahead.length || (stretch && tick + (this.feels ? 0.5 : 0) < stretch.until)) return false;
     const next = ahead.shift()!;
-    this.stretch = { ...next, seconds: Math.max(1 / HZ, (next.until - tick) / HZ), elapsed: 0 };
+    this.follows = this.feels && next.from === stretch?.to;
+    const begun = this.follows ? stretch!.until : tick;
+    this.stretch = { ...next, seconds: Math.max(1 / HZ, (next.until - begun) / HZ), elapsed: Math.max(0, tick - begun) / HZ };
     return true;
   }
 

@@ -598,7 +598,12 @@ it.skipIf(!url)('fills the accounts of a database from before without touching a
     const rest = async () => {
       const all = await contents(pg);
       for (const t of own) delete all[t];
-      return { ...all, world_migration: all.world_migration.filter((r) => !/"version": ([678]|10)\b/.test(r)) };
+      return {
+        ...all,
+        world_migration: all.world_migration.filter((r) => !/"version": ([6789]|1[01])\b/.test(r)),
+        // Playing for a place needs an account, so it opens together with them.
+        world_opening: all.world_opening.filter((r) => !/"feature": "ranked"/.test(r)),
+      };
     };
     // Once without the feature, once with it, and again and again: always the same.
     await reopen('all');
@@ -669,7 +674,9 @@ it.skipIf(!url)('asks for accounts by name, and never by everything', () =>
     const every = current().flags;
     await reopen('account,all');
     expect(current().accounts).toBe(true);
-    expect(current().flags).toEqual(every);
+    // Nobody plays for a place without an account, so this one comes with them.
+    expect(every).not.toContain('ranked');
+    expect(current().flags).toEqual([...every, 'ranked']);
     await reopen(' account ');
     expect([current().accounts, current().flags]).toEqual([true, []]);
     await reopen('realm,classes');

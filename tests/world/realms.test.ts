@@ -5,14 +5,16 @@ import { freshHero, thresholds, craft, canGreet, grant } from '../../src/world/b
 import { profile, progression, doors, reached, realms, newBook, proof } from '../../src/world/progression';
 import { unlock, journeyCommand, fieldStep, applyField, features } from '../../src/world/journey';
 import { drills, repeat, type Round } from '../../src/world/realmTrials';
-import { marks, places, type Point } from '../../src/world/shore';
+import { places, type Point } from '../../src/world/shore';
 import type { Frame, Pose } from '../../src/world/protocol';
 import { placeOf, WorldRealm } from '../../src/ui/WorldRealm';
 import { boardsVersion } from '../../server/world/boards';
+import { tasksVersion } from '../../server/world/tasks';
 import { schemaVersion, towerVersion, WorldStore } from '../../server/world/store';
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
-import { spoken } from './spoken';
+import { say } from '../../src/world/say';
+import { shown, spoken } from './spoken';
 
 function hero(xp = 0, inherited = 0) {
   const h = freshHero('Mộc');
@@ -43,7 +45,7 @@ describe('a lifetime of practice', () => {
         for (const [step, q] of part.entries()) {
           const command = 'lesson:' + g.id + ':' + n + ':' + step + ':';
           expect(() => journeyCommand(h, stone, command + q[2], 100)).toThrow();
-          expect(spoken(journeyCommand(h, dummy, command + ((q[2] + 1) % q[1].length), 100))).toBe(q[3]);
+          expect(spoken(journeyCommand(h, dummy, command + ((q[2] + 1) % q[1].length), 100))).toBe(shown(say(q[3])));
           journeyCommand(h, dummy, command + q[2], 100);
           expect(() => journeyCommand(h, dummy, command + q[2], 100)).toThrow();
         }
@@ -178,11 +180,11 @@ it('keeps and shows the place of the last form on the certificate of a door', ()
   h.journey!.book.passed = 3;
   const { book } = h.journey!;
   Object.assign(book.trials.return, { steps: ['field', 'field', 'field'], at: 1, set: 0, place: 'lake/shrine' });
-  expect(page(h).text).toContain('Thế cuối ở ' + marks('lake').shrine.label);
+  expect(page(h).text).toContain('Thế cuối ở Miếu cổ');
   // A certificate from before the place was kept, or from a later release, shows none.
   for (const place of [undefined, 'lake/nowhere', 'moon/dock', 'shore/__proto__', 'shore']) {
     book.trials.return.place = place;
-    expect(placeOf(place), place).toBe('');
+    expect(placeOf(place), place).toBeUndefined();
     expect(page(h).text, place).toContain('Đã phá cảnh');
     expect(page(h).text, place).not.toContain('Thế cuối');
   }
@@ -220,7 +222,7 @@ it('repeats a passed form at the dummy without a word to the server or a change 
 });
 it('locks the answers of a lesson while one is being saved', () => {
   const h = hero(20000),
-    [, answers] = drills.bamboo[0][0];
+    answers = drills.bamboo[0][0][1].map((x) => shown(say(x)));
   const locked = (busy: boolean) => {
     const { markup } = page(h, places.dummy, 'shore', busy);
     return answers.filter((a) => new RegExp('<button[^>]* disabled[^>]*>(<[^>]+>)*' + a).test(markup));
@@ -412,7 +414,7 @@ it.skipIf(!url)(
       expect((await db.lookup(newcomer)).hero.journey!.book).toMatchObject({ inherited: 12200, passed: 1 });
       // Every step but the one that waits for accounts.
       expect((await admin.query('SELECT version FROM world_migration ORDER BY version')).rows.map((r) => r.version)).toEqual(
-        [...Array.from({ length: schemaVersion }, (_, i) => i + 1).filter((v) => v !== towerVersion), boardsVersion],
+        [...Array.from({ length: schemaVersion }, (_, i) => i + 1).filter((v) => v !== towerVersion), boardsVersion, tasksVersion],
       );
     }),
   30000,

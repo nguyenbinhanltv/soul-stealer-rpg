@@ -47,7 +47,7 @@ export default area({
   waiting: { one: 'Robe and jade · {n} thing is waiting for you.', other: 'Robe and jade · {n} things are waiting for you.' },
   pick: 'Choose',
   forest: 'Defeat {need} enemies in the bamboo by hand · {done}/{need}',
-  gate: 'Break Quỷ Môn (Demon Gate), or hold the lamps of the two eastern camps',
+  gate: 'Break Quỷ Môn (Demon Gate), or hold the lanterns of the two eastern camps',
   clear: 'Clear {place}',
   done: 'Done',
 

@@ -2,7 +2,7 @@
  * sealRules.ts, how it looks in render/worldSeals.ts and render/worldSealSkills.ts. */
 import type { Family } from '../build';
 import { HZ, type Effect } from '../protocol';
-import { always, patient, phases, secondsOf, type Heard, type Move } from '../frames';
+import { always, nudge, patient, phases, secondsOf, type Heard, type Move } from '../frames';
 import { beyond, constrain, distance, offset, toward, type Point } from '../shore';
 import type { Slot } from '../../slots';
 import type { Ground, Needs, Reason } from './craft';
@@ -24,6 +24,7 @@ export const skills = {
       // And slower where it draws a whole circle.
       sound: [{ at: 0, name: 'slash', rate: 0.72 }, { at: 24, name: 'cleave' }],
     },
+    feel: { holds: [4], push: { at: 24, ...nudge } },
   },
   /** Di Trận: she and her circle change places. */
   shift: {
@@ -64,6 +65,7 @@ export const skills = {
       ],
       shake: { at: 32, seconds: secondsOf(26), back: 0.08 },
     },
+    feel: { holds: [7] },
   },
   /** Khai Trận: whatever beats are left, all at once. The last two sounds are those of wind and of stone, see `voices`. */
   unseal: {
@@ -81,6 +83,7 @@ export const skills = {
       sound: [{ at: 6, name: 'recall', rate: 2.4 }, { at: 14, name: 'cleave', rate: 0.8 }, { at: 14, name: 'boom', rate: 0.85, gain: 0.8 }],
       shake: { at: 14, seconds: secondsOf(8) },
     },
+    feel: { holds: [6] },
   },
 } satisfies Record<string, Move>;
 

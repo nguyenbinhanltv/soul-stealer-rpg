@@ -21,6 +21,28 @@ export type Marks = {
    * ticks, so its length is in seconds. */
   shake?: { at: number; seconds: number; push?: number; back?: number };
 };
+/**
+ * What a page adds to a blow with its flag `feel`. All of it is seen and heard only: the region knows none of these numbers, and
+ * nobody stands anywhere else for them.
+ */
+export type Feel = {
+  /**
+   * So many frames both he and whoever a blow meets keep their pose from the one in which it lands, one number for each of `hits`,
+   * and 0 for one that does without. A light blow takes 2 or 3 of them, a medium one 4 or 5 and a heavy one 6 to 8. What he falls
+   * behind by he makes good right after.
+   */
+  holds: readonly number[];
+  /** It has left his hand when it lands, and holds only the one it meets. */
+  flies?: true;
+  /** The frame of the clip in which the weapon is where the blow lands, if that is not the frame of the first one. */
+  meets?: number;
+  /** Heard as he begins to swing. That of a cut is then no longer heard when it lands, for there whoever it meets is. */
+  swing?: Heard;
+  /** Heard under his own blow when it has met somebody. */
+  low?: Heard;
+  /** A little push of the view, for a move whose `marks` have none. */
+  push?: Marks['shake'];
+};
 /** A stretch of a clip, in its frames, and over how many of the move he goes through it. Then he stays as he is. */
 export type Part = { from: number; to: number; takes: number };
 export type Move = {
@@ -53,6 +75,7 @@ export type Move = {
   /** It keeps his feet where they are, or takes him along itself. */
   rooted?: true;
   marks: Marks;
+  feel?: Feel;
   /** Frames until what it left on the ground strikes again. A circle goes on like that for as long as it lies. */
   echo?: number;
   /** What is heard after the move, up to the echo. Counted from the press like the marks, so past its end. */
@@ -98,5 +121,7 @@ export const always = 0;
 /** How long the press of a skill waits for its turn. */
 export const patient = 30;
 
-/** How the last blow of the chain pushes the view, for now only in the preview of the first area. */
+/** How the last blow of the chain pushes the view, for now only in the preview of the first area or with the flag `feel`. */
 export const jolt = { seconds: 0.14, push: 0.085 };
+/** The same for a skill of the same weight that gives the view nothing without that flag. */
+export const nudge = { seconds: 0.14, push: 0.06 };

@@ -1,6 +1,7 @@
 /** The caps of a gamepad's buttons, with the names its maker gives them. */
 import type { PadBrand, PadButton } from '../../engine/gamepad';
 import { useT } from '../../i18n/useT';
+import type { ModeId } from '../../modes';
 
 export type PadPart = PadButton | 'stick';
 
@@ -20,8 +21,8 @@ const SHAPES: Partial<Record<PadPart, string>> = {
   north: 'M6 1.800L10.500 9.500H1.500Z',
 };
 
-export function PadKey({ brand, part }: { brand: PadBrand; part: PadPart }) {
-  const t = useT('tower');
+export function PadKey({ brand, part, mode = 'tower' }: { brand: PadBrand; part: PadPart; mode?: ModeId }) {
+  const t = useT(mode);
   const name = part === 'stick' ? t('common.stick') : NAMES[brand][part];
   const shape = brand === 'playstation' ? SHAPES[part] : undefined;
   return (

@@ -13,7 +13,7 @@ import { covers, dropWarning, erase, fireBolt, inCircle, isDue, paint, sendShock
 import { clamp, countDown, EPSILON, length, TAU, turnBetween, wholeTicks } from '../math';
 import { turnsAside } from '../parry';
 import { isRiding } from '../ride';
-import { isPiercing } from '../thrust';
+import { isUnderWay } from '../passing';
 import type { GiantPart, TelegraphState } from '../types';
 import { strikePlayer } from '../vitals';
 import { emit, nextId, type Enemy, type World } from '../world';
@@ -46,7 +46,7 @@ const ENCORES: Record<Choice, number> = { palm: 1, dig: 2, sweep: 1, clap: 0, gn
 const RETURNS = 26;
 const LIFTED = 3;
 /** Closer than this to his spine there is no room for anybody. */
-const SPINE = 1.3;
+export const SPINE = 1.3;
 /** Where the enemy is during a sweep: that part of the arm which is closest to the ronin, but never so far in or out. */
 const ALONG = [3, 1.2];
 /** How thick the arm is, in metres to either side. */
@@ -153,7 +153,7 @@ function keepOff(w: World): void {
   const dz = player.z - HOME.z;
   const distance = length(dx, dz);
   const overlap = SPINE + PLAYER.radius - distance;
-  if (overlap <= 0 || player.action === 'dash' || player.action === 'issen' || isPiercing(player)) return;
+  if (overlap <= 0 || player.action === 'dash' || player.action === 'issen' || isUnderWay(player)) return;
   player.x += (distance > 0 ? dx / distance : 0) * overlap * 0.3;
   player.z += (distance > 0 ? dz / distance : 1) * overlap * 0.3;
   constrain(player, PLAYER.radius);
@@ -538,7 +538,7 @@ function tendCage(w: World, giant: Enemy): void {
 /** Nobody walks through a row of ribs. Whoever dashes, or comes on the back of a blade, slips between them. */
 function confine(w: World, cage: { x: number; z: number; radius: number; gap: number }): void {
   const { player } = w.state;
-  if (player.action === 'dash' || player.action === 'issen' || isPiercing(player) || isRiding(player)) return;
+  if (player.action === 'dash' || player.action === 'issen' || isUnderWay(player) || isRiding(player)) return;
   const dx = player.x - cage.x;
   const dz = player.z - cage.z;
   const away = length(dx, dz);

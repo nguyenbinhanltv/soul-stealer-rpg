@@ -19,11 +19,11 @@ import { features, journeyCommand, unlock } from '../../src/world/journey';
 import { huntCredit, recordHunt } from '../../src/world/expedition';
 import { lampPrice } from '../../src/world/heritage';
 import { goods, type Good } from '../../src/world/market';
-import { deposits, stock, syncBench, techniques } from '../../src/world/workshop';
+import { deposits, syncBench, techniques } from '../../src/world/workshop';
 import { prizes } from '../../src/world/rift';
 import { marks, places } from '../../src/world/shore';
 import { isolated } from './isolated';
-import { type Said, type Word, detailOf, say, textOf } from '../../src/world/say';
+import { type Said, type Word, detailOf, say, textOf, thing } from '../../src/world/say';
 
 const kinds: Kind[] = [...goods, 'stone', 'piece'];
 const forge = { ...places.forge, area: 'shore' as const };
@@ -172,6 +172,8 @@ it('is told about every place of the game that changes ash', () => {
     'src/world/runs.ts': 1,
     'src/world/workshop.ts': 5,
     'server/world/guilds.ts': 1,
+    'server/world/store.ts': 1,
+    'server/world/tasks.ts': 1,
     'server/world/tower.ts': 1,
   });
 });
@@ -633,7 +635,7 @@ it.skipIf(!url)('makes up for goods once, with two people from support and never
       await expect(c.hall(accept)).rejects.toThrow();
       expect(await ore()).toBe(14);
       const { history } = (await a.read()).journey!.wallet!;
-      expect(history[0].note).toBe('Bù hàng · +2 ' + stock.ore + ' · Giao thiếu · Phiếu ' + ticket.id.slice(0, 8));
+      expect(history[0].note).toBe('Bù hàng · +2 ' + textOf(thing('ore')) + ' · Giao thiếu · Phiếu ' + ticket.id.slice(0, 8));
       expect(history[1].parcel!.review).toBe('repaid');
       await expect(a.hall('review:missing:' + sale.id + ':1')).rejects.toThrow();
       const { rows } = await pg.query(

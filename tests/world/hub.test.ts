@@ -56,7 +56,7 @@ describe('World HUD', () => {
     expect(injury(frame)).toBeUndefined();
   });
   it('does not offer a special art when it is closed', () => {
-    expect(response(freshHero('An'), { ...frame, turn: 30, chase: 30 }, self)).toBe('');
+    expect(response(freshHero('An'), { ...frame, turn: 30, chase: 30 }, self)).toBeUndefined();
   });
   it('keeps a pin inside the compass and leaves the original point alone', () => {
     const to = pt(36, 48);

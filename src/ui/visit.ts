@@ -1,6 +1,6 @@
 import type { Hero } from '../world/build';
 import { huntTarget, sitting } from '../world/agenda';
-import { xpText } from '../world/progression';
+import { say } from '../world/say';
 import { finished } from '../world/deeds';
 
 export type Visit = { hero: Hero; at: number };
@@ -43,8 +43,8 @@ export function visitHunt(first: Visit | null | undefined, hero: Hero) {
   const earned = hero.xp - first.hero.xp;
   const done = earned >= target;
   const label = done
-    ? 'Đã xong · Tích ' + xpText(target) + ' tu vi theo kế hoạch 10 phút'
-    : 'Chuyến này · Đã tích ' + xpText(earned) + ' / ' + xpText(target) + ' tu vi';
+    ? say('plan.tripDone', { xp: target })
+    : say('plan.tripNow', { earned, xp: target });
   return { earned, target, done, label };
 }
 

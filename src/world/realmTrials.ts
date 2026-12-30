@@ -4,85 +4,95 @@ import { say, thing, type PlainCode, type Saying } from './say';
 
 // A slow practice route. The question ID includes both persisted cursors so
 // a delayed click cannot answer the next question, even on a resumed run.
-export type Beat = [situation: string, actions: string[], answer: number, hint: string];
+export type Beat = [situation: PlainCode, actions: PlainCode[], answer: number, hint: PlainCode];
 export const drills: Record<Door, Beat[][]> = {
   bamboo: [
     [
       [
-        'Sau cọc là tấm bia. Hình nhân sắp nện.',
-        ['Đứng giữa hai vật', 'Dẫn đòn qua cọc', 'Lùi khỏi bãi'],
+        'way.bamboo0x0',
+        ['way.between', 'way.pastPost', 'way.offField'],
         1,
-        'Dẫn hình nhân tới sát cọc để thân tre đổ về phía bia.',
+        'lessons.bamboo0x0',
       ],
       [
-        'Dải nện đã dừng trên cọc. Đầu tre sẽ đổ về phía trước.',
-        ['Bước sang bên', 'Lùi thẳng', 'Đứng yên'],
+        'way.bamboo0x1',
+        ['way.stepAside', 'way.straightBack', 'way.standStill'],
         0,
-        'Tránh cả dải nện lẫn hướng ngã của cây.',
+        'lessons.bamboo0x1',
       ],
     ],
   ],
   rhythm: [
     [
       [
-        'Vòng báo còn rộng. Kiếm đã sẵn sàng.',
-        ['Chém ngay', 'Phóng kiếm', 'Chờ vòng khép'],
+        'craft.ringWide',
+        ['craft.cutAtOnce', 'craft.throw', 'way.waitRing'],
         2,
-        'Đọc động tác của hình nhân trước khi đáp trả.',
+        'lessons.rhythm0x0',
       ],
       [
-        'Vòng vừa khép, mũi đao chạm tầm.',
-        ['Quay đi', 'Đỡ rồi phóng', 'Lùi thẳng'],
+        'way.rhythm0x1',
+        ['way.turnAway', 'craft.parryThenThrow', 'way.straightBack'],
         1,
-        'Đỡ chuẩn rồi phóng phi kiếm trong 4 giây.',
+        'lessons.rhythm0x1',
       ],
     ],
     [
       [
-        'Một vệt sáng kéo dọc lối, bên trái còn trống.',
-        ['Lướt ngang', 'Lùi dọc vệt', 'Phóng ngay'],
+        'way.rhythm1x0',
+        ['field.dashSideways', 'way.backAlong', 'craft.throwAtOnce'],
         0,
-        'Rời hướng đòn khi dải sáng khép lại.',
+        'lessons.rhythm1x0',
       ],
       [
-        'Vừa né đúng nhịp. Hình nhân vẫn trong tầm.',
-        ['Chờ đòn sau', 'Phóng kiếm', 'Cất kiếm'],
+        'way.rhythm1x1',
+        ['way.waitNext', 'craft.throw', 'craft.putAway'],
         1,
-        'Đáp trả trong nhịp vừa mở.',
+        'lessons.rhythm1x1',
       ],
     ],
   ],
   return: [
     [
       [
-        'Cú nện đang theo chân bạn. Đèn nằm phía đông.',
-        ['Lùi về đèn', 'Dẫn sang tây', 'Đứng cạnh đèn'],
+        'way.return0x0',
+        ['way.toLantern', 'way.leadWest', 'way.byLantern'],
         1,
-        'Đưa dải nện ra xa chiếc đèn.',
+        'lessons.return0x0',
       ],
-      ['Đã khóa hướng nện. Một cọc phía tây sắp đổ.', ['Né sang bắc', 'Đuổi theo cọc'], 0, 'Lách ngang qua mép dải.'],
+      [
+        'way.return0x1',
+        ['way.dodgeNorth', 'way.chasePost'],
+        0,
+        'lessons.return0x1',
+      ],
     ],
     [
       [
-        'Với kiếm mộc, bạn chỉ đủ một lần phản kích.',
-        ['Đánh trước', 'Chờ đòn tới'],
+        'craft.woodenArms',
+        ['way.strikeFirst', 'way.waitBlow'],
         1,
-        'Dành nhịp đánh cho lúc đối phương mất thế.',
+        'lessons.return1x0',
       ],
-      ['Đòn vừa bị chặn. Mục tiêu còn trong tầm.', ['Phản kích', 'Quay về bến'], 0, 'Đáp lại ngay trong nhịp đỡ.'],
+      [
+        'way.return1x1',
+        ['way.strikeBack', 'way.toDock'],
+        0,
+        'lessons.return1x1',
+      ],
     ],
     [
       [
-        'Cầu hẹp, một luồng sáng còn chắn ngang.',
-        ['Đưa đèn qua', 'Đi trước dò lối'],
+        'way.return2x0',
+        ['way.lanternOver', 'way.goAhead'],
         1,
-        'Giữ đèn phía sau khi đường còn bị chặn.',
+        'lessons.return2x0',
       ],
       [
-        'Lối đã yên. Quái khác đang chạy khỏi đường.',
-        ['Đuổi theo', 'Đứng chờ', 'Hộ tống đèn'],
+        'way.return2x1',
+        ['way.chase', 'way.waitThere', 'way.escort'],
         2,
-        'Điều cần giữ là ngọn đèn.',
+        'lessons.return2x1',
       ],
     ],
   ],

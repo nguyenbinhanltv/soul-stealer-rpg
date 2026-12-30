@@ -6,24 +6,12 @@ import { routeTo } from './navigation';
 import { boundReason } from './relics';
 import { constrain, distance, marks, places } from './shore';
 import { requireRule } from './rules';
-import { brings, joined, numbered, say, takes, thing, type Goods, type Said, type Saying } from './say';
+import { brings, joined, numbered, say, takes, thing, type Goods, type PlainCode, type Said, type Saying } from './say';
 
-export const jobs = ['Tiều phu', 'Thợ mỏ', 'Thợ rèn'];
-export const stock = {
-  reed: 'Đốt trúc',
-  ore: 'Quặng',
-  blank: 'Phôi',
-  reins: 'Dây cương',
-  frame: 'Khung đèn',
-  seat: 'Yên thêu',
-  silver: 'Tinh quặng',
-  gem: 'Đá khắc vân',
-  chime: 'Chuông gió',
-  spare: 'Phôi dự phòng',
-  inscription: 'Bản khắc',
-  mold: 'Khuôn Huyền',
-};
-export type Material = keyof typeof stock;
+/** The woodcutter, the miner and the smith, by the numbers that a save knows them by. */
+export const trades = [0, 1, 2] as const;
+export const materials = ['reed', 'ore', 'blank', 'reins', 'frame', 'seat', 'silver', 'gem', 'chime', 'spare', 'inscription', 'mold'] as const;
+export type Material = (typeof materials)[number];
 export const techniques: { id: Material; cost: Partial<Record<Material, number>> }[] = [
   { id: 'reed', cost: {} },
   { id: 'reins', cost: { reed: 3 } },
@@ -56,14 +44,10 @@ export const nodeTime = 5 * 60 * 1000;
 const nodeReach = 8;
 export const nodesAt = (p: Site) =>
   deposits.findIndex((d) => d.area === p.area && distance(p, marks(p.area)[d.id]) <= nodeReach);
-function restOf(b: Bench, i: number, now: number) {
+/** How long a point rests, or nothing once it can be used. */
+export function restOf(b: Bench, i: number, now: number) {
   const left = Math.ceil(((b.due[i] ?? 0) - now) / 1000);
   return left > 0 ? Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0') : '';
-}
-/** What the map and the job book say about a point that rests, or nothing once it can be used. */
-export function restLeft(b: Bench, i: number, now: number) {
-  const rest = restOf(b, i, now);
-  return rest && 'Còn ' + rest;
 }
 /** Whether the guide would lead there. Nobody works in a pass that has closed under their feet either: the next step
  * puts them on a bank, and that may be the wrong one. */
@@ -80,18 +64,20 @@ export function pinnedPoints(b: Bench | undefined, area: Site['area'], now: numb
   if (b?.pin === undefined) return [];
   if (b.pin === 2) return area === 'shore' ? [{ id: 'forge', left: '' }] : [];
   return deposits.flatMap((d, i) =>
-    d.area === area && d.job === b.pin ? [{ id: d.id, left: restLeft(b, i, now).replace('Còn ', '') }] : [],
+    d.area === area && d.job === b.pin ? [{ id: d.id, left: restOf(b, i, now) }] : [],
   );
 }
-export const gearNames = { sun: 'Nhật kiếm', mist: 'Vũ kiếm', pearl: 'Ngọc trai', coal: 'Bùa lửa' } as const;
-export type Model = keyof typeof gearNames;
-export const isModel = (k: string): k is Model => Object.hasOwn(gearNames, k);
+export const models = ['sun', 'mist', 'pearl', 'coal'] as const;
+export type Model = (typeof models)[number];
+export const isModel = (k: string): k is Model => (models as readonly string[]).includes(k);
 export const engravings = {
-  plain: 'Để trống',
-  wide: 'Lưỡi rộng · Tầm quét +8%, sát thương quét −5%',
-  light: 'Nhẹ chân · Chuyên né, không tăng khả năng đỡ đòn. Né chuẩn hồi lướt nhanh hơn 0,15 giây. −5 HP tối đa.',
-} as const;
+  plain: 'things.none',
+  wide: 'craft.wideGives',
+  light: 'loadout.lightGives',
+} as const satisfies Record<string, PlainCode>;
 export type Line = keyof typeof engravings;
+/** An engraving by its name alone. */
+export const engraved = (line: Exclude<Line, 'plain'>) => say(line === 'wide' ? 'lessons.wide' : 'lessons.light');
 export type Item = {
   id: string;
   model: Model;
@@ -105,15 +91,8 @@ export type Item = {
 };
 export type Slot = 'weapon' | 'charm';
 /** What a trade makes to be looked at. Setting one up uses it for good. After that it is put away and shown for free. */
-export const decorations = {
-  seat: 'Trải lên yên khi cưỡi thú. Ai ở gần cũng thấy.',
-  chime: 'Treo ở bến. Chỉ bạn thấy.',
-  frame: 'Bọc cây đèn cạnh lò rèn. Chỉ bạn thấy.',
-  mold: 'Hiện trên vũ khí +9. Ai ở gần cũng thấy.',
-} as const satisfies Partial<Record<Material, string>>;
-export type Decor = keyof typeof decorations;
-/** The two moulds of chapter V, in the order of its answers. Their places are what a save holds, plus one. */
-export const patterns = ['Vân chữ', 'Vân búa'];
+export const decorations = ['seat', 'chime', 'frame', 'mold'] as const satisfies readonly Material[];
+export type Decor = (typeof decorations)[number];
 export const patternPrice = 120;
 export type Ref = { id: string; line: number };
 export type Lot = { free: number; bound: number };
@@ -211,8 +190,7 @@ export function checkPrices(request: string) {
   requireRule(seen === String(tariff) || unpriced.test(command), 'refusals.pricesChanged');
   return command;
 }
-const qualitySaid = (n: number) => numbered('quality', Math.floor(n / 3));
-export const quality = (n: number) => ['Thô', 'Tinh', 'Linh', 'Huyền'][Math.floor(n / 3)];
+export const quality = (n: number) => numbered('quality', Math.floor(n / 3));
 export const costs = [2, 4, 6, 12, 20, 28, 48, 96, 144] as const;
 export function upgrade(h: Hero, it: Item) {
   const b = h.journey!.bench!,
@@ -514,7 +492,7 @@ export function work(h: Hero, p: Site, arg: string, now: number): Said {
   }
   it.revision++;
   const done = { gear, level: it.level };
-  if (op === 'raise') return takes(say('receipts.raised', { ...done, quality: qualitySaid(it.level) }), spent!);
+  if (op === 'raise') return takes(say('receipts.raised', { ...done, quality: quality(it.level) }), spent!);
   if (op === 'line') return { ...say('receipts.engraved', done), ...(spent && { went: spent }) };
   if (op === 'protect') return say(it.guarded ? 'receipts.guarded' : 'receipts.unguarded', done);
   return say(op === 'equip' ? 'receipts.worn' : 'receipts.lineChosen', done);

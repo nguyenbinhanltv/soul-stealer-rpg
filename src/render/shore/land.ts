@@ -157,14 +157,20 @@ export class Land {
   }
   /** `watch` is the errand that lights it. The others are always lit. */
   lamp(p: Point, watch?: string) {
+    this.lantern(p, watch);
+    this.shade(p, 2.3);
+    this.rests.push([p.x, p.z, 1, 0.34]);
+  }
+  /** One that can be put away again, so the ground under it is like everywhere. */
+  lantern(p: Point, watch?: string): T.Object3D[] {
     const { surfaces, cover } = this;
-    cover.add(this.still(surfaces.prop('props', 'lantern_stone'), p), 0.85, 1.8);
+    const stone = this.still(surfaces.prop('props', 'lantern_stone'), p);
+    cover.add(stone, 0.85, 1.8);
     const light = this.still(surfaces.prop('props', 'lantern_light'), p);
     cover.add(light, 0.85, 1.8);
     const glow = this.still(surfaces.shine(1), p, 1.26, surfaces.halo);
     this.lamps.add({ point: p, light, glow, watch });
-    this.shade(p, 2.3);
-    this.rests.push([p.x, p.z, 1, 0.34]);
+    return [stone, light, glow];
   }
   update(p: Point, camera: T.Vector3, hidden: boolean) {
     this.cover.update(p, camera);

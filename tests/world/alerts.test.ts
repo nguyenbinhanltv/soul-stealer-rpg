@@ -3,6 +3,7 @@ import { Soundscape } from '../../src/audio/Soundscape';
 import { Interest } from '../../server/world/interest';
 import { freshHero } from '../../src/world/build';
 import { Zone } from '../../src/world/zone';
+import { say } from '../../src/world/say';
 import { camps } from '../../src/world/shore';
 import { Warnings, bearing, gateCue } from '../../src/world/warnings';
 import { voiceLimit } from '../../src/audio/voices';
@@ -90,9 +91,9 @@ it('reserves effects voices for local answers and incoming danger', () => {
 });
 it('points to the right side without depending on color, and omits on-screen sources', () => {
   expect(bearing(284,160,568,320)).toBeUndefined();
-  expect(bearing(690,160,568,320)?.direction).toEqual({name:'Phải',turn:0});
-  expect(bearing(-300,-300,568,320)?.direction).toEqual({name:'Trên trái',turn:5});
-  expect(bearing(284,510,568,320)?.direction).toEqual({name:'Dưới',turn:2});
+  expect(bearing(690,160,568,320)?.direction).toEqual({name:say('field.right'),turn:0});
+  expect(bearing(-300,-300,568,320)?.direction).toEqual({name:say('field.upLeft'),turn:5});
+  expect(bearing(284,510,568,320)?.direction).toEqual({name:say('field.down'),turn:2});
 });
 it('clears a public warning when the monster turns away', () => {
   const z=new Zone('shore','b',true);

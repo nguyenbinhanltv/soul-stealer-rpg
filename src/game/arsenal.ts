@@ -1,5 +1,6 @@
 /** The growing collection of blades: the soul gauge, new arrivals, merging and evolving. */
 import { createBlade, rememberPose } from './blade';
+import { callingOf } from './callings';
 import { GIFTS, MAX_BLADES, MAX_TIER, SOUL, SWORN } from './config';
 import { whet } from './crescent';
 import { Math } from './exact';
@@ -33,7 +34,7 @@ export function devour(w: World, x: number, y: number, z: number, souls: number)
   const { oath, blessings } = w.state;
   const left = oath === 'soulless' ? SWORN.soulless.heal : 1;
   healPlayer(w, souls * (SOUL.healPerSoul + GIFTS.lotus.heal * blessings.lotus) * left * mercy(w));
-  whet(w, souls);
+  if (callingOf(w).blades) whet(w, souls);
   feed(w, souls * (oath === 'hunted' ? SWORN.hunted.souls : 1));
 }
 
@@ -48,8 +49,8 @@ function feed(w: World, souls: number): void {
   emit(w, { type: 'gaugeFull' });
 }
 
-/** Turns a full gauge into something. Returns false while it has to wait for a merge to make room. */
-function spendGauge(w: World): boolean {
+/** Turns a full gauge into a blade, or a better one. Returns false while it has to wait for a merge to make room. */
+export function spendGauge(w: World): boolean {
   const { blades } = w.state;
   if (blades.length < MAX_BLADES) {
     const { archetype, tier } = chooseBlade(w);
@@ -76,7 +77,7 @@ function resetGauge(w: World): void {
 export function updateArsenal(w: World): void {
   const { arsenal } = w;
   if (arsenal.manifestLeft > 0) arsenal.manifestLeft = countDown(arsenal.manifestLeft);
-  if (arsenal.manifestLeft === 0 && spendGauge(w)) resetGauge(w);
+  if (arsenal.manifestLeft === 0 && callingOf(w).souls.spend(w)) resetGauge(w);
   for (const blade of w.state.blades) if (blade.phase === 'orbit') blade.settleLeft = countDown(blade.settleLeft);
   updateMerge(w);
 }

@@ -1,10 +1,9 @@
-import { useWords, whyNot } from './words';
-import { useT } from '../i18n/useT';
+import { useState } from 'react';
+import type { PlainKey } from '../i18n';
 import { serverNow } from '../net/world';
+import { families, type Family } from '../world/build';
 import { previewOf } from '../world/compare';
 import { enabled } from '../world/journey';
-import { useState } from 'react';
-import { families, familyName, type Family } from '../world/build';
 import {
   crestHue,
   crestOpen,
@@ -23,15 +22,15 @@ import {
   pageLimit,
   pathOpen,
   paths,
-  setupText,
+  setupSaid,
   strokeOpen,
   strokes,
   trial,
   trialState,
-  verses,
   type Path,
 } from '../world/merits';
-import { profile, xpText } from '../world/progression';
+import { meterSaid, profile } from '../world/progression';
+import { numbered, thing } from '../world/say';
 import { distance, places } from '../world/shore';
 import { Button } from './parts/Button';
 import { Choice } from './parts/Choice';
@@ -41,18 +40,24 @@ import { Meter } from './parts/Meter';
 import { pressing } from './pending';
 import { WorldCompare } from './WorldCompare';
 import type { AdventureProps } from './WorldAdventure';
+import { day, number, useLines, useWords, whyNot } from './words';
 
-const tabs = ['Mục tiêu', 'Tự luyện', 'Trang ghi', 'Nét dấu'];
+const tabs = {
+  goals: 'merits.goals',
+  training: 'merits.training',
+  pages: 'merits.pages',
+  strokes: 'merits.strokes',
+} as const satisfies Record<string, PlainKey>;
+type Tab = keyof typeof tabs;
 export function WorldMerits({ hero: h, frame, self, send, track, busy, sending }: AdventureProps) {
   const b = merits(h)!,
     rank = profile(h)!,
     v = useWords(h),
     marks = marksOf(h),
     goal = goalState(h)!;
-  const t = useT('world');
-  const [tab, set] = useState(
-    (marks && !b.pages.some((p) => p.mark === marks)) || trialState(h)?.ready ? 'Trang ghi' : 'Mục tiêu',
-  );
+  const t = useLines(h),
+    named = (path: Path) => v(thing(path));
+  const [tab, set] = useState<Tab>((marks && !b.pages.some((p) => p.mark === marks)) || trialState(h)?.ready ? 'pages' : 'goals');
   const [verse, pick] = useState('0');
   const blank = openPage(h);
   const forge = frame.area === 'shore' && distance(self, places.forge) <= 12 && !frame.combat;
@@ -67,7 +72,7 @@ export function WorldMerits({ hero: h, frame, self, send, track, busy, sending }
     send('path:merit:' + arg);
   };
   const own = pressing(send, sending, 'path:merit:');
-  const toForge = <Button onClick={() => track(frame.area === 'shore' ? 'forge' : 'ferry')}>Ghim lò rèn</Button>;
+  const toForge = <Button onClick={() => track(frame.area === 'shore' ? 'forge' : 'ferry')}>{t('relics.pin')}</Button>;
   /** Takes a set that was written down into use. The card says first what goes with the one that is worn. */
   const change = (arg: string, label: string, primary = false) => {
     if (!enabled(h, 'relics') && !primary) return <Button {...own(arg)}>{label}</Button>;
@@ -99,20 +104,21 @@ export function WorldMerits({ hero: h, frame, self, send, track, busy, sending }
       </>
     );
   };
-  const swap = () => b.spare && change('spare:swap', 'Đổi với bộ ' + (h.active + 1), true);
-  const reuse = (arg: string) => forge && change(arg, 'Dùng lại cho bộ ' + (h.active + 1));
-  const locked = (xp: number) => h.xp < xp && <p className="world-unmet">Mở ở {xpText(xp)} tu vi.</p>;
+  const swap = () => b.spare && change('spare:swap', t('merits.swap', { n: h.active + 1 }), true);
+  const reuse = (arg: string) => forge && change(arg, t('merits.reuse', { n: h.active + 1 }));
+  const locked = (xp: number) => h.xp < xp && <p className="world-unmet">{t('chronicle.opensAt', { xp })}</p>;
   const choices = (Object.keys(paths) as Path[]).filter((p) => pathOpen(h, p));
   const task = focusTask(h),
     road = trialState(h);
   const words = (
     <Choice
-      label="Lời đề"
+      label={t('merits.motto')}
       className="choice--words"
-      options={verses
-        .slice(0, openVerses(b))
-        .map(v)
-        .map((name, i) => ({ name, value: String(i), content: name }))}
+      options={Array.from({ length: openVerses(b) }, (_, i) => ({
+        name: v(numbered('verse', i)),
+        value: String(i),
+        content: v(numbered('verse', i)),
+      }))}
       value={verse}
       onChange={pick}
     />
@@ -120,51 +126,51 @@ export function WorldMerits({ hero: h, frame, self, send, track, busy, sending }
   return (
     <>
       <p className="settings__label">
-        {goalsDone(b)}/6 mục tiêu · {marks} dấu · {b.pages.length + (b.trials?.length ?? 0)} trang
+        {t('merits.goalsOf', { done: goalsDone(b) })} · {t('things.marks', { n: marks })} ·{' '}
+        {t('merits.pageCount', { n: b.pages.length + (b.trials?.length ?? 0) })}
       </p>
       <Choice
-        label="Dấu ghi công"
+        label={t('field.merits')}
         className="choice--words"
-        options={tabs.map((name) => ({ name, value: name, content: name }))}
-        value={tab}
-        onChange={(t) => {
-          set(t);
+        options={Object.entries(tabs).map(([value, name]) => ({ value, name: t(name), content: t(name) }))}
+        value={tab as string}
+        onChange={(id) => {
+          set(id as Tab);
           ask('');
         }}
       />
-      {tab === 'Mục tiêu' && (
+      {tab === 'goals' && (
         <>
-          <p>Sáu mục tiêu tùy chọn, làm một mình được, không hết hạn. Mỗi mục tiêu mở một lời đề, không tăng sức mạnh.</p>
+          <p>{t('merits.goalsRule')}</p>
           {goal.current ? (
             <>
               <h3 className="display">
-                Mục tiêu {goal.index + 1}/6 · {paths[goal.current.path][0]}
+                {t('merits.goalAt', { n: goal.index + 1 })} · {named(goal.current.path)}
               </h3>
               <Meter
-                label="Mục tiêu"
+                label={t('merits.goal')}
                 className="meter--thin"
                 value={goal.done! / goal.need!}
-                text={xpText(goal.done!) + ' / ' + xpText(goal.need!)}
+                text={number(goal.done!) + ' / ' + number(goal.need!)}
               />
               <p>
-                {xpText(goal.done!)}/{xpText(goal.need!)} {v(paths[goal.current.path][2])}
+                {number(goal.done!)}/{number(goal.need!)} {t(paths[goal.current.path][1])}
               </p>
               {goal.ready ? (
                 <Button primary disabled={busy} onClick={() => act('claim')}>
-                  Nhận lời đề
+                  {t('merits.claim')}
                 </Button>
               ) : confirm.startsWith('goal:') ? (
                 <Confirm
-                  label={'Đổi sang ' + paths[confirm.slice(5) as Path][0]}
+                  label={t('merits.changeTo', { path: named(confirm.slice(5) as Path) })}
                   busy={busy}
                   onConfirm={() => act(confirm)}
                   onCancel={() => ask('')}
                 >
                   <p>
-                    Đổi đường sẽ đếm lại mục tiêu này từ đầu
-                    {goal.done! > 0 &&
-                      ', bỏ ' + xpText(goal.done!) + ' ' + v(paths[goal.current.path][2]) + ' đã tính'}
-                    .
+                    {goal.done! > 0
+                      ? t('merits.restartLosing', { done: goal.done!, unit: t(paths[goal.current.path][1]) })
+                      : t('merits.restart')}
                   </p>
                 </Confirm>
               ) : (
@@ -173,83 +179,83 @@ export function WorldMerits({ hero: h, frame, self, send, track, busy, sending }
                     .filter((p) => p !== goal.current!.path)
                     .map((p) => (
                       <Button key={p} onClick={() => ask('goal:' + p)}>
-                        Đổi sang {paths[p][0]}
+                        {t('merits.changeTo', { path: named(p) })}
                       </Button>
                     ))}
                 </div>
               )}
             </>
           ) : goal.at === undefined ? (
-            <p>Đã trọn sáu mục tiêu.</p>
+            <p>{t('merits.allDone')}</p>
           ) : goal.open ? (
             <>
-              <h3 className="display">Chọn mục tiêu {goal.index + 1}/6</h3>
+              <h3 className="display">{t('merits.choose', { n: goal.index + 1 })}</h3>
               {choices.map((p) => (
                 <div key={p} className="world-recipe">
                   <p>
-                    {paths[p][1]} {v(paths[p][2])} tính từ lúc chọn
+                    {t('merits.goalRule', { need: paths[p][0], unit: t(paths[p][1]) })}
                   </p>
-                  <Button {...own('goal:' + p)}>{paths[p][0]}</Button>
+                  <Button {...own('goal:' + p)}>{named(p)}</Button>
                 </div>
               ))}
             </>
           ) : (
             <p className="world-unmet">
-              Mục tiêu {goal.index + 1}/6 mở ở {xpText(goal.at)} tu vi, còn {xpText(goal.at - h.xp)}.
+              {t('merits.goalOpens', { n: goal.index + 1, xp: goal.at, left: goal.at - h.xp })}
             </p>
           )}
           {goalMarks.map((xp, i) => (
             <div key={xp} className="world-row world-recipe world-milestone">
               <span>
                 {b.goals[i]?.done ? (
-                  <Mark of="done" says="Đã xong" />
+                  <Mark of="done" says={t('relics.done')} />
                 ) : b.goals[i] ? (
-                  <Mark of="full" says="Đang làm" />
+                  <Mark of="full" says={t('plan.doing')} />
                 ) : (
-                  <Mark of="hollow" says="Chưa mở" />
+                  <Mark of="hollow" says={t('merits.closed')} />
                 )}{' '}
-                {b.goals[i] ? paths[b.goals[i].path][0] : 'Mục tiêu ' + (i + 1)}
+                {b.goals[i] ? named(b.goals[i].path) : t('merits.goalNo', { n: i + 1 })}
               </span>
-              <span>{xpText(xp)}</span>
+              <span>{number(xp)}</span>
             </div>
           ))}
         </>
       )}
-      {tab === 'Tự luyện' && (
+      {tab === 'training' && (
         <>
-          <h3 className="display">{v('Bài họ kiếm')}</h3>
+          <h3 className="display">{t('craft.familyLesson')}</h3>
           {locked(milestones.focus) || (
             <>
               <p>
                 {task
                   ? v(task[1])
                   : b.focus
-                    ? 'Đã trọn bài ' + v(familyName[b.focus])
-                    : v('Ghim một họ để đích trên đường đi theo họ ấy.')}
+                    ? t('merits.lessonDone', { family: v(thing(b.focus)) })
+                    : t('craft.pinFamily')}
               </p>
               <div className="world-row">
                 {families.map((f) => (
                   <Button key={f} aria-pressed={b.focus === f} {...own('focus:' + (b.focus === f ? 'off' : f))}>
-                    {v(familyName[f])}
+                    {v(thing(f))}
                   </Button>
                 ))}
               </div>
             </>
           )}
-          <h3 className="display">Phương án dự phòng</h3>
+          <h3 className="display">{t('merits.spare')}</h3>
           {locked(milestones.spare) || (
             <>
               <p>
                 {b.spare
-                  ? setupText(h, b.spare)
-                  : 'Lưu bộ đang mặc làm phương án thứ hai cho bộ ' + (h.active + 1) + '. Không thêm ô hay bộ thứ tư.'}
+                  ? v(setupSaid(b.spare))
+                  : t('merits.spareRule', { n: h.active + 1 })}
               </p>
               {!forge ? (
                 toForge
               ) : confirm === 'spare:save' && b.spare ? (
-                <Confirm label="Chép đè" busy={busy} onConfirm={() => act('spare:save')} onCancel={() => ask('')}>
+                <Confirm label={t('merits.overwrite')} busy={busy} onConfirm={() => act('spare:save')} onCancel={() => ask('')}>
                   <p>
-                    Bộ {h.active + 1} thay phương án cũ · {setupText(h, b.spare)}.
+                    {t('merits.overwriteRule', { n: h.active + 1, setup: v(setupSaid(b.spare)) })}
                   </p>
                 </Confirm>
               ) : confirm === 'spare:swap' ? (
@@ -258,54 +264,54 @@ export function WorldMerits({ hero: h, frame, self, send, track, busy, sending }
                 <div className="world-row">
                   {swap()}
                   <Button disabled={busy} onClick={() => (b.spare ? ask('spare:save') : act('spare:save'))}>
-                    Lưu bộ {h.active + 1}
+                    {t('merits.saveSet', { n: h.active + 1 })}
                   </Button>
                 </div>
               )}
             </>
           )}
-          <h3 className="display">Thử thách cá nhân</h3>
+          <h3 className="display">{t('merits.dares')}</h3>
           {locked(milestones.dare) || (
             <>
               {b.dare && (
                 <>
                   <p>
-                    {v(dares[b.dare.kind][0])}
-                    {b.dare.family ? ' · ' + v(familyName[b.dare.family]) : ''} · {b.dare.count}/{dares[b.dare.kind][1]}
-                    {b.dare.kind === 0 && ' · ' + v('họ kia') + ' ' + (b.dare.miss ?? 0) + '/' + dareSlack}
+                    {v(numbered('dare', b.dare.kind))}
+                    {b.dare.family ? ' · ' + v(thing(b.dare.family)) : ''} · {b.dare.count}/{dares[b.dare.kind][0]}
+                    {b.dare.kind === 0 && ' · ' + t('craft.otherFamily') + ' ' + (b.dare.miss ?? 0) + '/' + dareSlack}
                   </p>
                   {confirm === 'dare:off' ? (
                     <Confirm
-                      label="Bỏ thử thách"
+                      label={t('merits.dropDare')}
                       busy={busy}
                       onConfirm={() => act('dare:off')}
                       onCancel={() => ask('')}
                     >
-                      <p>Mất {b.dare.count} lượt đã đếm. Những lần đã qua vẫn còn.</p>
+                      <p>{t('merits.dropRule', { n: b.dare.count })}</p>
                     </Confirm>
                   ) : (
                     <Button disabled={busy} onClick={() => (b.dare!.count ? ask('dare:off') : act('dare:off'))}>
-                      Bỏ thử thách
+                      {t('merits.dropDare')}
                     </Button>
                   )}
                 </>
               )}
               {!b.dare &&
-                dares.map(([name, , text], i) => (
-                  <div key={name} className="world-recipe">
+                dares.map(([, rule], i) => (
+                  <div key={rule} className="world-recipe">
                     <p>
-                      {v(name)} · Đã qua {xpText(b.won[i])} lần
+                      {v(numbered('dare', i))} · {t('merits.passed', { n: b.won[i] })}
                     </p>
-                    <p>{v(text)}</p>
+                    <p>{t(rule)}</p>
                     <div className="world-row">
                       {i === 0 ? (
                         families.map((f) => (
                           <Button key={f} {...own('dare:0:' + f)}>
-                            {v(familyName[f])}
+                            {v(thing(f))}
                           </Button>
                         ))
                       ) : (
-                        <Button {...own('dare:' + i)}>Nhận thử thách</Button>
+                        <Button {...own('dare:' + i)}>{t('merits.takeDare')}</Button>
                       )}
                     </div>
                   </div>
@@ -314,33 +320,31 @@ export function WorldMerits({ hero: h, frame, self, send, track, busy, sending }
           )}
         </>
       )}
-      {tab === 'Trang ghi' && (
+      {tab === 'pages' && (
         <>
           {!rank.final ? (
             <p>
-              {v(
-                'Sau Quy Chân, mỗi 3.000 tu vi để lại một dấu. Mỗi dấu giữ được một trang gồm bộ kiếm đang dùng và lời đề.',
-              )}
+              {t('craft.pageRule')}
             </p>
           ) : (
             <>
-              <Meter label="Dấu kế" className="meter--thin" value={rank.ratio} text={rank.meter} />
+              <Meter label={t('merits.nextMark')} className="meter--thin" value={rank.ratio} text={v(meterSaid(rank))} />
               <p>
-                Dấu {marks + 1} · còn {xpText(rank.remaining)} tu vi
+                {t('merits.markIn', { n: marks + 1, xp: rank.remaining })}
               </p>
               {blank && (
                 <>
-                  <h3 className="display">Trang cho dấu {blank}</h3>
+                  <h3 className="display">{t('merits.pageFor', { n: blank })}</h3>
                   {words}
                   {confirm === 'page' ? (
                     <Confirm
-                      label="Ghi trang"
+                      label={t('merits.write')}
                       busy={busy}
                       onConfirm={() => act('page:' + blank + ':' + verse)}
                       onCancel={() => ask('')}
                     >
                       <p>
-                        Sổ đủ {pageLimit} trang. Trang dấu {Math.min(...b.pages.map((p) => p.mark))} sẽ nhường chỗ.
+                        {t('merits.bookFull', { limit: pageLimit, mark: Math.min(...b.pages.map((p) => p.mark)) })}
                       </p>
                     </Confirm>
                   ) : (
@@ -349,7 +353,7 @@ export function WorldMerits({ hero: h, frame, self, send, track, busy, sending }
                       disabled={busy}
                       onClick={() => (b.pages.length < pageLimit ? act('page:' + blank + ':' + verse) : ask('page'))}
                     >
-                      Ghi trang
+                      {t('merits.write')}
                     </Button>
                   )}
                 </>
@@ -359,27 +363,29 @@ export function WorldMerits({ hero: h, frame, self, send, track, busy, sending }
           {b.pages.map((p) => (
             <div key={p.mark} className="world-recipe">
               <p>
-                Dấu {p.mark} · {new Date(p.at).toLocaleDateString('vi-VN')}
+                {t('merits.markNo', { n: p.mark })} · {day(p.at)}
               </p>
-              <p className="display-italic">{v(verses[p.verse])}</p>
-              <p>{setupText(h, p)}</p>
+              <p className="display-italic">{v(numbered('verse', p.verse))}</p>
+              <p>{v(setupSaid(p))}</p>
               {reuse('wear:' + p.mark)}
             </div>
           ))}
-          <h3 className="display">Trang chặng{road ? ' ' + road.step : ''}</h3>
+          <h3 className="display">
+            {road ? t('merits.stretchPage', { n: road.step }) : t('merits.stretchPages')}
+          </h3>
           {h.xp < trial.from ? (
             locked(trial.from)
           ) : road ? (
             <>
               <p className={road.ready || road.fresh ? undefined : 'world-unmet'}>
                 {road.ready
-                  ? 'Đã thử đủ. Chọn một lời đề.'
+                  ? t('merits.tried')
                   : road.fresh
-                    ? 'Bộ này chưa có ở hai trang trước.'
-                    : v('Bộ này đã có ở hai trang trước. Đổi gốc, họ kiếm hoặc sở trường ở Kiếm phổ.')}
+                    ? t('merits.freshSet')
+                    : t('craft.pageTwice')}
               </p>
               <Meter
-                label="Thử bộ"
+                label={t('merits.trySet')}
                 className="meter--thin"
                 value={road.done / trial.kills}
                 text={road.done + ' / ' + trial.kills}
@@ -388,61 +394,63 @@ export function WorldMerits({ hero: h, frame, self, send, track, busy, sending }
                 <>
                   {words}
                   <Button primary disabled={busy} onClick={() => act('trial:' + verse)}>
-                    Ghi trang
+                    {t('merits.write')}
                   </Button>
                 </>
               ) : (
                 <p>
-                  {road.done}/{trial.kills} quái đánh tay
+                  {t('merits.byHand', { done: road.done, need: trial.kills })}
                 </p>
               )}
             </>
           ) : (
             <p>
               {h.xp < trial.to
-                ? 'Chặng này đã ghi. Mỗi ' + xpText(trial.every) + ' tu vi mở một chặng.'
-                : v('Đã ghi trang cuối trước Quy Chân.')}
+                ? t('merits.stretchDone', { xp: trial.every })
+                : t('craft.pageLast')}
             </p>
           )}
           {b.trials?.map((p) => (
             <div key={p.mark} className="world-recipe">
               <p>
-                Chặng {p.mark} · {new Date(p.at).toLocaleDateString('vi-VN')}
+                {t('merits.stretchNo', { n: p.mark })} · {day(p.at)}
               </p>
-              <p className="display-italic">{v(verses[p.verse])}</p>
-              <p>{setupText(h, p)}</p>
+              <p className="display-italic">{v(numbered('verse', p.verse))}</p>
+              <p>{v(setupSaid(p))}</p>
               {reuse('wear:road:' + p.mark)}
             </div>
           ))}
           {b.pages.length + (b.trials?.length ?? 0) > 0 && !forge && toForge}
         </>
       )}
-      {tab === 'Nét dấu' && (
+      {tab === 'strokes' && (
         <>
-          <p>Đổi màu và nét vòng dưới chân. Gỡ nét ở {v('Kiếm phổ')}, mục Nét mực.</p>
-          {strokes.map(([name, color, kind, n], i) => (
-            <div key={name} className="settings__line world-recipe">
-              <span style={{ color }}>{name}</span>
+          <p>{t('merits.strokeRule', { book: t('craft.book') })}</p>
+          {strokes.map(([color, kind, n], i) => (
+            <div key={color} className="settings__line world-recipe">
+              <span style={{ color }}>{v(numbered('stroke', i))}</span>
               {strokeOpen(h, i) ? (
                 <Button aria-pressed={h.style === 'stroke-' + i} {...own('style:stroke:' + i)}>
-                  {h.style === 'stroke-' + i ? 'Đang dùng' : 'Dùng'}
+                  {h.style === 'stroke-' + i ? t('relics.alternate-true') : t('merits.use')}
                 </Button>
               ) : (
-                <span className="world-unmet">Cần {kind === 'goal' ? n + ' mục tiêu' : n + ' dấu'}</span>
+                <span className="world-unmet">
+                  {kind === 'goal' ? t('merits.needGoals', { n }) : t('merits.needMarks', { n })}
+                </span>
               )}
             </div>
           ))}
-          <h3 className="display">{v('Dấu theo họ')}</h3>
+          <h3 className="display">{t('craft.marksByFamily')}</h3>
           {locked(milestones.crest) ||
             families.map((f: Family) => (
               <div key={f} className="settings__line world-recipe">
-                <span style={{ color: crestHue[f] }}>{v(familyName[f])}</span>
+                <span style={{ color: crestHue[f] }}>{v(thing(f))}</span>
                 {crestOpen(h, f) ? (
                   <Button aria-pressed={h.style === 'crest-' + f} {...own('style:crest:' + f)}>
-                    {h.style === 'crest-' + f ? 'Đang dùng' : 'Dùng'}
+                    {t(h.style === 'crest-' + f ? 'relics.alternate-true' : 'merits.use')}
                   </Button>
                 ) : (
-                  <span className="world-unmet">Qua bài tại hình nhân</span>
+                  <span className="world-unmet">{t('merits.crestRule')}</span>
                 )}
               </div>
             ))}

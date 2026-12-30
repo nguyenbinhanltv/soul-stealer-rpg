@@ -8,7 +8,8 @@ import { HZ, key } from '../../src/world/protocol';
 import { camps, distance, move, offset, origin, places } from '../../src/world/shore';
 import { Zone } from '../../src/world/zone';
 import { isolated } from './isolated';
-import { spoken } from './spoken';
+import { say } from '../../src/world/say';
+import { shown, spoken } from './spoken';
 
 function openGate(on = true, id = 'caller') {
   const z = new Zone('shore','gate',on);
@@ -103,16 +104,16 @@ it('lets a new arrival see the current call and the correct result without award
   g.hp = z.gateMob!.hp = 1;
   for (const age of [22,11,0]) recordBeat(g.marks,p.id,z.t-age*HZ);
   recordBeat(g.marks,'visitor',z.t);
-  expect(gateAdvice(z.gateInfo(p.id))).toContain('Phá Sơn');
+  expect(shown(gateAdvice(z.gateInfo(p.id)))).toContain('Phá Sơn');
   Object.assign(p,offset(places.gate,0,2));
   p.input.keys = key.slash;
   p.lastInput = z.t;
   for (let i=0;i<27;i++) z.step();
   expect(z.gateInfo(p.id).share).toBe('full');
   expect(z.gateInfo('visitor').share).toBe('late');
-  expect(gateReport(z.gateInfo('new'))).toContain('Lỡ cổng');
-  expect(gateReport(z.gateInfo('visitor'))).toContain('20');
-  expect(gateReport(z.gateInfo(p.id))).toContain('60');
+  expect(shown(gateReport(z.gateInfo('new'), say('plan.experience')))).toContain('Lỡ cổng');
+  expect(shown(gateReport(z.gateInfo('visitor'), say('plan.experience')))).toContain('20');
+  expect(shown(gateReport(z.gateInfo(p.id), say('plan.experience')))).toContain('60');
   expect(z.settlements).toHaveLength(1);
   expect(z.settlements[0].grants.visitor.kind).toBe('late');
   expect(z.settlements[0].grants.new).toBeUndefined();

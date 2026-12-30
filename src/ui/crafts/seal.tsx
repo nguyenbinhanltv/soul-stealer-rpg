@@ -38,4 +38,7 @@ export const seal: Look = {
   lit: (id, _, usable) => usable && id === 'grand',
   gauges: { r: Charge, f: Left },
   Meters,
+  shares: { r: charged, f: (craft) => strokes(craft) / unseal.strokes },
+  undoes: { slash: ['things.slash_seal'], pierce: ['things.pierce_seal'], crush: ['things.crush_seal'] },
+  ends: 'f',
 };

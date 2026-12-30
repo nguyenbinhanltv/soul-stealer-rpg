@@ -180,6 +180,7 @@ const sorted: [file: string, from: string, name: string, Sorted][] = [
         'walk:ally:': own,
         ...all('the way into the arena and out of it, with nothing at stake but the record', 'arena:enter', 'arena:leave'),
         'arena:': 'asks a friend for a match in there, see below',
+        'tower:enter': 'leaves the world like closing the page, and refuses whoever is in a party or trades',
       },
     },
   ],

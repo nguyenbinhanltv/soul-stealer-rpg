@@ -1,24 +1,26 @@
 /** Keyboard, mouse, gamepad and on-screen controls, merged into one PlayerInput per tick. */
 import type { PlayerInput } from '../game/types';
 import { browserPads, PadReader, type PadBrand, type PadButton } from './gamepad';
-import { keymapOf, secondOf, TOWER, type Command, type Ground, type Keymap } from './commands';
+import type { Slot } from '../slots';
+import { keymapOf, secondOf, TOWER, type Command, type Hand, type Keymap } from './commands';
 import type { Action } from './keys';
 
 /** Directions are held, everything else is pressed. */
 const AXES = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] } as const;
 type Direction = keyof typeof AXES;
 /** The tower hears of its skills under the names they have in its rules, which a recorded run knows them by. */
-export type Edge = Exclude<Action | Command | 'thrust', Direction>;
+export type Edge = Exclude<Action | Command | 'thrust' | 'chain', Direction>;
 
 const isDirection = (work: Edge | Direction): work is Direction => work in AXES;
 
+/** The names of the four slots in the rules of the tower. The first three are those of the swordsman, whose tapes were there first. */
+const RUNG: Readonly<Record<Slot, Edge>> = { q: 'thrust', e: 'volley', r: 'wheel', f: 'chain' };
+const isSlot = (work: string): work is Slot => work in RUNG;
+
 /** What a command comes to. Nothing where its slot is empty. */
-function workOf(command: Command, ground: Ground): Edge | Direction | undefined {
-  if (ground !== 'tower') return command;
-  if (command === 'q') return 'thrust';
-  if (command === 'e') return 'volley';
-  if (command === 'r') return 'wheel';
-  return command === 'f' ? undefined : command;
+function workOf(command: Command, { ground, slots }: Hand): Edge | Direction | undefined {
+  if (ground !== 'tower' || !isSlot(command)) return command;
+  return slots.includes(command) ? RUNG[command] : undefined;
 }
 const PAGES: ReadonlySet<Edge | Direction> = new Set<Command>(['book', 'map', 'party']);
 export type PageKey = 'book' | 'map' | 'party';
@@ -101,6 +103,7 @@ export class InputController {
   private readonly buttons = new Map<PadButton, Edge>();
   /** What the right button of the mouse does. */
   private second: Edge = 'volley';
+  private hand: Hand = TOWER;
   private readonly held = new Set<string>();
   private edges = new Set<Edge>();
   /** Those of the last sample. */
@@ -236,17 +239,18 @@ export class InputController {
 
   /** Goes by the keys the player has chosen. */
   bind({ hand, keys, pads }: Keymap): void {
+    this.hand = hand;
     this.actions.clear();
     this.buttons.clear();
     for (const [command, codes] of keys) {
-      const work = workOf(command, hand.ground);
+      const work = workOf(command, hand);
       if (work) for (const code of codes) this.actions.set(code, work);
     }
     for (const [button, command] of Object.entries(pads) as [PadButton, Command][]) {
-      const work = workOf(command, hand.ground);
+      const work = workOf(command, hand);
       if (work && !isDirection(work)) this.buttons.set(button, work);
     }
-    this.second = workOf(secondOf(hand), hand.ground) as Edge;
+    this.second = workOf(secondOf(hand), hand) as Edge;
     this.release();
   }
 
@@ -261,12 +265,16 @@ export class InputController {
     this.touchVolley = down && this.enabled;
   }
 
-  /** The same for a skill in one of the four slots of the open world. */
+  /** The same for a skill in one of the four slots. */
   setSkill(slot: Edge, down: boolean): void {
-    if (down) this.press(slot);
-    if (down && this.enabled) this.touched.add(slot);
-    else this.touched.delete(slot);
+    const work = this.known(slot);
+    if (down) this.press(work);
+    if (down && this.enabled) this.touched.add(work);
+    else this.touched.delete(work);
   }
+
+  /** A button of whoever has four skills in the tower asks for a slot. The rules there have a name for it. */
+  private known = (edge: Edge): Edge => (this.hand.ground === 'tower' && this.hand.calling && isSlot(edge) ? RUNG[edge] : edge);
 
   /** Whether the last sample had this in it. */
   took = (edge: Edge): boolean => this.taken.has(edge);
@@ -380,8 +388,9 @@ export class InputController {
   }
 
   /** On-screen buttons. */
-  press(edge: Edge): void {
+  press(asked: Edge): void {
     if (!this.enabled) return;
+    const edge = this.known(asked);
     if (this.handlers.onPage && PAGES.has(edge)) {
       this.handlers.onPage(edge as PageKey);
       return;
@@ -442,13 +451,16 @@ export class InputController {
     input.dash = this.edges.has('dash');
     input.dashHeld = this.touchDash || this.keeps('dash') || this.holds('dash');
     input.volley = this.edges.has('volley');
-    input.volleyHeld = this.touchVolley || this.pointerVolley || this.keeps('volley') || this.holds('volley');
+    input.volleyHeld = this.touchVolley || this.touched.has('volley') || (this.pointerVolley && this.second === 'volley') || this.keeps('volley') || this.holds('volley');
     input.wheel = this.edges.has('wheel');
     input.myriad = this.edges.has('myriad');
     input.formation = this.edges.has('formation');
     input.cycleTarget = this.edges.has('cycleTarget');
     input.toggleAuto = this.edges.has('toggleAuto');
     input.thrust = this.edges.has('thrust');
+    // Only for whoever has it, so that a sample of the others is what it has always been.
+    if (this.hand.ground === 'tower' && this.hand.slots.includes('f')) input.chain = this.edges.has('chain');
+    else if (input.chain) input.chain = false;
     [this.edges, this.taken] = [this.taken, this.edges];
     this.edges.clear();
     return input;

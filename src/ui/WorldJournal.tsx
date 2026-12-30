@@ -1,25 +1,24 @@
-import { voiceOf } from '../world/voice';
-import { extend } from '../world/pages';
-import { visitHunt } from './visit';
-import { profile, xpText } from '../world/progression';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { canGreet, level, monstersPerCredit, type Hero } from '../world/build';
+import type { PlainKey } from '../i18n';
+import { answered, type CodeSet, type Held } from '../net/account';
+import { canGreet, monstersPerCredit, type Hero } from '../world/build';
 import { finished } from '../world/deeds';
-import { eraseDays } from '../world/rules';
+import { extend } from '../world/pages';
+import { profile, rankSaid } from '../world/progression';
 import type { Frame } from '../world/protocol';
 import { progressHint } from '../world/route';
-import { useT } from '../i18n/useT';
+import { eraseDays } from '../world/rules';
+import { listed, thing, type Saying } from '../world/say';
 import { AccountCodes } from './AccountCodes';
 import { moment, settling } from './accountText';
-import { answered, type CodeSet, type Held } from '../net/account';
 import { Button } from './parts/Button';
 import { Choice } from './parts/Choice';
 import { Confirm, useAsk } from './parts/Confirm';
 import { Mark } from './parts/Mark';
-import type { Saying } from '../world/say';
-import { kept, useWords } from './words';
+import { visitHunt } from './visit';
+import { day, kept, moments, number, useLines, useWords } from './words';
 
-const unread = 'Chưa tải được nhật ký.';
+const unread = 'diary.unread';
 /** So many finished things are named after a trip. */
 const named = 6;
 type Entry = { revision: number; at: string; message: string; said?: Saying[] | null; xp: number; ash: number };
@@ -32,20 +31,17 @@ type Journal = {
   /** Missing while accounts of their own are closed, null for a guest. */
   account?: Held | null;
 };
-const clock = new Intl.DateTimeFormat('vi-VN', {
-  hour: '2-digit',
-  minute: '2-digit',
-  day: '2-digit',
-  month: '2-digit',
-});
 /** New codes that nobody has said to have kept yet. In a fight this page may have to close at once, and then it shows them
  * again. Until they are kept the old ones work. */
 let unkept: CodeSet | undefined;
-const signed = (n: number) => (n < 0 ? '' : '+') + xpText(n);
-const tabs = [
-  { value: 'history', name: 'Nhật ký', content: 'Nhật ký' },
-  { value: 'account', name: 'Khôi phục', content: 'Khôi phục' },
-];
+/** The server calls a browser it does not know by this word. */
+const unknownBrowser = 'Trình duyệt';
+const signed = (n: number) => (n < 0 ? '' : '+') + number(n);
+const tabs = {
+  history: 'diary.journal',
+  account: 'diary.recovery',
+} as const satisfies Record<string, PlainKey>;
+type Tab = keyof typeof tabs;
 
 export function WorldJournal({
   hero,
@@ -62,16 +58,16 @@ export function WorldJournal({
   first: { hero: Hero; at: number } | null;
   shortPlan?: boolean;
 }) {
-  const t = useT('world');
-  const words = useWords(hero),
-    v = voiceOf(hero),
+  const t = useLines(hero),
+    v = useWords(hero),
     rank = profile(hero),
     start = first && profile(first.hero)?.title;
   const progress = useMemo(() => shortPlan ? visitHunt(first, hero) : undefined, [shortPlan, first, hero]);
   const done = useMemo(() => (first ? finished(first.hero, hero) : []), [first, hero]);
-  const [tab, switchTab] = useState('history');
+  const [tab, switchTab] = useState<Tab>('history');
   const [journal, read] = useState<Journal>();
   const [error, warn] = useState('');
+  const worth = (xp: number | string) => t(rank ? 'plan.cultivated' : 'loadout.xp', { xp });
   const [busy, wait] = useState(false);
   const [confirm, ask] = useAsk(frame, (id) => [
     journal?.expires,
@@ -82,6 +78,7 @@ export function WorldJournal({
   const [code, show] = useState('');
   const [codes, setCodes] = useState(unkept);
   const showCodes = (fresh?: CodeSet) => setCodes((unkept = fresh));
+  const device = (label: string) => label.replace(unknownBrowser, t('diary.browser'));
   const list = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     list.current?.scrollIntoView({ block: 'start' });
@@ -99,7 +96,7 @@ export function WorldJournal({
         warn('');
       })
       .catch(() => {
-        if (!request.signal.aborted) warn(unread);
+        if (!request.signal.aborted) warn(t(unread));
       });
     return () => request.abort();
   }, [hero.version, reload]);
@@ -118,7 +115,7 @@ export function WorldJournal({
         return rows === j.rows ? j : { ...j, rows, more: !!data.more };
       });
     } catch {
-      warn('Chưa tải được trang cũ hơn. Hãy thử lại.');
+      warn(t('diary.unreadOlder'));
     } finally {
       wait(false);
     }
@@ -139,7 +136,7 @@ export function WorldJournal({
       // Kept, or replaced from another device. Either way nobody needs to see them again.
       if (value === 'saved' && (r.ok || r.status === 409)) showCodes();
       if (!r.ok) {
-        warn(answered(t, data.error, data.said) || 'Không lưu được thay đổi.');
+        warn(answered(t, data.error, data.said) || t('diary.unsaved'));
         return;
       }
       if (data.url) {
@@ -157,7 +154,7 @@ export function WorldJournal({
       copiedToClipboard(false);
       refresh((i) => i + 1);
     } catch {
-      warn(value === 'saved' ? t('account.unsaved') : 'Mất kết nối. Mở lại mục này để kiểm tra trạng thái mã.');
+      warn(value === 'saved' ? t('account.unsaved') : t('diary.lost'));
     } finally {
       ask('');
       wait(false);
@@ -168,7 +165,7 @@ export function WorldJournal({
       await navigator.clipboard.writeText(code);
       copiedToClipboard(true);
     } catch {
-      warn('Chạm vào mã, chọn toàn bộ rồi sao chép.');
+      warn(t('diary.copyByHand'));
     }
   }
   const held = journal?.account,
@@ -227,26 +224,27 @@ export function WorldJournal({
   );
   const farewell = (
     <>
-      <h3 className="display">Xóa nhân vật</h3>
+      <h3 className="display">{t('diary.erase')}</h3>
       {held?.until ? (
         <p>{t('account.eraseLater', { until: moment(t, held.until) })}</p>
       ) : confirm === 'erase' ? (
         <Confirm
-          label={journal?.devices ? 'Đăng nhập để xóa' : 'Xóa ' + hero.name}
-          cancel="Giữ nhân vật"
+          label={journal?.devices ? t('diary.signInToErase') : t('entry.erase', { name: hero.name })}
+          cancel={t('entry.stay')}
           busy={busy}
           onConfirm={() => void action('erase')}
           onCancel={() => ask('')}
         >
           <p>
-            Mất {xpText(hero.xp)} {rank ? 'tu vi' : 'XP'}, kho đồ, kỷ vật và nhật ký của {hero.name}. Sổ chợ và sổ bang vẫn
-            giữ việc cũ nhưng không còn tên.
+            {t('diary.eraseLoses', { worth: worth(hero.xp), name: hero.name })}
           </p>
-          <p>Bạn rời bến ngay. Trong {eraseDays} ngày, vào lại là giữ được. Sau đó không lấy lại được nữa.</p>
+          <p>
+            {t('diary.eraseNow')} {t('entry.eraseRule', { n: eraseDays })}
+          </p>
         </Confirm>
       ) : (
         <Button disabled={busy} onClick={() => ask('erase')}>
-          Xóa nhân vật
+          {t('diary.erase')}
         </Button>
       )}
     </>
@@ -255,21 +253,19 @@ export function WorldJournal({
     <>
       <p className="settings__label world-row">
         <span>
-          {hero.name} · {v(rank?.title ?? 'Cấp ' + level(hero.xp))}
+          {hero.name} · {v(rankSaid(hero))}
         </span>
-        <span>
-          {xpText(hero.xp)} {rank ? 'tu vi' : 'XP'}
-        </span>
-        <span>{xpText(hero.ash)} tro</span>
-        <span>{xpText(hero.seals)} ấn</span>
+        <span>{worth(hero.xp)}</span>
+        <span>{t('diary.ash', { ash: hero.ash })}</span>
+        <span>{t('loadout.sigils', { n: hero.seals })}</span>
       </p>
       <Choice
-        label="Nhân vật"
+        label={t('hub.character')}
         className="choice--words"
-        options={tabs}
-        value={tab}
-        onChange={(t) => {
-          switchTab(t);
+        options={Object.entries(tabs).map(([value, name]) => ({ value, name: t(name), content: t(name) }))}
+        value={tab as string}
+        onChange={(id) => {
+          switchTab(id as Tab);
           ask('');
         }}
       />
@@ -279,66 +275,71 @@ export function WorldJournal({
           {error}
         </p>
       )}
-      {error === unread && (
+      {error === t(unread) && (
         <Button
           onClick={() => {
             warn('');
             refresh((i) => i + 1);
           }}
         >
-          Thử lại
+          {t('lobby.retry')}
         </Button>
       )}
-      {!journal && !error && <p role="status">Đang mở nhật ký…</p>}
+      {!journal && !error && <p role="status">{t('diary.opening')}</p>}
       {journal &&
         (tab === 'history' ? (
           <>
-            <h3 className="display">Chuyến này</h3>
+            <h3 className="display">{t('diary.visit')}</h3>
             {first && (
               <p>
-                {Math.floor((Date.now() - first.at) / 60000)} phút · {signed(hero.xp - first.hero.xp)}{' '}
-                {rank ? 'tu vi' : 'XP'} · {signed(hero.ash - first.hero.ash)} tro sau khi rèn
+                {t('diary.earned', {
+                  minutes: Math.floor((Date.now() - first.at) / 60000),
+                  worth: worth(signed(hero.xp - first.hero.xp)),
+                  ash: signed(hero.ash - first.hero.ash),
+                })}
               </p>
             )}
             {rank && start && start !== rank.title && (
               <p className="settings__label">
-                {v(start)} <Mark of="next" says="lên" /> {v(rank.title)}
+                {v(rankSaid(first.hero))} <Mark of="next" says={t('diary.upTo')} /> {v(rankSaid(hero))}
               </p>
             )}
-            {progress && <p>{progress.label}</p>}
+            {progress && <p>{v(progress.label)}</p>}
             {done.length > 0 && (
               <p>
-                Đã xong · {done.slice(-named).join(' · ')}
-                {done.length > named && ' · và ' + (done.length - named) + ' việc khác'}
+                {t('diary.done')} · {v(done.slice(-named).flatMap(listed))}
+                {done.length > named && ' · ' + t('diary.doneMore', { n: done.length - named })}
               </p>
             )}
             {rank?.waiting && (
               <p>
-                Đã đủ tu vi · Mở Võ cảnh để qua ải {v(rank.door.name)}.
-                {rank.held > 0 && ' Đã giữ ' + xpText(rank.held) + ' tu vi cho cảnh sau.'}
+                {t('diary.atDoor', { door: v(thing(rank.door.id)) })}
+                {rank.held > 0 && ' ' + t('diary.held', { xp: rank.held })}
               </p>
             )}
             {!rank?.waiting && <p>{v(progressHint(hero))}</p>}
-            {canGreet(hero.xp) && <p>Đã mở Thi lễ trong bảng Đồng hành.</p>}
-            {hero.quests.includes('warden-clean') && <p>Thành tích · Hạ Thạch Vệ không trúng đòn.</p>}
+            {canGreet(hero.xp) && <p>{t('diary.bow')}</p>}
+            {hero.quests.includes('warden-clean') && <p>{t('diary.warden')}</p>}
             {preview && hero.quests.includes('warden-clean-v2') && (
-              <p>Thành tích · Hạ Thạch Vệ hai pha không trúng đòn.</p>
+              <p>{t('diary.wardenTwice')}</p>
             )}
             <p>
-              Hạ thêm {monstersPerCredit - (hero.fragments ?? 0)} quái để nhận tro. Còn{' '}
-              {(12 - hero.remainder) * monstersPerCredit - (hero.fragments ?? 0)} quái đến lượt thử ấn tiếp theo từ bãi săn.
+              {t('diary.toAsh', {
+                n: monstersPerCredit - (hero.fragments ?? 0),
+                more: (12 - hero.remainder) * monstersPerCredit - (hero.fragments ?? 0),
+              })}
             </p>
-            <h3 className="display">Đã lưu ở bến</h3>
+            <h3 className="display">{t('diary.saved')}</h3>
             {journal.rows.length === 0 ? (
-              <p>Thắp bia đá hoặc hạ quái để ghi dấu chuyến đầu.</p>
+              <p>{t('diary.empty')}</p>
             ) : (
               <ol className="world-journal">
                 {entries.map((entry) => (
                   <li key={entry.revision}>
-                    <time dateTime={entry.at}>{clock.format(new Date(entry.at))}</time>
-                    <span>{words(kept(entry.message, entry.said))}</span>
+                    <time dateTime={entry.at}>{moments(entry.at)}</time>
+                    <span>{v(kept(entry.message, entry.said))}</span>
                     <span>
-                      {xpText(entry.xp)} {rank ? 'tu vi' : 'XP'} · {xpText(entry.ash)} tro
+                      {worth(entry.xp)} · {t('diary.ash', { ash: entry.ash })}
                     </span>
                   </li>
                 ))}
@@ -346,39 +347,39 @@ export function WorldJournal({
             )}
             {journal.more && entries.length > 0 && (
               <Button onClick={() => void earlier(entries[entries.length - 1].revision)}>
-                {busy ? 'Đang mở…' : 'Xem cũ hơn'}
+                {busy ? t('diary.loading') : t('diary.older')}
               </Button>
             )}
           </>
         ) : journal.devices ? (
           <>
             <h3 className="display">
-              {hero.name} · {journal.provider ?? 'Tài khoản đã liên kết'}
+              {hero.name} · {journal.provider ?? t('diary.linked')}
             </h3>
-            <p>Dùng tài khoản đã liên kết để vào lại. Mã khách cũ đã hết hiệu lực.</p>
+            <p>{t('diary.linkedRule')}</p>
             {journal.devices.map((d) => (
               <div key={d.id} className="world-recipe">
                 <p>
-                  {d.label} · {clock.format(new Date(d.seen))}
-                  {d.current ? ' · Đang dùng' : ''}
+                  {device(d.label)} · {moments(d.seen)}
+                  {d.current && ' · ' + t('diary.thisOne')}
                 </p>
                 {confirm === d.id ? (
                   <Confirm
-                    label="Xác nhận đăng xuất"
-                    cancel="Giữ phiên"
+                    label={t('diary.confirmOut')}
+                    cancel={t('diary.stayIn')}
                     busy={busy}
                     onConfirm={() => void action('revoke', d.id)}
                     onCancel={() => ask('')}
                   >
                     <p>
                       {d.current
-                        ? 'Lần sau đăng nhập lại bằng tài khoản này.'
-                        : d.label + ', ' + clock.format(new Date(d.seen)) + ', sẽ thoát ngay.'}
+                        ? t('diary.outHere')
+                        : t('diary.outThere', { device: device(d.label), seen: moments(d.seen) })}
                     </p>
                   </Confirm>
                 ) : (
                   <Button disabled={busy} onClick={() => ask(d.id)}>
-                    {d.current ? 'Đăng xuất' : 'Đăng xuất thiết bị'}
+                    {d.current ? t('account.logout') : t('diary.outDevice')}
                   </Button>
                 )}
               </div>
@@ -388,85 +389,84 @@ export function WorldJournal({
           </>
         ) : (
           <>
-            <h3 className="display">Giữ lại nhân vật</h3>
+            <h3 className="display">{t('diary.keep')}</h3>
             {journal.provider && (
               <div className="world-recipe">
                 <p>
-                  {hero.name} · {v(rank?.title ?? '')} · {xpText(hero.xp)} tu vi · {journal.provider}
+                  {hero.name} · {rank && v(rankSaid(hero))} · {t('plan.cultivated', { xp: hero.xp })} · {journal.provider}
                 </p>
                 {confirm === 'link' ? (
                   <Confirm
-                    label="Đăng nhập để liên kết"
+                    label={t('diary.signInToLink')}
                     busy={busy}
                     onConfirm={() => void action('link')}
                     onCancel={() => ask('')}
                   >
-                    <p>Giữ nguyên nhân vật và kho. Khi liên kết xong, mã khôi phục khách sẽ hết hiệu lực.</p>
+                    <p>{t('diary.linkRule')}</p>
                   </Confirm>
                 ) : (
-                  <Button onClick={() => ask('link')}>Liên kết tài khoản</Button>
+                  <Button onClick={() => ask('link')}>{t('diary.link')}</Button>
                 )}
               </div>
             )}
             <p>
-              Lưu mã ở nơi riêng tư để chơi trên thiết bị khác hoặc lấy lại nhân vật khi mất cookie. Ai có mã đều có thể
-              tiếp quản nhân vật.
+              {t('diary.codeRule')}
             </p>
             <p>
-              Trình duyệt này tự nhớ nhân vật khách, kể cả khi bạn nghỉ tới 180 ngày. Nghỉ lâu hơn hoặc đổi trình duyệt
-              thì cần mã còn hạn{journal.provider ? ' hoặc tài khoản đã liên kết' : ''}.
+              {journal.provider
+                ? t('diary.remembersLinked')
+                : t('diary.remembers')}
             </p>
             {journal.expires && (
               <p>
-                Mã dùng một lần, hết hạn ngày {new Date(journal.expires).toLocaleDateString('vi-VN')}. Nhập mã tại màn hình
-                vào thế giới sẽ kết thúc phiên cũ.
+                {t('diary.codeUntil', { day: day(journal.expires) })}
               </p>
             )}
             {code && (
               <>
-                <p className="settings__label">Mã chỉ hiện trong lần mở này</p>
+                <p className="settings__label">{t('diary.codeOnce')}</p>
                 <input
                   className="world-code"
                   spellCheck={false}
                   readOnly
                   value={code}
-                  aria-label="Mã khôi phục"
+                  aria-label={t('entry.code')}
                   onFocus={(e) => e.currentTarget.select()}
                 />
-                <Button onClick={() => void copy()}>{copied ? 'Đã sao chép' : 'Sao chép mã'}</Button>
+                <Button onClick={() => void copy()}>{t(copied ? 'account.copied' : 'account.copy')}</Button>
               </>
             )}
             {confirm === 'link' || confirm === 'erase' ? null : confirm ? (
               <Confirm
-                label={confirm === 'issue' ? 'Thay mã' : confirm === 'cancel' ? 'Xác nhận hủy' : 'Đã lưu mã, đăng xuất'}
+                label={confirm === 'issue' ? t('diary.replace') : confirm === 'cancel' ? t('diary.confirmCancel') : t('diary.savedOut')}
                 busy={busy}
                 onConfirm={() => void action(confirm)}
                 onCancel={() => ask('')}
               >
                 <p>
                   {confirm === 'issue'
-                    ? 'Tạo mã mới sẽ làm mã cũ hết hiệu lực.'
+                    ? t('diary.replaceRule')
                     : confirm === 'cancel'
-                      ? 'Sau khi hủy, bạn chỉ còn phiên hiện tại để vào lại.'
-                      : 'Bạn sẽ cần mã khôi phục để vào lại nhân vật này.'}
+                      ? t('diary.cancelRule')
+                      : t('diary.outRule')}
                 </p>
               </Confirm>
             ) : (
               <div className="world-row">
                 {journal.expires ? (
                   <>
-                    <Button onClick={() => ask('issue')}>Tạo mã mới</Button>
-                    <Button onClick={() => ask('cancel')}>Hủy mã</Button>
-                    <Button onClick={() => ask('logout')}>Đăng xuất</Button>
+                    <Button onClick={() => ask('issue')}>{t('diary.renew')}</Button>
+                    <Button onClick={() => ask('cancel')}>{t('diary.cancel')}</Button>
+                    <Button onClick={() => ask('logout')}>{t('account.logout')}</Button>
                   </>
                 ) : (
                   <Button primary disabled={busy} onClick={() => void action('issue')}>
-                    {busy ? 'Đang gửi…' : 'Tạo mã khôi phục'}
+                    {busy ? t('hub.sending') : t('diary.make')}
                   </Button>
                 )}
               </div>
             )}
-            {!journal.expires && <p>Mã có hiệu lực 90 ngày. Hãy tạo mã trước khi xóa dữ liệu trình duyệt.</p>}
+            {!journal.expires && <p>{t('diary.codeLasts')}</p>}
             {farewell}
           </>
         ))}

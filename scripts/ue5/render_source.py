@@ -253,9 +253,35 @@ THRUST = {
         (" || e.source === 'thrust'", ''),
     ],
 }
+# The fist fighter and the master of seals of the Tower. The desktop has the swordsman
+# alone, who is never offered the two gifts of either and strikes with none of their skills.
+CALLINGS = {
+    'emblems': [
+        ("  aftershock: 'M4.500 10.500A9 9 0 0 1 19.500 10.500M8 12.500A5 5 0 0 1 16 12.500M2.500 17H8L10 14.500L13 20.500L15 17H21.500',\n"
+         "  twinforce: 'M5 9.500A7.500 7.500 0 0 1 18.500 8M18.800 4V8.300H14.500M19 14.500A7.500 7.500 0 0 1 5.500 16M5.200 20V15.700H9.500M12 10A2 2 0 1 0 12 14A2 2 0 1 0 12 10Z',\n"
+         "  gather: 'M12 2.500V8.500M9.500 6L12 8.500L14.500 6M12 21.500V15.500M9.500 18L12 15.500L14.500 18M2.500 12H8.500M6 9.500L8.500 12L6 14.500M21.500 12H15.500M18 9.500L15.500 12L18 14.500',\n"
+         "  eye: 'M12 3A9 9 0 1 0 12 21A9 9 0 1 0 12 3ZM6 12C8 9 10 8 12 8C14 8 16 9 18 12C16 15 14 16 12 16C10 16 8 15 6 12ZM12 10.500A1.500 1.500 0 1 0 12 13.500A1.500 1.500 0 1 0 12 10.500Z',\n", ''),
+    ],
+    'palette': [
+        ("  aftershock: c('#6fd6e8'),\n  twinforce: c('#a8c8ff'),\n  gather: c('#74e0b4'),\n  eye: c('#bfe6cf'),\n", ''),
+    ],
+    'vfx/lotuses': [
+        ("import { CALLINGS } from '../../game/callings';\nimport { CALLING_ORDER, OATH_ORDER, OFFER }", 'import { BLESSING_ORDER, OATH_ORDER, OFFER }'),
+        ('/** What any calling can be offered, those of the swordsman first. */\n', ''),
+        ('[...new Set<GiftId>([...CALLING_ORDER.flatMap((id) => CALLINGS[id].gifts), ...OATH_ORDER])]', '[...BLESSING_ORDER, ...OATH_ORDER]'),
+    ],
+    'vfx/numbers': [
+        ('import type { DamageSource, GameEvent }', 'import type { GameEvent }'),
+        ('/** What he strikes himself, unlike what flies for him. */\n'
+         "const HANDS: ReadonlySet<DamageSource> = new Set<DamageSource>(['katana', 'thrust', 'turned', 'parry', 'issen', "
+         "'crescent', 'rush', 'burst', 'quake', 'chain', 'grand', 'unseal']);\n", ''),
+        ('HANDS.has(e.source)', "e.source === 'katana' || e.source === 'thrust' || e.source === 'turned' || e.source === 'parry' "
+         "|| e.source === 'issen' || e.source === 'crescent'"),
+    ],
+}
 # What came last is taken out first.
-WEB = {name: [change for layer in (THRUST, BEARING, SCENERY) for change in layer.get(name, [])]
-       for name in {**THRUST, **BEARING, **SCENERY}}
+WEB = {name: [change for layer in (CALLINGS, THRUST, BEARING, SCENERY) for change in layer.get(name, [])]
+       for name in {**CALLINGS, **THRUST, **BEARING, **SCENERY}}
 
 # The lords of the open world also strike along an arc, and nobody in the pond
 # does. The desktop is given these files without it, see `without_lords`.

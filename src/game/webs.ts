@@ -11,7 +11,7 @@ import { startReturn } from './flight';
 import { within } from './forms';
 import { sweptBySteel } from './grove';
 import { clamp, countDown, EPSILON, length, turnBetween } from './math';
-import { isPiercing } from './thrust';
+import { isUnderWay } from './passing';
 import type { WebCause } from './types';
 import { emit, findEnemy, nextId, type Blade, type Enemy, type Web, type World } from './world';
 
@@ -230,7 +230,7 @@ function walkThrough(w: World, web: Web): boolean {
   const through = crossing(web, player.px, player.pz, player.x, player.z);
   if (!through) return false;
   tear(w, web, 'step', through.at, through.blown);
-  if (player.action === 'dash' || player.action === 'ride' || player.action === 'issen' || isPiercing(player)) return true;
+  if (player.action === 'dash' || player.action === 'ride' || player.action === 'issen' || isUnderWay(player)) return true;
   player.webbed = SPIDER.clings;
   emit(w, { type: 'webbed', x: player.x, z: player.z });
   return true;

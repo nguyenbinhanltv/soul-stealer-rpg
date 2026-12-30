@@ -1,9 +1,9 @@
 import { expect,it } from 'vitest';
 import { createSim } from '../src/game/sim';
-import { LATE_MODELS } from '../src/render/late';
+import { LATE_MODELS, OWN_MODELS } from '../src/render/late';
 import { AssetScheduler, groups } from '../src/engine/AssetScheduler';
 it('covers each late asset once and unblocks an encounter independently', () => {
-  expect(Object.values(groups).flat().sort()).toEqual([...LATE_MODELS].sort());
+  expect(Object.values(groups).flat().sort()).toEqual([...LATE_MODELS, ...Object.values(OWN_MODELS).flat()].sort());
   const plan = new AssetScheduler();
   const sim = createSim();
   sim.startRun({seed:321});

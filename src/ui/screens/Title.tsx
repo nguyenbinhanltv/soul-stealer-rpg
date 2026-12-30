@@ -6,13 +6,16 @@ import { useFocusWhen } from '../hooks';
 import { Lobby } from '../lobby/Lobby';
 import { ArmsChoice } from '../parts/ArmsChoice';
 import { Button } from '../parts/Button';
+import { CallingChoice } from '../parts/CallingChoice';
 import { SeasonChoice } from '../parts/Choice';
 import { Icon } from '../parts/icons';
 import { tap } from '../parts/tap';
 import { ControlList } from '../parts/ControlList';
 import { Outdated } from '../parts/Outdated';
 import { remember } from '../remember';
+import { carriesBlades } from '../../engine/calling';
 import { useHud, type GameCommands } from '../store';
+import { comeByGate } from '../towerGate';
 import { worldPage } from '../worldPage';
 import { Sandbox } from './Sandbox';
 import { Menu, type MenuScreenProps } from './Menu';
@@ -58,6 +61,7 @@ export function Title({ game, open, touch, direct, joinWorld }: MenuScreenProps<
       ? (who, arena, call) => {
           // The lobby opens on it the next time.
           if (flags.hub) remember('mode', arena ? 'arena' : 'world');
+          comeByGate(false);
           joinWorld(who, arena, call);
         }
       : undefined;
@@ -78,6 +82,7 @@ function Face({ game, open, touch, showEntry }: MenuScreenProps<GameCommands> & 
   const t = useT('tower');
   const begin = useRef<HTMLButtonElement>(null);
   const covered = useHud((s) => s.ladderOpen || s.settingsOpen);
+  const armed = useHud((s) => carriesBlades(s.calling));
   useFocusWhen(open && !covered, begin);
   useEnterToBegin(open && !covered, game);
   return (
@@ -96,10 +101,11 @@ function Face({ game, open, touch, showEntry }: MenuScreenProps<GameCommands> & 
         <Button onClick={() => game.openLadder('all')}>{t('glossary.leaderboard')}</Button>
         <Button onClick={() => game.openRecord()}>{t('glossary.book')}</Button>
         <Button onClick={() => game.openLadder('day')}>{t('glossary.daily')}</Button>
+        <CallingChoice game={game} className="title__calling" />
         <BestRun />
         <Outdated className="title__outdated" />
       </div>
-      <ArmsChoice onChange={(arms) => game.setArms(arms)} />
+      {armed && <ArmsChoice onChange={(arms) => game.setArms(arms)} />}
       <SeasonChoice onChange={(biome) => game.setBiome(biome)} />
       <ControlList touch={touch} compact />
       <div className="title__tools" role="group" aria-label={t('common.settings')}>

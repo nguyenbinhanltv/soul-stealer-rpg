@@ -111,7 +111,8 @@ export class FistSkills {
   private calm = false;
 
   constructor(
-    private readonly kit: WorldKit,
+    /** That of the open world, or the pieces of the Tower that stand for it: see vfx/fists.ts. */
+    private readonly kit: Pick<WorldKit, 'arcs' | 'gusts' | 'lights' | 'marks' | 'now' | 'plain' | 'sparks' | 'splinters' | 'walls'>,
     private readonly light: { readonly flash: number },
     private readonly fists: WorldFists,
     private readonly known: { readonly field: Field; readonly match?: boolean },
@@ -254,7 +255,8 @@ export class FistSkills {
   /** False once nothing is left of it. */
   private drawWard(w: Ward, now: number) {
     if (!w.sure && now - w.born > PATIENT) return false;
-    if (now - w.heard > SILENT) this.lower(w.id, now);
+    // One that is closing already must not take the next one with it.
+    if (w.gone === undefined && now - w.heard > SILENT) this.lower(w.id, now);
     const { lights, marks } = this.kit,
       goes = w.gone === undefined ? 0 : (now - w.gone) / GOES;
     if (goes >= 1) return false;

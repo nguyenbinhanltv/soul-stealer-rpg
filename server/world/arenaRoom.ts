@@ -3,9 +3,11 @@ import { hasArts } from '../../src/world/bouts';
 import type { Hero } from '../../src/world/build';
 import { enabled } from '../../src/world/journey';
 import { HZ } from '../../src/world/protocol';
+import type { Title } from '../../src/world/ranks';
 import {
   rounds,
   roundTimes,
+  type Corner,
   type DuelView,
   type Level,
   type Match,
@@ -20,8 +22,8 @@ import { armed, fielded, handOf, Mind, type Fielded } from './shadow';
 import { Spar } from './spar';
 
 /** One of the two. A player keeps the sets they came with, whatever changes out there. A shadow has only the one. */
-export type Contestant = { id: string; hero?: Hero; arms: Arms; auto: boolean; session: boolean; gear?: Fielded };
-type Terms = { even?: boolean; shade?: Level; waits?: [Wait, Wait]; areaPreview?: true };
+export type Contestant = { id: string; hero?: Hero; arms: Arms; auto: boolean; session: boolean; gear?: Fielded; title?: Title };
+type Terms = { even?: boolean; ranked?: true; shade?: Level; waits?: [Wait, Wait]; areaPreview?: true };
 
 /** A match has its room from the count to the result. What both brought and how the rounds went belong to the room, and a
  * `Spar` is one round of it. */
@@ -57,7 +59,7 @@ export class Room {
     return this.sides[side].hero?.active ?? 0;
   }
   private enter(tick: number, begins?: number): [Spar, Pairing] {
-    const { even, shade, areaPreview } = this.terms,
+    const { even, ranked, shade, areaPreview } = this.terms,
       // A shadow has no hero of its own. It goes by whatever its opponent knows.
       arts = this.sides.every(({ hero }) => !hero || hasArts(hero)),
       brought = this.sides.map((s, i) => s.gear ?? fielded(s.id, s.hero!, s.arms, even, this.worn[i])),
@@ -71,6 +73,7 @@ export class Room {
       areaPreview,
       begins,
     );
+    bout.strict = !!ranked;
     if (shade) {
       const [foe, own] = this.ids.map((id) => bout.z.people.get(id)!);
       this.mind = new Mind(own, foe, gear[1].numbers, handOf(shade, Math.random), Math.random);
@@ -81,10 +84,15 @@ export class Room {
       {
         id: this.id,
         ...(even && { even }),
+        ...(ranked && { ranked }),
         ...(shade && { shade: true as const }),
-        sides: [gear[0].corner, gear[1].corner],
+        sides: [this.shown(gear, 0), this.shown(gear, 1)],
       },
     ];
+  }
+  private shown(gear: [Fielded, Fielded], side: Side): Corner {
+    const { title } = this.sides[side];
+    return title ? { ...gear[side].corner, title } : gear[side].corner;
   }
   /** Nobody can win any more who has not won already. */
   private get decided() {
@@ -170,24 +178,26 @@ export class Room {
   get fought() {
     return this.rounds.length > 0 || this.bout.fought;
   }
-  private get ending(): Pick<Match, 'score' | 'winner' | 'forfeited'> {
+  private get ending(): Pick<Match, 'score' | 'winner' | 'forfeited' | 'idle'> {
     const { wins } = this,
       forfeited = this.bout.result?.forfeited ?? (this.decided ? undefined : this.quitter);
     const winner = forfeited ? ((1 - this.ids.indexOf(forfeited)) as Side) : wins[0] === wins[1] ? null : wins[0] > wins[1] ? 0 : 1;
-    return { score: [...wins], winner, ...(forfeited && { forfeited }) };
+    return { score: [...wins], winner, ...(forfeited && { forfeited }), ...(this.bout.result?.idle && { idle: true }) };
   }
   /** What is written down, once the last round is over. */
   result(): Match | undefined {
     const { rounds: done, bout } = this,
       last = bout.result;
     if (bout.aborted || !last) return;
-    const { even } = this.terms;
+    const { even, ranked, waits } = this.terms;
     return {
       ...last,
       ...this.ending,
       arena: true,
       rounds: done,
       ...(even && { even }),
+      ...(ranked && { ranked }),
+      ...(waits && { paired: true as const }),
       might: this.might,
       duration: done.reduce((sum, r) => sum + r.duration, last.forfeited ? last.duration : 0),
     };

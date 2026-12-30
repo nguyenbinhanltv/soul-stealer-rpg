@@ -2,7 +2,9 @@
 import { useEffect, useState } from 'react';
 import { isOfTrials } from '../../../server/protocol';
 import { useT } from '../../i18n/useT';
+import { LobbyBoards } from '../boards/LobbyBoards';
 import type { Stop } from '../hub/way';
+import { tasksWereOpen } from '../lobby/useSession';
 import { Button } from '../parts/Button';
 import { SpanChoice } from '../parts/Choice';
 import { DailyTrial } from '../parts/DailyTrial';
@@ -10,6 +12,7 @@ import { Mastery, Offline, Runs, Seals, Week } from '../parts/Journal';
 import { OwnLine } from '../parts/OwnLine';
 import { Contents, Turns } from '../screens/Ladder';
 import { useHud, type GameCommands } from '../store';
+import { Tasks } from '../tasks/Tasks';
 import { BookTab } from './BookTab';
 import type { Place } from './place';
 import { Tabs, type Tab } from './Tabs';
@@ -74,10 +77,12 @@ function RunsTab({ game, place }: TabProps) {
   );
 }
 
-const Feats = () => (
+/** With the tasks of the day there are no goals of the week beside them. */
+const Feats = ({ tasks }: { tasks: boolean }) => (
   <>
+    {tasks && <Tasks mode="tower" titled />}
     <section className="settings__part">
-      <Week />
+      <Week goals={!tasks} />
     </section>
     <section className="settings__part">
       <Seals />
@@ -90,12 +95,13 @@ const Feats = () => (
 
 export function RecordsPage({ at, game, place }: TabProps & { at: Stop<string> }) {
   const t = useT('tower');
+  const [tasks] = useState(tasksWereOpen);
   const tabs: Tab[] = [
     ['book', t('glossary.book'), () => <BookTab game={game} place={place} />],
-    ['board', t('glossary.leaderboard'), () => <Board key="board" game={game} place={place} trials={false} />],
+    ['board', t('glossary.leaderboard'), () => <LobbyBoards tower={() => <Board key="board" game={game} place={place} trials={false} />} />],
     ['daily', t('pages.trial'), () => <Board key="daily" game={game} place={place} trials />],
     ['runs', t('pages.runs'), () => <RunsTab game={game} place={place} />],
-    ['feats', t('pages.feats'), () => <Feats />],
+    ['feats', t('pages.feats'), () => <Feats tasks={tasks} />],
   ];
   return <Tabs at={at} label={t('pages.tabs')} tabs={tabs} />;
 }

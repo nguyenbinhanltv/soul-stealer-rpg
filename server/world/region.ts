@@ -16,11 +16,13 @@ import { clockMs } from './timing';
 import { randomUUID } from 'node:crypto';
 import { canGreet, craft, flag, requireRule, RuleError, type Area, type Hero } from '../../src/world/build';
 import { equip, Zone, type GateState, type Settlement, type ZoneState } from '../../src/world/zone';
-import { bellRoad, boarding, distance, lakePlaces, origin, places, type Point } from '../../src/world/shore';
+import { atTower, bellRoad, boarding, distance, lakePlaces, origin, places, type Point } from '../../src/world/shore';
 import { greetingClip, greetingTicks, HZ, neutral, type Input, type Request, type Signal, type Spoken } from '../../src/world/protocol';
 import { gateRank, type Fighter } from '../../src/world/hits';
 import { joined, type PlainCode, type Said, type Saying, say, spoken, spot } from '../../src/world/say';
 import { truce } from '../../src/world/versus';
+import type { Calling } from '../../src/world/callings';
+import type { Standing } from '../../src/world/ranks';
 import { Interest } from './interest';
 import { encodeFrame } from '../../src/world/wire';
 import type { Arms } from './referee';
@@ -65,13 +67,17 @@ export type Instruction =
   | { op: 'limit'; value: boolean }
   /** The gear that was asked for. Without any there is nobody else. */
   | { op: 'shade'; id: string; shade?: Fielded }
+  /** Where they stand in the ranking, which the arena has asked for. */
+  | { op: 'standing'; id: string; standing: Standing }
+  /** Whom they are in a party with from now on. Only the arena is told, for its search. */
+  | { op: 'party'; id: string; party: string[] }
   | { op: 'settled' };
 export type Question =
   | { op: 'freeze'; ids: string[]; ticket: string }
   | { op: 'stage'; trip: Crossing; accounts: Account[] }
   /** Out of the region and into the arena, or out of the arena. There is no way back out of this but a new `join`. `named`:
    * a refusal says whose fault it is, because it is read by somebody else as well. */
-  | { op: 'depart'; ids: string[]; named?: boolean }
+  | { op: 'depart'; ids: string[]; named?: boolean; tower?: true }
   /** Keeps a room of the arena free for two, and those of them who are in there already for nobody else. */
   | { op: 'book'; ticket: string; ids?: string[] }
   | { op: 'flush' };
@@ -108,6 +114,9 @@ export type RegionEvent =
   | { op: 'arena'; id: string; view: import('../../src/world/versus').ArenaView }
   /** Somebody in the arena wants to fight the shadow of a real fighter. */
   | { op: 'shade'; id: string }
+  | { op: 'standing'; id: string }
+  /** Has left a match for the place before it began. */
+  | { op: 'desert'; id: string; match: string; opponent: string; calling: Calling }
   | {
       op: 'command';
       id: string;
@@ -299,7 +308,7 @@ export class Region implements Runtime {
     }
     if (q.op === 'book') throw Error('No rooms here');
     const party = q.ids.map((id) => this.actors.get(id));
-    if (q.op === 'depart') return this.depart(party, q.named);
+    if (q.op === 'depart') return this.depart(party, q.named, q.tower);
     requireRule(
       party.every(
         (c) =>
@@ -332,8 +341,9 @@ export class Region implements Runtime {
     if (pet && p.petTicks > 0) position[2] = { pet, ticks: p.petTicks };
     return position;
   }
-  /** Into the arena. What is asked for is what any private fight asks for, wherever they stand. */
-  private depart(party: (Actor | undefined)[], named = false) {
+  /** Into the arena, or through its gate into the Tower. What is asked for is what any private fight asks for, and for the
+   * arena it does not matter where they stand. */
+  private depart(party: (Actor | undefined)[], named = false, tower = false) {
     const { zone: z } = this;
     for (const c of party) {
       requireRule(c && c.p.session && !c.frozen, 'refusals.crossing');
@@ -341,6 +351,7 @@ export class Region implements Runtime {
         // Both of two who have agreed are told what holds one of them back, so it has to be said whom.
         ask = (ok: boolean, why: PlainCode) => requireRule(ok, named ? joined(say('refusals.who', { who: p.name }), say(why)) : why);
       ask(!p.dead && p.hp > 0, 'refusals.riseFirst');
+      ask(!tower || atTower(p, z.area), 'towerGate.far');
       ask(!this.versus.playing(p.id), 'refusals.fighting');
       ask(!this.rooms.occupied(p.id), 'refusals.leaveQueue');
       ask(!this.dojo.active(p.id) && !c.parked, 'refusals.borrowedSet');
@@ -603,8 +614,8 @@ export class Region implements Runtime {
     if (arg === 'bell-dock' || arg === 'bell-shrine') {
       const road = bellRoad(z.area, p, h.quests);
       requireRule(road?.action === arg, 'refusals.bellThenWalk');
-      p.x = road.target.x;
-      p.z = road.target.z;
+      p.x = lakePlaces[road.to].x;
+      p.z = lakePlaces[road.to].z;
       this.checkpoint();
       note(say('tidings.shortcut', { place: spot('lake', arg.slice(5)) }));
       return;

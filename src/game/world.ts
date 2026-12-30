@@ -480,7 +480,7 @@ export function createPlayer(facing = 0): Player {
   };
 }
 
-export const createBlessings = (): Record<BlessingId, number> => ({ gale: 0, thunder: 0, moons: 0, mirror: 0, ember: 0, lotus: 0, swords: 0, bones: 0 });
+export const createBlessings = (): Record<BlessingId, number> => ({ gale: 0, thunder: 0, moons: 0, mirror: 0, ember: 0, lotus: 0, swords: 0, bones: 0, aftershock: 0, twinforce: 0, gather: 0, eye: 0 });
 
 export const createFormation = (): FormationState => ({ id: 'peacock', time: 1, turn: 0, pturn: 0, restLeft: BELL.close, spent: false });
 

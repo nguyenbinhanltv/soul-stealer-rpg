@@ -56,9 +56,11 @@ What the rules call things is English, and stays in `src/game/config.ts`, becaus
 - **The sentence of before** goes along as `message`, in Vietnamese, beside `said`. A page from before the codes shows it, and a page of today shows it when it meets a code it does not know. Both are only added, so the version of the protocol stays. The sentence can go once no page from before the codes is served.
 - **Who may be named:** the areas in the book of `say.ts`, and nothing else. `tests/world/codes.test.ts` finds every code in the source and fails for one without words in both languages.
 
-**A class says some lines in its own words.** They stand beside the common line, as `cut_fist` and `cut_seal` beside `cut`, and `useWords` takes them by itself. The pages still hold most lines in Vietnamese. `voiceOf(hero)` in `src/world/voice.ts` finds those by the whole line, or by what stands between two points, and never looks inside one. So a line that is put together, such as `'Tập ' + name`, needs its pieces read first. `tests/world/voicePages.test.ts` draws every page for a fighter with fists and one with seals and fails when a sword is left.
+**A class says some lines in its own words.** They stand beside the common line, as `cut_fist` and `cut_seal` beside `cut`, and `useLines(hero)` and `useWords(hero)` take them by themselves. A receipt from before the codes is a sentence and nothing else. `voice(calling)` in `src/world/voice.ts` finds those by the whole line, or by what stands between two points, and never looks inside one. `tests/world/voicePages.test.ts` draws every page for a fighter with fists and one with seals and fails when a sword is left. It draws them all in English too, and fails for a Vietnamese word that is no name (`tests/names.ts`).
 
-`tests/words.test.ts` counts the texts each file still says by itself and fails when a file gains any. `WORDS=write pnpm exec vitest run tests/words.test.ts` writes the numbers down again. Text in `src/game/config.ts` is part of the rules a run is held against, and the tables in `src/world` still hold what the pages of the open world say, so neither is counted yet.
+**What the server or a save holds as a sentence is a value.** The names of guardians, medals, trips and callings go over the wire and into the books in Vietnamese and stay so. The page finds the line for them (`nameOf`, `standingOf`, `medalSaid`).
+
+`tests/words.test.ts` counts the texts each file still says by itself and fails when a file gains any. `WORDS=write pnpm exec vitest run tests/words.test.ts` writes the numbers down again. Text in `src/game/config.ts` is part of the rules a run is held against and is not counted.
 
 ## Switches
 
@@ -294,13 +296,24 @@ As soon as one of a pair has reached the level, its twin is always among the thr
 
 ## Who fights in the Tower
 
-A run has a calling, `SimState.calling`, and so far there is only `sword`. It comes with the options of the run and stays until the next one. No rule asks which calling it is: `callingOf` (`src/game/callings`) gives its description, and that holds everything that differs. `Calling` lists it: health, speed, the three blows, four keys, the gifts of the lotuses, and what a lord loses of his posture when a blow or a shot of his is answered. `sword.ts` fills it in for the swordsman, with numbers from `config.ts` and functions from the modules of his skills. `tests/callings.test.ts` puts a stranger in his place and watches each of them count.
+A run has a calling, `SimState.calling`: `sword`, or `fist` and `seal` behind the switch `tower_classes`. The switch only hides the choice. It comes with the options of the run and stays until the next one. No rule asks which calling it is: `callingOf` (`src/game/callings`) gives its description, and that holds everything that differs. `Calling` lists it: health, speed, the three blows, four keys, the gifts of the lotuses, and what a lord loses of his posture when a blow or a shot of his is answered. `sword.ts` fills it in for the swordsman, with numbers from `config.ts` and functions from the modules of his skills. `tests/callings.test.ts` puts a stranger in his place and watches each of them count.
 
 A key is a set of moments (`Skill`), and `player.ts` and `sim.ts` ask for them in a fixed order, which the comments there give: it is not the same at every moment. They ask on every tick, so a skill looks itself whether its key was pressed. Whatever a calling draws at random belongs to one of them. Nothing in a description may draw when a run begins, a wave rises or a lotus opens.
 
 **One seed is the same for every calling** as far as it is for two swordsmen: the kinds and the number of the foes, the lords, the omens and the terms of a trial follow from the seed or the wave alone. Which foe is an elite, where a group rises and what the lotuses hold come out of the one stream that the fight draws from as well, so they hang on how somebody fights. The same draws bring everybody the same offer, because all lists of gifts are equally long and have what they share at the same place.
 
-A new calling needs a file beside `sword.ts`, its name in `CallingId`, at the end of `CALLING_ORDER` and in `CALLINGS` (`server/protocol.ts`), and its limits in `server/limits.ts`.
+**Võ phu** has no blades. His frames and reaches are those of the open world (`fistTable.ts`, held next to `src/world/crafts/fist.ts` by `tests/fist.test.ts`), and what his blows are worth is the Tower's own. What he has beside the state of everybody is `SimState.fist`, which nobody else has. Hits gather the wind for Địa Chấn, a full gauge of souls gives a Nội Lực instead of a blade, Hộ Thể stops what comes from the front instead of a parry at the right moment, and Liên Hoàn ends a lord on his knees, where the swordsman has One Flash. What needs a blade, such as the wheel, the formations, riding and Ten Thousand Swords, he does not have. The reflection stays the ronin, whose moves its rules are made of.
+
+**Trận sư** has no blades either, and a brush that reaches seven metres. Her numbers are in `sealTable.ts`, next to `src/world/crafts/seal.ts` by way of `tests/seal.test.ts`, her rules in `seal.ts`, and her state is `SimState.seal`. One circle at a time, as in the open world, and its beats are counted in ticks, so a run that is kept in the middle of one goes on there. A few things are her own in the Tower:
+
+- A circle has the family that undoes whoever she draws it for, and strikes as that blade would. A beat takes hold of no more than `SEAL.circle.most`, lords first. The open world has no pull, so here it is a gift, Tụ Linh, and draws no more than a beat strikes.
+- Di Trận stands where the others parry: from its eighth frame on nothing reaches her, and one at the last moment stills the water like a dash. `landing` looks for the free spot nearest to the middle of the circle, on the pond and in nobody, also between the bones of Vạn Cốt and the coils of Giao Long. If there is none within the circle the slot says so, and nothing is spent.
+- Beats that meet somebody gather for Đại Trận, those of a circle that has grown do not. Khai Trận under a lord on his knees is her last stroke, and needs no circle.
+- Whatever throws her out of a skill takes back what it has not done yet: `breakOff` is the only place for it.
+
+The page asks for no calling by name either. `HANDS` (`engine/commands.ts`) says which keys he has, `FIGHTERS` (`engine/fighters.ts`) what stands in the slots, their rings and why one refuses, `looks` (`ui/crafts`) the signs, and `useVoice` (`ui/voice.ts`) finds a line of his own, `slash_fist` beside `slash`. `render/callings.ts` fetches the code that draws him: `actors/fighter.ts` for the figure, and `vfx/fists.ts` and `vfx/circles.ts`, which tell the effects of the open world of him and of her in their own words. What burns on the ground for seconds lies beneath every warning (`ORDER.seal`). `cuts` (`render/bladed.ts`) says whether his blows leave cuts in the air, on the ground and in bodies. If a file of his is missing, the title opens as for the swordsman (`GameApp.bring`) and goes on asking, so a choice of another day never keeps the Tower shut.
+
+A new calling needs a file beside `sword.ts`, its name in `CallingId`, at the end of `CALLING_ORDER` and in `CALLINGS` (`server/protocol.ts`), and its limits in `server/limits.ts`. To be seen it needs its models in `OWN_MODELS` (`render/late.ts`), a line in `render/callings.ts`, `HANDS` and `FIGHTERS`, and its words.
 
 ## Leaderboard
 
@@ -318,7 +331,7 @@ A new calling needs a file beside `sword.ts`, its name in `CallingId`, at the en
 
 **A new key goes above the old ones.** On the tape every key is a bit. The first ten are in the order of `nothing()` in `tape.ts`, and whatever came later stands in `LATER` and has the bits above them. So a tape from before says the same with the rules of today, and `tests/thrust.test.ts` holds two whole runs to what they came to before Xuyên Vân.
 
-**Every version of the rules has a name**, the hash of `dist/rules.js`, which `pnpm build` makes from `src/game/replay.ts` (`scripts/rules.ts`). The server keeps the last versions on its volume (`server/shelf.ts`), so a run that began before a release still counts after it. What a player keeps in his browser is another matter: an unfinished run, a replay and a file with his saves are taken only if `src/storage/compat.ts` knows the version that wrote them. A test fails as soon as the rules have another name, and `scripts/verify/rules-same.mjs` says whether old tapes still come to the same. `tests/fixtures/kept` has a file from each of the last two versions, with a run that was left on its second floor, and `tests/compat.test.ts` plays both to the end.
+**Every version of the rules has a name**, the hash of `dist/rules.js`, which `pnpm build` makes from `src/game/replay.ts` (`scripts/rules.ts`). The server keeps the last versions on its volume (`server/shelf.ts`), so a run that began before a release still counts after it. What a player keeps in his browser is another matter: an unfinished run, a replay and a file with his saves are taken only if `src/storage/compat.ts` knows the version that wrote them. A test fails as soon as the rules have another name, and `scripts/verify/rules-same.mjs` says whether old tapes still come to the same. `tests/fixtures/kept` has a file from each of the last versions, with a run that was left on its second floor, and `tests/compat.test.ts` plays both to the end.
 
 `server/` runs as it is written, because Node strips the types itself. That is why its imports end in `.ts`, and why it uses no enums and no parameter properties. `vite` and `vite preview` mount the same handler (`vite.config.ts`). In production nginx passes `/api/` on to the container next door.
 
@@ -567,6 +580,7 @@ Over a match lies no page but the plate at the top (`src/ui/arena/Plate.tsx`): b
 - `Result.tsx` lies over the empty stage until it is read. As long as it does the controls of the fight are off, and `lingers` brings the camera down beside the character. The match of a friend who came from the open world is read back there, with health and the direction of danger beside it (`Watch`), because nothing there waits until it is read. Which result has been read is kept for the tab (`read.ts`), since the server goes on telling of the last one.
 - Its layout goes by the width of its own column, which is as narrow on a phone lying down as on one held upright: under 600 px the blows of the two stand behind each other as tabs, under 380 the sentence on the gap has a line of its own. Where somebody has put on another set, each round has its own line of strengths.
 - Another match (`rematch.ts`) can be asked for by both at once. The server takes an invitation that meets one on the same terms as the answer to it (`crossed` in `challenges.ts`).
+- Playing for a place stands behind the feature `ranked`. `src/world/ranks.ts` holds every number of it and the one function that weighs a match, `server/world/ranked.ts` the tables. The arena only learns where somebody stands (`Standing`), for the search and for the title. What a match has changed (`Verdict`) is written with the match and comes to the page in the own record. See [the rules](mmorpg/ranked.md).
 - `node scripts/verify/world-arena-rounds.mjs` fights every kind of match in two browsers, one of them a phone, and `world-arena.mjs` does it with a slow connection.
 
 ## Over a fight
@@ -609,7 +623,36 @@ Who has the most cultivation, and which party was the fastest through each dunge
 - `src/world/boards.ts` says which boards there are (`Look`) and what a reader gets (`BoardView`). `server/world/boards.ts` has their three tables, whose version stands there alone (`boardsVersion`).
 - Nothing is ranked while somebody reads. `cleared` writes a time in the transaction that pays for the fight. `Boards` collects whose cultivation has changed and writes it down once a minute. After a start it looks once through everybody for what it has missed, five hundred at a time so that other orders go in between, and takes off whoever an older release has erased.
 - A place is the true one, so a reader sees a gap where somebody stands whom he has blocked, or who has blocked him.
-- `src/ui/WorldBoards.tsx` is the page, on the table and the tabs of the Tower's leaderboard. With the flag `hub` that leaderboard is one of its tabs. Another board needs a tab there and a `Look` of its own.
+- `src/ui/WorldBoards.tsx` is the page, on the table and the tabs of the Tower's leaderboard. Another board needs a `Look` of its own and a place in `src/ui/boards/WorldBoard.tsx`.
+
+### One page for the boards of all modes, and one profile
+
+With `hub` the lobby, the open world and the arena open the same page, `src/ui/boards/BoardsPage.tsx`, with a tab for each board: the Tower, the realms, the dungeons, the arena. The names and their order are in `NAMES`. Whoever opens the page hands in what it can draw, and what is not handed in has no tab.
+
+- `LobbyBoards` draws the Tower's by itself. It fetches the code of the open world only once somebody turns to one of the others, and says why a board cannot be read: no answer, no character, or a server that keeps none (`Shut.tsx`).
+- `src/ui/profile/Ladders.tsx` shows the farthest floor, the realm and the rank side by side, in the group Character of every mode. In the lobby the floor is that of the saves in this browser, which `TowerLink` holds against the account. The open world does not touch them, so there it shows what the session says of the account (`tower`), and the saves only if they belong to the same one. A line of the season belongs at its bottom, and the boards of a harder Tower are one more line in `NAMES`.
+- `node scripts/verify/world-ladders.mjs` opens all of it from all three modes, and from a lobby without a character, without the features and without a server.
+
+## Three tasks a day
+
+They are behind the feature `daily_tasks`. `src/world/tasks.ts` says what a day can ask for and what counts for it in each mode, `server/world/tasks.ts` draws and counts.
+
+- The tasks follow from the day (UTC) and from what the server has open, so nobody writes them down and everybody has the same. What somebody has done is counted from the journal (`world_receipt`) whenever he looks. There is no counter that could disagree with it.
+- Each task pays 20 ash, once: the order is `task/<day>/<kind>`, and the journal takes an order only once. They share the 210 ash of the day with the Tower and the arena (`leftToday`). A task that no longer fits waits until the end of the next day. Nothing is lost by missing a day.
+- Of the matches in the arena only those count that the search has made, with a round fought to its end, and three a day against the same opponent (`credited`). It is written into the receipt with the match, so a match from before the feature was on counts for nothing.
+- A run of the Tower counts on the day it is handed in. Automatic hunting counts for nothing. The task `far` can be done in the open world only where `runs` or `hunts` is on, so elsewhere nobody is asked for it. The page names only the ways that are open (`extras` in the answer), and for a guest only the open world.
+- When nobody answers, `useTasks` goes on asking, a little later each time, and the page says so above what it knew last.
+- Table version 11 is only an index for the ash of the day. An older release does not know `task/` in the journal, but keeps it.
+
+## The gate to the Tower at Bến Đèn
+
+A way from the open world into the Tower and back, behind the feature `tower_gate` and the page flag `hub`. Nobody needs it: the lobby leads into the Tower as it always did.
+
+- It is a place (`towerDoor`, `src/world/shore.ts`) beside the small pagoda west of the dock, where two lanterns burn as long as it is open. The order `tower:enter` is taken only there. It is refused in a party, which has to be left first, so that nobody loses one without having been told.
+- `climb` (`server/world/game.ts`) takes the character out of the region like a journey does, writes down the spot, answers `tower` and closes the connection. So the place in the region is free at once, and for whoever comes back the region may be full, as for everybody.
+- The page then opens the lobby on the Tower. `src/ui/towerGate.ts` remembers in the tab that he came by the gate, and the lobby, the menu of a run and the end of a run offer the way back. It leads to the spot that was written down. Whether the gate is open by then does not matter.
+- `node scripts/verify/world-tower-gate.mjs` walks it on a computer and on a phone in both languages, and closes the gate while somebody is in the Tower.
+
 
 ## Beyond the edge
 
@@ -670,6 +713,13 @@ Where the interface lies is asked of the page itself (`ui/panels.ts`), about twi
 - Stops are rationed, one in 0.28 seconds. In between, only one with more `weight` gets through: a kill after a critical blow, and always a parry or the end of a lord.
 - The settings have the last word: `stops` for stops and slow motion, `shake` for every shake, `looks` for all that takes the camera away from him. A request for less motion turns off the last two.
 
+The open world cannot stop its clock, for others stand in the same one. Behind the flag `feel` (`?try=feel`) a blow is felt there by poses alone. How long each blow holds, what is heard as it begins and how the view gives stands with the move itself (`Feel` in `src/world/frames.ts`).
+
+- `src/world/feel.ts` is plain arithmetic. `Blow` says how far a clip is shown behind or ahead of its move, and `reaches` whom it meets by the numbers of the region, so that one's own page need not wait for the answer to hold a pose. It decides nothing else: every hit is still the region's word.
+- `src/render/worldFeel.ts` follows everybody in sight, tells the view what to show, and takes what has been shown and heard out of the events of the region, whichever of the two was first. In a match the region announces a blow long before it lands. There everything keeps to the tick it has named, and a press that is only foreseen gets neither light nor sound.
+- `src/render/worldTraces.ts` holds the light of a cut that has not landed yet. It is brightest in the frame of the hit, moves along if the region has it land at another time, and goes out if the cut is broken off.
+- Whoever is about to strike never holds a pose, so no warning is late, and nothing holds or shakes for the one who is hit.
+
 ## Sound
 
 Nothing is downloaded. `sounds.ts` builds each sound from the blocks in `dsp.ts` while the loading screen is up.
@@ -720,6 +770,8 @@ Pictures inside a GLB are decoded from their bytes (`assets.ts`), because the pa
 `LoadedAssets.load` fetches what the title and the first waves need. The eleven models in `LATE_MODELS` (`src/render/late.ts`) follow through `loadLate`, which keeps what has arrived and is called again after a pause if the line breaks.
 
 A `Latecomer` stands in for each system that needs one of them. It builds the real system in a hidden group once the models are there, passes on what happened to its foes meanwhile, and shows the group when all shaders are compiled. `GameApp` does each step of this in a moment without foes (`quiet`), also the one picture in which each sort of them throws its first shadow (`castOnce`). While a foe is about whose model is missing (`asksForLate`), no tick is taken and `HudState.awaits` is set.
+
+**Only whoever is played is fetched.** `OWN_MODELS` lists what a single calling is drawn with. The title brings those of the calling that was chosen last, and the others wait until somebody chooses them, watches a run of theirs, or meets the reflection, which is the ronin. The flying swords come with every title, because the ring of a duel, the seals of the drum and the reflection are cut from their file. A `Latecomer` with a calling is hidden and told nothing while somebody else plays.
 
 A new model that is not met in the first minutes belongs into `LATE_MODELS`, and its system into a `late(...)` in `src/render/actors/index.ts`.
 

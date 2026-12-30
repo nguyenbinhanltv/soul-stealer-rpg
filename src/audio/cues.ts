@@ -1,6 +1,10 @@
 /** Which sound answers each event of the simulation. */
 import { BIOME_ORDER, isBoss, LANTERNS } from '../game/config';
-import type { AttackId, BiomeId, BladeArchetype, CutForm, GameEvent, LordKind } from '../game/types';
+import { STAGES } from '../game/sealTable';
+import type { AttackId, BiomeId, BladeArchetype, CallingId, CutForm, DamageSource, GameEvent, LordKind } from '../game/types';
+import * as fist from '../world/crafts/fist';
+import * as seal from '../world/crafts/seal';
+import type { Heard } from '../world/frames';
 import type { SoundName } from './sounds';
 
 export interface Cue {
@@ -84,6 +88,12 @@ const RISES: Record<LordKind, Cue> = {
   fox: { sound: 'kindled', rate: 0.6, gain: 1.2 },
 };
 
+/** What bare hands strike with, and what a circle does. */
+const FISTS: ReadonlySet<DamageSource> = new Set<DamageSource>(['katana', 'rush', 'burst', 'quake', 'chain']);
+const CIRCLES: ReadonlySet<DamageSource> = new Set<DamageSource>(['circle', 'grand', 'unseal']);
+/** How high the three blows of whoever has no blade sound. A brush is lighter than a fist. */
+const RATES: Partial<Record<CallingId, readonly [number, number, number]>> = { fist: [1, 1.12, 0.86], seal: [1.45, 1.6, 1.25] };
+
 /** The third cut by its form: down, through, round and up. */
 const THIRD_CUES: Record<CutForm, Cue> = {
   fall: { sound: 'heavySlash' },
@@ -92,10 +102,36 @@ const THIRD_CUES: Record<CutForm, Cue> = {
   rise: { sound: 'heavySlash', rate: 1.28 },
 };
 
-/** `unseen`: it happens beyond the edge of the picture. */
-export function cueFor(event: GameEvent, unseen = false): Cue | null {
+/** A circle that closes is heard with all it has, and its beats one after the other so much softer. Lightning cracks where wind blows and stone breaks. */
+const BEAT = 0.45;
+function beaten(stage: number, family: BladeArchetype): Heard | undefined {
+  const [begins, closes] = seal.skills.inscribe.marks.sound;
+  if (stage === STAGES.inscribe.begins) return begins;
+  if (stage === STAGES.inscribe.gone) return undefined;
+  const gain = stage === STAGES.inscribe.beats ? BEAT : undefined;
+  return family === 'pierce' ? { ...closes, name: 'bolt', gain } : { ...closes, gain };
+}
+/** What a skill is heard by in the open world, at the same moments. */
+function moved({ skill, stage, family, x }: Extract<GameEvent, { type: 'act' }>): Cue | null {
+  const sound = skill === 'rush' ? fist.skills.rush.marks.sound[stage] : skill === 'inscribe' ? beaten(stage, family) : seal.isWork(skill) ? seal.heard(skill, stage, family) : fist.heard(skill, stage);
+  if (!sound) return null;
+  const { gain, name, rate }: Heard = sound;
+  return { sound: name, rate, gain, x };
+}
+
+/** `unseen`: it happens beyond the edge of the picture. `calling`: of whoever plays. */
+export function cueFor(event: GameEvent, unseen = false, calling: CallingId = 'sword'): Cue | null {
+  const rates = RATES[calling];
   switch (event.type) {
+    case 'act':
+      return moved(event);
+    // His own strength grows, as a blade would.
+    case 'force':
+      return { sound: 'gain', x: event.x };
+    case 'blowsFull':
+      return { sound: 'brim' };
     case 'slash':
+      if (rates) return { sound: 'slash', rate: rates[event.combo], x: event.x };
       if (event.drawn) return { sound: 'heavySlash', rate: 1.45, gain: 1.15, x: event.x };
       if (event.combo === 2) return { ...THIRD_CUES[event.form], x: event.x };
       return { sound: 'slash', rate: event.combo ? 1.12 : 1, x: event.x };
@@ -116,6 +152,8 @@ export function cueFor(event: GameEvent, unseen = false): Cue | null {
       if (event.source === 'parry') return { sound: 'boom', rate: 2, gain: 0.5, x: event.x };
       if (event.source === 'issen') return { sound: 'crescent', rate: 0.8, gain: 1.1, x: event.x };
       if (event.crit) return { sound: 'crit', x: event.x };
+      if (calling === 'fist' && FISTS.has(event.source)) return { sound: 'fist', x: event.x };
+      if (CIRCLES.has(event.source)) return { sound: 'cut', gain: 0.5, x: event.x };
       return event.source === 'pierce' ? { sound: 'pierce', x: event.x } : { sound: 'cut', gain: event.source === 'katana' || event.source === 'thrust' ? 1 : event.source === 'wheel' || event.source === 'myriad' ? 0.5 : 0.75, x: event.x };
     case 'counter':
       return { ...COUNTER_CUES[event.family][event.climax ? 1 : 0], x: event.x };
@@ -386,6 +424,8 @@ export function cueFor(event: GameEvent, unseen = false): Cue | null {
     case 'shoot':
       return { sound: 'bolt', x: event.x };
     case 'groundImpact':
+      // Whoever breaks it with a skill has a sound for that already.
+      if (rates && !event.hostile) return null;
       return { sound: 'boom', rate: event.hostile ? 0.85 : 1, x: event.x };
     case 'artDraw':
       return event.round ? { sound: 'warn', rate: 0.6, gain: 0.7, x: event.x } : { sound: 'boom', rate: 0.7, gain: 1.2, x: event.x };

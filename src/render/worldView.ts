@@ -1,4 +1,6 @@
 import { SOLID } from '../ui/panels';
+import { gateIsOpen } from '../ui/worldTower';
+import { linesNow, nameOf, opening, placeIn, wordsNow } from '../ui/words';
 import * as T from 'three';
 import { heritage } from '../world/heritage';
 import { enabled } from '../world/journey';
@@ -25,6 +27,7 @@ import { moves } from '../world/callings';
 import { HZ } from '../world/protocol';
 import { arenaShots, colossus, frameBoth, MAZE_SHARE } from './camera';
 import type { Shot } from './shot';
+import { stepBack } from './recoil';
 import { Haze } from './haze';
 import { WorldRift } from './worldRift';
 import type { KeptShadow } from './keptShadow';
@@ -38,14 +41,17 @@ import { signs } from '../world/signs';
 import { Warnings, bearing } from '../world/warnings';
 import { setWarning, SOUL_COLOR, HOSTILE_COLOR } from './palette';
 import { fallen } from '../world/reactions';
-import { kick, SkillLead, stepBack, SwingLead, tremble } from '../world/hand';
+import { kick, shareOf, SkillLead, SwingLead, tremble } from '../world/hand';
 import { tables } from '../world/crafts/craft';
 import { skills as fists } from '../world/crafts/fist';
 import { isWay } from '../world/crafts/sword';
-import { jolt, type Marks as MoveMarks } from '../world/moves';
+import { say } from '../world/say';
+import { jolt, thud, type Marks as MoveMarks } from '../world/moves';
 import { answerText, flashColor, healthDrain } from './worldFeedback';
 import { WorldBlades } from './worldBlades';
 import { WorldEffects } from './worldEffects';
+import { Falls, WorldFeel } from './worldFeel';
+import { formOf } from '../world/feel';
 import { Run } from './worldFists';
 import { WorldLords } from './worldLords';
 import { WorldThreats } from './worldThreats';
@@ -66,11 +72,13 @@ import {
   places,
   safe,
   toward,
+  towerDoor,
   trees,
   underBamboo,
   type Point,
 } from '../world/shore';
 import type { LoadedAssets } from './assets';
+import { OWN_MODELS } from './late';
 import type { AssetName } from './contracts';
 import { Glide } from './glide';
 import { AIR, ArenaStage, ENDED, type Place } from './arena/stage';
@@ -109,7 +117,7 @@ const style: Record<string, string> = {
   'master-slash': '#fbdaea',
   'master-pierce': '#cee5ff',
   'master-crush': '#ffce80',
-  ...Object.fromEntries(strokes.map(([, color], i) => ['stroke-' + i, color])),
+  ...Object.fromEntries(strokes.map(([color], i) => ['stroke-' + i, color])),
   ...Object.fromEntries(Object.entries(crestHue).map(([family, color]) => ['crest-' + family, color])),
 };
 // One dot for every point of the family's sign: a crescent, a bolt and a square block.
@@ -117,6 +125,8 @@ const crestDots: Record<string, number> = { 'crest-slash': 2, 'crest-pierce': 3,
 export class WorldView {
   readonly hand = new SwingLead();
   readonly skills = new SkillLead();
+  private readonly feel?: WorldFeel;
+  private readonly falls = new Falls();
   /** What his own page shows ahead of the region is heard at once too. */
   onLead?: (e: Effect, self: Point, winter: boolean) => void;
   /** When the view was last shaken, how, and which way. */
@@ -125,6 +135,9 @@ export class WorldView {
   private direction = 0;
   /** How much further back it stands, for something that takes more room. */
   private room = 0;
+  /** The seconds of the picture that is being drawn, and what the region said last. */
+  private passed = 0;
+  private shown?: Frame;
   /** All who are there, and the two blades that fly around the player, for the effects. */
   private about: Pose[] = [];
   private paired: Family[] = [];
@@ -238,6 +251,15 @@ export class WorldView {
         this.direction = face;
       },
     };
+    if (flags.feel)
+      this.feel = new WorldFeel({
+        trace: (e, whose) => this.effects.trace({ ...e, lands: e.lands! + this.passed }, this.predicted, whose, this.allies(this.shown)),
+        fails: (whose) => this.effects.fails(whose),
+        lands: (whose, seconds) => this.effects.lands(whose, seconds + this.passed),
+        stops: (whose, seconds) => this.effects.stop(whose, this.passed, seconds),
+        hear: (e) => this.hears(e, this.shown!),
+        shake: (shake, face) => this.effects.field.shaken(shake, face),
+      });
     this.host.append(this.canvas.domElement, this.hud);
     this.scene.background = this.cast.env.palette.skyMid;
     if (this.cast.env.season) this.haze = new Haze();
@@ -283,7 +305,7 @@ export class WorldView {
   ) {
     try {
       const small = assets.setSmall(settings.quality === 'low');
-      await assets.loadLate(signal, (f) => progress(f * 0.92), ['gate', 'brute', 'ferry', 'warden', ...(flags.clips ? (['bearing'] as const) : [])]);
+      await assets.loadLate(signal, (f) => progress(f * 0.92), [...OWN_MODELS.sword, 'gate', 'brute', 'ferry', 'warden', ...(flags.clips ? (['bearing'] as const) : [])]);
       await small;
       signal.throwIfAborted();
       return new WorldView(host, assets, settings);
@@ -392,7 +414,12 @@ export class WorldView {
     const [x,y] = this.project(e), [px,py] = this.project(p);
     return {
       direction: aimedFrom(x - px, y - py),
-      text: e.kind === 'gate' ? 'Lướt ngang' : e.kind === 'wisp' ? 'Đèn ma' : 'Né ngay',
+      said:
+        e.kind === 'gate'
+          ? say('field.dashSideways')
+          : e.kind === 'wisp'
+            ? say('field.wispShot')
+            : say('field.dodgeNow'),
     };
   }
   private project(p: Point, y = 0) {
@@ -523,9 +550,15 @@ export class WorldView {
         goes: own && link.frame ? this.motion.goes(link.frame, stick) : undefined,
         preview: own && a !== v.target,
         riding: !!animals?.[1],
+        ...(this.feel && link.frame && !link.staged && this.felt(this.feel, a, own ? goal : root.position, tick, link)),
         ...(flags.clips && a.kind === 'ronin' && { ...this.mood(a, link), stick: own ? Math.hypot(stick.x, stick.z) : undefined }),
       },
     );
+    if (a.anim === 'fall' && this.falls.touches(a, tick) && distance(a, this.predicted) < 19) {
+      const remote = !own || undefined;
+      this.effects.thud(root.position, !!this.map?.winter, remote && !link.frame?.duel ? 0.5 : 1);
+      this.hears({ type: 'swing', x: a.x, z: a.z, heard: thud, remote }, link.frame!);
+    }
     // Bare feet leave dust and wind behind them. The other two leave ghosts, see WorldActor.
     if (a.calling === 'fist') {
       const run = (v.run ??= new Run());
@@ -536,7 +569,7 @@ export class WorldView {
     }
     if (own && link.frame?.craft && (!link.frame.duel || link.frame.duel.strokes) && !link.staged)
       for (const e of this.skills.draw(a, this.motion.lead, v.actor.progress)) this.leads(e, goal, link.frame);
-    if (own && link.frame?.areaPreview && !link.frame.duel && !link.staged) {
+    if (own && !this.feel && link.frame?.areaPreview && !link.frame.duel && !link.staged) {
       const stroke = this.hand.draw(a, goal, v.actor.progress, time * 1000);
       if (stroke) this.leads(stroke, goal, link.frame);
     }
@@ -554,6 +587,11 @@ export class WorldView {
       warned: this.threats.covers(goal, 1.2),
     });
     if (hoof) this.effects.hoof(root.position, v.actor.body.model.rotation.y, hoof, !!this.map?.winter);
+  }
+  /** How he strikes and is struck. Nothing that moves him or says what is to come knows of it. */
+  private felt(feel: WorldFeel, a: Pose, at: Point, tick: number, { frame, me }: WorldLink) {
+    if (a.kind === 'ronin') return { still: feel.still(a, tick), late: feel.follow(a, at, me, frame!, tick, this.about) };
+    return a.kind === 'gate' ? {} : { still: feel.still(a, tick) };
   }
   /** Whether somebody has a reason to be ready for a fight. In a match everybody has. */
   private mood(a: Pose, { frame, staged }: WorldLink) {
@@ -602,11 +640,15 @@ export class WorldView {
     }
     this.marks.flush();
   }
-  private leads(e: Effect, self: Point, { area, winter }: Frame) {
+  private leads(e: Effect, self: Point, frame: Frame) {
     this.effects.receive([e], self);
+    this.hears(e, frame, self);
+  }
+  private hears(e: Effect, { area, winter }: Frame, self: Point = this.predicted) {
     this.onLead?.(e, self, area === 'lake' && winter);
   }
-  receive(frame: Frame, self: Pose) {
+  /** `all`: everybody as this word of the region has them. */
+  receive(frame: Frame, self: Pose, all: readonly Pose[] = this.about) {
     this.stamp = performance.now();
     this.mine = self.id;
     const { run } = frame;
@@ -617,6 +659,7 @@ export class WorldView {
       this.hand.reset();
       this.skills.reset();
       this.warnings.reset();
+      this.feel?.reset();
       this.impact = -Infinity;
       this.lastArea = sceneId;
       this.flashes = [];
@@ -629,7 +672,10 @@ export class WorldView {
     this.motion.receive(frame, self, this.stamp);
     if (!fresh && self.hp < this.lastHp) this.pipeline.feedback.hurt = 0.62 * this.cast.flash;
     this.lastHp = self.hp;
-    if (frame.areaPreview && !frame.duel) {
+    this.shown = frame;
+    const { feel } = this;
+    if (feel) frame = { ...frame, events: feel.receive(frame, self, all) };
+    else if (frame.areaPreview && !frame.duel) {
       const heavy = frame.events.find(e => e.type === 'swing' && !e.remote && e.amount === 3);
       if (heavy && frame.events.some(e => e.type === 'hit' && !e.remote && !e.hurt && e.amount)) {
         this.impact = this.stamp / 1000;
@@ -641,7 +687,7 @@ export class WorldView {
     if (frame.craft) {
       frame = { ...frame, events: this.skills.receive(frame.events) };
       // Together with the other skills the second blow of Song Kình is felt, too.
-      if (frame.events.some((e) => e.type === 'palm' && e.chained && !e.remote)) this.effects.field.shaken(fists.rush.marks.shake, self.face);
+      if (!feel && frame.events.some((e) => e.type === 'palm' && e.chained && !e.remote)) this.effects.field.shaken(fists.rush.marks.shake, self.face);
     }
     this.effects.receive(frame.events, self, this.allies(frame));
     for (const e of frame.events) {
@@ -658,7 +704,7 @@ export class WorldView {
         this.map?.splash(e, e.type === 'dash' || e.type === 'rush' ? 0.9 : 0.5);
       if (e.remote) continue;
       if (e.type === 'parry' && e.amount) this.guarded = self.face;
-      const word = answerText(e, frame.areaPreview, frame.areaPreview || run?.kind === 'hunt');
+      const word = answerText(linesNow(undefined), e, frame.areaPreview, frame.areaPreview || run?.kind === 'hunt');
       if (((e.type === 'hit' && e.amount) || e.type === 'heal' || word) && (e.type === 'shield' || distance(e, self) < 14))
         this.flashes.push({ ...e, age: 0, word });
       if (this.cast.flash && (e.type === 'parry' || e.type === 'hit' || e.type === 'cast'))
@@ -875,6 +921,8 @@ export class WorldView {
       this.scene.add(this.map.root);
       this.scene.fog = this.haze ?? new T.FogExp2(area === 'lake' ? 0xb0dbe9 : 0x958696, arena ? AIR : 0.024);
     }
+    this.passed = dt;
+    if (this.feel) this.motion.form = link.hero ? formOf(link.hero) : '';
     const local = this.motion.advance(dt, time * 1000, input, frame, self);
     this.about = [...link.actors.values()];
     this.paired = link.hero ? this.swords(link.hero, frame, self) : [];
@@ -947,7 +995,7 @@ export class WorldView {
     // Both stand eight metres apart when a round begins, and on an upright phone both have to be seen.
     const zoom =
       (link.staged ? 1 : this.w < this.h ? (arena && frame.duel ? 2.25 : 1.45) : frame.duel ? 1.23 : hall && hall.kind !== 'giant' ? 1.14 : 1) *
-      (1 + this.room + stepBack(age, this.settings.shake, !still, this.shake));
+      (1 + this.room + stepBack(age, shareOf(this.settings.shake, !still), this.shake));
     this.camera.position.set(
       this.eye.x,
       shot.lift + Math.sin(shot.pitch) * shot.distance * zoom,
@@ -1007,6 +1055,8 @@ export class WorldView {
       if (gone || far || !link.actors.has(id)) {
         this.remove(v);
         this.actors.delete(id);
+        this.feel?.forget(id);
+        this.falls.forget(id);
       }
     }
     this.cast.relics ||= !!link.hero && enabled(link.hero, 'relics');
@@ -1065,6 +1115,8 @@ export class WorldView {
     const g = this.g;
     g.clearRect(0, 0, this.w, this.h);
     if (link.staged) return;
+    const t = linesNow(link.hero),
+      read = wordsNow(link.hero);
     if (!this.measured || time - this.measured > 0.35) {
       this.measured = time;
       const controls = this.host.parentElement?.querySelectorAll<HTMLElement>(SOLID);
@@ -1102,7 +1154,7 @@ export class WorldView {
         const color = l.owner === null ? ink : l.owner === frame.duel?.side ? jade : red;
         this.ring(l, 3, color, 2, true);
         const [x, y] = this.project(l, 0.2);
-        this.text('Đèn ' + (i + 1), x, y, color, 14, l.owner === null ? 'hollow' : 'full');
+        this.text(t('field.lamp', { n: i + 1 }), x, y, color, 14, l.owner === null ? 'hollow' : 'full');
       }
     }
     const hunt = frame.run?.kind === 'hunt' ? frame.run : undefined;
@@ -1124,8 +1176,11 @@ export class WorldView {
     if (gateRisk || falling) {
       const [x, y] = this.project(p, 2.1);
       // Leave room for the boss strip even with two lines of instructions.
-      const baseline = this.placeLabel(x, y, 160, 18) ? y : foot + 24;
-      this.text(falling ? 'Tre đổ · Lướt ngang' : 'Lướt khỏi dải sáng', x, baseline, ink, 16);
+      const warning = falling
+        ? t('field.bambooComes')
+        : t('field.outOfLight');
+      const baseline = this.placeLabel(x, y, Math.max(160, warning.length * 8), 18) ? y : foot + 24;
+      this.text(warning, x, baseline, ink, 16);
     }
     this.occupied.push(new DOMRect(cx - 32, cy - 15, 64, foot - cy + 20));
     if (frame.areaPreview) {
@@ -1135,7 +1190,7 @@ export class WorldView {
         const [x, y] = this.project(source, 1);
         const edge = bearing(x, y, this.w, this.h);
         if (!edge) continue;
-        const label = source.kind === 'wisp' ? 'Đèn ma' : 'Né';
+        const label = source.kind === 'wisp' ? t('field.wispShot') : t('field.dodge');
         const color = HOSTILE_COLOR.getStyle();
         // Keep the nearest imminent warning legible around the thumb buttons and vitals.
         for (const k of [1, 0.8, 0.6, 0.4]) {
@@ -1184,21 +1239,22 @@ export class WorldView {
         if (id === link.me) continue;
       }
       const [x, y] = this.project(a, a.kind === 'warden' ? 3 : 2.2);
-      const other = a.kind === 'ronin';
+      const other = a.kind === 'ronin',
+        name = nameOf(a, read);
       if (!other && onTrail) {
         // Reserve the pack's HP strips and warning glyphs before placing the one shared title.
         if (leads || a.style === 'covered' || frame.ambushes)
           this.occupied.push(new DOMRect(x - 24, y - (a.warn ? 36 : 3), 48, a.warn ? 42 : 10));
         if (leads) {
-          const title = a.style === 'lord' ? a.name : 'Hộ Hồn';
+          const title = a.style === 'lord' ? name : t('field.soulGuard');
           if (!titles.has(title)) titles.set(title, [x, y]);
           if (!a.warn) this.ring(a, a.kind === 'warden' ? 1 : 0.72, '#ffd48a', 2);
         } else if (a.style === 'covered' && !a.warn) this.ring(a, 0.56, silk, 1.5);
       }
-      if ((other || a.kind === 'dummy') && !this.placeLabel(x, y, Math.max(48, a.name.length * 8), 28)) continue;
+      if ((other || a.kind === 'dummy') && !this.placeLabel(x, y, Math.max(48, name.length * 8), 28)) continue;
       if (other || a.kind === 'dummy')
         this.text(
-          rival ? '× ' + a.name : a.name,
+          rival ? '× ' + name : name,
           x,
           y - 7,
           rival ? red : ally ? jade : other ? silk : ink,
@@ -1232,8 +1288,8 @@ export class WorldView {
         if (d > 17) continue;
         this.ring(b, 2, jade, 1.5);
         const [x, y] = this.project(b, 2.4);
-        const action = d > 2 ? 'Bia phước' : frame.blessing ? 'Đỡ, né chuẩn · +1 hồn' :
-          frame.combat ? 'Rời giao tranh' : 'Dừng chân 1 giây';
+        const action = d > 2 ? t('field.boon') : frame.blessing ? t('field.blessed') :
+          frame.combat ? t('field.outOfFight') : t('field.standStill');
         for (const top of [y, y - 30, y - 56, y + 84]) {
           if (!this.placeLabel(x, top, action.length * 8, 20)) continue;
           this.text(action, x, top, jade, 14);
@@ -1244,11 +1300,12 @@ export class WorldView {
         if (distance(self,camps[i]) > 20) continue;
         const [x, y] = this.project(camps[i], 2.9);
         if (distance(self, camps[i]) <= 14) {
+          const warning = t('field.ambush');
           const left = T.MathUtils.clamp(x, 87, this.w - 87);
           const top = T.MathUtils.clamp(y, 44, this.h - 40);
           for (const shift of [0, 24, -20]) {
             if (!this.placeLabel(left, top + shift, 160, 18)) continue;
-            this.text('Phục kích · Vòng xa', left, top + shift, silk, 14);
+            this.text(warning, left, top + shift, silk, 14);
             break;
           }
         }
@@ -1260,7 +1317,9 @@ export class WorldView {
         }
       }
     }
-    for (const [id, b] of arena ? [] : Object.entries(marks(area))) {
+    const named: [string, Point][] = arena ? [] : Object.entries(marks(area));
+    if (!arena && area === 'shore' && !frame.run && !frame.duel && link.hero && gateIsOpen(link.hero)) named.push(['tower', towerDoor]);
+    for (const [id, b] of named) {
       const d = distance(self, b);
       if (
         d > 16 ||
@@ -1274,7 +1333,7 @@ export class WorldView {
       )
         continue;
       const [x, y] = this.project(b, 2.6);
-      const label = b.label + ' · ' + Math.ceil(d) + ' m';
+      const label = (id === 'tower' ? t('glossary.tower') : opening(placeIn(read, area, id))) + ' · ' + Math.ceil(d) + ' m';
       if (this.placeLabel(x, y, label.length * 8 + (id === goal ? 24 : 8), 21))
         this.text(label, x, y, ink, 14, id === goal ? 'full' : undefined);
     }
@@ -1282,14 +1341,15 @@ export class WorldView {
     for (const who of frame.duel ? [] : [...this.map.company, ...(lent ? [lent] : [])]) {
       if (distance(self, who) > 6) continue;
       const [x, y] = this.project(who, who.y + 1.8);
-      if (this.placeLabel(x, y, who.name.length * 8, 21)) this.text(who.name, x, y, silk, 13);
+      const name = opening(read('said' in who ? who.said : say(`chronicle.visitor${who.chapter}` as 'chronicle.visitor0')));
+      if (this.placeLabel(x, y, name.length * 8, 21)) this.text(name, x, y, silk, 13);
     }
     if (frame.area === 'lake' && frame.winter && !frame.iceOpen && !arena) {
       const edge = marks('lake').ice;
       const [x, y] = this.project(edge, 0.3);
       if (distance(edge, self) < 13) {
         this.ring(edge, 4, ink, 1);
-        this.text('Dụ cú nện vào vòng', x, y + 22, ink);
+        this.text(t('field.lureSlam'), x, y + 22, ink);
       }
     }
     this.drawFx(dt);

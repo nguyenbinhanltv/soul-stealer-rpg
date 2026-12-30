@@ -103,6 +103,10 @@ export class Spar {
   end: number;
   result?: Match;
   aborted = false;
+  /** For a match that counts for a place. Elsewhere a round is only one if both have dashed, guarded or struck in it, or
+   * there is no match. Here every step and every key is enough, and whoever has done nothing at all has given it up:
+   * otherwise nobody would have to lose to somebody who looks too strong. */
+  strict = false;
   extra = false;
   /** A blow has reached somebody, even if only their guard. */
   private met = false;
@@ -291,9 +295,15 @@ export class Spar {
     if (this.aborted || this.result) return;
     this.clear();
     const members = this.starters;
-    if (!forfeited && !this.banner && !this.further && !members.every((a) => a.joined)) {
-      this.aborted = true;
-      return;
+    const idle = forfeited || this.banner || this.further ? [] : members.filter((a) => !a.joined);
+    if (idle.length) {
+      const [{ p, side }] = idle;
+      if (this.strict && idle.length === 1) {
+        [winner, forfeited] = [side ? 0 : 1, p.id];
+      } else {
+        this.aborted = true;
+        return;
+      }
     }
     this.result = {
       id: this.id,
@@ -308,6 +318,7 @@ export class Spar {
       score: this.tally(winner !== null && !forfeited),
       winner,
       forfeited,
+      ...(idle.length && { idle: true }),
       ...(this.entered.length && {
         subs: this.entered.map(({ p: { id, name, calling }, side }) => ({
           ...{ id, name, side },
@@ -479,6 +490,7 @@ export class Spar {
     const target = this.nearest(a);
     const length = Math.hypot(x, dz),
       { arts } = this;
+    if (this.strict && (keys || length > 0.1)) a.joined = true;
     // Until he has wound up for a skill he gets out of it by a dash as out of any blow.
     if (keys & key.dash && t >= Math.max(p.dash, a.winds ? 0 : outOf(p))) {
       a.joined = true;

@@ -5,6 +5,7 @@ import { key, HZ } from '../../src/world/protocol';
 import { camps, distance, offset, origin } from '../../src/world/shore';
 import { Zone } from '../../src/world/zone';
 import { boons, packRole, trailHint } from '../../src/world/huntingGrounds';
+import { shown } from './spoken';
 
 function around(i: number, on = true, d = 2) {
   const z = new Zone('shore','bamboo',on);
@@ -31,7 +32,7 @@ it.each([2,6])('one leader covers its regular pack at camp %i, never itself or a
   expect(z.guarded(guard)).toBe(false);
   const old = around(i,false);
   expect(old.z.guarded(old.pack[1])).toBe(false);
-  expect(trailHint(i)).toContain('Hộ Hồn');
+  expect(shown(trailHint(i))).toContain('Hộ Hồn');
 });
 it('applies the advertised 35% damage, breaking cover when the leader falls', () => {
   const damage = (on:boolean) => {
@@ -71,7 +72,7 @@ it.each([3,7])('can skirt the ambush at camp %i or deliberately spring it once, 
   expect(resumed.visible(resumed.mobs.get(hidden[0].id)!)).toBe(true);
   const old = around(i,false);
   expect(old.pack.filter(m=>old.z.visible(m))).toHaveLength(4);
-  expect(trailHint(i)).toContain('phục kích');
+  expect(shown(trailHint(i))).toContain('phục kích');
 });
 it('grants a fifty second defensive blessing by staying off the road, does not refresh passively or persist it', () => {
   for (const mark of boons) {

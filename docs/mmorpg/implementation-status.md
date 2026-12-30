@@ -31,7 +31,7 @@
 | E08 | PARTIAL | 4.254/7.300 buổi 10 phút chưa mở mốc dài hạn mới, chuỗi tối đa 12. Trong số đó 3.330 đạt mục tiêu tu vi ghi ở Việc kế. Còn 924 không đạt cả hai, chuỗi tối đa 5. Cần người thử đánh giá tiến trình và độ rõ của cảnh báo trên điện thoại |
 | E09 | DONE | Trong phạm vi thử nội bộ. Đăng nhập Google thật do chủ dự án thử ngày 28/12. Giữ dữ liệu và liên kết cũ. [Mất Google](operations.md#mat-tai-khoan) chưa có quy trình trao lại nhân vật |
 | E10, E11 | DONE | |
-| E12 | PARTIAL | Nhẹ chân chỉ thưởng né chuẩn, đổi 5 HP. Giữ Lưỡi rộng +8% và −5% sát thương. Kiểm thường đạt, [vùng thử](gameplay-mac.md) chưa đạt ở Bãi đông |
+| E12 | PARTIAL | Nhẹ chân chỉ thưởng né chuẩn, đổi 5 HP. Giữ Lưỡi rộng +8% và −5% sát thương. Từ khi có bốn chiêu, bài kiểm ở Bãi đông chưa đạt cả khi tắt [vùng thử](gameplay-mac.md) lẫn khi bật mà không có `stature` |
 | E13 | DONE | Hồi điểm nghề sau 300 giây theo tài khoản. Bài kiểm thử tại giây 90 và ngay sát mốc 300 |
 | E14 | DONE | |
 | E15 | DONE | |

@@ -6,6 +6,7 @@ import type pg from 'pg';
 import WebSocket from 'ws';
 import { accountMark, importDays } from '../../server/world/tower';
 import { boardsVersion } from '../../server/world/boards';
+import { tasksVersion } from '../../server/world/tasks';
 import { checkWallets } from '../../server/world/books';
 import { longestOrder } from '../../server/world/towerRoute';
 import { towerVersion, type WorldStore } from '../../server/world/store';
@@ -100,7 +101,8 @@ describe.skipIf(!url)('the Tower on the account', () => {
     });
     await lodge(async (_t, _pg, store, reopen) => {
       expect([store().accounts, store().tower]).toEqual([true, true]);
-      const every = store().flags;
+      // Playing for a place hangs on accounts as well.
+      const every = store().flags.filter((f) => f !== 'ranked');
       await reopen('all');
       expect([store().accounts, store().tower, store().flags]).toEqual([false, false, every]);
       // It hangs on accounts, so without them there is none.
@@ -137,6 +139,25 @@ describe.skipIf(!url)('the Tower on the account', () => {
       const { owner } = await household(t, pg);
       expect((await owner.read()).fighter).toMatchObject({ name: 'Miên' });
       expect((await owner.read()).fighter).not.toHaveProperty('carried');
+    });
+  }, 60_000);
+
+  it('says in the session how far the account has come, on a device that has never held its saves as well', async () => {
+    await tower(async (t) => {
+      const [a, b] = await pair(t),
+        guest = t.browser();
+      const { account } = await a.tower();
+      expect((await b.read()).tower).toEqual({ account, record: null });
+      await a.tower({ action: 'save', version: 0, profile: red });
+      expect(red.record).not.toBeNull();
+      expect((await b.read()).tower).toEqual({ account, record: red.record });
+      await guest.post({ ...fighter });
+      expect(await guest.read()).not.toHaveProperty('tower');
+    });
+    await lodge(async (t) => {
+      const b = t.browser();
+      await b.signIn('river');
+      expect(await b.read()).not.toHaveProperty('tower');
     });
   }, 60_000);
 
@@ -715,7 +736,7 @@ it.skipIf(!url)('comes into a database of version 6 without touching anything th
     }
     expect((await store().lookup(guest))!.hero.name).toBe('Khách');
     expect((await store().towerOf(owner.token))!.view.version).toBe(0);
-    expect((await rows(pg, 'SELECT version AS v FROM world_migration ORDER BY 1')).map((r) => r.v)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, boardsVersion]);
+    expect((await rows(pg, 'SELECT version AS v FROM world_migration ORDER BY 1')).map((r) => r.v)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, boardsVersion, tasksVersion]);
   }), 60_000);
 
 it.skipIf(!url)('balances to the last bit of ash after five hundred runs, imports and orders in any order', () =>

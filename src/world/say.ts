@@ -16,11 +16,32 @@ import refusals from '../i18n/vi/refusals.ts';
 import relics from '../i18n/vi/relics.ts';
 import rift from '../i18n/vi/rift.ts';
 import story from '../i18n/vi/story.ts';
+import tasks from '../i18n/vi/tasks.ts';
 import things from '../i18n/vi/things.ts';
 import tidings from '../i18n/vi/tidings.ts';
+import towerGate from '../i18n/vi/towerGate.ts';
 
-const book = { craft, dealings, dungeons, gate, glossary, hunts, lessons, lords, receipts, refusals, relics, rift, story, things, tidings };
-type Book = typeof book;
+const book = { craft, dealings, dungeons, gate, glossary, hunts, lessons, lords, receipts, refusals, relics, rift, story, tasks, things, tidings, towerGate };
+/** What plans and tables say to the page alone goes by codes as well. The server never sends one of them, so their words
+ * are not loaded here: whoever reads them has the dictionary. */
+type Pages = {
+  arena: typeof import('../i18n/vi/arena.ts').default;
+  bench: typeof import('../i18n/vi/bench.ts').default;
+  chronicle: typeof import('../i18n/vi/chronicle.ts').default;
+  depths: typeof import('../i18n/vi/depths.ts').default;
+  field: typeof import('../i18n/vi/field.ts').default;
+  guild: typeof import('../i18n/vi/guild.ts').default;
+  loadout: typeof import('../i18n/vi/loadout.ts').default;
+  merits: typeof import('../i18n/vi/merits.ts').default;
+  plan: typeof import('../i18n/vi/plan.ts').default;
+  ring: typeof import('../i18n/vi/ring.ts').default;
+  study: typeof import('../i18n/vi/study.ts').default;
+  trade: typeof import('../i18n/vi/trade.ts').default;
+  trips: typeof import('../i18n/vi/trips.ts').default;
+  wares: typeof import('../i18n/vi/wares.ts').default;
+  way: typeof import('../i18n/vi/way.ts').default;
+};
+type Book = typeof book & Pages;
 type Line = { [A in keyof Book]: `${A}.${keyof Book[A] & string}` }[keyof Book];
 /** `area.line`. The words of one class (`sun_fist`) are found by whoever reads, so nobody names them here. */
 export type Code = Exclude<Line, `${string}_${'sword' | 'fist' | 'seal'}`>;
@@ -53,6 +74,8 @@ export type Thing = PlainCode extends infer K ? (K extends `things.${infer L}` ?
 export const thing = (id: Thing): Saying => ({ code: `things.${id}` });
 /** A place, by the name that `marks` has for it. */
 export const spot = (area: string, mark: string): Saying => thing(`${area}-${mark}` as Thing);
+/** The name of a place or a thing where it stands alone on a map: without an article, and without what a name means. */
+export const sign = (id: string): Saying => thing(`sign-${id}` as Thing);
 /** The same for what is numbered, such as the ranks of the way. */
 export const numbered = (kind: Series, n: number): Saying => thing(`${kind}${n}` as Thing);
 type Series =
@@ -65,7 +88,7 @@ export const listed = (said: Said): readonly Saying[] => ('code' in said ? [said
 export const joined = (...said: (Said | false | undefined)[]): Saying[] => said.flatMap((s) => (s ? listed(s) : []));
 
 const phraseOf = (code: string): Phrase | undefined => {
-  const [area, line] = code.split('.') as [keyof Book, string];
+  const [area, line] = code.split('.') as [keyof typeof book, string];
   const lines: Record<string, Phrase> | undefined = Object.hasOwn(book, area) ? book[area] : undefined;
   return lines && Object.hasOwn(lines, line) ? lines[line] : undefined;
 };
@@ -110,8 +133,10 @@ export const textOf = (said: Said): string =>
 
 export const wordsOf = (said: Word): string => (typeof said === 'string' ? said : textOf(said));
 
-/** What a receipt keeps beside its sentence: what was said, what came and went by it, and whom else it is about. */
-export type Detail = { said: Saying[]; came?: Goods; went?: Goods; whom?: string[] };
+/** What a receipt keeps beside its sentence: what was said, what came and went by it, and whom else it is about. `paired`
+ * is only there for a match that counts for the tasks of the day (`credited`): the rounds that this one and the other one
+ * have won. */
+export type Detail = { said: Saying[]; came?: Goods; went?: Goods; whom?: string[]; paired?: [number, number] };
 export function detailOf(note: Said): Detail {
   const said = listed(note);
   const total = (which: 'came' | 'went') => {

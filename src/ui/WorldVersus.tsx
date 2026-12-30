@@ -1,11 +1,10 @@
-import { voiceOf } from '../world/voice';
 import { useState } from 'react';
-import { languageOf } from '../i18n';
-import { written } from '../i18n/phrase';
+import type { PlainKey } from '../i18n';
 import { useT } from '../i18n/useT';
-import { families, familyName, type Family, type Hero } from '../world/build';
+import { families, type Family, type Hero } from '../world/build';
 import { standing, trialTime } from '../world/community';
 import { remaining } from '../world/market';
+import { thing } from '../world/say';
 import { ringCenter, ringRadius, signed } from '../world/versus';
 import { enabled } from '../world/journey';
 import { distance } from '../world/shore';
@@ -17,16 +16,19 @@ import { serverNow } from '../net/world';
 import { useMediaQuery } from './hooks';
 import { Pager, useDirectory, useHall } from './WorldCommunity';
 import type { AdventureProps } from './WorldAdventure';
+import { dayAndHour, kept, number, useLines, useWords } from './words';
 
-const tabs = ['Tỉ thí', 'Chiến bang', 'Kết quả'];
+const tabs = { duel: 'field.duel', war: 'ring.war', results: 'arena.record' } as const satisfies Record<string, PlainKey>;
+type Tab = keyof typeof tabs;
 type Chosen<T> = { value: T; onChange: (value: T) => void };
 export function BladeChoice({ hero, label, value, onChange }: Chosen<Family> & { hero: Hero; label?: string }) {
-  const say = voiceOf(hero);
+  const t = useLines(hero),
+    v = useWords(hero);
   return (
     <Choice<Family>
-      label={label ?? say('Họ kiếm')}
+      label={label ?? t('craft.family')}
       className="choice--words"
-      options={families.map((family) => ({ value: family, name: say(familyName[family]), content: say(familyName[family]) }))}
+      options={families.map((family) => ({ value: family, name: v(thing(family)), content: v(thing(family)) }))}
       value={value}
       onChange={onChange}
     />
@@ -51,17 +53,17 @@ export function WorldVersus({ hero: h, self, frame: f, send, track, hall: v, bus
     book = h.journey!.record!,
     chat = useHall(send, !d),
     directory = useDirectory(chat, v?.look.find);
-  const [tab, set] = useState(tabs.includes(first) ? first : tabs[0]),
+  const [tab, set] = useState<Tab>(first in tabs ? (first as Tab) : 'duel'),
     [family, choose] = useState<Family>('slash'),
     [even, equal] = useState(false),
     [delay, select] = useState('5');
-  const t = useT('world');
+  const t = useLines(h),
+    words = useWords(h);
   const here = atDock(f, self) && !f.combat && !f.dead;
   const [asked, ask, sent] = useAsk(f, (id) => [d?.id, d?.rest, v?.war?.id, id === 'cancel' && here], busy);
   // Kept with the result only, to see later whether one way of playing has it harder.
   const device = useMediaQuery('(pointer: coarse)') ? ':touch' : ':desk';
-  const now = serverNow(),
-    say = voiceOf(h);
+  const now = serverNow();
   const at = f.area === 'lake' && distance(self, ringCenter) <= ringRadius;
   const g = v?.guild,
     w = v?.war,
@@ -75,13 +77,13 @@ export function WorldVersus({ hero: h, self, frame: f, send, track, hall: v, bus
   const war = (arg: string) => chat('war:' + arg);
   const late = q?.waiting?.filter((name) => name !== h.name) ?? [];
   const absent = [
-    late.length ? 'Chờ ' + late.join(', ') + ' xác nhận' : '',
-    q?.away ? q.away + ' người chưa tới Bến Đèn' : '',
+    late.length && t('ring.waitFor', { name: late.join(', ') }),
+    q?.away && t('ring.away', { n: q.away }),
   ].filter(Boolean);
   const blade = <BladeChoice hero={h} value={family} onChange={choose} />;
   // The ring is a door into the arena where that is open, and there both can agree on equal strength.
   const arms = (q?.arena && even ? ':even' : '') + device;
-  const might = (p: { might?: number }) => p.might !== undefined && t('glossary.power') + ' ' + written(languageOf('world'), p.might);
+  const might = (p: { might?: number }) => p.might !== undefined && t('glossary.power') + ' ' + number(p.might);
   const order = (label: string, cmd: string) => (
     <Button disabled={busy || !here} onClick={() => war(cmd)}>
       {label}
@@ -95,66 +97,66 @@ export function WorldVersus({ hero: h, self, frame: f, send, track, hall: v, bus
     return (
       <>
         <p>
-          {d.war ? 'Giữ đèn' : 'Tỉ thí'} · {d.left} giây · {d.score.join(' – ')}
+          {t(d.war ? 'things.notice5' : 'field.duel')} · {t('arena.seconds', { n: d.left })} · {d.score.join(' – ')}
         </p>
         {d.rest && (
           <>
-            <p className="settings__label">Nghỉ giữa hiệp · Hiệp hai sau {d.count} giây</p>
+            <p className="settings__label">{t('ring.pause', { n: d.count })}</p>
             {d.rest.gone && (
               <p className="world-unmet">
-                {d.rest.gone} đã rời trận. Không có người thay trước hiệp hai là thua.
+                {t('ring.gone', { name: d.rest.gone })}
               </p>
             )}
             {d.rest.bench &&
               (asked === 'yield' ? (
                 <Confirm
-                  label="Xác nhận nhường chỗ"
+                  label={t('ring.yieldSure')}
                   onConfirm={() => {
                     ask('');
                     send('vs:yield');
                   }}
                   onCancel={() => ask('')}
                 >
-                  <p>{d.rest.bench} đánh hiệp hai thay bạn. Bạn vẫn nhận kết quả của đội.</p>
+                  <p>{t('ring.yieldRule', { name: d.rest.bench })}</p>
                 </Confirm>
               ) : (
-                <Button onClick={() => ask('yield')}>Nhường chỗ cho {d.rest.bench}</Button>
+                <Button onClick={() => ask('yield')}>{t('ring.yield', { name: d.rest.bench })}</Button>
               ))}
           </>
         )}
         <p>
           {d.war
-            ? 'Một người bỏ cuộc là cả đội thua. Người bỏ cuộc không được nhận huy hiệu.'
-            : 'Rút khỏi bãi khi đang đấu sẽ không được nhận huy hiệu.'}{' '}
-          Không rơi vật phẩm hoặc tu vi.
+            ? t('ring.warRule')
+            : t('ring.duelRule')}{' '}
+          {t('ring.noLoss')}
         </p>
         {asked === 'leave' ? (
-          <Confirm label="Xác nhận bỏ cuộc" cancel="Đánh tiếp" onConfirm={quit} onCancel={() => ask('')}>
-            <p>{d.war ? 'Cả đội thua ngay.' : 'Trận này tính là thua.'}</p>
+          <Confirm label={t('ring.quitSure')} cancel={t('arena.goOn')} onConfirm={quit} onCancel={() => ask('')}>
+            <p>{d.war ? t('ring.teamLoses') : t('ring.youLose')}</p>
           </Confirm>
         ) : d.count && !d.rest ? (
-          <Button onClick={quit}>Hủy giao đấu</Button>
+          <Button onClick={quit}>{t('ring.callOff')}</Button>
         ) : (
-          <Button onClick={() => ask('leave')}>Bỏ cuộc</Button>
+          <Button onClick={() => ask('leave')}>{t('arena.concede')}</Button>
         )}
       </>
     );
   return (
     <>
       <Choice
-        label="Tranh đèn"
+        label={t('ring.title')}
         className="choice--words"
-        options={tabs.map((name) => ({ value: name, name, content: name }))}
-        value={tab}
-        onChange={set}
+        options={Object.entries(tabs).map(([value, name]) => ({ value, name: t(name), content: t(name) }))}
+        value={tab as string}
+        onChange={(id) => set(id as Tab)}
       />
       <p className="settings__label">
-        {book.count} trận · {book.medals} huy hiệu
+        {t('ring.matches', { n: book.count })} · {t('ring.medals', { n: book.medals })}
       </p>
-      {tab === 'Tỉ thí' && (
+      {tab === 'duel' && (
         <>
           <p>
-            Bờ tây Băng Hồ · Chỉ hai người nhận lời mới bị đánh. Đếm 5 giây trước khi vào trận. Ra ngoài vòng là bỏ cuộc.
+            {t('ring.rule')}
           </p>
           {q?.arena ? (
             <p>
@@ -162,16 +164,15 @@ export function WorldVersus({ hero: h, self, frame: f, send, track, hall: v, bus
             </p>
           ) : (
             <p>
-              Cùng 300 sinh lực. {say('Chém khi đòn sắp tới để đỡ. Họ kiếm quyết định phi kiếm.')} Trang bị, võ cảnh và sở
-              trường không cộng lực.
+              {t('ring.even')} {t('craft.contestHint')} {t('ring.evenRule')}
             </p>
           )}
           {!h.linked ? (
-            <p className="world-unmet">Liên kết tài khoản trong Nhật ký để đăng ký.</p>
+            <p className="world-unmet">{t('ring.needsAccount')}</p>
           ) : !at ? (
-            <Button onClick={() => track(f.area === 'lake' ? 'contest' : 'ferry')}>Chỉ đường tới bãi</Button>
+            <Button onClick={() => track(f.area === 'lake' ? 'contest' : 'ferry')}>{t('ring.way')}</Button>
           ) : book.protection > now ? (
-            <p className="world-unmet">Có thể đăng ký sau {Math.ceil((book.protection - now) / 1000)} giây</p>
+            <p className="world-unmet">{t('ring.waits', { n: Math.ceil((book.protection - now) / 1000) })}</p>
           ) : (
             <>
               {blade}
@@ -183,24 +184,24 @@ export function WorldVersus({ hero: h, self, frame: f, send, track, hall: v, bus
                       {!q.from.even && <> · {might(q.from)}</>}
                     </p>
                   ) : (
-                    <p>{q.from.name} mời giao đấu</p>
+                    <p>{t('arena.asks', { name: q.from.name })}</p>
                   )}
                   <Button primary onClick={() => send('vs:accept:' + family + ':' + q.from!.id + device)}>
-                    Nhận lời tỉ thí
+                    {t('ring.accept')}
                   </Button>
                 </>
               )}
-              {q?.out && <p>Chờ {q.out} xác nhận</p>}
+              {q?.out && <p>{t('ring.waitFor', { name: q.out })}</p>}
               {(q?.flag || q?.out || q?.from) && (
-                <Button onClick={() => send('vs:leave')}>{q.flag ? 'Tắt cờ' : 'Hủy lời mời'}</Button>
+                <Button onClick={() => send('vs:leave')}>{q.flag ? t('ring.flagDown') : t('ring.uninvite')}</Button>
               )}
               {!(q?.out || q?.from || (q?.flag && !q.arena)) && (
                 <>
                   {q?.arena && <StrengthChoice value={even} onChange={equal} />}
-                  {!q?.flag && <Button onClick={() => send('vs:open:' + family + arms)}>Bật cờ · Tìm đối thủ</Button>}
+                  {!q?.flag && <Button onClick={() => send('vs:open:' + family + arms)}>{t('ring.flagUp')}</Button>}
                   {q?.peers.map((p) => (
                     <div key={p.id} className="world-row">
-                      <Button onClick={() => send('vs:invite:' + family + ':' + p.id + arms)}>Thách đấu {p.name}</Button>
+                      <Button onClick={() => send('vs:invite:' + family + ':' + p.id + arms)}>{t('ring.challenge', { name: p.name })}</Button>
                       {q.arena && <span>{might(p)}</span>}
                       {p.flag && <span>{t('arena.flying', { kind: t(`arena.${p.flag}`) })}</span>}
                     </div>
@@ -211,56 +212,55 @@ export function WorldVersus({ hero: h, self, frame: f, send, track, hall: v, bus
           )}
         </>
       )}
-      {tab === 'Chiến bang' && (
+      {tab === 'war' && (
         <>
           <p>
-            Hai người mỗi bang, thêm một người thay. Hai hiệp năm phút, nghỉ 30 giây. Mỗi 10 giây ghi 1 điểm cho mỗi đèn
-            giữ riêng. Hết giờ nếu hòa, tranh đèn giữa thêm 1 phút.
+            {t('ring.warHow')}
           </p>
           {!g ? (
-            <p className="world-unmet">Hãy gia nhập bang tại Nhà đèn rồi về Bến Đèn.</p>
+            <p className="world-unmet">{t('ring.needsGuild')}</p>
           ) : (
             <>
               <p className="settings__label">
-                {g.name} · {g.flags} cờ
+                {g.name} · {t('ring.flags', { n: g.flags })}
               </p>
               {!here && (w ? now <= w.at + 90000 || q?.sub?.ready === false : staff && !g.closing) && (
-                <ToDock what="Hẹn giờ và giữ đèn" {...{ frame: f, track }} />
+                <ToDock what={'ring.warAtDock'} {...{ frame: f, track }} />
               )}
               {w ? (
                 <>
                   <p>
-                    {w.names.join(' – ')} · {new Date(w.at).toLocaleString('vi-VN')}
+                    {w.names.join(' – ')} · {dayAndHour(w.at)}
                   </p>
                   <p>
-                    Đã đăng ký {w.squads[0].length}/2 và {w.squads[1].length}/2 · Người thay{' '}
-                    {w.subs?.filter(Boolean).length ?? 0}/2{q?.ready !== undefined && ` · Sẵn sàng ${q.ready}/4`}
+                    {t('ring.signed', { first: w.squads[0].length, second: w.squads[1].length, subs: w.subs?.filter(Boolean).length ?? 0 })}
+                    {q?.ready !== undefined && ' · ' + t('ring.ready', { n: q.ready })}
                   </p>
                   {w.at > now ? (
                     <>
-                      {staff && side === 1 && !w.confirmed && order('Nhận lịch đấu', 'accept:' + w.id)}
+                      {staff && side === 1 && !w.confirmed && order(t('ring.takeDate'), 'accept:' + w.id)}
                       {w.confirmed &&
                         (signed(w).includes(self.id) ? (
                           <>
-                            {w.subs?.[side] === self.id && <p>Bạn là người thay. Khi trận mở, đứng chờ tại Bến Đèn.</p>}
-                            {order('Rút đăng ký', 'withdraw:' + w.id)}
+                            {w.subs?.[side] === self.id && <p>{t('ring.youSub')}</p>}
+                            {order(t('ring.withdraw'), 'withdraw:' + w.id)}
                           </>
                         ) : left > 0 || !own || !standing(own, now) ? (
                           <p className="world-unmet">
                             {trial > settled
-                              ? `Tân binh chưa được giữ đèn · Còn ${remaining(left)}, hoặc phó bang nhận làm thành viên`
-                              : 'Ở bang đủ 72 giờ mới giữ đèn · Còn ' + remaining(left)}
+                              ? t('ring.recruit', { time: words(remaining(left)) })
+                              : t('ring.newMember', { time: words(remaining(left)) })}
                           </p>
                         ) : (
                           <div className="world-row">
-                            {w.squads[side].length < 2 && order('Đăng ký thi đấu', 'sign:' + w.id)}
-                            {!w.subs?.[side] && order('Đăng ký thay người', 'sub:' + w.id)}
+                            {w.squads[side].length < 2 && order(t('ring.sign'), 'sign:' + w.id)}
+                            {!w.subs?.[side] && order(t('ring.signSub'), 'sub:' + w.id)}
                           </div>
                         ))}
                       {staff &&
                         (asked === 'cancel' ? (
                           <Confirm
-                            label="Xác nhận hủy lịch"
+                            label={t('ring.cancelSure')}
                             busy={busy}
                             onConfirm={() => {
                               sent();
@@ -268,62 +268,66 @@ export function WorldVersus({ hero: h, self, frame: f, send, track, hall: v, bus
                             }}
                             onCancel={() => ask('')}
                           >
-                            <p>Hai bang mất lịch này cùng danh sách đã đăng ký.</p>
+                            <p>{t('ring.cancelRule')}</p>
                           </Confirm>
                         ) : (
                           <Button disabled={busy || !here} onClick={() => ask('cancel')}>
-                            Hủy lịch đấu
+                            {t('ring.cancel')}
                           </Button>
                         ))}
                     </>
                   ) : q?.sub ? (
                     <>
                       <p>
-                        {q.sub.left ? 'Nghỉ giữa hiệp sau ' + q.sub.left + ' giây' : 'Đang nghỉ giữa hiệp'} · Người thay
-                        vào khi đội thiếu người hoặc có người nhường chỗ.
+                        {q.sub.left ? t('ring.pauseIn', { n: q.sub.left }) : t('ring.pauseNow')} ·{' '}
+                        {t('ring.subRule')}
                       </p>
                       {q.sub.ready ? (
                         <>
-                          <p>Đang chờ vào sân. Đứng trong Bến Đèn.</p>
-                          <Button onClick={() => send('vs:leave')}>Thôi chờ</Button>
+                          <p>{t('ring.subWaits')}</p>
+                          <Button onClick={() => send('vs:leave')}>{t('ring.subStop')}</Button>
                         </>
                       ) : (
                         <>
                           {blade}
                           <Button disabled={!here} onClick={() => send('vs:sub:' + family + device)}>
-                            Đứng chờ thay người
+                            {t('ring.subWait')}
                           </Button>
                         </>
                       )}
                     </>
                   ) : now > w.at + 90000 ? (
-                    <p>Đã hết giờ tập hợp. Trận đang diễn ra, hoặc lịch sẽ tự hủy sau ít giây.</p>
+                    <p>{t('ring.tooLate')}</p>
                   ) : w.subs?.[side] === self.id ? (
-                    <p>Chờ bốn người mở trận. Người thay đứng tại Bến Đèn.</p>
+                    <p>{t('ring.subLater')}</p>
                   ) : (
                     <>
                       {blade}
-                      <p>Tập hợp trong vòng 90 giây sau giờ hẹn.</p>
+                      <p>{t('ring.gather')}</p>
                       {!!absent.length && <p>{absent.join(' · ')}</p>}
                       {q?.flag ? (
-                        <Button onClick={() => send('vs:leave')}>Rút xác nhận</Button>
+                        <Button onClick={() => send('vs:leave')}>{t('ring.notReady')}</Button>
                       ) : (
                         <Button disabled={!here} onClick={() => send('vs:war:' + family + device)}>
-                          Sẵn sàng giữ đèn
+                          {t('ring.readyWar')}
                         </Button>
                       )}
                     </>
                   )}
                 </>
               ) : g.closing ? (
-                <p className="world-unmet">Bang đang chờ giải tán nên không hẹn được trận mới.</p>
+                <p className="world-unmet">{t('ring.closing')}</p>
               ) : staff ? (
                 <>
-                  <p>Hẹn sau</p>
+                  <p>{t('ring.dateIn')}</p>
                   <Choice
-                    label="Giờ hẹn"
+                    label={t('ring.date')}
                     className="choice--words"
-                    options={['5', '15', '60'].map((value) => ({ value, name: value + ' phút', content: value + ' phút' }))}
+                    options={['5', '15', '60'].map((value) => ({
+                      value,
+                      name: t('plan.minutes', { n: +value }),
+                      content: t('plan.minutes', { n: +value }),
+                    }))}
                     value={delay}
                     onChange={select}
                   />
@@ -332,20 +336,20 @@ export function WorldVersus({ hero: h, self, frame: f, send, track, hall: v, bus
                     .filter((a) => a.id !== g.id && !a.closed)
                     .map((a) => (
                       <Button key={a.id} disabled={busy || !here} onClick={() => war('invite:' + a.id + ':' + delay)}>
-                        Hẹn {a.name}
+                        {t('ring.invite', { name: a.name })}
                       </Button>
                     ))}
                   <Pager at={v.guildPage} go={directory.turn} />
                 </>
               ) : (
-                <p>Chờ phó bang đăng lịch.</p>
+                <p>{t('ring.waitDeputy')}</p>
               )}
             </>
           )}
-          <Button onClick={() => chat('read')}>Cập nhật lịch</Button>
+          <Button onClick={() => chat('read')}>{t('ring.refresh')}</Button>
         </>
       )}
-      {tab === 'Kết quả' && <Results {...{ hero: h, frame: f, chat, busy }} />}
+      {tab === 'results' && <Results {...{ hero: h, frame: f, chat, busy }} />}
     </>
   );
 }
@@ -360,30 +364,32 @@ export function Results({
   const { last } = hero.journey!.record!,
     blocks = hero.journey!.friends?.blocks ?? [];
   const [asked, ask, sent] = useAsk(frame, undefined, busy);
+  const t = useT('world'),
+    words = useWords(hero);
   return (
     <>
-      {!last.length && <p>Chưa có trận nào.</p>}
+      {!last.length && <p>{t('arena.noMatches')}</p>}
       {last.map((m) => (
         <div key={m.id}>
           <p>
-            {m.summary} · {m.id.slice(0, 8)}
+            {words(kept(m.summary, m.said && [m.said]))} · {m.id.slice(0, 8)}
           </p>
           {[m.opponent, ...(m.others ?? [])].map((p) => (
             <div key={p.id}>
               <div className="world-row">
                 <span>{p.name}</span>
                 {blocks.some((b) => b.id === p.id) ? (
-                  <span className="settings__label">Đã chặn</span>
+                  <span className="settings__label">{t('arena.blocked')}</span>
                 ) : (
                   <Button disabled={busy} onClick={() => chat('safe:block:' + p.id)}>
-                    Chặn
+                    {t('arena.block')}
                   </Button>
                 )}
-                {asked !== m.id + p.id && <Button onClick={() => ask(m.id + p.id)}>Báo cáo trận</Button>}
+                {asked !== m.id + p.id && <Button onClick={() => ask(m.id + p.id)}>{t('arena.report')}</Button>}
               </div>
               {asked === m.id + p.id && (
                 <Confirm
-                  label="Xác nhận báo gian lận"
+                  label={t('arena.reportSure')}
                   busy={busy}
                   onConfirm={() => {
                     sent();
@@ -391,7 +397,7 @@ export function Results({
                   }}
                   onCancel={() => ask('')}
                 >
-                  <p>Phiếu về {p.name} kèm mã trận sẽ tới người hỗ trợ. {p.name} không biết ai báo.</p>
+                  <p>{t('arena.reportAsk', { name: p.name })}</p>
                 </Confirm>
               )}
             </div>

@@ -17,6 +17,10 @@ export const inspect = (hud) => {
     if (b.width < 43.5 || b.height < 43.5)
       bad.push(name(e) + ' is only ' + Math.round(b.width) + '×' + Math.round(b.height) + ' px to touch');
   };
+  // The readout stays on the screen beside a page, where its realm and its count have less room.
+  const level = [...document.querySelectorAll('.world .hub-level')].filter(seen).at(-1);
+  for (const e of level?.children ?? [])
+    if (e.scrollWidth > e.clientWidth || box(e).bottom > box(level).bottom + 2) bad.push('the readout cuts off ' + name(e));
   if (hud) {
     const parts = ['.hud__status', '.quick', '.vitals', '.hub-keys', '.hub-tools', '.hub-team', '.boss', '.hub-alert', '.stick__base', '.touch__buttons', '.world-actions'];
     const all = parts.flatMap((q) =>

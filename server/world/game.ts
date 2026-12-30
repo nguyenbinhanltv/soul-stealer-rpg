@@ -43,6 +43,8 @@ class Client {
   ws?: WebSocket;
   /** Whom this page was told last that it can ask for a match. */
   friends = '';
+  /** Whom the arena was told last that they are in a party with. */
+  band = '';
   goal = 'shrine';
   /** The party member this swordsman was last sent after. */
   ally = '';
@@ -127,7 +129,7 @@ class Client {
     this.epoch = randomUUID();
     this.seq = 0;
     this.skipping = false;
-    this.friends = '';
+    this.friends = this.band = '';
     const { hero, receipt, said } = this.account;
     this.send({ op: 'welcome', epoch: this.epoch, me: this.id, hero, receipt, ...(said && { said }), at: Date.now() });
     this.nonce = Date.now();
@@ -310,6 +312,14 @@ export class WorldGame {
     const me = { id, hero, party: this.parties.ids(id), here: true, arena: false, duel: false, engaged: false };
     return { might: strength(hero).total, friends: this.arena && admitted(hero) ? this.friends.view(me).friends : [] };
   }
+  /** Tells the arena whom somebody is in a party with, if that has changed. A party can still come about while both look for
+   * an opponent. */
+  private band(c: Client, party: string[]) {
+    const told = party.join();
+    if (told === c.band) return;
+    c.band = told;
+    this.arena?.send({ op: 'party', id: c.id, party });
+  }
   /** Tells everybody who of their friends they can ask, if that has changed. */
   private introduce() {
     if (!this.rooms) return;
@@ -421,11 +431,25 @@ export class WorldGame {
       }
       return;
     }
+    // Also of somebody who has gone altogether since then.
+    if (m.op === 'desert') {
+      const { id, match, opponent, calling } = m;
+      this.db
+        .desert(match, id, opponent, calling)
+        .then((standing) => port.send({ op: 'standing', id, standing }))
+        .catch(this.fail);
+      return;
+    }
     const c = this.players.get(m.id);
     if (!c || c.where !== area) return;
     if (m.op === 'notice') c.pass(m, m.refused);
     else if (m.op === 'arena') c.send({ op: 'arena', view: m.view });
     else if (m.op === 'home') this.move([c], this.exit(c), m.again);
+    else if (m.op === 'standing')
+      this.db
+        .standing(c.id)
+        .then((standing) => port.send({ op: 'standing', id: c.id, standing }))
+        .catch(this.fail);
     else if (m.op === 'shade')
       this.db
         .shade(c.id, c.account.hero)
@@ -608,6 +632,7 @@ export class WorldGame {
         client.send(msg);
         const call = heard(client, msg);
         if (call) this.port(client.where)?.send(call);
+        if (msg.op === 'team' && client.arena) this.band(client, msg.members.map((m) => m.id));
         if (client.ally && msg.op === 'team' && !msg.members.some((m) => m.id === client.ally)) {
           client.ally = '';
           this.port(client.where)?.send({ op: 'part', id });
@@ -755,7 +780,8 @@ export class WorldGame {
     else if (arg === 'travel') {
       requireRule(!c.arena, 'refusals.leaveArena');
       this.move([c], this.travel(c, port));
-    } else if (this.rooms && (arg === 'arena:enter' || arg === 'arena:leave')) {
+    } else if (arg === 'tower:enter') this.move([c], this.climb(c, port));
+    else if (this.rooms && (arg === 'arena:enter' || arg === 'arena:leave')) {
       const going = arg === 'arena:enter';
       // Pressed twice, the second time has nothing left to do.
       if (going !== c.arena) this.move([c], going ? this.enter([c]) : this.exit(c));
@@ -869,6 +895,34 @@ export class WorldGame {
     c.truce = false;
     this.parties.update();
   }
+  /** Through the gate into the Tower, which needs no server. Their place in the region is free from here on, like that of
+   * somebody who has been away for long, but the spot at the gate is kept, and there they stand when they join again. */
+  private async climb(c: Client, port: RegionPort) {
+    requireRule(enabled(c.account.hero, 'tower_gate'), 'towerGate.closed');
+    requireRule(!c.arena, 'refusals.leaveArena');
+    requireRule(!c.moving, 'refusals.crossing');
+    // Alone, as the Tower is. Nobody loses a party without having been told.
+    requireRule(this.parties.ids(c.id).length === 1, 'towerGate.party');
+    c.moving = true;
+    try {
+      const seats = await port.ask({ op: 'depart', ids: [c.id], tower: true });
+      // Before anybody can join as them again.
+      await this.db.save(seats.map(([id, place]) => [id, place]));
+      const road = c.unsaved(Date.now(), true);
+      if (road) this.db.keepRoad(c.id, ...road).catch(this.fail);
+      c.send({ op: 'tower' });
+      c.ws?.close(1000);
+      c.ws = undefined;
+      this.forget(c.id);
+    } finally {
+      c.moving = false;
+    }
+  }
+  private forget(id: string) {
+    this.parties.remove(id);
+    this.friends.forget(id);
+    this.players.delete(id);
+  }
   private async travel(leader: Client, source: RegionPort) {
     const from = leader.area,
       to = from === 'shore' ? 'lake' : 'shore',
@@ -975,9 +1029,7 @@ export class WorldGame {
           const place = c.account.place;
           this.port(c.where)?.send({ op: 'remove', id });
           this.db.save([[id, place.hp > 0 ? { ...place, ...origin } : place]]).catch(this.fail);
-          this.parties.remove(id);
-          this.friends.forget(id);
-          this.players.delete(id);
+          this.forget(id);
         }
       } else if (now - c.last > 15000 || c.ws.bufferedAmount > 512 * 1024) c.ws.terminate();
       else if (ping) {

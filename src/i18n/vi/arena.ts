@@ -12,6 +12,7 @@ export default areaLike<typeof english>()({
   invite: 'Mời bạn',
   shades: 'Bóng',
   record: 'Kết quả',
+  board: 'Bảng hạng',
 
   rooms: '{on}/{limit} sàn đang đấu',
   fought: 'Đã đấu',

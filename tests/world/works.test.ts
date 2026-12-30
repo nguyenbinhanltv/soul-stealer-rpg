@@ -5,6 +5,7 @@ import { freshHero } from '../../src/world/build';
 import { dyes, lightPrices, newFriends } from '../../src/world/community';
 import { memories } from '../../src/world/heritage';
 import { features, unlock, type Feature } from '../../src/world/journey';
+import { shown } from './spoken';
 
 afterEach(() => vi.unstubAllGlobals());
 const member = (guild: object, off?: Feature) => {
@@ -13,7 +14,7 @@ const member = (guild: object, off?: Feature) => {
   h.journey!.friends = Object.assign(newFriends(), { guild: { id: 'g', rank: 0, since: 0, stage: 1, ...guild } });
   return h;
 };
-const lent = (...rows: [string, number][]) => rows.map(([name, k]) => ({ id: name, name, what: memories[k][0] }));
+const lent = (...rows: [string, number][]) => rows.map(([name, k]) => ({ id: name, name, what: memories[k] }));
 function works() {
   const pen = new Proxy({} as Record<string, unknown>, { get: (o, k: string) => o[k] ?? (() => {}) });
   vi.stubGlobal('document', { createElement: () => ({ getContext: () => pen }) });
@@ -64,13 +65,13 @@ it('puts at most three lent copies on the shelf and names who lent one only from
   const copies = w.shelf.children.slice(1);
   expect(copies.map((c) => c.visible)).toEqual([true, true, true]);
   // The latest one stands in the middle.
-  expect(w.label({ x: worksAt.lanterns.x, z: worksAt.lanterns.z + 1 })?.name).toBe('Nét trúc của Vân');
-  expect(w.label({ x: worksAt.lanterns.x + 0.9, z: worksAt.lanterns.z + 1 })?.name).toBe('Huyền đăng của Mộc');
+  expect(shown(w.label({ x: worksAt.lanterns.x, z: worksAt.lanterns.z + 1 })?.said)).toBe('Nét trúc của Vân');
+  expect(shown(w.label({ x: worksAt.lanterns.x + 0.9, z: worksAt.lanterns.z + 1 })?.said)).toBe('Huyền đăng của Mộc');
   expect(w.label({ x: worksAt.lanterns.x, z: worksAt.lanterns.z + 4 })).toBeUndefined();
   // Taken back, or gone with whoever lent them.
   w.update(member({ shown: rows.slice(1, 2) }), true, 0, 0);
   expect(copies.map((c) => c.visible)).toEqual([true, false, false]);
-  expect(w.label(worksAt.lanterns)?.name).toBe('Hoa thuyền của Lam');
+  expect(shown(w.label(worksAt.lanterns)?.said)).toBe('Hoa thuyền của Lam');
   w.update(member({ shown: rows }, 'home'), true, 0, 0);
   expect(w.shelf.visible).toBe(false);
   w.update(member({ shown: rows, stage: 0 }), true, 0, 0);
@@ -84,7 +85,7 @@ it('puts at most three lent copies on the shelf and names who lent one only from
 });
 it('has a small model for every keepsake, standing on the board', () => {
   const w = works();
-  memories.forEach(([title], k) => {
+  memories.forEach((title, k) => {
     w.update(member({ shown: lent(['An', k]) }), true, 0, 0);
     const { geometry } = w.shelf.children[1] as T.Mesh,
       box = new T.Box3().setFromBufferAttribute(geometry.getAttribute('position') as T.BufferAttribute);

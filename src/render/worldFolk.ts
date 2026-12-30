@@ -24,11 +24,11 @@ const stands: Stand[] = [
   { chapter: 3, figure: 'keeper', x: -2.2, z: -79.2 },
   { chapter: 4, figure: 'carver', x: -69.1, z: 75.6 },
 ];
-export type Person = Point & { name: string; figure: Figure; chapter: number; area: Area; y: number; turn: number };
+export type Person = Point & { figure: Figure; chapter: number; area: Area; y: number; turn: number };
 export const folk: readonly Person[] = stands.map(({ chapter, figure, x, z, y = 0, eyes }) => {
-  const { visitor: name, stop } = journal[chapter],
+  const { stop } = journal[chapter],
     turn = toward({ x, z }, eyes ?? marks(stop.area)[stop.id]);
-  return { x, z, y, name, figure, chapter, area: stop.area, turn };
+  return { x, z, y, figure, chapter, area: stop.area, turn };
 });
 /** Whoever has reached a chapter meets its person from then on. The carver steps aside for Thạch Vệ. */
 export function met(h: Hero | undefined, area: Area, warden?: Frame['warden']) {

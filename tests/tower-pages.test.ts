@@ -1,15 +1,19 @@
 /** What the pages of the tower share with the screens under them: the arrow keys, his own keys, and the way out of both. */
 import { act, createElement as h } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { HANDS, type Hand } from '../src/engine/commands';
 import { DEFAULTS, flags } from '../src/flags';
 import { load, speak } from '../src/i18n';
+import english from '../src/i18n/en';
 import type { Language } from '../src/i18n/language';
+import vietnamese from '../src/i18n/vi';
 import { KeyList } from '../src/ui/parts/KeyList';
 import { Fallen } from '../src/ui/screens/Fallen';
 import { Menu } from '../src/ui/screens/Menu';
 import { TowerHub } from '../src/ui/screens/TowerHub';
 import { blankProfile } from '../src/tower/profile';
 import { hud, INITIAL_HUD, useHud, type GameCommands, type HudState } from '../src/ui/store';
+import { comeByGate, isLeaving } from '../src/ui/towerGate';
 import type { TowerPage } from '../src/ui/towerPages';
 import { stage } from './world/stage';
 
@@ -80,6 +84,36 @@ describe('the pages over a fight that stands still', () => {
     expect(saves()).toBeDefined();
     await to({ tower: { state: 'off' } });
     await page.leave();
+  });
+
+  it('show the way back to whoever has come by the gate at Bến Đèn, once a run is on or over', async () => {
+    const asked: string[] = [];
+    const heard = new Proxy({}, { get: (_, name) => (name === 'tower' ? tower : () => void asked.push(String(name))) }) as GameCommands;
+    const row = (page: Awaited<ReturnType<typeof stage>>) => page.each('LI').find((li) => page.text(li).startsWith('Back to Bến Đèn'));
+    const menu = () => h(TowerHub, { game: heard, open: true, touch: false, linger: 700 });
+    hud.set({ screen: 'paused', settingsOpen: true, trail: at('menu'), wave: 7 });
+    try {
+      const usual = await stage(menu);
+      expect(row(usual)).toBeUndefined();
+      await usual.leave();
+      comeByGate(true);
+      const page = await stage(menu);
+      expect(page.text(row(page)!)).toBe('Back to Bến ĐènThis run ends here. You will stand at the gate of Bến Đèn again.');
+      await page.press(page.text(row(page)!));
+      expect([asked, isLeaving()]).toEqual([['toTitle'], true]);
+      await page.leave();
+      const over = await stage(() => h(Fallen, { game: heard, open: true, touch: false }));
+      await over.press('Back to Bến Đèn');
+      expect(asked).toEqual(['toTitle', 'toTitle']);
+      // Before a run the lobby itself offers it.
+      await over.leave();
+      hud.set({ screen: 'title' });
+      const lobby = await stage(menu);
+      expect(row(lobby)).toBeUndefined();
+      await lobby.leave();
+    } finally {
+      comeByGate(false);
+    }
   });
 
   it.each(['en', 'vi'] as const)('say everything in %s, wherever they lie', async (language) => {
@@ -231,6 +265,43 @@ describe('the words of the pages', () => {
     expect(await inVietnamese(() => open('character', {}))).toContain('Thạch Đăng Vệ Khai Sơn Bổ đôi núi');
   });
 
+  it('set the names of his skills like those of the blades: the name itself, and what it means beside it', async () => {
+    const named = (page: Awaited<ReturnType<typeof open>>) =>
+      page.each('P').filter((one) => one.attributes.class === 'page-gift__name').map((one) => {
+        const [name, meaning] = one.children;
+        return [name.attributes.lang, name.attributes.class, page.text(name), meaning.attributes.class, page.text(meaning)];
+      });
+    const page = await open('arts', { hand: HANDS.fist });
+    expect(named(page)).toHaveLength(7);
+    expect(named(page)[0]).toEqual(['vi', 'display', 'Song Kình', 'page-soft', 'twin strike']);
+    await page.leave();
+    const vietnamese = await inVietnamese(() => open('arts', { hand: HANDS.fist }));
+    expect(vietnamese).toContain('Song Kình');
+    expect(vietnamese).not.toMatch(/twin strike|\(/);
+  });
+
+  it('tell nobody without a sword that the lightning seeks his', async () => {
+    const said = async (hand: Hand) => {
+      const page = await open('map', { hand });
+      const text = page.text();
+      await page.leave();
+      return /Lightning seeks you.*?them/.exec(text)?.[0];
+    };
+    expect(await said(HANDS.sword)).toBe('Lightning seeks your steel. Lead it onto them');
+    for (const calling of ['fist', 'seal'] as const) expect(await said(HANDS[calling])).toBe('Lightning seeks you. Lead it onto them');
+    expect(await inVietnamese(() => open('map', { hand: HANDS.seal }))).toContain('Sét tìm tới bạn. Dẫn nó vào địch');
+  });
+
+  it('call the strength of a run that is over what whoever fought it calls it, whoever is chosen now', async () => {
+    const run = (calling: string | undefined, force: number) => ({ at: 0, seed: 1, rules: 'x', ticks: 60, wave: 4, points: 40, kills: 9, time: 60, taken: 3, downfall: null, details: { blades: [], blessings: {}, force, calling } });
+    vi.stubGlobal('localStorage', { getItem: (key: string) => (key === 'hon-kiem.history.v1' ? JSON.stringify({ entries: [run('fist', 2), run('seal', 3), run('nobody', 4)], mastery: {} }) : null), setItem() {}, removeItem() {} });
+    for (const hand of [HANDS.sword, HANDS.fist, HANDS.seal]) {
+      const page = await open('records', { hand, trail: [{ id: 1, page: 'records', tab: 'runs', top: 0 }] });
+      expect(page.each('P').map((one) => page.text(one)).filter((text) => / Lực /.test(text))).toEqual(['Nội Lực II', 'Pháp Lực III', 'Nội Lực IV']);
+      await page.leave();
+    }
+  });
+
   it('call a foe by one name in Vietnamese, wherever it stands alone', async () => {
     const arts = await inVietnamese(() => open('arts', {}));
     expect(arts).toContain('Khắc: Thủy Thi, Thiềm Thừ, Ma Da, Vạn Cốt');
@@ -264,6 +335,21 @@ describe('the words of the pages', () => {
     const page = await week();
     expect(page.text(page.find('week')!)).toMatch(/^[○●] M [○●] T [○●] W [○●] T [○●] F [○●] S [○●] S$/);
     await page.leave();
+  });
+});
+
+describe('the list of keys', () => {
+  it('calls his blow what the button in the fight calls it', async () => {
+    const blow = async (hand: Hand) => {
+      hud.set({ hand });
+      const page = await stage(() => h(KeyList, { mode: 'tower', game }));
+      const row = page.each('BUTTON').map((one) => page.text(one)).find((text) => text.endsWith('J'));
+      await page.leave();
+      return row;
+    };
+    expect(await blow(HANDS.sword)).toBe('SlashJ');
+    for (const calling of ['fist', 'seal'] as const) expect(await blow(HANDS[calling])).toBe(english.fight[`slash_${calling}`] + 'J');
+    for (const { fight, keys } of [english, vietnamese]) expect([keys.slash, keys.slash_fist, keys.slash_seal]).toEqual([fight.slash, fight.slash_fist, fight.slash_seal]);
   });
 });
 

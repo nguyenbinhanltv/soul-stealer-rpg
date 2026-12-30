@@ -2,6 +2,7 @@
 import { Color } from 'three';
 import { BLADES, ENEMIES, isBoss } from '../../game/config';
 import type { GameEvent } from '../../game/types';
+import { cuts } from '../bladed';
 import type { SceneSystem } from '../contracts';
 import { FAMILY_COLORS, TIER_GLOW } from '../palette';
 import { groundAt } from './ground';
@@ -61,6 +62,19 @@ export function createImpacts(kit: Kit): SceneSystem {
     stroke.pull = 0.9;
   };
 
+  /** Bare hands do not cut. What they strike rings, and gives off light and ink the way it is driven. */
+  const blunt = (e: Event<'hit'>, amount: number) => {
+    const ring = glints.add('ring', clock.now, 0.2, e.x, e.y, e.z, 0.42 + 0.2 * amount);
+    ring.start = 0.3;
+    ring.line = 0.08;
+    ring.tint.copy(COLORS.slash);
+    ring.power = 0.85;
+    ring.cover = 0.4;
+    ring.pull = 1;
+    sparks.burst(SPARKS, 7 * amount, e.x, e.y, e.z, e.dirX, 0.25, e.dirZ, COLORS.slash);
+    spill(e, amount);
+  };
+
   const critical = (e: Event<'hit'>) => {
     const star = glints.add('star', clock.now, 0.24, e.x, e.y, e.z, 1.35);
     star.turn = rand(0.25, 0.75);
@@ -77,7 +91,7 @@ export function createImpacts(kit: Kit): SceneSystem {
     sparks.burst(RADIAL, 7, e.x, e.y, e.z, 0, 0, 0, COLORS.slash);
   };
 
-  const hit = (e: Event<'hit'>) => {
+  const hit = (e: Event<'hit'>, armed: boolean) => {
     if (blades.striker) {
       // The rest is written in thrusts.ts.
       sparks.burst(NEEDLES, 6, e.x, e.y, e.z, e.dirX, 0.05, e.dirZ, FAMILY_COLORS.pierce);
@@ -87,9 +101,28 @@ export function createImpacts(kit: Kit): SceneSystem {
     }
     switch (e.source) {
       case 'katana':
+        if (!armed) {
+          blunt(e, 0.8);
+          break;
+        }
         cut(e, 0.72, 0.085, false, 1);
         strike(e, SPARKS, 9, COLORS.slash);
         spill(e, 1);
+        break;
+      case 'rush':
+      case 'burst':
+      case 'quake':
+      case 'chain':
+        // The shape of the blow is drawn by worldFists.ts and worldFistSkills.ts.
+        blunt(e, 1);
+        break;
+      case 'grand':
+      case 'unseal':
+        // Their shape is drawn by worldSealSkills.ts, and a beat of a circle by worldSeals.ts.
+        blunt(e, 0.8);
+        break;
+      case 'circle':
+        spill(e, 0.5);
         break;
       case 'slash':
         // Its stroke, and the feathers that come loose, are written in sweeps.ts.
@@ -259,18 +292,19 @@ export function createImpacts(kit: Kit): SceneSystem {
   const sweepStart = (e: Event<'recallCleave'>) => (e.x * 3.1 + e.z * 1.7) % (Math.PI * 2);
 
   /** The simulation reports a landing crush blade as ground impact too; `landed` has already seen to that one. */
-  const strikeGround = (e: Event<'groundImpact'>) => {
+  const strikeGround = (e: Event<'groundImpact'>, armed: boolean) => {
     if (!e.hostile && crushedAt === clock.now) return;
-    quake(e.x, e.z, e.radius, e.hostile ? COLORS.hostile : COLORS.soul, 1.4, Math.min(2, 0.7 + e.radius * 0.22));
+    // The cracks of Địa Chấn have a shape of their own, and stay.
+    quake(e.x, e.z, e.radius, e.hostile ? COLORS.hostile : COLORS.soul, 1.4, Math.min(2, 0.7 + e.radius * 0.22), !e.hostile && !armed);
     env.flash(e.x, 0.8, e.z, e.hostile ? COLORS.hostile : COLORS.soul, 1.6, 0.4, 3 + e.radius);
   };
 
   return {
     name: 'vfx.impacts',
-    onEvent(event: GameEvent) {
+    onEvent(event: GameEvent, sim) {
       switch (event.type) {
         case 'hit':
-          return hit(event);
+          return hit(event, cuts(sim));
         case 'kill':
           return kill(event);
         case 'bladeImpact':
@@ -278,7 +312,7 @@ export function createImpacts(kit: Kit): SceneSystem {
         case 'recallCleave':
           return cleave(event);
         case 'groundImpact':
-          return strikeGround(event);
+          return strikeGround(event, cuts(sim));
         default:
       }
     },
