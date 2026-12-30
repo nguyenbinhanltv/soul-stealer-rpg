@@ -1,9 +1,10 @@
 /** Each calling of the Tower from the choice in the lobby to the board and the replay (switch `tower_classes`), with the keyboard, a gamepad
  * and a finger, in both languages. Needs a build (`pnpm build`).
- *   node scripts/verify/tower-choice.mjs [--callings sword,fist,seal] [--ways keyboard,gamepad,touch] [--langs en,vi] [--parts walk,trial,first] [--port 4394]
+ *   node scripts/verify/tower-choice.mjs [--callings sword,fist,seal] [--ways keyboard,gamepad,touch] [--langs en,vi] [--parts walk,title,trial,first] [--port 4394]
  * `walk` is all of that, one browser of its own for each. `trial` is the trial of the day with each: the same for all three, and a board of the
  * day for each beside that of everybody. `first` measures how long it takes from the choice to the first floor on a slow
- * line, and that the page says how far the download is. Pictures are left in artifacts/tower-choice.
+ * line, and that the page says how far the download is. `title` is the walk as far as the boards on the page that stands there without the
+ * lobby, which has English around the Vietnamese names. Pictures are left in artifacts/tower-choice.
  * The board is one in memory, and its clock is put forward by whatever a fight has left out. */
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
@@ -14,7 +15,7 @@ import { preview } from 'vite';
 const { values } = parseArgs({
   options: {
     callings: { type: 'string', default: 'sword,fist,seal' }, ways: { type: 'string', default: 'keyboard,gamepad,touch' }, langs: { type: 'string', default: 'en,vi' },
-    parts: { type: 'string', default: 'walk,trial,first' }, port: { type: 'string', default: '4394' },
+    parts: { type: 'string', default: 'walk,title,trial,first' }, port: { type: 'string', default: '4394' },
   },
 });
 const [callings, ways, langs, parts] = [values.callings, values.ways, values.langs, values.parts].map((list) => list.split(','));
@@ -25,6 +26,11 @@ const WORDS = {
   vi: { sword: 'Kiếm Sĩ', fist: 'Võ phu', seal: 'Trận sư', enter: /^Vào Tháp/, trial: /^Nhật Luyện/, take: 'Vào thử thách', all: 'Tất cả', board: 'Bảng xếp hạng', watch: 'Xem lại lượt này' },
 };
 const SIZE = { keyboard: [1280, 720], gamepad: [1280, 720], touch: [844, 390] };
+/** Where he chooses. Without the switch `hub` the title has the choice, and there is no page of his runs. */
+const PLACES = {
+  lobby: { tries: 'tower_classes,hub,languages', page: '.lobby', how: '.lobby__calling' },
+  title: { tries: 'tower_classes', page: '.title', how: '.title__calling' },
+};
 /** Bytes a second and milliseconds of a telephone on a poor day. */
 const POOR = { speed: 200_000, latency: 150 };
 
@@ -36,7 +42,7 @@ const server = await preview({ logLevel: 'error', preview: { host: '127.0.0.1', 
 const troubles = [];
 let browser;
 
-async function open({ way = 'keyboard', lang = 'en', kept = {} } = {}) {
+async function open({ way = 'keyboard', lang = 'en', kept = {}, place = 'lobby' } = {}) {
   const [width, height] = SIZE[way];
   const context = await browser.newContext({ viewport: { width, height }, locale: lang, ...(way === 'touch' && { hasTouch: true, isMobile: true, deviceScaleFactor: 1 }) });
   const page = await context.newPage();
@@ -46,7 +52,7 @@ async function open({ way = 'keyboard', lang = 'en', kept = {} } = {}) {
   await page.addInitScript((all) => {
     for (const [key, value] of Object.entries(all)) if (localStorage.getItem(key) === null) localStorage.setItem(key, value);
   }, { 'hon-kiem.settings': JSON.stringify({ version: 1, chosen: { quality: 'low' } }), ...kept });
-  await page.goto(`${server.resolvedUrls.local[0]}?automation&try=tower_classes,hub,languages`);
+  await page.goto(`${server.resolvedUrls.local[0]}?automation&try=${PLACES[place].tries}`);
   await page.waitForFunction(() => window.__HON_KIEM__?.hud.get().screen === 'title');
   return page;
 }
@@ -161,11 +167,11 @@ const cut = (page) =>
       .map((node) => node.textContent.trim().slice(0, 40)),
   );
 
-async function walkThrough(calling, way, lang) {
-  const says = WORDS[lang];
-  const page = await open({ way, lang });
+async function walkThrough(calling, way, lang, place) {
+  const says = place === 'title' ? { ...WORDS.en, enter: /^Infinite Tower/ } : WORDS[lang];
+  const page = await open({ way, lang, place });
   const hands = await handsOf(page, way);
-  const shot = (name) => page.screenshot({ path: `${out}/${name}-${calling}-${way}-${lang}.png` });
+  const shot = (name) => page.screenshot({ path: `${out}/${name}-${calling}-${way}-${place === 'title' ? place : lang}.png` });
   const look = async (name) => {
     await page.waitForTimeout(500);
     await shot(name);
@@ -173,13 +179,13 @@ async function walkThrough(calling, way, lang) {
   };
 
   // --- Choosing: one press, and a line that says how he plays ---
-  const lobby = page.locator('.lobby');
+  const lobby = page.locator(PLACES[place].page);
   if (calling !== 'sword') await hands.press(named(lobby, says[calling]));
   await until(page, (id) => window.__HON_KIEM__.sim.state.calling === id && !window.__HON_KIEM__.hud.get().awaits, calling);
-  const line = await lobby.locator('.lobby__calling [role=status]').innerText();
+  const line = await lobby.locator(`${PLACES[place].how} [role=status]`).innerText();
   assert.ok(line.length > 20 && line.length < 140, line);
   await page.waitForTimeout(700);
-  await look('1-lobby');
+  await look(`1-${place}`);
   await hands.press(named(lobby, says.enter));
   await until(page, () => window.__HON_KIEM__.hud.get().screen === 'playing' && window.__HON_KIEM__.sim.state.tick > 10);
   assert.equal((await state(page)).fights, calling);
@@ -192,7 +198,7 @@ async function walkThrough(calling, way, lang) {
   // The buttons wait until the last blow has been seen.
   await page.waitForTimeout(1300);
   const menu = page.locator('.fallen');
-  await menu.locator('.line__field').fill(`${says[calling].slice(0, 4)} ${way} ${lang}`);
+  await menu.locator('.line__field').fill(`${says[calling].slice(0, 4)} ${way} ${place === 'title' ? place : lang}`.slice(0, 16));
   await (way === 'keyboard' ? page.keyboard.press('Enter') : hands.press(menu.locator('.line button')));
   await until(page, () => ['placed', 'refused'].includes(window.__HON_KIEM__.hud.get().entry.state));
   const { entry, wave } = await state(page);
@@ -218,23 +224,28 @@ async function walkThrough(calling, way, lang) {
   await page.evaluate(() => window.__HON_KIEM__.app.toTitle());
   await until(page, () => window.__HON_KIEM__.hud.get().screen === 'title');
   assert.equal((await state(page)).best?.wave, wave);
-  await page.evaluate(() => window.__HON_KIEM__.app.openPage('records', 'runs'));
-  const sheet = page.locator('.hub-page:not([inert])');
-  await hands.press(sheet.locator('summary').filter({ has: page.locator('.calling-sign') }).first());
-  await look('6-journal');
-  await hands.press(named(sheet, says.watch));
-  await until(page, () => window.__HON_KIEM__.hud.get().screen === 'replay' && window.__HON_KIEM__.sim.state.tick > 60);
-  assert.equal((await state(page)).fights, calling);
-  await page.waitForTimeout(600);
-  await shot('7-replay');
+  if (place === 'title') await look('6-title');
+  else await replays();
   await page.context().close();
   const { all, own } = entry.standing;
-  return { calling, way, lang, floor: wave, all: `${all.place}/${all.total}`, own: `${own.all.place}/${own.all.total}`, events: told.length };
+  return { place, calling, way, lang, floor: wave, all: `${all.place}/${all.total}`, own: `${own.all.place}/${own.all.total}`, events: told.length };
+
+  async function replays() {
+    await page.evaluate(() => window.__HON_KIEM__.app.openPage('records', 'runs'));
+    const sheet = page.locator('.hub-page:not([inert])');
+    await hands.press(sheet.locator('summary').filter({ has: page.locator('.calling-sign') }).first());
+    await look('6-journal');
+    await hands.press(named(sheet, says.watch));
+    await until(page, () => window.__HON_KIEM__.hud.get().screen === 'replay' && window.__HON_KIEM__.sim.state.tick > 60);
+    assert.equal((await state(page)).fights, calling);
+    await page.waitForTimeout(600);
+    await shot('7-replay');
+  }
 }
 
-async function walk() {
+async function walk(place) {
   const rows = [];
-  for (const lang of langs) for (const calling of callings) for (const way of ways) rows.push(await walkThrough(calling, way, lang));
+  for (const lang of place === 'title' ? ['en'] : langs) for (const calling of callings) for (const way of ways) rows.push(await walkThrough(calling, way, lang, place));
   console.table(rows);
 }
 
@@ -330,7 +341,7 @@ async function first() {
 
 try {
   browser = await chromium.launch({ executablePath: process.env.CHROMIUM, args: ['--enable-gpu', '--ignore-gpu-blocklist'] });
-  const all = { walk, trial, first };
+  const all = { walk: () => walk('lobby'), title: () => walk('title'), trial, first };
   for (const part of parts) {
     const from = now();
     await all[part]();

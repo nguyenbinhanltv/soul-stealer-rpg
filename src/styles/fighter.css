@@ -110,9 +110,68 @@
     padding: 0 var(--space-5) var(--space-3);
     background: rgb(var(--ink) / 0.5);
   }
-  /* As wide as the three beside each other are in English, which is as much as the smallest phone has. */
+  /* As wide as the three beside each other are in English. The smallest phones have less between the name and the tools. */
+  .title:has(.title__calling) .title__start .title__calling p {
+    max-width: min(306px, 100vw - 96vh);
+  }
+  /* The name always has two rows, since one would reach under it, and is no wider than that leaves room for. */
+  .title:has(.title__calling) .title__name {
+    font-size: var(--letter-title);
+  }
+  .title:has(.title__calling):has(.arms) .title__name span {
+    display: block;
+  }
+}
+@media (--side-tight) {
+  .title__calling {
+    padding: 0 var(--space-3) var(--space-2);
+  }
+  .title__calling .choice {
+    flex-wrap: nowrap;
+  }
+}
+/* The title never scrolls, so on a low phone that is held upright its name and the rows under it make room for the seasons, which
+   stand below the arms however low it is. */
+@media (--upright) {
+  .title:has(.title__calling):has(.arms) {
+    grid-template:
+      'head' auto
+      '.' 1fr
+      'start' auto
+      'arms' auto
+      'season' auto
+      'controls' auto / minmax(0, 420px);
+  }
+  .title:has(.title__calling) .title__name {
+    font-size: var(--letter-title);
+  }
+  .title:has(.title__calling) .title__sub {
+    overflow: hidden;
+    max-height: clamp(0px, (100vh - 600px) * 20, 40px);
+  }
+  .title__calling {
+    flex: 1 0 100%;
+  }
   .title__start .title__calling p {
-    max-width: 306px;
+    max-width: none;
+    margin-top: 0;
+  }
+  .title__start:has(.title__calling) {
+    row-gap: clamp(0px, 4.5vh - 26px, 12px);
+  }
+  .title:has(.title__calling) .arms__what {
+    overflow: hidden;
+    max-height: clamp(0px, (100vh - 680px) * 20, 40px);
+  }
+}
+@media (--upright-tight) {
+  .title__calling .choice {
+    flex-wrap: nowrap;
+  }
+}
+@media (--upright-tight), (--side-tight) {
+  .title__calling .calling-sign {
+    display: none;
   }
 }
 /* In the lobby three modes stand over it, and the way in must not be pushed off the page. So what is chosen here stands closer

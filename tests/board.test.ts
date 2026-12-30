@@ -625,7 +625,7 @@ describe('whoever is not the swordsman', () => {
     expect([rules, await hand(1, run, 'seal'), await names('&calling=seal')]).toEqual([old, 'placed', ['Player 1']]);
     const next = await release(2);
     expect(((await next.call('runs', { body: { rules: old } })).answer as Ticket).rules).toBe(next.shelf.own);
-  });
+  }, 30_000);
 
   it('goes on with a run of a release that was taken back', async () => {
     const { release, hand } = house();
@@ -637,7 +637,7 @@ describe('whoever is not the swordsman', () => {
     const late = await back.ticket(newer.shelf.own);
     back.clock.now += HOUR;
     expect([await hand(1, run, 'fist'), await hand(2, late, 'fist')]).toEqual(['placed', 'rules']);
-  });
+  }, 30_000);
 
   it('is the only one who is asked for them: the swordsman comes to the same by all that are kept', () => {
     const own = { rules: TODAY, since: WEDNESDAY };

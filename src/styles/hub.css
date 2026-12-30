@@ -30,6 +30,17 @@
     --letter-round: 26px;
   }
 }
+/* The name on the old title where a phone has the choice of a calling as well: beside it on its side, below it upright. */
+@media (--side) {
+  :root {
+    --letter-title: min(19vh, 40vh - 90px);
+  }
+}
+@media (--upright) {
+  :root {
+    --letter-title: min(27vw, 26vh - 104px);
+  }
+}
 
 /*
  * They follow the height of the window while it is 900 px wide or more. Between there and 820 px each of them gives way
