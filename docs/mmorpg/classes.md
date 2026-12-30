@@ -266,7 +266,7 @@ Mỗi lớp có tệp riêng, tệp chung chỉ nối chúng lại. Làm chiêu 
 
 ## Trên bản công khai
 
-`WORLD_FEATURES` trong `deploy/k3s/app.yaml` là `realm,classes`, theo quyết định của chủ dự án ngày 28/12/2026. Lúc đó chưa có người thật nào thử cả ba lớp.
+`WORLD_FEATURES` trong `deploy/k3s/app.yaml` có `realm,classes` từ ngày 28/12/2026, theo quyết định của chủ dự án. Lúc đó chưa có người thật nào thử cả ba lớp. Từ ngày 31/12/2026 có thêm `account`, bước đầu của [nền](operations.md#mo-nen).
 
 - **Đang mở:** chọn lớp, đổi lớp, mười cảnh và ba lần phá cảnh.
 - **Vẫn đóng:** mọi phần mở rộng khác. Giao đấu cần cờ `pvp`, nên giao đấu khác lớp chưa chơi được ở đó. Tự đi trên bản đồ cần `routes`, sở trường cần `arts`.
