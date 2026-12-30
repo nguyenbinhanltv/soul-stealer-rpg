@@ -5,9 +5,11 @@ import { HANDS, codesOf, keymapOf, TOWER } from '../src/engine/commands';
 import { canEnd, craftIn, isResting, skillsIn } from '../src/engine/fighters';
 import { InputController, type InputHandlers } from '../src/engine/input';
 import { DEFAULTS, flags } from '../src/flags';
-import { CALLING_ORDER, OATH_ORDER, TICK } from '../src/game/config';
+import { CALLINGS } from '../src/game/callings';
+import { BONDS, CALLING_ORDER, OATH_ORDER, TICK } from '../src/game/config';
 import { FIST } from '../src/game/fistTable';
 import { isDaily } from '../src/game/daily';
+import type { BondId } from '../src/game/types';
 import { load, speakers } from '../src/i18n';
 import english from '../src/i18n/en';
 import vietnamese from '../src/i18n/vi';
@@ -148,10 +150,22 @@ describe('his words', () => {
       expect(says.trim(), id).not.toBe('');
     }
     for (const line of ['ordeal', 'storm'] as const) expect(t(`notices.${line}`), line).not.toMatch(blade);
-    for (const oath of OATH_ORDER) expect(t(`gifts.${oath}Gives`), oath).not.toMatch(blade);
     for (const id of ['ride', 'point', 'formations', 'issen', 'drawn'] as const) expect(hints.give(id), id).toBeNull();
     hints.clear();
     expect(hints.give('ride')).not.toBeNull();
+  });
+
+  it('tell him what he is offered without a cut in it, in both languages', () => {
+    const { gifts } = CALLINGS.fist;
+    const bonds = (Object.keys(BONDS) as BondId[]).filter((id) => BONDS[id].pair.every((gift) => gifts.includes(gift)));
+    const lines = [...gifts.flatMap((id) => [`gifts.${id}First`, `gifts.${id}Again`] as const), ...bonds.map((id) => `gifts.${id}` as const), ...OATH_ORDER.map((id) => `gifts.${id}Gives` as const)];
+    for (const [locale, cut] of [['en', /cut|blade|sword|slash/i], ['vi', /chém|kiếm/i]] as const) {
+      const t = voiced(speakers[locale], 'fist');
+      for (const line of lines) {
+        expect(t(line), line).not.toBe('');
+        expect(t(line), line).not.toMatch(cut);
+      }
+    }
   });
 });
 

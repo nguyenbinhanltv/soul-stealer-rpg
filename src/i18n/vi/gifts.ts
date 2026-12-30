@@ -8,9 +8,12 @@ export default areaLike<typeof english>()({
 
   gale: 'Bước chân gió',
   galeFirst: 'Cú lướt chém mọi kẻ trên đường đi',
+  galeFirst_fist: 'Cú lướt đánh mọi kẻ trên đường đi',
   galeAgain: 'Cú lướt chém sâu hơn và hồi nhanh hơn',
+  galeAgain_fist: 'Cú lướt đánh mạnh hơn và hồi nhanh hơn',
   thunder: 'Dấu ấn sấm sét',
   thunderFirst: 'Đòn chí mạng phóng sét sang một địch khác',
+  thunderFirst_fist: 'Đòn chí mạng phóng sét sang một địch khác',
   thunderAgain: 'Sét lan thêm một địch nữa',
   moons: 'Ba vầng trăng',
   moonsFirst: 'Hai vầng khuyết nhỏ bay cạnh vầng lớn',
@@ -38,6 +41,7 @@ export default areaLike<typeof english>()({
   twinforceAgain: 'Song Kình còn hồi nhanh hơn',
 
   storm: 'Cú lướt gọi sét xuống kẻ đầu tiên nó chém',
+  storm_fist: 'Cú lướt gọi sét xuống kẻ đầu tiên nó đánh trúng',
   moonlit: 'Phi kiếm bay cùng vầng khuyết mà không tốn gì',
   tide: 'Tĩnh Thủy khơi nhiệt lên và giữ cho nhiệt không tắt',
   mail: `${names.health} hồi quá mức đầy sẽ thành giáp`,

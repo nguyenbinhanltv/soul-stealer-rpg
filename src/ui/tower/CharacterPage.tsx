@@ -64,7 +64,7 @@ function Strength() {
 
 /** One blessing with what it does, and what it wakes together with its twin. */
 function Gift({ blessing, level, bond }: HudGift) {
-  const t = useT('tower');
+  const t = useVoice();
   const { name } = BLESSINGS[blessing];
   const meaning = glossOf(name, t(`gifts.${blessing}`));
   const twin = twinOf(blessing);

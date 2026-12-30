@@ -24,7 +24,7 @@ const usePin = (game: GameCommands, index: number) =>
   );
 
 function Label({ gift: { blessing, level, bond }, index, game }: { gift: HudGift; index: number; game: GameCommands }) {
-  const t = useT('tower');
+  const t = useVoice();
   const near = useHud((s) => s.near === index);
   const pin = usePin(game, index);
   return (

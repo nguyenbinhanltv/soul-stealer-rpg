@@ -7,9 +7,12 @@ export default area({
 
   gale: 'Wind step',
   galeFirst: 'Your dash cuts everyone in its way',
+  galeFirst_fist: 'Your dash strikes everyone in its way',
   galeAgain: 'Your dash cuts deeper and is ready sooner',
+  galeAgain_fist: 'Your dash strikes harder and is ready sooner',
   thunder: 'Thunder seal',
   thunderFirst: 'Critical cuts leap on to another enemy',
+  thunderFirst_fist: 'Critical hits leap on to another enemy',
   thunderAgain: 'Lightning leaps to one enemy more',
   moons: 'Three moons',
   moonsFirst: 'Two lesser crescents fly beside the great one',
@@ -37,6 +40,7 @@ export default area({
   twinforceAgain: 'Song Kình comes sooner as well',
 
   storm: 'Your dash calls lightning down on the first it cuts',
+  storm_fist: 'Your dash calls lightning down on the first it strikes',
   moonlit: 'Your blades fly out with the crescent, at no cost',
   tide: 'Still water stirs your fervor and keeps it alight',
   mail: 'Healing beyond full health becomes armour',
