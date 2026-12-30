@@ -12,6 +12,7 @@ import { isSaved, Pending } from '../../src/ui/pending';
 import { nearest } from '../../src/ui/WorldAtlas';
 import { LOOT, Notes, PARTY, REFUSED, SAVED } from '../../src/ui/notes';
 import { recall, remember } from '../../src/ui/remember';
+import { folk } from '../../src/render/worldFolk';
 import { WorldAdventure } from '../../src/ui/WorldAdventure';
 import { WorldChange } from '../../src/ui/WorldChange';
 import { WorldHunt } from '../../src/ui/WorldHunt';
@@ -29,8 +30,10 @@ import { features, unlock } from '../../src/world/journey';
 import type { SaleView } from '../../src/world/market';
 import { doors } from '../../src/world/progression';
 import { HZ, type Frame, type Pose } from '../../src/world/protocol';
-import { places } from '../../src/world/shore';
+import { distance, places } from '../../src/world/shore';
+import { tale } from '../../src/world/story';
 import { Zone } from '../../src/world/zone';
+import { shown } from './spoken';
 import { stage } from './stage';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -256,6 +259,44 @@ it('puts the errand of the pin on the button and loses none of the others', () =
   // The lesson of the door is not what waits at the stone on the other side of the bay.
   expect(ids('shrine')).toEqual(ids(''));
   expect([...ids('forge')].sort()).toEqual([...ids('')].sort());
+});
+
+it('finds Mrs Tầm on every side of where she stands, and before the smith when the tale waits for her', () => {
+  const { hero, frame, self } = scene();
+  hero.linked = true;
+  const tam = folk[0],
+    named = () => localActions({ hero, frame: frame(), self }).flatMap(([id, said]) => (id === 'story' ? [shown(said)] : []));
+  const s = hero.journey!.story;
+  Object.assign(s, { choices: [], trees: 1, reeds: 3, pinned: 'story' });
+  if (!hero.quests.includes('shrine')) hero.quests.push('shrine');
+  for (const [x, z] of [[2, 0], [-2, 0], [0, 2], [0, -2]]) {
+    Object.assign(self, { x: tam.x + x, z: tam.z + z });
+    expect(named()).toEqual(['Bà Tầm']);
+    expect(tale(structuredClone(hero), { ...self, area: 'shore' }, 'choose:0:0')).toBeTruthy();
+  }
+  // At the forge the smith answers, whose tale it is not yet.
+  Object.assign(self, places.forge);
+  Object.assign(s, { trees: 0 });
+  expect(named()).toEqual(['Thợ Lâm']);
+  // Close to her it is she, also on the side of the forge and while the tale leads him elsewhere.
+  Object.assign(self, { x: -2.6, z: 72.75 });
+  expect(named()).toEqual(['Bà Tầm']);
+});
+it('lets Mrs Tầm greet whoever is new before anybody else, wherever they are in her reach', () => {
+  const { hero, frame, self } = scene(),
+    [tam] = folk;
+  let beside = 0;
+  for (let x = -8; x <= 6; x += 0.25)
+    for (let z = 70; z <= 84; z += 0.25) {
+      Object.assign(self, { x, z });
+      const list = localActions({ hero, frame: frame(), self }).map(([id, said]) => [id, shown(said)]),
+        [near, dock] = [distance(self, tam) <= 3, distance(self, places.dock) <= 6];
+      if (near) beside++;
+      // The dummy, with its lessons, is the only other thing on that side.
+      if (near || dock) expect(list[0], `${x} ${z}`).toEqual(['story', 'Bà Tầm']);
+      else expect(list.map(([, said]) => said), `${x} ${z}`).not.toContain('Bà Tầm');
+    }
+  expect(beside).toBeGreaterThan(400);
 });
 
 it('reads a refusal before the party, the party before what is saved, and that before loot', () => {

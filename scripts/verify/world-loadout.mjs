@@ -24,7 +24,7 @@ try {
   let revision = p.hero.version;
   const act = async (name, cost = 0, scope = panel) => {
     const ash = p.hero.ash;
-    await at(name, scope).click();
+    await p.pay(at(name, scope));
     await until(() => p.hero.version > revision, 'No receipt for ' + name, 4000);
     assert.equal(p.hero.version, ++revision, name);
     assert.equal(p.hero.ash, ash - cost, name);

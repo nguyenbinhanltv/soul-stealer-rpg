@@ -79,6 +79,8 @@ export default area({
   blanks: { one: '{n} blank', other: '{n} blanks' },
   delivered: { one: '{n} order delivered', other: '{n} orders delivered' },
   seat: 'Lies on the saddle while you ride. Everybody nearby sees it.',
+  /** The same as long as there are no animals. */
+  seatWaits: 'Shows only while you ride. Animals are not open yet.',
   chime: 'Hangs at the dock. Only you see it.',
   frame: 'Goes round the lamp by the forge. Only you see it.',
   mold: 'Shows on a weapon at +9. Everybody nearby sees it.',

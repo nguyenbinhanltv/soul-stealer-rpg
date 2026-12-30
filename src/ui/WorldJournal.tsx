@@ -3,6 +3,7 @@ import type { PlainKey } from '../i18n';
 import { answered, type CodeSet, type Held } from '../net/account';
 import { canGreet, monstersPerCredit, type Hero } from '../world/build';
 import { finished } from '../world/deeds';
+import { enabled } from '../world/journey';
 import { extend } from '../world/pages';
 import { profile, rankSaid } from '../world/progression';
 import type { Frame } from '../world/protocol';
@@ -237,6 +238,7 @@ export function WorldJournal({
         >
           <p>
             {t('diary.eraseLoses', { worth: worth(hero.xp), name: hero.name })}
+            {(enabled(hero, 'guild') || enabled(hero, 'market')) && ' ' + t('diary.booksKeep')}
           </p>
           <p>
             {t('diary.eraseNow')} {t('entry.eraseRule', { n: eraseDays })}

@@ -55,8 +55,7 @@ try {
   }
   const interact = async (what, visible, ok) => {
     await steer();
-    await page.locator('.world-actions button').filter({ hasText: visible }).first().waitFor({ timeout: 4000 });
-    await keys.press('c', { delay: 55 });
+    await p.use(visible, { press: () => keys.press('c', { delay: 55 }), ms: 4000 });
     if (what === 'root') {
       await page.getByRole('button', { name: /Phản Kiếm · Focus/ }).click();
       await until(ok, 'First technique did not settle');
@@ -138,7 +137,7 @@ try {
   assert(p.hero.xp >= 180 && p.hero.ash >= 36 && p.hero.rootKnown);
   await keys.press('q', { delay: 75 });
   const old = p.hero;
-  await page.getByRole('button', { name: '36 tro', exact: true }).click();
+  await p.pay(page.getByRole('button', { name: '36 tro', exact: true }));
   await until(() => p.hero.owned.includes('link'), 'Forge did not settle');
   assert.equal(p.hero.ash, old.ash - 36);
   assert.equal(p.hero.version, old.version + 1);

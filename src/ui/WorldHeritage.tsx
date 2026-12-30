@@ -68,7 +68,8 @@ export function WorldHeritage({ hero: h, self, frame: f, send, track, open, busy
         options={[
           { value: 'bells', content: t('chronicle.fourBells') },
           { value: 'home', content: home ? t('chronicle.homeDock') : t('chronicle.keepsakes') },
-          { value: 'records', content: t('chronicle.records') },
+          // They are kept of the Lord of the Bell, who stands at the end of a dungeon.
+          ...(enabled(h, 'runs') || volume.length ? [{ value: 'records', content: t('chronicle.records') }] : []),
         ].map((o) => ({ ...o, name: o.content }))}
         value={tab}
         onChange={set}
@@ -139,7 +140,7 @@ export function WorldHeritage({ hero: h, self, frame: f, send, track, open, busy
                 b.fire,
                 t('chronicle.openValve'),
               )}
-              <p>{t('chronicle.redTassel')}</p>
+              {enabled(h, 'pets') && <p>{t('chronicle.redTassel')}</p>}
             </>
           )}
           {n === 3 && (
@@ -156,7 +157,12 @@ export function WorldHeritage({ hero: h, self, frame: f, send, track, open, busy
                 ))}
             </>
           )}
-          {n >= 2 && enabled(h, 'runs') && <Button onClick={() => open('runs')}>{t('chronicle.toDungeons')}</Button>}
+          {n >= 2 &&
+            (enabled(h, 'runs') ? (
+              <Button onClick={() => open('runs')}>{t('chronicle.toDungeons')}</Button>
+            ) : (
+              !claim && <p className="world-unmet">{t('chronicle.dungeonsShut')}</p>
+            ))}
           {claim && <Button onClick={() => set('home')}>{t('chronicle.seeKeepsake')}</Button>}
         </>
       )}
@@ -170,7 +176,9 @@ export function WorldHeritage({ hero: h, self, frame: f, send, track, open, busy
           {!earned.length && <p>{t('chronicle.firstKeepsake')}</p>}
           {home && earned.length > 0 && (
             <>
-              <p>{t('chronicle.showOne')}</p>
+              <p>
+                {t('chronicle.showOne')} {enabled(h, 'guild') && t('chronicle.lendOne')}
+              </p>
               {!atDock && go}
             </>
           )}

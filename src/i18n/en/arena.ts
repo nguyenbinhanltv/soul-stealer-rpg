@@ -42,7 +42,8 @@ export default area({
   strength: 'Strength',
   own: 'Your own',
   even: 'Equal',
-  ownText: 'Health, power and speed are those of your fighter. Animals, blessings and single-use items do not count.',
+  ownText: 'Health, power and speed are those of your fighter. Blessings and single-use items do not count.',
+  petsText: 'Animals do not count either.',
   relicsText: 'Robes and jades have no effect in a match either.',
   evenText: 'Both fight with the plain numbers of their class.',
   ring: `The match is held in the ${names.arena}. You come back here afterwards.`,
@@ -96,6 +97,8 @@ export default area({
   // Whom one knows
   friends: 'Friends online',
   noFriends: 'Guild mates and party members show up here while they are online.',
+  /** The same as long as there are no guilds. */
+  noCompany: 'Party members show up here while they are online.',
   present: `Close to your strength in the ${names.arena}`,
   busy: 'busy',
   party: 'in your party',
