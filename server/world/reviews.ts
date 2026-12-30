@@ -6,7 +6,7 @@ import { feeQuestions, refundReasons, type Adjustment, type Correction } from '.
 import type { Hall } from './hall';
 import { claimParcel, reviewParcel, verifyCorrection } from './parcels';
 const hour = 3600000;
-export const index = (v: string, choices: string[]) => /^\d$/.test(v) && +v < choices.length;
+export const index = (v: string, choices: readonly unknown[]) => /^\d$/.test(v) && +v < choices.length;
 type Proposal = { by: string; at: number; code: string };
 /** One proposal waits for a day, unless whoever made it no longer works for support. */
 export const waits = (p: Proposal | undefined, now: number, staff: Set<string>) =>

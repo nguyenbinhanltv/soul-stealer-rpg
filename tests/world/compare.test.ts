@@ -13,13 +13,16 @@ import { HZ, key, unpack } from '../../src/world/protocol';
 import { Spar } from '../../server/world/spar';
 import { ringCenter } from '../../src/world/versus';
 import { field, fighter } from './arena';
+import { say } from '../../src/world/say';
 import { places } from '../../src/world/shore';
 import { syncBench, work } from '../../src/world/workshop';
 import { Zone } from '../../src/world/zone';
+import { shown } from './spoken';
 
 const readable = (html: string) =>
   html.replace(/<svg[^>]+data-of="next"[^>]+aria-label="thành"[^>]*>.*?<\/svg>/g, '→');
 
+const effectsOf = (diff: ReturnType<typeof compareGear>) => diff.effects.map((x) => shown(typeof x === 'string' ? say(x) : x));
 const ready = () => ({ ...freshHero('Minh'), ash: 600, xp: 6000 });
 it('previews actual forge prices and resonance without changing either set or paying twice', () => {
   const h = ready();
@@ -30,12 +33,12 @@ it('previews actual forge prices and resonance without changing either set or pa
   expect(before).not.toBe(h);
   expect(before.presets).not.toBe(after.presets);
   expect(h).toEqual(original);
-  expect(diff.cost).toEqual(['120 tro']);
+  expect(diff.cost.map((x) => shown(x))).toEqual(['120 tro']);
   expect(diff.changes).toEqual([
-    ['Tốc', 108, 113.32], ['HP tối đa', 120, 134], ['Tư thế', 30, 33],
+    ['loadout.tempo', 108, 113.32], ['loadout.max', 120, 134], ['field.poise', 30, 33],
   ]);
-  expect(diff.effects).toContain('Ghép bộ Sương Mai');
-  expect(diff.effects.join(' ')).toContain('Tốc đã giảm phần vượt ngưỡng');
+  expect(effectsOf(diff)).toContain('Ghép bộ Sương Mai');
+  expect(effectsOf(diff).join(' ')).toContain('Tốc đã giảm phần vượt ngưỡng');
   const card = renderToStaticMarkup(createElement(WorldCompare, { before, after }));
   expect(card).toContain('data-of="next"');
   expect(readable(card)).toContain('30 → 33 (+3)');
@@ -49,9 +52,9 @@ it('keeps all losses, broken set and gains visible together and labels an appear
   craft(h, 'pearl');
   const { after } = previewCraft(h, 'coal');
   const diff = compareGear(h, after);
-  expect(diff.effects).toContain('Vỡ bộ Sương Mai');
+  expect(effectsOf(diff)).toContain('Vỡ bộ Sương Mai');
   expect(diff.changes).toEqual([
-    ['Lực', 100, 106], ['Tốc', 113.32, 108], ['HP tối đa', 134, 120], ['Tư thế', 33, 30],
+    ['loadout.power', 100, 106], ['loadout.tempo', 113.32, 108], ['loadout.max', 134, 120], ['field.poise', 33, 30],
   ]);
   const card = renderToStaticMarkup(createElement(WorldCompare, { before:h, after }));
   expect(readable(card)).toContain('134 → 120 (−14)');
@@ -59,7 +62,7 @@ it('keeps all losses, broken set and gains visible together and labels an appear
   expect(readable(card)).toContain('100 → 106 (+6)');
   const dyed = previewCraft(h, 'dye').after;
   expect(resolveHero(dyed)).toEqual(resolveHero(h));
-  expect(compareGear(h, dyed).effects).toContain('Chỉ đổi hình');
+  expect(effectsOf(compareGear(h, dyed))).toContain('Chỉ đổi hình');
   expect(previewCraft(h, 'preset-1').after.active).toBe(1);
   expect(h.active).toBe(0);
 });
@@ -80,8 +83,8 @@ it('does not spend when one ash short and includes inactive engraving conditions
   const cmd = 'line:sun:' + item.revision + ':0:wide';
   work(next, { ...places.forge, area:'shore' }, cmd, 200);
   const diff = compareGear(h, next);
-  expect(diff.effects.join(' ')).toContain('Lưỡi rộng');
-  expect(diff.effects.join(' ')).toContain('chưa có tác dụng');
+  expect(effectsOf(diff).join(' ')).toContain('Lưỡi rộng');
+  expect(effectsOf(diff).join(' ')).toContain('chưa có tác dụng');
   work(h, { ...places.forge, area:'shore' }, cmd, 200);
   expect(resolveHero(next)).toEqual(resolveHero(h));
 });

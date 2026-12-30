@@ -6,6 +6,7 @@ import type { Hero } from '../world/build';
 import { lightPrices, projects, social } from '../world/community';
 import { memories } from '../world/heritage';
 import { enabled } from '../world/journey';
+import { numbered, say } from '../world/say';
 import { distance, pt, type Point } from '../world/shore';
 import { ball, cube, Model, stone } from './worldModel';
 
@@ -22,7 +23,7 @@ export function guildWorks(h?: Hero) {
     shade: whole(guild?.dye, shades.length - 1),
     /** The copies on the shelf that this version knows, each with who has lent it. */
     lent: lent
-      .map(({ name, what }) => ({ name, what, k: memories.findIndex(([title]) => title === what) }))
+      .map(({ name, what }) => ({ name, what, k: memories.indexOf(what) }))
       .filter((e) => e.k >= 0)
       .slice(0, places.length),
   };
@@ -287,10 +288,10 @@ export class GuildWorks {
   label(p: Point) {
     if (!this.shelf.visible) return;
     const [near] = this.lent
-      .map(({ name, what }, i) => {
+      .map(({ name, k }, i) => {
         const at = pt(worksAt.lanterns.x + places[i], worksAt.lanterns.z);
         // Under the board, where it covers neither the copies nor the lanterns. Names are drawn 1.8 above this.
-        return { ...at, y: -1.75, name: what + ' của ' + name, far: distance(at, p) };
+        return { ...at, y: -1.75, said: say('field.lentBy', { memory: numbered('memory', k), name }), far: distance(at, p) };
       })
       .sort((a, b) => a.far - b.far);
     return near && near.far <= readable ? near : undefined;

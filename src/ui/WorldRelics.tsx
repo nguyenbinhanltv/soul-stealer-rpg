@@ -7,9 +7,9 @@ import {
   deeds,
   firstSet,
   forestNeed,
-  lordName,
   lordNumber,
   lordOf,
+  lordSaid,
   lordsOf,
   owned,
   picks,
@@ -21,20 +21,27 @@ import {
   type Deed,
   type Relic,
 } from '../world/relics';
-import { expeditions, type Fight } from '../world/runs';
+import { doorSaid, expeditions, type Dungeon, type Fight } from '../world/runs';
 import { distance, places } from '../world/shore';
 import { Button } from './parts/Button';
 import { Confirm } from './parts/Confirm';
 import { Mark } from './parts/Mark';
 import { WorldCompare } from './WorldCompare';
 import type { AdventureProps } from './WorldAdventure';
+import { useWords } from './words';
 
-const home = (lord: number) => Object.values(expeditions).find(({ fights }) => (fights as Fight[]).includes(lordOf(lord)!))!.name;
+/** A lord, and where he is. */
+const whose = (v: ReturnType<typeof useWords>, lord: number) => {
+  const fight = lordOf(lord)!,
+    home = (Object.keys(expeditions) as Dungeon[]).find((kind) => (expeditions[kind].fights as Fight[]).includes(fight))!;
+  return { lord: v(lordSaid(fight)), place: v(doorSaid(home)) };
+};
 
 /** The robe and the jade of the set in use, the first set to choose from, what the lords left and their souls. `tab` names
  * the lord who was beaten a moment ago, as `lord:0`. */
 export function WorldRelics({ hero: h, frame, self, send, track, busy, tab }: AdventureProps) {
-  const t = useT('world');
+  const t = useT('world'),
+    v = useWords(h);
   const [offer, ask] = useState<{ command: string; version: number }>();
   const forge = frame.area === 'shore' && distance(self, places.forge) <= 12,
     calm = !frame.combat && !frame.dead && !frame.run,
@@ -63,7 +70,7 @@ export function WorldRelics({ hero: h, frame, self, send, track, busy, tab }: Ad
       ? t('relics.forest', { need: forestNeed, done: h.journey!.relics!.forest })
       : d === 'gate'
         ? t('relics.gate')
-        : t('relics.clear', { place: expeditions[d].name });
+        : t('relics.clear', { place: v(doorSaid(d)) });
   const piece = (id: Relic, missing?: string) => {
     const { place } = relics[id],
       on = worn[place] === id;
@@ -83,7 +90,7 @@ export function WorldRelics({ hero: h, frame, self, send, track, busy, tab }: Ad
   const soul = (lord: number) => (
     <div className="world-recipe" key={lord}>
       <p>
-        <b>{t('relics.soul', { lord: lordName(lord) })}</b>
+        <b>{t('relics.soul', whose(v, lord))}</b>
         {taken.includes(lord) && ' · ' + t('relics.absorbed')}
       </p>
       {souls.includes(lord) ? (
@@ -93,7 +100,7 @@ export function WorldRelics({ hero: h, frame, self, send, track, busy, tab }: Ad
           </Button>
         )
       ) : (
-        !taken.includes(lord) && <p className="world-unmet">{t('relics.beat', { lord: lordName(lord), place: home(lord) })}</p>
+        !taken.includes(lord) && <p className="world-unmet">{t('relics.beat', whose(v, lord))}</p>
       )}
     </div>
   );
@@ -117,7 +124,7 @@ export function WorldRelics({ hero: h, frame, self, send, track, busy, tab }: Ad
       )}
       {fresh && (
         <>
-          <h3 className="display">{t('relics.leaves', { lord: lordName(+fresh) })}</h3>
+          <h3 className="display">{t('relics.leaves', whose(v, +fresh))}</h3>
           {piece(treasureOf(+fresh))}
           {!mine.includes(treasureOf(+fresh)) || worn[relics[treasureOf(+fresh)].place] === treasureOf(+fresh) ? null : (
             <WorldCompare {...previewRelic(h, 'wear:' + treasureOf(+fresh))} workshop />
@@ -143,9 +150,7 @@ export function WorldRelics({ hero: h, frame, self, send, track, busy, tab }: Ad
       {relicIds
         .map((id) => ({ id, lord: relics[id].lord && lordNumber[relics[id].lord] }))
         .filter(({ lord }) => lord !== undefined && lords.includes(lord) && String(lord) !== fresh)
-        .map(({ id, lord }) =>
-          piece(id, mine.includes(id) ? undefined : t('relics.beat', { lord: lordName(lord!), place: home(lord!) })),
-        )}
+        .map(({ id, lord }) => piece(id, mine.includes(id) ? undefined : t('relics.beat', whose(v, lord!))))}
       <p>{t('relics.bound')}</p>
     </>
   );
@@ -194,7 +199,8 @@ export function wonBetween(before: Hero | undefined, after: Hero) {
 const lasts = 4;
 /** A soul goes into the one who beat its lord. He can move all the while, and a blow or a key ends it. */
 export function SoulScene({ taken, close }: { taken: Taken; close(): void }) {
-  const t = useT('world');
+  const t = useT('world'),
+    v = useWords(undefined);
   useEffect(() => {
     const timer = setTimeout(close, lasts * 1000);
     return () => clearTimeout(timer);
@@ -210,7 +216,7 @@ export function SoulScene({ taken, close }: { taken: Taken; close(): void }) {
         ))}
         <circle className="hub-soul__heart" r={16} />
       </svg>
-      <h2 className="display">{t('relics.soul', { lord: lordName(taken.lord) })}</h2>
+      <h2 className="display">{t('relics.soul', whose(v, taken.lord))}</h2>
       <p>{t('relics.health', { from: taken.from, to: taken.to })}</p>
       <Button onClick={close}>{t('relics.skip')}</Button>
     </section>

@@ -20,6 +20,7 @@ import type { GameCommands } from '../src/ui/store';
 import { craftsmen } from '../src/world/callings';
 import { realms } from '../src/world/progression';
 import { voice } from '../src/world/voice';
+import { foreign } from './names';
 import { stage } from './world/stage';
 
 const en = { ...fetchedEnglish, ...englishOpenWorld, carried: englishCarried };
@@ -63,6 +64,14 @@ describe('the dictionaries', () => {
           }
     expect(Object.keys(vietnamese.glossary)).toEqual(Object.keys(en.glossary));
   });
+  it('leave nothing but names in Vietnamese on an English page', () => {
+    const left = Object.entries(books.en).flatMap(([area, lines]) =>
+      Object.entries(lines).flatMap(([key, phrase]) =>
+        (typeof phrase === 'string' ? [phrase] : Object.values(phrase as object)).flatMap((line) => foreign(line).map((word) => `${area}.${key}: ${word}`)),
+      ),
+    );
+    expect(left).toEqual([]);
+  });
   it('have a name for every mode', () => {
     expect(MODES.map((mode) => [en.glossary[mode], vietnamese.glossary[mode]])).toEqual([
       ['Infinite Tower', 'Tháp Vô Hạn'],
@@ -81,7 +90,8 @@ describe('the dictionaries', () => {
     }
     expect([ours.myriad, ours.book]).toEqual([MYRIAD.name, RECORD.name]);
     expect([ours.sword, ours.fist, ours.seal]).toEqual([craftsmen.sword.name, craftsmen.fist.name, craftsmen.seal.name]);
-    expect([ours.martialWay, ours.innerWay]).toEqual([craftsmen.fist.way, craftsmen.sword.way]);
+    expect([ours.martialWay, ours.innerWay]).toEqual(['Võ đạo', 'Luyện khí']);
+    expect([craftsmen.fist.way, craftsmen.sword.way]).toEqual(['martial', 'inner']);
     const steps = realms.map(([name]) => name as string);
     expect(steps).toEqual(steps.map((_, i) => ours[`martial${i + 1}` as keyof typeof ours]));
     expect(steps.map(voice('sword'))).toEqual(steps.map((_, i) => ours[`inner${i + 1}` as keyof typeof ours]));

@@ -12,7 +12,6 @@ import { Sheet } from '../../src/ui/WorldSheet';
 import { WorldStable } from '../../src/ui/WorldStable';
 import { WorldStory } from '../../src/ui/WorldStory';
 import { WorldWorkshop } from '../../src/ui/WorldWorkshop';
-import { stable } from '../../src/world/animals';
 import { freshHero } from '../../src/world/build';
 import { changeCalling } from '../../src/world/callings';
 import type { HallView, Report } from '../../src/world/community';
@@ -20,8 +19,9 @@ import { features, unlock } from '../../src/world/journey';
 import { firstLook } from '../../src/world/pages';
 import type { Frame, Pose } from '../../src/world/protocol';
 import { places } from '../../src/world/shore';
-import { journal } from '../../src/world/story';
 import { stage } from './stage';
+import { say } from '../../src/world/say';
+import { shown } from './spoken';
 
 afterEach(() => {
   vi.useRealTimers();
@@ -169,7 +169,7 @@ it('lets only the pressed button wait on the pages of what is remembered, kept a
   await own(WorldHeritage, kept, ['Bến nhà', 'Đặt Nét trúc', 'Đặt Đèn miếu'], 'path:memory:show:0');
   const herd = ({ hero }: AdventureProps) =>
     void Object.assign(hero.journey!.stable!, { owned: ['horse', 'deer'], mount: 'horse' });
-  await own(WorldStable, herd, ['', 'Về chuồng', 'Chọn ' + stable.deer], 'path:pet:rest');
+  await own(WorldStable, herd, ['', 'Về chuồng', 'Chọn Hươu tuyết'], 'path:pet:rest');
   await own(WorldStory, nothing, ['', 'Theo đuổi', 'Hồi tưởng'], 'path:story:pin:story');
 });
 
@@ -179,7 +179,8 @@ it('asks about a turn of the story with the shared question, and takes it back w
     hero.quests.push('shrine', 'bridge', 'bamboo');
     Object.assign(self, places.dock);
   });
-  const [first, second] = journal[0].choices;
+  const first = shown(say('chronicle.choice0x0')),
+    second = shown(say('chronicle.choice0x1'));
   expect(p.button(first), p.text()).toBeDefined();
   await p.press(first);
   const foot = p.find('hub-foot')!;
@@ -233,7 +234,7 @@ it('shows what the forge takes with a drawn arrow that a screen reader can say',
 });
 
 it('keeps a trial forge quote at the foot and drops it on combat, departure, or a changed hero', async () => {
-  const p = await open((props) => h(Forge, { ...props, open: nothing, tab: 'Trang bị', setTab: nothing }), ({ hero, self, frame }) => {
+  const p = await open((props) => h(Forge, { ...props, open: nothing, tab: 'gear', setTab: nothing }), ({ hero, self, frame }) => {
     Object.assign(hero, { xp: 480, ash: 60, rootKnown: true, owned: ['link'] });
     Object.assign(self, places.forge);
     frame.areaPreview = true;

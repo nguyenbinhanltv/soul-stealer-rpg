@@ -23,6 +23,10 @@ export default area({
   blades: 'Flying swords',
   blades_fist: 'Song Kình (Twin Force)',
   blades_seal: 'Bày Trận (Formation)',
+  // On a round key, where one word fits
+  bladesKey: 'Swords',
+  bladesKey_fist: 'Song Kình',
+  bladesKey_seal: 'Bày Trận',
   useBlades: 'Use the flying swords',
   useBlades_fist: 'Use Song Kình (Twin Force)',
   useBlades_seal: 'Use Bày Trận (Formation)',
@@ -400,4 +404,9 @@ export default area({
   bellBright: 'The bell shines · Stay close to the anchor and slash',
   bellBright_fist: 'The bell shines · Stay close to the anchor and punch',
   bellBright_seal: 'The bell shines · Stay close to the anchor and draw',
+
+  // The page itself
+  handBack: 'Give the sword back',
+  handBack_fist: 'Give the stance back',
+  handBack_seal: 'Give the stance back',
 });

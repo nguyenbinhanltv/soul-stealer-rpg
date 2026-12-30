@@ -198,7 +198,7 @@ it('writes large amounts with separators in the forge', () => {
   const { hero, frame, self } = scene();
   Object.assign(hero, { xp: 1190, ash: 123456, seals: 1200 });
   const page = html(
-    h(Forge, { hero, self, frame: frame(), send: nothing, open: nothing, tab: 'Trang bị', setTab: nothing }),
+    h(Forge, { hero, self, frame: frame(), send: nothing, open: nothing, tab: 'gear', setTab: nothing }),
   );
   for (const amount of ['1.190', '123.456 tro', '1.200 ấn', '· 1.200', '· 6.000']) expect(page).toContain(amount);
   expect(page).not.toMatch(/123456|· 6000/);
@@ -336,7 +336,7 @@ it('says what a companion of this grade brings, and the bonded sword with the re
   expect(stable).toContain('Đang có · Biết cúi đầu chờ chủ. Bậc sau · Khăn yên màu');
   hero.journey!.arts!.kits[0] = { art: 'breath', alternate: false, bond: 'pierce' };
   const page = html(
-    h(Forge, { hero, self, frame: frame(), send: nothing, open: nothing, tab: 'Phi kiếm', setTab: nothing }),
+    h(Forge, { hero, self, frame: frame(), send: nothing, open: nothing, tab: 'blades', setTab: nothing }),
   );
   expect(page).toMatch(/Bản mệnh · Kinh Lôi · Sở trường · Truy Ảnh · Tạm ngưng\. \S/);
 });
@@ -412,7 +412,7 @@ it('marks a condition that is not met without colour and without an alarm', () =
   expect(hunt).toContain('<p class="world-unmet">Về Bến Đèn để tự săn</p>');
   expect(html(h(WorldMerits, { ...at, frame: frame() }))).toMatch(/<p class="world-unmet">Mục tiêu 1\/6 mở ở 58\.000/);
   // Whoever has the realms reads it on a line of its own. The forge without them stays as it is.
-  const forge = () => html(h(Forge, { ...at, frame: frame(), tab: 'Trang bị', setTab: nothing }));
+  const forge = () => html(h(Forge, { ...at, frame: frame(), tab: 'gear', setTab: nothing }));
   expect(forge()).toContain('<p class="world-unmet">Cần 1.200 tu vi</p>');
   hero.journey!.active = false;
   expect(forge()).toMatch(/ · Cần 1\.200 XP<\/p>/);
@@ -471,20 +471,20 @@ function market(tab: string, over: { coins?: number; busy?: boolean; combat?: bo
 }
 
 it('opens the market on its lots, with all kinds of goods behind one line', () => {
-  const page = market('Mua');
+  const page = market('buy');
   expect(page).toMatch(/<details class="world-options"><summary>Tất cả · Giá đơn vị · 1\.200 lô đang bán<\/summary>/);
   expect(page.indexOf('</details>')).toBeLessThan(page.indexOf('2 Quặng'));
   expect(page).toContain('Mua cả lô · 1.200 đồng');
   // What cannot be paid says how much is missing in the place of its button.
-  const poor = market('Mua', { coins: 50 });
+  const poor = market('buy', { coins: 50 });
   expect(poor).toContain('<p class="world-unmet">Thiếu 1.150 đồng</p>');
   expect(poor).not.toContain('Mua cả lô');
   expect(poor).toContain('Đặt 40 đồng');
-  expect(market('Mua', { combat: true })).toContain('<p class="world-unmet">Hãy thoát giao tranh trước</p>');
+  expect(market('buy', { combat: true })).toContain('<p class="world-unmet">Hãy thoát giao tranh trước</p>');
 });
 
 it('locks the button that commits on every page while its command is on its way', () => {
-  const order = (busy: boolean) => market('Đơn thợ', { busy });
+  const order = (busy: boolean) => market('orders', { busy });
   expect(order(false)).toMatch(/<button type="button" class="button button--primary[^>]*>Nhận đơn thợ/);
   expect(order(true)).toMatch(/<button disabled="" type="button" class="button button--primary[^>]*>Nhận đơn thợ/);
   const { hero, frame, self } = scene();
@@ -506,7 +506,7 @@ it('locks the button that commits on every page while its command is on its way'
   // In the forge every button commits. Only the one that was pressed waits, and it keeps the focus.
   Object.assign(self, places.forge);
   hero.rootKnown = true;
-  const forge = html(h(Forge, { ...at, tab: 'Kiếm kỹ', setTab: nothing, sending: 'pursuit' }));
+  const forge = html(h(Forge, { ...at, tab: 'skills', setTab: nothing, sending: 'pursuit' }));
   expect(forge.match(/aria-disabled="true"/g)).toHaveLength(1);
   expect(forge).toMatch(/aria-disabled="true"[^>]*>Lướt Kiếm · Pursuit/);
 });

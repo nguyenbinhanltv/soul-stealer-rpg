@@ -40,6 +40,9 @@ const [
   animals,
   teaching,
   heritage,
+  { numbered, thing },
+  { reader },
+  { speakers, loadOpenWorld },
 ] = await Promise.all(
   [
     'build',
@@ -56,11 +59,20 @@ const [
     'animals',
     'teaching',
     'heritage',
+    'say',
+    '../ui/words',
+    '../i18n/index',
   ].map(load),
-).finally(() => loader.close());
+);
 const { craft, flag, freshHero, grant, recipes } = build;
 const { applyField, features, journeyCommand, unlock, wantsField } = journey;
 const { places, marks } = shore;
+// The plan is followed by what it says, so it is read as the page of a Vietnamese player says it.
+await loadOpenWorld('vi');
+await loader.close();
+const read = reader(speakers.vi);
+const nameOf = (id) => read(thing(id));
+const itemOf = (kind, n) => read(numbered(kind, n));
 
 const day = 86400000;
 const killsPerMinute = 15; // between the 14 and 17 of the two solo routes
@@ -119,7 +131,7 @@ function live(name, seed) {
     arts.artLoot(h, r);
     // Winning the same dare again is a counter, not something new.
     merits.meritLoot(h, r);
-    for (const [i, n] of h.journey.merits.won.entries()) if (n) once('Thử thách ' + merits.dares[i][0]);
+    for (const [i, n] of h.journey.merits.won.entries()) if (n) once('Thử thách ' + itemOf('dare', i));
     flow.ash += h.ash - before;
   };
   function hunt(minutes) {
@@ -175,7 +187,7 @@ function live(name, seed) {
             s = trial.stage;
           say(['lesson', door.id, n, s, trials.drills[door.id][n][s][2]].join(':'), site('dummy'));
         }
-        once('Thế ' + door.name + ' ' + trial.steps.length);
+        once('Thế ' + nameOf(door.id) + ' ' + trial.steps.length);
       }
     } else if (step.kind === 'goal') {
       const g = merits.goalState(h);
@@ -215,13 +227,13 @@ function live(name, seed) {
       } else {
         if (step.minutes > 2) hunt(Math.max(0, use - 2));
         const id =
-          Object.keys(recipes).find((k) => step.title.endsWith(recipes[k][2])) ??
+          Object.keys(recipes).find((k) => step.title.endsWith(nameOf(k))) ??
           (step.title.includes('vũ khí') ? 'sun' : 'coal');
         const [xp, ash] = recipes[id];
         if (h.xp >= xp && h.ash >= ash) {
           craft(h, id);
           flow.spent += ash;
-          once('Rèn ' + recipes[id][2]);
+          once('Rèn ' + nameOf(id));
         }
       }
     } else if (step.kind === 'story') {
@@ -265,12 +277,12 @@ function live(name, seed) {
       once('Đèn ' + (n + 1));
     } else if (step.kind === 'forge' && step.title.startsWith('Rèn ')) {
       if (step.minutes > 2) hunt(Math.max(0, use - 2));
-      const id = Object.keys(workshop.gearNames).find((k) => step.title.endsWith(workshop.gearNames[k]));
+      const id = ['sun', 'mist', 'pearl', 'coal'].find((k) => step.title.endsWith(nameOf(k)));
       if (h.ash >= recipes[id][1]) {
         craft(h, id);
         craft(h, id === 'mist' ? 'sun' : id === 'pearl' ? 'coal' : id);
         flow.spent += recipes[id][1];
-        once('Rèn ' + recipes[id][2]);
+        once('Rèn ' + nameOf(id));
       }
     } else if (step.kind === 'forge') {
       if (step.minutes > 2) hunt(Math.max(0, use - 2));
@@ -279,7 +291,7 @@ function live(name, seed) {
       gather(use, tradeOf(step));
       bench();
     } else if (step.kind === 'decor') {
-      const d = Object.keys(workshop.decorations).find((k) => step.title.endsWith(workshop.stock[k]));
+      const d = workshop.decorations.find((k) => step.title.endsWith(nameOf(k)));
       if (step.minutes > 2) gather(use, tradeOf(step));
       try {
         piece(d);
@@ -304,11 +316,11 @@ function live(name, seed) {
       if (tries.some((s) => s.art !== 'none' && tries.some((o) => o.art === 'none' && o.camp === s.camp)))
         once(step.title);
     } else if (step.title.startsWith('Lưu thế luyện ')) {
-      const a = arts.paths.find((p) => step.title.endsWith(arts.schools[p]));
+      const a = arts.paths.find((p) => step.title.endsWith(nameOf(p + 'School')));
       say('art:save:' + a + ':1', site('dummy'));
       once(step.title);
     } else if (step.title.startsWith('Kết duyên ')) {
-      const f = h.presets[h.active].pair.find((k) => step.title.endsWith(build.familyName[k]));
+      const f = h.presets[h.active].pair.find((k) => step.title.endsWith(nameOf(k)));
       if (j.arts.vow !== f) say('art:vow:' + f, site('forge'));
       else if (!j.arts.met) hunt(use);
       else {
@@ -327,21 +339,21 @@ function live(name, seed) {
       if (!arts.proven(j.arts, a)) hunt(use);
       else {
         say('art:set:' + a + ':0', site('forge'));
-        once('Lưu ' + arts.titles[a]);
+        once('Lưu ' + nameOf(a));
       }
     } else if (step.kind === 'art') {
       const a = arts.openPaths(h).find((p) => !arts.trained(j.arts, p));
       if (a) {
         const n = j.arts.lessons[a];
         say(['art:study', a, n, arts.drills[a][n][3]].join(':'), site('dummy'));
-        if (arts.trained(j.arts, a)) once('Học ' + arts.titles[a]);
+        if (arts.trained(j.arts, a)) once('Học ' + nameOf(a));
       } else {
         const v = arts.openPaths(h).find((p) => !j.arts.alternate.includes(p));
         say(['art:reverse', v, j.arts.lessons[v], arts.reverse[v][3]].join(':'), site('dummy'));
-        once('Biến thể ' + arts.titles[v]);
+        once('Biến thể ' + nameOf(v));
       }
     } else if (step.kind === 'lantern') {
-      const kit = [...arts.paths, 'none'].find((k) => step.detail.startsWith('Cùng ' + arts.titles[k])) ?? 'none';
+      const kit = [...arts.paths, 'none'].find((k) => step.detail.startsWith('Cùng ' + nameOf(k))) ?? 'none';
       // Nobody has measured this scene. As with the loaned lessons, half of the walks arrive.
       if (random() < 0.5) (j.arts.lanterns ??= {})[kit] = { ticks: 2400, hits: 1, home: true };
     } else if (step.kind === 'dojo') {
@@ -353,13 +365,13 @@ function live(name, seed) {
           ticks: 900,
           lesson: { v: 1, form, tip: 0, loan: 'base', key: 'npc' },
         });
-        once('Tự giải ' + teaching.forms[form]);
+        once('Tự giải ' + itemOf('form', form));
       }
     } else if (step.kind === 'run')
       return dungeon(step.title.startsWith('Lò chìm') ? 'kiln' : 'palace', left, step.title.endsWith('Hiểm'));
     else if (step.kind === 'pet') {
       const s = j.stable;
-      const want = ['fox', 'horse', 'bird', 'deer'].find((k) => !s.owned.includes(k) && step.title === animals.stable[k]);
+      const want = ['fox', 'horse', 'bird', 'deer'].find((k) => !s.owned.includes(k) && step.title === nameOf(k));
       if (want) {
         if (want === 'horse') say('pet:trail', site('bridge'));
         if (want === 'deer') workshop.add(b, 'reins', 1, true);
@@ -368,12 +380,12 @@ function live(name, seed) {
             'pet:' + want,
             { fox: site('bridge'), horse: site('ferry'), bird: site('shrine', 'lake'), deer: site('shrine', 'lake') }[want],
           );
-          once('Đón ' + animals.stable[want]);
+          once('Đón ' + nameOf(want));
         } catch {
           hunt(use); // a side story is still missing
         }
       } else {
-        const k = Object.keys(animals.stable).find((k) => step.title.startsWith(animals.stable[k]));
+        const k = ['horse', 'deer', 'bird', 'fox'].find((k) => step.title.startsWith(nameOf(k)));
         if (k !== s.pet && k !== s.mount) say('pet:' + k, site('dock'));
         else if (k === s.pet) hunt(use);
         // One new landmark in a visit of five minutes: walk to the road, ride there, fight on the way back.
@@ -409,7 +421,7 @@ function live(name, seed) {
       );
       if (f) {
         pay({ kind: 'lesson', family: f });
-        once(build.familyName[f] + (h.mastery[f] >= 960 ? ' nét mực' : ' bài đầu'));
+        once(nameOf(f) + (h.mastery[f] >= 960 ? ' nét mực' : ' bài đầu'));
       } else hunt(use);
     } else if (step.kind === 'family') {
       // The practised blade goes first, beside the better known of the other two. Then the usual pair comes back.
@@ -421,7 +433,7 @@ function live(name, seed) {
       p.pair = [f, order[0]];
       hunt(use);
       p.pair = kept;
-      if (before < 240 && h.mastery[f] >= 240) once(build.familyName[f] + ' đủ 240');
+      if (before < 240 && h.mastery[f] >= 240) once(nameOf(f) + ' đủ 240');
     } else if (step.kind === 'work') chores(use);
     else if (step.title === 'Chọn thử thách') {
       const n = j.merits.won.findIndex((n, i) => !n && (i !== 1 || h.quests.includes('lake')));
@@ -447,7 +459,7 @@ function live(name, seed) {
       const stop = story.repeatGoal(h, i),
         before = story.carved(j.story, i);
       say('story:work:' + i + ':' + j.story.records[i], site(stop.id, stop.area));
-      if (story.carved(j.story, i) > before) once('Khắc ' + story.carvings[i][before][0]);
+      if (story.carved(j.story, i) > before) once('Khắc ' + speakers.vi(`story.carving${i}x${before}`));
     }
   }
   function dungeon(kind, left, hard = false) {
@@ -511,7 +523,7 @@ function live(name, seed) {
       if (workshop.upgrade(h, it).missing.length) return;
       shop(['raise', it.id, it.revision].join(':'));
       flow.crystals += q.crystals;
-      once(workshop.gearNames[it.model] + ' +' + it.level);
+      once(nameOf(it.model) + ' +' + it.level);
     }
   }
   /** Makes a piece and the parts it still lacks. */
@@ -532,10 +544,10 @@ function live(name, seed) {
   function look() {
     for (const [id, list] of Object.entries(progress.grounds))
       list.forEach((_, form) => progress.fought(j.book, id, form) && once('Thực chiến ' + id + ' ' + (form + 1)));
-    for (const [d, on] of Object.entries(b.decor ?? {})) if (on !== undefined) once('Bày ' + workshop.stock[d]);
-    if (b.pattern) once('Khuôn ' + workshop.patterns[b.pattern - 1]);
+    for (const [d, on] of Object.entries(b.decor ?? {})) if (on !== undefined) once('Bày ' + nameOf(d));
+    if (b.pattern) once('Khuôn ' + itemOf('pattern', b.pattern));
     for (const id of b.pure ?? []) once('Kiếm vô trần ' + id);
-    for (const [k, walk] of Object.entries(j.arts.lanterns ?? {})) if (walk.home) once('Đưa đèn ' + arts.titles[k]);
+    for (const [k, walk] of Object.entries(j.arts.lanterns ?? {})) if (walk.home) once('Đưa đèn ' + nameOf(k));
   }
   function bench() {
     for (let k = 0; k < 3; k++) {
@@ -557,7 +569,7 @@ function live(name, seed) {
         }
       try {
         shop('learn:' + k + ':' + g);
-        once(workshop.jobs[k] + ' bậc ' + g);
+        once(itemOf('trade', k) + ' bậc ' + g);
       } catch {
         /* not enough work yet */
       }
@@ -582,7 +594,7 @@ function live(name, seed) {
     const count = gains.length,
       rank = progress.profile(h).title;
     let left = plan.minutes;
-    const steps = agendaModule.sitting(h, plan.minutes, now);
+    const steps = agendaModule.sitting(h, plan.minutes, now).map((s) => ({ ...s, title: read(s.title), detail: read(s.detail) }));
     const target = plan.minutes === 10 ? agendaModule.huntTarget(h, steps) : 0;
     const startXp = h.xp;
     if (!steps.length) idle++;
@@ -593,7 +605,7 @@ function live(name, seed) {
     const title = progress.profile(h).title;
     if (title !== rank) once(title);
     for (const k of j.stable.owned)
-      for (let g = 1; g <= animals.grade(j.stable, k); g++) once(animals.stable[k] + ' bậc ' + g);
+      for (let g = 1; g <= animals.grade(j.stable, k); g++) once(nameOf(k) + ' bậc ' + g);
     const met = target > 0 && h.xp - startXp >= target;
     if (target) hunts.offered++;
     if (met) {

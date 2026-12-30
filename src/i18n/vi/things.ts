@@ -74,6 +74,9 @@ export default areaLike<typeof english>()({
   form1: 'Qua bóng',
   form2: 'Ba nhịp',
   form3: 'Tam thức',
+  slash_sword: 'Nguyệt Đao',
+  pierce_sword: 'Kinh Lôi',
+  crush_sword: 'Phá Sơn',
 
   // The realms, which qi cultivation climbs under names of its own
   realm1: 'Nhập Môn',
@@ -243,6 +246,43 @@ export default areaLike<typeof english>()({
   'lake-crossing': 'Cầu đá',
   'lake-shrine': 'Miếu cổ',
 
+  // The same where a name stands alone on a map, with little room
+  'sign-shore-dock': 'Bến Đèn',
+  'sign-shore-forge': 'Lò rèn',
+  'sign-shore-dummy': 'Hình nhân',
+  'sign-shore-shrine': 'Bia đá',
+  'sign-shore-grove': 'Trúc Lâm',
+  'sign-shore-gate': 'Quỷ Môn',
+  'sign-shore-bridge': 'Cầu trúc',
+  'sign-shore-ferry': 'Vong Thuyền',
+  'sign-shore-boss': 'Thạch Vệ',
+  'sign-lake-contest': 'Bãi tranh đèn',
+  'sign-lake-dock': 'Bến tuyết',
+  'sign-lake-ferry': 'Về Bến Đèn',
+  'sign-lake-ice': 'Khe băng',
+  'sign-lake-crossing': 'Cầu đá',
+  'sign-lake-shrine': 'Miếu cổ',
+  'sign-kiln': 'Lò chìm',
+  'sign-palace': 'Điện Vọng Chuông',
+  'sign-form0': 'Đón kiếm',
+  'sign-form0_fist': 'Đón đòn',
+  'sign-form0_seal': 'Đón đòn',
+  'sign-form1': 'Qua bóng',
+  'sign-form2': 'Ba nhịp',
+  'sign-form3': 'Tam thức',
+  'sign-body': 'Tá Lực',
+  'sign-breath': 'Truy Ảnh',
+  'sign-ward': 'Trấn Lộ',
+  'sign-slash': 'Nguyệt Đao',
+  'sign-slash_fist': 'Liên Kình',
+  'sign-slash_seal': 'Phong Trận',
+  'sign-pierce': 'Kinh Lôi',
+  'sign-pierce_fist': 'Điểm Kình',
+  'sign-pierce_seal': 'Lôi Trận',
+  'sign-crush': 'Phá Sơn',
+  'sign-crush_fist': 'Băng Kình',
+  'sign-crush_seal': 'Thạch Trận',
+
   // Contests
   duel: 'Tranh đèn',
   war: 'Giữ đèn',
@@ -261,8 +301,18 @@ export default areaLike<typeof english>()({
 
   // Those without a fighter of their own
   gone: 'Nhân vật đã rời',
+  shade: 'Bóng',
+  shadeOf: 'Bóng · {name}',
   giang: 'Thầy Giang',
   ferryman: 'Người lái đò',
   ownForm: 'Bài tự ghép',
   ownForms: 'Bài tự ghép · {first}, {second}, {third}',
+
+  // The figures on the ground
+  husk: 'Xác đuối',
+  brute: 'Thạch quỷ',
+  wisp: 'Ma đèn',
+  dummy: 'Hình nhân',
+  ronin: 'Kiếm sĩ',
+  bearer: 'Người đưa đèn',
 });

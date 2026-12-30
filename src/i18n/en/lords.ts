@@ -5,7 +5,7 @@ import { area } from '../phrase';
 export default area({
   dragon: 'Giao Long (Flood Dragon)',
   dragonPlace: "Vực Rồng (Dragon's Deep)",
-  dragonEntry: 'Clear Điện Vọng Chuông (Hall of the Echoing Bell)',
+  dragonEntry: 'Get through the Palace of the Echoing Bell.',
   dragon_lead: 'Follow the wake, call out where it comes up and where the gap in the flood is.',
   dragon_blade: 'Keep close to its head and strike with all you have when it is spent.',
   dragon_cover: 'Stay near its head and parry the bite for the others.',
@@ -15,7 +15,7 @@ export default area({
 
   giant: 'Vạn Cốt (Ten Thousand Bones)',
   giantPlace: 'Đồi Xương (Bone Hill)',
-  giantEntry: "Clear Vực Rồng (Dragon's Deep)",
+  giantEntry: "Get through Vực Rồng (Dragon's Deep).",
   giant_lead: 'Stand away from him and draw his hands to where nobody is.',
   giant_blade: 'Strike the hand that has just struck, before it is drawn back.',
   giant_cover: 'Parry the falling hand and the sweeping arm for the others.',
@@ -24,7 +24,7 @@ export default area({
 
   fox: 'Cửu Vĩ Hồ (Nine-Tailed Fox)',
   foxPlace: 'Động Hồ Ly (Fox Cave)',
-  foxEntry: 'Clear Đồi Xương (Bone Hill)',
+  foxEntry: 'Get through Đồi Xương (Bone Hill).',
   fox_lead: 'Look at the water for the real one, and call out where she sits.',
   fox_blade: 'Strike with all you have while she reels or pants.',
   fox_cover: 'Stay near her and parry the pounce for the others.',
@@ -33,9 +33,7 @@ export default area({
     'She fades into the mist and comes back several times over, and Auto attack stops. Only the real one is mirrored in the water. Whoever cuts a shadow has its fire under his feet.',
 
   /** While nothing reaches him, in the corner where the goal stands. */
-  wait: 'Wait for an opening',
-  /** At a door with more than one fight behind it. */
-  kept: { one: 'Each lord who falls is kept for {n} hour.', other: 'Each lord who falls is kept for {n} hours.' },
+  wait: { one: 'Wait for an opening · {n} fighter', other: 'Wait for an opening · {n} fighters' },
   /** What a fight pays, and what for. */
   earn: 'Strike at every opening or parry, all through the fight, to earn {xp} cultivation · {ash} ash.',
   leave: 'You give up the fight with {boss} and what you earned in it.',

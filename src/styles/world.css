@@ -780,9 +780,10 @@
 }
 .world-callings__head {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: var(--space-8);
+  gap: 0 var(--space-8);
   width: 100%;
 }
 .world-callings__head h1 {
@@ -828,9 +829,10 @@
 }
 .world-callings__next {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: center;
-  gap: 28px;
+  gap: 8px 28px;
   min-height: 44px;
 }
 .world-callings__next .button:disabled {
@@ -858,6 +860,12 @@
 @media (--side), (--upright) {
   .world-calling {
     font-size: var(--type-2);
+  }
+}
+@media (--upright) {
+  /* The longest of the names is one word. */
+  .world-calling__name:lang(en) {
+    font-size: var(--type-4);
   }
 }
 @media (--side) {

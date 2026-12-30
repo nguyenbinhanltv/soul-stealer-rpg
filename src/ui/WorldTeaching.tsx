@@ -1,8 +1,8 @@
-import { useWords } from './words';
 import { useState } from 'react';
+import type { PlainKey } from '../i18n';
 import { roads, tier, walked } from '../world/arts';
-import { thing } from '../world/say';
-import { canTeach, cues, forms, formSaid, orderOf, school, tasks, unjoined, validLesson } from '../world/teaching';
+import { numbered, thing } from '../world/say';
+import { canTeach, cues, formSaid, orderOf, school, tasks, unjoined, validLesson } from '../world/teaching';
 import { distance, places } from '../world/shore';
 import { Button } from './parts/Button';
 import { Choice } from './parts/Choice';
@@ -10,11 +10,24 @@ import { Confirm, useAsk } from './parts/Confirm';
 import { Mark } from './parts/Mark';
 import { useHall } from './WorldCommunity';
 import type { AdventureProps } from './WorldAdventure';
+import { useLines, useWords } from './words';
+
+/** The three forms, and the lesson that joins them. */
+const lessons = [0, 1, 2, 3];
+const tabs = {
+  alone: 'study.alone',
+  received: 'study.received',
+  sent: 'study.sent',
+} as const satisfies Record<string, PlainKey>;
+type Tab = keyof typeof tabs;
+const seconds = (ticks: number) => (ticks / 60).toFixed(1);
 
 /** The three forms in an order of one's own, once the old road has been walked in its three circumstances. */
 export function Joining({ hero, here, send }: Pick<AdventureProps, 'hero' | 'send'> & { here: boolean }) {
   const [order, arrange] = useState([0, 1, 2]);
-  const v = useWords(hero);
+  const v = useWords(hero),
+    t = useLines(hero),
+    form = (i: number) => v(numbered('form', i));
   const why = unjoined(hero),
     key = order.join(''),
     own = school(hero)!.own?.[key],
@@ -23,17 +36,17 @@ export function Joining({ hero, here, send }: Pick<AdventureProps, 'hero' | 'sen
     <Choice
       label={label}
       className="choice--words"
-      options={from.map((i) => ({ value: String(i), name: v(forms[i]), content: v(forms[i]) }))}
+      options={from.map((i) => ({ value: String(i), name: form(i), content: form(i) }))}
       value={String(order[at])}
-      onChange={(form) => {
-        const next = at ? [order[0], +form] : [+form, order[1] === +form ? order[0] : order[1]];
+      onChange={(id) => {
+        const next = at ? [order[0], +id] : [+id, order[1] === +id ? order[0] : order[1]];
         arrange([...next, 3 - next[0] - next[1]]);
       }}
     />
   );
   return (
     <>
-      <h3 className="display">Ghép ba thế theo ý bạn</h3>
+      <h3 className="display">{t('study.join')}</h3>
       {why ? (
         <>
           <p className="world-unmet">{v(why)}.</p>
@@ -41,41 +54,41 @@ export function Joining({ hero, here, send }: Pick<AdventureProps, 'hero' | 'sen
             roads.map(([name, text], i) => (
               <div className="world-recipe" key={name}>
                 <p>
-                  {walked(arts, i) && <Mark of="done" says="đã qua" />} {name} · {text}
+                  {walked(arts, i) && <Mark of="done" says={t('pages.behind')} />} {t(name)} · {t(text)}
                 </p>
                 {here && !walked(arts, i) && (
-                  <Button onClick={() => send(i === 1 ? 'study:lantern:none' : 'study:way:' + i)}>Lên đường</Button>
+                  <Button onClick={() => send(i === 1 ? 'study:lantern:none' : 'study:way:' + i)}>{t('study.setOut')}</Button>
                 )}
               </div>
             ))}
         </>
       ) : (
         <>
-          <p className="settings__label">Thế mở đầu</p>
-          {place(0, 'Thế mở đầu', [0, 1, 2])}
-          <p className="settings__label">Thế tiếp theo</p>
+          <p className="settings__label">{t('study.first')}</p>
+          {place(0, t('study.first'), [0, 1, 2])}
+          <p className="settings__label">{t('study.next')}</p>
           {place(
             1,
-            'Thế tiếp theo',
+            t('study.next'),
             [0, 1, 2].filter((i) => i !== order[0]),
           )}
-          <p>Khép lại bằng {v(forms[order[2]])}. Mỗi thứ tự giữ một bản riêng.</p>
-          <p>{own ? 'Bản của bạn · ' + (own.ticks / 60).toFixed(1) + ' giây' : 'Chưa có bản nào theo thứ tự này.'}</p>
+          <p>{t('study.last', { form: form(order[2]) })}</p>
+          <p>{own ? t('study.yours', { seconds: seconds(own.ticks) }) : t('study.noVersion')}</p>
           {own?.answer && (
             <p>
-              {own.answer.peer.name} đáp lại · {(own.answer.ticks / 60).toFixed(1)} giây
+              {t('study.answered', { name: own.answer.peer.name, seconds: seconds(own.answer.ticks) })}
             </p>
           )}
           {here && (
             <>
               <Button primary onClick={() => send('study:own:' + key)}>
-                {v('Mượn kiếm và ghép')}
+                {t('craft.borrowJoin')}
               </Button>
               <Button onClick={() => send('study:show:own:' + key)}>
-                {own?.beat ? 'Xem lại bản của bạn' : 'Xem thầy Giang diễn thứ tự này'}
+                {own?.beat ? t('study.seeYours') : t('study.seeOrder')}
               </Button>
               {own?.answer?.beat && (
-                <Button onClick={() => send('study:show:answer:' + key)}>Xem {own.answer.peer.name} diễn</Button>
+                <Button onClick={() => send('study:show:answer:' + key)}>{t('study.see', { name: own.answer.peer.name })}</Button>
               )}
             </>
           )}
@@ -89,14 +102,15 @@ export function WorldTeaching({ hero, frame: f, self, send, track, hall, busy }:
   const s = school(hero),
     a = s?.received,
     b = s?.sent;
-  const [tab, set] = useState(a ? 'Nhận bài' : 'Tập một mình'),
+  const [tab, set] = useState<Tab>(a ? 'received' : 'alone'),
     [pick, select] = useState('0'),
     [tip, setTip] = useState('0'),
     [version, choosing] = useState('');
   const [asked, ask, sent] = useAsk(f, () => [a, b], busy);
   const chat = useHall(send, !!s && !f.practice && !!hero.linked);
-  const v = useWords(hero);
-  if (!s) return <p className="world-unmet">Truyền dạy đang tạm nghỉ.</p>;
+  const v = useWords(hero),
+    t = useLines(hero);
+  if (!s) return <p className="world-unmet">{t('study.closed')}</p>;
   const here = f.area === 'shore' && distance(self, places.dummy) <= 3;
   const tell = (cmd: string) => {
     sent();
@@ -115,44 +129,44 @@ export function WorldTeaching({ hero, frame: f, self, send, track, hall, busy }:
       </Button>
     );
   const k = Number(pick);
-  const onward = <Button onClick={() => track(f.area === 'shore' ? 'dummy' : 'ferry')}>Tới hình nhân</Button>;
-  const action = (choice: string, by = 'thầy Giang') =>
+  const onward = <Button onClick={() => track(f.area === 'shore' ? 'dummy' : 'ferry')}>{t('study.toDummy')}</Button>;
+  const action = (choice: string, by?: string) =>
     here ? (
       <>
         <Button primary onClick={() => send('study:' + choice)}>
-          {v('Mượn kiếm và tập')}
+          {t('craft.borrowPractise')}
         </Button>
         <Button onClick={() => send('study:show:' + (choice === 'letter' ? choice : choice + ':' + tip))}>
-          Xem {by} diễn
+          {by ? t('study.see', { name: by }) : t('study.seeGiang')}
         </Button>
       </>
     ) : (
       onward
     );
-  const tips = (i: number, t: number, order = [0, 1, 2]) => (
+  const tips = (i: number, which: number, order = [0, 1, 2]) => (
     <>
       {(i === 3 ? order : [i]).map((step) => (
         <div key={step}>
-          <p className="settings__label">{v(tasks[step])}</p>
-          <p>{v(cues[step][t])}</p>
+          <p className="settings__label">{t(tasks[step])}</p>
+          <p>{t(cues[step][which])}</p>
         </div>
       ))}
     </>
   );
   const choose = (
     <Choice
-      label="Chọn bài"
+      label={t('study.chooseLesson')}
       className="choice--words"
-      options={forms.map(v).map((name, i) => ({ value: String(i), name, content: name }))}
+      options={lessons.map((i) => ({ value: String(i), name: v(numbered('form', i)), content: v(numbered('form', i)) }))}
       value={pick}
       onChange={select}
     />
   );
   const which = (
     <Choice
-      label="Lời chỉ dẫn"
+      label={t('study.tip')}
       className="choice--words"
-      options={['Lời thứ nhất', 'Lời thứ hai'].map((name, i) => ({ value: String(i), name, content: name }))}
+      options={[t('study.tip0'), t('study.tip1')].map((name, i) => ({ value: String(i), name, content: name }))}
       value={tip}
       onChange={setTip}
     />
@@ -162,37 +176,36 @@ export function WorldTeaching({ hero, frame: f, self, send, track, hall, busy }:
   return (
     <>
       <Choice
-        label="Truyền dạy"
+        label={t('field.teaching')}
         className="choice--words"
-        options={['Tập một mình', 'Nhận bài', 'Truyền bài'].map((name) => ({ name, content: name, value: name }))}
-        value={tab}
-        onChange={set}
+        options={Object.entries(tabs).map(([value, name]) => ({ value, name: t(name), content: t(name) }))}
+        value={tab as string}
+        onChange={(id) => set(id as Tab)}
       />
       <p>
-        Bộ mượn · {v([thing('slash'), thing('crush')])} +0 · {s.inscriptions.length}/4 nét đề
+        {t('study.lent', { pair: v([thing('slash'), thing('crush')]), n: s.inscriptions.length })}
       </p>
-      {tab === 'Tập một mình' && (
+      {tab === 'alone' && (
         <>
           {choose}
-          {s.best[k] && <p>Kỷ lục · {(s.best[k]! / 60).toFixed(1)} giây</p>}
+          {s.best[k] && <p>{t('study.best', { seconds: seconds(s.best[k]!) })}</p>}
           {which}
           {tips(k, +tip)}
           <p>
-            Thầy Giang giữ hình nhân. Tự điều khiển, tự {v('trả kiếm')} sau {k === 3 ? 150 : 60} giây hoặc khi đi xa 8 m. Đồ
-            thật và tu vi được giữ nguyên.
+            {t('study.rule', { back: t('craft.giveBack'), seconds: k === 3 ? 150 : 60 })}
           </p>
           {action(pick)}
           {k === 3 && tier(hero) >= 10 && <Joining hero={hero} here={here} send={send} />}
         </>
       )}
-      {tab === 'Nhận bài' &&
+      {tab === 'received' &&
         (a ? (
           <>
             <p className="settings__label">
-              {a.peer.name} · {v(formSaid(a.lesson))} · Bản {a.lesson.v}
+              {a.peer.name} · {v(formSaid(a.lesson))} · {t('study.version', { n: a.lesson.v })}
             </p>
             {a.accepted && !validLesson(hero, a.lesson) ? (
-              <p className="world-unmet">Bài này thuộc bản khác nên chưa tập được. Có thể trả bài.</p>
+              <p className="world-unmet">{t('study.otherVersion')}</p>
             ) : a.accepted ? (
               <>
                 {tips(a.lesson.form, a.lesson.tip, a.lesson.order)}
@@ -200,14 +213,13 @@ export function WorldTeaching({ hero, frame: f, self, send, track, hall, busy }:
                 {!!a.solved && (
                   <>
                     <p>
-                      Đã giải trong {(a.solved / 60).toFixed(1)} giây. Lời đáp chỉ gồm{' '}
-                      {a.beat ? 'thời gian, tên bài và nhịp ra đòn' : 'thời gian và tên bài'}. Gửi khi bạn muốn.
+                      {a.beat ? t('study.solvedBeat', { seconds: seconds(a.solved) }) : t('study.solved', { seconds: seconds(a.solved) })}
                     </p>
                     {a.shared ? (
-                      <p>Đã gửi lời đáp</p>
+                      <p>{t('study.replied')}</p>
                     ) : (
                       <Button disabled={busy} onClick={() => act('reply:' + a.peer.id)}>
-                        Gửi lời đáp
+                        {t('study.reply')}
                       </Button>
                     )}
                   </>
@@ -215,51 +227,51 @@ export function WorldTeaching({ hero, frame: f, self, send, track, hall, busy }:
               </>
             ) : (
               <Button primary disabled={busy} onClick={() => act('accept:' + a.peer.id)}>
-                Nhận bài của {a.peer.name}
+                {t('study.accept', { name: a.peer.name })}
               </Button>
             )}
             {losing(
               'teach:remove:' + a.peer.id,
-              a.accepted ? 'Trả bài' : 'Từ chối',
+              a.accepted ? t('study.giveBack') : t('arena.decline'),
               a.solved && !a.shared
-                ? 'Bài và lời đáp chưa gửi sẽ mất. Kỷ lục của bạn vẫn được giữ.'
-                : 'Muốn tập lại bài này cùng ' + a.peer.name + ' thì phải được mời lại.',
+                ? t('study.givesUp')
+                : t('study.askedAgain', { name: a.peer.name }),
             )}
             {losing(
               'safe:block:' + a.peer.id,
-              'Chặn liên hệ',
-              'Bài này được trả lại, hai bên không mời nhau được nữa. Có thể bỏ chặn ở Nhà đèn.',
+              t('study.block'),
+              t('study.blockRule'),
             )}
           </>
         ) : (
           <p className={hero.linked ? undefined : 'world-unmet'}>
             {hero.linked
-              ? 'Chưa có lời mời. Bạn có thể tập trước cùng thầy Giang.'
-              : 'Liên kết tài khoản để nhận bài từ người khác.'}
+              ? t('study.noLetter')
+              : t('study.linkToReceive')}
           </p>
         ))}
-      {tab === 'Truyền bài' && (
+      {tab === 'sent' && (
         <>
           <p>
-            {v('Tông Sư truyền từng thế. Quy Chân truyền Tam thức.')} Đã nhận {s.replies.length} lời đáp khác nhau.
+            {t('craft.teachHeights')} {t('study.replies', { n: s.replies.length })}
           </p>
           {b ? (
             <>
               <p>
                 {b.peer.name} · {v(formSaid(b.lesson))} ·{' '}
                 {b.solved
-                  ? 'Đã giải trong ' + (b.solved / 60).toFixed(1) + ' giây'
+                  ? t('study.solvedIn', { seconds: seconds(b.solved) })
                   : b.accepted
-                    ? 'Đã nhận bài'
-                    : 'Chờ nhận'}
+                    ? t('study.taken')
+                    : t('study.waits')}
               </p>
               {b.shared &&
                 b.beat &&
-                (here ? <Button onClick={() => send('study:show:reply')}>Xem {b.peer.name} diễn</Button> : onward)}
+                (here ? <Button onClick={() => send('study:show:reply')}>{t('study.see', { name: b.peer.name })}</Button> : onward)}
               {losing(
                 'teach:remove:' + b.peer.id,
-                'Thu hồi bài',
-                b.peer.name + ' sẽ không tập bài này được nữa. Lời đáp chưa gửi cũng mất.',
+                t('study.recall'),
+                t('study.recallRule', { name: b.peer.name }),
               )}
             </>
           ) : (
@@ -267,10 +279,10 @@ export function WorldTeaching({ hero, frame: f, self, send, track, hall, busy }:
               {choose}
               {k === 3 && !!mine.length && (
                 <Choice
-                  label="Bản gửi đi"
+                  label={t('study.which')}
                   className="choice--words"
                   options={['', ...mine].map((value) => {
-                    const name = value ? v(formSaid({ form: 3, order: orderOf(value) })) : v(forms[3]) + ' của thầy Giang';
+                    const name = value ? v(formSaid({ form: 3, order: orderOf(value) })) : t('study.giangs', { form: v(numbered('form', 3)) });
                     return { value, name, content: name };
                   })}
                   value={sending}
@@ -278,19 +290,17 @@ export function WorldTeaching({ hero, frame: f, self, send, track, hall, busy }:
                 />
               )}
               {!canTeach(hero, k, sending) ? (
-                <p className="world-unmet">Cần tự giải bài và đạt {v(k === 3 ? 'Quy Chân' : 'Tông Sư')}.</p>
+                <p className="world-unmet">{t('study.notYet', { realm: v(numbered('realm', k === 3 ? 10 : 9)) })}</p>
               ) : !hero.linked ? (
-                <p className="world-unmet">Liên kết tài khoản trong Nhật ký trước khi gửi bài.</p>
+                <p className="world-unmet">{t('study.linkToSend')}</p>
               ) : (
                 <>
                   {which}
                   {tips(k, +tip, orderOf(sending))}
                   <p>
-                    Mời một nhân vật ở Bến Đèn.{' '}
                     {(sending ? s.own![sending]!.beat : s.beats?.[k])
-                      ? 'Gửi tên bài, lời chỉ dẫn và nhịp ra đòn lúc bạn giải.'
-                      : 'Gửi tên bài và lời chỉ dẫn. Tự giải lại một lần để gửi kèm nhịp của bạn.'}{' '}
-                    Có thể thu hồi sau khi gửi.
+                      ? t('study.sendBeat')
+                      : t('study.send')}
                   </p>
                   {hall?.near.map((p) => (
                     <Button
@@ -298,10 +308,10 @@ export function WorldTeaching({ hero, frame: f, self, send, track, hall, busy }:
                       disabled={busy}
                       onClick={() => act('invite:' + p.id + ':' + (sending || pick) + ':' + tip)}
                     >
-                      Truyền cho {p.name}
+                      {t('study.teach', { name: p.name })}
                     </Button>
                   ))}
-                  <Button onClick={() => chat('read')}>Tìm quanh đây</Button>
+                  <Button onClick={() => chat('read')}>{t('study.lookAround')}</Button>
                 </>
               )}
             </>

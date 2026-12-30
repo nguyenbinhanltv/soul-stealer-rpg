@@ -36,16 +36,16 @@ export type Preset = {
   jade?: Jade;
 };
 export const recipes = {
-  link: [180, 36, 'Ô kỹ năng II', 'Phản đòn hồi 2 HP hoặc lướt hoàn 0,4 giây'],
-  sun: [480, 60, 'Nhật kiếm', 'Bình Minh · +8 lực'],
-  mist: [480, 60, 'Vũ kiếm', 'Sương Mai · +8 tốc'],
-  coal: [1200, 120, 'Bùa lửa', 'Bình Minh · +6% lực'],
-  pearl: [1200, 120, 'Ngọc trai', 'Sương Mai · +14 HP'],
-  anchor: [2880, 240, 'Đột phá I', 'Ô III · neo trụ hoặc gốc nhánh kia'],
-  form: [6000, 480, 'Đột phá II', 'Biến thể nhát ba · quét hoặc đâm'],
-  ink: [12000, 960, 'Mực thiên thanh', 'Hào quang của bậc thầy'],
-  dye: [0, 120, 'Nhuộm kiếm', 'Vệt kiếm hổ phách'],
-  shrine: [0, 300, 'Hoa đăng', 'Đèn sen bên bến'],
+  link: [180, 36],
+  sun: [480, 60],
+  mist: [480, 60],
+  coal: [1200, 120],
+  pearl: [1200, 120],
+  anchor: [2880, 240],
+  form: [6000, 480],
+  ink: [12000, 960],
+  dye: [0, 120],
+  shrine: [0, 300],
 } as const;
 export type Recipe = keyof typeof recipes;
 export type Hero = {
@@ -365,17 +365,14 @@ export type Impression = { source: string; pattern: number };
 export type Collection = { pouch: Impression[]; waiting: Impression[]; petals: number };
 export const pouchSize = 24;
 const petal = brings(say('receipts.petal'), { petal: 1 });
-const patternSaid = (i: number): Saying =>
+export const patternSaid = (i: number): Saying =>
   say('things.impression', {
     motif: numbered('motif', Math.floor(i / hues.length)),
     hue: numbered('hue', i % hues.length),
   });
-const motifs = ['Nguyệt', 'Trúc', 'Đào', 'Sen', 'Tuyết', 'Vân'];
-const hues = ['bạch', 'lam', 'hồng', 'tím', 'lục'];
-export const patterns = Array.from({ length: motifs.length * hues.length }, (_, i) => ({
-  name: motifs[Math.floor(i / hues.length)] + ' ' + hues[i % hues.length],
-  color: ['#eeeade', '#93bde8', '#e59db0', '#b5a0d2', '#8dc4ab'][i % hues.length],
-}));
+const motifs = 6;
+const hues = ['#eeeade', '#93bde8', '#e59db0', '#b5a0d2', '#8dc4ab'];
+export const patterns = Array.from({ length: motifs * hues.length }, (_, i) => ({ color: hues[i % hues.length] }));
 export const emptyBag = (): Collection => ({ pouch: [], waiting: [], petals: 0 });
 export function collect(bag: Collection, piece: Impression): Saying | undefined {
   if ([...bag.pouch, ...bag.waiting].some((p) => p.source === piece.source)) return;

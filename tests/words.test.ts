@@ -1,11 +1,10 @@
 /**
- * New text belongs in the dictionaries (`src/i18n`), in both languages. What was written before them is still being
- * moved, so words.json keeps how many texts each file says by itself, and no file may gain any. After moving some, and
- * where one has to stay in the code after all, `WORDS=write pnpm exec vitest run tests/words.test.ts` writes the
- * numbers down as they are, for the review to see.
+ * New text belongs in the dictionaries (`src/i18n`), in both languages. A few texts have to stay in the code: names that
+ * are kept in a save or sent by the server, and what only those who build the game read. words.json keeps how many each
+ * file says by itself, and no file may gain any. Where one more has to stay after all, and after moving some,
+ * `WORDS=write pnpm exec vitest run tests/words.test.ts` writes the numbers down as they are, for the review to see.
  *
- * The rules in `src/game` are left out, because their text is part of what the board server holds a run against. So is
- * `src/world`: the server says it too, and has no dictionaries.
+ * The rules in `src/game` are left out, because their text is part of what the board server holds a run against.
  */
 import { globSync, readFileSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -55,7 +54,7 @@ describe('text in the code', () => {
 it('is not written into the code any more than it was', () => {
   const now: Record<string, number> = {};
   const gained: string[] = [];
-  for (const path of globSync('src/{ui,engine,render,net,audio}/**/*.{ts,tsx}').sort()) {
+  for (const path of globSync('src/{ui,engine,render,net,audio,world}/**/*.{ts,tsx}').sort()) {
     const file = path.replaceAll('\\', '/');
     if (file.endsWith('.test.ts')) continue;
     const source = readFileSync(path, 'utf8');

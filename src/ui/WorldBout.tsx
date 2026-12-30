@@ -3,11 +3,12 @@ import { languageOf, type Say } from '../i18n';
 import { written } from '../i18n/phrase';
 import { useT } from '../i18n/useT';
 import { numbersOf } from '../world/bouts';
-import { current, familyName, presetCount, type Family, type Hero } from '../world/build';
+import { current, presetCount, type Family, type Hero } from '../world/build';
 import { wearing, type DuelView, type Pairing, type Rival, type Round, type Side } from '../world/versus';
 import { charmName, weaponName } from '../world/compare';
-import { voiceOf } from '../world/voice';
+import { thing } from '../world/say';
 import { Key } from './parts/Button';
+import { useWords } from './words';
 
 export const count = (n: number) => written(languageOf('world'), n);
 export const clock = (seconds: number) => Math.floor(seconds / 60) + ':' + String(Math.floor(seconds % 60)).padStart(2, '0');
@@ -62,13 +63,13 @@ export function setsOf(hero: Hero, even?: boolean, chosen?: Family) {
   const sets = hero.presets.slice(0, presetCount(hero)).map((_, i) => {
     const worn = wearing(hero, i),
       // The set he came with goes by the blade he has chosen for the match, and any other by its own first one.
-      blade = familyName[i === hero.active && chosen ? chosen : current(worn).pair[0]],
+      blade = thing(i === hero.active && chosen ? chosen : current(worn).pair[0]),
       { health, power } = numbersOf(worn, even);
     return { gear: even ? [blade] : [blade, weaponName(worn), charmName(worn)], health, power: Math.round(power * 10) / 10 };
   });
   const same = sets.map((a) => sets.findIndex((b) => JSON.stringify(a) === JSON.stringify(b)));
   // What all of them share tells none of them from the others.
-  const telling = sets[0].gear.map((part, k) => sets.some(({ gear }) => gear[k] !== part));
+  const telling = sets[0].gear.map((part, k) => sets.some(({ gear }) => gear[k].code !== part.code));
   return {
     alike: same.every((i) => !i),
     sets: sets.map((set, i) => ({ ...set, gear: set.gear.filter((_, k) => telling[k]), like: same[i] < i ? same[i] : undefined })),
@@ -78,7 +79,7 @@ type Choosing = { hero: Hero; even?: boolean; chosen?: Family; set: number; roun
 /** The own sets, for the round after this pause. */
 export function Sets({ hero, even, chosen, set, round, send }: Choosing) {
   const t = useT('world'),
-    say = voiceOf(hero),
+    say = useWords(hero),
     { sets, alike } = setsOf(hero, even, chosen);
   // Nobody who has only one set has anything to choose.
   if (sets.length < 2) return null;

@@ -6,6 +6,7 @@ import { HZ, key } from '../../src/world/protocol';
 import { camps, offset } from '../../src/world/shore';
 import { fighter } from './arena';
 import { actionTip, nextSoul, rebate, rebateCap } from '../../src/world/resources';
+import { shown } from './spoken';
 
 function ground(calling: Calling, preview = true, count = 0) {
   const z = new Zone('shore','resources',preview);
@@ -93,12 +94,12 @@ describe('the second button in area previews', () => {
       'I · 12','I · 12','II · 24','II · 24','I · 36','I · 36','II · 48','II · 48','',
     ]);
     const f = {...ground('sword').frame(), turn:120, chase:110, still:12};
-    expect(actionTip(f,'body')).toContain('Tá Lực');
-    expect(actionTip(f,'breath')).toContain('Truy Ảnh');
-    expect(actionTip({...f,cast:120},'breath')).not.toContain('Truy Ảnh');
-    expect(actionTip({...f,noTarget:true},'body')).toBe('Cần mục tiêu');
-    expect(actionTip(f,undefined)).toBe('Tĩnh Thủy');
-    expect(actionTip({...f,areaPreview:undefined},'body')).toBe('');
+    expect(shown(actionTip(f,'body'))).toContain('Tá Lực');
+    expect(shown(actionTip(f,'breath'))).toContain('Truy Ảnh');
+    expect(shown(actionTip({...f,cast:120},'breath'))).not.toContain('Truy Ảnh');
+    expect(shown(actionTip({...f,noTarget:true},'body'))).toBe('Cần mục tiêu');
+    expect(shown(actionTip(f,undefined))).toBe('Tĩnh Thủy');
+    expect(shown(actionTip({...f,areaPreview:undefined},'body'))).toBe('');
   });
 });
 

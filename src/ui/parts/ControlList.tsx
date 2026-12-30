@@ -6,6 +6,7 @@ import { nameOfKey } from '../../engine/keys';
 import { flags } from '../../flags';
 import type { Say } from '../../i18n';
 import { useT } from '../../i18n/useT';
+import type { ModeId } from '../../modes';
 import { useHud } from '../store';
 import { Key, useKeymap } from './Button';
 import { Icon, type IconName } from './icons';
@@ -92,12 +93,12 @@ function Keys({ sets, t }: { sets: readonly (readonly string[])[]; t: Say }) {
   ));
 }
 
-function PadKeys({ brand, parts, hold, t }: { brand: PadBrand; parts: readonly PadPart[]; hold: boolean; t: Say }) {
+function PadKeys({ brand, parts, hold, mode, t }: { brand: PadBrand; parts: readonly PadPart[]; hold: boolean; mode: ModeId; t: Say }) {
   return parts.map((part, i) => (
     <span key={part} className="controls__keys">
       {i > 0 && <span className="controls__or">{t('controls.or')}</span>}
       {hold && <span className="controls__or">{t('controls.hold')}</span>}
-      <PadKey brand={brand} part={part} />
+      <PadKey brand={brand} part={part} mode={mode} />
     </span>
   ));
 }
@@ -110,6 +111,8 @@ const Gesture = ({ sign, children }: { sign?: IconName; children: ReactNode }) =
 );
 
 interface ControlListProps {
+  /** Whose language it speaks. A mode besides the tower brings a list of its own. */
+  mode?: ModeId;
   controls?: readonly Control[];
   touch: boolean;
   /** Only what a first run needs, one way to do each. */
@@ -118,9 +121,8 @@ interface ControlListProps {
   hand?: Hand;
 }
 
-export function ControlList({ touch, controls, compact = false, hand }: ControlListProps) {
-  // The open world brings its own list, but has always shared the words between the keys.
-  const t = useT('tower');
+export function ControlList({ mode = 'tower', touch, controls, compact = false, hand }: ControlListProps) {
+  const t = useT(mode);
   const brand = useHud((s) => s.pad);
   const map = useKeymap(hand);
   const listed = (controls ?? towerControls(t)).filter((control) => !(compact && control.extra) && (brand ? partsOf(control, map) : touch ? control.touch : control.does ?? control.keys));
@@ -133,7 +135,7 @@ export function ControlList({ touch, controls, compact = false, hand }: ControlL
         return (
           <div key={action} className="controls__row">
             <dt>{action}</dt>
-            <dd>{brand ? <PadKeys brand={brand} parts={compact ? pad.slice(0, 1) : pad} hold={hold} t={t} /> : touch ? <Gesture sign={sign}>{gesture}</Gesture> : <Keys sets={compact ? sets.slice(0, 1) : sets} t={t} />}</dd>
+            <dd>{brand ? <PadKeys brand={brand} parts={compact ? pad.slice(0, 1) : pad} hold={hold} mode={mode} t={t} /> : touch ? <Gesture sign={sign}>{gesture}</Gesture> : <Keys sets={compact ? sets.slice(0, 1) : sets} t={t} />}</dd>
           </div>
         );
       })}

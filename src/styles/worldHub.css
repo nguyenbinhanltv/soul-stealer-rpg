@@ -936,6 +936,10 @@
     --coin: 52px;
     --read: 116px;
   }
+  /* No room beside the page. */
+  .world .hub-page:is(.hub-market, :has(.world-confirm)) .hub-level {
+    max-width: 122px;
+  }
   /* The way back lies in the lower corner, so the readout keeps to the upper one with a mouse too. */
   .world .hub-page:is(.hub-market, :has(.world-confirm)) .hub-safety .hub-vital {
     top: var(--north);

@@ -13,33 +13,14 @@ import { distance, toward, type Point } from './shore';
  * jump back. A fighter without a calling is a swordsman, which is how everybody fought before there was a choice. */
 export const callings = ['sword', 'fist', 'seal'] as const;
 export type Calling = (typeof callings)[number];
-export type Way = 'Võ đạo' | 'Luyện khí';
+/** The way of the body or of the breath. */
+export type Way = 'martial' | 'inner';
+/** `name` is what the server calls a class. A page has it from the glossary. */
 export const craftsmen = {
-  sword: {
-    name: 'Kiếm Sĩ',
-    way: 'Luyện khí',
-    health: 120,
-    poise: 30,
-    line: 'Chém gần, phóng hai phi kiếm đánh xa.',
-    price: 'Phải chia tay giữa chém và phóng.',
-  },
-  fist: {
-    name: 'Võ phu',
-    way: 'Võ đạo',
-    health: 140,
-    poise: 40,
-    line: 'Lao vào sát người, đánh liền hai nắm đấm.',
-    price: 'Không có đòn xa.',
-  },
-  seal: {
-    name: 'Trận sư',
-    way: 'Luyện khí',
-    health: 105,
-    poise: 24,
-    line: 'Vẽ phù từ xa, dụ địch vào trận đã bày.',
-    price: 'Mỏng, yếu khi địch không vào trận.',
-  },
-} as const satisfies Record<Calling, { name: string; way: Way; health: number; poise: number; line: string; price: string }>;
+  sword: { name: 'Kiếm Sĩ', way: 'inner', health: 120, poise: 30 },
+  fist: { name: 'Võ phu', way: 'martial', health: 140, poise: 40 },
+  seal: { name: 'Trận sư', way: 'inner', health: 105, poise: 24 },
+} as const satisfies Record<Calling, { name: string; way: Way; health: number; poise: number }>;
 const rests = (c: Calling) => secondsOf(second[c].cooldown);
 const blade = {
   /** Metres of a normal blow, of a third one thrust or swept wider, and from where on it starts by itself. */

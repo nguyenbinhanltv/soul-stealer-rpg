@@ -18,6 +18,7 @@ import { profile } from '../world/progression';
 import { level } from '../world/build';
 import type { Calling } from '../world/callings';
 import type { Rehearsal } from '../world/rehearsal';
+import type { Word } from '../world/say';
 
 import { speak } from '../i18n';
 import { flags } from '../flags';
@@ -164,7 +165,7 @@ export class WorldApp {
   constructor(
     private host: HTMLElement,
     receive: (msg: Reply) => void,
-    state: (s: string) => void,
+    state: (s: Word) => void,
     private shortcut: (k: string) => void,
   ) {
     const settings = hud.get().settings;

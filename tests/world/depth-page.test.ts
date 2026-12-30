@@ -8,8 +8,11 @@ import { ferryman, narrow, roads, type Art } from '../../src/world/arts';
 import { freshHero, type Hero } from '../../src/world/build';
 import { features, unlock } from '../../src/world/journey';
 import type { Frame, Pose } from '../../src/world/protocol';
+import { say, type PlainCode } from '../../src/world/say';
 import { places, type Point } from '../../src/world/shore';
-import { spoken } from './spoken';
+import { shown, spoken } from './spoken';
+
+const line = (code: PlainCode) => shown(say(code));
 
 const nothing = () => {};
 function master(change: (h: Hero) => void = nothing, xp = 108000) {
@@ -81,17 +84,17 @@ it('offers the bridge for the variant first and the question below it, then keep
   for (const a of ['body', 'breath', 'ward'] as Art[]) {
     const hero = master((h) => (arts(h).kits[0].art = a)),
       p = page(WorldArts, hero);
-    expect(p.text).toContain('Thông Huyền · Biến thể\n' + narrow[a]);
+    expect(p.text).toContain('Thông Huyền · Biến thể\n' + line(narrow[a]));
     expect(p.names).toContain('Mượn bộ và lên cầu');
     expect(p.text).toContain('Bài tập từng bước cũng mở biến thể.');
     arts(hero).alternate = [a];
     const known = page(WorldArts, hero);
-    expect(known.names).toContain(narrow[a]);
+    expect(known.names).toContain(line(narrow[a]));
     expect(known.names).not.toContain('Mượn bộ và lên cầu');
     // Below the realm nothing of it is named.
     arts(hero).alternate = [];
     hero.xp = 39000;
-    expect(page(WorldArts, hero).text).not.toContain(narrow[a]);
+    expect(page(WorldArts, hero).text).not.toContain(line(narrow[a]));
   }
 });
 it('sets a saved stance up again, with the question beside it', () => {
@@ -145,7 +148,7 @@ it('shows the old road until it is walked, then the own order with its version a
     page((() => h(Joining, { hero, here, send: nothing })) as ComponentType<AdventureProps>, hero);
   let p = look();
   expect(p.unmet).toEqual(['Đi lại đường trúc trong ba hoàn cảnh trước.']);
-  for (const [name, text] of roads) expect(p.text).toContain(name + ' · ' + text);
+  for (const [name, text] of roads) expect(p.text).toContain(line(name) + ' · ' + line(text));
   expect(p.names).toEqual(['Lên đường', 'Lên đường', 'Lên đường']);
   arts(hero).ways = [0];
   arts(hero).lanterns = { ward: { ticks: 1, hits: 0, home: true } };

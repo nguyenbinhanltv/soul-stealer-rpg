@@ -28,7 +28,7 @@ import { localActions } from '../../src/ui/WorldPanels';
 import { Region, type RegionEvent } from '../../server/world/region';
 import { initial } from '../../server/world/store';
 import { textOf } from '../../src/world/say';
-import { spoken } from './spoken';
+import { shown, spoken } from './spoken';
 /** Without callings every specialty is open to every fighter. */
 const shared = features.filter((f) => f !== 'classes');
 const dummy = { ...places.dummy, area: 'shore' as const },
@@ -550,7 +550,7 @@ it.each(['shore', 'lake'] as const)('lets the variant choose which end to guard 
       // Another post may be nearer than six metres. Then the first of the two is the one on offer.
       Object.assign(self, { x: post.x, z: post.z, combat: 0 });
       const nearby = localActions({ hero: self.hero, frame: { area } as Frame, self }),
-        offers = nearby.filter(([cmd]) => cmd.startsWith('ward:'));
+        offers = nearby.filter(([cmd]) => cmd.startsWith('ward:')).map(([cmd, said]) => [cmd, shown(said)]);
       const at = offers[0][0].split(':')[1];
       expect(offers).toEqual(
         two

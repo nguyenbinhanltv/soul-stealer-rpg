@@ -8,7 +8,11 @@ import { newFriends, notices, trialTime, type Guild, type HallView } from '../..
 import { features, unlock } from '../../src/world/journey';
 import { firstLook } from '../../src/world/pages';
 import type { Frame, Pose } from '../../src/world/protocol';
+import { numbered } from '../../src/world/say';
 import { newRecord, ringCenter, type Banner } from '../../src/world/versus';
+import { shown } from './spoken';
+
+const notice = (i: number) => shown(numbered('notice', i));
 
 // Asks the browser, which there is none of here.
 vi.mock('../../src/ui/hooks', async (original) => ({ ...(await original<object>()), useMediaQuery: () => false }));
@@ -105,11 +109,11 @@ it('shows the guild of somebody nearby with the way in, and to a member only wha
     ...{ closed: false, asked: false, invited: false },
   };
   const near = { near: [{ id: 'far', name: 'Tùng', guild }] };
-  const stranger = community(hero(), view(undefined, near), { tab: 'Quanh đây' });
+  const stranger = community(hero(), view(undefined, near), { tab: 'near' });
   expect(stranger).toMatch(/Hội Sen · othe · 7\/24/);
   expect(stranger).toContain('Thường có mặt · ');
   expect(stranger).toContain('[Xin gia nhập');
-  const member = community(hero(1), view(book(), near), { tab: 'Quanh đây' });
+  const member = community(hero(1), view(book(), near), { tab: 'near' });
   expect(member).toContain('Hội Sen');
   expect(member).not.toContain('Xin gia nhập');
 });
@@ -168,7 +172,7 @@ it('locks all that the server refuses to a guild that waits to be dissolved, and
   };
   const works = [
     ...['Góp bản Nét trúc', 'Góp đèn · 1 điểm', 'Góp phôi khóa · 3 điểm', 'Góp công dẫn đường · 10 điểm'],
-    ...['Duyệt đơn', 'Từ chối', 'Nhận chức', 'Hủy đề cử', notices[0]],
+    ...['Duyệt đơn', 'Từ chối', 'Nhận chức', 'Hủy đề cử', notice(0)],
   ];
   const open = community(o, all()),
     closing = community(o, all(now + hour));
@@ -182,9 +186,9 @@ it('locks all that the server refuses to a guild that waits to be dissolved, and
   // Nothing waits at the dock, nobody can be asked in, and no war can be set.
   const away = { self: { id: 'a', name: 'An', x: 0, z: 60 } as unknown as Pose };
   expect(community(o, all(now + hour), away)).not.toContain('Chỉ đường về bến');
-  expect(community(o, all(), { tab: 'Quanh đây' })).toContain('[Mời vào bang');
-  expect(community(o, all(now + hour), { tab: 'Quanh đây' })).not.toContain('Mời vào bang');
-  const war = (hall: HallView) => text(html(h(WorldVersus, { ...scene(o, hall), tab: 'Chiến bang' })));
+  expect(community(o, all(), { tab: 'near' })).toContain('[Mời vào bang');
+  expect(community(o, all(now + hour), { tab: 'near' })).not.toContain('Mời vào bang');
+  const war = (hall: HallView) => text(html(h(WorldVersus, { ...scene(o, hall), tab: 'war' })));
   expect(war(all())).toContain('Hẹn sau');
   expect(war(all(now + hour))).toContain('Bang đang chờ giải tán');
   expect(war(all(now + hour))).not.toContain('Hẹn sau');
@@ -199,8 +203,8 @@ it('founds a guild only at the dock and after the bell', () => {
 });
 it('does not offer to hang the notice that hangs already', () => {
   const page = community(hero(2), view(book({ message: 2 })));
-  expect(page).toContain('Đang treo · ' + notices[2]);
-  notices.forEach((n, i) => expect(page).toContain((i === 2 ? '[x ' : '[') + n));
+  expect(page).toContain('Đang treo · ' + notice(2));
+  for (const i of notices) expect(page).toContain((i === 2 ? '[x ' : '[') + notice(i));
 });
 
 const banner = (change: Partial<Banner> = {}): Banner => ({
@@ -208,7 +212,7 @@ const banner = (change: Partial<Banner> = {}): Banner => ({
   ...{ confirmed: true, squads: [['x', 'y'], []], subs: [null, null] },
   ...change,
 });
-const versus = (o: ReturnType<typeof hero>, war?: Banner, frame: Partial<Frame> = {}, tab = 'Chiến bang') =>
+const versus = (o: ReturnType<typeof hero>, war?: Banner, frame: Partial<Frame> = {}, tab = 'war') =>
   text(html(h(WorldVersus, { ...scene(o, view(book(), { war }), frame), tab })));
 it('offers the place of a substitute, also to somebody who finds the squad full', () => {
   const page = versus(hero(1), banner());
@@ -225,14 +229,14 @@ it('offers the place of a substitute, also to somebody who finds the squad full'
   const recruit = book();
   Object.assign(recruit.members[1], { since: now - hour, trial: now - hour + trialTime });
   const late = text(
-    html(h(WorldVersus, { ...scene(hero(0), view(recruit, { war: banner() })), tab: 'Chiến bang' })),
+    html(h(WorldVersus, { ...scene(hero(0), view(recruit, { war: banner() })), tab: 'war' })),
   );
   expect(late).toContain('Ở bang đủ 72 giờ mới giữ đèn · Còn');
   expect(late).not.toContain('Đăng ký thay người');
 });
 it('tells somebody who was put back to recruit how long that lasts and who can end it', () => {
   const g = book(),
-    page = () => text(html(h(WorldVersus, { ...scene(hero(0), view(g, { war: banner() })), tab: 'Chiến bang' })));
+    page = () => text(html(h(WorldVersus, { ...scene(hero(0), view(g, { war: banner() })), tab: 'war' })));
   Object.assign(g.members[1], { since: now - 100 * 24 * hour, trial: now + trialTime });
   expect(page()).toContain('Tân binh chưa được giữ đèn · Còn 72 giờ, hoặc phó bang nhận làm thành viên');
   expect(page()).not.toContain('Đăng ký thay người');
@@ -246,7 +250,7 @@ const sub = (ready: boolean) => ({ challenge: { peers: [], sub: { ready, left: 4
 it('locks the dates of a war away from the dock', () => {
   const far = { self: { id: 'a', name: 'An', x: 0, z: 40 } as unknown as Pose };
   const page = (o: ReturnType<typeof hero>, war?: Banner, more: object = {}) =>
-    text(html(h(WorldVersus, { ...scene(o, view(book(), { war })), ...more, tab: 'Chiến bang' })));
+    text(html(h(WorldVersus, { ...scene(o, view(book(), { war })), ...more, tab: 'war' })));
   const line = 'Hẹn giờ và giữ đèn tại Bến Đèn.';
   for (const [war, label] of [
     [banner(), 'Đăng ký thay người'],
@@ -297,7 +301,7 @@ it('lists every opponent of a result with block and report, wherever they are', 
     },
   ];
   o.journey!.friends!.blocks = [{ id: 'q', name: 'Đông' }];
-  const page = versus(o, undefined, { area: 'lake' }, 'Kết quả');
+  const page = versus(o, undefined, { area: 'lake' }, 'results');
   expect(page).toMatch(/Tùng \[Chặn.*\[Báo cáo trận.*Đông Đã chặn/);
   expect(page.match(/Báo cáo trận/g)).toHaveLength(2);
 });
