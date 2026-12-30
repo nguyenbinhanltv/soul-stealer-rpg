@@ -647,9 +647,10 @@
     align-content: start;
     gap: var(--space-5);
   }
+  /* It stands under the corner, whose buttons reach a little further down than the name of the game. */
   .lobby__box {
     align-content: start;
-    margin: 0;
+    margin: 2px 0 0;
   }
   .lobby__invite {
     --in: 0px;
