@@ -129,23 +129,33 @@ Cờ `relics` bật phần này, mặc định tắt. Khi tắt, mọi con số 
 | Áo Mây Trôi | Tự chọn | Đỡ chuẩn xong là lướt lại được ngay. |
 | Ngọc Giọt Sương | Tự chọn | Nhặt hồn là lướt lại được ngay. |
 | Ngọc Lặng | Tự chọn | Tĩnh Thủy không tự tắt, nhưng chỉ dùng được cho một đòn. |
-| Áo Giữ Than | Thợ giữ than | Còn tư thế thì không đòn nào của bạn bị ngắt. |
+| Áo Giữ Than | Thợ giữ than | Nửa phút một lần, trúng đòn khi còn tư thế thì đòn bạn đang ra không bị ngắt. |
 | Áo Bóng Lò | Bóng lò | Lướt được hai lần liền, lần thứ hai chỉ để né. |
-| Áo Đưa Đò | Người đưa đò | Ngoài bãi, mỗi lúc chỉ một con quái ra đòn vào bạn. |
-| Ngọc Song Đăng | Đôi hộ đăng | Trong một giây rưỡi sau khi đỡ chuẩn, không đòn nào khác chạm được bạn. |
+| Áo Đưa Đò | Người đưa đò | Ngoài bãi, mỗi lúc nhiều nhất hai con quái ra đòn vào bạn. |
+| Ngọc Song Đăng | Đôi hộ đăng | Trong một giây rưỡi sau khi đỡ chuẩn, trúng đòn khác cũng không mất máu. |
 | Ngọc Vọng Chuông | Chủ chuông | Trong hai giây sau khi mất máu, đánh trúng kẻ gây ra là lấy lại một phần ba. |
 | Ngọc Giao Long | Giao Long, cần cờ `lords` | Nước không cuốn được bạn và băng không làm bạn trượt chân. |
 | Áo Vạn Cốt | Vạn Cốt, cần cờ `lords` | Đòn của quái đáng lẽ hạ bạn chỉ để bạn còn 1 HP, hồi đầy rồi mới được thêm lần nữa. |
 | Ngọc Hồ Ly | Cửu Vĩ Hồ, cần cờ `lords` | Ngoài bãi, bốn giây không đánh trúng ai thì bạn lướt là quái đang đuổi mất dấu bạn. |
 
-**Đo bằng bot ngày 29/12/2026**, `node scripts/verify/world-relics.mjs --seeds=16 --hunts=12`: ba lớp, bảy lối đánh, 16 trận với mỗi thủ lĩnh và 12 lượt săn trong rừng trúc cho mỗi bộ. Mỗi bộ so với chính lối đánh ấy khi không mặc gì. Tổng năm thủ lĩnh, từng thủ lĩnh và rừng trúc đều không được nhanh hơn 5%, vượt là lệnh báo lỗi. Cặp đo ở hai lối nhanh nhất, riêng cặp có Áo Bóng Lò đo ở cả bảy lối.
+**Đo bằng bot ngày 30/12/2026**, `node scripts/verify/world-relics.mjs --lords=0,1,2,3,4,5,6,7 --seeds=12 --hunts=24 --pairs=0`, mọi tính năng bật: ba lớp với bốn chiêu, bảy lối đánh, 12 trận với mỗi thủ lĩnh, 24 lượt săn trong rừng trúc cho mỗi món, máy i5-12400F, node v24.22.3, 51 phút. Mỗi món so với chính lối đánh ấy khi không mặc gì. Tổng các thủ lĩnh, từng thủ lĩnh và rừng trúc đều không được nhanh hơn 5%, vượt là lệnh báo lỗi. Trước một thủ lĩnh, 12 hạt giống còn lệch khoảng 3%, nên ô nào vượt 5% ở đó được đánh lại với 48 hạt giống và lấy số ấy. Lần này có một ô: Trận sư lướt và đuổi với Ngọc Giao Long ở Người đưa đò, 5,4% rồi −0,4%.
 
-- Cộng cả năm thủ lĩnh, nhanh nhất là Kiếm tu hay lỡ nhịp với Áo Giữ Than, 1,8%.
-- Từng thủ lĩnh, nhanh nhất là Võ phu hay lỡ nhịp với Áo Giữ Than ở Đôi hộ đăng, 3,3%. Với cặp, nhanh nhất là Võ phu với Ngọc Song Đăng ở cùng trận, 2,8%, áo nào cũng vậy.
-- Săn rừng trúc, nhanh nhất là Kiếm tu vừa đỡ vừa đuổi với Áo Đưa Đò, 3,8%.
-- Áo Bóng Lò không làm ai nhanh hơn chính mình quá 1,8% ở một thủ lĩnh hay 1,7% trong rừng trúc. Người lướt giỏi mà đỡ kém mất ít máu hơn 2% tới 12% trước thủ lĩnh và 16% tới 46% trong rừng trúc. Người đỡ giỏi không được gì thêm.
-- Ngọc Vọng Chuông giúp nhiều nhất về máu: người đỡ tốt mất 16 thay vì 32 máu mỗi phút trước thủ lĩnh. Người hay lỡ nhịp thắng 44 tới 52 trong 80 trận thay vì 16 tới 33. Đỡ tốt mà không mặc gì vẫn thắng 78 trong 80, nên không món nào là bắt buộc.
-- Áo Đưa Đò giảm máu mất trong rừng trúc từ 28 xuống 6 mỗi phút với Kiếm tu hay lỡ nhịp, không đổi gì trong phụ bản.
+Ba món từng vượt 5% khi có ngã và bốn chiêu. Đổi lúc luật có tác dụng, không đổi số nào của đòn đánh:
+
+| Món | Trước | Sau | Nhanh nhất trước | Nhanh nhất sau |
+| --- | --- | --- | ---: | ---: |
+| Áo Giữ Than | Còn tư thế thì không đòn nào bị ngắt | Nửa phút một lần | 9,4% (Trận sư, Đôi hộ đăng) | 4,9% (Trận sư, Người đưa đò) |
+| Ngọc Song Đăng | Sau khi đỡ chuẩn, không đòn nào chạm được trong 1,5 giây | Đòn vẫn chạm và vẫn ngắt, chỉ không mất máu | 10,2% (Kiếm Sĩ, Đôi hộ đăng) | 1% (Võ phu, rừng trúc) |
+| Áo Đưa Đò | Mỗi lúc một con quái ra đòn | Mỗi lúc nhiều nhất hai con | 7,2% (Võ phu, rừng trúc) | 3,1% (Kiếm Sĩ, rừng trúc) |
+
+- **Áo Giữ Than, đã thử:** để đòn nặng ngắt được thì món này không còn tác dụng ở thủ lĩnh nào. Chỉ khi còn trên nửa tư thế: 6,2%. Chỉ khi đầy tư thế: 9,6%. Có lại sau mỗi lần đỡ chuẩn: 8,4%. Mỗi 10, 15, 20, 25, 30 giây: 6,3%, 7,5%, 5,8%, 4,8%, 4,8% với 12 hạt giống. Với 48 hạt giống ở hai thủ lĩnh có số cao nhất, mỗi 10, 15, 20 giây còn 4,7%, 3,8%, 3,4%. Chọn 30 giây để lượt đo 12 hạt giống cũng không ô nào quá 5%.
+- **Áo Đưa Đò, đã thử:** chỉ khi còn dưới nửa máu thì không đỡ được gì. Chỉ tính quái chưa bị đánh: 5,2%. Hai con mỗi lúc vẫn giữ được việc chính của áo là đỡ mất máu.
+- Cộng cả tám thủ lĩnh, nhanh nhất là Trận sư vừa đỡ vừa đuổi với Áo Giữ Than, 1,4%. Săn rừng trúc, nhanh nhất là Kiếm Sĩ vừa đỡ vừa đuổi với Áo Đưa Đò, 3,1%.
+- Áo Đưa Đò giảm máu mất trong rừng trúc của người hay lỡ nhịp: Kiếm Sĩ từ 39 xuống 19 mỗi phút, Võ phu từ 53 xuống 30, Trận sư từ 7,5 xuống 3. Không đổi gì trong phụ bản.
+- Ngọc Song Đăng giảm máu mất trước thủ lĩnh của người đỡ tốt từ 24 xuống 18–19 mỗi phút, và thắng Đôi hộ đăng 12 trong 12 trận thay vì 6 tới 9.
+- Ngọc Vọng Chuông giúp nhiều nhất về máu: người đỡ tốt mất 12 tới 15 thay vì 24 máu mỗi phút trước thủ lĩnh. Đỡ tốt mà không mặc gì vẫn thắng 90 tới 93 trong 96 trận, nên không món nào là bắt buộc.
+
+Lượt trước đó, ngày 29/12/2026 với một chiêu (`--seeds=16 --hunts=12`), là lượt cuối đo cả cặp áo và ngọc. Cặp nhanh nhất là Võ phu với Ngọc Song Đăng ở Đôi hộ đăng, 2,8%, áo nào cũng vậy. Áo Bóng Lò không làm ai nhanh hơn chính mình quá 1,8% ở một thủ lĩnh hay 1,7% trong rừng trúc. Người lướt giỏi mà đỡ kém mất ít máu hơn 2% tới 12% trước thủ lĩnh và 16% tới 46% trong rừng trúc. Người đỡ giỏi không được gì thêm.
 
 `node scripts/verify/world-dungeons.mjs --worn=<áo>,<ngọc>` đo thu nhập phụ bản khi cả nhóm mặc cùng bộ và có đủ năm hồn. Cả 29 bộ, đơn và đôi, cho cao nhất 1.116 tu vi mỗi giờ, dưới mức 1.122 cho phép.
 
