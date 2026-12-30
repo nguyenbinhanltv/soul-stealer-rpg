@@ -20,7 +20,7 @@ import { hud, INITIAL_HUD, type GameCommands } from '../src/ui/store';
 import { craftsmen } from '../src/world/callings';
 import { realms } from '../src/world/progression';
 import { voice } from '../src/world/voice';
-import { foreign } from './names';
+import { foreign, strange } from './names';
 import { stage } from './world/stage';
 
 const en = { ...fetchedEnglish, ...englishOpenWorld, carried: englishCarried };
@@ -64,10 +64,14 @@ describe('the dictionaries', () => {
           }
     expect(Object.keys(vietnamese.glossary)).toEqual(Object.keys(en.glossary));
   });
-  it('leave nothing but names in Vietnamese on an English page', () => {
-    const left = Object.entries(books.en).flatMap(([area, lines]) =>
-      Object.entries(lines).flatMap(([key, phrase]) =>
-        (typeof phrase === 'string' ? [phrase] : Object.values(phrase as object)).flatMap((line) => foreign(line).map((word) => `${area}.${key}: ${word}`)),
+  it('leave nothing but names of the other language on a page', () => {
+    const left = (['en', 'vi'] as const).flatMap((language) =>
+      Object.entries(books[language]).flatMap(([area, lines]) =>
+        Object.entries(lines).flatMap(([key, phrase]) =>
+          (typeof phrase === 'string' ? [phrase] : Object.values(phrase as object)).flatMap((line: string) =>
+            (language === 'en' ? foreign(line) : strange(line.replace(/\{\w+\}/g, ' '))).map((word) => `${language} ${area}.${key}: ${word}`),
+          ),
+        ),
       ),
     );
     expect(left).toEqual([]);

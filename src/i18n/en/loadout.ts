@@ -64,7 +64,7 @@ export default area({
   toForge: 'Go to the forge at Bến Đèn to change your gear.',
   chooseWay: 'Choose your way',
   fortyFirst: 'Defeat 40 enemies for 40 {unit}.',
-  roots: 'Focus gives you more time for the next perfect parry. Pursuit gives you more time to follow a dash with the third blow. You may change your branch for free.',
+  roots: '{guard} gives you more time for the next perfect parry. {dash} gives you more time to follow a dash with the third blow. You may change your branch for free.',
   noRoot: 'No branch chosen',
   then: 'then',
   toAnchor: 'Slot III · Change to the anchor',

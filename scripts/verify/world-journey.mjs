@@ -57,7 +57,7 @@ try {
     await steer();
     await p.use(visible, { press: () => keys.press('c', { delay: 55 }), ms: 4000 });
     if (what === 'root') {
-      await page.getByRole('button', { name: /Phản Kiếm · Focus/ }).click();
+      await page.getByRole('button', { name: 'Phản Kiếm', exact: true }).click();
       await until(ok, 'First technique did not settle');
       await page.keyboard.press('Escape');
     }

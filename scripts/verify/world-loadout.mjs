@@ -33,7 +33,7 @@ try {
     await wait(360);
   };
   await page.keyboard.press('q');
-  await act('Lướt Kiếm · Pursuit');
+  await act('Lướt Kiếm');
   await act('36 tro', 36);
   await act('240 tro', 240);
   await act('480 tro', 480);

@@ -549,7 +549,7 @@ it('locks the button that commits on every page while its command is on its way'
   hero.rootKnown = true;
   const forge = html(h(Forge, { ...at, tab: 'skills', setTab: nothing, sending: 'pursuit' }));
   expect(forge.match(/aria-disabled="true"/g)).toHaveLength(1);
-  expect(forge).toMatch(/aria-disabled="true"[^>]*>Lướt Kiếm · Pursuit/);
+  expect(forge).toMatch(/aria-disabled="true"[^>]*>Lướt Kiếm</);
 });
 
 it('keeps a typed price with its own lot, and the shelf somebody looked at', () => {
