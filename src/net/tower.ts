@@ -113,6 +113,9 @@ function remember(change: (memory: Memory) => Memory): void {
   }
 }
 
+/** Whether what this browser has of the Tower is that of this account. */
+export const belongsTo = (account: string): boolean => memory().tie?.account === account;
+
 /** There is nothing to talk to: no feature, or nobody is signed in. */
 class Off extends Error {}
 class Away extends Error {}

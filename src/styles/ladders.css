@@ -1,0 +1,40 @@
+/* The profile: three ladders beside each other, and one under the other where there is no room for that. What is a
+ * player's own is cold blue. */
+@import './screens.css';
+
+.ladders {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-7) var(--space-5);
+}
+@media (--upright) {
+  .ladders {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.ladders__one {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+}
+.ladders__one :is(h3, p) {
+  margin: 0;
+}
+.ladders__at {
+  font-size: var(--type-5);
+  line-height: 1.25;
+}
+.ladders__about {
+  color: var(--text-soft);
+  font-size: var(--type-2);
+}
+.ladders__one .meter__fill {
+  background: rgb(var(--soul));
+}
+.ladders__one .ladder__note {
+  padding: 0;
+}
+.ladders__season {
+  grid-column: 1 / -1;
+  margin: 0;
+}

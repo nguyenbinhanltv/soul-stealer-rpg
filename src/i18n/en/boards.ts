@@ -2,8 +2,6 @@
 import { area } from '../phrase';
 
 export default area({
-  tabs: 'Boards',
-  dungeons: 'Dungeons',
   byRealm: 'Ranked by cultivation. On a tie, whoever got there first stands higher. Updated every minute.',
   byTime: 'Only the time spent fighting counts, and the same party has to clear every fight. Clears from before this board have no time.',
 

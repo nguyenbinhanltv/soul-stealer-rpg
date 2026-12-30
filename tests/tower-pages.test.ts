@@ -13,6 +13,7 @@ import { Menu } from '../src/ui/screens/Menu';
 import { TowerHub } from '../src/ui/screens/TowerHub';
 import { blankProfile } from '../src/tower/profile';
 import { hud, INITIAL_HUD, useHud, type GameCommands, type HudState } from '../src/ui/store';
+import { comeByGate, isLeaving } from '../src/ui/towerGate';
 import type { TowerPage } from '../src/ui/towerPages';
 import { stage } from './world/stage';
 
@@ -83,6 +84,36 @@ describe('the pages over a fight that stands still', () => {
     expect(saves()).toBeDefined();
     await to({ tower: { state: 'off' } });
     await page.leave();
+  });
+
+  it('show the way back to whoever has come by the gate at Bến Đèn, once a run is on or over', async () => {
+    const asked: string[] = [];
+    const heard = new Proxy({}, { get: (_, name) => (name === 'tower' ? tower : () => void asked.push(String(name))) }) as GameCommands;
+    const row = (page: Awaited<ReturnType<typeof stage>>) => page.each('LI').find((li) => page.text(li).startsWith('Back to Bến Đèn'));
+    const menu = () => h(TowerHub, { game: heard, open: true, touch: false, linger: 700 });
+    hud.set({ screen: 'paused', settingsOpen: true, trail: at('menu'), wave: 7 });
+    try {
+      const usual = await stage(menu);
+      expect(row(usual)).toBeUndefined();
+      await usual.leave();
+      comeByGate(true);
+      const page = await stage(menu);
+      expect(page.text(row(page)!)).toBe('Back to Bến ĐènThis run ends here. You will stand at the gate of Bến Đèn again.');
+      await page.press(page.text(row(page)!));
+      expect([asked, isLeaving()]).toEqual([['toTitle'], true]);
+      await page.leave();
+      const over = await stage(() => h(Fallen, { game: heard, open: true, touch: false }));
+      await over.press('Back to Bến Đèn');
+      expect(asked).toEqual(['toTitle', 'toTitle']);
+      // Before a run the lobby itself offers it.
+      await over.leave();
+      hud.set({ screen: 'title' });
+      const lobby = await stage(menu);
+      expect(row(lobby)).toBeUndefined();
+      await lobby.leave();
+    } finally {
+      comeByGate(false);
+    }
   });
 
   it.each(['en', 'vi'] as const)('say everything in %s, wherever they lie', async (language) => {

@@ -115,6 +115,7 @@ async function seed(path) {
   if (!path) {
     await seedTowers(sql, player.id);
     await seedRanks(sql, player.id);
+    await seedTask(sql, player.id);
   }
   return player;
 }
@@ -139,6 +140,20 @@ async function seedRanks(sql, fighter) {
      select id,'arena/'||(select match from world_rank_match where why is null),'ranked','Võ Đài · +20 tro',(hero->>'version')::int+1,(hero->>'xp')::int,(hero->>'ash')::int+20
      from world_character where id=$1`,
     [fighter],
+  );
+  await sql(
+    "update world_character set hero=hero||jsonb_build_object('ash',(hero->>'ash')::int+20,'version',(hero->>'version')::int+1) where id=$1",
+    [fighter],
+  );
+}
+/** A task of some day that has brought its ash. It is a line of the journal and nothing else. */
+async function seedTask(sql, fighter) {
+  const said = { code: 'tasks.paid', params: { task: { code: 'tasks.wins' }, ash: 20 } };
+  await sql(
+    `insert into world_receipt(character_id,source,command,message,revision,xp,ash,detail)
+     select id,'task/20800/wins','task','Việc trong ngày: Thắng trận · +20 tro',(hero->>'version')::int+1,(hero->>'xp')::int,(hero->>'ash')::int+20,$2
+     from world_character where id=$1`,
+    [fighter, { said: [said], came: { ash: 20 } }],
   );
   await sql(
     "update world_character set hero=hero||jsonb_build_object('ash',(hero->>'ash')::int+20,'version',(hero->>'version')::int+1) where id=$1",

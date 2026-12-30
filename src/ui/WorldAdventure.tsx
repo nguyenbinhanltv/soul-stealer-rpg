@@ -22,6 +22,10 @@ import { WorldPlan } from './WorldPlan';
 import { WorldRelics } from './WorldRelics';
 import type { PlainKey } from '../i18n';
 import { WorldBoards } from './WorldBoards';
+import { flags } from '../flags';
+import { chosen } from '../world/callings';
+import { Ladders } from './profile/Ladders';
+import { Tasks } from './tasks/Tasks';
 import { useT } from '../i18n/useT';
 import { Button } from './parts/Button';
 export const chapters = {
@@ -44,6 +48,8 @@ export const chapters = {
   relics: 'relics.title',
   hunts: 'hunts.title',
   boards: 'glossary.leaderboard',
+  profile: 'ladders.title',
+  tasks: 'tasks.title',
 } as const satisfies Record<string, PlainKey>;
 export type Page = keyof typeof chapters;
 /** Pages that read what is only there while a feature is on. It can go off while the page is open. */
@@ -55,7 +61,7 @@ const needs: Partial<Record<Page, Feature>> = {
   stable: 'pets',
   relics: 'relics',
   hunts: 'hunts',
-  boards: 'boards',
+  tasks: 'daily_tasks',
 };
 export type AdventureProps = {
   hero: Hero;
@@ -85,11 +91,29 @@ function Closed({ page, open }: { page: Page } & Pick<AdventureProps, 'open'>) {
     </>
   );
 }
+/** With the hub there is one page of boards for all modes, whether or not the open world has any. */
+const boardsOpen = (hero: Hero) => flags.hub || enabled(hero, 'boards');
 /** The way to them from the pages that have been there longer. */
-export const Boards = ({ open }: Pick<AdventureProps, 'open'>) => <Button onClick={() => open('boards')}>{useT('world')(chapters.boards)}</Button>;
+export function Boards({ hero, open }: Pick<AdventureProps, 'hero' | 'open'>) {
+  const t = useT('world');
+  return (
+    <>
+      {flags.hub && <Button onClick={() => open('profile')}>{t(chapters.profile)}</Button>}
+      {boardsOpen(hero) && <Button onClick={() => open('boards')}>{t(chapters.boards)}</Button>}
+      {enabled(hero, 'daily_tasks') && <Button onClick={() => open('tasks')}>{t(chapters.tasks)}</Button>}
+    </>
+  );
+}
+/** How far he is, in all three modes. */
+function Profile({ hero }: Pick<AdventureProps, 'hero'>) {
+  const { journey } = hero;
+  return <Ladders mode="world" who={{ xp: hero.xp, passed: journey?.active ? journey.book.passed : undefined, calling: chosen(hero) }} />;
+}
 export function WorldAdventure({ page, ...args }: AdventureProps & { page: Page }) {
   const need = needs[page],
     closed = <Closed page={page} open={args.open} />;
+  if (page === 'profile') return <Profile hero={args.hero} />;
+  if (page === 'boards') return boardsOpen(args.hero) ? <WorldBoards {...args} /> : closed;
   if (need && !enabled(args.hero, need)) return closed;
   if ((page === 'workshop' || page === 'professions') && args.hero.journey?.bench)
     return <WorldWorkshop {...args} jobsFirst={page === 'professions'} />;
@@ -97,7 +121,7 @@ export function WorldAdventure({ page, ...args }: AdventureProps & { page: Page 
   if (page === 'merits' && args.hero.journey?.merits)
     return (
       <>
-        {enabled(args.hero, 'boards') && <Boards open={args.open} />}
+        <Boards hero={args.hero} open={args.open} />
         <WorldMerits {...args} />
       </>
     );
@@ -113,8 +137,8 @@ export function WorldAdventure({ page, ...args }: AdventureProps & { page: Page 
   if (page === 'story') return <WorldStory {...args} />;
   if (page === 'realm') return <WorldRealm {...args} />;
   if (page === 'calling') return <WorldChange {...args} />;
+  if (page === 'tasks') return <Tasks mode="world" />;
   if (page === 'relics') return <WorldRelics {...args} />;
   if (page === 'hunts' && args.hero.journey?.hunts) return <WorldHunts {...args} />;
-  if (page === 'boards') return <WorldBoards {...args} />;
   return closed;
 }

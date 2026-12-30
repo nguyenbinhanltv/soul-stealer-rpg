@@ -600,7 +600,7 @@ it.skipIf(!url)('fills the accounts of a database from before without touching a
       for (const t of own) delete all[t];
       return {
         ...all,
-        world_migration: all.world_migration.filter((r) => !/"version": ([6789]|10)\b/.test(r)),
+        world_migration: all.world_migration.filter((r) => !/"version": ([6789]|1[01])\b/.test(r)),
         // Playing for a place needs an account, so it opens together with them.
         world_opening: all.world_opening.filter((r) => !/"feature": "ranked"/.test(r)),
       };
