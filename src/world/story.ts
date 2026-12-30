@@ -104,7 +104,14 @@ const blows = 2;
 export const reading = (s: Story) => s.choices.length === 2 && (s.read ?? blows) < blows;
 /** The chapter in hand. The second one is over only once its two blows have been read. */
 export const chapterOf = (s: Story) => (reading(s) ? 1 : s.choices.length);
+/** The dungeon that the chapter in hand waits behind while dungeons are closed to everybody. The story rests there. */
+export function barred(h: Hero) {
+  const n = h.journey!.story.choices.length,
+    door = n === 4 && h.quests.includes('warden') ? 'kiln' : n === 5 ? 'palace' : undefined;
+  return door && !h.quests.includes(door) && !h.journey!.features.includes('runs') ? door : undefined;
+}
 export function storyGoal(h: Hero): PointOfInterest | undefined {
+  if (barred(h)) return;
   const s = h.journey!.story;
   const has = (q: string) => h.quests.includes(q);
   const n = s.choices.length;

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { chapterTitle, work } from '../world/agenda';
 import {
   carved,
+  barred,
   carveAt,
   chapterOf,
   ending,
@@ -16,12 +17,12 @@ import {
   type PointOfInterest,
 } from '../world/story';
 import { say, spot, type Saying } from '../world/say';
-import { vowed } from '../world/runs';
+import { doorSaid, vowed } from '../world/runs';
 import { Button } from './parts/Button';
 import { Choice } from './parts/Choice';
 import { Confirm, useAsk } from './parts/Confirm';
 import { pressing } from './pending';
-import { useLines, useWords } from './words';
+import { opening, useLines, useWords } from './words';
 import type { AdventureProps } from './WorldAdventure';
 
 /** What the book tells of a chapter, of the side job in it and of a job that comes again, by their numbers. */
@@ -48,7 +49,8 @@ export function WorldStory({ hero: h, frame, self, send, track, open, busy, send
   const own = pressing(send, sending, 'path:story:');
   const n = chapterOf(s),
     part = journal[n],
-    goal = storyGoal(h);
+    goal = storyGoal(h),
+    shut = barred(h);
   const [asked, ask, sent] = useAsk(frame, () => [n, s.oath, !!part && at(part.stop)], busy);
   function pin(key: string, target: PointOfInterest) {
     const id = target.area === frame.area ? target.id : 'ferry';
@@ -110,7 +112,7 @@ export function WorldStory({ hero: h, frame, self, send, track, open, busy, send
           {part && goal ? (
             <>
               <p className="settings__label">
-                {t('chronicle.chapterOf', { visitor: who(n), n })}
+                {t('chronicle.chapterOf', { visitor: opening(who(n)), n })}
               </p>
               <h3 className="display">{read(chapterTitle(n))}</h3>
               {n === 3 && h.quests.includes('lake') && !s.oath && at(part.stop) ? (
@@ -150,6 +152,13 @@ export function WorldStory({ hero: h, frame, self, send, track, open, busy, send
                   {pin('story', goal)}
                 </>
               )}
+            </>
+          ) : shut ? (
+            <>
+              <p className="settings__label">{t('chronicle.chapterOf', { visitor: opening(who(n)), n })}</p>
+              <h3 className="display">{read(chapterTitle(n))}</h3>
+              <p>{told(ending(s))}</p>
+              <p className="world-unmet">{t('chronicle.chapterWaits', { dungeon: read(doorSaid(shut)) })}</p>
             </>
           ) : (
             <>
