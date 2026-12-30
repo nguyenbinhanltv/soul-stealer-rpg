@@ -97,10 +97,10 @@ it('says in its own part why a ladder is missing, and shows the others', async (
 it('shows in the open world the floor of the account, and what lies in the browser only if it is of the same one', async () => {
   vi.stubGlobal('location', { search: '?try=languages,tower' });
   const signedIn = { ...owner, tower: { account: 'mine', record: { wave: 14, points: 5200, time: 640 } } } as Session;
-  const seen = async (which: 'profile' | 'world', session: Session | undefined, best: Reach | null, tied?: string) => {
+  const seen = async (which: 'profile' | 'world', session: Session | undefined, best: Reach | null, tied?: string, others = '') => {
     vi.resetModules();
     const kept = JSON.stringify({ ...(tied && { tie: { account: tied, seen: {}, had: { builds: [], presets: [] } } }) });
-    vi.stubGlobal('localStorage', { getItem: (key: string) => (key === 'hon-kiem.tower' ? kept : null), setItem() {} });
+    vi.stubGlobal('localStorage', { getItem: (key: string) => (key === 'hon-kiem.tower' ? kept : key === 'hon-kiem.records' ? others : null), setItem() {} });
     const { page, part } = await open(which, session, best);
     const floor = part('Floor');
     await page.leave();
@@ -124,6 +124,11 @@ it('shows in the open world the floor of the account, and what lies in the brows
   expect(await seen('profile', signedIn, twenty)).toContain('Floor 20');
   expect(await seen('profile', signedIn, null)).toContain('Floor 14');
   expect(await seen('profile', undefined, twenty)).toContain('Floor 20');
+  // It does not matter as whom he came the farthest.
+  const asFist = JSON.stringify({ fist: { wave: 23, points: 8000, time: 1100 } });
+  expect(await seen('profile', undefined, twenty, undefined, asFist)).toContain('Floor 23');
+  expect(await seen('world', signedIn, twenty, 'mine', asFist)).toContain('Floor 23');
+  expect(await seen('world', signedIn, twenty, 'other', asFist)).toContain('Floor 14');
 });
 
 it('has a tab for each mode on one page of boards, and asks for a board only when it is opened', async () => {

@@ -33,6 +33,7 @@ The times are from 29 December 2026, one script after the other, on a Windows de
 | `school.mjs` | The sword school, its drills and its inspector | 73 s |
 | `third.mjs` | Build codes, stances, variants of the rush, an expedition and the ghost of an earlier run | 42 s |
 | `tower-callings.mjs` | Võ phu in the Tower, and Trận sư with `--calling seal` (switch `tower_classes`): what each calling fetches, what happens while a file of theirs is missing, their keys, each of the five lords, and runs that set out from the title of an empty browser and of one that has everything, and that `server/trial.js` plays again. `--parts tapes --runs 200 --seconds 300` takes 3 min, `--parts long` is half an hour of fighting in which neither memory nor the time for a tick may grow, for her with a circle that always burns, and takes 3 min, `--size 844x390 --season winter --lang vi --quality low` is a phone, `--try hub,keys` the new layout | 108 s |
+| `tower-choice.mjs` | Each calling from the choice in the lobby to the board and the replay (switch `tower_classes`), with the keyboard, a gamepad and a finger, in both languages, the trial of the day with all three, and how long it takes from the choice to the first floor on a poor line. `--callings`, `--ways`, `--langs` and `--parts` name some of it | 9 min |
 | `profile.mjs visual` | Pictures of fixed moments against `signatures.json`, and memory after 6 rounds (`HK_REGRESSION=check HK_SOAK=6`) | 63 s |
 | `profile.mjs timing` | Loading and frame times, for `budgets.mjs` and `compare-profiles.mjs`. `HK_CALLING=fist HK_TRY=tower_classes` measures the fist fighter. See [web-perf-report](web-perf-report.md) | 39 s |
 
@@ -163,7 +164,18 @@ No browser and no database. They print tables.
 | `world-relics.mjs` | What robes and jades are worth | 5 min |
 | `world-sparring.mjs` | The preview of a duel from both sides | 5 min |
 | `rules-same.mjs` | Runs of the Tower written down with the rules of another checkout, played with those of this one: every state is the same, or it says where not. Only then does what players have saved go on working (`src/storage/compat.ts`) | 10 s for 6 minutes of play |
+| `tower-balance.mjs` | How far the bot gets in the Tower with each calling at three grades of skill, on the same seeds. The middle floors of a grade may lie 10% apart. `--gifts` asks instead whether a gift is taken always or never by the better half of the runs, `--set` tries other numbers. What it said last is below | 8 min for `--runs=192`, 7 min for `--gifts --runs=32` |
 | `world-years.mjs` | A year of playing as the game advises | 2 min |
+
+**The callings of the Tower, 30 December 2026**, rules `90d57090593fb7cf`, `--runs=192 --from=5000`, seeds that no number was tuned with. The floor in the middle, and the average:
+
+| | Kiếm Sĩ | Võ phu | Trận sư | apart |
+| --- | --- | --- | --- | --- |
+| a beginner | 15 (14.7) | 15 (15.7) | 14 (13.4) | 7.1% |
+| a sensible player | 20 (20.6) | 20 (21.4) | 20 (19.7) | 0% |
+| an expert | 28 (27.6) | 26.5 (26.8) | 29 (29.9) | 9.4% |
+
+Runs end on the floors of the lords and just after them, so a middle jumps by a floor or two with other seeds, and the averages say more. With `--gifts --runs=32 --from=5000 --callings=fist,seal` every gift of both had between 27 and 75% of its runs in the better half. The best for Võ phu is the blood lotus at each grade, for Trận sư the bones with a beginner (70%), and none stands out above that.
 
 ## Only with something else
 

@@ -362,9 +362,9 @@ export function Lobby({ game, open, touch, join, entry }: LobbyProps) {
                   game.start();
                 }}
                 daily={() => game.openLadder('day')}
+                own={session?.fighter && (session.fighter.calling ?? 'sword')}
                 back={join && cameByGate() ? home : undefined}
                 busy={busy}
-                own={session?.fighter && (session.fighter.calling ?? 'sword')}
               />
             ) : (
               <OnlineDetails

@@ -3,7 +3,8 @@
  * next. The lobby, the open world and the arena show this one. What a mode or its server cannot say is said in its own
  * part, and the others go on.
  */
-import type { ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
+import { readRecords } from '../../engine/record';
 import { WAVES_PER_ZONE } from '../../game/config';
 import { accountTower } from '../../flags';
 import type { Say } from '../../i18n';
@@ -11,7 +12,7 @@ import { useT } from '../../i18n/useT';
 import type { ModeId } from '../../modes';
 import type { Session, Traveler } from '../../net/account';
 import { belongsTo } from '../../net/tower';
-import { farther, type Reach } from '../../tower/profile';
+import { farther, farthestOf, type Reach } from '../../tower/profile';
 import { standingIn, termIn } from '../arena/standing';
 import { Shut, whyNot, type Why } from '../boards/Shut';
 import { clock, countIn } from '../format';
@@ -73,7 +74,9 @@ function floorsOf(t: Say, best: Reach | null): Rung {
 /** `who`: the fighter as the open world has him this moment, where that is what is being played. */
 export function Ladders({ mode, who }: { mode: ModeId; who?: Climber }) {
   const t = useT(mode);
-  const here = useHud((s) => s.best);
+  const last = useHud((s) => s.best);
+  // He may have come farther as somebody else.
+  const here = useMemo(() => farthestOf([last, ...Object.values(readRecords())]), [last]);
   const { known, left, ask } = useSession(outside);
   const floors = floorsOf(t, farthest(mode, here, known.session?.tower));
   if (!outside) return <Rungs name={t('glossary.floor')} rung={floors} />;
