@@ -199,7 +199,7 @@ try {
       const there = await d.walk(prey ?? goal, prey ? 1.6 : 0.5);
       const left = due(d);
       if (prey && ((left > 3 && left <= 8) || (there && left > 40))) await d.page.keyboard.press('j');
-      if (prey) await d.page.keyboard.press('k');
+      if (prey) await d.ask('second');
       return false;
     },
     'the road has no end',

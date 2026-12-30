@@ -76,7 +76,7 @@ try {
         await keys.press('j', { delay: 35 });
       } else if (foe && !frame.cast && frame.tick - lastCast > 22) {
         lastCast = frame.tick;
-        await keys.press('e', { delay: 35 });
+        await p.ask('second', { delay: 35 });
       }
     }
     throw Error('Blocked on ' + label);
@@ -95,7 +95,7 @@ try {
     record(label);
   }
   record('dock');
-  await keys.press('q');
+  await p.ask('book');
   await p.pay(page.getByRole('button', { name: '36 tro', exact: true }));
   await until(() => p.hero.owned.includes('link'));
   await keys.press('Escape');
@@ -126,11 +126,11 @@ try {
   if (season === 'winter') {
     await go('ice approach', pt(pass.x, 13));
     if (p.frame.auto) {
-      await keys.press('f');
+      await p.ask('toggleAuto');
       await until(() => !p.frame.auto);
     }
     await go('lure brute', pass, () => p.frame.iceOpen, { reach: 0.65, bait: true, time: 50 });
-    await keys.press('f');
+    await p.ask('toggleAuto');
     await until(() => p.frame.auto);
   }
   await go('near bank', pt(pass.x, -8.5));
@@ -161,7 +161,7 @@ try {
   assert.equal(p.hero.ash, before.ash + 12);
   await until(() => p.frame.warden?.wait > 290, 'Missing boss cooldown');
   assert.equal(await page.getByRole('button', { name: 'Gọi Thạch Vệ' }).count(), 0);
-  await keys.press('r');
+  await p.ask('map');
   await page
     .locator('.world-atlas__goal')
     .getByText(/Thạch Vệ · Hồi sau/)

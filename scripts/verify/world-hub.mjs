@@ -181,7 +181,7 @@ try {
     await page.setViewportSize(touch ? { width: 844, height: 390 } : { width: 1280, height: 720 });
     for (let i = 0; i < 20; i++) {
       if (touch) await role(page.locator('.hub-tools'), 'Kiếm phổ').tap();
-      else if (i % 2) await page.keyboard.press('q');
+      else if (i % 2) await p.ask('book');
       else await role(page.locator('.hub-keys'), 'Kiếm phổ').click();
       await sheet.waitFor();
       if (i % 2) await page.keyboard.press('Escape');

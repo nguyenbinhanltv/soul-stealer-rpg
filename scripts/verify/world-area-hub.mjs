@@ -111,7 +111,7 @@ try {
   await q.locator('.world-actions button').filter({hasText:'Hình nhân'}).tap();
   await q.getByRole('button',{name:/Luyện đỡ đòn/}).tap();
   await until(() => a.frame.held);
-  await q.keyboard.press('q');
+  await a.ask('book');
   const watch = q.locator('.world-watch');
   await watch.waitFor({timeout:3000});
   await wait(320); // Let the sheet finish sliding into view before capturing its first warning.

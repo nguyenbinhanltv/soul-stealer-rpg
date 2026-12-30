@@ -97,9 +97,9 @@ try {
   players.push(a, b);
   const button = (p, name) => p.page.getByRole('button', { name, exact: true });
   record('enter', a);
-  await a.page.keyboard.press('x');
+  await a.ask('party');
   await button(a, 'Mời').click();
-  await b.page.keyboard.press('x');
+  await b.ask('party');
   await button(b, 'Đồng ý').click();
   await until(() => a.team?.members.length === 2 && b.team?.members.length === 2, 'Form party');
   await button(a, 'Trao quyền').click();
@@ -107,7 +107,7 @@ try {
   await button(b, 'Đến đây').click();
   await a.page.keyboard.press('Escape');
   await b.page.keyboard.press('Escape');
-  await a.page.keyboard.press('r');
+  await a.ask('map');
   await a.page
     .locator('.world-panel')
     .getByText(/Bình · Đến đây/)
@@ -125,7 +125,7 @@ try {
     marks[i] = Math.max(marks[i], p.frame.gate.credit);
     const danger = [...p.slots.values()].some((m) => m.kind === 'husk' && m.warn >= p.frame.tick && m.warn - p.frame.tick < 13);
     if (danger || p.frame.cast > 0) await p.page.keyboard.press('j', { delay: 38 });
-    else await p.page.keyboard.press('e', { delay: 38 });
+    else await p.ask('second', { delay: 38 });
   };
   while (a.frame.gate.phase === 'fight' && performance.now() - battle < 245000) {
     if (a.frame.gate.layer !== phase) {
@@ -170,7 +170,7 @@ try {
   await walk(a, { x: places.gate.x, z: origin.z }, 1);
   await walk(a, origin, 1);
   await until(() => !a.frame.combat);
-  await a.page.keyboard.press('q');
+  await a.ask('book');
   await a.pay(button(a, '36 tro'));
   await until(() => a.hero.owned.includes('link'));
   assert.equal(a.hero.ash, 0);

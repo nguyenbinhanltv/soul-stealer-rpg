@@ -48,7 +48,7 @@ try {
     await b.shot(mode);
     if (mode === 'hunt' || mode === 'watch') {
       for (let i = 1; i <= 3; i++) {
-        await page.keyboard.press(i === 2 ? 'e' : 'j');
+        await b.ask(i === 2 ? 'second' : 'slash');
         await wait(240);
         await b.shot(mode + '-' + i);
       }

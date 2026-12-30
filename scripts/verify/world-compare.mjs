@@ -613,7 +613,7 @@ async function battles(label, options, samples) {
     await p.page.evaluate(() => document.fullscreenElement && document.exitFullscreen());
     await plain(p.page);
     // He stands and takes it, or the fight would be over before it was looked at.
-    if (p.frame.auto) await p.page.keyboard.press('KeyF');
+    if (p.frame.auto) await p.ask('toggleAuto');
     await until(() => !p.frame.auto, 'The automatic cut goes on');
     const look = async (name, still, sample) => {
       for (const [width, height] of approved.filter(([w]) => w > 1000 !== touch)) {

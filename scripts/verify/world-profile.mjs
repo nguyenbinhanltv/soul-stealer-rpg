@@ -248,7 +248,7 @@ async function battle(run, level) {
       while (performance.now() - begin + measured < seconds * 1000 && p.frame.gate.phase === 'fight' && !p.frame.dead) {
         await page.keyboard.press('j');
         if (!p.frame.cast) {
-          await page.keyboard.press('e');
+          await p.ask('second');
           casts++;
         }
         await wait(200);

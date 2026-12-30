@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { setTimeout as wait } from 'node:timers/promises';
 import { createServer } from 'vite';
-import { launch } from './world-browser.mjs';
+import { keyOf, launch, thumbOf } from './world-browser.mjs';
 import { until } from './world-fixture.mjs';
 const loader = await createServer({
   configFile: false,
@@ -44,7 +44,7 @@ async function walk({ name, width, height, touch, xp, spot }) {
   // Everything a trial can press, and none of it reaches the server.
   const punch = () => (touch ? page.locator('.thumb--slash').tap() : page.keyboard.press('j'));
   for (let i = 0; i < 4; i++) (await punch(), await wait(260));
-  await (touch ? page.locator('.thumb--volley').tap() : page.keyboard.press('e'));
+  await (touch ? page.locator(thumbOf('fist')).tap() : page.keyboard.press(await keyOf(page, 'second', 'fist')));
   await wait(500);
   assert.equal(await page.locator('.quick button:visible').count(), 2, 'Pages of a fighter who does not exist');
   await p.shot('calling-trial-' + tag);

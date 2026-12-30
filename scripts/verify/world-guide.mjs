@@ -15,7 +15,7 @@ let guide;
 try {
   guide = await f.play(await visit('Minh', -2, true));
   const { page } = guide;
-  await page.keyboard.press('x');
+  await guide.ask('party');
   await page.getByText(/Bạn có thể hướng dẫn/).waitFor();
   for (const [i, name] of ['Liên', 'Bạch', 'Phong', 'Khách'].entries()) {
     const guest = await visit(name, [1, -4, 12, 3][i], i > 1);
@@ -46,7 +46,7 @@ try {
     .locator('.world-track')
     .getByText(guide.frame.winter ? 'Khe băng' : 'Cầu đá')
     .waitFor({ timeout: 5000 });
-  await page.keyboard.press('r');
+  await guide.ask('map');
   await page.getByText('Đã ghim · Về Bến Đèn').waitFor({ timeout: 5000 });
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Nhân vật · Minh' }).click();

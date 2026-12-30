@@ -83,7 +83,7 @@ try {
       await keys.press('j', { delay: 35 });
     } else if (!tree && !frame.cast && frame.tick - cast > 22) {
       cast = frame.tick;
-      await keys.press('e', { delay: 35 });
+      await p.ask('second', { delay: 35 });
     }
     return true;
   };

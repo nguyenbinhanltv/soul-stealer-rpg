@@ -34,10 +34,10 @@ try {
   assert.deepEqual([a.self.max, b.self.max], [300, 300]);
   const rival = (p) => [...p.slots.values()].find((x) => p.frame.duel.opponents.includes(x.id));
   const gap = () => Math.hypot(rival(a).x - a.self.x, rival(a).z - a.self.z);
-  /** Presses a key once the fighter is done with his last move. */
-  const press = async (p, k) => {
+  /** Asks for a move once the fighter is done with his last move. */
+  const press = async (p, command) => {
     await until(() => p.self.until <= p.frame.tick, 'Still busy', 3000, 4);
-    await p.page.keyboard.press(k);
+    await p.ask(command);
   };
   /** Waits for a blow to come within so many ticks, on the clock of whoever it is meant for. */
   const due = (p, ticks) =>
@@ -48,7 +48,7 @@ try {
   await a.page.keyboard.up('d');
   // First a rush nobody answers.
   const from = { ...a.self };
-  await press(a, 'k');
+  await press(a, 'second');
   await due(b, 26);
   await b.shot('bouts-rush-seen');
   await until(() => a.seen.includes('rush fist'), 'He never set off', 3000, 4);
@@ -57,7 +57,7 @@ try {
   await until(() => b.self.hp < 300, 'She was not hit', 1500, 5);
   assert.ok(Math.hypot(a.self.x - from.x, a.self.z - from.z) > 2.5, 'He did not get to her');
   // Then a circle he stays in.
-  await press(b, 'k');
+  await press(b, 'second');
   await due(a, 26);
   await a.shot('bouts-circle-seen');
   await until(() => b.seen.includes('pulse seal'), 'The circle never went off', 3000, 4);
@@ -67,13 +67,13 @@ try {
   // Each guards against the other, once.
   const hp = [a.self.hp, b.self.hp];
   await until(() => !a.frame.cast && !b.frame.cast, 'ready again', 9000);
-  await press(a, 'k');
+  await press(a, 'second');
   await due(b, 9);
-  await press(b, 'j');
+  await press(b, 'slash');
   await until(() => b.seen.includes('parry seal'), 'She did not turn the rush away', 2000, 5);
-  await press(b, 'k');
+  await press(b, 'second');
   await due(a, 9);
-  await press(a, 'j');
+  await press(a, 'slash');
   await until(() => a.seen.includes('parry fist'), 'He did not turn the circle away', 2000, 5);
   assert.deepEqual([a.self.hp, b.self.hp], hp);
   await b.page.locator('.world-track').tap();

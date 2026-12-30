@@ -1,4 +1,4 @@
-/** End-to-end run against a fresh database, never the player's save. */
+/** End-to-end run against a fresh database, never the player's save. HK_FEATURES: with these switches of the server instead of none. */
 import { execFileSync, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
@@ -8,6 +8,7 @@ import { strict as assert } from 'node:assert';
 import { chromium } from 'playwright';
 import pg from 'pg';
 import { WebSocket } from 'ws';
+import { keyOf } from './world-browser.mjs';
 
 const secret = randomBytes(32).toString('hex');
 const docker = (...args) => execFileSync('docker', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
@@ -33,7 +34,7 @@ const run = async (cmd, args) => {
   assert.equal(code, 0);
 };
 async function boot() {
-  child = spawn(process.execPath, ['scripts/world.mjs'], { env, stdio: ['inherit', 'inherit', 'inherit', 'ipc'] });
+  child = spawn(process.execPath, ['scripts/world.mjs'], { env: { ...env, WORLD_FEATURES: process.env.HK_FEATURES ?? '' }, stdio: ['inherit', 'inherit', 'inherit', 'ipc'] });
   for (let i = 0; i < 300; i++) {
     if (child.exitCode !== null || child.signalCode !== null) throw Error('world unavailable');
     try {
@@ -156,8 +157,11 @@ try {
       if (r.url().includes('/api/')) issues.push(r.url());
     });
     await page.goto(origin + '/?world');
+    // Where there are callings he says first what he wants to be, and then who.
+    const calling = page.getByRole('button', { name: 'Chọn lớp' });
     await page
       .locator('input[name=name]')
+      .or(calling)
       .waitFor()
       .catch(async (error) => {
         await page.screenshot({ path: 'artifacts/world-check/entry-failure.jpg', timeout: 5000 }).catch(() => {});
@@ -166,6 +170,11 @@ try {
       });
     await wait(850);
     await page.screenshot({ path: 'artifacts/world-check/' + (mobile ? 'mobile-entry' : 'entry') + '.jpg' });
+    if (await calling.isVisible()) {
+      await calling.click();
+      await page.getByRole('button', { name: /^Kiếm Sĩ/ }).click();
+      await page.getByRole('button', { name: 'Làm Kiếm Sĩ' }).click();
+    }
     await page.locator('input[name=name]').fill(name);
     await page.locator('form .button--primary').click();
     await page.locator('.world .vitals').waitFor();
@@ -190,7 +199,8 @@ try {
   await wait(1000);
   await a.screenshot({ path: 'artifacts/world-check/shore.jpg' });
   await b.screenshot({ path: 'artifacts/world-check/touch.jpg' });
-  await a.keyboard.press('x');
+  const ask = async (command) => a.keyboard.press(await keyOf(a, command));
+  await ask('party');
   await a.getByRole('button', { name: 'Mời', exact: true }).click();
   await b.getByRole('button', { name: 'Đồng hành', exact: true }).click();
   await b.getByRole('button', { name: 'Đồng ý' }).click();
@@ -200,7 +210,7 @@ try {
   await a.keyboard.press('Escape');
   await b.getByRole('button', { name: 'Đóng' }).click();
   await background(b, true);
-  await a.keyboard.press('r');
+  await ask('map');
   await wait(600);
   await a.screenshot({ path: 'artifacts/world-check/map.jpg' });
   await a
@@ -215,8 +225,8 @@ try {
   await wait(500);
   await a.keyboard.up('w');
   await a.keyboard.press('Space');
-  await a.keyboard.press('e');
-  await a.keyboard.press('q');
+  await ask('second');
+  await ask('book');
   await a.getByText('Chọn đường tu luyện').waitFor();
   await wait(500);
   await a.screenshot({ path: 'artifacts/world-check/forge.jpg' });
@@ -233,7 +243,7 @@ try {
   await another.getByText(/2 người/).waitFor();
   await another.locator('.world .hud:not([inert]) .vitals').waitFor();
   await background(a, false);
-  await a.keyboard.press('q');
+  await ask('book');
   assert.equal(await a.getByRole('dialog').count(), 0);
   await a.close();
   a = another;

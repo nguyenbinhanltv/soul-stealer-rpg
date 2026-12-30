@@ -164,7 +164,7 @@ async function lessons() {
         far = Math.hypot(x, z) > 1.7;
       await steer(far ? [x > 0.6 && 'd', x < -0.6 && 'a', z > 0.6 && 's', z < -0.6 && 'w'].filter(Boolean) : []);
       if (prey !== bearer && !far) await c.page.keyboard.press('j');
-      if (prey !== bearer) await c.page.keyboard.press('k');
+      if (prey !== bearer) await c.ask('second');
       if (!far && shots++ === 3) await c.shot('arts-lantern-fight-844');
       return false;
     },
