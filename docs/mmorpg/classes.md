@@ -414,8 +414,8 @@ Bên yếu hơn thắng bao nhiêu, khi hai người cùng lớp và cùng tay n
 
 | Bên thứ nhất gặp bên thứ hai | Mới | Quen | Giỏi | Một trận dài |
 | --- | ---: | ---: | ---: | --- |
-| Võ phu gặp Kiếm Sĩ | 53% | 50% | 48% | 34, 56 và 86 giây |
-| Trận sư gặp Kiếm Sĩ | 49% | 49% | 50% | 39, 72 và 87 giây |
+| Võ phu gặp Kiếm Sĩ | 53% | 51% | 47% | 34, 56 và 86 giây |
+| Trận sư gặp Kiếm Sĩ | 49% | 49% | 50% | 39, 72 và 88 giây |
 | Võ phu gặp Trận sư | 51% | 53% | 49% | 30, 58 và 87 giây |
 
 Bên yếu hơn thắng bao nhiêu, khi hai người cùng lớp và cùng tay nghề, 2.000 trận mỗi ô, trung bình ba mức tay nghề:
