@@ -2,16 +2,20 @@
  * Vietnamese and back in the middle of it. Another one opens every page at the dock and every tab of it. Two meet in the
  * arena, and one of them changes the language in the middle of a round. Fails on a Vietnamese word that is no name, whether
  * it stands on a page, is read out to somebody who cannot see it or is drawn on the ground, and on what does not fit.
- * `HK_CALLINGS=fist` walks one of them, `HK_CALLINGS=arena` only the match, `HK_SIZE=390x844` on another screen. */
+ * `HK_CALLINGS=fist` walks one of them, `HK_CALLINGS=arena` only the match, `HK_SIZE=390x844` on another screen.
+ * With `HK_TRY=languages,pseudo` and a build for developers in `HK_WORLD_WEB_DIR` (see `tower-words.mjs`) every line is a
+ * third longer. Then only its room is judged, and nobody changes the language. */
 import assert from 'node:assert/strict';
 import { launch } from './world-browser.mjs';
 import { until } from './world-fixture.mjs';
 import { inspect } from './world-inspect.mjs';
 import { shortServer } from './world-short.mjs';
 import { camps, origin } from '../../src/world/shore.ts';
+import { stretch } from '../../src/i18n/pseudo.ts';
 import { foreign } from '../../tests/names.ts';
 
 process.env.HK_TRY ??= 'languages';
+const pseudo = process.env.HK_TRY.split(',').includes('pseudo');
 const callings = (process.env.HK_CALLINGS || 'sword,fist,seal,arena').split(',');
 const [width, height] = (process.env.HK_SIZE || '844x390').split('x').map(Number);
 const f = await launch({ features: 'all', serverBundle: callings.includes('arena') ? await shortServer('world-words') : undefined });
@@ -70,13 +74,14 @@ async function fits(p, where) {
 }
 async function read(p) {
   const words = await p.page.evaluate(() => [...window.__words]);
-  for (const text of words) for (const word of foreign(text)) wrong.add(p.hero.name + ' · ' + word + ' · ' + text.slice(0, 120));
+  if (!pseudo) for (const text of words) for (const word of foreign(text)) wrong.add(p.hero.name + ' · ' + word + ' · ' + text.slice(0, 120));
   await p.page.context().close();
   return words.length;
 }
 
 /** Vietnamese and back, with the fight going on and without connecting again. */
 async function change(p) {
+  if (pseudo) return;
   const { page, epochs } = p,
     slash = page.locator('.thumb--slash .thumb__label'),
     said = await slash.textContent();
@@ -106,7 +111,7 @@ async function match() {
     [a] = both;
   for (const { page, panel } of both) {
     if (!(await panel.count())) await page.locator('.hub-map').click();
-    await page.getByRole('button', { name: 'Find a match', exact: true }).click();
+    await page.getByRole('button', { name: pseudo ? stretch('Find a match') : 'Find a match', exact: true }).click();
   }
   await until(() => both.every((p) => p.frame.duel?.round === 1 && !p.frame.duel.count), 'nobody is found', 60000);
   // Whoever has not even dashed in the first round has not taken part, and the match is called off.
@@ -143,11 +148,13 @@ async function browse(calling) {
       return panel.count();
     };
     if (!(await open())) continue;
+    // Without the accents and brackets of the longer lines.
+    const plain = (name) => name.normalize('NFD').replace(/[\p{M}[]/gu, '').replace(/[đĐ]/g, 'D');
     const links = await panel.locator('.settings__list button').evaluateAll((all) => all.map((b) => !b.disabled && !b.closest('.choice') && b.textContent.trim()));
     await tabs(await title());
     for (const [i, name] of links.entries()) {
       // What leaves this world, or this character, is not opened.
-      if (!name || opened.has(name) || /^(Back|Leave|Enter|Delete|Exit)/.test(name) || !(await open())) continue;
+      if (!name || opened.has(name) || /^(Back|Leave|Enter|Delete|Exit)/.test(plain(name)) || !(await open())) continue;
       opened.add(name);
       const before = await title();
       await panel.locator('.settings__list button').nth(i).click({ timeout: 1500 }).catch(() => {});
@@ -168,4 +175,4 @@ try {
   await f.stop();
 }
 assert.deepEqual([...wrong], []);
-console.log('English all through', callings.join(', '));
+console.log(pseudo ? 'Room for longer lines with' : 'English all through', callings.join(', '));
