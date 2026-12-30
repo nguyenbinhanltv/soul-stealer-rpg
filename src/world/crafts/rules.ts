@@ -2,6 +2,7 @@
  * only for somebody who has them all (`Fighter.craft`). */
 import type { Calling } from '../callings';
 import type { Fighter, Hit } from '../hits';
+import type { Stroke } from '../lords';
 import type { Mob, Zone } from '../zone';
 import type { Skill } from '../skills';
 import type { Own, Seen } from './craft';
@@ -11,6 +12,8 @@ import { sword } from './swordRules';
 
 /** Somebody with all skills of his calling. */
 export type Adept = Fighter & { craft: Own };
+/** A skill whose wind-up he still holds in a match, and the tick in which it goes on as its table has it. */
+export type Held = { skill: string; began: number };
 /** All of it is optional: what is left out changes nothing. Ticks are those of the zone, `z.t`. */
 export type Rules = {
   /** A press that needs nobody's turn, for one that may come in the middle of a cut. True if that was all there is to do. */
@@ -44,6 +47,8 @@ export type Rules = {
   felled?(z: Zone, p: Adept, lord: boolean): void;
   /** What his page has to know. */
   seen?(z: Zone, p: Adept): Seen;
+  /** What the others in a match see coming from his skills, exactly where it will strike. `held` is the one he winds up. */
+  signs?(z: Zone, p: Adept, held?: Held): Stroke[];
   /** The pose in which the others see him, if it is not the one he is in. */
   pose?(z: Zone, p: Adept): { anim: string; until: number } | undefined;
 };

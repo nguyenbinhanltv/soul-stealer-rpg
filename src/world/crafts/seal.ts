@@ -3,7 +3,7 @@
 import type { Family } from '../build';
 import { HZ, type Effect } from '../protocol';
 import { always, patient, phases, secondsOf, type Heard, type Move } from '../frames';
-import { constrain, distance, toward, type Point } from '../shore';
+import { beyond, constrain, distance, offset, toward, type Point } from '../shore';
 import type { Slot } from '../../slots';
 import type { Ground, Needs, Reason } from './craft';
 
@@ -155,20 +155,21 @@ export type Seen = { charge: number; circles?: readonly Circle[] };
 const share = (a: number, b: number, part: number) => a + (b - a) * part;
 /** So much of the way from one place to the other. */
 export const between = (from: Point, to: Point, part: number): Point => ({ x: share(from.x, to.x, part), z: share(from.z, to.z, part) });
+/** The nearest place to this one that can be walked on. */
+export function walkable({ x, z }: Point, [area, winter, iceOpen, rope]: Ground) {
+  const at = { x, z };
+  constrain(at, area, winter, iceOpen);
+  return rope && beyond(at, rope, rope.radius) ? offset(rope, toward(rope, at), rope.radius) : at;
+}
 /** Where she comes out of the ink at this circle: on ground that can be walked on, and inside it. Nowhere if there is no such
  * place, or if closed ice or water lies between. */
 export function landing(from: Point, circle: Circle, ground: Ground): Point | undefined {
-  const walkable = (p: Point) => {
-      const at = { x: p.x, z: p.z };
-      constrain(at, ...ground);
-      return at;
-    },
-    to = walkable(circle);
+  const to = walkable(circle, ground);
   if (distance(to, circle) > circle.radius) return;
   if (ground[0] === 'lake')
     for (let i = 1; i < 12; i++) {
       const at = between(from, to, i / 12);
-      if (distance(at, walkable(at)) > 0.01) return;
+      if (distance(at, walkable(at, ground)) > 0.01) return;
     }
   return to;
 }

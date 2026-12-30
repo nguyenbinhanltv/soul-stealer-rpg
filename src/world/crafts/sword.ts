@@ -112,8 +112,9 @@ export const skills = {
 const [passes, passed] = skills.thrust.marks.trail,
   [flies, flown] = skills.issen.marks.trail;
 export const pass = { from: passes, to: passed, length: THRUST.length, half: THRUST.halfWidth, power: 1 } as const;
-/** `beyond`: so many metres behind the one whose stance is broken. Whoever else stands in the way gets only a `share`. */
-export const flash = { from: flies, to: flown, reach: ISSEN.reach, beyond: ISSEN.beyond, half: ISSEN.width, power: 3, share: 0.4 } as const;
+/** `beyond`: so many metres behind the one whose stance is broken. Whoever else stands in the way gets only a `share`. In a match
+ * nobody's stance breaks. There a guard opens whoever it has turned for `open` ticks, and he sees it coming for `notice`. */
+export const flash = { from: flies, to: flown, reach: ISSEN.reach, beyond: ISSEN.beyond, half: ISSEN.width, power: 3, share: 0.4, open: 45, notice: 45 } as const;
 export const ways = { thrust: pass, issen: flash } as const;
 export const isWay = (anim: string): anim is keyof typeof ways => anim in ways;
 
@@ -183,8 +184,9 @@ export const intent = { gains: { guard: 6, dodge: 9, issen: 12, wheel: 4, kill: 
 export const fresh = () => ({
   heat: 0,
   intent: 0,
-  /** Since when it turns and whether he wants to let go of it, and until when his hand is still busy with the last one. */
-  wheel: undefined as { began: number; over: boolean } | undefined,
+  /** Since when it turns, whether he wants to let go of it and on which tick it flies apart, and until when his hand is still busy
+   * with the last one. */
+  wheel: undefined as { began: number; over: boolean; flies?: number } | undefined,
   closed: 0,
   /** The way he goes in `thrust` or `issen`: where he set off, how fast, and whom he has met. */
   way: undefined as { skill: keyof typeof ways; began: number; from: Point; face: number; speed: number; foe: string; met: Set<string> } | undefined,

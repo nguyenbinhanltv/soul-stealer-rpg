@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { arena as table, numbers, vigor } from '../../src/world/bouts';
+import { arena as table, numbers, skilled, vigor, withArts } from '../../src/world/bouts';
 import { freshHero, resolveHero } from '../../src/world/build';
 import { newStable } from '../../src/world/animals';
 import { features } from '../../src/world/journey';
@@ -680,12 +680,16 @@ it('stays as it was while the arena is closed', () =>
     expect(w.game.restarts).toEqual({ shore: 0, lake: 0 });
   }));
 
-it('shows both what they would stand against before they agree, and what the match goes by once they have', () =>
+it.each([
+  ['', features.filter((f) => f !== 'arena_skills'), table.sword, numbers('sword')],
+  [', with all their skills', features, skilled.sword, withArts(numbers('sword'), 'sword')],
+] as const)('shows both what they would stand against before they agree, and what the match goes by once they have%s', (_, flags, row, own) =>
   arenaTest({}, async (w) => {
-    const strong = fighter('a');
+    const strong = fighter('a', flags);
     Object.assign(strong, { xp: 108000, owned: [...strong.owned, 'sun'] });
     strong.presets[0].weapon = 'sun';
     w.heroes.set('a', strong);
+    w.heroes.set('b', fighter('b', flags));
     const [a, b] = [w.join('a', { arena: true }), w.join('b', { arena: true })];
     await w.step(4);
     const mine = resolveHero(strong);
@@ -702,10 +706,10 @@ it('shows both what they would stand against before they agree, and what the mat
     const { sides } = a.view!.match!;
     expect(sides[0]).toMatchObject({ might: seen.might, parts: seen.parts });
     expect(sides[0].numbers.health).toBe(Math.round((vigor.arena * mine.max) / 120));
-    expect(sides[1].numbers).toMatchObject({ health: vigor.arena, blow: table.sword.power, recovery: 19 });
+    expect(sides[1].numbers).toMatchObject({ health: vigor.arena, blow: row.power, recovery: 19 });
     const { fighters } = w.parts.arena!.match('a')!;
     expect(fighters.get('a')!.p.max).toBe(sides[0].numbers.health);
-    expect(fighters.get('b')!.own).toEqual(numbers('sword'));
+    expect(fighters.get('b')!.own).toEqual(own);
   }));
 it('takes the same numbers for both where equal ones were asked for', () =>
   arenaTest({}, async (w) => {

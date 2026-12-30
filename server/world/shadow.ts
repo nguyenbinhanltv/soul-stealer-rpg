@@ -1,13 +1,18 @@
-import { numbersOf, type Numbers } from '../../src/world/bouts';
+import { numbersOf, withArts, type Numbers } from '../../src/world/bouts';
 import { current, strength, type Hero, type Weapon } from '../../src/world/build';
 import { callingOf } from '../../src/world/callings';
 import { blocked, social } from '../../src/world/community';
+import { out, quake, spans, ward, type Opener } from '../../src/world/crafts/fist';
+import { full, grand, reach as hold } from '../../src/world/crafts/seal';
+import { flash, heat, pass, wheel } from '../../src/world/crafts/sword';
 import type { Fighter } from '../../src/world/hits';
-import { HZ, key, neutral } from '../../src/world/protocol';
+import { nextBlow, touches, type Stroke } from '../../src/world/lords';
+import { HZ, key, neutral, slotKeys } from '../../src/world/protocol';
 import { beyond, distance, offset, pt, toward } from '../../src/world/shore';
 import { drawnAt, threatened } from '../../src/world/telegraph';
-import { corner, ringRadius, wearing, type Corner, type Level } from '../../src/world/versus';
+import { corner, ringRadius, wearing, weighed, type Corner, type Level } from '../../src/world/versus';
 import type { Arms } from './referee';
+import type { Ring } from './ring';
 import type { Entrant, Spar } from './spar';
 
 /** How somebody plays. Every number is a guess at people, so only how the callings compare means anything. */
@@ -47,7 +52,14 @@ export const handOf = (level: Level, roll: () => number): Hand => ({
  * the callings were found with are played by two of these, see tests/world/duels.ts. */
 export class Mind {
   private seen = 0;
-  private plan?: { at: number; what: 'guard' | 'dash' };
+  private plan?: { at: number; what: 'guard' | 'dash' | 'ward' };
+  /** What he has made up his mind about, by the tick in which it strikes: from when on he acts on it. */
+  private readonly noted = new Map<number, number>();
+  /** Since when he could see that the other one is open. */
+  private opening = 0;
+  /** The wheel of the other one that he has seen last, and from when on he wants nothing but to get out of it. */
+  private wheel = 0;
+  private flees = 0;
   private turn: number;
   private ready = 0;
   private sees: number;
@@ -77,6 +89,44 @@ export class Mind {
     this.waits = 4 * varies * this.roll();
     this.late = Math.round(4 * varies * this.roll() * sees);
   }
+  /** The way he goes if he would like to go this one. Nobody walks into the rope: along it instead. */
+  private within(r: Spar, to: number) {
+    const { x, z } = offset(this.p, to, 0.8);
+    if (!beyond(pt(x, z), r.center, ringRadius - 1)) return to;
+    const out = toward(r.center, this.p);
+    return out + (Math.sin(to - out) >= 0 ? 1.75 : -1.75);
+  }
+  /** What he does against a blow that he sees coming, if anything. Nobody guards or dashes to the tick. */
+  private answer(lands: number) {
+    const { hand, roll } = this,
+      x = roll(),
+      noise = Math.round((roll() + roll() + roll() - 1.5) * 1.6 * hand.off);
+    if (x < hand.guards) return { at: lands - 6 + noise, what: 'guard' as const };
+    if (x < hand.guards + hand.dashes) return { at: lands - 7 + noise, what: 'dash' as const };
+    // A ward needs less of an eye for the moment than a guard, so he reaches for it as often again.
+    const stands = this.p.calling === 'fist' && (this.p.rests.e ?? 0) <= lands - 30 && x < 2 * hand.guards + hand.dashes;
+    return stands ? { at: lands - 22 + noise, what: 'ward' as const } : undefined;
+  }
+  /** Whether he is in the wheel of the other one and wants to be out of it. Not everybody thinks of that. */
+  private caught(t: number, d: number) {
+    const { roll, hand } = this,
+      turning = this.foe.craft!.wheel;
+    if (!turning) return false;
+    if (turning.began !== this.wheel) {
+      this.wheel = turning.began;
+      this.flees = roll() < 3 * hand.dashes ? t + this.about(hand.sees) : Infinity;
+    }
+    return t >= this.flees && d <= wheel.reach + 0.6;
+  }
+  /** The shortest way out of where it will strike. */
+  private outOf(s: Stroke) {
+    const { p, foe, turn } = this,
+      d = distance(s, p),
+      off = Math.sin(toward(s, p) - s.face);
+    // The blades follow him to the side, and a blow of the hand opens too wide for that.
+    if (s.shape === 'lane' && s.width! > 1) return s.face + ((Math.abs(off * d) > 0.05 ? Math.sign(off) : turn) * Math.PI) / 2;
+    return d > 0.1 ? toward(s, p) : toward(foe, p) + turn;
+  }
   /** Presses what this one presses in the tick that is about to be played. */
   act(r: Spar) {
     const { p, foe, own, hand, roll } = this,
@@ -85,6 +135,7 @@ export class Mind {
     p.input = neutral();
     p.lastInput = r.z.t;
     if (t <= r.begins) return;
+    if (r.arts) return this.fight(r, r.arts, t, d);
     if (foe.warn > t && foe.warn !== this.seen) {
       this.seen = foe.warn;
       this.sees = this.about(hand.sees);
@@ -157,8 +208,114 @@ export class Mind {
       pause();
     }
   }
+  /** The same where both have all their skills, and see every blow of the other one on the ground. */
+  private fight(r: Spar, ring: Ring, t: number, d: number) {
+    const { p, foe, hand, roll, noted } = this,
+      coming = r.coming(r.fighters.get(p.id)!),
+      craft = p.craft!;
+    for (const { lands, from } of coming) {
+      if (noted.has(lands)) continue;
+      noted.set(lands, from + this.about(hand.sees));
+      this.plan ??= this.answer(lands);
+    }
+    if (noted.size > 40) for (const lands of noted.keys()) if (lands < t) noted.delete(lands);
+    const seen = coming.filter((s) => t >= noted.get(s.lands)!),
+      at = seen.filter((s) => touches(s, p)).sort((a, b) => a.lands - b.lands)[0],
+      raised = craft.ward;
+    let to: number, still = false;
+    if (at && !p.warn && !raised) to = this.outOf(at);
+    else {
+      const want = this.wants(t);
+      if (raised) to = toward(p, foe);
+      else if (Math.abs(d - want) > 0.4) to = d > want ? toward(p, foe) : toward(foe, p);
+      else {
+        if (roll() < 0.02) this.turn *= -1;
+        to = toward(p, foe) + (this.turn * Math.PI) / 2;
+      }
+      // Nobody walks into what he sees on the ground.
+      const next = offset(p, this.within(r, to), 0.5);
+      still = !raised && !p.warn && seen.some((s) => !touches(s, p) && touches(s, next));
+    }
+    to = this.within(r, to);
+    if (!still) Object.assign(p.input, { x: Math.sin(to), z: Math.cos(to) });
+    const caught = this.caught(t, d),
+      { plan } = this;
+    if (caught && t >= p.dash && !p.warn && d <= wheel.reach) {
+      this.plan = undefined;
+      p.input.keys = key.dash;
+      return;
+    }
+    if (plan && t >= plan.at) {
+      this.plan = undefined;
+      const hits = !!nextBlow(coming, p, t);
+      if (plan.what === 'guard' && !raised) p.input.keys = key.slash;
+      else if (plan.what === 'ward') {
+        // It stops what comes from where he looks.
+        if (hits && !p.warn) Object.assign(p.input, { x: Math.sin(toward(p, foe)), z: Math.cos(toward(p, foe)), keys: slotKeys.e });
+      } else if (t >= p.dash && hits) {
+        p.input.keys = key.dash;
+        if (distance(offset(p, to, 4), r.center) > ringRadius - 0.5) to = toward(p, r.center);
+        Object.assign(p.input, { x: Math.sin(to), z: Math.cos(to) });
+      }
+      return;
+    }
+    if (p.warn || p.until > t || plan || caught || t < this.ready) return;
+    const keys = this.chooses(ring, t, d);
+    if (!keys || (keys === key.slash && (nextBlow(coming, p, t)?.warn ?? Infinity) - t <= 13)) return;
+    p.input.keys = keys;
+    this.ready = t + Math.round(4 + roll() * hand.sees);
+    this.loosen();
+  }
+  /** How far from the other one he would like to stand now. */
+  private wants(t: number) {
+    const { p, foe, own } = this,
+      { craft } = p,
+      rests = p.cast - t > 0.6 * HZ,
+      { link, blows, wheel: turning, heat: warm } = craft!;
+    if (foe.craft!.wheel) return Math.max(this.keeps, wheel.reach + 1);
+    if (turning) return wheel.reach - 1.2;
+    if (link) return Math.min(this.keeps, spans[ends[link.by]] - 0.6);
+    if (p.calling === 'fist' && blows >= full) return quake.reach - 0.7;
+    if (p.calling === 'sword' && warm >= heat.ready) return Math.min(this.keeps, wheel.reach);
+    return rests ? this.keeps : Math.min(this.keeps, own.far - this.waits - 0.5);
+  }
+  /** The button he would press now. */
+  private chooses(ring: Ring, t: number, d: number): number {
+    const { p, foe, own, waits } = this,
+      { q, e, r, f } = slotKeys,
+      { heat: warm, wheel: turning, blows, link, ward: raised, charge, circles } = p.craft!,
+      rested = (slot: 'q' | 'e' | 'r') => t >= (p.rests[slot] ?? 0) + this.late,
+      near = waits / 4 + 0.3;
+    this.opening = ring.openFor(foe) ? this.opening || t : 0;
+    if (p.calling === 'sword') {
+      // He has turned the blow himself, so he knows, and does nothing else before he has cut.
+      if (this.opening && d <= flash.reach - near) return t - this.opening >= this.sees / 2 ? f : 0;
+      if (warm >= heat.ready && !turning && d <= wheel.reach + 0.5 - near) return r;
+    }
+    if (p.calling === 'fist') {
+      if (raised) return raised.notches && !raised.over && d <= out.reach[raised.notches] - near ? e : 0;
+      if (link && d <= spans[ends[link.by]] - near) return f;
+      if (blows >= full && d <= quake.reach - near) return r;
+    }
+    if (p.calling === 'seal') {
+      const [lies] = circles.filter((c) => distance(c, p) <= hold);
+      if (lies) {
+        const off = distance(lies, foe);
+        if (charge >= full && lies.radius < grand.radius && off <= grand.radius - 0.5 - near) return r;
+        if (off <= lies.radius - 0.4 - near && lies.left > 2) return f;
+        if (rested('q') && d <= 3 && off > lies.radius + 0.5) return q;
+      }
+    }
+    // Whoever stands behind a ward is waited for.
+    const stands = foe.craft!.ward;
+    if (stands && !stands.over && t - stands.began >= this.sees && t - stands.began < ward.match - 20) return 0;
+    if (t >= p.cast + this.late && d <= own.far - waits - 0.3 && !turning) return key.cast;
+    if (p.calling === 'sword' && rested('q') && d <= pass.length - near) return q;
+    return d <= own.near - waits / 4 - 0.6 ? key.slash : 0;
+  }
 }
-
+/** What follows each of the skills that open Liên Hoàn. */
+const ends: Record<Opener, 'chain_thrust' | 'chain_push' | 'chain_whirl'> = { rush: 'chain_thrust', ward_out: 'chain_push', quake: 'chain_whirl' };
 /** What somebody brings into a round: everything the match itself goes by, and how it is shown to both. */
 export type Fielded = Omit<Entrant, 'auto' | 'session' | 'numbers'> & { numbers: Numbers; corner: Corner };
 /** The one of a match who is nobody. */
@@ -174,6 +331,11 @@ export function fielded(id: string, h: Hero, { blade: chosen, touch }: Arms, eve
     numbers: numbersOf(hero, even),
     corner: corner(id, hero, blade, even),
   };
+}
+/** The same with all four skills of the calling. */
+export function armed({ corner: own, ...g }: Fielded): Fielded {
+  const numbers = withArts(g.numbers, own.calling);
+  return { ...g, numbers, arts: true, corner: { ...own, arts: true, numbers: weighed(numbers, g.blade) } };
 }
 /** The shadow of this fighter in the set they wear. Nothing of it says whose it is unless they lend their name. */
 export function shadowOf(h: Hero, named = !!social(h)?.shade): Fielded {

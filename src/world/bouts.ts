@@ -1,9 +1,12 @@
 import { resolveHero, type Family, type Hero } from './build';
 import { callingOf, craftsmen, type Calling } from './callings';
+import { switchOf } from './crafts/craft';
+import { enabled } from './journey';
 import { frameData } from './moves';
 import { HZ } from './protocol';
 
 type Row = Record<'power' | 'reach' | 'near' | 'auto' | 'far' | 'stride' | 'force', number>;
+type Arts = Record<'art' | 'gathers', number>;
 /** In a war of the lamps only the calling counts, not what somebody has earned, and at the ring of Băng Hồ as long as the
  * arena is closed. What a blow takes and how far it reaches, how near the enemy has to be to begin one by hand and by itself,
  * from where on the second button can be used, what is left of the walking speed while either is on its way, and what that
@@ -20,6 +23,14 @@ export const arena: Record<Calling, Row> = {
   sword: { power: 10, reach: 3.1, near: 3.7, auto: 2.6, far: 9.5, stride: 0.25, force: 1 },
   fist: { power: 16, reach: 2.3, near: 3, auto: 2, far: 8.5, stride: 0.5, force: 1.08 },
   seal: { power: 8.5, reach: 4.4, near: 5.1, auto: 4, far: 7.25, stride: 0.25, force: 1.01 },
+};
+/** And where everybody in it has all four skills of his calling. `art` is what a blow of theirs is worth against what the table of
+ * the skill says, counted in the blows of this one. Whatever lands gathers so many times as much for the greatest of them as in
+ * the open, because a round has only a dozen blows. */
+export const skilled: Record<Calling, Row & Arts> = {
+  sword: { ...arena.sword, art: 0.8, gathers: 5 },
+  fist: { ...arena.fist, art: 0.6, gathers: 6 },
+  seal: { ...arena.seal, art: 1, gathers: 6 },
 };
 /** The health of a new fighter of any calling in the arena, and that of everybody where nothing earned counts. */
 export const vigor = { arena: 200, even: 300 } as const;
@@ -43,7 +54,7 @@ export const lane = 1.6,
   palm = 2.7;
 
 /** Everything a match has to know about the strength of one fighter. */
-export type Numbers = Row & {
+export type Numbers = Row & Partial<Arts> & {
   health: number;
   /** Ticks after a blow has landed. A warning is never shorter than anybody else's. */
   recovery: number;
@@ -73,6 +84,21 @@ export function numbers(calling: Calling, has: Own = { max: craftsmen[calling].h
     refund: has.light ? engraved.light.refund : 0,
   };
 }
-export const numbersOf = (h: Hero, even = false) => numbers(callingOf(h), even ? undefined : own(h));
+export function numbersOf(h: Hero, even = false, arts = false) {
+  const calling = callingOf(h),
+    n = numbers(calling, even ? undefined : own(h));
+  return arts ? withArts(n, calling) : n;
+}
+/** The same fighter with all four skills. */
+export function withArts(n: Numbers, calling: Calling): Numbers {
+  const from = arena[calling],
+    to = skilled[calling],
+    share = (k: 'power' | 'reach' | 'force') => (n[k] * to[k]) / from[k];
+  return { ...n, ...to, power: share('power'), reach: share('reach'), force: share('force') };
+}
+/** Whether he may fight with them in the arena. There it takes both. */
+export function hasArts(h: Hero) {
+  return (['arena_skills', 'falls', 'skills', switchOf[callingOf(h)]] as const).every((f) => enabled(h, f));
+}
 /** What the second button takes with this blade. */
 export const heavy = (n: Numbers, blade: Family) => grave[blade] * n.force;

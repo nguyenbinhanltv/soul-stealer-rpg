@@ -1,8 +1,9 @@
 import { presetCount, strength, type Hero, type Family, type Source } from './build';
-import { heavy, numbersOf } from './bouts';
+import { heavy, numbersOf, type Numbers } from './bouts';
 import { say, textOf, thing, type Saying } from './say';
 import { callingOf, type Calling } from './callings';
 import type { Peer } from './community';
+import type { Stroke } from './lords';
 import { HZ } from './protocol';
 import type { Point } from './shore';
 export type Side = 0 | 1;
@@ -98,11 +99,17 @@ export type DuelView = {
   /** The number of the round, or of the next one during the pause before it. */
   round?: number;
   wins?: [number, number];
+  /** Where both have all their skills: every blow of the other side that can be seen coming. Then nothing else tells of them. */
+  strokes?: Stroke[];
 };
 /** Somebody in the arena as others see them before they fight: how strong, and what makes it up. */
 export type Rival = Peer & { calling: Calling; might: number; parts: [Source, number][] };
 /** One side of a match. `numbers` are what the match itself goes by. */
-export type Corner = Rival & { numbers: { health: number; blow: number; heavy: number; recovery: number } };
+export type Corner = Rival & {
+  numbers: { health: number; blow: number; heavy: number; recovery: number };
+  /** With all four skills, which goes by another table. */
+  arts?: true;
+};
 /** `shade`: the second side is a shadow, which the server plays with the gear of a real fighter. It has a name only if that
  * one lends it. */
 export type Pairing = { id: string; even?: true; shade?: true; sides: [Corner, Corner] };
@@ -170,12 +177,12 @@ export function rival(id: string, h: Hero): Rival {
   };
 }
 export function corner(id: string, h: Hero, blade: Family, even: boolean): Corner {
-  const n = numbersOf(h, even);
-  return {
-    ...rival(id, h),
-    numbers: { health: n.health, blow: tenth(n.power), heavy: tenth(heavy(n, blade)), recovery: n.recovery },
-  };
+  return { ...rival(id, h), numbers: weighed(numbersOf(h, even), blade) };
 }
+export const weighed = (n: Numbers, blade: Family): Corner['numbers'] => ({
+  ...{ health: n.health, recovery: n.recovery },
+  ...{ blow: tenth(n.power), heavy: tenth(heavy(n, blade)) },
+});
 export type ChallengeView = {
   /** Whoever agrees here fights in a room of the arena, where `might` counts unless both want it `even`. */
   arena?: true;

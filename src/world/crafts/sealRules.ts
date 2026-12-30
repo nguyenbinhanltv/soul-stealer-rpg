@@ -1,11 +1,10 @@
 /** What the region does with the skills of a master of seals: Di Trận, Đại Trận and Khai Trận. Every number is in seal.ts. */
 import { array, burnt } from '../callings';
 import { frameData } from '../moves';
-import { constrain } from '../shore';
 import type { Ring, Zone } from '../zone';
-import { begin, here } from './common';
-import type { Adept, Rules } from './rules';
-import { between, chosen, full, gain, glide, grand, lacks, landing, led, more, skills, stages, strokesOf, turned, unseal, words, isWork, type Circle, type Work } from './seal';
+import { begin, here, sign } from './common';
+import type { Adept, Held, Rules } from './rules';
+import { between, chosen, full, gain, glide, grand, lacks, landing, led, more, skills, stages, strokesOf, turned, unseal, walkable, words, isWork, type Circle, type Work } from './seal';
 
 const cm = (n: number) => Math.round(n * 100) / 100;
 /** Those that have begun to burn. One she is still drawing is none. */
@@ -17,11 +16,15 @@ function tell(z: Zone, p: Adept, skill: Work, began: number, stage: number, circ
   for (const { family, ring, radius, ...at } of words(skill, circles)) z.act(p, skill, began, stage, from ?? at, to, family, { id: ring!, radius: radius! });
 }
 
+/** In a match, whoever stands where a circle has not been before has to see its next beat coming as well. */
+const warns = (z: Zone, r: Ring) => void (z.notice && (r.next = Math.max(r.next, z.t + z.notice)));
 /** The first frame of her way: the circle lies where she stood, and burns there for as long as it would have here. */
 function changePlaces(z: Zone, p: Adept) {
   const swap = p.craft.swap!,
     [ring] = ringsOf(z, p, [swap.ring]);
-  if (ring) Object.assign(ring, swap.from);
+  if (!ring) return;
+  Object.assign(ring, swap.from);
+  warns(z, ring);
 }
 function go(z: Zone, p: Adept) {
   const { swap } = p.craft;
@@ -29,8 +32,7 @@ function go(z: Zone, p: Adept) {
   const at = z.t - swap.began;
   if (at < glide.from || at > glide.to) return true;
   if (at === glide.from) changePlaces(z, p);
-  Object.assign(p, between(swap.from, swap.to, (at - glide.from + 1) / (glide.to - glide.from + 1)));
-  constrain(p, ...z.ground(p));
+  Object.assign(p, walkable(between(swap.from, swap.to, (at - glide.from + 1) / (glide.to - glide.from + 1)), z.ground(p)));
   const stage = at === glide.from ? stages.shift.leaves : at === glide.to ? stages.shift.arrives : 0;
   if (stage) tell(z, p, 'shift', swap.began, stage, standing(z, p).filter(({ id }) => id === swap.ring), swap.from, swap.to);
   if (at === glide.to) p.craft.swap = undefined;
@@ -43,6 +45,7 @@ function widen(z: Zone, p: Adept, r: Ring, began: number) {
   r.grown = true;
   if (r.beat === r.beats && r.next <= z.t) r.next = z.t + frameData.seal.inscribe.echo;
   r.beat = Math.min(r.beat, r.beats - grand.least);
+  warns(z, r);
   for (const { family, power } of r.systems)
     for (const m of z.targets(p, r.radius, r)) {
       const hit = z.land(m, p, { automatic: r.automatic, family: m.kind === 'gate' ? undefined : family, power: power * grand.power }, false);
@@ -82,6 +85,21 @@ function workOn(z: Zone, p: Adept) {
   if (!takes) return;
   if (work.skill === 'unseal') for (const r of rings) burst(z, p, r, work.began);
   craft.work = undefined;
+}
+
+/** Where her circles will strike: what she has begun, or winds up, with them, and every beat, even one that this would forestall. She
+ * may be stopped, and then it comes after all. */
+function told(z: Zone, p: Adept, held?: Held) {
+  const doing = p.craft.work ?? held,
+    lands = doing && isWork(doing.skill) && doing.skill !== 'shift' ? doing.began + skills[doing.skill].startup : Infinity;
+  return z.drawn(p.id).flatMap((r, i) => {
+    const disc = { shape: 'fan' as const, ...here(r), face: 0, reach: r.radius };
+    return [
+      ...(r.beat < r.beats ? sign(z, i, disc, r.next, { from: r.next - (r.beat ? frameData.seal.inscribe.echo : z.notice) }) : []),
+      ...(lands < Infinity ? sign(z, 2 + i, disc, lands) : []),
+      ...(doing?.skill === 'grand' ? sign(z, 4 + i, { ...disc, shape: 'band', reach: (grand.radius + r.radius) / 2, width: grand.radius - r.radius }, lands) : []),
+    ];
+  });
 }
 
 export const seal: Rules = {
@@ -125,9 +143,10 @@ export const seal: Rules = {
     const { craft } = p;
     // What it has charged does not charge it again.
     if (own || !family) return;
-    craft.charge = Math.min(full, craft.charge + gain * (craft.fed === z.t ? more : 1));
+    craft.charge = Math.min(full, craft.charge + gain * z.gathers(p) * (craft.fed === z.t ? more : 1));
     craft.fed = z.t;
   },
+  signs: told,
   seen(z, p) {
     const circles = standing(z, p).map((c) => ({ ...c, x: cm(c.x), z: cm(c.z) }));
     return { charge: Math.floor(p.craft.charge), ...(circles.length && { circles }) };
