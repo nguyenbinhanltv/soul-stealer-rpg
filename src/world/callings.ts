@@ -53,6 +53,9 @@ export const lunge = (from: Point, to: Point, body = 0) => ({
 });
 /** The whole of it with nobody there. Only whoever has all his skills may set off like that. */
 export const leap = (face: number) => ({ face, speed: rush.length / rush.travel });
+/** What the engraving for a broad edge does to a sweep: everybody it meets takes more of it once there are `many` of them, and
+ * less with fewer. In a match it has numbers of its own. */
+export const edge = { many: 3, more: 1.03, less: 0.95 } as const;
 /** Nét phù: the third stroke runs along a line, `half` metres to either side, or bursts around whom it meets. */
 export const stroke = { half: 0.8, burst: 2.4, broad: 2.6 } as const;
 /** Bày Trận: a circle on the ground that goes off once and then burns whoever stands in it every second. An enemy coming

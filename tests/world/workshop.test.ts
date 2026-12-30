@@ -5,6 +5,7 @@ import { Atlas } from '../../src/ui/WorldAtlas';
 import { localActions, MapPanel } from '../../src/ui/WorldPanels';
 import { WorldWorkshop } from '../../src/ui/WorldWorkshop';
 import { agenda } from '../../src/world/agenda';
+import { edge } from '../../src/world/callings';
 import { freshHero, craft, resolveHero, grant, type Hero } from '../../src/world/build';
 import { features, unlock, journeyCommand, applyField, type Feature } from '../../src/world/journey';
 import {
@@ -207,7 +208,7 @@ it('puts the same copy and engraving back on when a weapon or charm is changed a
   expect(b.refs[0].weapon).toEqual({ id: 'sun', line: 0 });
   expect(() => run('raise:r1:9')).toThrow();
 });
-it('widens and softens nothing but the sweep of Đột phá II, and the forge says so beside the offer', () => {
+it('widens nothing but the sweep of Đột phá II, softens it for one or two and not for a crowd, and the forge says so beside the offer', () => {
   const armed = (wide: boolean, form: boolean, sweep: boolean) => {
     const { h, b } = setup(73200, craftOnly);
     h.owned.push('anchor');
@@ -218,7 +219,7 @@ it('widens and softens nothing but the sweep of Đột phá II, and the forge sa
     return h;
   };
   /** What the brute loses to one cut of the combo at this distance, straight ahead or behind. */
-  const cut = (h: Hero, combo: number, d: number, angle = 0) => {
+  const cut = (h: Hero, combo: number, d: number, angle = 0, beside = 0) => {
     const z = new Zone('shore', 'edge');
     z.mobs.clear();
     z.t = 1000;
@@ -227,9 +228,11 @@ it('widens and softens nothing but the sweep of Đột phá II, and the forge sa
     p.input.keys = key.slash;
     const m = z.spawn('brute', offset(p, angle, d));
     m.next = Infinity;
+    const others = Array.from({ length: beside }, (_, i) => z.spawn('brute', offset(p, 2 + i, 2)));
     for (let i = 0; i < HZ; i++) {
       // It stays where it is, and is out of reach of the hand that would turn the cut towards it.
       Object.assign(m, offset(p, i > 2 ? angle : 0, i > 2 ? d : 6));
+      others.forEach((o, n) => Object.assign(o, offset(p, 2 + n, i > 2 ? 2 : 6), { next: Infinity }));
       p.lastInput = z.t;
       z.step();
     }
@@ -241,6 +244,10 @@ it('widens and softens nothing but the sweep of Đột phá II, and the forge sa
     full = 15 * 1.65 * (resolveHero(wide).power / 100);
   expect([cut(plain, 3, 2), cut(wide, 3, 2)]).toEqual([Math.round(full), Math.round(full * 0.95)]);
   expect(cut(wide, 3, 2)).toBeLessThan(cut(plain, 3, 2));
+  // Two at once are no crowd yet.
+  for (const [beside, share] of [[1, edge.less], [2, edge.more], [3, edge.more]] as const)
+    expect([cut(plain, 3, 2, 0, beside), cut(wide, 3, 2, 0, beside)], String(beside)).toEqual([Math.round(full), Math.round(full * share)]);
+  expect([edge.less < 1, edge.more > 1]).toEqual([true, true]);
   for (const angle of [0, Math.PI]) {
     expect([3, 3.05, 3.2, 3.3].map((d) => cut(plain, 3, d, angle) > 0)).toEqual([true, false, false, false]);
     expect([3, 3.05, 3.2, 3.3].map((d) => cut(wide, 3, d, angle) > 0)).toEqual([true, true, true, false]);

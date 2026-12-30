@@ -109,7 +109,7 @@ Chênh hai tuyến so các cặp xuất phát cùng cấp, nên không bằng ph
 
 **Người gác phụ bản đáp lại bằng HP.** Khi chưa chỉnh, nhóm đủ đồ ở Quy Chân qua Lò Than nhanh tới mức một ải trả 1.145 đến 1.200 tu vi mỗi giờ, quá mức 1.122 cho phép. Vì vậy người gác nhận thêm HP bằng 0,8 lần phần lực trung bình mà võ cảnh cho cả nhóm, tính một lần khi cả nhóm bước vào. Nhóm toàn người ở Quy Chân gặp người gác dày hơn 7,2%. Lấy 0,8 vì chiêu ở nút thứ hai không mạnh lên theo cảnh. Con số này nằm trong `answered`, chỉ có tác dụng khi bật cờ. Thời gian qua ải trở lại gần như lúc tắt, ải cao nhất trả 1.116.
 
-**Nét Lưỡi rộng khi bật cờ.** Cùng một mức rèn, lợi thế của nét này nhỏ dần khi cảnh cao lên. `pnpm verify:world:builds` vì thế đo mỗi mức rèn ở cảnh đạt được mức đó cho cả hai món: +3 tại 6.000 tu vi, là lúc mở Đột phá II, +6 tại 15.600 và +9 tại Quy Chân. Trên 404 hạt giống, bãi thường nhanh hơn 0,5% ±0,2 với Phản Kiếm và 0,6% ±0,2 với Lướt Kiếm. Giữ +8% tầm quét, −5% sát thương và nguyên ngưỡng kiểm. Người đã Quy Chân mà đồ mới +3 hoặc +6 không có lợi đo được (chậm hơn 0,1–0,5%, biên ±0,6). Lệnh này mặc định bật `stature`, thêm `--without=stature` để đo như bản trước. Cần cả hai lần chạy đều đạt trước khi mở `stature` cùng `gear` cho bản đang chạy.
+**Nét Lưỡi rộng khi bật cờ.** Cùng một mức rèn, lợi thế của nét này nhỏ dần khi cảnh cao lên. `pnpm verify:world:builds` vì thế đo mỗi mức rèn ở cảnh đạt được mức đó cho cả hai món: +3 tại 6.000 tu vi, là lúc mở Đột phá II, +6 tại 15.600 và +9 tại Quy Chân. Trên 404 hạt giống, bãi thường nhanh hơn 0,5% ±0,2 với Phản Kiếm và 0,6% ±0,2 với Lướt Kiếm. Các số này đo với luật cũ của nét, [luật từ ngày 30/12](#luoi-rong) mạnh hơn ở bãi đông. Người đã Quy Chân mà đồ mới +3 hoặc +6 không có lợi đo được (chậm hơn 0,1–0,5%, biên ±0,6). Lệnh này mặc định bật `stature`, thêm `--without=stature` để đo như bản trước. Cần cả hai lần chạy đều đạt trước khi mở `stature` cùng `gear` cho bản đang chạy.
 
 <a id="relics"></a>
 ### Áo, ngọc, dị bảo và hồn thủ lĩnh
@@ -223,6 +223,7 @@ Lấy giá tro mỗi bước bằng 12 lần số tinh thạch. Mỗi mức vũ 
 
 Nhẹ chân không có lợi cho người chủ yếu đỡ đòn, dù theo nhánh nào. Theo [bàn giao](gameplay-mac.md), giữ nét này chuyên né và ghi rõ khi chọn tại lò. Chưa đo với Võ phu và Trận sư.
 
+<a id="luoi-rong"></a>
 **Khi bật vùng thử.** Nhát chém thứ ba từng đẩy kẻ nhẹ lùi 0,36 m. Vòng quét rộng bắt thêm kẻ đứng ở rìa rồi đẩy họ ra khỏi tầm của nhát sau, nên người quét phải đi theo. Bỏ lực đẩy thì Lưỡi rộng nhanh hơn 0,42% và 0,32% (200 hạt giống, biên ±0,23), còn đổi khoảng cách giữa các quái thì không có gì khác. Vì vậy lực đẩy nay chỉ kéo dài 2 khung, tức 0,12 m (`SHOVE` trong `reactions.ts`).
 
 | Bãi đông, Lưỡi rộng, vùng thử bật | Phản Kiếm | Lướt Kiếm | `verify:world:builds` |
@@ -233,7 +234,26 @@ Nhẹ chân không có lợi cho người chủ yếu đỡ đòn, dù theo nhá
 | Như trên, 400 hạt giống | nhanh hơn 0,24% ±0,18 | nhanh hơn 0,19% ±0,18 | |
 | Tắt thêm bốn cờ `skills`, 400 hạt giống | nhanh hơn 0,04% ±0,16 | nhanh hơn 0,09% ±0,15 | |
 
-**Còn mở, chờ chủ dự án quyết.** Lợi thế thật chỉ khoảng 0,2–0,4%, còn 101 hạt giống cho biên ±0,35, nên bài kiểm lúc đạt lúc không tùy tính năng đang bật. Các số khác của vùng thử không sửa được việc này: đã thử 16 bộ (khoảng cách giữa các quái 0,4–1,3 m, khoảng cách quái với người 1,0–1,9 m, thời gian choáng 5–24 khung, thời gian giữa hai lần choáng). Quái cách người 1,2 hoặc 1,4 m trông như đủ ở 200 hạt giống, nhưng 1,3 m đo với 400 hạt giống chỉ nhanh hơn 0,25% và 0,13%, không hơn số đang dùng. Ba lối ra: chạy bài kiểm này với 400 hạt giống, cho Lưỡi rộng mạnh hơn, hoặc nhận rằng ở bãi đông nét này gần như không đổi gì. Khi tắt vùng thử, bộ mặc định cũng không đạt nữa từ khi có bốn chiêu: chậm hơn 0,2% ±0,3 ở Phản Kiếm, còn tắt bốn cờ `skills` thì đạt. Bảng đầu mục đo trước khi có bốn chiêu. Giữ +8% tầm quét và −5% sát thương ở mọi cấu hình theo quyết định ngày 28/12, giữ nguyên bài kiểm.
+Bảng trên đo với luật cũ: tầm quét +8%, sát thương quét −5% ở mọi nhát. Lợi thế thật khi ấy chỉ khoảng 0,2–0,4%, nhỏ hơn biên của bài kiểm, nên bài kiểm lúc đạt lúc không. 16 bộ số của vùng thử (khoảng cách giữa các quái, khoảng cách quái với người, thời gian choáng) không sửa được.
+
+**Luật từ ngày 30/12/2026: Lưỡi rộng có chỗ của nó ở bãi đông.** Tầm quét vẫn +8%. Nhát quét trúng từ ba địch thì mỗi địch chịu +3%, trúng một hoặc hai thì −5% như cũ. Số nằm ở `edge` trong [`callings.ts`](../../src/world/callings.ts). Võ Đài có số riêng (`engraved` trong `bouts.ts`), không đổi. Nét khắc nằm sau cờ `gear`, đang tắt trên bản công khai.
+
+Đo bãi đông và Thạch Vệ với luật mới, 400 hạt giống, cả ba mức rèn, máy i5-12400F, node v24.22.3:
+
+| Cấu hình | Bãi đông, Phản Kiếm | Bãi đông, Lướt Kiếm | Thạch Vệ |
+| --- | --- | --- | --- |
+| Mặc định | nhanh hơn 1,09% ±0,17 | nhanh hơn 1,29% ±0,18 | chậm hơn 1,3% ±0,1 |
+| `--preview` | nhanh hơn 1,21% ±0,18 | nhanh hơn 1,26% ±0,18 | chậm hơn 1,4% ±0,1 |
+| `--preview --without=stature` | nhanh hơn 1,00% ±0,18 | nhanh hơn 1,02% ±0,18 | chậm hơn 1,4% ±0,1 |
+| `--without=stature` | nhanh hơn 1,01% ±0,18 | nhanh hơn 1,13% ±0,18 | chậm hơn 1,2% ±0,1 |
+
+- **Vì sao không chỉ bỏ phần −5%:** khi trúng từ ba địch mà không cộng gì, 60 hạt giống cho 0,4–1,2% ±0,4. Ở cấu hình mặc định con số thấp nhất chỉ vừa qua biên.
+- **Vì sao không +5%:** 60 hạt giống cho 1,0–2,0% ±0,5, có ô tới 5,7%, sát trần 6 điểm của một nét khắc. +3% đủ rõ mà ô cao nhất là 2,5%.
+- **Trần giữ nguyên:** 6 điểm ở bãi thường, 5 điểm ở Thạch Vệ, và vẫn phải trả giá ở Thạch Vệ.
+
+**Lệnh kiểm trọn bộ** (`node scripts/verify/world-builds.mjs`, 101 hạt giống) nay đạt ở cấu hình mặc định và `--preview`. Với `--without=stature` thì vẫn đỏ, không phải vì Lưỡi rộng mà vì **Nhẹ chân**: người chủ yếu đỡ đòn mất thêm 1,0 điểm máu ở bãi đông, `--preview --without=stature` thì 1,1, trong khi giới hạn là 1. Trước ngày 30/12 con số cũng là 1,1, nhưng lệnh dừng ở Lưỡi rộng nên không ai thấy. Nguyên nhân: không có `stature` thì HP thấp hơn nên 5 HP là phần lớn hơn của thanh máu, và từ khi có bốn chiêu thì một lượt dọn bãi đông mất nhiều máu hơn.
+
+**Đề xuất, chưa làm:** Nhẹ chân đổi 4 HP thay vì 5. Đo cả bốn cấu hình: mất thêm 0,7–0,9 điểm ở bãi đông, 0,6–1,0 ở Thạch Vệ, đều dưới giới hạn. Mức 5 HP là quyết định ngày 28/12 ([bàn giao](handoff.md)), nên chờ chủ dự án.
 
 **Tận dụng đồ cũ.** Bộ cơ bản cũ vẫn giữ đủ chỉ số ở +0. Món phụ cùng loại cần ba phôi và 90 tro sau khi sở hữu công thức. Tháo đồ dự phòng trả một phôi khóa nếu đã dùng ít nhất ba phôi, không trả nguyên liệu cao cấp. Đổi 10 tinh thạch dư lấy một phôi khóa sau khi đã có một món +9. Hiển thị cảnh báo chi phí cơ hội, không tự đổi. Không có vòng tháo rồi rèn tạo lãi hoặc cho điểm nghề vượt nguyên liệu đã thực tiêu.
 

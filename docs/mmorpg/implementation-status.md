@@ -2,7 +2,7 @@
 
 Đợt kiểm trên Mac từ 28/12/2026, nhánh `codex/world-handoff-repairs`. Đọc cùng [bàn giao](handoff.md), [tiêu chí](expansion-delivery.md) và [tám lỗi sau cờ](flag-review.md).
 
-**Phạm vi thử nội bộ hiện tại.** Đếm 40 mã E01–34 và V01–06 ở bảng bên dưới, mỗi mã tính một lần. Có 27 mã hoàn tất, 7 mã còn thiếu bằng chứng hoặc chưa đạt, 5 mã cần điều kiện bên ngoài và 1 mã chưa làm. E09 chỉ tính đăng nhập, liên kết và bảo toàn dữ liệu. E13 dùng mốc 5 phút. Phần Nhẹ chân của E12 đã chốt, nhưng hiệu quả Lưỡi rộng ở vùng thử còn mở. E27 đạt các tình huống mã nguồn, chưa có bốn máy thật.
+**Phạm vi thử nội bộ hiện tại.** Đếm 40 mã E01–34 và V01–06 ở bảng bên dưới, mỗi mã tính một lần. Có 27 mã hoàn tất, 7 mã còn thiếu bằng chứng hoặc chưa đạt, 5 mã cần điều kiện bên ngoài và 1 mã chưa làm. E09 chỉ tính đăng nhập, liên kết và bảo toàn dữ liệu. E13 dùng mốc 5 phút. Phần Nhẹ chân của E12 đã chốt, Lưỡi rộng ở bãi đông đã có luật mới và số đo. E27 đạt các tình huống mã nguồn, chưa có bốn máy thật.
 
 **Mốc đối chiếu cũ.** Bảng số dưới đây chép kết quả của `codex/world-open-criteria` trước các thay đổi phạm vi. Khi đó 375/399 tiêu chí đạt, 24 còn mở. Bảng tổng hợp không gắn từng dòng trong 399 tiêu chí với mã cụ thể. Vì vậy không cộng số nhóm vừa xử lý vào 375 hay tính phần bỏ khỏi phạm vi là một ca đã qua.
 
@@ -31,7 +31,7 @@
 | E08 | PARTIAL | 4.254/7.300 buổi 10 phút chưa mở mốc dài hạn mới, chuỗi tối đa 12. Trong số đó 3.330 đạt mục tiêu tu vi ghi ở Việc kế. Còn 924 không đạt cả hai, chuỗi tối đa 5. Cần người thử đánh giá tiến trình và độ rõ của cảnh báo trên điện thoại |
 | E09 | DONE | Trong phạm vi thử nội bộ. Đăng nhập Google thật do chủ dự án thử ngày 28/12. Giữ dữ liệu và liên kết cũ. [Mất Google](operations.md#mat-tai-khoan) chưa có quy trình trao lại nhân vật |
 | E10, E11 | DONE | |
-| E12 | PARTIAL | Nhẹ chân chỉ thưởng né chuẩn, đổi 5 HP. Giữ Lưỡi rộng +8% và −5% sát thương. Từ khi có bốn chiêu, bài kiểm ở Bãi đông chưa đạt cả khi tắt [vùng thử](gameplay-mac.md) lẫn khi bật mà không có `stature` |
+| E12 | PARTIAL | Nhẹ chân chỉ thưởng né chuẩn, đổi 5 HP. Lưỡi rộng +8% tầm quét, +3% sát thương khi trúng từ ba địch, −5% khi trúng ít hơn. Lưỡi rộng [đạt ở cả bốn cấu hình](expansion-balance.md#luoi-rong). Nhẹ chân vượt giới hạn 0,1 điểm máu khi không có `stature` |
 | E13 | DONE | Hồi điểm nghề sau 300 giây theo tài khoản. Bài kiểm thử tại giây 90 và ngay sát mốc 300 |
 | E14 | DONE | |
 | E15 | DONE | |

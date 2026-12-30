@@ -4,7 +4,7 @@ import { aim, equippedArt, wantsShown, wardReach, type Art } from './arts';
 import { nearestMark } from './navigation';
 import { breath, embers, wornRelics } from './relics';
 import { applied } from './workshop';
-import { array, burnt, callingOf, leap, lunge, moves, rush, stride, stroke, type Calling } from './callings';
+import { array, burnt, callingOf, edge, leap, lunge, moves, rush, stride, stroke, type Calling } from './callings';
 import { gaitOf, lackOf, type Ground } from './crafts/craft';
 import { ask, isAdept } from './crafts/rules';
 import { grand } from './crafts/seal';
@@ -741,7 +741,7 @@ export class Zone {
       : this.targets(p, extra && !sweep ? thrust : wide ? broad : reach).filter((m) =>
           strikes(p, p.attackFace, m, sweep ? Math.PI : narrow ? 0.65 : SLASH.halfAngle),
         );
-    const share = wide ? 0.95 : 1;
+    const share = !wide ? 1 : struck.length < edge.many ? edge.less : edge.more;
     for (const m of struck) {
       const hit = this.hit(m, p, this.weighed(p, p.power * share, p.plain * share), undefined, false, this.stamp(p), p.combo === 3);
       if (hit && this.areaPreview && p.handCut && p.calling === 'fist' && !p.trip) hit.hand = true;
