@@ -232,10 +232,12 @@ const columns = `r.fighter,r.rating,r.played,r.won,r.drawn,c.hero->>'name' AS na
   (SELECT jsonb_build_object('rating',a.rating,'played',a.played) FROM world_rank a
    WHERE a.fighter=r.fighter AND a.term=r.term AND a.board='all') AS overall`;
 /** One page of a board, and the own line wherever that is. After a term its board stays until the next one begins. `page`
- * counts from 0, and `mine` is the one that the own line is on. */
-export async function boardOf(db: Client, board: BoardId, page: number | 'mine', me?: string): Promise<RankBoard> {
+ * counts from 0, and `mine` is the one that the own line is on. `of` is an earlier term, whose board is kept for ever. */
+export async function boardOf(db: Client, board: BoardId, page: number | 'mine', me?: string, of?: number): Promise<RankBoard> {
   const term = await running(db),
-    number = term?.number ?? (await former(db)) ?? 0;
+    latest = term?.number ?? (await former(db)) ?? 0,
+    // One that has not begun has no board, and one that nobody knows neither.
+    number = of && (await db.query('SELECT 1 FROM world_rank_term WHERE number=$1 AND begins<=now()', [of])).rowCount ? of : latest;
   const {
     rows: [own],
   } = await db.query<Line>(
@@ -257,7 +259,7 @@ export async function boardOf(db: Client, board: BoardId, page: number | 'mine',
   );
   return {
     ...{ board, term: number, total },
-    ...(term?.ends && { ends: term.ends }),
+    ...(term?.ends && number === term.number && { ends: term.ends }),
     rows: rows.map((r) => line(r, board, me)),
     ...(own && { you: line(own, board, me) }),
   };

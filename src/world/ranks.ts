@@ -2,6 +2,7 @@
  * in here and nowhere else, and all of them are proposals until it is opened (docs/mmorpg/ranked.md). The lobby shows
  * places too, so nothing here may need the rules or their sentences. */
 import type { Calling } from './callings';
+import type { Calendar } from '../../server/terms';
 import type { Match, Side } from './versus';
 
 /** How much cultivation somebody needs: the end of the first realm. */
@@ -163,6 +164,8 @@ export type RankBoard = {
   /** Which term the points belong to, also when it has ended. */
   term: number;
   ends?: number;
+  /** When the seasons are, where they are shown. Then the board of each that has begun can be asked for. */
+  calendar?: Calendar;
   total: number;
   rows: BoardLine[];
   you?: BoardLine;

@@ -6,6 +6,7 @@ import type { Calling } from '../world/callings';
 import type { RankBoard, BoardId, Standing } from '../world/ranks';
 import type { Dungeon } from '../world/runs';
 import type { Saying } from '../world/say';
+import type { Seasons } from '../world/terms';
 import type { TaskView } from '../world/tasks';
 
 /** A piece that is worn, and how far it has been reinforced. */
@@ -70,6 +71,8 @@ export type Session = {
   boards?: Dungeon[];
   /** Whoever is signed in where the server keeps the Tower: the mark of the account (`TowerView`), and the farthest run in it. */
   tower?: { account: string; record: Reach | null };
+  /** When the seasons are, and what they have brought. Missing while they are switched off. */
+  season?: Seasons;
   /** There are tasks for today. */
   tasks?: boolean;
   /** Missing while the server keeps accounts closed, null when nobody is signed in. A guest has no account. */
@@ -121,10 +124,15 @@ export async function readFriends(signal?: AbortSignal): Promise<Company> {
   return r.json();
 }
 /** A page of a board of the arena, from 0 on, or the one that the own line is on. */
-export async function readRanks(board: BoardId, page: number | 'mine', signal?: AbortSignal): Promise<RankBoard> {
-  const r = await fetch(`/world/ranks?board=${board}&page=${page}`, { signal: any(8000, signal) });
+export async function readRanks(board: BoardId, page: number | 'mine', signal?: AbortSignal, term?: number): Promise<RankBoard> {
+  const r = await fetch(`/world/ranks?board=${board}&page=${page}${term ? `&term=${term}` : ''}`, { signal: any(8000, signal) });
   if (!r.ok) throw Error('Board unavailable');
   return r.json();
+}
+/** Shows one of the honours of the seasons with the name, by its mark (`markOf`), or none of them. */
+export async function wearHonour(wear: string | null, signal?: AbortSignal): Promise<void> {
+  const r = await fetch('/world/season', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ wear }), signal: any(8000, signal) });
+  if (!r.ok) throw Error('Season unavailable');
 }
 /** The tasks of today. `fetch` books what he has done first. */
 export async function askTasks(fetching = false, signal?: AbortSignal): Promise<TaskView> {
