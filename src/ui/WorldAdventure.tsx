@@ -121,7 +121,11 @@ export function WorldAdventure({ page, ...args }: AdventureProps & { page: Page 
   if (page === 'merits' && args.hero.journey?.merits)
     return (
       <>
-        <Boards hero={args.hero} open={args.open} />
+        {(boardsOpen(args.hero) || enabled(args.hero, 'daily_tasks')) && (
+          <div className="world-row">
+            <Boards hero={args.hero} open={args.open} />
+          </div>
+        )}
         <WorldMerits {...args} />
       </>
     );
