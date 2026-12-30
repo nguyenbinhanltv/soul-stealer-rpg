@@ -19,6 +19,7 @@ import { countDown, length, TAU } from './math';
 import { SEAL, STAGES } from './sealTable';
 import type { CircleState, PlayerInput, PlayerState, Refusal, SealSkill, SealState, SimState } from './types';
 import { healPlayer, setAction } from './vitals';
+import { isSworn, strengthen } from './vows';
 import { emit, findEnemy, nextId, type Enemy, type World } from './world';
 
 /** The page asks some of this as well, and it has no more than the state. */
@@ -51,7 +52,7 @@ const steers = ({ moveX, moveZ }: PlayerInput) => length(moveX, moveZ) > 0.1;
 export const inward = (w: World) => Math.pow(1 + SEAL.force.gains, w.state.seal?.force ?? 0);
 
 /** Seconds from one Bày Trận to the next, and from one Di Trận to the next. */
-const swift = ({ state: { oath } }: Shown) => (oath === 'frail' ? SWORN.frail.cooldown : 1);
+const swift = (w: Shown) => (isSworn(w, 'frail') ? SWORN.frail.cooldown : 1);
 export const drawRests = (w: Shown) => SEAL.circle.rests * TICK * swift(w);
 export const shiftRests = (w: Shown) => SEAL.shift.rests * TICK * swift(w);
 
@@ -475,8 +476,7 @@ export function forsake(w: World): void {
 export function deepen(w: World): boolean {
   const { player, seal } = w.state;
   if (!seal) return true;
-  player.maxHp += SEAL.force.health;
-  healPlayer(w, SEAL.force.health);
+  healPlayer(w, strengthen(w, SEAL.force.health));
   emit(w, { type: 'force', force: ++seal.force, x: player.x, z: player.z });
   return true;
 }

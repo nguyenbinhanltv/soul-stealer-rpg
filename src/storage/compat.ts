@@ -1,5 +1,5 @@
 /** The name of the rules of this version (scripts/rules.ts). A test holds it against what comes out of src/game. */
-export const TODAY = 'f3ea2280a1eac9da';
+export const TODAY = 'f77cb00f3e4ee464';
 
 /**
  * Rules from before with which a tape of the swordsman comes to the same as with those of today, to the last digit. An unfinished
@@ -8,8 +8,8 @@ export const TODAY = 'f3ea2280a1eac9da';
  * Whoever changes the rules puts the name from before in here, once scripts/verify/rules-same.mjs has found no difference. If
  * there is one, all the names in here have to go: what he has saved cannot be played on, and he has to be told so.
  *
- * What the two others have saved goes with the very same rules alone. Their numbers have changed with every version so far, and
- * nobody has played as them but with a switch in the address.
+ * What the two others have saved goes with the very same rules, and with those in `SAME_FOR_ALL`: until then their numbers changed
+ * with every version.
  */
 export const SAME: ReadonlySet<string> = new Set([
   // From before the dash knew its exact direction. Their tapes have that bit clear.
@@ -25,7 +25,14 @@ export const SAME: ReadonlySet<string> = new Set([
   '35b9a53319686d38',
   // From before the two others were brought to the height of the swordsman.
   'd5badad1fdf97854',
+  // From before the rules of Tầng Kiếp.
+  'f3ea2280a1eac9da',
 ]);
 
-/** `calling`: what the run was played as. Whatever does not say it is the swordsman's. */
-export const compatible = (saved: string, rules: string, calling = 'sword'): boolean => saved === rules || (calling === 'sword' && SAME.has(saved) && rules.length === 16);
+/** Those with which the tapes of the two others come to the same as well. Since they are open to everybody it is their saves too. */
+const SAME_FOR_ALL: ReadonlySet<string> = new Set(['f3ea2280a1eac9da']);
+
+/** `calling`: what the run was played as. Whatever does not say it is the swordsman's. `vows`: what he had sworn before he set out (Tầng
+ * Kiếp). That is weighed anew like the two others, so then he is held to the very same rules as they are. */
+export const compatible = (saved: string, rules: string, calling = 'sword', vows: readonly unknown[] = []): boolean =>
+  saved === rules || (!vows.length && (calling === 'sword' ? SAME : SAME_FOR_ALL).has(saved) && rules.length === 16);

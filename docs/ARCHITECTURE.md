@@ -292,6 +292,14 @@ As soon as one of a pair has reached the level, its twin is always among the thr
 - `frail`: `swear` lowers `maxHp` once; `refreshCooldowns` works out both waits from gifts and oath together, so that their order does not matter.
 - `hunted`: `haste` in `signs.ts`, on top of a blood moon, `lose` in `vitals.ts`, and `feed`.
 
+**Tầng Kiếp** is the same three, sworn before he sets out (`src/game/vows.ts`). `SimState.vows` holds them from the first wave on, and the black lotus offers only what is left. `isSworn` is the one that says whether an oath holds, wherever it came from, and `burden` what it takes: `SWORN.<oath>.vowed` for whoever swore it before he set out, because the oath itself is a fair trade that makes a run no harder. The first byte of a tape has a bit for each of them, behind the calling, so a tape without any is the same as before.
+
+- Whoever has left floor 25 behind him may swear them. The page asks that itself (`src/engine/vows.ts`), of its records and of the account. The board does not.
+- To the board he plays as `sword-frail-hunted` (`Self` in `server/protocol.ts`), which the tape has to bear out. A server from before takes that for a calling it does not know and turns the run down, so it never comes onto a usual board.
+- Three boards, `sworn-1` to `sworn-3`, by how many rules, for all callings together and for all time (`sworn:1` in the table). Such a run counts on no other board, for no season and for no record. For the tasks, the book and the ash of a receipt it is a run like any other: `Receipt.sworn` only keeps the world from proving it or letting it climb.
+- The rules are weighed anew when they have to be, so `isLevel` and `compatible` hold such a run to the very same rules, whoever plays it.
+- The choice and the boards are behind the switch `ordeal`: `VowsButton` on the title and in the lobby, and the sheet `src/ui/screens/Vows.tsx`.
+
 `debug.offer(oath)` opens a black lotus at any time, `debug.swear(oath)` swears it. `vfx/lotuses.ts` draws it with the petals of the others: a girth below zero makes a petal black.
 
 ## Who fights in the Tower

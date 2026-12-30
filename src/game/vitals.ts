@@ -1,6 +1,6 @@
 /** The ronin's health: being struck, dodging, healing and falling. */
 import { isBonded } from './bonds';
-import { BOUND, GIFTS, PLAYER, SWORN, TICK } from './config';
+import { BOUND, GIFTS, PLAYER, TICK } from './config';
 import { absorb } from './schoolCombat';
 import { Math } from './exact';
 import { takeBlow } from './formation';
@@ -11,6 +11,7 @@ import { callingOf } from './callings';
 import { isUnderWay } from './passing';
 import { breakThrust, isDrawing } from './thrust';
 import type { Bane, PlayerAction } from './types';
+import { burden } from './vows';
 import { emit, type Player, type World } from './world';
 
 const HURT_TIME = 0.3;
@@ -39,9 +40,8 @@ function dodge(w: World): void {
 
 /** Takes off what gets through his armour and his mail, but never the last `spares`, and returns how much that was. */
 function lose(w: World, damage: number, spares = 0): number {
-  const { player, stats, blessings, oath } = w.state;
-  const force = oath === 'hunted' ? SWORN.hunted.wounds : 1;
-  const blow = Math.max(1, Math.round(damage * force * (1 - GIFTS.bones.armour * blessings.bones)));
+  const { player, stats, blessings } = w.state;
+  const blow = Math.max(1, Math.round(damage * burden(w, 'hunted', 'wounds') * (1 - GIFTS.bones.armour * blessings.bones)));
   const kept = Math.min(player.mail, blow);
   if (kept > 0) {
     player.mail -= kept;
@@ -126,9 +126,10 @@ export function drainPlayer(w: World, by: Bane, damage: number): void {
 }
 
 /** Nothing brings him back, not even a soul that reaches him in the very tick in which he falls. */
-export function healPlayer(w: World, amount: number): void {
+export function healPlayer(w: World, health: number): void {
   const { phase, player } = w.state;
   if (phase === 'dead') return;
+  const amount = health * burden(w, 'soulless', 'mend');
   const healed = Math.min(amount, player.maxHp - player.hp);
   if (isBonded(w.state.blessings, 'mail')) {
     const { share, most } = BOUND.mail;

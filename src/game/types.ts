@@ -1216,8 +1216,10 @@ export interface SimState {
   fist?: FistState;
   seal?: SealState;
   arms: ArmsId;
-  /** What he has sworn in this run. */
+  /** What he has sworn in this run, to a black lotus. */
   oath: OathId | null;
+  /** And what he had sworn before it began (vows.ts). Never the same one. */
+  vows: readonly OathId[];
   rank: RankState;
   boss: BossState | null;
   /** Set while the boss is the ronin's reflection. */
@@ -1508,6 +1510,8 @@ export interface RunOptions {
   arms?: ArmsId;
   /** The swordsman, unless it says otherwise. The trial of the day has no say in it. */
   calling?: CallingId;
+  /** What holds from the first wave on: vows.ts. Never in the trial of the day, which is the same for everybody. */
+  vows?: readonly OathId[];
 }
 
 /** Shortcuts for the automated browser check and the debug panel. They never run in normal play. */
