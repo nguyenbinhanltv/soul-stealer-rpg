@@ -800,9 +800,12 @@ export class Spar {
     if (z.urgent.size) z.urgent.clear();
     if (t === this.pause?.until) this.resume();
     if (this.result || this.aborted) return;
+    const all = [...this.fighters.values()];
+    // Whoever moves first may strike somebody who would have been gone, so with all these skills they take turns.
+    if (this.arts && t % 2) all.reverse();
     // What has begun already goes on for both before either of them does anything.
-    for (const { p } of this.fighters.values()) if (alive(p)) ask('step', z, p);
-    for (const a of this.fighters.values()) this.prepare(a);
+    for (const { p } of all) if (alive(p)) ask('step', z, p);
+    for (const a of all) this.prepare(a);
     if (t < this.begins || this.result || this.aborted || this.resting) return;
     for (const [b, { sum, by, from, fells, skill }] of (this.arts ? this.struck() : this.blows()) ?? []) {
       const { p } = b,

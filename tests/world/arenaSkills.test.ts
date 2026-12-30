@@ -368,3 +368,34 @@ it('keeps to the one skill of a calling where they are off, on whichever key it 
     expect(b.p.rests).toEqual({});
   }
 });
+
+/** What this blow takes from somebody who walks away to either side, over many distances, struck by the first of the two or by the
+ * second, and in even ticks and odd ones. */
+function taken([, calling, keys, , before]: (typeof blows)[number], second: boolean) {
+  let sum = 0;
+  for (const later of [0, 1])
+    for (let far = 0.6; far < 5; far += 0.2)
+      for (const x of [-1, 1]) {
+        const b = second ? bout('sword', calling) : bout(calling),
+          [p, foe] = second ? [b.foe, b.p] : [b.p, b.foe];
+        Object.assign(p, at(0));
+        Object.assign(foe, at(far));
+        before?.({ ...b, p, foe, craft: p.craft! });
+        b.wait(later);
+        for (let i = 0; i < 80; i++) {
+          const both = [{ keys: i ? 0 : keys }, { x }];
+          if (second) both.reverse();
+          b.tick(...both);
+        }
+        sum += foe.max - foe.hp;
+      }
+  return sum;
+}
+it.each(blows.filter(([name]) => ['Song Kình', 'Xuyên Tâm', 'Đẩy Sơn', 'a stroke of the brush'].includes(name)))(
+  'does not care who of the two comes first in the list when %s of the %s finds somebody on his way out',
+  (...blow) => {
+    const first = taken(blow, false);
+    expect(first).toBeGreaterThan(0);
+    expect(taken(blow, true)).toBe(first);
+  },
+);
