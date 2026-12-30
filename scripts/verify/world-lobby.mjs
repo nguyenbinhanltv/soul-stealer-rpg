@@ -1,4 +1,4 @@
-/** The lobby behind the switch `hub`: a guest, a character, an account and a server that is gone, each through the screens a
+/** The lobby: a guest, a character, an account and a server that is gone, each through the screens a
  * player sees. Then what it says at every size. Needs the bundles of `build:world` and `build:world:web`. */
 import assert from 'node:assert/strict';
 import { setTimeout as wait } from 'node:timers/promises';

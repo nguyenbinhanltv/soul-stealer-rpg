@@ -67,7 +67,8 @@ const parts = {
     const guest = await create('Khải Phím', { x: places.dummy.x, z: places.dummy.z + 1.5 });
     const p = await enter(guest, { lobby: true, width: 1100, height: 680 });
     const { page, panel, sent } = p;
-    await page.locator('.title__tools').getByRole('button', { name: /^(Cài đặt|Settings)$/ }).click();
+    await page.locator('.lobby__groups').getByRole('button', { name: /Trình đơn|Menu/ }).click();
+    await page.locator('.page-ways').getByRole('button', { name: /^(Cài đặt|Settings)/ }).click();
     const list = page.locator('.keys__one');
     const choose = async (name, code) => {
       await list.filter({ hasText: new RegExp('^(' + name + ')') }).click();
@@ -81,11 +82,13 @@ const parts = {
     // This one is taken, so the two change places.
     await choose('Phi kiếm|Volley', 'KeyF');
     await page.getByText(/^(Bật, tắt tự đánh giờ ở phím E|Auto attack on, off is on E now)/).waitFor();
-    await page.keyboard.press('Escape');
-    await page.getByRole('button', { name: /^(Thế Giới Mở|Open World)$/ }).click();
-    await page.locator('form .button--primary').click();
+    for (let i = 0; i < 2; i++) await page.keyboard.press('Escape');
+    await page.locator('.lobby:not([inert]) .lobby__modes').getByRole('button', { name: /^(Thế Giới Mở|Open World)/ }).click();
+    await page.locator('.lobby .button--primary').click();
     const arrived = async () => {
-      await page.locator('.world .vitals').waitFor();
+      // From the lobby he brings the Tower along, which takes its time beside three other pages.
+      await page.locator('.world .vitals').waitFor({ timeout: 30000 });
+      await page.locator('.lobby').waitFor({ state: 'detached' });
       await until(() => p.self && p.frame, 'No controlled actor');
     };
     await arrived();

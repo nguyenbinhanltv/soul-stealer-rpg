@@ -49,7 +49,7 @@ try {
   assert.equal(saved.schemaVersion,2);
   assert.deepEqual(saved.presets[0].skills,[]);
   assert.deepEqual(saved.presets[1],{skills:['pursuit','flow'],augment:'cyclone',weapon:'sun',charm:'coal'});
-  assert.ok(await page.locator('.sandbox .settings__list').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  assert.ok(await page.locator('.hub-page .settings__list').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
   await sheet.locator('summary').evaluate(el=>el.scrollIntoView({block:'start'}));
   await page.screenshot({path:'artifacts/school-sheet.png'});
   await page.getByText('Enter school',{exact:true}).click();

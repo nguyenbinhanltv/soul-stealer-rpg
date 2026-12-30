@@ -1,4 +1,4 @@
-/** Enter from the original game's menu, fail a request, retry, leave and play an ordinary run. */
+/** Enter from the lobby, fail a request, retry, leave and play an ordinary run. */
 import { strict as assert } from 'node:assert';
 import { setTimeout as wait } from 'node:timers/promises';
 import { pressed } from './finger.mjs';
@@ -16,8 +16,14 @@ const errors = [],
   board = [],
   heap = [];
 const shot = (name) => page.screenshot({ path: 'artifacts/world-play/title-' + name + '.jpg', quality: 90 });
-const title = (of) => of.getByRole('button', { name: /^(Thế Giới Mở|Open World)$/ });
+const title = (of) => of.locator('.lobby:not([inert]) .lobby__modes').getByRole('button', { name: /^(Thế Giới Mở|Open World)/ });
 const original = () => title(page);
+/** What leads on from the mode he has chosen. */
+const lead = (of) => of.locator('.lobby:not([inert]) .button--primary');
+const go = async (of) => {
+  await title(of).click();
+  await lead(of).click();
+};
 const save = () =>
   page.evaluate(() =>
     Object.fromEntries(
@@ -51,16 +57,15 @@ try {
   await shot('original');
   const before = await save();
   await original().click();
-  await page.getByText(/Thế giới đang bảo trì/).waitFor();
+  await page.getByText(/Máy chủ đang bảo trì\. Tự thử lại sau|The server is being serviced\. Trying again in/).waitFor();
   await shot('offline');
-  await page.keyboard.press('Escape');
-  await original().waitFor();
   offline = false;
   incompatible = true;
-  await original().click();
-  await page.getByText(/Thế giới đang bảo trì/).waitFor();
+  await lead(page).click();
+  await page.getByText(/^(Trò chơi đã có bản mới|The game has changed)/).waitFor();
   incompatible = false;
-  await page.locator('.world-restore').click();
+  await lead(page).click();
+  await go(page);
   await page
     .locator('input[name=name]')
     .or(page.getByRole('button', { name: 'Chọn lớp' }))
@@ -75,11 +80,8 @@ try {
   await shot('entry');
   await page.unroute('**/world/session');
   for (let i = 1; i <= count; i++) {
-    if (i > 1) {
-      await original().click();
-      await page.locator('form .button--primary').waitFor();
-    }
-    await page.locator('form .button--primary').click();
+    if (i > 1) await go(page);
+    else await page.locator('form .button--primary').click();
     await page.locator('.world .vitals').waitFor();
     await page.getByRole('button', { name: 'Nhân vật · Huyền Sương' }).waitFor();
     await wait(500);
@@ -106,7 +108,8 @@ try {
   }
   assert.deepEqual(await save(), before);
   assert.deepEqual(board, []);
-  await page.getByRole('button', { name: /^(Tháp Vô Hạn|Infinite Tower)/ }).click();
+  await page.locator('.lobby__modes').getByRole('button', { name: /^(Tháp Vô Hạn|Infinite Tower)/ }).click();
+  await lead(page).click();
   await page.locator('.hud .vitals').waitFor();
   await wait(900);
   await shot('classic');
@@ -130,14 +133,14 @@ try {
     await old.route(new RegExp('/(' + files + ')-[^/]*\\.js'), (route) => route.fulfill({ status: 404, body: '' }));
     await old.goto(f.origin + (direct ? '/?world' : ''));
     if (direct) await old.locator('form .button--primary').click();
-    else await title(old).click();
+    else await go(old);
     await old.getByRole('heading', { name: 'Chưa vào được Thế Giới Mở' }).waitFor();
     assert.equal(await old.locator('.failure').getAttribute('lang'), 'vi');
     await old.screenshot({ path: 'artifacts/world-play/title-stale-' + file + '.jpg', quality: 90 });
     await old.unrouteAll();
     await old.getByRole('button', { name: 'Tải lại' }).click();
-    if (direct) await old.locator('form .button--primary').waitFor();
-    else await title(old).waitFor();
+    // The address says already where he was going.
+    await old.locator('form .button--primary').waitFor();
     await old.close();
   }
   // The connection drops once the script is there. Neither the engine nor the words arrive, and it still says so.

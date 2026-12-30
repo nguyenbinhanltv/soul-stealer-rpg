@@ -247,11 +247,35 @@ async function open({ from = browser, url = base, dpr = Number(values.dpr ?? 1),
     }, seed);
   /** Straight into a run like that. */
   const begin = async () => {
+    // A button that has the focus answers to Enter itself, and he may come from any of them.
+    await page.evaluate(() => document.querySelector('.lobby, .title')?.focus());
     await page.keyboard.press('Enter');
     await until((state) => state.phase === 'playing');
     await prepare();
   };
   return { page, loadMs, begin, prepare, until, freezeWhen, thaw, shoot, measure, framing };
+}
+
+/** What a key of the fight says that it does now. They stand in this order at the lower right. */
+const keyOf = (page, command) => page.locator('.hub-keys button').nth(['slash', 'dash', 'volley', 'wheel'].indexOf(command));
+const saysOf = (page, command) => keyOf(page, command).getAttribute('aria-label');
+
+/** Tells him nothing but these hints. One piece of news stands there at a time, and in a scene set as thickly as these the one that is asked for would wait too long behind the others and come another day. */
+const tellOnly = (page, ...hints) =>
+  page.evaluate((ids) => {
+    const { hints } = window.__HON_KIEM__.app;
+    const { give } = hints;
+    hints.give = (id) => (ids.includes(id) ? give.call(hints, id) : null);
+  }, hints);
+
+/** What stands on the page of a group during the run, which waits meanwhile. */
+async function readPage({ page, until }, group, selector) {
+  await page.evaluate((name) => window.__HON_KIEM__.app.enterGroup(name), group);
+  await page.locator('.hub-page:not([inert]) .settings__list').waitFor();
+  const lines = await page.locator(`.hub-page:not([inert]) ${selector}`).allInnerTexts();
+  await page.keyboard.press('Escape');
+  await until((_, api) => api.hud.get().screen === 'playing');
+  return lines.map((line) => line.replace(/\s+/g, ' '));
 }
 
 /** Takes the game down and looks for anything it forgot to give back. */
@@ -298,9 +322,9 @@ async function playFight(game) {
 
   // --- Start through the real button and play the first wave without any help ----
   const untouched = await page.evaluate(() => window.__HON_KIEM__.app.sound.mixer);
-  await page.getByRole('button', { name: /infinite tower/i }).click();
+  await page.getByRole('button', { name: /^Enter the Tower/ }).click();
   await until((state) => state.phase === 'playing');
-  check('Infinite Tower starts a run', true);
+  check('Enter the Tower starts a run', true);
   await page.evaluate(() => {
     const { mixer } = window.__HON_KIEM__.app.sound;
     const ear = (window.__EAR__ = mixer.context.createAnalyser());
@@ -446,7 +470,7 @@ async function playPowers(game) {
     const { soul } = window.__HON_KIEM__.sim.state;
     soul.edge = Math.max(soul.edge, 11);
   });
-  await page.locator('.edge[data-full="true"]').waitFor({ timeout: 40_000 * PATIENCE });
+  await page.locator('.hub-keys [data-full="true"]').waitFor({ timeout: 40_000 * PATIENCE });
   // Whatever it cuts on its way gives new souls, so the edge is read as soon as it has flown.
   await until((state) => state.crescents.length > 0 && (window.__EDGE__ ??= state.soul.edge) >= 0, undefined, 40_000);
   await freezeWhen((state) => state.crescents.some((crescent) => crescent.flown > 3.5), undefined, 40_000);
@@ -760,11 +784,11 @@ async function playRelics(game) {
   await until((state) => state.volley.phase === 'ready', undefined, 15_000);
   check('mountains throw aside whoever stands behind the prey', (await loosed('crush')) === 1 && (await struck('peaks')) >= 3, `${await struck('peaks')} struck`);
 
-  await page.keyboard.press('Escape');
-  await until((_, api) => api.hud.get().screen === 'paused');
+  await page.evaluate(() => window.__HON_KIEM__.app.enterGroup('arts'));
+  await page.locator('.hub-page:not([inert]) .counters__relic').first().waitFor();
   await page.waitForTimeout(500);
   await shoot('relic-menu');
-  check('the pause menu tells what each family awakens to', (await page.locator('.counters__relic').allTextContents()).join().includes('Thái Sơn'));
+  check('the page of his arts tells what each family awakens to', (await page.locator('.counters__relic').allTextContents()).join().includes('Thái Sơn'));
   await page.keyboard.press('Escape');
   await dispose(game, 'the divine weapons');
 }
@@ -1131,6 +1155,7 @@ async function playPoint(game) {
 
   // --- A tap ---------------------------------------------------------------------------------------
   // Whoever only ever taps is told, once.
+  await tellOnly(page, 'point');
   const told = until(() => document.querySelector('.notes')?.textContent.includes('Kiếm Chỉ'), undefined, 60_000).then(() => true, () => false);
   await stand([['husk', 0, -4]]);
   for (let i = 0; i < 4; i++) {
@@ -1149,7 +1174,7 @@ async function playPoint(game) {
   await page.keyboard.down('KeyE');
   await freezeWhen((state) => state.player.action === 'point' && state.player.actionTime > 1 && state.blades.every(({ markId }) => markId !== 0));
   await shoot('point');
-  const prompt = await page.evaluate(() => document.querySelector('.arsenal')?.textContent ?? '');
+  const prompt = await saysOf(page, 'volley');
   await thaw();
   await page.keyboard.up('KeyE');
   await freezeWhen((state) => state.blades.filter(({ phase }) => phase === 'flight').length >= 3);
@@ -1325,14 +1350,8 @@ async function playOath(game) {
   check('the oath is explained once', await told);
 
   // --- And kept in sight -----------------------------------------------------------------------------
-  const sign = await page.locator('.hud .gift--oath').count();
-  await page.keyboard.press('Escape');
-  await page.waitForSelector('.oath');
-  await page.waitForTimeout(500);
-  await shoot('oath-paused');
-  const words = await page.locator('.oath').innerText();
-  check('its sign stays with him, and the pause says what he swore', sign === 1 && words.includes('health'), words.replaceAll('\n', ' '));
-  await page.keyboard.press('Escape');
+  const sworn = await readPage(game, 'character', '.page-gift--oath');
+  check('his own page says what he swore', sworn.length === 1 && sworn[0].includes('Khinh Sinh') && sworn[0].includes('health'), sworn.join());
   await dispose(game, 'the oath');
 }
 
@@ -1380,7 +1399,7 @@ async function playGamepad(game) {
   const second = await page.evaluate(() => document.activeElement?.textContent);
   await shoot('gamepad-title');
   const named = await caps();
-  check('a gamepad walks the title, and the caps change to its buttons', keys.includes('Space') && second === 'Leaderboard' && named.includes('RB') && named.includes('Menu') && !named.includes('Space'), `${second}; ${named.join(' ')}`);
+  check('a gamepad walks the title, and the caps change to its buttons', keys.includes('Esc') && second === 'Character' && named.includes('Menu') && !named.includes('Esc'), `${second}; ${named.join(' ')}`);
   await press('up');
   await press('south');
   await until((state) => state.phase === 'playing');
@@ -1427,9 +1446,10 @@ async function playGamepad(game) {
 
   // --- The pause ----------------------------------------------------------------------------------------
   await press('start');
-  await page.locator('.paused').waitFor();
+  await page.locator('.hub-page:not([inert])').waitFor();
   await page.waitForTimeout(700);
   await shoot('gamepad-pause');
+  await page.locator('.hub-return').focus();
   const dashes = await page.evaluate(() => window.__HON_KIEM__.sim.state.player.action);
   await hold('south', true);
   await until((_, api) => api.app.hud.get().screen === 'playing');
@@ -1479,7 +1499,8 @@ async function playGamepad(game) {
     check(`the gamepad gets its layout back when the control under a finger has gone at ${phone.join('x')}`, back);
     await page.close();
     const all = Object.values(found);
-    check(`nothing moves under a finger that takes over from the gamepad at ${phone.join('x')}`, all.every(({ count, moved }) => count > 2 && !moved.length) && found.title.changed > 0, JSON.stringify(found));
+    // The lobby of a phone names no keys. The list in the settings does, and changes with the hand that plays.
+    check(`nothing moves under a finger that takes over from the gamepad at ${phone.join('x')}`, all.every(({ count, moved }) => count > 2 && !moved.length) && found.settings.changed > 0, JSON.stringify(found));
   }
 }
 
@@ -1824,7 +1845,7 @@ async function playBonds(game) {
   });
   await freezeWhen((state) => state.time - window.__SINCE__ > 0.72);
   await shoot('bond-wakes');
-  check('taking it wakes the bond', (await seen('bond'))[0]?.bond === 'storm' && (await page.locator('.hud .gift[data-bond]').count()) === 2);
+  check('taking it wakes the bond', (await seen('bond'))[0]?.bond === 'storm');
   await thaw();
   await page.waitForTimeout(1500);
 
@@ -1915,11 +1936,13 @@ async function playBonds(game) {
   await page.evaluate(() => window.__HON_KIEM__.sim.debug.setInvulnerable(true));
   await thaw();
   await page.keyboard.press('Escape');
-  await page.locator('.paused .bonds li').first().waitFor({ timeout: 5_000 * PATIENCE });
+  await page.locator('.hub-groups button', { hasText: 'Character' }).click();
+  await page.locator('.page-gift__bond').first().waitFor({ timeout: 5_000 * PATIENCE });
   await page.waitForTimeout(500);
   await shoot('bond-paused');
-  const awake = await page.locator('.paused .bonds li').allTextContents();
-  check('the pause menu tells what is awake', awake.length === 1 && awake[0].startsWith('Liên Giáp'), awake.join());
+  // Both gifts say it, for either is half of it.
+  const awake = await page.locator('.page-gift__bond').allTextContents();
+  check('his own page tells what is awake', awake.length === 2 && awake.every((bond) => bond.startsWith('Liên Giáp')), awake.join());
   await dispose(game, 'the bonds');
 }
 
@@ -2029,7 +2052,7 @@ async function playGhosts(game) {
   const ghost = (test) => `(state) => { const g = state.enemies.find(({ kind }) => kind === 'mada'); return !!g && (${test}); }`;
   const freezeAs = (test) => freezeWhen(new Function(`return ${ghost(test)}`)(), undefined, 12_000);
   const events = (type) => page.evaluate((name) => window.__GHOSTS__.filter((e) => e.type === name), type);
-  const label = () => page.evaluate(() => document.querySelector('.ability--dash')?.textContent ?? '');
+  const label = () => saysOf(page, 'dash');
 
   // --- It comes and takes hold ------------------------------------------------------------------
   await face(-2.4, 1.4, { cooldown: 1e6, speed: 0.4 });
@@ -2122,7 +2145,7 @@ async function playIssen(game) {
       });
     }, prey);
   const flashes = (type) => page.evaluate((name) => window.__FLASHES__.filter((e) => e.type === name), type);
-  const label = () => page.locator('.ability--dash .ability__name').textContent();
+  const label = () => saysOf(page, 'dash');
 
   // --- An opening ----------------------------------------------------------------------------
   check('a dash is a dash as long as nobody reels', (await label()).includes('Dash'));
@@ -2202,8 +2225,8 @@ async function playMyriad(game) {
     }
   });
   const events = (type) => page.evaluate((name) => window.__CALLS__.filter((e) => e.type === name), type);
-  const prompt = () => page.evaluate(() => document.querySelector('.call-prompt').dataset.ready);
-  const gauge = () => page.locator('.intent svg').getAttribute('aria-valuetext');
+  const prompt = () => page.evaluate(() => document.querySelector('.tower-call').dataset.ready);
+  const gauge = () => page.getByRole('meter', { name: 'Sword intent' }).getAttribute('aria-valuetext');
 
   // --- Not yet, and then full ----------------------------------------------------------------------
   await page.evaluate(() => void (window.__HON_KIEM__.sim.state.intent.charge = 0.6));
@@ -2297,7 +2320,7 @@ async function playGate(game) {
       return Math.max(Math.abs(p[0] * cx + p[8] * cz), Math.abs(p[5] * cy + p[9] * cz)) / -cz;
     });
   });
-  const goal = await page.evaluate(() => document.querySelector('.wave__detail').textContent);
+  const goal = await page.evaluate(() => document.querySelector('.tower-news').textContent);
   await thaw();
   check('a ghost gate rises where it can be seen whole, and is explained', seen.every((edge) => edge < 1) && goal.includes('Break the gate') && (await told), `${seen.map((edge) => edge.toFixed(2))} of the frame, "${goal}"`);
 
@@ -2392,10 +2415,11 @@ async function playRide(game) {
       });
     }, husks);
   const seen = (type) => page.evaluate((name) => window.__RIDE__.filter((e) => e.type === name), type);
-  const label = () => page.locator('.ability--dash .ability__name').textContent();
+  const label = () => saysOf(page, 'dash');
   await page.waitForTimeout(1200);
 
   // --- A dash, and a dash that is held ----------------------------------------------------------
+  await tellOnly(page, 'ride');
   const told = until(() => document.querySelector('.notes')?.textContent.includes('Ngự Kiếm Phi Hành'), undefined, 20_000).then(() => true, () => false);
   await stand();
   await page.keyboard.down('KeyD');
@@ -2573,7 +2597,9 @@ async function playCrane(game) {
 async function playRecord(game) {
   const { page, begin, until, freezeWhen, thaw, shoot } = game;
   const enter = async () => {
-    await page.getByRole('button', { name: /book of souls/i }).click();
+    await page.locator('.lobby__groups button', { hasText: 'Records' }).click();
+    await page.locator('.page-entry', { hasText: 'Thủy Thi' }).click();
+    await page.getByRole('button', { name: 'See it up close' }).click();
     await until((state, api) => state.phase === 'gallery' && api.hud.get().screen === 'record');
   };
   const turnTo = (name) => page.locator('.record__contents').getByRole('button', { name }).click();
@@ -2591,7 +2617,7 @@ async function playRecord(game) {
     const { enemies, player } = window.__HON_KIEM__.sim.state;
     return { foes: enemies.map(({ kind }) => kind).join(), apart: Math.hypot(enemies[0].x - player.x, enemies[0].z - player.z), text: document.querySelector('.record__page').textContent, known: document.querySelectorAll('.record__entry[data-known="true"]').length };
   });
-  check('the record opens from the title, and a foe stands beside the ronin', first.foes === 'husk' && first.apart > 1.2 && first.text.includes('41') && first.known === 4, `${first.known} met`);
+  check('the record opens from the page of records, and a foe stands beside the ronin', first.foes === 'husk' && first.apart > 1.2 && first.text.includes('41') && first.known === 4, `${first.known} met`);
 
   const front = await seat();
   await page.mouse.move(...spot(page, 780, 420));
@@ -2645,6 +2671,9 @@ async function playRecord(game) {
     return state.enemies.length + state.telegraphs.length + state.orbs.length;
   });
   check('Escape closes the record and clears the pond', left === 0);
+  // Under it there is the page that he came from.
+  await page.keyboard.press('Escape');
+  await page.locator('.hub-page').waitFor({ state: 'detached' });
   await page.waitForTimeout(700);
   await begin();
   await page.evaluate(() => {
@@ -3135,7 +3164,7 @@ async function playOmens(game) {
   const quiet = await page.evaluate(() => window.__HON_KIEM__.sim.state.omen);
   await page.evaluate(() => window.__HON_KIEM__.sim.debug.gotoWave(11));
   const first = await page.evaluate(() => window.__HON_KIEM__.sim.state.omen?.id);
-  await page.locator('.wave__omen').waitFor({ timeout: 4_000 * PATIENCE });
+  await page.locator('.tower-news [data-omen]').waitFor({ timeout: 4_000 * PATIENCE });
   check('an omen comes with the third zone, and the HUD names it', quiet === null && Boolean(first), first);
 
   // --- Thunder rain --------------------------------------------------------------------
@@ -3189,7 +3218,7 @@ async function playOmens(game) {
   await thaw();
   await until((state) => state.omen.lit);
   await page.waitForTimeout(900);
-  await page.locator('.wave__omen[data-lit="true"]').waitFor({ timeout: 4_000 * PATIENCE });
+  await page.locator('.tower-news [data-lit="true"]').waitFor({ timeout: 4_000 * PATIENCE });
   await shoot('omen-eclipse-lit');
   const before = await page.evaluate(() => {
     const { omen } = window.__HON_KIEM__.sim.state;
@@ -3212,22 +3241,20 @@ async function playScreens(game) {
   const awaited = await page.evaluate(() => window.__AWAITED__);
   check('the game does not stop for its shaders while it loads', awaited <= 20, `${awaited} waited for`);
 
-  // --- The title in the windows of small and large laptops, and of a tablet ------------
+  // --- The lobby in the windows of small and large laptops, and of a tablet ------------
   const size = page.viewportSize();
   const crowded = [];
   for (const [width, height] of [[1024, 768], [1280, 720], [1366, 650], [1440, 900], [1536, 730]]) {
     await page.setViewportSize({ width, height });
     const fits = await page.evaluate(() => {
-      const parts = [...document.querySelectorAll('.title__start > *, .title .choice__option, .title .controls__row')];
-      const boxes = parts.map((part) => part.getBoundingClientRect());
-      // What stands inside another, as the callings do in their choice, is no crowd.
-      const apart = boxes.every((a, i) => boxes.every((b, j) => parts[i].contains(parts[j]) || parts[j].contains(parts[i]) || a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top));
-      return apart && boxes.every(({ left, right, top, bottom }) => left >= 0 && right <= innerWidth && top >= 0 && bottom <= innerHeight);
+      const boxes = [...document.querySelectorAll('.lobby__name, .lobby button')].map((part) => part.getBoundingClientRect());
+      const apart = boxes.every((a, i) => boxes.every((b, j) => i === j || a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top));
+      return boxes.length > 10 && apart && boxes.every(({ left, right, top, bottom }) => left >= 0 && right <= innerWidth && top >= 0 && bottom <= innerHeight);
     });
     if (!fits) crowded.push(`${width} by ${height}`);
   }
   await page.setViewportSize(size);
-  check('the title and its controls fit in smaller windows', crowded.length === 0, crowded.join(', '));
+  check('the lobby fits in smaller windows', crowded.length === 0, crowded.join(', '));
   await begin();
 
   // --- Three lotuses, one of which he walks into ---------------------------------------
@@ -3255,10 +3282,10 @@ async function playScreens(game) {
   await until((state) => state.offer === null, undefined, 4_000);
   await page.waitForTimeout(550);
   await shoot('blessing');
-  await page.locator('.hud .gift').first().waitFor({ timeout: 4_000 * PATIENCE });
+  const shown = await readPage(game, 'character', '.page-gift');
   const received = await page.evaluate(() => window.__HON_KIEM__.sim.state.blessings);
   const total = Object.values(received).reduce((sum, level) => sum + level, 0);
-  check('standing in a lotus takes its blessing, and the HUD shows it', received[promised] === 1 && total === 1, promised);
+  check('standing in a lotus takes its blessing, and his own page shows it', received[promised] === 1 && total === 1 && shown.length === 1, `${promised}: ${shown.join()}`);
 
   // Lightning and wind, on foes who stand still for it.
   await page.evaluate(() => {
@@ -3390,7 +3417,7 @@ async function playLadder(game) {
     debug.setInvulnerable(true);
     debug.gotoWave(44);
   });
-  await page.locator('.wave__title', { hasText: 'Floor 44' }).waitFor();
+  await page.locator('.tower-ring b', { hasText: '44' }).waitFor();
   const strength = await page.evaluate(async () => {
     const { sim } = window.__HON_KIEM__;
     const husk = () => {
@@ -3434,12 +3461,10 @@ async function signIn({ page, until, shoot }, field) {
   await shoot('own-line');
   check('he can change his name and take his line to another device', true);
   await page.keyboard.press('Escape');
-  await page.locator('.own').waitFor({ state: 'detached' });
-  await page.keyboard.press('Escape');
-  await page.locator('.ladder').waitFor({ state: 'detached' });
+  await page.locator('.hub-page').waitFor({ state: 'detached' });
 
   // --- The next run needs no name -------------------------------------------------------------
-  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: 'Rise again' }).click();
   await until((state) => state.phase === 'playing');
   await until((state) => state.enemies.some((e) => e.anim === 'windup'));
   // It is no better than the last, so the board does not play it again.
@@ -3626,7 +3651,7 @@ async function playDuel(game) {
   const hud = (key) => page.evaluate((name) => window.__HON_KIEM__.hud.get()[name], key);
   const enter = async (name) => {
     await page.locator('.record__contents').getByRole('button', { name }).click();
-    await page.getByRole('button', { name: /cross swords/i }).click();
+    await page.locator('.record').getByRole('button', { name: /cross swords/i }).click();
     await until((state, api) => state.duel !== null && api.hud.get().screen === 'playing');
   };
   await page.evaluate(() => {
@@ -3635,7 +3660,9 @@ async function playDuel(game) {
   });
   await page.reload({ waitUntil: 'load' });
   await until((_, api) => api.hud.get().screen === 'title', undefined, 60_000);
-  await page.getByRole('button', { name: /book of souls/i }).click();
+  await page.locator('.lobby__groups button', { hasText: 'Records' }).click();
+  await page.locator('.page-entry', { hasText: 'Thủy Thi' }).click();
+  await page.getByRole('button', { name: 'See it up close' }).click();
   await until((_, api) => api.hud.get().screen === 'record');
 
   // --- Three stone brutes, and a clock ------------------------------------------------------------
@@ -3648,9 +3675,9 @@ async function playDuel(game) {
     const { app, sim } = window.__HON_KIEM__;
     const swords = [];
     app.scene.traverse((o) => o.name.startsWith('ring ') && swords.push(o.visible));
-    return { foes: sim.state.enemies.map(({ kind }) => kind).join(), time: sim.state.duel.time, panel: document.querySelector('.duel')?.textContent ?? '', rank: document.querySelectorAll('.rank').length, swords: swords.length > 0 && swords.every(Boolean) };
+    return { foes: sim.state.enemies.map(({ kind }) => kind).join(), time: sim.state.duel.time, panel: document.querySelector('.tower-news')?.textContent ?? '', floors: document.querySelectorAll('.tower-ring g').length, swords: swords.length > 0 && swords.every(Boolean) };
   });
-  check('those he calls out stand round him in a ring of swords, and the clock runs', /^brute(,brute)*$/.test(begun.foes) && begun.time > 0.5 && /Thạch Quỷ.*Good time/.test(begun.panel) && begun.rank === 0 && begun.swords, `${begun.foes}, ${begun.time.toFixed(1)} s`);
+  check('those he calls out stand round him in a ring of swords, and the clock runs', /^brute(,brute)*$/.test(begun.foes) && begun.time > 0.5 && /Thạch Quỷ.*Good time/.test(begun.panel) && begun.floors === 0 && begun.swords, `${begun.foes}, ${begun.time.toFixed(1)} s`);
 
   await page.keyboard.press('Escape');
   await until((_, api) => api.hud.get().screen === 'paused');
@@ -3709,7 +3736,7 @@ async function playDuel(game) {
   await page.keyboard.press('Enter');
   await until((state, api) => state.phase === 'playing' && state.duel === null && api.hud.get().duel === null);
   await registered;
-  check('the swords sink, and the next run begins with its first wave', swords === 0 && (await page.locator('.rank').count()) === 1);
+  check('the swords sink, and the next run begins with its first wave', swords === 0 && (await page.locator('.tower-ring g').count()) === 5);
   await dispose(game, 'the duels');
 }
 
@@ -3724,7 +3751,7 @@ async function playEntrance(game) {
       const lord = enemies.find(({ id }) => id === boss?.enemyId);
       const { x, y, z } = app.camera.position;
       const seen = (selector) => Number(getComputedStyle(document.querySelector(selector)).opacity);
-      return { on: hud.get().entrance, high: y, near: lord ? Math.hypot(x - lord.x, z - lord.z) : Infinity, x: player.x, z: player.z, action: player.action, name: document.querySelector('.headline__title')?.textContent ?? '', brush: document.querySelectorAll('.brush').length, panels: seen('.hud__top'), kind: lord?.kind };
+      return { on: hud.get().entrance, high: y, near: lord ? Math.hypot(x - lord.x, z - lord.z) : Infinity, x: player.x, z: player.z, action: player.action, name: document.querySelector('.headline__title')?.textContent ?? '', brush: document.querySelectorAll('.brush').length, panels: seen('.hud__fight'), kind: lord?.kind };
     });
   const risen = (time) => freezeWhen((state, _, at) => state.enemies.some((e) => e.id === state.boss?.enemyId && (e.animTime > at || e.anim !== 'spawn')), time, 20_000);
   const back = () => until((_, api) => !api.hud.get().entrance && api.app.camera.position.y > 10, undefined, 20_000);
@@ -4531,6 +4558,7 @@ async function playIce(game) {
   const { page, begin, until, freezeWhen, thaw, shoot } = game;
   await begin();
   const told = (title) => until((_, __, title) => document.querySelector('.notes')?.textContent.includes(title), title, 60_000).then(() => true, () => false);
+  await tellOnly(page, 'ice', 'iceSeals', 'iceHolds');
   const [named, sealed, cold] = ['Băng Hồ', 'Băng Phong', 'Hàn Băng'].map(told);
   await page.evaluate(() => {
     const { sim } = window.__HON_KIEM__;
@@ -4760,7 +4788,7 @@ async function playOrdeal(game) {
   // --- Whoever only stands there ---------------------------------------------------------------------
   await page.evaluate(() => window.__HON_KIEM__.sim.debug.setInvulnerable(false));
   await call(3, { hp: 60 });
-  const named = until(() => document.querySelector('.headlines')?.textContent.includes('Độ Kiếp'), undefined, 30_000).then(() => true, () => false);
+  const named = until(() => document.querySelector('.notes')?.textContent.includes('Độ Kiếp'), undefined, 30_000).then(() => true, () => false);
   await freezeWhen(({ ordeal }) => ordeal.time > 2.2);
   await shoot('ordeal-gathers');
   check('the clouds close over whoever has risen, and he is told what for', (await named) && (await heard('ordeal'))[0]?.bolts === 5);
@@ -4862,7 +4890,7 @@ async function playLast(game) {
   await humble('warden', 1.5, -1.5, [-3.4, 2.4]);
   await freezeWhen((state) => state.enemies.some((e) => e.kneels > 0 && e.kneels < 3.9), undefined, 10_000);
   const waiting = await lordOf();
-  const label = await page.locator('.ability--dash .ability__name').textContent();
+  const label = await saysOf(page, 'dash');
   await shoot('last-kneels');
   const above = await eye();
   check('a lord whose strength is spent kneels and waits, and the HUD names the stroke', waiting.anim === 'stagger' && waiting.hp === 1 && label.includes('last stroke'), label);
@@ -4942,7 +4970,7 @@ async function playGuard(game) {
     sim.debug.setInvulnerable(true);
     sim.state.toll.charge = 0.2;
   });
-  const signs = () => page.evaluate(() => [...document.querySelectorAll('.arsenal .lord')].map((sign) => sign.dataset.next));
+  const signs = () => page.evaluate(() => [...document.querySelectorAll('.hub-keys .lord')].map((sign) => sign.dataset.next));
   const events = (type) => page.evaluate((type) => window.__GUARD__.filter((event) => event.type === type), type);
   /** The souls that can be seen: a spirit of its own for the warden and the dragon, copies of him for the reflection. */
   const spirits = () =>
@@ -5025,7 +5053,7 @@ async function playGuard(game) {
   await over();
   check('One Flash calls the warden, who rises at his back', rises.kind === 'warden' && rises.away < 2 && giant === 1, `${rises.away.toFixed(1)} m behind him`);
   check('and sweeps the pond before him with one blow', (await struck()) >= 5 && (await events('guardStrike')).length === 1, `${await struck()} struck`);
-  const rest = await page.evaluate(() => ({ ready: window.__HON_KIEM__.hud.get().lordReady, signs: document.querySelectorAll('.arsenal .lord').length, next: window.__HON_KIEM__.hud.get().lord }));
+  const rest = await page.evaluate(() => ({ ready: window.__HON_KIEM__.hud.get().lordReady, signs: document.querySelectorAll('.hub-keys .lord').length, next: window.__HON_KIEM__.hud.get().lord }));
   check('then they rest, and the next one is marked', rest.ready < 0.5 && rest.signs === 5 && rest.next !== 'warden', `${rest.next} is next`);
 
   await crowd('rival');
@@ -5087,12 +5115,8 @@ async function playGuard(game) {
   check('and nothing of them stays behind', (await spirits()) === 0);
 
   // --- Among his gifts -------------------------------------------------------------------------------
-  await page.keyboard.press('Escape');
-  await until((_, api) => api.hud.get().screen === 'paused');
-  const listed = await page.evaluate(() => document.querySelector('.paused__main')?.textContent ?? '');
-  await page.waitForTimeout(400);
-  await shoot('guard-paused');
-  check('the menu names what they do', ['Khai Sơn', 'Thập Bộ', 'Long Đằng', 'Hợp Chưởng', 'Cửu Hỏa'].every((name) => listed.includes(name)));
+  const listed = (await readPage(game, 'character', '.page-gift')).join();
+  check('his own page names what they do', ['Khai Sơn', 'Thập Bộ', 'Long Đằng', 'Hợp Chưởng', 'Cửu Hỏa'].every((name) => listed.includes(name)));
   await dispose(game, 'the guardians');
 }
 
@@ -5130,7 +5154,7 @@ async function playBeyond(game) {
         const [x, y, angle, size, full, presence, sharp] = array.slice(i * stride, (i + 1) * stride);
         arrows.push({ x: (x + 1) * 0.5 * innerWidth, y: (1 - y) * 0.5 * innerHeight, angle, size, full, presence, sharp });
       }
-      const lies = [...document.querySelectorAll('.hud__status, .boss, .quick, .note, .vitals, .arsenal, .thumb, .stick__base')].map((element) => element.getBoundingClientRect());
+      const lies = [...document.querySelectorAll('.hub-map, .tower-news > *, .boss, .hub-tools button, .note, .vitals, .tower-fan, .hub-keys button, .thumb, .stick__base')].map((element) => element.getBoundingClientRect());
       const hidden = arrows.filter(({ x, y, size }) => x < size || y < size || x > innerWidth - size || y > innerHeight - size || lies.some(({ left, top, right, bottom }) => x > left - size * 0.5 && x < right + size * 0.5 && y > top - size * 0.5 && y < bottom + size * 0.5));
       return { arrows, hidden: hidden.length };
     });
@@ -5213,11 +5237,11 @@ async function playSiege(game) {
   await dispose(game, 'a siege');
 }
 
-/** What he sets out with: marks from duels open other arms, which are chosen on the title and kept. */
+/** What he sets out with: marks from duels open other arms, which are chosen in the lobby and kept. */
 async function playArms(game) {
   const { page, until, shoot } = game;
   const others = await Promise.all([open({ phone: [844, 390] }), open({ phone: [390, 844] }), open({ phone: [640, 320] })]);
-  const rack = ({ page: each }) => each.locator('.arms');
+  const rack = ({ page: each }) => each.locator('.lobby__arms');
   check('nobody is asked about arms before his first marks', (await rack(game).count()) === 0);
   // Three marks for each of seven foes, as the book keeps them.
   const earn = ({ page: each }) =>
@@ -5230,23 +5254,24 @@ async function playArms(game) {
   const choices = rack(game).getByRole('button');
   await choices.first().waitFor();
   await page.getByRole('button', { name: /Tam Tài/ }).click();
-  const told = await page.locator('.arms__told').innerText();
+  const told = await rack(game).getByRole('status').innerText();
   await page.waitForTimeout(400);
   await shoot('arms');
   check('marks from duels open five ways to begin, and each says what it gives and takes', (await choices.count()) === 5 && told.includes('A blade of every family') && told.includes('15 less health'), told.replaceAll('\n', ' '));
 
-  /** Whether the rack covers any other part of the title, or leaves the screen. */
+  /** Whether the rack covers any other part of the lobby, or leaves the screen. */
   const lies = ({ page: each }) =>
     each.evaluate(() => {
       const box = (element) => element.getBoundingClientRect();
-      const own = box(document.querySelector('.arms'));
+      const own = box(document.querySelector('.lobby__arms'));
       const inside = own.left >= 0 && own.top >= 0 && own.right <= innerWidth && own.bottom <= innerHeight;
-      const others = [...document.querySelectorAll('.title .button, .title__name span, .title .choice--season .choice__option, .title .controls, .title__start p, .title__tools')].map(box).filter(({ width }) => width > 0);
+      const others = [...document.querySelectorAll('.lobby__name, .lobby__mode, .lobby__corner button, .lobby__seasons .choice__option, .lobby__acts .button, .lobby__groups button')].map(box).filter(({ width }) => width > 0);
       const whole = others.every(({ left, top, right, bottom }) => left >= 0 && top >= 0 && right <= innerWidth && bottom <= innerHeight);
-      return { inside, whole, clear: others.every((other) => own.right <= other.left || other.right <= own.left || own.bottom <= other.top || other.bottom <= own.top) };
+      // The button in the corner is as large as a thumb, and more than what is seen of it.
+      return { inside, whole, clear: others.every((other) => own.right <= other.left + 3 || other.right <= own.left + 3 || own.bottom <= other.top + 3 || other.bottom <= own.top + 3) };
     });
   const wide = await lies(game);
-  check('the rack lies clear of the rest of the title', wide.inside && wide.whole && wide.clear, JSON.stringify(wide));
+  check('the rack lies clear of the rest of the lobby', wide.inside && wide.whole && wide.clear, JSON.stringify(wide));
   const size = page.viewportSize();
   const crowded = [];
   for (const [width, height] of [[1024, 768], [1280, 720], [1366, 650], [1440, 900], [1536, 730]]) {
@@ -5269,7 +5294,7 @@ async function playArms(game) {
   await page.reload();
   await until((_, api) => api.hud.get().screen === 'title');
   check('the choice is there again after a reload', (await page.getByRole('button', { name: /Tam Tài/ }).getAttribute('aria-pressed')) === 'true');
-  await page.getByRole('button', { name: /^Infinite Tower/ }).click();
+  await page.getByRole('button', { name: /^Enter the Tower/ }).click();
   await until((state) => state.phase === 'playing');
   // Every wave that is survived makes him stronger, so he is asked at once.
   const begun = await page.evaluate(() => {
@@ -5293,12 +5318,12 @@ async function playArms(game) {
   await dispose(game, 'other arms');
 }
 
-/** Nhật Luyện: from the title to its board, once with his hands off the keys. */
+/** Nhật Luyện: from the lobby to its board, once with his hands off the keys. */
 async function playDaily(game) {
   const { page, until, shoot } = game;
   const others = await Promise.all([open({ phone: [844, 390] }), open({ phone: [390, 844] }), open({ phone: [640, 320] })]);
   const openBoard = async ({ page: each, until: wait }) => {
-    await each.getByRole('button', { name: 'Trial of the day' }).click();
+    await each.getByRole('button', { name: /^Trial of the day/ }).click();
     await wait((_, api) => api.hud.get().daily !== null && api.hud.get().ladder.state === 'ready');
     await each.locator('.daily').waitFor();
     await each.waitForTimeout(500);
@@ -5315,10 +5340,12 @@ async function playDaily(game) {
     await other.shoot(name);
     const place = await other.page.evaluate(() => {
       const box = (element) => element.getBoundingClientRect();
-      const parts = [...document.querySelectorAll('.ladder__head > *, .daily > *, .ladder__foot, .ladder__list')].map(box).filter(({ width }) => width > 0);
-      return { inside: parts.every(({ left, top, right, bottom }) => left >= -12 && top >= 0 && right <= innerWidth + 1 && bottom <= innerHeight + 1), list: Math.round(box(document.querySelector('.ladder__list')).height) };
+      const parts = [...document.querySelectorAll('.page-board > *, .page-board button')].map(box).filter(({ width }) => width > 0);
+      const list = document.querySelector('.hub-page .settings__list');
+      // An arrow is as large as a thumb and hangs over the edge that its sign stands on.
+      return { parts: parts.length, inside: parts.every(({ left, right }) => left >= -12 && right <= innerWidth + 1) && list.scrollWidth <= list.clientWidth + 1 && box(list).bottom <= innerHeight + 1, list: list.clientHeight };
     });
-    check(`${['on a phone on its side', 'on an upright phone', 'on the smallest one'][i]} there is room for it and for the list`, place.inside && place.list > 90, JSON.stringify(place));
+    check(`${['on a phone on its side', 'on an upright phone', 'on the smallest one'][i]} there is room for it and for the list`, place.parts > 4 && place.inside && place.list > 90, JSON.stringify(place));
     await other.page.close();
   }
 
@@ -5329,7 +5356,7 @@ async function playDaily(game) {
   const begun = await page.evaluate(() => {
     const { sim, hud } = window.__HON_KIEM__;
     const { arms, biome, omen, seed: dealt, wave } = sim.state;
-    const switches = document.querySelectorAll('.quick .choice').length;
+    const switches = document.querySelectorAll('.hud .choice').length;
     sim.setBiome(biome === 'winter' ? 'spring' : 'winter');
     return { arms, biome, omen: omen?.id, seed: dealt, wave: wave.number, switches, still: sim.state.biome === biome, onTrial: hud.get().onTrial };
   });
@@ -5357,11 +5384,11 @@ async function playDaily(game) {
     await page.locator('.ladder__row--you', { hasText: 'Nhật Kiếm' }).waitFor();
     await page.waitForTimeout(400);
     await shoot('daily-placed');
-    await page.getByRole('button', { name: 'All time' }).click();
+    await page.locator('.hub-page').getByRole('button', { name: 'Leaderboard', exact: true }).click();
     await until((_, api) => api.hud.get().ladder.span === 'all' && api.hud.get().ladder.state === 'ready');
     check('he stands on the board of the day and on no other', await page.evaluate(() => window.__HON_KIEM__.hud.get().ladder.board.you === null));
     await page.keyboard.press('Escape');
-    await page.locator('.ladder').waitFor({ state: 'detached' });
+    await page.locator('.hub-page').waitFor({ state: 'detached' });
   }
   // The board is told of every run as it begins. Whoever leaves before it has answered hangs up on it.
   const answered = () => page.waitForResponse((response) => response.url().endsWith('/api/runs'));
@@ -5376,19 +5403,28 @@ async function playDaily(game) {
       app.start();
     }),
   ]);
-  check('and a run from the title is a run like any other', await page.evaluate(() => !window.__HON_KIEM__.hud.get().onTrial && window.__HON_KIEM__.sim.state.omen === null));
+  check('and a run from the lobby is a run like any other', await page.evaluate(() => !window.__HON_KIEM__.hud.get().onTrial && window.__HON_KIEM__.sim.state.omen === null));
   await dispose(game, 'the trial of the day');
 }
 
-/** What he sets on the one page of settings, from the title and from the pause: it holds at once, after a reload, and against the wishes of the system. */
+/** Waits until a page is open under this title. */
+const titled = async (page, title) => {
+  await page.locator('.hub-page:not([inert]) #hub-title').getByText(title, { exact: true }).waitFor({ state: 'attached' });
+  await page.waitForTimeout(400);
+};
+/** The settings are one level under the menu, which is open already while a fight waits. */
+async function toSettings(page) {
+  if (!(await page.locator('.hub-page:not([inert])').count())) await page.locator('.lobby__groups button', { hasText: 'Menu' }).click();
+  await titled(page, 'Menu');
+  await page.locator('.page-ways button', { hasText: 'Settings' }).click();
+  await titled(page, 'Settings');
+}
+
+/** What he sets on the one page of settings, from the lobby and from the pause: it holds at once, after a reload, and against the wishes of the system. */
 async function playSettings(game) {
   const { page, until, shoot } = game;
   const others = await Promise.all([open({ phone: [844, 390] }), open({ phone: [390, 844] }), open({ phone: [640, 320] })]);
-  const openPage = async ({ page: each }) => {
-    await each.getByRole('button', { name: 'Settings', exact: true }).click();
-    await each.locator('.settings').waitFor();
-    await each.waitForTimeout(400);
-  };
+  const openPage = ({ page: each }) => toSettings(each);
   const choose = (line, value, each = page) => each.getByRole('group', { name: line, exact: true }).getByRole('button', { name: value, exact: true }).click();
   const comesTo = () =>
     page.evaluate(() => {
@@ -5403,8 +5439,10 @@ async function playSettings(game) {
   const set = await comesTo();
   check('every setting holds at once', set.quality === 'medium' && set.shaken === 0 && set.glare === 0.4 && set.volumes.music === 0.25 && set.volumes.effects === 0.5 && set.yellow && !set.autoSlash, JSON.stringify(set));
   await page.keyboard.press('Escape');
-  await page.locator('.settings').waitFor({ state: 'detached' });
-  check('Escape goes back to the title and begins nothing', await page.evaluate(() => window.__HON_KIEM__.hud.get().screen === 'title'));
+  await titled(page, 'Menu');
+  await page.keyboard.press('Escape');
+  await page.locator('.hub-page').waitFor({ state: 'detached' });
+  check('Escape goes back to the lobby and begins nothing', await page.evaluate(() => window.__HON_KIEM__.hud.get().screen === 'title'));
   await page.reload();
   await until((_, api) => api.hud.get().screen === 'title');
   check('it is all there again after a reload', JSON.stringify(await comesTo()) === JSON.stringify(set));
@@ -5445,7 +5483,7 @@ async function playSettings(game) {
   await openPage(game);
   await choose('Auto attack', 'On');
   await page.keyboard.press('Escape');
-  await page.locator('.settings').waitFor({ state: 'detached' });
+  await titled(page, 'Menu');
   check('Escape goes back to the pause, and the fight waits', await page.evaluate(() => window.__HON_KIEM__.hud.get().screen === 'paused' && !window.__HON_KIEM__.sim.state.player.autoSlash));
   await page.getByRole('button', { name: /^Resume/ }).click();
   await until((state) => state.player.autoSlash);
@@ -5549,13 +5587,11 @@ async function playKeys(game) {
   const { page, until, shoot } = game;
   const upright = await open({ phone: [390, 844] });
   const keyList = page.locator('.settings__part').filter({ has: page.locator('.keys') });
-  const keyStatus = keyList.getByRole('status');
+  const keyStatus = page.locator('.keys__said');
   const row = (name) => keyList.locator('.keys__one', { hasText: name });
   const cap = async (name) => (await row(name).locator('.key').textContent()).trim();
   const chosen = async () => JSON.stringify(Object.entries(await page.evaluate(() => window.__HON_KIEM__.hud.get().settings.keys)).sort());
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  await page.locator('.settings').waitFor();
-  await page.waitForTimeout(400);
+  await toSettings(page);
 
   await row('Dash').click();
   await row('Dash').scrollIntoViewIfNeeded();
@@ -5568,7 +5604,7 @@ async function playKeys(game) {
   const refused = await keyStatus.textContent();
   const quiet = await page.evaluate(() => window.__HON_KIEM__.hud.get().settings.sound);
   await page.keyboard.press('Escape');
-  check('a key that menus need is refused, and Escape keeps the old one without closing the page', /taken/.test(refused) && quiet === 'full' && (await cap('Formation')) === 'C' && (await page.locator('.settings').isVisible()));
+  check('a key that menus need is refused, and Escape keeps the old one without closing the page', /taken/.test(refused) && quiet === 'full' && (await cap('Formation')) === 'C' && (await page.locator('.hub-page .keys').isVisible()));
   await row('Forward').click();
   await page.keyboard.press('KeyT');
   await until((_, api) => api.hud.get().settings.keys.up === 'KeyT');
@@ -5577,8 +5613,12 @@ async function playKeys(game) {
   await page.reload();
   await until((_, api) => api.hud.get().screen === 'title');
   check('his keys are there again after a reload', (await chosen()) === JSON.stringify([['dash', 'KeyE'], ['up', 'KeyT'], ['volley', 'Space']]), await chosen());
-  const listed = await page.locator('.title .controls').innerText();
+  await page.locator('.lobby__groups button', { hasText: 'Menu' }).click();
+  const listed = await page.locator('.hub-page:not([inert]) .controls').innerText();
   check('the list of controls names them', /T\s*A\s*S\s*D/.test(listed), listed.replaceAll('\n', ' ').slice(0, 120));
+  await page.keyboard.press('Escape');
+  await page.locator('.hub-page').waitFor({ state: 'detached' });
+  await page.locator('.lobby').focus();
   await page.keyboard.press('Enter');
   await until((state) => state.phase === 'playing');
   await page.evaluate(() => {
@@ -5586,7 +5626,7 @@ async function playKeys(game) {
     sim.debug.setInvulnerable(true);
     Object.assign(sim.state.player, { x: 0, z: 0, px: 0, pz: 0 });
   });
-  check('and so do the hints in the fight', (await page.locator('.ability--dash .key').textContent()) === 'E' && (await page.locator('.ability--volley .key').textContent()) === 'Space');
+  check('and so do the hints in the fight', (await keyOf(page, 'dash').locator('.key').textContent()) === 'E' && (await keyOf(page, 'volley').locator('.key').textContent()) === 'Space');
   await page.keyboard.down('KeyT');
   await until((state) => state.player.z < -0.6);
   check('he runs with the key he has chosen', true);
@@ -5606,8 +5646,7 @@ async function playKeys(game) {
   const after = await page.evaluate(() => window.__HON_KIEM__.sim.state.player.z);
   check('the old key does nothing any more', Math.abs(after - before) < 0.4, `${before.toFixed(2)} to ${after.toFixed(2)}`);
 
-  await upright.page.getByRole('button', { name: 'Settings', exact: true }).click();
-  await upright.page.locator('.settings').waitFor();
+  await toSettings(upright.page);
   check('a phone, which has no keys, is not asked for any', (await upright.page.locator('.keys').count()) === 0);
   await upright.page.close();
   await dispose(game, 'his own keys');

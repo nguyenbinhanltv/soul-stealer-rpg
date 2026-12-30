@@ -1,5 +1,5 @@
 /**
- * The title as one lobby for the three modes, behind the switch `hub`. The first press shows what belongs to a mode, the
+ * The title as one lobby for the three modes. The first press shows what belongs to a mode, the
  * second one goes in. The tower needs neither a network nor an account, and nothing here waits for either: the server is
  * only asked who is here, and of the other two modes nothing is loaded until somebody goes there.
  */

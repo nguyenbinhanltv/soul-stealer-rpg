@@ -1,7 +1,7 @@
 /**
  * What English says otherwise with the pages of the hub: names and plain words where the title and the screens around it
  * show the words of the rules, and the lobby where they speak of the title. Vietnamese has only ever had these. When the
- * switch `hub` opens for everybody, each line takes the place of the one it stands for, and this file goes.
+ * desktop build has the pages too, each line takes the place of the one it stands for, and this file goes.
  */
 import { linesLike } from '../phrase';
 import foes from './foes';

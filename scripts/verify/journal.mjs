@@ -32,7 +32,7 @@ try {
     for (let i = 0; i < 120; i++) app.frame(1/60, false);
     const pos = [sim.state.player.x, sim.state.player.z, sim.state.tick];
     app.toTitle();
-    app.openSettings();
+    app.openPage('records', 'runs');
     return pos;
   });
   await page.locator('summary').filter({ hasText: 'Floor ' }).first().click();
@@ -55,7 +55,7 @@ try {
   });
   assert.deepEqual(after, before);
   assert.equal(await count(),1);
-  await page.evaluate(() => window.__HON_KIEM__.app.openSettings());
+  await page.evaluate(() => window.__HON_KIEM__.app.openPage('records', 'runs'));
   await page.getByText('New offline run', { exact: true }).click();
   const saved = await page.evaluate(() => {
     const { app, sim } = window.__HON_KIEM__;
@@ -90,7 +90,7 @@ try {
   await Promise.all([page.waitForEvent('load'),page.locator('input[type=file]').setInputFiles({name:'profile.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(copy))})]);
   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('hon-kiem.challenges.v1')).current.runs),1);
   await page.waitForFunction(() => window.__HON_KIEM__?.app.complete);
-  await page.evaluate(() => window.__HON_KIEM__.app.openSettings());
+  await page.evaluate(() => window.__HON_KIEM__.app.openPage('records', 'runs'));
   // The calling stands before it, once there is a choice of them.
   await page.getByRole('button', { name: /Continue floor/ }).click();
   await page.waitForFunction(() => window.__HON_KIEM__.hud.get().screen === 'paused');

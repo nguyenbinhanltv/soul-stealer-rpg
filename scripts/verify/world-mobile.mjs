@@ -420,7 +420,7 @@ const parts = {
       });
       const page = lobby.page;
       assert.deepEqual(await calls(page), []);
-      await page.locator('.title__start .button--primary').click();
+      await page.locator('.lobby .button--primary').click();
       await page.locator('.hud').first().waitFor();
       await delay(400);
       if (mode === 'ok') {

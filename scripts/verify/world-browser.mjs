@@ -280,7 +280,7 @@ export async function launch({
       if (prepare) await prepare(page);
       if (lobby) {
         await page.goto(origin);
-        await page.getByRole('button', { name: /^(Thế Giới Mở|Open World)$/ }).waitFor();
+        await page.locator('.lobby__modes').getByRole('button', { name: /^(Thế Giới Mở|Open World)/ }).waitFor();
         return player;
       }
       await page.goto(origin + '/?world');

@@ -7,8 +7,8 @@ export const DEFAULTS = {
   /** The choice of a language. It then holds for every text that is in the dictionaries. */
   languages: true,
   /** The lobby in place of the title, and the pages of the tower in the frame that all modes share, with the six groups
-   * they stand in, in the open world too. */
-  hub: false,
+   * they stand in, in the open world too. Not in the desktop build: its engine has no answer to the commands of the pages yet. */
+  hub: import.meta.env.VITE_DESKTOP !== '1',
   /** Longer words with more accents, to see what does not fit. It does nothing in a build. */
   pseudo: false,
   /** In the open world everybody moves as one does oneself: legs and torso apart, and feet that stay on the ground. */

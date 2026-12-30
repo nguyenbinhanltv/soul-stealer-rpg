@@ -33,12 +33,12 @@ try {
       app.settle({unscathed:false});
     },gate);
     if (gate<9) {
-      if (gate===0) await page.getByText('Next gate',{exact:true}).click();
+      if (gate===0) await page.getByRole('button',{name:/^Next gate/}).click();
       else await page.evaluate(()=>window.__HON_KIEM__.app.nextGate());
     }
   }
   await page.getByText('Thập Quan complete',{exact:true}).waitFor();
-  await page.getByText('Restart Boss Rush',{exact:true}).click();
+  await page.getByRole('button',{name:/^Restart Boss Rush/}).click();
   const data=await page.evaluate(()=>{
     const {app,hud}=window.__HON_KIEM__;
     if (hud.get().rush.gate!==0) throw Error('Gate reset');
