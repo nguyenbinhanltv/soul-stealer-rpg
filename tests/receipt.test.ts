@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bundleRules } from '../scripts/rules.ts';
 import { createApi } from '../server/api.ts';
 import { Judge } from '../server/judge.ts';
-import { PLAYER_HEADER, RECEIPT_LASTS, seasonOf, seedOf, type Fate, type RunResult } from '../server/protocol.ts';
+import { PLAYER_HEADER, RECEIPT_LASTS, stampOf, seedOf, type Fate, type RunResult } from '../server/protocol.ts';
 import { playerMark, Reader, Signer, type Receipt } from '../server/receipt.ts';
 import { Shelf } from '../server/shelf.ts';
 import { disguise, Store } from '../server/store.ts';
@@ -271,8 +271,8 @@ describe('the signature', () => {
   });
 });
 
-it('counts a season every eight weeks, from a Monday on', () => {
+it('stamps a receipt with the number that every open world expects, whatever the seasons are', () => {
   const first = Date.UTC(2026, 11, 28);
   expect(new Date(first).getUTCDay()).toBe(1);
-  expect([first - 1, first, first + 56 * 24 * HOUR - 1, first + 56 * 24 * HOUR].map(seasonOf)).toEqual([0, 1, 1, 2]);
+  expect([first - 1, first, first + 56 * 24 * HOUR - 1, first + 56 * 24 * HOUR].map(stampOf)).toEqual([0, 1, 1, 2]);
 });

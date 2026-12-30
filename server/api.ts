@@ -3,7 +3,7 @@ import { once } from 'node:events';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Judge } from './judge.ts';
 import { isPossible, LENIENCE, Turnstile } from './limits.ts';
-import { CALLINGS, isCalling, isKey, isSpan, LONGEST_REQUEST, PLAYER_HEADER, seasonOf, tidyCode, tidyName, type Calling, type Fate, type Refusal, type RunResult, type Signed, type Ticket } from './protocol.ts';
+import { CALLINGS, isCalling, isKey, isSpan, LONGEST_REQUEST, PLAYER_HEADER, stampOf, tidyCode, tidyName, type Calling, type Fate, type Refusal, type RunResult, type Signed, type Ticket } from './protocol.ts';
 import { isAccount, playerMark, type Signer } from './receipt.ts';
 import { dayOf, lastsOf, type Store } from './store.ts';
 
@@ -162,13 +162,13 @@ export function createApi(desk: Desk | null, clock: () => number = Date.now) {
       if (!isKey(proven) || !isAccount(account)) throw new Refused('request');
       const result = desk.signer && store.proofOf(proven, player, clock());
       if (!desk.signer || !result) throw new Refused('ticket');
-      return { receipt: desk.signer.write({ run: proven, player: playerMark(player), account, ...result, season: seasonOf(result.at) }) } satisfies Signed;
+      return { receipt: desk.signer.write({ run: proven, player: playerMark(player), account, ...result, season: stampOf(result.at) }) } satisfies Signed;
     }
 
     switch (`${request.method} ${pathname}`) {
       case 'GET /api/healthz':
         store.top('all', 1);
-        return { ok: true, rules: shelf.own, waiting: store.waiting(), receipts: desk.signer?.name ?? null };
+        return { ok: true, rules: shelf.own, waiting: store.waiting(), receipts: desk.signer?.name ?? null, seasons: store.heard(clock()) };
 
       case 'POST /api/runs': {
         admit(gates.runs, request);

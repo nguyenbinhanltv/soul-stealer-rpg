@@ -1,9 +1,10 @@
-/** Keeps the best run of every player, for all time, for each week and for the trial of each day, among everybody and among those of his calling, in one SQLite file. */
+/** Keeps the best run of every player, for all time, for each season, for each week and for the trial of each day, among everybody and among those of his calling, in one SQLite file. */
 import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
-import { CALLINGS, CODE, DAILY, isDailyRun, isOfTrials, PAGE, RECEIPT_LASTS, type Board, type BoardRow, type Calling, type ExportLine, type Fate, type Pass, type Place, type RunDetails, type RunResult, type Span, type Standing } from './protocol.ts';
+import { CALLINGS, CODE, DAILY, isDailyRun, isOfTerms, isOfTrials, PAGE, RECEIPT_LASTS, type Board, type BoardRow, type Calling, type ExportLine, type Fate, type Pass, type Place, type RunDetails, type RunResult, type Span, type Standing } from './protocol.ts';
+import { latestAt, termAt, type Calendar, type Term, type TermName } from './terms.ts';
 
 const SCHEMA = `
   CREATE TABLE IF NOT EXISTS runs (
@@ -54,6 +55,9 @@ const SCHEMA = `
     at INTEGER NOT NULL
   ) WITHOUT ROWID;
   CREATE INDEX IF NOT EXISTS proofs_by_age ON proofs (at);
+
+  CREATE TABLE IF NOT EXISTS terms (number INTEGER PRIMARY KEY, begins INTEGER NOT NULL, ends INTEGER NOT NULL, name TEXT) WITHOUT ROWID;
+  CREATE TABLE IF NOT EXISTS calendar (one INTEGER PRIMARY KEY CHECK (one = 1), heard INTEGER NOT NULL, open INTEGER NOT NULL) WITHOUT ROWID;
 `;
 /**
  * What the tables above have gained since they first went live. Only ever add to them, and never what an older server
@@ -96,6 +100,12 @@ const WEEKS_KEPT = 52;
 const DAYS_KEPT = 30;
 /** In the database each of them is called by its day, after this. */
 const OF_DAY = 'day-';
+/** And the board of a season by its number, after this. No server throws these away, however old they are or it is. */
+const OF_TERM = 'term-';
+/** No release is taken back for longer than this. */
+const LATELY = 30 * DAY;
+/** How long the board goes without a word from the open world before it says so. */
+const UNHEARD_AFTER = 5 * 60_000;
 /**
  * The board of one calling is called like the one of everybody, after the name of the calling: `sword:all`, `sword:day-2026-12-24`.
  * An older server takes that for none of its boards, but it renames, hands on and removes such a line with all the others of the player.
@@ -274,10 +284,11 @@ export class Store {
     });
   }
 
-  /** The boards a run counts for: those of everybody, and the same among his calling. A trial has its own: everybody plays the same,
-   * and as often as he likes. */
+  /** The boards a run counts for, by when it was handed in: those of everybody, and the same among his calling. A trial has its
+   * own: everybody plays the same, and as often as he likes. */
   private spansOf(at: number, day: string | null, calling: string): string[] {
-    const spans = day ? [OF_DAY + day] : ['all', weekOf(at)];
+    const term = day ? undefined : termAt(this.terms(), at);
+    const spans = day ? [OF_DAY + day] : ['all', weekOf(at), ...(term ? [OF_TERM + term.number] : [])];
     return [...spans, ...spans.map((span) => boardOf(span, calling))];
   }
 
@@ -371,7 +382,7 @@ export class Store {
       this.run('DELETE FROM bests WHERE span > :after AND span < :oldest', { after: between(false, each).after, oldest: boardOf(week, each) });
       this.run('DELETE FROM bests WHERE span > :after AND span < :oldest', { after: between(true, each).after, oldest: boardOf(trial, each) });
     }
-    this.trim(day);
+    this.trim(run.at, day);
   }
 
   private enter({ player, span, name, wave, points, kills, time, at, proven, details }: Row): void {
@@ -398,16 +409,83 @@ export class Store {
     }
   }
 
-  private trim(day: string | null): void {
+  private trim(at: number, day: string | null): void {
     if (day) {
       const span = OF_DAY + day;
       const beyond = this.count(span) - MOST_A_DAY;
       if (beyond > 0) this.run(`DELETE FROM bests WHERE ${BARE} = :span AND player IN (SELECT player FROM bests WHERE span = :span ORDER BY wave, points, time DESC, at DESC LIMIT :beyond)`, { span, beyond });
       return;
     }
-    const surplus = this.count('all') - MOST_PLAYERS;
-    if (surplus <= 0) return;
-    this.run('DELETE FROM bests WHERE player IN (SELECT player FROM bests WHERE span = \'all\' ORDER BY wave, points, time DESC, at DESC LIMIT :surplus)', { surplus });
+    // The board of a season stays as it is when the season has ended, so nobody falls off it for falling off that of all time.
+    this.cut('all', `${BARE} NOT GLOB '${OF_TERM}*'`);
+    const term = latestAt(this.terms(), at);
+    if (term) this.cut(OF_TERM + term.number, `${BARE} = '${OF_TERM}${term.number}'`);
+  }
+
+  private cut(span: string, where: string): void {
+    const surplus = this.count(span) - MOST_PLAYERS;
+    if (surplus > 0) this.run(`DELETE FROM bests WHERE ${where} AND player IN (SELECT player FROM bests WHERE span = :span ORDER BY wave, points, time DESC, at DESC LIMIT :surplus)`, { span, surplus });
+  }
+
+  // --- Seasons ---------------------------------------------------------------------
+
+  private terms(): Term[] {
+    const rows = this.all<Omit<Term, 'name'> & { name: string | null }>('SELECT number, begins, ends, name FROM terms ORDER BY begins');
+    return rows.map(({ name, ...term }) => ({ ...term, ...(name !== null && { name: JSON.parse(name) as TermName }) }));
+  }
+
+  /**
+   * What the open world says of the seasons, or null if it has none to tell of. Then the boards stay as they are and are not
+   * shown. A season that has begun is never forgotten, whatever is left out. Of those to come only the last word counts.
+   */
+  learn(terms: readonly Term[] | null, now: number): void {
+    const before = new Map(this.terms().map((term) => [term.number, term]));
+    this.together(() => {
+      this.run('INSERT INTO calendar (one, heard, open) VALUES (1, :now, :open) ON CONFLICT (one) DO UPDATE SET heard = excluded.heard, open = excluded.open', { now, open: terms ? 1 : 0 });
+      if (!terms) return;
+      this.run('DELETE FROM terms WHERE begins > :now', { now });
+      for (const { number, begins, ends, name } of terms)
+        this.run('INSERT OR REPLACE INTO terms (number, begins, ends, name) VALUES (:number, :begins, :ends, :name)', { number, begins, ends, name: name ? JSON.stringify(name) : null });
+    });
+    for (const term of terms ?? []) {
+      const known = before.get(term.number);
+      if (term.begins <= now && (known?.begins !== term.begins || known.ends !== term.ends)) this.arrange(term);
+    }
+  }
+
+  /**
+   * Puts the boards of a season right: what lies outside of it goes, and what came in while no server here knew of it, or an
+   * older one, is found again among the best of its weeks. All else of such a time is lost to it.
+   */
+  private arrange({ number, begins, ends }: Term): void {
+    for (const calling of [null, ...CALLINGS]) {
+      const span = boardOf(OF_TERM + number, calling);
+      this.run('DELETE FROM bests WHERE span = :span AND (at < :begins OR at >= :ends)', { span, begins, ends });
+      this.run(
+        `INSERT INTO bests (${LINE}) SELECT player, :span, name, wave, points, kills, time, at, proven, details
+           FROM bests WHERE span >= :first AND span < :before AND at >= :begins AND at < :ends ${OR_BETTER}`,
+        { span, begins, ends, first: boardOf(weekOf(begins), calling), before: between(false, calling).before },
+      );
+    }
+  }
+
+  /** The same for the season that runs and one that has ended lately, for the runs that a server from before there were any has
+   * taken in beside this one or in its place. */
+  arrangeTerms(now: number): void {
+    for (const term of this.terms()) if (term.begins <= now && now < term.ends + LATELY) this.arrange(term);
+  }
+
+  /** For whoever looks after it: how many are known, whether they are shown, and when the open world spoke last. */
+  heard(now: number): { known: number; shown: boolean; heard: string } | null {
+    const said = this.one<{ heard: number }>('SELECT heard FROM calendar');
+    return said ? { known: this.terms().length, shown: !!this.calendar(now), heard: new Date(said.heard).toISOString() } : null;
+  }
+
+  /** What a page is told of them, or nothing where there are none. */
+  calendar(now: number): Calendar | undefined {
+    const known = this.one<{ heard: number; open: number }>('SELECT heard, open FROM calendar'), terms = this.terms();
+    if (!known?.open || terms.length === 0) return;
+    return { now, terms, ...(now - known.heard > UNHEARD_AFTER && { unheard: known.heard }) };
   }
 
   // --- Boards --------------------------------------------------------------------
@@ -442,11 +520,52 @@ export class Store {
 
   /** A page of it, from a place on or around the player. */
   board(span: Span, player: string | null, now: number, from: number | 'me' = 1, calling: Calling | null = null): Board {
+    if (isOfTerms(span)) return this.boardOfTerm(span, player, now, from, calling);
     const trials = isOfTrials(span);
     /** The board of this kind that is still open. */
     const latest = span === 'all' ? null : trials ? OF_DAY + dayOf(now) : weekOf(now);
     const bare = span === 'week' || span === 'day' || latest === null ? (latest ?? 'all') : span;
     const key = boardOf(bare, calling);
+    const { after, before } = between(trials, calling);
+    const next = (which: 'max' | 'min', from: string, to: string) =>
+      this.one<{ next: string | null }>(`SELECT ${which}(span) AS next FROM bests WHERE span > :from AND span < :to`, { from, to })?.next?.slice(key.length - bare.length) ?? null;
+    return {
+      span,
+      calling,
+      week: latest && !trials ? bare : null,
+      day: trials ? bare.slice(OF_DAY.length) : null,
+      ...this.shown(now),
+      earlier: latest && next('max', after, key),
+      later: latest && (next('min', key, before) ?? (bare < latest ? latest : null)),
+      callings: [...CALLINGS],
+      ...this.page(key, player, from),
+    };
+  }
+
+  /** The board of a season. One that has not begun is empty, and so is that of the season while there has never been one. */
+  private boardOfTerm(span: Span, player: string | null, now: number, from: number | 'me', calling: Calling | null): Board {
+    const begun = this.terms().filter(({ begins }) => begins <= now), at = span === 'term' ? begun.length - 1 : begun.findIndex(({ number }) => OF_TERM + number === span);
+    const named = (term?: Term) => (term ? `${OF_TERM}${term.number}` : null), term = begun[at];
+    return {
+      span,
+      calling,
+      week: null,
+      day: null,
+      term: term?.number ?? null,
+      ...this.shown(now),
+      earlier: term ? named(begun[at - 1]) : null,
+      later: term ? named(begun[at + 1]) : null,
+      callings: [...CALLINGS],
+      ...(term ? this.page(boardOf(OF_TERM + term.number, calling), player, from) : { total: 0, rows: [], you: null }),
+    };
+  }
+
+  private shown(now: number): Pick<Board, 'calendar'> {
+    const calendar = this.calendar(now);
+    return calendar ? { calendar } : {};
+  }
+
+  private page(key: string, player: string | null, from: number | 'me'): Pick<Board, 'total' | 'rows' | 'you'> {
     const total = this.count(key);
     const show = ({ name, wave, points, kills, time, at, proven, details, player: owner }: Row, place: number): BoardRow => ({
       place,
@@ -462,22 +581,7 @@ export class Store {
     const own = player === null ? undefined : this.rowOf(player, key);
     const you = own ? show(own, this.placeOf(own.player, key).place) : null;
     const first = from === 'me' ? Math.max(1, (you?.place ?? 1) - PAGE / 2) : from;
-    const rows = this.top(key, PAGE, first).map((row, i) => show(row, first + i));
-    const { after, before } = between(trials, calling);
-    const next = (which: 'max' | 'min', from: string, to: string) =>
-      this.one<{ next: string | null }>(`SELECT ${which}(span) AS next FROM bests WHERE span > :from AND span < :to`, { from, to })?.next?.slice(key.length - bare.length) ?? null;
-    return {
-      span,
-      calling,
-      week: latest && !trials ? bare : null,
-      day: trials ? bare.slice(OF_DAY.length) : null,
-      earlier: latest && next('max', after, key),
-      later: latest && (next('min', key, before) ?? (bare < latest ? latest : null)),
-      callings: [...CALLINGS],
-      total,
-      rows,
-      you,
-    };
+    return { total, rows: this.top(key, PAGE, first).map((row, i) => show(row, first + i)), you };
   }
 
   top(span: string, most: number, from = 1): Row[] {
@@ -614,11 +718,13 @@ export class Store {
     const copy = new DatabaseSync(file, { readOnly: true });
     try {
       const rows = copy.prepare('SELECT * FROM bests').all() as unknown as Row[];
-      const linked = copy.prepare("SELECT 1 FROM sqlite_master WHERE name = 'links'").get();
-      const links = linked ? (copy.prepare('SELECT key, player FROM links').all() as { key: string; player: string }[]) : [];
+      const has = (table: string) => !!copy.prepare('SELECT 1 FROM sqlite_master WHERE name = :table').get({ table });
+      const links = has('links') ? (copy.prepare('SELECT key, player FROM links').all() as { key: string; player: string }[]) : [];
+      const terms = has('terms') ? copy.prepare('SELECT number, begins, ends, name FROM terms').all() : [];
       this.together(() => {
         for (const row of rows) this.enter(row);
         for (const { key, player } of links) this.run('INSERT OR IGNORE INTO links (key, player) VALUES (:key, :player)', { key, player });
+        for (const term of terms) this.run('INSERT OR IGNORE INTO terms (number, begins, ends, name) VALUES (:number, :begins, :ends, :name)', { ...term });
       });
       this.fill();
       return rows.length;
