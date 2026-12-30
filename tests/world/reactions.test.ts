@@ -59,6 +59,14 @@ it('limits control per target, not per player, and chooses the same heavy blow i
   expect(chain.contact(m,[a],50)).toBeUndefined();
 });
 
+it('takes whoever is shaken along, but not out of the reach of the next blow', () => {
+  const { m, p } = fight(), r = new Reactions(), from = m.z;
+  r.contact(m, [{ from: p, power: 1, heavy: true }], 0);
+  const way = Array.from({ length: 14 }, (_, t) => (r.stunned(m, t + 1, 'shore', false, true), m.z - from));
+  expect(way[0]).toBeCloseTo(0.06);
+  expect(way.at(-1)).toBeCloseTo(0.12);
+});
+
 it('keeps telegraphs still and never pushes a guardian, gate or practice dummy', () => {
   const { z, m, p } = fight();
   const r = new Reactions();

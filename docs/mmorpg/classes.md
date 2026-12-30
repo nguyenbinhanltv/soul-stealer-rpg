@@ -37,6 +37,7 @@ Mọi thứ nằm sau cờ `classes` trong `WORLD_FEATURES`, và cờ này cần
 [`src/world/moves.ts`](../../src/world/moves.ts) ghi các mốc thời gian của ba nhát, lướt và nút phi kiếm ở Thế Giới Mở. Máy chủ, phần đoán trước của trang và clip đọc số từ bảng này. Một khung là 1/60 giây, tính từ nhịp nhận lệnh. Tầm đánh vẫn nằm ở `callings.ts`, sức đòn trong giao đấu ở `bouts.ts`.
 
 - **Các chiêu của bốn ô đọc mọi số từ bảng:** luật, máy chủ, clip, hiệu ứng, tiếng, rung và phần đoán trước của trang. Các chiêu có từ trước thì **vệt, hạt và rung mới chỉ là ghi chép:** game chưa đọc `trail`, `sparks`, `shake`, `cancelFrom` và khung của tiếng (`at`). Hiệu ứng chạy theo sự kiện máy chủ gửi, với số riêng trong `worldEffects.ts`, `worldFists.ts`, `worldSeals.ts` và `worldView.ts`. Đổi số trong bảng thì phải đổi cả ở nơi vẽ. Riêng tên và tông của tiếng thì game đọc từ bảng.
+- **Bật cờ `feel` của trang** thì ba nhát, Song Kình, Phi Kiếm và Bày Trận cũng rung hoặc đẩy theo `shake` và `feel` trong bảng, xem [Cảm giác đòn](#cảm-giác-đòn).
 - **Chiêu chưa có trong game** mang dấu `planned`. Số khung lấy từ [plan tổng](../plan-tong.md), mục 5.2 đến 5.6. Không hàm nào trả về chiêu có dấu này.
 - **Số chưa được duyệt:** plan không ghi `buffer` (bấm sớm thì được nhớ bao lâu) cho chiêu nào, nên 30 khung của mọi chiêu `planned` là đề xuất. Tông của những tiếng plan chỉ tả bằng lời cũng vậy. Phải chốt khi làm từng chiêu.
 - **Tiếng chưa có** được ghi trong chú thích của từng chiêu, kèm khung phát.
@@ -72,7 +73,24 @@ Cờ `falls` trong `WORLD_FEATURES` bật phần này, mặc định tắt. Khi 
 - **Còn Tư thế thì không ngã** khi đang vung nhát ba hoặc đang Song Kình, giống luật với mọi đòn khác.
 - **Trận chưa khép** (trước khung 24 của Bày Trận) thì mất, trả lại nửa hồi chiêu, dù cờ `skills` bật hay tắt. Kiếm đã rời tay vẫn bay.
 - **Trong Võ Đài** cờ này cũng mở Tư thế: mỗi đòn trúng trừ bằng sát thương, hồi lại như ngoài đồng. Đã về 0 thì phải hồi lại rồi mới vỡ được lần nữa. Chưa chiêu nào đang mở làm ngã người, nên hiện chỉ có choáng vì vỡ Tư thế. Trận đấu bật luật khi mọi người trong trận đều có cờ, ở phòng Võ Đài, ở sàn Băng Hồ và trong chiến bang. Người thay vào giữa hiệp mà chưa có cờ thì hiệp hai tắt luật cho cả hai đội.
+- **Chạm đất** ở khung 18 (`downs.fall.touches`): một lớp bụi thấp quanh người và một tiếng trầm (`thud`). Trên tuyết thì bụi trắng. Người khác và quái nhỏ thì ít bụi và nhỏ tiếng hơn. Bụi gần như không phát sáng, để không ai nhầm với dấu báo đòn.
+- **Quái nhỏ bị quật ngã thì nằm xuống,** không còn đứng ở dáng trúng đòn. Chúng không có clip ngã riêng: trang chạy clip gục của chúng tới lúc nằm xuống (`LYING` trong `worldActor.ts`), giữ ở đó, rồi chạy ngược lại để đứng dậy.
 - **Trang tự đoán trước** đọc cùng bảng: khi máy chủ báo ngã, trang bỏ mọi dáng đang đoán và chỉ cho lướt đúng khung.
+
+### Cảm giác đòn
+
+Cờ `feel` của trang (`?try=feel`), mặc định tắt. Máy chủ không biết gì về cờ này: bật hay tắt thì ai trúng, lúc nào và đứng ở đâu đều như nhau, `tests/world/feel.test.ts` giữ điều đó. Số nằm ở `feel` cạnh từng chiêu trong bảng, cách tính ở [`src/world/feel.ts`](../../src/world/feel.ts), phần vẽ ở [`worldFeel.ts`](../../src/render/worldFeel.ts) và [`worldTraces.ts`](../../src/render/worldTraces.ts).
+
+- **Giữ dáng, không dừng đồng hồ:** người đánh và người trúng giữ dáng từ khung trúng, `holds` ghi mỗi nhịp mấy khung. Nhẹ 2–3, vừa 4–5, nặng 6–8. Ngay sau đó người đánh diễn nhanh hơn cho kịp. Người trúng thì ngả ra với tốc độ như thường, vì dồn vào phần còn lại thì xương quay tới 109° trong một khung. Chân vẫn đi, chỗ đứng không đổi.
+- **Ai sắp ra đòn thì không giữ dáng,** để dấu báo không trễ. Trên trang của người bị đánh, chính người đó không giữ dáng và màn hình không rung thêm.
+- **Vệt đậm nhất đúng khung trúng,** lệch tối đa một khung. Vệt của ba nhát ra trước 4 khung (`TRACE`). Máy chủ báo trúng sớm hay muộn hơn thì vệt dời theo, nhát bị ngắt thì vệt biến mất. Các chiêu của bốn ô giữ vệt cũ, vì plan chỉ đòi điều này ở đòn nhẹ.
+- **Mỗi nhát chỉ hiện và nghe một lần,** dù máy chậm, mạng giật hay trễ 460 ms cả đi lẫn về. Máy chủ báo trúng trước khi trang vẽ tới thì vệt ra ngay lúc đó.
+- **Trong trận,** máy chủ báo đòn trước khi trúng ít nhất 40 khung. Lấy đà, vệt, tiếng vung và giữ dáng đều theo khung đã báo. Đòn trang mới đoán thì chưa có vệt và chưa có tiếng.
+- **Tiếng:** tiếng vung ở đầu lấy đà (`swing`), tiếng chạm cùng lúc máy chủ báo trúng. Nhát ba của mình trúng ai đó thì thêm một lớp trầm (`low`).
+- **Máy quay** chỉ đáp lại đòn của mình: đòn vừa đẩy nhẹ (`push`), đòn nặng rung ngắn theo `shake`. Mức rung nhẹ lấy 45%. Tắt rung hoặc xin giảm chuyển động thì không có gì.
+- **Nhát ba có hai dạng khác** từ Đột phá II. Khi bật cờ, trang đọc dạng đó từ nhân vật (`formOf`) để vệt và dáng đúng ngay từ đầu.
+- **Thêm chiêu mới** thì ghi `feel` cạnh `marks`, `holds` đủ một số cho mỗi khung trong `hits`. Chiêu đánh bằng tay thì thêm tầm vào `reaches`, chiêu máy chủ chọn chỗ thì thêm vào `aimOf`, và lời báo trúng vào `told`.
+- **Xem hình:** `node scripts/verify/world-feel.mjs --calling sword --moves slash_1,slash_3 --who own,other` quay cùng một đòn khi tắt và bật cờ, ghép từng khung vào `artifacts/world-feel`, in vệt đậm nhất ở khung nào, ai giữ dáng bao lâu và máy quay đi bao xa. Thêm `--set shake=soft`, `--still`, `--foe wisp` hoặc `--size 844x390`.
 
 ### Bốn ô chiêu
 
@@ -102,7 +120,7 @@ Số nằm ở [`crafts/sword.ts`](../../src/world/crafts/sword.ts), luật ở 
 - **Đang cưỡi thú** mà bấm chiêu thì xuống thú và ra chiêu trong cùng một lần bấm.
 - **Trang vẽ trước** những nhịp nó tự biết chắc (`led`). Ai bị trúng và lúc thanh kiếm lớn rơi thì chờ máy chủ. Trang nhận ra tin của máy chủ theo nhịp bắt đầu (`began`), nên mỗi lần dùng chiêu được vẽ và nghe đúng một lần.
 - **Tay mở và thả Kiếm Luân:** trang của mình đọc từ `craft` (`handOf`), người khác thì máy chủ gửi dáng `wheel`. Chân vẫn đi như thường. Người khác vẽ bằng một clip cho cả thân khi tắt cờ `footwork`, nên lúc họ chạy thì không thấy tay.
-- **Máy quay** đáp lại chiêu theo `shake` trong bảng, ở mọi vùng. Nhát chém thứ ba thì vẫn chỉ khi vùng bật `WORLD_AREA_PREVIEW`.
+- **Máy quay** đáp lại chiêu theo `shake` trong bảng, ở mọi vùng. Nhát chém thứ ba thì chỉ khi vùng bật `WORLD_AREA_PREVIEW` hoặc trang bật cờ `feel`.
 - **Nút:** đang hồi thì viền sáng và có số giây. Còn thiếu thứ khác (nhiệt, địch sơ hở, kiếm) thì viền thường và ký hiệu mờ. Trang Võ kỹ liệt kê đủ các chiêu với phím, thời gian hồi hoặc điều kiện, và một lời giải thích.
 - **Cân bằng:** `node scripts/verify/world-balance.mjs --skills=sword --trips=60` cho người chơi giả lập đi săn 20 phút, một chiêu rồi bốn chiêu, cùng trang bị và cùng hạt ngẫu nhiên. Tu vi hoặc tro mỗi giờ tăng quá 8% là lỗi.
 - **Xem hình:** `node scripts/verify/world-skills.mjs` ghi các khung chính của từng chiêu vào `artifacts/world-skills`. Thêm `--cost` để đo lượt vẽ của bốn người cùng lớp ở Quỷ Môn.

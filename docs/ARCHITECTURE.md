@@ -719,6 +719,13 @@ Where the interface lies is asked of the page itself (`ui/panels.ts`), about twi
 - Stops are rationed, one in 0.28 seconds. In between, only one with more `weight` gets through: a kill after a critical blow, and always a parry or the end of a lord.
 - The settings have the last word: `stops` for stops and slow motion, `shake` for every shake, `looks` for all that takes the camera away from him. A request for less motion turns off the last two.
 
+The open world cannot stop its clock, for others stand in the same one. Behind the flag `feel` (`?try=feel`) a blow is felt there by poses alone. How long each blow holds, what is heard as it begins and how the view gives stands with the move itself (`Feel` in `src/world/frames.ts`).
+
+- `src/world/feel.ts` is plain arithmetic. `Blow` says how far a clip is shown behind or ahead of its move, and `reaches` whom it meets by the numbers of the region, so that one's own page need not wait for the answer to hold a pose. It decides nothing else: every hit is still the region's word.
+- `src/render/worldFeel.ts` follows everybody in sight, tells the view what to show, and takes what has been shown and heard out of the events of the region, whichever of the two was first. In a match the region announces a blow long before it lands. There everything keeps to the tick it has named, and a press that is only foreseen gets neither light nor sound.
+- `src/render/worldTraces.ts` holds the light of a cut that has not landed yet. It is brightest in the frame of the hit, moves along if the region has it land at another time, and goes out if the cut is broken off.
+- Whoever is about to strike never holds a pose, so no warning is late, and nothing holds or shakes for the one who is hit.
+
 ## Sound
 
 Nothing is downloaded. `sounds.ts` builds each sound from the blocks in `dsp.ts` while the loading screen is up.

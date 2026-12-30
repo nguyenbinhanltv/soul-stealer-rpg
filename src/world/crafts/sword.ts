@@ -2,7 +2,7 @@
  * swordRules.ts, how it looks in render/worldSword.ts. */
 import { ISSEN, MYRIAD, THRUST, WHEEL } from '../../game/config';
 import type { Slot } from '../../slots';
-import { always, frames, jolt, patient, phases, type Heard, type Move } from '../frames';
+import { always, frames, jolt, nudge, patient, phases, type Heard, type Move } from '../frames';
 import { HZ } from '../protocol';
 import { distance, toward, type Point } from '../shore';
 import type { Needs } from './craft';
@@ -18,6 +18,7 @@ export const skills = {
     clip: 'cast',
     part: { from: 10, to: 27, takes: 18 },
     marks: { hits: [0], sound: [{ at: 0, name: 'volley' }] },
+    feel: { holds: [4], flies: true, push: { at: 0, ...nudge } },
   },
   /** Xuyên Vân: through everybody on 4.6 metres, from the first of its hits to the last. */
   thrust: {
@@ -41,6 +42,8 @@ export const skills = {
       ],
       shake: { ...jolt, at: frames(THRUST.leaves), push: 0.1 },
     },
+    // He goes on through whoever he meets first.
+    feel: { holds: [0, 5] },
   },
   /** Kiếm Luân. He goes on walking and cutting. One hand opens it on frames 0 to 6 of the clip and lets go on the rest. A light
    * blow does not break it. When he falls or staggers it is gone, and nothing is thrown. */
@@ -59,6 +62,8 @@ export const skills = {
     aloft: true,
     // It is letting go of it that shakes the ground.
     marks: { hits: [0], trail: [0, 23], sound: [{ at: 0, name: 'wheel' }], shake: { at: 0, seconds: 0.16 } },
+    // That of letting go of it, too.
+    feel: { holds: [6], flies: true },
   },
   /** Vạn Kiếm Quy Tông, when his intent is full: eight beats of rain, then all of them as one, which throws down whoever is
    * under it. */
@@ -84,6 +89,8 @@ export const skills = {
       ],
       shake: { at: frames(MYRIAD.falls), seconds: 0.32 },
     },
+    // The rain goes on whatever it meets.
+    feel: { holds: [...Array<number>(MYRIAD.rain.beats).fill(0), 8] },
   },
   /** Nhất Thiểm. He is past them long before the guard clicks home and the cut opens. */
   issen: {
@@ -103,6 +110,7 @@ export const skills = {
       sound: [{ at: 0, name: 'heavySlash', rate: 1.6 }, { at: frames(ISSEN.lands), name: 'catch', rate: 1.7 }],
       shake: { at: frames(ISSEN.lands), seconds: 0.15 },
     },
+    feel: { holds: [6] },
   },
 } satisfies Record<string, Move>;
 
