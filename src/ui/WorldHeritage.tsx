@@ -68,7 +68,8 @@ export function WorldHeritage({ hero: h, self, frame: f, send, track, open, busy
         options={[
           { value: 'bells', content: t('chronicle.fourBells') },
           { value: 'home', content: home ? t('chronicle.homeDock') : t('chronicle.keepsakes') },
-          { value: 'records', content: t('chronicle.records') },
+          // They are kept of the Lord of the Bell, who stands at the end of a dungeon.
+          ...(enabled(h, 'runs') || volume.length ? [{ value: 'records', content: t('chronicle.records') }] : []),
         ].map((o) => ({ ...o, name: o.content }))}
         value={tab}
         onChange={set}
