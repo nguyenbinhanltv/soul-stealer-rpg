@@ -1,11 +1,10 @@
-/** Võ phu in the Tower: the figure he has in the open world, with its clips and the cloth around his fists, in the light of the pond. */
+/** Whoever fights in the Tower without a sword: the figure of the open world, with its clips and what it holds, in the light of the pond. */
 import { MathUtils, Matrix4, SkinnedMesh, Vector3, type BufferGeometry, type MeshStandardMaterial } from 'three';
 import { MADA, PLAYER } from '../../game/config';
 import type { SimState } from '../../game/types';
-import { skills } from '../../world/crafts/fist';
-import { secondsOf } from '../../world/frames';
 import { LAYER_REFLECT, type PlayerAnchors, type RenderContext, type SceneSystem } from '../contracts';
 import { SOUL_COLOR } from '../palette';
+import { Afterimages, type GhostStyle } from './afterimages';
 import { Bearing, ROUND } from './bearing';
 import { Body, Shape } from './body';
 import { withoutStillTracks } from './clips';
@@ -17,7 +16,30 @@ import { RONIN_ORDER, Shade } from './shade';
 import { Sway } from './sway';
 import { weld, weldedMaterial, type Part } from './weld';
 
-/** He has no sheath and no sword: souls go to his heart, and what would sit on a blade sits on his right fist. */
+/** A stretch of the clip in its frames, how old what it shows is, how long all of it lasts, and how often it has begun anew. */
+export interface Pace {
+  part: readonly [from: number, to: number];
+  age: number;
+  seconds: number;
+  begun: number;
+}
+/** What tells one of them from the others. */
+export interface Who {
+  readonly model: 'vophu' | 'transu';
+  /** The part of the model that he holds, or has around his fists. */
+  readonly held: string;
+  /** Where the far end of that is. */
+  readonly tip: string;
+  /** What a dash leaves of him in the air, and what else carries him like one. */
+  readonly ghosts?: GhostStyle;
+  /** Which clip shows what he does, where that is not the one with the name of it. */
+  clip(sim: Readonly<SimState>): State | null;
+  carried(sim: Readonly<SimState>): boolean;
+  /** For whatever goes by a clock of its own. */
+  pace?(sim: Readonly<SimState>, clip: State): Pace | null;
+}
+
+/** Nobody has a sheath here: souls go to the heart, and what would sit on a blade sits on the right hand. */
 const SOCKETS: readonly [keyof PlayerAnchors, string][] = [
   ['chest', 'socket_chest'],
   ['back', 'socket_back'],
@@ -25,7 +47,6 @@ const SOCKETS: readonly [keyof PlayerAnchors, string][] = [
   ['hat', 'socket_hat'],
   ['handL', 'socket_hand_L'],
   ['bladeBase', 'socket_hand_R'],
-  ['bladeTip', 'socket_hand_R'],
 ];
 /** Metres in one frame that no motion can explain. */
 const JUMP = 3;
@@ -34,26 +55,23 @@ const FLASH = 0.5;
 const BLINK = 4;
 /** How deep a water ghost pulls him at first and in the end, and how fast he goes down and comes up again. */
 const SINKS = { from: 0.24, to: 0.62, down: 7, up: 16 };
-/** Light of the souls in his cloth, without fervor and with all of it. */
+/** Light of the souls in what he wears, without fervor and with all of it. */
 const EMBER = { low: 0.9, high: 3.2 };
 
 /** Which clip shows what he does. Whatever is not here goes by the name of its clip already. */
 const BLOWS = ['slash_1', 'slash_2', 'slash_3'] as const;
 const THIRDS = { fall: 'slash_3', thrust: 'thrust', whirl: 'whirl', rise: 'slash_3' } as const;
-function clipFor({ phase, player, fist }: Readonly<SimState>): State {
+function clipFor(sim: Readonly<SimState>, who: Who): State {
+  const { phase, player } = sim;
   if (phase === 'title' || phase === 'gallery') return 'title';
   if (player.action === 'dead') return 'death';
   if (player.action === 'slash') return player.combo === 2 ? THIRDS[player.form] : BLOWS[player.combo];
-  if (player.action === 'ward') return isTaking(fist) || !fist?.ward || fist.ward.age < skills.ward.startup ? 'ward' : 'ward_hold';
-  return player.action as State;
+  return who.clip(sim) ?? (player.action as State);
 }
-/** A blow goes through both his arms, and for that long he shows how he took it. */
-const TAKES = skills.ward_hit.part;
-const isTaking = (fist: SimState['fist']) => !!fist?.ward && fist.ward.struck >= 0 && fist.ward.struck < TAKES.takes;
 
-/** The cloth around his fists hangs on the same bones and is drawn on its own, as whatever he fights with. */
-function wrap(ctx: RenderContext, body: Body): SkinnedMesh<BufferGeometry, MeshStandardMaterial> {
-  const parts = ctx.assets.parts('vophu', 'vophu_cloth') as Part[];
+/** It hangs on the same bones and is drawn on its own, as whatever anybody fights with. */
+function wrap(ctx: RenderContext, body: Body, { model, held }: Who): SkinnedMesh<BufferGeometry, MeshStandardMaterial> {
+  const parts = ctx.assets.parts(model, held) as Part[];
   const { geometry, starts: _, ...look } = weld(parts, RONIN_RIMS, (parts[0] as unknown as SkinnedMesh).skeleton);
   const cloth = new SkinnedMesh(geometry, weldedMaterial(ctx.env, look));
   cloth.bind(body.mesh.skeleton, new Matrix4());
@@ -65,27 +83,29 @@ function wrap(ctx: RenderContext, body: Body): SkinnedMesh<BufferGeometry, MeshS
   return cloth;
 }
 
-export function createFighter(ctx: RenderContext): SceneSystem {
+export function createFighter(ctx: RenderContext, who: Who): SceneSystem {
   const { anchors, assets, scene } = ctx;
-  const shape = new Shape(assets, 'vophu', RONIN_RIMS);
+  const shape = new Shape(assets, who.model, RONIN_RIMS);
   const body = new Body(ctx, shape);
   const { model } = body;
-  const clips = assets.clips('vophu');
+  const clips = assets.clips(who.model);
   const bones = shape.bones().model;
-  const motion = new FigureMotion(body, kitOf(bones, clips, manners.vophu, withoutStillTracks(clips, bones)), true);
+  const motion = new FigureMotion(body, kitOf(bones, clips, manners[who.model], withoutStillTracks(clips, bones)), true);
   const bearing = new Bearing({ turns: true, sprints: false });
-  const cloth = wrap(ctx, body);
+  const cloth = wrap(ctx, body, who);
   const sway = new Sway(body);
   const shade = new Shade(body);
-  const sockets = SOCKETS.map(([anchor, bone]) => ({ to: anchors[anchor], bone: body.part(bone) }));
+  const sockets = [...SOCKETS, ['bladeTip', who.tip] as const].map(([anchor, bone]) => ({ to: anchors[anchor], bone: body.part(bone) }));
   scene.add(model);
+  const ghosts = who.ghosts && new Afterimages(body, shape, [], who.ghosts);
+  if (ghosts) scene.add(ghosts.group);
 
   const clock = new DrawnClock();
   const at = new Vector3(Infinity, 0, 0);
   const next = new Vector3();
   const act: Act = { clip: 'title', legs: null, progress: 0, duration: 0, steady: true, again: false, vx: 0, vz: 0, gait: 'run', gaze: 0 };
-  /** What was shown last: which clip, how old what it shows was, and how many blows his arms had taken by then. */
-  let last: { clip: State; time: number; notches: number } = { clip: 'title', time: 0, notches: 0 };
+  /** What was shown last: which clip, how old what it shows was, and how often it had begun by then. */
+  let last: { clip: State; time: number; begun: number } = { clip: 'title', time: 0, begun: 0 };
   let facing = 0;
   let flash = 0;
   let blink = 0;
@@ -97,28 +117,19 @@ export function createFighter(ctx: RenderContext): SceneSystem {
   const foe = ({ enemies, player: { x, z } }: Readonly<SimState>) =>
     enemies.reduce((least, enemy) => (enemy.hp > 0 ? Math.min(least, Math.hypot(enemy.x - x, enemy.z - z)) : least), Infinity);
 
-  /** How long what he shows lasts, and how far it is. Only the ward goes by a clock of its own. */
-  const pace = (sim: Readonly<SimState>, clip: State, alpha: number): readonly [age: number, seconds: number] => {
-    const { player, fist } = sim;
-    if (clip === 'ward' && fist?.ward) {
-      const taking = isTaking(fist);
-      act.part = taking ? [TAKES.from, TAKES.to] : [0, skills.ward.startup];
-      return [Math.max(0, secondsOf(taking ? fist.ward.struck : fist.ward.age) - (1 - alpha) / 60), secondsOf(taking ? TAKES.takes : skills.ward.startup)];
-    }
-    act.part = undefined;
-    return [drawnAge(player.actionTime, alpha), clip === 'death' ? motion.secondsOf('death') : player.actionDuration];
-  };
-
   const perform = (sim: Readonly<SimState>, alpha: number) => {
-    const { player, fist } = sim;
-    const clip = clipFor(sim);
-    const [age, seconds] = pace(sim, clip, alpha);
+    const { player } = sim;
+    const clip = clipFor(sim, who);
+    const own = who.pace?.(sim, clip);
+    act.part = own?.part;
+    const age = own ? Math.max(0, own.age - (1 - alpha) / 60) : drawnAge(player.actionTime, alpha);
+    const seconds = own ? own.seconds : clip === 'death' ? motion.secondsOf('death') : player.actionDuration;
     act.duration = seconds;
     act.progress = seconds > 0 ? Math.min(1, age / seconds) : 0;
     // The same clip from its beginning: the next blow of a kind, or the next one that his arms have taken.
-    const notches = fist?.ward?.notches ?? 0;
-    act.again = clip === last.clip && seconds > 0 && (player.actionTime < last.time || notches > last.notches);
-    last = { clip, time: player.actionTime, notches };
+    const begun = own?.begun ?? 0;
+    act.again = clip === last.clip && seconds > 0 && (player.actionTime < last.time || begun > last.begun);
+    last = { clip, time: player.actionTime, begun };
     act.vx = player.vx;
     act.vz = player.vz;
     act.gait = bearing.gait;
@@ -129,7 +140,7 @@ export function createFighter(ctx: RenderContext): SceneSystem {
   };
 
   return {
-    name: 'fist figure',
+    name: 'figure of a calling',
     onEvent(event) {
       if (event.type === 'playerHit') {
         flash = 1;
@@ -150,6 +161,7 @@ export function createFighter(ctx: RenderContext): SceneSystem {
         facing = player.facing;
         motion.settle();
         sway.hang();
+        ghosts?.clear();
       }
       at.copy(next);
       const free = player.action === 'idle' || player.action === 'run';
@@ -167,6 +179,10 @@ export function createFighter(ctx: RenderContext): SceneSystem {
       motion.update(dt, perform(sim, frame.alpha), facing, moved, at);
       model.updateMatrixWorld(true);
       sway.update(dt);
+      if (ghosts) {
+        ghosts.most = ctx.quality.level === 'low' ? 2 : Infinity;
+        ghosts.update(dt, player.action === 'dash' || who.carried(sim), at);
+      }
 
       anchors.root.copy(at);
       for (const { to, bone } of sockets) to.setFromMatrixPosition(bone.matrixWorld);
@@ -182,6 +198,7 @@ export function createFighter(ctx: RenderContext): SceneSystem {
     },
     dispose() {
       shade.dispose();
+      ghosts?.dispose();
       cloth.geometry.dispose();
       cloth.material.dispose();
       body.dispose();

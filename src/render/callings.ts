@@ -11,7 +11,7 @@ export interface CallingView {
   createFigure(ctx: RenderContext): SceneSystem;
   createEffects(kit: Kit): SceneSystem;
 }
-const code: Partial<Record<CallingId, () => Promise<CallingView>>> = { fist: () => import('./fist') };
+const code: Partial<Record<CallingId, () => Promise<CallingView>>> = { fist: () => import('./fist'), seal: () => import('./seal') };
 const here: Partial<Record<CallingId, CallingView>> = {};
 const others = Object.keys(code) as CallingId[];
 

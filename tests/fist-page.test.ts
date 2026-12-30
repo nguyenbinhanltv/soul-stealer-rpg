@@ -113,22 +113,22 @@ describe('what is heard of him', () => {
     expect(new Set(acts.map(({ skill }) => skill)).size).toBeGreaterThan(4);
     for (const act of acts) {
       const wanted: Heard | null | undefined = act.skill === 'rush' ? skills.rush.marks.sound[act.stage] : heard(act.skill, act.stage);
-      expect(cueFor(act, false, true), `${act.skill} ${act.stage}`).toEqual(wanted ? { sound: wanted.name, rate: wanted.rate, gain: wanted.gain, x: act.x } : null);
+      expect(cueFor(act, false, 'fist'), `${act.skill} ${act.stage}`).toEqual(wanted ? { sound: wanted.name, rate: wanted.rate, gain: wanted.gain, x: act.x } : null);
     }
   });
 
   it('a fist meets a body where a blade would cut it, and the ground he strikes is heard once', () => {
     const [hit] = only(played, 'hit').filter(({ source, crit }) => source === 'katana' && !crit);
-    expect(cueFor(hit, false, true)).toMatchObject({ sound: 'fist' });
+    expect(cueFor(hit, false, 'fist')).toMatchObject({ sound: 'fist' });
     expect(cueFor(hit)).not.toMatchObject({ sound: 'fist' });
     const ground = { type: 'groundImpact', x: 0, z: 0, radius: 3, hostile: false } as unknown as GameEvent;
-    expect(cueFor(ground, false, true)).toBeNull();
-    expect(cueFor({ ...ground, hostile: true } as GameEvent, false, true)).toMatchObject({ sound: 'boom' });
+    expect(cueFor(ground, false, 'fist')).toBeNull();
+    expect(cueFor({ ...ground, hostile: true } as GameEvent, false, 'fist')).toMatchObject({ sound: 'boom' });
   });
 
   it('a whole fight of his has only known sounds at sane pitches', () => {
     for (const event of played) {
-      const cue = cueFor(event, false, true);
+      const cue = cueFor(event, false, 'fist');
       if (!cue) continue;
       expect(SOUNDS).toHaveProperty(cue.sound);
       expect(cue.rate ?? 1).toBeGreaterThan(0.4);
