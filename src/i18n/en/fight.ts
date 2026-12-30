@@ -58,7 +58,7 @@ export default area({
   letGo: 'Let go',
   recall: 'Recall',
   rests: 'Ready in {seconds} s',
-  recalling: 'Returning',
+  recalling: 'Coming back',
   actions: 'Actions',
   lordNext: ', comes with the next One Flash',
   lordRests: ', rests',

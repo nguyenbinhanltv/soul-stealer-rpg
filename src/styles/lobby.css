@@ -582,6 +582,21 @@
   }
 }
 @media (--side) {
+  /* At 360 px of height all of it still stands there at once. */
+  .lobby {
+    --above: clamp(4px, 8vh - 25px, 8px);
+    --between: 6px;
+    --apart: 0px;
+  }
+  .lobby__mode {
+    min-height: clamp(44px, 13.3vh - 4px, 48px);
+  }
+  .lobby__standing {
+    margin-bottom: 0;
+  }
+  .tower .button--primary {
+    min-height: 44px;
+  }
   .lobby__box:has(.lobby__carried) {
     max-width: none;
     grid-template-columns: auto minmax(0, 1fr);

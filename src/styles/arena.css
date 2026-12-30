@@ -694,3 +694,9 @@
     margin-left: auto;
   }
 }
+/* Three rounds with three sets, and a word from somebody with a long name under the buttons, just fit. */
+@media (--side-tight) {
+  .world .result {
+    --margin: 6px;
+  }
+}

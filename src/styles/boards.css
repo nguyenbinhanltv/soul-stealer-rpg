@@ -1,14 +1,19 @@
 /* The boards of the open world, on the table of the leaderboard. A line there opens, and one here does not. */
+@import './screens.css';
+
 .boards .ladder__row {
   cursor: default;
 }
-/* Four names do not fit on one line, and some realms have long ones as well. */
-.boards.ladder__table :is(th:nth-child(2), .ladder__time) {
+/* Four names do not fit on one line. A realm does, and is read at a glance. */
+.boards.ladder__table th:nth-child(2) {
   max-width: none;
   white-space: normal;
 }
-.boards .ladder__time {
-  min-width: 7.5em;
+@media (--upright) {
+  .boards.ladder__table .ladder__time {
+    min-width: 7.5em;
+    white-space: normal;
+  }
 }
 .boards__terms {
   display: flex;
