@@ -241,9 +241,9 @@ Mỗi lớp có tệp riêng, tệp chung chỉ nối chúng lại. Làm chiêu 
 - **Đạt:** đi một mình hoặc nhóm hai, ở mọi cách chơi, ba lớp cách nhau không quá 10%. Trước đây bốn hàng vượt.
 - **Hai đường của cùng một lớp** cách nhau không quá 10% khi đi một mình. Riêng Trận sư nhóm hai có bốn chiêu thì rừng kém cổng 11,4% (trước 12,3%), và nhóm bốn thì cách nhau 7–17%.
 - **Tro** đi cùng tu vi: một mình 231–261 mỗi giờ, nhóm hai 204–224, nhóm bốn 135–219.
-- **Chưa đạt: nhóm bốn người cùng một lớp.** Trận sư đánh từ xa và trận trúng mọi kẻ bên trong, nên gần như con nào cô cũng góp đòn. Kiếm Sĩ và Võ phu phải chạy tới, quái thường chết trước khi cả bốn kịp đánh trúng, mà ai không đánh trúng thì không được tính. Hạ ngưỡng góp sức từ 10% xuống 2% máu của quái không đổi gì (lệch vẫn 21–24%). Đổi số đòn của Trận sư cũng không sửa được, vì đi một mình cô không hơn ai.
+- **Chưa đạt: nhóm bốn người cùng một lớp.** Ba trong bốn hàng nay cách nhau xa hơn trước, chỉ rừng trúc một chiêu là gần lại. Trận sư đánh từ xa và trận trúng mọi kẻ bên trong, nên gần như con nào cô cũng góp đòn. Kiếm Sĩ và Võ phu phải chạy tới, quái thường chết trước khi cả bốn kịp đánh trúng, mà ai không đánh trúng thì không được tính. Hạ ngưỡng góp sức từ 10% xuống 2% máu của quái không đổi gì (lệch vẫn 21–24%). Đổi số đòn của Trận sư cũng không sửa được, vì đi một mình cô không hơn ai.
 
-  **Đề xuất, chưa làm vì là luật chia thưởng của bản đang chạy:** quái thường chết thì mọi người trong nhóm còn sống ở trong 12 m đều được tính. Thử 20 chuyến: lệch còn 1,0% với một chiêu, 4,9% với bốn chiêu, và nhóm bốn kiếm 910–1.010 tu vi mỗi giờ thay vì 560–920, tức bằng đi một mình.
+  **Đề xuất, chờ chủ dự án quyết định vì là luật chia thưởng của bản đang chạy:** quái thường chết thì mọi người trong nhóm còn sống ở trong 12 m đều được tính. Thử 20 chuyến: lệch còn 1,0% với một chiêu, 4,9% với bốn chiêu, và nhóm bốn kiếm 910–1.010 tu vi mỗi giờ thay vì 560–920, tức bằng đi một mình. Nếu làm thì cần lời báo cho người chơi, và đo lại 60 chuyến với `--sizes=4`, có và không có `--skilled`.
 
 ### Các số đã đổi ngày 30/12/2026
 
