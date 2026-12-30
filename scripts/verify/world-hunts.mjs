@@ -7,6 +7,7 @@ import { strict as assert } from 'node:assert';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { createServer } from 'vite';
+import { given } from './world-sets.mjs';
 
 const { values } = parseArgs({
   options: {
@@ -27,7 +28,7 @@ const loader = await createServer({
 const [
   { HuntRoom },
   { freshHero, recipes },
-  { unlock, features },
+  { unlock, features: all, requested },
   { covers },
   { HZ, key },
   { distance, offset, toward },
@@ -44,6 +45,7 @@ const [
   ].map((f) => loader.ssrLoadModule(f)),
 ).finally(() => loader.close());
 
+const features = given({ features: all, requested });
 /** A grade may pay an hour this much more than the one below, and none more than the dungeons may. */
 const step = 1.15,
   limit = 1020 * 1.1;

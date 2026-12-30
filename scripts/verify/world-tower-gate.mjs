@@ -18,10 +18,23 @@ const only = process.argv.includes('--language') ? [process.argv[process.argv.in
 const door = { x: -14.6, z: 68.8 };
 const far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
-/** Whatever lies outside the screen or on something else. */
+/** Whatever lies outside the screen or on something else, and a button that something else keeps from a finger. */
 const faults = (selector) => {
+  // The title fills its row, and only its letters are in anybody's way.
+  const boxOf = (e) => {
+    if (e.tagName !== 'H1') return e.getBoundingClientRect();
+    const letters = document.createRange();
+    letters.selectNodeContents(e);
+    return letters.getBoundingClientRect();
+  };
   const out = [],
-    parts = [...document.querySelectorAll(selector)].map((e) => [e.textContent.slice(0, 30), e.getBoundingClientRect()]).filter(([, r]) => r.width);
+    all = [...document.querySelectorAll(selector)],
+    parts = all.map((e) => [e.textContent.slice(0, 30), boxOf(e)]).filter(([, r]) => r.width);
+  for (const e of all.filter((e) => e.tagName === 'BUTTON')) {
+    const r = e.getBoundingClientRect(),
+      hit = r.width && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+    if (hit && !e.contains(hit) && !hit.contains(e)) out.push(e.textContent.slice(0, 30) + ' is under ' + hit.className);
+  }
   for (const [name, r] of parts) if (r.left < -1 || r.right > innerWidth + 1 || r.top < -1 || r.bottom > innerHeight + 1) out.push(name + ' is off the screen');
   for (const [i, [name, x]] of parts.entries())
     for (const [other, y] of parts.slice(i + 1)) if (Math.min(x.right, y.right) - Math.max(x.left, y.left) > 1 && Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top) > 1) out.push(name + ' over ' + other);
@@ -191,7 +204,10 @@ try {
     }
   await f.stop();
 
-  f = await launch({ features: allBut('tower_gate'), database: { ...db, dispose: async () => {} } });
+  // The same switches as before without that one, also where HK_FEATURES names them.
+  const shut = process.env.HK_FEATURES?.split(',').filter((name) => name !== 'tower_gate').join(',') ?? allBut('tower_gate');
+  if (process.env.HK_FEATURES) process.env.HK_FEATURES = shut;
+  f = await launch({ features: shut, database: { ...db, dispose: async () => {} } });
   const { guest, stood, language } = away,
     w = words[language];
   const p = await visit(f, guest, language, sizes[0]);
@@ -203,7 +219,7 @@ try {
   await f.stop();
   f = undefined;
   // A page from before still knows the order.
-  const server = await serve(db, { features: allBut('tower_gate') });
+  const server = await serve(db, { features: shut });
   try {
     const bot = await server.connect(guest);
     bot.act('tower:enter');
