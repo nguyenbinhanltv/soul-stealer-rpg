@@ -1,4 +1,4 @@
-# scripts/k3s.sh writes this file to the branch `deploy`, with a commit id in place of b0c740d36ff9e4a14afc356e557a9b1999eebe20.
+# scripts/k3s.sh writes this file to the branch `deploy`, with a commit id in place of 66f1d8e44f2d042e62b6985e35d4ab20424cdc75.
 #
 # The leaderboard. Argo CD never removes it, not even when it returns to a version without one.
 apiVersion: v1
@@ -44,7 +44,7 @@ spec:
         seccompProfile: { type: RuntimeDefault }
       containers:
         - name: web
-          image: ghcr.io/nguyenbinhanltv/soul-stealer-rpg:b0c740d36ff9e4a14afc356e557a9b1999eebe20
+          image: ghcr.io/nguyenbinhanltv/soul-stealer-rpg:66f1d8e44f2d042e62b6985e35d4ab20424cdc75
           ports:
             - { name: http, containerPort: 8080 }
           securityContext:
@@ -69,7 +69,7 @@ spec:
             - { name: tmp, mountPath: /tmp }
         # It has no readiness probe on purpose: while the leaderboard is down, the game goes on.
         - name: board
-          image: ghcr.io/nguyenbinhanltv/soul-stealer-rpg:b0c740d36ff9e4a14afc356e557a9b1999eebe20-board
+          image: ghcr.io/nguyenbinhanltv/soul-stealer-rpg:66f1d8e44f2d042e62b6985e35d4ab20424cdc75-board
           ports:
             - { name: board, containerPort: 8081 }
           env:
@@ -238,7 +238,7 @@ spec:
         seccompProfile: { type: RuntimeDefault }
       containers:
         - name: world
-          image: ghcr.io/nguyenbinhanltv/soul-stealer-rpg:b0c740d36ff9e4a14afc356e557a9b1999eebe20-world
+          image: ghcr.io/nguyenbinhanltv/soul-stealer-rpg:66f1d8e44f2d042e62b6985e35d4ab20424cdc75-world
           ports:
             - { name: world, containerPort: 8092 }
           env:
@@ -252,8 +252,9 @@ spec:
                 secretKeyRef: { name: soul-stealer-rpg-world-access, key: WORLD_INVITE }
             - { name: WORLD_ORIGIN, value: "https://soul-stealer.alandev.io.vn" }
             - { name: WORLD_LIMIT, value: "4" }
-            # Open to everybody: the three classes, the ten realms they need, and accounts, which are signed in to without a fighter.
-            - { name: WORLD_FEATURES, value: "realm,classes,account" }
+            # Open to everybody: the three classes, the ten realms they need, accounts, which are signed in to without a
+            # fighter, and what the Tower keeps on them. The page has a switch of its own for that (src/flags.ts).
+            - { name: WORLD_FEATURES, value: "realm,classes,account,tower" }
             # Sign-in stays hidden until somebody has stored the client: scripts/k3s.sh google <file>
             - { name: WORLD_OIDC_ISSUER, value: "https://accounts.google.com" }
             - { name: WORLD_OIDC_LABEL, value: Google }
