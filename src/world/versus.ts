@@ -164,8 +164,6 @@ export const wearing = (h: Hero, set: number): Hero => (set === h.active ? h : {
 /** The strength of the strongest set. */
 export const best = (h: Hero) =>
   Math.max(...h.presets.slice(0, presetCount(h)).map((_, set) => strength(wearing(h, set)).total));
-/** A blow is told in tenths. */
-export const tenth = (n: number) => Math.round(n * 10) / 10;
 export function rival(id: string, h: Hero): Rival {
   const { total, parts } = strength(h);
   return {
@@ -179,10 +177,13 @@ export function rival(id: string, h: Hero): Rival {
 export function corner(id: string, h: Hero, blade: Family, even: boolean): Corner {
   return { ...rival(id, h), numbers: weighed(numbersOf(h, even), blade) };
 }
-export const weighed = (n: Numbers, blade: Family): Corner['numbers'] => ({
-  ...{ health: n.health, recovery: n.recovery },
-  ...{ blow: tenth(n.power), heavy: tenth(heavy(n, blade)) },
-});
+/** A blow is told in tenths, and in hundredths where both have all their skills: what a new fighter strikes with there is no
+ * whole number of tenths. */
+export const weighed = (n: Numbers, blade: Family): Corner['numbers'] => {
+  const parts = n.art ? 100 : 10,
+    told = (x: number) => Math.round(x * parts) / parts;
+  return { ...{ health: n.health, recovery: n.recovery }, ...{ blow: told(n.power), heavy: told(heavy(n, blade)) } };
+};
 export type ChallengeView = {
   /** Whoever agrees here fights in a room of the arena, where `might` counts unless both want it `even`. */
   arena?: true;

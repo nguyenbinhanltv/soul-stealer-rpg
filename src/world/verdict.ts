@@ -1,7 +1,7 @@
 /** What decided a match, as one plain fact. The page finds the words for it. */
 import { arena, skilled } from './bouts';
 import { thrown, type Count, type Counted } from './tally';
-import { tenth, type Corner, type Outcome, type Round, type Side } from './versus';
+import type { Corner, Outcome, Round, Side } from './versus';
 
 /** The share of their health that each had left, the own side first. */
 export const leftIn = ({ score }: Pick<Round, 'score'>, side: Side) => [100 - score[1 - side], 100 - score[side]] as const;
@@ -29,7 +29,7 @@ export type Verdict =
 /** What the stronger of two has more of, or less: health in points, and the weight of the blows in hundredths. Each calling
  * strikes with a weight of its own, so theirs are measured by what a new fighter of the calling has. */
 export function advantage(strong: Corner, weak: Corner) {
-  const weight = ({ calling, arts, numbers: { blow } }: Corner) => blow / tenth((arts ? skilled : arena)[calling].power);
+  const weight = ({ calling, arts, numbers: { blow } }: Corner) => blow / (arts ? skilled : arena)[calling].power;
   return { health: strong.numbers.health - weak.numbers.health, blow: Math.round(100 * (weight(strong) / weight(weak) - 1)) };
 }
 

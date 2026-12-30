@@ -332,7 +332,7 @@ it('has them only where everybody has the feature, and is what it was where one 
   const both = room(known('sword'), known('seal'));
   expect(both.bout.arts).toBeDefined();
   const [a, b] = both.pairing.sides;
-  expect([a.arts, b.arts, b.numbers.blow]).toEqual([true, true, Math.round(10 * skilled.seal.power) / 10]);
+  expect([a.arts, b.arts, b.numbers.blow]).toEqual([true, true, skilled.seal.power]);
   for (const without of [['arena_skills'], ['falls'], ['skills'], ['skills_seal']]) {
     const { bout: one, pairing } = room(known('sword'), known('seal', without));
     expect([one.arts, one.view('a').strokes, pairing.sides[0].arts], without[0]).toEqual([undefined, undefined, undefined]);
