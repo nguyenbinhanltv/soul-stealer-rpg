@@ -24,8 +24,12 @@ interface Limits {
   /** Points for the fallen, on top. */
   mostForKills: (wave: number) => number;
 }
+/** The same souls rise for each of them, so only the pace may differ. */
+const kills = { mostKills: (wave: number) => 90 * wave + 60, mostForKills: (wave: number) => 1500 * wave + 1000 };
 const LIMITS: Record<Calling, Limits> = {
-  sword: { quickestWave: 12, mostKills: (wave) => 90 * wave + 60, mostForKills: (wave) => 1500 * wave + 1000 },
+  sword: { quickestWave: 12, ...kills },
+  fist: { quickestWave: 12, ...kills },
+  seal: { quickestWave: 12, ...kills },
 };
 
 /** `elapsed`: seconds since the run was given its ticket. */

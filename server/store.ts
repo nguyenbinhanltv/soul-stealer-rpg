@@ -71,6 +71,8 @@ const LATER = [
   ['trials', 'calling', 'TEXT'],
   /** What he fought as. It follows from the details, so it is right for every line that an older server has written or writes over. */
   ['bests', 'calling', "TEXT AS (coalesce(json_extract(details, '$.calling'), 'sword')) VIRTUAL"],
+  /** The same of a run that can be turned into a receipt. Null from a server for which everybody was the swordsman. */
+  ['proofs', 'calling', 'TEXT'],
 ] as const;
 
 const IN_ORDER = 'wave DESC, points DESC, time, at, player';
@@ -330,8 +332,9 @@ export class Store {
       this.run('DELETE FROM trials WHERE id = :id', { id });
       const { player, wave, points, kills, time, at } = trial;
       this.run('DELETE FROM proofs WHERE at < :oldest', { oldest: at - RECEIPT_LASTS });
-      if (!isDailyRun(id)) this.run('INSERT OR IGNORE INTO proofs (id, player, wave, points, kills, time, at) VALUES (:id, :player, :wave, :points, :kills, :time, :at)', { id, player, wave, points, kills, time, at });
-      this.enterEach(trial, verdict.calling ?? 'sword', verdict);
+      const calling = verdict.calling ?? 'sword';
+      if (!isDailyRun(id)) this.run('INSERT OR IGNORE INTO proofs (id, player, wave, points, kills, time, at, calling) VALUES (:id, :player, :wave, :points, :kills, :time, :at, :calling)', { id, player, wave, points, kills, time, at, calling });
+      this.enterEach(trial, calling, verdict);
       this.rename(player, trial.name);
     });
   }
@@ -341,9 +344,9 @@ export class Store {
    * plays the same one there, so the tape of one player would do for all the others, and could be cut short or changed at
    * the end to look like a run of their own. A ticket for any other run has a seed that no other has.
    */
-  proofOf(id: string, player: string, now: number): (RunResult & { at: number }) | undefined {
+  proofOf(id: string, player: string, now: number): (RunResult & { at: number; calling: Calling }) | undefined {
     if (isDailyRun(id)) return;
-    return this.one('SELECT wave, points, kills, time, at FROM proofs WHERE id = :id AND player = :player AND at >= :oldest', { id, player, oldest: now - RECEIPT_LASTS });
+    return this.one("SELECT wave, points, kills, time, at, coalesce(calling, 'sword') AS calling FROM proofs WHERE id = :id AND player = :player AND at >= :oldest", { id, player, oldest: now - RECEIPT_LASTS });
   }
 
   waiting(): number {
@@ -351,9 +354,9 @@ export class Store {
   }
 
   /** What has become of a run he has handed in, or why it was refused. */
-  fate(id: string, player: string, now: number, day: string | null = null): Fate | 'result' {
+  fate(id: string, player: string, now: number, day: string | null = null, calling: Calling | null = null): Fate | 'result' {
     const trial = this.one<{ doubt: string | null }>('SELECT doubt FROM trials WHERE id = :id', { id });
-    if (!trial) return this.standing(player, now, day);
+    if (!trial) return this.standing(player, now, day, calling);
     return trial.doubt === null ? { state: 'checking' } : 'result';
   }
 
@@ -427,11 +430,14 @@ export class Store {
     return { place: (ahead?.ahead ?? 0) + 1, total };
   }
 
-  standing(player: string, now: number, day: string | null = null): Standing {
-    const all = this.placeOf(player, 'all');
-    const own = day ? this.placeOf(player, OF_DAY + day) : all;
-    const [next] = own.place > 1 ? this.top(day ? OF_DAY + day : 'all', 1, own.place - 1) : [];
-    return { state: 'placed', all, week: this.placeOf(player, weekOf(now)), ...(day && { day: own }), ahead: next ? { name: next.name, wave: next.wave, points: next.points } : null };
+  standing(player: string, now: number, day: string | null = null, calling: Calling | null = null): Standing {
+    const places = (of: Calling | null) => {
+      const placed = (span: string) => this.placeOf(player, boardOf(span, of));
+      return { all: placed('all'), week: placed(weekOf(now)), ...(day && { day: placed(OF_DAY + day) }) };
+    };
+    const among = places(null), { place } = among.day ?? among.all;
+    const [next] = place > 1 ? this.top(day ? OF_DAY + day : 'all', 1, place - 1) : [];
+    return { state: 'placed', ...among, ahead: next ? { name: next.name, wave: next.wave, points: next.points } : null, ...(calling && { own: { calling, ...places(calling) } }) };
   }
 
   /** A page of it, from a place on or around the player. */
@@ -467,6 +473,7 @@ export class Store {
       day: trials ? bare.slice(OF_DAY.length) : null,
       earlier: latest && next('max', after, key),
       later: latest && (next('min', key, before) ?? (bare < latest ? latest : null)),
+      callings: [...CALLINGS],
       total,
       rows,
       you,
