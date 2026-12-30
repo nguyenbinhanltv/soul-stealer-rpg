@@ -36,6 +36,17 @@ The times are from 29 December 2026, one script after the other, on a Windows de
 | `profile.mjs visual` | Pictures of fixed moments against `signatures.json`, and memory after 6 rounds (`HK_REGRESSION=check HK_SOAK=6`) | 63 s |
 | `profile.mjs timing` | Loading and frame times, for `budgets.mjs` and `compare-profiles.mjs`. `HK_CALLING=fist HK_TRY=tower_classes` measures the fist fighter. See [web-perf-report](web-perf-report.md) | 39 s |
 
+## Open world: opening it group by group
+
+The rest of the open world opens in groups: `ground`, `story`, `people`, `runs`, `arts`, `pets`, `hunts`. `world-sets.mjs` holds the switches of each, every group with all before it, and `operations.md` ("Mở nhóm") the line for the server.
+
+| Script | What it covers | Time |
+| --- | --- | --- |
+| `world-open.mjs <group…>` | Runs the checks of a group with exactly the switches it will have. `--only=visit,gate` takes some of them, `--print` shows the switches. A check that passes only with everything open has found a fault | 1 to 20 min for each group |
+| `world-back.mjs` | Opens every group, puts eleven fighters in the middle of it, takes it back and opens it again: nothing lost from the books, nobody held, what is closed is refused. A group's name takes that one | 90 s |
+| `world-reach.mjs` | Everything that can be opened from the screen, button by button, for somebody new, somebody in the middle and somebody who has been everywhere: no way to a page that rests, no word of a closed feature, nothing cut, no Vietnamese in English. It names the buttons that it saw and could not press again. `--group=story`, `--language=en`, `--size=844x390`, `--who=new`. Pictures | 3 to 7 min |
+| `world-tale.mjs` | Somebody new plays the first chapter by hand, from the dock to the last camp and back, only by the line on the screen. `--language=en`, `--size=844x390`. Pictures | 1 to 6 min, for a stalk cut in vain needs 45 s to grow again |
+
 ## Open world: the way in and the screens
 
 | Script | What it covers | Time |
@@ -182,4 +193,4 @@ No browser and no database. They print tables.
 | `world-cohort.mjs`, `world-study.mjs` | a filled sheet | Sheets for people who try the game |
 | `http.mjs` | the address of a deployment | Pages, models, headers and the leaderboard over plain HTTP |
 
-`world-browser`, `world-fixture`, `world-provider`, `world-inspect`, `world-lord-room`, `world-bots`, `world-budget`, `world-motion-blind`, `world-motion-stage`, `world-restore-fixture`, `finger`, `memory`, `determinism` and `soak` are parts of the checks and do nothing alone.
+`world-browser`, `world-fixture`, `world-sets`, `world-provider`, `world-inspect`, `world-lord-room`, `world-bots`, `world-budget`, `world-motion-blind`, `world-motion-stage`, `world-restore-fixture`, `finger`, `memory`, `determinism` and `soak` are parts of the checks and do nothing alone.

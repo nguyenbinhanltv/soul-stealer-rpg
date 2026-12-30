@@ -318,11 +318,12 @@ Cờ `tower_gate` thắp hai đèn cạnh ngôi tháp nhỏ phía tây bến. Đ
 - **Đang trong tổ** thì phải rời tổ trước. Máy chủ từ chối chứ không tự gỡ ai khỏi tổ.
 - **Rút lại.** Bỏ `tower_gate` khỏi `WORLD_FEATURES` rồi khởi động lại. Ai đang ở trong Tháp vẫn về được chỗ cũ. Không có thay đổi cấu trúc dữ liệu.
 
+<a id="mo-nhom"></a>
 ## Mở nhóm
 
 Phần còn lại của Thế Giới Mở mở lần lượt từ trên xuống, mỗi lần một nhóm. Mỗi nhóm là một PR chỉ đổi giá trị của `WORLD_FEATURES` trong `deploy/k3s/app.yaml` thành đúng dòng ghi dưới đây. Mỗi dòng đã gồm mọi nhóm trước nó. `guild`, `market`, `pvp` và `ranked` không có trong dòng nào và vẫn đóng.
 
-**Trước khi mở.** Chạy `node scripts/verify/world-open.mjs <nhóm>` rồi `node scripts/verify/world-back.mjs <nhóm>`. Tên nhóm là chữ trong ngoặc. Bài đầu chạy các bài kiểm tra của nhóm với đúng bộ cờ này, bài sau mở nhóm, đưa người vào giữa nội dung rồi đóng lại. Bộ cờ nằm ở `scripts/verify/world-sets.mjs`, và `tests/world/opening.test.ts` giữ cho hai nơi giống nhau.
+**Trước khi mở.** Chạy `node scripts/verify/world-open.mjs <nhóm>` rồi `node scripts/verify/world-back.mjs <nhóm>`. Tên nhóm là chữ trong ngoặc. Đã chạy lần nào, đạt gì: [kết quả thử](expansion-playtest.md#tung-nhom). Bài đầu chạy các bài kiểm tra của nhóm với đúng bộ cờ này, bài sau mở nhóm, đưa người vào giữa nội dung rồi đóng lại. Bộ cờ nằm ở `scripts/verify/world-sets.mjs`, và `tests/world/opening.test.ts` giữ cho hai nơi giống nhau.
 
 **Sau khi mở nhóm nào cũng xem:** `/readyz` trả 200, `/metrics` không tăng `restarts`, tick P95 của mỗi vùng dưới 12 ms, nhật ký không có dòng `ALERT`, `books.ok` không phải false. Rồi vào bằng một kiếm sĩ thật, bấm Việc kế và đi theo.
 
