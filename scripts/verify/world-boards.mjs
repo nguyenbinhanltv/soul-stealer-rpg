@@ -12,7 +12,7 @@ const sizes = [
 ];
 const words = {
   vi: { boards: 'Bảng xếp hạng', records: 'Ghi chép', dungeons: 'Phụ bản', four: '4 người', hard: 'Hiểm', tower: 'Tháp Vô Hạn', more: 'và 1 người khác' },
-  en: { boards: 'Leaderboard', records: 'Records', dungeons: 'Dungeons', four: '4 people', hard: 'Perilous', tower: 'Infinite Tower', more: 'and 1 more' },
+  en: { boards: 'Leaderboard', records: 'Records', dungeons: 'Dungeons', four: '4 people', hard: 'Hard', tower: 'Infinite Tower', more: 'and 1 more' },
 };
 const db = await temporaryDatabase();
 const before = await serve(db, { features: 'all' });
