@@ -31,7 +31,9 @@ function Gear({ match, me }: Pick<Props, 'match' | 'me'>) {
     const { health, blow, heavy, recovery } = who.numbers;
     return (
       <tr data-foe={foe}>
-        <th scope="row">{name}</th>
+        <th scope="row">
+          {name} {who.title && <small>{t(`ranked.${who.title}`)}</small>}
+        </th>
         <td>{count(health)}</td>
         <td>{count(blow)}</td>
         <td>{count(heavy)}</td>
@@ -63,7 +65,7 @@ export function Found({ match, duel, me }: Props) {
   const t = useT('world');
   return (
     <>
-      <Banner title={t('arena.found')} line={t('arena.byItself')} duel={duel} />
+      <Banner title={t('arena.found')} line={t(match.ranked ? 'ranked.found' : 'arena.byItself')} duel={duel} />
       <Gear match={match} me={me} />
     </>
   );

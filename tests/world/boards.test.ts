@@ -64,7 +64,7 @@ db('ranks everybody by tu vi, and those who are even by who had it first', () =>
     expect((await realm(current(), an)).rows.map((l) => !!l.you)).toEqual([false, false, true]);
 
     // What a transaction took back never was.
-    (Reflect.get(current(), 'ranks') as { rose(id: string, xp: number): void }).rose(dao.id, 9999);
+    (Reflect.get(current(), 'ladders') as { rose(id: string, xp: number): void }).rose(dao.id, 9999);
     await minute(current());
     expect((await realm(current(), dao)).total).toBe(3);
 
@@ -99,7 +99,7 @@ db('looks through everybody in portions after a start, and keeps what is written
     const tend = async (fails = 0) => {
       const after: number[] = [];
       let orders = 0;
-      await (Reflect.get(store, 'ranks') as Boards)
+      await (Reflect.get(store, 'ladders') as Boards)
         .tend(async (job) => {
           if (++orders === fails) throw Error('timeout');
           await save(() => job(own));

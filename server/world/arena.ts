@@ -3,6 +3,7 @@ import { blocked, reachable } from '../../src/world/community';
 import type { Fighter } from '../../src/world/hits';
 import { enabled } from '../../src/world/journey';
 import { HZ, neutral, type Frame } from '../../src/world/protocol';
+import { cultivation, honour, running, type Standing } from '../../src/world/ranks';
 import {
   best,
   mayFight,
@@ -33,6 +34,8 @@ export type ArenaBoot = { area: 'arena'; limit: number; areaPreview?: true };
 const held = 15;
 /** Seconds between two shadows that one player asks for. Each is looked up in the database. */
 const conjures = 10;
+/** After so many seconds it is looked up again where somebody stands, because a term can be begun or ended at any time. */
+const renews = 60;
 /** So many of those who are there are named to each other, the nearest in strength. */
 const listed = 12;
 const shadeOrder = /^vs:shade:(slash|crush|pierce):(new|used|good)(?::(touch|desk))?$/;
@@ -58,6 +61,14 @@ class Guest {
   wish?: { arms: Arms; level: Level };
   /** The result of the last match is still being written. */
   owed = false;
+  /** Whom they are in a party with, themselves among them. */
+  party: string[] = [];
+  /** Where they stand in the ranking, and since when that is known. Unknown until the gateway has answered, and again from
+   * the end of every match that changes it. */
+  standing?: Standing;
+  heard = 0;
+  /** So many answers about that are still to come. */
+  asked = 0;
   /** What the page was told last about everything around the fights. */
   told = '';
   constructor(
@@ -177,6 +188,15 @@ export class Arena implements Runtime {
     else if (m.op === 'sync') g.interest.clear();
     else if (m.op === 'latency') g.latency = g.p.latency = m.ticks;
     else if (m.op === 'shade') this.conjure(g, m.shade);
+    else if (m.op === 'party') this.queue.joined(g.id, (g.party = m.party));
+    else if (m.op === 'standing') {
+      if (g.asked) g.asked--;
+      // The last answer is the one from after everything. While a result is being written none of them knows of it.
+      if (g.asked || g.owed) return;
+      g.standing = m.standing;
+      g.heard = this.t;
+      this.stirred = true;
+    }
     else if (this.stopped || this.paused || !g.session) return;
     else if (m.op === 'input') {
       const { x, z, keys } = m.data;
@@ -206,6 +226,7 @@ export class Arena implements Runtime {
       const g = new Guest(seat, !!pact);
       this.guests.set(g.id, g);
       this.rest(g);
+      this.rank(g);
       return g;
     });
     this.stirred = true;
@@ -219,6 +240,37 @@ export class Arena implements Runtime {
       this.tell(g.id, say('tidings.matchOff'));
       this.home(g);
     }
+  }
+  /** Asks where they stand now. Until the answer is here they cannot look for a match for the place. */
+  private rank(g: Guest) {
+    g.standing = undefined;
+    this.consult(g);
+  }
+  private consult(g: Guest) {
+    if (!enabled(g.hero, 'ranked') || !g.hero.linked) return;
+    g.asked++;
+    this.emit({ op: 'standing', id: g.id });
+  }
+  /** Looks up again what may have changed without them, and keeps the old answer until the new one is here. */
+  private renew(g: Guest) {
+    const { standing, heard, asked, owed } = g;
+    if (!standing || asked || owed) return;
+    if (this.t - heard >= renews * HZ || (standing.ends && !running(standing, Date.now()))) this.consult(g);
+  }
+  /** Why they may not look for a match for the place, if anything is in the way. */
+  private barred({ hero, standing }: Guest): Said | undefined {
+    if (!enabled(hero, 'ranked')) return say('refusals.rankedOff');
+    if (hero.xp < cultivation) return say('refusals.rankedNeeds', { xp: cultivation });
+    if (!standing) return say('refusals.rankedReading');
+    const now = Date.now(),
+      rests = (standing.until ?? 0) - now;
+    if (!running(standing, now)) return say('refusals.rankedClosed');
+    if (rests > 0) return say('refusals.rankedRests', { n: Math.ceil(rests / 60_000) });
+  }
+  private admit(g: Guest) {
+    if (!g.standing && !g.asked && !g.owed) this.consult(g);
+    const why = this.barred(g);
+    requireRule(!why, why);
   }
   /** Nothing of a match is left when it is over: a fresh body on a lake with nobody else on it. */
   private rest(g: Guest) {
@@ -268,8 +320,8 @@ export class Arena implements Runtime {
   private seeker(g?: Guest) {
     if (!g || !mayFight(g.hero, Date.now(), 'arena')) return;
     return {
-      // Everybody is alike until there is a ranking.
-      rating: 0,
+      // Whoever does not play for a place is alike.
+      rating: (this.queue.waits.get(g.id)?.ranked && g.standing?.rating) || 0,
       might: this.best(g),
       session: g.session,
       ready: this.fit(g) && (!g.room || !!g.room.terms.shade),
@@ -321,11 +373,13 @@ export class Arena implements Runtime {
     // Whoever looks for another match in here is not taken out of it any more.
     g.visiting = false;
     if (arg.startsWith('vs:shade:')) return this.challengeShadow(g, arg);
-    const { what, who, even, arms } = parseOrder(arg);
+    const { what, who, even, ranked, arms } = parseOrder(arg);
     requireRule(what !== 'war' && what !== 'sub', 'refusals.gatherAtDock');
+    requireRule(!ranked || what === 'open', 'refusals.rankedSearch');
     if (what === 'open') {
+      if (ranked) this.admit(g);
       this.asking.clear(id);
-      this.queue.seek(id, { arms, even, party }, this.t);
+      this.queue.seek(id, { arms, even, party, ...(ranked && { ranked }) }, this.t);
       return;
     }
       requireRule(this.free(g), 'refusals.stillRests');
@@ -351,14 +405,19 @@ export class Arena implements Runtime {
     const shadows = [a, b].filter((g) => g.room).length;
     requireRule(this.taken - shadows < this.boot.limit, 'refusals.arenasFull');
     for (const g of [a, b]) this.quit(g);
-    this.open([this.contestant(a, arms[0]), this.contestant(b, arms[1])], { ...(even && { even }), ...(waits && { waits }) });
+    const ranked = waits?.every((w) => w.ranked);
+    this.open([this.contestant(a, arms[0]), this.contestant(b, arms[1])], {
+      ...(even && { even }),
+      ...(ranked && { ranked }),
+      ...(waits && { waits }),
+    });
     for (const g of [a, b]) {
       this.asking.clear(g.id);
       this.queue.stop(g.id);
     }
   }
-  private contestant({ id, hero, auto, session }: Guest, arms: Arms): Contestant {
-    return { id, hero, arms, auto, session };
+  private contestant({ id, hero, auto, session, standing }: Guest, arms: Arms): Contestant {
+    return { id, hero, arms, auto, session, title: honour(standing) };
   }
   private open(sides: [Contestant, Contestant], terms: Room['terms']) {
     const room = new Room(sides, this.t, { ...terms, ...(this.boot.areaPreview && { areaPreview: true }) });
@@ -416,24 +475,37 @@ export class Arena implements Runtime {
   }
   private close(room: Room) {
     if (!this.rooms.delete(room)) return;
-    const { shade, waits } = room.terms,
+    const { shade, waits, ranked } = room.terms,
       match = shade ? undefined : room.result(),
-      last = room.outcome();
+      last = room.outcome(),
+      deserter = ranked && !match && !room.begun ? room.quitter : undefined;
     if (match) {
       this.writing.push(room.ids);
       this.emit({ op: 'result', at: clockMs(), match, ...(room.fought && { fought: true }) });
+    }
+    if (deserter) {
+      const g = this.guests.get(deserter);
+      // The answer comes with where they stand after this.
+      if (g) [g.standing, g.asked] = [undefined, g.asked + 1];
+      const side = room.ids.indexOf(deserter);
+      this.emit({
+        ...{ op: 'desert', id: deserter, match: room.id, opponent: room.ids[1 - side] },
+        calling: room.pairing.sides[side].calling,
+      });
     }
     for (const [i, id] of room.ids.entries()) {
       const g = this.guests.get(id);
       if (!g) continue;
       g.room = undefined;
       g.owed = !!match;
+      // From here on it is not true any more, and whoever has left could look for the next match with it.
+      if (match && ranked) g.standing = undefined;
       g.last = last;
       this.rest(g);
       if (match || (shade && (last || room.quitter))) continue;
       // The other one was gone before it began. That costs nobody the time they have waited.
       if (waits && !room.begun && room.quitter !== id) {
-        this.queue.resume(id, waits[i]);
+        this.queue.resume(id, { ...waits[i], party: g.party });
         this.tell(id, say('tidings.otherLeft'));
         continue;
       }
@@ -449,14 +521,16 @@ export class Arena implements Runtime {
       const g = this.guests.get(id);
       if (!g?.owed) continue;
       g.owed = false;
+      if (g.last?.ranked || !g.standing) this.rank(g);
       this.home(g);
     }
     this.stirred = true;
   }
-  private card(g: Guest) {
+  private card(g: Guest): Rival {
     let card = this.cards.get(g.hero);
     if (!card) this.cards.set(g.hero, (card = rival(g.id, g.hero)));
-    return card;
+    const title = honour(g.standing);
+    return title ? { ...card, title } : card;
   }
   private best({ hero }: Guest) {
     let might = this.bests.get(hero);
@@ -472,6 +546,7 @@ export class Arena implements Runtime {
     return {
       since: wait.since,
       ...(wait.even && { even: true }),
+      ...(wait.ranked && { ranked: true }),
       might: this.best(g),
       reach: reach(wait, this.t),
       ...(other && {
@@ -499,7 +574,7 @@ export class Arena implements Runtime {
     const rooms = { on: this.taken, limit: this.boot.limit },
       search = this.search(g),
       others = this.queue.waits.size - (search ? 1 : 0),
-      about = { rooms, ...(search && { search }), ...(others && { others }) };
+      about = { rooms, ...(search && { search }), ...(others && { others }), ...(g.standing && { standing: g.standing }) };
     if (g.room) {
       const { pairing, rounds, sets, ids } = g.room;
       return { peers: [], ...about, match: { ...pairing, rounds, set: sets[ids.indexOf(g.id)] } };
@@ -553,6 +628,14 @@ export class Arena implements Runtime {
       this.tell(id, say('tidings.seekStopped'));
       this.stirred = true;
     }
+    // What was in order when the search began need not be now: the term can have ended meanwhile.
+    for (const [id, { ranked }] of [...queue.waits]) {
+      const why = ranked && this.barred(this.guests.get(id)!);
+      if (!why) continue;
+      queue.stop(id);
+      this.tell(id, why, true);
+      this.stirred = true;
+    }
     for (const ids of queue.match(t)) {
       const [a, b] = ids.map((id) => this.guests.get(id)!),
         waits = ids.map((id) => queue.waits.get(id)!) as [Wait, Wait];
@@ -571,24 +654,29 @@ export class Arena implements Runtime {
     this.t++;
     this.sweep();
     this.pair();
-    for (const g of this.guests.values())
+    for (const g of this.guests.values()) {
+      if (this.t % HZ === 0) this.renew(g);
       if (!g.room) {
         g.hall.step();
         g.hall.settlements.length = 0;
         if (this.t % HZ === 0 && !g.owed) this.home(g, true);
       }
+    }
     for (const room of [...this.rooms]) {
       // What is decided is out of the hands of the referee.
       if (!room.bout.result) {
         const { shade } = room.terms;
-        const { lost } = referee(
+        const { lost, blocker } = referee(
           room.bout,
           // A shadow is always there, and nobody can object to it.
           (id) => this.guests.get(id) ?? { hero: this.guests.get(room.ids[0])!.hero, session: true },
           this.away,
           (h) => (shade ? mayFight : readyToFight)(h, Date.now(), 'arena'),
         );
-        if (lost) room.retire(lost);
+        // A block in the count is a way out like any other: whoever could go like that for nothing would only meet those they
+        // like.
+        const gone = blocker ?? lost;
+        if (gone) room.retire(gone);
       }
       const { length } = room.rounds;
       if (room.step(this.t)) for (const id of room.ids) if (this.guests.has(id)) this.enter(this.guests.get(id)!);
