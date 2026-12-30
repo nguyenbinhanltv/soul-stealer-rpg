@@ -61,12 +61,14 @@ function Given({ before, after }: { before: Hero; after: Hero }) {
 export function WorldCompare({ before, after, workshop }: { before: Hero; after: Hero; workshop?: boolean }) {
   const { changes, effects, cost } = compareGear(before, after),
     t = useLines(before),
-    read = useWords(before);
+    read = useWords(before),
+    // Another class has other names for the same gear.
+    readAfter = useWords(after);
   return (
     <section className="world-compare" aria-label={t('loadout.compare')}>
       <div>
         <span><b>{t('loadout.worn')}</b>{read(gearLabel(before))}</span>
-        <span><b>{t('loadout.after')}</b>{read(gearLabel(after))}</span>
+        <span><b>{t('loadout.after')}</b>{readAfter(gearLabel(after))}</span>
       </div>
       {changes.map(([label, a, b]) => (
         <p key={label} data-loss={b < a}>
