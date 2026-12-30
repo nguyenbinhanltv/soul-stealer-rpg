@@ -1,5 +1,5 @@
 /** The name of the rules of this version (scripts/rules.ts). A test holds it against what comes out of src/game. */
-export const TODAY = '9bd96de6ef37d25f';
+export const TODAY = 'd5badad1fdf97854';
 
 /**
  * Rules from before whose tapes come to the same with those of today, to the last digit. An unfinished run, a replay in the

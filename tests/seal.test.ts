@@ -252,6 +252,22 @@ describe('Di Trận', () => {
     expect(has(field).shiftLeft).toBeCloseTo((SEAL.shift.rests - 16) * TICK, 5);
   });
 
+  it('arrives, and strikes there, however little time the circle still has', () => {
+    for (let next = 1; next <= 20; next++) {
+      const field = drawn('gather', 'gather', 'eye', 'eye');
+      const circle = has(field).circle!;
+      const { x, z } = circle;
+      const there = field.dummy('gate', x + 2, z);
+      Object.assign(circle, { beat: SEAL.circle.beats, next });
+      expect(told(field, { thrust: true }, 'shift', SEAL.shift.arrives + 1), `${next} ticks`).toEqual([[0, 0], [1, SEAL.shift.leaves], [2, SEAL.shift.arrives]]);
+      expect([field.state.player.x, field.state.player.z]).toEqual([expect.closeTo(x, 5), expect.closeTo(z, 5)]);
+      expect(lost(there), `${next} ticks`).toBeGreaterThan(0);
+      // And then it goes out.
+      frames(field, 4);
+      expect(has(field).circle, `${next} ticks`).toBeNull();
+    }
+  });
+
   it('is where nothing reaches her from the 8th frame on', () => {
     const felt = (frame: number) => {
       const field = drawn();

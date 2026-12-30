@@ -203,11 +203,11 @@ function beat(w: World, seal: SealState, circle: CircleState): void {
   tell(w, 'inscribe', circle.beat === 1 ? STAGES.inscribe.closes : STAGES.inscribe.beats, circle, family, count, circle);
 }
 
-/** She has begun something that needs the circle, and it has not come to that yet. */
+/** She has begun something that needs the circle, and it has not come to that yet. Di Trận needs it until she has arrived. */
 function isMeant({ state: { player } }: World): boolean {
   const { action } = player;
   const frame = frameOf(player);
-  return (action === 'shift' && frame < SEAL.shift.leaves) || (action === 'grand' && frame < SEAL.grand.strikes) || (action === 'unseal' && frame < SEAL.unseal.bursts);
+  return (action === 'shift' && frame < SEAL.shift.arrives) || (action === 'grand' && frame < SEAL.grand.strikes) || (action === 'unseal' && frame < SEAL.unseal.bursts);
 }
 
 /** Everybody else has moved, and what she has set in motion goes on. */
