@@ -3,18 +3,38 @@ import type { Calendar } from './terms.ts';
 
 /**
  * All time, this week, or an earlier one by its Monday, UTC: 2026-12-21. Then the trial of today, or that of an earlier day:
- * day-2026-12-24. And the season that runs, or the last one that did, or one by its number: term-2.
+ * day-2026-12-24. And the season that runs, or the last one that did, or one by its number: term-2. And of all time again those
+ * who had sworn one, two or three of the rules of Tầng Kiếp before they set out: sworn-2.
  */
-export type Span = 'all' | 'week' | 'day' | 'term' | DayOfYear | `day-${DayOfYear}` | `term-${number}`;
+export type Span = 'all' | 'week' | 'day' | 'term' | DayOfYear | `day-${DayOfYear}` | `term-${number}` | `sworn-${number}`;
 type DayOfYear = `${number}-${number}-${number}`;
-export const isSpan = (value: unknown): value is Span => typeof value === 'string' && /^(all|week|day|term(-[1-9]\d{0,5})?|(day-)?\d{4}-\d\d-\d\d)$/.test(value);
+export const isSpan = (value: unknown): value is Span => typeof value === 'string' && /^(all|week|day|term(-[1-9]\d{0,5})?|sworn-[1-3]|(day-)?\d{4}-\d\d-\d\d)$/.test(value);
 export const isOfTrials = (span: Span): boolean => span.startsWith('day');
 export const isOfTerms = (span: Span): boolean => span.startsWith('term');
+export const isOfVows = (span: Span): boolean => span.startsWith('sworn');
 
 /** What somebody can fight as, by the names that the rules give them (CALLING_ORDER in src/game/config.ts). */
 export const CALLINGS = ['sword', 'fist', 'seal'] as const;
 export type Calling = (typeof CALLINGS)[number];
 export const isCalling = (value: unknown): value is Calling => (CALLINGS as readonly unknown[]).includes(value);
+
+/** The rules of Tầng Kiếp, by the names and in the order that the rules of the game give them (OATH_ORDER). */
+export const VOWS = ['soulless', 'frail', 'hunted'] as const;
+export type Vow = (typeof VOWS)[number];
+/**
+ * What somebody plays a run as: his calling, and behind it what he had sworn before he set out, as in `sword` and
+ * `fist-soulless-hunted`. A server from before there were vows takes that for a calling it does not know and turns the run down,
+ * so that it never stands among those who had sworn nothing.
+ */
+export type Self = Calling | `${Calling}-${string}`;
+export const selfOf = (calling: string, vows: readonly string[] = []): Self => [calling, ...vows].join('-') as Self;
+/** Taken apart, or null if it is nobody that is known here. */
+export function readSelf(value: unknown): { calling: Calling; vows: readonly Vow[] } | null {
+  if (typeof value !== 'string') return null;
+  const [calling, ...said] = value.split('-');
+  const vows = VOWS.filter((id) => said.includes(id));
+  return isCalling(calling) && selfOf(calling, vows) === value ? { calling, vows } : null;
+}
 
 /** What a run came to. */
 export interface RunResult {
@@ -33,6 +53,8 @@ export interface RunResult {
 export interface RunDetails {
   /** What he fought as. Rules from before there was a choice do not say it: he was the swordsman. */
   calling?: string;
+  /** What he had sworn before he set out. Left out if that was nothing. */
+  vows?: readonly string[];
   season: string;
   omen: string | null;
   bosses: number;
@@ -55,6 +77,8 @@ export interface Ticket {
   lasts?: number;
   /** Whose runs the board counts. One from before it said so takes the swordsman's alone. */
   callings?: string[];
+  /** The rules of Tầng Kiếp that it has boards for. One from before there were any does not say so, and takes no such run. */
+  vows?: string[];
   /** The rules that the server came with. Whoever is not the swordsman has to play by them (`isLevel` in limits.ts). */
   rules?: string;
 }
@@ -75,7 +99,8 @@ export interface ScoreRequest extends RunResult {
   name: string;
   /** What the run was played with (src/game/tape.ts), deflated, in base64. */
   tape: string;
-  /** What he fought as. The tape has to bear it out. The swordsman if it is left out, as by pages from before there was a choice. */
+  /** What he fought as, and what he had sworn (`Self`). The tape has to bear it out. The swordsman if it is left out, as by pages from
+   * before there was a choice. */
   calling?: string;
   /** He wants a receipt for it, so it is played again even if it changes nothing on the board. */
   prove?: boolean;
@@ -119,7 +144,9 @@ export interface Standing {
   week: Place;
   /** After a trial, which counts for the board of its day and for no other. */
   day?: Place;
-  /** On the board of the trial after a trial. */
+  /** After a run of Tầng Kiếp, which counts for the board of those who had sworn as many rules, and for no other. */
+  sworn?: Place & { rules: number };
+  /** On the board of the trial after a trial, and on that of the sworn after a run of theirs. */
   ahead: Rival | null;
   /** The same places among those of the calling he played it with. Left out by a board from before there were any. */
   own?: { calling: Calling; all: Place; week: Place; day?: Place };
@@ -159,6 +186,8 @@ export interface Board {
   later: string | null;
   /** Those that have a board of their own. Left out by a server from before it said so. */
   callings?: string[];
+  /** The rules of Tầng Kiếp that it has boards for. Left out by a server from before there were any. */
+  vows?: string[];
   total: number;
   /** Up to `PAGE` of them, one place after the other. */
   rows: BoardRow[];

@@ -8,10 +8,11 @@ export function Outdated({ className }: { className: string }) {
   const outdated = useHud((s) => s.outdated);
   const renewed = useHud((s) => s.renewed);
   const calling = useHud((s) => s.calling);
-  if (!outdated && (!renewed || calling === 'sword')) return null;
+  const vowed = useHud((s) => s.vowsOpen && s.vows.length > 0);
+  if (!outdated && (!renewed || (calling === 'sword' && !vowed))) return null;
   return (
     <p className={className} role="status">
-      <span>{outdated ? t('title.outdated') : t('title.renewed', { name: t(`glossary.${calling}`) })} </span>
+      <span>{outdated ? t('title.outdated') : vowed ? t('title.renewedVowed') : t('title.renewed', { name: t(`glossary.${calling}`) })} </span>
       <button type="button" className="link" onClick={() => location.reload()}>
         {t('title.update')}
       </button>

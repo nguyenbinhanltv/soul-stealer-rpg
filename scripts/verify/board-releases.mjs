@@ -37,10 +37,10 @@ async function turns({ commit, dir }) {
   let store;
   const open = ({ Store }) => (store?.close(), (store = new Store(file)));
   const player = (n) => now.disguise('key ' + n);
-  const play = (n, wave, at, calling = 'sword') => {
+  const play = (n, wave, at, calling = 'sword', vows = []) => {
     const run = store.begin(at - HOUR, 'rules');
-    store.queue(run, player(n), 'Player ' + n, { wave, points: 1000 * wave, kills: wave, time: 40 * wave }, { rules: 'rules', tape: new Uint8Array([1]), longest: 9999 }, at, null, calling);
-    store.settle(run, { calling, season: 'autumn', omen: null, bosses: 0, blades: [], blessings: {} });
+    store.queue(run, player(n), 'Player ' + n, { wave, points: 1000 * wave, kills: wave, time: 40 * wave }, { rules: 'rules', tape: new Uint8Array([1]), longest: 9999 }, at, null, [calling, ...vows].join('-'));
+    store.settle(run, { calling, ...(vows.length && { vows }), season: 'autumn', omen: null, bosses: 0, blades: [], blessings: {} });
   };
   const on = (span, at, calling = null) => store.board(span, null, at, 1, calling).rows.map(({ name, wave }) => name + ': ' + wave);
   try {
@@ -54,6 +54,10 @@ async function turns({ commit, dir }) {
     store.learn(terms, FIRST + 2 * DAY);
     assert.deepEqual(on('term', FIRST + 2 * DAY), ['Player 2: 9', 'Player 1: 8']);
     play(3, 12, FIRST + 3 * DAY);
+    // Tầng Kiếp, which the release before may know nothing of: it shows it nowhere, and leaves it as it is.
+    play(1, 40, FIRST + 3 * DAY, 'sword', ['frail', 'hunted']);
+    play(3, 41, FIRST + 3 * DAY, 'seal', ['frail', 'hunted']);
+    assert.deepEqual(on('sworn-2', FIRST + 3 * DAY), ['Player 3: 41', 'Player 1: 40']);
 
     // Back to the release before in the middle of the season, and over its end.
     open(was);
@@ -72,6 +76,8 @@ async function turns({ commit, dir }) {
     assert.deepEqual(on('term', FIRST + 58 * DAY), ['Player 4: 30']);
     assert.deepEqual(on('term-1', FIRST + 58 * DAY), ['Player 2: 14', 'Player 4: 11', 'Miên: 8']);
     assert.deepEqual(on('term-1', FIRST + 58 * DAY, 'fist'), ['Player 2: 14']);
+    // Whoever has left there is gone from here as well, and a new name is the new one everywhere.
+    assert.deepEqual(on('sworn-2', FIRST + 58 * DAY), ['Miên: 40']);
   } finally {
     store.close();
     rmSync(folder, { recursive: true, force: true });

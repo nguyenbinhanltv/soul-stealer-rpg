@@ -98,6 +98,7 @@ export default areaLike<typeof english>()({
   autumn: 'Thu',
   winter: 'Đông',
   daily: 'Nhật Luyện',
+  vowed: 'Tầng Kiếp',
   book: 'Vạn Hồn Lục',
   leaderboard: 'Bảng xếp hạng',
   school: 'Kiếm Đường',

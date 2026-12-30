@@ -1,9 +1,9 @@
-/** Keeps the best run of every player, for all time, for each season, for each week and for the trial of each day, among everybody and among those of his calling, in one SQLite file. */
+/** Keeps the best run of every player, for all time, for each season, for each week and for the trial of each day, among everybody and among those of his calling, and for all time among those who had sworn as many rules of Tầng Kiếp, in one SQLite file. */
 import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
-import { CALLINGS, CODE, DAILY, isDailyRun, isOfTerms, isOfTrials, PAGE, RECEIPT_LASTS, type Board, type BoardRow, type Calling, type ExportLine, type Fate, type Pass, type Place, type RunDetails, type RunResult, type Span, type Standing } from './protocol.ts';
+import { CALLINGS, CODE, DAILY, isDailyRun, isOfTerms, isOfTrials, isOfVows, PAGE, readSelf, RECEIPT_LASTS, selfOf, VOWS, type Board, type BoardRow, type Calling, type ExportLine, type Fate, type Pass, type Place, type RunDetails, type RunResult, type Self, type Span, type Standing } from './protocol.ts';
 import { latestAt, termAt, UNHEARD_AFTER, type Calendar, type Term, type TermName } from './terms.ts';
 
 const SCHEMA = `
@@ -74,12 +74,15 @@ const LATER = [
   ['bests', 'details', 'TEXT'],
   /** The day of the trial it was, or null. */
   ['trials', 'day', 'TEXT'],
-  /** What he says he fought as. Null from a server that did not ask. */
+  /** What he says he fought as, and what he had sworn (`Self`). Null from a server that did not ask. The one of the release before finds
+   * another calling than that in a run of Tầng Kiếp, so it refuses what it would enter among the usual ones. */
   ['trials', 'calling', 'TEXT'],
   /** What he fought as. It follows from the details, so it is right for every line that an older server has written or writes over. */
   ['bests', 'calling', "TEXT AS (coalesce(json_extract(details, '$.calling'), 'sword')) VIRTUAL"],
   /** The same of a run that can be turned into a receipt. Null from a server for which everybody was the swordsman. */
   ['proofs', 'calling', 'TEXT'],
+  /** How many rules of Tầng Kiếp he had sworn, or null if that was none. */
+  ['proofs', 'sworn', 'INTEGER'],
 ] as const;
 
 const IN_ORDER = 'wave DESC, points DESC, time, at, player';
@@ -105,6 +108,9 @@ const DAYS_KEPT = 30;
 const OF_DAY = 'day-';
 /** And the board of a season by its number, after this. No server throws these away, however old they are or it is. */
 const OF_TERM = 'term-';
+/** And the board of those who had sworn as many rules of Tầng Kiếp by their number, after this. For an older server it is that of a
+ * calling it does not know, which it shows nowhere and leaves as it is. */
+const OF_VOWS = 'sworn:';
 /**
  * The board of one calling is called like the one of everybody, after the name of the calling: `sword:all`, `sword:day-2026-12-24`.
  * An older server takes that for none of its boards, but it renames, hands on and removes such a line with all the others of the player.
@@ -158,6 +164,12 @@ export interface Doubt extends RunResult {
   at: number;
   rules: string;
   doubt: string;
+}
+
+/** What stands in a name, and nothing at all where there is none. */
+function known(self: Self | null): { calling: Calling | null; sworn: number } {
+  const { calling = null, vows = [] } = (self && readSelf(self)) ?? {};
+  return { calling, sworn: vows.length };
 }
 
 /** The Monday on which the week began, UTC. It names the board of that week. */
@@ -278,25 +290,27 @@ export class Store {
   }
 
   /** Counts a run at once, on each board only if it is the player's best there. */
-  record(id: string, player: string, name: string, result: RunResult, now: number, day: string | null = null, calling: Calling = 'sword'): Standing {
+  record(id: string, player: string, name: string, result: RunResult, now: number, day: string | null = null, self: Self = 'sword'): Standing {
     return this.together(() => {
-      if (this.redeem(id, player)) this.enterEach({ ...result, player, name, at: now, day }, calling, null);
+      if (this.redeem(id, player)) this.enterEach({ ...result, player, name, at: now, day }, self, null);
       this.rename(player, name);
       return this.standing(player, now, day);
     });
   }
 
   /** The boards a run counts for, by when it was handed in: those of everybody, and the same among his calling. A trial has its
-   * own: everybody plays the same, and as often as he likes. */
-  private spansOf(at: number, day: string | null, calling: string): string[] {
+   * own: everybody plays the same, and as often as he likes. So has whoever had sworn something, among all callings. */
+  private spansOf(at: number, day: string | null, self: Self): string[] {
+    const { calling, sworn } = known(self);
+    if (sworn) return [OF_VOWS + sworn];
     const term = day ? undefined : termAt(this.terms(), at);
     const spans = day ? [OF_DAY + day] : ['all', weekOf(at), ...(term ? [OF_TERM + term.number] : [])];
     return [...spans, ...spans.map((span) => boardOf(span, calling))];
   }
 
   /** Whether it would change anything for him. */
-  improves(player: string, { wave, points, time }: RunResult, now: number, day: string | null = null, calling: Calling = 'sword'): boolean {
-    return this.spansOf(now, day, calling).some((span) => {
+  improves(player: string, { wave, points, time }: RunResult, now: number, day: string | null = null, self: Self = 'sword'): boolean {
+    return this.spansOf(now, day, self).some((span) => {
       const row = this.rowOf(player, span);
       return !row || wave > row.wave || (wave === row.wave && (points > row.points || (points === row.points && time < row.time)));
     });
@@ -311,14 +325,14 @@ export class Store {
   }
 
   /** Lets a run wait for the judge. */
-  queue(id: string, player: string, name: string, { wave, points, kills, time }: RunResult, evidence: Evidence, now: number, day: string | null = null, calling: Calling = 'sword'): void {
+  queue(id: string, player: string, name: string, { wave, points, kills, time }: RunResult, evidence: Evidence, now: number, day: string | null = null, self: Self = 'sword'): void {
     this.together(() => {
       this.run('DELETE FROM trials WHERE doubt IS NOT NULL AND at < :oldest', { oldest: now - DOUBTS_LAST });
       if (!this.redeem(id, player)) return;
       this.run(
         `INSERT INTO trials (id, player, name, wave, points, kills, time, at, rules, longest, tape, day, calling)
            VALUES (:id, :player, :name, :wave, :points, :kills, :time, :now, :rules, :longest, :tape, :day, :calling)`,
-        { id, player, name, wave, points, kills, time, now, day, calling, ...evidence },
+        { id, player, name, wave, points, kills, time, now, day, calling: self, ...evidence },
       );
     });
   }
@@ -345,9 +359,9 @@ export class Store {
       this.run('DELETE FROM trials WHERE id = :id', { id });
       const { player, wave, points, kills, time, at } = trial;
       this.run('DELETE FROM proofs WHERE at < :oldest', { oldest: at - RECEIPT_LASTS });
-      const calling = verdict.calling ?? 'sword';
-      if (!isDailyRun(id)) this.run('INSERT OR IGNORE INTO proofs (id, player, wave, points, kills, time, at, calling) VALUES (:id, :player, :wave, :points, :kills, :time, :at, :calling)', { id, player, wave, points, kills, time, at, calling });
-      this.enterEach(trial, calling, verdict);
+      const calling = verdict.calling ?? 'sword', sworn = verdict.vows?.length || null;
+      if (!isDailyRun(id)) this.run('INSERT OR IGNORE INTO proofs (id, player, wave, points, kills, time, at, calling, sworn) VALUES (:id, :player, :wave, :points, :kills, :time, :at, :calling, :sworn)', { id, player, wave, points, kills, time, at, calling, sworn });
+      this.enterEach(trial, selfOf(calling, verdict.vows), verdict);
       this.rename(player, trial.name);
     });
   }
@@ -357,9 +371,11 @@ export class Store {
    * plays the same one there, so the tape of one player would do for all the others, and could be cut short or changed at
    * the end to look like a run of their own. A ticket for any other run has a seed that no other has.
    */
-  proofOf(id: string, player: string, now: number): (RunResult & { at: number; calling: Calling }) | undefined {
+  proofOf(id: string, player: string, now: number): (RunResult & { at: number; calling: Calling; sworn?: number }) | undefined {
     if (isDailyRun(id)) return;
-    return this.one("SELECT wave, points, kills, time, at, coalesce(calling, 'sword') AS calling FROM proofs WHERE id = :id AND player = :player AND at >= :oldest", { id, player, oldest: now - RECEIPT_LASTS });
+    const { sworn, ...proof } =
+      this.one<RunResult & { at: number; calling: Calling; sworn: number | null }>("SELECT wave, points, kills, time, at, coalesce(calling, 'sword') AS calling, sworn FROM proofs WHERE id = :id AND player = :player AND at >= :oldest", { id, player, oldest: now - RECEIPT_LASTS }) ?? {};
+    return 'wave' in proof ? { ...proof, ...(sworn && { sworn }) } : undefined;
   }
 
   waiting(): number {
@@ -367,24 +383,24 @@ export class Store {
   }
 
   /** What has become of a run he has handed in, or why it was refused. */
-  fate(id: string, player: string, now: number, day: string | null = null, calling: Calling | null = null): Fate | 'result' {
+  fate(id: string, player: string, now: number, day: string | null = null, self: Self | null = null): Fate | 'result' {
     const trial = this.one<{ doubt: string | null }>('SELECT doubt FROM trials WHERE id = :id', { id });
-    if (!trial) return this.standing(player, now, day, calling);
+    if (!trial) return this.standing(player, now, day, self);
     return trial.doubt === null ? { state: 'checking' } : 'result';
   }
 
   // --- Lines ----------------------------------------------------------------------
 
   /** `details` come from a replay, and prove the run. */
-  private enterEach({ day, ...run }: Omit<Row, 'span' | 'proven' | 'details'> & { day: string | null }, calling: string, details: RunDetails | null): void {
+  private enterEach({ day, ...run }: Omit<Row, 'span' | 'proven' | 'details'> & { day: string | null }, self: Self, details: RunDetails | null): void {
     const evidence = { proven: details && run.points, details: details && JSON.stringify(details) };
-    for (const span of this.spansOf(run.at, day, calling)) this.enter({ ...run, span, ...evidence });
+    for (const span of this.spansOf(run.at, day, self)) this.enter({ ...run, span, ...evidence });
     const week = weekOf(run.at - WEEKS_KEPT * 7 * DAY), trial = OF_DAY + dayOf(run.at - (DAYS_KEPT - 1) * DAY);
     for (const each of [null, ...CALLINGS]) {
       this.run('DELETE FROM bests WHERE span > :after AND span < :oldest', { after: between(false, each).after, oldest: boardOf(week, each) });
       this.run('DELETE FROM bests WHERE span > :after AND span < :oldest', { after: between(true, each).after, oldest: boardOf(trial, each) });
     }
-    this.trim(run.at, day);
+    this.trim(run.at, day, known(self).sworn);
   }
 
   private enter({ player, span, name, wave, points, kills, time, at, proven, details }: Row): void {
@@ -411,15 +427,17 @@ export class Store {
     }
   }
 
-  private trim(at: number, day: string | null): void {
+  private trim(at: number, day: string | null, sworn: number): void {
+    if (sworn) return this.cut(OF_VOWS + sworn, `span = '${OF_VOWS}${sworn}'`);
     if (day) {
       const span = OF_DAY + day;
       const beyond = this.count(span) - MOST_A_DAY;
       if (beyond > 0) this.run(`DELETE FROM bests WHERE ${BARE} = :span AND player IN (SELECT player FROM bests WHERE span = :span ORDER BY wave, points, time DESC, at DESC LIMIT :beyond)`, { span, beyond });
       return;
     }
-    // The board of a season stays as it is when the season has ended, so nobody falls off it for falling off that of all time.
-    this.cut('all', `${BARE} NOT GLOB '${OF_TERM}*'`);
+    // The board of a season stays as it is when the season has ended, so nobody falls off it for falling off that of all time. Nor does
+    // anybody fall off those of the sworn for that.
+    this.cut('all', `${BARE} NOT GLOB '${OF_TERM}*' AND span NOT GLOB '${OF_VOWS}*'`);
     const term = latestAt(this.terms(), at);
     if (term) this.cut(OF_TERM + term.number, `${BARE} = '${OF_TERM}${term.number}'`);
   }
@@ -519,19 +537,26 @@ export class Store {
     return { place: (ahead?.ahead ?? 0) + 1, total };
   }
 
-  standing(player: string, now: number, day: string | null = null, calling: Calling | null = null): Standing {
+  standing(player: string, now: number, day: string | null = null, self: Self | null = null): Standing {
+    const { calling, sworn } = known(self);
     const places = (of: Calling | null) => {
       const placed = (span: string) => this.placeOf(player, boardOf(span, of));
       return { all: placed('all'), week: placed(weekOf(now)), ...(day && { day: placed(OF_DAY + day) }) };
     };
-    const among = places(null), { place } = among.day ?? among.all;
-    const [next] = place > 1 ? this.top(day ? OF_DAY + day : 'all', 1, place - 1) : [];
-    return { state: 'placed', ...among, ahead: next ? { name: next.name, wave: next.wave, points: next.points } : null, ...(calling && { own: { calling, ...places(calling) } }) };
+    const among = places(null), board = sworn ? OF_VOWS + sworn : day ? OF_DAY + day : 'all', { place, total } = this.placeOf(player, board);
+    const [next] = place > 1 ? this.top(board, 1, place - 1) : [];
+    return {
+      state: 'placed',
+      ...among,
+      ahead: next ? { name: next.name, wave: next.wave, points: next.points } : null,
+      ...(sworn ? { sworn: { rules: sworn, place, total } } : calling && { own: { calling, ...places(calling) } }),
+    };
   }
 
   /** A page of it, from a place on or around the player. */
   board(span: Span, player: string | null, now: number, from: number | 'me' = 1, calling: Calling | null = null): Board {
     if (isOfTerms(span)) return this.boardOfTerm(span, player, now, from, calling);
+    if (isOfVows(span)) return { span, calling: null, week: null, day: null, ...this.shown(now), earlier: null, later: null, ...this.page(OF_VOWS + span.slice(-1), player, from) };
     const trials = isOfTrials(span);
     /** The board of this kind that is still open. */
     const latest = span === 'all' ? null : trials ? OF_DAY + dayOf(now) : weekOf(now);
@@ -548,7 +573,6 @@ export class Store {
       ...this.shown(now),
       earlier: latest && next('max', after, key),
       later: latest && (next('min', key, before) ?? (bare < latest ? latest : null)),
-      callings: [...CALLINGS],
       ...this.page(key, player, from),
     };
   }
@@ -566,14 +590,14 @@ export class Store {
       ...this.shown(now),
       earlier: term ? named(begun[at - 1]) : null,
       later: term ? named(begun[at + 1]) : null,
-      callings: [...CALLINGS],
       ...(term ? this.page(boardOf(OF_TERM + term.number, calling), player, from) : { total: 0, rows: [], you: null }),
     };
   }
 
-  private shown(now: number): Pick<Board, 'calendar'> {
+  /** What a page is told with every board: when the seasons are, where there are any, and which boards there are. */
+  private shown(now: number): Pick<Board, 'calendar' | 'callings' | 'vows'> {
     const calendar = this.calendar(now);
-    return calendar ? { calendar } : {};
+    return { callings: [...CALLINGS], vows: [...VOWS], ...(calendar && { calendar }) };
   }
 
   private page(key: string, player: string | null, from: number | 'me'): Pick<Board, 'total' | 'rows' | 'you'> {

@@ -15,6 +15,7 @@ import { pledge, updatePledge } from './oaths';
 import { refreshCooldowns } from './progression';
 import type { BlessingId, LotusState, OathId } from './types';
 import { healPlayer } from './vitals';
+import { isSworn, strengthen } from './vows';
 import { emit, type World } from './world';
 
 /** Which of the three places the lotuses take, from left to right on the screen, by how many there are. */
@@ -26,9 +27,9 @@ const LOTUSES = 3;
  * lotuses. One of them always brings him closer to a bond that is half awake.
  */
 function draw(w: World): BlessingId[] {
-  const { blessings, oath } = w.state;
+  const { blessings } = w.state;
   // Whoever has sworn away what souls heal is not offered more of it.
-  const open = callingOf(w).gifts.filter((id) => blessings[id] < MAX_BLESSING && !(id === 'lotus' && oath === 'soulless'));
+  const open = callingOf(w).gifts.filter((id) => blessings[id] < MAX_BLESSING && !(id === 'lotus' && isSworn(w, 'soulless')));
   const drawn: BlessingId[] = [];
   while (drawn.length < LOTUSES && open.length > 0) drawn.push(...open.splice(w.rng.int(open.length), 1));
   const missed = open.filter((id) => isMissed(blessings, id));
@@ -83,14 +84,13 @@ export function updateOffer(w: World): void {
 
 /** Raises a gift by one level. */
 export function bless(w: World, id: BlessingId, x = w.state.player.x, z = w.state.player.z): void {
-  const { blessings, player } = w.state;
+  const { blessings } = w.state;
   if (blessings[id] >= MAX_BLESSING) return;
   const woken = wakenedBy(blessings, id);
   const level = ++blessings[id];
   refreshCooldowns(w);
   if (id === 'bones') {
-    player.maxHp += GIFTS.bones.hp;
-    healPlayer(w, GIFTS.bones.hp);
+    healPlayer(w, strengthen(w, GIFTS.bones.hp));
   }
   emit(w, { type: 'blessing', blessing: id, level, x, z });
   if (woken) emit(w, { type: 'bond', bond: woken, x, z });

@@ -569,6 +569,7 @@ export function createWorld(): World {
       calling: 'sword',
       arms: 'pair',
       oath: null,
+      vows: [],
       rank: { index: 0, points: 0, floor: 0, next: rankFrom(1), tempered: 0 },
       boss: null,
       rival: null,

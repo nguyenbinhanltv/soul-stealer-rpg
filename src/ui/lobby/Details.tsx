@@ -14,6 +14,7 @@ import { CallingChoice } from '../parts/CallingChoice';
 import { SeasonSwitch } from '../parts/Choice';
 import { Meter } from '../parts/Meter';
 import { tap } from '../parts/tap';
+import { VowsButton } from '../parts/VowsButton';
 import { useHud, type GameCommands } from '../store';
 import type { Call } from '../WorldEntry';
 import { stageOf, type Door, type Known, type Stage } from './doors';
@@ -78,6 +79,7 @@ export function TowerDetails({ game, primary, hint, start, daily, back, busy, ow
       <div className="lobby__seasons">
         <span className="lobby__label">{t('lobby.firstSeason')}</span>
         <SeasonSwitch onChange={(biome) => game.setBiome(biome)} />
+        <VowsButton game={game} />
         {back && (
           <Button sending={busy} onClick={back}>
             <span>

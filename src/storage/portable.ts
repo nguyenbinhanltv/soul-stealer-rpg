@@ -66,7 +66,7 @@ export async function importProfile(raw:string, rules:string) {
     if (key === SCHOOL && !readSchool()) throw Error('School profile needs a compatible version');
     if (slots.includes(key)) {
       const run = JSON.parse(data);
-      if (!compatible(run.rules,rules,run.calling)) continue;
+      if (!compatible(run.rules,rules,run.calling,run.vows)) continue;
     }
     (slots.includes(key) || key===HISTORY ? large : local).push([key,data]);
   }

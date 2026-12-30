@@ -19,6 +19,7 @@ import { sweepPlace } from './sweep';
 import { turnBolts } from './turning';
 import type { BladeArchetype, ChainId, FistSkill, FistState, Opener, PlayerInput, PlayerState, Refusal, SimState } from './types';
 import { healPlayer, setAction } from './vitals';
+import { isSworn, strengthen } from './vows';
 import { emit, findEnemy, type Enemy, type World } from './world';
 
 /** The page asks some of this as well, and it has no more than the state. */
@@ -54,7 +55,7 @@ const steers = ({ moveX, moveZ }: PlayerInput) => length(moveX, moveZ) > 0.1;
 export const inward = (w: World) => Math.pow(1 + FIST.force.gains, w.state.fist?.force ?? 0);
 
 /** Seconds from one Song Kình to the next, and from one Hộ Thể to the next. */
-const swift = (w: Shown) => (w.state.oath === 'frail' ? SWORN.frail.cooldown : 1);
+const swift = (w: Shown) => (isSworn(w, 'frail') ? SWORN.frail.cooldown : 1);
 export const rushRests = (w: Shown) => FIST.rush.rests * TICK * (1 - GIFTS.twinforce.haste * Math.max(0, w.state.blessings.twinforce - 1)) * swift(w);
 export const wardRests = (w: Shown) => FIST.ward.rests * TICK * swift(w);
 /** Frames for which a ward stands that has taken so many blows, from the press on. */
@@ -475,8 +476,7 @@ export function forsake(w: World): void {
 export function deepen(w: World): boolean {
   const { player, fist } = w.state;
   if (!fist) return true;
-  player.maxHp += FIST.force.health;
-  healPlayer(w, FIST.force.health);
+  healPlayer(w, strengthen(w, FIST.force.health));
   emit(w, { type: 'force', force: ++fist.force, x: player.x, z: player.z });
   return true;
 }

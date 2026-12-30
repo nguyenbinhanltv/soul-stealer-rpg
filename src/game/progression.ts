@@ -6,6 +6,7 @@ import { Math } from './exact';
 import { clamp, lerp } from './math';
 import { guidance } from './signs';
 import type { RankState } from './types';
+import { isSworn, strengthen } from './vows';
 import { emit, type World } from './world';
 
 export function addFervor(w: World, amount: number): void {
@@ -31,7 +32,7 @@ export const lastingPower = ({ index, tempered }: Pick<RankState, 'index' | 'tem
   (1 + index * RANK_BONUS.damage) * (1 + tempered * TEMPER.damage);
 
 /** Damage bonus shared by the katana and the flying blades. */
-export const powerOf = (w: World) => (w.glass ? 1.5 : 1) * (1 + w.state.soul.fervor * SOUL.damage) * lastingPower(w.state.rank) * guidance(w) * (w.state.oath === 'soulless' ? SWORN.soulless.damage : 1);
+export const powerOf = (w: World) => (w.glass ? 1.5 : 1) * (1 + w.state.soul.fervor * SOUL.damage) * lastingPower(w.state.rank) * guidance(w) * (isSworn(w, 'soulless') ? SWORN.soulless.damage : 1);
 
 /** How much stronger the katana is for the blades in the fan. The two a run starts with count for nothing. */
 export function resonanceOf(w: World): number {
@@ -42,9 +43,9 @@ export function resonanceOf(w: World): number {
 
 /** Brings the multipliers of his own blows up to date. */
 export function refreshMultipliers(w: World): void {
-  const { player, soul, oath } = w.state;
+  const { player, soul } = w.state;
   const burst = !player.autoSlash;
-  player.attackSpeed = (1 + soul.fervor * SOUL.attackSpeed) * (burst ? SLASH.burstSpeed : 1) * (oath === 'frail' ? SWORN.frail.attackSpeed : 1) * (callingOf(w).haste?.(w) ?? 1);
+  player.attackSpeed = (1 + soul.fervor * SOUL.attackSpeed) * (burst ? SLASH.burstSpeed : 1) * (isSworn(w, 'frail') ? SWORN.frail.attackSpeed : 1) * (callingOf(w).haste?.(w) ?? 1);
   player.damageMul = powerOf(w) * callingOf(w).souls.power(w) * (burst ? SLASH.burstDamage : 1);
   const school = w.state.school;
   if (school) {
@@ -55,8 +56,8 @@ export function refreshMultipliers(w: World): void {
 
 /** How long he waits for the next dash and the next volley, after a gift or an oath. */
 export function refreshCooldowns(w: World): void {
-  const { player, volley, blessings, oath } = w.state;
-  const swift = oath === 'frail' ? SWORN.frail.cooldown : 1;
+  const { player, volley, blessings } = w.state;
+  const swift = isSworn(w, 'frail') ? SWORN.frail.cooldown : 1;
   player.dashCooldown = PLAYER.dashCooldown * (1 - GIFTS.gale.haste * blessings.gale) * swift;
   volley.cooldown = VOLLEY.cooldown * (1 - GIFTS.swords.haste * blessings.swords) * swift;
 }
@@ -80,8 +81,8 @@ function promote(w: World): void {
   rank.index++;
   rank.floor = rank.next;
   rank.next = rankFrom(rank.index + 1);
-  player.maxHp += RANK_BONUS.hp;
-  if (w.state.phase !== 'dead') player.hp += RANK_BONUS.hp;
+  const more = strengthen(w, RANK_BONUS.hp);
+  if (w.state.phase !== 'dead') player.hp += more;
   if (isTried(rank.index)) w.director.trial = rank.index;
   emit(w, { type: 'rankUp', index: rank.index });
 }
@@ -90,6 +91,5 @@ function promote(w: World): void {
 export function temper(w: World): void {
   const { rank, player } = w.state;
   rank.tempered++;
-  player.maxHp += TEMPER.hp;
-  player.hp += TEMPER.hp;
+  player.hp += strengthen(w, TEMPER.hp);
 }

@@ -35,7 +35,7 @@ const faults = () => {
   return out;
 };
 
-async function visit({ width = 1280, height = 720, touch = false, session, kept = {}, locale = 'vi-VN', still = false } = {}) {
+async function visit({ width = 1280, height = 720, touch = false, session, kept = {}, locale = 'vi-VN', still = false, more = '' } = {}) {
   const context = await f.browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch, locale, reducedMotion: still ? 'reduce' : 'no-preference' });
   const page = await context.newPage();
   page.setDefaultTimeout(40000);
@@ -44,7 +44,7 @@ async function visit({ width = 1280, height = 720, touch = false, session, kept 
   page.on('request', (r) => files.push(new URL(r.url()).pathname));
   await page.addInitScript((kept) => Object.entries(kept).forEach(([key, value]) => localStorage.getItem(key) ?? localStorage.setItem(key, value)), kept);
   if (session) await page.route('**/world/session', (route) => route.fulfill({ json: session }));
-  await page.goto(f.origin + '/?try=hub,languages');
+  await page.goto(f.origin + '/?try=hub,languages' + more);
   await page.locator('.lobby .button--primary').waitFor();
   const button = (name) => page.locator('.lobby').getByRole('button', { name, exact: true });
   return (last = {
@@ -194,18 +194,21 @@ try {
   // In English the names of the stages are the longest, and these two realms have the longest of them.
   const early = { ...people.own, fighter: { ...fighter, xp: 500, passed: 0 } };
   const visits = [...Object.entries(people).map(([name, session]) => [name, session, 'vi-VN']), ['early', early, 'en-GB'], ['guest', people.guest, 'en-GB']];
+  // The way to Tầng Kiếp stands in a row that is full already. Shut it says most.
+  for (const locale of ['vi-VN', 'en-GB']) visits.push(['oaths', early, locale, ',ordeal']);
   const arms = JSON.stringify(Object.fromEntries(['husk', 'wisp', 'kasa'].map((foe) => [foe, { time: 1, unscathed: true }])));
   const kept = { 'hon-kiem.duels': arms, 'hon-kiem.record': JSON.stringify({ wave: 17, points: 4120, time: 900 }) };
   const friends = [
     { id: 'a', name: 'Nguyễn Hoàng Phượng', calling: 'seal', might: 1186, parts: [] },
     { id: 'b', name: 'Đông', calling: 'fist', might: 940, parts: [], busy: true },
   ];
-  for (const [name, session, locale] of visits) {
+  for (const [name, session, locale, more] of visits) {
     // Nothing moves there, so nothing has to be waited for either.
-    const seen = await visit({ session, kept, locale, still: true });
+    const seen = await visit({ session, kept, locale, still: true, more });
     await seen.page.route('**/world/friends', (route) => route.fulfill({ json: { might: 1054, friends } }));
     const modes = seen.page.locator('.lobby__mode');
     await modes.nth(2).waitFor();
+    assert.equal(await seen.page.locator('.lobby__seasons .vows-button[data-shut] small').count(), more ? 1 : 0);
     const presses = { tower: modes.nth(0), world: modes.nth(1), arena: modes.nth(2), company: seen.page.locator('.lobby__groups button').nth(3) };
     for (const [width, height] of sizes) {
       await seen.page.setViewportSize({ width, height });

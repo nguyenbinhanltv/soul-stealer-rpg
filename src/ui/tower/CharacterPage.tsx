@@ -5,6 +5,7 @@ import { FAMILIES, KINDS } from '../../engine/souls';
 import { accountTower } from '../../flags';
 import { ARMS, BLESSINGS, BOND, BONDS, GUARD, MAX_TIER, OATH, OATHS } from '../../game/config';
 import { bondOf, twinOf } from '../../game/bonds';
+import type { OathId } from '../../game/types';
 import { useT } from '../../i18n/useT';
 import { clock, countIn, glossOf, pointed, rankAt, rankIn, roman, times } from '../format';
 import { useSession } from '../lobby/useSession';
@@ -92,21 +93,20 @@ function Gift({ blessing, level, bond }: HudGift) {
   );
 }
 
-function Oath() {
+/** One that he has sworn, to a black lotus or before he set out. */
+function Oath({ oath, vowed }: { oath: OathId; vowed?: boolean }) {
   const t = useVoice();
-  const oath = useHud((s) => s.oath);
-  if (!oath) return null;
   return (
     <li className="page-gift page-gift--oath">
       <Emblem sign={oath} />
       <div>
         <p className="page-gift__name">
           <span className="display" lang="vi">
-            {OATH.name}: {OATHS[oath].name}
+            {vowed ? t('glossary.vowed') : OATH.name}: {OATHS[oath].name}
           </span>
         </p>
         <p>{t(`gifts.${oath}Gives`)}</p>
-        <p className="oath__takes">{t(`gifts.${oath}Takes`)}</p>
+        <p className="oath__takes">{vowed ? t(`gifts.${oath}Vowed`) : t(`gifts.${oath}Takes`)}</p>
       </div>
     </li>
   );
@@ -116,8 +116,9 @@ function Gifts() {
   const t = useT('tower');
   const gifts = useHud((s) => s.gifts);
   const oath = useHud((s) => s.oath);
+  const vows = useHud((s) => s.sworn);
   const climbs = useHud((s) => !s.duel);
-  const none = gifts.length === 0 && !oath;
+  const none = gifts.length === 0 && !oath && !vows.length;
   // No lotus opens in a duel.
   if (none && !climbs) return null;
   return (
@@ -130,7 +131,10 @@ function Gifts() {
           {gifts.map((gift) => (
             <Gift key={gift.blessing} {...gift} />
           ))}
-          <Oath />
+          {vows.map((id) => (
+            <Oath key={id} oath={id} vowed />
+          ))}
+          {oath && <Oath oath={oath} />}
         </ul>
       )}
     </section>

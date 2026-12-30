@@ -33,9 +33,11 @@ function RunSummary() {
   const season = useHud((s) => s.biome);
   const rank = useHud((s) => s.rank);
   const onTrial = useHud((s) => s.onTrial);
+  const vows = useHud((s) => s.sworn.length);
+  const at = { floor, season: t(`glossary.${season}`) };
   return (
     <p className="paused__run display-italic">
-      {t(onTrial ? 'run.trialAt' : 'run.at', { floor, season: t(`glossary.${season}`) })} <span className="display" lang="vi">
+      {vows ? t('run.vowedAt', { ...at, rules: t('vows.rules', { n: vows }) }) : t(onTrial ? 'run.trialAt' : 'run.at', at)} <span className="display" lang="vi">
         {rankAt(t, rank)}
       </span>
     </p>

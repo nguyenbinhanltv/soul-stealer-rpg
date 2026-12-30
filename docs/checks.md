@@ -54,7 +54,7 @@ The rest of the open world opens in groups: `ground`, `story`, `people`, `runs`,
 | Script | What it covers | Time |
 | --- | --- | --- |
 | `world-title.mjs` | From the menu of the Tower into the world and back, a failed request, and a finger on the entry page of a phone with a gamepad | 2 min |
-| `world-lobby.mjs` | The lobby: guest, character, account, a server that is gone, every size in both languages | 3 min |
+| `world-lobby.mjs` | The lobby: guest, character, account, a server that is gone, every size in both languages, also with the way to Tầng Kiếp (switch `ordeal`) | 3 min |
 | `world-layout.mjs` | Everything on the screen at the narrowest sizes, in play and with a page open | 2 min |
 | `world-ways.mjs` | All groups of pages by one hand alone: keyboard, keyboard at 200 %, gamepad (a simulated one), thumb. In the lobby, a run of the Tower and the open world | 3 min |
 | `world-pages.mjs` | Every page of the menu at every size: nothing clipped, covered or out of reach. Then going back, locks, refusals and long prices (`foot`) | 6 min |
@@ -179,7 +179,7 @@ No browser and no database. They print tables.
 | `world-relics.mjs` | What robes and jades are worth | 5 min |
 | `world-sparring.mjs` | The preview of a duel from both sides | 5 min |
 | `rules-same.mjs` | Runs of the Tower written down with the rules of another checkout, played with those of this one: every state is the same, or it says where not. Only then does what players have saved go on working (`src/storage/compat.ts`) | 10 s for 6 minutes of play |
-| `tower-balance.mjs` | How far the bot gets in the Tower with each calling at three grades of skill, on the same seeds. The middle floors of a grade may lie 10% apart. `--gifts` asks instead whether a gift is taken always or never by the better half of the runs, `--set` tries other numbers. What it said last is below | 8 min for `--runs=192`, 7 min for `--gifts --runs=32` |
+| `tower-balance.mjs` | How far the bot gets in the Tower with each calling at three grades of skill, on the same seeds. The middle floors of a grade may lie 10% apart. `--gifts` asks instead whether a gift is taken always or never by the better half of the runs, `--vows` whether Tầng Kiếp is harder with every rule more and leads beyond floor 5 with all three, `--set` tries other numbers. What it said last is below | 8 min for `--runs=192`, 7 min for `--gifts --runs=32` |
 | `world-years.mjs` | A year of playing as the game advises | 2 min |
 
 **The callings of the Tower, 30 December 2026**, rules `f3ea2280a1eac9da`, `--runs=384 --from=50000`, seeds that no number was tuned with. The floor in the middle, and the average:
@@ -190,6 +190,15 @@ No browser and no database. They print tables.
 | a sensible player | 20 (20.9) | 21 (21.7) | 20 (19.4) | 5.0% |
 | an expert | 28 (28.5) | 27 (27.0) | 28 (28.4) | 3.7% |
 | an expert, `--from=20000` | 28 (27.8) | 27 (26.9) | 28 (28.3) | 3.7% |
+
+**Tầng Kiếp, 30 December 2026**, rules `8e16d7ad11f40890`, `--vows --runs=16 --grades=2`: the floor in the middle for an expert, over all the runs with as many rules, and the average. Without what the rules take from the first floor on (`vowed` in `SWORN`) they made nobody's run harder.
+
+| | Kiếm Sĩ | Võ phu | Trận sư |
+| --- | --- | --- | --- |
+| none | 28 (27.2) | 27.5 (26.4) | 28 (27.4) |
+| one rule | 23.5 (23.5) | 20 (20.8) | 25 (25.9) |
+| two rules | 18.5 (19.6) | 14 (14.3) | 21 (21.3) |
+| all three | 13 (13.8) | 8 (7.8) | 18 (19.1) |
 
 Runs end on the floors of the lords and just after them, so a middle jumps by a floor or two with other seeds, and the averages say more: 192 runs of an expert are too few to tell 10%. Whoever tunes a number measures it on seeds of its own, and at last with 384 runs on others.
 

@@ -4,6 +4,7 @@ import type { Say } from '../../i18n';
 import { pointed } from '../format';
 import { inWords } from '../notices';
 import { Button } from '../parts/Button';
+import { vowNames } from '../parts/vows';
 import { useHud, type GameCommands } from '../store';
 import { useVoice } from '../voice';
 
@@ -16,6 +17,7 @@ export function Replay({ game }: { game: GameCommands }) {
   const [filter,setFilter]=useState<string>('All');
   const view = useHud(s => s.replay);
   const note = useHud(s => s.checkpointNote);
+  const vows = useHud(s => s.sworn);
   if (!view) return <section className="replay-bar">{inWords(t, note)}<Button onClick={() => game.toTitle()}>{t('run.cancel')}</Button></section>;
   const { tick, length, rate, seeking } = view;
   return <section className="replay-bar" aria-label={t('run.replay')}>
@@ -32,6 +34,7 @@ export function Replay({ game }: { game: GameCommands }) {
       </div>
     </details>
     <span>{t('run.replayAt', { state: t(seeking ? 'run.seeking' : 'run.replay'), now: pointed(t, (tick / 60).toFixed(1)), all: pointed(t, (length / 60).toFixed(1)) })}</span>
+    {vows.length > 0 && <span className="oath__takes">{`${t('glossary.vowed')}: ${vowNames(vows)}`}</span>}
     <input aria-label={t('run.replayTime')} type="range" min="0" max={length} value={tick} onChange={e => game.seek(Number(e.target.value))} />
     <Button onClick={() => game.speed(rate ? 0 : 1)}>{t(rate ? 'run.pause' : 'run.play')}</Button>
     <Button onClick={() => game.speed(0.25)}>¼×</Button>

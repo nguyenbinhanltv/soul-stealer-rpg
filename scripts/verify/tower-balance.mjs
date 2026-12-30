@@ -6,9 +6,12 @@
  * there. Of all these runs together the better half may not be out of reach of those who go for one of them, or theirs alone.
  *
  *   node scripts/verify/tower-balance.mjs --runs=96 [--from=700] [--grades=0,1,2] [--callings=sword,fist,seal] [--jobs=4]
- *     [--gifts] [--more] [--set=fist.strength=24,seal.force.gains=0.12]
+ *     [--gifts] [--more] [--vows] [--set=fist.strength=24,seal.force.gains=0.12]
  *
- * `--set` plays with other numbers in the tables of the two callings and in `gifts` of the config, to try some out before they are
+ * With `--vows` it asks what Tầng Kiếp costs: as many runs under each of its rules alone, under each two of them and under all three,
+ * beside those without any. The middle floor has to fall with every rule more, and may not fall under the fifth.
+ *
+ * `--set` plays with other numbers in the tables of the two callings and in `gifts` and `sworn` of the config, to try some out before they are
  * written down. 128 runs of each calling at each grade take five to ten minutes in four processes, and with them a middle is good to
  * about one floor in twenty.
  */
@@ -28,18 +31,20 @@ const GRADES = [
 const MOST_APART = 0.1;
 /** So many of the runs with one gift may end in the better half of all of them, where half would if it made no difference. */
 const BETTER = [0.2, 0.8];
+const VOWS = [[], ['soulless'], ['frail'], ['hunted'], ['soulless', 'frail'], ['soulless', 'hunted'], ['frail', 'hunted'], ['soulless', 'frail', 'hunted']];
+const LOWEST_SWORN = 5;
 
 /** One run after the other, as they are handed out. */
 async function play() {
   const { file, changes } = workerData;
   globalThis.__TUNED__ = changes;
   const { playRun, BIOME_ORDER } = await import(pathToFileURL(file).href);
-  parentPort.on('message', ({ calling, grade, seed, favourite }) => {
+  parentPort.on('message', ({ calling, grade, seed, favourite, vows }) => {
     const seen = { damage: {}, hurt: {}, acts: {}, fell: {}, forces: {} };
     let last = '';
     const count = (table, key, more = 1) => (table[key] = (table[key] ?? 0) + more);
     const { wave, seconds, died, bossTimes, zoneTimes } = playRun({
-      seed, calling, favourite, skill: GRADES[grade][1], biome: BIOME_ORDER[seed % BIOME_ORDER.length], maxSeconds: 5400, inspect: false,
+      seed, calling, favourite, vows, skill: GRADES[grade][1], biome: BIOME_ORDER[seed % BIOME_ORDER.length], maxSeconds: 5400, inspect: false,
       onTick({ state }, events) {
         if (state.wave.number % 10 === 0) seen.forces[state.wave.number] ??= (state.fist ?? state.seal)?.force ?? 0;
         for (const event of events) {
@@ -50,24 +55,24 @@ async function play() {
       },
     });
     if (died) count(seen.fell, last);
-    parentPort.postMessage({ calling, grade, seed, favourite, wave, seconds, died, bossTimes, zoneTimes, ...seen });
+    parentPort.postMessage({ calling, grade, seed, favourite, vows, wave, seconds, died, bossTimes, zoneTimes, ...seen });
   });
 }
 
 async function bundle(folder) {
   const { build } = await import('vite');
   const root = fileURLToPath(new URL('../../', import.meta.url)).replaceAll('\\', '/');
-  const entry = '\0balance', tables = { 'src/game/fistTable.ts': 'FIST', 'src/game/sealTable.ts': 'SEAL', 'src/game/config.ts': 'GIFTS' };
+  const entry = '\0balance', tables = { 'src/game/fistTable.ts': 'FIST', 'src/game/sealTable.ts': 'SEAL', 'src/game/config.ts': 'GIFTS SWORN' };
   const tuned = {
     name: 'tuned',
     enforce: 'pre',
     resolveId: (id) => (id === entry ? id : undefined),
     load: (id) => (id === entry ? `export { playRun } from '${root}tests/bot.ts'; export { BIOME_ORDER } from '${root}src/game/config.ts'; export { CALLINGS } from '${root}src/game/callings/index.ts';` : undefined),
     transform(code, id) {
-      const name = Object.entries(tables).find(([path]) => id.replaceAll('\\', '/').endsWith(path))?.[1];
-      if (!name) return;
+      const names = Object.entries(tables).find(([path]) => id.replaceAll('\\', '/').endsWith(path))?.[1];
+      if (!names) return;
       // Before anybody has read the table.
-      return code + `
+      return code + names.split(' ').map((name) => `
 for (const [path, value] of (globalThis as any).__TUNED__ ?? []) {
   const [table, ...keys] = path.split('.');
   if (table.toUpperCase() !== '${name}') continue;
@@ -76,7 +81,7 @@ for (const [path, value] of (globalThis as any).__TUNED__ ?? []) {
   for (const key of keys) at = at?.[key];
   if (typeof at?.[last] !== 'number') throw new Error('There is no number at ' + path);
   at[last] = value;
-}`;
+}`).join('');
     },
   };
   await build({
@@ -113,6 +118,7 @@ async function main() {
       jobs: { type: 'string', default: '4' },
       gifts: { type: 'boolean' },
       more: { type: 'boolean' },
+      vows: { type: 'boolean' },
       set: { type: 'string', default: '' },
     },
   });
@@ -127,7 +133,7 @@ async function main() {
     const { CALLINGS } = values.gifts ? await import(pathToFileURL(file).href) : {};
     for (let i = 0; i < Number(values.runs); i++)
       for (const grade of grades)
-        for (const calling of callings) for (const favourite of values.gifts ? CALLINGS[calling].gifts : [undefined]) waiting.push({ calling, grade, favourite, seed: Number(values.from) + i });
+        for (const calling of callings) for (const favourite of values.gifts ? CALLINGS[calling].gifts : [undefined]) for (const vows of values.vows ? VOWS : [[]]) waiting.push({ calling, grade, favourite, vows, seed: Number(values.from) + i });
     await Promise.all(
       Array.from({ length: Number(values.jobs) }, () => new Promise((done, fail) => {
         const worker = new Worker(fileURLToPath(import.meta.url), { workerData: { file, changes } });
@@ -160,7 +166,28 @@ async function main() {
       }
     }
   }
-  for (const grade of values.gifts ? [] : grades) {
+  for (const grade of values.vows ? grades : []) {
+    for (const calling of callings) {
+      const own = runs.filter((run) => run.calling === calling && run.grade === grade), middles = [];
+      const report = (name, some) => {
+        const waves = some.map(({ wave }) => wave), at = middle(waves), all = sorted(waves);
+        console.log(`  ${name}: floor ${at} in the middle, ${mean(waves).toFixed(1)} on average, half of them between ${all[all.length >> 2]} and ${all[(3 * all.length) >> 2]}, ${(mean(some.map(({ seconds }) => seconds)) / 60).toFixed(0)} min`);
+        return at;
+      };
+      console.log(`${GRADES[grade][0]}, ${calling}`);
+      const free = report('none', own.filter(({ vows }) => vows.length === 0));
+      for (const sworn of VOWS.slice(1)) {
+        const at = report(sworn.join(' and '), own.filter(({ vows }) => vows.join() === sworn.join()));
+        if (at >= free) faults.push(`${calling}, ${GRADES[grade][0]}: ${sworn.join(' and ')} is no harder than none`);
+        if (at < LOWEST_SWORN) faults.push(`${calling}, ${GRADES[grade][0]}: ${sworn.join(' and ')} ends on floor ${at}`);
+      }
+      for (const n of [0, 1, 2, 3]) {
+        middles.push(report(`any ${n}`, own.filter(({ vows }) => vows.length === n)));
+        if (n > 0 && middles[n] >= middles[n - 1]) faults.push(`${calling}, ${GRADES[grade][0]}: ${n} rules are no harder than ${n - 1}`);
+      }
+    }
+  }
+  for (const grade of values.gifts || values.vows ? [] : grades) {
     const middles = [];
     for (const calling of callings) {
       const own = runs.filter((run) => run.calling === calling && run.grade === grade), waves = own.map(({ wave }) => wave), all = sorted(waves);

@@ -36,6 +36,7 @@ import short from './short';
 import tales from './tales';
 import title from './title';
 import towerGate from './towerGate';
+import vows from './vows';
 import world from './world';
 import worldSettings from './worldSettings';
 
@@ -76,6 +77,7 @@ export default {
   tales,
   title,
   towerGate,
+  vows,
   world,
   worldSettings,
 } satisfies Record<keyof typeof english, unknown>;
