@@ -89,8 +89,8 @@ describe('the choice', () => {
       for (const id of CALLING_ORDER) {
         await page.press(t(`glossary.${id}`));
         await show({ calling: id });
-        expect(page.text()).toContain(t(`lobby.plays_${id}`));
-        lines.add(t(`lobby.plays_${id}`));
+        expect(page.text()).toContain(t(`lobby.${id}Plays`));
+        lines.add(t(`lobby.${id}Plays`));
       }
       expect([said, lines.size]).toEqual([CALLING_ORDER.map((id) => ['setCalling', id]), 3]);
       await page.leave();
@@ -115,7 +115,7 @@ describe('the choice', () => {
     expect(said).toEqual([['ownCalling', 'seal']]);
     expect(page.each('BUTTON').map((one) => one.attributes['aria-label'])).toEqual(['Swordsman', 'Brawler', 'Seal Master, like your fighter']);
     await page.leave();
-    Object.assign(flags, DEFAULTS);
+    Object.assign(flags, { tower_classes: false });
     const none = await stage(() => h(CallingChoice, { game, className: 'x', own: 'seal' }));
     expect([none.text(), said.length]).toEqual(['', 1]);
     await none.leave();
@@ -164,7 +164,7 @@ describe('the board', () => {
     await show({ taken: ['sword'], ladder: { span: 'all', calling: null, state: 'ready', board: board([row(1)]), opened: 1 } });
     expect(page.button('Everybody')).toBeUndefined();
     await page.leave();
-    Object.assign(flags, DEFAULTS);
+    Object.assign(flags, { tower_classes: false });
     const before = await stage(() => h(Contents, { game }));
     await show({ taken: CALLING_ORDER });
     expect([before.button('Everybody'), signs(before)]).toEqual([undefined, []]);
@@ -200,7 +200,7 @@ describe('what is the swordsman\'s alone', () => {
     await show({ calling: 'fist' });
     expect(page.text()).toBe(speakers.en('pages.ofSword') + speakers.en('pages.asSword'));
     await show({ calling: 'sword' });
-    Object.assign(flags, DEFAULTS);
+    Object.assign(flags, { tower_classes: false });
     await show({ calling: 'seal' });
     expect(page.text()).toBe('');
     await page.leave();

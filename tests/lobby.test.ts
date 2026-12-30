@@ -20,7 +20,7 @@ const guest = session({ account: null });
 beforeAll(async () => void (await load('en')));
 beforeEach(() => {
   hud.set(INITIAL_HUD);
-  Object.assign(flags, { hub: true });
+  Object.assign(flags, { hub: true, tower_classes: true });
   vi.useFakeTimers();
   vi.stubGlobal('localStorage', undefined);
 });
@@ -187,7 +187,7 @@ describe('the gate at Bến Đèn', () => {
     const page = await lobby(owner, { passed: 'came' });
     expect(page.text(page.find('lobby__box')!)).toContain('Back to Bến Đèn where you stood');
     await page.press('Enter the TowerEnter');
-    expect(page.asked).toEqual(['start']);
+    expect(page.asked).toEqual(['ownCalling sword', 'start']);
     expect(page.sent).toEqual(['who']);
     expect(page.join).not.toHaveBeenCalled();
   });
@@ -202,7 +202,7 @@ describe('the gate at Bến Đèn', () => {
   it('is gone through by itself, once, for whoever has chosen so in the Tower', async () => {
     const page = await lobby(owner, { passed: 'leaving' });
     await page.pass(10);
-    expect(page.asked).toEqual(['toTitle']);
+    expect(page.asked).toEqual(['toTitle', 'ownCalling sword']);
     expect(page.sent).toEqual(['who', { action: 'continue' }]);
     expect(page.join).toHaveBeenCalledExactlyOnceWith(undefined, false);
   });
@@ -415,7 +415,8 @@ describe('an answer that comes late', () => {
     page.open.now = false;
     await page.again();
     await arrives();
-    expect(page.asked).toEqual(['start']);
+    // Once for each time that he has come to the card of the Tower.
+    expect(page.asked).toEqual(['ownCalling sword', 'ownCalling sword', 'start']);
     expect(page.join).not.toHaveBeenCalled();
     expect(page.entry).not.toHaveBeenCalled();
     expect(page.sent).toEqual(['who', { action: 'continue' }]);

@@ -12,6 +12,7 @@ beforeEach(() => {
   vi.resetModules();
   vi.stubEnv('VITE_WORLD', '1');
   vi.stubGlobal('localStorage', undefined);
+  vi.stubGlobal('location', { search: '?try=tower_classes' });
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
 });
 afterEach(() => {
@@ -66,7 +67,7 @@ async function open(which: 'profile' | 'world' | 'boards', session: Session | un
 
 it('shows floor, realm and rank side by side, each with the way to the next', async () => {
   const { page, part } = await open('profile', owner);
-  expect(part('Floor')).toBe('FloorFloor 145,200 points in 10:40The next lord waits on floor 15, 1 floor further up.');
+  expect(part('Floor')).toBe('FloorFloor 145,200 points in 10:40, as a SwordsmanThe next lord waits on floor 15, 1 floor further up.');
   expect(part('Realm')).toBe('RealmGathered Essence, middle stage14,860 cultivationNext: Gathered Essence, late stage1,140 cultivation to go');
   expect(part('Rank')).toBe('Rank Brook1,093 points after 7 matches7 points to River');
   // Whoever has come to a lord goes on to the next one.
