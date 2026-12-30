@@ -119,6 +119,7 @@ export default area({
   swordSecond: names.blade,
   fistSecond: 'Song Kình',
   sealSecond: 'Bày Trận',
+  allSkills: 'Skills',
   recovery: 'Recovery',
   seconds: '{n} s',
 
@@ -165,6 +166,9 @@ export default area({
   whyAvoided: "You avoided {n} of {of} {blow}, {name}'s heaviest blow.",
   whyAvoidedPlain: "You avoided {n} of {name}'s {of} basic strikes.",
   whyStruck: '{blow} hit {name} {n} of {of} times and took {damage} health by itself.',
+  whyAvoidedSkills: "You avoided {n} of {of} blows of {name}'s skills.",
+  whyStruckSkills: 'Your skills hit {name} {n} of {of} times and took {damage} health.',
+  whySufferedSkills: 'Skills hit you {n} of {of} times and took {damage} health.',
   whyStruckPlain: 'Your basic strikes hit {name} {n} of {of} times and took {damage} health.',
   whySuffered: '{blow} hit you {n} of {of} times and took {damage} health by itself.',
   whySufferedPlain: 'Basic strikes hit you {n} of {of} times and took {damage} health.',

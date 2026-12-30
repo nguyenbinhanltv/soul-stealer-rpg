@@ -53,7 +53,7 @@ type Contender = {
   slipped?: number;
 };
 /** What a blow or several at once take from somebody. */
-type Harm = { sum: number; by: Calling; from: Point; fells: boolean };
+type Harm = { sum: number; by: Calling; from: Point; fells: boolean; skill?: string };
 export type Entrant = {
   id: string;
   name: string;
@@ -769,8 +769,12 @@ export class Spar {
       }
       if (ask('wards', z, p, { ...(hit.from as Pose as Mob), ...hit.at })) continue;
       told.push(hit);
-      const { sum = 0, fells = false, from = hit.at } = damage.get(b) ?? {};
-      damage.set(b, { sum: sum + hit.power, by: hit.from.calling, from: hit.fells && !fells ? hit.at : from, fells: fells || !!hit.fells });
+      const { sum = 0, fells = false, from = hit.at, skill } = damage.get(b) ?? {};
+      damage.set(b, {
+        ...{ sum: sum + hit.power, by: hit.from.calling, from: hit.fells && !fells ? hit.at : from, fells: fells || !!hit.fells },
+        // Of one that is no plain blow it says so.
+        skill: skill ?? hit.own ?? (hit.family && 'cast'),
+      });
     }
     for (const hit of told) ask('landed', z, hit.from, hit.to as Pose as Mob, hit);
     return damage;
@@ -800,7 +804,7 @@ export class Spar {
     for (const { p } of this.fighters.values()) if (alive(p)) ask('step', z, p);
     for (const a of this.fighters.values()) this.prepare(a);
     if (t < this.begins || this.result || this.aborted || this.resting) return;
-    for (const [b, { sum, by, from, fells }] of (this.arts ? this.struck() : this.blows()) ?? []) {
+    for (const [b, { sum, by, from, fells, skill }] of (this.arts ? this.struck() : this.blows()) ?? []) {
       const { p } = b,
         before = p.hp;
       // Rounded, or what is left of a sum of fractions would keep somebody alive.
@@ -811,6 +815,7 @@ export class Spar {
       // The event is his who is struck. It tells everybody else what struck him.
       const hit = z.emit('hit', p, this.shares ? before - p.hp : sum);
       if (by !== 'sword') hit.by = by;
+      if (skill) hit.skill = skill;
       if (!p.hp) {
         p.anim = 'death';
         p.warn = 0;

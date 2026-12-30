@@ -38,6 +38,11 @@ function why(t: Say, last: Outcome, side: Side, me: string, name: string, counte
   const by = last.sides[v.why === 'struck' ? side : 1 - side],
     blow = t(`arena.${by.calling}Second`),
     { n, of } = v;
+  if (by.arts && v.blow === 'second') {
+    if (v.why === 'avoided') return t('arena.whyAvoidedSkills', { n, of, name });
+    const { damage } = v;
+    return v.why === 'struck' ? t('arena.whyStruckSkills', { n, of, name, damage }) : t('arena.whySufferedSkills', { n, of, damage });
+  }
   if (v.why === 'avoided') return v.blow === 'second' ? t('arena.whyAvoided', { n, of, blow, name }) : t('arena.whyAvoidedPlain', { n, of, name });
   const { damage } = v;
   if (v.why === 'struck')
@@ -141,7 +146,7 @@ function Hits({ by, blows, title, stopped, foe, open }: HitsProps) {
     <section className="result__hits" data-foe={foe} data-open={open} aria-label={title}>
       <h3 className="display">{title}</h3>
       <small>{t('arena.damage', { n: plain.damage + second.damage })}</small>
-      {([[t('arena.basic'), plain], [t(`arena.${by.calling}Second`), second]] as const).map(([name, blow]) => (
+      {([[t('arena.basic'), plain], [t(by.arts ? 'arena.allSkills' : `arena.${by.calling}Second`), second]] as const).map(([name, blow]) => (
         <p key={name}>
           <span>{name}</span>
           <Meter label={name} value={thrown(blow) && blow.hit / thrown(blow)} text={t('arena.hits', { n: blow.hit, of: thrown(blow) })} />

@@ -3,6 +3,7 @@ import { distances, hands, Mind, uneven } from '../../server/world/shadow';
 import { WorldLink } from '../../src/net/world';
 import { bouts } from '../../src/world/bouts';
 import type { Calling } from '../../src/world/callings';
+import { features } from '../../src/world/journey';
 import type { Effect, Reply } from '../../src/world/protocol';
 import { Tally, thrown, type Blows } from '../../src/world/tally';
 import { decodeFrame } from '../../src/world/wire';
@@ -13,8 +14,8 @@ beforeAll(() => void vi.stubGlobal('window', new EventTarget()));
 afterAll(() => void vi.unstubAllGlobals());
 
 /** Somebody whose page counts along, from the very bytes it would be sent. */
-function page(w: World, id: string, calling: Calling) {
-  const hero = fighter(id);
+function page(w: World, id: string, calling: Calling, arts: boolean) {
+  const hero = fighter(id, arts ? features : features.filter((f) => f !== 'arena_skills'));
   hero.calling = calling;
   const tally = new Tally(),
     foe = id === 'a' ? 'b' : 'a',
@@ -42,11 +43,12 @@ const fresh = (): Blows => ({
   second: { hit: 0, parried: 0, dodged: 0, damage: 0 },
 });
 /** A whole match between two who play as people do, counted by whoever sees every tick of it. */
-async function played(w: World, callings: [Calling, Calling], seed: number, disturb?: (tick: number, a: ReturnType<typeof page>) => void) {
-  const a = page(w, 'a', callings[0]),
-    b = page(w, 'b', callings[1]),
+async function played(w: World, callings: [Calling, Calling], seed: number, disturb?: (tick: number, a: ReturnType<typeof page>) => void, arts = false) {
+  const a = page(w, 'a', callings[0], arts),
+    b = page(w, 'b', callings[1], arts),
     roll = dice(seed),
     truth = { a: fresh(), b: fresh() },
+    lost = { a: 0, b: 0 },
     arena = w.parts.arena!;
   await w.step(4);
   await a.act('vs:invite:slash:b');
@@ -85,9 +87,11 @@ async function played(w: World, callings: [Calling, Calling], seed: number, dist
       return e;
     };
     disturb?.(n, a);
+    const had = keys.map((p) => p.hp);
     await w.step(1);
     delete (bout.z as Partial<typeof bout.z>).emit;
     if (!on) continue;
+    for (const [i, x] of (['a', 'b'] as const).entries()) lost[x] += had[i] - keys[i].hp;
     for (const [i, x] of (['a', 'b'] as const).entries()) {
       const kind = coming[i],
         by = keys[i],
@@ -105,7 +109,7 @@ async function played(w: World, callings: [Calling, Calling], seed: number, dist
     }
   }
   const { rounds } = w.matches[0];
-  return { a, b, over: { id, rounds: rounds! }, truth };
+  return { a, b, over: { id, rounds: rounds! }, truth, lost };
 }
 
 it.each([
@@ -122,6 +126,25 @@ it.each([
     // Of everything there was something to count.
     expect(all.reduce((sum, o) => sum + thrown(o), 0)).toBeGreaterThan(20);
     for (const what of ['hit', 'parried', 'dodged'] as const) expect(all.reduce((sum, o) => sum + o[what], 0)).toBeGreaterThan(0);
+  }),
+);
+it.each([
+  ['sword', 'fist', 5],
+  ['seal', 'sword', 6],
+  ['fist', 'seal', 7],
+] as const)('counts every hit of a skill between %s and %s, however late it lands', (x, y, seed) =>
+  arenaTest({}, async (w) => {
+    const { a, b, over, lost } = await played(w, [x, y], seed, undefined, true),
+      { mine, theirs } = a.tally.of(over)!;
+    // Nobody is healed in a match, so what the blows took is what was lost.
+    expect(mine.plain.damage + mine.second.damage).toBe(lost.b);
+    expect(theirs.plain.damage + theirs.second.damage).toBe(lost.a);
+    expect(b.tally.of(over)).toEqual({ id: over.id, mine: theirs, theirs: mine });
+    expect(mine.plain.hit + theirs.plain.hit).toBeGreaterThan(0);
+    for (const { second } of [mine, theirs]) {
+      expect(second.hit).toBeGreaterThan(0);
+      expect(second.dodged + second.parried).toBeGreaterThan(0);
+    }
   }),
 );
 it('says nothing about a match of which it has missed a part', () =>
