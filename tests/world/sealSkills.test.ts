@@ -535,7 +535,8 @@ it('has no skill that does as much as the ordinary strokes when she uses nothing
   for (const skills of [[], [q], [r], [f], [r, f], [r, q, f]]) {
     const much = dealt(alone, drawing(0, ...skills));
     expect(much, String(skills)).toBeGreaterThan(strokes / 8);
-    expect(much, String(skills)).toBeLessThan(0.75 * strokes);
+    // The circle and its burst come nearest, since she may draw every seven seconds instead of eight.
+    expect(much, String(skills)).toBeLessThan(0.8 * strokes);
   }
   // And together with her strokes, against what she had with the one skill.
   for (const [foes, most] of [[alone, 1.1], [crowd, 1.35]] as const) {

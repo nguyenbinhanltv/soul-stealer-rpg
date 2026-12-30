@@ -14,7 +14,7 @@ export const skills = {
     ...phases(24, 0, 6),
     cancelFrom: always,
     buffer: patient,
-    cooldown: 480,
+    cooldown: 420,
     echo: HZ,
     clip: 'inscribe',
     marks: {

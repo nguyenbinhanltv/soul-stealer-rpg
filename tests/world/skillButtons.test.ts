@@ -259,7 +259,7 @@ describe('the page of techniques', () => {
   it('lists those of a master of seals', async () => {
     const { names, list } = await page({ charge: 0 }, 'seal');
     expect(names).toEqual(['Chém', 'Đỡ đòn', 'Di Trận', 'Bày Trận', 'Đại Trận', 'Khai Trận', 'Lướt']);
-    for (const says of ['6 giây', '8 giây', 'Đủ đòn trúng', 'Có trận ở gần']) expect(list).toContain(says);
+    for (const says of ['6 giây', '7 giây', 'Đủ đòn trúng', 'Có trận ở gần']) expect(list).toContain(says);
     const told = async (tab: string) => (await page({ charge: 0 }, 'seal', tab)).chosen;
     // As far and as wide as the rules have it.
     expect(await told('shift')).toMatch(new RegExp(`^Di Trận.*không quá ${reach} m`));

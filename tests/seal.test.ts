@@ -65,7 +65,9 @@ describe('the master of seals', () => {
     expect([...blow.lasts]).toEqual(cuts.map(lasts));
     expect([...blow.lands]).toEqual(cuts.map(({ startup }) => startup));
     expect([blow.starts, blow.reach, blow.narrow, blow.half, blow.burst]).toEqual([moves.seal.start, moves.seal.reach, moves.seal.thrust, stroke.half, stroke.burst]);
-    expect([circle.lasts, circle.closes, circle.rests, circle.every]).toEqual([lasts(skills.inscribe), skills.inscribe.startup, skills.inscribe.cooldown, skills.inscribe.echo]);
+    expect([circle.lasts, circle.closes, circle.every]).toEqual([lasts(skills.inscribe), skills.inscribe.startup, skills.inscribe.echo]);
+    // The only one that differs. In the open she may draw a second sooner, where she earned a tenth less than the other two.
+    expect([circle.rests, skills.inscribe.cooldown]).toEqual([480, 420]);
     expect(array).toMatchObject({ radius: circle.radius, before: circle.before, ahead: circle.ahead, beats: circle.beats, cracks: circle.cracks });
     expect(circle.looks).toBe(moves.seal.cast);
     expect([shift.lasts, shift.leaves, shift.arrives, shift.frees, shift.rests]).toEqual([lasts(skills.shift), glide.from, glide.to, skills.shift.cancelFrom, skills.shift.cooldown]);

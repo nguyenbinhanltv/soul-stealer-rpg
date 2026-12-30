@@ -163,7 +163,7 @@ Số nằm ở [`crafts/fist.ts`](../../src/world/crafts/fist.ts), luật ở [`
 
   Đã thử: chỉ nhận nửa sát thương khi đang Liên Hoàn (còn 1 lần gục), không ai ngắt được (còn 2). Đỡ được từ khung 10 hoặc 18 thì không gục, mất khoảng 510 và 521 HP mỗi chuyến. Từ khung 24 thì mất 743 HP và ở rừng có 3 lần gục trong 60 chuyến. Từ khung 26, đúng lúc đòn kết trúng, thì trung vị ở cổng lại là 2 lần gục. Chọn 19 vì hai quyền thấp vẫn đánh trọn và không ai gục trong 120 chuyến.
 
-  Cái giá nằm ở nhóm đông. Máy chơi giả lập đỡ mọi đòn đỡ được, nên trong nhóm nó bỏ đòn kết cả khi không nguy hiểm: nhóm bốn toàn Võ phu trước đây chỉ kém 1–3% so với một chiêu, nay kém 9–13%. Người thật được chọn giữa đỡ và đánh nốt. Đòn kết mất đi đắt như vậy vì cách chia thưởng trong nhóm.
+  Cái giá nằm ở nhóm đông. Máy chơi giả lập đỡ mọi đòn đỡ được, nên trong nhóm nó bỏ đòn kết cả khi không nguy hiểm: nhóm bốn toàn Võ phu trước đây chỉ kém 1–3% so với một chiêu, nay kém 9–13%. Người thật được chọn giữa đỡ và đánh nốt. Đòn kết mất đi đắt như vậy vì cách chia thưởng trong nhóm, xem [Thu nhập ở Thế Giới Mở](#thu-nhập-ở-thế-giới-mở).
 - **Cân bằng:** `node scripts/verify/world-balance.mjs --skills=fist --trips=60`. So với chỉ dùng Song Kình, 60 chuyến: đi một mình tu vi mỗi giờ +2,5% (rừng) và +1,5% (cổng), nhóm hai −5,4% và −3,1%, nhóm bốn toàn Võ phu −13,2% và −8,7%. Máy chơi giả lập đỡ chuẩn mọi đòn, nên Hộ Thể không lợi cho nó bằng cho người thật. Dựng thế và dập đất mỗi khi có thể thì nhóm bốn đi săn chậm hơn 16%, vì quái chết trước khi đòn ra.
 - **Xem hình:** `node scripts/verify/world-skills.mjs --calling fist`. Bốn Võ phu ở Quỷ Môn dùng nhiều nhất 52 lượt vẽ trên `low` (trần 62) và 70 trên `medium` (trần 96).
 
@@ -215,6 +215,55 @@ Mỗi lớp có tệp riêng, tệp chung chỉ nối chúng lại. Làm chiêu 
 | 7 | `src/world/crafts/<lớp>.ts`, `src/ui/crafts/<lớp>` | Bỏ `planned`, đặt tên và ký hiệu cho nút, viết lời giải thích cho trang Võ kỹ (`says`) và điều kiện nếu chiêu không có hồi (`takes`) |
 | 8 | `tests/world/{moves,moveTimings,wire}.test.ts`, `tests/world/moveClips.test.mjs` | Thêm số của chiêu mới và loại sự kiện mới. Số của chiêu cũ không được đổi |
 
+## Thu nhập ở Thế Giới Mở
+
+Đo ngày 30/12/2026 bằng `node scripts/verify/world-balance.mjs --classes --trips=60 --sizes=1,2,4`: mỗi lớp 60 chuyến 20 phút trên mỗi đường, người mới 480 tu vi, cờ `realm,classes` như bản công khai, cùng hạt ngẫu nhiên cho ba lớp, máy i5-12400F, node v24.22.3. `--skilled` thêm `skills` và cờ chiêu của từng lớp, nên cả ba có bốn chiêu. "Giữ cự ly" là `--preview --spacing`: máy chơi đứng ở khoảng cách tốt nhất của lớp mình. Mỗi ô là trung vị tu vi mỗi giờ của Võ phu / Kiếm Sĩ / Trận sư, rồi lớp thấp nhất kém lớp cao nhất bao nhiêu. "Trước" là bản trước khi đổi Bày Trận và Liên Hoàn (`773afe0f`).
+
+| Cách chơi | Đường | Trước | | Sau | |
+| --- | --- | --- | ---: | --- | ---: |
+| Một mình, một chiêu | Rừng trúc | 996 / 936 / 984 | 6,0% | 996 / 936 / 1.008 | 7,1% |
+| Một mình, một chiêu | Qua cổng | 984 / 960 / 960 | 2,4% | 984 / 960 / 1.008 | 4,8% |
+| Một mình, bốn chiêu | Rừng trúc | 1.020 / 1.008 / 958,5 | 6,0% | 1.011 / 1.008 / 984 | 2,7% |
+| Một mình, bốn chiêu | Qua cổng | 984 / 1.008 / 993 | 2,4% | 1.008 / 1.008 / 1.002 | 0,6% |
+| Giữ cự ly, một chiêu | Rừng trúc | 990 / 981 / 930 | 6,1% | 990 / 981 / 925,5 | 6,5% |
+| Giữ cự ly, một chiêu | Qua cổng | 1.071 / 1.050 / 939 | **12,3%** | 1.071 / 1.050 / 969 | 9,5% |
+| Giữ cự ly, bốn chiêu | Rừng trúc | 996 / 973,5 / 916,5 | 8,0% | 978 / 973,5 / 933 | 4,6% |
+| Giữ cự ly, bốn chiêu | Qua cổng | 1.032 / 1.080 / 969 | **10,3%** | 1.074 / 1.080 / 981 | 9,2% |
+| Nhóm hai, một chiêu | Rừng trúc | 894 / 900 / 808,5 | **10,2%** | 894 / 900 / 874,5 | 2,8% |
+| Nhóm hai, một chiêu | Qua cổng | 906 / 886,5 / 901,5 | 2,2% | 906 / 886,5 / 937,5 | 5,4% |
+| Nhóm hai, bốn chiêu | Rừng trúc | 897 / 840 / 792 | **11,7%** | 840 / 840 / 825 | 1,8% |
+| Nhóm hai, bốn chiêu | Qua cổng | 948 / 888 / 903 | 6,3% | 903 / 888 / 931,5 | 4,7% |
+| Nhóm bốn, một chiêu | Rừng trúc | 645 / 663 / 843 | **23,5%** | 645 / 663 / 795 | **18,9%** |
+| Nhóm bốn, một chiêu | Qua cổng | 696 / 735 / 886,5 | **21,5%** | 696 / 735 / 922,5 | **24,6%** |
+| Nhóm bốn, bốn chiêu | Rừng trúc | 600 / 687 / 798 | **24,8%** | 555 / 687 / 768 | **27,7%** |
+| Nhóm bốn, bốn chiêu | Qua cổng | 721,5 / 792 / 874,5 | **17,5%** | 666 / 792 / 889,5 | **25,1%** |
+
+- **Đạt:** đi một mình hoặc nhóm hai, ở mọi cách chơi, ba lớp cách nhau không quá 10%. Trước đây bốn hàng vượt.
+- **Hai đường của cùng một lớp** cách nhau không quá 10% khi đi một mình. Riêng Trận sư nhóm hai có bốn chiêu thì rừng kém cổng 11,4% (trước 12,3%), và nhóm bốn thì cách nhau 7–17%.
+- **Tro** đi cùng tu vi: một mình 231–261 mỗi giờ, nhóm hai 204–224, nhóm bốn 135–219.
+- **Chưa đạt: nhóm bốn người cùng một lớp.** Trận sư đánh từ xa và trận trúng mọi kẻ bên trong, nên gần như con nào cô cũng góp đòn. Kiếm Sĩ và Võ phu phải chạy tới, quái thường chết trước khi cả bốn kịp đánh trúng, mà ai không đánh trúng thì không được tính. Hạ ngưỡng góp sức từ 10% xuống 2% máu của quái không đổi gì (lệch vẫn 21–24%). Đổi số đòn của Trận sư cũng không sửa được, vì đi một mình cô không hơn ai.
+
+  **Đề xuất, chưa làm vì là luật chia thưởng của bản đang chạy:** quái thường chết thì mọi người trong nhóm còn sống ở trong 12 m đều được tính. Thử 20 chuyến: lệch còn 1,0% với một chiêu, 4,9% với bốn chiêu, và nhóm bốn kiếm 910–1.010 tu vi mỗi giờ thay vì 560–920, tức bằng đi một mình.
+
+### Các số đã đổi ngày 30/12/2026
+
+| Số | Trước | Sau | Vì sao | Đo được |
+| --- | ---: | ---: | --- | --- |
+| Hồi chiêu Bày Trận, `inscribe.cooldown` | 480 khung (8 giây) | 420 khung (7 giây) | Trận sư giữ cự ly ở đường cổng kiếm ít hơn Kiếm Sĩ 10,57%, nhóm hai trong rừng kém 10,2% | Còn kém 7,7% và 2,8% |
+| Đỡ khi đang Liên Hoàn, `chain.guards` | Không đỡ được | Từ khung 19 | Võ phu gục hai lần mỗi chuyến ở cổng | Không gục, xem [bốn chiêu của Võ phu](#bốn-chiêu-của-võ-phu) |
+
+- **Bày Trận, đã thử:** lực trận tăng 5% hoặc 10% (`force` 0,84 và 0,88) thì đường cổng vẫn lệch 13,2% và 11,5%. Hồi 6 giây (360 khung) thì lệch 9,4% ở rừng và 9,0% ở cổng, không hơn 7 giây. Nhịp nổ của nét thứ ba rộng hơn không đổi gì.
+- **Trận sống 8 giây, hồi 7 giây:** bày ngay khi vừa hồi thì trận cũ tan sớm và mất nhịp cuối. Sức của riêng Bày Trận khi chỉ bày rồi đứng yên vẫn dưới 80% so với chỉ vẽ nét thường (`tests/world/sealSkills.test.ts`).
+- **Võ Đài không đổi:** trong trận nút này hồi 4 giây cho mọi lớp (`terms.rest`), lực lấy từ `bouts.ts`. Chạy `world-duels.mjs` 400 trận mỗi ô ở bản trước và bản sau, có và không có bốn chiêu, ra đúng từng con số như nhau.
+- **Bày Trận đang mở trên bản công khai.** Lời báo cho người chơi khi mở bản này:
+  - Tiếng Việt: *Trận sư: Bày Trận hồi 7 giây, trước đây 8 giây. Áp dụng ở Thế Giới Mở.*
+  - English: *Trận sư: Bày Trận (Formation) is ready again after 7 seconds instead of 8, in the Open World.*
+
+### Đề xuất, chưa làm
+
+- **Tháp:** Bày Trận trong Tháp vẫn hồi 8 giây (`circle.rests` trong `src/game/sealTable.ts`). Đổi sang 420 cho giống Thế Giới Mở là đổi luật của Tháp, cần tên luật mới và chờ đầu mùa. Chưa đo tầng trung vị với số đó.
+- **Bốn cặp lệch ở luật cũ của Băng Hồ** (khi tắt `arena`): số đo và đề xuất ở mục [Cân bằng](#cân-bằng) của giao đấu khác lớp.
+
 ## Trên bản công khai
 
 `WORLD_FEATURES` trong `deploy/k3s/app.yaml` là `realm,classes`, theo quyết định của chủ dự án ngày 28/12/2026. Lúc đó chưa có người thật nào thử cả ba lớp.
@@ -254,7 +303,7 @@ Cảm Khí, Dẫn Khí, Khai Khiếu, Tụ Nguyên, Ngưng Phách, Ngự Vật, 
 ## Trận sư
 
 - **Nét phù:** đánh từ 7 m, mỗi nét một đích, lực bằng 80% nhát kiếm. Nét thứ ba chạy theo đường thẳng khi có thế đâm, hoặc nở quanh kẻ trúng khi có thế quét.
-- **Bày Trận:** vòng 3 m trên đất, sống 8 giây. Hai hệ đang mang chung một vòng khi có một địch, hoặc chia hai vòng khi có hai địch. Vòng nổ một nhịp rồi đốt mỗi giây. Bày lần nữa thì trận cũ tan.
+- **Bày Trận:** vòng 3 m trên đất, sống 8 giây, hồi 7 giây ở Thế Giới Mở. Hai hệ đang mang chung một vòng khi có một địch, hoặc chia hai vòng khi có hai địch. Vòng nổ một nhịp rồi đốt mỗi giây. Bày lần nữa thì trận cũ tan.
 - **Lực của trận:** nhịp đầu 115%, bảy nhịp sau mỗi nhịp khoảng 24%, cả tám nhịp cộng lại 280% một lần phóng kiếm. Bản thiết kế đầu tiên chia đều 35% mỗi giây. Tổng không đổi, nhưng nhịp đầu nặng hơn để người chơi thấy trận có tác dụng ngay.
 - **Đặt ở đâu:** kẻ đang lao tới thì vòng nằm trước mặt Trận sư 3,4 m, đúng chỗ kẻ đó sẽ dừng. Kẻ đứng xa hoặc đang đuổi người khác thì vòng nằm ngay dưới chân.
 - **Ba hệ:** Phong Trận mạnh với Xác đuối, Lôi Trận ngắt phép Ma đèn, Thạch Trận phá khóa Quỷ Môn. Chỉ nhịp đầu ngắt được phép.
@@ -301,6 +350,12 @@ Số liệu ở trên do máy tìm: người chơi giả lập trong `tests/worl
 - **Chưa đạt ở từng mức:** Võ phu giỏi thắng Kiếm Sĩ giỏi 60%, Trận sư giỏi thắng Võ phu giỏi 57%.
 - **Chưa đo:** người thật, trận hai người mỗi bên trong chiến bang, hai bên khác tay nghề. Trận sư có thể mạnh hơn trong chiến bang vì vòng trúng nhiều người.
 - **Trước khi bật cờ:** nên cho người thật đấu thử rồi chỉnh lại `bouts.ts`.
+- **Mẫu lớn hơn, đo lại ngày 30/12/2026:** `node scripts/verify/world-sparring.mjs --blocks=10`, 38.880 trận, đảo hai bên. Bốn trong chín ô nằm ngoài 45–55%: Võ phu mới gặp Kiếm Sĩ mới 44,5%, Trận sư mới gặp Kiếm Sĩ mới 43,6%, Trận sư giỏi gặp Kiếm Sĩ giỏi 55,7%, Võ phu giỏi gặp Trận sư giỏi 40,4%. Năm ô còn lại từ 47,1 đến 53,6%.
+- **Đề xuất cho bốn ô đó, chưa làm:** không chỉnh thêm bảng `bouts`, mà mở `arena` để giao đấu dùng số của Võ Đài. Có đủ bốn chiêu thì cả chín ô ở đó nằm trong 47–53%. Luật cũ khi ấy chỉ còn dùng trong chiến bang. Đã thử trên luật cũ, 11.664 trận mỗi lần, không cách nào sửa được cả bốn:
+  - Trận sư đặt trận trong 7 m thay vì 7,5 m: vẫn bốn ô lệch.
+  - Lực Bày Trận giảm 6%: Trận sư mới chỉ còn thắng Kiếm Sĩ mới 33%.
+  - Cả hai cùng lúc: 33%, và Võ phu giỏi gặp Trận sư giỏi vẫn 44%.
+  - Lấy nguyên bảng một chiêu của Võ Đài với 200 HP: còn hai ô lệch, Võ phu gặp Trận sư 61% ở mức mới và 60% ở mức quen.
 
 ## Võ Đài
 
