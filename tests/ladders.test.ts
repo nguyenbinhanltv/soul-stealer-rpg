@@ -28,10 +28,15 @@ const owner = {
   invite: false,
   name: 'Sương',
   linked: true,
+  arena: true,
+  account: null,
   boards: ['kiln', 'palace'],
   ranked: standing,
   fighter: { name: 'Sương', xp: 14860, area: 'shore', calling: 'sword', passed: 1 },
 } as Session;
+/** All that the public server says with only its realms and its classes open, of a guest and of somebody with a character. */
+const guest = { v: VERSION, invite: false, name: null, callings: ['sword', 'fist', 'seal'] } as Session,
+  bare = { ...guest, name: 'Mộc Lan' };
 
 /** A page over a server that answers like this, or over none at all. */
 async function open(which: 'profile' | 'world' | 'boards', session: Session | undefined, best: Reach | null = { wave: 14, points: 5200, time: 640 }) {
@@ -87,14 +92,34 @@ it('says in its own part why a ladder is missing, and shows the others', async (
   expect(closed.part('Rank')).toBe('RankThere are no ranked matches yet.');
   await closed.page.leave();
   vi.resetModules();
-  const nobody = await open('profile', { v: VERSION, invite: false, name: null } as Session);
-  expect(nobody.part('Realm')).toBe('RealmThis needs a character in the Open World.');
+  const nobody = await open('profile', { ...guest, account: null, arena: true });
+  for (const name of ['Realm', 'Rank']) expect(nobody.part(name)).toBe(name + 'This needs a character in the Open World.');
   await nobody.page.leave();
   vi.resetModules();
   const away = await open('profile', undefined);
   expect(away.part('Floor')).toContain('Floor 14');
   expect(away.part('Realm')).toMatch(/^RealmCannot reach the server\. Trying again in \d+ seconds\.Try again$/);
   await away.page.leave();
+});
+
+it('names nothing that the server does not have or does not tell it about', async () => {
+  const ladders = async (which: 'profile' | 'world', session: Session) => {
+    vi.resetModules();
+    const { page } = await open(which, session);
+    const names = page.each('SECTION').map((one) => page.text(one.childNodes[0] as never));
+    await page.leave();
+    return names;
+  };
+  expect(await ladders('profile', guest)).toEqual(['Floor']);
+  // He has a realm, but only the open world can say which.
+  expect(await ladders('profile', bare)).toEqual(['Floor']);
+  expect(await ladders('world', bare)).toEqual(['Floor', 'Realm']);
+  for (const session of [guest, bare]) {
+    vi.resetModules();
+    const { page } = await open('boards', session);
+    expect(page.text()).toBe('The board of the Tower');
+    await page.leave();
+  }
 });
 
 it('shows in the open world the floor of the account, and what lies in the browser only if it is of the same one', async () => {
@@ -154,18 +179,24 @@ it('has a tab for each mode on one page of boards, and asks for a board only whe
   await page.leave();
 });
 
-it('keeps the board of the Tower while there is no server, and names the dungeons only where they have boards', async () => {
-  const { page, press } = await open('boards', undefined);
-  expect(page.text()).toContain('The board of the Tower');
-  await press('Realm');
-  expect(page.text()).toContain('Cannot reach the server.');
-  await page.leave();
+it('keeps the board of the Tower while there is no server, and the others as long as it has heard of them', async () => {
+  const nothing = await open('boards', undefined);
+  expect(nothing.page.text()).toBe('The board of the Tower');
+  await nothing.page.leave();
   vi.resetModules();
-  const closed = await open('boards', { ...owner, boards: undefined });
-  expect(closed.page.button('Dungeons')).toBeUndefined();
-  await closed.press('Realm');
-  expect(closed.page.text()).toContain('The server has not opened this board yet.');
-  await closed.page.leave();
+  // Now it has gone, and what it had is still named.
+  const { page, press } = await open('boards', { ...owner, closed: true, boards: [] });
+  expect(page.each('BUTTON').map((b) => page.text(b))).toEqual(['Infinite Tower', 'Realm', 'Arena']);
+  await press('Realm');
+  expect(page.text()).toContain('The server is being serviced.');
+  await page.leave();
+});
+
+it('says that nobody plays for a place yet where the arena is open without that', async () => {
+  const { page, press } = await open('boards', { ...owner, ranked: undefined });
+  await press('Arena');
+  expect(page.text()).toContain('There are no ranked matches yet.');
+  await page.leave();
 });
 
 it('has nothing but the Tower in a build without the open world', async () => {

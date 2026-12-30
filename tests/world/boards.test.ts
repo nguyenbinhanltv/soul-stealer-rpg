@@ -351,10 +351,9 @@ it('leads to no board of the open world that the server does not keep yet', asyn
   Object.assign(flags, { hub: true });
   try {
     const { page, asked } = await open({}, ['realm', 'classes']);
-    // The Tower keeps its own, and opens first.
-    expect(page.button('Tháp Vô Hạn')).toBeDefined();
-    expect(page.button('Võ cảnh')).toBeUndefined();
-    expect(page.text()).not.toContain('Máy chủ chưa mở bảng này');
+    // Only the Tower keeps its own, and with one board there is nothing to choose from.
+    for (const name of ['Tháp Vô Hạn', 'Võ cảnh', 'Phụ bản', 'Võ Đài']) expect(page.button(name), name).toBeUndefined();
+    expect(page.each('BUTTON')).not.toHaveLength(0);
     expect(asked.filter((name) => name === 'realm')).toEqual([]);
     await page.leave();
   } finally {

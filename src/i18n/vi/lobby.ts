@@ -51,7 +51,7 @@ export default areaLike<typeof english>()({
   signIn: 'Đăng nhập bằng {provider}',
   code: 'Dùng mã khôi phục',
   asGuest: 'Chơi không cần tài khoản',
-  company: `Tổ đội, bạn bè và bang hội của bạn ở trong ${names.world}.`,
+  company: `Bạn lập tổ đội và chơi cùng người khác trong ${names.world}.`,
 
   arenaText: `Bạn đấu bằng nhân vật ở ${names.world}, với đồ đang mang.`,
   arenaSignText: `${names.arena} dùng nhân vật và đồ của bạn ở ${names.world}. Đăng nhập, tạo nhân vật, rồi quay lại đây.`,

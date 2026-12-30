@@ -5,15 +5,15 @@ import type { Session } from '../../net/account';
 import type { useSession } from '../lobby/useSession';
 import { Button } from '../parts/Button';
 
-type Missing = 'noFighter' | 'noBoards' | 'noRealms' | 'noRanks';
+type Missing = 'noFighter' | 'noRealms' | 'noRanks';
 /** What stands between him and something that the server of the open world keeps. */
 export type Why = Missing | 'asking' | 'away' | 'closed' | 'old';
 
-/** Nothing if the way is free. `kept`: what the server says about it, once it knows who asks. */
-export function whyNot({ reach, session }: ReturnType<typeof useSession>['known'], missing: Missing, kept: (session: Session) => boolean): Why | undefined {
+/** Nothing if the way is free. `lacks`: what the server does not have for him, once it knows who asks. */
+export function whyNot({ reach, session }: ReturnType<typeof useSession>['known'], lacks?: (session: Session) => Missing | false): Why | undefined {
   if (reach !== 'here') return reach;
   if (!session?.name || session.leaving) return 'noFighter';
-  return kept(session) ? undefined : missing;
+  return lacks?.(session) || undefined;
 }
 
 export function Shut({ mode, why, left, ask }: { mode: ModeId; why: Why; left?: number; ask?: () => void }) {

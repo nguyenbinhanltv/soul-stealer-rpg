@@ -22,7 +22,6 @@ export default area({
 
   // Why a ladder is not there. The others go on without it.
   noFighter: `This needs a character in the ${names.world}.`,
-  noBoards: 'The server has not opened this board yet.',
   noRealms: 'The server has not opened the realms yet.',
   noRanks: 'There are no ranked matches yet.',
 });

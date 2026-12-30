@@ -343,7 +343,7 @@ describe('the open world', () => {
     const page = await lobby(owner);
     await page.press('HCompany');
     expect(page.mode('Open World')!.attributes['aria-pressed']).toBe('true');
-    expect(page.text(page.find('lobby__box')!)).toContain('Your party, friends and guild');
+    expect(page.text(page.find('lobby__box')!)).toContain('You team up and play with others');
   });
 });
 

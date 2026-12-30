@@ -1,7 +1,7 @@
 /**
  * Hồ sơ: the three ladders of one player side by side, Tầng, Võ cảnh and Hạng, each with how far he is and what comes
- * next. The lobby, the open world and the arena show this one. What a mode or its server cannot say is said in its own
- * part, and the others go on.
+ * next. The lobby, the open world and the arena show this one. What cannot be said this moment is said in its own part, and
+ * the others go on. A ladder that the server does not have, or does not tell this page about, is not there at all.
  */
 import { useMemo, type ReactNode } from 'react';
 import { readRecords } from '../../engine/record';
@@ -96,8 +96,10 @@ export function Ladders({ mode, who }: { mode: ModeId; who?: Climber }) {
 
   const climber = who ?? session?.fighter,
     stage = climber && stageOf(climber);
+  // Without accounts the server tells the lobby no more than a name, whether or not it has realms.
+  const untold = !who && !!session && !session.fighter && session.account === undefined;
   const realms = (): Rung | ReactNode => {
-    const why = who ? (stage ? undefined : 'noRealms') : whyNot(known, 'noRealms', () => !!stage);
+    const why = who ? (stage ? undefined : 'noRealms') : whyNot(known, () => !stage && 'noRealms');
     if (why || !stage) return shut(why ?? 'noRealms');
     const [name, takes] = nextOf(t, stage);
     return {
@@ -112,7 +114,7 @@ export function Ladders({ mode, who }: { mode: ModeId; who?: Climber }) {
 
   const standing = session?.ranked;
   const ranks = (): Rung | ReactNode => {
-    const why = whyNot(known, 'noRanks', () => !!standing);
+    const why = whyNot(known, () => !standing && 'noRanks');
     if (why || !standing) return shut(why ?? 'noRanks');
     const { title, name, next, ratio } = standingIn(t, standing);
     return {
@@ -134,8 +136,8 @@ export function Ladders({ mode, who }: { mode: ModeId; who?: Climber }) {
   return (
     <div className="ladders">
       <Rungs name={t('glossary.floor')} rung={unknown ? shut(unknown) : floors} />
-      <Rungs name={t('glossary.realm')} rung={realms()} />
-      <Rungs name={t('ladders.rank')} rung={ranks()} />
+      {!untold && <Rungs name={t('glossary.realm')} rung={realms()} />}
+      {session?.arena && <Rungs name={t('ladders.rank')} rung={ranks()} />}
       {runs && <p className="settings__hint ladders__season">{runs}</p>}
       {season && <Season mode={mode} season={season} session={session} ask={ask} />}
     </div>

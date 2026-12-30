@@ -1,10 +1,10 @@
-/* The profile: three ladders beside each other, and one under the other where there is no room for that. What is a
+/* The profile: up to three ladders beside each other, and one under the other where there is no room for that. What is a
  * player's own is cold blue. */
 @import './screens.css';
 
 .ladders {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(28%, 1fr));
   gap: var(--space-7) var(--space-5);
 }
 @media (--upright) {

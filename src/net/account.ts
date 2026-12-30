@@ -78,6 +78,7 @@ export type Session = {
   tasks?: boolean;
   /** Missing while the server keeps accounts closed, null when nobody is signed in. A guest has no account. */
   account?: Held | null;
+  /** Whoever plays here, as far as the lobby shows him. Missing while the server keeps accounts closed. */
   fighter?: Traveler;
   /** The open world is away for a moment. Who is here is still true. */
   closed?: boolean;

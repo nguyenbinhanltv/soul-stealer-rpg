@@ -55,7 +55,7 @@ function play(name: string, wave: number, when: number, key = name) {
 }
 const standing: Standing = { term: 1, ends: one.ends, rating: 1093, played: 7, costs: 2 };
 const guest = { v: VERSION, invite: false, name: null, account: null } as Session;
-const owner = { ...guest, name: 'Sương', account: { codes: 8 }, boards: [], ranked: standing, fighter: { name: 'Sương', xp: 14860, area: 'shore', calling: 'sword' } } as Session;
+const owner = { ...guest, name: 'Sương', account: { codes: 8 }, arena: true, boards: [], ranked: standing, fighter: { name: 'Sương', xp: 14860, area: 'shore', calling: 'sword' } } as Session;
 const seasons = (more: Partial<Seasons> = {}): Seasons => ({ now, terms, bring: ['tower', 'arena'], ...more });
 
 type Page = 'tower' | 'boards' | 'profile' | 'world' | 'lobby';

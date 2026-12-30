@@ -1,5 +1,5 @@
-/** The boards as they are opened over the lobby and over a run. The Tower draws its own, and of the others the server of
- * the open world says which it keeps. Nothing of that world is loaded before somebody turns to it. */
+/** The boards as they are opened over the lobby and over a run. The Tower draws its own, and of the others there are those
+ * that the server of the open world says it keeps. Nothing of that world is loaded before somebody turns to it. */
 import { Suspense, useState, type ReactNode } from 'react';
 import { languageOf, loadOpenWorld } from '../../i18n';
 import { useT } from '../../i18n/useT';
@@ -22,20 +22,20 @@ export function LobbyBoards({ tower }: { tower: (note: ReactNode) => ReactNode }
   const [at] = useState<Stop<string>>({ id: 0, page: 'boards', top: 0 });
   const { known, left, ask } = useSession(outside);
   const boards: Boards = { tower: () => tower(<GuestNote mode="tower" session={known.session} />) };
-  if (WorldBoard) {
-    const kept = known.session?.boards,
+  if (WorldBoard && known.session) {
+    const { boards: kept, arena, fighter } = known.session,
       waiting = <p className="ladder__note">{t('carried.loading')}</p>;
     const unless = (why: ReturnType<typeof whyNot>, board: ReactNode) => (why ? <Shut mode="tower" why={why} left={left} ask={ask} /> : board);
     const world = (doors?: typeof kept) => () =>
       unless(
-        whyNot(known, 'noBoards', (session) => !!session.boards),
+        whyNot(known),
         <Suspense fallback={waiting}>
-          <WorldBoard mode="tower" doors={doors} calling={known.session?.fighter?.calling} />
+          <WorldBoard mode="tower" doors={doors} calling={fighter?.calling} />
         </Suspense>,
       );
-    boards.realm = world();
+    if (kept) boards.realm = world();
     if (kept?.length) boards.dungeons = world(kept);
-    boards.arena = () => unless(whyNot(known, 'noRanks', (session) => !!session.ranked), <ArenaBoard mode="tower" />);
+    if (arena) boards.arena = () => unless(whyNot(known, (session) => !session.ranked && 'noRanks'), <ArenaBoard mode="tower" />);
   }
   return <BoardsPage mode="tower" at={at} boards={boards} />;
 }
