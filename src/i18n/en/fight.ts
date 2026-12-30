@@ -73,7 +73,7 @@ export default area({
   // A master of seals
   force_seal: 'Pháp Lực',
   ronin_seal: names.seal,
-  slash_seal: 'Stroke',
+  slash_seal: 'Draw',
   soulsFor_seal: 'Souls towards your next Pháp Lực',
   lordNext_seal: ', comes with the next Khai Trận',
   kneels_seal: 'Beaten down. Khai Trận ends it',

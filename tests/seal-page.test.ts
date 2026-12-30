@@ -94,8 +94,8 @@ describe('her words', () => {
   it('name every skill she has asked for when her run is gone through again, and what it means beside it', () => {
     const asked = ['thrust', 'volley', 'wheel', 'chain', 'slash'] as const;
     const words = (locale: 'en' | 'vi') => asked.map((act) => voiced(speakers[locale], 'seal')(`run.${act}`));
-    expect(words('en')).toEqual(['Di Trận', 'Bày Trận', 'Đại Trận', 'Khai Trận', 'stroke']);
-    expect(words('vi')).toEqual(['Di Trận', 'Bày Trận', 'Đại Trận', 'Khai Trận', 'vẽ']);
+    expect(words('en')).toEqual(['Di Trận', 'Bày Trận', 'Đại Trận', 'Khai Trận', 'draw']);
+    expect(words('vi')).toEqual(['Di Trận', 'Bày Trận', 'Đại Trận', 'Khai Trận', 'vẽ phù']);
     for (const face of Object.values(looks.seal.skills)) {
       expect(halvesOf(speakers.en(face!.name)).every(Boolean), face!.name).toBe(true);
       expect(halvesOf(speakers.vi(face!.name))[1], face!.name).toBe('');

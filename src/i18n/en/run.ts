@@ -98,7 +98,7 @@ export default area({
   volley_fist: 'Hộ Thể',
   wheel_fist: 'Địa Chấn',
   chain: 'Liên Hoàn',
-  slash_seal: 'stroke',
+  slash_seal: 'draw',
   thrust_seal: 'Di Trận',
   volley_seal: 'Bày Trận',
   wheel_seal: 'Đại Trận',

@@ -69,7 +69,7 @@ export default areaLike<typeof english>()({
   kneels_fist: 'Đã quỵ. Liên Hoàn kết liễu nó',
   force_seal: 'Pháp Lực',
   ronin_seal: names.seal,
-  slash_seal: 'Vẽ',
+  slash_seal: 'Vẽ phù',
   soulsFor_seal: 'Hồn tới Pháp Lực kế tiếp',
   lordNext_seal: ', ra tay cùng Khai Trận kế tiếp',
   kneels_seal: 'Đã quỵ. Khai Trận kết liễu nó',

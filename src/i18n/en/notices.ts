@@ -159,7 +159,7 @@ export default area({
   slashCounters_seal: 'Phong Trận knocks souls loose, even out of a belly',
   pierceCounters_seal: 'Lôi Trận tears paper, whatever it is about to do',
   crushCounters_seal: 'Thạch Trận cracks stone and shells, and every blow goes deeper',
-  dredge_seal: 'Broken ground throws ghosts out of the water',
+  dredge_seal: 'Broken ground hurls ghosts out of the water',
   spider_seal: 'Thạch Trận cracks her shell',
   web_seal: 'Strike the web, and it tears',
   storm_seal: 'Lightning seeks you. Lead it onto them',
