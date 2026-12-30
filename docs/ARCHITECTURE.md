@@ -147,7 +147,7 @@ What a sword does is written in ink. The straight swords have a dragon from the 
 
 ### In the open world
 
-`WorldKit` (`render/worldKit.ts`) holds the same pieces for the open world, opened once with the area, and `WorldEffects` hands them to the callings (`worldFists.ts`, `worldFistSkills.ts`, `worldSeals.ts`, `worldFlights.ts`, `worldInk.ts`). A new skill takes what it needs from there and brings no batch of its own.
+`WorldKit` (`render/worldKit.ts`) holds the same pieces for the open world, opened once with the area, and `WorldEffects` hands them to the callings (`worldFists.ts`, `worldFistSkills.ts`, `worldSeals.ts`, `worldSealSkills.ts`, `worldFlights.ts`, `worldInk.ts`). A new skill takes what it needs from there and brings no batch of its own.
 
 1. **Fixed sets.** Every piece has an upper limit and is one draw call, or none while nobody uses it. Nothing is made while people fight, and what does not fit is left out.
 2. **His own first.** Whoever sets off an effect says whose it is (`whose.own` in `vfx/pool.ts`; `WorldEffects.receive` does it for every event). In a full pool the effects of others go first, and never one of his for theirs. What is shown anew for every frame has to be shown for him first. In the Tower everything is his own.
@@ -157,6 +157,7 @@ What a sword does is written in ink. The straight swords have a dragon from the 
 6. **Low quality.** `kit.plain` says that walls of dust and splinters stay away. Ghosts of a dash are two there. The great sword costs 12 MB of pictures from the moment it is first called.
 7. **A dash of bare feet** leaves its dust by the ground he has really covered (`Run` in `worldFists.ts`), not by the time his pose began. So nothing rises where a wall stops him, two dashes in one pose are two, and one that a late region shows twice is one. The way he goes is where he looks, in a match as well.
 8. **What stays for seconds is written anew for every frame.** The ward of a fist fighter and the ground he has broken (`worldFistSkills.ts`) hold no mark of the pool. They know when they began, by the clock of the region, and `draw` asks how far they have come. So a page that hears of them late shows them as they are by then, his own page begins them by itself and the word of the region only confirms them, and what the region never confirms goes away. The light on his arms and fists is where the bones are (`Field.hands`), not where a table thinks they might be.
+9. **A circle has one owner.** `WorldSeals` draws every circle and alone knows where it lies. A skill of a master of seals (`worldSealSkills.ts`) tells it to `move`, `grow` or `spend` one, and says for each frame how large and how bright it is meanwhile. Her own page does so before the region has answered. Until `agree` a late beat from the old place does not pull the circle back, and `restore` undoes what the region never confirms. The band of Đại Trận is the face of a drum of which only the part outside the first rim is drawn (`from` in `kit.faces`), so nothing ever lies over those who stand in the middle.
 
 ## Formations
 
@@ -583,6 +584,36 @@ Whatever stands over a fight has one place in every mode: his face, health and p
 - News takes turns in one strip. `queue.ts` decides: a warning about this very moment and a new floor take the place at once, the rest waits its turn, and the news of his blades goes last. A hint that he had no time to read goes back to `notices.ts`, which tells it again the next time it applies. `boss`, `entrance` and `duel` are scenes over the whole picture and stay with the headline.
 - Under two thumbs the stick listens to the whole left half. The buttons of the HUD lie above it.
 - `pnpm verify:web --part places` measures it at ten sizes: nothing on top of anything else, 44 pixels for a thumb, every button within reach, how fast the news comes up, and how much of the picture is covered. On a floor that is at most 11 % at 1280 by 720 and 28 % at 667 by 375, before a lord 14 % and 31 %.
+
+## Lords in the open world
+
+The dragon, the giant and the fox of the tower each hold a dungeon of the open world as well, for one to four people, behind the flag `lords`. None of the tower's rules run there: `src/game` is only drawn from.
+
+- `server/world/lordRoom.ts` is the room, `dragon.ts`, `giant.ts` and `fox.ts` beside it are what each of them does. That is one generator, `life`, in which every `yield` is a tick, so a blow reads from top to bottom as it is seen: `throw`, `show`, `wait`.
+- A blow is a `Stroke` (`src/world/lords.ts`): a plate (`fan`, `lane` or `band`), the tick on which it lands, and for one that runs (`on`, `in`, `left`, `right`) the tick on which it is over. `strikes` and `front` say whom it meets and when, `arrives` when it is upon somebody, `nextBlow` what a guard would turn. The room strikes with these, the page predicts a guard with them, warns with them, and `src/render/worldSigns.ts` draws the ground from them. `tests/world/lords.test.ts` compares the drawing with the blow point by point.
+- `throw` never lets a blow be shown shorter than `shown`: 40 ticks for one that can be guarded, 60 for one that cannot (`firm`: water, bone, fire).
+- A frame carries `run.lord` (`LordView`): what he does, since when, and the strokes that are on their way. A lord who cannot be reached is `away`.
+- The shadows of the fox are foxes like herself, with her name and her health. Only the page knows from the lowest number which of them to mirror in the water, so what tells her apart is seen and not written. A blow knows whose it is (`by`), so a guard answers the shadow that leapt and not her. While somebody still has to tell which of them she is, the room calls them `veiled`: the automatic strike leaves them alone, and whatever somebody has begun before the mist cleared, a circle, a wheel, a rain of swords or broken ground (`began`), does them nothing. Nor does the ward of a fist fighter that goes off by itself. No mark of a broken stance is sent of them and no sword follows her into the mist (`Zone.plain`), and nothing throws a shadow down. Whoever cuts one has asked for it.
+- What somebody reads (`tipOf`) may be his alone. Only whoever has the fire of a shadow under his feet is told to leave it, for as long as it burns.
+- `src/render/worldLords.ts` fetches a lord's model and his code when his door is open on the page, and lets go of both a minute after the last one has left. One that is on its way is not asked for again, and is given back if nobody stands at that door when it comes. `src/render/lords` dresses the bodies and effects of the tower in what the server says. Each `Show` makes up the little of `SimState` that the body reads, relative to the middle of the court.
+- `tests/world/lordPlayer.ts` plays him carefully from what everybody is shown. In the maze of the fox it knows her by her number, as somebody does who looks at the water. With `blind` it goes for any one of them, and `world-dungeons.mjs --blind` measures that. The tests, the balance and the pictures use these hands: `node scripts/verify/world-lords.mjs --lord=fox [--party] [--hard] [--level=low]` takes one picture of every blow and counts the draws.
+
+## The rift in the open field
+
+For one minute more foes stand up in one of the camps, and every one that falls fills a bar whose next reward is shown. It is behind the flag `rift`.
+
+- `src/world/rift.ts` holds the rules. A region has at most one (`Zone.rift`) and steps it. A foe counts for whoever would be paid for it in the field (`Zone.earned`), and a bar pays whoever has a share of a tenth of its foes, of two at most. It opens the places that a crowd at the camp opens anyway, so a frame is as long as before. It is saved with the region while it is open, and each reward has a receipt of its own, named by the tick at which the rift began.
+- `Frame.rift` (`RiftView`) says where it is and how long it lasts. Only whoever is near, or has a share already, is told how the bar stands.
+- `src/render/worldRift.ts` draws the golden line and takes a quarter of the light, `src/ui/WorldRift.tsx` the bar at the top, the line above the map and the mark on it.
+
+## The boards of the open world
+
+Who has the most cultivation, and which party was the fastest through each dungeon. They are behind the flag `boards`.
+
+- `src/world/boards.ts` says which boards there are (`Look`) and what a reader gets (`BoardView`). `server/world/boards.ts` has their three tables, whose version stands there alone (`boardsVersion`).
+- Nothing is ranked while somebody reads. `cleared` writes a time in the transaction that pays for the fight. `Boards` collects whose cultivation has changed and writes it down once a minute. After a start it looks once through everybody for what it has missed, five hundred at a time so that other orders go in between, and takes off whoever an older release has erased.
+- A place is the true one, so a reader sees a gap where somebody stands whom he has blocked, or who has blocked him.
+- `src/ui/WorldBoards.tsx` is the page, on the table and the tabs of the Tower's leaderboard. With the flag `hub` that leaderboard is one of its tabs. Another board needs a tab there and a `Look` of its own.
 
 ## Beyond the edge
 

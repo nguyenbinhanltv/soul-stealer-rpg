@@ -84,7 +84,7 @@ const SMOKE: SparkRecipe = { kind: 'puff', life: [0.4, 0.7], size: [0.28, 0.42],
 
 /** A flame that streams away from where it flies, drawn as `boltShape`; whoever wants to burn may have one. */
 export const FLAME_LAYOUT = { aPlace: 4, aMotion: 4, aLook: 3 } as const;
-export const flameMaterial = ({ uniforms }: Kit) =>
+export const flameMaterial = ({ uniforms }: Pick<Kit, 'uniforms'>) =>
   effectMaterial('bolts', { uNoise: uniforms.uNoise, uTint: { value: COLORS.hostile }, uDeep: { value: EMBER_DEEP }, uHis: { value: COLORS.soul }, uHisDeep: { value: SOUL_DEEP } }, VERTEX, FRAGMENT);
 
 export function boltShape(): BufferGeometry {

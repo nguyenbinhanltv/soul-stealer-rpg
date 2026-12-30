@@ -15,6 +15,9 @@ export default areaLike<typeof english>()({
   noHit: 'Cần đánh trúng một chiêu khác trước',
   noWard: 'Chưa dựng Hộ Thể',
   armsBusy: 'Tay đang giữ Hộ Thể',
+  noBeats: 'Trận chưa đánh trúng đủ',
+  circleAway: 'Trận quá xa',
+  circleShut: 'Không tới được chỗ trận',
   resting: '{n} giây',
 
   rush: 'Song Kình',
@@ -31,6 +34,9 @@ export default areaLike<typeof english>()({
   chainThrust: 'Xuyên Tâm',
   chainPush: 'Đẩy Sơn',
   chainWhirl: 'Toàn Phong',
+  shift: 'Di Trận',
+  grand: 'Đại Trận',
+  unseal: 'Khai Trận',
 
   saysCast: 'Phóng kiếm vào địch trong tầm.',
   saysThrust: 'Lao thẳng tới, đâm xuyên mọi địch trên đường.',
@@ -38,7 +44,7 @@ export default areaLike<typeof english>()({
   saysMyriad: `Đỡ, né và hạ địch làm tăng ${names.intent}, vòng trong quanh nút. Đầy thì chiêu này thay ${names.wheel}: mưa kiếm, rồi một thanh kiếm lớn bổ xuống.`,
   saysIssen: 'Đánh dồn hoặc đỡ đúng lúc làm địch sơ hở trong chốc lát. Khi đó lướt xuyên qua và chém một nhát nặng.',
   saysRush: 'Lao vào mục tiêu, đánh liên tiếp hai quyền.',
-  saysWard: 'Bắt chéo hai tay thủ thế, vẫn đi được. Chặn mọi đòn từ phía trước, trừ đòn của Quỷ Môn. Mỗi đòn chặn được nạp thêm một nấc và giữ thế lâu hơn. Đủ ba nấc thì tự bung ra. Lướt hoặc ngã thì mất thế.',
+  saysWard: 'Bắt chéo hai tay thủ thế, vẫn đi được. Chặn mọi đòn từ phía trước, trừ đòn không đỡ được như của Quỷ Môn. Mỗi đòn chặn được nạp thêm một nấc và giữ thế lâu hơn. Đủ ba nấc thì tự bung ra. Lướt hoặc ngã thì mất thế.',
   saysWard_fist: 'Bắt chéo hai tay thủ thế, vẫn đi được. Chặn mọi đòn từ phía trước, trùm đánh vào cũng chao đảo. Mỗi đòn chặn được nạp thêm một nấc và giữ thế lâu hơn. Đủ ba nấc thì tự bung ra. Lướt hoặc ngã thì mất thế.',
   saysWardOut: 'Bấm lần nữa khi đang Hộ Thể để dồn hết lực đã chặn vào địch phía trước. Càng nhiều nấc, đòn càng xa và càng nặng.',
   saysQuake: 'Đòn trúng làm đầy vòng quanh nút. Đầy thì đấm xuống đất, đánh ngã địch nhỏ xung quanh. Lát sau, đúng chỗ đó nổ lần nữa, rộng hơn.',
@@ -46,6 +52,9 @@ export default areaLike<typeof english>()({
   saysChainPush: 'Trong 4 giây sau khi Phát Kình trúng: hai quyền thấp, rồi hai tay cùng đẩy, địch nhỏ phía trước bị đẩy lùi.',
   saysChainWhirl: 'Trong 4 giây sau khi Địa Chấn trúng: hai quyền thấp, rồi xoay một vòng đánh mọi địch xung quanh.',
   saysInscribe: 'Vẽ trận phía trước để đón địch. Có thể đặt trước khi địch đến.',
+  saysShift: 'Đổi chỗ với trận cách bạn không quá 12 m. Bạn lướt tới chỗ trận, trên đường không đòn nào cản được. Trận mở lại ở chỗ bạn vừa đứng.',
+  saysGrand: 'Mỗi lần trận đánh trúng, vòng quanh nút đầy thêm một ít. Đầy thì trận nở từ 3 m ra 5 m, đánh mọi địch bên trong, và từ đó đánh mạnh hơn. Trận đã nở thì không nạp thêm.',
+  saysUnseal: 'Kết thúc trận ngay, dồn hết các đòn còn lại thành một cú nổ theo hệ của trận. Dùng càng sớm, nổ càng mạnh. Hợp nhất là khi địch sắp ra khỏi trận.',
   takesHeat: `Đủ ${names.fervor}`,
   takesIntent: `Đầy ${names.intent}`,
   takesOpening: 'Địch sơ hở',
@@ -54,6 +63,8 @@ export default areaLike<typeof english>()({
   takesRush: 'Sau Song Kình',
   takesWardOut: 'Sau Phát Kình',
   takesQuake: 'Sau Địa Chấn',
+  takesBeats: 'Đủ đòn trúng',
+  takesCircle: 'Có trận ở gần',
 
   closed: `Thế giới đang bảo trì. Bạn vẫn có thể vào ${names.tower}.`,
 });

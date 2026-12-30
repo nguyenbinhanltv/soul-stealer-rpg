@@ -53,6 +53,7 @@ import { WorldArena } from './WorldArena';
 import { clock, nameIn, whole } from './WorldBout';
 import { remaining, useArms } from './WorldRivals';
 import { WorldGate } from './WorldGate';
+import { inRift, RiftStrip } from './WorldRift';
 import { forPin, Forge, gateText, localActions, MapPanel, Party, type Team } from './WorldPanels';
 import { forms as lessons } from '../world/teaching';
 import { callingOf } from '../world/callings';
@@ -61,7 +62,7 @@ import { hasStature, profile, reached } from '../world/progression';
 import { waitingSouls } from '../world/relics';
 import { joined, listed, readSaid, say, textOf, type Word } from '../world/say';
 import { kept, useWords, wordFrame, wordsNow } from './words';
-import { chapters, WorldAdventure, type Page } from './WorldAdventure';
+import { Boards, chapters, WorldAdventure, type Page } from './WorldAdventure';
 import { WorldJournal } from './WorldJournal';
 import { HuntMap, huntOf, huntProgress, huntTask, lordTip, outingPage } from './WorldHunts';
 import { SoulScene, takenBetween, wonBetween, type Taken } from './WorldRelics';
@@ -90,7 +91,7 @@ const book: Book<Panel> = {
   arts: ['forge', 'skills', 'arts', 'workshop', 'relics', 'professions'],
   map: ['map', 'story', 'hunt', 'stable'],
   company: ['party', 'community', 'market', 'runs', 'hunts', 'versus'],
-  records: ['merits', 'memories', 'teaching'],
+  records: ['merits', 'memories', 'teaching', 'boards'],
   menu: ['help', 'settings'],
 };
 /** What is left of it in the arena. A page that is about the region, or orders something there, stays outside. */
@@ -574,6 +575,8 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
   const contributing = frame?.areaPreview && gate && frame.gate.phase === 'fight' && distance(self, places.gate) <= 22;
   const foes = frame && self ? targets(actors, frame, self, focusId.current) : [];
   const guardian = foes[0];
+  /** The bar of a rift, unless something greater stands there. */
+  const rift = !run && !duel && !trying && !frame?.practice && guardian?.kind !== 'warden' && inRift(frame?.rift) && !(gate && ['calling', 'fight'].includes(frame.gate.phase)) ? frame.rift : undefined;
   useLayoutEffect(() => {
     focusId.current = guardian?.id;
   }, [guardian?.id]);
@@ -732,6 +735,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
                   )}
                   {enabled(hero, 'auto') && <Button onClick={() => openPage('hunt')}>Tự săn</Button>}
                   {enabled(hero, 'pets') && <Button onClick={() => openPage('stable')}>Thú</Button>}
+                  {enabled(hero, 'boards') && <Boards open={openPage} />}
                 </div>
               )}
             </>
@@ -857,7 +861,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
           )}
         </>
       );
-    return <WorldAdventure {...fields} first={first.current} hall={hall} page={page} tab={tab} open={openPage} track={track} />;
+    return <WorldAdventure {...fields} first={first.current} hall={hall} page={page} tab={tab} open={openPage} near={game?.near} track={track} />;
   };
   // Keep the warning attached to the stationary boss bar, out of the lower combat area.
   const byWarden = guardian?.kind === 'warden' && !trying && !gate && !run && !duel;
@@ -1113,7 +1117,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
                               : run && run.kind !== 'hunt'
                                 ? self.hp
                                   ? run.shield
-                                    ? 'Phá thế · ' + run.alive + ' người'
+                                    ? (run.lord ? t('lords.wait') : 'Phá thế') + ' · ' + run.alive + ' người'
                                     : 'Tấn công · ' + run.alive + ' người'
                                   : 'Đã gục · Chờ đồng đội'
                                 : waiting && !frame.combat
@@ -1135,7 +1139,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
                   </div>
                 </>
               )}
-              {!trying && guardian && !gate && !(apart && duel) && (
+              {!trying && guardian && !gate && !rift && !(apart && duel) && (
                 <LordBar
                   short={!run && !duel && guardian.kind !== 'warden'}
                   foes={foes.map((a) => ({
@@ -1164,10 +1168,11 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
                   {byWarden && announcement}
                 </LordBar>
               )}
-              {frame.areaPreview && frame.area === 'shore' && (!guardian || gate) && !run && !duel && !practice && !trying && (
+              {rift && <RiftStrip rift={rift} hero={hero} />}
+              {frame.areaPreview && !rift && frame.area === 'shore' && (!guardian || gate) && !run && !duel && !practice && !trying && (
                 <WorldGate gate={frame.gate} self={self} v={v} unit={martial ? 'tu vi' : 'XP'} breaker={current(hero).pair.includes('crush')} />
               )}
-              {gate && !frame.areaPreview && (
+              {gate && !rift && !frame.areaPreview && (
                 <section className="boss hub-gate">
                   <h2 className="boss__name display">Quỷ Môn</h2>
                   {frame.gate.phase === 'fight' && (
@@ -1318,7 +1323,7 @@ export default function World({ assets, newcomer, arena = false, call }: { asset
                         ? undefined
                         : notice
                   }
-                  title={v({ ...titles, help: t(apart ? 'glossary.arena' : 'glossary.world'), arena: t('glossary.arena'), settings: t('common.settings'), relics: t('relics.title'), hunts: t('hunts.title'), map: frame.area === 'shore' ? 'Bến Đèn' : 'Băng Hồ' }[pages.at(-1)!.page])}
+                  title={v({ ...titles, help: t(apart ? 'glossary.arena' : 'glossary.world'), arena: t('glossary.arena'), settings: t('common.settings'), relics: t('relics.title'), hunts: t('hunts.title'), boards: t('glossary.leaderboard'), map: frame.area === 'shore' ? 'Bến Đèn' : 'Băng Hồ' }[pages.at(-1)!.page])}
                   at={pages.at(-1)}
                   groups={flags.hub ? { all: groupsIn(chapter), at: groupAt(chapter, pages), enter: (group) => go(() => way.enter(group)) } : undefined}
                   className={pages.at(-1)!.page === 'market' ? 'hub-market' : undefined}

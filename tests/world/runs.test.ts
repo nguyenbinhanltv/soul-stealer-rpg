@@ -12,6 +12,7 @@ import {
   court,
   covers,
   expeditions,
+  fightAt,
   omens,
   passage,
   again,
@@ -27,6 +28,7 @@ import {
 import { readSaid, say, textOf } from '../../src/world/say';
 import { distance, offset, origin, toward, type Point } from '../../src/world/shore';
 import { threatened } from '../../src/world/telegraph';
+import { lordKinds } from '../../src/world/lords';
 import { HZ, key, type Frame, type Input } from '../../src/world/protocol';
 import type { Fighter } from '../../src/world/hits';
 import { Encounter } from '../../server/world/encounter';
@@ -77,20 +79,20 @@ function footing(ground: Ground[], p: Point, goal: Point, beside: number, t: num
 /** What a careful player presses on this tick: solve the marks, guard every blow, then strike the open core. */
 function hands(r: Encounter, p: Fighter, i: number): Input {
   const v = r.view(),
-    { stage } = r,
+    { fight } = r,
     { t } = r.zone;
   const boss = r.enemies.find((e) => e.hp > 0 && v.hint.includes(e.name)) ?? r.enemies.find((e) => e.hp > 0)!;
   let source: Point = boss;
   if (v.shield) {
     const next = v.marks.filter((m) => !m.done);
-    if (next.length) source = next[stage === 1 || stage === 3 ? i % next.length : 0];
+    if (next.length) source = next[fight === 'shade' || fight === 'twins' ? i % next.length : 0];
     if (v.choice) r.choose(p, 'boat');
   }
   const way = footing(v.ground ?? [], p, source, source === boss ? 1.7 : 0.35, t) ?? p,
     d = distance(p, way),
     running = d > 0.1;
   const guard = r.enemies.some((m) => m.warn > t && m.warn - t <= 6);
-  const slash = stage === 2 && v.shield && v.hint.startsWith('Chuông sáng') && !running;
+  const slash = fight === 'ferryman' && v.shield && v.hint.startsWith('Chuông sáng') && !running;
   return {
     x: running ? (way.x - p.x) / d : 0,
     z: running ? (way.z - p.z) / d : 0,
@@ -1105,7 +1107,7 @@ it.skipIf(!process.env.WORLD_TEST_DB)('resumes after restart with one personal p
     expect(end.quests).toContain('kiln');
   }),
 );
-it.skipIf(!process.env.WORLD_TEST_DB)('pays every stage of both dungeons once, however often its receipt comes', () =>
+it.skipIf(!process.env.WORLD_TEST_DB)('pays every stage of every dungeon once, however often its receipt comes', () =>
   isolated(async (current, reopen) => {
     const token = await current().create('An'),
       { id } = await current().lookup(token);
@@ -1118,9 +1120,9 @@ it.skipIf(!process.env.WORLD_TEST_DB)('pays every stage of both dungeons once, h
     let stages = 0,
       xp = 0;
     for (const kind of Object.keys(expeditions) as Dungeon[]) {
-      const ticket = { ...spec(kind === 'kiln' ? 0 : 2, [id]) },
-        { bosses } = expeditions[kind];
-      for (const step of bosses.keys()) {
+      const ticket = { ...spec(0, [id]), kind },
+        { fights } = expeditions[kind];
+      for (const step of fights.keys()) {
         const send = (won: boolean) => {
           const passage = { ticket: { ...ticket, step }, won, earned: won ? [id] : [] };
           return current().persist([{ grants: {}, passage }], 1, []);
@@ -1138,14 +1140,15 @@ it.skipIf(!process.env.WORLD_TEST_DB)('pays every stage of both dungeons once, h
         // A door that was entered late must not take the player back either.
         await send(false);
         const h = await read(),
-          last = step === bosses.length - 1;
+          last = step === fights.length - 1;
         expect([h.xp, h.ash, h.journey!.stable!.trips.fox]).toEqual([xp, 5 * stages, stages]);
         expect(ticketFor(h, kind, Date.now())?.step).toBe(last ? undefined : step + 1);
         expect(h.journey!.runs!.clears[kind]).toBe(Number(last));
       }
     }
-    expect([stages, xp]).toEqual([5, 48 + 72]);
-    expect((await read()).journey!.runs!.medals).toEqual(['Vân than', 'Nét chuông']);
+    // The kiln, the palace and the three lords of the Tower.
+    expect([stages, xp]).toEqual([5 + 3, 48 + 72 + 3 * 26]);
+    expect((await read()).journey!.runs!.medals).toEqual(['Vân than', 'Nét chuông', ...lordKinds.map((kind) => expeditions[kind].badge)]);
   }),
 );
 it.skipIf(!process.env.WORLD_TEST_DB)('pays a helper once for each win, and starts a dropped dungeon afresh', () =>
@@ -1649,9 +1652,11 @@ it('tells on the page what the floor does, what is missing, and locks the doors 
   };
   const buttons = (html: string) =>
     [...html.matchAll(/<button[^>]*class="button[^>]*>/g)].map(([tag]) => tag.includes('disabled'));
-  expect(omens.map((text) => !!text)).toEqual([false, false, true, false, true]);
-  for (const [stage, text] of omens.entries()) {
-    const run = new Encounter(spec(stage), 0).view(),
+  expect(Object.keys(omens)).toEqual(['ferryman', 'bell', ...lordKinds]);
+  for (let stage = 0; stage < 5; stage++) {
+    const { kind, step } = spec(stage),
+      text = omens[fightAt(kind, step)],
+      run = new Encounter(spec(stage), 0).view(),
       html = page({ run });
     if (text) expect(html).toContain(text);
     expect(html).toContain('Rời ải');
@@ -1660,13 +1665,13 @@ it('tells on the page what the floor does, what is missing, and locks the doors 
   const queue = { kind: 'palace', step: 0, hard: false, language: 'vi', names: ['An'], roles: ['lead'], left: 9 };
   for (const search of [true, false]) {
     const lobby = { ...queue, ready: [false], mine: 0, search };
-    expect(page({ lobby })).toContain(omens[2]);
+    expect(page({ lobby })).toContain(omens.ferryman);
     expect(buttons(page({ lobby }))).toEqual([false, false]);
     expect(buttons(page({ lobby }, true))).toEqual([true, true]);
   }
   h.journey!.runs!.tickets = { palace: spec(4) };
   // Three doors and the checkpoint. A fight shuts them as the server would, and says why.
-  expect(page({})).toContain(omens[4]);
+  expect(page({})).toContain(omens.bell);
   expect(buttons(page({}))).toEqual([false, false, false, false]);
   expect(buttons(page({}, true))).toEqual([true, true, true, true]);
   expect(buttons(page({ combat: true }))).toEqual([true, true, true, true]);

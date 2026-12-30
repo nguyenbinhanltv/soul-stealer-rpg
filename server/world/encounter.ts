@@ -1,38 +1,29 @@
 import { PLAYER } from '../../src/game/config';
-import type { Area } from '../../src/world/build';
 import {
-  again,
   court,
   covers,
-  expeditions,
   flow,
   notice,
-  stageOf,
-  ticketHours,
   type Ground,
   type Mark,
   type Rune,
+  type Fight,
   type RunView,
   type Ticket,
 } from '../../src/world/runs';
-import { answered, weight } from '../../src/world/progression';
+import { lordSaid } from '../../src/world/relics';
 import { HZ } from '../../src/world/protocol';
+import { listed, say, textOf, type Said, type Saying } from '../../src/world/say';
 import { distance, offset, toward, type Point } from '../../src/world/shore';
 import { threatened } from '../../src/world/telegraph';
+import type { LordKind } from '../../src/world/lords';
 import type { Hit, Fighter } from '../../src/world/hits';
-import { Zone, type Mob, type Challenge } from '../../src/world/zone';
-import { Effort, idle, living } from './effort';
+import type { Mob, Zone } from '../../src/world/zone';
+import { idle, living } from './effort';
 import { fire, scorch } from './floor';
-import type { Ending, Room } from './rooms';
+import { Trial, type Stamina } from './trial';
 import { alternate } from './twins';
-import { listed, numbered, say, textOf, type Said, type Saying } from '../../src/world/say';
 
-export function chamber(t: number, id: string, areaPreview = false, area: Area = 'shore') {
-  const z = new Zone(area, id, areaPreview);
-  z.t = t;
-  z.mobs.clear();
-  return z;
-}
 /** A mark on the floor, with what it is called. */
 type Sigil = Rune & { said: Saying };
 function sigil(name: Mark, x: number, z: number): Sigil {
@@ -42,7 +33,6 @@ function sigil(name: Mark, x: number, z: number): Sigil {
 const inside = (p: Point, r: Point) => distance(p, r) <= 1.9;
 /** Seconds before the twins trade the shield. */
 const turns = { story: { alone: 10, party: 7 }, hard: { alone: 6, party: 5 } };
-
 /** The lanes of the ferryman. While his core is open the water rests between two pairs of them. */
 const lanes = { runs: 8 * HZ, rests: 5 * HZ, width: 2.8, apart: 1.7 };
 /** How fast the boat comes after whoever leads it, how far behind it stays, and how near the anchor it has to be. */
@@ -53,46 +43,25 @@ const toll = 2;
 const water = { reach: 6, width: 3, runs: HZ / 2 },
   ice = { reach: 2.4, lies: 4 * HZ, slip: 0.6, grip: 0.06 };
 const short = (n: number) => Math.round(n * 100) / 100;
-// A guardian shields itself again at these shares of its health, with the marks in another place each time.
-const guards = [[2 / 3, 1 / 3], [2 / 3, 1 / 3], [2 / 3, 1 / 3], [], [1 / 2]];
-// Set with scripts/verify/world-dungeons.mjs, so that repeating a dungeon never outpaces a hunt.
-const vigour = [5300, 6900, 5080, 3200, 7700];
-/** What each companion adds to that. The bell parts a party, so its keeper takes a little less for it. */
-const company = [0.9, 0.9, 0.9, 0.9, 0.86];
-// Each guardian of the hard difficulty also has a rule of its own, `perils` in src/world/runs.ts.
-const hardy = [1.4, 1.52, 1.55, 1.52, 1.55];
-// Rooms have their own actors, projectiles and contribution ledger. The public shore never advances their enemies.
-export class Encounter implements Challenge, Room {
-  readonly zone: Zone;
-  readonly enemies: Mob[] = [];
-  readonly start: number;
-  readonly deadline: number;
-  readonly stage: number;
-  readonly boss: string;
-  private readonly effort: Effort;
+/** The five who are fought by their marks. The lords of the Tower have rooms of their own. */
+type Guarded = Exclude<Fight, LordKind>;
+/** Where each guardian stands apart from the others. */
+type Trait = Stamina & {
+  /** Shields itself again at these shares of its health, with the marks in another place each time. */
+  guards: number[];
+};
+const traits: Record<Guarded, Trait> = {
+  keeper: { guards: [2 / 3, 1 / 3], vigour: 5300, company: 0.9, hardy: 1.4 },
+  shade: { guards: [2 / 3, 1 / 3], vigour: 6900, company: 0.9, hardy: 1.52 },
+  ferryman: { guards: [2 / 3, 1 / 3], vigour: 5080, company: 0.9, hardy: 1.55 },
+  twins: { guards: [], vigour: 3200, company: 0.9, hardy: 1.52 },
+  // The bell parts a party, so its keeper takes a little less for each of them.
+  bell: { guards: [1 / 2], vigour: 7700, company: 0.86, hardy: 1.55 },
+};
+export class Encounter extends Trial {
+  declare readonly fight: Guarded;
   private marks: Sigil[] = [];
-  private hits = new Map<string, number>();
-  private defended = new Set<string>();
   private shieldAt = new Map<string, number>();
-  hurt(id: string) {
-    this.hits.set(id, (this.hits.get(id) ?? 0) + 1);
-  }
-  get credit() {
-    return this.effort.credit;
-  }
-  proof() {
-    return Object.fromEntries(
-      this.earned().map((id) => [
-        id,
-        {
-          hits: this.hits.get(id) ?? 0,
-          ticks: this.zone.t - this.start,
-          solved: !!this.credit.get(id)?.solved,
-          defended: this.defended.has(id),
-        },
-      ]),
-    );
-  }
   /** Never more than a handful: each entry goes when its time is over. */
   private ground: Ground[] = [];
   private boat: Point = court;
@@ -104,7 +73,6 @@ export class Encounter implements Challenge, Room {
   private tolls = 0;
   /** Where everybody stood after the last tick and which way their feet were going. */
   private readonly feet = new Map<string, Point & { vx: number; vz: number }>();
-  private met = false;
   private opened = false;
   private switchAt = 0;
   private lights = 0;
@@ -116,49 +84,27 @@ export class Encounter implements Challenge, Room {
   private state: Said = [];
   private readonly names: Record<string, Saying> = {};
   private lastGuide = '';
-  ending?: string;
-  private paid: string[] = [];
   constructor(
-    readonly ticket: Ticket,
+    ticket: Ticket,
     t: number,
-    readonly guests: string[] = [],
+    guests: string[] = [],
     areaPreview = false,
   ) {
-    const z = (this.zone = chamber(t, ticket.id, areaPreview));
-    z.challenge = this;
-    const spec = expeditions[ticket.kind];
-    this.start = t;
-    this.effort = new Effort(z, t);
-    this.deadline = t + Math.floor((spec.minutes * 60 * HZ) / spec.bosses.length);
-    this.stage = stageOf(ticket.kind, ticket.step);
-    this.boss = spec.bosses[ticket.step];
-    const n = ticket.members.length;
-    const share = 1 + company[this.stage] * (n - 1),
-      max = Math.round(vigour[this.stage] * share * (ticket.hard ? hardy[this.stage] : 1));
-    const twin = this.stage === 3;
+    super(ticket, t, guests, areaPreview);
+    const max = this.stamina(traits[this.fight]);
+    const twin = this.fight === 'twins';
     for (let i = 0; i < (twin ? 2 : 1); i++) {
-      const enemy = z.spawn(this.stage === 0 || i === 1 ? 'brute' : 'warden', {
+      const enemy = this.zone.spawn(this.fight === 'keeper' || i === 1 ? 'brute' : 'warden', {
         x: court.x + (twin ? (i ? 4 : -4) : 0),
         z: court.z - 1.5,
       });
       enemy.max = enemy.hp = max;
-      this.names[enemy.id] = twin ? say(i ? 'dungeons.eastGuard' : 'dungeons.westGuard') : numbered('lord', this.stage);
+      this.names[enemy.id] = twin ? say(i ? 'dungeons.eastGuard' : 'dungeons.westGuard') : lordSaid(this.fight);
       enemy.name = textOf(this.names[enemy.id]);
       enemy.next = t + HZ * 3;
       this.enemies.push(enemy);
     }
     this.reset();
-  }
-  /** Everybody has come in before the first tick. From then on the guardian is as strong as the realms he meets. */
-  private meet() {
-    this.met = true;
-    const party = [...this.zone.people.values()],
-      power = party.reduce((sum, p) => sum + weight(p.hero).power, 0) / party.length;
-    if (power) for (const m of this.enemies) m.max = m.hp = Math.round(m.max * (1 + (power * answered) / 100));
-  }
-  /** Also true for whoever is left when the companions have fallen or gone, so no fight waits for a second one. */
-  private get alone() {
-    return [...this.zone.people.values()].filter(living).length < 2;
   }
   private reset() {
     const sign = (this.ticket.seed + this.phase) % 2 ? 1 : -1;
@@ -170,39 +116,40 @@ export class Encounter implements Challenge, Room {
     const valves = turned
       ? [sigil('northValve', 0, -5), sigil('southValve', 0, 5), sigil('eastValve', 6, 0)]
       : [sigil('westValve', -5, 2), sigil('eastValve', 5, 2), sigil('northValve', 0, -5)];
-    const glyphs = [
-      hard ? pillars : [sigil('coalPillar', this.phase ? 4 * sign : 0, 3)],
-      valves.slice(0, hard ? 3 : 2),
-      [sigil('boat', -4 * sign, turned ? -3 : 4), sigil('anchor', 4 * sign, turned ? 3 : 0)],
-      turned
+    const glyphs: Record<Guarded, Sigil[]> = {
+      keeper: hard ? pillars : [sigil('coalPillar', this.phase ? 4 * sign : 0, 3)],
+      shade: valves.slice(0, hard ? 3 : 2),
+      ferryman: [sigil('boat', -4 * sign, turned ? -3 : 4), sigil('anchor', 4 * sign, turned ? 3 : 0)],
+      twins: turned
         ? [sigil('northLamp', 0, -5), sigil('southLamp', 0, 6)]
         : [sigil('westLamp', -6, 1), sigil('eastLamp', 6, 1)],
-      [sigil('water', -4 * sign, 4), sigil('fire', 5 * sign, 1), sigil('ice', 0, -4)],
-    ];
-    this.marks = glyphs[this.stage];
+      bell: [sigil('water', -4 * sign, 4), sigil('fire', 5 * sign, 1), sigil('ice', 0, -4)],
+    };
+    this.marks = glyphs[this.fight];
     // The bell calls its three blows back the other way.
-    const back = this.stage === 4 && hard && turned;
+    const back = this.fight === 'bell' && hard && turned;
     if (back) this.marks.reverse();
     this.lights = 0;
     this.lured = false;
     this.litAt = 0;
     this.switchAt = 0;
     this.opened = false;
-    if (this.stage === 2) {
+    if (this.fight === 'ferryman') {
       this.ground = [];
       this.shifts = this.phase;
       this.pours = 0;
       this.berth = { ...this.marks[0] };
       this.moor(this.berth);
     }
-    this.state = [
-      say(hard ? 'dungeons.poundBoth' : 'dungeons.poundCoal'),
+    const orders: Record<Guarded, Said> = {
+      keeper: say(hard ? 'dungeons.poundBoth' : 'dungeons.poundCoal'),
       // Said anew on every tick, see `valves`.
-      [],
-      say(hard ? 'dungeons.catchBoat' : 'dungeons.touchBoat'),
-      say('dungeons.lightBoth'),
-      say(back ? 'dungeons.sealsBack' : 'dungeons.sealsOn'),
-    ][this.stage];
+      shade: [],
+      ferryman: say(hard ? 'dungeons.catchBoat' : 'dungeons.touchBoat'),
+      twins: say('dungeons.lightBoth'),
+      bell: say(back ? 'dungeons.sealsBack' : 'dungeons.sealsOn'),
+    };
+    this.state = orders[this.fight];
   }
   private moor({ x, z }: Point) {
     this.boat = { x, z };
@@ -290,6 +237,10 @@ export class Encounter implements Challenge, Room {
     p.x = to.x;
     p.z = to.z;
   }
+  /** Water takes everybody along who does not wear the jade of the flood dragon. */
+  private drift(p: Fighter, to: Point) {
+    if (p.worn.jade !== 'tide') this.carry(p, to);
+  }
   /** On ice the feet go on for a moment the way they went. */
   private slide(p: Fighter, icy: boolean) {
     const f = this.feet.get(p.id) ?? { x: p.x, z: p.z, vx: 0, vz: 0 },
@@ -313,17 +264,17 @@ export class Encounter implements Challenge, Room {
   private underfoot() {
     const { t, people } = this.zone;
     this.ground = this.ground.filter((g) => t < g.ends);
-    if (this.stage === 2 && !this.ground.length && t >= this.pours) this.pour();
+    if (this.fight === 'ferryman' && !this.ground.length && t >= this.pours) this.pour();
     for (const p of people.values()) {
       if (!living(p)) continue;
       let icy = false;
       for (const g of this.ground) {
         if (t < g.lands || !covers(g, p)) continue;
         if (g.kind === 'ice') icy = true;
-        else if (g.kind === 'water') this.carry(p, offset(p, g.face, (flow(g) * this.footing) / HZ));
+        else if (g.kind === 'water') this.drift(p, offset(p, g.face, (flow(g) * this.footing) / HZ));
         else if ((t - g.lands) % fire.every === 0 && scorch(this.zone, p)) this.hurt(p.id);
       }
-      if (this.stage === 4) this.slide(p, icy);
+      if (this.fight === 'bell') this.slide(p, icy && p.worn.jade !== 'tide');
     }
   }
   /** Who may close which valve changes when somebody falls, so this line is never stored. */
@@ -345,7 +296,7 @@ export class Encounter implements Challenge, Room {
   private expose() {
     this.opened = true;
     // The water of the ferryman comes to rest for a while. What the bell has called stays.
-    if (this.stage === 2) {
+    if (this.fight === 'ferryman') {
       this.ground = [];
       this.pours = this.zone.t + lanes.rests;
     }
@@ -354,7 +305,7 @@ export class Encounter implements Challenge, Room {
     for (const p of this.zone.people.values()) if (living(p)) p.hp = Math.min(p.max, p.hp + (this.ticket.hard ? 10 : 32));
   }
   private get undecided() {
-    return this.stage === 4 && !this.ending && this.lights === 3 && !this.opened;
+    return this.fight === 'bell' && !this.ending && this.lights === 3 && !this.opened;
   }
   /** The answer is written down for whoever owns the checkpoint, so a helper only gives one when nobody else stands. */
   private asked(id: string) {
@@ -370,44 +321,43 @@ export class Encounter implements Challenge, Room {
     this.effort.record(p.id, true);
     this.expose();
   }
-  step(z: Zone) {
-    if (!this.met && z.people.size) this.meet();
-    if (this.stage === 3) alternate(this.enemies, z.t, this.ticket.members.length === 1);
-    for (const p of z.people.values()) if (distance(p, court) > 12) Object.assign(p, offset(court, toward(court, p), 12));
-    if (this.won) return;
-    if (this.stage === 2 || this.stage === 4) this.underfoot();
-    if (this.stage === 3 && this.opened && z.t >= this.switchAt) {
+  protected override before(z: Zone) {
+    if (this.fight === 'twins') alternate(this.enemies, z.t, this.ticket.members.length === 1);
+  }
+  protected play(z: Zone) {
+    if (this.fight === 'ferryman' || this.fight === 'bell') this.underfoot();
+    if (this.fight === 'twins' && this.opened && z.t >= this.switchAt) {
       this.turn = 1 - this.turn;
       if (!this.enemies[this.turn].hp) this.turn = 1 - this.turn;
       const pace = turns[this.ticket.hard ? 'hard' : 'story'];
       this.switchAt = z.t + HZ * (this.ticket.members.length === 1 ? pace.alone : pace.party);
       this.state = say('dungeons.strike', { who: this.names[this.enemies[this.turn].id] });
     }
-    if (this.opened || !this.stage) return;
+    if (this.opened || this.fight === 'keeper') return;
     if (this.litAt && z.t > this.litAt) this.reset();
-    if (this.stage === 2 && this.ticket.hard && !this.lights) {
+    if (this.fight === 'ferryman' && this.ticket.hard && !this.lights) {
       this.moor(offset(court, z.t * 0.005, 5));
     }
-    if (this.stage === 2 && this.lights === 1) this.tow();
+    if (this.fight === 'ferryman' && this.lights === 1) this.tow();
     for (const p of z.people.values()) {
       if (!living(p)) continue;
       const i = this.marks.findIndex((r) => !r.done && inside(p, r));
       if (i === -1) continue;
       // In company one valve is left for a blow of the guardian. Alone they are all closed by hand.
-      if (this.stage === 1 && !this.alone && !this.lured && this.lights === this.marks.length - 1) continue;
-      if ((this.stage === 2 || this.stage === 4) && i !== this.lights) continue;
-      if (this.stage === 2 && i === 1 && !(this.moored && p.handCut && p.hitAt === z.t)) continue;
+      if (this.fight === 'shade' && !this.alone && !this.lured && this.lights === this.marks.length - 1) continue;
+      if ((this.fight === 'ferryman' || this.fight === 'bell') && i !== this.lights) continue;
+      if (this.fight === 'ferryman' && i === 1 && !(this.moored && p.handCut && p.hitAt === z.t)) continue;
       this.light(i, p.id);
-      if (this.stage === 1 && this.lights === this.marks.length) this.expose();
-      if (this.stage === 2) {
+      if (this.fight === 'shade' && this.lights === this.marks.length) this.expose();
+      if (this.fight === 'ferryman') {
         if (i === 1) this.expose();
         else {
           this.guide = p.id;
           this.tow();
         }
       }
-      if (this.stage === 3 && this.lights === 2) this.state = say('dungeons.answerRed');
-      if (this.stage === 4) {
+      if (this.fight === 'twins' && this.lights === 2) this.state = say('dungeons.answerRed');
+      if (this.fight === 'bell') {
         const next = this.marks[this.lights];
         this.state = next ? say('dungeons.next', { mark: next.said }) : say('dungeons.question');
         // The vow is made once. The second shield only asks for the three seals again.
@@ -416,33 +366,30 @@ export class Encounter implements Challenge, Room {
       }
     }
   }
-  chief(m: Mob) {
-    return this.enemies.includes(m);
-  }
   strike(m: Mob) {
     const z = this.zone,
       met = this.effort.met(m),
       turned = met.some((p) => p.guarded);
-    if (this.stage === 4) for (const { id } of met) this.defended.add(id);
+    if (this.fight === 'bell') for (const { id } of met) this.defended.add(id);
     // Nobody has to read a sign while the two answers wait on the screen.
-    if (this.stage === 4 && !this.undecided && ++this.blows % toll === 0) this.answer(m);
+    if (this.fight === 'bell' && !this.undecided && ++this.blows % toll === 0) this.answer(m);
     if (this.opened) return;
-    if (this.stage === 2 && this.lights === 1 && !turned && threatened(m, this.boat, true)) {
+    if (this.fight === 'ferryman' && this.lights === 1 && !turned && threatened(m, this.boat, true)) {
       this.marks[0].done = false;
       this.lights = this.litAt = 0;
       this.moor(this.berth);
       this.state = say('dungeons.boatStruck');
     }
-    if (!this.stage || (this.stage === 1 && !this.alone && !this.lured)) {
+    if (this.fight === 'keeper' || (this.fight === 'shade' && !this.alone && !this.lured)) {
       const i = this.marks.findIndex((r) => !r.done && threatened(m, r, true));
       if (i >= 0) {
         this.lured = true;
         this.light(i, m.target);
         if (this.lights === this.marks.length) this.expose();
-        else if (!this.stage) this.state = say('dungeons.poundLeft', { mark: this.marks.find((r) => !r.done)!.said });
+        else if (this.fight === 'keeper') this.state = say('dungeons.poundLeft', { mark: this.marks.find((r) => !r.done)!.said });
       }
     }
-    if (this.stage === 3 && this.lights >= 2) {
+    if (this.fight === 'twins' && this.lights >= 2) {
       const p = z.people.get(m.target);
       if (
         p &&
@@ -457,7 +404,7 @@ export class Encounter implements Challenge, Room {
   }
   damage(m: Mob, hits: Hit[]) {
     if (!m.hp) return 0;
-    const shield = !this.opened || (this.stage === 3 && this.enemies[this.turn] !== m);
+    const shield = !this.opened || (this.fight === 'twins' && this.enemies[this.turn] !== m);
     if (shield && !this.zone.areaPreview) return 0;
     let damage = 0;
     for (const hit of hits) {
@@ -474,10 +421,10 @@ export class Encounter implements Challenge, Room {
       this.effort.record(hit.from.id);
     }
     if (shield) return 0;
-    const floor = Math.floor(m.max * (guards[this.stage][this.phase] ?? 0));
+    const floor = Math.floor(m.max * (traits[this.fight].guards[this.phase] ?? 0));
     const dealt = Math.min(m.hp - floor, damage);
     // The last of the twins has to be uncovered with the lanterns once more.
-    const widowed = this.stage === 3 && !this.phase && m.hp <= damage;
+    const widowed = this.fight === 'twins' && !this.phase && m.hp <= damage;
     if (widowed) this.turn = 1 - this.turn;
     if (widowed || (floor && m.hp - damage <= floor)) {
       this.phase++;
@@ -485,46 +432,11 @@ export class Encounter implements Challenge, Room {
     }
     return dealt;
   }
-  get won() {
-    return this.enemies.every((m) => m.hp <= 0);
-  }
-  get kind() {
-    return this.ticket.kind;
-  }
-  get members() {
-    return this.ticket.members;
-  }
-  door(i: number) {
-    return offset(court, (i - (this.members.length - 1) / 2) * 0.32, 6);
-  }
-  settle(late: boolean) {
-    if (!this.won || late) return;
-    this.paid = this.earned();
-    if (!this.paid.length) return;
-    return {
-      passage: {
-        ticket: { ...this.ticket, expires: Date.now() + ticketHours * 3600000 },
-        won: true,
-        earned: this.paid,
-        guests: this.guests,
-        ending: this.ending,
-        proof: this.proof(),
-      },
-    };
-  }
-  farewell(id: string, how: Ending) {
-    if (how === 'left' || this.paid.includes(id)) return [];
-    const why = ({ late: 'tidings.runLate', fallen: 'tidings.runFallen', won: 'receipts.notEnough' } as const)[how];
-    return [say(why), again(this.ticket, this.guests.includes(id))];
-  }
-  earned() {
-    return this.effort.earned(this.ticket.members);
-  }
   view(id = ''): RunView {
     const choice = this.asked(id),
       waits = this.undecided && this.guests.includes(id),
       asked = choice ? say('dungeons.options') : waits ? say('dungeons.waitChoice') : this.state,
-      hint = this.stage === 1 && !this.opened ? this.valves : asked;
+      hint = this.fight === 'shade' && !this.opened ? this.valves : asked;
     return {
       kind: this.ticket.kind,
       boss: this.boss,

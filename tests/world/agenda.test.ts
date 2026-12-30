@@ -8,7 +8,8 @@ import { quest } from '../../src/world/route';
 import { marks, places } from '../../src/world/shore';
 import { drills as artDrills, equippedArt, reason, titles, walkArt } from '../../src/world/arts';
 import { deposits } from '../../src/world/workshop';
-import { hardMedal } from '../../src/world/runs';
+import { lordKinds } from '../../src/world/lords';
+import { expeditions, fights, hardMedal } from '../../src/world/runs';
 import { grade, onRoad, waypoint } from '../../src/world/animals';
 import type { Frame } from '../../src/world/protocol';
 /** Without callings every specialty is open to every fighter. */
@@ -283,6 +284,7 @@ it('leads every companion to its last grade, a mount only to places a road passe
 });
 it('opens the hard guardians after both halls and stops at their medals', () => {
   const h = hero(33500, 2, veteran);
+  unlock(h, shared.filter((f) => f !== 'lords'), 0);
   h.journey!.story.choices = [0, 0, 0, 0, 0, 0];
   const run = () => agenda(h, 1).find((s) => s.kind === 'run');
   h.quests.push('kiln');
@@ -292,6 +294,23 @@ it('opens the hard guardians after both halls and stops at their medals', () => 
   h.journey!.runs!.medals.push(hardMedal('kiln'));
   expect(run()!.title).toBe('Điện Vọng Chuông · Hiểm');
   h.journey!.runs!.medals.push(hardMedal('palace'));
+  expect(run()).toBeUndefined();
+});
+it('leads to each of the three lords in turn once both halls are told, and to the hard guardians after them', () => {
+  const h = hero(33500, 2, veteran);
+  h.journey!.story.choices = [0, 0, 0, 0, 0, 0];
+  h.quests.push('kiln', 'palace');
+  const run = () => agenda(h, 1).find((s) => s.kind === 'run');
+  for (const kind of lordKinds) {
+    const { name } = expeditions[kind];
+    // One fight, and so neither a second stage nor a checkpoint.
+    expect(run()).toMatchObject({ title: name, detail: fights[kind] + ' · Một trận', minutes: 5, far: 5, page: 'runs' });
+    h.quests.push(kind);
+  }
+  for (const kind of ['kiln', 'palace', ...lordKinds] as const) {
+    expect(run()!.title).toBe(expeditions[kind].name + ' · Hiểm');
+    h.journey!.runs!.medals.push(hardMedal(kind));
+  }
   expect(run()).toBeUndefined();
 });
 it('puts the work nearest to its next mark first every other day', () => {

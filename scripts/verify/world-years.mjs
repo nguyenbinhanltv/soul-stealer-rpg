@@ -489,7 +489,7 @@ function live(name, seed) {
       flow.ash += h.ash - before;
       used += dungeonMinutes;
       played += dungeonMinutes;
-      if (step === spec.bosses.length - 1) {
+      if (step === spec.fights.length - 1) {
         once('Vượt ' + (ticket.hard ? 'hiểm ' : '') + spec.name);
         if (kind === 'palace' && j.heritage.stone && !j.heritage.keeps.includes(3)) say('memory:light', site('dock'));
         break;

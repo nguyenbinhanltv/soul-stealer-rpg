@@ -15,6 +15,8 @@ import { freshHero } from '../../src/world/build';
 import type { Calling } from '../../src/world/callings';
 import type { Seen } from '../../src/world/crafts/craft';
 import { chain, skills, ward } from '../../src/world/crafts/fist';
+import { grand, reach } from '../../src/world/crafts/seal';
+import { array } from '../../src/world/callings';
 import { secondsOf } from '../../src/world/frames';
 import type { Frame, Pose } from '../../src/world/protocol';
 import { homeOf, skillsOf, slotsOf } from '../../src/world/skills';
@@ -154,6 +156,53 @@ describe('the buttons of a fist fighter', () => {
   });
 });
 
+describe('the buttons of a master of seals', () => {
+  const her = { ...self, calling: 'seal' } as Pose,
+    circle = (left = 5, x = 0, z = 6) => ({ id: 3, radius: 3, left, of: ['crush' as const], x, z }),
+    shown = (craft: Seen, { rests = {}, touch = false, ...more }: Partial<Frame> & { touch?: boolean } = {}) =>
+      skillsShown({ ...frame(craft, rests), area: 'shore', winter: false, iceOpen: false, ...more } as Frame, her, touch, [foe]),
+    lacking = (craft: Seen, more?: Partial<Frame>) => shown(craft, more).map(({ lacks }) => lacks);
+
+  it('are one for each slot, in the order of the keys', () => {
+    expect(shown({ charge: 0 }).map(({ slot, id }) => slot + ' ' + id)).toEqual(['q shift', 'e inscribe', 'r grand', 'f unseal']);
+    expect(face('grand', 'seal', {}, speakers.vi, plain)).toEqual({ icon: 'widen', label: 'Đại Trận' });
+    expect(face('unseal', 'seal', {}, speakers.en, plain).label).toBe('Khai Trận (circle burst)');
+  });
+
+  it('wait for a circle that she can get to, and Đại Trận for its beats too', () => {
+    expect(lacking({ charge: 100 })).toEqual(['circle', undefined, 'circle', 'circle']);
+    expect(lacking({ charge: 99, circles: [circle()] })).toEqual([undefined, undefined, 'beats', undefined]);
+    expect(lacking({ charge: 100, circles: [circle()] })).toEqual([undefined, undefined, undefined, undefined]);
+    expect(lacking({ charge: 100, circles: [circle(5, 0, reach + 1)] })).toEqual(['away', undefined, 'away', 'away']);
+    // A circle on the far bank of the lake, where only the bridge leads across. The other two need no way to it.
+    const across = skillsShown({ ...frame({ charge: 100, circles: [circle(5, 0, -20)] }), area: 'lake', winter: false, iceOpen: false } as Frame, { ...her, x: 0, z: -9 }, false, []);
+    expect(across.map(({ lacks }) => lacks)).toEqual(['shut', undefined, undefined, undefined]);
+  });
+
+  it('light up for Đại Trận alone, and thumbs have Khai Trận for as long as there is something to burst', () => {
+    expect(shown({ charge: 100, circles: [circle()] }).map(({ lit }) => lit)).toEqual([false, false, true, false]);
+    expect(shown({ charge: 100, circles: [circle()] }, { touch: true }).map(({ slot }) => slot)).toEqual(['q', 'e', 'r', 'f']);
+    expect(shown({ charge: 100 }, { touch: true }).map(({ slot }) => slot)).toEqual(['q', 'e', 'r']);
+    // Q rests for itself, whether there is a circle or not.
+    expect(shown({ charge: 0, circles: [circle()] }, { rests: { q: 180 } })[0]).toMatchObject({ rest: 180, ready: 0.5, lacks: undefined });
+  });
+
+  it('have a ring that beats fill, and one that empties with the fullest circle', async () => {
+    const rings = async (craft: Seen) => {
+      const page = await stage(() => createElement('div', null, ...(['r', 'f'] as const).map((slot) => createElement('p', { key: slot }, createElement(looks.seal.gauges![slot]!, { craft })))));
+      return page.each('P').map((p) => (p.children[0]?.children ?? []).filter(({ attributes: a }) => a.class === 'gauge__outer').map(({ attributes: a }) => parseFloat(a['stroke-dasharray']!)));
+    };
+    expect(await rings({ charge: 40 })).toEqual([[0.4], []]);
+    expect(await rings({ charge: 100, circles: [circle(2), circle(6)] })).toEqual([[1], [0.75]]);
+  });
+
+  it('say why each of them did nothing, in both languages', () => {
+    const { reasons } = looks.seal;
+    for (const why of ['circle', 'beats', 'away', 'shut'] as const) for (const say of [speakers.vi, speakers.en]) expect(say(reasons[why]!).length, why).toBeGreaterThan(3);
+    expect(speakers.vi(reasons.away!)).toBe('Trận quá xa');
+  });
+});
+
 describe('a button that cannot be used', () => {
   const draw = async (craft?: Seen, rests?: Frame['rests']) => {
     const f = { ...frame(craft, rests), area: 'shore' } as Frame;
@@ -200,13 +249,25 @@ describe('the page of techniques', () => {
     expect(names).toEqual(['Chém', 'Đỡ đòn', 'Song Kình', 'Hộ Thể', 'Phát Kình', 'Địa Chấn', 'Xuyên Tâm', 'Đẩy Sơn', 'Toàn Phong', 'Lướt']);
     for (const says of ['3,5 giây', '10 giây', 'Khi đang Hộ Thể', 'Đủ đòn trúng', 'Sau Song Kình', 'Sau Phát Kình', 'Sau Địa Chấn']) expect(list).toContain(says);
     const told = async (tab: string) => (await page({ blows: 0 }, 'fist', tab)).chosen;
-    expect(await told('ward')).toMatch(/^Hộ Thể.*Chặn mọi đòn từ phía trước, trừ đòn của Quỷ Môn/);
+    expect(await told('ward')).toMatch(/^Hộ Thể.*Chặn mọi đòn từ phía trước, trừ đòn không đỡ được như của Quỷ Môn/);
     expect(await told('ward_out')).toMatch(/^Phát Kình.*Bấm lần nữa/);
     expect(await told('quake')).toMatch(/^Địa Chấn.*ngã địch nhỏ xung quanh.*nổ lần nữa, rộng hơn/);
     // As long as the rules give him.
     for (const id of ['chain_thrust', 'chain_push', 'chain_whirl']) expect(await told(id), id).toContain(`Trong ${secondsOf(chain.window)} giây`);
     expect(speakers.en('world.saysChainPush')).toContain(`For ${secondsOf(chain.window)} seconds`);
     expect((await page(undefined, 'fist')).names).toHaveLength(4);
+  });
+  it('lists those of a master of seals', async () => {
+    const { names, list } = await page({ charge: 0 }, 'seal');
+    expect(names).toEqual(['Chém', 'Đỡ đòn', 'Di Trận', 'Bày Trận', 'Đại Trận', 'Khai Trận', 'Lướt']);
+    for (const says of ['6 giây', '8 giây', 'Đủ đòn trúng', 'Có trận ở gần']) expect(list).toContain(says);
+    const told = async (tab: string) => (await page({ charge: 0 }, 'seal', tab)).chosen;
+    // As far and as wide as the rules have it.
+    expect(await told('shift')).toMatch(new RegExp(`^Di Trận.*không quá ${reach} m`));
+    expect(await told('grand')).toMatch(new RegExp(`^Đại Trận.*từ ${array.radius} m ra ${grand.radius} m`));
+    expect(await told('unseal')).toMatch(/^Khai Trận.*càng sớm, nổ càng mạnh/);
+    expect(speakers.en('world.saysShift')).toContain(`up to ${reach} m`);
+    expect(speakers.en('world.saysGrand')).toContain(`from ${array.radius} m to ${grand.radius} m`);
   });
   it('is the old one without them, or with the old keys', async () => {
     const old = ['Chém', 'Đỡ đòn', 'Phi kiếm', 'Lướt'];
@@ -238,6 +299,7 @@ describe('the hand of a player', () => {
     const names = (['q', 'e', 'r', 'f'] as const).map((slot) => speakers.vi(nameOf(slot, handOf('sword', {})) as 'keys.thrust'));
     expect(names).toEqual(['Xuyên Vân', 'Phi kiếm', 'Kiếm Luân · Vạn Kiếm Quy Tông', 'Nhất Thiểm']);
     expect((['q', 'e', 'r', 'f'] as const).map((slot) => speakers.vi(nameOf(slot, handOf('fist', {})) as 'keys.thrust'))).toEqual(['Song Kình', 'Hộ Thể', 'Địa Chấn', 'Liên Hoàn']);
+    expect((['q', 'e', 'r', 'f'] as const).map((slot) => speakers.vi(nameOf(slot, handOf('seal', {})) as 'keys.thrust'))).toEqual(['Di Trận', 'Bày Trận', 'Đại Trận', 'Khai Trận']);
     expect(speakers.vi(nameOf('e', handOf('sword')) as 'keys.thrust')).toBe('Phi kiếm');
   });
 });

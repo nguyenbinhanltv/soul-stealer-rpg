@@ -58,8 +58,8 @@ type Entry = { order: string; owner: string | null; good: Good | null; n: number
 type Sums = Record<Kind, number>;
 const kinds: Kind[] = [...goods, 'stone', 'piece'];
 const sums = () => Object.fromEntries(kinds.map((k) => [k, 0])) as Sums;
-/** The five lords and the four pieces to pick from, once more and apart from src/world/relics.ts, as in goods.ts. */
-const lordList = "'[0,1,2,3,4]'",
+/** The lords and the four pieces to pick from, once more and apart from src/world/relics.ts, as in goods.ts. */
+const lordList = "'[0,1,2,3,4,5,6,7]'",
   firstList = `'["leaf","cloud","drop","calm"]'`;
 const twice = (list: string) =>
   `jsonb_array_length(${list})<>(SELECT count(DISTINCT v) FROM jsonb_array_elements(${list}) v)`;
@@ -352,7 +352,7 @@ export async function checkWallets(db: Client, { opening = false, refs }: { open
 }
 export type Audit = Awaited<ReturnType<typeof checkWallets>>;
 
-type Read = <T>(job: (db: Client) => Promise<T>) => Promise<T>;
+export type Read = <T>(job: (db: Client) => Promise<T>) => Promise<T>;
 /** Reads on a connection of its own that lives only as long as the job, so that nothing which saves waits for it. */
 export class Reader {
   /** How to stop each job that still reads. One promise for all of them would keep every answer until the end. */

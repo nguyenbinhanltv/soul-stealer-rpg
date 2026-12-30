@@ -5,6 +5,7 @@ import { brings, joined, numbered, say, takes, thing, type Said, type Saying } f
 import { craftOf, type Calling, type Shelf } from './callings';
 import { hasStature, weight } from './progression';
 import { forestKill, pickOpened, picks, soulShare, type Jade, type Robe } from './relics';
+import { rifted } from './rift';
 export { requireRule, RuleError } from './rules';
 import { resolveBuild, starter, type Build, type Skill } from '../game/schoolBuild';
 
@@ -181,7 +182,7 @@ export function strength(h: Hero) {
 export type Reward = {
   automatic?: import('./expedition').Stamp;
   source: string;
-  kind: 'mob' | 'gate' | 'late' | 'boss' | 'lesson';
+  kind: 'mob' | 'gate' | 'late' | 'boss' | 'lesson' | 'rift';
   pet?: import('./animals').Pet;
   study?: import('./arts').Study;
   watch?: 'east' | 'north';
@@ -191,6 +192,8 @@ export type Reward = {
   cleanVersion?: 2;
   /** Gate loss. Same fixed amount as a late win, without any other credit. */
   consolation?: true;
+  /** Which of the prizes of a rift. */
+  prize?: number;
 };
 
 export const guideWeek = (at: number) => Math.floor(at / 604800000);
@@ -217,6 +220,7 @@ export function grant(h: Hero, r: Reward, random = Math.random): Saying[] {
     flag(h, name);
     return [say(h.mastery[r.family] >= 960 ? 'receipts.lessonInk' : 'receipts.lessonPassed', { family: thing(r.family) })];
   }
+  if (r.kind === 'rift') return rifted(h, r);
   const had = picks(h);
   if (r.kind === 'mob' && r.watch && h.quests.includes('bamboo') && !h.quests.includes('gate')) {
     const mark = 'watch-' + r.watch;

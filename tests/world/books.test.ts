@@ -20,6 +20,7 @@ import { huntCredit, recordHunt } from '../../src/world/expedition';
 import { lampPrice } from '../../src/world/heritage';
 import { goods, type Good } from '../../src/world/market';
 import { deposits, stock, syncBench, techniques } from '../../src/world/workshop';
+import { prizes } from '../../src/world/rift';
 import { marks, places } from '../../src/world/shore';
 import { isolated } from './isolated';
 import { type Said, type Word, detailOf, say, textOf } from '../../src/world/say';
@@ -138,6 +139,9 @@ it('knows every other price in ash and every reward, and takes an unknown use fo
   for (const kind of ['gate', 'boss', 'late', 'mob'] as const)
     for (let n = 0; n < 7; n++)
       both(h, 'drop/' + kind + n, kind, () => grant(h, { kind, source: kind + n }, () => (n % 2 ? 0.1 : 0.9)));
+  // The bar of a rift says what it brings, and brings it.
+  const filled = prizes.map((_, prize) => both(h, 'drop/rift' + prize, 'rift', () => grant(h, { kind: 'rift', source: 'rift' + prize, prize })).ash);
+  expect(filled).toEqual(prizes.map((p) => p.ash ?? 0));
   h.journey!.hunt!.fraction = 4;
   const wild = { kind: 'mob', source: 'm', camp: 0, automatic: { run: 'r', start: 0, target: '' } } as never;
   both(h, 'drop/m', 'mob', () => huntCredit(h, wild, 1e9, () => 0.1));
@@ -164,6 +168,7 @@ it('is told about every place of the game that changes ash', () => {
     'src/world/build.ts': 2,
     'src/world/heritage.ts': 1,
     'src/world/hunts.ts': 1,
+    'src/world/rift.ts': 1,
     'src/world/runs.ts': 1,
     'src/world/workshop.ts': 5,
     'server/world/guilds.ts': 1,

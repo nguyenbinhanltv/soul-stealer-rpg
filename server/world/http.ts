@@ -1,7 +1,8 @@
 import { createServer, type IncomingMessage } from 'node:http';
 import { WebSocketServer } from 'ws';
 import { callingOf } from '../../src/world/callings';
-import { spokenTo } from '../../src/world/journey';
+import { lookOf } from '../../src/world/boards';
+import { enabled, spokenTo } from '../../src/world/journey';
 import { known } from '../../src/world/protocol';
 import { accountName, carried, readCode, same, settling, summary, taken, type Holder } from './accounts';
 import type { Purpose, SignIn } from './identity';
@@ -184,6 +185,12 @@ export function answer({
         const a = cookie(req) && (await reads.run(() => store.lookup(cookie(req))));
         if (!a || a.leaving) return reply({}, 401);
         return reply(game.known(a));
+      }
+      const board = store.boards && req.method === 'GET' && lookOf(/^\/world\/boards\?of=([a-z0-9-]{1,20})$/.exec(req.url ?? '')?.[1] ?? '');
+      if (board) {
+        const a = cookie(req) && (await reads.run(() => store.lookup(cookie(req))));
+        if (!a || a.leaving) return reply({}, 401);
+        return enabled(a.hero, 'boards') ? reply(await reads.run(() => store.board(a, board))) : reply({}, 404);
       }
       if (tower && req.method === 'GET') return reply(...(await reads.run(() => answerTower({ store, game, receipts }, cookie(req)))));
       if (!tower && req.url !== '/world/session') return reply({}, 404);

@@ -4,7 +4,8 @@ import { features, unlock } from '../../src/world/journey';
 import { moves, type Calling } from '../../src/world/callings';
 import { freshHero, recipes, type Family, type Hero } from '../../src/world/build';
 import type { Fighter } from '../../src/world/hits';
-import { HZ, key, type Effect, type Kind } from '../../src/world/protocol';
+import { full, skills } from '../../src/world/crafts/seal';
+import { HZ, key, slotKeys, type Effect, type Kind } from '../../src/world/protocol';
 import { camps, distance, nearer, offset, pt, type Point } from '../../src/world/shore';
 import { Zone, type Mob } from '../../src/world/zone';
 import { Encounter } from '../../server/world/encounter';
@@ -63,7 +64,7 @@ export function stand(calling: Calling, pair: [Family, Family], foes: Spot[]) {
       z.events.length = 0;
     }
   };
-  const hurt = (n = 5) => (z as unknown as { hurt(p: object, n: number): void }).hurt(p, n);
+  const hurt = (n = 5, by?: Mob) => (z as unknown as { hurt(p: object, n: number, by?: Mob): void }).hurt(p, n, by);
   /** Its stance goes at once. */
   const open = (m = mobs[0]) => z.stances.wear(m, 1e6, false, z.t);
   const frame = () => eyes.frame(z, p, 0);
@@ -73,6 +74,16 @@ export function stand(calling: Calling, pair: [Family, Family], foes: Spot[]) {
   return { ...f, craft, run, hurt, open, frame, told, came, start, mob: mobs[0], gone: () => distance(start, p) };
 }
 
+/** Which of her skills a careful master of seals uses now, between two blows of theirs: she draws, bursts the circle as soon as
+ * somebody stands in it, and before that widens it whenever she can. */
+function written(z: Zone, p: Fighter, foe: Point) {
+  const { charge, circles } = p.craft!,
+    calm = (ticks: number) => [...z.mobs.values()].every((m) => !m.hp || !nearer(m, p, 13) || (!m.warn && m.next > z.t + ticks));
+  if (z.t >= p.cast) return calm(skills.inscribe.startup) ? slotKeys.e : 0;
+  if (!circles.some((c) => distance(c, foe) < c.radius)) return 0;
+  if (charge >= full && calm(skills.grand.cancelFrom)) return slotKeys.r;
+  return calm(skills.unseal.cancelFrom) ? slotKeys.f : 0;
+}
 /** Press what a careful player would: walk up, guard the blow that is due, use the second button when it is ready. */
 function fight(z: Zone, p: Fighter, foe: Point | undefined, near = moves[p.calling].hold) {
   const d = foe ? distance(p, foe) : 0,
@@ -82,7 +93,7 @@ function fight(z: Zone, p: Fighter, foe: Point | undefined, near = moves[p.calli
   p.input = {
     x: walk * ((foe?.x ?? 0) - p.x),
     z: walk * ((foe?.z ?? 0) - p.z),
-    keys: due ? key.slash : foe && z.t >= p.cast ? key.cast : 0,
+    keys: due ? key.slash : !foe ? 0 : p.craft ? written(z, p, foe) : z.t >= p.cast ? key.cast : 0,
   };
   p.lastInput = z.t;
 }
@@ -105,7 +116,7 @@ export function clear(calling: Calling, pair: [Family, Family], camp: number, fr
   }
   return 90;
 }
-export function guardian(calling: Calling, pair: [Family, Family], stage: number, grown: boolean, preview = false, four = true) {
+export function guardian(calling: Calling, pair: [Family, Family], stage: number, grown: boolean, preview = false, four = true, whole = false) {
   const r = new Encounter(
     {
       id: randomUUID(),
@@ -122,7 +133,7 @@ export function guardian(calling: Calling, pair: [Family, Family], stage: number
     preview,
   );
   const z = r.zone,
-    p = z.join('me', fighter(calling, pair, grown, four), { x: 0, z: 33 });
+    p = z.join('me', fighter(calling, pair, grown, four, whole), { x: 0, z: 33 });
   while (z.t < 240 * HZ && !r.won && !p.dead) {
     const v = r.view(),
       boss = r.enemies.find((e) => e.hp > 0 && v.hint.includes(e.name)) ?? r.enemies.find((e) => e.hp > 0)!;
@@ -151,18 +162,18 @@ export function camping(calling: Calling, grown: boolean, four: boolean) {
     mean(pairs.flatMap((pair) => [0, 1, 2, 3, 4, 5, 6, 7].flatMap((camp) => [0, 1, 2, 3, 4, 5].map((from) => clear(c, pair, camp, from, grown, false, four)))));
   return field(calling) / field('sword');
 }
-/** And for each of the guardians. */
-export function guarding(calling: Calling, grown: boolean, four: boolean) {
-  const boss = (c: Calling) =>
+/** And for each of the guardians. `whole`: with all of his skills, against a swordsman with one. */
+export function guarding(calling: Calling, grown: boolean, four: boolean, whole = false) {
+  const boss = (c: Calling, whole = false) =>
     [0, 1, 2, 3, 4].map((stage) =>
       mean(
         pairs.map((pair) => {
-          const { won, seconds } = guardian(c, pair, stage, grown, false, four);
+          const { won, seconds } = guardian(c, pair, stage, grown, false, four, whole);
           expect(won, c + ' ' + stage + ' ' + pair).toBe(true);
           return seconds;
         }),
       ),
     );
-  const [mine, theirs] = [boss(calling), boss('sword')];
+  const [mine, theirs] = [boss(calling, whole), boss('sword')];
   return { ratios: mine.map((x, i) => x / theirs[i]), mine, theirs };
 }

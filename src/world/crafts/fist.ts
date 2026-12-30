@@ -223,7 +223,8 @@ export const fresh = () => ({
   dealt: 0,
   /** Since when it stands, how many blows it has taken, and whether he lets go as soon as he can. */
   ward: undefined as { began: number; notches: number; over: boolean } | undefined,
-  out: undefined as { began: number; notches: number } | undefined,
+  /** `asked`: he has let go of it himself, and it has not gone off because it was full. */
+  out: undefined as { began: number; notches: number; asked: boolean } | undefined,
   /** Everywhere he has struck the ground and it has not answered yet. */
   quakes: [] as { began: number; at: Point }[],
   chain: undefined as { skill: Chain; began: number; family: Family } | undefined,

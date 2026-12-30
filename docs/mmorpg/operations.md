@@ -86,13 +86,17 @@ Bài kiểm tra trình duyệt cần Chromium cho Playwright. Lệnh `pnpm verif
 | `pnpm verify:world:recovery` | Khóa ghi ngắn, tắt dịch vụ lúc trả thưởng, tắt tiến trình vùng lúc đi thuyền và dừng khi máy khách chưa xác nhận đóng. |
 | `node scripts/verify/world-storage.mjs` | Ghi 30 giao dịch mỗi giây trong 5 phút và phục hồi sang PostgreSQL thứ hai. Đặt `HK_OLD_WORLD` bằng đường dẫn bản dịch vụ trước để thử hạ phiên bản trên bản sao. |
 | `pnpm verify:world:response` | Tự dựng gói có đồng hồ đo riêng. Mặc định 200 đòn cho từng cặp RTT và độ dao động, tổng cộng 1.600 đòn. Thêm `--log=response-clock` để đặt tên bộ kết quả. |
-| `pnpm verify:world:balance` | Mô phỏng 60 chuyến, mỗi chuyến 20 phút, cho 1, 2 và 4 kiếm sĩ ở từng tuyến. Thêm `--sizes=1,2,4,8` để thử tám người cùng bãi. Báo cáo so thu nhập của các cặp xuất phát cùng cấp. Phần `projection` ước tính riêng tác động của tốc độ, mức đông và lượt cổng trượt lên tiền thưởng. |
+| `pnpm verify:world:balance` | Mô phỏng 60 chuyến, mỗi chuyến 20 phút, cho 1, 2 và 4 kiếm sĩ ở từng tuyến. Thêm `--sizes=1,2,4,8` để thử tám người cùng bãi, `--rifts` để có khe nứt mười phút một lần. Báo cáo so thu nhập của các cặp xuất phát cùng cấp. Phần `projection` ước tính riêng tác động của tốc độ, mức đông và lượt cổng trượt lên tiền thưởng. |
 | `node scripts/verify/world-arena.mjs` | Hai trình duyệt thật đấu với nhau trong Võ Đài, mỗi bên trễ 150 ms cả đi lẫn về: vào từ màn vào game và từ Thế Giới Mở, mời, xem Lực chiến, đấu, mất mạng 4 giây rồi nối lại, kết quả, trở về chỗ cũ. Cần hai bản dựng ở hàng dưới. |
 | `node scripts/verify/world-arena-rounds.mjs` | Hai trình duyệt thật đi từ trang Võ Đài tới kết quả theo mọi cách: tìm trận, mời bạn từ Thế Giới Mở và từ sảnh, đấu bóng, người lệch quá 10%, mất mạng ở hiệp hai, bỏ cuộc, hết giờ và hòa. Bài tự dựng một bản máy chủ có hiệp 8 giây để chạy xong trong khoảng bốn phút. Thêm tên để chạy vài cách, ví dụ `lost,shadow`. Cần bản dựng web ở hàng dưới. |
 | `node scripts/verify/world-arena-load.mjs` | Sức chứa của tiến trình Võ Đài và của hàng chờ. Xem [Võ Đài](#võ-đài). |
 | `node scripts/verify/world-duels.mjs` | Máy đấu giả lập đo ba lớp trong Võ Đài: tỉ lệ thắng khi ngang sức ở ba mức tay nghề, độ dài trận, và bên yếu hơn thắng bao nhiêu khi kém 5, 10 và 20% Lực chiến. Chia việc cho nhiều tiến trình, khoảng một phút, lâu hơn khi máy bận. In ra các ô ngang sức ngoài 45–55%, và báo lỗi vì chúng nếu có `--strict`. Thêm `--edge` để so người dựa mép sàn với chính người đó ở giữa sàn, khoảng năm phút với `--games=400`. Thêm `--falls` để đo khi cờ `falls` bật. |
 | `node scripts/verify/world-hunts.mjs` | Máy đấu giả lập đi trọn ải săn ở ba cấp, ba lớp, tổ 1, 2 và 4. Báo lỗi khi một cấp cho tu vi mỗi giờ hơn cấp dưới quá 15%, khi vượt mức của phụ bản, khi quay đầu sớm lại lợi hơn, hoặc khi một mình không đi hết được. `--worn=ember,twin` mặc cặp áo và ngọc mạnh nhất, nên chạy cả hai lần. Khoảng một phút, lâu hơn khi máy bận. |
-| `node scripts/verify/world-hunt-load.mjs` | Đo một tiến trình vùng chở được bao nhiêu ải săn cùng lúc. Cần `pnpm build:world`. |
+| `node scripts/verify/world-hunt-load.mjs` | Đo một tiến trình vùng chở được bao nhiêu ải săn cùng lúc. Cần `pnpm build:world`. Thêm `--behind=fox` (hoặc `dragon`, `giant`, `kiln`, `palace`) để đo phòng của phụ bản đó, `--size=1` để đo phòng một người. |
+| `node scripts/verify/world-lords.mjs --lord=fox` | Đánh một thủ lĩnh của Tháp bằng trình duyệt, chụp từng đòn vào `artifacts/world-play/` và đếm số lần vẽ. Thêm `--party` cho bốn người, `--hard`, `--level=low`, `--seconds=400`. Cần bản dịch vụ và bản web đã dựng như trên. Trận chưa xong khi hết giờ thì lệnh báo lỗi, ảnh vẫn được giữ. |
+| `node scripts/verify/world-rift.mjs` | Một khe nứt từ đầu tới cuối trong game thật, ở Bến Đèn rồi ở Băng Hồ: một máy tính, một điện thoại và hai người giúp. So thanh thưởng với sổ và chụp lúc mở, lúc giữa, lúc đóng. `--area=shore` chỉ chạy một vùng, `--lang=en` cho chữ tiếng Anh. Khoảng ba phút, cần hai bản dựng ở hàng dưới. |
+| `node scripts/verify/world-memory.mjs --lords=dragon,giant,fox` | Cân bộ nhớ đồ họa ở mức Thấp khi bốn người đánh từng thủ lĩnh, rồi xem mô hình có được trả lại không. Bỏ `--lords` thì đo cả Bến Đèn ở mọi mức. |
+| `node scripts/verify/world-dungeons.mjs --kinds=dragon,giant,fox` | Đo thời gian và thu nhập mỗi giờ của phụ bản với ba lớp, 1 tới 4 người. Thêm `--each` để đo lần lượt từng áo và ngọc. |
 | `node scripts/verify/world-hunt-rooms.mjs` | Hai trình duyệt, một máy tính và một điện thoại, đi ải săn: trang và cấp còn đóng, tìm người, xác nhận, năm chặng, thủ lĩnh, về bến. Rồi một chuyến nữa mất mạng ba giây, quay lại và rời ải. `--part=solo --grade=2 --small` chụp trọn một chuyến ải Cực trên điện thoại. Cần cả hai bản dựng của thế giới mở. |
 | `pnpm build:world && pnpm build:world:web` | Dựng hai bản dùng cho các lệnh đo trong trình duyệt bên dưới. |
 
@@ -246,6 +250,49 @@ Cờ `hunts` trong `WORLD_FEATURES` mở ải săn ba cấp, cần có `realm`. 
 - **Khi dừng.** Máy chủ dừng giữa ải thì ải kết thúc, mọi người về Bến Đèn. Chặng đã xong đã được ghi, chặng dở không trả. Số của ải cũng đã ghi, nên ải sau vẫn khác.
 - **Theo dõi.** `/metrics` có thêm `hunts` (`on`, `limit`).
 - **Rút lại.** Bỏ `hunts` khỏi `WORLD_FEATURES` rồi khởi động lại. Tu vi, tro, nguyên liệu và sổ ải săn được giữ, mở lại thì đi tiếp. Không có thay đổi cấu trúc dữ liệu.
+
+### Ba thủ lĩnh của Tháp
+
+Cờ `lords` trong `WORLD_FEATURES` mở phụ bản Vực Rồng, Đồi Xương và Động Hồ Ly. Cờ cần có `runs`, thêm `relics` thì mới có dị bảo và hồn. Cờ đang tắt trên bản công khai. Luật và số đo nằm ở [Nhịp cày](expansion-balance.md#lords).
+
+- **Chỗ.** Phòng chạy trong tiến trình Bến Đèn như hai phụ bản cũ. Người trong phòng vẫn giữ một chỗ của vùng.
+- **Sức chở.** Đo ngày 29/12/2026 trên i5-12400F, bản Hiểm, thêm bốn người ngoài bãi. Số trong bảng là p95 của một tick, ngưỡng của vùng là 12 ms:
+
+  | Phòng × người | Giao Long | Vạn Cốt | Cửu Vĩ Hồ | Điện Vọng Chuông | Ải săn |
+  | --- | ---: | ---: | ---: | ---: | ---: |
+  | 12 × 4 | 3,4 ms | 3,0 ms | 3,6 ms | 3,5 ms | 3,7 ms |
+  | 24 × 4 | 5,6 ms | 5,1 ms | 5,7 ms | 5,8 ms | 5,9 ms |
+  | 48 × 4 | – | – | 10,6 ms | – | – |
+  | 48 × 1 | – | – | 3,4 ms | – | 3,6 ms |
+  | 96 × 1 | – | – | 5,8 ms | – | 6,3 ms |
+
+  Chi phí theo số người, khoảng 0,05 ms mỗi người, không theo số phòng. `WORLD_LIMIT` đã giới hạn số người nên phòng thủ lĩnh không cần giới hạn riêng. Chưa đo trên máy chủ thật.
+- **Trang.** Mô hình của một thủ lĩnh chỉ được tải khi trang đang mở đúng cửa đó, và được trả lại một phút sau khi rời. Bốn người với một thủ lĩnh ở mức Thấp giữ 81 trong 150 MB.
+- **Khi dừng.** Máy chủ dừng giữa trận thì trận kết thúc, không trả công, mọi người về Bến Đèn. Ở đây chỉ có một trận nên không có điểm lưu. Mất kết nối quá 30 giây thì rời phòng, đồng đội đánh tiếp.
+- **Rút lại.** Bỏ `lords` khỏi `WORLD_FEATURES` rồi khởi động lại. Dị bảo và hồn đã nhận vẫn được giữ và vẫn có tác dụng khi còn cờ `relics`, chỉ ba cánh cửa đóng lại. Không có thay đổi cấu trúc dữ liệu. Nếu phải về bản dịch vụ trước khi có ba phụ bản này: bản cũ vẫn mở được nhân vật và bỏ qua áo ngọc nó không biết, nhưng phép kiểm sổ của nó sẽ báo sai số 5, 6, 7 trong danh sách thủ lĩnh đã thắng.
+
+### Khe nứt
+
+Cờ `rift` trong `WORLD_FEATURES` cho khe nứt 60 giây mở ngoài bãi, ở Bến Đèn và Băng Hồ. Cờ cần có `realm`. Cờ đang tắt trên bản công khai. Luật nằm ở [rift.ts](../../src/world/rift.ts), số đo ở [Nhịp cày](expansion-balance.md#rift).
+
+- **Chỗ.** Mỗi vùng tự giữ một khe nứt, không có phòng và không có tiến trình riêng. Quái đứng lên ở tám chỗ dự phòng mà bãi đó vốn có, nên khung gửi đi không dài thêm.
+- **Lịch.** Mười phút một lần, tính từ lúc khe trước mở hoặc từ lúc khởi động. Tới giờ, máy chủ rút một trong các bãi đang có người tự tay đánh. Không ai đánh thì chờ. Quỷ Môn đang gọi hoặc đang đánh thì cũng chờ.
+- **Khi dừng.** Khe đang mở được lưu cùng vùng, mỗi phần thưởng có một biên nhận riêng mang mốc giờ mở của khe, nên khởi động lại không mất và không trả hai lần, kể cả khi một bản cũ chạy xen giữa. Lúc không có khe nào mở thì không lưu gì thêm.
+- **Bản xem trước.** Khe nứt là một chỗ chung của cả vùng, nên khi có danh sách `WORLD_PREVIEW` thì nó không mở cho ai.
+- **Rút lại.** Bỏ `rift` khỏi `WORLD_FEATURES` rồi khởi động lại. Khe đang mở biến mất, phần đã nhận được giữ. Không có thay đổi cấu trúc dữ liệu.
+
+### Bảng xếp hạng thế giới mở
+
+Cờ `boards` trong `WORLD_FEATURES` cho bảng Võ cảnh và bảng thời gian từng phụ bản. Cờ cần có `realm`, trang chỉ có mục Phụ bản khi cờ `runs` cũng bật. Cờ đang tắt trên bản công khai. Bảng không trao thưởng gì ngoài thứ hạng.
+
+- **Võ cảnh.** Xếp theo tu vi, bằng nhau thì ai đạt trước đứng trên. `world_board_realm` được ghi mỗi phút, chỉ gồm những người vừa đổi tu vi. Lần đầu sau khi khởi động, máy chủ đọc hết kiếm sĩ một lượt trên kết nối đọc và lấy thời điểm đạt từ biên nhận. Mỗi lần nó chỉ đọc 500 người rồi ghi phần còn thiếu, nên các lượt lưu khác vẫn xen vào giữa, và phần đã ghi được giữ nếu phần sau lỗi. Đo trên máy ngày 30/12/2026: với 20.000 nhân vật cỡ 2,6 KB, lượt đầu mất 1,5 giây và một lượt lưu khác chờ lâu nhất 35 ms; với 100.000 nhân vật rất nhỏ là 3,6 giây và 28 ms.
+- **Phụ bản.** Cộng thời gian giao đấu của mọi trận trên cùng một phiếu, chia theo số người và độ khó. `world_board_stage` giữ các trận của phiếu còn dở, `world_board_time` giữ lần nhanh nhất của mỗi nhóm. Cả hai được ghi trong đúng giao dịch trả thưởng.
+- **Không có thời gian** khi nhóm đổi người giữa chừng, khi có khách vào giúp ở phụ bản nhiều trận, hoặc khi trận đầu thắng từ trước lúc bật cờ. Máy chủ không đoán. Những lần thua rồi đánh lại không bị cộng vào.
+- **Đọc.** `GET /world/boards?of=realm` hoặc `?of=kiln-hard-2`, cần phiên đăng nhập. Mỗi bảng có 50 dòng đầu và dòng của chính người đọc. Người chặn nhau không thấy tên nhau, thứ hạng vẫn là thứ hạng thật nên có thể thiếu một số.
+- **Xóa kiếm sĩ.** Tên rời mọi bảng trong cùng giao dịch xóa, cả khi cờ tắt. Thời gian của nhóm ở lại với những người còn lại. Nếu bản trước xóa kiếm sĩ trong lúc quay lại, bản mới gỡ họ khỏi các bảng trong phút đầu sau khi khởi động với cờ bật.
+- **Bảng dữ liệu phiên bản 10.** Ba bảng trống được tạo khi khởi động, dù cờ bật hay tắt, không sửa bảng cũ. Số này chỉ nằm ở `boardsVersion` trong [boards.ts](../../server/world/boards.ts). Bản trước vẫn chạy và ghi bên cạnh.
+- **Bản xem trước.** Với danh sách `WORLD_PREVIEW`, chỉ người trong danh sách mở được trang, nhưng bảng ghi mọi người.
+- **Rút lại.** Bỏ `boards` khỏi `WORLD_FEATURES` rồi khởi động lại. Các dòng đã ghi ở lại. Khi bật lại, bảng Võ cảnh tự bù phần thiếu, còn lượt phụ bản trong lúc tắt thì không có thời gian.
 
 ## Đo sức chứa
 

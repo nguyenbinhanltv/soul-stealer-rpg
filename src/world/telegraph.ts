@@ -2,6 +2,7 @@ import type { TelegraphState } from '../game/types';
 import { HZ, type Pose } from './protocol';
 import { attacks, quake } from './warden';
 import { lane } from './bouts';
+import { isLord } from './lords';
 import { array } from './callings';
 import { moveOf, notice, second, warning } from './moves';
 import { distance, offset, toward, type Point } from './shore';
@@ -21,6 +22,8 @@ const draws = (a: Pose) => a.calling === 'seal' && (a.anim === 'cast' || a.anim 
 export const drawnAt = (a: Pose) => offset(a, a.face, a.radius);
 
 export function threatened(a: Pose, p: Point, targeted: boolean) {
+  // Their blows are told apart from them, see lords.ts.
+  if (isLord(a.kind)) return false;
   if (quake(a)) return distance(a, p) <= a.radius;
   if (draws(a)) return distance(drawnAt(a), p) <= array.radius;
   if (rushes(a)) {

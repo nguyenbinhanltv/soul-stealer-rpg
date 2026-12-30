@@ -1,6 +1,7 @@
 import type { Vector3 } from 'three';
 import type { Strength } from '../engine/settings';
-import type { CutForm, TelegraphState } from '../game/types';
+import type { CutForm } from '../game/types';
+import type { Sign } from './vfx/telegraphs';
 import { SLASH } from '../game/config';
 import { array, moves, type Calling } from '../world/callings';
 import { combos } from '../world/moves';
@@ -18,6 +19,7 @@ import { ascend, WorldFists, type Run, type Stance } from './worldFists';
 import { WorldFlights } from './worldFlights';
 import { WorldInk, inkFor, shareFor } from './worldInk';
 import { WorldKit } from './worldKit';
+import { SealSkills } from './worldSealSkills';
 import { WorldSeals } from './worldSeals';
 import { WorldSword, type Field } from './worldSword';
 import { InkStroke } from './worldStroke';
@@ -48,6 +50,8 @@ interface Craft {
   /** What the region, or his own page ahead of it, says of a skill by its stage, and that one was broken off. An echo of what he
    * has seen already only confirms it. */
   act(e: Effect, now: number, share: number): void;
+  /** The same of somebody whose effects are not to be seen, for what lies on the ground all the same. */
+  unseen?(e: Effect, now: number): void;
   broken?(e: Effect, now: number): void;
   clear?(): void;
   draw?(now: number, still: boolean): void;
@@ -87,7 +91,7 @@ export class WorldEffects {
     this.fists = new WorldFists(kit, light);
     this.seals = new WorldSeals(kit, light);
     this.sword = new WorldSword(kit, light, ctx, blades, this);
-    this.crafts = { sword: this.sword, fist: new FistSkills(kit, light, this.fists, this), seal: this.seals };
+    this.crafts = { sword: this.sword, fist: new FistSkills(kit, light, this.fists, this), seal: new SealSkills(kit, light, this.seals, this) };
     this.flights = new WorldFlights(ctx, kit, blades);
     this.ink = new WorldInk(kit);
     this.stroke = new InkStroke(ctx.scene);
@@ -130,7 +134,10 @@ export class WorldEffects {
       const close = d < 4,
         visibility = shareFor(e, allies),
         side = e.remote && !e.hostile ? 'others' : 'own';
-      if (!visibility) continue;
+      if (!visibility) {
+        if (e.type === 'act') this.crafts[e.by ?? 'sword'].unseen?.(e, now);
+        continue;
+      }
       whose.own = side === 'own';
       this.ink.hit(e, now);
       const fist = e.by === 'fist',
@@ -243,7 +250,7 @@ export class WorldEffects {
     this.seals.held(ward, this.kit.now);
   }
   /** Whatever it draws keeps out of the way of warnings. `still`: for eyes that bear no motion. */
-  draw(dt: number, player: Point, fields: readonly TelegraphState[], danger: boolean, warned = false, still = false) {
+  draw(dt: number, player: Point, fields: readonly Sign[], danger: boolean, warned = false, still = false) {
     const { kit } = this;
     kit.begin(dt, player, fields, danger, still);
     this.flights.draw(kit.now);

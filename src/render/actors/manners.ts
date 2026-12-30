@@ -28,7 +28,9 @@ export const PARRIES = ['parry_1', 'parry_2'] as const;
 export const THIRDS = { fall: 'slash_3', thrust: 'thrust', whirl: 'whirl', rise: 'rise' } as const satisfies Record<CutForm, string>;
 /** What only a fist fighter has, besides his rush. */
 const FISTS = ['ward', 'ward_hold', 'ward_out', 'quake', 'chain_thrust', 'chain_push', 'chain_whirl'] as const;
-export type Clip = (typeof SLASHES)[number] | (typeof THIRDS)[CutForm] | 'run' | 'prowl' | 'title' | 'idle' | 'dash' | 'ride' | 'cast' | 'point' | 'point_home' | 'recall' | 'hurt' | 'death' | 'iai_windup' | 'iai' | 'issen' | 'myriad' | 'awaken' | 'sheathe' | 'poised' | 'draw' | 'guard' | 'bear' | 'rush' | 'inscribe' | (typeof PARRIES)[number] | (typeof FISTS)[number];
+/** What only a master of seals has, besides drawing her circle. */
+const SEALS = ['shift', 'grand', 'unseal'] as const;
+export type Clip = (typeof SLASHES)[number] | (typeof THIRDS)[CutForm] | 'run' | 'prowl' | 'title' | 'idle' | 'dash' | 'ride' | 'cast' | 'point' | 'point_home' | 'recall' | 'hurt' | 'death' | 'iai_windup' | 'iai' | 'issen' | 'myriad' | 'awaken' | 'sheathe' | 'poised' | 'draw' | 'guard' | 'bear' | 'rush' | 'inscribe' | (typeof PARRIES)[number] | (typeof FISTS)[number] | (typeof SEALS)[number];
 
 /**
  * How he bears himself between his moves: a stance for a fight, two more paces, a turn on the spot to either side, a fall,
@@ -143,8 +145,15 @@ const fists: Record<(typeof FISTS)[number], Way> = {
   chain_whirl: { fade: 0.06, by: 'action', weighs: true, instead: 'whirl' },
 };
 
+/** All of them take the whole of her. */
+const seals: Record<(typeof SEALS)[number], Way> = {
+  shift: { fade: 0.05, by: 'action', weighs: true, instead: 'dash' },
+  grand: { fade: 0.08, by: 'action', weighs: true, instead: 'cast' },
+  unseal: { fade: 0.06, by: 'action', weighs: true, instead: 'cast' },
+};
+
 /** He himself, his reflection, and whoever the player is in the open world for as long as not everybody there moves as he does. */
-export const tower: Manner = { torso: CORE.torso, twist: { most: 1.2, back: 2.1, forth: 1.75 }, toes: 0.18, states: { ...ronin, ...bearing, ...fists } };
+export const tower: Manner = { torso: CORE.torso, twist: { most: 1.2, back: 2.1, forth: 1.75 }, toes: 0.18, states: { ...ronin, ...bearing, ...fists, ...seals } };
 
 /** What everybody in the open world does alike, some of it just as in the tower. */
 const { cast, dash, death, hurt, idle, issen, myriad, parry_1, parry_2, prowl, run, slash_1, slash_2, slash_3, thrust, title } = ronin;
@@ -171,7 +180,7 @@ const calling = (toes: number, states: Partial<Record<State, Way>>): Manner => (
 /** The three callings of the open world, by their models. */
 export const manners = {
   // He also stands in for the other two while their models are on their way.
-  ronin: calling(0.18, { issen, myriad, rush: { ...rush, instead: 'thrust' }, inscribe: { ...inscribe, instead: 'cast' }, ...fists }),
+  ronin: calling(0.18, { issen, myriad, rush: { ...rush, instead: 'thrust' }, inscribe: { ...inscribe, instead: 'cast' }, ...fists, ...seals }),
   vophu: calling(0.2, { rush, prowl, parry_2, ...fists }),
-  transu: calling(0.18, { inscribe, prowl, parry_2 }),
+  transu: calling(0.18, { inscribe, prowl, parry_2, ...seals }),
 };

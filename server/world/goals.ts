@@ -2,13 +2,18 @@ import { randomInt, randomUUID } from 'node:crypto';
 import type { Hero } from '../../src/world/build';
 import { fresh, huntPrompt, numbers, refusal, type Grade } from '../../src/world/hunts';
 import { allowed, isNext, readyPrompt, ticketFor, ticketHours, type Dungeon, type LobbyView, type Ticket } from '../../src/world/runs';
+import { isLord } from '../../src/world/lords';
 import { requireRule } from '../../src/world/rules';
 import type { Saying } from '../../src/world/say';
 import type { Settlement } from '../../src/world/zone';
+import { DragonRoom } from './dragon';
+import { GiantRoom } from './giant';
+import { FoxRoom } from './fox';
 import { Encounter } from './encounter';
 import { HuntRoom } from './huntRoom';
 import type { Room } from './rooms';
 
+export const lordRooms = { dragon: DragonRoom, giant: GiantRoom, fox: FoxRoom };
 type Guest = { id: string; hero: Hero };
 type Shown<T> = T extends unknown ? Pick<T, Extract<keyof T, 'kind' | 'step' | 'hard' | 'grade'>> : never;
 /** What a party gathers for at the dock. */
@@ -54,7 +59,7 @@ export const dungeon = (kind: Dungeon, step: number, hard: boolean): Goal => ({
     };
     const guests = party.filter((p) => !owners.includes(p)).map((p) => p.id);
     return {
-      room: new Encounter(ticket, t, guests, areaPreview),
+      room: isLord(kind) ? new lordRooms[kind](ticket, t, guests, areaPreview) : new Encounter(ticket, t, guests, areaPreview),
       entry: { passage: { ticket, won: false, earned: [], guests } },
     };
   },

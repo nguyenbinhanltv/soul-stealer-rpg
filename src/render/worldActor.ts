@@ -17,7 +17,9 @@ import type { Weapon } from '../world/build';
 import { jadeOf, robeOf } from '../world/looks';
 import type { Jade } from '../world/relics';
 import type { Calling } from '../world/callings';
+import { glide, skills as seals } from '../world/crafts/seal';
 import { isWay, skills, ways } from '../world/crafts/sword';
+import { isLord, type LordKind } from '../world/lords';
 import { moveOf } from '../world/moves';
 import { greetingClip, greetingTicks, HZ, type Pose } from '../world/protocol';
 import { Bearing, CALM, ROUND } from './actors/bearing';
@@ -44,7 +46,7 @@ import { dress, put, type Dress } from './worldRobes';
 /** Who is drawn for each calling. All of them share the ronin's joints. */
 export const figures = { sword: 'ronin', fist: 'vophu', seal: 'transu' } as const satisfies Record<Calling, AssetName>;
 export type Figure = Exclude<(typeof figures)[Calling], 'ronin'>;
-type Model = Exclude<Pose['kind'], 'dummy'> | Figure;
+type Model = Exclude<Pose['kind'], 'dummy' | LordKind> | Figure;
 /** What each of them fights with. The ronin's sword is part of him. */
 const weapons: Record<Figure, Record<Weapon, string>> = {
   vophu: { reed: 'vophu_cloth', sun: 'vophu_sun', mist: 'vophu_mist' },
@@ -92,7 +94,8 @@ export class WorldCast {
 
   /** What somebody is drawn with. Until his own model is there, everybody looks like the ronin. */
   modelOf({ kind, calling }: Pick<Pose, 'kind' | 'calling'>): Model {
-    if (kind === 'dummy') return 'husk';
+    // A lord of the Tower is drawn by himself, see worldLords.ts.
+    if (kind === 'dummy' || isLord(kind)) return 'husk';
     const figure = kind === 'ronin' ? figures[calling ?? 'sword'] : kind;
     return this.assets.has(figure) ? figure : kind;
   }
@@ -201,6 +204,7 @@ const instead: Partial<Record<string, State>> = {
   ...{ rush: 'thrust', inscribe: 'cast', fall: 'hurt', stagger: 'hurt' },
   ...{ ward: 'guard', ward_hold: 'guard', ward_hit: 'guard', ward_out: 'thrust', quake: 'slash_3' },
   ...{ chain_thrust: 'thrust', chain_push: 'thrust', chain_whirl: 'whirl' },
+  ...{ shift: 'dash', grand: 'cast', unseal: 'cast' },
 };
 export function clipOf(a: Pick<Pose, 'calling' | 'anim'>, has: (clip: string) => boolean) {
   const { anim } = a;
@@ -535,9 +539,10 @@ export class WorldActor {
 
   /** One of the skills takes him along in this very picture. */
   private carried(anim: string) {
-    if (!isWay(anim)) return false;
-    const { from, to } = ways[anim],
-      frame = this.progress * skills[anim].total;
+    const seal = anim === 'shift';
+    if (!seal && !isWay(anim)) return false;
+    const { from, to } = seal ? glide : ways[anim],
+      frame = this.progress * (seal ? seals[anim] : skills[anim]).total;
     return frame >= from && frame <= to + 1;
   }
 
