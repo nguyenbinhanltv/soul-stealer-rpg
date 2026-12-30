@@ -9,7 +9,7 @@
     "url": "git+https://github.com/nguyenbinhanltv/soul-stealer-rpg.git"
   },
   "bugs": "https://github.com/nguyenbinhanltv/soul-stealer-rpg/issues",
-  "license": "MIT",
+  "license": "Apache-2.0",
   "author": "nguyenbinhanltv (https://github.com/nguyenbinhanltv)",
   "type": "module",
   "packageManager": "pnpm@9.15.9",
