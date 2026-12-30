@@ -6,7 +6,7 @@ import { addBlade, dropWeakest, updateArsenal } from './arsenal';
 import { letFly } from './bolts';
 import { createBlade, rememberPose, setBladePhase } from './blade';
 import { beginOffer, bless } from './blessings';
-import { callingOf } from './callings';
+import { callingOf, CALLINGS } from './callings';
 import { ARMS, DUEL, INTERMISSION, MAX_BLADES, rankFrom, SOUL, TICK, VOLLEY } from './config';
 import { updateCores } from './cores';
 import { callCrane, mournFor, rememberCrane, updateCrane } from './crane';
@@ -31,6 +31,7 @@ import { countDown } from './math';
 import { advanceOmen, seekLight } from './omens';
 import { swear } from './oaths';
 import { advanceOrdeal, beginOrdeal } from './ordeal';
+import { standFast } from './fist';
 import { freeOrbs, updateOrbs } from './orbs';
 import { restInPeace, updatePlayer } from './player';
 import { drainFervor, refreshMultipliers } from './progression';
@@ -196,6 +197,7 @@ function play(w: World, input: PlayerInput, foesMove: boolean): void {
   weighFervor(w);
   refreshMultipliers(w);
   gatherIntent(w, heard);
+  standFast(w, heard);
 }
 
 /** After the fall the pond goes on living without its ronin. */
@@ -335,6 +337,7 @@ function reset(w: World, seed: number, blades: BladeSet, calling: CallingId = 's
   delete state.school;
   delete state.stance;
   delete state.decoy;
+  delete state.fist;
   w.glass = false;
   w.arts = undefined;
   w.bufferedAim = undefined;
@@ -364,12 +367,13 @@ function reset(w: World, seed: number, blades: BladeSet, calling: CallingId = 's
   Object.assign(state.rank, { index: 0, points: 0, floor: 0, next: rankFrom(1), tempered: 0 });
   Object.assign(state.stats, { time: 0, kills: 0, bossKills: 0, merges: 0, damageDealt: 0, damageTaken: 0 });
   Object.assign(state.wave, { number: 1, remaining: 0, phase: 'intermission', timer: 0 });
+  callingOf(w).begins?.(w);
   clearField(w);
   changeSeason(w, state.biome, null);
 }
 
-function showTitle(w: World): void {
-  reset(w, w.state.seed, TITLE_BLADES);
+function showTitle(w: World, calling: CallingId = 'sword'): void {
+  reset(w, w.state.seed, CALLINGS[calling].blades ? TITLE_BLADES : [], calling);
   w.state.phase = 'title';
 }
 
@@ -381,9 +385,12 @@ function show(w: World, page: Exhibit, acting: boolean): void {
 
 function startRun(w: World, options: RunOptions = {}): void {
   const { state } = w;
-  const { seed = state.seed + 1, calling } = options;
-  const { arms = 'pair', biome = state.biome } = isDaily(seed) ? dailyTerms(seed) : options;
-  const { blades, health, intent } = ARMS[arms];
+  const { seed = state.seed + 1, calling = 'sword' } = options;
+  const { arms: chosen = 'pair', biome = state.biome } = isDaily(seed) ? dailyTerms(seed) : options;
+  // Whoever has no blades has no arms to choose from either.
+  const armed = CALLINGS[calling].blades;
+  const arms = armed ? chosen : 'pair';
+  const { blades, health, intent } = armed ? ARMS[arms] : { blades: [], health: 0, intent: 0 };
   reset(w, seed, blades, calling);
   state.arms = arms;
   state.player.maxHp += health;
@@ -487,6 +494,7 @@ export function createSim(): Sim & { capture():()=>void; windows():ReturnType<ty
         delete w.state.school;
         delete w.state.stance;
         delete w.state.decoy;
+        delete w.state.fist;
         Object.assign(w.state,restored.state);
         Object.assign(w,restored,{state:w.state,events:[]});
       };
@@ -495,7 +503,7 @@ export function createSim(): Sim & { capture():()=>void; windows():ReturnType<ty
     drainEvents: (reuse) => drain(w,reuse),
     startRun: (options) => startRun(w, options),
     startDuel: (kind, seed) => startDuel(w, kind, seed),
-    toTitle: () => showTitle(w),
+    toTitle: (calling) => showTitle(w, calling),
     show: (page, acting) => show(w, page, acting),
     // The trial of the day is the same for everybody.
     setBiome: (biome) => {

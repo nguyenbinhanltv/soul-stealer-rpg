@@ -1,6 +1,7 @@
 /** The ronin's three cuts, what his step makes of the third, the one he draws, and the swings of those who fight him. */
 import { SOUL_COLOR } from '../palette';
 import type { CutForm, GameEvent, SimState } from '../../game/types';
+import { cuts } from '../bladed';
 import type { SceneSystem } from '../contracts';
 import type { Kit } from './kit';
 import { PIERCED, thrustNeedle } from './needles';
@@ -310,7 +311,7 @@ export function createSlashes(kit: Kit): SceneSystem {
   return {
     name: 'vfx.slashes',
     onEvent(event, sim) {
-      if (event.type === 'slash') slash(event);
+      if (event.type === 'slash' && cuts(sim)) slash(event);
       else if (event.type === 'landed') splashDown(event);
       else if (event.type === 'sheathe') fling(event);
       else if (event.type === 'sheathed') click(event);

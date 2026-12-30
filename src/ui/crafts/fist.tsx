@@ -44,4 +44,7 @@ export const fist: Look = {
   lit: (id, _, usable) => usable && id !== 'rush' && id !== 'ward',
   gauges: { e: Ward, r: Blows, f: Link },
   Meters,
+  shares: { e: ({ ward }) => ward && standing(ward), r: charged, f: ({ link }) => (link ? Math.min(1, link[1] / chain.window) : 0) },
+  undoes: { slash: ['world.chainWhirl'], pierce: ['world.rush', 'world.chainThrust'], crush: ['world.rush', 'world.quake', 'world.wardOut', 'world.chainPush'] },
+  ends: 'f',
 };

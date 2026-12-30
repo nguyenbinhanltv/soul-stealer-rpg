@@ -60,7 +60,7 @@ try {
       states++;
     }
     if (written(again.state) !== written(sim.state)) throw new Error(`Run ${run} ends otherwise`);
-    const [a, b] = [was, is].map(({ replay }) => JSON.stringify(replay(tape, seed, 216_000)));
+    const [a, b] = [was, is].map(({ replay }) => written(replay(tape, seed, 216_000)));
     if (a !== b) throw new Error(`Run ${run} comes to ${a} and to ${b}`);
     played++;
   }

@@ -7,6 +7,7 @@
 import { PlaneGeometry, type Color } from 'three';
 import { BLADES, ICE } from '../../game/config';
 import type { GameEvent } from '../../game/types';
+import { cuts } from '../bladed';
 import type { SceneSystem } from '../contracts';
 import { FAMILY_COLORS, STORM_COLOR } from '../palette';
 import { RingBatch } from './batch';
@@ -276,10 +277,10 @@ export function createScars(kit: Kit): SceneSystem {
 
   return {
     name: 'vfx.scars',
-    onEvent(event) {
+    onEvent(event, sim) {
       switch (event.type) {
         case 'slash':
-          return slash(event);
+          return cuts(sim) ? slash(event) : undefined;
         case 'bladeImpact':
           return landed(event);
         case 'recallCleave':

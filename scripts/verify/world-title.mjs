@@ -113,7 +113,9 @@ try {
     const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
     return Array.from({ length: 3 }, () => replay(bytes, seed, ticks));
   }, reference);
-  for (const result of replays) assert.deepEqual(result, reference.outcome);
+  // It was recorded before anybody could choose a calling.
+  const outcome = { ...reference.outcome, details: { calling: 'sword', ...reference.outcome.details } };
+  for (const result of replays) assert.deepEqual(result, outcome);
   console.log('Chromium replayed the original arena tape three times', reference.commit, reference.ticks, reference.rules);
   // A tab from before a release asks for files that are gone. It has to say so, not go blank. The words of the open world are
   // in such a file as well, so they are gone together with the page, or alone.

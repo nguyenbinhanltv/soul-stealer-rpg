@@ -1,4 +1,5 @@
 /** A body falls in two: a hair of light where the blade went through, and what spills once the halves part. */
+import { cuts } from '../bladed';
 import type { SceneSystem } from '../contracts';
 import { ENEMIES } from '../../game/config';
 import { Severed, STANDS, type Cut } from '../severed';
@@ -33,8 +34,8 @@ export function createSevered(kit: Kit): SceneSystem {
 
   return {
     name: 'vfx.severed',
-    onEvent(event) {
-      const cut = severed.read(event);
+    onEvent(event, sim) {
+      const cut = severed.read(event, !cuts(sim));
       if (cut) part(cut);
     },
     update() {},

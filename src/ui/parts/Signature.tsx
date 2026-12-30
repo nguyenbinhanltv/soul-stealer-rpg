@@ -6,6 +6,7 @@ import { useT } from '../../i18n/useT';
 import type { Entry } from '../../net/ladder';
 import { ordinalIn } from '../format';
 import { useHud, type GameCommands } from '../store';
+import { fighting } from '../voice';
 import { Button } from './Button';
 import { LineForm } from './LineForm';
 import { refusalOf } from './refusals';
@@ -19,6 +20,7 @@ function placing(t: Say, { all, day, week }: Standing): string {
 
 function News({ entry, name }: { entry: Entry; name: string }) {
   const t = useT('tower');
+  const calling = useHud((s) => fighting(s.hand.calling));
   switch (entry.state) {
     case 'sending':
       return t('board.sending');
@@ -26,6 +28,8 @@ function News({ entry, name }: { entry: Entry; name: string }) {
       return t('board.checking');
     case 'apart':
       return t('board.apart');
+    case 'untaken':
+      return t('board.untaken', { name: t(`glossary.${calling}`) });
     case 'refused':
       return refusalOf(t, entry.reason);
     case 'placed': {

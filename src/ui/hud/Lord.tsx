@@ -7,11 +7,14 @@ import { ofLord } from '../lords';
 import { ActionHint } from '../parts/Button';
 import { LordBar } from '../parts/LordBar';
 import { useHud } from '../store';
+import { useVoice } from '../voice';
 import { FAREWELL_MS } from './BossBar';
+import { useLook } from './Skills';
 
 /** The art he is calling on, or else that he stands open, or else what they call him. */
 function Line({ epithet }: { epithet: string }) {
-  const t = useT('tower');
+  const t = useVoice();
+  const ends = useLook()?.ends ?? 'dash';
   const art = useHud((s) => s.boss?.art ?? null);
   const open = useHud((s) => s.boss?.open ?? false);
   const last = useHud((s) => s.last);
@@ -26,7 +29,7 @@ function Line({ epithet }: { epithet: string }) {
   if (last || open) {
     return (
       <span>
-        {t(last ? 'fight.kneels' : 'fight.reels')} <ActionHint action="dash" />
+        {t(last ? 'fight.kneels' : 'fight.reels')} <ActionHint action={last ? ends : 'dash'} />
       </span>
     );
   }

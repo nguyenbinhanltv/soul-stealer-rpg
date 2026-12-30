@@ -3,6 +3,7 @@ import { Color, Vector3 } from 'three';
 import { CRESCENT } from '../../game/config';
 import { isPassing } from '../../game/issen';
 import { isPiercing } from '../../game/thrust';
+import { cuts } from '../bladed';
 import type { SceneSystem } from '../contracts';
 import type { Kit } from './kit';
 import { RIBBON } from './ribbons';
@@ -37,7 +38,9 @@ export function createTrails(kit: Kit): SceneSystem {
       const { now } = clock;
       const eye = camera.position;
       const { player } = sim;
-      if (player.action === 'slash' && player.actionTime > player.actionDuration * (swingOf(player).start - DRAW_IN)) {
+      // Bare hands leave wind and dust, see fists.ts.
+      const armed = cuts(sim);
+      if (armed && player.action === 'slash' && player.actionTime > player.actionDuration * (swingOf(player).start - DRAW_IN)) {
         if (now - lastSwing > 0.05) katana.clear();
         katana.record(now, anchors.bladeBase, anchors.bladeTip);
         if (ctx.env.accents) {
@@ -59,7 +62,7 @@ export function createTrails(kit: Kit): SceneSystem {
         edge.draw(ribbons, now, eye, edgeLook);
       } else edge.clear();
 
-      if (player.action === 'dash' || isPassing(player) || isPiercing(player)) {
+      if (armed && (player.action === 'dash' || isPassing(player) || isPiercing(player))) {
         if (now - lastDash > 0.05) rush.clear();
         body.copy(anchors.root).setY(RUSH.height);
         rush.record(now, body, body);

@@ -9,11 +9,10 @@ import { gift, hasStature, meterSaid, periodSaid, profile, rankSaid, realms, wei
 import type { Frame, Pose } from '../world/protocol';
 import { numbered, say, thing } from '../world/say';
 import { number as figure, useLines, useWords } from './words';
-import { looks } from './crafts';
+import { BLOWS, looks } from './crafts';
 import { ActionHint, Button } from './parts/Button';
 import { Icon } from './parts/icons';
 import { Mark } from './parts/Mark';
-import { BLOWS } from './WorldHub';
 import { craftOf } from './worldHud';
 import { Might } from './WorldMight';
 

@@ -19,10 +19,13 @@ export default area({
   lotus: 'lotus',
   swords: 'swords',
   bones: 'bones',
+  aftershock: 'aftershock',
+  twinforce: 'returning force',
   storm: 'storm',
   moonlit: 'moonlit',
   tide: 'tide',
   mail: 'mail',
+  upheaval: 'quaking force',
 
   husk: 'husk',
   wisp: 'wisp',
@@ -42,6 +45,11 @@ export default area({
   bamboo: 'bamboo',
   ferry: 'ferry',
   army: 'army',
+
+  rush: 'Song Kình',
+  burst: 'Hộ Thể',
+  quake: 'Địa Chấn',
+  chain: 'Liên Hoàn',
 
   cleave: 'cleave',
   leap: 'leap',

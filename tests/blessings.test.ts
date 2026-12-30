@@ -105,7 +105,7 @@ describe('three lotuses', () => {
     field.sim.debug.offer();
     expect(lotusesOf(field).map(({ blessing, level }) => `${blessing}${level}`).sort()).toEqual(['bones1', 'swords2']);
     for (let i = 0; i < 4; i++) for (const id of BLESSING_ORDER) field.sim.debug.bless(id);
-    expect(Object.values(field.state.blessings)).toEqual(BLESSING_ORDER.map(() => MAX_BLESSING));
+    expect(BLESSING_ORDER.map((id) => field.state.blessings[id])).toEqual(BLESSING_ORDER.map(() => MAX_BLESSING));
     field.sim.debug.offer();
     expect(field.state.offer).toBeNull();
   });

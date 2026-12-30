@@ -1,18 +1,18 @@
 import { useState } from 'react';
 import type { Marker } from '../../engine/replayIndex';
 import type { Say } from '../../i18n';
-import { useT } from '../../i18n/useT';
 import { pointed } from '../format';
 import { inWords } from '../notices';
 import { Button } from '../parts/Button';
 import { useHud, type GameCommands } from '../store';
+import { useVoice } from '../voice';
 
 const FILTERS = ['All', 'Damage', 'Input', 'Technique'] as const;
 
 const told = (t: Say, m: Marker) => (m.category === 'Damage' ? t('run.harm', { damage: m.damage, foe: t(`short.${m.by}`) }) : t(`run.${m.act}`));
 
 export function Replay({ game }: { game: GameCommands }) {
-  const t = useT('tower');
+  const t = useVoice();
   const [filter,setFilter]=useState<string>('All');
   const view = useHud(s => s.replay);
   const note = useHud(s => s.checkpointNote);

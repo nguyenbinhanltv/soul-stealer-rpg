@@ -4,6 +4,7 @@ import { isWading } from '../../game/ice';
 import type { AttackId, EnemyKind, EnemyState } from '../../game/types';
 import type { RenderContext, SceneSystem } from '../contracts';
 import { HOSTILE_COLOR } from '../palette';
+import { cuts } from '../bladed';
 import { Severed } from '../severed';
 import type { Shape } from './body';
 import { Crests } from './crests';
@@ -93,7 +94,7 @@ export function createEnemies(ctx: RenderContext, kinds: readonly CrowdKind[], w
   return {
     name: 'enemies',
     onEvent(event, sim) {
-      const cut = severed.read(event);
+      const cut = severed.read(event, !cuts(sim));
       if (cut) views.get(cut.enemyId)?.sever(cut, sim.enemies.find(({ id }) => id === cut.enemyId)?.height ?? 1);
       if (event.type !== 'enemyAttack') return;
       const light = LAMPLIGHT[event.attack];
