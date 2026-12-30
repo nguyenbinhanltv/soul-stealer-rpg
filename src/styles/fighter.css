@@ -195,6 +195,7 @@
     display: none;
   }
   .lobby__box:has(> .lobby__calling) {
+    row-gap: 0;
     margin-right: calc(-1 * var(--space-6));
   }
   .lobby__calling ~ .lobby__seasons {
