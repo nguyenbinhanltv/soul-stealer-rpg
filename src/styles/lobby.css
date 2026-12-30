@@ -843,8 +843,9 @@
   .lobby__seasons .button {
     font-size: var(--type-4);
   }
-  /* The way back takes two lines at most, or what stands under it would reach into the groups. */
-  .lobby__seasons:has(> .button) {
+  /* The way back takes two lines at most, or what stands under it would reach into the groups. With the callings over it
+     the whole box makes room for it: see fighter.css. */
+  .lobby__box:not(:has(> .lobby__calling)) > .lobby__seasons:has(> .button) {
     gap: var(--space-3);
     margin-right: calc(var(--space-6) * -1);
   }
