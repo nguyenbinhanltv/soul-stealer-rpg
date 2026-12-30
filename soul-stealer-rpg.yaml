@@ -1,4 +1,4 @@
-# scripts/k3s.sh writes this file to the branch `deploy`, with a commit id in place of afff3a133ef37c8d8e539c375f3ecc8eb1974a12.
+# scripts/k3s.sh writes this file to the branch `deploy`, with a commit id in place of 50a3fc639a268b16a9eab8ceeb0f5ee3d0082417.
 #
 # The leaderboard. Argo CD never removes it, not even when it returns to a version without one.
 apiVersion: v1
@@ -44,7 +44,7 @@ spec:
         seccompProfile: { type: RuntimeDefault }
       containers:
         - name: web
-          image: ghcr.io/nguyenbinhanltv/soul-stealer-rpg:afff3a133ef37c8d8e539c375f3ecc8eb1974a12
+          image: ghcr.io/nguyenbinhanltv/soul-stealer-rpg:50a3fc639a268b16a9eab8ceeb0f5ee3d0082417
           ports:
             - { name: http, containerPort: 8080 }
           securityContext:
@@ -69,7 +69,7 @@ spec:
             - { name: tmp, mountPath: /tmp }
         # It has no readiness probe on purpose: while the leaderboard is down, the game goes on.
         - name: board
-          image: ghcr.io/nguyenbinhanltv/soul-stealer-rpg:afff3a133ef37c8d8e539c375f3ecc8eb1974a12-board
+          image: ghcr.io/nguyenbinhanltv/soul-stealer-rpg:50a3fc639a268b16a9eab8ceeb0f5ee3d0082417-board
           ports:
             - { name: board, containerPort: 8081 }
           env:
@@ -77,6 +77,8 @@ spec:
             - name: RECEIPT_KEY
               valueFrom:
                 secretKeyRef: { name: soul-stealer-rpg-receipt, key: RECEIPT_KEY, optional: true }
+            # It asks there when the seasons are. As long as WORLD_FEATURES below has no `season`, there are none.
+            - { name: WORLD_URL, value: "http://soul-stealer-rpg-world:8092" }
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -236,7 +238,7 @@ spec:
         seccompProfile: { type: RuntimeDefault }
       containers:
         - name: world
-          image: ghcr.io/nguyenbinhanltv/soul-stealer-rpg:afff3a133ef37c8d8e539c375f3ecc8eb1974a12-world
+          image: ghcr.io/nguyenbinhanltv/soul-stealer-rpg:50a3fc639a268b16a9eab8ceeb0f5ee3d0082417-world
           ports:
             - { name: world, containerPort: 8092 }
           env:
