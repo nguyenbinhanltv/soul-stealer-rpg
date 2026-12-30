@@ -81,6 +81,8 @@ export class WorldEffects {
   private readonly ink: WorldInk;
   private readonly stroke: InkStroke;
   private readonly traces = new Traces();
+  /** Whose cut the stroke of ink waits for. */
+  private inks?: string;
   /** Where everybody is. The view says so once it knows. */
   field = nobody;
   /** Whether his own finishing cut leaves a stroke of ink. */
@@ -129,15 +131,18 @@ export class WorldEffects {
   trace(e: Effect, self: Point, whose: string, allies?: Strength) {
     const { now } = this.kit,
       own = !e.remote || !!e.hostile;
+    this.inks = this.inksOf(e) ? whose : this.inks === whose ? undefined : this.inks;
     if (this.traces.crowd(own, now) < CROWD.cuts) this.traces.add(whose, own, now, now + (e.lands ?? 0), () => this.receive([e], self, allies));
   }
   /** It does not land after all. */
   fails(whose: string) {
     this.traces.fails(whose, this.kit.now);
+    if (this.inks === whose) this.stroke.lands(-Infinity);
   }
   /** It lands in so many seconds after all. */
   lands(whose: string, seconds: number) {
     this.traces.lands(whose, this.kit.now + seconds);
+    if (this.inks === whose) this.stroke.lands(this.kit.now + seconds);
   }
   /** What his weapon leaves in the air stays as it is in the picture `next` seconds from now, for so many seconds. */
   stop(whose: string, next: number, seconds: number) {
@@ -195,8 +200,7 @@ export class WorldEffects {
       if (e.type === 'swing' && e.by && !e.hostile && cuts[side]++ < CROWD.cuts) this[fist ? 'fists' : 'seals'].strike(e, now, visibility);
       else if (e.type === 'swing' && e.to && (!e.by || e.hostile) && !e.told && cuts[side]++ < CROWD.cuts)
         this.cut(e, e.to, visibility * (0.55 + 0.45 * this.light.flash), d < 0.85 ? 1 : close ? 0.62 : 0.35);
-      // It is the trace of a blade. Fists and brushes have a finish of their own.
-      if (this.pure && !e.remote && !e.by && e.type === 'swing' && e.amount === 3 && e.to)
+      if (this.inksOf(e) && e.to)
         this.stroke.cut(e, toward(e, e.to), now + (e.lands ?? 0), reachOf(e, e.to), e.form === 'wide');
       if ((e.type === 'cast' && !seal) || e.type === 'soul' || e.type === 'bolt') this.flights.launch(e, now, allies);
       if (e.type === 'hit' || e.type === 'death' || e.type === 'parry' || e.type === 'heal' || e.type === 'fall') {
@@ -290,6 +294,10 @@ export class WorldEffects {
   /** Trấn Lộ of an array master, asked for on every frame before draw(). */
   held(ward: Point) {
     this.seals.held(ward, this.kit.now);
+  }
+  /** Whether this cut leaves a stroke of ink. It is the trace of a blade: fists and brushes have a finish of their own. */
+  private inksOf({ type, remote, by, amount, told }: Effect) {
+    return this.pure && type === 'swing' && !remote && !by && amount === 3 && !told;
   }
   /** Whatever it draws keeps out of the way of warnings. `still`: for eyes that bear no motion. */
   draw(dt: number, player: Point, fields: readonly Sign[], danger: boolean, warned = false, still = false) {

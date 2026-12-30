@@ -552,7 +552,7 @@ export class WorldView {
       },
     );
     if (a.anim === 'fall' && this.falls.touches(a, tick) && distance(a, this.predicted) < 19) {
-      const remote = (!own && a.kind === 'ronin') || undefined;
+      const remote = !own || undefined;
       this.effects.thud(root.position, !!this.map?.winter, remote && !link.frame?.duel ? 0.5 : 1);
       this.hears({ type: 'swing', x: a.x, z: a.z, heard: thud, remote }, link.frame!);
     }

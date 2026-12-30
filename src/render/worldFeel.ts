@@ -13,8 +13,12 @@ const RESTS = 3;
 /** Seconds for which the region may still tell of a cut that has been shown, and for which a blade flies at the most. */
 const ECHO = 0.5;
 const FLIES = 1.3;
-/** Metres that whoever is hit may be from where he was seen last. */
+/** Seconds after the press in which the region's word on his own move is still about that one. His page waits a good deal less for it,
+ * and over a bad line has shown all of the move by itself before it comes. */
+const ANSWERS = 0.6;
+/** Metres that whoever is hit may be from where he was seen last, and whoever strikes. */
 const NEAR = 0.9;
+const FAR = 2;
 
 type Shake = NonNullable<Marks['shake']>;
 /** What it needs of the view. */
@@ -31,9 +35,23 @@ export type Told = {
   shake(shake: Shake, face: number): void;
 };
 /** A move that somebody is in: which of the three cuts it is, and what has been told of its trace. */
-type Use = { blow: Blow; cut: number; trace?: Effect };
+type Use = {
+  blow: Blow;
+  cut: number;
+  trace?: Effect;
+  /** In a match: the tick for which the region has announced the blow. It says so only until then. */
+  strikes?: number;
+  /** The region was first to say that it has landed. */
+  told?: boolean;
+  /** And what it says of that has come. */
+  echoed?: boolean;
+  /** His own page has shown all of it already. */
+  over?: boolean;
+};
 type Struck = { until: number; rests: number; pose: string };
 const poseOf = ({ anim, until }: Pose) => anim + '/' + until;
+/** Whether this is the same cut of the same person, as far as the region says who has struck. */
+const alike = (a: Effect, b: Effect) => a.amount === b.amount && a.by === b.by && !a.remote === !b.remote && (!a.remote || distance(a, b) < FAR);
 
 export class WorldFeel {
   private readonly uses = new Map<string, Use>();
@@ -43,6 +61,10 @@ export class WorldFeel {
   /** Cuts that have been shown, and blades that fly. */
   private shown: { e: Effect; at: number }[] = [];
   private blades: { to: Point; at: number }[] = [];
+  /** Cuts that the region has told of before anybody was seen in them. */
+  private early: { e: Effect; at: number }[] = [];
+  /** The last move that his own page has begun by itself. */
+  private mine?: { use: Use; name: string | number; at: number };
   constructor(private readonly tell: Told) {}
 
   reset() {
@@ -51,6 +73,8 @@ export class WorldFeel {
     this.aimed.clear();
     this.shown = [];
     this.blades = [];
+    this.early = [];
+    this.mine = undefined;
   }
 
   /** Somebody is gone. */
@@ -82,31 +106,34 @@ export class WorldFeel {
         use = undefined;
       }
       if (!move) return 0;
-      if (!use) this.uses.set(a.id, (use = { blow: new Blow(move), cut: blowOf(a.anim) }));
-      // In a match the region says when it lands. Until then he takes longer than the table has it.
-      const announced = a.warn > 0 && a.until > a.warn,
-        pace = announced ? 1 : move.total / Math.max(1, seconds * HZ),
-        now = announced ? move.startup + tick - a.warn : progress * move.total,
-        { blow, cut } = use,
+      // In a match the region says when it lands. What his own page takes him to do by itself strikes nobody there.
+      const announced = a.warn > 0 && a.until > a.warn;
+      if (frame.duel && !announced && use?.strikes === undefined) return 0;
+      if (!use) this.uses.set(a.id, (use = this.begin(a, at, move, me, tick, all)));
+      if (announced && (use.strikes === undefined || tick < use.strikes)) use.strikes = a.warn;
+      const { blow, cut, strikes, told, over } = use,
+        { feel, marks, startup, total } = move,
+        // Until an announced blow lands he takes longer than the table has it, and from then on what is left of his time.
+        pace = strikes === undefined ? total / Math.max(1, seconds * HZ) : tick < strikes ? 1 : (total - startup) / Math.max(1, a.until - strikes),
+        now = strikes === undefined ? progress * total : startup + (tick - strikes) * pace,
         before = blow.frame,
         own = a.id === me,
-        remote = own ? undefined : true,
-        { feel, marks } = move;
+        remote = own ? undefined : true;
       const passes = (at: number) => before < at && now >= at && now < at + TRACE,
-        lands = move.startup,
-        left = (lands - now) / pace / HZ;
-      if (feel.swing && !turns && passes(0)) this.hear(a, at, feel.swing, remote, frame);
-      if (cut && passes(lands - TRACE)) {
+        left = (startup - now) / pace / HZ;
+      if (feel.swing && !turns && !told && !over && passes(0)) this.hear(a, at, feel.swing, remote, frame);
+      if (cut && !told && !over && passes(startup - TRACE)) {
         const e: Effect = { ...swung(a, at), remote, lands: Math.max(0, left) };
         if (remote && frame.duel?.opponents.includes(a.id)) e.hostile = true;
         use.trace = e;
         this.shown.push({ e, at: performance.now() / 1000 });
         this.tell.trace(e, a.id);
-      } else if (use.trace && before < lands) this.tell.lands(a.id, left);
-      const push = own && feel.push;
+        // A picture that comes late shows it as it lands, and not as it was a while after.
+      } else if (use.trace && !told && before < startup) this.tell.lands(a.id, Math.max(-1 / HZ, left));
+      const push = own && !over && feel.push;
       if (push && passes(push.at)) this.tell.shake(push, a.face);
       return blow.to(now, pace, (nth) => {
-        const met = this.meets(a, nth, at, me, frame, all);
+        const met = !over && this.meets(a, nth, at, me, frame, all);
         if (!met || !feel.holds[nth]) return met;
         if (cut) this.tell.stops(a.id, feel.holds[nth] / HZ);
         // The skills say themselves when they shake the view, but not a cut, and not a rush without the others.
@@ -117,11 +144,42 @@ export class WorldFeel {
     };
   }
 
+  /** He is seen in this move for the first time. */
+  private begin(a: Pose, at: Point, move: Use['blow']['move'], me: string, tick: number, all: readonly Pose[]): Use {
+    const now = performance.now() / 1000,
+      own = a.id === me,
+      cut = blowOf(a.anim),
+      name = cut || a.anim,
+      // His page runs ahead as long as he is not shown as the region has him.
+      ahead = own && !all.includes(a),
+      use: Use = { blow: new Blow(move), cut };
+    // The word on this one can only have come if it has landed by now.
+    if (cut && !ahead && a.until - tick <= move.total - move.startup) {
+      const nth = this.early.findIndex(({ e }) => alike(e, { ...swung(a, at), remote: !own }));
+      if (nth >= 0) use.told = use.echoed = !!this.early.splice(nth, 1);
+    }
+    if (ahead) this.mine = { use, name, at: now };
+    else if (own) {
+      const { mine } = this;
+      this.mine = undefined;
+      if (mine?.name === name && now - mine.at < ANSWERS) {
+        use.over = true;
+        // The word on its landing takes as long as this one did.
+        const { trace, echoed } = mine.use;
+        if (echoed) use.echoed = true;
+        else if (trace) this.shown = [...this.shown.filter(({ e }) => e !== trace), { e: trace, at: now }];
+      }
+    }
+    return use;
+  }
+
   /** He does something else now. Whether he had not struck yet. */
-  private breaks(id: string, { blow, trace }: Use) {
+  private breaks(id: string, use: Use) {
+    const { blow, trace, told } = use;
     this.uses.delete(id);
     if (blow.frame >= blow.move.startup) return false;
-    if (trace) {
+    if (this.mine?.use === use) this.mine = undefined;
+    if (trace && !told) {
       this.tell.fails(id);
       this.shown = this.shown.filter(({ e }) => e !== trace);
     }
@@ -144,6 +202,7 @@ export class WorldFeel {
       { events } = frame;
     this.shown = this.shown.filter(({ at }) => now - at < ECHO);
     this.blades = this.blades.filter(({ at }) => now - at < FLIES);
+    this.early = this.early.filter(({ at }) => now - at < ECHO);
     const aims = new Map<string, Aim[]>();
     for (const e of events) {
       const aim = aimOf(e),
@@ -159,13 +218,31 @@ export class WorldFeel {
       { low } = feltIn({ calling: self.calling, anim: 'slash_3' })!.feel;
     if (low && events.some((e) => e.type === 'swing' && !e.remote && e.amount === 3) && events.some(met)) this.tell.hear({ type: 'swing', x: self.x, z: self.z, heard: low });
     // Only that somebody came to it straight out of a dash is news.
-    return events.flatMap((e) => (e.type !== 'swing' || !this.told(e) ? [e] : e.chained ? [{ ...e, told: 'echo' as const }] : []));
+    return events.flatMap((e) => (e.type !== 'swing' || !this.told(e, self, all, now) ? [e] : e.chained ? [{ ...e, told: 'echo' as const }] : []));
   }
 
-  /** Whether this cut has been shown. Each of them is told once. */
-  private told(e: Effect) {
-    const nth = this.shown.findIndex(({ e: seen }) => seen.amount === e.amount && seen.by === e.by && !seen.remote === !e.remote && (!e.remote || distance(seen, e) < 2));
-    return nth >= 0 && !!this.shown.splice(nth, 1);
+  /** Whether this cut has been shown, or is now. Each of them is told once. */
+  private told(e: Effect, self: Pose, all: readonly Pose[], now: number) {
+    const nth = this.shown.findIndex(({ e: seen }) => alike(seen, e));
+    if (nth >= 0) {
+      const [{ e: seen }] = this.shown.splice(nth, 1);
+      for (const use of [...this.uses.values(), this.mine?.use]) if (use?.trace === seen) use.echoed = true;
+      return true;
+    }
+    // He is on his way with it, and his picture is late. It lands with the hit, and he has been heard to swing.
+    const by = all.find((b) => {
+        const use = b.kind === 'ronin' && (b.id === self.id) === !e.remote && this.uses.get(b.id);
+        return use && !use.echoed && use.cut === e.amount && alike({ ...swung(b, b), remote: e.remote }, e);
+      }),
+      use = by && this.uses.get(by.id);
+    if (!use) return !this.early.push({ e, at: now });
+    use.echoed = true;
+    if (!use.trace && !use.over) {
+      use.trace = e;
+      use.told = true;
+      this.tell.trace({ ...e, lands: 0 }, by.id);
+    }
+    return true;
   }
 
   /** Whoever has been hit here keeps his pose. */
