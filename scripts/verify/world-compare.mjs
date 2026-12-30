@@ -13,7 +13,7 @@ import { resolve } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import { approved, launch, watched } from './world-browser.mjs';
 import { running, until } from './world-fixture.mjs';
-import { label, pack } from '../../src/world/protocol.ts';
+import { pack } from '../../src/world/protocol.ts';
 import { marks, offset, places } from '../../src/world/shore.ts';
 
 /** The smallest phone is left to the comparison of the two builds. */
@@ -340,6 +340,8 @@ async function visit(label, options) {
       await p.page.waitForFunction(
         () => !document.querySelector('[data-leaving=true]') && !/Đang mở [^\n]*…/.test(document.body.innerText),
       );
+      // It still lies where he pressed to go in, and lights up what is there now.
+      await p.page.mouse.move(1, 1);
       for (const [width, height] of approved) {
         await p.page.setViewportSize({ width, height });
         await p.page.evaluate(() => {
@@ -555,7 +557,7 @@ async function compareHealth(p, look, sample) {
 }
 
 /** Which of the camp stands nearest to him, and that a blow is coming or has just landed, is chance in a live fight. */
-const common = [label.husk, label.brute, label.wisp];
+const common = ['Xác đuối', 'Thạch quỷ', 'Ma đèn'];
 const passing = /^(Đòn sắp tới|Trúng đòn|−\d+ HP)$/;
 /** In a fight, before Thạch Vệ, at the gate, after death and back at the dock: what stands on the screen by then. */
 async function battles(label, options, samples) {
