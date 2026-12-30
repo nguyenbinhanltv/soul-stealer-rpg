@@ -4,9 +4,10 @@ import type { CallingId } from '../types';
 import type { World } from '../world';
 import type { Blow, Calling } from './calling';
 import { fist } from './fist';
+import { seal } from './seal';
 import { sword } from './sword';
 
-export const CALLINGS: Record<CallingId, Calling> = { sword, fist };
+export const CALLINGS: Record<CallingId, Calling> = { sword, fist, seal };
 
 export const callingOf = (w: World): Calling => CALLINGS[w.state.calling];
 

@@ -23,6 +23,8 @@ export function nameOf(command: Command, hand: Hand): PlainKey {
   if (skill) return skill;
   if (hand.ground === 'world' && command === secondOf(hand)) return flags.keys && hand.calling ? `keys.${hand.calling}Skill` : 'keys.volleyWorld';
   if (hand.ground === 'world' && command === 'book' && hand.calling && hand.calling !== 'sword') return `keys.cycleTargetWorld_${hand.calling}`;
+  // His blow has the name that stands on its button, in either mode.
+  if (command === 'slash' && hand.calling && hand.calling !== 'sword') return `keys.slash_${hand.calling}`;
   return (hand.ground === 'tower' ? TOWER : WORLD)[command] ?? (`keys.${command}` as PlainKey);
 }
 

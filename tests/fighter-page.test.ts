@@ -56,7 +56,7 @@ function ring(): Field {
 
 describe('whom he sets out as', () => {
   it('is remembered, and is the swordsman for as long as nobody may choose', () => {
-    expect(CALLING_ORDER).toEqual(['sword', 'fist']);
+    expect(CALLING_ORDER).toEqual(['sword', 'fist', 'seal']);
     writeCalling('fist');
     expect(readCalling()).toBe('fist');
     allow(false);
@@ -226,7 +226,7 @@ describe('the board', () => {
   };
 
   it('is asked for no ticket and shown no run of whoever it does not take, and says so at the end', () => {
-    expect([isTaken('sword'), isTaken('fist')]).toEqual([true, false]);
+    expect(CALLING_ORDER.filter(isTaken)).toEqual(['sword']);
     const { board, hud } = ladder();
     const seed = board.begin(false);
     expect(isDaily(seed)).toBe(false);

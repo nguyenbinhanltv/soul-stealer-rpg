@@ -38,6 +38,8 @@ export interface Blow extends Arc {
   readonly stride: number;
   /** Fire that comes this close to it flies back. */
   readonly turns: Pick<Arc, 'range' | 'halfAngle'>;
+  /** Only the first one in its way feels it, and everybody else so many metres round that one. Left out, it goes through all of them. */
+  readonly bursts?: number;
 }
 
 /** What he does with those in his way while a skill carries him: cut them if he has the gift of the wind, as with a dash, pass
@@ -91,8 +93,12 @@ export interface Calling {
   readonly drawn?: Blow;
   /** A third blow has landed. */
   readonly ends?: (w: World, facing: number) => void;
-  /** So many have felt one of the three. */
-  readonly meets?: (w: World, count: number) => void;
+  /** So many have felt one of the three; and the first of them was there, if it is one that only the first one feels. */
+  readonly meets?: (w: World, count: number, first?: Readonly<{ x: number; z: number }>) => void;
+  /** All else on this tick is over, and what has happened begins at this index of `w.events`. */
+  readonly hears?: (w: World, from: number) => void;
+  /** His weapon goes far, and he does not step up to whoever he strikes. */
+  readonly far?: true;
   readonly keys: Readonly<Record<Slot, Skill>>;
   /** Blades fly for him. Only then are there formations, a wheel, a blade to ride, an edge and an intent that fill up, and arms to choose from. */
   readonly blades: boolean;
@@ -104,6 +110,8 @@ export interface Calling {
   readonly isRooted: (w: World) => boolean;
   /** A blow has thrown him out of what he was doing; and one that he does not survive. */
   readonly breaks?: (w: World) => void;
+  /** Times the speed of his blows. */
+  readonly haste?: (w: World) => number;
   /** How much of a blow he feels, from 0 to 1. Left out, all of it. */
   readonly bears?: (w: World) => number;
   readonly falls?: (w: World) => void;

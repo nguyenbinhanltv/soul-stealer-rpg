@@ -79,7 +79,8 @@ export class SealSkills {
   private readonly drop = new Vector3();
 
   constructor(
-    private readonly kit: WorldKit,
+    /** That of the open world, or the pieces of the Tower that stand for it: see vfx/circles.ts. */
+    private readonly kit: Pick<WorldKit, 'arcs' | 'gusts' | 'lights' | 'plain' | 'sparks' | 'splinters'>,
     private readonly light: { readonly flash: number },
     private readonly seals: WorldSeals,
     private readonly known: { readonly field: Field },
@@ -126,6 +127,8 @@ export class SealSkills {
       this.acts.push(a);
     }
     a.share = share;
+    // In the Tower somebody may have stepped in her way meanwhile.
+    if (e.to && skill === 'shift') a.to = { ...e.to };
     a.sure ||= told !== 'ahead';
     a.began ??= e.began;
     if (seen) return;

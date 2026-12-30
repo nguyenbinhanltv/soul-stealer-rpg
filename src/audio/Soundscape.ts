@@ -177,7 +177,7 @@ export class Soundscape {
     if (!mixer || mixer.context.state !== 'running') return;
     if (event.type === 'biome') this.gust(mixer, event.biome, event.passage, mixer.context.currentTime + delay);
     if (event.type === 'windRise' || event.type === 'windBlow') this.blow(mixer, sim.biome, event.type === 'windBlow', event.duration, mixer.context.currentTime + delay);
-    const cue = cueFor(event, unseen, sim.calling !== 'sword');
+    const cue = cueFor(event, unseen, sim.calling);
     if (cue) this.effect(cue, sim.player.x, sim.biome, delay);
   }
 

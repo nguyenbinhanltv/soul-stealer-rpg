@@ -1,0 +1,193 @@
+/**
+ * What the master of seals of the Tower writes. It is drawn by those who draw it in the open world, worldSeals.ts and
+ * worldSealSkills.ts, with the pieces of the Tower. All that is done here is to tell them of it in the words of the open world.
+ */
+import type { Vector3 } from 'three';
+import { SEAL, STAGES } from '../../game/sealTable';
+import type { CutForm, GameEvent, SealSkill, SimState } from '../../game/types';
+import type { Effect } from '../../world/protocol';
+import { offset, toward, type Point } from '../../world/shore';
+import type { SceneSystem } from '../contracts';
+import { ascend } from '../worldFists';
+import { inkFor } from '../worldInk';
+import { JADE, WorldSeals } from '../worldSeals';
+import { SealSkills } from '../worldSealSkills';
+import { Arcs } from './arcs';
+import type { Kit } from './kit';
+import { Marks } from './marks';
+import { ORDER } from './shading';
+
+type Act = Extract<GameEvent, { type: 'act' }>;
+type Stroke = Extract<GameEvent, { type: 'stroke' }>;
+type Work = Exclude<SealSkill, 'inscribe'>;
+
+/** How long after a dash the next stroke is still written twice. */
+const SLIDES = 0.3;
+/** The two forms of the last stroke that the open world has as well. The one that lifts them is drawn here. */
+const FORMS: Partial<Record<CutForm, Effect['form']>> = { thrust: 'narrow', whirl: 'wide' };
+/** The last stage of each, after which nothing can break it off. */
+const LAST: Record<Work, number> = { shift: STAGES.shift.arrives, grand: STAGES.grand.strikes, unseal: STAGES.unseal.bursts };
+
+export function createCircles(kit: Kit): SceneSystem {
+  const { arcs, clock, ctx, glints, shards, sparks, uniforms } = kit;
+  const { anchors, env } = ctx;
+  // What burns on the ground for seconds lies beneath every warning, unlike the other marks of the Tower.
+  const marks = new Marks(ctx, uniforms, ORDER.seal);
+  const gusts = new Arcs(ctx, uniforms, true);
+  const pools = [marks, gusts];
+  const pieces = {
+    ...{ arcs, gusts, marks, sparks, dangers: marks, lights: glints, faces: kit.seals, splinters: shards },
+    get now() {
+      return clock.now;
+    },
+    get plain() {
+      return ctx.quality.level === 'low';
+    },
+  };
+  const light = {
+    get flash() {
+      return env.glareScale;
+    },
+  };
+  const hands = [anchors.bladeBase, anchors.handL] as const;
+  const field = {
+    where: () => anchors.root,
+    face: () => undefined,
+    hands: () => hands as readonly [Vector3, Vector3],
+    tip: () => anchors.bladeTip,
+    foes: () => [],
+    pair: () => [],
+    systems: () => ['slash', 'pierce'] as const,
+    // How it feels is the business of engine/feel.ts.
+    shaken: () => {},
+  };
+  const seals = new WorldSeals(pieces, light);
+  const skills = new SealSkills(pieces, light, seals, { field });
+
+  /** The circle that lies there by its number in the rules, and the one she draws. Here each has a number from its first stroke on. */
+  let last = 0;
+  let lies: { id: number; ring: number } | null = null;
+  let drawn = 0;
+  /** What she does with it, and how far that has come. `lent`: a circle that opens under a lord, and is not hers to keep. */
+  let work: { skill: Work; stage: number; lent: number } | null = null;
+  let dashed = -Infinity;
+  /** The more her own strength has grown, the larger her circles look. */
+  let tier = 1;
+
+  const left = ({ seal }: Readonly<SimState>) => (seal?.circle ? SEAL.circle.beats - seal.circle.beat : 0);
+  const inscribe = ({ stage, x, z, toX, toZ, family, circle }: Act, sim: Readonly<SimState>) => {
+    const at = { x: toX, z: toZ };
+    if (stage === STAGES.inscribe.begins) {
+      drawn = ++last;
+      seals.place({ type: 'cast', x, z, to: at, family, ring: drawn, amount: tier }, clock.now, 1);
+    } else if (stage === STAGES.inscribe.gone) {
+      // Without a circle of the rules it is the one that she has not closed.
+      const ring = circle ? lies?.ring : drawn;
+      if (circle) lies = null;
+      else drawn = 0;
+      seals.fade({ type: 'fade', ...at, ring, family, radius: circle?.radius }, clock.now, 1);
+      if (!circle) seals.spill({ type: 'broken', x, z }, clock.now, 1);
+    } else if (circle) {
+      const closes = stage === STAGES.inscribe.closes;
+      if (closes || lies?.id !== circle.id) {
+        lies = { id: circle.id, ring: closes && drawn ? drawn : ++last };
+        drawn = 0;
+      }
+      beat({ ...at, ring: lies.ring, family, radius: circle.radius, amount: left(sim), ...(closes && { chained: true }) });
+      // Tụ Linh: the ink runs inwards and takes them along.
+      if (sim.blessings.gather) seals.ripple({}, clock.now, 0.4, at, circle.radius, 0.5, 0.12, JADE, 0.9 * light.flash, 0.3);
+    }
+  };
+  const beat = (e: Point & Partial<Effect>) => seals.pulse({ type: 'pulse', ...e }, clock.now, 1);
+
+  const act = (event: Act, sim: Readonly<SimState>) => {
+    const { skill, stage, x, z, toX, toZ, family, circle, count } = event;
+    if (skill === 'inscribe') return inscribe(event, sim);
+    if (skill !== 'shift' && skill !== 'grand' && skill !== 'unseal') return;
+    if (stage === 0) work = { skill, stage, lent: 0 };
+    if (!circle && skill === 'unseal' && work && !work.lent) {
+      // It opens under a lord on his knees, all at once and only for this.
+      work.lent = ++last;
+      seals.place({ type: 'cast', x, z, to: { x: toX, z: toZ }, family, ring: work.lent, amount: tier }, clock.now, 1);
+    }
+    if (work) work.stage = stage;
+    const ring = work?.lent || lies?.ring;
+    if (!ring) return;
+    const [at, to] = skill === 'shift' ? [{ x, z }, { x: toX, z: toZ }] : [{ x: toX, z: toZ }, { x, z }];
+    skills.act({ type: 'act', skill, amount: stage, ...at, to, family, ring, radius: circle?.radius ?? SEAL.circle.radius }, clock.now, 1);
+    // Song Trận strikes on the way, where she leaves and where she comes out.
+    if (skill === 'shift' && count) seals.ripple({}, clock.now, 0.45, stage === STAGES.shift.leaves ? at : to, 0.4, SEAL.circle.radius, 0.16, inkFor({ type: 'act', family }), 1.2 * light.flash, 0.4);
+    if (stage !== LAST[skill]) return;
+    if (skill === 'unseal' && !work?.lent) lies = null;
+    work = null;
+  };
+
+  const strike = ({ combo, form, x, z, toX, toZ }: Stroke) => {
+    const to = { x: toX, z: toZ };
+    const shape = combo === 2 ? FORMS[form] : undefined;
+    seals.strike({ type: 'swing', x, z, to, amount: combo + 1, ...(shape && { form: shape }), ...(clock.now - dashed < SLIDES && { chained: true }) }, clock.now, 1);
+    if (combo !== 2 || form !== 'rise') return;
+    // Whoever she lifts goes up with three strokes.
+    const side = toward({ x, z }, to) + Math.PI / 2;
+    for (const off of [-0.3, 0, 0.3]) {
+      const foot = offset(to, side, off);
+      seals.line('brushed', clock.now + 0.05 * Math.abs(off), 0.36, foot, 0.1, foot, 2.2 - 1.2 * Math.abs(off), 0.16, JADE, 1.4 * (0.5 + 0.5 * light.flash), 0.85);
+    }
+  };
+
+  /** She was thrown out of it. */
+  const giveUp = () => {
+    if (!work) return;
+    const { skill, lent } = work;
+    skills.broken({ type: 'broken', skill, x: anchors.root.x, z: anchors.root.z }, clock.now);
+    if (lent) for (const { x, z } of seals.of(lent)) seals.fade({ type: 'fade', x, z, ring: lent }, clock.now, 1);
+    seals.spill({ type: 'broken', x: anchors.root.x, z: anchors.root.z }, clock.now, 1);
+    work = null;
+  };
+
+  return {
+    name: 'seal effects',
+    onEvent(event, sim) {
+      if (event.type === 'act') act(event, sim);
+      else if (event.type === 'stroke') strike(event);
+      else if (event.type === 'hit') {
+        const family = sim.seal?.circle?.family;
+        if (event.source === 'circle' && family) seals.touch({ type: 'hit', x: event.x, z: event.z }, family, clock.now, 1);
+      } else if (event.type === 'force') {
+        tier = Math.min(3, 1 + Math.floor(event.force / 2));
+        ascend({ type: 'ascend', x: event.x, z: event.z, amount: 1 }, clock.now, 1, pieces, light.flash);
+      } else if (event.type === 'blowsFull') {
+        const ring = glints.add('ring', clock.now, 0.45, anchors.bladeTip.x, anchors.bladeTip.y, anchors.bladeTip.z, 0.7);
+        ring.start = 0.2;
+        ring.line = 0.05;
+        ring.tint.copy(JADE);
+        ring.power = 1.4 * light.flash;
+        ring.follow = anchors.bladeTip;
+      } else if (event.type === 'runStart') {
+        skills.clear();
+        lies = work = null;
+        drawn = 0;
+        tier = 1;
+      }
+    },
+    update(_frame, sim) {
+      const { blessings, player, seal } = sim;
+      if (player.action === 'dash') dashed = clock.now;
+      if (work && player.action !== work.skill) giveUp();
+      const circle = seal?.circle;
+      // A replay that is wound on lands in the middle of one.
+      if (circle && lies?.id !== circle.id) {
+        lies = { id: circle.id, ring: ++last };
+        beat({ x: circle.x, z: circle.z, ring: last, family: circle.family, radius: circle.radius, amount: left(sim) });
+      }
+      skills.draw(clock.now, env.glareScale === 0);
+      const { x, z } = anchors.root;
+      // Trận Nhãn holds her as well, for as long as she stands in it.
+      if (blessings.eye && circle && Math.hypot(circle.x - x, circle.z - z) <= circle.radius) marks.circle(x, z, 0.6, 0.08, 0.2, JADE, 0.9, 0.35);
+      for (const pool of pools) pool.flush(clock.now);
+    },
+    dispose() {
+      for (const pool of pools) pool.dispose();
+    },
+  };
+}

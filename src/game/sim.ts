@@ -31,7 +31,6 @@ import { countDown } from './math';
 import { advanceOmen, seekLight } from './omens';
 import { swear } from './oaths';
 import { advanceOrdeal, beginOrdeal } from './ordeal';
-import { standFast } from './fist';
 import { freeOrbs, updateOrbs } from './orbs';
 import { restInPeace, updatePlayer } from './player';
 import { drainFervor, refreshMultipliers } from './progression';
@@ -197,7 +196,7 @@ function play(w: World, input: PlayerInput, foesMove: boolean): void {
   weighFervor(w);
   refreshMultipliers(w);
   gatherIntent(w, heard);
-  standFast(w, heard);
+  callingOf(w).hears?.(w, heard);
 }
 
 /** After the fall the pond goes on living without its ronin. */
@@ -338,6 +337,7 @@ function reset(w: World, seed: number, blades: BladeSet, calling: CallingId = 's
   delete state.stance;
   delete state.decoy;
   delete state.fist;
+  delete state.seal;
   w.glass = false;
   w.arts = undefined;
   w.bufferedAim = undefined;
@@ -495,6 +495,7 @@ export function createSim(): Sim & { capture():()=>void; windows():ReturnType<ty
         delete w.state.stance;
         delete w.state.decoy;
         delete w.state.fist;
+        delete w.state.seal;
         Object.assign(w.state,restored.state);
         Object.assign(w,restored,{state:w.state,events:[]});
       };
