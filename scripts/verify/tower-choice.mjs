@@ -1,10 +1,12 @@
 /** Each calling of the Tower from the choice in the lobby to the board and the replay (switch `tower_classes`), with the keyboard, a gamepad
  * and a finger, in both languages. Needs a build (`pnpm build`).
- *   node scripts/verify/tower-choice.mjs [--callings sword,fist,seal] [--ways keyboard,gamepad,touch] [--langs en,vi] [--parts walk,title,trial,first] [--port 4394]
+ *   node scripts/verify/tower-choice.mjs [--callings sword,fist,seal] [--ways keyboard,gamepad,touch] [--langs en,vi] [--parts room,walk,title,trial,first] [--port 4394]
  * `walk` is all of that, one browser of its own for each. `trial` is the trial of the day with each: the same for all three, and a board of the
  * day for each beside that of everybody. `first` measures how long it takes from the choice to the first floor on a slow
  * line, and that the page says how far the download is. `title` is the walk as far as the boards on the page that stands there without the
- * lobby, which has English around the Vietnamese names. Pictures are left in artifacts/tower-choice.
+ * lobby, which has English around the Vietnamese names. `room` measures whether all of it has its place on a desktop and on phones: the
+ * title under a notice and while somebody is fetched, the board of many lines with his own far down, the book of souls, and the arms in
+ * the lobby. Pictures are left in artifacts/tower-choice.
  * The board is one in memory, and its clock is put forward by whatever a fight has left out. */
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
@@ -15,7 +17,7 @@ import { preview } from 'vite';
 const { values } = parseArgs({
   options: {
     callings: { type: 'string', default: 'sword,fist,seal' }, ways: { type: 'string', default: 'keyboard,gamepad,touch' }, langs: { type: 'string', default: 'en,vi' },
-    parts: { type: 'string', default: 'walk,title,trial,first' }, port: { type: 'string', default: '4394' },
+    parts: { type: 'string', default: 'room,walk,title,trial,first' }, port: { type: 'string', default: '4394' },
   },
 });
 const [callings, ways, langs, parts] = [values.callings, values.ways, values.langs, values.parts].map((list) => list.split(','));
@@ -42,8 +44,8 @@ const server = await preview({ logLevel: 'error', preview: { host: '127.0.0.1', 
 const troubles = [];
 let browser;
 
-async function open({ way = 'keyboard', lang = 'en', kept = {}, place = 'lobby' } = {}) {
-  const [width, height] = SIZE[way];
+async function open({ way = 'keyboard', lang = 'en', kept = {}, place = 'lobby', size = SIZE[way] } = {}) {
+  const [width, height] = size;
   const context = await browser.newContext({ viewport: { width, height }, locale: lang, ...(way === 'touch' && { hasTouch: true, isMobile: true, deviceScaleFactor: 1 }) });
   const page = await context.newPage();
   page.setDefaultTimeout(30000);
@@ -166,6 +168,157 @@ const cut = (page) =>
       })
       .map((node) => node.textContent.trim().slice(0, 40)),
   );
+
+/** Marks from duels with everybody, which open all the arms there are, and a page of the book for everybody he has met. */
+const FOES = ['husk', 'wisp', 'kasa', 'brute', 'gate', 'warden', 'toad', 'spider', 'mada', 'rival', 'dragon', 'giant', 'fox'];
+const RICH = {
+  'hon-kiem.duels': JSON.stringify(Object.fromEntries(FOES.map((kind) => [kind, { time: 9.5, unscathed: true }]))),
+  'hon-kiem.souls': JSON.stringify({ foes: Object.fromEntries(FOES.map((kind) => [kind, 9])), blades: { slash: 5, pierce: 5, crush: 5 } }),
+};
+const PHONES = [[844, 390], [568, 320], [390, 844], [360, 640]];
+const wayOf = ([width]) => (width < 1000 ? 'touch' : 'keyboard');
+
+async function room() {
+  for (const size of [[1280, 720], [1024, 768], ...PHONES]) {
+    await titleHasRoom(size);
+    await boardHasRoom(size);
+  }
+  for (const size of [[1280, 720], ...PHONES]) await bookHasRoom(size);
+  for (const lang of langs) await armsHaveRoom(lang);
+}
+
+/** Every button of the title is on the page and none lies over another, whatever notice stands there. On a desktop none of them moves with
+ * the choice, and nowhere does while somebody is on his way, of whom the row of the choice tells. */
+async function titleHasRoom(size) {
+  const at = size.join('x');
+  for (const kept of [{}, RICH]) {
+    const page = await open({ way: wayOf(size), place: 'title', size, kept });
+    await until(page, () => window.__HON_KIEM__.app.complete);
+    const places = () =>
+      page.locator('.title button').evaluateAll((all) =>
+        all.filter((button) => button.checkVisibility()).map((button) => {
+          const { left, top, right, bottom } = button.getBoundingClientRect();
+          return { name: (button.getAttribute('aria-label') ?? button.innerText).replace(/\s+/g, ' ').trim(), box: [left, top, right, bottom].map(Math.round) };
+        }));
+    const fits = (buttons, when) => {
+      for (const { name, box: [left, top, right, bottom] } of buttons) {
+        assert.ok(left >= 0 && top >= 0 && right <= size[0] && bottom <= size[1], `${at} ${when}: "${name}" is off the page, ${[left, top, right, bottom]}`);
+        // The targets of a row may touch, and a little of the air around the words may be shared.
+        for (const { name: other, box } of buttons) if (other !== name) assert.ok(Math.min(right, box[2]) - Math.max(left, box[0]) < 14 || Math.min(bottom, box[3]) - Math.max(top, box[1]) < 14, `${at} ${when}: "${name}" lies over "${other}"`);
+      }
+    };
+    /** Whatever all three have: neither the arms nor the notice. */
+    const steady = (buttons) => JSON.stringify(buttons.filter(({ name }) => /^(Infinite|Open|Swords|Brawl|Seal|Xuân|Hạ|Thu|Đông)/.test(name)));
+    const first = {};
+    for (const calling of Object.keys(WORDS.en).slice(0, 3)) {
+      await page.evaluate((id) => window.__HON_KIEM__.app.setCalling(id), calling);
+      await until(page, (id) => window.__HON_KIEM__.hud.get().calling === id && !window.__HON_KIEM__.hud.get().awaits, calling);
+      for (const notice of ['none', 'renewed', 'outdated']) {
+        await page.evaluate((notice) => window.__HON_KIEM__.hud.set({ renewed: notice === 'renewed', outdated: notice === 'outdated' }), notice);
+        await page.waitForTimeout(400);
+        const told = notice === 'outdated' || (notice === 'renewed' && calling !== 'sword');
+        const buttons = await places();
+        assert.equal(buttons.some(({ name }) => name.startsWith('Load the')), told, `${at} ${calling} ${notice}`);
+        fits(buttons, `${calling} ${notice}`);
+        if (size[0] > 1000) assert.equal(steady(buttons), (first[notice] ??= steady(buttons)), `${at} ${notice}: the title moves with ${calling}`);
+        if (calling === 'seal' || (kept === RICH && calling === 'sword')) await page.screenshot({ path: `${out}/room-title-${at}-${calling}-${notice}.png` });
+      }
+    }
+    await page.context().close();
+  }
+
+  // Somebody whose files take their time.
+  const page = await open({ way: wayOf(size), place: 'title', size });
+  await until(page, () => window.__HON_KIEM__.app.complete);
+  let come;
+  const held = new Promise((done) => (come = done));
+  await page.route(/\.glb/, async (route) => (await held, route.continue()));
+  const line = page.locator('.title__calling [role=status]');
+  const place = async () => JSON.stringify([await line.boundingBox(), await page.locator('.title__calling').boundingBox()]);
+  const before = await place();
+  await named(page.locator('.title'), WORDS.en.fist).click();
+  await page.locator('.calling__comes').waitFor();
+  await page.waitForTimeout(900);
+  assert.equal(await place(), before, `${at}: the choice moves while somebody is on his way`);
+  assert.ok(!(await page.locator('.awaits').isVisible()), `${at}: how far he is stands on the title twice`);
+  await page.screenshot({ path: `${out}/room-await-${at}.png` });
+  await named(page.locator('.title'), /^Infinite Tower/).click();
+  await page.locator('.awaits').waitFor();
+  come();
+  await until(page, () => !window.__HON_KIEM__.hud.get().awaits && window.__HON_KIEM__.sim.state.tick > 10);
+  await page.context().close();
+}
+
+/** A board of sixty with him in the middle: it opens on his line, and the tabs of the callings are in sight all the same. */
+async function boardHasRoom(size) {
+  const at = size.join('x');
+  const page = await open({ way: wayOf(size), place: 'title', size });
+  await page.route('**/api/scores?**', async (route) => {
+    const asked = new URL(route.request().url()).searchParams, span = asked.get('span'), calling = asked.get('calling');
+    const rows = Array.from({ length: 50 }, (_, i) => ({
+      place: i + 1, name: `Player ${i + 1}`, wave: 40 - (i >> 1), points: 9000 - i * 50, kills: 300, time: 900 + i, at: now(), you: i === 24,
+      details: { calling: calling ?? ['sword', 'fist', 'seal'][i % 3], season: 'spring', omen: null, bosses: 3, blades: [], blessings: {} },
+    }));
+    const week = span === 'week' ? '2026-12-28' : null, day = span === 'day' ? '2026-12-30' : null;
+    await route.fulfill({ json: { span, calling, week, day, earlier: week && '2026-12-21', later: null, callings: ['sword', 'fist', 'seal'], total: 60, rows, you: rows[24] } });
+  });
+  await until(page, () => window.__HON_KIEM__.hud.get().taken);
+  for (const span of ['all', 'week', 'day']) {
+    await page.evaluate((span) => window.__HON_KIEM__.app.openLadder(span), span);
+    await page.locator('.ladder__row--you').first().waitFor();
+    await page.waitForTimeout(700);
+    const [tabs, list, mine] = await Promise.all(['.ladder__callings', '.ladder__list', '.ladder__row--you'].map((of) => page.locator(of).first().boundingBox()));
+    const when = `${at} ${span}: ${JSON.stringify({ tabs, list, mine })}`;
+    assert.ok(tabs.y >= 0 && tabs.y + tabs.height <= size[1], `The tabs are out of sight at ${when}`);
+    assert.ok(tabs.y + tabs.height <= list.y + 1, `The tabs lie over the list at ${when}`);
+    assert.ok(mine.y >= list.y - 1 && mine.y + mine.height <= list.y + list.height + 1, `His own line is out of sight at ${when}`);
+    await page.screenshot({ path: `${out}/room-board-${at}-${span}.png` });
+  }
+  await named(page.locator('.ladder__callings'), WORDS.en.fist).click();
+  await until(page, () => window.__HON_KIEM__.hud.get().ladder.board?.calling === 'fist');
+  await page.context().close();
+}
+
+/** Whoever has no blades reads that he crosses swords as the swordsman, and no page of the book is higher for that. */
+async function bookHasRoom(size) {
+  const at = size.join('x');
+  const page = await open({ way: wayOf(size), place: 'title', size, kept: RICH });
+  const tops = {};
+  for (const calling of ['sword', 'fist']) {
+    await page.evaluate((id) => window.__HON_KIEM__.app.setCalling(id), calling);
+    await until(page, () => !window.__HON_KIEM__.hud.get().awaits);
+    for (const kind of FOES) {
+      await page.evaluate((kind) => {
+        const { app } = window.__HON_KIEM__;
+        app.openRecord({ sort: 'foe', kind });
+        app.readPage({ sort: 'foe', kind });
+      }, kind);
+      await page.waitForTimeout(120);
+      const sheet = page.locator('.record__page');
+      assert.equal(await sheet.locator('.settings__hint').count(), calling === 'sword' ? 0 : 1);
+      const { y } = await sheet.locator('.record__title').boundingBox();
+      const end = await sheet.locator('p, dd, button').evaluateAll((all) => Math.max(...all.filter((one) => one.checkVisibility()).map((one) => one.getBoundingClientRect().bottom)));
+      if (calling === 'sword') tops[kind] = [y, end];
+      // The arms ahead of him are not there for the others, so theirs may also be lower.
+      else assert.ok(y >= Math.min(tops[kind][0], 0) - 1 && end <= Math.max(tops[kind][1], size[1]) + 1, `${at}: the page of ${kind} goes from ${y} to ${end}, that of the swordsman from ${tops[kind]}`);
+    }
+    await page.screenshot({ path: `${out}/room-book-${at}-${calling}.png` });
+  }
+  await page.context().close();
+}
+
+/** In the lobby all of the words beside the arms can be read, and not only what a row of the choice leaves of them. */
+async function armsHaveRoom(lang) {
+  for (const size of [[1280, 720], [1100, 680], [1440, 900]]) {
+    const page = await open({ size, lang, kept: RICH });
+    const label = page.locator('.lobby__arms .lobby__label');
+    await label.waitFor();
+    const { width, wants, height, high } = await label.evaluate((node) => ({ width: node.clientWidth, wants: node.scrollWidth, height: node.clientHeight, high: node.scrollHeight }));
+    assert.ok(wants <= width && high <= height, `${size} ${lang}: the arms want ${wants} x ${high} and have ${width} x ${height}`);
+    await page.screenshot({ path: `${out}/room-arms-${size.join('x')}-${lang}.png` });
+    await page.context().close();
+  }
+}
 
 async function walkThrough(calling, way, lang, place) {
   const says = place === 'title' ? { ...WORDS.en, enter: /^Infinite Tower/ } : WORDS[lang];
@@ -341,7 +494,7 @@ async function first() {
 
 try {
   browser = await chromium.launch({ executablePath: process.env.CHROMIUM, args: ['--enable-gpu', '--ignore-gpu-blocklist'] });
-  const all = { walk: () => walk('lobby'), title: () => walk('title'), trial, first };
+  const all = { room, walk: () => walk('lobby'), title: () => walk('title'), trial, first };
   for (const part of parts) {
     const from = now();
     await all[part]();

@@ -1,5 +1,6 @@
 /** What he sets out with. There is nothing to choose before the first marks from duels, and nothing to see. */
 import { marksIn, nextAfter, openWith } from '../../engine/arms';
+import { carriesBlades } from '../../engine/calling';
 import { ARMS } from '../../game/config';
 import { useT } from '../../i18n/useT';
 import type { ArmsId } from '../../game/types';
@@ -47,9 +48,11 @@ export function ArmsChoice({ onChange }: { onChange(arms: ArmsId): void }) {
   );
 }
 
-/** For the pages where marks are earned: what the last `earned` of them have opened, or else how far it is to the next arms. */
+/** For the pages where marks are earned: what the last `earned` of them have opened, or else how far it is to the next arms. Whoever
+ * carries no blades has none ahead of him. */
 export function ArmsAhead({ earned = 0 }: { earned?: number }) {
   const t = useT('tower');
+  const armed = useHud((s) => carriesBlades(s.calling));
   const marks = useHud((s) => marksIn(s.duels));
   const fresh = openWith(marks).filter((id) => ARMS[id].marks > marks - earned);
   if (fresh.length > 0) {
@@ -58,10 +61,11 @@ export function ArmsAhead({ earned = 0 }: { earned?: number }) {
         <Within line={t('record.opened', { arms: GAP })}>
           <span lang="vi">{fresh.map((id) => ARMS[id].name).join(', ')}</span>
         </Within>
+        {!armed && ` ${t('pages.ofSword')}`}
       </p>
     );
   }
-  const next = nextAfter(marks);
+  const next = armed && nextAfter(marks);
   if (!next) return null;
   return (
     <p className="record__advice arms__ahead">

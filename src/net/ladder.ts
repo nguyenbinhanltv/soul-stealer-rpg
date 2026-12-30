@@ -307,6 +307,8 @@ export class Ladder {
       write(UNSENT_KEY, JSON.stringify({ at: Date.now(), evidence }));
       return evidence;
     });
+    // `sign` says what went wrong. Whoever never signs has nobody to tell.
+    void attempt.evidence.catch(() => undefined);
     const { playerName } = this.hud.get();
     if (playerName) void this.sign(playerName);
     else this.hud.set({ entry: { state: 'unsigned' } });
@@ -327,14 +329,16 @@ export class Ladder {
     }
     this.hud.set({ playerName: name });
     tell({ state: 'sending' });
-    const evidence = await attempt.evidence;
+    let swordsman = true;
     try {
+      const evidence = await attempt.evidence;
+      swordsman = (evidence.calling ?? 'sword') === 'sword';
       const standing = await this.handIn(evidence, name, () => tell({ state: 'checking' }));
       tell({ state: 'placed', run: evidence.run, standing });
     } catch (error) {
       const reason = reasonOf(error);
       // The board of the last release may be back, which knows the swordsman alone.
-      if (reason === 'request' && (evidence.calling ?? 'sword') !== 'sword') return tell({ state: 'untaken' });
+      if (reason === 'request' && !swordsman) return tell({ state: 'untaken' });
       tell({ state: 'refused', reason, again: reason === 'down' || reason === 'busy' || reason === 'name' });
     }
   }
