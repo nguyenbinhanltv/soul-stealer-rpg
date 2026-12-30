@@ -4,6 +4,7 @@ import { Interest } from '../../server/world/interest';
 import { rush } from '../../src/world/callings';
 import { fresh } from '../../src/world/crafts/craft';
 import { chain, full, gains, lastsFor, out, skills, stages, ward, type Chain, type Opener } from '../../src/world/crafts/fist';
+import { notice } from '../../src/world/moves';
 import { HZ, key, slotKeys } from '../../src/world/protocol';
 import { distance, offset } from '../../src/world/shore';
 import { slotsOf } from '../../src/world/skills';
@@ -452,6 +453,26 @@ describe('Liên Hoàn', () => {
       g.run(at - 1);
       g.run(1, key.dash);
       expect(g.p.anim, String(at)).toBe(at < skills.chain_thrust.cancelFrom ? 'chain_thrust' : 'dash');
+    }
+  });
+
+  it('lets him guard once both low blows have landed, which costs him the last one, and never in a match', () => {
+    const { guards } = chain;
+    expect([guards > second, guards < last]).toEqual([true, true]);
+    for (const [at, match, guarded] of [[guards - 1, 0, false], [guards, 0, true], [guards, notice, false]] as const) {
+      const g = ground(['brute', 0, 1.5]);
+      tough(g);
+      Object.assign(g.z, { notice: match });
+      opens(g, 'rush');
+      g.run(1, f);
+      g.run(at - 1);
+      // It strikes after the last blow of the chain, so it breaks nothing off itself.
+      Object.assign(g.z.spawn('husk', offset(g.p, 2, 2)), { warn: g.z.t + 10, radius: 2.65, target: 'me', face: 2 - Math.PI });
+      const { hp } = g.mob;
+      g.run(1, key.slash);
+      expect(g.p.anim, at + ' ' + match).toBe(guarded ? 'guard' : 'chain_thrust');
+      g.run(20);
+      expect(g.mob.hp === hp, at + ' ' + match).toBe(guarded);
     }
   });
 });

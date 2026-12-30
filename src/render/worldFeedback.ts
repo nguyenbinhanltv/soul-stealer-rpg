@@ -11,6 +11,8 @@ export function flashColor(e: Effect) {
 
 export function answerText(t: Say, e: Effect, preview = false, led = preview) {
   if (e.type === 'shield') return led ? t('field.shielded') : '';
+  // It struck him, and something he wears kept his health.
+  if (e.type === 'hit') return e.hurt && e.amount === 0 ? t('field.spared') : '';
   if (e.type !== 'parry') return '';
   if (preview && e.amount === undefined) return e.evaded ? t('field.dodged') : '';
   return e.amount ? linesFor(t, e.by)('field.struckBack') : t('field.parried');

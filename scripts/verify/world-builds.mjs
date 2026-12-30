@@ -14,6 +14,7 @@ const { values } = parseArgs({ options: {
   seeds: { type: 'string', default: '101' },
   preview: { type: 'boolean', default: false },
   without: { type: 'string', default: '' },
+  jobs: { type: 'string', default: '8' },
 } });
 const seeds = Number(values.seeds);
 // Below forty the median still jumps by more than the arts change it.
@@ -296,7 +297,7 @@ for (const [calling, own] of [['sword', 'breath'], ['fist', 'body'], ['seal', 'w
 }
 console.log('Class ownership checked. Comparing independent arts on one sword fighter with classes disabled.');
 
-const crew = Array.from({ length: Math.max(1, Math.min(8, availableParallelism() - 1)) }, () => {
+const crew = Array.from({ length: Math.max(1, Math.min(Number(values.jobs), availableParallelism() - 1)) }, () => {
   const worker = new Worker(new URL(import.meta.url), { argv: process.argv.slice(2) });
   worker.on('error', (e) => {
     throw e;

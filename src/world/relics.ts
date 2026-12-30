@@ -174,6 +174,8 @@ export function relicCommand(h: Hero, site: Site, command: string) {
 
 /** How many ticks Tĩnh Thủy lasts, and with the jade that keeps it for a blow: longer than anybody waits for one. */
 export const breath = { lasts: Math.round(1.7 * HZ), kept: 3600 * HZ };
+/** Once in so many ticks the robe of the embers carries a cut through a blow. */
+export const embers = 30 * HZ;
 type Breath = Pick<Frame, 'still' | 'combat'>;
 /** The moments right after the dodge, with that jade or without. */
 export const freshBreath = ({ still }: Breath) => still > 0 && (still <= breath.lasts || still > breath.kept - breath.lasts);

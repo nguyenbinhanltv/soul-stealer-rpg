@@ -2,9 +2,9 @@ import { animals, onRoad, waypoint } from './animals';
 import { rebate, rebateCap } from './resources';
 import { aim, equippedArt, wantsShown, wardReach, type Art } from './arts';
 import { nearestMark } from './navigation';
-import { breath, wornRelics } from './relics';
+import { breath, embers, wornRelics } from './relics';
 import { applied } from './workshop';
-import { array, burnt, callingOf, leap, lunge, moves, rush, stride, stroke, type Calling } from './callings';
+import { array, burnt, callingOf, edge, leap, lunge, moves, rush, stride, stroke, type Calling } from './callings';
 import { gaitOf, lackOf, type Ground } from './crafts/craft';
 import { ask, isAdept } from './crafts/rules';
 import { grand } from './crafts/seal';
@@ -741,7 +741,7 @@ export class Zone {
       : this.targets(p, extra && !sweep ? thrust : wide ? broad : reach).filter((m) =>
           strikes(p, p.attackFace, m, sweep ? Math.PI : narrow ? 0.65 : SLASH.halfAngle),
         );
-    const share = wide ? 0.95 : 1;
+    const share = !wide ? 1 : struck.length < edge.many ? edge.less : edge.more;
     for (const m of struck) {
       const hit = this.hit(m, p, this.weighed(p, p.power * share, p.plain * share), undefined, false, this.stamp(p), p.combo === 3);
       if (hit && this.areaPreview && p.handCut && p.calling === 'fist' && !p.trip) hit.hand = true;
@@ -1270,27 +1270,32 @@ export class Zone {
   }
   private hurt(p: Fighter, damage: number, cause?: Mob, aimed?: Heavy) {
     if (p.immune > this.t || p.truce > this.t || !alive(p)) return;
-    if (p.turned > this.t) return void this.emit('parry', p, 0);
     p.mounted = false;
-    // One HP is left of what a foe would have taken all of. Between people it does nothing.
-    const due = ask('taken', this, p, damage) ?? damage,
+    // The two lamps keep his health and his poise, but not his blow: a hit that takes nothing. One HP is left of what a foe would
+    // have taken all of. Between people neither does anything.
+    const spared = p.turned > this.t,
+      due = spared ? 0 : (ask('taken', this, p, damage) ?? damage),
       keeps = !!cause && p.worn.robe === 'bone' && !p.kept && due >= p.hp,
       taken = Math.min(p.hp - (keeps ? 1 : 0), due),
       braced = p.poise > 0;
     if (keeps) p.kept = true;
     if (p.artState.since >= 0) p.artState.hits++;
     const circle = this.warden?.circle;
-    if (circle?.untouched.includes(p.id)) circle.untouched = circle.untouched.filter((id) => id !== p.id);
-    this.challenge?.hurt?.(p.id);
+    if (!spared && circle?.untouched.includes(p.id)) circle.untouched = circle.untouched.filter((id) => id !== p.id);
+    if (!spared) this.challenge?.hurt?.(p.id);
     p.hp -= taken;
     p.poise = Math.max(0, p.poise - taken);
     p.recoverAt = this.t + posture.rests;
     p.immune = this.t + sec(PLAYER.hurtInvuln);
     this.emit('hit', p, taken);
     if (p.worn.jade === 'bell' && cause) p.owed = { to: cause.id, back: Math.ceil(taken / 3), until: this.t + sec(2) };
-    // As in school combat, a third cut with poise left can finish its wind-up under a blow. So can a rush.
-    const firm = blowOf(p.anim) >= (p.worn.robe === 'ember' ? 1 : 3) && p.hitAt > this.t,
-      held = (p.poise > 0 && (firm || p.palms.length > 0)) || !!ask('firm', this, p);
+    // As in school combat, a third cut with poise left can finish its wind-up under a blow. So can a rush, and in the robe of
+    // the embers any other cut, once in a while.
+    const nth = p.hitAt > this.t ? blowOf(p.anim) : 0,
+      firm = (p.poise > 0 && (nth >= 3 || p.palms.length > 0)) || !!ask('firm', this, p),
+      glows = !firm && !!nth && p.poise > 0 && p.worn.robe === 'ember' && p.glows <= this.t,
+      held = firm || glows;
+    if (glows) p.glows = this.t + embers;
     if (p.hp && !held) {
       this.halt(p);
       p.comboUntil = 0;
@@ -1457,11 +1462,11 @@ export class Zone {
   private notices(m: Mob, p: Fighter) {
     return p.worn.robe !== 'leaf' || p.combat > this.t || !this.roams(m);
   }
-  /** Three may strike at the same fighter from near and two from afar, and only one of all who comes in the robe of the ferry. */
+  /** Three may strike at the same fighter from near and two from afar, and only two in all at whoever comes in the robe of the ferry. */
   private waits(m: Mob, p: Fighter) {
     const near = this.beset.near.get(p.id) ?? 0,
       far = this.beset.far.get(p.id) ?? 0;
-    if (p.worn.robe === 'ferry' && this.roams(m)) return near + far >= 1;
+    if (p.worn.robe === 'ferry' && this.roams(m)) return near + far >= 2;
     return m.kind === 'wisp' ? far >= 2 : near >= 3;
   }
   private count(m: Mob) {
@@ -1937,6 +1942,7 @@ export class Zone {
     q.immune = this.t + sec(3);
     // At the stone he is not in full health yet.
     q.kept = p.kept;
+    q.glows = p.glows;
     Object.assign(p, q);
     return true;
   }

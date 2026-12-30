@@ -9,8 +9,9 @@ import type { IconName } from '../parts/icons';
 /** What the screen shows of the skills of one calling. */
 export interface Look {
   /** By the name of the move: what it is called with room for a word on it, what it is called under a thumb, its sign, and what the
-   * page of techniques says of it. `takes`: what it needs if it has no rest. */
-  skills: Partial<Record<string, { name: PlainKey; short: PlainKey; icon: IconName; says: PlainKey; takes?: PlainKey }>>;
+   * page of techniques says of it. `takes`: what it needs if it has no rest. `outside`: what else holds in the open world, but neither in
+   * a match nor in the Tower. */
+  skills: Partial<Record<string, { name: PlainKey; short: PlainKey; icon: IconName; says: PlainKey; takes?: PlainKey; outside?: PlainKey }>>;
   /** The name and the sign of a slot for as long as what stands in it lacks something and nobody can say which of several it will be. */
   waits?: Partial<Record<Slot, { name: PlainKey; short: PlainKey; icon: IconName }>>;
   /** What a slot is called in the list of keys. */
