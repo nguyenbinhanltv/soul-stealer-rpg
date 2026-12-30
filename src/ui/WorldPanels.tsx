@@ -115,7 +115,9 @@ export function localActions({ hero: h, frame: f, self: p }: Omit<Props, 'send'>
     const site = { ...p, area: f.area };
     const goal = storyGoal(h);
     const npc = journal.findIndex((a) => meet(a.stop, site));
-    if (npc >= 0) list.push(['story', visitor(npc)]);
+    // Somebody new stands before Mrs Tầm. The button bears her name until he follows her tale, and not that of the forge behind.
+    if (!npc && !h.journey!.story.choices.length && !h.journey!.story.pinned) list.unshift(['story', visitor(npc)]);
+    else if (npc >= 0) list.push(['story', visitor(npc)]);
     else if (goal && meet(goal, site)) list.push(['story', say('field.story')]);
   }
   if (enabled(h, 'arts') && tier(h) >= 4) {

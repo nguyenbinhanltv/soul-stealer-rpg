@@ -26,6 +26,11 @@ export function nextRecipe(hero: Hero): Recipe | undefined {
   if (!owns('coal') && !owns('pearl')) return mist ? 'pearl' : 'coal';
   return (['anchor', 'form', 'ink'] as const).find((r) => !owns(r));
 }
+/** Where the book opens: at what the hint above it tells of, the branch and the slots on one page, the gear on another. */
+export function leaf(h: Hero) {
+  const next = nextRecipe(h);
+  return !h.rootKnown || next === 'link' || next === 'anchor' || next === 'form' ? 'skills' : 'gear';
+}
 
 /** What is gathered: whoever cultivates has cultivation, everybody else experience. */
 const unit = (h: Hero) => (h.journey?.active ? say('plan.cultivation') : say('plan.experience'));
