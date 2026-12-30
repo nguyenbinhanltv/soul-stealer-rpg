@@ -39,12 +39,12 @@ const listen = () => {
   }, 100);
 };
 
-/** Somebody for whom nearly every door is open. */
+/** Somebody for whom nearly every door is open, in the realm with the longest name. */
 async function enter(name, calling, place, inside = false) {
   const guest = await f.server.create(name + ' ' + calling, { auto: true, ...place }, ['shrine', 'bridge', 'bamboo', 'gate', 'ferry', 'lake', 'warden', 'kiln', 'palace']);
   await f.db.connection.query(
     "UPDATE world_character SET hero=jsonb_set(hero || $2::jsonb, '{journey,book,passed}', '3') WHERE id=$1",
-    [guest.id, JSON.stringify({ calling, xp: 108000, ash: 500, linked: true, rootKnown: true, owned: ['link', 'focus', 'sun', 'coal'], mastery: { slash: 960, pierce: 240, crush: 960 } })],
+    [guest.id, JSON.stringify({ calling, xp: 60000, ash: 500, linked: true, rootKnown: true, owned: ['link', 'focus', 'sun', 'coal'], mastery: { slash: 960, pierce: 240, crush: 960 } })],
   );
   const p = await f.play(guest, { arena: inside, touch: true, width: 844, height: 390, prepare: (page) => page.addInitScript(listen) }),
     { page } = p;

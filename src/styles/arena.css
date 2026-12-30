@@ -319,6 +319,10 @@
   .world .bout {
     top: calc(var(--north) + 80px);
   }
+  /* The readout above it has room for one line and the whole width for that. */
+  .world .hud:has(.bout) .hub-level {
+    max-width: calc(1.8 * var(--read));
+  }
   .world .hud :is(.bout-sets, .bout-gear, .bout-sets__alike) {
     width: calc(100vw - 2 * var(--rim));
   }

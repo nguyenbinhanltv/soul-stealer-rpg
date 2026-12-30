@@ -1,5 +1,5 @@
 import type { Hero } from './build';
-import { callingOf, craftOf, craftsmen, FORMER_NAME, type Calling } from './callings';
+import { craftOf, craftsmen, FORMER_NAME, type Calling } from './callings';
 import { enabled } from './journey';
 import { profile } from './progression';
 import { tell } from '../i18n/phrase';
@@ -48,11 +48,9 @@ const voices: Record<Calling, (text: string) => string> = {
   fist: inWordsOf('fist'),
   seal: inWordsOf('seal'),
 };
-const plain = (text: string) => text;
 
+/** How the book speaks to a fighter of this class. */
 export const voice = (calling: Calling) => voices[calling];
-/** How the book speaks to this fighter. */
-export const voiceOf = (h: Hero | undefined) => (h && enabled(h, 'classes') ? voices[callingOf(h)] : plain);
 const roman = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
 /** What others are told: the two ways name their steps apart, so only the number of a step compares. */
 export function standing(h: Hero) {
