@@ -59,7 +59,8 @@ const look = ([scope, touch]) => {
     name = (e) => '"' + (e.getAttribute('aria-label') || e.textContent).trim().replace(/\s+/g, ' ').slice(0, 40) + '"';
   const shown = (e) => {
     if (!e.checkVisibility({ visibilityProperty: true }) || e.closest('[data-leaving=true], [inert]')) return false;
-    for (let n = e; n; n = n.parentElement) if (Number(getComputedStyle(n).opacity) < 0.05) return false;
+    // A line that a low window has no room for is given none by its style, and is no line that is cut off.
+    for (let n = e; n; n = n.parentElement) if (Number(getComputedStyle(n).opacity) < 0.05 || getComputedStyle(n).maxHeight === '0px') return false;
     return true;
   };
   const list = root.querySelector('.settings__list');
