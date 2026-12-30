@@ -9,6 +9,7 @@ import { initial, type LocationState, type Positions, type Receipt, type WorldSt
 import { freshHero, type Hero } from '../../src/world/build';
 import { features, unlock, type Feature } from '../../src/world/journey';
 import { HZ, key, type Frame, type Input, type Reply } from '../../src/world/protocol';
+import { locks, rating, type Standing } from '../../src/world/ranks';
 import { textOf } from '../../src/world/say';
 import { battleReceipt, type ArenaView, type FriendsView, type Match } from '../../src/world/versus';
 import type { Settlement } from '../../src/world/zone';
@@ -37,6 +38,9 @@ export async function world({ limit = 4, rooms = 2, hold = false } = {}) {
     fail = vi.fn();
   /** Whose gear the database finds for a shadow, and who has asked for one. */
   const shades = { gear: undefined as Fielded | undefined, asked: [] as string[] };
+  /** Where somebody stands, if a test says so, and who has left a match before it began. */
+  const ranks = { standings: new Map<string, Standing>(), left: [] as string[] };
+  const standing = async (id: string) => ranks.standings.get(id) ?? { term: 0, rating: rating.first, played: 0, costs: locks[0] };
   const store = {
     restore: async () => null,
     restoreGate: async () => null,
@@ -46,6 +50,11 @@ export async function world({ limit = 4, rooms = 2, hold = false } = {}) {
     shade: async (id: string) => {
       shades.asked.push(id);
       return shades.gear;
+    },
+    standing,
+    desert: async (_: string, id: string) => {
+      ranks.left.push(id);
+      return standing(id);
     },
     persist: async (events: Settlement[]) => {
       const rows: Receipt[] = [];
@@ -170,7 +179,7 @@ export async function world({ limit = 4, rooms = 2, hold = false } = {}) {
     }
     await flush();
   };
-  return { game, parts, lose, heroes, matches, saved, waiting, shades, fail, clock, join, step, start };
+  return { game, parts, lose, heroes, matches, saved, waiting, shades, ranks, fail, clock, join, step, start };
 }
 export type World = Awaited<ReturnType<typeof world>>;
 export async function arenaTest(options: Parameters<typeof world>[0], test: (w: World) => Promise<void>) {

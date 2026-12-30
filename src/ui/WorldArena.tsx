@@ -3,6 +3,8 @@ import { useT } from '../i18n/useT';
 import { serverNow } from '../net/world';
 import { strength, type Source } from '../world/build';
 import { HZ } from '../world/protocol';
+import { enabled } from '../world/journey';
+import { locks } from '../world/ranks';
 import {
   mayFight,
   rival,
@@ -19,7 +21,9 @@ import type { AdventureProps } from './WorldAdventure';
 import { count, facing, Figures, nameIn, Rounds, Sets, sideOf, standing, tally } from './WorldBout';
 import { useHall } from './WorldCommunity';
 import { ArmsChoice, Blade, Counts, OwnShade, Rivals, Searching, Shade, useDevice, type Arms } from './WorldRivals';
+import { ArenaBoard } from './arena/Board';
 import { Matches } from './arena/Matches';
+import { KindChoice, RankedSeek } from './arena/Ranked';
 
 const sources = ['realm', 'weapon', 'charm', 'forge', 'skills', 'line', 'soul'] as const satisfies readonly Source[];
 const named = {
@@ -59,6 +63,7 @@ export function Sides({ mine, theirs, even }: { mine: Rival | Corner; theirs: Ri
       [t('arena.recovery'), seconds(a.recovery), seconds(b.recovery)],
     );
   }
+  const about = ({ calling, title }: Rival | Corner) => [t(`glossary.${calling}`), title && t(`ranked.${title}`)].filter(Boolean).join(', ');
   const line = ([name, left, right]: [string, string, string]) => (
     <tr key={name}>
       <td>{left}</td>
@@ -72,12 +77,12 @@ export function Sides({ mine, theirs, even }: { mine: Rival | Corner; theirs: Ri
         <tr>
           <th scope="col">
             <b>{t('arena.you')}</b>
-            <small>{t(`glossary.${mine.calling}`)}</small>
+            <small>{about(mine)}</small>
           </th>
           <td>{even && t('arena.even')}</td>
           <th scope="col">
             <b>{theirs.name}</b>
-            <small>{t(`glossary.${theirs.calling}`)}</small>
+            <small>{about(theirs)}</small>
           </th>
         </tr>
       </thead>
@@ -92,7 +97,7 @@ export function Sides({ mine, theirs, even }: { mine: Rival | Corner; theirs: Ri
   );
 }
 
-const tabs = ['search', 'invite', 'shades', 'record'] as const;
+const tabs = ['search', 'invite', 'shades', 'record', 'board'] as const;
 type Tab = (typeof tabs)[number];
 type Props = Pick<AdventureProps, 'hero' | 'frame' | 'self' | 'send' | 'busy'> & {
   view?: ArenaView;
@@ -144,12 +149,18 @@ export function WorldArena(props: Props) {
       <Choice<Tab>
         label={t('glossary.arena')}
         className="choice--words"
-        options={tabs.map((value) => ({ value, name: t(`arena.${value}`), content: t(`arena.${value}`) }))}
+        options={tabs.filter((value) => value !== 'board' || enabled(hero, 'ranked')).map((value) => ({ value, name: t(`arena.${value}`), content: t(`arena.${value}`) }))}
         value={tab}
         onChange={turn}
       />
       {calls}
-      {tab === 'record' ? <Matches {...{ hero, frame, chat, busy }} /> : barred || inside[tab]}
+      {tab === 'board' ? (
+        <ArenaBoard mode="world" />
+      ) : tab === 'record' ? (
+        <Matches {...{ hero, frame, chat, busy }} />
+      ) : (
+        barred || inside[tab]
+      )}
       <Button onClick={() => send('arena:leave')}>{t('arena.leave')}</Button>
     </>
   );
@@ -160,7 +171,9 @@ function Fighting({ hero, frame, self, send, view }: Props) {
   const duel = frame.duel!,
     waiting = duel.count > 0,
     // Before the first round nothing is at stake. In the pause before another one it is.
-    begun = !waiting || (duel.round ?? 1) > 1;
+    begun = !waiting || (duel.round ?? 1) > 1,
+    // Whoever leaves a match for a place waits for the next one, also before it has begun.
+    ranked = view?.match?.ranked;
   const [asked, ask] = useAsk(frame, () => [duel.id, begun]);
   const match = view?.match,
     [mine, theirs] = match ? facing(match, self.id) : [];
@@ -173,11 +186,17 @@ function Fighting({ hero, frame, self, send, view }: Props) {
         <Rounds rounds={match.rounds} side={sideOf(match, self.id)} name={nameIn(t, match, theirs)} />
       )}
       {asked ? (
-        <Confirm label={t('arena.concedeSure')} cancel={t('arena.goOn')} onConfirm={() => send('vs:leave')} onCancel={() => ask('')}>
-          <p>{t('arena.concedeAsk')}</p>
+        <Confirm
+          label={t(begun ? 'arena.concedeSure' : 'arena.call')}
+          cancel={t(begun ? 'arena.goOn' : 'ranked.stay')}
+          onConfirm={() => send('vs:leave')}
+          onCancel={() => ask('')}
+        >
+          {begun && <p>{t('arena.concedeAsk')}</p>}
+          {ranked && <p>{t('ranked.leaving', { n: view.standing?.costs ?? locks[0] })}</p>}
         </Confirm>
-      ) : begun ? (
-        <Button onClick={() => ask('leave')}>{t('arena.concede')}</Button>
+      ) : begun || ranked ? (
+        <Button onClick={() => ask('leave')}>{t(begun ? 'arena.concede' : 'arena.call')}</Button>
       ) : (
         <Button onClick={() => send('vs:leave')}>{t('arena.call')}</Button>
       )}
@@ -241,8 +260,19 @@ function Seek({ hero, frame, send, view, arms, bring, called }: Pick<Props, 'her
       </>
     );
   if (called) return null;
+  const kind = <KindChoice hero={hero} ranked={arms.ranked} choose={(ranked) => bring({ ...arms, ranked })} />;
+  if (arms.ranked && enabled(hero, 'ranked'))
+    return (
+      <>
+        {kind}
+        <RankedSeek {...{ hero, view, device, send }} blade={arms.blade}>
+          <Blade {...{ hero, arms, bring }} />
+        </RankedSeek>
+      </>
+    );
   return (
     <>
+      {kind}
       <Figures
         of={[
           [t('glossary.power'), count(strength(hero).total)],

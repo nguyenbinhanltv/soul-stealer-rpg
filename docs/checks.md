@@ -84,6 +84,7 @@ The times are from 29 December 2026, one script after the other, on a Windows de
 | `world-versus.mjs` | The ring as long as the arena is closed | 87 s |
 | `world-arena.mjs` | The arena from the invitation to the result, 150 ms away, with a lost connection | 2 min |
 | `world-arena-rounds.mjs` | Every way to find an opponent and every way a match can end, on a server with shorter rounds, which it builds | 5 min |
+| `world-ranked.mjs` | Playing for a place: the frame in the lobby, the search, the result, a match in which one does nothing, one that is left, the boards, the books afterwards. Builds a server with shorter rounds | 3 min |
 | `world-switch.mjs` | Changing sets at the shrine, old heroes, features switched off | 54 s |
 | `world-tour.mjs` | Six scenes of a tour to look at. `--check` goes through them without a window | 2 min |
 

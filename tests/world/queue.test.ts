@@ -15,7 +15,7 @@ function queue(people: Record<string, Person | number>, fits = (_a: string, _b: 
     ]),
   );
   const q = new Queue((id) => all.get(id), fits);
-  const seek = (id: string, t = 0, more: { even?: boolean; party?: string[] } = {}) =>
+  const seek = (id: string, t = 0, more: { even?: boolean; ranked?: true; party?: string[] } = {}) =>
     q.seek(id, { arms: { blade: 'slash' }, even: false, party: [id], ...more }, t);
   /** Looks at everything as the arena does, and lets those go who begin a match. */
   const look = (t: number) => {
@@ -62,6 +62,38 @@ it('lets whoever has waited longest choose first, the nearest in rating and then
   const rated = queue({ a: { might: 1000, rating: 1500 }, b: { might: 1000, rating: 1200 }, c: { might: 1040, rating: 1490 } });
   for (const id of 'abc') rated.seek(id);
   expect(rated.look(0).pairs).toEqual(['ac']);
+});
+it('goes by the party of this moment, not by the one with which the search began', () => {
+  const { q, seek, look } = queue({ a: 1000, b: 1080 });
+  seek('a');
+  seek('b');
+  expect(look(seconds(10)).pairs).toEqual([]);
+  for (const id of 'ab') q.joined(id, ['a', 'b']);
+  // From here on they are near enough, and friends.
+  expect(look(seconds(25)).pairs).toEqual([]);
+  for (const id of 'ab') q.joined(id, [id]);
+  expect(look(seconds(26)).pairs).toEqual(['ab']);
+  // Whoever looks for nobody has nothing to be told.
+  q.joined('c', ['c']);
+  expect(q.waits.size).toBe(0);
+});
+it('takes back what it has asked two who have joined a party since', () => {
+  const { q, seek, look } = queue({ a: 1000, b: 1500 });
+  seek('a');
+  seek('b');
+  look(seconds(21));
+  expect(q.offers.size).toBe(2);
+  q.joined('b', ['a', 'b']);
+  look(seconds(22));
+  expect(q.offers.size).toBe(0);
+});
+it('keeps those who play for a place apart from those who do not', () => {
+  const { seek, look } = queue({ a: 1000, b: 1000, c: 1000 });
+  seek('a', 0, { ranked: true });
+  seek('b', 1);
+  expect(look(2).pairs).toEqual([]);
+  seek('c', 3, { ranked: true });
+  expect(look(4).pairs).toEqual(['ac']);
 });
 it('never brings together who has blocked, who is of one party, or who wants something else', () => {
   const blocked = queue({ a: 1000, b: 1000 }, () => false);

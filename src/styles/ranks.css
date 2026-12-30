@@ -1,0 +1,204 @@
+/*
+ * Playing for a place in the arena: the signs of the titles, where somebody stands, and the boards, on the page of the
+ * arena and on the pages of the hub. A place is somebody's own, so what is drawn for it is cold blue.
+ */
+@import './screens.css';
+
+.crest {
+  display: inline-block;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  vertical-align: -4px;
+}
+.crest[data-large='true'] {
+  width: 64px;
+  height: 64px;
+}
+.crest__sign {
+  fill: none;
+  stroke: rgb(var(--soul));
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.crest[data-large='true'] .crest__sign {
+  stroke-width: 3;
+}
+
+/* --- The boards ------------------------------------------------------------- */
+
+.ranks {
+  container-type: inline-size;
+  display: grid;
+  gap: var(--space-4);
+  width: 100%;
+  font-size: var(--type-3);
+}
+.ranks .choice__option {
+  min-height: 44px;
+}
+.ranks__note {
+  margin: 0;
+  color: var(--text-soft);
+}
+.ranks__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.ranks__table :is(th, td) {
+  padding: var(--space-2) var(--space-4);
+  border-top: 1px solid var(--rule);
+  font-weight: 400;
+  text-align: right;
+  white-space: nowrap;
+}
+.ranks__table thead th {
+  border-top: 0;
+  color: var(--text-faint);
+  font-size: var(--type-2);
+}
+.ranks__table abbr {
+  text-decoration: none;
+}
+.ranks__table :is(th, td):first-child {
+  width: 1%;
+  padding-left: 0;
+}
+/* The name takes what the others leave. */
+.ranks__table :is(th, td):nth-child(2) {
+  width: 100%;
+  max-width: 0;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+}
+.ranks__table :is(th, td):last-child {
+  padding-right: var(--space-2);
+}
+.ranks__table small {
+  color: var(--text-soft);
+  font-size: var(--type-2);
+}
+.ranks__who {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-4);
+}
+.ranks__who bdi {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ranks__table .ranks__title {
+  text-align: left;
+}
+.ranks__place,
+.ranks__results {
+  color: var(--text-soft);
+}
+.ranks__place {
+  font-size: var(--type-4);
+}
+.ranks__points {
+  font-size: var(--type-5);
+}
+.ranks__table [data-you] > * {
+  background: rgb(var(--paper) / 0.1);
+}
+/* The own line, which is on no page but its own, stays at the lower edge. */
+.ranks__table tfoot > [data-you] > * {
+  position: sticky;
+  bottom: 0;
+  background: rgb(var(--iron-3));
+  cursor: pointer;
+}
+.ranks__pages:empty {
+  display: none;
+}
+.ranks__pages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-9);
+}
+@container (max-width: 440px) {
+  .ranks__table .ranks__title span {
+    display: none;
+  }
+}
+@container (max-width: 379px) {
+  .ranks__table .ranks__results {
+    display: none;
+  }
+}
+
+/* --- Where somebody stands -------------------------------------------------- */
+
+.ranked__place {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-4) var(--space-7);
+}
+.ranked__place :is(h3, p) {
+  margin: 0;
+}
+.ranked__place > :is(.hub-figures, div:first-child) {
+  grid-column: 1 / -1;
+}
+@media (--side) {
+  .ranked__place .crest {
+    width: 48px;
+    height: 48px;
+  }
+}
+.ranked__rules h3 {
+  margin: 0;
+}
+.ranked__rules ul {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-4) 0 0;
+  padding-left: 1.1em;
+  color: var(--text-soft);
+}
+
+/* --- What a match has changed ----------------------------------------------- */
+
+.result__rank {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-9);
+  padding-top: var(--space-6);
+  border-top: 1px solid rgb(var(--paper) / 0.16);
+}
+.result__rank p {
+  margin: 0;
+}
+.result__rank small {
+  flex-basis: 100%;
+}
+.result__points > span:first-child {
+  display: block;
+  color: var(--text-soft);
+  font-size: var(--type-2);
+}
+.result__points b {
+  font-size: var(--type-7);
+  font-weight: inherit;
+  line-height: 1.2;
+}
+.result__points [data-gain='true'] {
+  color: rgb(var(--companion));
+}
+.result__points [data-gain='false'] {
+  color: rgb(var(--danger-text));
+}
+/* Under the name, which may be cut short beside the numbers. */
+.bout-gear th small {
+  display: block;
+  color: var(--text-soft);
+  font-size: var(--type-1);
+  line-height: 1.1;
+}

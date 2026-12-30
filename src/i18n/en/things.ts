@@ -250,6 +250,7 @@ export default area({
   war: 'Lantern war',
   arena: 'Arena',
   evenArena: 'Arena · equal strength',
+  rankedArena: 'Arena · ranked',
   won: 'won',
   lost: 'lost',
   drawn: 'drawn',

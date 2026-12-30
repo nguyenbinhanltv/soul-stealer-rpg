@@ -100,7 +100,8 @@ describe.skipIf(!url)('the Tower on the account', () => {
     });
     await lodge(async (_t, _pg, store, reopen) => {
       expect([store().accounts, store().tower]).toEqual([true, true]);
-      const every = store().flags;
+      // Playing for a place hangs on accounts as well.
+      const every = store().flags.filter((f) => f !== 'ranked');
       await reopen('all');
       expect([store().accounts, store().tower, store().flags]).toEqual([false, false, every]);
       // It hangs on accounts, so without them there is none.
@@ -715,7 +716,7 @@ it.skipIf(!url)('comes into a database of version 6 without touching anything th
     }
     expect((await store().lookup(guest))!.hero.name).toBe('Khách');
     expect((await store().towerOf(owner.token))!.view.version).toBe(0);
-    expect((await rows(pg, 'SELECT version AS v FROM world_migration ORDER BY 1')).map((r) => r.v)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, boardsVersion]);
+    expect((await rows(pg, 'SELECT version AS v FROM world_migration ORDER BY 1')).map((r) => r.v)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, boardsVersion]);
   }), 60_000);
 
 it.skipIf(!url)('balances to the last bit of ash after five hundred runs, imports and orders in any order', () =>
