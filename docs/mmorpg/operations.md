@@ -318,6 +318,91 @@ Cờ `tower_gate` thắp hai đèn cạnh ngôi tháp nhỏ phía tây bến. Đ
 - **Đang trong tổ** thì phải rời tổ trước. Máy chủ từ chối chứ không tự gỡ ai khỏi tổ.
 - **Rút lại.** Bỏ `tower_gate` khỏi `WORLD_FEATURES` rồi khởi động lại. Ai đang ở trong Tháp vẫn về được chỗ cũ. Không có thay đổi cấu trúc dữ liệu.
 
+## Mở nhóm
+
+Phần còn lại của Thế Giới Mở mở lần lượt từ trên xuống, mỗi lần một nhóm. Mỗi nhóm là một PR chỉ đổi giá trị của `WORLD_FEATURES` trong `deploy/k3s/app.yaml` thành đúng dòng ghi dưới đây. Mỗi dòng đã gồm mọi nhóm trước nó. `guild`, `market`, `pvp` và `ranked` không có trong dòng nào và vẫn đóng.
+
+**Trước khi mở.** Chạy `node scripts/verify/world-open.mjs <nhóm>` rồi `node scripts/verify/world-back.mjs <nhóm>`. Tên nhóm là chữ trong ngoặc. Bài đầu chạy các bài kiểm tra của nhóm với đúng bộ cờ này, bài sau mở nhóm, đưa người vào giữa nội dung rồi đóng lại. Bộ cờ nằm ở `scripts/verify/world-sets.mjs`, và `tests/world/opening.test.ts` giữ cho hai nơi giống nhau.
+
+**Sau khi mở nhóm nào cũng xem:** `/readyz` trả 200, `/metrics` không tăng `restarts`, tick P95 của mỗi vùng dưới 12 ms, nhật ký không có dòng `ALERT`, `books.ok` không phải false. Rồi vào bằng một kiếm sĩ thật, bấm Việc kế và đi theo.
+
+**Đóng lại** là ghi lại dòng của nhóm trước rồi phát hành. Máy chủ khởi động lại một lần. Không có nhóm nào đổi cấu trúc dữ liệu khi đóng hay mở, nên không cần sửa CSDL. Trong bài thử, mười một kiếm sĩ đứng giữa nội dung của bảy nhóm lúc máy chủ dừng: sổ của ai cũng còn nguyên từng mục, ai cũng đứng ở ngoài, đi được, và máy chủ từ chối nội dung đã đóng. Mở lại thì ai cũng vào tiếp được.
+
+### Nền, đi trước cả sáu nhóm (`ground`)
+
+Nhóm này đi cùng công tắc của trang (`hub`, `keys`, `tower`...), theo thứ tự ghi ở từng mục phía trên. Sáu nhóm sau tính từ dòng này.
+
+```text
+realm,classes,account,tower,gear,jobs,stature,relics,arena,skills,skills_sword,skills_fist,skills_seal,falls
+```
+
+- **Xem gì.** `/readyz` trả 200, `/metrics` có thêm `arena`. Ai đang mở trang phải tải lại một lần vì `skills` đổi giao thức. Đăng nhập một kiếm sĩ thật: có Trang bị, Áo và ngọc, Sổ nghề ở Kiếm phổ.
+- **Đóng lại.** Về `realm,classes`. Món rèn, nguyên liệu, tay nghề, áo ngọc, hồn thủ lĩnh và kết quả Võ Đài nằm yên trong sổ, chỉ thôi có tác dụng. Mọi trang phải tải lại một lần nữa.
+
+### 1. Truyện và dẫn đường (`story`)
+
+```text
+realm,classes,account,tower,gear,jobs,stature,relics,arena,skills,skills_sword,skills_fist,skills_seal,falls,story,routes
+```
+
+- **Xem gì.** Kiếm sĩ mới bấm Việc kế thấy chương I, tới Bến gặp Bà Tầm. Ghim một nơi trên bản đồ thì có nút Đi tới. Hai chương cuối nằm sau phụ bản: khi nhóm 3 chưa mở, truyện dừng ở chương V, trang ghi rõ lối vào chưa mở và Việc kế không nhắc tới.
+- **Đóng lại.** Lựa chọn, việc kèm, dấu nghề và hồi tưởng giữ nguyên. Ai đang được dẫn đường thì đứng lại tại chỗ.
+
+### 2. Truyền dạy, bến nhà và lời truyền (`people`)
+
+```text
+realm,classes,account,tower,gear,jobs,stature,relics,arena,skills,skills_sword,skills_fist,skills_seal,falls,story,routes,teaching,home,echoes
+```
+
+- **Xem gì.** Ở hình nhân có thêm Mượn kiếm. Trang Hồi tưởng có Bến nhà. Hai kỷ vật cuối chờ phụ bản và trang ghi như vậy.
+- **Đóng lại.** Bài đã giải, thư đã nhận và đã gửi, kỷ vật, số đèn đã thả giữ nguyên. Tro đã trả cho đèn không hoàn lại, mở lại thì đèn hiện lại. Ai đang tập với kiếm mượn thì về bộ của mình.
+
+### 3. Phụ bản (`runs`)
+
+```text
+realm,classes,account,tower,gear,jobs,stature,relics,arena,skills,skills_sword,skills_fist,skills_seal,falls,story,routes,teaching,home,echoes,runs
+```
+
+- **Xem gì.** Kiếm sĩ đã hạ Thạch Vệ thấy Vào phụ bản ở Bến. Chương V mở tiếp ở đó. Hỏi người chơi họ kẹt ở thủ lĩnh nào. Theo dõi tick P95 của Bến Đèn trong `/metrics`.
+- **Đóng lại.** Trận đang đánh kết thúc, không trả công, mọi người về Bến. Phiếu lưu ải vẫn chạy hết 72 giờ kể cả lúc đóng: đóng lâu hơn thì phải đi lại từ ải đầu, công đã nhận vẫn giữ. Huy hiệu và số lần vượt giữ nguyên.
+
+### 4. Sở trường (`arts`)
+
+```text
+realm,classes,account,tower,gear,jobs,stature,relics,arena,skills,skills_sword,skills_fist,skills_seal,falls,story,routes,teaching,home,echoes,runs,arts,body_art,sword_bond,formations
+```
+
+- **Xem gì.** Mỗi lớp chỉ thấy sở trường của mình: Kiếm Sĩ có Truy Ảnh, Võ phu có Tá Lực, Trận sư có Trấn Lộ. Người dưới cảnh giới 4 chưa thấy gì.
+- **Đã biết.** Trong `world-open.mjs arts`, bài `builds` dừng ở nét Lưỡi rộng (E12, chờ chủ dự án quyết, [số đo](expansion-balance.md)). Phần đo ba môn đứng trước đó và đạt.
+- **Đóng lại.** Bài đã học, kiếm đã kết, sở trường gắn trong từng bộ giữ nguyên nhưng thôi có tác dụng. Trấn đang đặt biến mất. Muốn đóng một môn thì chỉ bỏ tên của môn đó, và phải bỏ cả chữ `arts`, vì `arts` đứng một mình là đủ ba môn.
+
+### 5. Thú và tự săn (`pets`)
+
+```text
+realm,classes,account,tower,gear,jobs,stature,relics,arena,skills,skills_sword,skills_fist,skills_seal,falls,story,routes,teaching,home,echoes,runs,arts,body_art,sword_bond,formations,pets,auto
+```
+
+- **Xem gì.** Thú có ở trang Thú sau chương II. Tự săn cần tài khoản đã liên kết và chương I. Thử trên điện thoại thật. Xem người tự tay đánh có phải chờ bãi lâu hơn quá 10% không.
+- **Đóng lại.** Thú đã nhận, nơi đã qua, chuyến đã đi, bãi đã biết và báo cáo giữ nguyên. Ai đang cưỡi thì đứng dưới đất. Chuyến tự săn dừng, phần đã nhận được giữ.
+
+### 6. Ải săn, ba thủ lĩnh, khe nứt, bảng, việc trong ngày và cổng Tháp (`hunts`)
+
+Có thể mở từng cờ một. Trước mỗi cờ đọc mục riêng của nó ở trên.
+
+```text
+realm,classes,account,tower,gear,jobs,stature,relics,arena,skills,skills_sword,skills_fist,skills_seal,falls,story,routes,teaching,home,echoes,runs,arts,body_art,sword_bond,formations,pets,auto,hunts,lords,rift,boards,daily_tasks,tower_gate
+```
+
+- **Xem gì.** Ở Bến có Ải săn. Phụ bản có thêm ba cửa. `/metrics` có `hunts`. Bảng xếp hạng có thêm Võ cảnh và Phụ bản. Sảnh có Việc trong ngày. Cổng Tháp chỉ hiện khi trang có `hub`.
+- **Đóng lại.** Ải và trận thủ lĩnh đang đánh kết thúc, chặng đã xong vẫn được trả. Sổ ải săn, dị bảo, hồn, dòng trên bảng và tro của việc trong ngày giữ nguyên. Ai đang ở trong Tháp vẫn về được chỗ cũ.
+
+### Khi đóng một nhóm chưa đủ: chợ và bang
+
+Hai nhóm này chưa mở. Ghi sẵn ở đây vì đường về của chúng khác.
+
+- **Chợ không đóng được khi còn hàng hoặc đồng treo trong đó.** Đặt `WORLD_MARKET_PAUSE=sell,bid,buy,orders,trade` trước, chờ một ngày: tin bán hết hạn sau 24 giờ, trao tay được trả ngay. Khi `world-audit.mjs` báo phần đang giữ bằng 0 thì mới bỏ `market`. Đồng trong ví ở lại trong sổ và không tiêu được cho tới khi chợ mở lại.
+- **Bang** giữ tên, thành viên, điểm và công trình trong `world_hall`. Đóng thì không ai thấy công trình của bang ở bến.
+
 ## Đo sức chứa
 
 Chạy sau khi dựng image dịch vụ. Dùng nhãn cố định trong suốt bài đo và chọn tên nhật ký mới. Một lượt đầy đủ mất khoảng 15 giờ cộng thời gian khởi động. Từng mức có một PostgreSQL tạm giới hạn 1 CPU và 1 GiB RAM. Máy chủ chạy trên 1 CPU và 512 MiB RAM, ngoài tiến trình tạo tải.
