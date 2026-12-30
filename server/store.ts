@@ -54,6 +54,8 @@ const SCHEMA = `
     at INTEGER NOT NULL
   ) WITHOUT ROWID;
   CREATE INDEX IF NOT EXISTS proofs_by_age ON proofs (at);
+
+  CREATE TABLE IF NOT EXISTS reign (one INTEGER PRIMARY KEY CHECK (one = 1), rules TEXT NOT NULL, since INTEGER NOT NULL);
 `;
 /**
  * What the tables above have gained since they first went live. Only ever add to them, and never what an older server
@@ -250,6 +252,17 @@ export class Store {
 
   private isDealt(seed: string): boolean {
     return !!this.one("SELECT 1 FROM runs WHERE id > :seed AND id < :seed || 'g'", { seed });
+  }
+
+  /**
+   * Since when the server has come with these rules. It asks before it deals a ticket, so none of its own is older. A restart
+   * leaves it as it was, and so does whoever asks for a ticket by other rules.
+   */
+  reignOf(rules: string, now: number): number {
+    const kept = this.one<{ rules: string; since: number }>('SELECT rules, since FROM reign');
+    if (kept?.rules === rules) return kept.since;
+    this.run('INSERT INTO reign (one, rules, since) VALUES (1, :rules, :now) ON CONFLICT (one) DO UPDATE SET rules = excluded.rules, since = excluded.since', { rules, now });
+    return now;
   }
 
   /** What a ticket is worth to this player. One already counted for him is no error: his browser may not have heard the answer. */

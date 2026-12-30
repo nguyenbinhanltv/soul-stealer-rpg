@@ -99,6 +99,16 @@ describe('the choice', () => {
     }
   });
 
+  it('says before a run that whoever is not the swordsman needs the new version for the board', async () => {
+    const { game } = told();
+    const page = await stage(() => h(CallingChoice, { game, className: 'x' }));
+    const asks = async (patch: Partial<HudState>) => (await show(patch), page.text().includes('has a new version'));
+    expect([await asks({ calling: 'seal' }), await asks({ renewed: true }), await asks({ calling: 'sword' })]).toEqual([false, true, false]);
+    await show({ calling: 'fist' });
+    expect(page.text()).toContain('Runs as a Brawler reach the leaderboard only with that one. Load the new version');
+    await page.leave();
+  });
+
   it('knows what his fighter in the open world is, and is not there without the switch', async () => {
     const { game, said } = told();
     const page = await stage(() => h(CallingChoice, { game, className: 'x', own: 'seal' }));

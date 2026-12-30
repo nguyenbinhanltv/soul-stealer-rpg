@@ -11,7 +11,7 @@ export const TODAY = '90d57090593fb7cf';
  * What the two others have saved goes with the very same rules alone. Their numbers have changed with every version so far, and
  * nobody has played as them but with a switch in the address.
  */
-const SAME: ReadonlySet<string> = new Set([
+export const SAME: ReadonlySet<string> = new Set([
   // From before the dash knew its exact direction. Their tapes have that bit clear.
   '94cc84aa8d26f7fe',
   'dde75c490a95143d',

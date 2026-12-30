@@ -43,6 +43,15 @@ export function isPossible({ wave, points, kills, time }: RunResult, elapsed: nu
   return time >= (wave - 1) * quickestWave && time <= elapsed + LENIENCE;
 }
 
+/**
+ * Whether a run was played on level ground. Which rules a ticket is for is up to the page, and the shelf keeps old ones for as long
+ * as somebody asks for them. The swordsman comes to the same by all of them, but the two others are weighed anew from version to
+ * version, and nobody may go on with the one in which they were the strongest. So theirs have to be the rules of this server, or the
+ * ticket is from before it came with them, and he was in the middle of his run.
+ */
+export const isLevel = (calling: Calling, ticket: { rules: string | null; started: number }, own: { rules: string; since: number }): boolean =>
+  calling === 'sword' || ticket.rules === own.rules || ticket.started < own.since;
+
 /** Counts what one address asks for. Kept in memory and forgotten when the time is up. */
 export class Turnstile {
   private readonly seen = new Map<string, { count: number; until: number }>();

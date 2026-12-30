@@ -224,6 +224,8 @@ export interface HudState {
   outdated: boolean;
   /** Whose runs the leaderboard counts, once it has said so. */
   taken: readonly CallingId[] | null;
+  /** The board plays by newer rules than this page, and counts only the swordsman's runs by the old ones. */
+  renewed: boolean;
   banner: HudBanner | null;
   /** What brought him down in the last run. */
   downfall: Downfall | null;
@@ -339,6 +341,7 @@ export const INITIAL_HUD: HudState = {
   own: { state: 'idle' },
   outdated: false,
   taken: null,
+  renewed: false,
   banner: null,
   downfall: null,
   debug: false,

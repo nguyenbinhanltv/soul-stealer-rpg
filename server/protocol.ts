@@ -50,6 +50,8 @@ export interface Ticket {
   lasts?: number;
   /** Whose runs the board counts. One from before it said so takes the swordsman's alone. */
   callings?: string[];
+  /** The rules that the server came with. Whoever is not the swordsman has to play by them (`isLevel` in limits.ts). */
+  rules?: string;
 }
 
 /** The board deals the seed of a run with its ticket, so nobody can hand in a run with a seed of his own, or that of another. */

@@ -234,12 +234,12 @@ export class Ladder {
     if (this.preparing.has(kind) || (known && Date.now() < known.fresh)) return;
     this.preparing.add(kind);
     try {
-      const { run, day, lasts = Infinity, callings } = await this.insist<Ticket>('runs', { rules: RULES, ...(kind === 'daily' && { daily: true }) });
+      const { run, day, lasts = Infinity, callings, rules = RULES } = await this.insist<Ticket>('runs', { rules: RULES, ...(kind === 'daily' && { daily: true }) });
       // A board from before the trials does not know what was asked for.
       if (kind === 'daily' && !(day && isDailyRun(run))) return;
       const now = Date.now();
       this.tickets[kind] = { run, fresh: now + Math.min(TICKET_FRESH, lasts * 1000), usable: now + TICKET_USABLE };
-      this.hud.set({ outdated: false, taken: takenBy(callings), ...(day && { daily: { day, seed: seedOf(run) } }) });
+      this.hud.set({ outdated: false, taken: takenBy(callings), renewed: rules !== RULES, ...(day && { daily: { day, seed: seedOf(run) } }) });
     } catch (error) {
       // Otherwise the next look at the clock is soon enough.
       if (reasonOf(error) === 'rules') this.hud.set({ outdated: true });
@@ -358,7 +358,7 @@ export class Ladder {
       return fate;
     } catch (error) {
       // Later it would only be turned down again.
-      if (['result', 'ticket', 'request'].includes(reasonOf(error))) forget();
+      if (['result', 'ticket', 'request', 'rules'].includes(reasonOf(error))) forget();
       throw error;
     }
   }
