@@ -11,6 +11,16 @@ export interface Timed {
  */
 export const whose = { own: true };
 
+let taken: Timed[] | undefined;
+/** Whatever is handed out while this draws. */
+export function takenBy(draw: () => void): readonly Timed[] {
+  const all: Timed[] = [];
+  taken = all;
+  draw();
+  taken = undefined;
+  return all;
+}
+
 /** Longer than anything lives: what is his own gives way only after everything else. */
 const LATER = 1e6;
 
@@ -50,6 +60,7 @@ export class Pool<T extends Timed> {
     if (at >= 0) this.his[at] = whose.own;
     best.born = now;
     best.life = life;
+    taken?.push(best);
     return best;
   }
 }

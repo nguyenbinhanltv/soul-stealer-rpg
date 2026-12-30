@@ -9,7 +9,7 @@ Các số đo dưới đây lấy trên Mac **trước khi ghép Hub II** với 
 | Mục | Thay đổi trên nhánh | Phần đã quan sát trước khi ghép |
 | --- | --- | --- |
 | E09 | Giữ đăng nhập Google, đường khách, liên kết và dữ liệu. Chưa có quy trình trao lại nhân vật khi mất Google. | Chỉ xét phạm vi thử nội bộ. |
-| E12 | Nhẹ chân giảm thời gian hồi lướt 0,15 giây khi né chuẩn, đổi 5 HP tối đa. Không tăng khả năng đỡ. Lưỡi rộng luôn tăng 8% tầm quét, giảm 5% sát thương quét. | Mặc định đạt. Khi bật vùng thử, Bãi đông chậm hơn 0,35% với Phản Kiếm và 0,30% với Lướt Kiếm trên 2.424 cặp mỗi lối. **Chưa đạt**. Giữ chỉ số, ngưỡng kiểm và hạt giống. |
+| E12 | Nhẹ chân giảm thời gian hồi lướt 0,15 giây khi né chuẩn, đổi 5 HP tối đa. Không tăng khả năng đỡ. Lưỡi rộng luôn tăng 8% tầm quét, giảm 5% sát thương quét. | Vùng thử bật, mọi tính năng: đạt sau khi rút lực đẩy của nhát thứ ba. Thêm `--without=stature` thì **chưa đạt** ở Lướt Kiếm (−0,2% ±0,3). Vùng thử tắt cũng chưa đạt từ khi có bốn chiêu. Đã thử 16 bộ số của vùng thử, không bộ nào sửa được, nên **chờ chủ dự án quyết**. [Số đo và ba lối ra](expansion-balance.md). Giữ chỉ số, ngưỡng kiểm và hạt giống. |
 | E13 | Hồi điểm nghề theo tài khoản sau 300 giây. | Chưa hồi ở giây 90 và ngay trước 300, hồi đúng khi đủ 300 giây. |
 | E08 | Buổi 10 phút ghim mục tiêu tu vi từ đầu buổi, giữ tiến độ khi mở lại. Chỉ gán độ dài buổi lưu theo kiểu cũ cho nhân vật đầu tiên hợp lệ. | Mô phỏng 20 nhân vật, mỗi người 365 buổi. Không tăng tu vi hay vật phẩm. Chưa có đánh giá của người chơi. |
 

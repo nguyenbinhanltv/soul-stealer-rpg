@@ -6,7 +6,8 @@ import type { Cue } from './cues';
 
 /** What a move is heard by at this event. A circle has one sound for the beginning and one for the blow, a rush one for each of
  * its two blows: they come so close together that the same one would not be played twice. */
-function struck({ type, by = 'sword', amount = 1, chained, skill = '', family }: Effect): Heard | undefined {
+function struck({ type, by = 'sword', amount = 1, chained, skill = '', family, heard }: Effect): Heard | undefined {
+  if (heard) return heard;
   const { sword, fist, seal } = frameData;
   switch (type) {
     case 'swing':
@@ -27,7 +28,7 @@ function struck({ type, by = 'sword', amount = 1, chained, skill = '', family }:
 }
 
 /** A stage of a skill that is only seen, or one that has been heard already. */
-export const silent = (e: Effect) => e.type === 'act' && (e.told === 'echo' || !struck(e));
+export const silent = (e: Effect) => e.told === 'echo' || (e.type === 'act' && !struck(e));
 /** What is heard of an event of the open world. The moves bring their own sounds, the rest are here. `own` is the calling of
  * whoever listens: his own fists land like fists. In a match the event says itself what has struck, for there the blow belongs
  * to the one who takes it. */

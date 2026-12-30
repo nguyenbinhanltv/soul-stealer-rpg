@@ -3,6 +3,11 @@ import type { Hit } from './hits';
 import { constrain, distance, offset, safe, toward, type Point } from './shore';
 import type { Mob } from './zone';
 
+/** Ticks for which a third cut takes somebody along. For any longer it drives those at the edge of a wide sweep out of the reach of the
+ * next one, and whoever sweeps wide has to walk after them: see docs/mmorpg/expansion-balance.md. */
+const SHOVE = 2;
+const STAGGER = 14;
+
 type Reply = { anim: 'hurt' | 'stagger'; until: number; free: number; angle: number; step: number };
 export const movable = (m: Mob) => m.hp > 0 && !m.warn && (m.kind === 'husk' || m.kind === 'wisp' || m.kind === 'brute');
 
@@ -19,7 +24,7 @@ export class Reactions {
     // A light flinch must not make the third cut of the same chain useless.
     if (previous && t < previous.free && (!heavy || previous.anim === 'stagger')) return;
     const reply: Reply = heavy
-      ? { anim: 'stagger', until: t + 14, free: t + 92, angle: toward(heavy.from, m), step: m.kind === 'brute' ? 0.03 : 0.06 }
+      ? { anim: 'stagger', until: t + STAGGER, free: t + 92, angle: toward(heavy.from, m), step: m.kind === 'brute' ? 0.03 : 0.06 }
       : { anim: 'hurt', until: t + 10, free: t + 70, angle: 0, step: 0 };
     this.states.set(m, reply);
     return reply;
@@ -34,7 +39,7 @@ export class Reactions {
   stunned(m: Mob, t: number, area: Area, winter: boolean, iceOpen: boolean) {
     const r = this.at(m, t);
     if (r?.anim !== 'stagger') return false;
-    if (r.until - t >= 8) displace(m, r.angle, r.step, area, winter, iceOpen);
+    if (r.until - t >= STAGGER - SHOVE) displace(m, r.angle, r.step, area, winter, iceOpen);
     return true;
   }
 }

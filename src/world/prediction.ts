@@ -2,6 +2,7 @@ import { onRoad } from './animals';
 import { arena, bouts, palm, settles } from './bouts';
 import { PARRY, PLAYER } from '../game/config';
 import type { Family } from './build';
+import type { Form } from './feel';
 import { leap, lunge, moves, rush, stride } from './callings';
 import { gaitOf, lackOf, type Needs } from './crafts/craft';
 import { behind, faced, isChain, looks, out, skills as fists, spans } from './crafts/fist';
@@ -68,6 +69,8 @@ export class LocalMotion {
   lead?: Lead;
   /** Number of the last command that took him off the animal. */
   private dismount = 0;
+  /** The form of his third cut, see `formOf`. While it is not said the region is waited for, which shows him in another cut then. */
+  form: Form = '';
   /** He turns as soon as he is told to. Otherwise he waits until the region has turned him. */
   turnsAtOnce = false;
   /** The last command that turned him, by the stick or by a blow, which way, and the tick in which the region is to hear of it. */
@@ -355,7 +358,7 @@ export class LocalMotion {
       } else if (keys & key.slash) {
         const combo = tick < this.comboEnd ? (this.previousSlash % 3) + 1 : 1;
         const lock = near && r <= own.start + (near.kind === 'gate' ? 1.6 : 0);
-        begin('slash_' + combo, combos[calling][combo - 1].total, lock && near ? toward(self, near) : undefined);
+        begin('slash_' + combo + (combo === 3 ? this.form : ''), combos[calling][combo - 1].total, lock && near ? toward(self, near) : undefined);
       }
     }
   }

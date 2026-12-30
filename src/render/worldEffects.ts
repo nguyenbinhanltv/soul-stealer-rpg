@@ -1,11 +1,11 @@
-import type { Vector3 } from 'three';
+import { Color, type Vector3 } from 'three';
 import type { Strength } from '../engine/settings';
 import type { CutForm } from '../game/types';
 import type { Sign } from './vfx/telegraphs';
 import { SLASH } from '../game/config';
 import { array, moves, type Calling } from '../world/callings';
 import { combos } from '../world/moves';
-import type { Effect } from '../world/protocol';
+import { HZ, type Effect } from '../world/protocol';
 import { distance, offset, toward, type Point } from '../world/shore';
 import { PIERCED, thrustNeedle } from './vfx/needles';
 import { whose } from './vfx/pool';
@@ -15,7 +15,7 @@ import { shapeSwing, swingOf } from './vfx/swings';
 import type { PondContext } from './world/water';
 import type { WorldBlades } from './worldBlades';
 import { FistSkills } from './worldFistSkills';
-import { ascend, WorldFists, type Run, type Stance } from './worldFists';
+import { ascend, puffs, WorldFists, type Run, type Stance } from './worldFists';
 import { WorldFlights } from './worldFlights';
 import { WorldInk, inkFor, shareFor } from './worldInk';
 import { WorldKit } from './worldKit';
@@ -23,6 +23,7 @@ import { SealSkills } from './worldSealSkills';
 import { WorldSeals } from './worldSeals';
 import { WorldSword, type Field } from './worldSword';
 import { InkStroke } from './worldStroke';
+import { Traces } from './worldTraces';
 import { WorldTracks } from './worldTracks';
 
 const sparks: SparkRecipe = {
@@ -42,6 +43,14 @@ const residue: SparkRecipe = {
   ...sparks, kind: 'blot', life: [0.28, 0.54], speed: [0.2, 1.6], size: [0.035, 0.09],
   scatter: 0.4, lift: [0.35, 0.9], gravity: 2.5, glow: 0, cover: 0.78,
 };
+/** What somebody throws up who falls flat on the ground. It is lit like the ground, so its whole colour gives no light of its own. */
+const thrown: SparkRecipe = {
+  ...puffs, life: [0.6, 1.05], size: [0.3, 0.55], speed: [1.4, 3.2], spread: 1, lift: [0.15, 0.45],
+  scatter: 0.55, drag: 2.4, gravity: -0.05, glow: 1, cover: 0.62,
+};
+const SNOW = new Color('#dfe8ee');
+/** Paler than any paving, or it is not seen there. */
+const EARTH = new Color('#efe6d3');
 const ash: SparkRecipe = { ...residue, kind: 'mote', gravity: -0.8, size: [0.01, 0.03], glow: 0.32 };
 /** How far a cut is drawn. The line to `to` is as long as the blow of the one who strikes. */
 const reachOf = (e: Point, to: Point) => (SLASH.range * distance(e, to)) / (moves.sword.reach - 0.2);
@@ -56,6 +65,8 @@ interface Craft {
   clear?(): void;
   draw?(now: number, still: boolean): void;
 }
+/** Seconds before a cut lands in which its light sets off, if that is known. */
+const AHEAD = 3 / HZ;
 /** For whoever draws without a place where anybody stands. */
 const nobody: Field = { where: () => undefined, face: () => undefined, hands: () => undefined, foes: () => [], pair: () => [], systems: () => [], shaken() {} };
 /** Cuts, and hits, of one kind of people that are seen in one frame. */
@@ -73,6 +84,9 @@ export class WorldEffects {
   private readonly flights: WorldFlights;
   private readonly ink: WorldInk;
   private readonly stroke: InkStroke;
+  private readonly traces = new Traces();
+  /** Whose cut the stroke of ink waits for. */
+  private inks?: string;
   /** Where everybody is. The view says so once it knows. */
   field = nobody;
   /** Whether his own finishing cut leaves a stroke of ink. */
@@ -102,6 +116,7 @@ export class WorldEffects {
     this.ink.reset();
     this.kit.clearAir();
     this.tracks.clear();
+    this.traces.clear();
   }
   hoof(at: Point, facing: number, side: number, winter: boolean) {
     this.tracks.step(at, facing, side, winter, this.kit.now);
@@ -114,6 +129,42 @@ export class WorldEffects {
     whose.own = !whom.remote || !!whom.hostile;
     this.fists.dash(run, at, face, this.kit.now, share);
     whose.own = true;
+  }
+  /** With the flag `feel`: the trace of a cut that lands in so many seconds from now, see `lands`. It is told of here once more, by
+   * the name of whoever strikes, if it meets somebody. */
+  trace(e: Effect, self: Point, whose: string, allies?: Strength) {
+    const { now } = this.kit,
+      own = !e.remote || !!e.hostile;
+    this.inks = this.inksOf(e) ? whose : this.inks === whose ? undefined : this.inks;
+    if (this.traces.crowd(own, now) < CROWD.cuts) this.traces.add(whose, own, now, now + (e.lands ?? 0), () => this.receive([e], self, allies));
+  }
+  /** It does not land after all. */
+  fails(whose: string) {
+    this.traces.fails(whose, this.kit.now);
+    if (this.inks === whose) this.stroke.lands(-Infinity);
+  }
+  /** It lands in so many seconds after all. */
+  lands(whose: string, seconds: number) {
+    this.traces.lands(whose, this.kit.now + seconds);
+    if (this.inks === whose) this.stroke.lands(this.kit.now + seconds);
+  }
+  /** What his weapon leaves in the air stays as it is in the picture `next` seconds from now, for so many seconds. */
+  stop(whose: string, next: number, seconds: number) {
+    const from = this.kit.now + next;
+    this.traces.stop(whose, from, from + seconds);
+  }
+  /** Somebody who was thrown down lies there now. */
+  thud({ x, z }: Point, winter: boolean, share = 1) {
+    const tint = winter ? SNOW : EARTH;
+    // A cloud thins out towards the ground, so it begins a hand above it.
+    this.kit.sparks.burst(thrown, share < 1 ? 7 : 16, x, 0.3, z, 0, 0.35, 0, tint, share);
+    const ring = this.kit.marks.add('ring', this.kit.now, 0.4, x, z, 0.95);
+    ring.from = 0.35;
+    ring.line = 0.16;
+    ring.tint.copy(tint);
+    // Dust hardly gives light. What glows on the ground is a warning.
+    ring.power = 0.1 * share;
+    ring.cover = 0.3 * share;
   }
   /** Everybody whose stance is broken, asked for on every frame before draw(). `ready`: he can use it. */
   opened(open: readonly (readonly [string, number])[], self: Point, ready: boolean) {
@@ -152,11 +203,10 @@ export class WorldEffects {
       if (e.type === 'act') this.crafts[e.by ?? 'sword'].act(e, now, visibility);
       if (e.type === 'cast' && seal) this.seals.place(e, now, visibility);
       if (e.type === 'swing' && e.by && !e.hostile && cuts[side]++ < CROWD.cuts) this[fist ? 'fists' : 'seals'].strike(e, now, visibility);
-      else if (e.type === 'swing' && e.to && (!e.by || e.hostile) && cuts[side]++ < CROWD.cuts)
+      else if (e.type === 'swing' && e.to && (!e.by || e.hostile) && !e.told && cuts[side]++ < CROWD.cuts)
         this.cut(e, e.to, visibility * (0.55 + 0.45 * this.light.flash), d < 0.85 ? 1 : close ? 0.62 : 0.35);
-      // It is the trace of a blade. Fists and brushes have a finish of their own.
-      if (this.pure && !e.remote && !e.by && e.type === 'swing' && e.amount === 3 && e.to)
-        this.stroke.cut(e, toward(e, e.to), now, reachOf(e, e.to), e.form === 'wide');
+      if (this.inksOf(e) && e.to)
+        this.stroke.cut(e, toward(e, e.to), now + (e.lands ?? 0), reachOf(e, e.to), e.form === 'wide');
       if ((e.type === 'cast' && !seal) || e.type === 'soul' || e.type === 'bolt') this.flights.launch(e, now, allies);
       if (e.type === 'hit' || e.type === 'death' || e.type === 'parry' || e.type === 'heal' || e.type === 'fall') {
         if (hits[side]++ >= CROWD.hits) continue;
@@ -218,7 +268,8 @@ export class WorldEffects {
       { seconds, lands } = combos.sword[combo],
       form: CutForm = e.form === 'narrow' ? 'thrust' : 'fall',
       { start, travel } = swingOf({ combo, drawn: false, form }),
-      delay = seconds * (start - lands),
+      // One that is told of before it lands has nearly gone through by then. Told of late, it is on its way already.
+      delay = e.lands === undefined ? seconds * (start - lands) : e.lands - AHEAD,
       facing = toward(e, to),
       range = reachOf(e, to),
       tint = inkFor(e);
@@ -226,7 +277,7 @@ export class WorldEffects {
       const { x, z } = e;
       thrustNeedle(lights, marks, now, { x, y: 1, z, facing, range, delay, travel: seconds * travel, follow: null, tint, power });
       const tip = offset(e, facing, 2.2);
-      sparks.burst(PIERCED, e.remote ? 3 : 10, tip.x, 1, tip.z, Math.sin(facing), 0.02, Math.cos(facing), tint, power);
+      sparks.burst(PIERCED, e.remote ? 3 : 10, tip.x, 1, tip.z, Math.sin(facing), 0.02, Math.cos(facing), tint, power, e.lands);
       return;
     }
     const arc = arcs.add(now + delay, seconds * travel, combo === 2 ? 0.26 : 0.21);
@@ -249,10 +300,15 @@ export class WorldEffects {
   held(ward: Point) {
     this.seals.held(ward, this.kit.now);
   }
+  /** Whether this cut leaves a stroke of ink. It is the trace of a blade: fists and brushes have a finish of their own. */
+  private inksOf({ type, remote, by, amount, told }: Effect) {
+    return this.pure && type === 'swing' && !remote && !by && amount === 3 && !told;
+  }
   /** Whatever it draws keeps out of the way of warnings. `still`: for eyes that bear no motion. */
   draw(dt: number, player: Point, fields: readonly Sign[], danger: boolean, warned = false, still = false) {
     const { kit } = this;
     kit.begin(dt, player, fields, danger, still);
+    this.traces.draw(kit.now, dt);
     this.flights.draw(kit.now);
     for (const craft of Object.values(this.crafts)) craft.draw?.(kit.now, still);
     this.ink.draw(kit.now, player, fields);
