@@ -6,6 +6,12 @@ export const scenes = {
   grand: { slot: 'r', first: 60, needs: { charge: 100 }, foes: [['husk', 3.6, 2.4], ['husk', 6.6, 0.6], ['husk', 2.4, 5]], frames: [4, 10, 16, 22, 26, 30, 32, 34, 37, 42, 52, 66] },
   unseal: { slot: 'f', first: 60, foes: [['husk', 3.8, 2.2], ['husk', 5, 0.6]], frames: [3, 7, 9, 12, 14, 16, 18, 21, 26] },
 };
+// And what the other two make of a circle that is five metres wide.
+const wide = { first: 170, after: [[100, 'r']], needs: { charge: 100 } };
+Object.assign(scenes, {
+  shift_wide: { ...scenes.shift, ...wide, of: 'shift' },
+  unseal_wide: { ...scenes.unseal, ...wide, of: 'unseal' },
+});
 /** All that she can do in one go, for what it costs: seconds after which each press comes, and what she needs is there just before. */
 const presses = [[0.4, 'e'], [1.3, 'q'], [2.4, 'r'], [4, 'q'], [5, 'f'], [5.8, 'e'], [7, 'f'], [7.8, 'e'], [9, 'r'], [11, 'f']];
 export const fight = {

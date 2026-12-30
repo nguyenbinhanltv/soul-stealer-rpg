@@ -72,6 +72,14 @@ const most = (scene: Scene, so: Partial<Record<Piece, number>> = {}) => {
 };
 const nothing = Object.fromEntries(pieces.map((name) => [name, 0]));
 const mesh = (scene: Scene, name: string) => scene.children.find((o) => o.name === 'vfx.' + name) as Mesh;
+/** Whole rings of the last frame, those of ink among them, which have no light. */
+const drawnRims = (scene: Scene) => {
+  const { geometry } = mesh(scene, 'marks'),
+    [place, phase] = [geometry.getAttribute('aPlace'), geometry.getAttribute('aPhase')];
+  return Array.from({ length: count(scene, 'marks') }, (_, i) => i)
+    .filter((i) => place.getW(i) === 0)
+    .map((i) => ({ x: place.getX(i), radius: phase.getZ(i), power: phase.getY(i) }));
+};
 /** The rings of teeth of the last frame: how large, how much of them still burns, where. */
 const toothed = (scene: Scene) => {
   const { geometry } = mesh(scene, 'marks'),
@@ -81,6 +89,12 @@ const toothed = (scene: Scene) => {
     .map((i) => ({ x: place.getX(i), radius: phase.getZ(i), left: phase.getX(i) }));
 };
 const sizes = (f: Setup) => toothed(f.scene).map(({ x, radius }) => [x, +radius.toFixed(1)]);
+/** The band out of the face of a drum: how large it is, and how far it has opened. */
+const band = (scene: Scene) => {
+  if (!count(scene, 'seals')) return [0, 0];
+  const { geometry } = mesh(scene, 'seals');
+  return [geometry.getAttribute('aPlace').getW(0), geometry.getAttribute('aFacing').getW(0)];
+};
 const whole = +(array.radius + 0.06).toFixed(1),
   wide = +(grand.radius + 0.06).toFixed(1);
 
@@ -256,6 +270,56 @@ it('opens a band between two rims, dims it, and leaves the middle free for as lo
   late.frame();
   expect([sizes(late), amount(late.scene, 'seals')]).toEqual([[[THERE.x, wide]], 2]);
   for (const x of [f, late]) x.fx.dispose();
+});
+
+it('has the second rim out before the band opens, and both of them whole and still before it strikes', () => {
+  for (const remote of [false, true]) {
+    const f = field({ remote }),
+      rims: number[] = [],
+      bands: number[][] = [],
+      { first, opens, strikes } = Object.fromEntries(led('grand')!.map(([s, at]) => [Object.keys(stages.grand)[s], at]));
+    play(f, 'grand', (i) => {
+      // The thin one that only tells how far it will go is always as large.
+      rims[i] = Math.max(...drawnRims(f.scene).filter(({ power }) => !power).map(({ radius }) => radius));
+      bands[i] = band(f.scene);
+    }, 60);
+    expect([first, opens, strikes]).toEqual([12, 24, 32]);
+    for (let i = first + 1; i < opens; i++) expect(rims[i], 'rim ' + i).toBeGreaterThan(rims[i - 1]);
+    for (let i = 0; i < opens; i++) expect(bands[i], 'band ' + i).toEqual([0, 0]);
+    // What can be seen of it opens in four frames.
+    for (let i = opens; i < opens + 4; i++) expect(bands[i][1], 'band ' + i).toBeGreaterThan(Math.max(0.32, bands[i - 1][1]));
+    for (let i = opens; i < opens + 4; i++) expect(rims[i], 'rim ' + i).toBeCloseTo(rims[59]);
+    for (let i = opens + 4; i < 60; i++) {
+      expect(rims[i], 'rim ' + i).toBeCloseTo(rims[59]);
+      expect(bands[i], 'band ' + i).toEqual([expect.closeTo(0.99 * grand.radius), 1]);
+    }
+    f.fx.dispose();
+  }
+});
+
+it('lets all of a wide circle fall in or close, and opens all of it again, frame by frame', () => {
+  for (const remote of [false, true])
+    for (const skill of ['shift', 'unseal'] as const) {
+      const f = field({ remote });
+      play(f, 'grand', undefined, 100);
+      expect(sizes(f)).toEqual([[THERE.x, wide]]);
+      const seen: number[][] = [];
+      play(f, skill, (i) => (seen[i] = [toothed(f.scene)[0]?.radius ?? 0, band(f.scene)[0]]), 60);
+      const [from, to] = skill === 'shift' ? [0, glide.from] : [6, 10];
+      for (let i = from + 1; i < to; i++)
+        for (const part of [0, 1]) {
+          expect(seen[i][part], [skill, i, part].join(' ')).toBeLessThan(seen[i - 1][part]);
+          expect(seen[i - 1][part] - seen[i][part], [skill, i, part].join(' ')).toBeLessThan(0.3 * grand.radius);
+        }
+      // Before it is gone there is little of it left.
+      for (const part of seen[to - 1]) expect(part, skill).toBeLessThan(0.4 * grand.radius);
+      expect(seen[to + 1], skill).toEqual([0, 0]);
+      if (skill === 'shift') {
+        for (const part of seen[glide.to]) expect(part).toBeLessThan(0.8 * grand.radius);
+        expect(sizes(f)).toEqual([[HERE.x, wide]]);
+      }
+      f.fx.dispose();
+    }
 });
 
 it('bursts in as many strokes as beats were left, and half of them in each of two systems', () => {

@@ -27,9 +27,10 @@ const SHRINKS = 0.75;
 const OPENS = glide.to - 2;
 /** The ink runs ahead of her by so many frames. */
 const RUNS = glide.from - 2;
-/** Đại Trận: from when to when the second rim runs out, and in how many frames the band between the two is open. */
-const SPREADS = [14, 31] as const;
-const BAND = 12;
+/** Đại Trận: from when to when the second rim runs out, and then the band between the two opens. After that nothing moves before the
+ * blow. */
+const SPREADS = [12, 24] as const;
+const OPENED = [24, 28] as const;
 /** And how much of its light is left once she has let it go. */
 const RESTS = 0.6;
 const STROKES = 12;
@@ -400,7 +401,7 @@ export class SealSkills {
     if (waits) this.seals.ground(a).circle(a.at.x, a.at.z, grand.radius, 0.035, 0, this.lightOf(a), 0.7 * power, 0.25 * a.share * here, smooth(0, 8, frame));
     for (const c of circles) {
       c.outer = waits ? smooth(...SPREADS, frame) * here : 1;
-      c.opens = Math.max(0, Math.min(1, (frame - frameOf('grand', stages.grand.opens)) / BAND)) * here;
+      c.opens = Math.max(0, Math.min(1, (frame - OPENED[0]) / (OPENED[1] - OPENED[0]))) * here;
       c.glow = lerp(1, RESTS, smooth(skills.grand.cancelFrom, skills.grand.total, frame));
     }
     this.wet(a, frame < frameOf('grand', stages.grand.opens) ? 1.2 * here : 0);

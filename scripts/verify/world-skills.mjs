@@ -116,8 +116,8 @@ async function pictures(browser) {
           const urls = await page.evaluate(
             async ({ calling, ground, large, pair, skill, who }) => {
               const { M, Stage, page, scenes, view, world } = window;
-              const { again, first, foes, frames, lasts = 0, needs = {}, open, slot, struck } = scenes[skill];
-              const START = 1.2;
+              const { after = [], again, first = 0, foes, frames, lasts = 0, needs = {}, of = skill, open, slot, struck } = scenes[skill];
+              const START = Math.max(1.2, first / 60 + 0.2);
               const [w, h] = [view.w, view.h];
               const scale = large ? 1 : 640 / w;
               const across = large ? 1 : 3;
@@ -142,7 +142,7 @@ async function pictures(browser) {
                 home,
                 gap: 3.4,
                 delay: 40,
-                script: (t, i) => ({ keys: (first ? press(t, i, START - first / 60, M.slotKeys.e) : 0) | (t >= START ? press(t, i, START, M.slotKeys[slot]) : 0) | (again ? press(t, i, START + again / 60, M.slotKeys[slot]) : 0) }),
+                script: (t, i) => ({ keys: (first ? press(t, i, START - first / 60, M.slotKeys.e) : 0) | after.reduce((keys, [frame, slot]) => keys | press(t, i, START - frame / 60, M.slotKeys[slot]), 0) | (t >= START ? press(t, i, START, M.slotKeys[slot]) : 0) | (again ? press(t, i, START + again / 60, M.slotKeys[slot]) : 0) }),
                 setup(zone) {
                   const p = zone.people?.get?.(caster ? 'p1' : 'me') ?? { ...home, x: home.x + (caster ? 3.4 : 0) };
                   mobs = foes.map(([kind, x, z]) => Object.assign(zone.spawn(kind, { x: p.x + x, z: p.z + z }), { hp: 99999, max: 99999 }));
@@ -176,7 +176,7 @@ async function pictures(browser) {
                 const seen = view.actors.get(caster ? 'p1' : 'me');
                 if (!seen) continue;
                 const anim = seen.actor.last;
-                if (began === Infinity && (anim === skill || stage.link.frame?.craft?.[skill])) began = i;
+                if (began === Infinity && stage.second > START - 0.1 && (anim === of || stage.link.frame?.craft?.[of])) began = i;
                 const at = began === Infinity ? (stage.second > START - 0.1 ? -1 : -99) : i - began;
                 if (at < wanted[0]) continue;
                 wanted.shift();

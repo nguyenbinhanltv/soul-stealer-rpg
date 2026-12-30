@@ -7,6 +7,7 @@ import type { Effect } from '../world/protocol';
 import { distance, offset, toward, type Point } from '../world/shore';
 import { FAMILY_COLORS, HOSTILE_COLOR } from './palette';
 import { WET as INK, type GlintKind } from './vfx/glints';
+import { lerp } from './vfx/math';
 import { whose } from './vfx/pool';
 import { COLORS } from './vfx/shading';
 import type { SparkRecipe } from './vfx/sparks';
@@ -48,8 +49,9 @@ const CHEST = 1.2;
 const DRAWN = array.first;
 /** So long the page believes itself rather than what the region says of a circle that a skill has just changed. */
 const PATIENT = 0.6;
-/** Between the two rims of a wide circle lies a band out of the face of a drum: from which share of it on, and how bright it is. */
-const BAND = { from: array.radius / grand.radius + 0.02, power: 0.075, rests: 0.6, turns: 0.1 } as const;
+/** Between the two rims of a wide circle lies a band out of the face of a drum: from which share of it on, and how bright it is. A
+ * drum opens from its star outwards (vfx/seals.ts), and what is seen of this one only begins to at `starts`. */
+const BAND = { from: array.radius / grand.radius + 0.02, starts: 0.32, power: 0.075, rests: 0.6, turns: 0.1 } as const;
 const aside = (p: Point, face: number, far: number, side = 0) => offset(offset(p, face, far), face + Math.PI / 2, side);
 /** Her first two strokes: from and to, sideways and up from where they strike. They are written towards the camera, whichever way
  * she strikes, or they would be lines. No two of them ever stand together, for crossed they would be a letter: the third blow
@@ -475,7 +477,7 @@ export class WorldSeals {
       power = c.share * (0.55 + 0.35 * beat) * lit;
     if (!c.inner) {
       this.rim(c, radius, tint, power, left, written, outer < 0.99);
-      if (outer > 0.01) this.widened(c, radius, outer, tint, power, left, beat, still ? 0 : now * BAND.turns);
+      if (outer > 0.01) this.widened(c, size, outer, tint, power, left, beat, still ? 0 : now * BAND.turns);
     }
     if (written < 1) return;
     const reach = (c.inner ? 1.25 : 2.35) * size;
@@ -518,14 +520,14 @@ export class WorldSeals {
   }
   /** Đại Trận: a second rim, and between the two a band out of the face of a drum. It is ink, and only its edges have the colour of
    * the system, so the middle stays free. */
-  private widened(c: Circle, inside: number, outer: number, tint: Color, power: number, left: number, beat: number, turn: number) {
-    const radius = inside + (grand.radius - inside) * outer;
+  private widened(c: Circle, size: number, outer: number, tint: Color, power: number, left: number, beat: number, turn: number) {
+    const radius = lerp(array.radius, grand.radius, outer) * size;
     this.rim(c, radius, tint, power * outer, left, outer, outer >= 0.99);
     const open = c.opens ?? 1;
     // What a rival has on the ground is nothing but a warning.
     if (open <= 0 || c.hostile) return;
     const show = (high: number, colour: Color, light: number, cover: number) =>
-      this.kit.faces.show(c.x, high, c.z, radius * 0.99, turn, Math.PI / 2, 0, open, colour, light, cover, BAND.from);
+      this.kit.faces.show(c.x, high, c.z, radius * 0.99, turn, Math.PI / 2, 0, lerp(BAND.starts, 1, open), colour, light, cover, BAND.from);
     show(0.045, INK, 0.02 * c.share, c.share);
     if (c.share === 1) show(0.055, tint, BAND.power * (c.glow ?? BAND.rests) * (1 + 1.5 * beat), 0);
   }
