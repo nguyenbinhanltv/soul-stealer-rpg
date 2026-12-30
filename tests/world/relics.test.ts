@@ -563,8 +563,11 @@ for (const calling of callings) {
         s.step(key.slash);
         expect(s.p.anim).toMatch(/^slash_1/);
         const { poise } = s.p;
+        s.z.events.length = 0;
         hurt(s, 5);
         expect([s.p.hp < hp, s.p.poise < poise, s.p.anim]).toEqual([hurts, hurts, 'hurt']);
+        // He is told of a hit, and never of a guard that he did not raise.
+        expect(s.z.events.map((e) => [e.type, e.hurt, e.amount])).toEqual([['hit', true, hurts ? 5 : 0]]);
         while (s.p.until > s.z.t) s.step();
       }
     }

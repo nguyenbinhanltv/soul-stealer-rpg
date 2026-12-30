@@ -1271,8 +1271,8 @@ export class Zone {
   private hurt(p: Fighter, damage: number, cause?: Mob, aimed?: Heavy) {
     if (p.immune > this.t || p.truce > this.t || !alive(p)) return;
     p.mounted = false;
-    // The two lamps keep his health and his poise, but not his blow. One HP is left of what a foe would have taken all of. Between
-    // people neither does anything.
+    // The two lamps keep his health and his poise, but not his blow: a hit that takes nothing. One HP is left of what a foe would
+    // have taken all of. Between people neither does anything.
     const spared = p.turned > this.t,
       due = spared ? 0 : (ask('taken', this, p, damage) ?? damage),
       keeps = !!cause && p.worn.robe === 'bone' && !p.kept && due >= p.hp,
@@ -1287,8 +1287,7 @@ export class Zone {
     p.poise = Math.max(0, p.poise - taken);
     p.recoverAt = this.t + posture.rests;
     p.immune = this.t + sec(PLAYER.hurtInvuln);
-    if (spared) this.emit('parry', p, 0);
-    else this.emit('hit', p, taken);
+    this.emit('hit', p, taken);
     if (p.worn.jade === 'bell' && cause) p.owed = { to: cause.id, back: Math.ceil(taken / 3), until: this.t + sec(2) };
     // As in school combat, a third cut with poise left can finish its wind-up under a blow. So can a rush, and in the robe of
     // the embers any other cut, once in a while.
