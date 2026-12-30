@@ -3,7 +3,8 @@
  * covered, outside or too small for a thumb, on parts of the screen that lie on each other, and on a screen in a fight that
  * takes more of the picture than agreed. The open world has `world-words.mjs` and `world-layout.mjs` for it.
  * Needs `pnpm build:world:web`, for a page without the open world has a lobby with one way less.
- *   node scripts/verify/tower-words.mjs [--sizes 1280x720,375x812] [--languages vi,en] [--scenes lobby,run,fallen,duel,fight] [--set warning=yellow] [--still] [--pictures]
+ * A window as small as a phone is one, unless `+mouse` stands behind its size: a computer at twice the size.
+ *   node scripts/verify/tower-words.mjs [--sizes 1280x720,568x320+mouse] [--languages vi,en] [--scenes lobby,run,fallen,duel,fight] [--set warning=yellow] [--still] [--pictures]
  * With the lines a third longer, which only a build for developers has:
  *   NODE_ENV=development VITE_WORLD=1 pnpm exec vite build --mode development --outDir artifacts/pseudo
  *   node scripts/verify/tower-words.mjs --web artifacts/pseudo --try pseudo --sizes 375x812,1280x720 */
@@ -17,7 +18,7 @@ import { foreign } from '../../tests/names.ts';
 const { values } = parseArgs({
   options: {
     web: { type: 'string', default: 'artifacts/world-web' },
-    sizes: { type: 'string', default: '1280x720,1440x900,1100x680,640x360,667x375,844x390,932x430,568x320,320x568,375x812,390x844,430x932' },
+    sizes: { type: 'string', default: '1280x720,1440x900,1100x680,640x360+mouse,568x320+mouse,667x375,844x390,932x430,568x320,320x568,360x640,390x664,375x812,390x844,430x932' },
     languages: { type: 'string', default: 'vi,en' },
     scenes: { type: 'string', default: 'lobby,run,fallen,duel,fight' },
     set: { type: 'string', default: '' },
@@ -133,6 +134,12 @@ const measure = () => {
   return { share: (taken * 400) / innerWidth / innerHeight, bad };
 };
 
+/** In the page: how far the button that goes on lies out of the picture. Nobody should have to look for it after a run. */
+const beyond = (scope) => {
+  const { top, bottom } = document.querySelector(scope + ' .button--primary').getBoundingClientRect();
+  return Math.round(Math.max(0, -top, bottom - innerHeight));
+};
+
 /** Somebody who has seen a good part of the game, and a board and an account that answer. */
 const deeds = { bosses: 2, blades: [['slash', 5], ['pierce', 3], ['crush', 2]], blessings: { gale: 2, thunder: 2 }, season: 'winter', omen: null };
 const kept = {
@@ -156,8 +163,8 @@ const answers = {
 };
 
 async function visit(language, size, scene) {
-  const [width, height] = size.split('x').map(Number),
-    touch = width !== 640 && (height < 500 || width < 500);
+  const [width, height] = size.split(/\D+/).map(Number),
+    touch = !size.endsWith('+mouse') && (height < 500 || width < 500);
   const context = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch, locale: 'en-GB', reducedMotion: values.still ? 'reduce' : null });
   const page = await context.newPage();
   page.setDefaultTimeout(90000);
@@ -202,6 +209,11 @@ async function visit(language, size, scene) {
       for (const gift of ['gale', 'gale', 'thunder']) sim.debug.bless(gift);
     }, wave);
   const end = '.fading:not([data-leaving=true]) > .menu';
+  const over = async (name) => {
+    const px = await page.evaluate(beyond, end);
+    if (px) note(`${size} ${language} ${name}`, [`The way on lies ${px} px out of the picture`]);
+    await examine(name, end);
+  };
 
   if (scene === 'lobby') {
     const modes = page.locator('.lobby__mode');
@@ -231,7 +243,7 @@ async function visit(language, size, scene) {
       { polling: 100 },
     );
     await page.waitForTimeout(3300);
-    await examine('fallen', end);
+    await over('fallen');
   } else if (scene === 'duel') {
     await page.evaluate(() => (window.__HON_KIEM__.app.duel('husk'), window.__HON_KIEM__.sim.debug.setInvulnerable(true)));
     await page.waitForFunction(
@@ -243,7 +255,7 @@ async function visit(language, size, scene) {
       { polling: 100 },
     );
     await page.waitForTimeout(1800);
-    await examine('duel', end);
+    await over('duel');
   } else {
     for (const against of ['wave', 'lord']) {
       if (against === 'wave') await far(18);

@@ -402,15 +402,17 @@
     width: 112px;
     margin-left: -56px;
   }
-  /* A small window, or a page at twice its size. The keys take less room than his health, so the middle between them lies
-     to the right, and they make room for the black lotus as the hands do. */
+  /* A small window, or a page at twice its size. Between his health and the keys there is little room or none, so it stands
+     over the buttons beside his health. All of them make room for the lotuses as the hands do. */
   .tower[data-touch='false'] .tower-fan {
-    left: calc(50% + 38px);
+    bottom: calc(var(--south) + 82px);
+    left: var(--edge);
+    transform: none;
   }
   .tower[data-touch='false'] .tower-fan .fan {
     --k: 0.6px;
   }
-  .tower[data-touch='false']:has(.offer__label) .hub-keys {
+  .tower[data-touch='false']:has(.offer__label) :is(.hub-keys, .tower-fan) {
     opacity: 0;
     visibility: hidden;
   }
