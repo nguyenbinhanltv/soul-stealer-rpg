@@ -43,7 +43,7 @@ Whatever the player reads belongs in `src/i18n/en/<area>.ts` and `src/i18n/vi/<a
 - **Loading:** each language is a file of its own, fetched when it is first needed. What only the open world says is a second one (`openWorld.ts`), which nobody loads for the tower. A new area goes into `index.ts`, or there if the open world alone names it. `main.tsx` asks for the first one, and for the other if it cannot be had. What is on the page is drawn again when a dictionary arrives. `worldPage` waits for the one of the open world.
 - **Without a dictionary:** the lines of `carried.ts` are in the page itself, in both languages. What is said while the game loads belongs there, and what is said about a failure, because the dictionary may be what could not be fetched.
 
-While the switch `languages` is off nobody can choose: the tower speaks English and the open world Vietnamese, which is why every call names its mode. With it on, `Settings.language` holds everywhere, for texts that are in the dictionaries.
+`Settings.language` holds in every mode. Whoever has chosen none reads in that of the browser (`browserLanguage`): Vietnamese if it asks for that before English, else English. With the switch `languages` closed nobody can choose: the tower speaks English and the open world Vietnamese, which is why every call names its mode.
 
 On screen a wave of the tower is a floor (`Tầng`, `Floor`), and every fifth one a lord's floor (`Tầng trùm`). In the code, and in the texts that have not been moved yet, it is still a wave.
 
@@ -64,7 +64,7 @@ What the rules call things is English, and stays in `src/game/config.ts`, becaus
 
 ## Switches
 
-`src/flags.ts` lists what is built but not open yet, with its default. `?try=languages` in the address turns one on for this tab, `?try=languages,pseudo` two, and an empty `?try=` none. `pseudo` only works under `pnpm dev`: it makes every line of the dictionaries a third longer, with more accents and in brackets, so that what does not fit or is still in the code shows.
+`src/flags.ts` lists what is built, and whether it is open to everybody. `?try=clips` in the address turns one on for this tab, `?try=clips,pseudo` two, and an empty `?try=` none. The name of one that has opened since does no harm there. `pseudo` only works under `pnpm dev`: it makes every line of the dictionaries a third longer, with more accents and in brackets, so that what does not fit or is still in the code shows.
 
 ## Frame
 

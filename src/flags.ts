@@ -1,11 +1,11 @@
 /**
- * What is built but not open to every player yet. A switch opens for everybody by changing its default here. Until
- * then `?try=languages` in the address, with commas between several, turns it on for this tab. The tab remembers it
+ * What is built, and whether it is open to every player. A switch opens for everybody by changing its default here. Until
+ * then `?try=clips` in the address, with commas between several, turns it on for this tab. The tab remembers it
  * across a reload, and an empty `?try=` forgets it. All of them are read once, so nothing changes halfway through.
  */
 export const DEFAULTS = {
   /** The choice of a language. It then holds for every text that is in the dictionaries. */
-  languages: false,
+  languages: true,
   /** The lobby in place of the title, and the pages of the tower in the frame that all modes share, with the six groups
    * they stand in, in the open world too. */
   hub: false,
