@@ -19,7 +19,6 @@ export default areaLike<typeof english>()({
   nobody: 'Mùa này chưa có ai. Lượt đầu tiên sẽ đứng đầu.',
   nobodyThen: 'Mùa đó không có ai.',
   noneYet: 'Chưa có mùa nào bắt đầu.',
-  guestHere: 'Lượt của bạn vẫn được tính ở đây.',
   guest: 'Danh hiệu cuối mùa chỉ tính các lượt chơi sau khi đăng nhập.',
 
   floor: '{season}: tầng {floor}',

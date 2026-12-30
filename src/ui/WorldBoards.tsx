@@ -31,7 +31,7 @@ function Tower() {
   return (
     <>
       <SpanChoice onChange={(span) => shelf.openLadder(span)} />
-      <Turns game={shelf} note={<GuestNote mode="tower" session={session} board />} />
+      <Turns game={shelf} note={<GuestNote mode="tower" session={session} />} />
       <Contents game={shelf} />
     </>
   );

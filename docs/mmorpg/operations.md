@@ -313,7 +313,7 @@ Cờ `daily_tasks` cho mỗi người ba việc một ngày, làm được ở c
 <a id="mua"></a>
 ### Mùa
 
-Tháp và Võ Đài chung một lịch mùa. Luật nằm ở [trang riêng](seasons.md). Cờ `season` trong `WORLD_FEATURES` cho thấy mùa và trao danh hiệu, cần có `account`. Giá trị `all` không gồm cờ này, muốn đủ thì ghi `all,account,season`. Cờ đang tắt trên bản công khai.
+Tháp và Võ Đài chung một lịch mùa. Luật nằm ở [trang riêng](seasons.md). Cờ `season` trong `WORLD_FEATURES` cho thấy mùa và trao danh hiệu, cần có `account`. Giá trị `all` không gồm cờ này, và cũng không gồm `tower`, nên muốn đủ thì ghi `all,account,tower,season`. Cờ đang tắt trên bản công khai.
 
 **Phát hành bản này không mở mùa nào.** Người vận hành mở bằng một lệnh, trong lúc máy chủ đang chạy:
 
@@ -336,7 +336,7 @@ nothing is written yet. The same with go at the end does it
 | `begin <lúc> [số tuần]` | Đặt mùa kế tiếp, tám tuần nếu không ghi khác |
 | `end <lúc>` | Dời lúc kết thúc của mùa đang chạy, hoặc của mùa kế tiếp nếu không có mùa nào chạy |
 | `name <số> <tên tiếng Việt> <tên tiếng Anh>` | Đặt tên. Mùa đầu tiên có tên sẵn, các mùa sau chỉ có số |
-| `drop` | Bỏ mùa cuối cùng, nếu chưa bắt đầu |
+| `drop` | Bỏ mùa cuối cùng, muộn nhất mười phút trước khi mùa đó bắt đầu |
 
 - **Lúc** là một ngày, tính từ 0 giờ UTC như tuần của bảng xếp hạng, hoặc một thời điểm có múi giờ: `2027-03-01T20:00+07:00`. Nên bắt đầu vào thứ hai, lệnh nhắc nếu không phải.
 - Lệnh từ chối hai mùa chồng lên nhau, và từ chối mọi lúc cách hiện tại chưa tới mười phút, để bảng xếp hạng kịp hỏi. Mùa sau được bắt đầu đúng lúc mùa trước kết thúc.
@@ -345,8 +345,8 @@ nothing is written yet. The same with go at the end does it
 
 **Trước khi mở mùa đầu tiên:**
 
-1. Thêm `season` vào `WORLD_FEATURES`, cùng với `account`. Danh hiệu của Tháp cần thêm `tower`, danh hiệu của Võ Đài cần thêm `ranked`. Khởi động lại.
-2. Đặt mùa bằng lệnh trên.
+1. Thêm `season` vào `WORLD_FEATURES`, cùng với `account`. Danh hiệu của Tháp cần thêm `tower`, danh hiệu của Võ Đài cần thêm `ranked` (`all` đã gồm). Khởi động lại. Trang cũng phải bật cờ `tower` trong `src/flags.ts`: thiếu nó thì trang không gửi lượt nào của Tháp vào tài khoản, nên không ai có danh hiệu của Tháp.
+2. Đặt mùa bằng lệnh trên. Lệnh nhắc nếu thiếu `season`, `tower` hoặc `ranked`. Nó không thấy được cờ của trang.
 3. Xem bảng xếp hạng đã nghe chưa: `curl https://soul-stealer.alandev.io.vn/api/healthz` có `seasons` với `known` từ 1, `shown: true` và `heard` trong vòng vài phút. `null` là chưa từng hỏi được, xem `WORLD_URL` của container `board`.
 
 **Dữ liệu.** CSDL lên **phiên bản 12** ở lần khởi động đầu tiên, dù cờ tắt hay bật: thêm một cột cho `world_rank_term` và hai bảng trống. Tệp của bảng xếp hạng có thêm hai bảng. Bản trước mở được cả hai.

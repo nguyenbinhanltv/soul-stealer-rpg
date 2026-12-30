@@ -453,6 +453,12 @@ export class Store {
    */
   learn(terms: readonly Term[] | null, now: number): void {
     const before = new Map(this.terms().map((term) => [term.number, term]));
+    // First of all, so that it is done again if the server is stopped in the middle of it.
+    for (const term of terms ?? []) {
+      const known = before.get(term.number);
+      // Also for one that is still to come: its number may have been that of a season that was called off.
+      if (known?.begins !== term.begins || known.ends !== term.ends) this.arrange(term);
+    }
     this.together(() => {
       this.run('INSERT INTO calendar (one, heard, open) VALUES (1, :now, :open) ON CONFLICT (one) DO UPDATE SET heard = excluded.heard, open = excluded.open', { now, open: terms ? 1 : 0 });
       if (!terms) return;
@@ -460,17 +466,12 @@ export class Store {
       for (const { number, begins, ends, name } of terms)
         this.run('INSERT INTO terms (number, begins, ends, name) VALUES (:number, :begins, :ends, :name)', { number, begins, ends, name: name ? JSON.stringify(name) : null });
     });
-    for (const term of terms ?? []) {
-      const known = before.get(term.number);
-      // Also for one that is still to come: its number may have been that of a season that was called off.
-      if (known?.begins !== term.begins || known.ends !== term.ends) this.arrange(term);
-    }
   }
 
   /**
    * Puts the boards of a season right: what lies outside of it goes, and what came in `since` then while no server here knew of
-   * it, or an older one, is found again among the best of its weeks. All else of such a time is lost to it. Of each player only
-   * the best line is written, because nobody is answered while this goes on.
+   * it, or an older one, is found again among the best of its weeks. All else of such a time is lost to it. Nobody is answered
+   * meanwhile, so of each player only the best line is written.
    */
   private arrange({ number, begins, ends }: Term, since = begins): void {
     const from = Math.max(begins, since);

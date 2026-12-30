@@ -226,12 +226,11 @@ it('goes on with the calendar it knew last, and says since when', async () => {
 const forGuests = 'Only runs played after signing in count for the title at the end of the season.';
 it('tells a guest that he counts here and gets nothing, and nobody else', async () => {
   store.learn(terms, at(FIRST + DAY));
-  const words = 'Your runs count here. ' + forGuests;
   const told = async (session?: () => Session) => {
     const { press, text, leave } = await open('boards', session);
-    const before = text().includes(words);
+    const before = text().includes(forGuests);
     await press('Season');
-    const then = text().includes(words);
+    const then = text().includes(forGuests);
     await leave();
     return [before, then];
   };
@@ -252,7 +251,7 @@ it('tells a guest that he counts here and gets nothing, and nobody else', async 
   store.learn(terms, at(two.begins + DAY));
   const { press, text, leave } = await open('boards', visitor);
   await press('Season');
-  expect(text()).toContain(words);
+  expect(text()).toContain(forGuests);
   await press('‹');
   expect(text()).toContain('Season One');
   expect(text()).not.toContain('signing in');
@@ -261,7 +260,7 @@ it('tells a guest that he counts here and gets nothing, and nobody else', async 
   store.learn(terms, at(two.ends - 50_000));
   const last = await open('boards', visitor);
   await last.press('Season');
-  expect(last.text()).toContain(words);
+  expect(last.text()).toContain(forGuests);
   await last.page.pass(MINUTE);
   expect(last.text()).toContain('There is no date for the next season yet.');
   expect(last.text()).not.toContain('signing in');
@@ -310,7 +309,6 @@ it('shows on the profile the floor of the season beside that of all time, with a
   const nobody = await open('profile', () => ({ ...guest, season: seasons() }));
   expect(nobody.text()).toContain('Season One: floor 13');
   expect(nobody.text()).toContain(forGuests);
-  expect(nobody.text()).not.toContain('here');
   expect(nobody.text()).not.toContain('Watch');
   await nobody.leave();
   // Whoever has not played in it, or of whom only an older season is known.

@@ -21,7 +21,6 @@ export default area({
   nobody: 'Nobody is on the board of this season yet. The first run leads.',
   nobodyThen: 'Nobody fell in that season.',
   noneYet: 'No season has begun yet.',
-  guestHere: 'Your runs count here.',
   guest: 'Only runs played after signing in count for the title at the end of the season.',
 
   // The profile
