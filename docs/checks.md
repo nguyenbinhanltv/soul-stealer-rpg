@@ -33,7 +33,7 @@ The times are from 29 December 2026, one script after the other, on a Windows de
 | `school.mjs` | The sword school, its drills and its inspector | 73 s |
 | `third.mjs` | Build codes, stances, variants of the rush, an expedition and the ghost of an earlier run | 42 s |
 | `tower-callings.mjs` | Võ phu in the Tower, and Trận sư with `--calling seal` (switch `tower_classes`): what each calling fetches, what happens while a file of theirs is missing, their keys, each of the five lords, and runs that set out from the title of an empty browser and of one that has everything, and that `server/trial.js` plays again. `--parts tapes --runs 200 --seconds 300` takes 3 min, `--parts long` is half an hour of fighting in which neither memory nor the time for a tick may grow, for her with a circle that always burns, and takes 3 min, `--size 844x390 --season winter --lang vi --quality low` is a phone, `--try hub,keys` the new layout | 108 s |
-| `tower-choice.mjs` | Each calling from the choice in the lobby to the board and the replay (switch `tower_classes`), with the keyboard, a gamepad and a finger, in both languages, the trial of the day with all three, and how long it takes from the choice to the first floor on a poor line. `--callings`, `--ways`, `--langs` and `--parts` name some of it | 9 min |
+| `tower-choice.mjs` | Each calling from the choice in the lobby to the board and the replay (switch `tower_classes`), with the keyboard, a gamepad and a finger, in both languages, as far as the boards from the title that stands there without the lobby, the trial of the day with all three, and how long it takes from the choice to the first floor on a poor line. `--parts room` measures on a desktop and four phones that nothing is cut or covered: the title under a notice and while a calling is fetched, a board of sixty with his own line far down, every foe in the book, the arms in the lobby. `--callings`, `--ways`, `--langs` and `--parts` name some of it | 16 min, 4 min for `--parts room` |
 | `profile.mjs visual` | Pictures of fixed moments against `signatures.json`, and memory after 6 rounds (`HK_REGRESSION=check HK_SOAK=6`) | 63 s |
 | `profile.mjs timing` | Loading and frame times, for `budgets.mjs` and `compare-profiles.mjs`. `HK_CALLING=fist HK_TRY=tower_classes` measures the fist fighter. See [web-perf-report](web-perf-report.md) | 39 s |
 
@@ -88,7 +88,7 @@ The times are from 29 December 2026, one script after the other, on a Windows de
 | `world-realms.mjs` | The trial of a realm, a second try, its page at six sizes | 45 s |
 | `world-bouts.mjs` | Two callings in one ring: rush, circle, guard | 78 s |
 | `world-versus.mjs` | The ring as long as the arena is closed | 87 s |
-| `world-arena.mjs` | The arena from the invitation to the result, 150 ms away, with a lost connection | 2 min |
+| `world-arena.mjs` | The arena from the invitation to the result, 150 ms away, with a lost connection, one of the two with the flag `keys` and the whole row of skills | 2 min |
 | `world-arena-rounds.mjs` | Every way to find an opponent and every way a match can end, on a server with shorter rounds, which it builds | 5 min |
 | `world-ranked.mjs` | Playing for a place: the frame in the lobby, the search, the result, a match in which one does nothing, one that is left, the boards, the books afterwards. Builds a server with shorter rounds | 3 min |
 | `world-switch.mjs` | Changing sets at the shrine, old heroes, features switched off | 54 s |
@@ -118,6 +118,7 @@ The times are from 29 December 2026, one script after the other, on a Windows de
 | --- | --- | --- |
 | `world-scenes.mjs` | Pictures of ten places, to be looked at | 2 min |
 | `world-stones.mjs` | Scenery drawn piece by piece and in one draw gives the same picture | 84 s |
+| `world-arena-skills.mjs` | The sign of every blow in a match with all four skills, and the blow, as the one it is meant for sees it or as his own page shows it to whoever strikes (`--who own`) | 1 min |
 | `world-skills.mjs` | The four skills of a calling: every key, the frames of each, what others see, what it costs to draw (`--cost`) | 34 s, 52 s with `--cost` |
 | `world-vfx.mjs` | The marked ground against the area the server hits | 2 min |
 | `world-field.mjs` | An incoming blow as three kinds of players see it | 85 s |
@@ -168,15 +169,18 @@ No browser and no database. They print tables.
 | `tower-balance.mjs` | How far the bot gets in the Tower with each calling at three grades of skill, on the same seeds. The middle floors of a grade may lie 10% apart. `--gifts` asks instead whether a gift is taken always or never by the better half of the runs, `--set` tries other numbers. What it said last is below | 8 min for `--runs=192`, 7 min for `--gifts --runs=32` |
 | `world-years.mjs` | A year of playing as the game advises | 2 min |
 
-**The callings of the Tower, 30 December 2026**, rules `90d57090593fb7cf`, `--runs=192 --from=5000`, seeds that no number was tuned with. The floor in the middle, and the average:
+**The callings of the Tower, 30 December 2026**, rules `f3ea2280a1eac9da`, `--runs=384 --from=50000`, seeds that no number was tuned with. The floor in the middle, and the average:
 
 | | Kiếm Sĩ | Võ phu | Trận sư | apart |
 | --- | --- | --- | --- | --- |
-| a beginner | 15 (14.7) | 15 (15.7) | 14 (13.4) | 7.1% |
-| a sensible player | 20 (20.6) | 20 (21.4) | 20 (19.7) | 0% |
-| an expert | 28 (27.6) | 26.5 (26.8) | 29 (29.9) | 9.4% |
+| a beginner | 15 (15.1) | 15 (15.3) | 15 (14.0) | 0% |
+| a sensible player | 20 (20.9) | 21 (21.7) | 20 (19.4) | 5.0% |
+| an expert | 28 (28.5) | 27 (27.0) | 28 (28.4) | 3.7% |
+| an expert, `--from=20000` | 28 (27.8) | 27 (26.9) | 28 (28.3) | 3.7% |
 
-Runs end on the floors of the lords and just after them, so a middle jumps by a floor or two with other seeds, and the averages say more. With `--gifts --runs=32 --from=5000 --callings=fist,seal` every gift of both had between 27 and 75% of its runs in the better half. The best for Võ phu is the blood lotus at each grade, for Trận sư the bones with a beginner (70%), and none stands out above that.
+Runs end on the floors of the lords and just after them, so a middle jumps by a floor or two with other seeds, and the averages say more: 192 runs of an expert are too few to tell 10%. Whoever tunes a number measures it on seeds of its own, and at last with 384 runs on others.
+
+With `--gifts --runs=32 --from=50000 --callings=fist,seal` every gift of both had between 23 and 70% of its runs in the better half, but for the mirror of a beginner as Võ phu: 19%, and 28% with `--runs=128 --from=60000`. The best is the blood lotus, for Võ phu with a beginner and a sensible player (67 and 66%) and for Trận sư with an expert (70%).
 
 ## Only with something else
 

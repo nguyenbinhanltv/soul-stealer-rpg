@@ -55,6 +55,7 @@ export const features = [
   'lords',
   'rift',
   'boards',
+  'arena_skills',
   'daily_tasks',
   'tower_gate',
   'ranked',

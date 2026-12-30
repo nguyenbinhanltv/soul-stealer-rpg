@@ -1,12 +1,12 @@
 import { Vector2, type Scene } from 'three';
 import { HZ, type Frame, type Pose } from '../world/protocol';
-import { strokesIn } from '../world/lords';
+import { nextBlow, strokesIn } from '../world/lords';
 import type { Point } from '../world/shore';
 import { telegraph, threatened } from '../world/telegraph';
 import { createNoiseTexture } from './noise';
 import { createTelegraphLayer, type Sign } from './vfx/telegraphs';
 import { sign, WorldGround } from './worldGround';
-import { signs, touches } from './worldSigns';
+import { numberOf, signs, touches } from './worldSigns';
 
 /** Translate network poses into the same ground effects used by the single-player combat renderer. */
 export class WorldThreats {
@@ -45,7 +45,8 @@ export class WorldThreats {
       this.snow.setScalar(frame.area === 'lake' && frame.winter ? 1 : 0);
       const tick = frame.tick + (frame.transit ?? 0) + Math.min(0.2, since) * HZ;
       for (const unit of actors) {
-        if (unit.warn <= tick || (unit.kind === 'ronin' && !frame.duel?.opponents.includes(unit.id))) continue;
+        // Of a rival with all his skills the ground tells more than he does himself.
+        if (unit.warn <= tick || (unit.kind === 'ronin' && (frame.duel?.strokes || !frame.duel?.opponents.includes(unit.id)))) continue;
         if (unit.kind === 'warden' && frame.warden && 'joined' in frame.warden && !frame.warden.joined) continue;
         const ticks = unit.warn - tick,
           targeted = frame.aimed?.includes(unit.id) ?? false;
@@ -63,7 +64,13 @@ export class WorldThreats {
         const marker = sign(g, tick);
         if (marker) this.list.push(marker);
       }
-      for (const s of strokesIn(frame.run)) this.list.push(...signs(s, tick));
+      const strokes = strokesIn(frame);
+      for (const s of strokes) this.list.push(...signs(s, tick));
+      const next = frame.duel && nextBlow(strokes, p, tick, true);
+      if (next) {
+        this.active.set(frame.duel!.opponents[0], next.warn - tick);
+        threatId = numberOf(next);
+      }
       this.ground.draw(frame.run?.ground ?? [], tick, time);
     } else this.ground.draw([], 0, time);
     this.layer.draw(this.list, { x: p.x, z: p.z, threatId }, { foeAlpha: 1, simDt: dt }, time, patterns, frame?.areaPreview);

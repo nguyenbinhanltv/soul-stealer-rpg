@@ -1,6 +1,5 @@
 import type lines from '../i18n/vi/lords';
-import { HZ, type Pose } from './protocol';
-import type { Outing } from './runs';
+import { HZ, type Frame, type Pose } from './protocol';
 import { distance, offset, toward, type Point } from './shore';
 
 /** The lords of the Tower who also hold a dungeon each. They are moved by their own room and by nothing else. */
@@ -110,8 +109,10 @@ export function nextBlow(strokes: readonly Stroke[], p: Point, t: number, all = 
   }
   return first;
 }
-/** Every blow that somebody inside sees coming. */
-export const strokesIn = (run?: Outing): readonly Stroke[] => (run && run.kind !== 'hunt' && run.lord?.strokes) || [];
+/** Every blow that is shown on the ground before it strikes: of the lord of a dungeon, or of the rival in a match in which both have
+ * all their skills. */
+export const strokesIn = ({ run, duel }: Pick<Frame, 'run' | 'duel'>): readonly Stroke[] =>
+  duel?.strokes ?? ((run && run.kind !== 'hunt' && run.lord?.strokes) || []);
 /** The lord himself among the actors of a frame. His shadows are of his kind too and come after him. */
 export const lordAmong = (actors: Iterable<Pose>) => {
   let lord: Pose | undefined;

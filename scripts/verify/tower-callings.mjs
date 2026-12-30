@@ -153,7 +153,8 @@ async function lost() {
     };
     const here = (awaits) => page.waitForFunction((awaits) => window.__HON_KIEM__.hud.get().awaits === awaits, awaits);
     if (!kept['hon-kiem.calling']) await choose(calling);
-    await page.locator('.awaits').filter({ hasText: says }).waitFor();
+    // The choice says it, and once the title is left the line over the pond.
+    await page.locator('.calling__comes').filter({ hasText: says }).waitFor();
     // Until the page that was there while it loaded has gone.
     await page.waitForTimeout(700);
     await shot(page, 'lost-' + name);

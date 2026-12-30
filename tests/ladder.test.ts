@@ -228,6 +228,23 @@ it('hands a run in by itself when the board was away for a moment', async () => 
   await until(({ entry }) => entry.state === 'placed');
 });
 
+it('says so when a browser cannot pack a run, and lets him try again', async () => {
+  const { clock } = await openBoard();
+  const { hud, ladder, ready } = visit();
+  await ready();
+  vi.stubGlobal('CompressionStream', class {
+    constructor() {
+      throw new TypeError('Unsupported compression format');
+    }
+  });
+  play(ladder, clock, undefined, 'fist');
+  // Nobody waits for the packing, nor for what the button sets off, so a rejection of either would be nobody's.
+  await new Promise((done) => wait(done, 20));
+  await ladder.sign('Lan');
+  expect(hud.get().entry).toEqual({ state: 'refused', reason: 'down', again: true });
+  expect(line.asked).not.toContain('/api/scores');
+});
+
 it('says so when the board stays away, and keeps the run for the next visit', async () => {
   const { clock, store } = await openBoard();
   const first = visit();

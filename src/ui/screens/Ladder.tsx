@@ -239,6 +239,7 @@ function Callings({ game }: { game: Shelf }) {
   );
 }
 
+/** For a page that begins at its top. */
 export const Contents = ({ game }: { game: Shelf }) => (
   <>
     <Callings game={game} />
@@ -357,6 +358,8 @@ export function Ladder({ game, open, touch }: MenuScreenProps<GameCommands>) {
           {!own && (
             <>
               <SpanChoice onChange={(span) => game.openLadder(span)} />
+              {/* Not in the list, which opens on his own line, however far down that is. */}
+              <Callings game={game} />
               <Turns game={game} />
               <p className="ladder__total menu__label">{total > 0 && t('board.players', { n: total })}</p>
               {span === 'day' && <DailyTrial game={game} />}
@@ -364,7 +367,7 @@ export function Ladder({ game, open, touch }: MenuScreenProps<GameCommands>) {
           )}
         </header>
         <div className="ladder__list" tabIndex={0} role="region" aria-labelledby="ladder-title">
-          {own ? <OwnLine game={game} /> : <Contents game={game} />}
+          {own ? <OwnLine game={game} /> : <Listed game={game} />}
         </div>
         <div className="ladder__foot">
           <Button ref={close} primary hint={touch ? undefined : 'Esc'} onClick={() => (own ? turn(false) : game.closeLadder())}>

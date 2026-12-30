@@ -1,4 +1,4 @@
-import { Vector3, type PerspectiveCamera } from 'three';
+import { Vector3, type Color, type PerspectiveCamera } from 'three';
 import { ISSEN, MYRIAD, WHEEL } from '../game/config';
 import type { Family } from '../world/build';
 import { felt, flash, myriad, skills, stages, wheel } from '../world/crafts/sword';
@@ -91,6 +91,7 @@ const DIM = 0.42;
 interface Wheel {
   id: string;
   own: boolean;
+  hostile?: true;
   share: number;
   /** Which place its blades have in the colours of the discs. */
   disc: number;
@@ -131,6 +132,9 @@ interface Sign {
   bright: number;
 }
 
+const HOT = { soul: COLORS.hostile, slash: COLORS.hostile } as const;
+const hueOf = ({ hostile }: Pick<Effect, 'hostile'>) => (hostile ? HOT : COLORS);
+
 const grip = new Vector3();
 const along = new Vector3();
 const side = new Vector3();
@@ -139,6 +143,8 @@ const down = new Vector3(0, -1, 0);
 
 /** What a swordsman does with the skills of crafts/sword.ts. Each has one main shape in light and leaves ink behind it. */
 export class WorldSword {
+  /** What is being drawn now: the light and the water of his own side, or the colour of danger. */
+  private hue: { readonly soul: Color; readonly slash: Color } = COLORS;
   private readonly wheels: Wheel[] = [];
   private readonly rains: Rain[] = [];
   private readonly signs = new Map<string, Sign>();
@@ -169,7 +175,7 @@ export class WorldSword {
   }
   /** Lights up the ground. Only his own does. */
   private flare(at: Point, high: number, strength: number, seconds: number, reach: number) {
-    if (whose.own && this.light.flash) this.ctx.env.flash(at.x, high, at.z, COLORS.soul, strength * this.light.flash, seconds, reach);
+    if (whose.own && this.light.flash) this.ctx.env.flash(at.x, high, at.z, this.hue.soul, strength * this.light.flash, seconds, reach);
   }
 
   private feel(skill: keyof typeof stages, stage: number, face = 0) {
@@ -179,6 +185,7 @@ export class WorldSword {
 
   act(e: Effect, now: number, share: number) {
     const { skill, amount: stage = 0 } = e;
+    this.hue = hueOf(e);
     if (skill === 'thrust' || skill === 'issen') {
       if (e.told === 'echo') return;
       if (!e.remote) this.feel(skill, stage, toward(e, e.to ?? e));
@@ -196,7 +203,7 @@ export class WorldSword {
   private thrust(stage: number, from: Point, to: Point, share: number) {
     const { begins, leaves, meets, arrives } = stages.thrust,
       face = toward(from, to),
-      lunge: Lunge = { x: from.x, z: from.z, dirX: Math.sin(face), dirZ: Math.cos(face), power: this.power(share), share, sparkles: this.light.flash > 0 };
+      lunge: Lunge = { x: from.x, z: from.z, dirX: Math.sin(face), dirZ: Math.cos(face), power: this.power(share), share, sparkles: this.light.flash > 0, hue: this.hue };
     if (stage === begins) drawBack(this.strip, lunge);
     else if (stage === leaves) leave(this.strip, lunge);
     else if (stage === meets) meet(this.strip, lunge);
@@ -215,7 +222,7 @@ export class WorldSword {
       if (!this.light.flash) return;
       const p = beside(at, face, SHEATH.ahead, SHEATH.left),
         star = lights.add('star', now, life, p.x, SHEATH.high, p.z, size);
-      star.tint.copy(COLORS.soul);
+      star.tint.copy(this.hue.soul);
       star.power = 1.5 * power;
       star.pull = 1;
     };
@@ -227,24 +234,24 @@ export class WorldSword {
         splash.to = 0.75;
         splash.height = 0.85;
         splash.lean = 0.5;
-        splash.tint.copy(COLORS.slash);
+        splash.tint.copy(this.hue.slash);
         splash.power = 0.9 * power;
         splash.cover = 0.45 * share;
       }
-      sparks.burst(spray, share < 1 ? 4 : 16, from.x, 0.05, from.z, -dx, 0.35, -dz, COLORS.slash);
+      sparks.burst(spray, share < 1 ? 4 : 16, from.x, 0.05, from.z, -dx, 0.35, -dz, this.hue.slash);
       const line = lights.add('cut', now, ISSEN.lands - ISSEN.draw + 0.1, from.x, CHEST, from.z, 0.035);
       line.to.set(to.x, CHEST, to.z);
-      line.tint.copy(COLORS.soul);
+      line.tint.copy(this.hue.soul);
       line.power = 1.1 * power;
       line.cover = 0.3 * share;
       line.pull = 0.6;
     } else if (stage === opens) {
       const { x, z } = offset(from, face, -0.4);
-      longCut(this.strip, { x, z, facing: face, length: distance(from, to) + 2, delay: 0, weight: 1.5, tint: COLORS.soul, power });
+      longCut(this.strip, { x, z, facing: face, length: distance(from, to) + 2, delay: 0, weight: 1.5, tint: this.hue.soul, power });
       const ring = marks.add('ring', now, 0.6, to.x, to.z, 2.6);
       ring.from = 0.4;
       ring.line = 0.16;
-      ring.tint.copy(COLORS.soul);
+      ring.tint.copy(this.hue.soul);
       ring.power = 0.7 * power;
       ring.cover = 0.25 * share;
       gleam(to, 0.8, 0.24);
@@ -261,16 +268,16 @@ export class WorldSword {
         const star = lights.add('star', now, 0.34, x, CHEST, z, size);
         star.born += delay;
         star.turn = turn;
-        star.tint.copy(COLORS.soul);
+        star.tint.copy(this.hue.soul);
         star.power = 1.35 * this.power(share);
         star.heat = 0.8;
         star.cover = 0.55 * share;
         star.pull = 1.2;
       }
-    sparks.burst(needles, few ? 4 : 16, x, CHEST, z, dx, 0.08, dz, COLORS.soul);
+    sparks.burst(needles, few ? 4 : 16, x, CHEST, z, dx, 0.08, dz, this.hue.soul);
     sparks.burst(blots, few ? 4 : 14, x, CHEST, z, dx, 0.25, dz, INK, 1.1);
     sparks.burst(blots, few ? 1 : 6, x, CHEST, z, -dx, 0.3, -dz, INK);
-    sparks.burst(motes, few ? 3 : 14, x, CHEST, z, dx, 0.3, dz, COLORS.soul);
+    sparks.burst(motes, few ? 3 : 14, x, CHEST, z, dx, 0.3, dz, this.hue.soul);
     this.flare({ x, z }, CHEST, 1.8, 0.45, 7);
   }
 
@@ -278,7 +285,7 @@ export class WorldSword {
     const ring = this.kit.marks.add('ring', now, life, at.x, at.z, to);
     ring.from = from;
     ring.line = line;
-    ring.tint.copy(COLORS.soul);
+    ring.tint.copy(this.hue.soul);
     ring.power = power;
     ring.cover = 0.35 * Math.min(1, power);
   }
@@ -289,7 +296,7 @@ export class WorldSword {
     wall.to = to;
     wall.width = 1.1;
     wall.height = height;
-    wall.tint.copy(COLORS.soul);
+    wall.tint.copy(this.hue.soul);
     wall.power = power;
     wall.cover = 0.4 * Math.min(1, power);
   }
@@ -309,7 +316,7 @@ export class WorldSword {
         if (!own) return;
         this.wheels.splice(taken.indexOf(0), 1);
       }
-      this.wheels.push((w = { id, own, share, disc: disc ?? 0, at: new Vector3(e.x, 0, e.z), born: now, heard: now, angle: (e.began ?? 0) % TAU, owed: 0 }));
+      this.wheels.push((w = { id, own, share, hostile: e.hostile, disc: disc ?? 0, at: new Vector3(e.x, 0, e.z), born: now, heard: now, angle: (e.began ?? 0) % TAU, owed: 0 }));
     }
     if (!w) return;
     w.heard = now;
@@ -327,19 +334,20 @@ export class WorldSword {
       circle.start = 0.8;
       circle.line = 0.13;
       circle.stroke = 0.45;
-      circle.tint.copy(COLORS.soul);
+      circle.tint.copy(this.hue.soul);
       circle.power = 1.1 * power;
       circle.cover = 0.4 * share;
       const start = rand(0, TAU),
         many = own ? 18 : 6;
       for (let i = 0; i < many; i++) {
         const p = offset(e, start + (i / many) * TAU, WHEEL.radius);
-        this.kit.sparks.burst(apart, 1, p.x, 1, p.z, (p.x - e.x) / WHEEL.radius, 0.1, (p.z - e.z) / WHEEL.radius, COLORS.soul);
+        this.kit.sparks.burst(apart, 1, p.x, 1, p.z, (p.x - e.x) / WHEEL.radius, 0.1, (p.z - e.z) / WHEEL.radius, this.hue.soul);
       }
       this.flare(e, 1.4, 1.7, 0.45, 8);
     } else if (stage === gone) w.gone = now;
   }
   private drawWheel(w: Wheel, now: number, dt: number, still: boolean) {
+    this.hue = hueOf(w);
     const { faces, discs } = this.kit,
       { at, share } = w,
       age = now - w.born,
@@ -351,10 +359,10 @@ export class WorldSword {
     w.angle += lerp(TURN.from, WHEEL.spin, smooth(0, TURN.over, age)) * dt;
     if (here > 0) {
       const power = this.power(share) * here * (1 + 0.9 * Math.exp(-5 * age));
-      faces.show(at.x, 0.052, at.z, WHEEL.radius * 0.82, 0, Math.PI / 2, still ? 0 : w.angle * TURN.drum, here, COLORS.soul, 0.2 * power, 0.1 * here * share);
+      faces.show(at.x, 0.052, at.z, WHEEL.radius * 0.82, 0, Math.PI / 2, still ? 0 : w.angle * TURN.drum, here, this.hue.soul, 0.2 * power, 0.1 * here * share);
       const pair = w.own ? this.known.field.pair() : [];
-      for (let i = 0; i < TURN.arms; i++) discs.wear(w.disc, i, pair[i % 2] ?? (i % 2 ? 'pierce' : 'slash'));
-      discs.show(w.disc, at.x, at.z, 1, here, w.angle, TURN.arms, power / Math.max(0.01, share * here), share);
+      for (let i = 0; i < TURN.arms; i++) discs.wear(w.disc, i, w.hostile ? this.hue.soul : (pair[i % 2] ?? (i % 2 ? 'pierce' : 'slash')));
+      discs.show(w.disc, at.x, at.z, 1, here, w.angle, TURN.arms, power / Math.max(0.01, share * here), share, this.hue.soul);
       if (over === undefined) this.sprinkle(w, here, dt);
     }
     this.ride(w, now, here);
@@ -367,7 +375,7 @@ export class WorldSword {
         sin = Math.sin(a),
         cos = Math.cos(a),
         r = WHEEL.reach * rand(0.8, 1);
-      this.kit.sparks.burst(drops, 1, w.at.x + sin * r, 0.1, w.at.z + cos * r, cos + sin * 0.35, 0.2, -sin + cos * 0.35, COLORS.slash);
+      this.kit.sparks.burst(drops, 1, w.at.x + sin * r, 0.1, w.at.z + cos * r, cos + sin * 0.35, 0.2, -sin + cos * 0.35, this.hue.slash);
     }
   }
   /** Its swords. Two of his own are the real ones, all others are of light. */
@@ -398,7 +406,7 @@ export class WorldSword {
   }
   private shadow(at: Vector3, way: Vector3, size: number, power: number, cover: number, gone = 0) {
     side.crossVectors(way, view.subVectors(this.ctx.camera.position, at)).normalize();
-    this.kit.shadows.show(ONLY, at, way, side, size, COLORS.soul, power, cover, clamp01(gone));
+    this.kit.shadows.show(ONLY, at, way, side, size, this.hue.soul, power, cover, clamp01(gone));
   }
 
   /** Vạn Kiếm Quy Tông. */
@@ -602,6 +610,7 @@ export class WorldSword {
         if (now - (w.flies ?? w.gone ?? now) > 0.6) this.wheels.splice(i, 1);
         else this.drawWheel(w, now, dt, still);
       }
+      this.hue = COLORS;
       for (let i = this.rains.length - 1; i >= 0; i--)
         if (this.rains[i].own === own && !this.drawRain(this.rains[i], now, dt, still)) this.rains.splice(i, 1);
     }

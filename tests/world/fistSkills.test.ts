@@ -491,6 +491,37 @@ it('wears an enemy down no faster in better gear', () => {
   }
 });
 
+it('keeps nothing of a skill in which he was taken out of the world: a blow meets him as ever, and none of his goes on without him', () => {
+  const cases = [
+    ...[1, 9, 60].map((at) => [e, 'ward', at] as const),
+    ...[1, 7].map((at) => [e, 'ward_out', at] as const),
+    ...[1, 20, 30, 113].map((at) => [r, 'quake', at] as const),
+    ...[1, 12, 27].map((at) => [f, 'chain_push', at] as const),
+  ];
+  for (const [keys, skill, at] of cases)
+    for (const ticks of [0, 3, 2 * HZ]) {
+      const g = ground(['brute', 0, 2.5]),
+        { craft, p, z } = g,
+        said = [skill, at, ticks].join(' ');
+      tough(g);
+      craft.blows = full;
+      if (skill === 'chain_push') opens(g, 'ward_out');
+      if (skill === 'ward_out') g.run(20, e);
+      g.run(at, keys);
+      expect(!!(craft.ward ?? craft.out ?? craft.chain ?? craft.driven) || craft.quakes.length > 0, said).toBe(true);
+      z.remove(p.id);
+      for (let i = 0; i < ticks; i++) z.step();
+      z.people.set(p.id, p);
+      expect([craft.ward, craft.out, craft.chain, craft.driven, craft.quakes], said).toEqual([undefined, undefined, undefined, undefined, []]);
+      const { hp } = g.mob;
+      g.run(3 * HZ);
+      expect(g.mob.hp, said).toBe(hp);
+      const had = p.hp;
+      g.hurt(20);
+      expect([had - p.hp, p.anim], said).toEqual([20, 'hurt']);
+    }
+});
+
 it('begins with nothing after another set of skills, and keeps what he has through a change of gear', async () => {
   const { equip } = await import('../../src/world/zone');
   const g = ground(['husk', 0, 3]);

@@ -401,7 +401,7 @@
 }
 /* With the terms of the trial above it, the list needs the room of the heading. */
 @media (max-height: 439px) {
-  .ladder__head:has(.daily) .menu__title {
+  .ladder__head:has(.daily, .ladder__callings) .menu__title {
     position: absolute;
     overflow: hidden;
     width: 1px;

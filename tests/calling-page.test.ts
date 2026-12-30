@@ -18,7 +18,9 @@ import { Runs } from '../src/ui/parts/Journal';
 import { Outdated } from '../src/ui/parts/Outdated';
 import { Signature } from '../src/ui/parts/Signature';
 import { SwordOnly } from '../src/ui/parts/SwordOnly';
-import { Contents } from '../src/ui/screens/Ladder';
+import { Contents, Ladder } from '../src/ui/screens/Ladder';
+import { Record as Book } from '../src/ui/screens/Record';
+import { PAGES } from '../src/ui/screens/pages';
 import { hud, INITIAL_HUD, type GameCommands, type HudState } from '../src/ui/store';
 import { FistBot } from './bot';
 import { stage } from './world/stage';
@@ -109,6 +111,19 @@ describe('the choice', () => {
     await page.leave();
   });
 
+  it('tells in its own row how far whoever he has picked is on his way', async () => {
+    const { game } = told();
+    const page = await stage(() => h(CallingChoice, { game, className: 'x' }));
+    const row = () => page.each('SPAN').filter((one) => one.attributes.class === 'calling__comes').map((one) => page.text(one));
+    await show({ calling: 'seal', preparing: 'Seal Master 43%' });
+    expect(row()).toEqual([]);
+    await show({ awaits: true });
+    expect(row()).toEqual(['Seal Master 43%']);
+    await show({ awaits: false });
+    expect(row()).toEqual([]);
+    await page.leave();
+  });
+
   it('knows what his fighter in the open world is, and is not there without the switch', async () => {
     const { game, said } = told();
     const page = await stage(() => h(CallingChoice, { game, className: 'x', own: 'seal' }));
@@ -158,6 +173,15 @@ describe('the board', () => {
     await page.leave();
   });
 
+  it('keeps the tabs above the list, which opens on his own line however far down that is', async () => {
+    const { game } = told();
+    const page = await stage(() => h(Ladder, { game, open: true, touch: false }));
+    await show({ taken: CALLING_ORDER, ladder: { span: 'all', calling: null, state: 'ready', board: board([row(1), row(2)]), opened: 1 } });
+    const [list] = page.each('DIV').filter((one) => one.attributes.class === 'ladder__list');
+    expect([list.contains(page.button('Brawler')!), page.text(list).includes('Player 2')]).toEqual([false, true]);
+    await page.leave();
+  });
+
   it('is as it was without the switch, or from a server that has no others', async () => {
     const { game } = told();
     const page = await stage(() => h(Contents, { game }));
@@ -203,6 +227,23 @@ describe('what is the swordsman\'s alone', () => {
     Object.assign(flags, { tower_classes: false });
     await show({ calling: 'seal' });
     expect(page.text()).toBe('');
+    await page.leave();
+  });
+
+  it('is not missing from the book of the two others, who have no arms ahead of them either', async () => {
+    const { game } = told();
+    const page = await stage(() => h(Book, { game, open: true, touch: false }));
+    const kinds = Object.keys(PAGES).length;
+    await show({ screen: 'record', page: { sort: 'foe', kind: 'husk' }, souls: { foes: { husk: 3, wisp: 1 }, blades: { slash: 2, pierce: 0, crush: 1 } } });
+    const reads = () => [page.text().includes(`5 of ${kinds + 15}`), page.text().includes(`2 of ${kinds}`), page.text().includes('One more mark from duels') || page.text().includes('more marks from duels')];
+    expect(reads()).toEqual([true, false, true]);
+    await show({ calling: 'fist' });
+    expect(reads()).toEqual([false, true, false]);
+    expect(page.text()).toContain(speakers.en('pages.asSword'));
+    await show({ page: { sort: 'blade', archetype: 'slash', tier: 1 } });
+    expect(page.text()).toContain(speakers.en('pages.ofSword'));
+    await show({ calling: 'sword' });
+    expect(page.text()).not.toContain(speakers.en('pages.ofSword'));
     await page.leave();
   });
 

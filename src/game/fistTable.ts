@@ -9,7 +9,7 @@ import type { AttackId } from './types';
 export const FIST = {
   health: 130,
   speed: 6.4,
-  strength: 11.5,
+  strength: 10,
   crit: { chance: 0.12, harm: 2 },
   /** What he feels of a blow in the middle of a skill, which he cannot leave for a dash. */
   bears: 0.5,
@@ -27,15 +27,15 @@ export const FIST = {
     palms: [force('rush', 3.4, 2.4, 0.3, 8, { family: 'pierce' }), force('rush', 5.4, 9, 0.7, 14, { family: 'crush' })],
   },
   /** Hộ Thể: it stands from `stands` on, for `keeps` frames and `more` with every blow it takes, up to `longest`. Of what the third blow leaves he lets go by himself. */
-  ward: { stands: 8, rests: 600, keeps: 120, more: 42, longest: 240, most: 3, looks: 6, cover: 14, gains: 22 },
-  /** Letting go of it, after no blow, one, two or three. */
+  ward: { stands: 8, rests: 600, keeps: 120, more: 42, longest: 240, most: 3, looks: 6, cover: 14, gains: 34 },
+  /** Letting go of it, after no blow, one, two or three. What it and `gains` are worth goes to whoever raises his arms in time. */
   out: {
     lasts: 24,
     lands: 8,
     frees: 12,
     reach: [2.4, 2.7, 3, 3.3],
     half: [0.5, 0.65, 0.85, 1.05],
-    blows: [force('burst', 4, 5, 0.4, 8, { family: 'crush' }), force('burst', 12, 7, 0.6, 16, { family: 'crush' }), force('burst', 20, 9, 0.8, 26, { family: 'crush' }), force('burst', 30, 11, 1, 40, { family: 'crush' })],
+    blows: [force('burst', 4, 5, 0.4, 8, { family: 'crush' }), force('burst', 20, 7, 0.6, 16, { family: 'crush' }), force('burst', 34, 9, 0.8, 26, { family: 'crush' }), force('burst', 50, 11, 1, 40, { family: 'crush' })],
   },
   /** Địa Chấn: it costs a full wind. The ground beats like a drum so many frames after it broke, and then it answers. */
   quake: {
@@ -68,7 +68,7 @@ export const FIST = {
   gains: { cut: 5, last: 8, skill: 10, more: 0.35, bow: 40 },
   /** Nội Lực: by this share every full gauge of souls makes his blows and his skills stronger than they were, and so much health it adds.
    * He grows by health more than by strength: whoever stands among them all the way up is hit more often than the two others. */
-  force: { gains: 0.135, health: 39 },
+  force: { gains: 0.145, health: 37 },
   /** Beyond this, in radians, nobody draws him off the way he steers. The one he has picked himself is worth so many metres. */
   cone: 0.7,
   picked: 3,

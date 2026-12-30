@@ -15,6 +15,8 @@ export function CallingChoice({ game, className, own }: { game: GameCommands; cl
   const t = useT('tower');
   const calling = useHud((s) => s.calling);
   const taken = useHud((s) => s.taken);
+  /** How far whoever he has just picked is on his way. */
+  const comes = useHud((s) => (s.awaits ? s.preparing : ''));
   useEffect(() => {
     if (flags.tower_classes && own) game.ownCalling(own);
   }, [game, own]);
@@ -32,9 +34,12 @@ export function CallingChoice({ game, className, own }: { game: GameCommands; cl
   return (
     <div className={className} data-own={own}>
       <Choice label={t('glossary.calling')} className="choice--words choice--callings" options={options} value={calling} onChange={(id) => game.setCalling(id)} />
-      <p role="status">
-        {t(`lobby.${calling}Plays`)}
-        {taken && !taken.includes(calling) && ` ${t('board.untaken', { name: t(`glossary.${calling}`) })}`}
+      <p className="calling__says" role="status">
+        <span>
+          {t(`lobby.${calling}Plays`)}
+          {taken && !taken.includes(calling) && ` ${t('board.untaken', { name: t(`glossary.${calling}`) })}`}
+        </span>
+        {comes && <span className="calling__comes">{comes}</span>}
       </p>
     </div>
   );

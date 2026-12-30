@@ -1,9 +1,12 @@
 import { resolveHero, type Family, type Hero } from './build';
 import { callingOf, craftsmen, type Calling } from './callings';
+import { switchOf } from './crafts/craft';
+import { enabled } from './journey';
 import { frameData } from './moves';
 import { HZ } from './protocol';
 
 type Row = Record<'power' | 'reach' | 'near' | 'auto' | 'far' | 'stride' | 'force', number>;
+type Arts = Record<'art' | 'gathers', number>;
 /** In a war of the lamps only the calling counts, not what somebody has earned, and at the ring of Băng Hồ as long as the
  * arena is closed. What a blow takes and how far it reaches, how near the enemy has to be to begin one by hand and by itself,
  * from where on the second button can be used, what is left of the walking speed while either is on its way, and what that
@@ -21,6 +24,14 @@ export const arena: Record<Calling, Row> = {
   fist: { power: 16, reach: 2.3, near: 3, auto: 2, far: 8.5, stride: 0.5, force: 1.08 },
   seal: { power: 8.5, reach: 4.4, near: 5.1, auto: 4, far: 7.25, stride: 0.25, force: 1.01 },
 };
+/** And where everybody in it has all four skills of his calling. `art` is what a blow of theirs is worth against what the table of
+ * the skill says, counted in the blows of this one. Whatever lands gathers so many times as much for the greatest of them as in
+ * the open, because a round has only a dozen blows. All three rows were found together, and belong together. */
+export const skilled: Record<Calling, Row & Arts> = {
+  sword: { power: 9.75, reach: 3, near: 3.6, auto: 2.6, far: 8.75, stride: 0.25, force: 0.81, art: 0.55, gathers: 2.25 },
+  fist: { power: 11.75, reach: 2.3, near: 3, auto: 2, far: 9.25, stride: 0.5, force: 1.14, art: 0.4, gathers: 3.5 },
+  seal: { power: 11, reach: 4.2, near: 4.9, auto: 4, far: 7.5, stride: 0.25, force: 0.84, art: 0.4, gathers: 4 },
+};
 /** The health of a new fighter of any calling in the arena, and that of everybody where nothing earned counts. */
 export const vigor = { arena: 200, even: 300 } as const;
 /** What an engraving does in a match, where its number from the open world does not fit. Out there `wide` belongs to a third
@@ -36,6 +47,8 @@ export const terms = {
 } as const;
 /** What the second button of a swordsman takes. */
 export const grave: Record<Family, number> = { slash: 22, crush: 27, pierce: 24 };
+/** Ticks for which a guard stands in a match. Before that it is a blow. */
+export const guardTicks = 12;
 /** Ticks before the blow at which it stops following its target: a rush sets off, a circle stays where it lies. */
 export const settles = { fist: frameData.fist.rush.startup, seal: 26 } as const;
 /** Metres to either side of a rush and ahead of where it ends, a little more than anybody walks after it has settled. */
@@ -43,7 +56,7 @@ export const lane = 1.6,
   palm = 2.7;
 
 /** Everything a match has to know about the strength of one fighter. */
-export type Numbers = Row & {
+export type Numbers = Row & Partial<Arts> & {
   health: number;
   /** Ticks after a blow has landed. A warning is never shorter than anybody else's. */
   recovery: number;
@@ -73,6 +86,21 @@ export function numbers(calling: Calling, has: Own = { max: craftsmen[calling].h
     refund: has.light ? engraved.light.refund : 0,
   };
 }
-export const numbersOf = (h: Hero, even = false) => numbers(callingOf(h), even ? undefined : own(h));
+export function numbersOf(h: Hero, even = false, arts = false) {
+  const calling = callingOf(h),
+    n = numbers(calling, even ? undefined : own(h));
+  return arts ? withArts(n, calling) : n;
+}
+/** The same fighter with all four skills. */
+export function withArts(n: Numbers, calling: Calling): Numbers {
+  const from = arena[calling],
+    to = skilled[calling],
+    share = (k: 'power' | 'reach' | 'force') => (n[k] * to[k]) / from[k];
+  return { ...n, ...to, power: share('power'), reach: share('reach'), force: share('force') };
+}
+/** Whether he may fight with them in the arena. There it takes both. */
+export function hasArts(h: Hero) {
+  return (['arena_skills', 'falls', 'skills', switchOf[callingOf(h)]] as const).every((f) => enabled(h, f));
+}
 /** What the second button takes with this blade. */
 export const heavy = (n: Numbers, blade: Family) => grave[blade] * n.force;

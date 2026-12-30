@@ -245,6 +245,7 @@
     margin-top: 4px;
   }
   .title__start {
+    max-width: none;
     margin: 12px 0 20px;
     gap: 6px 22px;
   }
@@ -658,8 +659,12 @@
 
 /* Low and upright: what he can do before a run comes first, and the controls are in the pause menu as well. */
 @media (max-width: 620px) and (min-height: 440px) and (max-height: 700px) {
-  .title:has(.arms) .controls,
+  .title:has(.arms, .title__calling) .controls,
   .ui:not([data-touch='true']) .title .controls {
+    display: none;
+  }
+  /* The tabs of the callings take the room of what the trial says about itself. */
+  .ladder__callings ~ .daily .daily__about {
     display: none;
   }
 }

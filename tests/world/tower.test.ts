@@ -20,7 +20,7 @@ import { SHARED } from '../../src/tower/settings';
 import { strength } from '../../src/world/build';
 import { VERSION } from '../../src/world/protocol';
 import { eraseDays } from '../../src/world/rules';
-import { receiptKeys } from '../receiptKeys';
+import { receiptKeys, runId } from '../receiptKeys';
 import { dice, holds, someProfile } from '../towers';
 import type { Browser } from './browsers';
 import { earlier, fighter, household, lodge, minute, rows, take, type Town } from './household';
@@ -51,7 +51,7 @@ async function pair(t: Town, sub = 'river') {
 /** What the board would have signed for a run of this account. */
 const signed = (account: string, more: Partial<Receipt> = {}) => {
   const at = more.at ?? Date.now();
-  return signer.write({ run: randomUUID(), player: playerMark('one'), account, ...run(12), kills: 90, season: stampOf(at), at, ...more });
+  return signer.write({ run: runId(), player: playerMark('one'), account, ...run(12), kills: 90, season: stampOf(at), at, ...more });
 };
 const heroOf = async (store: WorldStore, b: Browser) => (await store.lookup(b.token))!.hero;
 const journal = (pg: pg.Client) => rows(pg, "SELECT source,message,ash,xp FROM world_receipt WHERE source LIKE 'tower/%' ORDER BY revision");
@@ -429,7 +429,7 @@ describe.skipIf(!url)('a receipt', () => {
       const good = signed(account),
         [name, body, signature] = good.split('.');
       const better = Buffer.from(JSON.stringify({ ...JSON.parse(Buffer.from(body, 'base64url').toString()), wave: 60 })).toString('base64url');
-      const strange = new Signer(receiptKeys().secret).write({ run: randomUUID(), player: playerMark('one'), account, ...run(12), kills: 1, season: stampOf(Date.now()), at: Date.now() });
+      const strange = new Signer(receiptKeys().secret).write({ run: runId(), player: playerMark('one'), account, ...run(12), kills: 1, season: stampOf(Date.now()), at: Date.now() });
       const wrong = [undefined, '', 7, `${name}.${better}.${signature}`, `${name}.${body}.`, `${name}.${strange.split('.').slice(1).join('.')}`];
       for (const receipt of wrong) expect(await b.tower({ action: 'receipt', receipt })).toEqual({ status: 409, error: 'Phiếu này không đúng.', said: [{ code: 'gate.runWrong' }] });
       // With a key that is not known here it may only be too early, so the page is to come again.
