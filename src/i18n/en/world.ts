@@ -55,7 +55,7 @@ export default area({
   saysChainWhirl: 'For 4 seconds after Địa Chấn lands: two low blows, then one full turn that hits every foe around you.',
   saysInscribe: 'Draws a circle in front of you to meet your foes. You can lay it before they come.',
   saysShift: 'Trades places with your circle, up to 12 m away. You glide to where it was, and no blow stops you on the way. It opens again where you stood.',
-  saysGrand: 'Every hit of your circles fills the ring round the button. Once it is full, your circles grow from 3 m to 5 m, strike everyone inside and hit harder from then on.',
+  saysGrand: 'Each hit of your circles adds to the ring round the button. Once it is full, your circles grow from 3 m to 5 m, strike everyone inside and hit harder from then on. Circles that have grown add nothing.',
   saysUnseal: 'Ends your circles at once and lands all the hits they have left in one burst of their element. The sooner you use it, the harder it hits. Press it when your foes are about to walk out.',
   takesHeat: 'Enough fervor',
   takesIntent: 'Full intent',

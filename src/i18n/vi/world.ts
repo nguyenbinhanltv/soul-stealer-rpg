@@ -52,7 +52,7 @@ export default areaLike<typeof english>()({
   saysChainWhirl: 'Trong 4 giây sau khi Địa Chấn trúng: hai quyền thấp, rồi xoay một vòng đánh mọi địch xung quanh.',
   saysInscribe: 'Vẽ trận phía trước để đón địch. Có thể đặt trước khi địch đến.',
   saysShift: 'Đổi chỗ với trận cách bạn không quá 12 m. Bạn lướt tới chỗ trận, trên đường không đòn nào cản được. Trận mở lại ở chỗ bạn vừa đứng.',
-  saysGrand: 'Mỗi lần trận đánh trúng sẽ làm đầy vòng quanh nút. Đầy thì trận nở từ 3 m ra 5 m, đánh mọi địch bên trong, và từ đó đánh mạnh hơn.',
+  saysGrand: 'Mỗi lần trận đánh trúng, vòng quanh nút đầy thêm một ít. Đầy thì trận nở từ 3 m ra 5 m, đánh mọi địch bên trong, và từ đó đánh mạnh hơn. Trận đã nở thì không nạp thêm.',
   saysUnseal: 'Kết thúc trận ngay, dồn hết các đòn còn lại thành một cú nổ theo hệ của trận. Dùng càng sớm, nổ càng mạnh. Hợp nhất là khi địch sắp ra khỏi trận.',
   takesHeat: `Đủ ${names.fervor}`,
   takesIntent: `Đầy ${names.intent}`,
