@@ -119,7 +119,7 @@ Tất cả chạy trên Chromium hoặc WebKit của máy tính, màn hình cả
 <a id="tung-nhom"></a>
 ## Máy chơi thử từng nhóm trước khi mở
 
-**Đây là chương trình, không phải người.** Ngày 30/12/2026, trên một máy Windows có card đồ họa, Chromium không cửa sổ, lúc máy đang bận việc khác. Chương trình không do dự, không đọc nhầm và không chán. Nó cho biết đường có thông, chữ có đủ và nút có dẫn tới thứ đang đóng hay không. Nó không cho biết ai có muốn đi con đường đó.
+**Đây là chương trình, không phải người.** Ngày 30 và 31/12/2026, trên một máy Windows có card đồ họa, Chromium không cửa sổ, lúc máy đang bận việc khác. Chương trình không do dự, không đọc nhầm và không chán. Nó cho biết đường có thông, chữ có đủ và nút có dẫn tới thứ đang đóng hay không. Nó không cho biết ai có muốn đi con đường đó.
 
 Mỗi nhóm được thử với đúng bộ cờ ở mục [Mở nhóm](operations.md#mo-nhom), không phải với mọi cờ.
 
@@ -164,11 +164,13 @@ Bốn lượt tiếng Việt và ba lượt tiếng Anh, hết chương sau 64, 
 
 Không nút nào dẫn tới trang đang nghỉ, không dòng nào nói về bang, chợ hay tranh đèn, không chữ nào bị cắt, bản tiếng Anh không sót chữ Việt ngoài tên riêng.
 
+Lượt đầu chỉ dò ba thứ đó. Ngày 31/12 chương trình dò thêm phụ bản, sở trường, thú, tự săn và ải săn ở những nhóm chưa mở chúng, trên nền và truyện ở cả hai cỡ, trên truyền dạy, phụ bản và sở trường ở máy tính bằng tiếng Việt. Nó tìm ra câu về thú ở trang Võ Đài. Bản tiếng Anh của ba nhóm sau chưa được dò với danh sách từ mới.
+
 **Bài của từng nhóm với bộ cờ của nó** (`world-open.mjs`)
 
 | Nhóm | Bài | Kết quả |
 | --- | --- | --- |
-| Nền | `journey` 524 giây, `path` 317, `calling` 52, `loadout` 33, `guide` 13 | đạt |
+| Nền | `journey` 524 giây, `path` 317, `wardrobe` 99, `calling` 52, `loadout` 33, `guide` 13 | đạt |
 | Truyện | `gate` 221, `boarding` 39, `switch` 24, `visit` 20 | đạt |
 | Truyền dạy | `heritage` 39, `teaching` 30 | đạt |
 | Phụ bản | `fights` 215, `runs` 32, `recovery` 21, `dungeons` 12 | đạt |
@@ -184,13 +186,15 @@ Không nút nào dẫn tới trang đang nghỉ, không dòng nào nói về ban
 - Hồi tưởng, công của áo ngọc và khuôn vân đòi việc chỉ làm được trong phụ bản. Giờ chúng chờ tới khi phụ bản mở.
 - Bảng xếp hạng có mục Võ cảnh chỉ để nói máy chủ chưa mở. Giờ không có mục ấy.
 - Trang Võ Đài, trang xóa kiếm sĩ và trang Hồi tưởng nhắc tới bang và chợ. Giờ chỉ nhắc khi hai thứ đó mở.
-- Lời nhắn bảo mở Ô II, còn lò rèn lại mở ở mục Trang bị. Giờ sách mở đúng trang có việc kế tiếp.
+- Lời nhắn bảo mở Ô II, còn lò rèn lại mở ở mục Trang bị. Giờ sách mở đúng trang có việc kế tiếp, kể cả khi món kế tiếp là mực.
 - Khi còn chờ bạn, nút ở thuyền ghi Sang Băng Hồ nhưng lại mở trang nhóm. Giờ ghi Tập hợp nhóm.
 - Hồi tưởng có mục Kỷ lục về Chủ chuông trong khi phụ bản còn đóng. Giờ mục ấy đợi phụ bản.
-- Bà Tầm đứng trước tâm bến gần năm mét. Ai đi đường về và dừng ngay cạnh bà lại thấy nút Thợ Lâm. Giờ đứng quanh bà trong ba mét là gặp bà, và người mà truyện đang chờ luôn được gọi trước.
+- Bà Tầm đứng trước tâm bến gần năm mét. Ai đi đường về và dừng ngay cạnh bà lại thấy nút Thợ Lâm. Giờ đứng quanh bà trong ba mét là gặp bà, kể cả phía lò rèn, và người mà truyện đang chờ luôn được gọi trước.
 - Ở Bến, nút đầu tiên của người mới là Lò rèn, nơi họ chưa làm được gì. Giờ là Bà Tầm cho tới khi họ theo truyện.
+- Yên thêu được bày làm đồ trang trí trong khi thú còn đóng. Giờ nó đợi thú. Ai học nghề hoặc đã có một cái thì thấy dòng ghi thú chưa mở.
+- Trang Võ Đài nói thú không tính trong trận khi chưa ai có thú. Giờ chỉ nói sau khi thú mở.
 
-**Đường về và bản sao lưu.** `world-back.mjs` mở, đóng rồi mở lại từng nhóm với mười một kiếm sĩ đang dở việc: cả bảy nhóm đạt. `world-restore.mjs` chép dữ liệu qua lại với bản `6384aaa1` và mở lại bằng ba bộ cờ: không lệch một dòng nào.
+**Đường về và bản sao lưu.** `world-back.mjs` mở, đóng rồi mở lại từng nhóm với mười ba kiếm sĩ đang dở việc: cả bảy nhóm đạt. Trong đó có hai người giữa một trận Võ Đài. Hai tài khoản có mã khôi phục và hồ sơ Tháp, một có kiếm sĩ và một chưa, giữ nguyên mọi dòng sau khi đóng nền rồi mở lại. Mỗi người thử lại nội dung đã đóng ngay tại chỗ vừa dùng nó, và máy chủ phải từ chối bằng đúng câu của việc đó. Để thử chính bài này, một bản sao cố ý không đóng nhóm nào: nó báo sai ở cả mười ba người. Chỉ nền thêm bảng và chỉ mục, sáu nhóm kia không đổi gì trong CSDL. `world-restore.mjs` chép dữ liệu qua lại với bản `1e6b7e83` và mở lại bằng ba bộ cờ: không lệch một dòng nào.
 
 **Chưa biết**
 

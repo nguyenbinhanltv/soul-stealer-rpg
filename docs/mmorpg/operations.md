@@ -368,24 +368,37 @@ Cờ `tower_gate` thắp hai đèn cạnh ngôi tháp nhỏ phía tây bến. Đ
 <a id="mo-nhom"></a>
 ## Mở nhóm
 
-Phần còn lại của Thế Giới Mở mở lần lượt từ trên xuống, mỗi lần một nhóm. Mỗi nhóm là một PR chỉ đổi giá trị của `WORLD_FEATURES` trong `deploy/k3s/app.yaml` thành đúng dòng ghi dưới đây. Mỗi dòng đã gồm mọi nhóm trước nó. `guild`, `market`, `pvp` và `ranked` không có trong dòng nào và vẫn đóng.
+Phần còn lại của Thế Giới Mở mở lần lượt từ trên xuống, mỗi lần một nhóm. Mỗi nhóm là một PR chỉ đổi giá trị của `WORLD_FEATURES` trong `deploy/k3s/app.yaml` thành đúng dòng ghi dưới đây. Mỗi dòng đã gồm mọi nhóm trước nó. `guild`, `market`, `pvp`, `ranked` và `season` không có trong dòng nào và vẫn đóng.
 
 **Trước khi mở.** Chạy `node scripts/verify/world-open.mjs <nhóm>` rồi `node scripts/verify/world-back.mjs <nhóm>`. Tên nhóm là chữ trong ngoặc. Đã chạy lần nào, đạt gì: [kết quả thử](expansion-playtest.md#tung-nhom). Bài đầu chạy các bài kiểm tra của nhóm với đúng bộ cờ này, bài sau mở nhóm, đưa người vào giữa nội dung rồi đóng lại. Bộ cờ nằm ở `scripts/verify/world-sets.mjs`, và `tests/world/opening.test.ts` giữ cho hai nơi giống nhau.
 
 **Sau khi mở nhóm nào cũng xem:** `/readyz` trả 200, `/metrics` không tăng `restarts`, tick P95 của mỗi vùng dưới 12 ms, nhật ký không có dòng `ALERT`, `books.ok` không phải false. Rồi vào bằng một kiếm sĩ thật, bấm Việc kế và đi theo.
 
-**Đóng lại** là ghi lại dòng của nhóm trước rồi phát hành. Máy chủ khởi động lại một lần. Không có nhóm nào đổi cấu trúc dữ liệu khi đóng hay mở, nên không cần sửa CSDL. Trong bài thử, mười một kiếm sĩ đứng giữa nội dung của bảy nhóm lúc máy chủ dừng: sổ của ai cũng còn nguyên từng mục, ai cũng đứng ở ngoài, đi được, và máy chủ từ chối nội dung đã đóng. Mở lại thì ai cũng vào tiếp được.
+**Đóng lại** là ghi lại dòng của nhóm trước rồi phát hành. Máy chủ khởi động lại một lần. Sáu nhóm có số không đổi cấu trúc dữ liệu khi mở hay đóng. Riêng nền có đổi khi mở: năm bảng và hai chỉ mục do `account` thêm, ở lại sau khi đóng, xem [bên dưới](#mo-nen). Không lần đóng nào cần sửa CSDL. Trong bài thử, mười ba kiếm sĩ đứng giữa nội dung của bảy nhóm lúc máy chủ dừng, trong đó có hai người đang đấu ở Võ Đài: sổ của ai cũng còn nguyên từng mục, ai cũng đứng ở ngoài, đi được, và máy chủ từ chối nội dung đã đóng ngay tại chỗ họ vừa dùng nó. Mở lại thì ai cũng vào tiếp được. Bài thử cũng so danh sách bảng, cột và chỉ mục trước và sau mỗi lần mở.
 
+<a id="mo-nen"></a>
 ### Nền, đi trước cả sáu nhóm (`ground`)
 
-Nhóm này đi cùng công tắc của trang (`hub`, `keys`, `tower`...), theo thứ tự ghi ở từng mục phía trên. Sáu nhóm sau tính từ dòng này.
+Nhóm này đi cùng công tắc của trang (`hub`, `keys`, `tower`...). Khác với sáu nhóm sau, nền không mở bằng một PR. Mở theo thứ tự này, xong bước trước mới sang bước sau. Dòng ở dưới là khi đã đủ, và sáu nhóm sau tính từ dòng đó.
+
+1. `account`. **Lần khởi động đầu tiên có tên này đưa CSDL lên phiên bản 7**: năm bảng `world_tower`, `world_tower_link`, `world_tower_run`, `world_tower_import`, `world_settings` và hai chỉ mục trên `world_receipt`. Không sửa bảng cũ.
+2. `bash scripts/k3s.sh receipts new`, làm **trước** `tower`. Khi đã có `tower`, nhật ký lúc khởi động ghi `World receipts` kèm tên khóa. Ghi `World receipts none` là chưa có khóa, ghi `World receipts closed` là khóa hỏng. Cả hai trường hợp, lượt chơi Tháp không có tro và cũng không nhận bù được.
+3. `tower`, rồi cờ `tower` của trang. Các bước nhỏ và cách tự thử nằm ở [Thứ tự mở của Tháp trên tài khoản](#thap-thu-tu).
+4. `gear,jobs,stature`, rồi `relics`.
+5. `arena`, với `WORLD_ARENA_LIMIT` thấp.
+6. `skills,skills_sword,skills_fist,skills_seal,falls`, rồi `arena_skills`. `arena_skills` cần mọi tên kia và `arena`.
 
 ```text
 realm,classes,account,tower,gear,jobs,stature,relics,arena,skills,skills_sword,skills_fist,skills_seal,falls,arena_skills
 ```
 
 - **Xem gì.** `/readyz` trả 200, `/metrics` có thêm `arena`. Ai đang mở trang phải tải lại một lần vì `skills` đổi giao thức. Đăng nhập một kiếm sĩ thật: có Trang bị, Áo và ngọc, Sổ nghề ở Kiếm phổ.
-- **Đóng lại.** Về `realm,classes`. Món rèn, nguyên liệu, tay nghề, áo ngọc, hồn thủ lĩnh và kết quả Võ Đài nằm yên trong sổ, chỉ thôi có tác dụng. Mọi trang phải tải lại một lần nữa.
+- **Đóng lại.** Về `realm,classes`, hoặc chỉ bỏ những tên của bước cuối. Mọi trang phải tải lại một lần nữa.
+  - *Đồ và Võ Đài.* Món rèn, nguyên liệu, tay nghề, áo ngọc, hồn thủ lĩnh và kết quả Võ Đài nằm yên trong sổ, chỉ thôi có tác dụng. Trận đang đấu bị hủy và không tính kết quả, hai người về lại Bến.
+  - *Chỉ bỏ `arena_skills`.* Trận sau trở về bộ một chiêu. Bỏ `arena`, `falls` hoặc một cờ `skills` mà quên tên này thì nó tự thôi có tác dụng.
+  - *Tài khoản.* Kiếm sĩ đã liên kết vẫn đăng nhập và chơi như trước. Phiên của tài khoản chưa có kiếm sĩ nằm chờ, mở lại trong 30 ngày thì dùng tiếp. Mã khôi phục được giữ nhưng không nhập được. Ba ngày chờ sau khi dùng mã vẫn tính.
+  - *Tháp.* Hồ sơ trên tài khoản được giữ, nhưng máy chủ ngừng nhận và ngừng trả. Tắt cờ `tower` của trang trước để Tháp đọc dữ liệu trên máy. Tro đã trả vẫn ở lại với kiếm sĩ.
+  - *CSDL.* Năm bảng và hai chỉ mục ở lại và vẫn được dọn mỗi phút. **Không xóa bảng, không hạ số phiên bản.** Mở lại thì dùng tiếp đúng các bảng đó.
 
 ### 1. Truyện và dẫn đường (`story`)
 
@@ -587,7 +600,8 @@ kubectl -n indie-game-libraries exec deploy/soul-stealer-rpg -c board -- node -e
 
 3. Không trừ tro bằng SQL, vì sổ sẽ lệch. Ghi lại rồi để chủ dự án quyết định.
 
-**Thứ tự mở.** Làm lần lượt, mỗi bước xong mới sang bước sau.
+<a id="thap-thu-tu"></a>
+**Thứ tự mở.** Làm lần lượt, mỗi bước xong mới sang bước sau. Ngày 30/12/2026 chủ dự án bỏ bước 1 và cho dữ liệu của thế giới mở bắt đầu lại từ đầu. Rủi ro ghi ở bước đó vẫn còn: mất CSDL là mất phần Tháp trên tài khoản.
 
 1. **Sao lưu ra ngoài máy chủ phải chạy trước**, theo lịch, và đã phục hồi thử từ chính bản đó. Từ lúc mở, mất CSDL là mất phần Tháp mà máy của người chơi không còn giữ. Kho mã chưa có lịch này: quy trình chép bảng điểm hằng đêm không gồm CSDL thế giới mở. Sao lưu phải có **trước khi bật `account`**, vì lần khởi động đó nâng CSDL lên phiên bản 7. Phát hành mà `account` còn tắt thì CSDL giữ nguyên.
 2. Đăng nhập Google và `account` đang mở và chạy ổn.
