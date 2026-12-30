@@ -5,7 +5,7 @@ import { SOUNDS } from '../src/audio/sounds';
 import { AssetScheduler, family, groups } from '../src/engine/AssetScheduler';
 import { HANDS, codesOf, keymapOf } from '../src/engine/commands';
 import { Feeling } from '../src/engine/feel';
-import { canEnd, craftIn, isResting, skillsIn } from '../src/engine/fighters';
+import { canEnd, craftIn, feelOf, isResting, skillsIn } from '../src/engine/fighters';
 import { CALLINGS } from '../src/game/callings';
 import { BONDS, OATH_ORDER, TICK } from '../src/game/config';
 import { lordOf } from '../src/game/signs';
@@ -185,14 +185,14 @@ describe('what is felt of her', () => {
   const act = (skill: 'grand' | 'unseal', stage: number, left: number): GameEvent => ({ type: 'act', skill, stage, x: 0, z: 0, toX: 0, toZ: 4, facing: 0, family: 'slash', count: 0, circle: { id: 1, radius: 3, left } }) as GameEvent;
 
   it('the view steps back from Đại Trận, and the ground shakes by as much as was left of the circle', () => {
-    const feeling = new Feeling();
+    const feeling = new Feeling((act) => feelOf('seal', act));
     expect(feeling.of(act('grand', STAGES.grand.strikes, 4))!.back![0]).toBe(0.08);
     const shakes = [1, 8].map((left) => feeling.of(act('unseal', STAGES.unseal.bursts, left))!.shake!);
     expect(shakes[1]).toBeGreaterThan(shakes[0]);
   });
 
   it('every number is one the camera and the clock can take', () => {
-    const feeling = new Feeling();
+    const feeling = new Feeling((act) => feelOf('seal', act));
     for (const event of played) {
       const feel = feeling.of(event);
       for (const value of [feel?.shake ?? 0, feel?.stop ?? 0, ...(feel?.kick ?? []), ...(feel?.back ?? [])]) expect(Number.isFinite(value)).toBe(true);

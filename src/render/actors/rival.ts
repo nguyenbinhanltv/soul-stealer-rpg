@@ -6,7 +6,7 @@
 import { Color, MathUtils, Vector3 } from 'three';
 import { ENEMIES, RIVAL } from '../../game/config';
 import type { EnemyState, SimState } from '../../game/types';
-import { cuts } from '../callings';
+import { cuts } from '../bladed';
 import type { FrameInfo, RenderContext, SceneSystem } from '../contracts';
 import { HOSTILE_COLOR, SOUL_COLOR } from '../palette';
 import { Severed } from '../severed';

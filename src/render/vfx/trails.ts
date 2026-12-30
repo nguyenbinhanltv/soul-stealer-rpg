@@ -3,7 +3,7 @@ import { Color, Vector3 } from 'three';
 import { CRESCENT } from '../../game/config';
 import { isPassing } from '../../game/issen';
 import { isPiercing } from '../../game/thrust';
-import { cuts } from '../callings';
+import { cuts } from '../bladed';
 import type { SceneSystem } from '../contracts';
 import type { Kit } from './kit';
 import { RIBBON } from './ribbons';

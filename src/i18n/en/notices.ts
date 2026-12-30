@@ -134,7 +134,7 @@ export default area({
   slashCounters_fist: 'Toàn Phong knocks souls loose, even out of a belly',
   pierceCounters_fist: 'The first palm of Song Kình tears paper, whatever it is about to do',
   crushCounters_fist: 'What cracks stone and shells lets every blow go deeper',
-  dredge_fist: 'Broken ground throws ghosts out of the water',
+  dredge_fist: 'Broken ground hurls ghosts out of the water',
   spider_fist: 'The second palm of Song Kình and Địa Chấn crack her shell',
   web_fist: 'Strike the web, and it tears',
   storm_fist: 'Lightning seeks you. Lead it onto them',

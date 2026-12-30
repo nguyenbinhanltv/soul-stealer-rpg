@@ -1,6 +1,6 @@
 import { CylinderGeometry, Mesh, MeshBasicMaterial, type BufferGeometry } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { cuts } from '../callings';
+import { cuts } from '../bladed';
 import type { RenderContext, SceneSystem } from '../contracts';
 
 /** A coat, a hat and a sword; or a bare head and two arms that are held up, for whoever has neither. */

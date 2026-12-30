@@ -4,7 +4,7 @@ import { isWading } from '../../game/ice';
 import type { AttackId, EnemyKind, EnemyState } from '../../game/types';
 import type { RenderContext, SceneSystem } from '../contracts';
 import { HOSTILE_COLOR } from '../palette';
-import { cuts } from '../callings';
+import { cuts } from '../bladed';
 import { Severed } from '../severed';
 import type { Shape } from './body';
 import { Crests } from './crests';

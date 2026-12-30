@@ -312,7 +312,7 @@ window.addEventListener('keydown', event => {
   event.preventDefault();
   if (!event.repeat) key(event.code);
 });
-const desktop = { ...game, input: { setStick() {}, press() {}, setSlash() {}, setDash() {}, setVolley() {} } };
+const desktop = { ...game, input: { setStick() {}, press() {}, setSlash() {}, setDash() {}, setVolley() {}, setSkill() {} } };
 const root = createRoot(document.getElementById('root')!);
 document.fonts.forEach(face => face.load().catch(() => undefined));
 // The words are part of this bundle, so they are here at once.

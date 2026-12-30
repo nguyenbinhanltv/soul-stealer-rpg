@@ -5,12 +5,13 @@ import { cueFor } from '../src/audio/cues';
 import { SOUNDS } from '../src/audio/sounds';
 import { AssetScheduler, family, groups } from '../src/engine/AssetScheduler';
 import { Feeling } from '../src/engine/feel';
+import { feelOf } from '../src/engine/fighters';
 import { CALLING_ORDER } from '../src/game/config';
 import { createSim } from '../src/game/sim';
 import { lordOf } from '../src/game/signs';
 import type { CallingId, GameEvent, LordKind, SimState } from '../src/game/types';
 import { openingOf } from '../src/render/assets';
-import { cuts } from '../src/render/callings';
+import { cuts } from '../src/render/bladed';
 import type { FrameInfo, RenderContext } from '../src/render/contracts';
 import { LATE_MODELS, Latecomer, OWN_MODELS } from '../src/render/late';
 import { Severed } from '../src/render/severed';
@@ -139,7 +140,7 @@ describe('what is heard of him', () => {
 
 describe('what is felt and seen of him', () => {
   it('his great blows push the view the way they go, harder if they meet somebody', () => {
-    const push = (count: number) => new Feeling().of({ type: 'act', skill: 'rush', stage: 2, x: 0, z: 0, toX: 0, toZ: 2, facing: 0, family: 'crush', count })!;
+    const push = (count: number) => feelOf('fist', { type: 'act', skill: 'rush', stage: 2, x: 0, z: 0, toX: 0, toZ: 2, facing: 0, family: 'crush', count })!;
     expect(push(1).kick!.slice(0, 2)).toEqual([0, 1]);
     expect(push(1).kick![2]).toBeGreaterThan(push(0).kick![2]);
     expect(push(1).stop).toBeGreaterThan(0);
@@ -147,7 +148,7 @@ describe('what is felt and seen of him', () => {
   });
 
   it('every number is one the camera and the clock can take', () => {
-    const feeling = new Feeling();
+    const feeling = new Feeling((act) => feelOf('fist', act));
     for (const event of played) {
       const feel = feeling.of(event);
       for (const value of [feel?.shake ?? 0, feel?.stop ?? 0, ...(feel?.kick ?? [])]) expect(Number.isFinite(value)).toBe(true);

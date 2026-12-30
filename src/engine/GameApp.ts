@@ -71,7 +71,7 @@ import { readArms, writeArms } from './arms';
 import { carriesBlades, isTaken, readCalling, writeCalling } from './calling';
 import { enter, judge, readDuels, writeDuels } from './duels';
 import { ALWAYS, Feeling, LAST_OF_WAVE, type Feel } from './feel';
-import { canEnd, craftIn, isResting, skillsIn } from './fighters';
+import { canEnd, craftIn, feelOf, isResting, skillsIn } from './fighters';
 import { InputController } from './input';
 import { HANDS, keymapOf } from './commands';
 import { readLayout } from './keys';
@@ -176,7 +176,7 @@ export class GameApp implements GameCommands {
   // Preserve tick boundaries for sound without dispatching visual events mid-simulation.
   private readonly batches: Presented[][] = [];
   private readonly freeBatches: Presented[][] = Array.from({length:MAX_STEPS},()=>[]);
-  private readonly feeling = new Feeling();
+  private readonly feeling = new Feeling((act) => feelOf(this.sim.state.calling, act));
   /** What has been explained in this run. Once is enough. */
   private readonly hints = new Hints();
   /** How often he has dashed in this run. */
