@@ -2,10 +2,12 @@ import { Color, type Vector3 } from 'three';
 import type { Family } from '../world/build';
 import { wardReach } from '../world/arts';
 import { array, stroke } from '../world/callings';
+import { grand } from '../world/crafts/seal';
 import type { Effect } from '../world/protocol';
 import { distance, offset, toward, type Point } from '../world/shore';
 import { FAMILY_COLORS, HOSTILE_COLOR } from './palette';
 import { WET as INK, type GlintKind } from './vfx/glints';
+import { lerp } from './vfx/math';
 import { whose } from './vfx/pool';
 import { COLORS } from './vfx/shading';
 import type { SparkRecipe } from './vfx/sparks';
@@ -13,8 +15,8 @@ import { inkFor } from './worldInk';
 import type { WorldKit } from './worldKit';
 
 /** The pale jade light in her ink. Ink hides what is behind it, so it also reads on snow. */
-const JADE = new Color('#bfe6cf');
-const drops: SparkRecipe = {
+export const JADE = new Color('#bfe6cf');
+export const drops: SparkRecipe = {
   kind: 'puff',
   life: [0.3, 0.6],
   size: [0.03, 0.08],
@@ -27,7 +29,7 @@ const drops: SparkRecipe = {
   glow: 0.1,
   cover: 0.8,
 };
-const chips: SparkRecipe = {
+export const chips: SparkRecipe = {
   kind: 'spark',
   life: [0.16, 0.4],
   size: [0.02, 0.05],
@@ -41,10 +43,15 @@ const chips: SparkRecipe = {
   cover: 0.42,
 };
 /** Burnt paper that rises when a circle goes out. */
-const ash: SparkRecipe = { ...chips, kind: 'mote', life: [0.7, 1.5], speed: [0.2, 0.7], lift: [0.6, 1.5], gravity: -0.1, glow: 0.8 };
+export const ash: SparkRecipe = { ...chips, kind: 'mote', life: [0.7, 1.5], speed: [0.2, 0.7], lift: [0.6, 1.5], gravity: -0.1, glow: 0.8 };
 const CHEST = 1.2;
 /** Seconds the brush takes to close a circle: as long as it is before it goes off. */
 const DRAWN = array.first;
+/** So long the page believes itself rather than what the region says of a circle that a skill has just changed. */
+const PATIENT = 0.6;
+/** Between the two rims of a wide circle lies a band out of the face of a drum: from which share of it on, and how bright it is. A
+ * drum opens from its star outwards (vfx/seals.ts), and what is seen of this one only begins to at `starts`. */
+const BAND = { from: array.radius / grand.radius + 0.02, starts: 0.32, power: 0.075, rests: 0.6, turns: 0.1 } as const;
 const aside = (p: Point, face: number, far: number, side = 0) => offset(offset(p, face, far), face + Math.PI / 2, side);
 /** Her first two strokes: from and to, sideways and up from where they strike. They are written towards the camera, whichever way
  * she strikes, or they would be lines. No two of them ever stand together, for crossed they would be a letter: the third blow
@@ -69,6 +76,18 @@ type Circle = Point & {
   left: number;
   share: number;
   hostile?: true;
+  /** What a skill makes of it for this frame, see worldSealSkills.ts: how much of its size is left and how bright it is, how far the
+   * second rim has run out, how far the band between the two has opened, and how much light that has. */
+  size?: number;
+  lit?: number;
+  outer?: number;
+  opens?: number;
+  glow?: number;
+  /** When a skill last struck out of it, and when the page moved or widened it without waiting for the region. */
+  struck?: number;
+  ahead?: number;
+  /** What it was before that. */
+  was?: Point & { radius: number };
 };
 
 const wide = ({ radius = array.radius }: Pick<Effect, 'radius'>) => radius;
@@ -81,19 +100,54 @@ const TURNS = [false, true] as const;
 /** What an array master does: strokes that write a sign on somebody, and circles that keep burning where they were drawn. */
 export class WorldSeals {
   readonly circles: Circle[] = [];
+  /** Those that have burst, and when. The region may still speak of them. */
+  private readonly spent = new Map<number, number>();
   constructor(
-    private readonly kit: Pick<WorldKit, 'arcs' | 'gusts' | 'lights' | 'sparks' | 'marks' | 'dangers'>,
+    private readonly kit: Pick<WorldKit, 'arcs' | 'gusts' | 'lights' | 'sparks' | 'marks' | 'dangers' | 'faces'>,
     private readonly light: { readonly flash: number },
   ) {}
   /** What a rival leaves on the ground is a warning. Everything else lies beneath those. */
-  private ground({ hostile }: Pick<Effect, 'hostile'>) {
+  ground({ hostile }: Pick<Effect, 'hostile'>) {
     return hostile ? this.kit.dangers : this.kit.marks;
   }
   clear() {
     this.circles.length = 0;
+    this.spent.clear();
   }
 
-  private line(kind: 'cut' | 'comet' | 'brushed', now: number, life: number, from: Point, y: number, to: Point, end: number, width: number, tint: Color, power: number, cover = 0.4) {
+  /** One circle, as often as it has systems. */
+  of(ring: number) {
+    return this.circles.filter((c) => c.ring === ring);
+  }
+  /** It lies somewhere else from now on. `ahead`: the region has not said so yet. */
+  move(ring: number, { x, z }: Point, now: number, ahead: boolean) {
+    for (const c of this.of(ring)) Object.assign(this.keep(c, now, ahead), { x, z });
+  }
+  /** It is wide from now on. */
+  grow(ring: number, radius: number, now: number, ahead: boolean) {
+    for (const c of this.of(ring)) Object.assign(this.keep(c, now, ahead), { radius, struck: now, left: Math.max(c.left, grand.least - 1) });
+  }
+  private keep(c: Circle, now: number, ahead: boolean) {
+    const { x, z, radius } = c;
+    return Object.assign(c, ahead ? { ahead: now, was: { x, z, radius } } : { ahead: undefined });
+  }
+  /** Nothing is left of it, and it does not go out once more. */
+  spend(ring: number, now: number) {
+    for (const c of this.of(ring)) this.circles.splice(this.circles.indexOf(c), 1);
+    this.spent.set(ring, now);
+  }
+  /** From now on the region is right about it. */
+  agree(ring: number) {
+    for (const c of this.of(ring)) c.ahead = undefined;
+  }
+  /** Whatever the page has made of it, and the region has not, is as it was. One that has burst here comes back with its next beat. */
+  restore(ring: number) {
+    this.spent.delete(ring);
+    for (const c of this.of(ring)) if (c.ahead !== undefined) Object.assign(c, c.was);
+    this.agree(ring);
+  }
+
+  line(kind: 'cut' | 'comet' | 'brushed', now: number, life: number, from: Point, y: number, to: Point, end: number, width: number, tint: Color, power: number, cover = 0.4) {
     const line = this.kit.lights.add(kind, now, life, from.x, y, from.z, width);
     line.to.set(to.x, end, to.z);
     line.tint.copy(tint);
@@ -115,7 +169,7 @@ export class WorldSeals {
     sign.power = power;
     sign.cover = cover;
   }
-  private ripple(on: Pick<Effect, 'hostile'>, now: number, life: number, at: Point, from: number, to: number, line: number, tint: Color, power: number, cover = 0.3) {
+  ripple(on: Pick<Effect, 'hostile'>, now: number, life: number, at: Point, from: number, to: number, line: number, tint: Color, power: number, cover = 0.3) {
     const ring = this.ground(on).add('ring', now, life, at.x, at.z, to);
     ring.from = from;
     ring.line = line;
@@ -124,9 +178,6 @@ export class WorldSeals {
     ring.cover = cover;
     return ring;
   }
-
-  /** What the region says of one of her skills, by its stage. None of them is there yet. */
-  act(_e: Effect, _now: number, _share: number) {}
 
   /** Two strokes and a stamp, and the two shapes of the last. */
   strike(e: Effect, now: number, share: number) {
@@ -239,6 +290,7 @@ export class WorldSeals {
   }
   /** It goes off, first with everything it has and then as steadily as it burns. */
   pulse(e: Effect, now: number, share: number) {
+    if (e.ring && now - (this.spent.get(e.ring) ?? -Infinity) < PATIENT) return;
     const family = e.family ?? 'slash',
       // Somebody who has just come near has not seen it drawn.
       circle = this.known(e, family)[0] ?? this.add(e, e, family, 1, now - 1, share),
@@ -250,7 +302,10 @@ export class WorldSeals {
       size = 0.9 + 0.05 * circle.tier,
       few = share < 1;
     // It burns where the server has it, which may have moved it.
-    Object.assign(circle, { x: e.x, z: e.z, radius, left, beats: opening ? left + 1 : Math.max(left + 1, circle.beats), beat: now, share });
+    if (now - (circle.ahead ?? -Infinity) > PATIENT) Object.assign(circle, { x: e.x, z: e.z, radius });
+    Object.assign(circle, { left, beats: opening ? left + 1 : Math.max(left + 1, circle.beats), beat: now, share });
+    // Its rim has fallen in, or it is on its way to another place.
+    if ((circle.size ?? 1) < 0.5) return;
     this.ripple(e, now, opening ? 0.55 : 0.4, e, circle.inner ? 0.1 : 0.4, radius * size, opening ? 0.24 : 0.1, tint, 1.2 * power);
     if (few && !opening) return;
     if (family === 'slash') {
@@ -294,7 +349,7 @@ export class WorldSeals {
       this.bolt(e, offset(e, Math.random() * Math.PI * 2, wide(e) * (0.25 + 0.6 * Math.random())), now + 0.03 * i, tint, power, share);
   }
   /** Lightning in three pieces, each of them one line with edges of ink. */
-  private bolt(on: Pick<Effect, 'hostile'>, at: Point, now: number, tint: Color, power: number, share: number) {
+  bolt(on: Pick<Effect, 'hostile'>, at: Point, now: number, tint: Color, power: number, share: number) {
     let x = at.x + (Math.random() - 0.5) * 0.9,
       y = 3.4;
     const side = Math.sign(x - at.x);
@@ -394,35 +449,38 @@ export class WorldSeals {
     }
   }
 
-  /** The circles that burn, for this frame. His own lie on top. */
-  draw(now: number) {
+  /** The circles that burn, for this frame. His own lie on top. `still`: for eyes that bear no motion. */
+  draw(now: number, still = false) {
     // The end of some was not heard of.
-    for (let i = this.circles.length - 1; i >= 0; i--) if (now - this.circles[i].beat > 2.4) this.circles.splice(i, 1);
+    for (let i = this.circles.length - 1; i >= 0; i--) if (now - Math.max(this.circles[i].beat, this.circles[i].struck ?? 0) > 2.4) this.circles.splice(i, 1);
     for (const own of TURNS) {
       whose.own = own;
-      for (const c of this.circles) if (own === (c.share === 1)) this.burn(c, now);
+      for (const c of this.circles) if (own === (c.share === 1)) this.burn(c, now, still);
     }
     whose.own = true;
   }
   /** One circle: a thick rim of ink, and teeth on it that go out like the time that is left. */
-  private burn(c: Circle, now: number) {
+  private burn(c: Circle, now: number, still: boolean) {
+    const { size = 1, lit = 1 } = c;
+    if (size < 0.05) return;
     const marks = this.ground(c),
       tint = tintOf(c),
+      wide = c.radius >= grand.radius,
+      outer = c.outer ?? (wide ? 1 : 0),
+      radius = (wide ? array.radius : c.radius) * size,
       age = now - c.born,
       written = Math.min(1, age / DRAWN),
       total = Math.max(1, c.beats),
       since = c.left < total ? Math.min(1, now - c.beat) : 0,
       left = written < 1 ? written : Math.max(0.02, (c.left + 1 - since) / total),
-      beat = Math.exp(-(now - c.beat) * 4),
-      power = c.share * (0.55 + 0.35 * beat);
+      beat = Math.exp(-(now - Math.max(c.beat, c.struck ?? 0)) * 4),
+      power = c.share * (0.55 + 0.35 * beat) * lit;
     if (!c.inner) {
-      marks.circle(c.x, c.z, c.radius * 0.95, 0.42, 0.1, INK, 0, 0.92 * c.share, written);
-      // Somebody else's ground has no teeth: his rim is whole, like that of every danger.
-      if (c.hostile) marks.circle(c.x, c.z, c.radius, 0.1, 0.1, tint, 1.25 * power, 0.35, left);
-      else marks.teeth(c.x, c.z, 0, c.radius + 0.06, 0.3, 36, tint, 1.25 * power, 0.7 * c.share, left);
+      this.rim(c, radius, tint, power, left, written, outer < 0.99);
+      if (outer > 0.01) this.widened(c, size, outer, tint, power, left, beat, still ? 0 : now * BAND.turns);
     }
     if (written < 1) return;
-    const reach = c.inner ? 1.25 : 2.35;
+    const reach = (c.inner ? 1.25 : 2.35) * size;
     if (c.share < 1) {
       // Somebody else's: enough to see whose ground it is.
       marks.circle(c.x, c.z, reach * 0.6, 0.07, 0.5, tint, 0.8 * power, 0.25);
@@ -450,6 +508,28 @@ export class WorldSeals {
           p = offset(c, a, half);
         marks.streak(p.x, p.z, a + Math.PI / 2, j % 2 ? 0.07 : 0.12, half, now, tint, power * (j % 2 ? 0.6 : 1), 0.4);
       }
+  }
+  /** A thick ring of ink. The outermost one has teeth, which tell how long it still burns. */
+  private rim(c: Circle, radius: number, tint: Color, power: number, left: number, written: number, outermost: boolean) {
+    const marks = this.ground(c),
+      thick = Math.min(0.42, radius * 0.3);
+    marks.circle(c.x, c.z, radius * 0.95, thick, 0.1, INK, 0, 0.92 * c.share, written);
+    // Somebody else's ground has no teeth: his rim is whole, like that of every danger.
+    if (c.hostile || !outermost) marks.circle(c.x, c.z, radius, 0.1, 0.1, tint, 1.25 * power, 0.35 * (c.hostile ? 1 : c.share), outermost ? left : 1);
+    else marks.teeth(c.x, c.z, 0, radius + 0.06, Math.min(0.3, radius * 0.4), Math.round(radius * 12), tint, 1.25 * power, 0.7 * c.share, left);
+  }
+  /** Đại Trận: a second rim, and between the two a band out of the face of a drum. It is ink, and only its edges have the colour of
+   * the system, so the middle stays free. */
+  private widened(c: Circle, size: number, outer: number, tint: Color, power: number, left: number, beat: number, turn: number) {
+    const radius = lerp(array.radius, grand.radius, outer) * size;
+    this.rim(c, radius, tint, power * outer, left, outer, outer >= 0.99);
+    const open = c.opens ?? 1;
+    // What a rival has on the ground is nothing but a warning.
+    if (open <= 0 || c.hostile) return;
+    const show = (high: number, colour: Color, light: number, cover: number) =>
+      this.kit.faces.show(c.x, high, c.z, radius * 0.99, turn, Math.PI / 2, 0, lerp(BAND.starts, 1, open), colour, light, cover, BAND.from);
+    show(0.045, INK, 0.02 * c.share, c.share);
+    if (c.share === 1) show(0.055, tint, BAND.power * (c.glow ?? BAND.rests) * (1 + 1.5 * beat), 0);
   }
   /** For the hand that writes: a wet tip while a stroke is under way. */
   tip(at: Vector3, power: number) {

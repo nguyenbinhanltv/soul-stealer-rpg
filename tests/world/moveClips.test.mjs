@@ -13,13 +13,8 @@ const table = Object.entries(frameData).flatMap(([calling, moves]) =>
 );
 const lasting = (seconds) => Math.round(seconds * 60);
 
-/** Clips that are still to be made. One that arrives is checked like the others from then on. */
-const missing = ['shift', 'grand', 'unseal'];
-it('has a clip for every move, except for the new ones that wait for theirs', () => {
-  for (const { name, clips, move } of table) {
-    if (missing.includes(move.clip) && !clips[move.clip]) expect(move.planned, name).toBe(true);
-    else expect(clips, name).toHaveProperty(move.clip);
-  }
+it('has a clip for every move, except for one that is only planned', () => {
+  for (const { name, clips, move } of table) if (!move.planned || clips[move.clip]) expect(clips, name).toHaveProperty(move.clip);
 });
 
 it('is drawn with that clip', () => {
@@ -34,12 +29,13 @@ it('is drawn with that clip', () => {
   );
   const cuts = ['slash_1 slash_1', 'slash_2 slash_2', 'slash_3 slash_3', 'slash_3n thrust', 'slash_3w whirl', 'dash dash'];
   const ofFists = ['ward ward', 'ward_hold ward_hold', 'ward_hit ward', 'ward_out ward_out', 'quake quake', 'chain_thrust chain_thrust', 'chain_push chain_push', 'chain_whirl chain_whirl'];
-  expect(own).toEqual({ sword: [...cuts, 'cast cast', 'thrust thrust', 'wheel cast', 'myriad myriad', 'issen issen'], fist: [...cuts, 'rush rush', ...ofFists], seal: [...cuts, 'inscribe inscribe'] });
+  expect(own).toEqual({ sword: [...cuts, 'cast cast', 'thrust thrust', 'wheel cast', 'myriad myriad', 'issen issen'], fist: [...cuts, 'rush rush', ...ofFists], seal: [...cuts, 'inscribe inscribe', 'shift shift', 'grand grand', 'unseal unseal'] });
   // While his own model is on its way he looks like the ronin, who has none of what is theirs.
   const ronin = (calling, anim) => clipOf({ calling, anim }, has('ronin'));
   expect([ronin('fist', 'rush'), ronin('seal', 'inscribe')]).toEqual(['thrust', 'cast']);
   const standIns = { ward: 'guard', ward_hold: 'guard', ward_hit: 'guard', ward_out: 'thrust', quake: 'slash_3', chain_thrust: 'thrust', chain_push: 'thrust', chain_whirl: 'whirl' };
   for (const [anim, clip] of Object.entries(standIns)) expect(ronin('fist', anim), anim).toBe(clip);
+  expect(['shift', 'grand', 'unseal'].map((anim) => ronin('seal', anim))).toEqual(['dash', 'cast', 'cast']);
   expect([ronin('fist', 'slash_3n'), ronin('seal', 'slash_3w')]).toEqual(['thrust', 'whirl']);
   // Somebody from an older server says nothing about his calling.
   expect([ronin(undefined, 'slash_3w'), ronin(undefined, 'run'), ronin(undefined, 'nothing')]).toEqual(['whirl', 'run', 'idle']);
@@ -131,7 +127,6 @@ it('knows the clips as long as they are made', { timeout: 60000 }, () => {
   for (const [calling, clips] of Object.entries(made))
     for (const clip of used(calling)) {
       const wanted = contract[figures[calling]].clips[clip];
-      if (wanted) expect(Math.abs(clips[clip]?.seconds - wanted), calling + ' ' + clip).toBeLessThan(1 / 60);
-      else expect(missing).toContain(clip);
+      expect(Math.abs(clips[clip]?.seconds - wanted), calling + ' ' + clip).toBeLessThan(1 / 60);
     }
 });

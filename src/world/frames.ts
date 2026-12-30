@@ -17,8 +17,9 @@ export type Marks = {
   trail?: readonly [from: number, to: number];
   sparks?: readonly number[];
   sound?: readonly Heard[];
-  /** The view is pushed so many metres his way, or only trembles. It moves between ticks, so its length is in seconds. */
-  shake?: { at: number; seconds: number; push?: number };
+  /** The view is pushed so many metres his way, steps back by a share of how far off it is, or only trembles. It moves between
+   * ticks, so its length is in seconds. */
+  shake?: { at: number; seconds: number; push?: number; back?: number };
 };
 /** A stretch of a clip, in its frames, and over how many of the move he goes through it. Then he stays as he is. */
 export type Part = { from: number; to: number; takes: number };

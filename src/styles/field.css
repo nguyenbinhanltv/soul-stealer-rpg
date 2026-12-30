@@ -293,6 +293,11 @@
 .gauge[data-ready='true'] .gauge__outer {
   stroke: rgb(var(--bright));
 }
+/* A full ring is no reason to press a button that lacks something else. */
+.gauge:has(~ [data-lacks]) .gauge__outer,
+[data-lacks] > .gauge .gauge__outer {
+  stroke: rgb(var(--paper) / 0.72);
+}
 .gauge[data-calls='true'] .gauge__inner {
   stroke-width: 3;
   filter: drop-shadow(0 0 3px rgb(var(--soul)));

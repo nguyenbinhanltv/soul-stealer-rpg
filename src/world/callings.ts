@@ -86,7 +86,11 @@ export const array = {
   whole: 2.8,
   beats: 8,
   warded: 12,
+  /** Every so many beats it cracks a locked gate. */
+  cracks: 4,
 } as const;
+/** What the first `n` of so many beats do together, against one use of a sword's second button. */
+export const burnt = (n: number, beats: number) => (n ? array.opening + ((array.whole - array.opening) * (n - 1)) / (beats - 1) : 0);
 const rooted: ReadonlySet<string> = new Set(
   Object.values(frameData).flatMap((moves) => Object.entries<Move>(moves).flatMap(([anim, move]) => (move.rooted ? [anim] : []))),
 );

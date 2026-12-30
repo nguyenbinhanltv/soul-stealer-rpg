@@ -29,6 +29,8 @@ export interface Field {
   face(id: string): number | undefined;
   /** His left and his right hand, until somebody else's are asked for. */
   hands(id: string): readonly [Vector3, Vector3] | undefined;
+  /** The tip of the brush in her right hand. */
+  tip?(id: string): Vector3 | undefined;
   /** The two that fly around the player himself. */
   pair(): readonly Family[];
   /** The two systems he fights with, whatever his calling. */

@@ -309,8 +309,11 @@ export class FoxRoom extends LordRoom {
   }
   /** Whether he has gone for this one. What he has begun before the mist cleared has not, be it a circle on the ground, a wheel or
    * a rain of swords. */
-  private sought({ from, family, began = this.cleared }: Hit) {
-    return living(from) && began >= this.cleared && !(family && this.zone.drawn(from.id).some((ring) => ring.began < this.cleared));
+  private sought({ from, family, began }: Hit) {
+    if (!living(from)) return false;
+    if (began !== undefined) return began >= this.cleared;
+    // The beat of a circle does not say when that was drawn.
+    return !(family && this.zone.drawn(from.id).some((ring) => ring.began < this.cleared));
   }
   protected override tipOf(id = ''): Tip {
     return (this.burning.get(id) ?? 0) > this.zone.t ? 'foxBurns' : super.tipOf();
