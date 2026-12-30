@@ -435,6 +435,7 @@ Máy i5-12400F, 12 luồng, node v24.22.3. "Trước" là bản `773afe0f`, "sau
 | Chín ô của Võ Đài trong 45–55%, yếu hơn 10% vẫn thắng ít nhất 25% | 47–53%, ít nhất 26% | Như trước | `world-duels.mjs --skills --games=4500 --gaps=2000 --strict`, 44 phút |
 | Tầng trung vị của ba lớp trong Tháp cách nhau tối đa 10% | | Người mới 7,1%, người khá 0%, người giỏi 3,7% | Trên `main` `50a3fc63`: `tower-balance.mjs --runs=192 --from=80000`, riêng người giỏi `--runs=768` |
 | Tro của Tháp và Võ Đài cộng lại tối đa 210 mỗi ngày | 210 | 210 | `DAILY_ASH` trong `src/tower/rewards.ts`, máy chủ cắt phần vượt. `tests/world/books.test.ts` |
+| 300 giây đánh liên tục: 95% khung hình tối đa 20 ms ở mức vừa, 33,3 ms ở mức thấp. Bộ nhớ không phình sau 30 phút | | Mức thấp đạt cả ba chế độ, 19,4–22,7 ms. Mức vừa đạt khi máy còn rảnh một nửa: 17,9 ở Thế Giới Mở, 17,8 ở Võ Đài, 18,5 ở Tháp. **Vượt khi việc khác chiếm hơn 70% máy**, tới 36,3 ms. Từ phút 5 tới phút 30 trang giữ thêm 0,6 MB ở Võ Đài và 1,6 MB ở Thế Giới Mở | [Số đo từng lượt](../web-perf-report.md) |
 | Áo, ngọc không làm ai nhanh hơn 5% | 10,2% | 4,4% trước một thủ lĩnh, 3,1% trong rừng trúc | `world-relics.mjs`, xem [mục áo và ngọc](#relics) |
 
 - **Tháp, người giỏi:** 192 lượt đầu cho 12,0%, vì tầng trung vị của Võ phu rơi vào 25. Thêm 576 lượt nữa thì thành 27, 28 và 28. Trung bình Võ phu thấp hơn Kiếm Sĩ 6%. Không số nào của Tháp bị đổi ở đây.
