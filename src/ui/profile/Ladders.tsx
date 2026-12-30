@@ -5,9 +5,13 @@
  */
 import type { ReactNode } from 'react';
 import { WAVES_PER_ZONE } from '../../game/config';
+import { accountTower } from '../../flags';
+import type { Say } from '../../i18n';
 import { useT } from '../../i18n/useT';
 import type { ModeId } from '../../modes';
-import type { Traveler } from '../../net/account';
+import type { Session, Traveler } from '../../net/account';
+import { belongsTo } from '../../net/tower';
+import { farther, type Reach } from '../../tower/profile';
 import { standingIn, termIn } from '../arena/standing';
 import { Shut, whyNot, type Why } from '../boards/Shut';
 import { clock, countIn } from '../format';
@@ -46,9 +50,15 @@ function Rungs({ name, rung }: { name: string; rung: Rung | ReactNode }) {
   );
 }
 
-function useFloors(mode: ModeId): Rung {
-  const t = useT(mode);
-  const best = useHud((s) => s.best);
+/** The farthest run of whoever is here. The lobby brings this browser and the account together, or asks him first. The open
+ * world does neither: there the account knows better, and what lies in the browser counts as well only if it belongs to the
+ * same one. */
+function farthest(mode: ModeId, here: Reach | null, tower: Session['tower']): Reach | null {
+  if (!accountTower || !tower || (mode === 'tower' && here)) return here;
+  const { account, record } = tower;
+  return here && belongsTo(account) && (!record || farther(here, record)) ? here : record;
+}
+function floorsOf(t: Say, best: Reach | null): Rung {
   const floor = best?.wave ?? 0,
     behind = Math.floor(floor / WAVES_PER_ZONE) * WAVES_PER_ZONE,
     lord = behind + WAVES_PER_ZONE;
@@ -64,8 +74,9 @@ function useFloors(mode: ModeId): Rung {
 /** `who`: the fighter as the open world has him this moment, where that is what is being played. */
 export function Ladders({ mode, who }: { mode: ModeId; who?: Climber }) {
   const t = useT(mode);
-  const floors = useFloors(mode);
+  const here = useHud((s) => s.best);
   const { known, left, ask } = useSession(outside);
+  const floors = floorsOf(t, farthest(mode, here, known.session?.tower));
   if (!outside) return <Rungs name={t('glossary.floor')} rung={floors} />;
   const { session } = known,
     shut = (why: Why) => <Shut mode={mode} why={why} left={left} ask={ask} />;
@@ -103,11 +114,13 @@ export function Ladders({ mode, who }: { mode: ModeId; who?: Climber }) {
       next,
     };
   };
+  // Until the account has answered, the open world cannot say whose floor it is.
+  const unknown = accountTower && mode !== 'tower' && !session && known.reach !== 'here' ? known.reach : undefined;
   // The season of all three will have its name and its end here. So far only the arena counts in terms.
   const season = known.reach === 'here' && standing && termIn(t, standing, Date.now());
   return (
     <div className="ladders">
-      <Rungs name={t('glossary.floor')} rung={floors} />
+      <Rungs name={t('glossary.floor')} rung={unknown ? shut(unknown) : floors} />
       <Rungs name={t('glossary.realm')} rung={realms()} />
       <Rungs name={t('ladders.rank')} rung={ranks()} />
       {season && <p className="settings__hint ladders__season">{season}</p>}

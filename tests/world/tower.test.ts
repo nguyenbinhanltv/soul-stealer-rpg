@@ -142,6 +142,25 @@ describe.skipIf(!url)('the Tower on the account', () => {
     });
   }, 60_000);
 
+  it('says in the session how far the account has come, on a device that has never held its saves as well', async () => {
+    await tower(async (t) => {
+      const [a, b] = await pair(t),
+        guest = t.browser();
+      const { account } = await a.tower();
+      expect((await b.read()).tower).toEqual({ account, record: null });
+      await a.tower({ action: 'save', version: 0, profile: red });
+      expect(red.record).not.toBeNull();
+      expect((await b.read()).tower).toEqual({ account, record: red.record });
+      await guest.post({ ...fighter });
+      expect(await guest.read()).not.toHaveProperty('tower');
+    });
+    await lodge(async (t) => {
+      const b = t.browser();
+      await b.signIn('river');
+      expect(await b.read()).not.toHaveProperty('tower');
+    });
+  }, 60_000);
+
   it('keeps what a device has reached, without a fighter and without a region', () =>
     tower(async (t, pg) => {
       const [a, b] = await pair(t);

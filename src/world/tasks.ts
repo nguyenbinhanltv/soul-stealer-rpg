@@ -11,10 +11,15 @@ import type { ModeId } from '../modes';
  * | `far`     | a run past the second lord  | a dungeon or a hunt, to the last fight     | a match with no round lost |
  *
  * A won fight is one in a dungeon or a hunt, a rift that was filled to its end, the gate or the Warden. Automatic hunting
- * counts for nothing, and of the matches only those of the search (`credited` in server/world/tasks.ts). */
+ * counts for nothing, and of the matches only those of the search (`credited` in server/world/tasks.ts). `far` is asked for
+ * only while the open world has one of its two ways (`farIsOpen`). */
 export const asks = { wins: [8, 10, 12], endings: [2, 3], lords: [2, 3], far: [1] } as const;
 export type TaskKind = keyof typeof asks;
 export const taskKinds = Object.keys(asks) as TaskKind[];
+/** The ways of the open world that have a feature of their own. The enemies, the gate and the Warden are always there. */
+export const extras = ['runs', 'hunts', 'rift'] as const;
+export type Extra = (typeof extras)[number];
+export const farIsOpen = (open: readonly Extra[]) => open.includes('runs') || open.includes('hunts');
 /** So many enemies are one fight. */
 export const pack = 5;
 /** The ash for one task, inside of what the Tower and the arena may bring in a day as well (`DAILY_ASH`). */
@@ -31,6 +36,8 @@ export type TaskView = {
   left: number;
   /** Where he can do them now. */
   modes: ModeId[];
+  /** And in the open world besides what is always there. */
+  extras: Extra[];
 };
 export const isDone = ({ done, goal }: Task) => done >= goal;
 /** What he can fetch. One that no longer fits into the day is not cut short: it waits for the next. */

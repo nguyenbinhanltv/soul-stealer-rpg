@@ -6,7 +6,7 @@ import { stages } from '../../src/world/hunts';
 import { perOpponent, remembered } from '../../src/world/ranks';
 import { prizes } from '../../src/world/rift';
 import { brings, say, type Detail, type Saying } from '../../src/world/say';
-import { asks, isDone, pack, taskAsh, taskKinds, waiting, type Task, type TaskKind, type TaskView } from '../../src/world/tasks';
+import { asks, farIsOpen, isDone, pack, taskAsh, taskKinds, waiting, type Extra, type Task, type TaskKind, type TaskView } from '../../src/world/tasks';
 import type { Match, Side } from '../../src/world/versus';
 import { oneDevice } from './ranked';
 import { leftToday } from './rewards';
@@ -18,11 +18,12 @@ export const tasksSchema = `
 CREATE INDEX IF NOT EXISTS world_day_ash ON world_receipt(character_id,at)
  WHERE source LIKE 'tower/%' OR source LIKE 'arena/%' OR source LIKE 'task/%';`;
 
-/** The tasks of a day, counted from 1970 in UTC. They follow from the day, so they are the same for everybody and after
- * a restart, and nobody has to write them down. */
-export function drawn(day: number): { kind: TaskKind; goal: number }[] {
+/** The tasks of a day, counted from 1970 in UTC. They follow from the day and from what the server has open, so they are
+ * the same for everybody and after a restart, and nobody has to write them down. What cannot be done in the open world is
+ * not asked for: whoever plays without an account has no other mode. */
+export function drawn(day: number, open: readonly Extra[]): { kind: TaskKind; goal: number }[] {
   const roll = createHash('sha256').update(`tasks/${day}`).digest();
-  const out = roll[0] % taskKinds.length;
+  const out = farIsOpen(open) ? roll[0] % taskKinds.length : taskKinds.indexOf('far');
   return taskKinds
     .filter((_, i) => i !== out)
     .map((kind, i) => ({ kind, goal: asks[kind][roll[i + 1] % asks[kind].length] }));
@@ -119,9 +120,9 @@ const read = (db: Client, id: string) =>
     [id],
   );
 
-export type Tasks = Omit<TaskView, 'modes'> & { day: number };
+export type Tasks = Omit<TaskView, 'modes' | 'extras'> & { day: number };
 /** How far somebody is, by the clock of the database. */
-export async function tasksOf(db: Client, id: string): Promise<Tasks> {
+export async function tasksOf(db: Client, id: string, open: readonly Extra[]): Promise<Tasks> {
   const {
     rows: [{ now }],
   } = await db.query<{ now: number }>('SELECT extract(epoch FROM now())::float8 AS now');
@@ -130,7 +131,7 @@ export async function tasksOf(db: Client, id: string): Promise<Tasks> {
   const paid = new Set(rows.map((r) => r.source));
   const listOf = (of: number): Task[] => {
     const deeds = rows.filter((r) => r.day === of && !r.source.startsWith('task/')).map(deedsOf);
-    return drawn(of).map(({ kind, goal }) => {
+    return drawn(of, open).map(({ kind, goal }) => {
       const done = deeds.reduce((sum, deed) => sum + (deed[kind] ?? 0), 0);
       return { kind, goal, done: Math.min(done, goal), ...(paid.has(sourceOf(of, kind)) && { paid: true }) };
     });

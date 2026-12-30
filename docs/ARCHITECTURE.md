@@ -617,17 +617,18 @@ Who has the most cultivation, and which party was the fastest through each dunge
 With `hub` the lobby, the open world and the arena open the same page, `src/ui/boards/BoardsPage.tsx`, with a tab for each board: the Tower, the realms, the dungeons, the arena. The names and their order are in `NAMES`. Whoever opens the page hands in what it can draw, and what is not handed in has no tab.
 
 - `LobbyBoards` draws the Tower's by itself. It fetches the code of the open world only once somebody turns to one of the others, and says why a board cannot be read: no answer, no character, or a server that keeps none (`Shut.tsx`).
-- `src/ui/profile/Ladders.tsx` shows the farthest floor, the realm and the rank side by side, in the group Character of every mode. A line of the season belongs at its bottom, and the boards of a harder Tower are one more line in `NAMES`.
+- `src/ui/profile/Ladders.tsx` shows the farthest floor, the realm and the rank side by side, in the group Character of every mode. In the lobby the floor is that of the saves in this browser, which `TowerLink` holds against the account. The open world does not touch them, so there it shows what the session says of the account (`tower`), and the saves only if they belong to the same one. A line of the season belongs at its bottom, and the boards of a harder Tower are one more line in `NAMES`.
 - `node scripts/verify/world-ladders.mjs` opens all of it from all three modes, and from a lobby without a character, without the features and without a server.
 
 ## Three tasks a day
 
 They are behind the feature `daily_tasks`. `src/world/tasks.ts` says what a day can ask for and what counts for it in each mode, `server/world/tasks.ts` draws and counts.
 
-- The tasks follow from the day (UTC), so nobody writes them down and everybody has the same. What somebody has done is counted from the journal (`world_receipt`) whenever he looks. There is no counter that could disagree with it.
+- The tasks follow from the day (UTC) and from what the server has open, so nobody writes them down and everybody has the same. What somebody has done is counted from the journal (`world_receipt`) whenever he looks. There is no counter that could disagree with it.
 - Each task pays 20 ash, once: the order is `task/<day>/<kind>`, and the journal takes an order only once. They share the 210 ash of the day with the Tower and the arena (`leftToday`). A task that no longer fits waits until the end of the next day. Nothing is lost by missing a day.
 - Of the matches in the arena only those count that the search has made, with a round fought to its end, and three a day against the same opponent (`credited`). It is written into the receipt with the match, so a match from before the feature was on counts for nothing.
-- A run of the Tower counts on the day it is handed in. Automatic hunting counts for nothing. The task `far` can be done in the open world only where `runs` or `hunts` is on.
+- A run of the Tower counts on the day it is handed in. Automatic hunting counts for nothing. The task `far` can be done in the open world only where `runs` or `hunts` is on, so elsewhere nobody is asked for it. The page names only the ways that are open (`extras` in the answer), and for a guest only the open world.
+- When nobody answers, `useTasks` goes on asking, a little later each time, and the page says so above what it knew last.
 - Table version 11 is only an index for the ash of the day. An older release does not know `task/` in the journal, but keeps it.
 
 ## The gate to the Tower at Bến Đèn

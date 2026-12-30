@@ -303,6 +303,7 @@ Cờ `boards` trong `WORLD_FEATURES` cho bảng Võ cảnh và bảng thời gia
 Cờ `daily_tasks` cho mỗi người ba việc một ngày, làm được ở cả Tháp, Thế Giới Mở và Võ Đài. Sảnh chỉ hiện việc khi `account` cũng bật. Cờ đang tắt trên bản công khai.
 
 - **Tro.** Mỗi việc 20 tro, nằm trong mức 210 tro mỗi ngày chung với Tháp và Võ Đài. Việc không còn chỗ trong ngày thì chờ tới hết ngày hôm sau. Ngày tính theo UTC, tức 7 giờ sáng ở Việt Nam.
+- **Cờ đi cùng.** Việc *Một mạch* chỉ có trong ngày khi `runs` hoặc `hunts` cũng bật, vì ngoài hai cờ đó Thế Giới Mở không có cách làm. Khi cả hai tắt thì ngày nào cũng là ba việc còn lại. Trang chỉ kể những cách đang mở. Khách chưa liên kết tài khoản chỉ thấy cách làm ở Thế Giới Mở.
 - **Đếm từ sổ biên nhận**, không có bảng đếm riêng. Biên nhận trả tro có nguồn `task/<ngày>/<việc>`, nên hỏi bao nhiêu lần cũng chỉ trả một lần.
 - **Võ Đài** chỉ tính trận do hàng chờ ghép, có ít nhất một hiệp đánh xong, và tối đa ba trận mỗi ngày với cùng một người. Trận đánh trước lúc bật cờ không được tính.
 - **Đọc và nhận.** `GET /world/tasks` để xem, `POST /world/tasks` để nhận, cần phiên đăng nhập.

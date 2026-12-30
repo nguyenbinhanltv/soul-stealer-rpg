@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { Session } from '../src/net/account';
 import { VERSION } from '../src/world/protocol';
 import type { Standing } from '../src/world/ranks';
+import type { Reach } from '../src/tower/profile';
 import { stage } from './world/stage';
 
 beforeEach(() => {
@@ -30,7 +31,7 @@ const owner = {
 } as Session;
 
 /** A page over a server that answers like this, or over none at all. */
-async function open(which: 'profile' | 'boards', session: Session | undefined, best = { wave: 14, points: 5200, time: 640 }) {
+async function open(which: 'profile' | 'world' | 'boards', session: Session | undefined, best: Reach | null = { wave: 14, points: 5200, time: 640 }) {
   const asked: string[] = [];
   vi.stubGlobal('fetch', async (url: string) => {
     asked.push(url);
@@ -47,7 +48,7 @@ async function open(which: 'profile' | 'boards', session: Session | undefined, b
   ]);
   await Promise.all([load('en'), load('vi'), loadOpenWorld('en')]);
   hud.set({ best });
-  const page = await stage(() => (which === 'profile' ? h(Ladders, { mode: 'tower' }) : h(LobbyBoards, { tower: () => 'The board of the Tower' })));
+  const page = await stage(() => (which === 'boards' ? h(LobbyBoards, { tower: () => 'The board of the Tower' }) : h(Ladders, which === 'world' ? { mode: 'world', who: owner.fighter } : { mode: 'tower' })));
   await act(async () => void (await new Promise((done) => setTimeout(done, 20))));
   const part = (name: string) => page.text(page.each('SECTION').find((one) => page.text(one).startsWith(name))!);
   return { page, asked, part };
@@ -81,6 +82,38 @@ it('says in its own part why a ladder is missing, and shows the others', async (
   expect(away.part('Floor')).toContain('Floor 14');
   expect(away.part('Realm')).toMatch(/^RealmCannot reach the server\. Trying again in \d+ seconds\.Try again$/);
   await away.page.leave();
+});
+
+it('shows in the open world the floor of the account, and what lies in the browser only if it is of the same one', async () => {
+  vi.stubGlobal('location', { search: '?try=languages,tower' });
+  const signedIn = { ...owner, tower: { account: 'mine', record: { wave: 14, points: 5200, time: 640 } } } as Session;
+  const seen = async (which: 'profile' | 'world', session: Session | undefined, best: Reach | null, tied?: string) => {
+    vi.resetModules();
+    const kept = JSON.stringify({ ...(tied && { tie: { account: tied, seen: {}, had: { builds: [], presets: [] } } }) });
+    vi.stubGlobal('localStorage', { getItem: (key: string) => (key === 'hon-kiem.tower' ? kept : null), setItem() {} });
+    const { page, part } = await open(which, session, best);
+    const floor = part('Floor');
+    await page.leave();
+    return floor;
+  };
+  const twenty = { wave: 20, points: 9000, time: 900 };
+  // A device on which he has only played the open world.
+  expect(await seen('world', signedIn, null)).toContain('Floor 145,200 points in 10:40');
+  // Somebody else has played the Tower here, with an account or without one.
+  expect(await seen('world', signedIn, twenty, 'other')).toContain('Floor 14');
+  expect(await seen('world', signedIn, twenty)).toContain('Floor 14');
+  expect(await seen('world', { ...signedIn, tower: { account: 'mine', record: null } }, twenty, 'other')).toContain('No run yet');
+  // The account has not heard of his last run yet, or knows of one on another device.
+  expect(await seen('world', signedIn, twenty, 'mine')).toContain('Floor 20');
+  expect(await seen('world', signedIn, { wave: 9, points: 1, time: 1 }, 'mine')).toContain('Floor 14');
+  // A guest has nothing but this browser, and neither has anybody where the server keeps no Tower.
+  expect(await seen('world', owner, twenty)).toContain('Floor 20');
+  // Who is here is not known yet.
+  expect(await seen('world', undefined, twenty)).toMatch(/^FloorCannot reach the server\./);
+  // The lobby plays with what is in the browser, and asks what is to become of it.
+  expect(await seen('profile', signedIn, twenty)).toContain('Floor 20');
+  expect(await seen('profile', signedIn, null)).toContain('Floor 14');
+  expect(await seen('profile', undefined, twenty)).toContain('Floor 20');
 });
 
 it('has a tab for each mode on one page of boards, and asks for a board only when it is opened', async () => {

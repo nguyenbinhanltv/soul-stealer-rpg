@@ -4,20 +4,24 @@ import { useT } from '../../i18n/useT';
 import type { ModeId } from '../../modes';
 import { DAILY_ASH } from '../../tower/rewards';
 import { perOpponent, remembered } from '../../world/ranks';
-import { isDone, pack, taskAsh, waiting, type Task, type TaskKind } from '../../world/tasks';
+import { isDone, pack, taskAsh, waiting, type Extra, type Task, type TaskKind, type TaskView } from '../../world/tasks';
 import { Button } from '../parts/Button';
 import { Meter } from '../parts/Meter';
 import { useTasks } from './useTasks';
 import '../../styles/tasks.css';
 
+/** What counts in each mode. Some ways of the open world are there only with a feature of their own. */
 const WAYS = {
-  wins: { tower: 'tasks.winsTower', world: 'tasks.winsWorld', arena: 'tasks.winsArena' },
-  endings: { tower: 'tasks.endingsTower', world: 'tasks.endingsWorld', arena: 'tasks.endingsArena' },
-  lords: { tower: 'tasks.lordsTower', world: 'tasks.lordsWorld', arena: 'tasks.lordsArena' },
-  far: { tower: 'tasks.farTower', world: 'tasks.farWorld', arena: 'tasks.farArena' },
-} as const satisfies Record<TaskKind, Record<ModeId, string>>;
+  wins: { tower: [['tasks.winsTower']], world: [['tasks.felled'], ['tasks.stage', 'runs'], ['tasks.part', 'hunts']], arena: [['tasks.winsArena']] },
+  endings: { tower: [['tasks.endingsTower']], world: [['tasks.gate'], ['tasks.stage', 'runs'], ['tasks.hunt', 'hunts'], ['tasks.rift', 'rift']], arena: [['tasks.endingsArena']] },
+  lords: { tower: [['tasks.lordsTower']], world: [['tasks.gate'], ['tasks.warden'], ['tasks.lord', 'runs'], ['tasks.huntLord', 'hunts']], arena: [['tasks.lordsArena']] },
+  far: { tower: [['tasks.farTower']], world: [['tasks.dungeon', 'runs'], ['tasks.hunt', 'hunts']], arena: [['tasks.farArena']] },
+} as const satisfies Record<TaskKind, Record<ModeId, readonly (readonly [words: string, needs?: Extra])[]>>;
+type Words = (typeof WAYS)[TaskKind][ModeId][number][0];
+const waysOf = (kind: TaskKind, mode: ModeId, extras: readonly Extra[]) =>
+  (WAYS[kind][mode] as readonly (readonly [Words, Extra?])[]).filter(([, needs]) => !needs || extras.includes(needs)).map(([words]) => words);
 
-function One({ mode, task, modes }: { mode: ModeId; task: Task; modes: readonly ModeId[] }) {
+function One({ mode, task, modes, extras }: { mode: ModeId; task: Task } & Pick<TaskView, 'modes' | 'extras'>) {
   const t = useT(mode);
   const name = t(`tasks.${task.kind}`),
     count = t('tasks.count', task);
@@ -33,7 +37,11 @@ function One({ mode, task, modes }: { mode: ModeId; task: Task; modes: readonly 
         {modes.map((each) => (
           <div key={each}>
             <dt>{t(`glossary.${each}`)}</dt>
-            <dd>{t(WAYS[task.kind][each], { pack })}</dd>
+            <dd>
+              {waysOf(task.kind, each, extras)
+                .map((words) => t(words, { pack }))
+                .join(' · ')}
+            </dd>
           </div>
         ))}
       </dl>
@@ -59,8 +67,14 @@ export function Tasks({ mode, titled = false }: { mode: ModeId; titled?: boolean
   return (
     <section className="settings__part tasks">
       {title}
+      {failed === 'ask' && (
+        <>
+          <p role="alert">{t('lobby.unreached')}</p>
+          <Button onClick={ask}>{t('lobby.retry')}</Button>
+        </>
+      )}
       <p className="settings__hint">
-        {t('tasks.about')} {t('tasks.fresh', { h: Math.floor(minutes / 60), m: minutes % 60 })}
+        {view.modes.length > 1 && t('tasks.any')} {t('tasks.missed')} {t('tasks.fresh', { h: Math.floor(minutes / 60), m: minutes % 60 })}
       </p>
       {view.before.map(({ kind }) => (
         <p key={kind}>{t('tasks.yesterday', { task: t(`tasks.${kind}`) })}</p>
@@ -73,7 +87,7 @@ export function Tasks({ mode, titled = false }: { mode: ModeId; titled?: boolean
       {failed === 'take' && <p role="alert">{t('tasks.refused')}</p>}
       <ul className="tasks__list">
         {view.tasks.map((task) => (
-          <One key={task.kind} mode={mode} task={task} modes={view.modes} />
+          <One key={task.kind} mode={mode} task={task} modes={view.modes} extras={view.extras} />
         ))}
       </ul>
       {view.modes.includes('arena') && <p className="settings__hint">{t('tasks.matches', { n: perOpponent, hours: remembered })}</p>}

@@ -1,5 +1,6 @@
 /** The profile, the page of the boards and the tasks of the day, as the lobby, the open world and the arena show them, on a
- * computer and on a phone, in both languages. Then the same in the lobby with everything closed, and with no server at all.
+ * computer and on a phone, in both languages. Then the same in the lobby with everything closed, and with no server at all,
+ * and the profile in the open world on a device that has never been in the lobby.
  * Pictures go into artifacts/world-play. Needs `pnpm build:world` and `pnpm build:world:web`. */
 import assert from 'node:assert/strict';
 import { launch } from './world-browser.mjs';
@@ -11,8 +12,8 @@ const sizes = [
   ['phone', { width: 844, height: 390, touch: true }],
 ];
 const words = {
-  vi: { records: 'Ghi chép', character: 'Nhân vật', boards: 'Bảng xếp hạng', profile: 'Hồ sơ', tower: 'Tháp Vô Hạn', realm: 'Võ cảnh', dungeons: 'Phụ bản', arena: 'Võ Đài', enter: 'Vào Võ Đài', tasks: 'Việc trong ngày', training: 'Rèn luyện', waits: /^\d+ tro chờ nhận$/, take: /^Nhận \d+ tro$/, taken: 'Đã nhận', noFighter: 'Cần có nhân vật ở Thế Giới Mở.', away: /Chưa nối được máy chủ/ },
-  en: { records: 'Records', character: 'Character', boards: 'Leaderboard', profile: 'Profile', tower: 'Infinite Tower', realm: 'Realm', dungeons: 'Dungeons', arena: 'Arena', enter: 'Enter the Arena', tasks: 'Tasks of the day', training: 'Training', waits: /^\d+ ash to collect$/, take: /^Collect \d+ ash$/, taken: 'Collected', noFighter: 'This needs a character in the Open World.', away: /Cannot reach the server/ },
+  vi: { records: 'Ghi chép', character: 'Nhân vật', boards: 'Bảng xếp hạng', profile: 'Hồ sơ', tower: 'Tháp Vô Hạn', realm: 'Võ cảnh', dungeons: 'Phụ bản', arena: 'Võ Đài', enter: 'Vào Võ Đài', tasks: 'Việc trong ngày', training: 'Rèn luyện', waits: /^\d+ tro chờ nhận$/, take: /^Nhận \d+ tro$/, taken: 'Đã nhận', noFighter: 'Cần có nhân vật ở Thế Giới Mở.', floor: 'Tầng 14', away: /Chưa nối được máy chủ/ },
+  en: { records: 'Records', character: 'Character', boards: 'Leaderboard', profile: 'Profile', tower: 'Infinite Tower', realm: 'Realm', dungeons: 'Dungeons', arena: 'Arena', enter: 'Enter the Arena', tasks: 'Tasks of the day', training: 'Training', waits: /^\d+ ash to collect$/, take: /^Collect \d+ ash$/, taken: 'Collected', noFighter: 'This needs a character in the Open World.', floor: 'Floor 14', away: /Cannot reach the server/ },
 };
 const only = process.argv.includes('--language') ? [process.argv[process.argv.indexOf('--language') + 1]] : ['vi', 'en'];
 
@@ -77,7 +78,7 @@ const faults = (selector) => {
   return out;
 };
 
-async function visit(language, [size, screen], { signedIn = true, off = false, features } = {}) {
+async function visit(language, [size, screen], { signedIn = true, off = false, features, lobby = true } = {}) {
   const w = words[language];
   const p = await f.play(undefined, {
     ...screen,
@@ -99,8 +100,8 @@ async function visit(language, [size, screen], { signedIn = true, off = false, f
   if (off) await p.page.route('**/world/**', (route) => route.abort());
   if (signedIn)
     await p.context.addCookies([{ name: 'hk_world', value: fighters[language + size].cookie.split('=')[1], domain: '127.0.0.1', path: '/world', httpOnly: true, sameSite: 'Strict' }]);
-  await p.page.goto(f.origin + '/?try=hub,languages,tower');
-  await p.page.locator('.lobby .button--primary').waitFor();
+  await p.page.goto(f.origin + '/?try=hub,languages,tower' + (lobby ? '' : '&world'));
+  await p.page.locator(lobby ? '.lobby .button--primary' : 'form .button--primary').waitFor();
   p.page.setDefaultTimeout(15000);
   p.w = w;
   p.press = (label, within = '.hub-page') => {
@@ -185,6 +186,15 @@ try {
       await p.context.close();
     }
   for (const language of only) {
+    // Signing in leads straight back into the open world, so the lobby may never have fetched the saves of this account.
+    const p = await visit(language, sizes[0], { lobby: false });
+    await p.page.locator('form .button--primary').click();
+    await p.page.locator('.world .vitals').waitFor();
+    await p.page.locator('.rank__name').click();
+    await p.press(p.w.profile);
+    await p.sees(p.w.floor);
+    await p.picture('world-fresh-profile');
+    await p.context.close();
     // Nobody is signed in, the server has none of it, and there is no server.
     for (const [name, how] of [
       ['nobody', { signedIn: false }],

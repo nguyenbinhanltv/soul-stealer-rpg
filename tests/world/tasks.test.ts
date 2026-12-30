@@ -15,7 +15,7 @@ import type { Hero } from '../../src/world/build';
 import { detailOf } from '../../src/world/say';
 import { perOpponent } from '../../src/world/ranks';
 import { prizes } from '../../src/world/rift';
-import { asks, taskAsh, taskKinds, waiting, type Task, type TaskKind } from '../../src/world/tasks';
+import { asks, extras, taskAsh, taskKinds, waiting, type Extra, type Task, type TaskKind } from '../../src/world/tasks';
 import { battleReceipt, newRecord, type Match, type Round } from '../../src/world/versus';
 import type { Grants } from '../../src/world/zone';
 import { receiptKeys } from '../receiptKeys';
@@ -27,12 +27,21 @@ const days = Array.from({ length: 400 }, (_, i) => 20000 + i);
 it('draws three different tasks for a day, the same ones each time, and every kind and number comes up', () => {
   const seen = new Set<string>();
   for (const day of days) {
-    const tasks = drawn(day);
-    expect(drawn(day)).toEqual(tasks);
+    const tasks = drawn(day, extras);
+    expect(drawn(day, extras)).toEqual(tasks);
     expect(new Set(tasks.map((t) => t.kind)).size).toBe(3);
     for (const { kind, goal } of tasks) seen.add(`${kind} ${goal}`);
   }
   expect([...seen].sort()).toEqual(taskKinds.flatMap((kind) => asks[kind].map((goal) => `${kind} ${goal}`)).sort());
+});
+
+it('asks for a whole dungeon or hunt only where there is one of them', () => {
+  const kinds = (open: readonly Extra[]) => [...new Set(days.flatMap((day) => drawn(day, open).map((t) => t.kind)))].sort();
+  for (const open of [[], ['rift']] as const) {
+    expect(kinds(open)).toEqual(['endings', 'lords', 'wins']);
+    for (const day of days) expect(drawn(day, open)).toHaveLength(3);
+  }
+  for (const open of [['runs'], ['hunts']] as const) expect(kinds(open)).toEqual([...taskKinds].sort());
 });
 
 const round = (winner: 0 | 1 | null): Round => ({ winner, might: [1000, 1000], blades: ['slash', 'crush'], score: [0.5, 1], duration: 40, sets: [0, 0] });
@@ -152,7 +161,7 @@ db.each(MODES.map((mode) => [mode] as const))('can all be done in one mode: %s',
     expect((await store().tasks(me.id)).tasks.map((t) => t.done)).toEqual([0, 0, 0]);
     await enough[mode](store(), pg, me);
     const { day, tasks } = await store().tasks(me.id);
-    expect(tasks).toEqual(drawn(day).map((task) => ({ ...task, done: task.goal })));
+    expect(tasks).toEqual(drawn(day, extras).map((task) => ({ ...task, done: task.goal })));
     // Whatever the day asks for, there is enough of it.
     const sum = await deedsIn(pg, me);
     if (mode === 'world') sum.wins += 5;
@@ -224,11 +233,11 @@ db('counts five enemies by hand as a fight, and none that were hunted automatica
     const me = await linked(store(), 'Miên'),
       wins = async () => (await pg.query<{ n: number }>("SELECT count(*)::int AS n FROM world_receipt WHERE command='mob'")).rows[0].n;
     const done = async () => {
-      const { tasks, before } = await tasksOf(pg, me.id);
+      const { tasks, before } = await tasksOf(pg, me.id, extras);
       expect(before).toEqual([]);
       return tasks.find((t) => t.kind === 'wins')?.done;
     };
-    const asked = drawn((await tasksOf(pg, me.id)).day).some((t) => t.kind === 'wins');
+    const asked = drawn((await tasksOf(pg, me.id, extras)).day, extras).some((t) => t.kind === 'wins');
     const trip = { run: randomUUID(), seconds: 1 };
     await given(store(), me, ...mobs(9));
     expect(await done()).toBe(asked ? 1 : undefined);
@@ -342,8 +351,8 @@ db('answers a page only about its own fighter, and only while they are open', ()
       await b.signIn('river', fighter);
       const me = { id: (await store().lookup(b.token))!.id, token: b.token };
       expect((await b.read()).tasks).toBe(true);
-      const { status, tasks, before, left, ends, modes, ...rest } = await b.read('/world/tasks');
-      expect([status, tasks.length, before, left, modes, rest]).toEqual([200, 3, [], DAILY_ASH, [...MODES], {}]);
+      const { status, tasks, before, left, ends, modes, extras: open, ...rest } = await b.read('/world/tasks');
+      expect([status, tasks.length, before, left, modes, open, rest]).toEqual([200, 3, [], DAILY_ASH, [...MODES], [...extras], {}]);
       expect(ends).toBeGreaterThan(0);
       expect(ends).toBeLessThanOrEqual(86400);
       await enough.tower(store(), pg, me);
@@ -353,9 +362,22 @@ db('answers a page only about its own fighter, and only while they are open', ()
       // A guest has no account that a run or a match could belong to.
       const guest = t.browser();
       await guest.post(fighter);
-      expect((await guest.read('/world/tasks')).modes).toEqual(['world', 'arena']);
+      expect((await guest.read('/world/tasks')).modes).toEqual(['world']);
     },
     { features: everything },
+  ),
+);
+
+db('asks a guest where the server has little open only for what he can do there', () =>
+  lodge(
+    async (t) => {
+      const guest = t.browser();
+      await guest.post(fighter);
+      const { tasks, modes, extras: open } = await guest.read('/world/tasks');
+      expect([modes, open]).toEqual([['world'], []]);
+      expect(tasks.map((one: Task) => one.kind)).toEqual(['wins', 'endings', 'lords']);
+    },
+    { features: 'realm,classes,account,daily_tasks' },
   ),
 );
 

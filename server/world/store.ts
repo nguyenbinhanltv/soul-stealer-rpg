@@ -13,6 +13,7 @@ import { boardOf, judge, leave, rankSchema, standingOf, tidyRanks } from './rank
 import { leftToday } from './rewards';
 import {
   checkReceipt,
+  farthest,
   keepAccount,
   paidBefore,
   payRun,
@@ -27,6 +28,7 @@ import {
 import type { Receipt as Run } from '../receipt';
 import { hunted } from '../../src/world/hunts';
 import type { Look } from '../../src/world/boards';
+import { extras, type Extra } from '../../src/world/tasks';
 import { passage } from '../../src/world/runs';
 import { huntCredit, journal, ordinary, recordHunt } from '../../src/world/expedition';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
@@ -397,13 +399,17 @@ export class WorldStore {
   board(me: Account, of: Look) {
     return this.run(() => look(this.db, me, of));
   }
+  /** What of the open world is there to do a task in, for whoever has tasks at all. */
+  get extras(): Extra[] {
+    return extras.filter((f) => (f === 'rift' ? this.rifts : this.flags.includes(f)));
+  }
   /** The tasks of the day of this fighter. `pay`: what is done is booked first, and no more often however often he asks. */
   tasks(id: string, pay = false) {
     return this.run(async () => {
-      const now = await tasksOf(this.db, id);
+      const now = await tasksOf(this.db, id, this.extras);
       if (!pay) return { ...now, paid: [] };
       const paid = await this.write(payments(now).map((one) => ({ id, version: null, ...one })));
-      return { ...(paid.length ? await tasksOf(this.db, id) : now), paid };
+      return { ...(paid.length ? await tasksOf(this.db, id, this.extras) : now), paid };
     });
   }
   /** The gear for somebody's shadow fight: that of the nearest in strength among some linked fighters who are picked by
@@ -572,6 +578,10 @@ export class WorldStore {
       const done = await change?.(this.db, me);
       return { stale: !!done?.stale, view: await towerView(this.db, me) };
     });
+  }
+  /** How far somebody has come in the Tower, on whatever device. */
+  farthest({ id }: Holder) {
+    return this.run(() => farthest(this.db, id));
   }
   /** Books a run that the board has signed, once and for one fighter. An account without one keeps what was proven, and the
    * ash can be had until the receipt is too old. `paid` and `brought` are there only for whoever got it this very time. */
