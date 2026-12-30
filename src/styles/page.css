@@ -158,6 +158,13 @@
 .ui .hub-page--groups .menu__title {
   white-space: nowrap;
 }
+/* A name too long for a narrow phone takes a second line before it runs under the way out. */
+@media (--upright) {
+  .ui .hub-page--groups .menu__title {
+    white-space: normal;
+    line-height: 1.1;
+  }
+}
 .ui .hub-page--groups .hub-head > .hub-stopped {
   flex: initial;
 }
