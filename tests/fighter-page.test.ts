@@ -1,6 +1,6 @@
 /** What the page of the Tower does for whoever is no swordsman: his keys, his words, what his buttons say, and what the board says of him. */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { isTaken, readCalling, writeCalling } from '../src/engine/calling';
+import { readCalling, writeCalling } from '../src/engine/calling';
 import { HANDS, codesOf, keymapOf, TOWER } from '../src/engine/commands';
 import { canEnd, craftIn, isResting, skillsIn } from '../src/engine/fighters';
 import { InputController, type InputHandlers } from '../src/engine/input';
@@ -226,9 +226,9 @@ describe('the board', () => {
   };
 
   it('is asked for no ticket and shown no run of whoever it does not take, and says so at the end', () => {
-    expect(CALLING_ORDER.filter(isTaken)).toEqual(['sword']);
     const { board, hud } = ladder();
-    const seed = board.begin(false);
+    hud.set({ taken: ['sword'] });
+    const seed = board.begin('fist');
     expect(isDaily(seed)).toBe(false);
     expect(hud.get().entry).toEqual({ state: 'none' });
     board.finish({ wave: 3, points: 10, kills: 1, time: 5 }, new Uint8Array(4));

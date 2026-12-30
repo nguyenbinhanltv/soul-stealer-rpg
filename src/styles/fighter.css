@@ -72,6 +72,26 @@
   text-align: center;
 }
 
+/* The sign of a calling: in the choice among them, and beside whoever stands on the board. */
+.calling-sign .icon {
+  display: inline-block;
+  width: 1.15em;
+  height: 1.15em;
+  vertical-align: -0.2em;
+}
+:is(.choice--callings, .ladder__name, details > summary, .button) .calling-sign {
+  margin-right: var(--space-2);
+}
+.ladder__name .calling-sign {
+  color: var(--text-soft);
+}
+.choice--callings {
+  flex-wrap: wrap;
+}
+.ladder__callings {
+  margin-top: var(--space-2);
+}
+
 /* Whom he sets out as. */
 :is(.title__calling, .lobby__calling) p {
   margin: var(--space-2) 0 0;

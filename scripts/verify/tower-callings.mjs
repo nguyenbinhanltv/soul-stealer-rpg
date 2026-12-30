@@ -108,6 +108,13 @@ const measured = (page) =>
   });
 const shot = (page, name) => page.screenshot({ path: `${out}/${[name, values.size, season, values.lang].join('-')}.png` });
 
+/** The same while the fight stands still. */
+async function still(page, name) {
+  await page.evaluate(() => void (window.__HON_KIEM__.app.frozen = true));
+  await shot(page, name);
+  await page.evaluate(() => void (window.__HON_KIEM__.app.frozen = false));
+}
+
 /** What each of them brings with the title, and that nobody pays for another. */
 async function opens() {
   const rows = {};
@@ -180,7 +187,8 @@ const PRESSED = {
     await refused();
     await page.evaluate(() => (window.__HON_KIEM__.sim.state.fist.blows = 100));
     await press('KeyR', ['quake0', 'quake1']);
-    await shot(page, 'keys');
+    // Liên Hoàn can follow for four seconds, and a full machine takes longer than that for a picture.
+    await still(page, 'keys');
     await press('KeyF', ['chain_whirl0', 'chain_whirl3']);
   },
   async seal(page, press, refused) {

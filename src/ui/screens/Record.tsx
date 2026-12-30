@@ -12,6 +12,7 @@ import { ArmsAhead } from '../parts/ArmsChoice';
 import { BladeGlyph } from '../parts/BladeGlyph';
 import { Button } from '../parts/Button';
 import { Laurels } from '../parts/Laurels';
+import { SwordOnly } from '../parts/SwordOnly';
 import { Turntable } from '../parts/Turntable';
 import { useHud, type GameCommands } from '../store';
 import { Menu, type MenuScreenProps } from './Menu';
@@ -150,6 +151,7 @@ function FoePage({ kind, game }: { kind: EnemyKind; game: GameCommands }) {
           <Button onClick={() => game.perform(!acting)}>{t(acting ? 'record.hold' : 'record.show')}</Button>
           <Button onClick={() => game.duel(kind)}>{t('record.duel')}</Button>
         </div>
+        <SwordOnly fight />
       </FoeText>
     </>
   );

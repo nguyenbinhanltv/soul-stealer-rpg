@@ -1,24 +1,24 @@
 /** Conquest Rank and the way to the next one. */
-import { useT } from '../../i18n/useT';
 import { pointed, rankAt, rankIn, times } from '../format';
 import { Meter } from '../parts/Meter';
 import { useHud } from '../store';
+import { useVoice } from '../voice';
 
 export function RankPanel() {
-  const t = useT('tower');
+  const t = useVoice();
   const index = useHud((s) => s.rank);
   const points = useHud((s) => s.rankPoints);
   const floor = useHud((s) => s.rankFloor);
   const next = useHud((s) => s.rankNext);
   const power = useHud((s) => times(s.power));
   const meaning = rankIn(t, index);
-  const goal = t('fight.rankGoal', { points: Math.round(next - points), rank: rankAt(index + 1).name });
+  const goal = t('fight.rankGoal', { points: Math.round(next - points), rank: rankAt(t, index + 1) });
 
   return (
     <section className="rank" aria-label={t('fight.rank')}>
       <p className="rank__title">
         <span className="rank__name display" lang="vi">
-          {rankAt(index).name}
+          {rankAt(t, index)}
         </span>
         {meaning && <span className="rank__meaning display-italic">{meaning}</span>}
       </p>

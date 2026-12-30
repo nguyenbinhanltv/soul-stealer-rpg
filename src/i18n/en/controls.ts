@@ -40,7 +40,7 @@ export default area({
   // For whoever has the four skills of the open world here as well
   dash_fist: 'Dash through attacks',
   parry_fist: 'Strike by hand, and send fire back',
-  parryTouch_fist: 'Turn Auto off, hold Strike',
+  parryTouch_fist: 'Turn Auto off, hold Punch',
   dash_seal: 'Dash through attacks',
   parry_seal: 'Draw by hand, and send fire back',
   parryTouch_seal: 'Turn Auto off, hold Draw',

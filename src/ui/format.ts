@@ -44,11 +44,13 @@ export function stopwatch(seconds: number): string {
 /** What is left of a rest: whole seconds, and tenths of the last one. */
 export const secondsLeft = (seconds: number): number => (seconds >= 1 ? Math.ceil(seconds - 1e-9) : Math.ceil(10 * seconds - 1e-9) / 10);
 
-/** A rank by its index. Past the last name they are numbered: Hồn Chủ, Hồn Chủ II, and so on. */
-export function rankAt(index: number): { name: string; meaning: string } {
-  const beyond = index - (RANKS.length - 1);
-  const { name, meaning } = RANKS[Math.min(index, RANKS.length - 1)];
-  return { name: beyond > 0 ? `${name} ${roman(beyond + 1)}` : name, meaning };
+type Rung = 1 | 2 | 3 | 4 | 5 | 6;
+const rungOf = (index: number) => (Math.min(index, RANKS.length - 1) + 1) as Rung;
+/** The name of a rank by its index, in the voice of whoever has it: only the swordsman's speak of blades. Past the last name they are
+ * numbered: Hồn Chủ, Hồn Chủ II, and so on. */
+export function rankAt(t: Say, index: number): string {
+  const beyond = index - (RANKS.length - 1), name = t(`glossary.rankName${rungOf(index)}`);
+  return beyond > 0 ? `${name} ${roman(beyond + 1)}` : name;
 }
 
 /** What a Vietnamese name means, for whoever does not read it. In Vietnamese that is often the name once more, and then nothing. */
@@ -61,10 +63,7 @@ export function halvesOf(name: string): [name: string, meaning: string] {
 }
 
 /** What the name of a rank means. */
-export function rankIn(t: Say, index: number): string {
-  const last = Math.min(index, RANKS.length - 1);
-  return glossOf(RANKS[last].name, t(`glossary.rank${(last + 1) as 1 | 2 | 3 | 4 | 5 | 6}`));
-}
+export const rankIn = (t: Say, index: number): string => glossOf(t(`glossary.rankName${rungOf(index)}`), t(`glossary.rank${rungOf(index)}`));
 
 /** A number that has been written with a point, the way the language writes it. */
 export const pointed = (t: Say, number: string): string => number.replace('.', t('common.point'));

@@ -1,7 +1,7 @@
 /** The player's side of the leaderboard, against a real board server that now and then cannot be reached. */
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApi } from '../server/api.ts';
 import { Judge } from '../server/judge.ts';
 import { PAGE, seedOf, type BoardRow } from '../server/protocol.ts';
@@ -12,6 +12,7 @@ import { isDaily } from '../src/game/daily';
 import { outcomeOf } from '../src/game/replay';
 import { createSim } from '../src/game/sim';
 import { recorded } from '../src/game/tape';
+import type { CallingId } from '../src/game/types';
 import { Ladder, type Receipts } from '../src/net/ladder';
 import { HudStore } from '../src/ui/store';
 import { IDLE } from './bot';
@@ -93,9 +94,10 @@ function visit(receipts?: Receipts) {
 }
 
 /** He stands still until he falls. */
-function play(ladder: Ladder, clock: { now: number }, seed = ladder.begin()) {
+function play(ladder: Ladder, clock: { now: number }, seed?: number, calling: CallingId = 'sword') {
+  seed ??= ladder.begin(calling);
   const sim = recorded(createSim());
-  sim.startRun({ seed, biome: 'winter' });
+  sim.startRun({ seed, biome: 'winter', calling });
   while (sim.state.phase === 'playing') {
     sim.step(IDLE);
     sim.drainEvents();
@@ -124,6 +126,78 @@ it('takes an honest run from the title to its place, and asks for the name only 
   await ready();
   play(ladder, clock);
   await until(({ entry }) => entry.state === 'placed');
+});
+
+it('hands in the runs of whoever he plays as, and shows the board of one calling or of everybody', async () => {
+  const { clock } = await openBoard();
+  const { hud, ladder, until, ready } = visit();
+  expect(hud.get().taken).toBeNull();
+  await ready();
+  expect(hud.get().taken).toEqual(['sword', 'fist', 'seal']);
+  play(ladder, clock, undefined, 'fist');
+  await ladder.sign('Kiếm Khách');
+  expect(line.callings).toEqual(['fist']);
+  expect(hud.get().entry).toMatchObject({ standing: { all: { place: 1, total: 1 }, own: { calling: 'fist', all: { place: 1, total: 1 } } } });
+  await ready();
+  play(ladder, clock, undefined, 'seal');
+  await until(({ entry }) => entry.state === 'placed');
+  // The better of the two is his line among everybody, and each is one of its own.
+  const shown = () => hud.get().ladder.board?.rows.map(({ details }) => details?.calling);
+  await ladder.load('all', 1, 'seal');
+  expect([hud.get().ladder.calling, shown()]).toEqual(['seal', ['seal']]);
+  // The next span is that of the same calling, until he turns to another.
+  await ladder.load('week');
+  expect([hud.get().ladder.board?.calling, shown()]).toEqual(['seal', ['seal']]);
+  await ladder.load('week', 1, 'sword');
+  expect(hud.get().ladder.board).toMatchObject({ calling: 'sword', total: 0, rows: [] });
+  await ladder.load('week', 1, null);
+  expect([hud.get().ladder.board?.calling, shown()?.length]).toEqual([null, 1]);
+});
+
+describe('a board from before there was a choice', () => {
+  /** It says nothing of callings with its tickets and its boards, and turns down whatever it does not know. */
+  const older = (hides = true) => {
+    const { fetch } = globalThis;
+    vi.stubGlobal('fetch', async (path: string, options?: RequestInit) => {
+      const said = options?.body ? JSON.parse(String(options.body)) : {};
+      if ((said.calling ?? 'sword') !== 'sword') return Response.json({ error: 'request' }, { status: 400 });
+      const answer = await fetch(path, options);
+      if (!hides || !/\/(runs|scores)/.test(path) || !answer.ok) return answer;
+      const { callings, ...rest } = await answer.json();
+      return Response.json(rest, answer);
+    });
+  };
+
+  it('is handed the runs of the swordsman, and is not asked about the others', async () => {
+    const { clock } = await openBoard();
+    older();
+    const { hud, ladder, ready } = visit();
+    await ready();
+    expect(hud.get().taken).toEqual(['sword']);
+    line.asked = [];
+    play(ladder, clock, undefined, 'fist');
+    expect(hud.get().entry).toEqual({ state: 'untaken' });
+    expect(line.asked).toEqual([]);
+    expect(localStorage.getItem('hon-kiem.unsent')).toBeNull();
+    // It has no board of theirs, so he is shown that of everybody.
+    await ladder.load('all', 1, 'fist');
+    expect(hud.get().ladder).toMatchObject({ state: 'ready', calling: null });
+    // The ticket is still there.
+    play(ladder, clock);
+    await ladder.sign('Kiếm Khách');
+    expect(hud.get().entry).toMatchObject({ state: 'placed', standing: { all: { place: 1 } } });
+  });
+
+  it('may be back while a run goes on, and then says the same', async () => {
+    const { clock } = await openBoard();
+    const { hud, ladder, ready } = visit();
+    await ready();
+    older(false);
+    play(ladder, clock, undefined, 'seal');
+    await ladder.sign('Kiếm Khách');
+    expect(hud.get().entry).toEqual({ state: 'untaken' });
+    expect(localStorage.getItem('hon-kiem.unsent')).toBeNull();
+  });
 });
 
 it('deals a seed of the board with every ticket, and a different one for each run', async () => {

@@ -1,13 +1,14 @@
 import {openTape} from '../game/tape';
 import type {createSim} from '../game/sim';
 import type {Ledger} from './ledger';
+import {isStopped} from './stopped';
 
 import type { Bane,GameEvent,PlayerInput } from '../game/types';
 const actions = ['dash','slash','volley','wheel','myriad','formation','toggleAuto','cycleTarget','thrust','chain'] as const;
 /** What happened, for the page to put into words. */
 type Happened =
   | { category:'Input'; act:typeof actions[number] }
-  | { category:'Technique'; act:'still'|'parry'|'dash' }
+  | { category:'Technique'; act:'still'|'parry'|'dash'|'ward' }
   | { category:'Damage'; damage:number; by:Bane };
 export type Marker = { tick:number } & Happened;
 export class ReplayIndex {
@@ -32,7 +33,8 @@ export class ReplayIndex {
     this.through=tick;
     for(const e of events){
       if(e.type==='playerHit')this.mark(tick,{category:'Damage',damage:e.damage,by:e.by});
-      if(e.type==='still'||e.type==='parry'||e.type==='dash')this.mark(tick,{category:'Technique',act:e.type});
+      const act=e.type==='still'||e.type==='dash'||e.type==='parry'?e.type:isStopped(e)?'ward':null;
+      if(act)this.mark(tick,{category:'Technique',act});
     }
   }
   private keys=new Map<number,()=>void>();

@@ -94,6 +94,10 @@ class Knot {
   focus() {
     Object.assign(globalThis.document, { activeElement: this });
   }
+  /** Nothing in here can be found by its style. */
+  querySelector() {
+    return null;
+  }
   /** Browsers answer with a promise, so an effect must not hand it on. */
   scrollIntoView() {
     return Promise.resolve();
