@@ -18,6 +18,7 @@ import { places } from '../../src/world/shore';
 import { barred, journal, storyGoal, storyPin } from '../../src/world/story';
 import { add } from '../../src/world/workshop';
 import { Forge } from '../../src/ui/WorldPanels';
+import { Counted } from '../../src/ui/WorldVersus';
 import { WorldWorkshop } from '../../src/ui/WorldWorkshop';
 import { readOut, shown } from './spoken';
 
@@ -176,5 +177,20 @@ it('offers no saddle before there is anything to ride, and says that one waits t
   for (const html of page('pets')) {
     expect(html).toContain('Yên thêu');
     expect(html).not.toContain(waits);
+  }
+});
+it('says that animals count for nothing in a match only once there are any', () => {
+  const words = (group: string, even: boolean) => {
+    const hero = freshHero('An');
+    unlock(hero, requested(setOf(group)), 0);
+    return renderToStaticMarkup(createElement(Counted, { hero, even }));
+  };
+  for (const group of groups) {
+    const ridden = groups.indexOf(group) >= groups.indexOf('pets');
+    expect(words(group, false)).toMatch(/lấy từ nhân vật của bạn\. Phước/);
+    expect(/thú/i.test(words(group, false))).toBe(ridden);
+    // With the plain numbers of the class nobody asks about them.
+    expect(words(group, true)).not.toMatch(/thú/i);
+    for (const even of [true, false]) expect(words(group, even)).toContain('Áo và ngọc');
   }
 });

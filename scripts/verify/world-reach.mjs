@@ -30,12 +30,20 @@ const { language } = values,
   folder = ['artifacts/world-reach/' + values.group, language, values.size].join('-');
 mkdirSync(folder, { recursive: true });
 
-/** What only a closed feature is about. */
+/** What only a closed feature is about. A sword is ridden too, and that is no animal. */
 const about = [
   ['guild', /(?<!\p{L})(bang|bang hội|bang chủ|phó bang|tân binh)(?!\p{L})|\bguilds?\b/iu],
   ['market', /(?<!\p{L})(chợ|đấu giá)(?!\p{L})|\b(market|auction)/iu],
   ['pvp', /tranh đèn|chiến bang|lantern war|contest of lanterns/iu],
+  ['runs', /phụ bản|lò chìm|điện vọng chuông|\bdungeons?\b/iu],
+  ['arts', /sở trường|tá lực|truy ảnh|trấn lộ|\bspecialit(y|ies)\b/iu],
+  ['pets', /(?<!\p{L})(thú|yên thêu)(?!\p{L})|\b(animals?|mounts?|mounted|saddles?)\b/iu],
+  ['auto', /tự săn/iu],
+  ['hunts', /ải săn/iu],
 ].filter(([feature]) => !has(feature, features));
+/** It may be spoken of by whoever says in the same breath that it has to wait: on that line, or two at most below, under the
+ * name of a thing and what it asks for. */
+const waits = /chưa mở|not open yet/i;
 const rests = /đang tạm nghỉ\. Những gì|is closed for now\. What|Máy chủ chưa mở|server has not opened/i;
 /** Out of the world, or away from this character. */
 const out = /^(Rời|Về sảnh|Về Tháp|Vào Tháp|Vào Võ Đài|Xóa|Đăng xuất|Thoát|Leave|To the lobby|Back to|Enter the|Delete|Sign out|Exit|Reload|Tải lại|Lấy lại|Recover|English$|Tiếng Việt$|Đặt lại|Reset)/i;
@@ -138,10 +146,12 @@ async function walk(p) {
     await page.waitForTimeout(240);
     if (!(await panel.count())) return;
     for (const fault of await page.evaluate(inspect, false)) wrong.push([who, where, fault, path]);
-    const text = await panel.innerText().catch(() => '');
+    const text = await panel.innerText().catch(() => ''),
+      lines = text.split('\n').filter((line) => line.trim());
     if (rests.test(text) && text.length < 700) wrong.push([who, where, 'rests: ' + text.slice(0, 160).replace(/\s+/g, ' '), path]);
     for (const [feature, word] of about)
-      for (const line of text.split('\n')) if (word.test(line)) wrong.push([who, where, feature + ' is closed: ' + line.trim().slice(0, 160), path]);
+      for (const [i, line] of lines.entries())
+        if (word.test(line) && !waits.test(lines.slice(i, i + 3).join(' '))) wrong.push([who, where, feature + ' is closed: ' + line.trim().slice(0, 160), path]);
     if (language === 'en') for (const word of new Set(foreign(text))) wrong.push([who, where, 'Vietnamese: ' + word, path]);
     await page.screenshot({ path: `${folder}/${who}-${String(++shots).padStart(2, '0')}-${where.replace(/[^\p{L}\p{N}]+/gu, '_').slice(0, 40)}.jpg`, quality: 80 });
   };
