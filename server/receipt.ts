@@ -11,7 +11,7 @@
  * `scripts/k3s.sh receipts` makes the pair and stores it. Nothing here ever writes the private half anywhere.
  */
 import { createHash, createPrivateKey, createPublicKey, sign, verify, type KeyObject } from 'node:crypto';
-import { isCalling, isKey, stampOf, type Calling, type RunResult } from './protocol.ts';
+import { isCalling, isKey, stampOf, VOWS, type Calling, type RunResult } from './protocol.ts';
 
 export interface Receipt extends RunResult {
   /** The ticket of the run. */
@@ -26,6 +26,8 @@ export interface Receipt extends RunResult {
   at: number;
   /** What he fought as. Left out by a board from before there was a choice. */
   calling?: Calling;
+  /** How many of the rules of Tầng Kiếp he had sworn. Left out if that was none. Then it is no record of the usual Tower. */
+  sworn?: number;
 }
 
 /** Goes in front of what is signed, so that a signature is good for a receipt and for nothing else. */
@@ -99,9 +101,9 @@ export class Reader {
     if (!key || !body || !signature || more !== undefined) return null;
     if (!verify(null, Buffer.from(MARK + `${name}.${body}`), key, Buffer.from(signature, 'base64url'))) return null;
     const receipt = JSON.parse(Buffer.from(body, 'base64url').toString()) as Receipt;
-    const { run, player, account, wave, points, kills, time, season, at, calling = 'sword' } = receipt;
+    const { run, player, account, wave, points, kills, time, season, at, calling = 'sword', sworn = 0 } = receipt;
     // Our own board has written it, but it may be a newer one that means something else by it.
-    const known = isKey(run) && isPlayer(player) && isAccount(account) && [wave, points, kills, season, at].every((n) => Number.isSafeInteger(n) && n >= 0) && wave > 0 && Number.isFinite(time) && time >= 0 && season === stampOf(at) && isCalling(calling);
-    return known ? { run, player, account, wave, points, kills, time, season, at, calling } : null;
+    const known = isKey(run) && isPlayer(player) && isAccount(account) && [wave, points, kills, season, at, sworn].every((n) => Number.isSafeInteger(n) && n >= 0) && wave > 0 && Number.isFinite(time) && time >= 0 && season === stampOf(at) && isCalling(calling) && sworn <= VOWS.length;
+    return known ? { run, player, account, wave, points, kills, time, season, at, calling, ...(sworn > 0 && { sworn }) } : null;
   }
 }

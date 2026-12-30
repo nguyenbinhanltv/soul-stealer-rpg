@@ -162,6 +162,26 @@ describe.skipIf(!url)('two whole seasons', () => {
     ));
 });
 
+describe.skipIf(!url)('a run of Tầng Kiếp', () => {
+  it('pays like any other, and is no record of the usual Tower nor of its season', () =>
+    isolated(
+      async (store, _, db) => {
+        await plan(db, [one]);
+        await setClock(db, FIRST + DAY);
+        const a = await linked(store(), db, 'Miên');
+        const paid = async (receipt: Receipt) => (await store().redeemRun(a.token, receipt))?.brought;
+        const sworn = await paid({ ...proven(a, 30, FIRST + DAY), sworn: 2 });
+        const climbs = async () => (await db.query('SELECT wave FROM world_term_climb')).rows;
+        expect([sworn?.wave, await climbs()]).toEqual([30, []]);
+        expect(sworn?.ash).toBeGreaterThan(0);
+        await paid(proven(a, 12, FIRST + DAY));
+        expect(await climbs()).toEqual([{ wave: 12 }]);
+      },
+      all,
+      true,
+    ));
+});
+
 describe.skipIf(!url)('what a season leaves', () => {
   it('is given once, however often and from however many sides it is asked for', () =>
     isolated(

@@ -230,6 +230,10 @@ describe('the signature', () => {
     const { calling, ...before } = receipt;
     expect(reader.open(signer.write(before))).toEqual({ ...before, calling: 'sword' });
     expect(reader.open(signer.write({ ...receipt, calling: 'archer' as typeof calling }))).toBeNull();
+    // Tầng Kiếp is said with it, so that nobody takes it for a record of the usual Tower. Whoever swore nothing says nothing.
+    expect(reader.open(signer.write({ ...receipt, sworn: 2 }))).toEqual({ ...receipt, sworn: 2 });
+    expect(reader.open(signer.write({ ...receipt, sworn: 0 }))).toEqual(receipt);
+    expect([4, -1, 1.5].map((sworn) => reader.open(signer.write({ ...receipt, sworn })))).toEqual([null, null, null]);
     const [name, body, signature] = text.split('.');
     const better = Buffer.from(JSON.stringify({ ...receipt, wave: 60 })).toString('base64url');
     const wrong = [`${name}.${better}.${signature}`, `${name}.${body}`, `${name}.${body}.`, `${name}.${body}.${signature}.x`, `${name}.${body}.${signature.slice(1)}`, `00000000.${body}.${signature}`, `.${body}.${signature}`, '', 'x'.repeat(5000), null, 7, { receipt: text }];

@@ -32,10 +32,10 @@ export function replay(tape, seed, mostTicks) {
   const text = new TextDecoder().decode(tape);
   if (text === 'forever') for (;;);
   if (text === 'greedy') { const all = []; for (;;) all.push(new Array(1e5).fill(seed + all.length)); }
-  const { wave, points, kills, time, seed: own, calling } = JSON.parse(text);
+  const { wave, points, kills, time, seed: own, calling, vows } = JSON.parse(text);
   if (own !== undefined && own !== seed) throw new Error('another seed');
   if (time * 60 > mostTicks) throw new Error('the tape is too long');
-  return { wave, points: points * ${factor}, kills, time, details: { ...(calling && { calling }), season: 'autumn', omen: null, bosses: 2, blades: [['crush', 4]], blessings: { gale: 1 } } };
+  return { wave, points: points * ${factor}, kills, time, details: { ...(calling && { calling }), ...(vows && { vows }), season: 'autumn', omen: null, bosses: 2, blades: [['crush', 4]], blessings: { gale: 1 } } };
 }`;
 const DETAILS: RunDetails = { season: 'autumn', omen: null, bosses: 2, blades: [['crush', 4]], blessings: { gale: 1 } };
 const taped = (content: unknown) => deflateRawSync(typeof content === 'string' ? content : JSON.stringify(content)).toString('base64');
@@ -89,7 +89,7 @@ async function open(store: Store | null = new Store(':memory:'), { shelf = new S
   /** Hands a run in. Unless the test says otherwise, the tape bears the player out. */
   const enter = (player: number, run: string, result: RunResult, name = `Player ${player}`, tape: unknown = result) => call('scores', { player, body: { run, name, ...result, tape: taped(tape) } });
   /** Waits until the judge has spoken. */
-  const heard = async (player: number, run: string, first: { status: number; answer: unknown }, calling?: Calling) => {
+  const heard = async (player: number, run: string, first: { status: number; answer: unknown }, calling?: string) => {
     let last = first;
     for (let tries = 0; (last.answer as Fate).state === 'checking' && tries < 3000; tries++) {
       await new Promise((done) => setTimeout(done, 10));
@@ -560,6 +560,67 @@ describe('the board of a calling', () => {
     store.close();
     old.close();
   }, 30_000);
+});
+
+describe('the boards of those who have sworn', () => {
+  const result = reached(9);
+  async function sworn(store = new Store(':memory:')) {
+    const { clock, shelf, call, heard, ticket, trial, board } = await open(store);
+    const hand = async (player: number, wave: number, said: string, { played = said, run }: { played?: string; run?: string } = {}) => {
+      run ??= await ticket();
+      clock.now += HOUR;
+      const [calling, ...vows] = played.split('-');
+      const body = { run, name: `Player ${player}`, ...reached(wave), calling: said, tape: taped({ ...reached(wave), calling, ...(vows.length && { vows }) }) };
+      return { run, ...(await heard(player, run, await call('scores', { player, body }), said)) };
+    };
+    const names = async (span: string) => (await board(span)).rows.map(({ name }) => name);
+    return { clock, shelf, call, ticket, trial, board, hand, names, store };
+  }
+
+  it('are three, for everybody together, and such a run counts on no other', async () => {
+    const { board, hand, names, store, trial, call } = await sworn();
+    expect(await trial()).toMatchObject({ vows: ['soulless', 'frail', 'hunted'] });
+    await hand(1, 5, 'sword');
+    expect((await hand(1, 12, 'sword-frail')).answer).toMatchObject({ state: 'placed', sworn: { rules: 1, place: 1, total: 1 }, all: { place: 1, total: 1 }, ahead: null });
+    const second = (await hand(2, 9, 'fist-hunted')).answer;
+    expect(second).toMatchObject({ sworn: { rules: 1, place: 2, total: 2 }, ahead: { name: 'Player 1', wave: 12 } });
+    expect(second).not.toHaveProperty('own');
+    await hand(1, 14, 'seal-soulless-hunted');
+    await hand(1, 11, 'seal-soulless-frail-hunted');
+    // Worse than his own with as many rules, so nobody has to replay it.
+    expect((await hand(1, 10, 'seal-hunted')).answer).toMatchObject({ sworn: { rules: 1, place: 1, total: 2 } });
+    expect([await names('all'), await names('week'), await names('sworn-1'), await names('sworn-2'), await names('sworn-3')]).toEqual([['Player 1'], ['Player 1'], ['Player 1', 'Player 2'], ['Player 1'], ['Player 1']]);
+    expect((await board('all')).rows).toMatchObject([{ wave: 5 }]);
+    expect((await board('sworn-2')).rows[0].details).toMatchObject({ calling: 'seal', vows: ['soulless', 'hunted'] });
+    // No page asks for one of a calling, and none is told of another span or number.
+    expect((await call('scores?span=sworn-1&calling=fist')).answer).toMatchObject({ calling: null, total: 2 });
+    for (const span of ['sworn', 'sworn-0', 'sworn-4', 'sworn:1']) expect((await call(`scores?span=${span}`)).status, span).toBe(400);
+    expect([...new Set([...store.export()].flat().map(({ span }) => span))].sort()).toEqual(['2026-12-21', 'all', 'sword:2026-12-21', 'sword:all', 'sworn:1', 'sworn:2', 'sworn:3']);
+  });
+
+  it('go by the tape, and only if the page has said the same', async () => {
+    const warning = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    closing.push(() => warning.mockRestore());
+    const { hand, names, store, trial } = await sworn();
+    const refused = { status: 422, answer: { error: 'result' } };
+    expect(await hand(1, 9, 'sword', { played: 'sword-frail' })).toMatchObject(refused);
+    expect(await hand(1, 9, 'sword-frail', { played: 'sword' })).toMatchObject(refused);
+    expect(await hand(1, 9, 'sword-frail', { played: 'sword-frail-hunted' })).toMatchObject(refused);
+    expect(store.doubts().map(({ doubt }) => doubt).sort()).toEqual(['calling sword, replayed sword-frail', 'calling sword-frail, replayed sword', 'calling sword-frail, replayed sword-frail-hunted']);
+    for (const said of ['sword-', 'sword-frail-soulless', 'sword-frail-frail', 'frail', 'archer-frail', 'sword-swift']) expect((await hand(1, 9, said)).status, said).toBe(400);
+    expect(await names('sworn-1')).toEqual([]);
+    // Everybody plays the same trial.
+    expect(await hand(1, 9, 'sword-frail', { run: (await trial()).run })).toMatchObject(refused);
+  });
+
+  it('are kept level like those of the two others, for the swordsman too', () => {
+    const old = [...SAME][0];
+    const tickets = [{ rules: old, own: old }, { rules: old, own: 'another' }, { rules: TODAY, own: null }];
+    expect(tickets.map((ticket) => isLevel('sword', ticket, TODAY, true))).toEqual([true, false, true]);
+    expect(isPossible({ ...result, time: 80 }, 80, 'sword')).toBe(false);
+    expect(isPossible({ ...result, time: 80 }, 80, 'sword', true)).toBe(true);
+    expect(isPossible({ ...result, time: 60 }, 60, 'sword', true)).toBe(false);
+  });
 });
 
 describe('whoever is not the swordsman', () => {

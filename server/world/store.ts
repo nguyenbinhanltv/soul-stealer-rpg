@@ -620,8 +620,11 @@ export class WorldStore implements Readonly<Switches> {
         ]);
         if (!before) [paid, brought] = [row, { wave: run.wave, ash: worthOf(run, left) }];
       }
-      await prove(this.db, me, run);
-      await climb(this.db, me.id, run);
+      // Tầng Kiếp has boards of its own, and is no record of the usual Tower nor of its season.
+      if (!run.sworn) {
+        await prove(this.db, me, run);
+        await climb(this.db, me.id, run);
+      }
       return { stale: false, paid, brought, view: await towerView(this.db, me) };
     });
   }
