@@ -42,11 +42,11 @@ import { kick, SkillLead, stepBack, SwingLead, tremble } from '../world/hand';
 import { tables } from '../world/crafts/craft';
 import { skills as fists } from '../world/crafts/fist';
 import { isWay } from '../world/crafts/sword';
-import { jolt, type Marks as MoveMarks } from '../world/moves';
+import { jolt, thud, type Marks as MoveMarks } from '../world/moves';
 import { answerText, flashColor, healthDrain } from './worldFeedback';
 import { WorldBlades } from './worldBlades';
 import { WorldEffects } from './worldEffects';
-import { WorldFeel } from './worldFeel';
+import { Falls, WorldFeel } from './worldFeel';
 import { formOf } from '../world/feel';
 import { Run } from './worldFists';
 import { WorldLords } from './worldLords';
@@ -120,6 +120,7 @@ export class WorldView {
   readonly hand = new SwingLead();
   readonly skills = new SkillLead();
   private readonly feel?: WorldFeel;
+  private readonly falls = new Falls();
   /** What his own page shows ahead of the region is heard at once too. */
   onLead?: (e: Effect, self: Point, winter: boolean) => void;
   /** When the view was last shaken, how, and which way. */
@@ -542,6 +543,11 @@ export class WorldView {
         ...(flags.clips && a.kind === 'ronin' && { ...this.mood(a, link), stick: own ? Math.hypot(stick.x, stick.z) : undefined }),
       },
     );
+    if (a.anim === 'fall' && this.falls.touches(a, tick) && distance(a, this.predicted) < 19) {
+      const remote = (!own && a.kind === 'ronin') || undefined;
+      this.effects.thud(root.position, !!this.map?.winter, remote && !link.frame?.duel ? 0.5 : 1);
+      this.hears({ type: 'swing', x: a.x, z: a.z, heard: thud, remote }, link.frame!);
+    }
     // Bare feet leave dust and wind behind them. The other two leave ghosts, see WorldActor.
     if (a.calling === 'fist') {
       const run = (v.run ??= new Run());
@@ -1038,6 +1044,7 @@ export class WorldView {
         this.remove(v);
         this.actors.delete(id);
         this.feel?.forget(id);
+        this.falls.forget(id);
       }
     }
     this.cast.relics ||= !!link.hero && enabled(link.hero, 'relics');

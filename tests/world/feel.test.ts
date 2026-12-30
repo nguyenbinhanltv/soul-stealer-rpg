@@ -6,15 +6,15 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { gather, modules, Stage } from '../../scripts/verify/world-motion-stage.mjs';
 import type { Settings } from '../../src/engine/settings';
 import { silent, worldCue } from '../../src/audio/worldCues';
-import { WorldActor, WorldCast } from '../../src/render/worldActor';
-import { WorldFeel, type Told } from '../../src/render/worldFeel';
+import { lying, WorldActor, WorldCast } from '../../src/render/worldActor';
+import { Falls, WorldFeel, type Told } from '../../src/render/worldFeel';
 import { shine, Traces } from '../../src/render/worldTraces';
 import { Pool } from '../../src/render/vfx/pool';
 import { current, freshHero, type Hero } from '../../src/world/build';
 import { callings, type Calling } from '../../src/world/callings';
 import { aimOf, Blow, feltIn, formOf, heldBy, reaches, within } from '../../src/world/feel';
 import { features, unlock } from '../../src/world/journey';
-import { combos, frameData, moveOf, type Move } from '../../src/world/moves';
+import { combos, downs, frameData, moveOf, type Move } from '../../src/world/moves';
 import { blowOf, HZ, key, slotKeys, type Effect, type Frame, type Pose } from '../../src/world/protocol';
 import { Zone } from '../../src/world/zone';
 import { assetsOf } from '../figures';
@@ -298,6 +298,22 @@ describe('the page', () => {
   });
 });
 
+describe('falling', () => {
+  it('is told of once, as he touches the ground, and not of whoever lay there already', () => {
+    const falls = new Falls(),
+      a = { ...me, anim: 'fall', until: 100 + downs.fall.total };
+    const at = Array.from({ length: downs.fall.total }, (_, i) => falls.touches(a, 100 + i));
+    expect(at.flatMap((is, i) => (is ? [i] : []))).toEqual([downs.fall.touches]);
+    expect(new Falls().touches(a, 100 + downs.fall.touches + 6)).toBe(false);
+  });
+  it('lays the small foes down and gets them up again the same way', () => {
+    const [down, flat] = lying({ anim: 'fall', until: 132 }, 0.6, 42),
+      [up] = lying({ anim: 'get_up', until: 172 }, 0.6, 42);
+    expect([down.from, down.until, flat.until]).toEqual([0, 100 + downs.fall.touches, 132]);
+    expect([flat.from, up.from, up.to]).toEqual([flat.to, flat.to, 0]);
+    expect(flat.from).toBeCloseTo(25.2);
+  });
+});
 
 /** The same fight with the flag and without it, on a page that draws bodies but no picture. */
 describe('a recorded fight', () => {

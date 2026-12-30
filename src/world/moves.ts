@@ -130,6 +130,8 @@ export const downs = {
   get_up: { total: 40, out: 24 },
   stagger: { total: 36, out: 36 },
 } as const;
+/** Heard as he touches the ground. */
+export const thud: Heard = { at: downs.fall.touches, name: 'stomp', rate: 0.72, gain: 0.5 };
 export const isDown = (anim: string): anim is keyof typeof downs => anim === 'fall' || anim === 'get_up' || anim === 'stagger';
 /** Whoever has been hit for all of his posture staggers. It mends by so many points a frame, so many frames after the last blow. */
 export const posture = { rests: 75, mends: 0.5 } as const;

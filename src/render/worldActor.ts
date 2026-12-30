@@ -20,7 +20,7 @@ import type { Calling } from '../world/callings';
 import { glide, skills as seals } from '../world/crafts/seal';
 import { isWay, skills, ways } from '../world/crafts/sword';
 import { isLord, type LordKind } from '../world/lords';
-import { moveOf } from '../world/moves';
+import { downs, moveOf } from '../world/moves';
 import { greetingClip, greetingTicks, HZ, type Pose } from '../world/protocol';
 import { Bearing, CALM, ROUND } from './actors/bearing';
 import { Afterimages, type GhostStyle, SOUL_GHOSTS, WRITTEN_GHOSTS } from './actors/afterimages';
@@ -206,12 +206,28 @@ const instead: Partial<Record<string, State>> = {
   ...{ chain_thrust: 'thrust', chain_push: 'thrust', chain_whirl: 'whirl' },
   ...{ shift: 'dash', grand: 'cast', unseal: 'cast' },
 };
-export function clipOf(a: Pick<Pose, 'calling' | 'anim'>, has: (clip: string) => boolean) {
+export function clipOf(a: Pick<Pose, 'calling' | 'anim'> & { kind?: Pose['kind'] }, has: (clip: string) => boolean) {
   const { anim } = a;
+  if (lies(a)) return 'death';
   if (anim === 'field_sweep') return 'cleave_windup';
   if (anim === 'field_quake') return 'art_windup';
   const clip = moveOf(a)?.clip ?? anim;
   return has(clip) ? clip : (instead[anim] ?? 'idle');
+}
+
+/** The small foes have no clip for being thrown down, but they lie there at the end of their death, from which share of it on. They
+ * go through it as far as that, and the same way back when they get up. */
+const LYING: Partial<Record<Pose['kind'], number>> = { husk: 0.6, wisp: 0.56 };
+export const lies = ({ kind, anim }: { kind?: Pose['kind']; anim: string }) => (kind && (anim === 'fall' || anim === 'get_up') ? LYING[kind] : undefined);
+/** The same as `stretches`, for one of them. */
+export function lying({ anim, until }: Pick<Pose, 'anim' | 'until'>, down: number, frames: number): Stretch[] {
+  const flat = down * frames,
+    { total, touches } = downs.fall;
+  if (anim === 'get_up') return [{ from: flat, to: 0, until }];
+  return [
+    { from: 0, to: flat, until: until - total + touches },
+    { from: flat, to: flat, until },
+  ];
 }
 
 /** A stretch of a clip, in its frames, and the tick by which he has gone through it. */
@@ -460,6 +476,7 @@ export class WorldActor {
       this.deferred += dt;
       return;
     }
+    const lay = lies({ kind: a.kind, anim: this.last });
     if (changed) {
       this.elapsed = 0;
       this.duration = Math.max(1 / HZ, (a.until - tick) / HZ);
@@ -522,7 +539,11 @@ export class WorldActor {
         holds = !!own?.holds;
       const usual = holds && dt > 0 && moved / dt > 1 ? 'run' : clipOf(a, (name) => motion.has(name));
       if (changed) {
-        this.ahead = holds || (this.feels && own && a.warn > tick) ? stretches(a, tick, motion.duration(usual) * HZ) : [];
+        const frames = motion.duration(usual) * HZ,
+          down = usual === 'death' ? lies(a) : undefined;
+        this.ahead = holds || (this.feels && own && a.warn > tick) ? stretches(a, tick, frames) : down ? lying(a, down, frames) : [];
+        // Whoever dies where he lies does not stand up for it.
+        if (lay && a.anim === 'death') this.ahead = [{ from: lay * frames, to: frames, until: a.until }];
         this.stretch = undefined;
       }
       const next = this.goOn(this.deferred, tick);
@@ -535,7 +556,8 @@ export class WorldActor {
       const seconds = motion.duration(clip);
       if (part) {
         const { from, to } = part;
-        if (next || clip !== this.shown) motion.play(clip, 0.09, 0, (to - from) / HZ / part.seconds, { from: from / HZ, to: to / HZ });
+        if (next || clip !== this.shown)
+          motion.play(clip, 0.09, 0, Math.max(0, to - from) / HZ / part.seconds, { from: Math.min(from, to) / HZ, to: Math.max(from, to) / HZ });
         motion.seek((from + (to - from) * Math.min(1, part.elapsed / part.seconds)) / HZ);
       } else {
         if (changed || turns || ((calm || holds) && clip !== this.shown)) motion.play(clip, calm ? 0.2 : 0.09, 0, loop ? 0 : falls ? 1 : seconds / (round ? ROUND.seconds : this.duration));

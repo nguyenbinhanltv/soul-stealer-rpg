@@ -2,6 +2,7 @@
 import type { Heard, Marks } from '../world/frames';
 import { aimOf, Blow, feltIn, heldBy, reaches, thrown, within, type Aim } from '../world/feel';
 import { swung } from '../world/hand';
+import { downs } from '../world/moves';
 import { blowOf, HZ, type Effect, type Frame, type Pose } from '../world/protocol';
 import { distance, type Point } from '../world/shore';
 
@@ -194,5 +195,21 @@ export class WorldFeel {
   still(a: Pose, tick: number) {
     const held = this.struck.get(a.id);
     return !!held && a.hp > 0 && a.warn <= tick && held.pose === poseOf(a) && performance.now() / 1000 < held.until;
+  }
+}
+
+/** When whoever falls touches the ground, each time once. */
+export class Falls {
+  private readonly down = new Map<string, number>();
+  forget(id: string) {
+    this.down.delete(id);
+  }
+  /** Asked for on every picture of him while he falls. */
+  touches({ id, until, hp }: Pose, tick: number) {
+    const at = until - downs.fall.total + downs.fall.touches;
+    if (tick < at || this.down.get(id) === until) return false;
+    this.down.set(id, until);
+    // Whoever comes into sight lying there fell a while ago.
+    return hp > 0 && tick < at + TRACE;
   }
 }

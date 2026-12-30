@@ -1,4 +1,4 @@
-import type { Vector3 } from 'three';
+import { Color, type Vector3 } from 'three';
 import type { Strength } from '../engine/settings';
 import type { CutForm } from '../game/types';
 import type { Sign } from './vfx/telegraphs';
@@ -15,7 +15,7 @@ import { shapeSwing, swingOf } from './vfx/swings';
 import type { PondContext } from './world/water';
 import type { WorldBlades } from './worldBlades';
 import { FistSkills } from './worldFistSkills';
-import { ascend, WorldFists, type Run, type Stance } from './worldFists';
+import { ascend, puffs, WorldFists, type Run, type Stance } from './worldFists';
 import { WorldFlights } from './worldFlights';
 import { WorldInk, inkFor, shareFor } from './worldInk';
 import { WorldKit } from './worldKit';
@@ -43,6 +43,10 @@ const residue: SparkRecipe = {
   ...sparks, kind: 'blot', life: [0.28, 0.54], speed: [0.2, 1.6], size: [0.035, 0.09],
   scatter: 0.4, lift: [0.35, 0.9], gravity: 2.5, glow: 0, cover: 0.78,
 };
+/** What somebody throws up who falls flat on the ground. */
+const thrown: SparkRecipe = { ...puffs, life: [0.4, 0.8], size: [0.16, 0.36], speed: [0.9, 2.4], spread: 0.95, scatter: 0.4, cover: 0.58 };
+const SNOW = new Color('#dfe8ee');
+const EARTH = new Color('#d6cdbd');
 const ash: SparkRecipe = { ...residue, kind: 'mote', gravity: -0.8, size: [0.01, 0.03], glow: 0.32 };
 /** How far a cut is drawn. The line to `to` is as long as the blow of the one who strikes. */
 const reachOf = (e: Point, to: Point) => (SLASH.range * distance(e, to)) / (moves.sword.reach - 0.2);
@@ -139,6 +143,18 @@ export class WorldEffects {
   stop(whose: string, next: number, seconds: number) {
     const from = this.kit.now + next;
     this.traces.stop(whose, from, from + seconds);
+  }
+  /** Somebody who was thrown down lies there now. */
+  thud({ x, z }: Point, winter: boolean, share = 1) {
+    const tint = winter ? SNOW : EARTH;
+    this.kit.sparks.burst(thrown, share < 1 ? 5 : 13, x, 0.08, z, 0, 0.35, 0, tint, share);
+    const ring = this.kit.marks.add('ring', this.kit.now, 0.4, x, z, 0.95);
+    ring.from = 0.35;
+    ring.line = 0.16;
+    ring.tint.copy(tint);
+    // Dust hardly gives light. What glows on the ground is a warning.
+    ring.power = 0.1 * share;
+    ring.cover = 0.3 * share;
   }
   /** Everybody whose stance is broken, asked for on every frame before draw(). `ready`: he can use it. */
   opened(open: readonly (readonly [string, number])[], self: Point, ready: boolean) {
