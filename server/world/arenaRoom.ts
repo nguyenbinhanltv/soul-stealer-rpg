@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { hasArts } from '../../src/world/bouts';
 import type { Hero } from '../../src/world/build';
 import { enabled } from '../../src/world/journey';
 import { HZ } from '../../src/world/protocol';
@@ -17,7 +18,7 @@ import {
 } from '../../src/world/versus';
 import type { Wait } from './queue';
 import type { Arms } from './referee';
-import { fielded, handOf, Mind, type Fielded } from './shadow';
+import { armed, fielded, handOf, Mind, type Fielded } from './shadow';
 import { Spar } from './spar';
 
 /** One of the two. A player keeps the sets they came with, whatever changes out there. A shadow has only the one. */
@@ -59,8 +60,10 @@ export class Room {
   }
   private enter(tick: number, begins?: number): [Spar, Pairing] {
     const { even, ranked, shade, areaPreview } = this.terms,
-      gear = this.sides.map((s, i) => s.gear ?? fielded(s.id, s.hero!, s.arms, even, this.worn[i])) as [Fielded, Fielded];
-    // A shadow has no hero of its own. It goes by whatever its opponent knows.
+      // A shadow has no hero of its own. It goes by whatever its opponent knows.
+      arts = this.sides.every(({ hero }) => !hero || hasArts(hero)),
+      brought = this.sides.map((s, i) => s.gear ?? fielded(s.id, s.hero!, s.arms, even, this.worn[i])),
+      gear = (arts ? brought.map(armed) : brought) as [Fielded, Fielded];
     const falls = this.sides.every(({ hero }) => !hero || enabled(hero, 'falls'));
     const bout = new Spar(
       this.id,

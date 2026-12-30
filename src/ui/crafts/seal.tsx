@@ -1,5 +1,5 @@
 import type { Say } from '../../i18n';
-import type { Seen } from '../../world/crafts/craft';
+import { groundOf, type Seen } from '../../world/crafts/craft';
 import { full, unseal } from '../../world/crafts/seal';
 import { percent } from '../format';
 import { Gauge } from '../parts/Gauge';
@@ -34,7 +34,7 @@ export const seal: Look = {
   },
   slots: { q: 'keys.shift', e: 'keys.sealSkill', r: 'keys.grand', f: 'keys.unseal' },
   reasons: { circle: 'world.noCircle', beats: 'world.noBeats', away: 'world.circleAway', shut: 'world.circleShut' },
-  around: ({ area, winter, iceOpen }, self) => ({ place: { at: self, ground: [area, winter, iceOpen] } }),
+  around: (f, self) => ({ place: { at: self, ground: groundOf(f) } }),
   lit: (id, _, usable) => usable && id === 'grand',
   gauges: { r: Charge, f: Left },
   Meters,

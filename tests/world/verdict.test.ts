@@ -1,9 +1,9 @@
 import { expect, it } from 'vitest';
 import type { Blows, Count, Counted } from '../../src/world/tally';
 import { advantage, changed, leftIn, share, timedOut, verdictOf } from '../../src/world/verdict';
-import type { Calling } from '../../src/world/callings';
-import { numbers } from '../../src/world/bouts';
-import type { Corner, Outcome, Round, Side } from '../../src/world/versus';
+import { callings, craftsmen, type Calling } from '../../src/world/callings';
+import { numbers, withArts } from '../../src/world/bouts';
+import { weighed, type Corner, type Outcome, type Round, type Side } from '../../src/world/versus';
 
 const round = (winner: Side | null, score: [number, number], duration = 48): Round => ({
   ...{ winner, score, duration },
@@ -72,4 +72,13 @@ it('compares what two callings strike with by what a new fighter of each has', (
   expect(advantage(who('sword', 232, 1.2), who('sword', 250, 1))).toEqual({ health: -18, blow: 20 });
   // A brawler always strikes harder than a swordsman, which says nothing about how strong either of them is.
   expect(advantage(who('sword', 217, 1.1), who('fist', 200, 1.1))).toEqual({ health: 17, blow: 0 });
+});
+it('finds no difference between two with all skills who have grown alike, whatever their callings', () => {
+  for (const power of [100, 113, 131]) {
+    const alike = callings.map((calling) => {
+      const n = withArts(numbers(calling, { max: craftsmen[calling].health, power, tempo: 100 }), calling);
+      return { calling, arts: true, numbers: weighed(n, 'slash') } as Corner;
+    });
+    for (const a of alike) for (const b of alike) expect(Object.values(advantage(a, b)).map(Math.abs)).toEqual([0, 0]);
+  }
 });

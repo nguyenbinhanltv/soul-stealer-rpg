@@ -5,11 +5,12 @@ import { quake } from './warden';
 import { threatened, windup } from './telegraph';
 import { distance } from './shore';
 
-/** Every blow of a lord that will find somebody here, as if each of them had its own foe. */
-function strokes(frame: Frame, self: Pose, actors: Iterable<Pose>): Pose[] {
-  const all = strokesIn(frame.run),
-    lord = all.length ? lordAmong(actors) : undefined;
-  return !lord ? [] : all.map((s) => ({ ...lord, id: 'stroke' + s.id, x: s.x, z: s.z, radius: s.reach, warn: arrives(s, self) ?? 0, until: s.ends }));
+/** Every blow on the ground that will find somebody here, as if each of them had its own foe. */
+function strokes(frame: Frame, self: Pose, actors: readonly Pose[]): Pose[] {
+  const all = strokesIn(frame),
+    { duel } = frame,
+    from = !all.length ? undefined : duel ? actors.find((a) => duel.opponents.includes(a.id)) : lordAmong(actors);
+  return !from ? [] : all.map((s) => ({ ...from, id: 'stroke' + s.id, x: s.x, z: s.z, radius: s.reach, warn: arrives(s, self) ?? 0, until: s.ends }));
 }
 /** What the whole ground answers to is told from a blow of the body. */
 export const loud = (a: Pose) => quake(a) || (isLord(a.kind) && a.radius > 9);
@@ -35,16 +36,18 @@ export class Warnings {
     for (const [id, until] of this.sounded) if (until <= now) this.sounded.delete(id);
     this.live = [];
     const first: Pose[] = [];
-    const all = [...actors];
-    for (const a of [...all, ...strokes(frame, self, all)]) {
+    const all = [...actors],
+      shown = strokes(frame, self, all);
+    for (const a of [...all, ...shown]) {
       if (!a.hp || a.id === self.id || a.warn <= now) continue;
-      if (a.kind === 'ronin' && !frame.duel?.opponents.includes(a.id)) continue;
+      const onGround = shown.includes(a);
+      if (a.kind === 'ronin' && !onGround && (frame.duel?.strokes || !frame.duel?.opponents.includes(a.id))) continue;
       if (a.kind === 'gate' && a.warn - now > windup('gate')) continue;
       if (a.kind === 'warden' && frame.warden && 'joined' in frame.warden && !frame.warden.joined) continue;
-      if (!isLord(a.kind) && !threatened(a, self, !!frame.aimed?.includes(a.id))) continue;
+      if (!onGround && !isLord(a.kind) && !threatened(a, self, !!frame.aimed?.includes(a.id))) continue;
       this.live.push(a);
       // What runs over the ground meets whoever walks on another tick each time, and is told once all the same.
-      const told = isLord(a.kind) ? a.until : a.warn;
+      const told = onGround || isLord(a.kind) ? a.until : a.warn;
       if (this.sounded.get(a.id) === told) continue;
       first.push(a);
       this.sounded.set(a.id, told);

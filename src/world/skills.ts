@@ -2,7 +2,8 @@
 import { SLOTS, type Slot } from '../slots';
 import type { Calling } from './callings';
 import { lackOf, turnOf, type Needs, type Own, type Reason, type Seen } from './crafts/craft';
-import { frameData, second, type Live, type Move } from './moves';
+import { flash, wheel } from './crafts/sword';
+import { frameData, second, warning, type Live, type Move } from './moves';
 import { key, slotKeys, type Frame, type Input, type Pose } from './protocol';
 
 export type { Reason } from './crafts/craft';
@@ -38,6 +39,11 @@ export const slotsOf = (calling: Calling = 'sword', craft?: Craft) => (craft ? s
 
 /** Where the skill stands that every calling has had from the start. Whoever knows only one button means this one. */
 export const homeOf = (calling: Calling = 'sword') => second[calling].button!;
+/** In a match a skill that hurts is held for so many ticks before it does, so that it is seen coming. The others begin at once. */
+export const heldFor = ({ id, move }: Pick<Skill, 'id' | 'move'>) => (id === 'issen' ? flash.notice : warning(move));
+/** The frame in which it first does something to somebody. */
+export const strikesAt = ({ id, move }: Pick<Skill, 'id' | 'move'>) => (id === 'wheel' ? wheel.beat : move.startup);
+
 /** The slot that these keys ask for, unless it is empty. Of two at once the first one counts. */
 export const pressed = (keys: number, calling?: Calling, craft?: Craft) =>
   slotsOf(calling, craft).find((slot) => keys & slotKeys[slot]) ?? (keys & key.cast ? homeOf(calling) : undefined);
