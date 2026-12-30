@@ -26,11 +26,11 @@ export const arena: Record<Calling, Row> = {
 };
 /** And where everybody in it has all four skills of his calling. `art` is what a blow of theirs is worth against what the table of
  * the skill says, counted in the blows of this one. Whatever lands gathers so many times as much for the greatest of them as in
- * the open, because a round has only a dozen blows. */
+ * the open, because a round has only a dozen blows. All three rows were found together, and belong together. */
 export const skilled: Record<Calling, Row & Arts> = {
-  sword: { ...arena.sword, art: 0.8, gathers: 5 },
-  fist: { ...arena.fist, art: 0.6, gathers: 6 },
-  seal: { ...arena.seal, art: 1, gathers: 6 },
+  sword: { power: 9.75, reach: 3, near: 3.6, auto: 2.6, far: 8.75, stride: 0.25, force: 0.81, art: 0.55, gathers: 2.25 },
+  fist: { power: 11.75, reach: 2.3, near: 3, auto: 2, far: 9.25, stride: 0.5, force: 1.14, art: 0.4, gathers: 3.5 },
+  seal: { power: 11, reach: 4.2, near: 4.9, auto: 4, far: 7.5, stride: 0.25, force: 0.84, art: 0.4, gathers: 4 },
 };
 /** The health of a new fighter of any calling in the arena, and that of everybody where nothing earned counts. */
 export const vigor = { arena: 200, even: 300 } as const;

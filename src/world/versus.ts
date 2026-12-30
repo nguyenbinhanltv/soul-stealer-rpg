@@ -164,7 +164,8 @@ export const wearing = (h: Hero, set: number): Hero => (set === h.active ? h : {
 /** The strength of the strongest set. */
 export const best = (h: Hero) =>
   Math.max(...h.presets.slice(0, presetCount(h)).map((_, set) => strength(wearing(h, set)).total));
-const tenth = (n: number) => Math.round(n * 10) / 10;
+/** A blow is told in tenths. */
+export const tenth = (n: number) => Math.round(n * 10) / 10;
 export function rival(id: string, h: Hero): Rival {
   const { total, parts } = strength(h);
   return {

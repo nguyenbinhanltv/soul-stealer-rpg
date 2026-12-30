@@ -6,7 +6,7 @@ import { features } from '../../src/world/journey';
 import { HZ, key, neutral } from '../../src/world/protocol';
 import { budget, journal } from '../../src/world/expedition';
 import { camps, distance, origin, places } from '../../src/world/shore';
-import { battleReceipt, ringCenter, truce, type Match } from '../../src/world/versus';
+import { battleReceipt, ringCenter, tenth, truce, type Match } from '../../src/world/versus';
 import { player, type Fighter } from '../../src/world/hits';
 import type { Zone } from '../../src/world/zone';
 import { agreed, arenaTest, fighter, fights, flush, warmed, type World } from './gateway';
@@ -706,7 +706,7 @@ it.each([
     const { sides } = a.view!.match!;
     expect(sides[0]).toMatchObject({ might: seen.might, parts: seen.parts });
     expect(sides[0].numbers.health).toBe(Math.round((vigor.arena * mine.max) / 120));
-    expect(sides[1].numbers).toMatchObject({ health: vigor.arena, blow: row.power, recovery: 19 });
+    expect(sides[1].numbers).toMatchObject({ health: vigor.arena, blow: tenth(row.power), recovery: 19 });
     const { fighters } = w.parts.arena!.match('a')!;
     expect(fighters.get('a')!.p.max).toBe(sides[0].numbers.health);
     expect(fighters.get('b')!.own).toEqual(own);
