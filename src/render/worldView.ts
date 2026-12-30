@@ -46,6 +46,8 @@ import { jolt, type Marks as MoveMarks } from '../world/moves';
 import { answerText, flashColor, healthDrain } from './worldFeedback';
 import { WorldBlades } from './worldBlades';
 import { WorldEffects } from './worldEffects';
+import { WorldFeel } from './worldFeel';
+import { formOf } from '../world/feel';
 import { Run } from './worldFists';
 import { WorldLords } from './worldLords';
 import { WorldThreats } from './worldThreats';
@@ -117,6 +119,7 @@ const crestDots: Record<string, number> = { 'crest-slash': 2, 'crest-pierce': 3,
 export class WorldView {
   readonly hand = new SwingLead();
   readonly skills = new SkillLead();
+  private readonly feel?: WorldFeel;
   /** What his own page shows ahead of the region is heard at once too. */
   onLead?: (e: Effect, self: Point, winter: boolean) => void;
   /** When the view was last shaken, how, and which way. */
@@ -125,6 +128,9 @@ export class WorldView {
   private direction = 0;
   /** How much further back it stands, for something that takes more room. */
   private room = 0;
+  /** The seconds of the picture that is being drawn, and what the region said last. */
+  private passed = 0;
+  private shown?: Frame;
   /** All who are there, and the two blades that fly around the player, for the effects. */
   private about: Pose[] = [];
   private paired: Family[] = [];
@@ -238,6 +244,15 @@ export class WorldView {
         this.direction = face;
       },
     };
+    if (flags.feel)
+      this.feel = new WorldFeel({
+        trace: (e, whose) => this.effects.trace({ ...e, lands: e.lands! + this.passed }, this.predicted, whose, this.allies(this.shown)),
+        fails: (whose) => this.effects.fails(whose),
+        lands: (whose, seconds) => this.effects.lands(whose, seconds + this.passed),
+        stops: (whose, seconds) => this.effects.stop(whose, this.passed, seconds),
+        hear: (e) => this.hears(e, this.shown!),
+        shake: (shake, face) => this.effects.field.shaken(shake, face),
+      });
     this.host.append(this.canvas.domElement, this.hud);
     this.scene.background = this.cast.env.palette.skyMid;
     if (this.cast.env.season) this.haze = new Haze();
@@ -523,6 +538,7 @@ export class WorldView {
         goes: own && link.frame ? this.motion.goes(link.frame, stick) : undefined,
         preview: own && a !== v.target,
         riding: !!animals?.[1],
+        ...(this.feel && link.frame && !link.staged && this.felt(this.feel, a, own ? goal : root.position, tick, link)),
         ...(flags.clips && a.kind === 'ronin' && { ...this.mood(a, link), stick: own ? Math.hypot(stick.x, stick.z) : undefined }),
       },
     );
@@ -536,7 +552,7 @@ export class WorldView {
     }
     if (own && link.frame?.craft && !link.frame.duel && !link.staged)
       for (const e of this.skills.draw(a, this.motion.lead, v.actor.progress)) this.leads(e, goal, link.frame);
-    if (own && link.frame?.areaPreview && !link.frame.duel && !link.staged) {
+    if (own && !this.feel && link.frame?.areaPreview && !link.frame.duel && !link.staged) {
       const stroke = this.hand.draw(a, goal, v.actor.progress, time * 1000);
       if (stroke) this.leads(stroke, goal, link.frame);
     }
@@ -554,6 +570,11 @@ export class WorldView {
       warned: this.threats.covers(goal, 1.2),
     });
     if (hoof) this.effects.hoof(root.position, v.actor.body.model.rotation.y, hoof, !!this.map?.winter);
+  }
+  /** How he strikes and is struck. Nothing that moves him or says what is to come knows of it. */
+  private felt(feel: WorldFeel, a: Pose, at: Point, tick: number, { frame, me }: WorldLink) {
+    if (a.kind === 'ronin') return { still: feel.still(a, tick), late: feel.follow(a, at, me, frame!, tick, this.about) };
+    return a.kind === 'gate' ? {} : { still: feel.still(a, tick) };
   }
   /** Whether somebody has a reason to be ready for a fight. In a match everybody has. */
   private mood(a: Pose, { frame, staged }: WorldLink) {
@@ -602,11 +623,15 @@ export class WorldView {
     }
     this.marks.flush();
   }
-  private leads(e: Effect, self: Point, { area, winter }: Frame) {
+  private leads(e: Effect, self: Point, frame: Frame) {
     this.effects.receive([e], self);
+    this.hears(e, frame, self);
+  }
+  private hears(e: Effect, { area, winter }: Frame, self: Point = this.predicted) {
     this.onLead?.(e, self, area === 'lake' && winter);
   }
-  receive(frame: Frame, self: Pose) {
+  /** `all`: everybody as this word of the region has them. */
+  receive(frame: Frame, self: Pose, all: readonly Pose[] = this.about) {
     this.stamp = performance.now();
     this.mine = self.id;
     const { run } = frame;
@@ -617,6 +642,7 @@ export class WorldView {
       this.hand.reset();
       this.skills.reset();
       this.warnings.reset();
+      this.feel?.reset();
       this.impact = -Infinity;
       this.lastArea = sceneId;
       this.flashes = [];
@@ -629,7 +655,10 @@ export class WorldView {
     this.motion.receive(frame, self, this.stamp);
     if (!fresh && self.hp < this.lastHp) this.pipeline.feedback.hurt = 0.62 * this.cast.flash;
     this.lastHp = self.hp;
-    if (frame.areaPreview && !frame.duel) {
+    this.shown = frame;
+    const { feel } = this;
+    if (feel) frame = { ...frame, events: feel.receive(frame, self, all) };
+    else if (frame.areaPreview && !frame.duel) {
       const heavy = frame.events.find(e => e.type === 'swing' && !e.remote && e.amount === 3);
       if (heavy && frame.events.some(e => e.type === 'hit' && !e.remote && !e.hurt && e.amount)) {
         this.impact = this.stamp / 1000;
@@ -641,7 +670,7 @@ export class WorldView {
     if (frame.craft) {
       frame = { ...frame, events: this.skills.receive(frame.events) };
       // Together with the other skills the second blow of Song Kình is felt, too.
-      if (frame.events.some((e) => e.type === 'palm' && e.chained && !e.remote)) this.effects.field.shaken(fists.rush.marks.shake, self.face);
+      if (!feel && frame.events.some((e) => e.type === 'palm' && e.chained && !e.remote)) this.effects.field.shaken(fists.rush.marks.shake, self.face);
     }
     this.effects.receive(frame.events, self, this.allies(frame));
     for (const e of frame.events) {
@@ -875,6 +904,8 @@ export class WorldView {
       this.scene.add(this.map.root);
       this.scene.fog = this.haze ?? new T.FogExp2(area === 'lake' ? 0xb0dbe9 : 0x958696, arena ? AIR : 0.024);
     }
+    this.passed = dt;
+    if (this.feel) this.motion.form = link.hero ? formOf(link.hero) : '';
     const local = this.motion.advance(dt, time * 1000, input, frame, self);
     this.about = [...link.actors.values()];
     this.paired = link.hero ? this.swords(link.hero, frame, self) : [];
@@ -1006,6 +1037,7 @@ export class WorldView {
       if (gone || far || !link.actors.has(id)) {
         this.remove(v);
         this.actors.delete(id);
+        this.feel?.forget(id);
       }
     }
     this.cast.relics ||= !!link.hero && enabled(link.hero, 'relics');

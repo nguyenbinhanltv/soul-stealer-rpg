@@ -209,7 +209,7 @@ export class WorldApp {
           this.take(self.calling, flags.keys ? msg.craft : undefined);
           // Reserve the sound and particle budgets for this player's actions first.
           msg.events.sort((a, b) => Number(!!a.remote) - Number(!!b.remote) || distance(a, self) - distance(b, self));
-          const audible = this.view?.receive(msg, self) ?? msg.events;
+          const audible = this.view?.receive(msg, self, [...this.link.actors.values()]) ?? msg.events;
           if (!this.link.staged) {
             const winter = msg.area === 'lake' && msg.winter;
             const dangers = this.view?.warnings.read(msg, self, this.link.actors.values());
@@ -256,7 +256,7 @@ export class WorldApp {
       .then(this.sound.wake)
       .catch(() => {});
     this.view = await WorldView.start(this.host, assets, signal, progress, hud.get().settings);
-    this.view.onLead = (e, self, winter) => this.feedback(self, [e], winter);
+    this.view.onLead = (e, self, winter) => this.link.staged || this.feedback(self, [e], winter);
     if (signal.aborted) {
       this.view.dispose();
       return;

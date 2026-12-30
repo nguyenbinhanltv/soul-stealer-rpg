@@ -9,6 +9,15 @@ import { offset, type Point } from './shore';
 /** So many frames late a stage may still be shown. A slow machine leaves some out. */
 const LATE = 8;
 
+/** What the region will say of the cut somebody is in, once it has been struck. */
+export function swung({ anim, calling, face }: Pick<Pose, 'anim' | 'calling' | 'face'>, at: Point): Effect {
+  const by = calling ?? 'sword',
+    form = anim === 'slash_3n' ? 'narrow' : anim === 'slash_3w' ? 'wide' : undefined,
+    style = moves[by],
+    reach = form === 'narrow' ? style.thrust : form === 'wide' ? style.wide : style.reach;
+  return { type: 'swing', amount: blowOf(anim), x: at.x, z: at.z, to: offset(at, face, reach - 0.2), form, by: by === 'sword' ? undefined : by };
+}
+
 /** Only a dry swing is predicted. The three strokes are further apart than this echo window. */
 export class SwingLead {
   private last = new Map<string, number>();
@@ -40,13 +49,7 @@ export class SwingLead {
     const by = a.calling ?? 'sword';
     if (progress < combos[by][0].lands || pose === this.pose) return;
     this.pose = pose;
-    const form = a.anim === 'slash_3n' ? 'narrow' : a.anim === 'slash_3w' ? 'wide' : undefined;
-    const style = moves[by];
-    const reach = form === 'narrow' ? style.thrust : form === 'wide' ? style.wide : style.reach;
-    const e: Effect = {
-      type: 'swing', amount: combo, x: at.x, z: at.z, to: offset(at, a.face, reach - 0.2),
-      form, by: by === 'sword' ? undefined : by,
-    };
+    const e = swung(a, at);
     if (this.first(e, now)) return e;
   }
 }

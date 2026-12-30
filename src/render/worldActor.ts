@@ -268,6 +268,11 @@ export type How = {
   /** What is shown is ahead of the region. */
   preview?: boolean;
   riding?: boolean;
+  /** With the flag `feel`: how many frames of his move he is seen ahead of it, or behind, once so much of its `seconds` has passed.
+   * `begins`: it is a new one. */
+  late?: (progress: number, seconds: number, begins: boolean) => number;
+  /** And whether he keeps the pose he is in, because he has just been struck. */
+  still?: boolean;
   /** Metres to the nearest foe, whether nobody can harm him here, and how far his own stick is pushed. */
   foe?: number;
   safe?: boolean;
@@ -304,6 +309,9 @@ export class WorldActor {
   private readonly walked = new Vector3();
   /** Where he is in the clip, if he does not simply go through all of it, and what comes after that. */
   private stretch?: Stretch & { seconds: number; elapsed: number };
+  private late = 0;
+  /** With the flag `feel` a blow that is announced in a match lands in his picture when it does in the region, however he is moved. */
+  private feels = false;
   private ahead: Stretch[] = [];
   private bow?: { bone: Object3D; base: Quaternion; angle: number }[];
   private posed = false;
@@ -413,7 +421,7 @@ export class WorldActor {
     dz: number,
     souls: number,
     distance: number,
-    { face = a.face, goes, preview = false, riding = false, foe = Infinity, safe, stick }: How = {},
+    { face = a.face, goes, preview = false, riding = false, late, still, foe = Infinity, safe, stick }: How = {},
   ) {
     const { bearing, body, figure, local, motion } = this;
     const model = body.model;
@@ -447,6 +455,11 @@ export class WorldActor {
       body.setGlow(HOSTILE_COLOR, a.warn > tick ? 4.5 : 1.1 + this.open);
       return;
     }
+    // Whatever he does next begins as soon as he lets go of the pose he was struck in.
+    if (still) {
+      this.deferred += dt;
+      return;
+    }
     if (changed) {
       this.elapsed = 0;
       this.duration = Math.max(1 / HZ, (a.until - tick) / HZ);
@@ -455,6 +468,8 @@ export class WorldActor {
     } else this.elapsed += dt;
     const progress = Math.min(1, Math.max(this.elapsed, this.duration - (a.until - tick) / HZ) / this.duration);
     this.progress = progress;
+    this.late = late?.(progress, this.duration, changed) ?? 0;
+    this.feels = !!late;
     if (figure) {
       this.deferred += dt;
       this.walked.x += dx;
@@ -507,7 +522,7 @@ export class WorldActor {
         holds = !!own?.holds;
       const usual = holds && dt > 0 && moved / dt > 1 ? 'run' : clipOf(a, (name) => motion.has(name));
       if (changed) {
-        this.ahead = holds ? stretches(a, tick, motion.duration(usual) * HZ) : [];
+        this.ahead = holds || (this.feels && own && a.warn > tick) ? stretches(a, tick, motion.duration(usual) * HZ) : [];
         this.stretch = undefined;
       }
       const next = this.goOn(this.deferred, tick);
@@ -524,7 +539,7 @@ export class WorldActor {
         motion.seek((from + (to - from) * Math.min(1, part.elapsed / part.seconds)) / HZ);
       } else {
         if (changed || turns || ((calm || holds) && clip !== this.shown)) motion.play(clip, calm ? 0.2 : 0.09, 0, loop ? 0 : falls ? 1 : seconds / (round ? ROUND.seconds : this.duration));
-        motion.seek(loop ? this.elapsed % seconds : falls ? Math.min(this.elapsed, seconds) : seconds * (round ? bearing!.progress : progress));
+        motion.seek(loop ? this.elapsed % seconds : falls ? Math.min(this.elapsed, seconds) : seconds * (round ? bearing!.progress : progress + this.share(own)));
       }
       this.shown = clip;
       motion.update(this.deferred);
@@ -535,6 +550,11 @@ export class WorldActor {
       }
       this.deferred = 0;
     }
+  }
+
+  /** How much of his move he is seen ahead of it. */
+  private share(move: ReturnType<typeof moveOf>) {
+    return move && this.late ? this.late / move.total : 0;
   }
 
   /** One of the skills takes him along in this very picture. */
@@ -558,13 +578,16 @@ export class WorldActor {
     const clip = riding ? 'idle' : footwork ? figure.shown(own?.clip ?? a.anim) : (clipOf(a, (name) => figure.has(name)) as State);
     const dead = clip === 'death';
     if (changed) {
-      this.ahead = apart && !riding ? stretches(a, tick, figure.secondsOf(clip) * HZ) : [];
+      this.ahead = (apart || (this.feels && a.warn > tick)) && !riding ? stretches(a, tick, figure.secondsOf(clip) * HZ) : [];
       this.stretch = undefined;
     }
     const calm = !bearing || riding ? undefined : clip === 'idle' ? bearing.clip : clip === 'run' ? bearing.gait : undefined;
     const round = calm === 'turn_l' || calm === 'turn_r';
     const again = this.goOn(dt, tick) || changed || (round && bearing!.begins);
     const { stretch } = this;
+    const share = this.share(own);
+    // The part of a clip counts in its own frames.
+    const inPart = stretch && share ? (share * figure.secondsOf(clip) * HZ) / (stretch.to - stretch.from || 1) : 0;
     const duration = dead ? figure.secondsOf('death') : round ? ROUND.seconds : (stretch?.seconds ?? this.duration);
     const speed = jump || dt <= 0 || (riding && footwork) ? 0 : Math.min(1 / dt, 10 / Math.max(0.0001, moved));
     const facing = this.body.model.rotation.y;
@@ -577,7 +600,7 @@ export class WorldActor {
         roams,
         goes: footwork ? (goes ?? (roams ? clip === 'run' : undefined)) : undefined,
         aloft: apart && own?.aloft,
-        progress: dead ? Math.min(1, this.elapsed / duration) : round ? bearing!.progress : stretch ? Math.min(1, stretch.elapsed / stretch.seconds) : this.progress,
+        progress: dead ? Math.min(1, this.elapsed / duration) : round ? bearing!.progress : stretch ? Math.min(1, stretch.elapsed / stretch.seconds + inPart) : this.progress + share,
         duration,
         part: stretch && [stretch.from, stretch.to],
         steady: true,

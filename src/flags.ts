@@ -26,6 +26,9 @@ export const DEFAULTS = {
   /** Q, E, R and F are the four skills in every mode, and the open world has keys of its own for its pages. It belongs with
    * the feature `skills` of the server, so that nobody has to change his habits twice. */
   keys: false,
+  /** A blow in the open world is felt: the two whom it concerns keep their pose for a moment, its trace is brightest when it lands,
+   * the weapon is heard as it is swung, and the view gives a little for one's own. */
+  feel: false,
 } satisfies Record<string, boolean>;
 
 export type Flag = keyof typeof DEFAULTS;

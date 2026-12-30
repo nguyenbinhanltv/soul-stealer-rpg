@@ -5,7 +5,7 @@ import type { Sign } from './vfx/telegraphs';
 import { SLASH } from '../game/config';
 import { array, moves, type Calling } from '../world/callings';
 import { combos } from '../world/moves';
-import type { Effect } from '../world/protocol';
+import { HZ, type Effect } from '../world/protocol';
 import { distance, offset, toward, type Point } from '../world/shore';
 import { PIERCED, thrustNeedle } from './vfx/needles';
 import { whose } from './vfx/pool';
@@ -23,6 +23,7 @@ import { SealSkills } from './worldSealSkills';
 import { WorldSeals } from './worldSeals';
 import { WorldSword, type Field } from './worldSword';
 import { InkStroke } from './worldStroke';
+import { Traces } from './worldTraces';
 import { WorldTracks } from './worldTracks';
 
 const sparks: SparkRecipe = {
@@ -56,6 +57,8 @@ interface Craft {
   clear?(): void;
   draw?(now: number, still: boolean): void;
 }
+/** Seconds before a cut lands in which its light sets off, if that is known. */
+const AHEAD = 3 / HZ;
 /** For whoever draws without a place where anybody stands. */
 const nobody: Field = { where: () => undefined, face: () => undefined, hands: () => undefined, foes: () => [], pair: () => [], systems: () => [], shaken() {} };
 /** Cuts, and hits, of one kind of people that are seen in one frame. */
@@ -73,6 +76,7 @@ export class WorldEffects {
   private readonly flights: WorldFlights;
   private readonly ink: WorldInk;
   private readonly stroke: InkStroke;
+  private readonly traces = new Traces();
   /** Where everybody is. The view says so once it knows. */
   field = nobody;
   /** Whether his own finishing cut leaves a stroke of ink. */
@@ -102,6 +106,7 @@ export class WorldEffects {
     this.ink.reset();
     this.kit.clearAir();
     this.tracks.clear();
+    this.traces.clear();
   }
   hoof(at: Point, facing: number, side: number, winter: boolean) {
     this.tracks.step(at, facing, side, winter, this.kit.now);
@@ -114,6 +119,26 @@ export class WorldEffects {
     whose.own = !whom.remote || !!whom.hostile;
     this.fists.dash(run, at, face, this.kit.now, share);
     whose.own = true;
+  }
+  /** With the flag `feel`: the trace of a cut that lands in so many seconds from now, see `lands`. It is told of here once more, by
+   * the name of whoever strikes, if it meets somebody. */
+  trace(e: Effect, self: Point, whose: string, allies?: Strength) {
+    const { now } = this.kit,
+      own = !e.remote || !!e.hostile;
+    if (this.traces.crowd(own, now) < CROWD.cuts) this.traces.add(whose, own, now, now + (e.lands ?? 0), () => this.receive([e], self, allies));
+  }
+  /** It does not land after all. */
+  fails(whose: string) {
+    this.traces.fails(whose, this.kit.now);
+  }
+  /** It lands in so many seconds after all. */
+  lands(whose: string, seconds: number) {
+    this.traces.lands(whose, this.kit.now + seconds);
+  }
+  /** What his weapon leaves in the air stays as it is in the picture `next` seconds from now, for so many seconds. */
+  stop(whose: string, next: number, seconds: number) {
+    const from = this.kit.now + next;
+    this.traces.stop(whose, from, from + seconds);
   }
   /** Everybody whose stance is broken, asked for on every frame before draw(). `ready`: he can use it. */
   opened(open: readonly (readonly [string, number])[], self: Point, ready: boolean) {
@@ -152,11 +177,11 @@ export class WorldEffects {
       if (e.type === 'act') this.crafts[e.by ?? 'sword'].act(e, now, visibility);
       if (e.type === 'cast' && seal) this.seals.place(e, now, visibility);
       if (e.type === 'swing' && e.by && !e.hostile && cuts[side]++ < CROWD.cuts) this[fist ? 'fists' : 'seals'].strike(e, now, visibility);
-      else if (e.type === 'swing' && e.to && (!e.by || e.hostile) && cuts[side]++ < CROWD.cuts)
+      else if (e.type === 'swing' && e.to && (!e.by || e.hostile) && !e.told && cuts[side]++ < CROWD.cuts)
         this.cut(e, e.to, visibility * (0.55 + 0.45 * this.light.flash), d < 0.85 ? 1 : close ? 0.62 : 0.35);
       // It is the trace of a blade. Fists and brushes have a finish of their own.
       if (this.pure && !e.remote && !e.by && e.type === 'swing' && e.amount === 3 && e.to)
-        this.stroke.cut(e, toward(e, e.to), now, reachOf(e, e.to), e.form === 'wide');
+        this.stroke.cut(e, toward(e, e.to), now + (e.lands ?? 0), reachOf(e, e.to), e.form === 'wide');
       if ((e.type === 'cast' && !seal) || e.type === 'soul' || e.type === 'bolt') this.flights.launch(e, now, allies);
       if (e.type === 'hit' || e.type === 'death' || e.type === 'parry' || e.type === 'heal' || e.type === 'fall') {
         if (hits[side]++ >= CROWD.hits) continue;
@@ -218,7 +243,8 @@ export class WorldEffects {
       { seconds, lands } = combos.sword[combo],
       form: CutForm = e.form === 'narrow' ? 'thrust' : 'fall',
       { start, travel } = swingOf({ combo, drawn: false, form }),
-      delay = seconds * (start - lands),
+      // One that is told of before it lands has nearly gone through by then. Told of late, it is on its way already.
+      delay = e.lands === undefined ? seconds * (start - lands) : e.lands - AHEAD,
       facing = toward(e, to),
       range = reachOf(e, to),
       tint = inkFor(e);
@@ -226,7 +252,7 @@ export class WorldEffects {
       const { x, z } = e;
       thrustNeedle(lights, marks, now, { x, y: 1, z, facing, range, delay, travel: seconds * travel, follow: null, tint, power });
       const tip = offset(e, facing, 2.2);
-      sparks.burst(PIERCED, e.remote ? 3 : 10, tip.x, 1, tip.z, Math.sin(facing), 0.02, Math.cos(facing), tint, power);
+      sparks.burst(PIERCED, e.remote ? 3 : 10, tip.x, 1, tip.z, Math.sin(facing), 0.02, Math.cos(facing), tint, power, e.lands);
       return;
     }
     const arc = arcs.add(now + delay, seconds * travel, combo === 2 ? 0.26 : 0.21);
@@ -253,6 +279,7 @@ export class WorldEffects {
   draw(dt: number, player: Point, fields: readonly Sign[], danger: boolean, warned = false, still = false) {
     const { kit } = this;
     kit.begin(dt, player, fields, danger, still);
+    this.traces.draw(kit.now, dt);
     this.flights.draw(kit.now);
     for (const craft of Object.values(this.crafts)) craft.draw?.(kit.now, still);
     this.ink.draw(kit.now, player, fields);
