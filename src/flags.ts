@@ -30,7 +30,7 @@ export const DEFAULTS = {
    * the weapon is heard as it is swung, and the view gives a little for one's own. */
   feel: false,
   /** Whom he sets out as in the Tower. It only hides the choice: the rules know every calling with it or without. */
-  tower_classes: false,
+  tower_classes: true,
 } satisfies Record<string, boolean>;
 
 export type Flag = keyof typeof DEFAULTS;

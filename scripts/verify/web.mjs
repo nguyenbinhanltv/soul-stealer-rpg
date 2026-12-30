@@ -3218,8 +3218,10 @@ async function playScreens(game) {
   for (const [width, height] of [[1024, 768], [1280, 720], [1366, 650], [1440, 900], [1536, 730]]) {
     await page.setViewportSize({ width, height });
     const fits = await page.evaluate(() => {
-      const boxes = [...document.querySelectorAll('.title__start > *, .title .choice__option, .title .controls__row')].map((part) => part.getBoundingClientRect());
-      const apart = boxes.every((a, i) => boxes.every((b, j) => i === j || a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top));
+      const parts = [...document.querySelectorAll('.title__start > *, .title .choice__option, .title .controls__row')];
+      const boxes = parts.map((part) => part.getBoundingClientRect());
+      // What stands inside another, as the callings do in their choice, is no crowd.
+      const apart = boxes.every((a, i) => boxes.every((b, j) => parts[i].contains(parts[j]) || parts[j].contains(parts[i]) || a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top));
       return apart && boxes.every(({ left, right, top, bottom }) => left >= 0 && right <= innerWidth && top >= 0 && bottom <= innerHeight);
     });
     if (!fits) crowded.push(`${width} by ${height}`);
