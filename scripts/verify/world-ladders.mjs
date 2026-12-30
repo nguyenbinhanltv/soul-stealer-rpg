@@ -205,6 +205,7 @@ try {
       await p.context.close();
     }
   }
+  console.log('The profile, the boards and the tasks, in ' + only.join(' and '));
 } finally {
   await f.stop();
   provider.close();
