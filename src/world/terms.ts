@@ -18,7 +18,8 @@ export const watchAt = (floor: number): Watch | undefined => watches.findLast(({
 
 /** For the arena it is the highest title that somebody has held in the season (ranks.ts). */
 export type Deed = 'tower' | 'arena';
-export type Honour = { term: number } & ({ mode: 'tower'; title: Watch } | { mode: 'arena'; title: Title });
+/** `off`: its owner has said that it is not to stand with the name. */
+export type Honour = { term: number; off?: true } & ({ mode: 'tower'; title: Watch } | { mode: 'arena'; title: Title });
 export const honourFor = (mode: Deed, reached: number) => (mode === 'tower' ? watchAt(reached) : titleAt(reached));
 /** What was written down once stays, also if there is no such title any more. Then nobody can show it. */
 export const isHonour = (h: { term: number; mode: string; title: string }): h is Honour =>
@@ -35,11 +36,12 @@ export type Seasons = Calendar & {
   best?: { term: number; wave: number; calling: Calling };
   /** What the seasons before have left, the newest first. */
   honours?: Honour[];
-  /** The one that is shown with the name, by its mark. Without any it is the title of the ranking that shows. */
+  /** The one that somebody has chosen to stand with the name, by its mark (`shownOf`). */
   worn?: string;
 };
-/** What stands beside the name and around the portrait: what somebody has chosen, or else where they stand in the arena, or
- * the newest of what the seasons have left. */
-export function shown({ honours = [], worn }: Partial<Seasons> = {}, ranked?: Standing): Title | Watch | undefined {
-  return honours.find((h) => markOf(h) === worn)?.title ?? honour(ranked) ?? honours[0]?.title;
-}
+/** Which of them stands with the name: the one that somebody has chosen, or else the newest that they have not put away, as
+ * long as they have no title in the arena. */
+export const shownOf = ({ honours = [], worn }: Partial<Seasons> = {}, ranked?: Standing): Honour | undefined =>
+  honours.find((h) => markOf(h) === worn) ?? (honour(ranked) ? undefined : honours.find(({ off }) => !off));
+/** What stands beside the name and around the portrait. */
+export const shown = (season?: Partial<Seasons>, ranked?: Standing): Title | Watch | undefined => shownOf(season, ranked)?.title ?? honour(ranked);

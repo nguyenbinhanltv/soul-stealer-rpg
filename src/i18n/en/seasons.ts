@@ -16,16 +16,20 @@ export default area({
   ended: 'Ended at {when}.',
   next: '{season} begins at {when}.',
   unplanned: 'There is no date for the next season yet.',
-  unheard: 'The leaderboard has not been able to check these dates since {when}.',
+  unheard: 'These dates could not be checked again since {when}.',
 
   nobody: 'Nobody is on the board of this season yet. The first run leads.',
   nobodyThen: 'Nobody fell in that season.',
   noneYet: 'No season has begun yet.',
-  guest: 'Your runs count here. To get the title at the end of the season, sign in.',
+  guestHere: 'Your runs count here.',
+  guest: 'Only runs played after signing in count for the title at the end of the season.',
 
   // The profile
   floor: '{season}: floor {floor}',
   noFloor: '{season}: no run yet',
+  // Where the board knows of a farther run than the account does
+  unproven: 'Only runs played after signing in count for the title. The account has none this season yet.',
+  proven: 'Only runs played after signing in count for the title. The account is on floor {floor}.',
   holds: 'So far this season: {title}.',
   ahead: { one: '{n} floor to {title}.', other: '{n} floors to {title}.' },
   honours: 'Titles from past seasons',

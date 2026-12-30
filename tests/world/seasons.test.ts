@@ -329,8 +329,13 @@ describe.skipIf(!url)('over HTTP', () => {
         await owner.post({ wear: 'arena-1' }, '/world/season');
         expect((await owner.read()).season).not.toHaveProperty('worn');
         await owner.post({ wear: 'tower-1' }, '/world/season');
+        expect((await owner.read()).season.honours).toEqual([{ term: 1, mode: 'tower', title: 'watch1' }]);
         await owner.post({ wear: null }, '/world/season');
+        // He does not want to be called that, and it is remembered. Of the next one he has said nothing yet.
         expect((await owner.read()).season).not.toHaveProperty('worn');
+        expect((await owner.read()).season.honours).toEqual([{ term: 1, mode: 'tower', title: 'watch1', off: true }]);
+        await db.query("INSERT INTO world_term_honour(account,term,mode,title,reached) VALUES ($1,2,'tower','watch2',15)", [id]);
+        expect((await owner.read()).season.honours).toEqual([{ term: 2, mode: 'tower', title: 'watch2' }, { term: 1, mode: 'tower', title: 'watch1', off: true }]);
         for (const wrong of [{}, { wear: 5 }, { wear: 'tower' }]) expect((await owner.post(wrong, '/world/season')).status).toBe(400);
         expect((await t.browser().post({ wear: null }, '/world/season')).status).toBe(401);
         expect((await owner.read('/world/ranks?board=all&page=0&term=1')).term).toBe(1);
@@ -341,7 +346,7 @@ describe.skipIf(!url)('over HTTP', () => {
 });
 
 describe.skipIf(!url)('the order of the operator', () => {
-  const on = 'realm,account,season';
+  const on = 'all,account,tower,season';
   it('shows first what it would do, and begins a season only with go', () =>
     isolated(async (store, _, db) => {
       await setClock(db, FIRST - 3 * DAY);
@@ -360,7 +365,10 @@ describe.skipIf(!url)('the order of the operator', () => {
       expect((await season(db, ['begin', '2027-03-01', 'go'], on)).at(-1)).toMatch(/^written/);
       expect((await calendarOf(db)).terms).toEqual([{ number: 1, ...one, name: { vi: 'Mùa thứ nhất', en: 'Season One' } }]);
       // Whoever orders without the switch is told that nobody sees it.
-      expect((await season(db, [], 'realm')).at(-1)).toMatch(/not switched on/);
+      expect((await season(db, [], 'realm')).at(-1)).toMatch(/`season` is not switched on/);
+      // `all` alone does not hold the Tower, and without the arena nobody plays for a place.
+      expect((await season(db, [], 'all,account,season')).slice(-1)).toEqual(['`tower` is not switched on here, so no floor counts for a title']);
+      expect((await season(db, [], 'realm,account,tower,season')).slice(-1)).toEqual(['`ranked` is not switched on here, so there are no matches to get a title for']);
     }, 'all,account', true));
 
   it('refuses an overlap, a time that is over and what it cannot read', () =>
@@ -370,6 +378,7 @@ describe.skipIf(!url)('the order of the operator', () => {
       await expect(order('begin', '2027-02-01')).rejects.toThrow('at the earliest');
       await expect(order('begin', 'tomorrow')).rejects.toThrow('say when');
       await expect(order('begin', '2027-03-01T20:00')).rejects.toThrow('with its zone');
+      await expect(order('begin', '2027-04-31')).rejects.toThrow('say when');
       await expect(order('begin', '2027-03-01', '0')).rejects.toThrow('how many weeks');
       await expect(order('end', '2027-03-05')).rejects.toThrow('none is planned');
       await expect(order('begins', '2027-03-01')).rejects.toThrow('use begin, end, name or drop');
@@ -386,7 +395,10 @@ describe.skipIf(!url)('the order of the operator', () => {
         { number: 1, begins: FIRST, ends: Date.UTC(2027, 3, 20, 12), name: { vi: 'Mùa thứ nhất', en: 'Season One' } },
         { number: 2, begins: one.ends, ends: one.ends + 6 * WEEK, name: { vi: 'Mùa Sương', en: 'Season of Mist' } },
       ]);
-      await setClock(db, FIRST + DAY);
+      // The board asks once a minute. A season that it has not heard is called off would begin there.
+      await setClock(db, one.ends - 9 * MINUTE);
+      await expect(order('drop')).rejects.toThrow('10 minutes before that');
+      await setClock(db, one.ends - 11 * MINUTE);
       await order('drop');
       await expect(order('drop')).rejects.toThrow('has not begun');
       expect((await calendarOf(db)).terms).toHaveLength(1);

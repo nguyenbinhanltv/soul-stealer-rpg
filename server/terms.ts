@@ -22,9 +22,19 @@ export interface Calendar {
   now: number;
   /** All that there have been, the one that runs, and those to come as far as they are known. The first is the oldest. */
   terms: Term[];
-  /** The board cannot ask the open world, and this is what it heard last, at this time. */
+  /** The board cannot ask the open world, and this is what it heard last, at this time. A page that can ask neither says the same. */
   unheard?: number;
+  /** Set by the page that has fetched it (`heardNow`), so that it can also be looked at later. */
+  heard?: number;
 }
+/** How long somebody goes without a word from the open world before saying so. */
+export const UNHEARD_AFTER = 5 * 60_000;
+/** Notes on a calendar that has just come in when that was, by the clock of this device. */
+export function heardNow(calendar?: Calendar): void {
+  if (calendar) calendar.heard = Date.now();
+}
+/** What time it is where the calendar comes from. */
+export const timeOf = ({ now, heard = Date.now() }: Calendar): number => now + Date.now() - heard;
 
 export const termAt = (terms: readonly Term[], at: number): Term | undefined => terms.findLast(({ begins, ends }) => begins <= at && at < ends);
 /** The one that begins next. */

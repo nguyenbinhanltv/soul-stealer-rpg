@@ -6,7 +6,7 @@
  *   node world.mjs --season begin <when> [weeks]   plans the next one, for eight weeks unless told otherwise
  *   node world.mjs --season end <when>             the one that runs ends then, or the next one if none does
  *   node world.mjs --season name <number> <Vietnamese> <English>
- *   node world.mjs --season drop                   calls off the last one, if it has not begun
+ *   node world.mjs --season drop                   calls off the last one, up to ten minutes before it begins
  *
  * <when> is a day, 2027-03-01, which begins at midnight in Greenwich like the weeks of the boards do, or a moment with its
  * zone, 2027-03-01T20:00+07:00.
@@ -14,6 +14,7 @@
 import type pg from 'pg';
 import { termDays } from '../../src/world/ranks';
 import { termAt, type Term, type TermName } from '../terms';
+import { switchesOf } from './switches';
 import { calendarOf } from './terms';
 
 function must(ok: unknown, why: string): asserts ok {
@@ -22,13 +23,17 @@ function must(ok: unknown, why: string): asserts ok {
 const minute = 60_000,
   day = 1440 * minute,
   week = 7 * day;
-/** The board asks once a minute, and has to know of a season before it begins. */
+/** The board asks once a minute, and has to know of every change before it counts. */
 const ahead = 10 * minute;
 /** What the owner has settled. From the second one on a season has only its number, unless somebody names it. */
 const firstName: TermName = { vi: 'Mùa thứ nhất', en: 'Season One' };
 
 function moment(text = ''): number {
-  const at = /^\d{4}-\d\d-\d\d$/.test(text) || /^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d)?(Z|[+-]\d\d:\d\d)$/.test(text) ? Date.parse(text) : NaN;
+  const day = text.slice(0, 10),
+    readable = /^\d{4}-\d\d-\d\d(T\d\d:\d\d(:\d\d)?(Z|[+-]\d\d:\d\d))?$/.test(text),
+    // Of the 31st of April it would make the first of May.
+    real = readable && Date.parse(day) > 0 && new Date(day).toISOString().startsWith(day),
+    at = real ? Date.parse(text) : NaN;
   must(at > 0, 'say when: a day like 2027-03-01, or a moment with its zone like 2027-03-01T20:00+07:00');
   return at;
 }
@@ -97,11 +102,22 @@ function name(db: pg.Client, terms: Term[], now: number, [number, vi = '', en = 
 }
 function drop(db: pg.Client, terms: Term[], now: number): Plan {
   const last = terms.at(-1);
-  must(last && last.begins >= now + minute, 'only a season that has not begun can be called off');
+  must(last && last.begins > now, 'only a season that has not begun can be called off');
+  must(last.begins >= now + ahead, `it begins ${told(last.begins)}, and can only be called off ${long(ahead)} before that, so that the board has heard of it`);
   return {
     said: [`${called(last)} is called off. It was to begin ${told(last.begins)}`],
     write: () => db.query('DELETE FROM world_rank_term WHERE number=$1', [last.number]),
   };
+}
+
+/** What an operator may have forgotten to open, and what is missing then. */
+function closedBy(features?: string): string[] {
+  const { season, tower, ranks } = switchesOf(features);
+  if (!season) return ['`season` is not switched on here, so no page shows any of it yet'];
+  return [
+    ...(tower ? [] : ['`tower` is not switched on here, so no floor counts for a title']),
+    ...(ranks ? [] : ['`ranked` is not switched on here, so there are no matches to get a title for']),
+  ];
 }
 
 /** Whether this order writes. */
@@ -110,8 +126,7 @@ export async function season(db: pg.Client, args: string[], features = process.e
   const meant = isMeant(args),
     [order, ...rest] = meant ? args.slice(0, -1) : args,
     { now, terms } = await calendarOf(db);
-  const open = (features ?? '').split(',').map((s) => s.trim());
-  const closed = open.includes('season') && open.includes('account') ? [] : ['`season` is not switched on here, so no page shows any of it yet'];
+  const closed = closedBy(features);
   if (!order) return [...terms.flatMap((term) => lines(term, now)), ...(termAt(terms, now) ? [] : ['no season runs']), ...closed];
   const plans = { begin, end, name, drop } as Record<string, (db: pg.Client, terms: Term[], now: number, rest: string[]) => Plan | Promise<Plan>>;
   must(Object.hasOwn(plans, order), 'use begin, end, name or drop, or nothing to see what there is');

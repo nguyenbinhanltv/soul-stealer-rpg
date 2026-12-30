@@ -4,6 +4,7 @@
  */
 import { RULES } from 'virtual:rules';
 import { isDailyRun, isKey, isOfTrials, PAGE, PLAYER_HEADER, seedOf, tidyCode, tidyName, type Board, type BoardRow, type Fate, type Named, type Pass, type Refusal, type RunDetails, type RunResult, type ScoreRequest, type Span, type Standing, type Ticket } from '../../server/protocol';
+import { heardNow } from '../../server/terms';
 import { CALLING_ORDER } from '../game/config';
 import type { CallingId } from '../game/types';
 import type { HudStore } from '../ui/store';
@@ -123,7 +124,9 @@ export function ownKey(): string {
 export async function readSeason(signal: AbortSignal): Promise<Board> {
   const response = await fetch('/api/scores?span=term&from=me', { headers: { [PLAYER_HEADER]: ownKey() }, cache: 'no-store', signal: AbortSignal.any([signal, AbortSignal.timeout(PATIENCE)]) });
   if (!response.ok) throw new Refused('down');
-  return response.json();
+  const board: Board = await response.json();
+  heardNow(board.calendar);
+  return board;
 }
 
 export const savedName = (): string => tidyName(read(NAME_KEY)) ?? '';
@@ -406,6 +409,7 @@ export class Ladder {
     this.hud.set({ ladder: { span, calling, state: 'loading', board: meanwhile, opened: this.hud.get().ladder.opened } });
     const board = await this.ask<Board>(`scores?span=${span}&from=${from}${calling ? `&calling=${calling}` : ''}`).catch(() => null);
     if (asked !== this.asked || this.abort.signal.aborted) return;
+    heardNow(board?.calendar);
     this.hud.set({
       ...(board && { taken: takenBy(board.callings), seasons: !!board.calendar }),
       ladder: { span, calling, state: board ? 'ready' : 'failed', board: board ? join(board) : meanwhile, opened },

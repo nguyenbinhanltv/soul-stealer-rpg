@@ -9,7 +9,8 @@ import { latestAt, termAt, type Term, type TermName } from '../terms';
  * (docs/mmorpg/seasons.md), and an operator writes it (order.ts): the server begins no season and ends none. */
 export const termsVersion = 12;
 /** Both tables hang on the account and go with it, so an earlier release erases them with whatever it erases. A climb is
- * there for everybody whose run was proven in a season, an honour for whoever has asked after its end. */
+ * there for everybody whose run was proven in a season, an honour for whoever has asked after its end. `worn`: whether it is
+ * to be shown with the name, or null as long as its owner has not said so. */
 export const termsSchema = `
 ALTER TABLE world_rank_term ADD COLUMN IF NOT EXISTS name jsonb;
 CREATE TABLE IF NOT EXISTS world_term_climb(
@@ -20,7 +21,7 @@ CREATE TABLE IF NOT EXISTS world_term_climb(
 CREATE TABLE IF NOT EXISTS world_term_honour(
   account uuid NOT NULL REFERENCES world_account(id) ON DELETE CASCADE, term integer NOT NULL CHECK (term>0),
   mode text NOT NULL CHECK (mode IN ('tower','arena')), title text NOT NULL, reached integer NOT NULL,
-  worn boolean NOT NULL DEFAULT false, at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(account,term,mode)
+  worn boolean, at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(account,term,mode)
 );`;
 
 const ms = (at: string) => `floor(extract(epoch FROM ${at})*1000)::float8`;
@@ -91,20 +92,20 @@ export async function seasonsOf(db: Client, bring: Deed[], me?: { id: string; fi
     'SELECT term,wave,calling FROM world_term_climb WHERE account=$1 AND term=$2 ORDER BY wave DESC,points DESC,time LIMIT 1',
     [me.id, latest ?? null],
   );
-  const { rows } = await db.query<{ term: number; mode: string; title: string; worn: boolean }>(
+  const { rows } = await db.query<{ term: number; mode: string; title: string; worn: boolean | null }>(
     'SELECT term,mode,title,worn FROM world_term_honour WHERE account=$1 ORDER BY term DESC,mode DESC',
     [me.id],
   );
   const worn = rows.find((r) => r.worn && isHonour(r)),
-    honours = rows.map(({ term, mode, title }) => ({ term, mode, title })).filter(isHonour);
+    honours = rows.map(({ term, mode, title, worn }) => ({ term, mode, title, ...(worn === false && { off: true as const }) })).filter(isHonour);
   return { ...calendar, ...(best && { best }), ...(honours.length && { honours }), ...(worn && { worn: markOf(worn as Honour) }) };
 }
 /** Shows one of them with the name, by its mark, or none. One that nobody was given changes nothing but to show none. */
 export const wear = (db: Client, account: string, mark: string | null) =>
-  db.query("UPDATE world_term_honour SET worn=(mode||'-'||term=$2) IS TRUE WHERE account=$1 AND worn<>((mode||'-'||term=$2) IS TRUE)", [
-    account,
-    mark,
-  ]);
+  db.query(
+    "UPDATE world_term_honour SET worn=(mode||'-'||term=$2) IS TRUE WHERE account=$1 AND worn IS DISTINCT FROM ((mode||'-'||term=$2) IS TRUE)",
+    [account, mark],
+  );
 
 /** Brings together what two accounts have, before the first of them is gone. */
 export async function joinTerms(db: Client, from: string, into: string) {

@@ -10,6 +10,7 @@ import { askErase, clearJournals, erase, eraseSchema, forgetRest, keepHero, next
 import { hallSchema, transact, type HallRequest } from './hall';
 import { nearest, shadowOf } from './shadow';
 import { boardOf, judge, leave, rankSchema, standingOf, tidyRanks } from './ranked';
+import { switchesOf, type Switches } from './switches';
 import { calendarOf, climb, seasonsOf, termsSchema, termsVersion, wear } from './terms';
 import { leftToday } from './rewards';
 import {
@@ -70,7 +71,7 @@ import { echoLoot } from '../../src/world/heritage';
 import { storyLoot } from '../../src/world/story';
 import type { Road } from '../../src/world/road';
 import { opened, type Calling } from '../../src/world/callings';
-import { applyField, enabled, requested, wantsField, unlock, type Feature } from '../../src/world/journey';
+import { applyField, enabled, wantsField, unlock, type Feature } from '../../src/world/journey';
 import {
   canGuide,
   flag,
@@ -195,18 +196,12 @@ UPDATE world_crossing SET status='cancelled' WHERE status='held';
 `;
 
 /** Only the connection holding this lock may advance these regions. Losing it stops all writes. */
-export class WorldStore {
+export class WorldStore implements Readonly<Switches> {
+  // What is open, as switches.ts says it.
   readonly flags: Feature[];
-  /** `account` in WORLD_FEATURES: signing in without a fighter, and codes for a lost account. A switch of the server, no
-   * fighter knows of it. So 'all' leaves it out, and `all,account` is everything. */
   readonly accounts: boolean;
-  /** `tower` as well: the Tower on the account, and what its runs are worth here. It needs `account`. */
   readonly tower: boolean;
-  /** `season` as well: the seasons are shown, and what they bring is given. What counts for one follows from the calendar and
-   * from nothing else, so switching this off and on again loses nothing. It needs `account`. */
   readonly season: boolean;
-  /** `ranked` as well as the arena and `account`: matches for a place. It is a feature of the fighter like the others, so
-   * that it can be tried by some first, but it needs an account that nobody can lose. */
   readonly ranks: boolean;
   /** Whether the tables for it are there: since accounts were open for the first time, whatever is switched off later. */
   private towers = false;
@@ -234,13 +229,7 @@ export class WorldStore {
   committed = 0;
   private readonly queued: number[] = [];
   constructor(url: string, stop: (err: Error) => void, modes = '', preview = '') {
-    const names = modes.split(',').map((s) => s.trim());
-    this.accounts = names.includes('account');
-    this.tower = this.accounts && names.includes('tower');
-    this.season = this.accounts && names.includes('season');
-    const wanted = requested(names.filter((s) => !['account', 'tower', 'season'].includes(s)).join(','));
-    this.ranks = this.accounts && (['realm', 'arena', 'ranked'] as const).every((f) => wanted.includes(f));
-    this.flags = this.ranks ? wanted : wanted.filter((f) => f !== 'ranked');
+    ({ accounts: this.accounts, tower: this.tower, season: this.season, ranks: this.ranks, flags: this.flags } = switchesOf(modes));
     this.preview = new Set(
       preview
         .split(',')

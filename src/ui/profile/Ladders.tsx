@@ -29,7 +29,7 @@ const outside = import.meta.env.VITE_WORLD === '1';
 /** Who climbs, as far as the ladder of the realms goes. */
 export type Climber = Pick<Traveler, 'xp' | 'passed' | 'calling'>;
 
-/** One ladder: where he is, how far the next rung is, and a line about it. `beside`: where he is in the season. */
+/** One ladder: where he is, a line about that, and how far the next rung is. `beside`: where he is in the season. */
 type Rung = { at: ReactNode; beside?: string; about?: string; way: string; ratio: number; next: string; then?: string };
 
 function Rungs({ name, rung }: { name: string; rung: Rung | ReactNode }) {
@@ -40,8 +40,8 @@ function Rungs({ name, rung }: { name: string; rung: Rung | ReactNode }) {
       {one ? (
         <>
           <p className="ladders__at display">{one.at}</p>
-          {one.beside && <p className="ladders__beside">{one.beside}</p>}
           <p className="ladders__about">{one.about}</p>
+          {one.beside && <p className="ladders__beside">{one.beside}</p>}
           <Meter label={one.way} value={one.ratio} text={one.next} className="meter--thin" />
           <p className="ladders__next">{one.next}</p>
           {one.then && <p className="ladders__about">{one.then}</p>}
@@ -85,7 +85,7 @@ export function Ladders({ mode, who }: { mode: ModeId; who?: Climber }) {
   const { known, left, ask } = useSession(outside);
   const floors = floorsOf(t, farthest(mode, here, known.session?.tower)),
     season = useSeason(mode, known);
-  if (season?.term) {
+  if (season?.term && season.floor !== undefined) {
     const { term, floor } = season,
       called = seasonName(t, mode, term);
     floors.beside = floor ? t('seasons.floor', { season: called, floor }) : t('seasons.noFloor', { season: called });
@@ -137,7 +137,7 @@ export function Ladders({ mode, who }: { mode: ModeId; who?: Climber }) {
       <Rungs name={t('glossary.realm')} rung={realms()} />
       <Rungs name={t('ladders.rank')} rung={ranks()} />
       {runs && <p className="settings__hint ladders__season">{runs}</p>}
-      {season && <Season mode={mode} calendar={season.calendar} session={session} ask={ask} />}
+      {season && <Season mode={mode} season={season} session={session} ask={ask} />}
     </div>
   );
 }

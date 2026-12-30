@@ -1,3 +1,4 @@
+import { heardNow } from '../../server/terms';
 import type { Say } from '../i18n';
 import type { Gear } from '../game/schoolBuild';
 import type { Friend } from '../world/versus';
@@ -114,6 +115,7 @@ export async function readSession(signal?: AbortSignal): Promise<Session> {
   if (!r.ok) throw Error('Session unavailable');
   const session: Session = await r.json();
   spoken = session.v;
+  heardNow(session.season);
   return session;
 }
 /** Who of his friends is there to be asked for a match, and how strong he is himself beside them. */
@@ -127,7 +129,9 @@ export async function readFriends(signal?: AbortSignal): Promise<Company> {
 export async function readRanks(board: BoardId, page: number | 'mine', signal?: AbortSignal, term?: number): Promise<RankBoard> {
   const r = await fetch(`/world/ranks?board=${board}&page=${page}${term ? `&term=${term}` : ''}`, { signal: any(8000, signal) });
   if (!r.ok) throw Error('Board unavailable');
-  return r.json();
+  const ranks: RankBoard = await r.json();
+  heardNow(ranks.calendar);
+  return ranks;
 }
 /** Shows one of the honours of the seasons with the name, by its mark (`markOf`), or none of them. */
 export async function wearHonour(wear: string | null, signal?: AbortSignal): Promise<void> {

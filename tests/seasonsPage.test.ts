@@ -8,7 +8,7 @@ import type { Term } from '../server/terms';
 import type { Session } from '../src/net/account';
 import { VERSION } from '../src/world/protocol';
 import type { Standing } from '../src/world/ranks';
-import { markOf, shown, watchAt, type Seasons } from '../src/world/terms';
+import { markOf, shown, watchAt, type Honour, type Seasons } from '../src/world/terms';
 import { stage } from './world/stage';
 
 // Every page is loaded anew, which takes its time on a busy machine.
@@ -20,6 +20,8 @@ const two: Term = { number: 2, begins: one.ends + 7 * DAY, ends: one.ends + 63 *
 const terms = [one, two];
 
 let store: Store;
+/** Whether the board answers. */
+let reached = true;
 let now = FIRST;
 const kept = new Map<string, string>();
 beforeEach(() => {
@@ -27,6 +29,7 @@ beforeEach(() => {
   vi.stubEnv('VITE_WORLD', '1');
   vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
   kept.clear();
+  reached = true;
   vi.stubGlobal('localStorage', { getItem: (key: string) => kept.get(key) ?? null, setItem: (key: string, value: string) => void kept.set(key, value), removeItem: (key: string) => void kept.delete(key) });
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
   store = new Store(':memory:');
@@ -64,6 +67,7 @@ async function open(which: Page, session?: () => Session, language: 'en' | 'vi' 
     asked.push(init?.method === 'POST' ? `${path} ${init.body as string}` : path);
     const { pathname, searchParams } = new URL(path, 'http://here');
     if (pathname === '/api/scores') {
+      if (!reached) throw new TypeError('Failed to fetch');
       const from = searchParams.get('from');
       const board = store.board(searchParams.get('span') as Span, disguise(ME), now, from === 'me' ? 'me' : Number(from), null);
       return { ok: true, json: async () => JSON.parse(JSON.stringify(board)) };
@@ -98,10 +102,11 @@ async function open(which: Page, session?: () => Session, language: 'en' | 'vi' 
     useEffect(() => void ladder.load('all'), []);
     return h('div', {}, h(SpanChoice, { runs: true, onChange: (span) => game.openLadder(span) }), h(Turns, { game, note: note as never }), h(Contents, { game }));
   };
+  let covered = false;
   const page = await stage(() => {
     if (which === 'tower') return h(Tower);
     if (which === 'boards') return h(LobbyBoards, { tower: (note) => h(Tower, { note }) });
-    if (which === 'lobby') return h(Lobby, { game: { enterGroup() {}, openLadder() {} } as never, open: true, touch: false, join() {}, entry() {} });
+    if (which === 'lobby') return h('div', {}, h(Lobby, { game: { enterGroup() {}, openLadder() {} } as never, open: true, touch: false, join() {}, entry() {} }), covered && h(Ladders, { mode: 'tower' }));
     return h(Ladders, which === 'world' ? { mode: 'world', who: owner.fighter } : { mode: 'tower' });
   });
   const settle = () =>
@@ -114,12 +119,18 @@ async function open(which: Page, session?: () => Session, language: 'en' | 'vi' 
     await page.press(name);
     await settle();
   };
+  /** Opens the profile over the lobby, or closes it. */
+  const cover = async (on = true) => {
+    covered = on;
+    await page.again();
+    await settle();
+  };
   const leave = async () => {
     ladder.dispose();
     await page.leave();
     vi.resetModules();
   };
-  return { page, press, settle, asked, leave, text: () => page.text() };
+  return { page, press, settle, cover, asked, leave, text: () => page.text() };
 }
 
 it('puts the season among the boards of the Tower only where there is one', async () => {
@@ -208,13 +219,14 @@ it('goes on with the calendar it knew last, and says since when', async () => {
   const { press, text, leave } = await open('tower');
   await press('Season');
   expect(text()).toContain('53 days left');
-  expect(text()).toMatch(/has not been able to check these dates since \d\d:00 on [12] March 2027\./);
+  expect(text()).toMatch(/These dates could not be checked again since \d\d:00 on [12] March 2027\./);
   await leave();
 });
 
+const forGuests = 'Only runs played after signing in count for the title at the end of the season.';
 it('tells a guest that he counts here and gets nothing, and nobody else', async () => {
   store.learn(terms, at(FIRST + DAY));
-  const words = 'To get the title at the end of the season, sign in.';
+  const words = 'Your runs count here. ' + forGuests;
   const told = async (session?: () => Session) => {
     const { press, text, leave } = await open('boards', session);
     const before = text().includes(words);
@@ -229,6 +241,31 @@ it('tells a guest that he counts here and gets nothing, and nobody else', async 
   expect(await told(() => ({ ...guest, account: undefined }))).toEqual([false, false]);
   expect(await told(() => ({ ...guest, season: seasons({ bring: ['arena'] }) }))).toEqual([false, false]);
   expect(await told()).toEqual([false, false]);
+  // Between two seasons nothing counts for either of them, nor for one that is over while the next one runs.
+  const visitor = () => ({ ...guest, season: seasons() });
+  store.learn(terms, at(one.ends + DAY));
+  expect(await told(visitor)).toEqual([false, false]);
+  const between = await open('profile', visitor);
+  expect(between.text()).toContain('Season 2 begins at');
+  expect(between.text()).not.toContain('signing in');
+  await between.leave();
+  store.learn(terms, at(two.begins + DAY));
+  const { press, text, leave } = await open('boards', visitor);
+  await press('Season');
+  expect(text()).toContain(words);
+  await press('‹');
+  expect(text()).toContain('Season One');
+  expect(text()).not.toContain('signing in');
+  await leave();
+  // It goes by itself when the season ends before his eyes.
+  store.learn(terms, at(two.ends - 50_000));
+  const last = await open('boards', visitor);
+  await last.press('Season');
+  expect(last.text()).toContain(words);
+  await last.page.pass(MINUTE);
+  expect(last.text()).toContain('There is no date for the next season yet.');
+  expect(last.text()).not.toContain('signing in');
+  await last.leave();
 });
 
 it('says the same on the boards of the arena, and leads back there as well', async () => {
@@ -268,11 +305,12 @@ it('shows on the profile the floor of the season beside that of all time, with a
   expect(mine.text()).toContain('Season One: floor 16');
   expect(mine.text()).toMatch(/55 days left/);
   expect(mine.text()).toContain('So far this season: Second Watch. 4 floors to Third Watch.');
-  expect(mine.text()).not.toContain('sign in');
+  expect(mine.text()).not.toContain('signing in');
   await mine.leave();
   const nobody = await open('profile', () => ({ ...guest, season: seasons() }));
   expect(nobody.text()).toContain('Season One: floor 13');
-  expect(nobody.text()).toContain('To get the title at the end of the season, sign in.');
+  expect(nobody.text()).toContain(forGuests);
+  expect(nobody.text()).not.toContain('here');
   expect(nobody.text()).not.toContain('Watch');
   await nobody.leave();
   // Whoever has not played in it, or of whom only an older season is known.
@@ -302,6 +340,81 @@ it('shows on the profile the floor of the season beside that of all time, with a
   await off.leave();
 });
 
+it('says on the profile which floors the title does not count, because he had not signed in yet', async () => {
+  store.learn(terms, at(FIRST + DAY));
+  play('Sương', 28, now, ME);
+  const none = await open('profile', () => ({ ...owner, season: seasons() }));
+  expect(none.text()).toContain('Season One: floor 28');
+  expect(none.text()).toContain('Only runs played after signing in count for the title. The account has none this season yet. 10 floors to First Watch.');
+  await none.leave();
+  const some = await open('profile', () => ({ ...owner, season: seasons({ best: { term: 1, wave: 12, calling: 'sword' } }) }), 'vi');
+  expect(some.text()).toContain('Mùa thứ nhất: tầng 28');
+  expect(some.text()).toMatch(/Tài khoản đang ở tầng 12\. Mùa này bạn đang đạt Canh Một\. Còn 3 tầng nữa là Canh Hai\./);
+  await some.leave();
+});
+
+it('puts the points and the time below the run they belong to, and the season after that', async () => {
+  store.learn(terms, at(FIRST + DAY));
+  play('Sương', 13, now, ME);
+  kept.set('hon-kiem.record', JSON.stringify({ wave: 21, points: 35713, time: 924 }));
+  const { text, leave } = await open('profile', () => ({ ...owner, season: seasons() }));
+  expect(text()).toContain('Floor 2135,713 points in 15:24Season One: floor 13');
+  await leave();
+});
+
+it('says nothing of a floor in the season before the board has answered, and not that there was no run', async () => {
+  store.learn(terms, at(FIRST + DAY));
+  play('Sương', 17, now, ME);
+  reached = false;
+  const nobody = await open('profile', () => ({ ...guest, season: seasons() }));
+  expect(nobody.text()).toMatch(/Season One\s*55 days left/);
+  expect(nobody.text()).not.toContain('Season One:');
+  await nobody.leave();
+  // The account knows its own part without the board.
+  const mine = await open('profile', () => ({ ...owner, season: seasons({ best: { term: 1, wave: 12, calling: 'sword' } }) }));
+  expect(mine.text()).toContain('Season One: floor 12');
+  await mine.leave();
+  // The board has not heard of the season that runs, so it cannot say that he was not in it.
+  reached = true;
+  at(two.begins + DAY);
+  store.learn([one], now);
+  const unknown = await open('profile', () => ({ ...guest, season: seasons() }));
+  expect(unknown.text()).toContain('Season 2');
+  expect(unknown.text()).not.toContain('Season 2:');
+  await unknown.leave();
+});
+
+it('counts the time from when the session was heard, and goes by the board while the open world is away', async () => {
+  store.learn(terms, at(one.ends - 3 * HOUR));
+  play('Sương', 16, now, ME);
+  let up = true;
+  const { cover, text, leave } = await open('lobby', () => {
+    if (!up) throw new TypeError('Failed to fetch');
+    return { ...owner, season: seasons({ best: { term: 1, wave: 16, calling: 'sword' } }) };
+  });
+  // The lobby has heard it, and the profile is opened much later, when nobody answers any more.
+  [up, reached] = [false, false];
+  at(one.ends - 30 * MINUTE);
+  await cover();
+  expect(text()).toContain('30 minutes left');
+  expect(text()).toMatch(/These dates could not be checked again since \d\d:00 on/);
+  expect(text()).toContain('So far this season: Second Watch.');
+  await cover(false);
+  at(one.ends + HOUR);
+  await cover();
+  expect(text()).toContain('Ended at');
+  expect(text()).not.toContain('Third Watch');
+  await cover(false);
+  // The board answers, and it has heard that the season goes on for a week.
+  reached = true;
+  store.learn([{ ...one, ends: one.ends + 6 * DAY }, two], now);
+  await cover();
+  expect(text()).toContain('5 days left');
+  expect(text()).not.toContain('could not be checked');
+  expect(text()).toContain('Season One: floor 16');
+  await leave();
+});
+
 it('counts in the open world only the floors of whoever is signed in there', async () => {
   vi.stubGlobal('location', { search: '?try=languages,tower' });
   store.learn(terms, at(FIRST + DAY));
@@ -325,6 +438,7 @@ it('lists what the seasons have left, and lets him show one of it with his name'
   expect(text()).toContain('Third Watch, Season One');
   expect(text()).toContain('Waterfall, Season One');
   const pressed = () => page.each('BUTTON').map((b) => b.attributes['aria-pressed']);
+  // He has a title in the arena, which stands beside his name until he chooses another one.
   expect(pressed()).toEqual(['false', 'false']);
   worn = 'tower-1';
   await press('Show with my name');
@@ -341,6 +455,28 @@ it('lists what the seasons have left, and lets him show one of it with his name'
   await lobby.leave();
 });
 
+it('marks the title that really stands beside the name, also when nobody has chosen it, and takes it away', async () => {
+  at(two.begins + DAY);
+  let honours: Honour[] = [{ term: 2, mode: 'tower', title: 'watch3' }, { term: 1, mode: 'tower', title: 'watch1' }];
+  const climber = () => ({ ...guest, account: { codes: 8 }, season: seasons({ honours }) }) as Session;
+  const { page, press, asked, leave } = await open('profile', climber);
+  const pressed = () => page.each('BUTTON').flatMap((b) => b.attributes['aria-pressed'] ?? []);
+  expect(pressed()).toEqual(['true', 'false']);
+  honours = honours.map((it) => ({ ...it, off: true }));
+  await press('Show with my name');
+  expect(asked).toContain('/world/season {"wear":null}');
+  expect(pressed()).toEqual(['false', 'false']);
+  await leave();
+  // Whoever plays the Tower alone has no fighter, and the lobby shows the title of the seasons all the same.
+  const hidden = await open('lobby', climber);
+  expect(hidden.text()).toContain('Signed inNo character yet');
+  await hidden.leave();
+  honours = [{ term: 3, mode: 'tower', title: 'watch2' }, ...honours];
+  const lobby = await open('lobby', climber);
+  expect(lobby.text()).toContain('Signed inSecond Watch');
+  await lobby.leave();
+});
+
 it('gives a watch of the night for every five floors from the tenth on, and shows one title at a time', () => {
   expect([9, 10, 14, 15, 20, 25, 29, 30, 99].map(watchAt)).toEqual([undefined, 'watch1', 'watch1', 'watch2', 'watch3', 'watch4', 'watch4', 'watch5', 'watch5']);
   const honours: Seasons['honours'] = [{ term: 2, mode: 'tower', title: 'watch2' }, { term: 1, mode: 'arena', title: 'sea' }];
@@ -350,5 +486,6 @@ it('gives a watch of the night for every five floors from the tenth on, and show
   expect(shown(seasons({ honours }))).toBe('watch2');
   expect(shown(seasons({ honours }), standing)).toBe('brook');
   expect(shown(seasons({ honours, worn: 'arena-1' }), standing)).toBe('sea');
+  expect(shown(seasons({ honours: honours.map((it) => ({ ...it, off: true })) }))).toBeUndefined();
   expect(honours!.map(markOf)).toEqual(['tower-2', 'arena-1']);
 });

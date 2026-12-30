@@ -16,12 +16,12 @@ const outside = import.meta.env.VITE_WORLD === '1';
 const fetched = () => Promise.all([import('./WorldBoard'), loadOpenWorld(languageOf('tower'))]).then(([module]) => module);
 const WorldBoard = outside ? worldPage(fetched) : null;
 
-/** `tower` is handed what there is to say beside the seasons. */
+/** `tower` is handed what there is to say beside the season that runs. */
 export function LobbyBoards({ tower }: { tower: (note: ReactNode) => ReactNode }) {
   const t = useT('tower');
   const [at] = useState<Stop<string>>({ id: 0, page: 'boards', top: 0 });
   const { known, left, ask } = useSession(outside);
-  const boards: Boards = { tower: () => tower(<GuestNote mode="tower" session={known.session} />) };
+  const boards: Boards = { tower: () => tower(<GuestNote mode="tower" session={known.session} board />) };
   if (WorldBoard) {
     const kept = known.session?.boards,
       waiting = <p className="ladder__note">{t('carried.loading')}</p>;

@@ -55,10 +55,13 @@ if (desk) {
   const keepHouse = () => {
     attempt('copy the board', () => store.keepCopy(join(FOLDER, 'copies'), Date.now()));
     attempt('tidy the rules', () => judge.shelf.tidy(Date.now()));
-    attempt('put the boards of the seasons right', () => store.arrangeTerms(Date.now()));
   };
+  const rightSeasons = () => attempt('put the boards of the seasons right', () => store.arrangeTerms(Date.now()));
   keepHouse();
+  rightSeasons();
   setInterval(keepHouse, HOUR).unref();
+  // During a release the server from before goes on beside this one for a moment.
+  setTimeout(rightSeasons, HOUR).unref();
   if (WORLD_URL) follow(store, WORLD_URL);
 }
 

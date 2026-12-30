@@ -1,7 +1,7 @@
 /** When the seasons are, in words. There is one calendar for the Tower and the arena (server/terms.ts), so the boards of both
  * and the profile say it with this. */
-import { useEffect, useMemo, useState } from 'react';
-import { termAfter, termAt, type Calendar, type Term } from '../../../server/terms';
+import { useEffect, useState } from 'react';
+import { termAfter, termAt, timeOf, type Calendar, type Term } from '../../../server/terms';
 import { languageOf, type Say } from '../../i18n';
 import { localeOf } from '../../i18n/phrase';
 import { useT } from '../../i18n/useT';
@@ -24,15 +24,14 @@ function leftIn(t: Say, mode: ModeId, ends: number, now: number): string {
   return t('seasons.minutes', { n: Math.ceil(left / MINUTE), when });
 }
 
-/** The time by the clock of the server that has said when the seasons are. */
+/** The time by the clock of the server that has said when the seasons are, however long ago it did. */
 export function useTime(calendar?: Calendar): number {
-  const heard = useMemo(() => Date.now(), [calendar]);
   const [, turn] = useState(0);
   useEffect(() => {
     const clock = setInterval(() => turn((n) => n + 1), MINUTE / 3);
     return () => clearInterval(clock);
   }, []);
-  return calendar ? calendar.now + Date.now() - heard : heard;
+  return calendar ? timeOf(calendar) : Date.now();
 }
 
 /** How long the season lasts whose board is shown, or when the next one begins. `term` is none of them before the first. */

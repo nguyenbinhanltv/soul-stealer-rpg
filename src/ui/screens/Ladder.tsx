@@ -16,7 +16,7 @@ import { Choice, SpanChoice } from '../parts/Choice';
 import { DailyTrial } from '../parts/DailyTrial';
 import { Emblem } from '../parts/Emblem';
 import { OwnLine } from '../parts/OwnLine';
-import { seasonName, SeasonNote } from '../parts/Season';
+import { seasonName, SeasonNote, useTime } from '../parts/Season';
 import { useHud, type GameCommands } from '../store';
 import { Menu, type MenuScreenProps } from './Menu';
 import { FAMILY } from './Record';
@@ -283,9 +283,10 @@ export function Turner({ label, back, on, children }: { label: string; back: Way
   );
 }
 
-/** From one season to the next, and how long the one that is shown still lasts. */
+/** From one season to the next, and how long the one that is shown still lasts. `note` is for the one that runs. */
 function Seasons({ game, board: { term, calendar, earlier, later }, note }: { game: Shelf; board: Board; note?: ReactNode }) {
-  const t = useT('tower');
+  const t = useT('tower'),
+    now = useTime(calendar);
   if (!calendar) return null;
   const shown = calendar.terms.find(({ number }) => number === term);
   const way = (to: string | null, label: string): Way => ({ label, go: to ? () => game.openLadder(to as Span) : undefined });
@@ -299,12 +300,12 @@ function Seasons({ game, board: { term, calendar, earlier, later }, note }: { ga
         )}
         <SeasonNote mode="tower" calendar={calendar} term={term} />
       </div>
-      {note}
+      {shown && shown === termAt(calendar.terms, now) && note}
     </>
   );
 }
 
-/** From one week, or one trial, to the next that has anybody on it. `note` stands with the seasons. */
+/** From one week, or one trial, to the next that has anybody on it. `note` stands with the season that runs. */
 export function Turns({ game, note }: { game: Shelf; note?: ReactNode }) {
   const t = useT('tower');
   const { span, board } = useHud((s) => s.ladder);

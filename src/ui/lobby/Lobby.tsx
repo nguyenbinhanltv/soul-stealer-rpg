@@ -141,7 +141,8 @@ function Who({ t, known: { reach, session }, ways }: { t: Say; known: Known; way
             </span>
           )
         ) : (
-          <span className="lobby__note">{t('lobby.nobody')}</span>
+          // Whoever plays the Tower alone has no fighter, and gets titles all the same.
+          <span className="lobby__note">{title ? titled(t, title) : t('lobby.nobody')}</span>
         )}
       </span>
     </button>

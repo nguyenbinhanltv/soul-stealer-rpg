@@ -21,8 +21,8 @@ const sizes = [
   ['phone', { width: 844, height: 390, touch: true }],
 ];
 const words = {
-  vi: { records: 'Ghi chép', character: 'Nhân vật', boards: 'Bảng xếp hạng', profile: 'Hồ sơ', arena: 'Võ Đài', season: 'Mùa', first: 'Mùa thứ nhất', second: 'Mùa 2', left: /^Còn 2\d ngày, đến/, hours: /^Còn \d giờ, đến/, over: /^Đã kết thúc lúc .+ Mùa 3 bắt đầu lúc/, unheard: /chưa hỏi lại được lịch này từ/, guest: /cần đăng nhập/, wear: 'Hiện cạnh tên', third: 'Canh Ba' },
-  en: { records: 'Records', character: 'Character', boards: 'Leaderboard', profile: 'Profile', arena: 'Arena', season: 'Season', first: 'Season One', second: 'Season 2', left: /^2\d days left, until/, hours: /^\d hours left, until/, over: /^Ended at .+ Season 3 begins at/, unheard: /has not been able to check these dates since/, guest: /sign in\.$/, wear: 'Show with my name', third: 'Third Watch' },
+  vi: { records: 'Ghi chép', character: 'Nhân vật', boards: 'Bảng xếp hạng', profile: 'Hồ sơ', arena: 'Võ Đài', season: 'Mùa', first: 'Mùa thứ nhất', second: 'Mùa 2', left: /^Còn 2\d ngày, đến/, hours: /^Còn \d giờ, đến/, over: /^Đã kết thúc lúc .+ Mùa 3 bắt đầu lúc/, unheard: /Chưa hỏi lại được lịch này từ/, guest: /sau khi đăng nhập\.$/, wear: 'Hiện cạnh tên', third: 'Canh Ba' },
+  en: { records: 'Records', character: 'Character', boards: 'Leaderboard', profile: 'Profile', arena: 'Arena', season: 'Season', first: 'Season One', second: 'Season 2', left: /^2\d days left, until/, hours: /^\d hours left, until/, over: /^Ended at .+ Season 3 begins at/, unheard: /These dates could not be checked again since/, guest: /after signing in count for the title/, wear: 'Show with my name', third: 'Third Watch' },
 };
 const chosen = (name, all) => (process.argv.includes(name) ? [process.argv[process.argv.indexOf(name) + 1]] : all);
 const only = chosen('--language', ['vi', 'en']);
@@ -228,16 +228,23 @@ try {
           await p.shot(`seasons-worn-lobby-${language}-${size[0]}`);
         }
         await p.context.close();
-        if (name !== 'runs') continue;
-        const guest = await visit(language, size, { signedIn: false });
+        if (name !== 'runs' && name !== 'between') continue;
+        const guest = await visit(language, size, { signedIn: false }),
+          called = name === 'runs' ? 'guest' : 'guest-between';
+        /** Only while a season runs is there anything that a guest could miss. */
+        const warned = async () => {
+          await guest.sees(w[said[name]]);
+          if (name === 'runs') await guest.sees(w.guest);
+          else assert.equal(await guest.page.locator('.hub-page').getByText(w.guest).count(), 0, 'A guest is told what counts while nothing does');
+        };
         await guest.press(w.records, '.lobby');
         await guest.press(w.boards);
         await guest.press(w.season);
-        await guest.sees(w.guest);
-        await guest.picture('guest-tower');
+        await warned();
+        await guest.picture(called + '-tower');
         await guest.press(w.character);
-        await guest.sees(w.guest);
-        await guest.picture('guest-profile');
+        await warned();
+        await guest.picture(called + '-profile');
         await guest.context.close();
       }
   }

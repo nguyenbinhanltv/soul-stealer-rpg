@@ -196,7 +196,7 @@ describe('without the open world', () => {
     expect(store.board('all', null, two.begins + 2 * DAY).calendar).not.toHaveProperty('unheard');
   });
 
-  it('a season that has begun is never forgotten, and one to come can still be moved or called off', () => {
+  it('a season to come can still be moved or called off', () => {
     const store = opened(), now = FIRST + DAY;
     store.learn(terms, now);
     store.learn([one], now);
@@ -204,8 +204,40 @@ describe('without the open world', () => {
     const moved = { ...two, begins: two.begins + DAY };
     store.learn([one, moved], now);
     expect(store.board('term', null, now).calendar?.terms).toEqual([one, moved]);
-    store.learn([], now);
-    expect(store.board('term', null, now).calendar?.terms).toEqual([one]);
+  });
+
+  it('one that was called off while it could not ask ends with the next answer, and leaves nothing to the next of its number', () => {
+    const store = opened();
+    store.learn([one], FIRST - MINUTE);
+    // The open world was away from then on, and the board had to believe that the season has begun.
+    play(store, 1, 12, FIRST + HOUR);
+    expect(on(store, 'term', FIRST + HOUR)).toEqual(['Player 1: 12']);
+    // Switched off is not called off.
+    store.learn(null, FIRST + 2 * HOUR);
+    store.learn([one], FIRST + 2 * HOUR);
+    expect(on(store, 'term', FIRST + 2 * HOUR)).toEqual(['Player 1: 12']);
+    store.learn([], FIRST + 3 * HOUR);
+    expect(store.board('term', null, FIRST + 3 * HOUR)).toMatchObject({ term: null, rows: [], total: 0 });
+    expect(store.board('term', null, FIRST + 3 * HOUR)).not.toHaveProperty('calendar');
+    play(store, 1, 11, FIRST + DAY);
+    const again = { ...one, begins: FIRST + 2 * WEEK, ends: FIRST + 10 * WEEK };
+    store.learn([again], FIRST + WEEK);
+    expect(on(store, 'term', again.begins)).toEqual([]);
+    play(store, 1, 9, again.begins + MINUTE);
+    expect(on(store, 'term', again.begins + HOUR)).toEqual(['Player 1: 9']);
+  });
+
+  it('a calendar that is empty by mistake costs a season nothing', () => {
+    const store = opened();
+    store.learn(terms, FIRST);
+    play(store, 1, 10, one.ends - DAY);
+    play(store, 2, 7, two.begins + HOUR);
+    store.learn([], two.begins + 2 * HOUR);
+    play(store, 3, 8, two.begins + 3 * HOUR, 'fist');
+    store.learn(terms, two.begins + DAY);
+    expect(on(store, 'term-1', two.begins + DAY)).toEqual(['Player 1: 10']);
+    expect(on(store, 'term', two.begins + DAY)).toEqual(['Player 3: 8', 'Player 2: 7']);
+    expect(on(store, 'term', two.begins + DAY, 'fist')).toEqual(['Player 3: 8']);
   });
 
   it('switched off again it keeps every board, and counts on by the calendar it knows', () => {
@@ -255,15 +287,58 @@ describe('what came in while nobody here knew of the season', () => {
     expect(on(store, 'term', FIRST + 11 * DAY)).toEqual(['Player 1: 9']);
   });
 
+  /** What a server of the release before does with a run. */
+  const older = (file: string, who: number, wave: number, at: number) => {
+    const old = new DatabaseSync(file);
+    for (const span of ['all', weekOf(at)])
+      old
+        .prepare(`INSERT INTO bests (player, span, name, wave, points, kills, time, at) VALUES (?, ?, ?, ?, ?, 9, 280, ?)
+          ON CONFLICT (player, span) DO UPDATE SET wave = excluded.wave, points = excluded.points, at = excluded.at WHERE excluded.wave > wave`)
+        .run(player(who), span, `Player ${who}`, wave, 1000 * wave, at);
+    old.close();
+  };
   it('comes with the next look after a server of the release before has written beside this one', () => {
     const file = join(folder(), 'board.sqlite');
     const store = opened(file);
     store.learn(terms, FIRST);
-    const old = new DatabaseSync(file);
-    for (const span of ['all', weekOf(FIRST + DAY)]) old.prepare('INSERT INTO bests (player, span, name, wave, points, kills, time, at) VALUES (?, ?, ?, 7, 7000, 9, 280, ?)').run(player(4), span, 'Player 4', FIRST + DAY);
-    old.close();
+    older(file, 4, 7, FIRST + DAY);
     store.arrangeTerms(FIRST + 2 * DAY);
     expect(on(store, 'term', FIRST + 2 * DAY)).toEqual(['Player 4: 7']);
+  });
+
+  it('is looked for only since a server that knows the seasons was last at work, however long that is', () => {
+    const file = join(folder(), 'board.sqlite');
+    const before = opened(file);
+    before.learn(terms, FIRST);
+    play(before, 1, 20, FIRST + HOUR);
+    before.learn(terms, FIRST + 3 * WEEK);
+    // Somebody has taken a line away by hand. It is older than what can be missing.
+    before.shut();
+    const byHand = new DatabaseSync(file);
+    byHand.exec("DELETE FROM bests WHERE span LIKE '%term-1'");
+    byHand.close();
+    older(file, 1, 5, FIRST + 3 * WEEK + DAY);
+    older(file, 1, 9, FIRST + 4 * WEEK);
+    older(file, 2, 8, one.ends - 1);
+    older(file, 3, 30, one.ends);
+    const now = one.ends + 40 * DAY, after = opened(file);
+    after.arrangeTerms(now);
+    expect(on(after, 'term-1', now)).toEqual(['Player 1: 9', 'Player 2: 8']);
+    // That server goes on for a moment, and the calendar comes in meanwhile.
+    after.learn(terms, now);
+    older(file, 4, 6, now + MINUTE);
+    after.arrangeTerms(now + HOUR);
+    expect(on(after, 'term', now + HOUR)).toEqual(['Player 4: 6']);
+  });
+
+  it('is found in an export of a server that had no seasons', () => {
+    const from = opened(), store = opened();
+    play(from, 1, 10, FIRST - DAY);
+    play(from, 1, 8, FIRST + DAY, 'fist');
+    store.learn(terms, FIRST + 2 * DAY);
+    store.restoreExport([...from.export()].flat());
+    expect(on(store, 'term', FIRST + 2 * DAY)).toEqual(['Player 1: 8']);
+    expect(on(store, 'term', FIRST + 2 * DAY, 'fist')).toEqual(['Player 1: 8']);
   });
 
   it('comes along in a copy and in an export', () => {
