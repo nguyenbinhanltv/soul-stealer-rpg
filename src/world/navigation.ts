@@ -1,6 +1,7 @@
 import type { Area } from './build';
 import { camps, winterCamps, distance, lakePlaces, marks, offset, stones, toward, trails, type Point } from './shore';
 import { HZ } from './protocol';
+import { type Saying, say, spot } from './say';
 
 export type Terrain = { area: Area; winter: boolean; iceOpen: boolean };
 export type Walk = {
@@ -127,22 +128,22 @@ export function startWalk(point: Point, target: string, t: Terrain, tick: number
     return { target, path, terrain: terrainId(t), attempts: 0, since: tick, last: { x: point.x, z: point.z } };
 }
 /** Computes a direction only. Movement still goes through normal server collisions. */
-export function steer(p: Point, walk: Walk, t: Terrain, tick: number): Point | string {
+export function steer(p: Point, walk: Walk, t: Terrain, tick: number): Point | Saying {
   if (distance(p, walk.last) >= 0.5) {
     walk.last = { x: p.x, z: p.z };
     walk.since = tick;
   }
   const stuck = tick - walk.since >= 3 * HZ;
   if (terrainId(t) !== walk.terrain || stuck) {
-    if (stuck && ++walk.attempts > 2) return 'Đường bị chắn · Hãy chọn lối khác';
+    if (stuck && ++walk.attempts > 2) return say('tidings.wayBlocked');
     walk.path = routeTo(p, walk.target, t);
-    if (!walk.path.length) return 'Đường đã khép · Xem bản đồ';
+    if (!walk.path.length) return say('tidings.wayShut');
     walk.since = tick;
     walk.terrain = terrainId(t);
   }
   while (walk.path.length && distance(p, walk.path[0]) < 0.45) walk.path.shift();
   const next = walk.path[0];
-  if (!next) return 'Đã đến ' + marks(t.area)[walk.target].label;
+  if (!next) return say('tidings.reached', { place: spot(t.area, walk.target) });
   const d = distance(p, next);
   return { x: (next.x - p.x) / d, z: (next.z - p.z) / d };
 }
@@ -160,10 +161,10 @@ export function startFollow(point: Point, target: string, friend: Point, t: Terr
     };
 }
 /** Like `steer`, for a walk to somebody who may move. Returns why it ended, or nothing on arrival. */
-export function follow(p: Point, walk: Walk, friend: Point, t: Terrain, tick: number): Point | string | undefined {
+export function follow(p: Point, walk: Walk, friend: Point, t: Terrain, tick: number): Point | Saying | undefined {
   const after = walk.after!;
   if (distance(p, friend) <= beside) return;
-  if (tick >= after.until) return 'Đồng đội còn đi xa · Đã dừng dẫn đường';
+  if (tick >= after.until) return say('tidings.mateTooFar');
   if (distance(p, walk.last) >= 0.5) {
     walk.last = { x: p.x, z: p.z };
     walk.since = tick;
@@ -172,12 +173,12 @@ export function follow(p: Point, walk: Walk, friend: Point, t: Terrain, tick: nu
   const stuck = tick - walk.since >= 3 * HZ,
     changed = terrainId(t) !== walk.terrain;
   if (tick - after.sought >= seekEvery && (stuck || changed || !walk.path.length || distance(friend, after.at) > 1)) {
-    if (stuck && ++walk.attempts > 2) return 'Đường bị chắn · Hãy chọn lối khác';
+    if (stuck && ++walk.attempts > 2) return say('tidings.wayBlocked');
     if (stuck) walk.since = tick;
     walk.path = routeTo(p, friend, t);
     walk.terrain = terrainId(t);
     walk.after = { ...after, at: { x: friend.x, z: friend.z }, sought: tick };
-    if (!walk.path.length) return 'Đường đã khép · Xem bản đồ';
+    if (!walk.path.length) return say('tidings.wayShut');
   }
   const next = walk.path[0];
   if (!next) return { x: 0, z: 0 };

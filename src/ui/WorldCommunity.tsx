@@ -1,10 +1,10 @@
-import { voiceOf } from '../world/voice';
 import { useEffect, useState } from 'react';
 import { useT } from '../i18n/useT';
 import {
   complaints,
   crests,
   dayparts,
+  dayOf,
   dyes,
   exhibits,
   greetings,
@@ -20,6 +20,7 @@ import {
   type GuildListing,
   type Report,
 } from '../world/community';
+import { readSaid } from '../world/say';
 import { guildRead, type Cut } from '../world/pages';
 import { feeQuestions, refundReasons, remaining } from '../world/market';
 import { display, memories } from '../world/heritage';
@@ -31,6 +32,7 @@ import { Confirm, useAsk } from './parts/Confirm';
 import { atDock, ToDock } from './parts/Dock';
 import { Opening } from './parts/Opening';
 import { tap } from './parts/tap';
+import { useWords } from './words';
 import type { AdventureProps } from './WorldAdventure';
 import { Lend } from './WorldLend';
 import { BooksReport, ParcelCase } from './WorldParcel';
@@ -119,7 +121,8 @@ function Hours({ label, value = 0, busy, save }: HoursProps) {
 /** Lines of the history that show before somebody asks for the rest. */
 const recent = 8;
 export function WorldCommunity({ hero: h, hall: v, frame, send, self, track, busy, tab: first }: AdventureProps) {
-  const t = useT('world');
+  const t = useT('world'),
+    words = useWords(h);
   const act = useHall(send);
   const directory = useDirectory(act, v?.look.find);
   const [tab, set] = useState(first ?? (frame.run ? 'Quanh đây' : 'Bang hội')),
@@ -491,9 +494,10 @@ export function WorldCommunity({ hero: h, hall: v, frame, send, self, track, bus
                   </>
                 )}
                 <p className="settings__label">Sổ thay đổi</p>
-                {g.log.slice(0, whole ? undefined : recent).map((line, i) => (
-                  <p key={i}>{line}</p>
-                ))}
+                {g.log.slice(0, whole ? undefined : recent).map((line, i) => {
+                  const said = readSaid(v.told?.[i]);
+                  return <p key={i}>{said ? dayOf(line) + words(said) : line}</p>;
+                })}
                 {!whole && g.log.length > recent && <Button onClick={() => unroll(true)}>Xem cả sổ</Button>}
                 {rank === 3
                   ? g.closing
@@ -504,7 +508,7 @@ export function WorldCommunity({ hero: h, hall: v, frame, send, self, track, bus
             ))}
           {page === 'Quanh đây' && (
             <>
-              {!v.near.length && <p>{voiceOf(h)('Chưa có kiếm sĩ khác trong vòng 32 m.')}</p>}
+              {!v.near.length && <p>Chưa có nhân vật khác trong vòng 32 m.</p>}
               {v.near.map((p) => (
                 <div className="world-recipe" key={p.id}>
                   <p>

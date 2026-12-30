@@ -1,6 +1,6 @@
 import * as T from 'three';
 import type { Frame } from '../../world/protocol';
-import { boatMark, court } from '../../world/runs';
+import { boatOf, court } from '../../world/runs';
 import { distance, offset, pt, toward, type Point } from '../../world/shore';
 import { tau } from './ground';
 import type { Land } from './land';
@@ -58,7 +58,7 @@ export class Hall {
     this.root.visible = !!run || !!frame?.duel?.war;
     if (!this.root.visible) return;
     this.launch.visible = run?.kind === 'palace';
-    const led = run?.marks.find((m) => m.label === boatMark);
+    const led = run && boatOf(run.marks);
     this.sail(led, dt);
     this.altar.forEach((node, i) => {
       const mark = run?.marks[i] ?? frame?.duel?.lights[i];

@@ -31,6 +31,8 @@ import {
   isRelic,
   jades,
   lordName,
+  lordNumber,
+  lordOf,
   lords,
   owned,
   picks,
@@ -46,12 +48,14 @@ import {
   type Relic,
   type Robe,
 } from '../../src/world/relics';
+import { lordKinds } from '../../src/world/lords';
 import { passage, type Dungeon, type Passage } from '../../src/world/runs';
 import { offset, places, pt } from '../../src/world/shore';
 import { add, work } from '../../src/world/workshop';
 import { equip, Zone, type Mob } from '../../src/world/zone';
 import { isolated } from './isolated';
 import { stage as setUp } from './stage';
+import { spoken } from './spoken';
 
 const before = features.filter((f) => f !== 'relics');
 const forge = { ...places.forge, area: 'shore' as const };
@@ -61,11 +65,12 @@ function hero(calling: Calling = 'sword', flags: readonly (typeof features)[numb
   unlock(h, [...flags], 0);
   return h;
 }
+const everyLord = Array.from({ length: lords }, (_, lord) => lord);
 /** Somebody who has beaten every lord and picked the whole first set. */
 function rich(calling: Calling = 'sword', worn: { robe?: Robe; jade?: Jade } = {}) {
   const h = hero(calling);
   h.quests.push('gate', 'kiln', 'palace', 'warden');
-  Object.assign(h.journey!.relics!, { won: [0, 1, 2, 3, 4], own: [...firstSet], forest: forestNeed });
+  Object.assign(h.journey!.relics!, { won: everyLord, own: [...firstSet], forest: forestNeed });
   Object.assign(h.presets[0], worn);
   return h;
 }
@@ -77,10 +82,10 @@ const win = (kind: Dungeon, step: number, id = 'a', guests: string[] = []): Pass
 });
 
 it('has two places with one sentence for each piece, the same one on the page and in every receipt', () => {
-  expect(Object.keys(robes)).toHaveLength(5);
-  expect(Object.keys(jades)).toHaveLength(4);
+  expect(Object.keys(robes)).toHaveLength(6);
+  expect(Object.keys(jades)).toHaveLength(6);
   expect(firstSet.map((id) => relics[id].place).sort()).toEqual(['jade', 'jade', 'robe', 'robe']);
-  expect(Array.from({ length: lords }, (_, lord) => treasureOf(lord))).toEqual(['ember', 'shade', 'ferry', 'twin', 'bell']);
+  expect(everyLord.map(treasureOf)).toEqual(['ember', 'shade', 'ferry', 'twin', 'bell', 'tide', 'bone', 'veil']);
   for (const id of relicIds) {
     const { name, rule, takes } = relics[id];
     expect([vietnamese[id], vietnamese[`${id}Rule`]]).toEqual([name, rule]);
@@ -113,7 +118,7 @@ it('opens nothing and changes no number, page or blow while the feature is off, 
       const { before: a, after: b } = previewCraft(h, 'sun');
       expect(card(a, b)).not.toMatch(/Mất|Áo/);
       h.quests.push('warden');
-      expect(passage(h, 'a', win('kiln', 0))).toMatch(/Đã lưu ải 2$/);
+      expect(spoken(passage(h, 'a', win('kiln', 0)))).toMatch(/Đã lưu ải 2$/);
     }
   }
 });
@@ -130,7 +135,7 @@ it('lets one person alone pick the whole first set, on either way of hunting and
   for (let i = 0; i < forestNeed + 5; i++) kill(i % 6);
   expect(h.journey!.relics!.forest).toBe(forestNeed);
   expect(picks(h)).toBe(1);
-  expect(applyRelic(h, 'take:leaf')).toBe('Đã nhận và mặc Áo Lá Trúc');
+  expect(spoken(applyRelic(h, 'take:leaf'))).toBe('Đã nhận và mặc Áo Lá Trúc');
   expect([picks(h), wornRelics(h)]).toEqual([0, { robe: 'leaf', jade: undefined }]);
   expect(() => applyRelic(h, 'take:cloud')).toThrow('Chưa có lượt chọn');
   // Two lamps stand in for the gate, for whoever has nobody to break it with.
@@ -145,6 +150,8 @@ it('lets one person alone pick the whole first set, on either way of hunting and
   expect(deeds.every((d) => deedDone(h, d))).toBe(true);
   for (const id of ['cloud', 'drop', 'calm']) applyRelic(h, 'take:' + id);
   expect(picks(h)).toBe(0);
+  // The lords of the Tower come after these, each behind a door of his own.
+  for (const kind of lordKinds) passage(h, 'a', win(kind, 0));
   expect(owned(h).sort()).toEqual([...relicIds].sort());
   for (const id of firstSet) expect(() => applyRelic(h, 'take:' + id)).toThrow('Không chọn được món này');
   expect(() => applyRelic(h, 'take:ember')).toThrow('Không chọn được món này');
@@ -153,15 +160,15 @@ it('lets one person alone pick the whole first set, on either way of hunting and
 it('gives the treasure and the soul of a lord with the first victory and never again, also to a helper', () => {
   const h = hero();
   h.quests.push('warden');
-  expect(passage(h, 'a', win('kiln', 0))).toBe(
+  expect(spoken(passage(h, 'a', win('kiln', 0)))).toBe(
     'Thợ giữ than · +20 tu vi · +5 tro · Đã lưu ải 2 · Nhận Áo Giữ Than và Hồn Thợ giữ than',
   );
   expect([owned(h), waitingSouls(h)]).toEqual([['ember'], [0]]);
-  expect(passage(h, 'a', win('kiln', 0))).not.toContain('Nhận');
-  expect(passage(h, 'a', win('kiln', 1, 'a', ['a']))).toContain('Đã giúp đồng đội · Nhận Áo Bóng Lò và Hồn Bóng lò');
+  expect(spoken(passage(h, 'a', win('kiln', 0)))).not.toContain('Nhận');
+  expect(spoken(passage(h, 'a', win('kiln', 1, 'a', ['a'])))).toContain('Đã giúp đồng đội · Nhận Áo Bóng Lò và Hồn Bóng lò');
   // Whoever did too little gets nothing, and so does nobody for a fight that was lost.
   h.quests.push('kiln');
-  expect(passage(h, 'a', { ...win('palace', 0), earned: [] })).toContain('Chưa đủ công');
+  expect(spoken(passage(h, 'a', { ...win('palace', 0), earned: [] }))).toContain('Chưa đủ công');
   passage(h, 'a', { ...win('palace', 0), won: false });
   expect(h.journey!.relics!.won).toEqual([0, 1]);
   // Opening the book again and again finds the same.
@@ -185,22 +192,41 @@ it('remembers the lords who fell before there was a book', () => {
   expect(h.journey!.relics!.won).toEqual([0, 1, 2, 3, 4]);
 });
 
+it('reads the numbers of the old books, whatever the fights are called now', () => {
+  expect(lordNumber).toMatchObject({ keeper: 0, shade: 1, ferryman: 2, twins: 3, bell: 4 });
+  expect(new Set(Object.values(lordNumber)).size).toBe(lords);
+  expect([0, 1, 2, 3, 4].map((lord) => [lordOf(lord), lordName(lord), treasureOf(lord)])).toEqual([
+    ['keeper', 'Thợ giữ than', 'ember'],
+    ['shade', 'Bóng lò', 'shade'],
+    ['ferryman', 'Người đưa đò', 'ferry'],
+    ['twins', 'Đôi hộ đăng', 'twin'],
+    ['bell', 'Chủ chuông', 'bell'],
+  ]);
+  expect([lordOf(-1), lordOf(99), treasureOf(99)]).toEqual([undefined, undefined, undefined]);
+  // A book as it was saved before the fights had names.
+  const h = hero();
+  h.journey!.relics = JSON.parse('{"won":[1,3],"taken":[3],"own":["leaf"],"forest":12}');
+  unlock(h, [...features], 0);
+  expect(h.journey!.relics).toEqual({ won: [1, 3], taken: [3], own: ['leaf'], forest: 12 });
+  expect([owned(h), waitingSouls(h)]).toEqual([['leaf', 'shade', 'twin'], [1]]);
+});
+
 it('takes a soul in once, anywhere out of a fight, for one percent of health each and for every calling', () => {
   for (const calling of callings) {
     const h = rich(calling),
       { max, power, poise, tempo } = resolveHero(h);
     for (let lord = 0; lord < lords; lord++) {
-      expect(journeyCommand(h, far, 'relic:soul:' + lord, 0)).toBe('Đã hấp thụ ' + soulName(lord) + ' · +1% HP tối đa');
+      expect(spoken(journeyCommand(h, far, 'relic:soul:' + lord, 0))).toBe('Đã hấp thụ ' + soulName(lord) + ' · +1% HP tối đa');
       expect(resolveHero(h)).toMatchObject({ max: Math.round(max * (1 + (lord + 1) / 100)), power, poise, tempo });
       expect(() => journeyCommand(h, far, 'relic:soul:' + lord, 0)).toThrow('Đã hấp thụ hồn này');
     }
-    for (const bad of ['5', '-1', '', '1.0', '00', 'x']) expect(() => applyRelic(h, 'soul:' + bad)).toThrow('Chưa có hồn này');
+    for (const bad of [String(lords), '-1', '', '1.0', '00', 'x']) expect(() => applyRelic(h, 'soul:' + bad)).toThrow('Chưa có hồn này');
     // Another calling is still the same person.
     const next = callings.find((c) => c !== calling)!;
     changeCalling(h, next, 0);
     unlock(h, [...features], 0);
     expect(waitingSouls(h)).toEqual([]);
-    expect(resolveHero(h).max).toBe(Math.round(resolveHero(hero(next)).max * 1.05));
+    expect(resolveHero(h).max).toBe(Math.round(resolveHero(hero(next)).max * (1 + lords / 100)));
     const { parts } = strength(h);
     expect(parts.at(-1)).toMatchObject({ source: 'soul', power: 0, tempo: 0, poise: 0 });
   }
@@ -222,17 +248,17 @@ it('keeps all sources together under the ceiling without holding anybody back', 
         h.journey!.book.passed = doors.length;
         for (const item of h.journey!.bench!.items) item.level = 9;
         const bare = strength(h).total;
-        h.journey!.relics!.taken = [0, 1, 2, 3, 4];
+        h.journey!.relics!.taken = [...everyLord];
         for (const robe of [undefined, ...Object.keys(robes)] as (Robe | undefined)[])
           for (const jade of [undefined, ...Object.keys(jades)] as (Jade | undefined)[]) {
             Object.assign(h.presets[0], { robe, jade });
             const { total, parts } = strength(h);
             expect(1000 + parts.reduce((sum, p) => sum + p.worth, 0)).toBe(total);
-            expect(total / bare).toBeCloseTo(1.05, 2);
+            expect(total / bare).toBeCloseTo(1 + lords / 100, 2);
             most = Math.max(most, total);
           }
       }
-  expect(most).toBe(1877);
+  expect(most).toBe(1929);
   expect(most).toBeLessThan(ceiling);
 });
 
@@ -240,7 +266,7 @@ it('changes robe and jade only at the forge, set by set, and brings them along t
   const h = rich();
   h.xp = 6000;
   expect(() => journeyCommand(h, far, 'relic:wear:ember', 0)).toThrow('Trở về lò rèn');
-  expect(journeyCommand(h, forge, 'relic:wear:ember', 0)).toBe('Đang dùng Áo Giữ Than');
+  expect(spoken(journeyCommand(h, forge, 'relic:wear:ember', 0))).toBe('Đang dùng Áo Giữ Than');
   journeyCommand(h, forge, 'relic:wear:bell', 0);
   craft(h, 'preset-1');
   expect(wornRelics(h)).toEqual({});
@@ -316,6 +342,55 @@ for (const calling of callings) {
       child = gate.z.spawn('husk', offset(gate.p, 0, 6), true);
     for (let i = 0; i < HZ; i++) gate.step();
     expect(child.target).toBe('u');
+  });
+  it('Ngọc Hồ Ly shakes off with a dash whoever is after him, once he has struck nobody for four seconds · ' + calling, () => {
+    const flees = (jade?: Jade) => {
+      const s = at({ jade }),
+        { m, p } = s;
+      Object.assign(m, offset(p, 0, 5), { home: offset(p, 0, 5) });
+      for (let i = 0; i < HZ; i++) s.step();
+      expect(m.target).toBe('u');
+      s.step(key.dash, 0, -1);
+      for (let i = 0; i < 2 * HZ; i++) s.step();
+      return { ...s, was: m.target };
+    };
+    expect(flees().was).toBe('u');
+    const s = flees('veil');
+    expect(s.was).toBe('');
+    // It never finds him again by itself, however near he stands, and it does as soon as he has struck it.
+    const comes = () => Object.assign(s.m, offset(s.p, s.p.face, 1.2));
+    comes();
+    for (let i = 0; i < HZ; i++) s.step();
+    expect(s.m.target).toBe('');
+    comes();
+    s.step(key.slash);
+    for (let i = 0; i < 2 * HZ; i++) s.step();
+    expect(s.m.target).toBe('u');
+    // Whoever is about to strike does not lose him either.
+    const other = at({ jade: 'veil' });
+    Object.assign(other.m, offset(other.p, 0, 2), { home: offset(other.p, 0, 2), next: 0 });
+    for (let i = 0; i < 5 * HZ && !other.m.warn; i++) other.step();
+    expect(other.m.warn).toBeGreaterThan(0);
+    other.step(key.dash, 0, -1);
+    for (let i = 0; i < 2 * HZ; i++) other.step();
+    expect(other.m.target).toBe('u');
+    // It goes after him while he fights, however often he dashes, and so does one that he has not struck himself.
+    const flee = () => {
+      for (const m of [s.m, late]) Object.assign(m, { warn: 0, next: s.z.t + 5 * HZ });
+      s.p.dash = 0;
+      s.step(key.dash, 0, -1);
+      for (let i = 0; i < HZ / 2; i++) s.step();
+      return [s.m.target, late.target];
+    };
+    const late = s.z.spawn('husk', offset(s.p, 0, 6));
+    Object.assign(s.m, { hp: s.m.max, warn: 0, next: s.z.t + 5 * HZ });
+    comes();
+    s.step(key.slash);
+    for (let i = 0; i < HZ; i++) s.step();
+    expect(flee()).toEqual(['u', 'u']);
+    // Once he has let everybody be, the next dash rids him of both.
+    for (let i = 0; i < 4 * HZ; i++) s.step();
+    expect(flee()).toEqual(['', '']);
   });
   it('Áo Mây Trôi gives the dash back with a perfect guard, and only that · ' + calling, () => {
     for (const [robe, free] of [[undefined, false], ['cloud', true]] as const) {
@@ -635,13 +710,13 @@ it('tells whoever may pick a piece, once with the deed and at the forge until it
   const h = hero();
   h.quests.push('bamboo', 'warden');
   const said = grant(h, { kind: 'gate', source: randomUUID() }, () => 0.9);
-  expect(said).toContain(' · Được chọn một áo hoặc ngọc');
-  expect(grant(h, { kind: 'gate', source: randomUUID() }, () => 0.9)).not.toContain('Được chọn');
+  expect(spoken(said)).toContain(' · Được chọn một áo hoặc ngọc');
+  expect(spoken(grant(h, { kind: 'gate', source: randomUUID() }, () => 0.9))).not.toContain('Được chọn');
   const at = (tab: string) => page(Forge, h, { tab, setTab() {} });
   expect(at('Trang bị')).toContain('|Áo và ngọc · 1 món đang chờ bạn.|');
   applyRelic(h, 'take:leaf');
   expect(at('Trang bị')).not.toContain('đang chờ bạn');
-  expect(passage(h, 'a', win('kiln', 1))).toMatch(/Hoàn tất .* · Được chọn một áo hoặc ngọc$/);
+  expect(spoken(passage(h, 'a', win('kiln', 1)))).toMatch(/Hoàn tất .* · Được chọn một áo hoặc ngọc$/);
   // Both the pick of the dungeon and the soul of its lord wait now.
   expect(at('Kiếm kỹ')).toContain('|Áo và ngọc · 2 món đang chờ bạn.|');
 });
@@ -670,8 +745,8 @@ it('shows the card wherever gear changes, and the way to each piece on its page'
   const all = page(WorldRelics, h);
   for (const id of relicIds) expect(all).toContain(relics[id].name + '|');
   for (const id of relicIds) expect(all).toContain(relics[id].rule);
-  expect(all).toContain('Đã hấp thụ 1/5');
-  expect(all.match(/\|Hấp thụ\|/g)).toHaveLength(4);
+  expect(all).toContain('Đã hấp thụ 1/' + lords);
+  expect(all.match(/\|Hấp thụ\|/g)).toHaveLength(lords - 1);
   const poor = page(WorldRelics, hero());
   for (let lord = 0; lord < lords; lord++) expect(poor).toContain('Thắng ' + lordName(lord));
   expect(poor).not.toMatch(/\|(Hấp thụ|Mang vào|Chọn)\|/);
@@ -685,7 +760,7 @@ it('shows the card wherever gear changes, and the way to each piece on its page'
   h.journey!.bench!.waiting.push({ ...h.journey!.bench!.items[0], id: 'r9' });
   expect(page(WorldWorkshop, h)).toContain('Nhận vào kho');
   h.journey!.relics!.taken = [0, 1];
-  expect(page(Training, h, { page: 'stats' })).toContain('Hồn thủ lĩnh · Đã hấp thụ 2/5|+3 HP');
+  expect(page(Training, h, { page: 'stats' })).toContain('Hồn thủ lĩnh · Đã hấp thụ 2/' + lords + '|+3 HP');
 });
 it('plays the scene of a soul once, with the health before and after, and a way out of it', () => {
   const h = rich(),
@@ -769,7 +844,9 @@ it.skipIf(!url)('takes a soul in once in two tabs, after a lost answer and throu
       ['taken', [0, 0], [0], 1, 1],
       ['taken', [0, 3], [0], 1, 1],
       ['won', [0, 1], [0], 0, 1],
-      ['won', [0, 7], [0], 1, 1],
+      ['won', [0, 7], [0], 0, 1],
+      // A number that belongs to nobody.
+      ['won', [0, lords], [0], 1, 1],
       ['own', ['leaf'], [], 1, 1],
       ['own', ['ember'], [], 1, 1],
       ['forest', 200, 0, 0, 0],

@@ -3,10 +3,11 @@
  * ronin's feet. While he is in danger himself, no stroke outshines the warning.
  */
 import { MathUtils, Vector3, type PerspectiveCamera } from 'three';
-import type { SimState, TelegraphState } from '../../game/types';
+import type { SimState } from '../../game/types';
 import type { Print } from './inks';
 import { lerp, smooth } from './math';
 import { RUNG } from './ribbons';
+import type { Sign } from './telegraphs';
 
 /**
  * What is left of a stroke before somebody who winds up, by his radius in metres: a small one could vanish behind the head of a
@@ -44,13 +45,17 @@ interface Foe {
 }
 
 /** Whether somebody stands inside a red field, or so close to it that he may well think so. */
-export function threatens({ facing, halfAngle, radius, shape, width, x, z }: TelegraphState, at: { x: number; z: number }): boolean {
+export function threatens({ facing, halfAngle, radius, shape, width, x, z }: Sign, at: { x: number; z: number }): boolean {
   const dx = at.x - x;
   const dz = at.z - z;
   const ahead = dx * Math.sin(facing) + dz * Math.cos(facing);
   const aside = Math.abs(dx * Math.cos(facing) - dz * Math.sin(facing));
   if (shape === 'line') return ahead > -ROOM && ahead < radius + ROOM && aside < width / 2 + ROOM;
   const distance = Math.hypot(dx, dz);
+  if (shape === 'band') {
+    const round = Math.min(halfAngle, Math.atan2(aside, ahead));
+    return Math.hypot(aside - radius * Math.sin(round), ahead - radius * Math.cos(round)) < width / 2 + ROOM;
+  }
   if (distance > radius + ROOM) return false;
   // Outside a sector it is the way to its nearer side that counts.
   const beyond = Math.atan2(aside, ahead) - halfAngle;
@@ -99,7 +104,7 @@ export class Clear {
   }
 
   /** The open world has the same attack geometry but no local enemy simulation. */
-  ground(dt: number, root: Vector3, player: { x: number; z: number; threatId: number }, telegraphs: readonly TelegraphState[]): void {
+  ground(dt: number, root: Vector3, player: { x: number; z: number; threatId: number }, telegraphs: readonly Sign[]): void {
     this.root.copy(root);
     const danger = player.threatId !== 0 || telegraphs.some((field) => field.duration - field.time < LAST && threatens(field, player));
     this.calm = MathUtils.damp(this.calm, danger ? 0 : 1, danger ? MINDS : FORGETS, dt);

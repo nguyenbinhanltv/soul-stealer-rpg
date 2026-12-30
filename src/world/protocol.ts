@@ -1,5 +1,6 @@
 import type { Area, Hero, Family, Weapon } from './build';
 import type { Calling } from './callings';
+import type { Saying } from './say';
 import type { boarding, Point } from './shore';
 import type { Slot } from '../slots';
 /** The newest one. It has four skills, tells whose each event is, and gives every circle a number. */
@@ -27,7 +28,7 @@ export type Intent =
   | { op: 'pong'; nonce: number }
   | { op: 'sync' | 'leave' };
 export type Request = Intent & { seq: number; epoch: string };
-export type Kind = 'ronin' | 'husk' | 'wisp' | 'brute' | 'gate' | 'warden' | 'dummy';
+export type Kind = 'ronin' | 'husk' | 'wisp' | 'brute' | 'gate' | 'warden' | 'dummy' | 'dragon' | 'giant' | 'fox';
 export type Pose = Point & {
   id: string;
   kind: Kind;
@@ -144,7 +145,7 @@ export type Member = Point & {
   craft?: string;
 };
 /** `from` lets the region forget a call once its sender has left the party. */
-export type Signal = Point & { text: string; area: Area; from?: string };
+export type Signal = Point & { text: string; said?: Saying; area: Area; from?: string };
 export type GateInfo = {
   result?: 'won' | 'lost';
   share?: 'full' | 'late' | 'effort' | 'missed';
@@ -182,6 +183,8 @@ export type Frame = {
   riding?: boolean;
   animals?: import('./animals').AnimalRow[];
   petHint?: string;
+  /** The same as a code. */
+  found?: Saying;
   walking?: string;
   /** In the arena, waiting or fighting, and in no region. */
   arena?: true;
@@ -234,6 +237,8 @@ export type Frame = {
   auto: boolean;
   dead: number;
   fallen?: string;
+  /** The same as a code. */
+  fell?: Saying;
   blessing?: number;
   ambushes?: number[];
   combat: boolean;
@@ -242,18 +247,21 @@ export type Frame = {
   shards: number;
   held: boolean;
 };
+/** What the server says, as codes and what goes into them. The sentence is for a page from before the codes, and for one
+ * that does not know the code. A server from before them sends the sentence alone. */
+export type Spoken = { message: string; said?: Saying[] };
 export type Reply =
   | Frame
-  | { op: 'welcome'; me: string; epoch: string; hero: Hero; receipt: string; at?: number }
+  | { op: 'welcome'; me: string; epoch: string; hero: Hero; receipt: string; said?: Saying[]; at?: number }
   | { op: 'hall'; view: import('./community').HallView }
   | { op: 'arena'; view: import('./versus').ArenaView }
   | { op: 'friends'; view: import('./versus').FriendsView }
-  | { op: 'hero'; hero: Hero; message: string }
-  | { op: 'notice'; message: string; refused?: true }
+  | ({ op: 'hero'; hero: Hero } & Spoken)
+  | ({ op: 'notice'; refused?: true } & Spoken)
   | { op: 'saving'; active: boolean }
   | { op: 'team'; members: Member[]; invite?: { name: string; id: string }; ping?: Signal }
   | { op: 'ping'; nonce: number }
-  | { op: 'blocked'; message: string };
+  | ({ op: 'blocked' } & Spoken);
 export const label: Record<Kind, string> = {
   husk: 'Xác đuối',
   brute: 'Thạch quỷ',
@@ -261,5 +269,8 @@ export const label: Record<Kind, string> = {
   gate: 'Quỷ Môn',
   warden: 'Thạch Vệ',
   dummy: 'Hình nhân',
+  dragon: 'Giao Long',
+  giant: 'Vạn Cốt',
+  fox: 'Cửu Vĩ Hồ',
   ronin: 'Kiếm sĩ',
 };

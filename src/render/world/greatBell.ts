@@ -1,6 +1,6 @@
 /**
  * Hồng Chung in its rack. It swings by its own weight after whatever hit it, and
- * the words cut into the bronze fill with light, from the lip up, as it gathers its voice.
+ * the signs cut into the bronze fill with light, from the lip up, as it gathers its voice.
  */
 import { MathUtils, Matrix4, Mesh, ShaderMaterial, UniformsLib, UniformsUtils, type BufferGeometry, type MeshStandardMaterial, type Object3D } from 'three';
 import { TOLL } from '../../game/config';
@@ -93,6 +93,7 @@ export function createGreatBell(ctx: RenderContext): SceneSystem {
   const rack = assets.parts('bell', 'bell_rack').filter((part) => !env.air || !grainOf(part.material as MeshStandardMaterial)).map((part) => {
     const mesh = show(new Mesh(part.geometry, styled(part, 0.6)), true);
     mesh.name = 'bell_rack';
+    env.kept?.hold(mesh);
     mesh.updateMatrix();
     mesh.matrixAutoUpdate = false;
     return mesh;

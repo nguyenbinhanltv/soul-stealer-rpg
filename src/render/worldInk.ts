@@ -1,5 +1,5 @@
 import type { Strength } from '../engine/settings';
-import type { TelegraphState } from '../game/types';
+import type { Sign } from './vfx/telegraphs';
 import type { Effect } from '../world/protocol';
 import type { Point } from '../world/shore';
 import { FAMILY_COLORS, HOSTILE_COLOR, SLASH_COLOR, SOUL_COLOR } from './palette';
@@ -33,7 +33,7 @@ export class WorldInk {
   hit(e: Effect, born: number) {
     if (!e.remote && e.type === 'hit' && e.amount && this.hits.length < 24) this.hits.push({e, born});
   }
-  draw(time: number, p: Point, fields: readonly TelegraphState[]) {
+  draw(time: number, p: Point, fields: readonly Sign[]) {
     for (let i = this.hits.length - 1; i >= 0; i--) {
       const {e, born} = this.hits[i];
       const age = (time - born) / duration;

@@ -63,6 +63,9 @@ Cờ `falls` trong `WORLD_FEATURES` bật phần này, mặc định tắt. Khi 
   | Tướng giữ chuông (ải săn) | Quét rộng thì choáng nặng, Chấn địa thì ngã |
   | Đôi quỷ canh (ải săn) | Nhát chém gây choáng nặng, cú nện gây ngã |
   | Chủ đèn ma (ải săn) | Chỉ trúng đòn, vì đạn hồn không phải đòn nặng |
+  | Giao Long (cờ `lords`) | Trồi lên từ dưới nước, cả thân lẫn đuôi, thì ngã. Lăn thân thì choáng nặng. Cú đớp và cơn lũ chỉ trúng đòn |
+  | Vạn Cốt (cờ `lords`) | Vỗ hai tay thì ngã. Quét cánh tay thì choáng nặng. Tay giáng, tay đào, cú gặm và lồng xương chỉ trúng đòn |
+  | Cửu Vĩ Hồ (cờ `lords`) | Cú vồ và cú lao từ trong sương thì ngã. Đuôi quất thì choáng nặng. Lửa chỉ trúng đòn |
 
 - **Đang ngã hay choáng thì không đi, không đánh, không đỡ được.** Bấm sớm chém và phi kiếm vẫn được nhớ như thường. Bấm sớm lướt chỉ được nhớ khi vùng bật `WORLD_AREA_PREVIEW`, bản công khai đang tắt. Vì vậy nút Lướt đếm ngược tới đúng lúc lướt ra được (`dashIn`).
 - **Đứng dậy rồi thì miễn cả hai** trong 3 giây, ở Võ Đài là 6 giây. Đòn vẫn gây sát thương và trúng đòn nhẹ. `tests/world/downs.test.ts` cho đối thủ ra đòn ở mọi nhịp để thử giữ một người dưới đất.
@@ -115,7 +118,7 @@ Số nằm ở [`crafts/fist.ts`](../../src/world/crafts/fist.ts), luật ở [`
 | Q | **Song Kình** như cũ, máy quay đẩy ở đòn hai | Hồi như cũ | Như cũ | Lao hết 5 m theo hướng đang lái, không lái thì theo hướng nhìn |
 | E | **Hộ Thể:** chặn mọi đòn từ nửa vòng trước mặt, đi 60% tốc độ | Hồi 10 giây | Lướt, ngã hoặc choáng nặng thì mất thế và mất nấc | Vẫn dựng |
 | E | **Phát Kình,** thay Hộ Thể khi đang dựng thế. Đủ ba nấc thì tự ra | Đang Hộ Thể | Trước khung 8 | Vẫn ra |
-| R | **Địa Chấn:** dập đất, nổ lần hai 90 khung sau ở đúng chỗ cũ, cả hai lần làm ngã | Vòng quanh nút đầy nhờ đòn trúng | Trước khung 24, mất nửa vòng. Sau đó lần nổ hai vẫn tới, trừ khi người dùng chết | Vẫn dập |
+| R | **Địa Chấn:** dập đất, nổ lần hai 90 khung sau ở đúng chỗ cũ, cả hai lần làm ngã địch nhỏ | Vòng quanh nút đầy nhờ đòn trúng | Trước khung 24, mất nửa vòng. Sau đó lần nổ hai vẫn tới, trừ khi người dùng chết | Vẫn dập |
 | F | **Liên Hoàn:** hai quyền thấp, rồi đòn kết theo chiêu vừa trúng, mang hệ của chiêu đó | Một chiêu vừa trúng trong 4 giây | Mất các nhịp sau, cửa sổ không mở lại | Vẫn ra theo hướng nhìn |
 
 | Vừa trúng bằng | Đòn kết | Chạm ai |
@@ -125,14 +128,15 @@ Số nằm ở [`crafts/fist.ts`](../../src/world/crafts/fist.ts), luật ở [`
 | Địa Chấn | **Toàn Phong** (`chain_whirl`) | Vòng 2,7 m |
 
 - **Tên Phát Kình** là đề xuất. Plan gọi đó là *thả Hộ Thể*, nhưng nút và trang Võ kỹ cần một tên.
-- **Giữ thế** 2 giây, mỗi đòn chặn thêm 0,7 giây, tối đa 4 giây. Hết giờ thì hạ tay, không nổ. Không chặn được đòn của Quỷ Môn. Nấc càng nhiều thì Phát Kình càng xa, rộng và mạnh.
+- **Giữ thế** 2 giây, mỗi đòn chặn thêm 0,7 giây, tối đa 4 giây. Hết giờ thì hạ tay, không nổ. Không chặn được những đòn mà đỡ cũng không được: đòn của Quỷ Môn, và nước, xương, lửa của ba thủ lĩnh có cờ `lords`. Đủ nấc rồi tự nổ thì không đánh trúng bóng nào trong mê trận của Cửu Vĩ Hồ, vì ở đó chỉ đòn người chơi tự ra mới tính. Nấc càng nhiều thì Phát Kình càng xa, rộng và mạnh.
 - **Vòng của Địa Chấn** đầy ở 100: đòn thường 3, đòn thứ ba 5, chiêu 5. Một đòn trúng nhiều kẻ thì mỗi kẻ sau chỉ tính 35%. Địa Chấn không tự nạp cho mình. Vòng không nguội, chết thì mất.
 - **Hai lần Địa Chấn** có thể chờ nổ cùng lúc, mỗi lần nhớ chỗ của mình.
 - **Dáng khi dựng thế:** `ward_hold` chỉ giữ tay, chân vẫn đi. Trang của mình đọc từ `craft` (`handOf`), người khác thì máy chủ gửi dáng.
 - **Mỗi nửa giây** máy chủ nhắc lại Hộ Thể còn đứng, cho người vừa tới gần. Trang tự khép thế nếu quá hai lần không nghe gì.
 - **Màu:** gió `#cbf8ff` và bụi. Màu hệ chỉ ở nắm đấm, vạch nấc, vết nứt, răng cưa và viền đòn kết. Tường bụi màu xám để không lẫn với màu cảnh báo.
 - **Không có tiếng gốc mới:** mọi tiếng là tiếng có sẵn đổi tông, vì cả game chỉ được dùng 60 giây âm thanh.
-- **Cân bằng và xem hình:** như Kiếm Sĩ, với `--skills=fist` và `--calling fist`.
+- **Cân bằng:** `node scripts/verify/world-balance.mjs --skills=fist --trips=60`. So với chỉ dùng Song Kình, tu vi và tro mỗi giờ từ −3,6% (rừng, nhóm bốn) đến +2,8% (rừng, một mình). Máy chơi giả lập đỡ chuẩn mọi đòn, nên Hộ Thể không lợi cho nó bằng cho người thật. Dựng thế và dập đất mỗi khi có thể thì nhóm bốn đi săn chậm hơn 16%, vì quái chết trước khi đòn ra.
+- **Xem hình:** `node scripts/verify/world-skills.mjs --calling fist`. Bốn Võ phu ở Quỷ Môn dùng nhiều nhất 52 lượt vẽ trên `low` (trần 62) và 70 trên `medium` (trần 96).
 
 ### Bốn chiêu của Trận sư
 
@@ -198,13 +202,14 @@ Mỗi lớp có tệp riêng, tệp chung chỉ nối chúng lại. Làm chiêu 
 
 ## Lời theo lớp
 
-[`src/world/voice.ts`](../../src/world/voice.ts) đổi lời chung sang lời của từng lớp: chém thành đấm, Kiếm phổ thành Quyền phổ, Nguyệt Đao thành Liên Kình. Tên cảnh giới cũng đổi ở đây. Võ phu dùng mười tên võ cảnh cũ. Kiếm Sĩ và Trận sư dùng tên Luyện khí:
+Mỗi lớp có câu riêng trong từ điển, đặt cạnh câu chung: `cut` là *Chém*, `cut_fist` là *Đấm*, `cut_seal` là *Vẽ phù*. Phần lớn nằm ở [`src/i18n/vi/craft.ts`](../../src/i18n/vi/craft.ts), tên vật và cảnh giới ở [`things.ts`](../../src/i18n/vi/things.ts), kèm bản tiếng Anh. [`src/world/voice.ts`](../../src/world/voice.ts) tìm **cả câu**, không thay từng chữ bên trong, nên tên người chơi có chữ *Kiếm* vẫn giữ nguyên. Võ phu dùng mười tên võ cảnh cũ. Kiếm Sĩ và Trận sư dùng tên Luyện khí:
 
 Cảm Khí, Dẫn Khí, Khai Khiếu, Tụ Nguyên, Ngưng Phách, Ngự Vật, Chiếu Tâm, Hợp Cảnh, Chân Nhân, Quy Nguyên.
 
 - **Khi cờ tắt:** mọi lời giữ nguyên như trước.
 - **Trong tổ đội:** mỗi người hiện lớp và số cảnh, ví dụ "Võ phu · Cảnh III", vì hai đường tu gọi cùng một cảnh bằng hai tên.
-- **Viết lời mới:** cứ viết cho kiếm sĩ, rồi thêm một hàng vào bảng nếu có từ chưa đổi. Lời truyện không đi qua bảng này.
+- **Viết lời mới:** viết câu chung cho Kiếm Sĩ, rồi thêm câu `_fist` và `_seal` ở cả hai ngôn ngữ nếu có chữ của kiếm. Câu ghép từ nhiều phần thì đổi từng phần trước khi ghép. `tests/world/voicePages.test.ts` mở mọi trang bằng Võ phu và Trận sư, còn sót chữ của kiếm thì báo lỗi. Lời truyện giữ nguyên cho cả ba lớp.
+- **Gọi người chơi:** mọi trang dùng *nhân vật*, dù cờ bật hay tắt. *Kiếm Sĩ* chỉ còn là tên lớp.
 
 ## Model Võ phu
 

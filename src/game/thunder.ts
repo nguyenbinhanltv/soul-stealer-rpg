@@ -2,8 +2,9 @@
  * Lôi Ấn: a critical cut of the katana calls lightning, which leaps on from the
  * one it struck to others near by. Phong Lôi: a dash calls it down from the sky.
  */
+import { callingOf } from './callings';
 import { strikeEnemy } from './combat';
-import { BOUND, GIFTS, SLASH } from './config';
+import { BOUND, GIFTS } from './config';
 import { isHittable } from './enemies/common';
 import { length } from './math';
 import { emit, type Enemy, type World } from './world';
@@ -37,7 +38,8 @@ function leapOn(w: World, first: Enemy, struck: number[]): void {
 
 function strike(w: World, enemy: Enemy, dirX: number, dirZ: number, share: number): void {
   const { push, stagger } = GIFTS.thunder;
-  const damage = SLASH.damage * SLASH.critMul * w.state.player.damageMul * share;
+  const { strength, crit } = callingOf(w);
+  const damage = strength * crit.harm * w.state.player.damageMul * share;
   strikeEnemy(w, enemy, { damage, dirX, dirZ, push, stagger, poise: 0, crit: false, source: 'thunder' });
 }
 

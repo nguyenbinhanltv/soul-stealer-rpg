@@ -3,6 +3,7 @@ import { flags } from '../flags';
 import { terms } from '../world/bouts';
 import type { Hero } from '../world/build';
 import { lackOf } from '../world/crafts/craft';
+import { nextBlow, strokesIn } from '../world/lords';
 import { HZ, type Frame, type Pose } from '../world/protocol';
 import { freshBreath } from '../world/relics';
 import { distance, type Point } from '../world/shore';
@@ -16,8 +17,9 @@ export function hostile(a: Pose, f: Frame) {
 
 /** This is an indication of danger, never a promise of a hit. Only wisp missiles have a target in the protocol. */
 export function incoming(actors: Pose[], f: Frame, self: Pose) {
-  return actors.some(
-    (a) => a.hp > 0 && a.warn > f.tick && hostile(a, f) && threatened(a, self, !!f.aimed?.includes(a.id)),
+  return (
+    !!nextBlow(strokesIn(f.run), self, f.tick, true) ||
+    actors.some((a) => a.hp > 0 && a.warn > f.tick && hostile(a, f) && threatened(a, self, !!f.aimed?.includes(a.id)))
   );
 }
 
@@ -58,7 +60,11 @@ export function targets(actors: Pose[], f: Frame, self: Pose, previous?: string)
   if (f.run?.kind === 'hunt') {
     const lords = foes.filter((a) => a.style === 'lord' && distance(a, self) < 24);
     if (lords.length) return lords;
-  } else if (f.run) return foes.sort((a, b) => Number(a.id.slice(1)) - Number(b.id.slice(1)));
+  } else if (f.run) {
+    foes.sort((a, b) => Number(a.id.slice(1)) - Number(b.id.slice(1)));
+    // One lord has one health, however many of him there seem to be.
+    return f.run.lord ? foes.slice(0, 1) : foes;
+  }
   const boss = foes.find((a) => a.kind === 'warden' && distance(a, self) < 24);
   if (boss) return [boss];
   if (!f.combat && !f.duel) return [];

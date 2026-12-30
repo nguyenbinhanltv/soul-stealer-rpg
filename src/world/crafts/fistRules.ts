@@ -47,7 +47,7 @@ function letGo(z: Zone, p: Adept) {
   p.craft.ward = undefined;
   begin(z, p, { id: 'ward_out', slot: 'e', move: skills.ward_out });
   turnTo(z, p, 'ward_out');
-  p.craft.out = { began: z.t, notches };
+  p.craft.out = { began: z.t, notches, asked: notches < ward.most };
   z.act(p, 'ward_out', z.t, stages.ward_out.begins, p, offset(p, p.face, out.reach[notches]), systemOf(p, 'ward_out'));
 }
 function hold(z: Zone, p: Adept) {
@@ -63,12 +63,13 @@ function hold(z: Zone, p: Adept) {
 function burstOut(z: Zone, p: Adept) {
   const { out: going } = p.craft;
   if (!going || z.t - going.began !== skills.ward_out.startup) return;
-  const { notches } = going,
+  const { began, notches, asked } = going,
     family = systemOf(p, 'ward_out');
   p.craft.out = undefined;
-  for (const m of before(z, p, out.reach[notches], out.half[notches])) strike(z, p, 'ward_out', m, out.power[notches], { family });
+  // One that goes off by itself goes for nobody.
+  for (const m of before(z, p, out.reach[notches], out.half[notches])) strike(z, p, 'ward_out', asked ? began : 0, m, out.power[notches], { family });
   z.spent(p);
-  z.act(p, 'ward_out', going.began, stages.ward_out.opens, p, offset(p, p.face, out.reach[notches]), family);
+  z.act(p, 'ward_out', began, stages.ward_out.opens, p, offset(p, p.face, out.reach[notches]), family);
 }
 
 const { quake: q } = stages,
@@ -86,7 +87,7 @@ function shake(z: Zone, p: Adept) {
     if (first || stage === q.answers) {
       if (first) craft.blows = 0;
       for (const m of z.targets(p, first ? quake.reach : quake.again, at)) {
-        strike(z, p, 'quake', m, first ? quake.power : quake.after, { family });
+        strike(z, p, 'quake', began, m, first ? quake.power : quake.after, { family });
         z.topple(m);
       }
       if (first) z.spent(p);
@@ -117,12 +118,12 @@ function follow(z: Zone, p: Adept) {
     { blow } = chain,
     struck = last ? ended(z, p, skill) : before(z, p, blow.reach, blow.half);
   // Only the one that ends it has the system of what he hit with before.
-  for (const m of struck) strike(z, p, skill, m, last ? powers[skill] : blow.power, last ? { family } : {});
+  for (const m of struck) strike(z, p, skill, began, m, last ? powers[skill] : blow.power, last ? { family } : {});
   if (last) {
     z.spent(p);
     craft.chain = undefined;
   }
-  if (last && skill === 'chain_push') craft.driven = { ids: struck.map(({ id }) => id), from: here(p), until: z.t + chain.push.over };
+  if (last && skill === 'chain_push') craft.driven = { ids: struck.map(({ id }) => id), from: here(p), until: z.t + chain.push.over - 1 };
   z.act(p, skill, began, nth + 1, p, offset(p, p.face, last ? spans[skill] : blow.reach), family);
 }
 function drive(z: Zone, { craft }: Adept) {
@@ -177,7 +178,8 @@ export const fist: Rules = {
   wards(z, p, m) {
     const raised = p.craft.ward;
     if (!raised || raised.over || m.kind === 'gate' || z.t - raised.began < skills.ward.startup) return false;
-    if (Math.cos(toward(p, m) - p.face) < -0.02) return false;
+    // Whoever comes down right on top of him has no side.
+    if (distance(p, m) > 0.3 && Math.cos(toward(p, m) - p.face) < -0.02) return false;
     raised.notches++;
     raised.over = raised.notches >= ward.most;
     if (p.until <= z.t || behind(p.anim)) z.animate(p, 'ward_hit', skills.ward_hit.total);

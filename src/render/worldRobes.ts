@@ -11,8 +11,9 @@ export const cloths: Record<Robe, { dye: number; thread: number; weave: number }
   ember: { dye: 0x9aa1ac, thread: 0x23262e, weave: 3 },
   shade: { dye: 0x5b4b86, thread: 0xa99be0, weave: 4 },
   ferry: { dye: 0x2f7f8c, thread: 0xa6e3e0, weave: 5 },
+  bone: { dye: 0x4a5260, thread: 0xd9d6c6, weave: 6 },
 };
-export const lights: Record<Jade, number> = { drop: 0x7fe4ff, calm: 0x4f7dff, twin: 0xc6b4ff, bell: 0x4fd6a0 };
+export const lights: Record<Jade, number> = { drop: 0x7fe4ff, calm: 0x4f7dff, twin: 0xc6b4ff, bell: 0x4fd6a0, tide: 0x3fb6e8, veil: 0xdbe6f7 };
 
 const dressed = () => ({
   uDye: { value: new Color() },
@@ -60,7 +61,10 @@ float weave(vec3 p) {
   }
   // Folds of a shadow, then the ripples of the river.
   if (uWeave < 4.5) return line(fract(q.x * 6.5 + 0.35 * sin(q.y * 9.0)) - 0.5, 0.13);
-  return line(fract(q.y * 8.0 + 0.24 * sin(q.x * 16.0)) - 0.5, 0.12);
+  if (uWeave < 5.5) return line(fract(q.y * 8.0 + 0.24 * sin(q.x * 16.0)) - 0.5, 0.12);
+  // Ribs that hang down on both sides of a spine.
+  float side = abs(p.x);
+  return max(line(fract(p.y * 8.0 + side * 4.0) - 0.5, 0.17), line(side, 0.014));
 }`;
 /** Among the parts of a fighter only cloth is this rough, and the feet, which are left out by their height. The painted
  * folds stay, only the colour goes. */

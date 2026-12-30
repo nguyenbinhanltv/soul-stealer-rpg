@@ -1,5 +1,5 @@
 import type english from '../en/relics';
-import { areaLike } from '../phrase';
+import { areaLike } from '../phrase.ts';
 
 export default areaLike<typeof english>()({
   title: 'Áo và ngọc',
@@ -16,6 +16,8 @@ export default areaLike<typeof english>()({
   shadeRule: 'Lướt được hai lần liền, lần thứ hai chỉ để né.',
   ferry: 'Áo Đưa Đò',
   ferryRule: 'Ngoài bãi, mỗi lúc chỉ một con quái ra đòn vào bạn.',
+  bone: 'Áo Vạn Cốt',
+  boneRule: 'Đòn của quái đáng lẽ hạ bạn chỉ để bạn còn 1 HP, hồi đầy rồi mới được thêm lần nữa.',
   drop: 'Ngọc Giọt Sương',
   dropRule: 'Nhặt hồn là lướt lại được ngay.',
   calm: 'Ngọc Lặng',
@@ -25,6 +27,10 @@ export default areaLike<typeof english>()({
   twinRule: 'Trong một giây rưỡi sau khi đỡ chuẩn, không đòn nào khác chạm được bạn.',
   bell: 'Ngọc Vọng Chuông',
   bellRule: 'Trong hai giây sau khi mất máu, đánh trúng kẻ gây ra là lấy lại một phần ba.',
+  tide: 'Ngọc Giao Long',
+  tideRule: 'Nước không cuốn được bạn và băng không làm bạn trượt chân.',
+  veil: 'Ngọc Hồ Ly',
+  veilRule: 'Ngoài bãi, bốn giây không đánh trúng ai thì bạn lướt là quái đang đuổi mất dấu bạn.',
 
   none: 'Để trống',
   worn: 'Đang mang',
@@ -68,17 +74,29 @@ export default areaLike<typeof english>()({
   without: 'Không còn: {rule}',
 
   root: 'Gốc kiếm',
+  root_fist: 'Gốc quyền',
+  root_seal: 'Gốc phù',
   'root-focus': 'Phản Kiếm',
+  'root-focus_fist': 'Phản Quyền',
+  'root-focus_seal': 'Phản Phù',
   'root-pursuit': 'Lướt Kiếm',
+  'root-pursuit_fist': 'Lướt Quyền',
+  'root-pursuit_seal': 'Lướt Phù',
   pair: 'Cặp kiếm',
+  pair_fist: 'Cặp hệ',
+  pair_seal: 'Cặp hệ',
   both: '{a} và {b}',
   third: 'Ô III',
   'third-true': 'Nhánh phụ',
   'third-false': 'Neo trụ',
   sweep: 'Nhát ba',
+  sweep_fist: 'Cú ba',
+  sweep_seal: 'Nét ba',
   'sweep-true': 'Quét',
   'sweep-false': 'Đâm',
   spread: 'Phi kiếm',
+  spread_fist: 'Song Kình',
+  spread_seal: 'Bày Trận',
   'spread-true': 'Chia mục tiêu',
   'spread-false': 'Gom mục tiêu',
   art: 'Sở trường',

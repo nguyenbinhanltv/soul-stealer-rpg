@@ -1,6 +1,8 @@
+import type { Say } from '../i18n';
 import type { Gear } from '../game/schoolBuild';
 import type { Friend } from '../world/versus';
 import type { Calling } from '../world/callings';
+import type { Saying } from '../world/say';
 
 /** A piece that is worn, and how far it has been reinforced. */
 export type Worn = { model: Gear; level: number };
@@ -54,6 +56,8 @@ export type Session = {
   /** When this fighter will be erased, unless its owner keeps it before then. */
   leaving?: number;
   note?: string;
+  /** The note as a code. */
+  said?: Saying[];
   /** The arena is open. */
   arena?: boolean;
   /** Missing while the server keeps accounts closed, null when nobody is signed in. A guest has no account. */
@@ -64,6 +68,8 @@ export type Session = {
 };
 export type Answer = {
   error?: string;
+  /** Why not, as a code. */
+  said?: Saying[];
   /** With whoever has just come in: the version in which the server speaks to this one. */
   v?: number;
   /** Where the browser has to go before the server does it. */
@@ -76,6 +82,12 @@ export type Answer = {
   /** The session is over. */
   out?: boolean;
 };
+/** A refusal or a note of the entry in the words of the page, or as the sentence that came with it where the page has none
+ * for it. Nobody has a class here yet, so this does without the reader of the open world. */
+export function answered(t: Say, sentence = '', said: readonly Saying[] = []): string {
+  const lines = said.map(({ code, params }) => (t as (key: string, filling?: Saying['params']) => string)(code, params));
+  return lines.length && lines.every(Boolean) ? lines.join(' · ') : sentence;
+}
 const any = (limit: number, signal?: AbortSignal) =>
   signal ? AbortSignal.any([signal, AbortSignal.timeout(limit)]) : AbortSignal.timeout(limit);
 

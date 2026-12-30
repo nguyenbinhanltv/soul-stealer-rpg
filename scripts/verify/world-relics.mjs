@@ -5,7 +5,8 @@
  * Everybody is held to the limit against himself, with the same way to fight and nothing worn, in the bamboo, over all lords
  * and before each of them. Few dice swing by some percent: there only what is beyond doubt counts. With twelve seeds or
  * twelve hunts the mean itself has to stay below the limit.
- * --lords=3 --sets=shade,twin,shade+twin --seeds=64 looks closer at one fight, with every way for every set. */
+ * --lords=3 --sets=shade,twin,shade+twin --seeds=64 looks closer at one fight, with every way for every set. The lords of
+ * the Tower are 5 to 7. */
 import { strict as assert } from 'node:assert';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
@@ -17,7 +18,7 @@ const { values } = parseArgs({
     seeds: { type: 'string', default: '4' },
     hunts: { type: 'string', default: '2' },
     pairs: { type: 'string', default: '1' },
-    lords: { type: 'string', default: '0,1,2,3,4' },
+    lords: { type: 'string', default: '0,1,2,3,4,5,6,7' },
     sets: { type: 'string', default: '' },
     log: { type: 'string', default: 'relics' },
   },
@@ -26,7 +27,7 @@ const seeds = Number(values.seeds),
   hunts = Number(values.hunts),
   stages = values.lords.split(',').map(Number),
   asked = values.sets.split(',').filter(Boolean);
-assert(stages.every((n) => n >= 0 && n < 5 && Number.isInteger(n)));
+assert(stages.every((n) => n >= 0 && n < 8 && Number.isInteger(n)));
 assert([seeds, hunts].every((n) => Number.isInteger(n) && n > 0 && n <= 100) && /^[a-zA-Z0-9_-]+$/.test(values.log));
 /** Percent that a treasure, or any pair, may make somebody faster. */
 const limit = 5;
@@ -65,17 +66,20 @@ async function measure(calling) {
     optimizeDeps: { noDiscovery: true },
   });
   const paths = [
-    '/server/world/encounter.ts',
+    ...['/server/world/encounter.ts', '/server/world/goals.ts', '/tests/world/lordPlayer.ts', '/src/world/lords.ts'],
     ...['zone', 'build', 'journey', 'runs', 'protocol', 'shore', 'progression', 'relics', 'route', 'callings', 'moves'].map(
       (f) => '/src/world/' + f + '.ts',
     ),
   ];
   const [
     { Encounter },
+    { lordRooms },
+    { refuge, searching },
+    { lordKinds, nextBlow },
     { Zone, dashFrom },
     { freshHero, recipes },
     { unlock, features },
-    { covers, expeditions },
+    { covers, fights },
     { HZ, key },
     { camps, distance, offset, origin, toward },
     { doors },
@@ -155,8 +159,41 @@ async function measure(calling) {
   }
   /** Health that blows have taken from him, less what a jade has brought back. */
   const blood = (z) => z.events.reduce((n, e) => n + (e.type === 'hit' && e.hurt ? e.amount : e.type === 'heal' ? -e.amount : 0), 0);
+  /** The same for a lord of the Tower. His blows are plates on the floor: whoever stands on one that no guard turns leaves it,
+   * and the others are answered as those of anybody else. */
+  function great(set, way, stage, seed, mortal) {
+    const kind = lordKinds[stage - 5],
+      room = new lordRooms[kind]({ id: 'measure', v: 1, kind, step: 0, hard: false, seed, members: ['p'], expires: Infinity }, 0),
+      z = room.zone,
+      p = z.join('p', hero(set), room.door(0)),
+      think = mind(way, dice(seed * 7919 + stage)),
+      hold = reach(way, 1.7);
+    let lost = 0;
+    while (!room.won && z.t < room.deadline && !p.dead) {
+      const view = room.view().lord,
+        { strokes, away } = view,
+        [boss] = room.enemies,
+        flee = refuge(strokes.filter((s) => s.firm && s.ends >= z.t), p, z.t),
+        foe = away || flee ? undefined : boss,
+        blow = nextBlow(strokes, p, z.t),
+        near = blow ? [{ id: blow.id, warn: blow.warn, x: boss.x, z: boss.z }] : [],
+        act = think(z, p, near, foe, undefined);
+      p.lastInput = z.t;
+      // Among her shadows he strikes the fox by hand, and nothing before he is beside her.
+      const looks = searching(view) && !flee && !blow,
+        beside = foe && distance(p, foe) <= hold + 0.3,
+        keys = looks ? (beside ? key.slash : 0) : act.keys === key.cast && (flee || away) ? 0 : act.keys;
+      p.input = { ...steer(p, flee ?? act.to ?? foe, flee || act.to ? 0.1 : hold), keys };
+      z.step();
+      lost += blood(z);
+      z.events.length = 0;
+      if (!mortal && p.hp < 40) p.hp = 80;
+    }
+    return { won: room.won, seconds: z.t / HZ, blood: (lost * 60 * HZ) / z.t };
+  }
   /** Seconds until the lord falls. Without `mortal` he is healed before he falls, so only the pace is measured. */
   function lord(set, way, stage, seed, mortal = false) {
+    if (stage > 4) return great(set, way, stage, seed, mortal);
     const kind = stage < 2 ? 'kiln' : 'palace',
       step = stage < 2 ? stage : stage - 2;
     const room = new Encounter({ id: 'measure', v: 1, kind, step, hard: false, seed, members: ['p'], expires: Infinity }, 0),
@@ -263,7 +300,7 @@ async function measure(calling) {
       rows.push(row);
     }
   }
-  return { rows, lords: Object.values(expeditions).flatMap((e) => e.bosses), first: singles.length };
+  return { rows, lords: Object.values(fights), first: singles.length };
 }
 
 if (!isMainThread) parentPort.postMessage(await measure(workerData));

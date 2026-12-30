@@ -4,7 +4,7 @@ import { initial } from '../../server/world/store';
 import { Region } from '../../server/world/region';
 import { WorldApp } from '../../src/engine/WorldApp';
 import { pouchSize } from '../../src/world/build';
-import { budget, parseHunt, huntCredit, recordHunt } from '../../src/world/expedition';
+import { budget, parseHunt, huntCredit, recordHunt, type Halt } from '../../src/world/expedition';
 import { lot } from '../../src/world/workshop';
 import { camps, distance, offset, origin } from '../../src/world/shore';
 import { Zone, type Settlement } from '../../src/world/zone';
@@ -57,7 +57,7 @@ it('pays 3/5 only, consumes excess without banking and preserves 60s/24h budgets
 });
 it('limits bound material lots by actual active time and closes a report once', () => {
   const { h } = setup();
-  const g = (seconds: number, now = seconds * 1000, reason?: string) =>
+  const g = (seconds: number, now = seconds * 1000, reason?: Halt) =>
     recordHunt(h, { id: 'a', run: 'r', seconds, gather: 'reed', waits: 3, passed: 0, reason }, now);
   g(299);
   g(300);
@@ -66,7 +66,7 @@ it('limits bound material lots by actual active time and closes a report once', 
   expect(lot(h.journey!.bench!, 'reed')).toEqual({ free: 0, bound: 1 });
   for (let n = 2; n < 11; n++) g(300 * n);
   expect(lot(h.journey!.bench!, 'reed').bound).toBe(8);
-  g(3600, 3600000, 'Đã dừng');
+  g(3600, 3600000, 'tidings.haltStopped');
   g(86500);
   expect(lot(h.journey!.bench!, 'reed').bound).toBe(8);
 });
@@ -79,7 +79,7 @@ it('keeps individual provenance after manual takeover and a missile landing late
   const run = p.trip!.run;
   z.step();
   expect(z.flying.length).toBeGreaterThan(0);
-  stopHunt(z, p, 'Đã dừng');
+  stopHunt(z, p, 'tidings.haltStopped');
   p.auto = false;
   for (let i = 0; i < 20; i++) z.step();
   const automatic =
@@ -118,7 +118,7 @@ it('walks, fights without guarding, withdraws to heal and loops on the ordinary 
   expect(p.trip).toBeTruthy();
   p.hp = 45;
   advance(1);
-  expect(p.trip?.why).toBe('Cần hồi phục');
+  expect(p.trip?.why).toBe('tidings.haltHurt');
   for (let i = 0; i < 25 * HZ && p.trip?.why; i++) advance(1);
   expect(p.hp).toBe(p.max);
   expect(distance(p, origin)).toBeLessThan(4);
@@ -135,7 +135,7 @@ function wander({ z, p, h }: ReturnType<typeof setup>, seconds: number) {
     p.lastInput = z.t;
     directHunt(z, p);
     z.step();
-    for (const e of z.settlements.splice(0)) if (e.hunt) notes.push(recordHunt(h, e.hunt, (z.t * 1000) / HZ));
+    for (const e of z.settlements.splice(0)) if (e.hunt) notes.push(textOf(recordHunt(h, e.hunt, (z.t * 1000) / HZ)));
   }
   return notes.filter(Boolean);
 }
@@ -209,7 +209,7 @@ it('hands the sword back at once in every state of a trip and never takes it aga
     home: (p: ReturnType<typeof setup>['p']) => Object.assign(p, camps[0], { hp: 20 }),
     heal: (p: ReturnType<typeof setup>['p'], t: number) => {
       Object.assign(p, origin, { hp: 20, combat: t + 5 * HZ });
-      p.trip!.why = 'Cần hồi phục';
+      p.trip!.why = 'tidings.haltHurt';
     },
     wait: (p: ReturnType<typeof setup>['p'], t: number) => {
       Object.assign(p, camps[0]);
@@ -232,8 +232,8 @@ it('hands the sword back at once in every state of a trip and never takes it aga
       move(0);
       region.step();
       expect(p.trip, state).toBeTruthy();
-      if (state === 'home') expect([p.trip!.why, p.input.z !== 0]).toEqual(['Cần hồi phục', true]);
-      if (state === 'heal') expect([p.trip!.why, p.input.x, p.input.z]).toEqual(['Cần hồi phục', 0, 0]);
+      if (state === 'home') expect([p.trip!.why, p.input.z !== 0]).toEqual(['tidings.haltHurt', true]);
+      if (state === 'heal') expect([p.trip!.why, p.input.x, p.input.z]).toEqual(['tidings.haltHurt', 0, 0]);
       if (state === 'wait') expect([p.trip!.waits, p.trip!.target]).toEqual([1, '']);
       move(1);
       expect(p.trip, state).toBeUndefined();
@@ -309,7 +309,7 @@ it('stands still through a short silence of the browser and goes on, and ends af
   expect(p.trip).toBeUndefined();
   w.region.handle({ op: 'input', id: 'a', seq: 1, data: { x: 0, z: 0, keys: 0 } });
   w.region.step();
-  expect(settled.flatMap((e) => (e.hunt ? [e.hunt.reason] : []))).toEqual(['Mất liên lạc']);
+  expect(settled.flatMap((e) => (e.hunt ? [e.hunt.reason] : []))).toEqual(['tidings.haltLost']);
   expect(p.trip).toBeUndefined();
 });
 it('takes no material nearer while the browser is silent, and gives the sword back at once in the middle of it', () => {
@@ -431,7 +431,7 @@ it('leaves an enemy to whoever felled it by hand for two rounds, and the camp to
     beginHunt(z, who, 'trip:20:40:12:1:1:none:0:0');
     directHunt(z, who);
     const { target } = who.trip!;
-    stopHunt(z, who, 'Đã dừng');
+    stopHunt(z, who, 'tidings.haltStopped');
     Object.assign(who, origin);
     others.forEach((m, i) => (m.hp = hp[i]));
     return target;
@@ -506,7 +506,7 @@ it('knows on its first step what somebody felled before anybody was on a trip', 
     beginHunt(z, a, 'trip:20:40:12:1:1:none:0:0');
     directHunt(z, a);
     const { target } = a.trip!;
-    stopHunt(z, a, 'Đã dừng');
+    stopHunt(z, a, 'tidings.haltStopped');
     Object.assign(a, origin);
     return target;
   };
@@ -518,6 +518,7 @@ it('knows on its first step what somebody felled before anybody was on a trip', 
 });
 
 import { isolated } from './isolated';
+import { textOf } from '../../src/world/say';
 it.skipIf(!process.env.WORLD_TEST_DB)(
   'persists manual discovery, mixed drop budgets, bound lots and the summary exactly once',
   () =>
@@ -537,7 +538,7 @@ it.skipIf(!process.env.WORLD_TEST_DB)(
         payout('z'),
         payout('z2'),
         { grants: {}, hunt: { ...hunt, gather: 'reed' as const } },
-        { grants: {}, hunt: { ...hunt, reason: 'Đã dừng' } },
+        { grants: {}, hunt: { ...hunt, reason: 'tidings.haltStopped' as const } },
       ];
       await current().persist(events, 5, []);
       await reopen();

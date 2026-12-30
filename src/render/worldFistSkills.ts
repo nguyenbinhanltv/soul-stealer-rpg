@@ -3,9 +3,10 @@ import { chain, familyOf, felt, isChain, lastsFor, notchesOf, out, quake, skills
 import { secondsOf } from '../world/frames';
 import type { Effect } from '../world/protocol';
 import { distance, offset, toward, type Point } from '../world/shore';
-import { smooth } from './vfx/math';
+import { easeOut, lerp, smooth } from './vfx/math';
 import { whose } from './vfx/pool';
 import type { ShardRecipe } from './vfx/shards';
+import type { SparkRecipe } from './vfx/sparks';
 import { AIR, beside, CHEST, chips, DUST, puffs, type WorldFists } from './worldFists';
 import { inkFor } from './worldInk';
 import type { WorldKit } from './worldKit';
@@ -14,6 +15,8 @@ import type { Field } from './worldSword';
 /** The dust that stands up around a blow into the ground, and the stones that fly out of it. */
 const GREY = new Color('#9fa6a6');
 export const STONE = new Color('#6d706c');
+/** What rolls out behind the wall: broader than what feet kick up, and as low as the wall. */
+const clouds: SparkRecipe = { ...puffs, life: [0.4, 0.75], size: [0.2, 0.36], speed: [3, 4.4], spread: 0.1, lift: [0, 0.3], scatter: 0.12, drag: 3.4, glow: 1.6, cover: 0.55 };
 export const stones: ShardRecipe = { life: [0.5, 0.9], size: [0.035, 0.085], stretch: [1, 1.7], speed: [1.6, 4.4], spread: 0.55, lift: [1.6, 3.8], scatter: 0.5, gravity: 13, tumble: true, glow: 0 };
 
 const TAU = Math.PI * 2;
@@ -22,6 +25,10 @@ const still = { x: 0, z: 0 };
 const RING = { radius: 1.05, line: 0.1, seed: 0.25, teeth: 4, long: 0.2 } as const;
 /** So far below his fists do his wrists cross. */
 const WRIST = 0.1;
+/** The cross before him: how far each of its strokes goes up, down and to the sides, when it flashes and while it only stands there. */
+const CROSS = { flash: 0.42, rest: 0.34 } as const;
+/** The ring that opens when he sets his feet: how large, and for how long. */
+const OPENS = { from: 0.3, to: RING.radius + 0.35, lasts: 0.42 } as const;
 /** Before it lies one bar for every blow he has taken. */
 const BAR = { far: 0.32, long: 0.2, apart: [0, -0.3, 0.3] } as const;
 /** So long a ward takes to appear and to go, and so long it stays without a word of the region, which speaks of it every half a second. */
@@ -46,6 +53,9 @@ const WHIRL = [
   { far: 0.86, high: 1, wide: 0.1, strong: 1 },
   { far: 0.7, high: 0.9, wide: 0.2, strong: 0.5 },
 ] as const;
+/** Where his fist is in the two low blows of Liên Hoàn while nobody can say where he really has it: at the belly, not at the chest
+ * like in an ordinary one. */
+const LOW = { far: 0.95, high: 0.88 } as const;
 /** So long the light of a last blow runs. */
 const ENDS = secondsOf(12);
 
@@ -63,6 +73,8 @@ interface Mine {
 }
 interface Ward extends Mine {
   heard: number;
+  /** When his page saw him set his feet. Whoever comes near later has not. */
+  stood?: number;
   notches: number;
   face: number;
   readonly at: Vector3;
@@ -83,6 +95,7 @@ interface Quake extends Mine {
 }
 
 const spot = new Vector3();
+const ends = [new Vector3(), new Vector3()] as const;
 
 /** What a fist fighter does with the skills of crafts/fist.ts. He moves air, dust and ground, and only their edges have the colour of
  * the system. What is his own on the ground has teeth or a pattern, and empties while it lasts. */
@@ -193,16 +206,11 @@ export class FistSkills {
       this.fists.streak('comet', now, secondsOf(to - from) + 0.08, beside(still, w.face, 0.5, side * 0.62), beside(still, w.face, 0.08, side * 0.3), 0.1, AIR, 1.1 * this.power(w.share), 1.75, 0.85).follow = follow;
   }
   private stand(w: Ward, now: number) {
-    const { marks, sparks } = this.kit,
+    const { sparks } = this.kit,
       few = w.share < 1;
     this.place(w);
+    w.stood = now;
     this.cross(w, now, 0.26, 1.5);
-    const ring = marks.add('ring', now, 0.42, w.at.x, w.at.z, RING.radius + 0.35);
-    ring.from = 0.3;
-    ring.line = 0.14;
-    ring.tint.copy(AIR);
-    ring.power = 0.8 * this.power(w.share);
-    ring.cover = 0.25 * w.share;
     for (let i = 0, many = few ? 3 : 6; i < many; i++) {
       const a = w.face + (i / many) * TAU,
         p = offset(w.at, a, 0.45);
@@ -213,7 +221,7 @@ export class FistSkills {
   private cross(w: Ward, now: number, life: number, strength: number) {
     const follow = this.place(w),
       { x, y, z } = w.arms,
-      half = 0.42;
+      half = CROSS.flash;
     for (const lean of [-1, 1])
       this.fists.streak('cut', now, life, { x: x - half, z }, { x: x + half, z }, 0.09, AIR, strength * this.power(w.share), y + lean * half, y - lean * half).follow = follow;
   }
@@ -256,6 +264,9 @@ export class FistSkills {
       left = Math.max(0, 1 - stood / whole),
       radius = RING.radius * (1 - 0.7 * goes);
     marks.circle(at.x, at.z, radius, RING.line, RING.seed, AIR, 0.95 * power, 0.4 * share * here, Math.max(0.02, left));
+    // It opens around him wherever he goes, so that there is never a second one on the ground beside this.
+    const opens = w.stood === undefined ? 1 : (now - w.stood) / OPENS.lasts;
+    if (opens < 1) marks.circle(at.x, at.z, lerp(OPENS.from, OPENS.to, easeOut(opens, 2.6)), 0.1, 0.6, AIR, 0.8 * power * (1 - opens) ** 1.4, 0.25 * share * here * (1 - opens));
     for (let i = 0; i < RING.teeth; i++) {
       const a = (i + 0.5) / RING.teeth;
       if (a > left) break;
@@ -270,7 +281,10 @@ export class FistSkills {
     // It breathes, faintly, and does not for eyes that bear no motion.
     const breath = this.calm ? 1 : 0.85 + 0.15 * Math.cos(stood * (TAU / 0.4));
     spot.addVectors(at, w.arms);
-    for (const lean of [-1, 1]) lights.draw('star', spot, 0.85, (lean * Math.PI) / 4, AIR, (0.3 + 0.05 * notches) * breath * power, 0.2 * share, 0.5);
+    for (const lean of [-CROSS.rest, CROSS.rest]) {
+      for (const [i, end] of ends.entries()) end.set(spot.x + (i ? 1 : -1) * CROSS.rest, spot.y + (i ? -lean : lean), spot.z);
+      lights.line(ends[0], ends[1], 0.075, AIR, (0.24 + 0.05 * notches) * breath * power, 0.2 * share, 0.5);
+    }
     if (w.own) for (const fist of w.fists) lights.draw('halo', fist, 0.12 + 0.03 * notches, 0, tint, (0.15 + 0.22 * notches) * power, 0.12, 0.4);
     return true;
   }
@@ -401,24 +415,27 @@ export class FistSkills {
       star.pull = 0.8;
     }
     if (!plain) {
-      const wall = walls.add('crown', now, 0.55, at.x, 0, at.z);
+      const wall = walls.add('wave', now, 0.45, at.x, 0, at.z);
       wall.from = 0.9;
       wall.to = 2.3;
-      wall.height = 0.5;
-      wall.lean = 0.3;
+      wall.width = 0.45;
+      // Its highest points stand a third above this, still below half a metre.
+      wall.height = 0.36;
+      wall.lean = 0.4;
       wall.tint.copy(GREY);
-      wall.power = 0.7 * power;
-      wall.cover = 0.65 * share;
+      wall.power = 0.5 * power;
+      wall.cover = 0.6 * share;
+      this.around(at, 0.8, few ? 5 : 16, 1, share, clouds, GREY);
       splinters.burst(stones, few ? 3 : 12, fist.x, 0.1, fist.z, 0, 1, 0, STONE);
     }
     this.around(at, 1.5, few ? 4 : 9, few ? 1 : 2, share);
     sparks.burst(chips, few ? 2 : 9, fist.x, 0.2, fist.z, 0, 1, 0, tint, power);
   }
-  private around(at: Point, far: number, places: number, many: number, share: number) {
+  private around(at: Point, far: number, places: number, many: number, share: number, recipe = puffs, tint = DUST) {
     for (let i = 0; i < places; i++) {
       const a = ((i + 0.5) / places) * TAU,
         p = offset(at, a, far);
-      this.kit.sparks.burst(puffs, many, p.x, 0.1, p.z, Math.sin(a), 0.35, Math.cos(a), DUST, share);
+      this.kit.sparks.burst(recipe, many, p.x, 0.1, p.z, Math.sin(a), 0.35, Math.cos(a), tint, share);
     }
   }
   private answer(q: Quake, now: number) {
@@ -474,12 +491,22 @@ export class FistSkills {
     return true;
   }
 
-  /** Liên Hoàn: left, right, and one of three ends, each a third blow grown larger. */
+  /** Liên Hoàn: left and right, low, and one of three ends, each a third blow grown larger. */
   private link(skill: Chain, stage: number, e: Effect, face: number, now: number, share: number) {
     const s = stages[skill];
     if (stage === s.begins) return;
-    if (stage !== s.ends) return this.fists.strike({ ...e, amount: stage }, now, share);
+    if (stage !== s.ends) return this.low(e, stage === s.left ? 0 : 1, face, now, share);
     this[skill](e, face, this.tint(e), now, share);
+  }
+  /** One of the two that go to the belly. The air bursts at his fist, and runs on as far as the blow does. */
+  private low(e: Effect, hand: 0 | 1, face: number, now: number, share: number) {
+    const { x, z } = beside(e, face, LOW.far, hand ? -0.15 : 0.15),
+      fist = this.known.field.hands(this.who(e))?.[hand] ?? spot.set(x, LOW.high, z),
+      { y } = fist,
+      power = this.power(share);
+    this.fists.streak('comet', now, 0.2, fist, offset(fist, face, chain.blow.reach * 0.86 - LOW.far), 0.11, AIR, 1.15 * power, y);
+    this.fists.ring(now, 0.22, fist, y, 0.36, AIR, power);
+    this.kit.sparks.burst(chips, share < 1 ? 1 : 5, fist.x, y, fist.z, Math.sin(face), 0.1, Math.cos(face), AIR, 0.8 * power);
   }
   /** Xuyên Tâm: one fist with everything behind it, and a furrow under it. */
   private chain_thrust(e: Effect, face: number, tint: Color, now: number, share: number) {

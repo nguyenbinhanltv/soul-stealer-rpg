@@ -4,6 +4,7 @@ import { type Hero } from '../world/build';
 import { single } from '../world/skills';
 import { versionSpoken } from './account';
 import { decodeFrame } from '../world/wire';
+import { say, spoken } from '../world/say';
 
 let ahead = 0;
 /** Waits are kept in the server's time, and the clock of a phone can be minutes off. */
@@ -96,13 +97,8 @@ export class WorldLink {
       if (e.code === 4001 || e.code === 4002) return;
       if (e.code === 4004) {
         this.state('');
-        this.receive({
-          op: 'blocked',
-          message:
-            e.reason === 'Account moved'
-              ? t('account.gameMoved')
-              : 'Phiên trên thiết bị này đã kết thúc.',
-        });
+        const moved = e.reason === 'Account moved';
+        this.receive({ op: 'blocked', ...(moved ? { message: t('account.gameMoved') } : spoken(say('gate.deviceOver'))) });
         return;
       }
       if (e.code === 4003) {
@@ -191,15 +187,8 @@ export class WorldLink {
         if (this.closed || this.socket !== previous) return;
         if (info && (info.v !== this.version || !info.name || info.leaving)) {
           this.state('');
-          this.receive({
-            op: 'blocked',
-            message:
-              info.v !== this.version
-                ? 'Thế giới đã đổi phiên bản. Tải lại để tiếp tục.'
-                : info.leaving
-                  ? 'Kiếm sĩ đang chờ xóa. Tải lại nếu muốn giữ.'
-                  : 'Phiên đã hết hạn. Dùng mã khôi phục để trở lại.',
-          });
+          const why = info.v !== this.version ? 'gate.outdated' : info.leaving ? 'gate.leavingReload' : 'gate.overUseCode';
+          this.receive({ op: 'blocked', ...spoken(say(why)) });
           return;
         }
       } catch {

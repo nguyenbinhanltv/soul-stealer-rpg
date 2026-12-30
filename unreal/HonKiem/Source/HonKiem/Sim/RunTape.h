@@ -11,7 +11,12 @@ struct TapeOptions
     int Biome = 0;
     bool AutoSlash = true;
     int Arms = 0;
-    bool Valid() const { return Biome >= 0 && Biome < 4 && Arms >= 0 && Arms < 5; }
+    // His place in CALLING_ORDER. So far there is only the swordsman.
+    int Calling = 0;
+    bool Valid() const { return Biome >= 0 && Biome < 4 && Arms >= 0 && Arms < 5 && Calling == 0; }
+
+    // A tape that names the calling begins with it, this much above its place. An older one begins with the season and is the swordsman's.
+    static constexpr int Called = 128;
 };
 
 enum class TapeResult { Step, End, Invalid, TooLong };
@@ -43,8 +48,14 @@ public:
     TapeReader(std::span<const std::uint8_t> Data, std::uint32_t MostTicks)
         : Bytes(Data), Budget(MostTicks)
     {
-        if (Data.size() < 3 || Data[1] > 1) return;
-        Options = {Data[0], Data[1] == 1, Data[2]};
+        int Calling = 0;
+        if (!Bytes.empty() && Bytes.front() >= TapeOptions::Called)
+        {
+            Calling = Bytes.front() - TapeOptions::Called;
+            Bytes = Bytes.subspan(1);
+        }
+        if (Bytes.size() < 3 || Bytes[1] > 1) return;
+        Options = {Bytes[0], Bytes[1] == 1, Bytes[2], Calling};
         if (!Options.Valid()) return;
         Bytes = Bytes.subspan(3);
         Status = TapeResult::Step;
@@ -128,8 +139,8 @@ public:
     explicit TapeWriter(TapeOptions Options)
     {
         if (Options.Valid())
-            Bytes = {static_cast<std::uint8_t>(Options.Biome), static_cast<std::uint8_t>(Options.AutoSlash),
-                     static_cast<std::uint8_t>(Options.Arms)};
+            Bytes = {static_cast<std::uint8_t>(TapeOptions::Called + Options.Calling), static_cast<std::uint8_t>(Options.Biome),
+                     static_cast<std::uint8_t>(Options.AutoSlash), static_cast<std::uint8_t>(Options.Arms)};
     }
 
     bool Turn(int Biome)

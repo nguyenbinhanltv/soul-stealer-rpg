@@ -1,0 +1,14 @@
+/** What only the pages, the rules and the server of the open world say. A file of its own, so that nobody loads it for the
+ * tower. */
+import craft from './craft';
+import dealings from './dealings';
+import dungeons from './dungeons';
+import lessons from './lessons';
+import lords from './lords';
+import receipts from './receipts';
+import refusals from './refusals';
+import story from './story';
+import things from './things';
+import tidings from './tidings';
+
+export default { craft, dealings, dungeons, lessons, lords, receipts, refusals, story, things, tidings };

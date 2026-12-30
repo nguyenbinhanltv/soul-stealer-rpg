@@ -1,19 +1,25 @@
-import { voiceOf } from '../world/voice';
-import { useState } from 'react';
+import { useWords } from './words';
+import { useEffect, useState } from 'react';
 import { serverNow } from '../net/world';
+import type { Say } from '../i18n';
+import { isLord } from '../world/lords';
 import {
   allowed,
+  doorsOf,
   duties,
   expeditions,
+  fightAt,
+  fights,
   isNext,
+  nextDoor,
   omens,
   perils,
   roles,
-  stageOf,
   spoils,
   ticketFor,
   ticketHours,
   type Dungeon,
+  type Fight,
   type Role,
 } from '../world/runs';
 import { origin, distance } from '../world/shore';
@@ -38,26 +44,37 @@ const Wish = ({ value, pick }: { value: Role; pick: (role: Role) => void }) => (
     }))}
   />
 );
-/** What the floor does in this fight. Three of the five guardians leave it alone. */
-const Omen = ({ stage }: { stage: number }) => (omens[stage] ? <p>{omens[stage]}</p> : null);
+/** What is told of a fight. The lords of the Tower came after the dictionaries, so theirs stands there. */
+const nameOf = (t: Say, fight: Fight) => (isLord(fight) ? t(`lords.${fight}`) : fights[fight]);
+const placeOf = (t: Say, kind: Dungeon) => (isLord(kind) ? t(`lords.${kind}Place`) : expeditions[kind].name);
+const duty = (t: Say, fight: Fight, role: Role) =>
+  isLord(fight) ? t(`lords.${fight}_${role}`) : duties[fight][role];
+const peril = (t: Say, fight: Fight) => (isLord(fight) ? t(`lords.${fight}Peril`) : perils[fight]);
+/** What the floor does in this fight. Most of them leave it alone. */
+const Omen = ({ fight, t }: { fight: Fight; t: Say }) => {
+  const text = isLord(fight) ? t(`lords.${fight}Omen`) : omens[fight];
+  return text ? <p>{text}</p> : null;
+};
 const signals: Record<string, string> = { vi: 'Tiếng Việt', sign: 'Tín hiệu' };
 const prize = (kind: Dungeon, step: number, hard: boolean) => {
   const { xp, ash } = spoils(kind, step, hard);
   return xp + ' tu vi · ' + ash + ' tro';
 };
 const clock = (s: number) => (s < 60 ? s + ' giây' : Math.floor(s / 60) + ' phút ' + (s % 60) + ' giây');
-export function WorldRuns({ hero: h, frame: f, self, track, send, open, busy }: AdventureProps) {
-  const v = voiceOf(h),
+export function WorldRuns({ hero: h, frame: f, self, track, send, open, near, busy }: AdventureProps) {
+  const v = useWords(h),
     t = useT('world');
   const b = h.journey!.runs!,
     run = f.run?.kind === 'hunt' ? undefined : f.run,
     q = f.lobby?.kind === 'hunt' ? undefined : f.lobby;
-  const [kind, select] = useState<Dungeon>(
-    q?.kind ?? (h.quests.includes('kiln') && !h.quests.includes('palace') ? 'palace' : 'kiln'),
-  );
+  const [kind, select] = useState<Dungeon>(q?.kind ?? nextDoor(h) ?? 'kiln');
   const [difficulty, mode] = useState('0'),
     [role, prefer] = useState<Role>('blade'),
     [lang, speak] = useState('vi');
+  useEffect(() => {
+    near?.(kind);
+    return () => near?.();
+  }, [kind]);
   const now = serverNow(),
     saved = ticketFor(h, kind, now),
     step = saved?.step ?? 0,
@@ -71,13 +88,13 @@ export function WorldRuns({ hero: h, frame: f, self, track, send, open, busy }: 
     return (
       <>
         <p className="settings__label">
-          {run.boss} · {run.alive} người còn đứng
+          {nameOf(t, fightAt(run.kind, run.step))} · {run.alive} người còn đứng
         </p>
         <p>{run.hint}</p>
-        <Omen stage={stageOf(run.kind, run.step)} />
+        <Omen fight={fightAt(run.kind, run.step)} t={t} />
         {run.role && (
           <p>
-            {roles[run.role]} · {v(duties[stageOf(run.kind, run.step)][run.role])}
+            {roles[run.role]} · {v(duty(t, fightAt(run.kind, run.step), run.role))}
           </p>
         )}
         {asked === 'leave' ? (
@@ -91,7 +108,9 @@ export function WorldRuns({ hero: h, frame: f, self, track, send, open, busy }: 
             }}
             onCancel={() => ask('')}
           >
-            <p>Bỏ trận với {run.boss} và công của ải này. Điểm lưu gần nhất vẫn còn, đồng đội đánh tiếp được.</p>
+            <p>
+              {t('lords.leave', { boss: nameOf(t, fightAt(run.kind, run.step)) })} {t(expeditions[run.kind].fights.length > 1 ? 'lords.leaveKept' : 'lords.leaveOn')}
+            </p>
           </Confirm>
         ) : (
           <Button disabled={busy} onClick={() => ask('leave')}>
@@ -105,7 +124,7 @@ export function WorldRuns({ hero: h, frame: f, self, track, send, open, busy }: 
     return (
       <>
         <p className="settings__label">
-          {expeditions[q.kind].name} · {q.hard ? 'Hiểm' : 'Truyện'} · Ải {q.step + 1}
+          {placeOf(t, q.kind)} · {q.hard ? 'Hiểm' : 'Truyện'} · Ải {q.step + 1}
         </p>
         <p>
           {q.waited !== undefined
@@ -129,9 +148,9 @@ export function WorldRuns({ hero: h, frame: f, self, track, send, open, busy }: 
           </p>
         ))}
         <Wish value={q.roles[q.mine]} pick={(k) => send('run:role:' + k)} />
-        <p>{v(duties[stageOf(q.kind, q.step)][q.roles[q.mine]])}</p>
-        <Omen stage={stageOf(q.kind, q.step)} />
-        {q.hard && <p>Hiểm · {perils[stageOf(q.kind, q.step)]}</p>}
+        <p>{v(duty(t, fightAt(q.kind, q.step), q.roles[q.mine]))}</p>
+        <Omen fight={fightAt(q.kind, q.step)} t={t} />
+        {q.hard && <p>Hiểm · {peril(t, fightAt(q.kind, q.step))}</p>}
         {!isNext(h, q, now) && <p>Bạn vào giúp. Thắng vẫn được trả công, tiến độ của bạn giữ nguyên.</p>}
         <p>Miễn phí. Thắng ải có công được {prize(q.kind, q.step, q.hard)} mỗi người.</p>
         {q.search
@@ -157,20 +176,20 @@ export function WorldRuns({ hero: h, frame: f, self, track, send, open, busy }: 
       <Choice<Dungeon>
         label="Phụ bản"
         className="choice--words"
-        options={(['kiln', 'palace'] as Dungeon[]).map((value) => ({
+        options={doorsOf(h).map((value) => ({
           value,
-          name: expeditions[value].name,
-          content: expeditions[value].name,
+          name: placeOf(t, value),
+          content: placeOf(t, value),
         }))}
         value={kind}
         onChange={select}
       />
       <p className="settings__label">
-        {spec.bosses[step]} · Ải {step + 1}/{spec.bosses.length}
+        {nameOf(t, spec.fights[step])} · Ải {step + 1}/{spec.fights.length}
       </p>
-      <p>{spec.bosses.join(' · ')}</p>
+      {spec.fights.length > 1 && <p>{spec.fights.map((fight) => nameOf(t, fight)).join(' · ')}</p>}
       <p>
-        1–4 người · {spec.minutes} phút · Miễn phí · {b.clears[kind]} lần vượt
+        1–4 người · {spec.minutes} phút · Miễn phí · {b.clears[kind] ?? 0} lần vượt
       </p>
       {saved ? (
         <p>
@@ -188,14 +207,18 @@ export function WorldRuns({ hero: h, frame: f, self, track, send, open, busy }: 
           onChange={mode}
         />
       )}
-      <Omen stage={stageOf(kind, step)} />
-      {!!hard && <p>Hiểm · {perils[stageOf(kind, step)]}</p>}
-      <p>
-        Hạ từng thủ lĩnh để lưu {ticketHours} giờ. Giải thế, đỡ đòn hoặc {v('chém lõi')} đều đặn suốt trận để nhận{' '}
-        {prize(kind, step, !!hard)} ở ải này.
-      </p>
+      <Omen fight={fightAt(kind, step)} t={t} />
+      {!!hard && <p>Hiểm · {peril(t, fightAt(kind, step))}</p>}
+      {isLord(kind) ? (
+        <p>{t('lords.earn', spoils(kind, step, !!hard))}</p>
+      ) : (
+        <p>
+          {t('lords.kept', { n: ticketHours })} Giải thế, đỡ đòn hoặc {v('chém lõi')} đều đặn suốt trận để nhận{' '}
+          {prize(kind, step, !!hard)} ở ải này.
+        </p>
+      )}
       {need ? (
-        <p className="world-unmet">{need} để mở cửa.</p>
+        <p className="world-unmet">{v(need)} để mở cửa.</p>
       ) : f.area !== 'shore' || distance(self, origin) >= 18 ? (
         <>
           <p className="world-unmet">Tập hợp tại Bến Đèn.</p>
@@ -237,7 +260,7 @@ export function WorldRuns({ hero: h, frame: f, self, track, send, open, busy }: 
               onCancel={() => ask('')}
             >
               <p>
-                Mất {step} ải đã vượt, đánh lại từ {spec.bosses[0]} và chọn lại độ khó. Tu vi và tro đã nhận vẫn còn.
+                Mất {step} ải đã vượt, đánh lại từ {nameOf(t, spec.fights[0])} và chọn lại độ khó. Tu vi và tro đã nhận vẫn còn.
               </p>
             </Confirm>
           ) : (

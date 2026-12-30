@@ -6,7 +6,7 @@ import {
   InterleavedBufferAttribute,
   Mesh,
   type BufferGeometry,
-  type Scene,
+  type Object3D,
   type ShaderMaterial,
 } from 'three';
 import { LAYER_REFLECT } from '../contracts';
@@ -39,7 +39,7 @@ class InstancedDraw {
   protected readonly buffer: InstancedInterleavedBuffer;
   private warm = false;
 
-  constructor(scene: Scene, { name, shape, material, layout, capacity, order, reflect }: BatchOptions) {
+  constructor(scene: Object3D, { name, shape, material, layout, capacity, order, reflect }: BatchOptions) {
     const geometry = new InstancedBufferGeometry();
     geometry.setIndex(shape.index);
     for (const [key, attribute] of Object.entries(shape.attributes)) geometry.setAttribute(key, attribute);
@@ -85,7 +85,7 @@ export class LiveBatch extends InstancedDraw {
   /** Up to here others may fill it. */
   private readonly open: number;
 
-  constructor(scene: Scene, options: BatchOptions) {
+  constructor(scene: Object3D, options: BatchOptions) {
     super(scene, options);
     this.open = options.capacity - (options.kept ?? Math.ceil(options.capacity / 3));
   }
@@ -117,7 +117,7 @@ export class RingBatch extends InstancedDraw {
   private scanAt = 0;
   private compacted = false;
   private drawn = 0;
-  constructor(scene: Scene, options: BatchOptions) {
+  constructor(scene: Object3D, options: BatchOptions) {
     super(scene, options);
     this.expiry = options.layout.aSlot ? new Float64Array(this.capacity) : null;
     this.his = new Float64Array(this.capacity);

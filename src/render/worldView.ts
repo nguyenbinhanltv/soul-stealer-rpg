@@ -5,10 +5,11 @@ import { enabled } from '../world/journey';
 import { underWater } from '../world/relics';
 import { ringCenter, ringRadius } from '../world/versus';
 import { lampReach } from '../world/hunts';
-import { court } from '../world/runs';
+import type { BiomeId } from '../game/types';
+import { court, rooted, type Dungeon } from '../world/runs';
 import { WorldCompanions } from './worldCompanions';
 import { figures, WorldActor, WorldCast, type Figure } from './worldActor';
-import { Governor, pressure, settingsFor, stepsOf } from './quality';
+import { freeStepsOf, Governor, pressure, settingsFor, stepsOf } from './quality';
 import { FieldShadows, labelScale, plainAnimal, shadowsAt } from './worldQuality';
 import { Marks } from './worldFinery';
 import { pureWorn } from '../world/looks';
@@ -22,13 +23,16 @@ import { LocalMotion } from '../world/prediction';
 import { equippedArt } from '../world/arts';
 import { moves } from '../world/callings';
 import { HZ } from '../world/protocol';
-import { arenaShots } from './camera';
+import { arenaShots, colossus, frameBoth, MAZE_SHARE } from './camera';
+import type { Shot } from './shot';
 import { Haze } from './haze';
+import type { KeptShadow } from './keptShadow';
 import { seasonAt } from './season';
 import { HAZE_DISTANCE } from './world/lights';
 import type { Settings } from '../engine/settings';
 import { flags } from '../flags';
 import { aimedFrom } from '../world/hub';
+import { isLord } from '../world/lords';
 import { signs } from '../world/signs';
 import { Warnings, bearing } from '../world/warnings';
 import { setWarning, SOUL_COLOR, HOSTILE_COLOR } from './palette';
@@ -42,6 +46,7 @@ import { answerText, flashColor, healthDrain } from './worldFeedback';
 import { WorldBlades } from './worldBlades';
 import { WorldEffects } from './worldEffects';
 import { Run } from './worldFists';
+import { WorldLords } from './worldLords';
 import { WorldThreats } from './worldThreats';
 import type { WorldLink } from '../net/world';
 import { boons, trigger } from '../world/huntingGrounds';
@@ -67,6 +72,7 @@ import {
 import type { LoadedAssets } from './assets';
 import type { AssetName } from './contracts';
 import { Glide } from './glide';
+import { AIR, ArenaStage, ENDED, type Place } from './arena/stage';
 import { radial, Shore } from './shore';
 
 type Avatar = {
@@ -87,6 +93,8 @@ type Avatar = {
 };
 /** Milliseconds that the model of a calling is kept after the last of them has gone. */
 const LINGER = 60_000;
+/** The season behind each door. */
+const halls: Record<Dungeon, BiomeId> = { kiln: 'autumn', palace: 'winter', dragon: 'summer', giant: 'winter', fox: 'spring' };
 const stageShot = { distance: 8.4, pitch: 0.17, lift: 1.05, fov: 32 };
 const ink = '#e9e6df',
   silk = '#dddcd5',
@@ -133,22 +141,27 @@ export class WorldView {
   private readonly skyLight = new T.HemisphereLight();
   /** The air of the season, for the scenery that has one. */
   private readonly haze?: Haze;
+  /** The shadow of that scenery. */
+  private readonly kept?: KeptShadow;
   private lastHp = 0;
   private readonly effects: WorldEffects;
   readonly blades: WorldBlades;
   private readonly weather: ReturnType<typeof createWeatherLayer>;
   private threats = new WorldThreats(this.scene);
+  readonly lords: WorldLords;
   private readonly marks = new Marks(this.scene);
   private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
   /** The hero whose pieces were last looked at for the stroke of ink. */
   private judged?: WorldLink['hero'];
   private pure = false;
   private readonly shot = { ...arenaShots.play };
+  /** Where between him and the giant the camera looks, and from how far. */
+  private readonly fit = { share: 0, distance: 0 };
   private readonly look = new T.Vector3();
   private camera = new T.PerspectiveCamera(40, 1, 0.1, 90);
   private hud = document.createElement('canvas');
   private g = this.hud.getContext('2d')!;
-  private map?: Shore;
+  private map?: Place;
   private actors = new Map<string, Avatar>();
   private glow = radial();
   private blob = new T.MeshBasicMaterial({
@@ -191,7 +204,7 @@ export class WorldView {
   ) {
     this.cast = new WorldCast(assets, this.scene, settings);
     this.canvas.info.autoReset = false;
-    this.governor = new Governor(stepsOf(settings.quality));
+    this.governor = new Governor(stepsOf(settings.quality), freeStepsOf(settings.quality));
     const quality = settingsFor(settings.quality, devicePixelRatio);
     this.pipeline = new PostPipeline(this.canvas, this.meter, quality);
     this.warn();
@@ -207,6 +220,7 @@ export class WorldView {
     this.blades = new WorldBlades(this.context);
     this.weather = createWeatherLayer(this.context, this.predicted, true);
     this.effects = new WorldEffects(this.context, this.cast, this.blades);
+    this.lords = new WorldLords(this.context, this.effects.kit, assets, this.closed.signal);
     this.effects.field = {
       where: (id) => this.actors.get(id || this.mine)?.root.position,
       face: (id) => this.actors.get(id || this.mine)?.actor.body.model.rotation.y,
@@ -229,6 +243,8 @@ export class WorldView {
     this.light.position.set(9, 18, -8);
     this.canvas.shadowMap.enabled = true;
     this.canvas.shadowMap.type = T.PCFShadowMap;
+    this.kept = this.cast.env.kept;
+    this.kept?.watch(this.canvas, this.scene);
     Object.assign(this.light.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20, far: 62 });
     this.light.shadow.camera.updateProjectionMatrix();
     this.light.shadow.normalBias = 0.028;
@@ -247,7 +263,7 @@ export class WorldView {
     this.warn();
     this.cast.set(settings);
     if ((['quality', 'adaptive', 'targetFps'] as const).every((k) => settings[k] === before[k])) return;
-    this.governor.reset(stepsOf(settings.quality));
+    this.governor.reset(stepsOf(settings.quality), freeStepsOf(settings.quality));
     this.resolution();
     void this.assets.setSmall(settings.quality === 'low').catch(() => {});
   }
@@ -274,6 +290,8 @@ export class WorldView {
     }
   }
   private inset = 0;
+  /** A match is over, and its result is read beside whoever has fought it. */
+  lingers = false;
   /** Keep the player in the middle of the uncovered scene without changing the field of view. */
   setSheetOffset(px: number) {
     if (this.inset === px) return;
@@ -316,6 +334,7 @@ export class WorldView {
       'webglcontextrestored',
       () => {
         this.meter.onContextRestored();
+        this.kept?.watch(this.canvas, this.scene);
         this.map?.onContextRestored();
         this.canvas.info.autoReset = false;
         this.resize();
@@ -357,6 +376,8 @@ export class WorldView {
       shadow.map = size ? shadowTarget(size) : null;
       if (size) shadow.mapSize.set(size, size);
     }
+    // The map around the player shows all that he sees of it, so a second one is of use only where there is none.
+    this.kept?.setLevel(quality.kept && !size ? quality.level : null);
     const scale = labelScale(devicePixelRatio, ratio);
     this.hud.width = this.w * scale;
     this.hud.height = this.h * scale;
@@ -548,7 +569,7 @@ export class WorldView {
     return frame?.areaPreview ? this.settings.allyFx : undefined;
   }
   private get heavy() {
-    return this.context.quality.level === 'low' || this.governor.given > 0 || this.governor.scale < 1;
+    return this.context.quality.level === 'low' || this.governor.given > freeStepsOf(this.context.quality.level) || this.governor.scale < 1;
   }
   /** What flies around the player. A swordsman is sent without a calling, and the others have no flying swords. */
   private swords(hero: Hero, { duel, practice }: Frame, { calling = 'sword' }: Pose): Family[] {
@@ -819,10 +840,10 @@ export class WorldView {
     g.globalAlpha = 1;
   }
   /** The same haze over the same ground as in the Tower. */
-  private breathe(haze: Haze) {
+  private breathe(haze: Haze, arena: boolean, share: number) {
     const { palette, season } = this.cast.env;
     haze.color.copy(palette.fog);
-    haze.density = palette.fogDensity * Math.min(1, HAZE_DISTANCE / this.camera.position.distanceTo(this.eye));
+    haze.density = arena ? AIR : share * palette.fogDensity * Math.min(1, HAZE_DISTANCE / this.camera.position.distanceTo(this.eye));
     haze.mist = season!.mist;
     season!.drawAt(this.context.quality.level);
   }
@@ -839,11 +860,17 @@ export class WorldView {
     const fps = this.settings.targetFps,
       busy = pressure(this.cpuMs, null, fps) === 'CPU';
     if (this.settings.adaptive && this.governor.update(dt, !frame.combat, fps, busy)) this.resolution();
-    if (!this.map || this.map.area !== area || this.map.winter !== winter || !!this.map.preview !== !!frame.areaPreview) {
+    const arena = !!frame.arena;
+    if (
+      !this.map || this.map.area !== area || this.map.winter !== winter || !!this.map.preview !== !!frame.areaPreview ||
+      this.map instanceof ArenaStage !== arena
+    ) {
       this.map?.dispose();
-      this.map = new Shore(this.context, area, winter, this.glow, frame.areaPreview);
+      this.map = arena
+        ? new ArenaStage(this.context, this.glow, winter, frame.areaPreview)
+        : new Shore(this.context, area, winter, this.glow, frame.areaPreview);
       this.scene.add(this.map.root);
-      this.scene.fog = this.haze ?? new T.FogExp2(area === 'lake' ? 0xb0dbe9 : 0x958696, 0.024);
+      this.scene.fog = this.haze ?? new T.FogExp2(area === 'lake' ? 0xb0dbe9 : 0x958696, arena ? AIR : 0.024);
     }
     const local = this.motion.advance(dt, time * 1000, input, frame, self);
     this.about = [...link.actors.values()];
@@ -854,45 +881,67 @@ export class WorldView {
     const env = this.cast.env;
     const hall = frame.run?.kind === 'hunt' ? undefined : frame.run;
     const season = hall
-      ? hall.kind === 'kiln'
-        ? 'autumn'
-        : 'winter'
+      ? halls[hall.kind]
       : area === 'lake'
         ? 'winter'
         : seasonAt(p.x, p.z, env.biome);
     if (env.biome !== season && !env.turning) env.setBiome(season, p.x, p.z, true);
     if (env.air) env.air.still = this.calm.matches;
-    env.update(dt);
+    // Nobody walks into the arena, so its night is there at once.
+    env.update(arena && env.turning ? 60 : dt);
     this.weather.update();
     const delta = 1 - Math.exp(-dt * 12);
+    // The fox and her shadows sit all round the court, and whoever looks for her has to see every one of them.
+    const maze = hall?.lord?.act === 'maze' && ['move', 'attack'].includes(hall.lord.motion);
     this.look.set(p.x, 0, p.z);
     if (frame.duel) {
       const d = frame.duel;
       const rival = [...link.actors.values()]
-        .filter((a) => d.opponents.includes(a.id) && a.hp > 0)
+        // In the arena the one who has just fallen is still looked at.
+        .filter((a) => d.opponents.includes(a.id) && (arena || a.hp > 0))
         .sort((a, b) => distance(a, p) - distance(b, p))[0];
       const focus = d.war ? court : (rival ?? ringCenter);
       this.look.x += T.MathUtils.clamp((focus.x - p.x) * 0.5, -4, 4);
-      this.look.z += T.MathUtils.clamp((focus.z - p.z) * 0.5, -2, 2);
+      // While something is said above and below them, both stand a little lower than the middle.
+      this.look.z += T.MathUtils.clamp((focus.z - p.z) * 0.5, -2, 2) - (arena && d.count ? 0.8 : 0);
+    } else if (hall?.kind === 'giant') {
+      // He stands at the edge and is as tall as a gatehouse: both have to be in the picture.
+      const { shot, height, reach } = colossus,
+        [dx, dz] = [rooted.home.x - p.x, rooted.home.z - p.z];
+      frameBoth(this.fit, shot, this.camera.aspect, height, reach, dx, dz, shot.distance);
+      // A little lower than in the Tower: here the lowest line of the picture belongs to what he carries.
+      this.look.x += dx * (this.fit.share - 0.05);
+      this.look.z += dz * (this.fit.share - 0.05);
+    } else if (maze) {
+      this.look.x += (court.x - p.x) * (1 - MAZE_SHARE);
+      this.look.z += (court.z - p.z) * (1 - MAZE_SHARE);
     } else if (hall) {
       this.look.x += Math.max(-2.2, Math.min(2.2, (court.x - p.x) * 0.37));
       this.look.z += Math.max(-3.2, Math.min(1.7, (court.z - p.z) * 0.56));
     }
-    this.eye.lerp(this.look, this.eye.distanceTo(this.look) > 5 ? 1 : delta);
+    const elsewhere = this.eye.distanceTo(this.look) > (hall ? 9 : 5);
+    this.eye.lerp(this.look, elsewhere ? 1 : hall?.kind === 'giant' || hall?.kind === 'fox' ? 1 - Math.exp(-dt * 5) : delta);
     const quiet = this.settings.looks && !frame?.combat && distance(p, origin) < 5;
-    let target = quiet ? arenaShots.quiet : arenaShots.play;
+    let target: Shot = quiet ? arenaShots.quiet : arenaShots.play;
     for (const actor of link.actors.values())
-      if ((actor.kind === 'warden' || actor.kind === 'gate') && distance(actor, p) < 14)
+      if ((actor.kind === 'warden' || actor.kind === 'gate' || isLord(actor.kind)) && distance(actor, p) < 14)
         target = actor.kind === 'gate' ? arenaShots.gate : arenaShots.boss;
+    // In a hall everything is seen from a little farther off already.
+    if (maze) target = { ...arenaShots.maze, distance: arenaShots.maze.distance / 1.14 };
+    if (hall?.kind === 'giant') target = { ...colossus.shot, distance: this.fit.distance };
+    if (this.lingers) target = ENDED;
     const shot = this.shot;
     for (const k of ['pitch', 'distance', 'lift', 'fov'] as const)
-      shot[k] = T.MathUtils.damp(shot[k], target[k], quiet ? 2 : 4, dt);
+      shot[k] = elsewhere && hall ? target[k] : T.MathUtils.damp(shot[k], target[k], quiet ? 2 : 4, dt);
     if (link.staged) this.present(link);
     const still = this.calm.matches || !this.settings.looks;
     this.room = T.MathUtils.damp(this.room, local.anim === 'myriad' && !still ? 0.18 : 0, 2.6, dt);
     // Whatever may shake it says so itself: a third cut only where the area is tried, a skill wherever he has it.
     const age = time - this.impact;
-    const zoom = (link.staged ? 1 : this.w < this.h ? 1.45 : frame.duel ? 1.23 : hall ? 1.14 : 1) * (1 + this.room + stepBack(age, this.settings.shake, !still, this.shake));
+    // Both stand eight metres apart when a round begins, and on an upright phone both have to be seen.
+    const zoom =
+      (link.staged ? 1 : this.w < this.h ? (arena && frame.duel ? 2.25 : 1.45) : frame.duel ? 1.23 : hall && hall.kind !== 'giant' ? 1.14 : 1) *
+      (1 + this.room + stepBack(age, this.settings.shake, !still, this.shake));
     this.camera.position.set(
       this.eye.x,
       shot.lift + Math.sin(shot.pitch) * shot.distance * zoom,
@@ -912,9 +961,12 @@ export class WorldView {
     this.camera.updateMatrixWorld();
     this.map.update(p, frame, dt, !!link.hero?.owned.includes('shrine'), this.camera.position, link.hero);
     const palette = this.cast.env.palette;
-    if (this.haze) this.breathe(this.haze);
+    // The giant stands farther off than anybody else, and has to be seen.
+    const thin = hall?.kind === 'giant' ? 0.5 : 1;
+    if (this.haze) this.breathe(this.haze, arena, thin);
     else if (this.scene.fog) {
-      if (frame.areaPreview) this.scene.fog.color.copy(palette.fog);
+      (this.scene.fog as T.FogExp2).density = arena ? AIR : 0.024 * thin;
+      if (frame.areaPreview || arena) this.scene.fog.color.copy(palette.fog);
       else this.scene.fog.color.setHex(area === 'lake' ? 0xb0dbe9 : 0x958696);
     }
     this.skyLight.color.copy(palette.hemiSky);
@@ -926,6 +978,7 @@ export class WorldView {
     this.light.position.x += p.x;
     this.light.position.z += p.z;
     this.light.target.position.set(p.x, 0, p.z);
+    this.kept?.aim(p.x, p.z, palette.keyDirection);
     for (const [id, v] of this.actors) {
       const far = distance(p, v.target) > 42;
       const gone = v.departed;
@@ -954,7 +1007,7 @@ export class WorldView {
     if (this.cast.learned()) for (const { actor } of this.actors.values()) actor.learn();
     if (flags.clips) this.foes = [...link.actors.values()].filter((a) => a.hp > 0 && a.kind !== 'ronin' && a.kind !== 'dummy');
     for (const a of link.actors.values()) {
-      if (distance(p, a) > 40) continue;
+      if (distance(p, a) > 40 || isLord(a.kind)) continue;
       this.call(a);
       let v = this.actors.get(a.id);
       if (v && v.actor.model !== this.cast.modelOf(a)) {
@@ -976,6 +1029,8 @@ export class WorldView {
     }
     if (link.hero !== this.judged) this.pure = pureWorn((this.judged = link.hero));
     this.effects.pure = this.pure && !this.calm.matches;
+    const ahead = (frame.transit ?? 0) + Math.min(0.2, time - this.stamp / 1000) * HZ;
+    this.lords.draw(frame, link.actors.values(), p, frame.tick + ahead, dt, time, begun);
     this.effects.draw(
       dt, p, this.threats.fields, !!this.threats.active.size,
       this.effects.pure && this.threats.covers(p, this.effects.inked), this.calm.matches,
@@ -1034,7 +1089,8 @@ export class WorldView {
       }
     }
     if (frame.duel || (frame.challenge && area === 'lake')) {
-      this.ring(frame.duel?.war ? court : ringCenter, ringRadius, ink + 'bb', 2);
+      // The floor of the arena ends where the ring does.
+      if (!arena) this.ring(frame.duel?.war ? court : ringCenter, ringRadius, ink + 'bb', 2);
       for (const [i, l] of (frame.duel?.lights ?? []).entries()) {
         const color = l.owner === null ? ink : l.owner === frame.duel?.side ? jade : red;
         this.ring(l, 3, color, 2, true);
@@ -1092,7 +1148,7 @@ export class WorldView {
       if (range > 23) continue;
       const leads = onTrail && (a.style === 'leader' || a.style === 'lord');
       // The health of a gate or a warden stands at the top of the screen, unless he leads others.
-      if (a.kind === 'gate' || (a.kind === 'warden' && !leads)) continue;
+      if (a.kind === 'gate' || isLord(a.kind) || (a.kind === 'warden' && !leads)) continue;
       const rival = frame.duel?.opponents.includes(id);
       const ally = frame.duel ? a.kind === 'ronin' && !rival : link.companions.has(id);
       if (a.kind === 'ronin') {
@@ -1197,7 +1253,7 @@ export class WorldView {
         }
       }
     }
-    for (const [id, b] of Object.entries(marks(area))) {
+    for (const [id, b] of arena ? [] : Object.entries(marks(area))) {
       const d = distance(self, b);
       if (
         d > 16 ||
@@ -1221,7 +1277,7 @@ export class WorldView {
       const [x, y] = this.project(who, who.y + 1.8);
       if (this.placeLabel(x, y, who.name.length * 8, 21)) this.text(who.name, x, y, silk, 13);
     }
-    if (frame.area === 'lake' && frame.winter && !frame.iceOpen) {
+    if (frame.area === 'lake' && frame.winter && !frame.iceOpen && !arena) {
       const edge = marks('lake').ice;
       const [x, y] = this.project(edge, 0.3);
       if (distance(edge, self) < 13) {
@@ -1236,6 +1292,7 @@ export class WorldView {
     const target = window as Window & { __HON_KIEM__?: { world?: WorldView } };
     if (target.__HON_KIEM__?.world === this) Reflect.deleteProperty(target, '__HON_KIEM__');
     this.weather.dispose();
+    this.lords.dispose();
     this.effects.dispose();
     this.blades.dispose();
     this.threats.dispose();

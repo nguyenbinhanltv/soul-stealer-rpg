@@ -1,8 +1,8 @@
-import type { TelegraphState } from '../../game/types';
+import type { Sign } from './telegraphs';
 
-export function threats(list: readonly TelegraphState[], focus: number, x: number, z: number, max: number) {
+export function threats(list: readonly Sign[], focus: number, x: number, z: number, max: number) {
   if (list.length <= max) return list;
-  const cost = (t: TelegraphState) => {
+  const cost = (t: Sign) => {
     if (focus && focus === t.ownerId) return -100;
     const clearance = Math.hypot(t.x - x, t.z - z) - t.radius;
     return Math.max(0, clearance) + Math.max(0, t.duration - t.time) * 4;

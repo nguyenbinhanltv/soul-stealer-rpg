@@ -1,4 +1,4 @@
-import { voiceOf } from '../world/voice';
+import { useWords } from './words';
 import { useState } from 'react';
 import {
   artOn,
@@ -44,7 +44,7 @@ export function WorldArts({ hero: h, frame, self, send, track, open, busy }: Adv
     n = tier(h),
     using = equippedArt(h),
     own = ownPaths(h),
-    v = voiceOf(h);
+    v = useWords(h);
   // Whoever comes to the forge without an art is there for what thợ Lâm teaches.
   const [picked, pick] = useState<Art>(
     kit.art !== 'none' && own.includes(kit.art)
@@ -244,7 +244,7 @@ export function WorldArts({ hero: h, frame, self, send, track, open, busy }: Adv
           )}
           {lanterns.map(([k, w]) => (
             <p key={k}>
-              {titles[k]} · {walkText(w)}
+              {titles[k]} · {v(walkText(w))}
             </p>
           ))}
           {a === 'breath' && (
@@ -376,7 +376,7 @@ export function WorldArts({ hero: h, frame, self, send, track, open, busy }: Adv
           {n >= 7 && (
             <>
               <h3 className="display">{v('Minh Tâm')} · Người lái đò</h3>
-              <p>{ferryman(b)}</p>
+              <p>{v(ferryman(b))}</p>
               {b.parted && <p>Ông đang trên sông. Săn một chuyến rồi quay lại, ông có chuyện muốn nhờ.</p>}
               {atDummy && (
                 <Button onClick={() => send('study:ferry')}>{back ? 'Tập theo cách ông nhờ' : 'Tập cùng ông'}</Button>
@@ -418,7 +418,7 @@ export function WorldArts({ hero: h, frame, self, send, track, open, busy }: Adv
               <p className="settings__label">Đưa đèn qua trúc</p>
               {rows.lantern.map((w, i) => (
                 <p key={i}>
-                  {titles[i ? 'none' : a]} · {w ? walkText(w) : 'Chưa đưa đèn lần nào'}
+                  {titles[i ? 'none' : a]} · {w ? v(walkText(w)) : 'Chưa đưa đèn lần nào'}
                 </p>
               ))}
               {go('camp5', 'Bãi trúc 6')}

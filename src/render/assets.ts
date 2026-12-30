@@ -198,8 +198,9 @@ export class LoadedAssets implements AssetLibrary {
           const model = await loader.parseAsync(buffer.buffer, '');
           if (!seenLarge(name)) await this.fit(model);
           performance.measure('hk.parse.' + name, { start });
-          // An in-flight decoder can finish after the library was torn down.
-          if (this.disposed || signal.aborted) this.release([model]);
+          // An in-flight decoder can finish after the library was torn down, or after somebody else who asked for the same
+          // one. The first of the two may be drawn already, so that one stays.
+          if (this.disposed || signal.aborted || gltfs.has(name)) this.release([model]);
           else gltfs.set(name, model);
         } catch (error) {
           stop.abort(error); // only the first reason counts

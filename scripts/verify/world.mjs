@@ -226,7 +226,7 @@ try {
   another.on('pageerror', (e) => issues.push(String(e)));
   await another.goto(origin + '/?world');
   await another.locator('form .button--primary').click({ timeout: 90000 });
-  await another.getByText('Kiếm sĩ đang chơi ở tab khác.').waitFor({ timeout: 90000 });
+  await another.getByText('Nhân vật đang chơi ở tab khác.').waitFor({ timeout: 90000 });
   await another.getByRole('button', { name: 'Tiếp quản phiên' }).click();
   await a.getByRole('status').filter({ hasText: 'Phiên đã chuyển sang tab khác.' }).waitFor();
   await another.getByText(/2 người/).waitFor();

@@ -9,7 +9,7 @@ const order = /^vs:(open|war|sub|invite|accept):(slash|crush|pierce)(?::([a-f0-9
 /** The words of a challenge are the same at the ring and in the arena. */
 export function parseOrder(arg: string) {
   const m = order.exec(arg);
-  requireRule(m, 'Chọn họ kiếm');
+  requireRule(m, 'refusals.chooseArms');
   const arms: Arms = { blade: m[2] as Family, touch: m[5] ? m[5] === 'touch' : undefined };
   return { what: m[1] as 'open' | 'war' | 'sub' | 'invite' | 'accept', who: m[3], even: !!m[4], arms };
 }

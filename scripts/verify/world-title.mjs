@@ -1,6 +1,7 @@
 /** Enter from the original game's menu, fail a request, retry, leave and play an ordinary run. */
 import { strict as assert } from 'node:assert';
 import { setTimeout as wait } from 'node:timers/promises';
+import { pressed } from './finger.mjs';
 import { launch } from './world-browser.mjs';
 import reference from '../../tests/fixtures/world/ordinary.json' with { type: 'json' };
 
@@ -145,6 +146,27 @@ try {
   await cut.getByRole('button', { name: 'Reload' }).click();
   await cut.getByRole('button', { name: 'Open World', exact: true }).waitFor();
   await cut.close();
+  // A phone in a gamepad: the first touch of the entry lands on what he sees, and only then the page moves.
+  const { cookies } = await context.storageState();
+  for (const [width, height] of [[844, 390], [390, 844]]) {
+    const own = await f.browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true });
+    await own.addCookies(cookies);
+    const phone = await own.newPage();
+    await phone.addInitScript(() => {
+      const buttons = Array.from({ length: 17 }, () => ({ pressed: false, value: 0 }));
+      window.pad = { index: 0, id: 'Xbox Controller', mapping: 'standard', connected: true, axes: [0, 0, 0, 0], buttons };
+      Object.defineProperty(navigator, 'getGamepads', { value: () => [window.pad] });
+    });
+    await phone.goto(f.origin + '/?world');
+    await phone.locator('form .button--primary').waitFor();
+    await wait(800);
+    const lean = (x) => phone.evaluate((x) => void (window.pad.axes[2] = x), x);
+    const { count, changed, moved } = await pressed(phone, '.menu:not([inert])', lean);
+    await phone.screenshot({ path: 'artifacts/world-play/title-finger-' + width + '.jpg', quality: 90 });
+    assert.deepEqual(moved, [], 'What he touches moves under his finger at ' + width);
+    assert(count > 2 && changed > 0, 'Nothing on the entry stands elsewhere without the gamepad');
+    await own.close();
+  }
   assert.deepEqual(errors, []);
   console.log('Fallback, version check, retry, entry, exit, unchanged saves, original run OK', heap);
 } catch (e) {

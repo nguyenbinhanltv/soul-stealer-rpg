@@ -46,19 +46,23 @@ SCENERY = {
         ("import { flags } from '../flags';\n", ''),
         ("import { Air } from './air';\n", ''),
         ("import { SeasonLight } from './season';\n", ''),
+        ("import { KeptShadow } from './keptShadow';\n", ''),
         ('  /** The light of the sky and the mist of the season, for the scenery that has them. */\n'
          '  readonly season?: SeasonLight;\n'
-         '  /** The gusts that bend whatever grows there. */\n  readonly air?: Air;\n', ''),
+         '  /** The gusts that bend whatever grows there. */\n  readonly air?: Air;\n'
+         '  /** The shadow of its set, for the scenery that keeps one. */\n  readonly kept?: KeptShadow;\n', ''),
         ('  /** `open`: nothing there mirrors the sky, as the map of the Tower does, so that share of its light is counted in. */\n'
          '  constructor(biome: BiomeId, open = false, scenery = flags.scenery) {', '  constructor(biome: BiomeId) {'),
         ('    if (!scenery) return;\n    this.season = new SeasonLight(biome, open);\n    this.air = new Air();\n'
-         '    Object.assign(this.uniforms, this.season.uniforms, this.air.uniforms);\n', ''),
+         '    this.kept = new KeptShadow();\n'
+         '    Object.assign(this.uniforms, this.season.uniforms, this.air.uniforms, this.kept.uniforms);\n', ''),
         ('    this.season?.turn(biome, omen);\n', ''),
         ('      const come = MathUtils.smoothstep(this.blend, 0.04, 0.86);\n'
          '      blendPalette(this.palette, this.before, this.after, come);\n      this.season?.blend(come);\n',
          '      blendPalette(this.palette, this.before, this.after, MathUtils.smoothstep(this.blend, 0.04, 0.86));\n'),
         ('    this.season?.update();\n', ''),
         ('    this.air?.update(u.uWind.value, dt * pace);\n', ''),
+        ('    this.kept?.dispose();\n', ''),
     ],
     'stylized': [
         ("import { AIR_GLSL } from './air';\n", ''),
@@ -87,6 +91,7 @@ SCENERY = {
     'world/diorama': [
         ('DirectionalLight, Frustum, Group', 'DirectionalLight, Group'),
         ("import { grainOf } from '../grain';\n", ''),
+        ("import { LAYER_KEPT } from '../keptShadow';\n", ''),
         ("import { rackOf } from './greatBell';\nimport { trunksOf } from './foliage';\n", ''),
         ('  const lens = new Matrix4();\n  const view = new Frustum();\n'
          '  const take = (template: MeshStandardMaterial, part: BufferGeometry) => {\n',
@@ -103,7 +108,14 @@ SCENERY = {
          '      merged.push(shape);\n      take(material, shape);\n    }\n', ''),
         ('shadowCells(geometry, !!env.air)', 'shadowCells(geometry)'),
         ('shadowCells(low, !!env.air)', 'shadowCells(low)'),
+        ("(_renderer, _object, _camera, light) => { if (ctx.quality.level !== 'high' && !light.layers.isEnabled(LAYER_KEPT))",
+         "() => { if (ctx.quality.level !== 'high')"),
         (' else batch.whole();', ''),
+        ('    env.kept?.hold(mesh);\n', ''),
+        ('  // Where the shadow of the whole set is kept, there is nothing left for it to do.\n'
+         '  const cache = light && !env.kept ? cacheDiorama(ctx,group,light) : undefined;\n',
+         '  const cache = light && cacheDiorama(ctx,group,light);\n'),
+        ("ctx.quality.level === 'high' || env.kept?.covers)", "ctx.quality.level === 'high')"),
         ('      if (env.air) {\n        const { camera } = ctx;\n        camera.updateMatrixWorld();\n'
          '        view.setFromProjectionMatrix(lens.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));\n'
          '        for (const batch of cells) batch.look(view);\n      }\n', ''),
@@ -130,6 +142,7 @@ SCENERY = {
         ('    const source = part.material as MeshStandardMaterial;\n', ''),
         ('stylize(source.clone()', 'stylize((part.material as MeshStandardMaterial).clone()'),
         ('grain: grainOf(source), ', ''),
+        ('    env.kept?.hold(mesh);\n', ''),
     ],
     'world/lanterns': [
         ('  type BufferGeometry,\n', ''),
@@ -144,6 +157,7 @@ SCENERY = {
         ('  // Its shadow and its picture in the water need less of it.\n'
          '  const plainer = env.air && plainerLantern(assets, stonePart.geometry);\n', ''),
         ('plainer?.shape ?? stonePart.geometry', 'stonePart.geometry'),
+        ('  env.kept?.hold(stone);\n', ''),
         ('  if (plainer) {\n    recedes(stoneMaterial);\n    stone.customDepthMaterial = farShadow();\n'
          '    const { value: far } = env.season!.uniforms.uFar;\n'
          '    drawPlainly(stone, plainer.simple, (eye) => places.every((place) => place.position.distanceTo(eye) > far.y));\n  }\n\n', ''),
@@ -170,6 +184,30 @@ SCENERY = {
         ('      if (env.season) {\n        env.season.power = 1 - CLOUDED.fill * heaven + GLARE.fill * glare;\n'
          '        env.season.drawAt(ctx.quality.level);\n      }\n', ''),
         ('      if (fog instanceof Haze) fog.mist = env.season!.mist;\n', ''),
+        ("import { lookAlong } from '../aim';\n", ''),
+        ('HemisphereLight, Object3D }', 'HemisphereLight, Object3D, Vector3 }'),
+        ('  // All of the set stands around the middle of the pond.\n  const { kept } = env;\n  let turned = env.turning;\n'
+         '  let water = env.uniforms.uWaterLevel.value;\n'
+         '  const keep = () => kept?.setLevel(ctx.quality.kept ? ctx.quality.level : null);\n'
+         '  kept?.watch(ctx.renderer, scene);\n  keep();\n',
+         '  const right = new Vector3();\n  const up = new Vector3();\n  const focus = new Vector3();\n'),
+        # What stood here is in `aim.ts` now, which light.py holds to every byte.
+        ('      const { x, z } = anchors.root;\n      lookAlong(key, x, z, palette.keyDirection, DISTANCE);\n',
+         '      // Move the shadow frustum in whole texels, so edges do not crawl as it follows.\n'
+         '      const direction = palette.keyDirection;\n      right.set(0, 1, 0).cross(direction).normalize();\n'
+         '      up.copy(direction).cross(right);\n      const texel = (REACH * 2) / key.shadow.mapSize.x;\n'
+         '      const snap = (v: number) => Math.round(v / texel) * texel;\n      const { x, z } = anchors.root;\n'
+         '      focus.set(0, 0, 0);\n      focus.addScaledVector(right, snap(right.x * x + right.z * z));\n'
+         '      focus.addScaledVector(up, snap(up.x * x + up.z * z));\n'
+         '      focus.addScaledVector(direction, direction.x * x + direction.z * z);\n'
+         '      target.position.copy(focus);\n      key.position.copy(focus).addScaledVector(direction, DISTANCE);\n'),
+        ('      if (!kept) return;\n'
+         '      // Leaves and flowers change places with the season, and what floats goes up and down with the water.\n'
+         '      const level = env.uniforms.uWaterLevel.value;\n'
+         '      if (env.turning || turned || Math.abs(level - water) > 0.01) {\n        kept.change();\n        water = level;\n      }\n'
+         '      turned = env.turning;\n      kept.aim(0, 0, palette.keyDirection);\n    },\n'
+         '    onContextRestored() {\n      kept?.watch(ctx.renderer, scene);\n', ''),
+        ('      keep();\n', ''),
         ('      key.shadow.map?.dispose();\n      mapped(quality.shadowSize);\n',
          '      key.shadow.mapSize.setScalar(quality.shadowSize);\n      key.shadow.map?.dispose();\n      key.shadow.map = null;\n'),
     ],
@@ -219,14 +257,45 @@ THRUST = {
 WEB = {name: [change for layer in (THRUST, BEARING, SCENERY) for change in layer.get(name, [])]
        for name in {**THRUST, **BEARING, **SCENERY}}
 
+# The lords of the open world also strike along an arc, and nobody in the pond
+# does. The desktop is given these files without it, see `without_lords`.
+LORDS = {
+    'vfx/bolts': [("({ uniforms }: Pick<Kit, 'uniforms'>)", '({ uniforms }: Kit)')],
+    'vfx/clear': [
+        ('import type { SimState } from', 'import type { SimState, TelegraphState } from'),
+        ("import type { Sign } from './telegraphs';\n", ''),
+        ('x, z }: Sign, at:', 'x, z }: TelegraphState, at:'),
+        ("  if (shape === 'band') {\n    const round = Math.min(halfAngle, Math.atan2(aside, ahead));\n"
+         '    return Math.hypot(aside - radius * Math.sin(round), ahead - radius * Math.cos(round)) < width / 2 + ROOM;\n  }\n', ''),
+        ('telegraphs: readonly Sign[]', 'telegraphs: readonly TelegraphState[]'),
+    ],
+    'vfx/telegraphs': [
+        ('/** The lords of the open world also strike along an arc, which nobody in the Tower does. '
+         'Its radius is that of the middle line. */\n'
+         "export type Sign = Omit<TelegraphState, 'shape'> & { shape: TelegraphState['shape'] | 'band' };\n", ''),
+        ('line: 2, band: 3 }', 'line: 2 }'),
+        ('  bool line = aPlace.w > 1.5 && aPlace.w < 2.5;\n'
+         '  float out_ = aSize.x + (aPlace.w > 2.5 ? aSize.z * 0.5 : 0.0);\n', '  bool line = aPlace.w > 1.5;\n'),
+        ('vec2(out_ + ', 'vec2(aSize.x + '),
+        ('/** Distance to the middle line of an arc that opens forward. */\nfloat arc(vec2 p, float half_, float r) {\n'
+         '  vec2 edge = vec2(sin(half_), cos(half_));\n  p.x = abs(p.x);\n'
+         '  return edge.y * p.x > edge.x * p.y ? length(p - edge * r) : abs(length(p) - r);\n}\n', ''),
+        ('  } else if (vShape > 2.5) {\n    // The fill grows out of the middle line and reaches both rims at once.\n'
+         '    front = arc(vAt, vSize.y, r);\n    d = front - vSize.z * 0.5;\n    front -= vSize.z * 0.5 * fill;\n', ''),
+        ('(0.6 * (vShape > 2.5 ? vSize.z : r))', '(0.6 * r)'),
+        ('(t: Sign): View', '(t: TelegraphState): View'),
+        ('list: readonly Sign[]', 'list: readonly TelegraphState[]'),
+    ],
+}
+
 # The world extracts two drawing layers. Pin the complete new files AND the GLSL
 # consumed by UE from 09d97f4. The moving mote shader belongs only to the web,
 # and so do the glints drawn in ink: who does not ask for them gets the old shader.
 LAYERS = {
-    # Only the formats of its buffers and when they are made have changed on the web.
-    'post': ('25a6750623dc789b2b985fecccb5f17834815775b3c53f507bf8688d4cce81c4',
+    # Only the formats of its buffers and when they are made have changed on the web, and that the scenery darkens the corners first.
+    'post': ('01fb428d785b804e82cff8c0d188059bc20088b7f5ab2b59cf9880a9f5a95a4a',
              ('FINAL',), '3e2b5dc16074d0b6b8bb3cad25a4cf48affa04b464f13ea1fbe006b9270946e1'),
-    'vfx/glints': ('4d80d91dc4aa204081a36454cf30cfdcb285ab7e7fbffa20f36b53fd3b61ee42',
+    'vfx/glints': ('9ff0c7b53338b501bec15766ac6b3b2e74c2b47e1d2a6cadcf35cf7aac166aad',
                    ('VERTEX', 'FRAGMENT'), '12631b536f74cd3246da65a4a2fee5a1581463ceabaaa20e64dcddef2392603a'),
     'vfx/telegraphs': ('a0190460b4bf53350cd0cebb9192ef350d62d645536689da0b34aa0c8364db99',
                        ('FRAGMENT',), '36ca7bebf3567b10ebe6ee60785a93f7cc324f6e5db06d68ef402f175ae90f82'),
@@ -247,7 +316,13 @@ def undone(text, changes):
     return text
 
 
+def without_lords(name, text):
+    """The file as the pond has it, without the arc of the lords."""
+    return undone(text, LORDS.get(name, []))
+
+
 def matches(name, text, original):
+    text = without_lords(name, text)
     current = digest(text)
     if current == original:
         return True

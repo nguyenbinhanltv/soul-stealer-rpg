@@ -28,14 +28,14 @@ it('speaks the newest version only to those who have the four slots', () => {
 
 /** What a page of this version is told first, and how it ends. */
 const knock = (t: Town, b: Browser, v: string) =>
-  new Promise<{ op?: string; message?: string; code?: number }>((done) => {
+  new Promise<{ op?: string; message?: string; said?: unknown; code?: number }>((done) => {
     const ws = new WebSocket(t.api.replace('http', 'ws') + '/world/live?v=' + v, { origin: t.origin, headers: { cookie: b.cookie } });
-    let first: { op?: string; message?: string } = {};
+    let first: { op?: string; message?: string; said?: unknown } = {};
     ws.on('message', (raw) => {
       first = JSON.parse(raw.toString());
       if (first.op === 'welcome') (ws.terminate(), done({ op: 'welcome' }));
     });
-    ws.on('close', (code) => done({ op: first.op, message: first.message, code }));
+    ws.on('close', (code) => done({ op: first.op, message: first.message, said: first.said, code }));
     ws.on('error', () => done({}));
   });
 it.skipIf(!url).each([
@@ -52,6 +52,7 @@ it.skipIf(!url).each([
       expect(await knock(t, b, String(other))).toEqual({
         op: 'blocked',
         message: 'Thế giới đã đổi phiên bản. Tải lại để tiếp tục.',
+        said: [{ code: 'gate.outdated' }],
         code: 4002,
       });
       expect(await knock(t, b, String(here))).toEqual({ op: 'welcome' });

@@ -567,7 +567,7 @@ Giữ bản sắc hiện tại: nền mờ như tranh mực, chỉ xanh lạnh (
 | 5e | **Hậu kỳ và bóng:** GTAO nửa độ phân giải chỉ ở `high`, bóng hai tầng ở `high`, bóng tĩnh lưu sẵn ở `medium` và `low` | Làm ngay, giữ lại nếu số đo cho phép | M |
 | 5f | **Mốc cảnh và texture vẽ tay** cho từng khu Thế Giới Mở, atlas vật liệu 1024 | **Cần asset hoặc ảnh tham chiếu** | L–XL |
 
-Bước 5f gồm cả việc thay chữ Hán trên chuông đồng bằng hoa văn trống đồng. Model này dùng chung với Hồng Chung của Tháp, nên phải giữ lưới sáng riêng của nó.
+Chữ Hán trên chuông đồng đã được thay bằng bốn hình khắc: sóng, trăng khuyết, núi và sao trống đồng. Model này dùng chung với Hồng Chung của Tháp và giữ lưới sáng riêng của nó.
 
 Không làm GI thời gian thực: quá đắt cho WebGL2 trên điện thoại, và phong cách mờ phẳng không cần.
 
@@ -1251,7 +1251,7 @@ Tôi gặp những lỗi này khi dựng thử chiêu. **Bảy lỗi của bư�
 | Vệt chém và phi kiếm của Kiếm Sĩ đối địch vẫn màu xanh hồn khi cờ vùng tắt | `worldEffects.ts:168, 246` | Đổi sang màu cảnh báo, trước khi mở Võ Đài |
 | Đòn hai của Song Kình không kêu | `WorldApp.ts:283`, `sounds.ts` (`cleave` chặn lặp 0,2 s) | Hai tiếng riêng |
 | Dấu đòn ba và dấu đỡ chuẩn của Trận sư gợi hình chữ | `SIGN` trong `worldSeals.ts:52`, dùng ở 179 và 333 | Thay bằng ngôi sao trống đồng có vành răng cưa |
-| Chuông có chữ Hán, trái với luật mỹ thuật của dự án. Cùng model là Hồng Chung của Tháp | `scripts/blender/models/bell.py` | Thay chữ bằng hoa văn trống đồng, giữ lưới sáng riêng mà Tháp đang dùng |
+| Chuông có chữ Hán, trái với luật mỹ thuật của dự án. Cùng model là Hồng Chung của Tháp | `scripts/blender/models/bell.py` | **Đã sửa:** bốn hình khắc thay chữ, lưới sáng riêng mà Tháp đang dùng vẫn giữ |
 
 ---
 

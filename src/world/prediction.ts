@@ -11,6 +11,7 @@ import { combos, frameData, isDown, moveOf, outOf, secondsOf } from './moves';
 import { blowOf, HZ, key, type Effect, type Frame, type Input, type Pose } from './protocol';
 import { pressed, refusal, refusedFor, restOf, skillIn, type Skill } from './skills';
 import { constrain, distance, move, offset, origin, toward, type Point } from './shore';
+import { nextBlow, strokesIn } from './lords';
 import { threatened } from './telegraph';
 import { ringCenter, ringRadius } from './versus';
 import { onFoot, WalkReplay } from './walkReplay';
@@ -300,7 +301,7 @@ export class LocalMotion {
     const calling = self.calling ?? 'sword',
       own = moves[calling],
       r = near ? distance(self, near) : Infinity;
-    let alarm: Pose | undefined;
+    let alarm: (Point & { warn: number }) | undefined;
     for (const a of all) {
       if (!this.minds(f, a)) continue;
       if (
@@ -313,6 +314,9 @@ export class LocalMotion {
       )
         alarm = a;
     }
+    // The lord of a dungeon shows his blows on the floor.
+    const blow = keys & key.slash ? nextBlow(strokesIn(f.run), self, tick) : undefined;
+    if (blow && blow.warn - tick <= PARRY.notice * HZ && (!alarm || alarm.warn > blow.warn)) alarm = blow;
     if (skill && skill.id in fists && skill.id !== 'rush') {
       if (rest || !this.ready(f, self, skill, tick, at)) return;
       const wish = turns(data) ? Math.atan2(x, z) : this.heading(f, self),

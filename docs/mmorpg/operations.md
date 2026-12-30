@@ -92,7 +92,10 @@ Bài kiểm tra trình duyệt cần Chromium cho Playwright. Lệnh `pnpm verif
 | `node scripts/verify/world-arena-load.mjs` | Sức chứa của tiến trình Võ Đài và của hàng chờ. Xem [Võ Đài](#võ-đài). |
 | `node scripts/verify/world-duels.mjs` | Máy đấu giả lập đo ba lớp trong Võ Đài: tỉ lệ thắng khi ngang sức ở ba mức tay nghề, độ dài trận, và bên yếu hơn thắng bao nhiêu khi kém 5, 10 và 20% Lực chiến. Chia việc cho nhiều tiến trình, khoảng một phút, lâu hơn khi máy bận. In ra các ô ngang sức ngoài 45–55%, và báo lỗi vì chúng nếu có `--strict`. Thêm `--edge` để so người dựa mép sàn với chính người đó ở giữa sàn, khoảng năm phút với `--games=400`. Thêm `--falls` để đo khi cờ `falls` bật. |
 | `node scripts/verify/world-hunts.mjs` | Máy đấu giả lập đi trọn ải săn ở ba cấp, ba lớp, tổ 1, 2 và 4. Báo lỗi khi một cấp cho tu vi mỗi giờ hơn cấp dưới quá 15%, khi vượt mức của phụ bản, khi quay đầu sớm lại lợi hơn, hoặc khi một mình không đi hết được. `--worn=ember,twin` mặc cặp áo và ngọc mạnh nhất, nên chạy cả hai lần. Khoảng một phút, lâu hơn khi máy bận. |
-| `node scripts/verify/world-hunt-load.mjs` | Đo một tiến trình vùng chở được bao nhiêu ải săn cùng lúc. Cần `pnpm build:world`. |
+| `node scripts/verify/world-hunt-load.mjs` | Đo một tiến trình vùng chở được bao nhiêu ải săn cùng lúc. Cần `pnpm build:world`. Thêm `--behind=fox` (hoặc `dragon`, `giant`, `kiln`, `palace`) để đo phòng của phụ bản đó, `--size=1` để đo phòng một người. |
+| `node scripts/verify/world-lords.mjs --lord=fox` | Đánh một thủ lĩnh của Tháp bằng trình duyệt, chụp từng đòn vào `artifacts/world-play/` và đếm số lần vẽ. Thêm `--party` cho bốn người, `--hard`, `--level=low`, `--seconds=400`. Cần bản dịch vụ và bản web đã dựng như trên. Trận chưa xong khi hết giờ thì lệnh báo lỗi, ảnh vẫn được giữ. |
+| `node scripts/verify/world-memory.mjs --lords=dragon,giant,fox` | Cân bộ nhớ đồ họa ở mức Thấp khi bốn người đánh từng thủ lĩnh, rồi xem mô hình có được trả lại không. Bỏ `--lords` thì đo cả Bến Đèn ở mọi mức. |
+| `node scripts/verify/world-dungeons.mjs --kinds=dragon,giant,fox` | Đo thời gian và thu nhập mỗi giờ của phụ bản với ba lớp, 1 tới 4 người. Thêm `--each` để đo lần lượt từng áo và ngọc. |
 | `node scripts/verify/world-hunt-rooms.mjs` | Hai trình duyệt, một máy tính và một điện thoại, đi ải săn: trang và cấp còn đóng, tìm người, xác nhận, năm chặng, thủ lĩnh, về bến. Rồi một chuyến nữa mất mạng ba giây, quay lại và rời ải. `--part=solo --grade=2 --small` chụp trọn một chuyến ải Cực trên điện thoại. Cần cả hai bản dựng của thế giới mở. |
 | `pnpm build:world && pnpm build:world:web` | Dựng hai bản dùng cho các lệnh đo trong trình duyệt bên dưới. |
 
@@ -193,7 +196,7 @@ Ba biến đầu lấy từ Secret `hon-kiem-world` trong namespace thử. Khôn
 
 Cờ `skills` trong `WORLD_FEATURES` mở bốn ô chiêu. Cờ đang tắt trên bản công khai và cần có `realm`. Mở cùng lúc với cờ `keys` của trang (`src/flags.ts`), để người chơi chỉ phải đổi thói quen một lần.
 
-- **Hai phiên bản.** Ai có cờ thì nói giao thức 3, ai chưa có thì vẫn nói giao thức 2, giống từng byte như trước. `GET /world/session` và câu trả lời khi tạo, khôi phục hoặc xác nhận nhân vật đều có phiên bản của người đó trong `v`. Dùng được với `WORLD_PREVIEW_IDS`.
+- **Hai phiên bản.** Ai có cờ thì nói giao thức 3, ai chưa có thì vẫn nói giao thức 2, giống như trước. Cả hai chỉ thêm các trường mã câu (`said`, `found`, `fell`) cạnh câu tiếng Việt cũ, trang cũ bỏ qua chúng. `GET /world/session` và câu trả lời khi tạo, khôi phục hoặc xác nhận nhân vật đều có phiên bản của người đó trong `v`. Dùng được với `WORLD_PREVIEW_IDS`.
 - **Trang cũ.** Trang nối bằng phiên bản kia nhận câu "Thế giới đã đổi phiên bản. Tải lại để tiếp tục." và kết nối đóng với mã 4002. Vì vậy, bật hoặc tắt cờ thì ai đang mở trang đều phải tải lại một lần.
 - **Rút lại.** Bỏ `skills` rồi khởi động lại. Không có thay đổi cấu trúc dữ liệu.
 
@@ -246,6 +249,26 @@ Cờ `hunts` trong `WORLD_FEATURES` mở ải săn ba cấp, cần có `realm`. 
 - **Khi dừng.** Máy chủ dừng giữa ải thì ải kết thúc, mọi người về Bến Đèn. Chặng đã xong đã được ghi, chặng dở không trả. Số của ải cũng đã ghi, nên ải sau vẫn khác.
 - **Theo dõi.** `/metrics` có thêm `hunts` (`on`, `limit`).
 - **Rút lại.** Bỏ `hunts` khỏi `WORLD_FEATURES` rồi khởi động lại. Tu vi, tro, nguyên liệu và sổ ải săn được giữ, mở lại thì đi tiếp. Không có thay đổi cấu trúc dữ liệu.
+
+### Ba thủ lĩnh của Tháp
+
+Cờ `lords` trong `WORLD_FEATURES` mở phụ bản Vực Rồng, Đồi Xương và Động Hồ Ly. Cờ cần có `runs`, thêm `relics` thì mới có dị bảo và hồn. Cờ đang tắt trên bản công khai. Luật và số đo nằm ở [Nhịp cày](expansion-balance.md#lords).
+
+- **Chỗ.** Phòng chạy trong tiến trình Bến Đèn như hai phụ bản cũ. Người trong phòng vẫn giữ một chỗ của vùng.
+- **Sức chở.** Đo ngày 29/12/2026 trên i5-12400F, bản Hiểm, thêm bốn người ngoài bãi. Số trong bảng là p95 của một tick, ngưỡng của vùng là 12 ms:
+
+  | Phòng × người | Giao Long | Vạn Cốt | Cửu Vĩ Hồ | Điện Vọng Chuông | Ải săn |
+  | --- | ---: | ---: | ---: | ---: | ---: |
+  | 12 × 4 | 3,4 ms | 3,0 ms | 3,6 ms | 3,5 ms | 3,7 ms |
+  | 24 × 4 | 5,6 ms | 5,1 ms | 5,7 ms | 5,8 ms | 5,9 ms |
+  | 48 × 4 | – | – | 10,6 ms | – | – |
+  | 48 × 1 | – | – | 3,4 ms | – | 3,6 ms |
+  | 96 × 1 | – | – | 5,8 ms | – | 6,3 ms |
+
+  Chi phí theo số người, khoảng 0,05 ms mỗi người, không theo số phòng. `WORLD_LIMIT` đã giới hạn số người nên phòng thủ lĩnh không cần giới hạn riêng. Chưa đo trên máy chủ thật.
+- **Trang.** Mô hình của một thủ lĩnh chỉ được tải khi trang đang mở đúng cửa đó, và được trả lại một phút sau khi rời. Bốn người với một thủ lĩnh ở mức Thấp giữ 81 trong 150 MB.
+- **Khi dừng.** Máy chủ dừng giữa trận thì trận kết thúc, không trả công, mọi người về Bến Đèn. Ở đây chỉ có một trận nên không có điểm lưu. Mất kết nối quá 30 giây thì rời phòng, đồng đội đánh tiếp.
+- **Rút lại.** Bỏ `lords` khỏi `WORLD_FEATURES` rồi khởi động lại. Dị bảo và hồn đã nhận vẫn được giữ và vẫn có tác dụng khi còn cờ `relics`, chỉ ba cánh cửa đóng lại. Không có thay đổi cấu trúc dữ liệu. Nếu phải về bản dịch vụ trước khi có ba phụ bản này: bản cũ vẫn mở được nhân vật và bỏ qua áo ngọc nó không biết, nhưng phép kiểm sổ của nó sẽ báo sai số 5, 6, 7 trong danh sách thủ lĩnh đã thắng.
 
 ## Đo sức chứa
 
@@ -510,11 +533,12 @@ Hết hạn, máy chủ tự xóa mỗi phút tối đa một kiếm sĩ. Nhật
 | --- | --- |
 | Liên kết Google, tài khoản, danh tính trước khi đổi chủ, phiên, thiết bị, mã khôi phục, nhật ký truy cập | UUID và ngày xóa |
 | Hồ sơ Tháp trên tài khoản, ảnh chụp các lần nhập, liên kết với bảng điểm, cài đặt theo tài khoản | Điểm trên bảng điểm và dữ liệu Tháp trên máy của người chơi |
-| Tu vi, kho, trang bị, truyện, thú, biên nhận riêng | Sổ chợ, sổ bang và kết quả trận, với tên thay bằng *Kiếm sĩ đã rời* |
+| Tu vi, kho, trang bị, truyện, thú, biên nhận riêng | Sổ chợ, sổ bang và kết quả trận, với tên thay bằng *Nhân vật đã rời* |
 | Phiếu báo cáo nhắm vào người đó | Đồng còn trong ví ghi vào sổ như phí, để tổng ví vẫn khớp |
 
 - Nhật ký máy chủ ghi `World erasure` khi xóa xong hoặc lỗi. Lỗi ở một người không chặn người khác và được thử lại sau một ngày.
 - `kind = 'switch'` trong `world_access` ghi lại một trình duyệt khách đăng nhập sang kiếm sĩ khác. Dòng này chỉ dùng để không tính công dẫn đường giữa hai kiếm sĩ của cùng một người, và bị xóa cùng kiếm sĩ.
+- `kind = 'forgotten'` cạnh `erased` nghĩa là tên đã được gỡ khỏi cả câu chữ lẫn dữ liệu đi kèm. Các bản đến hết `a929b27` chỉ gỡ được trong câu chữ. Vì vậy sau khi quay lại một bản như thế rồi lên lại, máy chủ mỗi phút dọn nốt một người chưa có dòng này.
 - **Bản sao lưu vẫn còn dữ liệu của người đã xóa.** Giới hạn tuổi bản sao, đề nghị không quá 30 ngày. Phục hồi bản sao cũ thì ai đã xin xóa trước lúc sao lưu sẽ tự bị xóa lại khi hết hạn. Người xin xóa sau lúc sao lưu cần được đánh dấu lại bằng tay, nên giữ riêng danh sách UUID có `kind` là `erase` hoặc `erased` trong `world_access`.
 - Bản `aad19ba` chưa biết việc này. Quay lại bản đó thì kiếm sĩ đang chờ vẫn chơi được. Lên lại bản mới, ai đã chơi trong lúc ấy được giữ, người khác tiếp tục chờ.
 
@@ -524,6 +548,7 @@ Hết hạn, máy chủ tự xóa mỗi phút tối đa một kiếm sĩ. Nhật
 - Đặt `WORLD_MARKET_PAUSE=sell,bid,buy,orders,trade` hoặc một phần danh sách rồi khởi động lại có kiểm soát để dừng thao tác mới. Hệ thống tiếp tục hoàn tài sản trao tay và chốt các tin có giá hợp lệ theo giờ PostgreSQL. Giữ bản phần mềm có xử lý phần giữ cho tới khi không còn lô treo. Không quay về phiên bản cũ hơn khi còn tiền hoặc hàng bị giữ.
 - Cấp DSN chỉ đọc bằng biến môi trường `WORLD_DB` rồi chạy `node scripts/verify/world-audit.mjs` với Node 24. Báo cáo lấy cùng một ảnh dữ liệu, không in DSN hoặc danh tính. Tổng khả dụng + giữ + phí phải bằng tổng phát từ đơn + khoản hoàn đã duyệt. Nếu thiếu biên nhận, ví âm, trùng ID món của cùng chủ, âm vật liệu, hoàn không khớp hoặc chênh lệch, lệnh trả mã 1. Khóa thao tác liên quan, giữ chứng từ và bản sao, đối chiếu mã lệnh cùng phiên bản từng bên.
 - Báo cáo cũng so kho hiện tại của từng kiếm sĩ với biên nhận đầy đủ gần nhất (`unexplainedStock`). Khác 0 thì lệnh trả mã 1. Mỗi biên nhận còn được so với công thức và bảng giá riêng của sổ (`server/world/goods.ts`), nên một lệnh rèn tự ghi sai số vào biên nhận của mình cũng bị tìm ra. Báo cáo ghi từng loại hàng và tro: tồn đầu, vào, ra, đang giữ ở chợ, tồn cuối, lệch. Tồn đầu là lần đối soát khớp gần nhất. Ai đổi giá hoặc thêm một cách dùng hàng hay tro thì ghi thêm vào tệp đó.
+- **Dữ liệu đi kèm biên nhận.** Từ phiên bản bảng 8, `world_receipt.detail` giữ mã câu và tham số (`said`), thứ nhận được (`came`), thứ mất đi (`went`) và người được nhắc tới (`whom`), đặt cạnh câu tiếng Việt như trước. Cột này được thêm trống, máy chủ không ghi lại dòng nào khi khởi động, dòng cũ giữ nguyên mãi. Sổ đối soát, giới hạn tro trong ngày, việc xóa tên và sổ bang đọc dữ liệu, chỉ đọc câu ở dòng chưa có dữ liệu. Bản trước vẫn chạy trên bảng mới vì câu còn đủ. Nếu bản trước xóa kiếm sĩ trong lúc quay lại, bản mới tự bỏ tên còn trong dữ liệu, mỗi phút một người. `node scripts/verify/world-ledger.mjs <commit>` ghi lại sổ do một bản cũ viết để `tests/world/ledger.test.ts` đọc tiếp.
 - Báo cáo đếm kiếm sĩ có áo, ngọc hoặc hồn thủ lĩnh không hợp luật (`wrongRelics`) và người có những thứ ấy khác với biên nhận gần nhất (`unexplainedRelics`). Khác 0 ở mục nào thì lệnh cũng trả mã 1. Sửa tay các thứ này trong CSDL sẽ làm báo động kêu.
 - **Đối soát hằng ngày.** Máy chủ thế giới tự đối soát mỗi ngày một lần, và một phút sau khi khởi động nếu lần trước đã quá một ngày hoặc còn lệch. Kết quả nằm trong bảng `world_audit` và một dòng nhật ký: `World books balanced` khi khớp, `ALERT World books differ` khi lệch, `World books not checked` khi không đọc được, lúc đó thử lại sau một giờ. Lần đầu tiên chỉ ghi tồn đầu kỳ. `/healthz` và `/metrics` có thêm trường `books` gồm `ok`, `at` và `late`, `late` là true khi quá hai ngày chưa có kết quả. Trường này không làm máy chủ bị coi là hỏng, vì khởi động lại không sửa được sổ. Hãy đặt báo động theo dòng `ALERT` hoặc `books.ok` là false. Người hỗ trợ thấy cùng kết quả ở Nhà đèn → Hỗ trợ. Tài khoản chỉ đọc cần thêm quyền `SELECT` trên bảng `world_audit`.
 - <a id="bao-dong"></a>**Khi có báo động.** (1) Đặt `WORLD_MARKET_PAUSE` cho phần liên quan và giữ một bản sao lưu. (2) Xem biên nhận sai bằng `SELECT result->'refs' FROM world_audit ORDER BY id DESC LIMIT 1`, hoặc chạy `node scripts/verify/world-audit.mjs --refs`. Danh sách này chứa mã người chơi, không dán vào chat hay phiếu công khai. (3) So biên nhận với lệnh và công thức, sửa lỗi trong mã trước. (4) Khi đã rõ nguyên nhân và chấp nhận phần lệch, chạy `UPDATE world_audit SET settled=true WHERE id=<số đối soát>`. Lần đối soát sau lấy tồn cuối của dòng đó làm tồn đầu. Không sửa số dư bằng SQL. Lệch về đồng, ví âm hoặc thiếu biên nhận không bỏ qua được bằng cách này, vì luôn tính lại từ đầu.

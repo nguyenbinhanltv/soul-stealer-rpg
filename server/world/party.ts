@@ -2,6 +2,9 @@ import { distance } from '../../src/world/shore';
 import { requireRule } from '../../src/world/build';
 import { standing } from '../../src/world/community';
 import type { Member, Reply } from '../../src/world/protocol';
+import { say, textOf } from '../../src/world/say';
+/** The orders for them have always been these words. */
+const calls = { 'Đến đây': 'tidings.calledHere', 'Nguy hiểm': 'tidings.calledDanger', 'Về bến': 'tidings.calledHome' } as const;
 export type Social = {
   safety?: () => import('../../src/world/community').Friendship | undefined;
   info: () => Member;
@@ -74,48 +77,48 @@ export class Parties {
   action(id: string, arg: string) {
     const now = Date.now();
     const members = this.ids(id);
-    requireRule(this.roster.has(id) && !members.some((m) => this.roster.get(m)?.locked?.()), 'Nhóm đang sang sông');
+    requireRule(this.roster.has(id) && !members.some((m) => this.roster.get(m)?.locked?.()), 'dealings.partyCrossing');
     if (arg.startsWith('lead-')) {
       const who = arg.slice(5);
       requireRule(
         members[0] === id && who !== id && members.includes(who),
-        'Chỉ trưởng nhóm mới có thể trao quyền cho đồng đội',
+        'dealings.onlyLeaderHands',
       );
-      requireRule(this.roster.get(who)?.info().online !== false, 'Đồng đội đang mất kết nối');
+      requireRule(this.roster.get(who)?.info().online !== false, 'dealings.mateOffline');
       const group = new Set([who, ...members]);
       for (const member of group) this.groups.set(member, group);
       this.cancelInvites(id);
     } else if (arg.startsWith('invite-')) {
       const who = arg.slice(7);
-      requireRule(this.roster.has(who) && who !== id && !this.groups.has(who), 'Không thể mời');
-      requireRule(this.ids(id)[0] === id && this.ids(id).length < 4, 'Chỉ trưởng nhóm còn chỗ mới mời được');
+      requireRule(this.roster.has(who) && who !== id && !this.groups.has(who), 'dealings.cannotInvite');
+      requireRule(this.ids(id)[0] === id && this.ids(id).length < 4, 'dealings.leaderWithRoom');
       const a = this.roster.get(id)!.info();
       const b = this.roster.get(who)!.info();
-      requireRule(b.online !== false, 'Kiếm sĩ đang mất kết nối');
-      requireRule(!a.arena && !b.arena, 'Rời Võ Đài rồi mời');
-      requireRule(a.area === b.area && (distance(a, b) <= 64 || this.mates(id, who, now)), 'Đến gần nhau để mời');
+      requireRule(b.online !== false, 'dealings.fighterOffline');
+      requireRule(!a.arena && !b.arena, 'dealings.leaveArenaToInvite');
+      requireRule(a.area === b.area && (distance(a, b) <= 64 || this.mates(id, who, now)), 'dealings.comeCloser');
       requireRule(
         members.every((i) => this.permits(i, who, true)),
-        'Không thể gửi lời mời',
+        'dealings.cannotSendInvite',
       );
       const sent = (this.contacts.get(id) ?? []).filter((t) => t > now - 60000);
-      requireRule(sent.length < 6, 'Tối đa sáu lời mời trong một phút');
+      requireRule(sent.length < 6, 'dealings.sixPartyInvites');
       this.contacts.set(id, [...sent, now]);
       this.invites.set(who, { id, until: now + 30000 });
     } else if (arg === 'accept') {
       const invite = this.invites.get(id);
-      requireRule(invite && invite.until > now && this.roster.has(invite.id) && !this.groups.has(id), 'Lời mời đã hết hạn');
+      requireRule(invite && invite.until > now && this.roster.has(invite.id) && !this.groups.has(id), 'dealings.partyInviteOver');
       const group = this.groups.get(invite.id) ?? new Set([invite.id]);
       const leader = this.roster.get(invite.id)!.info();
       requireRule(
         leader.online !== false && this.roster.get(id)!.info().area === leader.area,
-        'Trưởng nhóm không còn ở vùng này',
+        'dealings.leaderElsewhere',
       );
-      requireRule(![...group].some((m) => this.roster.get(m)?.locked?.()), 'Nhóm đang sang sông');
-      requireRule(group.size < 4 && [...group][0] === invite.id, 'Nhóm đã đầy hoặc đổi trưởng nhóm');
+      requireRule(![...group].some((m) => this.roster.get(m)?.locked?.()), 'dealings.partyCrossing');
+      requireRule(group.size < 4 && [...group][0] === invite.id, 'dealings.partyFull');
       requireRule(
         [...group].every((m) => this.permits(m, id, true)),
-        'Lời mời không còn hiệu lực',
+        'dealings.partyInviteVoid',
       );
       group.add(id);
       for (const member of group) this.groups.set(member, group);
@@ -125,17 +128,18 @@ export class Parties {
     } else if (arg === 'decline') this.invites.delete(id);
     else if (arg === 'leave') this.leave(id);
     else if (['Đến đây', 'Nguy hiểm', 'Về bến'].includes(arg)) {
-      requireRule(members.length > 1, 'Hãy lập nhóm trước');
-      requireRule(now - (this.pings.get(id) ?? 0) >= 500, 'Gửi quá nhanh');
+      requireRule(members.length > 1, 'dealings.noParty');
+      requireRule(now - (this.pings.get(id) ?? 0) >= 500, 'dealings.tooFast');
       this.pings.set(id, now);
       const { name, x, z, area } = this.roster.get(id)!.info();
       const party = members.map((k) => this.roster.get(k)!.info());
+      const said = say(calls[arg as keyof typeof calls], { who: name });
       for (const m of members)
         if (this.permits(id, m) && !this.roster.get(m)?.safety?.()?.muted.includes(id))
           this.roster.get(m)?.send({
             op: 'team',
             members: party,
-            ping: { text: name + ' · ' + arg, x, z, area, from: id },
+            ping: { text: textOf(said), said, x, z, area, from: id },
           });
       return;
     }

@@ -10,6 +10,7 @@ import { HZ, pack, type Compact, type Frame, type Effect, type Signal } from '..
 import { lookOf } from '../../src/world/looks';
 import { camps, distance } from '../../src/world/shore';
 import type { Fighter } from '../../src/world/hits';
+import { say, textOf } from '../../src/world/say';
 
 /** A region replaces a hero and never changes one, so each needs to be read only once. */
 const worn = new WeakMap<Hero, number>();
@@ -141,6 +142,10 @@ export class Interest {
     );
     const events = zone.effectsFor(p, this.lastEvent, skilled ? this.slots : undefined);
     this.lastEvent = early ? zone.events.at(-1) : undefined;
+    const found =
+      stable?.pet && !p.dead && p.combat <= t
+        ? companionTip(p.hero, p, zone.area, zone.activeCamps, Date.now(), this.heard(p, zone))
+        : undefined;
     return {
       op: 'frame',
       tick: t,
@@ -171,16 +176,13 @@ export class Interest {
       trip: huntView(zone, p),
       riding: p.mounted || undefined,
       animals: herd.length ? herd : undefined,
-      petHint:
-        stable?.pet && !p.dead && p.combat <= t
-          ? companionTip(p.hero, p, zone.area, zone.activeCamps, Date.now(), this.heard(p, zone))
-          : undefined,
+      ...(found && { petHint: textOf(found), found }),
       ward:
         p.artState.ward && p.artState.ward.until > t
           ? { x: p.artState.ward.x, z: p.artState.ward.z, left: p.artState.ward.until - t }
           : undefined,
       dead: p.dead ? Math.max(1, p.dead - t) : 0,
-      ...(zone.areaPreview && p.dead && p.fallen && { fallen: p.fallen }),
+      ...(zone.areaPreview && p.dead && p.fallen && { fallen: textOf(say(p.fallen)), fell: say(p.fallen) }),
       combat: p.combat > t,
       guard: p.focus,
       still: Math.max(0, p.still - t),

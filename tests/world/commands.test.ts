@@ -8,7 +8,10 @@ import { social } from '../../src/world/community';
 import { features, unlock } from '../../src/world/journey';
 import { add } from '../../src/world/workshop';
 import { household, lodge, take } from './household';
+import { say } from '../../src/world/say';
+import { spoken } from './spoken';
 
+const locked = spoken(say(settling));
 /** For three days after an account changed hands, whoever has it may not be the owner. Everything a fighter can order is
  * sorted here by one question: can it carry something to somebody else, or lose something that the owner cannot get
  * again alone? The words come out of the sources, so a new order fails the first test until it has a place and a reason.
@@ -219,7 +222,7 @@ const sorted: [file: string, from: string, name: string, Sorted][] = [
       open: all(
         'a run with others. Everybody has a chest of their own',
         ...['run:leave', 'run:ready', 'run:bell', 'run:boat', 'run:seal'],
-        ...['/^run:role:(lead|blade|cover)$/', '/^run:(kiln|palace):(0|1):(solo|party|seek):(lead|blade|cover):(vi|sign)$/'],
+        ...['/^run:role:(lead|blade|cover)$/', '/^run:(kiln|palace|dragon|giant|fox):(0|1):(solo|party|seek):(lead|blade|cover):(vi|sign)$/'],
         '/^run:(hunt):([012]):(solo|party|seek)$/',
       ),
     },
@@ -299,7 +302,7 @@ it('hands an order about a hero nobody but that hero', () => {
     'export function journeyCommand(hero: Hero, site: Site, command: string, now: number) {',
   );
   expect(read('server/world/region.ts')).toContain(
-    'export function mutation(action: string, quest?: string) {\n  return (hero: Hero) => {',
+    'export function mutation(action: string, quest?: Saying) {\n  return (hero: Hero) => {',
   );
 });
 
@@ -397,7 +400,7 @@ it('lets an unsettled chief or member do only what stays with them in the guild'
     t.people.get(who)!.unsettled = true;
     const refused = refusal(t, who, cmd(t));
     if (name.slice(6) in open!) expect([refused, t.state() !== was], name).toEqual(['', true]);
-    else expect([refused, t.state() === was], name).toEqual([settling, true]);
+    else expect([refused, t.state() === was], name).toEqual([locked, true]);
     // The others in the guild go on as before.
     const other = prepared();
     for (const p of other.people.values()) p.unsettled = p.id !== who;
@@ -414,12 +417,12 @@ it('refuses every other order of the hall that is not listed as open, also one t
     review: orders('export function reviewFee('),
   };
   for (const [kind, { open, closed, staff = [] }] of Object.entries(hall)) {
-    for (const op of Object.keys(open!)) expect(refusal(t, 'a', `${kind}:${op}:b:0`), kind + ':' + op).not.toBe(settling);
+    for (const op of Object.keys(open!)) expect(refusal(t, 'a', `${kind}:${op}:b:0`), kind + ':' + op).not.toBe(locked);
     for (const op of [...Object.keys(closed ?? {}), ...staff, 'new'])
-      expect(refusal(t, 'a', `${kind}:${op}:b:0`), kind + ':' + op).toBe(settling);
+      expect(refusal(t, 'a', `${kind}:${op}:b:0`), kind + ':' + op).toBe(locked);
   }
   for (const cmd of ['guild:new', 'guild:hours', 'guild:hours:all:3', 'guild', 'new', 'guild:take2:0', 'safe:quiet2'])
-    expect(refusal(t, 'a', cmd), cmd).toBe(settling);
+    expect(refusal(t, 'a', cmd), cmd).toBe(locked);
   // Reading is nothing one could lose.
   expect(refusal(t, 'a', 'read')).toBe('');
 });
@@ -451,7 +454,7 @@ it.skipIf(!process.env.WORLD_TEST_DB)('refuses the orders of the account page th
        WHERE fighter IS NOT NULL RETURNING batch`,
     );
     for (const action of Object.keys(orders('  const http = createServer(').closed!))
-      expect(await holder.post({ action, set: rows[0].batch }), action).toEqual({ status: 409, error: settling });
+      expect(await holder.post({ action, set: rows[0].batch }), action).toEqual({ status: 409, error: locked, said: [{ code: settling }] });
     expect(await holder.read()).toMatchObject({ name: 'Miên', account: { codes: 7 } });
   }),
   60000,

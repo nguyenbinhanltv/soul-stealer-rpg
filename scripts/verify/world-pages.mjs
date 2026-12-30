@@ -672,10 +672,17 @@ const parts = {
       const asked = document.querySelector('.hub-foot .world-confirm'),
         sheet = document.querySelector('.settings__list');
       if (!asked) return ['no question at the foot'];
-      const close = box(document.querySelector('.settings__foot'));
+      const close = box(document.querySelector('.settings__foot')),
+        price = asked.querySelector('.world-confirm__price');
       return [...asked.querySelectorAll('p, button')].flatMap((e) => {
-        const b = box(e),
-          name = e.textContent.slice(0, 30);
+        let b = box(e);
+        const name = e.textContent.slice(0, 30);
+        // A long price scrolls above its answers (`reads` below asks for all of it), so only the part in sight counts.
+        if (price?.contains(e)) {
+          const [top, bottom] = [Math.max(b.top, box(price).top), Math.min(b.bottom, box(price).bottom)];
+          if (bottom - top < 4) return price.scrollHeight > price.clientHeight ? [] : [name + ' is cut away'];
+          b = new DOMRect(b.x, top, b.width, bottom - top);
+        }
         const at = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2);
         return [
           (b.top < box(sheet).bottom || b.bottom > innerHeight || b.left < 0 || b.right > innerWidth) &&
@@ -687,9 +694,10 @@ const parts = {
     };
     // A synthetic 4000px fling can send just touchstart and touchend on Windows.
     // Swipe inside the viewport, starting on the list each time. Never set scrollTop.
+    // The question stands at the foot of the screen, so a finger that pulls it down has to begin at its upper edge.
     const drag = async (locator, by, end) => {
       const b = await locator.boundingBox();
-      const x = b.x + b.width / 2, y = b.y + b.height / 2;
+      const x = b.x + b.width / 2, y = b.y + (end === undefined && by > 0 ? 8 : b.height / 2);
       const room = (by > 0 ? page.viewportSize().height - y : y) - 8;
       assert(room > 32, 'No room to swipe the sheet');
       const touch = (type, at) => wheel.send('Input.dispatchTouchEvent', {
@@ -708,6 +716,22 @@ const parts = {
           await touch('touchEnd');
         }
         if (end === undefined || Math.abs(await locator.evaluate(e => e.scrollTop) - end) < 3) break;
+      }
+    };
+    /** What the answer costs can be read from its first word to its last: a finger brings either end into sight. */
+    const reads = async (where) => {
+      const price = question.locator('.world-confirm__price'),
+        long = await price.isVisible();
+      for (const [by, end] of [[-300, 'bottom'], [300, 'top']]) {
+        await drag(long ? price : question, by);
+        await stands(where + 'a drag of ' + by + ' on the question itself');
+        if (!long) continue;
+        const far = await price.evaluate((e, end) => {
+          const words = document.createRange();
+          words.selectNodeContents(e);
+          return Math.abs(words.getBoundingClientRect()[end] - e.getBoundingClientRect()[end]);
+        }, end);
+        assert(far < 3, where + 'the ' + end + ' of the price is ' + far + ' px out of sight');
       }
     };
     const stands = async (after) => assert.deepEqual(await page.evaluate(wrong), [], 'After ' + after);
@@ -735,8 +759,7 @@ const parts = {
           assert(Math.abs((await top()) - end) < 3, where + 'the list does not scroll by touch');
           await stands(where + 'a drag of ' + by);
         }
-        await drag(question, 300);
-        await stands(where + 'a drag on the question itself');
+        await reads(where);
         await list.focus();
         for (const [key, end] of [['Home', 0], ['End', reach]]) {
           await page.keyboard.press(key);

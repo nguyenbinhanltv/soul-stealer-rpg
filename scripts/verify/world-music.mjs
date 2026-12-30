@@ -95,12 +95,13 @@ try {
       await button('Đóng').tap({ timeout: 4000 });
       // Cài đặt was entered from Trình đơn, so the first close returns to that sheet.
       await button('Cài đặt').waitFor({ timeout: 3000 });
+      // The switch of the sound is on that sheet, and says which way it stands.
+      await button('Âm thanh · Bật').tap({ timeout: 4000 });
+      await page.waitForFunction(() => window.inspectScore().state === 'suspended', null, { timeout: 2500 });
+      await button('Âm thanh · Tắt').tap({ timeout: 4000 });
+      await expectBus(0.5625, true);
       await button('Đóng').tap({ timeout: 4000 });
       await wait(400);
-      await button('Âm thanh').tap({ timeout: 4000 });
-      await page.waitForFunction(() => window.inspectScore().state === 'suspended', null, { timeout: 2500 });
-      await button('Âm thanh').tap({ timeout: 4000 });
-      await expectBus(0.5625, true);
       await page.evaluate(() => window.dispatchEvent(new Event('blur')));
       await page.waitForFunction(() => window.inspectScore().state === 'suspended', null, { timeout: 2500 });
       await page.evaluate(() => window.dispatchEvent(new Event('focus')));

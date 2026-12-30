@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApi } from '../server/api.ts';
 import { Judge } from '../server/judge.ts';
 import { isPossible, Turnstile } from '../server/limits.ts';
-import { DAILY, isDailyRun, PLAYER_HEADER, seedOf, tidyCode, tidyName, type Board, type ExportLine, type Fate, type Pass, type RunDetails, type RunResult, type Standing, type Ticket } from '../server/protocol.ts';
+import { DAILY, isDailyRun, PLAYER_HEADER, seedOf, tidyCode, tidyName, type Board, type Calling, type ExportLine, type Fate, type Pass, type RunDetails, type RunResult, type Standing, type Ticket } from '../server/protocol.ts';
 import { Shelf } from '../server/shelf.ts';
 import { dealt, disguise, Store, weekOf } from '../server/store.ts';
 
@@ -24,17 +24,17 @@ const reached = (wave: number, extra = 0): RunResult => ({ wave, points: (25 * w
 
 /**
  * Stands in for the rules of the game, which tests/tape.test.ts plays in earnest. A tape is the result it comes to,
- * as text, and `factor` tells one version from the next.
+ * as text, and `factor` tells one version from the next. Those from before there were callings say nothing of them.
  */
 const rulesOf = (factor = 1) => `
 export function replay(tape, seed, mostTicks) {
   const text = new TextDecoder().decode(tape);
   if (text === 'forever') for (;;);
   if (text === 'greedy') { const all = []; for (;;) all.push(new Array(1e5).fill(seed + all.length)); }
-  const { wave, points, kills, time, seed: own } = JSON.parse(text);
+  const { wave, points, kills, time, seed: own, calling } = JSON.parse(text);
   if (own !== undefined && own !== seed) throw new Error('another seed');
   if (time * 60 > mostTicks) throw new Error('the tape is too long');
-  return { wave, points: points * ${factor}, kills, time, details: { season: 'autumn', omen: null, bosses: 2, blades: [['crush', 4]], blessings: { gale: 1 } } };
+  return { wave, points: points * ${factor}, kills, time, details: { ...(calling && { calling }), season: 'autumn', omen: null, bosses: 2, blades: [['crush', 4]], blessings: { gale: 1 } } };
 }`;
 const DETAILS: RunDetails = { season: 'autumn', omen: null, bosses: 2, blades: [['crush', 4]], blessings: { gale: 1 } };
 const taped = (content: unknown) => deflateRawSync(typeof content === 'string' ? content : JSON.stringify(content)).toString('base64');
@@ -312,9 +312,9 @@ describe('a result', () => {
 
   it('has to fit together', () => {
     const fair = reached(20);
-    expect(isPossible(fair, 900)).toBe(true);
+    expect(isPossible(fair, 900, 'sword')).toBe(true);
     for (const wrong of [{ wave: 0 }, { wave: 2.5 }, { wave: 40 }, { wave: 1e9 }, { points: 100 }, { points: 1e6 }, { points: Number.NaN }, { kills: -1 }, { kills: 5000 }, { time: 60 }, { time: Infinity }, { time: 2000 }]) {
-      expect(isPossible({ ...fair, ...wrong }, 900), JSON.stringify(wrong)).toBe(false);
+      expect(isPossible({ ...fair, ...wrong }, 900, 'sword'), JSON.stringify(wrong)).toBe(false);
     }
   });
 });
@@ -381,6 +381,155 @@ describe('the server', () => {
     expect(complaint).toHaveBeenCalledOnce();
     complaint.mockRestore();
   });
+});
+
+describe('the board of a calling', () => {
+  /** The server knows only the swordsman so far, but the file keeps whatever the rules on the shelf say. */
+  const fist = 'fist' as Calling;
+  const lines = (store: Store, span: string) => store.top(span, 9).map(({ name, wave }) => [name, wave]);
+  /** A run that has been replayed. */
+  function count(store: Store, player: string, calling: Calling, result: RunResult, at: number, day: string | null = null) {
+    const id = store.begin(at, null, day !== null);
+    store.queue(id, player, `Name ${player}`, result, { rules: '', tape: new Uint8Array(1), longest: 9 }, at, day, calling);
+    store.settle(id, { ...DETAILS, calling });
+  }
+
+  it('is there for all time, for every week and for every day, beside that of everybody', async () => {
+    const { clock, play, board, call } = await open();
+    const of = async (span: string, player?: number, more = '') => (await call(`scores?span=${span}&calling=sword${more}`, { player })).answer as Board;
+    await play(1, reached(9));
+    clock.now += 7 * DAY;
+    await play(1, reached(5));
+    await play(2, reached(7));
+    await play(2, reached(6), undefined, true);
+    for (const span of ['all', 'week', 'day', '2026-12-21', 'day-2026-12-30']) {
+      const [everybody, swordsmen] = [await board(span, 1), await of(span, 1)];
+      expect(everybody.total, span).toBeGreaterThan(0);
+      expect([everybody.calling, swordsmen.calling]).toEqual([null, 'sword']);
+      expect({ ...swordsmen, calling: null }).toEqual(everybody);
+    }
+    expect(await of('week')).toMatchObject({ week: '2026-12-28', earlier: '2026-12-21', later: null });
+    expect(await of('2026-12-21')).toMatchObject({ week: '2026-12-21', earlier: null, later: '2026-12-28' });
+    expect(await of('day')).toMatchObject({ day: '2026-12-30', earlier: null, later: null });
+    expect((await of('all', 1, '&from=2')).rows).toMatchObject([{ place: 2, name: 'Player 2', wave: 7 }]);
+    for (const calling of ['fist', '', 'all', 'sword:all']) expect(await call(`scores?span=all&calling=${calling}`), calling).toEqual({ status: 400, answer: { error: 'request' } });
+  });
+
+  it('has the best run of each as that, and that of everybody the best of them all', () => {
+    const store = new Store(':memory:');
+    count(store, 'a', 'sword', reached(9), WEDNESDAY);
+    count(store, 'a', fist, reached(12), WEDNESDAY);
+    count(store, 'b', 'sword', reached(10), WEDNESDAY);
+    expect(['all', 'sword:all', 'fist:all'].map((span) => lines(store, span))).toEqual([[['Name a', 12], ['Name b', 10]], [['Name b', 10], ['Name a', 9]], [['Name a', 12]]]);
+    // Better than any of his with the sword, though not his best.
+    expect([store.improves('a', reached(11), WEDNESDAY, null, 'sword'), store.improves('a', reached(11), WEDNESDAY, null, fist)]).toEqual([true, false]);
+    count(store, 'a', 'sword', reached(11), WEDNESDAY);
+    expect(['all', 'sword:2026-12-21', 'fist:2026-12-21'].map((span) => lines(store, span))).toEqual([[['Name a', 12], ['Name b', 10]], [['Name a', 11], ['Name b', 10]], [['Name a', 12]]]);
+    expect(store.board('all', 'a', WEDNESDAY).you?.details).toEqual({ ...DETAILS, calling: 'fist' });
+    count(store, 'b', fist, reached(4), WEDNESDAY, '2026-12-23');
+    expect(['day-2026-12-23', 'fist:day-2026-12-23', 'sword:day-2026-12-23'].map((span) => lines(store, span).length)).toEqual([1, 1, 0]);
+
+    // They are his like all the others.
+    store.rename('a', 'Somebody');
+    expect(lines(store, 'fist:all')).toEqual([['Somebody', 12]]);
+    store.link(keyOf(1), store.pass('a', WEDNESDAY)?.code ?? '', WEDNESDAY);
+    expect(store.playerOf(keyOf(1))).toBe('a');
+    store.remove('a');
+    expect([...store.export()].flat().filter(({ name }) => name !== 'Name b')).toEqual([]);
+    store.close();
+  });
+
+  it('forgets the same weeks and days as that of everybody', () => {
+    const store = new Store(':memory:');
+    count(store, 'a', 'sword', reached(5), WEDNESDAY);
+    count(store, 'a', 'sword', reached(5), WEDNESDAY, '2026-12-23');
+    const spans = () => [...store.export()].flat().map(({ span }) => span).sort();
+    expect(spans()).toEqual(['2026-12-21', 'all', 'day-2026-12-23', 'sword:2026-12-21', 'sword:all', 'sword:day-2026-12-23']);
+    count(store, 'b', 'sword', reached(4), WEDNESDAY + 30 * DAY);
+    expect(spans()).not.toEqual(expect.arrayContaining([expect.stringContaining('day-')]));
+    count(store, 'b', 'sword', reached(4), WEDNESDAY + 53 * 7 * DAY);
+    expect([...new Set(spans())]).toEqual(['2027-01-18', '2027-12-27', 'all', 'sword:2027-01-18', 'sword:2027-12-27', 'sword:all']);
+    store.close();
+  });
+
+  it('counts a run for what the tape says, and only if the page has said the same', async () => {
+    const warning = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    closing.push(() => warning.mockRestore());
+    const store = new Store(':memory:');
+    const { clock, ticket, call, heard } = await open(store);
+    const hand = async (said: unknown, played?: string) => {
+      const run = await ticket();
+      clock.now += HOUR;
+      return heard(1, run, await call('scores', { player: 1, body: { run, name: 'Player 1', ...reached(9), calling: said, tape: taped({ ...reached(9), calling: played }) } }));
+    };
+    expect(await hand('sword', 'fist')).toEqual({ status: 422, answer: { error: 'result' } });
+    expect(store.doubts().map(({ doubt }) => doubt)).toEqual(['calling sword, replayed fist']);
+    for (const said of ['fist', '', null, 7, ['sword']]) expect(await hand(said, 'sword'), String(said)).toEqual({ status: 400, answer: { error: 'request' } });
+    // A page from before says nothing, and neither do its rules.
+    expect((await hand(undefined)).status).toBe(200);
+    expect(lines(store, 'sword:all')).toEqual([['Player 1', 9]]);
+    expect((await hand('sword', 'sword')).status).toBe(200);
+  });
+
+  it('is filled with what the version before it has left, which goes on with the file as before', () => {
+    const file = join(folder(), 'board.sqlite');
+    // The tables and the statements as they were live until 30 December 2026.
+    const old = new DatabaseSync(file);
+    old.exec('PRAGMA synchronous = OFF');
+    old.exec(`
+      CREATE TABLE runs (id TEXT PRIMARY KEY, started INTEGER NOT NULL, player TEXT, rules TEXT) WITHOUT ROWID;
+      CREATE TABLE bests (
+        player TEXT NOT NULL, span TEXT NOT NULL, name TEXT NOT NULL, wave INTEGER NOT NULL, points INTEGER NOT NULL, kills INTEGER NOT NULL,
+        time REAL NOT NULL, at INTEGER NOT NULL, proven INTEGER, details TEXT, PRIMARY KEY (player, span)
+      ) WITHOUT ROWID;
+      CREATE INDEX bests_in_order ON bests (span, wave DESC, points DESC, time, at, player);
+      CREATE TABLE trials (
+        id TEXT PRIMARY KEY, player TEXT NOT NULL, name TEXT NOT NULL, wave INTEGER NOT NULL, points INTEGER NOT NULL, kills INTEGER NOT NULL,
+        time REAL NOT NULL, at INTEGER NOT NULL, rules TEXT NOT NULL, longest INTEGER NOT NULL, tape BLOB NOT NULL,
+        tries INTEGER NOT NULL DEFAULT 0, doubt TEXT, day TEXT
+      );
+    `);
+    const enter = (player: string, span: string, wave: number) => {
+      const { points, kills, time } = reached(wave);
+      old.prepare(`INSERT INTO bests (player, span, name, wave, points, kills, time, at, proven, details) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT (player, span) DO UPDATE SET wave = excluded.wave, points = excluded.points, kills = excluded.kills, time = excluded.time, at = excluded.at,
+          proven = excluded.proven, details = excluded.details WHERE (excluded.wave, excluded.points, -excluded.time) > (wave, points, -time)`)
+        .run(player, span, `Name ${player}`, wave, points, kills, time, WEDNESDAY, points, JSON.stringify(DETAILS));
+    };
+    const seen = () => old.prepare('SELECT player, span, wave FROM bests ORDER BY player, span').all().map((row) => Object.values(row).join(' '));
+    for (const span of ['all', '2026-12-21', 'day-2026-12-23']) enter('a', span, 9);
+    enter('b', 'all', 7);
+    // And a run that nobody has replayed yet.
+    old.prepare("INSERT INTO trials (id, player, name, wave, points, kills, time, at, rules, longest, tape) VALUES ('waits', 'b', 'Name b', 1, 0, 0, 5, 0, '', 9, x'00')").run();
+
+    let store = new Store(file);
+    expect(['sword:all', 'sword:2026-12-21', 'sword:day-2026-12-23'].map((span) => lines(store, span))).toEqual([[['Name a', 9], ['Name b', 7]], [['Name a', 9]], [['Name a', 9]]]);
+    expect(store.nextTrial()).toMatchObject({ id: 'waits', calling: null });
+    const filled = seen();
+    store.close();
+    store = new Store(file);
+    expect(seen()).toEqual(filled);
+    expect(old.prepare('SELECT calling, count(*) AS n FROM bests GROUP BY calling').all()).toEqual([{ calling: 'sword', n: 8 }]);
+    count(store, 'a', fist, reached(20), WEDNESDAY);
+
+    // It is there again for a while. Its boards are the ones it knows, and what it writes over has the right calling without a word from it.
+    expect(old.prepare("SELECT max(span) AS week FROM bests WHERE span < 'a'").get()).toEqual({ week: '2026-12-21' });
+    expect(old.prepare("SELECT min(span) AS first, max(span) AS last FROM bests WHERE span > 'day-' AND span < 'day.'").get()).toEqual({ first: 'day-2026-12-23', last: 'day-2026-12-23' });
+    enter('a', 'all', 30);
+    enter('b', 'all', 31);
+    old.prepare("UPDATE bests SET name = 'Renamed' WHERE player = 'b'").run();
+    expect(old.prepare("SELECT player, calling FROM bests WHERE span = 'all' ORDER BY player").all()).toEqual([{ player: 'a', calling: 'sword' }, { player: 'b', calling: 'sword' }]);
+    store.close();
+    store = new Store(file);
+    expect([lines(store, 'sword:all'), lines(store, 'fist:all')]).toEqual([[['Renamed', 31], ['Name a', 30]], [['Name a', 20]]]);
+    // Whoever leaves there has left here as well.
+    old.prepare("DELETE FROM bests WHERE player = 'a'").run();
+    store.close();
+    store = new Store(file);
+    expect([...store.export()].flat().map(({ name, span }) => `${name} ${span}`)).toEqual(['Renamed all', 'Renamed sword:all']);
+    store.close();
+    old.close();
+  }, 30_000);
 });
 
 describe('the file', () => {
@@ -472,7 +621,8 @@ describe('the file', () => {
     const fresh = new Store(join(place, 'new.sqlite'));
     // He has played since, and better.
     fresh.record(fresh.begin(WEDNESDAY), 'b', 'Name b', reached(12), WEDNESDAY);
-    expect(fresh.restoreCopy(join(place, 'copy.sqlite'))).toBe(4);
+    // For each of them two lines among everybody and two among the swordsmen.
+    expect(fresh.restoreCopy(join(place, 'copy.sqlite'))).toBe(8);
     expect(fresh.top('all', 9).map(({ name, wave }) => [name, wave])).toEqual([['Name b', 12], ['Name a', 9]]);
     expect(fresh.playerOf(keyOf(5))).toBe('a');
     fresh.close();
@@ -489,7 +639,8 @@ describe('the file', () => {
     await first.play(1, reached(9), 'First');
     await first.play(2, reached(7), 'Second');
     const lines = await exported(first);
-    expect(lines).toHaveLength(4);
+    // For each of them two lines among everybody and two among the swordsmen.
+    expect(lines).toHaveLength(8);
     expect(lines).toContainEqual({ owner: expect.any(String), span: 'all', name: 'Second', ...reached(7), at: expect.any(Number), proven: reached(7).points, details: DETAILS });
     // Nothing in it says who that is, and the next one calls him something else.
     expect(JSON.stringify(lines)).not.toContain(disguise(keyOf(1)));
@@ -498,7 +649,7 @@ describe('the file', () => {
 
     // The disk is gone. Two exports later everything is still there, and somebody has never come back.
     const lost = new Store(':memory:');
-    expect(lost.restoreExport(lines)).toBe(4);
+    expect(lost.restoreExport(lines)).toBe(8);
     const second = await open(lost);
     expect((await second.board('all', 1)).you).toMatchObject({ name: 'First', wave: 9, details: DETAILS });
     expect(await second.play(1, reached(5), 'First')).toMatchObject({ all: { place: 1, total: 2 } });
@@ -515,7 +666,7 @@ describe('the file', () => {
     for (let i = 0; i < 620; i++) store.record(store.begin(WEDNESDAY), `player ${i}`, `Name ${i}`, reached(1 + (i % 50)), WEDNESDAY);
     const { base } = await open(store);
     const lines = (await (await fetch(`${base}export`)).text()).trim().split('\n').map((line) => JSON.parse(line) as ExportLine);
-    expect(new Set(lines.map(({ name, span }) => `${name} ${span}`)).size).toBe(1240);
+    expect(new Set(lines.map(({ name, span }) => `${name} ${span}`)).size).toBe(2480);
   });
 });
 

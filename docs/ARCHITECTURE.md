@@ -18,6 +18,7 @@ Hồn Kiếm is split into layers that only depend downwards. Each can be worked
 
 - `src/game/types.ts`: simulation state, events, player input. Start here.
 - `src/game/config.ts`: every tuning number that more than one module needs.
+- `src/game/callings/calling.ts`: all that the rules ask of whoever fights in the Tower.
 - `src/render/contracts.ts`: `SceneSystem`, the interface each visual feature implements, and `RenderContext`, what it is given.
 - `src/ui/store.ts`: `HudState` and `GameCommands`.
 - `server/protocol.ts`: what the browser and the board server say to each other.
@@ -39,7 +40,7 @@ Whatever the player reads belongs in `src/i18n/en/<area>.ts` and `src/i18n/vi/<a
 - **In a component:** `const t = useT('tower')`, then `t('title.best', { floor, points })`. It draws again when the language changes.
 - **In plain code:** `t(key, …)` from `src/i18n`, which goes by the mode being played.
 - **How many:** a line of the form `{ one: '{n} mark', other: '{n} marks' }` picks its form by `n`. Numbers and dates are written as the language writes them.
-- **Loading:** each language is a file of its own, fetched when it is first needed. `main.tsx` asks for the first one, and for the other if it cannot be had. What is on the page is drawn again when a dictionary arrives. `worldPage` waits for the one of the open world.
+- **Loading:** each language is a file of its own, fetched when it is first needed. What only the open world says is a second one (`openWorld.ts`), which nobody loads for the tower. A new area goes into `index.ts`, or there if the open world alone names it. `main.tsx` asks for the first one, and for the other if it cannot be had. What is on the page is drawn again when a dictionary arrives. `worldPage` waits for the one of the open world.
 - **Without a dictionary:** the lines of `carried.ts` are in the page itself, in both languages. What is said while the game loads belongs there, and what is said about a failure, because the dictionary may be what could not be fetched.
 
 While the switch `languages` is off nobody can choose: the tower speaks English and the open world Vietnamese, which is why every call names its mode. With it on, `Settings.language` holds everywhere, for texts that are in the dictionaries.
@@ -48,7 +49,16 @@ On screen a wave of the tower is a floor (`Tầng`, `Floor`), and every fifth on
 
 What the rules call things is English, and stays in `src/game/config.ts`, because it counts towards their hash. The interface goes by the id instead: `t('foes.husk')`, `t('gifts.gale')`. `ui/lords.ts` finds the line for a lord by what the rules call it. News of a fight is made in `ui/notices.ts`: `GameApp` hands on what happened, and the words are only picked as they are drawn, so they change with the language in the middle of a run. `tests/hud-words.test.ts` holds the English lines against the rules.
 
-`tests/words.test.ts` counts the texts each file still says by itself and fails when a file gains any. `WORDS=write pnpm exec vitest run tests/words.test.ts` writes the numbers down again. Text in `src/game/config.ts` is part of the rules a run is held against, and the server says what is in `src/world`, so neither is counted yet.
+**The rules and the server of the open world speak in codes.** `src/world/say.ts` names a line of the dictionary and what goes into it: `say('receipts.opened', { what: thing('sun'), ash: 60 })`. That is a `Saying`, and a receipt, a refusal (`RuleError`), a note, a line on the canvas, a hint of a lesson and what a dungeon asks for all carry one.
+
+- **Who reads it:** `useWords(hero)` in a component and `wordsNow(hero)` in plain code, both in `src/ui/words.ts`. The page chooses the language and the class. The server never does.
+- **Names of people** go in as `{ id, name }`. They are never put into other words, and React escapes them. Erasing somebody finds them by the id.
+- **The sentence of before** goes along as `message`, in Vietnamese, beside `said`. A page from before the codes shows it, and a page of today shows it when it meets a code it does not know. Both are only added, so the version of the protocol stays. The sentence can go once no page from before the codes is served.
+- **Who may be named:** the areas in the book of `say.ts`, and nothing else. `tests/world/codes.test.ts` finds every code in the source and fails for one without words in both languages.
+
+**A class says some lines in its own words.** They stand beside the common line, as `cut_fist` and `cut_seal` beside `cut`, and `useWords` takes them by itself. The pages still hold most lines in Vietnamese. `voiceOf(hero)` in `src/world/voice.ts` finds those by the whole line, or by what stands between two points, and never looks inside one. So a line that is put together, such as `'Tập ' + name`, needs its pieces read first. `tests/world/voicePages.test.ts` draws every page for a fighter with fists and one with seals and fails when a sword is left.
+
+`tests/words.test.ts` counts the texts each file still says by itself and fails when a file gains any. `WORDS=write pnpm exec vitest run tests/words.test.ts` writes the numbers down again. Text in `src/game/config.ts` is part of the rules a run is held against, and the tables in `src/world` still hold what the pages of the open world say, so neither is counted yet.
 
 ## Switches
 
@@ -282,6 +292,16 @@ As soon as one of a pair has reached the level, its twin is always among the thr
 
 `debug.offer(oath)` opens a black lotus at any time, `debug.swear(oath)` swears it. `vfx/lotuses.ts` draws it with the petals of the others: a girth below zero makes a petal black.
 
+## Who fights in the Tower
+
+A run has a calling, `SimState.calling`, and so far there is only `sword`. It comes with the options of the run and stays until the next one. No rule asks which calling it is: `callingOf` (`src/game/callings`) gives its description, and that holds everything that differs. `Calling` lists it: health, speed, the three blows, four keys, the gifts of the lotuses, and what a lord loses of his posture when a blow or a shot of his is answered. `sword.ts` fills it in for the swordsman, with numbers from `config.ts` and functions from the modules of his skills. `tests/callings.test.ts` puts a stranger in his place and watches each of them count.
+
+A key is a set of moments (`Skill`), and `player.ts` and `sim.ts` ask for them in a fixed order, which the comments there give: it is not the same at every moment. They ask on every tick, so a skill looks itself whether its key was pressed. Whatever a calling draws at random belongs to one of them. Nothing in a description may draw when a run begins, a wave rises or a lotus opens.
+
+**One seed is the same for every calling** as far as it is for two swordsmen: the kinds and the number of the foes, the lords, the omens and the terms of a trial follow from the seed or the wave alone. Which foe is an elite, where a group rises and what the lotuses hold come out of the one stream that the fight draws from as well, so they hang on how somebody fights. The same draws bring everybody the same offer, because all lists of gifts are equally long and have what they share at the same place.
+
+A new calling needs a file beside `sword.ts`, its name in `CallingId`, at the end of `CALLING_ORDER` and in `CALLINGS` (`server/protocol.ts`), and its limits in `server/limits.ts`.
+
 ## Leaderboard
 
 1. The page fetches a ticket before a run begins (`POST /api/runs`) and names the version of its rules. The ticket brings the seed.
@@ -290,11 +310,15 @@ As soon as one of a pair has reached the level, its twin is always among the thr
 4. `server/judge.ts` replays the run in a thread of its own, with the rules it was played with, and refuses it if anything else comes out. The page asks until the place is there.
 5. `server/store.ts` keeps one line per player and board, for all time and for each week of the last year. A player is a random key in his browser, and only its SHA-256 is stored.
 
+**Every board is there once for everybody and once for each calling.** The one of everybody has the best of all his runs, so his best with another calling would be lost without the second. Its lines are in the same table under the name of the calling, `sword:all` or `sword:day-2026-12-24`. A server from before takes such a name for none of its boards, but renames, hands on and removes the line with all the others of the player, so a release can be rolled back. `fill` copies what it has written meanwhile as soon as the file is opened again. The column `calling` is worked out from the details of the replay and never written. The page hands in what he says he fought as, and the judge refuses the run if the tape says something else. `GET /api/scores?calling=sword` reads such a board. The page does not show it yet.
+
 **Every browser has to play the same run.** Their maths differs in the last digit, so a file in `src/game` that uses `Math` begins with `import { Math } from './exact'`, and uses `Math.pow` instead of `**`. Nothing there may depend on the time, on `Math.random`, on what an earlier run left behind, or on the absolute `id` of something, which goes on counting from run to run: `numberOf` in `world.ts` gives its number within the run. `tests/exact.test.ts` and `tests/tape.test.ts` watch over this. The debug shortcuts (`sim.debug`) spoil the tape, so such a run never reaches the board.
+
+**A tape begins with the calling**, 128 and its place in `CALLING_ORDER`. Those from before there were callings begin with the season, which is below 4, so they are told apart and read as the swordsman's. A page from before turns down a new one for the same reason. `RunTape.h` of the desktop build does the same.
 
 **A new key goes above the old ones.** On the tape every key is a bit. The first ten are in the order of `nothing()` in `tape.ts`, and whatever came later stands in `LATER` and has the bits above them. So a tape from before says the same with the rules of today, and `tests/thrust.test.ts` holds two whole runs to what they came to before Xuyên Vân.
 
-**Every version of the rules has a name**, the hash of `dist/rules.js`, which `pnpm build` makes from `src/game/replay.ts` (`scripts/rules.ts`). The server keeps the last versions on its volume (`server/shelf.ts`), so a run that began before a release still counts after it. What a player keeps in his browser is another matter: an unfinished run, a replay and a file with his saves are taken only if `src/storage/compat.ts` knows the version that wrote them. A test fails as soon as the rules have another name, and `scripts/verify/rules-same.mjs` says whether old tapes still come to the same.
+**Every version of the rules has a name**, the hash of `dist/rules.js`, which `pnpm build` makes from `src/game/replay.ts` (`scripts/rules.ts`). The server keeps the last versions on its volume (`server/shelf.ts`), so a run that began before a release still counts after it. What a player keeps in his browser is another matter: an unfinished run, a replay and a file with his saves are taken only if `src/storage/compat.ts` knows the version that wrote them. A test fails as soon as the rules have another name, and `scripts/verify/rules-same.mjs` says whether old tapes still come to the same. `tests/fixtures/kept` has a file from each of the last two versions, with a run that was left on its second floor, and `tests/compat.test.ts` plays both to the end.
 
 `server/` runs as it is written, because Node strips the types itself. That is why its imports end in `.ts`, and why it uses no enums and no parameter properties. `vite` and `vite preview` mount the same handler (`vite.config.ts`). In production nginx passes `/api/` on to the container next door.
 
@@ -396,7 +420,7 @@ Both send the event `collide`, with `otherId` 0 for a lantern. Light and spray a
 
 `SimState.toll` is all there is to know: how much voice it has back (`charge`), and for how long it has been sounding (`age`, below zero when it is silent). The ring is `age` times `TOLL.speed`, and `vfx/toll.ts` draws the first swell at that radius. Each foe hears a toll once (`World.heard`). `EnemyState.tolled` counts down what still rings in its ears, and `defeat` adds a soul while it does.
 
-In `bell.glb` the bronze and the light in its words are two meshes round the point they hang from. The first texture coordinate of the light is its height on the bell, which is how `world/greatBell.ts` fills it. The swing is a pendulum of the view alone: the rules know nothing of it.
+In `bell.glb` the bronze and the light in its signs are two meshes round the point they hang from. The first texture coordinate of the light is its height on the bell, which is how `world/greatBell.ts` fills it. The swing is a pendulum of the view alone: the rules know nothing of it.
 
 ## The last stroke
 
@@ -446,7 +470,7 @@ Browsers send no events for a gamepad. `PadReader` (`engine/gamepad.ts`) asks fo
 
 - In a fight buttons become the same edges as keys. In a menu the stick sends arrow keys to the focused element and B sends Escape, so a screen that works with a keyboard works with a gamepad.
 - A button that closes a menu counts again only once it has been let go, and a menu that has just come up does not listen for a third of a second. Nobody dashes out of a pause, or into a new run.
-- `HudState.pad` says which gamepad is in hand, if any. `KeyHint` and `ControlList` then draw its buttons instead of keys, and the buttons on the glass go away. Any key or touch turns that back.
+- `HudState.pad` says which gamepad is in hand, if any. `KeyHint` and `ControlList` then draw its buttons instead of keys, and the buttons on the glass go away. Any key or touch turns that back. While a finger or a mouse button is down, and for a third of a second after it, the page is not told, because it would be laid out anew under the finger and another button would take the tap.
 - Select asks for the page that was open last, or in the open world for the second of two things on offer. On a page the shoulder buttons change its group, and Start closes it. The page and its groups are behind the switch `hub`.
 - The camera remembers its hardest shake (`takeJolt`), and the gamepad gets the same.
 
@@ -533,6 +557,18 @@ Behind the same switch, `src/ui/lobby` takes the place of the title. The tower, 
 - What the title offered by itself stands on the pages of its groups, see the table above.
 - `pnpm verify:web --part hub` walks the lobby of the tower. `node scripts/verify/world-lobby.mjs` walks a guest, a character, an account and a server that is gone, sends an answer late, and looks for overlaps at every size in both languages.
 
+### A match in the arena
+
+Over a match lies no page but the plate at the top (`src/ui/arena/Plate.tsx`): both names, both bars and the clock, one's own side in cold blue and the other one in the colour of danger. `Pause.tsx` says in the count who has come and with what, and between two rounds how the last one went and which set may be put on. It keeps to the edges, because in the middle both already stand where they will begin, and the camera lowers them a little for as long as the count runs.
+
+- `setsOf` (`WorldBout.tsx`) names on each set only what tells it from the others. A set that is like an earlier one says so, and if all of them are alike none is offered.
+- The server says who has won and what was left to whom, and never what became of a blow. `Tally` (`src/world/tally.ts`) counts that on the page, from the frames it is sent anyway. A frame that is missing during a round makes the count worthless, and then the result says that there is none. So it does in a page that was opened during the match.
+- `verdictOf` (`src/world/verdict.ts`) picks the one fact with which the result begins: somebody left, the clock, or the blow that has made the difference.
+- `Result.tsx` lies over the empty stage until it is read. As long as it does the controls of the fight are off, and `lingers` brings the camera down beside the character. The match of a friend who came from the open world is read back there, with health and the direction of danger beside it (`Watch`), because nothing there waits until it is read. Which result has been read is kept for the tab (`read.ts`), since the server goes on telling of the last one.
+- Its layout goes by the width of its own column, which is as narrow on a phone lying down as on one held upright: under 600 px the blows of the two stand behind each other as tabs, under 380 the sentence on the gap has a line of its own. Where somebody has put on another set, each round has its own line of strengths.
+- Another match (`rematch.ts`) can be asked for by both at once. The server takes an invitation that meets one on the same terms as the answer to it (`crossed` in `challenges.ts`).
+- `node scripts/verify/world-arena-rounds.mjs` fights every kind of match in two browsers, one of them a phone, and `world-arena.mjs` does it with a slow connection.
+
 ## Over a fight
 
 Whatever stands over a fight has one place in every mode: his face, health and progress in the lower left, a hexagon for each thing he can do in the lower right, the circle in the upper right, the lord and the news in the upper middle.
@@ -544,6 +580,19 @@ Whatever stands over a fight has one place in every mode: his face, health and p
 - News takes turns in one strip. `queue.ts` decides: a warning about this very moment and a new floor take the place at once, the rest waits its turn, and the news of his blades goes last. A hint that he had no time to read goes back to `notices.ts`, which tells it again the next time it applies. `boss`, `entrance` and `duel` are scenes over the whole picture and stay with the headline.
 - Under two thumbs the stick listens to the whole left half. The buttons of the HUD lie above it.
 - `pnpm verify:web --part places` measures it at ten sizes: nothing on top of anything else, 44 pixels for a thumb, every button within reach, how fast the news comes up, and how much of the picture is covered. On a floor that is at most 11 % at 1280 by 720 and 28 % at 667 by 375, before a lord 14 % and 31 %.
+
+## Lords in the open world
+
+The dragon, the giant and the fox of the tower each hold a dungeon of the open world as well, for one to four people, behind the flag `lords`. None of the tower's rules run there: `src/game` is only drawn from.
+
+- `server/world/lordRoom.ts` is the room, `dragon.ts`, `giant.ts` and `fox.ts` beside it are what each of them does. That is one generator, `life`, in which every `yield` is a tick, so a blow reads from top to bottom as it is seen: `throw`, `show`, `wait`.
+- A blow is a `Stroke` (`src/world/lords.ts`): a plate (`fan`, `lane` or `band`), the tick on which it lands, and for one that runs (`on`, `in`, `left`, `right`) the tick on which it is over. `strikes` and `front` say whom it meets and when, `arrives` when it is upon somebody, `nextBlow` what a guard would turn. The room strikes with these, the page predicts a guard with them, warns with them, and `src/render/worldSigns.ts` draws the ground from them. `tests/world/lords.test.ts` compares the drawing with the blow point by point.
+- `throw` never lets a blow be shown shorter than `shown`: 40 ticks for one that can be guarded, 60 for one that cannot (`firm`: water, bone, fire).
+- A frame carries `run.lord` (`LordView`): what he does, since when, and the strokes that are on their way. A lord who cannot be reached is `away`.
+- The shadows of the fox are foxes like herself, with her name and her health. Only the page knows from the lowest number which of them to mirror in the water, so what tells her apart is seen and not written. A blow knows whose it is (`by`), so a guard answers the shadow that leapt and not her. While somebody still has to tell which of them she is, the room calls them `veiled`: the automatic strike leaves them alone, and whatever somebody has begun before the mist cleared, a circle, a wheel, a rain of swords or broken ground (`began`), does them nothing. Nor does the ward of a fist fighter that goes off by itself. No mark of a broken stance is sent of them and no sword follows her into the mist (`Zone.plain`), and nothing throws a shadow down. Whoever cuts one has asked for it.
+- What somebody reads (`tipOf`) may be his alone. Only whoever has the fire of a shadow under his feet is told to leave it, for as long as it burns.
+- `src/render/worldLords.ts` fetches a lord's model and his code when his door is open on the page, and lets go of both a minute after the last one has left. One that is on its way is not asked for again, and is given back if nobody stands at that door when it comes. `src/render/lords` dresses the bodies and effects of the tower in what the server says. Each `Show` makes up the little of `SimState` that the body reads, relative to the middle of the court.
+- `tests/world/lordPlayer.ts` plays him carefully from what everybody is shown. In the maze of the fox it knows her by her number, as somebody does who looks at the water. With `blind` it goes for any one of them, and `world-dungeons.mjs --blind` measures that. The tests, the balance and the pictures use these hands: `node scripts/verify/world-lords.mjs --lord=fox [--party] [--hard] [--level=low]` takes one picture of every blow and counts the draws.
 
 ## Beyond the edge
 
@@ -566,6 +615,9 @@ Where the interface lies is asked of the page itself (`ui/panels.ts`), about twi
 - How much grows is a matter of the level (`DENSITY`), where it grows is not. The set is laid out by one row of chance, so all is dealt first and then left out from the end of a list that is in the order of chance. Low shows a part of medium, and medium a part of high. Trees, rocks, lanterns and bamboo stand on every level (`tests/world/meadow.test.ts`).
 - What is far away takes a simpler shape (`farShape.ts`): crowns have half the leaves, each larger, and lanterns fewer corners. Every corner moves from one shape to the other between the two distances in `SIMPLER`, so nothing jumps, and once all of a draw has got there the rest of its index is left out. Shadows and the mirror have the simpler shape everywhere. `shadowCells` in `world/cells.ts` leaves out what the camera does not see of the stage of the Tower, in cells of 4 metres.
 - The set of the open world gets its shade when it is built (`shore/shade.ts`): rocks, ice and painted bodies on their corners, and the ground, which is a single flat picture, in that picture (`settleShade`).
+- The set keeps its shadow (`KeptShadow` in `keptShadow.ts`, with the same flag): what stands still is on `LAYER_KEPT`, and its map is drawn again only after the player has walked five metres, the sun has turned, or a piece has come, gone or fallen. The light that owns it is in no scene, so three does not see it, and the shaders of `grain.ts` and of the water read the map themselves. On high in the Tower it takes over where the map of the fight ends. On medium and low all of the set comes from it, and the map of the fight draws only what moves. In the open world only those have it who have no map around the player: low, and medium on a touch screen. A new piece of the set that stands still goes on that layer; one that moves must not.
+- On high `Occlusion` (`occlusion.ts`) takes light out of corners and from under whoever stands on the ground. It is a mesh in the scene that is drawn after all that is solid and before all that is see-through, so a warning, a stroke of ink or a glow is never darkened by it. It needs the samples of the picture, and works at half of the resolution, or at a quarter from four million pixels on.
+- The arena has a stage of its own (`render/arena/stage.ts`), one for all matches: a round floor of stone on a frozen water at night, so wide that whoever is held at the border still stands on it and the ice begins right behind them, and no line is drawn. `PAVED` in there is where its stone can be seen to end, because the model goes on below the ice. `WorldView` puts it where the `Shore` would be (`Place` is what it asks of both) as long as the frame says `arena`. Everything on it comes from models the game has. Whatever is tall stands north of the floor, behind the fight as the camera sees it. Its air is clearer than that of the lake, because the haze there turns dark stone and dark clothes into the same grey.
 - Bloom is selective by construction. `stylize()` caps lit surfaces at 0.96, and the bloom pass keeps only what is above 1. Only emissive materials and effect shaders can glow.
 - Colour means something: cold cyan is the player and souls, hot vermilion is danger, and the season owns everything else.
 - The interface of every mode reads one set of tokens. `src/styles/base.css` holds the colours, eight type sizes, spacing, speeds and layers, `src/styles/hub.css` the measures of the hub, and `src/styles/screens.css` the five kinds of screen, which `scripts/styles.ts` writes out when the page is built. `tests/styles.test.ts` counts what each other file still writes by hand, and those numbers may only fall.
@@ -575,7 +627,7 @@ Where the interface lies is asked of the page itself (`ui/panels.ts`), about twi
 
 `settingsFor` (`render/quality.ts`) says what a level comes to on this screen: the smoothing of edges follows the pixel ratio, four samples on ordinary pixels and two from a ratio of 1.5, where nobody can tell them from four and they cost far less.
 
-- `Governor` watches how long frames take. The samples go first, then two fifths of the mirror in the pond, and the resolution of the picture last. The first two build new targets, so they wait until nobody is about (`GameApp.calm`); in a fight the resolution helps out, in small steps, and comes back with the next step in the calm.
+- `Governor` watches how long frames take. The dark in the corners goes before all else (`freeStepsOf`): it builds nothing, so it may go in the middle of a fight. The samples go next, then two fifths of the mirror in the pond, and the resolution of the picture last. Samples and mirror build new targets, so they wait until nobody is about (`GameApp.calm`); in a fight the resolution helps out, in small steps, and comes back with the next step in the calm.
 - If nothing it gave up has made the frames any shorter, something else sets the pace, such as a display that saves power, and it gives everything back.
 - `GameApp.tune` is the only place that hands settings on. `setQuality` of a system may be called at any time, with settings that differ in a single number.
 - While the run is paused, a frame is drawn fifteen times a second. The gamepad is still read with every frame of the screen, so menus answer at once. A picture that is being painted is drawn at the full rate.

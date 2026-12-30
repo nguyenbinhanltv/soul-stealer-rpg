@@ -9,7 +9,7 @@ import shutil
 import stage
 
 DEST = stage.ROOT / 'unreal/HonKiem/Content/PondPaper'
-PAINT = 'f5d1eb16ee5f646106ef56a287968af591dd5168100420ca54b244fab1881a60'
+PAINT = '31c36594d636273c965289fce0c95ee7b2d2460b18528bde679c23a0dff54826'
 
 
 def code():

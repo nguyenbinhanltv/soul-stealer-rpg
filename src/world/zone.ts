@@ -63,6 +63,7 @@ import {
   within,
   type Point,
 } from './shore';
+import type { LordKind } from './lords';
 import type { Slot } from '../slots';
 import { follow, guardAt, perfect } from './timing';
 import { threatened, windup } from './telegraph';
@@ -70,7 +71,7 @@ import { beginMove, endMove, fellTo, fieldHP, type Pattern } from './warden';
 import { movable, Reactions, separate } from './reactions';
 import { stance, Stances } from './stances';
 
-type EnemyKind = 'husk' | 'wisp' | 'brute' | 'warden' | 'gate' | 'dummy';
+type EnemyKind = 'husk' | 'wisp' | 'brute' | 'warden' | 'gate' | 'dummy' | LordKind;
 export type Mob = Pose & {
   kind: EnemyKind;
   home: Point;
@@ -86,6 +87,10 @@ export type Mob = Pose & {
   credit: Record<string, Contribution>;
   circle?: { members: string[]; untouched: string[] };
   pattern?: Pattern;
+  /** Moved by the fight it belongs to, not by the field. */
+  led?: true;
+  /** Under water, or up in the air: nothing reaches it. */
+  away?: boolean;
   /** An ambush can spring only once per life. */
   awake?: boolean;
   /** A shortened timer still remembers the original defeat tick for reserves and rollback. */
@@ -243,8 +248,21 @@ export interface Challenge {
   chief(m: Mob): boolean;
   hurt?(id: string): void;
   damage(m: Mob, hits: Hit[]): number;
+  /** Blows that only this fight knows of, for a guard: when each reaches him, and from where. */
+  coming?(p: Fighter): (Point & { warn: number })[];
+  /** Whether he may be another than he seems, so that only whoever asks for it strikes him. */
+  veiled?(m: Mob): boolean;
   view(): import('./runs').Outing;
 }
+/** A blow whose shape and weight its own fight knows. */
+export type Aimed = {
+  reaches(p: Fighter): boolean;
+  damage: number;
+  /** No guard turns it. */
+  firm?: true;
+  /** What it does to whoever cannot stand up to it. */
+  heavy?: Heavy;
+};
 export class Zone {
   readonly reactions = new Reactions();
   readonly stances = new Stances();
@@ -275,6 +293,10 @@ export class Zone {
   readonly rings: Ring[] = [];
   private lastRing = 0;
   readonly hits = new Map<Mob, Hit[]>();
+  /** Who has slipped away from a foe with the jade of the fox. It does not see them until they have struck it. */
+  private readonly lost = new WeakMap<Mob, Set<string>>();
+  /** When somebody last struck a foe of the field. */
+  private readonly struck = new WeakMap<Fighter, number>();
   gate = emptyGate();
   deaths = 0;
   t = 0;
@@ -450,6 +472,10 @@ export class Zone {
   visible(m: Mob) {
     return m.hp > 0 && !this.grounds?.waiting(m) && (this.enabled(m) || !!m.target || !!m.warn);
   }
+  /** Whether anybody can tell where it is, and that it is this one. */
+  plain(m: Mob) {
+    return this.visible(m) && !m.away && !this.challenge?.veiled?.(m);
+  }
   private openReserves(index: number, center: Point, count: number) {
     const current = this.busyCamps.get(index) ?? 0;
     if (count <= current) return;
@@ -598,7 +624,7 @@ export class Zone {
     return p.trip ? { run: p.trip.run, seconds: Math.floor((this.t - p.trip.start) / HZ) } : undefined;
   }
   hit(m: Mob, p: Fighter, power: number, family?: Family, support = false, automatic = this.stamp(p), heavy = false) {
-    if (m.circle && !m.circle.members.includes(p.id)) return;
+    if (m.away || (m.circle && !m.circle.members.includes(p.id))) return;
     if (p.hero.journey?.active && m.kind !== 'dummy') {
       const camp = this.campOf(m);
       if (p.artState.since < 0 || p.artState.camp !== camp)
@@ -647,6 +673,7 @@ export class Zone {
       if (
         within(from, m, reach + (m.kind === 'gate' ? 1.6 : 0)) &&
         this.visible(m) &&
+        !m.away &&
         (!p.trip || m.id === p.trip.target) &&
         (m.kind !== 'dummy' || p.train > this.t) &&
         (!m.circle || m.circle.members.includes(p.id))
@@ -1064,6 +1091,7 @@ export class Zone {
       p.guard = -1000;
       this.animate(p, 'dash', dash.total);
       this.emit('dash', p);
+      if (p.worn.jade === 'veil') this.slipAway(p);
       if (this.area === 'shore')
         trees.forEach((b, i) => {
           if (this.stalks[i].back <= t && nearer(b, p, 1.6)) p.dash = p.endDash;
@@ -1097,9 +1125,8 @@ export class Zone {
         if (moving) p.face = Math.atan2(x, z);
       }
       if (keys & key.slash && !ask('busy', this, p)) {
-        const threat = this.targets(p, 13)
-          .filter((m) => m.warn >= t && m.kind !== 'gate' && this.inBlow(m, p))
-          .sort((a, b) => a.warn - b.warn)[0];
+        const known = this.targets(p, 13).filter((m) => m.warn >= t && m.kind !== 'gate' && this.inBlow(m, p)),
+          threat = [...known, ...(this.challenge?.coming?.(p) ?? [])].sort((a, b) => a.warn - b.warn)[0];
         const start = threat ? guardAt(t, threat.warn, p.latency, p.free, p.lastSlash) : null;
         p.lastSlash = t;
         if (start !== null) {
@@ -1118,11 +1145,12 @@ export class Zone {
         else this.cast(p, skill);
       }
       if (p.until <= t && !ask('busy', this, p) && (p.slashUntil >= t || ((p.trip ? p.trip.target : p.auto) && p.session && t - p.lastInput <= 15))) {
-        const m = this.targets(p, moves[p.calling].start)[0];
-        if (m || p.slashUntil >= t) {
+        const asked = p.slashUntil >= t,
+          m = this.targets(p, moves[p.calling].start).find((m) => asked || !this.challenge?.veiled?.(m));
+        if (m || asked) {
           p.mounted = false;
           p.truce = 0;
-          p.handCut = p.slashUntil >= t;
+          p.handCut = asked;
           if (m) p.face = toward(p, m);
           p.branch = !p.slipped && p.slashUntil >= t && follow(t - p.endDash, p.stats.skills.includes('pursuit'));
           p.slashUntil = -1;
@@ -1163,6 +1191,7 @@ export class Zone {
       p.souls = 0;
       if (p.train <= t && distance(p, origin) < 4) p.hp = p.max;
     }
+    if (p.kept && p.hp >= p.max) p.kept = false;
   }
   private inBlow(m: Mob, p: Fighter) {
     return (!m.circle || m.circle.members.includes(p.id)) && threatened(m, p, m.target === p.id);
@@ -1173,9 +1202,9 @@ export class Zone {
     }
   }
   /** What a blow does that he cannot stand up to: a heavy one of a boss, or any that has just broken his posture. */
-  private heavy(p: Fighter, broken: boolean, cause?: Mob): Heavy | undefined {
+  private heavy(p: Fighter, broken: boolean, cause?: Mob, aimed?: Heavy): Heavy | undefined {
     if (!enabled(p.hero, 'falls') || p.steady > this.t) return;
-    const what = cause && (heavies[cause.kind === 'gate' ? 'gate' : cause.anim] ?? (this.challenge?.chief(cause) && lordly[cause.anim]));
+    const what = aimed ?? (cause && (heavies[cause.kind === 'gate' ? 'gate' : cause.anim] ?? (this.challenge?.chief(cause) && lordly[cause.anim])));
     return what || (broken ? 'stagger' : undefined);
   }
   private bringDown(p: Fighter, what: Heavy, cause?: Mob) {
@@ -1189,12 +1218,16 @@ export class Zone {
     this.lift(...begun);
     p.cast -= second[p.calling].cooldown / 2;
   }
-  private hurt(p: Fighter, damage: number, cause?: Mob) {
+  private hurt(p: Fighter, damage: number, cause?: Mob, aimed?: Heavy) {
     if (p.immune > this.t || p.truce > this.t || !alive(p)) return;
     if (p.turned > this.t) return void this.emit('parry', p, 0);
     p.mounted = false;
-    const taken = Math.min(p.hp, ask('taken', this, p, damage) ?? damage),
+    // One HP is left of what a foe would have taken all of. Between people it does nothing.
+    const due = ask('taken', this, p, damage) ?? damage,
+      keeps = !!cause && p.worn.robe === 'bone' && !p.kept && due >= p.hp,
+      taken = Math.min(p.hp - (keeps ? 1 : 0), due),
       braced = p.poise > 0;
+    if (keeps) p.kept = true;
     if (p.artState.since >= 0) p.artState.hits++;
     const circle = this.warden?.circle;
     if (circle?.untouched.includes(p.id)) circle.untouched = circle.untouched.filter((id) => id !== p.id);
@@ -1212,7 +1245,7 @@ export class Zone {
       this.halt(p);
       p.comboUntil = 0;
       p.slashUntil = -1;
-      const heavy = this.heavy(p, braced && !p.poise, cause);
+      const heavy = this.heavy(p, braced && !p.poise, cause, aimed);
       if (heavy) this.bringDown(p, heavy, cause);
       else {
         this.animate(p, 'hurt', sec(0.3));
@@ -1239,11 +1272,12 @@ export class Zone {
     p.nextBlessing = this.t + sec(4);
     this.emit('soul', m, 1, p, undefined, p.id);
   }
-  private strike(m: Mob) {
+  /** Lands on everybody it reaches. One that is `aimed` comes from the fight itself, which also says what follows. */
+  strike(m: Mob, aimed?: Aimed) {
     const t = this.t;
     let turned = 0;
     for (const p of this.people.values()) {
-      if (!alive(p) || !this.inBlow(m, p) || (m.kind === 'dummy' ? p.train <= t : this.area === 'shore' && safe(p)))
+      if (!alive(p) || !(aimed ? aimed.reaches(p) : this.inBlow(m, p)) || (m.kind === 'dummy' ? p.train <= t : this.area === 'shore' && safe(p)))
         continue;
       // Not even a dodge or a guard gains anything while nothing can happen to him.
       if (p.truce > t) continue;
@@ -1271,7 +1305,7 @@ export class Zone {
         }
         continue;
       }
-      if (m.kind !== 'gate' && p.anim === 'guard' && t <= p.until) {
+      if (m.kind !== 'gate' && !aimed?.firm && p.anim === 'guard' && t <= p.until) {
         if (training) this.drill?.(p, true);
         const good = perfect(t - p.guard, p.focus);
         if (good) {
@@ -1303,14 +1337,15 @@ export class Zone {
         this.emit('parry', p, Number(good));
         const reply = (power: number) => ((36 * power) / 100) * (good ? 1.35 : 1);
         this.hit(m, p, this.weighed(p, reply(p.stats.power), reply(p.stats.plain)), undefined, !m.child || good || m.target !== p.id, this.stamp(p), good);
-      } else if (ask('wards', this, p, m)) {
+      } else if (!aimed?.firm && ask('wards', this, p, m)) {
         if (training) this.drill?.(p, true);
       } else if (training) {
         p.hp = Math.max(1, p.hp - 3);
         this.emit('hit', p, 3);
         this.drill?.(p, false);
-      } else this.hurt(p, ENEMIES[m.kind as Exclude<EnemyKind, 'dummy'>].damage, m);
+      } else this.hurt(p, aimed?.damage ?? ENEMIES[m.kind as Exclude<EnemyKind, 'dummy'>].damage, m, aimed?.heavy);
     }
+    if (aimed) return;
     if (m.kind === 'brute' && this.area === 'lake' && this.winter && distance(m, lakePlaces.ice) < 5) {
       this.iceUntil = t + sec(90);
       this.emit('parry', lakePlaces.ice);
@@ -1349,7 +1384,7 @@ export class Zone {
     let best: Fighter | undefined,
       least = Infinity;
     for (const p of this.people.values()) {
-      if (!this.reaches(m, p) || !((nearer(m, p, sight) && this.notices(m, p)) || p.id === m.target || m.credit[p.id])) continue;
+      if (!this.reaches(m, p) || this.lost.get(m)?.has(p.id) || !((nearer(m, p, sight) && this.notices(m, p)) || p.id === m.target || m.credit[p.id])) continue;
       const score = distance(p, m) - (m.credit[p.id]?.last > this.t - sec(4) ? 6 : 0);
       if (score >= least) continue;
       best = p;
@@ -1360,6 +1395,14 @@ export class Zone {
   /** What roams the field, of which two robes speak. The gate, the guardian and the dummy are no such thing. */
   private roams(m: Mob) {
     return !m.child && m.kind !== 'warden' && m.kind !== 'dummy' && !this.challenge;
+  }
+  /** Whatever runs after him has nobody to go after any more, once he has let everybody be for a while: it helps whoever wants
+   * to get away, and gives whoever hunts no foe less at his back. Who is about to strike him keeps him in sight, so that nobody
+   * is rid of a foe by stepping out of its blow. */
+  private slipAway(p: Fighter) {
+    if (this.t - (this.struck.get(p) ?? -Infinity) < sec(4)) return;
+    for (const m of this.mobs.values())
+      if (m.target === p.id && !m.warn && this.roams(m)) this.lost.set(m, (this.lost.get(m) ?? new Set()).add(p.id));
   }
   private notices(m: Mob, p: Fighter) {
     return p.worn.robe !== 'leaf' || p.combat > this.t || !this.roams(m);
@@ -1376,6 +1419,7 @@ export class Zone {
     strikers.set(m.target, 1 + (strikers.get(m.target) ?? 0));
   }
   private enemyStep(m: Mob) {
+    if (m.led) return;
     const t = this.t;
     if (!m.hp) {
       if (!m.respawn || m.respawn > t) return;
@@ -1389,6 +1433,7 @@ export class Zone {
         this.groveRespawn = undefined;
       }
       m.hp = m.max;
+      this.lost.delete(m);
       if (m.defeatedAt !== undefined) delete m.defeatedAt;
       if (this.grounds?.nests.has(m.id)) m.awake = false;
       m.born = t;
@@ -1429,7 +1474,7 @@ export class Zone {
       return;
     }
     let target = m.target ? this.people.get(m.target) : undefined;
-    if (target && !this.reaches(m, target)) target = undefined;
+    if (target && (!this.reaches(m, target) || this.lost.get(m)?.has(target.id))) target = undefined;
     if (!target || t >= m.lock) {
       target = this.prey(m);
       m.target = target?.id ?? '';
@@ -1639,6 +1684,8 @@ export class Zone {
     for (const hit of hits) {
       const p = hit.from;
       p.combat = t + sec(5);
+      this.struck.set(p, t);
+      this.lost.get(m)?.delete(p.id);
       if (m.kind === 'gate') {
         const open = this.open;
         if (hit.family === 'crush' && !open) {
@@ -1827,6 +1874,8 @@ export class Zone {
     q.latency = p.latency;
     q.hp = shrine ? Math.ceil(q.max * 0.7) : q.max;
     q.immune = this.t + sec(3);
+    // At the stone he is not in full health yet.
+    q.kept = p.kept;
     Object.assign(p, q);
     return true;
   }

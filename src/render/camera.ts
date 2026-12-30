@@ -18,7 +18,6 @@ const HUSH: Shot = { distance: 11.5, pitch: 0.52, yaw: 0, lift: 1.05, aside: 0, 
 const HUSH_WINGED: Shot = { distance: 14.2, pitch: 0.55, yaw: 0, lift: 1.6, aside: 0, fov: 30 };
 /** A ghost gate stands at the rim and is as tall as a house, so a little of that. */
 const GATE: Shot = { distance: 20, pitch: 0.76, yaw: 0, lift: 1.2, aside: 0, fov: 31 };
-export const arenaShots = { play: PLAY, boss: BOSS, quiet: HUSH, gate: GATE } as const;
 const TITLE: Shot = { distance: 8.2, pitch: 0.075, yaw: 0.42, lift: 1.62, aside: 0.26, fov: 32 };
 /** A new season is seen from further back and lower down, trees and all. */
 const SEASON: Shot = { distance: 27, pitch: 0.56, yaw: 0, lift: 1.4, aside: 0, fov: 33 };
@@ -32,8 +31,9 @@ const CALL_HURRY = 1.5;
 /** The maze of the fox: all who sit round the dais, and what is mirrored beneath them. */
 const MAZE: Shot = { distance: 31, pitch: 0.74, yaw: 0, lift: 0.6, aside: 0, fov: 33 };
 /** How far the view stays behind the ronin then, and how much faster than usual it gets there. */
-const MAZE_SHARE = 0.3;
+export const MAZE_SHARE = 0.3;
 const MAZE_HURRY = 1.7;
+export const arenaShots = { play: PLAY, boss: BOSS, quiet: HUSH, gate: GATE, maze: MAZE } as const;
 /** An ordeal: further back and lower, so that the eye of the storm is mirrored where he stands. */
 const ORDEAL: Shot = { distance: 23, pitch: 0.66, yaw: 0, lift: 1.5, aside: 0, fov: 32 };
 /** The soldiers of the night: lower, so that there are faces under the hats, and as many of them as will go into the picture. */
@@ -76,6 +76,8 @@ const GATE_REACH = 24.5;
 /** The same for the giant, wherever his hands are. */
 const COLOSSUS_HEIGHT = 7;
 const COLOSSUS_REACH = 35;
+/** The three together, for the open world. */
+export const colossus = { shot: COLOSSUS, height: COLOSSUS_HEIGHT, reach: COLOSSUS_REACH } as const;
 /** A leap goes this high and lands on the ronin. The camera steps back while it is wound up, so it is there in time. */
 const LEAP_HEIGHT = 4.6;
 const LEAP_REACH = 38;
@@ -528,32 +530,39 @@ export class CameraRig {
     this.lens.distance = FARTHEST;
   }
 
-  /**
-   * Finds the point between the ronin and somebody of this height from which both fit the
-   * safe part of the frame at the shortest distance, up to `reach`. (dx, dz) leads from him
-   * to the other, and so does `leap` to the top of its leap.
-   */
-  private frameBoth(shot: Shot, height: number, reach: number, dx: number, dz: number, shortest: number, leap: { x: number; z: number; height: number } | null): void {
-    const sin = Math.sin(shot.pitch);
-    const cos = Math.cos(shot.pitch);
-    const half = Math.tan(MathUtils.degToRad(this.lens.fov / 2));
-    const side = half * this.camera.aspect * SAFE.side;
-    // Camera distance at which a point (x, y, z) away from the focus touches the safe frame.
-    const needs = (x: number, y: number, z: number) => {
-      const up = y * cos - z * sin;
-      return Math.max(Math.abs(x) / side, up / (half * SAFE.top), -up / (half * SAFE.bottom)) + y * sin + z * cos;
-    };
-    let best = Infinity;
-    for (const share of SHARES) {
-      const rest = 1 - share;
-      let distance = Math.max(shortest, needs(-dx * share, 0, -dz * share), needs(dx * rest, 0, dz * rest), needs(dx * rest, height, dz * rest));
-      if (leap) distance = Math.max(distance, needs(leap.x - dx * share, leap.height + height, leap.z - dz * share));
-      // Between equals, prefer to look nearer the ronin.
-      const cost = distance + Math.abs(share - 0.35);
-      if (cost >= best) continue;
-      best = cost;
-      this.fit.share = share;
-      this.fit.distance = Math.min(distance, Math.max(shortest, reach * (shortest / shot.distance)));
-    }
+  /** `leap` leads from him to the top of its leap, as (dx, dz) does to the other. */
+  private frameBoth(shot: Shot, height: number, reach: number, dx: number, dz: number, shortest: number, leap: Leap | null): void {
+    frameBoth(this.fit, { ...shot, fov: this.lens.fov }, this.camera.aspect, height, reach, dx, dz, shortest, leap);
+  }
+}
+
+type Leap = { x: number; z: number; height: number };
+
+/**
+ * Finds the point between the ronin and somebody of this height from which both fit the
+ * safe part of the frame at the shortest distance, up to `reach`. (dx, dz) leads from him
+ * to the other.
+ */
+export function frameBoth(fit: { share: number; distance: number }, shot: Shot, aspect: number, height: number, reach: number, dx: number, dz: number, shortest: number, leap: Leap | null = null): void {
+  const sin = Math.sin(shot.pitch);
+  const cos = Math.cos(shot.pitch);
+  const half = Math.tan(MathUtils.degToRad(shot.fov / 2));
+  const side = half * aspect * SAFE.side;
+  // Camera distance at which a point (x, y, z) away from the focus touches the safe frame.
+  const needs = (x: number, y: number, z: number) => {
+    const up = y * cos - z * sin;
+    return Math.max(Math.abs(x) / side, up / (half * SAFE.top), -up / (half * SAFE.bottom)) + y * sin + z * cos;
+  };
+  let best = Infinity;
+  for (const share of SHARES) {
+    const rest = 1 - share;
+    let distance = Math.max(shortest, needs(-dx * share, 0, -dz * share), needs(dx * rest, 0, dz * rest), needs(dx * rest, height, dz * rest));
+    if (leap) distance = Math.max(distance, needs(leap.x - dx * share, leap.height + height, leap.z - dz * share));
+    // Between equals, prefer to look nearer the ronin.
+    const cost = distance + Math.abs(share - 0.35);
+    if (cost >= best) continue;
+    best = cost;
+    fit.share = share;
+    fit.distance = Math.min(distance, Math.max(shortest, reach * (shortest / shot.distance)));
   }
 }

@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { LAYER_REFLECT } from '../contracts';
 import { drawPlainly, farShadow } from '../farShape';
+import { LAYER_KEPT, type KeptShadow } from '../keptShadow';
 
 type Leaf = T.Mesh | T.Sprite;
 
@@ -60,9 +61,10 @@ class Row {
     mesh.boundingSphere = new T.Sphere();
     mesh.visible = false;
   }
-  write(share: number) {
+  /** Says whether it was something else before. */
+  write(share: number): boolean {
     const { mesh, wanted } = this;
-    if (share === this.share && same(wanted, this.held)) return;
+    if (share === this.share && same(wanted, this.held)) return false;
     this.share = share;
     [this.held, this.wanted] = [wanted, this.held];
     const count = (this.count = size(wanted, share));
@@ -84,6 +86,7 @@ class Row {
     }
     mesh.count = count;
     mesh.visible = count > 0;
+    return true;
   }
   /** Room for so many, at least half as many again as before, so that a walk soon stops asking for more. */
   private hold(count: number) {
@@ -109,6 +112,8 @@ class Kind {
   near: Piece[] = [];
   view!: Row;
   mirror?: Row;
+  /** Those whose shadow is kept. */
+  kept?: Row;
   /** How many of the row the camera sees. After them come those that only throw a shadow into the picture. */
   seen = 0;
   /** Metres from the eye to the first that it sees, if the shape has a simpler one. */
@@ -118,7 +123,7 @@ class Kind {
   constructor(readonly first: Leaf) {
     this.simple = first.geometry.userData.simple;
   }
-  build(material: T.Material, root: T.Object3D, far: () => number, shadow: () => T.Material) {
+  build(material: T.Material, root: T.Object3D, far: () => number, shadow: () => T.Material, keeps: boolean) {
     const { geometry, castShadow, receiveShadow, renderOrder } = this.first,
       mirrored = this.pieces.filter((p) => p.mirrored);
     const row = (pieces: readonly Piece[]) => {
@@ -139,6 +144,13 @@ class Kind {
     const { simple } = this;
     if (simple) drawPlainly(mesh, simple, () => this.nearest >= far());
     if (simple && castShadow) mesh.customDepthMaterial = shadow();
+    if (keeps && castShadow) {
+      const { mesh } = (this.kept = row(this.pieces));
+      if (simple) drawPlainly(mesh, simple, () => true);
+      if (simple) mesh.customDepthMaterial = shadow();
+      mesh.castShadow = true;
+      mesh.layers.set(LAYER_KEPT);
+    }
     if (!mirrored.length) return;
     this.mirror = row(mirrored);
     if (simple) drawPlainly(this.mirror.mesh, simple, () => false);
@@ -185,12 +197,16 @@ export class Copies {
   private readonly homes = new Map<T.Object3D, Home>();
   private readonly kinds: Kind[] = [];
   private readonly shadowOnly: Piece[] = [];
+  /** What throws a shadow and is drawn by itself, always or while something is done with it: whether the map that is kept has it. */
+  private readonly singles = new Map<Leaf, boolean>();
   /** Throws the shadow of whatever has a simpler shape. */
   private shadow?: T.Material;
   /** `shared` gives the material that draws many of what this one draws one of. */
   constructor(
     private readonly root: T.Object3D,
     private readonly shared: (material: T.Material) => T.Material,
+    /** Where there is one, it holds the shadow of all this. */
+    private readonly shadows?: KeptShadow,
   ) {}
   /** This and all it holds stands still from now on. */
   take<O extends T.Object3D>(body: O): O {
@@ -201,6 +217,7 @@ export class Copies {
   release(body: T.Object3D, free: boolean) {
     if (free) this.loose.add(body);
     else this.loose.delete(body);
+    if (free && this.shadows && body instanceof T.Mesh && body.castShadow && !this.singles.has(body)) this.singles.set(body, false);
   }
   /** Once all is in its place. What there is only one of stays where it is. */
   settle() {
@@ -216,8 +233,11 @@ export class Copies {
       });
     this.taken.clear();
     for (const kind of kinds.values()) {
-      if (kind.pieces.length < 2) continue;
-      kind.build(this.shared(kind.first.material as T.Material), this.root, () => this.far, () => (this.shadow ??= farShadow()));
+      if (kind.pieces.length < 2) {
+        if (this.shadows && kind.first.castShadow) this.singles.set(kind.first, false);
+        continue;
+      }
+      kind.build(this.shared(kind.first.material as T.Material), this.root, () => this.far, () => (this.shadow ??= farShadow()), !!this.shadows);
       for (const { leaf } of kind.pieces) leaf.removeFromParent();
       this.kinds.push(kind);
     }
@@ -284,6 +304,29 @@ export class Copies {
       view.write(share);
     }
   }
+  /** The same for the map that is kept, which has to be drawn again if that is not what it was. */
+  keep() {
+    const { shadows } = this;
+    if (!shadows?.on) return;
+    const { frustum } = shadows;
+    let changed = false;
+    for (const { near, kept: row } of this.kinds) {
+      if (!row) continue;
+      row.wanted.length = 0;
+      // One that is only faded still stands where it was.
+      for (const p of near) if (p.leaf.visible && !this.loose.has(p.leaf) && frustum.intersectsSphere(p.bounds)) row.wanted.push(p);
+      if (row.write(this.share)) changed = true;
+    }
+    for (const [leaf, was] of this.singles) {
+      const now = !!leaf.parent && shown(leaf);
+      if (now && this.loose.has(leaf)) shadows.change();
+      if (now === was) continue;
+      this.singles.set(leaf, now);
+      if (now) shadows.hold(leaf);
+      else shadows.release(leaf);
+    }
+    if (changed && !shadows.due) shadows.change();
+  }
   /** Puts together what is seen in the water, after `show` and before the mirror is drawn. */
   reflect(mirror: T.Frustum) {
     for (const { near, mirror: row } of this.kinds) {
@@ -308,8 +351,9 @@ export class Copies {
   }
   dispose() {
     this.shadow?.dispose();
-    for (const { view, mirror } of this.kinds)
-      for (const row of [view, mirror]) {
+    for (const leaf of this.singles.keys()) this.shadows!.release(leaf);
+    for (const { view, mirror, kept } of this.kinds)
+      for (const row of [view, mirror, kept]) {
         row?.mesh.removeFromParent();
         row?.mesh.dispose();
       }

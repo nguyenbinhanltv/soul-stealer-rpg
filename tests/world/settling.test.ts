@@ -8,8 +8,11 @@ import type { WorldStore } from '../../server/world/store';
 import { VERSION } from '../../src/world/protocol';
 import type { Browser } from './browsers';
 import { call, earlier, fighter, household, lodge, minute, rows, take, travelled, type Town } from './household';
+import { say } from '../../src/world/say';
+import { spoken } from './spoken';
 
 /** How a quarrel about an account ends, and what is left of it: its codes, its guild and the way to the operator. */
+const locked = spoken(say(settling));
 const url = process.env.WORLD_TEST_DB,
   day = 86400000;
 const held = (pg: pg.Client) => rows(pg, 'SELECT subject FROM world_identity ORDER BY subject');
@@ -34,11 +37,12 @@ it.skipIf(!url)('settles it with one take-back, whatever is left of the stolen s
       expect(await take(i % 2 ? thief : t.browser(), i % 2 ? 'thief' : 'other' + i, code)).toEqual({
         status: 403,
         error: 'Mã đã dùng, đã thay hoặc không đúng.',
+        said: [{ code: 'gate.codeUsed' }],
       });
     expect(await held(pg)).toEqual([{ subject: 'river' }]);
     expect(await owner.read()).toMatchObject({ name: 'Miên' });
     // Closed for three more days, and then the owner is asked for new codes.
-    expect(await owner.post({ action: 'codes' })).toEqual({ status: 409, error: settling });
+    expect(await owner.post({ action: 'codes' })).toEqual({ status: 409, error: locked, said: [{ code: settling }] });
     expect((await owner.read()).account).not.toHaveProperty('due');
     await earlier(pg, '3 days');
     expect((await owner.read()).account).toEqual({ codes: 0, due: true });
@@ -203,7 +207,7 @@ it.skipIf(!url)('takes the wish of a thief to close a guild back with the accoun
     const { owner, codes, mate, guild, state, copies, closing } = await hall(t, pg, store);
     const thief = t.browser();
     await take(thief, 'thief', codes[0]);
-    await expect(call(store, thief, 'guild:close:' + guild)).rejects.toThrow(settling);
+    await expect(call(store, thief, 'guild:close:' + guild)).rejects.toThrow(locked);
     expect((await state()).closing).toBeUndefined();
     // The release before took such an order. It is less than three days old, so it ends with whoever gave it.
     await closing(Date.now() + 3 * day + 5000);
@@ -312,7 +316,7 @@ it.skipIf(!url)('hands an account over with the orders that the operator reads i
     await expect(operate(['--hand-over', ref], dsn)).rejects.toThrow('say who gets it');
     expect(await held(pg)).toEqual([{ subject: 'brook' }, { subject: 'fresh' }]);
     // Three days to find out about a mistake, with nothing final in between. The other number undoes it.
-    expect(await owner.post({ action: 'erase' })).toEqual({ status: 409, error: settling });
+    expect(await owner.post({ action: 'erase' })).toEqual({ status: 409, error: locked, said: [{ code: settling }] });
     await order('--hand-over', ref, beaten);
     expect(await held(pg)).toEqual([{ subject: 'brook' }, { subject: 'river' }]);
     await order('--hand-over', ref, await signs('fresh'));

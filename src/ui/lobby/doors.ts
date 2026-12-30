@@ -3,7 +3,7 @@
  * `useSession.ts` asks, and `Details.tsx` draws what becomes of it. The tower is not in here, because it is always open.
  */
 import type { Session, Traveler } from '../../net/account';
-import { progression } from '../../world/progression';
+import { progression } from '../../world/realms';
 import type { Newcomer } from '../WorldEntry';
 
 /** Before the first answer, with one, while the server is being serviced, while nobody answers, and on a page that is

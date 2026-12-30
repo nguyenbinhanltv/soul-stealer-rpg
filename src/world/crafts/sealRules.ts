@@ -38,7 +38,7 @@ function go(z: Zone, p: Adept) {
 }
 
 /** Everybody in the wide circle is struck once, and from then on it beats harder. */
-function widen(z: Zone, p: Adept, r: Ring) {
+function widen(z: Zone, p: Adept, r: Ring, began: number) {
   r.radius = grand.radius;
   r.grown = true;
   if (r.beat === r.beats && r.next <= z.t) r.next = z.t + frameData.seal.inscribe.echo;
@@ -46,11 +46,11 @@ function widen(z: Zone, p: Adept, r: Ring) {
   for (const { family, power } of r.systems)
     for (const m of z.targets(p, r.radius, r)) {
       const hit = z.land(m, p, { automatic: r.automatic, family: m.kind === 'gate' ? undefined : family, power: power * grand.power }, false);
-      if (hit) hit.own = 'grand';
+      if (hit) Object.assign(hit, { own: 'grand', began });
     }
 }
 /** What the beats that are left would have done, all at once, and nothing is left of the circle. */
-function burst(z: Zone, p: Adept, r: Ring) {
+function burst(z: Zone, p: Adept, r: Ring, began: number) {
   const from = Math.min(r.beat, r.beats - 1),
     worth = (burnt(r.beats, r.beats) - burnt(from, r.beats)) * unseal.power * (r.grown ? grand.beats : 1);
   // It cracks a locked gate if one of them would have.
@@ -59,7 +59,7 @@ function burst(z: Zone, p: Adept, r: Ring) {
   for (const { family, power } of r.systems)
     for (const m of z.targets(p, r.radius, r)) {
       const hit = z.land(m, p, { automatic: r.automatic, family: m.kind === 'gate' && !cracks ? undefined : family, power: power * worth }, false);
-      if (hit) hit.own = 'unseal';
+      if (hit) Object.assign(hit, { own: 'unseal', began });
     }
   z.lift(r);
 }
@@ -76,11 +76,11 @@ function workOn(z: Zone, p: Adept) {
     takes = at === skills[work.skill].startup;
   if (takes && work.skill === 'grand') {
     craft.charge = 0;
-    for (const r of rings) widen(z, p, r);
+    for (const r of rings) widen(z, p, r, work.began);
   }
   tell(z, p, work.skill, work.began, stage, standing(z, p).filter(({ id }) => work.rings.includes(id)));
   if (!takes) return;
-  if (work.skill === 'unseal') for (const r of rings) burst(z, p, r);
+  if (work.skill === 'unseal') for (const r of rings) burst(z, p, r, work.began);
   craft.work = undefined;
 }
 

@@ -34,6 +34,16 @@ export async function until(check, message = 'fixture timeout', ms = 12000, inte
   } while (Date.now() < end);
   throw Error(message);
 }
+/** Who started this process, and with what words. */
+const started = (pid) =>
+  (process.platform === 'win32'
+    ? execFileSync(
+        'powershell',
+        ['-NoProfile', '-Command', `Get-CimInstance Win32_Process -Filter "ProcessId=${pid}" | ForEach-Object { "$($_.ParentProcessId) $($_.CommandLine)" }`],
+        { encoding: 'utf8' },
+      )
+    : execFileSync('ps', ['-o', 'ppid=,command=', '-p', String(pid)], { encoding: 'utf8' })
+  ).trim();
 /** A database of its own on the server that HK_POSTGRES names, for machines without Docker. Only that database is dropped.
  * `model` is one of ours to begin as a copy of. */
 async function borrowedDatabase(server, model) {
@@ -293,11 +303,13 @@ export async function serve(db, options = {}) {
       ws.on('error', (e) => {
         bot.error = e;
       });
+      /** Its number, up to which the server says in every frame that it has read. */
       bot.send = (data) => {
         if (!bot.epoch || ws.readyState !== WebSocket.OPEN) return;
         const s = JSON.stringify({ epoch: bot.epoch, seq: ++seq, ...data });
         bot.up += Buffer.byteLength(s) + (Buffer.byteLength(s) < 126 ? 6 : 8);
         ws.send(s);
+        return seq;
       };
       bot.act = (arg, id = 'a-' + (seq + 1)) => bot.send({ op: 'action', arg, id, version: bot.hero.version });
       ws.on('message', (raw, binary) => {
@@ -334,7 +346,7 @@ export async function serve(db, options = {}) {
       const pid = regions[area]?.pid;
       assert(Number.isSafeInteger(pid));
       // Only interrupt the exact simulation we spawned for this test.
-      const details = execFileSync('ps', ['-o', 'ppid=,command=', '-p', String(pid)], { encoding: 'utf8' }).trim();
+      const details = started(pid);
       assert.equal(Number(details.split(/\s+/)[0]), child.pid);
       assert(details.endsWith('--region ' + area));
       process.kill(pid, 'SIGKILL');

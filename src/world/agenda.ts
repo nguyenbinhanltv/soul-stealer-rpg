@@ -22,9 +22,11 @@ import { heritage, bells, lampFrom, lampLimit, lampPrice, scene } from './herita
 import { enabled } from './journey';
 import { dares, focusTask, goalState, marksOf, merits, milestones, paths, trial, trialState } from './merits';
 import { marketLock } from './market';
+import { textOf } from './say';
+import { voiceOf } from './voice';
 import { doors, fought, grounds, profile, xpText } from './progression';
 import { nextRecipe } from './route';
-import { allowed, expeditions, hardMedal, ticketFor, type Dungeon } from './runs';
+import { allowed, doorsOf, expeditions, fightAt, fights, hardMedal, nextDoor, ticketFor, type Dungeon } from './runs';
 import type { Area } from './build';
 import { marks as landmarks } from './shore';
 import {
@@ -202,6 +204,8 @@ export function agenda(h: Hero, now: number): Step[] {
   if (!j?.active || !rank) return [];
   const out: Step[] = [];
   const add = (step: Step) => out.push(step);
+  // What is put together here is put together out of the words of his class.
+  const v = voiceOf(h);
   const b = j.bench,
     book = merits(h);
 
@@ -291,11 +295,11 @@ export function agenda(h: Hero, now: number): Step[] {
     const hall: Dungeon | undefined = n === 4 && h.quests.includes('warden') ? 'kiln' : n === 5 ? 'palace' : undefined;
     if (next && hall && !h.quests.includes(hall) && enabled(h, 'runs')) {
       const at = ticketFor(h, hall, now)?.step ?? 0,
-        bosses = expeditions[hall].bosses;
+        { fights: met } = expeditions[hall];
       add({
         kind: 'story',
         title: journal[n].title,
-        detail: expeditions[hall].name + ' · Ải ' + (at + 1) + '/' + bosses.length + ' · ' + bosses[at],
+        detail: expeditions[hall].name + ' · Ải ' + (at + 1) + '/' + met.length + ' · ' + fights[met[at]],
         minutes: 5,
         page: 'runs',
         pin: 'dock',
@@ -350,8 +354,8 @@ export function agenda(h: Hero, now: number): Step[] {
         ash = Math.max(0, q.ash - h.ash) + Math.max(0, q.blanks - total(b, 'blank')) * 15;
       add({
         kind: 'forge',
-        title: gearNames[it.model] + ' +' + q.n,
-        detail: q.missing.length ? q.missing.join(' · ') : 'Đủ tro, tinh thạch và phôi',
+        title: v(gearNames[it.model]) + ' +' + q.n,
+        detail: q.missing.length ? textOf(q.missing) : 'Đủ tro, tinh thạch và phôi',
         minutes: q.missing.length ? hunting(xp, ash) + 2 : 2,
         page: 'workshop',
         pin: q.missing.length ? undefined : 'forge',
@@ -366,7 +370,7 @@ export function agenda(h: Hero, now: number): Step[] {
       const lack = Math.max(0, recipes[other][1] - h.ash);
       add({
         kind: 'forge',
-        title: 'Rèn ' + gearNames[other],
+        title: 'Rèn ' + v(gearNames[other]),
         detail: lack ? 'Còn ' + lack + ' tro' : 'Mở món cho bộ thứ hai · ' + recipes[other][1] + ' tro',
         minutes: lack ? hunting(0, lack) + 2 : 2,
         page: 'forge',
@@ -438,11 +442,12 @@ export function agenda(h: Hero, now: number): Step[] {
     else if (arts.trial && open.includes(arts.trial.art)) {
       const { art, set } = arts.trial,
         used = proven(arts, art),
+        why = reason(h, art),
         // It works only in the set it was taken along with, and only while the pair of that set can bear it.
         idle = used
           ? undefined
           : tried(h) === art
-            ? reason(h, art)
+            ? why && textOf(why)
             : 'Đang thử ở bộ ' + (set + 1) + ' · Đổi về bộ đó hoặc mang đi thử lại ở bộ này';
       add({
         kind: 'art',
@@ -473,13 +478,13 @@ export function agenda(h: Hero, now: number): Step[] {
     } else if (vow)
       add({
         kind: 'art',
-        title: 'Kết duyên ' + familyName[vow],
+        title: 'Kết duyên ' + v(familyName[vow]),
         detail:
           arts.vow !== vow
             ? 'Hẹn với họ kiếm này tại lò'
             : arts.met
               ? 'Về lò để nhận bản mệnh'
-              : 'Hạ quái bằng ' + familyName[vow] + ' rồi về lò',
+              : 'Hạ quái bằng ' + v(familyName[vow]) + ' rồi về lò',
         minutes: arts.vow === vow && !arts.met ? 5 : 2,
         page: 'arts',
         pin: arts.vow === vow && !arts.met ? undefined : 'forge',
@@ -506,7 +511,7 @@ export function agenda(h: Hero, now: number): Step[] {
       add({
         kind: 'art',
         title: 'Người lái đò trở lại',
-        detail: ferryman(arts),
+        detail: textOf(ferryman(arts)),
         minutes: 2,
         page: 'arts',
         pin: 'dummy',
@@ -527,7 +532,7 @@ export function agenda(h: Hero, now: number): Step[] {
     if (i >= 0)
       add({
         kind: 'dojo',
-        title: 'Tự giải ' + forms[i],
+        title: 'Tự giải ' + v(forms[i]),
         detail: 'Bộ mượn tại hình nhân · Không tốn đồ',
         minutes: 4,
         page: 'teaching',
@@ -536,24 +541,24 @@ export function agenda(h: Hero, now: number): Step[] {
   }
 
   if (enabled(h, 'runs')) {
-    // Both halls told once, the same guardians wait in their hard form. One medal each, and never more power.
-    const hard = (['kiln', 'palace'] as Dungeon[]).find(
-      (k) => tier(h) >= 6 && !allowed(h, k) && !j.runs!.medals.includes(hardMedal(k)),
-    );
-    const kind = (['palace', 'kiln'] as Dungeon[]).find((k) => !allowed(h, k) && !h.quests.includes(k)) ?? hard;
-    const saved = (['kiln', 'palace'] as Dungeon[]).find((k) => ticketFor(h, k, now));
-    const pick = saved ?? kind;
+    // Every door gone through once, the same guardians wait in their hard form. One medal each, and never more power.
+    const doors = doorsOf(h),
+      hard = doors.find((k) => tier(h) >= 6 && !allowed(h, k) && !j.runs!.medals.includes(hardMedal(k))),
+      saved = doors.find((k) => ticketFor(h, k, now)),
+      pick = saved ?? nextDoor(h) ?? hard;
     // The chapter above already leads there.
     if (pick && !out.some((s) => s.kind === 'story' && s.page === 'runs')) {
       const ticket = ticketFor(h, pick, now),
-        step = ticket?.step ?? 0;
+        step = ticket?.step ?? 0,
+        boss = fights[fightAt(pick, step)],
+        all = expeditions[pick].fights.length;
       add({
         kind: 'run',
         title: expeditions[pick].name + ((ticket ? ticket.hard : h.quests.includes(pick)) ? ' · Hiểm' : ''),
         detail:
-          (saved ? 'Tiếp từ ải ' : 'Ải ') + (step + 1) + ' · ' + expeditions[pick].bosses[step] + ' · Lưu sau từng ải',
+          all > 1 ? (saved ? 'Tiếp từ ải ' : 'Ải ') + (step + 1) + ' · ' + boss + ' · Lưu sau từng ải' : boss + ' · Một trận',
         minutes: 5,
-        far: 5 * (expeditions[pick].bosses.length - step),
+        far: 5 * (all - step),
         page: 'runs',
         pin: 'dock',
         until: ticket?.expires,
@@ -566,7 +571,7 @@ export function agenda(h: Hero, now: number): Step[] {
       (k) => !pets.owned.includes(k) && j.story.choices.length >= { fox: 2, horse: 3, bird: 4, deer: 4 }[k],
     );
     const next = companion(h, now);
-    if (want) add({ kind: 'pet', title: stable[want], detail: hint[want], minutes: 8, page: 'stable' });
+    if (want) add({ kind: 'pet', title: stable[want], detail: textOf(hint(want)), minutes: 8, page: 'stable' });
     else if (next) add(next);
   }
   const memories = heritage(h);
@@ -612,7 +617,7 @@ export function agenda(h: Hero, now: number): Step[] {
     if (f)
       add({
         kind: 'mastery',
-        title: 'Thử ' + familyName[f],
+        title: 'Thử ' + v(familyName[f]),
         detail: current(h).pair.includes(f)
           ? 'Đủ thông thạo cho bài tại hình nhân'
           : 'Đưa thanh này vào bộ rồi tới hình nhân',
@@ -623,7 +628,7 @@ export function agenda(h: Hero, now: number): Step[] {
       const best = [...current(h).pair].sort((x, y) => h.mastery[y] - h.mastery[x])[0];
       add({
         kind: 'mastery',
-        title: 'Luyện ' + familyName[best],
+        title: 'Luyện ' + v(familyName[best]),
         detail: h.mastery[best] + '/240 · Mở chia mục tiêu',
         minutes: 15,
         far: (240 - h.mastery[best]) / 4,
@@ -670,7 +675,7 @@ export function agenda(h: Hero, now: number): Step[] {
     const worn = current(h).pair.includes(least);
     add({
       kind: 'family',
-      title: 'Tập ' + familyName[least],
+      title: 'Tập ' + v(familyName[least]),
       detail:
         h.mastery[least] + '/' + mark + (worn ? ' · Hạ quái bằng phi kiếm này' : ' · Đổi vào bộ tại lò rèn, không mất phí'),
       minutes: 10,
@@ -709,7 +714,7 @@ export function agenda(h: Hero, now: number): Step[] {
         ? 'Lưu bộ kiếm vừa thử kèm một lời đề'
         : road.fresh
           ? road.done + '/' + trial.kills + ' quái với bộ đang dùng'
-          : 'Đổi gốc, họ kiếm hoặc sở trường rồi săn ' + trial.kills + ' quái',
+          : v('Đổi gốc, họ kiếm hoặc sở trường rồi săn') + ' ' + trial.kills + ' quái',
       minutes: road.ready ? 1 : 5,
       page: 'merits',
     });
@@ -759,7 +764,7 @@ export function agenda(h: Hero, now: number): Step[] {
     if (piece)
       add({
         kind: 'pure',
-        title: 'Thử ' + gearNames[piece.model] + ' +9',
+        title: 'Thử ' + v(gearNames[piece.model]) + ' +9',
         detail: 'Đáp liền các đòn của hình nhân, không trúng đòn nào',
         minutes: 4,
         page: 'workshop',
@@ -799,7 +804,7 @@ export function agenda(h: Hero, now: number): Step[] {
       kind: 'hunt',
       title: rank.final
         ? 'Dấu ' + (rank.marks + 1)
-        : 'Tới ' + (rank.next.includes('kỳ') ? rank.name + ' · ' + rank.next : rank.next),
+        : 'Tới ' + v(rank.next.includes('kỳ') ? rank.name + ' · ' + rank.next : rank.next),
       detail: stretch(rank.earned, rank.span) + 'Còn ' + xpText(rank.remaining) + ' tu vi · Săn hoặc giữ cổng',
       minutes: hunting(rank.remaining),
     });

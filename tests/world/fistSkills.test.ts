@@ -396,16 +396,23 @@ describe('Liên Hoàn', () => {
     expect(met('rush')).toEqual([true, true, false, false]);
     expect(met('ward_out')).toEqual([true, false, true, false]);
     expect(met('quake')).toEqual([true, false, false, true]);
-    // Nobody holds them still for this one.
+  });
+
+  it('drives the light ones back as far as its table says and no farther, and a brute not at all', () => {
     const g = follow('ward_out', ['husk', 0, 2], ['brute', 0.5, 2.4]);
     g.run(last - 1);
-    const far = g.mobs.map((m) => distance(m, g.p));
-    for (let i = 0; i <= chain.push.over + 1; i++) {
-      for (const m of g.mobs) Object.assign(m, { next: g.z.t + HZ, warn: 0, target: '' });
+    const away = () => g.mobs.map((m) => distance(m, g.p)),
+      far = away();
+    // Nobody puts them back where they were, and they do nothing by themselves, so all that moves them is the push.
+    const way = Array.from({ length: chain.push.over + 20 }, () => {
+      for (const m of g.mobs) Object.assign(m, { until: g.z.t + HZ, warn: 0 });
       step(g);
-    }
-    expect(distance(g.mobs[0], g.p) - far[0]).toBeGreaterThan(chain.push.metres * 0.6);
-    expect(Math.abs(distance(g.mobs[1], g.p) - far[1])).toBeLessThan(0.3);
+      return away()[0] - far[0];
+    });
+    const [husk, brute] = away().map((d, i) => d - far[i]);
+    expect(husk).toBeCloseTo(chain.push.metres, 5);
+    expect(brute).toBeCloseTo(0, 5);
+    expect(way.findIndex((d) => d > chain.push.metres - 1e-6)).toBe(chain.push.over - 1);
   });
 
   it('comes out where he looks when nobody is there, or where he steers', () => {

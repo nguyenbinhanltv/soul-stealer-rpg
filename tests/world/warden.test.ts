@@ -5,6 +5,7 @@ import { freshHero, grant, type Area } from '../../src/world/build';
 import { greetingClip, HZ, key, wardenLimit } from '../../src/world/protocol';
 import { bellRoad, lakePlaces, origin, places, pt, type Point } from '../../src/world/shore';
 import { Zone } from '../../src/world/zone';
+import { spoken } from './spoken';
 
 function playing(area: Area, at: Point) {
   const events: RegionEvent[] = [];
@@ -121,7 +122,7 @@ it('records a clean fight on the same receipt as the kill and persists the five-
   expect(z.settlements).toHaveLength(1);
   const reward = z.settlements[0].grants.a;
   expect(reward).toMatchObject({ kind: 'boss', untouched: true });
-  expect(grant(p.hero, reward, () => 0.9)).toContain('Không trúng đòn');
+  expect(spoken(grant(p.hero, reward, () => 0.9))).toContain('Không trúng đòn');
   expect(p.hero.quests).toEqual(['warden', 'warden-clean']);
   expect([p.hero.xp, p.hero.ash]).toEqual([60, 12]);
   const restored = Zone.resume(z.snapshot(), z.t);

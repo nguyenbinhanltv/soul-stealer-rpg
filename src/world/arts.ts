@@ -1,8 +1,9 @@
 import type { Hero, Family, Reward } from './build';
 import type { Site } from './journey';
-import { foreign, prepareTrial, type Calling } from './callings';
+import { callingSaid, foreign, prepareTrial, type Calling } from './callings';
 import { profile } from './progression';
 import { requireRule } from './rules';
+import { numbered, say, thing, type PlainCode, type Said, type Saying } from './say';
 import { marks, distance, places, type Point } from './shore';
 export const paths = ['body', 'breath', 'ward'] as const;
 export type Art = (typeof paths)[number];
@@ -218,27 +219,27 @@ export const tier = (h: Hero) => (profile(h)?.rank ?? -1) + 1;
 /** The specialties this fighter can use without changing the calling. */
 export const ownPaths = (h: Hero) => paths.filter((a) => !foreign(h, a));
 /** Why it can be neither learnt nor worn for now: its switch is off, or it belongs to another calling. */
-export function denied(h: Hero, a: Art) {
-  if (!artOn(h, a)) return resting;
+export function denied(h: Hero, a: Art): Saying | undefined {
+  if (!artOn(h, a)) return say('refusals.artResting');
   const owner = foreign(h, a);
-  return owner && 'Sở trường của ' + owner;
+  return owner && say('refusals.artOfOther', { calling: callingSaid(owner) });
 }
 /** Those that can be learnt and worn now. */
 export const openPaths = (h: Hero) => paths.filter((a) => !denied(h, a));
 export const trained = (b: Arts, a: Art) => b.lessons[a] === drills[a].length;
 export const validBond = (h: Hero, f: Family) => h.mastery[f] >= 240 && h.quests.includes('test-' + f);
-export function reason(h: Hero, a: Art, bond?: Family) {
+const untaught = (a: Art) => say(a === 'ward' ? 'refusals.artLearnForge' : 'refusals.artLearnDummy');
+export function reason(h: Hero, a: Art, bond?: Family): Saying | undefined {
   const b = h.journey!.arts!,
     why = denied(h, a);
   if (why) return why;
-  if (tier(h) < 4) return 'Đạt Nội Kình sau khi phá cảnh';
-  if (!trained(b, a)) return 'Tập xong tại ' + master(a).at;
+  if (tier(h) < 4) return say('refusals.artAfterDoor');
+  if (!trained(b, a)) return untaught(a);
   if (a === 'breath') {
-    if (!bond || !b.bonds.includes(bond) || !validBond(h, bond)) return 'Kết duyên với một họ kiếm';
-    if (!h.presets[h.active].pair.includes(bond)) return 'Đưa họ bản mệnh vào cặp kiếm';
+    if (!bond || !b.bonds.includes(bond) || !validBond(h, bond)) return say('refusals.artNeedsBond');
+    if (!h.presets[h.active].pair.includes(bond)) return say('refusals.artBondUnworn');
   }
-  if (a === 'ward' && !h.presets[h.active].pair.some((f) => h.mastery[f] >= 240))
-    return 'Cần một họ trong cặp đạt 240 thông thạo';
+  if (a === 'ward' && !h.presets[h.active].pair.some((f) => h.mastery[f] >= 240)) return say('refusals.artNeedsMastery');
 }
 /** Used once on the road or through a whole camp, so it may be saved into a set. For the breath the hunt before the
  * bond is that road. */
@@ -279,47 +280,44 @@ export function artLoot(h: Hero, r: Reward) {
   if (!best?.kills || r.study.ticks < best.ticks) b.studies[id] = r.study;
 }
 /** Why a scene cannot be entered. A lesson can be repeated, but not taken before its turn. */
-export function closed(h: Hero, a: Art | 'none', step?: number) {
+export function closed(h: Hero, a: Art | 'none', step?: number): Saying | undefined {
   const b = h.journey?.arts,
-    why = a === 'none' ? !paths.some((p) => artOn(h, p)) && resting : denied(h, a);
-  if (!b || why) return why || resting;
-  if (tier(h) < 4) return 'Cần Nội Kình';
-  if (step !== undefined && (a === 'none' || step > b.lessons[a] || !drills[a][step])) return 'Học bài trước đã';
+    rest = say('refusals.artResting'),
+    why = a === 'none' ? !paths.some((p) => artOn(h, p)) && rest : denied(h, a);
+  if (!b || why) return why || rest;
+  if (tier(h) < 4) return needsRealm(4);
+  if (step !== undefined && (a === 'none' || step > b.lessons[a] || !drills[a][step])) return say('refusals.lessonBefore');
 }
-const later = {
-  saved: [6, 'Ngự Khí'],
-  ferry: [7, 'Minh Tâm'],
-  reverse: [8, 'Thông Huyền'],
-  way: [10, 'Quy Chân'],
-} as const;
+/** `rank` counts from one, like `tier`. */
+export const needsRealm = (rank: number) => say('refusals.needsRealm', { realm: numbered('realm', rank) });
+const later = { saved: 6, ferry: 7, reverse: 8, way: 10 };
 /** Why one of the scenes of the later realms cannot be entered. */
-export function barred(h: Hero, kind: keyof typeof later, a: Art | 'none' = 'none') {
-  const why = closed(h, a),
-    [rank, name] = later[kind];
+export function barred(h: Hero, kind: keyof typeof later, a: Art | 'none' = 'none'): Saying | undefined {
+  const why = closed(h, a);
   if (why) return why;
-  if (tier(h) < rank) return 'Cần ' + name;
-  if (a !== 'none' && !trained(h.journey!.arts!, a)) return 'Tập xong tại ' + master(a).at;
+  if (tier(h) < later[kind]) return needsRealm(later[kind]);
+  if (a !== 'none' && !trained(h.journey!.arts!, a)) return untaught(a);
 }
 /** The third chapter ends at the ferry. From then on its ferryman joins the lessons of every art. */
 export const befriended = (h: Hero) => (h.journey?.story.choices.length ?? 0) > 2;
 /** The help the ferryman has come back for, which is the one he did not get the first time. */
 export const awaited = (b: Arts): Help | undefined =>
   b.mercy === undefined || b.parted || b.both ? undefined : b.mercy ? 'lead' : 'aid';
-export function ferryman(b: Arts) {
-  if (b.mercy === undefined) return 'Khi bị vây, con chọn thế nào?';
-  if (b.both) return 'Đỡ hay mở lối con đều biết rồi. Lúc rảnh lại tập cùng ta.';
-  if (b.parted) return b.mercy ? 'Đứng bên ta, nghe chuông mà đỡ.' : 'Ta giữ đò, con mở lối đi.';
-  return b.mercy
-    ? 'Hôm ấy con đỡ cho ta. Lần này ta tự đi, con mở lối trước nhé.'
-    : 'Hôm ấy con mở lối cho ta. Lần này ta không chạy nữa, con đỡ giúp.';
+export function ferryman(b: Arts): Saying {
+  if (b.mercy === undefined) return say('lessons.ferrymanAsks');
+  if (b.both) return say('lessons.ferrymanFriend');
+  if (b.parted) return say(b.mercy ? 'lessons.ferrymanParry' : 'lessons.ferrymanLead');
+  return say(b.mercy ? 'lessons.ferrymanNowLead' : 'lessons.ferrymanNowParry');
 }
+/** A line of his with his name before it. */
+export const bySaid = (line: Saying) => [thing('ferryman'), line];
 /** The first answer stays. The other one is written beside it once he has come back for it. */
-function helped(b: Arts, kind: Help) {
+function helped(b: Arts, kind: Help): Saying[] {
   if (b.mercy === undefined) {
     b.mercy = kind === 'aid';
     b.parted = true;
   } else b.both = true;
-  return 'Người lái đò · ' + ferryman(b);
+  return bySaid(ferryman(b));
 }
 /** One old road, walked in three circumstances at Quy Chân. */
 export const roads = [
@@ -353,7 +351,7 @@ export function wantsShown(h: Hero, s: Shown) {
   );
 }
 export const walkText = (w: Walk) =>
-  `${w.home ? 'Đèn tới nơi' : 'Đèn tắt giữa đường'} · ${(w.ticks / 60).toFixed(1)} giây · Trúng ${w.hits} lần`;
+  say(w.home ? 'receipts.walkHome' : 'receipts.walkDark', { seconds: (w.ticks / 60).toFixed(1), n: w.hits });
 /** With the art and without it, side by side: each camp that was cleared, and the walk with the lantern. */
 export function compare(b: Arts, a: Art) {
   const done = Object.values(b.studies).filter((s) => s.kills);
@@ -367,11 +365,12 @@ export function compare(b: Arts, a: Art) {
     lantern: ([a, 'none'] as const).map((art) => b.lanterns?.[art]),
   };
 }
-export const lessonText = (b: Arts, a: Art) => titles[a] + ' · ' + b.lessons[a] + '/' + drills[a].length;
-export function applyShown(h: Hero, s: Shown) {
+export const lessonText = (b: Arts, a: Art) =>
+  say('receipts.artLesson', { art: thing(a), done: b.lessons[a], all: drills[a].length });
+export function applyShown(h: Hero, s: Shown): Saying[] {
   const b = h.journey!.arts!,
     a = s.art as Art,
-    said: string[] = [];
+    said: Saying[] = [];
   if (onTurn(b, s)) said.push(learn(b, a));
   if (s.walk) {
     if (further(s.walk, b.lanterns?.[s.art])) (b.lanterns ??= {})[s.art] = s.walk;
@@ -379,20 +378,20 @@ export function applyShown(h: Hero, s: Shown) {
   }
   if (s.used) {
     (b.used ??= []).push(a);
-    said.push('Đã dùng ' + titles[a] + ' ngoài đường · Về lò để lưu vào bộ');
+    said.push(say('receipts.artUsed', { art: thing(a) }));
   }
   if (s.reverse) {
     b.alternate.push(a);
-    said.push(titles[a] + ' · Đã mở biến thể');
+    said.push(say('receipts.artVariant', { art: thing(a) }));
   }
-  if (s.ferry) said.push(helped(b, s.ferry));
+  if (s.ferry) said.push(...helped(b, s.ferry));
   if (s.way !== undefined) {
     (b.ways ??= []).push(s.way);
-    said.push('Đường trúc · ' + roads[s.way][0] + ' · Đã qua');
+    said.push(say('receipts.roadDone', { road: say(`lessons.road${s.way}` as PlainCode) }));
   }
-  return said.join(' · ');
+  return said;
 }
-export function walkArt(h: Hero, p: Site, arg: string): string {
+export function walkArt(h: Hero, p: Site, arg: string): Said {
   const b = h.journey!.arts!,
     k = b.kits[h.active],
     level = tier(h);
@@ -400,105 +399,105 @@ export function walkArt(h: Hero, p: Site, arg: string): string {
   const taught = (a: Art) => at('dummy') || (a === 'ward' && at('forge'));
   const allow = (a: Art) => {
     const why = denied(h, a);
-    requireRule(!why, why ?? '');
+    requireRule(!why, why);
   };
   const exercise = /^(study|reverse):(body|breath|ward):(\d):([01])$/.exec(arg);
-  requireRule(level >= 4, 'Cần Nội Kình');
+  requireRule(level >= 4, needsRealm(4));
   if (exercise) {
     const [, kind, id, step, choice] = exercise,
       a = id as Art;
-    requireRule(taught(a), 'Đến ' + master(a).at + ' để thực hành');
+    requireRule(taught(a), a === 'ward' ? 'refusals.artPlaceForge' : 'refusals.artPlaceDummy');
     allow(a);
     const advanced = kind === 'reverse';
-    requireRule(b.lessons[a] === +step, 'Đã đổi bài luyện');
-    if (advanced) requireRule(level >= 8 && trained(b, a) && !b.alternate.includes(a), 'Chưa mở biến thể mới');
+    requireRule(b.lessons[a] === +step, 'refusals.lessonMoved');
+    if (advanced) requireRule(level >= 8 && trained(b, a) && !b.alternate.includes(a), 'refusals.artVariantClosed');
     const drill = advanced ? reverse[a] : drills[a][+step];
-    requireRule(drill, 'Đã hoàn tất bài học');
-    if (drill[3] !== +choice) return drill[4];
+    requireRule(drill, 'refusals.lessonsAll');
+    if (drill[3] !== +choice) return say(`lessons.${a}${advanced ? 'Again' : step}` as PlainCode);
     if (!advanced) return learn(b, a);
     b.alternate.push(a);
-    return titles[a] + ' · Đã mở biến thể';
+    return say('receipts.artVariant', { art: thing(a) });
   }
   const personal = /^save:(body|breath|ward):(\d)$/.exec(arg);
   if (personal) {
     const a = personal[1] as Art,
       step = +personal[2];
     allow(a);
-    requireRule(taught(a) && level >= 6 && trained(b, a) && drills[a][step], 'Cần Ngự Khí và đã học hết môn này');
+    requireRule(taught(a) && level >= 6 && trained(b, a) && drills[a][step], 'refusals.artNeedsAll');
     b.situations[a] = step;
-    return 'Đã lưu thế luyện · ' + schools[a];
+    return say('receipts.artForm', { school: thing(`${a}School`) });
   }
   if (arg === 'aid' || arg === 'lead') {
-    requireRule(level >= 7 && at('dummy'), 'Thử lại ở Minh Tâm');
+    requireRule(level >= 7 && at('dummy'), 'refusals.laterRealm');
     if (b.mercy === undefined || awaited(b) === arg) return helped(b, arg);
-    requireRule(!b.parted || b.mercy === (arg === 'aid'), 'Người lái đò đang trên sông · Săn một chuyến rồi quay lại');
-    return 'Người lái đò · ' + ferryman(b);
+    requireRule(!b.parted || b.mercy === (arg === 'aid'), 'refusals.ferrymanAway');
+    return bySaid(ferryman(b));
   }
-  requireRule(at('forge'), 'Chọn tại lò rèn');
+  requireRule(at('forge'), 'refusals.chooseAtForge');
   const pledge = /^(vow|bind|bond):(slash|pierce|crush)$/.exec(arg);
   if (pledge) {
     const f = pledge[2] as Family;
     allow('breath');
     requireRule(
       trained(b, 'breath') && validBond(h, f) && h.presets[h.active].pair.includes(f),
-      'Cần Dưỡng Kiếm, bài cơ bản và 240 thông thạo của họ đang đeo',
+      'refusals.bondNeeds',
     );
     if (pledge[1] === 'vow') {
-      requireRule(!b.bonds.includes(f), 'Đã kết duyên');
+      requireRule(!b.bonds.includes(f), 'refusals.bonded');
       if (b.vow !== f) b.met = false;
       b.vow = f;
-      return 'Dùng họ này hạ địch rồi về lò';
+      return say('receipts.artVow');
     }
     if (pledge[1] === 'bind') {
-      requireRule(b.vow === f && b.met && !b.bonds.includes(f), 'Hãy dùng họ này trong một chuyến săn');
+      requireRule(b.vow === f && b.met && !b.bonds.includes(f), 'refusals.bondHunt');
       b.bonds.push(f);
       delete b.vow;
       b.met = false;
     }
-    requireRule(b.bonds.includes(f), 'Chưa kết duyên');
+    requireRule(b.bonds.includes(f), 'refusals.notBonded');
     k.bond = f;
-    return 'Đã chọn họ bản mệnh cho bộ ' + (h.active + 1);
+    return say('receipts.artBond', { n: h.active + 1 });
   }
   const choose = /^set:(none|body|breath|ward):([01])$/.exec(arg);
-  requireRule(choose, 'Sở trường không hợp lệ');
+  requireRule(choose, 'refusals.artUnknown');
   const a = choose[1] as Loadout['art'],
     alternate = choose[2] === '1';
   if (a !== 'none') {
     const unmet = reason(h, a, k.bond);
-    requireRule(!unmet, unmet ?? '');
+    requireRule(!unmet, unmet);
     if (!proven(b, a)) {
-      requireRule(!alternate && tried(h) !== a, 'Dùng ' + titles[a] + ' một lần ngoài đường rồi về lưu');
+      requireRule(!alternate && tried(h) !== a, say('refusals.artTryFirst', { art: thing(a) }));
       prepareTrial(h, true);
       b.trial = { art: a, set: h.active };
-      return 'Mang ' + titles[a] + ' đi thử · Bộ ' + (h.active + 1);
+      return say('receipts.artTried', { art: thing(a), n: h.active + 1 });
     }
-    if (alternate) requireRule(level >= 8 && b.alternate.includes(a), 'Chưa học biến thể');
+    if (alternate) requireRule(level >= 8 && b.alternate.includes(a), 'refusals.variantUnlearnt');
   }
   if (tried(h) || b.trial?.art === a) delete b.trial;
   k.art = a;
   k.alternate = alternate && a !== 'none';
-  return titles[a] + ' · Bộ ' + (h.active + 1);
+  return say('receipts.artSet', { art: thing(a), n: h.active + 1 });
 }
 export type Ward = Point & { until: number; post: string };
 /** Metres around a mark in which it counts. */
 export const wardReach = 6;
 /** The view and the map both look north, so these are the far and the near end of the path on the screen. */
-const wardEnds = { north: { name: 'Đầu bắc', z: -4 }, south: { name: 'Đầu nam', z: 4 } };
+const wardEnds = { north: { name: 'lessons.northEnd', z: -4 }, south: { name: 'lessons.southEnd', z: 4 } } as const;
 /** The nearby actions at a post. Only the variant leaves the post, and then the player picks the end. */
-export function wardActions(h: Hero, post: string): [string, string][] {
+export function wardActions(h: Hero, post: string): [string, Saying][] {
   const kit = equippedArt(h);
   if (kit?.art !== 'ward') return [];
-  if (!kit.alternate) return [['ward:' + post, 'Đặt Trấn Lộ']];
-  return Object.entries(wardEnds).map(([end, { name }]) => ['ward:' + post + ':' + end, 'Trấn Lộ · ' + name]);
+  if (!kit.alternate) return [['ward:' + post, say('lessons.setWard')]];
+  return Object.entries(wardEnds).map(([end, { name }]) => ['ward:' + post + ':' + end, say('lessons.wardEnd', { end: say(name) })]);
 }
 export function placeWard(h: Hero, p: Site, id: string, t: number, hz: number, end?: string): Ward {
   const kit = equippedArt(h),
     all = marks(p.area);
-  requireRule(kit?.art === 'ward' && Object.hasOwn(all, id) && distance(all[id], p) <= wardReach, 'Cần Trấn Lộ và một cọc ở gần');
+  requireRule(kit?.art === 'ward' && Object.hasOwn(all, id) && distance(all[id], p) <= wardReach, 'refusals.wardPost');
   const point = all[id];
   requireRule(
     end === undefined || (kit.alternate && Object.hasOwn(wardEnds, end)),
-    'Cần biến thể Trấn Lộ để chọn đầu canh',
+    'refusals.wardVariant',
   );
   // A page from before the choice names no end and gets the one it always had.
   const side = (end ?? (point.z > 0 ? 'north' : 'south')) as keyof typeof wardEnds;

@@ -8,6 +8,8 @@ export default areaLike<typeof english>()({
   rumbleHint: 'Khi đỡ chuẩn hoặc trúng đòn',
   looks: 'Đổi góc nhìn khi về bến',
   effects: 'Kiếm và quái',
+  effects_fist: 'Đòn đánh và quái',
+  effects_seal: 'Đòn đánh và quái',
 
   largeText: 'Chữ lớn',
   fieldMusic: 'Nhạc thế giới',

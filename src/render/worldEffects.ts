@@ -1,6 +1,7 @@
 import type { Vector3 } from 'three';
 import type { Strength } from '../engine/settings';
-import type { CutForm, TelegraphState } from '../game/types';
+import type { CutForm } from '../game/types';
+import type { Sign } from './vfx/telegraphs';
 import { SLASH } from '../game/config';
 import { array, moves, type Calling } from '../world/callings';
 import { combos } from '../world/moves';
@@ -249,7 +250,7 @@ export class WorldEffects {
     this.seals.held(ward, this.kit.now);
   }
   /** Whatever it draws keeps out of the way of warnings. `still`: for eyes that bear no motion. */
-  draw(dt: number, player: Point, fields: readonly TelegraphState[], danger: boolean, warned = false, still = false) {
+  draw(dt: number, player: Point, fields: readonly Sign[], danger: boolean, warned = false, still = false) {
     const { kit } = this;
     kit.begin(dt, player, fields, danger, still);
     this.flights.draw(kit.now);

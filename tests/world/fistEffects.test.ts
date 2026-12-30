@@ -1,6 +1,7 @@
 import { Mesh, Vector3, type Color, type Scene } from 'three';
 import { afterEach, expect, it, vi } from 'vitest';
 import { whose } from '../../src/render/vfx/pool';
+import { CHEST } from '../../src/render/worldFists';
 import { WorldEffects } from '../../src/render/worldEffects';
 import type { Field } from '../../src/render/worldSword';
 import type { Family } from '../../src/world/build';
@@ -188,6 +189,41 @@ it('draws where and when the table of moves says', () => {
   }
 });
 
+it('strikes the two low blows of Liên Hoàn from his fist and below the chest, where the ordinary ones go', () => {
+  const winds = (e: Partial<Effect>, hands?: readonly [Vector3, Vector3]) => {
+    const f = field(),
+      add = vi.spyOn(f.fx.kit.lights, 'add');
+    f.fx.field = { ...(f.fx.field as Field), hands: () => hands };
+    f.say(e);
+    const seen = add.mock.calls.map(([kind, , , x, y, z], i) => ({ kind, x, y, z, end: add.mock.results[i].value.to.y as number }));
+    f.fx.dispose();
+    return seen;
+  };
+  const ordinary = winds({ type: 'swing', amount: 1, to: pt(0, 2.4) });
+  expect(ordinary.map(({ kind, y }) => [kind, y])).toEqual([['comet', CHEST], ['ring', CHEST]]);
+  for (const skill of ['chain_thrust', 'chain_push', 'chain_whirl'] as const)
+    for (const [amount, x] of [[stages[skill].left, 0.2], [stages[skill].right, -0.2]] as const) {
+      const say = { skill, amount, to: pt(0, chain.blow.reach) },
+        bare = winds(say);
+      // Nobody can say where his hands are, so it is the place that the table has.
+      expect(bare.map(({ kind }) => kind)).toEqual(['comet', 'ring']);
+      for (const { y, end } of bare) expect(Math.max(y, end)).toBeLessThan(CHEST - 0.3);
+      for (const { y, z, end, ...at } of winds(say, [new Vector3(0.2, 0.8, 0.9), new Vector3(-0.2, 0.8, 0.9)])) expect({ ...at, y, z, end }).toEqual({ kind: at.kind, x, y: 0.8, z: 0.9, end: 0.8 });
+    }
+});
+
+it('throws up a wall of dust that stays below half a metre', () => {
+  const f = field();
+  let high = 0;
+  play(f, 'quake', false, () => {
+    // The shader has the highest points of a wave stand a third above what it is told.
+    if (count(f.scene, 'walls')) high = Math.max(high, mesh(f.scene, 'walls').geometry.getAttribute('aShape').getY(0) * 1.37);
+  });
+  expect(high).toBeGreaterThan(0.3);
+  expect(high).toBeLessThan(0.5);
+  f.fx.dispose();
+});
+
 it('empties the ring of a ward with the time that is left, and gives it a bar for every blow', () => {
   const f = field(),
     left = () => phase(f.scene, standing(f.scene)!).left / 0.2;
@@ -238,6 +274,24 @@ it('has the ring go with him who walks, and close when he lets go of it', () => 
   f.say({ skill: 'ward', amount: w.still, began: 600 });
   f.frame(12);
   expect(where()).toEqual([1, 2]);
+  f.fx.dispose();
+});
+
+it('opens a ring when he sets his feet that never stays behind on the ground', () => {
+  const f = field(),
+    rings = () => marked(f.scene, 'ring').map((i) => [mesh(f.scene, 'marks').geometry.getAttribute('aPlace').getX(i), mesh(f.scene, 'marks').geometry.getAttribute('aPlace').getY(i)]);
+  f.say({ skill: 'ward', amount: w.begins });
+  f.frame(8);
+  f.say({ skill: 'ward', amount: w.stands });
+  let most = 0;
+  for (let i = 1; i <= 40; i++) {
+    // He may walk behind it.
+    f.places.get('')!.set(i * 0.05, 0, 0);
+    f.frame();
+    for (const [x, z] of rings()) expect([x, z], 'frame ' + i).toEqual([expect.closeTo(i * 0.05, 5), 0]);
+    most = Math.max(most, rings().length);
+  }
+  expect([most, rings().length]).toEqual([2, 1]);
   f.fx.dispose();
 });
 
@@ -446,18 +500,22 @@ it('breathes behind a ward, and not for eyes that bear no motion', () => {
 it('sets off no star without flashes, and keeps the cross and the bars', () => {
   const stars = (flash: number) => {
     const f = field({ flash }),
-      add = vi.spyOn(f.fx.kit.lights, 'add');
+      add = vi.spyOn(f.fx.kit.lights, 'add'),
+      draw = vi.spyOn(f.fx.kit.lights, 'draw');
     for (const skill of all) play(f, skill);
     f.fx.dispose();
-    return add.mock.calls.filter(([kind]) => kind === 'star').length;
+    return [add, draw].map(({ mock }) => (mock.calls as unknown[][]).filter(([kind]) => kind === 'star').length);
   };
-  // A blow taken three times, the ground struck once, and a fist that goes through.
-  expect([stars(0), stars(1)]).toEqual([0, 5]);
+  // A blow taken three times, the ground struck once, and a fist that goes through. None of them stays.
+  expect([stars(0), stars(1)]).toEqual([[0, 0], [5, 0]]);
   const f = field({ flash: 0 });
   f.say({ skill: 'ward', amount: w.still + 2 });
   f.frame(20);
   expect(marked(f.scene, 'streak').length).toBe(4 + 2);
-  expect(count(f.scene, 'glints')).toBeGreaterThanOrEqual(2);
+  const lines = Array.from({ length: count(f.scene, 'glints') }, (_, i) => i).filter((i) => mesh(f.scene, 'glints').geometry.getAttribute('aTo').getW(i) === 4);
+  expect(lines).toHaveLength(2);
+  // Fainter than any cut that passes.
+  for (const i of lines) expect(mesh(f.scene, 'glints').geometry.getAttribute('aPhase').getY(i)).toBeLessThan(0.25);
   f.fx.dispose();
 }, 30_000);
 

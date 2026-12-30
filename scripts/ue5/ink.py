@@ -25,7 +25,7 @@ def source(name):
     data = path.read_text(encoding='utf-8')
     if not render_source.matches('vfx/' + name, data, HASHES[name]):
         raise ValueError(name + ': source differs from 09d97f4')
-    return data
+    return render_source.without_lords('vfx/' + name, data)
 
 
 def hlsl(text):

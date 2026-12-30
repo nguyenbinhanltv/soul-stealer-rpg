@@ -1,5 +1,5 @@
 /**
- * The robe, the jade and the souls of the five lords in the open world. The names and rules of the nine pieces are the
+ * The robe, the jade and the souls of the lords in the open world. The names and rules of the pieces are the
  * same in Vietnamese as in src/world/relics.ts, which the server says them from (tests/world/relics.test.ts).
  */
 import { area } from '../phrase';
@@ -19,6 +19,8 @@ export default area({
   shadeRule: 'You can dash twice in a row, the second time only to evade.',
   ferry: 'Áo Đưa Đò (Ferryman Robe)',
   ferryRule: 'In the open field, only one enemy at a time strikes at you.',
+  bone: 'Áo Vạn Cốt (Robe of Ten Thousand Bones)',
+  boneRule: 'The blow of an enemy that would fell you leaves you at 1 HP, and does so again once you were back at full HP.',
   drop: 'Ngọc Giọt Sương (Dewdrop Jade)',
   dropRule: 'After picking up a soul you can dash again at once.',
   calm: 'Ngọc Lặng (Still Jade)',
@@ -28,6 +30,10 @@ export default area({
   twinRule: 'For a second and a half after a perfect parry no other blow can touch you.',
   bell: 'Ngọc Vọng Chuông (Echoing Bell Jade)',
   bellRule: 'For two seconds after you are hurt, hitting whoever did it returns a third of that health.',
+  tide: 'Ngọc Giao Long (Flood Dragon Jade)',
+  tideRule: 'Water cannot carry you off, and ice cannot make you slip.',
+  veil: 'Ngọc Hồ Ly (Fox Jade)',
+  veilRule: 'In the open field, once you have struck nothing for four seconds, your dash makes every pursuer lose you.',
 
   none: 'Empty',
   worn: 'In use',
@@ -71,17 +77,29 @@ export default area({
   without: 'No longer: {rule}',
 
   root: 'Root',
+  root_fist: 'Root',
+  root_seal: 'Root',
   'root-focus': 'Phản Kiếm (Answering Blade)',
+  'root-focus_fist': 'Phản Quyền (Answering Fist)',
+  'root-focus_seal': 'Phản Phù (Answering Seal)',
   'root-pursuit': 'Lướt Kiếm (Dashing Blade)',
+  'root-pursuit_fist': 'Lướt Quyền (Dashing Fist)',
+  'root-pursuit_seal': 'Lướt Phù (Dashing Seal)',
   pair: 'Flying swords in use',
+  pair_fist: 'Systems in use',
+  pair_seal: 'Systems in use',
   both: '{a} and {b}',
   third: 'Slot III',
   'third-true': 'Side branch',
   'third-false': 'Anchor',
   sweep: 'Third cut',
+  sweep_fist: 'Third punch',
+  sweep_seal: 'Third stroke',
   'sweep-true': 'Sweep',
   'sweep-false': 'Thrust',
   spread: 'Flying swords',
+  spread_fist: 'Song Kình (Twin Force)',
+  spread_seal: 'Bày Trận (Formation)',
   'spread-true': 'Split between two targets',
   'spread-false': 'All on one target',
   art: 'Speciality',

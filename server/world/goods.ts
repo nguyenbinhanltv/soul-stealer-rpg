@@ -1,4 +1,5 @@
 import type { Good } from '../../src/world/market';
+import type { Detail } from '../../src/world/say';
 
 /** Besides the goods: `stone` is tinh thạch spent for good, `piece` a forged copy of a weapon or charm. */
 export type Kind = Good | 'stone' | 'piece';
@@ -53,16 +54,41 @@ type Carved = { id: string; lines: string[]; carved?: number[] };
 export type Bench = { items?: Carved[]; supply?: Record<string, { free: number; bound: number }> };
 export const count = (b: Bench | undefined, k: string) => (b?.supply?.[k]?.free ?? 0) + (b?.supply?.[k]?.bound ?? 0);
 
+/** What only the receipt itself can tell: which of several things happened, and how much ash was found. Prices and
+ * amounts that the order fixes are never taken from it. */
+type Note = { raw?: Good; level: number; opened: boolean; placed: (piece: string) => boolean; found: Good[]; ash: number };
+function noteIn({ said = [], came = {}, went = {} }: Partial<Detail>): Note {
+  const brought = Object.keys(came) as Good[];
+  return {
+    raw: brought.find((k) => k === 'ore' || k === 'reed'),
+    level: Number(said.find((s) => s.code === 'receipts.raised')?.params?.level),
+    opened: said.some((s) => s.code === 'receipts.opened'),
+    placed: (piece) => piece in went,
+    found: brought.filter((k) => Object.values(spoils).includes(k)),
+    ash: came.ash ?? 0,
+  };
+}
+/** The same out of the sentence, for the receipts of the releases that kept nothing beside it. */
+function noteOf(message: string): Note {
+  const raw = /^\+1 (.+?) · /.exec(message) ?? /^(.+?) · \+1 khóa$/.exec(message);
+  return {
+    raw: names[raw?.[1] ?? ''],
+    level: Number(/ \+(\d)( |$)/.exec(message)?.[1]),
+    opened: message.startsWith('Đã mở '),
+    placed: () => / · −1 món/.test(message),
+    found: [...message.matchAll(/ · ([^·]+) \+1 khóa/g)].flatMap(([, name]) => spoils[name] ?? []),
+    ash: Number(/\+([\d.]+) tro/.exec(message)?.[1].replaceAll('.', '') ?? 0),
+  };
+}
+
 /** `before` is the bench as it was, which only the engraving needs: its price depends on what is there. */
-function shop(arg: string, message: string, before?: Bench): Flow {
+function shop(arg: string, note: Note, before?: Bench): Flow {
   const [op, a, b, c, d] = arg.split(':'),
     n = Number(b);
   switch (op) {
-    case 'gather': {
+    case 'gather':
       // What is kept for an order of the market never enters the chest.
-      const good = names[/^\+1 (.+?) · /.exec(message)?.[1] ?? ''];
-      return { goods: good ? { [good]: 1 } : {}, ash: 0 };
-    }
+      return { goods: note.raw ? { [note.raw]: 1 } : {}, ash: 0 };
     case 'make': {
       const [good, cost] = recipes[Number(a)] ?? [];
       if (!good) break;
@@ -73,7 +99,7 @@ function shop(arg: string, message: string, before?: Bench): Flow {
     case 'buy':
       return { goods: { [a]: n }, ash: -n * (a === 'blank' ? 15 : 5) };
     case 'raise': {
-      const level = Number(/ \+(\d)( |$)/.exec(message)?.[1]),
+      const { level } = note,
         crystals = stones[level - 1];
       if (!crystals) break;
       return { goods: { blank: level <= 3 ? -1 : level <= 6 ? -2 : -4, stone: -crystals }, ash: -crystals * 12 };
@@ -89,7 +115,7 @@ function shop(arg: string, message: string, before?: Bench): Flow {
     case 'order':
       return { goods: { [raw[Number(a)] ?? '']: -3 }, ash: 0 };
     case 'decor':
-      return { goods: / · −1 món/.test(message) ? { [a]: -1 } : {}, ash: 0 };
+      return { goods: note.placed(a) ? { [a]: -1 } : {}, ash: 0 };
     case 'mould':
       return { goods: {}, ash: -120 };
     case 'line': {
@@ -102,17 +128,27 @@ function shop(arg: string, message: string, before?: Bench): Flow {
   return nothing();
 }
 /** What one receipt may have changed, told only from the order behind it. Whatever nobody wrote down here counts as
- * nothing, so an order that takes or gives without being known is found as a difference. */
-export function flow(source: string, command: string, message: string, owner: string, before?: Bench, taming = false): Flow {
-  const [from, actor] = source.split('/');
+ * nothing, so an order that takes or gives without being known is found as a difference. `detail` is what the receipt
+ * keeps beside its sentence. With it the sentence is not read at all. */
+export function flow(
+  source: string,
+  command: string,
+  message: string,
+  owner: string,
+  before?: Bench,
+  taming = false,
+  detail?: Partial<Detail> | null,
+): Flow {
+  const [from, actor] = source.split('/'),
+    note = detail ? noteIn(detail) : noteOf(message);
   if (from === 'cmd') {
     // Taming and picking the deer again have the same text. Only the first successful command spends a rein.
     if (command === 'path:pet:deer' && taming) return { goods: { reins: -1 }, ash: 0 };
-    if (command.startsWith('path:shop:')) return shop(command.slice(10).split('@')[0], message, before);
+    if (command.startsWith('path:shop:')) return shop(command.slice(10).split('@')[0], note, before);
     const lamp = /^path:memory:lamp:(\d+)$/.exec(command);
     if (lamp) return { goods: {}, ash: -240 * (Number(lamp[1]) + 1) };
     // Putting on what is owned already is free.
-    if (Object.hasOwn(prices, command) && message.startsWith('Đã mở ')) return { goods: {}, ash: -prices[command] };
+    if (Object.hasOwn(prices, command) && note.opened) return { goods: {}, ash: -prices[command] };
   } else if (from === 'hall') {
     if (actor !== owner) return nothing();
     // The guild does not look at what an altered client writes behind such an order.
@@ -120,13 +156,10 @@ export function flow(source: string, command: string, message: string, owner: st
     const lamp = /^guild:lamps:([0-3])(:|$)/.exec(command);
     if (lamp) return { goods: {}, ash: -lamps[Number(lamp[1])] };
   } else if (from === 'hunt') {
-    const good = names[/^(.+?) · \+1 khóa$/.exec(message)?.[1] ?? ''];
-    return { goods: good ? { [good]: 1 } : {}, ash: 0 };
+    return { goods: note.raw ? { [note.raw]: 1 } : {}, ash: 0 };
   } else if (from === 'drop' || from === 'room' || from === 'trail' || from === 'tower' || from === 'arena') {
-    const goods: Flow['goods'] = {};
-    if (from === 'trail')
-      for (const [, name] of message.matchAll(/ · ([^·]+) \+1 khóa/g)) if (spoils[name]) goods[spoils[name]] = 1;
-    return { goods, ash: Number(/\+([\d.]+) tro/.exec(message)?.[1].replaceAll('.', '') ?? 0) };
+    const found = from === 'trail' ? note.found : [];
+    return { goods: Object.fromEntries(found.map((k) => [k, 1])), ash: note.ash };
   }
   return nothing();
 }

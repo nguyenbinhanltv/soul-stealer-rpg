@@ -4,7 +4,7 @@ import { closeMatch } from './lanternWars';
 import { canLead, lead } from './guilds';
 import { battleReceipt } from '../../src/world/versus';
 import { Books, Reader, booksSchema, type Keep } from './books';
-import { askErase, clearJournals, erase, eraseSchema, keepHero, nextErasure } from './erase';
+import { askErase, clearJournals, erase, eraseSchema, forgetRest, keepHero, nextErasure } from './erase';
 import { hallSchema, transact, type HallRequest } from './hall';
 import { nearest, shadowOf } from './shadow';
 import { leftToday } from './rewards';
@@ -77,6 +77,7 @@ import {
 } from '../../src/world/build';
 import { origin, type Point } from '../../src/world/shore';
 import { FORMER, VERSION } from '../../src/world/protocol';
+import { detailOf, joined, readSaid, wordsOf, type Detail, type Saying, type Word } from '../../src/world/say';
 import type { Slot } from '../../src/slots';
 import type { GateState, Settlement, ZoneState } from '../../src/world/zone';
 
@@ -89,6 +90,8 @@ export type LocationState = Point & {
   /** The same for the skills beside the first one, which has `cast`. */
   rests?: Partial<Record<Slot, number>>;
   auto?: boolean;
+  /** The robe of bones has saved him and he has not been in full health since. */
+  kept?: true;
 };
 /** The optional third value travels on a ferry ticket and into the arena, the fourth into the arena only: the souls that are
  * carried and until when a blessing holds. They are never part of a saved location. */
@@ -102,6 +105,8 @@ export type Account = Device & {
   hero: Hero;
   place: LocationState;
   receipt: string;
+  /** The same as data. Missing where an older release has written it. */
+  said?: Saying[] | null;
   leaving?: number;
   /** This visit has lengthened the session, so the cookie has to last longer too. */
   renewed?: boolean;
@@ -112,10 +117,15 @@ type Mutation = {
   command: string;
   version: number | null;
   when?: (h: Hero) => boolean;
-  apply: (h: Hero) => string;
+  /** A mere sentence leaves a receipt without data, like one of an older release. Nothing in the game does that. */
+  apply: (h: Hero) => Word;
 };
-export type Receipt = { id: string; hero: Hero; message: string };
-const over = 'Phiên trên thiết bị này đã kết thúc.';
+/** `said` is missing for an order that an older release has carried out. */
+export type Receipt = { id: string; hero: Hero; message: string; said?: Saying[] };
+const over = 'gate.deviceOver';
+/** An older release writes a receipt without data, and its sentence stands for it then. */
+const lastSaid = `(SELECT CASE WHEN r.message=c.receipt THEN r.detail->'said' END FROM world_receipt r
+ WHERE r.character_id=c.id ORDER BY r.revision DESC LIMIT 1) AS said`;
 /** What the audit compares with the last receipt that holds the whole bench, and with the last one that holds the robes,
  * the jades and the souls. */
 function holdings(h: Hero) {
@@ -129,11 +139,11 @@ export { digest } from './accounts';
 export const guestDays = 180;
 /** Every change to the tables adds to what is there: 1 the first tables, 2 the repeated try, 3 the first opening of a
  * feature to everybody, 4 the wait before a fighter is erased, 5 the daily look at the books, 6 accounts of their own, 7
- * what an account has of the Tower. A database shows the highest number it has seen, also after a return to an earlier
- * release. */
-export const schemaVersion = 7;
+ * what an account has of the Tower, 8 what a receipt says beside its sentence. A database shows the highest number it has
+ * seen, also after a return to an earlier release. */
+export const schemaVersion = 8;
 /** This one waits until accounts are open. Before it there has to be a backup outside the server, which only the owner can
- * set up (docs/mmorpg/operations.md), and a release must not take the step by itself. */
+ * set up (docs/mmorpg/operations.md), and a release must not take the step by itself. The later ones do not wait for it. */
 export const towerVersion = 7;
 const schema = `
 CREATE TABLE IF NOT EXISTS world_character(
@@ -153,6 +163,8 @@ CREATE TABLE IF NOT EXISTS world_receipt(
  PRIMARY KEY(character_id,source)
 );
 ALTER TABLE world_receipt ADD COLUMN IF NOT EXISTS inventory jsonb;
+-- Empty in every row from before it, and in those of an older release. They have only the sentence, for ever.
+ALTER TABLE world_receipt ADD COLUMN IF NOT EXISTS detail jsonb;
 CREATE INDEX IF NOT EXISTS world_history ON world_receipt(character_id,revision DESC);
 CREATE TABLE IF NOT EXISTS world_gate(
  slot int PRIMARY KEY, tick bigint NOT NULL, at timestamptz NOT NULL, state jsonb NOT NULL
@@ -382,7 +394,7 @@ export class WorldStore {
       const {
         rows: [a],
       } = await this.db.query<Account & { inherited: number }>(
-        `SELECT c.id,c.hero,c.place,c.receipt,floor(extract(epoch from c.erase_at)*1000)::float8 AS leaving,
+        `SELECT c.id,c.hero,c.place,c.receipt,${lastSaid},floor(extract(epoch from c.erase_at)*1000)::float8 AS leaving,
          s.xp AS inherited,${sessionColumns} FROM ${session}
          JOIN world_character c ON c.id=k.id LEFT JOIN world_realm_start s ON s.id=c.id`,
         [digest(token)],
@@ -576,6 +588,8 @@ export class WorldStore {
       }));
       if (next) console.log('World erasure', next, await this.run(() => erase(this.db, next, this.guilds(next))));
       if (!this.closing && (await this.run(() => clearJournals(this.db)))) this.cleared = 0;
+      // Last, so that somebody it fails for does not keep the rest from being done.
+      if (!this.closing) await this.run(() => forgetRest(this.db));
     } catch (e) {
       console.error('World erasure failed', id ?? '', e instanceof Error ? e.message : 'database');
     }
@@ -594,7 +608,7 @@ export class WorldStore {
       );
       if (!profile) return;
       const { rows } = await this.db.query(
-        `SELECT message,revision::integer,at,xp,ash FROM world_receipt
+        `SELECT message,detail->'said' AS said,revision::integer,at,xp,ash FROM world_receipt
          WHERE character_id=$1 AND ($2::bigint IS NULL OR revision<$2) ORDER BY revision DESC LIMIT 26`,
         [profile.id, before ?? null],
       );
@@ -673,15 +687,19 @@ export class WorldStore {
     state?: ZoneState,
     gate?: GateState,
   ): Promise<Receipt[]> {
-    type Prior = { id: string; inherited: number; hero: Hero; source: string; command: string | null; message: string };
+    type Prior = { id: string; inherited: number; hero: Hero; source: string } & (
+      | { command: string; message: string; detail: Partial<Detail> | null }
+      | { command: null }
+    );
+    type Told = Pick<Receipt, 'message' | 'said'>;
     const accounts = new Map<string, Hero>(),
       held = new Map<string, string | undefined>();
-    const previous = new Map<string, { command: string; message: string }>();
+    const previous = new Map<string, { command: string } & Told>();
     const changes = new Map<string, { id: string; place?: LocationState; hero?: Hero; message?: string }>();
     for (const [id, place] of positions) changes.set(id, { id, place });
     if (actions.length) {
       const { rows } = await this.db.query<Prior>(
-        `SELECT c.id,c.hero,q.source,r.command,r.message,s.xp AS inherited
+        `SELECT c.id,c.hero,q.source,r.command,r.message,r.detail,s.xp AS inherited
          FROM jsonb_to_recordset($1::jsonb) AS q(id uuid,source text)
          JOIN world_character c ON c.id=q.id
          LEFT JOIN world_realm_start s ON s.id=c.id
@@ -693,7 +711,12 @@ export class WorldStore {
       for (const r of rows) {
         held.set(r.id, holdings(r.hero));
         accounts.set(r.id, this.prepare(r.id, r.hero, r.inherited ?? 0));
-        if (r.command !== null) previous.set(r.id + '/' + r.source, { command: r.command, message: r.message });
+        if (r.command !== null)
+          previous.set(r.id + '/' + r.source, {
+            command: r.command,
+            message: r.message,
+            said: readSaid(r.detail?.said),
+          });
       }
     }
     const receipts: Receipt[] = [];
@@ -704,13 +727,16 @@ export class WorldStore {
       const key = id + '/' + source;
       const prior = previous.get(key);
       if (prior) {
-        requireRule(prior.command === command, 'Lệnh đã dùng cho thao tác khác');
-        receipts.push({ id, hero: structuredClone(hero), message: prior.message });
+        const { message, said } = prior;
+        requireRule(prior.command === command, 'gate.orderUsed');
+        receipts.push({ id, hero: structuredClone(hero), message, said });
         continue;
       }
-      requireRule(version === null || hero.version === version, 'Số dư vừa thay đổi, hãy kiểm tra lại');
+      requireRule(version === null || hero.version === version, 'gate.balanceMoved');
       const issued = hero.journey?.bench?.issued;
-      const message = apply(hero);
+      const note = apply(hero),
+        message = wordsOf(note),
+        detail = message && typeof note !== 'string' ? detailOf(note) : undefined;
       syncBench(hero);
       const { bench, relics } = hero.journey ?? {};
       const holding = holdings(hero),
@@ -725,16 +751,19 @@ export class WorldStore {
               ? structuredClone({ relics })
               : undefined;
       hero.version++;
-      previous.set(key, { command, message });
+      const told: Told = { message, said: detail?.said };
+      previous.set(key, { command, ...told });
       changes.set(id, { ...changes.get(id), id, hero, message });
-      ledger.push({ id, source, command, message, revision: hero.version, xp: hero.xp, ash: hero.ash, inventory });
-      receipts.push({ id, hero: structuredClone(hero), message });
+      const { version: revision, xp, ash } = hero;
+      ledger.push({ id, source, command, message, revision, xp, ash, inventory, detail });
+      receipts.push({ id, hero: structuredClone(hero), ...told });
     }
     if (!changes.size && !gate && !state) return receipts;
     await this.db.query(
       `WITH ledger AS (
-         INSERT INTO world_receipt(character_id,source,command,message,revision,xp,ash,inventory)
-         SELECT * FROM jsonb_to_recordset($1::jsonb) AS r(id uuid,source text,command text,message text,revision bigint,xp int,ash int,inventory jsonb)
+         INSERT INTO world_receipt(character_id,source,command,message,revision,xp,ash,inventory,detail)
+         SELECT * FROM jsonb_to_recordset($1::jsonb) AS r(id uuid,source text,command text,message text,revision bigint,
+          xp int,ash int,inventory jsonb,detail jsonb)
        ), region AS (
          INSERT INTO world_region(area,tick,at,state)
          SELECT $3::jsonb->>'area',$4,now(),$3::jsonb WHERE $3 IS NOT NULL
@@ -764,13 +793,13 @@ export class WorldStore {
           version: change.version,
           apply: (h) => {
             Object.assign(h, change.hero);
-            return change.message;
+            return change.said;
           },
         })),
       );
       // One that is left from before the feature was switched off holds no places.
       this.wars = (this.flags.includes('pvp') && r.wars) || [];
-      return { rows, view: r.view, message: r.message };
+      return { rows, view: r.view, message: r.message, said: r.said };
     });
   }
   /** Runs beside everything else and saves only its one line. */
@@ -800,7 +829,7 @@ export class WorldStore {
     return this.hall(sweep).then((r) => r.rows);
   }
   /** `by` is the session that has ordered it, here and below. */
-  command(id: string, requestId: string, op: string, version: number, fn: (h: Hero) => string, by?: string) {
+  command(id: string, requestId: string, op: string, version: number, fn: Mutation['apply'], by?: string) {
     return this.run(async () => {
       requireRule(await this.lasts(id, by), over);
       return (await this.write([{ id, source: 'cmd/' + requestId, command: op, version, apply: fn }]))[0];
@@ -820,7 +849,7 @@ export class WorldStore {
   }
   /** The first touch of the shrine and the thanks for whoever walked there with them share one transaction. A newcomer
    * touches it once for ever. Two fighters of one person do not help each other. */
-  guided(id: string, requestId: string, version: number, message: string, guide: string, by?: string) {
+  guided(id: string, requestId: string, version: number, said: Word, guide: string, by?: string) {
     const now = Date.now();
     return this.run(async () => {
       requireRule(await this.lasts(id, by), over);
@@ -836,10 +865,10 @@ export class WorldStore {
           command: 'shrine',
           version,
           apply(h) {
-            requireRule(!h.quests.includes('shrine'), 'Đã hoàn thành');
+            requireRule(!h.quests.includes('shrine'), 'refusals.done');
             flag(h, 'shrine');
             first = true;
-            return message;
+            return said;
           },
         },
       ];
@@ -857,7 +886,7 @@ export class WorldStore {
   }
   /** The first bell and the eligible party members' weekly seals share one transaction.
    * A replay of the bell cannot grant a seal to someone who joined later. */
-  ringBell(id: string, requestId: string, version: number, message: string, guides: string[], by?: string) {
+  ringBell(id: string, requestId: string, version: number, said: Word, guides: string[], by?: string) {
     const week = guideWeek(Date.now());
     return this.run(async () => {
       requireRule(await this.lasts(id, by), over);
@@ -869,10 +898,10 @@ export class WorldStore {
           command: 'lake',
           version,
           apply(h) {
-            requireRule(h.quests.includes('ferry') && !h.quests.includes('lake'), 'Chuông chỉ gióng lần đầu qua hồ');
+            requireRule(h.quests.includes('ferry') && !h.quests.includes('lake'), 'gate.bellOnce');
             flag(h, 'lake');
             first = true;
-            return message;
+            return said;
           },
         },
       ];
@@ -1000,7 +1029,7 @@ export class WorldStore {
             }
             if (enabled(h, 'arts')) artLoot(h, r);
             const paid = grant(h, r, () => rolls.readUInt32LE((offset++ % 8) * 4) / 4294967296);
-            return paid + meritLoot(h, r);
+            return joined(paid, meritLoot(h, r));
           },
         });
       }
@@ -1067,7 +1096,7 @@ export class WorldStore {
           seats.length > 0 &&
           seats.length <= 4 &&
           new Set(seats.map(([id]) => id)).size === seats.length,
-        'Chuyến đò không hợp lệ',
+        'gate.badTrip',
       );
       await this.positions(seats);
       const accounts = await this.passengers(seats);
@@ -1082,7 +1111,7 @@ export class WorldStore {
               a.hero.quests.includes('ferry')
             );
           }),
-        'Quyền điều khiển vùng đã thay đổi',
+        'gate.otherServer',
       );
       await this.db.query(
         `INSERT INTO world_crossing(ticket,origin,destination,seats,expires,status) VALUES($1,$2,$3,$4,$5,'held')`,
@@ -1093,7 +1122,7 @@ export class WorldStore {
   }
   private async passengers(seats: Positions) {
     const result = await this.db.query<Account & { inherited: number }>(
-      `SELECT c.id,c.hero,c.place,c.receipt,s.xp AS inherited FROM world_character c
+      `SELECT c.id,c.hero,c.place,c.receipt,${lastSaid},s.xp AS inherited FROM world_character c
        LEFT JOIN world_realm_start s ON s.id=c.id WHERE c.id=ANY($1::uuid[]) ORDER BY c.id FOR UPDATE OF c`,
       [seats.map(([id]) => id)],
     );
@@ -1109,14 +1138,14 @@ export class WorldStore {
          RETURNING origin,destination,seats`,
         [ticket],
       );
-      requireRule(trip, 'Hết thời gian giữ chỗ trên đò');
+      requireRule(trip, 'gate.seatOver');
       for (const [id, loc] of trip.seats as Positions) {
         const next = { ...loc, ...origin, area: trip.destination, owner: loc.owner + 1 };
         const updated = await this.db.query(
           `UPDATE world_character SET place=$2 WHERE id=$1 AND (place->>'owner')::bigint=$3 AND place->>'area'=$4`,
           [id, next, loc.owner, trip.origin],
         );
-        requireRule(updated.rowCount === 1, 'Quyền điều khiển vùng đã thay đổi');
+        requireRule(updated.rowCount === 1, 'gate.otherServer');
       }
     });
   }

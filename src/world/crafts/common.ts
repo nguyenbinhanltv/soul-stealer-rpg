@@ -20,13 +20,14 @@ export function begin(z: Zone, p: Adept, { id, slot, move: own }: Skill) {
   p.free = t + (own.cancelFrom ?? own.total);
 }
 
-/** So many first cuts at once, of one of the three systems or of none. A breath kept after a dodge makes it stronger, as it does a
- * cut. */
-export function strike(z: Zone, p: Adept, own: string, m: Mob, cuts: number, { family, heavy }: { family?: Family; heavy?: boolean } = {}) {
+type Blow = { family?: Family; heavy?: boolean };
+/** So many first cuts at once with a skill he has begun at `began`, of one of the three systems or of none. A breath kept after a
+ * dodge makes it stronger, as it does a cut. */
+export function strike(z: Zone, p: Adept, own: string, began: number, m: Mob, cuts: number, { family, heavy }: Blow = {}) {
   const blow = (power: number) => ((SLASH.damage * cuts * power) / 100) * (p.still > z.t ? 1.25 : 1),
     power = z.weighed(p, blow(p.stats.power), blow(p.stats.plain)),
     hit = family ? z.land(m, p, { family, power }) : z.hit(m, p, power, undefined, false, undefined, heavy);
-  if (hit) Object.assign(hit, { own, geared: true });
+  if (hit) Object.assign(hit, { own, began, geared: true });
 }
 
 /** Whoever stands in a strip along the way from one place to the other. */

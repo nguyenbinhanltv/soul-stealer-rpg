@@ -24,6 +24,8 @@ import { sceneFor, type Scene } from '../../server/world/scenes';
 import { initial } from '../../server/world/store';
 import type { Mob } from '../../src/world/zone';
 import { isolated } from './isolated';
+import { spoken } from './spoken';
+import { textOf } from '../../src/world/say';
 
 /** Before there was a choice everybody learnt all three arts. How each calling learns its own is in scene-callings. */
 const flags = features.filter((f) => f !== 'classes');
@@ -65,7 +67,7 @@ function play(s: Scene, how: How, seconds = 60) {
     s.p.input = { ...neutral(), ...how(s) };
     s.p.lastInput = s.z.t;
     solved = s.advance();
-    told.push(...s.told.splice(0));
+    told.push(...s.told.splice(0).map(textOf));
     s.z.events.length = 0;
   }
   return { solved, told };
@@ -118,7 +120,7 @@ it.each(paths)('earns the variant of %s with the same move under the reversed ru
       shown = s.shown(true)!;
     expect(shown).toMatchObject({ id: 'u', art, reverse: true });
     expect(wantsShown(h, shown)).toBe(true);
-    expect(applyShown(h, shown)).toContain('Đã mở biến thể');
+    expect(spoken(applyShown(h, shown))).toContain('Đã mở biến thể');
     expect(h.journey!.arts!.alternate).toEqual([art]);
     // It is a choice at the forge from here on, and nothing is worn by itself.
     expect(h.journey!.arts!.kits.every((k) => k.art === 'none' && !k.alternate)).toBe(true);
@@ -176,10 +178,10 @@ it.each(wrongOnBridge)('says what the reversed rule asks for and lets one go on 
 });
 it('opens the bridge from Thông Huyền on, for an art that has been learnt', () => {
   const why = (h: Hero, art = 'body') => depthFor('reverse:' + art, h)!.why!(h);
-  expect(why(master(undefined, 47999))).toBe('Cần Thông Huyền');
+  expect(spoken(why(master(undefined, 47999)))).toBe('Cần Thông Huyền');
   expect(why(master(undefined, 48000))).toBeUndefined();
-  expect(why(master((h) => (h.journey!.arts!.lessons.body = 2)))).toBe('Tập xong tại hình nhân');
-  expect(why(master((h) => unlock(h, ['realm', 'sword_bond'], 0)))).toBe('Môn này đang tạm nghỉ');
+  expect(spoken(why(master((h) => (h.journey!.arts!.lessons.body = 2))))).toBe('Tập xong tại hình nhân');
+  expect(spoken(why(master((h) => unlock(h, ['realm', 'sword_bond'], 0))))).toBe('Môn này đang tạm nghỉ');
   // Whoever has the variant already may play it again, and keeps it.
   const h = master((h) => (h.journey!.arts!.alternate = ['body']));
   expect(why(h)).toBeUndefined();
@@ -239,7 +241,7 @@ it('brings him back after the next hunt with the other way, and overwrites neith
     const h = master((h) => (h.journey!.story.oath = 'bell')),
       b = h.journey!.arts!;
     const shown = (ferry: 'aid' | 'lead', n = 0): Shown => ({ id: 'u', attempt: ferry + n, art: 'none', ferry });
-    expect(applyShown(h, shown(first))).toBe('Người lái đò · ' + ferryman(b));
+    expect(spoken(applyShown(h, shown(first)))).toBe('Người lái đò · ' + spoken(ferryman(b)));
     expect(b).toMatchObject({ mercy: first === 'aid', parted: true });
     expect(awaited(b)).toBeUndefined();
     expect(wantsShown(h, shown(other))).toBe(false);
@@ -249,7 +251,7 @@ it('brings him back after the next hunt with the other way, and overwrites neith
     expect(b.parted).toBe(true);
     artLoot(h, { kind: 'mob', source: 'x', family: 'slash' });
     expect(awaited(b)).toBe(other);
-    expect(ferryman(b)).not.toBe(gone);
+    expect(ferryman(b)).not.toEqual(gone);
     expect(enter('ferry', h).view().scene!.hint).toContain('Lần này ông');
     expect(wantsShown(h, shown(first, 1))).toBe(false);
     expect(wantsShown(h, shown(other))).toBe(true);
@@ -266,12 +268,12 @@ it('answers him in words as well, and refuses a page of the last release politel
   const h = master(),
     b = h.journey!.arts!,
     say = (s: string) => walkArt(h, { ...places.dummy, area: 'shore' }, s);
-  expect(say('lead')).toBe('Người lái đò · Ta giữ đò, con mở lối đi.');
+  expect(spoken(say('lead'))).toBe('Người lái đò · Ta giữ đò, con mở lối đi.');
   expect(b).toMatchObject({ mercy: false, parted: true });
-  expect(say('lead')).toBe('Người lái đò · Ta giữ đò, con mở lối đi.');
+  expect(spoken(say('lead'))).toBe('Người lái đò · Ta giữ đò, con mở lối đi.');
   expect(() => say('aid')).toThrow('Săn một chuyến rồi quay lại');
   artLoot(h, { kind: 'mob', source: 'x', family: 'slash' });
-  expect(say('lead')).toContain('Lần này ta không chạy nữa');
+  expect(spoken(say('lead'))).toContain('Lần này ta không chạy nữa');
   expect(b.both).toBeUndefined();
   say('aid');
   expect(b).toMatchObject({ mercy: false, both: true });
@@ -280,7 +282,7 @@ it('answers him in words as well, and refuses a page of the last release politel
   // Somebody who answered in the last release has him back at once.
   const old = master((h) => (h.journey!.arts!.mercy = true));
   expect(awaited(old.journey!.arts!)).toBe('lead');
-  expect(depthFor('ferry', h)!.why!(master(undefined, 20315))).toBe('Cần Minh Tâm');
+  expect(spoken(depthFor('ferry', h)!.why!(master(undefined, 20315)))).toBe('Cần Minh Tâm');
 });
 
 const lessons = paths.flatMap((art) => drills[art].map((_, step) => [art, step] as const));
@@ -302,7 +304,7 @@ it('sets nothing up before Ngự Khí or without a saved stance', () => {
   const saved = (xp: number) => master((h) => (h.journey!.arts!.situations.body = 1), xp);
   expect(() => depthFor('saved:body', master())).toThrow('Chọn một thế để lưu trước');
   const why = (h: Hero) => depthFor('saved:body', h)!.why!(h);
-  expect(why(saved(20315))).toBe('Cần Ngự Khí');
+  expect(spoken(why(saved(20315)))).toBe('Cần Ngự Khí');
   expect(why(saved(108000))).toBeUndefined();
 });
 
@@ -316,7 +318,7 @@ it('takes the ferryman along from the end of the third chapter on', () => {
       expect(!depthFor('with:art:' + art + ':' + step, h)!.why!(h)).toBe(open);
   }
   const h = master((h) => Object.assign(h.journey!.arts!.lessons, { body: 1 }));
-  expect(depthFor('with:art:body:2', h)!.why!(h)).toBe('Học bài trước đã');
+  expect(spoken(depthFor('with:art:body:2', h)!.why!(h))).toBe('Học bài trước đã');
   const s = enter('with:lantern:none');
   expect(s.z.people.get('lantern')!.name).toBe('Người lái đò');
 });
@@ -341,7 +343,7 @@ it('walks the old road alone and on a narrow strip, and counts any lantern that 
     expect(solved).toBe(true);
     const shown = s.shown(true)!;
     expect(shown).toMatchObject({ art: 'none', way });
-    expect(applyShown(h, shown)).toMatch(/^Đường trúc · /);
+    expect(spoken(applyShown(h, shown))).toMatch(/^Đường trúc · /);
     expect(wantsShown(h, shown)).toBe(false);
     expect(walked(b, 1)).toBe(false);
   }
@@ -349,7 +351,7 @@ it('walks the old road alone and on a narrow strip, and counts any lantern that 
   expect(walked(b, 1)).toBe(false);
   b.lanterns.ward = { ticks: 1, hits: 0, home: true };
   expect([0, 1, 2].map((i) => walked(b, i))).toEqual([true, true, true]);
-  expect(depthFor('way:0', h)!.why!(master(undefined, 107999))).toBe('Cần Quy Chân');
+  expect(spoken(depthFor('way:0', h)!.why!(master(undefined, 107999)))).toBe('Cần Quy Chân');
 });
 it('ends the road with a fall, puts nobody across while somebody still blocks it, and keeps to the strip', () => {
   const s = enter('way:0');
