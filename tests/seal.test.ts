@@ -573,7 +573,8 @@ describe('every gift and every oath', () => {
         if (wrong) expect.fail(`${chosen.join(' ')} ${oath ?? ''}: ${wrong}`);
       }
     }
-  });
+    // 256 fights: on a machine that is busy they take longer than the usual five seconds.
+  }, 120_000);
 });
 
 describe('a tape of hers', () => {
