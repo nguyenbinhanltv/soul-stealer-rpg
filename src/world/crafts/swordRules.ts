@@ -215,6 +215,10 @@ export const sword: Rules = {
     craft.way = craft.rain = craft.wheel = undefined;
     if (p.dead) craft.heat = craft.intent = 0;
   },
+  left(_z, { craft }) {
+    craft.way = craft.rain = craft.wheel = undefined;
+    craft.closed = 0;
+  },
   landed(z, p, _m, hit) {
     const { craft } = p,
       { gains } = heat,

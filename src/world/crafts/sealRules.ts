@@ -104,9 +104,6 @@ export const seal: Rules = {
   },
   step(z, p) {
     const { craft } = p;
-    // Whoever is taken out of the world for a lesson, a dungeon or a match comes back to none of what she was at.
-    if (p.until <= z.t || p.anim !== 'shift') craft.swap = undefined;
-    if (p.until <= z.t || p.anim !== craft.work?.skill) craft.work = undefined;
     craft.circles = standing(z, p);
     workOn(z, p);
   },
@@ -123,6 +120,7 @@ export const seal: Rules = {
     letBe(z, p);
     if (p.dead) p.craft.charge = 0;
   },
+  left: letBe,
   landed(z, p, _m, { family, own }) {
     const { craft } = p;
     // What it has charged does not charge it again.

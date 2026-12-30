@@ -206,6 +206,10 @@ export const fist: Rules = {
     craft.link = craft.driven = undefined;
     craft.blows = 0;
   },
+  left(_z, { craft }) {
+    craft.ward = craft.out = craft.chain = craft.driven = undefined;
+    craft.quakes = [];
+  },
   landed(z, p, _m, { family, own }) {
     const { craft } = p,
       by = own === 'ward_out' || own === 'quake' ? own : !own && family ? 'rush' : undefined;

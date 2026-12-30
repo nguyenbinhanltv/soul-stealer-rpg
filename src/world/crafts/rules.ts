@@ -33,6 +33,9 @@ export type Rules = {
   broken?(z: Zone, p: Adept, skill: string): void;
   /** He falls, staggers or dies. */
   down?(z: Zone, p: Adept): void;
+  /** He is taken out of the world, for good or for a lesson, a dungeon or a match. Nothing of what he was at goes on without him, or
+   * once he is back. */
+  left?(z: Zone, p: Adept): void;
   /** A blow of his has done some damage. */
   landed?(z: Zone, p: Adept, m: Mob, hit: Hit): void;
   /** He has guarded or dodged a blow in the last moment. */

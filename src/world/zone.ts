@@ -362,6 +362,11 @@ export class Zone {
     return p;
   }
   remove(id: string) {
+    const p = this.people.get(id);
+    if (p) {
+      ask('left', this, p);
+      p.doing = undefined;
+    }
     this.people.delete(id);
     this.flying.splice(0, this.flying.length, ...this.flying.filter((m) => m.owner !== id));
     this.lift(...this.drawn(id));
