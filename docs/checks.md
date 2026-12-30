@@ -78,6 +78,7 @@ The times are from 29 December 2026, one script after the other, on a Windows de
 | `world-rift.mjs` | A rift from its first second to its last with a computer and a phone, on the shore and on the ice lake: the bar against the ledger, and pictures. `--area=shore`, `--lang=en` | 3 min |
 | `world-boards.mjs` | The page of the boards on a computer and on a phone, in both languages, with 70 people on it: everybody by cultivation, the times of a dungeon, the tab of the Tower. Fails when a line runs out to the side. Pictures | 1 min |
 | `world-ladders.mjs` | The profile, the page of all boards and the tasks of the day, from the lobby, the open world and the arena, on a computer and on a phone. Also a lobby without a character, without the features and without a server. `--language vi` takes one. Pictures | 2 min for each language |
+| `world-seasons.mjs` | The seasons over the real board server and the real world: the boards of the Tower and of the arena, the profile with its titles, the lobby and a guest, while a season runs, on its last day, between two, and with a calendar that the board cannot ask for any more. `--language vi` takes one, `--only between` one of `runs`, `last`, `between` and `unheard`. Pictures | 2 min for each language |
 | `world-tower-gate.mjs` | The gate to the Tower at Bến Đèn: there, and back to the same spot from the lobby, from a run and from a fall, with nobody left in the region meanwhile, then with the gate closed. `--language vi` takes one. Pictures | up to 6 min for each language |
 | `world-fights.mjs` | All five guardians of the dungeons by keyboard, nothing skipped. `HK_FIGHT=kiln:1` takes one, and needs 2 to 4 min for it | 3 min |
 | `world-fist.mjs` | The fist fighter: figure, moves, what others see | 68 s |
@@ -183,6 +184,7 @@ Runs end on the floors of the lords and just after them, so a middle jumps by a 
 | --- | --- | --- |
 | `world.mjs` | Docker | `pnpm verify:world`: the world from an empty database to a backup and its restore. Runs in CI |
 | `world-restore.mjs` | Docker for the backup itself. With `HK_POSTGRES` the server copies instead, and the rest is the same (50 s) | What the released version has written, opened by this one and by the released one again; a backup, and its restore into a new server. Runs in CI. Run it after any new table or feature |
+| `board-releases.mjs` | `git` with the released commits, `HK_RELEASES` names others (5 s) | The leaderboard server of the last releases and this one take turns with one file: each reads what the other has written, and no season loses anything |
 | `world-storage.mjs` | Docker | The ledger under load, moved to a second server |
 | `world-limits.mjs` | Docker, hours | Capacity, through `world-load.mjs` on a fixed image |
 | `world-hunt-load.mjs` | nothing (53 s) | How many hunts one process carries |

@@ -243,7 +243,7 @@ Cờ `arena` trong `WORLD_FEATURES` mở Võ Đài. Cờ đang tắt trên bản
 
   Phần CPU ở bảng dưới tính trên mọi tick, kể cả tick báo danh sách người chờ. Trên máy đã kín CPU, các số này gấp khoảng hai lần. Mỗi lần ghép trận với 200 người chờ mất dưới 1 ms, với 800 người mất 6–12 ms. Mỗi người tải xuống khoảng 12 KB mỗi giây.
 - **Rút lại.** Bỏ `arena` khỏi `WORLD_FEATURES` rồi khởi động lại. Bãi ở Băng Hồ trở về luật cũ với 300 HP. Kết quả đã ghi vẫn xem được. Không có thay đổi cấu trúc dữ liệu.
-- **Đấu hạng.** Cờ `ranked` cần thêm `account`, đang tắt trên bản công khai. Luật, kỳ đấu, cách mở và cách rút lại ở [trang riêng](ranked.md). Ba bảng của nó là phiên bản 9 của CSDL. Bảng được thêm ở lần khởi động đầu tiên sau khi phát hành, dù cờ tắt.
+- **Đấu hạng.** Cờ `ranked` cần thêm `account`, đang tắt trên bản công khai. Luật, cách mở và cách rút lại ở [trang riêng](ranked.md), lịch mùa ở [mục Mùa](#mua). Ba bảng của nó là phiên bản 9 của CSDL. Bảng được thêm ở lần khởi động đầu tiên sau khi phát hành, dù cờ tắt.
 
 ### Ải săn
 
@@ -309,6 +309,52 @@ Cờ `daily_tasks` cho mỗi người ba việc một ngày, làm được ở c
 - **Đọc và nhận.** `GET /world/tasks` để xem, `POST /world/tasks` để nhận, cần phiên đăng nhập.
 - **CSDL phiên bản 11** chỉ thêm một chỉ mục, không thêm bảng, và được tạo khi khởi động dù cờ bật hay tắt.
 - **Rút lại.** Bỏ `daily_tasks` khỏi `WORLD_FEATURES` rồi khởi động lại. Tro đã nhận được giữ.
+
+<a id="mua"></a>
+### Mùa
+
+Tháp và Võ Đài chung một lịch mùa. Luật nằm ở [trang riêng](seasons.md). Cờ `season` trong `WORLD_FEATURES` cho thấy mùa và trao danh hiệu, cần có `account`. Giá trị `all` không gồm cờ này, muốn đủ thì ghi `all,account,season`. Cờ đang tắt trên bản công khai.
+
+**Phát hành bản này không mở mùa nào.** Người vận hành mở bằng một lệnh, trong lúc máy chủ đang chạy:
+
+```sh
+kubectl -n indie-game-libraries exec deploy/soul-stealer-rpg-world -c world -- node world.mjs --season begin 2027-03-01
+```
+
+Lệnh chỉ nói nó sẽ làm gì. Đọc lại ngày, rồi chạy đúng lệnh đó thêm `go` ở cuối thì mới ghi:
+
+```text
+season 1, "Mùa thứ nhất" / "Season One", to come
+  begins 2027-03-01 00:00 UTC (2027-03-01 07:00 in Vietnam)
+  ends   2027-04-26 00:00 UTC (2027-04-26 07:00 in Vietnam), after 56 days
+nothing is written yet. The same with go at the end does it
+```
+
+| Sau `--season` | Việc |
+| --- | --- |
+| *(để trống)* | Các mùa đã có và sắp có |
+| `begin <lúc> [số tuần]` | Đặt mùa kế tiếp, tám tuần nếu không ghi khác |
+| `end <lúc>` | Dời lúc kết thúc của mùa đang chạy, hoặc của mùa kế tiếp nếu không có mùa nào chạy |
+| `name <số> <tên tiếng Việt> <tên tiếng Anh>` | Đặt tên. Mùa đầu tiên có tên sẵn, các mùa sau chỉ có số |
+| `drop` | Bỏ mùa cuối cùng, nếu chưa bắt đầu |
+
+- **Lúc** là một ngày, tính từ 0 giờ UTC như tuần của bảng xếp hạng, hoặc một thời điểm có múi giờ: `2027-03-01T20:00+07:00`. Nên bắt đầu vào thứ hai, lệnh nhắc nếu không phải.
+- Lệnh từ chối hai mùa chồng lên nhau, và từ chối mọi lúc cách hiện tại chưa tới mười phút, để bảng xếp hạng kịp hỏi. Mùa sau được bắt đầu đúng lúc mùa trước kết thúc.
+- **Mở mùa đầu tiên xóa điểm chạy thử của đấu hạng.** Lệnh ghi có bao nhiêu người. Sao lưu trước.
+- Trên máy phát triển, đặt `WORLD_DB` rồi thay `node world.mjs` bằng `node artifacts/world/main.mjs`.
+
+**Trước khi mở mùa đầu tiên:**
+
+1. Thêm `season` vào `WORLD_FEATURES`, cùng với `account`. Danh hiệu của Tháp cần thêm `tower`, danh hiệu của Võ Đài cần thêm `ranked`. Khởi động lại.
+2. Đặt mùa bằng lệnh trên.
+3. Xem bảng xếp hạng đã nghe chưa: `curl https://soul-stealer.alandev.io.vn/api/healthz` có `seasons` với `known` từ 1, `shown: true` và `heard` trong vòng vài phút. `null` là chưa từng hỏi được, xem `WORLD_URL` của container `board`.
+
+**Dữ liệu.** CSDL lên **phiên bản 12** ở lần khởi động đầu tiên, dù cờ tắt hay bật: thêm một cột cho `world_rank_term` và hai bảng trống. Tệp của bảng xếp hạng có thêm hai bảng. Bản trước mở được cả hai.
+
+**Rút lại.** Bỏ `season` khỏi `WORLD_FEATURES` rồi khởi động lại. Trang không còn nói gì về mùa. Bảng của các mùa và danh hiệu đã trao ở lại, mở lại thì hiện như cũ, và lượt chơi trong lúc tắt vẫn được tính. Về hẳn bản trước cũng giữ cả hai, với hai chỗ khác:
+
+- Bản trước của bảng xếp hạng không ghi bảng của mùa. Khi lên lại, phần thiếu được tìm từ bảng của các tuần, mỗi người mỗi tuần một lượt tốt nhất.
+- Bản trước của thế giới mở không ghi lượt của mùa cho tài khoản, và khi nhập hai tài khoản làm một thì bỏ danh hiệu của tài khoản bị nhập.
 
 ### Cổng Tháp ở Bến Đèn
 

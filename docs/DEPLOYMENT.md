@@ -82,6 +82,8 @@ It runs in the same pod as the game and keeps its file on the volume `soul-steal
 kubectl -n indie-game-libraries exec deploy/soul-stealer-rpg -c board -- node server/admin.ts list
 ```
 
+**Seasons.** The leaderboard asks the world once a minute when the seasons are, at `WORLD_URL` in `deploy/k3s/app.yaml`. Nothing in that is secret, so there is no key. While the world is away the leaderboard goes on by the dates that it has heard last, and says so on the page. `/api/healthz` names under `seasons` how many it knows, whether they are shown, and when it has heard them. Nobody has begun a season so far: that takes [one command](mmorpg/operations.md#mua).
+
 Many doubts at once mean a bug in the game rather than many forgers: something in `src/game` does not play the same twice.
 
 **Copies.** The volume keeps one of each of the last seven days, in `/data/copies`. Because it lives on one node and is lost with it, the workflow [board copy](https://github.com/nguyenbinhanltv/soul-stealer-rpg/actions/workflows/board-copy.yml) also fetches the board every night and keeps it for 30 days as an artifact. GitHub sends a mail when that fails, and stops it after 60 days without a change to the repository. By hand:

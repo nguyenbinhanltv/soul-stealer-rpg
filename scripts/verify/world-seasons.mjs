@@ -139,14 +139,14 @@ async function visit(language, [size, screen], { signedIn = true, off = false } 
     ...screen,
     prepare: async (page) => {
       await page.addInitScript(
-        ([language, key, guest]) => {
+        ([language, key, own]) => {
           if (location.protocol !== 'http:') return;
           localStorage.setItem('hon-kiem.settings', JSON.stringify({ version: 1, chosen: { language } }));
           localStorage.setItem('hon-kiem.player', key);
-          if (guest) localStorage.setItem('hon-kiem.record', JSON.stringify({ wave: 21, points: 35713, time: 924 }));
+          if (own) localStorage.setItem('hon-kiem.record', JSON.stringify({ wave: 21, points: 35713, time: 924 }));
           sessionStorage.setItem('hon-kiem.try', 'hub,languages,tower');
         },
-        [language, keys[language + size], !signedIn],
+        [language, keys[language + size], off || !signedIn],
       );
       await page.route('**/api/**', async (route) => {
         const { pathname, search } = new URL(route.request().url());
@@ -214,7 +214,7 @@ try {
           await p.picture('before-arena');
         }
         await p.press(w.character);
-        await p.page.locator(off ? '.ladders__one' : '.ladders__season').first().waitFor();
+        await p.page.locator('.ladders__season').waitFor();
         await p.picture(name + '-profile');
         if (!off) await p.lower('.honours', name + '-profile-titles');
         if (name === 'runs') {
