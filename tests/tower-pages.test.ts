@@ -272,6 +272,8 @@ describe('the words of the pages', () => {
         return [name.attributes.lang, name.attributes.class, page.text(name), meaning.attributes.class, page.text(meaning)];
       });
     const page = await open('arts', { hand: HANDS.fist });
+    // There he has no guard, so nothing may tell him of one.
+    expect(page.body.textContent).not.toMatch(/có thể đỡ|you can guard/i);
     expect(named(page)).toHaveLength(7);
     expect(named(page)[0]).toEqual(['vi', 'display', 'Song Kình', 'page-soft', 'twin strike']);
     await page.leave();

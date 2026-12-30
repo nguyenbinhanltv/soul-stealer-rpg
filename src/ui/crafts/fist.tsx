@@ -34,9 +34,9 @@ export const fist: Look = {
     ward: { name: 'keys.ward', short: 'world.ward', icon: 'ward', says: 'world.saysWard' },
     ward_out: { name: 'keys.wardOut', short: 'world.wardOut', icon: 'release', says: 'world.saysWardOut', takes: 'world.takesWard' },
     quake: { name: 'keys.quake', short: 'world.quake', icon: 'quake', says: 'world.saysQuake', takes: 'world.takesBlows' },
-    chain_thrust: { name: 'keys.chainThrust', short: 'world.chainThrust', icon: 'drive', says: 'world.saysChainThrust', takes: 'world.takesRush' },
-    chain_push: { name: 'keys.chainPush', short: 'world.chainPush', icon: 'push', says: 'world.saysChainPush', takes: 'world.takesWardOut' },
-    chain_whirl: { name: 'keys.chainWhirl', short: 'world.chainWhirl', icon: 'spin', says: 'world.saysChainWhirl', takes: 'world.takesQuake' },
+    chain_thrust: { name: 'keys.chainThrust', short: 'world.chainThrust', icon: 'drive', says: 'world.saysChainThrust', takes: 'world.takesRush', outside: 'world.saysChainGuard' },
+    chain_push: { name: 'keys.chainPush', short: 'world.chainPush', icon: 'push', says: 'world.saysChainPush', takes: 'world.takesWardOut', outside: 'world.saysChainGuard' },
+    chain_whirl: { name: 'keys.chainWhirl', short: 'world.chainWhirl', icon: 'spin', says: 'world.saysChainWhirl', takes: 'world.takesQuake', outside: 'world.saysChainGuard' },
   },
   // What he hits with next decides how it ends.
   waits: { f: { name: 'keys.chain', short: 'world.chain', icon: 'chain' } },
