@@ -46,11 +46,12 @@ export function isPossible({ wave, points, kills, time }: RunResult, elapsed: nu
 /**
  * Whether a run was played on level ground. Which rules a ticket is for is up to the page, and the shelf keeps old ones for as long
  * as somebody asks for them. The swordsman comes to the same by all of them, but the two others are weighed anew from version to
- * version, and nobody may go on with the one in which they were the strongest. So theirs have to be the rules of this server, or the
- * ticket is from before it came with them, and he was in the middle of his run.
+ * version, and nobody may go on with the one in which they were the strongest. So theirs have to be the rules of this server, or
+ * those of the one that gave him the ticket: then others have come since, and he was in the middle of his run. When it was given out
+ * is not enough, or else whoever asks for old rules just before a release would be let in with it.
  */
-export const isLevel = (calling: Calling, ticket: { rules: string | null; started: number }, own: { rules: string; since: number }): boolean =>
-  calling === 'sword' || ticket.rules === own.rules || ticket.started < own.since;
+export const isLevel = (calling: Calling, ticket: { rules: string | null; own: string | null }, own: string): boolean =>
+  calling === 'sword' || ticket.rules === own || (ticket.rules !== null && ticket.rules === ticket.own);
 
 /** Counts what one address asks for. Kept in memory and forgotten when the time is up. */
 export class Turnstile {

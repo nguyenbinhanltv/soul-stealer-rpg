@@ -99,7 +99,7 @@ export function createApi(desk: Desk | null, clock: () => number = Date.now) {
       store.rename(player, name);
       return fateOf({ store, judge }, run, player, claim.day, said === undefined ? null : calling);
     }
-    if (!isLevel(calling, claim, reigning({ store, judge }))) throw new Refused('rules');
+    if (!isLevel(calling, claim, ownRules(judge))) throw new Refused('rules');
     const result = { wave, points, kills, time } as RunResult;
     const elapsed = (now - claim.started) / 1000;
     if (!isPossible(result, elapsed, calling)) throw new Refused('result');
@@ -128,17 +128,16 @@ export function createApi(desk: Desk | null, clock: () => number = Date.now) {
     return fate;
   }
 
-  /** The rules this server came with, and since when. */
-  function reigning({ store, judge }: Desk): { rules: string; since: number } {
-    const { own } = judge.shelf;
+  /** The rules this server came with. */
+  function ownRules({ shelf: { own } }: Judge): string {
     // This is the server's own fault, not that of an old page.
     if (!own) throw new Refused('down');
-    return { rules: own, since: store.reignOf(own, clock()) };
+    return own;
   }
 
   function deal(store: Store, rules: string, daily: boolean, own: string): Ticket {
     const now = clock();
-    const run = store.begin(now, rules, daily);
+    const run = store.begin(now, rules, daily, own);
     const deal = { run, callings: [...CALLINGS], rules: own };
     return daily ? { ...deal, day: dayOf(now), lasts: lastsOf(now) } : deal;
   }
@@ -182,9 +181,9 @@ export function createApi(desk: Desk | null, clock: () => number = Date.now) {
       case 'POST /api/runs': {
         admit(gates.runs, request);
         const { rules, daily } = await readJson(request);
-        const own = reigning(desk);
+        const own = ownRules(judge);
         if (typeof rules !== 'string' || !shelf.use(rules, clock())) throw new Refused('rules');
-        return deal(store, rules, daily === true, own.rules);
+        return deal(store, rules, daily === true, own);
       }
 
       case 'POST /api/scores':

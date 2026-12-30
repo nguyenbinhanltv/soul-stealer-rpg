@@ -653,14 +653,26 @@ describe('whoever is not the swordsman', () => {
     expect([await hand(1, run, 'fist'), await hand(2, late, 'fist')]).toEqual(['placed', 'rules']);
   }, 30_000);
 
+  it('cannot ask for older rules just before a release and be let in with them after it', async () => {
+    const { release, hand, names } = house();
+    const old = (await release(1)).shelf.own!;
+    const second = await release(2);
+    const [sly, fair] = [await second.ticket(old), await second.ticket()];
+    second.clock.now += HOUR;
+    await release(3);
+    expect([await hand(1, sly, 'seal'), await hand(2, fair, 'seal'), await hand(3, sly, 'sword')]).toEqual(['rules', 'placed', 'placed']);
+    expect(await names('&calling=seal')).toEqual(['Player 2']);
+  }, 30_000);
+
   it('is the only one who is asked for them: the swordsman comes to the same by all that are kept', () => {
-    const own = { rules: TODAY, since: WEDNESDAY };
     expect(SAME.size).toBeGreaterThan(6);
     for (const rules of SAME) {
-      const [before, after] = [-1, 0].map((late) => ({ rules, started: WEDNESDAY + late }));
-      expect([isLevel('sword', before, own), isLevel('sword', after, own)], rules).toEqual([true, true]);
-      for (const calling of ['fist', 'seal'] as const) expect([isLevel(calling, before, own), isLevel(calling, after, own)], rules).toEqual([true, false]);
+      // From a server that came with these, with others, or that did not say.
+      const tickets = [rules, 'another', null].map((own) => ({ rules, own }));
+      expect(tickets.map((ticket) => isLevel('sword', ticket, TODAY)), rules).toEqual([true, true, true]);
+      for (const calling of ['fist', 'seal'] as const) expect(tickets.map((ticket) => isLevel(calling, ticket, TODAY)), rules).toEqual([true, false, false]);
     }
+    expect(isLevel('fist', { rules: null, own: null }, TODAY)).toBe(false);
   });
 });
 
