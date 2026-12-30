@@ -92,13 +92,18 @@ export class Ring extends Zone {
   stop(p: Fighter) {
     this.breakOff(p);
   }
+  /** Of the two numbers that the sign of a circle may have, the one that the circle does not have which lies there still. It may beat
+   * in the very tick in which the next one does. */
+  free(p: Fighter): 0 | 1 {
+    return this.drawn(p.id)[0]?.turn === 0 ? 1 : 0;
+  }
   /** Bày Trận, once she has settled where. Its first beat is the blow that was seen coming, and then it goes on. */
-  lay(p: Fighter, at: Point, family: Family, began: number, lands: number) {
+  lay(p: Fighter, at: Point, family: Family, began: number, lands: number, turn: 0 | 1) {
     this.lift(...this.drawn(p.id));
     const [id] = this.numbered(1),
       { radius, beats, opening } = array;
     this.rings.push({
-      ...{ x: at.x, z: at.z, id, radius, began, beats, beat: 0 },
+      ...{ x: at.x, z: at.z, id, turn, radius, began, beats, beat: 0 },
       owner: p.id,
       systems: [{ family, power: this.charge(p, family, 0).power / opening }],
       next: lands,

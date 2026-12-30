@@ -92,8 +92,9 @@ function workOn(z: Zone, p: Adept) {
 function told(z: Zone, p: Adept, held?: Held) {
   const doing = p.craft.work ?? held,
     lands = doing && isWork(doing.skill) && doing.skill !== 'shift' ? doing.began + skills[doing.skill].startup : Infinity;
-  return z.drawn(p.id).flatMap((r, i) => {
-    const disc = { shape: 'fan' as const, ...here(r), face: 0, reach: r.radius };
+  return z.drawn(p.id).flatMap((r) => {
+    const i = r.turn ?? 0,
+      disc = { shape: 'fan' as const, ...here(r), face: 0, reach: r.radius };
     return [
       ...(r.beat < r.beats ? sign(z, i, disc, r.next, { from: r.next - (r.beat ? frameData.seal.inscribe.echo : z.notice) }) : []),
       ...(lands < Infinity ? sign(z, 2 + i, disc, lands) : []),

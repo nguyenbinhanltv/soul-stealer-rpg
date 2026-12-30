@@ -49,6 +49,8 @@ type Contender = {
   winds?: { skill: Skill; began: number };
   /** What he does strikes by such a table, and not when his warning ends. */
   tabled?: boolean;
+  /** Which of the two numbers that the sign of a circle may have is that of the one she draws now, see `Ring.free`. */
+  turn?: 0 | 1;
   /** The dash that has got him out of a blow last. One of them answers only one. */
   slipped?: number;
 };
@@ -380,7 +382,7 @@ export class Spar {
         if (left > settle) return;
         const at = offset(p, p.face, p.radius);
         p.anim = 'inscribe';
-        if (arts) arts.lay(p, at, a.blade, p.warn - warning(second.seal), p.warn);
+        if (arts) arts.lay(p, at, a.blade, p.warn - warning(second.seal), p.warn, a.turn!);
         else {
           a.ring = { ...at, gone: p.warn + 30 };
           this.z.emit('cast', p, 1, a.ring, a.blade);
@@ -431,7 +433,7 @@ export class Spar {
         ? [{ shape: 'lane' as const, x: p.x, z: p.z, face: p.face, reach: foe ? Math.min(own.far, distance(p, foe) + 0.4) : own.far, width: 0.5 }]
         : plates(p);
     // The number of a circle stays the same from here on.
-    return [...shapes.flatMap((plate, i) => sign(z, a.cast && p.calling === 'seal' ? 0 : 6 + i, plate, p.warn)), ...skills];
+    return [...shapes.flatMap((plate, i) => sign(z, a.cast && p.calling === 'seal' ? a.turn! : 6 + i, plate, p.warn)), ...skills];
   }
   /** Every blow of the other side that is seen coming. */
   coming(a: Contender) {
@@ -530,6 +532,7 @@ export class Spar {
       return;
     }
     if (skill && skill.move !== second[p.calling]) return this.wind(a, skill, target);
+    if (skill && this.lacks(p, skill)) return;
     // Without the others only the first skill of a calling is allowed here, on whichever key it is.
     const asked = arts ? !!skill : pressed(keys, p.calling) === homeOf(p.calling);
     if (busy || p.warn || p.until > t || !(p.auto || asked || keys & key.slash)) return;
@@ -543,6 +546,7 @@ export class Spar {
     a.target = target.id;
     a.cast = cast;
     a.tabled = false;
+    if (arts) a.turn = arts.free(p);
     p.radius = cast ? own.far : own.reach;
     p.warn = t + warning(cast ? second[p.calling] : combos[p.calling][0]);
     p.until = p.warn + own.recovery;
@@ -594,6 +598,14 @@ export class Spar {
     const next = p.castUntil >= t && p.until <= t && p.asked;
     return next && t >= readyAt(p, next) ? skillIn(calling, next, craft) : undefined;
   }
+  /** Whether something it needs is not there, or something he keeps up is in its way. Then this press comes to nothing. */
+  private lacks(p: Fighter, skill: Skill, open = false) {
+    const z = this.arts!;
+    if (!lackOf(p.calling, skill.id, { craft: p.craft, open, place: { at: p, ground: z.ground() } })) return false;
+    p.castUntil = -1;
+    z.refuse(p, skill, true);
+    return true;
+  }
   /** He begins with a skill beside the first one of his calling. One that hurts is held for as long as any blow is shown here, and
    * goes on from there as in the open. */
   private wind(a: Contender, skill: Skill, target: Fighter) {
@@ -601,12 +613,8 @@ export class Spar {
       { t } = z,
       { p } = a,
       { id, slot, move } = skill,
-      foe = id === 'issen' ? opening(p, z.targets(p, flash.reach), (m) => z.openFor(m) > 0) : undefined,
-      place = { at: p, ground: z.ground() };
-    if (lackOf(p.calling, id, { craft: p.craft, open: !!foe, place })) {
-      p.castUntil = -1;
-      return z.refuse(p, skill, true);
-    }
+      foe = id === 'issen' ? opening(p, z.targets(p, flash.reach), (m) => z.openFor(m) > 0) : undefined;
+    if (this.lacks(p, skill, !!foe)) return;
     a.joined = true;
     a.shield = 0;
     a.target = target.id;
@@ -757,9 +765,10 @@ export class Spar {
       const b = this.fighters.get(hit.to.id)!,
         { p } = b;
       if (p.immune > t) {
-        this.evade(b);
+        // One dash is worth no more for getting him out of several blows.
         if (t < p.endDash - terms.dash.total + terms.dash.immune && b.slipped !== p.endDash) {
           b.slipped = p.endDash;
+          this.evade(b);
           ask('answered', z, p, 'dodge');
         }
         continue;

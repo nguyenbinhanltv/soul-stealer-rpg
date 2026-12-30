@@ -127,6 +127,8 @@ export type Ring = Point & {
   held?: number;
   /** Đại Trận has widened it, and it beats harder. */
   grown?: true;
+  /** In a match: which of the two numbers its signs have, so that the one she draws next is not taken for it. */
+  turn?: 0 | 1;
 };
 /** What an event has to say about the skill it belongs to. Only pages of version 3 are told. */
 type Origin = { skill: string; id: string; began: number; ring?: number; radius?: number };

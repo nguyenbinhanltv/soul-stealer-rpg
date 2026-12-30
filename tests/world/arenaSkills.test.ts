@@ -3,7 +3,7 @@
 import { expect, it } from 'vitest';
 import { numbers, skilled, terms } from '../../src/world/bouts';
 import { callings, type Calling } from '../../src/world/callings';
-import { skills as fists } from '../../src/world/crafts/fist';
+import { skills as fists, type Opener } from '../../src/world/crafts/fist';
 import { flash, skills as swords, wheel } from '../../src/world/crafts/sword';
 import type { Fighter } from '../../src/world/hits';
 import { features } from '../../src/world/journey';
@@ -16,7 +16,7 @@ import { shadowOf } from '../../server/world/shadow';
 import { Room } from '../../server/world/arenaRoom';
 import { fighter } from './arena';
 import { dice } from './duels';
-import { at, begun, blows, bout, e, f, great, guarded, laid, q } from './ring';
+import { at, begun, blows, bout, e, f, great, guarded, laid, linked, q } from './ring';
 
 it.each(blows)('shows %s of the %s from its first tick, for at least as long as any blow in the arena', (...blow) => {
   const { b, from, first } = begun(blow),
@@ -225,6 +225,83 @@ it('opens somebody to Nhất Thiểm by turning a blow of his body, and by nothi
   expect([circle.foe.hp, circle.s.arts!.openFor(circle.p)]).toEqual([circle.foe.max, 0]);
 });
 
+it('throws no blades while they turn around him, and says why', () => {
+  const b = bout('sword', 'seal', 5);
+  b.craft.heat = 100;
+  b.tick({ keys: great });
+  while (!b.craft.wheel) b.tick();
+  b.tick({ keys: e });
+  expect([b.p.refused?.slot, b.p.refused?.why, b.p.anim, b.p.warn]).toEqual(['e', 'blades', 'idle', 0]);
+  // The press is over, it does not wait for the wheel to end.
+  b.wait(60);
+  expect([b.foe.hp, b.p.cast > b.s.z.t, !!b.craft.wheel]).toEqual([b.foe.max, false, true]);
+});
+
+it('keeps the lane of Nhất Thiểm on the ground until he sets off, also while the other one is out of its reach', () => {
+  for (const back of [true, false]) {
+    const b = bout('sword', 'fist', 5);
+    b.s.arts!.openUntil.set('b', b.s.z.t + 60);
+    b.tick({ keys: f });
+    const [{ lands }] = b.shown(),
+      begins = lands - swords.issen.startup;
+    while (b.s.z.t < begins - 1) {
+      Object.assign(b.foe, at(back && b.s.z.t > begins - 5 ? 5 : flash.reach + 2));
+      b.tick();
+      expect(b.shown()).toMatchObject([{ shape: 'lane', lands }]);
+      // No longer than he can go.
+      expect(b.shown()[0].reach).toBeLessThan(flash.reach + flash.beyond + 0.8);
+    }
+    b.tick();
+    // He strikes whoever is there again. Against somebody who has stayed away it comes to nothing, and nothing is shown any more.
+    expect([b.shown().length, b.p.anim]).toEqual(back ? [1, 'issen'] : [0, 'idle']);
+    b.wait(swords.issen.startup + 2);
+    expect(b.foe.hp < b.foe.max).toBe(back);
+  }
+});
+
+it('has another number for the sign of a circle that is being drawn than for the one that still beats', () => {
+  const b = bout('seal', 'sword', 4);
+  for (let round = 0; round < 4; round++) {
+    b.tick({ keys: e });
+    while (b.p.warn) b.tick();
+    const [lies] = b.s.arts!.rings,
+      side = round % 2 ? 4 : -4;
+    b.p.cast = 0;
+    while (b.p.until > b.s.z.t) b.tick();
+    // The next one strikes in the very tick in which this one beats again.
+    while (lies.next <= b.s.z.t + 41) b.tick();
+    while (lies.next > b.s.z.t + 41) b.tick();
+    Object.assign(b.foe, at(side), { hp: b.foe.max, poise: b.foe.stats.poise });
+    b.tick({ keys: e });
+    const [old, fresh] = [...b.shown()].sort((x, y) => Math.abs(y.x - b.foe.x) - Math.abs(x.x - b.foe.x)).map(({ id, lands }) => ({ id, lands }));
+    expect([old.lands - fresh.lands, old.id === fresh.id]).toEqual([0, false]);
+    // And it stays the same when she has settled where.
+    while (b.p.anim !== 'inscribe') b.tick();
+    expect(b.shown().map(({ id }) => id)).toEqual([fresh.id]);
+  }
+});
+
+it('pays for the engraving Nhẹ chân once for a dash, however many blows it gets him out of', () => {
+  const rests = (by: Opener | 'wheel', refund: number) => {
+    const b = bout(by === 'wheel' ? 'sword' : 'fist', 'sword', 2);
+    b.s.fighters.get('b')!.own.refund = refund;
+    if (by === 'wheel') b.craft.heat = 100;
+    else linked(by)(b);
+    b.tick({ keys: by === 'wheel' ? great : f });
+    const [{ lands }] = b.shown();
+    while (b.s.z.t < lands - 2) b.tick();
+    b.tick({}, { keys: key.dash });
+    const { dash } = b.foe;
+    // He dashes on the spot, so that all of them would have found him.
+    for (let i = 0; i < 16; i++) {
+      Object.assign(b.foe, at(2));
+      b.tick();
+    }
+    return dash - b.foe.dash;
+  };
+  for (const by of ['rush', 'wheel'] as const) expect([rests(by, 9), rests(by, 0)], by).toEqual([9, 0]);
+});
+
 it('gives half of the rest back for a skill that a dash or a blow has broken off, and all that it would have taken stays', () => {
   const b = bout('sword', 'fist', 3);
   b.tick({ keys: q });
@@ -307,8 +384,10 @@ it('comes to no harm by any keys: nobody leaves the ring, and nothing hurts that
           const due = [...seen[k].values()].filter((s) => t >= s.lands && t <= s.ends);
           must(due.some((s) => t - s.since >= 39 && near(s, places[k], x)), 'not shown');
         }
+        const shown = b.s.coming(b.s.fighters.get(x.id)!);
+        must(new Set(shown.map(({ id }) => id)).size === shown.length, 'two with one number');
         // Two blows of one skill on the same ground, one after the other, are shown as one.
-        const now = b.s.coming(b.s.fighters.get(x.id)!).map((s) => [[s.id % 8, s.shape].join(), s] as const);
+        const now = shown.map((s) => [[s.id % 8, s.shape].join(), s] as const);
         for (const id of seen[k].keys()) if (!now.some(([other]) => other === id)) seen[k].delete(id);
         for (const [id, s] of now) seen[k].set(id, { ...s, since: seen[k].get(id)?.since ?? t });
       });

@@ -165,8 +165,10 @@ function told(z: Zone, p: Adept, id: string, began: number) {
     lane = (metres: number, half: number) => strip(from, face, metres, half);
   if (id === 'wheel') return sign(z, 0, { shape: 'fan', ...here(from), face, reach: wheel.reach }, began + wheel.beat);
   if (id === 'thrust') return sign(z, 2, lane(pass.length, pass.half), began + skills.thrust.startup, { ends: began + pass.to, run: 'on' });
-  const foe = way ? undefined : opening(p, z.targets(p, flash.reach), (m) => z.openFor(m) > 0),
-    metres = way ? way.speed * (flash.to - flash.from + 1) : foe && past(p, foe);
+  // While he winds up, whoever is open may step back out of reach and in again. The lane stays: he strikes if the other one is there
+  // when he sets off.
+  const foe = way ? undefined : z.targets(p, Infinity).find((m) => z.openFor(m) > 0),
+    metres = way ? way.speed * (flash.to - flash.from + 1) : foe && Math.min(past(p, foe), flash.reach + flash.beyond);
   return id === 'issen' && metres ? sign(z, 3, lane(metres, flash.half), began + skills.issen.startup, { from: began + skills.issen.startup - flash.notice }) : [];
 }
 
