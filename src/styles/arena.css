@@ -508,6 +508,10 @@
   align-items: center;
   gap: var(--space-5);
 }
+/* With all skills there can be hundreds of them. */
+.world .result__blows[data-skills] .result__hits p {
+  grid-template-columns: 106px minmax(0, 1fr) 72px;
+}
 .world .result__hits p span:last-child {
   text-align: right;
 }

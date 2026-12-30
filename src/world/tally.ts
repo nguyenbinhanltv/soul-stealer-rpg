@@ -3,6 +3,7 @@
  * all of theirs. */
 import { isDown } from './moves';
 import { terms } from './bouts';
+import { isWay, ways } from './crafts/sword';
 import type { Frame, Pose } from './protocol';
 import type { Outcome } from './versus';
 
@@ -10,7 +11,9 @@ export type Count = { hit: number; parried: number; dodged: number; damage: numb
 export type Blows = { plain: Count; second: Count };
 /** `mine`: what the player has struck with, and what became of it at the other one. */
 export type Counted = { id: string; mine: Blows; theirs: Blows };
-type Strike = { at: number; by: string; second: boolean };
+/** `under`: it has begun to strike and met nobody so far. */
+type Strike = { at: number; by: string; second: boolean; under?: true };
+type Both = { mine?: Strike; theirs?: Strike };
 
 const none = (): Count => ({ hit: 0, parried: 0, dodged: 0, damage: 0 });
 const nothing = (): Blows => ({ plain: none(), second: none() });
@@ -31,7 +34,7 @@ export class Tally {
   private last = 0;
   /** A round was being fought when it was heard of last. */
   private live = false;
-  private readonly coming: { mine?: Strike; theirs?: Strike } = {};
+  private readonly coming: Both = {};
   /** Another connection than before. Whoever is taken home after a match gets one too, and then nothing was missed. */
   miss() {
     if (this.live) this.whole = false;
@@ -56,31 +59,37 @@ export class Tally {
     this.cut = false;
     if (!me || !foe) this.whole = false;
     else {
+      const live = !duel.count && duel.left > 0 && me.hp > 0 && foe.hp > 0,
+        under: Both = {};
       if (this.live) {
         const { mine, theirs } = this.coming;
         // Of a hit and of a parry the frame says whose they are: they belong to the one who was struck.
         const at = (remote: boolean) => events.filter((e) => !!e.remote === remote);
-        const settle = duel.strokes ? 'settleAll' : 'settle';
-        this[settle](this.counted.mine, mine, me, theirs, at(true), tick, duel.left > 0);
-        this[settle](this.counted.theirs, theirs, foe, mine, at(false), tick, duel.left > 0);
+        if (duel.strokes) {
+          under.mine = this.settleAll(this.counted.mine, mine, me, theirs, at(true), tick, duel.left > 0, live);
+          under.theirs = this.settleAll(this.counted.theirs, theirs, foe, mine, at(false), tick, duel.left > 0, live);
+        } else {
+          this.settle(this.counted.mine, mine, me, theirs, at(true), tick, duel.left > 0);
+          this.settle(this.counted.theirs, theirs, foe, mine, at(false), tick, duel.left > 0);
+        }
       }
-      this.live = !duel.count && duel.left > 0 && me.hp > 0 && foe.hp > 0;
+      this.live = live;
       if (this.live) this.rounds = duel.round ?? 1;
-      this.coming.mine = this.live ? strikeOf(me, tick) : undefined;
-      this.coming.theirs = this.live ? strikeOf(foe, tick) : undefined;
+      this.coming.mine = this.live ? (strikeOf(me, tick) ?? under.mine) : undefined;
+      this.coming.theirs = this.live ? (strikeOf(foe, tick) ?? under.theirs) : undefined;
     }
     this.last = tick;
   }
   /** A skill strikes more than once, and long after he has turned to something else. So everything that hits or is parried counts,
-   * and only a blow that he strikes himself can be dodged: a beat of a circle in which nobody stands is none. */
-  private settleAll(blows: Blows, strike: Strike | undefined, by: Pose, answer: Strike | undefined, events: Frame['events'], tick: number, open: boolean) {
+   * and only a blow that he strikes himself can be dodged: a beat of a circle in which nobody stands is none. One that carries him
+   * along is given back as long as it may still meet somebody and the fight goes on. */
+  private settleAll(blows: Blows, strike: Strike | undefined, by: Pose, answer: Strike | undefined, events: Frame['events'], tick: number, open: boolean, live: boolean) {
     const due = strike && strike.at <= tick ? strike : undefined;
     let met = false;
     for (const { type, skill, amount = 0 } of events) {
       if (type !== 'hit' && type !== 'parry') continue;
-      const second = type === 'hit' ? !!skill : (due?.second ?? true),
-        count = blows[second ? 'second' : 'plain'];
-      met ||= second === due?.second && (type === 'parry' || !skill || skill === due.by || !alone.has(skill));
+      const count = blows[skill ? 'second' : 'plain'];
+      met ||= !!skill === due?.second && (!skill || skill === due.by || !alone.has(skill));
       if (type === 'parry') count.parried++;
       else {
         count.hit++;
@@ -88,7 +97,9 @@ export class Tally {
       }
     }
     // Where a circle of the other one may have thrown him out of it, there is no blow of hers to go by.
-    if (due && !met && open && by.hp && !isDown(by.anim) && !given(due, by, answer)) blows[due.second ? 'second' : 'plain'].dodged++;
+    if (!due || met || !(due.under || (open && by.hp && !isDown(by.anim) && !given(due, by, answer)))) return;
+    if (live && tick < due.at + (isWay(due.by) ? ways[due.by].to - ways[due.by].from : 0)) return { ...due, under: true as const };
+    blows[due.second ? 'second' : 'plain'].dodged++;
   }
   private settle(blows: Blows, strike: Strike | undefined, by: Pose, answer: Strike | undefined, events: Frame['events'], tick: number, open: boolean) {
     if (!strike || strike.at > tick) return;

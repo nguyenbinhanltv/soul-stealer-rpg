@@ -166,7 +166,7 @@ function Struck({ last, side, name, counted }: Strengths & { counted: Counted })
     [whose, show] = useState<'mine' | 'theirs'>('mine');
   const title = { mine: t('arena.yourHits'), theirs: t('arena.theirHits', { name }) };
   return (
-    <div className="result__blows">
+    <div className="result__blows" data-skills={last.sides[side].arts}>
       <Choice<keyof typeof title>
         label={t('arena.blows')}
         className="choice--words"

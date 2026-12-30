@@ -72,6 +72,8 @@ export type Entrant = {
 };
 /** What strikes without him: the blades that turn around him or fly from him, her circles and the ground. */
 const afar = new Set(['wheel', 'grand', 'unseal', 'quake']);
+/** What a blow is told as, unless it is a plain one. */
+const skillOf = ({ own, family }: Struck) => own ?? (family && 'cast');
 const alive = (p: Fighter) => p.hp > 0 && !p.dead;
 const cm = (n: number) => Math.round(n * 100) / 100;
 /** The same for the page, which does not need more than a hundredth of anything. */
@@ -772,8 +774,7 @@ export class Spar {
       const { sum = 0, fells = false, from = hit.at, skill } = damage.get(b) ?? {};
       damage.set(b, {
         ...{ sum: sum + hit.power, by: hit.from.calling, from: hit.fells && !fells ? hit.at : from, fells: fells || !!hit.fells },
-        // Of one that is no plain blow it says so.
-        skill: skill ?? hit.own ?? (hit.family && 'cast'),
+        skill: skill ?? skillOf(hit),
       });
     }
     for (const hit of told) ask('landed', z, hit.from, hit.to as Pose as Mob, hit);
@@ -781,11 +782,14 @@ export class Spar {
   }
   /** A guard has turned this blow. Whoever has struck it with his own body stands open for a moment, and what was still to come of
    * the same skill does not. */
-  private turned({ from, to, own, family }: Struck) {
-    const z = this.arts!,
+  private turned(hit: Struck) {
+    const { from, to, own, family } = hit,
+      z = this.arts!,
       { t } = z;
     if (to.dash !== t) {
-      z.emit('parry', to, 1);
+      const parry = z.emit('parry', to, 1),
+        skill = skillOf(hit);
+      if (skill) parry.skill = skill;
       to.dash = t;
       ask('answered', z, to, 'guard');
     }

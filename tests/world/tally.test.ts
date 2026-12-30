@@ -132,6 +132,10 @@ it.each([
   ['sword', 'fist', 5],
   ['seal', 'sword', 6],
   ['fist', 'seal', 7],
+  // In these somebody is met at the end of a thrust, and turns a beat of a circle just when a plain blow lands.
+  ['sword', 'fist', 1],
+  ['sword', 'sword', 5],
+  ['fist', 'seal', 4],
 ] as const)('counts every hit of a skill between %s and %s, however late it lands', (x, y, seed) =>
   arenaTest({}, async (w) => {
     const { a, b, over, lost } = await played(w, [x, y], seed, undefined, true),
