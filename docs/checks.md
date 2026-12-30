@@ -43,7 +43,7 @@ The times are from 29 December 2026, one script after the other, on a Windows de
 | `world-lobby.mjs` | The lobby (switch `hub`): guest, character, account, a server that is gone, every size in both languages | 3 min |
 | `world-layout.mjs` | Everything on the screen at the narrowest sizes, in play and with a page open | 2 min |
 | `world-pages.mjs` | Every page of the menu at every size: nothing clipped, covered or out of reach. Then going back, locks, refusals and long prices (`foot`) | 6 min |
-| `world-words.mjs` | The open world in English (switch `languages`): a fight, every page and tab with each calling, a change of language in the middle of it. No Vietnamese word but names, nothing cut (`HK_CALLINGS`, `HK_SIZE`) | 6 min |
+| `world-words.mjs` | The open world in English (switch `languages`): a fight, every page and tab with each calling, a match of two in the arena, a change of language in the middle of the fight and of the round. No Vietnamese word but names, nothing cut (`HK_CALLINGS`, `HK_SIZE`) | 8 min |
 | `world-hub.mjs` | The frame of the pages with live data, and what a late answer does to it | 2 min |
 | `world-area-hub.mjs` | The area page on one thumb, with a party of three | 65 s |
 | `world-compare.mjs` | `styles`: the pages next to those of the Tower. `released`: the screens next to the version in `origin/deploy`, which it builds. `fight`: the picture of a fight. What was changed on purpose since that release is listed too, so look at the pairs of pictures. `HK_RELEASED` names another commit | 7 min |

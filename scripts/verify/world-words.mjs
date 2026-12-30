@@ -1,18 +1,20 @@
-/** The open world in English (switch `languages`). Somebody of each calling fights at a camp and changes to Vietnamese and
- * back in the middle of it. Another one opens every page at the dock and every tab of it. Fails on a Vietnamese word that is
- * no name, whether it stands on a page, is read out to somebody who cannot see it or is drawn on the ground, and on what
- * does not fit. `HK_CALLINGS=fist` walks one of them, `HK_SIZE=390x844` on another screen. */
+/** The open world and the arena in English (switch `languages`). Somebody of each calling fights at a camp and changes to
+ * Vietnamese and back in the middle of it. Another one opens every page at the dock and every tab of it. Two meet in the
+ * arena, and one of them changes the language in the middle of a round. Fails on a Vietnamese word that is no name, whether
+ * it stands on a page, is read out to somebody who cannot see it or is drawn on the ground, and on what does not fit.
+ * `HK_CALLINGS=fist` walks one of them, `HK_CALLINGS=arena` only the match, `HK_SIZE=390x844` on another screen. */
 import assert from 'node:assert/strict';
 import { launch } from './world-browser.mjs';
 import { until } from './world-fixture.mjs';
 import { inspect } from './world-inspect.mjs';
+import { shortServer } from './world-short.mjs';
 import { camps, origin } from '../../src/world/shore.ts';
 import { foreign } from '../../tests/names.ts';
 
 process.env.HK_TRY ??= 'languages';
-const callings = (process.env.HK_CALLINGS || 'sword,fist,seal').split(',');
+const callings = (process.env.HK_CALLINGS || 'sword,fist,seal,arena').split(',');
 const [width, height] = (process.env.HK_SIZE || '844x390').split('x').map(Number);
-const f = await launch({ features: 'all' });
+const f = await launch({ features: 'all', serverBundle: callings.includes('arena') ? await shortServer('world-words') : undefined });
 const wrong = new Set();
 
 /** Writes down every word that has been on the screen, also the short ones between two looks. */
@@ -38,13 +40,13 @@ const listen = () => {
 };
 
 /** Somebody for whom nearly every door is open. */
-async function enter(name, calling, place) {
+async function enter(name, calling, place, inside = false) {
   const guest = await f.server.create(name + ' ' + calling, { auto: true, ...place }, ['shrine', 'bridge', 'bamboo', 'gate', 'ferry', 'lake', 'warden', 'kiln', 'palace']);
   await f.db.connection.query(
     "UPDATE world_character SET hero=jsonb_set(hero || $2::jsonb, '{journey,book,passed}', '3') WHERE id=$1",
     [guest.id, JSON.stringify({ calling, xp: 108000, ash: 500, linked: true, rootKnown: true, owned: ['link', 'focus', 'sun', 'coal'], mastery: { slash: 960, pierce: 240, crush: 960 } })],
   );
-  const p = await f.play(guest, { touch: true, width: 844, height: 390, prepare: (page) => page.addInitScript(listen) }),
+  const p = await f.play(guest, { arena: inside, touch: true, width: 844, height: 390, prepare: (page) => page.addInitScript(listen) }),
     { page } = p;
   page.setDefaultTimeout(5000);
   await page.evaluate(() => document.fullscreenElement && document.exitFullscreen());
@@ -73,25 +75,51 @@ async function read(p) {
   return words.length;
 }
 
-async function fight(calling) {
-  const p = await enter('An', calling, camps[0]),
-    { page, epochs } = p,
+/** Vietnamese and back, with the fight going on and without connecting again. */
+async function change(p) {
+  const { page, epochs } = p,
     slash = page.locator('.thumb--slash .thumb__label'),
     said = await slash.textContent();
-  await until(() => p.frame.combat, calling + ' finds nobody', 20000);
-  await fits(p, 'play');
-  const change = async (language) => {
-    await page.locator('.hub-tools button').nth(2).click();
+  const to = async (language) => {
+    await page.locator('.hub-tools').getByRole('button', { name: /^(Menu|Trình đơn)/ }).click();
     await p.panel.locator('.settings__list button', { hasText: /^(Settings|Cài đặt)$/ }).click();
     await page.getByText(language, { exact: true }).first().click();
     await p.shut();
   };
-  await change('Tiếng Việt');
+  await to('Tiếng Việt');
   assert.notEqual(await slash.textContent(), said, 'Still English');
-  await change('English');
+  await to('English');
   assert.equal(await slash.textContent(), said);
   assert.equal(p.epochs, epochs, 'It connected again');
+}
+async function fight(calling) {
+  const p = await enter('An', calling, camps[0]);
+  await until(() => p.frame.combat, calling + ' finds nobody', 20000);
+  await fits(p, 'play');
+  await change(p);
   return read(p);
+}
+
+/** Two find each other, and one of them reads on in another language while they fight. */
+async function match() {
+  const both = [await enter('An', 'sword', {}, true), await enter('Hoang Thanh', 'fist', {}, true)],
+    [a] = both;
+  for (const { page, panel } of both) {
+    if (!(await panel.count())) await page.locator('.hub-map').click();
+    await page.getByRole('button', { name: 'Find a match', exact: true }).click();
+  }
+  await until(() => both.every((p) => p.frame.duel?.round === 1 && !p.frame.duel.count), 'nobody is found', 60000);
+  // Whoever has not even dashed in the first round has not taken part, and the match is called off.
+  for (const { page } of both) await page.keyboard.press('Space', { delay: 80 });
+  await fits(a, 'play');
+  const { round } = a.frame.duel;
+  await change(a);
+  assert.equal(a.frame.duel?.round, round, 'The match did not wait for the words');
+  await a.shot('words-match');
+  await until(() => both.every((p) => !p.frame.duel && p.arena?.last), 'the end', 60000);
+  for (const p of both) await p.page.locator('.result').waitFor();
+  await a.shot('words-result');
+  return (await read(a)) + (await read(both[1]));
 }
 
 async function browse(calling) {
@@ -133,7 +161,9 @@ async function browse(calling) {
 }
 
 try {
-  for (const calling of callings) console.log('Read as', calling, await fight(calling), 'texts in a fight,', await browse(calling), 'on the pages');
+  for (const calling of callings)
+    if (calling === 'arena') console.log('Read in a match', await match(), 'texts');
+    else console.log('Read as', calling, await fight(calling), 'texts in a fight,', await browse(calling), 'on the pages');
 } finally {
   await f.stop();
 }
