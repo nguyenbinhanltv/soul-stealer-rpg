@@ -106,7 +106,7 @@ async function open(which: Page, session?: () => Session, language: 'en' | 'vi' 
   const page = await stage(() => {
     if (which === 'tower') return h(Tower);
     if (which === 'boards') return h(LobbyBoards, { tower: (note) => h(Tower, { note }) });
-    if (which === 'lobby') return h('div', {}, h(Lobby, { game: { enterGroup() {}, openLadder() {} } as never, open: true, touch: false, join() {}, entry() {} }), covered && h(Ladders, { mode: 'tower' }));
+    if (which === 'lobby') return h('div', {}, h(Lobby, { game: { enterGroup() {}, openLadder() {}, ownCalling() {} } as never, open: true, touch: false, join() {}, entry() {} }), covered && h(Ladders, { mode: 'tower' }));
     return h(Ladders, which === 'world' ? { mode: 'world', who: owner.fighter } : { mode: 'tower' });
   });
   const settle = () =>
@@ -356,7 +356,8 @@ it('puts the points and the time below the run they belong to, and the season af
   play('Sương', 13, now, ME);
   kept.set('hon-kiem.record', JSON.stringify({ wave: 21, points: 35713, time: 924 }));
   const { text, leave } = await open('profile', () => ({ ...owner, season: seasons() }));
-  expect(text()).toContain('Floor 2135,713 points in 15:24Season One: floor 13');
+  // With the callings open it also says as whom.
+  expect(text()).toMatch(/Floor 2135,713 points in 15:24(, as a Swordsman)?Season One: floor 13/);
   await leave();
 });
 
