@@ -226,6 +226,8 @@ export interface HudState {
   taken: readonly CallingId[] | null;
   /** The board has one for each season, and says when they are. */
   seasons: boolean;
+  /** The board plays by newer rules than this page, and counts only the swordsman's runs by the old ones. */
+  renewed: boolean;
   banner: HudBanner | null;
   /** What brought him down in the last run. */
   downfall: Downfall | null;
@@ -342,6 +344,7 @@ export const INITIAL_HUD: HudState = {
   outdated: false,
   taken: null,
   seasons: false,
+  renewed: false,
   banner: null,
   downfall: null,
   debug: false,

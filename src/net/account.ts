@@ -1,7 +1,7 @@
 import type { Say } from '../i18n';
 import type { Gear } from '../game/schoolBuild';
 import type { Friend } from '../world/versus';
-import type { Reach } from '../tower/profile';
+import type { Farthest } from '../tower/profile';
 import type { Calling } from '../world/callings';
 import type { RankBoard, BoardId, Standing } from '../world/ranks';
 import type { Dungeon } from '../world/runs';
@@ -70,7 +70,7 @@ export type Session = {
   /** The boards of the open world are open, and beside that of the realms there is one for each of these dungeons. */
   boards?: Dungeon[];
   /** Whoever is signed in where the server keeps the Tower: the mark of the account (`TowerView`), and the farthest run in it. */
-  tower?: { account: string; record: Reach | null };
+  tower?: { account: string; record: Farthest | null };
   /** When the seasons are, and what they have brought. Missing while they are switched off. */
   season?: Seasons;
   /** There are tasks for today. */

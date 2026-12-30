@@ -151,7 +151,7 @@ describe.skipIf(!url)('the Tower on the account', () => {
       expect((await b.read()).tower).toEqual({ account, record: null });
       await a.tower({ action: 'save', version: 0, profile: red });
       expect(red.record).not.toBeNull();
-      expect((await b.read()).tower).toEqual({ account, record: red.record });
+      expect((await b.read()).tower).toEqual({ account, record: { ...red.record, calling: 'sword' } });
       await guest.post({ ...fighter });
       expect(await guest.read()).not.toHaveProperty('tower');
     });
@@ -232,7 +232,7 @@ describe.skipIf(!url)('the Tower on the account', () => {
       const { account } = await a.tower();
       const prove = async (calling: Receipt['calling'], wave: number) => (await a.tower({ action: 'receipt', receipt: signed(account, { ...run(wave), calling }) })).profile;
       expect((await prove('fist', 12)).callings).toMatchObject({ fist: { record: run(14), proven: run(12) } });
-      expect((await a.read()).tower).toEqual({ account, record: run(14) });
+      expect((await a.read()).tower).toEqual({ account, record: { ...run(14), calling: 'fist' } });
       const both = await prove('seal', 10);
       expect(both).toMatchObject({ record: run(9), proven: null, callings: { fist: { record: run(14), proven: run(12) }, seal: { record: run(10), proven: run(10) } } });
       // A board from before there was a choice says nothing, and means the swordsman.

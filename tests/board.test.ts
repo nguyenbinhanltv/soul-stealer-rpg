@@ -9,10 +9,11 @@ import { deflateRawSync } from 'node:zlib';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApi } from '../server/api.ts';
 import { Judge } from '../server/judge.ts';
-import { isPossible, Turnstile } from '../server/limits.ts';
+import { isLevel, isPossible, Turnstile } from '../server/limits.ts';
 import { DAILY, isDailyRun, PLAYER_HEADER, seedOf, tidyCode, tidyName, type Board, type Calling, type ExportLine, type Fate, type Pass, type RunDetails, type RunResult, type Standing, type Ticket } from '../server/protocol.ts';
 import { Shelf } from '../server/shelf.ts';
 import { dealt, disguise, Store, weekOf } from '../server/store.ts';
+import { SAME, TODAY } from '../src/storage/compat';
 
 const WEDNESDAY = Date.UTC(2026, 11, 23, 12);
 const HOUR = 3600_000;
@@ -559,6 +560,108 @@ describe('the board of a calling', () => {
     store.close();
     old.close();
   }, 30_000);
+});
+
+describe('whoever is not the swordsman', () => {
+  /** One file and one folder of rules, as the servers of one release after the other have them. */
+  function house() {
+    const [file, place] = [join(folder(), 'board.sqlite'), join(folder(), 'rules')];
+    let now = WEDNESDAY;
+    let here: Awaited<ReturnType<typeof open>> | undefined;
+    /** Another server takes over, with the rules of this version. All of them come to the same here, which nobody can know. */
+    const release = async (version: number) => {
+      if (here) now = here.clock.now;
+      here?.close();
+      const shelf = new Shelf(place);
+      shelf.own = shelf.put(`${rulesOf()}\n// ${version}`);
+      const store = new Store(file);
+      here = await open(store, { shelf, now });
+      return { ...here, store };
+    };
+    const hand = async (player: number, run: string, calling: Calling, wave = 9) => {
+      const { call, heard } = here!;
+      const body = { run, name: `Player ${player}`, ...reached(wave), calling, tape: taped({ ...reached(wave), calling }) };
+      const { status, answer } = await heard(player, run, await call('scores', { player, body }), calling);
+      return status === 200 ? (answer as Standing).state : (answer as { error: string }).error;
+    };
+    const names = async (more = '') => ((await here!.call(`scores?span=all${more}`)).answer as Board).rows.map(({ name }) => name);
+    return { release, hand, names };
+  }
+
+  it('plays by the rules of the server, or was in the middle of his run when they came', async () => {
+    const { release, hand, names } = house();
+    const first = await release(1),
+      old = first.shelf.own!;
+    const [across, late] = [await first.ticket(), await first.ticket()];
+    first.clock.now += HOUR;
+    const second = await release(2);
+    // The old rules give out tickets as before, however often somebody asks, and that changes nothing.
+    const asked: string[] = [];
+    for (let i = 0; i < 10; i++) {
+      asked.push(await second.ticket(old));
+      second.clock.now += 60_000;
+    }
+    second.clock.now += HOUR;
+    for (const run of [asked[0], asked[9]]) expect(await hand(1, run, 'seal')).toBe('rules');
+    expect(await hand(1, asked[4], 'fist')).toBe('rules');
+    expect([await names(), await names('&calling=seal'), await names('&calling=fist')]).toEqual([[], [], []]);
+    expect(await hand(2, across, 'seal')).toBe('placed');
+    // Nor does a restart change anything.
+    const again = await release(2);
+    expect(await hand(1, asked[1], 'seal')).toBe('rules');
+    expect(await hand(1, await again.ticket(old), 'seal')).toBe('rules');
+    expect(await hand(3, late, 'fist')).toBe('placed');
+    expect((await names()).sort()).toEqual(['Player 2', 'Player 3']);
+    // By the rules of today he is welcome, and the swordsman is by those of any day.
+    expect(await hand(4, asked[2], 'sword', 12)).toBe('placed');
+    expect(await names('&calling=sword')).toEqual(['Player 4']);
+  }, 30_000);
+
+  it('comes into the boards of a season by the same door', async () => {
+    const { release, hand } = house();
+    const first = await release(1);
+    first.store.learn([{ number: 1, begins: WEDNESDAY - HOUR, ends: WEDNESDAY + 100 * HOUR }], WEDNESDAY);
+    const across = await first.ticket();
+    first.clock.now += HOUR;
+    const second = await release(2);
+    expect(await hand(1, await second.ticket(first.shelf.own), 'seal')).toBe('rules');
+    expect(await hand(2, across, 'seal')).toBe('placed');
+    for (const calling of ['', '&calling=seal']) expect(((await second.call(`scores?span=term${calling}`)).answer as Board).rows.map(({ name }) => name)).toEqual(['Player 2']);
+  }, 30_000);
+
+  it('is told with the ticket by which rules the server plays, and counts by them', async () => {
+    const { release, hand, names } = house();
+    const old = (await release(1)).shelf.own!;
+    const { call, shelf, clock } = await release(1);
+    expect(shelf.own).toBe(old);
+    const { run, rules } = (await call('runs', { body: { rules: old } })).answer as Ticket;
+    clock.now += HOUR;
+    expect([rules, await hand(1, run, 'seal'), await names('&calling=seal')]).toEqual([old, 'placed', ['Player 1']]);
+    const next = await release(2);
+    expect(((await next.call('runs', { body: { rules: old } })).answer as Ticket).rules).toBe(next.shelf.own);
+  });
+
+  it('goes on with a run of a release that was taken back', async () => {
+    const { release, hand } = house();
+    await release(1);
+    const newer = await release(2);
+    const run = await newer.ticket();
+    newer.clock.now += 60_000;
+    const back = await release(1);
+    const late = await back.ticket(newer.shelf.own);
+    back.clock.now += HOUR;
+    expect([await hand(1, run, 'fist'), await hand(2, late, 'fist')]).toEqual(['placed', 'rules']);
+  });
+
+  it('is the only one who is asked for them: the swordsman comes to the same by all that are kept', () => {
+    const own = { rules: TODAY, since: WEDNESDAY };
+    expect(SAME.size).toBeGreaterThan(6);
+    for (const rules of SAME) {
+      const [before, after] = [-1, 0].map((late) => ({ rules, started: WEDNESDAY + late }));
+      expect([isLevel('sword', before, own), isLevel('sword', after, own)], rules).toEqual([true, true]);
+      for (const calling of ['fist', 'seal'] as const) expect([isLevel(calling, before, own), isLevel(calling, after, own)], rules).toEqual([true, false]);
+    }
+  });
 });
 
 describe('the file', () => {

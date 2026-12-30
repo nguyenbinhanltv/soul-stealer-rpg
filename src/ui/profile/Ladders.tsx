@@ -6,13 +6,13 @@
 import { useMemo, type ReactNode } from 'react';
 import { readRecords } from '../../engine/record';
 import { WAVES_PER_ZONE } from '../../game/config';
-import { accountTower } from '../../flags';
+import { accountTower, flags } from '../../flags';
 import type { Say } from '../../i18n';
 import { useT } from '../../i18n/useT';
 import type { ModeId } from '../../modes';
 import type { Session, Traveler } from '../../net/account';
 import { belongsTo } from '../../net/tower';
-import { farther, farthestOf, type Reach } from '../../tower/profile';
+import { farther, farthestOf, type Farthest } from '../../tower/profile';
 import { standingIn, termIn } from '../arena/standing';
 import { Shut, whyNot, type Why } from '../boards/Shut';
 import { clock, countIn } from '../format';
@@ -56,18 +56,19 @@ function Rungs({ name, rung }: { name: string; rung: Rung | ReactNode }) {
 /** The farthest run of whoever is here. The lobby brings this browser and the account together, or asks him first. The open
  * world does neither: there the account knows better, and what lies in the browser counts as well only if it belongs to the
  * same one. */
-function farthest(mode: ModeId, here: Reach | null, tower: Session['tower']): Reach | null {
+function farthest(mode: ModeId, here: Farthest | null, tower: Session['tower']): Farthest | null {
   if (!accountTower || !tower || (mode === 'tower' && here)) return here;
   const { account, record } = tower;
   return here && belongsTo(account) && (!record || farther(here, record)) ? here : record;
 }
-function floorsOf(t: Say, best: Reach | null): Rung {
+function floorsOf(t: Say, best: Farthest | null): Rung {
   const floor = best?.wave ?? 0,
     behind = Math.floor(floor / WAVES_PER_ZONE) * WAVES_PER_ZONE,
     lord = behind + WAVES_PER_ZONE;
+  const run = best && t('ladders.bestRun', { points: countIn(t, best.points), time: clock(best.time) });
   return {
     at: best ? t('ladders.floorAt', { floor }) : t('ladders.noFloor'),
-    about: best ? t('ladders.bestRun', { points: countIn(t, best.points), time: clock(best.time) }) : undefined,
+    about: run ? (flags.tower_classes ? t('ladders.bestRunAs', { run, name: t(`glossary.${best.calling ?? 'sword'}`) }) : run) : undefined,
     way: t('ladders.towerWay'),
     ratio: (floor - behind) / WAVES_PER_ZONE,
     next: best ? t('ladders.nextLord', { floor: lord, n: lord - floor }) : t('ladders.firstLord', { floor: lord }),
@@ -78,8 +79,9 @@ function floorsOf(t: Say, best: Reach | null): Rung {
 export function Ladders({ mode, who }: { mode: ModeId; who?: Climber }) {
   const t = useT(mode);
   const last = useHud((s) => s.best);
+  const calling = useHud((s) => s.calling);
   // He may have come farther as somebody else.
-  const here = useMemo(() => farthestOf([last, ...Object.values(readRecords())]), [last]);
+  const here = useMemo(() => farthestOf({ ...readRecords(), ...(last && { [calling]: last }) }), [calling, last]);
   const { known, left, ask } = useSession(outside);
   const floors = floorsOf(t, farthest(mode, here, known.session?.tower)),
     season = useSeason(mode, known);

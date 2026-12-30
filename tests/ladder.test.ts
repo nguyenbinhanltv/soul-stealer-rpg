@@ -79,7 +79,7 @@ async function openBoard(shelved = rules) {
     server.close();
     store.close();
   });
-  return { clock, store };
+  return { clock, store, shelf };
 }
 
 /** Opens the page. */
@@ -319,6 +319,27 @@ it('notices that the game has moved on, and asks for no name in vain', async () 
   await until(({ outdated }) => outdated);
   play(ladder, clock);
   expect(hud.get().entry).toEqual({ state: 'refused', reason: 'rules', again: false });
+});
+
+it('is told that there are newer rules, and that only the swordsman may go on by the old ones', async () => {
+  const { clock, shelf } = await openBoard();
+  const { hud, ladder, ready, until } = visit();
+  await ready();
+  expect(hud.get().renewed).toBe(false);
+  await ladder.sign('Lan');
+  play(ladder, clock);
+  await ladder.sign('Lan');
+  // The release is there between two runs.
+  shelf.own = shelf.put(`${rules}\n// Newer.`);
+  await ready();
+  play(ladder, clock);
+  await until(({ entry, renewed }) => entry.state === 'placed' && renewed);
+  await ready();
+  play(ladder, clock, undefined, 'seal');
+  await until(({ entry }) => entry.state === 'refused');
+  expect(hud.get()).toMatchObject({ entry: { state: 'refused', reason: 'rules', again: false }, outdated: false });
+  // It would be turned down the next time as well.
+  expect(localStorage.getItem('hon-kiem.unsent')).toBeNull();
 });
 
 it('hands in nothing that a debug shortcut had a hand in', async () => {

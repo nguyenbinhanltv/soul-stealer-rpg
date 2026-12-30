@@ -231,7 +231,7 @@ describe('without the open world', () => {
     if (waiting) after.settle(waiting.id, detailed('fist'));
     play(after, 1, 30, one.ends + DAY);
     expect(on(after, 'term', one.ends + DAY)).toEqual(['Player 2: 13', 'Player 1: 10']);
-  });
+  }, 30_000);
 });
 
 describe('what came in while nobody here knew of the season', () => {

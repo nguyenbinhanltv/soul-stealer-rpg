@@ -365,7 +365,9 @@ async function lords() {
 
 /** Everything a browser can remember of a player. None of it may reach the rules of a run, but for the arms of whoever has blades. */
 const EVERYTHING = {
+  // One floor each, so that one calling with the record of another shows.
   'hon-kiem.record': JSON.stringify({ wave: 87, points: 912345, time: 5400 }),
+  'hon-kiem.records': JSON.stringify({ fist: { wave: 88, points: 912345, time: 5400 }, seal: { wave: 89, points: 912345, time: 5400 } }),
   'hon-kiem.souls': JSON.stringify({ foes: Object.fromEntries(['husk', 'wisp', 'kasa', 'brute', 'toad', 'spider', 'mada', 'gate', ...LORDS].map((id) => [id, 400])), blades: { slash: 5, pierce: 5, crush: 5 } }),
   'hon-kiem.duels': JSON.stringify(Object.fromEntries(['husk', 'wisp', 'kasa', 'brute', 'toad', 'spider', 'mada', ...LORDS].map((id) => [id, { time: 9.5, unscathed: true }]))),
   ...(calling !== 'sword' && { 'hon-kiem.arms': 'moon' }),
@@ -421,7 +423,7 @@ async function tapes() {
     await page.context().close();
   }
   const [fresh, full] = played;
-  assert.deepEqual([fresh.kept, full.kept], [{ arms: 'pair', floor: 0, duels: 0, foes: 0 }, { arms: calling === 'sword' ? 'pair' : 'moon', floor: 87, duels: 12, foes: 13 }]);
+  assert.deepEqual([fresh.kept, full.kept], [{ arms: 'pair', floor: 0, duels: 0, foes: 0 }, { arms: calling === 'sword' ? 'pair' : 'moon', floor: { sword: 87, fist: 88, seal: 89 }[calling], duels: 12, foes: 13 }]);
   const file = resolve('dist/rules.js');
   let floors = 0;
   for (const [i, run] of fresh.all.entries()) {

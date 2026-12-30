@@ -15,6 +15,7 @@ export function CallingChoice({ game, className, own }: { game: GameCommands; cl
   const t = useT('tower');
   const calling = useHud((s) => s.calling);
   const taken = useHud((s) => s.taken);
+  const renewed = useHud((s) => s.renewed);
   useEffect(() => {
     if (flags.tower_classes && own) game.ownCalling(own);
   }, [game, own]);
@@ -35,6 +36,14 @@ export function CallingChoice({ game, className, own }: { game: GameCommands; cl
       <p role="status">
         {t(`lobby.plays_${calling}`)}
         {taken && !taken.includes(calling) && ` ${t('board.untaken', { name: t(`glossary.${calling}`) })}`}
+        {renewed && calling !== 'sword' && (
+          <>
+            {` ${t('board.renewed', { name: t(`glossary.${calling}`) })} `}
+            <button type="button" className="link" onClick={() => location.reload()}>
+              {t('title.update')}
+            </button>
+          </>
+        )}
       </p>
     </div>
   );

@@ -2,7 +2,7 @@
 import { once } from 'node:events';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Judge } from './judge.ts';
-import { isPossible, LENIENCE, Turnstile } from './limits.ts';
+import { isLevel, isPossible, LENIENCE, Turnstile } from './limits.ts';
 import { CALLINGS, isCalling, isKey, isSpan, LONGEST_REQUEST, PLAYER_HEADER, stampOf, tidyCode, tidyName, type Calling, type Fate, type Refusal, type RunResult, type Signed, type Ticket } from './protocol.ts';
 import { isAccount, playerMark, type Signer } from './receipt.ts';
 import { dayOf, lastsOf, type Store } from './store.ts';
@@ -99,6 +99,7 @@ export function createApi(desk: Desk | null, clock: () => number = Date.now) {
       store.rename(player, name);
       return fateOf({ store, judge }, run, player, claim.day, said === undefined ? null : calling);
     }
+    if (!isLevel(calling, claim, reigning({ store, judge }))) throw new Refused('rules');
     const result = { wave, points, kills, time } as RunResult;
     const elapsed = (now - claim.started) / 1000;
     if (!isPossible(result, elapsed, calling)) throw new Refused('result');
@@ -127,10 +128,18 @@ export function createApi(desk: Desk | null, clock: () => number = Date.now) {
     return fate;
   }
 
-  function deal(store: Store, rules: string, daily: boolean): Ticket {
+  /** The rules this server came with, and since when. */
+  function reigning({ store, judge }: Desk): { rules: string; since: number } {
+    const { own } = judge.shelf;
+    // This is the server's own fault, not that of an old page.
+    if (!own) throw new Refused('down');
+    return { rules: own, since: store.reignOf(own, clock()) };
+  }
+
+  function deal(store: Store, rules: string, daily: boolean, own: string): Ticket {
     const now = clock();
     const run = store.begin(now, rules, daily);
-    const deal = { run, callings: [...CALLINGS] };
+    const deal = { run, callings: [...CALLINGS], rules: own };
     return daily ? { ...deal, day: dayOf(now), lasts: lastsOf(now) } : deal;
   }
 
@@ -173,10 +182,9 @@ export function createApi(desk: Desk | null, clock: () => number = Date.now) {
       case 'POST /api/runs': {
         admit(gates.runs, request);
         const { rules, daily } = await readJson(request);
-        // This is the server's own fault, not that of an old page.
-        if (!shelf.own) throw new Refused('down');
+        const own = reigning(desk);
         if (typeof rules !== 'string' || !shelf.use(rules, clock())) throw new Refused('rules');
-        return deal(store, rules, daily === true);
+        return deal(store, rules, daily === true, own.rules);
       }
 
       case 'POST /api/scores':
